@@ -1,5 +1,6 @@
 import { GridLayout, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
 import { noOverlapCompactor } from 'react-grid-layout/core'
+import { useContainerHeight } from '../hooks/useContainerHeight'
 import BookmarkTile, { DELETE_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
@@ -22,9 +23,27 @@ function computeCols(width) {
   return Math.max(MIN_COLS, Math.round(width / TARGET_COL_PITCH))
 }
 
+// How many rows actually fit within the measured container height, so
+// dragging/pushing an icon can never send it below the visible screen. This
+// is deliberately based on the *container's* real pixel height (mobile vs.
+// desktop, portrait vs. landscape) rather than a fixed row count. Returns
+// Infinity until the height has been measured at least once, so nothing is
+// clamped away during the brief window before mount.
+function computeMaxRows(height) {
+  if (!height) return Infinity
+  const usableHeight = height - CONTAINER_PADDING[1] * 2 + MARGIN[1]
+  return Math.max(1, Math.floor(usableHeight / (ROW_HEIGHT + MARGIN[1])))
+}
+
+function clampY(y, h, maxRows) {
+  return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
+}
+
 function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode }) {
   const { width, containerRef, mounted } = useContainerWidth()
+  const containerHeight = useContainerHeight(containerRef)
   const cols = computeCols(width)
+  const maxRows = computeMaxRows(containerHeight)
 
   // The clock is always a full-width "banner" (x: 0, w: cols) and the
   // search bar always stays horizontally centered within whatever the
@@ -33,14 +52,15 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
   // "stuck on the left" after the column count changes (e.g. the window is
   // resized, or a saved layout is opened on a different-width screen).
   // Regular bookmarks are clamped so they can't fall off-grid if the
-  // column count has since shrunk (e.g. a much narrower window).
+  // column/row count has since shrunk (e.g. a much narrower/shorter window,
+  // or a layout saved on desktop being opened on a small mobile screen).
   const layout = bookmarks.map(({ id, type, x, y, w, h }) => {
     const itemW = type === 'clock' ? cols : Math.min(w, cols)
     const itemX =
       type === 'clock' || type === 'search'
         ? Math.max(0, Math.round((cols - itemW) / 2))
         : Math.min(x, Math.max(0, cols - itemW))
-    return { i: id, x: itemX, y, w: itemW, h }
+    return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h }
   })
 
   const handleLayoutChange = (newLayout) => {
@@ -65,7 +85,13 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
     const target = getLayoutItem(layout, newItem.i)
     if (!target) return
     const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, null, cols, false)
-    handleLayoutChange(resolved)
+    // moveElement's push-away doesn't know about maxRows, so a push can
+    // still shove a neighbor past the bottom of the screen even though the
+    // dragged item itself is already constrained live (via gridConfig.maxRows
+    // + the default gridBounds constraint). Re-clamp everyone after the fact
+    // as a safety net.
+    const bounded = resolved.map((item) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
+    handleLayoutChange(bounded)
   }
 
   // Resizing (only the 'se' handle is enabled below) never pushes other
@@ -95,6 +121,10 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
             rowHeight: ROW_HEIGHT,
             margin: MARGIN,
             containerPadding: CONTAINER_PADDING,
+            // Keeps dragging/resizing from going below the visible screen -
+            // fits to whatever's actually on screen (mobile or desktop)
+            // instead of a fixed row count.
+            maxRows,
           }}
           // Bookmarks/widgets only move/resize while the pencil ("edit")
           // toggle is on, like rearranging widgets on an Android home

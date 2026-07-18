@@ -72,7 +72,11 @@ function App() {
 
   return (
     <div
-      className="relative min-h-screen w-full bg-cover bg-center bg-no-repeat"
+      // Fixed to the viewport (not just min-height) and clipped, so the
+      // whole page can never grow taller than the screen and scroll - the
+      // grid below is bounded to fit whatever's left of this exact height
+      // (see BookmarkGrid's maxRows).
+      className="relative h-screen w-full overflow-hidden bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: `url(${backgroundImage})` }}
     >
       <div className="absolute inset-0 bg-black/10" />
@@ -120,7 +124,7 @@ function App() {
         </button>
       </div>
 
-      <div className="relative flex min-h-screen w-full flex-col items-center pt-24 sm:pt-28">
+      <div className="relative flex h-full w-full flex-col items-center pt-24 sm:pt-28">
         <div className="flex w-full flex-1 flex-col px-6">
           <BookmarkGrid
             bookmarks={bookmarks}
