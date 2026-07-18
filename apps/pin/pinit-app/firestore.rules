@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each signed-in user can only read/write their own document at
+    // users/{theirUid}. Paste this into Firebase Console → Firestore →
+    // Rules, then click Publish. Without these rules, cloud sync is
+    // denied and the red warning stays next to the profile button.
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

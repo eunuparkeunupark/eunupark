@@ -38,11 +38,12 @@ function AddBookmarkModal({ isOpen, onClose, onAdd }) {
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-xl ring-1 ring-black/5"
+        style={{ boxShadow: '0 8px 28px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06)' }}
+        className="w-full max-w-sm rounded-3xl bg-white p-6 ring-1 ring-black/5"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-neutral-900">새 북마크 추가</h2>
+          <h2 className="text-lg font-bold text-neutral-800">새 북마크 추가</h2>
           <button
             type="button"
             onClick={handleClose}
@@ -55,7 +56,7 @@ function AddBookmarkModal({ isOpen, onClose, onAdd }) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="bookmark-name" className="text-sm font-medium text-neutral-700">
+            <label htmlFor="bookmark-name" className="text-sm font-medium text-neutral-600">
               Name
             </label>
             <input
@@ -66,12 +67,12 @@ function AddBookmarkModal({ isOpen, onClose, onAdd }) {
               placeholder="예: Naver"
               autoFocus
               required
-              className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-200"
+              className="rounded-xl border border-neutral-200 bg-[#F2F2F7] px-3 py-2 text-sm text-neutral-800 outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-200"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="bookmark-url" className="text-sm font-medium text-neutral-700">
+            <label htmlFor="bookmark-url" className="text-sm font-medium text-neutral-600">
               Link
             </label>
             <input
@@ -81,13 +82,13 @@ function AddBookmarkModal({ isOpen, onClose, onAdd }) {
               onChange={(event) => setUrl(event.target.value)}
               placeholder="예: naver.com"
               required
-              className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-neutral-400 focus:bg-white focus:ring-2 focus:ring-neutral-200"
+              className="rounded-xl border border-neutral-200 bg-[#F2F2F7] px-3 py-2 text-sm text-neutral-800 outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-200"
             />
           </div>
 
           <button
             type="submit"
-            className="mt-2 rounded-xl bg-neutral-800 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-900"
+            className="mt-2 rounded-xl bg-[#636366] py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#48484A]"
           >
             추가
           </button>

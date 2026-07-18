@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Image as ImageIcon, Pencil, Plus, RotateCcw, Settings } from 'lucide-react'
 import { bottom } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
@@ -18,6 +18,14 @@ function App() {
   const [backgroundImage, setBackgroundImage] = usePersistedBackground()
   const { user, login, logout } = useAuthUser()
   const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
+  // Lets the user hide the sync warning for this session after they've
+  // seen it - the underlying Firestore rules issue still needs fixing in
+  // the Firebase Console for cloud sync to actually work. Re-show when
+  // the signed-in user changes (e.g. logout → login).
+  const [syncWarningDismissed, setSyncWarningDismissed] = useState(false)
+  useEffect(() => {
+    setSyncWarningDismissed(false)
+  }, [user?.uid])
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   // The bookmark currently open in the rename/edit-link modal (X 옆의 설정
@@ -115,26 +123,54 @@ function App() {
       />
 
       <div className="absolute right-6 top-6 z-20 flex items-center gap-3">
-        {/* Cloud sync failures (most commonly Firestore security rules
-            blocking the read/write) used to only be logged to the console,
-            so they were invisible - this makes them visible so it's obvious
-            *something* is wrong instead of silently not syncing. */}
-        {syncError && (
-          <button
-            type="button"
-            // `title` only shows on hover, which doesn't exist on touch
-            // devices - clicking/tapping shows the same detail via alert so
-            // it's actually visible on a phone.
-            title={`클라우드 동기화 실패 (다른 기기와 연동되지 않습니다): ${syncError.code ?? syncError.message ?? syncError}`}
-            onClick={() =>
-              window.alert(
-                `클라우드 동기화 실패 (다른 기기와 연동되지 않습니다)\n\n${syncError.code ?? syncError.message ?? syncError}`,
-              )
-            }
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-red-500/80 text-white backdrop-blur-md"
-          >
-            ⚠
-          </button>
+        {/* Cloud sync is blocked until Firestore security rules allow the
+            signed-in user to read/write users/{uid}. Click for the fix;
+            the small × dismisses the badge for this session. */}
+        {syncError && !syncWarningDismissed && (
+          <div className="relative">
+            <button
+              type="button"
+              title="클라우드 동기화 실패 — 눌러서 해결 방법 보기"
+              onClick={() =>
+                window.alert(
+                  [
+                    '클라우드 동기화가 막혀 있습니다.',
+                    '(다른 기기와 위치가 연동되지 않습니다)',
+                    '',
+                    `에러: ${syncError.code ?? syncError.message ?? syncError}`,
+                    '',
+                    '해결 방법:',
+                    '1) console.firebase.google.com 접속',
+                    '2) pinit-12c93 프로젝트 → Firestore Database → 규칙',
+                    '3) 아래 규칙을 붙여넣고 게시(Publish):',
+                    '',
+                    'rules_version = \'2\';',
+                    'service cloud.firestore {',
+                    '  match /databases/{database}/documents {',
+                    '    match /users/{userId} {',
+                    '      allow read, write: if request.auth != null',
+                    '        && request.auth.uid == userId;',
+                    '    }',
+                    '  }',
+                    '}',
+                    '',
+                    '(같은 내용이 프로젝트의 firestore.rules 파일에도 있습니다)',
+                  ].join('\n'),
+                )
+              }
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-500/85 text-white shadow-sm backdrop-blur-md"
+            >
+              ⚠
+            </button>
+            <button
+              type="button"
+              aria-label="경고 닫기"
+              onClick={() => setSyncWarningDismissed(true)}
+              className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white"
+            >
+              ×
+            </button>
+          </div>
         )}
 
         <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
