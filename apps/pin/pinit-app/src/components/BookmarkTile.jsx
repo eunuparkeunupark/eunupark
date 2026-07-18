@@ -1,13 +1,14 @@
 import { useRef } from 'react'
-import { X } from 'lucide-react'
+import { Settings, X } from 'lucide-react'
 
 // Movement beyond this many pixels between mousedown and click is
 // treated as a drag, not a click, so it won't navigate to the URL.
 const CLICK_DRAG_THRESHOLD_PX = 5
 
-// Matched by BookmarkGrid's dragConfig.cancel so pressing the delete
-// button never starts a react-grid-layout drag.
+// Matched by BookmarkGrid's dragConfig.cancel so pressing either button
+// never starts a react-grid-layout drag.
 export const DELETE_BUTTON_CLASS = 'bookmark-delete-handle'
+export const SETTINGS_BUTTON_CLASS = 'bookmark-settings-handle'
 
 function getFaviconUrl(url) {
   try {
@@ -18,7 +19,7 @@ function getFaviconUrl(url) {
   }
 }
 
-function BookmarkTile({ bookmark, onDelete, isEditMode }) {
+function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
   const faviconUrl = getFaviconUrl(bookmark.url)
   const pointerDownPositionRef = useRef(null)
 
@@ -30,8 +31,8 @@ function BookmarkTile({ bookmark, onDelete, isEditMode }) {
     const downPosition = pointerDownPositionRef.current
     pointerDownPositionRef.current = null
 
-    // While customizing (moving/resizing), taps should never navigate away
-    // — same as tapping an app icon while rearranging an Android home screen.
+    // While customizing (moving), taps should never navigate away — same as
+    // tapping an app icon while rearranging an Android home screen.
     if (isEditMode) {
       event.preventDefault()
       return
@@ -57,6 +58,12 @@ function BookmarkTile({ bookmark, onDelete, isEditMode }) {
     onDelete(bookmark.id)
   }
 
+  const handleSettingsClick = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    onOpenSettings(bookmark)
+  }
+
   return (
     <div className="group relative h-full w-full">
       <a
@@ -68,9 +75,7 @@ function BookmarkTile({ bookmark, onDelete, isEditMode }) {
         onMouseDown={handleMouseDown}
         onClick={handleClick}
         className={`flex h-full w-full flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-white transition-colors ${
-          isEditMode
-            ? 'cursor-move ring-2 ring-dashed ring-white/50'
-            : 'cursor-grab active:cursor-grabbing hover:bg-white/10'
+          isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing hover:bg-white/10'
         }`}
       >
         <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl shadow-lg transition-transform group-hover:scale-105">
@@ -95,17 +100,31 @@ function BookmarkTile({ bookmark, onDelete, isEditMode }) {
         </span>
       </a>
 
-      <button
-        type="button"
-        onMouseDown={(event) => event.stopPropagation()}
-        onClick={handleDeleteClick}
-        aria-label={`${bookmark.name} 삭제`}
-        className={`${DELETE_BUTTON_CLASS} absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-opacity hover:bg-red-500 focus:opacity-100 ${
+      <div
+        className={`absolute right-1 top-1 z-10 flex items-center gap-1 transition-opacity ${
           isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
         }`}
       >
-        <X size={12} strokeWidth={3} />
-      </button>
+        <button
+          type="button"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={handleSettingsClick}
+          aria-label={`${bookmark.name} 설정`}
+          className={`${SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-purple-500`}
+        >
+          <Settings size={11} strokeWidth={2.5} />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={handleDeleteClick}
+          aria-label={`${bookmark.name} 삭제`}
+          className={`${DELETE_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-red-500`}
+        >
+          <X size={12} strokeWidth={3} />
+        </button>
+      </div>
     </div>
   )
 }

@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { Check, Image as ImageIcon, Pencil, Plus } from 'lucide-react'
 import { bottom } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
-import 'react-resizable/css/styles.css'
 import { usePersistedBookmarks } from './hooks/usePersistedBookmarks'
 import { usePersistedBackground } from './hooks/usePersistedBackground'
 import { useAuthUser } from './hooks/useAuthUser'
 import { useCloudBookmarkSync } from './hooks/useCloudBookmarkSync'
 import BookmarkGrid from './components/BookmarkGrid'
 import AddBookmarkModal from './components/AddBookmarkModal'
+import EditBookmarkModal from './components/EditBookmarkModal'
+import ClockSettingsModal from './components/ClockSettingsModal'
 import GoogleLoginButton from './components/GoogleLoginButton'
 
 function App() {
@@ -18,6 +19,9 @@ function App() {
   const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
 
   const [isModalOpen, setIsModalOpen] = useState(false)
+  // The bookmark/clock currently open in the settings modal (X 옆의 설정
+  // 버튼으로 여는 편집창), or null when no settings modal is open.
+  const [settingsItemId, setSettingsItemId] = useState(null)
   // Android-widget-style customize mode: toggled by the pencil button. While
   // active, bookmarks show a grid overlay and can be dragged/resized; while
   // inactive they behave as plain, static links.
@@ -69,6 +73,12 @@ function App() {
   const handleDeleteBookmark = (id) => {
     setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== id))
   }
+
+  const handleUpdateBookmark = (id, patch) => {
+    setBookmarks((prev) => prev.map((bookmark) => (bookmark.id === id ? { ...bookmark, ...patch } : bookmark)))
+  }
+
+  const settingsItem = bookmarks.find((bookmark) => bookmark.id === settingsItemId) ?? null
 
   return (
     <div
@@ -143,6 +153,7 @@ function App() {
             bookmarks={bookmarks}
             onLayoutChange={handleLayoutChange}
             onDeleteBookmark={handleDeleteBookmark}
+            onOpenSettings={(item) => setSettingsItemId(item.id)}
             isEditMode={isEditMode}
           />
         </div>
@@ -153,6 +164,22 @@ function App() {
         onClose={() => setIsModalOpen(false)}
         onAdd={handleAddBookmark}
       />
+
+      {settingsItem?.type === 'clock' && (
+        <ClockSettingsModal
+          item={settingsItem}
+          onClose={() => setSettingsItemId(null)}
+          onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
+        />
+      )}
+
+      {settingsItem && settingsItem.type !== 'clock' && (
+        <EditBookmarkModal
+          item={settingsItem}
+          onClose={() => setSettingsItemId(null)}
+          onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
+        />
+      )}
     </div>
   )
 }

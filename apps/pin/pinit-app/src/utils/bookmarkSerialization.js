@@ -7,15 +7,38 @@ export const initialBookmarks = [
   { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com', type: 'bookmark', x: 3, y: 0, w: 1, h: 1 },
 ]
 
+// Font choices for the clock widget's settings panel. `fontFamily` is a
+// plain CSS font-family value applied directly via inline style, using only
+// system-installed fonts so the clock never depends on a network font load.
+export const CLOCK_FONTS = [
+  { id: 'default', label: '기본', fontFamily: 'inherit' },
+  { id: 'serif', label: '명조체', fontFamily: '"Nanum Myeongjo", Georgia, serif' },
+  { id: 'mono', label: '타이프라이터', fontFamily: '"SFMono-Regular", Consolas, Menlo, monospace' },
+  { id: 'rounded', label: '둥근모양', fontFamily: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' },
+  { id: 'elegant', label: '손글씨', fontFamily: '"Segoe Script", "Chalkboard SE", cursive' },
+]
+
 // The clock and search bar are grid items too (type: 'clock'/'search'
-// instead of 'bookmark'), so they can be dragged/resized in edit mode just
-// like a bookmark. BookmarkGrid always re-centers these two types itself
+// instead of 'bookmark'), so they share the same list/persistence machinery
+// as bookmarks. BookmarkGrid always re-centers these two types itself
 // (their x is recomputed from the *current* column count on every render,
-// and the clock's w always equals the full column count) - so the x/w
-// stored here are only meaningful as an initial guess/fallback and never go
-// stale even if the number of columns later changes (e.g. the window is
-// resized to a very different width).
-const CLOCK_WIDGET = { id: 'widget-clock', type: 'clock', x: 0, y: 0, w: 10, h: 2 }
+// and the clock's w always equals the full column count) and pins them in
+// place (static: true) so they can no longer be dragged/resized - so the
+// x/w/h stored here are only meaningful as an initial guess/fallback and
+// never go stale even if the number of columns later changes (e.g. the
+// window is resized to a very different width).
+const CLOCK_WIDGET = {
+  id: 'widget-clock',
+  type: 'clock',
+  x: 0,
+  y: 0,
+  w: 10,
+  h: 2,
+  fontFamily: 'default',
+  hour12: false,
+  showSeconds: true,
+  showDate: true,
+}
 const SEARCH_WIDGET = { id: 'widget-search', type: 'search', x: 2, y: 2, w: 6, h: 1 }
 // How many rows the widgets above occupy, used to push pre-existing
 // bookmarks down out of the way the one time they're introduced.

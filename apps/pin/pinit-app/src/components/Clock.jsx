@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CLOCK_FONTS } from '../utils/bookmarkSerialization'
 
 function useClock() {
   const [now, setNow] = useState(new Date())
@@ -11,14 +12,15 @@ function useClock() {
   return now
 }
 
-function Clock() {
+function Clock({ fontFamily = 'default', hour12 = false, showSeconds = true, showDate = true }) {
   const now = useClock()
+  const resolvedFontFamily = CLOCK_FONTS.find((font) => font.id === fontFamily)?.fontFamily ?? 'inherit'
 
   const time = now.toLocaleTimeString('ko-KR', {
     hour: '2-digit',
     minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
+    ...(showSeconds ? { second: '2-digit' } : {}),
+    hour12,
   })
 
   const date = now.toLocaleDateString('ko-KR', {
@@ -29,7 +31,10 @@ function Clock() {
   })
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-[2cqh] text-white select-none">
+    <div
+      style={{ fontFamily: resolvedFontFamily }}
+      className="flex h-full w-full flex-col items-center justify-center gap-[2cqh] text-white select-none"
+    >
       {/* Sized in container-query width units (relative to the widget's own
           box - see WidgetTile's containerType) so the text visibly scales as
           the widget is resized, with a min/max clamp so it stays readable at
@@ -40,12 +45,14 @@ function Clock() {
       >
         {time}
       </span>
-      <span
-        style={{ fontSize: 'clamp(0.7rem, 4cqw, 1.25rem)' }}
-        className="font-medium tracking-wide text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
-      >
-        {date}
-      </span>
+      {showDate && (
+        <span
+          style={{ fontSize: 'clamp(0.7rem, 4cqw, 1.25rem)' }}
+          className="font-medium tracking-wide text-white/90 drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
+        >
+          {date}
+        </span>
+      )}
     </div>
   )
 }

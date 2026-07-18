@@ -1,10 +1,10 @@
 import { GridLayout, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
 import { noOverlapCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
-import BookmarkTile, { DELETE_BUTTON_CLASS } from './BookmarkTile'
+import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
-import WidgetTile from './WidgetTile'
+import WidgetTile, { WIDGET_SETTINGS_BUTTON_CLASS } from './WidgetTile'
 
 const ROW_HEIGHT = 108
 const MARGIN = [28, 28]
@@ -39,7 +39,7 @@ function clampY(y, h, maxRows) {
   return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
 }
 
-function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode }) {
+function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, onOpenSettings, isEditMode }) {
   const { width, containerRef, mounted } = useContainerWidth()
   const containerHeight = useContainerHeight(containerRef)
   const cols = computeCols(width)
@@ -51,16 +51,19 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
   // instead of trusting their stored x/w, so they never end up looking
   // "stuck on the left" after the column count changes (e.g. the window is
   // resized, or a saved layout is opened on a different-width screen).
+  // Both are also pinned with `static: true` - they can no longer be
+  // dragged or resized at all, and other (non-static) items get pushed out
+  // of *their* way automatically, never the reverse.
   // Regular bookmarks are clamped so they can't fall off-grid if the
   // column/row count has since shrunk (e.g. a much narrower/shorter window,
   // or a layout saved on desktop being opened on a small mobile screen).
   const layout = bookmarks.map(({ id, type, x, y, w, h }) => {
+    const isWidget = type === 'clock' || type === 'search'
     const itemW = type === 'clock' ? cols : Math.min(w, cols)
-    const itemX =
-      type === 'clock' || type === 'search'
-        ? Math.max(0, Math.round((cols - itemW) / 2))
-        : Math.min(x, Math.max(0, cols - itemW))
-    return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h }
+    const itemX = isWidget
+      ? Math.max(0, Math.round((cols - itemW) / 2))
+      : Math.min(x, Math.max(0, cols - itemW))
+    return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h, static: isWidget }
   })
 
   const handleLayoutChange = (newLayout) => {
@@ -86,13 +89,10 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
     if (!target) return
     // compactType must be 'vertical' here, not null. With compactType: null,
     // moveElement's collision handling is actually a *swap* (the colliding
-    // neighbor jumps to the dragged item's old slot) rather than a push. That
-    // happened to look fine for same-sized 1x1 icons, but it silently failed
-    // to move anything out of the way of the clock widget (full-width,
-    // h: 2) - and didn't cascade into whatever was *below* the widget either
-    // - which is how multiple icons ended up stacked on top of it.
+    // neighbor jumps to the dragged item's old slot) rather than a push.
     // 'vertical' gives real "push down, and keep pushing whatever that then
-    // collides with" semantics.
+    // collides with" semantics - and correctly never moves the clock/search
+    // widgets themselves, since they're static (see `layout` above).
     const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, 'vertical', cols, false)
     // moveElement's push-away doesn't know about maxRows, so a push can
     // still shove a neighbor past the bottom of the screen even though the
@@ -101,12 +101,6 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
     // as a safety net.
     const bounded = resolved.map((item) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
     handleLayoutChange(bounded)
-  }
-
-  // Resizing (only the 'se' handle is enabled below) never pushes other
-  // items, so the raw resized layout can be committed as-is.
-  const handleResizeStop = (resizedLayout) => {
-    handleLayoutChange(resizedLayout)
   }
 
   return (
@@ -130,33 +124,47 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
             rowHeight: ROW_HEIGHT,
             margin: MARGIN,
             containerPadding: CONTAINER_PADDING,
-            // Keeps dragging/resizing from going below the visible screen -
-            // fits to whatever's actually on screen (mobile or desktop)
-            // instead of a fixed row count.
+            // Keeps dragging from going below the visible screen - fits to
+            // whatever's actually on screen (mobile or desktop) instead of
+            // a fixed row count.
             maxRows,
           }}
-          // Bookmarks/widgets only move/resize while the pencil ("edit")
-          // toggle is on, like rearranging widgets on an Android home
-          // screen. The delete ("x") button on each tile and the search
-          // widget's text input carry/match these selectors so pressing or
-          // typing in them never starts a drag.
-          dragConfig={{ enabled: isEditMode, cancel: `input, .${DELETE_BUTTON_CLASS}` }}
-          resizeConfig={{ enabled: isEditMode, handles: ['se'] }}
+          // Bookmarks only move while the pencil ("edit") toggle is on, like
+          // rearranging app icons on an Android home screen - the clock and
+          // search bar are excluded entirely via `static` above. The
+          // delete/settings buttons on each tile (and the search widget's
+          // text input) carry/match these selectors so pressing or typing
+          // in them never starts a drag.
+          dragConfig={{
+            enabled: isEditMode,
+            cancel: `input, .${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}`,
+          }}
+          // Resizing removed entirely - every tile keeps a fixed size now.
+          resizeConfig={{ enabled: false }}
           onDragStop={handleDragStop}
-          onResizeStop={handleResizeStop}
         >
           {bookmarks.map((item) => (
             <div key={item.id}>
               {item.type === 'clock' ? (
-                <WidgetTile isEditMode={isEditMode}>
-                  <Clock />
+                <WidgetTile isEditMode={isEditMode} onOpenSettings={() => onOpenSettings(item)}>
+                  <Clock
+                    fontFamily={item.fontFamily}
+                    hour12={item.hour12}
+                    showSeconds={item.showSeconds}
+                    showDate={item.showDate}
+                  />
                 </WidgetTile>
               ) : item.type === 'search' ? (
                 <WidgetTile isEditMode={isEditMode}>
                   <SearchBar />
                 </WidgetTile>
               ) : (
-                <BookmarkTile bookmark={item} onDelete={onDeleteBookmark} isEditMode={isEditMode} />
+                <BookmarkTile
+                  bookmark={item}
+                  onDelete={onDeleteBookmark}
+                  onOpenSettings={onOpenSettings}
+                  isEditMode={isEditMode}
+                />
               )}
             </div>
           ))}
