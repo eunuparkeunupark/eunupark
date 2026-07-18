@@ -40,10 +40,21 @@ function stripPosition(item) {
   return identity
 }
 
+function clockWidthForCols(cols, breakpoint) {
+  if (breakpoint === 'mobile') return Math.max(3, cols - 1)
+  return Math.max(4, Math.min(cols, Math.round(cols * 0.42)))
+}
+
 function defaultSlot(item, breakpoint) {
   const cols = colsForBreakpoint(breakpoint)
-  if (item.type === 'clock') return { x: 0, y: 0, w: cols, h: 2 }
-  if (item.type === 'search') return { x: 0, y: 2, w: cols, h: 1 }
+  if (item.type === 'clock') {
+    const w = clockWidthForCols(cols, breakpoint)
+    return { x: Math.max(0, Math.round((cols - w) / 2)), y: 0, w, h: 2 }
+  }
+  if (item.type === 'search') {
+    const w = breakpoint === 'mobile' ? cols : Math.min(6, cols)
+    return { x: Math.max(0, Math.round((cols - w) / 2)), y: 2, w, h: 1 }
+  }
   return { x: 0, y: WIDGETS_ROW_SPAN, w: 1, h: 1 }
 }
 
@@ -55,9 +66,11 @@ export function packLayoutForBreakpoint(items, breakpoint) {
 
   for (const item of items) {
     if (item.type === 'clock') {
-      layout[item.id] = { x: 0, y: 0, w: cols, h: 2 }
+      const w = clockWidthForCols(cols, breakpoint)
+      layout[item.id] = { x: Math.max(0, Math.round((cols - w) / 2)), y: 0, w, h: 2 }
     } else if (item.type === 'search') {
-      layout[item.id] = { x: 0, y: 2, w: cols, h: 1 }
+      const w = breakpoint === 'mobile' ? cols : Math.min(6, cols)
+      layout[item.id] = { x: Math.max(0, Math.round((cols - w) / 2)), y: 2, w, h: 1 }
     } else {
       layout[item.id] = {
         x: appIndex % cols,

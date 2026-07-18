@@ -86,18 +86,22 @@ function BookmarkGrid({
 
   const visibleItems = bookmarks.filter((item) => item.visible !== false)
 
-  // Search bar width follows the column count on phone (full-ish width) and
-  // stays a centered band on desktop.
-  const searchW = Math.min(cols, width > 0 && width < LAYOUT_BREAKPOINT_PX ? cols : Math.min(6, cols))
+  const isPhone = width > 0 && width < LAYOUT_BREAKPOINT_PX
+  // Search: full-ish on phone, centered band on desktop.
+  const searchW = Math.min(cols, isPhone ? cols : Math.min(6, cols))
+  // Clock: much narrower than the full board so its hit-box / hover area
+  // doesn't stretch edge-to-edge (was feeling like a giant invisible button).
+  const clockW = Math.min(cols, isPhone ? Math.max(3, cols - 1) : Math.max(4, Math.round(cols * 0.42)))
 
   const layout = ejectFromStaticWidgets(
     visibleItems.map(({ id, type, x, y, w, h }) => {
       const isWidget = type === 'clock' || type === 'search'
-      const itemW = type === 'clock' ? cols : type === 'search' ? searchW : Math.min(w, cols)
+      const itemW = type === 'clock' ? clockW : type === 'search' ? searchW : Math.min(w, cols)
       const itemX = isWidget
         ? Math.max(0, Math.round((cols - itemW) / 2))
         : Math.min(x, Math.max(0, cols - itemW))
-      return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h, static: isWidget }
+      const itemH = type === 'clock' ? 2 : h
+      return { i: id, x: itemX, y: clampY(y, itemH, maxRows), w: itemW, h: itemH, static: isWidget }
     }),
     maxRows,
   )
@@ -148,6 +152,7 @@ function BookmarkGrid({
             <div key={item.id} className="overflow-hidden">
               {item.type === 'clock' ? (
                 <WidgetTile
+                  compact
                   isEditMode={isEditMode}
                   onOpenSettings={onOpenWidgetSettings}
                   onHide={() => onHideWidget(item.id)}
