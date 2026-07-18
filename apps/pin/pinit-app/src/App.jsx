@@ -1,15 +1,16 @@
 import { useRef, useState } from 'react'
-import { Check, Image as ImageIcon, Pencil, Plus } from 'lucide-react'
+import { Check, Image as ImageIcon, Pencil, Plus, RotateCcw, Settings } from 'lucide-react'
 import { bottom } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import { usePersistedBookmarks } from './hooks/usePersistedBookmarks'
 import { usePersistedBackground } from './hooks/usePersistedBackground'
 import { useAuthUser } from './hooks/useAuthUser'
 import { useCloudBookmarkSync } from './hooks/useCloudBookmarkSync'
+import { resetLayoutPositions } from './utils/bookmarkSerialization'
 import BookmarkGrid from './components/BookmarkGrid'
 import AddBookmarkModal from './components/AddBookmarkModal'
 import EditBookmarkModal from './components/EditBookmarkModal'
-import ClockSettingsModal from './components/ClockSettingsModal'
+import WidgetSettingsModal from './components/WidgetSettingsModal'
 import GoogleLoginButton from './components/GoogleLoginButton'
 
 function App() {
@@ -19,9 +20,12 @@ function App() {
   const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
 
   const [isModalOpen, setIsModalOpen] = useState(false)
-  // The bookmark/clock currently open in the settings modal (X 옆의 설정
-  // 버튼으로 여는 편집창), or null when no settings modal is open.
+  // The bookmark currently open in the rename/edit-link modal (X 옆의 설정
+  // 버튼으로 여는 편집창), or null when it's closed.
   const [settingsItemId, setSettingsItemId] = useState(null)
+  // Shared show/hide + font/format panel for the clock and search widgets -
+  // opened from either widget's own gear button or the toolbar's.
+  const [isWidgetSettingsOpen, setIsWidgetSettingsOpen] = useState(false)
   // Android-widget-style customize mode: toggled by the pencil button. While
   // active, bookmarks show a grid overlay and can be dragged/resized; while
   // inactive they behave as plain, static links.
@@ -78,7 +82,18 @@ function App() {
     setBookmarks((prev) => prev.map((bookmark) => (bookmark.id === id ? { ...bookmark, ...patch } : bookmark)))
   }
 
+  const handleHideWidget = (id) => {
+    handleUpdateBookmark(id, { visible: false })
+  }
+
+  const handleResetLayout = () => {
+    if (!window.confirm('모든 아이콘/위젯의 위치를 초기 배열로 되돌릴까요?')) return
+    setBookmarks((prev) => resetLayoutPositions(prev))
+  }
+
   const settingsItem = bookmarks.find((bookmark) => bookmark.id === settingsItemId) ?? null
+  const clockItem = bookmarks.find((bookmark) => bookmark.type === 'clock') ?? null
+  const searchItem = bookmarks.find((bookmark) => bookmark.type === 'search') ?? null
 
   return (
     <div
@@ -105,12 +120,21 @@ function App() {
             so they were invisible - this makes them visible so it's obvious
             *something* is wrong instead of silently not syncing. */}
         {syncError && (
-          <span
+          <button
+            type="button"
+            // `title` only shows on hover, which doesn't exist on touch
+            // devices - clicking/tapping shows the same detail via alert so
+            // it's actually visible on a phone.
             title={`클라우드 동기화 실패 (다른 기기와 연동되지 않습니다): ${syncError.code ?? syncError.message ?? syncError}`}
+            onClick={() =>
+              window.alert(
+                `클라우드 동기화 실패 (다른 기기와 연동되지 않습니다)\n\n${syncError.code ?? syncError.message ?? syncError}`,
+              )
+            }
             className="flex h-11 w-11 items-center justify-center rounded-full bg-red-500/80 text-white backdrop-blur-md"
           >
             ⚠
-          </span>
+          </button>
         )}
 
         <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
@@ -135,6 +159,28 @@ function App() {
 
         <button
           type="button"
+          onClick={() => setIsWidgetSettingsOpen(true)}
+          aria-label="위젯 설정"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
+        >
+          <Settings size={20} />
+        </button>
+
+        {/* Only shown in edit mode, since it only makes sense as a fix for
+            whatever the drag-and-drop rearranging just did. */}
+        {isEditMode && (
+          <button
+            type="button"
+            onClick={handleResetLayout}
+            aria-label="위치 초기화"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
+          >
+            <RotateCcw size={18} />
+          </button>
+        )}
+
+        <button
+          type="button"
           onClick={() => setIsEditMode((prev) => !prev)}
           aria-label={isEditMode ? '편집 완료' : '위젯 편집'}
           className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
@@ -154,6 +200,8 @@ function App() {
             onLayoutChange={handleLayoutChange}
             onDeleteBookmark={handleDeleteBookmark}
             onOpenSettings={(item) => setSettingsItemId(item.id)}
+            onOpenWidgetSettings={() => setIsWidgetSettingsOpen(true)}
+            onHideWidget={handleHideWidget}
             isEditMode={isEditMode}
           />
         </div>
@@ -165,19 +213,19 @@ function App() {
         onAdd={handleAddBookmark}
       />
 
-      {settingsItem?.type === 'clock' && (
-        <ClockSettingsModal
-          item={settingsItem}
-          onClose={() => setSettingsItemId(null)}
-          onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
-        />
-      )}
+      <EditBookmarkModal
+        item={settingsItem}
+        onClose={() => setSettingsItemId(null)}
+        onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
+      />
 
-      {settingsItem && settingsItem.type !== 'clock' && (
-        <EditBookmarkModal
-          item={settingsItem}
-          onClose={() => setSettingsItemId(null)}
-          onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
+      {isWidgetSettingsOpen && (
+        <WidgetSettingsModal
+          clockItem={clockItem}
+          searchItem={searchItem}
+          onUpdateClock={(patch) => clockItem && handleUpdateBookmark(clockItem.id, patch)}
+          onUpdateSearch={(patch) => searchItem && handleUpdateBookmark(searchItem.id, patch)}
+          onClose={() => setIsWidgetSettingsOpen(false)}
         />
       )}
     </div>

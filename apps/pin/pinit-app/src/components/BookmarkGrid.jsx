@@ -4,7 +4,7 @@ import { useContainerHeight } from '../hooks/useContainerHeight'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
-import WidgetTile, { WIDGET_SETTINGS_BUTTON_CLASS } from './WidgetTile'
+import WidgetTile, { WIDGET_HIDE_BUTTON_CLASS, WIDGET_SETTINGS_BUTTON_CLASS } from './WidgetTile'
 
 const ROW_HEIGHT = 108
 const MARGIN = [28, 28]
@@ -39,11 +39,25 @@ function clampY(y, h, maxRows) {
   return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
 }
 
-function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, onOpenSettings, isEditMode }) {
+function BookmarkGrid({
+  bookmarks,
+  onLayoutChange,
+  onDeleteBookmark,
+  onOpenSettings,
+  onOpenWidgetSettings,
+  onHideWidget,
+  isEditMode,
+}) {
   const { width, containerRef, mounted } = useContainerWidth()
   const containerHeight = useContainerHeight(containerRef)
   const cols = computeCols(width)
   const maxRows = computeMaxRows(containerHeight)
+
+  // A widget hidden via its X button (or the widget settings panel) stays
+  // in `bookmarks` with visible: false, so its font/format settings and
+  // toggle survive being turned back on - just don't give it a grid slot or
+  // render it while off.
+  const visibleItems = bookmarks.filter((item) => item.visible !== false)
 
   // The clock is always a full-width "banner" (x: 0, w: cols) and the
   // search bar always stays horizontally centered within whatever the
@@ -57,7 +71,7 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, onOpenSetti
   // Regular bookmarks are clamped so they can't fall off-grid if the
   // column/row count has since shrunk (e.g. a much narrower/shorter window,
   // or a layout saved on desktop being opened on a small mobile screen).
-  const layout = bookmarks.map(({ id, type, x, y, w, h }) => {
+  const layout = visibleItems.map(({ id, type, x, y, w, h }) => {
     const isWidget = type === 'clock' || type === 'search'
     const itemW = type === 'clock' ? cols : Math.min(w, cols)
     const itemX = isWidget
@@ -137,16 +151,20 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, onOpenSetti
           // in them never starts a drag.
           dragConfig={{
             enabled: isEditMode,
-            cancel: `input, .${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}`,
+            cancel: `input, .${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}, .${WIDGET_HIDE_BUTTON_CLASS}`,
           }}
           // Resizing removed entirely - every tile keeps a fixed size now.
           resizeConfig={{ enabled: false }}
           onDragStop={handleDragStop}
         >
-          {bookmarks.map((item) => (
+          {visibleItems.map((item) => (
             <div key={item.id}>
               {item.type === 'clock' ? (
-                <WidgetTile isEditMode={isEditMode} onOpenSettings={() => onOpenSettings(item)}>
+                <WidgetTile
+                  isEditMode={isEditMode}
+                  onOpenSettings={onOpenWidgetSettings}
+                  onHide={() => onHideWidget(item.id)}
+                >
                   <Clock
                     fontFamily={item.fontFamily}
                     hour12={item.hour12}
@@ -155,7 +173,11 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, onOpenSetti
                   />
                 </WidgetTile>
               ) : item.type === 'search' ? (
-                <WidgetTile isEditMode={isEditMode}>
+                <WidgetTile
+                  isEditMode={isEditMode}
+                  onOpenSettings={onOpenWidgetSettings}
+                  onHide={() => onHideWidget(item.id)}
+                >
                   <SearchBar />
                 </WidgetTile>
               ) : (

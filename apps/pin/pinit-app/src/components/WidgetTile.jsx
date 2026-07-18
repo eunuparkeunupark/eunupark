@@ -1,19 +1,22 @@
-import { Settings } from 'lucide-react'
+import { Settings, X } from 'lucide-react'
 
-// Matched by BookmarkGrid's dragConfig.cancel, same purpose as
-// BookmarkTile's button classes (kept for consistency even though widgets
-// are no longer draggable, in case that ever changes again).
+// Matched by BookmarkGrid's dragConfig.cancel so pressing either button
+// never starts a react-grid-layout drag.
 export const WIDGET_SETTINGS_BUTTON_CLASS = 'widget-settings-handle'
+export const WIDGET_HIDE_BUTTON_CLASS = 'widget-hide-handle'
 
-// Wraps non-bookmark grid items (Clock, SearchBar). Clock and SearchBar are
-// pinned in place (static in BookmarkGrid's layout) so there's no drag/
-// resize affordance to show here anymore - the only optional chrome is a
-// settings button (passed only for widgets that have settings, e.g. Clock).
+// Wraps non-bookmark grid items (Clock, SearchBar). They're pinned in place
+// (static in BookmarkGrid's layout) so there's no drag/resize affordance to
+// show here anymore - the chrome is a settings button (opens the shared
+// widget settings panel) and an X button (hides the widget, rather than
+// deleting it outright, since it can always be turned back on from that
+// same panel). Both mirror BookmarkTile's delete-button visibility rule:
+// always visible in edit mode, hover-reveal otherwise.
 //
 // `containerType: 'inline-size'` turns this div into a CSS container query
 // context, so a widget like Clock can size its font with `cqw`/`cqh` units
 // that track *this box's* actual pixel size.
-function WidgetTile({ isEditMode, onOpenSettings, children }) {
+function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
   return (
     <div
       style={{ containerType: 'inline-size' }}
@@ -21,7 +24,11 @@ function WidgetTile({ isEditMode, onOpenSettings, children }) {
     >
       {children}
 
-      {onOpenSettings && (
+      <div
+        className={`absolute right-1 top-1 z-10 flex items-center gap-1 transition-opacity ${
+          isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+        }`}
+      >
         <button
           type="button"
           onMouseDown={(event) => event.stopPropagation()}
@@ -31,13 +38,25 @@ function WidgetTile({ isEditMode, onOpenSettings, children }) {
             onOpenSettings()
           }}
           aria-label="위젯 설정"
-          className={`${WIDGET_SETTINGS_BUTTON_CLASS} absolute right-1 top-1 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-opacity hover:bg-purple-500 ${
-            isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-          }`}
+          className={`${WIDGET_SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-purple-500`}
         >
           <Settings size={11} strokeWidth={2.5} />
         </button>
-      )}
+
+        <button
+          type="button"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            onHide()
+          }}
+          aria-label="위젯 숨기기"
+          className={`${WIDGET_HIDE_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-red-500`}
+        >
+          <X size={12} strokeWidth={3} />
+        </button>
+      </div>
     </div>
   )
 }

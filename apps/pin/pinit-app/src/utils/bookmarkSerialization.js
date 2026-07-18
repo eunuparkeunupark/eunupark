@@ -38,11 +38,20 @@ const CLOCK_WIDGET = {
   hour12: false,
   showSeconds: true,
   showDate: true,
+  // Widgets can be hidden (via their own X button, or the app-wide widget
+  // settings panel) without actually deleting them, so turning them back on
+  // later doesn't lose their font/format settings.
+  visible: true,
 }
-const SEARCH_WIDGET = { id: 'widget-search', type: 'search', x: 2, y: 2, w: 6, h: 1 }
+const SEARCH_WIDGET = { id: 'widget-search', type: 'search', x: 2, y: 2, w: 6, h: 1, visible: true }
 // How many rows the widgets above occupy, used to push pre-existing
 // bookmarks down out of the way the one time they're introduced.
 const WIDGETS_ROW_SPAN = 3
+// Column count assumed when repacking bookmarks in resetLayoutPositions -
+// intentionally the same as BookmarkGrid's MIN_COLS floor, so the reset grid
+// looks sane even on the narrowest supported screen; BookmarkGrid centers/
+// clamps everything to the *actual* column count on render regardless.
+const RESET_COLS = 6
 
 // Layouts saved before the clock/search-bar-as-widgets feature only contain
 // bookmarks starting at y: 0. Inject the default widgets (once) and shift
@@ -103,4 +112,29 @@ export function fromFirestoreBookmarks(bookmarks) {
     ...bookmark,
     y: bookmark.y === INFINITY_SENTINEL ? Infinity : bookmark.y,
   }))
+}
+
+// "초기화" (reset positions) button: snaps the clock/search bar back to
+// their canonical spot (in case they drifted before they became static, or
+// just to undo a confusing state) and re-packs every app icon into a clean
+// left-to-right, top-to-bottom grid below them - without touching each
+// item's own settings (name/url, clock font/format, visibility).
+export function resetLayoutPositions(bookmarks) {
+  const clock = bookmarks.find((item) => item.type === 'clock')
+  const search = bookmarks.find((item) => item.type === 'search')
+  const apps = bookmarks.filter((item) => item.type === 'bookmark')
+
+  const resetApps = apps.map((app, index) => ({
+    ...app,
+    x: index % RESET_COLS,
+    y: WIDGETS_ROW_SPAN + Math.floor(index / RESET_COLS),
+    w: 1,
+    h: 1,
+  }))
+
+  return [
+    clock && { ...clock, x: CLOCK_WIDGET.x, y: CLOCK_WIDGET.y, w: CLOCK_WIDGET.w, h: CLOCK_WIDGET.h },
+    search && { ...search, x: SEARCH_WIDGET.x, y: SEARCH_WIDGET.y, w: SEARCH_WIDGET.w, h: SEARCH_WIDGET.h },
+    ...resetApps,
+  ].filter(Boolean)
 }
