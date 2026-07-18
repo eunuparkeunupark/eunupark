@@ -1,8 +1,7 @@
+import { useState } from 'react'
 import { LogOut } from 'lucide-react'
 import { useLanguage } from '../i18n/LanguageContext'
 
-// Minimal multi-color Google "G" mark, used on the sign-in button per
-// Google's branding (text label + logo, no external image dependency).
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 48 48" width={18} height={18} aria-hidden="true">
@@ -28,6 +27,8 @@ function GoogleIcon() {
 
 function GoogleLoginButton({ user, onLogin, onLogout }) {
   const { t } = useLanguage()
+  // Touch devices don't have hover - tapping the avatar toggles the chip open.
+  const [touchOpen, setTouchOpen] = useState(false)
 
   if (!user) {
     return (
@@ -42,33 +43,64 @@ function GoogleLoginButton({ user, onLogin, onLogout }) {
     )
   }
 
+  const displayName = user.displayName ?? user.email ?? ''
+
   return (
-    <div className="flex h-9 max-w-[9.5rem] items-center gap-1.5 rounded-full bg-white/15 px-1.5 text-white shadow-sm backdrop-blur-md sm:h-11 sm:max-w-none sm:gap-2 sm:px-2">
-      {user.photoURL ? (
-        <img
-          src={user.photoURL}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="h-7 w-7 shrink-0 rounded-full object-cover sm:h-8 sm:w-8"
-        />
-      ) : (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/25 text-xs font-semibold sm:h-8 sm:w-8 sm:text-sm">
-          {(user.displayName ?? user.email ?? '?').charAt(0).toUpperCase()}
-        </span>
-      )}
-
-      <span className="hidden min-w-0 truncate text-sm font-medium sm:inline sm:max-w-[8rem]">
-        {user.displayName ?? user.email}
-      </span>
-
-      <button
-        type="button"
-        onClick={onLogout}
-        aria-label={t.signOut}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+    <div
+      className="group/profile relative"
+      onMouseLeave={() => setTouchOpen(false)}
+    >
+      <div
+        className={`flex h-9 items-center overflow-hidden rounded-full bg-white/15 text-white shadow-sm backdrop-blur-md transition-[max-width,padding,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:h-11 ${
+          touchOpen
+            ? 'max-w-[14rem] bg-white/25 py-0 pl-1 pr-1.5'
+            : 'max-w-9 px-0 sm:max-w-11 group-hover/profile:max-w-[14rem] group-hover/profile:bg-white/25 group-hover/profile:pl-1 group-hover/profile:pr-1.5'
+        }`}
       >
-        <LogOut size={15} />
-      </button>
+        <button
+          type="button"
+          aria-expanded={touchOpen}
+          aria-label={displayName || t.signOut}
+          onClick={() => setTouchOpen((open) => !open)}
+          className="flex h-9 w-9 shrink-0 items-center justify-center sm:h-11 sm:w-11"
+        >
+          {user.photoURL ? (
+            <img
+              src={user.photoURL}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="h-8 w-8 rounded-full object-cover ring-2 ring-white/30 sm:h-9 sm:w-9"
+            />
+          ) : (
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/25 text-xs font-semibold ring-2 ring-white/30 sm:h-9 sm:w-9 sm:text-sm">
+              {displayName.charAt(0).toUpperCase() || '?'}
+            </span>
+          )}
+        </button>
+
+        <div
+          className={`flex min-w-0 items-center gap-1 overflow-hidden transition-[opacity,transform,max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            touchOpen
+              ? 'max-w-[10rem] translate-x-0 opacity-100'
+              : 'max-w-0 -translate-x-1 opacity-0 group-hover/profile:max-w-[10rem] group-hover/profile:translate-x-0 group-hover/profile:opacity-100'
+          }`}
+        >
+          <span className="ml-1 max-w-[7rem] truncate text-sm font-medium whitespace-nowrap">
+            {displayName}
+          </span>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onLogout()
+            }}
+            aria-label={t.signOut}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+          >
+            <LogOut size={15} />
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

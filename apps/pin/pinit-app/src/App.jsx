@@ -112,7 +112,7 @@ function App() {
           <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {syncError && !syncWarningDismissed && (
             <div className="relative">
               <button
@@ -160,15 +160,47 @@ function App() {
             </div>
           )}
 
-          <button type="button" onClick={handleBackgroundButtonClick} aria-label={t.changeBackground} className={toolBtn}>
-            <ImageIcon size={18} className="sm:hidden" />
-            <ImageIcon size={20} className="hidden sm:block" />
-          </button>
+          {/* Edit-only tools (gallery / add / reset) slide out when pencil is on. */}
+          <div
+            className={`flex items-center gap-1.5 overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-2 ${
+              isEditMode
+                ? 'mr-0.5 max-w-[12rem] opacity-100 sm:max-w-[14rem]'
+                : 'mr-0 max-w-0 opacity-0'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={handleBackgroundButtonClick}
+              aria-label={t.changeBackground}
+              tabIndex={isEditMode ? 0 : -1}
+              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+            >
+              <ImageIcon size={18} className="sm:hidden" />
+              <ImageIcon size={20} className="hidden sm:block" />
+            </button>
 
-          <button type="button" onClick={() => setIsModalOpen(true)} aria-label={t.addBookmark} className={toolBtn}>
-            <Plus size={20} className="sm:hidden" />
-            <Plus size={22} className="hidden sm:block" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(true)}
+              aria-label={t.addBookmark}
+              tabIndex={isEditMode ? 0 : -1}
+              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform delay-75 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+            >
+              <Plus size={20} className="sm:hidden" />
+              <Plus size={22} className="hidden sm:block" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleResetLayout}
+              aria-label={t.resetLayout}
+              tabIndex={isEditMode ? 0 : -1}
+              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform delay-100 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
+            >
+              <RotateCcw size={16} className="sm:hidden" />
+              <RotateCcw size={18} className="hidden sm:block" />
+            </button>
+          </div>
 
           <button
             type="button"
@@ -179,13 +211,6 @@ function App() {
             <Settings size={18} className="sm:hidden" />
             <Settings size={20} className="hidden sm:block" />
           </button>
-
-          {isEditMode && (
-            <button type="button" onClick={handleResetLayout} aria-label={t.resetLayout} className={toolBtn}>
-              <RotateCcw size={16} className="sm:hidden" />
-              <RotateCcw size={18} className="hidden sm:block" />
-            </button>
-          )}
 
           <button
             type="button"

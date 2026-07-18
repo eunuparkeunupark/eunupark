@@ -35,7 +35,7 @@ function Clock({ fontFamily = 'default', hour12 = false, showSeconds = true, sho
   return (
     <div
       style={{ fontFamily: resolvedFontFamily }}
-      className="flex h-full w-full flex-col items-center justify-center gap-[2cqh] text-white select-none"
+      className="flex h-full w-full flex-col items-center justify-center gap-[2cqh] text-white select-none transition-transform duration-200"
     >
       {/* Sized in container-query width units (relative to the widget's own
           box - see WidgetTile's containerType) so the text visibly scales as

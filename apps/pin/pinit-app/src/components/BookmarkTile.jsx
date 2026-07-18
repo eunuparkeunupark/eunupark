@@ -76,11 +76,11 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         onDragStart={(event) => event.preventDefault()}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
-        className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-white transition-colors sm:gap-2 sm:px-2 sm:py-3 ${
-          isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing hover:bg-white/10'
+        className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-white transition-[transform,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 sm:gap-2 sm:px-2 sm:py-3 ${
+          isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing [@media(hover:hover)]:hover:bg-white/10'
         }`}
       >
-        <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[1.15rem] shadow-lg transition-transform group-hover:scale-105 sm:h-14 sm:w-14 sm:rounded-2xl">
+        <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[1.15rem] shadow-lg sm:h-14 sm:w-14 sm:rounded-2xl">
           {faviconUrl ? (
             <img
               src={faviconUrl}

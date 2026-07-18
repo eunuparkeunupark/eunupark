@@ -23,7 +23,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
   return (
     <div
       style={{ containerType: 'inline-size' }}
-      className="group relative flex h-full w-full items-center justify-center rounded-2xl"
+      className="group relative flex h-full w-full items-center justify-center rounded-2xl transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-[1.06] active:scale-[1.03]"
     >
       {children}
 
