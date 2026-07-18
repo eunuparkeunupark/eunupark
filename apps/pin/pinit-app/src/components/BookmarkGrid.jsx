@@ -1,4 +1,5 @@
-import { GridLayout, noCompactor, useContainerWidth } from 'react-grid-layout'
+import { GridLayout, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
+import { noOverlapCompactor } from 'react-grid-layout/core'
 import BookmarkTile, { DELETE_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
@@ -52,6 +53,27 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
     onLayoutChange(updated)
   }
 
+  // The grid's live drag preview (below) uses noOverlapCompactor, so nothing
+  // is pushed out of the way while an icon is merely hovering over another -
+  // it only reflows once, right here, when the drag actually ends. Doing the
+  // push-resolution continuously on every drag frame (the library's default)
+  // compounds: each frame re-pushes the neighbor from wherever the *previous*
+  // frame already pushed it to, so a slow drag can drag a neighbor all the
+  // way down the board. Resolving once, against the untouched pre-drag
+  // `layout`, avoids that entirely.
+  const handleDragStop = (_droppedLayout, _oldItem, newItem) => {
+    const target = getLayoutItem(layout, newItem.i)
+    if (!target) return
+    const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, null, cols, false)
+    handleLayoutChange(resolved)
+  }
+
+  // Resizing (only the 'se' handle is enabled below) never pushes other
+  // items, so the raw resized layout can be committed as-is.
+  const handleResizeStop = (resizedLayout) => {
+    handleLayoutChange(resizedLayout)
+  }
+
   return (
     <div ref={containerRef} className="relative flex w-full flex-1 flex-col">
       {mounted && (
@@ -60,8 +82,11 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
           layout={layout}
           className="flex-1"
           // Items stay exactly where they're dropped instead of being
-          // pulled back up to fill empty rows above them.
-          compactor={noCompactor}
+          // pulled back up to fill empty rows above them, and (per
+          // noOverlapCompactor) are also free to overlap while a drag is in
+          // progress - see handleDragStop for why the reflow itself is
+          // deferred to drop time instead of happening live here.
+          compactor={noOverlapCompactor}
           // Let the grid fill its parent's height (see className above)
           // instead of shrink-wrapping to only as tall as the bookmarks.
           autoSize={false}
@@ -78,7 +103,8 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
           // typing in them never starts a drag.
           dragConfig={{ enabled: isEditMode, cancel: `input, .${DELETE_BUTTON_CLASS}` }}
           resizeConfig={{ enabled: isEditMode, handles: ['se'] }}
-          onLayoutChange={handleLayoutChange}
+          onDragStop={handleDragStop}
+          onResizeStop={handleResizeStop}
         >
           {bookmarks.map((item) => (
             <div key={item.id}>
