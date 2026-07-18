@@ -1,4 +1,5 @@
 import { Settings, X } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
 
 // Matched by BookmarkGrid's dragConfig.cancel so pressing either button
 // never starts a react-grid-layout drag.
@@ -17,6 +18,8 @@ export const WIDGET_HIDE_BUTTON_CLASS = 'widget-hide-handle'
 // context, so a widget like Clock can size its font with `cqw`/`cqh` units
 // that track *this box's* actual pixel size.
 function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
+  const { t } = useLanguage()
+
   return (
     <div
       style={{ containerType: 'inline-size' }}
@@ -37,7 +40,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
             event.stopPropagation()
             onOpenSettings()
           }}
-          aria-label="위젯 설정"
+          aria-label={t.widgetSettingsAria}
           className={`${WIDGET_SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-neutral-500`}
         >
           <Settings size={11} strokeWidth={2.5} />
@@ -51,7 +54,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
             event.stopPropagation()
             onHide()
           }}
-          aria-label="위젯 숨기기"
+          aria-label={t.hideWidget}
           className={`${WIDGET_HIDE_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-red-500`}
         >
           <X size={12} strokeWidth={3} />

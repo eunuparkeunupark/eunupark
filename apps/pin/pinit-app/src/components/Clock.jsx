@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CLOCK_FONTS } from '../utils/bookmarkSerialization'
+import { useLanguage } from '../i18n/LanguageContext'
 
 function useClock() {
   const [now, setNow] = useState(new Date())
@@ -14,16 +15,17 @@ function useClock() {
 
 function Clock({ fontFamily = 'default', hour12 = false, showSeconds = true, showDate = true }) {
   const now = useClock()
+  const { localeTag } = useLanguage()
   const resolvedFontFamily = CLOCK_FONTS.find((font) => font.id === fontFamily)?.fontFamily ?? 'inherit'
 
-  const time = now.toLocaleTimeString('ko-KR', {
+  const time = now.toLocaleTimeString(localeTag, {
     hour: '2-digit',
     minute: '2-digit',
     ...(showSeconds ? { second: '2-digit' } : {}),
     hour12,
   })
 
-  const date = now.toLocaleDateString('ko-KR', {
+  const date = now.toLocaleDateString(localeTag, {
     year: 'numeric',
     month: 'long',
     day: 'numeric',

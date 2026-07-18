@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
 
-// Same look-and-feel as AddBookmarkModal, but pre-filled from an existing
-// bookmark and saving a patch instead of appending a new item.
 function EditBookmarkModal({ item, onClose, onSave }) {
+  const { t } = useLanguage()
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
 
-  // Re-sync the draft whenever a different bookmark is opened for editing.
   useEffect(() => {
     if (item) {
       setName(item.name)
@@ -41,11 +40,11 @@ function EditBookmarkModal({ item, onClose, onSave }) {
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-neutral-800">북마크 편집</h2>
+          <h2 className="text-lg font-bold text-neutral-800">{t.editBookmarkTitle}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="닫기"
+            aria-label={t.close}
             className="rounded-full p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
           >
             <X size={18} />
@@ -55,7 +54,7 @@ function EditBookmarkModal({ item, onClose, onSave }) {
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="edit-bookmark-name" className="text-sm font-medium text-neutral-600">
-              Name
+              {t.name}
             </label>
             <input
               id="edit-bookmark-name"
@@ -70,7 +69,7 @@ function EditBookmarkModal({ item, onClose, onSave }) {
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="edit-bookmark-url" className="text-sm font-medium text-neutral-600">
-              Link
+              {t.link}
             </label>
             <input
               id="edit-bookmark-url"
@@ -86,7 +85,7 @@ function EditBookmarkModal({ item, onClose, onSave }) {
             type="submit"
             className="mt-2 rounded-xl bg-[#636366] py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#48484A]"
           >
-            저장
+            {t.save}
           </button>
         </form>
       </div>

@@ -7,6 +7,7 @@ import { usePersistedBackground } from './hooks/usePersistedBackground'
 import { useAuthUser } from './hooks/useAuthUser'
 import { useCloudBookmarkSync } from './hooks/useCloudBookmarkSync'
 import { resetLayoutPositions } from './utils/bookmarkSerialization'
+import { useLanguage } from './i18n/LanguageContext'
 import BookmarkGrid from './components/BookmarkGrid'
 import AddBookmarkModal from './components/AddBookmarkModal'
 import EditBookmarkModal from './components/EditBookmarkModal'
@@ -14,29 +15,19 @@ import WidgetSettingsModal from './components/WidgetSettingsModal'
 import GoogleLoginButton from './components/GoogleLoginButton'
 
 function App() {
+  const { t } = useLanguage()
   const [bookmarks, setBookmarks] = usePersistedBookmarks()
   const [backgroundImage, setBackgroundImage] = usePersistedBackground()
   const { user, login, logout } = useAuthUser()
   const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
-  // Lets the user hide the sync warning for this session after they've
-  // seen it - the underlying Firestore rules issue still needs fixing in
-  // the Firebase Console for cloud sync to actually work. Re-show when
-  // the signed-in user changes (e.g. logout → login).
   const [syncWarningDismissed, setSyncWarningDismissed] = useState(false)
   useEffect(() => {
     setSyncWarningDismissed(false)
   }, [user?.uid])
 
   const [isModalOpen, setIsModalOpen] = useState(false)
-  // The bookmark currently open in the rename/edit-link modal (X 옆의 설정
-  // 버튼으로 여는 편집창), or null when it's closed.
   const [settingsItemId, setSettingsItemId] = useState(null)
-  // Shared show/hide + font/format panel for the clock and search widgets -
-  // opened from either widget's own gear button or the toolbar's.
   const [isWidgetSettingsOpen, setIsWidgetSettingsOpen] = useState(false)
-  // Android-widget-style customize mode: toggled by the pencil button. While
-  // active, bookmarks show a grid overlay and can be dragged/resized; while
-  // inactive they behave as plain, static links.
   const [isEditMode, setIsEditMode] = useState(false)
   const fileInputRef = useRef(null)
 
@@ -59,15 +50,10 @@ function App() {
       }
     }
     reader.readAsDataURL(file)
-
-    // Allow selecting the same file again later.
     event.target.value = ''
   }
 
   const handleAddBookmark = ({ name, url }) => {
-    // react-grid-layout v2 dropped v1's "y: Infinity auto-places at the
-    // bottom" behavior; it now expects the app to compute the next free row
-    // itself via the exported `bottom()` helper.
     const newBookmark = {
       id: `bookmark-${Date.now()}`,
       name,
@@ -95,7 +81,7 @@ function App() {
   }
 
   const handleResetLayout = () => {
-    if (!window.confirm('모든 아이콘/위젯의 위치를 초기 배열로 되돌릴까요?')) return
+    if (!window.confirm(t.resetLayoutConfirm)) return
     setBookmarks((prev) => resetLayoutPositions(prev))
   }
 
@@ -105,10 +91,6 @@ function App() {
 
   return (
     <div
-      // Fixed to the viewport (not just min-height) and clipped, so the
-      // whole page can never grow taller than the screen and scroll - the
-      // grid below is bounded to fit whatever's left of this exact height
-      // (see BookmarkGrid's maxRows).
       className="relative h-screen w-full overflow-hidden bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: `url(${backgroundImage})` }}
     >
@@ -123,28 +105,25 @@ function App() {
       />
 
       <div className="absolute right-6 top-6 z-20 flex items-center gap-3">
-        {/* Cloud sync is blocked until Firestore security rules allow the
-            signed-in user to read/write users/{uid}. Click for the fix;
-            the small × dismisses the badge for this session. */}
         {syncError && !syncWarningDismissed && (
           <div className="relative">
             <button
               type="button"
-              title="클라우드 동기화 실패 — 눌러서 해결 방법 보기"
+              title={t.syncWarningTitle}
               onClick={() =>
                 window.alert(
                   [
-                    '클라우드 동기화가 막혀 있습니다.',
-                    '(다른 기기와 위치가 연동되지 않습니다)',
+                    t.syncBlocked,
+                    t.syncBlockedHint,
                     '',
-                    `에러: ${syncError.code ?? syncError.message ?? syncError}`,
+                    `${t.syncErrorLabel}: ${syncError.code ?? syncError.message ?? syncError}`,
                     '',
-                    '해결 방법:',
-                    '1) console.firebase.google.com 접속',
-                    '2) pinit-12c93 프로젝트 → Firestore Database → 규칙',
-                    '3) 아래 규칙을 붙여넣고 게시(Publish):',
+                    t.syncFixTitle,
+                    t.syncFix1,
+                    t.syncFix2,
+                    t.syncFix3,
                     '',
-                    'rules_version = \'2\';',
+                    "rules_version = '2';",
                     'service cloud.firestore {',
                     '  match /databases/{database}/documents {',
                     '    match /users/{userId} {',
@@ -154,7 +133,7 @@ function App() {
                     '  }',
                     '}',
                     '',
-                    '(같은 내용이 프로젝트의 firestore.rules 파일에도 있습니다)',
+                    t.syncFixNote,
                   ].join('\n'),
                 )
               }
@@ -164,7 +143,7 @@ function App() {
             </button>
             <button
               type="button"
-              aria-label="경고 닫기"
+              aria-label={t.dismissWarning}
               onClick={() => setSyncWarningDismissed(true)}
               className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white"
             >
@@ -178,7 +157,7 @@ function App() {
         <button
           type="button"
           onClick={handleBackgroundButtonClick}
-          aria-label="배경 변경"
+          aria-label={t.changeBackground}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
         >
           <ImageIcon size={20} />
@@ -187,7 +166,7 @@ function App() {
         <button
           type="button"
           onClick={() => setIsModalOpen(true)}
-          aria-label="북마크 추가"
+          aria-label={t.addBookmark}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
         >
           <Plus size={22} />
@@ -196,19 +175,17 @@ function App() {
         <button
           type="button"
           onClick={() => setIsWidgetSettingsOpen(true)}
-          aria-label="위젯 설정"
+          aria-label={t.widgetSettings}
           className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
         >
           <Settings size={20} />
         </button>
 
-        {/* Only shown in edit mode, since it only makes sense as a fix for
-            whatever the drag-and-drop rearranging just did. */}
         {isEditMode && (
           <button
             type="button"
             onClick={handleResetLayout}
-            aria-label="위치 초기화"
+            aria-label={t.resetLayout}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
           >
             <RotateCcw size={18} />
@@ -218,7 +195,7 @@ function App() {
         <button
           type="button"
           onClick={() => setIsEditMode((prev) => !prev)}
-          aria-label={isEditMode ? '편집 완료' : '위젯 편집'}
+          aria-label={isEditMode ? t.editDone : t.editWidgets}
           className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
             isEditMode
               ? 'bg-white text-neutral-900 hover:bg-white/90'

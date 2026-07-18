@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
 
 function SearchBar() {
+  const { t } = useLanguage()
   const [query, setQuery] = useState('')
 
   const handleSubmit = (event) => {
@@ -25,7 +27,7 @@ function SearchBar() {
           type="text"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Google 검색 또는 URL 입력"
+          placeholder={t.searchPlaceholder}
           className="w-full bg-transparent text-base text-white placeholder-white/60 outline-none"
         />
       </label>

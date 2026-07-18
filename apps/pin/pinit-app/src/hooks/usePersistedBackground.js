@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLanguage } from '../i18n/LanguageContext'
 
 const BACKGROUND_STORAGE_KEY = 'pinit:background'
 const DEFAULT_BACKGROUND_IMAGE_URL =
@@ -19,6 +20,7 @@ function loadStoredBackground() {
 // Firestore) since a full-size photo would blow past Firestore's 1MB
 // document limit.
 export function usePersistedBackground() {
+  const { t } = useLanguage()
   const [backgroundImage, setBackgroundImage] = useState(loadStoredBackground)
 
   useEffect(() => {
@@ -26,9 +28,9 @@ export function usePersistedBackground() {
       localStorage.setItem(BACKGROUND_STORAGE_KEY, backgroundImage)
     } catch (error) {
       console.error('Failed to save background image to localStorage:', error)
-      alert('이미지 용량이 너무 큽니다.')
+      alert(t.imageTooLarge)
     }
-  }, [backgroundImage])
+  }, [backgroundImage, t.imageTooLarge])
 
   return [backgroundImage, setBackgroundImage]
 }

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { CLOCK_FONTS } from '../utils/bookmarkSerialization'
+import { useLanguage } from '../i18n/LanguageContext'
+import { LOCALES } from '../i18n/translations'
 
-// Soft Apple-ish panel chrome: dark gray (never pure black), light fill,
-// and a gentle drop shadow matching the reference mock.
 const PANEL_SHADOW = '0 8px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06)'
 const CARD_SHADOW = '0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04)'
 
@@ -16,10 +16,6 @@ function useLiveTime() {
   return now
 }
 
-// Pixel-perfect Apple-style switch. Browser <button> defaults (padding /
-// border / line-height) were previously stretching the track and shoving
-// the knob outside it - so every dimension here is pinned via inline style
-// and defaults are zeroed out.
 const TRACK_W = 51
 const TRACK_H = 31
 const KNOB = 27
@@ -64,9 +60,7 @@ function SegmentedButton({ active, onClick, children }) {
       type="button"
       onClick={onClick}
       className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
-        active
-          ? 'bg-[#636366] text-white shadow-sm'
-          : 'text-neutral-500 hover:text-neutral-700'
+        active ? 'bg-[#636366] text-white shadow-sm' : 'text-neutral-500 hover:text-neutral-700'
       }`}
     >
       {children}
@@ -75,11 +69,12 @@ function SegmentedButton({ active, onClick, children }) {
 }
 
 function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSearch, onClose }) {
+  const { t, language, setLanguage, localeTag } = useLanguage()
   const now = useLiveTime()
   const clockVisible = clockItem?.visible ?? true
   const selectedFont = CLOCK_FONTS.find((font) => font.id === (clockItem?.fontFamily ?? 'default')) ?? CLOCK_FONTS[0]
 
-  const previewTime = now.toLocaleTimeString('ko-KR', {
+  const previewTime = now.toLocaleTimeString(localeTag, {
     hour: '2-digit',
     minute: '2-digit',
     ...((clockItem?.showSeconds ?? true) ? { second: '2-digit' } : {}),
@@ -97,11 +92,11 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-neutral-800">Widget Settings</h2>
+          <h2 className="text-xl font-bold text-neutral-800">{t.widgetSettings}</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="닫기"
+            aria-label={t.close}
             className="rounded-full p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
           >
             <X size={18} />
@@ -109,10 +104,27 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
         </div>
 
         <div className="flex flex-col gap-4">
+          <div style={{ boxShadow: CARD_SHADOW }} className="rounded-2xl bg-[#F2F2F7] p-4">
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-neutral-500">
+              {t.language}
+            </span>
+            <div className="flex gap-1 rounded-xl bg-[#E5E5EA] p-1">
+              {LOCALES.map((locale) => (
+                <SegmentedButton
+                  key={locale.id}
+                  active={language === locale.id}
+                  onClick={() => setLanguage(locale.id)}
+                >
+                  {locale.label}
+                </SegmentedButton>
+              ))}
+            </div>
+          </div>
+
           {clockItem && (
             <div style={{ boxShadow: CARD_SHADOW }} className="rounded-2xl bg-[#F2F2F7] p-4">
               <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-semibold text-neutral-800">시계 표시</span>
+                <span className="text-sm font-semibold text-neutral-800">{t.showClock}</span>
                 <Toggle checked={clockVisible} onChange={(checked) => onUpdateClock({ visible: checked })} />
               </div>
 
@@ -126,7 +138,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">폰트</span>
+                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{t.font}</span>
                     <div
                       style={{ boxShadow: CARD_SHADOW }}
                       className="max-h-36 overflow-y-auto rounded-xl border border-neutral-200/80 bg-white"
@@ -150,12 +162,17 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">시간 표기</span>
+                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      {t.timeFormat}
+                    </span>
                     <div className="flex gap-1 rounded-xl bg-[#E5E5EA] p-1">
                       <SegmentedButton active={!clockItem.hour12} onClick={() => onUpdateClock({ hour12: false })}>
                         24H
                       </SegmentedButton>
-                      <SegmentedButton active={Boolean(clockItem.hour12)} onClick={() => onUpdateClock({ hour12: true })}>
+                      <SegmentedButton
+                        active={Boolean(clockItem.hour12)}
+                        onClick={() => onUpdateClock({ hour12: true })}
+                      >
                         12H (AM/PM)
                       </SegmentedButton>
                     </div>
@@ -169,7 +186,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                         onChange={(event) => onUpdateClock({ showSeconds: event.target.checked })}
                         className="h-4 w-4 rounded border-neutral-300 text-[#636366] focus:ring-neutral-300"
                       />
-                      초 표시
+                      {t.showSeconds}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-neutral-600">
                       <input
@@ -178,7 +195,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                         onChange={(event) => onUpdateClock({ showDate: event.target.checked })}
                         className="h-4 w-4 rounded border-neutral-300 text-[#636366] focus:ring-neutral-300"
                       />
-                      날짜 표시
+                      {t.showDate}
                     </label>
                   </div>
                 </div>
@@ -187,8 +204,11 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
           )}
 
           {searchItem && (
-            <div style={{ boxShadow: CARD_SHADOW }} className="flex items-center justify-between gap-3 rounded-2xl bg-[#F2F2F7] p-4">
-              <span className="text-sm font-semibold text-neutral-800">검색창 표시</span>
+            <div
+              style={{ boxShadow: CARD_SHADOW }}
+              className="flex items-center justify-between gap-3 rounded-2xl bg-[#F2F2F7] p-4"
+            >
+              <span className="text-sm font-semibold text-neutral-800">{t.showSearch}</span>
               <Toggle
                 checked={searchItem.visible ?? true}
                 onChange={(checked) => onUpdateSearch({ visible: checked })}
@@ -202,7 +222,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
             style={{ boxShadow: CARD_SHADOW }}
             className="mt-1 rounded-xl bg-[#636366] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#48484A]"
           >
-            완료
+            {t.done}
           </button>
         </div>
       </div>

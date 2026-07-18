@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Settings, X } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
 
 // Movement beyond this many pixels between mousedown and click is
 // treated as a drag, not a click, so it won't navigate to the URL.
@@ -20,6 +21,7 @@ function getFaviconUrl(url) {
 }
 
 function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
+  const { t } = useLanguage()
   const faviconUrl = getFaviconUrl(bookmark.url)
   const pointerDownPositionRef = useRef(null)
 
@@ -109,7 +111,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
           type="button"
           onMouseDown={(event) => event.stopPropagation()}
           onClick={handleSettingsClick}
-          aria-label={`${bookmark.name} 설정`}
+          aria-label={t.settingsFor(bookmark.name)}
           className={`${SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-neutral-500`}
         >
           <Settings size={11} strokeWidth={2.5} />
@@ -119,7 +121,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
           type="button"
           onMouseDown={(event) => event.stopPropagation()}
           onClick={handleDeleteClick}
-          aria-label={`${bookmark.name} 삭제`}
+          aria-label={t.deleteFor(bookmark.name)}
           className={`${DELETE_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-red-500`}
         >
           <X size={12} strokeWidth={3} />

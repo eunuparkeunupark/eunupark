@@ -1,4 +1,5 @@
 import { LogOut } from 'lucide-react'
+import { useLanguage } from '../i18n/LanguageContext'
 
 // Minimal multi-color Google "G" mark, used on the sign-in button per
 // Google's branding (text label + logo, no external image dependency).
@@ -26,6 +27,8 @@ function GoogleIcon() {
 }
 
 function GoogleLoginButton({ user, onLogin, onLogout }) {
+  const { t } = useLanguage()
+
   if (!user) {
     return (
       <button
@@ -34,7 +37,7 @@ function GoogleLoginButton({ user, onLogin, onLogout }) {
         className="flex h-11 items-center gap-2 rounded-full bg-white/90 px-4 text-sm font-medium text-gray-800 shadow-md transition-colors hover:bg-white"
       >
         <GoogleIcon />
-        Google 로그인
+        {t.signInWithGoogle}
       </button>
     )
   }
@@ -61,7 +64,7 @@ function GoogleLoginButton({ user, onLogin, onLogout }) {
       <button
         type="button"
         onClick={onLogout}
-        aria-label="로그아웃"
+        aria-label={t.signOut}
         className="flex h-7 w-7 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/20 hover:text-white"
       >
         <LogOut size={15} />

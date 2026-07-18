@@ -1,4 +1,4 @@
-import { GridLayout, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
+import { GridLayout, collides, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
 import { noOverlapCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
@@ -39,6 +39,36 @@ function clampY(y, h, maxRows) {
   return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
 }
 
+// Bookmarks must never sit on top of the pinned clock/search widgets.
+// moveElement usually pushes them away, but with deferred (drop-time) collision
+// + maxRows clamping, a drop can still leave an icon overlapping a static
+// widget. Walk every non-static item down until it's clear of all statics.
+function ejectFromStaticWidgets(layout, maxRows) {
+  const statics = layout.filter((item) => item.static)
+  return layout.map((item) => {
+    if (item.static) return item
+    const next = { ...item }
+    let guard = 0
+    while (statics.some((widget) => collides(next, widget)) && guard < maxRows + 20) {
+      next.y += 1
+      guard += 1
+    }
+    next.y = clampY(next.y, next.h, maxRows)
+    // If the bottom clamp shoved it back onto a widget (tiny screens), keep
+    // nudging until clear or we run out of room - never leave it on the clock.
+    guard = 0
+    while (statics.some((widget) => collides(next, widget)) && next.y > 0 && guard < 20) {
+      next.y -= 1
+      guard += 1
+    }
+    if (statics.some((widget) => collides(next, widget))) {
+      const staticBottom = statics.reduce((max, widget) => Math.max(max, widget.y + widget.h), 0)
+      next.y = clampY(staticBottom, next.h, maxRows)
+    }
+    return next
+  })
+}
+
 function BookmarkGrid({
   bookmarks,
   onLayoutChange,
@@ -71,14 +101,17 @@ function BookmarkGrid({
   // Regular bookmarks are clamped so they can't fall off-grid if the
   // column/row count has since shrunk (e.g. a much narrower/shorter window,
   // or a layout saved on desktop being opened on a small mobile screen).
-  const layout = visibleItems.map(({ id, type, x, y, w, h }) => {
-    const isWidget = type === 'clock' || type === 'search'
-    const itemW = type === 'clock' ? cols : Math.min(w, cols)
-    const itemX = isWidget
-      ? Math.max(0, Math.round((cols - itemW) / 2))
-      : Math.min(x, Math.max(0, cols - itemW))
-    return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h, static: isWidget }
-  })
+  const layout = ejectFromStaticWidgets(
+    visibleItems.map(({ id, type, x, y, w, h }) => {
+      const isWidget = type === 'clock' || type === 'search'
+      const itemW = type === 'clock' ? cols : Math.min(w, cols)
+      const itemX = isWidget
+        ? Math.max(0, Math.round((cols - itemW) / 2))
+        : Math.min(x, Math.max(0, cols - itemW))
+      return { i: id, x: itemX, y: clampY(y, h, maxRows), w: itemW, h, static: isWidget }
+    }),
+    maxRows,
+  )
 
   const handleLayoutChange = (newLayout) => {
     const layoutById = new Map(newLayout.map((item) => [item.i, item]))
@@ -111,10 +144,10 @@ function BookmarkGrid({
     // moveElement's push-away doesn't know about maxRows, so a push can
     // still shove a neighbor past the bottom of the screen even though the
     // dragged item itself is already constrained live (via gridConfig.maxRows
-    // + the default gridBounds constraint). Re-clamp everyone after the fact
-    // as a safety net.
+    // + the default gridBounds constraint). Re-clamp everyone after the fact,
+    // then eject anything that still overlaps the pinned clock/search bar.
     const bounded = resolved.map((item) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
-    handleLayoutChange(bounded)
+    handleLayoutChange(ejectFromStaticWidgets(bounded, maxRows))
   }
 
   return (

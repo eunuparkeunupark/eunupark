@@ -6,6 +6,7 @@ import {
   sanitizeBookmarks,
   stringifyBookmarks,
 } from '../utils/bookmarkSerialization'
+import { useLanguage } from '../i18n/LanguageContext'
 
 const BOOKMARKS_STORAGE_KEY = 'pinit:bookmarks'
 
@@ -29,6 +30,7 @@ function loadStoredBookmarks() {
 // Bookmark state that's mirrored to localStorage on every change, so the
 // board survives a page reload without any backend involved.
 export function usePersistedBookmarks() {
+  const { t } = useLanguage()
   const [bookmarks, setBookmarks] = useState(loadStoredBookmarks)
 
   // Save: whenever bookmarks change (added, or moved/resized via drag-and-drop).
@@ -37,9 +39,9 @@ export function usePersistedBookmarks() {
       localStorage.setItem(BOOKMARKS_STORAGE_KEY, stringifyBookmarks(bookmarks))
     } catch (error) {
       console.error('Failed to save bookmarks to localStorage:', error)
-      alert('저장 공간이 부족해서 북마크를 저장하지 못했습니다.')
+      alert(t.storageFull)
     }
-  }, [bookmarks])
+  }, [bookmarks, t.storageFull])
 
   return [bookmarks, setBookmarks]
 }
