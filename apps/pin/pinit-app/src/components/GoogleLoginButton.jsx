@@ -34,30 +34,30 @@ function GoogleLoginButton({ user, onLogin, onLogout }) {
       <button
         type="button"
         onClick={onLogin}
-        className="flex h-11 items-center gap-2 rounded-full bg-white/90 px-4 text-sm font-medium text-gray-800 shadow-md transition-colors hover:bg-white"
+        className="flex h-9 items-center gap-1.5 rounded-full bg-white/90 px-2.5 text-xs font-medium text-gray-800 shadow-sm transition-colors hover:bg-white sm:h-11 sm:gap-2 sm:px-4 sm:text-sm"
       >
         <GoogleIcon />
-        {t.signInWithGoogle}
+        <span className="truncate">{t.signInWithGoogle}</span>
       </button>
     )
   }
 
   return (
-    <div className="flex h-11 items-center gap-2 rounded-full bg-white/15 px-2 text-white backdrop-blur-md">
+    <div className="flex h-9 max-w-[9.5rem] items-center gap-1.5 rounded-full bg-white/15 px-1.5 text-white shadow-sm backdrop-blur-md sm:h-11 sm:max-w-none sm:gap-2 sm:px-2">
       {user.photoURL ? (
         <img
           src={user.photoURL}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-8 w-8 rounded-full object-cover"
+          className="h-7 w-7 shrink-0 rounded-full object-cover sm:h-8 sm:w-8"
         />
       ) : (
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/25 text-sm font-semibold">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/25 text-xs font-semibold sm:h-8 sm:w-8 sm:text-sm">
           {(user.displayName ?? user.email ?? '?').charAt(0).toUpperCase()}
         </span>
       )}
 
-      <span className="max-w-[8rem] truncate text-sm font-medium">
+      <span className="hidden min-w-0 truncate text-sm font-medium sm:inline sm:max-w-[8rem]">
         {user.displayName ?? user.email}
       </span>
 
@@ -65,7 +65,7 @@ function GoogleLoginButton({ user, onLogin, onLogout }) {
         type="button"
         onClick={onLogout}
         aria-label={t.signOut}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/20 hover:text-white"
       >
         <LogOut size={15} />
       </button>

@@ -76,28 +76,28 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         onDragStart={(event) => event.preventDefault()}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
-        className={`flex h-full w-full flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-white transition-colors ${
+        className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1 text-white transition-colors sm:gap-2 sm:px-2 sm:py-3 ${
           isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing hover:bg-white/10'
         }`}
       >
-        <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl shadow-lg transition-transform group-hover:scale-105">
+        <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[1.15rem] shadow-lg transition-transform group-hover:scale-105 sm:h-14 sm:w-14 sm:rounded-2xl">
           {faviconUrl ? (
             <img
               src={faviconUrl}
               alt=""
               draggable={false}
-              className="h-full w-full rounded-2xl object-cover"
+              className="h-full w-full rounded-[1.15rem] object-cover sm:rounded-2xl"
               onError={(event) => {
                 event.currentTarget.style.display = 'none'
               }}
             />
           ) : (
-            <span className="flex h-full w-full items-center justify-center rounded-2xl bg-white/20 text-lg font-semibold text-white backdrop-blur-sm">
+            <span className="flex h-full w-full items-center justify-center rounded-[1.15rem] bg-white/20 text-base font-semibold text-white backdrop-blur-sm sm:rounded-2xl sm:text-lg">
               {bookmark.name.charAt(0).toUpperCase()}
             </span>
           )}
         </span>
-        <span className="max-w-full truncate text-sm font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)]">
+        <span className="max-w-full truncate text-[11px] font-medium drop-shadow-[0_1px_4px_rgba(0,0,0,0.6)] sm:text-sm">
           {bookmark.name}
         </span>
       </a>

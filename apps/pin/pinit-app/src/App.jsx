@@ -89,10 +89,17 @@ function App() {
   const clockItem = bookmarks.find((bookmark) => bookmark.type === 'clock') ?? null
   const searchItem = bookmarks.find((bookmark) => bookmark.type === 'search') ?? null
 
+  const toolBtn =
+    'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/25 sm:h-11 sm:w-11'
+
   return (
     <div
-      className="relative h-screen w-full overflow-hidden bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: `url(${backgroundImage})` }}
+      className="relative w-full overflow-hidden bg-cover bg-center bg-no-repeat"
+      style={{
+        backgroundImage: `url(${backgroundImage})`,
+        height: 'var(--app-height)',
+        maxHeight: 'var(--app-height)',
+      }}
     >
       <div className="absolute inset-0 bg-black/10" />
 
@@ -104,110 +111,121 @@ function App() {
         className="hidden"
       />
 
-      <div className="absolute right-6 top-6 z-20 flex items-center gap-3">
-        {syncError && !syncWarningDismissed && (
-          <div className="relative">
-            <button
-              type="button"
-              title={t.syncWarningTitle}
-              onClick={() =>
-                window.alert(
-                  [
-                    t.syncBlocked,
-                    t.syncBlockedHint,
-                    '',
-                    `${t.syncErrorLabel}: ${syncError.code ?? syncError.message ?? syncError}`,
-                    '',
-                    t.syncFixTitle,
-                    t.syncFix1,
-                    t.syncFix2,
-                    t.syncFix3,
-                    '',
-                    "rules_version = '2';",
-                    'service cloud.firestore {',
-                    '  match /databases/{database}/documents {',
-                    '    match /users/{userId} {',
-                    '      allow read, write: if request.auth != null',
-                    '        && request.auth.uid == userId;',
-                    '    }',
-                    '  }',
-                    '}',
-                    '',
-                    t.syncFixNote,
-                  ].join('\n'),
-                )
-              }
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-500/85 text-white shadow-sm backdrop-blur-md"
-            >
-              ⚠
-            </button>
-            <button
-              type="button"
-              aria-label={t.dismissWarning}
-              onClick={() => setSyncWarningDismissed(true)}
-              className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white"
-            >
-              ×
-            </button>
-          </div>
-        )}
+      {/* Home-screen style top bar: profile left, tools right, respects notch. */}
+      <div
+        className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-6"
+        style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
+        </div>
 
-        <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          {syncError && !syncWarningDismissed && (
+            <div className="relative">
+              <button
+                type="button"
+                title={t.syncWarningTitle}
+                onClick={() =>
+                  window.alert(
+                    [
+                      t.syncBlocked,
+                      t.syncBlockedHint,
+                      '',
+                      `${t.syncErrorLabel}: ${syncError.code ?? syncError.message ?? syncError}`,
+                      '',
+                      t.syncFixTitle,
+                      t.syncFix1,
+                      t.syncFix2,
+                      t.syncFix3,
+                      '',
+                      "rules_version = '2';",
+                      'service cloud.firestore {',
+                      '  match /databases/{database}/documents {',
+                      '    match /users/{userId} {',
+                      '      allow read, write: if request.auth != null',
+                      '        && request.auth.uid == userId;',
+                      '    }',
+                      '  }',
+                      '}',
+                      '',
+                      t.syncFixNote,
+                    ].join('\n'),
+                  )
+                }
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500/85 text-white shadow-sm backdrop-blur-md sm:h-11 sm:w-11"
+              >
+                ⚠
+              </button>
+              <button
+                type="button"
+                aria-label={t.dismissWarning}
+                onClick={() => setSyncWarningDismissed(true)}
+                className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white"
+              >
+                ×
+              </button>
+            </div>
+          )}
 
-        <button
-          type="button"
-          onClick={handleBackgroundButtonClick}
-          aria-label={t.changeBackground}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
-        >
-          <ImageIcon size={20} />
-        </button>
+          <button type="button" onClick={handleBackgroundButtonClick} aria-label={t.changeBackground} className={toolBtn}>
+            <ImageIcon size={18} className="sm:hidden" />
+            <ImageIcon size={20} className="hidden sm:block" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          aria-label={t.addBookmark}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
-        >
-          <Plus size={22} />
-        </button>
+          <button type="button" onClick={() => setIsModalOpen(true)} aria-label={t.addBookmark} className={toolBtn}>
+            <Plus size={20} className="sm:hidden" />
+            <Plus size={22} className="hidden sm:block" />
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setIsWidgetSettingsOpen(true)}
-          aria-label={t.widgetSettings}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
-        >
-          <Settings size={20} />
-        </button>
-
-        {isEditMode && (
           <button
             type="button"
-            onClick={handleResetLayout}
-            aria-label={t.resetLayout}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25"
+            onClick={() => setIsWidgetSettingsOpen(true)}
+            aria-label={t.widgetSettings}
+            className={toolBtn}
           >
-            <RotateCcw size={18} />
+            <Settings size={18} className="sm:hidden" />
+            <Settings size={20} className="hidden sm:block" />
           </button>
-        )}
 
-        <button
-          type="button"
-          onClick={() => setIsEditMode((prev) => !prev)}
-          aria-label={isEditMode ? t.editDone : t.editWidgets}
-          className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
-            isEditMode
-              ? 'bg-white text-neutral-900 hover:bg-white/90'
-              : 'bg-white/15 text-white hover:bg-white/25'
-          }`}
-        >
-          {isEditMode ? <Check size={20} /> : <Pencil size={18} />}
-        </button>
+          {isEditMode && (
+            <button type="button" onClick={handleResetLayout} aria-label={t.resetLayout} className={toolBtn}>
+              <RotateCcw size={16} className="sm:hidden" />
+              <RotateCcw size={18} className="hidden sm:block" />
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsEditMode((prev) => !prev)}
+            aria-label={isEditMode ? t.editDone : t.editWidgets}
+            className={`${toolBtn} ${
+              isEditMode ? '!bg-white !text-neutral-900 hover:!bg-white/90' : ''
+            }`}
+          >
+            {isEditMode ? (
+              <>
+                <Check size={18} className="sm:hidden" />
+                <Check size={20} className="hidden sm:block" />
+              </>
+            ) : (
+              <>
+                <Pencil size={16} className="sm:hidden" />
+                <Pencil size={18} className="hidden sm:block" />
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="relative flex h-full w-full flex-col items-center pt-24 sm:pt-28">
-        <div className="flex w-full flex-1 flex-col px-6">
+      <div
+        className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
+        style={{
+          paddingTop: 'calc(3.25rem + env(safe-area-inset-top, 0px))',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+      >
+        <div className="flex min-h-0 w-full flex-1 flex-col px-2 sm:px-6">
           <BookmarkGrid
             bookmarks={bookmarks}
             onLayoutChange={handleLayoutChange}
