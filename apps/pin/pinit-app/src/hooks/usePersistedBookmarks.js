@@ -1,47 +1,108 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  ensureDefaultWidgets,
-  initialBookmarks,
-  parseBookmarks,
-  sanitizeBookmarks,
-  stringifyBookmarks,
+  addBookmarkToBoard,
+  createInitialBoard,
+  mergeLayoutIntoBoard,
+  normalizeBoard,
+  parseBoard,
+  removeFromBoard,
+  resetBoardLayout,
+  stringifyBoard,
+  updateBoardItem,
+  withLayout,
 } from '../utils/bookmarkSerialization'
 import { useLanguage } from '../i18n/LanguageContext'
+import { useLayoutBreakpoint } from './useLayoutBreakpoint'
 
-const BOOKMARKS_STORAGE_KEY = 'pinit:bookmarks'
+const BOARD_STORAGE_KEY = 'pinit:board'
+const LEGACY_BOOKMARKS_KEY = 'pinit:bookmarks'
 
-// Reads localStorage synchronously as the initial state value (React's lazy-
-// initializer pattern for useState), instead of loading inside a useEffect.
-// Loading inside an effect fires after the first paint, causing a visible
-// flash of the defaults; in React's development StrictMode it also runs
-// twice before the loaded state ever commits, which lets the very first
-// (still-default) save effect run overwrite the freshly loaded data in
-// localStorage. Reading synchronously up front avoids both problems.
-function loadStoredBookmarks() {
+function loadStoredBoard() {
   try {
-    const stored = localStorage.getItem(BOOKMARKS_STORAGE_KEY)
-    if (stored) return ensureDefaultWidgets(sanitizeBookmarks(parseBookmarks(stored)))
+    const boardJson = localStorage.getItem(BOARD_STORAGE_KEY)
+    if (boardJson) return parseBoard(boardJson)
+
+    // One-time migration from the old flat bookmarks array.
+    const legacy = localStorage.getItem(LEGACY_BOOKMARKS_KEY)
+    if (legacy) {
+      const board = parseBoard(legacy)
+      localStorage.setItem(BOARD_STORAGE_KEY, stringifyBoard(board))
+      return board
+    }
   } catch (error) {
-    console.error('Failed to load saved bookmarks from localStorage:', error)
+    console.error('Failed to load saved board from localStorage:', error)
   }
-  return ensureDefaultWidgets(initialBookmarks)
+  return createInitialBoard()
 }
 
-// Bookmark state that's mirrored to localStorage on every change, so the
-// board survives a page reload without any backend involved.
 export function usePersistedBookmarks() {
   const { t } = useLanguage()
-  const [bookmarks, setBookmarks] = useState(loadStoredBookmarks)
+  const breakpoint = useLayoutBreakpoint()
+  const [board, setBoard] = useState(loadStoredBoard)
 
-  // Save: whenever bookmarks change (added, or moved/resized via drag-and-drop).
   useEffect(() => {
     try {
-      localStorage.setItem(BOOKMARKS_STORAGE_KEY, stringifyBookmarks(bookmarks))
+      localStorage.setItem(BOARD_STORAGE_KEY, stringifyBoard(board))
     } catch (error) {
-      console.error('Failed to save bookmarks to localStorage:', error)
+      console.error('Failed to save board to localStorage:', error)
       alert(t.storageFull)
     }
-  }, [bookmarks, t.storageFull])
+  }, [board, t.storageFull])
 
-  return [bookmarks, setBookmarks]
+  // Merged view for the current screen size — what BookmarkGrid renders.
+  const bookmarks = useMemo(
+    () => withLayout(board.items, board.layouts[breakpoint], breakpoint),
+    [board, breakpoint],
+  )
+
+  // Drag/drop: write positions into the *current* breakpoint only.
+  const applyLayoutChange = useCallback(
+    (positionedItems) => {
+      setBoard((prev) => mergeLayoutIntoBoard(prev, breakpoint, positionedItems))
+    },
+    [breakpoint],
+  )
+
+  const updateItem = useCallback((id, patch) => {
+    setBoard((prev) => {
+      const { x, y, w, h, ...identityPatch } = patch
+      let next = updateBoardItem(prev, id, identityPatch)
+      // Visibility / settings never touch positions. Ignore stray x/y/w/h here;
+      // layout changes go through applyLayoutChange instead.
+      void x
+      void y
+      void w
+      void h
+      return next
+    })
+  }, [])
+
+  const addBookmark = useCallback((bookmark) => {
+    setBoard((prev) => addBookmarkToBoard(prev, bookmark))
+  }, [])
+
+  const deleteBookmark = useCallback((id) => {
+    setBoard((prev) => removeFromBoard(prev, id))
+  }, [])
+
+  const resetLayout = useCallback(() => {
+    setBoard((prev) => resetBoardLayout(prev, breakpoint))
+  }, [breakpoint])
+
+  // Full replace used by cloud sync (items + both layout maps).
+  const replaceBoard = useCallback((nextBoard) => {
+    setBoard(normalizeBoard(nextBoard))
+  }, [])
+
+  return {
+    bookmarks,
+    board,
+    breakpoint,
+    setBookmarks: applyLayoutChange,
+    updateItem,
+    addBookmark,
+    deleteBookmark,
+    resetLayout,
+    replaceBoard,
+  }
 }

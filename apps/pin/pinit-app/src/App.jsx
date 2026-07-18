@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Image as ImageIcon, Pencil, Plus, RotateCcw, Settings } from 'lucide-react'
-import { bottom } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import { usePersistedBookmarks } from './hooks/usePersistedBookmarks'
 import { usePersistedBackground } from './hooks/usePersistedBackground'
 import { useAuthUser } from './hooks/useAuthUser'
 import { useCloudBookmarkSync } from './hooks/useCloudBookmarkSync'
-import { resetLayoutPositions } from './utils/bookmarkSerialization'
 import { useLanguage } from './i18n/LanguageContext'
 import BookmarkGrid from './components/BookmarkGrid'
 import AddBookmarkModal from './components/AddBookmarkModal'
@@ -16,10 +14,20 @@ import GoogleLoginButton from './components/GoogleLoginButton'
 
 function App() {
   const { t } = useLanguage()
-  const [bookmarks, setBookmarks] = usePersistedBookmarks()
+  const {
+    bookmarks,
+    board,
+    setBookmarks,
+    updateItem,
+    addBookmark,
+    deleteBookmark,
+    resetLayout,
+    replaceBoard,
+  } = usePersistedBookmarks()
   const [backgroundImage, setBackgroundImage] = usePersistedBackground()
   const { user, login, logout } = useAuthUser()
-  const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
+  // Syncs shared icon list + separate mobile/desktop position maps.
+  const syncError = useCloudBookmarkSync(user, board, replaceBoard)
   const [syncWarningDismissed, setSyncWarningDismissed] = useState(false)
   useEffect(() => {
     setSyncWarningDismissed(false)
@@ -30,10 +38,6 @@ function App() {
   const [isWidgetSettingsOpen, setIsWidgetSettingsOpen] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
   const fileInputRef = useRef(null)
-
-  const handleLayoutChange = (updatedBookmarks) => {
-    setBookmarks(updatedBookmarks)
-  }
 
   const handleBackgroundButtonClick = () => {
     fileInputRef.current?.click()
@@ -54,35 +58,23 @@ function App() {
   }
 
   const handleAddBookmark = ({ name, url }) => {
-    const newBookmark = {
+    addBookmark({
       id: `bookmark-${Date.now()}`,
       name,
       url,
       type: 'bookmark',
-      x: 0,
-      y: bottom(bookmarks),
-      w: 1,
-      h: 1,
-    }
-    setBookmarks((prev) => [...prev, newBookmark])
+    })
     setIsModalOpen(false)
   }
 
-  const handleDeleteBookmark = (id) => {
-    setBookmarks((prev) => prev.filter((bookmark) => bookmark.id !== id))
-  }
-
-  const handleUpdateBookmark = (id, patch) => {
-    setBookmarks((prev) => prev.map((bookmark) => (bookmark.id === id ? { ...bookmark, ...patch } : bookmark)))
-  }
-
   const handleHideWidget = (id) => {
-    handleUpdateBookmark(id, { visible: false })
+    updateItem(id, { visible: false })
   }
 
   const handleResetLayout = () => {
     if (!window.confirm(t.resetLayoutConfirm)) return
-    setBookmarks((prev) => resetLayoutPositions(prev))
+    // Resets only the current device layout (mobile or desktop).
+    resetLayout()
   }
 
   const settingsItem = bookmarks.find((bookmark) => bookmark.id === settingsItemId) ?? null
@@ -228,8 +220,8 @@ function App() {
         <div className="flex min-h-0 w-full flex-1 flex-col px-2 sm:px-6">
           <BookmarkGrid
             bookmarks={bookmarks}
-            onLayoutChange={handleLayoutChange}
-            onDeleteBookmark={handleDeleteBookmark}
+            onLayoutChange={setBookmarks}
+            onDeleteBookmark={deleteBookmark}
             onOpenSettings={(item) => setSettingsItemId(item.id)}
             onOpenWidgetSettings={() => setIsWidgetSettingsOpen(true)}
             onHideWidget={handleHideWidget}
@@ -247,15 +239,15 @@ function App() {
       <EditBookmarkModal
         item={settingsItem}
         onClose={() => setSettingsItemId(null)}
-        onSave={(patch) => handleUpdateBookmark(settingsItem.id, patch)}
+        onSave={(patch) => updateItem(settingsItem.id, patch)}
       />
 
       {isWidgetSettingsOpen && (
         <WidgetSettingsModal
           clockItem={clockItem}
           searchItem={searchItem}
-          onUpdateClock={(patch) => clockItem && handleUpdateBookmark(clockItem.id, patch)}
-          onUpdateSearch={(patch) => searchItem && handleUpdateBookmark(searchItem.id, patch)}
+          onUpdateClock={(patch) => clockItem && updateItem(clockItem.id, patch)}
+          onUpdateSearch={(patch) => searchItem && updateItem(searchItem.id, patch)}
           onClose={() => setIsWidgetSettingsOpen(false)}
         />
       )}

@@ -1,6 +1,7 @@
 import { GridLayout, collides, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
 import { noOverlapCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
+import { LAYOUT_BREAKPOINT_PX } from '../utils/layoutBreakpoints'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
@@ -10,7 +11,7 @@ import WidgetTile, { WIDGET_HIDE_BUTTON_CLASS, WIDGET_SETTINGS_BUTTON_CLASS } fr
 // a real home-screen layout without overflowing the viewport (which was
 // causing the scrollbar + "duplicated" icon peeking below the fold).
 function computeGridMetrics(width) {
-  const isPhone = width > 0 && width < 640
+  const isPhone = width > 0 && width < LAYOUT_BREAKPOINT_PX
   if (isPhone) {
     return {
       rowHeight: 70,
@@ -87,7 +88,7 @@ function BookmarkGrid({
 
   // Search bar width follows the column count on phone (full-ish width) and
   // stays a centered band on desktop.
-  const searchW = Math.min(cols, width > 0 && width < 640 ? cols : Math.min(6, cols))
+  const searchW = Math.min(cols, width > 0 && width < LAYOUT_BREAKPOINT_PX ? cols : Math.min(6, cols))
 
   const layout = ejectFromStaticWidgets(
     visibleItems.map(({ id, type, x, y, w, h }) => {
