@@ -1,0 +1,83 @@
+import { bottom } from 'react-grid-layout'
+
+export const initialBookmarks = [
+  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com', type: 'bookmark', x: 0, y: 0, w: 1, h: 1 },
+  { id: 'x', name: 'X', url: 'https://x.com', type: 'bookmark', x: 1, y: 0, w: 1, h: 1 },
+  { id: 'facebook', name: 'Facebook', url: 'https://www.facebook.com', type: 'bookmark', x: 2, y: 0, w: 1, h: 1 },
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com', type: 'bookmark', x: 3, y: 0, w: 1, h: 1 },
+]
+
+// The clock and search bar are grid items too (type: 'clock'/'search'
+// instead of 'bookmark'), so they can be dragged/resized in edit mode just
+// like a bookmark. BookmarkGrid always re-centers these two types itself
+// (their x is recomputed from the *current* column count on every render,
+// and the clock's w always equals the full column count) - so the x/w
+// stored here are only meaningful as an initial guess/fallback and never go
+// stale even if the number of columns later changes (e.g. the window is
+// resized to a very different width).
+const CLOCK_WIDGET = { id: 'widget-clock', type: 'clock', x: 0, y: 0, w: 10, h: 2 }
+const SEARCH_WIDGET = { id: 'widget-search', type: 'search', x: 2, y: 2, w: 6, h: 1 }
+// How many rows the widgets above occupy, used to push pre-existing
+// bookmarks down out of the way the one time they're introduced.
+const WIDGETS_ROW_SPAN = 3
+
+// Layouts saved before the clock/search-bar-as-widgets feature only contain
+// bookmarks starting at y: 0. Inject the default widgets (once) and shift
+// every non-widget item down so nothing ends up overlapping them.
+export function ensureDefaultWidgets(items) {
+  const hasClock = items.some((item) => item.type === 'clock')
+  const hasSearch = items.some((item) => item.type === 'search')
+  if (hasClock && hasSearch) return items
+
+  const shifted = items.map((item) =>
+    item.type === 'clock' || item.type === 'search' ? item : { ...item, y: item.y + WIDGETS_ROW_SPAN },
+  )
+  return [CLOCK_WIDGET, SEARCH_WIDGET, ...shifted]
+}
+
+// A newly added bookmark is given y: Infinity so react-grid-layout auto-places
+// it below the existing icons. JSON has no Infinity literal (JSON.stringify
+// silently turns it into null), so it needs to survive the round-trip through
+// localStorage via this sentinel string.
+const INFINITY_SENTINEL = '__Infinity__'
+
+export function stringifyBookmarks(bookmarks) {
+  return JSON.stringify(bookmarks, (key, value) => (value === Infinity ? INFINITY_SENTINEL : value))
+}
+
+export function parseBookmarks(json) {
+  return JSON.parse(json, (key, value) => (value === INFINITY_SENTINEL ? Infinity : value))
+}
+
+// Bookmarks saved before the react-grid-layout v2 fix may still have
+// y: Infinity baked into localStorage/Firestore from the old (broken) add
+// logic. Heal any such leftovers by placing them at the bottom, same as a
+// freshly added bookmark would be.
+export function sanitizeBookmarks(bookmarks) {
+  const sanitized = []
+  for (const bookmark of bookmarks) {
+    if (Number.isFinite(bookmark.y)) {
+      sanitized.push(bookmark)
+    } else {
+      sanitized.push({ ...bookmark, y: bottom(sanitized) })
+    }
+  }
+  return sanitized
+}
+
+// Firestore rejects Infinity values outright (unlike JSON.stringify, which
+// merely mangles them), so bookmarks need the same sentinel swap before being
+// written to, or after being read from, a user's cloud document.
+export function toFirestoreBookmarks(bookmarks) {
+  return bookmarks.map((bookmark) => ({
+    ...bookmark,
+    y: bookmark.y === Infinity ? INFINITY_SENTINEL : bookmark.y,
+  }))
+}
+
+export function fromFirestoreBookmarks(bookmarks) {
+  return bookmarks.map((bookmark) => ({
+    ...bookmark,
+    y: bookmark.y === INFINITY_SENTINEL ? Infinity : bookmark.y,
+  }))
+}
