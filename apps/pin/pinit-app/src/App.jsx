@@ -185,7 +185,7 @@ function App() {
           aria-label={isEditMode ? '편집 완료' : '위젯 편집'}
           className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors ${
             isEditMode
-              ? 'bg-purple-500 text-white hover:bg-purple-600'
+              ? 'bg-white text-neutral-900 hover:bg-white/90'
               : 'bg-white/15 text-white hover:bg-white/25'
           }`}
         >

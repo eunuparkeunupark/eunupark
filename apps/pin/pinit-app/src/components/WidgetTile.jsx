@@ -38,7 +38,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
             onOpenSettings()
           }}
           aria-label="위젯 설정"
-          className={`${WIDGET_SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-purple-500`}
+          className={`${WIDGET_SETTINGS_BUTTON_CLASS} flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white shadow-md transition-colors hover:bg-neutral-500`}
         >
           <Settings size={11} strokeWidth={2.5} />
         </button>

@@ -10,12 +10,14 @@ export const initialBookmarks = [
 // Font choices for the clock widget's settings panel. `fontFamily` is a
 // plain CSS font-family value applied directly via inline style, using only
 // system-installed fonts so the clock never depends on a network font load.
+// Each entry's `label` is rendered *in* its own fontFamily in the settings
+// panel's picker list, so it doubles as a live preview.
 export const CLOCK_FONTS = [
-  { id: 'default', label: '기본', fontFamily: 'inherit' },
-  { id: 'serif', label: '명조체', fontFamily: '"Nanum Myeongjo", Georgia, serif' },
-  { id: 'mono', label: '타이프라이터', fontFamily: '"SFMono-Regular", Consolas, Menlo, monospace' },
-  { id: 'rounded', label: '둥근모양', fontFamily: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif' },
-  { id: 'elegant', label: '손글씨', fontFamily: '"Segoe Script", "Chalkboard SE", cursive' },
+  { id: 'default', label: 'Arial', fontFamily: 'Arial, Helvetica, sans-serif' },
+  { id: 'serif', label: 'Georgia', fontFamily: 'Georgia, "Nanum Myeongjo", serif' },
+  { id: 'comic', label: 'Comic Sans', fontFamily: '"Comic Sans MS", "Chalkboard SE", cursive' },
+  { id: 'times', label: 'Times New Roman', fontFamily: '"Times New Roman", Times, serif' },
+  { id: 'mono', label: 'Monospace', fontFamily: '"SFMono-Regular", Consolas, Menlo, monospace' },
 ]
 
 // The clock and search bar are grid items too (type: 'clock'/'search'
