@@ -84,7 +84,16 @@ function BookmarkGrid({ bookmarks, onLayoutChange, onDeleteBookmark, isEditMode 
   const handleDragStop = (_droppedLayout, _oldItem, newItem) => {
     const target = getLayoutItem(layout, newItem.i)
     if (!target) return
-    const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, null, cols, false)
+    // compactType must be 'vertical' here, not null. With compactType: null,
+    // moveElement's collision handling is actually a *swap* (the colliding
+    // neighbor jumps to the dragged item's old slot) rather than a push. That
+    // happened to look fine for same-sized 1x1 icons, but it silently failed
+    // to move anything out of the way of the clock widget (full-width,
+    // h: 2) - and didn't cascade into whatever was *below* the widget either
+    // - which is how multiple icons ended up stacked on top of it.
+    // 'vertical' gives real "push down, and keep pushing whatever that then
+    // collides with" semantics.
+    const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, 'vertical', cols, false)
     // moveElement's push-away doesn't know about maxRows, so a push can
     // still shove a neighbor past the bottom of the screen even though the
     // dragged item itself is already constrained live (via gridConfig.maxRows

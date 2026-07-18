@@ -15,7 +15,7 @@ function App() {
   const [bookmarks, setBookmarks] = usePersistedBookmarks()
   const [backgroundImage, setBackgroundImage] = usePersistedBackground()
   const { user, login, logout } = useAuthUser()
-  useCloudBookmarkSync(user, bookmarks, setBookmarks)
+  const syncError = useCloudBookmarkSync(user, bookmarks, setBookmarks)
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   // Android-widget-style customize mode: toggled by the pencil button. While
@@ -90,6 +90,19 @@ function App() {
       />
 
       <div className="absolute right-6 top-6 z-20 flex items-center gap-3">
+        {/* Cloud sync failures (most commonly Firestore security rules
+            blocking the read/write) used to only be logged to the console,
+            so they were invisible - this makes them visible so it's obvious
+            *something* is wrong instead of silently not syncing. */}
+        {syncError && (
+          <span
+            title={`클라우드 동기화 실패 (다른 기기와 연동되지 않습니다): ${syncError.code ?? syncError.message ?? syncError}`}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-red-500/80 text-white backdrop-blur-md"
+          >
+            ⚠
+          </span>
+        )}
+
         <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
 
         <button
