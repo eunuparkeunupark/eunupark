@@ -13,6 +13,15 @@ function useLiveTime() {
   return now
 }
 
+// Track/knob geometry is set via inline style (not Tailwind width/height
+// utilities) so the switch's shape is pinned to exact pixel values no
+// matter what - it was previously stretching out of shape in some
+// browsers because it had nothing else constraining its width once it sat
+// inside a flex row.
+const TRACK_SIZE = { width: 48, height: 28 }
+const KNOB_SIZE = { width: 24, height: 24 }
+const KNOB_INSET = 2
+
 function Toggle({ checked, onChange }) {
   return (
     <button
@@ -20,12 +29,19 @@ function Toggle({ checked, onChange }) {
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${checked ? 'bg-neutral-900' : 'bg-neutral-300'}`}
+      style={TRACK_SIZE}
+      className={`relative inline-block flex-none shrink-0 grow-0 rounded-full shadow-sm transition-colors ${
+        checked ? 'bg-neutral-800' : 'bg-neutral-300'
+      }`}
     >
       <span
-        className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-sm transition-transform ${
-          checked ? 'translate-x-5' : 'translate-x-0.5'
-        }`}
+        style={{
+          ...KNOB_SIZE,
+          top: KNOB_INSET,
+          left: KNOB_INSET,
+          transform: checked ? `translateX(${TRACK_SIZE.width - KNOB_SIZE.width - KNOB_INSET * 2}px)` : 'translateX(0px)',
+        }}
+        className="absolute rounded-full bg-white shadow-sm transition-transform"
       />
     </button>
   )
@@ -37,7 +53,7 @@ function SegmentedButton({ active, onClick, children }) {
       type="button"
       onClick={onClick}
       className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
-        active ? 'bg-neutral-900 text-white' : 'text-neutral-500 hover:text-neutral-700'
+        active ? 'bg-neutral-800 text-white shadow-sm' : 'text-neutral-500 hover:text-neutral-700'
       }`}
     >
       {children}
@@ -85,7 +101,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
 
         <div className="flex flex-col gap-4">
           {clockItem && (
-            <div className="rounded-2xl bg-neutral-100 p-4">
+            <div className="rounded-2xl bg-neutral-100 p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold text-neutral-900">시계 표시</span>
                 <Toggle checked={clockVisible} onChange={(checked) => onUpdateClock({ visible: checked })} />
@@ -96,7 +112,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                   {/* Live preview - reflects every setting below immediately. */}
                   <div
                     style={{ fontFamily: selectedFont.fontFamily }}
-                    className="rounded-xl bg-white py-4 text-center text-3xl font-bold tabular-nums text-neutral-900"
+                    className="rounded-xl bg-white py-4 text-center text-3xl font-bold tabular-nums text-neutral-900 shadow-sm"
                   >
                     {previewTime}
                   </div>
@@ -105,7 +121,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
                     <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500">폰트</span>
                     {/* Scrollable list where each option is rendered in its own
                         font, so picking one is a visual choice, not just a name. */}
-                    <div className="max-h-36 overflow-y-auto rounded-xl border border-neutral-200 bg-white">
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-neutral-200 bg-white shadow-sm">
                       {CLOCK_FONTS.map((font) => (
                         <button
                           key={font.id}
@@ -162,7 +178,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
           )}
 
           {searchItem && (
-            <div className="flex items-center justify-between rounded-2xl bg-neutral-100 p-4">
+            <div className="flex items-center justify-between rounded-2xl bg-neutral-100 p-4 shadow-sm">
               <span className="text-sm font-semibold text-neutral-900">검색창 표시</span>
               <Toggle
                 checked={searchItem.visible ?? true}
@@ -174,7 +190,7 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
           <button
             type="button"
             onClick={onClose}
-            className="mt-1 rounded-xl bg-neutral-900 py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
+            className="mt-1 rounded-xl bg-neutral-800 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-900"
           >
             완료
           </button>

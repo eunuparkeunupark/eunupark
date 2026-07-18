@@ -83,7 +83,7 @@ function EditBookmarkModal({ item, onClose, onSave }) {
 
           <button
             type="submit"
-            className="mt-2 rounded-xl bg-neutral-900 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
+            className="mt-2 rounded-xl bg-neutral-800 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-neutral-900"
           >
             저장
           </button>
