@@ -12,7 +12,8 @@ const DEFAULT_GEO = 'KR'
 const DEFAULT_HOURS = 24
 
 /**
- * 트렌드 목록에 쓰기 애매한 감탄어·일반어.
+ * 트렌드 목록에 쓰기 애매한 감탄어·일반어·단독 추상어.
+ * 예: "폐지"처럼 무엇에 대한 건지 알 수 없는 키워드.
  */
 const STOPWORDS = new Set(
   [
@@ -39,6 +40,47 @@ const STOPWORDS = new Set(
     'ㅜㅜ',
     'ㅇㅇ',
     'ㄴㄴ',
+    // 단독이면 대상이 불명확한 추상·행정어
+    '폐지',
+    '개정',
+    '발표',
+    '확정',
+    '논란',
+    '의혹',
+    '속보',
+    '긴급',
+    '시행',
+    '철회',
+    '도입',
+    '금지',
+    '허용',
+    '인상',
+    '인하',
+    '증가',
+    '감소',
+    '시작',
+    '종료',
+    '연기',
+    '취소',
+    '변경',
+    '확대',
+    '축소',
+    '조사',
+    '수사',
+    '판결',
+    '선고',
+    '가결',
+    '부결',
+    '통과',
+    '반려',
+    '승인',
+    '거부',
+    '합의',
+    '결렬',
+    '파기',
+    '폐기',
+    '중단',
+    '재개',
     'lol',
     'lmao',
     'omg',
@@ -56,6 +98,9 @@ const STOPWORDS = new Set(
     'sus',
     'cap',
     'based',
+    'breaking',
+    'update',
+    'live',
   ].map((word) => word.toLowerCase()),
 )
 
@@ -66,6 +111,14 @@ function isLowQualityKeyword(keyword) {
   if (/^\d+$/.test(normalized)) return true
   if (STOPWORDS.has(normalized.toLowerCase())) return true
   if (/^[ㄱ-ㅎㅏ-ㅣㅋㅎㄷㅇㄴ]+$/i.test(normalized) && normalized.length <= 6) return true
+  // 한글 2글자 이하 단독 추상어 (대상 없이 동사성 명사만)
+  if (/^[가-힣]{1,2}$/.test(normalized) && STOPWORDS.has(normalized)) return true
+  // "폐지됨", "개정안?" 처럼 추상어만 살짝 변형된 경우
+  const bare = normalized
+    .toLowerCase()
+    .replace(/[\s!?.~·\-_/\\]+/g, '')
+    .replace(/(됨|됐다|된다|한다|중|임|함|됨)$/g, '')
+  if (bare && STOPWORDS.has(bare) && normalized.length <= 6) return true
   return false
 }
 
@@ -105,12 +158,14 @@ function selectTopTrends(trends) {
 
   const top = sorted.slice(0, 10)
 
+  // 10개 미만일 때만 보충하되, 저품질 키워드는 다시 넣지 않는다
   if (top.length < 10) {
     const used = new Set(top.map((trend) => trend.keyword))
-    const byOrder = [...trends].sort((a, b) => a.rssOrder - b.rssOrder)
+    const byOrder = [...filtered].sort((a, b) => a.rssOrder - b.rssOrder)
     for (const trend of byOrder) {
       if (top.length >= 10) break
       if (used.has(trend.keyword)) continue
+      if (isLowQualityKeyword(trend.keyword)) continue
       top.push(trend)
       used.add(trend.keyword)
     }

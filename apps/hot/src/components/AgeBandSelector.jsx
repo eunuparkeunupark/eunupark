@@ -2,7 +2,7 @@ import { AGE_BANDS } from '../data/ageBands'
 
 function AgeBandSelector({ selectedAgeBand, onChange }) {
   return (
-    <div className="flex w-full flex-wrap items-center justify-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {AGE_BANDS.map((band) => {
         const isSelected = band.code === selectedAgeBand
         return (

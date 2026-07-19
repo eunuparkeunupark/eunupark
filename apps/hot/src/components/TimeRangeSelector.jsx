@@ -2,7 +2,7 @@ import { TIME_RANGES } from '../data/timeRanges'
 
 function TimeRangeSelector({ selectedTimeRange, onChange }) {
   return (
-    <div className="flex w-full flex-wrap items-center justify-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {TIME_RANGES.map((range) => {
         const isSelected = range.code === String(selectedTimeRange)
         return (

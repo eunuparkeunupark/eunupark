@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { REGIONS, getRegionByCode } from '../data/regions'
 
 /**
- * 우측 상단 지역 선택.
+ * 지역 선택. 필터 줄 오른쪽에 인라인으로 둔다.
  * 닫힘: 국가 코드(KR) / 열림: 국기+이름 목록
  */
-function RegionSelector({ selectedRegion, onChange }) {
+function RegionSelector({ selectedRegion, onChange, className = '' }) {
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
   const currentRegion = getRegionByCode(selectedRegion)
@@ -22,13 +22,12 @@ function RegionSelector({ selectedRegion, onChange }) {
   }, [])
 
   return (
-    <div ref={containerRef} className="absolute right-4 top-4 z-30 sm:right-6 sm:top-5">
+    <div ref={containerRef} className={`relative z-30 ${className}`}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white
-          text-xs font-bold tracking-wide text-neutral-800 shadow-sm transition-all duration-200 ease-out
-          hover:-translate-y-0.5 hover:border-neutral-900 sm:h-10 sm:w-10 sm:text-sm"
+        className={`rounded-full px-3.5 py-1 text-xs font-bold tracking-wide transition-colors duration-150
+          ${isOpen ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800 ring-1 ring-neutral-200 hover:text-neutral-900'}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`지역: ${currentRegion.label}`}
@@ -40,7 +39,7 @@ function RegionSelector({ selectedRegion, onChange }) {
       {isOpen && (
         <ul
           role="listbox"
-          className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-2xl"
+          className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-2xl"
         >
           {REGIONS.map((region) => {
             const isSelected = region.code === currentRegion.code

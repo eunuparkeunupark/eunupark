@@ -139,15 +139,11 @@ function App() {
 
   return (
     <div className="relative min-h-svh bg-[#faf9f6]">
-      {!selectedKeyword && (
-        <RegionSelector selectedRegion={region} onChange={setRegion} />
-      )}
-
       <div
         className={`mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] ${
           selectedKeyword
             ? 'justify-start pt-10 sm:pt-12'
-            : 'justify-center py-10 sm:py-14'
+            : 'justify-center pt-6 pb-16 sm:pt-8 sm:pb-20'
         }`}
       >
         <Logo />
@@ -162,7 +158,10 @@ function App() {
           ) : (
             <>
               <div className="mb-8 space-y-2.5 sm:mb-10">
-                <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                  <RegionSelector selectedRegion={region} onChange={setRegion} />
+                </div>
                 <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
                 <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
                   Google Trending Now · 선택한 기간 기준 · 나이대는 AI 추정 관심도
