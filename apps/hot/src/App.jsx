@@ -135,19 +135,19 @@ function App() {
   }
 
   return (
-    <div className="relative flex min-h-svh flex-col items-center bg-[#faf9f6] px-6 py-12 sm:py-16">
+    <div className="relative flex min-h-svh flex-col items-center bg-[#faf9f6] px-6 pb-[max(3rem,env(safe-area-inset-bottom))] pt-14 sm:px-6 sm:pb-16 sm:pt-16">
       {!selectedKeyword && (
         <RegionSelector selectedRegion={region} onChange={setRegion} />
       )}
 
       <div
-        className={`flex w-full max-w-5xl flex-1 flex-col items-center gap-10 sm:gap-14 ${
-          selectedKeyword ? 'justify-start' : 'justify-center'
+        className={`flex w-full max-w-5xl flex-1 flex-col items-center gap-8 sm:gap-14 ${
+          selectedKeyword ? 'justify-start' : 'justify-start sm:justify-center'
         }`}
       >
         <Logo />
 
-        <main className="w-full">
+        <main className="w-full pb-8 sm:pb-0">
           {selectedKeyword ? (
             <TrendDetail
               selectedKeyword={selectedKeyword}

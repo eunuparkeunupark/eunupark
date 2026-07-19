@@ -8,7 +8,7 @@ function TrendRow({ trend, onSelect }) {
   const isTop3 = rank <= 3
 
   return (
-    <li>
+    <li className="break-inside-avoid">
       <button
         type="button"
         onClick={() => onSelect(trend)}

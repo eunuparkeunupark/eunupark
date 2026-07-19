@@ -1,10 +1,8 @@
 import TrendRow from './TrendRow'
 
 /**
- * 10개의 트렌드 항목을 좌/우 두 단으로 나누어 배치한다.
- * 왼쪽 단: 1~5위 (세로), 오른쪽 단: 6~10위 (세로)
- * 모바일에서는 한 단으로 합쳐 1~10위가 순서대로 세로로 읽힌다.
- * 각 항목 클릭 시 `onSelect(keyword)`가 호출되어 상세 페이지로 전환된다.
+ * 트렌드 1~10위를 한 목록으로 렌더링한다.
+ * 모바일: 세로 1열 / 데스크톱: 왼쪽 1~5, 오른쪽 6~10 (CSS columns)
  */
 function TrendList({ trends, onSelect }) {
   if (!trends || trends.length === 0) {
@@ -18,23 +16,12 @@ function TrendList({ trends, onSelect }) {
     )
   }
 
-  const half = Math.ceil(trends.length / 2)
-  const leftColumn = trends.slice(0, half)
-  const rightColumn = trends.slice(half)
-
   return (
-    <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
-      <ul>
-        {leftColumn.map((trend) => (
-          <TrendRow key={trend.rank} trend={trend} onSelect={onSelect} />
-        ))}
-      </ul>
-      <ul>
-        {rightColumn.map((trend) => (
-          <TrendRow key={trend.rank} trend={trend} onSelect={onSelect} />
-        ))}
-      </ul>
-    </div>
+    <ul className="m-0 columns-1 gap-x-10 p-0 sm:columns-2">
+      {trends.map((trend) => (
+        <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
+      ))}
+    </ul>
   )
 }
 

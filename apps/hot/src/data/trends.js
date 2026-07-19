@@ -170,7 +170,21 @@ function selectTopTrends(trends) {
     return a.rssOrder - b.rssOrder
   })
 
-  return sorted.slice(0, 10).map((trend, index) => ({
+  const top = sorted.slice(0, 10)
+
+  // 품질 필터로 10개 미만이 되면 RSS 원본 순서로 보충해 항상 가능한 한 10위를 채운다
+  if (top.length < 10) {
+    const used = new Set(top.map((trend) => trend.keyword))
+    const byRssOrder = [...trends].sort((a, b) => a.rssOrder - b.rssOrder)
+    for (const trend of byRssOrder) {
+      if (top.length >= 10) break
+      if (used.has(trend.keyword)) continue
+      top.push(trend)
+      used.add(trend.keyword)
+    }
+  }
+
+  return top.map((trend, index) => ({
     rank: index + 1,
     keyword: trend.keyword,
     traffic: trend.traffic,
