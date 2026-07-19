@@ -7,10 +7,11 @@ const TABS = [
 
 /**
  * 상세 페이지 우측: 관련 자료를 종류별(영상/뉴스) 탭으로 보여주는 패널.
- * 탭은 항상 전환 가능하고, 해당 유형이 없을 때만 빈 상태를 보여준다.
+ * 뉴스 썸네일은 실제 기사 사진이 있을 때만 표시한다.
  */
 function MaterialsPanel({ materials = [] }) {
   const [activeTab, setActiveTab] = useState('news')
+  const [brokenPictures, setBrokenPictures] = useState(() => new Set())
 
   useEffect(() => {
     const hasNews = materials.some((item) => item.type === 'news')
@@ -18,6 +19,7 @@ function MaterialsPanel({ materials = [] }) {
     if (hasNews) setActiveTab('news')
     else if (hasVideo) setActiveTab('video')
     else setActiveTab('news')
+    setBrokenPictures(new Set())
   }, [materials])
 
   const filtered = materials.filter((item) => item.type === activeTab)
@@ -50,56 +52,68 @@ function MaterialsPanel({ materials = [] }) {
           </li>
         )}
 
-        {filtered.map((item) => (
-          <li key={`${item.type}-${item.url}-${item.title}`}>
-            <a
-              href={item.url || undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex gap-3 rounded-2xl border border-transparent p-2 transition-colors
-                ${item.url ? 'hover:border-neutral-200 hover:bg-neutral-50' : 'pointer-events-none'}`}
-            >
-              <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-neutral-100 sm:h-20 sm:w-28">
-                {item.picture ? (
-                  <img
-                    src={item.picture}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-neutral-400">
-                    {item.type === 'video'
-                      ? item.source === 'YouTube Shorts'
-                        ? 'Shorts'
-                        : '▶'
-                      : 'News'}
+        {filtered.map((item) => {
+          const pictureKey = `${item.type}-${item.url}-${item.picture}`
+          const hasPicture =
+            Boolean(item.picture) && !brokenPictures.has(pictureKey)
+          const showThumb = item.type === 'video' || hasPicture
+
+          return (
+            <li key={`${item.type}-${item.url}-${item.title}`}>
+              <a
+                href={item.url || undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex gap-3 rounded-2xl border border-transparent p-2 transition-colors
+                  ${item.url ? 'hover:border-neutral-200 hover:bg-neutral-50' : 'pointer-events-none'}`}
+              >
+                {showThumb && (
+                  <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-neutral-100 sm:h-20 sm:w-28">
+                    {hasPicture ? (
+                      <img
+                        src={item.picture}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        referrerPolicy="no-referrer"
+                        onError={() => {
+                          setBrokenPictures((prev) => {
+                            const next = new Set(prev)
+                            next.add(pictureKey)
+                            return next
+                          })
+                        }}
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-neutral-400">
+                        {item.source === 'YouTube Shorts' ? 'Shorts' : '▶'}
+                      </div>
+                    )}
+                    {item.type === 'video' && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm text-white">
+                        ▶
+                      </span>
+                    )}
+                    {item.source === 'YouTube Shorts' && (
+                      <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        Shorts
+                      </span>
+                    )}
                   </div>
                 )}
-                {item.type === 'video' && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm text-white">
-                    ▶
-                  </span>
-                )}
-                {item.source === 'YouTube Shorts' && (
-                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    Shorts
-                  </span>
-                )}
-              </div>
 
-              <div className="min-w-0 flex-1 py-0.5">
-                <p className="line-clamp-2 text-sm font-semibold text-neutral-900">
-                  {item.title}
-                </p>
-                {item.snippet && (
-                  <p className="mt-1 line-clamp-1 text-xs text-neutral-500">{item.snippet}</p>
-                )}
-                <p className="mt-1.5 text-xs font-medium text-neutral-400">{item.source}</p>
-              </div>
-            </a>
-          </li>
-        ))}
+                <div className="min-w-0 flex-1 py-0.5">
+                  <p className="line-clamp-2 text-sm font-semibold text-neutral-900">
+                    {item.title}
+                  </p>
+                  {item.snippet && item.type === 'video' && (
+                    <p className="mt-1 line-clamp-1 text-xs text-neutral-500">{item.snippet}</p>
+                  )}
+                  <p className="mt-1.5 text-xs font-medium text-neutral-400">{item.source}</p>
+                </div>
+              </a>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

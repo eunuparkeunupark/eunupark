@@ -102,12 +102,45 @@ async function fetchYoutubeSearchIds(query, { shorts = false, limit = 4 } = {}) 
   return extractVideoIds(html, limit)
 }
 
+function isUsableNewsImage(url) {
+  if (!url || typeof url !== 'string') return false
+  const lower = url.toLowerCase()
+  if (!/^https?:\/\//i.test(url)) return false
+  if (lower.includes('favicon')) return false
+  if (lower.includes('google.com/s2/favicons')) return false
+  if (lower.includes('gstatic.com/favicon')) return false
+  if (lower.includes('gnews/logo')) return false
+  // Google News 기본 아바타(파란 G 아이콘) — 기사 사진이 아님
+  if (lower.includes('j6_cofbogxhri9im864nl_ligxvsQP2aupsk'.toLowerCase())) return false
+  if (lower.includes('logo.') || lower.endsWith('/logo') || lower.includes('/logo/')) return false
+  return true
+}
+
 function extractImageFromDescription(description) {
   const decoded = decodeXmlEntities(description)
-  const match =
-    decoded.match(/src=["'](https?:\/\/[^"']+)["']/i) ||
-    decoded.match(/(https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp))/i)
-  return match?.[1] || ''
+  const candidates = [
+    ...(decoded.matchAll(/src=["'](https?:\/\/[^"']+)["']/gi) || []),
+    ...(decoded.matchAll(/(https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>]*)?)/gi) || []),
+  ].map((match) => match[1])
+
+  return candidates.find((url) => isUsableNewsImage(url)) || ''
+}
+
+function extractImageFromRssItem(block) {
+  const mediaContent =
+    block.match(/<media:content[^>]+url=["']([^"']+)["']/i)?.[1] ||
+    block.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i)?.[1] ||
+    block.match(/<enclosure[^>]+url=["']([^"']+)["'][^>]*type=["']image\//i)?.[1] ||
+    block.match(/<enclosure[^>]+type=["']image\/[^"']+["'][^>]+url=["']([^"']+)["']/i)?.[1]
+
+  if (isUsableNewsImage(mediaContent)) return mediaContent
+
+  const description =
+    block.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/)?.[1] ||
+    block.match(/<description>([\s\S]*?)<\/description>/)?.[1] ||
+    ''
+
+  return extractImageFromDescription(description)
 }
 
 function parseGoogleNewsRss(xml, limit = 6) {
@@ -122,10 +155,6 @@ function parseGoogleNewsRss(xml, limit = 6) {
       block.match(/<source[^>]*>(.*?)<\/source>/)?.[1] ||
       block.match(/<source[^>]*url="[^"]*"[^>]*>(.*?)<\/source>/)?.[1] ||
       'News'
-    const description =
-      block.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/)?.[1] ||
-      block.match(/<description>([\s\S]*?)<\/description>/)?.[1] ||
-      ''
 
     const title = decodeXmlEntities(titleRaw || '').trim()
     if (!title || !link) continue
@@ -135,13 +164,24 @@ function parseGoogleNewsRss(xml, limit = 6) {
       title,
       url: link,
       source: decodeXmlEntities(source).trim() || 'News',
-      picture: extractImageFromDescription(description),
+      picture: extractImageFromRssItem(block),
       snippet: '',
     })
 
     if (items.length >= limit) break
   }
   return items
+}
+
+/**
+ * Google News RSS 링크는 매체 원문으로 잘 안 넘어가고 og:image도 기본 아이콘이라,
+ * RSS에 실린 실제 이미지만 쓰고 없으면 썸네일 없음으로 둔다.
+ */
+function sanitizeNewsPictures(newsItems) {
+  return newsItems.map((item) => ({
+    ...item,
+    picture: isUsableNewsImage(item.picture) ? item.picture : '',
+  }))
 }
 
 async function fetchGoogleNews(query, region = 'KR', limit = 6) {
@@ -187,19 +227,7 @@ export async function fetchMediaForQuery({ query, region = 'KR' } = {}) {
     Promise.all(uniqueShortsIds.map((id) => enrichYoutubeVideo(id, { shorts: true }))),
   ])
 
-  // 뉴스 썸네일 없으면 파비콘으로 대체
-  const newsWithPictures = news.map((item) => {
-    if (item.picture) return item
-    try {
-      const host = new URL(item.url).hostname
-      return {
-        ...item,
-        picture: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`,
-      }
-    } catch {
-      return item
-    }
-  })
+  const newsWithPictures = sanitizeNewsPictures(news)
 
   return {
     query: q,
