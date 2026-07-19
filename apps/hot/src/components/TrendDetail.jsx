@@ -24,10 +24,15 @@ function defaultLanguageForRegion(region) {
 /**
  * 특정 키워드의 상세 페이지.
  * 왼쪽: 왜 핫한지 요약 / 오른쪽: 관련 자료(영상·뉴스 탭)
- * 우측 상단 Language로 분석 언어를 바꿀 수 있다.
  */
 function TrendDetail({ selectedKeyword, region, onBack }) {
-  const { title, newsContext, newsItems = [] } = selectedKeyword
+  const {
+    title,
+    newsContext,
+    newsItems = [],
+    relatedQueries = [],
+  } = selectedKeyword
+
   const newsItemsKey = useMemo(
     () =>
       newsItems
@@ -35,6 +40,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         .join('||'),
     [newsItems],
   )
+  const relatedQueriesKey = useMemo(() => relatedQueries.join('||'), [relatedQueries])
 
   const [language, setLanguage] = useState(() => defaultLanguageForRegion(region))
   const [analysis, setAnalysis] = useState(null)
@@ -47,7 +53,14 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       setErrorMessage(null)
 
       try {
-        const data = await fetchWhyHotAnalysis(title, newsContext, newsItems, language)
+        const data = await fetchWhyHotAnalysis(
+          title,
+          newsContext,
+          newsItems,
+          language,
+          relatedQueries,
+          region,
+        )
         if (isMountedRef?.current === false) return
         setAnalysis(data)
         setStatus('success')
@@ -57,9 +70,8 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         setStatus('error')
       }
     },
-    // newsItems 배열 참조 대신 직렬화 키로 고정해 불필요 refetch 방지
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, newsContext, newsItemsKey, language],
+    [title, newsContext, newsItemsKey, relatedQueriesKey, language, region],
   )
 
   useEffect(() => {
@@ -70,6 +82,18 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       isMountedRef.current = false
     }
   }, [loadAnalysis])
+
+  const summaryNewsItems = useMemo(() => {
+    if (newsItems.length > 0) return newsItems
+    if (!analysis?.materials) return []
+    return analysis.materials
+      .filter((item) => item.type === 'news')
+      .map((item) => ({
+        title: item.title,
+        url: item.url,
+        source: item.source,
+      }))
+  }, [newsItems, analysis])
 
   return (
     <div className="relative w-full animate-fade-in">
@@ -84,7 +108,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
           {title}
         </span>
         <p className="text-sm text-neutral-500">
-          Google 급상승 검색어 기준으로, 화제가 된 이유를 AI가 분석합니다
+          Google Trending Now 기준으로, 화제가 된 이유를 AI가 분석합니다
         </p>
       </div>
 
@@ -98,7 +122,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       )}
       {status === 'success' && analysis && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-          <WhySummaryCard analysis={analysis} newsItems={newsItems} />
+          <WhySummaryCard analysis={analysis} newsItems={summaryNewsItems} />
           <MaterialsPanel materials={analysis.materials} />
         </div>
       )}

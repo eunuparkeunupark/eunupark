@@ -1,18 +1,8 @@
 /**
  * 트렌드 키워드 "왜 핫한지" 분석 모듈.
  *
- * OpenAI Chat Completions API(gpt-4o-mini)로 클릭한 검색어가 지금 화제인 이유를
- * 요약(summary) + 핵심 포인트(highlights) + 관련 영상(videos, 있을 때만)으로 받는다.
- * 뉴스 자료는 RSS newsItems를 그대로 사용하고, 영상은 근거가 있을 때만 YouTube 검색 딥링크로 제공한다.
- * 관련 영상이 없으면 videos는 빈 배열이며 억지로 채우지 않는다.
- *
- * 반환 shape:
- * {
- *   summary: string,
- *   highlights: [{ title, body, sourceIndexes }],
- *   videos: [{ title, searchQuery, relevance }],
- *   materials: [{ type: 'news'|'video', title, url, source, picture, snippet? }]
- * }
+ * OpenAI로 요약/하이라이트/영상 검색어를 받고,
+ * 뉴스·영상 카드는 Google News / YouTube(Shorts 포함) 딥링크로 구성한다.
  */
 
 import { getLanguageByCode } from './languages'
@@ -20,12 +10,53 @@ import { chatCompletion } from './openaiClient'
 
 const OPENAI_MODEL = 'gpt-4o-mini'
 
+// YouTube 검색 결과에서 Shorts만 보는 필터
+const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
+
+function newsLocaleForRegion(region) {
+  switch (region) {
+    case 'KR':
+      return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
+    case 'JP':
+      return { hl: 'ja', gl: 'JP', ceid: 'JP:ja' }
+    case 'GB':
+      return { hl: 'en-GB', gl: 'GB', ceid: 'GB:en' }
+    case 'US':
+      return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
+    case 'FR':
+      return { hl: 'fr', gl: 'FR', ceid: 'FR:fr' }
+    case 'DE':
+      return { hl: 'de', gl: 'DE', ceid: 'DE:de' }
+    default:
+      return { hl: 'en', gl: region || 'US', ceid: `${region || 'US'}:en` }
+  }
+}
+
+function googleNewsSearchUrl(query, region) {
+  const { hl, gl, ceid } = newsLocaleForRegion(region)
+  const params = new URLSearchParams({
+    q: query,
+    hl,
+    gl,
+    ceid,
+  })
+  return `https://news.google.com/search?${params.toString()}`
+}
+
+function youtubeSearchUrl(query) {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+}
+
+function youtubeShortsSearchUrl(query) {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=${YOUTUBE_SHORTS_SP}`
+}
+
 function buildSystemPrompt(languageCode) {
   const language = getLanguageByCode(languageCode)
   return `너는 Google 급상승 검색어 트렌드 분석가야.
-주어진 트렌드 키워드와 [관련 뉴스 기사 목록]을 꼼꼼히 읽고,
+주어진 트렌드 키워드와 [관련 검색어/뉴스 컨텍스트]를 읽고,
 이 키워드가 지금 당장 화제가 된 진짜 이유를 분석해.
-절대 일반적인 상식이나 과거의 데이터를 지어내지 마. 뉴스 목록에 근거가 없으면 추측하지 마.
+근거 없는 과거 사실이나 지어낸은 피하고, 컨텍스트에 맞춰 설명해.
 
 응답 본문(summary, highlights의 title/body, videos의 title/searchQuery)은 반드시 ${language.label}(${language.short})로 작성해.
 
@@ -48,14 +79,13 @@ function buildSystemPrompt(languageCode) {
   ]
 }
 
-highlights는 1~4개. 덜 핫하면 1~2개만 써도 된다.
-videos는 뉴스에 근거해 "실제로 찾아볼 만한 관련 영상"이 분명할 때만 넣어.
-관련 영상이 없거나 애매하면 videos는 빈 배열 []로 둬. 개수를 채우려고 억지로 지어내지 마.
-근거가 있을 때만 최대 3개까지, relevance 높은 순으로.
-sourceIndexes는 제공된 뉴스 목록의 인덱스(0부터 시작)만 사용해. 관련 없으면 빈 배열.`
+highlights는 1~4개.
+videos는 관련 영상을 찾아볼 만한 검색어 1~3개. 스포츠·이슈·연예면 거의 항상 넣어.
+searchQuery는 YouTube에서 바로 검색할 짧은 문구로.
+sourceIndexes는 제공된 관련 검색어/뉴스 목록 인덱스(0부터). 없으면 빈 배열.`
 }
 
-function buildUserMessage(keyword, newsContext, newsItems = []) {
+function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries = []) {
   const numberedNews =
     newsItems.length > 0
       ? newsItems
@@ -64,19 +94,23 @@ function buildUserMessage(keyword, newsContext, newsItems = []) {
             return `[${index}] ${news.title}${source}${news.url ? ` — ${news.url}` : ''}`
           })
           .join('\n')
-      : '(제공된 뉴스 기사 없음)'
+      : relatedQueries.length > 0
+        ? relatedQueries.map((query, index) => `[${index}] ${query}`).join('\n')
+        : '(제공된 뉴스 기사 없음)'
 
   const contextLine = newsContext?.trim()
     ? newsContext
-    : '(제공된 뉴스 컨텍스트 없음. 근거 없는 추측은 하지 마.)'
+    : relatedQueries.length > 0
+      ? relatedQueries.join(' / ')
+      : '(추가 컨텍스트 없음. 키워드 자체로 신중히 분석해.)'
 
   return `트렌드 키워드: "${keyword}"
-[관련 뉴스 기사 내용]: ${contextLine}
-[관련 뉴스 기사 목록]:
+[관련 검색어/뉴스 컨텍스트]: ${contextLine}
+[관련 검색어/뉴스 목록]:
 ${numberedNews}`
 }
 
-function normalizeVideos(parsed) {
+function normalizeVideos(parsed, keyword) {
   if (Array.isArray(parsed.videos) && parsed.videos.length > 0) {
     return parsed.videos
       .filter((video) => video && (video.searchQuery || video.title))
@@ -94,7 +128,6 @@ function normalizeVideos(parsed) {
       .slice(0, 3)
   }
 
-  // 하위 호환: 예전 videoQuery만 온 경우 1개로 사용 (키워드로 억지 생성하지 않음)
   if (typeof parsed.videoQuery === 'string' && parsed.videoQuery.trim()) {
     return [
       {
@@ -105,37 +138,82 @@ function normalizeVideos(parsed) {
     ]
   }
 
-  // 관련 영상이 없으면 빈 배열 — UI에서 영상 탭을 숨기거나 비워 둔다
-  return []
+  // 폴백: 키워드 자체로 영상/쇼츠 검색 카드 제공
+  const q = String(keyword || '').trim()
+  if (!q) return []
+  return [{ title: q, searchQuery: q, relevance: 80 }]
 }
 
-function buildMaterials(keyword, newsItems, videos = []) {
-  const pictures = (newsItems || []).map((news) => news.picture).filter(Boolean)
+function buildNewsMaterials(keyword, newsItems = [], relatedQueries = [], region = 'KR') {
+  if (Array.isArray(newsItems) && newsItems.length > 0) {
+    return newsItems
+      .filter((news) => news?.title)
+      .map((news) => ({
+        type: 'news',
+        title: news.title,
+        url: news.url || googleNewsSearchUrl(news.title, region),
+        source: news.source || 'News',
+        picture: news.picture || '',
+        snippet: news.url ? '' : 'Google 뉴스 검색',
+      }))
+  }
 
-  const newsMaterials = (newsItems || [])
-    .filter((news) => news?.title)
-    .map((news) => ({
-      type: 'news',
-      title: news.title,
-      url: news.url || '',
-      source: news.source || 'News',
-      picture: news.picture || '',
-      snippet: '',
-    }))
+  const queries = [keyword, ...(relatedQueries || [])]
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
 
-  const videoMaterials = videos.map((video, index) => ({
-    type: 'video',
-    title: video.title,
-    url: `https://www.youtube.com/results?search_query=${encodeURIComponent(video.searchQuery)}`,
-    source: 'YouTube',
-    picture: pictures.length > 0 ? pictures[index % pictures.length] : '',
-    snippet: 'YouTube 검색',
+  const unique = []
+  const seen = new Set()
+  for (const query of queries) {
+    const key = query.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(query)
+    if (unique.length >= 6) break
+  }
+
+  return unique.map((query, index) => ({
+    type: 'news',
+    title: index === 0 ? `${query} 관련 최신 뉴스` : query,
+    url: googleNewsSearchUrl(query, region),
+    source: 'Google News',
+    picture: '',
+    snippet: 'Google 뉴스 검색',
   }))
+}
 
+function buildVideoMaterials(videos = []) {
+  const materials = []
+
+  for (const video of videos.slice(0, 3)) {
+    materials.push({
+      type: 'video',
+      title: video.title,
+      url: youtubeSearchUrl(video.searchQuery),
+      source: 'YouTube',
+      picture: '',
+      snippet: 'YouTube 검색',
+    })
+    materials.push({
+      type: 'video',
+      title: `${video.title} · Shorts`,
+      url: youtubeShortsSearchUrl(video.searchQuery),
+      source: 'YouTube Shorts',
+      picture: '',
+      snippet: 'YouTube Shorts',
+    })
+  }
+
+  return materials
+}
+
+function buildMaterials(keyword, newsItems, videos = [], relatedQueries = [], region = 'KR') {
+  const newsMaterials = buildNewsMaterials(keyword, newsItems, relatedQueries, region)
+  const videoMaterials = buildVideoMaterials(videos)
   return [...videoMaterials, ...newsMaterials]
 }
 
-function normalizeAnalysis(parsed, keyword, newsItems = []) {
+function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQueries = [], region = 'KR') {
   const summary =
     typeof parsed.summary === 'string' && parsed.summary.trim()
       ? parsed.summary.trim()
@@ -158,25 +236,26 @@ function normalizeAnalysis(parsed, keyword, newsItems = []) {
         .slice(0, 4)
     : []
 
-  const videos = normalizeVideos(parsed)
+  const videos = normalizeVideos(parsed, keyword)
 
   return {
     summary,
     highlights,
     videos,
-    materials: buildMaterials(keyword, newsItems, videos),
+    materials: buildMaterials(keyword, newsItems, videos, relatedQueries, region),
   }
 }
 
 /**
  * 클릭한 검색어가 왜 핫한지 분석 결과를 가져온다.
- * `language`: 'en' | 'ko' | 'ja' | ...
  */
 export async function fetchWhyHotAnalysis(
   keyword,
   newsContext,
   newsItems = [],
   language = 'ko',
+  relatedQueries = [],
+  region = 'KR',
 ) {
   const data = await chatCompletion({
     model: OPENAI_MODEL,
@@ -184,7 +263,10 @@ export async function fetchWhyHotAnalysis(
     temperature: 0.7,
     messages: [
       { role: 'system', content: buildSystemPrompt(language) },
-      { role: 'user', content: buildUserMessage(keyword, newsContext, newsItems) },
+      {
+        role: 'user',
+        content: buildUserMessage(keyword, newsContext, newsItems, relatedQueries),
+      },
     ],
   })
 
@@ -201,5 +283,5 @@ export async function fetchWhyHotAnalysis(
     throw new Error('AI 응답을 JSON으로 해석하지 못했습니다.')
   }
 
-  return normalizeAnalysis(parsed, keyword, newsItems)
+  return normalizeAnalysis(parsed, keyword, newsItems, relatedQueries, region)
 }

@@ -207,6 +207,7 @@ function App() {
                         title: trend.keyword,
                         newsContext: trend.newsContext,
                         newsItems: trend.newsItems || [],
+                        relatedQueries: trend.relatedQueries || [],
                       })
                     }
                   />

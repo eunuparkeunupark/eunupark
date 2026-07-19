@@ -70,12 +70,20 @@ function isLowQualityKeyword(keyword) {
 }
 
 function normalizeIncomingTrend(trend, index) {
+  const relatedQueries = Array.isArray(trend?.relatedQueries)
+    ? trend.relatedQueries.map((item) => String(item || '').trim()).filter(Boolean)
+    : String(trend?.newsContext || '')
+        .split(' / ')
+        .map((item) => item.trim())
+        .filter(Boolean)
+
   return {
     keyword: String(trend?.keyword || '').trim(),
     traffic: trend?.traffic || 'HOT',
     trafficValue: Number(trend?.trafficValue) || 0,
     newsContext: String(trend?.newsContext || '').trim(),
     newsItems: Array.isArray(trend?.newsItems) ? trend.newsItems : [],
+    relatedQueries,
     rssOrder: Number.isFinite(trend?.rssOrder) ? trend.rssOrder : index,
   }
 }
@@ -114,6 +122,7 @@ function selectTopTrends(trends) {
     traffic: trend.traffic,
     newsContext: trend.newsContext,
     newsItems: trend.newsItems,
+    relatedQueries: trend.relatedQueries || [],
   }))
 }
 

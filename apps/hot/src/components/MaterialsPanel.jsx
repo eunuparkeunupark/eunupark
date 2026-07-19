@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const TABS = [
   { id: 'video', label: '영상' },
@@ -7,35 +7,27 @@ const TABS = [
 
 /**
  * 상세 페이지 우측: 관련 자료를 종류별(영상/뉴스) 탭으로 보여주는 패널.
- * props의 `materials`는 [{ type, title, url, source, picture, snippet }] shape.
+ * 탭은 항상 전환 가능하고, 해당 유형이 없을 때만 빈 상태를 보여준다.
  */
 function MaterialsPanel({ materials = [] }) {
-  const availableTabs = useMemo(
-    () => TABS.filter((tab) => materials.some((item) => item.type === tab.id)),
-    [materials],
-  )
-
-  // 영상이 없으면 뉴스부터. 억지로 영상 탭을 열지 않는다.
-  const defaultTab = availableTabs.find((tab) => tab.id === 'news')?.id
-    || availableTabs[0]?.id
-    || 'news'
-  const [activeTab, setActiveTab] = useState(defaultTab)
+  const [activeTab, setActiveTab] = useState('news')
 
   useEffect(() => {
-    setActiveTab(defaultTab)
-  }, [defaultTab])
+    const hasNews = materials.some((item) => item.type === 'news')
+    const hasVideo = materials.some((item) => item.type === 'video')
+    if (hasNews) setActiveTab('news')
+    else if (hasVideo) setActiveTab('video')
+    else setActiveTab('news')
+  }, [materials])
 
-  const currentTab = availableTabs.some((tab) => tab.id === activeTab)
-    ? activeTab
-    : availableTabs[0]?.id || 'news'
-
-  const filtered = materials.filter((item) => item.type === currentTab)
+  const filtered = materials.filter((item) => item.type === activeTab)
 
   return (
     <section className="flex h-full max-h-[32rem] flex-col rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-4 flex gap-2">
-        {(availableTabs.length > 0 ? availableTabs : TABS).map((tab) => {
-          const isActive = tab.id === currentTab
+        {TABS.map((tab) => {
+          const isActive = tab.id === activeTab
+          const count = materials.filter((item) => item.type === tab.id).length
           return (
             <button
               key={tab.id}
@@ -45,6 +37,7 @@ function MaterialsPanel({ materials = [] }) {
                 ${isActive ? 'bg-neutral-900 text-white' : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'}`}
             >
               {tab.label}
+              {count > 0 ? ` ${count}` : ''}
             </button>
           )
         })}
@@ -75,13 +68,17 @@ function MaterialsPanel({ materials = [] }) {
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-neutral-400">
-                    {item.type === 'video' ? '▶' : '📰'}
+                  <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-neutral-400">
+                    {item.type === 'video'
+                      ? item.source === 'YouTube Shorts'
+                        ? 'Shorts'
+                        : '▶'
+                      : 'News'}
                   </div>
                 )}
                 {item.type === 'video' && (
                   <span className="absolute inset-0 flex items-center justify-center bg-black/25 text-sm text-white">
-                    ▶
+                    {item.source === 'YouTube Shorts' ? 'Shorts' : '▶'}
                   </span>
                 )}
               </div>
