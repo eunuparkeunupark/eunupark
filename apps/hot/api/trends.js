@@ -1,10 +1,9 @@
 /**
- * Vercel Serverless: Google Trends RSS 프록시
- * GET /api/trends?geo=KR
+ * Vercel Serverless: Google Trending Now 프록시
+ * GET /api/trends?geo=KR&hours=24
  */
 
-const USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+import { fetchTrendingNow, normalizeHours } from '../server/trendingNow.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -16,23 +15,12 @@ export default async function handler(req, res) {
     typeof req.query?.geo === 'string' && req.query.geo.trim()
       ? req.query.geo.trim()
       : 'KR'
+  const hours = normalizeHours(req.query?.hours)
 
   try {
-    const upstream = await fetch(
-      `https://trends.google.com/trending/rss?geo=${encodeURIComponent(geo)}`,
-      {
-        headers: {
-          'User-Agent': USER_AGENT,
-          Accept: 'application/rss+xml, application/xml, text/xml, */*',
-        },
-      },
-    )
-
-    const body = await upstream.text()
-
-    res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8')
+    const trends = await fetchTrendingNow({ geo, hours })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
-    res.status(upstream.status).send(body)
+    res.status(200).json({ geo, hours, trends })
   } catch (error) {
     res.status(500).json({
       error: error.message || '트렌드 프록시 요청에 실패했습니다.',

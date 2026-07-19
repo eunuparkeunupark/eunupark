@@ -1,0 +1,152 @@
+/**
+ * Google Trends Trending Now (batchexecute i0OFE) 페치·파싱.
+ * Daily RSS와 달리 hours(24/48/168) 윈도우를 지원한다.
+ */
+
+const BATCHEXECUTE_URL =
+  'https://trends.google.com/_/TrendsUi/data/batchexecute?rpcids=i0OFE&source-path=%2Ftrending&hl=en'
+
+const USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+const ALLOWED_HOURS = new Set([24, 48, 168])
+
+export function normalizeHours(hours) {
+  const value = Number(hours)
+  if (ALLOWED_HOURS.has(value)) return value
+  return 24
+}
+
+function formatTraffic(volume) {
+  const n = Number(volume)
+  if (!Number.isFinite(n) || n <= 0) return 'HOT'
+  if (n >= 1_000_000) {
+    const millions = n / 1_000_000
+    return `${millions % 1 === 0 ? millions : millions.toFixed(1)}M+`
+  }
+  if (n >= 1_000) {
+    const thousands = n / 1_000
+    return `${thousands % 1 === 0 ? thousands : thousands.toFixed(1)}K+`
+  }
+  return `${n}+`
+}
+
+/**
+ * batchexecute 텍스트 응답에서 i0OFE 페이로드 배열을 꺼낸다.
+ */
+function extractPayload(rawText) {
+  const text = String(rawText || '').replace(/^\)\]\}'\s*/, '')
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+
+  for (const line of lines) {
+    if (!line.startsWith('[')) continue
+    let parsed
+    try {
+      parsed = JSON.parse(line)
+    } catch {
+      continue
+    }
+
+    if (!Array.isArray(parsed)) continue
+
+    for (const entry of parsed) {
+      if (!Array.isArray(entry) || entry[0] !== 'wrb.fr' || entry[1] !== 'i0OFE') continue
+      const payload = entry[2]
+      if (typeof payload !== 'string' || !payload) {
+        throw new Error('Trending Now 응답이 비어 있습니다. 지원하지 않는 기간일 수 있습니다.')
+      }
+      return JSON.parse(payload)
+    }
+  }
+
+  // 한 줄이 아닌 전체 파싱 시도
+  try {
+    const parsed = JSON.parse(text)
+    if (Array.isArray(parsed)) {
+      for (const entry of parsed) {
+        if (!Array.isArray(entry) || entry[0] !== 'wrb.fr' || entry[1] !== 'i0OFE') continue
+        const payload = entry[2]
+        if (typeof payload === 'string' && payload) {
+          return JSON.parse(payload)
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  throw new Error('Trending Now 응답을 해석하지 못했습니다.')
+}
+
+/**
+ * i0OFE 페이로드 → 앱 공통 trend shape
+ * row: [keyword, ?, geo, [ts], ?, ?, volume, ?, increase, related[]]
+ */
+function mapRows(payload) {
+  const rows = Array.isArray(payload?.[1]) ? payload[1] : []
+
+  return rows
+    .map((row, index) => {
+      if (!Array.isArray(row)) return null
+      const keyword = typeof row[0] === 'string' ? row[0].trim() : ''
+      if (!keyword) return null
+
+      const volume = Number(row[6]) || 0
+      const related = Array.isArray(row[9])
+        ? row[9].filter((item) => typeof item === 'string' && item.trim())
+        : []
+
+      const relatedUnique = [...new Set(related.map((item) => item.trim()))].filter(
+        (item) => item.toLowerCase() !== keyword.toLowerCase(),
+      )
+
+      return {
+        keyword,
+        traffic: formatTraffic(volume),
+        trafficValue: volume,
+        newsContext: relatedUnique.slice(0, 8).join(' / '),
+        newsItems: [],
+        relatedQueries: relatedUnique,
+        rssOrder: index,
+      }
+    })
+    .filter(Boolean)
+}
+
+/**
+ * @param {{ geo?: string, hours?: number|string }} options
+ * @returns {Promise<Array>}
+ */
+export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
+  const resolvedGeo = String(geo || 'KR').trim().toUpperCase() || 'KR'
+  const resolvedHours = normalizeHours(hours)
+
+  const argsJson = JSON.stringify([null, null, resolvedGeo, 0, null, resolvedHours])
+  const fReq = JSON.stringify([[['i0OFE', argsJson, null, 'generic']]])
+
+  const response = await fetch(BATCHEXECUTE_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      'User-Agent': USER_AGENT,
+      Origin: 'https://trends.google.com',
+      Referer: `https://trends.google.com/trending?geo=${encodeURIComponent(resolvedGeo)}&hours=${resolvedHours}`,
+      Accept: '*/*',
+    },
+    body: `f.req=${encodeURIComponent(fReq)}`,
+  })
+
+  if (!response.ok) {
+    throw new Error(`Trending Now 요청 실패 (status: ${response.status})`)
+  }
+
+  const rawText = await response.text()
+  const payload = extractPayload(rawText)
+  const trends = mapRows(payload)
+
+  if (trends.length === 0) {
+    throw new Error('Trending Now 데이터가 비어 있습니다.')
+  }
+
+  return trends
+}

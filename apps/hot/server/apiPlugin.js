@@ -1,9 +1,10 @@
 /**
  * Vite 개발/프리뷰 서버용 API 미들웨어.
- * OpenAI 호출을 서버에서만 수행해 API 키가 브라우저에 노출되지 않게 한다.
+ * OpenAI + Trending Now를 서버에서만 수행한다.
  */
 
 import { loadEnv } from 'vite'
+import { fetchTrendingNow, normalizeHours } from './trendingNow.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -27,6 +28,39 @@ function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json')
   res.end(JSON.stringify(payload))
+}
+
+function createTrendsMiddleware() {
+  return async (req, res, next) => {
+    const url = req.url || ''
+    if (!url.startsWith('/api/trends')) {
+      next()
+      return
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
+      return
+    }
+
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' })
+      return
+    }
+
+    try {
+      const parsed = new URL(url, 'http://localhost')
+      const geo = parsed.searchParams.get('geo') || 'KR'
+      const hours = normalizeHours(parsed.searchParams.get('hours'))
+      const trends = await fetchTrendingNow({ geo, hours })
+      sendJson(res, 200, { geo, hours, trends })
+    } catch (error) {
+      sendJson(res, 500, {
+        error: error.message || '트렌드 프록시 요청에 실패했습니다.',
+      })
+    }
+  }
 }
 
 function createOpenAiMiddleware(apiKey) {
@@ -94,11 +128,13 @@ export function whyhotApiPlugin() {
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
+      server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
     configurePreviewServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
+      server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
   }
