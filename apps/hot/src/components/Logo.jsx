@@ -7,7 +7,7 @@ function Logo() {
       <img
         src="/Logo.png"
         alt="WHYHOT?"
-        className="h-auto w-[min(92vw,36rem)] object-contain sm:w-[min(90vw,42rem)]"
+        className="h-auto w-[min(88vw,24rem)] object-contain sm:w-[min(85vw,28rem)]"
       />
     </h1>
   )
