@@ -1,8 +1,7 @@
 import TrendRow from './TrendRow'
 
 /**
- * 트렌드 1~10위.
- * 모바일: 세로 1열 / 데스크톱: 왼쪽 1~5 · 오른쪽 6~10을 가운데 정렬된 두 열로.
+ * 트렌드 1~10위 — 가운데 두 열, 열 간격 타이트.
  */
 function TrendList({ trends, onSelect }) {
   if (!trends || trends.length === 0) {
@@ -21,18 +20,25 @@ function TrendList({ trends, onSelect }) {
   const rightColumn = trends.slice(half)
 
   return (
-    <div className="mx-auto grid w-full max-w-xl grid-cols-1 gap-x-4 sm:max-w-2xl sm:grid-cols-2 sm:gap-x-6">
-      <ul className="m-0 p-0">
-        {leftColumn.map((trend) => (
+    <>
+      <ul className="m-0 mx-auto w-full max-w-md p-0 sm:hidden">
+        {trends.map((trend) => (
           <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
         ))}
       </ul>
-      <ul className="m-0 p-0">
-        {rightColumn.map((trend) => (
-          <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
-        ))}
-      </ul>
-    </div>
+      <div className="mx-auto hidden w-full max-w-xl justify-center gap-4 sm:flex sm:gap-6">
+        <ul className="m-0 min-w-0 flex-1 p-0">
+          {leftColumn.map((trend) => (
+            <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
+          ))}
+        </ul>
+        <ul className="m-0 min-w-0 flex-1 p-0">
+          {rightColumn.map((trend) => (
+            <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
+          ))}
+        </ul>
+      </div>
+    </>
   )
 }
 

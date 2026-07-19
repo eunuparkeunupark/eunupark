@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { REGIONS, getRegionByCode } from '../data/regions'
 
 /**
- * 화면 우측 상단의 지역(Region) 선택.
- * 닫힌 상태: 국기만 표시. 클릭 시 국가 목록(국기+이름)이 열린다.
+ * 우측 상단 지역 선택.
+ * 닫힘: 국가 코드(KR) / 열림: 국기+이름 목록
  */
 function RegionSelector({ selectedRegion, onChange }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -22,19 +22,19 @@ function RegionSelector({ selectedRegion, onChange }) {
   }, [])
 
   return (
-    <div ref={containerRef} className="absolute right-4 top-4 z-30 sm:right-8 sm:top-8">
+    <div ref={containerRef} className="absolute right-4 top-4 z-30 sm:right-6 sm:top-5">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-xl
-          shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-900
-          sm:h-11 sm:w-11 sm:text-2xl"
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white
+          text-xs font-bold tracking-wide text-neutral-800 shadow-sm transition-all duration-200 ease-out
+          hover:-translate-y-0.5 hover:border-neutral-900 sm:h-10 sm:w-10 sm:text-sm"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`지역: ${currentRegion.label}`}
         title={currentRegion.label}
       >
-        <span aria-hidden="true">{currentRegion.flag}</span>
+        {currentRegion.code}
       </button>
 
       {isOpen && (

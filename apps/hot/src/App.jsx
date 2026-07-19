@@ -138,12 +138,12 @@ function App() {
   }
 
   return (
-    <div className="relative flex min-h-svh flex-col items-center bg-[#faf9f6] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 sm:pb-12 sm:pt-10">
+    <div className="relative flex min-h-svh flex-col items-center bg-[#faf9f6] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pb-10 sm:pt-6">
       {!selectedKeyword && (
         <RegionSelector selectedRegion={region} onChange={setRegion} />
       )}
 
-      <div className="flex w-full max-w-3xl flex-1 flex-col items-center justify-start gap-5 sm:gap-6">
+      <div className="flex w-full max-w-2xl flex-col items-center justify-start gap-4 sm:gap-5">
         <Logo />
 
         <main className="w-full pb-6 sm:pb-0">
@@ -155,11 +155,14 @@ function App() {
             />
           ) : (
             <>
-              <div className="mb-5 space-y-2">
+              <div className="mb-4 space-y-1.5">
                 <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
                 <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-                <p className="text-center text-[11px] text-neutral-400">
+                <p className="pt-0.5 text-center text-[11px] leading-relaxed text-neutral-400">
                   Google Trending Now · 선택한 기간 기준 · 나이대는 AI 추정 관심도
+                </p>
+                <p className="text-center text-sm font-medium text-neutral-600">
+                  랭킹을 눌러 이유를 확인해보세요!
                 </p>
               </div>
 
