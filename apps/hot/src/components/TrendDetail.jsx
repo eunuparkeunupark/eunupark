@@ -24,7 +24,7 @@ function defaultLanguageForRegion(region) {
 
 /**
  * 특정 키워드의 상세 페이지.
- * AI 요약 + 실제 YouTube/뉴스 자료(썸네일 포함).
+ * 최신 뉴스를 먼저 모은 뒤, 그 헤드라인으로 "급상승 원인"을 AI 분석한다.
  */
 function TrendDetail({ selectedKeyword, region, onBack }) {
   const {
@@ -54,21 +54,39 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       setErrorMessage(null)
 
       try {
-        const [aiResult, mediaResult] = await Promise.all([
-          fetchWhyHotAnalysis(
-            title,
-            newsContext,
-            newsItems,
-            language,
-            relatedQueries,
-            region,
-          ),
-          fetchMediaMaterials(title, region).catch(() => ({
-            materials: [],
-            videos: [],
-            news: [],
-          })),
-        ])
+        // 1) 최신 뉴스/영상을 먼저 확보해 AI에 헤드라인을 넘긴다
+        const mediaResult = await fetchMediaMaterials(title, region).catch(() => ({
+          materials: [],
+          videos: [],
+          news: [],
+        }))
+
+        if (isMountedRef?.current === false) return
+
+        const liveNews =
+          mediaResult.news?.length > 0
+            ? mediaResult.news.map((item) => ({
+                title: item.title,
+                url: item.url,
+                source: item.source,
+                picture: item.picture || '',
+              }))
+            : newsItems
+
+        const newsContextFromHeadlines =
+          liveNews.length > 0
+            ? liveNews.map((item) => item.title).join(' / ')
+            : newsContext
+
+        // 2) 뉴스 근거로 급상승 원인 분석
+        const aiResult = await fetchWhyHotAnalysis(
+          title,
+          newsContextFromHeadlines,
+          liveNews,
+          language,
+          relatedQueries,
+          region,
+        )
 
         if (isMountedRef?.current === false) return
 
@@ -80,7 +98,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         setAnalysis({
           ...aiResult,
           materials,
-          news: mediaResult.news || [],
+          news: liveNews,
         })
         setStatus('success')
       } catch (error) {
@@ -103,7 +121,6 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
   }, [loadAnalysis])
 
   const summaryNewsItems = useMemo(() => {
-    if (newsItems.length > 0) return newsItems
     if (analysis?.news?.length > 0) {
       return analysis.news.map((item) => ({
         title: item.title,
@@ -112,6 +129,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         picture: item.picture,
       }))
     }
+    if (newsItems.length > 0) return newsItems
     if (!analysis?.materials) return []
     return analysis.materials
       .filter((item) => item.type === 'news')
@@ -136,7 +154,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
           {title}
         </span>
         <p className="text-sm text-neutral-500">
-          Google Trending Now 기준으로, 화제가 된 이유를 AI가 분석합니다
+          지금 검색량이 급상승한 이유를, 최신 뉴스를 근거로 AI가 분석합니다
         </p>
       </div>
 

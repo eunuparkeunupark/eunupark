@@ -2,7 +2,9 @@
  * 트렌드 키워드 "왜 핫한지" 분석 모듈.
  *
  * OpenAI로 요약/하이라이트/영상 검색어를 받고,
- * 뉴스·영상 카드는 Google News / YouTube(Shorts 포함) 딥링크로 구성한다.
+ * 뉴스·영상 카드는 Google News / YouTube(Shorts 포함)로 구성한다.
+ *
+ * 핵심: "평소에도 검색되는 이유"가 아니라 "지금 급상승한 사건/계기"를 설명한다.
  */
 
 import { getLanguageByCode } from './languages'
@@ -53,19 +55,26 @@ function youtubeShortsSearchUrl(query) {
 
 function buildSystemPrompt(languageCode) {
   const language = getLanguageByCode(languageCode)
-  return `너는 Google 급상승 검색어 트렌드 분석가야.
-주어진 트렌드 키워드와 [관련 검색어/뉴스 컨텍스트]를 읽고,
-이 키워드가 지금 당장 화제가 된 진짜 이유를 분석해.
-근거 없는 과거 사실이나 지어낸은 피하고, 컨텍스트에 맞춰 설명해.
+  return `너는 Google Trending Now(급상승 검색어) 분석가야.
+목표는 키워드의 일반 상식·평소 이미지를 설명하는 것이 아니다.
+"왜 지금 갑자기 검색량이 튀었는지" — 오늘/최근의 구체적 사건·뉴스·이슈를 찾아 설명해.
+
+규칙:
+1. 제공된 [최신 뉴스 헤드라인]이 있으면 그것을 최우선 근거로 삼아라.
+2. 뉴스가 화재/사고/경기/발표/논란 같은 사건을 가리키면, 그 사건이 급상승 원인이다. 상징성·평소 인지도 같은 배경 설명으로 대체하지 마라.
+3. 예: "은마아파트" 뉴스에 화재가 반복되면 답은 화재 사건이지 부동산 상징이 아니다.
+4. 일반론("유명한 단지라서", "평소에도 관심받는")만으로 쓰지 마라. 반드시 "지금 급상승한 계기"를 문장에 넣어라.
+5. 뉴스에 없는 세부 사실은 지어내지 마라. 헤드라인에 있는 범위에서 요약하라.
+6. 뉴스가 비어 있을 때만 관련 검색어로 추론하되, 추측이면 조심스럽게 말해라.
 
 응답 본문(summary, highlights의 title/body, videos의 title/searchQuery)은 반드시 ${language.label}(${language.short})로 작성해.
 
-반드시 아래 JSON 형식으로만 응답하세요. 다른 설명은 절대 추가하지 마세요.
+반드시 아래 JSON만 응답하세요.
 {
-  "summary": "왜 지금 화제인지 2~4문장 요약",
+  "summary": "지금 검색량이 급상승한 직접 원인을 2~4문장으로. 첫 문장에 사건/계기를 명시할 것",
   "highlights": [
     {
-      "title": "핵심 포인트 제목",
+      "title": "핵심 포인트 제목(사건 중심)",
       "body": "한두 문장 설명",
       "sourceIndexes": [0]
     }
@@ -79,10 +88,9 @@ function buildSystemPrompt(languageCode) {
   ]
 }
 
-highlights는 1~4개.
-videos는 관련 영상을 찾아볼 만한 검색어 1~3개. 스포츠·이슈·연예면 거의 항상 넣어.
-searchQuery는 YouTube에서 바로 검색할 짧은 문구로.
-sourceIndexes는 제공된 관련 검색어/뉴스 목록 인덱스(0부터). 없으면 빈 배열.`
+highlights는 1~4개. 사건 관련 포인트를 우선.
+videos 검색어는 급상승 원인(사건)과 맞는 것으로 1~3개.
+sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
 }
 
 function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries = []) {
@@ -94,20 +102,25 @@ function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries =
             return `[${index}] ${news.title}${source}${news.url ? ` — ${news.url}` : ''}`
           })
           .join('\n')
-      : relatedQueries.length > 0
-        ? relatedQueries.map((query, index) => `[${index}] ${query}`).join('\n')
-        : '(제공된 뉴스 기사 없음)'
+      : '(제공된 최신 뉴스 헤드라인 없음)'
 
-  const contextLine = newsContext?.trim()
-    ? newsContext
-    : relatedQueries.length > 0
+  const relatedLine =
+    relatedQueries.length > 0
       ? relatedQueries.join(' / ')
-      : '(추가 컨텍스트 없음. 키워드 자체로 신중히 분석해.)'
+      : newsContext?.trim() || '(관련 검색어 없음)'
 
   return `트렌드 키워드: "${keyword}"
-[관련 검색어/뉴스 컨텍스트]: ${contextLine}
-[관련 검색어/뉴스 목록]:
-${numberedNews}`
+
+질문: 사람들이 평소에도 이 키워드를 검색하는 일반적인 이유가 아니라,
+Google Trending Now에서 지금 급상승한 "직접적인 계기/사건"은 무엇인가?
+
+[최신 뉴스 헤드라인] (최우선 근거):
+${numberedNews}
+
+[관련 검색어]:
+${relatedLine}
+
+위 뉴스가 가리키는 사건을 중심으로 답하라. 뉴스와 다른 일반론으로 바꾸지 마라.`
 }
 
 function normalizeVideos(parsed, keyword) {
@@ -138,7 +151,6 @@ function normalizeVideos(parsed, keyword) {
     ]
   }
 
-  // 폴백: 키워드 자체로 영상/쇼츠 검색 카드 제공
   const q = String(keyword || '').trim()
   if (!q) return []
   return [{ title: q, searchQuery: q, relevance: 80 }]
@@ -248,6 +260,7 @@ function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQueries = [],
 
 /**
  * 클릭한 검색어가 왜 핫한지 분석 결과를 가져온다.
+ * newsItems에는 가능하면 최신 뉴스 헤드라인을 넣어 급상승 원인을 맞춘다.
  */
 export async function fetchWhyHotAnalysis(
   keyword,
@@ -260,7 +273,7 @@ export async function fetchWhyHotAnalysis(
   const data = await chatCompletion({
     model: OPENAI_MODEL,
     response_format: { type: 'json_object' },
-    temperature: 0.7,
+    temperature: 0.35,
     messages: [
       { role: 'system', content: buildSystemPrompt(language) },
       {
