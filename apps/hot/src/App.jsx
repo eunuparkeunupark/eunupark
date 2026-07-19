@@ -146,9 +146,9 @@ function App() {
             : 'justify-center pt-6 pb-16 sm:pt-8 sm:pb-20'
         }`}
       >
-        <Logo />
+        <Logo compact={Boolean(selectedKeyword)} />
 
-        <main className={`w-full ${selectedKeyword ? 'mt-8' : 'mt-8 sm:mt-10'}`}>
+        <main className={`w-full ${selectedKeyword ? 'mt-5' : 'mt-8 sm:mt-10'}`}>
           {selectedKeyword ? (
             <TrendDetail
               selectedKeyword={selectedKeyword}
