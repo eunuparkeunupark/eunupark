@@ -1,8 +1,8 @@
 import TrendRow from './TrendRow'
 
 /**
- * 트렌드 1~10위를 한 목록으로 렌더링한다.
- * 모바일: 세로 1열 / 데스크톱: 왼쪽 1~5, 오른쪽 6~10 (CSS columns)
+ * 트렌드 1~10위.
+ * 모바일: 세로 1열 / 데스크톱: 왼쪽 1~5 · 오른쪽 6~10을 가운데 정렬된 두 열로.
  */
 function TrendList({ trends, onSelect }) {
   if (!trends || trends.length === 0) {
@@ -16,12 +16,23 @@ function TrendList({ trends, onSelect }) {
     )
   }
 
+  const half = Math.ceil(trends.length / 2)
+  const leftColumn = trends.slice(0, half)
+  const rightColumn = trends.slice(half)
+
   return (
-    <ul className="m-0 columns-1 gap-x-10 p-0 sm:columns-2">
-      {trends.map((trend) => (
-        <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
-      ))}
-    </ul>
+    <div className="mx-auto grid w-full max-w-xl grid-cols-1 gap-x-4 sm:max-w-2xl sm:grid-cols-2 sm:gap-x-6">
+      <ul className="m-0 p-0">
+        {leftColumn.map((trend) => (
+          <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
+        ))}
+      </ul>
+      <ul className="m-0 p-0">
+        {rightColumn.map((trend) => (
+          <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
+        ))}
+      </ul>
+    </div>
   )
 }
 
