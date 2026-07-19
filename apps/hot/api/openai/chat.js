@@ -6,6 +6,12 @@
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
+function normalizeApiKey(raw) {
+  if (!raw) return ''
+  // 복붙 시 섞인 줄바꿈·공백 제거
+  return String(raw).replace(/\s+/g, '').trim()
+}
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.status(204).end()
@@ -17,7 +23,7 @@ export default async function handler(req, res) {
     return
   }
 
-  const apiKey = process.env.OPENAI_API_KEY
+  const apiKey = normalizeApiKey(process.env.OPENAI_API_KEY)
   if (!apiKey) {
     res.status(500).json({
       error:
@@ -49,8 +55,20 @@ export default async function handler(req, res) {
       }),
     })
 
-    const data = await upstream.json()
-    res.status(upstream.status).json(data)
+    const data = await upstream.json().catch(() => ({}))
+
+    if (!upstream.ok) {
+      const message =
+        data?.error?.message ||
+        data?.error ||
+        `OpenAI 요청 실패 (status: ${upstream.status})`
+      res.status(upstream.status).json({
+        error: typeof message === 'string' ? message : JSON.stringify(message),
+      })
+      return
+    }
+
+    res.status(200).json(data)
   } catch (error) {
     res.status(500).json({
       error: error.message || 'OpenAI 프록시 요청에 실패했습니다.',
