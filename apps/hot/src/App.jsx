@@ -8,7 +8,12 @@ import RegionSelector from './components/RegionSelector'
 import AgeBandSelector from './components/AgeBandSelector'
 import GenderSelector from './components/GenderSelector'
 import TimeRangeSelector from './components/TimeRangeSelector'
-import { fetchTrends } from './data/trends'
+import {
+  DEFAULT_TREND_LIMIT,
+  buildAudienceCandidatePool,
+  fetchTrends,
+  takeTopTrendsByTraffic,
+} from './data/trends'
 import { rankTrendsByAudience } from './data/ageRank'
 import { getTimeRangeByCode } from './data/timeRanges'
 
@@ -43,7 +48,8 @@ function App() {
     audienceCacheRef.current.clear()
 
     try {
-      const data = await fetchTrends(geo, currentHours)
+      // 세그먼트 전환 시 후보가 부족하지 않도록 전체 급상승 행을 받는다.
+      const data = await fetchTrends(geo, currentHours, { limit: 'all' })
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
 
@@ -53,7 +59,7 @@ function App() {
       if (shouldRank) {
         setStatus('ranking')
       } else {
-        setTrends(data)
+        setTrends(takeTopTrendsByTraffic(data, DEFAULT_TREND_LIMIT))
         setStatus('success')
       }
     } catch (error) {
@@ -75,12 +81,12 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTrends, region, hours])
 
-  // 나이대·성별 변경 시 재정렬
+  // 나이대·성별 변경 시 세그먼트 전용 랭킹 구성
   useEffect(() => {
     if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
 
     if (!needsAudienceRank) {
-      setTrends(baseTrends)
+      setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
       setRankError(null)
       setStatus('success')
       return
@@ -98,7 +104,8 @@ function App() {
     setStatus('ranking')
     setRankError(null)
 
-    rankTrendsByAudience(baseTrends, { ageBand, gender })
+    const candidates = buildAudienceCandidatePool(baseTrends)
+    rankTrendsByAudience(candidates, { ageBand, gender, region })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
         audienceCacheRef.current.set(audienceCacheKey, ranked)
@@ -107,11 +114,11 @@ function App() {
       })
       .catch((error) => {
         if (requestId !== rankRequestIdRef.current) return
-        setTrends(baseTrends)
+        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
         setRankError(error.message)
         setStatus('success')
       })
-  }, [ageBand, gender, baseTrends, baseTrendsKey, dataKey, needsAudienceRank, audienceCacheKey])
+  }, [ageBand, gender, region, baseTrends, baseTrendsKey, dataKey, needsAudienceRank, audienceCacheKey])
 
   const handleRetryRank = () => {
     if (!needsAudienceRank || baseTrends.length === 0) {
@@ -124,7 +131,8 @@ function App() {
     setStatus('ranking')
     setRankError(null)
 
-    rankTrendsByAudience(baseTrends, { ageBand, gender })
+    const candidates = buildAudienceCandidatePool(baseTrends)
+    rankTrendsByAudience(candidates, { ageBand, gender, region })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
         audienceCacheRef.current.set(audienceCacheKey, ranked)
@@ -133,7 +141,7 @@ function App() {
       })
       .catch((error) => {
         if (requestId !== rankRequestIdRef.current) return
-        setTrends(baseTrends)
+        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
         setRankError(error.message)
         setStatus('success')
       })
@@ -167,7 +175,10 @@ function App() {
                 <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
                 <GenderSelector selectedGender={gender} onChange={setGender} />
                 <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
-                  Google Trending Now · 선택한 기간 기준 · 나이대·성별은 AI 추정 관심도
+                  Google Trending Now · 선택한 기간 기준
+                  {needsAudienceRank
+                    ? ' · 나이대·성별은 전체와 별개의 AI 추정 실검 · 관심도가 낮은 급상승어·언론사는 제외'
+                    : ' · 나이대·성별은 AI 추정 관심도'}
                 </p>
                 <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
                   랭킹을 눌러 이유를 확인해보세요!
@@ -178,7 +189,7 @@ function App() {
                 <>
                   {status === 'ranking' && (
                     <p className="mb-4 text-center text-sm text-neutral-500">
-                      관심도로 정렬 중...
+                      세그먼트 실검 구성 중...
                     </p>
                   )}
                   <TrendListSkeleton />
@@ -197,7 +208,7 @@ function App() {
                 <>
                   {rankError && (
                     <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                      <span>관심도 정렬에 실패해 기본 순서로 보여요. {rankError}</span>
+                      <span>세그먼트 실검 구성에 실패해 기본 순서로 보여요. {rankError}</span>
                       <button
                         type="button"
                         onClick={handleRetryRank}
