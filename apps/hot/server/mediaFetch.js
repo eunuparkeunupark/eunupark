@@ -1,0 +1,211 @@
+/**
+ * 키워드 기반 실제 YouTube 영상 / Google News 기사 수집.
+ * 검색 결과 페이지가 아니라 watch URL·기사 링크와 썸네일을 반환한다.
+ */
+
+const USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
+const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
+
+function newsLocaleForRegion(region) {
+  switch (region) {
+    case 'KR':
+      return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
+    case 'JP':
+      return { hl: 'ja', gl: 'JP', ceid: 'JP:ja' }
+    case 'GB':
+      return { hl: 'en-GB', gl: 'GB', ceid: 'GB:en' }
+    case 'US':
+      return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
+    case 'FR':
+      return { hl: 'fr', gl: 'FR', ceid: 'FR:fr' }
+    case 'DE':
+      return { hl: 'de', gl: 'DE', ceid: 'DE:de' }
+    default:
+      return { hl: 'en', gl: region || 'US', ceid: `${region || 'US'}:en` }
+  }
+}
+
+function decodeXmlEntities(text) {
+  return String(text || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+}
+
+function extractVideoIds(html, limit = 6) {
+  const ids = []
+  const seen = new Set()
+  for (const match of String(html || '').matchAll(/"videoId":"([\w-]{11})"/g)) {
+    const id = match[1]
+    if (seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+    if (ids.length >= limit) break
+  }
+  return ids
+}
+
+async function enrichYoutubeVideo(videoId, { shorts = false } = {}) {
+  const watchUrl = shorts
+    ? `https://www.youtube.com/shorts/${videoId}`
+    : `https://www.youtube.com/watch?v=${videoId}`
+
+  let title = shorts ? `Shorts ${videoId}` : `YouTube ${videoId}`
+  let picture = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
+    const response = await fetch(oembedUrl, {
+      headers: { 'User-Agent': USER_AGENT },
+    })
+    if (response.ok) {
+      const data = await response.json()
+      if (data?.title) title = data.title
+      if (data?.thumbnail_url) picture = data.thumbnail_url
+    }
+  } catch {
+    // oEmbed 실패 시 기본 썸네일 유지
+  }
+
+  return {
+    type: 'video',
+    title: shorts ? `${title}` : title,
+    url: watchUrl,
+    source: shorts ? 'YouTube Shorts' : 'YouTube',
+    picture,
+    snippet: shorts ? 'YouTube Shorts' : 'YouTube',
+    videoId,
+  }
+}
+
+async function fetchYoutubeSearchIds(query, { shorts = false, limit = 4 } = {}) {
+  const params = new URLSearchParams({ search_query: query })
+  if (shorts) params.set('sp', YOUTUBE_SHORTS_SP)
+
+  const response = await fetch(`https://www.youtube.com/results?${params.toString()}`, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`YouTube 검색 실패 (status: ${response.status})`)
+  }
+
+  const html = await response.text()
+  return extractVideoIds(html, limit)
+}
+
+function extractImageFromDescription(description) {
+  const decoded = decodeXmlEntities(description)
+  const match =
+    decoded.match(/src=["'](https?:\/\/[^"']+)["']/i) ||
+    decoded.match(/(https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp))/i)
+  return match?.[1] || ''
+}
+
+function parseGoogleNewsRss(xml, limit = 6) {
+  const items = []
+  for (const match of String(xml || '').matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const block = match[1]
+    const titleRaw =
+      block.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/)?.[1] ||
+      block.match(/<title>(.*?)<\/title>/)?.[1]
+    const link = block.match(/<link>(.*?)<\/link>/)?.[1]?.trim()
+    const source =
+      block.match(/<source[^>]*>(.*?)<\/source>/)?.[1] ||
+      block.match(/<source[^>]*url="[^"]*"[^>]*>(.*?)<\/source>/)?.[1] ||
+      'News'
+    const description =
+      block.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/)?.[1] ||
+      block.match(/<description>([\s\S]*?)<\/description>/)?.[1] ||
+      ''
+
+    const title = decodeXmlEntities(titleRaw || '').trim()
+    if (!title || !link) continue
+
+    items.push({
+      type: 'news',
+      title,
+      url: link,
+      source: decodeXmlEntities(source).trim() || 'News',
+      picture: extractImageFromDescription(description),
+      snippet: '',
+    })
+
+    if (items.length >= limit) break
+  }
+  return items
+}
+
+async function fetchGoogleNews(query, region = 'KR', limit = 6) {
+  const { hl, gl, ceid } = newsLocaleForRegion(region)
+  const params = new URLSearchParams({ q: query, hl, gl, ceid })
+  const response = await fetch(`https://news.google.com/rss/search?${params.toString()}`, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      Accept: 'application/rss+xml, application/xml, text/xml, */*',
+    },
+  })
+
+  if (!response.ok) {
+    throw new Error(`Google News 검색 실패 (status: ${response.status})`)
+  }
+
+  const xml = await response.text()
+  return parseGoogleNewsRss(xml, limit)
+}
+
+/**
+ * @param {{ query: string, region?: string }} options
+ */
+export async function fetchMediaForQuery({ query, region = 'KR' } = {}) {
+  const q = String(query || '').trim()
+  if (!q) {
+    throw new Error('query가 필요합니다.')
+  }
+
+  const [videoIds, shortsIds, news] = await Promise.all([
+    fetchYoutubeSearchIds(q, { shorts: false, limit: 4 }).catch(() => []),
+    fetchYoutubeSearchIds(q, { shorts: true, limit: 3 }).catch(() => []),
+    fetchGoogleNews(q, region, 6).catch(() => []),
+  ])
+
+  // Shorts와 일반 영상 ID 중복 제거
+  const shortsSet = new Set(shortsIds)
+  const uniqueVideoIds = videoIds.filter((id) => !shortsSet.has(id)).slice(0, 3)
+  const uniqueShortsIds = shortsIds.slice(0, 3)
+
+  const [videos, shorts] = await Promise.all([
+    Promise.all(uniqueVideoIds.map((id) => enrichYoutubeVideo(id, { shorts: false }))),
+    Promise.all(uniqueShortsIds.map((id) => enrichYoutubeVideo(id, { shorts: true }))),
+  ])
+
+  // 뉴스 썸네일 없으면 파비콘으로 대체
+  const newsWithPictures = news.map((item) => {
+    if (item.picture) return item
+    try {
+      const host = new URL(item.url).hostname
+      return {
+        ...item,
+        picture: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128`,
+      }
+    } catch {
+      return item
+    }
+  })
+
+  return {
+    query: q,
+    region,
+    videos: [...videos, ...shorts],
+    news: newsWithPictures,
+    materials: [...videos, ...shorts, ...newsWithPictures],
+  }
+}

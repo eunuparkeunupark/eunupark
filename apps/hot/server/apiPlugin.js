@@ -5,6 +5,7 @@
 
 import { loadEnv } from 'vite'
 import { fetchTrendingNow, normalizeHours } from './trendingNow.js'
+import { fetchMediaForQuery } from './mediaFetch.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -58,6 +59,43 @@ function createTrendsMiddleware() {
     } catch (error) {
       sendJson(res, 500, {
         error: error.message || '트렌드 프록시 요청에 실패했습니다.',
+      })
+    }
+  }
+}
+
+function createMediaMiddleware() {
+  return async (req, res, next) => {
+    const url = req.url || ''
+    if (!url.startsWith('/api/media')) {
+      next()
+      return
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
+      return
+    }
+
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' })
+      return
+    }
+
+    try {
+      const parsed = new URL(url, 'http://localhost')
+      const query = parsed.searchParams.get('q') || parsed.searchParams.get('query') || ''
+      const region = parsed.searchParams.get('region') || 'KR'
+      if (!query.trim()) {
+        sendJson(res, 400, { error: 'q 파라미터가 필요합니다.' })
+        return
+      }
+      const data = await fetchMediaForQuery({ query: query.trim(), region })
+      sendJson(res, 200, data)
+    } catch (error) {
+      sendJson(res, 500, {
+        error: error.message || '미디어 수집에 실패했습니다.',
       })
     }
   }
@@ -129,12 +167,14 @@ export function whyhotApiPlugin() {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
+      server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
     configurePreviewServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
+      server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
   }

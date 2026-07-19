@@ -77,8 +77,13 @@ function MaterialsPanel({ materials = [] }) {
                   </div>
                 )}
                 {item.type === 'video' && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/25 text-sm text-white">
-                    {item.source === 'YouTube Shorts' ? 'Shorts' : '▶'}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm text-white">
+                    ▶
+                  </span>
+                )}
+                {item.source === 'YouTube Shorts' && (
+                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    Shorts
                   </span>
                 )}
               </div>

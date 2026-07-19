@@ -6,6 +6,7 @@ import MaterialsPanel from './MaterialsPanel'
 import AiAnalyzingLoader from './AiAnalyzingLoader'
 import TrendListError from './TrendListError'
 import { fetchWhyHotAnalysis } from '../data/subtopics'
+import { fetchMediaMaterials } from '../data/media'
 
 function defaultLanguageForRegion(region) {
   switch (region) {
@@ -23,7 +24,7 @@ function defaultLanguageForRegion(region) {
 
 /**
  * 특정 키워드의 상세 페이지.
- * 왼쪽: 왜 핫한지 요약 / 오른쪽: 관련 자료(영상·뉴스 탭)
+ * AI 요약 + 실제 YouTube/뉴스 자료(썸네일 포함).
  */
 function TrendDetail({ selectedKeyword, region, onBack }) {
   const {
@@ -53,16 +54,34 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       setErrorMessage(null)
 
       try {
-        const data = await fetchWhyHotAnalysis(
-          title,
-          newsContext,
-          newsItems,
-          language,
-          relatedQueries,
-          region,
-        )
+        const [aiResult, mediaResult] = await Promise.all([
+          fetchWhyHotAnalysis(
+            title,
+            newsContext,
+            newsItems,
+            language,
+            relatedQueries,
+            region,
+          ),
+          fetchMediaMaterials(title, region).catch(() => ({
+            materials: [],
+            videos: [],
+            news: [],
+          })),
+        ])
+
         if (isMountedRef?.current === false) return
-        setAnalysis(data)
+
+        const materials =
+          mediaResult.materials?.length > 0
+            ? mediaResult.materials
+            : aiResult.materials || []
+
+        setAnalysis({
+          ...aiResult,
+          materials,
+          news: mediaResult.news || [],
+        })
         setStatus('success')
       } catch (error) {
         if (isMountedRef?.current === false) return
@@ -85,6 +104,14 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
 
   const summaryNewsItems = useMemo(() => {
     if (newsItems.length > 0) return newsItems
+    if (analysis?.news?.length > 0) {
+      return analysis.news.map((item) => ({
+        title: item.title,
+        url: item.url,
+        source: item.source,
+        picture: item.picture,
+      }))
+    }
     if (!analysis?.materials) return []
     return analysis.materials
       .filter((item) => item.type === 'news')
@@ -92,6 +119,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         title: item.title,
         url: item.url,
         source: item.source,
+        picture: item.picture,
       }))
   }, [newsItems, analysis])
 
