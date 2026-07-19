@@ -1,7 +1,8 @@
 import TrendRow from './TrendRow'
 
 /**
- * 트렌드 1~10위 — 가운데 두 열, 열 간격 타이트.
+ * 트렌드 1~10위.
+ * 데스크톱: 가운데 정렬된 두 열(1~5 / 6~10), 열 간격은 과도하지 않게.
  */
 function TrendList({ trends, onSelect }) {
   if (!trends || trends.length === 0) {
@@ -21,12 +22,12 @@ function TrendList({ trends, onSelect }) {
 
   return (
     <>
-      <ul className="m-0 mx-auto w-full max-w-md p-0 sm:hidden">
+      <ul className="m-0 mx-auto w-full max-w-lg p-0 sm:hidden">
         {trends.map((trend) => (
           <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
         ))}
       </ul>
-      <div className="mx-auto hidden w-full max-w-xl justify-center gap-4 sm:flex sm:gap-6">
+      <div className="mx-auto hidden w-full max-w-2xl justify-center gap-6 sm:flex md:gap-10">
         <ul className="m-0 min-w-0 flex-1 p-0">
           {leftColumn.map((trend) => (
             <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />

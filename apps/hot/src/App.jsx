@@ -138,15 +138,21 @@ function App() {
   }
 
   return (
-    <div className="relative flex min-h-svh flex-col items-center bg-[#faf9f6] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pb-10 sm:pt-6">
+    <div className="relative min-h-svh bg-[#faf9f6]">
       {!selectedKeyword && (
         <RegionSelector selectedRegion={region} onChange={setRegion} />
       )}
 
-      <div className="flex w-full max-w-2xl flex-col items-center justify-start gap-4 sm:gap-5">
+      <div
+        className={`mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] ${
+          selectedKeyword
+            ? 'justify-start pt-10 sm:pt-12'
+            : 'justify-center py-10 sm:py-14'
+        }`}
+      >
         <Logo />
 
-        <main className="w-full pb-6 sm:pb-0">
+        <main className={`w-full ${selectedKeyword ? 'mt-8' : 'mt-8 sm:mt-10'}`}>
           {selectedKeyword ? (
             <TrendDetail
               selectedKeyword={selectedKeyword}
@@ -155,13 +161,13 @@ function App() {
             />
           ) : (
             <>
-              <div className="mb-4 space-y-1.5">
+              <div className="mb-8 space-y-2.5 sm:mb-10">
                 <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
                 <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-                <p className="pt-0.5 text-center text-[11px] leading-relaxed text-neutral-400">
+                <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
                   Google Trending Now · 선택한 기간 기준 · 나이대는 AI 추정 관심도
                 </p>
-                <p className="text-center text-sm font-medium text-neutral-600">
+                <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
                   랭킹을 눌러 이유를 확인해보세요!
                 </p>
               </div>
