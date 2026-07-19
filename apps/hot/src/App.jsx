@@ -6,9 +6,10 @@ import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
 import RegionSelector from './components/RegionSelector'
 import AgeBandSelector from './components/AgeBandSelector'
+import GenderSelector from './components/GenderSelector'
 import TimeRangeSelector from './components/TimeRangeSelector'
 import { fetchTrends } from './data/trends'
-import { rankTrendsByAge } from './data/ageRank'
+import { rankTrendsByAudience } from './data/ageRank'
 import { getTimeRangeByCode } from './data/timeRanges'
 
 function App() {
@@ -22,21 +23,24 @@ function App() {
   const [region, setRegion] = useState('KR')
   const [timeRange, setTimeRange] = useState('24')
   const [ageBand, setAgeBand] = useState('ALL')
+  const [gender, setGender] = useState('ALL')
 
-  const ageRankCacheRef = useRef(new Map())
+  const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
   const fetchGenerationRef = useRef(0)
 
   const hours = getTimeRangeByCode(timeRange).hours
   const dataKey = `${region}:${hours}`
+  const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
+  const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
 
-  const loadTrends = useCallback(async (isMountedRef, geo, currentHours, currentAgeBand) => {
+  const loadTrends = useCallback(async (isMountedRef, geo, currentHours, shouldRank) => {
     const generation = ++fetchGenerationRef.current
     rankRequestIdRef.current += 1
     setStatus('loading')
     setErrorMessage(null)
     setRankError(null)
-    ageRankCacheRef.current.clear()
+    audienceCacheRef.current.clear()
 
     try {
       const data = await fetchTrends(geo, currentHours)
@@ -46,7 +50,7 @@ function App() {
       setBaseTrends(data)
       setBaseTrendsKey(`${geo}:${currentHours}`)
 
-      if (currentAgeBand && currentAgeBand !== 'ALL') {
+      if (shouldRank) {
         setStatus('ranking')
       } else {
         setTrends(data)
@@ -62,28 +66,27 @@ function App() {
 
   useEffect(() => {
     const isMountedRef = { current: true }
-    loadTrends(isMountedRef, region, hours, ageBand)
+    loadTrends(isMountedRef, region, hours, needsAudienceRank)
 
     return () => {
       isMountedRef.current = false
     }
-    // ageBand는 deps에서 제외 — region/timeRange 변경 시에만 재fetch
+    // age/gender는 deps에서 제외 — region/timeRange 변경 시에만 재fetch
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTrends, region, hours])
 
-  // 나이대 변경 시 재정렬
+  // 나이대·성별 변경 시 재정렬
   useEffect(() => {
     if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
 
-    if (ageBand === 'ALL') {
+    if (!needsAudienceRank) {
       setTrends(baseTrends)
       setRankError(null)
       setStatus('success')
       return
     }
 
-    const cacheKey = `${dataKey}:${ageBand}`
-    const cached = ageRankCacheRef.current.get(cacheKey)
+    const cached = audienceCacheRef.current.get(audienceCacheKey)
     if (cached) {
       setTrends(cached)
       setRankError(null)
@@ -95,10 +98,10 @@ function App() {
     setStatus('ranking')
     setRankError(null)
 
-    rankTrendsByAge(baseTrends, ageBand)
+    rankTrendsByAudience(baseTrends, { ageBand, gender })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
-        ageRankCacheRef.current.set(cacheKey, ranked)
+        audienceCacheRef.current.set(audienceCacheKey, ranked)
         setTrends(ranked)
         setStatus('success')
       })
@@ -108,24 +111,23 @@ function App() {
         setRankError(error.message)
         setStatus('success')
       })
-  }, [ageBand, baseTrends, baseTrendsKey, dataKey])
+  }, [ageBand, gender, baseTrends, baseTrendsKey, dataKey, needsAudienceRank, audienceCacheKey])
 
   const handleRetryRank = () => {
-    if (ageBand === 'ALL' || baseTrends.length === 0) {
-      loadTrends({ current: true }, region, hours, ageBand)
+    if (!needsAudienceRank || baseTrends.length === 0) {
+      loadTrends({ current: true }, region, hours, needsAudienceRank)
       return
     }
 
-    const cacheKey = `${dataKey}:${ageBand}`
-    ageRankCacheRef.current.delete(cacheKey)
+    audienceCacheRef.current.delete(audienceCacheKey)
     const requestId = ++rankRequestIdRef.current
     setStatus('ranking')
     setRankError(null)
 
-    rankTrendsByAge(baseTrends, ageBand)
+    rankTrendsByAudience(baseTrends, { ageBand, gender })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
-        ageRankCacheRef.current.set(cacheKey, ranked)
+        audienceCacheRef.current.set(audienceCacheKey, ranked)
         setTrends(ranked)
         setStatus('success')
       })
@@ -158,13 +160,14 @@ function App() {
           ) : (
             <>
               <div className="mb-8 space-y-2.5 sm:mb-10">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                <div className="flex justify-center">
                   <RegionSelector selectedRegion={region} onChange={setRegion} />
                 </div>
+                <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
                 <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+                <GenderSelector selectedGender={gender} onChange={setGender} />
                 <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
-                  Google Trending Now · 선택한 기간 기준 · 나이대는 AI 추정 관심도
+                  Google Trending Now · 선택한 기간 기준 · 나이대·성별은 AI 추정 관심도
                 </p>
                 <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
                   랭킹을 눌러 이유를 확인해보세요!
@@ -175,7 +178,7 @@ function App() {
                 <>
                   {status === 'ranking' && (
                     <p className="mb-4 text-center text-sm text-neutral-500">
-                      나이대별 관심도로 정렬 중...
+                      관심도로 정렬 중...
                     </p>
                   )}
                   <TrendListSkeleton />
@@ -186,7 +189,7 @@ function App() {
                 <TrendListError
                   title="트렌드를 불러오지 못했어요"
                   message={errorMessage}
-                  onRetry={() => loadTrends({ current: true }, region, hours, ageBand)}
+                  onRetry={() => loadTrends({ current: true }, region, hours, needsAudienceRank)}
                 />
               )}
 
@@ -194,7 +197,7 @@ function App() {
                 <>
                   {rankError && (
                     <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                      <span>나이대 정렬에 실패해 기본 순서로 보여요. {rankError}</span>
+                      <span>관심도 정렬에 실패해 기본 순서로 보여요. {rankError}</span>
                       <button
                         type="button"
                         onClick={handleRetryRank}
