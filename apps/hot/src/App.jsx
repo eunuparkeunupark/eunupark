@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Logo from './components/Logo'
+import AuthButton from './components/AuthButton'
 import TrendList from './components/TrendList'
 import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
@@ -149,6 +150,9 @@ function App() {
 
   return (
     <div className="relative min-h-svh bg-[#faf9f6]">
+      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
+        <AuthButton />
+      </div>
       <div
         className={`mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] ${
           selectedKeyword
