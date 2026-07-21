@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidReactionType() {
+      return request.resource.data.type in ['hot', 'wow', 'sad', 'laugh', 'think'];
+    }
+
+    match /keywordReactions/{reactionId} {
+      // 부모 메타: 로그인 사용자만 생성/갱신, 읽기는 공개
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['keyword', 'region', 'updatedAt'])
+        && request.resource.data.keyword is string
+        && request.resource.data.region is string;
+      allow delete: if false;
+
+      match /votes/{uid} {
+        allow read: if true;
+        allow create, update: if isSignedIn()
+          && request.auth.uid == uid
+          && isValidReactionType()
+          && request.resource.data.keys().hasOnly(['type', 'updatedAt']);
+        allow delete: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+  }
+}

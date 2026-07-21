@@ -5,6 +5,7 @@ import WhySummaryCard from './WhySummaryCard'
 import MaterialsPanel from './MaterialsPanel'
 import AiAnalyzingLoader from './AiAnalyzingLoader'
 import TrendListError from './TrendListError'
+import ReactionBar from './ReactionBar'
 import { fetchWhyHotAnalysis } from '../data/subtopics'
 import { fetchMediaMaterials, fetchNewsHeadlines } from '../data/media'
 
@@ -273,6 +274,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         <span className="inline-flex items-center rounded-full border border-black px-6 py-3 text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">
           {title}
         </span>
+        <ReactionBar keyword={title} region={region} />
         <p className="text-sm text-neutral-500">
           지금 검색량이 급상승한 이유를, 최신 뉴스를 근거로 AI가 분석합니다
         </p>
