@@ -1,9 +1,10 @@
 /**
  * Vercel Serverless: 키워드별 실제 영상/뉴스 수집
  * GET /api/media?q=france+vs+england&region=GB
+ * GET /api/media?q=...&region=KR&mode=news  — 뉴스 RSS만 (AI 선행용)
  */
 
-import { fetchMediaForQuery } from '../server/mediaFetch.js'
+import { fetchMediaForQuery, fetchNewsForQuery } from '../server/mediaFetch.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -21,6 +22,7 @@ export default async function handler(req, res) {
     typeof req.query?.region === 'string' && req.query.region.trim()
       ? req.query.region.trim()
       : 'KR'
+  const mode = typeof req.query?.mode === 'string' ? req.query.mode.trim() : ''
 
   if (!query.trim()) {
     res.status(400).json({ error: 'q 파라미터가 필요합니다.' })
@@ -28,7 +30,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    const data = await fetchMediaForQuery({ query: query.trim(), region })
+    const data =
+      mode === 'news'
+        ? await fetchNewsForQuery({ query: query.trim(), region })
+        : await fetchMediaForQuery({ query: query.trim(), region })
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200')
     res.status(200).json(data)
   } catch (error) {

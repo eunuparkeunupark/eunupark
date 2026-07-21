@@ -55,29 +55,13 @@ async function enrichYoutubeVideo(videoId, { shorts = false } = {}) {
     ? `https://www.youtube.com/shorts/${videoId}`
     : `https://www.youtube.com/watch?v=${videoId}`
 
-  let title = shorts ? `Shorts ${videoId}` : `YouTube ${videoId}`
-  let picture = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
-
-  try {
-    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`
-    const response = await fetch(oembedUrl, {
-      headers: { 'User-Agent': USER_AGENT },
-    })
-    if (response.ok) {
-      const data = await response.json()
-      if (data?.title) title = data.title
-      if (data?.thumbnail_url) picture = data.thumbnail_url
-    }
-  } catch {
-    // oEmbed 실패 시 기본 썸네일 유지
-  }
-
+  // oEmbed는 영상마다 추가 RTT가 생겨 상세 로딩을 막으므로 기본 썸네일만 사용한다.
   return {
     type: 'video',
-    title: shorts ? `${title}` : title,
+    title: shorts ? `YouTube Shorts` : `YouTube`,
     url: watchUrl,
     source: shorts ? 'YouTube Shorts' : 'YouTube',
-    picture,
+    picture: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
     snippet: shorts ? 'YouTube Shorts' : 'YouTube',
     videoId,
   }
@@ -200,6 +184,26 @@ async function fetchGoogleNews(query, region = 'KR', limit = 6) {
 
   const xml = await response.text()
   return parseGoogleNewsRss(xml, limit)
+}
+
+/**
+ * AI 선행용: Google News RSS만 빠르게 수집한다.
+ * @param {{ query: string, region?: string, limit?: number }} options
+ */
+export async function fetchNewsForQuery({ query, region = 'KR', limit = 6 } = {}) {
+  const q = String(query || '').trim()
+  if (!q) {
+    throw new Error('query가 필요합니다.')
+  }
+
+  const news = await fetchGoogleNews(q, region, limit).catch(() => [])
+  const newsWithPictures = sanitizeNewsPictures(news)
+
+  return {
+    query: q,
+    region,
+    news: newsWithPictures,
+  }
 }
 
 /**

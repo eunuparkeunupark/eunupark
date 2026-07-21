@@ -5,7 +5,7 @@
 
 import { loadEnv } from 'vite'
 import { fetchTrendingNow, normalizeHours } from './trendingNow.js'
-import { fetchMediaForQuery } from './mediaFetch.js'
+import { fetchMediaForQuery, fetchNewsForQuery } from './mediaFetch.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -87,11 +87,15 @@ function createMediaMiddleware() {
       const parsed = new URL(url, 'http://localhost')
       const query = parsed.searchParams.get('q') || parsed.searchParams.get('query') || ''
       const region = parsed.searchParams.get('region') || 'KR'
+      const mode = parsed.searchParams.get('mode') || ''
       if (!query.trim()) {
         sendJson(res, 400, { error: 'q 파라미터가 필요합니다.' })
         return
       }
-      const data = await fetchMediaForQuery({ query: query.trim(), region })
+      const data =
+        mode === 'news'
+          ? await fetchNewsForQuery({ query: query.trim(), region })
+          : await fetchMediaForQuery({ query: query.trim(), region })
       sendJson(res, 200, data)
     } catch (error) {
       sendJson(res, 500, {

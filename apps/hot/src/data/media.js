@@ -27,3 +27,22 @@ export async function fetchMediaMaterials(query, region = 'KR') {
     news: Array.isArray(data.news) ? data.news : [],
   }
 }
+
+/**
+ * AI 선행용: Google News RSS 헤드라인만 빠르게 가져온다.
+ * @returns {Promise<Array<{ title: string, url: string, source: string, picture?: string }>>}
+ */
+export async function fetchNewsHeadlines(query, region = 'KR') {
+  const q = String(query || '').trim()
+  if (!q) return []
+
+  const url = `${MEDIA_API_PATH}?q=${encodeURIComponent(q)}&region=${encodeURIComponent(region || 'KR')}&mode=news`
+  const response = await fetch(url)
+  const data = await response.json().catch(() => ({}))
+
+  if (!response.ok) {
+    throw new Error(data?.error || `뉴스를 불러오지 못했습니다. (status: ${response.status})`)
+  }
+
+  return Array.isArray(data.news) ? data.news : []
+}

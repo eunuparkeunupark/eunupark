@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Logo from './components/Logo'
 import AuthButton from './components/AuthButton'
 import TrendList from './components/TrendList'
@@ -18,18 +19,59 @@ import {
 import { rankTrendsByAudience } from './data/ageRank'
 import { getTimeRangeByCode } from './data/timeRanges'
 
-function App() {
+function SearchPage({ region }) {
+  const { keyword: keywordParam } = useParams()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  const title = decodeURIComponent(keywordParam || '')
+  const selectedKeyword = {
+    title,
+    newsContext: location.state?.newsContext,
+    newsItems: location.state?.newsItems || [],
+    relatedQueries: location.state?.relatedQueries || [],
+  }
+
+  const handleBack = () => {
+    if (location.state?.fromApp) {
+      navigate(-1)
+      return
+    }
+    navigate('/')
+  }
+
+  return (
+    <div className="relative min-h-svh bg-[#faf9f6]">
+      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
+        <AuthButton />
+      </div>
+      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-start px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:pt-12">
+        <Logo compact />
+        <main className="mt-5 w-full">
+          <TrendDetail selectedKeyword={selectedKeyword} region={region} onBack={handleBack} />
+        </main>
+      </div>
+    </div>
+  )
+}
+
+function HomePage({
+  region,
+  setRegion,
+  timeRange,
+  setTimeRange,
+  ageBand,
+  setAgeBand,
+  gender,
+  setGender,
+}) {
+  const navigate = useNavigate()
   const [baseTrends, setBaseTrends] = useState([])
   const [baseTrendsKey, setBaseTrendsKey] = useState(null) // `${geo}:${hours}`
   const [trends, setTrends] = useState([])
   const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error' | 'ranking'
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
-  const [selectedKeyword, setSelectedKeyword] = useState(null)
-  const [region, setRegion] = useState('KR')
-  const [timeRange, setTimeRange] = useState('24')
-  const [ageBand, setAgeBand] = useState('ALL')
-  const [gender, setGender] = useState('ALL')
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
@@ -148,98 +190,108 @@ function App() {
       })
   }
 
+  const handleSelect = (trend) => {
+    navigate(`/search/${encodeURIComponent(trend.keyword)}`, {
+      state: {
+        fromApp: true,
+        newsContext: trend.newsContext,
+        newsItems: trend.newsItems || [],
+        relatedQueries: trend.relatedQueries || [],
+      },
+    })
+  }
+
   return (
     <div className="relative min-h-svh bg-[#faf9f6]">
       <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
         <AuthButton />
       </div>
-      <div
-        className={`mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] ${
-          selectedKeyword
-            ? 'justify-start pt-10 sm:pt-12'
-            : 'justify-center pt-6 pb-16 sm:pt-8 sm:pb-20'
-        }`}
-      >
-        <Logo compact={Boolean(selectedKeyword)} />
+      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 pb-16 sm:pt-8 sm:pb-20">
+        <Logo />
+        <main className="mt-8 w-full sm:mt-10">
+          <div className="mb-8 space-y-2.5 sm:mb-10">
+            <div className="flex justify-center">
+              <RegionSelector selectedRegion={region} onChange={setRegion} />
+            </div>
+            <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+            <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+            <GenderSelector selectedGender={gender} onChange={setGender} />
+            <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
+              Google Trending Now · 선택한 기간 기준
+              {needsAudienceRank
+                ? ' · 나이대·성별은 전체와 별개의 AI 추정 실검 · 관심도가 낮은 급상승어·언론사는 제외'
+                : ' · 나이대·성별은 AI 추정 관심도'}
+            </p>
+            <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
+              랭킹을 눌러 이유를 확인해보세요!
+            </p>
+          </div>
 
-        <main className={`w-full ${selectedKeyword ? 'mt-5' : 'mt-8 sm:mt-10'}`}>
-          {selectedKeyword ? (
-            <TrendDetail
-              selectedKeyword={selectedKeyword}
-              region={region}
-              onBack={() => setSelectedKeyword(null)}
-            />
-          ) : (
+          {(status === 'loading' || status === 'ranking') && (
             <>
-              <div className="mb-8 space-y-2.5 sm:mb-10">
-                <div className="flex justify-center">
-                  <RegionSelector selectedRegion={region} onChange={setRegion} />
+              {status === 'ranking' && (
+                <p className="mb-4 text-center text-sm text-neutral-500">세그먼트 실검 구성 중...</p>
+              )}
+              <TrendListSkeleton />
+            </>
+          )}
+
+          {status === 'error' && (
+            <TrendListError
+              title="트렌드를 불러오지 못했어요"
+              message={errorMessage}
+              onRetry={() => loadTrends({ current: true }, region, hours, needsAudienceRank)}
+            />
+          )}
+
+          {status === 'success' && (
+            <>
+              {rankError && (
+                <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <span>세그먼트 실검 구성에 실패해 기본 순서로 보여요. {rankError}</span>
+                  <button
+                    type="button"
+                    onClick={handleRetryRank}
+                    className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white"
+                  >
+                    다시 시도
+                  </button>
                 </div>
-                <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-                <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-                <GenderSelector selectedGender={gender} onChange={setGender} />
-                <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
-                  Google Trending Now · 선택한 기간 기준
-                  {needsAudienceRank
-                    ? ' · 나이대·성별은 전체와 별개의 AI 추정 실검 · 관심도가 낮은 급상승어·언론사는 제외'
-                    : ' · 나이대·성별은 AI 추정 관심도'}
-                </p>
-                <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
-                  랭킹을 눌러 이유를 확인해보세요!
-                </p>
-              </div>
-
-              {(status === 'loading' || status === 'ranking') && (
-                <>
-                  {status === 'ranking' && (
-                    <p className="mb-4 text-center text-sm text-neutral-500">
-                      세그먼트 실검 구성 중...
-                    </p>
-                  )}
-                  <TrendListSkeleton />
-                </>
               )}
-
-              {status === 'error' && (
-                <TrendListError
-                  title="트렌드를 불러오지 못했어요"
-                  message={errorMessage}
-                  onRetry={() => loadTrends({ current: true }, region, hours, needsAudienceRank)}
-                />
-              )}
-
-              {status === 'success' && (
-                <>
-                  {rankError && (
-                    <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                      <span>세그먼트 실검 구성에 실패해 기본 순서로 보여요. {rankError}</span>
-                      <button
-                        type="button"
-                        onClick={handleRetryRank}
-                        className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white"
-                      >
-                        다시 시도
-                      </button>
-                    </div>
-                  )}
-                  <TrendList
-                    trends={trends}
-                    onSelect={(trend) =>
-                      setSelectedKeyword({
-                        title: trend.keyword,
-                        newsContext: trend.newsContext,
-                        newsItems: trend.newsItems || [],
-                        relatedQueries: trend.relatedQueries || [],
-                      })
-                    }
-                  />
-                </>
-              )}
+              <TrendList trends={trends} onSelect={handleSelect} />
             </>
           )}
         </main>
       </div>
     </div>
+  )
+}
+
+function App() {
+  const [region, setRegion] = useState('KR')
+  const [timeRange, setTimeRange] = useState('24')
+  const [ageBand, setAgeBand] = useState('ALL')
+  const [gender, setGender] = useState('ALL')
+
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <HomePage
+            region={region}
+            setRegion={setRegion}
+            timeRange={timeRange}
+            setTimeRange={setTimeRange}
+            ageBand={ageBand}
+            setAgeBand={setAgeBand}
+            gender={gender}
+            setGender={setGender}
+          />
+        }
+      />
+      <Route path="/search/:keyword" element={<SearchPage region={region} />} />
+    </Routes>
   )
 }
 
