@@ -16,22 +16,9 @@ const OPENAI_MODEL = 'gpt-4o-mini'
 const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
 
 function newsLocaleForRegion(region) {
-  switch (region) {
-    case 'KR':
-      return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
-    case 'JP':
-      return { hl: 'ja', gl: 'JP', ceid: 'JP:ja' }
-    case 'GB':
-      return { hl: 'en-GB', gl: 'GB', ceid: 'GB:en' }
-    case 'US':
-      return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
-    case 'FR':
-      return { hl: 'fr', gl: 'FR', ceid: 'FR:fr' }
-    case 'DE':
-      return { hl: 'de', gl: 'DE', ceid: 'DE:de' }
-    default:
-      return { hl: 'en', gl: region || 'US', ceid: `${region || 'US'}:en` }
-  }
+  const code = String(region || 'KR').toUpperCase()
+  if (code === 'US') return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
+  return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
 }
 
 function googleNewsSearchUrl(query, region) {
@@ -89,7 +76,10 @@ function buildSystemPrompt(languageCode) {
 }
 
 highlights는 1~4개. 사건 관련 포인트를 우선.
-videos 검색어는 급상승 원인(사건)과 맞는 것으로 1~3개.
+videos의 searchQuery 규칙:
+- 반드시 "키워드 + 급상승 사건 핵심어" 형태 (예: "조세 부동산 세제 개편", "은마아파트 화재").
+- 키워드 단독(예: "조세"만) 금지. 일반론·게임·예능·무관 토픽 검색어 금지.
+- 제공된 뉴스 헤드라인의 사건과 맞는 검색어만 1~3개.
 sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
 }
 
@@ -123,13 +113,22 @@ ${relatedLine}
 위 뉴스가 가리키는 사건을 중심으로 답하라. 뉴스와 다른 일반론으로 바꾸지 마라.`
 }
 
+function normalizeKey(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+}
+
 function normalizeVideos(parsed, keyword) {
+  const keywordKey = normalizeKey(keyword)
   if (Array.isArray(parsed.videos) && parsed.videos.length > 0) {
     return parsed.videos
       .filter((video) => video && (video.searchQuery || video.title))
       .map((video, index) => {
-        const searchQuery = String(video.searchQuery || video.title).trim()
+        let searchQuery = String(video.searchQuery || video.title).trim()
         if (!searchQuery) return null
+        // 키워드 단독 검색어는 사건어가 빠진 것으로 보고 제외 (뉴스 헤드라인 검색으로 대체)
+        if (keywordKey && normalizeKey(searchQuery) === keywordKey) return null
         return {
           title: String(video.title || searchQuery).trim(),
           searchQuery,

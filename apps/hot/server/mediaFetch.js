@@ -1,6 +1,5 @@
 /**
- * 키워드 기반 실제 YouTube 영상 / Google News 기사 수집.
- * 검색 결과 페이지가 아니라 watch URL·기사 링크와 썸네일을 반환한다.
+ * 키워드 / 급상승 원인 기반 YouTube · Google News 수집.
  */
 
 const USER_AGENT =
@@ -8,23 +7,49 @@ const USER_AGENT =
 
 const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
 
+const STOP_TOKENS = new Set(
+  [
+    '영상',
+    '뉴스',
+    '관련',
+    '이유',
+    '무엇',
+    '뭔가',
+    '대해',
+    '대한',
+    '있는',
+    '없는',
+    '오늘',
+    '어제',
+    '최근',
+    '지금',
+    '급상승',
+    '검색',
+    '트렌드',
+    'the',
+    'and',
+    'for',
+    'with',
+    'from',
+    'this',
+    'that',
+    'news',
+    'video',
+    'youtube',
+    'shorts',
+  ].map((t) => t.toLowerCase()),
+)
+
 function newsLocaleForRegion(region) {
-  switch (region) {
-    case 'KR':
-      return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
-    case 'JP':
-      return { hl: 'ja', gl: 'JP', ceid: 'JP:ja' }
-    case 'GB':
-      return { hl: 'en-GB', gl: 'GB', ceid: 'GB:en' }
-    case 'US':
-      return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
-    case 'FR':
-      return { hl: 'fr', gl: 'FR', ceid: 'FR:fr' }
-    case 'DE':
-      return { hl: 'de', gl: 'DE', ceid: 'DE:de' }
-    default:
-      return { hl: 'en', gl: region || 'US', ceid: `${region || 'US'}:en` }
-  }
+  const code = String(region || 'KR').toUpperCase()
+  if (code === 'US') return { hl: 'en-US', gl: 'US', ceid: 'US:en' }
+  return { hl: 'ko', gl: 'KR', ceid: 'KR:ko' }
+}
+
+function acceptLanguageForRegion(region) {
+  const code = String(region || 'KR').toUpperCase()
+  if (code === 'US') return 'en-US,en;q=0.9'
+  return 'ko-KR,ko;q=0.9,en;q=0.5'
 }
 
 function decodeXmlEntities(text) {
@@ -50,6 +75,29 @@ function extractVideoIds(html, limit = 6) {
   return ids
 }
 
+/**
+ * 관련성 판단용 토큰 (한글/영문/숫자, 2글자 이상).
+ */
+export function extractRelevanceTokens(...texts) {
+  const tokens = new Set()
+  for (const text of texts) {
+    const raw = String(text || '')
+    for (const match of raw.matchAll(/[A-Za-z]{2,}|\d{2,}|[가-힣]{2,}/g)) {
+      const token = match[0].toLowerCase()
+      if (STOP_TOKENS.has(token)) continue
+      tokens.add(token)
+    }
+  }
+  return [...tokens]
+}
+
+function titleMatchesRelevance(title, tokens) {
+  if (!tokens || tokens.length === 0) return true
+  const hay = String(title || '').toLowerCase()
+  if (!hay) return false
+  return tokens.some((token) => hay.includes(token))
+}
+
 async function enrichYoutubeVideo(videoId, { shorts = false } = {}) {
   const watchUrl = shorts
     ? `https://www.youtube.com/shorts/${videoId}`
@@ -67,14 +115,14 @@ async function enrichYoutubeVideo(videoId, { shorts = false } = {}) {
   }
 }
 
-async function fetchYoutubeSearchIds(query, { shorts = false, limit = 4 } = {}) {
+async function fetchYoutubeSearchIds(query, { shorts = false, limit = 4, region = 'KR' } = {}) {
   const params = new URLSearchParams({ search_query: query })
   if (shorts) params.set('sp', YOUTUBE_SHORTS_SP)
 
   const response = await fetch(`https://www.youtube.com/results?${params.toString()}`, {
     headers: {
       'User-Agent': USER_AGENT,
-      'Accept-Language': 'en-US,en;q=0.9',
+      'Accept-Language': acceptLanguageForRegion(region),
     },
   })
 
@@ -94,7 +142,6 @@ function isUsableNewsImage(url) {
   if (lower.includes('google.com/s2/favicons')) return false
   if (lower.includes('gstatic.com/favicon')) return false
   if (lower.includes('gnews/logo')) return false
-  // Google News 기본 아바타(파란 G 아이콘) — 기사 사진이 아님
   if (lower.includes('j6_cofbogxhri9im864nl_ligxvsQP2aupsk'.toLowerCase())) return false
   if (lower.includes('logo.') || lower.endsWith('/logo') || lower.includes('/logo/')) return false
   return true
@@ -157,10 +204,6 @@ function parseGoogleNewsRss(xml, limit = 6) {
   return items
 }
 
-/**
- * Google News RSS 링크는 매체 원문으로 잘 안 넘어가고 og:image도 기본 아이콘이라,
- * RSS에 실린 실제 이미지만 쓰고 없으면 썸네일 없음으로 둔다.
- */
 function sanitizeNewsPictures(newsItems) {
   return newsItems.map((item) => ({
     ...item,
@@ -187,57 +230,120 @@ async function fetchGoogleNews(query, region = 'KR', limit = 6) {
 }
 
 /**
- * AI 선행용: Google News RSS만 빠르게 수집한다.
- * @param {{ query: string, region?: string, limit?: number }} options
+ * 뉴스만 수집.
  */
-export async function fetchNewsForQuery({ query, region = 'KR', limit = 6 } = {}) {
+export async function fetchNewsForQuery({ query, region = 'KR' } = {}) {
   const q = String(query || '').trim()
   if (!q) {
     throw new Error('query가 필요합니다.')
   }
-
-  const news = await fetchGoogleNews(q, region, limit).catch(() => [])
+  const news = await fetchGoogleNews(q, region, 6).catch(() => [])
   const newsWithPictures = sanitizeNewsPictures(news)
-
   return {
     query: q,
     region,
+    videos: [],
     news: newsWithPictures,
+    materials: newsWithPictures,
   }
 }
 
 /**
- * @param {{ query: string, region?: string }} options
+ * 여러 검색어로 YouTube 영상을 모은 뒤 제목 관련성 필터를 적용한다.
+ * 무관한 영상으로 빈자리를 채우지 않는다.
  */
-export async function fetchMediaForQuery({ query, region = 'KR' } = {}) {
+export async function fetchVideosForQueries({
+  queries = [],
+  region = 'KR',
+  relevanceTerms = [],
+  limit = 6,
+} = {}) {
+  const cleanedQueries = [...new Set(queries.map((q) => String(q || '').trim()).filter(Boolean))].slice(
+    0,
+    4,
+  )
+  if (cleanedQueries.length === 0) {
+    return { query: '', region, videos: [], news: [], materials: [] }
+  }
+
+  const tokens = extractRelevanceTokens(...relevanceTerms, ...cleanedQueries)
+  const seenIds = new Set()
+  const videos = []
+
+  for (const q of cleanedQueries) {
+    if (videos.length >= limit) break
+
+    const [videoIds, shortsIds] = await Promise.all([
+      fetchYoutubeSearchIds(q, { shorts: false, limit: 5, region }).catch(() => []),
+      fetchYoutubeSearchIds(q, { shorts: true, limit: 3, region }).catch(() => []),
+    ])
+
+    const shortsSet = new Set(shortsIds)
+    const ordered = [
+      ...videoIds.filter((id) => !shortsSet.has(id)).map((id) => ({ id, shorts: false })),
+      ...shortsIds.map((id) => ({ id, shorts: true })),
+    ]
+
+    for (const item of ordered) {
+      if (videos.length >= limit) break
+      if (seenIds.has(item.id)) continue
+      seenIds.add(item.id)
+
+      const enriched = await enrichYoutubeVideo(item.id, { shorts: item.shorts })
+      if (!titleMatchesRelevance(enriched.title, tokens)) continue
+      videos.push(enriched)
+    }
+  }
+
+  return {
+    query: cleanedQueries.join(' | '),
+    region,
+    videos,
+    news: [],
+    materials: videos,
+  }
+}
+
+/**
+ * 단일 쿼리로 뉴스+영상 (하위 호환). 영상에도 관련성 필터 적용.
+ */
+export async function fetchMediaForQuery({ query, region = 'KR', mode = 'all' } = {}) {
   const q = String(query || '').trim()
   if (!q) {
     throw new Error('query가 필요합니다.')
   }
 
-  const [videoIds, shortsIds, news] = await Promise.all([
-    fetchYoutubeSearchIds(q, { shorts: false, limit: 4 }).catch(() => []),
-    fetchYoutubeSearchIds(q, { shorts: true, limit: 3 }).catch(() => []),
-    fetchGoogleNews(q, region, 6).catch(() => []),
+  const resolvedMode = String(mode || 'all').toLowerCase()
+
+  if (resolvedMode === 'news') {
+    return fetchNewsForQuery({ query: q, region })
+  }
+
+  if (resolvedMode === 'videos') {
+    const queries = q
+      .split('|')
+      .map((part) => part.trim())
+      .filter(Boolean)
+    return fetchVideosForQueries({
+      queries: queries.length > 0 ? queries : [q],
+      region,
+      relevanceTerms: queries.length > 0 ? queries : [q],
+    })
+  }
+
+  const [videoResult, newsResult] = await Promise.all([
+    fetchVideosForQueries({ queries: [q], region, relevanceTerms: [q], limit: 6 }),
+    fetchNewsForQuery({ query: q, region }),
   ])
 
-  // Shorts와 일반 영상 ID 중복 제거
-  const shortsSet = new Set(shortsIds)
-  const uniqueVideoIds = videoIds.filter((id) => !shortsSet.has(id)).slice(0, 3)
-  const uniqueShortsIds = shortsIds.slice(0, 3)
-
-  const [videos, shorts] = await Promise.all([
-    Promise.all(uniqueVideoIds.map((id) => enrichYoutubeVideo(id, { shorts: false }))),
-    Promise.all(uniqueShortsIds.map((id) => enrichYoutubeVideo(id, { shorts: true }))),
-  ])
-
-  const newsWithPictures = sanitizeNewsPictures(news)
+  const videos = videoResult.videos || []
+  const news = newsResult.news || []
 
   return {
     query: q,
     region,
-    videos: [...videos, ...shorts],
-    news: newsWithPictures,
-    materials: [...videos, ...shorts, ...newsWithPictures],
+    videos,
+    news,
+    materials: [...videos, ...news],
   }
 }

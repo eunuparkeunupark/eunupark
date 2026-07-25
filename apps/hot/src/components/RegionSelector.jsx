@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { REGIONS, getRegionByCode } from '../data/regions'
+import { useLocale } from '../i18n/LocaleContext'
 
 /**
  * 지역 선택. 필터 줄 오른쪽에 인라인으로 둔다.
  * 닫힘: 국가 코드(KR) / 열림: 국기+이름 목록
  */
 function RegionSelector({ selectedRegion, onChange, className = '' }) {
+  const { t, regionLabel } = useLocale()
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
   const currentRegion = getRegionByCode(selectedRegion)
+  const currentLabel = regionLabel(currentRegion.code)
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -30,8 +33,8 @@ function RegionSelector({ selectedRegion, onChange, className = '' }) {
           ${isOpen ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-800 ring-1 ring-neutral-200 hover:text-neutral-900'}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-label={`지역: ${currentRegion.label}`}
-        title={currentRegion.label}
+        aria-label={t('regionAria', { label: currentLabel })}
+        title={currentLabel}
       >
         {currentRegion.code}
       </button>
@@ -60,7 +63,7 @@ function RegionSelector({ selectedRegion, onChange, className = '' }) {
                   <span className="text-lg" aria-hidden="true">
                     {region.flag}
                   </span>
-                  <span>{region.label}</span>
+                  <span>{regionLabel(region.code)}</span>
                 </button>
               </li>
             )

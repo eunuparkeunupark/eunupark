@@ -7,14 +7,19 @@ import AiAnalyzingLoader from './AiAnalyzingLoader'
 import TrendListError from './TrendListError'
 import ReactionBar from './ReactionBar'
 import { fetchWhyHotAnalysis } from '../data/subtopics'
-import { fetchMediaMaterials, fetchNewsHeadlines } from '../data/media'
+import {
+  buildVideoSearchQueries,
+  fetchNewsMaterials,
+  fetchVideoMaterials,
+} from '../data/media'
+import { useLocale } from '../i18n/LocaleContext'
 
 const CACHE_TTL_MS = 10 * 60 * 1000
 const analysisCache = new Map()
 const materialsCache = new Map()
 
-function cacheKey(keyword, region, language) {
-  return `${region || 'KR'}::${language || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
+function cacheKey(keyword, region, locale) {
+  return `${region || 'KR'}::${locale || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
 }
 
 function readCache(map, key) {
@@ -31,20 +36,6 @@ function writeCache(map, key, value) {
   map.set(key, { at: Date.now(), value })
 }
 
-function defaultLanguageForRegion(region) {
-  switch (region) {
-    case 'KR':
-      return 'ko'
-    case 'JP':
-      return 'ja'
-    case 'US':
-    case 'GB':
-      return 'en'
-    default:
-      return 'ko'
-  }
-}
-
 function MaterialsSkeleton() {
   return (
     <section className="flex h-full min-h-[16rem] max-h-[32rem] flex-col items-center justify-center rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
@@ -55,10 +46,11 @@ function MaterialsSkeleton() {
 }
 
 /**
- * 특정 키워드의 상세 페이지.
- * 헤드라인으로 AI 요약을 먼저 띄우고, 영상·뉴스 자료는 병렬로 채운다.
+ * 특정 키워드의 상세 화면.
+ * 뉴스 헤드라인을 먼저 확보하고, AI 요약과 영상 검색을 병렬로 처리해 체감 속도를 끌어올린다.
  */
 function TrendDetail({ selectedKeyword, region, onBack }) {
+  const { locale, t } = useLocale()
   const {
     title,
     newsContext,
@@ -75,7 +67,6 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
   )
   const relatedQueriesKey = useMemo(() => relatedQueries.join('||'), [relatedQueries])
 
-  const [language, setLanguage] = useState(() => defaultLanguageForRegion(region))
   const [analysis, setAnalysis] = useState(null)
   const [materials, setMaterials] = useState([])
   const [liveNews, setLiveNews] = useState(newsItems)
@@ -85,7 +76,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
 
   const loadDetail = useCallback(
     async (isMountedRef) => {
-      const key = cacheKey(title, region, language)
+      const key = cacheKey(title, region, locale)
       const cachedAnalysis = readCache(analysisCache, key)
       const cachedMaterials = readCache(materialsCache, key)
 
@@ -110,11 +101,12 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       if (cachedAnalysis && cachedMaterials) return
 
       try {
-        // 1) 헤드라인 확보 — 목록에서 온 newsItems가 있으면 즉시 AI, 없으면 RSS만
+        // 1) 뉴스 헤드라인 확보 — 이미 newsItems가 있으면 그대로, 없으면 RSS로
         let headlines = newsItems
         if (!cachedAnalysis && headlines.length === 0) {
-          headlines = await fetchNewsHeadlines(title, region).catch(() => [])
+          const newsResult = await fetchNewsMaterials(title, region).catch(() => ({ news: [] }))
           if (isMountedRef?.current === false) return
+          headlines = newsResult.news || []
         }
 
         const newsForAi =
@@ -136,14 +128,14 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
             ? newsForAi.map((item) => item.title).join(' / ')
             : newsContext
 
-        // 2) AI 요약과 전체 미디어를 병렬로
+        // 2) AI 요약과 영상 검색을 병렬로 진행 (영상은 뉴스 헤드라인/키워드 기반으로 먼저 시작)
         const analysisPromise = cachedAnalysis
           ? Promise.resolve(cachedAnalysis)
           : fetchWhyHotAnalysis(
               title,
               newsContextFromHeadlines,
               newsForAi,
-              language,
+              locale,
               relatedQueries,
               region,
             ).then((aiResult) => {
@@ -155,27 +147,31 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
               return merged
             })
 
+        const newsMaterials = newsForAi.map((item) => ({
+          type: 'news',
+          title: item.title,
+          url: item.url,
+          source: item.source || 'News',
+          picture: item.picture || '',
+          snippet: '',
+        }))
+
         const materialsPromise = cachedMaterials
           ? Promise.resolve(cachedMaterials)
-          : fetchMediaMaterials(title, region)
-              .then((mediaResult) => {
-                if (isMountedRef?.current === false) return []
-                const nextMaterials =
-                  mediaResult.materials?.length > 0 ? mediaResult.materials : []
-                writeCache(materialsCache, key, nextMaterials)
-                if (mediaResult.news?.length > 0) {
-                  setLiveNews(
-                    mediaResult.news.map((item) => ({
-                      title: item.title,
-                      url: item.url,
-                      source: item.source,
-                      picture: item.picture || '',
-                    })),
-                  )
-                }
-                return nextMaterials
+          : (async () => {
+              const videoQueries = buildVideoSearchQueries({
+                keyword: title,
+                newsItems: newsForAi,
               })
-              .catch(() => [])
+              const videoResult = await fetchVideoMaterials(videoQueries, region, title).catch(
+                () => ({ videos: [] }),
+              )
+              if (isMountedRef?.current === false) return []
+              const videoMaterials = Array.isArray(videoResult.videos) ? videoResult.videos : []
+              const nextMaterials = [...videoMaterials, ...newsMaterials]
+              writeCache(materialsCache, key, nextMaterials)
+              return nextMaterials
+            })()
 
         analysisPromise
           .then((aiResult) => {
@@ -191,25 +187,8 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
 
         materialsPromise.then((nextMaterials) => {
           if (isMountedRef?.current === false) return
-          if (nextMaterials.length > 0) {
-            setMaterials(nextMaterials)
-            setMaterialsStatus('success')
-            return
-          }
-          // media 실패/빈 결과 → AI materials fallback (분석 완료 후)
-          analysisPromise
-            .then((aiResult) => {
-              if (isMountedRef?.current === false) return
-              const fallback = aiResult?.materials || []
-              setMaterials(fallback)
-              writeCache(materialsCache, key, fallback)
-              setMaterialsStatus('success')
-            })
-            .catch(() => {
-              if (isMountedRef?.current === false) return
-              setMaterials([])
-              setMaterialsStatus('success')
-            })
+          setMaterials(nextMaterials)
+          setMaterialsStatus('success')
         })
       } catch (error) {
         if (isMountedRef?.current === false) return
@@ -219,7 +198,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, newsContext, newsItemsKey, relatedQueriesKey, language, region],
+    [title, newsContext, newsItemsKey, relatedQueriesKey, locale, region],
   )
 
   useEffect(() => {
@@ -264,10 +243,9 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
 
   return (
     <div className="relative w-full animate-fade-in">
-      <LanguageSelector selectedLanguage={language} onChange={setLanguage} />
-
-      <div className="mb-8 flex justify-start">
+      <div className="mb-8 flex items-start justify-between gap-3">
         <BackButton onClick={onBack} />
+        <LanguageSelector placement="inline" />
       </div>
 
       <div className="mb-8 flex flex-col items-center gap-2 text-center">
@@ -275,14 +253,12 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
           {title}
         </span>
         <ReactionBar keyword={title} region={region} />
-        <p className="text-sm text-neutral-500">
-          지금 검색량이 급상승한 이유를, 최신 뉴스를 근거로 AI가 분석합니다
-        </p>
+        <p className="text-sm text-neutral-500">{t('detailSubtitle')}</p>
       </div>
 
       {analysisStatus === 'error' && (
         <TrendListError
-          title="AI 분석을 불러오지 못했어요"
+          title={t('aiLoadError')}
           message={errorMessage}
           onRetry={() => loadDetail({ current: true })}
         />

@@ -1,6 +1,6 @@
 /**
  * Google Trends Trending Now (batchexecute i0OFE) 페치·파싱.
- * Daily RSS와 달리 hours(24/48/168) 윈도우를 지원한다.
+ * KR/US + hours(24/168)만 지원한다.
  */
 
 const BATCHEXECUTE_URL =
@@ -9,12 +9,18 @@ const BATCHEXECUTE_URL =
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
 
-const ALLOWED_HOURS = new Set([24, 48, 168])
+const ALLOWED_HOURS = new Set([24, 168])
+const ALLOWED_GEOS = new Set(['KR', 'US'])
 
 export function normalizeHours(hours) {
   const value = Number(hours)
   if (ALLOWED_HOURS.has(value)) return value
   return 24
+}
+
+export function normalizeGeo(geo) {
+  const resolved = String(geo || 'KR').trim().toUpperCase() || 'KR'
+  return ALLOWED_GEOS.has(resolved) ? resolved : 'KR'
 }
 
 function formatTraffic(volume) {
@@ -118,7 +124,7 @@ function mapRows(payload) {
  * @returns {Promise<Array>}
  */
 export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
-  const resolvedGeo = String(geo || 'KR').trim().toUpperCase() || 'KR'
+  const resolvedGeo = normalizeGeo(geo)
   const resolvedHours = normalizeHours(hours)
 
   const argsJson = JSON.stringify([null, null, resolvedGeo, 0, null, resolvedHours])

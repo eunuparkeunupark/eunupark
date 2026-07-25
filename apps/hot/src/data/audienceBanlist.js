@@ -30,6 +30,10 @@ const NEWS_OUTLET_NAMES = [
   '노컷뉴스',
   '오마이뉴스',
   '미디어오늘',
+  '더팩트',
+  '스포츠조선',
+  '스포츠서울',
+  '스타뉴스',
   'JTBC',
   'YTN',
   'SBS',
@@ -49,6 +53,44 @@ const NEWS_OUTLET_NAMES = [
   'Investing.com',
   '마켓워치',
   '인베스팅',
+  '네이버페이',
+  '토스증권',
+  '카카오페이증권',
+  '키움증권',
+  '삼성증권',
+  '미래에셋증권',
+  'NH투자증권',
+  '한국투자증권',
+  '신한투자증권',
+  'KB증권',
+  '대신증권',
+  '한경닷컴',
+  '매경닷컴',
+  '이투데이',
+  '뉴스핌',
+  '아주경제',
+  '데일리안',
+  '프레시안',
+  // US outlets / finance brands
+  'CNN',
+  'Fox News',
+  'MSNBC',
+  'ABC News',
+  'CBS News',
+  'NBC News',
+  'New York Times',
+  'Washington Post',
+  'USA Today',
+  'Associated Press',
+  'MarketWatch',
+  'Business Insider',
+  'The Verge',
+  'TechCrunch',
+  'Robinhood',
+  'Fidelity',
+  'Charles Schwab',
+  'E-Trade',
+  'TD Ameritrade',
 ]
 
 function normalizeKey(text) {
@@ -75,7 +117,6 @@ export function isBannedNewsOutlet(keyword) {
     if (!outlet) return false
     if (key === outlet) return true
     if (outlet.length <= SHORT_OUTLET_MAX_LENGTH) return false
-    // "머니투데이 속보"처럼 매체명이 키워드에 들어있는 경우만
     return key.includes(outlet)
   })
 }

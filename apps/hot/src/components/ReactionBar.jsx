@@ -9,7 +9,7 @@ import {
 import { isFirebaseConfigured } from '../lib/firebase'
 
 function ReactionBar({ keyword, region = 'KR' }) {
-  const { user, loading: authLoading, signInWithGoogle } = useAuth()
+  const { user, loading: authLoading, signIn } = useAuth()
   const [counts, setCounts] = useState(() =>
     Object.fromEntries(REACTION_TYPES.map((item) => [item.id, 0])),
   )
@@ -19,7 +19,7 @@ function ReactionBar({ keyword, region = 'KR' }) {
   const [error, setError] = useState(null)
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !keyword?.trim()) return undefined
+    if (!isFirebaseConfigured() || !keyword?.trim()) return undefined
 
     const unsubscribe = subscribeReactions(keyword, region, user?.uid || null, (next) => {
       setCounts(next.counts)
@@ -30,7 +30,7 @@ function ReactionBar({ keyword, region = 'KR' }) {
     return unsubscribe
   }, [keyword, region, user?.uid])
 
-  if (!isFirebaseConfigured || authLoading) return null
+  if (!isFirebaseConfigured() || authLoading) return null
 
   const handleClick = async (type) => {
     setHint(null)
@@ -39,7 +39,7 @@ function ReactionBar({ keyword, region = 'KR' }) {
     if (!user) {
       setHint('로그인하면 반응할 수 있어요')
       try {
-        await signInWithGoogle()
+        await signIn()
       } catch {
         // AuthContext가 에러를 보관
       }

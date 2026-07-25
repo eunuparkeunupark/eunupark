@@ -1,6 +1,9 @@
 import { AGE_BANDS } from '../data/ageBands'
+import { useLocale } from '../i18n/LocaleContext'
 
 function AgeBandSelector({ selectedAgeBand, onChange }) {
+  const { ageBandLabel } = useLocale()
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {AGE_BANDS.map((band) => {
@@ -13,7 +16,7 @@ function AgeBandSelector({ selectedAgeBand, onChange }) {
             className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors duration-150
               ${isSelected ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500 ring-1 ring-neutral-200 hover:text-neutral-900'}`}
           >
-            {band.label}
+            {ageBandLabel(band.code)}
           </button>
         )
       })}

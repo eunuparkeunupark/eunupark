@@ -1,6 +1,9 @@
 import { TIME_RANGES } from '../data/timeRanges'
+import { useLocale } from '../i18n/LocaleContext'
 
 function TimeRangeSelector({ selectedTimeRange, onChange }) {
+  const { timeRangeLabel } = useLocale()
+
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {TIME_RANGES.map((range) => {
@@ -13,7 +16,7 @@ function TimeRangeSelector({ selectedTimeRange, onChange }) {
             className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors duration-150
               ${isSelected ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500 ring-1 ring-neutral-200 hover:text-neutral-900'}`}
           >
-            {range.label}
+            {timeRangeLabel(range.code)}
           </button>
         )
       })}

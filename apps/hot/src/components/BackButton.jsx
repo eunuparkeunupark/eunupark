@@ -1,4 +1,8 @@
+import { useLocale } from '../i18n/LocaleContext'
+
 function BackButton({ onClick }) {
+  const { t } = useLocale()
+
   return (
     <button
       type="button"
@@ -7,7 +11,7 @@ function BackButton({ onClick }) {
         text-neutral-600 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-900 hover:text-neutral-900"
     >
       <span aria-hidden="true">←</span>
-      Back
+      {t('back')}
     </button>
   )
 }

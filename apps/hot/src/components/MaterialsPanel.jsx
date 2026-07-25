@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react'
-
-const TABS = [
-  { id: 'video', label: '영상' },
-  { id: 'news', label: '뉴스' },
-]
+import { useEffect, useMemo, useState } from 'react'
+import { useLocale } from '../i18n/LocaleContext'
 
 /**
  * 상세 페이지 우측: 관련 자료를 종류별(영상/뉴스) 탭으로 보여주는 패널.
  * 뉴스 썸네일은 실제 기사 사진이 있을 때만 표시한다.
  */
 function MaterialsPanel({ materials = [] }) {
+  const { t } = useLocale()
   const [activeTab, setActiveTab] = useState('news')
   const [brokenPictures, setBrokenPictures] = useState(() => new Set())
+
+  const tabs = useMemo(
+    () => [
+      { id: 'video', label: t('tabVideo') },
+      { id: 'news', label: t('tabNews') },
+    ],
+    [t],
+  )
 
   useEffect(() => {
     const hasNews = materials.some((item) => item.type === 'news')
@@ -27,7 +32,7 @@ function MaterialsPanel({ materials = [] }) {
   return (
     <section className="flex h-full max-h-[32rem] flex-col rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-4 flex gap-2">
-        {TABS.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = tab.id === activeTab
           const count = materials.filter((item) => item.type === tab.id).length
           return (
@@ -48,7 +53,7 @@ function MaterialsPanel({ materials = [] }) {
       <ul className="flex-1 space-y-3 overflow-y-auto pr-1">
         {filtered.length === 0 && (
           <li className="py-10 text-center text-sm text-neutral-400">
-            이 유형의 자료가 아직 없어요
+            {t('noMaterials')}
           </li>
         )}
 

@@ -1,21 +1,21 @@
 /**
  * 나이대·성별 세그먼트 전용 실검 랭킹.
  *
- * 전체 Trending Now를 재정렬하지 않고, 후보 풀에서 세그먼트 TOP 10을 새로 조립한다.
- * Google에 공식 인구통계 실검이 없으므로 AI 추정 + 하드 밴 + 뉴스 검증 fill.
+ * prior 필터로 강한 TOP 10이 나오면 OpenAI 없이 즉시 반환.
+ * 애매할 때만 AI로 후보 풀에서 TOP 10을 조립한다 (미디어 fill 없음).
  */
 
 import { getAgeBandByCode } from './ageBands'
 import { getGenderByCode } from './genders'
 import { chatCompletion } from './openaiClient'
 import { isBannedNewsOutlet } from './audienceBanlist'
-import { fetchMediaMaterials } from './media'
 
 const OPENAI_MODEL = 'gpt-4o-mini'
 const HARD_EXCLUDE_CAP = 25
 const RESULT_LIMIT = 10
-const MAX_FILL_CANDIDATES = 8
-const MAX_LISTED_CANDIDATES = 80
+const MAX_LISTED_CANDIDATES = 40
+const STRONG_FIT_MIN = 8
+const HIGH_FIT_SCORE = 90
 
 const CATEGORY_PATTERNS = {
   realEstate: [
@@ -37,6 +37,23 @@ const CATEGORY_PATTERNS = {
     '토지',
     '공시가',
     '임대',
+    '경매',
+    '갭투자',
+    '종부세',
+    '양도세',
+    '취득세',
+    '보유세',
+    '공시지가',
+    // US
+    'mortgage',
+    'housing',
+    'real estate',
+    'home prices',
+    'zillow',
+    'apartment',
+    'condo',
+    'rent',
+    'foreclosure',
   ],
   politics: [
     '대통령',
@@ -52,6 +69,25 @@ const CATEGORY_PATTERNS = {
     '여야',
     '정부',
     '정책',
+    '개헌',
+    '총선',
+    '대선',
+    '지방선거',
+    '국힘',
+    '민주당',
+    // US
+    'congress',
+    'senate',
+    'white house',
+    'election',
+    'democrat',
+    'republican',
+    'gop',
+    'trump',
+    'biden',
+    'impeach',
+    'governor',
+    'legislation',
   ],
   macroFinance: [
     '금리',
@@ -70,6 +106,28 @@ const CATEGORY_PATTERNS = {
     'gdp',
     '수출',
     '무역',
+    '기준금리',
+    '한국은행',
+    '증권',
+    '시총',
+    '공매도',
+    '상장',
+    '배당',
+    // US
+    'stock',
+    'stocks',
+    'nasdaq',
+    'dow jones',
+    's&p',
+    'interest rate',
+    'federal reserve',
+    'fed ',
+    'inflation',
+    'bitcoin',
+    'crypto',
+    'etf',
+    'wall street',
+    'treasury',
   ],
   entertainment: [
     '아이돌',
@@ -87,6 +145,23 @@ const CATEGORY_PATTERNS = {
     '웹툰',
     '애니',
     '영화',
+    '케이팝',
+    'kpop',
+    '팬미팅',
+    '데뷔',
+    '앨범',
+    // US
+    'netflix',
+    'tiktok',
+    'youtube',
+    'celebrity',
+    'trailer',
+    'album',
+    'concert',
+    'oscar',
+    'grammy',
+    'reality show',
+    'streaming',
   ],
   foodLifestyle: [
     '쿠키',
@@ -102,9 +177,75 @@ const CATEGORY_PATTERNS = {
     '립스틱',
     '패션',
     '옷',
+    '네일',
+    '스킨케어',
+    '다이어트',
+    '운동화',
+    '명품',
+    '핫딜',
+    '공구',
+    // US
+    'recipe',
+    'restaurant',
+    'skincare',
+    'makeup',
+    'fashion',
+    'beauty',
+    'outfit',
+    'sneaker',
+    'diet',
+    'coffee',
+    'dessert',
   ],
-  games: ['게임', '롤', '리그오브레전드', '배그', '발로란트', '스팀', '닌텐도', '플레이스테이션'],
-  schoolViral: ['학교', '수능', '내신', '급식', '동창', '고등학생', '중학생', '시험', '입시'],
+  games: [
+    '게임',
+    '롤',
+    '리그오브레전드',
+    '배그',
+    '발로란트',
+    '스팀',
+    '닌텐도',
+    '플레이스테이션',
+    '로블록스',
+    '마인크래프트',
+    '피파',
+    '오버워치',
+    // US
+    'game',
+    'gaming',
+    'fortnite',
+    'roblox',
+    'minecraft',
+    'playstation',
+    'xbox',
+    'nintendo',
+    'steam',
+    'valorant',
+    'call of duty',
+  ],
+  schoolViral: [
+    '학교',
+    '수능',
+    '내신',
+    '급식',
+    '동창',
+    '고등학생',
+    '중학생',
+    '시험',
+    '입시',
+    '개학',
+    '방학',
+    '수행평가',
+    // US
+    'school',
+    'high school',
+    'college',
+    'sat ',
+    'prom',
+    'graduation',
+    'campus',
+    'homework',
+  ],
   sports: [
     '야구',
     '축구',
@@ -118,31 +259,44 @@ const CATEGORY_PATTERNS = {
     '김하성',
     '경기',
     '우승',
+    '프로야구',
+    '프리미어리그',
+    // US
+    'nfl',
+    'nhl',
+    'ncaa',
+    'super bowl',
+    'world series',
+    'playoffs',
+    'soccer',
+    'football',
+    'basketball',
+    'baseball',
   ],
 }
 
 const PRIOR_CAPS = {
   teens: {
-    realEstate: 25,
-    politics: 30,
-    macroFinance: 28,
+    realEstate: 20,
+    politics: 25,
+    macroFinance: 22,
     entertainment: 100,
     foodLifestyle: 100,
     games: 100,
     schoolViral: 100,
     sports: 85,
-    general: 100,
+    general: 70,
   },
   '20s': {
-    realEstate: 45,
-    politics: 55,
-    macroFinance: 50,
+    realEstate: 40,
+    politics: 50,
+    macroFinance: 45,
     entertainment: 100,
     foodLifestyle: 100,
     games: 100,
     schoolViral: 70,
     sports: 90,
-    general: 100,
+    general: 80,
   },
   '30s': {
     realEstate: 95,
@@ -189,6 +343,8 @@ const PRIOR_CAPS = {
     general: 100,
   },
 }
+
+const YOUNG_PREFERRED = new Set(['entertainment', 'foodLifestyle', 'games', 'schoolViral'])
 
 function buildAudienceLabel(ageBand, gender) {
   const parts = []
@@ -251,17 +407,19 @@ export function getPriorCap(ageBand, category, gender = 'ALL') {
   const caps = PRIOR_CAPS[ageBand] || PRIOR_CAPS.ALL
   let cap = caps[category] ?? caps.general ?? 100
 
-  // 여성·젊은층: 금융/정치/부동산 더 엄격
   if (gender === 'female') {
     if (category === 'macroFinance' || category === 'politics') {
-      cap = Math.min(cap, ageBand === 'teens' || ageBand === '20s' ? 20 : 45)
+      cap = Math.min(cap, ageBand === 'teens' || ageBand === '20s' ? 18 : 40)
     }
     if (category === 'realEstate' && (ageBand === 'teens' || ageBand === '20s')) {
-      cap = Math.min(cap, 25)
+      cap = Math.min(cap, 20)
+    }
+    if (category === 'sports' && (ageBand === 'teens' || ageBand === '20s')) {
+      cap = Math.min(cap, 70)
     }
   }
   if (ageBand === 'teens' && (category === 'macroFinance' || category === 'politics')) {
-    cap = Math.min(cap, 30)
+    cap = Math.min(cap, 25)
   }
 
   return cap
@@ -299,12 +457,41 @@ function filterEligibleCandidates(trends, ageBand, gender) {
     if (category === 'newsOutlet') return false
     const priorCap = getPriorCap(ageBand, category, gender)
     if (priorCap <= HARD_EXCLUDE_CAP) return false
-    // 여성 필터: macroFinance/politics는 후보에서 선제 제외 (언론·증권 와이어 잔존 방지)
     if (gender === 'female' && (category === 'macroFinance' || category === 'politics')) {
       if (ageBand === 'teens' || ageBand === '20s' || ageBand === 'ALL') return false
     }
+    if (ageBand === 'teens' && category === 'realEstate') return false
     return true
   })
+}
+
+function preferenceScore(trend, ageBand, gender) {
+  const category = detectCategory(trend)
+  let score = getPriorCap(ageBand, category, gender)
+  if (gender === 'female' && (category === 'foodLifestyle' || category === 'entertainment')) {
+    score += 25
+  }
+  if (
+    ageBand === 'teens' &&
+    (category === 'entertainment' || category === 'games' || category === 'schoolViral')
+  ) {
+    score += 20
+  }
+  if (ageBand === '20s' && (category === 'foodLifestyle' || category === 'entertainment')) {
+    score += 15
+  }
+  if (gender === 'male' && (category === 'sports' || category === 'games')) {
+    score += 18
+  }
+  if (category === 'general') score -= 10
+  score += Math.min(15, (Number(trend.trafficValue) || 0) / 80_000)
+  return score
+}
+
+function sortByPreference(trends, ageBand, gender) {
+  return [...trends].sort(
+    (a, b) => preferenceScore(b, ageBand, gender) - preferenceScore(a, ageBand, gender),
+  )
 }
 
 function toRankedTrend(trend, index, extras = {}) {
@@ -315,13 +502,44 @@ function toRankedTrend(trend, index, extras = {}) {
   }
 }
 
-async function validateFillKeyword(keyword, region) {
-  try {
-    const media = await fetchMediaMaterials(keyword, region)
-    return Array.isArray(media.news) && media.news.length > 0
-  } catch {
-    return false
+function buildPriorRanking(eligible, ageBand, gender) {
+  const sorted = sortByPreference(eligible, ageBand, gender)
+  return sorted.slice(0, RESULT_LIMIT).map((trend, index) =>
+    toRankedTrend(trend, index, {
+      audienceReason: '세그먼트 prior',
+      audienceCategory: detectCategory(trend),
+      fromFill: false,
+      priorOnly: true,
+    }),
+  )
+}
+
+/**
+ * 젊은 세그먼트에서 선호 카테고리가 충분히 많으면 AI 생략.
+ */
+function canUsePriorOnly(eligible, ageBand, gender) {
+  const young = ageBand === 'teens' || ageBand === '20s'
+  if (!young && gender !== 'female') {
+    // 중장년은 prior만으로도 OK if we have 10 eligible
+    return eligible.length >= RESULT_LIMIT
   }
+
+  const sorted = sortByPreference(eligible, ageBand, gender)
+  const top = sorted.slice(0, RESULT_LIMIT)
+  if (top.length < RESULT_LIMIT) return false
+
+  const strongCount = top.filter((trend) => {
+    const category = detectCategory(trend)
+    const score = preferenceScore(trend, ageBand, gender)
+    if (score >= HIGH_FIT_SCORE) return true
+    if (young && YOUNG_PREFERRED.has(category)) return true
+    if (gender === 'female' && (category === 'foodLifestyle' || category === 'entertainment')) {
+      return true
+    }
+    return false
+  }).length
+
+  return strongCount >= STRONG_FIT_MIN
 }
 
 /**
@@ -342,7 +560,12 @@ export async function rankTrendsByAudience(
     throw new Error('세그먼트에 맞는 후보 키워드가 없습니다.')
   }
 
-  const listedPool = eligible.slice(0, MAX_LISTED_CANDIDATES)
+  // Fast path: priors already yield a strong top 10
+  if (canUsePriorOnly(eligible, ageBand, gender)) {
+    return buildPriorRanking(eligible, ageBand, gender)
+  }
+
+  const listedPool = sortByPreference(eligible, ageBand, gender).slice(0, MAX_LISTED_CANDIDATES)
   const listed = listedPool
     .map((trend, index) => {
       const category = detectCategory(trend)
@@ -356,35 +579,31 @@ export async function rankTrendsByAudience(
   const data = await chatCompletion({
     model: OPENAI_MODEL,
     response_format: { type: 'json_object' },
-    temperature: 0.35,
+    temperature: 0.25,
     messages: [
       {
         role: 'system',
         content: `너는 "${audience}" 전용 실시간 검색(실검) 큐레이터야.
-전체 Google 급상승 순위를 재정렬하지 말고, 주어진 후보 목록에서 이 세그먼트만의 TOP 10 실검을 **처음부터 새로** 구성해.
+전체 Google 급상승 순위를 재정렬하지 말고, 주어진 후보 목록에서 이 세그먼트만의 TOP 10을 **처음부터 새로** 고른다.
 
 절대 규칙:
 - 전체 트래픽 순서를 따르지 않는다.
-- 언론사·방송사·금융미디어 브랜드명(머니투데이, 한국경제, 연합뉴스, JTBC 등)은 절대 넣지 않는다.
-- 증권·거시지표·부동산 단지명만으로 된 키워드는 넣지 않는다 (세그먼트가 중장년이어도 언론사 브랜드명은 제외. 이슈 키워드는 가능).
-- 여성: 먹거리·디저트·뷰티·패션·연예·라이프 바이럴 우선 (예: 두쫀쿠류).
+- 언론사·방송사·금융미디어 브랜드명은 절대 넣지 않는다.
+- 증권·거시지표·부동산 단지명만으로 된 키워드는 넣지 않는다.
+- 여성: 먹거리·디저트·뷰티·패션·연예·라이프 바이럴 우선.
 - 10대: 연예·게임·학교·SNS·밈 우선.
-- 남성: 스포츠·게임·테크·자동차 등을 우선할 수 있다.
-- ranking의 keyword는 **1차로 후보 목록에 있는 것만** 고른다. 최대 10개.
-- 후보만으로 세그먼트 실검이 빈약하면 needsFill=true 와 fillCandidates(최대 ${MAX_FILL_CANDIDATES}개)에
-  지금 한국에서 그 세그먼트가 검색할 법한 바이럴 키워드를 제안한다. (창작 금지, 실제 유행어만)
+- 남성: 스포츠·게임·테크 우선 가능.
+- ranking의 keyword는 후보 목록에 있는 것만. 최대 10개.
+- 후보 밖 키워드를 새로 만들지 마라.
 
 반드시 아래 JSON만 반환:
 {
-  "ranking": [{ "keyword": "후보키워드", "reason": "한 줄" }],
-  "needsFill": false,
-  "fillCandidates": [{ "keyword": "추가제안", "reason": "한 줄" }],
-  "excludedExamples": ["머니투데이"]
+  "ranking": [{ "keyword": "후보키워드", "reason": "한 줄" }]
 }`,
       },
       {
         role: 'user',
-        content: `대상: ${audience}\n나이대: ${ageBand}\n성별: ${gender}\n지역: ${region}\n후보 목록:\n${listed}`,
+        content: `대상: ${audience}\n나이대: ${ageBand}\n성별: ${gender}\n지역: ${region === 'US' ? 'United States' : 'South Korea'} (KR/US only)\n후보 목록:\n${listed}`,
       },
     ],
   })
@@ -404,7 +623,7 @@ export async function rankTrendsByAudience(
   const result = []
   const used = new Set()
 
-  const pushTrend = (trend, reason, fromFill = false) => {
+  const pushTrend = (trend, reason) => {
     if (!trend?.keyword) return false
     if (isBannedNewsOutlet(trend.keyword)) return false
     if (isHardExcludedForAudience(trend, ageBand, gender)) return false
@@ -415,7 +634,7 @@ export async function rankTrendsByAudience(
       toRankedTrend(trend, result.length, {
         audienceReason: reason || '',
         audienceCategory: detectCategory(trend),
-        fromFill: Boolean(fromFill),
+        fromFill: false,
       }),
     )
     return true
@@ -426,78 +645,15 @@ export async function rankTrendsByAudience(
     if (result.length >= RESULT_LIMIT) break
     const hit = matchTrendByKeyword(eligible, entry?.keyword)
     if (!hit) continue
-    pushTrend(hit, entry?.reason, false)
+    pushTrend(hit, entry?.reason)
   }
 
-  // fill: 뉴스 검증 통과한 AI 추가 후보만 합류
-  const needsFill = Boolean(parsed.needsFill) || result.length < RESULT_LIMIT
-  const fillCandidates = Array.isArray(parsed.fillCandidates)
-    ? parsed.fillCandidates.slice(0, MAX_FILL_CANDIDATES)
-    : []
-
-  if (needsFill && fillCandidates.length > 0 && result.length < RESULT_LIMIT) {
-    const checks = await Promise.all(
-      fillCandidates.map(async (entry) => {
-        const keyword = String(entry?.keyword || '').trim()
-        if (!keyword) return null
-        if (isBannedNewsOutlet(keyword)) return null
-        if (used.has(normalizeKey(keyword))) return null
-        // 이미 후보에 있으면 뉴스로 재검증할 필요 없이 후보에서 사용
-        const inPool = matchTrendByKeyword(eligible, keyword)
-        if (inPool) {
-          return { keyword, reason: entry?.reason, trend: inPool, validated: true, fromFill: false }
-        }
-        const ok = await validateFillKeyword(keyword, region)
-        if (!ok) return null
-        if (isHardExcludedForAudience({ keyword }, ageBand, gender)) return null
-        return {
-          keyword,
-          reason: entry?.reason,
-          trend: {
-            keyword,
-            traffic: 'HOT',
-            trafficValue: 0,
-            newsContext: entry?.reason || '',
-            newsItems: [],
-            relatedQueries: [],
-            source: 'fill',
-            parentKeyword: null,
-          },
-          validated: true,
-          fromFill: true,
-        }
-      }),
-    )
-
-    for (const item of checks) {
-      if (result.length >= RESULT_LIMIT) break
-      if (!item?.validated || !item.trend) continue
-      pushTrend(item.trend, item.reason, item.fromFill)
-    }
-  }
-
-  // 그래도 부족하면 후보 풀에서 세그먼트 적합 순으로 채움 (밴·캡 통과분만)
+  // 부족분은 prior 점수로만 채움 (느린 뉴스 fill 없음)
   if (result.length < RESULT_LIMIT) {
-    const preference = (trend) => {
-      const category = detectCategory(trend)
-      let score = getPriorCap(ageBand, category, gender)
-      if (gender === 'female' && (category === 'foodLifestyle' || category === 'entertainment')) {
-        score += 20
-      }
-      if (ageBand === 'teens' && (category === 'entertainment' || category === 'games' || category === 'schoolViral')) {
-        score += 15
-      }
-      if (gender === 'male' && (category === 'sports' || category === 'games')) {
-        score += 15
-      }
-      score += Math.min(20, (Number(trend.trafficValue) || 0) / 50_000)
-      return score
-    }
-
-    const leftovers = [...eligible].sort((a, b) => preference(b) - preference(a))
+    const leftovers = sortByPreference(eligible, ageBand, gender)
     for (const trend of leftovers) {
       if (result.length >= RESULT_LIMIT) break
-      pushTrend(trend, '후보 풀 보충', false)
+      pushTrend(trend, '후보 풀 보충')
     }
   }
 

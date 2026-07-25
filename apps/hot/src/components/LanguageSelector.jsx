@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, getLanguageByCode } from '../data/languages'
+import { useLocale } from '../i18n/LocaleContext'
 
 /**
- * 상세 페이지 우측 상단 Language 선택 드롭다운.
- * 선택 시 `onChange(code)`가 호출되어 Why Hot 분석을 해당 언어로 다시 불러온다.
+ * 전역 UI 언어 드롭다운.
+ * placement:
+ *  - 'top-left'  | 화면/컨테이너 좌상단 (홈)
+ *  - 'top-right' | 우상단 (상세)
+ *  - 'inline'    | 위치 클래스만 외부에서 제어
  */
-function LanguageSelector({ selectedLanguage, onChange }) {
+function LanguageSelector({ placement = 'inline', className = '' }) {
+  const { locale, setLocale, t } = useLocale()
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef(null)
-  const current = getLanguageByCode(selectedLanguage)
+  const current = getLanguageByCode(locale)
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -21,15 +26,23 @@ function LanguageSelector({ selectedLanguage, onChange }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
+  const positionClass =
+    placement === 'top-left'
+      ? 'absolute left-0 top-0 z-30'
+      : placement === 'top-right'
+        ? 'absolute right-0 top-0 z-30'
+        : ''
+
   return (
-    <div ref={containerRef} className="absolute right-6 top-6 z-30 sm:right-10 sm:top-10">
+    <div ref={containerRef} className={`relative ${positionClass} ${className}`}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold
+        className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-sm font-semibold
           text-neutral-700 shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-900 hover:text-neutral-900"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
+        aria-label={t('language')}
       >
         <span aria-hidden="true">Aa</span>
         <span>{current.short}</span>
@@ -39,7 +52,9 @@ function LanguageSelector({ selectedLanguage, onChange }) {
       {isOpen && (
         <ul
           role="listbox"
-          className="absolute right-0 mt-2 w-48 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-2xl"
+          className={`absolute mt-2 w-48 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-2xl ${
+            placement === 'top-right' ? 'right-0' : 'left-0'
+          }`}
         >
           {LANGUAGES.map((language) => {
             const isSelected = language.code === current.code
@@ -51,7 +66,7 @@ function LanguageSelector({ selectedLanguage, onChange }) {
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => {
-                    onChange(language.code)
+                    setLocale(language.code)
                     setIsOpen(false)
                   }}
                   className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors duration-150

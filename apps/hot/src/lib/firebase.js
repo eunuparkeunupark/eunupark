@@ -1,5 +1,10 @@
-import { initializeApp } from 'firebase/app'
-import { getAuth, GoogleAuthProvider } from 'firebase/auth'
+/**
+ * Firebase 앱 초기화 (Auth + Firestore).
+ * VITE_FIREBASE_* 가 없으면 configured=false 로 no-op (앱 크래시 방지).
+ */
+
+import { initializeApp, getApps } from 'firebase/app'
+import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
 const firebaseConfig = {
@@ -11,16 +16,27 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
-export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-    firebaseConfig.authDomain &&
-    firebaseConfig.projectId &&
-    firebaseConfig.appId,
-)
+function hasRequiredConfig() {
+  return Boolean(
+    firebaseConfig.apiKey &&
+      firebaseConfig.authDomain &&
+      firebaseConfig.projectId &&
+      firebaseConfig.appId,
+  )
+}
 
-const app = isFirebaseConfigured ? initializeApp(firebaseConfig) : null
+export function isFirebaseConfigured() {
+  return hasRequiredConfig()
+}
 
-export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
-export const googleProvider = new GoogleAuthProvider()
-googleProvider.setCustomParameters({ prompt: 'select_account' })
+let app = null
+let auth = null
+let db = null
+
+if (hasRequiredConfig()) {
+  app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig)
+  auth = getAuth(app)
+  db = getFirestore(app)
+}
+
+export { app, auth, db }

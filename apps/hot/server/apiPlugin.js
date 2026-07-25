@@ -4,8 +4,8 @@
  */
 
 import { loadEnv } from 'vite'
-import { fetchTrendingNow, normalizeHours } from './trendingNow.js'
-import { fetchMediaForQuery, fetchNewsForQuery } from './mediaFetch.js'
+import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js'
+import { fetchMediaForQuery } from './mediaFetch.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -52,7 +52,7 @@ function createTrendsMiddleware() {
 
     try {
       const parsed = new URL(url, 'http://localhost')
-      const geo = parsed.searchParams.get('geo') || 'KR'
+      const geo = normalizeGeo(parsed.searchParams.get('geo') || 'KR')
       const hours = normalizeHours(parsed.searchParams.get('hours'))
       const trends = await fetchTrendingNow({ geo, hours })
       sendJson(res, 200, { geo, hours, trends })
@@ -87,15 +87,12 @@ function createMediaMiddleware() {
       const parsed = new URL(url, 'http://localhost')
       const query = parsed.searchParams.get('q') || parsed.searchParams.get('query') || ''
       const region = parsed.searchParams.get('region') || 'KR'
-      const mode = parsed.searchParams.get('mode') || ''
+      const mode = parsed.searchParams.get('mode') || 'all'
       if (!query.trim()) {
         sendJson(res, 400, { error: 'q 파라미터가 필요합니다.' })
         return
       }
-      const data =
-        mode === 'news'
-          ? await fetchNewsForQuery({ query: query.trim(), region })
-          : await fetchMediaForQuery({ query: query.trim(), region })
+      const data = await fetchMediaForQuery({ query: query.trim(), region, mode })
       sendJson(res, 200, data)
     } catch (error) {
       sendJson(res, 500, {

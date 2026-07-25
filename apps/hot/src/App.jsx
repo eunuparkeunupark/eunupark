@@ -10,6 +10,9 @@ import RegionSelector from './components/RegionSelector'
 import AgeBandSelector from './components/AgeBandSelector'
 import GenderSelector from './components/GenderSelector'
 import TimeRangeSelector from './components/TimeRangeSelector'
+import AppShell from './components/AppShell'
+import LanguageSelector from './components/LanguageSelector'
+import { useLocale } from './i18n/LocaleContext'
 import {
   DEFAULT_TREND_LIMIT,
   buildAudienceCandidatePool,
@@ -17,7 +20,13 @@ import {
   takeTopTrendsByTraffic,
 } from './data/trends'
 import { rankTrendsByAudience } from './data/ageRank'
+import {
+  clearAudienceCache,
+  readAudienceCache,
+  writeAudienceCache,
+} from './data/audienceCache'
 import { getTimeRangeByCode } from './data/timeRanges'
+import { normalizeRegionCode } from './data/regions'
 
 function SearchPage({ region }) {
   const { keyword: keywordParam } = useParams()
@@ -41,17 +50,17 @@ function SearchPage({ region }) {
   }
 
   return (
-    <div className="relative min-h-svh bg-[#faf9f6]">
-      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
-        <AuthButton />
-      </div>
+    <AppShell>
       <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-start px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:pt-12">
+        <div className="relative mb-3 flex w-full items-start justify-end gap-3">
+          <AuthButton />
+        </div>
         <Logo compact />
         <main className="mt-5 w-full">
           <TrendDetail selectedKeyword={selectedKeyword} region={region} onBack={handleBack} />
         </main>
       </div>
-    </div>
+    </AppShell>
   )
 }
 
@@ -65,13 +74,15 @@ function HomePage({
   gender,
   setGender,
 }) {
+  const { t } = useLocale()
   const navigate = useNavigate()
   const [baseTrends, setBaseTrends] = useState([])
   const [baseTrendsKey, setBaseTrendsKey] = useState(null) // `${geo}:${hours}`
   const [trends, setTrends] = useState([])
-  const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error' | 'ranking'
+  const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
+  const [isRefiningAudience, setIsRefiningAudience] = useState(false)
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
@@ -82,29 +93,29 @@ function HomePage({
   const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
   const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
 
-  const loadTrends = useCallback(async (isMountedRef, geo, currentHours, shouldRank) => {
+  const rememberAudience = useCallback((cacheKey, ranked) => {
+    audienceCacheRef.current.set(cacheKey, ranked)
+    writeAudienceCache(cacheKey, ranked)
+  }, [])
+
+  const loadTrends = useCallback(async (isMountedRef, geo, currentHours) => {
     const generation = ++fetchGenerationRef.current
     rankRequestIdRef.current += 1
     setStatus('loading')
     setErrorMessage(null)
     setRankError(null)
-    audienceCacheRef.current.clear()
+    setIsRefiningAudience(false)
 
     try {
-      // 세그먼트 전환 시 후보가 부족하지 않도록 전체 급상승 행을 받는다.
       const data = await fetchTrends(geo, currentHours, { limit: 'all' })
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
 
       setBaseTrends(data)
       setBaseTrendsKey(`${geo}:${currentHours}`)
-
-      if (shouldRank) {
-        setStatus('ranking')
-      } else {
-        setTrends(takeTopTrendsByTraffic(data, DEFAULT_TREND_LIMIT))
-        setStatus('success')
-      }
+      // 트래픽 TOP 10을 즉시 표시 — 세그먼트 랭킹은 별도 effect에서 교체
+      setTrends(takeTopTrendsByTraffic(data, DEFAULT_TREND_LIMIT))
+      setStatus('success')
     } catch (error) {
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
@@ -115,77 +126,109 @@ function HomePage({
 
   useEffect(() => {
     const isMountedRef = { current: true }
-    loadTrends(isMountedRef, region, hours, needsAudienceRank)
+    loadTrends(isMountedRef, region, hours)
 
     return () => {
       isMountedRef.current = false
     }
-    // age/gender는 deps에서 제외 — region/timeRange 변경 시에만 재fetch
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTrends, region, hours])
 
-  // 나이대·성별 변경 시 세그먼트 전용 랭킹 구성
+  // 나이대·성별 변경 시 세그먼트 전용 랭킹 구성 (백그라운드)
   useEffect(() => {
     if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
+
+    // 필터 변경 시 진행 중인 랭킹 결과를 무시
+    const requestId = ++rankRequestIdRef.current
 
     if (!needsAudienceRank) {
       setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
       setRankError(null)
+      setIsRefiningAudience(false)
       setStatus('success')
       return
     }
 
-    const cached = audienceCacheRef.current.get(audienceCacheKey)
-    if (cached) {
-      setTrends(cached)
+    const memoryCached = audienceCacheRef.current.get(audienceCacheKey)
+    if (memoryCached) {
+      setTrends(memoryCached)
       setRankError(null)
+      setIsRefiningAudience(false)
       setStatus('success')
       return
     }
 
-    const requestId = ++rankRequestIdRef.current
-    setStatus('ranking')
+    const sessionCached = readAudienceCache(audienceCacheKey)
+    if (sessionCached) {
+      audienceCacheRef.current.set(audienceCacheKey, sessionCached)
+      setTrends(sessionCached)
+      setRankError(null)
+      setIsRefiningAudience(false)
+      setStatus('success')
+      return
+    }
+
+    // 즉시 트래픽 TOP을 보여 두고, 세그먼트 결과로 교체
+    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    setStatus('success')
     setRankError(null)
+    setIsRefiningAudience(true)
 
     const candidates = buildAudienceCandidatePool(baseTrends)
     rankTrendsByAudience(candidates, { ageBand, gender, region })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
-        audienceCacheRef.current.set(audienceCacheKey, ranked)
+        rememberAudience(audienceCacheKey, ranked)
         setTrends(ranked)
+        setIsRefiningAudience(false)
         setStatus('success')
       })
       .catch((error) => {
         if (requestId !== rankRequestIdRef.current) return
         setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
         setRankError(error.message)
+        setIsRefiningAudience(false)
         setStatus('success')
       })
-  }, [ageBand, gender, region, baseTrends, baseTrendsKey, dataKey, needsAudienceRank, audienceCacheKey])
+  }, [
+    ageBand,
+    gender,
+    region,
+    baseTrends,
+    baseTrendsKey,
+    dataKey,
+    needsAudienceRank,
+    audienceCacheKey,
+    rememberAudience,
+  ])
 
   const handleRetryRank = () => {
     if (!needsAudienceRank || baseTrends.length === 0) {
-      loadTrends({ current: true }, region, hours, needsAudienceRank)
+      loadTrends({ current: true }, region, hours)
       return
     }
 
     audienceCacheRef.current.delete(audienceCacheKey)
-    const requestId = ++rankRequestIdRef.current
-    setStatus('ranking')
+    clearAudienceCache(audienceCacheKey)
+    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    setStatus('success')
     setRankError(null)
+    setIsRefiningAudience(true)
 
+    const requestId = ++rankRequestIdRef.current
     const candidates = buildAudienceCandidatePool(baseTrends)
     rankTrendsByAudience(candidates, { ageBand, gender, region })
       .then((ranked) => {
         if (requestId !== rankRequestIdRef.current) return
-        audienceCacheRef.current.set(audienceCacheKey, ranked)
+        rememberAudience(audienceCacheKey, ranked)
         setTrends(ranked)
+        setIsRefiningAudience(false)
         setStatus('success')
       })
       .catch((error) => {
         if (requestId !== rankRequestIdRef.current) return
         setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
         setRankError(error.message)
+        setIsRefiningAudience(false)
         setStatus('success')
       })
   }
@@ -202,59 +245,59 @@ function HomePage({
   }
 
   return (
-    <div className="relative min-h-svh bg-[#faf9f6]">
-      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-5">
-        <AuthButton />
-      </div>
+    <AppShell>
       <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 pb-16 sm:pt-8 sm:pb-20">
+        <div className="relative mb-3 flex w-full items-start justify-between gap-3">
+          <LanguageSelector placement="inline" />
+          <AuthButton />
+        </div>
         <Logo />
         <main className="mt-8 w-full sm:mt-10">
           <div className="mb-8 space-y-2.5 sm:mb-10">
             <div className="flex justify-center">
-              <RegionSelector selectedRegion={region} onChange={setRegion} />
+              <RegionSelector
+                selectedRegion={region}
+                onChange={(code) => setRegion(normalizeRegionCode(code))}
+              />
             </div>
             <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
             <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
             <GenderSelector selectedGender={gender} onChange={setGender} />
             <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
-              Google Trending Now · 선택한 기간 기준
-              {needsAudienceRank
-                ? ' · 나이대·성별은 전체와 별개의 AI 추정 실검 · 관심도가 낮은 급상승어·언론사는 제외'
-                : ' · 나이대·성별은 AI 추정 관심도'}
+              {t('filterNoteBase')}
+              {needsAudienceRank ? t('filterNoteAudienceOn') : t('filterNoteAudienceOff')}
             </p>
             <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
-              랭킹을 눌러 이유를 확인해보세요!
+              {t('rankingHint')}
             </p>
           </div>
 
-          {(status === 'loading' || status === 'ranking') && (
-            <>
-              {status === 'ranking' && (
-                <p className="mb-4 text-center text-sm text-neutral-500">세그먼트 실검 구성 중...</p>
-              )}
-              <TrendListSkeleton />
-            </>
-          )}
+          {status === 'loading' && <TrendListSkeleton />}
 
           {status === 'error' && (
             <TrendListError
-              title="트렌드를 불러오지 못했어요"
+              title={t('trendsLoadError')}
               message={errorMessage}
-              onRetry={() => loadTrends({ current: true }, region, hours, needsAudienceRank)}
+              onRetry={() => loadTrends({ current: true }, region, hours)}
             />
           )}
 
           {status === 'success' && (
             <>
+              {isRefiningAudience && (
+                <p className="mb-4 text-center text-sm text-neutral-500">
+                  {t('refiningAudience')}
+                </p>
+              )}
               {rankError && (
                 <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <span>세그먼트 실검 구성에 실패해 기본 순서로 보여요. {rankError}</span>
+                  <span>{t('rankFallback', { error: rankError })}</span>
                   <button
                     type="button"
                     onClick={handleRetryRank}
                     className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white"
                   >
-                    다시 시도
+                    {t('retry')}
                   </button>
                 </div>
               )}
@@ -263,7 +306,7 @@ function HomePage({
           )}
         </main>
       </div>
-    </div>
+    </AppShell>
   )
 }
 

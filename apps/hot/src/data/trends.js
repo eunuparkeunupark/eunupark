@@ -303,7 +303,7 @@ export function takeTopTrendsByTraffic(trends, limit = DEFAULT_TREND_LIMIT) {
 
 /**
  * Trending Now 목록을 가져온다.
- * `geo`: 국가 코드, `hours`: 24 | 48 | 168
+ * `geo`: KR | US, `hours`: 24 | 168
  * `options.limit`: 선발 개수 (기본 10) 또는 'all' (품질 필터만, 세그먼트 후보용)
  */
 export async function fetchTrends(geo = DEFAULT_GEO, hours = DEFAULT_HOURS, options = {}) {

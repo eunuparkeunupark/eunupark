@@ -3,7 +3,7 @@
  * GET /api/trends?geo=KR&hours=24
  */
 
-import { fetchTrendingNow, normalizeHours } from '../server/trendingNow.js'
+import { fetchTrendingNow, normalizeGeo, normalizeHours } from '../server/trendingNow.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -11,10 +11,11 @@ export default async function handler(req, res) {
     return
   }
 
-  const geo =
+  const geo = normalizeGeo(
     typeof req.query?.geo === 'string' && req.query.geo.trim()
       ? req.query.geo.trim()
-      : 'KR'
+      : 'KR',
+  )
   const hours = normalizeHours(req.query?.hours)
 
   try {
