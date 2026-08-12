@@ -3,6 +3,8 @@ import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router
 import Logo from './components/Logo'
 import AuthButton from './components/AuthButton'
 import TrendList from './components/TrendList'
+import TrendCircle from './components/TrendCircle'
+import ViewModeSelector from './components/ViewModeSelector'
 import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
@@ -19,6 +21,7 @@ import {
   fetchTrends,
   takeTopTrendsByTraffic,
 } from './data/trends'
+import { dedupeTrendList, takeTopTrendsByIssueWorth } from './data/issueRank'
 import { rankTrendsByAudience } from './data/ageRank'
 import {
   clearAudienceCache,
@@ -78,11 +81,13 @@ function HomePage({
   const navigate = useNavigate()
   const [baseTrends, setBaseTrends] = useState([])
   const [baseTrendsKey, setBaseTrendsKey] = useState(null) // `${geo}:${hours}`
+  const [issueTop, setIssueTop] = useState([])
   const [trends, setTrends] = useState([])
   const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
   const [isRefiningAudience, setIsRefiningAudience] = useState(false)
+  const [viewMode, setViewMode] = useState('lineup') // 'lineup' | 'circle'
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
@@ -93,10 +98,48 @@ function HomePage({
   const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
   const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
 
+  const getOverallTop = useCallback(
+    (pool) => {
+      // issueTop is already deduped (dedupeTrendList is idempotent) once set in loadTrends.
+      if (Array.isArray(issueTop) && issueTop.length > 0) {
+        return issueTop
+      }
+      return takeTopTrendsByIssueWorth(pool, DEFAULT_TREND_LIMIT, region)
+    },
+    [issueTop, region],
+  )
+
   const rememberAudience = useCallback((cacheKey, ranked) => {
     audienceCacheRef.current.set(cacheKey, ranked)
     writeAudienceCache(cacheKey, ranked)
   }, [])
+
+  // 세그먼트 랭킹 결과 처리 — 세그먼트 변경 effect와 handleRetryRank가 공유한다.
+  const runAudienceRanking = useCallback(
+    (requestId, candidates) => {
+      rankTrendsByAudience(candidates, { ageBand, gender, region })
+        .then((ranked) => {
+          if (requestId !== rankRequestIdRef.current) return
+          rememberAudience(audienceCacheKey, ranked)
+          setTrends(dedupeTrendList(ranked, DEFAULT_TREND_LIMIT))
+          setIsRefiningAudience(false)
+          setStatus('success')
+        })
+        .catch((error) => {
+          if (requestId !== rankRequestIdRef.current) return
+          setTrends(
+            dedupeTrendList(
+              takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT),
+              DEFAULT_TREND_LIMIT,
+            ),
+          )
+          setRankError(error.message)
+          setIsRefiningAudience(false)
+          setStatus('success')
+        })
+    },
+    [ageBand, gender, region, audienceCacheKey, rememberAudience, baseTrends],
+  )
 
   const loadTrends = useCallback(async (isMountedRef, geo, currentHours) => {
     const generation = ++fetchGenerationRef.current
@@ -107,14 +150,23 @@ function HomePage({
     setIsRefiningAudience(false)
 
     try {
-      const data = await fetchTrends(geo, currentHours, { limit: 'all' })
+      const data = await fetchTrends(geo, currentHours, { limit: 'all', curate: true })
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
 
-      setBaseTrends(data)
+      const pool = Array.isArray(data?.trends) ? data.trends : Array.isArray(data) ? data : []
+      const curated = Array.isArray(data?.curated) ? data.curated : null
+      const top = dedupeTrendList(
+        curated && curated.length > 0
+          ? curated
+          : takeTopTrendsByIssueWorth(pool, DEFAULT_TREND_LIMIT, geo),
+        DEFAULT_TREND_LIMIT,
+      )
+
+      setBaseTrends(pool)
       setBaseTrendsKey(`${geo}:${currentHours}`)
-      // 트래픽 TOP 10을 즉시 표시 — 세그먼트 랭킹은 별도 effect에서 교체
-      setTrends(takeTopTrendsByTraffic(data, DEFAULT_TREND_LIMIT))
+      setIssueTop(top)
+      setTrends(top)
       setStatus('success')
     } catch (error) {
       if (isMountedRef?.current === false) return
@@ -137,11 +189,10 @@ function HomePage({
   useEffect(() => {
     if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
 
-    // 필터 변경 시 진행 중인 랭킹 결과를 무시
     const requestId = ++rankRequestIdRef.current
 
     if (!needsAudienceRank) {
-      setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+      setTrends(getOverallTop(baseTrends))
       setRankError(null)
       setIsRefiningAudience(false)
       setStatus('success')
@@ -167,28 +218,14 @@ function HomePage({
       return
     }
 
-    // 즉시 트래픽 TOP을 보여 두고, 세그먼트 결과로 교체
-    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    // 이슈성 TOP을 보여 두고, 세그먼트 결과로 교체
+    setTrends(getOverallTop(baseTrends))
     setStatus('success')
     setRankError(null)
     setIsRefiningAudience(true)
 
     const candidates = buildAudienceCandidatePool(baseTrends)
-    rankTrendsByAudience(candidates, { ageBand, gender, region })
-      .then((ranked) => {
-        if (requestId !== rankRequestIdRef.current) return
-        rememberAudience(audienceCacheKey, ranked)
-        setTrends(ranked)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
-      .catch((error) => {
-        if (requestId !== rankRequestIdRef.current) return
-        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
-        setRankError(error.message)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
+    runAudienceRanking(requestId, candidates)
   }, [
     ageBand,
     gender,
@@ -199,6 +236,8 @@ function HomePage({
     needsAudienceRank,
     audienceCacheKey,
     rememberAudience,
+    getOverallTop,
+    runAudienceRanking,
   ])
 
   const handleRetryRank = () => {
@@ -209,28 +248,14 @@ function HomePage({
 
     audienceCacheRef.current.delete(audienceCacheKey)
     clearAudienceCache(audienceCacheKey)
-    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    setTrends(getOverallTop(baseTrends))
     setStatus('success')
     setRankError(null)
     setIsRefiningAudience(true)
 
     const requestId = ++rankRequestIdRef.current
     const candidates = buildAudienceCandidatePool(baseTrends)
-    rankTrendsByAudience(candidates, { ageBand, gender, region })
-      .then((ranked) => {
-        if (requestId !== rankRequestIdRef.current) return
-        rememberAudience(audienceCacheKey, ranked)
-        setTrends(ranked)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
-      .catch((error) => {
-        if (requestId !== rankRequestIdRef.current) return
-        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
-        setRankError(error.message)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
+    runAudienceRanking(requestId, candidates)
   }
 
   const handleSelect = (trend) => {
@@ -270,6 +295,7 @@ function HomePage({
             <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
               {t('rankingHint')}
             </p>
+            <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
           </div>
 
           {status === 'loading' && <TrendListSkeleton />}
@@ -301,7 +327,11 @@ function HomePage({
                   </button>
                 </div>
               )}
-              <TrendList trends={trends} onSelect={handleSelect} />
+              {viewMode === 'circle' ? (
+                <TrendCircle trends={trends} onSelect={handleSelect} />
+              ) : (
+                <TrendList trends={trends} onSelect={handleSelect} />
+              )}
             </>
           )}
         </main>

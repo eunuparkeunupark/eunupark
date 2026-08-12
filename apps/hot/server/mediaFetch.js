@@ -230,6 +230,59 @@ async function fetchGoogleNews(query, region = 'KR', limit = 6) {
 }
 
 /**
+ * 급상승 키워드가 실제 뉴스 이슈인지 빠르게 확인 (헤드라인 2–3개).
+ * 일상 명사 스파이크는 제목 토큰 매칭을 더 엄격히 본다.
+ */
+export async function probeNewsHit(
+  query,
+  region = 'KR',
+  { limit = 3, timeoutMs = 2500, strict = false } = {},
+) {
+  const q = String(query || '').trim()
+  if (!q) return { newsHit: false, headline: '' }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    const { hl, gl, ceid } = newsLocaleForRegion(region)
+    const params = new URLSearchParams({ q, hl, gl, ceid })
+    const response = await fetch(`https://news.google.com/rss/search?${params.toString()}`, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        Accept: 'application/rss+xml, application/xml, text/xml, */*',
+      },
+      signal: controller.signal,
+    })
+    if (!response.ok) return { newsHit: false, headline: '' }
+    const xml = await response.text()
+    const news = parseGoogleNewsRss(xml, limit)
+    if (!news.length) return { newsHit: false, headline: '' }
+
+    const tokens = extractRelevanceTokens(q)
+    const qLower = q.toLowerCase()
+    const matched = news.find((item) => {
+      const title = String(item.title || '').toLowerCase()
+      if (!title.includes(qLower) && !tokens.some((t) => title.includes(t))) return false
+      if (!strict) return true
+      // strict: 단순 일상어 검색 잡음을 줄이기 위해 이슈성 단서 요구
+      return /논란|의혹|사건|사망|체포|기소|판결|사퇴|폭로|controversy|arrest|lawsuit|scandal|dies|fired/i.test(
+        title,
+      )
+    })
+
+    return {
+      newsHit: Boolean(matched),
+      headline: matched?.title || news[0]?.title || '',
+    }
+  } catch {
+    return { newsHit: false, headline: '' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * 뉴스만 수집.
  */
 export async function fetchNewsForQuery({ query, region = 'KR' } = {}) {

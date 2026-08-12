@@ -3,8 +3,8 @@
  * KR/US + hours(24/168)만 지원한다.
  */
 
-const BATCHEXECUTE_URL =
-  'https://trends.google.com/_/TrendsUi/data/batchexecute?rpcids=i0OFE&source-path=%2Ftrending&hl=en'
+const BATCHEXECUTE_BASE =
+  'https://trends.google.com/_/TrendsUi/data/batchexecute?rpcids=i0OFE&source-path=%2Ftrending'
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -23,6 +23,10 @@ export function normalizeGeo(geo) {
   return ALLOWED_GEOS.has(resolved) ? resolved : 'KR'
 }
 
+function hlForGeo(geo) {
+  return geo === 'US' ? 'en' : 'ko'
+}
+
 function formatTraffic(volume) {
   const n = Number(volume)
   if (!Number.isFinite(n) || n <= 0) return 'HOT'
@@ -35,6 +39,18 @@ function formatTraffic(volume) {
     return `${thousands % 1 === 0 ? thousands : thousands.toFixed(1)}K+`
   }
   return `${n}+`
+}
+
+/**
+ * 파싱된 batchexecute 배열에서 wrb.fr/i0OFE 엔트리의 payload를 찾는다.
+ */
+function findI0OFEPayload(parsed) {
+  if (!Array.isArray(parsed)) return undefined
+  for (const entry of parsed) {
+    if (!Array.isArray(entry) || entry[0] !== 'wrb.fr' || entry[1] !== 'i0OFE') continue
+    return entry[2]
+  }
+  return undefined
 }
 
 /**
@@ -53,29 +69,18 @@ function extractPayload(rawText) {
       continue
     }
 
-    if (!Array.isArray(parsed)) continue
-
-    for (const entry of parsed) {
-      if (!Array.isArray(entry) || entry[0] !== 'wrb.fr' || entry[1] !== 'i0OFE') continue
-      const payload = entry[2]
-      if (typeof payload !== 'string' || !payload) {
-        throw new Error('Trending Now 응답이 비어 있습니다. 지원하지 않는 기간일 수 있습니다.')
-      }
-      return JSON.parse(payload)
+    const payload = findI0OFEPayload(parsed)
+    if (payload === undefined) continue
+    if (typeof payload !== 'string' || !payload) {
+      throw new Error('Trending Now 응답이 비어 있습니다. 지원하지 않는 기간일 수 있습니다.')
     }
+    return JSON.parse(payload)
   }
 
-  // 한 줄이 아닌 전체 파싱 시도
   try {
-    const parsed = JSON.parse(text)
-    if (Array.isArray(parsed)) {
-      for (const entry of parsed) {
-        if (!Array.isArray(entry) || entry[0] !== 'wrb.fr' || entry[1] !== 'i0OFE') continue
-        const payload = entry[2]
-        if (typeof payload === 'string' && payload) {
-          return JSON.parse(payload)
-        }
-      }
+    const payload = findI0OFEPayload(JSON.parse(text))
+    if (typeof payload === 'string' && payload) {
+      return JSON.parse(payload)
     }
   } catch {
     // ignore
@@ -86,7 +91,8 @@ function extractPayload(rawText) {
 
 /**
  * i0OFE 페이로드 → 앱 공통 trend shape
- * row: [keyword, ?, geo, [ts], ?, ?, volume, ?, increase, related[]]
+ * row: [keyword, ?, geo, [startTs], [endTs]|null, ?, volume, ?, increase, related[], categories[], newsRefs, normalized]
+ * active === (endTs 없음)
  */
 function mapRows(payload) {
   const rows = Array.isArray(payload?.[1]) ? payload[1] : []
@@ -98,6 +104,8 @@ function mapRows(payload) {
       if (!keyword) return null
 
       const volume = Number(row[6]) || 0
+      const increasePercentage = Number(row[8]) || 0
+      const active = row[4] == null
       const related = Array.isArray(row[9])
         ? row[9].filter((item) => typeof item === 'string' && item.trim())
         : []
@@ -110,9 +118,12 @@ function mapRows(payload) {
         keyword,
         traffic: formatTraffic(volume),
         trafficValue: volume,
+        increasePercentage,
+        active,
         newsContext: relatedUnique.slice(0, 8).join(' / '),
         newsItems: [],
         relatedQueries: relatedUnique,
+        googleOrder: index,
         rssOrder: index,
       }
     })
@@ -126,17 +137,19 @@ function mapRows(payload) {
 export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
   const resolvedGeo = normalizeGeo(geo)
   const resolvedHours = normalizeHours(hours)
+  const hl = hlForGeo(resolvedGeo)
+  const batchexecuteUrl = `${BATCHEXECUTE_BASE}&hl=${encodeURIComponent(hl)}`
 
   const argsJson = JSON.stringify([null, null, resolvedGeo, 0, null, resolvedHours])
   const fReq = JSON.stringify([[['i0OFE', argsJson, null, 'generic']]])
 
-  const response = await fetch(BATCHEXECUTE_URL, {
+  const response = await fetch(batchexecuteUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
       'User-Agent': USER_AGENT,
       Origin: 'https://trends.google.com',
-      Referer: `https://trends.google.com/trending?geo=${encodeURIComponent(resolvedGeo)}&hours=${resolvedHours}`,
+      Referer: `https://trends.google.com/trending?geo=${encodeURIComponent(resolvedGeo)}&hl=${encodeURIComponent(hl)}&hours=${resolvedHours}`,
       Accept: '*/*',
     },
     body: `f.req=${encodeURIComponent(fReq)}`,
