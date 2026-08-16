@@ -5,7 +5,7 @@
 function PillSelector({ options, selectedCode, onChange, getLabel, ariaLabel }) {
   return (
     <div
-      className="flex h-[42px] items-center gap-0.5 rounded-full bg-wh-surface px-[5px] shadow-wh-pill"
+      className="flex min-h-[42px] flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-[5px] py-1 shadow-wh-pill"
       role={ariaLabel ? 'group' : undefined}
       aria-label={ariaLabel}
     >
@@ -16,8 +16,8 @@ function PillSelector({ options, selectedCode, onChange, getLabel, ariaLabel }) 
             key={option.code}
             type="button"
             onClick={() => onChange(option.code)}
-            className={`flex h-8 min-w-[37px] items-center justify-center rounded-full px-[13px] text-[15px] font-medium
-              [font-variant-numeric:tabular-nums] transition-[background] duration-150
+            className={`flex h-8 min-w-[37px] shrink-0 items-center justify-center rounded-full px-[13px] text-[15px] font-medium
+              whitespace-nowrap [font-variant-numeric:tabular-nums] transition-[background] duration-150
               ${
                 isSelected
                   ? 'bg-wh-segment text-wh-text shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]'

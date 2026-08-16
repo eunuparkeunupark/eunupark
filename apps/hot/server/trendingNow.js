@@ -134,9 +134,7 @@ function mapRows(payload) {
  * @param {{ geo?: string, hours?: number|string }} options
  * @returns {Promise<Array>}
  */
-export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
-  const resolvedGeo = normalizeGeo(geo)
-  const resolvedHours = normalizeHours(hours)
+async function fetchTrendingNowOnce(resolvedGeo, resolvedHours) {
   const hl = hlForGeo(resolvedGeo)
   const batchexecuteUrl = `${BATCHEXECUTE_BASE}&hl=${encodeURIComponent(hl)}`
 
@@ -168,4 +166,20 @@ export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
   }
 
   return trends
+}
+
+/**
+ * Google의 비공식 내부 엔드포인트라 이따금 일시적으로 실패한다
+ * (빈 응답, 형식 오류, 순간적인 레이트리밋 등). 짧은 대기 후 한 번만 재시도한다.
+ */
+export async function fetchTrendingNow({ geo = 'KR', hours = 24 } = {}) {
+  const resolvedGeo = normalizeGeo(geo)
+  const resolvedHours = normalizeHours(hours)
+
+  try {
+    return await fetchTrendingNowOnce(resolvedGeo, resolvedHours)
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    return fetchTrendingNowOnce(resolvedGeo, resolvedHours)
+  }
 }

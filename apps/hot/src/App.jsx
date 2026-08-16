@@ -89,7 +89,6 @@ function HomePage({
   const [rankError, setRankError] = useState(null)
   const [isRefiningAudience, setIsRefiningAudience] = useState(false)
   const [viewMode, setViewMode] = useState('lineup') // 'lineup' | 'circle'
-  const [isFilterOpen, setIsFilterOpen] = useState(false)
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
@@ -276,15 +275,15 @@ function HomePage({
 
   return (
     <AppShell>
-      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="relative z-[41] flex w-full flex-wrap items-center justify-between gap-y-2 gap-x-3 px-5 pt-4">
+        <div className="flex shrink-0 items-center gap-2.5">
           <LanguageSelector placement="inline" />
           <RegionSelector
             selectedRegion={region}
             onChange={(code) => setRegion(normalizeRegionCode(code))}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
           <AuthButton />
         </div>
@@ -292,43 +291,12 @@ function HomePage({
       <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
         <main className="w-full transition-[margin] duration-300 ease-out">
-          <div className="mb-8 space-y-2.5 sm:mb-10">
-            <p className="pt-1 text-center text-xs leading-relaxed text-wh-faint">
-              {t('filterNoteBase')}
-              {needsAudienceRank ? t('filterNoteAudienceOn') : t('filterNoteAudienceOff')}
-            </p>
-            <p className="text-center text-sm font-semibold text-wh-text sm:text-base">
-              {t('rankingHint')}
-            </p>
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => setIsFilterOpen((prev) => !prev)}
-                aria-expanded={isFilterOpen}
-                className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
-                  text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
-              >
-                {t('customFilters')}
-              </button>
+          <div className="mt-8 mb-8 space-y-2.5 sm:mt-10 sm:mb-10">
+            <div className="flex flex-wrap justify-center gap-4">
+              <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+              <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+              <GenderSelector selectedGender={gender} onChange={setGender} />
             </div>
-
-            {isFilterOpen && (
-              <div className="flex flex-col items-center gap-4 [animation:wh-expand_0.24s_ease_both]">
-                <div className="flex flex-wrap justify-center gap-4">
-                  <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-                  <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-                  <GenderSelector selectedGender={gender} onChange={setGender} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsFilterOpen(false)}
-                  className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
-                    text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
-                >
-                  {t('saveFilters')}
-                </button>
-              </div>
-            )}
           </div>
 
           {status === 'loading' && <TrendListSkeleton />}

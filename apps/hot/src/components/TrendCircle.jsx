@@ -157,7 +157,7 @@ function TrendBubble({ item, index, onSelect, t, wrapperClassName = '', onHoverC
         }}
       >
         <span
-          className="font-serif leading-none font-normal text-[#161310] [font-variant-numeric:tabular-nums]"
+          className="font-sans leading-none font-semibold text-[#161310] [font-variant-numeric:tabular-nums]"
           style={{ fontSize: `${d * 0.26}cqw` }}
         >
           {trend.rank}

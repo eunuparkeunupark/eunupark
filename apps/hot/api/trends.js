@@ -28,7 +28,13 @@ export default async function handler(req, res) {
     const payload = { geo, hours, trends }
 
     if (curate) {
-      payload.curated = await curateIssueTrends(trends, { geo, limit: 10 })
+      // 큐레이션(뉴스 검증)이 실패해도 이미 확보한 trends는 그대로 응답한다.
+      // 여기서 던지면 멀쩡히 받아온 트렌드까지 전체 요청 실패로 날아간다.
+      try {
+        payload.curated = await curateIssueTrends(trends, { geo, limit: 10 })
+      } catch {
+        // 클라이언트는 curated가 없으면 takeTopTrendsByIssueWorth로 자체 폴백한다.
+      }
     }
 
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
