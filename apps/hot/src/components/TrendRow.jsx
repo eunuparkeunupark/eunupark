@@ -3,12 +3,12 @@ const FLAME_PATH =
 
 /**
  * 트렌드 리스트의 한 행. 1~3위는 불꽃 배지, 4위 이하는 pill 안쪽 원형 배지.
+ * 순위 숫자는 Inter. Google Trending Now API가 실제 증가율(%) 데이터를
+ * 제공하지 않아(모든 항목이 동일한 상수 1000을 반환) delta 표시는 뺐다.
  */
 function TrendRow({ trend, onSelect }) {
-  const { rank, keyword, increasePercentage } = trend
+  const { rank, keyword } = trend
   const isTop3 = rank <= 3
-  const increase = Math.round(Number(increasePercentage) || 0)
-  const delta = increase > 0 ? `+${increase}%` : null
 
   return (
     <li className="list-none">
@@ -23,39 +23,35 @@ function TrendRow({ trend, onSelect }) {
           aria-hidden="true"
         />
 
-        {/* 2. term + delta */}
-        <span className="absolute top-0 right-[22px] bottom-0 left-[86px] flex items-center justify-between gap-3">
+        {/* 2. term */}
+        <span className="absolute top-0 right-[22px] bottom-0 left-[86px] flex items-center">
           <span className="truncate text-[22.5px] font-medium tracking-[-0.015em] text-wh-text">
             {keyword}
           </span>
-          {delta && (
-            <span
-              className={`shrink-0 font-serif text-[12.5px] tracking-[0.04em] [font-variant-numeric:tabular-nums] ${
-                isTop3 ? 'text-wh-red' : 'text-wh-delta'
-              }`}
-            >
-              {delta}
-            </span>
-          )}
         </span>
 
         {/* 3. rank badge */}
         <span className="absolute top-1/2 left-0 h-[78px] w-[78px] -translate-y-1/2" aria-hidden="true">
           {isTop3 ? (
-            <span className="absolute -top-6 -left-0.5 h-[102px] w-[81px]">
-              <svg
-                viewBox="0 0 110 138"
-                className="h-full w-full [animation:wh-flicker_2.8s_ease-in-out_infinite] [filter:drop-shadow(0_4px_8px_rgba(0,0,0,0.20))] [transform-origin:50%_100%]"
-              >
-                <path d={FLAME_PATH} fill="#e4232a" />
-              </svg>
-              <span className="absolute inset-x-0 top-1 text-center font-serif text-[34px] font-normal text-white [font-variant-numeric:tabular-nums]">
+            <>
+              <span className="absolute -top-6 -left-0.5 h-[102px] w-[81px]">
+                <svg
+                  viewBox="0 0 110 138"
+                  className="h-full w-full [animation:wh-flicker_2.8s_ease-in-out_infinite] [filter:drop-shadow(0_4px_8px_rgba(0,0,0,0.20))] [transform-origin:50%_100%]"
+                >
+                  <path d={FLAME_PATH} fill="#e4232a" />
+                </svg>
+              </span>
+              {/* 4~10위 숫자와 똑같이, 78x78 배지 칸 자체를 flex로 정중앙 정렬 —
+                  불꽃 SVG는 칸보다 위로 삐져나오게 그려지지만 숫자는 다른 순위와
+                  같은 기준선(칸 중앙)에 맞춘다. */}
+              <span className="absolute inset-0 flex items-center justify-center font-sans text-[28px] font-semibold text-white [font-variant-numeric:tabular-nums]">
                 {rank}
               </span>
-            </span>
+            </>
           ) : (
             <span className="absolute inset-[7px] rounded-full bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.11)]">
-              <span className="flex h-full w-full items-center justify-center font-serif text-[32px] font-normal text-wh-text-strong [font-variant-numeric:tabular-nums]">
+              <span className="flex h-full w-full items-center justify-center font-sans text-[28px] font-semibold text-wh-text-strong [font-variant-numeric:tabular-nums]">
                 {rank}
               </span>
             </span>

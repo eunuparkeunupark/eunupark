@@ -29,16 +29,9 @@ export const TRANSLATIONS = {
     ui: {
       language: '언어',
       regionAria: '지역: {label}',
-      filterNoteBase: 'Google 급상승 기반 · 이슈성 필터 · 최대 약 5분 캐시',
-      filterNoteAudienceOn:
-        ' · 나이대·성별은 Google 공식 인구통계가 아닌 AI 추정 실검 · 관심도가 낮은 급상승어·언론사는 제외',
-      filterNoteAudienceOff: ' · 나이대·성별은 AI 추정 관심도(공식 인구통계 아님)',
-      rankingHint: '랭킹을 눌러 이유를 확인해보세요!',
       viewModeAria: '랭킹 보기 방식',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: '가운데 = 1위 · 주변 간격 동일 · 크기 = 순위(1이 가장 큼)',
       circleWhyFallback: '눌러서 왜 핫한지 확인해보세요',
       viewTrendCta: '바로가기',
@@ -103,17 +96,9 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Language',
       regionAria: 'Region: {label}',
-      filterNoteBase: 'Based on Google spikes · curated for real issues · up to ~5 min cache',
-      filterNoteAudienceOn:
-        ' · Age/gender are AI estimates, not official Google demographics · low-interest spikes & news outlets excluded',
-      filterNoteAudienceOff:
-        ' · Age/gender reflect AI-estimated interest (not official demographics)',
-      rankingHint: 'Tap a ranking to see why it’s hot!',
       viewModeAria: 'Ranking layout',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: 'Center = #1 · Equal gap to #1 · Size = rank (#1 largest)',
       circleWhyFallback: 'Tap to see why it’s hot',
       viewTrendCta: 'View',
@@ -178,17 +163,9 @@ export const TRANSLATIONS = {
     ui: {
       language: '言語',
       regionAria: '地域: {label}',
-      filterNoteBase: 'Google急上昇ベース · 話題性フィルター · 最大約5分キャッシュ',
-      filterNoteAudienceOn:
-        ' · 年代・性別はGoogle公式人口統計ではなくAI推定 · 関心度の低い急上昇語・報道機関は除外',
-      filterNoteAudienceOff:
-        ' · 年代・性別はAI推定の関心関心度（公式人口統計ではありません）',
-      rankingHint: 'ランキングをタップして理由を確認！',
       viewModeAria: 'ランキング表示',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: '中央の大きな円 = 1位 · 小さいほど関心度↓',
       circleWhyFallback: 'タップして理由を確認',
       viewTrendCta: '見る',
@@ -253,17 +230,9 @@ export const TRANSLATIONS = {
     ui: {
       language: '语言',
       regionAria: '地区：{label}',
-      filterNoteBase: '基于Google飙升 · 议题性筛选 · 最多约5分钟缓存',
-      filterNoteAudienceOn:
-        ' · 年龄/性别为AI估算，非Google官方人口统计 · 低关注度飙升词与媒体机构已排除',
-      filterNoteAudienceOff:
-        ' · 年龄/性别为AI估算兴趣（非官方人口统计）',
-      rankingHint: '点击排名查看为什么火！',
       viewModeAria: '排名展示方式',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: '中间最大圆 = 第1名 · 越小关注度越低',
       circleWhyFallback: '点击查看为什么火',
       viewTrendCta: '查看',
@@ -326,17 +295,9 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Idioma',
       regionAria: 'Región: {label}',
-      filterNoteBase: 'Basado en picos de Google · filtrado por temas reales · caché de hasta ~5 min',
-      filterNoteAudienceOn:
-        ' · Edad/género son estimaciones de IA, no demografía oficial de Google · se excluyen picos de bajo interés y medios',
-      filterNoteAudienceOff:
-        ' · Edad/género reflejan interés estimado por IA (no demografía oficial)',
-      rankingHint: '¡Toca un ranking para ver por qué está en auge!',
       viewModeAria: 'Vista del ranking',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: 'El más grande al centro = #1 · Más pequeño = menos interés',
       circleWhyFallback: 'Toca para ver por qué está en auge',
       viewTrendCta: 'Ver',
@@ -401,17 +362,9 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Langue',
       regionAria: 'Région : {label}',
-      filterNoteBase: 'Basé sur les pics Google · filtré pour les vrais sujets · cache jusqu’à ~5 min',
-      filterNoteAudienceOn:
-        ' · Âge/genre = estimations IA, pas la démographie officielle Google · pics peu suivis et médias exclus',
-      filterNoteAudienceOff:
-        ' · Âge/genre = intérêt estimé par l’IA (pas de démographie officielle)',
-      rankingHint: 'Touchez un classement pour voir pourquoi c’est chaud !',
       viewModeAria: 'Affichage du classement',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
-      customFilters: 'Custom',
-      saveFilters: 'Save',
       circleSizeHint: 'Le plus grand au centre = n°1 · Plus petit = moins d’intérêt',
       circleWhyFallback: 'Touchez pour voir pourquoi c’est chaud',
       viewTrendCta: 'Voir',

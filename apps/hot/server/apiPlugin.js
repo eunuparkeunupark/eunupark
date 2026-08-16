@@ -7,6 +7,7 @@ import { loadEnv } from 'vite'
 import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js'
 import { fetchMediaForQuery } from './mediaFetch.js'
 import { curateIssueTrends } from './issueCurate.js'
+import { getOrGenerateWhyAnalysis } from './whyAnalysis.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -61,7 +62,12 @@ function createTrendsMiddleware() {
       const trends = await fetchTrendingNow({ geo, hours })
       const payload = { geo, hours, trends }
       if (curate) {
-        payload.curated = await curateIssueTrends(trends, { geo, limit: 10 })
+        // 큐레이션(뉴스 검증) 실패로 이미 받아온 trends까지 날리지 않는다.
+        try {
+          payload.curated = await curateIssueTrends(trends, { geo, limit: 10 })
+        } catch {
+          // 클라이언트는 curated가 없으면 takeTopTrendsByIssueWorth로 자체 폴백한다.
+        }
       }
       sendJson(res, 200, payload)
     } catch (error) {
@@ -105,6 +111,56 @@ function createMediaMiddleware() {
     } catch (error) {
       sendJson(res, 500, {
         error: error.message || '미디어 수집에 실패했습니다.',
+      })
+    }
+  }
+}
+
+function createWhyMiddleware(apiKey) {
+  return async (req, res, next) => {
+    const url = req.url || ''
+    if (!url.startsWith('/api/why')) {
+      next()
+      return
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
+      return
+    }
+
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' })
+      return
+    }
+
+    try {
+      const parsed = new URL(url, 'http://localhost')
+      const keyword = (parsed.searchParams.get('keyword') || '').trim()
+      const region = (parsed.searchParams.get('region') || 'KR').toUpperCase()
+      const locale = parsed.searchParams.get('locale') || 'ko'
+      const related = parsed.searchParams.get('related') || ''
+      const relatedQueries = related
+        ? related.split('|').map((item) => item.trim()).filter(Boolean)
+        : []
+
+      if (!keyword) {
+        sendJson(res, 400, { error: 'keyword가 필요합니다.' })
+        return
+      }
+      if (!apiKey) {
+        sendJson(res, 500, {
+          error: 'OPENAI_API_KEY가 설정되지 않았습니다. .env에 OPENAI_API_KEY를 추가해 주세요.',
+        })
+        return
+      }
+
+      const result = await getOrGenerateWhyAnalysis({ keyword, region, locale, relatedQueries }, apiKey)
+      sendJson(res, 200, result)
+    } catch (error) {
+      sendJson(res, 500, {
+        error: error.message || 'AI 분석에 실패했습니다.',
       })
     }
   }
@@ -177,6 +233,7 @@ export function whyhotApiPlugin() {
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createMediaMiddleware())
+      server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
     configurePreviewServer(server) {
@@ -184,6 +241,7 @@ export function whyhotApiPlugin() {
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createMediaMiddleware())
+      server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
     },
   }

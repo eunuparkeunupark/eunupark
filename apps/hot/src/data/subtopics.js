@@ -1,16 +1,11 @@
 /**
- * 트렌드 키워드 "왜 핫한지" 분석 모듈.
- *
- * OpenAI로 요약/하이라이트/영상 검색어를 받고,
- * 뉴스·영상 카드는 Google News / YouTube(Shorts 포함)로 구성한다.
+ * 트렌드 키워드 "왜 핫한지" 분석 — 프롬프트 구성 + 응답 정규화.
+ * 실제 OpenAI 호출은 server/whyAnalysis.js가 담당한다 (공유 캐시를 위해 서버에서만 실행).
  *
  * 핵심: "평소에도 검색되는 이유"가 아니라 "지금 급상승한 사건/계기"를 설명한다.
  */
 
 import { getLanguageByCode } from './languages'
-import { chatCompletion } from './openaiClient'
-
-const OPENAI_MODEL = 'gpt-4o-mini'
 
 // YouTube 검색 결과에서 Shorts만 보는 필터
 const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
@@ -40,7 +35,7 @@ function youtubeShortsSearchUrl(query) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=${YOUTUBE_SHORTS_SP}`
 }
 
-function buildSystemPrompt(languageCode) {
+export function buildSystemPrompt(languageCode) {
   const language = getLanguageByCode(languageCode)
   return `너는 Google Trending Now(급상승 검색어) 분석가야.
 목표는 키워드의 일반 상식·평소 이미지를 설명하는 것이 아니다.
@@ -83,7 +78,7 @@ videos의 searchQuery 규칙:
 sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
 }
 
-function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries = []) {
+export function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries = []) {
   const numberedNews =
     newsItems.length > 0
       ? newsItems
@@ -224,7 +219,7 @@ function buildMaterials(keyword, newsItems, videos = [], relatedQueries = [], re
   return [...videoMaterials, ...newsMaterials]
 }
 
-function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQueries = [], region = 'KR') {
+export function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQueries = [], region = 'KR') {
   const summary =
     typeof parsed.summary === 'string' && parsed.summary.trim()
       ? parsed.summary.trim()
@@ -255,45 +250,4 @@ function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQueries = [],
     videos,
     materials: buildMaterials(keyword, newsItems, videos, relatedQueries, region),
   }
-}
-
-/**
- * 클릭한 검색어가 왜 핫한지 분석 결과를 가져온다.
- * newsItems에는 가능하면 최신 뉴스 헤드라인을 넣어 급상승 원인을 맞춘다.
- */
-export async function fetchWhyHotAnalysis(
-  keyword,
-  newsContext,
-  newsItems = [],
-  language = 'ko',
-  relatedQueries = [],
-  region = 'KR',
-) {
-  const data = await chatCompletion({
-    model: OPENAI_MODEL,
-    response_format: { type: 'json_object' },
-    temperature: 0.35,
-    messages: [
-      { role: 'system', content: buildSystemPrompt(language) },
-      {
-        role: 'user',
-        content: buildUserMessage(keyword, newsContext, newsItems, relatedQueries),
-      },
-    ],
-  })
-
-  const content = data?.choices?.[0]?.message?.content
-
-  if (!content) {
-    throw new Error('AI 응답 내용이 비어 있습니다.')
-  }
-
-  let parsed
-  try {
-    parsed = JSON.parse(content)
-  } catch {
-    throw new Error('AI 응답을 JSON으로 해석하지 못했습니다.')
-  }
-
-  return normalizeAnalysis(parsed, keyword, newsItems, relatedQueries, region)
 }
