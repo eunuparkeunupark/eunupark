@@ -6,6 +6,7 @@
 import { loadEnv } from 'vite'
 import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js'
 import { fetchMediaForQuery } from './mediaFetch.js'
+import { curateIssueTrends } from './issueCurate.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -54,8 +55,15 @@ function createTrendsMiddleware() {
       const parsed = new URL(url, 'http://localhost')
       const geo = normalizeGeo(parsed.searchParams.get('geo') || 'KR')
       const hours = normalizeHours(parsed.searchParams.get('hours'))
+      const curate =
+        parsed.searchParams.get('curate') === '1' ||
+        parsed.searchParams.get('curate') === 'true'
       const trends = await fetchTrendingNow({ geo, hours })
-      sendJson(res, 200, { geo, hours, trends })
+      const payload = { geo, hours, trends }
+      if (curate) {
+        payload.curated = await curateIssueTrends(trends, { geo, limit: 10 })
+      }
+      sendJson(res, 200, payload)
     } catch (error) {
       sendJson(res, 500, {
         error: error.message || '트렌드 프록시 요청에 실패했습니다.',

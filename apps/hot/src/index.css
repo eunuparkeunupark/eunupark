@@ -2,6 +2,40 @@
 
 @theme {
   --animate-fade-in: fade-in 0.4s ease-out;
+  --font-serif: 'Hedvig Letters Serif', ui-serif, Georgia, 'Times New Roman', serif;
+
+  /* WhyHot 디자인 토큰 (design_handoff_whyhot/README.md 기준) */
+  --color-wh-bg: #f6f4f0;
+  --color-wh-surface: #ffffff;
+  --color-wh-text: #14110e;
+  --color-wh-text-strong: #1b1815;
+  --color-wh-muted: #7c7a76;
+  --color-wh-soft: #77746f;
+  --color-wh-faint: #a9a6a1;
+  --color-wh-faint-2: #b3afaa;
+  --color-wh-faint-3: #a09d98;
+  --color-wh-faint-4: #8c8984;
+  --color-wh-delta: #8c8681;
+  --color-wh-footer: #c6c0b8;
+  --color-wh-segment: #efece7;
+  --color-wh-menu-row: #f1efec;
+  --color-wh-chip: #f4f1ed;
+  --color-wh-chip-alt: #f4f2f0;
+  --color-wh-chip-hover: #eae7e3;
+  --color-wh-tile: #f4f2f0;
+  --color-wh-red: #e4232a;
+  --color-wh-red-pressed: #c2161d;
+
+  --shadow-wh-pill: 0 1px 1px rgba(28, 22, 16, 0.04), 0 5px 13px rgba(28, 22, 16, 0.09);
+  --shadow-wh-pill-hover: 0 2px 3px rgba(28, 22, 16, 0.05), 0 8px 20px rgba(28, 22, 16, 0.13);
+  --shadow-wh-pill-lg: 0 1px 2px rgba(28, 22, 16, 0.05), 0 7px 19px rgba(28, 22, 16, 0.1);
+  --shadow-wh-pill-lg-hover: 0 2px 4px rgba(28, 22, 16, 0.06), 0 12px 28px rgba(28, 22, 16, 0.15);
+  --shadow-wh-card: 0 1px 2px rgba(28, 22, 16, 0.04), 0 10px 30px rgba(28, 22, 16, 0.09);
+  --shadow-wh-menu: 0 2px 6px rgba(28, 22, 16, 0.06), 0 18px 46px rgba(28, 22, 16, 0.16);
+  --shadow-wh-dialog: 0 22px 60px rgba(28, 22, 16, 0.22);
+  --shadow-wh-bubble: 0 6px 15px rgba(28, 22, 16, 0.16);
+  --shadow-wh-wordmark: 0 4px 13px rgba(28, 22, 16, 0.15);
+  --shadow-wh-flame: 0 4px 8px rgba(0, 0, 0, 0.2);
 
   @keyframes fade-in {
     from {
@@ -13,27 +47,80 @@
       transform: translateY(0);
     }
   }
+
+  @keyframes wh-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes wh-expand {
+    from {
+      opacity: 0;
+      transform: scaleY(0.7) translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes wh-flicker {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    50% {
+      transform: scaleY(1.05) translateY(-1px);
+    }
+  }
 }
 
-:root {
-  color-scheme: light;
-}
+/* Tailwind utilities(font-serif 등)는 @layer utilities에 있어 레이어 순서상
+   기본적으로 언레이어드 규칙보다 낮은 우선순위를 갖는다. base 레이어에 넣어야
+   utilities가 이 폰트 기본값을 정상적으로 덮어쓸 수 있다. */
+@layer base {
+  :root {
+    color-scheme: light;
+  }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-}
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
 
-body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard', 'Apple SD Gothic Neo',
-    Roboto, 'Helvetica Neue', Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  background: #faf9f6;
-}
+  body {
+    font-family:
+      'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Pretendard',
+      'Apple SD Gothic Neo', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: var(--color-wh-bg);
+  }
 
-#root {
-  min-height: 100svh;
+  /* 한국어 로케일에서는 Noto Sans KR 우선 */
+  :lang(ko) {
+    font-family:
+      'Noto Sans KR', 'Apple SD Gothic Neo', 'Pretendard', -apple-system, BlinkMacSystemFont,
+      'Segoe UI', Roboto, sans-serif;
+  }
+
+  ::selection {
+    background: rgba(228, 35, 42, 0.15);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-wh-red);
+    outline-offset: 2px;
+  }
+
+  #root {
+    min-height: 100svh;
+  }
 }

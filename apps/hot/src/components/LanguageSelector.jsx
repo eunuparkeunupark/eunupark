@@ -28,9 +28,9 @@ function LanguageSelector({ placement = 'inline', className = '' }) {
 
   const positionClass =
     placement === 'top-left'
-      ? 'absolute left-0 top-0 z-30'
+      ? 'absolute left-0 top-0 z-[41]'
       : placement === 'top-right'
-        ? 'absolute right-0 top-0 z-30'
+        ? 'absolute right-0 top-0 z-[41]'
         : ''
 
   return (
@@ -38,23 +38,24 @@ function LanguageSelector({ placement = 'inline', className = '' }) {
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3.5 py-2 text-sm font-semibold
-          text-neutral-700 shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-neutral-900 hover:text-neutral-900"
+        className="flex h-[38px] items-center gap-2 rounded-full bg-wh-surface py-0 pr-[15px] pl-[7px] text-[15px]
+          font-medium text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={t('language')}
       >
-        <span aria-hidden="true">Aa</span>
-        <span>{current.short}</span>
-        <span className="hidden text-neutral-400 sm:inline">{current.label}</span>
+        <span className="grid h-[26px] w-[26px] place-items-center text-[17px]" aria-hidden="true">
+          🌐
+        </span>
+        {current.short}
       </button>
 
       {isOpen && (
         <ul
           role="listbox"
-          className={`absolute mt-2 w-48 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-2xl ${
-            placement === 'top-right' ? 'right-0' : 'left-0'
-          }`}
+          className={`absolute top-[46px] z-[42] max-h-[260px] w-[196px] origin-top overflow-auto rounded-[20px]
+            bg-wh-surface p-1.5 shadow-wh-menu [animation:wh-expand_0.2s_cubic-bezier(0.2,0.9,0.3,1)_both]
+            ${placement === 'top-right' ? 'right-0' : 'left-0'}`}
         >
           {LANGUAGES.map((language) => {
             const isSelected = language.code === current.code
@@ -69,11 +70,11 @@ function LanguageSelector({ placement = 'inline', className = '' }) {
                     setLocale(language.code)
                     setIsOpen(false)
                   }}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors duration-150
-                    ${isSelected ? 'bg-neutral-100 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-50'}`}
+                  className={`flex h-[35px] w-full items-center gap-2.5 rounded-full px-2.5 text-left text-[13px] font-medium
+                    ${isSelected ? 'bg-wh-menu-row text-wh-text' : 'text-wh-soft hover:bg-wh-menu-row/60'}`}
                 >
+                  <span className="w-[34px] shrink-0 font-semibold">{language.short}</span>
                   <span>{language.label}</span>
-                  <span className="text-xs text-neutral-400">{language.short}</span>
                 </button>
               </li>
             )

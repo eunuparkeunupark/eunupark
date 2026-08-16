@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Logo from './components/Logo'
 import AuthButton from './components/AuthButton'
+import BackButton from './components/BackButton'
 import TrendList from './components/TrendList'
+import TrendCircle from './components/TrendCircle'
+import ViewModeSelector from './components/ViewModeSelector'
 import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
@@ -19,6 +22,7 @@ import {
   fetchTrends,
   takeTopTrendsByTraffic,
 } from './data/trends'
+import { dedupeTrendList, takeTopTrendsByIssueWorth } from './data/issueRank'
 import { rankTrendsByAudience } from './data/ageRank'
 import {
   clearAudienceCache,
@@ -51,13 +55,14 @@ function SearchPage({ region }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-start px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:pt-12">
-        <div className="relative mb-3 flex w-full items-start justify-end gap-3">
-          <AuthButton />
-        </div>
-        <Logo compact />
-        <main className="mt-5 w-full">
-          <TrendDetail selectedKeyword={selectedKeyword} region={region} onBack={handleBack} />
+      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
+        <BackButton onClick={handleBack} />
+        <AuthButton />
+      </div>
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <Logo compact onClick={() => navigate('/')} />
+        <main className="w-full">
+          <TrendDetail selectedKeyword={selectedKeyword} region={region} />
         </main>
       </div>
     </AppShell>
@@ -83,20 +88,63 @@ function HomePage({
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
   const [isRefiningAudience, setIsRefiningAudience] = useState(false)
+  const [viewMode, setViewMode] = useState('lineup') // 'lineup' | 'circle'
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
   const fetchGenerationRef = useRef(0)
+  // 렌더에 직접 쓰이지 않고 getOverallTop 안에서만 읽히므로 state가 아닌 ref로 충분하다.
+  const issueTopRef = useRef([])
 
   const hours = getTimeRangeByCode(timeRange).hours
   const dataKey = `${region}:${hours}`
   const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
   const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
 
+  const getOverallTop = useCallback(
+    (pool) => {
+      // issueTopRef.current is already deduped (dedupeTrendList is idempotent) once set in loadTrends.
+      const issueTop = issueTopRef.current
+      if (Array.isArray(issueTop) && issueTop.length > 0) {
+        return issueTop
+      }
+      return takeTopTrendsByIssueWorth(pool, DEFAULT_TREND_LIMIT, region)
+    },
+    [region],
+  )
+
   const rememberAudience = useCallback((cacheKey, ranked) => {
     audienceCacheRef.current.set(cacheKey, ranked)
     writeAudienceCache(cacheKey, ranked)
   }, [])
+
+  // 세그먼트 랭킹 결과 처리 — 세그먼트 변경 effect와 handleRetryRank가 공유한다.
+  const runAudienceRanking = useCallback(
+    (requestId, candidates) => {
+      rankTrendsByAudience(candidates, { ageBand, gender, region })
+        .then((ranked) => {
+          if (requestId !== rankRequestIdRef.current) return
+          rememberAudience(audienceCacheKey, ranked)
+          setTrends(dedupeTrendList(ranked, DEFAULT_TREND_LIMIT))
+          setIsRefiningAudience(false)
+          setStatus('success')
+        })
+        .catch((error) => {
+          if (requestId !== rankRequestIdRef.current) return
+          setTrends(
+            dedupeTrendList(
+              takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT),
+              DEFAULT_TREND_LIMIT,
+            ),
+          )
+          setRankError(error.message)
+          setIsRefiningAudience(false)
+          setStatus('success')
+        })
+    },
+    [ageBand, gender, region, audienceCacheKey, rememberAudience, baseTrends],
+  )
 
   const loadTrends = useCallback(async (isMountedRef, geo, currentHours) => {
     const generation = ++fetchGenerationRef.current
@@ -107,14 +155,23 @@ function HomePage({
     setIsRefiningAudience(false)
 
     try {
-      const data = await fetchTrends(geo, currentHours, { limit: 'all' })
+      const data = await fetchTrends(geo, currentHours, { limit: 'all', curate: true })
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
 
-      setBaseTrends(data)
+      const pool = Array.isArray(data?.trends) ? data.trends : Array.isArray(data) ? data : []
+      const curated = Array.isArray(data?.curated) ? data.curated : null
+      const top = dedupeTrendList(
+        curated && curated.length > 0
+          ? curated
+          : takeTopTrendsByIssueWorth(pool, DEFAULT_TREND_LIMIT, geo),
+        DEFAULT_TREND_LIMIT,
+      )
+
+      setBaseTrends(pool)
       setBaseTrendsKey(`${geo}:${currentHours}`)
-      // 트래픽 TOP 10을 즉시 표시 — 세그먼트 랭킹은 별도 effect에서 교체
-      setTrends(takeTopTrendsByTraffic(data, DEFAULT_TREND_LIMIT))
+      issueTopRef.current = top
+      setTrends(top)
       setStatus('success')
     } catch (error) {
       if (isMountedRef?.current === false) return
@@ -137,11 +194,10 @@ function HomePage({
   useEffect(() => {
     if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
 
-    // 필터 변경 시 진행 중인 랭킹 결과를 무시
     const requestId = ++rankRequestIdRef.current
 
     if (!needsAudienceRank) {
-      setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+      setTrends(getOverallTop(baseTrends))
       setRankError(null)
       setIsRefiningAudience(false)
       setStatus('success')
@@ -167,28 +223,14 @@ function HomePage({
       return
     }
 
-    // 즉시 트래픽 TOP을 보여 두고, 세그먼트 결과로 교체
-    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    // 이슈성 TOP을 보여 두고, 세그먼트 결과로 교체
+    setTrends(getOverallTop(baseTrends))
     setStatus('success')
     setRankError(null)
     setIsRefiningAudience(true)
 
     const candidates = buildAudienceCandidatePool(baseTrends)
-    rankTrendsByAudience(candidates, { ageBand, gender, region })
-      .then((ranked) => {
-        if (requestId !== rankRequestIdRef.current) return
-        rememberAudience(audienceCacheKey, ranked)
-        setTrends(ranked)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
-      .catch((error) => {
-        if (requestId !== rankRequestIdRef.current) return
-        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
-        setRankError(error.message)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
+    runAudienceRanking(requestId, candidates)
   }, [
     ageBand,
     gender,
@@ -199,6 +241,8 @@ function HomePage({
     needsAudienceRank,
     audienceCacheKey,
     rememberAudience,
+    getOverallTop,
+    runAudienceRanking,
   ])
 
   const handleRetryRank = () => {
@@ -209,28 +253,14 @@ function HomePage({
 
     audienceCacheRef.current.delete(audienceCacheKey)
     clearAudienceCache(audienceCacheKey)
-    setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
+    setTrends(getOverallTop(baseTrends))
     setStatus('success')
     setRankError(null)
     setIsRefiningAudience(true)
 
     const requestId = ++rankRequestIdRef.current
     const candidates = buildAudienceCandidatePool(baseTrends)
-    rankTrendsByAudience(candidates, { ageBand, gender, region })
-      .then((ranked) => {
-        if (requestId !== rankRequestIdRef.current) return
-        rememberAudience(audienceCacheKey, ranked)
-        setTrends(ranked)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
-      .catch((error) => {
-        if (requestId !== rankRequestIdRef.current) return
-        setTrends(takeTopTrendsByTraffic(baseTrends, DEFAULT_TREND_LIMIT))
-        setRankError(error.message)
-        setIsRefiningAudience(false)
-        setStatus('success')
-      })
+    runAudienceRanking(requestId, candidates)
   }
 
   const handleSelect = (trend) => {
@@ -246,30 +276,59 @@ function HomePage({
 
   return (
     <AppShell>
-      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 pb-16 sm:pt-8 sm:pb-20">
-        <div className="relative mb-3 flex w-full items-start justify-between gap-3">
+      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
+        <div className="flex flex-wrap items-center gap-2.5">
           <LanguageSelector placement="inline" />
+          <RegionSelector
+            selectedRegion={region}
+            onChange={(code) => setRegion(normalizeRegionCode(code))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
           <AuthButton />
         </div>
+      </div>
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
-        <main className="mt-8 w-full sm:mt-10">
+        <main className="w-full transition-[margin] duration-300 ease-out">
           <div className="mb-8 space-y-2.5 sm:mb-10">
-            <div className="flex justify-center">
-              <RegionSelector
-                selectedRegion={region}
-                onChange={(code) => setRegion(normalizeRegionCode(code))}
-              />
-            </div>
-            <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-            <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-            <GenderSelector selectedGender={gender} onChange={setGender} />
-            <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
+            <p className="pt-1 text-center text-xs leading-relaxed text-wh-faint">
               {t('filterNoteBase')}
               {needsAudienceRank ? t('filterNoteAudienceOn') : t('filterNoteAudienceOff')}
             </p>
-            <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
+            <p className="text-center text-sm font-semibold text-wh-text sm:text-base">
               {t('rankingHint')}
             </p>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                aria-expanded={isFilterOpen}
+                className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
+                  text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
+              >
+                {t('customFilters')}
+              </button>
+            </div>
+
+            {isFilterOpen && (
+              <div className="flex flex-col items-center gap-4 [animation:wh-expand_0.24s_ease_both]">
+                <div className="flex flex-wrap justify-center gap-4">
+                  <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                  <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+                  <GenderSelector selectedGender={gender} onChange={setGender} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
+                    text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
+                >
+                  {t('saveFilters')}
+                </button>
+              </div>
+            )}
           </div>
 
           {status === 'loading' && <TrendListSkeleton />}
@@ -301,7 +360,11 @@ function HomePage({
                   </button>
                 </div>
               )}
-              <TrendList trends={trends} onSelect={handleSelect} />
+              {viewMode === 'circle' ? (
+                <TrendCircle trends={trends} onSelect={handleSelect} />
+              ) : (
+                <TrendList trends={trends} onSelect={handleSelect} />
+              )}
             </>
           )}
         </main>

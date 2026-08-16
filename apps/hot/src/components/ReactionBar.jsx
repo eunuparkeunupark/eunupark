@@ -64,7 +64,7 @@ function ReactionBar({ keyword, region = 'KR' }) {
   return (
     <div className="flex w-full flex-col items-center gap-1.5">
       <div
-        className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2"
+        className="flex flex-wrap items-center justify-center gap-[9px]"
         role="group"
         aria-label="검색어 반응"
       >
@@ -80,18 +80,14 @@ function ReactionBar({ keyword, region = 'KR' }) {
               aria-pressed={selected}
               aria-label={`${reaction.label} ${count}`}
               onClick={() => handleClick(reaction.id)}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1.5 text-sm transition-all duration-150 ease-out
-                ${
-                  selected
-                    ? 'border-neutral-900 bg-neutral-900 text-white'
-                    : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50'
-                }
+              className={`flex h-9 items-center gap-[7px] rounded-full bg-wh-surface px-[15px] shadow-wh-pill transition-all duration-150 ease-out
+                ${selected ? 'shadow-[0_0_0_2px_#e4232a,0_3px_8px_rgba(0,0,0,0.12)]' : 'hover:shadow-wh-pill-hover'}
                 ${busy ? 'opacity-60' : ''}`}
             >
               <span aria-hidden="true" className="text-base leading-none">
                 {reaction.emoji}
               </span>
-              <span className={`min-w-[1ch] text-xs font-semibold tabular-nums ${selected ? 'text-white' : 'text-neutral-500'}`}>
+              <span className="min-w-[1ch] text-[12.5px] font-semibold text-wh-text [font-variant-numeric:tabular-nums]">
                 {count}
               </span>
             </button>

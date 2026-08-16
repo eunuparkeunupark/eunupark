@@ -2,11 +2,13 @@
  * 트렌드 데이터 모듈
  *
  * 서버 `/api/trends`가 Google Trending Now(batchexecute)를 중계한 JSON을 받아
- * 품질 필터 후 상위 N개를 선발한다.
+ * Google 기본 순서(relevance / active)로 TOP N을 선발한다.
  *
  * 각 트렌드 항목의 표준 shape:
- * { rank, keyword, traffic, trafficValue, newsContext, newsItems, relatedQueries }
+ * { rank, keyword, traffic, trafficValue, newsContext, newsItems, relatedQueries, active, googleOrder }
  */
+
+import { googleOrderOf, isSpamKeyword, normalizeKey } from './issueRank'
 
 const TRENDS_API_PATH = '/api/trends'
 const DEFAULT_GEO = 'KR'
@@ -17,8 +19,8 @@ export const AUDIENCE_TREND_POOL_LIMIT = 30
 export const AUDIENCE_RELATED_TRAFFIC_RATIO = 0.35
 
 /**
- * 트렌드 목록에 쓰기 애매한 감탄어·일반어·단독 추상어.
- * 예: "폐지"처럼 무엇에 대한 건지 알 수 없는 키워드.
+ * 세그먼트 related 승격용 — 전체 TOP에는 쓰지 않는다.
+ * (Google이 올린 키워드를 임의로 빼면 전체 목록이 어긋난다.)
  */
 const STOPWORDS = new Set(
   [
@@ -45,7 +47,6 @@ const STOPWORDS = new Set(
     'ㅜㅜ',
     'ㅇㅇ',
     'ㄴㄴ',
-    // 단독이면 대상이 불명확한 추상·행정어
     '폐지',
     '개정',
     '발표',
@@ -109,16 +110,11 @@ const STOPWORDS = new Set(
   ].map((word) => word.toLowerCase()),
 )
 
+/** 세그먼트 related 승격용 품질 필터 */
 function isLowQualityKeyword(keyword) {
+  if (isSpamKeyword(keyword)) return true
   const normalized = String(keyword || '').trim()
-  if (!normalized) return true
-  if (normalized.length <= 1) return true
-  if (/^\d+$/.test(normalized)) return true
   if (STOPWORDS.has(normalized.toLowerCase())) return true
-  if (/^[ㄱ-ㅎㅏ-ㅣㅋㅎㄷㅇㄴ]+$/i.test(normalized) && normalized.length <= 6) return true
-  // 한글 2글자 이하 단독 추상어 (대상 없이 동사성 명사만)
-  if (/^[가-힣]{1,2}$/.test(normalized) && STOPWORDS.has(normalized)) return true
-  // "폐지됨", "개정안?" 처럼 추상어만 살짝 변형된 경우
   const bare = normalized
     .toLowerCase()
     .replace(/[\s!?.~·\-_/\\]+/g, '')
@@ -135,25 +131,20 @@ function normalizeIncomingTrend(trend, index) {
         .map((item) => item.trim())
         .filter(Boolean)
 
+  const googleOrder = googleOrderOf(trend, index)
+
   return {
     keyword: String(trend?.keyword || '').trim(),
     traffic: trend?.traffic || 'HOT',
     trafficValue: Number(trend?.trafficValue) || 0,
+    increasePercentage: Number(trend?.increasePercentage) || 0,
+    active: trend?.active !== false,
     newsContext: String(trend?.newsContext || '').trim(),
     newsItems: Array.isArray(trend?.newsItems) ? trend.newsItems : [],
     relatedQueries,
-    rssOrder: Number.isFinite(trend?.rssOrder) ? trend.rssOrder : index,
+    googleOrder,
+    rssOrder: googleOrder,
   }
-}
-
-function sortTrendsByTraffic(trends) {
-  return [...trends].sort((a, b) => {
-    const aHasContext = a.newsContext || (a.newsItems && a.newsItems.length > 0) ? 1 : 0
-    const bHasContext = b.newsContext || (b.newsItems && b.newsItems.length > 0) ? 1 : 0
-    if (bHasContext !== aHasContext) return bHasContext - aHasContext
-    if (b.trafficValue !== a.trafficValue) return b.trafficValue - a.trafficValue
-    return a.rssOrder - b.rssOrder
-  })
 }
 
 function toPublicTrend(trend, index) {
@@ -162,51 +153,60 @@ function toPublicTrend(trend, index) {
     keyword: trend.keyword,
     traffic: trend.traffic,
     trafficValue: trend.trafficValue || 0,
+    increasePercentage: trend.increasePercentage || 0,
+    active: trend.active !== false,
     newsContext: trend.newsContext,
     newsItems: trend.newsItems,
     relatedQueries: trend.relatedQueries || [],
+    googleOrder: googleOrderOf(trend, index),
+    rssOrder: googleOrderOf(trend, index),
     source: trend.source || 'trending',
     parentKeyword: trend.parentKeyword || null,
   }
 }
 
 /**
- * 품질 필터 + 트래픽 우선 정렬 후 상위 limit개를 선발한다.
- * limit === 'all' 이면 품질 필터만 적용하고 전부 반환한다.
+ * Google Trending Now 기본 뷰에 가깝게: active 우선 + Google 응답 순서 유지.
+ * 트래픽/newsContext로 재정렬하지 않는다.
  */
-function selectTopTrends(trends, limit = DEFAULT_TREND_LIMIT) {
-  const takeAll = limit === 'all' || limit === 'ALL'
-  const filtered = trends.filter((trend) => !isLowQualityKeyword(trend.keyword))
-  const pool = filtered.length >= 3 ? filtered : trends
-  const sorted = sortTrendsByTraffic(pool)
-
-  if (takeAll) {
-    return sorted.map((trend, index) => toPublicTrend(trend, index))
-  }
+export function takeTopTrendsByGoogleOrder(trends, limit = DEFAULT_TREND_LIMIT) {
+  if (!Array.isArray(trends) || trends.length === 0) return []
 
   const resolvedLimit = Math.max(1, Number(limit) || DEFAULT_TREND_LIMIT)
-  const top = sorted.slice(0, resolvedLimit)
+  const hasActiveFlag = trends.some((trend) => typeof trend?.active === 'boolean')
 
-  // limit 미만일 때만 보충하되, 저품질 키워드는 다시 넣지 않는다
-  if (top.length < resolvedLimit) {
-    const used = new Set(top.map((trend) => trend.keyword))
-    const byOrder = [...filtered].sort((a, b) => a.rssOrder - b.rssOrder)
-    for (const trend of byOrder) {
-      if (top.length >= resolvedLimit) break
-      if (used.has(trend.keyword)) continue
-      if (isLowQualityKeyword(trend.keyword)) continue
-      top.push(trend)
-      used.add(trend.keyword)
+  let pool = trends.filter((trend) => !isSpamKeyword(trend?.keyword))
+  if (pool.length < 3) pool = [...trends]
+
+  if (hasActiveFlag) {
+    const activeOnly = pool.filter((trend) => trend.active !== false)
+    if (activeOnly.length >= Math.min(3, resolvedLimit)) {
+      pool = activeOnly
     }
   }
 
-  return top.map((trend, index) => toPublicTrend(trend, index))
+  return [...pool]
+    .sort((a, b) => googleOrderOf(a) - googleOrderOf(b))
+    .slice(0, resolvedLimit)
+    .map((trend, index) => toPublicTrend(trend, index))
 }
 
-function normalizePoolKey(keyword) {
-  return String(keyword || '')
-    .toLowerCase()
-    .replace(/\s+/g, '')
+/**
+ * limit === 'all' → Google 순서의 전체 풀 (세그먼트 후보용, spam만 제거)
+ * 숫자 limit → Google 순서 TOP N
+ */
+function selectTopTrends(trends, limit = DEFAULT_TREND_LIMIT) {
+  const takeAll = limit === 'all' || limit === 'ALL'
+
+  if (takeAll) {
+    let pool = trends.filter((trend) => !isSpamKeyword(trend.keyword))
+    if (pool.length < 3) pool = [...trends]
+    return [...pool]
+      .sort((a, b) => googleOrderOf(a) - googleOrderOf(b))
+      .map((trend, index) => toPublicTrend(trend, index))
+  }
+
+  return takeTopTrendsByGoogleOrder(trends, limit)
 }
 
 /**
@@ -218,14 +218,13 @@ export function buildAudienceCandidatePool(trends) {
   const byKey = new Map()
 
   const upsert = (entry) => {
-    const key = normalizePoolKey(entry.keyword)
+    const key = normalizeKey(entry.keyword)
     if (!key || isLowQualityKeyword(entry.keyword)) return
     const existing = byKey.get(key)
     if (!existing) {
       byKey.set(key, entry)
       return
     }
-    // primary(trending) 우선, 같으면 트래픽 큰 쪽
     if (existing.source === 'trending' && entry.source !== 'trending') return
     if (entry.source === 'trending' && existing.source !== 'trending') {
       byKey.set(key, entry)
@@ -245,9 +244,13 @@ export function buildAudienceCandidatePool(trends) {
       keyword,
       traffic: trend.traffic || 'HOT',
       trafficValue: Number(trend.trafficValue) || 0,
+      increasePercentage: Number(trend.increasePercentage) || 0,
+      active: trend.active !== false,
       newsContext: trend.newsContext || '',
       newsItems: Array.isArray(trend.newsItems) ? trend.newsItems : [],
       relatedQueries: Array.isArray(trend.relatedQueries) ? trend.relatedQueries : [],
+      googleOrder: googleOrderOf(trend),
+      rssOrder: googleOrderOf(trend),
       source: 'trending',
       parentKeyword: null,
     })
@@ -257,15 +260,19 @@ export function buildAudienceCandidatePool(trends) {
     for (const relatedKeyword of related) {
       const q = String(relatedKeyword || '').trim()
       if (!q) continue
-      if (normalizePoolKey(q) === normalizePoolKey(keyword)) continue
+      if (normalizeKey(q) === normalizeKey(keyword)) continue
       upsert({
         rank: 0,
         keyword: q,
         traffic: trend.traffic || 'HOT',
         trafficValue: Math.round(parentTraffic * AUDIENCE_RELATED_TRAFFIC_RATIO),
+        increasePercentage: 0,
+        active: true,
         newsContext: trend.newsContext || '',
         newsItems: [],
         relatedQueries: [],
+        googleOrder: 9999,
+        rssOrder: 9999,
         source: 'related',
         parentKeyword: keyword,
       })
@@ -281,8 +288,8 @@ export function buildAudienceCandidatePool(trends) {
 }
 
 /**
- * 이미 선발된 풀에서 트래픽 상위 N개만 잘라 순위를 다시 매긴다.
- * (관심도 정렬 실패 시 fallback용)
+ * 트래픽 상위 N개 (세그먼트 랭킹 실패 시 fallback 전용).
+ * 전체 목록에는 사용하지 않는다.
  */
 export function takeTopTrendsByTraffic(trends, limit = DEFAULT_TREND_LIMIT) {
   if (!Array.isArray(trends) || trends.length === 0) return []
@@ -292,7 +299,7 @@ export function takeTopTrendsByTraffic(trends, limit = DEFAULT_TREND_LIMIT) {
       const aTraffic = Number(a?.trafficValue) || 0
       const bTraffic = Number(b?.trafficValue) || 0
       if (bTraffic !== aTraffic) return bTraffic - aTraffic
-      return (Number(a?.rank) || 0) - (Number(b?.rank) || 0)
+      return googleOrderOf(a) - googleOrderOf(b)
     })
     .slice(0, resolvedLimit)
     .map((trend, index) => ({
@@ -304,15 +311,21 @@ export function takeTopTrendsByTraffic(trends, limit = DEFAULT_TREND_LIMIT) {
 /**
  * Trending Now 목록을 가져온다.
  * `geo`: KR | US, `hours`: 24 | 168
- * `options.limit`: 선발 개수 (기본 10) 또는 'all' (품질 필터만, 세그먼트 후보용)
+ * `options.limit`: 선발 개수 (기본 10) 또는 'all' (세그먼트 후보용 전체 풀)
+ * `options.curate`: true면 서버 이슈성 TOP도 함께 요청 → { trends, curated }
  */
 export async function fetchTrends(geo = DEFAULT_GEO, hours = DEFAULT_HOURS, options = {}) {
   const resolvedGeo = geo || DEFAULT_GEO
   const resolvedHours = hours || DEFAULT_HOURS
   const limit = options?.limit ?? DEFAULT_TREND_LIMIT
-  const url = `${TRENDS_API_PATH}?geo=${encodeURIComponent(resolvedGeo)}&hours=${encodeURIComponent(resolvedHours)}`
+  const curate = Boolean(options?.curate)
+  const params = new URLSearchParams({
+    geo: resolvedGeo,
+    hours: String(resolvedHours),
+  })
+  if (curate) params.set('curate', '1')
 
-  const response = await fetch(url)
+  const response = await fetch(`${TRENDS_API_PATH}?${params.toString()}`)
   const data = await response.json().catch(() => ({}))
 
   if (!response.ok) {
@@ -326,6 +339,26 @@ export async function fetchTrends(geo = DEFAULT_GEO, hours = DEFAULT_HOURS, opti
     throw new Error('트렌드 데이터가 비어 있습니다.')
   }
 
-  const trends = rawTrends.map((trend, index) => normalizeIncomingTrend(trend, index))
-  return selectTopTrends(trends, limit)
+  const trends = selectTopTrends(
+    rawTrends.map((trend, index) => normalizeIncomingTrend(trend, index)),
+    limit,
+  )
+
+  if (!curate) return trends
+
+  const rawCurated = Array.isArray(data?.curated) ? data.curated : []
+  const curated =
+    rawCurated.length > 0
+      ? rawCurated.map((trend, index) => ({
+          ...normalizeIncomingTrend(trend, index),
+          rank: index + 1,
+          newsHit: trend?.newsHit,
+          newsHeadline: trend?.newsHeadline || '',
+          issueScore: trend?.issueScore,
+          source: trend?.source || 'trending',
+          parentKeyword: trend?.parentKeyword || null,
+        }))
+      : null
+
+  return { trends, curated }
 }

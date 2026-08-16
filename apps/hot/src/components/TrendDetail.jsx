@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import BackButton from './BackButton'
-import LanguageSelector from './LanguageSelector'
 import WhySummaryCard from './WhySummaryCard'
-import MaterialsPanel from './MaterialsPanel'
+import MaterialsList from './MaterialsList'
+import PhotoGrid from './PhotoGrid'
 import AiAnalyzingLoader from './AiAnalyzingLoader'
 import TrendListError from './TrendListError'
 import ReactionBar from './ReactionBar'
@@ -36,12 +35,12 @@ function writeCache(map, key, value) {
   map.set(key, { at: Date.now(), value })
 }
 
-function MaterialsSkeleton() {
+function TabLoader() {
   return (
-    <section className="flex h-full min-h-[16rem] max-h-[32rem] flex-col items-center justify-center rounded-3xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6">
+    <div className="flex flex-1 flex-col items-center justify-center py-10">
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-neutral-200 border-t-neutral-500" />
       <p className="mt-4 text-sm text-neutral-500">관련 자료 불러오는 중...</p>
-    </section>
+    </div>
   )
 }
 
@@ -49,7 +48,7 @@ function MaterialsSkeleton() {
  * 특정 키워드의 상세 화면.
  * 뉴스 헤드라인을 먼저 확보하고, AI 요약과 영상 검색을 병렬로 처리해 체감 속도를 끌어올린다.
  */
-function TrendDetail({ selectedKeyword, region, onBack }) {
+function TrendDetail({ selectedKeyword, region }) {
   const { locale, t } = useLocale()
   const {
     title,
@@ -73,6 +72,7 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
   const [analysisStatus, setAnalysisStatus] = useState('loading') // loading | success | error
   const [materialsStatus, setMaterialsStatus] = useState('loading') // loading | success
   const [errorMessage, setErrorMessage] = useState(null)
+  const [activeTab, setActiveTab] = useState('why')
 
   const loadDetail = useCallback(
     async (isMountedRef) => {
@@ -238,25 +238,38 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
       }))
   }, [liveNews, analysis])
 
-  const displayMaterials =
-    materials.length > 0 ? materials : analysis?.materials?.length > 0 ? analysis.materials : []
+  const displayMaterials = useMemo(
+    () => (materials.length > 0 ? materials : analysis?.materials?.length > 0 ? analysis.materials : []),
+    [materials, analysis],
+  )
+
+  const videoItems = useMemo(
+    () => displayMaterials.filter((item) => item.type === 'video'),
+    [displayMaterials],
+  )
+  const newsItemsForTab = useMemo(
+    () => displayMaterials.filter((item) => item.type === 'news'),
+    [displayMaterials],
+  )
+
+  const tabs = [
+    { id: 'why', label: t('tabWhy') },
+    { id: 'photo', label: t('tabPhoto') },
+    { id: 'video', label: t('tabVideo'), count: videoItems.length },
+    { id: 'news', label: t('tabNews'), count: newsItemsForTab.length },
+    { id: 'link', label: t('tabLink') },
+  ]
+
+  const materialsLoading = materialsStatus === 'loading' && displayMaterials.length === 0
 
   return (
-    <div className="relative w-full animate-fade-in">
-      <div className="mb-8 flex items-start justify-between gap-3">
-        <BackButton onClick={onBack} />
-        <LanguageSelector placement="inline" />
-      </div>
+    <div className="mx-auto flex w-full max-w-[780px] flex-col items-center gap-4 [animation:wh-rise_0.26s_ease_both]">
+      <span className="min-w-[300px] rounded-full bg-wh-surface px-11 py-[19px] text-center text-2xl font-semibold tracking-[-0.02em] text-wh-text shadow-wh-pill-lg sm:text-[26px]">
+        {title}
+      </span>
+      <p className="-mt-2 text-sm text-wh-muted">{t('detailSubtitle')}</p>
 
-      <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <span className="inline-flex items-center rounded-full border border-black px-6 py-3 text-2xl font-extrabold tracking-tight text-neutral-900 sm:text-3xl">
-          {title}
-        </span>
-        <ReactionBar keyword={title} region={region} />
-        <p className="text-sm text-neutral-500">{t('detailSubtitle')}</p>
-      </div>
-
-      {analysisStatus === 'error' && (
+      {analysisStatus === 'error' && activeTab === 'why' && (
         <TrendListError
           title={t('aiLoadError')}
           message={errorMessage}
@@ -264,22 +277,44 @@ function TrendDetail({ selectedKeyword, region, onBack }) {
         />
       )}
 
-      {(analysisStatus !== 'error' || materialsStatus === 'loading' || displayMaterials.length > 0) && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-          <div className="min-h-[12rem]">
+      <div className="flex h-9 flex-wrap items-center justify-center gap-0.5 rounded-full bg-wh-surface px-1 shadow-wh-pill">
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTab
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150
+                ${isActive ? 'bg-wh-segment text-wh-text' : 'text-[#5b5955]'}`}
+            >
+              {tab.label}
+              {typeof tab.count === 'number' && tab.count > 0 ? ` ${tab.count}` : ''}
+            </button>
+          )
+        })}
+      </div>
+
+      <section className="flex min-h-[440px] w-full flex-col rounded-[32px] bg-wh-surface px-6 pt-8 pb-7 shadow-wh-card sm:px-10 sm:pt-[38px]">
+        {activeTab === 'why' && (
+          <>
             {analysisStatus === 'loading' && <AiAnalyzingLoader />}
             {analysisStatus === 'success' && analysis && (
-              <WhySummaryCard analysis={analysis} newsItems={summaryNewsItems} />
+              <WhySummaryCard analysis={analysis} newsItems={summaryNewsItems} bare />
             )}
-          </div>
-          <div className="min-h-[12rem]">
-            {materialsStatus === 'loading' && displayMaterials.length === 0 && <MaterialsSkeleton />}
-            {(materialsStatus === 'success' || displayMaterials.length > 0) && (
-              <MaterialsPanel materials={displayMaterials} />
-            )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+        {activeTab === 'photo' &&
+          (materialsLoading ? <TabLoader /> : <PhotoGrid items={displayMaterials} label={t('tabPhoto')} />)}
+        {activeTab === 'video' &&
+          (materialsLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
+        {activeTab === 'news' &&
+          (materialsLoading ? <TabLoader /> : <MaterialsList items={newsItemsForTab} label={t('tabNews')} />)}
+        {activeTab === 'link' &&
+          (materialsLoading ? <TabLoader /> : <MaterialsList items={displayMaterials} label={t('tabLink')} />)}
+      </section>
+
+      <ReactionBar keyword={title} region={region} />
     </div>
   )
 }
