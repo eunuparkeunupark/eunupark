@@ -7,6 +7,7 @@ import {
   NEWS_VALIDATE_CANDIDATES,
   dedupeTrendList,
   isGenericSpike,
+  normalizeKey,
   pickNewsValidateCandidates,
   scoreIssueWorth,
   takeTopTrendsByIssueWorth,
@@ -27,6 +28,16 @@ function curationCacheKey(trends, geo, limit) {
     .map((t) => t?.keyword)
     .join('|')
   return `${geo}:${limit}:${fingerprint}`
+}
+
+// expiresAt만으로는 자연스럽게 청소되지 않으므로(성공한 항목은 절대 delete되지 않음),
+// 매 호출마다 만료된 항목을 훑어 제거해 장수 프로세스(server/apiPlugin.js)에서
+// Map이 무한히 커지지 않게 한다.
+function sweepExpiredCurationCache() {
+  const now = Date.now()
+  for (const [key, entry] of curationCache) {
+    if (entry.expiresAt <= now) curationCache.delete(key)
+  }
 }
 
 async function mapPool(items, concurrency, mapper) {
@@ -52,6 +63,8 @@ async function mapPool(items, concurrency, mapper) {
  */
 export async function curateIssueTrends(trends, { geo = 'KR', limit = RESULT_LIMIT } = {}) {
   if (!Array.isArray(trends) || trends.length === 0) return []
+
+  sweepExpiredCurationCache()
 
   const cacheKey = curationCacheKey(trends, geo, limit)
   const cached = curationCache.get(cacheKey)
@@ -105,7 +118,14 @@ async function curateIssueTrendsUncached(trends, geo, limit) {
   }
 
   if (top.length < limit) {
-    const fallback = takeTopTrendsByIssueWorth(trends, limit, geo)
+    // fallback은 top과 무관하게 다시 rank 1..N을 매기므로, top에 이미 있는
+    // 키워드를 그대로 합치면 dedupeTrendList의 rank 우선 비교(preferTrend)가
+    // 검증된 항목(newsHit/newsHeadline 보유)을 미검증 fallback 항목으로
+    // 덮어쓸 수 있다. top에 없는 키워드만 보충한다.
+    const usedKeys = new Set(top.map((t) => normalizeKey(t.keyword)))
+    const fallback = takeTopTrendsByIssueWorth(trends, limit, geo).filter(
+      (t) => !usedKeys.has(normalizeKey(t.keyword)),
+    )
     top = dedupeTrendList([...top, ...fallback], limit)
   }
 

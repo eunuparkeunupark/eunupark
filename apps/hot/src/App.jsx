@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Logo from './components/Logo'
 import AuthButton from './components/AuthButton'
+import BackButton from './components/BackButton'
 import TrendList from './components/TrendList'
 import TrendCircle from './components/TrendCircle'
 import ViewModeSelector from './components/ViewModeSelector'
@@ -54,13 +55,14 @@ function SearchPage({ region }) {
 
   return (
     <AppShell>
-      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-start px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-10 sm:pt-12">
-        <div className="relative mb-3 flex w-full items-start justify-end gap-3">
-          <AuthButton />
-        </div>
-        <Logo compact />
-        <main className="mt-5 w-full">
-          <TrendDetail selectedKeyword={selectedKeyword} region={region} onBack={handleBack} />
+      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
+        <BackButton onClick={handleBack} />
+        <AuthButton />
+      </div>
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <Logo compact onClick={() => navigate('/')} />
+        <main className="w-full">
+          <TrendDetail selectedKeyword={selectedKeyword} region={region} />
         </main>
       </div>
     </AppShell>
@@ -81,17 +83,19 @@ function HomePage({
   const navigate = useNavigate()
   const [baseTrends, setBaseTrends] = useState([])
   const [baseTrendsKey, setBaseTrendsKey] = useState(null) // `${geo}:${hours}`
-  const [issueTop, setIssueTop] = useState([])
   const [trends, setTrends] = useState([])
   const [status, setStatus] = useState('loading') // 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
   const [isRefiningAudience, setIsRefiningAudience] = useState(false)
   const [viewMode, setViewMode] = useState('lineup') // 'lineup' | 'circle'
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
   const fetchGenerationRef = useRef(0)
+  // 렌더에 직접 쓰이지 않고 getOverallTop 안에서만 읽히므로 state가 아닌 ref로 충분하다.
+  const issueTopRef = useRef([])
 
   const hours = getTimeRangeByCode(timeRange).hours
   const dataKey = `${region}:${hours}`
@@ -100,13 +104,14 @@ function HomePage({
 
   const getOverallTop = useCallback(
     (pool) => {
-      // issueTop is already deduped (dedupeTrendList is idempotent) once set in loadTrends.
+      // issueTopRef.current is already deduped (dedupeTrendList is idempotent) once set in loadTrends.
+      const issueTop = issueTopRef.current
       if (Array.isArray(issueTop) && issueTop.length > 0) {
         return issueTop
       }
       return takeTopTrendsByIssueWorth(pool, DEFAULT_TREND_LIMIT, region)
     },
-    [issueTop, region],
+    [region],
   )
 
   const rememberAudience = useCallback((cacheKey, ranked) => {
@@ -165,7 +170,7 @@ function HomePage({
 
       setBaseTrends(pool)
       setBaseTrendsKey(`${geo}:${currentHours}`)
-      setIssueTop(top)
+      issueTopRef.current = top
       setTrends(top)
       setStatus('success')
     } catch (error) {
@@ -271,31 +276,59 @@ function HomePage({
 
   return (
     <AppShell>
-      <div className="mx-auto flex min-h-svh w-full max-w-3xl flex-col items-center justify-center px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 pb-16 sm:pt-8 sm:pb-20">
-        <div className="relative mb-3 flex w-full items-start justify-between gap-3">
+      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
+        <div className="flex flex-wrap items-center gap-2.5">
           <LanguageSelector placement="inline" />
+          <RegionSelector
+            selectedRegion={region}
+            onChange={(code) => setRegion(normalizeRegionCode(code))}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
           <AuthButton />
         </div>
+      </div>
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
-        <main className="mt-8 w-full sm:mt-10">
+        <main className="w-full transition-[margin] duration-300 ease-out">
           <div className="mb-8 space-y-2.5 sm:mb-10">
-            <div className="flex justify-center">
-              <RegionSelector
-                selectedRegion={region}
-                onChange={(code) => setRegion(normalizeRegionCode(code))}
-              />
-            </div>
-            <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-            <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-            <GenderSelector selectedGender={gender} onChange={setGender} />
-            <p className="pt-1 text-center text-xs leading-relaxed text-neutral-400">
+            <p className="pt-1 text-center text-xs leading-relaxed text-wh-faint">
               {t('filterNoteBase')}
               {needsAudienceRank ? t('filterNoteAudienceOn') : t('filterNoteAudienceOff')}
             </p>
-            <p className="text-center text-sm font-semibold text-neutral-700 sm:text-base">
+            <p className="text-center text-sm font-semibold text-wh-text sm:text-base">
               {t('rankingHint')}
             </p>
-            <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setIsFilterOpen((prev) => !prev)}
+                aria-expanded={isFilterOpen}
+                className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
+                  text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
+              >
+                {t('customFilters')}
+              </button>
+            </div>
+
+            {isFilterOpen && (
+              <div className="flex flex-col items-center gap-4 [animation:wh-expand_0.24s_ease_both]">
+                <div className="flex flex-wrap justify-center gap-4">
+                  <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                  <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+                  <GenderSelector selectedGender={gender} onChange={setGender} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="flex h-[35px] items-center rounded-full bg-wh-surface px-[18px] text-[14.5px] font-medium
+                    text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
+                >
+                  {t('saveFilters')}
+                </button>
+              </div>
+            )}
           </div>
 
           {status === 'loading' && <TrendListSkeleton />}

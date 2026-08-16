@@ -1,37 +1,39 @@
 import { useLocale } from '../i18n/LocaleContext'
 
-const MODES = [
-  { code: 'lineup', labelKey: 'viewLineup' },
-  { code: 'circle', labelKey: 'viewCircle' },
-]
-
+/**
+ * 랭킹 보기 방식 토글. 1️⃣2️⃣3️⃣ = 목록, 🔴🟠🟡 = 버블.
+ */
 function ViewModeSelector({ selectedMode, onChange }) {
   const { t } = useLocale()
+  const isLineup = selectedMode === 'lineup'
+  const isCircle = selectedMode === 'circle'
 
   return (
     <div
-      className="flex flex-wrap items-center justify-center gap-2"
+      className="flex h-[38px] items-center gap-0.5 rounded-full bg-wh-surface px-[3px] shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
       role="group"
       aria-label={t('viewModeAria')}
     >
-      {MODES.map((mode) => {
-        const isSelected = mode.code === selectedMode
-        return (
-          <button
-            key={mode.code}
-            type="button"
-            onClick={() => onChange(mode.code)}
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold transition-colors duration-150
-              ${
-                isSelected
-                  ? 'bg-neutral-900 text-white'
-                  : 'bg-white text-neutral-500 ring-1 ring-neutral-200 hover:text-neutral-900'
-              }`}
-          >
-            {t(mode.labelKey)}
-          </button>
-        )
-      })}
+      <button
+        type="button"
+        onClick={() => onChange('lineup')}
+        title={t('viewLineup')}
+        aria-pressed={isLineup}
+        className={`flex h-8 items-center rounded-full px-2.5 text-sm transition-[background] duration-150
+          ${isLineup ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]' : 'saturate-[0.85]'}`}
+      >
+        1️⃣2️⃣3️⃣
+      </button>
+      <button
+        type="button"
+        onClick={() => onChange('circle')}
+        title={t('viewCircle')}
+        aria-pressed={isCircle}
+        className={`flex h-8 items-center rounded-full px-2.5 text-sm transition-[background] duration-150
+          ${isCircle ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]' : 'saturate-[0.85]'}`}
+      >
+        🔴🟠🟡
+      </button>
     </div>
   )
 }

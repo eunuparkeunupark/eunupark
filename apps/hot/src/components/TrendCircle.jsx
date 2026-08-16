@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocale } from '../i18n/LocaleContext'
 import { dedupeTrendList, normalizeKey } from '../data/issueRank'
 
@@ -10,16 +10,16 @@ import { dedupeTrendList, normalizeKey } from '../data/issueRank'
  */
 
 const BUBBLE_COLORS = [
-  '#F4D03F',
-  '#E74C3C',
-  '#AF7AC5',
-  '#58D68D',
-  '#5DADE2',
-  '#E67E22',
-  '#F1948A',
-  '#48C9B0',
-  '#BB8FCE',
-  '#85C1E9',
+  '#F7DC5E',
+  '#E4655C',
+  '#D9A7BC',
+  '#8B6BC8',
+  '#94CC90',
+  '#D40000',
+  '#A8D0F0',
+  '#F5B375',
+  '#2E86D8',
+  '#2E7D7D',
 ]
 
 /** 순위별 지름(%). 차이가 크게: 1≫10 */
@@ -119,13 +119,6 @@ function layoutBubbles(trends) {
   return placed
 }
 
-function fontClassForSize(d) {
-  if (d >= 26) return 'text-sm sm:text-base'
-  if (d >= 18) return 'text-xs sm:text-sm'
-  if (d >= 13) return 'text-[11px] leading-tight'
-  return 'text-[10px] leading-tight'
-}
-
 /** 버블 하나에 붙일 "왜 핫한지" 미니 미리보기 한 줄. */
 function whySnippet(trend) {
   if (trend?.newsHeadline) return trend.newsHeadline
@@ -140,22 +133,23 @@ function whySnippet(trend) {
   return ''
 }
 
-function TrendBubble({ item, index, onSelect, t, wrapperClassName = '' }) {
-  const { trend, x, y, d, color, key } = item
+function TrendBubble({ item, index, onSelect, t, wrapperClassName = '', onHoverChange }) {
+  const { trend, x, y, d, color } = item
   const snippet = whySnippet(trend)
 
   return (
     <div
       className={`group absolute -translate-x-1/2 -translate-y-1/2 ${wrapperClassName}`}
       style={{ left: `${x}%`, top: `${y}%`, width: `${d}%`, height: `${d}%` }}
+      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
+      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
     >
       <button
         type="button"
         onClick={() => onSelect(trend)}
         title={`${trend.rank}. ${trend.keyword}${trend.traffic ? ` · ${trend.traffic}` : ''}`}
-        className="relative flex h-full w-full flex-col items-center justify-center rounded-full
-          px-2.5 text-center shadow-[0_12px_28px_-10px_rgba(0,0,0,0.22)]
-          transition-transform duration-200 ease-out hover:scale-105
+        className="relative flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full
+          px-2 text-center shadow-wh-bubble transition-transform duration-200 ease-out hover:scale-105
           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
         style={{
           backgroundColor: color,
@@ -163,14 +157,14 @@ function TrendBubble({ item, index, onSelect, t, wrapperClassName = '' }) {
         }}
       >
         <span
-          className={`font-bold tabular-nums text-neutral-900/55 ${
-            d >= 22 ? 'text-sm' : 'text-[10px]'
-          }`}
+          className="font-serif leading-none font-normal text-[#161310] [font-variant-numeric:tabular-nums]"
+          style={{ fontSize: `${d * 0.26}cqw` }}
         >
           {trend.rank}
         </span>
         <span
-          className={`mt-0.5 line-clamp-2 w-full break-keep font-bold tracking-tight text-neutral-900 ${fontClassForSize(d)}`}
+          className="line-clamp-2 w-full leading-tight font-bold break-keep text-[#161310]"
+          style={{ fontSize: `${Math.max(d * 0.1, 3)}cqw` }}
         >
           {trend.keyword}
         </span>
@@ -203,6 +197,7 @@ function TrendBubble({ item, index, onSelect, t, wrapperClassName = '' }) {
 
 function TrendCircle({ trends, onSelect }) {
   const { t } = useLocale()
+  const [isCenterHovered, setIsCenterHovered] = useState(false)
 
   const visible = useMemo(() => layoutBubbles(trends || []), [trends])
   const [center, ...others] = visible
@@ -217,20 +212,27 @@ function TrendCircle({ trends, onSelect }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl animate-[fade-in_0.45s_ease-out]">
-      <div className="relative mx-auto aspect-square w-full max-w-[min(100%,30rem)]">
-        {/* 1위: hover하면 2~10위가 그 주위로 회전한다 (peer) */}
+    <div className="mx-auto w-full max-w-[700px] animate-[fade-in_0.45s_ease-out]">
+      <div
+        className="relative mx-auto aspect-square w-full max-w-[520px]"
+        style={{ containerType: 'inline-size' }}
+      >
+        {/* 1위: hover하면 2~10위가 그 주위로 회전한다 (React state로 추적 — CSS peer는
+            1위 bubble과 orbit wrapper 사이에 새 엘리먼트가 끼면 조용히 깨질 수 있다) */}
         <TrendBubble
           item={center}
           index={0}
           onSelect={onSelect}
           t={t}
-          wrapperClassName="peer z-[6]"
+          wrapperClassName="z-[6]"
+          onHoverChange={setIsCenterHovered}
         />
 
         {/* 2~10위: 1위 hover 시 궤도 회전 */}
         <div
-          className="pointer-events-none absolute inset-0 z-[2] origin-center transition-transform duration-[2200ms] ease-in-out peer-hover:rotate-[360deg]"
+          className={`pointer-events-none absolute inset-0 z-[2] origin-center transition-transform duration-[2200ms] ease-in-out ${
+            isCenterHovered ? 'rotate-[360deg]' : ''
+          }`}
         >
           {others.map((item, index) => (
             <TrendBubble

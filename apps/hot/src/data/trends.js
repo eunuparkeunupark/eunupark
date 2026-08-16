@@ -8,7 +8,7 @@
  * { rank, keyword, traffic, trafficValue, newsContext, newsItems, relatedQueries, active, googleOrder }
  */
 
-import { googleOrderOf, isSpamKeyword } from './issueRank'
+import { googleOrderOf, isSpamKeyword, normalizeKey } from './issueRank'
 
 const TRENDS_API_PATH = '/api/trends'
 const DEFAULT_GEO = 'KR'
@@ -209,12 +209,6 @@ function selectTopTrends(trends, limit = DEFAULT_TREND_LIMIT) {
   return takeTopTrendsByGoogleOrder(trends, limit)
 }
 
-function normalizePoolKey(keyword) {
-  return String(keyword || '')
-    .toLowerCase()
-    .replace(/\s+/g, '')
-}
-
 /**
  * 세그먼트 랭킹용 후보 풀: 급상승 keyword + relatedQueries 승격.
  */
@@ -224,7 +218,7 @@ export function buildAudienceCandidatePool(trends) {
   const byKey = new Map()
 
   const upsert = (entry) => {
-    const key = normalizePoolKey(entry.keyword)
+    const key = normalizeKey(entry.keyword)
     if (!key || isLowQualityKeyword(entry.keyword)) return
     const existing = byKey.get(key)
     if (!existing) {
@@ -266,7 +260,7 @@ export function buildAudienceCandidatePool(trends) {
     for (const relatedKeyword of related) {
       const q = String(relatedKeyword || '').trim()
       if (!q) continue
-      if (normalizePoolKey(q) === normalizePoolKey(keyword)) continue
+      if (normalizeKey(q) === normalizeKey(keyword)) continue
       upsert({
         rank: 0,
         keyword: q,

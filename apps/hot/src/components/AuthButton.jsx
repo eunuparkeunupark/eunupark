@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { useLocale } from '../i18n/LocaleContext'
+import LoginDialog from './LoginDialog'
 
 /**
- * 홈 상단 Google 로그인 / 프로필·로그아웃.
- * Firebase 미설정 시 렌더하지 않음.
+ * 홈 상단 Login pill / 프로필·로그아웃. Firebase 미설정 시 렌더하지 않음.
  */
 function AuthButton() {
   const { user, loading, configured, signIn, signOut } = useAuth()
   const { t } = useLocale()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [dialogOpen, setDialogOpen] = useState(false)
 
   if (!configured) return null
 
@@ -19,6 +20,7 @@ function AuthButton() {
     setError(null)
     try {
       await signIn()
+      setDialogOpen(false)
     } catch (err) {
       if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') {
         return
@@ -43,25 +45,31 @@ function AuthButton() {
 
   if (loading) {
     return (
-      <div className="flex justify-end">
-        <span className="text-xs text-neutral-400">…</span>
+      <div className="flex h-[38px] items-center justify-end">
+        <span className="text-xs text-wh-faint">…</span>
       </div>
     )
   }
 
   if (!user) {
     return (
-      <div className="flex flex-col items-end gap-1">
+      <>
         <button
           type="button"
-          disabled={busy}
-          onClick={handleSignIn}
-          className="text-sm font-medium text-neutral-700 underline-offset-2 hover:underline disabled:opacity-50"
+          onClick={() => setDialogOpen(true)}
+          className="flex h-[38px] items-center rounded-full bg-wh-surface px-[22px] text-[15px] font-medium
+            text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
         >
-          {busy ? t('signingIn') : t('signInGoogle')}
+          {t('signInGoogle')}
         </button>
-        {error && <p className="max-w-[16rem] text-right text-xs text-red-600">{error}</p>}
-      </div>
+        <LoginDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          onSignIn={handleSignIn}
+          busy={busy}
+          error={error}
+        />
+      </>
     )
   }
 
@@ -70,25 +78,25 @@ function AuthButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
+      <div className="flex h-[38px] items-center gap-2 rounded-full bg-wh-surface pr-3 pl-1.5 shadow-wh-pill">
         {photo ? (
           <img src={photo} alt="" className="h-7 w-7 rounded-full object-cover" referrerPolicy="no-referrer" />
         ) : (
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-neutral-200 text-xs font-semibold text-neutral-600">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-wh-segment text-xs font-semibold text-wh-text">
             {name.slice(0, 1)}
           </span>
         )}
-        <span className="max-w-[8rem] truncate text-sm text-neutral-700 sm:max-w-[12rem]">{name}</span>
+        <span className="max-w-[8rem] truncate text-sm text-wh-text sm:max-w-[12rem]">{name}</span>
         <button
           type="button"
           disabled={busy}
           onClick={handleSignOut}
-          className="text-xs font-medium text-neutral-500 underline-offset-2 hover:underline disabled:opacity-50"
+          className="text-xs font-medium text-wh-muted transition-colors hover:text-wh-text disabled:opacity-50"
         >
           {t('signOut')}
         </button>
       </div>
-      {error && <p className="max-w-[16rem] text-right text-xs text-red-600">{error}</p>}
+      {error && <p className="max-w-[16rem] text-right text-xs text-wh-red">{error}</p>}
     </div>
   )
 }

@@ -1,19 +1,23 @@
 /**
- * WHYHOT? 메인 워드마크 — public/Logo.png
- * `compact`: 상세 페이지용 (홈 대비 약 0.5배)
+ * WHYHOT? 워드마크. compact=상세 페이지용 (42px), 기본=홈 (90px).
  */
-function Logo({ compact = false }) {
+function Logo({ compact = false, onClick }) {
   return (
-    <h1 className="m-0 flex w-full justify-center px-2">
-      <img
-        src="/Logo.png"
-        alt="WHYHOT?"
-        className={
-          compact
-            ? 'h-auto w-[min(60vw,12rem)] object-contain sm:w-[min(50vw,14rem)]'
-            : 'h-auto w-[min(88vw,24rem)] object-contain sm:w-[min(85vw,28rem)]'
-        }
-      />
+    <h1
+      className={`m-0 flex w-full items-baseline justify-center px-2 ${
+        compact ? 'py-3.5' : 'py-6'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={!onClick}
+        className={`font-serif font-bold tracking-[-0.03em] text-wh-text drop-shadow-[0_4px_13px_rgba(28,22,16,0.15)] ${
+          compact ? 'text-[42px]' : 'text-[90px]'
+        } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
+      >
+        WhyHot<span className="font-bold text-wh-red">?</span>
+      </button>
     </h1>
   )
 }
