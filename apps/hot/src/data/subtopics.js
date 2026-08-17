@@ -5,7 +5,7 @@
  * 핵심: "평소에도 검색되는 이유"가 아니라 "지금 급상승한 사건/계기"를 설명한다.
  */
 
-import { getLanguageByCode } from './languages'
+import { getLanguageByCode } from './languages.js'
 
 // YouTube 검색 결과에서 Shorts만 보는 필터
 const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
