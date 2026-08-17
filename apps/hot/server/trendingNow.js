@@ -3,6 +3,8 @@
  * KR/US + hours(24/168)만 지원한다.
  */
 
+import { fetchWithTimeout } from './mediaFetch.js'
+
 const BATCHEXECUTE_BASE =
   'https://trends.google.com/_/TrendsUi/data/batchexecute?rpcids=i0OFE&source-path=%2Ftrending'
 
@@ -141,17 +143,21 @@ async function fetchTrendingNowOnce(resolvedGeo, resolvedHours) {
   const argsJson = JSON.stringify([null, null, resolvedGeo, 0, null, resolvedHours])
   const fReq = JSON.stringify([[['i0OFE', argsJson, null, 'generic']]])
 
-  const response = await fetch(batchexecuteUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-      'User-Agent': USER_AGENT,
-      Origin: 'https://trends.google.com',
-      Referer: `https://trends.google.com/trending?geo=${encodeURIComponent(resolvedGeo)}&hl=${encodeURIComponent(hl)}&hours=${resolvedHours}`,
-      Accept: '*/*',
+  const response = await fetchWithTimeout(
+    batchexecuteUrl,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'User-Agent': USER_AGENT,
+        Origin: 'https://trends.google.com',
+        Referer: `https://trends.google.com/trending?geo=${encodeURIComponent(resolvedGeo)}&hl=${encodeURIComponent(hl)}&hours=${resolvedHours}`,
+        Accept: '*/*',
+      },
+      body: `f.req=${encodeURIComponent(fReq)}`,
     },
-    body: `f.req=${encodeURIComponent(fReq)}`,
-  })
+    6000,
+  )
 
   if (!response.ok) {
     throw new Error(`Trending Now 요청 실패 (status: ${response.status})`)

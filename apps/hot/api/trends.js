@@ -6,6 +6,10 @@
 import { fetchTrendingNow, normalizeGeo, normalizeHours } from '../server/trendingNow.js'
 import { curateIssueTrends } from '../server/issueCurate.js'
 
+// Google batchexecute 요청(6s 타임아웃) + 실패 시 1회 재시도 + curate 단계까지 합치면
+// 기본 함수 한도(10초)를 넘기기 쉽다. 넉넉히 늘려둔다.
+export const maxDuration = 20
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })
