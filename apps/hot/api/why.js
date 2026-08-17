@@ -5,6 +5,11 @@
 
 import { getOrGenerateWhyAnalysis } from '../server/whyAnalysis.js'
 
+// 뉴스+영상 수집(외부 스크래핑) + OpenAI 호출을 순서대로/병렬로 묶다 보니
+// 기본 실행시간 한도(보통 10초)를 넘기기 쉽다. 개별 fetch에는 각자 타임아웃을
+// 걸어뒀지만, 안전 마진으로 함수 자체 한도도 넉넉히 늘려둔다.
+export const maxDuration = 30
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' })

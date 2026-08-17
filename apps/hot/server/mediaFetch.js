@@ -7,6 +7,20 @@ const USER_AGENT =
 
 const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
 
+/**
+ * 타임아웃 없는 외부 fetch는 느려지면 요청 전체를 물고 늘어진다
+ * (Vercel 함수 타임아웃까지 끌고 가서 우리 JSON 에러 대신 플랫폼 500이 뜬다).
+ */
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const STOP_TOKENS = new Set(
   [
     '영상',
@@ -119,7 +133,7 @@ async function fetchYoutubeSearchIds(query, { shorts = false, limit = 4, region 
   const params = new URLSearchParams({ search_query: query })
   if (shorts) params.set('sp', YOUTUBE_SHORTS_SP)
 
-  const response = await fetch(`https://www.youtube.com/results?${params.toString()}`, {
+  const response = await fetchWithTimeout(`https://www.youtube.com/results?${params.toString()}`, {
     headers: {
       'User-Agent': USER_AGENT,
       'Accept-Language': acceptLanguageForRegion(region),
@@ -214,7 +228,7 @@ function sanitizeNewsPictures(newsItems) {
 async function fetchGoogleNews(query, region = 'KR', limit = 6) {
   const { hl, gl, ceid } = newsLocaleForRegion(region)
   const params = new URLSearchParams({ q: query, hl, gl, ceid })
-  const response = await fetch(`https://news.google.com/rss/search?${params.toString()}`, {
+  const response = await fetchWithTimeout(`https://news.google.com/rss/search?${params.toString()}`, {
     headers: {
       'User-Agent': USER_AGENT,
       Accept: 'application/rss+xml, application/xml, text/xml, */*',
@@ -320,22 +334,28 @@ export async function fetchVideosForQueries({
   }
 
   const tokens = extractRelevanceTokens(...relevanceTerms, ...cleanedQueries)
+
+  // 쿼리별 ID 조회는 서로 독립적이라 병렬로 처리한다 — 직렬로 돌리면
+  // 쿼리 수(최대 4개)만큼 왕복시간이 그대로 누적돼 타임아웃을 유발하기 쉽다.
+  const perQueryResults = await Promise.all(
+    cleanedQueries.map(async (q) => {
+      const [videoIds, shortsIds] = await Promise.all([
+        fetchYoutubeSearchIds(q, { shorts: false, limit: 5, region }).catch(() => []),
+        fetchYoutubeSearchIds(q, { shorts: true, limit: 3, region }).catch(() => []),
+      ])
+      const shortsSet = new Set(shortsIds)
+      return [
+        ...videoIds.filter((id) => !shortsSet.has(id)).map((id) => ({ id, shorts: false })),
+        ...shortsIds.map((id) => ({ id, shorts: true })),
+      ]
+    }),
+  )
+
   const seenIds = new Set()
   const videos = []
 
-  for (const q of cleanedQueries) {
+  for (const ordered of perQueryResults) {
     if (videos.length >= limit) break
-
-    const [videoIds, shortsIds] = await Promise.all([
-      fetchYoutubeSearchIds(q, { shorts: false, limit: 5, region }).catch(() => []),
-      fetchYoutubeSearchIds(q, { shorts: true, limit: 3, region }).catch(() => []),
-    ])
-
-    const shortsSet = new Set(shortsIds)
-    const ordered = [
-      ...videoIds.filter((id) => !shortsSet.has(id)).map((id) => ({ id, shorts: false })),
-      ...shortsIds.map((id) => ({ id, shorts: true })),
-    ]
 
     for (const item of ordered) {
       if (videos.length >= limit) break
