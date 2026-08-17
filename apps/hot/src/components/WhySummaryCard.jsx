@@ -16,7 +16,7 @@ function WhySummaryCard({ analysis, newsItems = [], bare = false }) {
       }
     >
       <p
-        className="m-0 max-w-[34ch] text-[20.5px] leading-[1.62] font-semibold tracking-[-0.018em] text-wh-text"
+        className="m-0 text-[20.5px] leading-[1.62] font-semibold tracking-[-0.018em] text-wh-text"
         style={{ textWrap: 'pretty' }}
       >
         {summary}

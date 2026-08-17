@@ -105,13 +105,6 @@ export function extractRelevanceTokens(...texts) {
   return [...tokens]
 }
 
-function titleMatchesRelevance(title, tokens) {
-  if (!tokens || tokens.length === 0) return true
-  const hay = String(title || '').toLowerCase()
-  if (!hay) return false
-  return tokens.some((token) => hay.includes(token))
-}
-
 async function enrichYoutubeVideo(videoId, { shorts = false } = {}) {
   const watchUrl = shorts
     ? `https://www.youtube.com/shorts/${videoId}`
@@ -316,8 +309,10 @@ export async function fetchNewsForQuery({ query, region = 'KR' } = {}) {
 }
 
 /**
- * 여러 검색어로 YouTube 영상을 모은 뒤 제목 관련성 필터를 적용한다.
- * 무관한 영상으로 빈자리를 채우지 않는다.
+ * 여러 검색어로 YouTube 영상을 모은다. 관련성은 각 검색어 자체(YouTube 검색)가
+ * 이미 보장하므로 별도 제목 필터는 두지 않는다 — enrichYoutubeVideo가 RTT를
+ * 아끼려 실제 제목 대신 "YouTube"/"YouTube Shorts" placeholder만 채우는데,
+ * 예전엔 그 placeholder를 대상으로 관련성을 판정해서 매번 전부 걸러졌었다.
  */
 export async function fetchVideosForQueries({
   queries = [],
@@ -332,8 +327,6 @@ export async function fetchVideosForQueries({
   if (cleanedQueries.length === 0) {
     return { query: '', region, videos: [], news: [], materials: [] }
   }
-
-  const tokens = extractRelevanceTokens(...relevanceTerms, ...cleanedQueries)
 
   // 쿼리별 ID 조회는 서로 독립적이라 병렬로 처리한다 — 직렬로 돌리면
   // 쿼리 수(최대 4개)만큼 왕복시간이 그대로 누적돼 타임아웃을 유발하기 쉽다.
@@ -363,7 +356,6 @@ export async function fetchVideosForQueries({
       seenIds.add(item.id)
 
       const enriched = await enrichYoutubeVideo(item.id, { shorts: item.shorts })
-      if (!titleMatchesRelevance(enriched.title, tokens)) continue
       videos.push(enriched)
     }
   }
