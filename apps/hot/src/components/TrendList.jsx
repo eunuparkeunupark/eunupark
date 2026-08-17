@@ -19,7 +19,7 @@ function TrendList({ trends, onSelect }) {
 
   return (
     <ul
-      className="m-0 mx-auto grid w-full max-w-[772px] list-none grid-cols-1 gap-3 p-0
+      className="m-0 mx-auto grid w-full max-w-[772px] list-none grid-cols-1 gap-1.5 p-0
         sm:[grid-auto-flow:column] sm:[grid-template-columns:repeat(2,minmax(0,330px))]
         sm:[grid-template-rows:repeat(5,auto)] sm:justify-center sm:gap-x-[clamp(20px,6vw,84px)] sm:gap-y-[18px]"
     >

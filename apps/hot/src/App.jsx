@@ -288,11 +288,11 @@ function HomePage({
           <AuthButton />
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
         <main className="w-full transition-[margin] duration-300 ease-out">
-          <div className="mt-8 mb-8 space-y-2.5 sm:mt-10 sm:mb-10">
-            <div className="flex flex-wrap justify-center gap-4">
+          <div className="mt-3 mb-3 space-y-1.5 sm:mt-10 sm:mb-10 sm:space-y-2.5">
+            <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
               <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
               <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
               <GenderSelector selectedGender={gender} onChange={setGender} />

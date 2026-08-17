@@ -11,7 +11,7 @@ const YOUTUBE_SHORTS_SP = 'EgIYAQ%3D%3D'
  * 타임아웃 없는 외부 fetch는 느려지면 요청 전체를 물고 늘어진다
  * (Vercel 함수 타임아웃까지 끌고 가서 우리 JSON 에러 대신 플랫폼 500이 뜬다).
  */
-async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+export async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
