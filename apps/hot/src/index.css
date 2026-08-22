@@ -93,6 +93,62 @@
       transform: perspective(600px) rotateX(0deg) translateY(0);
     }
   }
+
+  /* AI 분석 대기 중: 돋보기가 기사 줄 사이를 통통 튀어다니며 "뒤지는" 느낌을 준다.
+     각 정지 지점에서 살짝 팝(scale) 되어 심심하지 않게 시선을 붙잡는다. */
+  @keyframes wh-glass-hop {
+    0%,
+    100% {
+      top: 2%;
+      left: 4%;
+      transform: scale(0.85) rotate(-10deg);
+      opacity: 0.75;
+    }
+    10% {
+      transform: scale(1.15) rotate(-10deg);
+      opacity: 1;
+    }
+    27% {
+      top: 24%;
+      left: 58%;
+      transform: scale(1) rotate(8deg);
+      opacity: 1;
+    }
+    35% {
+      transform: scale(1.18) rotate(8deg);
+      opacity: 1;
+    }
+    52% {
+      top: 48%;
+      left: 14%;
+      transform: scale(0.95) rotate(-6deg);
+      opacity: 1;
+    }
+    60% {
+      transform: scale(1.15) rotate(-6deg);
+      opacity: 1;
+    }
+    77% {
+      top: 70%;
+      left: 60%;
+      transform: scale(1) rotate(10deg);
+      opacity: 1;
+    }
+    85% {
+      transform: scale(1.15) rotate(10deg);
+      opacity: 1;
+    }
+  }
+
+  @keyframes wh-line-shimmer {
+    0%,
+    100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
 }
 
 /* Tailwind utilities(font-serif 등)는 @layer utilities에 있어 레이어 순서상
