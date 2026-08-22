@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLocale } from '../i18n/LocaleContext'
 import { dedupeTrendList, normalizeKey } from '../data/issueRank'
+import { whySnippet } from '../data/trendPreview'
 
 /**
  * 원형 배치:
@@ -117,20 +118,6 @@ function layoutBubbles(trends) {
   })
 
   return placed
-}
-
-/** 버블 하나에 붙일 "왜 핫한지" 미니 미리보기 한 줄. */
-function whySnippet(trend) {
-  if (trend?.newsHeadline) return trend.newsHeadline
-  const firstNewsTitle = Array.isArray(trend?.newsItems)
-    ? trend.newsItems.find((item) => item?.title)?.title
-    : null
-  if (firstNewsTitle) return firstNewsTitle
-  if (trend?.newsContext) return trend.newsContext
-  if (Array.isArray(trend?.relatedQueries) && trend.relatedQueries.length > 0) {
-    return trend.relatedQueries.slice(0, 3).join(' · ')
-  }
-  return ''
 }
 
 function TrendBubble({ item, index, onSelect, t, wrapperClassName = '', onHoverChange }) {
