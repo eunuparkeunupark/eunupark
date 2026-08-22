@@ -151,22 +151,27 @@ function TrendDetail({ selectedKeyword, region }) {
       </div>
 
       <section className="flex min-h-[440px] w-full flex-col rounded-[32px] bg-wh-surface px-6 pt-8 pb-7 shadow-wh-card sm:px-10 sm:pt-[38px]">
-        {activeTab === 'why' && (
-          <>
-            {isLoading && <AiAnalyzingLoader />}
-            {status === 'success' && result && (
-              <WhySummaryCard analysis={result} newsItems={summaryNewsItems} bare />
-            )}
-          </>
-        )}
-        {activeTab === 'photo' &&
-          (isLoading ? <TabLoader /> : <PhotoGrid items={displayMaterials} label={t('tabPhoto')} />)}
-        {activeTab === 'video' &&
-          (isLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
-        {activeTab === 'news' &&
-          (isLoading ? <TabLoader /> : <MaterialsList items={newsItemsForTab} label={t('tabNews')} />)}
-        {activeTab === 'link' &&
-          (isLoading ? <TabLoader /> : <MaterialsList items={displayMaterials} label={t('tabLink')} />)}
+        <div
+          key={`${activeTab}:${status}`}
+          className="flex flex-1 flex-col [animation:wh-page-in_0.32s_ease-out_both]"
+        >
+          {activeTab === 'why' && (
+            <>
+              {isLoading && <AiAnalyzingLoader />}
+              {status === 'success' && result && (
+                <WhySummaryCard analysis={result} newsItems={summaryNewsItems} bare />
+              )}
+            </>
+          )}
+          {activeTab === 'photo' &&
+            (isLoading ? <TabLoader /> : <PhotoGrid items={displayMaterials} label={t('tabPhoto')} />)}
+          {activeTab === 'video' &&
+            (isLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
+          {activeTab === 'news' &&
+            (isLoading ? <TabLoader /> : <MaterialsList items={newsItemsForTab} label={t('tabNews')} />)}
+          {activeTab === 'link' &&
+            (isLoading ? <TabLoader /> : <MaterialsList items={displayMaterials} label={t('tabLink')} />)}
+        </div>
       </section>
 
       <ReactionBar keyword={title} region={region} />
