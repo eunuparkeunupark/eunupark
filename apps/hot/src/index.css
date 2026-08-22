@@ -80,6 +80,19 @@
       transform: scaleY(1.05) translateY(-1px);
     }
   }
+
+  /* 책장 넘기듯: 새 콘텐츠가 살짝 기울어진 채 내려와 자리잡는다.
+     로딩→완료 전환 사이의 "끊김"을 감춰서 기다림 없이 이어지는 느낌을 준다. */
+  @keyframes wh-page-in {
+    from {
+      opacity: 0;
+      transform: perspective(600px) rotateX(8deg) translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: perspective(600px) rotateX(0deg) translateY(0);
+    }
+  }
 }
 
 /* Tailwind utilities(font-serif 등)는 @layer utilities에 있어 레이어 순서상

@@ -328,11 +328,16 @@ function HomePage({
                   </button>
                 </div>
               )}
-              {viewMode === 'circle' ? (
-                <TrendCircle trends={trends} onSelect={handleSelect} />
-              ) : (
-                <TrendList trends={trends} onSelect={handleSelect} />
-              )}
+              <div
+                key={`${viewMode}:${ageBand}:${gender}:${isRefiningAudience}`}
+                className="[animation:wh-page-in_0.32s_ease-out_both]"
+              >
+                {viewMode === 'circle' ? (
+                  <TrendCircle trends={trends} onSelect={handleSelect} />
+                ) : (
+                  <TrendList trends={trends} onSelect={handleSelect} />
+                )}
+              </div>
             </>
           )}
         </main>
