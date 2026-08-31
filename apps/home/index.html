@@ -8,29 +8,67 @@
 </head>
 <body>
 
-  <section class="section intro">
-    <h1 class="name">Eunu Park</h1>
-    <div class="intro-content">
-      <div class="intro-text">
-        <p class="lead">Born in London, UK, grew up in Korea, now heading to United States.</p>
-        <p>Growing up as a boy who loves computer gave me an early instinct for connecting different worlds — and it was through constant experimentation with AI tools and social platforms that I found the world I wanted to connect: artificial intelligence and data. What started as curiosity about how information spreads and how machines interpret it gradually turned into a drive to build something of my own.</p>
-        <p>That drive led me to develop and launch real products rather than just study the theory behind them — from an AI-curated trending platform to a cookieless ad-targeting system — each one teaching me how data, when paired with the right AI architecture, can turn raw signals into real value. These experiences convinced me that Informatics is where I belong: a field built precisely at the intersection of computing and human behavior.</p>
-        <p>Now, as I head into my Informatics studies in the United States, my goal is to take this fusion of AI and data further — building a data-AI factory service that transforms scattered information into actionable intelligence, and eventually expanding that vision into supply chain management and a wide range of other platforms where data-driven decision-making can create lasting impact.</p>
-      </div>
-      <div class="intro-photo">
-        <img src="Photo.png" alt="Eunu Park" />
-      </div>
-    </div>
-    <div class="scroll-hint">scroll</div>
-  </section>
+  <div class="hero-band"></div>
+  <h1 class="hero-logo">Eunu Park</h1>
+  <div class="scroll-hint">scroll</div>
 
-  <section class="section services">
-    <h1 class="name">Eunu Park</h1>
-    <p class="services-label">Services</p>
-    <a class="whyhot-logo" href="https://whyhot.net" target="_blank" rel="noopener">
-      WhyHot<span class="red">?</span>
-    </a>
-  </section>
+  <div class="hero-spacer"></div>
 
+  <main>
+    <section class="section intro">
+      <div class="intro-content">
+        <div class="intro-text">
+          <p class="lead">Born in London, UK, grew up in Korea, now heading to United States.</p>
+          <p>Growing up as a boy who loves computer gave me an early instinct for connecting different worlds — and it was through constant experimentation with AI tools and social platforms that I found the world I wanted to connect: artificial intelligence and data. What started as curiosity about how information spreads and how machines interpret it gradually turned into a drive to build something of my own.</p>
+          <p>That drive led me to develop and launch real products rather than just study the theory behind them — from an AI-curated trending platform to a cookieless ad-targeting system — each one teaching me how data, when paired with the right AI architecture, can turn raw signals into real value. These experiences convinced me that Informatics is where I belong: a field built precisely at the intersection of computing and human behavior.</p>
+          <p>Now, as I head into my Informatics studies in the United States, my goal is to take this fusion of AI and data further — building a data-AI factory service that transforms scattered information into actionable intelligence, and eventually expanding that vision into supply chain management and a wide range of other platforms where data-driven decision-making can create lasting impact.</p>
+        </div>
+        <div class="intro-photo">
+          <img src="Photo.png" alt="Eunu Park" />
+        </div>
+      </div>
+    </section>
+
+    <section class="section services">
+      <p class="services-label">Services</p>
+      <a class="whyhot-logo" href="https://whyhot.net" target="_blank" rel="noopener">
+        WhyHot<span class="red">?</span>
+      </a>
+    </section>
+  </main>
+
+<script>
+  const heroLogo = document.querySelector('.hero-logo');
+
+  function bigFontSize() {
+    return Math.min(110, Math.max(48, window.innerWidth * 0.15));
+  }
+
+  function updateHero() {
+    const range = window.innerHeight * 0.85;
+    const progress = Math.min(Math.max(window.scrollY / range, 0), 1);
+
+    const size = bigFontSize() - (bigFontSize() - 34) * progress;
+    const topStart = window.innerHeight * 0.5;
+    const topEnd = 38;
+    const top = topStart + (topEnd - topStart) * progress;
+
+    heroLogo.style.fontSize = size + 'px';
+    heroLogo.style.top = top + 'px';
+
+    document.querySelector('.scroll-hint').style.opacity = String(Math.max(0, 1 - progress * 4));
+  }
+
+  window.addEventListener('scroll', () => requestAnimationFrame(updateHero), { passive: true });
+  window.addEventListener('resize', updateHero);
+  updateHero();
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) entry.target.classList.add('visible');
+    });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.section').forEach((s) => observer.observe(s));
+</script>
 </body>
 </html>

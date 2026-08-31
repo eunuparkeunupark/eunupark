@@ -1,24 +1,18 @@
 @font-face {
   font-family: 'Hedvig Letters Serif';
   src: url('Hedvig_Letters_Serif/HedvigLettersSerif-Regular-VariableFont_opsz.ttf') format('truetype');
-  font-weight: 400 600;
+  font-weight: 400;
   font-style: normal;
 }
 
 :root {
   --text: #14110e;
-  --blue: #1f3c78;
   --red: #e4232a;
   --bg: #ffffff;
 }
 
 * {
   box-sizing: border-box;
-}
-
-html {
-  scroll-behavior: smooth;
-  scroll-snap-type: y mandatory;
 }
 
 body {
@@ -28,24 +22,86 @@ body {
   background: var(--bg);
 }
 
+/* --- Hero logo: huge on load, shrinks + pins to top as you scroll --- */
+
+/* Plain white band so content scrolls cleanly under the pinned name.
+   Same colour as the page, so it reads as empty space — no rule, no shadow. */
+.hero-band {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 96px;
+  background: var(--bg);
+  z-index: 99;
+  pointer-events: none;
+}
+
+.hero-logo {
+  position: fixed;
+  left: 50%;
+  top: 50vh;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-weight: 700;
+  -webkit-text-stroke: 0.5px currentColor;
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.12em;
+  white-space: nowrap;
+  z-index: 100;
+  text-shadow: 0 10px 30px rgba(20, 17, 14, 0.28);
+  will-change: font-size, top;
+}
+
+.scroll-hint {
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  color: #999;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  z-index: 100;
+  transition: opacity 0.2s linear;
+}
+
+.hero-spacer {
+  height: 100vh;
+}
+
+/* --- Content sections --- */
+
+main {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+}
+
 .section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px;
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Each section fills a full screen so the previous one has fully scrolled
+   away by the time the next is centered. */
+.intro,
+.services {
   min-height: 100vh;
-  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 48px 24px;
+  justify-content: center;
 }
 
-.name {
-  font-size: 32px;
-  font-weight: 600;
-  text-decoration: underline;
-  margin: 0 0 40px;
-  text-align: center;
+.section.visible {
+  opacity: 1;
+  transform: translateY(0);
 }
-
-/* --- Intro section --- */
 
 .intro-content {
   display: flex;
@@ -53,15 +109,12 @@ body {
   justify-content: center;
   gap: 48px;
   flex-wrap: wrap;
-  max-width: 1100px;
-  width: 100%;
-  flex: 1;
 }
 
 .intro-text {
   flex: 1 1 480px;
   max-width: 560px;
-  color: var(--blue);
+  color: var(--text);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -69,6 +122,8 @@ body {
 .intro-text .lead {
   color: var(--text);
   font-weight: 700;
+  -webkit-text-stroke: 0.3px currentColor;
+  text-shadow: 0 3px 10px rgba(20, 17, 14, 0.25);
 }
 
 .intro-photo {
@@ -80,34 +135,33 @@ body {
   width: 100%;
   height: auto;
   display: block;
-}
-
-.scroll-hint {
-  margin-top: 24px;
-  font-size: 13px;
-  color: #999;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  border-radius: 4px;
+  box-shadow: 0 24px 48px rgba(20, 17, 14, 0.28);
 }
 
 /* --- Services section --- */
 
 .services {
-  justify-content: center;
+  text-align: center;
 }
 
 .services-label {
-  color: var(--blue);
-  font-size: 18px;
+  color: var(--text);
+  font-size: 22px;
   margin: 0 0 40px;
+  text-shadow: 0 2px 6px rgba(20, 17, 14, 0.2);
 }
 
 .whyhot-logo {
-  font-size: 64px;
+  display: inline-block;
+  font-size: 72px;
   font-weight: 700;
+  -webkit-text-stroke: 0.5px currentColor;
   color: var(--text);
   text-decoration: none;
   letter-spacing: -0.02em;
+  text-shadow: 0 10px 26px rgba(20, 17, 14, 0.22);
+  transition: transform 0.25s ease, text-shadow 0.25s ease;
 }
 
 .whyhot-logo .red {
@@ -115,7 +169,8 @@ body {
 }
 
 .whyhot-logo:hover {
-  opacity: 0.85;
+  transform: translateY(-4px) scale(1.03);
+  text-shadow: 0 16px 32px rgba(20, 17, 14, 0.3);
 }
 
 @media (max-width: 640px) {
