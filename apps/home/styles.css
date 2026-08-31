@@ -1,0 +1,128 @@
+@font-face {
+  font-family: 'Hedvig Letters Serif';
+  src: url('Hedvig_Letters_Serif/HedvigLettersSerif-Regular-VariableFont_opsz.ttf') format('truetype');
+  font-weight: 400 600;
+  font-style: normal;
+}
+
+:root {
+  --text: #14110e;
+  --blue: #1f3c78;
+  --red: #e4232a;
+  --bg: #ffffff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-snap-type: y mandatory;
+}
+
+body {
+  margin: 0;
+  font-family: 'Hedvig Letters Serif', ui-serif, Georgia, 'Times New Roman', serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.section {
+  min-height: 100vh;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px;
+}
+
+.name {
+  font-size: 32px;
+  font-weight: 600;
+  text-decoration: underline;
+  margin: 0 0 40px;
+  text-align: center;
+}
+
+/* --- Intro section --- */
+
+.intro-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  flex-wrap: wrap;
+  max-width: 1100px;
+  width: 100%;
+  flex: 1;
+}
+
+.intro-text {
+  flex: 1 1 480px;
+  max-width: 560px;
+  color: var(--blue);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.intro-text .lead {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.intro-photo {
+  flex: 0 0 auto;
+  max-width: 320px;
+}
+
+.intro-photo img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.scroll-hint {
+  margin-top: 24px;
+  font-size: 13px;
+  color: #999;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* --- Services section --- */
+
+.services {
+  justify-content: center;
+}
+
+.services-label {
+  color: var(--blue);
+  font-size: 18px;
+  margin: 0 0 40px;
+}
+
+.whyhot-logo {
+  font-size: 64px;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.whyhot-logo .red {
+  color: var(--red);
+}
+
+.whyhot-logo:hover {
+  opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  .intro-content {
+    flex-direction: column-reverse;
+  }
+  .whyhot-logo {
+    font-size: 48px;
+  }
+}
