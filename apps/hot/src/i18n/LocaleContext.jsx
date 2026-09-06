@@ -60,6 +60,7 @@ export function LocaleProvider({ children }) {
       t,
       ageBandLabel: (code) => dict.ageBands?.[code] ?? code,
       genderLabel: (code) => dict.genders?.[code] ?? code,
+      themeLabel: (code) => dict.themes?.[code] ?? code,
       timeRangeLabel: (code) => dict.timeRanges?.[String(code)] ?? code,
       regionLabel: (code) => dict.regions?.[code] ?? code,
     }),

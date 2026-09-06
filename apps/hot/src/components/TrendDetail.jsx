@@ -164,7 +164,7 @@ function TrendDetail({ selectedKeyword, region }) {
             </>
           )}
           {activeTab === 'photo' &&
-            (isLoading ? <TabLoader /> : <PhotoGrid items={displayMaterials} label={t('tabPhoto')} />)}
+            (isLoading ? <TabLoader /> : <PhotoGrid items={newsItemsForTab} label={t('tabPhoto')} />)}
           {activeTab === 'video' &&
             (isLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
           {activeTab === 'news' &&

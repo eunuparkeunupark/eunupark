@@ -270,6 +270,30 @@ export function googleOrderOf(trend, fallback = 999) {
 }
 
 /**
+ * 실제 스파이크 발생 시각(startedAt) 기반 신선도 가산점.
+ * 같은 트래픽/증가율이라도 "방금 터진" 이슈가 "이미 다 식은" 스파이크보다
+ * 지금 이야기할 만하다 — 시간을 완전히 무시하던 기존 점수식의 공백을 메운다.
+ */
+export function freshnessBonus(trend, now = Date.now()) {
+  const startedAt = Number(trend?.startedAt)
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return 0
+
+  const ageMinutes = (now - startedAt) / 60000
+  if (!Number.isFinite(ageMinutes) || ageMinutes < 0) return 0
+
+  let bonus = 0
+  if (ageMinutes <= 60) bonus = 30
+  else if (ageMinutes <= 180) bonus = 20
+  else if (ageMinutes <= 360) bonus = 10
+  else if (ageMinutes <= 720) bonus = 4
+
+  // 이미 활성 상태가 끝난(더 이상 급상승 중이 아닌) 스파이크는 신선도를 깎는다.
+  if (trend?.active === false) bonus -= 20
+
+  return bonus
+}
+
+/**
  * 결정적 이슈 점수 (뉴스 검증 전).
  * 높을수록 “이야기할 만한” 급상승어.
  */
@@ -289,6 +313,8 @@ export function scoreIssueWorth(trend, geo = 'KR') {
 
   // Google relevance residual (낮을수록 가산)
   score += Math.max(0, 20 - Math.min(20, order / 5))
+
+  score += freshnessBonus(trend)
 
   if (isGenericSpike(trend, geo)) score -= 55
   else if (isInGenericList(keyword, geo)) score -= 28

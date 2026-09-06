@@ -12,6 +12,7 @@ import TrendDetail from './components/TrendDetail'
 import RegionSelector from './components/RegionSelector'
 import AgeBandSelector from './components/AgeBandSelector'
 import GenderSelector from './components/GenderSelector'
+import ThemeSelector from './components/ThemeSelector'
 import TimeRangeSelector from './components/TimeRangeSelector'
 import AppShell from './components/AppShell'
 import LanguageSelector from './components/LanguageSelector'
@@ -24,6 +25,7 @@ import {
 } from './data/trends'
 import { dedupeTrendList, takeTopTrendsByIssueWorth } from './data/issueRank'
 import { rankTrendsByAudience } from './data/ageRank'
+import { fetchThemeTrends } from './data/themeTrends'
 import {
   clearAudienceCache,
   readAudienceCache,
@@ -78,6 +80,8 @@ function HomePage({
   setAgeBand,
   gender,
   setGender,
+  theme,
+  setTheme,
 }) {
   const { t } = useLocale()
   const navigate = useNavigate()
@@ -100,6 +104,60 @@ function HomePage({
   const dataKey = `${region}:${hours}`
   const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
   const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
+
+  // 테마는 메인 실검 풀을 필터링하는 게 아니라 그 장르의 뉴스에서 직접 TOP 10을
+  // 새로 가져온다 — 그래야 실검에 안 걸리는 장르(사건사고 등)도 항상 10개가 나온다.
+  const [themeTrends, setThemeTrends] = useState([])
+  const [themeStatus, setThemeStatus] = useState('idle') // 'idle' | 'loading' | 'success' | 'error'
+  const [themeError, setThemeError] = useState(null)
+  const themeRequestIdRef = useRef(0)
+  const themeCacheRef = useRef(new Map())
+
+  const loadThemeTrends = useCallback(
+    (currentTheme, currentRegion) => {
+      const cacheKey = `${currentRegion}:${currentTheme}`
+      const cached = themeCacheRef.current.get(cacheKey)
+      if (cached) {
+        setThemeTrends(cached)
+        setThemeStatus('success')
+        setThemeError(null)
+        return
+      }
+
+      const requestId = ++themeRequestIdRef.current
+      setThemeStatus('loading')
+      setThemeError(null)
+
+      fetchThemeTrends(currentTheme, currentRegion)
+        .then((list) => {
+          if (requestId !== themeRequestIdRef.current) return
+          themeCacheRef.current.set(cacheKey, list)
+          setThemeTrends(list)
+          setThemeStatus('success')
+        })
+        .catch((error) => {
+          if (requestId !== themeRequestIdRef.current) return
+          setThemeError(error.message)
+          setThemeStatus('error')
+        })
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (theme === 'ALL') {
+      themeRequestIdRef.current += 1
+      setThemeStatus('idle')
+      setThemeError(null)
+      return
+    }
+    loadThemeTrends(theme, region)
+  }, [theme, region, loadThemeTrends])
+
+  const handleRetryTheme = () => {
+    themeCacheRef.current.delete(`${region}:${theme}`)
+    loadThemeTrends(theme, region)
+  }
 
   const getOverallTop = useCallback(
     (pool) => {
@@ -297,6 +355,9 @@ function HomePage({
               <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
               <GenderSelector selectedGender={gender} onChange={setGender} />
             </div>
+            <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
+              <ThemeSelector selectedTheme={theme} onChange={setTheme} />
+            </div>
           </div>
 
           {status === 'loading' && <TrendListSkeleton />}
@@ -309,7 +370,7 @@ function HomePage({
             />
           )}
 
-          {status === 'success' && (
+          {status === 'success' && theme === 'ALL' && (
             <>
               {isRefiningAudience && (
                 <p className="mb-4 text-center text-sm text-neutral-500">
@@ -340,6 +401,31 @@ function HomePage({
               </div>
             </>
           )}
+
+          {status === 'success' && theme !== 'ALL' && (
+            <>
+              {themeStatus === 'loading' && <TrendListSkeleton />}
+              {themeStatus === 'error' && (
+                <TrendListError
+                  title={t('trendsLoadError')}
+                  message={themeError}
+                  onRetry={handleRetryTheme}
+                />
+              )}
+              {themeStatus === 'success' && (
+                <div
+                  key={`${viewMode}:${theme}`}
+                  className="[animation:wh-page-in_0.32s_ease-out_both]"
+                >
+                  {viewMode === 'circle' ? (
+                    <TrendCircle trends={themeTrends} onSelect={handleSelect} />
+                  ) : (
+                    <TrendList trends={themeTrends} onSelect={handleSelect} />
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </main>
       </div>
     </AppShell>
@@ -351,6 +437,7 @@ function App() {
   const [timeRange, setTimeRange] = useState('24')
   const [ageBand, setAgeBand] = useState('ALL')
   const [gender, setGender] = useState('ALL')
+  const [theme, setTheme] = useState('ALL')
 
   return (
     <Routes>
@@ -366,6 +453,8 @@ function App() {
             setAgeBand={setAgeBand}
             gender={gender}
             setGender={setGender}
+            theme={theme}
+            setTheme={setTheme}
           />
         }
       />

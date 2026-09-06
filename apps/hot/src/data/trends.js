@@ -132,6 +132,7 @@ function normalizeIncomingTrend(trend, index) {
         .filter(Boolean)
 
   const googleOrder = googleOrderOf(trend, index)
+  const startedAt = Number(trend?.startedAt)
 
   return {
     keyword: String(trend?.keyword || '').trim(),
@@ -139,6 +140,7 @@ function normalizeIncomingTrend(trend, index) {
     trafficValue: Number(trend?.trafficValue) || 0,
     increasePercentage: Number(trend?.increasePercentage) || 0,
     active: trend?.active !== false,
+    startedAt: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : null,
     newsContext: String(trend?.newsContext || '').trim(),
     newsItems: Array.isArray(trend?.newsItems) ? trend.newsItems : [],
     relatedQueries,
@@ -155,6 +157,7 @@ function toPublicTrend(trend, index) {
     trafficValue: trend.trafficValue || 0,
     increasePercentage: trend.increasePercentage || 0,
     active: trend.active !== false,
+    startedAt: trend.startedAt || null,
     newsContext: trend.newsContext,
     newsItems: trend.newsItems,
     relatedQueries: trend.relatedQueries || [],
