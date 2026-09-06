@@ -9,7 +9,6 @@ import { fetchMediaForQuery } from './mediaFetch.js'
 import { curateIssueTrends } from './issueCurate.js'
 import { fetchThemeTrends } from './themeTrends.js'
 import { getOrGenerateWhyAnalysis } from './whyAnalysis.js'
-import { transcribeAudio } from './openaiTranscribe.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
@@ -264,52 +263,6 @@ function createOpenAiMiddleware(apiKey) {
   }
 }
 
-function createTranscribeMiddleware(apiKey) {
-  return async (req, res, next) => {
-    const url = req.url || ''
-    if (!url.startsWith('/api/openai/transcribe')) {
-      next()
-      return
-    }
-
-    if (req.method === 'OPTIONS') {
-      res.statusCode = 204
-      res.end()
-      return
-    }
-
-    if (req.method !== 'POST') {
-      sendJson(res, 405, { error: 'Method not allowed' })
-      return
-    }
-
-    if (!apiKey) {
-      sendJson(res, 500, {
-        error: 'OPENAI_API_KEY가 설정되지 않았습니다. .env에 OPENAI_API_KEY를 추가해 주세요.',
-      })
-      return
-    }
-
-    try {
-      const body = await readJsonBody(req)
-      const { audioBase64, filename, mimeType, language } = body
-
-      if (!audioBase64) {
-        sendJson(res, 400, { error: 'audioBase64가 필요합니다.' })
-        return
-      }
-
-      const audioBuffer = Buffer.from(audioBase64, 'base64')
-      const data = await transcribeAudio({ apiKey, audioBuffer, filename, mimeType, language })
-      sendJson(res, 200, data)
-    } catch (error) {
-      sendJson(res, error.status || 500, {
-        error: error.message || '전사 요청에 실패했습니다.',
-      })
-    }
-  }
-}
-
 export function whyhotApiPlugin() {
   return {
     name: 'whyhot-api-plugin',
@@ -321,7 +274,6 @@ export function whyhotApiPlugin() {
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
-      server.middlewares.use(createTranscribeMiddleware(apiKey))
     },
     configurePreviewServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
@@ -331,7 +283,6 @@ export function whyhotApiPlugin() {
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
-      server.middlewares.use(createTranscribeMiddleware(apiKey))
     },
   }
 }
