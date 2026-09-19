@@ -4,7 +4,7 @@
  * (사건사고, 게임 등)도 항상 실제 해당 장르 기사로 10개를 채운다.
  */
 
-import { fetchGoogleNews, extractRelevanceTokens, sanitizeNewsPictures } from './mediaFetch.js'
+import { fetchNewsForQuery, extractRelevanceTokens } from './mediaFetch.js'
 import { detectCategory } from '../src/data/ageRank.js'
 import { normalizeKey } from '../src/data/issueRank.js'
 
@@ -130,30 +130,13 @@ function toThemeTrend(item, index, theme) {
   }
 }
 
-/**
- * Google News RSS는 이따금 일시적으로 실패한다(레이트리밋, 순간 오류 등).
- * fetchNewsForQuery류 헬퍼는 그런 실패를 조용히 빈 배열로 삼켜버려서,
- * "진짜 결과 없음"과 "요청 자체가 실패함"을 구분할 수 없다 — 후자를
- * 빈 배열로 캐시해버리면 테마가 새로고침 전까지 계속 텅 비어 보인다.
- * 짧은 대기 후 한 번만 재시도하고, 그래도 실패하면 에러를 그대로 던진다.
- */
-async function fetchNewsWithRetry(query, geo) {
-  try {
-    return await fetchGoogleNews(query, geo, NEWS_FETCH_LIMIT)
-  } catch {
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    return fetchGoogleNews(query, geo, NEWS_FETCH_LIMIT)
-  }
-}
-
 async function fetchThemeTrendsUncached(theme, geo) {
   const query = THEME_NEWS_QUERY[theme]?.[geo] || THEME_NEWS_QUERY[theme]?.KR
   if (!query) {
     throw new Error(`지원하지 않는 테마입니다: ${theme}`)
   }
 
-  const rawNews = await fetchNewsWithRetry(query, geo)
-  const news = sanitizeNewsPictures(rawNews)
+  const { news } = await fetchNewsForQuery({ query, region: geo, limit: NEWS_FETCH_LIMIT })
   if (!Array.isArray(news) || news.length === 0) return []
 
   // 검색 자체가 이미 장르로 좁혀져 있지만, 잡음 기사는 detectCategory로 한 번 더 거른다.
