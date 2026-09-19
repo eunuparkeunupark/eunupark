@@ -96,6 +96,17 @@ function extractPayload(rawText) {
  * row: [keyword, ?, geo, [startTs], [endTs]|null, ?, volume, ?, increase, related[], categories[], newsRefs, normalized]
  * active === (endTs 없음)
  */
+/**
+ * row[3]는 보통 [startTs](초 단위 unix epoch) 형태. 방어적으로 초/밀리초 모두 처리.
+ */
+function parseStartedAt(row3) {
+  const raw = Array.isArray(row3) ? row3[0] : row3
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return null
+  // 13자리 이상이면 이미 ms, 그렇지 않으면 초 단위로 간주.
+  return n > 1e12 ? n : n * 1000
+}
+
 function mapRows(payload) {
   const rows = Array.isArray(payload?.[1]) ? payload[1] : []
 
@@ -108,6 +119,7 @@ function mapRows(payload) {
       const volume = Number(row[6]) || 0
       const increasePercentage = Number(row[8]) || 0
       const active = row[4] == null
+      const startedAt = parseStartedAt(row[3])
       const related = Array.isArray(row[9])
         ? row[9].filter((item) => typeof item === 'string' && item.trim())
         : []
@@ -122,6 +134,7 @@ function mapRows(payload) {
         trafficValue: volume,
         increasePercentage,
         active,
+        startedAt,
         newsContext: relatedUnique.slice(0, 8).join(' / '),
         newsItems: [],
         relatedQueries: relatedUnique,

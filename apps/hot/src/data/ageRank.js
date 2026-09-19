@@ -5,10 +5,10 @@
  * 애매할 때만 AI로 후보 풀에서 TOP 10을 조립한다 (미디어 fill 없음).
  */
 
-import { getAgeBandByCode } from './ageBands'
-import { getGenderByCode } from './genders'
-import { chatCompletion } from './openaiClient'
-import { isBannedNewsOutlet } from './audienceBanlist'
+import { getAgeBandByCode } from './ageBands.js'
+import { getGenderByCode } from './genders.js'
+import { chatCompletion } from './openaiClient.js'
+import { isBannedNewsOutlet } from './audienceBanlist.js'
 
 const OPENAI_MODEL = 'gpt-4o-mini'
 const HARD_EXCLUDE_CAP = 25
@@ -273,6 +273,53 @@ const CATEGORY_PATTERNS = {
     'basketball',
     'baseball',
   ],
+  incident: [
+    '사망',
+    '숨진',
+    '숨졌다',
+    '시신',
+    '실종',
+    '화재',
+    '폭발',
+    '붕괴',
+    '참사',
+    '살해',
+    '살인',
+    '체포',
+    '구속',
+    '기소',
+    '징역',
+    '실형',
+    '강도',
+    '성폭행',
+    '폭행',
+    '교통사고',
+    '추락사',
+    '침몰',
+    '괴한',
+    '흉기',
+    '방화',
+    '유괴',
+    '납치',
+    // US
+    'dies',
+    'dead',
+    'killed',
+    'shooting',
+    'shot dead',
+    'stabbing',
+    'explosion',
+    'wildfire',
+    'earthquake',
+    'flooding',
+    'arrested',
+    'murder',
+    'homicide',
+    'assault',
+    'kidnapped',
+    'missing person',
+    'plane crash',
+  ],
 }
 
 const PRIOR_CAPS = {
@@ -385,6 +432,7 @@ export function detectCategory(trend) {
     'realEstate',
     'politics',
     'macroFinance',
+    'incident',
     'foodLifestyle',
     'entertainment',
     'games',

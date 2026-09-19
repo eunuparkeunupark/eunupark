@@ -292,12 +292,12 @@ export async function probeNewsHit(
 /**
  * 뉴스만 수집.
  */
-export async function fetchNewsForQuery({ query, region = 'KR' } = {}) {
+export async function fetchNewsForQuery({ query, region = 'KR', limit = 6 } = {}) {
   const q = String(query || '').trim()
   if (!q) {
     throw new Error('query가 필요합니다.')
   }
-  const news = await fetchGoogleNews(q, region, 6).catch(() => [])
+  const news = await fetchGoogleNews(q, region, limit).catch(() => [])
   const newsWithPictures = sanitizeNewsPictures(news)
   return {
     query: q,
