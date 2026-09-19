@@ -5,10 +5,10 @@
  * 애매할 때만 AI로 후보 풀에서 TOP 10을 조립한다 (미디어 fill 없음).
  */
 
-import { getAgeBandByCode } from './ageBands'
-import { getGenderByCode } from './genders'
-import { chatCompletion } from './openaiClient'
-import { isBannedNewsOutlet } from './audienceBanlist'
+import { getAgeBandByCode } from './ageBands.js'
+import { getGenderByCode } from './genders.js'
+import { chatCompletion } from './openaiClient.js'
+import { isBannedNewsOutlet } from './audienceBanlist.js'
 
 const OPENAI_MODEL = 'gpt-4o-mini'
 const HARD_EXCLUDE_CAP = 25
