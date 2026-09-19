@@ -365,9 +365,13 @@ function isNearDuplicateKeyword(a, b) {
   const nb = normalizeKey(b)
   if (!na || !nb) return false
   if (na === nb) return true
-  // "삼성전자" / "삼성 전자", "배우하영" / "배우 하영"
+  // "삼성전자" / "삼성 전자", "배우하영" / "배우 하영" 같은 표기 차이만 잡는다.
+  // 길이 차가 크면(예: "게임"이 "아시안게임 롤"/"아시안게임 야구"를 통째로 삼키는 것처럼)
+  // 포함 관계여도 서로 다른 구체적 항목일 가능성이 높으므로 중복으로 보지 않는다.
   if (na.length >= 2 && nb.length >= 2 && (na.includes(nb) || nb.includes(na))) {
-    return true
+    const shorter = Math.min(na.length, nb.length)
+    const longer = Math.max(na.length, nb.length)
+    return shorter / longer >= 0.8
   }
   return false
 }
