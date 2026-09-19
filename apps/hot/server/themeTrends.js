@@ -55,10 +55,24 @@ function dedupeHeadlines(items) {
   return kept
 }
 
+// 헤드라인 어디에 있어도 의미 없이 문구만 늘리는 전환어. "이번엔 핸드볼 애국가 생략"처럼
+// 핵심 명사 사이에 끼어들어 키워드를 실검답지 않게 길고 문장처럼 만든다.
+const HEADLINE_FILLER_TOKENS = new Set(
+  ['이번엔', '이번에는', '또', '다시', '역시', '결국', '드디어', '급기야', '마침내', '한편', '급기야는'].map(
+    (w) => w,
+  ),
+)
+
+function stripHeadlineFillers(text) {
+  const words = text.split(/\s+/).filter((word) => !HEADLINE_FILLER_TOKENS.has(word))
+  return words.join(' ')
+}
+
 /**
  * 기사 제목(문장) → 실검다운 짧은 키워드.
  * "언론사 접미사" 제거 → 앞머리 태그/괄호 제거 → 따옴표로 묶인 핵심 어구
- * 우선 추출 → 없으면 첫 구두점까지 자르고 길이 상한을 둔다.
+ * 우선 추출 → 없으면 첫 구두점(물음표·느낌표 포함)까지 자르고, 전환어를 걷어낸 뒤
+ * 길이 상한을 둔다.
  */
 export function extractHeadlineKeyword(rawTitle) {
   let text = String(rawTitle || '').trim()
@@ -72,12 +86,12 @@ export function extractHeadlineKeyword(rawTitle) {
   text = text.replace(/\s*\([^()]{1,20}\)\s*$/, '').trim()
 
   const quoted = text.match(/['"'"“”‘’]([^'"'"“”‘’]{2,20})['"'"“”‘’]/)
-  const cutIdx = text.search(/[,·…]/)
+  const cutIdx = text.search(/[,·…?!]|\.{2,}/)
 
   if (quoted) {
     const quoteStart = text.indexOf(quoted[0])
     if (cutIdx > 0 && cutIdx < quoteStart) {
-      const lead = text.slice(0, cutIdx).trim()
+      const lead = stripHeadlineFillers(text.slice(0, cutIdx).trim())
       if (lead.length > 0 && lead.length <= 12) {
         return `${lead} ${quoted[1].trim()}`.trim()
       }
@@ -86,7 +100,7 @@ export function extractHeadlineKeyword(rawTitle) {
     if (quoteStart <= 8) return quoted[1].trim()
   }
 
-  let candidate = cutIdx > 1 ? text.slice(0, cutIdx) : text
+  let candidate = stripHeadlineFillers(cutIdx > 1 ? text.slice(0, cutIdx) : text)
   const MAX_LENGTH = 22
   if (candidate.length > MAX_LENGTH) {
     const cut = candidate.slice(0, MAX_LENGTH)
