@@ -430,17 +430,32 @@ export function dedupeTrendList(trends, limit = RESULT_LIMIT) {
 }
 
 /**
+ * 후보 풀: 아직 급상승 중(active)인 트렌드를 우선하되, 그것만으로 원하는 개수를
+ * 못 채우면 이미 식은 스파이크로 보충한다.
+ *
+ * 예전엔 active가 3개 이상이기만 하면 거기서 끝내버려서, 새벽처럼 active가 6개뿐인
+ * 시간대에는 멀쩡한 비활성 트렌드를 10개 넘게 남겨두고도 TOP 10이 6개로 잘렸다.
+ * scoreIssueWorth의 freshnessBonus가 active=false를 이미 감점하므로, 풀을 넓혀도
+ * 살아있는 트렌드가 위로 오는 순서는 그대로 유지된다.
+ */
+function buildCandidatePool(trends, minSize) {
+  const nonSpam = trends.filter((t) => !isSpamKeyword(t?.keyword))
+  const active = nonSpam.filter((t) => t?.active !== false)
+  if (active.length >= minSize) return active
+
+  const ended = nonSpam.filter((t) => t?.active === false)
+  const pool = [...active, ...ended]
+  return pool.length > 0 ? pool : [...trends]
+}
+
+/**
  * 뉴스 없이 결정적 이슈 순 TOP N (클라이언트 fallback).
  */
 export function takeTopTrendsByIssueWorth(trends, limit = RESULT_LIMIT, geo = 'KR') {
   if (!Array.isArray(trends) || trends.length === 0) return []
   const resolvedLimit = Math.max(1, Number(limit) || RESULT_LIMIT)
 
-  let pool = trends.filter((t) => !isSpamKeyword(t?.keyword) && t?.active !== false)
-  if (pool.length < 3) {
-    pool = trends.filter((t) => !isSpamKeyword(t?.keyword))
-  }
-  if (pool.length < 3) pool = [...trends]
+  const pool = buildCandidatePool(trends, resolvedLimit)
 
   const promoted = pool.map((t) => maybePromoteSpecificRelated(t, geo))
 
@@ -464,8 +479,8 @@ export function takeTopTrendsByIssueWorth(trends, limit = RESULT_LIMIT, geo = 'K
 }
 
 export function pickNewsValidateCandidates(trends, geo = 'KR', limit = NEWS_VALIDATE_CANDIDATES) {
-  let pool = trends.filter((t) => !isSpamKeyword(t?.keyword) && t?.active !== false)
-  if (pool.length < 3) pool = trends.filter((t) => !isSpamKeyword(t?.keyword))
+  if (!Array.isArray(trends) || trends.length === 0) return []
+  const pool = buildCandidatePool(trends, limit)
   if (pool.length === 0) return []
 
   const promoted = pool.map((t) => maybePromoteSpecificRelated(t, geo))

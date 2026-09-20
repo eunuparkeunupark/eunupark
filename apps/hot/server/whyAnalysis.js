@@ -13,6 +13,10 @@ import { fetchNewsForQuery, fetchVideosForQueries } from './mediaFetch.js'
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 const OPENAI_MODEL = 'gpt-4o-mini'
 const CACHE_TTL_MS = 10 * 60 * 1000
+// 뉴스/영상 탭이 6개로 끝나 휑해 보이던 걸 리스트와 같은 10개로 맞춘다.
+// 둘 다 이미 받아온 응답(RSS 1건, YouTube 검색 HTML)에서 더 파싱할 뿐이라
+// 추가 네트워크 요청은 없다.
+const MATERIAL_LIMIT = 10
 
 const cache = new Map()
 
@@ -57,7 +61,11 @@ async function callOpenAi(messages, apiKey) {
 }
 
 async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
-  const newsResult = await fetchNewsForQuery({ query: keyword, region }).catch(() => ({ news: [] }))
+  const newsResult = await fetchNewsForQuery({
+    query: keyword,
+    region,
+    limit: MATERIAL_LIMIT,
+  }).catch(() => ({ news: [] }))
   const newsForAi = (newsResult.news || []).map((item) => ({
     title: item.title,
     url: item.url,
@@ -72,7 +80,7 @@ async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
     queries: effectiveQueries,
     region,
     relevanceTerms: effectiveQueries,
-    limit: 6,
+    limit: MATERIAL_LIMIT,
   }).catch(() => ({ videos: [] }))
 
   const newsContext = newsForAi.length > 0 ? newsForAi.map((item) => item.title).join(' / ') : ''
