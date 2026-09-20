@@ -106,10 +106,17 @@ function TrendDetail({ selectedKeyword, region }) {
     () => displayMaterials.filter((item) => item.type === 'news'),
     [displayMaterials],
   )
+  // 사진 탭은 "그림이 있는 자료" 전부를 쓴다. 뉴스 자료만 넘긴 적이 있는데(영상 썸네일이
+  // 영상 탭과 겹쳐 보여서), Google 뉴스 RSS는 기사 이미지를 주지 않기 때문에 사진 탭이
+  // 영구히 빈 상태가 돼버렸다. 겹쳐 보이더라도 빈 탭보다는 낫다.
+  const photoItems = useMemo(
+    () => displayMaterials.filter((item) => item.picture),
+    [displayMaterials],
+  )
 
   const tabs = [
     { id: 'why', label: t('tabWhy') },
-    { id: 'photo', label: t('tabPhoto') },
+    { id: 'photo', label: t('tabPhoto'), count: photoItems.length },
     { id: 'video', label: t('tabVideo'), count: videoItems.length },
     { id: 'news', label: t('tabNews'), count: newsItemsForTab.length },
     { id: 'link', label: t('tabLink') },
@@ -164,7 +171,7 @@ function TrendDetail({ selectedKeyword, region }) {
             </>
           )}
           {activeTab === 'photo' &&
-            (isLoading ? <TabLoader /> : <PhotoGrid items={newsItemsForTab} label={t('tabPhoto')} />)}
+            (isLoading ? <TabLoader /> : <PhotoGrid items={photoItems} label={t('tabPhoto')} />)}
           {activeTab === 'video' &&
             (isLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
           {activeTab === 'news' &&
