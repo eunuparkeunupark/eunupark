@@ -8,16 +8,17 @@
  */
 
 const heroLogo = document.querySelector('.hero-logo')
+const heroImg = heroLogo.querySelector('img')
 const scrollHint = document.querySelector('.scroll-hint')
 const navLinks = [...document.querySelectorAll('.topnav a')]
 
-/* ---------- The name: huge on load, shrinks into the menu ---------- */
+/* ---------- The signature: huge on load, shrinks into the menu ---------- */
 
-function bigFontSize() {
-  return Math.min(110, Math.max(48, window.innerWidth * 0.15))
+function bigWidth() {
+  return Math.min(420, Math.max(220, window.innerWidth * 0.32))
 }
 
-const PINNED_SIZE = 34
+const PINNED_WIDTH = 130
 const PINNED_TOP = 38
 
 function heroProgress() {
@@ -26,9 +27,9 @@ function heroProgress() {
 
 function updateHero() {
   const progress = heroProgress()
-  const big = bigFontSize()
+  const big = bigWidth()
 
-  heroLogo.style.fontSize = `${big - (big - PINNED_SIZE) * progress}px`
+  heroImg.style.width = `${big - (big - PINNED_WIDTH) * progress}px`
   heroLogo.style.top = `${window.innerHeight * 0.5 + (PINNED_TOP - window.innerHeight * 0.5) * progress}px`
   scrollHint.style.opacity = String(Math.max(0, 1 - progress * 4))
 

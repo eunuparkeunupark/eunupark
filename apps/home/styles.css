@@ -30,28 +30,35 @@ body {
 
 /* --- Hero logo: huge on load, shrinks + pins to top as you scroll --- */
 
-/* Plain white band so content scrolls cleanly under the pinned name.
-   Same colour as the page, so it reads as empty space — no rule, no shadow. */
 .hero-logo {
   position: fixed;
   left: 50%;
   top: 50vh;
   transform: translate(-50%, -50%);
   margin: 0;
-  font-weight: 700;
-  -webkit-text-stroke: 0.5px currentColor;
-  white-space: nowrap;
+  line-height: 0;
   z-index: 100;
-  text-shadow: 0 10px 30px rgba(20, 17, 14, 0.28);
-  will-change: font-size, top;
+  will-change: top;
 }
 
 .hero-logo a {
-  color: var(--text);
-  text-decoration: underline;
-  text-decoration-thickness: 0.06em;
-  text-underline-offset: 0.12em;
-  transition: color 0.25s ease;
+  display: inline-block;
+  transition: opacity 0.25s ease;
+}
+
+.hero-logo a:hover {
+  opacity: 0.85;
+}
+
+.hero-logo img {
+  display: block;
+  width: 320px;
+  max-width: none;
+  height: auto;
+  /* Signature PNG has real alpha, so the shadow hugs the strokes, not a box. */
+  filter: drop-shadow(0 10px 26px rgba(20, 17, 14, 0.32));
+  transition: filter 0.25s ease;
+  will-change: width;
 }
 
 /* --- Top menu: sits over whatever scrolls beneath it --- */
@@ -86,10 +93,15 @@ body {
 }
 
 /* Over a photo the dark ink would vanish, so the type flips to white. */
-.topnav a.over-media,
-.hero-logo.over-media a {
+.topnav a.over-media {
   color: #fff;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+/* Same idea for the signature: a white halo instead of a colour flip, since
+   the mark is a fixed black ink shape, not recolourable text. */
+.hero-logo.over-media img {
+  filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #fff) drop-shadow(0 2px 10px rgba(0, 0, 0, 0.5));
 }
 
 .scroll-hint {
