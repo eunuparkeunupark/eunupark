@@ -25,7 +25,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const trends = await fetchThemeTrends(theme, geo)
+    const trends = await fetchThemeTrends(theme, geo, { apiKey: process.env.OPENAI_API_KEY })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json({ geo, theme, trends })
   } catch (error) {

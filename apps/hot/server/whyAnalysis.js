@@ -9,9 +9,8 @@
 import { buildSystemPrompt, buildUserMessage, normalizeAnalysis } from '../src/data/subtopics.js'
 import { buildVideoSearchQueries } from '../src/data/media.js'
 import { fetchNewsForQuery, fetchVideosForQueries } from './mediaFetch.js'
+import { callOpenAiJson } from './openaiChat.js'
 
-const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
-const OPENAI_MODEL = 'gpt-4o-mini'
 const CACHE_TTL_MS = 10 * 60 * 1000
 // 뉴스/영상 탭이 6개로 끝나 휑해 보이던 걸 리스트와 같은 10개로 맞춘다.
 // 둘 다 이미 받아온 응답(RSS 1건, YouTube 검색 HTML)에서 더 파싱할 뿐이라
@@ -38,28 +37,6 @@ function sweepExpired() {
   }
 }
 
-async function callOpenAi(messages, apiKey) {
-  const response = await fetch(OPENAI_CHAT_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: OPENAI_MODEL,
-      messages,
-      temperature: 0.35,
-      response_format: { type: 'json_object' },
-    }),
-  })
-
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `OpenAI 요청 실패 (status: ${response.status})`)
-  }
-  return data
-}
-
 async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
   const newsResult = await fetchNewsForQuery({
     query: keyword,
@@ -84,7 +61,7 @@ async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
   }).catch(() => ({ videos: [] }))
 
   const newsContext = newsForAi.length > 0 ? newsForAi.map((item) => item.title).join(' / ') : ''
-  const aiPromise = callOpenAi(
+  const aiPromise = callOpenAiJson(
     [
       { role: 'system', content: buildSystemPrompt(locale) },
       { role: 'user', content: buildUserMessage(keyword, newsContext, newsForAi, relatedQueries) },
