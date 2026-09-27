@@ -211,14 +211,14 @@ function parseGoogleNewsRss(xml, limit = 6) {
   return items
 }
 
-function sanitizeNewsPictures(newsItems) {
+export function sanitizeNewsPictures(newsItems) {
   return newsItems.map((item) => ({
     ...item,
     picture: isUsableNewsImage(item.picture) ? item.picture : '',
   }))
 }
 
-async function fetchGoogleNews(query, region = 'KR', limit = 6) {
+export async function fetchGoogleNews(query, region = 'KR', limit = 6) {
   const { hl, gl, ceid } = newsLocaleForRegion(region)
   const params = new URLSearchParams({ q: query, hl, gl, ceid })
   const response = await fetchWithTimeout(`https://news.google.com/rss/search?${params.toString()}`, {

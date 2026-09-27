@@ -14,6 +14,7 @@ import AgeBandSelector from './components/AgeBandSelector'
 import GenderSelector from './components/GenderSelector'
 import ThemeSelector from './components/ThemeSelector'
 import TimeRangeSelector from './components/TimeRangeSelector'
+import DateSelector from './components/DateSelector'
 import AppShell from './components/AppShell'
 import LanguageSelector from './components/LanguageSelector'
 import { useLocale } from './i18n/LocaleContext'
@@ -26,6 +27,7 @@ import {
 import { dedupeTrendList, takeTopTrendsByIssueWorth } from './data/issueRank'
 import { rankTrendsByAudience } from './data/ageRank'
 import { fetchThemeTrends } from './data/themeTrends'
+import { archiveDailyTop10, fetchArchivedTrends, todayDateString } from './data/trendsArchive'
 import {
   clearAudienceCache,
   readAudienceCache,
@@ -82,8 +84,11 @@ function HomePage({
   setGender,
   theme,
   setTheme,
+  selectedDate,
+  setSelectedDate,
 }) {
   const { t } = useLocale()
+  const isHistoryView = selectedDate !== todayDateString()
   const navigate = useNavigate()
   const [baseTrends, setBaseTrends] = useState([])
   const [baseTrendsKey, setBaseTrendsKey] = useState(null) // `${geo}:${hours}`
@@ -145,19 +150,48 @@ function HomePage({
   )
 
   useEffect(() => {
-    if (theme === 'ALL') {
+    if (isHistoryView || theme === 'ALL') {
       themeRequestIdRef.current += 1
       setThemeStatus('idle')
       setThemeError(null)
       return
     }
     loadThemeTrends(theme, region)
-  }, [theme, region, loadThemeTrends])
+  }, [isHistoryView, theme, region, loadThemeTrends])
 
   const handleRetryTheme = () => {
     themeCacheRef.current.delete(`${region}:${theme}`)
     loadThemeTrends(theme, region)
   }
+
+  // 과거 날짜 보기: 실시간 조회 대신 그날 기록해 둔 스냅샷을 읽는다.
+  const [archivedTrends, setArchivedTrends] = useState([])
+  const [archiveStatus, setArchiveStatus] = useState('loading') // 'loading' | 'success' | 'error'
+  const [archiveError, setArchiveError] = useState(null)
+  const archiveRequestIdRef = useRef(0)
+
+  const loadArchivedTrends = useCallback((geo, dateStr) => {
+    const requestId = ++archiveRequestIdRef.current
+    setArchiveStatus('loading')
+    setArchiveError(null)
+
+    fetchArchivedTrends(geo, dateStr)
+      .then((list) => {
+        if (requestId !== archiveRequestIdRef.current) return
+        setArchivedTrends(Array.isArray(list) ? list : [])
+        setArchiveStatus('success')
+      })
+      .catch((error) => {
+        if (requestId !== archiveRequestIdRef.current) return
+        setArchiveError(error.message)
+        setArchiveStatus('error')
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!isHistoryView) return
+    loadArchivedTrends(region, selectedDate)
+  }, [isHistoryView, region, selectedDate, loadArchivedTrends])
 
   const getOverallTop = useCallback(
     (pool) => {
@@ -230,6 +264,7 @@ function HomePage({
       issueTopRef.current = top
       setTrends(top)
       setStatus('success')
+      archiveDailyTop10(geo, top)
     } catch (error) {
       if (isMountedRef?.current === false) return
       if (generation !== fetchGenerationRef.current) return
@@ -239,17 +274,18 @@ function HomePage({
   }, [])
 
   useEffect(() => {
+    if (isHistoryView) return undefined
     const isMountedRef = { current: true }
     loadTrends(isMountedRef, region, hours)
 
     return () => {
       isMountedRef.current = false
     }
-  }, [loadTrends, region, hours])
+  }, [isHistoryView, loadTrends, region, hours])
 
   // 나이대·성별 변경 시 세그먼트 전용 랭킹 구성 (백그라운드)
   useEffect(() => {
-    if (baseTrendsKey !== dataKey || baseTrends.length === 0) return
+    if (isHistoryView || baseTrendsKey !== dataKey || baseTrends.length === 0) return
 
     const requestId = ++rankRequestIdRef.current
 
@@ -289,6 +325,7 @@ function HomePage({
     const candidates = buildAudienceCandidatePool(baseTrends)
     runAudienceRanking(requestId, candidates)
   }, [
+    isHistoryView,
     ageBand,
     gender,
     region,
@@ -340,6 +377,7 @@ function HomePage({
             selectedRegion={region}
             onChange={(code) => setRegion(normalizeRegionCode(code))}
           />
+          <DateSelector selectedDate={selectedDate} onChange={setSelectedDate} />
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
@@ -349,80 +387,109 @@ function HomePage({
       <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
         <main className="w-full transition-[margin] duration-300 ease-out">
-          <div className="mt-3 mb-3 space-y-1.5 sm:mt-10 sm:mb-10 sm:space-y-2.5">
-            <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
-              <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-              <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-              <GenderSelector selectedGender={gender} onChange={setGender} />
-            </div>
-            <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
-              <ThemeSelector selectedTheme={theme} onChange={setTheme} />
-            </div>
-          </div>
-
-          {status === 'loading' && <TrendListSkeleton />}
-
-          {status === 'error' && (
-            <TrendListError
-              title={t('trendsLoadError')}
-              message={errorMessage}
-              onRetry={() => loadTrends({ current: true }, region, hours)}
-            />
-          )}
-
-          {status === 'success' && theme === 'ALL' && (
-            <>
-              {isRefiningAudience && (
-                <p className="mb-4 text-center text-sm text-neutral-500">
-                  {t('refiningAudience')}
-                </p>
-              )}
-              {rankError && (
-                <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  <span>{t('rankFallback', { error: rankError })}</span>
-                  <button
-                    type="button"
-                    onClick={handleRetryRank}
-                    className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white"
-                  >
-                    {t('retry')}
-                  </button>
-                </div>
-              )}
-              <div
-                key={`${viewMode}:${ageBand}:${gender}:${isRefiningAudience}`}
-                className="[animation:wh-page-in_0.32s_ease-out_both]"
-              >
-                {viewMode === 'circle' ? (
-                  <TrendCircle trends={trends} onSelect={handleSelect} />
-                ) : (
-                  <TrendList trends={trends} onSelect={handleSelect} />
-                )}
+          {!isHistoryView && (
+            <div className="mt-3 mb-3 space-y-1.5 sm:mt-10 sm:mb-10 sm:space-y-2.5">
+              <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
+                <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
+                <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
+                <GenderSelector selectedGender={gender} onChange={setGender} />
               </div>
-            </>
+              <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
+                <ThemeSelector selectedTheme={theme} onChange={setTheme} />
+              </div>
+            </div>
           )}
 
-          {status === 'success' && theme !== 'ALL' && (
+          {isHistoryView ? (
             <>
-              {themeStatus === 'loading' && <TrendListSkeleton />}
-              {themeStatus === 'error' && (
+              {archiveStatus === 'loading' && <TrendListSkeleton />}
+              {archiveStatus === 'error' && (
                 <TrendListError
                   title={t('trendsLoadError')}
-                  message={themeError}
-                  onRetry={handleRetryTheme}
+                  message={archiveError}
+                  onRetry={() => loadArchivedTrends(region, selectedDate)}
                 />
               )}
-              {themeStatus === 'success' && (
+              {archiveStatus === 'success' && (
                 <div
-                  key={`${viewMode}:${theme}`}
-                  className="[animation:wh-page-in_0.32s_ease-out_both]"
+                  key={`${viewMode}:${selectedDate}`}
+                  className="mt-6 [animation:wh-page-in_0.32s_ease-out_both]"
                 >
                   {viewMode === 'circle' ? (
-                    <TrendCircle trends={themeTrends} onSelect={handleSelect} />
+                    <TrendCircle trends={archivedTrends} onSelect={handleSelect} />
                   ) : (
-                    <TrendList trends={themeTrends} onSelect={handleSelect} />
+                    <TrendList trends={archivedTrends} onSelect={handleSelect} />
                   )}
                 </div>
+              )}
+            </>
+          ) : (
+            <>
+              {status === 'loading' && <TrendListSkeleton />}
+
+              {status === 'error' && (
+                <TrendListError
+                  title={t('trendsLoadError')}
+                  message={errorMessage}
+                  onRetry={() => loadTrends({ current: true }, region, hours)}
+                />
+              )}
+
+              {status === 'success' && theme === 'ALL' && (
+                <>
+                  {isRefiningAudience && (
+                    <p className="mb-4 text-center text-sm text-neutral-500">
+                      {t('refiningAudience')}
+                    </p>
+                  )}
+                  {rankError && (
+                    <div className="mb-4 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                      <span>{t('rankFallback', { error: rankError })}</span>
+                      <button
+                        type="button"
+                        onClick={handleRetryRank}
+                        className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white"
+                      >
+                        {t('retry')}
+                      </button>
+                    </div>
+                  )}
+                  <div
+                    key={`${viewMode}:${ageBand}:${gender}:${isRefiningAudience}`}
+                    className="[animation:wh-page-in_0.32s_ease-out_both]"
+                  >
+                    {viewMode === 'circle' ? (
+                      <TrendCircle trends={trends} onSelect={handleSelect} />
+                    ) : (
+                      <TrendList trends={trends} onSelect={handleSelect} />
+                    )}
+                  </div>
+                </>
+              )}
+
+              {status === 'success' && theme !== 'ALL' && (
+                <>
+                  {themeStatus === 'loading' && <TrendListSkeleton />}
+                  {themeStatus === 'error' && (
+                    <TrendListError
+                      title={t('trendsLoadError')}
+                      message={themeError}
+                      onRetry={handleRetryTheme}
+                    />
+                  )}
+                  {themeStatus === 'success' && (
+                    <div
+                      key={`${viewMode}:${theme}`}
+                      className="[animation:wh-page-in_0.32s_ease-out_both]"
+                    >
+                      {viewMode === 'circle' ? (
+                        <TrendCircle trends={themeTrends} onSelect={handleSelect} />
+                      ) : (
+                        <TrendList trends={themeTrends} onSelect={handleSelect} />
+                      )}
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
@@ -438,6 +505,7 @@ function App() {
   const [ageBand, setAgeBand] = useState('ALL')
   const [gender, setGender] = useState('ALL')
   const [theme, setTheme] = useState('ALL')
+  const [selectedDate, setSelectedDate] = useState(todayDateString())
 
   return (
     <Routes>
@@ -455,6 +523,8 @@ function App() {
             setGender={setGender}
             theme={theme}
             setTheme={setTheme}
+            selectedDate={selectedDate}
+            setSelectedDate={setSelectedDate}
           />
         }
       />

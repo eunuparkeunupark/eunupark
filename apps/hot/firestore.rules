@@ -28,5 +28,17 @@ service cloud.firestore {
         allow delete: if isSignedIn() && request.auth.uid == uid;
       }
     }
+
+    // 날짜별 TOP10 스냅샷. 로그인 여부와 무관하게 첫 방문자가 하루치를 한 번
+    // 기록한다 — 그날 문서가 이미 있으면 update가 막혀 있어 그대로 유지된다.
+    match /dailyTrends/{docId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['geo', 'date', 'trends', 'createdAt'])
+        && request.resource.data.geo is string
+        && request.resource.data.date is string
+        && request.resource.data.trends is list
+        && request.resource.data.trends.size() <= 10;
+      allow update, delete: if false;
+    }
   }
 }
