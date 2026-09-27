@@ -79,7 +79,7 @@ function createTrendsMiddleware() {
   }
 }
 
-function createThemeTrendsMiddleware() {
+function createThemeTrendsMiddleware(apiKey) {
   return async (req, res, next) => {
     const url = req.url || ''
     if (!url.startsWith('/api/theme-trends')) {
@@ -106,8 +106,9 @@ function createThemeTrendsMiddleware() {
         sendJson(res, 400, { error: 'theme 파라미터가 필요합니다.' })
         return
       }
-      const trends = await fetchThemeTrends(theme, geo)
-      sendJson(res, 200, { geo, theme, trends })
+      const hours = normalizeHours(parsed.searchParams.get('hours'))
+      const trends = await fetchThemeTrends(theme, geo, { apiKey, hours })
+      sendJson(res, 200, { geo, hours, theme, trends })
     } catch (error) {
       sendJson(res, 500, {
         error: error.message || '테마 트렌드를 불러오지 못했습니다.',
@@ -270,7 +271,7 @@ export function whyhotApiPlugin() {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
-      server.middlewares.use(createThemeTrendsMiddleware())
+      server.middlewares.use(createThemeTrendsMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
@@ -279,7 +280,7 @@ export function whyhotApiPlugin() {
       const env = loadEnv(server.config.mode, process.cwd(), '')
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
-      server.middlewares.use(createThemeTrendsMiddleware())
+      server.middlewares.use(createThemeTrendsMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))

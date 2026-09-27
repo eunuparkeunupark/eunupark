@@ -110,8 +110,8 @@ function HomePage({
   const needsAudienceRank = ageBand !== 'ALL' || gender !== 'ALL'
   const audienceCacheKey = `${dataKey}:${ageBand}:${gender}`
 
-  // 테마는 메인 실검 풀을 필터링하는 게 아니라 그 장르의 뉴스에서 직접 TOP 10을
-  // 새로 가져온다 — 그래야 실검에 안 걸리는 장르(사건사고 등)도 항상 10개가 나온다.
+  // 테마는 메인과 같은 Google 검색 트렌드 풀을 장르로 나눠서 보여준다(부족하면
+  // 서버가 같은 장르의 1주 트렌드로 채운다) — 뉴스 기사가 아니라 실제 검색어다.
   const [themeTrends, setThemeTrends] = useState([])
   const [themeStatus, setThemeStatus] = useState('idle') // 'idle' | 'loading' | 'success' | 'error'
   const [themeError, setThemeError] = useState(null)
@@ -119,8 +119,8 @@ function HomePage({
   const themeCacheRef = useRef(new Map())
 
   const loadThemeTrends = useCallback(
-    (currentTheme, currentRegion) => {
-      const cacheKey = `${currentRegion}:${currentTheme}`
+    (currentTheme, currentRegion, currentHours) => {
+      const cacheKey = `${currentRegion}:${currentHours}:${currentTheme}`
       const cached = themeCacheRef.current.get(cacheKey)
       if (cached) {
         setThemeTrends(cached)
@@ -133,7 +133,7 @@ function HomePage({
       setThemeStatus('loading')
       setThemeError(null)
 
-      fetchThemeTrends(currentTheme, currentRegion)
+      fetchThemeTrends(currentTheme, currentRegion, currentHours)
         .then((list) => {
           if (requestId !== themeRequestIdRef.current) return
           themeCacheRef.current.set(cacheKey, list)
@@ -156,12 +156,12 @@ function HomePage({
       setThemeError(null)
       return
     }
-    loadThemeTrends(theme, region)
-  }, [isHistoryView, theme, region, loadThemeTrends])
+    loadThemeTrends(theme, region, hours)
+  }, [isHistoryView, theme, region, hours, loadThemeTrends])
 
   const handleRetryTheme = () => {
-    themeCacheRef.current.delete(`${region}:${theme}`)
-    loadThemeTrends(theme, region)
+    themeCacheRef.current.delete(`${region}:${hours}:${theme}`)
+    loadThemeTrends(theme, region, hours)
   }
 
   // 과거 날짜 보기: 실시간 조회 대신 그날 기록해 둔 스냅샷을 읽는다.
