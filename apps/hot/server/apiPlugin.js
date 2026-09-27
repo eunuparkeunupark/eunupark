@@ -106,8 +106,9 @@ function createThemeTrendsMiddleware(apiKey) {
         sendJson(res, 400, { error: 'theme 파라미터가 필요합니다.' })
         return
       }
-      const trends = await fetchThemeTrends(theme, geo, { apiKey })
-      sendJson(res, 200, { geo, theme, trends })
+      const hours = normalizeHours(parsed.searchParams.get('hours'))
+      const trends = await fetchThemeTrends(theme, geo, { apiKey, hours })
+      sendJson(res, 200, { geo, hours, theme, trends })
     } catch (error) {
       sendJson(res, 500, {
         error: error.message || '테마 트렌드를 불러오지 못했습니다.',
