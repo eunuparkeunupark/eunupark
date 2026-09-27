@@ -5,7 +5,8 @@
 
 import { fetchThemeTrends } from '../server/themeTrends.js'
 
-export const maxDuration = 20
+// 24시간 풀과 1주 풀을 각각 Google에서 받고 AI로 장르 분류까지 하므로 여유를 둔다.
+export const maxDuration = 30
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -25,9 +26,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    const trends = await fetchThemeTrends(theme, geo, { apiKey: process.env.OPENAI_API_KEY })
+    const hours = req.query?.hours
+    const trends = await fetchThemeTrends(theme, geo, {
+      apiKey: process.env.OPENAI_API_KEY,
+      hours,
+    })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
-    res.status(200).json({ geo, theme, trends })
+    res.status(200).json({ geo, hours: Number(hours) || 24, theme, trends })
   } catch (error) {
     res.status(500).json({
       error: error.message || '테마 트렌드를 불러오지 못했습니다.',
