@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import WhySummaryCard from './WhySummaryCard'
 import MaterialsList from './MaterialsList'
-import PhotoGrid from './PhotoGrid'
+import NewsList from './NewsList'
 import AiAnalyzingLoader from './AiAnalyzingLoader'
 import TrendListError from './TrendListError'
 import ReactionBar from './ReactionBar'
@@ -98,28 +98,27 @@ function TrendDetail({ selectedKeyword, region }) {
   const summaryNewsItems = result?.news || []
   const displayMaterials = useMemo(() => result?.materials || [], [result])
 
-  const videoItems = useMemo(
-    () => displayMaterials.filter((item) => item.type === 'video'),
-    [displayMaterials],
-  )
   const newsItemsForTab = useMemo(
     () => displayMaterials.filter((item) => item.type === 'news'),
     [displayMaterials],
   )
-  // 사진 탭은 "그림이 있는 자료" 전부를 쓴다. 뉴스 자료만 넘긴 적이 있는데(영상 썸네일이
-  // 영상 탭과 겹쳐 보여서), Google 뉴스 RSS는 기사 이미지를 주지 않기 때문에 사진 탭이
-  // 영구히 빈 상태가 돼버렸다. 겹쳐 보이더라도 빈 탭보다는 낫다.
-  const photoItems = useMemo(
-    () => displayMaterials.filter((item) => item.picture),
-    [displayMaterials],
-  )
+  // 사진·영상·링크 탭이 같은 자료를 세 번 보여주던 걸 한 곳으로 합쳤다: 영상(썸네일 포함)과
+  // 그림이 있는 기사 자료를 한 목록으로. 그림 없는 기사는 뉴스 탭의 글 목록이 맡는다.
+  const mediaItems = useMemo(() => {
+    const seen = new Set()
+    return displayMaterials.filter((item) => {
+      if (item.type !== 'video' && !item.picture) return false
+      const key = item.url || `${item.type}:${item.title}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }, [displayMaterials])
 
   const tabs = [
     { id: 'why', label: t('tabWhy') },
-    { id: 'photo', label: t('tabPhoto'), count: photoItems.length },
-    { id: 'video', label: t('tabVideo'), count: videoItems.length },
+    { id: 'media', label: t('tabMedia'), count: mediaItems.length },
     { id: 'news', label: t('tabNews'), count: newsItemsForTab.length },
-    { id: 'link', label: t('tabLink') },
   ]
 
   const isLoading = status === 'loading'
@@ -172,14 +171,10 @@ function TrendDetail({ selectedKeyword, region }) {
               )}
             </>
           )}
-          {activeTab === 'photo' &&
-            (isLoading ? <TabLoader /> : <PhotoGrid items={photoItems} label={t('tabPhoto')} />)}
-          {activeTab === 'video' &&
-            (isLoading ? <TabLoader /> : <MaterialsList items={videoItems} label={t('tabVideo')} />)}
+          {activeTab === 'media' &&
+            (isLoading ? <TabLoader /> : <MaterialsList items={mediaItems} label={t('tabMedia')} />)}
           {activeTab === 'news' &&
-            (isLoading ? <TabLoader /> : <MaterialsList items={newsItemsForTab} label={t('tabNews')} />)}
-          {activeTab === 'link' &&
-            (isLoading ? <TabLoader /> : <MaterialsList items={displayMaterials} label={t('tabLink')} />)}
+            (isLoading ? <TabLoader /> : <NewsList items={newsItemsForTab} label={t('tabNews')} />)}
         </div>
       </section>
 

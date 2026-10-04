@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocale } from '../i18n/LocaleContext'
 
 /**
- * 자료(영상/뉴스/링크) 3열 타일 그리드. 탭은 부모(TrendDetail)가 관리한다.
+ * 사진·영상 자료 2열 타일 그리드. 탭은 부모(TrendDetail)가 관리한다.
  */
 function MaterialsList({ items = [], label }) {
   const { t } = useLocale()
@@ -21,7 +21,7 @@ function MaterialsList({ items = [], label }) {
           {t('noMaterials')}
         </div>
       ) : (
-        <ul className="m-0 grid list-none grid-cols-1 gap-3.5 overflow-y-auto p-0 sm:grid-cols-3">
+        <ul className="m-0 grid list-none grid-cols-2 gap-3.5 overflow-y-auto p-0">
           {items.map((item) => {
             const key = `${item.type}-${item.url}-${item.title}`
             const hasPicture = Boolean(item.picture) && !broken.has(key)
