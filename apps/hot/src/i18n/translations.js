@@ -39,6 +39,8 @@ export const TRANSLATIONS = {
     ui: {
       language: '언어',
       regionAria: '지역: {label}',
+      dateAria: '날짜 선택',
+      dateToday: '오늘',
       viewModeAria: '랭킹 보기 방식',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
@@ -118,6 +120,8 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Language',
       regionAria: 'Region: {label}',
+      dateAria: 'Pick a date',
+      dateToday: 'Today',
       viewModeAria: 'Ranking layout',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
@@ -197,6 +201,8 @@ export const TRANSLATIONS = {
     ui: {
       language: '言語',
       regionAria: '地域: {label}',
+      dateAria: '日付を選択',
+      dateToday: '今日',
       viewModeAria: 'ランキング表示',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
@@ -276,6 +282,8 @@ export const TRANSLATIONS = {
     ui: {
       language: '语言',
       regionAria: '地区：{label}',
+      dateAria: '选择日期',
+      dateToday: '今天',
       viewModeAria: '排名展示方式',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
@@ -353,6 +361,8 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Idioma',
       regionAria: 'Región: {label}',
+      dateAria: 'Elegir fecha',
+      dateToday: 'Hoy',
       viewModeAria: 'Vista del ranking',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
@@ -432,6 +442,8 @@ export const TRANSLATIONS = {
     ui: {
       language: 'Langue',
       regionAria: 'Région : {label}',
+      dateAria: 'Choisir une date',
+      dateToday: 'Aujourd’hui',
       viewModeAria: 'Affichage du classement',
       viewLineup: 'Line up',
       viewCircle: 'Circle',
