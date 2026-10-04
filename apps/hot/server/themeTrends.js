@@ -9,6 +9,7 @@
 import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js'
 import { detectCategory } from '../src/data/ageRank.js'
 import { normalizeKey, takeTopTrendsByIssueWorth } from '../src/data/issueRank.js'
+import { isBannedNewsOutlet } from '../src/data/audienceBanlist.js'
 import { callOpenAiJson } from './openaiChat.js'
 
 export const THEME_RESULT_LIMIT = 10
@@ -42,6 +43,9 @@ const GENRE_SYSTEM_PROMPT = `너는 실시간 검색어를 장르로 분류하�
 중요: 특정한 대상(사람·팀·기업·브랜드·장소·작품·사건)을 가리키지 않는 일반 명사는
 장르와 관련 있어 보여도 other다. 예) 고기, 과일, 김치, 걷기, 패션, 죽음, 시체, 재산,
 사망률, 피싱, 이혼 소송, 부동산, 게임 → 모두 other.
+나라·지역 이름(우크라이나, 사우디 아라비아), 전쟁·재판·세무조사·징역형·특허 침해 같은
+일반 법률·행정·시사 용어, 언론사·방송사 이름도 other다. 특정 사건을 가리킬 때만 incident/politics.
+운동선수·감독은 예능에 나와도 sports다(예능인으로 분류하지 않는다).
 반대로 "보이스피싱 조직 검거", "성심당", "배틀그라운드"처럼 구체적이면 해당 장르.
 관련 검색어가 있으면 참고해 동명이인·중의어를 가린다. 확실하지 않으면 other.
 
@@ -134,7 +138,10 @@ function getClassifiedPool(geo, hours, apiKey) {
 }
 
 function pickGenre(pool, theme) {
-  return pool.filter((entry) => entry.genre === theme).map((entry) => entry.trend)
+  return pool
+    .filter((entry) => entry.genre === theme)
+    .map((entry) => entry.trend)
+    .filter((trend) => !isBannedNewsOutlet(trend.keyword))
 }
 
 /**
