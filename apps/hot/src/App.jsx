@@ -9,12 +9,11 @@ import ViewModeSelector from './components/ViewModeSelector'
 import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
-import RegionSelector from './components/RegionSelector'
+import GlobalSelector from './components/GlobalSelector'
 import FilterPanel from './components/FilterPanel'
 import DateSelector from './components/DateSelector'
 import SearchBox from './components/SearchBox'
 import AppShell from './components/AppShell'
-import LanguageSelector from './components/LanguageSelector'
 import { useLocale } from './i18n/LocaleContext'
 import {
   DEFAULT_TREND_LIMIT,
@@ -377,16 +376,15 @@ function HomePage({
 
   return (
     <AppShell>
-      <div className="relative z-[41] flex w-full flex-wrap items-center justify-between gap-y-2 gap-x-3 px-5 pt-4">
-        <div className="flex shrink-0 items-center gap-2.5">
-          <LanguageSelector placement="inline" />
-          <RegionSelector
+      <div className="relative z-[41] flex w-full flex-wrap items-center justify-between gap-y-2 gap-x-2 px-3 pt-3 sm:gap-x-3 sm:px-5 sm:pt-4">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <GlobalSelector
             selectedRegion={region}
-            onChange={(code) => setRegion(normalizeRegionCode(code))}
+            onRegionChange={(code) => setRegion(normalizeRegionCode(code))}
           />
           <DateSelector selectedDate={selectedDate} onChange={setSelectedDate} />
         </div>
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
           <AuthButton />
         </div>

@@ -57,10 +57,13 @@ function AuthButton() {
         <button
           type="button"
           onClick={() => setDialogOpen(true)}
-          className="flex h-[38px] items-center rounded-full bg-wh-surface px-[22px] text-[15px] font-medium
-            text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover"
+          className="flex h-9 items-center rounded-full bg-wh-surface px-3 text-[12.5px] font-medium whitespace-nowrap
+            text-wh-text shadow-wh-pill transition-shadow duration-150 hover:shadow-wh-pill-hover
+            sm:h-[38px] sm:px-[22px] sm:text-[15px]"
+          aria-label={t('signInGoogle')}
         >
-          {t('signInGoogle')}
+          <span className="sm:hidden">{t('signInShort')}</span>
+          <span className="hidden sm:inline">{t('signInGoogle')}</span>
         </button>
         <LoginDialog
           open={dialogOpen}
@@ -78,7 +81,7 @@ function AuthButton() {
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex h-[38px] items-center gap-2 rounded-full bg-wh-surface pr-3 pl-1.5 shadow-wh-pill">
+      <div className="flex h-9 items-center gap-1.5 rounded-full bg-wh-surface pr-2.5 pl-1.5 shadow-wh-pill sm:h-[38px] sm:gap-2 sm:pr-3">
         {photo ? (
           <img src={photo} alt="" className="h-7 w-7 rounded-full object-cover" referrerPolicy="no-referrer" />
         ) : (
@@ -86,7 +89,7 @@ function AuthButton() {
             {name.slice(0, 1)}
           </span>
         )}
-        <span className="max-w-[8rem] truncate text-sm text-wh-text sm:max-w-[12rem]">{name}</span>
+        <span className="hidden max-w-[8rem] truncate text-sm text-wh-text sm:inline sm:max-w-[12rem]">{name}</span>
         <button
           type="button"
           disabled={busy}

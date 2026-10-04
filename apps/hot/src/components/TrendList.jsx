@@ -19,9 +19,9 @@ function TrendList({ trends, onSelect }) {
 
   return (
     <ul
-      className="m-0 mx-auto grid w-full max-w-[772px] list-none grid-cols-1 gap-1.5 p-0
-        sm:[grid-auto-flow:column] sm:[grid-template-columns:repeat(2,minmax(0,330px))]
-        sm:[grid-template-rows:repeat(5,auto)] sm:justify-center sm:gap-x-[clamp(20px,6vw,84px)] sm:gap-y-[18px]"
+      className="m-0 mx-auto grid w-full max-w-[772px] list-none [grid-auto-flow:column] grid-cols-2 gap-x-2.5 gap-y-3 p-0
+        [grid-template-rows:repeat(5,auto)] sm:[grid-template-columns:repeat(2,minmax(0,330px))]
+        sm:justify-center sm:gap-x-[clamp(20px,6vw,84px)] sm:gap-y-[18px]"
     >
       {trends.map((trend) => (
         <TrendRow key={`${trend.rank}-${trend.keyword}`} trend={trend} onSelect={onSelect} />
