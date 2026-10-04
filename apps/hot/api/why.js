@@ -28,6 +28,8 @@ export default async function handler(req, res) {
       ? req.query.related.split('|').map((item) => item.trim()).filter(Boolean)
       : []
 
+  const mode = req.query?.mode === 'search' ? 'search' : 'trend'
+
   if (!keyword) {
     res.status(400).json({ error: 'keyword가 필요합니다.' })
     return
@@ -42,7 +44,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const result = await getOrGenerateWhyAnalysis({ keyword, region, locale, relatedQueries }, apiKey)
+    const result = await getOrGenerateWhyAnalysis({ keyword, region, locale, relatedQueries, mode }, apiKey)
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json(result)
   } catch (error) {

@@ -40,5 +40,30 @@ service cloud.firestore {
         && request.resource.data.trends.size() <= 10;
       allow update, delete: if false;
     }
+
+    // 자체 트렌드용 신호(검색·클릭). 방문자×날짜×키워드당 1건만 만들 수 있고(문서 ID 검증),
+    // 수정·삭제와 읽기는 막아 둔다 — 사람들이 입력한 검색어 원문을 공개하지 않기 위해서다.
+    match /searchEvents/{docId} {
+      allow read: if false;
+      allow create: if request.resource.data.keys().hasOnly(['kind', 'geo', 'date', 'keyword', 'key', 'vid', 'createdAt'])
+        && request.resource.data.kind in ['search', 'click']
+        && request.resource.data.geo in ['KR', 'US']
+        && request.resource.data.date is string
+        && request.resource.data.date.size() == 10
+        && request.resource.data.keyword is string
+        && request.resource.data.keyword.size() > 0
+        && request.resource.data.keyword.size() <= 60
+        && request.resource.data.key is string
+        && request.resource.data.key.size() > 0
+        && request.resource.data.key.size() <= 60
+        && request.resource.data.vid is string
+        && request.resource.data.vid.size() >= 8
+        && request.resource.data.vid.size() <= 40
+        && request.resource.data.createdAt == request.time
+        && docId == request.resource.data.geo + '_' + request.resource.data.date + '_'
+          + request.resource.data.vid + '_' + request.resource.data.kind + '_'
+          + hashing.sha256(request.resource.data.key).toHexString().lower();
+      allow update, delete: if false;
+    }
   }
 }

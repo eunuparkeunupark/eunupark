@@ -35,8 +35,50 @@ function youtubeShortsSearchUrl(query) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=${YOUTUBE_SHORTS_SP}`
 }
 
-export function buildSystemPrompt(languageCode) {
+/**
+ * 사용자가 검색창에 직접 입력한 키워드용. 급상승 키워드가 아닐 수 있으므로
+ * "왜 급상승했나"를 강요하지 않고, 요즘 무엇이 화제인지 / 화제가 아니면
+ * 주로 어떤 맥락에서 언급되는지를 정리한다.
+ */
+function buildSearchSystemPrompt(language) {
+  return `너는 검색어 분석가야. 사용자가 직접 검색한 키워드가 요즘 어떻게 언급되는지 정리한다.
+
+규칙:
+1. 제공된 [최신 뉴스 헤드라인]을 최우선 근거로 삼아라.
+2. 지금 화제가 되는 사건·이슈가 뉴스에 보이면 첫 문장에 그것을 밝혀라.
+3. 뚜렷한 화제가 없으면 "요즘 특별히 화제가 된 이슈는 없다"고 솔직히 말하고, 뉴스에서 이 키워드가 주로 어떤 맥락(인물·제품·행사·분야·논쟁)으로 언급되는지 정리해라.
+4. 뉴스에 없는 세부 사실은 지어내지 마라. 뉴스가 비어 있으면 최근 기사가 거의 없다고 말하고, 키워드의 일반 상식을 길게 늘어놓지 마라.
+5. 동명이인·중의어면 뉴스에 나온 쪽만 다뤄라.
+
+응답 본문(summary, highlights의 title/body, videos의 title/searchQuery)은 반드시 ${language.label}(${language.short})로 작성해.
+
+반드시 아래 JSON만 응답하세요.
+{
+  "summary": "요즘 이 키워드에 대해 화제인 것(없으면 주로 언급되는 맥락)을 2~4문장으로",
+  "highlights": [
+    {
+      "title": "핵심 포인트 제목",
+      "body": "한두 문장 설명",
+      "sourceIndexes": [0]
+    }
+  ],
+  "videos": [
+    {
+      "title": "영상 카드에 보여줄 제목",
+      "searchQuery": "YouTube 검색어",
+      "relevance": 95
+    }
+  ]
+}
+
+highlights는 1~4개. 뉴스에서 실제로 확인되는 주제만.
+videos의 searchQuery는 "키워드 + 뉴스에서 확인된 맥락 핵심어" 형태로 1~3개. 뉴스와 무관한 검색어 금지.
+sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
+}
+
+export function buildSystemPrompt(languageCode, mode = 'trend') {
   const language = getLanguageByCode(languageCode)
+  if (mode === 'search') return buildSearchSystemPrompt(language)
   return `너는 Google Trending Now(급상승 검색어) 분석가야.
 목표는 키워드의 일반 상식·평소 이미지를 설명하는 것이 아니다.
 "왜 지금 갑자기 검색량이 튀었는지" — 오늘/최근의 구체적 사건·뉴스·이슈를 찾아 설명해.
@@ -78,7 +120,13 @@ videos의 searchQuery 규칙:
 sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
 }
 
-export function buildUserMessage(keyword, newsContext, newsItems = [], relatedQueries = []) {
+export function buildUserMessage(
+  keyword,
+  newsContext,
+  newsItems = [],
+  relatedQueries = [],
+  mode = 'trend',
+) {
   const numberedNews =
     newsItems.length > 0
       ? newsItems
@@ -93,6 +141,20 @@ export function buildUserMessage(keyword, newsContext, newsItems = [], relatedQu
     relatedQueries.length > 0
       ? relatedQueries.join(' / ')
       : newsContext?.trim() || '(관련 검색어 없음)'
+
+  if (mode === 'search') {
+    return `검색 키워드: "${keyword}"
+
+질문: 요즘 이 키워드에 대해 무엇이 화제인가? 화제가 아니라면 주로 어떤 맥락에서 언급되는가?
+
+[최신 뉴스 헤드라인] (최우선 근거):
+${numberedNews}
+
+[관련 검색어]:
+${relatedLine}
+
+위 뉴스에서 확인되는 내용만 정리하라.`
+  }
 
   return `트렌드 키워드: "${keyword}"
 

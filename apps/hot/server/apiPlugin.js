@@ -195,7 +195,11 @@ function createWhyMiddleware(apiKey) {
         return
       }
 
-      const result = await getOrGenerateWhyAnalysis({ keyword, region, locale, relatedQueries }, apiKey)
+      const mode = parsed.searchParams.get('mode') === 'search' ? 'search' : 'trend'
+      const result = await getOrGenerateWhyAnalysis(
+        { keyword, region, locale, relatedQueries, mode },
+        apiKey,
+      )
       sendJson(res, 200, result)
     } catch (error) {
       sendJson(res, 500, {

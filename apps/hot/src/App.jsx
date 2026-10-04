@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Logo from './components/Logo'
 import AuthButton from './components/AuthButton'
 import BackButton from './components/BackButton'
@@ -10,11 +10,9 @@ import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
 import RegionSelector from './components/RegionSelector'
-import AgeBandSelector from './components/AgeBandSelector'
-import GenderSelector from './components/GenderSelector'
-import ThemeSelector from './components/ThemeSelector'
-import TimeRangeSelector from './components/TimeRangeSelector'
+import FilterPanel from './components/FilterPanel'
 import DateSelector from './components/DateSelector'
+import SearchBox from './components/SearchBox'
 import AppShell from './components/AppShell'
 import LanguageSelector from './components/LanguageSelector'
 import { useLocale } from './i18n/LocaleContext'
@@ -28,6 +26,7 @@ import { dedupeTrendList, takeTopTrendsByIssueWorth } from './data/issueRank'
 import { rankTrendsByAudience } from './data/ageRank'
 import { fetchThemeTrends } from './data/themeTrends'
 import { archiveDailyTop10, fetchArchivedTrends, todayDateString } from './data/trendsArchive'
+import { recordSearchEvent } from './data/searchEvents'
 import {
   clearAudienceCache,
   readAudienceCache,
@@ -40,10 +39,12 @@ function SearchPage({ region }) {
   const { keyword: keywordParam } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const title = decodeURIComponent(keywordParam || '')
   const selectedKeyword = {
     title,
+    mode: searchParams.get('mode') === 'search' ? 'search' : 'trend',
     newsContext: location.state?.newsContext,
     newsItems: location.state?.newsItems || [],
     relatedQueries: location.state?.relatedQueries || [],
@@ -357,7 +358,13 @@ function HomePage({
     runAudienceRanking(requestId, candidates)
   }
 
+  const handleSearch = (keyword) => {
+    recordSearchEvent('search', region, keyword)
+    navigate(`/search/${encodeURIComponent(keyword)}?mode=search`, { state: { fromApp: true } })
+  }
+
   const handleSelect = (trend) => {
+    if (!isHistoryView) recordSearchEvent('click', region, trend.keyword)
     navigate(`/search/${encodeURIComponent(trend.keyword)}`, {
       state: {
         fromApp: true,
@@ -386,18 +393,19 @@ function HomePage({
       </div>
       <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo />
+        <SearchBox onSearch={handleSearch} />
         <main className="w-full transition-[margin] duration-300 ease-out">
           {!isHistoryView && (
-            <div className="mt-3 mb-3 space-y-1.5 sm:mt-10 sm:mb-10 sm:space-y-2.5">
-              <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
-                <TimeRangeSelector selectedTimeRange={timeRange} onChange={setTimeRange} />
-                <AgeBandSelector selectedAgeBand={ageBand} onChange={setAgeBand} />
-                <GenderSelector selectedGender={gender} onChange={setGender} />
-              </div>
-              <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
-                <ThemeSelector selectedTheme={theme} onChange={setTheme} />
-              </div>
-            </div>
+            <FilterPanel
+              timeRange={timeRange}
+              setTimeRange={setTimeRange}
+              ageBand={ageBand}
+              setAgeBand={setAgeBand}
+              gender={gender}
+              setGender={setGender}
+              theme={theme}
+              setTheme={setTheme}
+            />
           )}
 
           {isHistoryView ? (
