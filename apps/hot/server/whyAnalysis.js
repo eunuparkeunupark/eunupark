@@ -26,8 +26,9 @@ function normalizeKey(text) {
     .replace(/\s+/g, '')
 }
 
-function cacheKeyFor(keyword, region, locale) {
-  return `${region}:${locale}:${normalizeKey(keyword)}`
+// 같은 키워드라도 급상승 분석과 검색 분석은 질문이 달라 결과가 다르므로 캐시를 분리한다.
+function cacheKeyFor(keyword, region, locale, mode) {
+  return `${mode}:${region}:${locale}:${normalizeKey(keyword)}`
 }
 
 function sweepExpired() {
@@ -37,7 +38,7 @@ function sweepExpired() {
   }
 }
 
-async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
+async function generate({ keyword, region, locale, relatedQueries, mode }, apiKey) {
   const newsResult = await fetchNewsForQuery({
     query: keyword,
     region,
@@ -63,8 +64,8 @@ async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
   const newsContext = newsForAi.length > 0 ? newsForAi.map((item) => item.title).join(' / ') : ''
   const aiPromise = callOpenAiJson(
     [
-      { role: 'system', content: buildSystemPrompt(locale) },
-      { role: 'user', content: buildUserMessage(keyword, newsContext, newsForAi, relatedQueries) },
+      { role: 'system', content: buildSystemPrompt(locale, mode) },
+      { role: 'user', content: buildUserMessage(keyword, newsContext, newsForAi, relatedQueries, mode) },
     ],
     apiKey,
   )
@@ -111,26 +112,27 @@ async function generate({ keyword, region, locale, relatedQueries }, apiKey) {
 }
 
 /**
- * @param {{ keyword: string, region?: string, locale?: string, relatedQueries?: string[] }} params
+ * @param {{ keyword: string, region?: string, locale?: string, relatedQueries?: string[], mode?: 'trend'|'search' }} params
  * @param {string} apiKey OPENAI_API_KEY
  */
 export async function getOrGenerateWhyAnalysis(
-  { keyword, region = 'KR', locale = 'ko', relatedQueries = [] },
+  { keyword, region = 'KR', locale = 'ko', relatedQueries = [], mode: rawMode },
   apiKey,
 ) {
   const trimmed = String(keyword || '').trim()
   if (!trimmed) throw new Error('keyword가 필요합니다.')
   if (!apiKey) throw new Error('OPENAI_API_KEY가 설정되지 않았습니다.')
+  const mode = rawMode === 'search' ? 'search' : 'trend'
 
   sweepExpired()
 
-  const key = cacheKeyFor(trimmed, region, locale)
+  const key = cacheKeyFor(trimmed, region, locale, mode)
   const cached = cache.get(key)
   if (cached && cached.expiresAt > Date.now()) {
     return cached.promise
   }
 
-  const promise = generate({ keyword: trimmed, region, locale, relatedQueries }, apiKey)
+  const promise = generate({ keyword: trimmed, region, locale, relatedQueries, mode }, apiKey)
   cache.set(key, { promise, expiresAt: Date.now() + CACHE_TTL_MS })
   promise.catch(() => cache.delete(key))
   return promise

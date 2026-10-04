@@ -5,7 +5,13 @@
 
 const WHY_API_PATH = '/api/why'
 
-export async function fetchWhyAnalysis(keyword, region = 'KR', locale = 'ko', relatedQueries = []) {
+export async function fetchWhyAnalysis(
+  keyword,
+  region = 'KR',
+  locale = 'ko',
+  relatedQueries = [],
+  mode = 'trend',
+) {
   const q = String(keyword || '').trim()
   if (!q) {
     throw new Error('keyword가 필요합니다.')
@@ -16,6 +22,7 @@ export async function fetchWhyAnalysis(keyword, region = 'KR', locale = 'ko', re
     region: region || 'KR',
     locale: locale || 'ko',
   })
+  if (mode === 'search') params.set('mode', 'search')
   if (Array.isArray(relatedQueries) && relatedQueries.length > 0) {
     params.set('related', relatedQueries.slice(0, 6).join('|'))
   }

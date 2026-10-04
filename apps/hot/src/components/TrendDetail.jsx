@@ -13,8 +13,8 @@ import { useLocale } from '../i18n/LocaleContext'
 const CACHE_TTL_MS = 10 * 60 * 1000
 const detailCache = new Map()
 
-function cacheKey(keyword, region, locale) {
-  return `${region || 'KR'}::${locale || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
+function cacheKey(keyword, region, locale, mode) {
+  return `${mode}::${region || 'KR'}::${locale || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
 }
 
 function readCache(key) {
@@ -47,7 +47,7 @@ function TabLoader() {
  */
 function TrendDetail({ selectedKeyword, region }) {
   const { locale, t } = useLocale()
-  const { title, relatedQueries = [] } = selectedKeyword
+  const { title, relatedQueries = [], mode = 'trend' } = selectedKeyword
 
   const relatedQueriesKey = useMemo(() => relatedQueries.join('||'), [relatedQueries])
 
@@ -58,7 +58,7 @@ function TrendDetail({ selectedKeyword, region }) {
 
   const loadDetail = useCallback(
     async (isMountedRef) => {
-      const key = cacheKey(title, region, locale)
+      const key = cacheKey(title, region, locale, mode)
       const cached = readCache(key)
       if (cached) {
         setResult(cached)
@@ -71,7 +71,7 @@ function TrendDetail({ selectedKeyword, region }) {
       setErrorMessage(null)
 
       try {
-        const data = await fetchWhyAnalysis(title, region, locale, relatedQueries)
+        const data = await fetchWhyAnalysis(title, region, locale, relatedQueries, mode)
         if (isMountedRef?.current === false) return
         writeCache(key, data)
         setResult(data)
@@ -83,7 +83,7 @@ function TrendDetail({ selectedKeyword, region }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, relatedQueriesKey, locale, region],
+    [title, relatedQueriesKey, locale, region, mode],
   )
 
   useEffect(() => {
@@ -129,7 +129,9 @@ function TrendDetail({ selectedKeyword, region }) {
       <span className="min-w-[300px] rounded-full bg-wh-surface px-11 py-[19px] text-center text-2xl font-semibold tracking-[-0.02em] text-wh-text shadow-wh-pill-lg sm:text-[26px]">
         {title}
       </span>
-      <p className="-mt-2 text-sm text-wh-muted">{t('detailSubtitle')}</p>
+      <p className="-mt-2 text-sm text-wh-muted">
+        {t(mode === 'search' ? 'detailSubtitleSearch' : 'detailSubtitle')}
+      </p>
 
       {status === 'error' && activeTab === 'why' && (
         <TrendListError
