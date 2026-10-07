@@ -13,6 +13,7 @@ import GlobalSelector from './components/GlobalSelector'
 import FilterPanel from './components/FilterPanel'
 import DateSelector from './components/DateSelector'
 import SearchBox from './components/SearchBox'
+import LookupView from './components/LookupView'
 import AppShell from './components/AppShell'
 import { useLocale } from './i18n/LocaleContext'
 import {
@@ -41,9 +42,11 @@ function SearchPage({ region }) {
   const [searchParams] = useSearchParams()
 
   const title = decodeURIComponent(keywordParam || '')
+  // ?mode=search(검색창)는 소개 + 핫한 이유를 함께 보여주는 통합 검색 화면,
+  // 그 외(급상승 목록에서 선택)는 이미 핫한 키워드라 "왜 핫한지" 분석(TrendDetail)을 바로 보여준다.
+  const isSearch = searchParams.get('mode') === 'search'
   const selectedKeyword = {
     title,
-    mode: searchParams.get('mode') === 'search' ? 'search' : 'trend',
     newsContext: location.state?.newsContext,
     newsItems: location.state?.newsItems || [],
     relatedQueries: location.state?.relatedQueries || [],
@@ -66,7 +69,11 @@ function SearchPage({ region }) {
       <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <Logo compact onClick={() => navigate('/')} />
         <main className="w-full">
-          <TrendDetail selectedKeyword={selectedKeyword} region={region} />
+          {isSearch ? (
+            <LookupView query={title} region={region} />
+          ) : (
+            <TrendDetail selectedKeyword={selectedKeyword} region={region} />
+          )}
         </main>
       </div>
     </AppShell>

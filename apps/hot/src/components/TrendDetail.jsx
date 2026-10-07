@@ -13,8 +13,8 @@ import { useLocale } from '../i18n/LocaleContext'
 const CACHE_TTL_MS = 10 * 60 * 1000
 const detailCache = new Map()
 
-function cacheKey(keyword, region, locale, mode) {
-  return `${mode}::${region || 'KR'}::${locale || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
+function cacheKey(keyword, region, locale) {
+  return `${region || 'KR'}::${locale || 'ko'}::${String(keyword || '').trim().toLowerCase()}`
 }
 
 function readCache(key) {
@@ -47,7 +47,7 @@ function TabLoader() {
  */
 function TrendDetail({ selectedKeyword, region }) {
   const { locale, t } = useLocale()
-  const { title, relatedQueries = [], mode = 'trend' } = selectedKeyword
+  const { title, relatedQueries = [] } = selectedKeyword
 
   const relatedQueriesKey = useMemo(() => relatedQueries.join('||'), [relatedQueries])
 
@@ -58,7 +58,7 @@ function TrendDetail({ selectedKeyword, region }) {
 
   const loadDetail = useCallback(
     async (isMountedRef) => {
-      const key = cacheKey(title, region, locale, mode)
+      const key = cacheKey(title, region, locale)
       const cached = readCache(key)
       if (cached) {
         setResult(cached)
@@ -71,7 +71,7 @@ function TrendDetail({ selectedKeyword, region }) {
       setErrorMessage(null)
 
       try {
-        const data = await fetchWhyAnalysis(title, region, locale, relatedQueries, mode)
+        const data = await fetchWhyAnalysis(title, region, locale, relatedQueries)
         if (isMountedRef?.current === false) return
         writeCache(key, data)
         setResult(data)
@@ -83,7 +83,7 @@ function TrendDetail({ selectedKeyword, region }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [title, relatedQueriesKey, locale, region, mode],
+    [title, relatedQueriesKey, locale, region],
   )
 
   useEffect(() => {
@@ -117,8 +117,8 @@ function TrendDetail({ selectedKeyword, region }) {
 
   const tabs = [
     { id: 'why', label: t('tabWhy') },
-    { id: 'media', label: t('tabMedia'), count: mediaItems.length },
-    { id: 'news', label: t('tabNews'), count: newsItemsForTab.length },
+    { id: 'media', label: t('tabMedia') },
+    { id: 'news', label: t('tabNews') },
   ]
 
   const isLoading = status === 'loading'
@@ -128,9 +128,7 @@ function TrendDetail({ selectedKeyword, region }) {
       <span className="min-w-[300px] rounded-full bg-wh-surface px-11 py-[19px] text-center text-2xl font-semibold tracking-[-0.02em] text-wh-text shadow-wh-pill-lg sm:text-[26px]">
         {title}
       </span>
-      <p className="-mt-2 text-sm text-wh-muted">
-        {t(mode === 'search' ? 'detailSubtitleSearch' : 'detailSubtitle')}
-      </p>
+      <p className="-mt-2 text-sm text-wh-muted">{t('detailSubtitle')}</p>
 
       {status === 'error' && activeTab === 'why' && (
         <TrendListError
@@ -152,7 +150,6 @@ function TrendDetail({ selectedKeyword, region }) {
                 ${isActive ? 'bg-wh-segment text-wh-text' : 'text-[#5b5955]'}`}
             >
               {tab.label}
-              {typeof tab.count === 'number' && tab.count > 0 ? ` ${tab.count}` : ''}
             </button>
           )
         })}

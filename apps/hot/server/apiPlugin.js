@@ -8,6 +8,7 @@ import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js
 import { fetchMediaForQuery } from './mediaFetch.js'
 import { curateIssueTrends } from './issueCurate.js'
 import { fetchThemeTrends } from './themeTrends.js'
+import { lookup } from './lookup.js'
 import { getOrGenerateWhyAnalysis } from './whyAnalysis.js'
 
 const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
@@ -117,6 +118,45 @@ function createThemeTrendsMiddleware(apiKey) {
   }
 }
 
+function createLookupMiddleware(apiKey) {
+  return async (req, res, next) => {
+    const url = req.url || ''
+    if (!url.startsWith('/api/lookup')) {
+      next()
+      return
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204
+      res.end()
+      return
+    }
+
+    if (req.method !== 'GET') {
+      sendJson(res, 405, { error: 'Method not allowed' })
+      return
+    }
+
+    try {
+      const parsed = new URL(url, 'http://localhost')
+      const q = (parsed.searchParams.get('q') || '').trim()
+      if (!q) {
+        sendJson(res, 400, { error: 'q가 필요합니다.' })
+        return
+      }
+      const payload = await lookup({
+        q,
+        region: (parsed.searchParams.get('region') || 'KR').toUpperCase(),
+        locale: parsed.searchParams.get('locale') || 'ko',
+        apiKey,
+      })
+      sendJson(res, 200, payload)
+    } catch (error) {
+      sendJson(res, 500, { error: error.message || '조회에 실패했습니다.' })
+    }
+  }
+}
+
 function createMediaMiddleware() {
   return async (req, res, next) => {
     const url = req.url || ''
@@ -195,9 +235,8 @@ function createWhyMiddleware(apiKey) {
         return
       }
 
-      const mode = parsed.searchParams.get('mode') === 'search' ? 'search' : 'trend'
       const result = await getOrGenerateWhyAnalysis(
-        { keyword, region, locale, relatedQueries, mode },
+        { keyword, region, locale, relatedQueries },
         apiKey,
       )
       sendJson(res, 200, result)
@@ -276,6 +315,7 @@ export function whyhotApiPlugin() {
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createThemeTrendsMiddleware(apiKey))
+      server.middlewares.use(createLookupMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
@@ -285,6 +325,7 @@ export function whyhotApiPlugin() {
       const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createThemeTrendsMiddleware(apiKey))
+      server.middlewares.use(createLookupMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
       server.middlewares.use(createOpenAiMiddleware(apiKey))
