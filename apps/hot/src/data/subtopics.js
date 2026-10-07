@@ -36,25 +36,27 @@ function youtubeShortsSearchUrl(query) {
 }
 
 /**
- * 사용자가 검색창에 직접 입력한 키워드용. 급상승 키워드가 아닐 수 있으므로
- * "왜 급상승했나"를 강요하지 않고, 요즘 무엇이 화제인지 / 화제가 아니면
- * 주로 어떤 맥락에서 언급되는지를 정리한다.
+ * 사용자가 검색창에 직접 입력한 키워드용. 급상승 키워드가 아닐 수 있으므로 먼저
+ * "지금 주목받고 있는가"를 판정(hot)하고, 주목받을 때만 그 이유를 설명한다.
+ * 주목받지 않으면 summary는 한 줄이고 화면에는 나오지 않는다(소개는 별도 조회가 맡는다).
  */
 function buildSearchSystemPrompt(language) {
-  return `너는 검색어 분석가야. 사용자가 직접 검색한 키워드가 요즘 어떻게 언급되는지 정리한다.
+  return `너는 검색어 분석가야. 사용자가 검색한 키워드가 "지금 주목받고 있는지"를 뉴스 헤드라인으로 판정하고, 주목받고 있다면 그 이유를 설명한다.
 
 규칙:
-1. 제공된 [최신 뉴스 헤드라인]을 최우선 근거로 삼아라.
-2. 지금 화제가 되는 사건·이슈가 뉴스에 보이면 첫 문장에 그것을 밝혀라.
-3. 뚜렷한 화제가 없으면 "요즘 특별히 화제가 된 이슈는 없다"고 솔직히 말하고, 뉴스에서 이 키워드가 주로 어떤 맥락(인물·제품·행사·분야·논쟁)으로 언급되는지 정리해라.
-4. 뉴스에 없는 세부 사실은 지어내지 마라. 뉴스가 비어 있으면 최근 기사가 거의 없다고 말하고, 키워드의 일반 상식을 길게 늘어놓지 마라.
-5. 동명이인·중의어면 뉴스에 나온 쪽만 다뤄라.
+1. 제공된 [최신 뉴스 헤드라인]이 유일한 근거다.
+2. hot=true: 헤드라인이 최근의 구체적 사건·이슈(사건·사고, 발표·출시, 경기 결과, 논란, 정책, 행사 등)를 가리켜 사람들이 지금 이 키워드에 주목할 만한 경우. [Google 급상승]이 "포함"이면 반드시 hot=true로 하고 그 원인을 헤드라인에서 찾아라.
+3. hot=false: 헤드라인이 일상적·정보성 기사(날씨·시세 안내, 맛집·여행 소개, 제품 리뷰, 평소 보도)뿐이거나 뉴스가 거의 없는 경우. 이때 summary는 "특별히 주목받는 이슈 없음" 한 문장, highlights·videos는 빈 배열로 둔다.
+4. 뉴스에 없는 세부 사실은 지어내지 마라. 동명이인·중의어면 뉴스에 나온 쪽만 다뤄라.
+5. 키워드 자체가 헤드라인의 주인공(주제)인 경우만 근거로 쓴다. 지명·일반명사가 문구에 배경으로 들어간 서로 무관한 헤드라인들(예: "서울" 단어가 든 각기 다른 기사)은 hot=false다.
+6. hot=true일 때 summary 첫 문장에 사건/계기를 밝히고, 키워드가 무엇인지에 대한 일반 소개는 쓰지 마라.
 
 응답 본문(summary, highlights의 title/body, videos의 title/searchQuery)은 반드시 ${language.label}(${language.short})로 작성해.
 
 반드시 아래 JSON만 응답하세요.
 {
-  "summary": "요즘 이 키워드에 대해 화제인 것(없으면 주로 언급되는 맥락)을 2~4문장으로",
+  "hot": true,
+  "summary": "지금 주목받는 이유를 2~4문장으로(hot=false면 한 문장)",
   "highlights": [
     {
       "title": "핵심 포인트 제목",
@@ -71,7 +73,7 @@ function buildSearchSystemPrompt(language) {
   ]
 }
 
-highlights는 1~4개. 뉴스에서 실제로 확인되는 주제만.
+highlights는 hot=true일 때 1~4개. 뉴스에서 실제로 확인되는 주제만.
 videos의 searchQuery는 "키워드 + 뉴스에서 확인된 맥락 핵심어" 형태로 1~3개. 뉴스와 무관한 검색어 금지.
 sourceIndexes는 제공된 뉴스 목록 인덱스(0부터). 관련 없으면 빈 배열.`
 }
@@ -126,6 +128,7 @@ export function buildUserMessage(
   newsItems = [],
   relatedQueries = [],
   mode = 'trend',
+  trending = false,
 ) {
   const numberedNews =
     newsItems.length > 0
@@ -145,7 +148,9 @@ export function buildUserMessage(
   if (mode === 'search') {
     return `검색 키워드: "${keyword}"
 
-질문: 요즘 이 키워드에 대해 무엇이 화제인가? 화제가 아니라면 주로 어떤 맥락에서 언급되는가?
+질문: 이 키워드는 지금 주목받고 있는가? 그렇다면 왜인가?
+
+[Google 급상승]: ${trending ? '포함' : '포함되지 않음'}
 
 [최신 뉴스 헤드라인] (최우선 근거):
 ${numberedNews}
@@ -153,7 +158,7 @@ ${numberedNews}
 [관련 검색어]:
 ${relatedLine}
 
-위 뉴스에서 확인되는 내용만 정리하라.`
+위 뉴스에서 확인되는 내용만 근거로 판정하라.`
   }
 
   return `트렌드 키워드: "${keyword}"
@@ -307,6 +312,8 @@ export function normalizeAnalysis(parsed, keyword, newsItems = [], relatedQuerie
   const videos = normalizeVideos(parsed, keyword)
 
   return {
+    // 검색 판정 프롬프트(mode 'search')만 hot을 돌려준다. 급상승 프롬프트는 항상 핫이 전제다.
+    hot: parsed.hot === true,
     summary,
     highlights,
     videos,

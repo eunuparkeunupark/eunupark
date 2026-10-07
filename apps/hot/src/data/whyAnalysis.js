@@ -10,7 +10,6 @@ export async function fetchWhyAnalysis(
   region = 'KR',
   locale = 'ko',
   relatedQueries = [],
-  mode = 'trend',
 ) {
   const q = String(keyword || '').trim()
   if (!q) {
@@ -22,7 +21,6 @@ export async function fetchWhyAnalysis(
     region: region || 'KR',
     locale: locale || 'ko',
   })
-  if (mode === 'search') params.set('mode', 'search')
   if (Array.isArray(relatedQueries) && relatedQueries.length > 0) {
     params.set('related', relatedQueries.slice(0, 6).join('|'))
   }
