@@ -1,5 +1,5 @@
 'use strict';
-// 서버(server.js)와 Vercel 함수(api/*.js)가 함께 쓰는 서비스 계층
+// 서버(local-server.js)와 Vercel 함수(api/*.js)가 함께 쓰는 서비스 계층
 const yahoo = require('./yahoo');
 const demo = require('./demo');
 const { assemble } = require('./stock');
