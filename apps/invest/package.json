@@ -4,8 +4,8 @@
   "private": true,
   "description": "주가 + 사건(뉴스) + 매도/관망/매수 비율 대시보드",
   "scripts": {
-    "start": "node server.js",
-    "demo": "WHYINVEST_DEMO=1 node server.js"
+    "start": "node local-server.js",
+    "demo": "WHYINVEST_DEMO=1 node local-server.js"
   },
   "engines": { "node": ">=18" }
 }

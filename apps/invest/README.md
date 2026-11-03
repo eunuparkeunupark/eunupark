@@ -30,7 +30,7 @@ Yahoo 조회가 실패(차단·오프라인)하면 **DEMO 데이터로 폴백**�
 
 ## 구조
 ```
-server.js        정적 파일 + /api/stock, /api/chart (45초 캐시)
+local-server.js  로컬 실행용 정적 파일 + /api/stock, /api/chart (45초 캐시)
 lib/yahoo.js     Yahoo 클라이언트
 lib/analyze.js   뉴스 분류 + 비율 계산
 lib/stock.js     raw → 응답 조립
