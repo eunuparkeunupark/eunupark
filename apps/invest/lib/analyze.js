@@ -50,7 +50,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
  * @param {number|null} i.lo52
  * @param {number|null} i.pe
  */
-function buildSignal({ events, changePct, ret1m, price, hi52, lo52, pe }) {
+function buildSignal({ events, changePct, ret1m, price, hi52, lo52, pe, lang = 'ko' }) {
+  const en = lang === 'en';
   const comps = []; // {w, c, why}
   const reasons = [];
   const now = Date.now();
@@ -67,9 +68,9 @@ function buildSignal({ events, changePct, ret1m, price, hi52, lo52, pe }) {
     }
     const n = ws ? ss / ws : 0;
     comps.push({ w: 0.45, c: clamp(n, -1, 1) });
-    reasons.push(`뉴스 점수 ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length}건)`);
+    reasons.push(en ? `News score ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length} items)` : `뉴스 점수 ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length}건)`);
   } else {
-    reasons.push('뉴스 없음 → 뉴스 반영 안 함');
+    reasons.push(en ? 'No news → news not used' : '뉴스 없음 → 뉴스 반영 안 함');
   }
 
   // 2) 모멘텀 (가중 0.30): 1개월 60% + 당일 40%
@@ -78,22 +79,22 @@ function buildSignal({ events, changePct, ret1m, price, hi52, lo52, pe }) {
     const b = changePct != null ? Math.tanh(changePct / 100 / 0.03) : 0;
     const m = ret1m != null && changePct != null ? 0.6 * a + 0.4 * b : ret1m != null ? a : b;
     comps.push({ w: 0.3, c: m });
-    if (ret1m != null) reasons.push(`1개월 수익률 ${ret1m >= 0 ? '+' : ''}${(ret1m * 100).toFixed(1)}%`);
-    if (changePct != null) reasons.push(`당일 ${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%`);
+    if (ret1m != null) reasons.push(`${en ? '1-month return' : '1개월 수익률'} ${ret1m >= 0 ? '+' : ''}${(ret1m * 100).toFixed(1)}%`);
+    if (changePct != null) reasons.push(`${en ? 'Today' : '당일'} ${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%`);
   }
 
   // 3) 52주 범위 위치 (가중 0.15): 고점 근처일수록 감점, 저점 근처일수록 가점
   if (price != null && hi52 != null && lo52 != null && hi52 > lo52) {
     const p = clamp((price - lo52) / (hi52 - lo52), 0, 1);
     comps.push({ w: 0.15, c: (0.5 - p) * 1.2 });
-    reasons.push(`52주 범위 내 위치 ${Math.round(p * 100)}%`);
+    reasons.push(`${en ? 'Position in 52-week range' : '52주 범위 내 위치'} ${Math.round(p * 100)}%`);
   }
 
   // 4) 밸류에이션 (가중 0.10): trailing P/E 구간
   if (pe != null && isFinite(pe)) {
     const c = pe <= 0 ? -0.3 : pe < 15 ? 0.4 : pe < 25 ? 0.1 : pe < 40 ? -0.1 : pe < 80 ? -0.4 : -0.7;
     comps.push({ w: 0.1, c });
-    reasons.push(`P/E ${pe.toFixed(1)}${pe >= 80 ? ' (고평가 구간)' : pe <= 0 ? ' (적자)' : ''}`);
+    reasons.push(`P/E ${pe.toFixed(1)}${pe >= 80 ? (en ? ' (rich valuation)' : ' (고평가 구간)') : pe <= 0 ? (en ? ' (loss-making)' : ' (적자)') : ''}`);
   }
 
   const wsum = comps.reduce((s, x) => s + x.w, 0);

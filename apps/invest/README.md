@@ -14,6 +14,17 @@ npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
   로그아웃 상태에서 ♥ 누르면 Google 로그인 팝업 → 로그인 직후 그 종목이 자동 추가됨.
 - 즐겨찾기는 Firestore `users/{uid}.favs` 에 계정별 저장.
 
+## 언어 (한국어 / EN)
+- 왼쪽 위 `한국어 | EN` 버튼. 처음엔 브라우저 언어를 따르고, 선택은 localStorage(`wi.lang`)에 저장.
+- UI 문구·날짜 형식·점수 근거 문구가 모두 전환됨.
+- **한국어 선택 시 뉴스(제목·요약)는 자동 번역**. 제목에 마우스를 올리면 영어 원문 표시. 번역 실패 시 원문(영어)을 보여주고 안내 문구 표시.
+- 번역 방식 (`lib/translate.js`, 서버에서 실행, 45초 캐시 + 문장 단위 메모리 캐시):
+  1. `ANTHROPIC_API_KEY` 환경변수가 있으면 Claude API (기본 모델 `claude-haiku-5-5`, `WHYINVEST_MODEL` 로 변경 가능) — 품질 우선.
+  2. 없거나 실패하면 Google 번역 **비공식** 엔드포인트(키 불필요, 호출 제한·차단 가능).
+  3. 둘 다 실패 → 원문.
+- Vercel: Project Settings → Environment Variables 에 `ANTHROPIC_API_KEY` 추가 후 Redeploy. 키는 서버에서만 사용되고 브라우저로 나가지 않음.
+- 사건 배지 영어 표기: ▼ 악재 / – 중립 / ▲ 호재.
+
 ## Firebase 설정 (로그인 · 즐겨찾기 저장)
 설정 전에는 로그인 버튼이 안내 토스트만 띄우고, 검색·상세 조회는 정상 동작.
 1. https://console.firebase.google.com → 프로젝트 생성(**기존 프로젝트와 별도 권장**).
@@ -48,6 +59,7 @@ lib/analyze.js   뉴스 분류 + 비율 계산
 lib/stock.js     raw → 응답 조립
 lib/demo.js      데모 데이터 (시드 난수)
 lib/alias.js     한글/별칭 → 티커 검색 사전
+lib/translate.js 뉴스 번역 (Claude → Google 비공식 → 원문)
 public/          index.html, style.css, app.js (바닐라 JS, SVG 차트), auth.js (Firebase), firebase-config.js
 api/             Vercel 서버리스 함수 (stock, chart, search)
 firestore.rules  Firestore 보안 규칙

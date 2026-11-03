@@ -162,44 +162,50 @@ function seriesChart(p, key, day) {
 }
 
 const NEG = [
-  (n) => ({ title: `${n} 공급망 지연 우려`, desc: '주요 부품 공급 차질 보도, 단기 실적 우려' }),
-  (n) => ({ title: `${n} 소송 제기`, desc: '규제 당국 조사 착수, 벌금 가능성' }),
-  (n) => ({ title: `${n} 목표가 하향`, desc: '애널리스트 투자의견 하향, 성장 둔화 우려' }),
+  (n, en) => (en ? { title: `${n} supply chain delay concerns`, desc: 'Reports of key parts shortage, near-term earnings worries' } : { title: `${n} 공급망 지연 우려`, desc: '주요 부품 공급 차질 보도, 단기 실적 우려' }),
+  (n, en) => (en ? { title: `${n} hit with lawsuit`, desc: 'Regulator opens probe, possible fines' } : { title: `${n} 소송 제기`, desc: '규제 당국 조사 착수, 벌금 가능성' }),
+  (n, en) => (en ? { title: `${n} price target cut`, desc: 'Analyst downgrade, slowing growth worries' } : { title: `${n} 목표가 하향`, desc: '애널리스트 투자의견 하향, 성장 둔화 우려' }),
 ];
 const POS = [
-  (n) => ({ title: `${n} 신제품 공개`, desc: '신제품 공개, 시장 반응 뜨겁' }),
-  (n) => ({ title: `${n} 대형 수주`, desc: '대규모 수주 소식, 매출 증가 기대' }),
-  (n) => ({ title: `${n} 분기 흑자 확대`, desc: '이익 개선, 가이던스 상향' }),
+  (n, en) => (en ? { title: `${n} unveils new product`, desc: 'New product unveiled, market response is hot' } : { title: `${n} 신제품 공개`, desc: '신제품 공개, 시장 반응 뜨겁' }),
+  (n, en) => (en ? { title: `${n} wins large order`, desc: 'Large contract win, revenue growth expected' } : { title: `${n} 대형 수주`, desc: '대규모 수주 소식, 매출 증가 기대' }),
+  (n, en) => (en ? { title: `${n} quarterly profit expands`, desc: 'Earnings improve, guidance raised' } : { title: `${n} 분기 흑자 확대`, desc: '이익 개선, 가이던스 상향' }),
 ];
 const MID = [
-  (n) => ({ title: `${n} 실적 발표`, desc: '매출은 예상 상회, 비용 부담은 지속' }),
-  (n) => ({ title: `${n} 경영진 인터뷰`, desc: '향후 계획 언급, 구체 수치는 없음' }),
-  (n) => ({ title: `${n} 주주총회 개최`, desc: '안건 통과, 주가 영향은 제한적' }),
+  (n, en) => (en ? { title: `${n} earnings release`, desc: 'Revenue beat expectations, cost pressure persists' } : { title: `${n} 실적 발표`, desc: '매출은 예상 상회, 비용 부담은 지속' }),
+  (n, en) => (en ? { title: `${n} executive interview`, desc: 'Future plans mentioned, no concrete figures' } : { title: `${n} 경영진 인터뷰`, desc: '향후 계획 언급, 구체 수치는 없음' }),
+  (n, en) => (en ? { title: `${n} shareholder meeting`, desc: 'Agenda approved, limited price impact' } : { title: `${n} 주주총회 개최`, desc: '안건 통과, 주가 영향은 제한적' }),
 ];
 
-function news(sym, p) {
+function news(sym, p, lang) {
+  const en = lang === 'en';
   const now = Date.now();
   if (sym === 'TSLA') {
-    return [
-      { title: 'TESLA 충돌 사건사고', desc: '테슬라 로드스터 지나가는 차량과 충돌, 안전 우려', score: -0.7, time: now - 3 * 3.6e6 },
-      { title: '테슬라 Z 공개', desc: '테슬라 Z공개, 반응 뜨겁', score: 0.7, time: now - 6 * 3.6e6 },
-      { title: '실적 공개', desc: '테슬라의 실적 공개, 매출 좋지만 빚 많음', score: 0.0, time: now - 9 * 3.6e6 },
-    ];
+    return en
+      ? [
+        { title: 'Tesla crash incident', desc: 'Tesla Roadster collides with a passing vehicle, safety concerns', score: -0.7, time: now - 3 * 3.6e6 },
+        { title: 'Tesla Z unveiled', desc: 'Tesla Z unveiled, hot response', score: 0.7, time: now - 6 * 3.6e6 },
+        { title: 'Earnings release', desc: "Tesla's earnings: strong sales but heavy debt", score: 0.0, time: now - 9 * 3.6e6 },
+      ]
+      : [
+        { title: 'TESLA 충돌 사건사고', desc: '테슬라 로드스터 지나가는 차량과 충돌, 안전 우려', score: -0.7, time: now - 3 * 3.6e6 },
+        { title: '테슬라 Z 공개', desc: '테슬라 Z공개, 반응 뜨겁', score: 0.7, time: now - 6 * 3.6e6 },
+        { title: '실적 공개', desc: '테슬라의 실적 공개, 매출 좋지만 빚 많음', score: 0.0, time: now - 9 * 3.6e6 },
+      ];
   }
   const rnd = mulberry32(p.seed ^ 0x9e);
-  const base = sym;
   const used = new Set();
   return [0, 1, 2].map((i) => {
     const sc = +((rnd() * 2 - 1) * 0.9).toFixed(2);
     const pool = sc < -0.25 ? NEG : sc > 0.25 ? POS : MID;
-    let t = pool[Math.floor(rnd() * pool.length)](base);
-    for (const f of pool) { if (!used.has(t.title)) break; t = f(base); } // 같은 제목 반복 방지
-    used.add(t.title);
-    return { ...t, score: sc, time: now - (i + 1) * 3 * 3.6e6 };
+    let k = Math.floor(rnd() * pool.length);
+    for (let tries = 0; tries < pool.length && used.has(`${sc < -0.25 ? 'n' : sc > 0.25 ? 'p' : 'm'}${k}`); tries++) k = (k + 1) % pool.length;
+    used.add(`${sc < -0.25 ? 'n' : sc > 0.25 ? 'p' : 'm'}${k}`);
+    return { ...pool[k](sym, en), score: sc, time: now - (i + 1) * 3 * 3.6e6 };
   });
 }
 
-function rawDemo(symbol, note) {
+function rawDemo(symbol, note, lang = 'ko') {
   const sym = symbol.toUpperCase();
   const p = profile(sym);
   const day = lastTradingDay();
@@ -226,7 +232,7 @@ function rawDemo(symbol, note) {
     },
     chart: { range: '1D', tz: TZ, prevClose: p.prev, session: c.session, points: c.points },
     closes: six,
-    news: news(sym, p),
+    news: news(sym, p, lang),
     source: 'demo',
     note: note || 'demo',
   };

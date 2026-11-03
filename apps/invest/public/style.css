@@ -193,3 +193,10 @@ body.empty-mode .search { margin-top: 0; }
 @media (max-width: 720px) { .auth .name { display: none; } .logo { font-size: 22px; } }
 .grid.one { grid-template-columns: minmax(0, 900px); justify-content: center; }
 .grid.one .cell.grid-mode { --u: .85; }
+
+/* ---------- language switcher ---------- */
+.lang { position: absolute; left: 0; top: 50%; transform: translateY(-50%); display: flex; background: #fff; border-radius: 999px; box-shadow: var(--shadow); padding: 3px; }
+.lang button { padding: 5px 12px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.lang button.on { background: #111; color: #fff; }
+.badge { font-size: calc(var(--u) * 16px); }
+@media (max-width: 720px) { .lang button { padding: 4px 9px; font-size: 12px; } }

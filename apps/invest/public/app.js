@@ -29,6 +29,64 @@
   const $form = document.getElementById('searchForm');
   const $q = document.getElementById('q');
   const $sugg = document.getElementById('sugg');
+  const $lang = document.getElementById('langBox');
+
+  // ---------- i18n ----------
+  const I18N = {
+    ko: {
+      logoAria: 'WhyInvest 홈', placeholder: '어떤 종목이 궁금하세요?', searchAria: '종목 검색', hero: '아직 즐겨찾기한 종목이 없습니다',
+      hintUser: '종목을 검색해서 상세 화면의 ♥ 를 누르면 여기에 표시됨', hintGuest: '로그인하면 즐겨찾기를 저장하고 여기서 바로 볼 수 있음',
+      signin: 'Google 로그인', signout: '로그아웃', back: '← 목록', pages: '페이지',
+      chartEmpty: '차트 데이터 없음', chartAria: (s, r) => `${s} ${r} 차트`, loading: '불러오는 중…', retry: '다시 시도',
+      noEvents: '관련 사건(뉴스) 없음', score: '뉴스 점수', verdict: '종합 판단', sell: '매도', hold: '관망', buy: '매수',
+      badge: { 악: '악', 중: '중', 상: '상' }, badgeWord: { 악: '악재', 중: '중립', 상: '호재' },
+      open: '장중', post: '시간외', closed: '마감', ah: '시간외', today: '오늘', disclaimer: '안내', how: '산출 방식',
+      stat: { open: '시가', high: '고가', low: '저가', cap: '시가총액', pe: 'PER', hi52: '52주 최고', lo52: '52주 최저', div: '배당수익률', divAmt: '분기 배당금' },
+      note: '뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐.',
+      trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
+      fav: '즐겨찾기', del: '삭제',
+      banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
+      tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
+      tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
+      confirmDel: (s) => `${s} 즐겨찾기에서 삭제?`, lang: '언어',
+      dlgTitle: '안내 / 산출 방식', close: '닫기',
+      dlg: ['시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.', '<b>종합 판단</b>= 매도/관망/매수 중 중간값이 가장 큰 칸.',
+        '점수 = 뉴스 45% (키워드 사전 분류, 최근 뉴스일수록 가중) + 모멘텀 30% (1개월·당일) + 52주 범위 위치 15% + P/E 구간 10%.',
+        '점수 → softmax 로 비율화. 범위(~)는 뉴스 건수가 적을수록 넓어짐.', '뉴스 분류는 단어 매칭이라 반어·맥락 못 읽음. 사건 배지(악/중/상)는 참고용.',
+        '백테스트 안 된 휴리스틱. 수익 보장 근거 없음.', '한국어 선택 시 뉴스는 자동 번역(번역 품질은 보장 안 됨).'],
+    },
+    en: {
+      logoAria: 'WhyInvest home', placeholder: 'Which stock are you curious about?', searchAria: 'Search stocks', hero: 'No favorite stocks yet',
+      hintUser: 'Search a stock and tap ♥ on its page to show it here', hintGuest: 'Sign in to save favorites and see them right here',
+      signin: 'Sign in with Google', signout: 'Sign out', back: '← List', pages: 'Pages',
+      chartEmpty: 'No chart data', chartAria: (s, r) => `${s} ${r} chart`, loading: 'Loading…', retry: 'Retry',
+      noEvents: 'No related news', score: 'News score', verdict: 'Verdict', sell: 'Sell', hold: 'Hold', buy: 'Buy',
+      badge: { 악: '▼', 중: '–', 상: '▲' }, badgeWord: { 악: 'Negative', 중: 'Neutral', 상: 'Positive' },
+      open: 'Market open', post: 'After hours', closed: 'Closed', ah: 'After hours', today: 'today', disclaimer: 'Disclaimer', how: 'How it works',
+      stat: { open: 'Open', high: 'High', low: 'Low', cap: 'Mkt cap', pe: 'P/E ratio', hi52: '52-wk high', lo52: '52-wk low', div: 'Dividend', divAmt: 'Qtrly Div Amt' },
+      note: 'Reference value computed from news keywords + price momentum. Not investment advice. Ranges widen when there is less news.',
+      trOk: '', trFail: '',
+      fav: 'Favorite', del: 'Remove',
+      banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
+      tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
+      tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
+      confirmDel: (s) => `Remove ${s} from favorites?`, lang: 'Language',
+      dlgTitle: 'Notes / How it works', close: 'Close',
+      dlg: ['Quotes may be delayed or wrong. Not investment advice. You are responsible for your gains and losses.', '<b>Verdict</b> = the Sell/Hold/Buy box with the highest midpoint.',
+        'Score = news 45% (keyword-dictionary classification, recent news weighted more) + momentum 30% (1-month, today) + 52-week range position 15% + P/E bucket 10%.',
+        'Score → percentages via softmax. Ranges (~) widen when there is less news.', 'News classification is plain word matching: it misses sarcasm and context. Event badges are for reference only.',
+        'An un-backtested heuristic. No evidence it earns returns.'],
+    },
+  };
+  const detectLang = () => {
+    let l = null;
+    try { l = localStorage.getItem('wi.lang'); } catch { /* ignore */ }
+    if (l === 'ko' || l === 'en') return l;
+    return /^ko/i.test(navigator.language || '') ? 'ko' : 'en';
+  };
+  state.lang = detectLang();
+  const L10 = () => I18N[state.lang];
+  const locale = () => (state.lang === 'ko' ? 'ko-KR' : 'en-US');
 
   // ---------- utils ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,13 +112,13 @@
 
   // ---------- time formatting ----------
   const fmtCache = {};
-  const dtf = (tz, opts) => {
-    const k = tz + JSON.stringify(opts);
-    return (fmtCache[k] ||= new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }));
+  const dtf = (tz, opts, loc = 'en-US') => {
+    const k = loc + tz + JSON.stringify(opts);
+    return (fmtCache[k] ||= new Intl.DateTimeFormat(loc, { timeZone: tz, ...opts }));
   };
-  const fmtTime = (sec, tz) => dtf(tz, { hour: 'numeric', minute: '2-digit' }).format(sec * 1000);
-  const fmtDate = (sec, tz) => dtf(tz, { month: 'short', day: 'numeric' }).format(sec * 1000);
-  const fmtDateYear = (sec, tz) => dtf(tz, { month: 'short', year: 'numeric' }).format(sec * 1000);
+  const fmtTime = (sec, tz) => dtf(tz, { hour: 'numeric', minute: '2-digit' }, locale()).format(sec * 1000);
+  const fmtDate = (sec, tz) => dtf(tz, { month: 'short', day: 'numeric' }, locale()).format(sec * 1000);
+  const fmtDateYear = (sec, tz) => dtf(tz, { month: 'short', year: 'numeric' }, locale()).format(sec * 1000);
   const tzAbbr = (sec, tz) => (dtf(tz, { timeZoneName: 'short' }).formatToParts(sec * 1000).find((p) => p.type === 'timeZoneName') || {}).value || '';
   function hm(sec, tz) {
     const p = dtf(tz, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(sec * 1000);
@@ -83,7 +141,7 @@
 
   function chartSvg(sym, ch) {
     const pts = (ch && ch.points) || [];
-    if (pts.length < 2) return '<div class="empty">차트 데이터 없음</div>';
+    if (pts.length < 2) return `<div class="empty">${L10().chartEmpty}</div>`;
     const tz = ch.tz || 'America/New_York';
     const is1d = ch.range === '1D';
     const W = 560, H = 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
@@ -127,7 +185,7 @@
     const gid = `g_${idOf(sym)}`;
     const base = H - B;
 
-    let svg = `<svg class="ch" data-sym="${esc(sym)}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(sym)} ${esc(ch.range)} 차트">`;
+    let svg = `<svg class="ch" data-sym="${esc(sym)}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(L10().chartAria(sym, ch.range))}">`;
     svg += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
 
     // y grid + labels
@@ -186,24 +244,27 @@
   // ---------- cells ----------
   function eventHtml(e) {
     const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
-    return `<article class="ev"><h3>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="뉴스 점수 ${e.score}">${e.label}</span></article>`;
+    const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
+    return `<article class="ev"><h3${orig}>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
   }
 
   function statsHtml(s) {
+    const L = L10().stat;
     const r = (k, v) => `<div class="r"><dt>${k}</dt><dd>${v}</dd></div>`;
     return `<div class="stats">
-      <dl>${r('Open', num(s.open))}${r('High', num(s.high))}${r('Low', num(s.low))}</dl>
-      <dl>${r('Mkt cap', cap(s.cap))}${r('P/E ratio', num(s.pe))}${r('52-wk high', num(s.hi52))}${r('52-wk low', num(s.lo52))}</dl>
-      <dl>${r('Dividend', s.dividend != null ? `${num(s.dividend)}%` : '-')}${r('Qtrly Div Amt', s.divAmt != null ? num(s.divAmt) : '-')}</dl>
+      <dl>${r(L.open, num(s.open))}${r(L.high, num(s.high))}${r(L.low, num(s.low))}</dl>
+      <dl>${r(L.cap, cap(s.cap))}${r(L.pe, num(s.pe))}${r(L.hi52, num(s.hi52))}${r(L.lo52, num(s.lo52))}</dl>
+      <dl>${r(L.div, s.dividend != null ? `${num(s.dividend)}%` : '-')}${r(L.divAmt, s.divAmt != null ? num(s.divAmt) : '-')}</dl>
     </div>`;
   }
 
   function metaLine(d) {
     const tz = d.tz || 'America/New_York';
     const t = d.lastTs;
-    if (d.marketState === 'REGULAR') return `Market open • ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
-    if (d.marketState === 'POST') return `After hours • ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
-    return `Closed: ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
+    const when = `${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
+    if (d.marketState === 'REGULAR') return `${L10().open} • ${when}`;
+    if (d.marketState === 'POST') return `${L10().post} • ${when}`;
+    return `${L10().closed}: ${when}`;
   }
 
   function quoteHtml(sym, d, mode) {
@@ -221,24 +282,29 @@
       <div class="q-price">
         <span class="p">${num(d.price)}</span><span class="cur">${esc(d.currency)}</span>
         <span class="chip">${d.change >= 0 ? '↑' : '↓'} ${num(Math.abs(d.changePct))}%</span>
-        <span class="q-abs txt ${dir}">${signed(d.change)} today</span>
+        <span class="q-abs txt ${dir}">${signed(d.change)} ${L10().today}</span>
       </div>
-      <div class="q-meta">${esc(metaLine(d))} • <button class="link" data-disc>Disclaimer</button></div>
-      ${ah ? `<div class="q-meta">After hours ${num(ah.price)} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change)} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
+      <div class="q-meta">${esc(metaLine(d))} • <button class="link" data-disc>${L10().disclaimer}</button></div>
+      ${ah ? `<div class="q-meta">${L10().ah} ${num(ah.price)} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change)} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
       <div class="tabs">${tabs}</div>
-      <div class="chart" data-chart>${ch ? chartSvg(sym, ch) : '<div class="empty">불러오는 중…</div>'}</div>
+      <div class="chart" data-chart>${ch ? chartSvg(sym, ch) : `<div class="empty">${L10().loading}</div>`}</div>
       ${statsHtml(d.stats)}
     </div>`;
   }
 
+  function trNote(d) {
+    if (state.lang !== 'ko' || !d.translate) return '';
+    return ` ${d.translate.ok ? L10().trOk : L10().trFail}`;
+  }
+
   function signalHtml(d, mode) {
     const s = d.signal;
-    const tile = (k, label) => `<div class="tile ${k} ${s.verdict === k ? 'top' : ''}">${s.verdict === k ? '<i class="flag">종합 판단</i>' : ''}<b>${label}</b><span>${s[k].lo}~${s[k].hi}%</span></div>`;
+    const tile = (k, label) => `<div class="tile ${k} ${s.verdict === k ? 'top' : ''}">${s.verdict === k ? `<i class="flag">${L10().verdict}</i>` : ''}<b>${label}</b><span>${s[k].lo}~${s[k].hi}%</span></div>`;
     const why = mode === 'detail'
       ? `<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-         <p class="note">뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐. <button class="link" data-disc style="text-decoration:underline">산출 방식</button></p>`
+         <p class="note">${L10().note}${trNote(d)} <button class="link" data-disc style="text-decoration:underline">${L10().how}</button></p>`
       : '';
-    return `<div class="card signal"><div class="tiles">${tile('sell', '매도')}${tile('hold', '관망')}${tile('buy', '매수')}</div>${why}</div>`;
+    return `<div class="card signal"><div class="tiles">${tile('sell', L10().sell)}${tile('hold', L10().hold)}${tile('buy', L10().buy)}</div>${why}</div>`;
   }
 
   function cellHtml(sym, mode) {
@@ -248,16 +314,16 @@
     const label = `${esc(ex)}${esc(sym)}`;
     const pill = `<div class="pill-row"><div class="pill">
       ${mode === 'grid' ? `<button class="sym" data-open="${esc(sym)}">${label}</button>` : `<span class="sym">${label}</span>`}
-      <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="즐겨찾기" aria-pressed="${fav}">♥</button>
-      ${state.edit && mode === 'grid' ? `<button class="del" data-del="${esc(sym)}" aria-label="삭제">×</button>` : ''}
+      <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="${L10().fav}" aria-pressed="${fav}">♥</button>
+      ${state.edit && mode === 'grid' ? `<button class="del" data-del="${esc(sym)}" aria-label="${L10().del}">×</button>` : ''}
     </div></div>`;
 
     let body;
-    if (!st || st.status === 'loading') body = '<div class="loading" style="grid-column:1/-1">불러오는 중…</div>';
-    else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">다시 시도</button></div>`;
+    if (!st || st.status === 'loading') body = `<div class="loading" style="grid-column:1/-1">${L10().loading}</div>`;
+    else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">${L10().retry}</button></div>`;
     else {
       const d = st.d;
-      const evs = d.events.length ? d.events.map(eventHtml).join('') : '<article class="ev empty">관련 사건(뉴스) 없음</article>';
+      const evs = d.events.length ? d.events.map(eventHtml).join('') : `<article class="ev empty">${L10().noEvents}</article>`;
       body = `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
     }
     return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}" data-sym="${esc(sym)}" data-mode="${mode}">${pill}<div class="body">${body}</div></section>`;
@@ -277,7 +343,7 @@
     const demo = Object.values(state.data).find((s) => s && s.d && s.d.source === 'demo');
     if (!demo) { $banner.hidden = true; return; }
     $banner.hidden = false;
-    $banner.textContent = `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${demo.d.note || '실시간 연결 없음'}). 투자 판단에 사용 금지.`;
+    $banner.textContent = L10().banner(demo.d.note || L10().bannerNote);
   }
 
   // ---------- data ----------
@@ -286,7 +352,8 @@
     if (!force && cur && cur.status === 'ok' && Date.now() - cur.t < STALE_MS) return;
     if (!cur || cur.status !== 'ok') { state.data[sym] = { status: 'loading' }; refreshCell(sym); }
     try {
-      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}`);
+      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}&lang=${state.lang}`);
+      if (d.lang !== state.lang) return; // 로딩 중 언어가 바뀐 경우 폐기 (바뀐 언어로 다시 로드됨)
       state.data[sym] = { status: 'ok', d, t: Date.now() };
     } catch (e) {
       if (cur && cur.status === 'ok') return; // 새로고침 실패 시 기존 값 유지
@@ -299,7 +366,7 @@
     state.range[sym] = key;
     if (key !== '1D' && !state.charts[`${sym}|${key}`]) {
       try { state.charts[`${sym}|${key}`] = await api(`/api/chart?symbol=${encodeURIComponent(sym)}&range=${encodeURIComponent(key)}`); }
-      catch (e) { toast(`차트 로드 실패: ${e.message}`); state.range[sym] = '1D'; }
+      catch (e) { toast(L10().tChart(e.message)); state.range[sym] = '1D'; }
     }
     refreshCell(sym);
   }
@@ -309,12 +376,12 @@
 
   async function persistFavs(next, prev) {
     try { await A().saveFavs(next); }
-    catch (e) { state.favs = prev; toast(`저장 실패: ${e.message}`); render(); }
+    catch (e) { state.favs = prev; toast(L10().tSave(e.message)); render(); }
   }
 
   function toggleFav(sym) {
     if (!state.user) {
-      if (!state.authEnabled) { toast('로그인 기능 미설정 (README의 Firebase 설정 참고)'); return; }
+      if (!state.authEnabled) { toast(L10().tAuthOff); return; }
       state.pendingFav = sym;
       signIn();
       return;
@@ -330,7 +397,7 @@
     catch (e) {
       state.pendingFav = null;
       if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
-      toast(`로그인 실패: ${e.code || e.message}`);
+      toast(L10().tLogin(e.code || e.message));
     }
   }
 
@@ -340,7 +407,7 @@
     state.user = user || null;
     if (user) {
       try { state.favs = await A().loadFavs(); }
-      catch (e) { state.favs = []; toast(`즐겨찾기 불러오기 실패: ${e.message}`); }
+      catch (e) { state.favs = []; toast(L10().tFavLoad(e.message)); }
       if (state.pendingFav) {
         const s = state.pendingFav;
         state.pendingFav = null;
@@ -363,9 +430,9 @@
     if (!state.authReady) { $auth.innerHTML = ''; return; }
     if (state.user) {
       const photo = state.user.photo ? `<img src="${esc(state.user.photo)}" alt="" referrerpolicy="no-referrer">` : '';
-      $auth.innerHTML = `${photo}<span class="name">${esc(state.user.name || state.user.email || '')}</span><button data-signout>로그아웃</button>`;
+      $auth.innerHTML = `${photo}<span class="name">${esc(state.user.name || state.user.email || '')}</span><button data-signout>${L10().signout}</button>`;
     } else {
-      $auth.innerHTML = '<button data-signin>Google 로그인</button>';
+      $auth.innerHTML = `<button data-signin>${L10().signin}</button>`;
     }
   }
 
@@ -373,6 +440,29 @@
   if (window.WIAuthLast) onAuth(window.WIAuthLast);
   // auth.js 가 로드되지 않으면(차단/오프라인) 로그아웃 상태로 진행
   setTimeout(() => { if (!state.authReady) onAuth({ user: null, enabled: false }); }, 4000);
+
+  // ---------- language ----------
+  function applyStatic() {
+    document.documentElement.lang = state.lang;
+    $q.placeholder = L10().placeholder;
+    $q.setAttribute('aria-label', L10().searchAria);
+    $hero.querySelector('p').textContent = L10().hero;
+    document.querySelector('.logo').setAttribute('aria-label', L10().logoAria);
+    $lang.setAttribute('aria-label', L10().lang);
+    $lang.innerHTML = ['ko', 'en'].map((l) => `<button data-lang="${l}" class="${l === state.lang ? 'on' : ''}" aria-pressed="${l === state.lang}">${l === 'ko' ? '한국어' : 'EN'}</button>`).join('');
+  }
+
+  function setLang(l) {
+    if (l === state.lang) return;
+    state.lang = l;
+    try { localStorage.setItem('wi.lang', l); } catch { /* ignore */ }
+    state.data = {}; // 뉴스/문구가 언어별이라 다시 로드
+    hideSug();
+    sugItems = [];
+    applyStatic();
+    renderAuth();
+    render();
+  }
 
   // ---------- views ----------
   function route() {
@@ -389,14 +479,14 @@
     $hint.hidden = !empty;
     if (empty) {
       $hint.textContent = state.user
-        ? '종목을 검색해서 상세 화면의 ♥ 를 누르면 여기에 표시됨'
-        : state.authEnabled ? '로그인하면 즐겨찾기를 저장하고 여기서 바로 볼 수 있음' : '';
+        ? L10().hintUser
+        : state.authEnabled ? L10().hintGuest : '';
     }
 
     let syms = [];
     if (r.view === 'detail') {
       syms = [r.sym];
-      $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">← 목록</a>${cellHtml(r.sym, 'detail')}</div>`;
+      $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">${L10().back}</a>${cellHtml(r.sym, 'detail')}</div>`;
     } else if (!state.favs.length) {
       $app.innerHTML = '';
     } else {
@@ -405,7 +495,7 @@
       state.page = Math.min(Math.max(1, state.page), pages);
       syms = all.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
       const pager = pages > 1
-        ? `<nav class="pager" aria-label="페이지"><button data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.page ? 'on' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}<button data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>→</button></nav>`
+        ? `<nav class="pager" aria-label="${L10().pages}"><button data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.page ? 'on' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}<button data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>→</button></nav>`
         : '';
       $app.innerHTML = `<div class="grid ${syms.length === 1 ? 'one' : ''}">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}`;
       const b = document.createElement('button');
@@ -419,15 +509,7 @@
   }
 
   function disclaimer() {
-    $dlg.innerHTML = `<h4>안내 / 산출 방식</h4>
-      <ul>
-        <li>시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.</li>
-        <li><b>종합 판단</b>= 매도/관망/매수 중 중간값이 가장 큰 칸.</li>
-        <li>점수 = 뉴스 45% (키워드 사전 분류, 최근 뉴스일수록 가중) + 모멘텀 30% (1개월·당일) + 52주 범위 위치 15% + P/E 구간 10%.</li>
-        <li>점수 → softmax 로 비율화. 범위(~)는 뉴스 건수가 적을수록 넓어짐.</li>
-        <li>뉴스 분류는 단어 매칭이라 반어·맥락 못 읽음. 사건 배지(악/중/상)는 참고용.</li>
-        <li>백테스트 안 된 휴리스틱. 수익 보장 근거 없음.</li>
-      </ul><button class="close" value="close">닫기</button>`;
+    $dlg.innerHTML = `<h4>${L10().dlgTitle}</h4><ul>${L10().dlg.map((x) => `<li>${x}</li>`).join('')}</ul><button class="close" value="close">${L10().close}</button>`;
     $dlg.showModal();
   }
 
@@ -447,7 +529,7 @@
   async function fetchSug(v) {
     const seq = ++sugSeq;
     try {
-      const j = await api(`/api/search?q=${encodeURIComponent(v)}`);
+      const j = await api(`/api/search?q=${encodeURIComponent(v)}&lang=${state.lang}`);
       if (seq !== sugSeq) return null;
       sugItems = j.results || [];
     } catch { if (seq !== sugSeq) return null; sugItems = []; }
@@ -485,7 +567,7 @@
     if (!v) return;
     const items = await fetchSug(v);
     if (items && items.length) openSymbol(items[0].symbol);
-    else toast('검색 결과 없음');
+    else toast(L10().tNone);
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('.search')) hideSug(); });
 
@@ -494,13 +576,14 @@
     const t = e.target.closest('button, a');
     if (!t) return;
     const cell = t.closest('.cell');
+    if (t.dataset.lang) { setLang(t.dataset.lang); return; }
     if (t.id === 'editBtn') { state.edit = !state.edit; render(); return; }
     if (t.dataset.pick) { openSymbol(t.dataset.pick); return; }
     if (t.dataset.open) { location.hash = `#/s/${encodeURIComponent(t.dataset.open)}`; return; }
     if (t.dataset.fav) { toggleFav(t.dataset.fav); return; }
     if (t.dataset.del) {
       const s = t.dataset.del;
-      if (!confirm(`${s} 즐겨찾기에서 삭제?`)) return;
+      if (!confirm(L10().confirmDel(s))) return;
       const prev = state.favs;
       state.favs = prev.filter((x) => x !== s);
       render();
@@ -512,11 +595,11 @@
     if (t.dataset.retry) { load(t.dataset.retry, true); return; }
     if (t.dataset.disc !== undefined) { disclaimer(); return; }
     if (t.dataset.signin !== undefined) {
-      if (!state.authEnabled) { toast('로그인 기능 미설정 (README의 Firebase 설정 참고)'); return; }
+      if (!state.authEnabled) { toast(L10().tAuthOff); return; }
       signIn();
       return;
     }
-    if (t.dataset.signout !== undefined) { A().signOut().catch((err) => toast(`로그아웃 실패: ${err.message}`)); return; }
+    if (t.dataset.signout !== undefined) { A().signOut().catch((err) => toast(L10().tLogout(err.message))); return; }
     if (t.classList.contains('close')) $dlg.close();
   });
 
@@ -555,5 +638,6 @@
     document.querySelectorAll('.cell').forEach((el) => load(el.dataset.sym, true));
   }, STALE_MS);
 
+  applyStatic();
   render();
 })();

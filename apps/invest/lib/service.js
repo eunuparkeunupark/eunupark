@@ -4,6 +4,7 @@ const yahoo = require('./yahoo');
 const demo = require('./demo');
 const { assemble } = require('./stock');
 const { searchAlias } = require('./alias');
+const { translateBatch } = require('./translate');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -106,16 +107,35 @@ async function liveRaw(sym) {
   };
 }
 
-async function getStock(sym) {
-  if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1'));
+const normLang = (x) => (x === 'en' ? 'en' : 'ko');
+
+async function translateEvents(v) {
+  if (!v.events.length) return v;
+  const texts = v.events.flatMap((e) => [e.title, e.desc || '']);
+  const r = await translateBatch(texts, 'ko');
+  v.events = v.events.map((e, i) => ({
+    ...e,
+    title: r.texts[i * 2],
+    desc: r.texts[i * 2 + 1],
+    origTitle: e.title,
+    origDesc: e.desc || '',
+  }));
+  v.translate = { ok: r.ok, provider: r.provider, error: r.error };
+  return v;
+}
+
+async function getStock(sym, lang) {
+  if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
   try {
-    const v = assemble(await liveRaw(sym));
+    let v = assemble(await liveRaw(sym), lang);
     demoSyms.delete(sym);
+    if (lang === 'ko') v = await translateEvents(v); // 라이브 뉴스는 영어 원문 → 한국어 번역
     return v;
   } catch (e) {
     if (e && e.notFound) throw e;
     demoSyms.set(sym, Date.now());
-    return assemble(demo.rawDemo(sym, `실시간 조회 실패: ${e.message}`));
+    const note = lang === 'en' ? `Live fetch failed: ${e.message}` : `실시간 조회 실패: ${e.message}`;
+    return assemble(demo.rawDemo(sym, note, lang), lang);
   }
 }
 
@@ -126,10 +146,10 @@ async function getChart(sym, key) {
 }
 
 
-const stockCached = (sym) => cached(`s:${sym}`, () => getStock(sym));
+const stockCached = (sym, lang) => cached(`s:${sym}:${lang}`, () => getStock(sym, lang));
 const chartCached = (sym, range) => cached(`c:${sym}:${range}`, () => getChart(sym, range));
 
-async function search(q) {
+async function search(q, lang) {
   const text = String(q || '').trim().slice(0, 40);
   if (!text) return [];
   const out = [];
@@ -140,24 +160,25 @@ async function search(q) {
     try { (await yahoo.searchSymbols(text)).forEach(add); } catch { /* 별칭/직접입력으로 대체 */ }
   }
   const direct = text.toUpperCase();
-  if (!out.length && SYMBOL_RE.test(direct) && /^[A-Z.\-^=]{1,6}$/.test(direct)) add({ symbol: direct, name: '직접 입력', exchange: '' });
+  if (!out.length && SYMBOL_RE.test(direct) && /^[A-Z.\-^=]{1,6}$/.test(direct)) add({ symbol: direct, name: lang === 'en' ? 'Direct input' : '직접 입력', exchange: '' });
   return out.slice(0, 8);
 }
 
 /** 공통 요청 처리: {status, body} 반환 */
-async function handle(kind, symRaw, rangeRaw) {
+async function handle(kind, symRaw, rangeRaw, langRaw) {
+  const lang = normLang(langRaw);
   if (kind === 'search') {
-    try { return { status: 200, body: { results: await cached(`q:${String(symRaw).toLowerCase()}`, () => search(symRaw)) } }; }
+    try { return { status: 200, body: { results: await cached(`q:${lang}:${String(symRaw).toLowerCase()}`, () => search(symRaw, lang)) } }; }
     catch (e) { return { status: 502, body: { error: e.message || 'search failed' } }; }
   }
   const sym = String(symRaw || '').toUpperCase().trim();
   if (!SYMBOL_RE.test(sym)) return { status: 400, body: { error: 'invalid symbol' } };
   try {
-    if (kind === 'stock') return { status: 200, body: await stockCached(sym) };
+    if (kind === 'stock') return { status: 200, body: await stockCached(sym, lang) };
     const range = String(rangeRaw || '1D').toUpperCase();
     return { status: 200, body: await chartCached(sym, range) };
   } catch (e) {
-    if (e && e.notFound) return { status: 404, body: { error: '종목을 찾을 수 없음' } };
+    if (e && e.notFound) return { status: 404, body: { error: lang === 'en' ? 'Symbol not found' : '종목을 찾을 수 없음' } };
     return { status: e.status || 502, body: { error: e.message || 'upstream error' } };
   }
 }

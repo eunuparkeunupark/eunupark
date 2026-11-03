@@ -3,7 +3,8 @@ const { handle } = require('../lib/service');
 
 module.exports = async (req, res) => {
   try {
-    const r = await handle('search', req.query && req.query.q);
+    const q = req.query || {};
+    const r = await handle('search', q.q, undefined, q.lang);
     res.setHeader('Cache-Control', r.status === 200 ? 's-maxage=300, stale-while-revalidate=600' : 'no-store');
     res.status(r.status).json(r.body);
   } catch (e) {
