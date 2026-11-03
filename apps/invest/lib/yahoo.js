@@ -1,0 +1,128 @@
+'use strict';
+// Yahoo Finance 비공식 엔드포인트. 공식 API 아님 → 예고 없이 막히거나 바뀔 수 있음.
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const TIMEOUT = 8000;
+
+const RANGES = {
+  '1D': { range: '1d', interval: '5m', prepost: true },
+  '5D': { range: '5d', interval: '30m', prepost: false },
+  '1M': { range: '1mo', interval: '1d', prepost: false },
+  '6M': { range: '6mo', interval: '1d', prepost: false },
+  YTD: { range: 'ytd', interval: '1d', prepost: false },
+  '1Y': { range: '1y', interval: '1d', prepost: false },
+  '5Y': { range: '5y', interval: '1wk', prepost: false },
+  MAX: { range: 'max', interval: '1mo', prepost: false },
+};
+
+class NotFoundError extends Error {
+  constructor(msg) {
+    super(msg);
+    this.notFound = true;
+  }
+}
+
+async function http(url, headers = {}) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': UA, Accept: '*/*', ...headers },
+    signal: AbortSignal.timeout(TIMEOUT),
+    redirect: 'follow',
+  });
+  return res;
+}
+
+async function getJson(url, headers) {
+  const res = await http(url, headers);
+  if (res.status === 404) throw new NotFoundError('symbol not found');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+const EX_MAP = {
+  NMS: 'NASDAQ', NGM: 'NASDAQ', NCM: 'NASDAQ', NASDAQ: 'NASDAQ', NasdaqGS: 'NASDAQ', NasdaqGM: 'NASDAQ', NasdaqCM: 'NASDAQ',
+  NYQ: 'NYSE', NYSE: 'NYSE', ASE: 'NYSE American', PCX: 'NYSE Arca', BTS: 'Cboe', BATS: 'Cboe',
+};
+const prettyExchange = (...names) => {
+  for (const n of names) if (n && EX_MAP[n]) return EX_MAP[n];
+  return names.find(Boolean) || '';
+};
+
+async function getChart(symbol, key = '1D') {
+  const r = RANGES[String(key).toUpperCase()];
+  if (!r) throw new Error('bad range');
+  const url =
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}` +
+    `?range=${r.range}&interval=${r.interval}&includePrePost=${r.prepost}`;
+  const j = await getJson(url);
+  const res = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!res) {
+    const err = j && j.chart && j.chart.error;
+    if (err && /not found/i.test(`${err.code} ${err.description}`)) throw new NotFoundError(err.description);
+    throw new Error((err && err.description) || 'no chart data');
+  }
+  const ts = res.timestamp || [];
+  const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+  const points = [];
+  const opens = [];
+  for (let i = 0; i < ts.length; i++) {
+    if (q.close && q.close[i] != null) points.push([ts[i], q.close[i]]);
+    if (q.open && q.open[i] != null) opens.push([ts[i], q.open[i]]);
+  }
+  return { meta: res.meta || {}, points, opens, rangeKey: String(key).toUpperCase() };
+}
+
+// ---- crumb (v7 quote 에 필요: marketCap, P/E, 배당) ----
+let crumbState = null;
+async function getCrumb() {
+  if (crumbState && Date.now() - crumbState.at < 3600e3) return crumbState;
+  const r1 = await fetch('https://fc.yahoo.com', { headers: { 'User-Agent': UA }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT) });
+  const cookie = (r1.headers.getSetCookie ? r1.headers.getSetCookie() : []).map((c) => c.split(';')[0]).join('; ');
+  if (!cookie) throw new Error('no cookie');
+  const r2 = await http('https://query1.finance.yahoo.com/v1/test/getcrumb', { Cookie: cookie });
+  const crumb = (await r2.text()).trim();
+  if (!r2.ok || !crumb || crumb.includes('<')) throw new Error('no crumb');
+  crumbState = { crumb, cookie, at: Date.now() };
+  return crumbState;
+}
+
+/** 실패해도 throw 안 함 → {} */
+async function getQuoteExtras(symbol) {
+  try {
+    const { crumb, cookie } = await getCrumb();
+    const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}&crumb=${encodeURIComponent(crumb)}`;
+    const j = await getJson(url, { Cookie: cookie });
+    return (j.quoteResponse && j.quoteResponse.result && j.quoteResponse.result[0]) || {};
+  } catch {
+    crumbState = null;
+    return {};
+  }
+}
+
+// ---- news (RSS) ----
+const decode = (s) =>
+  String(s || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+async function getNews(symbol) {
+  const url = `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(symbol)}&region=US&lang=en-US`;
+  const res = await http(url);
+  if (!res.ok) throw new Error(`news HTTP ${res.status}`);
+  const xml = await res.text();
+  const items = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tag = (t) => {
+      const mm = m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`));
+      return mm ? decode(mm[1]) : '';
+    };
+    const title = tag('title');
+    if (!title) continue;
+    const t = Date.parse(tag('pubDate'));
+    items.push({ title, desc: tag('description'), url: tag('link') || null, time: isNaN(t) ? null : t });
+  }
+  return items.slice(0, 20);
+}
+
+module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, prettyExchange };

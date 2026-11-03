@@ -1,0 +1,442 @@
+(() => {
+  'use strict';
+
+  const DEFAULTS = ['TSLA', 'V', 'MSFT', 'NKE', 'AAPL', 'NVDA'];
+  const RANGE_KEYS = ['1D', '5D', '1M', '6M', 'YTD', '1Y', '5Y', 'Max'];
+  const PER_PAGE = 4;
+  const STALE_MS = 60_000;
+
+  const store = {
+    get(k, d) {
+      try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; }
+    },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+  };
+
+  const state = {
+    list: store.get('wi.list', DEFAULTS),
+    favs: store.get('wi.favs', []),
+    page: 1,
+    edit: false,
+    data: {},   // sym -> {status:'loading'|'ok'|'err', d, err, t}
+    range: {},  // sym -> '1D'...
+    charts: {}, // `${sym}|${range}` -> chart payload
+    geo: {},    // chart hover geometry
+  };
+
+  const $app = document.getElementById('app');
+  const $banner = document.getElementById('banner');
+  const $dlg = document.getElementById('dlg');
+  const $toast = document.getElementById('toast');
+
+  // ---------- utils ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (n, d = 2) => (n == null || isNaN(n) ? '-' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const signed = (n, d = 2) => (n == null || isNaN(n) ? '-' : `${n >= 0 ? '+' : '-'}${num(Math.abs(n), d)}`);
+  const cap = (n) => (n == null ? '-' : n >= 1e12 ? `${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : num(n, 0));
+  const idOf = (s) => String(s).replace(/\W/g, '_');
+  const favSet = () => new Set(state.favs);
+  const ordered = () => { const f = favSet(); return [...state.list].sort((a, b) => f.has(b) - f.has(a)); };
+  const saveList = () => { store.set('wi.list', state.list); store.set('wi.favs', state.favs); };
+  const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+
+  async function api(path) {
+    const res = await fetch(path);
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+    return j;
+  }
+
+  function toast(msg) {
+    $toast.textContent = msg;
+    $toast.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => { $toast.hidden = true; }, 2600);
+  }
+
+  // ---------- time formatting ----------
+  const fmtCache = {};
+  const dtf = (tz, opts) => {
+    const k = tz + JSON.stringify(opts);
+    return (fmtCache[k] ||= new Intl.DateTimeFormat('en-US', { timeZone: tz, ...opts }));
+  };
+  const fmtTime = (sec, tz) => dtf(tz, { hour: 'numeric', minute: '2-digit' }).format(sec * 1000);
+  const fmtDate = (sec, tz) => dtf(tz, { month: 'short', day: 'numeric' }).format(sec * 1000);
+  const fmtDateYear = (sec, tz) => dtf(tz, { month: 'short', year: 'numeric' }).format(sec * 1000);
+  const tzAbbr = (sec, tz) => (dtf(tz, { timeZoneName: 'short' }).formatToParts(sec * 1000).find((p) => p.type === 'timeZoneName') || {}).value || '';
+  function hm(sec, tz) {
+    const p = dtf(tz, { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).formatToParts(sec * 1000);
+    const o = {};
+    for (const x of p) o[x.type] = +x.value;
+    return o;
+  }
+
+  // ---------- chart ----------
+  function niceTicks(min, max, count = 5) {
+    const span = max - min || Math.abs(max) * 0.01 || 1;
+    const raw = span / (count - 1);
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const n = raw / mag;
+    const step = (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+    const out = [];
+    for (let v = Math.floor(min / step) * step; v <= max + step * 0.999; v += step) out.push(+v.toFixed(10));
+    return { ticks: out, step };
+  }
+
+  function chartSvg(sym, ch) {
+    const pts = (ch && ch.points) || [];
+    if (pts.length < 2) return '<div class="empty">차트 데이터 없음</div>';
+    const tz = ch.tz || 'America/New_York';
+    const is1d = ch.range === '1D';
+    const W = 560, H = 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
+    const vals = pts.map((p) => p[1]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (is1d && ch.prevClose != null) { lo = Math.min(lo, ch.prevClose); hi = Math.max(hi, ch.prevClose); }
+    const { ticks, step } = niceTicks(lo, hi, 5);
+    const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    const Y = (v) => T + (1 - (v - y0) / (y1 - y0 || 1)) * (H - T - B);
+
+    let t0 = 0, t1 = 0, xs;
+    if (is1d) {
+      const s = ch.session;
+      t0 = Math.min(pts[0][0], s ? s.start : pts[0][0]);
+      t1 = Math.max(pts[pts.length - 1][0], s ? s.end + 4 * 3600 : pts[pts.length - 1][0]);
+      xs = pts.map((p) => L + ((p[0] - t0) / (t1 - t0 || 1)) * (W - L - R));
+    } else {
+      xs = pts.map((_, i) => L + (i / (pts.length - 1)) * (W - L - R));
+    }
+    const ys = pts.map((p) => Y(p[1]));
+
+    const inReg = (t) => !is1d || !ch.session || (t >= ch.session.start && t <= ch.session.end);
+    const segs = [];
+    pts.forEach((p, i) => {
+      const reg = inReg(p[0]);
+      let last = segs[segs.length - 1];
+      if (!last || last.reg !== reg) {
+        const seg = { reg, idx: [] };
+        if (last) seg.idx.push(last.idx[last.idx.length - 1]);
+        segs.push(seg);
+        last = seg;
+      }
+      last.idx.push(i);
+    });
+
+    const regIdx = pts.map((p, i) => (inReg(p[0]) ? i : -1)).filter((i) => i >= 0);
+    const lastReg = regIdx.length ? regIdx[regIdx.length - 1] : pts.length - 1;
+    const ref = is1d && ch.prevClose != null ? ch.prevClose : pts[0][1];
+    const up = pts[lastReg][1] >= ref;
+    const col = up ? '#1e8e3e' : '#d93025';
+    const gid = `g_${idOf(sym)}`;
+    const base = H - B;
+
+    let svg = `<svg class="ch" data-sym="${esc(sym)}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(sym)} ${esc(ch.range)} 차트">`;
+    svg += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".28"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+
+    // y grid + labels
+    const dec = step < 1 ? 2 : 0;
+    for (const v of ticks) {
+      const y = Y(v);
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e8e8e8"/><text x="0" y="${y + 3}">${num(v, dec)}</text>`;
+    }
+    svg += `<line x1="${L}" x2="${W - R}" y1="${base}" y2="${base}" stroke="#cfcfcf"/>`;
+
+    // x labels
+    if (is1d) {
+      let n = 0;
+      for (let t = Math.ceil(t0 / 3600) * 3600; t <= t1 && n < 8; t += 3600) {
+        const k = hm(t, tz);
+        if (k.minute !== 0 || k.hour % 2 !== 0) continue;
+        const x = L + ((t - t0) / (t1 - t0)) * (W - L - R);
+        svg += `<text x="${x}" y="${H - 6}" text-anchor="middle">${fmtTime(t, tz)}</text>`;
+        n++;
+      }
+    } else {
+      const longRange = ch.range === '5Y' || ch.range === 'MAX';
+      for (let k = 0; k < 5; k++) {
+        const i = Math.round((k * (pts.length - 1)) / 4);
+        const anchor = k === 0 ? 'start' : k === 4 ? 'end' : 'middle';
+        svg += `<text x="${xs[i]}" y="${H - 6}" text-anchor="${anchor}">${longRange ? fmtDateYear(pts[i][0], tz) : fmtDate(pts[i][0], tz)}</text>`;
+      }
+    }
+
+    // previous close
+    if (is1d && ch.prevClose != null) {
+      const y = Y(ch.prevClose);
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#80868b" stroke-dasharray="1.5 3"/>`;
+      svg += `<text x="${W - R + 4}" y="${y - 8}" font-size="8">Previous</text><text x="${W - R + 4}" y="${y + 2}" font-size="8">close</text><text x="${W - R + 4}" y="${y + 12}" font-size="8">${num(ch.prevClose)}</text>`;
+    }
+
+    // area + lines
+    for (const seg of segs) {
+      const d = seg.idx.map((i, k) => `${k ? 'L' : 'M'}${xs[i].toFixed(1)},${ys[i].toFixed(1)}`).join('');
+      if (seg.reg) {
+        const a = seg.idx[0], b = seg.idx[seg.idx.length - 1];
+        svg += `<path d="${d}L${xs[b].toFixed(1)},${base}L${xs[a].toFixed(1)},${base}Z" fill="url(#${gid})"/>`;
+        svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
+      } else {
+        svg += `<path d="${d}" fill="none" stroke="#bdbdbd" stroke-width="1.4" stroke-linejoin="round"/>`;
+      }
+    }
+    svg += `<circle cx="${xs[lastReg].toFixed(1)}" cy="${ys[lastReg].toFixed(1)}" r="2.6" fill="${col}"/>`;
+    svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${base}" stroke="#80868b" stroke-width=".8" visibility="hidden"/><circle class="xd" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2" visibility="hidden"/>`;
+    svg += '</svg><div class="tip" hidden></div>';
+
+    state.geo[sym] = { xs, ys, pts, W, H, tz, range: ch.range };
+    return svg;
+  }
+
+  // ---------- cells ----------
+  function eventHtml(e) {
+    const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
+    return `<article class="ev"><h3>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="뉴스 점수 ${e.score}">${e.label}</span></article>`;
+  }
+
+  function statsHtml(s) {
+    const r = (k, v) => `<div class="r"><dt>${k}</dt><dd>${v}</dd></div>`;
+    return `<div class="stats">
+      <dl>${r('Open', num(s.open))}${r('High', num(s.high))}${r('Low', num(s.low))}</dl>
+      <dl>${r('Mkt cap', cap(s.cap))}${r('P/E ratio', num(s.pe))}${r('52-wk high', num(s.hi52))}${r('52-wk low', num(s.lo52))}</dl>
+      <dl>${r('Dividend', s.dividend != null ? `${num(s.dividend)}%` : '-')}${r('Qtrly Div Amt', s.divAmt != null ? num(s.divAmt) : '-')}</dl>
+    </div>`;
+  }
+
+  function metaLine(d) {
+    const tz = d.tz || 'America/New_York';
+    const t = d.lastTs;
+    if (d.marketState === 'REGULAR') return `Market open • ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
+    if (d.marketState === 'POST') return `After hours • ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
+    return `Closed: ${fmtDate(t, tz)}, ${fmtTime(t, tz)} ${tzAbbr(t, tz)}`;
+  }
+
+  function quoteHtml(sym, d, mode) {
+    const rng = state.range[sym] || '1D';
+    const ch = rng === '1D' ? d.chart : state.charts[`${sym}|${rng}`];
+    const dir = d.change >= 0 ? 'up' : 'down';
+    const ah = d.afterHours;
+    const hue = hueOf(sym);
+    const tabs = RANGE_KEYS.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('');
+    return `<div class="card quote ${dir}">
+      <div class="q-head">
+        <div class="avatar" style="background:hsl(${hue} 55% 45%)">${esc(sym.slice(0, 1))}</div>
+        <div><div class="q-name">${esc(d.name)}</div><div class="q-sub">${esc(d.exchange ? `${d.exchange}: ` : '')}${esc(sym)}</div></div>
+      </div>
+      <div class="q-price">
+        <span class="p">${num(d.price)}</span><span class="cur">${esc(d.currency)}</span>
+        <span class="chip">${d.change >= 0 ? '↑' : '↓'} ${num(Math.abs(d.changePct))}%</span>
+        <span class="q-abs txt ${dir}">${signed(d.change)} today</span>
+      </div>
+      <div class="q-meta">${esc(metaLine(d))} • <button class="link" data-disc>Disclaimer</button></div>
+      ${ah ? `<div class="q-meta">After hours ${num(ah.price)} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change)} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
+      <div class="tabs">${tabs}</div>
+      <div class="chart" data-chart>${ch ? chartSvg(sym, ch) : '<div class="empty">불러오는 중…</div>'}</div>
+      ${statsHtml(d.stats)}
+    </div>`;
+  }
+
+  function signalHtml(d, mode) {
+    const s = d.signal;
+    const tile = (k, label) => `<div class="tile ${k} ${s.verdict === k ? 'top' : ''}">${s.verdict === k ? '<i class="flag">종합 판단</i>' : ''}<b>${label}</b><span>${s[k].lo}~${s[k].hi}%</span></div>`;
+    const why = mode === 'detail'
+      ? `<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+         <p class="note">뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐. <button class="link" data-disc style="text-decoration:underline">산출 방식</button></p>`
+      : '';
+    return `<div class="card signal"><div class="tiles">${tile('sell', '매도')}${tile('hold', '관망')}${tile('buy', '매수')}</div>${why}</div>`;
+  }
+
+  function cellHtml(sym, mode) {
+    const st = state.data[sym];
+    const fav = state.favs.includes(sym);
+    const ex = st && st.d && st.d.exchange ? `${st.d.exchange}: ` : '';
+    const label = `${esc(ex)}${esc(sym)}`;
+    const pill = `<div class="pill-row"><div class="pill">
+      ${mode === 'grid' ? `<button class="sym" data-open="${esc(sym)}">${label}</button>` : `<span class="sym">${label}</span>`}
+      <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="즐겨찾기" aria-pressed="${fav}">♥</button>
+      ${state.edit && mode === 'grid' ? `<button class="del" data-del="${esc(sym)}" aria-label="삭제">×</button>` : ''}
+    </div></div>`;
+
+    let body;
+    if (!st || st.status === 'loading') body = '<div class="loading" style="grid-column:1/-1">불러오는 중…</div>';
+    else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">다시 시도</button></div>`;
+    else {
+      const d = st.d;
+      const evs = d.events.length ? d.events.map(eventHtml).join('') : '<article class="ev empty">관련 사건(뉴스) 없음</article>';
+      body = `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
+    }
+    return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}" data-sym="${esc(sym)}" data-mode="${mode}">${pill}<div class="body">${body}</div></section>`;
+  }
+
+  function refreshCell(sym) {
+    document.querySelectorAll(`.cell[data-sym="${CSS.escape(sym)}"]`).forEach((el) => {
+      const mode = el.dataset.mode;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = cellHtml(sym, mode);
+      el.replaceWith(tmp.firstElementChild);
+    });
+    updateBanner();
+  }
+
+  function updateBanner() {
+    const demo = Object.values(state.data).find((s) => s && s.d && s.d.source === 'demo');
+    if (!demo) { $banner.hidden = true; return; }
+    $banner.hidden = false;
+    $banner.textContent = `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${demo.d.note || '실시간 연결 없음'}). 투자 판단에 사용 금지.`;
+  }
+
+  // ---------- data ----------
+  async function load(sym, force) {
+    const cur = state.data[sym];
+    if (!force && cur && cur.status === 'ok' && Date.now() - cur.t < STALE_MS) return;
+    if (!cur || cur.status !== 'ok') { state.data[sym] = { status: 'loading' }; refreshCell(sym); }
+    try {
+      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}`);
+      state.data[sym] = { status: 'ok', d, t: Date.now() };
+    } catch (e) {
+      if (cur && cur.status === 'ok') return; // 새로고침 실패 시 기존 값 유지
+      state.data[sym] = { status: 'err', err: e.message };
+    }
+    refreshCell(sym);
+  }
+
+  async function setRange(sym, key) {
+    state.range[sym] = key;
+    if (key !== '1D' && !state.charts[`${sym}|${key}`]) {
+      try { state.charts[`${sym}|${key}`] = await api(`/api/chart?symbol=${encodeURIComponent(sym)}&range=${encodeURIComponent(key)}`); }
+      catch (e) { toast(`차트 로드 실패: ${e.message}`); state.range[sym] = '1D'; }
+    }
+    refreshCell(sym);
+  }
+
+  // ---------- views ----------
+  function route() {
+    const m = location.hash.match(/^#\/s\/([^/]+)/);
+    return m ? { view: 'detail', sym: decodeURIComponent(m[1]).toUpperCase() } : { view: 'grid' };
+  }
+
+  function render() {
+    const r = route();
+    document.getElementById('editBtn')?.remove();
+    let syms;
+    if (r.view === 'detail') {
+      syms = [r.sym];
+      $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">← 목록</a>${cellHtml(r.sym, 'detail')}</div>`;
+    } else {
+      const all = ordered();
+      const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
+      state.page = Math.min(Math.max(1, state.page), pages);
+      syms = all.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
+      const pager = pages > 1
+        ? `<nav class="pager" aria-label="페이지"><button data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.page ? 'on' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}<button data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>→</button></nav>`
+        : '';
+      const add = state.edit ? '<form class="add" id="addForm"><input name="sym" placeholder="티커 입력 (예: AAPL, NASDAQ: AAPL)" autocomplete="off" maxlength="24"><button>추가</button></form>' : '';
+      $app.innerHTML = all.length
+        ? `<div class="grid">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}${add}`
+        : `<div class="loading" style="max-width:520px;margin:30px auto">관심 종목 없음. EDIT 눌러 추가</div>${add}`;
+      const b = document.createElement('button');
+      b.id = 'editBtn';
+      b.className = `edit-btn ${state.edit ? 'on' : ''}`;
+      b.textContent = state.edit ? 'DONE' : 'EDIT';
+      document.body.appendChild(b);
+    }
+    updateBanner();
+    syms.forEach((s) => load(s));
+  }
+
+  function disclaimer() {
+    $dlg.innerHTML = `<h4>안내 / 산출 방식</h4>
+      <ul>
+        <li>시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.</li>
+        <li><b>종합 판단</b>= 매도/관망/매수 중 중간값이 가장 큰 칸.</li>
+        <li>점수 = 뉴스 45% (키워드 사전 분류, 최근 뉴스일수록 가중) + 모멘텀 30% (1개월·당일) + 52주 범위 위치 15% + P/E 구간 10%.</li>
+        <li>점수 → softmax 로 비율화. 범위(~)는 뉴스 건수가 적을수록 넓어짐.</li>
+        <li>뉴스 분류는 단어 매칭이라 반어·맥락 못 읽음. 사건 배지(악/중/상)는 참고용.</li>
+        <li>백테스트 안 된 휴리스틱. 수익 보장 근거 없음.</li>
+      </ul><button class="close" value="close">닫기</button>`;
+    $dlg.showModal();
+  }
+
+  // ---------- events ----------
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('button, a');
+    if (!t) return;
+    const cell = t.closest('.cell');
+    if (t.id === 'editBtn') { state.edit = !state.edit; render(); return; }
+    if (t.dataset.open) { location.hash = `#/s/${encodeURIComponent(t.dataset.open)}`; return; }
+    if (t.dataset.fav) {
+      const s = t.dataset.fav;
+      state.favs = state.favs.includes(s) ? state.favs.filter((x) => x !== s) : [...state.favs, s];
+      saveList();
+      render();
+      return;
+    }
+    if (t.dataset.del) {
+      const s = t.dataset.del;
+      if (!confirm(`${s} 삭제?`)) return;
+      state.list = state.list.filter((x) => x !== s);
+      state.favs = state.favs.filter((x) => x !== s);
+      saveList();
+      render();
+      return;
+    }
+    if (t.dataset.page) { state.page = Number(t.dataset.page); render(); return; }
+    if (t.dataset.range && cell) { setRange(cell.dataset.sym, t.dataset.range); return; }
+    if (t.dataset.retry) { load(t.dataset.retry, true); return; }
+    if (t.dataset.disc !== undefined) { disclaimer(); return; }
+    if (t.classList.contains('close')) $dlg.close();
+  });
+
+  document.addEventListener('submit', async (e) => {
+    if (e.target.id !== 'addForm') return;
+    e.preventDefault();
+    const raw = new FormData(e.target).get('sym') || '';
+    const sym = String(raw).split(':').pop().trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9.\-^=]{0,11}$/.test(sym)) { toast('티커 형식 오류'); return; }
+    if (state.list.includes(sym)) { toast('이미 있음'); return; }
+    try {
+      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}`);
+      state.data[sym] = { status: 'ok', d, t: Date.now() };
+      state.list.push(sym);
+      saveList();
+      state.page = Math.ceil(ordered().length / PER_PAGE);
+      render();
+    } catch (err) {
+      toast(`${sym}: ${err.message}`);
+    }
+  });
+
+  // 차트 hover
+  $app.addEventListener('mousemove', (e) => {
+    const svg = e.target.closest('svg.ch');
+    if (!svg) return;
+    const g = state.geo[svg.dataset.sym];
+    if (!g) return;
+    const rect = svg.getBoundingClientRect();
+    const vx = ((e.clientX - rect.left) / rect.width) * g.W;
+    let best = 0;
+    for (let i = 1; i < g.xs.length; i++) if (Math.abs(g.xs[i] - vx) < Math.abs(g.xs[best] - vx)) best = i;
+    const line = svg.querySelector('.xh'), dot = svg.querySelector('.xd'), tip = svg.parentElement.querySelector('.tip');
+    line.setAttribute('x1', g.xs[best]); line.setAttribute('x2', g.xs[best]); line.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', g.xs[best]); dot.setAttribute('cy', g.ys[best]); dot.setAttribute('visibility', 'visible');
+    const [ts, price] = g.pts[best];
+    const when = g.range === '1D' || g.range === '5D' ? `${fmtDate(ts, g.tz)}, ${fmtTime(ts, g.tz)}` : fmtDate(ts, g.tz) + (g.range === '5Y' || g.range === 'MAX' ? `, ${new Date(ts * 1000).getUTCFullYear()}` : '');
+    tip.innerHTML = `${num(price)}<small>${esc(when)}</small>`;
+    tip.hidden = false;
+    tip.style.left = `${(g.xs[best] / g.W) * rect.width}px`;
+    tip.style.top = `${(g.ys[best] / g.H) * rect.height}px`;
+  });
+  $app.addEventListener('mouseout', (e) => {
+    const svg = e.target.closest && e.target.closest('svg.ch');
+    if (!svg || svg.contains(e.relatedTarget)) return;
+    svg.querySelector('.xh')?.setAttribute('visibility', 'hidden');
+    svg.querySelector('.xd')?.setAttribute('visibility', 'hidden');
+    const tip = svg.parentElement.querySelector('.tip');
+    if (tip) tip.hidden = true;
+  });
+
+  window.addEventListener('hashchange', render);
+  setInterval(() => {
+    if (document.hidden) return;
+    document.querySelectorAll('.cell').forEach((el) => load(el.dataset.sym, true));
+  }, STALE_MS);
+
+  render();
+})();

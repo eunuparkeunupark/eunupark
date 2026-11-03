@@ -1,0 +1,39 @@
+# WhyInvest $
+
+주가 + 사건(뉴스) + 매도/관망/매수 비율을 한 화면에 보여주는 대시보드. 의존성 없음 (Node ≥ 18).
+
+```bash
+npm start          # http://localhost:3000  (Yahoo Finance 실시간 조회)
+npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
+```
+
+## 화면
+- 목록: 4종목/페이지, ← 1 2 → 페이지 이동, ♥ 즐겨찾기(상단 정렬), EDIT → 삭제(×) / 티커 추가
+- 상세: 종목 pill(또는 목록에서 티커 클릭) → 사건 3개 + 차트(1D~Max, hover) + 지표 + 매도/관망/매수
+- 종목·즐겨찾기는 브라우저 localStorage 에 저장
+
+## 데이터
+| 항목 | 출처 |
+|---|---|
+| 가격·차트·52주 | Yahoo `v8/finance/chart` (비공식) |
+| 시총·P/E·배당 | Yahoo `v7/finance/quote` (crumb 필요, 실패 시 `-`) |
+| 사건 | Yahoo Finance RSS 헤드라인 (영어 원문) |
+
+Yahoo 조회가 실패(차단·오프라인)하면 **DEMO 데이터로 폴백**하고 화면 상단에 노란 배너 표시. 존재하지 않는 티커는 404.
+
+## 판단 로직 (`lib/analyze.js`)
+점수 S(−1~+1) = 뉴스 45% + 모멘텀 30%(1개월 60%·당일 40%) + 52주 범위 위치 15% + P/E 구간 10%
+(없는 항목은 가중치 재정규화) → softmax(buy=+2.2S, sell=−2.2S, hold=0.35) → %.
+범위(`lo~hi`)는 이항 표준오차 기반, 뉴스 건수가 적을수록 넓어짐. 종합 판단 = 중간값 최대 칸.
+
+한계: 키워드 사전 분류(맥락·반어 못 읽음), 백테스트 없음, 투자 조언 아님.
+
+## 구조
+```
+server.js        정적 파일 + /api/stock, /api/chart (45초 캐시)
+lib/yahoo.js     Yahoo 클라이언트
+lib/analyze.js   뉴스 분류 + 비율 계산
+lib/stock.js     raw → 응답 조립
+lib/demo.js      데모 데이터 (시드 난수)
+public/          index.html, style.css, app.js (바닐라 JS, SVG 차트)
+```
