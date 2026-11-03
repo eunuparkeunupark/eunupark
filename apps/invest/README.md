@@ -37,3 +37,9 @@ lib/stock.js     raw → 응답 조립
 lib/demo.js      데모 데이터 (시드 난수)
 public/          index.html, style.css, app.js (바닐라 JS, SVG 차트)
 ```
+
+## Vercel 배포
+- 정적 화면은 `public/`, API 는 `api/stock.js`·`api/chart.js` (서버리스 함수, 로직은 `lib/service.js` 공유).
+- 프로젝트 설정: Framework Preset `Other`, Build Command 비움. 환경변수 필수 없음.
+- `WHYINVEST_DEMO=1` 환경변수를 넣으면 배포본도 가짜 데이터 모드.
+- 서버리스는 인스턴스마다 메모리 캐시가 따로라서 DEMO 폴백 시 차트 범위 전환 값이 인스턴스 간 어긋날 수 있음.
