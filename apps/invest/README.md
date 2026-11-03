@@ -19,7 +19,7 @@ npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
 - UI 문구·날짜 형식·점수 근거 문구가 모두 전환됨.
 - **한국어 선택 시 뉴스(제목·요약)는 자동 번역**. 제목에 마우스를 올리면 영어 원문 표시. 번역 실패 시 원문(영어)을 보여주고 안내 문구 표시.
 - 뉴스 처리 (서버에서 실행):
-  1. **AI 사건 요약** (`lib/digest.js`, `ANTHROPIC_API_KEY` 필요): 최근 뉴스 10건을 Claude(`claude-opus-5-5`, effort low, `WHYINVEST_MODEL` 로 변경 가능)가 선택 언어로 "사건 제목 + 한 줄 요약 + 호재/악재 점수(-1~1)"로 정리. 종목과 무관한 기사는 제외. 이 점수가 매도/관망/매수 계산의 뉴스 점수로 쓰임. 결과는 인스턴스 메모리에 30분 캐시.
+  1. **AI 사건 요약** (`lib/digest.js`, `ANTHROPIC_API_KEY` 또는 `OPENAI_API_KEY` 필요. 둘 다 있으면 Claude 우선. OpenAI 모델은 `OPENAI_MODEL`, 기본 `gpt-4o-mini`): 최근 뉴스 10건을 Claude(`claude-opus-5-5`, effort low, `WHYINVEST_MODEL` 로 변경 가능)가 선택 언어로 "사건 제목 + 한 줄 요약 + 호재/악재 점수(-1~1)"로 정리. 종목과 무관한 기사는 제외. 이 점수가 매도/관망/매수 계산의 뉴스 점수로 쓰임. 결과는 인스턴스 메모리에 30분 캐시.
   2. 키가 없거나 실패: 키워드 분류 + 요약은 첫 문장만 + (한국어면) Google 번역 **비공식** 엔드포인트(`lib/translate.js`, 호출 제한·차단 가능).
   3. 다 실패 → 원문. 상세 화면 안내 문구에 이유 표시.
 - Vercel: Project Settings → Environment Variables 에 `ANTHROPIC_API_KEY` 추가 후 Redeploy. 키는 서버에서만 사용되고 브라우저로 나가지 않음.

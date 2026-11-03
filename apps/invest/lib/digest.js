@@ -1,9 +1,10 @@
 'use strict';
 // Claude 로 뉴스 요약: "어떤 사건인지" 짧은 제목 + 한 줄 요약 + 이 종목에 대한 호재/악재 점수.
-// ANTHROPIC_API_KEY 가 없으면 null 반환(호출 측이 키워드 분류 + 번역으로 대체).
+// 제공자: ANTHROPIC_API_KEY → Claude, 없으면 OPENAI_API_KEY → OpenAI. 둘 다 없으면 null(키워드 분류 + 번역으로 대체).
 const Anthropic = require('@anthropic-ai/sdk');
 
 const MODEL = process.env.WHYINVEST_MODEL || 'claude-opus-5-5';
+const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-4o-mini';
 const cache = new Map(); // key -> {t, items}
 const TTL = 30 * 60 * 1000;
 
@@ -53,26 +54,17 @@ const SYSTEM = {
  * @returns {Promise<{ok:boolean, items?:object[], error?:string}|null>}
  */
 async function digest(news, { symbol, name, lang }) {
-  if (!process.env.ANTHROPIC_API_KEY || !news.length) return null;
+  if ((!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) || !news.length) return null;
   const key = `${lang}|${symbol}|${news.map((n) => n.title).join('|')}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.t < TTL) return { ok: true, items: hit.items };
+  if (hit && Date.now() - hit.t < TTL) return { ok: true, provider: hit.provider, items: hit.items };
 
   const input = news.map((n, i) => ({ i, title: n.title, text: String(n.desc || '').slice(0, 600) }));
+  const userMsg = `Stock: ${name} (${symbol})\nNews (JSON):\n${JSON.stringify(input)}`;
+  const system = SYSTEM[lang] || SYSTEM.ko;
+  const provider = process.env.ANTHROPIC_API_KEY ? 'claude' : 'openai';
   try {
-    const res = await getClient().beta.messages.create({
-      model: MODEL,
-      max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      system: SYSTEM[lang] || SYSTEM.ko,
-      messages: [{ role: 'user', content: `Stock: ${name} (${symbol})\nNews (JSON):\n${JSON.stringify(input)}` }],
-    });
-    if (res.stop_reason === 'refusal') return { ok: false, error: 'refusal' };
-    if (res.stop_reason === 'max_tokens') return { ok: false, error: 'max_tokens' };
-    const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-    const parsed = JSON.parse(text);
+    const parsed = provider === 'claude' ? await viaClaude(system, userMsg) : await viaOpenAI(system, userMsg);
     const items = (parsed.items || [])
       .filter((x) => Number.isInteger(x.i) && news[x.i])
       .map((x) => ({
@@ -83,16 +75,61 @@ async function digest(news, { symbol, name, lang }) {
         score: Math.max(-1, Math.min(1, Number(x.sentiment) || 0)),
         relevant: x.relevant !== false,
       }));
-    if (!items.length) return { ok: false, error: 'empty digest' };
-    cache.set(key, { t: Date.now(), items });
+    if (!items.length) return { ok: false, provider, error: 'empty digest' };
+    cache.set(key, { t: Date.now(), items, provider });
     if (cache.size > 300) cache.delete(cache.keys().next().value);
-    return { ok: true, items };
+    return { ok: true, provider, items };
   } catch (e) {
-    if (e instanceof Anthropic.AuthenticationError) return { ok: false, error: 'invalid ANTHROPIC_API_KEY' };
-    if (e instanceof Anthropic.RateLimitError) return { ok: false, error: 'rate limited' };
-    if (e instanceof Anthropic.APIError) return { ok: false, error: `API ${e.status}: ${e.message}` };
-    return { ok: false, error: e.message || String(e) };
+    return { ok: false, provider, error: e.message || String(e) };
   }
+}
+
+async function viaClaude(system, userMsg) {
+  try {
+    const res = await getClient().beta.messages.create({
+      model: MODEL,
+      max_tokens: 4000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      system,
+      messages: [{ role: 'user', content: userMsg }],
+    });
+    if (res.stop_reason === 'refusal') throw new Error('refusal');
+    if (res.stop_reason === 'max_tokens') throw new Error('max_tokens');
+    return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new Error('invalid ANTHROPIC_API_KEY');
+    if (e instanceof Anthropic.RateLimitError) throw new Error('rate limited');
+    if (e instanceof Anthropic.APIError) throw new Error(`API ${e.status}: ${e.message}`);
+    throw e;
+  }
+}
+
+// OpenAI Chat Completions + Structured Outputs(json_schema, strict)
+async function viaOpenAI(system, userMsg) {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: userMsg }],
+      response_format: { type: 'json_schema', json_schema: { name: 'news_digest', strict: true, schema: SCHEMA } },
+    }),
+    signal: AbortSignal.timeout(12000),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const msg = (j.error && j.error.message) || `HTTP ${res.status}`;
+    if (res.status === 401) throw new Error('invalid OPENAI_API_KEY');
+    if (res.status === 429) throw new Error(`OpenAI 429: ${msg}`);
+    throw new Error(`OpenAI ${res.status}: ${msg}`);
+  }
+  const choice = j.choices && j.choices[0];
+  if (!choice || !choice.message) throw new Error('OpenAI: empty response');
+  if (choice.message.refusal) throw new Error('refusal');
+  if (choice.finish_reason === 'length') throw new Error('max_tokens');
+  return JSON.parse(choice.message.content);
 }
 
 module.exports = { digest };
