@@ -7,10 +7,22 @@ npm start          # http://localhost:3000  (Yahoo Finance 실시간 조회)
 npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
 ```
 
-## 화면
-- 목록: 4종목/페이지, ← 1 2 → 페이지 이동, ♥ 즐겨찾기(상단 정렬), EDIT → 삭제(×) / 티커 추가
-- 상세: 종목 pill(또는 목록에서 티커 클릭) → 사건 3개 + 차트(1D~Max, hover) + 지표 + 매도/관망/매수
-- 종목·즐겨찾기는 브라우저 localStorage 에 저장
+## 화면 / 동작
+- **메인(`#/`)**: 로그아웃이거나 즐겨찾기가 없으면 검색창만 표시. 로그인 + 즐겨찾기가 있으면 그 종목들이 메인에 표시됨 (4개면 4칸, 3개면 3칸, 1개면 1칸, 5개 이상은 4개씩 ← 1 2 →). EDIT → ×로 삭제.
+- **검색**: 티커·영문명·한글(예: 테슬라, 엔비디아) 입력 → 자동완성 → Enter/클릭 시 상세 화면.
+- **상세**: 사건 3개 + 차트(1D~Max, hover) + 지표 + 매도/관망/매수. 종목 pill 의 ♥ 로 즐겨찾기 추가/해제.
+  로그아웃 상태에서 ♥ 누르면 Google 로그인 팝업 → 로그인 직후 그 종목이 자동 추가됨.
+- 즐겨찾기는 Firestore `users/{uid}.favs` 에 계정별 저장.
+
+## Firebase 설정 (로그인 · 즐겨찾기 저장)
+설정 전에는 로그인 버튼이 안내 토스트만 띄우고, 검색·상세 조회는 정상 동작.
+1. https://console.firebase.google.com → 프로젝트 생성(**기존 프로젝트와 별도 권장**).
+2. Build → Authentication → 시작 → Sign-in method → **Google** 사용 설정.
+3. Authentication → Settings → **Authorized domains** 에 배포 도메인 추가 (예: `whyinvest-seven.vercel.app`; `localhost` 는 기본 포함).
+4. Build → Firestore Database → 데이터베이스 만들기.
+5. Firestore → 규칙에 `firestore.rules` 내용 붙여넣기 후 게시.
+   - ⚠ 다른 앱(예: whyhot)과 같은 Firebase 프로젝트를 쓰면 규칙 **전체 덮어쓰기 금지**. 기존 규칙에 `match /users/{uid} { ... }` 블록만 추가.
+6. 프로젝트 설정 → 내 앱 → 웹 앱(</>) 추가 → `apiKey, authDomain, projectId, appId` 를 `public/firebase-config.js` 에 입력 후 commit/push (웹 config 는 비밀값 아님).
 
 ## 데이터
 | 항목 | 출처 |
@@ -35,7 +47,10 @@ lib/yahoo.js     Yahoo 클라이언트
 lib/analyze.js   뉴스 분류 + 비율 계산
 lib/stock.js     raw → 응답 조립
 lib/demo.js      데모 데이터 (시드 난수)
-public/          index.html, style.css, app.js (바닐라 JS, SVG 차트)
+lib/alias.js     한글/별칭 → 티커 검색 사전
+public/          index.html, style.css, app.js (바닐라 JS, SVG 차트), auth.js (Firebase), firebase-config.js
+api/             Vercel 서버리스 함수 (stock, chart, search)
+firestore.rules  Firestore 보안 규칙
 ```
 
 ## Vercel 배포

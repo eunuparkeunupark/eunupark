@@ -9,11 +9,22 @@
 <body>
   <header class="top">
     <a href="#/" class="logo" aria-label="WhyInvest 홈">WhyInvest<span>$</span></a>
+    <div id="authBox" class="auth"></div>
   </header>
   <div id="banner" class="banner" hidden></div>
+  <section id="hero" class="hero" hidden>
+    <p>아직 즐겨찾기한 종목이 없습니다</p>
+  </section>
+  <form id="searchForm" class="search" autocomplete="off" role="search">
+    <input id="q" type="search" placeholder="어떤 종목이 궁금하세요?" aria-label="종목 검색" maxlength="40" enterkeyhint="search">
+    <ul id="sugg" class="sugg" hidden></ul>
+  </form>
+  <p id="hint" class="hint" hidden></p>
   <main id="app" aria-live="polite"></main>
   <dialog id="dlg"></dialog>
   <div id="toast" class="toast" hidden></div>
+  <script src="firebase-config.js"></script>
   <script src="app.js"></script>
+  <script type="module" src="auth.js"></script>
 </body>
 </html>

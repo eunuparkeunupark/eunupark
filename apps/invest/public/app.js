@@ -1,21 +1,16 @@
 (() => {
   'use strict';
 
-  const DEFAULTS = ['TSLA', 'V', 'MSFT', 'NKE', 'AAPL', 'NVDA'];
   const RANGE_KEYS = ['1D', '5D', '1M', '6M', 'YTD', '1Y', '5Y', 'Max'];
   const PER_PAGE = 4;
   const STALE_MS = 60_000;
 
-  const store = {
-    get(k, d) {
-      try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; }
-    },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
-  };
-
   const state = {
-    list: store.get('wi.list', DEFAULTS),
-    favs: store.get('wi.favs', []),
+    user: null,        // {uid,name,email,photo} | null
+    authReady: false,
+    authEnabled: false,
+    favs: [],          // 로그인 사용자의 즐겨찾기 (Firestore users/{uid}.favs)
+    pendingFav: null,  // 로그인 직후 추가할 종목
     page: 1,
     edit: false,
     data: {},   // sym -> {status:'loading'|'ok'|'err', d, err, t}
@@ -28,6 +23,12 @@
   const $banner = document.getElementById('banner');
   const $dlg = document.getElementById('dlg');
   const $toast = document.getElementById('toast');
+  const $hero = document.getElementById('hero');
+  const $hint = document.getElementById('hint');
+  const $auth = document.getElementById('authBox');
+  const $form = document.getElementById('searchForm');
+  const $q = document.getElementById('q');
+  const $sugg = document.getElementById('sugg');
 
   // ---------- utils ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,9 +36,6 @@
   const signed = (n, d = 2) => (n == null || isNaN(n) ? '-' : `${n >= 0 ? '+' : '-'}${num(Math.abs(n), d)}`);
   const cap = (n) => (n == null ? '-' : n >= 1e12 ? `${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : num(n, 0));
   const idOf = (s) => String(s).replace(/\W/g, '_');
-  const favSet = () => new Set(state.favs);
-  const ordered = () => { const f = favSet(); return [...state.list].sort((a, b) => f.has(b) - f.has(a)); };
-  const saveList = () => { store.set('wi.list', state.list); store.set('wi.favs', state.favs); };
   const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
   async function api(path) {
@@ -306,6 +304,76 @@
     refreshCell(sym);
   }
 
+  // ---------- auth / favorites ----------
+  const A = () => window.WIAuth;
+
+  async function persistFavs(next, prev) {
+    try { await A().saveFavs(next); }
+    catch (e) { state.favs = prev; toast(`저장 실패: ${e.message}`); render(); }
+  }
+
+  function toggleFav(sym) {
+    if (!state.user) {
+      if (!state.authEnabled) { toast('로그인 기능 미설정 (README의 Firebase 설정 참고)'); return; }
+      state.pendingFav = sym;
+      signIn();
+      return;
+    }
+    const prev = state.favs;
+    state.favs = prev.includes(sym) ? prev.filter((x) => x !== sym) : [...prev, sym];
+    render();
+    persistFavs(state.favs, prev);
+  }
+
+  async function signIn() {
+    try { await A().signIn(); }
+    catch (e) {
+      state.pendingFav = null;
+      if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
+      toast(`로그인 실패: ${e.code || e.message}`);
+    }
+  }
+
+  async function onAuth(detail) {
+    const user = detail && detail.user;
+    state.authEnabled = !!(detail && detail.enabled);
+    state.user = user || null;
+    if (user) {
+      try { state.favs = await A().loadFavs(); }
+      catch (e) { state.favs = []; toast(`즐겨찾기 불러오기 실패: ${e.message}`); }
+      if (state.pendingFav) {
+        const s = state.pendingFav;
+        state.pendingFav = null;
+        if (!state.favs.includes(s)) {
+          const prev = state.favs;
+          state.favs = [...prev, s];
+          persistFavs(state.favs, prev);
+        }
+      }
+    } else {
+      state.favs = [];
+      state.edit = false;
+    }
+    state.authReady = true;
+    renderAuth();
+    render();
+  }
+
+  function renderAuth() {
+    if (!state.authReady) { $auth.innerHTML = ''; return; }
+    if (state.user) {
+      const photo = state.user.photo ? `<img src="${esc(state.user.photo)}" alt="" referrerpolicy="no-referrer">` : '';
+      $auth.innerHTML = `${photo}<span class="name">${esc(state.user.name || state.user.email || '')}</span><button data-signout>로그아웃</button>`;
+    } else {
+      $auth.innerHTML = '<button data-signin>Google 로그인</button>';
+    }
+  }
+
+  window.addEventListener('wi-auth', (e) => onAuth(e.detail));
+  if (window.WIAuthLast) onAuth(window.WIAuthLast);
+  // auth.js 가 로드되지 않으면(차단/오프라인) 로그아웃 상태로 진행
+  setTimeout(() => { if (!state.authReady) onAuth({ user: null, enabled: false }); }, 4000);
+
   // ---------- views ----------
   function route() {
     const m = location.hash.match(/^#\/s\/([^/]+)/);
@@ -315,22 +383,31 @@
   function render() {
     const r = route();
     document.getElementById('editBtn')?.remove();
-    let syms;
+    const empty = r.view === 'grid' && state.authReady && state.favs.length === 0;
+    $hero.hidden = !empty;
+    document.body.classList.toggle('empty-mode', empty);
+    $hint.hidden = !empty;
+    if (empty) {
+      $hint.textContent = state.user
+        ? '종목을 검색해서 상세 화면의 ♥ 를 누르면 여기에 표시됨'
+        : state.authEnabled ? '로그인하면 즐겨찾기를 저장하고 여기서 바로 볼 수 있음' : '';
+    }
+
+    let syms = [];
     if (r.view === 'detail') {
       syms = [r.sym];
       $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">← 목록</a>${cellHtml(r.sym, 'detail')}</div>`;
+    } else if (!state.favs.length) {
+      $app.innerHTML = '';
     } else {
-      const all = ordered();
+      const all = state.favs;
       const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
       state.page = Math.min(Math.max(1, state.page), pages);
       syms = all.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
       const pager = pages > 1
         ? `<nav class="pager" aria-label="페이지"><button data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.page ? 'on' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}<button data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>→</button></nav>`
         : '';
-      const add = state.edit ? '<form class="add" id="addForm"><input name="sym" placeholder="티커 입력 (예: AAPL, NASDAQ: AAPL)" autocomplete="off" maxlength="24"><button>추가</button></form>' : '';
-      $app.innerHTML = all.length
-        ? `<div class="grid">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}${add}`
-        : `<div class="loading" style="max-width:520px;margin:30px auto">관심 종목 없음. EDIT 눌러 추가</div>${add}`;
+      $app.innerHTML = `<div class="grid ${syms.length === 1 ? 'one' : ''}">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}`;
       const b = document.createElement('button');
       b.id = 'editBtn';
       b.className = `edit-btn ${state.edit ? 'on' : ''}`;
@@ -354,53 +431,93 @@
     $dlg.showModal();
   }
 
+  // ---------- search ----------
+  let sugTimer = null;
+  let sugSeq = 0;
+  let sugItems = [];
+  const cleanQuery = (raw) => String(raw).split(':').pop().trim();
+  const hideSug = () => { $sugg.hidden = true; $sugg.innerHTML = ''; };
+
+  function showSug() {
+    if (!sugItems.length) { hideSug(); return; }
+    $sugg.innerHTML = sugItems.map((x) => `<li><button type="button" data-pick="${esc(x.symbol)}"><b>${esc(x.symbol)}</b><span>${esc([x.name, x.exchange].filter(Boolean).join(' · '))}</span></button></li>`).join('');
+    $sugg.hidden = false;
+  }
+
+  async function fetchSug(v) {
+    const seq = ++sugSeq;
+    try {
+      const j = await api(`/api/search?q=${encodeURIComponent(v)}`);
+      if (seq !== sugSeq) return null;
+      sugItems = j.results || [];
+    } catch { if (seq !== sugSeq) return null; sugItems = []; }
+    return sugItems;
+  }
+
+  function openSymbol(sym) {
+    $q.value = '';
+    hideSug();
+    const target = `#/s/${encodeURIComponent(sym)}`;
+    if (location.hash === target) render(); else location.hash = target;
+  }
+
+  $q.addEventListener('input', () => {
+    clearTimeout(sugTimer);
+    const v = cleanQuery($q.value);
+    if (!v) { sugSeq++; hideSug(); return; }
+    sugTimer = setTimeout(async () => { if (await fetchSug(v)) showSug(); }, 250);
+  });
+  $q.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') hideSug();
+    if (e.key === 'ArrowDown' && !$sugg.hidden) { e.preventDefault(); $sugg.querySelector('button')?.focus(); }
+  });
+  $sugg.addEventListener('keydown', (e) => {
+    const btns = [...$sugg.querySelectorAll('button')];
+    const i = btns.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); btns[Math.min(i + 1, btns.length - 1)]?.focus(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (i <= 0 ? $q : btns[i - 1]).focus(); }
+    if (e.key === 'Escape') { hideSug(); $q.focus(); }
+  });
+  $form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearTimeout(sugTimer);
+    const v = cleanQuery($q.value);
+    if (!v) return;
+    const items = await fetchSug(v);
+    if (items && items.length) openSymbol(items[0].symbol);
+    else toast('검색 결과 없음');
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search')) hideSug(); });
+
   // ---------- events ----------
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button, a');
     if (!t) return;
     const cell = t.closest('.cell');
     if (t.id === 'editBtn') { state.edit = !state.edit; render(); return; }
+    if (t.dataset.pick) { openSymbol(t.dataset.pick); return; }
     if (t.dataset.open) { location.hash = `#/s/${encodeURIComponent(t.dataset.open)}`; return; }
-    if (t.dataset.fav) {
-      const s = t.dataset.fav;
-      state.favs = state.favs.includes(s) ? state.favs.filter((x) => x !== s) : [...state.favs, s];
-      saveList();
-      render();
-      return;
-    }
+    if (t.dataset.fav) { toggleFav(t.dataset.fav); return; }
     if (t.dataset.del) {
       const s = t.dataset.del;
-      if (!confirm(`${s} 삭제?`)) return;
-      state.list = state.list.filter((x) => x !== s);
-      state.favs = state.favs.filter((x) => x !== s);
-      saveList();
+      if (!confirm(`${s} 즐겨찾기에서 삭제?`)) return;
+      const prev = state.favs;
+      state.favs = prev.filter((x) => x !== s);
       render();
+      persistFavs(state.favs, prev);
       return;
     }
     if (t.dataset.page) { state.page = Number(t.dataset.page); render(); return; }
     if (t.dataset.range && cell) { setRange(cell.dataset.sym, t.dataset.range); return; }
     if (t.dataset.retry) { load(t.dataset.retry, true); return; }
     if (t.dataset.disc !== undefined) { disclaimer(); return; }
-    if (t.classList.contains('close')) $dlg.close();
-  });
-
-  document.addEventListener('submit', async (e) => {
-    if (e.target.id !== 'addForm') return;
-    e.preventDefault();
-    const raw = new FormData(e.target).get('sym') || '';
-    const sym = String(raw).split(':').pop().trim().toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9.\-^=]{0,11}$/.test(sym)) { toast('티커 형식 오류'); return; }
-    if (state.list.includes(sym)) { toast('이미 있음'); return; }
-    try {
-      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}`);
-      state.data[sym] = { status: 'ok', d, t: Date.now() };
-      state.list.push(sym);
-      saveList();
-      state.page = Math.ceil(ordered().length / PER_PAGE);
-      render();
-    } catch (err) {
-      toast(`${sym}: ${err.message}`);
+    if (t.dataset.signin !== undefined) {
+      if (!state.authEnabled) { toast('로그인 기능 미설정 (README의 Firebase 설정 참고)'); return; }
+      signIn();
+      return;
     }
+    if (t.dataset.signout !== undefined) { A().signOut().catch((err) => toast(`로그아웃 실패: ${err.message}`)); return; }
+    if (t.classList.contains('close')) $dlg.close();
   });
 
   // 차트 hover

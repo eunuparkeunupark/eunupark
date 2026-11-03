@@ -3,6 +3,7 @@
 const yahoo = require('./yahoo');
 const demo = require('./demo');
 const { assemble } = require('./stock');
+const { searchAlias } = require('./alias');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -128,8 +129,27 @@ async function getChart(sym, key) {
 const stockCached = (sym) => cached(`s:${sym}`, () => getStock(sym));
 const chartCached = (sym, range) => cached(`c:${sym}:${range}`, () => getChart(sym, range));
 
+async function search(q) {
+  const text = String(q || '').trim().slice(0, 40);
+  if (!text) return [];
+  const out = [];
+  const seen = new Set();
+  const add = (r) => { if (r.symbol && !seen.has(r.symbol)) { seen.add(r.symbol); out.push(r); } };
+  searchAlias(text).forEach(add);
+  if (!FORCE_DEMO) {
+    try { (await yahoo.searchSymbols(text)).forEach(add); } catch { /* 별칭/직접입력으로 대체 */ }
+  }
+  const direct = text.toUpperCase();
+  if (!out.length && SYMBOL_RE.test(direct) && /^[A-Z.\-^=]{1,6}$/.test(direct)) add({ symbol: direct, name: '직접 입력', exchange: '' });
+  return out.slice(0, 8);
+}
+
 /** 공통 요청 처리: {status, body} 반환 */
 async function handle(kind, symRaw, rangeRaw) {
+  if (kind === 'search') {
+    try { return { status: 200, body: { results: await cached(`q:${String(symRaw).toLowerCase()}`, () => search(symRaw)) } }; }
+    catch (e) { return { status: 502, body: { error: e.message || 'search failed' } }; }
+  }
   const sym = String(symRaw || '').toUpperCase().trim();
   if (!SYMBOL_RE.test(sym)) return { status: 400, body: { error: 'invalid symbol' } };
   try {

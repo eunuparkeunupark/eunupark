@@ -125,4 +125,13 @@ async function getNews(symbol) {
   return items.slice(0, 20);
 }
 
-module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, prettyExchange };
+/** 종목명/티커 검색. 실패 시 throw */
+async function searchSymbols(q) {
+  const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=8&newsCount=0&lang=en-US`;
+  const j = await getJson(url);
+  return ((j && j.quotes) || [])
+    .filter((x) => x.symbol && (x.quoteType === 'EQUITY' || x.quoteType === 'ETF'))
+    .map((x) => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, exchange: prettyExchange(x.exchDisp, x.exchange) }));
+}
+
+module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, searchSymbols, prettyExchange };
