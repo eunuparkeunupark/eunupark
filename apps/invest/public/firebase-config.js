@@ -6,4 +6,6 @@ window.WI_FIREBASE = {
   storageBucket: 'whyinvest-bb141.firebasestorage.app',
   messagingSenderId: '266983644297',
   appId: '1:266983644297:web:cef912b98e0fc8d60cba58',
+  // 이 호스트에서는 로그인 경로(/__/auth)를 자기 도메인으로 프록시(vercel.json rewrites) → 리다이렉트 로그인 안정화
+  sameOriginHosts: ['whyinvest-seven.vercel.app', 'whyinvest.eunupark.com'],
 };

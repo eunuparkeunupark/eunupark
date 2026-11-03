@@ -383,6 +383,7 @@
     if (!state.user) {
       if (!state.authEnabled) { toast(L10().tAuthOff); return; }
       state.pendingFav = sym;
+      try { sessionStorage.setItem('wi.pendingFav', sym); } catch { /* ignore */ } // 리다이렉트 로그인 후에도 유지
       signIn();
       return;
     }
@@ -396,6 +397,7 @@
     try { await A().signIn(); }
     catch (e) {
       state.pendingFav = null;
+      try { sessionStorage.removeItem('wi.pendingFav'); } catch { /* ignore */ }
       if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
       toast(L10().tLogin(e.code || e.message));
     }
@@ -408,8 +410,10 @@
     if (user) {
       try { state.favs = await A().loadFavs(); }
       catch (e) { state.favs = []; toast(L10().tFavLoad(e.message)); }
-      if (state.pendingFav) {
-        const s = state.pendingFav;
+      let saved = null;
+      try { saved = sessionStorage.getItem('wi.pendingFav'); sessionStorage.removeItem('wi.pendingFav'); } catch { /* ignore */ }
+      if (state.pendingFav || saved) {
+        const s = state.pendingFav || saved;
         state.pendingFav = null;
         if (!state.favs.includes(s)) {
           const prev = state.favs;
@@ -437,6 +441,7 @@
   }
 
   window.addEventListener('wi-auth', (e) => onAuth(e.detail));
+  window.addEventListener('wi-auth-error', (e) => toast(L10().tLogin(e.detail)));
   if (window.WIAuthLast) onAuth(window.WIAuthLast);
   // auth.js 가 로드되지 않으면(차단/오프라인) 로그아웃 상태로 진행
   setTimeout(() => { if (!state.authReady) onAuth({ user: null, enabled: false }); }, 4000);
