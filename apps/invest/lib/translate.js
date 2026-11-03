@@ -1,33 +1,9 @@
 'use strict';
-// 뉴스 번역. 우선순위: Claude API(ANTHROPIC_API_KEY 설정 시) → Google 번역 비공식 엔드포인트(키 불필요, 제한/차단 가능).
+// 뉴스 번역 (Claude 요약이 안 될 때의 대체). Google 번역 비공식 엔드포인트(키 불필요, 제한/차단 가능).
 // 둘 다 실패하면 원문을 그대로 돌려주고 ok=false 로 표시.
 const cache = new Map(); // `${target}|${text}` -> translated
 const MAX_CACHE = 2000;
 const OVERALL_MS = 8000;
-
-async function viaClaude(texts, target) {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return null;
-  const model = process.env.WHYINVEST_MODEL || 'claude-haiku-5-5';
-  const lang = target === 'ko' ? 'Korean' : target;
-  const res = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({
-      model,
-      max_tokens: 2000,
-      system: `You translate stock-market news into natural ${lang}. Keep company names, tickers, numbers and units accurate. Reply with ONLY a JSON array of strings with the same length and order as the input array. Empty strings stay empty.`,
-      messages: [{ role: 'user', content: JSON.stringify(texts) }],
-    }),
-    signal: AbortSignal.timeout(6000),
-  });
-  if (!res.ok) throw new Error(`claude HTTP ${res.status}`);
-  const j = await res.json();
-  const text = (j.content || []).map((c) => c.text || '').join('');
-  const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
-  if (!Array.isArray(arr) || arr.length !== texts.length || arr.some((x) => typeof x !== 'string')) throw new Error('bad translation shape');
-  return arr;
-}
 
 async function viaGoogle(texts, target) {
   const one = async (t) => {
@@ -48,7 +24,7 @@ async function run(texts, target) {
   let provider = null;
   let error = null;
   if (need.length) {
-    for (const [name, fn] of [['claude', viaClaude], ['google', viaGoogle]]) {
+    for (const [name, fn] of [['google', viaGoogle]]) {
       try {
         const r = await fn(need, target);
         if (!r) continue;

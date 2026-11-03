@@ -7,5 +7,10 @@
     "start": "node local-server.js",
     "demo": "WHYINVEST_DEMO=1 node local-server.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.4.0"
+  }
 }

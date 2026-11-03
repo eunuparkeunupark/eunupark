@@ -1,10 +1,16 @@
 {
   "framework": null,
   "buildCommand": null,
-  "installCommand": null,
   "outputDirectory": "public",
-  "functions": { "api/*.js": { "maxDuration": 15 } },
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
-    { "source": "/__/:path*", "destination": "https://whyinvest-bb141.firebaseapp.com/__/:path*" }
+    {
+      "source": "/__/:path*",
+      "destination": "https://whyinvest-bb141.firebaseapp.com/__/:path*"
+    }
   ]
 }

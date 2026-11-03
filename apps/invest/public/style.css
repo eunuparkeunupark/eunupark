@@ -200,3 +200,30 @@ body.empty-mode .search { margin-top: 0; }
 .lang button.on { background: #111; color: #fff; }
 .badge { font-size: calc(var(--u) * 16px); }
 @media (max-width: 720px) { .lang button { padding: 4px 9px; font-size: 12px; } }
+
+/* ---------- 메인(그리드) 카드: 상세보다 단순하고 큼직하게 ---------- */
+.cell.grid-mode { --u: .82; }
+.grid-mode .tabs, .grid-mode .stats, .grid-mode .q-meta { display: none; }
+.grid-mode .ev { min-height: 0; padding: 22px 24px 18px; border-radius: 28px; }
+.grid-mode .ev h3 { font-size: 20px; line-height: 1.3; margin: 0 40px 8px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.grid-mode .ev p { font-size: 15px; line-height: 1.45; color: #333; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.grid-mode .badge { width: 32px; height: 32px; font-size: 16px; top: 14px; right: 16px; }
+.grid-mode .quote { padding: 20px 20px 12px; border-radius: 28px; }
+.grid-mode .q-name { font-size: 20px; }
+.grid-mode .q-sub { font-size: 12px; }
+.grid-mode .q-price .p { font-size: 34px; }
+.grid-mode .chip, .grid-mode .q-abs { font-size: 14px; }
+.grid-mode .chart { margin-top: 8px; }
+.grid-mode .signal { padding: 16px; border-radius: 28px; }
+.grid-mode .tile { border-radius: 20px; padding: 12px 4px 10px; }
+.grid-mode .tile b { font-size: 21px; }
+.grid-mode .tile span { font-size: 18px; }
+.grid-mode .tile .flag { font-size: 11px; top: -11px; }
+.grid-mode .pill { font-size: 19px; padding: 9px 22px; }
+.grid-mode .heart { font-size: 22px; }
+.detail-mode .ev p { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.grid.one { grid-template-columns: minmax(0, 1000px); }
+.grid.one .cell.grid-mode { --u: .9; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .grid.one { grid-template-columns: 1fr; } }
+body { word-break: keep-all; overflow-wrap: anywhere; }
+.grid-mode .tile span { font-size: 16px; }

@@ -44,6 +44,7 @@
       stat: { open: '시가', high: '고가', low: '저가', cap: '시가총액', pe: 'PER', hi52: '52주 최고', lo52: '52주 최저', div: '배당수익률', divAmt: '분기 배당금' },
       note: '뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐.',
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
+      aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).', aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
       fav: '즐겨찾기', del: '삭제',
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
@@ -66,6 +67,7 @@
       stat: { open: 'Open', high: 'High', low: 'Low', cap: 'Mkt cap', pe: 'P/E ratio', hi52: '52-wk high', lo52: '52-wk low', div: 'Dividend', divAmt: 'Qtrly Div Amt' },
       note: 'Reference value computed from news keywords + price momentum. Not investment advice. Ranges widen when there is less news.',
       trOk: '', trFail: '',
+      aiOk: 'News summarized per event by AI (hover a title for the original).', aiOff: (e) => `AI summary off (${e}) → showing original text.`,
       fav: 'Favorite', del: 'Remove',
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
@@ -293,8 +295,11 @@
   }
 
   function trNote(d) {
-    if (state.lang !== 'ko' || !d.translate) return '';
-    return ` ${d.translate.ok ? L10().trOk : L10().trFail}`;
+    if (d.digest && d.digest.ok) return ` ${L10().aiOk}`;
+    let out = '';
+    if (d.digest && !d.digest.ok) out += ` ${L10().aiOff(d.digest.error)}`;
+    if (state.lang === 'ko' && d.translate) out += ` ${d.translate.ok ? L10().trOk : L10().trFail}`;
+    return out;
   }
 
   function signalHtml(d, mode) {

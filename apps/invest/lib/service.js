@@ -5,6 +5,7 @@ const demo = require('./demo');
 const { assemble } = require('./stock');
 const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
+const { digest } = require('./digest');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -109,6 +110,13 @@ async function liveRaw(sym) {
 
 const normLang = (x) => (x === 'en' ? 'en' : 'ko');
 
+/** 요약 대체: 첫 문장, 최대 140자 */
+function shortDesc(t) {
+  const s = String(t || '').trim();
+  const first = (s.match(/^.*?[.!?](\s|$)/) || [s])[0].trim();
+  return first.length > 140 ? `${first.slice(0, 137)}…` : first;
+}
+
 async function translateEvents(v) {
   if (!v.events.length) return v;
   const texts = v.events.flatMap((e) => [e.title, e.desc || '']);
@@ -127,9 +135,23 @@ async function translateEvents(v) {
 async function getStock(sym, lang) {
   if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
   try {
-    let v = assemble(await liveRaw(sym), lang);
+    const raw = await liveRaw(sym);
     demoSyms.delete(sym);
-    if (lang === 'ko') v = await translateEvents(v); // 라이브 뉴스는 영어 원문 → 한국어 번역
+    // 1순위: Claude 요약(사건 제목 + 한 줄 요약 + 호재/악재 점수, 언어별)
+    const recent = [...raw.news].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 10);
+    const dg = await digest(recent, { symbol: sym, name: raw.name, lang });
+    if (dg && dg.ok) {
+      const relevant = dg.items.filter((x) => x.relevant);
+      raw.news = relevant.length ? relevant : dg.items;
+      const v = assemble(raw, lang);
+      v.digest = { ok: true, provider: 'claude' };
+      return v;
+    }
+    // 2순위: 키워드 분류 + (한국어면) 번역, 요약은 첫 문장만
+    raw.news = raw.news.map((n) => ({ ...n, desc: shortDesc(n.desc) }));
+    let v = assemble(raw, lang);
+    if (lang === 'ko') v = await translateEvents(v);
+    v.digest = { ok: false, error: dg ? dg.error : 'ANTHROPIC_API_KEY not set' };
     return v;
   } catch (e) {
     if (e && e.notFound) throw e;
