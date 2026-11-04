@@ -6,6 +6,7 @@ const { assemble } = require('./stock');
 const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
 const newsdb = require('./newsdb');
+const krx = require('./krx');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -52,11 +53,12 @@ function chartPayload(c, key) {
 
 async function liveRaw(sym) {
   const c1p = yahoo.getChart(sym, '1D');
-  const [c1, cY, doc, ex] = await Promise.all([
+  const [c1, cY, doc, ex, kr] = await Promise.all([
     c1p,
     yahoo.getChart(sym, '1Y').catch(() => null),
     c1p.then((c) => newsdb.getEvents(sym, c.meta.longName || c.meta.shortName || sym)).catch((e) => ({ events: [], error: e.message })),
     yahoo.getQuoteExtras(sym),
+    krx.infoOf(sym).catch(() => null),
   ]);
   const m = c1.meta;
   const chart = chartPayload(c1, '1D');
@@ -83,7 +85,9 @@ async function liveRaw(sym) {
   return {
     symbol: sym,
     name: m.longName || m.shortName || ex.longName || ex.shortName || sym,
-    exchange: yahoo.prettyExchange(ex.fullExchangeName, m.fullExchangeName, m.exchangeName),
+    nameKo: kr ? kr.name : null,
+    code: kr ? kr.code : null,
+    exchange: krx.isKr(sym) ? (kr && kr.market) || (sym.endsWith('.KQ') ? 'KOSDAQ' : 'KOSPI') : yahoo.prettyExchange(ex.fullExchangeName, m.fullExchangeName, m.exchangeName),
     currency: m.currency || 'USD',
     tz: chart.tz,
     price,
@@ -175,6 +179,7 @@ async function getStock(sym, lang) {
     return assemble(demo.rawDemo(sym, note, lang), lang);
   }
   const doc = raw.doc || { events: [] };
+  if (lang === 'ko' && raw.nameKo) raw.name = raw.nameKo;
   raw.news = eventsToNews(doc, lang);
   let v = assemble(raw, lang, { prev: doc.lastVerdict || null });
   // AI 없이 저장된 사건(영어 원문)은 한국어일 때 번역
@@ -209,6 +214,8 @@ async function search(q, lang) {
   const out = [];
   const seen = new Set();
   const add = (r) => { if (r.symbol && !seen.has(r.symbol)) { seen.add(r.symbol); out.push(r); } };
+  // 국내: 한글 또는 숫자 입력이면 KRX 목록 우선
+  if (/[가-힣]/.test(text) || /^\d{1,6}$/.test(text)) (await krx.search(text, 6).catch(() => [])).forEach(add);
   searchAlias(text).forEach(add);
   if (!FORCE_DEMO) {
     try { (await yahoo.searchSymbols(text)).forEach(add); } catch { /* 별칭/직접입력으로 대체 */ }

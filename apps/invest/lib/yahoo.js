@@ -40,6 +40,7 @@ async function getJson(url, headers) {
 const EX_MAP = {
   NMS: 'NASDAQ', NGM: 'NASDAQ', NCM: 'NASDAQ', NASDAQ: 'NASDAQ', NasdaqGS: 'NASDAQ', NasdaqGM: 'NASDAQ', NasdaqCM: 'NASDAQ',
   NYQ: 'NYSE', NYSE: 'NYSE', ASE: 'NYSE American', PCX: 'NYSE Arca', BTS: 'Cboe', BATS: 'Cboe',
+  KSC: 'KOSPI', KSE: 'KOSPI', KOE: 'KOSDAQ', KOSDAQ: 'KOSDAQ', KOSPI: 'KOSPI',
 };
 const prettyExchange = (...names) => {
   for (const n of names) if (n && EX_MAP[n]) return EX_MAP[n];

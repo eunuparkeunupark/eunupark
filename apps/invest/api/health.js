@@ -3,6 +3,8 @@
 const { digestIncremental } = require('../lib/digest');
 const { translateBatch } = require('../lib/translate');
 const store = require('../lib/store');
+const krx = require('../lib/krx');
+const dart = require('../lib/dart');
 
 let last = null;
 module.exports = async (req, res) => {
@@ -14,6 +16,7 @@ module.exports = async (req, res) => {
       OPENAI_API_KEY: !!process.env.OPENAI_API_KEY,
       FIREBASE_SERVICE_ACCOUNT: !!process.env.FIREBASE_SERVICE_ACCOUNT,
       CRON_SECRET: !!process.env.CRON_SECRET,
+      DART_API_KEY: !!process.env.DART_API_KEY,
     },
     provider: process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.OPENAI_API_KEY ? 'openai' : null,
     model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_MODEL || 'gpt-5.4-mini',
@@ -47,6 +50,12 @@ module.exports = async (req, res) => {
       last = { t: Date.now(), digest: d ? { ok: d.ok, provider: d.provider, error: d.error || null, sample: it ? { ko: it.title_ko, en: it.title_en, sentiment: it.sentiment } : null } : { ok: false, error: 'no AI key' }, translate: t };
     }
     out.test = { digest: last.digest, translate: last.translate };
+    // 국장: KRX 목록 건수, DART 공시 시험(삼성전자)
+    try { const list = await krx.getList(); out.test.krx = { count: list.length, sample: list.find((x) => x.code === '005930') || null, ...krx.krxInfo() }; } catch (e) { out.test.krx = { error: e.message }; }
+    if (process.env.DART_API_KEY) {
+      const f = await dart.dartFilings('005930', '삼성전자');
+      out.test.dart = { filings: f.length, first: f[0] ? f[0].title : null, ...dart.dartInfo() };
+    } else out.test.dart = { key: false };
   }
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(out);

@@ -1,7 +1,10 @@
 'use strict';
 // 데모 데이터: 실시간 시세 연결이 안 될 때만 사용. 모든 값은 가짜(시드 기반 난수).
 // TSLA 만 스크린샷 시안 값(403.82 등)을 그대로 씀. 투자 판단에 쓰면 안 됨.
-const TZ = 'America/New_York';
+const US = { tz: 'America/New_York', open: [9, 30], close: [16, 0], post: 48, currency: 'USD' };
+const KR = { tz: 'Asia/Seoul', open: [9, 0], close: [15, 30], post: 0, currency: 'KRW' };
+let MK = US; // 현재 생성 중인 시장 (동기 함수라 호출 시작 때 설정)
+const isKrSym = (s) => /\.(KS|KQ)$/.test(s);
 
 const KNOWN = {
   TSLA: { name: 'Tesla Inc', exchange: 'NASDAQ' },
@@ -40,13 +43,14 @@ function gauss(rnd) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-const fmtParts = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+const fmts = {};
+const fmtFor = (tz) => (fmts[tz] ||= new Intl.DateTimeFormat('en-US', {
+  timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short',
-});
+}));
 function partsAt(ms) {
   const o = {};
-  for (const p of fmtParts.formatToParts(new Date(ms))) o[p.type] = p.value;
+  for (const p of fmtFor(MK.tz).formatToParts(new Date(ms))) o[p.type] = p.value;
   return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour, mi: +o.minute, s: +o.second, wd: o.weekday };
 }
 function zoned(y, m, d, h, mi) {
@@ -62,7 +66,7 @@ function lastTradingDay(nowMs = Date.now()) {
   let ms = nowMs;
   for (let i = 0; i < 10; i++) {
     const p = partsAt(ms);
-    if (!isWeekend(p.wd) && zoned(p.y, p.m, p.d, 16, 0) <= nowMs) return { y: p.y, m: p.m, d: p.d };
+    if (!isWeekend(p.wd) && zoned(p.y, p.m, p.d, MK.close[0], MK.close[1]) <= nowMs) return { y: p.y, m: p.m, d: p.d };
     ms -= 86400000;
   }
   const p = partsAt(nowMs);
@@ -85,6 +89,16 @@ function walkBack(rnd, n, endPrice, sigma) {
 function profile(sym) {
   const seed = hash(sym);
   const rnd = mulberry32(seed);
+  if (isKrSym(sym)) {
+    const price = Math.round((10000 + rnd() * 290000) / 100) * 100;
+    const dayPct = (rnd() - 0.45) * 0.04;
+    return {
+      name: `${sym.split('.')[0]} (demo)`, exchange: sym.endsWith('.KQ') ? 'KOSDAQ' : 'KOSPI', seed, price,
+      prev: Math.round(price / (1 + dayPct) / 10) * 10, ah: price, cap: 1e12 + rnd() * 4e14, pe: +(6 + rnd() * 30).toFixed(2),
+      hi52: Math.round(price * (1.05 + rnd() * 0.35)), lo52: Math.round(price * (0.55 + rnd() * 0.35)),
+      div: rnd() < 0.6 ? +(0.5 + rnd() * 3).toFixed(2) : null, divAmt: null, vol: 0.001 + rnd() * 0.0012,
+    };
+  }
   const known = KNOWN[sym] || { name: `${sym} (demo)`, exchange: 'NASDAQ' };
   if (sym === 'TSLA') {
     return { ...known, seed, price: 403.82, prev: 399.81, ah: 404.32, cap: 1.6e12, pe: 444.05, hi52: 498.82, lo52: 297.38, div: null, divAmt: null, vol: 0.0014 };
@@ -107,11 +121,11 @@ function profile(sym) {
 
 function chart1d(p, day) {
   const rnd = mulberry32(p.seed ^ 0x1d);
-  const start = zoned(day.y, day.m, day.d, 9, 30) / 1000;
-  const end = zoned(day.y, day.m, day.d, 16, 0) / 1000;
-  const reg = walkBack(rnd, 79, p.price, p.vol);
+  const start = zoned(day.y, day.m, day.d, MK.open[0], MK.open[1]) / 1000;
+  const end = zoned(day.y, day.m, day.d, MK.close[0], MK.close[1]) / 1000;
+  const reg = walkBack(rnd, Math.round((end - start) / 300) + 1, p.price, p.vol);
   const pts = reg.map((v, i) => [start + i * 300, +v.toFixed(2)]);
-  const m = 48;
+  const m = MK.post;
   const post = walkBack(rnd, m + 1, p.ah, p.vol * 0.4);
   const shift = p.price - post[0];
   for (let i = 1; i <= m; i++) pts.push([end + i * 300, +(post[i] + shift * (1 - i / m)).toFixed(2)]);
@@ -120,7 +134,7 @@ function chart1d(p, day) {
 
 function seriesChart(p, key, day) {
   const rnd = mulberry32(p.seed ^ hash(key));
-  const endTs = zoned(day.y, day.m, day.d, 16, 0) / 1000;
+  const endTs = zoned(day.y, day.m, day.d, MK.close[0], MK.close[1]) / 1000;
   const weekdayTs = (ts) => {
     while (isWeekend(partsAt(ts * 1000).wd)) ts -= 86400;
     return ts;
@@ -132,7 +146,7 @@ function seriesChart(p, key, day) {
     sigma = p.vol * 3;
     let d = { ...day };
     for (let k = 0; k < 5; k++) {
-      const s = zoned(d.y, d.m, d.d, 9, 30) / 1000;
+      const s = zoned(d.y, d.m, d.d, MK.open[0], MK.open[1]) / 1000;
       const day13 = [];
       for (let i = 0; i < 13; i++) day13.push(s + i * 1800);
       ts = day13.concat(ts);
@@ -147,7 +161,7 @@ function seriesChart(p, key, day) {
     let n = { '1M': 21, '6M': 126, '1Y': 252 }[key];
     if (key === 'YTD') {
       n = 0;
-      for (let t = zoned(day.y, 1, 1, 16, 0) / 1000; t <= endTs; t += 86400) if (!isWeekend(partsAt(t * 1000).wd)) n++;
+      for (let t = zoned(day.y, 1, 1, MK.close[0], MK.close[1]) / 1000; t <= endTs; t += 86400) if (!isWeekend(partsAt(t * 1000).wd)) n++;
       n = Math.max(n, 2);
     }
     let t = endTs;
@@ -207,6 +221,7 @@ function news(sym, p, lang) {
 
 function rawDemo(symbol, note, lang = 'ko') {
   const sym = symbol.toUpperCase();
+  MK = isKrSym(sym) ? KR : US;
   const p = profile(sym);
   const day = lastTradingDay();
   const c = chart1d(p, day);
@@ -217,20 +232,20 @@ function rawDemo(symbol, note, lang = 'ko') {
     symbol: sym,
     name: p.name,
     exchange: p.exchange,
-    currency: 'USD',
-    tz: TZ,
+    currency: MK.currency,
+    tz: MK.tz,
     price: p.price,
     prevClose: p.prev,
     marketState: 'CLOSED',
     lastTs,
-    afterHours: { price: p.ah, change: +(p.ah - p.price).toFixed(2), pct: ((p.ah - p.price) / p.price) * 100 },
+    afterHours: MK.post ? { price: p.ah, change: +(p.ah - p.price).toFixed(2), pct: ((p.ah - p.price) / p.price) * 100 } : null,
     stats: {
       open: regPts[0][1],
       high: Math.max(...regPts.map((q) => q[1])),
       low: Math.min(...regPts.map((q) => q[1])),
       cap: p.cap, pe: p.pe, hi52: p.hi52, lo52: p.lo52, dividend: p.div, divAmt: p.divAmt,
     },
-    chart: { range: '1D', tz: TZ, prevClose: p.prev, session: c.session, points: c.points },
+    chart: { range: '1D', tz: MK.tz, prevClose: p.prev, session: c.session, points: c.points },
     closes: six,
     news: news(sym, p, lang),
     source: 'demo',
@@ -240,14 +255,15 @@ function rawDemo(symbol, note, lang = 'ko') {
 
 function demoChart(symbol, key) {
   const sym = symbol.toUpperCase();
+  MK = isKrSym(sym) ? KR : US;
   const p = profile(sym);
   const day = lastTradingDay();
   if (key === '1D') {
     const c = chart1d(p, day);
-    return { range: '1D', tz: TZ, prevClose: p.prev, session: c.session, points: c.points };
+    return { range: '1D', tz: MK.tz, prevClose: p.prev, session: c.session, points: c.points };
   }
   const c = seriesChart(p, key, day);
-  return { range: key, tz: TZ, prevClose: null, session: null, points: c.points };
+  return { range: key, tz: MK.tz, prevClose: null, session: null, points: c.points };
 }
 
 module.exports = { rawDemo, demoChart };

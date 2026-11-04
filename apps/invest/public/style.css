@@ -469,3 +469,9 @@ body.fit .detail-mode .fac { font-size: 12px; }
   .signal.wide { grid-template-columns: 1fr 1fr; }
   .signal.wide .sig-c { grid-column: 1 / -1; }
 }
+.mkt span.on { color: var(--up); }
+.mkt span.on::before { content: "● "; }
+.mkt .sep { font-style: normal; margin: 0 8px; color: #ccc; }
+.pill .code { font-size: .72em; font-weight: 500; color: var(--muted); margin-left: 2px; }
+/* 한 화면 모드: EDIT 버튼을 오른쪽 위(로그인 아래)로 → 카드 가림 방지 */
+body.fit .edit-btn { top: 54px; bottom: auto; right: 16px; padding: 6px 14px; font-size: 14px; }

@@ -38,6 +38,8 @@ function assemble(raw, lang = 'ko', { prev = null } = {}) {
   return {
     symbol: raw.symbol,
     name: raw.name,
+    nameKo: raw.nameKo || null,
+    code: raw.code || null,
     exchange: raw.exchange,
     currency: raw.currency,
     tz: raw.tz,

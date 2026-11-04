@@ -57,7 +57,7 @@
       held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
       ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
       articles: (n) => `기사 ${n}건`, more: '외', updated: (a) => `뉴스 ${a} 업데이트`, isNew: 'NEW',
-      mktOpen: (t) => `미국장 개장 중 · 마감 ${t} KST`, mktClosed: (t) => `미국장 마감 · 다음 개장 ${t} KST`, mktNote: '휴장일은 반영 안 됨',
+      mktOpen: (m, t) => `${m} 개장 중 · 마감 ${t} KST`, mktClosed: (m, t) => `${m} 마감 · 다음 개장 ${t} KST`, mktUs: '미국장', mktKr: '국장', mktNote: '휴장일은 반영 안 됨',
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
       tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
@@ -90,7 +90,7 @@
       held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
       ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
       articles: (n) => `${n} article${n > 1 ? 's' : ''}`, more: '+', updated: (a) => `News updated ${a}`, isNew: 'NEW',
-      mktOpen: (t) => `US market open · closes ${t} KST`, mktClosed: (t) => `US market closed · opens ${t} KST`, mktNote: 'Holidays not included',
+      mktOpen: (m, t) => `${m} open · closes ${t} KST`, mktClosed: (m, t) => `${m} closed · opens ${t} KST`, mktUs: 'US market', mktKr: 'KR market', mktNote: 'Holidays not included',
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
       tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
@@ -121,6 +121,8 @@
   const signed = (n, d = 2) => (n == null || isNaN(n) ? '-' : `${n >= 0 ? '+' : '-'}${num(Math.abs(n), d)}`);
   const cap = (n) => (n == null ? '-' : n >= 1e12 ? `${(n / 1e12).toFixed(2)}T` : n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : num(n, 0));
   const idOf = (s) => String(s).replace(/\W/g, '_');
+  const dpOf = (cur) => (cur === 'KRW' || cur === 'JPY' ? 0 : 2);
+  const isKrSym = (sym) => /\.(KS|KQ)$/.test(String(sym));
   const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
   async function api(path) {
@@ -172,7 +174,7 @@
     const tz = state.tzMode === 'kst' ? 'Asia/Seoul' : (ch.tz || 'America/New_York');
     const is1d = ch.range === '1D';
     const box = state.chartBox[`${sym}|${mode}`];
-    const W = 560, H = box && box.w > 0 && box.h > 0 ? Math.max(110, Math.min(460, Math.round((560 * box.h) / box.w))) : (mode === 'grid' ? 250 : 190), L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
+    const W = 560, H = box && box.w > 0 && box.h > 0 ? Math.max(110, Math.min(460, Math.round((560 * box.h) / box.w))) : (mode === 'grid' ? 250 : 190), L = Math.max(...pts.map((q) => q[1])) >= 10000 ? 46 : 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
     const vals = pts.map((p) => p[1]);
     let lo = Math.min(...vals), hi = Math.max(...vals);
     if (is1d && ch.prevClose != null) { lo = Math.min(lo, ch.prevClose); hi = Math.max(hi, ch.prevClose); }
@@ -184,7 +186,7 @@
     if (is1d) {
       const s = ch.session;
       t0 = Math.min(pts[0][0], s ? s.start : pts[0][0]);
-      t1 = Math.max(pts[pts.length - 1][0], s ? s.end + 4 * 3600 : pts[pts.length - 1][0]);
+      t1 = Math.max(pts[pts.length - 1][0], s ? s.end + (isKrSym(sym) ? 0 : 4 * 3600) : pts[pts.length - 1][0]);
       xs = pts.map((p) => L + ((p[0] - t0) / (t1 - t0 || 1)) * (W - L - R));
     } else {
       xs = pts.map((_, i) => L + (i / (pts.length - 1)) * (W - L - R));
@@ -247,7 +249,7 @@
     if (is1d && ch.prevClose != null) {
       const y = Y(ch.prevClose);
       svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#80868b" stroke-dasharray="1.5 3"/>`;
-      svg += `<text x="${W - R + 4}" y="${y - 8}" font-size="8">Previous</text><text x="${W - R + 4}" y="${y + 2}" font-size="8">close</text><text x="${W - R + 4}" y="${y + 12}" font-size="8">${num(ch.prevClose)}</text>`;
+      svg += `<text x="${W - R + 4}" y="${y - 8}" font-size="8">Previous</text><text x="${W - R + 4}" y="${y + 2}" font-size="8">close</text><text x="${W - R + 4}" y="${y + 12}" font-size="8">${num(ch.prevClose, dpOf(state.data[sym] && state.data[sym].d && state.data[sym].d.currency))}</text>`;
     }
 
     // area + lines
@@ -280,7 +282,7 @@
     svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${base}" stroke="#80868b" stroke-width=".8" visibility="hidden"/><circle class="xd" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2" visibility="hidden"/>`;
     svg += '</svg><div class="tip" hidden></div>';
 
-    state.geo[sym] = { xs, ys, pts, W, H, tz, range: ch.range };
+    state.geo[sym] = { xs, ys, pts, W, H, tz, range: ch.range, dp: dpOf(state.data[sym] && state.data[sym].d && state.data[sym].d.currency) };
     return svg;
   }
 
@@ -319,13 +321,13 @@
     return `<div class="evctl">${chips}${sort}</div><div class="evlist">${list}</div>${pager}`;
   }
 
-  function statsHtml(s) {
+  function statsHtml(s, dp = 2) {
     const L = L10().stat;
     const r = (k, v) => `<div class="r"><dt>${k}</dt><dd>${v}</dd></div>`;
     return `<div class="stats">
-      <dl>${r(L.open, num(s.open))}${r(L.high, num(s.high))}${r(L.low, num(s.low))}</dl>
-      <dl>${r(L.cap, cap(s.cap))}${r(L.pe, num(s.pe))}${r(L.hi52, num(s.hi52))}${r(L.lo52, num(s.lo52))}</dl>
-      <dl>${r(L.div, s.dividend != null ? `${num(s.dividend)}%` : '-')}${r(L.divAmt, s.divAmt != null ? num(s.divAmt) : '-')}</dl>
+      <dl>${r(L.open, num(s.open, dp))}${r(L.high, num(s.high, dp))}${r(L.low, num(s.low, dp))}</dl>
+      <dl>${r(L.cap, cap(s.cap))}${r(L.pe, num(s.pe))}${r(L.hi52, num(s.hi52, dp))}${r(L.lo52, num(s.lo52, dp))}</dl>
+      <dl>${r(L.div, s.dividend != null ? `${num(s.dividend)}%` : '-')}${r(L.divAmt, s.divAmt != null ? num(s.divAmt, dp) : '-')}</dl>
     </div>`;
   }
 
@@ -346,7 +348,7 @@
     const hue = hueOf(sym);
     const keys = mode === 'grid' ? ['1D', '5D', '1M', '6M', '1Y', '5Y'] : RANGE_KEYS;
     const tabs = keys.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('')
-      + (mode === 'grid' ? '' : `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`);
+      + (mode === 'grid' || isKrSym(sym) ? '' : `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`);
     // 1D 가 아니면 선택 기간 등락 표시
     let chg = d.change;
     let pct = d.changePct;
@@ -365,15 +367,15 @@
     return `<div class="card quote ${cdir}">
       ${head}
       <div class="q-price">
-        <span class="p">${num(d.price)}</span><span class="cur">${esc(d.currency)}</span>
+        <span class="p">${num(d.price, dpOf(d.currency))}</span><span class="cur">${esc(d.currency)}</span>
         <span class="chip">${chg >= 0 ? '↑' : '↓'} ${num(Math.abs(pct))}%</span>
-        <span class="q-abs txt ${cdir}">${signed(chg)} ${esc(lbl)}</span>
+        <span class="q-abs txt ${cdir}">${signed(chg, dpOf(d.currency))} ${esc(lbl)}</span>
       </div>
       <div class="q-meta">${esc(metaLine(d))} • <button class="link" data-disc>${L10().disclaimer}</button></div>
-      ${ah ? `<div class="q-meta">${L10().ah} ${num(ah.price)} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change)} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
+      ${ah ? `<div class="q-meta">${L10().ah} ${num(ah.price, dpOf(d.currency))} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change, dpOf(d.currency))} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
       <div class="tabs">${tabs}</div>
       <div class="chart" data-chart>${ch ? chartSvg(sym, ch, mode) : `<div class="empty">${L10().loading}</div>`}</div>
-      ${statsHtml(d.stats)}
+      ${statsHtml(d.stats, dpOf(d.currency))}
     </div>`;
   }
 
@@ -407,7 +409,7 @@
     const st = state.data[sym];
     const fav = state.favs.includes(sym);
     const ex = st && st.d && st.d.exchange ? `${st.d.exchange}: ` : '';
-    const label = `${esc(ex)}${esc(sym)}`;
+    const label = isKrSym(sym) && st && st.d && st.d.code ? `${esc(ex)}${esc(st.d.name)} <small class="code">${esc(st.d.code)}</small>` : `${esc(ex)}${esc(sym)}`;
     const pill = `<div class="pill-row"><div class="pill">
       ${mode === 'grid' ? `<button class="sym" data-open="${esc(sym)}">${label}</button>` : `<span class="sym">${label}</span>`}
       <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="${L10().fav}" aria-pressed="${fav}">♥</button>
@@ -791,23 +793,31 @@
     for (const x of dtf(tz, { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess)) p[x.type] = +x.value;
     return guess - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - guess);
   }
-  function nyParts(ms) {
+  const kst = (ms) => dtf('Asia/Seoul', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US').format(ms).replace(',', '');
+  function tzParts(ms, tz) {
     const p = {};
-    for (const x of dtf('America/New_York', { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(ms)) p[x.type] = x.value;
+    for (const x of dtf(tz, { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(ms)) p[x.type] = x.value;
     return { y: +p.year, m: +p.month, d: +p.day, wd: p.weekday };
   }
-  const kst = (ms) => dtf('Asia/Seoul', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US').format(ms).replace(',', '');
-  function updateMarket() {
-    if (!$mkt) return;
+  const kstTime = (ms) => dtf('Asia/Seoul', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US').format(ms);
+  /** {open, at}: 개장 중이면 마감 시각, 아니면 다음 개장 시각 */
+  function marketState(tz, o, c) {
     const now = Date.now();
     for (let i = 0; i < 8; i++) {
-      const p = nyParts(now + i * 86400e3);
+      const p = tzParts(now + i * 86400e3, tz);
       if (p.wd === 'Sat' || p.wd === 'Sun') continue;
-      const open = zonedEpoch(p.y, p.m, p.d, 9, 30, 'America/New_York');
-      const close = zonedEpoch(p.y, p.m, p.d, 16, 0, 'America/New_York');
-      if (now >= open && now < close) { $mkt.textContent = L10().mktOpen(kst(close)); $mkt.className = 'mkt open'; break; }
-      if (now < open) { $mkt.textContent = L10().mktClosed(kst(open)); $mkt.className = 'mkt'; break; }
+      const open = zonedEpoch(p.y, p.m, p.d, o[0], o[1], tz);
+      const close = zonedEpoch(p.y, p.m, p.d, c[0], c[1], tz);
+      if (now >= open && now < close) return { open: true, at: close };
+      if (now < open) return { open: false, at: open };
     }
+    return null;
+  }
+  function updateMarket() {
+    if (!$mkt) return;
+    const part = (label, st) => (st ? `<span class="${st.open ? 'on' : ''}">${esc(st.open ? L10().mktOpen(label, kstTime(st.at)) : L10().mktClosed(label, kst(st.at)))}</span>` : '');
+    $mkt.innerHTML = [part(L10().mktUs, marketState('America/New_York', [9, 30], [16, 0])), part(L10().mktKr, marketState('Asia/Seoul', [9, 0], [15, 30]))].filter(Boolean).join('<i class="sep">|</i>');
+    $mkt.className = 'mkt';
     $mkt.title = L10().mktNote;
   }
   updateMarket();
@@ -852,7 +862,7 @@
     dot.setAttribute('cx', g.xs[best]); dot.setAttribute('cy', g.ys[best]); dot.setAttribute('visibility', 'visible');
     const [ts, price] = g.pts[best];
     const when = g.range === '1D' || g.range === '5D' ? `${fmtDate(ts, g.tz)}, ${fmtTime(ts, g.tz)}` : fmtDate(ts, g.tz) + (g.range === '5Y' || g.range === 'MAX' ? `, ${new Date(ts * 1000).getUTCFullYear()}` : '');
-    tip.innerHTML = `${num(price)}<small>${esc(when)}</small>`;
+    tip.innerHTML = `${num(price, g.dp ?? 2)}<small>${esc(when)}</small>`;
     tip.hidden = false;
     tip.style.left = `${(g.xs[best] / g.W) * rect.width}px`;
     tip.style.top = `${(g.ys[best] / g.H) * rect.height}px`;

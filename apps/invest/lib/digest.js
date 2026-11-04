@@ -126,6 +126,7 @@ Rules:
 - title_en: max 6 words. summary_en: max 2 sentences / 35 words.
 - sentiment: impact on this stock's price -1..1. Indirect news (competitor/industry/macro) stays near 0 when the effect is weak.
 - headline_ko / headline_en: one line (ko max 30 chars, en max 10 words) naming the key issue(s) for the stock now across EXISTING + new relevant events, e.g. "실적 호조 vs 고평가 부담".
+- Articles may be in Korean (Korean-listed stocks). DART/SEC filings (hint=filing) are company scope; name the filing type plainly (e.g. "유상증자 결정", "3분기 실적 공시").
 - Keep names, tickers and numbers exact. Never invent facts that are not in the article.`;
 
 /**
