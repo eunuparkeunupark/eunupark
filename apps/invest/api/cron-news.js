@@ -3,6 +3,7 @@
 const store = require('../lib/store');
 const newsdb = require('../lib/newsdb');
 const yahoo = require('../lib/yahoo');
+const issues = require('../lib/issues');
 
 const MAX_SYMBOLS = 40;
 const BUDGET_MS = 50000;
@@ -34,7 +35,9 @@ module.exports = async (req, res) => {
       }
     }
   }
-  await Promise.all([worker(), worker(), worker()]);
+  // 이슈(? 화면): 하루 1회, 이미 생성됐으면 건너뜀
+  const issueRun = Promise.all(['US', 'KR'].map((m) => issues.refreshIssues(m).catch(() => null)));
+  await Promise.all([worker(), worker(), worker(), issueRun]);
   const summary = { t: Date.now(), ms: Date.now() - start, total: syms.length, done, failed, left: queue.length };
   try { await store.setDoc('meta', 'cron', summary); } catch { /* 무시 */ }
   res.setHeader('Cache-Control', 'no-store');

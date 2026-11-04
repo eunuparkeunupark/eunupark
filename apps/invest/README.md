@@ -110,3 +110,11 @@ firestore.rules  Firestore 보안 규칙
 - 모델: 뉴스 정리 `OPENAI_NEWS_MODEL`(기본 `gpt-5.4-mini`, reasoning_effort low) / AI 심층 판단 `OPENAI_DEEP_MODEL`(기본 `gpt-6.1-sol`, `OPENAI_DEEP_EFFORT` 기본 medium). Claude 키가 있으면 심층은 `claude-opus-5-5`.
 - AI 심층 판단: 종목당 하루 1회 + 큰 사건(|영향|≥0.6) 시 재분석(6시간 간격, 하루 최대 2회, 실패 후 1시간 대기), `deep/{SYMBOL}` 저장, 판정의 25%.
 - 진단: `/api/health?symbol=TSLA` 의 `symbol.deep`(마지막 분석 시각·횟수·오류).
+
+## ? 화면: 중요 사건 → 영향 업종·기업
+- 왼쪽 위 `♥ | ?` 로 즐겨찾기 ↔ 중요 사건 전환, `US | KR | MIX` 로 시장 필터(사건·즐겨찾기 둘 다, localStorage 저장).
+- 시장별 Google 뉴스 비즈니스 헤드라인 + 거시 검색(최근 1주) → AI(뉴스 모델, 하루 1회·시장당 최대 2회)가 사건 ≤6, 업종 ≤3, 기업 ≤6 선정 → `issues/{US|KR}` 저장(KST 날짜 바뀌면 백그라운드 재생성).
+- 기업 검증: 한국은 KRX 목록, 미국은 Yahoo 시세 조회 성공 시만 표시(없는 티커 제거).
+- 숫자: 사건 이후 거래일 종가가 있으면 **실제 등락률 범위**, 없으면 AI 추정 범위에 `예상` 표시. 기업 버튼 색 진하기 = |실제 등락률|(예상이면 |영향|).
+- 카드 클릭 → 자세히(설명·근거 기사·업종별 기업 최대 6개+등락률), 기업 버튼 → 종목 상세.
+- API: `/api/issues?market=US|KR|MIX&lang=ko|en`, 진단 `/api/health` 의 `issues`.

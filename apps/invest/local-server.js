@@ -22,6 +22,10 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/health') return send(res, 200, { ok: true, demo: FORCE_DEMO });
+      if (url.pathname === '/api/issues') {
+        const r = await handle('issues', url.searchParams.get('market'), undefined, url.searchParams.get('lang'));
+        return send(res, r.status, r.body);
+      }
       if (url.pathname === '/api/search') {
         const r = await handle('search', url.searchParams.get('q'), undefined, url.searchParams.get('lang'));
         return send(res, r.status, r.body);

@@ -33,6 +33,11 @@ module.exports = async (req, res) => {
   } catch (e) {
     out.cron = { error: e.message };
   }
+  try {
+    const [us, kr] = await Promise.all([store.getDoc('issues', 'US'), store.getDoc('issues', 'KR')]);
+    const sum = (d) => (d ? { t: d.t || null, day: d.day || null, count: (d.list || []).length, builds: d.builds || 0, error: d.error || null } : null);
+    out.issues = { US: sum(us), KR: sum(kr) };
+  } catch (e) { out.issues = { error: e.message }; }
   if (q.symbol) {
     try {
       const doc = await store.getDoc('events', String(q.symbol).toUpperCase());

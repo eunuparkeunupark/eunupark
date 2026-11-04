@@ -8,6 +8,7 @@ const { translateBatch } = require('./translate');
 const newsdb = require('./newsdb');
 const krx = require('./krx');
 const deep = require('./deep');
+const issues = require('./issues');
 const { bg } = require('./bg');
 const { trendFactor } = require('./analyze');
 
@@ -295,6 +296,11 @@ async function handle(kind, symRaw, rangeRaw, langRaw) {
   if (kind === 'search') {
     try { return { status: 200, body: { results: await cached(`q:${lang}:${String(symRaw).toLowerCase()}`, () => search(symRaw, lang)) } }; }
     catch (e) { return { status: 502, body: { error: e.message || 'search failed' } }; }
+  }
+  if (kind === 'issues') {
+    const market = ['US', 'KR', 'MIX'].includes(String(symRaw || '').toUpperCase()) ? String(symRaw).toUpperCase() : 'MIX';
+    try { return { status: 200, body: { market, lang, ...(await issues.issuesFor(market, lang)) } }; }
+    catch (e) { return { status: 502, body: { error: e.message } }; }
   }
   const sym = String(symRaw || '').toUpperCase().trim();
   if (!SYMBOL_RE.test(sym)) return { status: 400, body: { error: 'invalid symbol' } };

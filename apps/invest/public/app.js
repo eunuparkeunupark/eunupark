@@ -18,6 +18,9 @@
     charts: {}, // `${sym}|${range}` -> chart payload
     geo: {},    // chart hover geometry
     evFilter: 'all',
+    mkt: (() => { try { const v = localStorage.getItem('wi.mkt'); return ['US', 'KR', 'MIX'].includes(v) ? v : 'MIX'; } catch { return 'MIX'; } })(),
+    issues: {}, // `${mkt}|${lang}` -> {status, d, t}
+    ipage: 1,
     evPage: 0,
     chartBox: {}, // `${sym}|${mode}` -> {w,h} 차트 칸 실측 크기
     evSort: 'impact',
@@ -54,6 +57,7 @@
       fav: '즐겨찾기', del: '삭제', scopes: { company: '회사', competitor: '경쟁사', industry: '업계', macro: '거시' },
       shares: '의견 비중', conf: { high: '신뢰도 높음', mid: '신뢰도 중간', low: '신뢰도 낮음' },
       factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션', ai: 'AI 심층' },
+      modeFav: '즐겨찾기', modeIssues: '중요 사건', mktAll: '전체 시장', noFavMkt: '이 시장에 즐겨찾기한 종목이 없음', issuesBuilding: '오늘의 중요 사건을 정리하는 중… (처음 1회, 수십 초)', issuesEmpty: '정리된 사건이 없음', issuesErr: (e) => `사건 정리 실패: ${e}`, pred: '예상', actualNote: '숫자: 사건 이후 실제 주가 변화(다른 요인 포함). "예상"은 아직 반영 전이라 AI가 추정한 값임. 투자 조언 아님.', backIssues: '← 중요 사건', more2: '자세히', sources: '근거 기사',
       deepTitle: 'AI 심층 판단', bull: '상승 요인', bear: '하락 요인', watch: '지켜볼 것', analyzed: (a) => `${a} 분석`, newsBusy: '뉴스 정리 중…',
       held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
       ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
@@ -89,6 +93,7 @@
       fav: 'Favorite', del: 'Remove', scopes: { company: 'Company', competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
       shares: 'Opinion mix', conf: { high: 'High confidence', mid: 'Medium confidence', low: 'Low confidence' },
       factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation', ai: 'AI deep' },
+      modeFav: 'Favorites', modeIssues: 'Key events', mktAll: 'All markets', noFavMkt: 'No favorites in this market', issuesBuilding: 'Building today\'s key events… (first time only, tens of seconds)', issuesEmpty: 'No events yet', issuesErr: (e) => `Event build failed: ${e}`, pred: 'Est.', actualNote: 'Numbers: actual price change since the event (other factors included). "Est." = not priced in yet, AI estimate. Not investment advice.', backIssues: '← Key events', more2: 'Details', sources: 'Sources',
       deepTitle: 'AI deep view', bull: 'Upside', bear: 'Downside', watch: 'Watch', analyzed: (a) => `analyzed ${a}`, newsBusy: 'Summarizing news…',
       held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
       ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
@@ -656,6 +661,14 @@
     document.querySelector('.logo').setAttribute('aria-label', L10().logoAria);
     $lang.setAttribute('aria-label', L10().lang);
     $lang.innerHTML = ['ko', 'en'].map((l) => `<button data-lang="${l}" class="${l === state.lang ? 'on' : ''}" aria-pressed="${l === state.lang}">${l === 'ko' ? '한국어' : 'EN'}</button>`).join('');
+    renderToggles();
+  }
+
+  function renderToggles() {
+    const v = route().view;
+    const issuesOn = v === 'issues' || v === 'issue';
+    document.getElementById('modeBox').innerHTML = `<button data-mode="fav" class="${issuesOn ? '' : 'on'}" title="${L10().modeFav}" aria-label="${L10().modeFav}">♥</button><button data-mode="issues" class="q ${issuesOn ? 'on' : ''}" title="${L10().modeIssues}" aria-label="${L10().modeIssues}">?</button>`;
+    document.getElementById('mktBox').innerHTML = ['US', 'KR', 'MIX'].map((k) => `<button data-mkt="${k}" class="${state.mkt === k ? 'on' : ''}" title="${k === 'MIX' ? L10().mktAll : k}">${k}</button>`).join('');
   }
 
   function setLang(l) {
@@ -674,8 +687,13 @@
   // ---------- views ----------
   function route() {
     const m = location.hash.match(/^#\/s\/([^/]+)/);
-    return m ? { view: 'detail', sym: decodeURIComponent(m[1]).toUpperCase() } : { view: 'grid' };
+    if (m) return { view: 'detail', sym: decodeURIComponent(m[1]).toUpperCase() };
+    const i = location.hash.match(/^#\/issues(?:\/([^/]+))?/);
+    if (i) return { view: i[1] ? 'issue' : 'issues', id: i[1] ? decodeURIComponent(i[1]) : null };
+    return { view: 'grid' };
   }
+  const isKrS = (sym) => /\.(KS|KQ)$/.test(sym);
+  const mktOk = (sym) => state.mkt === 'MIX' || (state.mkt === 'KR' ? isKrS(sym) : !isKrS(sym));
 
   function render() {
     const r = route();
@@ -695,10 +713,15 @@
       if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.evPage = 0; state.lastDetail = r.sym; }
       syms = [r.sym];
       $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">${L10().back}</a>${cellHtml(r.sym, 'detail')}</div>`;
+    } else if (r.view === 'issues' || r.view === 'issue') {
+      $hero.hidden = true; $hint.hidden = true; document.body.classList.remove('empty-mode');
+      renderIssues(r);
     } else if (!state.favs.length) {
       $app.innerHTML = '';
+    } else if (!state.favs.some(mktOk)) {
+      $app.innerHTML = `<div class="loading" style="max-width:520px;margin:30px auto">${L10().noFavMkt}</div>`;
     } else {
-      const all = state.favs;
+      const all = state.favs.filter(mktOk);
       const pages = Math.max(1, Math.ceil(all.length / PER_PAGE));
       state.page = Math.min(Math.max(1, state.page), pages);
       syms = all.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
@@ -712,9 +735,72 @@
       b.textContent = state.edit ? 'DONE' : 'EDIT';
       document.body.appendChild(b);
     }
+    renderToggles();
     updateBanner();
     scheduleFit();
     syms.forEach((s) => load(s));
+  }
+
+  // ---------- ? 화면: 중요 사건 ----------
+  const fmtPct = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1).replace(/\.0$/, '')}`;
+  const rangeTxt = (se) => (se.lo === se.hi ? `${fmtPct(se.lo)}%` : `${fmtPct(se.lo)}~${fmtPct(se.hi)}%`);
+  function cpill(c, withPct) {
+    const pct = withPct && c.pct != null ? ` <small>${fmtPct(c.pct)}%</small>` : '';
+    return `<button class="cpill ${c.sign < 0 ? 'neg' : 'pos'}${c.intensity < 0.55 ? ' light' : ''}" style="--a:${c.intensity}" data-open="${esc(c.symbol)}" title="${esc(c.symbol)}">${esc(c.name)}${pct}</button>`;
+  }
+  function sectorHtml(se, n, withPct) {
+    const lab = se.direction < 0 ? '악' : '상';
+    return `<div class="isec"><div class="isec-h"><span class="nm">${esc(se.name)}</span><span class="sep">|</span>${se.kind === 'predicted' ? `<i class="pred">${L10().pred}</i>` : ''}<span class="rg">${rangeTxt(se)}</span><span class="badge b-${lab}">${L10().badge[lab]}</span></div>
+      <div class="ico">${se.companies.slice(0, n).map((c) => cpill(c, withPct)).join('')}</div></div>`;
+  }
+  function issueCard(is) {
+    return `<article class="icard" data-issue="${esc(is.id)}" tabindex="0"><h3>${state.mkt === 'MIX' ? `<span class="mk">${is.market}</span>` : ''}${esc(is.title)}</h3>${is.sectors.map((se) => sectorHtml(se, 3, false)).join('')}</article>`;
+  }
+  async function loadIssues(force) {
+    const key = `${state.mkt}|${state.lang}`;
+    const cur = state.issues[key];
+    if (!force && cur && cur.status === 'ok' && Date.now() - cur.t < 5 * 60000) return;
+    if (!cur) state.issues[key] = { status: 'loading', n: 0 };
+    try {
+      const d = await api(`/api/issues?market=${state.mkt}&lang=${state.lang}`);
+      const n = (state.issues[key] && state.issues[key].n) || 0;
+      state.issues[key] = { status: 'ok', d, t: Date.now(), n };
+      if ((d.building || !d.list.length) && !d.error && n < 8) { state.issues[key].n = n + 1; setTimeout(() => loadIssues(true), 8000); }
+    } catch (e) {
+      state.issues[key] = { status: 'err', err: e.message };
+    }
+    const r = route();
+    if (r.view === 'issues' || r.view === 'issue') renderIssues(r);
+  }
+  function renderIssues(r) {
+    const key = `${state.mkt}|${state.lang}`;
+    const st = state.issues[key];
+    if (!st) { $app.innerHTML = `<div class="grid rows2">${'<div class="sk icard-sk"></div>'.repeat(4)}</div>`; loadIssues(); scheduleFit(); return; }
+    if (st.status === 'loading') { $app.innerHTML = `<div class="grid rows2">${'<div class="sk icard-sk"></div>'.repeat(4)}</div>`; scheduleFit(); return; }
+    if (st.status === 'err') { $app.innerHTML = `<div class="error">${esc(st.err)}</div>`; return; }
+    const d = st.d;
+    if (!d.list.length) {
+      $app.innerHTML = `<div class="loading" style="max-width:560px;margin:30px auto">${d.building ? L10().issuesBuilding : d.error ? esc(L10().issuesErr(d.error)) : L10().issuesEmpty}</div>`;
+      return;
+    }
+    if (r.view === 'issue') {
+      const is = d.list.find((x) => x.id === r.id);
+      if (!is) { location.hash = '#/issues'; return; }
+      const arts = (is.articles || []).map((a) => `<li><a href="${esc(a.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>${a.source ? ` <small>${esc(a.source)}</small>` : ''}</li>`).join('');
+      $app.innerHTML = `<div class="idetail"><a class="back" href="#/issues">${L10().backIssues}</a>
+        <article class="icard big"><h3>${esc(is.title)}</h3><p class="isum">${esc(is.summary)}</p><small class="idate">${esc(L10().ago(minsAgo(is.date)))} · ${is.market}</small>
+        ${is.sectors.map((se) => sectorHtml(se, 8, true)).join('')}
+        ${arts ? `<div class="iarts"><b>${L10().sources}</b><ul>${arts}</ul></div>` : ''}
+        <p class="note">${L10().actualNote}</p></article></div>`;
+      scheduleFit();
+      return;
+    }
+    const pages = Math.max(1, Math.ceil(d.list.length / 4));
+    state.ipage = Math.min(Math.max(1, state.ipage), pages);
+    const items = d.list.slice((state.ipage - 1) * 4, state.ipage * 4);
+    const pager = pages > 1 ? `<nav class="pager"><button data-ipage="${state.ipage - 1}" ${state.ipage === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.ipage ? 'on' : ''}" data-ipage="${i + 1}">${i + 1}</button>`).join('')}<button data-ipage="${state.ipage + 1}" ${state.ipage === pages ? 'disabled' : ''}>→</button></nav>` : '';
+    $app.innerHTML = `<div class="grid igrid ${items.length > 2 ? 'rows2' : 'rows1'}">${items.map(issueCard).join('')}</div>${pager}<p class="inote">${L10().actualNote}</p>`;
+    scheduleFit();
   }
 
   function disclaimer() {
@@ -797,6 +883,14 @@
     if (!t) return;
     const cell = t.closest('.cell');
     if (t.dataset.lang) { setLang(t.dataset.lang); return; }
+    if (t.dataset.mode) { location.hash = t.dataset.mode === 'issues' ? '#/issues' : '#/'; return; }
+    if (t.dataset.mkt) {
+      state.mkt = t.dataset.mkt; state.page = 1; state.ipage = 1;
+      try { localStorage.setItem('wi.mkt', state.mkt); } catch { /* ignore */ }
+      render();
+      return;
+    }
+    if (t.dataset.ipage) { state.ipage = Number(t.dataset.ipage); render(); return; }
     if (t.dataset.evf) { state.evFilter = t.dataset.evf; state.evPage = 0; if (cell) refreshCell(cell.dataset.sym); return; }
     if (t.dataset.evs) { state.evSort = t.dataset.evs; state.evPage = 0; if (cell) refreshCell(cell.dataset.sym); return; }
     if (t.dataset.evp) { state.evPage += Number(t.dataset.evp); if (cell) refreshCell(cell.dataset.sym); return; }
@@ -892,6 +986,17 @@
     state.favs = next;
     render();
     persistFavs(next, prev);
+  });
+
+  // ? 화면: 카드 빈 곳 클릭/Enter → 자세히
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, a')) return;
+    const c = e.target.closest('.icard[data-issue]');
+    if (c && !c.classList.contains('big')) location.hash = `#/issues/${encodeURIComponent(c.dataset.issue)}`;
+  });
+  document.addEventListener('keydown', (e) => {
+    const c = e.target.closest && e.target.closest('.icard[data-issue]');
+    if (c && e.key === 'Enter' && !c.classList.contains('big')) location.hash = `#/issues/${encodeURIComponent(c.dataset.issue)}`;
   });
 
   // 차트 hover

@@ -105,4 +105,4 @@ async function collectNews(symbol, name, { quick = false } = {}) {
   return { items, sources, profile: { ...(profile || {}), competitors: (rel && rel.competitors) || [], themes: (rel && rel.themes) || [] } };
 }
 
-module.exports = { collectNews };
+module.exports = { collectNews, gnewsUrl };
