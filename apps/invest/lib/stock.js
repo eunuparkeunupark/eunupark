@@ -18,7 +18,7 @@ function assemble(raw, lang = 'ko') {
     const ageH = e.time ? Math.max(0, (Date.now() - e.time) / 3.6e6) : 0;
     return Math.abs(e.score) * Math.exp(-ageH / 72);
   };
-  const top = [...scored].sort((a, b) => impact(b) - impact(a)).slice(0, 3);
+  const top = [...scored].sort((a, b) => impact(b) - impact(a)).slice(0, 5);
 
   const change = raw.price - raw.prevClose;
   const changePct = raw.prevClose ? (change / raw.prevClose) * 100 : null;

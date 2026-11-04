@@ -249,7 +249,7 @@
   function eventHtml(e) {
     const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
     const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
-    return `<article class="ev"><h3${orig}>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
+    return `<article class="ev" tabindex="0"><h3${orig}>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
   }
 
   function statsHtml(s) {
@@ -596,6 +596,17 @@
   document.addEventListener('click', (e) => { if (!e.target.closest('.search')) hideSug(); });
 
   // ---------- events ----------
+  // 뉴스 카드: 터치 기기는 탭으로 펼치기 (펼친 뒤 제목 링크 클릭 가능)
+  document.addEventListener('click', (e) => {
+    const ev = e.target.closest('.ev');
+    if (!ev || ev.classList.contains('empty')) return;
+    if (!ev.classList.contains('open') && window.matchMedia('(hover: none)').matches) {
+      e.preventDefault();
+      ev.parentElement.querySelectorAll('.ev.open').forEach((x) => x.classList.remove('open'));
+      ev.classList.add('open');
+    }
+  }, true);
+
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button, a');
     if (!t) return;

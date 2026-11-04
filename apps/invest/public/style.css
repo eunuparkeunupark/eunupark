@@ -227,3 +227,31 @@ body.empty-mode .search { margin-top: 0; }
 @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .grid.one { grid-template-columns: 1fr; } }
 body { word-break: keep-all; overflow-wrap: anywhere; }
 .grid-mode .tile span { font-size: 16px; }
+
+/* ---------- 뉴스: 짧은 제목 5개, 마우스 올리면 확대 + 자세한 설명 ---------- */
+.events { gap: 6px; }
+.ev, .grid-mode .ev, .detail-mode .ev {
+  flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 12px 52px 12px 22px; border-radius: 22px; cursor: default; outline: 0;
+  transition: flex-grow .25s ease, box-shadow .2s ease, transform .2s ease;
+}
+.ev h3, .grid-mode .ev h3, .detail-mode .ev h3 {
+  margin: 0; font-size: 18px; line-height: 1.3; font-weight: 700;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+.detail-mode .ev h3 { font-size: 21px; }
+.ev p, .grid-mode .ev p, .detail-mode .ev p {
+  display: block; max-height: 0; opacity: 0; overflow: hidden; margin: 0;
+  font-size: 14px; font-weight: 300; line-height: 1.5; color: #333;
+  transition: max-height .25s ease, opacity .2s ease, margin .2s ease;
+}
+.detail-mode .ev p { font-size: 15px; }
+.ev .badge, .grid-mode .ev .badge { top: 50%; transform: translateY(-50%); right: 14px; width: 30px; height: 30px; font-size: 15px; transition: top .2s ease; }
+.ev:hover, .ev:focus-visible, .ev.open { flex-grow: 3.2; box-shadow: 0 10px 30px rgba(0, 0, 0, .14); transform: scale(1.02); z-index: 2; }
+.ev:hover h3, .ev:focus-visible h3, .ev.open h3 { -webkit-line-clamp: 3; }
+.ev:hover p, .ev:focus-visible p, .ev.open p { max-height: 160px; opacity: 1; margin-top: 8px; }
+.ev:hover .badge, .ev:focus-visible .badge, .ev.open .badge { top: 26px; }
+.ev.empty { flex: 1; justify-content: center; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .ev, .ev p, .ev .badge { transition: none; } }
+@media (max-width: 720px) { .events { min-height: 320px; } }
+.grid-mode .ev h3 { font-size: 17px; }
