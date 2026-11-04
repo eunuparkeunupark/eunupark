@@ -39,13 +39,15 @@ const SYSTEM = {
 - title: 신문 헤드라인처럼 짧은 사건 이름. 한국어 16자 이내, 명사로 끝냄, 조사·서술어 최소화 (예: "전문가 테슬라 EV 점유율 경고", "테슬라 로드스터 충돌 사고", "10월 중국 판매 10% 증가"). 기사 제목을 그대로 번역하지 말 것.
 - summary: 마우스를 올렸을 때 보이는 자세한 설명. 누가/무엇을/왜 + 주가에 왜 중요한지, 한국어 2문장 100자 이내, "~함/~임" 간결체.
 - sentiment: 이 종목 주가에 대한 영향. -1(강한 악재) ~ 0(중립) ~ 1(강한 호재).
-- relevant: 이 종목(회사)과 직접 관련 없는 기사(다른 회사 위주, 업계 일반 광고성 리포트 등)는 false.
+- relevant: 이 회사가 기사의 주요 대상이거나, 회사의 사업·실적·주가에 영향을 줄 만한 내용(거래, 경쟁사 동향, 규제, 업계 수요 등)이면 true. 회사 이름이 목록에 한 번 스치듯 나오거나 무관한 광고성 리포트만 false.
+- 같은 사건을 다룬 기사가 여러 개면 가장 자세한 하나만 relevant=true, 나머지는 false.
 - 회사명·티커·숫자는 정확히 유지. 기사에 없는 내용은 지어내지 않는다.`,
   en: `You are the news editor of a stock app. Make each item show at a glance what event happened.
 - title: a short headline-style event name, max 6 words (e.g. "Analyst warns on Tesla EV share", "Tesla Roadster crash", "China sales up 10% in October"). Do not just copy the article title.
 - summary: the detail shown on hover: who/what/why and why it matters for the stock, max 2 sentences, 35 words.
 - sentiment: impact on this stock's price, -1 (strongly negative) to 0 (neutral) to 1 (strongly positive).
-- relevant: false if the article is not directly about this company (mostly about other companies, generic industry promo reports, etc.).
+- relevant: true if the company is a main subject, or the news could affect its business, earnings or stock (deals, competitors, regulation, industry demand). false only for passing mentions or unrelated promo reports.
+- If several articles cover the same event, mark only the most detailed one relevant; mark the duplicates false.
 - Keep company names, tickers and numbers exact. Do not invent facts not in the article.`,
 };
 
@@ -59,7 +61,7 @@ async function digest(news, { symbol, name, lang }) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < TTL) return { ok: true, provider: hit.provider, items: hit.items };
 
-  const input = news.map((n, i) => ({ i, title: n.title, text: String(n.desc || '').slice(0, 600) }));
+  const input = news.map((n, i) => ({ i, title: n.title, text: String(n.desc || '').slice(0, 400) }));
   const userMsg = `Stock: ${name} (${symbol})\nNews (JSON):\n${JSON.stringify(input)}`;
   const system = SYSTEM[lang] || SYSTEM.ko;
   const provider = process.env.ANTHROPIC_API_KEY ? 'claude' : 'openai';
@@ -88,7 +90,7 @@ async function viaClaude(system, userMsg) {
   try {
     const res = await getClient().beta.messages.create({
       model: MODEL,
-      max_tokens: 4000,
+      max_tokens: 6000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },

@@ -255,3 +255,7 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .ev, .ev p, .ev .badge { transition: none; } }
 @media (max-width: 720px) { .events { min-height: 320px; } }
 .grid-mode .ev h3 { font-size: 17px; }
+/* 뉴스가 적을 때 카드가 세로로 늘어나지 않게 */
+.events { justify-content: flex-start; }
+.ev, .grid-mode .ev, .detail-mode .ev { max-height: 120px; }
+.ev:hover, .ev:focus-visible, .ev.open { max-height: 340px; }

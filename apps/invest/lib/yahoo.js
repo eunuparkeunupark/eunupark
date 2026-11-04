@@ -134,4 +134,42 @@ async function searchSymbols(q) {
     .map((x) => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, exchange: prettyExchange(x.exchDisp, x.exchange) }));
 }
 
-module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, searchSymbols, prettyExchange };
+/** Google 뉴스 RSS (키 불필요). 실패 시 throw */
+async function getGoogleNews(symbol, name) {
+  const short = String(name || '').replace(/,?\s+(Inc\.?|Corp\.?|Corporation|Co\.?|Ltd\.?|plc|Holdings?|Platforms|Company)\b.*$/i, '').trim() || symbol;
+  const q = `(${short} OR ${symbol}) stock when:7d`;
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+  const res = await http(url);
+  if (!res.ok) throw new Error(`gnews HTTP ${res.status}`);
+  const xml = await res.text();
+  const items = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tag = (t) => {
+      const mm = m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`));
+      return mm ? decode(mm[1]) : '';
+    };
+    const raw = tag('title');
+    if (!raw) continue;
+    const src = tag('source');
+    const title = src && raw.endsWith(` - ${src}`) ? raw.slice(0, -(src.length + 3)) : raw;
+    const t = Date.parse(tag('pubDate'));
+    items.push({ title, desc: '', url: tag('link') || null, time: isNaN(t) ? null : t, source: src || null });
+  }
+  return items.slice(0, 20);
+}
+
+/** 두 출처 합치기: 제목 기준 중복 제거, 최신순 */
+function mergeNews(...lists) {
+  const seen = new Set();
+  const out = [];
+  const norm = (t) => t.toLowerCase().replace(/[^a-z0-9가-힣]+/g, ' ').trim().slice(0, 60);
+  for (const n of lists.flat()) {
+    const k = norm(n.title);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(n);
+  }
+  return out.sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 30);
+}
+
+module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, getGoogleNews, mergeNews, searchSymbols, prettyExchange };

@@ -51,12 +51,15 @@ function chartPayload(c, key) {
 }
 
 async function liveRaw(sym) {
-  const [c1, c6, news, ex] = await Promise.all([
-    yahoo.getChart(sym, '1D'),
+  const c1p = yahoo.getChart(sym, '1D');
+  const [c1, c6, yNews, gNews, ex] = await Promise.all([
+    c1p,
     yahoo.getChart(sym, '6M').catch(() => null),
     yahoo.getNews(sym).catch(() => []),
+    c1p.then((c) => yahoo.getGoogleNews(sym, c.meta.longName || c.meta.shortName || sym)).catch(() => []),
     yahoo.getQuoteExtras(sym),
   ]);
+  const news = yahoo.mergeNews(yNews, gNews);
   const m = c1.meta;
   const chart = chartPayload(c1, '1D');
   const pts = chart.points;
@@ -138,7 +141,7 @@ async function getStock(sym, lang) {
     const raw = await liveRaw(sym);
     demoSyms.delete(sym);
     // 1순위: AI 요약 (Claude 또는 OpenAI)(사건 제목 + 한 줄 요약 + 호재/악재 점수, 언어별)
-    const recent = [...raw.news].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 10);
+    const recent = [...raw.news].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 20);
     const dg = await digest(recent, { symbol: sym, name: raw.name, lang });
     if (dg && dg.ok) {
       const relevant = dg.items.filter((x) => x.relevant);
