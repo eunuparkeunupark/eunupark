@@ -44,7 +44,8 @@
       stat: { open: '시가', high: '고가', low: '저가', cap: '시가총액', pe: 'PER', hi52: '52주 최고', lo52: '52주 최저', div: '배당수익률', divAmt: '분기 배당금' },
       note: '뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐.',
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
-      aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).', aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
+      aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).',
+      aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}. 진단: /api/health?test=1`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
       fav: '즐겨찾기', del: '삭제',
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
@@ -67,7 +68,8 @@
       stat: { open: 'Open', high: 'High', low: 'Low', cap: 'Mkt cap', pe: 'P/E ratio', hi52: '52-wk high', lo52: '52-wk low', div: 'Dividend', divAmt: 'Qtrly Div Amt' },
       note: 'Reference value computed from news keywords + price momentum. Not investment advice. Ranges widen when there is less news.',
       trOk: '', trFail: '',
-      aiOk: 'News summarized per event by AI (hover a title for the original).', aiOff: (e) => `AI summary off (${e}) → showing original text.`,
+      aiOk: 'News summarized per event by AI (hover a title for the original).',
+      aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}. Diagnose: /api/health?test=1`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
       fav: 'Favorite', del: 'Remove',
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
@@ -346,9 +348,21 @@
 
   function updateBanner() {
     const demo = Object.values(state.data).find((s) => s && s.d && s.d.source === 'demo');
-    if (!demo) { $banner.hidden = true; return; }
-    $banner.hidden = false;
-    $banner.textContent = L10().banner(demo.d.note || L10().bannerNote);
+    if (demo) {
+      $banner.hidden = false;
+      $banner.textContent = L10().banner(demo.d.note || L10().bannerNote);
+      return;
+    }
+    // AI 요약 실패 + (한국어인데 번역도 실패) → 이유 표시
+    const bad = Object.values(state.data).find((s) => s && s.d && s.d.events.length && s.d.digest && !s.d.digest.ok
+      && (state.lang !== 'ko' || !(s.d.translate && s.d.translate.ok)));
+    if (bad) {
+      const d = bad.d;
+      $banner.hidden = false;
+      $banner.textContent = L10().aiBanner(d.digest.error, d.translate && d.translate.error);
+      return;
+    }
+    $banner.hidden = true;
   }
 
   // ---------- data ----------

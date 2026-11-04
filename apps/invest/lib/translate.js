@@ -19,12 +19,26 @@ async function viaGoogle(texts, target) {
   return Promise.all(texts.map(one));
 }
 
+async function viaMyMemory(texts, target) {
+  const one = async (t) => {
+    if (!t) return '';
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(t.slice(0, 480))}&langpair=en|${encodeURIComponent(target)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`mymemory HTTP ${res.status}`);
+    const j = await res.json();
+    const out = j && j.responseData && j.responseData.translatedText;
+    if (!out || Number(j.responseStatus) !== 200) throw new Error(`mymemory ${j && j.responseStatus}: ${j && j.responseDetails}`);
+    return out;
+  };
+  return Promise.all(texts.map(one));
+}
+
 async function run(texts, target) {
   const need = [...new Set(texts.filter((t) => t && !cache.has(`${target}|${t}`)))];
   let provider = null;
   let error = null;
   if (need.length) {
-    for (const [name, fn] of [['google', viaGoogle]]) {
+    for (const [name, fn] of [['google', viaGoogle], ['mymemory', viaMyMemory]]) {
       try {
         const r = await fn(need, target);
         if (!r) continue;
@@ -33,7 +47,7 @@ async function run(texts, target) {
         provider = name;
         break;
       } catch (e) {
-        error = `${name}: ${e.message}`;
+        error = `${error ? `${error}; ` : ''}${name}: ${e.message}`;
       }
     }
   } else {
