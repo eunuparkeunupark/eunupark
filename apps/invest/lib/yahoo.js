@@ -1,7 +1,7 @@
 'use strict';
 // Yahoo Finance 비공식 엔드포인트. 공식 API 아님 → 예고 없이 막히거나 바뀔 수 있음.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-const TIMEOUT = 8000;
+const TIMEOUT = 5000; // 늦은 출처는 버리고 진행
 
 const RANGES = {
   '1D': { range: '1d', interval: '5m', prepost: true },

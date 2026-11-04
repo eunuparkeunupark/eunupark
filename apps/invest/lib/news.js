@@ -33,71 +33,76 @@ async function krMacroNews() {
 }
 
 /** 국내 종목: 한국어 뉴스 중심 + DART 공시 */
-async function collectKr(symbol, name) {
+async function collectKr(symbol, name, quick = false) {
   const info = await krx.infoOf(symbol);
   const ko = (info && info.name) || koNameOf(symbol) || shortName(name, symbol);
   const en = shortName(name, symbol);
   const code = symbol.split('.')[0];
-  const rel = await related(symbol, `${ko} (${en})`).catch(() => null);
-  const competitors = (rel && rel.competitors) || [];
-  const themes = (rel && rel.themes) || [];
+  const relP = related(symbol, `${ko} (${en})`).catch(() => null);
+  const after = (fn) => relP.then((rel) => fn(rel || {})).catch(() => []);
   const jobs = {
     korea: tagged(yahoo.getRss(gnewsUrl(`"${ko}" when:7d`, 'ko'), 'Google 뉴스'), 'company', 25),
     koreaStock: tagged(yahoo.getRss(gnewsUrl(`${ko} 주가 when:7d`, 'ko'), 'Google 뉴스'), 'company', 10),
     google: en && en !== code ? tagged(yahoo.getRss(gnewsUrl(`"${en}" when:7d`, 'en'), 'Google News'), 'company', 10) : Promise.resolve([]),
     yahoo: tagged(yahoo.getNews(symbol).then((a) => a.map((n) => ({ ...n, source: n.source || 'Yahoo Finance' }))), 'company', 10),
     dart: tagged(dartFilings(code, ko), 'filing', 10),
-    competitors: competitors.length
-      ? tagged(yahoo.getRss(gnewsUrl(`(${competitors.slice(0, 4).map((c) => `"${c}"`).join(' OR ')}) when:3d`, 'ko'), 'Google 뉴스'), 'competitor', 8)
-      : Promise.resolve([]),
-    industry: themes.length
-      ? tagged(yahoo.getRss(gnewsUrl(`(${themes.slice(0, 3).map((t) => `"${t}"`).join(' OR ')}) when:3d`, 'ko'), 'Google 뉴스'), 'industry', 8)
-      : Promise.resolve([]),
+    competitors: after((rel) => ((rel.competitors || []).length
+      ? tagged(yahoo.getRss(gnewsUrl(`(${rel.competitors.slice(0, 4).map((c) => `"${c}"`).join(' OR ')}) when:3d`, 'ko'), 'Google 뉴스'), 'competitor', 8)
+      : [])),
+    industry: after((rel) => ((rel.themes || []).length
+      ? tagged(yahoo.getRss(gnewsUrl(`(${rel.themes.slice(0, 3).map((t) => `"${t}"`).join(' OR ')}) when:3d`, 'ko'), 'Google 뉴스'), 'industry', 8)
+      : [])),
     macroKr: krMacroNews(),
     macro: macroNews().then((a) => a.slice(0, 4)),
   };
+  if (quick) for (const k of ['competitors', 'industry', 'macroKr', 'macro', 'dart']) delete jobs[k];
   const keys = Object.keys(jobs);
   const results = await Promise.all(keys.map((k) => jobs[k]));
   const sources = {};
   keys.forEach((k, i) => { sources[k] = results[i].length; });
-  return { items: yahoo.mergeNews(...results).slice(0, 40), sources, profile: { nameKo: ko, competitors, themes } };
+  const rel = quick ? {} : (await relP) || {};
+  return { items: yahoo.mergeNews(...results).slice(0, 40), sources, profile: { nameKo: ko, competitors: rel.competitors || [], themes: rel.themes || [] } };
 }
 
 /**
  * @returns {Promise<{items:object[], sources:Record<string,number>}>}
  */
-async function collectNews(symbol, name) {
-  if (krx.isKr(symbol)) return collectKr(symbol, name);
+/** quick=true: 회사 뉴스만(첫 화면용, 경쟁사·업계·거시 대기 안 함) */
+async function collectNews(symbol, name, { quick = false } = {}) {
+  if (krx.isKr(symbol)) return collectKr(symbol, name, quick);
   const short = shortName(name, symbol);
-  const [profile, rel] = await Promise.all([yahoo.getProfile(symbol), related(symbol, short).catch(() => null)]);
-  const competitors = (rel && rel.competitors) || [];
-  const themes = (rel && rel.themes) || [];
-  const industry = profile.industry || (themes[0] || null);
+  const profP = yahoo.getProfile(symbol);
+  const relP = related(symbol, short).catch(() => null);
+  const after = (fn) => Promise.all([profP, relP]).then(([profile, rel]) => fn(profile || {}, rel || {})).catch(() => []);
 
   const jobs = {
     yahoo: tagged(yahoo.getNews(symbol).then((a) => a.map((n) => ({ ...n, source: n.source || 'Yahoo Finance' }))), 'company', 20),
     google: tagged(yahoo.getRss(gnewsUrl(`("${short}" OR ${symbol}) when:7d`, 'en'), 'Google News'), 'company', 20),
     nasdaq: tagged(yahoo.getRss(`https://www.nasdaq.com/feed/rssoutbound?symbol=${encodeURIComponent(symbol)}`, 'Nasdaq'), 'company', 10),
     seekingalpha: tagged(yahoo.getRss(`https://seekingalpha.com/api/sa/combined/${encodeURIComponent(symbol)}.xml`, 'Seeking Alpha'), 'company', 10),
-    competitors: competitors.length
-      ? tagged(yahoo.getRss(gnewsUrl(`(${competitors.slice(0, 4).map((c) => `"${c}"`).join(' OR ')}) when:3d`, 'en'), 'Google News'), 'competitor', 8)
-      : Promise.resolve([]),
-    industry: industry
-      ? tagged(yahoo.getRss(gnewsUrl(`("${industry}"${themes.slice(0, 2).map((t) => ` OR "${t}"`).join('')}) when:3d`, 'en'), 'Google News'), 'industry', 8)
-      : Promise.resolve([]),
+    competitors: after((pf, rel) => ((rel.competitors || []).length
+      ? tagged(yahoo.getRss(gnewsUrl(`(${rel.competitors.slice(0, 4).map((c) => `"${c}"`).join(' OR ')}) when:3d`, 'en'), 'Google News'), 'competitor', 8)
+      : [])),
+    industry: after((pf, rel) => {
+      const themes = rel.themes || [];
+      const industry = pf.industry || themes[0] || null;
+      return industry ? tagged(yahoo.getRss(gnewsUrl(`("${industry}"${themes.slice(0, 2).map((t) => ` OR "${t}"`).join('')}) when:3d`, 'en'), 'Google News'), 'industry', 8) : [];
+    }),
     macro: macroNews(),
   };
   jobs.sec = tagged(secFilings(symbol), 'filing', 6);
   const ko = koNameOf(symbol);
   jobs.korea = tagged(yahoo.getRss(gnewsUrl(`${ko || short} 주가 when:7d`, 'ko'), 'Google 뉴스'), 'company', 10);
 
+  if (quick) for (const k of ['competitors', 'industry', 'macro', 'sec']) delete jobs[k];
   const keys = Object.keys(jobs);
   const results = await Promise.all(keys.map((k) => jobs[k]));
   const sources = {};
   keys.forEach((k, i) => { sources[k] = results[i].length; });
   // 회사 직접 뉴스 우선, 그다음 경쟁사·업계·거시 순으로 합침(중복 제목 제거)
   const items = yahoo.mergeNews(...results).slice(0, 40);
-  return { items, sources, profile: { ...profile, competitors, themes } };
+  const [profile, rel] = quick ? [{}, null] : await Promise.all([profP.catch(() => ({})), relP]);
+  return { items, sources, profile: { ...(profile || {}), competitors: (rel && rel.competitors) || [], themes: (rel && rel.themes) || [] } };
 }
 
 module.exports = { collectNews };

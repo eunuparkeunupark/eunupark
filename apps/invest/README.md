@@ -102,3 +102,11 @@ firestore.rules  Firestore 보안 규칙
 - 공시: OpenDART (`DART_API_KEY`, opendart.fss.or.kr 무료 발급). 종목코드→고유번호 매핑 7일 캐시(`meta/dartmap`), 최근 14일 공시. 키 없으면 공시만 빠짐.
 - 화면: 원화는 소수점 없이 표시, `KOSPI: 삼성전자 005930`, 1D 차트 09:00–15:30, 헤더에 미국장·국장 상태(휴장일 미반영).
 - 진단: `/api/health?test=1` 의 `test.krx.count`(목록 건수), `test.dart`(공시 시험).
+
+## 속도 · 모델 분리 (v3)
+- `/api/quote`: 시세·차트만(뉴스 대기 없음) → 화면에 가격 먼저. `/api/stock`: 뉴스·판정.
+- 뉴스 저장본이 있으면 오래됐어도 즉시 반환(`stale`) + 백그라운드 갱신(`@vercel/functions` `waitUntil`). 처음 보는 종목은 회사 뉴스 원문 헤드라인 먼저(`pending`) → AI 정리 후 교체(화면이 8·12·20초 뒤 자동 재요청).
+- 브라우저 `localStorage` 에 마지막 결과 저장 → 재방문 시 즉시 표시.
+- 모델: 뉴스 정리 `OPENAI_NEWS_MODEL`(기본 `gpt-5.4-mini`, reasoning_effort low) / AI 심층 판단 `OPENAI_DEEP_MODEL`(기본 `gpt-6.1-sol`, `OPENAI_DEEP_EFFORT` 기본 medium). Claude 키가 있으면 심층은 `claude-opus-5-5`.
+- AI 심층 판단: 종목당 하루 1회 + 큰 사건(|영향|≥0.6) 시 재분석(6시간 간격, 하루 최대 2회, 실패 후 1시간 대기), `deep/{SYMBOL}` 저장, 판정의 25%.
+- 진단: `/api/health?symbol=TSLA` 의 `symbol.deep`(마지막 분석 시각·횟수·오류).

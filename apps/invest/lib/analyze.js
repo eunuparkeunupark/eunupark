@@ -87,7 +87,7 @@ function toShares(S) {
  * @param {{trailing?:number, forward?:number}} i.pe
  * @param {{verdict:string}|null} i.prev  직전 판정(히스테리시스)
  */
-function buildSignal({ events = [], closes = null, price = null, hi52 = null, changePct = null, analyst = {}, pe = {}, lang = 'ko', prev = null }) {
+function buildSignal({ events = [], closes = null, price = null, hi52 = null, changePct = null, analyst = {}, pe = {}, lang = 'ko', prev = null, deep = null }) {
   const en = lang === 'en';
   const now = Date.now();
   const comps = [];
@@ -147,11 +147,19 @@ function buildSignal({ events = [], closes = null, price = null, hi52 = null, ch
     reasons.push(en ? 'Loss-making' : '적자');
   }
 
+  // 5) AI 심층 판단: 3일 이내 결과만, 전체의 25% (나머지 요인은 비율 유지하며 75%로)
+  if (deep && deep.t && Date.now() - deep.t < 3 * 86400e3 && comps.length) {
+    const wOthers = comps.reduce((a, x) => a + x.w, 0);
+    comps.push({ key: 'ai', w: wOthers / 3, c: clamp(deep.stance * (0.5 + 0.5 * (deep.confidence ?? 0.5)), -1, 1) });
+    const vName = en ? { sell: 'Sell', hold: 'Hold', buy: 'Buy' }[deep.verdict] : { sell: '매도', hold: '관망', buy: '매수' }[deep.verdict];
+    reasons.push(en ? `AI deep view: ${vName} (conf ${Math.round((deep.confidence || 0) * 100)}%)` : `AI 심층 판단 ${vName} (확신 ${Math.round((deep.confidence || 0) * 100)}%)`);
+  }
+
   const wsum = comps.reduce((a, x) => a + x.w, 0);
   const S = wsum ? comps.reduce((a, x) => a + x.w * x.c, 0) / wsum : 0;
 
   // 신뢰도: 데이터 충실도 × 요인 일치도
-  const coverage = wsum / (W.news + W.trend + W.analyst + W.value);
+  const coverage = Math.min(1, comps.filter((x) => x.key !== 'ai').reduce((a, x) => a + x.w, 0) / (W.news + W.trend + W.analyst + W.value));
   const disagree = wsum ? comps.reduce((a, x) => a + x.w * Math.abs(x.c - S), 0) / wsum : 1;
   const conf = clamp(coverage * coverage * (1 - Math.min(1, disagree)), 0, 1); // 요인이 적으면 신뢰도 크게 낮춤
   const confidence = conf >= 0.55 ? 'high' : conf >= 0.3 ? 'mid' : 'low';

@@ -26,8 +26,8 @@ const server = http.createServer(async (req, res) => {
         const r = await handle('search', url.searchParams.get('q'), undefined, url.searchParams.get('lang'));
         return send(res, r.status, r.body);
       }
-      if (url.pathname === '/api/stock' || url.pathname === '/api/chart') {
-        const r = await handle(url.pathname === '/api/stock' ? 'stock' : 'chart', url.searchParams.get('symbol'), url.searchParams.get('range'), url.searchParams.get('lang'));
+      if (url.pathname === '/api/stock' || url.pathname === '/api/chart' || url.pathname === '/api/quote') {
+        const r = await handle(url.pathname.slice(5), url.searchParams.get('symbol'), url.searchParams.get('range'), url.searchParams.get('lang'));
         return send(res, r.status, r.body);
       }
       return send(res, 404, { error: 'not found' });

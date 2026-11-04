@@ -7,6 +7,9 @@ const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
 const newsdb = require('./newsdb');
 const krx = require('./krx');
+const deep = require('./deep');
+const { bg } = require('./bg');
+const { trendFactor } = require('./analyze');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -51,12 +54,12 @@ function chartPayload(c, key) {
   };
 }
 
-async function liveRaw(sym) {
+async function liveRaw(sym, { withNews = true } = {}) {
   const c1p = yahoo.getChart(sym, '1D');
   const [c1, cY, doc, ex, kr] = await Promise.all([
     c1p,
     yahoo.getChart(sym, '1Y').catch(() => null),
-    c1p.then((c) => newsdb.getEvents(sym, c.meta.longName || c.meta.shortName || sym)).catch((e) => ({ events: [], error: e.message })),
+    withNews ? c1p.then((c) => newsdb.getEventsFast(sym, c.meta.longName || c.meta.shortName || sym)).catch((e) => ({ events: [], error: e.message })) : null,
     yahoo.getQuoteExtras(sym),
     krx.infoOf(sym).catch(() => null),
   ]);
@@ -166,6 +169,44 @@ async function translateEvents(v) {
   return v;
 }
 
+/** 시세만 (뉴스 기다리지 않음) */
+async function getQuote(sym, lang) {
+  let raw;
+  if (FORCE_DEMO) raw = demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang);
+  else {
+    try { raw = await liveRaw(sym, { withNews: false }); demoSyms.delete(sym); } catch (e) {
+      if (e && e.notFound) throw e;
+      demoSyms.set(sym, Date.now());
+      raw = demo.rawDemo(sym, lang === 'en' ? `Live fetch failed: ${e.message}` : `실시간 조회 실패: ${e.message}`, lang);
+    }
+  }
+  if (lang === 'ko' && raw.nameKo) raw.name = raw.nameKo;
+  raw.news = [];
+  const v = assemble(raw, lang);
+  v.events = [];
+  v.signal = null;
+  v.partial = true;
+  return v;
+}
+
+/** 심층 분석 입력 요약 */
+function deepCtx(raw, v) {
+  const tf = trendFactor(raw.closes, raw.price, raw.stats.hi52);
+  return {
+    name: raw.name,
+    events: v.events.map((e) => ({ ...e, enTitle: e.enTitle, enDesc: e.enDesc })),
+    price: {
+      price: raw.price, currency: raw.currency, changePctToday: v.changePct,
+      ret1m: tf ? +tf.ret1m.toFixed(4) : null, ret3m: tf ? +tf.ret3m.toFixed(4) : null,
+      above200d: tf ? tf.aboveMa200 : null, nearHigh52: tf ? tf.nearHigh : null, dailyVol: tf ? +tf.vol.toFixed(4) : null,
+      hi52: raw.stats.hi52, lo52: raw.stats.lo52,
+    },
+    analyst: raw.analyst || null,
+    pe: { trailing: raw.stats.pe, forward: raw.forwardPE ?? null },
+    factors: (v.signal.factors || []).filter((f) => f.key !== 'ai'),
+  };
+}
+
 async function getStock(sym, lang) {
   if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
   let raw;
@@ -179,11 +220,13 @@ async function getStock(sym, lang) {
     return assemble(demo.rawDemo(sym, note, lang), lang);
   }
   const doc = raw.doc || { events: [] };
+  const dp = await deep.getDeep(sym);
+  const dv = dp && dp.t ? dp : null;
   if (lang === 'ko' && raw.nameKo) raw.name = raw.nameKo;
   raw.news = eventsToNews(doc, lang);
-  let v = assemble(raw, lang, { prev: doc.lastVerdict || null });
+  let v = assemble(raw, lang, { prev: doc.lastVerdict || null, deep: dv });
   // AI 없이 저장된 사건(영어 원문)은 한국어일 때 번역
-  if (lang === 'ko' && v.events.some((e, i) => raw.news.find((n) => n.id === e.id && n.needsTr))) {
+  if (lang === 'ko' && v.events.some((e) => raw.news.find((n) => n.id === e.id && n.needsTr))) {
     const need = v.events.filter((e) => raw.news.find((n) => n.id === e.id && n.needsTr));
     const tv = await translateEvents({ events: need.map((e) => ({ ...e, desc: shortDesc(e.desc) })) });
     const map = new Map(tv.events.map((e) => [e.id, e]));
@@ -191,10 +234,20 @@ async function getStock(sym, lang) {
     v.translate = tv.translate;
   }
   v.digest = doc.digest || (doc.error ? { ok: false, error: doc.error } : null);
-  v.headline = (doc.headline && doc.headline[lang]) || '';
+  v.headline = (dv && dv[lang] && dv[lang].headline) || (doc.headline && doc.headline[lang]) || '';
   v.newsUpdatedAt = doc.updatedAt || null;
   v.newsSources = doc.sources || {};
-  if (doc.updatedAt && (!doc.lastVerdict || doc.lastVerdict.verdict !== v.signal.verdict)) await newsdb.saveVerdict(sym, v.signal.verdict);
+  v.stale = !!doc.stale;
+  v.pending = !!doc.pending;
+  v.deep = dv ? { t: dv.t, verdict: dv.verdict, stance: dv.stance, confidence: dv.confidence, model: dv.model, ...(dv[lang] || dv.en || {}) } : null;
+  if (doc.updatedAt && (!doc.lastVerdict || doc.lastVerdict.verdict !== v.signal.verdict)) bg(newsdb.saveVerdict(sym, v.signal.verdict));
+  // 심층 분석: AI 정리된 사건이 있을 때만, 백그라운드
+  if (doc.digest && doc.digest.ok && !v.pending) {
+    const enMap = new Map((doc.events || []).map((e) => [e.id, e.en || {}]));
+    const ctx = deepCtx(raw, v);
+    ctx.events = ctx.events.map((e) => ({ ...e, enTitle: (enMap.get(e.id) || {}).title, enDesc: (enMap.get(e.id) || {}).desc }));
+    bg(deep.maybeRun(sym, ctx).then((d) => { if (d) invalidate(sym); }));
+  }
   return v;
 }
 
@@ -205,7 +258,18 @@ async function getChart(sym, key) {
 }
 
 
-const stockCached = (sym, lang) => cached(`s:${sym}:${lang}`, () => getStock(sym, lang));
+/** 백그라운드 작업이 끝나면 그 종목 응답 캐시 비움 */
+function invalidate(sym) { for (const k of [...cache.keys()]) if (k.startsWith(`s:${sym}:`)) cache.delete(k); }
+// 정리 중(stale/pending) 응답은 캐시하지 않음 → 재요청 시 새 결과
+async function stockCached(sym, lang) {
+  const key = `s:${sym}:${lang}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const v = await getStock(sym, lang);
+  if (!v.stale && !v.pending) cache.set(key, { t: Date.now(), v });
+  return v;
+}
+const quoteCached = (sym, lang) => cached(`q2:${sym}:${lang}`, () => getQuote(sym, lang));
 const chartCached = (sym, range) => cached(`c:${sym}:${range}`, () => getChart(sym, range));
 
 async function search(q, lang) {
@@ -236,6 +300,7 @@ async function handle(kind, symRaw, rangeRaw, langRaw) {
   if (!SYMBOL_RE.test(sym)) return { status: 400, body: { error: 'invalid symbol' } };
   try {
     if (kind === 'stock') return { status: 200, body: await stockCached(sym, lang) };
+    if (kind === 'quote') return { status: 200, body: await quoteCached(sym, lang) };
     const range = String(rangeRaw || '1D').toUpperCase();
     return { status: 200, body: await chartCached(sym, range) };
   } catch (e) {

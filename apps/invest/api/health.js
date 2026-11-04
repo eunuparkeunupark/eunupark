@@ -20,6 +20,8 @@ module.exports = async (req, res) => {
     },
     provider: process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.OPENAI_API_KEY ? 'openai' : null,
     model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_MODEL || 'gpt-5.4-mini',
+    newsModel: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini',
+    deepModel: process.env.ANTHROPIC_API_KEY ? 'claude-opus-5-5' : process.env.OPENAI_DEEP_MODEL || 'gpt-6.1-sol',
     store: store.storeInfo(),
     demo: process.env.WHYINVEST_DEMO === '1',
     aiEnvNames: Object.keys(process.env).filter((k) => /OPENAI|ANTHROPIC|CLAUDE|GPT|FIREBASE|CRON|(^|_)AI(_|$)/i.test(k)).sort(),
@@ -34,7 +36,8 @@ module.exports = async (req, res) => {
   if (q.symbol) {
     try {
       const doc = await store.getDoc('events', String(q.symbol).toUpperCase());
-      out.symbol = doc ? { updatedAt: doc.updatedAt, events: (doc.events || []).length, sources: doc.sources, digest: doc.digest } : null;
+      const dp = await store.getDoc('deep', String(q.symbol).toUpperCase());
+      out.symbol = doc ? { updatedAt: doc.updatedAt, events: (doc.events || []).length, sources: doc.sources, digest: doc.digest, deep: dp ? { t: dp.t || null, day: dp.day, count: dp.count, model: dp.model, verdict: dp.verdict, lastError: dp.lastError || null } : null } : null;
     } catch (e) {
       out.symbol = { error: e.message };
     }

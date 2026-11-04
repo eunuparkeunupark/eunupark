@@ -5,6 +5,7 @@ const store = require('./store');
 const { collectNews } = require('./news');
 const { digestIncremental, hasKey } = require('./digest');
 const { classify } = require('./analyze');
+const { bg } = require('./bg');
 
 const FRESH_MS = 60 * 60 * 1000;      // 1시간 지나면 갱신
 const KEEP_MS = 14 * 86400 * 1000;    // 14일 지난 사건·기록 정리
@@ -25,15 +26,26 @@ function prune(doc) {
   for (const [h, t] of Object.entries(doc.seen)) if (now - t > KEEP_MS) delete doc.seen[h];
 }
 
-async function refresh(symbol, name) {
+function keywordEvent(n, now) {
+  const c = classify(`${n.title} ${n.desc || ''}`);
+  return {
+    id: hashOf(n.title), firstSeen: n.time || now, lastSeen: n.time || now, scope: n.scope === 'filing' ? 'company' : (n.scope || 'company'), score: c.score,
+    ko: null, en: { title: n.title, desc: String(n.desc || '').slice(0, 200) }, articles: [article(n)], count: 1, ai: false,
+  };
+}
+
+async function refresh(symbol, name, pre = null) {
   const doc = (await store.getDoc('events', symbol)) || emptyDoc();
-  const col = await collectNews(symbol, name);
+  const col = pre || await collectNews(symbol, name);
   const now = Date.now();
   const fresh = col.items.filter((n) => !doc.seen[hashOf(n.title)]);
-  // 회사(공시 포함) 최대 20 + 간접 최대 10
-  const direct = fresh.filter((n) => ['company', 'filing'].includes(n.scope || 'company')).slice(0, 20);
-  const indirect = fresh.filter((n) => !['company', 'filing'].includes(n.scope || 'company')).slice(0, 10);
+  // 회사(공시 포함) 최대 14 + 간접 최대 6 → 정리 속도 우선
+  const direct = fresh.filter((n) => ['company', 'filing'].includes(n.scope || 'company')).slice(0, 14);
+  const indirect = fresh.filter((n) => !['company', 'filing'].includes(n.scope || 'company')).slice(0, 6);
   const batch = [...direct, ...indirect];
+  // 임시(원문) 사건은 AI 정리본으로 교체
+  const batchIds = new Set(batch.map((n) => hashOf(n.title)));
+  if (hasKey()) doc.events = doc.events.filter((e) => e.ai || !batchIds.has(e.id));
 
   if (batch.length && hasKey()) {
     const existing = doc.events.slice(0, 25);
@@ -77,11 +89,7 @@ async function refresh(symbol, name) {
     // AI 키 없음: 회사 뉴스만 키워드 점수로 사건화 (한국어는 표시 때 번역)
     for (const n of direct) {
       doc.seen[hashOf(n.title)] = now;
-      const c = classify(`${n.title} ${n.desc || ''}`);
-      doc.events.push({
-        id: hashOf(n.title), firstSeen: n.time || now, lastSeen: n.time || now, scope: 'company', score: c.score,
-        ko: null, en: { title: n.title, desc: String(n.desc || '').slice(0, 200) }, articles: [article(n)], count: 1, ai: false,
-      });
+      doc.events.push(keywordEvent(n, now));
     }
     doc.digest = { ok: false, error: 'AI API key not set', t: now };
   }
@@ -94,7 +102,7 @@ async function refresh(symbol, name) {
   return doc;
 }
 
-/** 저장본 반환. 1시간 지났거나 없으면 갱신(실패 시 이전 저장본) */
+/** 저장본 반환. 1시간 지났거나 없으면 갱신(실패 시 이전 저장본) — cron·강제 갱신용 */
 async function getEvents(symbol, name, { force = false } = {}) {
   let doc = null;
   try { doc = await store.getDoc('events', symbol); } catch { doc = null; }
@@ -110,8 +118,34 @@ async function getEvents(symbol, name, { force = false } = {}) {
   }
 }
 
+/**
+ * 화면용: 기다리지 않음.
+ * - 저장본 있음: 그대로 반환, 1시간 지났으면 { stale:true } + 백그라운드 갱신
+ * - 저장본 없음: 뉴스만 모아 원문 헤드라인(키워드 점수)으로 즉시 반환 { pending:true } + 백그라운드 AI 정리
+ */
+async function getEventsFast(symbol, name) {
+  let doc = null;
+  try { doc = await store.getDoc('events', symbol); } catch { doc = null; }
+  const startBg = (pre) => {
+    if (!inflight.has(symbol)) inflight.set(symbol, refresh(symbol, name, pre).finally(() => inflight.delete(symbol)));
+    bg(inflight.get(symbol));
+  };
+  if (doc && (doc.events || []).length) {
+    const stale = Date.now() - (doc.updatedAt || 0) >= FRESH_MS;
+    if (stale) startBg(null);
+    return { ...doc, stale, pending: inflight.has(symbol) && !doc.digest };
+  }
+  if (inflight.has(symbol)) { bg(inflight.get(symbol)); }
+  const col = await collectNews(symbol, name, { quick: true });
+  const now = Date.now();
+  const temp = { ...emptyDoc(), events: col.items.filter((n) => ['company', 'filing'].includes(n.scope || 'company')).slice(0, 20).map((n) => keywordEvent(n, now)), sources: col.sources, updatedAt: 0 };
+  startBg(null); // 전체 수집(경쟁사·업계·거시 포함) + AI 정리
+  if (!hasKey()) return { ...temp, pending: false };
+  return { ...temp, pending: true };
+}
+
 async function saveVerdict(symbol, verdict) {
   try { await store.mergeDoc('events', symbol, { lastVerdict: { verdict, t: Date.now() } }); } catch { /* 무시 */ }
 }
 
-module.exports = { getEvents, saveVerdict, FRESH_MS };
+module.exports = { getEvents, getEventsFast, saveVerdict, FRESH_MS, hashOf };

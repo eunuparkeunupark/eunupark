@@ -47,13 +47,14 @@
       badge: { 악: '악', 중: '중', 상: '상' }, badgeWord: { 악: '악재', 중: '중립', 상: '호재' },
       open: '장중', post: '시간외', closed: '마감', ah: '시간외', today: '오늘', disclaimer: '안내', how: '산출 방식',
       stat: { open: '시가', high: '고가', low: '저가', cap: '시가총액', pe: 'PER', hi52: '52주 최고', lo52: '52주 최저', div: '배당수익률', divAmt: '분기 배당금' },
-      note: '뉴스·추세·애널리스트·밸류 4개 요인으로 계산한 참고 값. 확률 아님, 투자 조언 아님. 신뢰도가 낮을수록 범위가 넓어짐.',
+      note: '뉴스·추세·애널리스트·밸류 + AI 심층 판단(있을 때 25%)으로 계산한 참고 값. 확률 아님, 투자 조언 아님. 신뢰도가 낮을수록 범위가 넓어짐.',
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
       aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).',
       aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}. 진단: /api/health?test=1`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
       fav: '즐겨찾기', del: '삭제', scopes: { company: '회사', competitor: '경쟁사', industry: '업계', macro: '거시' },
       shares: '의견 비중', conf: { high: '신뢰도 높음', mid: '신뢰도 중간', low: '신뢰도 낮음' },
-      factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션' },
+      factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션', ai: 'AI 심층' },
+      deepTitle: 'AI 심층 판단', bull: '상승 요인', bear: '하락 요인', watch: '지켜볼 것', analyzed: (a) => `${a} 분석`, newsBusy: '뉴스 정리 중…',
       held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
       ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
       articles: (n) => `기사 ${n}건`, more: '외', updated: (a) => `뉴스 ${a} 업데이트`, isNew: 'NEW',
@@ -67,6 +68,7 @@
         '<b>뉴스 35%</b>: AI가 매긴 사건별 영향(-1~1) × 범주 가중(회사 1.0 · 경쟁사 0.6 · 업계 0.5 · 거시 0.4) × 최신성 × 기사 수. 사건이 적으면 비중을 줄임.',
         '<b>추세 30%</b>: 변동성으로 보정한 1·3개월 수익률 + 50/200일 이동평균 위치. 52주 고점 근처에서 단기 약세면 감점.',
         '<b>애널리스트 20%</b>: 평균 목표가 대비 상승여력 + 평균 의견 (3명 이상일 때). <b>밸류 15%</b>: 현재 PER ÷ 예상 PER (이익 성장 기대).',
+        '<b>AI 심층 판단 25%</b> (있을 때): 상위 모델이 사건·가격·지표를 종합한 의견. 종목당 하루 1회, 큰 사건이 생기면 재분석(6시간 간격, 하루 최대 2회). 나머지 요인은 비율 유지하며 75%로 줄어듦.',
         '<b>신뢰도</b> = 데이터가 얼마나 갖춰졌는지 × 요인끼리 방향이 일치하는지.',
         '추세 요인은 scripts/backtest.js 로 과거 검증 가능. 뉴스 요인은 과거 데이터가 없어 검증 못 함. 수익 보장 근거 없음.'],
 
@@ -80,13 +82,14 @@
       badge: { 악: '▼', 중: '–', 상: '▲' }, badgeWord: { 악: 'Negative', 중: 'Neutral', 상: 'Positive' },
       open: 'Market open', post: 'After hours', closed: 'Closed', ah: 'After hours', today: 'today', disclaimer: 'Disclaimer', how: 'How it works',
       stat: { open: 'Open', high: 'High', low: 'Low', cap: 'Mkt cap', pe: 'P/E ratio', hi52: '52-wk high', lo52: '52-wk low', div: 'Dividend', divAmt: 'Qtrly Div Amt' },
-      note: 'Reference mix from 4 factors: news, trend, analysts, valuation. Not a probability, not investment advice. Lower confidence = wider ranges.',
+      note: 'Reference mix from news, trend, analysts, valuation + AI deep view (25% when available). Not a probability, not investment advice. Lower confidence = wider ranges.',
       trOk: '', trFail: '',
       aiOk: 'News summarized per event by AI (hover a title for the original).',
       aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}. Diagnose: /api/health?test=1`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
       fav: 'Favorite', del: 'Remove', scopes: { company: 'Company', competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
       shares: 'Opinion mix', conf: { high: 'High confidence', mid: 'Medium confidence', low: 'Low confidence' },
-      factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation' },
+      factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation', ai: 'AI deep' },
+      deepTitle: 'AI deep view', bull: 'Upside', bear: 'Downside', watch: 'Watch', analyzed: (a) => `analyzed ${a}`, newsBusy: 'Summarizing news…',
       held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
       ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
       articles: (n) => `${n} article${n > 1 ? 's' : ''}`, more: '+', updated: (a) => `News updated ${a}`, isNew: 'NEW',
@@ -100,6 +103,7 @@
         '<b>News 35%</b>: AI impact per event (-1..1) × scope weight (company 1.0 · rival 0.6 · industry 0.5 · macro 0.4) × recency × article count, shrunk when there are few events.',
         '<b>Trend 30%</b>: volatility-adjusted 1- and 3-month returns + position vs 50/200-day averages; penalty near the 52-week high when momentum fades.',
         '<b>Analysts 20%</b>: upside to mean target + average rating (3+ analysts). <b>Valuation 15%</b>: trailing PE ÷ forward PE (expected earnings growth).',
+        '<b>AI deep view 25%</b> (when available): a stronger model weighs events, price and fundamentals. Once a day per stock, re-run on big events (6h apart, max 2/day). Other factors shrink to 75%.',
         '<b>Confidence</b> = data coverage × agreement between factors.',
         'The trend factor can be backtested with scripts/backtest.js; the news factor cannot (no historical data). No evidence it earns returns.'],
 
@@ -387,6 +391,14 @@
     return out;
   }
 
+  function deepHtml(d) {
+    const g = d.deep;
+    if (!g || !g.thesis) return '';
+    const li = (arr, cls) => (arr && arr.length ? `<li class="${cls}"><b>${L10()[cls]}</b> ${arr.map(esc).join(' · ')}</li>` : '');
+    return `<div class="deep"><div class="deep-h"><b>${L10().deepTitle}</b><span class="v v-${g.verdict}">${L10()[g.verdict]}</span><small>${esc(L10().analyzed(L10().ago(minsAgo(g.t))))}</small></div>
+      <p>${esc(g.thesis)}</p><ul>${li(g.bull, 'bull')}${li(g.bear, 'bear')}${li(g.watch, 'watch')}</ul></div>`;
+  }
+
   function signalHtml(d, mode) {
     const s = d.signal;
     const tile = (k, label) => `<div class="tile ${k} ${s.verdict === k ? 'top' : ''}">${s.verdict === k ? `<i class="flag">${L10().verdict}</i>` : ''}<b>${label}</b><span>${s[k].lo}~${s[k].hi}%</span></div>`;
@@ -400,7 +412,7 @@
     return `<div class="card signal wide">
       <div class="sig-a">${head}${tiles}</div>
       <div class="sig-b">${fac ? `<div class="factors">${fac}</div>` : ''}${s.held ? `<p class="held">${L10().held}</p>` : ''}</div>
-      <div class="sig-c"><ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      <div class="sig-c">${deepHtml(d)}<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
         <p class="note">${L10().note}${trNote(d)} <button class="link" data-disc style="text-decoration:underline">${L10().how}</button></p></div>
     </div>`;
   }
@@ -422,11 +434,15 @@
     else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">${L10().retry}</button></div>`;
     else {
       const d = st.d;
-      const vk = d.signal.verdict;
-      sum = `<div class="sumline"><b class="v v-${vk}">${L10()[vk]}</b>${d.signal.confidence ? `<span>${L10().conf[d.signal.confidence]}</span>` : ''}${d.headline ? `<span class="hl">${esc(d.headline)}</span>` : ''}${d.newsUpdatedAt ? `<small>${esc(L10().updated(L10().ago(minsAgo(d.newsUpdatedAt))))}</small>` : ''}</div>`;
+      const vk = d.signal ? d.signal.verdict : null;
+      sum = !vk
+        ? `<div class="sumline"><small class="busy">${L10().newsBusy}</small></div>`
+        : `<div class="sumline"><b class="v v-${vk}">${L10()[vk]}</b>${d.signal.confidence ? `<span>${L10().conf[d.signal.confidence]}</span>` : ''}${d.headline ? `<span class="hl">${esc(d.headline)}</span>` : ''}${d.pending || d.stale ? `<small class="busy">${L10().newsBusy}</small>` : d.newsUpdatedAt ? `<small>${esc(L10().updated(L10().ago(minsAgo(d.newsUpdatedAt))))}</small>` : ''}</div>`;
+      const evs = d.signal ? eventsHtml(d, mode) : '<div class="sk sk-ev"></div>'.repeat(5);
+      const sig = d.signal ? signalHtml(d, mode) : '<div class="sk sk-sig"></div>';
       body = mode === 'detail'
-        ? `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}</div><div class="sigrow">${signalHtml(d, mode)}</div>`
-        : `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
+        ? `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}</div><div class="sigrow">${sig}</div>`
+        : `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${sig}</div>`;
     }
     const drag = state.edit && mode === 'grid' ? ' draggable="true"' : '';
     return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}${drag ? ' dragging-ok' : ''}" data-sym="${esc(sym)}" data-mode="${mode}"${drag}><div class="chead">${pill}${sum}</div><div class="body">${body}</div></section>`;
@@ -501,16 +517,47 @@
   }
 
   // ---------- data ----------
+  // 마지막 결과를 브라우저에 저장 → 재방문 때 즉시 표시
+  const ckey = (sym) => `wi.c.${state.lang}.${sym}`;
+  const cacheGet = (sym) => { try { const v = JSON.parse(localStorage.getItem(ckey(sym))); return v && v.d && Date.now() - v.t < 3 * 86400e3 ? v.d : null; } catch { return null; } };
+  const cacheSet = (sym, d) => { try { localStorage.setItem(ckey(sym), JSON.stringify({ t: Date.now(), d })); } catch { /* 용량 초과 등 무시 */ } };
+  const retries = {};
+
   async function load(sym, force) {
     const cur = state.data[sym];
-    if (!force && cur && cur.status === 'ok' && Date.now() - cur.t < STALE_MS) return;
-    if (!cur || cur.status !== 'ok') { state.data[sym] = { status: 'loading' }; refreshCell(sym); }
+    if (!force && cur && cur.status === 'ok' && !cur.cached && Date.now() - cur.t < STALE_MS) return;
+    if (!cur || cur.status !== 'ok') {
+      const c = cacheGet(sym);
+      state.data[sym] = c ? { status: 'ok', d: c, t: 0, cached: true } : { status: 'loading' };
+      refreshCell(sym);
+    }
+    const lang = state.lang;
+    let full = false;
+    // 1) 시세 먼저 (빠름)
+    api(`/api/quote?symbol=${encodeURIComponent(sym)}&lang=${lang}`).then((q) => {
+      if (full || q.lang !== state.lang) return;
+      const prev = state.data[sym];
+      const d = prev && prev.status === 'ok' && prev.d && prev.d.signal
+        ? { ...prev.d, price: q.price, prevClose: q.prevClose, change: q.change, changePct: q.changePct, chart: q.chart, stats: q.stats, afterHours: q.afterHours, marketState: q.marketState, lastTs: q.lastTs }
+        : q;
+      state.data[sym] = { status: 'ok', d, t: Date.now(), cached: !!(prev && prev.cached), partial: !d.signal };
+      refreshCell(sym);
+    }).catch(() => { /* 전체 응답에서 처리 */ });
+    // 2) 뉴스·판정
     try {
-      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}&lang=${state.lang}`);
-      if (d.lang !== state.lang) return; // 로딩 중 언어가 바뀐 경우 폐기 (바뀐 언어로 다시 로드됨)
+      const d = await api(`/api/stock?symbol=${encodeURIComponent(sym)}&lang=${lang}`);
+      if (d.lang !== state.lang) return; // 로딩 중 언어가 바뀐 경우 폐기
+      full = true;
       state.data[sym] = { status: 'ok', d, t: Date.now() };
+      if (!d.pending && d.source !== 'demo') cacheSet(sym, d);
+      if ((d.pending || d.stale) && (retries[sym] || 0) < 3) {
+        const n = retries[sym] || 0;
+        retries[sym] = n + 1;
+        setTimeout(() => load(sym, true), [8000, 12000, 20000][n]);
+      } else if (!d.pending && !d.stale) retries[sym] = 0;
     } catch (e) {
-      if (cur && cur.status === 'ok') return; // 새로고침 실패 시 기존 값 유지
+      const now = state.data[sym];
+      if (now && now.status === 'ok') { refreshCell(sym); return; } // 실패 시 기존(캐시·시세) 유지
       state.data[sym] = { status: 'err', err: e.message };
     }
     refreshCell(sym);

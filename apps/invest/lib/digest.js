@@ -4,7 +4,8 @@
 const Anthropic = require('@anthropic-ai/sdk');
 
 const MODEL = process.env.WHYINVEST_MODEL || 'claude-opus-5-5';
-const OPENAI_MODEL = process.env.OPENAI_MODEL || 'gpt-5.4-mini';
+const OPENAI_MODEL = process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini';
+const store = require('./store');
 const hasKey = () => !!(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
 const providerName = () => (process.env.ANTHROPIC_API_KEY ? 'claude' : 'openai');
 
@@ -12,14 +13,14 @@ let client = null;
 const getClient = () => (client ||= new Anthropic.default({ timeout: 40000, maxRetries: 0 }));
 
 // ---------- 공통 호출 (JSON 스키마 강제) ----------
-async function viaClaude(system, userMsg, schema, maxTokens) {
+async function viaClaude(system, userMsg, schema, maxTokens, opt = {}) {
   try {
     const res = await getClient().beta.messages.create({
-      model: MODEL,
+      model: opt.claudeModel || MODEL,
       max_tokens: maxTokens,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
+      output_config: { effort: opt.effort || 'low', format: { type: 'json_schema', schema } },
       system,
       messages: [{ role: 'user', content: userMsg }],
     });
@@ -35,19 +36,27 @@ async function viaClaude(system, userMsg, schema, maxTokens) {
 }
 
 // OpenAI Chat Completions + Structured Outputs(json_schema, strict)
-async function viaOpenAI(system, userMsg, schema, maxTokens, name) {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-    body: JSON.stringify({
-      model: OPENAI_MODEL,
+// OpenAI Chat Completions + Structured Outputs(json_schema, strict). reasoning_effort 미지원 모델이면 빼고 재시도
+async function viaOpenAI(system, userMsg, schema, maxTokens, name, opt = {}) {
+  const send = async (withEffort) => {
+    const body = {
+      model: opt.model || OPENAI_MODEL,
       max_completion_tokens: maxTokens,
       messages: [{ role: 'system', content: system }, { role: 'user', content: userMsg }],
       response_format: { type: 'json_schema', json_schema: { name, strict: true, schema } },
-    }),
-    signal: AbortSignal.timeout(40000),
-  });
-  const j = await res.json().catch(() => ({}));
+    };
+    if (withEffort) body.reasoning_effort = opt.effort || 'low';
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(opt.timeout || 40000),
+    });
+    const j = await res.json().catch(() => ({}));
+    return { res, j };
+  };
+  let { res, j } = await send(true);
+  if (res.status === 400 && /reasoning/i.test(JSON.stringify(j.error || ''))) ({ res, j } = await send(false));
   if (!res.ok) {
     const msg = (j.error && j.error.message) || `HTTP ${res.status}`;
     if (res.status === 401) throw new Error('invalid OPENAI_API_KEY');
@@ -60,8 +69,8 @@ async function viaOpenAI(system, userMsg, schema, maxTokens, name) {
   return JSON.parse(choice.message.content);
 }
 
-const callJson = (system, userMsg, schema, maxTokens, name) =>
-  process.env.ANTHROPIC_API_KEY ? viaClaude(system, userMsg, schema, maxTokens) : viaOpenAI(system, userMsg, schema, maxTokens, name);
+const callJson = (system, userMsg, schema, maxTokens, name, opt = {}) =>
+  process.env.ANTHROPIC_API_KEY ? viaClaude(system, userMsg, schema, maxTokens, opt) : viaOpenAI(system, userMsg, schema, maxTokens, name, opt);
 
 // ---------- 1) 관련 기업/주제 (뉴스 검색어용, 24시간 캐시) ----------
 const RELATED_SCHEMA = {
@@ -77,7 +86,11 @@ const relCache = new Map();
 async function related(symbol, name) {
   if (!hasKey()) return null;
   const hit = relCache.get(symbol);
-  if (hit && Date.now() - hit.t < 24 * 3600e3) return hit.v;
+  if (hit && Date.now() - hit.t < 7 * 24 * 3600e3) return hit.v;
+  try {
+    const d = await store.getDoc('related', symbol);
+    if (d && Date.now() - d.t < 7 * 24 * 3600e3) { relCache.set(symbol, { t: d.t, v: d.v }); return d.v; }
+  } catch { /* 저장소 없음 */ }
   const v = await callJson(
     'You help a stock news app build search queries. Answer with well-known facts only.',
     `Company: ${name} (${symbol}).\ncompetitors: up to 4 main publicly known competitor company names (short names, e.g. "BYD").\nthemes: up to 3 short English news-search phrases for industry factors that move this stock (e.g. "EV demand", "AI chips export rules").`,
@@ -85,6 +98,7 @@ async function related(symbol, name) {
   );
   const out = { competitors: (v.competitors || []).slice(0, 4).map(String), themes: (v.themes || []).slice(0, 3).map(String) };
   relCache.set(symbol, { t: Date.now(), v: out });
+  try { await store.setDoc('related', symbol, { t: Date.now(), v: out }); } catch { /* 무시 */ }
   return out;
 }
 
@@ -148,4 +162,4 @@ async function digestIncremental(fresh, existing, { symbol, name }) {
   }
 }
 
-module.exports = { digestIncremental, related, hasKey };
+module.exports = { digestIncremental, related, hasKey, callJson };

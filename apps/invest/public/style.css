@@ -475,3 +475,19 @@ body.fit .detail-mode .fac { font-size: 12px; }
 .pill .code { font-size: .72em; font-weight: 500; color: var(--muted); margin-left: 2px; }
 /* 한 화면 모드: EDIT 버튼을 오른쪽 위(로그인 아래)로 → 카드 가림 방지 */
 body.fit .edit-btn { top: 54px; bottom: auto; right: 16px; padding: 6px 14px; font-size: 14px; }
+
+/* AI 심층 판단 블록 */
+.deep { margin: 0 0 8px; padding: 10px 12px; border-radius: 14px; background: #f6f7fb; font-size: 12.5px; line-height: 1.45; }
+.deep-h { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.deep-h b { font-size: 13px; }
+.deep-h .v { padding: 1px 8px; border-radius: 999px; color: #fff; font-size: 11.5px; }
+.deep-h .v-buy { background: var(--green); } .deep-h .v-hold { background: var(--gray); } .deep-h .v-sell { background: var(--red); }
+.deep-h small { color: #999; margin-left: auto; font-size: 11px; }
+.deep p { margin: 0 0 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.deep ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.deep li { font-size: 11.5px; color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deep li b { font-weight: 600; margin-right: 4px; }
+.deep li.bull b { color: var(--up); } .deep li.bear b { color: var(--down); } .deep li.watch b { color: #7a5b00; }
+.sumline .busy { color: #c58a00; }
+.sumline .busy::before { content: "⟳ "; }
+@media (prefers-color-scheme: dark) { .deep { background: #24262b; } .deep li { color: #cfd2d6; } }
