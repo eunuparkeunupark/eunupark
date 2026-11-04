@@ -5,6 +5,30 @@ let mode = null; // 'firestore' | 'memory' | 'failed'
 let initError = null;
 const mem = new Map();
 
+/** 환경변수 값 → 서비스 계정 객체. 따옴표·KEY= 접두어·BOM·base64·"\\n" 두 글자 형태를 모두 허용 */
+function parseServiceAccount(raw) {
+  let t = String(raw).replace(/^\uFEFF/, '').trim();
+  t = t.replace(/^[A-Z_]+\s*=\s*/, ''); // FIREBASE_SERVICE_ACCOUNT= 접두어
+  for (let i = 0; i < 2; i++) {
+    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) t = t.slice(1, -1).trim();
+  }
+  let json = null;
+  const tries = [t, t.replace(/\\"/g, '"')]; // 따옴표로 감싸며 이스케이프된 경우
+  for (const c of tries) {
+    if (c.startsWith('{')) { try { json = JSON.parse(c); break; } catch { /* 다음 시도 */ } }
+  }
+  if (!json) {
+    const dec = Buffer.from(t, 'base64').toString('utf8').trim();
+    if (dec.startsWith('{')) json = JSON.parse(dec);
+  }
+  if (!json) {
+    const kind = t.startsWith('{') ? 'brace(JSON 파손)' : /^[A-Za-z0-9+/=]+$/.test(t.slice(0, 40)) ? 'base64 형태지만 JSON 아님' : `기타(첫 글자 코드 ${t.charCodeAt(0)})`;
+    throw new Error(`FIREBASE_SERVICE_ACCOUNT 형식 오류: 길이 ${t.length}, ${kind}. JSON 파일 내용을 { 부터 } 까지 전체 붙여넣어야 함`);
+  }
+  if (typeof json.private_key === 'string') json.private_key = json.private_key.replace(/\\n/g, '\n');
+  return json;
+}
+
 function init() {
   if (mode) return db;
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -12,8 +36,7 @@ function init() {
   try {
     const { initializeApp, getApps, cert } = require('firebase-admin/app');
     const { getFirestore } = require('firebase-admin/firestore');
-    const text = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const json = JSON.parse(text);
+    const json = parseServiceAccount(raw);
     const app = getApps().length ? getApps()[0] : initializeApp({ credential: cert(json) });
     db = getFirestore(app);
     try { db.settings({ ignoreUndefinedProperties: true }); } catch { /* 이미 설정됨 */ }
@@ -57,4 +80,4 @@ async function listFavSymbols() {
 
 const storeInfo = () => { init(); return { mode, error: initError }; };
 
-module.exports = { getDoc, setDoc, mergeDoc, listFavSymbols, storeInfo };
+module.exports = { parseServiceAccount, getDoc, setDoc, mergeDoc, listFavSymbols, storeInfo };

@@ -23,6 +23,7 @@ module.exports = async (req, res) => {
     newsModel: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini',
     deepModel: process.env.ANTHROPIC_API_KEY ? 'claude-opus-5-5' : process.env.OPENAI_DEEP_MODEL || 'gpt-6.1-sol',
     store: store.storeInfo(),
+    firebaseValue: (() => { const v = process.env.FIREBASE_SERVICE_ACCOUNT; if (!v) return null; const t = v.trim(); return { length: v.length, first: t[0] === '{' ? 'brace' : /^["']/.test(t) ? 'quote' : 'other' }; })(),
     demo: process.env.WHYINVEST_DEMO === '1',
     aiEnvNames: Object.keys(process.env).filter((k) => /OPENAI|ANTHROPIC|CLAUDE|GPT|FIREBASE|CRON|(^|_)AI(_|$)/i.test(k)).sort(),
     vercelEnv: process.env.VERCEL_ENV || null,
