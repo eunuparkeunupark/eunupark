@@ -332,7 +332,7 @@
     else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">${L10().retry}</button></div>`;
     else {
       const d = st.d;
-      const evs = d.events.length ? d.events.map(eventHtml).join('') : `<article class="ev empty">${L10().noEvents}</article>`;
+      const evs = d.events.length ? d.events.slice(0, 5).map(eventHtml).join('') : `<article class="ev empty">${L10().noEvents}</article>`;
       body = `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
     }
     return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}" data-sym="${esc(sym)}" data-mode="${mode}">${pill}<div class="body">${body}</div></section>`;

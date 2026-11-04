@@ -3,6 +3,7 @@
 const yahoo = require('./yahoo');
 const { koNameOf } = require('./alias');
 const { related } = require('./digest');
+const { secFilings } = require('./sec');
 
 const shortName = (name, symbol) =>
   String(name || '').replace(/,?\s+(Inc\.?|Corp\.?|Corporation|Co\.?|Ltd\.?|plc|Holdings?|Platforms|Company|Group)\b.*$/i, '').trim() || symbol;
@@ -24,7 +25,7 @@ async function macroNews() {
 /**
  * @returns {Promise<{items:object[], sources:Record<string,number>}>}
  */
-async function collectNews(symbol, name, lang) {
+async function collectNews(symbol, name) {
   const short = shortName(name, symbol);
   const [profile, rel] = await Promise.all([yahoo.getProfile(symbol), related(symbol, short).catch(() => null)]);
   const competitors = (rel && rel.competitors) || [];
@@ -44,8 +45,9 @@ async function collectNews(symbol, name, lang) {
       : Promise.resolve([]),
     macro: macroNews(),
   };
+  jobs.sec = tagged(secFilings(symbol), 'filing', 6);
   const ko = koNameOf(symbol);
-  if (lang === 'ko') jobs.korea = tagged(yahoo.getRss(gnewsUrl(`${ko || short} 주가 when:7d`, 'ko'), 'Google 뉴스'), 'company', 10);
+  jobs.korea = tagged(yahoo.getRss(gnewsUrl(`${ko || short} 주가 when:7d`, 'ko'), 'Google 뉴스'), 'company', 10);
 
   const keys = Object.keys(jobs);
   const results = await Promise.all(keys.map((k) => jobs[k]));

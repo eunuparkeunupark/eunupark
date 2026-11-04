@@ -75,3 +75,15 @@ firestore.rules  Firestore 보안 규칙
 - 프로젝트 설정: Framework Preset `Other`, Build Command 비움. 환경변수 필수 없음.
 - `WHYINVEST_DEMO=1` 환경변수를 넣으면 배포본도 가짜 데이터 모드.
 - 서버리스는 인스턴스마다 메모리 캐시가 따로라서 DEMO 폴백 시 차트 범위 전환 값이 인스턴스 간 어긋날 수 있음.
+
+## 뉴스 저장 · 미리 수집 (v2)
+- 사건은 `events/{SYMBOL}` (Firestore) 에 누적. 새 기사만 AI 로 정리(한/영 동시), 같은 사건이면 기사 수만 증가. 14일 지난 사건 정리.
+- 조회 시 저장본이 1시간 넘게 오래되면 그 자리에서 갱신. `api/cron-news.js` 가 즐겨찾기 종목 전체를 미리 갱신.
+  - Vercel Cron: 하루 1회(21:00 UTC). 매시간은 `.github/workflows/cron-news.yml`(저장소 시크릿 `CRON_SECRET`, `SITE_URL`).
+- 환경변수: `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 JSON 원문 또는 base64, 없으면 메모리 모드), `CRON_SECRET`, `OPENAI_MODEL`(기본 `gpt-5.4-mini`), `SEC_USER_AGENT`.
+- SEC EDGAR 공시(8-K/10-Q/10-K, 최근 14일) 포함.
+
+## 판정 v2 (`lib/analyze.js`)
+- 뉴스 35% (범주 가중 회사1.0/경쟁사0.6/업계0.5/거시0.4 × 최신성 × 기사 수, 건수 수축) · 추세 30% (변동성 보정 1·3개월 수익 + 50/200일선, 52주 고점 근처 약세 감점) · 애널리스트 20% (목표가 상승여력 + 평균 의견, 3명 이상) · 밸류 15% (trailing/forward PE 이익 성장).
+- 신뢰도 = 데이터 충실도² × 요인 일치도 → 범위 폭. 직전 판정과 차이 5%p 미만이면 판정 유지.
+- `node scripts/backtest.js TSLA AAPL` — 추세 요인만 5년 백테스트(로컬 PC). 뉴스 요인은 과거 데이터 없어 검증 불가.

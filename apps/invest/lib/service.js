@@ -5,8 +5,7 @@ const demo = require('./demo');
 const { assemble } = require('./stock');
 const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
-const { digest } = require('./digest');
-const { collectNews } = require('./news');
+const newsdb = require('./newsdb');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -51,15 +50,14 @@ function chartPayload(c, key) {
   };
 }
 
-async function liveRaw(sym, lang) {
+async function liveRaw(sym) {
   const c1p = yahoo.getChart(sym, '1D');
-  const [c1, c6, col, ex] = await Promise.all([
+  const [c1, cY, doc, ex] = await Promise.all([
     c1p,
-    yahoo.getChart(sym, '6M').catch(() => null),
-    c1p.then((c) => collectNews(sym, c.meta.longName || c.meta.shortName || sym, lang)).catch(() => ({ items: [], sources: {} })),
+    yahoo.getChart(sym, '1Y').catch(() => null),
+    c1p.then((c) => newsdb.getEvents(sym, c.meta.longName || c.meta.shortName || sym)).catch((e) => ({ events: [], error: e.message })),
     yahoo.getQuoteExtras(sym),
   ]);
-  const news = col.items;
   const m = c1.meta;
   const chart = chartPayload(c1, '1D');
   const pts = chart.points;
@@ -105,14 +103,42 @@ async function liveRaw(sym, lang) {
       divAmt: rate ? rate / 4 : null, // 분기 지급 가정(연 배당 ÷ 4)
     },
     chart,
-    closes: c6 ? c6.points.map((q) => q[1]) : null,
-    news,
+    closes: cY ? cY.points.map((q) => q[1]) : null,
+    analyst: { target: ex.targetMeanPrice ?? null, rating: parseRating(ex.averageAnalystRating), analysts: ex.numberOfAnalystOpinions ?? null },
+    forwardPE: ex.forwardPE ?? null,
+    earnings: ex.earningsTimestamp ? { time: ex.earningsTimestamp * 1000 } : null,
+    doc,
+    news: [],
     source: 'yahoo',
-    newsSources: col.sources,
   };
 }
 
 const normLang = (x) => (x === 'en' ? 'en' : 'ko');
+// "1.8 - Buy" → 1.8
+const parseRating = (r) => { const n = parseFloat(String(r || '')); return Number.isFinite(n) ? n : null; };
+
+/** 저장된 사건 → assemble 입력 */
+function eventsToNews(doc, lang) {
+  return (doc.events || []).map((e) => {
+    const t = (lang === 'ko' ? e.ko : e.en) || e.en || {};
+    const a0 = (e.articles && e.articles[0]) || {};
+    return {
+      id: e.id,
+      title: t.title || a0.title || '',
+      desc: t.desc || '',
+      score: e.score,
+      scope: e.scope,
+      time: e.lastSeen,
+      firstSeen: e.firstSeen,
+      count: e.count || (e.articles || []).length || 1,
+      url: a0.url || null,
+      source: a0.source || null,
+      sources: [...new Set((e.articles || []).map((x) => x.source).filter(Boolean))],
+      origTitle: a0.title || null,
+      needsTr: lang === 'ko' && !e.ko,
+    };
+  });
+}
 
 /** 요약 대체: 첫 문장, 최대 140자 */
 function shortDesc(t) {
@@ -138,36 +164,33 @@ async function translateEvents(v) {
 
 async function getStock(sym, lang) {
   if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
+  let raw;
   try {
-    const raw = await liveRaw(sym, lang);
+    raw = await liveRaw(sym);
     demoSyms.delete(sym);
-    // 1순위: AI 요약 (Claude 또는 OpenAI)(사건 제목 + 한 줄 요약 + 호재/악재 점수, 언어별)
-    // 회사 뉴스 최대 25 + 간접(경쟁사·업계·거시) 최대 15 → AI 가 영향 있는 것만 고름
-    const byTime = (a, b) => (b.time || 0) - (a.time || 0);
-    const direct = raw.news.filter((n) => (n.scope || 'company') === 'company').sort(byTime).slice(0, 25);
-    const indirect = raw.news.filter((n) => n.scope && n.scope !== 'company').sort(byTime).slice(0, 15);
-    const recent = [...direct, ...indirect];
-    const dg = await digest(recent, { symbol: sym, name: raw.name, lang });
-    if (dg && dg.ok) {
-      const relevant = dg.items.filter((x) => x.relevant);
-      raw.news = relevant.length ? relevant : dg.items;
-      const v = assemble(raw, lang);
-      v.digest = { ok: true, provider: dg.provider };
-      v.newsSources = raw.newsSources;
-      return v;
-    }
-    // 2순위: 키워드 분류 + (한국어면) 번역, 요약은 첫 문장만
-    raw.news = raw.news.filter((n) => (n.scope || 'company') === 'company').map((n) => ({ ...n, desc: shortDesc(n.desc) }));
-    let v = assemble(raw, lang);
-    if (lang === 'ko') v = await translateEvents(v);
-    v.digest = { ok: false, error: dg ? dg.error : 'AI API key not set' };
-    return v;
   } catch (e) {
     if (e && e.notFound) throw e;
     demoSyms.set(sym, Date.now());
     const note = lang === 'en' ? `Live fetch failed: ${e.message}` : `실시간 조회 실패: ${e.message}`;
     return assemble(demo.rawDemo(sym, note, lang), lang);
   }
+  const doc = raw.doc || { events: [] };
+  raw.news = eventsToNews(doc, lang);
+  let v = assemble(raw, lang, { prev: doc.lastVerdict || null });
+  // AI 없이 저장된 사건(영어 원문)은 한국어일 때 번역
+  if (lang === 'ko' && v.events.some((e, i) => raw.news.find((n) => n.id === e.id && n.needsTr))) {
+    const need = v.events.filter((e) => raw.news.find((n) => n.id === e.id && n.needsTr));
+    const tv = await translateEvents({ events: need.map((e) => ({ ...e, desc: shortDesc(e.desc) })) });
+    const map = new Map(tv.events.map((e) => [e.id, e]));
+    v.events = v.events.map((e) => map.get(e.id) || e);
+    v.translate = tv.translate;
+  }
+  v.digest = doc.digest || (doc.error ? { ok: false, error: doc.error } : null);
+  v.headline = (doc.headline && doc.headline[lang]) || '';
+  v.newsUpdatedAt = doc.updatedAt || null;
+  v.newsSources = doc.sources || {};
+  if (doc.updatedAt && (!doc.lastVerdict || doc.lastVerdict.verdict !== v.signal.verdict)) await newsdb.saveVerdict(sym, v.signal.verdict);
+  return v;
 }
 
 async function getChart(sym, key) {

@@ -40,88 +40,139 @@ function classify(text) {
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/**
- * @param {object} i
- * @param {{score:number,time?:number}[]} i.events  점수가 매겨진 뉴스 전체
- * @param {number|null} i.changePct   당일 등락률(%)
- * @param {number|null} i.ret1m       1개월 수익률(소수, 0.08 = 8%)
- * @param {number|null} i.price
- * @param {number|null} i.hi52
- * @param {number|null} i.lo52
- * @param {number|null} i.pe
- */
-function buildSignal({ events, changePct, ret1m, price, hi52, lo52, pe, lang = 'ko' }) {
-  const en = lang === 'en';
-  const comps = []; // {w, c, why}
-  const reasons = [];
-  const now = Date.now();
+// ---------- 판정 v2 ----------
+const SCOPE_W = { company: 1, filing: 1, competitor: 0.6, industry: 0.5, macro: 0.4 };
+const W = { news: 0.35, trend: 0.3, analyst: 0.2, value: 0.15 };
 
-  // 1) 뉴스 (가중 0.45, 최근일수록 가중↑, 반감기 약 50시간)
-  if (events.length) {
-    let ws = 0;
-    let ss = 0;
-    for (const e of events) {
-      const ageH = e.time ? Math.max(0, (now - e.time) / 3.6e6) : 0;
-      const w = Math.exp(-ageH / 72);
-      ws += w;
-      ss += w * e.score;
-    }
-    const n = ws ? ss / ws : 0;
-    comps.push({ w: 0.45, c: clamp(n, -1, 1) });
-    reasons.push(en ? `News score ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length} items)` : `뉴스 점수 ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length}건)`);
-  } else {
-    reasons.push(en ? 'No news → news not used' : '뉴스 없음 → 뉴스 반영 안 함');
-  }
+function mean(a) { return a.reduce((x, y) => x + y, 0) / a.length; }
+function stdev(a) { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); }
 
-  // 2) 모멘텀 (가중 0.30): 1개월 60% + 당일 40%
-  if (ret1m != null || changePct != null) {
-    const a = ret1m != null ? Math.tanh(ret1m / 0.15) : 0;
-    const b = changePct != null ? Math.tanh(changePct / 100 / 0.03) : 0;
-    const m = ret1m != null && changePct != null ? 0.6 * a + 0.4 * b : ret1m != null ? a : b;
-    comps.push({ w: 0.3, c: m });
-    if (ret1m != null) reasons.push(`${en ? '1-month return' : '1개월 수익률'} ${ret1m >= 0 ? '+' : ''}${(ret1m * 100).toFixed(1)}%`);
-    if (changePct != null) reasons.push(`${en ? 'Today' : '당일'} ${changePct >= 0 ? '+' : ''}${changePct.toFixed(2)}%`);
-  }
+/** 가격 요인만 (백테스트에서도 재사용) */
+function trendFactor(closes, price, hi52) {
+  if (!closes || closes.length < 60) return null;
+  const c = closes;
+  const p = price ?? c[c.length - 1];
+  const rets = [];
+  for (let i = 1; i < c.length; i++) if (c[i - 1] > 0 && c[i] > 0) rets.push(Math.log(c[i] / c[i - 1]));
+  const vol = Math.max(stdev(rets.slice(-252)), 0.005); // 일간 변동성
+  const at = (n) => c[Math.max(0, c.length - 1 - n)];
+  const z1 = Math.log(p / at(21)) / (vol * Math.sqrt(21));
+  const z3 = Math.log(p / at(63)) / (vol * Math.sqrt(63));
+  const ma = (n) => mean(c.slice(-n));
+  const m50 = Math.tanh((p / ma(Math.min(50, c.length)) - 1) / (vol * Math.sqrt(50)));
+  const m200 = c.length >= 200 ? Math.tanh((p / ma(200) - 1) / (vol * Math.sqrt(200))) : null;
+  let t = 0.3 * Math.tanh(z1 / 1.5) + 0.3 * Math.tanh(z3 / 1.5) + 0.2 * m50 + (m200 == null ? 0 : 0.2 * m200);
+  if (m200 == null) t /= 0.8;
+  // 52주 고점 근처 + 단기 추세 꺾임 → 감점(소진 신호)
+  const nearHigh = hi52 ? p >= 0.95 * hi52 : false;
+  if (nearHigh && z1 < 0) t -= 0.2;
+  return { c: clamp(t, -1, 1), z1, z3, ret1m: p / at(21) - 1, ret3m: p / at(63) - 1, aboveMa200: m200 == null ? null : m200 > 0, nearHigh, vol };
+}
 
-  // 3) 52주 범위 위치 (가중 0.15): 고점 근처일수록 감점, 저점 근처일수록 가점
-  if (price != null && hi52 != null && lo52 != null && hi52 > lo52) {
-    const p = clamp((price - lo52) / (hi52 - lo52), 0, 1);
-    comps.push({ w: 0.15, c: (0.5 - p) * 1.2 });
-    reasons.push(`${en ? 'Position in 52-week range' : '52주 범위 내 위치'} ${Math.round(p * 100)}%`);
-  }
-
-  // 4) 밸류에이션 (가중 0.10): trailing P/E 구간
-  if (pe != null && isFinite(pe)) {
-    const c = pe <= 0 ? -0.3 : pe < 15 ? 0.4 : pe < 25 ? 0.1 : pe < 40 ? -0.1 : pe < 80 ? -0.4 : -0.7;
-    comps.push({ w: 0.1, c });
-    reasons.push(`P/E ${pe.toFixed(1)}${pe >= 80 ? (en ? ' (rich valuation)' : ' (고평가 구간)') : pe <= 0 ? (en ? ' (loss-making)' : ' (적자)') : ''}`);
-  }
-
-  const wsum = comps.reduce((s, x) => s + x.w, 0);
-  const S = wsum ? comps.reduce((s, x) => s + x.w * x.c, 0) / wsum : 0;
-
-  // softmax: buy=+a*S, sell=-a*S, hold=상수 (S≈0 일 때 관망 우세)
+/** 소프트맥스 비중 (가격 전용 판정에도 재사용) */
+function toShares(S) {
   const a = 2.2;
   const lb = Math.exp(a * S);
   const ls = Math.exp(-a * S);
   const lh = Math.exp(0.35);
   const Z = lb + ls + lh;
-  const p = { sell: (ls / Z) * 100, hold: (lh / Z) * 100, buy: (lb / Z) * 100 };
+  return { sell: (ls / Z) * 100, hold: (lh / Z) * 100, buy: (lb / Z) * 100 };
+}
 
-  // 범위: 이항 표준오차 형태. 뉴스 건수가 적을수록 넓어짐.
-  const neff = 4 * (events.length + 5);
+/**
+ * @param {object} i
+ * @param {{score:number,scope?:string,time?:number,count?:number}[]} i.events
+ * @param {number[]|null} i.closes  1년 일봉 종가
+ * @param {{target?:number, rating?:number, analysts?:number}} i.analyst
+ * @param {{trailing?:number, forward?:number}} i.pe
+ * @param {{verdict:string}|null} i.prev  직전 판정(히스테리시스)
+ */
+function buildSignal({ events = [], closes = null, price = null, hi52 = null, changePct = null, analyst = {}, pe = {}, lang = 'ko', prev = null }) {
+  const en = lang === 'en';
+  const now = Date.now();
+  const comps = [];
+  const reasons = [];
+  const pct = (x, d = 1) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(d)}%`;
+
+  // 1) 뉴스: 범주 가중 × 최신성 × 기사 수, 건수 수축
+  if (events.length) {
+    let ws = 0;
+    let ss = 0;
+    for (const e of events) {
+      const ageH = e.time ? Math.max(0, (now - e.time) / 3.6e6) : 0;
+      const w = (SCOPE_W[e.scope] ?? 1) * Math.exp(-ageH / 72) * (1 + Math.log(Math.max(1, e.count || 1)));
+      ws += w;
+      ss += w * e.score;
+    }
+    const raw = ws ? ss / ws : 0;
+    const neff = ws;
+    const n = raw * (neff / (neff + 3));
+    comps.push({ key: 'news', w: W.news, c: clamp(n, -1, 1) });
+    reasons.push(en ? `News ${n >= 0 ? '+' : ''}${n.toFixed(2)} (${events.length} events)` : `뉴스 ${n >= 0 ? '+' : ''}${n.toFixed(2)} (사건 ${events.length}개)`);
+  }
+
+  // 2) 추세 (변동성 보정 1·3개월 수익률 + 50/200일선)
+  const tf = trendFactor(closes, price, hi52);
+  if (tf) {
+    comps.push({ key: 'trend', w: W.trend, c: tf.c });
+    reasons.push(en ? `1M ${pct(tf.ret1m)} · 3M ${pct(tf.ret3m)}` : `1개월 ${pct(tf.ret1m)} · 3개월 ${pct(tf.ret3m)}`);
+    if (tf.aboveMa200 != null) reasons.push(en ? (tf.aboveMa200 ? 'Above 200-day avg' : 'Below 200-day avg') : (tf.aboveMa200 ? '200일선 위' : '200일선 아래'));
+    if (tf.nearHigh && tf.z1 < 0) reasons.push(en ? 'Near 52-wk high, momentum fading' : '52주 고점 근처 + 단기 약세');
+  } else if (changePct != null) {
+    comps.push({ key: 'trend', w: W.trend * 0.5, c: Math.tanh(changePct / 3) });
+  }
+
+  // 3) 애널리스트 (목표가 상승여력 + 평균 의견, 3명 이상일 때)
+  if (analyst && analyst.target && price && (analyst.analysts || 0) >= 3) {
+    const up = analyst.target / price - 1;
+    let c = 0.6 * Math.tanh(up / 0.2);
+    if (analyst.rating) c += 0.4 * clamp((3 - analyst.rating) / 2, -1, 1);
+    else c /= 0.6;
+    comps.push({ key: 'analyst', w: W.analyst, c: clamp(c, -1, 1) });
+    reasons.push(en ? `Analyst target ${pct(up)} (${analyst.analysts})` : `목표가 대비 ${pct(up)} (애널리스트 ${analyst.analysts}명)`);
+  }
+
+  // 4) 밸류에이션: 이익 성장 기대(trailing PE / forward PE)
+  if (pe && pe.trailing != null && pe.forward != null && pe.forward > 0) {
+    if (pe.trailing <= 0) {
+      comps.push({ key: 'value', w: W.value, c: 0.2 });
+      reasons.push(en ? 'Loss now, profit expected' : '현재 적자, 흑자 전환 예상');
+    } else {
+      const g = pe.trailing / pe.forward - 1;
+      comps.push({ key: 'value', w: W.value, c: clamp(Math.tanh(g / 0.3) * 0.8, -1, 1) });
+      reasons.push(en ? `Expected EPS growth ${pct(g, 0)}` : `예상 이익 성장 ${pct(g, 0)}`);
+    }
+  } else if (pe && pe.trailing != null && pe.trailing <= 0) {
+    comps.push({ key: 'value', w: W.value, c: -0.3 });
+    reasons.push(en ? 'Loss-making' : '적자');
+  }
+
+  const wsum = comps.reduce((a, x) => a + x.w, 0);
+  const S = wsum ? comps.reduce((a, x) => a + x.w * x.c, 0) / wsum : 0;
+
+  // 신뢰도: 데이터 충실도 × 요인 일치도
+  const coverage = wsum / (W.news + W.trend + W.analyst + W.value);
+  const disagree = wsum ? comps.reduce((a, x) => a + x.w * Math.abs(x.c - S), 0) / wsum : 1;
+  const conf = clamp(coverage * coverage * (1 - Math.min(1, disagree)), 0, 1); // 요인이 적으면 신뢰도 크게 낮춤
+  const confidence = conf >= 0.55 ? 'high' : conf >= 0.3 ? 'mid' : 'low';
+
+  const p = toShares(S);
+  const width = 4 + 12 * (1 - conf); // 신뢰도 낮을수록 넓게(±%p)
   const out = {};
   for (const k of ['sell', 'hold', 'buy']) {
     const q = p[k] / 100;
-    const m = Math.sqrt((q * (1 - q)) / neff) * 100;
-    out[k] = {
-      lo: Math.max(0, Math.round(p[k] - m)),
-      hi: Math.min(100, Math.round(p[k] + m)),
-      mid: Math.round(p[k]),
-    };
+    const m = width * Math.sqrt(q * (1 - q)) * 2;
+    out[k] = { lo: Math.max(0, Math.round(p[k] - m)), hi: Math.min(100, Math.round(p[k] + m)), mid: Math.round(p[k]) };
   }
-  const verdict = Object.keys(p).sort((x, y) => p[y] - p[x])[0];
-  return { ...out, verdict, score: +S.toFixed(3), reasons, method: 'v1' };
+  const order = Object.keys(p).sort((x, y) => p[y] - p[x]);
+  let verdict = order[0];
+  let held = false;
+  if (prev && prev.verdict && prev.verdict !== verdict && p[verdict] - p[prev.verdict] < 5) {
+    verdict = prev.verdict; // 차이 5%p 미만이면 직전 판정 유지
+    held = true;
+  }
+  const factors = comps.map((x) => ({ key: x.key, value: +x.c.toFixed(3), weight: +(x.w / wsum).toFixed(3) }));
+  return { ...out, verdict, held, score: +S.toFixed(3), confidence, conf: +conf.toFixed(2), factors, reasons, method: 'v2' };
 }
 
-module.exports = { classify, labelOf, buildSignal };
+module.exports = { classify, labelOf, buildSignal, trendFactor, toShares };
