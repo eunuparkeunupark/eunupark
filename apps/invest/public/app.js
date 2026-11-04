@@ -17,6 +17,9 @@
     range: {},  // sym -> '1D'...
     charts: {}, // `${sym}|${range}` -> chart payload
     geo: {},    // chart hover geometry
+    evFilter: 'all',
+    evSort: 'impact',
+    tzMode: (() => { try { return localStorage.getItem('wi.tz') === 'kst' ? 'kst' : 'et'; } catch { return 'et'; } })(),
   };
 
   const $app = document.getElementById('app');
@@ -42,20 +45,29 @@
       badge: { 악: '악', 중: '중', 상: '상' }, badgeWord: { 악: '악재', 중: '중립', 상: '호재' },
       open: '장중', post: '시간외', closed: '마감', ah: '시간외', today: '오늘', disclaimer: '안내', how: '산출 방식',
       stat: { open: '시가', high: '고가', low: '저가', cap: '시가총액', pe: 'PER', hi52: '52주 최고', lo52: '52주 최저', div: '배당수익률', divAmt: '분기 배당금' },
-      note: '뉴스 키워드 + 가격 모멘텀으로 계산한 참고 값. 투자 조언 아님. 범위는 뉴스 건수가 적을수록 넓어짐.',
+      note: '뉴스·추세·애널리스트·밸류 4개 요인으로 계산한 참고 값. 확률 아님, 투자 조언 아님. 신뢰도가 낮을수록 범위가 넓어짐.',
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
       aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).',
       aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}. 진단: /api/health?test=1`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
-      fav: '즐겨찾기', del: '삭제', scopes: { competitor: '경쟁사', industry: '업계', macro: '거시' },
+      fav: '즐겨찾기', del: '삭제', scopes: { company: '회사', competitor: '경쟁사', industry: '업계', macro: '거시' },
+      shares: '의견 비중', conf: { high: '신뢰도 높음', mid: '신뢰도 중간', low: '신뢰도 낮음' },
+      factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션' },
+      held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
+      ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
+      articles: (n) => `기사 ${n}건`, more: '외', updated: (a) => `뉴스 ${a} 업데이트`, isNew: 'NEW',
+      mktOpen: (t) => `미국장 개장 중 · 마감 ${t} KST`, mktClosed: (t) => `미국장 마감 · 다음 개장 ${t} KST`, mktNote: '휴장일은 반영 안 됨',
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
       tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
       confirmDel: (s) => `${s} 즐겨찾기에서 삭제?`, lang: '언어',
       dlgTitle: '안내 / 산출 방식', close: '닫기',
-      dlg: ['시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.', '<b>종합 판단</b>= 매도/관망/매수 중 중간값이 가장 큰 칸.',
-        '점수 = 뉴스 45% (키워드 사전 분류, 최근 뉴스일수록 가중) + 모멘텀 30% (1개월·당일) + 52주 범위 위치 15% + P/E 구간 10%.',
-        '점수 → softmax 로 비율화. 범위(~)는 뉴스 건수가 적을수록 넓어짐.', '뉴스 분류는 단어 매칭이라 반어·맥락 못 읽음. 사건 배지(악/중/상)는 참고용.',
-        '백테스트 안 된 휴리스틱. 수익 보장 근거 없음.', '한국어 선택 시 뉴스는 자동 번역(번역 품질은 보장 안 됨).'],
+      dlg: ['시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.', '<b>의견 비중</b>은 확률이 아님. 4개 요인 점수를 매도/관망/매수 비중으로 바꾼 값. <b>종합 판단</b> = 중간값이 가장 큰 칸 (직전 판정과 차이 5%p 미만이면 직전 판정 유지).',
+        '<b>뉴스 35%</b>: AI가 매긴 사건별 영향(-1~1) × 범주 가중(회사 1.0 · 경쟁사 0.6 · 업계 0.5 · 거시 0.4) × 최신성 × 기사 수. 사건이 적으면 비중을 줄임.',
+        '<b>추세 30%</b>: 변동성으로 보정한 1·3개월 수익률 + 50/200일 이동평균 위치. 52주 고점 근처에서 단기 약세면 감점.',
+        '<b>애널리스트 20%</b>: 평균 목표가 대비 상승여력 + 평균 의견 (3명 이상일 때). <b>밸류 15%</b>: 현재 PER ÷ 예상 PER (이익 성장 기대).',
+        '<b>신뢰도</b> = 데이터가 얼마나 갖춰졌는지 × 요인끼리 방향이 일치하는지.',
+        '추세 요인은 scripts/backtest.js 로 과거 검증 가능. 뉴스 요인은 과거 데이터가 없어 검증 못 함. 수익 보장 근거 없음.'],
+
     },
     en: {
       logoAria: 'WhyInvest home', placeholder: 'Which stock are you curious about?', searchAria: 'Search stocks', hero: 'No favorite stocks yet',
@@ -66,20 +78,29 @@
       badge: { 악: '▼', 중: '–', 상: '▲' }, badgeWord: { 악: 'Negative', 중: 'Neutral', 상: 'Positive' },
       open: 'Market open', post: 'After hours', closed: 'Closed', ah: 'After hours', today: 'today', disclaimer: 'Disclaimer', how: 'How it works',
       stat: { open: 'Open', high: 'High', low: 'Low', cap: 'Mkt cap', pe: 'P/E ratio', hi52: '52-wk high', lo52: '52-wk low', div: 'Dividend', divAmt: 'Qtrly Div Amt' },
-      note: 'Reference value computed from news keywords + price momentum. Not investment advice. Ranges widen when there is less news.',
+      note: 'Reference mix from 4 factors: news, trend, analysts, valuation. Not a probability, not investment advice. Lower confidence = wider ranges.',
       trOk: '', trFail: '',
       aiOk: 'News summarized per event by AI (hover a title for the original).',
       aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}. Diagnose: /api/health?test=1`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
-      fav: 'Favorite', del: 'Remove', scopes: { competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
+      fav: 'Favorite', del: 'Remove', scopes: { company: 'Company', competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
+      shares: 'Opinion mix', conf: { high: 'High confidence', mid: 'Medium confidence', low: 'Low confidence' },
+      factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation' },
+      held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
+      ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
+      articles: (n) => `${n} article${n > 1 ? 's' : ''}`, more: '+', updated: (a) => `News updated ${a}`, isNew: 'NEW',
+      mktOpen: (t) => `US market open · closes ${t} KST`, mktClosed: (t) => `US market closed · opens ${t} KST`, mktNote: 'Holidays not included',
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
       tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
       confirmDel: (s) => `Remove ${s} from favorites?`, lang: 'Language',
       dlgTitle: 'Notes / How it works', close: 'Close',
-      dlg: ['Quotes may be delayed or wrong. Not investment advice. You are responsible for your gains and losses.', '<b>Verdict</b> = the Sell/Hold/Buy box with the highest midpoint.',
-        'Score = news 45% (keyword-dictionary classification, recent news weighted more) + momentum 30% (1-month, today) + 52-week range position 15% + P/E bucket 10%.',
-        'Score → percentages via softmax. Ranges (~) widen when there is less news.', 'News classification is plain word matching: it misses sarcasm and context. Event badges are for reference only.',
-        'An un-backtested heuristic. No evidence it earns returns.'],
+      dlg: ['Quotes may be delayed or wrong. Not investment advice. You are responsible for your gains and losses.', '<b>Opinion mix</b> is not a probability: 4 factor scores turned into Sell/Hold/Buy shares. <b>Verdict</b> = the box with the highest midpoint (the previous verdict is kept when the gap is under 5pt).',
+        '<b>News 35%</b>: AI impact per event (-1..1) × scope weight (company 1.0 · rival 0.6 · industry 0.5 · macro 0.4) × recency × article count, shrunk when there are few events.',
+        '<b>Trend 30%</b>: volatility-adjusted 1- and 3-month returns + position vs 50/200-day averages; penalty near the 52-week high when momentum fades.',
+        '<b>Analysts 20%</b>: upside to mean target + average rating (3+ analysts). <b>Valuation 15%</b>: trailing PE ÷ forward PE (expected earnings growth).',
+        '<b>Confidence</b> = data coverage × agreement between factors.',
+        'The trend factor can be backtested with scripts/backtest.js; the news factor cannot (no historical data). No evidence it earns returns.'],
+
     },
   };
   const detectLang = () => {
@@ -146,7 +167,7 @@
   function chartSvg(sym, ch) {
     const pts = (ch && ch.points) || [];
     if (pts.length < 2) return `<div class="empty">${L10().chartEmpty}</div>`;
-    const tz = ch.tz || 'America/New_York';
+    const tz = state.tzMode === 'kst' ? 'Asia/Seoul' : (ch.tz || 'America/New_York');
     const is1d = ch.range === '1D';
     const W = 560, H = 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
     const vals = pts.map((p) => p[1]);
@@ -238,6 +259,21 @@
       }
     }
     svg += `<circle cx="${xs[lastReg].toFixed(1)}" cy="${ys[lastReg].toFixed(1)}" r="2.6" fill="${col}"/>`;
+    // 사건 표시 (1D/5D/1M): 사건 첫 등장 시각에 점
+    const evd = state.data[sym] && state.data[sym].d;
+    if (evd && ['1D', '5D', '1M'].includes(ch.range)) {
+      const pt0 = pts[0][0];
+      const pt1 = pts[pts.length - 1][0];
+      for (const e of evd.events.slice(0, 15)) {
+        const ts = (e.firstSeen || e.time || 0) / 1000;
+        if (!(ts >= pt0 && ts <= pt1)) continue;
+        let x;
+        if (is1d) x = L + ((ts - t0) / (t1 - t0 || 1)) * (W - L - R);
+        else { let k = pts.findIndex((q) => q[0] >= ts); if (k < 0) k = pts.length - 1; x = xs[k]; }
+        const c = e.label === '악' ? '#d93025' : e.label === '상' ? '#1e8e3e' : '#80868b';
+        svg += `<g class="evm"><circle cx="${x.toFixed(1)}" cy="${base - 5}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1"/><title>${esc(e.title)}</title></g>`;
+      }
+    }
     svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${base}" stroke="#80868b" stroke-width=".8" visibility="hidden"/><circle class="xd" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2" visibility="hidden"/>`;
     svg += '</svg><div class="tip" hidden></div>';
 
@@ -246,12 +282,31 @@
   }
 
   // ---------- cells ----------
+  const minsAgo = (t) => Math.max(0, Math.round((Date.now() - t) / 60000));
   function eventHtml(e) {
     const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
     const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
     const scope = e.scope && e.scope !== 'company' ? `<span class="scope s-${esc(e.scope)}">${esc(L10().scopes[e.scope] || e.scope)}</span>` : '';
-    const src = e.source ? `<small class="src"> · ${esc(e.source)}</small>` : '';
-    return `<article class="ev" tabindex="0"><h3${orig}>${scope}${title}</h3><p>${esc(e.desc)}${src}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
+    const isNew = e.firstSeen && Date.now() - e.firstSeen < 24 * 3600e3 ? `<span class="new">${L10().isNew}</span>` : '';
+    const srcs = e.sources && e.sources.length ? e.sources : e.source ? [e.source] : [];
+    const meta = [
+      e.firstSeen || e.time ? L10().ago(minsAgo(e.firstSeen || e.time)) : null,
+      (e.count || 1) > 1 ? L10().articles(e.count) : null,
+      srcs.length ? `${srcs[0]}${srcs.length > 1 ? ` ${L10().more}${srcs.length - 1}` : ''}` : null,
+    ].filter(Boolean).join(' · ');
+    const imp = Math.round(Math.min(1, Math.abs(e.score || 0)) * 100);
+    return `<article class="ev" tabindex="0"><h3${orig}>${isNew}${scope}${title}</h3><p>${esc(e.desc)}</p><small class="meta">${esc(meta)}</small><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span><i class="imp b-${e.label}" style="--w:${imp}%" title="${imp}%"></i></article>`;
+  }
+
+  function eventsHtml(d, mode) {
+    if (!d.events.length) return `<article class="ev empty">${L10().noEvents}</article>`;
+    if (mode !== 'detail') return d.events.slice(0, 5).map(eventHtml).join('');
+    let evs = state.evFilter === 'all' ? d.events : d.events.filter((e) => (e.scope || 'company') === state.evFilter);
+    if (state.evSort === 'recent') evs = [...evs].sort((a, b) => (b.firstSeen || b.time || 0) - (a.firstSeen || a.time || 0));
+    const scopes = ['all', 'company', 'competitor', 'industry', 'macro'].filter((k) => k === 'all' || d.events.some((e) => (e.scope || 'company') === k));
+    const chips = scopes.map((k) => `<button data-evf="${k}" class="${state.evFilter === k ? 'on' : ''}">${k === 'all' ? L10().all : L10().scopes[k]} ${k === 'all' ? d.events.length : d.events.filter((e) => (e.scope || 'company') === k).length}</button>`).join('');
+    const sort = `<button data-evs="${state.evSort === 'impact' ? 'recent' : 'impact'}" class="sort">${state.evSort === 'impact' ? L10().sortImpact : L10().sortRecent} ⇅</button>`;
+    return `<div class="evctl">${chips}${sort}</div>${evs.map(eventHtml).join('') || `<article class="ev empty">${L10().noEvents}</article>`}`;
   }
 
   function statsHtml(s) {
@@ -279,7 +334,7 @@
     const dir = d.change >= 0 ? 'up' : 'down';
     const ah = d.afterHours;
     const hue = hueOf(sym);
-    const tabs = RANGE_KEYS.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('');
+    const tabs = RANGE_KEYS.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('') + `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`;
     return `<div class="card quote ${dir}">
       <div class="q-head">
         <div class="avatar" style="background:hsl(${hue} 55% 45%)">${esc(sym.slice(0, 1))}</div>
@@ -309,11 +364,16 @@
   function signalHtml(d, mode) {
     const s = d.signal;
     const tile = (k, label) => `<div class="tile ${k} ${s.verdict === k ? 'top' : ''}">${s.verdict === k ? `<i class="flag">${L10().verdict}</i>` : ''}<b>${label}</b><span>${s[k].lo}~${s[k].hi}%</span></div>`;
+    const fac = (s.factors || []).map((f) => {
+      const w = Math.round(Math.min(1, Math.abs(f.value)) * 50);
+      return `<div class="fac"><span>${esc(L10().factorNames[f.key] || f.key)} <small>${Math.round(f.weight * 100)}%</small></span><div class="bar"><i class="${f.value >= 0 ? 'pos' : 'neg'}" style="width:${w}%"></i></div><b class="${f.value >= 0 ? 'txt up' : 'txt down'}">${f.value >= 0 ? '+' : ''}${f.value.toFixed(2)}</b></div>`;
+    }).join('');
+    const head = `<div class="sig-head"><span>${L10().shares}</span>${s.confidence ? `<span class="conf c-${s.confidence}">${L10().conf[s.confidence]}</span>` : ''}</div>`;
     const why = mode === 'detail'
-      ? `<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      ? `${fac ? `<div class="factors">${fac}</div>` : ''}${s.held ? `<p class="held">${L10().held}</p>` : ''}<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
          <p class="note">${L10().note}${trNote(d)} <button class="link" data-disc style="text-decoration:underline">${L10().how}</button></p>`
       : '';
-    return `<div class="card signal"><div class="tiles">${tile('sell', L10().sell)}${tile('hold', L10().hold)}${tile('buy', L10().buy)}</div>${why}</div>`;
+    return `<div class="card signal">${head}<div class="tiles">${tile('sell', L10().sell)}${tile('hold', L10().hold)}${tile('buy', L10().buy)}</div>${why}</div>`;
   }
 
   function cellHtml(sym, mode) {
@@ -328,14 +388,22 @@
     </div></div>`;
 
     let body;
-    if (!st || st.status === 'loading') body = `<div class="loading" style="grid-column:1/-1">${L10().loading}</div>`;
+    let sum = '';
+    if (!st || st.status === 'loading') body = skeletonHtml();
     else if (st.status === 'err') body = `<div class="error" style="grid-column:1/-1">${esc(sym)}: ${esc(st.err)}<br><button data-retry="${esc(sym)}">${L10().retry}</button></div>`;
     else {
       const d = st.d;
-      const evs = d.events.length ? d.events.slice(0, 5).map(eventHtml).join('') : `<article class="ev empty">${L10().noEvents}</article>`;
-      body = `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
+      const vk = d.signal.verdict;
+      sum = `<div class="sumline"><b class="v v-${vk}">${L10()[vk]}</b>${d.signal.confidence ? `<span>${L10().conf[d.signal.confidence]}</span>` : ''}${d.headline ? `<span class="hl">${esc(d.headline)}</span>` : ''}${d.newsUpdatedAt ? `<small>${esc(L10().updated(L10().ago(minsAgo(d.newsUpdatedAt))))}</small>` : ''}</div>`;
+      body = `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
     }
-    return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}" data-sym="${esc(sym)}" data-mode="${mode}">${pill}<div class="body">${body}</div></section>`;
+    const drag = state.edit && mode === 'grid' ? ' draggable="true"' : '';
+    return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}${drag ? ' dragging-ok' : ''}" data-sym="${esc(sym)}" data-mode="${mode}"${drag}>${pill}${sum}<div class="body">${body}</div></section>`;
+  }
+
+  function skeletonHtml() {
+    const ev = '<div class="sk sk-ev"></div>'.repeat(5);
+    return `<div class="events">${ev}</div><div class="side"><div class="sk sk-quote"></div><div class="sk sk-sig"></div></div>`;
   }
 
   function refreshCell(sym) {
@@ -488,6 +556,7 @@
     applyStatic();
     renderAuth();
     render();
+    updateMarket();
   }
 
   // ---------- views ----------
@@ -511,6 +580,7 @@
 
     let syms = [];
     if (r.view === 'detail') {
+      if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.lastDetail = r.sym; }
       syms = [r.sym];
       $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">${L10().back}</a>${cellHtml(r.sym, 'detail')}</div>`;
     } else if (!state.favs.length) {
@@ -614,6 +684,14 @@
     if (!t) return;
     const cell = t.closest('.cell');
     if (t.dataset.lang) { setLang(t.dataset.lang); return; }
+    if (t.dataset.evf) { state.evFilter = t.dataset.evf; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.evs) { state.evSort = t.dataset.evs; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.tz !== undefined) {
+      state.tzMode = state.tzMode === 'kst' ? 'et' : 'kst';
+      try { localStorage.setItem('wi.tz', state.tzMode); } catch { /* ignore */ }
+      document.querySelectorAll('.cell').forEach((el) => refreshCell(el.dataset.sym));
+      return;
+    }
     if (t.id === 'editBtn') { state.edit = !state.edit; render(); return; }
     if (t.dataset.pick) { openSymbol(t.dataset.pick); return; }
     if (t.dataset.open) { location.hash = `#/s/${encodeURIComponent(t.dataset.open)}`; return; }
@@ -638,6 +716,60 @@
     }
     if (t.dataset.signout !== undefined) { A().signOut().catch((err) => toast(L10().tLogout(err.message))); return; }
     if (t.classList.contains('close')) $dlg.close();
+  });
+
+  // ---------- 미국장 상태 (휴장일 미반영) ----------
+  const $mkt = document.getElementById('mkt');
+  function zonedEpoch(y, m, d, h, mi, tz) {
+    const guess = Date.UTC(y, m - 1, d, h, mi);
+    const p = {};
+    for (const x of dtf(tz, { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess)) p[x.type] = +x.value;
+    return guess - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - guess);
+  }
+  function nyParts(ms) {
+    const p = {};
+    for (const x of dtf('America/New_York', { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(ms)) p[x.type] = x.value;
+    return { y: +p.year, m: +p.month, d: +p.day, wd: p.weekday };
+  }
+  const kst = (ms) => dtf('Asia/Seoul', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US').format(ms).replace(',', '');
+  function updateMarket() {
+    if (!$mkt) return;
+    const now = Date.now();
+    for (let i = 0; i < 8; i++) {
+      const p = nyParts(now + i * 86400e3);
+      if (p.wd === 'Sat' || p.wd === 'Sun') continue;
+      const open = zonedEpoch(p.y, p.m, p.d, 9, 30, 'America/New_York');
+      const close = zonedEpoch(p.y, p.m, p.d, 16, 0, 'America/New_York');
+      if (now >= open && now < close) { $mkt.textContent = L10().mktOpen(kst(close)); $mkt.className = 'mkt open'; break; }
+      if (now < open) { $mkt.textContent = L10().mktClosed(kst(open)); $mkt.className = 'mkt'; break; }
+    }
+    $mkt.title = L10().mktNote;
+  }
+  updateMarket();
+  setInterval(updateMarket, 60000);
+
+  // ---------- EDIT 모드: 드래그로 순서 변경 ----------
+  let dragSym = null;
+  $app.addEventListener('dragstart', (e) => {
+    const c = e.target.closest && e.target.closest('.cell[draggable="true"]');
+    if (!c) return;
+    dragSym = c.dataset.sym;
+    c.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  $app.addEventListener('dragend', (e) => { const c = e.target.closest && e.target.closest('.cell'); if (c) c.classList.remove('dragging'); });
+  $app.addEventListener('dragover', (e) => { if (dragSym && e.target.closest('.cell')) e.preventDefault(); });
+  $app.addEventListener('drop', (e) => {
+    const c = e.target.closest('.cell');
+    if (!dragSym || !c || c.dataset.sym === dragSym) { dragSym = null; return; }
+    e.preventDefault();
+    const prev = state.favs;
+    const next = prev.filter((x) => x !== dragSym);
+    next.splice(next.indexOf(c.dataset.sym) + (prev.indexOf(dragSym) < prev.indexOf(c.dataset.sym) ? 1 : 0), 0, dragSym);
+    dragSym = null;
+    state.favs = next;
+    render();
+    persistFavs(next, prev);
   });
 
   // 차트 hover

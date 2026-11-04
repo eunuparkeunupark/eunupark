@@ -264,3 +264,99 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .ev .scope.s-industry { background: #e9f3ff; color: #1d4f91; }
 .ev .scope.s-macro { background: #f1ecff; color: #4b2d8f; }
 .ev .src { color: #888; font-size: 12px; }
+
+/* ================= v2: 사건 메타 · 필터 · 요인 · 요약줄 · 스켈레톤 · 장 상태 ================= */
+.mkt { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.mkt.open { color: var(--up); }
+.mkt.open::before { content: "● "; }
+
+.ev .meta { display: block; max-height: 0; opacity: 0; overflow: hidden; font-size: 11.5px; color: #888; transition: max-height .25s ease, opacity .2s ease, margin .2s ease; }
+.ev:hover .meta, .ev:focus-visible .meta, .ev.open .meta, .detail-mode .ev .meta { max-height: 40px; opacity: 1; margin-top: 4px; }
+.ev .new { display: inline-block; vertical-align: 2px; margin-right: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 800; background: #111; color: #fff; letter-spacing: .3px; }
+.ev .imp { position: absolute; right: 14px; bottom: 8px; width: 30px; height: 3px; border-radius: 2px; background: #e6e6e6; overflow: hidden; }
+.ev .imp::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--gray); }
+.ev .imp.b-악::after { background: var(--red); } .ev .imp.b-상::after { background: var(--green); }
+
+.detail-mode .events { max-height: 820px; overflow-y: auto; padding: 4px 6px 8px 2px; }
+.detail-mode .ev { flex: 0 0 auto; max-height: none; }
+.detail-mode .ev:hover, .detail-mode .ev:focus-visible, .detail-mode .ev.open { transform: none; }
+.evctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0; }
+.evctl button { padding: 5px 11px; border-radius: 999px; background: #fff; box-shadow: var(--shadow); font-size: 12.5px; color: #333; }
+.evctl button.on { background: #111; color: #fff; }
+.evctl .sort { margin-left: auto; }
+
+.sumline { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: -6px 0 12px; font-size: 14px; color: #444; }
+.sumline .v { padding: 2px 10px; border-radius: 999px; color: #fff; font-size: 13px; }
+.sumline .v-buy { background: var(--green); } .sumline .v-hold { background: var(--gray); } .sumline .v-sell { background: var(--red); }
+.sumline .hl { font-weight: 600; color: var(--ink); }
+.sumline small { color: #999; font-size: 11.5px; }
+
+.sig-head { display: flex; justify-content: space-between; align-items: center; margin: -4px 2px 12px; font-size: 12px; color: var(--muted); }
+.conf { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; background: #f1f1f1; }
+.conf.c-high { background: #e6f4ea; color: var(--up); } .conf.c-low { background: #fff4cc; color: #7a5b00; }
+.grid-mode .sig-head { margin: -2px 2px 10px; }
+.factors { margin: 16px 0 4px; display: grid; gap: 7px; }
+.fac { display: grid; grid-template-columns: 110px 1fr 46px; align-items: center; gap: 10px; font-size: 13px; }
+.fac small { color: #999; font-size: 11px; }
+.fac .bar { position: relative; height: 8px; border-radius: 4px; background: #f0f0f0; }
+.fac .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #ccc; }
+.fac .bar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.fac .bar i.pos { left: 50%; background: var(--green); } .fac .bar i.neg { right: 50%; background: var(--red); }
+.fac b { text-align: right; font-weight: 600; }
+.held { margin: 8px 2px 0; font-size: 12px; color: #7a5b00; }
+
+.tabs .tzbtn { flex: 0 0 auto; padding: 6px 8px; font-size: .9em; color: #1a73e8; }
+.evm circle { cursor: help; }
+
+.sk { border-radius: 22px; background: linear-gradient(90deg, #ececec 25%, #f6f6f6 37%, #ececec 63%); background-size: 400% 100%; animation: sk 1.4s ease infinite; }
+.sk-ev { flex: 1 1 0; min-height: 52px; }
+.sk-quote { height: 260px; border-radius: 28px; }
+.sk-sig { height: 96px; border-radius: 28px; }
+.detail-mode .sk-quote { height: 470px; }
+@keyframes sk { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+.cell.dragging-ok { cursor: grab; outline: 2px dashed #bbb; outline-offset: 6px; border-radius: 28px; }
+.cell.dragging { opacity: .45; }
+
+/* ---------- 모바일 ---------- */
+@media (max-width: 720px) {
+  body { padding: 8px 12px 80px; }
+  .top { padding-top: 44px; }
+  .lang { top: 6px; transform: none; }
+  .auth { top: 6px; transform: none; }
+  .search { margin-top: 10px; }
+  .search input { font-size: 16px; padding: 13px 20px; }
+  .detail-mode .events { max-height: none; overflow: visible; }
+  .fac { grid-template-columns: 84px 1fr 42px; }
+  .sumline { font-size: 13px; }
+  .grid-mode .tile b { font-size: 18px; } .grid-mode .tile span { font-size: 14px; }
+  .tile b { font-size: 19px; } .tile span { font-size: 16px; }
+  .edit-btn { padding: 7px 14px; font-size: 15px; }
+  .pager { font-size: 17px; }
+}
+
+/* ---------- 다크 모드 (시스템 설정) ---------- */
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111214; --card: #1c1d21; --ink: #ececec; --muted: #a0a4ab; --shadow: 0 6px 22px rgba(0, 0, 0, .45); }
+  .pill, .ev, .search input, .auth button, .lang, .pager, .edit-btn, .loading, .error, .evctl button, dialog, .sugg { background: var(--card); color: var(--ink); }
+  .ev p, .grid-mode .ev p, .detail-mode .ev p, .sumline, .why li, .evctl button { color: #cfd2d6; }
+  .search input::placeholder { color: #ddd; }
+  .why li, .conf { background: #2a2c31; color: #cfd2d6; }
+  .conf.c-high { background: #12301c; color: #7fd69a; } .conf.c-low { background: #3a3000; color: #ffe08a; }
+  .evctl { background: var(--bg); }
+  .stats .r { border-color: #2a2c31; }
+  .tabs button { border-color: #2a2c31; }
+  .chart text { fill: #a0a4ab; }
+  .fac .bar { background: #2a2c31; }
+  .ev .imp { background: #2f3136; }
+  .ev .scope { background: #2a2c31; color: #cfd2d6; }
+  .ev .new, .evctl button.on, .lang button.on, .edit-btn.on, .add button, dialog .close { background: #ececec; color: #111; }
+  .sugg li button:hover, .sugg li button:focus { background: #2a2c31; }
+  .banner { background: #3a3000; border-color: #6b5800; color: #ffe8a3; }
+  .sk { background: linear-gradient(90deg, #1f2024 25%, #2a2b30 37%, #1f2024 63%); background-size: 400% 100%; }
+  .tile.top { box-shadow: 0 0 0 calc(var(--u) * 4px) var(--card), 0 0 0 calc(var(--u) * 7px) #ececec; }
+  .tile .flag { background: #ececec; color: #111; }
+  .logo { color: var(--ink); }
+  .toast { background: #ececec; color: #111; }
+  .chip.up, .up .chip { background: #12301c; } .chip.down, .down .chip { background: #3a1513; }
+}
