@@ -18,6 +18,8 @@
     charts: {}, // `${sym}|${range}` -> chart payload
     geo: {},    // chart hover geometry
     evFilter: 'all',
+    evPage: 0,
+    chartBox: {}, // `${sym}|${mode}` -> {w,h} 차트 칸 실측 크기
     evSort: 'impact',
     tzMode: (() => { try { return localStorage.getItem('wi.tz') === 'kst' ? 'kst' : 'et'; } catch { return 'et'; } })(),
   };
@@ -169,7 +171,8 @@
     if (pts.length < 2) return `<div class="empty">${L10().chartEmpty}</div>`;
     const tz = state.tzMode === 'kst' ? 'Asia/Seoul' : (ch.tz || 'America/New_York');
     const is1d = ch.range === '1D';
-    const W = 560, H = mode === 'grid' ? 250 : 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
+    const box = state.chartBox[`${sym}|${mode}`];
+    const W = 560, H = box && box.w > 0 && box.h > 0 ? Math.max(110, Math.min(460, Math.round((560 * box.h) / box.w))) : (mode === 'grid' ? 250 : 190), L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
     const vals = pts.map((p) => p[1]);
     let lo = Math.min(...vals), hi = Math.max(...vals);
     if (is1d && ch.prevClose != null) { lo = Math.min(lo, ch.prevClose); hi = Math.max(hi, ch.prevClose); }
@@ -298,14 +301,22 @@
   }
 
   function eventsHtml(d, mode) {
-    if (!d.events.length) return `<article class="ev empty">${L10().noEvents}</article>`;
-    if (mode !== 'detail') return d.events.slice(0, 5).map(eventHtml).join('');
+    const pad = (n) => '<div class="ev ph" aria-hidden="true"></div>'.repeat(Math.max(0, 5 - n));
+    if (!d.events.length && mode !== 'detail') return `<article class="ev empty">${L10().noEvents}</article>`;
+    if (mode !== 'detail') { const top = d.events.slice(0, 5); return top.map(eventHtml).join('') + pad(top.length); }
     let evs = state.evFilter === 'all' ? d.events : d.events.filter((e) => (e.scope || 'company') === state.evFilter);
     if (state.evSort === 'recent') evs = [...evs].sort((a, b) => (b.firstSeen || b.time || 0) - (a.firstSeen || a.time || 0));
     const scopes = ['all', 'company', 'competitor', 'industry', 'macro'].filter((k) => k === 'all' || d.events.some((e) => (e.scope || 'company') === k));
     const chips = scopes.map((k) => `<button data-evf="${k}" class="${state.evFilter === k ? 'on' : ''}">${k === 'all' ? L10().all : L10().scopes[k]} ${k === 'all' ? d.events.length : d.events.filter((e) => (e.scope || 'company') === k).length}</button>`).join('');
     const sort = `<button data-evs="${state.evSort === 'impact' ? 'recent' : 'impact'}" class="sort">${state.evSort === 'impact' ? L10().sortImpact : L10().sortRecent} ⇅</button>`;
-    return `<div class="evctl">${chips}${sort}</div>${evs.map(eventHtml).join('') || `<article class="ev empty">${L10().noEvents}</article>`}`;
+    const pages = Math.max(1, Math.ceil(evs.length / 5));
+    state.evPage = Math.min(Math.max(0, state.evPage), pages - 1);
+    const pageEvs = evs.slice(state.evPage * 5, state.evPage * 5 + 5);
+    const list = pageEvs.length ? pageEvs.map(eventHtml).join('') + pad(pageEvs.length) : `<article class="ev empty">${L10().noEvents}</article>`;
+    const pager = pages > 1
+      ? `<div class="evpager"><button data-evp="-1" ${state.evPage === 0 ? 'disabled' : ''} aria-label="prev">←</button><span>${state.evPage + 1} / ${pages}</span><button data-evp="1" ${state.evPage >= pages - 1 ? 'disabled' : ''} aria-label="next">→</button></div>`
+      : '';
+    return `<div class="evctl">${chips}${sort}</div><div class="evlist">${list}</div>${pager}`;
   }
 
   function statsHtml(s) {
@@ -382,11 +393,14 @@
       return `<div class="fac"><span>${esc(L10().factorNames[f.key] || f.key)} <small>${Math.round(f.weight * 100)}%</small></span><div class="bar"><i class="${f.value >= 0 ? 'pos' : 'neg'}" style="width:${w}%"></i></div><b class="${f.value >= 0 ? 'txt up' : 'txt down'}">${f.value >= 0 ? '+' : ''}${f.value.toFixed(2)}</b></div>`;
     }).join('');
     const head = `<div class="sig-head"><span>${L10().shares}</span>${s.confidence ? `<span class="conf c-${s.confidence}">${L10().conf[s.confidence]}</span>` : ''}</div>`;
-    const why = mode === 'detail'
-      ? `${fac ? `<div class="factors">${fac}</div>` : ''}${s.held ? `<p class="held">${L10().held}</p>` : ''}<ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-         <p class="note">${L10().note}${trNote(d)} <button class="link" data-disc style="text-decoration:underline">${L10().how}</button></p>`
-      : '';
-    return `<div class="card signal">${head}<div class="tiles">${tile('sell', L10().sell)}${tile('hold', L10().hold)}${tile('buy', L10().buy)}</div>${why}</div>`;
+    const tiles = `<div class="tiles">${tile('sell', L10().sell)}${tile('hold', L10().hold)}${tile('buy', L10().buy)}</div>`;
+    if (mode !== 'detail') return `<div class="card signal">${head}${tiles}</div>`;
+    return `<div class="card signal wide">
+      <div class="sig-a">${head}${tiles}</div>
+      <div class="sig-b">${fac ? `<div class="factors">${fac}</div>` : ''}${s.held ? `<p class="held">${L10().held}</p>` : ''}</div>
+      <div class="sig-c"><ul class="why">${s.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+        <p class="note">${L10().note}${trNote(d)} <button class="link" data-disc style="text-decoration:underline">${L10().how}</button></p></div>
+    </div>`;
   }
 
   function cellHtml(sym, mode) {
@@ -408,10 +422,12 @@
       const d = st.d;
       const vk = d.signal.verdict;
       sum = `<div class="sumline"><b class="v v-${vk}">${L10()[vk]}</b>${d.signal.confidence ? `<span>${L10().conf[d.signal.confidence]}</span>` : ''}${d.headline ? `<span class="hl">${esc(d.headline)}</span>` : ''}${d.newsUpdatedAt ? `<small>${esc(L10().updated(L10().ago(minsAgo(d.newsUpdatedAt))))}</small>` : ''}</div>`;
-      body = `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
+      body = mode === 'detail'
+        ? `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}</div><div class="sigrow">${signalHtml(d, mode)}</div>`
+        : `<div class="events">${eventsHtml(d, mode)}</div><div class="side">${quoteHtml(sym, d, mode)}${signalHtml(d, mode)}</div>`;
     }
     const drag = state.edit && mode === 'grid' ? ' draggable="true"' : '';
-    return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}${drag ? ' dragging-ok' : ''}" data-sym="${esc(sym)}" data-mode="${mode}"${drag}>${pill}${sum}<div class="body">${body}</div></section>`;
+    return `<section class="cell ${mode === 'grid' ? 'grid-mode' : 'detail-mode'}${drag ? ' dragging-ok' : ''}" data-sym="${esc(sym)}" data-mode="${mode}"${drag}><div class="chead">${pill}${sum}</div><div class="body">${body}</div></section>`;
   }
 
   function skeletonHtml() {
@@ -427,7 +443,41 @@
       el.replaceWith(tmp.firstElementChild);
     });
     updateBanner();
+    scheduleFit();
   }
+
+  // ---------- 한 화면 맞춤: 앱 높이 고정 + 차트를 칸 크기에 맞춰 다시 그림 ----------
+  const canFit = () => window.innerWidth > 1000 && window.innerHeight >= 640;
+  let fitTimer = 0;
+  function scheduleFit() { cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(fitLayout); }
+  function fitLayout() {
+    const fit = canFit();
+    document.body.classList.toggle('fit', fit);
+    if (fit) {
+      const top = $app.getBoundingClientRect().top + window.scrollY;
+      document.documentElement.style.setProperty('--app-h', `${Math.max(400, window.innerHeight - top - 10)}px`);
+    }
+    document.querySelectorAll('.cell .chart[data-chart]').forEach((el) => {
+      const cell = el.closest('.cell');
+      if (!cell || !el.querySelector('svg')) return;
+      const sym = cell.dataset.sym;
+      const mode = cell.dataset.mode;
+      const w = el.clientWidth;
+      const h = fit ? el.clientHeight : 0;
+      const key = `${sym}|${mode}`;
+      const prev = state.chartBox[key];
+      const want = h > 40 ? { w, h } : null;
+      if (!want && !prev) return;
+      if (want && prev && Math.abs(prev.h / prev.w - want.h / want.w) < 0.02) return;
+      if (want) state.chartBox[key] = want; else delete state.chartBox[key];
+      const d = state.data[sym] && state.data[sym].d;
+      if (!d) return;
+      const rng = state.range[sym] || '1D';
+      const ch = rng === '1D' ? d.chart : state.charts[`${sym}|${rng}`];
+      if (ch) el.innerHTML = chartSvg(sym, ch, mode);
+    });
+  }
+  window.addEventListener('resize', () => { clearTimeout(fitLayout.t); fitLayout.t = setTimeout(fitLayout, 120); });
 
   function updateBanner() {
     const demo = Object.values(state.data).find((s) => s && s.d && s.d.source === 'demo');
@@ -593,7 +643,7 @@
 
     let syms = [];
     if (r.view === 'detail') {
-      if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.lastDetail = r.sym; }
+      if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.evPage = 0; state.lastDetail = r.sym; }
       syms = [r.sym];
       $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">${L10().back}</a>${cellHtml(r.sym, 'detail')}</div>`;
     } else if (!state.favs.length) {
@@ -606,7 +656,7 @@
       const pager = pages > 1
         ? `<nav class="pager" aria-label="${L10().pages}"><button data-page="${state.page - 1}" ${state.page === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.page ? 'on' : ''}" data-page="${i + 1}">${i + 1}</button>`).join('')}<button data-page="${state.page + 1}" ${state.page === pages ? 'disabled' : ''}>→</button></nav>`
         : '';
-      $app.innerHTML = `<div class="grid ${syms.length === 1 ? 'one' : ''}">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}`;
+      $app.innerHTML = `<div class="grid ${syms.length === 1 ? 'one' : ''} ${syms.length > 2 ? 'rows2' : 'rows1'}">${syms.map((s) => cellHtml(s, 'grid')).join('')}</div>${pager}`;
       const b = document.createElement('button');
       b.id = 'editBtn';
       b.className = `edit-btn ${state.edit ? 'on' : ''}`;
@@ -614,6 +664,7 @@
       document.body.appendChild(b);
     }
     updateBanner();
+    scheduleFit();
     syms.forEach((s) => load(s));
   }
 
@@ -697,8 +748,9 @@
     if (!t) return;
     const cell = t.closest('.cell');
     if (t.dataset.lang) { setLang(t.dataset.lang); return; }
-    if (t.dataset.evf) { state.evFilter = t.dataset.evf; if (cell) refreshCell(cell.dataset.sym); return; }
-    if (t.dataset.evs) { state.evSort = t.dataset.evs; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.evf) { state.evFilter = t.dataset.evf; state.evPage = 0; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.evs) { state.evSort = t.dataset.evs; state.evPage = 0; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.evp) { state.evPage += Number(t.dataset.evp); if (cell) refreshCell(cell.dataset.sym); return; }
     if (t.dataset.tz !== undefined) {
       state.tzMode = state.tzMode === 'kst' ? 'et' : 'kst';
       try { localStorage.setItem('wi.tz', state.tzMode); } catch { /* ignore */ }
