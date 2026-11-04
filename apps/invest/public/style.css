@@ -360,3 +360,13 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
   .toast { background: #ececec; color: #111; }
   .chip.up, .up .chip { background: #12301c; } .chip.down, .down .chip { background: #3a1513; }
 }
+
+/* 메인 카드: 이름/티커 줄 제거, 가격 + 큰 차트 + 기간 선택 */
+.grid-mode .tabs { display: flex; margin: 10px 0 2px; font-size: 12px; }
+.grid-mode .tabs button { padding: 5px 0; }
+.grid-mode .quote { display: flex; flex-direction: column; padding-top: 18px; }
+.grid-mode .q-price { gap: 8px; }
+.grid-mode .q-price .p { font-size: 36px; }
+.grid-mode .chart { flex: 1; display: flex; align-items: flex-end; }
+.grid-mode .chart svg { width: 100%; }
+.grid-mode .chart text { font-size: 11px; }

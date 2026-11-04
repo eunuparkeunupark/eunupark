@@ -164,12 +164,12 @@
     return { ticks: out, step };
   }
 
-  function chartSvg(sym, ch) {
+  function chartSvg(sym, ch, mode) {
     const pts = (ch && ch.points) || [];
     if (pts.length < 2) return `<div class="empty">${L10().chartEmpty}</div>`;
     const tz = state.tzMode === 'kst' ? 'Asia/Seoul' : (ch.tz || 'America/New_York');
     const is1d = ch.range === '1D';
-    const W = 560, H = 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
+    const W = 560, H = mode === 'grid' ? 250 : 190, L = 34, R = is1d && ch.prevClose != null ? 54 : 8, T = 8, B = 22;
     const vals = pts.map((p) => p[1]);
     let lo = Math.min(...vals), hi = Math.max(...vals);
     if (is1d && ch.prevClose != null) { lo = Math.min(lo, ch.prevClose); hi = Math.max(hi, ch.prevClose); }
@@ -287,7 +287,6 @@
     const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
     const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
     const scope = e.scope && e.scope !== 'company' ? `<span class="scope s-${esc(e.scope)}">${esc(L10().scopes[e.scope] || e.scope)}</span>` : '';
-    const isNew = e.firstSeen && Date.now() - e.firstSeen < 24 * 3600e3 ? `<span class="new">${L10().isNew}</span>` : '';
     const srcs = e.sources && e.sources.length ? e.sources : e.source ? [e.source] : [];
     const meta = [
       e.firstSeen || e.time ? L10().ago(minsAgo(e.firstSeen || e.time)) : null,
@@ -295,7 +294,7 @@
       srcs.length ? `${srcs[0]}${srcs.length > 1 ? ` ${L10().more}${srcs.length - 1}` : ''}` : null,
     ].filter(Boolean).join(' · ');
     const imp = Math.round(Math.min(1, Math.abs(e.score || 0)) * 100);
-    return `<article class="ev" tabindex="0"><h3${orig}>${isNew}${scope}${title}</h3><p>${esc(e.desc)}</p><small class="meta">${esc(meta)}</small><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span><i class="imp b-${e.label}" style="--w:${imp}%" title="${imp}%"></i></article>`;
+    return `<article class="ev" tabindex="0"><h3${orig}>${scope}${title}</h3><p>${esc(e.desc)}</p><small class="meta">${esc(meta)}</small><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span><i class="imp b-${e.label}" style="--w:${imp}%" title="${imp}%"></i></article>`;
   }
 
   function eventsHtml(d, mode) {
@@ -334,21 +333,35 @@
     const dir = d.change >= 0 ? 'up' : 'down';
     const ah = d.afterHours;
     const hue = hueOf(sym);
-    const tabs = RANGE_KEYS.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('') + `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`;
-    return `<div class="card quote ${dir}">
-      <div class="q-head">
+    const keys = mode === 'grid' ? ['1D', '5D', '1M', '6M', '1Y', '5Y'] : RANGE_KEYS;
+    const tabs = keys.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('')
+      + (mode === 'grid' ? '' : `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`);
+    // 1D 가 아니면 선택 기간 등락 표시
+    let chg = d.change;
+    let pct = d.changePct;
+    let lbl = L10().today;
+    if (rng !== '1D' && ch && ch.points && ch.points.length > 1) {
+      const first = ch.points[0][1];
+      chg = d.price - first;
+      pct = (chg / first) * 100;
+      lbl = rng;
+    }
+    const cdir = chg >= 0 ? 'up' : 'down';
+    const head = mode === 'grid' ? '' : `<div class="q-head">
         <div class="avatar" style="background:hsl(${hue} 55% 45%)">${esc(sym.slice(0, 1))}</div>
         <div><div class="q-name">${esc(d.name)}</div><div class="q-sub">${esc(d.exchange ? `${d.exchange}: ` : '')}${esc(sym)}</div></div>
-      </div>
+      </div>`;
+    return `<div class="card quote ${cdir}">
+      ${head}
       <div class="q-price">
         <span class="p">${num(d.price)}</span><span class="cur">${esc(d.currency)}</span>
-        <span class="chip">${d.change >= 0 ? '↑' : '↓'} ${num(Math.abs(d.changePct))}%</span>
-        <span class="q-abs txt ${dir}">${signed(d.change)} ${L10().today}</span>
+        <span class="chip">${chg >= 0 ? '↑' : '↓'} ${num(Math.abs(pct))}%</span>
+        <span class="q-abs txt ${cdir}">${signed(chg)} ${esc(lbl)}</span>
       </div>
       <div class="q-meta">${esc(metaLine(d))} • <button class="link" data-disc>${L10().disclaimer}</button></div>
       ${ah ? `<div class="q-meta">${L10().ah} ${num(ah.price)} <span class="txt ${ah.change >= 0 ? 'up' : 'down'}">${signed(ah.change)} (${num(Math.abs(ah.pct))}%)</span></div>` : ''}
       <div class="tabs">${tabs}</div>
-      <div class="chart" data-chart>${ch ? chartSvg(sym, ch) : `<div class="empty">${L10().loading}</div>`}</div>
+      <div class="chart" data-chart>${ch ? chartSvg(sym, ch, mode) : `<div class="empty">${L10().loading}</div>`}</div>
       ${statsHtml(d.stats)}
     </div>`;
   }
