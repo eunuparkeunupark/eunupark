@@ -12,6 +12,9 @@ module.exports = async (req, res) => {
     provider: process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.OPENAI_API_KEY ? 'openai' : null,
     model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_MODEL || 'gpt-4o-mini',
     demo: process.env.WHYINVEST_DEMO === '1',
+    // 이름만 표시(값 노출 없음): 키 이름 오타 확인용
+    aiEnvNames: Object.keys(process.env).filter((k) => /OPENAI|ANTHROPIC|CLAUDE|GPT|(^|_)AI(_|$)/i.test(k)).sort(),
+    vercelEnv: process.env.VERCEL_ENV || null,
   };
   if (q.test === '1') {
     if (!last || Date.now() - last.t > 60000) {
