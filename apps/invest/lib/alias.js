@@ -29,4 +29,6 @@ function searchAlias(q) {
   ).map((a) => ({ symbol: a.symbol, name: a.name, exchange: '' }));
 }
 
-module.exports = { searchAlias };
+const koNameOf = (symbol) => { const a = ALIASES.find((x) => x.symbol === symbol); return a ? a.ko[0] : null; };
+
+module.exports = { searchAlias, koNameOf };

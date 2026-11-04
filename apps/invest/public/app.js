@@ -46,7 +46,7 @@
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
       aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).',
       aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}. 진단: /api/health?test=1`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
-      fav: '즐겨찾기', del: '삭제',
+      fav: '즐겨찾기', del: '삭제', scopes: { competitor: '경쟁사', industry: '업계', macro: '거시' },
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
       tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
@@ -70,7 +70,7 @@
       trOk: '', trFail: '',
       aiOk: 'News summarized per event by AI (hover a title for the original).',
       aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}. Diagnose: /api/health?test=1`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
-      fav: 'Favorite', del: 'Remove',
+      fav: 'Favorite', del: 'Remove', scopes: { competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
       tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
@@ -249,7 +249,9 @@
   function eventHtml(e) {
     const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
     const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
-    return `<article class="ev" tabindex="0"><h3${orig}>${title}</h3><p>${esc(e.desc)}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
+    const scope = e.scope && e.scope !== 'company' ? `<span class="scope s-${esc(e.scope)}">${esc(L10().scopes[e.scope] || e.scope)}</span>` : '';
+    const src = e.source ? `<small class="src"> · ${esc(e.source)}</small>` : '';
+    return `<article class="ev" tabindex="0"><h3${orig}>${scope}${title}</h3><p>${esc(e.desc)}${src}</p><span class="badge b-${e.label}" title="${esc(L10().badgeWord[e.label])} · ${L10().score} ${e.score}">${L10().badge[e.label]}</span></article>`;
   }
 
   function statsHtml(s) {

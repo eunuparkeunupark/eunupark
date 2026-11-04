@@ -56,7 +56,7 @@ function assemble(raw, lang = 'ko') {
     afterHours: raw.afterHours,
     stats: raw.stats,
     chart: raw.chart,
-    events: top.map((e) => ({ title: e.title, desc: e.desc || '', label: e.label, score: e.score, url: e.url || null, time: e.time || null, ...(e.origTitle ? { origTitle: e.origTitle } : {}) })),
+    events: top.map((e) => ({ title: e.title, desc: e.desc || '', label: e.label, score: e.score, url: e.url || null, time: e.time || null, ...(e.origTitle ? { origTitle: e.origTitle } : {}), scope: e.scope || 'company', source: e.source || null })),
     eventCount: scored.length,
     signal,
     lang,

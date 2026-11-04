@@ -259,3 +259,8 @@ body { word-break: keep-all; overflow-wrap: anywhere; }
 .events { justify-content: flex-start; }
 .ev, .grid-mode .ev, .detail-mode .ev { max-height: 120px; }
 .ev:hover, .ev:focus-visible, .ev.open { max-height: 340px; }
+.ev .scope { display: inline-block; vertical-align: 2px; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eef1f5; color: #3c4a5c; }
+.ev .scope.s-competitor { background: #fff1e6; color: #8a4b0f; }
+.ev .scope.s-industry { background: #e9f3ff; color: #1d4f91; }
+.ev .scope.s-macro { background: #f1ecff; color: #4b2d8f; }
+.ev .src { color: #888; font-size: 12px; }

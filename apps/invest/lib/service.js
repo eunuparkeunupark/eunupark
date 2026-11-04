@@ -6,6 +6,7 @@ const { assemble } = require('./stock');
 const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
 const { digest } = require('./digest');
+const { collectNews } = require('./news');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -50,16 +51,15 @@ function chartPayload(c, key) {
   };
 }
 
-async function liveRaw(sym) {
+async function liveRaw(sym, lang) {
   const c1p = yahoo.getChart(sym, '1D');
-  const [c1, c6, yNews, gNews, ex] = await Promise.all([
+  const [c1, c6, col, ex] = await Promise.all([
     c1p,
     yahoo.getChart(sym, '6M').catch(() => null),
-    yahoo.getNews(sym).catch(() => []),
-    c1p.then((c) => yahoo.getGoogleNews(sym, c.meta.longName || c.meta.shortName || sym)).catch(() => []),
+    c1p.then((c) => collectNews(sym, c.meta.longName || c.meta.shortName || sym, lang)).catch(() => ({ items: [], sources: {} })),
     yahoo.getQuoteExtras(sym),
   ]);
-  const news = yahoo.mergeNews(yNews, gNews);
+  const news = col.items;
   const m = c1.meta;
   const chart = chartPayload(c1, '1D');
   const pts = chart.points;
@@ -108,6 +108,7 @@ async function liveRaw(sym) {
     closes: c6 ? c6.points.map((q) => q[1]) : null,
     news,
     source: 'yahoo',
+    newsSources: col.sources,
   };
 }
 
@@ -138,20 +139,25 @@ async function translateEvents(v) {
 async function getStock(sym, lang) {
   if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
   try {
-    const raw = await liveRaw(sym);
+    const raw = await liveRaw(sym, lang);
     demoSyms.delete(sym);
     // 1순위: AI 요약 (Claude 또는 OpenAI)(사건 제목 + 한 줄 요약 + 호재/악재 점수, 언어별)
-    const recent = [...raw.news].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 20);
+    // 회사 뉴스 최대 25 + 간접(경쟁사·업계·거시) 최대 15 → AI 가 영향 있는 것만 고름
+    const byTime = (a, b) => (b.time || 0) - (a.time || 0);
+    const direct = raw.news.filter((n) => (n.scope || 'company') === 'company').sort(byTime).slice(0, 25);
+    const indirect = raw.news.filter((n) => n.scope && n.scope !== 'company').sort(byTime).slice(0, 15);
+    const recent = [...direct, ...indirect];
     const dg = await digest(recent, { symbol: sym, name: raw.name, lang });
     if (dg && dg.ok) {
       const relevant = dg.items.filter((x) => x.relevant);
       raw.news = relevant.length ? relevant : dg.items;
       const v = assemble(raw, lang);
       v.digest = { ok: true, provider: dg.provider };
+      v.newsSources = raw.newsSources;
       return v;
     }
     // 2순위: 키워드 분류 + (한국어면) 번역, 요약은 첫 문장만
-    raw.news = raw.news.map((n) => ({ ...n, desc: shortDesc(n.desc) }));
+    raw.news = raw.news.filter((n) => (n.scope || 'company') === 'company').map((n) => ({ ...n, desc: shortDesc(n.desc) }));
     let v = assemble(raw, lang);
     if (lang === 'ko') v = await translateEvents(v);
     v.digest = { ok: false, error: dg ? dg.error : 'AI API key not set' };

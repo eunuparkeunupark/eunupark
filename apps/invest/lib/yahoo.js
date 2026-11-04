@@ -134,6 +134,40 @@ async function searchSymbols(q) {
     .map((x) => ({ symbol: x.symbol, name: x.longname || x.shortname || x.symbol, exchange: prettyExchange(x.exchDisp, x.exchange) }));
 }
 
+/** 업종 정보 (Yahoo 검색 결과의 sector/industry). 실패 시 {} */
+async function getProfile(symbol) {
+  try {
+    const j = await getJson(`https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(symbol)}&quotesCount=5&newsCount=0&lang=en-US`);
+    const q = ((j && j.quotes) || []).find((x) => x.symbol === symbol) || {};
+    return { sector: q.sector || q.sectorDisp || null, industry: q.industry || q.industryDisp || null };
+  } catch {
+    return {};
+  }
+}
+
+/** 임의 RSS/Atom 가져오기 → [{title,desc,url,time,source}] */
+async function getRss(url, sourceName) {
+  const res = await http(url);
+  if (!res.ok) throw new Error(`${sourceName} HTTP ${res.status}`);
+  const xml = await res.text();
+  const items = [];
+  for (const m of xml.matchAll(/<(item|entry)>([\s\S]*?)<\/\1>/g)) {
+    const body = m[2];
+    const tag = (t) => {
+      const mm = body.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`));
+      return mm ? decode(mm[1]) : '';
+    };
+    let title = tag('title');
+    if (!title) continue;
+    const src = tag('source') || sourceName;
+    if (src && title.endsWith(` - ${src}`)) title = title.slice(0, -(src.length + 3));
+    const linkHref = (body.match(/<link[^>]*href="([^"]+)"/) || [])[1];
+    const t = Date.parse(tag('pubDate') || tag('published') || tag('updated'));
+    items.push({ title, desc: tag('description') || tag('summary'), url: tag('link') || linkHref || null, time: isNaN(t) ? null : t, source: src });
+  }
+  return items;
+}
+
 /** Google 뉴스 RSS (키 불필요). 실패 시 throw */
 async function getGoogleNews(symbol, name) {
   const short = String(name || '').replace(/,?\s+(Inc\.?|Corp\.?|Corporation|Co\.?|Ltd\.?|plc|Holdings?|Platforms|Company)\b.*$/i, '').trim() || symbol;
@@ -169,7 +203,7 @@ function mergeNews(...lists) {
     seen.add(k);
     out.push(n);
   }
-  return out.sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 30);
+  return out.sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 80);
 }
 
-module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, getGoogleNews, mergeNews, searchSymbols, prettyExchange };
+module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, getGoogleNews, mergeNews, getProfile, getRss, searchSymbols, prettyExchange };
