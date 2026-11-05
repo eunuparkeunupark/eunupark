@@ -19,9 +19,8 @@ module.exports = async (req, res) => {
       DART_API_KEY: !!process.env.DART_API_KEY,
     },
     provider: process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.OPENAI_API_KEY ? 'openai' : null,
-    model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_MODEL || 'gpt-5.4-mini',
-    newsModel: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-opus-5-5' : process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini',
-    deepModel: process.env.ANTHROPIC_API_KEY ? 'claude-opus-5-5' : process.env.OPENAI_DEEP_MODEL || 'gpt-6.1-sol',
+    model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-haiku-5-5' : process.env.OPENAI_MODEL || 'gpt-5.4-mini',
+    newsModel: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-haiku-5-5' : process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini',
     store: store.storeInfo(),
     firebaseValue: (() => { const v = process.env.FIREBASE_SERVICE_ACCOUNT; if (!v) return null; const t = v.trim(); return { length: v.length, first: t[0] === '{' ? 'brace' : /^["']/.test(t) ? 'quote' : 'other' }; })(),
     demo: process.env.WHYINVEST_DEMO === '1',
@@ -34,6 +33,7 @@ module.exports = async (req, res) => {
   } catch (e) {
     out.cron = { error: e.message };
   }
+  try { out.aiUsage = await store.getDoc('meta', 'aiusage'); } catch { out.aiUsage = null; }
   try {
     const [us, kr] = await Promise.all([store.getDoc('issues', 'US'), store.getDoc('issues', 'KR')]);
     const sum = (d) => (d ? { t: d.t || null, day: d.day || null, count: (d.list || []).length, builds: d.builds || 0, ms: d.ms || null, reduced: !!d.reduced, error: d.error || null, errorAt: d.errorAt || null } : null);
@@ -42,8 +42,7 @@ module.exports = async (req, res) => {
   if (q.symbol) {
     try {
       const doc = await store.getDoc('events', String(q.symbol).toUpperCase());
-      const dp = await store.getDoc('deep', String(q.symbol).toUpperCase());
-      out.symbol = doc ? { updatedAt: doc.updatedAt, events: (doc.events || []).length, sources: doc.sources, digest: doc.digest, deep: dp ? { t: dp.t || null, day: dp.day, count: dp.count, model: dp.model, verdict: dp.verdict, lastError: dp.lastError || null } : null } : null;
+      out.symbol = doc ? { updatedAt: doc.updatedAt, events: (doc.events || []).length, sources: doc.sources, digest: doc.digest } : null;
     } catch (e) {
       out.symbol = { error: e.message };
     }

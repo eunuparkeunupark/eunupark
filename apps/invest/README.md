@@ -103,13 +103,13 @@ firestore.rules  Firestore 보안 규칙
 - 화면: 원화는 소수점 없이 표시, `KOSPI: 삼성전자 005930`, 1D 차트 09:00–15:30, 헤더에 미국장·국장 상태(휴장일 미반영).
 - 진단: `/api/health?test=1` 의 `test.krx.count`(목록 건수), `test.dart`(공시 시험).
 
-## 속도 · 모델 분리 (v3)
-- `/api/quote`: 시세·차트만(뉴스 대기 없음) → 화면에 가격 먼저. `/api/stock`: 뉴스·판정.
-- 뉴스 저장본이 있으면 오래됐어도 즉시 반환(`stale`) + 백그라운드 갱신(`@vercel/functions` `waitUntil`). 처음 보는 종목은 회사 뉴스 원문 헤드라인 먼저(`pending`) → AI 정리 후 교체(화면이 8·12·20초 뒤 자동 재요청).
-- 브라우저 `localStorage` 에 마지막 결과 저장 → 재방문 시 즉시 표시.
-- 모델: 뉴스 정리 `OPENAI_NEWS_MODEL`(기본 `gpt-5.4-mini`, reasoning_effort low) / AI 심층 판단 `OPENAI_DEEP_MODEL`(기본 `gpt-6.1-sol`, `OPENAI_DEEP_EFFORT` 기본 medium). Claude 키가 있으면 심층은 `claude-opus-5-5`.
-- AI 심층 판단: 종목당 하루 1회 + 큰 사건(|영향|≥0.6) 시 재분석(6시간 간격, 하루 최대 2회, 실패 후 1시간 대기), `deep/{SYMBOL}` 저장, 판정의 25%.
-- 진단: `/api/health?symbol=TSLA` 의 `symbol.deep`(마지막 분석 시각·횟수·오류).
+## AI 사용 구조 (Claude Haiku 5.5 전부)
+- **종목 분석·뉴스**: 그날(KST) 처음 검색한 사람이 갱신(수십 초) → Firestore 저장 → 그날 다음 사람들은 저장본만 사용(AI 호출 0). 다음 날 처음 검색하면 다시 갱신. 저장본이 어제 것이면 어제 결과를 먼저 보여주고 뒤에서 갱신.
+- **중요 사건(?)**: 매일 06:00 KST(미국)·06:10 KST(한국) Vercel Cron 이 생성 → 하루 유지.
+- 심층 판단·매시간 갱신·종목 cron 은 없음. 그 외 AI 호출 없음(경쟁사 목록 = 종목당 7일 1회, 뉴스 정리 안에 포함되는 보조 호출).
+- 모델: `WHYINVEST_MODEL`(기본 `claude-haiku-5-5`, `ANTHROPIC_API_KEY` 사용). Claude 키가 없으면 OpenAI(`OPENAI_NEWS_MODEL`).
+- 안전장치: 하루 AI 호출 상한 `AI_DAILY_CALL_CAP`(기본 300, 초과 시 그날 AI 중단·저장본 계속 표시). `/api/health` 의 `aiUsage` 에 오늘 호출 수(작업별).
+- 가격 화면: 시세·차트는 `/api/quote` 로 먼저, 뉴스·판정은 `/api/stock` 로(브라우저 localStorage 즉시 표시).
 
 ## ? 화면: 중요 사건 → 영향 업종·기업
 - 왼쪽 위 `♥ | ?` 로 즐겨찾기 ↔ 중요 사건 전환, `US | KR | MIX` 로 시장 필터(사건·즐겨찾기 둘 다, localStorage 저장).

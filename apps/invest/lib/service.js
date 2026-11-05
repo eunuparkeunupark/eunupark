@@ -7,10 +7,8 @@ const { searchAlias } = require('./alias');
 const { translateBatch } = require('./translate');
 const newsdb = require('./newsdb');
 const krx = require('./krx');
-const deep = require('./deep');
 const issues = require('./issues');
 const { bg } = require('./bg');
-const { trendFactor } = require('./analyze');
 
 const FORCE_DEMO = process.env.WHYINVEST_DEMO === '1';
 const TTL = 45_000;
@@ -190,24 +188,6 @@ async function getQuote(sym, lang) {
   return v;
 }
 
-/** 심층 분석 입력 요약 */
-function deepCtx(raw, v) {
-  const tf = trendFactor(raw.closes, raw.price, raw.stats.hi52);
-  return {
-    name: raw.name,
-    events: v.events.map((e) => ({ ...e, enTitle: e.enTitle, enDesc: e.enDesc })),
-    price: {
-      price: raw.price, currency: raw.currency, changePctToday: v.changePct,
-      ret1m: tf ? +tf.ret1m.toFixed(4) : null, ret3m: tf ? +tf.ret3m.toFixed(4) : null,
-      above200d: tf ? tf.aboveMa200 : null, nearHigh52: tf ? tf.nearHigh : null, dailyVol: tf ? +tf.vol.toFixed(4) : null,
-      hi52: raw.stats.hi52, lo52: raw.stats.lo52,
-    },
-    analyst: raw.analyst || null,
-    pe: { trailing: raw.stats.pe, forward: raw.forwardPE ?? null },
-    factors: (v.signal.factors || []).filter((f) => f.key !== 'ai'),
-  };
-}
-
 async function getStock(sym, lang) {
   if (FORCE_DEMO) return assemble(demo.rawDemo(sym, 'WHYINVEST_DEMO=1', lang), lang);
   let raw;
@@ -221,11 +201,9 @@ async function getStock(sym, lang) {
     return assemble(demo.rawDemo(sym, note, lang), lang);
   }
   const doc = raw.doc || { events: [] };
-  const dp = await deep.getDeep(sym);
-  const dv = dp && dp.t ? dp : null;
   if (lang === 'ko' && raw.nameKo) raw.name = raw.nameKo;
   raw.news = eventsToNews(doc, lang);
-  let v = assemble(raw, lang, { prev: doc.lastVerdict || null, deep: dv });
+  let v = assemble(raw, lang, { prev: doc.lastVerdict || null });
   // AI 없이 저장된 사건(영어 원문)은 한국어일 때 번역
   if (lang === 'ko' && v.events.some((e) => raw.news.find((n) => n.id === e.id && n.needsTr))) {
     const need = v.events.filter((e) => raw.news.find((n) => n.id === e.id && n.needsTr));
@@ -235,20 +213,12 @@ async function getStock(sym, lang) {
     v.translate = tv.translate;
   }
   v.digest = doc.digest || (doc.error ? { ok: false, error: doc.error } : null);
-  v.headline = (dv && dv[lang] && dv[lang].headline) || (doc.headline && doc.headline[lang]) || '';
+  v.headline = (doc.headline && doc.headline[lang]) || '';
   v.newsUpdatedAt = doc.updatedAt || null;
   v.newsSources = doc.sources || {};
   v.stale = !!doc.stale;
   v.pending = !!doc.pending;
-  v.deep = dv ? { t: dv.t, verdict: dv.verdict, stance: dv.stance, confidence: dv.confidence, model: dv.model, ...(dv[lang] || dv.en || {}) } : null;
   if (doc.updatedAt && (!doc.lastVerdict || doc.lastVerdict.verdict !== v.signal.verdict)) bg(newsdb.saveVerdict(sym, v.signal.verdict));
-  // 심층 분석: AI 정리된 사건이 있을 때만, 백그라운드
-  if (doc.digest && doc.digest.ok && !v.pending) {
-    const enMap = new Map((doc.events || []).map((e) => [e.id, e.en || {}]));
-    const ctx = deepCtx(raw, v);
-    ctx.events = ctx.events.map((e) => ({ ...e, enTitle: (enMap.get(e.id) || {}).title, enDesc: (enMap.get(e.id) || {}).desc }));
-    bg(deep.maybeRun(sym, ctx).then((d) => { if (d) invalidate(sym); }));
-  }
   return v;
 }
 

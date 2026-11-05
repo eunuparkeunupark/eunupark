@@ -7,7 +7,9 @@ const { digestIncremental, hasKey } = require('./digest');
 const { classify } = require('./analyze');
 const { bg } = require('./bg');
 
-const FRESH_MS = 60 * 60 * 1000;      // 1시간 지나면 갱신
+const LOCK_MS = 3 * 60e3;               // 다른 서버가 갱신 중이면 3분 대기
+const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const isFresh = (doc) => !!doc && doc.day === kstDay(); // 하루 1회(KST) 갱신
 const KEEP_MS = 14 * 86400 * 1000;    // 14일 지난 사건·기록 정리
 const MAX_EVENTS = 60;
 const inflight = new Map();
@@ -36,6 +38,7 @@ function keywordEvent(n, now) {
 
 async function refresh(symbol, name, pre = null) {
   const doc = (await store.getDoc('events', symbol)) || emptyDoc();
+  try { await store.mergeDoc('events', symbol, { lock: Date.now() }); } catch { /* 무시 */ }
   const col = pre || await collectNews(symbol, name);
   const now = Date.now();
   const fresh = col.items.filter((n) => !doc.seen[hashOf(n.title)]);
@@ -96,19 +99,30 @@ async function refresh(symbol, name, pre = null) {
 
   prune(doc);
   doc.updatedAt = now;
+  doc.day = kstDay();
+  doc.lock = null;
+  doc.errorAt = null;
   doc.sources = col.sources;
   doc.profile = col.profile || null;
   await store.setDoc('events', symbol, doc);
   return doc;
 }
 
-/** 저장본 반환. 1시간 지났거나 없으면 갱신(실패 시 이전 저장본) — cron·강제 갱신용 */
+/** 갱신 실행: 실패하면 오류 시각을 기록하고 잠금 해제(15분 뒤 재시도) */
+function runRefresh(symbol, name, pre) {
+  return refresh(symbol, name, pre).catch(async (e) => {
+    try { await store.mergeDoc('events', symbol, { errorAt: Date.now(), lock: null, error: e.message }); } catch { /* 무시 */ }
+    throw e;
+  });
+}
+
+/** 저장본 반환. 오늘(KST) 갱신된 게 없으면 갱신(실패 시 이전 저장본) — cron·강제 갱신용 */
 async function getEvents(symbol, name, { force = false } = {}) {
   let doc = null;
   try { doc = await store.getDoc('events', symbol); } catch { doc = null; }
-  if (doc && !force && Date.now() - (doc.updatedAt || 0) < FRESH_MS) return doc;
+  if (doc && !force && isFresh(doc)) return doc;
   if (!inflight.has(symbol)) {
-    inflight.set(symbol, refresh(symbol, name).finally(() => inflight.delete(symbol)));
+    inflight.set(symbol, runRefresh(symbol, name, null).finally(() => inflight.delete(symbol)));
   }
   try {
     return await inflight.get(symbol);
@@ -127,13 +141,14 @@ async function getEventsFast(symbol, name) {
   let doc = null;
   try { doc = await store.getDoc('events', symbol); } catch { doc = null; }
   const startBg = (pre) => {
-    if (!inflight.has(symbol)) inflight.set(symbol, refresh(symbol, name, pre).finally(() => inflight.delete(symbol)));
+    if (!inflight.has(symbol)) inflight.set(symbol, runRefresh(symbol, name, pre).finally(() => inflight.delete(symbol)));
     bg(inflight.get(symbol));
   };
   if (doc && (doc.events || []).length) {
-    const stale = Date.now() - (doc.updatedAt || 0) >= FRESH_MS;
-    if (stale) startBg(null);
-    return { ...doc, stale, pending: inflight.has(symbol) && !doc.digest };
+    const stale = !isFresh(doc);
+    const locked = doc.lock && Date.now() - doc.lock < LOCK_MS;
+    if (stale && !locked && !(doc.errorAt && Date.now() - doc.errorAt < 15 * 60e3)) startBg(null);
+    return { ...doc, stale, pending: stale && (inflight.has(symbol) || !!locked) && !doc.digest };
   }
   if (inflight.has(symbol)) { bg(inflight.get(symbol)); }
   const col = await collectNews(symbol, name, { quick: true });
@@ -148,4 +163,4 @@ async function saveVerdict(symbol, verdict) {
   try { await store.mergeDoc('events', symbol, { lastVerdict: { verdict, t: Date.now() } }); } catch { /* 무시 */ }
 }
 
-module.exports = { getEvents, getEventsFast, saveVerdict, FRESH_MS, hashOf };
+module.exports = { getEvents, getEventsFast, saveVerdict, isFresh, hashOf };

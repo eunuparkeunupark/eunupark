@@ -3,7 +3,7 @@
 // 제공자: ANTHROPIC_API_KEY → Claude, 없으면 OPENAI_API_KEY → OpenAI. 둘 다 없으면 null(키워드 분류 + 번역으로 대체).
 const Anthropic = require('@anthropic-ai/sdk');
 
-const MODEL = process.env.WHYINVEST_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.WHYINVEST_MODEL || 'claude-haiku-5-5'; // 모든 AI 작업이 이 모델을 씀
 const OPENAI_MODEL = process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini';
 const store = require('./store');
 const hasKey = () => !!(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY);
@@ -15,15 +15,17 @@ const getClient = () => (client ||= new Anthropic.default({ timeout: 40000, maxR
 // ---------- 공통 호출 (JSON 스키마 강제) ----------
 async function viaClaude(system, userMsg, schema, maxTokens, opt = {}) {
   try {
-    const res = await getClient().beta.messages.create({
-      model: opt.claudeModel || MODEL,
+    const model = opt.claudeModel || MODEL;
+    const params = {
+      model,
       max_tokens: maxTokens,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
       output_config: { effort: opt.effort || 'low', format: { type: 'json_schema', schema } },
       system,
       messages: [{ role: 'user', content: userMsg }],
-    });
+    };
+    // 서버측 fallback 옵션은 Haiku 에서 지원되지 않으므로 Opus/Sonnet 에서만 붙임
+    if (!/haiku/i.test(model)) { params.betas = ['server-side-fallback-2026-07-01']; params.fallbacks = 'default'; }
+    const res = await getClient().beta.messages.create(params);
     if (res.stop_reason === 'refusal') throw new Error('refusal');
     if (res.stop_reason === 'max_tokens') throw new Error('max_tokens');
     return JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
@@ -69,8 +71,27 @@ async function viaOpenAI(system, userMsg, schema, maxTokens, name, opt = {}) {
   return JSON.parse(choice.message.content);
 }
 
-const callJson = (system, userMsg, schema, maxTokens, name, opt = {}) =>
-  process.env.ANTHROPIC_API_KEY ? viaClaude(system, userMsg, schema, maxTokens, opt) : viaOpenAI(system, userMsg, schema, maxTokens, name, opt);
+const DAILY_CAP = Number(process.env.AI_DAILY_CALL_CAP) || 300; // 하루 AI 호출 상한(안전장치)
+const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+let localCount = { day: '', n: 0 };
+
+/** 오늘 호출 수 +1 (Firestore, 없으면 메모리). 상한 넘으면 throw */
+async function countCall(name) {
+  const day = kstDay();
+  let d = null;
+  try { d = await store.getDoc('meta', 'aiusage'); } catch { /* 저장소 없음 */ }
+  if (!d || d.day !== day) d = { day, n: 0, by: {} };
+  if (d.n >= DAILY_CAP) throw new Error(`daily AI call cap reached (${DAILY_CAP})`);
+  d.n += 1;
+  d.by[name] = (d.by[name] || 0) + 1;
+  try { await store.setDoc('meta', 'aiusage', d); } catch { /* 무시 */ }
+  localCount = { day, n: d.n };
+}
+
+const callJson = async (system, userMsg, schema, maxTokens, name, opt = {}) => {
+  await countCall(name);
+  return process.env.ANTHROPIC_API_KEY ? viaClaude(system, userMsg, schema, maxTokens, opt) : viaOpenAI(system, userMsg, schema, maxTokens, name, opt);
+};
 
 // ---------- 1) 관련 기업/주제 (뉴스 검색어용, 24시간 캐시) ----------
 const RELATED_SCHEMA = {

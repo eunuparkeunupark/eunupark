@@ -7,7 +7,7 @@ const { classify, labelOf, buildSignal } = require('./analyze');
  *        closes (일봉 종가 배열, 최근 6개월),news[{title,desc,url,time,score?}],
  *        marketState,lastTs,source,note }
  */
-function assemble(raw, lang = 'ko', { prev = null, deep = null } = {}) {
+function assemble(raw, lang = 'ko', { prev = null } = {}) {
   const scored = raw.news.map((n) => {
     if (typeof n.score === 'number') return { ...n, label: labelOf(n.score) };
     const c = classify(`${n.title} ${n.desc || ''}`);
@@ -33,7 +33,6 @@ function assemble(raw, lang = 'ko', { prev = null, deep = null } = {}) {
     pe: { trailing: raw.stats.pe, forward: raw.forwardPE ?? null },
     lang,
     prev,
-    deep,
   });
 
   return {
