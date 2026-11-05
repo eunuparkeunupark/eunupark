@@ -118,3 +118,9 @@ firestore.rules  Firestore 보안 규칙
 - 숫자: 사건 이후 거래일 종가가 있으면 **실제 등락률 범위**, 없으면 AI 추정 범위에 `예상` 표시. 기업 버튼 색 진하기 = |실제 등락률|(예상이면 |영향|).
 - 카드 클릭 → 자세히(설명·근거 기사·업종별 기업 최대 6개+등락률), 기업 버튼 → 종목 상세.
 - API: `/api/issues?market=US|KR|MIX&lang=ko|en`, 진단 `/api/health` 의 `issues`.
+
+## 중요 사건(?) 매일 미리 생성
+- Vercel Cron(vercel.json): `/api/cron-issues?market=US` 06:00 KST, `?market=KR` 06:10 KST (UTC 21:00 / 21:10) + `/api/cron-news` 06:00 KST. **Vercel 환경변수 `CRON_SECRET`(아무 긴 무작위 문자열) 필수** — 없으면 401 로 거절됨.
+- 사용자가 들어왔을 때 오늘 목록이 없으면 이전 목록을 바로 보여주고 뒤에서 생성(시장별 독립, 한쪽 실패해도 다른 쪽 표시).
+- 생성: 출력 한도 32,000토큰, 추론 low, 기업 업종당 ≤5. 잘리면(`max_tokens`) 사건 3개로 줄여 자동 재시도. 실패 후 15분 대기, 하루 최대 3회, Firestore `lock` 으로 동시 생성 방지.
+- 진단: `/api/health` 의 `issues.US|KR` (`count`, `ms`, `reduced`, `error`, `errorAt`).

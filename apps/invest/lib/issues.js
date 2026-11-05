@@ -9,7 +9,9 @@ const { gnewsUrl } = require('./news');
 const { callJson, hasKey } = require('./digest');
 const { bg } = require('./bg');
 
-const MAX_BUILDS_PER_DAY = 2;
+const MAX_BUILDS_PER_DAY = 3;
+const RETRY_AFTER_ERROR_MS = 15 * 60e3; // 실패 후 15분 뒤 재시도
+const LOCK_MS = 3 * 60e3; // 다른 인스턴스가 만드는 중이면 3분간 대기
 const inflight = new Map();
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 const idOf = (t) => crypto.createHash('sha1').update(String(t)).digest('hex').slice(0, 10);
@@ -61,7 +63,7 @@ const SCHEMA = {
 };
 
 const SYSTEM = (market) => `You are a markets editor. From the given headlines pick the most important market-moving EVENTS (policy, macro, industry shocks, big corporate news) — up to 6, most important first.
-For each event list up to 3 affected SECTORS and, per sector, up to 6 publicly listed companies that are most exposed.
+For each event list up to 3 affected SECTORS and, per sector, up to 5 publicly listed companies that are most exposed.
 Rules:
 - Only events supported by the input articles (cite their indexes in articleIdx). Merge duplicates.
 - Companies must be real listed companies. ${market === 'KR' ? 'Prefer Korean listed companies (market "KR", ticker = 6-digit KRX code, e.g. "005930"); US companies only if clearly affected.' : 'Prefer US-listed companies (market "US", ticker = exact US ticker, e.g. "PEP"); Korean companies only if clearly affected (6-digit KRX code).'} If unsure of a ticker, leave the company out.
@@ -101,11 +103,12 @@ async function mapLimit(arr, n, fn) {
   return out;
 }
 
-async function build(market) {
+async function build(market, { maxIssues = 6 } = {}) {
   const articles = await fetchArticles(market);
   if (!articles.length) throw new Error('no articles');
   const input = articles.map((n, i) => ({ i, title: n.title, source: n.source || null, ageHours: n.time ? Math.round((Date.now() - n.time) / 3.6e6) : null }));
-  const out = await callJson(SYSTEM(market), JSON.stringify(input), SCHEMA, 8000, 'issues', { effort: 'medium', timeout: 55000 });
+  const sys = SYSTEM(market).replace('up to 6', `up to ${maxIssues}`);
+  const out = await callJson(sys, JSON.stringify(input), SCHEMA, 32000, 'issues', { effort: 'low', timeout: 42000 });
 
   // 기업 검증 + 시세
   const krList = await krx.getList();
@@ -128,14 +131,14 @@ async function build(market) {
   syms.forEach((s, i) => { const c = charts[i]; if (c && c.points && c.points.length) quote.set(s, c); });
 
   const list = [];
-  for (const is of (out.issues || []).slice(0, 6)) {
+  for (const is of (out.issues || []).slice(0, maxIssues)) {
     const arts = (is.articleIdx || []).map((k) => articles[k]).filter(Boolean);
     const times = arts.map((a) => a.time).filter(Boolean);
     const date = times.length ? Math.min(...times) : Date.now();
     const sectors = [];
     for (const se of (is.sectors || []).slice(0, 3)) {
       const companies = [];
-      for (const c of (se.companies || []).slice(0, 6)) {
+      for (const c of (se.companies || []).slice(0, 5)) {
         const s = symOf(c);
         if (!s || !quote.has(s.symbol)) continue; // 존재 확인 실패 → 제거
         const ch = quote.get(s.symbol);
@@ -161,6 +164,17 @@ async function build(market) {
   return list;
 }
 
+/** 생성 1회: 잘림(max_tokens)이면 사건 수를 줄여 1회 재시도 */
+async function buildWithRetry(market) {
+  const t0 = Date.now();
+  try {
+    return { list: await build(market), ms: Date.now() - t0 };
+  } catch (e) {
+    if (/max_tokens/.test(e.message) && Date.now() - t0 < 30000) return { list: await build(market, { maxIssues: 3 }), ms: Date.now() - t0, reduced: true };
+    throw e;
+  }
+}
+
 /** 저장본 반환(없으면 null). 날짜가 바뀌었거나 없으면 백그라운드 생성 */
 async function getIssues(market) {
   let doc = null;
@@ -168,20 +182,23 @@ async function getIssues(market) {
   const day = kstDay();
   const builds = doc && doc.buildDay === day ? doc.builds || 0 : 0;
   const due = !doc || !doc.list || doc.day !== day;
-  const lastErr = doc && doc.errorAt && Date.now() - doc.errorAt < 3600e3;
-  if (due && hasKey() && builds < MAX_BUILDS_PER_DAY && !lastErr && !inflight.has(market)) {
+  const coolingDown = doc && doc.errorAt && Date.now() - doc.errorAt < RETRY_AFTER_ERROR_MS;
+  const locked = doc && doc.lock && Date.now() - doc.lock < LOCK_MS; // 다른 인스턴스가 생성 중
+  if (due && hasKey() && builds < MAX_BUILDS_PER_DAY && !coolingDown && !locked && !inflight.has(market)) {
     const p = (async () => {
+      try { await store.mergeDoc('issues', market, { lock: Date.now() }); } catch { /* 무시 */ }
       try {
-        const list = await build(market);
-        await store.setDoc('issues', market, { t: Date.now(), day, buildDay: day, builds: builds + 1, list });
+        const r = await buildWithRetry(market);
+        await store.setDoc('issues', market, { t: Date.now(), day, buildDay: day, builds: builds + 1, list: r.list, ms: r.ms, reduced: !!r.reduced, error: null, errorAt: null, lock: null });
       } catch (e) {
-        await store.setDoc('issues', market, { ...(doc || {}), buildDay: day, builds: builds + 1, error: e.message, errorAt: Date.now() });
+        // 실패해도 이전 목록은 유지
+        await store.setDoc('issues', market, { ...(doc || {}), buildDay: day, builds: builds + 1, error: e.message, errorAt: Date.now(), lock: null });
       }
     })().finally(() => inflight.delete(market));
     inflight.set(market, p);
     bg(p);
   }
-  return { doc, building: inflight.has(market) };
+  return { doc, building: inflight.has(market) || !!locked };
 }
 
 /** 화면용 변환 (언어·실제/예상·색 진하기) */
@@ -211,13 +228,15 @@ function present(doc, lang) {
 
 async function issuesFor(market, lang) {
   const mk = ['US', 'KR'].includes(market) ? [market] : ['US', 'KR'];
-  const res = await Promise.all(mk.map((m) => getIssues(m)));
+  const res = await Promise.all(mk.map((m) => getIssues(m).catch((e) => ({ doc: { error: e.message }, building: false }))));
   let list = [];
   res.forEach((r, i) => { list = list.concat(present(r.doc, lang).map((x) => ({ ...x, market: mk[i] }))); });
   list.sort((a, b) => b.importance - a.importance);
   return {
     t: Math.max(0, ...res.map((r) => (r.doc && r.doc.t) || 0)),
-    building: res.some((r) => r.building),
+    building: res.some((r) => r.building) && !list.length,
+    stale: res.some((r) => r.doc && r.doc.list && r.doc.day !== kstDay()),
+    partial: res.some((r) => !(r.doc && r.doc.list && r.doc.list.length)) && list.length > 0,
     error: res.map((r) => r.doc && r.doc.error).find(Boolean) || null,
     list,
   };

@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
   }
   try {
     const [us, kr] = await Promise.all([store.getDoc('issues', 'US'), store.getDoc('issues', 'KR')]);
-    const sum = (d) => (d ? { t: d.t || null, day: d.day || null, count: (d.list || []).length, builds: d.builds || 0, error: d.error || null } : null);
+    const sum = (d) => (d ? { t: d.t || null, day: d.day || null, count: (d.list || []).length, builds: d.builds || 0, ms: d.ms || null, reduced: !!d.reduced, error: d.error || null, errorAt: d.errorAt || null } : null);
     out.issues = { US: sum(us), KR: sum(kr) };
   } catch (e) { out.issues = { error: e.message }; }
   if (q.symbol) {

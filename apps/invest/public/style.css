@@ -548,3 +548,4 @@ body.fit .idetail { max-height: var(--app-h); overflow-y: auto; }
 .cpill.light { color: #2b2b2b; }
 .cpill.neg.light { color: #6b0f0f; } .cpill.pos.light { color: #1f4d17; }
 @media (prefers-color-scheme: dark) { .cpill.neg.light { color: #ffd9d9; } .cpill.pos.light { color: #dcf5d2; } }
+.iwarn { color: #c58a00; }

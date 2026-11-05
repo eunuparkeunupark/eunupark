@@ -17,6 +17,14 @@
     {
       "path": "/api/cron-news",
       "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron-issues?market=US",
+      "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/cron-issues?market=KR",
+      "schedule": "10 21 * * *"
     }
   ]
 }

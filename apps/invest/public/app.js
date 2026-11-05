@@ -57,7 +57,7 @@
       fav: '즐겨찾기', del: '삭제', scopes: { company: '회사', competitor: '경쟁사', industry: '업계', macro: '거시' },
       shares: '의견 비중', conf: { high: '신뢰도 높음', mid: '신뢰도 중간', low: '신뢰도 낮음' },
       factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션', ai: 'AI 심층' },
-      modeFav: '즐겨찾기', modeIssues: '중요 사건', mktAll: '전체 시장', noFavMkt: '이 시장에 즐겨찾기한 종목이 없음', issuesBuilding: '오늘의 중요 사건을 정리하는 중… (처음 1회, 수십 초)', issuesEmpty: '정리된 사건이 없음', issuesErr: (e) => `사건 정리 실패: ${e}`, pred: '예상', actualNote: '숫자: 사건 이후 실제 주가 변화(다른 요인 포함). "예상"은 아직 반영 전이라 AI가 추정한 값임. 투자 조언 아님.', backIssues: '← 중요 사건', more2: '자세히', sources: '근거 기사',
+      modeFav: '즐겨찾기', modeIssues: '중요 사건', mktAll: '전체 시장', noFavMkt: '이 시장에 즐겨찾기한 종목이 없음', issuesBuilding: '오늘의 중요 사건을 정리하는 중… (처음 1회, 수십 초)', issuesEmpty: '정리된 사건이 없음', issuesStale: '오늘 업데이트에 실패해 이전 목록을 보여주는 중', issuesPartial: '일부 시장은 아직 준비 중', issuesErr: (e) => `사건 정리 실패: ${e}`, pred: '예상', actualNote: '숫자: 사건 이후 실제 주가 변화(다른 요인 포함). "예상"은 아직 반영 전이라 AI가 추정한 값임. 투자 조언 아님.', backIssues: '← 중요 사건', more2: '자세히', sources: '근거 기사',
       deepTitle: 'AI 심층 판단', bull: '상승 요인', bear: '하락 요인', watch: '지켜볼 것', analyzed: (a) => `${a} 분석`, newsBusy: '뉴스 정리 중…',
       held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
       ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
@@ -93,7 +93,7 @@
       fav: 'Favorite', del: 'Remove', scopes: { company: 'Company', competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
       shares: 'Opinion mix', conf: { high: 'High confidence', mid: 'Medium confidence', low: 'Low confidence' },
       factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation', ai: 'AI deep' },
-      modeFav: 'Favorites', modeIssues: 'Key events', mktAll: 'All markets', noFavMkt: 'No favorites in this market', issuesBuilding: 'Building today\'s key events… (first time only, tens of seconds)', issuesEmpty: 'No events yet', issuesErr: (e) => `Event build failed: ${e}`, pred: 'Est.', actualNote: 'Numbers: actual price change since the event (other factors included). "Est." = not priced in yet, AI estimate. Not investment advice.', backIssues: '← Key events', more2: 'Details', sources: 'Sources',
+      modeFav: 'Favorites', modeIssues: 'Key events', mktAll: 'All markets', noFavMkt: 'No favorites in this market', issuesBuilding: 'Building today\'s key events… (first time only, tens of seconds)', issuesEmpty: 'No events yet', issuesStale: 'Today\'s update failed; showing the previous list', issuesPartial: 'Some markets are still being prepared', issuesErr: (e) => `Event build failed: ${e}`, pred: 'Est.', actualNote: 'Numbers: actual price change since the event (other factors included). "Est." = not priced in yet, AI estimate. Not investment advice.', backIssues: '← Key events', more2: 'Details', sources: 'Sources',
       deepTitle: 'AI deep view', bull: 'Upside', bear: 'Downside', watch: 'Watch', analyzed: (a) => `analyzed ${a}`, newsBusy: 'Summarizing news…',
       held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
       ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
@@ -765,7 +765,7 @@
       const d = await api(`/api/issues?market=${state.mkt}&lang=${state.lang}`);
       const n = (state.issues[key] && state.issues[key].n) || 0;
       state.issues[key] = { status: 'ok', d, t: Date.now(), n };
-      if ((d.building || !d.list.length) && !d.error && n < 8) { state.issues[key].n = n + 1; setTimeout(() => loadIssues(true), 8000); }
+      if ((d.building || !d.list.length || d.partial) && n < 12 && !(d.error && !d.building && !d.partial)) { state.issues[key].n = n + 1; setTimeout(() => loadIssues(true), 8000); }
     } catch (e) {
       state.issues[key] = { status: 'err', err: e.message };
     }
@@ -799,7 +799,8 @@
     state.ipage = Math.min(Math.max(1, state.ipage), pages);
     const items = d.list.slice((state.ipage - 1) * 4, state.ipage * 4);
     const pager = pages > 1 ? `<nav class="pager"><button data-ipage="${state.ipage - 1}" ${state.ipage === 1 ? 'disabled' : ''}>←</button>${Array.from({ length: pages }, (_, i) => `<button class="pg ${i + 1 === state.ipage ? 'on' : ''}" data-ipage="${i + 1}">${i + 1}</button>`).join('')}<button data-ipage="${state.ipage + 1}" ${state.ipage === pages ? 'disabled' : ''}>→</button></nav>` : '';
-    $app.innerHTML = `<div class="grid igrid ${items.length > 2 ? 'rows2' : 'rows1'}">${items.map(issueCard).join('')}</div>${pager}<p class="inote">${L10().actualNote}</p>`;
+    const flags = [d.stale && d.error ? L10().issuesStale : '', d.partial ? L10().issuesPartial : ''].filter(Boolean).join(' · ');
+    $app.innerHTML = `<div class="grid igrid ${items.length > 2 ? 'rows2' : 'rows1'}">${items.map(issueCard).join('')}</div>${pager}<p class="inote">${flags ? `<b class="iwarn">${esc(flags)}</b> · ` : ''}${L10().actualNote}</p>`;
     scheduleFit();
   }
 
