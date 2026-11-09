@@ -20,6 +20,7 @@ PDFLayoutAnalyzer.render_char = _rc
 
 LABELS = {"Question", "Answer", "Rationale"}
 PUNCT = set(" .,;:!?'\"()[]{}-–—’‘“”…/_0123456789%$&*•")
+ULMAP = {}
 COLS = ["assessment", "test", "domain", "skill", "difficulty"]
 
 def walk(o, out):
@@ -42,6 +43,14 @@ def load_pages(path):
         pages.append(d)
     return pages
 
+class Fake:
+    """Synthetic character (space) cloned from a neighbour."""
+    def __init__(self, t, like, x0=None, x1=None):
+        self.t = t; self.fid = like.fid; self.btop = like.btop; self.top_ = like.top_; self.bot_ = like.bot_
+        self.x0 = like.x0 if x0 is None else x0; self.x1 = like.x1 if x1 is None else x1
+        self.org = getattr(like, 'org', None); self.advw = 0.25
+    def get_text(self): return self.t
+
 def make_lines(chars):
     chars = sorted(chars, key=lambda c: (round(c.btop, 0), c.x0))
     lines = []
@@ -53,6 +62,16 @@ def make_lines(chars):
             lines.append({'b': c.btop, 'c': [c]})
     for ln in lines:
         ln['c'].sort(key=lambda c: c.x0)
+        fixed = []
+        for c in ln['c']:
+            if c.get_text() == '\xa0':
+                c = Fake(' ', c)
+            if fixed:
+                pv = fixed[-1]
+                if pv.get_text() != ' ' and c.get_text() != ' ' and c.x0 - pv.x1 > 0.95 and c.x0 - pv.x1 < 40:
+                    fixed.append(Fake(' ', pv, x0=pv.x1, x1=c.x0))
+            fixed.append(c)
+        ln['c'] = fixed
         ln['text'] = ''.join(c.get_text() for c in ln['c'])
         ln['x0'] = ln['c'][0].x0; ln['x1'] = ln['c'][-1].x1
         ln['top'] = min(c.top_ for c in ln['c']); ln['bot'] = max(c.bot_ for c in ln['c'])
@@ -102,9 +121,20 @@ def classify_fonts(pages):
         for fid in face['fids']: style[fid] = s
     return style
 
+CANON = {}
+for _d, _ss in [('Craft and Structure', ['Words in Context', 'Text Structure and Purpose', 'Cross-Text Connections']),
+                ('Information and Ideas', ['Central Ideas and Details', 'Command of Evidence', 'Inferences']),
+                ('Standard English Conventions', ['Boundaries', 'Form, Structure, and Sense']),
+                ('Expression of Ideas', ['Transitions', 'Rhetorical Synthesis'])]:
+    CANON[_d.lower()] = _d
+    for _s in _ss: CANON[_s.lower()] = _s
+
+def canon(v): return CANON.get(v.strip().lower(), v.strip())
+
 def esc(s): return html.escape(s, quote=False)
 
-def line_html(ln, style, underl):
+def line_html(ln, style, ulmap):
+    underl = ulmap.get(ln.get('pg'), [])
     out = []; cur = None; buf = ''
     for c in ln['c']:
         t = c.get_text()
@@ -136,7 +166,7 @@ def join_lines(lines, style, underl, W):
     for ln in lines:
         txt = ln['text'].strip()
         if not txt: continue
-        newpara = prev is None or (ln['b'] - prev['b'] > 21 and ln.get('pg') == prev.get('pg')) or txt.startswith('•')
+        newpara = prev is None or (ln['b'] - prev['b'] > 21 and ln.get('pg') == prev.get('pg')) or txt.startswith('•') or ln.get('bullet')
         if prev is not None and ln.get('pg') != prev.get('pg'):
             newpara = prev['x1'] < W - 80  # previous line ended short -> paragraph ended
         if newpara and cur: paras.append(cur); cur = []
@@ -155,12 +185,13 @@ def join_lines(lines, style, underl, W):
                 elif re.search(r'[—\-/]$', re.sub(r'<[^>]+>', '', s)): s += h
                 else: s += ' ' + h
         s = re.sub(r'  +', ' ', s)
+        if p[0].get('bullet'): s = '• ' + s
         out.append(s)
     return out
 
 def find_figures(page, qsec_top, qsec_bot, style):
     """Return list of (top,bottom,x0,x1) figure bands within question section."""
-    gs = [g for g in page['gfx'] if g.top_ >= qsec_top - 2 and g.bot_ <= qsec_bot + 2]
+    gs = [g for g in page['gfx'] if g.top_ >= qsec_top - 2 and g.bot_ <= qsec_bot + 2 and not is_bullet(g)]
     # drop thin underline-like rects (handled as underline) : horizontal width small height
     gs2 = [g for g in gs if not (g.bot_ - g.top_ < 1.6 and isinstance(g, (LTRect, LTLine)) and not isinstance(g, LTImage) and is_under_text(g, page))]
     if not gs2: return []
@@ -188,6 +219,19 @@ def find_figures(page, qsec_top, qsec_bot, style):
         else: merged.append(b)
     return merged
 
+def is_bullet(g):
+    return isinstance(g, LTCurve) and (g.x1 - g.x0) < 7 and (g.bot_ - g.top_) < 7
+
+def mark_bullets(page, lines):
+    for g in page['gfx']:
+        if not is_bullet(g): continue
+        cy = (g.top_ + g.bot_) / 2
+        best = None
+        for ln in lines:
+            if ln['x0'] >= g.x1 - 1 and abs((ln['top'] + ln['bot']) / 2 - cy) < 8 and ln['x0'] - g.x1 < 30:
+                if best is None or abs((ln['top'] + ln['bot']) / 2 - cy) < abs((best['top'] + best['bot']) / 2 - cy): best = ln
+        if best is not None: best['bullet'] = True
+
 def is_under_text(g, page):
     y = g.top_
     for c in page['chars']:
@@ -207,12 +251,13 @@ def render_band(pdfdoc, pi, band, H, W):
     img = page.render(scale=scale).to_pil()
     pad = 6
     x0 = max(0, band[2] - pad); x1 = min(W, band[3] + pad)
-    t = max(0, band[0] - pad); b = min(H, band[1] + pad)
+    t = max(0, band[0] - 1.5); b = min(H, band[1] + pad)
     crop = img.crop((int(x0 * scale), int(t * scale), int(x1 * scale), int(b * scale)))
     buf = io.BytesIO(); crop.save(buf, 'PNG', optimize=True)
     return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode(), round((x1 - x0)), round(b - t)
 
 def parse(path):
+    ULMAP.clear()
     pages = load_pages(path)
     style = classify_fonts(pages)
     pdfdoc = pdfium.PdfDocument(path)
@@ -221,7 +266,9 @@ def parse(path):
         W, H = p['W'], p['H']
         lines = make_lines(p['chars'])
         for ln in lines: ln['pg'] = pi
+        mark_bullets(p, lines)
         ul = underlines(p)
+        ULMAP[pi] = ul
         # question section bounds on this page for figures
         i = 0
         while i < len(lines):
@@ -268,8 +315,6 @@ def parse(path):
                 for band in find_figures(p, top, bot, style):
                     data, w, h = render_band(pdfdoc, pi, band, H, W)
                     qq['figs'].append({'pg': pi, 'top': band[0], 'bot': band[1], 'x0': band[2], 'x1': band[3], 'src': data, 'w': w, 'h': h})
-        for qq in questions:
-            qq['ul'].setdefault(pi, ul)
     out = []
     for q in questions:
         def inband(ln):
@@ -282,7 +327,7 @@ def parse(path):
             if len(cs) != len(ln['c']):
                 ln = dict(ln, c=cs, text=''.join(c.get_text() for c in cs), x0=cs[0].x0, x1=cs[-1].x1)
             qlines.append(ln)
-        ulall = [u for pg, us in q['ul'].items() for u in us]
+        ulall = ULMAP
         def ul_for(lines):
             return ulall
         # passage blocks interleaved with figures by vertical order
@@ -321,6 +366,7 @@ def parse(path):
             ch_html.append(h)
         rat = join_lines(q['rLines'], style, ulall, W)
         item = {k: q.get(k, '') for k in ['id', 'test', 'domain', 'skill', 'difficulty', 'answer']}
+        item['domain'] = canon(item['domain']); item['skill'] = canon(item['skill'])
         item['section'] = 'RW' if 'Reading' in item['test'] else 'MATH'
         item['passage'] = parts
         item['prompt'] = prompt
