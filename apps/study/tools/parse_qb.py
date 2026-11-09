@@ -392,8 +392,11 @@ def main():
         for it in json.load(open(outp))['questions']: bank[it['id']] = it
     for f in sys.argv[2:]:
         qs = parse(f)
-        for it in qs: bank[it['id']] = it
-        print(f'{os.path.basename(f)}: {len(qs)} questions', file=sys.stderr)
+        ok = [it for it in qs if it['type'] == 'spr' or (len(it['choices']) == 4 and it['answer'] in list('ABCD'))]
+        for it in qs:
+            if it not in ok: print(f"  SKIPPED {it['id']} ({it['skill']}): {len(it['choices'])} choices, answer={it['answer']!r} (source PDF malformed)", file=sys.stderr)
+        for it in ok: bank[it['id']] = it
+        print(f'{os.path.basename(f)}: {len(ok)} questions', file=sys.stderr)
     data = {'version': 1, 'questions': list(bank.values())}
     json.dump(data, open(outp, 'w'), ensure_ascii=False)
     c = collections.Counter((q['domain'], q['skill'], q['difficulty']) for q in data['questions'])
