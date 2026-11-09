@@ -25,7 +25,7 @@ button{cursor:pointer}
 .logo{display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--f-logo);font-weight:800;font-size:40px;letter-spacing:-.5px;padding:10px 0 18px;position:relative}
 .logo svg{width:30px;height:30px;color:var(--accent)}
 .acct{position:absolute;left:0;top:50%;transform:translateY(-50%);display:flex;gap:8px;align-items:center;font-family:var(--f-ui);font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0}
-.acct button{border:1px solid var(--line);background:var(--chrome);border-radius:999px;padding:5px 10px;font-size:12px;color:var(--muted);cursor:not-allowed}
+.acct button{border:1px solid var(--line);background:var(--chrome);border-radius:999px;padding:5px 10px;font-size:12px;color:var(--ink);cursor:pointer}
 .saved{position:absolute;right:0;top:50%;transform:translateY(-50%);font-family:var(--f-ui);font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0}
 .saved.err{color:#d93a3a}
 @media(max-width:760px){.acct span{display:none}.logo{font-size:32px}}
@@ -163,7 +163,7 @@ img{max-width:100%}
 <body>
 
 <div id="home">
-  <div class="logo"><div class="acct"><span>게스트 · 이 브라우저에 저장</span><button type="button" disabled title="Google 로그인과 기기 간 동기화는 Firebase 연결 후 사용 가능">Google 로그인 (준비 중)</button></div>WhyMemo<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L18.8 8.95l-3.75-3.75L3 17.25zM20.7 7.05a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="saved" id="savedH"></span></div>
+  <div class="logo"><div class="acct"><span id="acctName">게스트 · 이 브라우저에 저장</span><button type="button" id="acctBtn">Google 로그인</button></div>WhyMemo<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L18.8 8.95l-3.75-3.75L3 17.25zM20.7 7.05a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="saved" id="savedH"></span></div>
   <div class="grid" id="grid"></div>
   <button class="fab" id="fab" type="button" aria-label="새 메모"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button>
 </div>
@@ -259,7 +259,7 @@ function base(type){
 }
 function mk(type,x,y,w,h,extra){return Object.assign(base(type),{x,y,w,h},extra||{})}
 function seed(){
- const mm=(title,bg,objs)=>({id:uid(),title,bg:bg||'#ffffff',objs:objs||[],updated:Date.now()});
+ let sn=0;const mm=(title,bg,objs)=>({id:uid(),title,bg:bg||'#ffffff',objs:objs||[],updated:Date.now(),created:Date.now()-(sn++),seed:true});
  return [
   mm('나에 대한 일기','#ffffff',[mk('text',25,25,325,150,{html:'나는 오늘도 밥을 먹는다…<br>지나가는 사람들은 전부<br>나를 무시한다.. 하지만 <u><i>별로</i></u><br>반갑지않다'})]),
   mm('먹을것','#ffffff',[mk('table',25,25,350,200,{rows:[['반찬','밥'],['표고버섯','<span style="color:#e11">흑미</span>'],['가지볶음','백미'],['오징어','현미']]})]),
@@ -269,9 +269,14 @@ function seed(){
   mm('반찬 종류들','#ffffff',[])
  ];
 }
-function load(){try{const j=localStorage.getItem(KEY);if(j){const a=JSON.parse(j);if(Array.isArray(a)){a.forEach(m=>m.objs.forEach(o=>{if(o.type==='line')return;o.w=Math.max(GRID,snap(o.w));o.h=Math.max(GRID,snap(o.h));o.x=clamp(snap(o.x),0,W-o.w);o.y=clamp(snap(o.y),0,H-o.h)}));S.memos=a;return}}}catch(e){}S.memos=seed()}
+function normMemo(m){m.objs=m.objs||[];m.objs.forEach(o=>{if(o.type==='line')return;o.w=Math.max(GRID,snap(o.w));o.h=Math.max(GRID,snap(o.h));o.x=clamp(snap(o.x),0,W-o.w);o.y=clamp(snap(o.y),0,H-o.h)});return m}
+function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(S.memos))}catch(e){}}
+function sortMemos(){S.memos.sort((a,b)=>(b.created||b.updated)-(a.created||a.updated))}
+window.__wm={onSave:null,onDelete:null};
+const pend=new Set();
+function load(){try{const j=localStorage.getItem(KEY);if(j){const a=JSON.parse(j);if(Array.isArray(a)){a.forEach(normMemo);S.memos=a;return}}}catch(e){}S.memos=seed()}
 let saveT;
-function save(){const m=cur();if(m)m.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S.memos));flash('저장됨')}catch(e){flash('저장 공간 부족 · 큰 이미지/영상을 줄이세요',true)}},250)}
+function save(mm){const m=mm||cur();if(m){m.updated=Date.now();delete m.seed;pend.add(m.id)}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S.memos));flash('저장됨')}catch(e){flash('저장 공간 부족 · 큰 이미지/영상을 줄이세요',true)}pend.forEach(id=>{const x=S.memos.find(k=>k.id===id);if(x&&window.__wm.onSave)window.__wm.onSave(x)});pend.clear()},250)}
 function flash(t,err){['savedH','savedE'].forEach(id=>{const el=$(id);el.textContent=t;el.className='saved'+(err?' err':'')});clearTimeout(flash.t);flash.t=setTimeout(()=>{$('savedH').textContent='';$('savedE').textContent=''},err?5000:1500)}
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2400)}
 const cur=()=>S.memos.find(m=>m.id===S.cur);
@@ -384,7 +389,7 @@ function renderHome(){
   m.objs.filter(o=>o.type!=='line').slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>pv.appendChild(renderObj(o,true)));
   c.appendChild(pv);
   const x=document.createElement('button');x.type='button';x.className='x';x.textContent='삭제';
-  x.addEventListener('click',e=>{e.stopPropagation();if(x.classList.contains('ask')){S.memos=S.memos.filter(k=>k.id!==m.id);save();renderHome()}else{x.classList.add('ask');x.textContent='정말 삭제?';setTimeout(()=>{x.classList.remove('ask');x.textContent='삭제'},3000)}});
+  x.addEventListener('click',e=>{e.stopPropagation();if(x.classList.contains('ask')){S.memos=S.memos.filter(k=>k.id!==m.id);pend.delete(m.id);save();if(window.__wm.onDelete)window.__wm.onDelete(m.id);renderHome()}else{x.classList.add('ask');x.textContent='정말 삭제?';setTimeout(()=>{x.classList.remove('ask');x.textContent='삭제'},3000)}});
   c.appendChild(x);
   c.addEventListener('click',()=>openMemo(m.id));c.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target===c)openMemo(m.id)});
   g.appendChild(c);
@@ -395,7 +400,7 @@ function openMemo(id){
  $('titleIn').value=m.title;$('paper').style.background=m.bg;
  fit();renderCanvas();updateBar();closePops();
 }
-function closeMemo(){endEdit();S.sel=null;S.connect=null;save();clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(S.memos))}catch(e){}renderHome()}
+function closeMemo(){endEdit();S.sel=null;S.connect=null;save();renderHome()}
 
 /* ---------- selection ---------- */
 function setSel(id){S.sel=id;applySel();renderLines();updateBar()}
@@ -637,10 +642,97 @@ on('dDel','click',()=>diagOp(o=>{if(o.nodes.length>2)o.nodes.pop()}));
 /* ---------- misc ---------- */
 on('back','click',closeMemo);
 on('titleIn','input',e=>{cur().title=e.target.value;save()});
-on('fab','click',()=>{const m={id:uid(),title:'',bg:'#ffffff',objs:[],updated:Date.now()};S.memos.unshift(m);save();openMemo(m.id);$('titleIn').focus()});
+on('fab','click',()=>{const m={id:uid(),title:'',bg:'#ffffff',objs:[],updated:Date.now(),created:Date.now()};S.memos.unshift(m);save(m);openMemo(m.id);$('titleIn').focus()});
 window.addEventListener('resize',()=>{if(!$('edit').hidden)fit();else renderHome()});
+function refreshView(){
+ if(!$('edit').hidden&&S.cur){const m=cur();if(!m){renderHome();return}$('titleIn').value=m.title;$('paper').style.background=m.bg;if(S.sel&&!getObj(S.sel))S.sel=null;renderCanvas();updateBar()}
+ else if(!$('home').hidden)renderHome();
+}
+Object.assign(window.__wm,{
+ toast,flash,
+ setUser(u){$('acctName').textContent=u?(u.name+' · 동기화 중'):'게스트 · 이 브라우저에 저장';$('acctBtn').textContent=u?'로그아웃':'Google 로그인'},
+ mergeInitial(remote){
+  const rm=new Map(remote.map(x=>[x.id,x])),up=[];
+  S.memos.forEach(m=>{if(m.seed)return;const x=rm.get(m.id);if(!x||m.updated>x.updated)up.push(m)});
+  if(remote.length)S.memos=S.memos.filter(m=>!m.seed);
+  remote.forEach(x=>{normMemo(x);const i=S.memos.findIndex(m=>m.id===x.id);if(i<0)S.memos.push(x);else if(x.updated>=S.memos[i].updated)S.memos[i]=x});
+  sortMemos();persistLocal();refreshView();return up;
+ },
+ applyRemote(x){
+  const i=S.memos.findIndex(m=>m.id===x.id);if(i>=0&&x.updated<=S.memos[i].updated)return;
+  if(S.cur===x.id&&(S.edit||S.drag))return;
+  normMemo(x);if(i<0)S.memos.push(x);else S.memos[i]=x;
+  sortMemos();persistLocal();refreshView();
+ },
+ removeLocal(id){S.memos=S.memos.filter(m=>m.id!==id);persistLocal();if(S.cur===id){S.cur=null;S.sel=null;S.edit=null}refreshView();if($('edit').hidden===false)renderHome()},
+ clearLocal(){S.memos=[];S.cur=null;S.sel=null;S.edit=null;persistLocal();renderHome()}
+});
 load();renderHome();
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const wm=window.__wm;
+const firebaseConfig={
+  apiKey:"AIzaSyBMNJPAY_8BpTgUIod7nOqwtURxQycPoUk",
+  authDomain:"whymemo-a3d5b.firebaseapp.com",
+  projectId:"whymemo-a3d5b",
+  storageBucket:"whymemo-a3d5b.firebasestorage.app",
+  messagingSenderId:"1082119778391",
+  appId:"1:1082119778391:web:de960ea5dfa0e6fe0af312"
+};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+let db;
+try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
+catch(e){db=initializeFirestore(app,{})}
+const MAX=900000;
+const toDoc=m=>({title:m.title||'',bg:m.bg||'#ffffff',updated:m.updated||Date.now(),created:m.created||m.updated||Date.now(),data:JSON.stringify(m.objs||[])});
+const fromDoc=d=>{const v=d.data();let objs=[];try{objs=JSON.parse(v.data||'[]')}catch(e){}return{id:d.id,title:v.title||'',bg:v.bg||'#ffffff',updated:v.updated||0,created:v.created||v.updated||0,objs}};
+let unsub=null,uid=null,warned=false;
+$btn().addEventListener('click',async()=>{
+  if(auth.currentUser){try{await signOut(auth)}catch(e){wm.toast('로그아웃 실패')}return}
+  const prov=new GoogleAuthProvider();
+  try{await signInWithPopup(auth,prov)}
+  catch(e){
+    if(e.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,prov)}catch(e2){wm.toast('로그인 실패: '+e2.code)}}
+    else if(e.code!=='auth/popup-closed-by-user'&&e.code!=='auth/cancelled-popup-request')wm.toast('로그인 실패: '+e.code);
+  }
+});
+function $btn(){return document.getElementById('acctBtn')}
+onAuthStateChanged(auth,user=>{
+  if(unsub){unsub();unsub=null}
+  if(!user){
+    wm.setUser(null);wm.onSave=null;wm.onDelete=null;
+    if(uid){uid=null;wm.clearLocal()}
+    return;
+  }
+  uid=user.uid;wm.setUser({name:user.displayName||user.email||'로그인됨'});
+  const col=collection(db,'users',uid,'memos');
+  wm.onSave=m=>{
+    const d=toDoc(m);
+    if(d.data.length>MAX){if(!warned){warned=true;wm.toast('용량이 큰 메모는 동기화되지 않음 (이미지·영상 줄이기)')}return}
+    setDoc(doc(col,m.id),d).then(()=>wm.flash('동기화됨')).catch(e=>wm.toast('동기화 실패: '+e.code));
+  };
+  wm.onDelete=id=>{deleteDoc(doc(col,id)).catch(e=>wm.toast('삭제 동기화 실패: '+e.code))};
+  let merged=false;
+  unsub=onSnapshot(col,{includeMetadataChanges:true},snap=>{
+    if(!merged){
+      if(snap.metadata.fromCache)return;
+      merged=true;
+      const up=wm.mergeInitial(snap.docs.map(fromDoc));
+      up.forEach(m=>wm.onSave(m));
+      wm.flash('동기화됨');
+      return;
+    }
+    snap.docChanges().forEach(ch=>{
+      if(ch.doc.metadata.hasPendingWrites)return;
+      if(ch.type==='removed')wm.removeLocal(ch.doc.id);else wm.applyRemote(fromDoc(ch.doc));
+    });
+  },err=>wm.toast('동기화 오류: '+err.code));
+});
 </script>
 
 </body>
