@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import DiffBars from '../components/DiffBars'
@@ -138,8 +138,21 @@ export default function NewTest() {
 
   const allOnPage = pageItems.length > 0 && pageItems.every(q => selected.has(q.id))
 
+  // Scale the whole screen up on big monitors and stretch the columns to the window height
+  const [view, setView] = useState({ z: 1, h: 900 })
+  useEffect(() => {
+    const calc = () => {
+      const narrow = window.innerWidth < 1100
+      const z = narrow ? 1 : Math.min(2, Math.max(1, Math.min(window.innerWidth / 1440, window.innerHeight / 985)))
+      setView({ z, h: Math.max(640, window.innerHeight / z - 84) })
+    }
+    calc(); window.addEventListener('resize', calc)
+    return () => window.removeEventListener('resize', calc)
+  }, [])
+
   return (
     <div className="newtest">
+      <div className="nt-zoom" style={{ zoom: view.z, ['--nt-h' as string]: `${view.h}px` }}>
       <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
       <div className="nt-grid">
         {/* ---------------- LEFT: filters ---------------- */}
@@ -194,6 +207,7 @@ export default function NewTest() {
         {/* ---------------- CENTER: table ---------------- */}
         <div className="nt-col">
           <div className="card table-card col-card">
+            <div className="tbl-fill">
             <table className="qtable">
               <thead>
                 <tr>
@@ -229,6 +243,7 @@ export default function NewTest() {
                 )}
               </tbody>
             </table>
+            </div>
             <div className="pager">
               <div className="view muted">{filtered.length}문제{selected.size > 0 && ` · ${selected.size}개 선택`}</div>
               <Pagination page={curPage} pages={pages} onPage={setPage} />
@@ -324,6 +339,7 @@ export default function NewTest() {
             <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>Start</button>
           </div>
         </div>
+      </div>
       </div>
       {preview && <QuestionPreview q={preview} onClose={() => setPreview(null)} />}
     </div>
