@@ -7,6 +7,8 @@ import TestRunner from './pages/TestRunner'
 import Records from './pages/Records'
 import RecordDetail from './pages/RecordDetail'
 import ImportPage from './pages/ImportPage'
+import VocabPage from './pages/VocabPage'
+import VocabSelect from './components/VocabSelect'
 
 export default function App() {
   const { mode, user, authReady, allowed, ready, signIn, signOut } = useApp()
@@ -28,6 +30,8 @@ export default function App() {
     )
   if (!ready) return <div className="center-screen"><Logo /><p className="muted">불러오는 중…</p></div>
   return (
+    <>
+    <VocabSelect />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/new" element={<NewTest />} />
@@ -35,7 +39,9 @@ export default function App() {
       <Route path="/records" element={<Records />} />
       <Route path="/records/:id" element={<RecordDetail />} />
       <Route path="/import" element={<ImportPage />} />
+      <Route path="/vocab" element={<VocabPage />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
+    </>
   )
 }

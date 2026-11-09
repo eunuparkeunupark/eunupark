@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ALLOWED_EMAILS, FIREBASE_ENABLED } from './config'
 import { getStore, type Store } from './store'
-import type { Attempt, Progress, Question } from './types'
+import type { Attempt, MyWord, Progress, Question } from './types'
 
 export interface AppUser { name: string; email: string }
 
@@ -19,6 +19,8 @@ interface Ctx {
   setProgress: (p: Progress) => void
   signIn: () => Promise<void>
   signOut: () => Promise<void>
+  words: MyWord[]
+  saveWords: (next: MyWord[] | ((cur: MyWord[]) => MyWord[])) => Promise<void>
 }
 
 const AppCtx = createContext<Ctx>(null!)
@@ -31,6 +33,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [bank, setBank] = useState<Question[]>([])
   const [progress, setProgress] = useState<Progress>({})
   const [ready, setReady] = useState(false)
+  const [words, setWords] = useState<MyWord[]>([])
+  const wordsRef = useRef<MyWord[]>([])
+  wordsRef.current = words
 
   useEffect(() => {
     if (!FIREBASE_ENABLED) {
@@ -53,8 +58,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const s = await getStore()
     setStore(s)
-    const [b, p] = await Promise.all([s.loadBank(), s.getProgress()])
-    setBank(b); setProgress(p); setReady(true)
+    const [b, p, w] = await Promise.all([s.loadBank(), s.getProgress(), s.getWords()])
+    setBank(b); setProgress(p); setWords(w); setReady(true)
   }, [])
 
   useEffect(() => {
@@ -64,9 +69,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const signIn = async () => { const m = await import('./firebase'); await m.login() }
   const signOut = async () => { const m = await import('./firebase'); await m.logout(); setReady(false); setBank([]) }
 
+  const saveWords = async (next: MyWord[] | ((cur: MyWord[]) => MyWord[])) => {
+    const w = typeof next === 'function' ? next(wordsRef.current) : next
+    wordsRef.current = w; setWords(w)
+    if (store) await store.saveWords(w)
+  }
   const bankById = new Map(bank.map(q => [q.id, q]))
   return (
-    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut }}>
+    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords }}>
       {children}
     </AppCtx.Provider>
   )

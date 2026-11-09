@@ -283,13 +283,13 @@ export default function TestRunner() {
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section className={`r-pass ${hlMode ? 'hl-on' : ''}`}>
+          <section className={`r-pass vocab-src ${hlMode ? 'hl-on' : ''}`} data-qid={q.id}>
             <div ref={passageRef} onMouseUp={onPassageMouseUp} onClick={onPassageClick}>
               {hl[q.id] ? <div dangerouslySetInnerHTML={{ __html: hl[q.id] }} /> : <Passage parts={q.passage} />}
             </div>
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
-          <section className="r-q">
+          <section className="r-q vocab-src" data-qid={q.id}>
             <div className="qbar">
               <span className="qnum">{idx + 1}</span>
               <button className={`mark ${marked.has(q.id) ? 'on' : ''}`} onClick={toggleMark}>

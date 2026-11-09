@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import { fb } from './firebase'
 import { splitFigures, type Store } from './store'
-import type { Attempt, Progress, Question } from './types'
+import type { Attempt, DrillSave, MyWord, Progress, Question } from './types'
 
 const CHUNK = 120
 
@@ -72,5 +72,20 @@ export function createFirebaseStore(): Store {
       return s.exists() ? ((s.data().q as Progress) ?? {}) : {}
     },
     async saveProgress(p) { await setDoc(doc(db, 'users', uid(), 'meta', 'progress'), { q: p }) },
+    async getWords() {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'words'))
+      return s.exists() ? ((s.data().list as MyWord[]) ?? []) : []
+    },
+    async saveWords(w) { await setDoc(doc(db, 'users', uid(), 'meta', 'words'), { list: clean(w) }) },
+    async getDrill() {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'drill'))
+      if (!s.exists()) return { excluded: [], session: null }
+      const d = s.data()
+      return { excluded: (d.excluded as string[]) ?? [], session: d.session ? JSON.parse(d.session as string) : null } as DrillSave
+    },
+    async saveDrill(d) {
+      // session holds nested arrays (missed: [word, n][]), which Firestore can't store directly
+      await setDoc(doc(db, 'users', uid(), 'meta', 'drill'), { excluded: d.excluded, session: d.session ? JSON.stringify(d.session) : null })
+    },
   }
 }

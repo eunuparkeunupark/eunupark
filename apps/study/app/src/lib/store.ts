@@ -1,5 +1,5 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
-import type { Attempt, Progress, Question } from './types'
+import type { Attempt, DrillSave, MyWord, Progress, Question } from './types'
 import { FIREBASE_ENABLED } from './config'
 
 export interface Store {
@@ -13,6 +13,10 @@ export interface Store {
   deleteAttempt(id: string): Promise<void>
   getProgress(): Promise<Progress>
   saveProgress(p: Progress): Promise<void>
+  getWords(): Promise<MyWord[]>
+  saveWords(w: MyWord[]): Promise<void>
+  getDrill(): Promise<DrillSave>
+  saveDrill(d: DrillSave): Promise<void>
 }
 
 /** Pull inline images out so the question list stays light. */
@@ -58,6 +62,10 @@ class LocalStore implements Store {
   async deleteAttempt(id: string) { await del('att:' + id) }
   async getProgress() { return (await get<Progress>('progress')) ?? {} }
   async saveProgress(p: Progress) { await set('progress', p) }
+  async getWords() { return (await get<MyWord[]>('words')) ?? [] }
+  async saveWords(w: MyWord[]) { await set('words', w) }
+  async getDrill() { return (await get<DrillSave>('drill')) ?? { excluded: [], session: null } }
+  async saveDrill(d: DrillSave) { await set('drill', d) }
 }
 
 let storePromise: Promise<Store> | null = null

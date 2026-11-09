@@ -56,5 +56,16 @@ export interface Attempt {
   ended?: boolean
 }
 
+export interface MyWord {
+  w: string          // word or short phrase as selected
+  m?: string         // meaning (Korean) — user-entered or from the SAT vocab list
+  s?: string         // synonyms
+  def?: string       // English definition (dictionary lookup)
+  ctx?: string       // sentence it was found in
+  qid?: string       // question it came from
+  at: number
+}
+export interface DrillSave { excluded: string[]; session: unknown | null }
+
 export interface QProgress { n: number; last: boolean; wrong: number; at: number }
 export type Progress = Record<string, QProgress>

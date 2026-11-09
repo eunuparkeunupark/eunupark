@@ -23,7 +23,7 @@ export default function QuestionPreview({ q, onClose, yourAnswer }: { q: Questio
 
 export function QuestionReview({ q, show, yourAnswer }: { q: Question; show: boolean; yourAnswer?: string }) {
   return (
-    <div className="review-q">
+    <div className="review-q vocab-src" data-qid={q.id}>
       <div className="review-cols">
         <div className="review-passage"><Passage parts={q.passage} /></div>
         <div className="review-right">
