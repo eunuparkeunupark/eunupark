@@ -1,0 +1,71 @@
+import { get, set, del, keys, getMany } from 'idb-keyval'
+import type { Attempt, Progress, Question } from './types'
+import { FIREBASE_ENABLED } from './config'
+
+export interface Store {
+  loadBank(): Promise<Question[]>
+  importBank(qs: Question[], onProgress?: (msg: string) => void): Promise<void>
+  clearBank(): Promise<void>
+  getFigure(ref: string): Promise<string | undefined>
+  listAttempts(): Promise<Attempt[]>
+  getAttempt(id: string): Promise<Attempt | undefined>
+  saveAttempt(a: Attempt): Promise<void>
+  deleteAttempt(id: string): Promise<void>
+  getProgress(): Promise<Progress>
+  saveProgress(p: Progress): Promise<void>
+}
+
+/** Pull inline images out so the question list stays light. */
+export function splitFigures(qs: Question[]) {
+  const figs: Record<string, string> = {}
+  const clean = qs.map(q => ({
+    ...q,
+    passage: q.passage.map((p, i) => {
+      if (p.type === 'img' && p.src) {
+        const ref = `${q.id}-${i}`
+        figs[ref] = p.src
+        return { type: 'img' as const, ref, w: p.w, h: p.h }
+      }
+      return p
+    }),
+  }))
+  return { clean, figs }
+}
+
+// ---------- Local (IndexedDB) store: used when Firebase isn't configured ----------
+class LocalStore implements Store {
+  async loadBank() { return (await get<Question[]>('bank')) ?? [] }
+  async importBank(qs: Question[]) {
+    const { clean, figs } = splitFigures(qs)
+    const cur = await this.loadBank()
+    const map = new Map(cur.map(q => [q.id, q]))
+    clean.forEach(q => map.set(q.id, q))
+    await set('bank', [...map.values()])
+    for (const [k, v] of Object.entries(figs)) await set('fig:' + k, v)
+  }
+  async clearBank() {
+    await del('bank')
+    for (const k of await keys()) if (String(k).startsWith('fig:')) await del(k)
+  }
+  async getFigure(ref: string) { return get<string>('fig:' + ref) }
+  async listAttempts() {
+    const ks = (await keys()).filter(k => String(k).startsWith('att:'))
+    const all = (await getMany<Attempt | undefined>(ks)).filter((x): x is Attempt => !!x)
+    return all.sort((a, b) => b.createdAt - a.createdAt)
+  }
+  async getAttempt(id: string) { return get<Attempt>('att:' + id) }
+  async saveAttempt(a: Attempt) { await set('att:' + a.id, a) }
+  async deleteAttempt(id: string) { await del('att:' + id) }
+  async getProgress() { return (await get<Progress>('progress')) ?? {} }
+  async saveProgress(p: Progress) { await set('progress', p) }
+}
+
+let storePromise: Promise<Store> | null = null
+export function getStore(): Promise<Store> {
+  if (!storePromise) {
+    storePromise = FIREBASE_ENABLED
+      ? import('./firebaseStore').then(m => m.createFirebaseStore())
+      : Promise.resolve<Store>(new LocalStore())
+  }
+  return storePromise!
+}
