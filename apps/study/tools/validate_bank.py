@@ -26,6 +26,7 @@ def main():
         if q.get('type') != 'mcq' or len(q['choices']) != 4 or q['answer'] not in 'ABCD' or not q['prompt'].strip() or not q['rationale']:
             problems.append(('STRUCT', q['id'])); continue
         if any('<u>' in c for c in q['choices']) and False: pass
+        if '(cid:' in json.dumps(q, ensure_ascii=False): problems.append(('BROKEN_GLYPH', q['id']))
         if '<u>' in q['prompt']: problems.append(('PROMPT_UNDERLINE', q['id']))
         if q['source'] not in raw: continue
         src = raw[q['source']][0]

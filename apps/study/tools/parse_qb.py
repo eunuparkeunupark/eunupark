@@ -131,7 +131,9 @@ for _d, _ss in [('Craft and Structure', ['Words in Context', 'Text Structure and
 
 def canon(v): return CANON.get(v.strip().lower(), v.strip())
 
-def esc(s): return html.escape(s, quote=False)
+def esc(s):
+    # the Question Bank PDFs omit the Hawaiian okina glyph (renders as a box); restore it
+    return html.escape(s.replace('(cid:0)', '\u02bb'), quote=False)
 
 def line_html(ln, style, ulmap):
     underl = ulmap.get(ln.get('pg'), [])
