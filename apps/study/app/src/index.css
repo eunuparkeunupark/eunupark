@@ -67,8 +67,25 @@ code { background: #eee; padding: 1px 5px; border-radius: 4px; }
 
 /* ---------- new test ---------- */
 .newtest { padding: 0 24px 24px; }
-.nt-grid { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(420px, 1.6fr) minmax(280px, 1.05fr); gap: 22px; max-width: 1340px; margin: 0 auto; align-items: start; }
+.nt-grid { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(420px, 1.6fr) minmax(280px, 1.05fr); gap: 22px; max-width: 1340px; margin: 0 auto; align-items: stretch; }
 .nt-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.col-card { flex: 1; display: flex; flex-direction: column; }
+.sep-line { height: 1px; background: #e2e2e2; margin: 2px 4px; }
+.builder .start { margin-top: auto; }
+.table-card .pager { margin-top: auto; border-top: 1px solid #e5e5e5; }
+.table-card .qtable td { padding: 5px 8px; line-height: 1.3; }
+.newtest .topbar { padding: 10px 0 8px; }
+.table-card .pager { padding: 8px; gap: 6px; }
+.ended { margin-left: 10px; font-size: 12px; font-weight: 700; color: #a66b00; background: #fff3d6; border-radius: 999px; padding: 2px 9px; vertical-align: middle; }
+.end-dlg { max-width: 440px; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.end-dlg h3 { margin: 0; font-size: 22px; }
+.end-dlg p { margin: 0; color: #555; }
+.end-opt { display: flex; flex-direction: column; gap: 3px; text-align: left; background: #fff; border: 1.5px solid #333; border-radius: 10px; padding: 12px 14px; }
+.end-opt:hover { background: #f6f7ff; }
+.end-opt span { font-size: 13px; color: #555; }
+.end-opt.danger { border-color: var(--bad); }
+.end-opt.danger b { color: var(--bad); }
+.end-dlg .link { align-self: center; margin-top: 4px; }
 .row2, .row3 { display: grid; gap: 10px; }
 .row2 { grid-template-columns: 1fr 1fr; }
 .row3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -102,7 +119,7 @@ code { background: #eee; padding: 1px 5px; border-radius: 4px; }
 .diffbars { display: inline-flex; gap: 4px; vertical-align: middle; }
 .diffbars i { width: 24px; height: 5px; background: #e2e2e2; display: block; }
 .diffbars i.on { background: var(--bar); }
-.pager { border-radius: 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
+.pager { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
 .pager .view { font-size: 13px; }
 .pagination { display: inline-flex; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
 .pagination button, .pagination .ell { min-width: 34px; height: 32px; border: 0; border-right: 1px solid #ddd; background: #fff; font-size: 13px; display: grid; place-items: center; }
@@ -110,6 +127,7 @@ code { background: #eee; padding: 1px 5px; border-radius: 4px; }
 .pagination button.on { background: #bdbdbd; font-weight: 700; }
 
 .builder { display: flex; flex-direction: column; gap: 14px; }
+.builder .timing { display: flex; flex-direction: column; gap: 12px; }
 .builder .row3 .pill { font-size: 15px; padding: 9px 6px; }
 .bp-title { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
 .bp-table { width: 100%; border-collapse: collapse; font-size: 13px; }

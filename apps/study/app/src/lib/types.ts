@@ -53,6 +53,7 @@ export interface Attempt {
   correct?: number
   total?: number
   savedAt?: number
+  ended?: boolean
 }
 
 export interface QProgress { n: number; last: boolean; wrong: number; at: number }

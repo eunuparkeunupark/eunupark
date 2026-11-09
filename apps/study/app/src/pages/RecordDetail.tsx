@@ -23,7 +23,7 @@ export default function RecordDetail() {
     const ans = m.answers[qid] ?? ''
     return { m, i, q, qid, ans, ok: !!q && ans === q.answer, t: m.timeSpent[qid] || 0 }
   }))
-  const wrong = rows.filter(r => !r.ok && r.q)
+  const wrong = rows.filter(r => !r.ok && r.q && (!a.ended || r.ans))
 
   // per-domain/skill breakdown
   const bySkill = new Map<string, { c: number; n: number }>()
@@ -52,7 +52,7 @@ export default function RecordDetail() {
       <div className="detail-wrap">
         <div className="card det-head">
           <div>
-            <div className="det-title">Record {a.no} <span className="muted">· {a.title} · {fmtDate(a.createdAt)}</span></div>
+            <div className="det-title">Record {a.no} <span className="muted">· {a.title} · {fmtDate(a.createdAt)}</span>{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
             <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Non Stop'} · 총 {fmtClock(totalTime)}</div>
           </div>
           <div className="det-score">{a.correct} <span>/ {a.total}</span></div>

@@ -32,7 +32,7 @@ export default function NewTest() {
   const [sortKey, setSortKey] = useState<SortKey>('skill')
   const [sortDir, setSortDir] = useState<1 | -1>(1)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const pageSize = 20
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<Question | null>(null)
 
@@ -144,12 +144,13 @@ export default function NewTest() {
       <div className="nt-grid">
         {/* ---------------- LEFT: filters ---------------- */}
         <div className="nt-col">
-          <div className="card row3">
-            {(Object.keys(STATUS_LABEL) as Status[]).map(s => (
-              <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => toggle(status, s, setStatus)}>{STATUS_LABEL[s]}</button>
-            ))}
-          </div>
-          <div className="card filters">
+          <div className="card filters col-card">
+            <div className="row3">
+              {(Object.keys(STATUS_LABEL) as Status[]).map(s => (
+                <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => toggle(status, s, setStatus)}>{STATUS_LABEL[s]}</button>
+              ))}
+            </div>
+            <div className="sep-line" />
             <div className="row2">
               <button className={`pill ${section === 'RW' ? 'on' : ''}`} onClick={() => { setSection('RW'); setSkills(new Set()); setOpenDomain(RW_STRUCTURE[0].domain) }}>R&amp;W</button>
               <button className={`pill ${section === 'MATH' ? 'on' : ''}`} onClick={() => { setSection('MATH'); setSkills(new Set()); setOpenDomain(MATH_STRUCTURE[0].domain) }}>MATH</button>
@@ -192,7 +193,7 @@ export default function NewTest() {
 
         {/* ---------------- CENTER: table ---------------- */}
         <div className="nt-col">
-          <div className="card table-card">
+          <div className="card table-card col-card">
             <table className="qtable">
               <thead>
                 <tr>
@@ -228,18 +229,16 @@ export default function NewTest() {
                 )}
               </tbody>
             </table>
-          </div>
-          <div className="card pager">
-            <div className="view">View: {[10, 30, 50].map(n => (
-              <button key={n} className={`link ${pageSize === n ? 'b' : ''}`} onClick={() => { setPageSize(n); setPage(1) }}>{n}</button>
-            ))}<span className="muted"> · {filtered.length}문제{selected.size > 0 && ` · ${selected.size}개 선택`}</span></div>
-            <Pagination page={curPage} pages={pages} onPage={setPage} />
+            <div className="pager">
+              <div className="view muted">{filtered.length}문제{selected.size > 0 && ` · ${selected.size}개 선택`}</div>
+              <Pagination page={curPage} pages={pages} onPage={setPage} />
+            </div>
           </div>
         </div>
 
         {/* ---------------- RIGHT: test builder ---------------- */}
         <div className="nt-col">
-          <div className="card builder">
+          <div className="card builder col-card">
             <div className="row3">
               <button className="pill" disabled title="Math 추가 후 사용 가능">Full TEST</button>
               <button className={`pill ${kind === 'rw' ? 'on' : ''}`} onClick={() => setKind('rw')}>R&amp;W Test</button>
@@ -301,9 +300,8 @@ export default function NewTest() {
                 <div className="hint">왼쪽의 안푼거/푼거/틀린거·난이도 필터가 적용돼. 표에서 문제를 체크하면 그 문제들로만 시험을 만들어.</div>
               </div>
             )}
-          </div>
-
-          <div className="card timing">
+            <div className="sep-line" />
+            <div className="timing">
             <div className="row2">
               <button className={`pill ${timeOpt === 'std' ? 'on' : ''}`} onClick={() => setTimeOpt('std')}>{stdMin} min</button>
               <button className={`pill ${timeOpt === 'ext' ? 'on' : ''}`} onClick={() => setTimeOpt('ext')}>{stdMin * 2} min (2x)</button>
@@ -322,6 +320,7 @@ export default function NewTest() {
               {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{timeOpt === 'unl' ? '시간 제한 없음' : `${minutes()}분`}
             </div>
             {msg && <div className="error">{msg}</div>}
+            </div>
             <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>Start</button>
           </div>
         </div>

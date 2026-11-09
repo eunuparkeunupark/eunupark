@@ -26,7 +26,7 @@ export default function Records() {
             <span className="rec-name">Record {a.no}</span>
             <span className="rec-meta">
               <span className="bar">|</span>{a.title}
-              <span className="bar">|</span>{a.status === 'done' ? `${a.correct} / ${a.total}` : <span className="inprog">진행 중 · 이어하기</span>}
+              <span className="bar">|</span>{a.status === 'done' ? <>{a.correct} / {a.total}{a.ended && <span className="ended">중단</span>}</> : <span className="inprog">진행 중 · 이어하기</span>}
               <span className="bar">|</span>{fmtDate(a.createdAt)}
             </span>
           </button>

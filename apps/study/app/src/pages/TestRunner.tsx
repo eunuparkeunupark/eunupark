@@ -20,6 +20,7 @@ export default function TestRunner() {
   const [elim, setElim] = useState(false)
   const [dirOpen, setDirOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [endOpen, setEndOpen] = useState(false)
   const [hlMode, setHlMode] = useState(false)
   const [hl, setHl] = useState<Record<string, string>>({})
   const [split, setSplit] = useState(50)
@@ -102,7 +103,7 @@ export default function TestRunner() {
   const submitRef = useRef(submitModule); submitRef.current = submitModule
   const loaded = a != null
   useEffect(() => {
-    if (!loaded || paused) return
+    if (!loaded || paused || endOpen) return
     const t = setInterval(() => {
       const cur = aRef.current; if (!cur || viewRef.current === 'transition' || finishing.current) return
       const m = cur.modules[cur.current]
@@ -116,7 +117,7 @@ export default function TestRunner() {
       if (m.remainingSec != null && m.remainingSec <= 1) submitRef.current()
     }, 1000)
     return () => clearInterval(t)
-  }, [loaded, paused, updateMod])
+  }, [loaded, paused, endOpen, updateMod])
 
   // ---------- highlight ----------
   const passageRef = useRef<HTMLDivElement>(null)
@@ -186,8 +187,22 @@ export default function TestRunner() {
 
   const saveExit = async () => { dirty.current = true; await save(); nav('/') }
   const abandon = async () => {
-    if (!confirm('이 시험을 삭제하고 나갈까? 기록에 남지 않아.')) return
-    dirty.current = false; await store!.deleteAttempt(a.id); nav('/')
+    finishing.current = true; dirty.current = false
+    await store!.deleteAttempt(a.id); nav('/')
+  }
+  /** Stop the test now and keep it in Records as an ended (중단) attempt. */
+  const endNow = async () => {
+    const cur = aRef.current
+    if (!cur || !store || finishing.current) return
+    finishing.current = true; dirty.current = false
+    const modules = cur.modules.map((m, i) => (i === cur.current ? { ...m, done: true } : m)).filter(m => m.done)
+    let next: Attempt = { ...cur, modules }
+    const { correct, total } = scoreAttempt(next, bankById)
+    next = { ...next, status: 'done', ended: true, finishedAt: Date.now(), correct, total }
+    await store.saveAttempt(next)
+    const p = applyAttempt(progress, next, bankById, true)
+    await store.saveProgress(p); setProgress(p)
+    nav('/records/' + next.id, { replace: true })
   }
 
   const Grid = ({ big }: { big?: boolean }) => (
@@ -234,12 +249,12 @@ export default function TestRunner() {
           <button className={`tool ${hlMode ? 'on' : ''}`} onClick={() => setHlMode(!hlMode)} title="지문에서 드래그하면 형광펜, 클릭하면 지우기">
             <span className="ico">🖍</span>Highlights &amp; Notes
           </button>
+          <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
           <div className="more-wrap">
             <button className="tool" onClick={e => { e.stopPropagation(); setMoreOpen(!moreOpen) }}><span className="ico">⋮</span>More</button>
             {moreOpen && (
               <div className="more-pop" onClick={e => e.stopPropagation()}>
                 <button onClick={saveExit}>저장하고 나가기</button>
-                <button onClick={abandon} className="danger">시험 삭제</button>
               </div>
             )}
           </div>
@@ -329,6 +344,21 @@ export default function TestRunner() {
         </div>
       </footer>
 
+      {endOpen && (
+        <div className="pause-bg" onClick={() => setEndOpen(false)}>
+          <div className="pause end-dlg" onClick={e => e.stopPropagation()}>
+            <h3>시험을 끝낼까?</h3>
+            <p>지금까지 {a.modules.reduce((s, m) => s + Object.keys(m.answers).length, 0)}문제 답했어. 타이머는 잠시 멈춰 있어.</p>
+            <button className="end-opt" onClick={endNow}>
+              <b>중단 처리</b><span>지금까지 푼 것만 채점해서 Record에 “중단”으로 남겨. 안 푼 문제는 안 푼거로 그대로 둬.</span>
+            </button>
+            <button className="end-opt danger" onClick={abandon}>
+              <b>삭제</b><span>이 시험을 기록 없이 지워.</span>
+            </button>
+            <button className="link" onClick={() => setEndOpen(false)}>계속 풀기</button>
+          </div>
+        </div>
+      )}
       {paused && (
         <div className="pause-bg">
           <div className="pause">

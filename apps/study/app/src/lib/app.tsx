@@ -73,10 +73,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }
 
 /** Apply a finished attempt to per-question progress. */
-export function applyAttempt(prog: Progress, a: Attempt, bankById: Map<string, Question>): Progress {
+export function applyAttempt(prog: Progress, a: Attempt, bankById: Map<string, Question>, answeredOnly = false): Progress {
   const next = { ...prog }
   for (const m of a.modules) for (const id of m.qids) {
     const q = bankById.get(id); if (!q) continue
+    if (answeredOnly && !m.answers[id]) continue
     const ok = m.answers[id] === q.answer
     const cur = next[id] ?? { n: 0, last: false, wrong: 0, at: 0 }
     next[id] = { n: cur.n + 1, last: ok, wrong: cur.wrong + (ok ? 0 : 1), at: Date.now() }
