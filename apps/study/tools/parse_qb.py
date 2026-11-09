@@ -136,9 +136,17 @@ def esc(s): return html.escape(s, quote=False)
 def line_html(ln, style, ulmap):
     underl = ulmap.get(ln.get('pg'), [])
     out = []; cur = None; buf = ''
-    for c in ln['c']:
+    cs = ln['c']
+    sty = [style.get(c.fid, 'r') for c in cs]
+    for k, c in enumerate(cs):   # accented/special letters: follow the neighbouring ASCII letter
         t = c.get_text()
-        st = style.get(c.fid, 'r')
+        if ord(t[0]) > 127 and t.isalpha():
+            for kk in (k - 1, k + 1, k - 2, k + 2):
+                if 0 <= kk < len(cs) and cs[kk].get_text().isascii() and cs[kk].get_text().isalpha():
+                    sty[k] = sty[kk]; break
+    for k, c in enumerate(cs):
+        t = c.get_text()
+        st = sty[k]
         if t in PUNCT and cur is not None and t != '_': st = cur[0] if cur[0] != 'b' or t == ' ' else st
         if t in PUNCT and cur is None: st = 'r'
         u = any(x0 - 0.5 <= (c.x0 + c.x1) / 2 <= x1 + 0.5 and 0 <= y - c.btop <= 4 for (x0, x1, y) in underl)
