@@ -5,7 +5,7 @@ import { Account } from '../pages/Home'
 type Tab = 'new' | 'records' | 'analysis'
 const TABS: Record<'test' | 'words', [Tab, string][]> = {
   test: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis']],
-  words: [['new', 'New'], ['records', 'Records']],
+  words: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis']],
 }
 
 /** Top bar: logo (→ home) + TEST/WORDS switch on the left, page tabs in the middle, upload + account on the right. */

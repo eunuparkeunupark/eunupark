@@ -758,3 +758,7 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
   .review-passage { border: 0; padding: 0; }
 }
 .pill-lg { min-height: 48px; padding: 12px 32px; font-size: var(--fs-md); }
+/* words analysis */
+.st-row.wst { grid-template-columns: 64px minmax(0, 1fr) 44px 64px; }
+.weak-list li b.wl-word { color: var(--text); font-weight: 700; }
+.weak-list li > span { min-width: 0; }
