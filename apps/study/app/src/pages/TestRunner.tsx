@@ -31,7 +31,7 @@ export default function TestRunner() {
   const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
-  useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => { document.removeEventListener('fullscreenchange', f); exitFullscreen() } }, [])
+  useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const [split, setSplit] = useState(50)
   const [, force] = useState(0)
   const dirty = useRef(false)

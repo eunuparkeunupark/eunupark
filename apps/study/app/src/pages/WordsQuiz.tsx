@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/app'
+import FsButton from '../components/FsButton'
 import { buildChoices, firstCorrect, loadWordData, requeue, TIER_LABEL, type VocabSession, type WordData } from '../lib/words'
 
 export default function WordsQuiz() {
@@ -91,6 +92,7 @@ export default function WordsQuiz() {
   return (
     <div className="wquiz">
       <button className="back-arrow" title="나가기 (진행 상황 저장됨)" onClick={() => nav('/words/records')}>←</button>
+      <FsButton className="fs-home" />
       <div className="wq-progress">{doneN} / {s.items.length} · 남은 카드 {s.queue.length}</div>
       <div className="wq-card">
         <div className="wq-head">

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
-import { annotateSelection, removeAnnot, type AnnotColor, type AnnotMode } from '../lib/annot'
+import { annotateSelection, clearSelectionAnnots, removeAnnot, type AnnotColor, type AnnotMode } from '../lib/annot'
+import type { MyWord } from '../lib/types'
+import { aiAvailable, aiTranslate } from '../lib/ai'
 import { lookupBuiltin, lookupDefinition, normalizeSelection, sameWord, sentenceAround } from '../lib/vocab'
 
 interface Pick { word: string | null; ctx: string; qid?: string; canAnnot: boolean; x: number; y: number }
@@ -41,7 +43,7 @@ export default function VocabSelect() {
         setPick({
           word, ctx: sentenceAround(block.innerText || block.textContent || '', text.trim()),
           qid: (el?.closest('[data-qid]') as HTMLElement | null)?.dataset.qid,
-          canAnnot: !!el?.closest('[data-annot-key]'),
+          canAnnot: !!el?.closest('[data-annot-key], [data-note-host]'),
           x: Math.min(window.innerWidth - 330, Math.max(8, r.left + r.width / 2 - 160)), y: Math.max(8, r.top - 50),
         })
       }, 0)
@@ -59,7 +61,7 @@ export default function VocabSelect() {
     }
   }, [])
 
-  const show = (t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 1800) }
+  const show = (t: string) => { setToast(t); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 2800) }
 
   async function add(p: { word: string; ctx: string; qid?: string }, fromSelection: boolean) {
     setPick(null); if (fromSelection) window.getSelection()?.removeAllRanges()
@@ -68,16 +70,29 @@ export default function VocabSelect() {
     const sec = (p.qid && bankById.get(p.qid)?.section) || 'RW'
     const entry = { w: hit && sameWord(hit.w, p.word) ? hit.w : p.word, m: hit?.m, s: hit?.s, ctx: p.ctx, qid: p.qid, sec, at: Date.now() }
     await saveWords(cur => [entry, ...cur])
-    show(`“${entry.w}” → ${sec === 'MATH' ? 'Mathematics' : 'Reading & Writing'} 단어장${hit ? ` · ${hit.m}` : ''}`)
+    const where = sec === 'MATH' ? 'Mathematics' : 'Reading & Writing'
+    show(`“${entry.w}” → ${where} 단어장${hit ? ` · ${hit.m}` : aiAvailable ? ' · AI 번역 중…' : ''}`)
+    const patch = (p: Partial<MyWord>) => saveWords(cur => cur.map(w => (w.at === entry.at && w.w === entry.w ? { ...w, ...p } : w)))
+    // Haiku translates in the sentence's context (curated SAT-list meanings win when the word is in the list)
+    if (aiAvailable) {
+      try {
+        const ai = await aiTranslate(p.word, p.ctx)
+        const m = hit?.m || ai.m
+        await patch({ m: m || undefined, s: entry.s || ai.s || undefined })
+        show(`“${entry.w}” = ${m}`)
+        return
+      } catch (e) { show(`“${entry.w}” 추가됨 · AI 번역 실패: ${(e as Error).message}`) }
+    }
     if (!hit) {
       const def = await lookupDefinition(p.word)
-      if (def) await saveWords(cur => cur.map(w => (w.at === entry.at && w.w === entry.w ? { ...w, def } : w)))
+      if (def) await patch({ def })
     }
   }
   addRef.current = p => { add(p, false) }
 
   const setM = (m: AnnotMode) => { setMode(m); try { localStorage.setItem('ws-annot-mode', m) } catch { /* ignore */ } }
   const paint = (c: AnnotColor) => { if (annotateSelection(mode, c)) setPick(null) }
+  const erase = () => { if (clearSelectionAnnots()) setPick(null) }
 
   return (
     <>
@@ -95,6 +110,7 @@ export default function VocabSelect() {
                 <button className={mode === 'ul' ? 'on' : ''} onClick={() => setM('ul')} title="밑줄">밑줄</button>
               </span>
               {COLORS.map(c => <button key={c} className={`sel-dot ${c}`} onClick={() => paint(c)} title={{ red: '빨강', blue: '파랑', yellow: '노랑', green: '연두' }[c]} />)}
+              <button className="sel-erase" onClick={erase} title="선택한 곳의 형광펜/밑줄 지우기">지우기</button>
             </>
           )}
         </div>

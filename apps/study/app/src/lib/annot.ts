@@ -51,12 +51,20 @@ export type AnnotMode = 'hl' | 'ul'
 export type AnnotColor = 'red' | 'blue' | 'yellow' | 'green'
 
 /** Wrap the current selection (inside one annotatable block) in a highlight or underline. */
+const HOST = '[data-annot-key], [data-note-host]'
+const elOf = (n: Node) => (n.nodeType === 1 ? n : n.parentElement) as HTMLElement | null
+/** Saved text blocks persist through the annot store; note editors (data-note-host) save themselves on `input`. */
+function commit(host: HTMLElement) {
+  if (host.dataset.annotKey) saveAnnot(host.dataset.annotKey, host.innerHTML)
+  else host.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
 export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return false
   const range = sel.getRangeAt(0)
   const node = range.commonAncestorContainer
-  const host = ((node.nodeType === 1 ? node : node.parentElement) as HTMLElement | null)?.closest('[data-annot-key]') as HTMLElement | null
+  const host = elOf(node)?.closest(HOST) as HTMLElement | null
   if (!host) return false
   try {
     const el = document.createElement(mode === 'hl' ? 'mark' : 'span')
@@ -65,15 +73,31 @@ export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
     el.appendChild(range.extractContents())
     range.insertNode(el)
     sel.removeAllRanges()
-    saveAnnot(host.dataset.annotKey!, host.innerHTML)
+    commit(host)
     return true
   } catch { return false }
+}
+
+/** Remove every highlight/underline touched by the current selection. */
+export function clearSelectionAnnots(): boolean {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return false
+  const range = sel.getRangeAt(0)
+  const host = elOf(range.commonAncestorContainer)?.closest(HOST) as HTMLElement | null
+  if (!host) return false
+  const marks = [...host.querySelectorAll<HTMLElement>('[data-annot]')].filter(m => range.intersectsNode(m))
+  if (!marks.length) return false
+  marks.forEach(m => m.replaceWith(...Array.from(m.childNodes)))
+  host.normalize()
+  sel.removeAllRanges()
+  commit(host)
+  return true
 }
 
 /** Click on a highlight/underline removes it. */
 export function removeAnnot(el: HTMLElement) {
   const host = el.closest('[data-annot-key]') as HTMLElement | null
-  if (!host) return
+  if (!host || el.closest('[data-note-host]')) return
   el.replaceWith(...Array.from(el.childNodes))
   saveAnnot(host.dataset.annotKey!, host.innerHTML)
 }

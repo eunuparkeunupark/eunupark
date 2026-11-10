@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { useApp } from '../lib/app'
+import FsButton from '../components/FsButton'
 
 export default function Home() {
   const nav = useNavigate()
   return (
     <div className="home">
       <Account />
+      <FsButton className="fs-home" />
       <div className="home-center">
         <Logo />
         <div className="home-buttons">

@@ -30,7 +30,7 @@ export default function NewTest() {
   const [resetting, setResetting] = useState(false)
 
   // ----- left filters -----
-  const [status, setStatus] = useState<Set<Status>>(new Set())
+  const [status, setStatus] = useState<Set<Status>>(new Set(['unsolved']))
   const [section, setSection] = useState<Section>('RW')
   const [diffs, setDiffs] = useState<Set<Difficulty>>(new Set())
   const [openDomain, setOpenDomain] = useState<string | null>(RW_STRUCTURE[0].domain)

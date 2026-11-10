@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import Logo from './Logo'
 import { Account } from '../pages/Home'
+import FsButton from './FsButton'
 
 type Tab = 'new' | 'records' | 'analysis'
 const TABS: Record<'test' | 'words', [Tab, string][]> = {
@@ -27,6 +28,7 @@ export default function TopNav({ section, active }: { section: 'test' | 'words';
       </nav>
       <div className="topnav-right">
         {section === 'test' && <button className="btn ghost sm" onClick={() => nav('/import')}>Upload</button>}
+        <FsButton />
         <Account inline />
       </div>
     </header>

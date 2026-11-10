@@ -16,6 +16,8 @@ export default function RecordDetail() {
   const nav = useNavigate()
   const { store, bankById, recomputeProgress } = useApp()
   const [resuming, setResuming] = useState(false)
+  const [side, setSide] = useState(() => { try { return localStorage.getItem('ws-rd-side') !== '0' } catch { return true } })
+  const toggleSide = () => setSide(v => { try { localStorage.setItem('ws-rd-side', v ? '0' : '1') } catch { /* ignore */ } return !v })
   const [a, setA] = useState<Attempt | null>(null)
   useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
@@ -90,11 +92,11 @@ export default function RecordDetail() {
   return (
     <div className="detail rd-page">
       <TopNav section="test" active="records" />
-      <div className="rd-grid">
+      <div className={`rd-grid ${side ? '' : 'no-side'}`}>
         <div className="rd-left">
-          <ReviewRunner a={a} />
+          <ReviewRunner a={a} side={side} onSide={toggleSide} />
         </div>
-        <div className="card rd-side">
+        {side && <div className="card rd-side">
           <div className="rd-title">Record {a.no}</div>
           <div className="det-sub">{a.title} · {fmtDate(a.createdAt)}{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
           <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
@@ -151,7 +153,7 @@ export default function RecordDetail() {
             <button className="pill" onClick={() => nav('/test/records')}>나가기</button>
             <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   )
