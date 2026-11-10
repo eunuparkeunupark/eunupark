@@ -52,6 +52,18 @@ export async function aiQuestionFeedback(q: Question, mine: string, secs: number
   return (await callAI<{ text: string }>({ task: 'question', q: qPayload(q, mine, secs), images })).text
 }
 
+const KO = 'ws-ko:'
+export const cachedKo = (id: string): string => { try { return localStorage.getItem(KO + id) ?? '' } catch { return '' } }
+export const saveKo = (id: string, t: string) => { try { localStorage.setItem(KO + id, t) } catch { /* ignore */ } }
+
+/** Haiku: the explanation translated into Korean (math explanations are images, so those are sent along). */
+export async function aiRationaleKo(q: Question, store: Store | null): Promise<string> {
+  const text = q.rationale.map(plain).join('\n').trim()
+  const images = text ? [] : (await Promise.all([imageOf(q.rationaleImg, store)])).filter((x): x is { media_type: string; data: string } => !!x)
+  if (!text && !images.length) throw new Error('번역할 해설이 없어')
+  return (await callAI<{ text: string }>({ task: 'rationale_ko', text, images })).text
+}
+
 export interface SkillLine { skill: string; n: number; c: number; avgSec: number; slow: number }
 export async function aiAnalysis(section: string, stats: SkillLine[], wrong: QPayload[]): Promise<string> {
   return (await callAI<{ text: string }>({ task: 'analysis', section, stats, wrong })).text
@@ -74,6 +86,7 @@ export function reviewText(q: Question, mine: string, secs: number, ok: boolean,
     hasImg && math ? '(수학 문제의 식·그림은 텍스트로 못 담아서 "이미지 저장"으로 따로 저장해줘)' : '',
     P.rationale && `■ 해설\n${P.rationale}`,
     (n(note.why) || n(note.t) || n(note.r)) && `■ 내 메모\n${[['WHY', note.why], ['T', note.t], ['R', note.r]].filter(([, v]) => n(v)).map(([k, v]) => `${k}: ${n(v)}`).join('\n')}`,
+    cachedKo(q.id) && `■ 해설 (한글 번역)\n${cachedKo(q.id)}`,
     note.ai && `■ AI 피드백\n${note.ai}`,
   ]
   return lines.filter((x): x is string => !!x).join('\n\n').replace(/\n\n(결과:)/, '\n$1')

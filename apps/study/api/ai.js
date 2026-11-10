@@ -78,6 +78,18 @@ module.exports = async (req, res) => {
       return res.status(200).json({ text: await claude({ model: SMART, max_tokens: 900, system: SYS_STUDENT, content }) })
     }
 
+    if (b.task === 'rationale_ko') {
+      const content = []
+      for (const im of (b.images || []).slice(0, 3)) {
+        if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) content.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
+      }
+      content.push({ type: 'text', text: b.text ? `다음 SAT 해설을 한국어로 번역해줘:\n\n${cut(b.text, 6000)}` : '위 이미지는 SAT 수학 해설이야. 내용을 한국어로 풀어서 번역/설명해줘. 수식은 그대로 써.' })
+      return res.status(200).json({ text: await claude({
+        model: FAST, max_tokens: 2000, content,
+        system: 'SAT 해설을 자연스러운 한국어로 번역해. 규칙: "Choice A is incorrect" → "선택지 A는 오답이야:" 식으로 문단 구조를 유지. 따옴표 안의 영어 단어/구는 원문 그대로 두고 필요하면 바로 뒤에 한국어 뜻을 괄호로 붙여. 번역문만 출력하고 마크다운 기호(#, **)는 쓰지 마.',
+      }) })
+    }
+
     if (b.task === 'analysis') {
       const stats = (b.stats || []).slice(0, 20).map(s => `• ${s.skill}: ${s.c}/${s.n} (${s.n ? Math.round((s.c / s.n) * 100) : 0}%), 평균 ${s.avgSec}초${s.slow ? `, 느린 정답 ${s.slow}` : ''}`).join('\n')
       const wrong = (b.wrong || []).slice(0, 12).map(qBlock).join('\n\n---\n')

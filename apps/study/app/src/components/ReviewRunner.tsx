@@ -5,11 +5,12 @@ import { fmtClock } from '../lib/attempts'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
-import { aiQuestionFeedback, reviewText } from '../lib/ai'
+import { aiQuestionFeedback, cachedKo, reviewText } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
 import NoteEditor from './NoteEditor'
+import KoRationale from './KoRationale'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
 interface View { mi: number; idx: number; explain: boolean }
@@ -148,7 +149,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
             ))}
           </div>
         </section>
-        <section className="sc-q rv-right vocab-src" data-qid={q.id}>
+        <section className="sc-q rv-col-right vocab-src" data-qid={q.id}>
           {q.prompt && <Annotatable {...ak('q')}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
           {q.type === 'spr' ? (
             <div className="spr-box">
@@ -167,6 +168,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
           {view.explain && (
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
+              <KoRationale q={q} />
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
               <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
@@ -237,6 +239,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
                 )}
                 <div className="rationale">
                   <div className="ca">Correct Answer: {answerLabel(q)}</div>
+                  {cachedKo(q.id) && <div className="ko-box"><div className="ko-head"><b>🇰🇷 한글 번역</b></div><div className="ko-text">{cachedKo(q.id)}</div></div>}
                   {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
                   <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
                 </div>

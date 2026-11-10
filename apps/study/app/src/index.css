@@ -802,7 +802,7 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .note-edit { min-height: 38px; font-size: 15px; line-height: 1.5; outline: none; white-space: pre-wrap; word-break: break-word; cursor: text; }
 .note-edit:empty::before { content: attr(data-ph); color: var(--text-3); pointer-events: none; }
 .note-box.why .note-edit { min-height: 60px; }
-.rv-right { display: flex; flex-direction: column; }
+.rv-col-right { display: flex; flex-direction: column; }
 .ai-fb { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .ai-head { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: var(--fs-sm); }
 .ai-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; background: var(--accent-soft); border-radius: var(--r-md); padding: 12px 16px; width: 100%; }
@@ -857,3 +857,9 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .foot-arrow:disabled { background: var(--surface-3); color: var(--text-3); opacity: 1; }
 .rv-left .note-boxes { max-height: 88%; }
 .rv-left .note-boxes { max-height: 75%; }
+
+/* Korean translation of explanations */
+.ko-box { background: var(--info-soft); border-radius: var(--r-md); padding: 10px 14px; margin: 8px 0 12px; }
+.ko-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); color: var(--info); margin-bottom: 4px; }
+.ko-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; color: var(--text); font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
+.choice[role=button] { cursor: pointer; user-select: text; }

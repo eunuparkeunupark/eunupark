@@ -5,6 +5,7 @@ import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
 import Annotatable from '../components/Annotatable'
+import KoRationale from '../components/KoRationale'
 import { useAttemptAnnots } from '../lib/annot'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
@@ -270,7 +271,7 @@ export default function TestRunner() {
               <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
           ) : (
-            <span className="tool hint-tool" title="지문·질문·해설에서 글자를 드래그하면 단어장 추가 / 형광펜 / 밑줄 도구가 떠. 칠한 곳을 클릭하면 지워져."><span className="ico">🖍</span>드래그 도구</span>
+null
           )}
           <button className={`tool ${fs ? 'on' : ''}`} onClick={e => { e.stopPropagation(); fs ? exitFullscreen() : enterFullscreen() }}><span className="ico">⛶</span>{fs ? '창 모드' : '전체화면'}</button>
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
@@ -339,10 +340,13 @@ export default function TestRunner() {
                 const tcls = revealed ? (L === q.answer ? 'rv-right' : sel ? 'rv-wrong' : '') : ''
                 return (
                   <div key={L} className="choice-row">
-                    <button className={`choice ${tcls || (sel ? 'sel' : '')} ${crossed ? 'crossed' : ''}`} onClick={() => choose(L)}>
+                    {/* a div, not a button: text in it can be drag-selected (to add a word); a drag doesn't pick the answer */}
+                    <div role="button" tabIndex={0} className={`choice ${tcls || (sel ? 'sel' : '')} ${crossed ? 'crossed' : ''}`}
+                      onClick={() => { if (window.getSelection()?.toString().trim()) return; choose(L) }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(L) } }}>
                       <span className="letter">{L}</span>
                       <ChoiceBody q={q} i={i} />
-                    </button>
+                    </div>
                     {elim && (crossed
                       ? <button className="undo" onClick={() => toggleElim(L)}>Undo</button>
                       : <button className="strike" onClick={() => toggleElim(L)} aria-label={`Eliminate ${L}`}><span>{L}</span></button>)}
@@ -357,6 +361,7 @@ export default function TestRunner() {
                 {showExp && (
                   <div className="rationale">
                     <div className="ca">Correct Answer: {answerLabel(q)}</div>
+                    <KoRationale q={q} />
                     {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
                     <Annotatable k={`t:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
                   </div>
