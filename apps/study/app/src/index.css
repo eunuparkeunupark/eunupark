@@ -31,17 +31,12 @@ input, select { font: inherit; }
 code { background: #eee; padding: 1px 5px; border-radius: 4px; }
 
 /* ---------- logo ---------- */
-.logo { display: inline-flex; align-items: center; gap: 14px; user-select: none; }
+.logo { display: inline-flex; align-items: center; user-select: none; }
 .logo[role=button] { cursor: pointer; }
-.logo-text { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; letter-spacing: -1px; text-shadow: 4px 5px 4px rgba(0,0,0,.22); }
-.logo-mark { background: var(--yellow); display: inline-grid; place-items: center; box-shadow: 1px 2px 3px rgba(0,0,0,.15); }
-.logo-mark span { border: solid var(--ink); display: block; }
-.logo-lg .logo-text { font-size: 92px; }
-.logo-lg .logo-mark { width: 78px; height: 116px; }
-.logo-lg .logo-mark span { width: 46px; height: 60px; border-width: 6px; }
-.logo-sm .logo-text { font-size: 38px; text-shadow: 2px 3px 3px rgba(0,0,0,.22); }
-.logo-sm .logo-mark { width: 30px; height: 44px; gap: 8px; }
-.logo-sm .logo-mark span { width: 17px; height: 23px; border-width: 3px; }
+.logo img { display: block; height: 100%; width: auto; filter: drop-shadow(3px 4px 3px rgba(0,0,0,.22)); }
+.logo-lg { height: 72px; }
+.logo-sm { height: 42px; }
+.logo-sm img { filter: drop-shadow(2px 3px 2px rgba(0,0,0,.2)); }
 
 .center-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; }
 
@@ -57,10 +52,15 @@ code { background: #eee; padding: 1px 5px; border-radius: 4px; }
 .pill-lg { background: #fff; font-size: 26px; padding: 18px 0; width: 270px; }
 
 /* ---------- home ---------- */
-.home { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding-top: 18vh; gap: 20vh; position: relative; }
-.home-buttons { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; }
-.home-foot { position: absolute; bottom: 22px; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; flex-wrap: wrap; justify-content: center; padding: 0 16px; }
-.home-foot .sep { color: #ccc; }
+.home { min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; }
+.home-center { display: flex; flex-direction: column; align-items: center; gap: 26px; margin-top: -60px; }
+.home-buttons { display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; }
+.home .pill-lg { width: 136px; font-size: 19px; padding: 11px 0; }
+.account { position: absolute; top: 12px; right: 12px; z-index: 20; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; padding: 0; border: 2px solid #bbb; background: #ddd; overflow: hidden; box-shadow: var(--shadow); display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #555; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.account-pop { position: absolute; right: 0; top: 52px; background: #fff; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.2); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 220px; font-size: 14px; }
+.account-pop .pill { font-size: 13px; padding: 6px 14px; margin-top: 6px; align-self: flex-start; box-shadow: none; }
 
 /* ---------- layout shells ---------- */
 .topbar { display: flex; justify-content: center; padding: 14px 0 12px; }
@@ -320,10 +320,7 @@ td.bad { color: var(--bad); font-weight: 700; }
 @media (max-width: 720px) {
   .nt-grid { grid-template-columns: 1fr; }
   .newtest { padding: 0 16px 24px; }
-  .logo-lg .logo-text { font-size: 56px; }
-  .logo-lg .logo-mark { width: 48px; height: 72px; }
-  .logo-lg .logo-mark span { width: 28px; height: 38px; border-width: 4px; }
-  .pill-lg { width: 200px; font-size: 22px; }
+  .logo-lg { height: 54px; }
   .rec-row { grid-template-columns: 1fr; gap: 6px; border-radius: 26px; font-size: 15px; }
   .rec-meta { flex-wrap: wrap; justify-content: center; }
   .r-body { grid-template-columns: 1fr !important; overflow: auto; }
@@ -406,6 +403,8 @@ td.bad { color: var(--bad); font-weight: 700; }
 
 /* ---------- top nav (NEW / RECORDS) ---------- */
 .topnav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 16px 10px; }
+.topnav-right { display: flex; justify-content: flex-end; }
+.import-link { font-size: 12px; color: #777; }
 .topnav-left { display: flex; gap: 10px; }
 .nav-pill { font-size: 15px; padding: 7px 22px; background: #fff; }
 .nav-pill.on { background: var(--pill-on); }
@@ -497,3 +496,5 @@ td.bad { color: var(--bad); font-weight: 700; }
 }
 .wtable .my-tag { font-weight: 700; color: #a66b00; background: #fff3d6; }
 .reset-link { align-self: flex-end; font-size: 12px; color: #888; margin: -12px 4px -8px 0; }
+.wstatus .pill { font-size: 14px; padding: 7px 4px; }
+.wstatus + .tier-btns { margin-top: 6px; }

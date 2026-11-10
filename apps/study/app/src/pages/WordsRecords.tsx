@@ -17,7 +17,7 @@ export default function WordsRecords() {
   const pages = Math.max(1, Math.ceil(list.length / PER))
   const cur = Math.min(page, pages)
   const remove = async (s: VocabSession) => {
-    if (!store || !confirm(`Record ${s.no}를 삭제할까?`)) return
+    if (!store || !confirm(`Record ${s.no}를 삭제할까? 이 기록의 정답·오답 표시도 사라져.`)) return
     await store.deleteVocab(s.id); setList(list.filter(x => x.id !== s.id))
   }
   return (

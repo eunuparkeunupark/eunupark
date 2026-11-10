@@ -43,6 +43,14 @@ export interface VocabSession {
   ended?: boolean
 }
 
+/** Latest result per word across all word records (deleting a record removes its results). */
+export function wordStatus(sessions: VocabSession[]): Map<string, boolean> {
+  const m = new Map<string, boolean>()
+  for (const s of [...sessions].sort((a, b) => a.createdAt - b.createdAt))
+    for (const [w, ok] of Object.entries(s.first)) m.set(w.toLowerCase(), ok)
+  return m
+}
+
 export const firstCorrect = (s: VocabSession) => Object.values(s.first).filter(Boolean).length
 
 export function shuffle<T>(a: T[]): T[] {

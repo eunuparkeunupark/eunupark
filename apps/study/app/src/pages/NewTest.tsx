@@ -242,7 +242,7 @@ export default function NewTest() {
                   )
                 })}
                 {pageItems.length === 0 && (
-                  <tr><td colSpan={5} className="empty">{bank.length === 0 ? '문제은행이 비어 있어. 홈 화면 아래 “문제 가져오기”로 추가해줘.' : '조건에 맞는 문제가 없어.'}</td></tr>
+                  <tr><td colSpan={5} className="empty">{bank.length === 0 ? '문제은행이 비어 있어. 오른쪽 위 “문제 가져오기”로 추가해줘.' : '조건에 맞는 문제가 없어.'}</td></tr>
                 )}
               </tbody>
             </table>

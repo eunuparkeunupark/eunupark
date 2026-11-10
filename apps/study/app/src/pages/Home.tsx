@@ -1,34 +1,48 @@
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { useApp } from '../lib/app'
 
 export default function Home() {
   const nav = useNavigate()
-  const { bank, mode, user, signOut } = useApp()
   return (
     <div className="home">
-      <Logo />
-      <div className="home-buttons">
-        <button className="pill pill-lg" onClick={() => nav('/test/new')}>TEST</button>
-        <button className="pill pill-lg" onClick={() => nav('/words/new')}>WORDS</button>
+      <Account />
+      <div className="home-center">
+        <Logo />
+        <div className="home-buttons">
+          <button className="pill pill-lg" onClick={() => nav('/test/new')}>Test</button>
+          <button className="pill pill-lg" onClick={() => nav('/words/new')}>Words</button>
+        </div>
       </div>
-      <div className="home-foot">
-        <span>문제 {bank.length.toLocaleString()}개</span>
-        <span className="sep">|</span>
-        <button className="link" onClick={() => nav('/import')}>문제 가져오기</button>
-        {mode === 'firebase' ? (
-          <>
-            <span className="sep">|</span>
-            <span>{user?.email}</span>
-            <button className="link" onClick={() => signOut()}>로그아웃</button>
-          </>
-        ) : (
-          <>
-            <span className="sep">|</span>
-            <span className="warn">로컬 모드 (이 브라우저에만 저장)</span>
-          </>
-        )}
-      </div>
+    </div>
+  )
+}
+
+/** Signed-in Google account in the top-right corner (click for email / sign out). */
+export function Account() {
+  const { mode, user, signOut } = useApp()
+  const [open, setOpen] = useState(false)
+  const [broken, setBroken] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [open])
+  const initial = (user?.name || '?').trim().charAt(0).toUpperCase()
+  return (
+    <div className="account" onClick={e => e.stopPropagation()}>
+      <button className="avatar" onClick={() => setOpen(!open)} title={user?.email}>
+        {user?.photo && !broken ? <img src={user.photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span>{initial}</span>}
+      </button>
+      {open && (
+        <div className="account-pop">
+          <b>{user?.name}</b>
+          <span className="muted">{mode === 'firebase' ? user?.email : '로컬 모드 (이 브라우저에만 저장)'}</span>
+          {mode === 'firebase' && <button className="pill" onClick={() => signOut()}>로그아웃</button>}
+        </div>
+      )}
     </div>
   )
 }

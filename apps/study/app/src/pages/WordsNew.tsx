@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import { useApp } from '../lib/app'
-import { DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, type DeckId, type WordData, type WordItem } from '../lib/words'
+import { DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, wordStatus, type DeckId, type WordData, type WordItem } from '../lib/words'
+
+type WStatus = 'unsolved' | 'solved' | 'wrong'
+const WSTATUS: [WStatus, string][] = [['unsolved', '안푼거'], ['solved', '푼거'], ['wrong', '틀린거']]
 
 const PER = 20
 const TIERS = [{ t: 1, label: 'Important' }, { t: 2, label: 'Normal' }, { t: 3, label: 'Less Important' }]
@@ -20,8 +23,16 @@ export default function WordsNew() {
   const [size, setSize] = useState(25)
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<Set<WStatus>>(new Set())
+  const [wst, setWst] = useState<Map<string, boolean>>(new Map())
 
   useEffect(() => { loadWordData().then(setData).catch(() => setErr('단어 데이터를 불러오지 못했어.')) }, [])
+  useEffect(() => { store?.listVocab().then(l => setWst(wordStatus(l))) }, [store])
+  const stOk = (x: WordItem) => {
+    if (status.size === 0) return true
+    const r = wst.get(x.w.toLowerCase())
+    return (status.has('unsolved') && r === undefined) || (status.has('solved') && r !== undefined) || (status.has('wrong') && r === false)
+  }
 
   const myRW = useMemo(() => myItems(words, bankById, 'RW'), [words, bankById])
   const myMath = useMemo(() => myItems(words, bankById, 'MATH'), [words, bankById])
@@ -38,7 +49,7 @@ export default function WordsNew() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckItems, deck, tiers])
 
-  const filtered = deckItems.filter(x => (deck !== 'rw' || (x.mine ? tiers.size === 0 : tiers.size === 0 || tiers.has(x.t!))) && (groups.size === 0 || groups.has(groupOf(x))))
+  const filtered = deckItems.filter(x => stOk(x) && (deck !== 'rw' || (x.mine ? tiers.size === 0 : tiers.size === 0 || tiers.has(x.t!))) && (groups.size === 0 || groups.has(groupOf(x))))
   const usable = filtered.filter(x => x.m)
   const pages = Math.max(1, Math.ceil(filtered.length / PER))
   const cur = Math.min(page, pages)
@@ -78,7 +89,7 @@ export default function WordsNew() {
                     {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p" />}</>
                       : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
-                    <td className="c-w">{x.w}</td>
+                    <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
                     <td className="c-m">
                       {x.mine
                         ? <input className="my-m" defaultValue={words.find(y => y.w === x.w)?.m ?? ''} placeholder={x.m || '뜻 입력'} onBlur={e => { const v = e.target.value.trim(); if (v !== (words.find(y => y.w === x.w)?.m ?? '')) updateMy(x.w, v) }} />
@@ -97,6 +108,11 @@ export default function WordsNew() {
         </div>
 
         <div className="card words-right">
+          <div className="row3 wstatus">
+            {WSTATUS.map(([k, label]) => (
+              <button key={k} className={`pill ${status.has(k) ? 'on' : ''}`} onClick={() => toggle(status, k, setStatus)}>{label}</button>
+            ))}
+          </div>
           {deck === 'rw' && (
             <div className="tier-btns">
               {TIERS.map(({ t, label }) => (

@@ -4,7 +4,7 @@ import { getStore, type Store } from './store'
 import { isCorrect } from './grading'
 import type { Attempt, MyWord, Progress, Question, ResetAt, Section } from './types'
 
-export interface AppUser { name: string; email: string }
+export interface AppUser { name: string; email: string; photo?: string }
 
 interface Ctx {
   mode: 'local' | 'firebase'
@@ -51,7 +51,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let unsub = () => {}
     import('./firebase').then(({ onUser }) => {
       unsub = onUser(u => {
-        setUser(u ? { name: u.displayName || u.email || 'Student', email: (u.email || '').toLowerCase() } : null)
+        setUser(u ? { name: u.displayName || u.email || 'Student', email: (u.email || '').toLowerCase(), photo: u.photoURL || undefined } : null)
         setAuthReady(true)
       })
     })
