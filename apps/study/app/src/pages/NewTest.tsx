@@ -47,7 +47,7 @@ export default function NewTest() {
     const el = fillRef.current; if (!el) return
     const calc = () => {
       const head = el.querySelector('thead')?.getBoundingClientRect().height ?? 40
-      const h = (el.clientHeight - head) / 20
+      const h = (el.clientHeight - head - 2) / 20
       setRowH(h >= 26 ? Math.floor(h * 10) / 10 : undefined)
     }
     const ro = new ResizeObserver(calc); ro.observe(el); calc()

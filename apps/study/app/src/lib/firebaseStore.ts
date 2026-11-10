@@ -82,7 +82,15 @@ export function createFirebaseStore(): Store {
       return s.exists() ? (s.data() as Attempt) : undefined
     },
     async saveAttempt(a) { await setDoc(doc(db, 'users', uid(), 'attempts', a.id), clean(a)) },
-    async deleteAttempt(id) { await deleteDoc(doc(db, 'users', uid(), 'attempts', id)) },
+    async deleteAttempt(id) {
+      await deleteDoc(doc(db, 'users', uid(), 'attempts', id))
+      await deleteDoc(doc(db, 'users', uid(), 'annots', id)).catch(() => {})
+    },
+    async getAnnots(aid) {
+      const s = await getDoc(doc(db, 'users', uid(), 'annots', aid))
+      return s.exists() ? ((s.data().items as { k: string; h: string }[]) ?? []) : []
+    },
+    async saveAnnots(aid, items) { await setDoc(doc(db, 'users', uid(), 'annots', aid), { items: clean(items) }) },
     async getProgress() {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'progress'))
       return s.exists() ? ((s.data().q as Progress) ?? {}) : {}

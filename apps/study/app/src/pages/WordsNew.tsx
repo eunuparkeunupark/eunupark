@@ -28,7 +28,7 @@ export default function WordsNew() {
   const [rowH, setRowH] = useState<number | undefined>(undefined)
   useEffect(() => {
     const el = fillRef.current; if (!el) return
-    const calc = () => { const h = el.clientHeight / PER; setRowH(h >= 26 ? Math.floor(h * 10) / 10 : undefined) }
+    const calc = () => { const h = (el.clientHeight - 2) / PER; setRowH(h >= 26 ? Math.floor(h * 10) / 10 : undefined) }
     const ro = new ResizeObserver(calc); ro.observe(el); calc()
     return () => ro.disconnect()
   }, [])

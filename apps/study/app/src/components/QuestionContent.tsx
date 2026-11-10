@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/app'
 import type { Part } from '../lib/types'
+import Annotatable from './Annotatable'
 
 /** `native`: draw at the stored display size (math question/choice/rationale images). */
 export function Figure({ part, native, zoom = 1.4 }: { part: Extract<Part, { type: 'img' }>; native?: boolean; zoom?: number }) {
@@ -35,14 +36,20 @@ function foldVerse(parts: Part[]): Part[] {
   return out
 }
 
-export function Passage({ parts: raw, native }: { parts: Part[]; native?: boolean }) {
+/**
+ * `annot`: make each text block highlightable on its own (figures stay out of the saved HTML).
+ * Keys are `${annot.k}:${i}`; `annot.fb` is the fallback key prefix (test-time marks shown in 오답노트).
+ */
+export function Passage({ parts: raw, native, annot }: { parts: Part[]; native?: boolean; annot?: { k: string; fb?: string } }) {
   const parts = foldVerse(raw)
+  const wrap = (i: number | string, node: React.ReactNode) =>
+    annot ? <Annotatable key={'a' + i} k={`${annot.k}:${i}`} fb={annot.fb && `${annot.fb}:${i}`}>{node}</Annotatable> : node
   // group consecutive bullet paragraphs into lists
   const out: React.ReactNode[] = []
   let bullets: string[] = []
   const flush = (k: number) => {
     if (bullets.length) {
-      out.push(<ul key={'ul' + k} className="notes">{bullets.map((b, i) => <li key={i} dangerouslySetInnerHTML={{ __html: b }} />)}</ul>)
+      out.push(wrap('ul' + k, <ul key={'ul' + k} className="notes">{bullets.map((b, i) => <li key={i} dangerouslySetInnerHTML={{ __html: b }} />)}</ul>))
       bullets = []
     }
   }
@@ -52,7 +59,7 @@ export function Passage({ parts: raw, native }: { parts: Part[]; native?: boolea
       return
     }
     flush(i)
-    if (p.type === 'p') out.push(<p key={i} className={(p as { verse?: boolean }).verse ? 'verse' : undefined} dangerouslySetInnerHTML={{ __html: p.html }} />)
+    if (p.type === 'p') out.push(wrap(i, <p key={i} className={(p as { verse?: boolean }).verse ? 'verse' : undefined} dangerouslySetInnerHTML={{ __html: p.html }} />))
     else out.push(<Figure key={i} part={p} native={native} />)
   })
   flush(parts.length)

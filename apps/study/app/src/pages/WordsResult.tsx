@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import Logo from '../components/Logo'
+import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import { useApp } from '../lib/app'
 import { DECK_LABEL, firstCorrect, newSession, type VocabSession, type WordItem } from '../lib/words'
@@ -36,7 +36,7 @@ export default function WordsResult() {
 
   return (
     <div className="words-page">
-      <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
+      <TopNav section="words" active="records" />
       <div className="words-grid">
         <div className="words-left">
           <div className="wtable-holder">

@@ -3,8 +3,10 @@ import { useApp } from '../lib/app'
 import { fmtClock } from '../lib/attempts'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 import { answerLabel, isCorrect } from '../lib/grading'
+import { isSlow } from '../lib/analysis'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
+import { useAttemptAnnots } from '../lib/annot'
 import DiffBars from './DiffBars'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
@@ -14,6 +16,7 @@ type SetView = (f: (v: View) => View) => void
 /** 오답노트: a clean question card in the page (navigable); ⛶ → fullscreen Bluebook review with WHY/T/R notes. */
 export default function ReviewRunner({ a }: { a: Attempt }) {
   const { store } = useApp()
+  useAttemptAnnots(a.id)
   const [full, setFull] = useState(false)
   const [view, setView] = useState<View>({ mi: 0, idx: 0, navOpen: false, explain: false })
   const [notes, setNotes] = useState<Notes>({})
@@ -80,7 +83,7 @@ function Grid({ a, view, setView, onPick }: { a: Attempt; view: View; setView: S
       <div className="navgrid">
         {qs.map((qq, i) => {
           const a2 = mod.answers[qq.id]
-          const st = isCorrect(qq, a2) ? 'rv-ok' : a2 ? 'rv-bad' : 'rv-none'
+          const st = isCorrect(qq, a2) ? (isSlow(qq, mod.timeSpent[qq.id] || 0) ? 'rv-ok rv-slow' : 'rv-ok') : a2 ? 'rv-bad' : 'rv-none'
           return (
             <button key={qq.id} className={`navnum ${st} ${i === view.idx ? 'cur' : ''}`} onClick={() => { setView(v => ({ ...v, idx: i, explain: false })); onPick?.() }}>
               {mod.marked.includes(qq.id) && <span className="flag" />}
@@ -109,9 +112,9 @@ function SmallCard({ a, view, setView, onExpand, hasNote }: { a: Attempt; view: 
         <button className="sc-expand" title="전체화면 · 오답노트" onClick={onExpand}>⛶</button>
       </div>
       <div className={`sc-body ${math ? 'math' : ''}`}>
-        <div className="sc-pass">{math ? <Passage parts={q.passage} native /> : <Annotatable k={`r:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}</div>
+        <div className="sc-pass"><Passage parts={q.passage} native={math} annot={{ k: `r:${a.id}:${q.id}:p`, fb: `t:${a.id}:${q.id}:p` }} /></div>
         <div className="sc-q">
-          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
+          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`} fb={`t:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
           {q.type === 'spr' ? (
             <div className="spr-box">
               <label>Student-produced response</label>
@@ -135,7 +138,7 @@ function SmallCard({ a, view, setView, onExpand, hasNote }: { a: Attempt; view: 
           <button className="qnav-btn" onClick={() => setGridOpen(!gridOpen)}>
             {a.modules.length > 1 ? `${mod.section === 'MATH' ? 'Math' : 'R&W'} ${mod.label} · ` : ''}{view.idx + 1} / {qs.length} {gridOpen ? '▴' : '▾'}
           </button>
-          <span className={`verdict-tag ${ok ? 'ok' : 'bad'}`}>{ok ? '정답' : ans ? '오답' : '안 품'}</span>
+          <Verdict ok={ok} answered={!!ans} q={q} t={mod.timeSpent[q.id] || 0} />
           {hasNote(q.id) && <span className="note-dot" title="오답노트 있음">✎</span>}
           {gridOpen && <div className="nav-pop sc-pop"><Grid a={a} view={view} setView={setView} onPick={() => setGridOpen(false)} /></div>}
         </div>
@@ -186,7 +189,7 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
       <main className="r-body" style={{ gridTemplateColumns: `${math ? 58 : 50}% 0px 1fr` }}>
         <section className={`r-pass ${math ? 'math' : ''} vocab-src rv-pass`} data-qid={q.id}>
           <div className="rv-pass-text">
-            {math ? <Passage parts={q.passage} native /> : <Annotatable k={`r:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}
+            <Passage parts={q.passage} native={math} annot={{ k: `r:${a.id}:${q.id}:p`, fb: `t:${a.id}:${q.id}:p` }} />
           </div>
           <div className="note-boxes">
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
@@ -202,10 +205,10 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
           <div className="qbar">
             <span className="qnum">{idx + 1}</span>
             <span className={`mark ${mod.marked.includes(q.id) ? 'on' : ''}`}><span className="bm" />Mark for Review</span>
-            <span className={`verdict-tag ${ok ? 'ok' : 'bad'}`}>{ok ? '정답' : ans ? '오답' : '안 품'}</span>
+            <Verdict ok={ok} answered={!!ans} q={q} t={mod.timeSpent[q.id] || 0} />
           </div>
           <div className="dash thin" />
-          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
+          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`} fb={`t:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
           {q.type === 'spr' ? (
             <div className="spr-box">
               <label>Student-produced response</label>
@@ -225,7 +228,7 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-              <Annotatable k={`r:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
+              <Annotatable k={`r:${a.id}:${q.id}:r`} fb={`t:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
             </div>
           )}
         </section>
@@ -238,7 +241,7 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
           {navOpen && (
             <div className="nav-pop">
               <div className="np-head"><b>{title} Questions</b><button className="x" onClick={() => setNavOpen(false)}>×</button></div>
-              <div className="legend"><span><i className="lg-ok" />정답</span><span><i className="lg-bad" />오답</span><span><i className="lg-flag" />For Review</span></div>
+              <div className="legend"><span><i className="lg-ok" />정답</span><span><i className="lg-ok lg-slow" />느린 정답</span><span><i className="lg-bad" />오답</span><span><i className="lg-flag" />For Review</span></div>
               <Grid a={a} view={view} setView={setView} />
             </div>
           )}
@@ -249,5 +252,16 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
         </div>
       </footer>
     </div>
+  )
+}
+
+/** 정답 / 오답 / 안 품 + time spent (amber when slower than 1.5× the official pace). */
+function Verdict({ ok, answered, q, t }: { ok: boolean; answered: boolean; q: Question; t: number }) {
+  const slow = isSlow(q, t)
+  return (
+    <>
+      <span className={`verdict-tag ${ok ? 'ok' : 'bad'}`}>{ok ? '정답' : answered ? '오답' : '안 품'}</span>
+      <span className={`time-tag ${slow ? 'slow' : ''}`} title={slow ? '권장 속도의 1.5배보다 오래 걸림' : '이 문제에 쓴 시간'}>⏱ {fmtClock(t)}{slow ? ' · 느림' : ''}</span>
+    </>
   )
 }

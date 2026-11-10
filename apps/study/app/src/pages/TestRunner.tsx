@@ -5,6 +5,7 @@ import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
 import Annotatable from '../components/Annotatable'
+import { useAttemptAnnots } from '../lib/annot'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
@@ -16,6 +17,7 @@ export default function TestRunner() {
   const nav = useNavigate()
   const { store, bank, bankById, progress, user, recomputeProgress } = useApp()
   const [a, setA] = useState<Attempt | null>(null)
+  useAttemptAnnots(id)
   const [idx, setIdx] = useState(0)
   const [view, setView] = useState<View>('question')
   const [paused, setPaused] = useState(false)
@@ -306,7 +308,7 @@ export default function TestRunner() {
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
           <section className={`r-pass vocab-src ${mathMod ? 'math' : ''}`} data-qid={q.id}>
-            {mathMod ? <Passage parts={q.passage} native /> : <Annotatable k={`t:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}
+            <Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} />
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>

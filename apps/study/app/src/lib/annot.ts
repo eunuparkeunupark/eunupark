@@ -1,11 +1,48 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
+import { getStore } from './store'
 
-/** In-memory highlights/underlines: the annotated HTML of each area, keyed by `${scope}:${qid}:${area}`. */
+/**
+ * Highlights/underlines: the annotated HTML of each text block, keyed by `${scope}:${attemptId}:${qid}:${area}`
+ * (scope `t` = during the test, `r` = 오답노트). Kept in memory and saved per attempt to the store (Google account).
+ */
 const store = new Map<string, string>()
 const subs = new Set<() => void>()
 const emit = () => subs.forEach(f => f())
+const loaded = new Set<string>()
+const timers = new Map<string, number>()
 
-export function saveAnnot(key: string, html: string) { store.set(key, html); emit() }
+const aidOf = (key: string) => key.split(':')[1] ?? ''
+
+function persist(aid: string) {
+  clearTimeout(timers.get(aid))
+  timers.set(aid, window.setTimeout(async () => {
+    timers.delete(aid)
+    const items = [...store.entries()].filter(([k]) => aidOf(k) === aid).map(([k, h]) => ({ k, h }))
+    try { await (await getStore()).saveAnnots(aid, items) } catch (e) { console.error('annot save failed', e) }
+  }, 700))
+}
+
+export function saveAnnot(key: string, html: string) { store.set(key, html); emit(); persist(aidOf(key)) }
+
+/** Load an attempt's saved marks once (call from any screen that shows that attempt). */
+export function useAttemptAnnots(aid: string | undefined) {
+  useEffect(() => {
+    if (!aid || loaded.has(aid)) return
+    loaded.add(aid)
+    getStore().then(s => s.getAnnots(aid)).then(items => {
+      let changed = false
+      for (const { k, h } of items) if (!store.has(k)) { store.set(k, h); changed = true }
+      if (changed) emit()
+    }).catch(e => { loaded.delete(aid); console.error('annot load failed', e) })
+  }, [aid])
+}
+
+/** Forget an attempt's marks (after the record is deleted). */
+export function dropAnnots(aid: string) {
+  for (const k of [...store.keys()]) if (aidOf(k) === aid) store.delete(k)
+  loaded.delete(aid); emit()
+}
+
 export function useAnnot(key: string): string | undefined {
   return useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => store.get(key))
 }
@@ -13,7 +50,7 @@ export function useAnnot(key: string): string | undefined {
 export type AnnotMode = 'hl' | 'ul'
 export type AnnotColor = 'red' | 'blue' | 'yellow' | 'green'
 
-/** Wrap the current selection (inside one annotatable area) in a highlight or underline. */
+/** Wrap the current selection (inside one annotatable block) in a highlight or underline. */
 export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return false

@@ -1,17 +1,34 @@
 import { useNavigate } from 'react-router-dom'
 import Logo from './Logo'
+import { Account } from '../pages/Home'
 
-/** Top bar: NEW / RECORDS switch on the left, logo (→ home) in the middle. */
-export default function TopNav({ section, active }: { section: 'test' | 'words'; active?: 'new' | 'records' }) {
+type Tab = 'new' | 'records' | 'analysis'
+const TABS: Record<'test' | 'words', [Tab, string][]> = {
+  test: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis']],
+  words: [['new', 'New'], ['records', 'Records']],
+}
+
+/** Top bar: logo (→ home) + TEST/WORDS switch on the left, page tabs in the middle, upload + account on the right. */
+export default function TopNav({ section, active }: { section: 'test' | 'words'; active?: Tab }) {
   const nav = useNavigate()
   return (
-    <div className="topnav">
+    <header className="topnav">
       <div className="topnav-left">
-        <button className={`pill nav-pill ${active === 'new' ? 'on' : ''}`} onClick={() => nav(`/${section}/new`)}>NEW</button>
-        <button className={`pill nav-pill ${active === 'records' ? 'on' : ''}`} onClick={() => nav(`/${section}/records`)}>RECORDS</button>
+        <Logo size="sm" onClick={() => nav('/')} />
+        <div className="seg area-seg">
+          <button className={section === 'test' ? 'on' : ''} onClick={() => nav('/test/new')}>Test</button>
+          <button className={section === 'words' ? 'on' : ''} onClick={() => nav('/words/new')}>Words</button>
+        </div>
       </div>
-      <Logo size="sm" onClick={() => nav('/')} />
-      <div className="topnav-right">{section === 'test' && <button className="pill nav-pill upload-pill" onClick={() => nav('/import')}>Upload</button>}</div>
-    </div>
+      <nav className="tabs">
+        {TABS[section].map(([k, label]) => (
+          <button key={k} className={`tab ${active === k ? 'on' : ''}`} onClick={() => nav(`/${section}/${k}`)}>{label}</button>
+        ))}
+      </nav>
+      <div className="topnav-right">
+        {section === 'test' && <button className="btn ghost sm" onClick={() => nav('/import')}>Upload</button>}
+        <Account inline />
+      </div>
+    </header>
   )
 }

@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import Logo from '../components/Logo'
+import TopNav from '../components/TopNav'
 import { useApp } from '../lib/app'
 import type { Question } from '../lib/types'
 
 export default function ImportPage() {
-  const nav = useNavigate()
   const { store, bank, refresh } = useApp()
   const [pending, setPending] = useState<Question[] | null>(null)
   const [log, setLog] = useState('')
@@ -45,9 +43,9 @@ export default function ImportPage() {
   const newCount = pending ? pending.filter(q => !bank.some(b => b.id === q.id)).length : 0
 
   return (
-    <div className="detail">
-      <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
-      <div className="detail-wrap narrow">
+    <div className="page">
+      <TopNav section="test" />
+      <div className="page-body narrow stack">
         <div className="card">
           <h3>문제 가져오기</h3>
           <p className="muted">Question Bank PDF를 <code>tools/parse_qb.py</code>로 변환한 <b>JSON 파일</b>을 올려줘. 같은 ID는 덮어써.</p>

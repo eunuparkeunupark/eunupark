@@ -26,7 +26,11 @@ export interface Store {
   getVocab(id: string): Promise<VocabSession | undefined>
   saveVocab(s: VocabSession): Promise<void>
   deleteVocab(id: string): Promise<void>
+  /** Highlights/underlines of one attempt */
+  getAnnots(aid: string): Promise<AnnotItem[]>
+  saveAnnots(aid: string, items: AnnotItem[]): Promise<void>
 }
+export interface AnnotItem { k: string; h: string }
 
 /** Pull inline images out so the question list stays light. Refs: `<id>-<i>` (passage), `<id>-c<i>` (choice), `<id>-r` (rationale). */
 export function splitFigures(qs: Question[]) {
@@ -70,7 +74,7 @@ class LocalStore implements Store {
   }
   async getAttempt(id: string) { return get<Attempt>('att:' + id) }
   async saveAttempt(a: Attempt) { await set('att:' + a.id, a) }
-  async deleteAttempt(id: string) { await del('att:' + id) }
+  async deleteAttempt(id: string) { await del('att:' + id); await del('ann:' + id) }
   async getProgress() { return (await get<Progress>('progress')) ?? {} }
   async saveProgress(p: Progress) { await set('progress', p) }
   async getResetAt() { return (await get<ResetAt>('resetAt')) ?? {} }
@@ -88,6 +92,8 @@ class LocalStore implements Store {
   async getVocab(id: string) { return get<VocabSession>('vrec:' + id) }
   async saveVocab(s: VocabSession) { await set('vrec:' + s.id, s) }
   async deleteVocab(id: string) { await del('vrec:' + id) }
+  async getAnnots(aid: string) { return (await get<AnnotItem[]>('ann:' + aid)) ?? [] }
+  async saveAnnots(aid: string, items: AnnotItem[]) { await set('ann:' + aid, items) }
 }
 
 let storePromise: Promise<Store> | null = null

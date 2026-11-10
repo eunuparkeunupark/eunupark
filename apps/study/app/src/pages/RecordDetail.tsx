@@ -5,8 +5,10 @@ import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
 import { isCorrect } from '../lib/grading'
-import { fmtClock, fmtDate, makeAttempt, newModule, nextNo, resumeAttempt } from '../lib/attempts'
-import { MATH_STRUCTURE, RW_STRUCTURE, sortOfficial, standardMinutes } from '../lib/blueprint'
+import { fmtClock, fmtDate, resumeAttempt } from '../lib/attempts'
+import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
+import { isSlow, slowLimit, startPractice } from '../lib/analysis'
+import { dropAnnots } from '../lib/annot'
 import type { Attempt } from '../lib/types'
 
 export default function RecordDetail() {
@@ -31,20 +33,15 @@ export default function RecordDetail() {
   rows.forEach(r => { if (!r.q) return; const k = r.q.skill; const v = bySkill.get(k) ?? { c: 0, n: 0 }; v.n++; if (r.ok) v.c++; bySkill.set(k, v) })
   const totalTime = rows.reduce((s, r) => s + r.t, 0)
 
-  async function retryWrong() {
-    if (!store || wrong.length === 0) return
-    const qs = sortOfficial(wrong.map(r => r.q!))
-    const all = await store.listAttempts()
-    const min = standardMinutes(qs.length, qs[0].section)
-    const x = makeAttempt({
-      no: nextNo(all), kind: 'retry', title: `Record ${a!.no} 오답`, modules: [{ ...newModule('Retry', qs.map(q => q.id), min * 60), section: qs[0].section }],
-      pausable: true, adaptive: false, minutesPerModule: min, timeLabel: `${min} min`, extended: false,
-    })
-    await store.saveAttempt(x); nav('/test/run/' + x.id)
+  const slow = rows.filter(r => r.ok && r.q && isSlow(r.q, r.t))
+  async function practice(list: typeof rows, label: string) {
+    if (!store || list.length === 0) return
+    const x = await startPractice(store, list.map(r => r.q!), `Record ${a!.no} ${label}`)
+    nav('/test/run/' + x.id)
   }
   async function remove() {
     if (!store || !confirm(`Record ${a!.no}를 삭제할까? 이 기록에서 푼 문제는 다시 안 푼 문제가 돼.`)) return
-    await store.deleteAttempt(a!.id); await recomputeProgress(); nav('/test/records')
+    await store.deleteAttempt(a!.id); dropAnnots(a!.id); await recomputeProgress(); nav('/test/records')
   }
 
   if (a.ended) {
@@ -147,7 +144,10 @@ export default function RecordDetail() {
             })}
           </div>
           <div className="res-actions">
-            <button className="pill" disabled={wrong.length === 0} onClick={retryWrong}>오답 다시 풀기 | {wrong.length}</button>
+            <div className="row2">
+              <button className="pill" disabled={wrong.length === 0} onClick={() => practice(wrong, '오답')}>오답 다시 풀기 · {wrong.length}</button>
+              <button className="pill" disabled={slow.length === 0} title={`맞았지만 오래 걸린 문제 (R&W ${slowLimit('RW')}초, Math ${slowLimit('MATH')}초 초과)`} onClick={() => practice(slow, '느린 정답')}>느린 정답 · {slow.length}</button>
+            </div>
             <button className="pill" onClick={() => nav('/test/records')}>나가기</button>
             <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>

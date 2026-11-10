@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import NewTest from './pages/NewTest'
 import TestRunner from './pages/TestRunner'
 import Records from './pages/Records'
+import Analysis from './pages/Analysis'
 import RecordDetail from './pages/RecordDetail'
 import ImportPage from './pages/ImportPage'
 import WordsNew from './pages/WordsNew'
@@ -40,6 +41,7 @@ export default function App() {
       <Route path="/test" element={<Navigate to="/test/new" replace />} />
       <Route path="/test/new" element={<NewTest />} />
       <Route path="/test/records" element={<Records />} />
+      <Route path="/test/analysis" element={<Analysis />} />
       <Route path="/test/records/:id" element={<RecordDetail />} />
       <Route path="/test/run/:id" element={<TestRunner />} />
       <Route path="/words" element={<Navigate to="/words/new" replace />} />
