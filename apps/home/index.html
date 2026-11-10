@@ -6,105 +6,18 @@
 <title>Eunu Park</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
-<body id="top">
-
-  <nav class="topnav">
-    <a href="#gallery">Gallery</a>
-    <a href="#music">Music</a>
-    <span class="nav-center" aria-hidden="true"></span>
-    <a href="#services">Services</a>
-    <a href="#contacts">Contacts</a>
-  </nav>
-
-  <h1 class="hero-logo"><a href="#top"><img src="signature.png" alt="Eunu Park" /></a></h1>
-  <div class="scroll-hint">scroll</div>
-
-  <div class="hero-spacer"></div>
+<body>
 
   <main>
-    <section class="section intro">
-      <div class="intro-content">
-        <div class="intro-text">
-          <p class="lead">Born in London, UK, grew up in Korea, now heading to United States.</p>
-          <p>Growing up as a boy who loves computer gave me an early instinct for connecting different worlds — and it was through constant experimentation with AI tools and social platforms that I found the world I wanted to connect: artificial intelligence and data. What started as curiosity about how information spreads and how machines interpret it gradually turned into a drive to build something of my own.</p>
-          <p>That drive led me to develop and launch real products rather than just study the theory behind them — from an AI-curated trending platform to a cookieless ad-targeting system — each one teaching me how data, when paired with the right AI architecture, can turn raw signals into real value. These experiences convinced me that Informatics is where I belong: a field built precisely at the intersection of computing and human behavior.</p>
-          <p>Now, as I head into my Informatics studies in the United States, my goal is to take this fusion of AI and data further — building a data-AI factory service that transforms scattered information into actionable intelligence, and eventually expanding that vision into supply chain management and a wide range of other platforms where data-driven decision-making can create lasting impact.</p>
-        </div>
-        <div class="intro-photo">
-          <img src="Photo.png" alt="Eunu Park" />
-        </div>
-      </div>
-    </section>
+    <h1 class="logo"><img src="signature.png" alt="Eunu Park" /></h1>
 
-    <section class="section media-section" id="gallery">
-      <p class="section-label big">Gallery</p>
-      <div class="grid"></div>
-      <p class="grid-state">Loading…</p>
-    </section>
-
-    <section class="section media-section" id="music">
-      <p class="section-label big">Music</p>
-      <div class="grid"></div>
-      <p class="grid-state">Loading…</p>
-    </section>
-
-    <section class="section services" id="services">
-      <p class="section-label">Services</p>
-      <a class="whyhot-logo" href="https://whyhot.net" target="_blank" rel="noopener">
-        WhyHot<span class="red">?</span>
-      </a>
-    </section>
-
-    <section class="section contacts" id="contacts">
-      <p class="section-label">Contacts</p>
-      <p class="contact-line">
-        <span class="key">Email :</span>
-        <a href="mailto:eunupark@eunupark.com">eunupark@eunupark.com</a>
-      </p>
-      <p class="contact-line">
-        <span class="key">Instagram / X :</span>
-        @eunuparkeunupark
-      </p>
-    </section>
+    <nav class="links">
+      <a href="https://whymemo.eunupark.com" target="_blank" rel="noopener">WhyMemo<span class="red">?</span></a>
+      <a href="https://whyinvest.eunupark.com" target="_blank" rel="noopener">WhyInvest<span class="red">?</span></a>
+      <a href="https://whyhot.net" target="_blank" rel="noopener">WhyHot<span class="red">?</span></a>
+      <a href="https://whystudy.eunupark.com" target="_blank" rel="noopener">WhyStudy<span class="red">?</span></a>
+    </nav>
   </main>
 
-  <div class="lightbox" hidden>
-    <div class="lightbox-stage"></div>
-  </div>
-
-  <button class="upload-trigger" type="button" aria-label="Upload"></button>
-
-  <div class="upload" hidden>
-    <div class="upload-box">
-      <button class="upload-close" type="button" aria-label="Close">&times;</button>
-
-      <form class="gate">
-        <p class="upload-title">Password</p>
-        <input type="password" name="password" autocomplete="current-password" />
-        <p class="gate-error"></p>
-        <button type="submit">Enter</button>
-      </form>
-
-      <form class="upload-form" hidden>
-        <p class="upload-title">Upload</p>
-        <div class="kind-choice">
-          <label><input type="radio" name="kind" value="gallery" checked /> Gallery</label>
-          <label><input type="radio" name="kind" value="music" /> Music</label>
-        </div>
-        <label class="file-field">
-          <span>File</span>
-          <input type="file" name="file" multiple />
-        </label>
-        <label class="file-field cover-field" hidden>
-          <span>Cover art (optional)</span>
-          <input type="file" name="cover" accept="image/*" />
-        </label>
-        <p class="upload-status"></p>
-        <button type="submit">Upload</button>
-      </form>
-    </div>
-  </div>
-
-<script type="module" src="app.js"></script>
 </body>
 </html>
