@@ -5,11 +5,15 @@ import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
 import {
-  buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, RW_MODULE, RW_MODULE_MINUTES, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
+  buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
   type CustomRow,
 } from '../lib/blueprint'
 import { makeAttempt, newModule, nextNo } from '../lib/attempts'
 import type { Difficulty, Question, Section, TestKind } from '../lib/types'
+
+const PLANS: Partial<Record<TestKind, Section[]>> = { full: ['RW', 'RW', 'MATH', 'MATH'], rw: ['RW', 'RW'], rwhalf: ['RW'], math: ['MATH', 'MATH'], mathhalf: ['MATH'] }
+const STRUCT = { RW: RW_STRUCTURE, MATH: MATH_STRUCTURE }
+const SEC_NAME = { RW: 'Reading and Writing', MATH: 'Math' }
 
 type Status = 'unsolved' | 'solved' | 'wrong'
 type TimeOpt = 'std' | 'ext' | 'unl' | 'custom'
@@ -82,9 +86,14 @@ export default function NewTest() {
   // ----- custom question count -----
   const selectedList = sortOfficial([...selected].map(id => bank.find(q => q.id === id)!).filter(Boolean))
   const customCount = selected.size > 0 ? selected.size : rows.reduce((s, r) => s + (r.count || 0), 0)
-  const qCount = kind === 'custom' ? customCount : kind === 'rwhalf' ? 27 : 54
-  const modules = kind === 'rw' || kind === 'full' ? 2 : 1
-  const stdMin = kind === 'custom' ? standardMinutes(customCount || 1) : RW_MODULE_MINUTES
+  const plan = PLANS[kind] ?? []
+  const planSecs = [...new Set(plan)]
+  const qCount = kind === 'custom' ? customCount : plan.reduce((n, sec) => n + moduleSize(sec), 0)
+  const modules = plan.length
+  const stdFor = (sec: Section) => (kind === 'custom' ? standardMinutes(customCount || 1, section) : MODULE_MIN[sec])
+  const secsForTime: Section[] = kind === 'custom' ? [section] : planSecs
+  const stdLabel = secsForTime.map(stdFor).join('/')
+  const extLabel = secsForTime.map(x => stdFor(x) * 2).join('/')
 
   const availFor = (r: CustomRow) => sectionBank.filter(q => q.domain === r.domain && (r.skill === '*' || q.skill === r.skill) && baseOk(q)).length
 
@@ -94,19 +103,21 @@ export default function NewTest() {
     setRows([...rows, { domain: dom, skill: s ?? '*', count: 5 }])
   }
 
-  const minutes = (): number | null => {
+  const minFor = (sec: Section): number | null => {
     if (timeOpt === 'unl') return null
-    if (timeOpt === 'ext') return stdMin * 2
-    if (timeOpt === 'custom') return Math.max(1, Number(customMin) || stdMin)
-    return stdMin
+    if (timeOpt === 'ext') return stdFor(sec) * 2
+    if (timeOpt === 'custom') return Math.max(1, Number(customMin) || stdFor(sec))
+    return stdFor(sec)
   }
+  const minutesText = secsForTime.map(x => minFor(x)).join('/')
 
   async function start() {
     if (!store) return
     setMsg('')
-    const min = minutes()
+    const sec0: Section = kind === 'custom' ? section : plan[0]
+    const min = minFor(sec0)
     const limit = min == null ? null : min * 60
-    const rw = bank.filter(q => q.section === 'RW')
+    const bySec = (x: Section) => { const m = minFor(x); return m == null ? null : m * 60 }
     let mods
     let shortfall = 0
     if (kind === 'custom') {
@@ -117,20 +128,22 @@ export default function NewTest() {
         qs = r.questions; shortfall = r.shortfall
       }
       if (qs.length === 0) { setMsg('조건에 맞는 문제가 없어.'); return }
-      mods = [newModule('Custom', qs.map(q => q.id), limit)]
+      mods = [{ ...newModule('Custom', qs.map(q => q.id), limit), section }]
     } else {
-      const r = buildModule(rw, RW_MODULE, MIX_M1, progress, new Set())
+      for (const x of planSecs) if (!bank.some(q => q.section === x)) { setMsg(`${SEC_NAME[x]} 문제가 문제은행에 없어. 먼저 가져와줘.`); return }
+      const r = buildModule(bank.filter(q => q.section === sec0), MODULE_BP[sec0], MIX_M1, progress, new Set())
       shortfall = r.shortfall
       if (r.questions.length === 0) { setMsg('문제은행이 비어 있어. 먼저 문제를 가져와줘.'); return }
-      mods = [newModule('Module 1', r.questions.map(q => q.id), limit)]
+      mods = [{ ...newModule('Module 1', r.questions.map(q => q.id), limit), section: sec0 }]
     }
     if (shortfall > 0 && !confirm(`문제은행에 해당 유형이 부족해서 ${shortfall}문제가 빠지거나 같은 도메인 문제로 대체됐어. 그래도 시작할까?`)) return
     setBusy(true)
     const all = await store.listAttempts()
-    const tl = timeOpt === 'unl' ? 'Unlimited' : `${min} min${timeOpt === 'ext' ? ' (2x)' : ''}`
+    const tl = timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
     const a = makeAttempt({
-      no: nextNo(all), kind, modules: mods, pausable, adaptive: kind === 'rw' || kind === 'full',
+      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1,
       minutesPerModule: min, timeLabel: tl, extended: timeOpt === 'ext',
+      plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })
     await store.saveAttempt(a)
     nav('/test/' + a.id)
@@ -240,26 +253,32 @@ export default function NewTest() {
         <div className="nt-col">
           <div className="card builder col-card">
             <div className="row3">
-              <button className="pill" disabled title="Math 추가 후 사용 가능">Full TEST</button>
+              <button className={`pill ${kind === 'full' ? 'on' : ''}`} onClick={() => setKind('full')}>Full TEST</button>
               <button className={`pill ${kind === 'rw' ? 'on' : ''}`} onClick={() => setKind('rw')}>R&amp;W Test</button>
               <button className={`pill small ${kind === 'rwhalf' ? 'on' : ''}`} onClick={() => setKind('rwhalf')}>R&amp;W Half Test</button>
+            </div>
+            <div className="row2">
+              <button className={`pill ${kind === 'math' ? 'on' : ''}`} onClick={() => setKind('math')}>Math Test</button>
+              <button className={`pill ${kind === 'mathhalf' ? 'on' : ''}`} onClick={() => setKind('mathhalf')}>Math Half Test</button>
             </div>
             <button className={`pill wide ${kind === 'custom' ? 'on' : ''}`} onClick={() => { setKind('custom'); if (rows.length === 0 && selected.size === 0) addRow() }}>CUSTOM</button>
 
             {kind !== 'custom' ? (
               <div className="bp">
-                <div className="bp-title">{kind === 'rwhalf' ? '1 Module · 27문제' : '2 Modules · 27 + 27문제 (Module 2 adaptive)'}</div>
-                <table className="bp-table">
-                  <tbody>
-                    {RW_STRUCTURE.flatMap(d => d.skills.map((s, i) => (
-                      <tr key={s}>
-                        {i === 0 && <td rowSpan={d.skills.length} className="bp-dom">{d.domain}</td>}
-                        <td>{s}</td>
-                        <td className="num">{RW_MODULE[s]}</td>
-                      </tr>
-                    )))}
-                  </tbody>
-                </table>
+                <div className="bp-title">{plan.length}개 모듈 · {planSecs.map(x => `${SEC_NAME[x]} ${moduleSize(x)}문제`).join(' + ')} · 같은 섹션의 Module 2는 adaptive</div>
+                {planSecs.map(sec => (
+                  <table key={sec} className="bp-table" style={{ marginBottom: 8 }}>
+                    <tbody>
+                      {STRUCT[sec].flatMap(d => d.skills.filter(sk => MODULE_BP[sec][sk]).map((sk, i, arr) => (
+                        <tr key={sk}>
+                          {i === 0 && <td rowSpan={arr.length} className="bp-dom">{d.domain}</td>}
+                          <td>{sk}</td>
+                          <td className="num">{MODULE_BP[sec][sk]}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
+                ))}
               </div>
             ) : selected.size > 0 ? (
               <div className="bp">
@@ -303,8 +322,8 @@ export default function NewTest() {
             <div className="sep-line" />
             <div className="timing">
             <div className="row2">
-              <button className={`pill ${timeOpt === 'std' ? 'on' : ''}`} onClick={() => setTimeOpt('std')}>{stdMin} min</button>
-              <button className={`pill ${timeOpt === 'ext' ? 'on' : ''}`} onClick={() => setTimeOpt('ext')}>{stdMin * 2} min (2x)</button>
+              <button className={`pill ${timeOpt === 'std' ? 'on' : ''}`} onClick={() => setTimeOpt('std')}>{stdLabel} min</button>
+              <button className={`pill ${timeOpt === 'ext' ? 'on' : ''}`} onClick={() => setTimeOpt('ext')}>{extLabel} min (2x)</button>
             </div>
             <div className="row2">
               <button className={`pill ${timeOpt === 'unl' ? 'on' : ''}`} onClick={() => setTimeOpt('unl')}>Unlimited</button>
@@ -317,7 +336,7 @@ export default function NewTest() {
               <button className={`pill ${!pausable ? 'on' : ''}`} onClick={() => setPausable(false)}>Non Stop</button>
             </div>
             <div className="summary">
-              {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{timeOpt === 'unl' ? '시간 제한 없음' : `${minutes()}분`}
+              {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{timeOpt === 'unl' ? '시간 제한 없음' : `${minutesText}분`}
             </div>
             {msg && <div className="error">{msg}</div>}
             </div>

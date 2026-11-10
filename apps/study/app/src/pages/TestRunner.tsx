@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { applyAttempt, useApp } from '../lib/app'
-import { buildAdaptiveModule2, fmtClock, scoreAttempt } from '../lib/attempts'
+import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
-import { Html, Passage } from '../components/QuestionContent'
+import { ChoiceBody, Html, Passage } from '../components/QuestionContent'
+import { Calculator, ReferenceSheet } from '../components/MathTools'
 
 type View = 'question' | 'review' | 'transition'
 
@@ -21,6 +22,8 @@ export default function TestRunner() {
   const [dirOpen, setDirOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [endOpen, setEndOpen] = useState(false)
+  const [calcOpen, setCalcOpen] = useState(false)
+  const [refOpen, setRefOpen] = useState(false)
   const [hlMode, setHlMode] = useState(false)
   const [hl, setHl] = useState<Record<string, string>>({})
   const [split, setSplit] = useState(50)
@@ -59,6 +62,8 @@ export default function TestRunner() {
   const mod: ModuleState | null = a ? a.modules[a.current] : null
   const qs: Question[] = mod ? mod.qids.map(q => bankById.get(q)).filter((q): q is Question => !!q) : []
   const q = qs[idx]
+  const isMathMod = (mod?.section ?? q?.section) === 'MATH'
+  useEffect(() => { setSplit(isMathMod ? 62 : 50) }, [isMathMod])
 
   const updateMod = useCallback((fn: (m: ModuleState) => ModuleState) => {
     setA(prev => {
@@ -77,9 +82,11 @@ export default function TestRunner() {
     finishing.current = true
     const modules = cur.modules.map((m, i) => (i === cur.current ? { ...m, done: true } : m))
     let next: Attempt = { ...cur, modules }
-    if (cur.adaptive && cur.current === 0 && modules.length === 1) {
-      const m2 = buildAdaptiveModule2(next, bank, bankById, progress)
-      next = { ...next, modules: [...modules, m2] }
+    const plan = cur.plan ?? (cur.adaptive ? (['RW', 'RW'] as const) : undefined)
+    if (plan && cur.current + 1 < plan.length && modules.length === cur.current + 1) {
+      const nm = buildNextModule({ ...next, plan: [...plan] }, bank, bankById, progress)
+      if (nm.qids.length === 0) { finishing.current = false; alert('다음 모듈에 쓸 문제가 문제은행에 없어. 지금까지 푼 걸로 끝낼게.') }
+      else next = { ...next, plan: [...plan], modules: [...modules, nm] }
     }
     if (next.current + 1 < next.modules.length) {
       next = { ...next, current: next.current + 1 }
@@ -156,9 +163,13 @@ export default function TestRunner() {
   if (qs.length === 0) return <div className="center-screen muted">이 시험의 문제를 문제은행에서 찾을 수 없어.</div>
 
   const marked = new Set(mod.marked)
+  const mathMod = (mod.section ?? q?.section) === 'MATH'
+  const secName = mathMod ? 'Math' : 'Reading and Writing'
+  const groups = (a.plan ?? []).slice(0, a.current + 1).filter((x, i, arr) => i === 0 || x !== arr[i - 1]).length || 1
   const sectionTitle = a.kind === 'custom' || a.kind === 'retry'
-    ? `${a.title}: Reading and Writing`
-    : `Section 1, ${mod.label}: Reading and Writing`
+    ? `${a.title}: ${secName}`
+    : `Section ${groups}, ${mod.label}: ${secName}`
+  const isSpr = q?.type === 'spr'
   const remaining = mod.remainingSec
   const lowTime = remaining != null && remaining <= 300
 
@@ -180,6 +191,16 @@ export default function TestRunner() {
     })
   }
   const toggleMark = () => q && updateMod(m => ({ ...m, marked: marked.has(q.id) ? m.marked.filter(x => x !== q.id) : [...m.marked, q.id] }))
+
+  const setSpr = (v: string) => {
+    if (!q) return
+    const clean = v.replace(/[^0-9./\-−]/g, '').replace(/−/g, '-').slice(0, 7)
+    updateMod(m => {
+      const answers = { ...m.answers }
+      if (clean) answers[q.id] = clean; else delete answers[q.id]
+      return { ...m, answers }
+    })
+  }
 
   const goto = (i: number) => { setIdx(i); setView('question'); setNavOpen(false) }
   const next = () => { if (idx < qs.length - 1) goto(idx + 1); else { setView('review'); setNavOpen(false) } }
@@ -228,8 +249,17 @@ export default function TestRunner() {
           <button className="r-dir" onClick={e => { e.stopPropagation(); setDirOpen(!dirOpen) }}>Directions {dirOpen ? '▴' : '▾'}</button>
           {dirOpen && (
             <div className="dir-pop" onClick={e => e.stopPropagation()}>
-              <p>이 섹션은 읽기·쓰기 능력을 평가해. 각 문제에는 하나 이상의 지문(표나 그래프 포함 가능)이 주어져. 지문과 질문을 꼼꼼히 읽고 지문을 근거로 가장 알맞은 답을 고르면 돼.</p>
-              <p>모든 문제는 4지선다이고 정답은 하나야.</p>
+              {mathMod ? (
+                <>
+                  <p>이 섹션은 수학 능력을 평가해. 문제는 4지선다이거나 직접 답을 쓰는 주관식(Student-produced response)이야. 계산기는 언제든 쓸 수 있고, 공식은 Reference에서 볼 수 있어.</p>
+                  <p>주관식은 분수(3/17)나 소수(.1764, -2.5)로 쓰면 돼. 숫자·소수점·분수선·마이너스만 입력되고, 최대 5자(마이너스 있으면 6자)야.</p>
+                </>
+              ) : (
+                <>
+                  <p>이 섹션은 읽기·쓰기 능력을 평가해. 각 문제에는 하나 이상의 지문(표나 그래프 포함 가능)이 주어져. 지문과 질문을 꼼꼼히 읽고 지문을 근거로 가장 알맞은 답을 고르면 돼.</p>
+                  <p>모든 문제는 4지선다이고 정답은 하나야.</p>
+                </>
+              )}
               <button className="pill" onClick={() => setDirOpen(false)}>Close</button>
             </div>
           )}
@@ -246,9 +276,16 @@ export default function TestRunner() {
           </div>
         </div>
         <div className="r-right">
-          <button className={`tool ${hlMode ? 'on' : ''}`} onClick={() => setHlMode(!hlMode)} title="지문에서 드래그하면 형광펜, 클릭하면 지우기">
-            <span className="ico">🖍</span>Highlights &amp; Notes
-          </button>
+          {mathMod ? (
+            <>
+              <button className={`tool ${calcOpen ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setCalcOpen(!calcOpen) }}><span className="ico">🖩</span>Calculator</button>
+              <button className="tool" onClick={e => { e.stopPropagation(); setRefOpen(true) }}><span className="ico">∑</span>Reference</button>
+            </>
+          ) : (
+            <button className={`tool ${hlMode ? 'on' : ''}`} onClick={() => setHlMode(!hlMode)} title="지문에서 드래그하면 형광펜, 클릭하면 지우기">
+              <span className="ico">🖍</span>Highlights &amp; Notes
+            </button>
+          )}
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
           <div className="more-wrap">
             <button className="tool" onClick={e => { e.stopPropagation(); setMoreOpen(!moreOpen) }}><span className="ico">⋮</span>More</button>
@@ -266,7 +303,7 @@ export default function TestRunner() {
       {view === 'transition' ? (
         <main className="r-transition">
           <h2>{a.modules[a.current - 1]?.label} 완료</h2>
-          <p>{mod.label} 시작 준비 됐어. {mod.qids.length}문제{mod.limitSec ? ` · ${Math.round(mod.limitSec / 60)}분` : ''}.</p>
+          <p>{a.modules[a.current - 1]?.section && mod.section && a.modules[a.current - 1].section !== mod.section ? `다음은 ${secName} 섹션이야. ` : ''}{mod.label} 시작 준비 됐어. {mod.qids.length}문제{mod.limitSec ? ` · ${Math.round(mod.limitSec / 60)}분` : ''}.</p>
           <button className="next-btn" onClick={() => setView('question')}>Start {mod.label}</button>
         </main>
       ) : view === 'review' ? (
@@ -283,9 +320,9 @@ export default function TestRunner() {
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section className={`r-pass vocab-src ${hlMode ? 'hl-on' : ''}`} data-qid={q.id}>
+          <section className={`r-pass vocab-src ${hlMode ? 'hl-on' : ''} ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <div ref={passageRef} onMouseUp={onPassageMouseUp} onClick={onPassageClick}>
-              {hl[q.id] ? <div dangerouslySetInnerHTML={{ __html: hl[q.id] }} /> : <Passage parts={q.passage} />}
+              {hl[q.id] && !mathMod ? <div dangerouslySetInnerHTML={{ __html: hl[q.id] }} /> : <Passage parts={q.passage} native={mathMod} />}
             </div>
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
@@ -295,12 +332,20 @@ export default function TestRunner() {
               <button className={`mark ${marked.has(q.id) ? 'on' : ''}`} onClick={toggleMark}>
                 <span className="bm" />Mark for Review
               </button>
-              <button className={`abc ${elim ? 'on' : ''}`} onClick={() => setElim(!elim)} title="Answer eliminator">ABC</button>
+              {!isSpr && <button className={`abc ${elim ? 'on' : ''}`} onClick={() => setElim(!elim)} title="Answer eliminator">ABC</button>}
             </div>
             <div className="dash thin" />
-            <p className="prompt"><Html html={q.prompt} /></p>
+            {q.prompt && <p className="prompt"><Html html={q.prompt} /></p>}
+            {isSpr ? (
+              <div className="spr-box">
+                <label>Student-produced response</label>
+                <input className="spr-input" inputMode="decimal" autoComplete="off" spellCheck={false} placeholder="답 입력" value={mod.answers[q.id] ?? ''} onChange={e => setSpr(e.target.value)} />
+                <div className="spr-preview"><span>Answer preview</span><b>{mod.answers[q.id] || ' '}</b></div>
+                <div className="spr-tips">분수(3/17)와 소수(.1764) 둘 다 돼. 마이너스는 맨 앞에만.</div>
+              </div>
+            ) : (
             <div className="choices">
-              {q.choices.map((c, i) => {
+              {Array.from({ length: mathMod ? (q.choiceImgs?.length ?? 0) : q.choices.length }, (_, i) => {
                 const L = 'ABCD'[i]
                 const sel = mod.answers[q.id] === L
                 const crossed = (mod.eliminated[q.id] || []).includes(L)
@@ -308,7 +353,7 @@ export default function TestRunner() {
                   <div key={L} className="choice-row">
                     <button className={`choice ${sel ? 'sel' : ''} ${crossed ? 'crossed' : ''}`} onClick={() => choose(L)}>
                       <span className="letter">{L}</span>
-                      <Html html={c} />
+                      <ChoiceBody q={q} i={i} />
                     </button>
                     {elim && (crossed
                       ? <button className="undo" onClick={() => toggleElim(L)}>Undo</button>
@@ -317,6 +362,7 @@ export default function TestRunner() {
                 )
               })}
             </div>
+            )}
           </section>
         </main>
       )}
@@ -344,6 +390,8 @@ export default function TestRunner() {
         </div>
       </footer>
 
+      <Calculator open={calcOpen && mathMod} onClose={() => setCalcOpen(false)} />
+      {refOpen && <ReferenceSheet onClose={() => setRefOpen(false)} />}
       {endOpen && (
         <div className="pause-bg" onClick={() => setEndOpen(false)}>
           <div className="pause end-dlg" onClick={e => e.stopPropagation()}>

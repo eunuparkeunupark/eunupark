@@ -1,5 +1,5 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
-import type { Attempt, DrillSave, MyWord, Progress, Question } from './types'
+import type { Attempt, DrillSave, MyWord, Part, Progress, Question } from './types'
 import { FIREBASE_ENABLED } from './config'
 
 export interface Store {
@@ -19,22 +19,24 @@ export interface Store {
   saveDrill(d: DrillSave): Promise<void>
 }
 
-/** Pull inline images out so the question list stays light. */
+/** Pull inline images out so the question list stays light. Refs: `<id>-<i>` (passage), `<id>-c<i>` (choice), `<id>-r` (rationale). */
 export function splitFigures(qs: Question[]) {
   const figs: Record<string, string> = {}
-  const clean = qs.map(q => ({
-    ...q,
-    passage: q.passage.map((p, i) => {
-      if (p.type === 'img' && p.src) {
-        const ref = `${q.id}-${i}`
-        figs[ref] = p.src
-        return { type: 'img' as const, ref, w: p.w, h: p.h }
-      }
-      return p
-    }),
-  }))
+  const take = (p: Part | null | undefined, ref: string): Part | null | undefined => {
+    if (p && p.type === 'img' && p.src) { figs[ref] = p.src; return { type: 'img', ref, w: p.w, h: p.h } }
+    return p
+  }
+  const clean = qs.map(q => {
+    const o: Question = { ...q, passage: q.passage.map((p, i) => take(p, `${q.id}-${i}`) as Part) }
+    if (q.choiceImgs) o.choiceImgs = q.choiceImgs.map((p, i) => (take(p, `${q.id}-c${i}`) ?? null))
+    if (q.rationaleImg) o.rationaleImg = take(q.rationaleImg, `${q.id}-r`) ?? null
+    return o
+  })
   return { clean, figs }
 }
+
+/** Group figure refs by question id (figures for one question live in one Firestore doc). */
+export const figQid = (ref: string) => ref.slice(0, ref.indexOf('-'))
 
 // ---------- Local (IndexedDB) store: used when Firebase isn't configured ----------
 class LocalStore implements Store {

@@ -18,12 +18,18 @@ export interface Question {
   rationale: string[]
   type: 'mcq' | 'spr'
   source?: string
+  /** Math: accepted student-produced responses, e.g. ['.1764', '3/17'] */
+  accept?: string[]
+  /** Math: one image per choice (equations are drawn, not text) and the rationale as an image */
+  choiceImgs?: (Part | null)[]
+  rationaleImg?: Part | null
 }
 
-export type TestKind = 'full' | 'rw' | 'rwhalf' | 'custom' | 'retry'
+export type TestKind = 'full' | 'rw' | 'rwhalf' | 'math' | 'mathhalf' | 'custom' | 'retry'
 
 export interface ModuleState {
   label: string
+  section?: Section
   route?: 'hard' | 'easy'
   qids: string[]
   answers: Record<string, string>
@@ -45,6 +51,10 @@ export interface Attempt {
   status: 'active' | 'done'
   pausable: boolean
   adaptive: boolean
+  /** Section of each module in order, e.g. ['RW','RW','MATH','MATH'] (modules are built one at a time) */
+  plan?: Section[]
+  /** Time limit per module in seconds, by section (null = unlimited) */
+  limitBySection?: { RW: number | null; MATH: number | null }
   timeLabel: string
   minutesPerModule: number | null
   extended: boolean

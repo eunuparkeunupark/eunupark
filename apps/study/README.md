@@ -11,4 +11,10 @@ SAT practice-test builder built on top of the College Board Question Bank.
 - Firebase: set these env vars, then paste `firestore.rules` into the Firestore console.
   `VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_ALLOWED_EMAILS`
 
+- `tools/parse_math.py`: Math PDFs → bank JSON. Equations are vector drawings, so question/choices/rationale are rendered as images.
+  ```
+  python3 -I tools/parse_math.py bank-math.json math1.pdf math2.pdf ...
+  ```
+- `tools/validate_bank.py`: checks an R&W bank against its PDFs. `tools/build_drill.py`: builds the embedded vocab drill.
+
 Do not commit question data (`*.json` banks). It is College Board content.

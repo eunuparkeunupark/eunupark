@@ -1,6 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import { fb } from './firebase'
-import { splitFigures, type Store } from './store'
+import { figQid, splitFigures, type Store } from './store'
 import type { Attempt, DrillSave, MyWord, Progress, Question } from './types'
 
 const CHUNK = 120
@@ -29,14 +29,20 @@ export function createFirebaseStore(): Store {
       const { clean: cq, figs } = splitFigures(qs)
       cq.forEach(q => map.set(q.id, q))
       const all = [...map.values()].sort((a, b) => a.id.localeCompare(b.id))
-      // figures (one doc each, in batches)
-      const entries = Object.entries(figs)
-      for (let i = 0; i < entries.length; i += 20) {
-        const b = writeBatch(db)
-        entries.slice(i, i + 20).forEach(([ref, src]) => b.set(doc(db, 'figures', ref), { src }))
-        await b.commit()
-        onProgress?.(`그림 ${Math.min(i + 20, entries.length)}/${entries.length}`)
+      // figures: one doc per question (all of its images), written in batches
+      const byQ = new Map<string, Record<string, string>>()
+      for (const [ref, src] of Object.entries(figs)) { const k = figQid(ref); byQ.set(k, { ...(byQ.get(k) ?? {}), [ref]: src }) }
+      const entries = [...byQ.entries()]
+      let sizeInBatch = 0, b = writeBatch(db), inBatch = 0
+      for (let i = 0; i < entries.length; i++) {
+        const [qid, m] = entries[i]
+        const size = Object.values(m).reduce((s, v) => s + v.length, 0)
+        if (size > 950_000) { onProgress?.(`건너뜀(그림이 너무 큼): ${qid}`); continue }
+        if (inBatch > 0 && (inBatch >= 10 || sizeInBatch + size > 8_000_000)) { await b.commit(); b = writeBatch(db); inBatch = 0; sizeInBatch = 0 }
+        b.set(doc(db, 'figs', qid), { m }); inBatch++; sizeInBatch += size
+        if (i % 20 === 0) onProgress?.(`그림 ${i + 1}/${entries.length}`)
       }
+      if (inBatch > 0) await b.commit()
       // bank chunks
       const old = await getDocs(collection(db, 'bank'))
       const n = Math.ceil(all.length / CHUNK)
@@ -49,11 +55,20 @@ export function createFirebaseStore(): Store {
     async clearBank() {
       for (const d of (await getDocs(collection(db, 'bank'))).docs) await deleteDoc(d.ref)
       for (const d of (await getDocs(collection(db, 'figures'))).docs) await deleteDoc(d.ref)
+      for (const d of (await getDocs(collection(db, 'figs'))).docs) await deleteDoc(d.ref)
     },
     async getFigure(ref) {
       if (figCache.has(ref)) return figCache.get(ref)
-      const s = await getDoc(doc(db, 'figures', ref))
-      const v = s.exists() ? (s.data().src as string) : undefined
+      const qid = figQid(ref)
+      const s = await getDoc(doc(db, 'figs', qid))
+      if (s.exists()) {
+        const m = s.data().m as Record<string, string>
+        for (const [k, v] of Object.entries(m)) figCache.set(k, v)
+        if (figCache.has(ref)) return figCache.get(ref)
+      }
+      // older imports stored one doc per figure
+      const old = await getDoc(doc(db, 'figures', ref))
+      const v = old.exists() ? (old.data().src as string) : undefined
       if (v) figCache.set(ref, v)
       return v
     },

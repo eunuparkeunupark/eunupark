@@ -4,8 +4,9 @@ import Logo from '../components/Logo'
 import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
+import { answerLabel, isCorrect } from '../lib/grading'
 import { fmtClock, fmtDate, makeAttempt, newModule, nextNo } from '../lib/attempts'
-import { RW_STRUCTURE, sortOfficial, standardMinutes } from '../lib/blueprint'
+import { MATH_STRUCTURE, RW_STRUCTURE, sortOfficial, standardMinutes } from '../lib/blueprint'
 import type { Attempt, Question } from '../lib/types'
 
 export default function RecordDetail() {
@@ -21,7 +22,7 @@ export default function RecordDetail() {
   const rows = a.modules.flatMap(m => m.qids.map((qid, i) => {
     const q = bankById.get(qid)
     const ans = m.answers[qid] ?? ''
-    return { m, i, q, qid, ans, ok: !!q && ans === q.answer, t: m.timeSpent[qid] || 0 }
+    return { m, i, q, qid, ans, ok: !!q && isCorrect(q, ans), t: m.timeSpent[qid] || 0 }
   }))
   const wrong = rows.filter(r => !r.ok && r.q && (!a.ended || r.ans))
 
@@ -34,9 +35,9 @@ export default function RecordDetail() {
     if (!store || wrong.length === 0) return
     const qs = sortOfficial(wrong.map(r => r.q!))
     const all = await store.listAttempts()
-    const min = standardMinutes(qs.length)
+    const min = standardMinutes(qs.length, qs[0].section)
     const x = makeAttempt({
-      no: nextNo(all), kind: 'retry', title: `Record ${a!.no} 오답`, modules: [newModule('Retry', qs.map(q => q.id), min * 60)],
+      no: nextNo(all), kind: 'retry', title: `Record ${a!.no} 오답`, modules: [{ ...newModule('Retry', qs.map(q => q.id), min * 60), section: qs[0].section }],
       pausable: true, adaptive: false, minutesPerModule: min, timeLabel: `${min} min`, extended: false,
     })
     await store.saveAttempt(x); nav('/test/' + x.id)
@@ -60,7 +61,7 @@ export default function RecordDetail() {
 
         <div className="det-mods">
           {a.modules.map(m => {
-            const c = m.qids.filter(qid => bankById.get(qid)?.answer === m.answers[qid]).length
+            const c = m.qids.filter(qid => { const qq = bankById.get(qid); return !!qq && isCorrect(qq, m.answers[qid]) }).length
             return (
               <div key={m.label} className="card det-mod">
                 <div className="dm-label">{m.label}{m.route && <span className={`route ${m.route}`}>{m.route === 'hard' ? 'Harder' : 'Easier'}</span>}</div>
@@ -74,7 +75,7 @@ export default function RecordDetail() {
           <table className="skill-table">
             <thead><tr><th>Domain</th><th>Skill</th><th>정답</th><th /></tr></thead>
             <tbody>
-              {RW_STRUCTURE.flatMap(d => d.skills.filter(s => bySkill.has(s)).map((s, i, arr) => {
+              {[...RW_STRUCTURE, ...MATH_STRUCTURE].flatMap(d => d.skills.filter(s => bySkill.has(s)).map((s, i, arr) => {
                 const v = bySkill.get(s)!
                 return (
                   <tr key={s}>
@@ -107,7 +108,7 @@ export default function RecordDetail() {
                   <td>{r.q && <DiffBars d={r.q.difficulty} />}</td>
                   <td>{r.q?.skill}</td>
                   <td className={r.ok ? 'ok' : 'bad'}>{r.ans || '—'}</td>
-                  <td>{r.q?.answer}</td>
+                  <td>{r.q && answerLabel(r.q)}</td>
                   <td>{fmtClock(r.t)}</td>
                 </tr>
               ))}

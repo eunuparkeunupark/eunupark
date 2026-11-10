@@ -1,4 +1,5 @@
 import type { Difficulty, Progress, Question } from './types'
+import { isCorrect } from './grading'
 
 // Official SAT R&W domain → skill order (as they appear inside a module)
 export const RW_STRUCTURE: { domain: string; skills: string[] }[] = [
@@ -29,8 +30,32 @@ export const RW_MODULE: Record<string, number> = {
   'Rhetorical Synthesis': 3,
 }
 
+// Questions per skill in one 22-question Math module (Algebra 6 · Advanced Math 7 · Problem-Solving & Data Analysis 5 · Geometry & Trig 4)
+export const MATH_MODULE: Record<string, number> = {
+  'Linear equations in one variable': 1,
+  'Linear functions': 1,
+  'Linear equations in two variables': 2,
+  'Systems of two linear equations in two variables': 1,
+  'Linear inequalities in one or two variables': 1,
+  'Nonlinear functions': 2,
+  'Nonlinear equations in one variable and systems of equations in two variables': 3,
+  'Equivalent expressions': 2,
+  'Ratios, rates, proportional relationships, and units': 1,
+  'Percentages': 1,
+  'One-variable data: Distributions and measures of center and spread': 1,
+  'Two-variable data: Models and scatterplots': 1,
+  'Probability and conditional probability': 1,
+  'Area and volume': 1,
+  'Lines, angles, and triangles': 1,
+  'Right triangles and trigonometry': 1,
+  'Circles': 1,
+}
 export const RW_MODULE_MINUTES = 32
+export const MATH_MODULE_MINUTES = 35
 export const ADAPTIVE_THRESHOLD = 17 // module-1 correct answers (of 27) needed for the harder module 2
+export const MODULE_BP = { RW: RW_MODULE, MATH: MATH_MODULE } as const
+export const MODULE_MIN = { RW: RW_MODULE_MINUTES, MATH: MATH_MODULE_MINUTES } as const
+export const moduleSize = (s: 'RW' | 'MATH') => Object.values(MODULE_BP[s]).reduce((a, b) => a + b, 0)
 
 export type Mix = [number, number, number] // Easy, Medium, Hard
 export const MIX_M1: Mix = [0.33, 0.34, 0.33]
@@ -112,7 +137,7 @@ export function buildModule(bank: Question[], blueprint: Record<string, number>,
   const picked: Question[] = []
   let shortfall = 0
   for (const [skill, n] of counts) {
-    const pool = bank.filter(q => q.skill === skill && q.type === 'mcq')
+    const pool = bank.filter(q => q.skill === skill)
     const want = alloc.get(skill)!
     const got: Question[] = []
     want.forEach((k, d) => got.push(...pickFrom(pool.filter(q => q.difficulty === DIFFS[d]), k, prog, used)))
@@ -120,8 +145,8 @@ export function buildModule(bank: Question[], blueprint: Record<string, number>,
     if (got.length < n) got.push(...pickFrom(pool, n - got.length, prog, used))
     // fallback: same domain
     if (got.length < n) {
-      const dom = bank.find(q => q.skill === skill)?.domain ?? RW_STRUCTURE.find(s => s.skills.includes(skill))?.domain
-      got.push(...pickFrom(bank.filter(q => q.domain === dom && q.type === 'mcq'), n - got.length, prog, used))
+      const dom = bank.find(q => q.skill === skill)?.domain ?? [...RW_STRUCTURE, ...MATH_STRUCTURE].find(s => s.skills.includes(skill))?.domain
+      got.push(...pickFrom(bank.filter(q => q.domain === dom), n - got.length, prog, used))
     }
     shortfall += n - got.length
     picked.push(...got)
@@ -145,8 +170,8 @@ export function buildCustom(bank: Question[], rows: CustomRow[], diffs: Difficul
 }
 
 export function scoreModule(qs: Question[], answers: Record<string, string>) {
-  return qs.filter(q => answers[q.id] && answers[q.id] === q.answer).length
+  return qs.filter(q => isCorrect(q, answers[q.id])).length
 }
 
-/** Default minutes for n questions at the official R&W pace (32 min / 27 q). */
-export const standardMinutes = (n: number) => Math.max(1, Math.round((n * RW_MODULE_MINUTES) / 27))
+/** Default minutes for n questions at the official pace (R&W 32 min / 27 q, Math 35 min / 22 q). */
+export const standardMinutes = (n: number, section: 'RW' | 'MATH' = 'RW') => Math.max(1, Math.round((n * MODULE_MIN[section]) / moduleSize(section)))

@@ -1,8 +1,9 @@
-import { ADAPTIVE_THRESHOLD, buildModule, MIX_M2_EASY, MIX_M2_HARD, RW_MODULE, scoreModule } from './blueprint'
-import type { Attempt, ModuleState, Progress, Question, TestKind } from './types'
+import { buildModule, MIX_M1, MIX_M2_EASY, MIX_M2_HARD, MODULE_BP, scoreModule } from './blueprint'
+import { isCorrect } from './grading'
+import type { Attempt, ModuleState, Progress, Question, Section, TestKind } from './types'
 
 export const KIND_LABEL: Record<TestKind, string> = {
-  full: 'Full Test', rw: 'R&W Test', rwhalf: 'R&W Half Test', custom: 'Custom', retry: '오답 다시풀기',
+  full: 'Full Test', rw: 'R&W Test', rwhalf: 'R&W Half Test', math: 'Math Test', mathhalf: 'Math Half Test', custom: 'Custom', retry: '오답 다시풀기',
 }
 
 export function newModule(label: string, qids: string[], limitSec: number | null, route?: 'hard' | 'easy'): ModuleState {
@@ -16,32 +17,42 @@ export function nextNo(list: Attempt[]) {
 export function makeAttempt(p: {
   no: number; kind: TestKind; title?: string; modules: ModuleState[]; pausable: boolean; adaptive: boolean
   minutesPerModule: number | null; timeLabel: string; extended: boolean
+  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }
 }): Attempt {
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     no: p.no, kind: p.kind, title: p.title ?? KIND_LABEL[p.kind], createdAt: Date.now(), status: 'active',
     pausable: p.pausable, adaptive: p.adaptive, timeLabel: p.timeLabel, minutesPerModule: p.minutesPerModule,
-    extended: p.extended, modules: p.modules, current: 0,
+    extended: p.extended, modules: p.modules, current: 0, plan: p.plan, limitBySection: p.limitBySection,
   }
 }
 
-/** After module 1 of an adaptive test, assemble module 2 from the bank. */
-export function buildAdaptiveModule2(a: Attempt, bank: Question[], bankById: Map<string, Question>, prog: Progress): ModuleState {
-  const m1 = a.modules[0]
-  const qs = m1.qids.map(id => bankById.get(id)!).filter(Boolean)
-  const correct = scoreModule(qs, m1.answers)
-  const hard = correct >= Math.round((ADAPTIVE_THRESHOLD * qs.length) / 27)
+/** Build module `a.current + 1` once the current one is submitted (adaptive inside a section, fresh at a new section). */
+export function buildNextModule(a: Attempt, bank: Question[], bankById: Map<string, Question>, prog: Progress): ModuleState {
+  const plan = a.plan ?? ['RW', 'RW']
+  const i = a.current
+  const section = plan[i + 1]
+  const prev = a.modules[i]
+  const sameSection = plan[i] === section
   const used = new Set(a.modules.flatMap(m => m.qids))
-  const rw = bank.filter(q => q.section === 'RW')
-  const { questions } = buildModule(rw, RW_MODULE, hard ? MIX_M2_HARD : MIX_M2_EASY, prog, used)
-  return newModule('Module 2', questions.map(q => q.id), m1.limitSec, hard ? 'hard' : 'easy')
+  const pool = bank.filter(q => q.section === section)
+  const limitSec = a.limitBySection ? a.limitBySection[section] : prev.limitSec
+  if (sameSection) {
+    const qs = prev.qids.map(id => bankById.get(id)!).filter(Boolean)
+    const need = Math.round(0.63 * qs.length)               // ≈ 17 of 27 (R&W), 14 of 22 (Math)
+    const hard = scoreModule(qs, prev.answers) >= need
+    const { questions } = buildModule(pool, MODULE_BP[section], hard ? MIX_M2_HARD : MIX_M2_EASY, prog, used)
+    return { ...newModule('Module 2', questions.map(q => q.id), limitSec, hard ? 'hard' : 'easy'), section }
+  }
+  const { questions } = buildModule(pool, MODULE_BP[section], MIX_M1, prog, used)
+  return { ...newModule('Module 1', questions.map(q => q.id), limitSec), section }
 }
 
 export function scoreAttempt(a: Attempt, bankById: Map<string, Question>) {
   let correct = 0, total = 0
   for (const m of a.modules) for (const id of m.qids) {
     const q = bankById.get(id); total++
-    if (q && m.answers[id] === q.answer) correct++
+    if (q && isCorrect(q, m.answers[id])) correct++
   }
   return { correct, total }
 }

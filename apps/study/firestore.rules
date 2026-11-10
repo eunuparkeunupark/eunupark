@@ -8,6 +8,7 @@ service cloud.firestore {
     }
     match /bank/{doc} { allow read, write: if owner(); }
     match /figures/{doc} { allow read, write: if owner(); }
+    match /figs/{doc} { allow read, write: if owner(); }
     match /users/{uid}/{rest=**} { allow read, write: if owner() && request.auth.uid == uid; }
   }
 }
