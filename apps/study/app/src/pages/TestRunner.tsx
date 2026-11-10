@@ -5,6 +5,7 @@ import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Html, Passage } from '../components/QuestionContent'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
+import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 
 type View = 'question' | 'review' | 'transition'
 
@@ -24,6 +25,8 @@ export default function TestRunner() {
   const [endOpen, setEndOpen] = useState(false)
   const [calcOpen, setCalcOpen] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
+  const [fs, setFs] = useState(!!document.fullscreenElement)
+  useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => { document.removeEventListener('fullscreenchange', f); exitFullscreen() } }, [])
   const [hlMode, setHlMode] = useState(false)
   const [hl, setHl] = useState<Record<string, string>>({})
   const [split, setSplit] = useState(50)
@@ -287,6 +290,7 @@ export default function TestRunner() {
               <span className="ico">🖍</span>Highlights &amp; Notes
             </button>
           )}
+          <button className={`tool ${fs ? 'on' : ''}`} onClick={e => { e.stopPropagation(); fs ? exitFullscreen() : enterFullscreen() }}><span className="ico">⛶</span>{fs ? '창 모드' : '전체화면'}</button>
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
           <div className="more-wrap">
             <button className="tool" onClick={e => { e.stopPropagation(); setMoreOpen(!moreOpen) }}><span className="ico">⋮</span>More</button>

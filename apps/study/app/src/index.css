@@ -671,3 +671,53 @@ td.bad { color: var(--bad); font-weight: 700; }
 .newtest .nt-grid { grid-template-rows: minmax(0, 1fr); }
 @media (max-width: 1100px) { .newtest .nt-grid { grid-template-rows: none; } .newtest .nt-col:last-child { overflow: visible; } }
 .newtest .nt-grid, .words-page > .words-grid { flex: none; margin-top: auto; margin-bottom: auto; }
+
+/* ---------- 오답노트 small card ---------- */
+.review-box { flex: 1; min-height: 0; display: flex; }
+.sc-card { flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 30px; padding: 16px 20px 14px; position: relative; }
+.sc-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #444; padding-bottom: 8px; }
+.sc-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-expand { background: none; border: 0; font-size: 20px; color: #555; padding: 0 4px; }
+.sc-expand:hover { color: #000; }
+.sc-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.sc-body.math { grid-template-columns: 1.15fr 1fr; }
+.sc-pass, .sc-q { overflow-y: auto; min-height: 0; padding: 0 18px 8px 4px; }
+.sc-pass { border-right: 1px solid #ddd; }
+.sc-q { padding-left: 22px; }
+.sc-pass .passage { font-size: 17px; }
+.sc-q .prompt { margin-top: 0; font-size: 17px; }
+.sc-q .choice { cursor: default; font-size: 16px; padding: 12px 14px; }
+.sc-q .choice:hover { background: #fff; }
+.choice.sc-right { border: 3px solid #6aa84f; padding: 10px 12px; }
+.choice.sc-right .letter { background: #6aa84f; border-color: #6aa84f; color: #fff; }
+.choice.sc-wrong { border: 3px solid #cc0000; padding: 10px 12px; }
+.choice.sc-wrong .letter { background: #cc0000; border-color: #cc0000; color: #fff; }
+.sc-foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #eee; }
+.sc-foot .next-btn { padding: 7px 16px; font-size: 13px; }
+.sc-foot .next-btn:disabled { background: #c9cfe8; }
+.sc-mid { display: flex; justify-content: center; align-items: center; gap: 8px; position: relative; }
+.sc-mid .qnav-btn { font-size: 13px; padding: 6px 12px; }
+.sc-mid .verdict-tag { margin: 0; }
+.note-dot { font-size: 14px; color: #a66b00; }
+.sc-pop { bottom: 48px; }
+
+/* ---------- fullscreen review: back arrow + WHY / T / R notes ---------- */
+.review-full { position: fixed; inset: 0; z-index: 90; background: #fff; }
+.r-left.with-back { display: flex; align-items: center; gap: 12px; }
+.back-arrow-in { background: none; border: 0; font-size: 34px; line-height: 1; font-weight: 700; color: #333; padding: 0 4px; }
+.back-arrow-in:hover { color: #000; }
+.note-boxes { display: flex; flex-direction: column; gap: 24px; margin-top: 40px; padding-bottom: 20px; }
+.note-box { position: relative; display: block; border: 1.5px solid #bbb; border-radius: 22px; box-shadow: var(--shadow); padding: 18px 16px 10px; background: #fff; }
+.note-label { position: absolute; top: -13px; left: 12px; background: var(--yellow); font-weight: 800; font-size: 19px; padding: 0 4px; line-height: 1.25; font-family: Inter, sans-serif; }
+.note-box textarea { width: 100%; border: 0; resize: vertical; font: inherit; font-size: 15px; min-height: 48px; outline: none; background: transparent; }
+.note-box.why textarea { min-height: 80px; }
+
+/* ---------- TEST · NEW right column: builder grows, timing tight ---------- */
+.newtest .nt-col:last-child .builder { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.newtest .nt-col:last-child .card.timing { flex: none; gap: 14px; }
+.newtest .nt-col:last-child .card.timing .start { margin-top: 4px; }
+.builder .bp { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.builder .bp-list { flex: 1; display: flex; flex-direction: column; }
+.builder .bp-list .bp-table { flex: 1; }
+.builder .bp-table td { font-size: 13px; padding: 4px 6px; }
+.builder .bp-table.math td { font-size: 12px; padding: 2px 5px; }

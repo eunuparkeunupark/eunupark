@@ -81,5 +81,9 @@ export interface DrillSave { excluded: string[]; session: unknown | null }
 /** When solved-question status was last reset, per section (attempts finished before that don't count). */
 export type ResetAt = { RW?: number; MATH?: number; WORDS?: number }
 
+/** Your own notes on a question (오답노트): WHY / T / R boxes. */
+export interface QNote { why?: string; t?: string; r?: string; at: number }
+export type Notes = Record<string, QNote>
+
 export interface QProgress { n: number; last: boolean; wrong: number; at: number }
 export type Progress = Record<string, QProgress>

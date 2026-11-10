@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 import { fb } from './firebase'
 import { figQid, splitFigures, type Store } from './store'
-import type { Attempt, DrillSave, MyWord, Progress, Question, ResetAt } from './types'
+import type { Attempt, DrillSave, MyWord, Notes, Progress, Question, ResetAt } from './types'
 import type { VocabSession } from './words'
 
 const CHUNK = 120
@@ -92,6 +92,11 @@ export function createFirebaseStore(): Store {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'reset'))
       return s.exists() ? (s.data() as ResetAt) : {}
     },
+    async getNotes() {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'notes'))
+      return s.exists() ? ((s.data().n as Notes) ?? {}) : {}
+    },
+    async saveNotes(n) { await setDoc(doc(db, 'users', uid(), 'meta', 'notes'), { n: clean(n) }) },
     async saveResetAt(r) { await setDoc(doc(db, 'users', uid(), 'meta', 'reset'), clean(r)) },
     async getWords() {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'words'))
