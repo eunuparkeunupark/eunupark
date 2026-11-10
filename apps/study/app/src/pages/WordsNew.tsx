@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
@@ -23,6 +23,15 @@ export default function WordsNew() {
   const [size, setSize] = useState(25)
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
+  // 20 equal rows sized to the card (blank rows on a short page)
+  const fillRef = useRef<HTMLDivElement>(null)
+  const [rowH, setRowH] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const el = fillRef.current; if (!el) return
+    const calc = () => { const h = el.clientHeight / PER; setRowH(h >= 26 ? Math.floor(h * 10) / 10 : undefined) }
+    const ro = new ResizeObserver(calc); ro.observe(el); calc()
+    return () => ro.disconnect()
+  }, [])
   const [status, setStatus] = useState<Set<WStatus>>(new Set())
   const [wst, setWst] = useState<Map<string, boolean>>(new Map())
 
@@ -89,7 +98,11 @@ export default function WordsNew() {
         <div className="words-left">
           <div className="card wtable-card">
             {err && <div className="error">{err}</div>}
-            <table className="wtable">
+            <div className="wfill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
+            <table className={`wtable fixed ${deck === 'rw' ? 'rw' : 'cat'}`}>
+              {deck === 'rw'
+                ? <colgroup><col className="w-v" /><col className="w-n" /><col className="w-p" /><col className="w-w" /><col />{mine.length > 0 && <col className="w-x" />}</colgroup>
+                : <colgroup><col className="w-cat" /><col className="w-n" /><col className="w-w" /><col />{mine.length > 0 && <col className="w-x" />}</colgroup>}
               <tbody>
                 {pageRows.map(x => (
                   <tr key={x.w}>
@@ -97,7 +110,7 @@ export default function WordsNew() {
                       : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
                     <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
-                    <td className="c-m">
+                    <td className="c-m" title={x.m}>
                       {x.mine
                         ? <input className="my-m" defaultValue={words.find(y => y.w === x.w)?.m ?? ''} placeholder={x.m || '뜻 입력'} onBlur={e => { const v = e.target.value.trim(); if (v !== (words.find(y => y.w === x.w)?.m ?? '')) updateMy(x.w, v) }} />
                         : x.m}
@@ -105,9 +118,13 @@ export default function WordsNew() {
                     {x.mine ? <td className="c-x"><button className="x" title="삭제" onClick={() => removeMy(x.w)}>×</button></td> : mine.length > 0 && <td className="c-x" />}
                   </tr>
                 ))}
-                {pageRows.length === 0 && <tr><td className="empty">{data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}
+                {pageRows.length === 0 && <tr><td className="empty" colSpan={6}>{data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}
+                {Array.from({ length: Math.max(0, PER - Math.max(pageRows.length, 1)) }, (_, k) => (
+                  <tr key={'b' + k} className="blank"><td colSpan={6}>&nbsp;</td></tr>
+                ))}
               </tbody>
             </table>
+            </div>
           </div>
           <div className="card wpager">
             <Pagination page={cur} pages={pages} onPage={setPage} />
