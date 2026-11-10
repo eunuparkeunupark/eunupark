@@ -850,3 +850,10 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .cap-mine { margin-left: auto; font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; color: var(--bad-ink); white-space: nowrap; }
 .sc-right .cap-mine { color: var(--ok-ink); }
 .rv-left .note-boxes { padding-top: 16px; }
+.sc-foot { display: flex; justify-content: center; }
+.foot-arrow { width: 32px; height: 32px; border-radius: var(--r-sm); border: 0; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; padding: 0; }
+.foot-arrow svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.foot-arrow:hover:not(:disabled) { background: var(--primary-hover); }
+.foot-arrow:disabled { background: var(--surface-3); color: var(--text-3); opacity: 1; }
+.rv-left .note-boxes { max-height: 88%; }
+.rv-left .note-boxes { max-height: 75%; }

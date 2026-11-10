@@ -38,7 +38,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   const capRef = useRef<HTMLDivElement>(null)
   const capName = useRef('question')
   // height of the WHY/T/R area (drag the handle above it to make it taller)
-  const [noteH, setNoteH] = useState(() => { try { return Number(localStorage.getItem('ws-note-h')) || 340 } catch { return 340 } })
+  const [noteH, setNoteH] = useState(() => { try { return Number(localStorage.getItem('ws-note-h')) || 440 } catch { return 440 } })
   const noteHRef = useRef(noteH); noteHRef.current = noteH
   const dragNote = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -180,16 +180,16 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
       </div>
       {capErr && <div className="error small cap-err">{capErr}</div>}
       <div className="sc-foot">
-        <button className="next-btn" disabled={!hasBack} onClick={back}>‹ Back</button>
         <div className="sc-mid">
+          <button className="foot-arrow" disabled={!hasBack} onClick={back} title="이전 문제 (←)" aria-label="이전 문제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2 4 8l6 6" /></svg></button>
           <button className="qnav-btn" onClick={() => setGridOpen(!gridOpen)}>
             {a.modules.length > 1 ? `${mod.section === 'MATH' ? 'Math' : 'R&W'} ${mod.label} · ` : ''}{view.idx + 1} / {qs.length} {gridOpen ? '▴' : '▾'}
           </button>
+          <button className="foot-arrow" disabled={!hasNext} onClick={next} title="다음 문제 (→)" aria-label="다음 문제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 2 6 6-6 6" /></svg></button>
           <Verdict ok={ok} answered={!!ans} q={q} t={secs} />
           {hasNote(q.id) && <span className="note-dot" title="오답노트 있음">✎</span>}
           {gridOpen && <div className="nav-pop sc-pop"><Grid a={a} view={view} setView={setView} onPick={() => setGridOpen(false)} /></div>}
         </div>
-        <button className="next-btn" disabled={!hasNext} onClick={next}>Next ›</button>
       </div>
       {cap && (
         <div className="cap-wrap" aria-hidden="true">
