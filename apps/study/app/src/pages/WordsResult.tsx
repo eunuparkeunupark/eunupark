@@ -39,6 +39,9 @@ export default function WordsResult() {
       <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
       <div className="words-grid">
         <div className="words-left">
+          <div className="wtable-holder">
+          <button className="side-arrow left" disabled={cur <= 1} onClick={() => setPage(cur - 1)} title="이전 장">‹</button>
+          <button className="side-arrow right" disabled={cur >= pages} onClick={() => setPage(cur + 1)} title="다음 장">›</button>
           <div className="card wtable-card">
             <div className="res-tabs">
               <button className={`pill ${tab === 'all' ? 'on' : ''}`} onClick={() => { setTab('all'); setPage(1) }}>전부 | {total}</button>
@@ -59,6 +62,7 @@ export default function WordsResult() {
                 {list.length === 0 && <tr><td className="empty">{tab === 'wrong' ? '틀린 단어가 없어!' : '푼 단어가 없어.'}</td></tr>}
               </tbody>
             </table>
+          </div>
           </div>
           <div className="card wpager"><Pagination page={cur} pages={pages} onPage={setPage} /></div>
         </div>

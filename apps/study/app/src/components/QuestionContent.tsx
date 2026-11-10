@@ -17,7 +17,26 @@ export function Figure({ part, native, zoom = 1.4 }: { part: Extract<Part, { typ
   )
 }
 
-export function Passage({ parts, native }: { parts: Part[]; native?: boolean }) {
+const plainText = (h: string) => h.replace(/<[^>]+>/g, '').trim()
+const isShortLine = (p: Part) => p.type === 'p' && !p.html.startsWith('<strong>') && !/^\s*•/.test(plainText(p.html)) && plainText(p.html).length <= 62
+
+/** Poems come in as one paragraph per line; fold runs of 3+ short lines back into one verse block. */
+function foldVerse(parts: Part[]): Part[] {
+  const out: Part[] = []
+  let i = 0
+  while (i < parts.length) {
+    let j = i
+    while (j < parts.length && isShortLine(parts[j])) j++
+    if (j - i >= 3) {
+      out.push({ type: 'p', html: parts.slice(i, j).map(x => (x as { html: string }).html.trim()).join('<br>'), verse: true } as Part)
+      i = j
+    } else { out.push(parts[i]); i++ }
+  }
+  return out
+}
+
+export function Passage({ parts: raw, native }: { parts: Part[]; native?: boolean }) {
+  const parts = foldVerse(raw)
   // group consecutive bullet paragraphs into lists
   const out: React.ReactNode[] = []
   let bullets: string[] = []
@@ -33,7 +52,7 @@ export function Passage({ parts, native }: { parts: Part[]; native?: boolean }) 
       return
     }
     flush(i)
-    if (p.type === 'p') out.push(<p key={i} dangerouslySetInnerHTML={{ __html: p.html }} />)
+    if (p.type === 'p') out.push(<p key={i} className={(p as { verse?: boolean }).verse ? 'verse' : undefined} dangerouslySetInnerHTML={{ __html: p.html }} />)
     else out.push(<Figure key={i} part={p} native={native} />)
   })
   flush(parts.length)

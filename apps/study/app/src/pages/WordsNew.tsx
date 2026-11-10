@@ -36,6 +36,17 @@ export default function WordsNew() {
   const [wst, setWst] = useState<Map<string, boolean>>(new Map())
 
   useEffect(() => { loadWordData().then(setData).catch(() => setErr('단어 데이터를 불러오지 못했어.')) }, [])
+  // ← / → flip pages (unless you're typing)
+  const pageRef = useRef({ cur: 1, pages: 1 })
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
+      if (e.key === 'ArrowRight') setPage(Math.min(pageRef.current.pages, pageRef.current.cur + 1))
+      if (e.key === 'ArrowLeft') setPage(Math.max(1, pageRef.current.cur - 1))
+    }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
   const loadStatus = () => { if (store) Promise.all([store.listVocab(), store.getResetAt()]).then(([l, r]) => setWst(wordStatus(l, r.WORDS ?? 0))) }
   useEffect(loadStatus, [store]) // eslint-disable-line react-hooks/exhaustive-deps
   async function resetWords() {
@@ -69,6 +80,7 @@ export default function WordsNew() {
   const usable = filtered.filter(x => x.m)
   const pages = Math.max(1, Math.ceil(filtered.length / PER))
   const cur = Math.min(page, pages)
+  pageRef.current = { cur, pages }
   const rows = deck === 'rw' ? [...filtered].sort((a, b) => (Number(!!b.mine) - Number(!!a.mine)) || ((b.v ?? 0) - (a.v ?? 0)) || (b.n! - a.n!)) : filtered
   const pageRows = rows.slice((cur - 1) * PER, cur * PER)
 
@@ -96,6 +108,9 @@ export default function WordsNew() {
       <TopNav section="words" active="new" />
       <div className="words-grid">
         <div className="words-left">
+          <div className="wtable-holder">
+          <button className="side-arrow left" disabled={cur <= 1} onClick={() => setPage(cur - 1)} title="이전 장 (←)">‹</button>
+          <button className="side-arrow right" disabled={cur >= pages} onClick={() => setPage(cur + 1)} title="다음 장 (→)">›</button>
           <div className="card wtable-card">
             {err && <div className="error">{err}</div>}
             <div className="wfill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
@@ -125,6 +140,7 @@ export default function WordsNew() {
               </tbody>
             </table>
             </div>
+          </div>
           </div>
           <div className="card wpager">
             <Pagination page={cur} pages={pages} onPage={setPage} />
