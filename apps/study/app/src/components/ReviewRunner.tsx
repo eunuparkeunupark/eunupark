@@ -23,10 +23,10 @@ type SetView = (f: (v: View) => View) => void
  * 오답노트: one wide card — passage + WHY/T/R notes on the left, question/choices/explanation/AI feedback on the right.
  * Everything can be highlighted/underlined (drag-select), including the notes. `side`/`onSide` toggle the analysis panel.
  */
-export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: boolean; onSide: () => void }) {
+export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void }) {
   const { store, bankById, words } = useApp()
   useAttemptAnnots(a.id)
-  const [view, setView] = useState<View>({ mi: 0, idx: 0, explain: false })
+  const [view, setView] = useState<View>({ mi: initial?.mi ?? 0, idx: initial?.idx ?? 0, explain: false })
   const [gridOpen, setGridOpen] = useState(false)
   const [notes, setNotes] = useState<Notes>({})
   const [loaded, setLoaded] = useState(false)
@@ -103,7 +103,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   const q = qs[view.idx]
   if (!q) return <div className="card sc-card center muted">이 기록의 문제를 문제은행에서 찾을 수 없어.</div>
 
-  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i, explain: false })); setAiErr('') }
+  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i, explain: false })); setAiErr(''); onMove?.({ mi: m, idx: i }) }
   const hasNext = view.idx < qs.length - 1 || view.mi < a.modules.length - 1
   const hasBack = view.idx > 0 || view.mi > 0
   const next = () => { if (view.idx < qs.length - 1) go(view.mi, view.idx + 1); else if (view.mi < a.modules.length - 1) go(view.mi + 1, 0) }
@@ -136,7 +136,6 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
           <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? '✓ 복사됨' : '📋 복사'}</button>
           <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? '만드는 중…' : '📷 이미지 저장'}</button>
           <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>💡 해설</button>
-          <button className="btn sm" onClick={onSide} title="오른쪽 분석 패널 켜고 끄기">{side ? '분석 끄기 ▸' : '◂ 분석 켜기'}</button>
         </div>
       </div>
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
@@ -199,7 +198,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
           <button className="foot-arrow" disabled={!hasNext} onClick={next} title="다음 문제 (→)" aria-label="다음 문제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 2 6 6-6 6" /></svg></button>
           <Verdict ok={ok} answered={!!ans} q={q} t={secs} />
           {hasNote(q.id) && <span className="note-dot" title="오답노트 있음">✎</span>}
-          {gridOpen && <div className="nav-pop sc-pop"><Grid a={a} view={view} setView={setView} onPick={() => setGridOpen(false)} /></div>}
+          {gridOpen && <div className="nav-pop sc-pop"><Grid a={a} view={view} setView={setView} onPick={() => setGridOpen(false)} onMove={onMove} /></div>}
         </div>
       </div>
       {cap && (
@@ -255,7 +254,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
 }
 
 /** Number grid (green = right, orange ring = slow, red = wrong, dashed = skipped) with module tabs. */
-function Grid({ a, view, setView, onPick }: { a: Attempt; view: View; setView: SetView; onPick?: () => void }) {
+function Grid({ a, view, setView, onPick, onMove }: { a: Attempt; view: View; setView: SetView; onPick?: () => void; onMove?: (p: { mi: number; idx: number }) => void }) {
   const { bankById } = useApp()
   const mod = a.modules[view.mi]
   const qs = mod.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
@@ -263,7 +262,7 @@ function Grid({ a, view, setView, onPick }: { a: Attempt; view: View; setView: S
     <>
       {a.modules.length > 1 && (
         <div className="rv-mods">{a.modules.map((m, k) => (
-          <button key={k} className={`pill ${k === view.mi ? 'on' : ''}`} onClick={() => setView(v => ({ ...v, mi: k, idx: 0, explain: false }))}>{m.section === 'MATH' ? 'Math' : 'R&W'} {m.label}</button>
+          <button key={k} className={`pill ${k === view.mi ? 'on' : ''}`} onClick={() => { setView(v => ({ ...v, mi: k, idx: 0, explain: false })); onMove?.({ mi: k, idx: 0 }) }}>{m.section === 'MATH' ? 'Math' : 'R&W'} {m.label}</button>
         ))}</div>
       )}
       <div className="navgrid">
@@ -271,7 +270,7 @@ function Grid({ a, view, setView, onPick }: { a: Attempt; view: View; setView: S
           const a2 = mod.answers[qq.id]
           const st = isCorrect(qq, a2) ? (isSlow(qq, mod.timeSpent[qq.id] || 0) ? 'rv-ok rv-slow' : 'rv-ok') : a2 ? 'rv-bad' : 'rv-none'
           return (
-            <button key={qq.id} className={`navnum ${st} ${i === view.idx ? 'cur' : ''}`} onClick={() => { setView(v => ({ ...v, idx: i, explain: false })); onPick?.() }}>
+            <button key={qq.id} className={`navnum ${st} ${i === view.idx ? 'cur' : ''}`} onClick={() => { setView(v => ({ ...v, idx: i, explain: false })); onMove?.({ mi: view.mi, idx: i }); onPick?.() }}>
               {mod.marked.includes(qq.id) && <span className="flag" />}
               {i + 1}
             </button>

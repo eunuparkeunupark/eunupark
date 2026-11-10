@@ -8,6 +8,7 @@ import { isCorrect } from '../lib/grading'
 import { fmtClock, fmtDate, resumeAttempt } from '../lib/attempts'
 import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
 import { isSlow, slowLimit, startPractice } from '../lib/analysis'
+import RecordTable from '../components/RecordTable'
 import { dropAnnots } from '../lib/annot'
 import type { Attempt } from '../lib/types'
 
@@ -16,17 +17,17 @@ export default function RecordDetail() {
   const nav = useNavigate()
   const { store, bankById, recomputeProgress } = useApp()
   const [resuming, setResuming] = useState(false)
-  const [side, setSide] = useState(() => { try { return localStorage.getItem('ws-rd-side') !== '0' } catch { return true } })
-  const toggleSide = () => setSide(v => { try { localStorage.setItem('ws-rd-side', v ? '0' : '1') } catch { /* ignore */ } return !v })
+  const [tab, setTab] = useState<'q' | 'a'>('q')
+  const [pos, setPos] = useState({ mi: 0, idx: 0 })
   const [a, setA] = useState<Attempt | null>(null)
   useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
   const sat = satScore(a, bankById)
 
-  const rows = a.modules.flatMap(m => m.qids.map((qid, i) => {
+  const rows = a.modules.flatMap((m, mi) => m.qids.map((qid, i) => {
     const q = bankById.get(qid)
     const ans = m.answers[qid] ?? ''
-    return { m, i, q, qid, ans, ok: !!q && isCorrect(q, ans), t: m.timeSpent[qid] || 0 }
+    return { m, mi, i, q, qid, ans, ok: !!q && isCorrect(q, ans), t: m.timeSpent[qid] || 0 }
   }))
   const wrong = rows.filter(r => !r.ok && r.q && (!a.ended || r.ans))
 
@@ -92,11 +93,17 @@ export default function RecordDetail() {
   return (
     <div className="detail rd-page">
       <TopNav section="test" active="records" />
-      <div className={`rd-grid ${side ? '' : 'no-side'}`}>
-        <div className="rd-left">
-          <ReviewRunner a={a} side={side} onSide={toggleSide} />
-        </div>
-        {side && <div className="card rd-side">
+      <div className="rd-tabs"><div className="seg">
+        <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>Questions</button>
+        <button className={tab === 'a' ? 'on' : ''} onClick={() => setTab('a')}>Analytics</button>
+      </div></div>
+      <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : ''}`}>
+        {tab === 'q' ? (
+          <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} /></div>
+        ) : (
+          <RecordTable a={a} rows={rows} onOpen={(mi, idx) => { setPos({ mi, idx }); setTab('q') }} />
+        )}
+        {tab === 'a' && <div className="card rd-side">
           <div className="rd-title">Record {a.no}</div>
           <div className="det-sub">{a.title} · {fmtDate(a.createdAt)}{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
           <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
