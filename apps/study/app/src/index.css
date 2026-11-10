@@ -824,3 +824,6 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .rd-grid { max-width: none; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; padding: 8px 32px 24px; height: calc(100vh - 64px); }
 .rd-grid.no-side { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1000px) { .rd-grid, .rd-grid.no-side { grid-template-columns: 1fr; height: auto; } }
+.wpager.with-side { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 12px; }
+.wpager-side { display: flex; align-items: center; }
+.wpager-side.r { justify-content: flex-end; }

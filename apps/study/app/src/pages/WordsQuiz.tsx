@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/app'
 import FsButton from '../components/FsButton'
-import { buildChoices, firstCorrect, loadWordData, requeue, TIER_LABEL, type VocabSession, type WordData } from '../lib/words'
+import { applyEdits, buildChoices, firstCorrect, loadWordData, requeue, TIER_LABEL, type VocabSession, type WordData } from '../lib/words'
 
 export default function WordsQuiz() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store } = useApp()
+  const { store, wordEdits } = useApp()
   const [s, setS] = useState<VocabSession | null>(null)
   const [data, setData] = useState<WordData | null>(null)
   const [revealed, setRevealed] = useState(false)
@@ -31,7 +31,7 @@ export default function WordsQuiz() {
   const item = s && curW ? s.items.find(x => x.w === curW) : undefined
   const choices = useMemo(() => {
     if (!item || !s || !data) return []
-    const pool = s.deck === 'my' ? s.items : data[s.deck]
+    const pool = s.deck === 'my' ? s.items : applyEdits(data[s.deck], s.deck, wordEdits)
     return buildChoices(item, pool.length >= 4 ? pool : s.items, data.rw)
     // a new card gets new choices; re-showing the same word after a mistake reshuffles too
     // eslint-disable-next-line react-hooks/exhaustive-deps

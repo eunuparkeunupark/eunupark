@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ALLOWED_EMAILS, FIREBASE_ENABLED } from './config'
 import { getStore, type Store } from './store'
 import { isCorrect } from './grading'
-import type { Attempt, MyWord, Progress, Question, ResetAt, Section } from './types'
+import type { Attempt, MyWord, WordEdits, Progress, Question, ResetAt, Section } from './types'
 
 export interface AppUser { name: string; email: string; photo?: string }
 
@@ -21,6 +21,8 @@ interface Ctx {
   signIn: () => Promise<void>
   signOut: () => Promise<void>
   words: MyWord[]
+  wordEdits: WordEdits
+  saveWordEdits: (next: (cur: WordEdits) => WordEdits) => Promise<void>
   saveWords: (next: MyWord[] | ((cur: MyWord[]) => MyWord[])) => Promise<void>
   /** Rebuild solved/wrong status from the remaining finished records (after a delete). */
   recomputeProgress: () => Promise<void>
@@ -39,6 +41,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<Progress>({})
   const [ready, setReady] = useState(false)
   const [words, setWords] = useState<MyWord[]>([])
+  const [wordEdits, setWordEdits] = useState<WordEdits>({})
+  const editsRef = useRef<WordEdits>({}); editsRef.current = wordEdits
   const wordsRef = useRef<MyWord[]>([])
   wordsRef.current = words
 
@@ -63,8 +67,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const s = await getStore()
     setStore(s)
-    const [b, p, w] = await Promise.all([s.loadBank(), s.getProgress(), s.getWords()])
-    setBank(b); setProgress(p); setWords(w); setReady(true)
+    const [b, p, w, we] = await Promise.all([s.loadBank(), s.getProgress(), s.getWords(), s.getWordEdits().catch(() => ({}))])
+    setBank(b); setProgress(p); setWords(w); setWordEdits(we); setReady(true)
   }, [])
 
   useEffect(() => {
@@ -78,6 +82,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const w = typeof next === 'function' ? next(wordsRef.current) : next
     wordsRef.current = w; setWords(w)
     if (store) await store.saveWords(w)
+  }
+  const saveWordEdits = async (fn: (cur: WordEdits) => WordEdits) => {
+    const e = fn(editsRef.current); editsRef.current = e; setWordEdits(e)
+    if (store) await store.saveWordEdits(e)
   }
   const bankById = new Map(bank.map(q => [q.id, q]))
   const recomputeProgress = async () => {
@@ -96,7 +104,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await recomputeProgress()
   }
   return (
-    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords, recomputeProgress, resetProgress }}>
+    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords, wordEdits, saveWordEdits, recomputeProgress, resetProgress }}>
       {children}
     </AppCtx.Provider>
   )

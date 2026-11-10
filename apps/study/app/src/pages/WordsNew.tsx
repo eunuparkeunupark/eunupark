@@ -4,7 +4,7 @@ import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import SideArrows from '../components/SideArrows'
 import { useApp } from '../lib/app'
-import { DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, wordStatus, type DeckId, type WordData, type WordItem } from '../lib/words'
+import { applyEdits, DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, wordStatus, type DeckId, type WordData, type WordItem } from '../lib/words'
 
 type WStatus = 'unsolved' | 'solved' | 'wrong'
 const WSTATUS: [WStatus, string][] = [['unsolved', '안푼거'], ['solved', '푼거'], ['wrong', '틀린거']]
@@ -14,7 +14,7 @@ const TIERS = [{ t: 1, label: 'Important' }, { t: 2, label: 'Normal' }, { t: 3, 
 
 export default function WordsNew() {
   const nav = useNavigate()
-  const { store, words, saveWords, bankById } = useApp()
+  const { store, words, saveWords, bankById, wordEdits, saveWordEdits } = useApp()
   const [data, setData] = useState<WordData | null>(null)
   const [err, setErr] = useState('')
   const [deck, setDeck] = useState<DeckId>('rw')
@@ -65,7 +65,8 @@ export default function WordsNew() {
   const myRW = useMemo(() => myItems(words, bankById, 'RW', data?.rw.length ?? 0), [words, bankById, data])
   const myMath = useMemo(() => myItems(words, bankById, 'MATH', data?.math.length ?? 0), [words, bankById, data])
   const mine = deck === 'rw' ? myRW : deck === 'math' ? myMath : []
-  const deckItems: WordItem[] = useMemo(() => [...mine, ...(data && deck !== 'my' ? data[deck] : [])], [deck, data, mine])
+  const base = useMemo(() => (data && deck !== 'my' ? applyEdits(data[deck], deck, wordEdits) : []), [data, deck, wordEdits])
+  const deckItems: WordItem[] = useMemo(() => [...mine, ...base], [base, mine])
   const groupOf = (x: WordItem) => (x.mine ? 'MY' : deck === 'rw' ? 'V' + x.v : x.cat ?? '')
   const groupList = useMemo(() => {
     const m = new Map<string, number>()
@@ -88,7 +89,7 @@ export default function WordsNew() {
   const pickDeck = (d: DeckId) => { setDeck(d); setGroups(new Set()); setTiers(new Set()); setPage(1) }
   const toggle = <T,>(s: Set<T>, v: T, set: (x: Set<T>) => void) => { const n = new Set(s); n.has(v) ? n.delete(v) : n.add(v); set(n); setPage(1) }
   const scope = groups.size === 0 ? 'ALL' : [...groups].join('+')
-  const count = (d: DeckId) => (d === 'my' ? 0 : (data ? data[d].length : 0) + (d === 'rw' ? myRW.length : d === 'math' ? myMath.length : 0))
+  const count = (d: DeckId) => (d === 'my' ? 0 : (data ? applyEdits(data[d], d, wordEdits).length : 0) + (d === 'rw' ? myRW.length : d === 'math' ? myMath.length : 0))
 
   async function start() {
     if (!store || usable.length === 0) return
@@ -112,6 +113,21 @@ export default function WordsNew() {
     setEditAt(null)
   }
   const removeMy = (x: WordItem) => { if (confirm(`“${x.w}” 삭제할까?`)) { saveWords(cur => cur.filter(y => y.at !== x.at)); setEditAt(null) } }
+  // 전체 수정: every row on the page becomes editable (built-in rows are saved as your own edits)
+  const [editAll, setEditAll] = useState(false)
+  const commitRow = (x: WordItem, patch: { w?: string; m?: string }) => {
+    const w = patch.w !== undefined ? patch.w.trim() : undefined
+    if (w === '') return
+    if (x.mine) saveWords(cur => cur.map(y => (y.at === x.at ? { ...y, ...(w !== undefined ? { w } : {}), ...(patch.m !== undefined ? { m: patch.m.trim() || undefined } : {}) } : y)))
+    else saveWordEdits(cur => ({ ...cur, [`${deck}-${x.n}`]: { ...cur[`${deck}-${x.n}`], ...(w !== undefined ? { w } : {}), ...(patch.m !== undefined ? { m: patch.m.trim() } : {}) } }))
+  }
+  const deleteRow = (x: WordItem) => {
+    if (!confirm(`“${x.w}” 삭제할까?`)) return
+    if (x.mine) saveWords(cur => cur.filter(y => y.at !== x.at))
+    else saveWordEdits(cur => ({ ...cur, [`${deck}-${x.n}`]: { del: true } }))
+  }
+  const editCount = Object.keys(wordEdits).filter(k => k.startsWith(deck + '-')).length
+  const resetEdits = () => { if (confirm(`이 단어장(${DECK_LABEL[deck]})에서 바꾼 것 ${editCount}개를 원래대로 되돌릴까?`)) saveWordEdits(cur => Object.fromEntries(Object.entries(cur).filter(([k]) => !k.startsWith(deck + '-')))) }
   const editKeys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditAt(null) }
 
   return (
@@ -126,15 +142,21 @@ export default function WordsNew() {
             <div className="wfill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
             <table className={`wtable fixed ${deck === 'rw' ? 'rw' : 'cat'}`}>
               {deck === 'rw'
-                ? <colgroup><col className="w-v" /><col className="w-n" /><col className="w-p" /><col className="w-w" /><col />{mine.length > 0 && <col className="w-x" />}</colgroup>
-                : <colgroup><col className="w-cat" /><col className="w-n" /><col className="w-w" /><col />{mine.length > 0 && <col className="w-x" />}</colgroup>}
+                ? <colgroup><col className="w-v" /><col className="w-n" /><col className="w-p" /><col className="w-w" /><col />{(mine.length > 0 || editAll) && <col className="w-x" />}</colgroup>
+                : <colgroup><col className="w-cat" /><col className="w-n" /><col className="w-w" /><col />{(mine.length > 0 || editAll) && <col className="w-x" />}</colgroup>}
               <tbody>
                 {pageRows.map(x => (
-                  <tr key={x.w}>
+                  <tr key={(x.mine ? 'm' + x.at : 'b' + x.n) + (editAll ? 'e' : '')}>
                     {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p" />}</>
                       : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
-                    {x.mine && x.at === editAt ? (
+                    {editAll ? (
+                      <>
+                        <td className="c-w"><input className="my-m w" defaultValue={x.w} onBlur={e => { if (e.target.value.trim() !== x.w) commitRow(x, { w: e.target.value }) }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
+                        <td className="c-m"><input className="my-m" defaultValue={x.m} placeholder="한글 뜻" onBlur={e => { if (e.target.value.trim() !== x.m) commitRow(x, { m: e.target.value }) }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
+                        <td className="c-x"><button className="row-btn del" onClick={() => deleteRow(x)}>삭제</button></td>
+                      </>
+                    ) : x.mine && x.at === editAt ? (
                       <>
                         <td className="c-w"><input className="my-m w" autoFocus value={dw} onChange={e => setDw(e.target.value)} onKeyDown={editKeys} placeholder="English" /></td>
                         <td className="c-m"><input className="my-m" value={dm} onChange={e => setDm(e.target.value)} onKeyDown={editKeys} placeholder="한글 뜻" /></td>
@@ -158,8 +180,10 @@ export default function WordsNew() {
             </div>
           </div>
           </div>
-          <div className="card wpager">
+          <div className="card wpager with-side">
+            <div className="wpager-side">{editAll && editCount > 0 && <button className="link" onClick={resetEdits}>바꾼 것 되돌리기 · {editCount}</button>}</div>
             <Pagination page={cur} pages={pages} onPage={setPage} />
+            <div className="wpager-side r"><button className={`btn sm ${editAll ? 'primary' : ''}`} onClick={() => { setEditAll(!editAll); setEditAt(null) }}>{editAll ? '수정 완료' : '✎ 전체 수정'}</button></div>
           </div>
         </div>
 

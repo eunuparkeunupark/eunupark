@@ -80,6 +80,9 @@ export interface MyWord {
   sec?: Section      // section of that question: goes to the R&W or the Math word deck
   at: number
 }
+/** Your changes to built-in word-list entries, keyed `${deck}-${n}`. */
+export interface WordEdit { w?: string; m?: string; del?: boolean }
+export type WordEdits = Record<string, WordEdit>
 export interface DrillSave { excluded: string[]; session: unknown | null }
 
 /** When solved-question status was last reset, per section (attempts finished before that don't count). */

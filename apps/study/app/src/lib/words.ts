@@ -1,4 +1,4 @@
-import type { MyWord, Question, Section } from './types'
+import type { MyWord, Question, Section, WordEdits } from './types'
 
 export type DeckId = 'rw' | 'math' | 'conv' | 'my'
 export interface WordItem { w: string; m: string; s?: string; t?: number; v?: number; p?: string; cat?: string; ctx?: string; n?: number; mine?: boolean; at?: number }
@@ -15,6 +15,18 @@ export function loadWordData(): Promise<WordData> {
     return d
   }).catch(e => { dataP = null; throw e })
   return dataP
+}
+
+/** Built-in list with your edits applied (renamed / re-translated / deleted entries). */
+export function applyEdits(items: WordItem[], deck: string, edits: WordEdits): WordItem[] {
+  const out: WordItem[] = []
+  for (const x of items) {
+    const e = edits[`${deck}-${x.n}`]
+    if (!e) { out.push(x); continue }
+    if (e.del) continue
+    out.push({ ...x, w: e.w ?? x.w, m: e.m ?? x.m })
+  }
+  return out
 }
 
 /** Words you added while solving: R&W questions → the R&W deck, Math questions → the Math deck. */

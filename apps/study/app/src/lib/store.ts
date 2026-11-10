@@ -1,5 +1,5 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
-import type { Attempt, DrillSave, MyWord, Notes, Part, Progress, Question, ResetAt } from './types'
+import type { Attempt, DrillSave, MyWord, WordEdits, Notes, Part, Progress, Question, ResetAt } from './types'
 import type { VocabSession } from './words'
 import { FIREBASE_ENABLED } from './config'
 
@@ -20,6 +20,8 @@ export interface Store {
   saveResetAt(r: ResetAt): Promise<void>
   getWords(): Promise<MyWord[]>
   saveWords(w: MyWord[]): Promise<void>
+  getWordEdits(): Promise<WordEdits>
+  saveWordEdits(e: WordEdits): Promise<void>
   getDrill(): Promise<DrillSave>
   saveDrill(d: DrillSave): Promise<void>
   listVocab(): Promise<VocabSession[]>
@@ -83,6 +85,8 @@ class LocalStore implements Store {
   async saveResetAt(r: ResetAt) { await set('resetAt', r) }
   async getWords() { return (await get<MyWord[]>('words')) ?? [] }
   async saveWords(w: MyWord[]) { await set('words', w) }
+  async getWordEdits() { return (await get<WordEdits>('wordEdits')) ?? {} }
+  async saveWordEdits(e: WordEdits) { await set('wordEdits', e) }
   async getDrill() { return (await get<DrillSave>('drill')) ?? { excluded: [], session: null } }
   async saveDrill(d: DrillSave) { await set('drill', d) }
   async listVocab() {
