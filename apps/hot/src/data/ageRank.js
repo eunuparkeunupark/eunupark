@@ -1,16 +1,15 @@
 /**
  * 나이대·성별 세그먼트 전용 실검 랭킹.
  *
- * prior 필터로 강한 TOP 10이 나오면 OpenAI 없이 즉시 반환.
+ * prior 필터로 강한 TOP 10이 나오면 AI 호출 없이 즉시 반환.
  * 애매할 때만 AI로 후보 풀에서 TOP 10을 조립한다 (미디어 fill 없음).
  */
 
 import { getAgeBandByCode } from './ageBands.js'
 import { getGenderByCode } from './genders.js'
-import { chatCompletion } from './openaiClient.js'
+import { aiJson } from './aiClient.js'
 import { isBannedNewsOutlet } from './audienceBanlist.js'
 
-const OPENAI_MODEL = 'gpt-4o-mini'
 const HARD_EXCLUDE_CAP = 25
 const RESULT_LIMIT = 10
 const MAX_LISTED_CANDIDATES = 40
@@ -624,11 +623,7 @@ export async function rankTrendsByAudience(
     })
     .join('\n')
 
-  const data = await chatCompletion({
-    model: OPENAI_MODEL,
-    response_format: { type: 'json_object' },
-    temperature: 0.25,
-    messages: [
+  const parsed = await aiJson([
       {
         role: 'system',
         content: `너는 "${audience}" 전용 실시간 검색(실검) 큐레이터야.
@@ -653,20 +648,7 @@ export async function rankTrendsByAudience(
         role: 'user',
         content: `대상: ${audience}\n나이대: ${ageBand}\n성별: ${gender}\n지역: ${region === 'US' ? 'United States' : 'South Korea'} (KR/US only)\n후보 목록:\n${listed}`,
       },
-    ],
-  })
-
-  const content = data?.choices?.[0]?.message?.content
-  if (!content) {
-    throw new Error('세그먼트 랭킹 응답이 비어 있습니다.')
-  }
-
-  let parsed
-  try {
-    parsed = JSON.parse(content)
-  } catch {
-    throw new Error('세그먼트 랭킹 응답을 JSON으로 해석하지 못했습니다.')
-  }
+  ])
 
   const result = []
   const used = new Set()

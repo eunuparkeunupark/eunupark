@@ -3,7 +3,7 @@
  *
  * 소개(intro): 검색어가 위키 문서와 맞으면 Wikipedia(요약·사진) + Wikidata(출생·소유주·층수 같은
  *   사실) + 좌표 → 지도(장소). 위키에 없으면(날씨, 동네 가게, 덜 알려진 인물 등)
- *   OpenAI Responses API의 웹 검색 답변으로 대신한다.
+ *   Claude(Haiku) 웹 검색 답변으로 대신한다.
  * 핫 판정(hot): 최신 뉴스 헤드라인 + Google 급상승 목록으로 "지금 주목받는가"를 판정하고,
  *   주목받으면 그 이유(summary·highlights)를 붙인다. 아니면 hot은 null — 소개만 보여준다.
  * 뉴스(Google News RSS)와 영상(YouTube)도 같이 붙인다.
@@ -11,7 +11,7 @@
 
 import { fetchWithTimeout, fetchVideosForQueries } from './mediaFetch.js'
 import { fetchTrendingNow } from './trendingNow.js'
-import { callOpenAiJson } from './openaiChat.js'
+import { callClaudeJson, getClaudeClient, responseText, extractJsonObject, CLAUDE_FAST_MODEL } from './claudeChat.js'
 import { getOrGenerateWhyAnalysis } from './whyAnalysis.js'
 import { getLanguageByCode } from '../src/data/languages.js'
 
@@ -388,14 +388,6 @@ async function fetchVideos(q, region) {
 
 // ------------------------------------------------------------- 웹 검색 답변
 
-function extractJson(text) {
-  const raw = String(text || '')
-  const start = raw.indexOf('{')
-  const end = raw.lastIndexOf('}')
-  if (start < 0 || end <= start) throw new Error('AI 응답을 해석하지 못했습니다.')
-  return JSON.parse(raw.slice(start, end + 1))
-}
-
 function promptFor(q, language) {
   return `검색어: "${q}". 웹에서 최신 정보를 찾아 ${language}로 정리한다. 찾은 근거에 없는 내용은 지어내지 말고, 확인되지 않으면 "확인되지 않음"이라고 쓴다.
 먼저 검색어가 무엇인지 판단해 kind에 "place"(가게·건물·관광지 등 장소) / "person"(공인) / "other" 중 하나를 쓴다.
@@ -408,49 +400,51 @@ JSON만 반환: {"meaningful":true,"kind":"","title":"","subtitle":"","summary":
 }
 
 async function webAnswer({ q, region, locale, apiKey }) {
-  if (!apiKey) throw new Error('OPENAI_API_KEY가 설정되지 않았습니다.')
   const language = getLanguageByCode(locale).label
-  const response = await fetchWithTimeout(
-    'https://api.openai.com/v1/responses',
+  const response = await getClaudeClient(apiKey).messages.create(
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        tools: [{ type: 'web_search_preview', user_location: { type: 'approximate', country: region } }],
-        include: ['web_search_call.action.sources'],
-        input: promptFor(q, language),
-      }),
+      model: CLAUDE_FAST_MODEL,
+      max_tokens: 8000,
+      output_config: { effort: 'low' },
+      tools: [
+        {
+          type: 'web_search_20250305',
+          name: 'web_search',
+          max_uses: 2,
+          user_location: { type: 'approximate', country: region },
+        },
+      ],
+      messages: [{ role: 'user', content: promptFor(q, language) }],
     },
-    WEB_ANSWER_TIMEOUT_MS,
+    { timeout: WEB_ANSWER_TIMEOUT_MS },
   )
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.error?.message || `웹 검색 요청 실패 (status: ${response.status})`)
 
-  const message = (data?.output || []).find((item) => item.type === 'message')
-  const content = (message?.content || []).find((item) => item.type === 'output_text')
-  const parsed = extractJson(content?.text)
+  const parsed = extractJsonObject(responseText(response))
+  const blocks = response?.content || []
   // 웹 검색 도구를 실제로 호출했는지 — 안 불렀다면 모델이 기억으로만 답한 것이라 근거가 없다.
-  const searchCalls = (data?.output || []).filter((item) => item.type === 'web_search_call')
-  const searched = searchCalls.length > 0
+  const resultBlocks = blocks.filter((block) => block.type === 'web_search_tool_result')
+  const searched = resultBlocks.length > 0
 
-  const stripTracking = (url) => String(url || '').replace(/[?&]utm_source=openai$/, '')
   // 검색에서 실제로 가져온 URL들 — 모델이 sources에 적은 URL이 여기 없으면 지어낸 것으로 보고 버린다.
+  // (검색 오류면 content가 배열이 아니라 오류 객체다.)
   const consulted = new Set(
-    searchCalls.flatMap((call) => call.action?.sources || []).map((source) => stripTracking(source.url)),
+    resultBlocks.flatMap((block) => (Array.isArray(block.content) ? block.content : [])).map((item) => item.url),
   )
 
   const seen = new Set()
   const sources = []
   const addSource = (title, url, { verified = false } = {}) => {
-    const clean = stripTracking(url)
+    const clean = String(url || '')
     if (!/^https?:\/\//.test(clean) || seen.has(clean)) return
     if (verified && !consulted.has(clean)) return
     seen.add(clean)
     sources.push({ title: title || clean, url: clean })
   }
-  for (const annotation of content?.annotations || []) {
-    if (annotation.type === 'url_citation') addSource(annotation.title, annotation.url)
+  for (const block of blocks) {
+    if (block.type !== 'text') continue
+    for (const citation of block.citations || []) {
+      if (citation.type === 'web_search_result_location') addSource(citation.title, citation.url)
+    }
   }
   for (const source of Array.isArray(parsed.sources) ? parsed.sources : []) {
     addSource(typeof source?.title === 'string' ? source.title.trim() : '', source?.url, { verified: true })
@@ -549,7 +543,7 @@ async function shortIntro({ title, extract, locale, apiKey }) {
   if (!apiKey || !extract) return fallback
   try {
     const language = getLanguageByCode(locale).label
-    const data = await callOpenAiJson(
+    const data = await callClaudeJson(
       [
         {
           role: 'system',
@@ -560,9 +554,9 @@ JSON만 반환: {"summary":""}`,
         { role: 'user', content: `대상: ${title}\n\n[위키 소개문]\n${extract}` },
       ],
       apiKey,
-      { temperature: 0.2, timeoutMs: INTRO_TIMEOUT_MS },
+      { timeoutMs: INTRO_TIMEOUT_MS },
     )
-    const summary = JSON.parse(data?.choices?.[0]?.message?.content || '{}').summary
+    const summary = data?.summary
     return typeof summary === 'string' && summary.trim() ? summary.trim() : fallback
   } catch {
     return fallback

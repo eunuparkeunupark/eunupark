@@ -1,6 +1,6 @@
 /**
  * 상세 페이지 "Why Hot" 분석 언어 옵션.
- * `code`는 OpenAI에 전달하는 언어 지시자다.
+ * `code`는 AI 프롬프트에 넣는 언어 지시자다.
  */
 export const LANGUAGES = [
   { code: 'en', label: 'English', short: 'EN' },
