@@ -820,3 +820,7 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .wtable .c-w .my-m.w { text-align: center; font-weight: 600; }
 .wtable td.c-x { padding-left: 4px; padding-right: 4px; text-align: center; }
 .c-x .row-btn { padding: 2px 8px; }
+/* 오답노트: use (almost) the whole window */
+.rd-grid { max-width: none; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; padding: 8px 32px 24px; height: calc(100vh - 64px); }
+.rd-grid.no-side { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1000px) { .rd-grid, .rd-grid.no-side { grid-template-columns: 1fr; height: auto; } }
