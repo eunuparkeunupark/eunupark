@@ -1,23 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
-import DiffBars from '../components/DiffBars'
-import QuestionPreview from '../components/QuestionPreview'
+import ReviewRunner from '../components/ReviewRunner'
+import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
-import { answerLabel, isCorrect } from '../lib/grading'
+import { isCorrect } from '../lib/grading'
 import { fmtClock, fmtDate, makeAttempt, newModule, nextNo } from '../lib/attempts'
 import { MATH_STRUCTURE, RW_STRUCTURE, sortOfficial, standardMinutes } from '../lib/blueprint'
-import type { Attempt, Question } from '../lib/types'
+import type { Attempt } from '../lib/types'
 
 export default function RecordDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const { store, bankById, recomputeProgress } = useApp()
   const [a, setA] = useState<Attempt | null>(null)
-  const [open, setOpen] = useState<{ q: Question; ans: string } | null>(null)
-  const [onlyWrong, setOnlyWrong] = useState(false)
   useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
+  const sat = satScore(a, bankById)
 
   const rows = a.modules.flatMap(m => m.qids.map((qid, i) => {
     const q = bankById.get(qid)
@@ -54,9 +53,17 @@ export default function RecordDetail() {
         <div className="card det-head">
           <div>
             <div className="det-title">Record {a.no} <span className="muted">· {a.title} · {fmtDate(a.createdAt)}</span>{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
-            <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Non Stop'} · 총 {fmtClock(totalTime)}</div>
+            <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
           </div>
-          <div className="det-score">{a.correct} <span>/ {a.total}</span></div>
+          {sat ? (
+            <div className="det-sat">
+              <div className="det-score">{sat.total} <span>/ {sat.max}</span></div>
+              <div className="sat-parts">
+                {sat.sections.map(x => <span key={x.section}>{x.section === 'RW' ? 'R&W' : 'Math'} <b>{x.score}</b> <em>({x.correct}/{x.total})</em></span>)}
+                <span className="muted">예상 점수 · 원점수 {a.correct}/{a.total}</span>
+              </div>
+            </div>
+          ) : <div className="det-score">{a.correct} <span>/ {a.total}</span></div>}
         </div>
 
         <div className="det-mods">
@@ -90,33 +97,15 @@ export default function RecordDetail() {
           </table>
         </div>
 
-        <div className="card">
-          <div className="det-actions">
-            <label><input type="checkbox" checked={onlyWrong} onChange={e => setOnlyWrong(e.target.checked)} /> 틀린 문제만</label>
-            <div>
-              <button className="pill" disabled={wrong.length === 0} onClick={retryWrong}>오답 {wrong.length}문제 다시 풀기</button>
-              <button className="pill ghost" onClick={remove}>기록 삭제</button>
-            </div>
+        <div className="det-actions">
+          <div className="muted small">오답노트 · 빨강은 내가 고른 오답, 초록은 정답이야. 누르면 전체화면, 💡 해설 버튼으로 해설을 볼 수 있어.</div>
+          <div>
+            <button className="pill" disabled={wrong.length === 0} onClick={retryWrong}>오답 {wrong.length}문제 다시 풀기</button>
+            <button className="pill ghost" onClick={remove}>기록 삭제</button>
           </div>
-          <table className="qtable result">
-            <thead><tr><th>#</th><th>ID</th><th>Difficulty</th><th>Skill</th><th>내 답</th><th>정답</th><th>시간</th></tr></thead>
-            <tbody>
-              {rows.filter(r => !onlyWrong || !r.ok).map(r => (
-                <tr key={r.m.label + r.qid} className={r.ok ? '' : 'bad'} onClick={() => r.q && setOpen({ q: r.q, ans: r.ans })}>
-                  <td>{a.modules.length > 1 ? `M${a.modules.indexOf(r.m) + 1}-` : ''}{r.i + 1}</td>
-                  <td><span className="qid">{r.qid}</span>{r.m.marked.includes(r.qid) && <span className="flag inline" title="Marked" />}</td>
-                  <td>{r.q && <DiffBars d={r.q.difficulty} />}</td>
-                  <td>{r.q?.skill}</td>
-                  <td className={r.ok ? 'ok' : 'bad'}>{r.ans || '—'}</td>
-                  <td>{r.q && answerLabel(r.q)}</td>
-                  <td>{fmtClock(r.t)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
+        <ReviewRunner a={a} />
       </div>
-      {open && <QuestionPreview q={open.q} yourAnswer={open.ans} onClose={() => setOpen(null)} />}
     </div>
   )
 }

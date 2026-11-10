@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import { useApp } from '../lib/app'
+import { satScore } from '../lib/satScore'
 import { fmtDate } from '../lib/attempts'
 import type { Attempt } from '../lib/types'
 
@@ -9,7 +10,7 @@ const PER = 6
 
 export default function Records() {
   const nav = useNavigate()
-  const { store, recomputeProgress } = useApp()
+  const { store, recomputeProgress, bankById } = useApp()
   const [list, setList] = useState<Attempt[] | null>(null)
   const [page, setPage] = useState(1)
   useEffect(() => { store?.listAttempts().then(setList) }, [store])
@@ -32,7 +33,7 @@ export default function Records() {
             <span className="rec-name">Record {a.no}</span>
             <span className="rec-meta">
               <span className="bar">|</span>{a.title}
-              <span className="bar">|</span>{a.status === 'done' ? <>{a.correct} / {a.total}{a.ended && <span className="ended">중단</span>}</> : <span className="inprog">진행 중 · 이어하기</span>}
+              <span className="bar">|</span>{a.status === 'done' ? <>{(() => { const sc = satScore(a, bankById); return sc ? <><b className="rec-sat">{sc.total}</b> · </> : null })()}{a.correct} / {a.total}{a.ended && <span className="ended">중단</span>}</> : <span className="inprog">진행 중 · 이어하기</span>}
               <span className="bar">|</span>{fmtDate(a.createdAt)}
             </span>
           </button>

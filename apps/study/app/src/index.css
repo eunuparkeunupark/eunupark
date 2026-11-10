@@ -550,3 +550,39 @@ td.bad { color: var(--bad); font-weight: 700; }
 .tbl-fill .qtable { height: auto !important; flex: none; }
 .tbl-fill .qtable tbody tr { height: var(--row-h, 31px); }
 .tbl-fill .qtable tbody td { height: auto; }
+
+/* ---------- 오답노트 review mode ---------- */
+.review-preview { position: relative; width: 100%; overflow: hidden; border-radius: 22px; border: 1.5px solid var(--line); box-shadow: var(--shadow); background: #fff; cursor: zoom-in; }
+.review-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.review-hint { position: absolute; right: 14px; bottom: 12px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; padding: 5px 12px; border-radius: 999px; opacity: 0; transition: opacity .15s; }
+.review-preview:hover .review-hint { opacity: 1; }
+.review-full { position: fixed; inset: 0; z-index: 90; background: #fff; }
+.review-back { position: fixed; left: 14px; bottom: 74px; z-index: 95; background: #111; color: #fff; border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+.runner.review-mode { height: 100%; }
+.review-mode .r-dir { color: #444; font-size: 14px; }
+.review-mode .mini { border-color: #aaa; color: #666; }
+.review-mode .choice { cursor: default; }
+.review-mode .choice:hover { background: #fff; }
+.choice.rv-right, .review-mode .choice.rv-right:hover { background: #6aa84f; border-color: #6aa84f; color: #fff; }
+.choice.rv-right .letter { border-color: #fff; color: #fff; }
+.choice.rv-wrong, .review-mode .choice.rv-wrong:hover { background: #cc0000; border-color: #cc0000; color: #fff; }
+.choice.rv-wrong .letter { border-color: #fff; color: #fff; }
+.verdict-tag { margin-left: auto; margin-right: 8px; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+.verdict-tag.ok { background: #e3f1dc; color: #3d7a26; }
+.verdict-tag.bad { background: #fbe0e0; color: #b00000; }
+.spr-input.static { display: flex; align-items: center; min-height: 52px; }
+.spr-input.static.ok { border-color: #6aa84f; color: #3d7a26; }
+.spr-input.static.bad { border-color: #cc0000; color: #b00000; }
+.navnum.rv-ok { background: #6aa84f; border: 1.5px solid #6aa84f; color: #fff; }
+.navnum.rv-bad { background: #cc0000; border: 1.5px solid #cc0000; color: #fff; }
+.navnum.rv-none { background: #fff; border: 1.5px dashed #cc0000; color: #cc0000; }
+.lg-ok, .lg-bad { width: 14px; height: 14px; display: inline-block; border-radius: 2px; }
+.lg-ok { background: #6aa84f; } .lg-bad { background: #cc0000; }
+.rv-mods { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.rv-mods .pill { font-size: 12px; padding: 4px 12px; box-shadow: none; }
+.review-mode .rationale { margin-top: 18px; }
+.det-sat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sat-parts { display: flex; gap: 12px; font-size: 14px; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; }
+.sat-parts em { font-style: normal; color: var(--muted); font-size: 12px; }
+.rec-sat { font-size: 20px; }
+.detail .det-actions { margin: 4px 4px -6px; }
