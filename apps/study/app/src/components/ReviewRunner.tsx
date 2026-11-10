@@ -5,19 +5,23 @@ import { answerLabel, isCorrect } from '../lib/grading'
 import type { Attempt, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
-const W = 1440, H = 810   // design size of the small preview
 
 /** 오답노트: the test screen in read-only review mode. Fully usable while small (scaled to fit its box); ⛶ → fullscreen. */
 interface View { mi: number; idx: number; navOpen: boolean; explain: boolean }
 
 export default function ReviewRunner({ a }: { a: Attempt }) {
   const [full, setFull] = useState(false)
-  const [view, setView] = useState<View>({ mi: 0, idx: 0, navOpen: true, explain: false })
+  const [view, setView] = useState<View>({ mi: 0, idx: 0, navOpen: false, explain: false })
   const box = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.6)
+  // fill the whole box; draw the test screen at a readable zoom (≈ what fits ~1050px of layout)
+  const [dim, setDim] = useState({ w: 800, h: 600, s: 0.7 })
   useEffect(() => {
     const el = box.current; if (!el) return
-    const ro = new ResizeObserver(() => setScale(Math.min(el.clientWidth / W, el.clientHeight / H))); ro.observe(el)
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth, h = el.clientHeight
+      setDim({ w, h, s: Math.min(1, Math.max(0.5, w / 1050)) })
+    })
+    ro.observe(el)
     return () => ro.disconnect()
   }, [])
   useEffect(() => {
@@ -35,8 +39,8 @@ export default function ReviewRunner({ a }: { a: Attempt }) {
           <button className="review-back" onClick={() => setFull(false)}>← 돌아가기</button>
         </div>
       ) : (
-        <div className="review-frame" style={{ width: W * scale, height: H * scale }}>
-          <div className="review-canvas" style={{ width: W, height: H, transform: `scale(${scale})` }}>
+        <div className="review-frame" style={{ width: dim.w, height: dim.h }}>
+          <div className="review-canvas" style={{ width: dim.w / dim.s, height: dim.h / dim.s, transform: `scale(${dim.s})` }}>
             <Screen a={a} view={view} setView={setView} onExpand={() => setFull(true)} />
           </div>
         </div>

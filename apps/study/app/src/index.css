@@ -645,3 +645,6 @@ td.bad { color: var(--bad); font-weight: 700; }
 .rd-side { min-height: 0; overflow: hidden; }
 .rd-grid { flex: none; margin-top: auto; margin-bottom: auto; }
 .choice.rv-right img, .choice.rv-wrong img, .choice.correct img, .choice.wrong img { mix-blend-mode: multiply; }
+.rd-grid { max-width: 1240px; grid-template-columns: minmax(0, 1fr) 360px; }
+.review-box { align-items: stretch; justify-content: stretch; }
+.review-frame { flex: 1; }
