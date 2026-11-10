@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
@@ -40,6 +40,19 @@ export default function NewTest() {
   const [sortDir, setSortDir] = useState<1 | -1>(1)
   const [page, setPage] = useState(1)
   const pageSize = 20
+  // every page shows exactly 20 equal rows (blank ones on a short last page), sized to the card
+  const fillRef = useRef<HTMLDivElement>(null)
+  const [rowH, setRowH] = useState<number | undefined>(undefined)
+  useEffect(() => {
+    const el = fillRef.current; if (!el) return
+    const calc = () => {
+      const head = el.querySelector('thead')?.getBoundingClientRect().height ?? 40
+      const h = (el.clientHeight - head) / 20
+      setRowH(h >= 26 ? Math.floor(h * 10) / 10 : undefined)
+    }
+    const ro = new ResizeObserver(calc); ro.observe(el); calc()
+    return () => ro.disconnect()
+  }, [])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [preview, setPreview] = useState<Question | null>(null)
 
@@ -212,7 +225,7 @@ export default function NewTest() {
         {/* ---------------- CENTER: table ---------------- */}
         <div className="nt-col">
           <div className="card table-card col-card">
-            <div className="tbl-fill">
+            <div className="tbl-fill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
             <table className="qtable">
               <thead>
                 <tr>
@@ -246,6 +259,9 @@ export default function NewTest() {
                 {pageItems.length === 0 && (
                   <tr><td colSpan={5} className="empty">{bank.length === 0 ? '문제은행이 비어 있어. 오른쪽 위 “문제 가져오기”로 추가해줘.' : '조건에 맞는 문제가 없어.'}</td></tr>
                 )}
+                {Array.from({ length: Math.max(0, pageSize - Math.max(pageItems.length, 1)) }, (_, k) => (
+                  <tr key={"blank" + k} className="blank"><td colSpan={5}>&nbsp;</td></tr>
+                ))}
               </tbody>
             </table>
             </div>
