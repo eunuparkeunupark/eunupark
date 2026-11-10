@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { useApp } from './lib/app'
 import Logo from './components/Logo'
 import Home from './pages/Home'
@@ -37,18 +37,26 @@ export default function App() {
     <VocabSelect />
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/new" element={<NewTest />} />
-      <Route path="/test/:id" element={<TestRunner />} />
-      <Route path="/records" element={<Records />} />
-      <Route path="/records/:id" element={<RecordDetail />} />
-      <Route path="/import" element={<ImportPage />} />
-      <Route path="/words" element={<WordsNew />} />
+      <Route path="/test" element={<Navigate to="/test/new" replace />} />
+      <Route path="/test/new" element={<NewTest />} />
+      <Route path="/test/records" element={<Records />} />
+      <Route path="/test/records/:id" element={<RecordDetail />} />
+      <Route path="/test/run/:id" element={<TestRunner />} />
+      <Route path="/words" element={<Navigate to="/words/new" replace />} />
+      <Route path="/words/new" element={<WordsNew />} />
       <Route path="/words/records" element={<WordsRecords />} />
       <Route path="/words/records/:id" element={<WordsResult />} />
       <Route path="/words/quiz/:id" element={<WordsQuiz />} />
-      <Route path="/vocab" element={<Navigate to="/words" />} />
+      <Route path="/import" element={<ImportPage />} />
+      {/* old addresses */}
+      <Route path="/new" element={<Navigate to="/test/new" replace />} />
+      <Route path="/records" element={<Navigate to="/test/records" replace />} />
+      <Route path="/records/:id" element={<OldRecord />} />
+      <Route path="/vocab" element={<Navigate to="/words/new" replace />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
     </>
   )
 }
+
+function OldRecord() { const { id } = useParams(); return <Navigate to={`/test/records/${id}`} replace /> }

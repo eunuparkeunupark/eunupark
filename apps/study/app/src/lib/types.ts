@@ -73,6 +73,7 @@ export interface MyWord {
   def?: string       // English definition (dictionary lookup)
   ctx?: string       // sentence it was found in
   qid?: string       // question it came from
+  sec?: Section      // section of that question: goes to the R&W or the Math word deck
   at: number
 }
 export interface DrillSave { excluded: string[]; session: unknown | null }

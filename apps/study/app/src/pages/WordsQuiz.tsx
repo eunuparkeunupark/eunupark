@@ -20,7 +20,7 @@ export default function WordsQuiz() {
   useEffect(() => {
     if (!store || !id) return
     store.getVocab(id).then(x => {
-      if (!x) return nav('/words')
+      if (!x) return nav('/words/new')
       if (x.status === 'done') return nav('/words/records/' + x.id, { replace: true })
       setS(x); setCurW(x.queue[0] ?? null)
       if (x.queue.length === 0) finishRef.current(x)

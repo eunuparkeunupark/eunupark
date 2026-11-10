@@ -10,7 +10,7 @@ const TIERS = [{ t: 1, label: 'Important' }, { t: 2, label: 'Normal' }, { t: 3, 
 
 export default function WordsNew() {
   const nav = useNavigate()
-  const { store, words, saveWords } = useApp()
+  const { store, words, saveWords, bankById } = useApp()
   const [data, setData] = useState<WordData | null>(null)
   const [err, setErr] = useState('')
   const [deck, setDeck] = useState<DeckId>('rw')
@@ -23,29 +23,32 @@ export default function WordsNew() {
 
   useEffect(() => { loadWordData().then(setData).catch(() => setErr('단어 데이터를 불러오지 못했어.')) }, [])
 
-  const my = useMemo(() => myItems(words), [words])
-  const deckItems: WordItem[] = useMemo(() => (deck === 'my' ? my : data ? data[deck] : []), [deck, data, my])
-  const groupOf = (x: WordItem) => (deck === 'rw' ? 'V' + x.v : x.cat ?? '')
+  const myRW = useMemo(() => myItems(words, bankById, 'RW'), [words, bankById])
+  const myMath = useMemo(() => myItems(words, bankById, 'MATH'), [words, bankById])
+  const mine = deck === 'rw' ? myRW : deck === 'math' ? myMath : []
+  const deckItems: WordItem[] = useMemo(() => [...mine, ...(data && deck !== 'my' ? data[deck] : [])], [deck, data, mine])
+  const groupOf = (x: WordItem) => (x.mine ? 'MY' : deck === 'rw' ? 'V' + x.v : x.cat ?? '')
   const groupList = useMemo(() => {
     const m = new Map<string, number>()
-    for (const x of deckItems) if (deck !== 'rw' || tiers.size === 0 || tiers.has(x.t!)) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
+    for (const x of deckItems) if (deck !== 'rw' || x.mine || tiers.size === 0 || tiers.has(x.t!)) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
     const arr = [...m.entries()]
-    if (deck === 'rw') arr.sort((a, b) => Number(b[0].slice(1)) - Number(a[0].slice(1)))
+    if (deck === 'rw') arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : Number(b[0].slice(1)) - Number(a[0].slice(1))))
+    else arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : 0))
     return arr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckItems, deck, tiers])
 
-  const filtered = deckItems.filter(x => (deck !== 'rw' || tiers.size === 0 || tiers.has(x.t!)) && (groups.size === 0 || groups.has(groupOf(x))))
+  const filtered = deckItems.filter(x => (deck !== 'rw' || (x.mine ? tiers.size === 0 : tiers.size === 0 || tiers.has(x.t!))) && (groups.size === 0 || groups.has(groupOf(x))))
   const usable = filtered.filter(x => x.m)
   const pages = Math.max(1, Math.ceil(filtered.length / PER))
   const cur = Math.min(page, pages)
-  const rows = deck === 'rw' ? [...filtered].sort((a, b) => (b.v! - a.v!) || (b.n! - a.n!)) : filtered
+  const rows = deck === 'rw' ? [...filtered].sort((a, b) => (Number(!!b.mine) - Number(!!a.mine)) || ((b.v ?? 0) - (a.v ?? 0)) || (b.n! - a.n!)) : filtered
   const pageRows = rows.slice((cur - 1) * PER, cur * PER)
 
   const pickDeck = (d: DeckId) => { setDeck(d); setGroups(new Set()); setTiers(new Set()); setPage(1) }
   const toggle = <T,>(s: Set<T>, v: T, set: (x: Set<T>) => void) => { const n = new Set(s); n.has(v) ? n.delete(v) : n.add(v); set(n); setPage(1) }
   const scope = groups.size === 0 ? 'ALL' : [...groups].join('+')
-  const count = (d: DeckId) => (d === 'my' ? my.length : data ? data[d].length : 0)
+  const count = (d: DeckId) => (d === 'my' ? 0 : (data ? data[d].length : 0) + (d === 'rw' ? myRW.length : d === 'math' ? myMath.length : 0))
 
   async function start() {
     if (!store || usable.length === 0) return
@@ -72,19 +75,19 @@ export default function WordsNew() {
               <tbody>
                 {pageRows.map(x => (
                   <tr key={x.w}>
-                    {deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
-                      : deck === 'my' ? <td className="c-n">{x.n}</td>
+                    {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p" />}</>
+                      : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
                     <td className="c-w">{x.w}</td>
                     <td className="c-m">
-                      {deck === 'my'
+                      {x.mine
                         ? <input className="my-m" defaultValue={words.find(y => y.w === x.w)?.m ?? ''} placeholder={x.m || '뜻 입력'} onBlur={e => { const v = e.target.value.trim(); if (v !== (words.find(y => y.w === x.w)?.m ?? '')) updateMy(x.w, v) }} />
                         : x.m}
                     </td>
-                    {deck === 'my' && <td className="c-x"><button className="x" title="삭제" onClick={() => removeMy(x.w)}>×</button></td>}
+                    {x.mine ? <td className="c-x"><button className="x" title="삭제" onClick={() => removeMy(x.w)}>×</button></td> : mine.length > 0 && <td className="c-x" />}
                   </tr>
                 ))}
-                {pageRows.length === 0 && <tr><td className="empty">{deck === 'my' ? '아직 단어가 없어. 문제를 풀다가 모르는 단어를 드래그해서 추가해봐.' : data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}
+                {pageRows.length === 0 && <tr><td className="empty">{data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -102,13 +105,13 @@ export default function WordsNew() {
             </div>
           )}
           <div className="deck-btns">
-            {(['rw', 'math', 'conv', 'my'] as DeckId[]).map(d => (
+            {(['rw', 'math', 'conv'] as DeckId[]).map(d => (
               <button key={d} className={`pill ${deck === d ? 'on' : ''}`} onClick={() => pickDeck(d)}>
                 {DECK_LABEL[d]} <span className="bar">|</span> {count(d)}
               </button>
             ))}
           </div>
-          {deck !== 'my' && (
+          {(
             <div className={`ver-box ${openG ? 'open' : ''}`}>
               <button className="ver-head" onClick={() => setOpenG(!openG)}>
                 <span>{groups.size === 0 ? 'ALL' : scope.length > 18 ? `${groups.size}개 선택` : scope} <span className="bar">|</span> {filtered.length}</span>

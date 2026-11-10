@@ -38,7 +38,7 @@ export default function TestRunner() {
     store.getAttempt(id).then(found => {
       let x = found
       if (!x) return nav('/')
-      if (x.status === 'done') return nav('/records/' + x.id, { replace: true })
+      if (x.status === 'done') return nav('/test/records/' + x.id, { replace: true })
       // Non Stop: the clock keeps running while you're away
       if (!x.pausable && x.savedAt) {
         const away = Math.floor((Date.now() - x.savedAt) / 1000)
@@ -101,7 +101,7 @@ export default function TestRunner() {
     const p = applyAttempt(progress, next, bankById)
     await store.saveProgress(p); setProgress(p)
     dirty.current = false
-    nav('/records/' + next.id, { replace: true })
+    nav('/test/records/' + next.id, { replace: true })
   }, [store, bank, bankById, progress, setProgress, nav])
 
   // ---------- clock (one stable interval; reads current position from refs) ----------
@@ -223,7 +223,7 @@ export default function TestRunner() {
     await store.saveAttempt(next)
     const p = applyAttempt(progress, next, bankById, true)
     await store.saveProgress(p); setProgress(p)
-    nav('/records/' + next.id, { replace: true })
+    nav('/test/records/' + next.id, { replace: true })
   }
 
   const Grid = ({ big }: { big?: boolean }) => (
@@ -280,6 +280,7 @@ export default function TestRunner() {
             <>
               <button className={`tool ${calcOpen ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setCalcOpen(!calcOpen) }}><span className="ico">🖩</span>Calculator</button>
               <button className="tool" onClick={e => { e.stopPropagation(); setRefOpen(true) }}><span className="ico">∑</span>Reference</button>
+              <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
           ) : (
             <button className={`tool ${hlMode ? 'on' : ''}`} onClick={() => setHlMode(!hlMode)} title="지문에서 드래그하면 형광펜, 클릭하면 지우기">

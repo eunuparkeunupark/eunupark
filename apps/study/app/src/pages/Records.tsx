@@ -27,7 +27,7 @@ export default function Records() {
         {items.length === 0 && <div className="muted center">아직 기록이 없어. New Test로 시작해봐.</div>}
         {items.map(a => (
           <div key={a.id} className="rec-row-wrap">
-          <button className="rec-row" onClick={() => nav(a.status === 'done' ? '/records/' + a.id : '/test/' + a.id)}>
+          <button className="rec-row" onClick={() => nav(a.status === 'done' ? '/test/records/' + a.id : '/test/run/' + a.id)}>
             <span className="rec-name">Record {a.no}</span>
             <span className="rec-meta">
               <span className="bar">|</span>{a.title}

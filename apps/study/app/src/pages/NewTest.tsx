@@ -147,7 +147,7 @@ export default function NewTest() {
       plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })
     await store.saveAttempt(a)
-    nav('/test/' + a.id)
+    nav('/test/run/' + a.id)
   }
 
   const allOnPage = pageItems.length > 0 && pageItems.every(q => selected.has(q.id))

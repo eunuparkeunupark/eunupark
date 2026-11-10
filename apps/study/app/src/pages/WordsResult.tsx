@@ -73,7 +73,7 @@ export default function WordsResult() {
           <div className="res-actions">
             <button className="pill" disabled={wrong.length === 0} onClick={() => again(wrong)}>틀린 것만 풀기 | {wrong.length}</button>
             <button className="pill" onClick={() => again(s.items)}>전부 다시 풀기 | {s.items.length}</button>
-            <button className="pill" onClick={() => nav('/words')}>나가기</button>
+            <button className="pill" onClick={() => nav('/words/new')}>나가기</button>
           </div>
         </div>
       </div>

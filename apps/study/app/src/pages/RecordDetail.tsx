@@ -16,7 +16,7 @@ export default function RecordDetail() {
   const [a, setA] = useState<Attempt | null>(null)
   const [open, setOpen] = useState<{ q: Question; ans: string } | null>(null)
   const [onlyWrong, setOnlyWrong] = useState(false)
-  useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/records'))) }, [store, id, nav])
+  useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
 
   const rows = a.modules.flatMap(m => m.qids.map((qid, i) => {
@@ -40,11 +40,11 @@ export default function RecordDetail() {
       no: nextNo(all), kind: 'retry', title: `Record ${a!.no} 오답`, modules: [{ ...newModule('Retry', qs.map(q => q.id), min * 60), section: qs[0].section }],
       pausable: true, adaptive: false, minutesPerModule: min, timeLabel: `${min} min`, extended: false,
     })
-    await store.saveAttempt(x); nav('/test/' + x.id)
+    await store.saveAttempt(x); nav('/test/run/' + x.id)
   }
   async function remove() {
     if (!store || !confirm(`Record ${a!.no}를 삭제할까?`)) return
-    await store.deleteAttempt(a!.id); nav('/records')
+    await store.deleteAttempt(a!.id); nav('/test/records')
   }
 
   return (
