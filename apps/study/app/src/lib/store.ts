@@ -1,5 +1,5 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
-import type { Attempt, DrillSave, MyWord, Part, Progress, Question } from './types'
+import type { Attempt, DrillSave, MyWord, Part, Progress, Question, ResetAt } from './types'
 import type { VocabSession } from './words'
 import { FIREBASE_ENABLED } from './config'
 
@@ -14,6 +14,8 @@ export interface Store {
   deleteAttempt(id: string): Promise<void>
   getProgress(): Promise<Progress>
   saveProgress(p: Progress): Promise<void>
+  getResetAt(): Promise<ResetAt>
+  saveResetAt(r: ResetAt): Promise<void>
   getWords(): Promise<MyWord[]>
   saveWords(w: MyWord[]): Promise<void>
   getDrill(): Promise<DrillSave>
@@ -69,6 +71,8 @@ class LocalStore implements Store {
   async deleteAttempt(id: string) { await del('att:' + id) }
   async getProgress() { return (await get<Progress>('progress')) ?? {} }
   async saveProgress(p: Progress) { await set('progress', p) }
+  async getResetAt() { return (await get<ResetAt>('resetAt')) ?? {} }
+  async saveResetAt(r: ResetAt) { await set('resetAt', r) }
   async getWords() { return (await get<MyWord[]>('words')) ?? [] }
   async saveWords(w: MyWord[]) { await set('words', w) }
   async getDrill() { return (await get<DrillSave>('drill')) ?? { excluded: [], session: null } }

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { ALLOWED_EMAILS, FIREBASE_ENABLED } from './config'
 import { getStore, type Store } from './store'
 import { isCorrect } from './grading'
-import type { Attempt, MyWord, Progress, Question } from './types'
+import type { Attempt, MyWord, Progress, Question, ResetAt, Section } from './types'
 
 export interface AppUser { name: string; email: string }
 
@@ -22,6 +22,10 @@ interface Ctx {
   signOut: () => Promise<void>
   words: MyWord[]
   saveWords: (next: MyWord[] | ((cur: MyWord[]) => MyWord[])) => Promise<void>
+  /** Rebuild solved/wrong status from the remaining finished records (after a delete). */
+  recomputeProgress: () => Promise<void>
+  /** Mark every question of these sections as unsolved again (records stay). */
+  resetProgress: (sections: Section[]) => Promise<void>
 }
 
 const AppCtx = createContext<Ctx>(null!)
@@ -76,22 +80,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (store) await store.saveWords(w)
   }
   const bankById = new Map(bank.map(q => [q.id, q]))
+  const recomputeProgress = async () => {
+    if (!store) return
+    const [atts, resetAt] = await Promise.all([store.listAttempts(), store.getResetAt()])
+    const p = rebuildProgress(atts, bankById, resetAt)
+    await store.saveProgress(p); setProgress(p)
+  }
+  const resetProgress = async (sections: Section[]) => {
+    if (!store) return
+    const cur = await store.getResetAt()
+    const now = Date.now()
+    const next: ResetAt = { ...cur }
+    sections.forEach(s => { next[s] = now })
+    await store.saveResetAt(next)
+    await recomputeProgress()
+  }
   return (
-    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords }}>
+    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords, recomputeProgress, resetProgress }}>
       {children}
     </AppCtx.Provider>
   )
 }
 
 /** Apply a finished attempt to per-question progress. */
-export function applyAttempt(prog: Progress, a: Attempt, bankById: Map<string, Question>, answeredOnly = false): Progress {
+export function applyAttempt(prog: Progress, a: Attempt, bankById: Map<string, Question>, answeredOnly = false, resetAt: ResetAt = {}): Progress {
   const next = { ...prog }
+  const at = a.finishedAt ?? a.createdAt
   for (const m of a.modules) for (const id of m.qids) {
     const q = bankById.get(id); if (!q) continue
+    if ((resetAt[q.section] ?? 0) >= at) continue
     if (answeredOnly && !m.answers[id]) continue
     const ok = isCorrect(q, m.answers[id])
     const cur = next[id] ?? { n: 0, last: false, wrong: 0, at: 0 }
-    next[id] = { n: cur.n + 1, last: ok, wrong: cur.wrong + (ok ? 0 : 1), at: Date.now() }
+    next[id] = { n: cur.n + 1, last: ok, wrong: cur.wrong + (ok ? 0 : 1), at }
   }
   return next
+}
+
+/** Solved/wrong status from scratch: every finished record, oldest first, ignoring anything before a reset. */
+export function rebuildProgress(attempts: Attempt[], bankById: Map<string, Question>, resetAt: ResetAt): Progress {
+  let p: Progress = {}
+  const done = attempts.filter(a => a.status === 'done').sort((a, b) => (a.finishedAt ?? a.createdAt) - (b.finishedAt ?? b.createdAt))
+  for (const a of done) p = applyAttempt(p, a, bankById, !!a.ended, resetAt)
+  return p
 }

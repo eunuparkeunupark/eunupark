@@ -24,7 +24,9 @@ const STATUS_LABEL: Record<Status, string> = { unsolved: '안푼거', solved: '�
 
 export default function NewTest() {
   const nav = useNavigate()
-  const { bank, progress, store } = useApp()
+  const { bank, progress, store, resetProgress } = useApp()
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
 
   // ----- left filters -----
   const [status, setStatus] = useState<Set<Status>>(new Set())
@@ -164,6 +166,7 @@ export default function NewTest() {
                 <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => toggle(status, s, setStatus)}>{STATUS_LABEL[s]}</button>
               ))}
             </div>
+            <button className="link reset-link" onClick={() => setResetOpen(true)}>푼 문제 초기화</button>
             <div className="sep-line" />
             <div className="row2">
               <button className={`pill ${section === 'RW' ? 'on' : ''}`} onClick={() => { setSection('RW'); setSkills(new Set()); setOpenDomain(RW_STRUCTURE[0].domain) }}>R&amp;W</button>
@@ -345,6 +348,25 @@ export default function NewTest() {
           </div>
         </div>
       </div>
+      {resetOpen && (() => {
+        const solved = (sec: Section) => bank.filter(q => q.section === sec && progress[q.id]).length
+        const go = async (secs: Section[], label: string) => {
+          if (!confirm(`${label} 푼 문제 기록을 초기화할까? 모든 문제가 '안푼거'로 돌아가. (시험 기록은 그대로 남아)`)) return
+          setResetting(true); await resetProgress(secs); setResetting(false); setResetOpen(false)
+        }
+        return (
+          <div className="pause-bg" onClick={() => !resetting && setResetOpen(false)}>
+            <div className="pause end-dlg" onClick={e => e.stopPropagation()}>
+              <h3>푼 문제 초기화</h3>
+              <p>초기화하면 그 섹션의 모든 문제가 다시 '안푼거'가 되고, 새 시험에 다시 나와. 시험 기록(Records)은 지워지지 않아.</p>
+              <button className="end-opt" disabled={resetting} onClick={() => go(['RW'], 'Reading & Writing')}><b>Reading &amp; Writing</b><span>푼 문제 {solved('RW')}개</span></button>
+              <button className="end-opt" disabled={resetting} onClick={() => go(['MATH'], 'Math')}><b>Math</b><span>푼 문제 {solved('MATH')}개</span></button>
+              <button className="end-opt danger" disabled={resetting} onClick={() => go(['RW', 'MATH'], '전체')}><b>전체</b><span>푼 문제 {solved('RW') + solved('MATH')}개</span></button>
+              <button className="link" onClick={() => setResetOpen(false)}>{resetting ? '초기화 중…' : '취소'}</button>
+            </div>
+          </div>
+        )
+      })()}
       {preview && <QuestionPreview q={preview} onClose={() => setPreview(null)} />}
     </div>
   )

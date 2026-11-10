@@ -9,14 +9,15 @@ const PER = 6
 
 export default function Records() {
   const nav = useNavigate()
-  const { store } = useApp()
+  const { store, recomputeProgress } = useApp()
   const [list, setList] = useState<Attempt[] | null>(null)
   const [page, setPage] = useState(1)
   useEffect(() => { store?.listAttempts().then(setList) }, [store])
   if (!list) return <div className="center-screen muted">불러오는 중…</div>
   const remove = async (a: Attempt) => {
-    if (!store || !confirm(`Record ${a.no}를 삭제할까?`)) return
+    if (!store || !confirm(`Record ${a.no}를 삭제할까? 이 기록에서 푼 문제는 다시 안 푼 문제가 돼.`)) return
     await store.deleteAttempt(a.id); setList(list.filter(x => x.id !== a.id))
+    if (a.status === 'done') await recomputeProgress()
   }
   const pages = Math.max(1, Math.ceil(list.length / PER))
   const items = list.slice((page - 1) * PER, page * PER)

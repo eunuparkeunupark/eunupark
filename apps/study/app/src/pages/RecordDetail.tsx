@@ -12,7 +12,7 @@ import type { Attempt, Question } from '../lib/types'
 export default function RecordDetail() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store, bankById } = useApp()
+  const { store, bankById, recomputeProgress } = useApp()
   const [a, setA] = useState<Attempt | null>(null)
   const [open, setOpen] = useState<{ q: Question; ans: string } | null>(null)
   const [onlyWrong, setOnlyWrong] = useState(false)
@@ -43,8 +43,8 @@ export default function RecordDetail() {
     await store.saveAttempt(x); nav('/test/run/' + x.id)
   }
   async function remove() {
-    if (!store || !confirm(`Record ${a!.no}를 삭제할까?`)) return
-    await store.deleteAttempt(a!.id); nav('/test/records')
+    if (!store || !confirm(`Record ${a!.no}를 삭제할까? 이 기록에서 푼 문제는 다시 안 푼 문제가 돼.`)) return
+    await store.deleteAttempt(a!.id); await recomputeProgress(); nav('/test/records')
   }
 
   return (
