@@ -46,12 +46,22 @@ def stack(imgs):
 
 SPR_ACCEPT = re.compile(r'^[\-−–]?\s*[\d.,/]+$')
 
-def parse_file(path):
-    pages = P.load_pages(path)
-    pdf = pdfium.PdfDocument(path)
+def natural(path):
+    """Order chunks by the trailing number in the file name (e.g. ...-math_compressed-10.pdf)."""
+    m = re.search(r'(\d+)\.pdf$', os.path.basename(path), re.I)
+    return (int(m.group(1)) if m else 0, os.path.basename(path))
+
+def parse_files(paths):
+    """Parse several consecutive PDF chunks as ONE document, so a question split across two files is whole again."""
+    pages = []; where = []; docs = {}
+    for path in paths:
+        pg = P.load_pages(path); docs[path] = pdfium.PdfDocument(path)
+        for k, p in enumerate(pg): pages.append(p); where.append((path, k))
     rendered = {}
     def page_img(pi):
-        if pi not in rendered: rendered[pi] = pdf[pi].render(scale=SCALE).to_pil().convert('RGB')
+        if pi not in rendered:
+            path, k = where[pi]
+            rendered[pi] = docs[path][k].render(scale=SCALE).to_pil().convert('RGB')
         return rendered[pi]
     darks = {}
     def darkrows(pi):
@@ -74,6 +84,7 @@ def parse_file(path):
     # find question starts
     starts = [k for k, ln in enumerate(seq) if re.match(r'Question ID:\s*[0-9a-f]+', ln['text'].strip())]
     out = []
+    path_of = lambda ln: where[ln['pg']][0]
     for si, k0 in enumerate(starts):
         k1 = starts[si + 1] if si + 1 < len(starts) else len(seq)
         lines = seq[k0:k1]
@@ -114,6 +125,10 @@ def parse_file(path):
             if acc:
                 answer_txt = ', '.join(a.replace('−', '-') for a in acc); recovered = True
                 idx['ca'] = idx['r']
+        if 'q' in idx and 'ca' not in idx and 'r' in idx and 'a' in idx:
+            rt = ' '.join(l['text'].strip() for l in lines[idx['r'] + 1:])
+            m = re.search(r'Choice ([A-D]) is (?:the )?correct', rt)
+            if m: answer_txt = m.group(1); recovered = True; idx['ca'] = idx['r']
         if not recovered and not all(x in idx for x in ('q', 'ca')):
             print('  SKIPPED', qid, 'missing sections', idx, file=sys.stderr); continue
         if not recovered:
@@ -132,6 +147,35 @@ def parse_file(path):
                     run = None
             if run and run[1] - run[0] >= 3: best = run
             return ((best[0] + best[1]) / 2 / 2) if best else label_b - 10
+
+        def darkx(pi):
+            if ('x', pi) not in darks:
+                import numpy as np
+                darks[('x', pi)] = (np.array(page_img(pi).convert('L'))[:, int(32 * SCALE):] < 160).any(axis=1)
+            return darks[('x', pi)]
+
+        def choice_blocks(la, lb):
+            """Graph choices: the A./B./… labels sit above OR below their graph, so pair the 4 content blocks with A–D in order."""
+            out = []
+            for pi in range(la['pg'], lb['pg'] + 1):
+                dark = darkrows(pi)
+                top = (la['b'] + 2.5) if pi == la['pg'] else 24
+                bot = (lb['b'] - 8) if pi == lb['pg'] else pages[pi]['H'] - 20
+                runs = []; cur = None; gap = 0
+                for r in range(int(top * 2), min(len(dark), int(bot * 2))):
+                    # ignore the label column (x < 32pt)
+                    if darkx(pi)[r]:
+                        if cur is None: cur = [r, r]
+                        else: cur[1] = r
+                        gap = 0
+                    elif cur is not None:
+                        gap += 1
+                        if gap > 9 * 2: runs.append(cur); cur = None
+                if cur is not None: runs.append(cur)
+                for a, b in runs:
+                    if b - a < 12: continue          # stray specks
+                    out.append(crop(pi, a / 2 - 2, b / 2 + 3, 32))
+            return out
 
         def cut(la, lb, x0=0):
             """crop between label line la (below its text) and label line lb (above its text), across pages"""
@@ -162,6 +206,9 @@ def parse_file(path):
                         bot = gap_above(pi, nl['b']) if pi == nl['pg'] else pages[pi]['H'] - 20
                         parts.append(crop(pi, top, bot, x0))
                     choices.append(stack(parts))
+        if has_choices and (len(choices) != 4 or any(c is None for c in choices)):
+            blocks = choice_blocks(lines[idx['a']], lines[idx['ca']])
+            if len(blocks) == 4: choices = blocks
         rimg = None
         if 'r' in idx:
             ra = lines[idx['r']]; parts = []
@@ -178,7 +225,7 @@ def parse_file(path):
             'passage': [img_part(qimg)] if qimg else [], 'prompt': '',
             'choices': [], 'choiceImgs': [img_part(c) if c is not None else None for c in choices],
             'rationale': [], 'rationaleImg': img_part(rimg, 0.8, 72) if rimg else None,
-            'source': os.path.basename(path), 'ver': 2, **({'answerFromRationale': True} if recovered else {}),
+            'source': os.path.basename(path_of(lines[0])), 'ver': 2, **({'answerFromRationale': True} if recovered else {}),
         }
         out.append(item)
     return out
@@ -187,8 +234,8 @@ def main():
     outp = sys.argv[1]; bank = {}
     if os.path.exists(outp):
         for it in json.load(open(outp))['questions']: bank[it['id']] = it
-    for f in sys.argv[2:]:
-        qs = parse_file(f)
+    files = sorted(sys.argv[2:], key=natural)
+    for qs, label in [(parse_files(files), f'{len(files)} files')]:
         ok = []
         for it in qs:
             if it['type'] == 'mcq' and (len(it['choiceImgs']) != 4 or it['answer'] not in list('ABCD') or any(c is None for c in it['choiceImgs'])):
@@ -198,7 +245,7 @@ def main():
             if not it['passage']: print(f"  SKIPPED {it['id']} no question image", file=sys.stderr); continue
             ok.append(it)
         for it in ok: bank[it['id']] = it
-        print(f'{os.path.basename(f)}: {len(ok)} questions', file=sys.stderr)
+        print(f'{label}: {len(ok)} questions', file=sys.stderr)
     json.dump({'version': 2, 'questions': list(bank.values())}, open(outp, 'w'), ensure_ascii=False)
     c = collections.Counter((q['domain'], q['skill'], q['difficulty'], q['type']) for q in bank.values())
     for k, v in sorted(c.items()): print(v, *k, file=sys.stderr)
