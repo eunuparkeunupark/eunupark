@@ -56,3 +56,25 @@ export interface SkillLine { skill: string; n: number; c: number; avgSec: number
 export async function aiAnalysis(section: string, stats: SkillLine[], wrong: QPayload[]): Promise<string> {
   return (await callAI<{ text: string }>({ task: 'analysis', section, stats, wrong })).text
 }
+
+/** Plain-text summary of a reviewed question (for pasting into a chat): problem, my answer, time, explanation, my notes. */
+export function reviewText(q: Question, mine: string, secs: number, ok: boolean, answerLabel: string, note: { why?: string; t?: string; r?: string; ai?: string; h?: boolean } = {}, title = ''): string {
+  const P = qPayload(q, mine, secs)
+  const math = q.section === 'MATH'
+  const mm = Math.floor(secs / 60), ss = secs % 60
+  const n = (v?: string) => (v ? (note.h ? plain(v) : v).trim() : '')
+  const hasImg = q.passage.some(p => p.type === 'img') || !!q.choiceImgs?.length || !!q.rationaleImg
+  const lines: (string | false | 0 | undefined)[] = [
+    `[${q.id}] ${math ? 'Math' : 'Reading & Writing'} · ${q.domain} · ${q.skill} · ${q.difficulty}${title ? ` (${title})` : ''}`,
+    `결과: ${ok ? '정답' : mine ? '오답' : '안 품'} · 내 답 ${mine || '—'} · 정답 ${answerLabel} · 걸린 시간 ${mm}분 ${ss}초 (${secs}초)`,
+    '',
+    P.passage && `■ 지문\n${P.passage}`,
+    P.prompt && `■ 질문\n${P.prompt}`,
+    P.choices.length && !math ? `■ 선택지\n${P.choices.map((c, i) => `${'ABCD'[i]}. ${c}`).join('\n')}` : '',
+    hasImg && math ? '(수학 문제의 식·그림은 텍스트로 못 담아서 "이미지 저장"으로 따로 저장해줘)' : '',
+    P.rationale && `■ 해설\n${P.rationale}`,
+    (n(note.why) || n(note.t) || n(note.r)) && `■ 내 메모\n${[['WHY', note.why], ['T', note.t], ['R', note.r]].filter(([, v]) => n(v)).map(([k, v]) => `${k}: ${n(v)}`).join('\n')}`,
+    note.ai && `■ AI 피드백\n${note.ai}`,
+  ]
+  return lines.filter((x): x is string => !!x).join('\n\n').replace(/\n\n(결과:)/, '\n$1')
+}

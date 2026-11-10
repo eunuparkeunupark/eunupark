@@ -5,7 +5,7 @@ import { fmtClock } from '../lib/attempts'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
-import { aiQuestionFeedback } from '../lib/ai'
+import { aiQuestionFeedback, reviewText } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
@@ -36,6 +36,12 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   const [cap, setCap] = useState(false)
   const [capErr, setCapErr] = useState('')
   const capRef = useRef<HTMLDivElement>(null)
+  const [copied, setCopied] = useState(false)
+  const copyText = async (text: string) => {
+    try { await navigator.clipboard.writeText(text) }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
+    setCopied(true); setTimeout(() => setCopied(false), 1800)
+  }
   const capName = useRef('question')
   // height of the WHY/T/R area (drag the handle above it to make it taller)
   const [noteH, setNoteH] = useState(() => { try { return Number(localStorage.getItem('ws-note-h')) || 440 } catch { return 440 } })
@@ -123,6 +129,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
       <div className="sc-head">
         <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
+          <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? '✓ 복사됨' : '📋 복사'}</button>
           <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? '만드는 중…' : '📷 이미지 저장'}</button>
           <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>💡 해설</button>
           <button className="btn sm" onClick={onSide} title="오른쪽 분석 패널 켜고 끄기">{side ? '분석 끄기 ▸' : '◂ 분석 켜기'}</button>
