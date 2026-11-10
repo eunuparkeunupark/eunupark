@@ -488,11 +488,16 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 .vchip:hover { border-color: var(--border-strong); }
 .vchip.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 .size-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: auto; }
-.side-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; width: 44px; height: 80px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--sh-1); font-size: var(--fs-xl); line-height: 1; color: var(--text-2); display: grid; place-items: center; padding: 0 0 4px; }
-.side-arrow.left { left: -60px; }
-.side-arrow.right { right: -60px; }
-.side-arrow:hover:not(:disabled) { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-.side-arrow:disabled { opacity: .3; }
+/* page-flip arrows inside the card edges */
+.pg-card { position: relative; }
+.pg-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 5; width: 32px; height: 64px; background: none; border: 0; padding: 0; display: grid; place-items: center; color: var(--border-strong); border-radius: var(--r-sm); }
+.pg-arrow.left { left: 4px; } .pg-arrow.right { right: 4px; }
+.pg-arrow svg { width: 14px; height: 26px; fill: currentColor; }
+.pg-arrow:hover:not(:disabled) { color: var(--text-2); background: var(--surface-2); }
+.pg-arrow:disabled { opacity: .3; }
+.wtable-card.pg-card { padding: 16px 40px; }
+.table-card.pg-card { padding: 12px 40px; }
+.table-card.pg-card .tbl-fill { border: 1px solid var(--border); border-radius: var(--r-sm); }
 
 /* results */
 .res-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -720,8 +725,6 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 /* =========================== responsive =========================== */
 @media (max-width: 1300px) {
   .words-grid { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
-  .side-arrow { width: 36px; height: 64px; font-size: var(--fs-lg); }
-  .side-arrow.left { left: -6px; } .side-arrow.right { right: -6px; }
 }
 @media (max-width: 1100px) {
   .nt-grid { grid-template-columns: 1fr 1fr; grid-template-rows: none; height: auto; max-height: none; }

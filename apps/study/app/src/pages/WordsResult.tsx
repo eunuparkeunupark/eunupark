@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
+import SideArrows from '../components/SideArrows'
 import { useApp } from '../lib/app'
 import { DECK_LABEL, firstCorrect, newSession, type VocabSession, type WordItem } from '../lib/words'
 
@@ -40,9 +41,8 @@ export default function WordsResult() {
       <div className="words-grid">
         <div className="words-left">
           <div className="wtable-holder">
-          <button className="side-arrow left" disabled={cur <= 1} onClick={() => setPage(cur - 1)} title="이전 장">‹</button>
-          <button className="side-arrow right" disabled={cur >= pages} onClick={() => setPage(cur + 1)} title="다음 장">›</button>
-          <div className="card wtable-card">
+          <div className="card wtable-card pg-card">
+            <SideArrows page={cur} pages={pages} onPage={setPage} />
             <div className="res-tabs">
               <button className={`pill ${tab === 'all' ? 'on' : ''}`} onClick={() => { setTab('all'); setPage(1) }}>전부 | {total}</button>
               <button className={`pill ${tab === 'wrong' ? 'on' : ''}`} onClick={() => { setTab('wrong'); setPage(1) }}>오답 | {wrong.length}</button>

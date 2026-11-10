@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
+import SideArrows from '../components/SideArrows'
 import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
@@ -167,6 +168,18 @@ export default function NewTest() {
     nav('/test/run/' + a.id)
   }
 
+  // ← / → flip pages (unless you're typing)
+  const pg = useRef({ cur: 1, pages: 1 }); pg.current = { cur: curPage, pages }
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t && (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'checkbox' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+      if (e.key === 'ArrowRight') setPage(Math.min(pg.current.pages, pg.current.cur + 1))
+      if (e.key === 'ArrowLeft') setPage(Math.max(1, pg.current.cur - 1))
+    }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
+
   const allOnPage = pageItems.length > 0 && pageItems.every(q => selected.has(q.id))
 
   return (
@@ -226,7 +239,8 @@ export default function NewTest() {
 
         {/* ---------------- CENTER: table ---------------- */}
         <div className="nt-col">
-          <div className="card table-card col-card">
+          <div className="card table-card col-card pg-card">
+            <SideArrows page={curPage} pages={pages} onPage={setPage} />
             <div className="tbl-fill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
             <table className="qtable">
               <thead>

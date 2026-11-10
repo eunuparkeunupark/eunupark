@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
+import SideArrows from '../components/SideArrows'
 import { useApp } from '../lib/app'
 import { DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, wordStatus, type DeckId, type WordData, type WordItem } from '../lib/words'
 
@@ -109,9 +110,8 @@ export default function WordsNew() {
       <div className="words-grid">
         <div className="words-left">
           <div className="wtable-holder">
-          <button className="side-arrow left" disabled={cur <= 1} onClick={() => setPage(cur - 1)} title="이전 장 (←)">‹</button>
-          <button className="side-arrow right" disabled={cur >= pages} onClick={() => setPage(cur + 1)} title="다음 장 (→)">›</button>
-          <div className="card wtable-card">
+          <div className="card wtable-card pg-card">
+            <SideArrows page={cur} pages={pages} onPage={setPage} />
             {err && <div className="error">{err}</div>}
             <div className="wfill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
             <table className={`wtable fixed ${deck === 'rw' ? 'rw' : 'cat'}`}>
