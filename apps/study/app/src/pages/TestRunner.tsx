@@ -4,6 +4,7 @@ import { useApp } from '../lib/app'
 import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
+import Annotatable from '../components/Annotatable'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
@@ -29,8 +30,6 @@ export default function TestRunner() {
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => { document.removeEventListener('fullscreenchange', f); exitFullscreen() } }, [])
-  const [hlMode, setHlMode] = useState(false)
-  const [hl, setHl] = useState<Record<string, string>>({})
   const [split, setSplit] = useState(50)
   const [, force] = useState(0)
   const dirty = useRef(false)
@@ -132,30 +131,6 @@ export default function TestRunner() {
     }, 1000)
     return () => clearInterval(t)
   }, [loaded, paused, endOpen, updateMod])
-
-  // ---------- highlight ----------
-  const passageRef = useRef<HTMLDivElement>(null)
-  const onPassageMouseUp = () => {
-    if (!hlMode || !q || !passageRef.current) return
-    const sel = window.getSelection()
-    if (!sel || sel.isCollapsed) return
-    const range = sel.getRangeAt(0)
-    if (!passageRef.current.contains(range.commonAncestorContainer)) return
-    try {
-      const mark = document.createElement('mark')
-      mark.appendChild(range.extractContents())
-      range.insertNode(mark)
-      sel.removeAllRanges()
-      setHl(h => ({ ...h, [q.id]: passageRef.current!.innerHTML }))
-    } catch { /* ignore complex ranges */ }
-  }
-  const onPassageClick = (e: React.MouseEvent) => {
-    const t = e.target as HTMLElement
-    if (t.tagName === 'MARK' && q && passageRef.current && !window.getSelection()?.toString()) {
-      t.replaceWith(...Array.from(t.childNodes))
-      setHl(h => ({ ...h, [q.id]: passageRef.current!.innerHTML }))
-    }
-  }
 
   // ---------- divider drag ----------
   const dragging = useRef(false)
@@ -293,9 +268,7 @@ export default function TestRunner() {
               <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
           ) : (
-            <button className={`tool ${hlMode ? 'on' : ''}`} onClick={() => setHlMode(!hlMode)} title="지문에서 드래그하면 형광펜, 클릭하면 지우기">
-              <span className="ico">🖍</span>Highlights &amp; Notes
-            </button>
+            <span className="tool hint-tool" title="지문·질문·해설에서 글자를 드래그하면 단어장 추가 / 형광펜 / 밑줄 도구가 떠. 칠한 곳을 클릭하면 지워져."><span className="ico">🖍</span>드래그 도구</span>
           )}
           <button className={`tool ${fs ? 'on' : ''}`} onClick={e => { e.stopPropagation(); fs ? exitFullscreen() : enterFullscreen() }}><span className="ico">⛶</span>{fs ? '창 모드' : '전체화면'}</button>
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
@@ -332,10 +305,8 @@ export default function TestRunner() {
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section className={`r-pass vocab-src ${hlMode ? 'hl-on' : ''} ${mathMod ? 'math' : ''}`} data-qid={q.id}>
-            <div ref={passageRef} onMouseUp={onPassageMouseUp} onClick={onPassageClick}>
-              {hl[q.id] && !mathMod ? <div dangerouslySetInnerHTML={{ __html: hl[q.id] }} /> : <Passage parts={q.passage} native={mathMod} />}
-            </div>
+          <section className={`r-pass vocab-src ${mathMod ? 'math' : ''}`} data-qid={q.id}>
+            {mathMod ? <Passage parts={q.passage} native /> : <Annotatable k={`t:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>
@@ -347,7 +318,7 @@ export default function TestRunner() {
               {!isSpr && <button className={`abc ${elim ? 'on' : ''}`} onClick={() => setElim(!elim)} title="Answer eliminator">ABC</button>}
             </div>
             <div className="dash thin" />
-            {q.prompt && <p className="prompt"><Html html={q.prompt} /></p>}
+            {q.prompt && <Annotatable k={`t:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
             {isSpr ? (
               <div className="spr-box">
                 <label>Student-produced response</label>
@@ -385,7 +356,7 @@ export default function TestRunner() {
                   <div className="rationale">
                     <div className="ca">Correct Answer: {answerLabel(q)}</div>
                     {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-                    {q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}
+                    <Annotatable k={`t:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
                   </div>
                 )}
               </div>

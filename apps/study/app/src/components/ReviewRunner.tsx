@@ -4,6 +4,7 @@ import { fmtClock } from '../lib/attempts'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 import { answerLabel, isCorrect } from '../lib/grading'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
+import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
@@ -108,9 +109,9 @@ function SmallCard({ a, view, setView, onExpand, hasNote }: { a: Attempt; view: 
         <button className="sc-expand" title="전체화면 · 오답노트" onClick={onExpand}>⛶</button>
       </div>
       <div className={`sc-body ${math ? 'math' : ''}`}>
-        <div className="sc-pass"><Passage parts={q.passage} native={math} /></div>
+        <div className="sc-pass">{math ? <Passage parts={q.passage} native /> : <Annotatable k={`r:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}</div>
         <div className="sc-q">
-          {q.prompt && <p className="prompt"><Html html={q.prompt} /></p>}
+          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
           {q.type === 'spr' ? (
             <div className="spr-box">
               <label>Student-produced response</label>
@@ -183,8 +184,10 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
       <div className="dash" />
       <div className="r-banner">REVIEW · RECORD {a.no} · {mod.label.toUpperCase()} {right} / {qs.length}{mod.route ? ` · ${mod.route === 'hard' ? 'HARDER' : 'EASIER'} MODULE` : ''}</div>
       <main className="r-body" style={{ gridTemplateColumns: `${math ? 58 : 50}% 0px 1fr` }}>
-        <section className={`r-pass ${math ? 'math' : ''} vocab-src`} data-qid={q.id}>
-          <Passage parts={q.passage} native={math} />
+        <section className={`r-pass ${math ? 'math' : ''} vocab-src rv-pass`} data-qid={q.id}>
+          <div className="rv-pass-text">
+            {math ? <Passage parts={q.passage} native /> : <Annotatable k={`r:${a.id}:${q.id}:p`}><Passage parts={q.passage} /></Annotatable>}
+          </div>
           <div className="note-boxes">
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
               <label key={k} className={`note-box ${k}`}>
@@ -202,7 +205,7 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
             <span className={`verdict-tag ${ok ? 'ok' : 'bad'}`}>{ok ? '정답' : ans ? '오답' : '안 품'}</span>
           </div>
           <div className="dash thin" />
-          {q.prompt && <p className="prompt"><Html html={q.prompt} /></p>}
+          {q.prompt && <Annotatable k={`r:${a.id}:${q.id}:q`}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
           {q.type === 'spr' ? (
             <div className="spr-box">
               <label>Student-produced response</label>
@@ -210,19 +213,19 @@ function Screen({ a, view, setView, onBack, notes, saveNote }: { a: Attempt; vie
               <div className="spr-preview"><span>Correct answer</span><b>{answerLabel(q)}</b></div>
             </div>
           ) : (
-            <div className="choices">
+            <Annotatable k={`r:${a.id}:${q.id}:c`} className="choices">
               {Array.from({ length: count }, (_, i) => {
                 const L = 'ABCD'[i]
                 const cls = L === q.answer ? 'rv-right' : L === ans ? 'rv-wrong' : ''
                 return <div key={L} className="choice-row"><div className={`choice ${cls}`}><span className="letter">{L}</span><ChoiceBody q={q} i={i} /></div></div>
               })}
-            </div>
+            </Annotatable>
           )}
           {explain && (
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-              {q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}
+              <Annotatable k={`r:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
             </div>
           )}
         </section>

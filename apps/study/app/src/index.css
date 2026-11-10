@@ -752,3 +752,31 @@ td.bad { color: var(--bad); font-weight: 700; }
   .side-arrow { width: 40px; height: 70px; font-size: 30px; }
   .side-arrow.left { left: -6px; } .side-arrow.right { right: -6px; }
 }
+
+/* ---------- selection toolbar + annotations ---------- */
+.sel-bar { position: fixed; z-index: 95; display: flex; align-items: center; gap: 8px; background: #1b1b1b; color: #fff; border-radius: 999px; padding: 6px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.3); white-space: nowrap; }
+.sel-bar button { color: inherit; }
+.sel-add { background: none; border: 0; font-size: 13px; font-weight: 600; padding: 2px 6px; border-right: 1px solid #444; padding-right: 10px; }
+.sel-add b { color: var(--yellow); margin-left: 3px; }
+.sel-seg { display: inline-flex; background: #333; border-radius: 999px; padding: 2px; }
+.sel-seg button { background: none; border: 0; font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+.sel-seg button.on { background: #fff; color: #111; font-weight: 700; }
+.sel-dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; padding: 0; }
+.sel-dot.red { background: #ff6b6b; } .sel-dot.blue { background: #5aa9ff; } .sel-dot.yellow { background: #ffe066; } .sel-dot.green { background: #8ce99a; }
+.sel-dot:hover { transform: scale(1.15); }
+mark[data-annot] { color: inherit; padding: 0 1px; border-radius: 2px; cursor: pointer; }
+mark.hl-red { background: #ffc9c9; } mark.hl-blue { background: #c5e1ff; } mark.hl-yellow { background: #ffec99; } mark.hl-green { background: #c3f5cf; }
+span[data-annot] { text-decoration-line: underline; text-decoration-thickness: 2.5px; text-underline-offset: 3px; cursor: pointer; }
+span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-color: #1c7ed6; } span.ul-yellow { text-decoration-color: #f2c230; } span.ul-green { text-decoration-color: #37b24d; }
+
+/* fullscreen review: passage scrolls, WHY / T / R notes pinned to the bottom of the column */
+.r-pass.rv-pass { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.rv-pass-text { flex: 1; min-height: 0; overflow-y: auto; padding: 32px 56px 12px; }
+.rv-pass .note-boxes { flex: none; margin: 0; padding: 12px 40px 18px; gap: 16px; border-top: 1px solid #e5e5e5; background: #fff; max-height: 56%; overflow-y: auto; }
+.rv-pass .note-box { padding-top: 16px; }
+.rv-pass .note-box textarea { min-height: 38px; resize: none; }
+.rv-pass .note-box.why textarea { min-height: 60px; }
+.rv-pass.math .rv-pass-text { padding: 30px 28px 12px; }
+.annot { display: contents; }
+.annot.choices { display: flex; }
+.hint-tool { cursor: help; color: #444; }
