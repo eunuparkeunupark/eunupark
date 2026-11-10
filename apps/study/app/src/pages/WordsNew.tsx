@@ -148,7 +148,7 @@ export default function WordsNew() {
         </div>
 
         <div className="card words-right">
-          <div className="row3 wstatus">
+          <div className="pillgroup wstatus">
             {WSTATUS.map(([k, label]) => (
               <button key={k} className={`pill ${status.has(k) ? 'on' : ''}`} onClick={() => { setStatus(status.has(k) ? new Set() : new Set([k])); setPage(1) }}>{label}</button>
             ))}
