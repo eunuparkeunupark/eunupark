@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Logo from '../components/Logo'
+import TopNav from '../components/TopNav'
 import { useApp } from '../lib/app'
 import { fmtDate } from '../lib/attempts'
 import type { Attempt } from '../lib/types'
@@ -14,15 +14,20 @@ export default function Records() {
   const [page, setPage] = useState(1)
   useEffect(() => { store?.listAttempts().then(setList) }, [store])
   if (!list) return <div className="center-screen muted">불러오는 중…</div>
+  const remove = async (a: Attempt) => {
+    if (!store || !confirm(`Record ${a.no}를 삭제할까?`)) return
+    await store.deleteAttempt(a.id); setList(list.filter(x => x.id !== a.id))
+  }
   const pages = Math.max(1, Math.ceil(list.length / PER))
   const items = list.slice((page - 1) * PER, page * PER)
   return (
     <div className="records">
-      <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
+      <TopNav section="test" active="records" />
       <div className="rec-list">
         {items.length === 0 && <div className="muted center">아직 기록이 없어. New Test로 시작해봐.</div>}
         {items.map(a => (
-          <button key={a.id} className="rec-row" onClick={() => nav(a.status === 'done' ? '/records/' + a.id : '/test/' + a.id)}>
+          <div key={a.id} className="rec-row-wrap">
+          <button className="rec-row" onClick={() => nav(a.status === 'done' ? '/records/' + a.id : '/test/' + a.id)}>
             <span className="rec-name">Record {a.no}</span>
             <span className="rec-meta">
               <span className="bar">|</span>{a.title}
@@ -30,6 +35,8 @@ export default function Records() {
               <span className="bar">|</span>{fmtDate(a.createdAt)}
             </span>
           </button>
+          <button className="rec-del" title="삭제" onClick={() => remove(a)}>×</button>
+          </div>
         ))}
       </div>
       {pages > 1 && (

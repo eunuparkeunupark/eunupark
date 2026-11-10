@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import TopNav from '../components/TopNav'
+import Pagination from '../components/Pagination'
+import { useApp } from '../lib/app'
+import { DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, type DeckId, type WordData, type WordItem } from '../lib/words'
+
+const PER = 20
+const TIERS = [{ t: 1, label: 'Important' }, { t: 2, label: 'Normal' }, { t: 3, label: 'Less Important' }]
+
+export default function WordsNew() {
+  const nav = useNavigate()
+  const { store, words, saveWords } = useApp()
+  const [data, setData] = useState<WordData | null>(null)
+  const [err, setErr] = useState('')
+  const [deck, setDeck] = useState<DeckId>('rw')
+  const [tiers, setTiers] = useState<Set<number>>(new Set())
+  const [groups, setGroups] = useState<Set<string>>(new Set())   // versions (rw) or categories (math/conv)
+  const [openG, setOpenG] = useState(false)
+  const [size, setSize] = useState(25)
+  const [page, setPage] = useState(1)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => { loadWordData().then(setData).catch(() => setErr('단어 데이터를 불러오지 못했어.')) }, [])
+
+  const my = useMemo(() => myItems(words), [words])
+  const deckItems: WordItem[] = useMemo(() => (deck === 'my' ? my : data ? data[deck] : []), [deck, data, my])
+  const groupOf = (x: WordItem) => (deck === 'rw' ? 'V' + x.v : x.cat ?? '')
+  const groupList = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const x of deckItems) if (deck !== 'rw' || tiers.size === 0 || tiers.has(x.t!)) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
+    const arr = [...m.entries()]
+    if (deck === 'rw') arr.sort((a, b) => Number(b[0].slice(1)) - Number(a[0].slice(1)))
+    return arr
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckItems, deck, tiers])
+
+  const filtered = deckItems.filter(x => (deck !== 'rw' || tiers.size === 0 || tiers.has(x.t!)) && (groups.size === 0 || groups.has(groupOf(x))))
+  const usable = filtered.filter(x => x.m)
+  const pages = Math.max(1, Math.ceil(filtered.length / PER))
+  const cur = Math.min(page, pages)
+  const rows = deck === 'rw' ? [...filtered].sort((a, b) => (b.v! - a.v!) || (b.n! - a.n!)) : filtered
+  const pageRows = rows.slice((cur - 1) * PER, cur * PER)
+
+  const pickDeck = (d: DeckId) => { setDeck(d); setGroups(new Set()); setTiers(new Set()); setPage(1) }
+  const toggle = <T,>(s: Set<T>, v: T, set: (x: Set<T>) => void) => { const n = new Set(s); n.has(v) ? n.delete(v) : n.add(v); set(n); setPage(1) }
+  const scope = groups.size === 0 ? 'ALL' : [...groups].join('+')
+  const count = (d: DeckId) => (d === 'my' ? my.length : data ? data[d].length : 0)
+
+  async function start() {
+    if (!store || usable.length === 0) return
+    setBusy(true)
+    const all = await store.listVocab()
+    const no = all.reduce((m, s) => Math.max(m, s.no || 0), 0) + 1
+    const pickFrom = size > 0 ? [...usable].sort(() => Math.random() - 0.5).slice(0, size) : usable
+    const s = newSession(no, deck, scope, [...tiers], pickFrom)
+    await store.saveVocab(s)
+    nav('/words/quiz/' + s.id)
+  }
+
+  const updateMy = (w: string, m: string) => saveWords(cur => cur.map(x => (x.w === w ? { ...x, m: m || undefined } : x)))
+  const removeMy = (w: string) => { if (confirm(`“${w}” 삭제할까?`)) saveWords(cur => cur.filter(x => x.w !== w)) }
+
+  return (
+    <div className="words-page">
+      <TopNav section="words" active="new" />
+      <div className="words-grid">
+        <div className="words-left">
+          <div className="card wtable-card">
+            {err && <div className="error">{err}</div>}
+            <table className="wtable">
+              <tbody>
+                {pageRows.map(x => (
+                  <tr key={x.w}>
+                    {deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
+                      : deck === 'my' ? <td className="c-n">{x.n}</td>
+                      : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
+                    <td className="c-w">{x.w}</td>
+                    <td className="c-m">
+                      {deck === 'my'
+                        ? <input className="my-m" defaultValue={words.find(y => y.w === x.w)?.m ?? ''} placeholder={x.m || '뜻 입력'} onBlur={e => { const v = e.target.value.trim(); if (v !== (words.find(y => y.w === x.w)?.m ?? '')) updateMy(x.w, v) }} />
+                        : x.m}
+                    </td>
+                    {deck === 'my' && <td className="c-x"><button className="x" title="삭제" onClick={() => removeMy(x.w)}>×</button></td>}
+                  </tr>
+                ))}
+                {pageRows.length === 0 && <tr><td className="empty">{deck === 'my' ? '아직 단어가 없어. 문제를 풀다가 모르는 단어를 드래그해서 추가해봐.' : data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <div className="card wpager">
+            <Pagination page={cur} pages={pages} onPage={setPage} />
+          </div>
+        </div>
+
+        <div className="card words-right">
+          {deck === 'rw' && (
+            <div className="tier-btns">
+              {TIERS.map(({ t, label }) => (
+                <button key={t} className={`pill ${tiers.has(t) ? 'on' : ''}`} onClick={() => toggle(tiers, t, setTiers)}>{label}</button>
+              ))}
+            </div>
+          )}
+          <div className="deck-btns">
+            {(['rw', 'math', 'conv', 'my'] as DeckId[]).map(d => (
+              <button key={d} className={`pill ${deck === d ? 'on' : ''}`} onClick={() => pickDeck(d)}>
+                {DECK_LABEL[d]} <span className="bar">|</span> {count(d)}
+              </button>
+            ))}
+          </div>
+          {deck !== 'my' && (
+            <div className={`ver-box ${openG ? 'open' : ''}`}>
+              <button className="ver-head" onClick={() => setOpenG(!openG)}>
+                <span>{groups.size === 0 ? 'ALL' : scope.length > 18 ? `${groups.size}개 선택` : scope} <span className="bar">|</span> {filtered.length}</span>
+                <span className="caret">{openG ? '▼' : '▲'}</span>
+              </button>
+              {openG && (
+                <div className="ver-chips">
+                  <button className={`vchip ${groups.size === 0 ? 'on' : ''}`} onClick={() => { setGroups(new Set()); setPage(1) }}>ALL</button>
+                  {groupList.map(([g, n]) => (
+                    <button key={g} className={`vchip ${groups.has(g) ? 'on' : ''}`} onClick={() => toggle(groups, g, setGroups)}>
+                      <b>{g}</b> <span className="bar">|</span> {n}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="size-row">
+            {[25, 50, 100, 0].map(n => <button key={n} className={`vchip ${size === n ? 'on' : ''}`} onClick={() => setSize(n)}>{n === 0 ? '전부' : n + '개'}</button>)}
+          </div>
+          <div className="muted small center-text">{usable.length}개 중 {size > 0 ? Math.min(size, usable.length) : usable.length}개{deck === 'rw' && tiers.size > 0 ? ` · ${[...tiers].map(t => TIER_LABEL[t]).join(', ')}` : ''}</div>
+          <button className="pill start" disabled={busy || usable.length === 0} onClick={start}>Start</button>
+        </div>
+      </div>
+    </div>
+  )
+}

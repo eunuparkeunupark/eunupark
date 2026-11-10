@@ -1,11 +1,10 @@
-import type { MyWord } from './types'
 
 export interface BuiltinWord { w: string; m: string; s: string }
 
 let builtin: Promise<Map<string, BuiltinWord>> | null = null
 /** The SAT vocab list that ships with the drill (public/vocab/vocab.json). */
 export function loadBuiltin() {
-  if (!builtin) builtin = fetch('/vocab/vocab.json').then(r => r.json()).then((l: BuiltinWord[]) => new Map(l.map(x => [x.w.toLowerCase(), x]))).catch(() => new Map())
+  if (!builtin) builtin = fetch('/vocab/data.json').then(r => r.json()).then((d: { rw: BuiltinWord[] }) => new Map(d.rw.map(x => [x.w.toLowerCase(), x]))).catch(() => new Map())
   return builtin
 }
 
@@ -55,11 +54,6 @@ export function sentenceAround(block: string, sel: string): string {
   const hit = parts.find(p => p.includes(sel)) ?? text
   const out = hit.trim()
   return out.length > 400 ? out.slice(0, 400) + '…' : out
-}
-
-/** Items for the drill's "내 단어장" deck (only words that have some meaning). */
-export function drillItems(words: MyWord[]) {
-  return words.filter(w => w.m || w.def).map(w => ({ w: w.w, m: w.m || w.def!, s: w.s || '', ctx: w.ctx || '', cat: w.m ? '내 단어' : '영영 뜻' }))
 }
 
 export const sameWord = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()

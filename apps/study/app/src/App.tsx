@@ -7,7 +7,10 @@ import TestRunner from './pages/TestRunner'
 import Records from './pages/Records'
 import RecordDetail from './pages/RecordDetail'
 import ImportPage from './pages/ImportPage'
-import VocabPage from './pages/VocabPage'
+import WordsNew from './pages/WordsNew'
+import WordsQuiz from './pages/WordsQuiz'
+import WordsResult from './pages/WordsResult'
+import WordsRecords from './pages/WordsRecords'
 import VocabSelect from './components/VocabSelect'
 
 export default function App() {
@@ -39,7 +42,11 @@ export default function App() {
       <Route path="/records" element={<Records />} />
       <Route path="/records/:id" element={<RecordDetail />} />
       <Route path="/import" element={<ImportPage />} />
-      <Route path="/vocab" element={<VocabPage />} />
+      <Route path="/words" element={<WordsNew />} />
+      <Route path="/words/records" element={<WordsRecords />} />
+      <Route path="/words/records/:id" element={<WordsResult />} />
+      <Route path="/words/quiz/:id" element={<WordsQuiz />} />
+      <Route path="/vocab" element={<Navigate to="/words" />} />
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
     </>

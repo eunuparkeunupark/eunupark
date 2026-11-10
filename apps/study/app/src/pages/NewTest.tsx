@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Logo from '../components/Logo'
+import TopNav from '../components/TopNav'
+import Pagination from '../components/Pagination'
 import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
@@ -153,7 +154,7 @@ export default function NewTest() {
 
   return (
     <div className="newtest">
-      <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
+      <TopNav section="test" active="new" />
       <div className="nt-grid">
         {/* ---------------- LEFT: filters ---------------- */}
         <div className="nt-col">
@@ -351,22 +352,4 @@ export default function NewTest() {
 
 function SortIcon({ on, dir }: { on: boolean; dir: 1 | -1 }) {
   return <span className={`sort ${on ? 'on' : ''}`}>{on ? (dir === 1 ? '▲' : '▼') : '◇'}</span>
-}
-
-function Pagination({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
-  const nums: (number | '…')[] = []
-  const add = (n: number) => { if (!nums.includes(n)) nums.push(n) }
-  for (let i = 1; i <= pages; i++) {
-    if (i <= 1 || i > pages - 1 || Math.abs(i - page) <= 1 || (page <= 3 && i <= 4)) add(i)
-    else if (nums[nums.length - 1] !== '…') nums.push('…')
-  }
-  return (
-    <div className="pagination">
-      <button disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
-      {nums.map((n, i) => n === '…' ? <span key={'e' + i} className="ell">…</span> : (
-        <button key={n} className={n === page ? 'on' : ''} onClick={() => onPage(n)}>{n}</button>
-      ))}
-      <button disabled={page >= pages} onClick={() => onPage(page + 1)}>›</button>
-    </div>
-  )
 }

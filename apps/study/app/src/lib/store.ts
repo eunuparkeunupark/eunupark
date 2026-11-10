@@ -1,5 +1,6 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
 import type { Attempt, DrillSave, MyWord, Part, Progress, Question } from './types'
+import type { VocabSession } from './words'
 import { FIREBASE_ENABLED } from './config'
 
 export interface Store {
@@ -17,6 +18,10 @@ export interface Store {
   saveWords(w: MyWord[]): Promise<void>
   getDrill(): Promise<DrillSave>
   saveDrill(d: DrillSave): Promise<void>
+  listVocab(): Promise<VocabSession[]>
+  getVocab(id: string): Promise<VocabSession | undefined>
+  saveVocab(s: VocabSession): Promise<void>
+  deleteVocab(id: string): Promise<void>
 }
 
 /** Pull inline images out so the question list stays light. Refs: `<id>-<i>` (passage), `<id>-c<i>` (choice), `<id>-r` (rationale). */
@@ -68,6 +73,13 @@ class LocalStore implements Store {
   async saveWords(w: MyWord[]) { await set('words', w) }
   async getDrill() { return (await get<DrillSave>('drill')) ?? { excluded: [], session: null } }
   async saveDrill(d: DrillSave) { await set('drill', d) }
+  async listVocab() {
+    const ks = (await keys()).filter(k => String(k).startsWith('vrec:'))
+    return (await getMany<VocabSession | undefined>(ks)).filter((x): x is VocabSession => !!x).sort((a, b) => b.createdAt - a.createdAt)
+  }
+  async getVocab(id: string) { return get<VocabSession>('vrec:' + id) }
+  async saveVocab(s: VocabSession) { await set('vrec:' + s.id, s) }
+  async deleteVocab(id: string) { await del('vrec:' + id) }
 }
 
 let storePromise: Promise<Store> | null = null

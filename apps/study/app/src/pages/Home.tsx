@@ -9,9 +9,8 @@ export default function Home() {
     <div className="home">
       <Logo />
       <div className="home-buttons">
-        <button className="pill pill-lg" onClick={() => nav('/new')}>New Test</button>
-        <button className="pill pill-lg" onClick={() => nav('/records')}>Record</button>
-        <button className="pill pill-lg" onClick={() => nav('/vocab')}>단어장</button>
+        <button className="pill pill-lg" onClick={() => nav('/new')}>TEST</button>
+        <button className="pill pill-lg" onClick={() => nav('/words')}>WORDS</button>
       </div>
       <div className="home-foot">
         <span>문제 {bank.length.toLocaleString()}개</span>

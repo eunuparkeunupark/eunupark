@@ -2,6 +2,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 
 import { fb } from './firebase'
 import { figQid, splitFigures, type Store } from './store'
 import type { Attempt, DrillSave, MyWord, Progress, Question } from './types'
+import type { VocabSession } from './words'
 
 const CHUNK = 120
 
@@ -98,6 +99,16 @@ export function createFirebaseStore(): Store {
       const d = s.data()
       return { excluded: (d.excluded as string[]) ?? [], session: d.session ? JSON.parse(d.session as string) : null } as DrillSave
     },
+    async listVocab() {
+      const snap = await getDocs(collection(db, 'users', uid(), 'vocab'))
+      return snap.docs.map(d => d.data() as VocabSession).sort((a, b) => b.createdAt - a.createdAt)
+    },
+    async getVocab(id) {
+      const s = await getDoc(doc(db, 'users', uid(), 'vocab', id))
+      return s.exists() ? (s.data() as VocabSession) : undefined
+    },
+    async saveVocab(v) { await setDoc(doc(db, 'users', uid(), 'vocab', v.id), clean(v)) },
+    async deleteVocab(id) { await deleteDoc(doc(db, 'users', uid(), 'vocab', id)) },
     async saveDrill(d) {
       // session holds nested arrays (missed: [word, n][]), which Firestore can't store directly
       await setDoc(doc(db, 'users', uid(), 'meta', 'drill'), { excluded: d.excluded, session: d.session ? JSON.stringify(d.session) : null })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import Logo from '../components/Logo'
+import TopNav from '../components/TopNav'
 import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
@@ -49,7 +49,7 @@ export default function RecordDetail() {
 
   return (
     <div className="detail">
-      <div className="topbar"><Logo size="sm" onClick={() => nav('/')} /></div>
+      <TopNav section="test" active="records" />
       <div className="detail-wrap">
         <div className="card det-head">
           <div>
