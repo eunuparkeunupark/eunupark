@@ -6,6 +6,7 @@ import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
 import Annotatable from '../components/Annotatable'
 import KoRationale from '../components/KoRationale'
+import NotesBoxes from '../components/NotesBoxes'
 import { useAttemptAnnots } from '../lib/annot'
 import { useGloss } from '../lib/gloss'
 import { answerLabel, isCorrect } from '../lib/grading'
@@ -310,8 +311,9 @@ null
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section ref={passRef} className={`r-pass vocab-src ${mathMod ? 'math' : ''}`} data-qid={q.id}>
-            <Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} />
+          <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
+            <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
+            {tutor && <NotesBoxes qid={q.id} />}
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>
