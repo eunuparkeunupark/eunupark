@@ -58,6 +58,7 @@ export default function NewTest() {
 
   // ----- right: test config -----
   const [kind, setKind] = useState<TestKind>('rw')
+  const [bpSec, setBpSec] = useState<Section>('RW')   // which section's table to show for Full TEST
   const [rows, setRows] = useState<CustomRow[]>([])
   const [timeOpt, setTimeOpt] = useState<TimeOpt>('std')
   const [customMin, setCustomMin] = useState('')
@@ -294,15 +295,19 @@ export default function NewTest() {
             {kind !== 'custom' ? (
               <div className="bp">
                 <div className="bp-title">{plan.length}개 모듈 · {planSecs.map(x => `${SEC_NAME[x]} ${moduleSize(x)}문제`).join(' + ')} · 같은 섹션의 Module 2는 adaptive</div>
-                <div className="bp-scroll">
-                {planSecs.map(sec => (
-                  <table key={sec} className="bp-table" style={{ marginBottom: 8 }}>
-                    {planSecs.length > 1 && <caption>{SEC_NAME[sec]}</caption>}
+                {planSecs.length > 1 && (
+                  <div className="bp-tabs">
+                    {planSecs.map(sec => <button key={sec} className={`pill ${bpSec === sec ? 'on' : ''}`} onClick={() => setBpSec(sec)}>{SEC_NAME[sec]}</button>)}
+                  </div>
+                )}
+                <div className="bp-list">
+                {planSecs.filter(sec => planSecs.length === 1 || sec === bpSec).map(sec => (
+                  <table key={sec} className={`bp-table ${sec === 'MATH' ? 'math' : ''}`}>
                     <tbody>
                       {STRUCT[sec].flatMap(d => d.skills.filter(sk => MODULE_BP[sec][sk]).map((sk, i, arr) => (
                         <tr key={sk}>
                           {i === 0 && <td rowSpan={arr.length} className="bp-dom">{d.domain}</td>}
-                          <td>{sk}</td>
+                          <td title={sk}>{sk}</td>
                           <td className="num">{MODULE_BP[sec][sk]}</td>
                         </tr>
                       )))}
