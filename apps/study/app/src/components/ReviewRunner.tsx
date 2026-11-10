@@ -7,14 +7,17 @@ import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
 const W = 1440, H = 810   // design size of the small preview
 
-/** 오답노트: the test screen in read-only review mode. Small preview in the page; click → fullscreen. */
+/** 오답노트: the test screen in read-only review mode. Fully usable while small (scaled to fit its box); ⛶ → fullscreen. */
+interface View { mi: number; idx: number; navOpen: boolean; explain: boolean }
+
 export default function ReviewRunner({ a }: { a: Attempt }) {
   const [full, setFull] = useState(false)
+  const [view, setView] = useState<View>({ mi: 0, idx: 0, navOpen: true, explain: false })
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.6)
   useEffect(() => {
     const el = box.current; if (!el) return
-    const ro = new ResizeObserver(() => setScale(el.clientWidth / W)); ro.observe(el)
+    const ro = new ResizeObserver(() => setScale(Math.min(el.clientWidth / W, el.clientHeight / H))); ro.observe(el)
     return () => ro.disconnect()
   }, [])
   useEffect(() => {
@@ -24,31 +27,29 @@ export default function ReviewRunner({ a }: { a: Attempt }) {
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = '' }
   }, [full])
 
-  if (full) return (
-    <>
-      <div ref={box} className="review-preview" style={{ height: H * scale }} />
-      <div className="review-full">
-        <Screen a={a} />
-        <button className="review-back" onClick={() => setFull(false)}>← 돌아가기</button>
-      </div>
-    </>
-  )
   return (
-    <div ref={box} className="review-preview" style={{ height: H * scale }} onClick={() => setFull(true)} title="클릭하면 전체화면">
-      <div className="review-canvas" style={{ width: W, height: H, transform: `scale(${scale})` }}>
-        <Screen a={a} />
-      </div>
-      <div className="review-hint">클릭하면 전체화면</div>
+    <div ref={box} className="review-box">
+      {full ? (
+        <div className="review-full">
+          <Screen a={a} view={view} setView={setView} />
+          <button className="review-back" onClick={() => setFull(false)}>← 돌아가기</button>
+        </div>
+      ) : (
+        <div className="review-frame" style={{ width: W * scale, height: H * scale }}>
+          <div className="review-canvas" style={{ width: W, height: H, transform: `scale(${scale})` }}>
+            <Screen a={a} view={view} setView={setView} onExpand={() => setFull(true)} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
 
-function Screen({ a }: { a: Attempt }) {
+function Screen({ a, view, setView, onExpand }: { a: Attempt; view: View; setView: (f: (v: View) => View) => void; onExpand?: () => void }) {
   const { bankById, user } = useApp()
-  const [mi, setMi] = useState(0)
-  const [idx, setIdx] = useState(0)
-  const [navOpen, setNavOpen] = useState(true)
-  const [explain, setExplain] = useState(false)
+  const { mi, idx, navOpen, explain } = view
+  const setNavOpen = (b: boolean) => setView(v => ({ ...v, navOpen: b }))
+  const setExplain = (b: boolean) => setView(v => ({ ...v, explain: b }))
   const mod = a.modules[mi]
   const qs = mod.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
   const q = qs[idx]
@@ -60,7 +61,7 @@ function Screen({ a }: { a: Attempt }) {
   const ans = mod.answers[q.id]
   const ok = isCorrect(q, ans)
   const right = qs.filter(x => isCorrect(x, mod.answers[x.id])).length
-  const go = (m: number, i: number) => { setMi(m); setIdx(i); setExplain(false) }
+  const go = (m: number, i: number) => setView(v => ({ ...v, mi: m, idx: i, explain: false }))
   const next = () => { if (idx < qs.length - 1) go(mi, idx + 1); else if (mi < a.modules.length - 1) go(mi + 1, 0) }
   const back = () => { if (idx > 0) go(mi, idx - 1); else if (mi > 0) go(mi - 1, a.modules[mi - 1].qids.length - 1) }
   const n = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
@@ -78,6 +79,7 @@ function Screen({ a }: { a: Attempt }) {
         </div>
         <div className="r-right">
           <button className={`tool ${explain ? 'on' : ''}`} onClick={() => setExplain(!explain)}><span className="ico">💡</span>해설</button>
+          {onExpand && <button className="tool expand-tool" onClick={onExpand}><span className="ico">⛶</span>전체화면</button>}
         </div>
       </header>
       <div className="dash" />

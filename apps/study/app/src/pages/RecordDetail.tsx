@@ -46,65 +46,69 @@ export default function RecordDetail() {
     await store.deleteAttempt(a!.id); await recomputeProgress(); nav('/test/records')
   }
 
+  const byDomain = [...RW_STRUCTURE, ...MATH_STRUCTURE].map(d => ({ d, skills: d.skills.filter(sk => bySkill.has(sk)) })).filter(x => x.skills.length)
   return (
-    <div className="detail">
+    <div className="detail rd-page">
       <TopNav section="test" active="records" />
-      <div className="detail-wrap">
-        <div className="card det-head">
-          <div>
-            <div className="det-title">Record {a.no} <span className="muted">· {a.title} · {fmtDate(a.createdAt)}</span>{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
-            <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
-          </div>
+      <div className="rd-grid">
+        <div className="rd-left">
+          <ReviewRunner a={a} />
+        </div>
+        <div className="card rd-side">
+          <div className="rd-title">Record {a.no}</div>
+          <div className="det-sub">{a.title} · {fmtDate(a.createdAt)}{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
+          <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
           {sat ? (
-            <div className="det-sat">
-              <div className="det-score">{sat.total} <span>/ {sat.max}</span></div>
-              <div className="sat-parts">
-                {sat.sections.map(x => <span key={x.section}>{x.section === 'RW' ? 'R&W' : 'Math'} <b>{x.score}</b> <em>({x.correct}/{x.total})</em></span>)}
-                <span className="muted">예상 점수 · 원점수 {a.correct}/{a.total}</span>
+            <>
+              <div className="rd-score">{sat.total}<span> / {sat.max}</span></div>
+              <div className="rd-sat">
+                {sat.sections.map(x => <span key={x.section} className="wq-tag">{x.section === 'RW' ? 'R&W' : 'Math'} {x.score}</span>)}
               </div>
-            </div>
-          ) : <div className="det-score">{a.correct} <span>/ {a.total}</span></div>}
-        </div>
-
-        <div className="det-mods">
-          {a.modules.map(m => {
-            const c = m.qids.filter(qid => { const qq = bankById.get(qid); return !!qq && isCorrect(qq, m.answers[qid]) }).length
-            return (
-              <div key={m.label} className="card det-mod">
-                <div className="dm-label">{m.label}{m.route && <span className={`route ${m.route}`}>{m.route === 'hard' ? 'Harder' : 'Easier'}</span>}</div>
-                <div className="dm-score">{c} / {m.qids.length}</div>
-              </div>
-            )
-          })}
-        </div>
-
-        <div className="card">
-          <table className="skill-table">
-            <thead><tr><th>Domain</th><th>Skill</th><th>정답</th><th /></tr></thead>
-            <tbody>
-              {[...RW_STRUCTURE, ...MATH_STRUCTURE].flatMap(d => d.skills.filter(s => bySkill.has(s)).map((s, i, arr) => {
-                const v = bySkill.get(s)!
-                return (
-                  <tr key={s}>
-                    {i === 0 && <td rowSpan={arr.length} className="bp-dom">{d.domain}</td>}
-                    <td>{s}</td>
-                    <td className="num">{v.c} / {v.n}</td>
-                    <td className="barcell"><div className="pbar"><i style={{ width: `${(v.c / v.n) * 100}%` }} /></div></td>
-                  </tr>
-                )
-              }))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="det-actions">
-          <div className="muted small">오답노트 · 빨강은 내가 고른 오답, 초록은 정답이야. 누르면 전체화면, 💡 해설 버튼으로 해설을 볼 수 있어.</div>
-          <div>
-            <button className="pill" disabled={wrong.length === 0} onClick={retryWrong}>오답 {wrong.length}문제 다시 풀기</button>
-            <button className="pill ghost" onClick={remove}>기록 삭제</button>
+              <div className="muted small">예상 점수 · 원점수 {a.correct} / {a.total}</div>
+            </>
+          ) : (
+            <>
+              <div className="rd-score">{a.correct}<span> / {a.total}</span></div>
+              <div className="muted small">정답률 {a.total ? Math.round(((a.correct ?? 0) / a.total) * 100) : 0}%</div>
+            </>
+          )}
+          <div className="rd-mods">
+            {a.modules.map((m, k) => {
+              const c = m.qids.filter(qid => { const qq = bankById.get(qid); return !!qq && isCorrect(qq, m.answers[qid]) }).length
+              return (
+                <div key={k} className="rd-mod">
+                  <span>{m.section === 'MATH' ? 'Math ' : a.plan?.includes('MATH') ? 'R&W ' : ''}{m.label}{m.route && <span className={`route ${m.route}`}>{m.route === 'hard' ? 'Harder' : 'Easier'}</span>}</span>
+                  <b>{c} / {m.qids.length}</b>
+                </div>
+              )
+            })}
+          </div>
+          <div className="rd-skills">
+            {byDomain.map(({ d, skills }) => {
+              const c = skills.reduce((n, sk) => n + bySkill.get(sk)!.c, 0), t = skills.reduce((n, sk) => n + bySkill.get(sk)!.n, 0)
+              return (
+                <div key={d.domain} className="rd-dom">
+                  <div className="rd-dom-head"><b>{d.domain}</b><span>{c} / {t} · 오답 {t - c}</span></div>
+                  {skills.map(sk => {
+                    const v = bySkill.get(sk)!
+                    return (
+                      <div key={sk} className="rd-skill" title={sk}>
+                        <span className="rd-sk-name">{sk}</span>
+                        <div className="pbar"><i style={{ width: `${(v.c / v.n) * 100}%` }} /></div>
+                        <span className="rd-sk-num">{v.c}/{v.n}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+          <div className="res-actions">
+            <button className="pill" disabled={wrong.length === 0} onClick={retryWrong}>오답 다시 풀기 | {wrong.length}</button>
+            <button className="pill" onClick={() => nav('/test/records')}>나가기</button>
+            <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>
         </div>
-        <ReviewRunner a={a} />
       </div>
     </div>
   )

@@ -607,3 +607,41 @@ td.bad { color: var(--bad); font-weight: 700; }
 @media (max-width: 900px) {
   .words-page > .words-grid { grid-template-columns: 1fr; height: auto; max-height: none; }
 }
+
+/* ---------- record detail v2: review screen left, analysis right ---------- */
+.rd-page { min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 0; }
+.rd-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; width: 100%; max-width: 1640px; margin: 0 auto; padding: 0 0 16px;
+  height: calc(100vh - 82px); min-height: 600px; }
+.rd-left { min-width: 0; min-height: 0; display: flex; }
+.review-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.review-frame { position: relative; border-radius: 22px; overflow: hidden; border: 1.5px solid var(--line); box-shadow: var(--shadow); background: #fff; }
+.review-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.review-expand { position: absolute; right: 12px; top: 12px; z-index: 5; background: rgba(17,17,17,.82); color: #fff; border: 0; border-radius: 999px; padding: 6px 14px; font-size: 12px; font-weight: 600; }
+.review-expand:hover { background: #111; }
+.rd-side { border-radius: 26px; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 20px 18px; }
+.rd-title { font-size: 24px; font-weight: 700; }
+.rd-score { font-size: 64px; font-weight: 700; line-height: 1; letter-spacing: -2px; margin-top: 8px; }
+.rd-score span { font-size: 24px; color: var(--muted); letter-spacing: 0; }
+.rd-sat { display: flex; gap: 6px; flex-wrap: wrap; }
+.rd-mods { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; border-top: 1px solid #eee; padding-top: 8px; }
+.rd-mod { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.rd-mod span { display: flex; gap: 6px; align-items: center; }
+.rd-skills { flex: 1; min-height: 80px; overflow-y: auto; border-top: 1px solid #eee; padding-top: 8px; display: flex; flex-direction: column; gap: 10px; }
+.rd-dom-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+.rd-dom-head span { color: var(--muted); font-size: 12px; }
+.rd-skill { display: grid; grid-template-columns: 1fr 70px 36px; gap: 8px; align-items: center; font-size: 12px; color: #444; padding: 2px 0; }
+.rd-sk-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-sk-num { text-align: right; font-weight: 600; }
+.rd-side .res-actions { margin-top: 6px; gap: 8px; }
+.rd-side .res-actions .pill { font-size: 15px; padding: 9px; }
+.danger-text { color: var(--bad); }
+@media (max-width: 1000px) {
+  .rd-grid { grid-template-columns: 1fr; height: auto; }
+  .rd-left { height: 56vw; }
+}
+.review-frame .review-canvas { pointer-events: auto; }
+.expand-tool { background: #111 !important; color: #fff; border-radius: 8px; padding: 4px 12px; }
+.rd-grid { grid-template-rows: minmax(0, 1fr); }
+.rd-side { min-height: 0; overflow: hidden; }
+.rd-grid { flex: none; margin-top: auto; margin-bottom: auto; }
+.choice.rv-right img, .choice.rv-wrong img, .choice.correct img, .choice.wrong img { mix-blend-mode: multiply; }
