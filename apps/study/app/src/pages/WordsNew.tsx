@@ -62,8 +62,8 @@ export default function WordsNew() {
     return (status.has('unsolved') && r === undefined) || (status.has('solved') && r !== undefined) || (status.has('wrong') && r === false)
   }
 
-  const myRW = useMemo(() => myItems(words, bankById, 'RW'), [words, bankById])
-  const myMath = useMemo(() => myItems(words, bankById, 'MATH'), [words, bankById])
+  const myRW = useMemo(() => myItems(words, bankById, 'RW', data?.rw.length ?? 0), [words, bankById, data])
+  const myMath = useMemo(() => myItems(words, bankById, 'MATH', data?.math.length ?? 0), [words, bankById, data])
   const mine = deck === 'rw' ? myRW : deck === 'math' ? myMath : []
   const deckItems: WordItem[] = useMemo(() => [...mine, ...(data && deck !== 'my' ? data[deck] : [])], [deck, data, mine])
   const groupOf = (x: WordItem) => (x.mine ? 'MY' : deck === 'rw' ? 'V' + x.v : x.cat ?? '')
@@ -101,8 +101,18 @@ export default function WordsNew() {
     nav('/words/quiz/' + s.id)
   }
 
-  const updateMy = (w: string, m: string) => saveWords(cur => cur.map(x => (x.w === w ? { ...x, m: m || undefined } : x)))
-  const removeMy = (w: string) => { if (confirm(`“${w}” 삭제할까?`)) saveWords(cur => cur.filter(x => x.w !== w)) }
+  // editing one of your own words (identified by its `at` timestamp): English + Korean, or delete
+  const [editAt, setEditAt] = useState<number | null>(null)
+  const [dw, setDw] = useState('')
+  const [dm, setDm] = useState('')
+  const startEdit = (x: WordItem) => { setEditAt(x.at ?? null); setDw(x.w); setDm(x.m) }
+  const saveEdit = () => {
+    const w = dw.trim(); if (!w || editAt == null) return
+    saveWords(cur => cur.map(x => (x.at === editAt ? { ...x, w, m: dm.trim() || undefined, def: dm.trim() ? undefined : x.def } : x)))
+    setEditAt(null)
+  }
+  const removeMy = (x: WordItem) => { if (confirm(`“${x.w}” 삭제할까?`)) { saveWords(cur => cur.filter(y => y.at !== x.at)); setEditAt(null) } }
+  const editKeys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditAt(null) }
 
   return (
     <div className="words-page">
@@ -124,13 +134,19 @@ export default function WordsNew() {
                     {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p" />}</>
                       : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
-                    <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
-                    <td className="c-m" title={x.m}>
-                      {x.mine
-                        ? <input className="my-m" defaultValue={words.find(y => y.w === x.w)?.m ?? ''} placeholder={x.m || '뜻 입력'} onBlur={e => { const v = e.target.value.trim(); if (v !== (words.find(y => y.w === x.w)?.m ?? '')) updateMy(x.w, v) }} />
-                        : x.m}
-                    </td>
-                    {x.mine ? <td className="c-x"><button className="x" title="삭제" onClick={() => removeMy(x.w)}>×</button></td> : mine.length > 0 && <td className="c-x" />}
+                    {x.mine && x.at === editAt ? (
+                      <>
+                        <td className="c-w"><input className="my-m w" autoFocus value={dw} onChange={e => setDw(e.target.value)} onKeyDown={editKeys} placeholder="English" /></td>
+                        <td className="c-m"><input className="my-m" value={dm} onChange={e => setDm(e.target.value)} onKeyDown={editKeys} placeholder="한글 뜻" /></td>
+                        <td className="c-x edit"><button className="row-btn ok" onClick={saveEdit}>저장</button><button className="row-btn del" onClick={() => removeMy(x)}>삭제</button></td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
+                        <td className="c-m" title={x.m}>{x.m || (x.mine ? <span className="muted">뜻 없음</span> : '')}</td>
+                        {x.mine ? <td className="c-x"><button className="row-btn" onClick={() => startEdit(x)}>수정</button></td> : mine.length > 0 && <td className="c-x" />}
+                      </>
+                    )}
                   </tr>
                 ))}
                 {pageRows.length === 0 && <tr><td className="empty" colSpan={6}>{data ? '조건에 맞는 단어가 없어.' : '불러오는 중…'}</td></tr>}

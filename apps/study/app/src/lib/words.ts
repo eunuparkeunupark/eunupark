@@ -1,7 +1,7 @@
 import type { MyWord, Question, Section } from './types'
 
 export type DeckId = 'rw' | 'math' | 'conv' | 'my'
-export interface WordItem { w: string; m: string; s?: string; t?: number; v?: number; p?: string; cat?: string; ctx?: string; n?: number; mine?: boolean }
+export interface WordItem { w: string; m: string; s?: string; t?: number; v?: number; p?: string; cat?: string; ctx?: string; n?: number; mine?: boolean; at?: number }
 export interface WordData { rw: WordItem[]; math: WordItem[]; conv: WordItem[] }
 
 export const DECK_LABEL: Record<DeckId, string> = { rw: 'Reading & Writing', math: 'Mathematics', conv: 'Conversion', my: 'My Words' }
@@ -20,9 +20,10 @@ export function loadWordData(): Promise<WordData> {
 /** Words you added while solving: R&W questions → the R&W deck, Math questions → the Math deck. */
 export const wordSection = (w: MyWord, bankById: Map<string, Question>): Section => w.sec ?? (w.qid ? bankById.get(w.qid)?.section : undefined) ?? 'RW'
 
-export function myItems(words: MyWord[], bankById: Map<string, Question>, sec: Section): WordItem[] {
+/** `base`: size of the built-in deck — your words keep counting from there (1385, 1386, …). */
+export function myItems(words: MyWord[], bankById: Map<string, Question>, sec: Section, base = 0): WordItem[] {
   return words.filter(w => wordSection(w, bankById) === sec)
-    .map((w, i, arr) => ({ w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, cat: 'MY', n: arr.length - i, mine: true }))
+    .map((w, i, arr) => ({ w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, cat: 'MY', n: base + arr.length - i, mine: true, at: w.at }))
 }
 
 export interface VocabSession {
