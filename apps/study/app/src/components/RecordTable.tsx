@@ -6,7 +6,7 @@ import { isSlow } from '../lib/analysis'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 
 interface Row { m: ModuleState; mi: number; i: number; q?: Question; qid: string; ans: string; ok: boolean; t: number }
-const PER = 14
+const PER = 27
 
 /** Analytics tab: every question of the record — time, topic, my answer, and the correct answer (green = I got it, red = I didn't). Click a row to open it. */
 export default function RecordTable({ a, rows, onOpen }: { a: Attempt; rows: Row[]; onOpen: (mi: number, idx: number) => void }) {

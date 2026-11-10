@@ -897,3 +897,24 @@ button.rt-row:hover > span:not(.rt-ans) { background: var(--surface-2); }
 .rt-ans.ok { background: var(--ok); } .rt-ans.bad { background: var(--bad); }
 .rt-row.blank { pointer-events: none; }
 @media (max-width: 1000px) { .rd-grid.with-tabs { height: auto; } .rt-card { min-height: 640px; } }
+
+/* Analytics table: pill rows like the Records list, 27 per page; analysis panel gets more room */
+.rd-grid.a-mode { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); max-width: 1560px; }
+.rd-grid.a-mode .rd-side { padding: 24px 28px; gap: 10px; }
+.rd-grid.a-mode .rd-title { font-size: 28px; }
+.rd-grid.a-mode .rd-score { font-size: 72px; }
+.rd-grid.a-mode .rd-mod, .rd-grid.a-mode .rd-dom-head { font-size: var(--fs-md); }
+.rd-grid.a-mode .rd-skill { font-size: 13px; grid-template-columns: 1fr 110px 44px; padding: 3px 0; }
+.rt-card { padding: 14px 52px; }
+.rt-body { grid-template-rows: repeat(27, minmax(0, 1fr)); gap: 4px; border: 0; border-radius: 0; overflow: visible; }
+.rt-row { position: relative; grid-template-columns: 56px 56px minmax(0, 1.3fr) minmax(0, 1fr) 40px 40px; gap: 0; padding: 0 14px 0 10px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); font-size: 13px; line-height: 1; box-shadow: var(--sh-1); }
+.rt-row > span { border-right: 0; padding: 0 10px; position: relative; }
+.rt-row > span + span::before { content: ''; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: var(--border-strong); }
+.rt-row > span.rt-mine::before, .rt-row > span.rt-ans::before { display: none; }
+button.rt-row:hover { border-color: var(--text-2); background: var(--surface); }
+button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
+.rt-row.blank { border-color: transparent; box-shadow: none; background: transparent; }
+.rt-mine, .rt-ans { justify-content: center; padding: 0 !important; width: 22px; height: 22px !important; border-radius: 50%; align-self: center; justify-self: center; font-size: 11px; }
+.rt-mine { border: 1px solid var(--border-strong); background: var(--surface); }
+.rt-ans.ok { background: var(--ok); } .rt-ans.bad { background: var(--bad); }
+@media (max-width: 1000px) { .rd-grid.a-mode { grid-template-columns: 1fr; } }

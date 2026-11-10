@@ -97,7 +97,7 @@ export default function RecordDetail() {
         <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>Questions</button>
         <button className={tab === 'a' ? 'on' : ''} onClick={() => setTab('a')}>Analytics</button>
       </div></div>
-      <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : ''}`}>
+      <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
         {tab === 'q' ? (
           <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} /></div>
         ) : (
