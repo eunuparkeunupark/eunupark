@@ -19,7 +19,7 @@ export function Calculator({ open, onClose }: { open: boolean; onClose: () => vo
   const host = useRef<HTMLDivElement>(null)
   const calc = useRef<ReturnType<NonNullable<Window['Desmos']>['GraphingCalculator']> | null>(null)
   const [failed, setFailed] = useState(false)
-  const [pos, setPos] = useState({ x: 80, y: 120 })
+  const [pos, setPos] = useState(() => ({ x: Math.max(16, window.innerWidth - 560), y: 330 }))
   const [size, setSize] = useState({ w: 520, h: 520 })
   const drag = useRef<{ dx: number; dy: number } | null>(null)
 
