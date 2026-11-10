@@ -827,3 +827,26 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .wpager.with-side { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 12px; }
 .wpager-side { display: flex; align-items: center; }
 .wpager-side.r { justify-content: flex-end; }
+
+/* 오답노트: arrows, resizable memo area, image capture sheet */
+.rv-card.pg-card { padding-left: 44px; padding-right: 44px; }
+.note-resize { flex: none; height: 12px; cursor: row-resize; display: grid; place-items: center; }
+.note-resize i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.note-resize:hover i { background: var(--text-3); }
+.rv-left .note-boxes { max-height: 80%; display: flex; flex-direction: column; overflow: hidden; padding-top: 6px; }
+.rv-left .note-box { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding-top: 18px; }
+.rv-left .note-box.why { flex-grow: 1.6; }
+.rv-left .note-edit { flex: 1; min-height: 0 !important; overflow-y: auto; }
+.cap-err { margin: 4px 0; }
+.cap-wrap { position: fixed; left: -20000px; top: 0; z-index: -1; }
+.cap-sheet { width: 1180px; background: #fff; padding: 28px 32px; font-family: Inter, system-ui, sans-serif; color: var(--text); }
+.cap-head { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; color: var(--text-2); padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.cap-verdict { font-weight: 700; color: var(--text); }
+.cap-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+.cap-left { border-right: 1px solid var(--border); padding-right: 28px; }
+.cap-right.sc-q { overflow: visible; padding: 0; }
+.cap-notes { display: flex; flex-direction: column; gap: 18px; margin-top: 28px; }
+.cap-notes .note-box { padding: 18px 14px 10px; }
+.cap-mine { margin-left: auto; font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; color: var(--bad-ink); white-space: nowrap; }
+.sc-right .cap-mine { color: var(--ok-ink); }
+.rv-left .note-boxes { padding-top: 16px; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { toPng } from 'html-to-image'
 import { useApp } from '../lib/app'
 import { fmtClock } from '../lib/attempts'
 import { answerLabel, isCorrect } from '../lib/grading'
@@ -12,6 +13,8 @@ import NoteEditor from './NoteEditor'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
 interface View { mi: number; idx: number; explain: boolean }
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 type SetView = (f: (v: View) => View) => void
 
 /**
@@ -29,6 +32,40 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   const [aiErr, setAiErr] = useState('')
   const notesRef = useRef<Notes>({}); notesRef.current = notes
   const saveTimer = useRef<number | undefined>(undefined)
+  // image capture (hidden sheet → PNG)
+  const [cap, setCap] = useState(false)
+  const [capErr, setCapErr] = useState('')
+  const capRef = useRef<HTMLDivElement>(null)
+  const capName = useRef('question')
+  // height of the WHY/T/R area (drag the handle above it to make it taller)
+  const [noteH, setNoteH] = useState(() => { try { return Number(localStorage.getItem('ws-note-h')) || 340 } catch { return 340 } })
+  const noteHRef = useRef(noteH); noteHRef.current = noteH
+  const dragNote = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const y0 = e.clientY, h0 = noteHRef.current
+    const mv = (ev: MouseEvent) => setNoteH(Math.max(120, Math.min(800, h0 + (y0 - ev.clientY))))
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-note-h', String(noteHRef.current)) } catch { /* ignore */ } }
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
+  }
+  useEffect(() => {
+    if (!cap) return
+    let off = false
+    ;(async () => {
+      try {
+        await sleep(100)
+        const el = capRef.current; if (!el) return
+        for (let i = 0; i < 40; i++) {
+          const pending = el.querySelector('.figure-loading') || [...el.querySelectorAll('img')].some(im => !im.complete)
+          if (!pending) break
+          await sleep(150)
+        }
+        const url = await toPng(el, { pixelRatio: 2, backgroundColor: '#ffffff' })
+        const a = document.createElement('a'); a.href = url; a.download = `${capName.current}.png`; a.click()
+      } catch (e) { if (!off) setCapErr('이미지를 만들지 못했어: ' + (e as Error).message) }
+      finally { if (!off) setCap(false) }
+    })()
+    return () => { off = true }
+  }, [cap])
   useEffect(() => { store?.getNotes().then(n => { notesRef.current = n; setNotes(n); setLoaded(true) }) }, [store])
 
   const saveNote = (qid: string, patch: Partial<QNote>, now = false) => {
@@ -39,6 +76,17 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
     else saveTimer.current = window.setTimeout(() => { store?.saveNotes(notesRef.current) }, 800)
   }
   useEffect(() => () => { clearTimeout(saveTimer.current); if (store) store.saveNotes(notesRef.current) }, [store])
+
+  const navRef = useRef<{ back: () => void; next: () => void }>({ back: () => {}, next: () => {} })
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return
+      if (e.key === 'ArrowRight') navRef.current.next()
+      if (e.key === 'ArrowLeft') navRef.current.back()
+    }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
 
   const mod = a.modules[view.mi]
   const qs = mod.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
@@ -51,6 +99,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   const next = () => { if (view.idx < qs.length - 1) go(view.mi, view.idx + 1); else if (view.mi < a.modules.length - 1) go(view.mi + 1, 0) }
   const back = () => { if (view.idx > 0) go(view.mi, view.idx - 1); else if (view.mi > 0) go(view.mi - 1, a.modules[view.mi - 1].qids.length - 1) }
 
+  navRef.current = { back: () => { if (hasBack) back() }, next: () => { if (hasNext) next() } }
   const math = q.section === 'MATH'
   const ans = mod.answers[q.id]
   const ok = isCorrect(q, ans)
@@ -68,10 +117,13 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
   }
 
   return (
-    <div className="card sc-card rv-card">
+    <div className="card sc-card rv-card pg-card">
+      <button className="pg-arrow left" disabled={!hasBack} onClick={back} title="이전 문제 (←)" aria-label="이전 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="16,0 0,14 16,28" /></svg></button>
+      <button className="pg-arrow right" disabled={!hasNext} onClick={next} title="다음 문제 (→)" aria-label="다음 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="0,0 16,14 0,28" /></svg></button>
       <div className="sc-head">
         <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
+          <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? '만드는 중…' : '📷 이미지 저장'}</button>
           <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>💡 해설</button>
           <button className="btn sm" onClick={onSide} title="오른쪽 분석 패널 켜고 끄기">{side ? '분석 끄기 ▸' : '◂ 분석 켜기'}</button>
         </div>
@@ -79,7 +131,8 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
           <div className="rv-pass-text"><Passage parts={q.passage} native={math} annot={ak('p')} /></div>
-          <div className="note-boxes">
+          <div className="note-resize" onMouseDown={dragNote} title="위아래로 끌어서 메모칸 크기 조절"><i /></div>
+          <div className="note-boxes" style={{ height: noteH }}>
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
               <div key={k} className={`note-box ${k}`}>
                 <span className="note-label">{label}</span>
@@ -125,6 +178,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
           </div>
         </section>
       </div>
+      {capErr && <div className="error small cap-err">{capErr}</div>}
       <div className="sc-foot">
         <button className="next-btn" disabled={!hasBack} onClick={back}>‹ Back</button>
         <div className="sc-mid">
@@ -137,6 +191,54 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
         </div>
         <button className="next-btn" disabled={!hasNext} onClick={next}>Next ›</button>
       </div>
+      {cap && (
+        <div className="cap-wrap" aria-hidden="true">
+          <div className="cap-sheet" ref={capRef}>
+            <div className="cap-head">
+              <span><b>{q.id}</b> · {q.domain} · {q.skill} · {q.difficulty}</span>
+              <span className="cap-verdict">{a.title} · 내 답 {ans || '—'} · 정답 {answerLabel(q)} · {ok ? '정답' : ans ? '오답' : '안 품'} · ⏱ {fmtClock(secs)}</span>
+            </div>
+            <div className="cap-cols">
+              <div className="cap-left">
+                <Passage parts={q.passage} native={math} annot={ak('p')} />
+                {(['why', 't', 'r'] as const).some(k => note[k]) && (
+                  <div className="cap-notes">
+                    {(['why', 't', 'r'] as const).filter(k => note[k]).map(k => (
+                      <div key={k} className={`note-box ${k}`}>
+                        <span className="note-label">{k === 'why' ? 'WHY' : k.toUpperCase()}</span>
+                        <div className="note-edit" dangerouslySetInnerHTML={{ __html: note.h ? note[k]! : esc(note[k]!) }} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="cap-right sc-q">
+                {q.prompt && <Annotatable {...ak('q')}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
+                {q.type === 'spr' ? (
+                  <div className="spr-box">
+                    <div className={`spr-input static ${ok ? 'ok' : 'bad'}`}>내 답: {ans || '—'}</div>
+                    <div className="spr-preview"><span>Correct answer</span><b>{answerLabel(q)}</b></div>
+                  </div>
+                ) : (
+                  <div className="choices">
+                    {Array.from({ length: count }, (_, i) => {
+                      const L = 'ABCD'[i]
+                      const cls = L === q.answer ? 'sc-right' : L === ans ? 'sc-wrong' : ''
+                      return <div key={L} className={`choice ${cls}`}><span className="letter">{L}</span><ChoiceBody q={q} i={i} />{L === ans && <span className="cap-mine">내 답</span>}</div>
+                    })}
+                  </div>
+                )}
+                <div className="rationale">
+                  <div className="ca">Correct Answer: {answerLabel(q)}</div>
+                  {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
+                  <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
+                </div>
+                {note.ai && <div className="ai-fb"><div className="ai-head"><b>🤖 AI 피드백</b></div><div className="ai-text">{note.ai}</div></div>}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
