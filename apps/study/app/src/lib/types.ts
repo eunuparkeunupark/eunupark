@@ -39,6 +39,8 @@ export interface ModuleState {
   limitSec: number | null
   remainingSec: number | null
   done: boolean
+  /** Tutor mode: questions whose answer has been revealed */
+  checked?: string[]
 }
 
 export interface Attempt {
@@ -64,6 +66,8 @@ export interface Attempt {
   total?: number
   savedAt?: number
   ended?: boolean
+  /** 'tutor' shows the answer right after you pick (no time limit) */
+  mode?: 'test' | 'tutor'
 }
 
 export interface MyWord {

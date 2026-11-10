@@ -5,7 +5,7 @@ import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
 import { isCorrect } from '../lib/grading'
-import { fmtClock, fmtDate, makeAttempt, newModule, nextNo } from '../lib/attempts'
+import { fmtClock, fmtDate, makeAttempt, newModule, nextNo, resumeAttempt } from '../lib/attempts'
 import { MATH_STRUCTURE, RW_STRUCTURE, sortOfficial, standardMinutes } from '../lib/blueprint'
 import type { Attempt } from '../lib/types'
 
@@ -13,6 +13,7 @@ export default function RecordDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const { store, bankById, recomputeProgress } = useApp()
+  const [resuming, setResuming] = useState(false)
   const [a, setA] = useState<Attempt | null>(null)
   useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
@@ -46,6 +47,48 @@ export default function RecordDetail() {
     await store.deleteAttempt(a!.id); await recomputeProgress(); nav('/test/records')
   }
 
+  if (a.ended) {
+    const answered = rows.filter(r => r.ans).length
+    const resume = async () => {
+      if (!store) return
+      setResuming(true)
+      const x = resumeAttempt(a)
+      await store.saveAttempt(x); await recomputeProgress()
+      nav('/test/run/' + x.id)
+    }
+    return (
+      <div className="detail rd-page">
+        <TopNav section="test" active="records" />
+        <div className="rd-grid">
+          <div className="rd-left">
+            <div className="card sc-card resume-card">
+              <div className="resume-ico">⏸</div>
+              <h2>중단한 시험이야</h2>
+              <p>정답과 해설은 끝까지 풀고 나면 공개돼. 멈춘 곳부터 남은 시간 그대로 이어서 풀 수 있어.</p>
+              <div className="resume-prog"><div className="pbar"><i style={{ width: `${(answered / Math.max(1, rows.length)) * 100}%` }} /></div><span>{answered} / {rows.length} 문제 풀이</span></div>
+              <button className="pill start" disabled={resuming} onClick={resume}>이어서 풀기</button>
+            </div>
+          </div>
+          <div className="card rd-side">
+            <div className="rd-title">Record {a.no}</div>
+            <div className="det-sub">{a.title} · {fmtDate(a.createdAt)}<span className="ended">중단</span></div>
+            <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 지금까지 {fmtClock(totalTime)}</div>
+            <div className="rd-mods">
+              {a.modules.map((m, k) => (
+                <div key={k} className="rd-mod"><span>{m.section === 'MATH' ? 'Math ' : a.plan?.includes('MATH') ? 'R&W ' : ''}{m.label}</span><b>{m.qids.filter(id => m.answers[id]).length} / {m.qids.length} 풀이</b></div>
+              ))}
+            </div>
+            <div className="rd-skills" />
+            <div className="res-actions">
+              <button className="pill" disabled={resuming} onClick={resume}>이어서 풀기</button>
+              <button className="pill" onClick={() => nav('/test/records')}>나가기</button>
+              <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   const byDomain = [...RW_STRUCTURE, ...MATH_STRUCTURE].map(d => ({ d, skills: d.skills.filter(sk => bySkill.has(sk)) })).filter(x => x.skills.length)
   return (
     <div className="detail rd-page">

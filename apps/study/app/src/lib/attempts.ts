@@ -17,13 +17,13 @@ export function nextNo(list: Attempt[]) {
 export function makeAttempt(p: {
   no: number; kind: TestKind; title?: string; modules: ModuleState[]; pausable: boolean; adaptive: boolean
   minutesPerModule: number | null; timeLabel: string; extended: boolean
-  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }
+  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }; mode?: 'test' | 'tutor'
 }): Attempt {
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     no: p.no, kind: p.kind, title: p.title ?? KIND_LABEL[p.kind], createdAt: Date.now(), status: 'active',
     pausable: p.pausable, adaptive: p.adaptive, timeLabel: p.timeLabel, minutesPerModule: p.minutesPerModule,
-    extended: p.extended, modules: p.modules, current: 0, plan: p.plan, limitBySection: p.limitBySection,
+    extended: p.extended, modules: p.modules, current: 0, plan: p.plan, limitBySection: p.limitBySection, mode: p.mode ?? 'test',
   }
 }
 
@@ -66,4 +66,13 @@ export const fmtClock = (s: number) => {
   s = Math.max(0, Math.floor(s))
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
+}
+
+/** Reopen an ended (중단) attempt where it stopped. */
+export function resumeAttempt(a: Attempt): Attempt {
+  const last = a.modules.length - 1
+  return {
+    ...a, status: 'active', ended: undefined, finishedAt: undefined, correct: undefined, total: undefined,
+    current: last, modules: a.modules.map((m, i) => (i === last ? { ...m, done: false } : m)), savedAt: Date.now(),
+  }
 }

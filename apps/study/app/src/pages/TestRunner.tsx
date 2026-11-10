@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { applyAttempt, useApp } from '../lib/app'
+import { useApp } from '../lib/app'
 import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
-import { ChoiceBody, Html, Passage } from '../components/QuestionContent'
+import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
+import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 
@@ -12,7 +13,7 @@ type View = 'question' | 'review' | 'transition'
 export default function TestRunner() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store, bank, bankById, progress, setProgress, user } = useApp()
+  const { store, bank, bankById, progress, user, recomputeProgress } = useApp()
   const [a, setA] = useState<Attempt | null>(null)
   const [idx, setIdx] = useState(0)
   const [view, setView] = useState<View>('question')
@@ -24,6 +25,7 @@ export default function TestRunner() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [endOpen, setEndOpen] = useState(false)
   const [calcOpen, setCalcOpen] = useState(false)
+  const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => { document.removeEventListener('fullscreenchange', f); exitFullscreen() } }, [])
@@ -48,6 +50,9 @@ export default function TestRunner() {
         x = { ...x, modules: x.modules.map((m, i) => (i === x!.current && m.remainingSec != null ? { ...m, remainingSec: Math.max(1, m.remainingSec - away) } : m)) }
       }
       setA(x)
+      const m = x.modules[x.current]
+      const first = m.qids.findIndex(qid => !m.answers[qid])
+      if (first > 0) setIdx(first)
     })
   }, [store, id, nav])
 
@@ -101,11 +106,10 @@ export default function TestRunner() {
     const { correct, total } = scoreAttempt(next, bankById)
     next = { ...next, status: 'done', finishedAt: Date.now(), correct, total }
     await store.saveAttempt(next)
-    const p = applyAttempt(progress, next, bankById)
-    await store.saveProgress(p); setProgress(p)
+    await recomputeProgress()
     dirty.current = false
     nav('/test/records/' + next.id, { replace: true })
-  }, [store, bank, bankById, progress, setProgress, nav])
+  }, [store, bank, bankById, progress, recomputeProgress, nav])
 
   // ---------- clock (one stable interval; reads current position from refs) ----------
   const idxRef = useRef(idx); idxRef.current = idx
@@ -121,7 +125,7 @@ export default function TestRunner() {
       const onQ = viewRef.current === 'question'
       updateMod(mm => ({
         ...mm,
-        timeSpent: onQ && qid ? { ...mm.timeSpent, [qid]: (mm.timeSpent[qid] || 0) + 1 } : mm.timeSpent,
+        timeSpent: onQ && qid && !(cur.mode === 'tutor' && (mm.checked ?? []).includes(qid)) ? { ...mm.timeSpent, [qid]: (mm.timeSpent[qid] || 0) + 1 } : mm.timeSpent,
         remainingSec: mm.remainingSec == null ? null : Math.max(0, mm.remainingSec - 1),
       }))
       if (m.remainingSec != null && m.remainingSec <= 1) submitRef.current()
@@ -173,11 +177,15 @@ export default function TestRunner() {
     ? `${a.title}: ${secName}`
     : `Section ${groups}, ${mod.label}: ${secName}`
   const isSpr = q?.type === 'spr'
+  const tutor = a.mode === 'tutor'
+  const revealed = tutor && !!q && (mod.checked ?? []).includes(q.id)
   const remaining = mod.remainingSec
   const lowTime = remaining != null && remaining <= 300
 
+  const reveal = () => q && updateMod(m => ({ ...m, checked: [...new Set([...(m.checked ?? []), q.id])] }))
   const choose = (L: string) => {
-    if (!q) return
+    if (!q || revealed) return
+    if (tutor) setTimeout(reveal, 0)
     updateMod(m => {
       const el = (m.eliminated[q.id] || []).filter(x => x !== L)
       return { ...m, answers: { ...m.answers, [q.id]: L }, eliminated: { ...m.eliminated, [q.id]: el } }
@@ -205,7 +213,7 @@ export default function TestRunner() {
     })
   }
 
-  const goto = (i: number) => { setIdx(i); setView('question'); setNavOpen(false) }
+  const goto = (i: number) => { setIdx(i); setView('question'); setNavOpen(false); setShowExp(false) }
   const next = () => { if (idx < qs.length - 1) goto(idx + 1); else { setView('review'); setNavOpen(false) } }
   const back = () => { if (view === 'review') setView('question'); else if (idx > 0) goto(idx - 1) }
 
@@ -224,8 +232,7 @@ export default function TestRunner() {
     const { correct, total } = scoreAttempt(next, bankById)
     next = { ...next, status: 'done', ended: true, finishedAt: Date.now(), correct, total }
     await store.saveAttempt(next)
-    const p = applyAttempt(progress, next, bankById, true)
-    await store.saveProgress(p); setProgress(p)
+    await recomputeProgress()
     nav('/test/records/' + next.id, { replace: true })
   }
 
@@ -303,7 +310,7 @@ export default function TestRunner() {
         </div>
       </header>
       <div className="dash" />
-      <div className="r-banner">{a.title.toUpperCase()} · RECORD {a.no}{mod.route ? ` · ${mod.route === 'hard' ? 'HARDER' : 'EASIER'} MODULE` : ''}</div>
+      <div className={`r-banner ${tutor ? 'tutor' : ''}`}>{tutor ? 'TUTOR MODE · ' : ''}{a.title.toUpperCase()} · RECORD {a.no}{mod.route ? ` · ${mod.route === 'hard' ? 'HARDER' : 'EASIER'} MODULE` : ''}</div>
 
       {view === 'transition' ? (
         <main className="r-transition">
@@ -344,7 +351,9 @@ export default function TestRunner() {
             {isSpr ? (
               <div className="spr-box">
                 <label>Student-produced response</label>
-                <input className="spr-input" inputMode="decimal" autoComplete="off" spellCheck={false} placeholder="답 입력" value={mod.answers[q.id] ?? ''} onChange={e => setSpr(e.target.value)} />
+                <input className={`spr-input ${revealed ? (isCorrect(q, mod.answers[q.id]) ? 'ok' : 'bad') : ''}`} readOnly={revealed} inputMode="decimal" autoComplete="off" spellCheck={false} placeholder="답 입력" value={mod.answers[q.id] ?? ''} onChange={e => setSpr(e.target.value)} />
+                {tutor && !revealed && <button className="next-btn spr-check" disabled={!mod.answers[q.id]} onClick={reveal}>확인</button>}
+                {revealed && <div className={`tutor-verdict ${isCorrect(q, mod.answers[q.id]) ? 'ok' : 'bad'}`}>{isCorrect(q, mod.answers[q.id]) ? '정답!' : '오답'} · 정답: {answerLabel(q)}</div>}
                 <div className="spr-preview"><span>Answer preview</span><b>{mod.answers[q.id] || ' '}</b></div>
                 <div className="spr-tips">분수(3/17)와 소수(.1764) 둘 다 돼. 마이너스는 맨 앞에만.</div>
               </div>
@@ -354,9 +363,10 @@ export default function TestRunner() {
                 const L = 'ABCD'[i]
                 const sel = mod.answers[q.id] === L
                 const crossed = (mod.eliminated[q.id] || []).includes(L)
+                const tcls = revealed ? (L === q.answer ? 'rv-right' : sel ? 'rv-wrong' : '') : ''
                 return (
                   <div key={L} className="choice-row">
-                    <button className={`choice ${sel ? 'sel' : ''} ${crossed ? 'crossed' : ''}`} onClick={() => choose(L)}>
+                    <button className={`choice ${tcls || (sel ? 'sel' : '')} ${crossed ? 'crossed' : ''}`} onClick={() => choose(L)}>
                       <span className="letter">{L}</span>
                       <ChoiceBody q={q} i={i} />
                     </button>
@@ -367,6 +377,18 @@ export default function TestRunner() {
                 )
               })}
             </div>
+            )}
+            {revealed && (
+              <div className="tutor-explain">
+                <button className="link" onClick={() => setShowExp(!showExp)}>{showExp ? '해설 접기' : '💡 해설 보기'}</button>
+                {showExp && (
+                  <div className="rationale">
+                    <div className="ca">Correct Answer: {answerLabel(q)}</div>
+                    {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
+                    {q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}
+                  </div>
+                )}
+              </div>
             )}
           </section>
         </main>

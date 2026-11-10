@@ -63,6 +63,7 @@ export default function NewTest() {
   const [timeOpt, setTimeOpt] = useState<TimeOpt>('std')
   const [customMin, setCustomMin] = useState('')
   const [pausable, setPausable] = useState(true)
+  const [mode, setMode] = useState<'test' | 'tutor'>('test')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -121,7 +122,7 @@ export default function NewTest() {
   }
 
   const minFor = (sec: Section): number | null => {
-    if (timeOpt === 'unl') return null
+    if (mode === 'tutor' || timeOpt === 'unl') return null
     if (timeOpt === 'ext') return stdFor(sec) * 2
     if (timeOpt === 'custom') return Math.max(1, Number(customMin) || stdFor(sec))
     return stdFor(sec)
@@ -156,11 +157,11 @@ export default function NewTest() {
     if (shortfall > 0 && !confirm(`문제은행에 해당 유형이 부족해서 ${shortfall}문제가 빠지거나 같은 도메인 문제로 대체됐어. 그래도 시작할까?`)) return
     setBusy(true)
     const all = await store.listAttempts()
-    const tl = timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
+    const tl = mode === 'tutor' ? 'Tutor' : timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
     const a = makeAttempt({
       no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1,
       minutesPerModule: min, timeLabel: tl, extended: timeOpt === 'ext',
-      plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
+      mode, plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })
     await store.saveAttempt(a)
     nav('/test/run/' + a.id)
@@ -359,6 +360,11 @@ export default function NewTest() {
             )}
           </div>
           <div className="card timing col-card">
+            <div className="row2 mode-row">
+              <button className={`pill ${mode === 'test' ? 'on' : ''}`} onClick={() => setMode('test')}>Test</button>
+              <button className={`pill ${mode === 'tutor' ? 'on' : ''}`} onClick={() => setMode('tutor')}>Tutor</button>
+            </div>
+            <div className={`time-opts ${mode === 'tutor' ? 'off' : ''}`}>
             <div className="row2">
               <button className={`pill ${timeOpt === 'std' ? 'on' : ''}`} onClick={() => setTimeOpt('std')}>{stdLabel} min</button>
               <button className={`pill ${timeOpt === 'ext' ? 'on' : ''}`} onClick={() => setTimeOpt('ext')}>{extLabel} min (2x)</button>
@@ -373,8 +379,10 @@ export default function NewTest() {
               <button className={`pill ${pausable ? 'on' : ''}`} onClick={() => setPausable(true)}>Stop able</button>
               <button className={`pill ${!pausable ? 'on' : ''}`} onClick={() => setPausable(false)}>Stop Disable</button>
             </div>
+            </div>
+            {mode === 'tutor' && <div className="hint center-text">Tutor: 답을 고르면 바로 정답과 해설이 나와. 시간 제한 없음.</div>}
             <div className="summary">
-              {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{timeOpt === 'unl' ? '시간 제한 없음' : `${minutesText}분`}
+              {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{mode === 'tutor' ? 'Tutor 모드' : timeOpt === 'unl' ? '시간 제한 없음' : `${minutesText}분`}
             </div>
             {msg && <div className="error">{msg}</div>}
             <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>Start</button>
