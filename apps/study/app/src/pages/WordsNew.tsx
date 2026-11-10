@@ -102,17 +102,6 @@ export default function WordsNew() {
     nav('/words/quiz/' + s.id)
   }
 
-  // editing one of your own words (identified by its `at` timestamp): English + Korean, or delete
-  const [editAt, setEditAt] = useState<number | null>(null)
-  const [dw, setDw] = useState('')
-  const [dm, setDm] = useState('')
-  const startEdit = (x: WordItem) => { setEditAt(x.at ?? null); setDw(x.w); setDm(x.m) }
-  const saveEdit = () => {
-    const w = dw.trim(); if (!w || editAt == null) return
-    saveWords(cur => cur.map(x => (x.at === editAt ? { ...x, w, m: dm.trim() || undefined, def: dm.trim() ? undefined : x.def } : x)))
-    setEditAt(null)
-  }
-  const removeMy = (x: WordItem) => { if (confirm(`“${x.w}” 삭제할까?`)) { saveWords(cur => cur.filter(y => y.at !== x.at)); setEditAt(null) } }
   // 전체 수정: every row on the page becomes editable (built-in rows are saved as your own edits)
   const [editAll, setEditAll] = useState(false)
   const commitRow = (x: WordItem, patch: { w?: string; m?: string }) => {
@@ -128,7 +117,6 @@ export default function WordsNew() {
   }
   const editCount = Object.keys(wordEdits).filter(k => k.startsWith(deck + '-')).length
   const resetEdits = () => { if (confirm(`이 단어장(${DECK_LABEL[deck]})에서 바꾼 것 ${editCount}개를 원래대로 되돌릴까?`)) saveWordEdits(cur => Object.fromEntries(Object.entries(cur).filter(([k]) => !k.startsWith(deck + '-')))) }
-  const editKeys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditAt(null) }
 
   return (
     <div className="words-page">
@@ -142,8 +130,8 @@ export default function WordsNew() {
             <div className="wfill" ref={fillRef} style={rowH ? ({ ['--row-h' as string]: rowH + 'px' }) : undefined}>
             <table className={`wtable fixed ${deck === 'rw' ? 'rw' : 'cat'}`}>
               {deck === 'rw'
-                ? <colgroup><col className="w-v" /><col className="w-n" /><col className="w-p" /><col className="w-w" /><col />{(mine.length > 0 || editAll) && <col className="w-x" />}</colgroup>
-                : <colgroup><col className="w-cat" /><col className="w-n" /><col className="w-w" /><col />{(mine.length > 0 || editAll) && <col className="w-x" />}</colgroup>}
+                ? <colgroup><col className="w-v" /><col className="w-n" /><col className="w-p" /><col className="w-w" /><col />{editAll && <col className="w-x" />}</colgroup>
+                : <colgroup><col className="w-cat" /><col className="w-n" /><col className="w-w" /><col />{editAll && <col className="w-x" />}</colgroup>}
               <tbody>
                 {pageRows.map(x => (
                   <tr key={(x.mine ? 'm' + x.at : 'b' + x.n) + (editAll ? 'e' : '')}>
@@ -156,17 +144,10 @@ export default function WordsNew() {
                         <td className="c-m"><input className="my-m" defaultValue={x.m} placeholder="한글 뜻" onBlur={e => { if (e.target.value.trim() !== x.m) commitRow(x, { m: e.target.value }) }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} /></td>
                         <td className="c-x"><button className="row-btn del" onClick={() => deleteRow(x)}>삭제</button></td>
                       </>
-                    ) : x.mine && x.at === editAt ? (
-                      <>
-                        <td className="c-w"><input className="my-m w" autoFocus value={dw} onChange={e => setDw(e.target.value)} onKeyDown={editKeys} placeholder="English" /></td>
-                        <td className="c-m"><input className="my-m" value={dm} onChange={e => setDm(e.target.value)} onKeyDown={editKeys} placeholder="한글 뜻" /></td>
-                        <td className="c-x edit"><button className="row-btn ok" onClick={saveEdit}>저장</button><button className="row-btn del" onClick={() => removeMy(x)}>삭제</button></td>
-                      </>
                     ) : (
                       <>
                         <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
                         <td className="c-m" title={x.m}>{x.m || (x.mine ? <span className="muted">뜻 없음</span> : '')}</td>
-                        {x.mine ? <td className="c-x"><button className="row-btn" onClick={() => startEdit(x)}>수정</button></td> : mine.length > 0 && <td className="c-x" />}
                       </>
                     )}
                   </tr>
@@ -183,7 +164,7 @@ export default function WordsNew() {
           <div className="card wpager with-side">
             <div className="wpager-side">{editAll && editCount > 0 && <button className="link" onClick={resetEdits}>바꾼 것 되돌리기 · {editCount}</button>}</div>
             <Pagination page={cur} pages={pages} onPage={setPage} />
-            <div className="wpager-side r"><button className={`btn sm ${editAll ? 'primary' : ''}`} onClick={() => { setEditAll(!editAll); setEditAt(null) }}>{editAll ? '수정 완료' : '✎ 전체 수정'}</button></div>
+            <div className="wpager-side r"><button className={`btn sm ${editAll ? 'primary' : ''}`} onClick={() => { setEditAll(!editAll) }}>{editAll ? '수정 완료' : '✎ 전체 수정'}</button></div>
           </div>
         </div>
 
