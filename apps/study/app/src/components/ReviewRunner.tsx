@@ -5,6 +5,7 @@ import { fmtClock } from '../lib/attempts'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
+import { useGloss } from '../lib/gloss'
 import { aiQuestionFeedback, cachedKo, reviewText } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
@@ -23,7 +24,7 @@ type SetView = (f: (v: View) => View) => void
  * Everything can be highlighted/underlined (drag-select), including the notes. `side`/`onSide` toggle the analysis panel.
  */
 export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: boolean; onSide: () => void }) {
-  const { store, bankById } = useApp()
+  const { store, bankById, words } = useApp()
   useAttemptAnnots(a.id)
   const [view, setView] = useState<View>({ mi: 0, idx: 0, explain: false })
   const [gridOpen, setGridOpen] = useState(false)
@@ -95,6 +96,8 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [])
 
+  const passRef = useRef<HTMLDivElement>(null)
+  useGloss(passRef, words, `${view.mi}:${view.idx}`)
   const mod = a.modules[view.mi]
   const qs = mod.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
   const q = qs[view.idx]
@@ -138,7 +141,7 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
       </div>
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
-          <div className="rv-pass-text"><Passage parts={q.passage} native={math} annot={ak('p')} /></div>
+          <div className="rv-pass-text" ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div>
           <div className="note-resize" onMouseDown={dragNote} title="위아래로 끌어서 메모칸 크기 조절"><i /></div>
           <div className="note-boxes" style={{ height: noteH }}>
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
@@ -168,9 +171,8 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
           {view.explain && (
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
-              <KoRationale q={q} />
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-              <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
+              <KoRationale q={q}><Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable></KoRationale>
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
             </div>
           )}
@@ -239,9 +241,8 @@ export default function ReviewRunner({ a, side, onSide }: { a: Attempt; side: bo
                 )}
                 <div className="rationale">
                   <div className="ca">Correct Answer: {answerLabel(q)}</div>
-                  {cachedKo(q.id) && <div className="ko-box"><div className="ko-head"><b>🇰🇷 한글 번역</b></div><div className="ko-text">{cachedKo(q.id)}</div></div>}
                   {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-                  <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
+                  {cachedKo(q.id) ? <div className="ko-box"><div className="ko-text">{cachedKo(q.id)}</div></div> : <Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>}
                 </div>
                 {note.ai && <div className="ai-fb"><div className="ai-head"><b>🤖 AI 피드백</b></div><div className="ai-text">{note.ai}</div></div>}
               </div>

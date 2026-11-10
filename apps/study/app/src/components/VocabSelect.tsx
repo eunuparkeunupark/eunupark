@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
-import { annotateSelection, clearSelectionAnnots, removeAnnot, type AnnotColor, type AnnotMode } from '../lib/annot'
+import { annotateSelection, clearSelectionAnnots, removeAnnot, type AnnotColor } from '../lib/annot'
 import type { MyWord } from '../lib/types'
 import { aiAvailable, aiTranslate } from '../lib/ai'
 import { lookupBuiltin, lookupDefinition, normalizeSelection, sameWord, sentenceAround } from '../lib/vocab'
@@ -12,7 +12,6 @@ const COLORS: AnnotColor[] = ['red', 'blue', 'yellow', 'green']
 export default function VocabSelect() {
   const { words, saveWords, bankById } = useApp()
   const [pick, setPick] = useState<Pick | null>(null)
-  const [mode, setMode] = useState<AnnotMode>(() => (localStorage.getItem('ws-annot-mode') as AnnotMode) || 'hl')
   const [toast, setToast] = useState('')
   const barRef = useRef<HTMLDivElement>(null)
   const addRef = useRef<(p: { word: string; ctx: string; qid?: string }) => void>(() => {})
@@ -90,8 +89,7 @@ export default function VocabSelect() {
   }
   addRef.current = p => { add(p, false) }
 
-  const setM = (m: AnnotMode) => { setMode(m); try { localStorage.setItem('ws-annot-mode', m) } catch { /* ignore */ } }
-  const paint = (c: AnnotColor) => { if (annotateSelection(mode, c)) setPick(null) }
+  const paint = (c: AnnotColor) => { if (annotateSelection('ul', c)) setPick(null) }
   const erase = () => { if (clearSelectionAnnots()) setPick(null) }
 
   return (
@@ -105,10 +103,7 @@ export default function VocabSelect() {
           )}
           {pick.canAnnot && (
             <>
-              <span className="sel-seg">
-                <button className={mode === 'hl' ? 'on' : ''} onClick={() => setM('hl')} title="형광펜">형광펜</button>
-                <button className={mode === 'ul' ? 'on' : ''} onClick={() => setM('ul')} title="밑줄">밑줄</button>
-              </span>
+<span className="sel-lbl">밑줄</span>
               {COLORS.map(c => <button key={c} className={`sel-dot ${c}`} onClick={() => paint(c)} title={{ red: '빨강', blue: '파랑', yellow: '노랑', green: '연두' }[c]} />)}
               <button className="sel-erase" onClick={erase} title="선택한 곳의 형광펜/밑줄 지우기">지우기</button>
             </>

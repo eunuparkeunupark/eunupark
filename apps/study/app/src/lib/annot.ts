@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { getStore } from './store'
+import { stripGloss } from './gloss'
 
 /**
  * Highlights/underlines: the annotated HTML of each text block, keyed by `${scope}:${attemptId}:${qid}:${area}`
@@ -55,7 +56,7 @@ const HOST = '[data-annot-key], [data-note-host]'
 const elOf = (n: Node) => (n.nodeType === 1 ? n : n.parentElement) as HTMLElement | null
 /** Saved text blocks persist through the annot store; note editors (data-note-host) save themselves on `input`. */
 function commit(host: HTMLElement) {
-  if (host.dataset.annotKey) saveAnnot(host.dataset.annotKey, host.innerHTML)
+  if (host.dataset.annotKey) { const c = host.cloneNode(true) as HTMLElement; stripGloss(c); saveAnnot(host.dataset.annotKey, c.innerHTML) }
   else host.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
@@ -99,5 +100,5 @@ export function removeAnnot(el: HTMLElement) {
   const host = el.closest('[data-annot-key]') as HTMLElement | null
   if (!host || el.closest('[data-note-host]')) return
   el.replaceWith(...Array.from(el.childNodes))
-  saveAnnot(host.dataset.annotKey!, host.innerHTML)
+  commit(host)
 }

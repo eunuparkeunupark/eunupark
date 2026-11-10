@@ -7,6 +7,7 @@ import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent
 import Annotatable from '../components/Annotatable'
 import KoRationale from '../components/KoRationale'
 import { useAttemptAnnots } from '../lib/annot'
+import { useGloss } from '../lib/gloss'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
@@ -16,7 +17,7 @@ type View = 'question' | 'review' | 'transition'
 export default function TestRunner() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store, bank, bankById, progress, user, recomputeProgress } = useApp()
+  const { store, bank, bankById, progress, user, recomputeProgress, words } = useApp()
   const [a, setA] = useState<Attempt | null>(null)
   useAttemptAnnots(id)
   const [idx, setIdx] = useState(0)
@@ -34,6 +35,7 @@ export default function TestRunner() {
   const [fs, setFs] = useState(!!document.fullscreenElement)
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
   const [split, setSplit] = useState(50)
+  const passRef = useRef<HTMLElement>(null)
   const [, force] = useState(0)
   const dirty = useRef(false)
   const aRef = useRef<Attempt | null>(null)
@@ -72,6 +74,7 @@ export default function TestRunner() {
   const mod: ModuleState | null = a ? a.modules[a.current] : null
   const qs: Question[] = mod ? mod.qids.map(q => bankById.get(q)).filter((q): q is Question => !!q) : []
   const q = qs[idx]
+  useGloss(passRef, words, `${q?.id}:${view}:${a?.current}`)
   const isMathMod = (mod?.section ?? q?.section) === 'MATH'
   useEffect(() => { setSplit(isMathMod ? 62 : 50) }, [isMathMod])
 
@@ -163,7 +166,6 @@ export default function TestRunner() {
   const reveal = () => q && updateMod(m => ({ ...m, checked: [...new Set([...(m.checked ?? []), q.id])] }))
   const choose = (L: string) => {
     if (!q || revealed) return
-    if (tutor) setTimeout(reveal, 0)
     updateMod(m => {
       const el = (m.eliminated[q.id] || []).filter(x => x !== L)
       return { ...m, answers: { ...m.answers, [q.id]: L }, eliminated: { ...m.eliminated, [q.id]: el } }
@@ -308,7 +310,7 @@ null
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section className={`r-pass vocab-src ${mathMod ? 'math' : ''}`} data-qid={q.id}>
+          <section ref={passRef} className={`r-pass vocab-src ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} />
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
@@ -326,7 +328,7 @@ null
               <div className="spr-box">
                 <label>Student-produced response</label>
                 <input className={`spr-input ${revealed ? (isCorrect(q, mod.answers[q.id]) ? 'ok' : 'bad') : ''}`} readOnly={revealed} inputMode="decimal" autoComplete="off" spellCheck={false} placeholder="답 입력" value={mod.answers[q.id] ?? ''} onChange={e => setSpr(e.target.value)} />
-                {tutor && !revealed && <button className="next-btn spr-check" disabled={!mod.answers[q.id]} onClick={reveal}>확인</button>}
+                {tutor && !revealed && <button className="next-btn spr-check" disabled={!mod.answers[q.id]} onClick={reveal}>제출</button>}
                 {revealed && <div className={`tutor-verdict ${isCorrect(q, mod.answers[q.id]) ? 'ok' : 'bad'}`}>{isCorrect(q, mod.answers[q.id]) ? '정답!' : '오답'} · 정답: {answerLabel(q)}</div>}
                 <div className="spr-preview"><span>Answer preview</span><b>{mod.answers[q.id] || ' '}</b></div>
                 <div className="spr-tips">분수(3/17)와 소수(.1764) 둘 다 돼. 마이너스는 맨 앞에만.</div>
@@ -355,15 +357,17 @@ null
               })}
             </div>
             )}
+            {tutor && !revealed && !isSpr && (
+              <button className="next-btn tutor-submit" disabled={!mod.answers[q.id]} onClick={reveal}>제출</button>
+            )}
             {revealed && (
               <div className="tutor-explain">
                 <button className="link" onClick={() => setShowExp(!showExp)}>{showExp ? '해설 접기' : '💡 해설 보기'}</button>
                 {showExp && (
                   <div className="rationale">
                     <div className="ca">Correct Answer: {answerLabel(q)}</div>
-                    <KoRationale q={q} />
                     {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
-                    <Annotatable k={`t:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable>
+                    <KoRationale q={q}><Annotatable k={`t:${a.id}:${q.id}:r`}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable></KoRationale>
                   </div>
                 )}
               </div>

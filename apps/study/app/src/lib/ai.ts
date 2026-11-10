@@ -52,16 +52,29 @@ export async function aiQuestionFeedback(q: Question, mine: string, secs: number
   return (await callAI<{ text: string }>({ task: 'question', q: qPayload(q, mine, secs), images })).text
 }
 
-const KO = 'ws-ko:'
-export const cachedKo = (id: string): string => { try { return localStorage.getItem(KO + id) ?? '' } catch { return '' } }
-export const saveKo = (id: string, t: string) => { try { localStorage.setItem(KO + id, t) } catch { /* ignore */ } }
+export interface KoPart { t: string; q?: string }
+export interface KoItem { c: string; ok?: boolean; parts: KoPart[] }
+/** Korean explanation: per choice, sentence by sentence, each with the passage words it points to (or plain text as a fallback). */
+export interface KoData { items?: KoItem[]; text?: string }
 
-/** Haiku: the explanation translated into Korean (math explanations are images, so those are sent along). */
-export async function aiRationaleKo(q: Question, store: Store | null): Promise<string> {
-  const text = q.rationale.map(plain).join('\n').trim()
-  const images = text ? [] : (await Promise.all([imageOf(q.rationaleImg, store)])).filter((x): x is { media_type: string; data: string } => !!x)
-  if (!text && !images.length) throw new Error('번역할 해설이 없어')
-  return (await callAI<{ text: string }>({ task: 'rationale_ko', text, images })).text
+const KO = 'ws-ko2:'
+export const cachedKoData = (id: string): KoData | null => { try { const v = localStorage.getItem(KO + id); return v ? JSON.parse(v) : null } catch { return null } }
+export const saveKo = (id: string, d: KoData) => { try { localStorage.setItem(KO + id, JSON.stringify(d)) } catch { /* ignore */ } }
+export const clearKo = (id: string) => { try { localStorage.removeItem(KO + id) } catch { /* ignore */ } }
+/** The cached Korean explanation as plain text ("A: …"), or '' */
+export function cachedKo(id: string): string {
+  const d = cachedKoData(id)
+  if (!d) return ''
+  if (d.items) return d.items.map(it => `${it.c ? it.c + ': ' : ''}${it.parts.map(p => p.t).join(' ')}`).join('\n\n')
+  return d.text ?? ''
+}
+
+/** Sonnet: the explanation in Korean, split per choice/sentence with passage quotes (math explanations are images, sent along). */
+export async function aiRationaleKo(q: Question, store: Store | null): Promise<KoData> {
+  const P = qPayload(q, '')
+  const images = (await Promise.all([imageOf(q.rationaleImg, store)])).filter((x): x is { media_type: string; data: string } => !!x)
+  if (!P.rationale && !images.length) throw new Error('번역할 해설이 없어')
+  return callAI<KoData>({ task: 'rationale_ko', text: P.rationale, images: P.rationale ? [] : images, passage: P.passage, prompt: P.prompt, choices: q.section === 'MATH' ? [] : P.choices, answer: q.answer })
 }
 
 export interface SkillLine { skill: string; n: number; c: number; avgSec: number; slow: number }

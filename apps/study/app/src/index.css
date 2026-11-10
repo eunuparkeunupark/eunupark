@@ -863,3 +863,17 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .ko-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); color: var(--info); margin-bottom: 4px; }
 .ko-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; color: var(--text); font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
 .choice[role=button] { cursor: pointer; user-select: text; }
+
+/* word-book words in passages: highlight + (뜻) */
+mark.gloss { background: #fff1a8; color: inherit; padding: 0 1px; border-radius: 2px; }
+.gloss-m { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; font-size: .78em; color: var(--warn-ink); margin-left: 1px; user-select: none; -webkit-user-select: none; }
+/* Korean explanation, evidence hover */
+::highlight(evidence) { background-color: #ffe066; }
+.ko-item { margin: 0 0 10px; line-height: 1.75; font-size: var(--fs-sm); }
+.ko-c { margin-right: 2px; }
+.ko-c.ok { color: var(--ok-ink); }
+.ko-part.ev { text-decoration: underline dotted var(--info); text-underline-offset: 3px; cursor: help; }
+.ko-part.ev:hover { background: #fff3bf; }
+.ko-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--fs-xs); margin-top: 4px; }
+.tutor-submit { margin-top: 16px; }
+.sel-lbl { font-size: var(--fs-xs); color: #bbb; margin-right: 2px; }

@@ -83,11 +83,32 @@ module.exports = async (req, res) => {
       for (const im of (b.images || []).slice(0, 3)) {
         if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) content.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
       }
-      content.push({ type: 'text', text: b.text ? `다음 SAT 해설을 한국어로 번역해줘:\n\n${cut(b.text, 6000)}` : '위 이미지는 SAT 수학 해설이야. 내용을 한국어로 풀어서 번역/설명해줘. 수식은 그대로 써.' })
-      return res.status(200).json({ text: await claude({
-        model: FAST, max_tokens: 2000, content,
-        system: 'SAT 해설을 자연스러운 한국어로 번역해. 규칙: "Choice A is incorrect" → "선택지 A는 오답이야:" 식으로 문단 구조를 유지. 따옴표 안의 영어 단어/구는 원문 그대로 두고 필요하면 바로 뒤에 한국어 뜻을 괄호로 붙여. 번역문만 출력하고 마크다운 기호(#, **)는 쓰지 마.',
-      }) })
+      const ctx = [
+        b.passage ? `[지문]\n${cut(b.passage, 4000)}` : '',
+        b.prompt ? `[질문]\n${cut(b.prompt, 600)}` : '',
+        b.choices && b.choices.length ? `[선택지]\n${b.choices.map((c, i) => `${'ABCD'[i]}. ${cut(c, 300)}`).join('\n')}` : '',
+        `[정답] ${b.answer || ''}`,
+        b.text ? `[영어 해설]\n${cut(b.text, 6000)}` : '[영어 해설] (이미지로 첨부)',
+      ].filter(Boolean).join('\n\n')
+      content.push({ type: 'text', text: ctx })
+      const raw = await claude({
+        model: SMART, max_tokens: 3000, content,
+        system: [
+          'SAT 공식 해설을 자연스러운 한국어로 번역해. 반말 설명체("~야", "~거든", "~지")로.',
+          '반드시 JSON 하나만 출력 (코드블록 금지): {"items":[{"c":"A","ok":true,"parts":[{"t":"한국어 문장","q":"지문 인용"}]}]}',
+          '- items: 해설에 나오는 선택지 순서대로, c는 선택지 글자(주관식이면 ""), ok는 정답 여부.',
+          '- t: "선택지 A는 정답이야" 같은 머리말 없이 바로 이유부터 시작. 한 문장 단위로 parts를 나눠.',
+          '- q: 그 문장이 근거로 삼는 지문 부분을 지문에서 글자 그대로(대소문자, 문장부호 포함) 복사한 연속된 구절. 지문과 상관없는 문장이면 "".',
+          '- 따옴표 속 영어 단어/구는 원문 그대로 두고 바로 뒤 괄호에 한국어 뜻.',
+          '- 수학이면 수식은 그대로 쓰고 q는 "".',
+        ].join('\n'),
+      })
+      const m = raw.match(/\{[\s\S]*\}/)
+      try {
+        const o = JSON.parse(m ? m[0] : raw)
+        if (Array.isArray(o.items)) return res.status(200).json({ items: o.items })
+      } catch { /* fall through */ }
+      return res.status(200).json({ text: raw })
     }
 
     if (b.task === 'analysis') {
