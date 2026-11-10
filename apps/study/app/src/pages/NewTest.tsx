@@ -160,14 +160,15 @@ export default function NewTest() {
       <div className="nt-grid">
         {/* ---------------- LEFT: filters ---------------- */}
         <div className="nt-col">
-          <div className="card filters col-card">
+          <div className="card status-card">
             <div className="row3">
               {(Object.keys(STATUS_LABEL) as Status[]).map(s => (
                 <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => toggle(status, s, setStatus)}>{STATUS_LABEL[s]}</button>
               ))}
             </div>
             <button className="link reset-link" onClick={() => setResetOpen(true)}>푼 문제 초기화</button>
-            <div className="sep-line" />
+          </div>
+          <div className="card filters col-card">
             <div className="row2">
               <button className={`pill ${section === 'RW' ? 'on' : ''}`} onClick={() => { setSection('RW'); setSkills(new Set()); setOpenDomain(RW_STRUCTURE[0].domain) }}>R&amp;W</button>
               <button className={`pill ${section === 'MATH' ? 'on' : ''}`} onClick={() => { setSection('MATH'); setSkills(new Set()); setOpenDomain(MATH_STRUCTURE[0].domain) }}>MATH</button>
@@ -211,6 +212,7 @@ export default function NewTest() {
         {/* ---------------- CENTER: table ---------------- */}
         <div className="nt-col">
           <div className="card table-card col-card">
+            <div className="tbl-fill">
             <table className="qtable">
               <thead>
                 <tr>
@@ -246,31 +248,49 @@ export default function NewTest() {
                 )}
               </tbody>
             </table>
-            <div className="pager">
-              <div className="view muted">{filtered.length}문제{selected.size > 0 && ` · ${selected.size}개 선택`}</div>
-              <Pagination page={curPage} pages={pages} onPage={setPage} />
             </div>
+          </div>
+          <div className="card pager">
+            <div className="view">
+              <button className="link" disabled={filtered.length === 0} onClick={() => setSelected(new Set([...selected, ...filtered.map(q => q.id)]))}>ALL 선택</button>
+              <span className="bar">|</span>
+              <button className="link" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>전부 선택취소</button>
+              <span className="muted"> · {filtered.length}문제{selected.size > 0 && ` · ${selected.size}개 선택`}</span>
+            </div>
+            <Pagination page={curPage} pages={pages} onPage={setPage} />
           </div>
         </div>
 
         {/* ---------------- RIGHT: test builder ---------------- */}
         <div className="nt-col">
-          <div className="card builder col-card">
-            <div className="row3">
-              <button className={`pill ${kind === 'full' ? 'on' : ''}`} onClick={() => setKind('full')}>Full TEST</button>
-              <button className={`pill ${kind === 'rw' ? 'on' : ''}`} onClick={() => setKind('rw')}>R&amp;W Test</button>
-              <button className={`pill small ${kind === 'rwhalf' ? 'on' : ''}`} onClick={() => setKind('rwhalf')}>R&amp;W Half Test</button>
+          <div className="card builder">
+            <button className={`pill wide ${kind === 'full' ? 'on' : ''}`} onClick={() => setKind('full')}>Full TEST</button>
+            <div className="row2">
+              <button className={`pill ${kind === 'rw' ? 'on' : ''}`} onClick={() => setKind('rw')}>R&amp;W Full</button>
+              <button className={`pill ${kind === 'rwhalf' ? 'on' : ''}`} onClick={() => setKind('rwhalf')}>R&amp;W Half</button>
             </div>
             <div className="row2">
-              <button className={`pill ${kind === 'math' ? 'on' : ''}`} onClick={() => setKind('math')}>Math Test</button>
-              <button className={`pill ${kind === 'mathhalf' ? 'on' : ''}`} onClick={() => setKind('mathhalf')}>Math Half Test</button>
+              <button className={`pill ${kind === 'math' ? 'on' : ''}`} onClick={() => setKind('math')}>Math Full</button>
+              <button className={`pill ${kind === 'mathhalf' ? 'on' : ''}`} onClick={() => setKind('mathhalf')}>Math Half</button>
             </div>
             <button className={`pill wide ${kind === 'custom' ? 'on' : ''}`} onClick={() => { setKind('custom'); if (rows.length === 0 && selected.size === 0) addRow() }}>CUSTOM</button>
 
             {kind !== 'custom' ? (
               <div className="bp">
                 <div className="bp-title">{plan.length}개 모듈 · {planSecs.map(x => `${SEC_NAME[x]} ${moduleSize(x)}문제`).join(' + ')} · 같은 섹션의 Module 2는 adaptive</div>
-                {planSecs.map(sec => (
+                {planSecs.length > 1 ? (
+                  <table className="bp-table">
+                    <tbody>
+                      {planSecs.flatMap(sec => STRUCT[sec].map((d, i) => (
+                        <tr key={sec + d.domain}>
+                          {i === 0 && <td rowSpan={STRUCT[sec].length} className="bp-dom">{SEC_NAME[sec]}</td>}
+                          <td>{d.domain}</td>
+                          <td className="num">{d.skills.reduce((n, sk) => n + (MODULE_BP[sec][sk] ?? 0), 0)}</td>
+                        </tr>
+                      )))}
+                    </tbody>
+                  </table>
+                ) : planSecs.map(sec => (
                   <table key={sec} className="bp-table" style={{ marginBottom: 8 }}>
                     <tbody>
                       {STRUCT[sec].flatMap(d => d.skills.filter(sk => MODULE_BP[sec][sk]).map((sk, i, arr) => (
@@ -323,8 +343,8 @@ export default function NewTest() {
                 <div className="hint">왼쪽의 안푼거/푼거/틀린거·난이도 필터가 적용돼. 표에서 문제를 체크하면 그 문제들로만 시험을 만들어.</div>
               </div>
             )}
-            <div className="sep-line" />
-            <div className="timing">
+          </div>
+          <div className="card timing col-card">
             <div className="row2">
               <button className={`pill ${timeOpt === 'std' ? 'on' : ''}`} onClick={() => setTimeOpt('std')}>{stdLabel} min</button>
               <button className={`pill ${timeOpt === 'ext' ? 'on' : ''}`} onClick={() => setTimeOpt('ext')}>{extLabel} min (2x)</button>
@@ -337,13 +357,12 @@ export default function NewTest() {
             </div>
             <div className="row2">
               <button className={`pill ${pausable ? 'on' : ''}`} onClick={() => setPausable(true)}>Stop able</button>
-              <button className={`pill ${!pausable ? 'on' : ''}`} onClick={() => setPausable(false)}>Non Stop</button>
+              <button className={`pill ${!pausable ? 'on' : ''}`} onClick={() => setPausable(false)}>Stop Disable</button>
             </div>
             <div className="summary">
               {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{timeOpt === 'unl' ? '시간 제한 없음' : `${minutesText}분`}
             </div>
             {msg && <div className="error">{msg}</div>}
-            </div>
             <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>Start</button>
           </div>
         </div>

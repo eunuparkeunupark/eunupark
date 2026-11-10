@@ -27,7 +27,14 @@ export default function WordsNew() {
   const [wst, setWst] = useState<Map<string, boolean>>(new Map())
 
   useEffect(() => { loadWordData().then(setData).catch(() => setErr('단어 데이터를 불러오지 못했어.')) }, [])
-  useEffect(() => { store?.listVocab().then(l => setWst(wordStatus(l))) }, [store])
+  const loadStatus = () => { if (store) Promise.all([store.listVocab(), store.getResetAt()]).then(([l, r]) => setWst(wordStatus(l, r.WORDS ?? 0))) }
+  useEffect(loadStatus, [store]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function resetWords() {
+    if (!store || !confirm(`푼 단어 기록을 초기화할까? 모든 단어가 '안푼거'로 돌아가. (단어 Records는 그대로 남아)`)) return
+    const cur = await store.getResetAt()
+    await store.saveResetAt({ ...cur, WORDS: Date.now() })
+    loadStatus()
+  }
   const stOk = (x: WordItem) => {
     if (status.size === 0) return true
     const r = wst.get(x.w.toLowerCase())
@@ -113,6 +120,7 @@ export default function WordsNew() {
               <button key={k} className={`pill ${status.has(k) ? 'on' : ''}`} onClick={() => toggle(status, k, setStatus)}>{label}</button>
             ))}
           </div>
+          <button className="link reset-link" onClick={resetWords}>푼 단어 초기화 · {wst.size}개</button>
           {deck === 'rw' && (
             <div className="tier-btns">
               {TIERS.map(({ t, label }) => (

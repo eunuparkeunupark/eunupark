@@ -11,7 +11,7 @@ export default function TopNav({ section, active }: { section: 'test' | 'words';
         <button className={`pill nav-pill ${active === 'records' ? 'on' : ''}`} onClick={() => nav(`/${section}/records`)}>RECORDS</button>
       </div>
       <Logo size="sm" onClick={() => nav('/')} />
-      <div className="topnav-right">{section === 'test' && <button className="link import-link" onClick={() => nav('/import')}>문제 가져오기</button>}</div>
+      <div className="topnav-right">{section === 'test' && <button className="pill nav-pill upload-pill" onClick={() => nav('/import')}>Upload</button>}</div>
     </div>
   )
 }

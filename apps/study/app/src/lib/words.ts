@@ -44,9 +44,9 @@ export interface VocabSession {
 }
 
 /** Latest result per word across all word records (deleting a record removes its results). */
-export function wordStatus(sessions: VocabSession[]): Map<string, boolean> {
+export function wordStatus(sessions: VocabSession[], resetAt = 0): Map<string, boolean> {
   const m = new Map<string, boolean>()
-  for (const s of [...sessions].sort((a, b) => a.createdAt - b.createdAt))
+  for (const s of [...sessions].filter(x => x.createdAt > resetAt).sort((a, b) => a.createdAt - b.createdAt))
     for (const [w, ok] of Object.entries(s.first)) m.set(w.toLowerCase(), ok)
   return m
 }

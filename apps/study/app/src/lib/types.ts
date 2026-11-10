@@ -79,7 +79,7 @@ export interface MyWord {
 export interface DrillSave { excluded: string[]; session: unknown | null }
 
 /** When solved-question status was last reset, per section (attempts finished before that don't count). */
-export type ResetAt = { RW?: number; MATH?: number }
+export type ResetAt = { RW?: number; MATH?: number; WORDS?: number }
 
 export interface QProgress { n: number; last: boolean; wrong: number; at: number }
 export type Progress = Record<string, QProgress>
