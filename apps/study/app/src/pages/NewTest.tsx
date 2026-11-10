@@ -163,7 +163,7 @@ export default function NewTest() {
           <div className="card status-card">
             <div className="row3">
               {(Object.keys(STATUS_LABEL) as Status[]).map(s => (
-                <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => toggle(status, s, setStatus)}>{STATUS_LABEL[s]}</button>
+                <button key={s} className={`pill ${status.has(s) ? 'on' : ''}`} onClick={() => { setStatus(status.has(s) ? new Set() : new Set([s])); setPage(1) }}>{STATUS_LABEL[s]}</button>
               ))}
             </div>
             <button className="link reset-link" onClick={() => setResetOpen(true)}>푼 문제 초기화</button>
@@ -278,20 +278,10 @@ export default function NewTest() {
             {kind !== 'custom' ? (
               <div className="bp">
                 <div className="bp-title">{plan.length}개 모듈 · {planSecs.map(x => `${SEC_NAME[x]} ${moduleSize(x)}문제`).join(' + ')} · 같은 섹션의 Module 2는 adaptive</div>
-                {planSecs.length > 1 ? (
-                  <table className="bp-table">
-                    <tbody>
-                      {planSecs.flatMap(sec => STRUCT[sec].map((d, i) => (
-                        <tr key={sec + d.domain}>
-                          {i === 0 && <td rowSpan={STRUCT[sec].length} className="bp-dom">{SEC_NAME[sec]}</td>}
-                          <td>{d.domain}</td>
-                          <td className="num">{d.skills.reduce((n, sk) => n + (MODULE_BP[sec][sk] ?? 0), 0)}</td>
-                        </tr>
-                      )))}
-                    </tbody>
-                  </table>
-                ) : planSecs.map(sec => (
+                <div className="bp-scroll">
+                {planSecs.map(sec => (
                   <table key={sec} className="bp-table" style={{ marginBottom: 8 }}>
+                    {planSecs.length > 1 && <caption>{SEC_NAME[sec]}</caption>}
                     <tbody>
                       {STRUCT[sec].flatMap(d => d.skills.filter(sk => MODULE_BP[sec][sk]).map((sk, i, arr) => (
                         <tr key={sk}>
@@ -303,6 +293,7 @@ export default function NewTest() {
                     </tbody>
                   </table>
                 ))}
+                </div>
               </div>
             ) : selected.size > 0 ? (
               <div className="bp">
@@ -311,6 +302,7 @@ export default function NewTest() {
               </div>
             ) : (
               <div className="bp">
+                <div className="bp-scroll">
                 <table className="bp-table custom">
                   <tbody>
                     {rows.map((r, i) => {
@@ -339,6 +331,7 @@ export default function NewTest() {
                     })}
                   </tbody>
                 </table>
+                </div>
                 <button className="link" onClick={addRow}>+ 유형 추가</button>
                 <div className="hint">왼쪽의 안푼거/푼거/틀린거·난이도 필터가 적용돼. 표에서 문제를 체크하면 그 문제들로만 시험을 만들어.</div>
               </div>

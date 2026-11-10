@@ -117,7 +117,7 @@ export default function WordsNew() {
         <div className="card words-right">
           <div className="row3 wstatus">
             {WSTATUS.map(([k, label]) => (
-              <button key={k} className={`pill ${status.has(k) ? 'on' : ''}`} onClick={() => toggle(status, k, setStatus)}>{label}</button>
+              <button key={k} className={`pill ${status.has(k) ? 'on' : ''}`} onClick={() => { setStatus(status.has(k) ? new Set() : new Set([k])); setPage(1) }}>{label}</button>
             ))}
           </div>
           <button className="link reset-link" onClick={resetWords}>푼 단어 초기화 · {wst.size}개</button>

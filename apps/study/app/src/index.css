@@ -525,3 +525,8 @@ td.bad { color: var(--bad); font-weight: 700; }
 .card.timing .pill { padding-top: 8px; padding-bottom: 8px; }
 .card.timing .start { padding: 8px; }
 .nt-col { gap: 12px; }
+/* composition table: fixed height (Full TEST size), scrolls inside */
+.bp-scroll { height: 150px; overflow-y: auto; border: 1px solid #e3e3e3; border-radius: 8px; padding: 0 4px 0 0; }
+.bp-scroll .bp-table caption { caption-side: top; text-align: left; font-size: 11.5px; font-weight: 700; color: #555; padding: 4px 2px 3px; position: sticky; top: 0; background: #fff; }
+.bp-scroll .bp-table { margin-bottom: 0 !important; }
+.bp-scroll .bp-table + .bp-table { margin-top: 6px; }
