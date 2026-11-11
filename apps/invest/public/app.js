@@ -218,7 +218,7 @@
     const lastReg = regIdx.length ? regIdx[regIdx.length - 1] : pts.length - 1;
     const ref = is1d && ch.prevClose != null ? ch.prevClose : pts[0][1];
     const up = pts[lastReg][1] >= ref;
-    const col = up ? '#1e8e3e' : '#d93025';
+    const col = up ? '#2f9e44' : '#e03131';
     const gid = `g_${idOf(sym)}`;
     const base = H - B;
 
@@ -229,9 +229,9 @@
     const dec = step < 1 ? 2 : 0;
     for (const v of ticks) {
       const y = Y(v);
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e8e8e8"/><text x="0" y="${y + 3}">${num(v, dec)}</text>`;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#e4e4df"/><text x="0" y="${y + 3}">${num(v, dec)}</text>`;
     }
-    svg += `<line x1="${L}" x2="${W - R}" y1="${base}" y2="${base}" stroke="#cfcfcf"/>`;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${base}" y2="${base}" stroke="#c8c8c2"/>`;
 
     // x labels
     if (is1d) {
@@ -255,7 +255,7 @@
     // previous close
     if (is1d && ch.prevClose != null) {
       const y = Y(ch.prevClose);
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#80868b" stroke-dasharray="1.5 3"/>`;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="#8a8e96" stroke-dasharray="1.5 3"/>`;
       svg += `<text x="${W - R + 4}" y="${y - 8}" font-size="8">Previous</text><text x="${W - R + 4}" y="${y + 2}" font-size="8">close</text><text x="${W - R + 4}" y="${y + 12}" font-size="8">${num(ch.prevClose, dpOf(state.data[sym] && state.data[sym].d && state.data[sym].d.currency))}</text>`;
     }
 
@@ -267,7 +267,7 @@
         svg += `<path d="${d}L${xs[b].toFixed(1)},${base}L${xs[a].toFixed(1)},${base}Z" fill="url(#${gid})"/>`;
         svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linejoin="round"/>`;
       } else {
-        svg += `<path d="${d}" fill="none" stroke="#bdbdbd" stroke-width="1.4" stroke-linejoin="round"/>`;
+        svg += `<path d="${d}" fill="none" stroke="#c8c8c2" stroke-width="1.4" stroke-linejoin="round"/>`;
       }
     }
     svg += `<circle cx="${xs[lastReg].toFixed(1)}" cy="${ys[lastReg].toFixed(1)}" r="2.6" fill="${col}"/>`;
@@ -282,11 +282,11 @@
         let x;
         if (is1d) x = L + ((ts - t0) / (t1 - t0 || 1)) * (W - L - R);
         else { let k = pts.findIndex((q) => q[0] >= ts); if (k < 0) k = pts.length - 1; x = xs[k]; }
-        const c = e.label === '악' ? '#d93025' : e.label === '상' ? '#1e8e3e' : '#80868b';
+        const c = e.label === '악' ? '#e03131' : e.label === '상' ? '#2f9e44' : '#8a8e96';
         svg += `<g class="evm"><circle cx="${x.toFixed(1)}" cy="${base - 5}" r="3.6" fill="${c}" stroke="#fff" stroke-width="1"/><title>${esc(e.title)}</title></g>`;
       }
     }
-    svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${base}" stroke="#80868b" stroke-width=".8" visibility="hidden"/><circle class="xd" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2" visibility="hidden"/>`;
+    svg += `<line class="xh" x1="0" x2="0" y1="${T}" y2="${base}" stroke="#8a8e96" stroke-width=".8" visibility="hidden"/><circle class="xd" r="3.2" fill="${col}" stroke="#fff" stroke-width="1.2" visibility="hidden"/>`;
     svg += '</svg><div class="tip" hidden></div>';
 
     state.geo[sym] = { xs, ys, pts, W, H, tz, range: ch.range, dp: dpOf(state.data[sym] && state.data[sym].d && state.data[sym].d.currency) };
@@ -325,7 +325,7 @@
     const pager = pages > 1
       ? `<div class="evpager"><button data-evp="-1" ${state.evPage === 0 ? 'disabled' : ''} aria-label="prev">←</button><span>${state.evPage + 1} / ${pages}</span><button data-evp="1" ${state.evPage >= pages - 1 ? 'disabled' : ''} aria-label="next">→</button></div>`
       : '';
-    return `<div class="evctl">${chips}${sort}</div><div class="evlist">${list}</div>${pager}`;
+    return `<div class="evctl"><div class="pillgroup">${chips}</div>${sort}</div><div class="evlist">${list}</div>${pager}`;
   }
 
   function statsHtml(s, dp = 2) {
@@ -368,7 +368,7 @@
     }
     const cdir = chg >= 0 ? 'up' : 'down';
     const head = mode === 'grid' ? '' : `<div class="q-head">
-        <div class="avatar" style="background:hsl(${hue} 55% 45%)">${esc(sym.slice(0, 1))}</div>
+        <div class="avatar">${esc(sym.slice(0, 1))}</div>
         <div><div class="q-name">${esc(d.name)}</div><div class="q-sub">${esc(d.exchange ? `${d.exchange}: ` : '')}${esc(sym)}</div></div>
       </div>`;
     return `<div class="card quote ${cdir}">
