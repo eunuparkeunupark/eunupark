@@ -23,7 +23,7 @@ function apply(root: Element, words: MyWord[]) {
   const nodes: Text[] = []
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   let n: Node | null
-  while ((n = tw.nextNode())) nodes.push(n as Text)
+  while ((n = tw.nextNode())) { if (!(n as Text).parentElement?.closest('.letter')) nodes.push(n as Text) }
   for (const t of nodes) {
     const s = t.data
     re.lastIndex = 0

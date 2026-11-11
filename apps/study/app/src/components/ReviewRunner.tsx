@@ -121,6 +121,8 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
 
   const passRef = useRef<HTMLDivElement>(null)
   useGloss(passRef, words, `${view.mi}:${view.idx}`)
+  const choicesRef = useRef<HTMLDivElement>(null)
+  useGloss(choicesRef, words, `${view.mi}:${view.idx}`)
   const mod = a.modules[view.mi]
   const qs = mod.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
   const q = qs[view.idx]
@@ -192,7 +194,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
               const cls = L === q.answer ? 'sc-right' : L === ans ? 'sc-wrong' : ''
               return <div key={L} className={`choice ${cls}`}><span className="letter">{L}</span><ChoiceBody q={q} i={i} /></div>
             })
-            return math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>
+            return <div ref={choicesRef}>{math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>}</div>
           })()}
           <div className="rv-commentary-bar">
             <button className={`btn sm ${open ? 'primary' : ''}`} onClick={() => setExplainMap(m => ({ ...m, [q.id]: !open }))}>Commentary</button>

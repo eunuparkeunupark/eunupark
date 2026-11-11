@@ -609,8 +609,9 @@ body.dragging { cursor: col-resize; user-select: none; }
 .qbar { display: flex; align-items: center; gap: 10px; background: #f0f0f0; }
 .qnum { background: #111; color: #fff; font-weight: 700; width: 30px; height: 32px; display: grid; place-items: center; font-size: 16px; }
 .mark { background: none; border: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.bm { width: 11px; height: 15px; border: 1.6px solid #222; border-bottom: 0; position: relative; display: inline-block; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
-.mark.on .bm { background: var(--bad); border-color: var(--bad); }
+/* bookmark icon: an outlined SVG (the old clip-path version cut off its edges) */
+.bm { flex: none; display: inline-block; fill: none; stroke: #222; stroke-width: 1.6; stroke-linejoin: round; overflow: visible; }
+.mark.on .bm { fill: var(--bad); stroke: var(--bad); }
 .mark.on { font-weight: 600; }
 .abc { margin-left: auto; margin-right: 6px; border: 1.5px solid #333; background: #fff; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 3px 4px; text-decoration: line-through; }
 .abc.on { background: var(--bb-blue); color: #fff; border-color: var(--bb-blue); }

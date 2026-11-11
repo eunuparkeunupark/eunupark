@@ -92,6 +92,8 @@ export default function TestRunner() {
   const qs: Question[] = mod ? mod.qids.map(q => bankById.get(q)).filter((q): q is Question => !!q) : []
   const q = qs[idx]
   useGloss(passRef, words, `${q?.id}:${view}:${a?.current}`)
+  const choicesRef = useRef<HTMLDivElement>(null)
+  useGloss(choicesRef, words, `${q?.id}:${view}:${a?.current}`)
   const isMathMod = (mod?.section ?? q?.section) === 'MATH'
   useEffect(() => { setSplit(isMathMod ? 72 : 58) }, [isMathMod])
 
@@ -368,7 +370,7 @@ export default function TestRunner() {
             <div className="qbar">
               <span className="qnum">{idx + 1}</span>
               <button className={`mark ${marked.has(q.id) ? 'on' : ''}`} onClick={toggleMark}>
-                <span className="bm" />Mark for Review
+                <svg className="bm" viewBox="0 0 12 16" width="11" height="15" aria-hidden="true"><path d="M1.4 1.4h9.2v12.8L6 10.9l-4.6 3.3z" /></svg>Mark for Review
               </button>
               {!isSpr && <button className={`abc ${elim ? 'on' : ''}`} onClick={() => setElim(!elim)} title="Answer eliminator">ABC</button>}
             </div>
@@ -384,7 +386,7 @@ export default function TestRunner() {
                 <div className="spr-tips">분수(3/17)와 소수(.1764) 둘 다 돼. 마이너스는 맨 앞에만.</div>
               </div>
             ) : (
-            <div className="choices">
+            <div className="choices" ref={choicesRef}>
               {Array.from({ length: mathMod ? (q.choiceImgs?.length ?? 0) : q.choices.length }, (_, i) => {
                 const L = 'ABCD'[i]
                 const sel = mod.answers[q.id] === L
