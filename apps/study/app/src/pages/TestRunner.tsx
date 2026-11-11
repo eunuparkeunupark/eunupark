@@ -254,7 +254,14 @@ export default function TestRunner() {
     <div className="runner" onClick={() => { setDirOpen(false); setMoreOpen(false) }}>
       <header className="r-head">
         <div className="r-left">
-          <div className="r-title">{sectionTitle}</div>
+          <div className="r-title-row">
+            <div className="r-title">{sectionTitle}</div>
+            {view === 'question' && <div className="qz-ctl" title="문제 글자 크기">
+                <button onClick={() => setQz(Math.max(0.7, +(qz - 0.1).toFixed(1)))} disabled={qz <= 0.7}>A−</button>
+                <button className="qz-v" onClick={() => setQz(1)} title="100%로">{`${Math.round(qz * 100)}%`}</button>
+                <button onClick={() => setQz(Math.min(2.5, +(qz + 0.1).toFixed(1)))} disabled={qz >= 2.5}>A+</button>
+              </div>}
+          </div>
           <button className="r-dir" onClick={e => { e.stopPropagation(); setDirOpen(!dirOpen) }}>Directions {dirOpen ? '▴' : '▾'}</button>
           {dirOpen && (
             <div className="dir-pop" onClick={e => e.stopPropagation()}>
@@ -339,11 +346,6 @@ export default function TestRunner() {
           <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <div className="pass-top">
               <div className="rv-pass-text"><div className="pass-zoom" style={{ zoom: qz, '--qz': qz } as React.CSSProperties}><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div></div>
-              <div className="qz-ctl" title="문제 글자 크기">
-                <button onClick={() => setQz(Math.max(0.7, +(qz - 0.1).toFixed(1)))} disabled={qz <= 0.7}>A−</button>
-                <button className="qz-v" onClick={() => setQz(1)} title="100%로">{`${Math.round(qz * 100)}%`}</button>
-                <button onClick={() => setQz(Math.min(2.5, +(qz + 0.1).toFixed(1)))} disabled={qz >= 2.5}>A+</button>
-              </div>
               <DrawLayer active={drawOn} qid={q.id} store={drawStore} />
             </div>
             {tutor && <NotesBoxes qid={q.id} />}
