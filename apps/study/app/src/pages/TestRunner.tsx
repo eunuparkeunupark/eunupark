@@ -189,7 +189,7 @@ export default function TestRunner() {
   const isSpr = q?.type === 'spr'
   const tutor = a.mode === 'tutor'
   const revealed = tutor && !!q && (mod.checked ?? []).includes(q.id)
-  const canvasVisible = revealed ? flipFor === q?.id : paperOpen
+  const canvasVisible = mathMod && (revealed ? flipFor === q?.id : paperOpen)
   const remaining = mod.remainingSec
   const lowTime = remaining != null && remaining <= 300
 
@@ -310,9 +310,7 @@ export default function TestRunner() {
               <button className="tool" onClick={e => { e.stopPropagation(); setRefOpen(true) }}><span className="ico">∑</span>Reference</button>
               <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
-          ) : (
-            <button className={`tool ${canvasVisible ? 'on' : ''}`} title="그림칸 켜기/끄기 (연필·지우개)" onClick={e => { e.stopPropagation(); if (revealed) setFlipFor(flipFor === q?.id ? null : q?.id ?? null); else setPaperOpen(!paperOpen) }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.6-7.6a1.5 1.5 0 012.1 0l.3.3a1.5 1.5 0 010 2.1L5.7 12.7l-3.2.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M9.5 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.4" /></svg></span>Draw</button>
-          )}
+          ) : null}
           <button className={`tool ${fs ? 'on' : ''}`} onClick={e => { e.stopPropagation(); fs ? exitFullscreen() : enterFullscreen() }}><span className="ico">⛶</span>{fs ? '창 모드' : '전체화면'}</button>
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
           <div className="more-wrap">

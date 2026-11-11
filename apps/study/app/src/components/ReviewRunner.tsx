@@ -137,7 +137,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const ans = mod.answers[q.id]
   const ok = isCorrect(q, ans)
   const open = explainMap[q.id] ?? (!!ans && !ok)
-  const paperOn = paperFor === q.id
+  const paperOn = math && paperFor === q.id
   const calcOn = calcOpen && math
   const secs = mod.timeSpent[q.id] || 0
   const count = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
@@ -153,7 +153,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
         <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
           {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
-          <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>
+          {math && <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>}
           <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? 'Copied' : 'Copy'}</button>
           <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? 'Saving…' : 'Save'}</button>
         </div>
