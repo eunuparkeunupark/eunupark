@@ -23,10 +23,9 @@ function paint(cv: HTMLCanvasElement, strokes: Stroke[]) {
 }
 
 /**
- * Draw anywhere on the question screen. The canvas always shows this question's drawing; while `active` it also catches the pen
- * (so the page underneath can't be clicked — switch Draw off to use it). Drawings are kept per question in `store`.
+ * The paper in the bottom of the left column (where WHY/T/R go after you submit). Drawings are kept per question in `store`.
  */
-export default function DrawLayer({ active, qid, store }: { active: boolean; qid: string; store: MutableRefObject<DrawStore> }) {
+export default function DrawLayer({ qid, store }: { qid: string; store: MutableRefObject<DrawStore> }) {
   const wrap = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const cur = useRef<Stroke | null>(null)
@@ -51,7 +50,7 @@ export default function DrawLayer({ active, qid, store }: { active: boolean; qid
 
   const pos = (e: RPointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
   const down = (e: RPointerEvent) => {
-    if (!active || (e.button !== 0 && e.pointerType === 'mouse')) return
+    if (e.button !== 0 && e.pointerType === 'mouse') return
     e.preventDefault(); (e.target as Element).setPointerCapture(e.pointerId)
     cur.current = { erase: tool === 'eraser', w: tool === 'eraser' ? width * 4 + 8 : width, pts: [pos(e)] }
     strokes().push(cur.current); redoStore.delete(strokes()); paint(cv.current!, strokes()); bump(n => n + 1)
@@ -65,7 +64,6 @@ export default function DrawLayer({ active, qid, store }: { active: boolean; qid
   const undoRef = useRef(undo); undoRef.current = undo
   const redoRef = useRef(redo); redoRef.current = redo
   useEffect(() => {
-    if (!active) return
     const key = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return
       const t = e.target as HTMLElement | null
@@ -76,15 +74,15 @@ export default function DrawLayer({ active, qid, store }: { active: boolean; qid
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [active])
+  }, [])
   const canUndo = strokes().length > 0
   const canRedo = (redoStore.get(strokes())?.length ?? 0) > 0
   const dot = tool === 'eraser' ? Math.min(22, width * 4 + 8) : width
 
   return (
-    <div className={`draw-layer ${active ? 'on' : ''}`} ref={wrap}>
+    <div className="draw-layer on" ref={wrap}>
       <canvas ref={cv} className={tool === 'eraser' ? 'erase' : ''} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
-      {active && (
+      {(
         <div className="draw-bar" onPointerDown={e => e.stopPropagation()}>
           <div className="seg">
             <button className={tool === 'pen' ? 'on' : ''} onClick={() => setTool('pen')}>Pencil</button>
