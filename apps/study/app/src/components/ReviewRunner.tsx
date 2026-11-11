@@ -45,16 +45,6 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
     setCopied(true); setTimeout(() => setCopied(false), 1800)
   }
   const capName = useRef('question')
-  // height of the WHY/T/R area (drag the handle above it to make it taller)
-  const [noteH, setNoteH] = useState(() => { try { return Number(localStorage.getItem('ws-note-h')) || 440 } catch { return 440 } })
-  const noteHRef = useRef(noteH); noteHRef.current = noteH
-  const dragNote = (e: React.MouseEvent) => {
-    e.preventDefault()
-    const y0 = e.clientY, h0 = noteHRef.current
-    const mv = (ev: MouseEvent) => setNoteH(Math.max(120, Math.min(800, h0 + (y0 - ev.clientY))))
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-note-h', String(noteHRef.current)) } catch { /* ignore */ } }
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
-  }
   useEffect(() => {
     if (!cap) return
     let off = false
@@ -133,8 +123,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
           <div className="rv-pass-text"><div ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div><PassageKo key={q.id} q={q} /></div>
-          <div className="note-resize" onMouseDown={dragNote} title="위아래로 끌어서 메모칸 크기 조절"><i /></div>
-          <div className="note-boxes" style={{ height: noteH }}>
+          <div className="note-boxes">
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
               <div key={k} className={`note-box ${k}`}>
                 <span className="note-label">{label}</span>

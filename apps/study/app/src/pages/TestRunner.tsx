@@ -31,6 +31,7 @@ export default function TestRunner() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [endOpen, setEndOpen] = useState(false)
   const [calcOpen, setCalcOpen] = useState(false)
+  const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
   const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
@@ -311,8 +312,13 @@ null
         </main>
       ) : (
         <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
+          <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''} ${calcOpen && mathMod ? 'with-calc' : ''}`} data-qid={q.id}>
             <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
+            {mathMod && (
+              <div className="calc-slot" ref={setCalcSlot} style={{ display: calcOpen ? 'flex' : 'none' }}>
+                <div className="calc-head"><b>Calculator</b><button className="mini" onClick={() => setCalcOpen(false)}>닫기</button></div>
+              </div>
+            )}
             {tutor && <NotesBoxes qid={q.id} />}
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
@@ -401,7 +407,7 @@ null
         </div>
       </footer>
 
-      <Calculator open={calcOpen && mathMod} onClose={() => setCalcOpen(false)} />
+      <Calculator open={calcOpen && mathMod} slot={calcSlot} />
       {refOpen && <ReferenceSheet onClose={() => setRefOpen(false)} />}
       {endOpen && (
         <div className="pause-bg" onClick={() => setEndOpen(false)}>

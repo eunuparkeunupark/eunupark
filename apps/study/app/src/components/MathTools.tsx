@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 declare global { interface Window { Desmos?: { GraphingCalculator: (el: HTMLElement, opts?: object) => { resize: () => void; destroy: () => void } } } }
 
@@ -14,45 +15,35 @@ function loadDesmos(): Promise<void> {
   return desmosLoading
 }
 
-/** Floating, draggable Desmos graphing calculator (stays mounted so your work survives closing/opening). */
-export function Calculator({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const host = useRef<HTMLDivElement>(null)
+/**
+ * Desmos graphing calculator shown inside the left pane (a `slot` element from the runner).
+ * The calculator lives in its own element that is moved into the slot, so your work survives
+ * changing questions, closing/opening it and the review screen.
+ */
+export function Calculator({ open, slot, onClose }: { open: boolean; slot: HTMLElement | null; onClose?: () => void }) {
+  const hostEl = useRef<HTMLDivElement | null>(null)
+  if (!hostEl.current) { const d = document.createElement('div'); d.className = 'calc-body'; hostEl.current = d }
   const calc = useRef<ReturnType<NonNullable<Window['Desmos']>['GraphingCalculator']> | null>(null)
   const [failed, setFailed] = useState(false)
-  const [pos, setPos] = useState(() => ({ x: Math.max(16, window.innerWidth - 560), y: 330 }))
-  const [size, setSize] = useState({ w: 520, h: 520 })
-  const drag = useRef<{ dx: number; dy: number } | null>(null)
 
   useEffect(() => {
-    if (!open || calc.current) return
+    const el = hostEl.current!
+    if (!slot || !open) return
+    if (el.parentElement !== slot) slot.appendChild(el)
+    if (calc.current) { calc.current.resize(); return }
     loadDesmos().then(() => {
-      if (host.current && window.Desmos && !calc.current) calc.current = window.Desmos.GraphingCalculator(host.current, { keypad: true, expressions: true, settingsMenu: false, zoomButtons: true })
+      if (window.Desmos && !calc.current) calc.current = window.Desmos.GraphingCalculator(el, { keypad: true, expressions: true, settingsMenu: false, zoomButtons: true })
     }).catch(() => setFailed(true))
-  }, [open])
-  useEffect(() => { calc.current?.resize() }, [size, open])
-  useEffect(() => () => { calc.current?.destroy(); calc.current = null }, [])
+  }, [open, slot])
   useEffect(() => {
-    const mv = (e: MouseEvent) => { if (drag.current) setPos({ x: Math.max(0, e.clientX - drag.current.dx), y: Math.max(0, e.clientY - drag.current.dy) }) }
-    const up = () => { drag.current = null }
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
-    return () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }
-  }, [])
-
-  return (
-    <div className="calc-panel" style={{ display: open ? 'flex' : 'none', left: pos.x, top: pos.y, width: size.w, height: size.h }} onClick={e => e.stopPropagation()}>
-      <div className="calc-head" onMouseDown={e => { drag.current = { dx: e.clientX - pos.x, dy: e.clientY - pos.y } }}>
-        <b>Calculator</b>
-        <span>
-          <button className="mini" onClick={() => setSize(s => ({ w: Math.min(900, s.w + 80), h: Math.min(800, s.h + 60) }))}>＋</button>
-          <button className="mini" onClick={() => setSize(s => ({ w: Math.max(380, s.w - 80), h: Math.max(380, s.h - 60) }))}>－</button>
-          <button className="mini" onClick={onClose}>닫기</button>
-        </span>
-      </div>
-      <div className="calc-body" ref={host}>
-        {failed && <div className="calc-fail">계산기를 불러오지 못했어.<br /><a href="https://www.desmos.com/calculator" target="_blank" rel="noreferrer">새 탭에서 Desmos 열기</a></div>}
-      </div>
-    </div>
-  )
+    if (!slot || !open) return
+    const ro = new ResizeObserver(() => calc.current?.resize())
+    ro.observe(slot)
+    return () => ro.disconnect()
+  }, [open, slot])
+  useEffect(() => () => { calc.current?.destroy(); calc.current = null; hostEl.current?.remove() }, [])
+  void onClose
+  return failed && slot ? createPortal(<div className="calc-fail">계산기를 불러오지 못했어.<br /><a href="https://www.desmos.com/calculator" target="_blank" rel="noreferrer">새 탭에서 Desmos 열기</a></div>, slot) : null
 }
 
 const F = ({ children }: { children: React.ReactNode }) => <div className="ref-item">{children}</div>

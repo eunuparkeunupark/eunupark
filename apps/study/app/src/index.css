@@ -942,3 +942,16 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .qchat-in { display: flex; gap: 8px; align-items: flex-end; }
 .qchat-in textarea { flex: 1; resize: none; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); padding: 8px 12px; font: inherit; font-size: var(--fs-sm); line-height: 1.5; min-height: 38px; max-height: 120px; field-sizing: content; }
 .qchat-in textarea:focus { outline: none; border-color: var(--text-2); }
+
+/* Calculator: lives in the left pane, splitting it like the answer pane */
+.calc-slot { flex: 1; min-height: 240px; flex-direction: column; border-top: 3px solid #8c8c8c; background: #fff; }
+.calc-slot .calc-head { cursor: default; flex: none; }
+.calc-slot .calc-body { flex: 1; min-height: 0; }
+.r-pass.with-calc .rv-pass-text { flex: 0 1 auto; max-height: 32%; }
+
+/* WHY / T / R: fixed size everywhere — WHY 4 lines, T and R 3 lines */
+.rv-left .note-boxes, .rv-pass .note-boxes { flex: none; height: auto; max-height: none; overflow: visible; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 14px 4px; }
+.rv-pass .note-boxes { padding: 18px 28px 14px; }
+.rv-left .note-box, .rv-pass .note-box { flex: none; display: block; padding: 18px 14px 8px; }
+.rv-left .note-edit, .rv-pass .note-edit { flex: none; line-height: 22px; min-height: 0 !important; overflow-y: auto; height: 66px; }
+.rv-left .note-box.why .note-edit, .rv-pass .note-box.why .note-edit { height: 88px; }
