@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WhyMemo</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;700&family=Nanum+Pen+Script&family=Do+Hyeon&family=Playfair+Display:wght@900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;700&family=Nanum+Pen+Script&family=Do+Hyeon&display=swap">
 <style>
 /* WhyStudy 디자인 시스템 적용. 중립색+포인트(노랑), 글자 5단계, 둥글기 4종, 간격 4의 배수, 단일 라이트 테마. */
 :root{
@@ -14,7 +15,7 @@
   --border:#e4e4df; --border-strong:#c8c8c2;
   --text:#16181d; --text-2:#50545c; --text-3:#8a8e96;
   --primary:#16181d; --primary-hover:#2c2f37; --on-primary:#fff;
-  --accent:#ffca18; --accent-soft:#fff5cf;
+  --accent:#679acc; --accent-soft:#e8f0f7;
   --ok:#2f9e44; --ok-soft:#e7f5ea; --ok-ink:#22783a;
   --bad:#e03131; --bad-soft:#fdecec; --bad-ink:#c22525;
   --warn:#e8a400; --warn-soft:#fff4d6; --warn-ink:#8a5a00;
@@ -26,7 +27,6 @@
   --sh-pop:0 12px 40px rgba(16,18,24,.22);
   --serif:'Noto Serif',Georgia,serif;
   --f-ui:Inter,system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
-  --f-logo:'Playfair Display',Georgia,serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -36,15 +36,15 @@ img{max-width:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.logo{display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--f-logo);font-weight:900;font-size:40px;letter-spacing:-.02em;padding:12px 0 24px;position:relative}
-.logo svg{width:28px;height:28px;color:var(--accent);stroke:var(--text);stroke-width:1;stroke-linejoin:round}
+.logo{display:flex;align-items:center;justify-content:center;padding:12px 0 24px;position:relative}
+.logo-img{height:56px;width:auto;display:block}
 .acct,.saved{font-family:var(--f-ui);font-weight:400;font-size:var(--fs-xs);color:var(--text-3);letter-spacing:0;position:absolute;top:50%;transform:translateY(-50%)}
 .acct{left:0;display:flex;gap:8px;align-items:center}
 .saved{right:0}
 .saved.err{color:var(--bad-ink)}
 .btn,.acct button{height:32px;padding:0 12px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--r-pill);box-shadow:var(--sh-1);font-size:var(--fs-xs);font-weight:600;color:var(--text)}
 .acct button:hover{background:var(--surface-2)}
-@media(max-width:760px){.acct span{display:none}.logo{font-size:32px}}
+@media(max-width:760px){.acct span{display:none}.logo-img{height:44px}}
 
 /* home */
 .grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px}
@@ -171,13 +171,13 @@ button{cursor:pointer}
 <body>
 
 <div id="home">
-  <div class="logo"><div class="acct"><span id="acctName">게스트 · 이 브라우저에 저장</span><button type="button" id="acctBtn">Google 로그인</button></div>WhyMemo<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L18.8 8.95l-3.75-3.75L3 17.25zM20.7 7.05a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="saved" id="savedH"></span></div>
+  <div class="logo"><div class="acct"><span id="acctName">게스트 · 이 브라우저에 저장</span><button type="button" id="acctBtn">Google 로그인</button></div><img class="logo-img" src="logo.png" alt="WhyMemo"><span class="saved" id="savedH"></span></div>
   <div class="grid" id="grid"></div>
   <button class="fab" id="fab" type="button" aria-label="새 메모"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button>
 </div>
 
 <div id="edit" hidden>
-  <div class="logo">WhyMemo<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L18.8 8.95l-3.75-3.75L3 17.25zM20.7 7.05a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><span class="saved" id="savedE"></span></div>
+  <div class="logo"><img class="logo-img" src="logo.png" alt="WhyMemo"><span class="saved" id="savedE"></span></div>
   <div class="editor">
     <div class="menuwrap" id="menuwrap">
       <div class="menu" id="menu"></div>
@@ -255,11 +255,11 @@ const TABNAMES={shapes:'Shapes',arrows:'Arrows',callouts:'Callouts',equation:'Eq
 /* ---------- model ---------- */
 function base(type){
  const o={id:uid(),type,x:0,y:0,w:200,h:100,fill:null,stroke:null,sw:1,dash:'solid',shadow:false,font:'Noto Sans KR',fs:16,ls:0,lh:1.5,al:'left',color:'#16181d'};
- if(type==='shape'){o.fill='#fff5cf';o.stroke='#16181d';o.sw=2;o.shadow=true;o.al='center';o.html=''}
+ if(type==='shape'){o.fill='#e8f0f7';o.stroke='#16181d';o.sw=2;o.shadow=true;o.al='center';o.html=''}
  if(type==='text')o.html='';
  if(type==='image'||type==='video')o.shadow=true;
  if(type==='table'){o.fill='#ffffff';o.stroke='#16181d';o.al='center'}
- if(type==='chart'){o.fill='#ffffff';o.shadow=true;o.color='#ffca18'}
+ if(type==='chart'){o.fill='#ffffff';o.shadow=true;o.color='#679acc'}
  if(type==='diagram'){o.fill='#ffffff';o.stroke='#16181d';o.sw=1.5;o.al='center';o.fs=15}
  if(type==='audio'){o.fill='#ffffff';o.stroke='#16181d';o.sw=2;o.shadow=true}
  if(type==='line'){o.stroke='#16181d';o.sw=2}
