@@ -859,8 +859,8 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 .rv-left .note-boxes { max-height: 75%; }
 
 /* Korean translation of explanations */
-.ko-box { background: var(--info-soft); border-radius: var(--r-md); padding: 10px 14px; margin: 8px 0 12px; }
-.ko-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); color: var(--info); margin-bottom: 4px; }
+.ko-box { background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px; margin: 8px 0 12px; }
+.ko-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); color: var(--text-3); margin-bottom: 4px; }
 .ko-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; color: var(--text); font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
 .choice[role=button] { cursor: pointer; user-select: text; }
 
@@ -872,7 +872,7 @@ mark.gloss { background: #fff1a8; color: inherit; padding: 0 1px; border-radius:
 .ko-item { margin: 0 0 10px; line-height: 1.75; font-size: var(--fs-sm); }
 .ko-c { margin-right: 2px; }
 .ko-c.ok { color: var(--ok-ink); }
-.ko-part.ev { text-decoration: underline dotted var(--info); text-underline-offset: 3px; cursor: help; }
+.ko-part.ev { text-decoration: underline dotted var(--text-3); text-underline-offset: 3px; cursor: help; }
 .ko-part.ev:hover { background: #fff3bf; }
 .ko-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--fs-xs); margin-top: 4px; }
 .tutor-submit { margin-top: 16px; }
@@ -929,3 +929,5 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .pko { margin-top: 12px; }
 .pko .ko-box { margin: 8px 0 0; }
 .pko .ko-text { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
+
+.rationale .ko-box { background: transparent; padding: 0; margin: 4px 0 0; }

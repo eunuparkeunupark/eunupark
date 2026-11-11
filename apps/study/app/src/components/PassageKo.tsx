@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { aiPassageKo, cachedPassageKo, clearPassageKo, savePassageKo } from '../lib/ai'
+import { aiPassageKo, cachedPassageKo, savePassageKo } from '../lib/ai'
 import type { Question } from '../lib/types'
 
 /** "Translate" under the passage: the whole passage in Korean (Haiku), cached on this device. Mount with key={q.id}. */
@@ -32,7 +32,6 @@ export default function PassageKo({ q }: { q: Question }) {
             : text ? (
               <>
                 <div className="ko-text">{text}</div>
-                <div className="ko-foot"><span /><button className="link" onClick={() => { clearPassageKo(q.id); setText(''); void run() }}>다시 번역</button></div>
               </>
             ) : err ? <div className="error small">번역 실패: {err} <button className="link" onClick={() => void run()}>다시 시도</button></div> : null}
         </div>

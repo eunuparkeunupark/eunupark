@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '../lib/app'
-import { aiRationaleKo, cachedKoData, clearKo, saveKo, type KoData } from '../lib/ai'
+import { aiRationaleKo, cachedKoData, saveKo, type KoData } from '../lib/ai'
 import { clearEvidence, showEvidence } from '../lib/evidence'
 import type { Question } from '../lib/types'
 
@@ -47,7 +47,7 @@ export default function KoRationale({ q, children }: { q: Question; children?: R
           ))}
         </p>
       )) : <div className="ko-text">{data.text}</div>}
-      <div className="ko-foot"><span className="muted">밑줄 친 문장에 마우스를 올리면 지문의 근거가 노랗게 표시돼</span><span><button className="link" onClick={() => setOrig(true)}>Original</button> · <button className="link" onClick={() => { clearKo(q.id); setData(null); setN(n + 1) }}>다시 번역</button></span></div>
+      <div className="ko-foot"><span className="muted">밑줄 친 문장에 마우스를 올리면 지문의 근거가 노랗게 표시돼</span><button className="link" onClick={() => setOrig(true)}>Original</button></div>
     </div>
   )
 }
