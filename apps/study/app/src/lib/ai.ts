@@ -81,7 +81,13 @@ export function cachedKo(id: string): string {
 }
 
 /** Sonnet: the explanation in Korean, split per choice/sentence with passage quotes (math explanations are images, sent along). */
-export async function aiRationaleKo(q: Question, store: Store | null): Promise<KoData> {
+const koInflight = new Map<string, Promise<KoData>>()
+export function aiRationaleKo(q: Question, store: Store | null): Promise<KoData> {
+  let p = koInflight.get(q.id)
+  if (!p) { p = rationaleKo(q, store).finally(() => { koInflight.delete(q.id) }); koInflight.set(q.id, p) }
+  return p
+}
+async function rationaleKo(q: Question, store: Store | null): Promise<KoData> {
   const P = qPayload(q, '')
   const images = (await Promise.all([imageOf(q.rationaleImg, store)])).filter((x): x is { media_type: string; data: string } => !!x)
   if (!P.rationale && !images.length) throw new Error('번역할 해설이 없어')

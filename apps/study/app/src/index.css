@@ -974,3 +974,10 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .draw-w { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-2); }
 .draw-w input { width: 72px; accent-color: var(--primary); }
 .draw-w i { display: inline-block; border-radius: 50%; background: #d6336c; flex: none; }
+
+/* 오답노트: calculator column on the left of the card body */
+.rv-body.with-calc { grid-template-columns: minmax(300px, 24%) 1.15fr 1fr; }
+.rv-calc { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); padding-right: 12px; margin-right: 12px; }
+.rv-calc .calc-slot { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: var(--r-md); overflow: hidden; }
+.rv-calc .calc-body { flex: 1; min-height: 0; }
+.rv-left .paper-pane { border: 1px solid var(--border-strong); border-radius: var(--r-md); margin: 0 20px 10px 4px; overflow: hidden; }

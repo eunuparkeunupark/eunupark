@@ -6,7 +6,7 @@ import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
 import { useGloss } from '../lib/gloss'
-import { cachedKo, reviewText } from '../lib/ai'
+import { aiAvailable, aiRationaleKo, cachedKo, cachedKoData, reviewText, saveKo } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
@@ -14,9 +14,11 @@ import NoteEditor from './NoteEditor'
 import KoRationale from './KoRationale'
 import PassageKo from './PassageKo'
 import QChat from './QChat'
+import DrawLayer, { type DrawStore } from './Scratchpad'
+import { Calculator } from './MathTools'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
-interface View { mi: number; idx: number; explain: boolean }
+interface View { mi: number; idx: number }
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 type SetView = (f: (v: View) => View) => void
@@ -28,8 +30,39 @@ type SetView = (f: (v: View) => View) => void
 export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void }) {
   const { store, bankById, words } = useApp()
   useAttemptAnnots(a.id)
-  const [view, setView] = useState<View>({ mi: initial?.mi ?? 0, idx: initial?.idx ?? 0, explain: false })
+  const [view, setView] = useState<View>({ mi: initial?.mi ?? 0, idx: initial?.idx ?? 0 })
   const [gridOpen, setGridOpen] = useState(false)
+  const [explainMap, setExplainMap] = useState<Record<string, boolean>>({})
+  const [calcOpen, setCalcOpen] = useState(false)
+  const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
+  const [paperFor, setPaperFor] = useState<string | null>(null)
+  const drawStore = useRef<DrawStore>(new Map())
+  const [paperH, setPaperH] = useState(() => { try { return Number(localStorage.getItem('ws-paper-h')) || 369 } catch { return 369 } })
+  const paperHRef = useRef(paperH); paperHRef.current = paperH
+  const dragPaper = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const y0 = e.clientY, h0 = paperHRef.current
+    const mv = (ev: MouseEvent) => setPaperH(Math.max(140, Math.min(Math.round(window.innerHeight * 0.7), h0 + (y0 - ev.clientY))))
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-paper-h', String(paperHRef.current)) } catch { /* ignore */ } }
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
+  }
+  // wrong answers: translate the explanation ahead of time (3 at a time, cached on this device)
+  useEffect(() => {
+    if (!aiAvailable) return
+    let off = false
+    const todo: Question[] = []
+    for (const m of a.modules) for (const id of m.qids) {
+      const qq = bankById.get(id), ans = m.answers[id]
+      if (qq && ans && !isCorrect(qq, ans) && (qq.rationale.length || qq.rationaleImg) && !cachedKoData(id)) todo.push(qq)
+    }
+    const worker = async () => {
+      for (let qq = todo.shift(); qq && !off; qq = todo.shift()) {
+        try { saveKo(qq.id, await aiRationaleKo(qq, store)) } catch { /* the explanation box retries when opened */ }
+      }
+    }
+    void Promise.all([worker(), worker(), worker()])
+    return () => { off = true }
+  }, [a.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [notes, setNotes] = useState<Notes>({})
   const [loaded, setLoaded] = useState(false)
   const notesRef = useRef<Notes>({}); notesRef.current = notes
@@ -93,7 +126,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const q = qs[view.idx]
   if (!q) return <div className="card sc-card center muted">이 기록의 문제를 문제은행에서 찾을 수 없어.</div>
 
-  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i, explain: false })); onMove?.({ mi: m, idx: i }) }
+  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i })); onMove?.({ mi: m, idx: i }) }
   const hasNext = view.idx < qs.length - 1 || view.mi < a.modules.length - 1
   const hasBack = view.idx > 0 || view.mi > 0
   const next = () => { if (view.idx < qs.length - 1) go(view.mi, view.idx + 1); else if (view.mi < a.modules.length - 1) go(view.mi + 1, 0) }
@@ -103,6 +136,9 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const math = q.section === 'MATH'
   const ans = mod.answers[q.id]
   const ok = isCorrect(q, ans)
+  const open = explainMap[q.id] ?? (!!ans && !ok)
+  const paperOn = paperFor === q.id
+  const calcOn = calcOpen && math
   const secs = mod.timeSpent[q.id] || 0
   const count = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
   const note = notes[q.id] ?? { at: 0 }
@@ -116,21 +152,31 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
       <div className="sc-head">
         <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
+          {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
+          <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>
           <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? 'Copied' : 'Copy'}</button>
           <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
-      <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
+      <div className={`sc-body rv-body ${math ? 'math' : ''} ${calcOn ? 'with-calc' : ''}`}>
+        {calcOn && <aside className="rv-calc"><div className="calc-slot" ref={setCalcSlot} /></aside>}
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
           <div className="rv-pass-text"><div ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div><PassageKo key={q.id} q={q} /></div>
-          <div className="note-boxes">
-            {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
-              <div key={k} className={`note-box ${k}`}>
-                <span className="note-label">{label}</span>
-                <NoteEditor key={`${q.id}:${k}:${loaded}`} value={note[k] ?? ''} html={!!note.h} placeholder="메모 (드래그해서 형광펜)" onChange={h => saveNote(q.id, { [k]: h, h: true })} />
-              </div>
-            ))}
-          </div>
+          {paperOn ? (
+            <>
+              <div className="note-resize" onMouseDown={dragPaper} onDoubleClick={() => setPaperH(369)} title="위아래로 끌어서 그림칸 크기 조절 (더블클릭: 기본 크기)"><i /></div>
+              <div className="paper-pane" style={{ height: paperH }}><DrawLayer qid={q.id} store={drawStore} /></div>
+            </>
+          ) : (
+            <div className="note-boxes">
+              {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
+                <div key={k} className={`note-box ${k}`}>
+                  <span className="note-label">{label}</span>
+                  <NoteEditor key={`${q.id}:${k}:${loaded}`} value={note[k] ?? ''} html={!!note.h} placeholder="메모 (드래그해서 형광펜)" onChange={h => saveNote(q.id, { [k]: h, h: true })} />
+                </div>
+              ))}
+            </div>
+          )}
         </section>
         <section className="sc-q rv-col-right vocab-src" data-qid={q.id}>
           {q.prompt && <Annotatable {...ak('q')}><p className="prompt"><Html html={q.prompt} /></p></Annotatable>}
@@ -149,9 +195,9 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
             return math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>
           })()}
           <div className="rv-commentary-bar">
-            <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>Commentary</button>
+            <button className={`btn sm ${open ? 'primary' : ''}`} onClick={() => setExplainMap(m => ({ ...m, [q.id]: !open }))}>Commentary</button>
           </div>
-          {view.explain && (
+          {open && (
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
@@ -159,9 +205,10 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
             </div>
           )}
-          {view.explain && <QChat key={q.id} q={q} mine={ans ?? ''} secs={secs} />}
+          {open && <QChat key={q.id} q={q} mine={ans ?? ''} secs={secs} />}
         </section>
       </div>
+      <Calculator open={calcOn} slot={calcSlot} />
       {capErr && <div className="error small cap-err">{capErr}</div>}
       <div className="sc-foot">
         <div className="sc-mid">
@@ -236,7 +283,7 @@ function Grid({ a, view, setView, onPick, onMove }: { a: Attempt; view: View; se
     <>
       {a.modules.length > 1 && (
         <div className="rv-mods">{a.modules.map((m, k) => (
-          <button key={k} className={`pill ${k === view.mi ? 'on' : ''}`} onClick={() => { setView(v => ({ ...v, mi: k, idx: 0, explain: false })); onMove?.({ mi: k, idx: 0 }) }}>{m.section === 'MATH' ? 'Math' : 'R&W'} {m.label}</button>
+          <button key={k} className={`pill ${k === view.mi ? 'on' : ''}`} onClick={() => { setView(v => ({ ...v, mi: k, idx: 0 })); onMove?.({ mi: k, idx: 0 }) }}>{m.section === 'MATH' ? 'Math' : 'R&W'} {m.label}</button>
         ))}</div>
       )}
       <div className="navgrid">
@@ -244,7 +291,7 @@ function Grid({ a, view, setView, onPick, onMove }: { a: Attempt; view: View; se
           const a2 = mod.answers[qq.id]
           const st = isCorrect(qq, a2) ? (isSlow(qq, mod.timeSpent[qq.id] || 0) ? 'rv-ok rv-slow' : 'rv-ok') : a2 ? 'rv-bad' : 'rv-none'
           return (
-            <button key={qq.id} className={`navnum ${st} ${i === view.idx ? 'cur' : ''}`} onClick={() => { setView(v => ({ ...v, idx: i, explain: false })); onMove?.({ mi: view.mi, idx: i }); onPick?.() }}>
+            <button key={qq.id} className={`navnum ${st} ${i === view.idx ? 'cur' : ''}`} onClick={() => { setView(v => ({ ...v, idx: i })); onMove?.({ mi: view.mi, idx: i }); onPick?.() }}>
               {mod.marked.includes(qq.id) && <span className="flag" />}
               {i + 1}
             </button>
