@@ -931,3 +931,14 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .pko .ko-text { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
 
 .rationale .ko-box { background: transparent; padding: 0; margin: 4px 0 0; }
+
+.qchat { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.qchat-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.qchat-head .muted { font-size: var(--fs-xs); flex: 1; }
+.qchat-log { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
+.qchat-msg { white-space: pre-wrap; font-family: Inter, 'Apple SD Gothic Neo', sans-serif; font-size: var(--fs-sm); line-height: 1.7; padding: 8px 12px; border-radius: var(--r-md); max-width: 92%; }
+.qchat-msg.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); }
+.qchat-msg.assistant { align-self: flex-start; background: var(--surface-2); color: var(--text); }
+.qchat-in { display: flex; gap: 8px; align-items: flex-end; }
+.qchat-in textarea { flex: 1; resize: none; border: 1px solid var(--border-strong); border-radius: var(--r-md); background: var(--surface); padding: 8px 12px; font: inherit; font-size: var(--fs-sm); line-height: 1.5; min-height: 38px; max-height: 120px; field-sizing: content; }
+.qchat-in textarea:focus { outline: none; border-color: var(--text-2); }

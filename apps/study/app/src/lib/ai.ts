@@ -52,6 +52,17 @@ export async function aiQuestionFeedback(q: Question, mine: string, secs: number
   return (await callAI<{ text: string }>({ task: 'question', q: qPayload(q, mine, secs), images })).text
 }
 
+export interface ChatMsg { role: 'user' | 'assistant'; content: string }
+const CH = 'ws-chat:'
+export const cachedChat = (id: string): ChatMsg[] => { try { const v = localStorage.getItem(CH + id); return v ? JSON.parse(v) : [] } catch { return [] } }
+export const saveChat = (id: string, m: ChatMsg[]) => { try { if (m.length) localStorage.setItem(CH + id, JSON.stringify(m.slice(-40))); else localStorage.removeItem(CH + id) } catch { /* ignore */ } }
+/** Sonnet: follow-up questions about one question (conversation kept on this device). */
+export async function aiChat(q: Question, mine: string, secs: number, store: Store | null, messages: ChatMsg[]): Promise<string> {
+  const parts: (Part | null | undefined)[] = [...q.passage, ...(q.choiceImgs ?? []), q.rationaleImg]
+  const images = (await Promise.all(parts.map(p => imageOf(p, store)))).filter((x): x is { media_type: string; data: string } => !!x).slice(0, 5)
+  return (await callAI<{ text: string }>({ task: 'chat', q: qPayload(q, mine, secs), images, messages })).text
+}
+
 export interface KoPart { t: string; q?: string }
 export interface KoItem { c: string; ok?: boolean; parts: KoPart[] }
 /** Korean explanation: per choice, sentence by sentence, each with the passage words it points to (or plain text as a fallback). */

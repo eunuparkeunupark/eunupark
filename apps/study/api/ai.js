@@ -24,11 +24,11 @@ async function verify(req) {
   return ALLOWED.includes(String(u.email).toLowerCase()) ? u.email : null
 }
 
-async function claude({ model, system, content, max_tokens }) {
+async function claude({ model, system, content, messages, max_tokens }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens, system, messages: [{ role: 'user', content }] }),
+    body: JSON.stringify({ model, max_tokens, system, messages: messages || [{ role: 'user', content }] }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j.error && j.error.message) || `Anthropic API ${r.status}`)
@@ -78,6 +78,23 @@ module.exports = async (req, res) => {
       let text = await ask()
       if (!/[가-힣]/.test(text)) text = await ask()
       if (!/[가-힣]/.test(text)) return res.status(502).json({ error: '번역 결과가 한국어가 아니야. 다시 시도해줘' })
+      return res.status(200).json({ text })
+    }
+
+    if (b.task === 'chat') {
+      const hist = (Array.isArray(b.messages) ? b.messages : []).slice(-14).map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: cut(m.content, 2000) })).filter(m => m.content)
+      while (hist.length && hist[0].role !== 'user') hist.shift()
+      if (!hist.length || hist[hist.length - 1].role !== 'user') return res.status(400).json({ error: '질문이 비어 있어' })
+      const lead = []
+      for (const im of (b.images || []).slice(0, 5)) {
+        if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) lead.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
+      }
+      const first = hist[0]
+      hist[0] = { role: 'user', content: [...lead, { type: 'text', text: `${qBlock(b.q || {})}\n(이미지가 있으면 그게 문제/해설 그림이야.)\n\n위 문제에 대한 내 질문:\n${first.content}` }] }
+      const text = await claude({
+        model: SMART, max_tokens: 1200, messages: hist,
+        system: SYS_STUDENT + ' 이 문제에 대한 학생의 추가 질문에 답해. 질문에 먼저 직접 답하고, 필요한 만큼만 덧붙여. 지문의 근거는 영어 원문을 짧게 인용해.',
+      })
       return res.status(200).json({ text })
     }
 

@@ -13,6 +13,7 @@ import DiffBars from './DiffBars'
 import NoteEditor from './NoteEditor'
 import KoRationale from './KoRationale'
 import PassageKo from './PassageKo'
+import QChat from './QChat'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
 interface View { mi: number; idx: number; explain: boolean }
@@ -169,6 +170,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
             </div>
           )}
+          {view.explain && <QChat key={q.id} q={q} mine={ans ?? ''} secs={secs} />}
         </section>
       </div>
       {capErr && <div className="error small cap-err">{capErr}</div>}
