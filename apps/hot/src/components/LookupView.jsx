@@ -35,7 +35,7 @@ function Facts({ facts }) {
                 href={fact.value}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#2a5db0] underline underline-offset-2"
+                className="text-wh-info underline underline-offset-2"
               >
                 {fact.value.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
               </a>
@@ -94,7 +94,7 @@ function Sources({ sources, label }) {
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-[29px] max-w-full items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-[#3d3b38] transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
+            className="inline-flex h-[29px] max-w-full items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-wh-muted transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
           >
             <span aria-hidden="true">🔗</span>
             <span className="truncate">{source.title}</span>
@@ -120,7 +120,7 @@ function MapFrame({ map, title, tall = false }) {
         href={map.linkUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="self-end text-[12.5px] font-medium text-[#2a5db0] underline underline-offset-2"
+        className="self-end text-[12.5px] font-medium text-wh-info underline underline-offset-2"
       >
         {t('lookupOpenMap')} ↗
       </a>
@@ -152,7 +152,7 @@ function HotReason({ hot, news }) {
                         href={source.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-[29px] items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-[#3d3b38] transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
+                        className="inline-flex h-[29px] items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-wh-muted transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
                       >
                         <span aria-hidden="true">🔗</span>
                         <span>{source.source || 'Source'}</span>
@@ -257,7 +257,7 @@ function LookupView({ query, region }) {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150
-                ${tab.id === currentTab ? 'bg-wh-segment text-wh-text' : 'text-[#5b5955]'}`}
+                ${tab.id === currentTab ? 'bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
             >
               {tab.label}
             </button>

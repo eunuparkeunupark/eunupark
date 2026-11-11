@@ -81,7 +81,7 @@ function ReactionBar({ keyword, region = 'KR' }) {
               aria-label={`${reaction.label} ${count}`}
               onClick={() => handleClick(reaction.id)}
               className={`flex h-9 items-center gap-[7px] rounded-full bg-wh-surface px-[15px] shadow-wh-pill transition-all duration-150 ease-out
-                ${selected ? 'shadow-[0_0_0_2px_#e4232a,0_3px_8px_rgba(0,0,0,0.12)]' : 'hover:shadow-wh-pill-hover'}
+                ${selected ? 'shadow-[0_0_0_2px_#d9523b,0_3px_8px_rgba(0,0,0,0.12)]' : 'hover:shadow-wh-pill-hover'}
                 ${busy ? 'opacity-60' : ''}`}
             >
               <span aria-hidden="true" className="text-base leading-none">

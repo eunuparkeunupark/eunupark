@@ -147,7 +147,7 @@ function TrendDetail({ selectedKeyword, region }) {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex h-7 items-center rounded-full px-3 text-[13px] font-medium transition-colors duration-150
-                ${isActive ? 'bg-wh-segment text-wh-text' : 'text-[#5b5955]'}`}
+                ${isActive ? 'bg-wh-segment text-wh-text' : 'text-wh-muted'}`}
             >
               {tab.label}
             </button>

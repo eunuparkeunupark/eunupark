@@ -26,7 +26,7 @@ function DateSelector({ selectedDate, onChange }) {
           type="button"
           onClick={() => onChange(today)}
           className="h-7 shrink-0 rounded-full bg-wh-segment px-2.5 text-[12px] font-medium text-wh-text
-            shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)] sm:px-3 sm:text-[15px]"
+            shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)] sm:px-3 sm:text-[15px]"
         >
           {t('dateToday')}
         </button>

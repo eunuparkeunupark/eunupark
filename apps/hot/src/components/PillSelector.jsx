@@ -22,8 +22,8 @@ function PillSelector({ options, selectedCode, onChange, getLabel, ariaLabel }) 
               whitespace-nowrap [font-variant-numeric:tabular-nums] transition-[background] duration-150
               ${
                 isSelected
-                  ? 'bg-wh-segment text-wh-text shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]'
-                  : 'text-[#3f3d3a]'
+                  ? 'bg-wh-segment text-wh-text shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)]'
+                  : 'text-wh-muted'
               }`}
           >
             {getLabel(option)}

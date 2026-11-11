@@ -49,7 +49,7 @@ function TrendRow({ trend, onSelect }) {
                   viewBox="0 0 110 138"
                   className="h-full w-full [animation:wh-flicker_2.8s_ease-in-out_infinite] [filter:drop-shadow(0_4px_8px_rgba(0,0,0,0.20))] [transform-origin:50%_100%]"
                 >
-                  <path d={FLAME_PATH} fill="#e4232a" />
+                  <path d={FLAME_PATH} fill="#d9523b" />
                 </svg>
               </span>
               {/* 4~10위 숫자와 똑같이, 배지 칸 자체를 flex로 정중앙 정렬 —
@@ -60,7 +60,7 @@ function TrendRow({ trend, onSelect }) {
               </span>
             </>
           ) : (
-            <span className="absolute inset-[3px] rounded-full bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.11)] sm:inset-[7px]">
+            <span className="absolute inset-[3px] rounded-full bg-wh-segment shadow-[inset_0_1px_3px_rgba(16,18,24,0.11)] sm:inset-[7px]">
               <span className="flex h-full w-full items-center justify-center font-sans text-[14px] font-semibold text-wh-text-strong [font-variant-numeric:tabular-nums] sm:text-[28px]">
                 {rank}
               </span>

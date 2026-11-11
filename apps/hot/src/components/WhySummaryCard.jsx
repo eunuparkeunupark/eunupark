@@ -46,7 +46,7 @@ function WhySummaryCard({ analysis, newsItems = [], bare = false }) {
                         href={source.url || undefined}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`inline-flex h-[29px] items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-[#3d3b38] transition-colors
+                        className={`inline-flex h-[29px] items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-wh-muted transition-colors
                           ${source.url ? 'hover:bg-wh-chip-hover hover:text-wh-text' : 'pointer-events-none'}`}
                       >
                         <span aria-hidden="true">🔗</span>

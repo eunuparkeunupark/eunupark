@@ -20,7 +20,7 @@ function ViewModeSelector({ selectedMode, onChange }) {
         title={t('viewLineup')}
         aria-pressed={isLineup}
         className={`flex h-[30px] items-center rounded-full px-2 text-sm transition-[background] duration-150 sm:h-8 sm:px-2.5
-          ${isLineup ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]' : 'saturate-[0.85]'}`}
+          ${isLineup ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)]' : 'saturate-[0.85]'}`}
       >
         <span className="sm:hidden">1️⃣</span>
         <span className="hidden sm:inline">1️⃣2️⃣3️⃣</span>
@@ -31,7 +31,7 @@ function ViewModeSelector({ selectedMode, onChange }) {
         title={t('viewCircle')}
         aria-pressed={isCircle}
         className={`flex h-[30px] items-center rounded-full px-2 text-sm transition-[background] duration-150 sm:h-8 sm:px-2.5
-          ${isCircle ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(28,22,16,0.10)]' : 'saturate-[0.85]'}`}
+          ${isCircle ? 'bg-wh-segment shadow-[inset_0_1px_3px_rgba(16,18,24,0.10)]' : 'saturate-[0.85]'}`}
       >
         <span className="sm:hidden">🔴</span>
         <span className="hidden sm:inline">🔴🟠🟡</span>

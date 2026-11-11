@@ -99,7 +99,7 @@ function AuthButton() {
           {t('signOut')}
         </button>
       </div>
-      {error && <p className="max-w-[16rem] text-right text-xs text-wh-red">{error}</p>}
+      {error && <p className="max-w-[16rem] text-right text-xs text-wh-bad-ink">{error}</p>}
     </div>
   )
 }

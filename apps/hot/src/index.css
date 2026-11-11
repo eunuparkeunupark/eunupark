@@ -2,40 +2,61 @@
 
 @theme {
   --animate-fade-in: fade-in 0.4s ease-out;
-  --font-serif: 'Hedvig Letters Serif', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* WhyHot 디자인 토큰 (design_handoff_whyhot/README.md 기준) */
-  --color-wh-bg: #fbfaf8;
+  /* WhyHot 디자인 토큰 — WhyStudy 디자인 시스템 기준.
+     거의 흑백 + 포인트 하나(로고의 빨강). 상태색(ok/bad/warn/info)은 의미가 있을 때만 쓴다. */
+  --color-wh-bg: #f6f6f3;
   --color-wh-surface: #ffffff;
-  --color-wh-text: #14110e;
-  --color-wh-text-strong: #1b1815;
-  --color-wh-muted: #7c7a76;
-  --color-wh-soft: #77746f;
-  --color-wh-faint: #a9a6a1;
-  --color-wh-faint-2: #b3afaa;
-  --color-wh-faint-3: #a09d98;
-  --color-wh-faint-4: #8c8984;
-  --color-wh-delta: #8c8681;
-  --color-wh-footer: #c6c0b8;
-  --color-wh-segment: #efece7;
-  --color-wh-menu-row: #f1efec;
-  --color-wh-chip: #f4f1ed;
-  --color-wh-chip-alt: #f4f2f0;
-  --color-wh-chip-hover: #eae7e3;
-  --color-wh-tile: #f4f2f0;
-  --color-wh-red: #e4232a;
-  --color-wh-red-pressed: #c2161d;
+  --color-wh-text: #16181d;
+  --color-wh-text-strong: #16181d;
+  --color-wh-muted: #50545c;
+  --color-wh-soft: #50545c;
+  --color-wh-faint: #8a8e96;
+  --color-wh-faint-2: #8a8e96;
+  --color-wh-faint-3: #8a8e96;
+  --color-wh-faint-4: #8a8e96;
+  --color-wh-delta: #8a8e96;
+  --color-wh-footer: #c8c8c2;
+  --color-wh-border: #e4e4df;
+  --color-wh-border-strong: #c8c8c2;
+  --color-wh-segment: #e9e9e5;
+  --color-wh-menu-row: #f2f2ef;
+  --color-wh-chip: #f2f2ef;
+  --color-wh-chip-alt: #f2f2ef;
+  --color-wh-chip-hover: #e9e9e5;
+  --color-wh-tile: #f2f2ef;
+  --color-wh-primary: #16181d;
+  --color-wh-primary-hover: #2c2f37;
 
-  --shadow-wh-pill: 0 1px 1px rgba(28, 22, 16, 0.04), 0 5px 13px rgba(28, 22, 16, 0.09);
-  --shadow-wh-pill-hover: 0 2px 3px rgba(28, 22, 16, 0.05), 0 8px 20px rgba(28, 22, 16, 0.13);
-  --shadow-wh-pill-lg: 0 1px 2px rgba(28, 22, 16, 0.05), 0 7px 19px rgba(28, 22, 16, 0.1);
-  --shadow-wh-pill-lg-hover: 0 2px 4px rgba(28, 22, 16, 0.06), 0 12px 28px rgba(28, 22, 16, 0.15);
-  --shadow-wh-card: 0 1px 2px rgba(28, 22, 16, 0.04), 0 10px 30px rgba(28, 22, 16, 0.09);
-  --shadow-wh-menu: 0 2px 6px rgba(28, 22, 16, 0.06), 0 18px 46px rgba(28, 22, 16, 0.16);
-  --shadow-wh-dialog: 0 22px 60px rgba(28, 22, 16, 0.22);
-  --shadow-wh-bubble: 0 6px 15px rgba(28, 22, 16, 0.16);
-  --shadow-wh-wordmark: 0 4px 13px rgba(28, 22, 16, 0.15);
+  /* 포인트색 = 로고 빨강 */
+  --color-wh-red: #d9523b;
+  --color-wh-red-pressed: #b8412c;
+  --color-wh-red-soft: #fbe9e5;
+
+  /* 상태색: 본색은 채움, soft는 배지 배경, ink는 글자 */
+  --color-wh-ok: #2f9e44;
+  --color-wh-ok-soft: #e7f5ea;
+  --color-wh-ok-ink: #22783a;
+  --color-wh-bad: #e03131;
+  --color-wh-bad-soft: #fdecec;
+  --color-wh-bad-ink: #c22525;
+  --color-wh-warn: #e8a400;
+  --color-wh-warn-soft: #fff4d6;
+  --color-wh-warn-ink: #8a5a00;
+  --color-wh-info: #3049c8;
+  --color-wh-info-soft: #eaeefc;
+
+  --shadow-wh-pill: 0 1px 1px rgba(16, 18, 24, 0.04), 0 5px 13px rgba(16, 18, 24, 0.09);
+  --shadow-wh-pill-hover: 0 2px 3px rgba(16, 18, 24, 0.05), 0 8px 20px rgba(16, 18, 24, 0.13);
+  --shadow-wh-pill-lg: 0 1px 2px rgba(16, 18, 24, 0.05), 0 7px 19px rgba(16, 18, 24, 0.1);
+  --shadow-wh-pill-lg-hover: 0 2px 4px rgba(16, 18, 24, 0.06), 0 12px 28px rgba(16, 18, 24, 0.15);
+  --shadow-wh-card: 0 1px 2px rgba(16, 18, 24, 0.04), 0 10px 30px rgba(16, 18, 24, 0.09);
+  --shadow-wh-menu: 0 2px 6px rgba(16, 18, 24, 0.06), 0 18px 46px rgba(16, 18, 24, 0.16);
+  --shadow-wh-dialog: 0 22px 60px rgba(16, 18, 24, 0.22);
+  --shadow-wh-bubble: 0 6px 15px rgba(16, 18, 24, 0.16);
+  --shadow-wh-wordmark: 0 4px 13px rgba(16, 18, 24, 0.15);
   --shadow-wh-flame: 0 4px 8px rgba(0, 0, 0, 0.2);
 
   @keyframes fade-in {
@@ -182,7 +203,7 @@
   }
 
   ::selection {
-    background: rgba(228, 35, 42, 0.15);
+    background: rgba(217, 82, 59, 0.18);
   }
 
   :focus-visible {
