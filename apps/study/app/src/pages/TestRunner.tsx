@@ -15,6 +15,9 @@ import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 
 type View = 'question' | 'review' | 'transition'
 
+/** Width of the calculator column (% of the screen) */
+const CALC_PCT = 34
+
 export default function TestRunner() {
   const { id } = useParams()
   const nav = useNavigate()
@@ -142,8 +145,9 @@ export default function TestRunner() {
 
   // ---------- divider drag ----------
   const dragging = useRef(false)
+  const calcOnRef = useRef(false)
   useEffect(() => {
-    const mv = (e: MouseEvent) => { if (dragging.current) setSplit(Math.min(75, Math.max(25, (e.clientX / window.innerWidth) * 100))) }
+    const mv = (e: MouseEvent) => { if (dragging.current) { const c = calcOnRef.current ? CALC_PCT : 0; setSplit(Math.min(75, Math.max(25, ((e.clientX / window.innerWidth * 100 - c) / (100 - c)) * 100))) } }
     const up = () => { dragging.current = false; document.body.classList.remove('dragging') }
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
     return () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }
@@ -154,6 +158,8 @@ export default function TestRunner() {
 
   const marked = new Set(mod.marked)
   const mathMod = (mod.section ?? q?.section) === 'MATH'
+  const calcOn = calcOpen && mathMod
+  calcOnRef.current = calcOn
   const secName = mathMod ? 'Math' : 'Reading and Writing'
   const groups = (a.plan ?? []).slice(0, a.current + 1).filter((x, i, arr) => i === 0 || x !== arr[i - 1]).length || 1
   const sectionTitle = a.kind === 'custom' || a.kind === 'retry'
@@ -270,7 +276,7 @@ export default function TestRunner() {
         <div className="r-right">
           {mathMod ? (
             <>
-              <button className={`tool ${calcOpen ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setCalcOpen(!calcOpen) }}><span className="ico">🖩</span>Calculator</button>
+              <button className={`tool ${calcOpen ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setCalcOpen(!calcOpen) }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="1.5" width="11" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" /><rect x="4.5" y="3.5" width="7" height="2.4" rx=".6" fill="currentColor" /><g fill="currentColor"><circle cx="5.5" cy="8.6" r=".9" /><circle cx="8" cy="8.6" r=".9" /><circle cx="10.5" cy="8.6" r=".9" /><circle cx="5.5" cy="11.4" r=".9" /><circle cx="8" cy="11.4" r=".9" /><circle cx="10.5" cy="11.4" r=".9" /></g></svg></span>Calculator</button>
               <button className="tool" onClick={e => { e.stopPropagation(); setRefOpen(true) }}><span className="ico">∑</span>Reference</button>
               <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
@@ -311,14 +317,15 @@ null
           </div>
         </main>
       ) : (
-        <main className="r-body" style={{ gridTemplateColumns: `${split}% 0px 1fr` }}>
-          <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''} ${calcOpen && mathMod ? 'with-calc' : ''}`} data-qid={q.id}>
+        <main className="r-body" style={{ gridTemplateColumns: calcOn ? `${CALC_PCT}% ${((100 - CALC_PCT) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
+          {calcOn && (
+            <aside className="r-calc">
+              <div className="calc-head"><b>Calculator</b><button className="mini" onClick={() => setCalcOpen(false)}>닫기</button></div>
+              <div className="calc-slot" ref={setCalcSlot} />
+            </aside>
+          )}
+          <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
-            {mathMod && (
-              <div className="calc-slot" ref={setCalcSlot} style={{ display: calcOpen ? 'flex' : 'none' }}>
-                <div className="calc-head"><b>Calculator</b><button className="mini" onClick={() => setCalcOpen(false)}>닫기</button></div>
-              </div>
-            )}
             {tutor && <NotesBoxes qid={q.id} />}
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
@@ -407,7 +414,7 @@ null
         </div>
       </footer>
 
-      <Calculator open={calcOpen && mathMod} slot={calcSlot} />
+      <Calculator open={calcOn} slot={calcSlot} />
       {refOpen && <ReferenceSheet onClose={() => setRefOpen(false)} />}
       {endOpen && (
         <div className="pause-bg" onClick={() => setEndOpen(false)}>
