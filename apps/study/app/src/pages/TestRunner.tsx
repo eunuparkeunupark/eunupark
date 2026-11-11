@@ -11,7 +11,7 @@ import { useAttemptAnnots } from '../lib/annot'
 import { useGloss } from '../lib/gloss'
 import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
-import { Scratchpad } from '../components/Scratchpad'
+import DrawLayer, { type DrawStore } from '../components/Scratchpad'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 
 type View = 'question' | 'review' | 'transition'
@@ -31,9 +31,10 @@ export default function TestRunner() {
   const [dirOpen, setDirOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [endOpen, setEndOpen] = useState(false)
-  const [panel, setPanel] = useState<'calc' | 'pad' | null>(null)
+  const [calcOpen, setCalcOpen] = useState(false)
   const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
-  const [padSlot, setPadSlot] = useState<HTMLDivElement | null>(null)
+  const [drawOn, setDrawOn] = useState(false)
+  const drawStore = useRef<DrawStore>(new Map())
   const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
@@ -166,9 +167,8 @@ export default function TestRunner() {
 
   const marked = new Set(mod.marked)
   const mathMod = (mod.section ?? q?.section) === 'MATH'
-  const calcOn = panel === 'calc' && mathMod
-  const sideOn = (panel === 'calc' || panel === 'pad') && mathMod
-  calcOnRef.current = sideOn
+  const calcOn = calcOpen && mathMod
+  calcOnRef.current = calcOn
   const secName = mathMod ? 'Math' : 'Reading and Writing'
   const groups = (a.plan ?? []).slice(0, a.current + 1).filter((x, i, arr) => i === 0 || x !== arr[i - 1]).length || 1
   const sectionTitle = a.kind === 'custom' || a.kind === 'retry'
@@ -285,13 +285,13 @@ export default function TestRunner() {
         <div className="r-right">
           {mathMod ? (
             <>
-              <button className={`tool ${panel === 'calc' ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setPanel(panel === 'calc' ? null : 'calc') }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="1.5" width="11" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" /><rect x="4.5" y="3.5" width="7" height="2.4" rx=".6" fill="currentColor" /><g fill="currentColor"><circle cx="5.5" cy="8.6" r=".9" /><circle cx="8" cy="8.6" r=".9" /><circle cx="10.5" cy="8.6" r=".9" /><circle cx="5.5" cy="11.4" r=".9" /><circle cx="8" cy="11.4" r=".9" /><circle cx="10.5" cy="11.4" r=".9" /></g></svg></span>Calculator</button>
-              <button className={`tool ${panel === 'pad' ? 'on' : ''}`} title="연습용 그림칸 (연필·지우개)" onClick={e => { e.stopPropagation(); setPanel(panel === 'pad' ? null : 'pad') }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.6-7.6a1.5 1.5 0 012.1 0l.3.3a1.5 1.5 0 010 2.1L5.7 12.7l-3.2.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M9.5 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.4" /></svg></span>Draw</button>
+              <button className={`tool ${calcOpen ? 'on' : ''}`} onClick={e => { e.stopPropagation(); setCalcOpen(!calcOpen) }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="1.5" width="11" height="13" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" /><rect x="4.5" y="3.5" width="7" height="2.4" rx=".6" fill="currentColor" /><g fill="currentColor"><circle cx="5.5" cy="8.6" r=".9" /><circle cx="8" cy="8.6" r=".9" /><circle cx="10.5" cy="8.6" r=".9" /><circle cx="5.5" cy="11.4" r=".9" /><circle cx="8" cy="11.4" r=".9" /><circle cx="10.5" cy="11.4" r=".9" /></g></svg></span>Calculator</button>
+              <button className={`tool ${drawOn ? 'on' : ''}`} title="화면 아무데나 그리기 (연필·지우개)" onClick={e => { e.stopPropagation(); setDrawOn(!drawOn) }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.6-7.6a1.5 1.5 0 012.1 0l.3.3a1.5 1.5 0 010 2.1L5.7 12.7l-3.2.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M9.5 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.4" /></svg></span>Draw</button>
               <button className="tool" onClick={e => { e.stopPropagation(); setRefOpen(true) }}><span className="ico">∑</span>Reference</button>
               <button className="tool" title="모르는 단어를 Mathematics 단어장에 추가" onClick={e => { e.stopPropagation(); const w = prompt('Mathematics 단어장에 추가할 단어'); if (w && q) window.dispatchEvent(new CustomEvent('ws-add-word', { detail: { word: w, qid: q.id } })) }}><span className="ico">＋</span>단어</button>
             </>
           ) : (
-null
+            <button className={`tool ${drawOn ? 'on' : ''}`} title="화면 아무데나 그리기 (연필·지우개)" onClick={e => { e.stopPropagation(); setDrawOn(!drawOn) }}><span className="ico"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 13.5l.8-3.2 7.6-7.6a1.5 1.5 0 012.1 0l.3.3a1.5 1.5 0 010 2.1L5.7 12.7l-3.2.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M9.5 4.2l2.3 2.3" stroke="currentColor" strokeWidth="1.4" /></svg></span>Draw</button>
           )}
           <button className={`tool ${fs ? 'on' : ''}`} onClick={e => { e.stopPropagation(); fs ? exitFullscreen() : enterFullscreen() }}><span className="ico">⛶</span>{fs ? '창 모드' : '전체화면'}</button>
           <button className="tool" onClick={() => { setMoreOpen(false); setEndOpen(true) }}><span className="ico">⏹</span>끝내기</button>
@@ -327,13 +327,13 @@ null
           </div>
         </main>
       ) : (
-        <main className="r-body" style={{ gridTemplateColumns: sideOn ? `${calcPct}% 0px ${((100 - calcPct) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
-          {sideOn && (
+        <main className="r-body" style={{ gridTemplateColumns: calcOn ? `${calcPct}% 0px ${((100 - calcPct) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
+          {calcOn && (
             <aside className="r-calc">
-              {panel === 'calc' ? <div key="calc" className="calc-slot" ref={setCalcSlot} /> : <div key="pad" className="calc-slot" ref={setPadSlot} />}
+              <div className="calc-slot" ref={setCalcSlot} />
             </aside>
           )}
-          {sideOn && <div className="r-divider"><button onMouseDown={() => { dragging.current = 'calc'; document.body.classList.add('dragging') }} onDoubleClick={() => setCalcPct(23)}>⇔</button></div>}
+          {calcOn && <div className="r-divider"><button onMouseDown={() => { dragging.current = 'calc'; document.body.classList.add('dragging') }} onDoubleClick={() => setCalcPct(23)}>⇔</button></div>}
           <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
             {tutor && <NotesBoxes qid={q.id} />}
@@ -398,6 +398,7 @@ null
               </div>
             )}
           </section>
+          <DrawLayer active={drawOn} qid={q.id} store={drawStore} />
         </main>
       )}
 
@@ -424,8 +425,7 @@ null
         </div>
       </footer>
 
-      <Calculator open={calcOn} slot={calcOn ? calcSlot : null} />
-      <Scratchpad slot={sideOn && panel === 'pad' ? padSlot : null} />
+      <Calculator open={calcOn} slot={calcSlot} />
       {refOpen && <ReferenceSheet onClose={() => setRefOpen(false)} />}
       {endOpen && (
         <div className="pause-bg" onClick={() => setEndOpen(false)}>
