@@ -326,7 +326,6 @@ null
         <main className="r-body" style={{ gridTemplateColumns: calcOn ? `${calcPct}% 0px ${((100 - calcPct) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
           {calcOn && (
             <aside className="r-calc">
-              <div className="calc-head"><b>Calculator</b><button className="mini" onClick={() => setCalcOpen(false)}>닫기</button></div>
               <div className="calc-slot" ref={setCalcSlot} />
             </aside>
           )}
