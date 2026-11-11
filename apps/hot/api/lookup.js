@@ -5,7 +5,7 @@
 
 import { lookup } from '../server/lookup.js'
 
-// 웹 검색 답변(OpenAI 웹 검색 ~8초) + 핫 판정 + 위키/지도/뉴스/영상 수집이 겹치므로 여유를 둔다.
+// 웹 검색 답변(Claude 웹 검색 ~8초) + 핫 판정 + 위키/지도/뉴스/영상 수집이 겹치므로 여유를 둔다.
 export const maxDuration = 30
 
 export default async function handler(req, res) {
@@ -27,7 +27,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const payload = await lookup({ q, region, locale, apiKey: process.env.OPENAI_API_KEY })
+    const payload = await lookup({ q, region, locale, apiKey: process.env.ANTHROPIC_API_KEY })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json(payload)
   } catch (error) {

@@ -5,7 +5,7 @@
 
 import { getOrGenerateWhyAnalysis } from '../server/whyAnalysis.js'
 
-// 뉴스+영상 수집(외부 스크래핑) + OpenAI 호출을 순서대로/병렬로 묶다 보니
+// 뉴스+영상 수집(외부 스크래핑) + Claude 호출을 순서대로/병렬로 묶다 보니
 // 기본 실행시간 한도(보통 10초)를 넘기기 쉽다. 개별 fetch에는 각자 타임아웃을
 // 걸어뒀지만, 안전 마진으로 함수 자체 한도도 넉넉히 늘려둔다.
 export const maxDuration = 30
@@ -33,10 +33,10 @@ export default async function handler(req, res) {
     return
   }
 
-  const apiKey = process.env.OPENAI_API_KEY
+  const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
     res.status(500).json({
-      error: 'OPENAI_API_KEY가 설정되지 않았습니다. .env에 OPENAI_API_KEY를 추가해 주세요.',
+      error: 'ANTHROPIC_API_KEY가 설정되지 않았습니다. .env에 ANTHROPIC_API_KEY를 추가해 주세요.',
     })
     return
   }

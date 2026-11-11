@@ -3,13 +3,13 @@
  * 첫 사용자가 어떤 키워드를 클릭하면 그 결과를 서버에 저장해두고,
  * 이후 같은 키워드를 보는 모든 사용자(다른 브라우저 포함)에게 그대로 재사용한다.
  * (트렌드는 항상 최대 10개뿐이라, 실제로 클릭된 것만 캐시하면 충분하고
- * OpenAI 호출도 "본 사람이 있었던 키워드"만큼만 나간다.)
+ * AI 호출도 "본 사람이 있었던 키워드"만큼만 나간다.)
  */
 
 import { buildSystemPrompt, buildUserMessage, normalizeAnalysis } from '../src/data/subtopics.js'
 import { buildVideoSearchQueries } from '../src/data/media.js'
 import { fetchNewsForQuery, fetchVideosForQueries } from './mediaFetch.js'
-import { callOpenAiJson } from './openaiChat.js'
+import { callClaudeJson, CLAUDE_SMART_MODEL } from './claudeChat.js'
 
 const CACHE_TTL_MS = 10 * 60 * 1000
 // 뉴스/영상 탭이 6개로 끝나 휑해 보이던 걸 리스트와 같은 10개로 맞춘다.
@@ -62,7 +62,7 @@ async function generate({ keyword, region, locale, relatedQueries, mode, trendin
   }).catch(() => ({ videos: [] }))
 
   const newsContext = newsForAi.length > 0 ? newsForAi.map((item) => item.title).join(' / ') : ''
-  const aiPromise = callOpenAiJson(
+  const aiPromise = callClaudeJson(
     [
       { role: 'system', content: buildSystemPrompt(locale, mode) },
       {
@@ -71,21 +71,10 @@ async function generate({ keyword, region, locale, relatedQueries, mode, trendin
       },
     ],
     apiKey,
+    { model: CLAUDE_SMART_MODEL, effort: 'medium' },
   )
 
-  const [videoResult, aiData] = await Promise.all([videosPromise, aiPromise])
-
-  const content = aiData?.choices?.[0]?.message?.content
-  if (!content) {
-    throw new Error('AI 응답 내용이 비어 있습니다.')
-  }
-
-  let parsed
-  try {
-    parsed = JSON.parse(content)
-  } catch {
-    throw new Error('AI 응답을 JSON으로 해석하지 못했습니다.')
-  }
+  const [videoResult, parsed] = await Promise.all([videosPromise, aiPromise])
 
   const analysis = normalizeAnalysis(parsed, keyword, newsForAi, relatedQueries, region)
 
@@ -118,7 +107,7 @@ async function generate({ keyword, region, locale, relatedQueries, mode, trendin
 /**
  * @param {{ keyword: string, region?: string, locale?: string, relatedQueries?: string[], mode?: 'trend'|'search', trending?: boolean }} params
  *   trending: 검색 판정(mode 'search')에서 키워드가 지금 Google 급상승 목록에 있는지.
- * @param {string} apiKey OPENAI_API_KEY
+ * @param {string} apiKey ANTHROPIC_API_KEY
  */
 export async function getOrGenerateWhyAnalysis(
   { keyword, region = 'KR', locale = 'ko', relatedQueries = [], mode: rawMode, trending = false },
@@ -126,7 +115,7 @@ export async function getOrGenerateWhyAnalysis(
 ) {
   const trimmed = String(keyword || '').trim()
   if (!trimmed) throw new Error('keyword가 필요합니다.')
-  if (!apiKey) throw new Error('OPENAI_API_KEY가 설정되지 않았습니다.')
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY가 설정되지 않았습니다.')
   const mode = rawMode === 'search' ? 'search' : 'trend'
 
   sweepExpired()

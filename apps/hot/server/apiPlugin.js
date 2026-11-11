@@ -1,6 +1,6 @@
 /**
  * Vite 개발/프리뷰 서버용 API 미들웨어.
- * OpenAI + Trending Now를 서버에서만 수행한다.
+ * Claude + Trending Now를 서버에서만 수행한다.
  */
 
 import { loadEnv } from 'vite'
@@ -10,8 +10,8 @@ import { curateIssueTrends } from './issueCurate.js'
 import { fetchThemeTrends } from './themeTrends.js'
 import { lookup } from './lookup.js'
 import { getOrGenerateWhyAnalysis } from './whyAnalysis.js'
+import { handleAiChat } from './aiChat.js'
 
-const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions'
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -230,7 +230,7 @@ function createWhyMiddleware(apiKey) {
       }
       if (!apiKey) {
         sendJson(res, 500, {
-          error: 'OPENAI_API_KEY가 설정되지 않았습니다. .env에 OPENAI_API_KEY를 추가해 주세요.',
+          error: 'ANTHROPIC_API_KEY가 설정되지 않았습니다. .env에 ANTHROPIC_API_KEY를 추가해 주세요.',
         })
         return
       }
@@ -248,61 +248,27 @@ function createWhyMiddleware(apiKey) {
   }
 }
 
-function createOpenAiMiddleware(apiKey) {
+function createAiChatMiddleware(apiKey) {
   return async (req, res, next) => {
     const url = req.url || ''
-    if (!url.startsWith('/api/openai/chat')) {
+    if (!url.startsWith('/api/ai/chat')) {
       next()
       return
     }
-
     if (req.method === 'OPTIONS') {
       res.statusCode = 204
       res.end()
       return
     }
-
     if (req.method !== 'POST') {
       sendJson(res, 405, { error: 'Method not allowed' })
       return
     }
-
-    if (!apiKey) {
-      sendJson(res, 500, {
-        error: 'OPENAI_API_KEY가 설정되지 않았습니다. .env에 OPENAI_API_KEY를 추가해 주세요.',
-      })
-      return
-    }
-
     try {
-      const body = await readJsonBody(req)
-      const { model = 'gpt-4o-mini', messages, temperature, response_format } = body
-
-      if (!Array.isArray(messages) || messages.length === 0) {
-        sendJson(res, 400, { error: 'messages 배열이 필요합니다.' })
-        return
-      }
-
-      const upstream = await fetch(OPENAI_CHAT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature,
-          response_format,
-        }),
-      })
-
-      const data = await upstream.json()
-      sendJson(res, upstream.status, data)
+      const { status, body } = await handleAiChat(await readJsonBody(req), apiKey)
+      sendJson(res, status, body)
     } catch (error) {
-      sendJson(res, 500, {
-        error: error.message || 'OpenAI 프록시 요청에 실패했습니다.',
-      })
+      sendJson(res, 400, { error: error.message || '잘못된 요청입니다.' })
     }
   }
 }
@@ -312,23 +278,23 @@ export function whyhotApiPlugin() {
     name: 'whyhot-api-plugin',
     configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
-      const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
+      const apiKey = env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createThemeTrendsMiddleware(apiKey))
       server.middlewares.use(createLookupMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
-      server.middlewares.use(createOpenAiMiddleware(apiKey))
+      server.middlewares.use(createAiChatMiddleware(apiKey))
     },
     configurePreviewServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), '')
-      const apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY
+      const apiKey = env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY
       server.middlewares.use(createTrendsMiddleware())
       server.middlewares.use(createThemeTrendsMiddleware(apiKey))
       server.middlewares.use(createLookupMiddleware(apiKey))
       server.middlewares.use(createMediaMiddleware())
       server.middlewares.use(createWhyMiddleware(apiKey))
-      server.middlewares.use(createOpenAiMiddleware(apiKey))
+      server.middlewares.use(createAiChatMiddleware(apiKey))
     },
   }
 }

@@ -10,7 +10,7 @@ import { fetchTrendingNow, normalizeGeo, normalizeHours } from './trendingNow.js
 import { detectCategory } from '../src/data/ageRank.js'
 import { normalizeKey, takeTopTrendsByIssueWorth } from '../src/data/issueRank.js'
 import { isBannedNewsOutlet } from '../src/data/audienceBanlist.js'
-import { callOpenAiJson } from './openaiChat.js'
+import { callClaudeJson } from './claudeChat.js'
 
 export const THEME_RESULT_LIMIT = 10
 const THEME_CODES = new Set([
@@ -88,15 +88,14 @@ async function classifyChunk(chunk, apiKey) {
   if (!apiKey) return fallback
 
   try {
-    const data = await callOpenAiJson(
+    const parsed = await callClaudeJson(
       [
         { role: 'system', content: GENRE_SYSTEM_PROMPT },
         { role: 'user', content: chunk.map((trend, index) => describeTrend(trend, index + 1)).join('\n') },
       ],
       apiKey,
-      { temperature: 0, timeoutMs: CLASSIFY_TIMEOUT_MS },
+      { timeoutMs: CLASSIFY_TIMEOUT_MS },
     )
-    const parsed = JSON.parse(data?.choices?.[0]?.message?.content || '{}')
     const byNumber = new Map()
     for (const entry of Array.isArray(parsed.items) ? parsed.items : []) {
       const genre = String(entry?.genre || '')

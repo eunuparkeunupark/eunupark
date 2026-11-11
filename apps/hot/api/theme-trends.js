@@ -28,7 +28,7 @@ export default async function handler(req, res) {
   try {
     const hours = req.query?.hours
     const trends = await fetchThemeTrends(theme, geo, {
-      apiKey: process.env.OPENAI_API_KEY,
+      apiKey: process.env.ANTHROPIC_API_KEY,
       hours,
     })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')

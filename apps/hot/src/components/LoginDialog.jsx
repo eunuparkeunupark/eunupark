@@ -19,9 +19,7 @@ function LoginDialog({ open, onClose, onSignIn, busy, error }) {
         className="w-full max-w-[352px] animate-[wh-rise_0.22s_ease_both] rounded-[26px] bg-wh-surface px-[26px] pt-7 pb-[22px] shadow-wh-dialog"
         onClick={(event) => event.stopPropagation()}
       >
-        <p className="m-0 text-center font-serif text-[33px] font-bold tracking-[-0.03em] text-wh-text">
-          WhyHot<span className="text-wh-red">?</span>
-        </p>
+        <img src="/Logo.png" alt="WhyHot" draggable={false} className="mx-auto block h-[44px] w-auto select-none" />
         <p className="mt-2 text-center text-[13px] leading-[1.7] text-wh-muted">
           {t('loginBlurb')}
         </p>
@@ -35,7 +33,7 @@ function LoginDialog({ open, onClose, onSignIn, busy, error }) {
         >
           {busy ? t('signingIn') : t('signInGoogle')}
         </button>
-        {error && <p className="mt-2 text-center text-xs text-wh-red">{error}</p>}
+        {error && <p className="mt-2 text-center text-xs text-wh-bad-ink">{error}</p>}
 
         <div className="mt-5 border-t border-black/[0.09] pt-[18px]">
           <div className="flex items-center justify-between">

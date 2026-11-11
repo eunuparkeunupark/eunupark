@@ -1,10 +1,10 @@
 /**
- * WHYHOT? 워드마크. compact=상세 페이지용 (42px), 기본=홈 (90px).
+ * WhyHot 로고 이미지. compact=상세 페이지용(작게), 기본=홈(크게).
  */
 function Logo({ compact = false, onClick }) {
   return (
     <h1
-      className={`m-0 flex w-full items-baseline justify-center px-2 ${
+      className={`m-0 flex w-full items-center justify-center px-2 ${
         compact ? 'py-3.5' : 'py-2 sm:py-6'
       }`}
     >
@@ -12,11 +12,17 @@ function Logo({ compact = false, onClick }) {
         type="button"
         onClick={onClick}
         disabled={!onClick}
-        className={`font-serif font-bold tracking-[-0.03em] text-wh-text drop-shadow-[0_3px_2px_rgba(20,17,14,0.3)] ${
-          compact ? 'text-[32px] sm:text-[42px]' : 'text-[38px] sm:text-[72px] md:text-[90px]'
-        } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
+        aria-label="WhyHot"
+        className={`block border-0 bg-transparent p-0 ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
       >
-        WhyHot<span className="font-bold text-wh-red">?</span>
+        <img
+          src="/Logo.png"
+          alt="WhyHot"
+          draggable={false}
+          className={`block w-auto select-none ${
+            compact ? 'h-[36px] sm:h-[48px]' : 'h-[52px] sm:h-[78px] md:h-[92px]'
+          }`}
+        />
       </button>
     </h1>
   )
