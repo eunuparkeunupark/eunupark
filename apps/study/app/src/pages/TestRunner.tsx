@@ -34,6 +34,8 @@ export default function TestRunner() {
   const [calcOpen, setCalcOpen] = useState(false)
   const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
   const [drawOn, setDrawOn] = useState(false)
+  const [qz, setQzState] = useState(() => { try { return Number(localStorage.getItem('ws-q-zoom')) || 1 } catch { return 1 } })
+  const setQz = (v: number) => { setQzState(v); try { localStorage.setItem('ws-q-zoom', String(v)) } catch { /* ignore */ } }
   const drawStore = useRef<DrawStore>(new Map())
   const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
@@ -81,7 +83,7 @@ export default function TestRunner() {
   const q = qs[idx]
   useGloss(passRef, words, `${q?.id}:${view}:${a?.current}`)
   const isMathMod = (mod?.section ?? q?.section) === 'MATH'
-  useEffect(() => { setSplit(isMathMod ? 62 : 50) }, [isMathMod])
+  useEffect(() => { setSplit(isMathMod ? 72 : 58) }, [isMathMod])
 
   const updateMod = useCallback((fn: (m: ModuleState) => ModuleState) => {
     setA(prev => {
@@ -152,7 +154,7 @@ export default function TestRunner() {
     const mv = (e: MouseEvent) => {
       const x = (e.clientX / window.innerWidth) * 100
       if (dragging.current === 'calc') setCalcPct(Math.min(40, Math.max(14, x)))
-      else if (dragging.current === 'pass') { const c = calcOnRef.current ? calcPctRef.current : 0; setSplit(Math.min(75, Math.max(25, ((x - c) / (100 - c)) * 100))) }
+      else if (dragging.current === 'pass') { const c = calcOnRef.current ? calcPctRef.current : 0; setSplit(Math.min(82, Math.max(25, ((x - c) / (100 - c)) * 100))) }
     }
     const up = () => {
       if (dragging.current === 'calc') { try { localStorage.setItem('ws-calc-pct', String(calcPctRef.current)) } catch { /* ignore */ } }
@@ -335,10 +337,18 @@ export default function TestRunner() {
           )}
           {calcOn && <div className="r-divider"><button onMouseDown={() => { dragging.current = 'calc'; document.body.classList.add('dragging') }} onDoubleClick={() => setCalcPct(23)}>⇔</button></div>}
           <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
-            <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
+            <div className="pass-top">
+              <div className="rv-pass-text"><div className="pass-zoom" style={{ zoom: qz, '--qz': qz } as React.CSSProperties}><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div></div>
+              <div className="qz-ctl" title="문제 글자 크기">
+                <button onClick={() => setQz(Math.max(0.7, +(qz - 0.1).toFixed(1)))} disabled={qz <= 0.7}>A−</button>
+                <button className="qz-v" onClick={() => setQz(1)} title="100%로">{`${Math.round(qz * 100)}%`}</button>
+                <button onClick={() => setQz(Math.min(2.5, +(qz + 0.1).toFixed(1)))} disabled={qz >= 2.5}>A+</button>
+              </div>
+              <DrawLayer active={drawOn} qid={q.id} store={drawStore} />
+            </div>
             {tutor && <NotesBoxes qid={q.id} />}
           </section>
-          <div className="r-divider"><button onMouseDown={() => { dragging.current = 'pass'; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
+          <div className="r-divider"><button onMouseDown={() => { dragging.current = 'pass'; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(isMathMod ? 72 : 58)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>
             <div className="qbar">
               <span className="qnum">{idx + 1}</span>
@@ -398,7 +408,6 @@ export default function TestRunner() {
               </div>
             )}
           </section>
-          <DrawLayer active={drawOn} qid={q.id} store={drawStore} />
         </main>
       )}
 
