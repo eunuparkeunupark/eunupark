@@ -69,6 +69,15 @@ module.exports = async (req, res) => {
       return res.status(200).json({ m: cut(o.m, 120), s: cut(o.s, 120), pos: cut(o.pos, 8) })
     }
 
+    if (b.task === 'passage_ko') {
+      const text = await claude({
+        model: FAST, max_tokens: 2500,
+        system: 'SAT 지문을 자연스러운 한국어로 번역해. 반말 설명체가 아니라 지문 어투(~다, ~했다)로 충실하게 번역하고, 문단 구분은 그대로 유지해. 빈칸(_____)은 그대로 두고, 설명·머리말·마크다운 없이 번역문만 출력해.',
+        content: cut(b.passage, 5000),
+      })
+      return res.status(200).json({ text })
+    }
+
     if (b.task === 'question') {
       const content = []
       for (const im of (b.images || []).slice(0, 5)) {

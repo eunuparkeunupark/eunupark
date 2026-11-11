@@ -12,6 +12,7 @@ import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
 import NoteEditor from './NoteEditor'
 import KoRationale from './KoRationale'
+import PassageKo from './PassageKo'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
 
 interface View { mi: number; idx: number; explain: boolean }
@@ -139,7 +140,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
       </div>
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
-          <div className="rv-pass-text" ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div>
+          <div className="rv-pass-text"><div ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div><PassageKo key={q.id} q={q} /></div>
           <div className="note-resize" onMouseDown={dragNote} title="위아래로 끌어서 메모칸 크기 조절"><i /></div>
           <div className="note-boxes" style={{ height: noteH }}>
             {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (

@@ -925,3 +925,7 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 
 .rv-commentary-bar { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
 .rv-commentary-bar + .rationale, .rv-commentary-bar + .ai-fb { margin-top: 12px; }
+
+.pko { margin-top: 12px; }
+.pko .ko-box { margin: 8px 0 0; }
+.pko .ko-text { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
