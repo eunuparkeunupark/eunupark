@@ -74,20 +74,57 @@ function mergeNeighbours(start: HTMLElement) {
   el.normalize()
 }
 
+/** Text that must never be underlined (choice letters, word-book glosses). */
+const SKIP = '.letter, .gloss-m'
+
+/** Make `t` the only content of the mark `m` that holds it (splitting the mark around it), so its colour can change alone. */
+function isolate(t: Text, m: HTMLElement) {
+  const before = document.createRange(); before.setStart(m, 0); before.setEndBefore(t)
+  if (!before.collapsed) { const f = before.extractContents(); if (f.textContent) { const c = m.cloneNode(false); c.appendChild(f); m.before(c) } }
+  const after = document.createRange(); after.setStartAfter(t); after.setEnd(m, m.childNodes.length)
+  if (!after.collapsed) { const f = after.extractContents(); if (f.textContent) { const c = m.cloneNode(false); c.appendChild(f); m.after(c) } }
+}
+
+/**
+ * Wrap the current selection in a highlight/underline — text node by text node, so the markup around it
+ * (choice letters, <em>, …) is never cloned. Text already marked in another colour switches to the new one.
+ */
 export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return false
   const range = sel.getRangeAt(0)
-  const node = range.commonAncestorContainer
-  const host = elOf(node)?.closest(HOST) as HTMLElement | null
+  const host = elOf(range.commonAncestorContainer)?.closest(HOST) as HTMLElement | null
   if (!host) return false
   try {
-    const el = document.createElement(mode === 'hl' ? 'mark' : 'span')
-    el.className = `${mode}-${color}`
-    el.dataset.annot = '1'
-    el.appendChild(range.extractContents())
-    range.insertNode(el)
-    if (mode === 'ul') mergeNeighbours(el)
+    const tag = mode === 'hl' ? 'mark' : 'span'
+    const cls = `${mode}-${color}`
+    let sc = range.startContainer, ec = range.endContainer
+    const so = range.startOffset, eo = range.endOffset
+    if (ec.nodeType === 3 && eo < (ec as Text).length) (ec as Text).splitText(eo)
+    if (sc.nodeType === 3 && so > 0) { const tail = (sc as Text).splitText(so); if (ec === sc) ec = tail; sc = tail }
+    const r = document.createRange()
+    if (sc.nodeType === 3) r.setStartBefore(sc); else r.setStart(sc, so)
+    if (ec.nodeType === 3) r.setEndAfter(ec); else r.setEnd(ec, eo)
+    const root = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentNode!
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const texts: Text[] = []
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const t = n as Text
+      if (t.data && r.intersectsNode(t) && host.contains(t) && !t.parentElement?.closest(SKIP)) texts.push(t)
+    }
+    if (!texts.length) return false
+    for (const t of texts) {
+      const old = t.parentElement?.closest(`${tag}[data-annot]`) as HTMLElement | null
+      let el: HTMLElement
+      if (old && host.contains(old)) {
+        if (old.className === cls) { mergeNeighbours(old); continue }
+        isolate(t, old); old.className = cls; el = old
+      } else {
+        el = document.createElement(tag); el.className = cls; el.dataset.annot = '1'
+        t.before(el); el.appendChild(t)
+      }
+      mergeNeighbours(el)
+    }
     sel.removeAllRanges()
     commit(host)
     return true

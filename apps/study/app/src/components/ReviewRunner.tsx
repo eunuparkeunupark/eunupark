@@ -6,7 +6,7 @@ import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
 import { useGloss } from '../lib/gloss'
-import { aiQuestionFeedback, cachedKo, reviewText } from '../lib/ai'
+import { cachedKo, reviewText } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
@@ -31,8 +31,6 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const [gridOpen, setGridOpen] = useState(false)
   const [notes, setNotes] = useState<Notes>({})
   const [loaded, setLoaded] = useState(false)
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiErr, setAiErr] = useState('')
   const notesRef = useRef<Notes>({}); notesRef.current = notes
   const saveTimer = useRef<number | undefined>(undefined)
   // image capture (hidden sheet → PNG)
@@ -104,7 +102,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const q = qs[view.idx]
   if (!q) return <div className="card sc-card center muted">이 기록의 문제를 문제은행에서 찾을 수 없어.</div>
 
-  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i, explain: false })); setAiErr(''); onMove?.({ mi: m, idx: i }) }
+  const go = (m: number, i: number) => { setView(v => ({ ...v, mi: m, idx: i, explain: false })); onMove?.({ mi: m, idx: i }) }
   const hasNext = view.idx < qs.length - 1 || view.mi < a.modules.length - 1
   const hasBack = view.idx > 0 || view.mi > 0
   const next = () => { if (view.idx < qs.length - 1) go(view.mi, view.idx + 1); else if (view.mi < a.modules.length - 1) go(view.mi + 1, 0) }
@@ -119,13 +117,6 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const note = notes[q.id] ?? { at: 0 }
   const hasNote = (id: string) => !!(notes[id]?.why || notes[id]?.t || notes[id]?.r)
   const ak = (area: string) => ({ k: `r:${a.id}:${q.id}:${area}`, fb: `t:${a.id}:${q.id}:${area}` })
-
-  const askAI = async () => {
-    setAiBusy(true); setAiErr('')
-    try { saveNote(q.id, { ai: await aiQuestionFeedback(q, ans ?? '', secs, store) }, true) }
-    catch (e) { setAiErr((e as Error).message) }
-    finally { setAiBusy(false) }
-  }
 
   return (
     <div className="card sc-card rv-card pg-card">
@@ -169,7 +160,6 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
           })()}
           <div className="rv-commentary-bar">
             <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>Commentary</button>
-            {!ok && !note.ai && <button className="btn sm" disabled={aiBusy} onClick={askAI}>{aiBusy ? 'AI가 분석 중… (10~20초)' : 'AI 피드백 받기'}</button>}
           </div>
           {view.explain && (
             <div className="rationale">
@@ -177,17 +167,6 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
               {q.rationaleImg && q.rationaleImg.type === 'img' && <Figure part={q.rationaleImg} native zoom={1.15} />}
               <KoRationale q={q}><Annotatable {...ak('r')}>{q.rationale.map((r, i) => <p key={i} dangerouslySetInnerHTML={{ __html: r }} />)}</Annotatable></KoRationale>
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
-            </div>
-          )}
-          {(note.ai || aiErr) && (
-            <div className="ai-fb">
-              {note.ai && (
-                <>
-                  <div className="ai-head"><b>AI 피드백</b><button className="link" disabled={aiBusy} onClick={askAI}>{aiBusy ? '분석 중…' : '다시 분석'}</button></div>
-                  <div className="ai-text">{note.ai}</div>
-                </>
-              )}
-              {aiErr && <div className="error small">{aiErr}</div>}
             </div>
           )}
         </section>
