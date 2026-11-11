@@ -60,6 +60,20 @@ function commit(host: HTMLElement) {
   else host.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/** Join this mark with a same-colour neighbour when only whitespace lies between them, so the line never breaks at the space. */
+function mergeNeighbours(start: HTMLElement) {
+  let el = start
+  const same = (n: Node | null): n is HTMLElement => !!n && n.nodeType === 1 && (n as HTMLElement).tagName === el.tagName && (n as HTMLElement).className === el.className && !!(n as HTMLElement).dataset.annot
+  const blank = (n: Node | null): n is Text => !!n && n.nodeType === 3 && !(n as Text).data.trim()
+  let prev: Node | null = el.previousSibling; const gapP: Node[] = []
+  while (blank(prev)) { gapP.unshift(prev); prev = prev.previousSibling }
+  if (same(prev)) { prev.append(...gapP, ...Array.from(el.childNodes)); el.remove(); el = prev }
+  let next: Node | null = el.nextSibling; const gapN: Node[] = []
+  while (blank(next)) { gapN.push(next); next = next.nextSibling }
+  if (same(next)) { el.append(...gapN, ...Array.from(next.childNodes)); next.remove() }
+  el.normalize()
+}
+
 export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || !sel.rangeCount) return false
@@ -73,6 +87,7 @@ export function annotateSelection(mode: AnnotMode, color: AnnotColor): boolean {
     el.dataset.annot = '1'
     el.appendChild(range.extractContents())
     range.insertNode(el)
+    if (mode === 'ul') mergeNeighbours(el)
     sel.removeAllRanges()
     commit(host)
     return true
