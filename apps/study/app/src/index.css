@@ -715,7 +715,7 @@ body.dragging { cursor: col-resize; user-select: none; }
 .sel-dot:hover { transform: scale(1.15); }
 mark[data-annot] { color: inherit; padding: 0 1px; border-radius: 2px; cursor: pointer; }
 mark.hl-red { background: #ffc9c9; } mark.hl-blue { background: #c5e1ff; } mark.hl-yellow { background: #ffec99; } mark.hl-green { background: #c3f5cf; }
-span[data-annot] { text-decoration-line: underline; text-decoration-thickness: 2.5px; text-underline-offset: 3px; cursor: pointer; }
+span[data-annot] { text-decoration-line: underline; text-decoration-skip-ink: none; text-decoration-thickness: 2.5px; text-underline-offset: 3px; cursor: pointer; }
 span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-color: #1c7ed6; } span.ul-yellow { text-decoration-color: #f2c230; } span.ul-green { text-decoration-color: #37b24d; }
 .annot { display: contents; }
 .annot.choices { display: flex; }
