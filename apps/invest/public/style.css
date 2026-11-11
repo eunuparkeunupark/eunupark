@@ -5,7 +5,7 @@
   --border:#e4e4df; --border-strong:#c8c8c2;
   --text:#16181d; --text-2:#50545c; --text-3:#8a8e96;
   --primary:#16181d; --primary-hover:#2c2f37; --on-primary:#fff;
-  --accent:#ffca18; --accent-soft:#fff5cf;
+  --accent:#6cc373; --accent-soft:#e7f5ea;
   --ok:#2f9e44; --ok-soft:#e7f5ea; --ok-ink:#22783a;
   --bad:#e03131; --bad-soft:#fdecec; --bad-ink:#c22525;
   --warn:#e8a400; --warn-soft:#fff4d6; --warn-ink:#8a5a00;
@@ -83,8 +83,8 @@ h1, h2, h3 { letter-spacing: -.02em; }
 
 /* ================= 헤더 ================= */
 .top { position: relative; text-align: center; min-height: 56px; padding-top: 4px; }
-.logo { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 28px; letter-spacing: -.02em; color: var(--text); text-decoration: none; }
-.logo span { color: var(--accent); margin-left: 4px; }
+.logo { display: inline-block; line-height: 0; text-decoration: none; }
+.logo img { height: 32px; width: auto; display: block; }
 .mkt { font-size: var(--fs-xs); color: var(--text-3); margin-top: 0; }
 .mkt span.on { color: var(--ok-ink); } .mkt span.on::before { content: "● "; }
 .mkt .sep { font-style: normal; margin: 0 8px; color: var(--border-strong); }
@@ -362,7 +362,7 @@ body.fit .idetail { max-height: var(--app-h); overflow-y: auto; }
 @media (max-width: 720px) {
   body { padding: 8px 12px 80px; }
   .top { padding-top: 80px; }
-  .logo { font-size: var(--fs-lg); }
+  .logo img { height: 24px; }
   .tl { top: 8px; transform: none; flex-wrap: wrap; max-width: 62vw; }
   .auth { top: 8px; transform: none; }
   .auth .name { display: none; }
