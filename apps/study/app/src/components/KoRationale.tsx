@@ -15,9 +15,10 @@ export default function KoRationale({ q, children }: { q: Question; children?: R
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [n, setN] = useState(0)
+  const [orig, setOrig] = useState(false)
   useEffect(() => {
     const c = cachedKoData(q.id)
-    setData(c); setErr('')
+    setData(c); setErr(''); setOrig(false)
     if (c) return
     let off = false
     setBusy(true)
@@ -30,6 +31,12 @@ export default function KoRationale({ q, children }: { q: Question; children?: R
 
   if (busy) return <div className="ko-box"><span className="muted">해설 번역 중… (10초 안팎)</span></div>
   if (!data) return <>{err && <div className="error small">한글 해설을 못 만들었어: {err} <button className="link" onClick={() => setN(n + 1)}>다시 시도</button></div>}{children}</>
+  if (orig) return (
+    <>
+      {children}
+      <div className="ko-foot"><span className="muted">Original (English)</span><button className="link" onClick={() => setOrig(false)}>한국어</button></div>
+    </>
+  )
   return (
     <div className="ko-box">
       {data.items ? data.items.map((it, k) => (
@@ -40,7 +47,7 @@ export default function KoRationale({ q, children }: { q: Question; children?: R
           ))}
         </p>
       )) : <div className="ko-text">{data.text}</div>}
-      <div className="ko-foot"><span className="muted">밑줄 친 문장에 마우스를 올리면 지문의 근거가 노랗게 표시돼</span><button className="link" onClick={() => { clearKo(q.id); setData(null); setN(n + 1) }}>다시 번역</button></div>
+      <div className="ko-foot"><span className="muted">밑줄 친 문장에 마우스를 올리면 지문의 근거가 노랗게 표시돼</span><span><button className="link" onClick={() => setOrig(true)}>Original</button> · <button className="link" onClick={() => { clearKo(q.id); setData(null); setN(n + 1) }}>다시 번역</button></span></div>
     </div>
   )
 }

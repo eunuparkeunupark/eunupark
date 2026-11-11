@@ -922,3 +922,6 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rv-pass .note-box { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding-top: 18px; }
 .rv-pass .note-box.why { flex-grow: 1.6; }
 .rv-pass .note-edit { flex: 1; min-height: 0 !important; overflow-y: auto; }
+
+.rv-commentary-bar { display: flex; gap: 8px; align-items: center; margin-top: 16px; }
+.rv-commentary-bar + .rationale, .rv-commentary-bar + .ai-fb { margin-top: 12px; }

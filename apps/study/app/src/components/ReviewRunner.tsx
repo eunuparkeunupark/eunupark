@@ -133,9 +133,8 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
       <div className="sc-head">
         <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
-          <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? '✓ 복사됨' : '📋 복사'}</button>
-          <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? '만드는 중…' : '📷 이미지 저장'}</button>
-          <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>💡 해설</button>
+          <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? 'Copied' : 'Copy'}</button>
+          <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
       <div className={`sc-body rv-body ${math ? 'math' : ''}`}>
@@ -167,6 +166,10 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
             })
             return math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>
           })()}
+          <div className="rv-commentary-bar">
+            <button className={`btn sm ${view.explain ? 'primary' : ''}`} onClick={() => setView(v => ({ ...v, explain: !v.explain }))}>Commentary</button>
+            {!ok && !note.ai && <button className="btn sm" disabled={aiBusy} onClick={askAI}>{aiBusy ? 'AI가 분석 중… (10~20초)' : 'AI 피드백 받기'}</button>}
+          </div>
           {view.explain && (
             <div className="rationale">
               <div className="ca">Correct Answer: {answerLabel(q)}</div>
@@ -175,17 +178,17 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
               {!q.rationale.length && !q.rationaleImg && <span className="muted">해설이 없어.</span>}
             </div>
           )}
-          <div className="ai-fb">
-            {note.ai ? (
-              <>
-                <div className="ai-head"><b>🤖 AI 피드백</b><button className="link" disabled={aiBusy} onClick={askAI}>{aiBusy ? '분석 중…' : '다시 분석'}</button></div>
-                <div className="ai-text">{note.ai}</div>
-              </>
-            ) : (
-              <button className="btn sm" disabled={aiBusy} onClick={askAI}>{aiBusy ? 'AI가 분석 중… (10~20초)' : ok ? '🤖 AI 해설 받기' : '🤖 AI 피드백 받기'}</button>
-            )}
-            {aiErr && <div className="error small">{aiErr}</div>}
-          </div>
+          {(note.ai || aiErr) && (
+            <div className="ai-fb">
+              {note.ai && (
+                <>
+                  <div className="ai-head"><b>AI 피드백</b><button className="link" disabled={aiBusy} onClick={askAI}>{aiBusy ? '분석 중…' : '다시 분석'}</button></div>
+                  <div className="ai-text">{note.ai}</div>
+                </>
+              )}
+              {aiErr && <div className="error small">{aiErr}</div>}
+            </div>
+          )}
         </section>
       </div>
       {capErr && <div className="error small cap-err">{capErr}</div>}
