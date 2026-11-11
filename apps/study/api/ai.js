@@ -70,11 +70,14 @@ module.exports = async (req, res) => {
     }
 
     if (b.task === 'passage_ko') {
-      const text = await claude({
+      const ask = async () => claude({
         model: FAST, max_tokens: 2500,
-        system: 'SAT 지문을 자연스러운 한국어로 번역해. 반말 설명체가 아니라 지문 어투(~다, ~했다)로 충실하게 번역하고, 문단 구분은 그대로 유지해. 빈칸(_____)은 그대로 두고, 설명·머리말·마크다운 없이 번역문만 출력해.',
-        content: cut(b.passage, 5000),
+        system: '너는 영어→한국어 번역가야. 입력된 영어 SAT 지문을 반드시 한국어로 번역해서 출력해. 영어 문장을 그대로 따라 쓰면 안 돼. 지문 어투(~다, ~했다)로 충실하게, 문단 구분은 유지. 빈칸(_____)은 그대로 두고, 고유명사·작품명은 한국어 음역 뒤에 괄호로 영어 원문. 설명·머리말·마크다운 없이 번역문만 출력.',
+        content: `다음 영어 지문을 한국어로 번역해:\n\n${cut(b.passage, 5000)}`,
       })
+      let text = await ask()
+      if (!/[가-힣]/.test(text)) text = await ask()
+      if (!/[가-힣]/.test(text)) return res.status(502).json({ error: '번역 결과가 한국어가 아니야. 다시 시도해줘' })
       return res.status(200).json({ text })
     }
 

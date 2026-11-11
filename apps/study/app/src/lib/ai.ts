@@ -77,15 +77,17 @@ export async function aiRationaleKo(q: Question, store: Store | null): Promise<K
   return callAI<KoData>({ task: 'rationale_ko', text: P.rationale, images: P.rationale ? [] : images, passage: P.passage, prompt: P.prompt, choices: q.section === 'MATH' ? [] : P.choices, answer: q.answer })
 }
 
-const PKO = 'ws-pko:'
-export const cachedPassageKo = (id: string): string => { try { return localStorage.getItem(PKO + id) ?? '' } catch { return '' } }
+const PKO = 'ws-pko2:'
+export const cachedPassageKo = (id: string): string => { try { const v = localStorage.getItem(PKO + id) ?? ''; return /[가-힣]/.test(v) ? v : '' } catch { return '' } }
 export const savePassageKo = (id: string, t: string) => { try { localStorage.setItem(PKO + id, t) } catch { /* ignore */ } }
 export const clearPassageKo = (id: string) => { try { localStorage.removeItem(PKO + id) } catch { /* ignore */ } }
 /** Haiku: the whole passage in Korean. */
 export async function aiPassageKo(q: Question): Promise<string> {
   const passage = qPayload(q, '').passage
   if (!passage.trim()) throw new Error('번역할 지문이 없어')
-  return (await callAI<{ text: string }>({ task: 'passage_ko', passage })).text
+  const t = (await callAI<{ text: string }>({ task: 'passage_ko', passage })).text
+  if (!/[가-힣]/.test(t)) throw new Error('번역 결과가 한국어가 아니야')
+  return t
 }
 
 export interface SkillLine { skill: string; n: number; c: number; avgSec: number; slow: number }
