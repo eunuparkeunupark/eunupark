@@ -15,9 +15,6 @@ import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 
 type View = 'question' | 'review' | 'transition'
 
-/** Width of the calculator column (% of the screen) */
-const CALC_PCT = 34
-
 export default function TestRunner() {
   const { id } = useParams()
   const nav = useNavigate()
@@ -144,11 +141,20 @@ export default function TestRunner() {
   }, [loaded, paused, endOpen, updateMod])
 
   // ---------- divider drag ----------
-  const dragging = useRef(false)
+  const dragging = useRef<'pass' | 'calc' | null>(null)
   const calcOnRef = useRef(false)
+  const [calcPct, setCalcPct] = useState(() => { try { return Number(localStorage.getItem('ws-calc-pct')) || 23 } catch { return 23 } })
+  const calcPctRef = useRef(calcPct); calcPctRef.current = calcPct
   useEffect(() => {
-    const mv = (e: MouseEvent) => { if (dragging.current) { const c = calcOnRef.current ? CALC_PCT : 0; setSplit(Math.min(75, Math.max(25, ((e.clientX / window.innerWidth * 100 - c) / (100 - c)) * 100))) } }
-    const up = () => { dragging.current = false; document.body.classList.remove('dragging') }
+    const mv = (e: MouseEvent) => {
+      const x = (e.clientX / window.innerWidth) * 100
+      if (dragging.current === 'calc') setCalcPct(Math.min(40, Math.max(14, x)))
+      else if (dragging.current === 'pass') { const c = calcOnRef.current ? calcPctRef.current : 0; setSplit(Math.min(75, Math.max(25, ((x - c) / (100 - c)) * 100))) }
+    }
+    const up = () => {
+      if (dragging.current === 'calc') { try { localStorage.setItem('ws-calc-pct', String(calcPctRef.current)) } catch { /* ignore */ } }
+      dragging.current = null; document.body.classList.remove('dragging')
+    }
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
     return () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up) }
   }, [])
@@ -317,18 +323,19 @@ null
           </div>
         </main>
       ) : (
-        <main className="r-body" style={{ gridTemplateColumns: calcOn ? `${CALC_PCT}% ${((100 - CALC_PCT) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
+        <main className="r-body" style={{ gridTemplateColumns: calcOn ? `${calcPct}% 0px ${((100 - calcPct) * split) / 100}% 0px 1fr` : `${split}% 0px 1fr` }}>
           {calcOn && (
             <aside className="r-calc">
               <div className="calc-head"><b>Calculator</b><button className="mini" onClick={() => setCalcOpen(false)}>닫기</button></div>
               <div className="calc-slot" ref={setCalcSlot} />
             </aside>
           )}
+          {calcOn && <div className="r-divider"><button onMouseDown={() => { dragging.current = 'calc'; document.body.classList.add('dragging') }} onDoubleClick={() => setCalcPct(23)}>⇔</button></div>}
           <section ref={passRef} className={`r-pass vocab-src rv-pass ${mathMod ? 'math' : ''}`} data-qid={q.id}>
             <div className="rv-pass-text"><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div>
             {tutor && <NotesBoxes qid={q.id} />}
           </section>
-          <div className="r-divider"><button onMouseDown={() => { dragging.current = true; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
+          <div className="r-divider"><button onMouseDown={() => { dragging.current = 'pass'; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(50)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>
             <div className="qbar">
               <span className="qnum">{idx + 1}</span>
