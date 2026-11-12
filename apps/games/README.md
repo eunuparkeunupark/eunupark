@@ -27,5 +27,24 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 
 Records, analytics and settings are stored in the browser (`localStorage`).
 
+### Boxing (`boxing/`)
+Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four opponents (out-boxer, in-fighter, counter-puncher, boss brawler), 3 rounds, knockdowns and judges' scorecards. Desktop and mobile/tablet.
+
+| Input | Action |
+|---|---|
+| Mouse | Look; aim up/down for head or body |
+| Click | Jab (left/right button = left/right hand) |
+| Hold, release | Charged hook |
+| 1 + click / 2 + click | Uppercut / kick |
+| Q / E, Shift | Slip left/right, duck |
+| Space / Space twice | Guard / dash |
+| C | Clinch (stamina 50% or less) |
+| Ctrl, wheel | Switch first/third person, zoom |
+
+Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
+When the special gauge is full, your next hook becomes the special.
+
+Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
+
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.
