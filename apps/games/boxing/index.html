@@ -195,7 +195,9 @@ body.touch{--u:clamp(3.6px,1.1vh,6.6px)}
 .touch #skL,.touch #skR,.touch #skT,.touch #hint,.touch #camLbl{display:none!important}
 .touch #hud.cine #tui{display:none}
 .touch #hudTop{bottom:auto;top:calc(6px + env(safe-area-inset-top,0px));left:calc(20*var(--u) + env(safe-area-inset-left,0px));right:calc(20*var(--u) + env(safe-area-inset-right,0px))}
-#tLook{position:fixed;inset:0;pointer-events:auto;touch-action:none}
+#tLook{position:fixed;inset:0 0 0 52%;pointer-events:auto;touch-action:none}
+#tMove{position:fixed;left:0;top:0;width:52%;height:100%;pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+#tJoy{pointer-events:none!important;transition:opacity .15s}#tJoy.act{border-color:#fff;background:rgba(255,255,255,.3)}
 #tui .tb{position:absolute;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #tui .rb{border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-family:var(--ui);box-shadow:0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.45);line-height:1.1}
 #tJoy{left:calc(8*var(--u) + env(safe-area-inset-left,0px));bottom:calc(7*var(--u) + env(safe-area-inset-bottom,0px));width:calc(30*var(--u));height:calc(30*var(--u));border-radius:50%;background:rgba(255,255,255,.22);border:calc(var(--u)*.7) solid rgba(255,255,255,.75);box-shadow:0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.35),inset 0 0 calc(var(--u)*3) rgba(255,255,255,.25)}
@@ -256,7 +258,7 @@ body.touch{--u:clamp(3.6px,1.1vh,6.6px)}
   <div id="combo"></div>
   <div id="hint" hidden></div>
   <div id="tui">
-    <div id="tLook"></div>
+    <div id="tLook"></div><div id="tMove"></div>
     <div id="tJoy" class="tb"><i id="tKnob"></i></div>
     <div id="tAct" class="tb"><div id="tJab" class="tb rb">JAB</div><div id="tU" class="tb rb">Upper</div><div id="tK" class="tb rb">Kick</div><div id="tS" class="tb rb">Slip</div><div id="tG" class="tb rb">Guard<br><small>2x = dash</small></div></div>
     <div id="tPause" class="tb rb">II</div><div id="tView" class="tb rb">View</div><div id="tClinch" class="tb rb">Clinch</div>
@@ -356,8 +358,6 @@ let AC=null,noiseBuf=null,crowdGain=null,crowdBase=0;
 function initAudio(){
   if(AC)return; try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  const src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;
-  crowdGain=AC.createGain();crowdGain.gain.value=0;src.connect(lp).connect(crowdGain).connect(AC.destination);src.start();
 }
 const on=()=>AC&&save.settings.sound;
 function noise(dur,type,freq,gain,q=1,sweepTo){
@@ -1072,12 +1072,19 @@ function setTouchMode(on){if(touchMode===on)return;touchMode=on;document.body.cl
 if(matchMedia('(pointer:coarse)').matches||/[?&]touch=1/.test(location.search))setTouchMode(true);
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')setTouchMode(true)},{capture:true});
 const cap=(el,id)=>{try{el.setPointerCapture(id)}catch(e){}};
-{const joy=$('tJoy'),knob=$('tKnob');
- const mv=e=>{const r=joy.getBoundingClientRect(),R=r.width/2;let dx=(e.clientX-r.left-R)/R,dy=(e.clientY-r.top-R)/R;const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}
-   tJoy.x=Math.abs(dx)<0.18?0:dx;tJoy.y=Math.abs(dy)<0.18?0:dy;knob.style.transform=`translate(${dx*R*0.5}px,${dy*R*0.5}px)`};
- const end=e=>{if(e.pointerId!==tJoy.id)return;tJoy.id=null;tJoy.x=tJoy.y=0;knob.style.transform=''};
- joy.addEventListener('pointerdown',e=>{e.preventDefault();tJoy.id=e.pointerId;cap(joy,e.pointerId);mv(e)});
- joy.addEventListener('pointermove',e=>{if(e.pointerId===tJoy.id)mv(e)});joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end)}
+{const zone=$('tMove'),joy=$('tJoy'),knob=$('tKnob');let st=null;
+ // floating stick: it appears where the thumb lands anywhere on the left half and follows the thumb, so every direction (incl. reversing) is reachable
+ const place=()=>{const W=joy.offsetWidth;joy.style.left=(st.ox-W/2)+'px';joy.style.top=(st.oy-W/2)+'px';joy.style.bottom='auto'};
+ const upd=(x,y)=>{let dx=(x-st.ox)/st.R,dy=(y-st.oy)/st.R;const l=Math.hypot(dx,dy);
+   if(l>1){dx/=l;dy/=l;st.ox=x-dx*st.R;st.oy=y-dy*st.R;place()}
+   const m=Math.hypot(dx,dy);if(m<0.14){tJoy.x=tJoy.y=0}else{const k=Math.min(1,(m-0.14)/0.7)/m;tJoy.x=dx*k;tJoy.y=dy*k}
+   knob.style.transform=`translate(${dx*st.R*0.75}px,${dy*st.R*0.75}px)`};
+ const rel=e=>{if(!st||e.pointerId!==st.id)return;st=null;tJoy.x=tJoy.y=0;knob.style.transform='';joy.classList.remove('act');joy.style.left=joy.style.top=joy.style.bottom='';
+   removeEventListener('pointermove',mv);removeEventListener('pointerup',rel);removeEventListener('pointercancel',rel)};
+ const mv=e=>{if(st&&e.pointerId===st.id)upd(e.clientX,e.clientY)};
+ zone.addEventListener('pointerdown',e=>{if(st)return;e.preventDefault();cap(zone,e.pointerId);st={id:e.pointerId,ox:e.clientX,oy:e.clientY,R:Math.max(34,joy.offsetWidth*0.5)};joy.classList.add('act');place();upd(e.clientX,e.clientY);
+   addEventListener('pointermove',mv);addEventListener('pointerup',rel);addEventListener('pointercancel',rel)});
+ zone.addEventListener('contextmenu',e=>e.preventDefault())}
 {const look=$('tLook');let lk=null;
  look.addEventListener('pointerdown',e=>{e.preventDefault();lk={id:e.pointerId,y:e.clientY};cap(look,e.pointerId)});
  look.addEventListener('pointermove',e=>{if(!lk||e.pointerId!==lk.id||paused)return;pitch=clamp(pitch-(e.clientY-lk.y)*0.006*save.settings.sens,-1.38,0.45);lk.y=e.clientY});
