@@ -606,7 +606,7 @@ function clip(name,pl,t){
   const P=Object.assign({},BASE_POSE);const ph=pl.phase;const s=Math.sin(ph),c=Math.cos(ph);const a=pl.amp||0;
   const b=Math.abs(Math.cos(Math.PI*pl.drib));
   const leg=(phi)=>{const sn=Math.sin(phi),cs=Math.cos(phi);const sw=Math.max(0,cs);   // swing when the leg travels forward
-    return {h:-0.78*a*sn-0.1-0.25*a*sw*sw,k:0.18+a*(1.35*Math.pow(sw,1.3)+0.12*Math.max(0,sn)),t:0.5*a*Math.max(0,-sn)*Math.max(0,-cs)};};
+    const SW=pl.swingA!=null?Math.max(pl.swingA,0.78*a*0.6):0.78*a;return {h:-SW*sn-0.1-0.25*a*sw*sw,k:0.18+a*(1.35*Math.pow(sw,1.3)+0.12*Math.max(0,sn)),t:0.5*a*Math.max(0,-sn)*Math.max(0,-cs)};};
   const run=()=>{const L=leg(ph),R=leg(ph+Math.PI);P.lH=L.h;P.lK=L.k;P.toeL=L.t;P.rH=R.h;P.rK=R.k;P.toeR=R.t;
     P.lSx=0.95*s*a;P.rSx=-0.95*s*a;P.lE=-0.55-0.95*a-0.2*a*Math.max(0,s);P.rE=-0.55-0.95*a-0.2*a*Math.max(0,-s);P.lSz=P.rSz=0.1+0.05*a;
     P.lean=0.05+0.2*a;P.twist=-0.17*s*a;P.py=-0.02*a-0.05*a*s*s;P.side=0.06*s*a;P.lHz=P.rHz=0.04;};
@@ -1136,7 +1136,7 @@ const jcurve=t=>t<=0||t>=1?0:4*t*(1-t);
 function gaugeQ(g,pl,auto){if(auto)return {n:'late',m:-0.12};if(g<0.12)return {n:'tap',m:0};const w=0.06+0.06*pl.data.stats.shoot/100;const d=Math.abs(g-0.55);
   if(d<=w*0.35)return {n:'perfect',m:0.14};if(d<=w)return {n:'great',m:0.10};return g<0.55?{n:'early',m:-0.06}:{n:'late',m:-0.08};}
 const JS_DUR={pull:0.85,three:0.85,fadeaway:0.85,logo:0.9,floater:0.66};
-const MOVE_DUR={cross:0.38,between:0.4,behind:0.38,inout:0.42,hesi:0.6,fake:0.45,spin:0.47,euro:0.42,stepback:0.42,hop:0.4};
+const MOVE_DUR={cross:0.26,between:0.28,behind:0.27,inout:0.3,hesi:0.42,fake:0.34,spin:0.34,euro:0.32,stepback:0.32,hop:0.3};
 function runAnim(pl,dt){
   const A=pl.anim;A.t+=dt;const hoop=hoopOf(pl.team);
   if(A.type==='move'){runMove(pl,A);return;}
@@ -1352,6 +1352,7 @@ function laneOpen(pl){const h=hoopOf(pl.team);h.y=0;const ab=h.clone().sub(pl.po
   for(const d of T[1-pl.team]){const t=d.pos.clone().sub(pl.pos).dot(ab)/(L*L);if(t<0.05||t>1)continue;const pt=pl.pos.clone().addScaledVector(ab,t);if(d2(pt,d.pos)<0.9)return 0.2;}return 1;}
 function aiHandler(pl,dt){
   if(G.deadT>0)return;
+  if(G.gmode==='practice'||((G.gmode==='1v1'||G.gmode==='3v3')&&!isHuman(pl))){pracAI(pl,dt);return;}
   const dir=dirOf(pl.team);pl.think-=dt;
   if(G.fbT>0&&G.poss===pl.team&&d2(pl.pos,hoopOf(pl.team))>2.6){setGoal(pl,approachPoint(pl,1.3));return;}
   if(pl.pos.x*dir<1.5){setGoal(pl,offSpot(pl).setX(dir*Math.max(3.5,Math.abs(offSpot(pl).x))));if(pl.think<=0)pl.think=0.25;if(!(G.shot<6))return;}
@@ -1369,6 +1370,20 @@ function aiHandler(pl,dt){
   else if(o.k==='drive'){const h=approachPoint(pl,1.4);h.z+=rnd(-0.8,0.8);setGoal(pl,h);pl.think=rnd(0.7,1.1);}
   else if(o.k==='pass')doSkill(pl,'pass',o.to);
   else if(o.k==='pick'){G.pickCd1=G.t+9;if(callPick(pl))pl.think=1.8;}
+}
+function pracAI(pl,dt){
+  pl.think-=dt;const P=pl.prac||(pl.prac={n:0,fin:null});
+  if(G.gmode!=='practice'&&G.shot<4&&!pl.anim){P.fin=null;P.n=0;doSkill(pl,d2(pl.pos,hoopOf(pl.team))<2.2?(pl.canDunk?'dunk':'layup'):'pull');return;}
+  if(pl.think>0)return;const h=hoopOf(pl.team);h.y=0;const dir=dirOf(pl.team);
+  if(!P.fin){P.n=1+((Math.random()*3)|0);P.fin=['dunk','layup','pull','pull','floater','three','pass'][(Math.random()*7)|0];}
+  if(P.n>0){P.n--;
+    const near=P.n===0&&(P.fin==='dunk'||P.fin==='layup');const ang=rnd(-1.35,1.35),r=near?rnd(2.4,3.4):P.fin==='floater'&&P.n===0?rnd(4.2,4.8):rnd(3.2,8.2);
+    const g=new V3(clamp(h.x-dir*Math.cos(ang)*r,-HL+0.6,HL-0.6),0,clamp(h.z+Math.sin(ang)*r,-HW+0.6,HW-0.6));setGoal(pl,g);
+    if(Math.random()<0.6){pl.yaw=Math.atan2(g.x-pl.pos.x,g.z-pl.pos.z);doSkill(pl,['cross','between','behind','spin','hesi','hop'][(Math.random()*6)|0]);}
+    pl.think=rnd(0.7,1.3);return;}
+  const f=P.fin;P.fin=null;pl.think=rnd(0.6,1.0);
+  if(f==='pass'){const ms=T[pl.team].filter(q=>q!==pl);const c=G.gmode==='practice'?T[0][G.ctrl]:ms[(Math.random()*ms.length)|0];if(c&&c!==pl){doSkill(pl,'pass',c);return;}}
+  if(f==='dunk')doSkill(pl,pl.canDunk?'dunk':'layup');else if(f==='layup')doSkill(pl,'layup');else if(f==='floater')doSkill(pl,'floater');else if(f==='three')doSkill(pl,'three');else doSkill(pl,'pull');
 }
 function looseChasers(){const out=new Set();for(const t of [0,1]){const s=[...T[t]].sort((a,b)=>d2(a.pos,ball.pos)-d2(b.pos,ball.pos));out.add(s[0]);out.add(s[1]);}return out;}
 function updateAIHelp(dt){
@@ -1484,7 +1499,8 @@ const LOCO=['run','dribbleRun','idle','defense','dribbleIdle','slide','backpedal
 function animFigure(pl,dt){
   const f=pl.fig;f.root.position.set(pl.pos.x,0,pl.pos.z);f.root.rotation.y=pl.yaw;f.body.position.y=pl.jumpY;
   const sp=Math.hypot(pl.vel.x,pl.vel.z);pl.amp+=(Math.min(1,sp/5.5)-pl.amp)*Math.min(1,dt*8);
-  const stride=0.55*(pl.data.h/100)*(0.6+0.4*pl.amp);const dph=dt*sp/stride*Math.PI;pl.phase+=dph;
+  const Lg=pl.data.h/100*0.48,cad=1.75+0.36*Math.min(sp,7),strd=Math.max(0.05,sp/cad);const dph=dt*cad*Math.PI*Math.min(1,sp/0.3);pl.phase+=dph;
+  pl.swingA=(pl.swingA||0)+((sp>0.15?Math.min(0.8,Math.asin(Math.min(0.9,strd*0.95/(2*Lg)))):0)-(pl.swingA||0))*Math.min(1,dt*9);
   const idt=1/Math.max(dt,1e-3);
   const yr=angLerp(0,pl.yaw-(pl.pyaw==null?pl.yaw:pl.pyaw),1)*idt;pl.pyaw=pl.yaw;pl.turn+=(clamp(yr,-6,6)-pl.turn)*Math.min(1,dt*6);
   const ac=(sp-pl.psp)*idt;pl.psp=sp;pl.acc=(pl.acc||0)+(clamp(ac,-12,12)-(pl.acc||0))*Math.min(1,dt*5);pl.brake=Math.max(0,-pl.acc);
@@ -1502,7 +1518,7 @@ function animFigure(pl,dt){
   if(name==='catch')P.twist+=clamp(pl.headY*0.45,-0.45,0.45);
   if((name==='catch'||name==='triple'||(name==='contest'&&!pl.jump))&&sp>0.8){const Lw=clip('run',pl,0);for(const k of ['lH','lHz','lK','rH','rHz','rK','toeL','toeR','py','side'])P[k]=Lw[k];}
   if(!pl.anim)P.headY+=pl.headY*0.85;
-  const w=pl.anim?22:QUICK.includes(name)?17:(name==='slide'||name==='backpedal')?14:LOCO.includes(name)?11:13;
+  const w=pl.anim?22:QUICK.includes(name)?17:(name==='slide'||name==='backpedal')?14:(name==='run'||name==='dribbleRun')?26:LOCO.includes(name)?11:13;
   poseBlend(f,P,w,dt);
   f.root.updateMatrixWorld(true);
   // keep the lowest foot on the floor; the pelvis absorbs the difference (no floating / sinking feet)
@@ -1522,7 +1538,7 @@ function applySnap(fr,fr2,u){
     POSE_KEYS.forEach((k,j)=>{f.cur[k]=mix(a[4+j],b?b[4+j]:a[4+j],w);});applyPose(f,f.cur);if(pl.tag)pl.tag.position.y=pl.data.h/100+0.42+a[3];});
   const bb=fr.b,b2=fr2?fr2.b:bb;ball.mesh.position.set(mix(bb[0],b2[0],u),mix(bb[1],b2[1],u),mix(bb[2],b2[2],u));ball.mesh.rotation.x=bb[3];ball.mesh.rotation.z=bb[4];
 }
-function queueReplay(kind,pl,delay){if(NET.party||!SAVE.settings.replay||G.gmode==='practice'||G.replay||G.t<G.replayCool||G.replayReq)return;G.replayReq={kind,pl,at:G.t+delay};}
+function queueReplay(kind,pl,delay){if(true||NET.party||!SAVE.settings.replay||G.gmode==='practice'||G.replay||G.t<G.replayCool||G.replayReq)return;G.replayReq={kind,pl,at:G.t+delay};}
 function startReplay(rq){const N=Math.min(REC.buf.length,105);if(N<30)return;
   G.replay={frames:REC.buf.slice(-N),i:0,end:N-1,speed:0.6,t:0,kind:rq.kind,pl:rq.pl,saved:snap(),fx:0,fz:0,fy:0};$('#replayTag b').textContent=({DUNK:'DUNK',THREE:'3-POINTER',BLOCK:'BLOCK'})[rq.kind]+' REPLAY';$('#replayTag').hidden=false;G.stroke=null;if(G.rdrag)endPath();}
 function endReplay(){const R_=G.replay;if(!R_)return;applySnap(R_.saved,null,0);ball.mesh.position.copy(ball.pos);G.replay=null;$('#replayTag').hidden=true;G.replayCool=G.t+25;G.snapCam=true;REC.buf=[];REC.acc=0;}
@@ -1587,7 +1603,7 @@ function step(dt){
   if(G.mode!=='game'||G.paused)return;
   if(G.replay){stepReplay(dt);return;}
   if(G.replayReq&&G.t>=G.replayReq.at){const rq=G.replayReq;G.replayReq=null;startReplay(rq);if(G.replay)return;}
-  if(SAVE.settings.replay&&G.gmode!=='practice'){REC.acc+=dt;if(REC.acc>=1/30){REC.acc-=1/30;REC.buf.push(snap());if(REC.buf.length>200)REC.buf.shift();}}
+  if(false){REC.acc+=dt;if(REC.acc>=1/30){REC.acc-=1/30;REC.buf.push(snap());if(REC.buf.length>200)REC.buf.shift();}}
   for(const k in G.cds)G.cds[k]=Math.max(0,G.cds[k]-dt);G.stealCd=Math.max(0,G.stealCd-dt);if(G.isoT>0)G.isoT-=dt;
   for(const p of ALL){if(p.jump&&!p.anim){const J=p.jump;J.t+=dt;p.jumpY=J.t<0?0:jcurve(J.t/J.dur)*J.peak;if(J.t>=J.dur){p.jump=null;p.jumpY=0;p.landT=0.25;}}}
   const live=G.deadT<=0&&ball.state!=='dead';
@@ -1679,7 +1695,7 @@ function keySkill(code){code=normCode(code);if(code==='KeyG')return ctrlHas()?'p
   const di=CARDS_OFF.findIndex(k=>k[0]===code);
   if(di>=0){if(ctrlHas())return CARDS_OFF[di][1];if(inDefense()&&CARDS_DEF[di])return CARDS_DEF[di][1];return null;}
   const dr=CARDS_DRIB.find(k=>k[0]===code);return dr?dr[1]:null;}
-function skillAvail(k){const c=T[0][G.ctrl];if(!k||!c||c.anim||(c.jump&&!((k==='shoot'||k==='dunk'||k==='layup'||k==='floater')&&ctrlHas()))||c.stunT>0||G.deadT>0||G.mode!=='game')return false;
+function skillAvail(k){const c=T[0][G.ctrl];if(!k||!c||(c.anim&&!(c.anim.type==='move'&&c.anim.t>=MOVE_DUR[c.anim.mv]*0.5&&ctrlHas()))||(c.jump&&!((k==='shoot'||k==='dunk'||k==='layup'||k==='floater')&&ctrlHas()))||c.stunT>0||G.deadT>0||G.mode!=='game')return false;
   if(k==='block')return !ctrlHas()&&G.mode==='game';
   if(k==='steal'||k==='foul')return !ctrlHas()&&G.poss!==0&&T[1].length>0&&!!ball.holder&&ball.state==='held'&&ball.holder.team!==c.team;
   if(k==='pick')return ctrlHas()&&G.cds.pick<=0&&T[0].length>1&&T[1].length>0;
@@ -1747,7 +1763,7 @@ function finishStroke(){
 }
 /* --- right-drag: draw the path the player walks --- */
 function startPath(pl,p){
-  if(!pl||pl.anim)return;p.x=clamp(p.x,-HL-0.5,HL+0.5);p.z=clamp(p.z,-HW-0.5,HW+0.5);
+  if(!pl||(pl.anim&&pl.anim.type!=='move'))return;p.x=clamp(p.x,-HL-0.5,HL+0.5);p.z=clamp(p.z,-HW-0.5,HW+0.5);
   pl.path=[p.clone().setY(0)];pl.goal=p.clone().setY(0);pl.userOrder=true;pl.manualT=(pl.idx===G.ctrl)?0:4;
   if(pl.screenT>0){pl.screenT=0;pl.pose=null;}pl.act=null;pl.contestT=pl.boxT=pl.denyT=0;
   G.rdrag={pl,lastP:p.clone(),len:0,start:p.clone()};G.pathPl=pl;
@@ -1788,7 +1804,8 @@ window.addEventListener('pointerup',e=>{drag=null;
 const VIEWS=[{n:'가로 뷰',cam:1},{n:'반코트 뷰',cam:2}];
 const ZOOM_D=[1.4,1,0.68],ZOOM_FOV=[82,72,56],ZOOM_N=['축소','원래','확대'];
 let wheelLock=0;
-canvas.addEventListener('wheel',e=>{if(G.mode!=='game')return;e.preventDefault();const now=performance.now();if(now-wheelLock<140)return;wheelLock=now;const n=clamp(G.zl+(e.deltaY>0?-1:1),-1,1);if(n!==G.zl){G.zl=n;toast('','줌: '+ZOOM_N[n+1]);}},{passive:false});
+let wheelAcc=0;
+canvas.addEventListener('wheel',e=>{if(G.mode!=='game')return;e.preventDefault();const now=performance.now();if(now-wheelLock<380){wheelAcc=0;return;}wheelAcc+=e.deltaY;if(Math.abs(wheelAcc)<40)return;const dn=wheelAcc>0;wheelAcc=0;wheelLock=now;const n=clamp(G.zl+(dn?-1:1),-1,1);if(n!==G.zl){G.zl=n;G.snapCam=true;toast('','줌: '+ZOOM_N[n+1]);}},{passive:false});
 window.addEventListener('keydown',e=>{
   G.keys[e.code]=true;if(NET.role==='guest'&&NET.party&&G.mode==='game'&&!e.repeat&&(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight'))netSendIn();
   if(G.mode==='roster'&&e.code==='Escape'&&G.sheet){closeSheet();return;}
@@ -2156,7 +2173,7 @@ let fsTried=false;function autoFS(){if(fsTried)return;fsTried=true;if(SAVE.setti
 function renderSettings(){
   const S=SAVE.settings;const row=(label,html)=>'<div class="set-row"><span>'+label+'</span><div class="lu-chips">'+html+'</div></div>';
   const ch=(arr,cur,key)=>arr.map(([v,l])=>'<button class="chipbtn'+(String(cur)===String(v)?' on':'')+'" data-k="'+key+'" data-v="'+v+'">'+l+'</button>').join('');
-  $('#sheetBody').innerHTML='<div class="card set-card">'+row('난이도',ch([['easy','쉬움'],['normal','보통'],['hard','어려움']],S.diff,'diff'))+row('전체화면',ch([[1,'자동 진입'],[0,'수동']],S.autoFS!==false?1:0,'autoFS')+'<button class="chipbtn" id="fsNow">지금 전환</button>')+row('슛 타이밍 게이지',ch([[1,'켜짐'],[0,'꺼짐']],S.gauge?1:0,'gauge'))+row('하이라이트 리플레이',ch([[1,'켜짐'],[0,'꺼짐']],S.replay?1:0,'replay'))+
+  $('#sheetBody').innerHTML='<div class="card set-card">'+row('난이도',ch([['easy','쉬움'],['normal','보통'],['hard','어려움']],S.diff,'diff'))+row('전체화면',ch([[1,'자동 진입'],[0,'수동']],S.autoFS!==false?1:0,'autoFS')+'<button class="chipbtn" id="fsNow">지금 전환</button>')+row('슛 타이밍 게이지',ch([[1,'켜짐'],[0,'꺼짐']],S.gauge?1:0,'gauge'))+
     row('쿼터 길이 (Real)',ch([[120,'2분'],[180,'3분'],[300,'5분']],S.qlen,'qlen'))+row('효과음 볼륨','<input id="setVol" type="range" min="0" max="1" step="0.05" value="'+S.vol+'" style="width:200px"> <b id="setVolV">'+Math.round(S.vol*100)+'%</b>')+
     '<p class="muted" style="margin-top:12px">난이도는 AI의 속도·스틸·수비 압박·슛 확률과 도움 수비 빈도에 영향을 줘요.</p></div>';
   $('#sheetBody').querySelectorAll('.chipbtn').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(k==='gauge'||k==='replay'||k==='autoFS')v=v==='1';else if(k==='qlen')v=+v;S[k]=v;persist();renderSettings();});
@@ -2705,7 +2722,7 @@ function applyJoy(dt){
   const J=G.joy,pl=T[0][G.ctrl];if(!pl)return;
   if(!J.on){if(J.was){J.was=false;G.joySprint=false;if(pl.joyGoal){pl.goal=null;pl.path=null;pl.userOrder=false;pl.joyGoal=false;}if(NET.role==='guest'&&NET.party){netSendPath(null);netSendIn();}}return;}
   const mag=Math.min(1,Math.hypot(J.x,J.y));J.was=true;const sp=mag>0.85;if(sp!==G.joySprint){G.joySprint=sp;if(NET.role==='guest')netSendIn();}
-  if(pl.anim)return;
+  if(pl.anim&&pl.anim.type!=='move')return;
   const d=joyWorld();if(d.lengthSq()<1e-4)return;d.normalize();const dist=0.6+2.4*mag;
   const gx=clamp(pl.pos.x+d.x*dist,-HL-0.5,HL+0.5),gz=clamp(pl.pos.z+d.z*dist,-HW-0.5,HW+0.5);
   if(NET.role==='guest'&&NET.party){NET.pathT-=dt;if(NET.pathT<=0){NET.pathT=0.08;netToHost({t:'path',p:[[Math.round(gx*100)/100,Math.round(gz*100)/100]]});}return;}
