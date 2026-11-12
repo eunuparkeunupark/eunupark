@@ -7,7 +7,6 @@
 
 :root {
   --text: #14110e;
-  --red: #e4232a;
   --bg: #ffffff;
 }
 
@@ -48,28 +47,26 @@ main {
 .links {
   display: grid;
   grid-template-columns: repeat(2, auto);
-  gap: 40px 96px;
+  gap: 8px 48px;
   justify-items: center;
 }
 
 .links a {
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 700;
-  -webkit-text-stroke: 0.5px currentColor;
-  color: var(--text);
-  text-decoration: none;
-  letter-spacing: -0.02em;
-  text-shadow: 0 10px 26px rgba(20, 17, 14, 0.22);
-  transition: transform 0.25s ease, text-shadow 0.25s ease;
+  display: block;
+  line-height: 0;
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.links img {
+  display: block;
+  width: clamp(240px, 32vw, 420px);
+  height: auto;
+  filter: drop-shadow(0 10px 22px rgba(20, 17, 14, 0.22));
 }
 
 .links a:hover {
   transform: translateY(-4px) scale(1.03);
-  text-shadow: 0 16px 32px rgba(20, 17, 14, 0.3);
-}
-
-.links .red {
-  color: var(--red);
+  filter: drop-shadow(0 4px 8px rgba(20, 17, 14, 0.12));
 }
 
 @media (max-width: 640px) {
@@ -78,6 +75,6 @@ main {
   }
   .links {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 0;
   }
 }
