@@ -48,5 +48,31 @@ When the special gauge is full, your next hook becomes the special.
 
 Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
 
+### Basketball (`basketball/`)
+3D basketball in a single HTML file (Three.js r128 from cdnjs). Modes: Practice, 1v1, 3v3 and Real 5v5 with stamina and subs, plus season play and highlight replays. Keyboard and mouse.
+
+| Input | Action |
+|---|---|
+| WASD / arrows | Move |
+| Shift | Sprint |
+| Left drag | Draw a pass (end on a teammate, or on the hoop to shoot); curve up for a lob, down for a bounce pass |
+| Right drag | Draw a movement path |
+| Click a player | Take control of that player (defence auto-picks the nearest) |
+| 1 / 2 / 3 / 4 / 5 | Dunk / layup / floater / jump shot / step-back (on defence: steal / foul) |
+| Hold 3 or 4, release | Shot timing gauge (release in the green zone) |
+| Space | Jump (rebound, block); then 1-4 chains a jump dunk, layup, floater or jump shot |
+| Space + 1 | Extreme dunk |
+| Q W E R T | Dribble moves: spin, cross, between the legs, behind the back, hesitation |
+| F | Pick and roll |
+| B | Substitutions (Real 5v5) |
+| Ctrl / V | Switch view (full court, half court) |
+| Scroll | Zoom |
+| Alt + 1-4 | Set play |
+| Esc | Pause |
+
+Progress and settings are stored in the browser (`localStorage`).
+
+**Lobby and party.** The lobby shows your profile (click the name to rename it), your record and rank, and the menu: Join Party, Make Party, Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Make Party creates a 6-digit code; friends enter it under Join Party (up to 3 players). The host picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. Connections go through PeerJS (loaded from jsDelivr, public cloud broker, WebRTC). If PeerJS cannot load, the party falls back to browser tabs on the same device (BroadcastChannel).
+
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.
