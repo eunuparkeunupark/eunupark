@@ -23,6 +23,15 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | C | Line challenge after a close call (2 per match) |
 | H / Esc | Controls / pause |
 
+### Touch controls (phones, tablets, or a mouse)
+Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
+
+- **Left cross pad**: move. 8 directions, with extra-wide zones for straight forward, back, left and right.
+- **HIT**: hold to charge (longer = stronger), release to hit. Slide it toward L or R to aim.
+- **Strike / Upper**: tap to turn the next HIT into a spike or a lift. It returns to HIT after one shot. Tap again to cancel.
+- **Jump**: tap to jump, double-tap to lunge (same as pressing Space once or twice).
+- First-person view: drag an empty part of the screen to look around, tap it to face forward.
+
 ### Party (online 1v1)
 The lobby follows the boxing game's layout: name and record top-left, text menu on the right, small links bottom-left.
 
