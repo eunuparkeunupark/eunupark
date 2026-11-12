@@ -44,6 +44,8 @@ Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four op
 Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
 When the special gauge is full, your next hook becomes the special.
 
+**Party (online 1v1)**: *Make Party* gives a 6-digit code; a friend taps *Join Party* and enters it. The leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), so no game server is needed; some strict networks/NATs may block the direct connection.
+
 Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
 
 ## Adding a game
