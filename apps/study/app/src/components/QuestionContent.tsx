@@ -59,7 +59,7 @@ export function Passage({ parts: raw, native, annot }: { parts: Part[]; native?:
       return
     }
     flush(i)
-    if (p.type === 'p') out.push(wrap(i, <p key={i} className={(p as { verse?: boolean }).verse ? 'verse' : undefined} dangerouslySetInnerHTML={{ __html: p.html }} />))
+    if (p.type === 'p') out.push(wrap(i, <p key={i} className={[(p as { verse?: boolean }).verse ? 'verse' : '', p.quote ? 'quote' : ''].filter(Boolean).join(' ') || undefined} dangerouslySetInnerHTML={{ __html: p.html }} />))
     else out.push(<Figure key={i} part={p} native={native} />)
   })
   flush(parts.length)

@@ -171,14 +171,26 @@ def line_html(ln, style, ulmap):
 
 def join_lines(lines, style, underl, W):
     """lines: list of line dicts belonging to one block -> list of paragraph HTML strings."""
+    return [h for h, _ in join_lines2(lines, style, underl, W)]
+
+def join_lines2(lines, style, underl, W, quotes=False):
+    """-> list of (paragraph HTML, indented?) — indented = block-quote paragraph (set in from the left margin)."""
     paras = []; cur = []
     prev = None
+    base = 18.0  # left margin of the body text in the QB PDF export
+    def verse_like(c):  # most lines short -> poem; keep it in one paragraph
+        return len(c) > 2 and sum(1 for l in c[:-1] if l['x1'] < W * 0.62) >= (len(c) - 1) * 0.6
     for ln in lines:
         txt = ln['text'].strip()
         if not txt: continue
         newpara = prev is None or (ln['b'] - prev['b'] > 21 and ln.get('pg') == prev.get('pg')) or txt.startswith('•') or ln.get('bullet')
         if prev is not None and ln.get('pg') != prev.get('pg'):
             newpara = prev['x1'] < W - 80  # previous line ended short -> paragraph ended
+        # a block quote starts/ends where the left margin changes after a short last line
+        if quotes and prev is not None and not newpara and prev['x1'] < W * 0.62 and not verse_like(cur):
+            ind = lambda l: 5 < l['x0'] - base <= 20   # ~9pt indent of a block quote
+            flat = lambda l: l['x0'] - base <= 5
+            if (ind(ln) and flat(prev)) or (flat(ln) and ind(prev)): newpara = True
         if newpara and cur: paras.append(cur); cur = []
         cur.append(ln); prev = ln
     if cur: paras.append(cur)
@@ -196,7 +208,7 @@ def join_lines(lines, style, underl, W):
                 else: s += ' ' + h
         s = re.sub(r'  +', ' ', s)
         if p[0].get('bullet'): s = '• ' + s
-        out.append(s)
+        out.append((s, quotes and 5 < p[0]['x0'] - base <= 20 and not s.startswith('•')))
     return out
 
 def find_figures(page, qsec_top, qsec_bot, style):
@@ -357,7 +369,8 @@ def parse(path):
         for kind, obj in blocks:
             if kind == 'f': parts.append({'type': 'img', 'src': obj['src'], 'w': obj['w'], 'h': obj['h']})
             else:
-                for para in join_lines(obj, style, ulall, W): parts.append({'type': 'p', 'html': para})
+                for para, ind in join_lines2(obj, style, ulall, W, quotes=True):
+                    parts.append({'type': 'p', 'html': para, 'quote': True} if ind else {'type': 'p', 'html': para})
         # prompt = last paragraph
         prompt = ''
         for k in range(len(parts) - 1, -1, -1):

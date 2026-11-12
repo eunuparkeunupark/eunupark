@@ -2,7 +2,7 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard'
 export type Section = 'RW' | 'MATH'
 
 export type Part =
-  | { type: 'p'; html: string }
+  | { type: 'p'; html: string; quote?: boolean }
   | { type: 'img'; ref?: string; src?: string; w: number; h: number }
 
 export interface Question {

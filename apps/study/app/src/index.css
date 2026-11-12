@@ -545,6 +545,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 .passage { font-family: var(--serif); font-size: 16px; line-height: 1.65; color: #1a1a1a; }
 .passage p { margin: 0 0 14px; }
 .passage p.verse { line-height: 1.6; }
+.passage p.quote { margin-left: 1.8em; }
 .passage ul.notes { margin: 0 0 14px; padding-left: 22px; }
 .passage ul.notes li { margin-bottom: 6px; }
 .figure { margin: 6px auto 18px; width: 100%; }
