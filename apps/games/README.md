@@ -23,6 +23,16 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | C | Line challenge after a close call (2 per match) |
 | H / Esc | Controls / pause |
 
+### Party (online 1v1)
+The lobby follows the boxing game's layout: name and record top-left, text menu on the right, small links bottom-left.
+
+- **Make Party** creates a 6-digit code. You are the host (crown). Share the code.
+- **Join Party** takes the code. Up to 2 players per party.
+- The host presses **PLAY** to start a 1v1 against the party member. The guest sees "Waiting for host". With nobody in the party, PLAY is a match against the AI.
+- The host runs the match and the guest sends inputs, so the guest feels the network round-trip time. Fever, replays and line challenges are off online. Pause does not stop the match.
+- Connections use [PeerJS](https://peerjs.com) (WebRTC) with the free public signaling server `0.peerjs.com` and Google STUN. There is no TURN server, so a few strict networks cannot connect.
+- For local testing run a PeerJS server (`npm i peer`, `PeerServer({port:9000})`) and open the page with `?peerHost=127.0.0.1&peerPort=9000`.
+
 The fever gauge fills with good contacts and points. When full, the next spike is a killer smash.
 
 Records, analytics and settings are stored in the browser (`localStorage`).
