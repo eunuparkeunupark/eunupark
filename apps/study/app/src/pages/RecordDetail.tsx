@@ -5,7 +5,7 @@ import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
 import { isCorrect } from '../lib/grading'
-import { fmtClock, fmtDate, resumeAttempt } from '../lib/attempts'
+import { fmtClock, fmtDate, KIND_LABEL, resumeAttempt, scoreAttempt } from '../lib/attempts'
 import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
 import { isSlow, slowLimit, startPractice } from '../lib/analysis'
 import RecordTable from '../components/RecordTable'
@@ -56,6 +56,17 @@ export default function RecordDetail() {
       await store.saveAttempt(x); await recomputeProgress()
       nav('/test/run/' + x.id)
     }
+    const m0 = a.modules[0]
+    const canHalf = a.modules.length > 1 && (a.kind === 'full' || a.kind === 'rw' || a.kind === 'math') && !!m0 && m0.qids.every(id => m0.answers[id])
+    const toHalf = async () => {
+      if (!store || !canHalf || !confirm('Module 1만 남기고 Half 시험으로 바꿀까? Module 2는 지워지고, 이 기록은 완료 처리돼서 오답노트를 볼 수 있어.')) return
+      const kind = m0.section === 'MATH' ? 'mathhalf' : 'rwhalf'
+      let x: Attempt = { ...a, kind, title: KIND_LABEL[kind], modules: [{ ...m0, done: true }], current: 0, plan: a.plan?.slice(0, 1), adaptive: false, status: 'done', ended: undefined }
+      const { correct, total } = scoreAttempt(x, bankById)
+      x = { ...x, correct, total, finishedAt: Date.now() }
+      await store.saveAttempt(x); await recomputeProgress()
+      setPos({ mi: 0, idx: 0 }); setA(x)
+    }
     return (
       <div className="detail rd-page">
         <TopNav section="test" active="records" />
@@ -67,6 +78,7 @@ export default function RecordDetail() {
               <p>정답과 해설은 끝까지 풀고 나면 공개돼. 멈춘 곳부터 남은 시간 그대로 이어서 풀 수 있어.</p>
               <div className="resume-prog"><div className="pbar"><i style={{ width: `${(answered / Math.max(1, rows.length)) * 100}%` }} /></div><span>{answered} / {rows.length} 문제 풀이</span></div>
               <button className="pill start" disabled={resuming} onClick={resume}>이어서 풀기</button>
+              {canHalf && <button className="pill" onClick={toHalf}>Module 1만 남기고 Half로 바꾸기</button>}
             </div>
           </div>
           <div className="card rd-side">
