@@ -1,35 +1,100 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WhyGames</title>
+<meta name="description" content="WhyGames - 작은 브라우저 게임 모음">
+<link rel="icon" href="assets/logo.png">
 <style>
-:root{--bg:#0b1d4a;--fg:#f2f5ff;--muted:#a9b6d9;--card:#f2f3f5;--card-fg:#13161d;--accent:#d6141f}
+:root{--bg:#f8f8f8;--fg:#111}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse 80% 60% at 50% 20%,#1678d4,var(--bg));color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
-main{max-width:880px;margin:0 auto}
-h1{font-size:clamp(28px,6vw,44px);letter-spacing:.02em;margin:24px 0 4px}
-p.lead{color:var(--muted);margin:0 0 28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
-a.game{display:block;background:var(--card);color:var(--card-fg);border-radius:18px;padding:18px 18px 20px;text-decoration:none;box-shadow:0 10px 24px rgba(0,0,0,.28);transition:transform .15s}
-a.game:hover,a.game:focus-visible{transform:translateY(-3px);outline:3px solid #f0c32f;outline-offset:2px}
-a.game b{display:block;font-size:22px;margin-bottom:4px}
-a.game span{color:#5b6270;font-size:14px}
-a.game i{display:inline-block;margin-top:12px;font-style:normal;background:var(--accent);color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:16px/1.4 "Helvetica Neue",Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+header{position:relative;display:flex;justify-content:center;padding:14px 16px 0}
+.logo{height:clamp(44px,5.4vw,70px);width:auto;display:block}
+.me{position:absolute;top:20px;right:max(16px,3vw)}
+.avatar{width:clamp(44px,5.3vw,54px);aspect-ratio:1;border-radius:50%;border:0;padding:0;background:#222 center/cover;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);display:grid;place-items:center;color:#fff}
+.avatar svg{width:56%;height:56%}
+.avatar:focus-visible{outline:3px solid #b350e0;outline-offset:2px}
+.pop{position:absolute;right:0;top:calc(100% + 10px);min-width:260px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;z-index:10;text-align:center}
+.pop.open{display:block}
+.pop p{margin:0 0 10px;font-size:14px;color:#555}
+.pop b{display:block;font-size:16px;color:#111}
+.pop button.out{margin-top:12px;border:0;border-radius:999px;padding:8px 18px;background:#eee;font:inherit;font-weight:600;cursor:pointer}
+main{padding:clamp(24px,5vw,68px) max(16px,5.5vw)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,334px));gap:clamp(16px,3.4vw,34px);justify-content:start}
+a.card{display:block;background:#fff;border-radius:34px;padding:0 15px 20px;text-decoration:none;color:inherit;box-shadow:0 6px 18px rgba(0,0,0,.14);transition:transform .15s,box-shadow .15s}
+a.card:hover,a.card:focus-visible{transform:translateY(-4px);box-shadow:0 12px 26px rgba(0,0,0,.2);outline:none}
+a.card:focus-visible{outline:3px solid #b350e0}
+.tag{display:block;margin:0 -15px 20px;border-radius:999px;padding:13px 0 14px;text-align:center;color:#fff;font-weight:700;font-size:clamp(20px,1.6vw,28px);box-shadow:0 5px 10px rgba(0,0,0,.2)}
+.basket .tag{background:linear-gradient(#f7931e,#ec7a00)}
+.boxing .tag{background:linear-gradient(#e80f0f,#bd0000)}
+.bad .tag{background:linear-gradient(#6cd02f,#43a81c)}
+.thumb{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:22px}
+a.card.soon:hover .wrap::after,a.card.soon:focus-visible .wrap::after{opacity:1}
+.wrap{position:relative}
+.wrap::after{content:"COMING SOON";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-6deg);background:rgba(0,0,0,.72);color:#fff;font-weight:800;letter-spacing:.06em;font-size:14px;padding:8px 14px;border-radius:10px;opacity:0;transition:opacity .15s;pointer-events:none}
 </style>
 </head>
 <body>
-<main>
-  <h1>WhyGames</h1>
-  <p class="lead">Small games made one corner at a time.</p>
-  <div class="grid">
-    <a class="game" href="badminton/">
-      <b>Badminton</b>
-      <span>3D badminton with charged shots, spikes, jumps, an AI opponent, drills and match records. Keyboard and mouse.</span>
-      <i>PLAY</i>
-    </a>
+<header>
+  <img class="logo" src="assets/logo.png" alt="WhyGames">
+  <div class="me">
+    <button class="avatar" id="avatar" aria-label="계정" aria-haspopup="true">
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>
+    </button>
+    <div class="pop" id="pop" role="dialog" aria-label="계정">
+      <div id="signedOut"><p id="hint">Google 계정으로 로그인하면 모든 게임의 기록이 자동으로 연동돼요.</p><div id="gbtn"></div></div>
+      <div id="signedIn" hidden><b id="uname"></b><p id="umail"></p><button class="out" id="out">로그아웃</button></div>
+    </div>
   </div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
 </main>
+
+<script src="shared/config.js"></script>
+<script src="shared/auth.js"></script>
+<script>
+// ready:false => "COMING SOON" until that game's folder exists.
+var GAMES = [
+  {name:"WhyBasketball", cls:"basket", img:"assets/basketball.jpg", href:"basketball/", ready:false},
+  {name:"WhyBoxing",     cls:"boxing", img:"assets/boxing.jpg",     href:"boxing/",     ready:false},
+  {name:"WhyBadminton",  cls:"bad",    img:"assets/badminton.jpg",  href:"badminton/",  ready:true}
+];
+var grid = document.getElementById("grid");
+GAMES.forEach(function(g){
+  var a = document.createElement("a");
+  a.className = "card " + g.cls + (g.ready ? "" : " soon");
+  a.href = g.ready ? g.href : "#";
+  if (!g.ready) a.addEventListener("click", function(e){ e.preventDefault(); });
+  a.innerHTML = '<span class="tag"></span><div class="wrap"><img class="thumb" alt=""></div>';
+  a.querySelector(".tag").textContent = g.name;
+  var im = a.querySelector("img"); im.src = g.img; im.alt = g.name;
+  grid.appendChild(a);
+});
+
+var avatar = document.getElementById("avatar"), pop = document.getElementById("pop");
+avatar.addEventListener("click", function(e){ e.stopPropagation(); pop.classList.toggle("open"); });
+document.addEventListener("click", function(e){ if (!pop.contains(e.target)) pop.classList.remove("open"); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") pop.classList.remove("open"); });
+
+var defaultSvg = avatar.innerHTML;
+function render(u){
+  document.getElementById("signedOut").hidden = !!u;
+  document.getElementById("signedIn").hidden = !u;
+  if (u){
+    avatar.style.backgroundImage = u.picture ? 'url("' + u.picture + '")' : "";
+    avatar.innerHTML = u.picture ? "" : defaultSvg;
+    document.getElementById("uname").textContent = u.name || "";
+    document.getElementById("umail").textContent = u.email || "";
+  } else { avatar.style.backgroundImage = ""; avatar.innerHTML = defaultSvg; }
+}
+WhyAuth.onChange(render);
+document.getElementById("out").addEventListener("click", function(){ WhyAuth.signOut(); pop.classList.remove("open"); });
+function mountBtn(){ WhyAuth.renderButton(document.getElementById("gbtn")); }
+if (!WhyAuth.configured) document.getElementById("hint").textContent = "Google 로그인 준비 중이에요. (shared/config.js에 GOOGLE_CLIENT_ID 설정 필요)";
+else if (window.google) mountBtn(); else document.addEventListener("whyauth-ready", mountBtn);
+</script>
 </body>
 </html>
