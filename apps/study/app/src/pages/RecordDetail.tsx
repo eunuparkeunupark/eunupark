@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
@@ -15,12 +15,18 @@ import type { Attempt } from '../lib/types'
 export default function RecordDetail() {
   const { id } = useParams()
   const nav = useNavigate()
+  const [sp] = useSearchParams()
   const { store, bankById, recomputeProgress } = useApp()
   const [resuming, setResuming] = useState(false)
   const [tab, setTab] = useState<'q' | 'a'>('q')
   const [pos, setPos] = useState({ mi: 0, idx: 0 })
   const [a, setA] = useState<Attempt | null>(null)
-  useEffect(() => { if (store && id) store.getAttempt(id).then(x => (x ? setA(x) : nav('/test/records'))) }, [store, id, nav])
+  useEffect(() => { if (store && id) store.getAttempt(id).then(x => {
+    if (!x) return nav('/test/records')
+    const qid = sp.get('q')
+    if (qid) x.modules.forEach((m, mi) => { const i = m.qids.indexOf(qid); if (i >= 0) setPos({ mi, idx: i }) })
+    setA(x)
+  }) }, [store, id, nav]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
   const sat = satScore(a, bankById)
 

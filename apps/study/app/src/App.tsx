@@ -13,6 +13,7 @@ import WordsQuiz from './pages/WordsQuiz'
 import WordsResult from './pages/WordsResult'
 import WordsRecords from './pages/WordsRecords'
 import WordsAnalysis from './pages/WordsAnalysis'
+import NotesAll from './pages/NotesAll'
 import VocabSelect from './components/VocabSelect'
 
 export default function App() {
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="/test" element={<Navigate to="/test/new" replace />} />
       <Route path="/test/new" element={<NewTest />} />
       <Route path="/test/records" element={<Records />} />
+      <Route path="/test/notes" element={<NotesAll />} />
       <Route path="/test/analysis" element={<Analysis />} />
       <Route path="/test/records/:id" element={<RecordDetail />} />
       <Route path="/test/run/:id" element={<TestRunner />} />

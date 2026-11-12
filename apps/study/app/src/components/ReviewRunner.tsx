@@ -152,7 +152,7 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
       <button className="pg-arrow left" disabled={!hasBack} onClick={back} title="이전 문제 (←)" aria-label="이전 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="16,0 0,14 16,28" /></svg></button>
       <button className="pg-arrow right" disabled={!hasNext} onClick={next} title="다음 문제 (→)" aria-label="다음 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="0,0 16,14 0,28" /></svg></button>
       <div className="sc-head">
-        <div className="sc-meta"><b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
+        <div className="sc-meta">{mod.marked.includes(q.id) && <span className="rv-mark" title="Mark for Review"><svg className="bm" viewBox="0 0 12 16" width="12" height="16" aria-hidden="true"><path d="M1.4 1.4h9.2v12.8L6 10.9l-4.6 3.3z" /></svg>Marked</span>}<b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
           {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
           {math && <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>}

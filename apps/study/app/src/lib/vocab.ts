@@ -11,7 +11,7 @@ export function loadBuiltin() {
 /** Clean a text selection into a word/short phrase, or null if it doesn't look like one. */
 export function normalizeSelection(t: string): string | null {
   const s = t.replace(/\s+/g, ' ').trim().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')
-  if (!s || s.length > 40 || !/\p{L}/u.test(s) || s.split(' ').length > 4) return null
+  if (!s || s.length > 40 || !/[A-Za-z]/.test(s) || /[\u3131-\u318E\uAC00-\uD7A3]/.test(s) || s.split(' ').length > 4) return null
   return s
 }
 
