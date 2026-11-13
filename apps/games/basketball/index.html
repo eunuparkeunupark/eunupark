@@ -203,6 +203,32 @@ body.touch #cardsL,body.touch #cardsR,body.touch #toprow,body.touch #hint{displa
 #mvB.on{background:#ffe9a8;}
 #tPersp{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(14px + clamp(72px,22vh,96px) + 14px + env(safe-area-inset-bottom,0px));width:clamp(52px,15vh,66px);height:clamp(52px,15vh,66px);border-radius:50%;border:0;background:#fff;color:#111;font:800 clamp(9px,2.5vh,12px)/1.05 var(--sans);pointer-events:auto;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35);word-break:break-all;}
 
+/* ---- Lineup (card style) ---- */
+.sheet:has(.lu2){background:#5e2224;}
+.lu2-bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px;color:#fff;}
+.lu2-bar .lu-chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.lu2-bar .lu-chips>span{font:700 12px var(--sans);opacity:.85;}
+.lu2-bar .lu-act{display:flex;gap:8px;align-items:center;margin-left:auto;}
+.lu2-bar .lu-count{font:800 18px var(--sans);}.lu2-bar .lu-count.ok{color:#8bf0a4;}
+.lu2-bar .warn{flex-basis:100%;margin:0;color:#ffd0d3;}
+.lu2-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(250px,40vh,310px);gap:16px;align-items:stretch;}
+.lu2-grid .board{height:100%;}.lu2-grid .board canvas{border:3px solid #fff;border-radius:6px;width:100%;height:100%;object-fit:cover;object-position:top;}
+.pc2{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:start;background:#eee;border:0;border-radius:28px;padding:14px 14px 12px 20px;text-align:left;cursor:pointer;font-family:var(--sans);color:#111;}
+.pc2:hover{filter:brightness(1.04);}
+.pc2.sel{outline:4px solid #d6141f;outline-offset:2px;}
+.pc2 .pcn{font:800 clamp(17px,1.9vw,26px)/1.1 var(--sans);}
+.pc2 .pcp{font:800 15px var(--sans);margin-top:6px;}
+.pc2 .body-line{font:600 11px var(--sans);margin-top:2px;}
+.pc2 .pcs{margin-top:8px;}
+.pc2 .sr{padding:2px 0;font:600 12px var(--sans);grid-template-columns:1fr auto 26px;}
+.pc2 .pcpic{width:clamp(96px,10.5vw,150px);aspect-ratio:1;border:3px solid #111;border-radius:14px;background:#fff;}
+.pc2 .pcbadge{position:absolute;top:10px;right:14px;background:#d6141f;color:#fff;font:800 11px var(--sans);padding:2px 8px;border-radius:999px;z-index:1;}
+.lu2-pager{display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0 4px;color:#fff;}
+.lu2-pager b{font:800 22px var(--sans);background:#eee;color:#111;border-radius:999px;padding:6px 26px;}
+.lu2-pager .btn{font-size:20px;padding:4px 16px;}
+@media (max-width:900px){.lu2-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.pc2 .pcpic{width:84px;}}
+@media (max-width:560px){.lu2-grid{grid-template-columns:1fr;}}
+
 /* ---- HUD ---- */
 #hud{--cw:clamp(46px,4.7vw,66px);--gap:clamp(4px,.5vw,8px);font-family:var(--sans);}
 .cards{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:var(--gap);}
@@ -492,10 +518,11 @@ const NEAR=THREE.NearestFilter;
 function pixTex(w,h,draw){const c=mkCanvas(w,h),x=c.getContext('2d');x.imageSmoothingEnabled=false;draw(x,w,h);const t=new THREE.CanvasTexture(c);t.magFilter=NEAR;t.minFilter=NEAR;t.generateMipmaps=false;return t;}
 function shade(hex,amt){const c=new THREE.Color(hex);const hsl={};c.getHSL(hsl);c.setHSL(hsl.h,hsl.s,clamp(hsl.l+amt,0,1));return '#'+c.getHexString();}
 function px(x,col,X,Y,w=1,h=1){x.fillStyle=col;x.fillRect(X,Y,w,h);}
-function noise(x,w,h,base,k){for(let j=0;j<h;j++)for(let i=0;i<w;i++){const r=Math.random();if(r<k)px(x,shade(base,-0.05),i,j);else if(r<k*2)px(x,shade(base,0.04),i,j);}}
+function noise(){}
 const PF={0:['111','101','101','101','111'],1:['010','110','010','010','111'],2:['111','001','111','100','111'],3:['111','001','111','001','111'],4:['101','101','111','001','001'],5:['111','100','111','001','111'],6:['111','100','111','101','111'],7:['111','001','010','010','010'],8:['111','101','111','101','111'],9:['111','101','111','001','111']};
 function pixNum(x,n,cx,top,s,col,sh){const str=String(n);const w=str.length*3*s+(str.length-1)*s;let X=Math.round(cx-w/2);
   for(const ch of str){const g=PF[ch];for(let r=0;r<5;r++)for(let c=0;c<3;c++)if(g[r][c]==='1'){if(sh)px(x,sh,X+c*s+1,top+r*s+1,s,s);px(x,col,X+c*s,top+r*s,s,s);}X+=4*s;}}
+const hsOf=p=>p.hairStyle!=null?p.hairStyle:((p.num+p.skin*2)%4);
 const HAIR=['#16100c','#2a1a10','#0d0b0a','#3b2414','#1c1612','#b98a4a','#7a2e1a'];
 function kitTex(kit){
   if(kit._tx)return kit._tx;
@@ -507,33 +534,24 @@ function kitTex(kit){
   kit._tx=tx;return tx;
 }
 function jerseyTex(kit,num){return pixTex(64,32,(x,w,h)=>{
-  px(x,kit.color,0,0,w,h);noise(x,w,h,kit.color,.07);
-  // side panels
-  for(const c of [16,48]){px(x,kit.accent,c-2,0,4,h);px(x,kit.trim,c-3,0,1,h);px(x,kit.trim,c+2,0,1,h);}
-  // V collar front (center 32) and back band
-  px(x,kit.trim,0,0,w,1);px(x,kit.accent,0,1,w,1);
-  for(let r=0;r<6;r++){px(x,kit.trim,32-6+r,r,1,1);px(x,kit.trim,32+5-r,r,1,1);px(x,kit.accent,32-5+r,r,Math.max(0,10-2*r),1);}
-  // hem
-  px(x,shade(kit.color,-.12),0,h-2,w,2);px(x,kit.trim,0,h-3,w,1);
-  // chest wordmark dots + numbers
-  const sh=shade(kit.color,-.25);
-  pixNum(x,num,32,11,2,kit.trim,sh);pixNum(x,num,0,9,2,kit.trim,sh);pixNum(x,num,64,9,2,kit.trim,sh);
-  px(x,kit.trim,26,7,12,1);
+  px(x,kit.color,0,0,w,h);px(x,kit.trim,0,0,w,1);px(x,shade(kit.color,-.1),0,h-2,w,2);
+  const sc=String(num).length>1?2:3;
+  for(const cx of [32,0,64])pixNum(x,num,cx,6,sc,kit.accent,null);
 });}
-function skinTex(tone){return pixTex(8,8,(x,w,h)=>{px(x,tone,0,0,w,h);noise(x,w,h,tone,.1);px(x,shade(tone,-.06),0,0,1,h);});}
+function skinTex(tone){return pixTex(8,8,(x,w,h)=>{px(x,tone,0,0,w,h);});}
 function headTex(p,tone,hair,beard){
-  const face=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);noise(x,w,h,tone,.05);
-    px(x,hair,0,0,w,4);px(x,hair,0,4,2,3);px(x,hair,14,4,2,3);px(x,shade(hair,.08),2,3,3,1);px(x,shade(hair,.08),9,3,4,1);
-    px(x,shade(tone,-.12),1,4,w-2,1);
-    px(x,hair,3,6,4,1);px(x,hair,9,6,4,1);
-    px(x,'#f4efe8',3,8,3,1);px(x,'#f4efe8',10,8,3,1);px(x,'#1a120c',5,8,1,2);px(x,'#1a120c',10,8,1,2);
-    px(x,shade(tone,-.14),7,9,2,2);px(x,shade(tone,-.2),7,11,2,1);
-    px(x,shade(tone,-.28),5,12,6,1);px(x,shade(tone,-.1),6,13,4,1);
-    if(beard){px(x,shade(hair,.05),2,11,2,4);px(x,shade(hair,.05),12,11,2,4);px(x,shade(hair,.05),4,14,8,2);px(x,hair,5,11,6,1);}
-    px(x,shade(tone,-.1),0,15,w,1);});
-  const side=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);noise(x,w,h,tone,.05);px(x,hair,0,0,w,5);px(x,hair,0,5,6,3);px(x,shade(tone,-.15),8,7,3,4);px(x,shade(tone,-.25),9,8,1,2);});
-  const back=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);px(x,hair,0,0,w,10);px(x,shade(hair,.06),2,2,3,1);px(x,shade(hair,.06),9,5,4,1);px(x,shade(tone,-.12),0,10,w,1);});
-  const top=pixTex(8,8,(x,w,h)=>{px(x,hair,0,0,w,h);noise(x,w,h,hair,.12);});
+  const hs=hsOf(p),dk=shade(tone,-.22);
+  const face=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);
+    if(hs===0||hs===1){px(x,hair,0,0,w,hs===1?3:4);px(x,hair,0,4,2,2);px(x,hair,14,4,2,2);}
+    if(hs===2){px(x,hair,0,0,w,4);px(x,hair,0,4,3,12);px(x,hair,13,4,3,12);}
+    px(x,'#ffffff',3,7,4,2);px(x,'#ffffff',9,7,4,2);px(x,'#111111',5,7,2,2);px(x,'#111111',9,7,2,2);
+    px(x,hair,3,5,4,1);px(x,hair,9,5,4,1);
+    px(x,dk,7,8,2,4);px(x,'#9a5a4a',6,13,4,1);
+    if(beard){px(x,hair,3,11,10,1);px(x,hair,3,12,2,3);px(x,hair,11,12,2,3);px(x,hair,4,14,8,2);px(x,'#7a4a40',6,13,4,1);}
+  });
+  const side=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);if(hs===0||hs===1)px(x,hair,0,0,w,4);if(hs===2)px(x,hair,0,0,w,16);if(beard)px(x,hair,6,10,10,6);});
+  const back=pixTex(16,16,(x,w,h)=>{px(x,tone,0,0,w,h);if(hs===0)px(x,hair,0,0,w,8);if(hs===1)px(x,hair,0,0,w,6);if(hs===2)px(x,hair,0,0,w,16);});
+  const top=pixTex(8,8,(x,w,h)=>{px(x,hs===3?tone:hair,0,0,w,h);});
   return {face,side,back,top};
 }
 const LP={};
@@ -545,13 +563,15 @@ LP.shoe=new THREE.BoxGeometry(0.125,0.1,0.28);LP.shoe.translate(0,-0.03,0.055);
 LP.hips=new THREE.BoxGeometry(0.38,0.22,0.25);LP.hips.translate(0,-0.03,0);
 LP.torso=new THREE.CylinderGeometry(0.24,0.19,0.58,8,1,false,Math.PI+Math.PI/8);LP.torso.translate(0,0.29,0);
 LP.neck=new THREE.CylinderGeometry(0.056,0.062,0.1,6);LP.neck.translate(0,0.04,0);
-LP.head=new THREE.BoxGeometry(0.2,0.24,0.22);LP.head.translate(0,0.16,0.005);
+LP.head=new THREE.BoxGeometry(0.2,0.27,0.21);LP.head.translate(0,0.175,0.005);
 LP.cap=new THREE.BoxGeometry(0.135,0.12,0.15);LP.cap.translate(0,-0.03,0);
 LP.upper=new THREE.CylinderGeometry(0.058,0.048,0.3,6);LP.upper.translate(0,-0.15,0);
 LP.fore=new THREE.CylinderGeometry(0.048,0.038,0.27,6);LP.fore.translate(0,-0.135,0);
 LP.band=new THREE.CylinderGeometry(0.046,0.046,0.06,6);LP.band.translate(0,-0.22,0);
 LP.hand=new THREE.BoxGeometry(0.07,0.1,0.05);LP.hand.translate(0,-0.05,0);
-LP.headband=new THREE.BoxGeometry(0.212,0.035,0.232);LP.headband.translate(0,0.235,0.005);
+LP.headband=new THREE.BoxGeometry(0.212,0.04,0.222);LP.headband.translate(0,0.255,0.005);
+LP.curl=new THREE.BoxGeometry(0.075,0.075,0.075);
+LP.longB=new THREE.BoxGeometry(0.23,0.3,0.05);LP.longB.translate(0,0.17,-0.1);
 const lpMat=(opts)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.78,metalness:0,flatShading:true},opts));
 
 function buildFigure(p,kit){
@@ -573,10 +593,11 @@ function buildFigure(p,kit){
   }
   const spine=grp(pelvis,0,0.06,0);const torso=add(LP.torso,jersey,spine);torso.scale.z=0.64;
   const neck=grp(spine,0,0.58,0);add(LP.neck,skinM,neck);const head=add(LP.head,headMats,neck);
+  {const hs=hsOf(p);const hairM=lpMat({color:hair});if(hs===1){for(const [cx,cz,cy] of [[-0.075,0.07,0.325],[0,0.075,0.335],[0.075,0.07,0.325],[-0.075,-0.02,0.34],[0.075,-0.02,0.34],[0,-0.03,0.345],[-0.075,-0.09,0.325],[0.075,-0.09,0.325],[0,-0.1,0.33]]){const c=add(LP.curl,hairM,neck);c.position.set(cx,cy,cz);}}if(hs===2)add(LP.longB,hairM,neck);}
   if(p.band!=null?p.band:p.num%4===1)add(LP.headband,bandColor,neck);
   const arms={};
   for(const [k,s] of [['L',1],['R',-1]]){
-    const sh=grp(spine,0.255*s,0.5,0);add(LP.cap,sleeveM,sh);add(LP.upper,skinM,sh);
+    const sh=grp(spine,0.255*s,0.5,0);add(LP.cap,skinM,sh);add(LP.upper,skinM,sh);
     const el=grp(sh,0,-0.3,0);add(LP.fore,skinM,el);add(LP.band,(k==='R'||p.num%2)?bandM:skinM,el);
     const hand=grp(el,0,-0.27,0);add(LP.hand,skinM,hand);const tip=grp(hand,0,-0.08,0.02);
     arms[k]={sh,el,hand,tip};
@@ -718,15 +739,25 @@ function badge(kind,col){
   x.restore();
   return c.toDataURL();
 }
-function drawAvatar(cv,p,kit){
-  const x=cv.getContext('2d'),w=cv.width,h=cv.height;
-  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2f6fd6');g.addColorStop(1,'#0e3c8c');x.fillStyle=g;x.fillRect(0,0,w,h);
-  x.fillStyle=kit.color;x.beginPath();x.ellipse(w/2,h*1.02,w*0.42,h*0.34,0,0,Math.PI*2);x.fill();
-  x.fillStyle=kit.trim;x.font=`600 ${h*0.22}px Teko, Impact, sans-serif`;x.textAlign='center';x.fillText(p.num,w/2,h*0.98);
-  x.fillStyle=SKIN[p.skin];x.fillRect(w*0.44,h*0.52,w*0.12,h*0.14);
-  x.beginPath();x.ellipse(w/2,h*0.42,w*0.17,h*0.21,0,0,Math.PI*2);x.fill();
-  x.fillStyle=HAIR[(p.hair!=null?p.hair:(p.num+p.skin))%HAIR.length];x.beginPath();x.ellipse(w/2,h*0.29,w*0.18,h*0.1,0,Math.PI,0);x.fill();
+function drawPortrait(cv,p,kit){
+  const x=cv.getContext('2d'),w=cv.width,h=cv.height;const tone=SKIN[p.skin],hair=HAIR[(p.hair!=null?p.hair:(p.num+p.skin))%HAIR.length];
+  const hs=hsOf(p),beard=p.beard!=null?!!p.beard:(p.num%3)===2,band=p.band!=null?!!p.band:p.num%4===1,dk=shade(tone,-.22);
+  const R=(c,a,b,cw,ch)=>{x.fillStyle=c;x.fillRect(w*a,h*b,w*cw,h*ch);};
+  x.fillStyle='#ffffff';x.fillRect(0,0,w,h);
+  R(tone,0.03,0.66,0.17,0.34);R(tone,0.8,0.66,0.17,0.34);
+  R(kit.color,0.2,0.64,0.6,0.36);R(shade(kit.color,-.12),0.2,0.64,0.6,0.025);
+  x.fillStyle=kit.accent;x.font='900 '+(h*0.3)+'px Teko, Impact, sans-serif';x.textAlign='center';x.textBaseline='alphabetic';x.fillText(String(p.num),w/2,h*0.97);
+  R(tone,0.44,0.56,0.12,0.1);R(tone,0.3,0.1,0.4,0.5);
+  if(hs===0)R(hair,0.3,0.1,0.4,0.1);
+  if(hs===1){R(hair,0.3,0.1,0.4,0.07);R(hair,0.27,0.02,0.46,0.1);R(hair,0.31,0.0,0.38,0.05);}
+  if(hs===2){R(hair,0.3,0.1,0.4,0.1);R(hair,0.22,0.1,0.09,0.55);R(hair,0.69,0.1,0.09,0.55);}
+  if(band)R(kit.accent,0.29,0.2,0.42,0.05);
+  R('#ffffff',0.36,0.33,0.1,0.04);R('#ffffff',0.54,0.33,0.1,0.04);R('#111111',0.4,0.33,0.04,0.04);R('#111111',0.54,0.33,0.04,0.04);
+  R(hair,0.36,0.29,0.1,0.025);R(hair,0.54,0.29,0.1,0.025);
+  R(dk,0.47,0.35,0.06,0.14);R('#9a5a4a',0.42,0.54,0.16,0.03);
+  if(beard){R(hair,0.34,0.5,0.32,0.05);R(hair,0.3,0.46,0.06,0.14);R(hair,0.64,0.46,0.06,0.14);R(hair,0.36,0.58,0.28,0.03);R('#7a4a40',0.42,0.54,0.16,0.03);}
 }
+function drawAvatar(cv,p,kit){drawPortrait(cv,p,kit);}
 
 /* ================= ROSTER SCENE ================= */
 function lowPolyTex(){
@@ -2192,7 +2223,7 @@ function renderSettings(){
 /* ---------- player edit ---------- */
 let EDIT=null;
 const SKIN_N=['밝은','연한','중간','짙은','어두운'];
-function openEdit(p){EDIT={id:p.id,first:p.first,last:p.last,num:p.num,skin:p.skin,hair:p.hair!=null?p.hair:((p.num+p.skin)%HAIR.length),band:p.band!=null?!!p.band:(p.num%4===1),beard:p.beard!=null?!!p.beard:(p.num%3===2),msg:''};
+function openEdit(p){EDIT={id:p.id,first:p.first,last:p.last,num:p.num,skin:p.skin,hair:p.hair!=null?p.hair:((p.num+p.skin)%HAIR.length),hs:hsOf(p),band:p.band!=null?!!p.band:(p.num%4===1),beard:p.beard!=null?!!p.beard:(p.num%3===2),msg:''};
   G.sheet='edit';$('#sheet').hidden=false;$('#sheetT').textContent='Edit Player';$('#sheetSub').textContent='이름 · 등번호 · 외형 (키·몸무게·능력치는 바꿀 수 없어요)';clearInterval(sheetTimer);renderEdit();}
 function renderEdit(){
   const E=EDIT;const body=$('#sheetBody');
@@ -2200,17 +2231,19 @@ function renderEdit(){
     '<label class="fld">이름<input id="edFirst" maxlength="12" value="'+esc(E.first)+'"></label><label class="fld">성<input id="edLast" maxlength="12" value="'+esc(E.last)+'"></label><label class="fld">등번호<input id="edNum" type="number" min="0" max="99" value="'+E.num+'"></label>'+
     '<div class="fld">피부<div class="swatches" id="edSkin">'+SKIN.map((c,i)=>'<button class="sw'+(E.skin===i?' on':'')+'" data-i="'+i+'" style="background:'+c+'" title="'+SKIN_N[i]+'"></button>').join('')+'</div></div>'+
     '<div class="fld">머리색<div class="swatches" id="edHair">'+HAIR.map((c,i)=>'<button class="sw'+(E.hair===i?' on':'')+'" data-i="'+i+'" style="background:'+c+'"></button>').join('')+'</div></div>'+
+    '<div class="fld">머리 모양<div class="lu-chips">'+['짧은머리','곱슬','긴머리','대머리'].map((n,i)=>'<button class="chipbtn'+(E.hs===i?' on':'')+'" data-hs="'+i+'">'+n+'</button>').join('')+'</div></div>'+
     '<div class="fld">옵션<div class="lu-chips"><button class="chipbtn'+(E.band?' on':'')+'" id="edBand">헤어밴드</button><button class="chipbtn'+(E.beard?' on':'')+'" id="edBeard">수염</button></div></div>'+
     (E.msg?'<p class="warn">'+E.msg+'</p>':'')+'<div class="acts"><button class="btn primary" id="edSave">저장</button><button class="btn" id="edCancel">취소</button></div></div></div>';
-  const prev=()=>{const p=findPlayer(E.id);drawAvatar($('#edPrev'),Object.assign({},p,{num:E.num,skin:E.skin,hair:E.hair}),HOME);};prev();
+  const prev=()=>{const p=findPlayer(E.id);drawAvatar($('#edPrev'),Object.assign({},p,{num:E.num,skin:E.skin,hair:E.hair,hairStyle:E.hs,band:E.band,beard:E.beard}),HOME);};prev();
   $('#edFirst').oninput=e=>{E.first=e.target.value;};$('#edLast').oninput=e=>{E.last=e.target.value;};$('#edNum').oninput=e=>{E.num=clamp(parseInt(e.target.value)||0,0,99);prev();};
   $('#edSkin').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{E.skin=+b.dataset.i;renderEdit();});$('#edHair').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{E.hair=+b.dataset.i;renderEdit();});
+  $('#sheetBody').querySelectorAll('[data-hs]').forEach(b=>b.onclick=()=>{E.hs=+b.dataset.hs;renderEdit();});
   $('#edBand').onclick=()=>{E.band=!E.band;renderEdit();};$('#edBeard').onclick=()=>{E.beard=!E.beard;renderEdit();};
   $('#edCancel').onclick=closeSheet;
   $('#edSave').onclick=()=>{const p=findPlayer(E.id);const f=E.first.trim(),l=E.last.trim();
     if(!f||!l){E.msg='이름과 성을 입력하세요';renderEdit();return;}
     if(allHome().some(q=>q!==p&&q.num===E.num)){E.msg='이미 쓰고 있는 등번호예요 (#'+E.num+')';renderEdit();return;}
-    const c={first:f,last:l.toUpperCase(),num:E.num,skin:E.skin,hair:E.hair,band:E.band,beard:E.beard};Object.assign(p,c);SAVE.custom[p.id]=c;persist();layoutRosterFigs();buildBench();closeSheet();};
+    const c={first:f,last:l.toUpperCase(),num:E.num,skin:E.skin,hair:E.hair,hairStyle:E.hs,band:E.band,beard:E.beard};Object.assign(p,c);SAVE.custom[p.id]=c;persist();layoutRosterFigs();buildBench();closeSheet();};
 }
 /* ---------- season / league ---------- */
 const TEAM_DEFS=[{id:'bus',name:'BUSAN COMETS',short:'BUS',color:'#d3263a',accent:'#4b1d8f',shorts:'#a3192a',trim:'#ffe3e7',rating:70},
@@ -2338,31 +2371,28 @@ function startLineup(){
 function renderLineup(){
   const {n,sort,pos,mode}=LU;const body=$('#sheetBody');const sel=LU.sel.map(findPlayer).filter(Boolean);
   const chips=(arr,cur,key)=>arr.map(([v,l])=>'<button class="chipbtn'+(cur===v?' on':'')+'" data-'+key+'="'+v+'">'+l+'</button>').join('');
-  body.innerHTML='<div class="lu-grid"><div class="lu-left"><div class="board" id="luBoard"><canvas></canvas></div><div class="card lu-sum" id="luSum"></div></div>'+
-    '<div class="lu-right"><div class="card lu-bar"><div class="lu-chips"><span>정렬</span>'+chips([['ovr','종합'],['pass','패스'],['dribble','드리블'],['dunk','덩크'],['layup','레이업'],['shoot','슛']],sort,'sort')+'</div>'+
-    '<div class="lu-chips"><span>포지션</span>'+chips([['ALL','전체'],...POS_ORDER.map(p=>[p,p])],pos,'pos')+'</div>'+
+  let list=allHome().filter(pp=>pos==='ALL'||pp.pos===pos);
+  const val=pp=>sort==='ovr'?ovr(pp):pp.stats[sort];list.sort((a,b)=>val(b)-val(a));
+  const PS=5,pages=Math.max(1,Math.ceil(list.length/PS));LU.page=clamp(LU.page||0,0,pages-1);
+  body.innerHTML='<div class="lu2"><div class="lu2-bar"><div class="lu-chips"><span>정렬</span>'+chips([['ovr','종합'],['pass','패스'],['dribble','드리블'],['dunk','덩크'],['layup','레이업'],['shoot','슛']],sort,'sort')+'</div>'+
+    '<div class="lu-chips"><span>포지션</span>'+chips([['ALL','전체'],...POS_ORDER.map(q=>[q,q])],pos,'pos')+'</div>'+
     '<div class="lu-act"><b class="lu-count'+(sel.length===n?' ok':'')+'">'+sel.length+' / '+n+'</b><button class="btn" id="luRec">추천 라인업</button><button class="btn primary" id="luGo"'+(sel.length===n?'':' disabled')+'>시작</button></div>'+(LU.msg?'<p class="warn">'+LU.msg+'</p>':'')+'</div>'+
-    '<div class="lu-cards" id="luCards"></div></div></div>';
+    '<div class="lu2-grid"><div class="board" id="luBoard"><canvas></canvas></div></div>'+
+    '<div class="lu2-pager"><button class="btn" id="luPrev"'+(LU.page<=0?' disabled':'')+'>←</button><b>'+(LU.page+1)+' / '+pages+'</b><button class="btn" id="luNext"'+(LU.page>=pages-1?' disabled':'')+'>→</button></div></div>';
   const board=$('#luBoard');drawHalfCourt(board.querySelector('canvas'));
   const plan=SAVE.plans[SAVE.activePlan]||DEFAULT_PLANS[0];
   sortPos(sel).forEach((q,i)=>{const t=document.createElement('div');t.className='tok sel';t.style.cursor='default';t.innerHTML='<span class="n">'+esc(shortName(q))+'</span><b>'+q.pos+'</b>';placePct(t,plan[i][0],plan[i][1]);board.appendChild(t);});
-  // summary
-  const avg=k=>sel.length?Math.round(sel.reduce((a,p)=>a+p.stats[k],0)/sel.length):0;
-  const posTxt=n===5?'<div class="lu-pos">'+POS_ORDER.map(p=>'<span class="'+(sel.some(q=>q.pos===p)?'ok':'no')+'">'+p+(sel.some(q=>q.pos===p)?' ✓':' ✗')+'</span>').join('')+'</div>':'';
-  $('#luSum').innerHTML='<div class="lu-sumh">팀 평균 능력치</div>'+STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(avg(k))+'<b style="color:'+heat(avg(k))+'">'+(sel.length?avg(k):'–')+'</b></div>').join('')+posTxt+'<div class="muted lu-names">'+(sel.length?sortPos(sel).map(p=>esc(p.last)).join(' · '):'선수를 선택하세요')+'</div>';
-  // cards
-  let list=allHome().filter(p=>pos==='ALL'||p.pos===pos);
-  const val=p=>sort==='ovr'?ovr(p):p.stats[sort];list.sort((a,b)=>val(b)-val(a));
-  const box=$('#luCards');
-  list.forEach(p=>{const on=LU.sel.includes(p.id);const c=document.createElement('button');c.className='card pc'+(on?' sel':'');
-    c.innerHTML=(on?'<span class="pcbadge">선발</span>':'')+'<div class="pch"><canvas width="88" height="88"></canvas><div><div class="pcn">'+esc(p.first)+' '+esc(p.last)+'</div><div class="pcp">'+p.pos+' · #'+p.num+' · <span style="color:'+heat(ovr(p))+'">★'+ovr(p)+'</span></div><div class="body-line">'+p.h+'cm / '+p.w+'kg / '+p.ws+'cm</div></div></div>'+
-      STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(p.stats[k])+'<b style="color:'+heat(p.stats[k])+'">'+p.stats[k]+'</b></div>').join('');
-    drawAvatar(c.querySelector('canvas'),p,HOME);
-    c.onclick=()=>{if(on)LU.sel=LU.sel.filter(i=>i!==p.id);else if(LU.sel.length<n)LU.sel.push(p.id);else{LU.msg='최대 '+n+'명까지 선택할 수 있어요 — 한 명을 먼저 빼세요';renderLineup();return;}LU.msg='';renderLineup();};
+  const box=body.querySelector('.lu2-grid');
+  list.slice(LU.page*PS,LU.page*PS+PS).forEach(pp=>{const on=LU.sel.includes(pp.id);const c=document.createElement('button');c.className='pc2'+(on?' sel':'');
+    c.innerHTML=(on?'<span class="pcbadge">선발</span>':'')+'<div class="pcl"><div class="pcn">'+esc(pp.first)+'<br>'+esc(pp.last)+'</div><div class="pcp">'+pp.pos+'</div><div class="body-line">'+pp.h+'cm / '+pp.w+'kg / '+pp.ws+'cm</div>'+
+      '<div class="pcs">'+STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(pp.stats[k])+'<b style="color:'+heat(pp.stats[k])+'">'+pp.stats[k]+'</b></div>').join('')+'</div></div><canvas class="pcpic" width="176" height="176"></canvas>';
+    drawPortrait(c.querySelector('canvas'),pp,HOME);
+    c.onclick=()=>{if(on)LU.sel=LU.sel.filter(q=>q!==pp.id);else if(LU.sel.length<n)LU.sel.push(pp.id);else{LU.msg='최대 '+n+'명까지 선택할 수 있어요 — 한 명을 먼저 빼세요';renderLineup();return;}LU.msg='';renderLineup();};
     box.appendChild(c);});
-  body.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{LU.sort=b.dataset.sort;renderLineup();});
-  body.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{LU.pos=b.dataset.pos;renderLineup();});
-  $('#luRec').onclick=()=>{LU.sel=recommend(n).map(p=>p.id);LU.msg='';renderLineup();};
+  body.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{LU.sort=b.dataset.sort;LU.page=0;renderLineup();});
+  body.querySelectorAll('[data-pos]').forEach(b=>b.onclick=()=>{LU.pos=b.dataset.pos;LU.page=0;renderLineup();});
+  $('#luPrev').onclick=()=>{LU.page--;renderLineup();};$('#luNext').onclick=()=>{LU.page++;renderLineup();};
+  $('#luRec').onclick=()=>{LU.sel=recommend(n).map(q=>q.id);LU.msg='';renderLineup();};
   $('#luGo').onclick=startLineup;
 }
 const MODE_NAME={real:'Real 5v5','1v1':'1v1','3v3':'3v3',practice:'Practice'};
@@ -2465,8 +2495,8 @@ window.addEventListener('pointerdown',()=>autoFS(),{capture:true});window.addEve
 $('#fsBtn').onclick=e=>{e.stopPropagation();fsTried=true;toggleFS();};$('#fsBtn').addEventListener('mousedown',e=>e.preventDefault());
 /* ================= LOBBY ================= */
 const LB={scene:new THREE.Scene(),cam:new THREE.PerspectiveCamera(28,1,0.1,50),fig:null};
-LB.scene.add(new THREE.HemisphereLight(0xffffff,0x2a4a8a,0.95));
-{const dl=new THREE.DirectionalLight(0xffffff,1.1);dl.position.set(2,4,4);LB.scene.add(dl);
+LB.scene.add(new THREE.HemisphereLight(0xffffff,0x2a4a8a,0.6));
+{const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(2,4,4);LB.scene.add(dl);
  const base=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshBasicMaterial({color:0x08285a,transparent:true,opacity:.6}));base.rotation.x=-Math.PI/2;base.scale.set(1.5,0.72,1);base.position.y=0.004;LB.scene.add(base);
  LB.cam.position.set(0,1.2,6.4);LB.cam.lookAt(0,0.98,0);}
 function buildLobbyFig(){
