@@ -201,6 +201,8 @@ body.touch #cardsL,body.touch #cardsR,body.touch #toprow,body.touch #hint{displa
 #mvB{position:absolute;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));width:clamp(72px,22vh,96px);height:clamp(72px,22vh,96px);border-radius:50%;border:0;background:#fff;color:#111;font:800 clamp(15px,4.6vh,22px)/1.1 var(--sans);pointer-events:auto;touch-action:none;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35);}
 #mvB small{display:block;font:600 clamp(7px,1.9vh,10px)/1.15 var(--sans);margin-top:2px;}
 #mvB.on{background:#ffe9a8;}
+#tLock{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(14px + clamp(72px,22vh,96px) + 14px + clamp(52px,15vh,66px) + 10px + env(safe-area-inset-bottom,0px));width:clamp(52px,15vh,66px);height:clamp(52px,15vh,66px);border-radius:50%;border:0;background:#fff;color:#111;font:800 clamp(11px,2.8vh,14px)/1.05 var(--sans);pointer-events:auto;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35);}
+#tLock.on{background:#ffd24a;}
 #tPersp{position:absolute;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(14px + clamp(72px,22vh,96px) + 14px + env(safe-area-inset-bottom,0px));width:clamp(52px,15vh,66px);height:clamp(52px,15vh,66px);border-radius:50%;border:0;background:#fff;color:#111;font:800 clamp(9px,2.5vh,12px)/1.05 var(--sans);pointer-events:auto;padding:0;box-shadow:0 2px 8px rgba(0,0,0,.35);word-break:break-all;}
 
 /* ---- Lineup (card style) ---- */
@@ -362,6 +364,7 @@ body.team{background:radial-gradient(ellipse 80% 70% at 50% 40%,#b83a3a,#7a2327)
 .kc.press{transform:translateY(2px);background:linear-gradient(180deg,#8d909a,#6b6e79);color:#fff;}
 .kc.press .top i{color:#fff;}
 .kc.off{opacity:.42;filter:grayscale(.5);}
+.kc::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd,0)*100%);background:rgba(20,20,30,.45);pointer-events:none;}
 .kc.reb{width:100%;flex-direction:row;align-items:center;justify-content:center;gap:10px;height:calc(var(--cw)*.78);}
 .kc.reb .top{padding:0;display:flex;gap:10px;align-items:baseline;}
 .kc.reb .top b{font-size:clamp(13px,calc(var(--cw)*.27),18px);}
@@ -563,6 +566,7 @@ body.aiming #c{cursor:crosshair;}
     <button id="tPause" class="card" aria-label="일시정지">☰</button>
     <div id="joy"><b class="jw">W</b><b class="ja">A</b><b class="jd">D</b><b class="js">S</b><i id="joyK"></i></div>
     <button id="tPersp">Perspective</button>
+    <button id="tLock">Lock</button>
     <div id="atk"><svg id="wheel" viewBox="-100 -100 200 200"></svg><button id="atkC">Attack</button></div>
     <button id="mvB">MOVE<small>(꾹 누르면<br>5가지 드리블<br>나옴)</small></button>
   </div>
@@ -573,7 +577,7 @@ body.aiming #c{cursor:crosshair;}
   <div class="card dlg">
     <h2>일시정지</h2>
     <div class="keys-grid">
-      <div><b>1 · 2 · 3 · 4</b><span>공격: 슛 · 레이업 · 플로터 · 덩크 / 수비: 1 스틸 · 2 블록(위에서 내려치기)</span></div>
+      <div><b>1 · 2 · 3 · 4</b><span>공격: 슛 · 레이업 · 플로터 · 덩크 / 수비: 1 스틸 · 2 블록(걸으면서 공 쳐내기, Space+2 = 점프 블록)</span></div>
       <div><b>Space + 1 / 2 / 3 / 4</b><span>점프 연계 — 뜬 상태에서 점프슛 · 점프 레이업 · 점프 플로터 · 익스트림 덩크</span></div>
       <div><b>1 / 3 길게</b><span>슛 게이지 — 초록 구간에서 손을 떼면 성공률 상승 (설정에서 끌 수 있어요)</span></div>
       <div><b>Shift</b><span>누르고 이동 = 달리기</span></div>
@@ -585,6 +589,7 @@ body.aiming #c{cursor:crosshair;}
       <div><b>G</b><span>픽앤롤 — 가까운 빅맨이 스크린을 서고 림으로 롤링해요</span></div>
       <div><b>B</b><span>교체 (Real 5v5) — 체력이 떨어진 선수를 벤치와 바꿔요</span></div>
       <div><b>Ctrl</b><span>시점 전환: 가로 ↔ 반코트</span></div>
+      <div><b>Z</b><span>시점 고정 — 조작 중인 선수를 따라가는 3인칭 (가로·반코트 모두)</span></div>
       <div><b>마우스 휠</b><span>줌 3단 (축소 · 원래 · 확대)</span></div>
       <div><b>Alt + 1~4</b><span>작전 전환</span></div>
     </div>
@@ -1304,7 +1309,20 @@ function deepPoint(pl){const h=hoopOf(pl.team);h.y=0;const v=pl.pos.clone().sub(
 function outsideArcPoint(pl){const h=hoopOf(pl.team);h.y=0;const v=pl.pos.clone().sub(h);v.y=0;if(v.x*dirOf(pl.team)>-0.2)v.x=-dirOf(pl.team)*1.5;v.normalize();let p=h.addScaledVector(v,R3+0.45);if(Math.abs(p.z)>HW-0.3)p.z=Math.sign(p.z)*(HW-0.3);return p;}
 
 function nearestOpp(pl){let b=null,bd=1e9;for(const o of T[1-pl.team]){const d=d2(o.pos,pl.pos);if(d<bd){bd=d;b=o;}}return b;}
-function doBlock(pl){if(!doJump(pl,true))return false;pl.jump.swat=true;pl.jump.peak=Math.max(0.35,pl.vert*1.0*stamV(pl));return true;}
+function doBlock(pl){
+  if(pl.air||pl.jump){
+    if(pl.jump){pl.jump.swat=true;return true;}
+    if(!doJump(pl,true))return false;pl.jump.swat=true;pl.jump.peak=Math.max(0.35,pl.vert*1.0*stamV(pl));return true;}
+  if(pl.anim||pl.stunT>0)return false;
+  pl.swatT=0.38;if(G.stamOn)pl.stam=Math.max(0,pl.stam-0.8);
+  const h=ball.holder;
+  if(h&&h.team!==pl.team&&ball.state==='held'&&d2(h.pos,pl.pos)<1.6&&!h.anim){
+    const p=clamp(0.14+pl.def*0.0028+(pl.data.ws-200)*0.0016-h.data.stats.dribble*0.0016,0.06,0.5);
+    if(Math.random()<p){const away=h.pos.clone().sub(pl.pos).setY(0);if(away.length()<0.1)away.set(dirOf(pl.team),0,0);away.normalize().multiplyScalar(rnd(2.5,4));away.y=rnd(1.2,2.2);
+      loose(ball.pos.clone(),away,pl.team);bx(pl,'stl');feed(pl,'공을 쳐냈다!');toast('SWAT!',pl.data.last+'이(가) 공을 쳐냈습니다');sfx('block');}
+    else feed(pl,'스웻 실패');}
+  return true;
+}
 function doJump(pl,block,quick){
   if(pl.jump||pl.anim)return false;pl.jump={t:quick?0:-0.12,dur:0.74,peak:Math.max(0.3,pl.vert*0.92*stamV(pl))};if(G.stamOn)pl.stam=Math.max(0,pl.stam-1.5);pl.pose='contest';pl.poseT=0.74;
   if(block){const h=ball.holder;if(h&&h.team!==pl.team&&d2(h.pos,pl.pos)<2.4){const v=h.pos.clone().sub(pl.pos).setY(0);const L=v.length();if(L>0.7)pl.vel.copy(v.multiplyScalar(2.2/L));}}
@@ -1507,6 +1525,7 @@ function releaseShot(pl,type,from,mods){
   for(const d of T[1-pl.team]){const dd=d2(d.pos,pl.pos);if(dd>(hasB(d,'rim')?2.2:1.9))continue;
     let c;const usr=isHuman(d);const airOK=d.jump&&(usr?(d.jump.t>=0&&d.jump.t<d.jump.dur*0.95):d.jumpY>0.08);
     if(airOK&&dd<(hasB(d,'rim')?2.2:1.9)&&(d.reach+(usr?d.jump.peak*0.85:d.jumpY))>=(pl.reach+pl.jumpY)-0.35){c=(usr?(d.jump&&d.jump.swat?1.0:0.92):0.3)*(hasB(d,'rim')?1.1:1)*({dunk:0.9,logo:0.5,fadeaway:0.6}[type]||1);if(c>bc){bc=c;bl=d;}continue;}
+    if(d.swatT>0&&!d.jump){const hi=(d.reach+0.2)-(pl.reach+pl.jumpY);c=clamp((isHuman(d)?0.55:0.2)*(1+hi*1.2),0.05,0.8)*({logo:0.3,fadeaway:0.5,floater:0.7,dunk:0.4,reverse:0.5}[type]||1);if(c>bc){bc=c;bl=d;}continue;}
     if(d.jump&&d.jumpY>0.12)c=0.08+d.def*0.003+((d.reach+d.jumpY)-(pl.reach+pl.jumpY))*0.6;else if(dd<1.1)c=(d.def/100)*0.07*(1+(d.reach-pl.reach)*2.2);else c=0;
     c*=({logo:0.3,fadeaway:0.5,floater:0.6,dunk:0.7,reverse:0.6}[type]||1)*(mods.euro?0.6:1)*(mods.alley?0.5:1);if(c>bc){bc=c;bl=d;}}
   if(bl&&Math.random()<clamp(bc,0,0.95)){const away=pl.pos.clone().sub(hoop);away.y=0;away.normalize().multiplyScalar(rnd(2.5,4.5));away.y=rnd(0.5,2);away.z+=rnd(-2,2);
@@ -1743,6 +1762,7 @@ function animFigure(pl,dt){
   if(pl.poseT>0){pl.poseT-=dt;if(pl.poseT<=0&&(pl.pose==='contest'||pl.pose==='steal'))pl.pose=null;}
   const [name,t,mir]=chooseClip(pl);f.clip=name;
   const P=clip(name,pl,t);if(mir)mirrorPose(P);
+  if(pl.swatT>0&&!pl.jump&&!pl.anim){const u=1-pl.swatT/0.38,dn=sm(clamp((u-0.3)/0.5,0,1));P.lSx=P.rSx=-2.9+2.1*dn;P.lSz=P.rSz=0.22;P.lE=P.rE=-0.12-0.5*dn;P.lean+=0.2*dn;}
   if(LOCO.includes(name)){P.side+=clamp(pl.turn*0.035,-0.14,0.14)*Math.max(0.3,pl.amp);P.lean+=clamp(pl.acc*0.03,-0.26,0.24);}
   if(pl.turnAmt>0.05&&!pl.anim&&['idle','defense','dribbleIdle','triple','land'].includes(name)){const q=Math.sin(pl.turnPh),k=pl.turnAmt;P.lK+=0.4*k*Math.max(0,q);P.rK+=0.4*k*Math.max(0,-q);P.lH-=0.2*k*Math.max(0,q);P.rH-=0.2*k*Math.max(0,-q);P.py-=0.03*k;}
   if(name==='catch')P.twist+=clamp(pl.headY*0.45,-0.45,0.45);
@@ -1835,6 +1855,7 @@ function step(dt){
   if(G.replayReq&&G.t>=G.replayReq.at){const rq=G.replayReq;G.replayReq=null;startReplay(rq);if(G.replay)return;}
   if(false){REC.acc+=dt;if(REC.acc>=1/30){REC.acc-=1/30;REC.buf.push(snap());if(REC.buf.length>200)REC.buf.shift();}}
   for(const k in G.cds)G.cds[k]=Math.max(0,G.cds[k]-dt);G.stealCd=Math.max(0,G.stealCd-dt);if(G.isoT>0)G.isoT-=dt;
+  for(const p of ALL){if(p.swatT>0)p.swatT-=dt;}
   for(const p of ALL){if(p.jump&&!p.anim){const J=p.jump;J.t+=dt;p.jumpY=J.t<0?0:jcurve(J.t/J.dur)*J.peak;if(J.t>=J.dur){p.jump=null;p.jumpY=0;p.landT=0.25;}}}
   const live=G.deadT<=0&&ball.state!=='dead';
   if(!NET.party&&G.poss!==0&&ball.holder&&ball.holder.team===1&&ball.state==='held'&&G.manualCtrl<0&&G.deadT<=0){G.autoT-=dt;if(G.autoT<=0){G.autoT=0.25;const cur=T[0][G.ctrl];
@@ -1888,10 +1909,10 @@ function updateCamera(dt){
   ALL.forEach(p=>{p.fig.root.visible=true;p.tag.visible=true;});
   if(cam.fov!==48){cam.fov=48;cam.updateProjectionMatrix();}
   G.zoomApply=ZOOM_D[G.zl+1];
-  net.jumbo.visible=true;net.lights.visible=true;const subj=(G.poss===0&&ball.holder&&ball.holder.team===0&&ball.state==='held')?ball.holder:c;const bx=clamp(subj.pos.x,-HL,HL);const dir=dirOf(G.poss);const want=new V3(),look=new V3();cam.up.set(0,1,0);
+  net.jumbo.visible=true;net.lights.visible=true;const lk=!!G.camLock;const subj=(!lk&&G.poss===0&&ball.holder&&ball.holder.team===0&&ball.state==='held')?ball.holder:c;const bx=clamp(subj.pos.x,-HL,HL);const dir=dirOf(G.poss);const want=new V3(),look=new V3();cam.up.set(0,1,0);
   switch(G.cam){
-    case 1:want.set(bx*0.85,12.2,22.5);look.set(bx*0.9,0.5,0);break;
-    case 2:{let lu=clamp(bx*dir+3,-HL+7,HX-4),cu=lu-13.5;if(cu<-HL-1.2){cu=-HL-1.2;lu=Math.max(lu,cu+6.5);}look.set(dir*lu,0.9,0);want.set(dir*cu,7.4,0);break;}
+    case 1:if(lk){want.set(c.pos.x,6.6,c.pos.z+10.5);look.set(c.pos.x,1.0,c.pos.z);}else{want.set(bx*0.85,12.2,22.5);look.set(bx*0.9,0.5,0);}break;
+    case 2:if(lk){want.set(c.pos.x-dir*8.8,4.9,c.pos.z);look.set(c.pos.x+dir*5,1.0,c.pos.z);break;}{let lu=clamp(bx*dir+3,-HL+7,HX-4),cu=lu-13.5;if(cu<-HL-1.2){cu=-HL-1.2;lu=Math.max(lu,cu+6.5);}look.set(dir*lu,0.9,0);want.set(dir*cu,7.4,0);break;}
     case 3:net.jumbo.visible=false;net.lights.visible=false;want.set(0,26,0.001);look.set(0,0,0);cam.up.set(0,0,-1);break;
     case 4:{const f=new V3(Math.sin(c.yaw),0,Math.cos(c.yaw));const h=hoopOf(G.poss);const back=h.clone().sub(c.pos).setY(0).normalize();want.copy(c.pos).addScaledVector(back,-5.2).setY(3.4);want.x=clamp(want.x,-HL-0.8,HL+0.8);want.z=clamp(want.z,-HW-1.5,HW+1.5);look.copy(c.pos).addScaledVector(back,4).setY(1.2);break;}
     case 5:{if(G.keys.ArrowLeft)G.orbit.yaw-=dt*1.5;if(G.keys.ArrowRight)G.orbit.yaw+=dt*1.5;if(G.keys.ArrowUp)G.orbit.pitch=clamp(G.orbit.pitch+dt,0.1,1.45);if(G.keys.ArrowDown)G.orbit.pitch=clamp(G.orbit.pitch-dt,0.1,1.45);
@@ -1925,8 +1946,9 @@ function keySkill(code){code=normCode(code);if(code==='KeyG')return ctrlHas()?'p
   const di=CARDS_OFF.findIndex(k=>k[0]===code);
   if(di>=0){if(ctrlHas())return CARDS_OFF[di][1];if(inDefense()&&CARDS_DEF[di])return CARDS_DEF[di][1];return null;}
   const dr=CARDS_DRIB.find(k=>k[0]===code);return dr?dr[1]:null;}
-function skillAvail(k){const c=T[0][G.ctrl];if(!k||!c||(c.anim&&!(c.anim.type==='move'&&c.anim.t>=MOVE_DUR[c.anim.mv]*0.5&&ctrlHas()))||(c.jump&&!((k==='shoot'||k==='dunk'||k==='layup'||k==='floater')&&ctrlHas()))||c.stunT>0||G.deadT>0||G.mode!=='game')return false;
-  if(k==='block')return !ctrlHas()&&G.mode==='game';
+const SKILL_CD={spin:1.6,cross:1.1,between:1.3,behind:1.3,stepback:2.0,hesi:1.5,euro:2.4,hop:1.8,steal:1.2,block:1.1};
+function skillAvail(k){const c=T[0][G.ctrl];if(c&&c.cds&&c.cds[k]>G.t)return false;if(!k||!c||(c.anim&&!(c.anim.type==='move'&&c.anim.t>=MOVE_DUR[c.anim.mv]*0.5&&ctrlHas()))||(c.jump&&!(((k==='shoot'||k==='dunk'||k==='layup'||k==='floater')&&ctrlHas())||k==='block'))||c.stunT>0||G.deadT>0||G.mode!=='game')return false;
+  if(k==='block')return !ctrlHas()&&G.mode==='game'&&!c.anim;
   if(k==='steal'||k==='foul')return !ctrlHas()&&G.poss!==0&&T[1].length>0&&!!ball.holder&&ball.state==='held'&&ball.holder.team!==c.team;
   if(k==='pick')return ctrlHas()&&G.cds.pick<=0&&T[0].length>1&&T[1].length>0;
   return ctrlHas();}
@@ -1946,8 +1968,8 @@ function useKey(code,opts){code=normCode(code);flashCard(code);
   if(!k){toast('',/^Digit/.test(code)?(inDefense()?'수비 중에는 1 스틸 · 2 블록만 쓸 수 있어요':'공을 가지고 있을 때 쓸 수 있어요'):'드리블 기술은 공을 가진 선수만 쓸 수 있어요');return;}
     if(!skillAvail(k)){toast('',k==='steal'||k==='foul'?'상대가 공을 가지고 있을 때 쓸 수 있어요':k==='pick'?'공을 가진 상태에서 동료가 있을 때 쓸 수 있어요':'지금은 쓸 수 없어요');return;}
   const c=T[0][G.ctrl];if(!(opts&&opts.tap)&&SAVE.settings.gauge&&(k==='shoot'||k==='floater'))c.wantGauge=true;
-  c.air=(k==='shoot'||k==='dunk'||k==='layup'||k==='floater')&&!!(G.keys.Space||c.jump);if(c.jump&&c.air){c.jump=null;c.jumpY=0;c.pose=null;}
-  doSkill(c,k);c.wantGauge=false;c.air=false;}
+  c.air=(k==='shoot'||k==='dunk'||k==='layup'||k==='floater'||k==='block')&&!!(G.keys.Space||c.jump);if(c.jump&&c.air&&k!=='block'){c.jump=null;c.jumpY=0;c.pose=null;}
+  const okk=doSkill(c,k);c.wantGauge=false;c.air=false;if(okk&&SKILL_CD[k]){(c.cds||(c.cds={}))[k]=G.t+SKILL_CD[k];}}
 
 /* --- left-drag: the ball handler draws a stroke; where it ends decides pass or shot --- */
 const ink=$('#ink'),inkX=ink.getContext('2d');
@@ -2054,6 +2076,7 @@ window.addEventListener('keydown',e=>{
   if(isCardKey(e.code)){e.preventDefault();if(!e.repeat)useKey(e.code);return;}
   if(e.code==='ControlLeft'||e.code==='ControlRight'){e.preventDefault();if(!e.repeat)setView((G.view+1)%VIEWS.length);return;}
   if(e.code==='KeyV'){setView((G.view+1)%VIEWS.length);return;}
+  if(e.code==='KeyZ'){if(!e.repeat)toggleLock();return;}
   if(e.code==='Space'){e.preventDefault();if(e.repeat)return;pressJump();return;}
   if(e.code.startsWith('Arrow'))e.preventDefault();
 });
@@ -2096,6 +2119,7 @@ function setCtrl(i,auto){
   if(G.aim&&!skillAvail(G.aim))G.aim=null;
   refreshHud();
 }
+function toggleLock(){G.camLock=!G.camLock;G.snapCam=true;toast('',G.camLock?'시점 고정 ON — 선수를 따라가요 (Z로 해제)':'시점 고정 OFF');}
 function setView(i){G.view=i;G.cam=VIEWS[i].cam;setPov('tp');toast('',`시점: ${VIEWS[i].n}`);}
 function setCam(n){G.cam=n;refreshHud();}
 function setPov(p){G.pov='tp';document.body.classList.remove('fp');document.body.classList.add('tp');G.snapCam=true;refreshHud();}
@@ -2134,8 +2158,9 @@ function hudTick(){
   const m=ctrlHas()?'off':(inDefense()?'def':(hudMode||'off'));if(m!==hudMode)buildLeftCards(m);
   const c=T[0][G.ctrl];const now=performance.now();const upd=now-lastPct>140;if(upd)lastPct=now;
   document.querySelectorAll('#cardsL .kc').forEach(b=>{b.classList.toggle('off',!skillAvail(b.dataset.k));
+    {const r=c&&c.cds?Math.max(0,(c.cds[b.dataset.k]||0)-G.t):0;b.style.setProperty('--cd',r>0?Math.min(1,r/(SKILL_CD[b.dataset.k]||1)):0);}
     if(upd){const p=b.querySelector('.pct');const t=keyPct(c,b.dataset.k);if(p.textContent!==t){p.textContent=t;p.style.color=t&&t!=='불가'?heat(parseInt(t)):'';}}});
-  document.querySelectorAll('#dribRow .kc').forEach(b=>b.classList.toggle('off',!skillAvail(b.dataset.k)));
+  document.querySelectorAll('#dribRow .kc').forEach(b=>{b.classList.toggle('off',!skillAvail(b.dataset.k));const r=c&&c.cds?Math.max(0,(c.cds[b.dataset.k]||0)-G.t):0;b.style.setProperty('--cd',r>0?Math.min(1,r/(SKILL_CD[b.dataset.k]||1)):0);});
   document.querySelectorAll('#rebRow .kc').forEach(b=>b.classList.toggle('off',b.dataset.k==='pick'?!skillAvail('pick'):(!c||!!c.jump||!!c.anim||G.deadT>0)));
   $('#subbar').hidden=!G.stamOn;if(G.stamOn&&c){$('#stamtxt').textContent='체력 '+Math.round(c.stam);$('#stamtxt').style.color=heat(100-c.stam);}
   {const gz=$('#gauge');const an=c&&c.anim;if(an&&an.gauge&&an.hold&&an.frozen&&SAVE.settings.gauge){const w=0.06+0.06*c.data.stats.shoot/100;gz.hidden=false;gz.querySelector('.gz').style.cssText='left:'+((0.55-w)/0.9*100)+'%;width:'+(2*w/0.9*100)+'%';gz.querySelector('.gp').style.cssText='left:'+((0.55-w*0.35)/0.9*100)+'%;width:'+(0.7*w/0.9*100)+'%';gz.querySelector('.gm').style.left=Math.min(100,an.g/0.9*100)+'%';}else gz.hidden=true;}
@@ -3055,7 +3080,7 @@ function buildTouch(){
   const A=$('#atkC'),M=$('#mvB');
   A.addEventListener('pointerdown',e=>swStart(e,false));A.addEventListener('pointermove',swMove);A.addEventListener('pointerup',swEnd);A.addEventListener('pointercancel',swEnd);
   M.addEventListener('pointerdown',e=>swStart(e,true));M.addEventListener('pointermove',swMove);M.addEventListener('pointerup',swEnd);M.addEventListener('pointercancel',swEnd);
-  $('#tPersp').onclick=()=>setView((G.view+1)%VIEWS.length);
+  $('#tPersp').onclick=()=>setView((G.view+1)%VIEWS.length);$('#tLock').onclick=()=>{toggleLock();$('#tLock').classList.toggle('on',!!G.camLock);};
   $('#tPause').onclick=()=>{if(G.mode==='game')togglePause();};
   document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#touch'))e.preventDefault();});
   renderWheel(true);
