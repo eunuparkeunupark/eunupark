@@ -237,14 +237,12 @@ body.touch{--u:clamp(3.6px,1.1vh,6.6px)}
     <button class="mt" id="bFull">Fullscreen</button>
   </nav>
   <div id="cta">
-    <button class="mt" id="joinBtn">Join Party</button>
-    <button class="mt" id="makeBtn">Make Party</button>
     <button class="mt" id="practiceBtn">Practice</button>
     <button class="mt" id="playBtn">PLAY</button>
   </div>
   <button id="pBadge" hidden></button>
   <div id="party" hidden></div>
-  <div id="brand">WhyGames | Boxing · Boxer model: “Boxer Low Poly 3D Model XD” by LowPolyFigures (Printables), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rigged and textured for this game.</div>
+  <div id="brand"><a href="../" style="color:inherit">WhyGames</a> | Boxing · Boxer model: “Boxer Low Poly 3D Model XD” by LowPolyFigures (Printables), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rigged and textured for this game.</div>
 </div>
 
 <div id="hud" hidden>
@@ -277,6 +275,8 @@ body.touch{--u:clamp(3.6px,1.1vh,6.6px)}
 <div id="overlay" hidden></div>
 <div id="modal" hidden></div>
 
+<script src="../shared/config.js"></script>
+<script src="../shared/whygames.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 // ===== Low-poly boxer rig (auto-skinned from the "Boxer Low Poly 3D Model XD" STL) =====
@@ -578,7 +578,7 @@ function sparkUpdate(dt){for(const s of sparks){if(s.life<=0)continue;s.life-=dt
 /* ================= FIGHTERS ================= */
 // w = wind-up, a = active, r = recovery (seconds); cd = per-limb cooldown
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function myName(){return (save.settings.name||'Eunu Park').trim().slice(0,16)||'Eunu Park'}
+function myName(){const u=window.WhyAuth&&WhyAuth.user;return ((u&&u.name)||'Player').trim().slice(0,16)||'Player'}
 const Party={cardOpen:true,code:null,host:false,peer:null,conn:null,members:[],note:'',err:false,mode:'',mock:/[?&]netmock=1/.test(location.search)};
 const pvp={on:false,acc:0,got:false};
 let netRes=null;
@@ -1268,13 +1268,11 @@ function settingsHTML(){const S=save.settings;
   <div class="row"><label for="hookMs"><b>Charge start time</b><br><span class="sub">Hold a mouse button this long to start charging a hook. Release to throw it</span></label><div><input type="range" id="hookMs" min="120" max="350" step="10" value="${S.hookMs}"> <span id="hookV">${S.hookMs}ms</span></div></div>
   <div class="row"><label for="sens"><b>Aim sensitivity</b><br><span class="sub">How fast the mouse moves your view up and down</span></label><div><input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="${S.sens}"> <span id="sensV">${S.sens.toFixed(1)}×</span></div></div>
   <div class="row"><div><b>Default camera</b></div>${seg('cam',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6']])}</div>
-  <div class="row"><label for="pname"><b>Player name</b><br><span class="sub">Shown to friends in a party</span></label><input id="pname" maxlength="16" value="${S.name||'Eunu Park'}" style="font:600 15px var(--ui);padding:6px 10px;border-radius:8px;border:1px solid var(--card-edge);width:150px"></div>
   <div class="row"><div><b>Sound</b></div>${seg('sound',[[true,'On'],[false,'Off']])}</div>
   <div class="row"><div><b>Reset records</b><br><span class="sub">Clears fights played here. Career base stays 91W 25L.</span></div><button class="btn" id="resetRec" style="padding:6px 12px">Reset</button></div>
   <div class="row"><div class="sub" style="margin:0">Boxer model: “Boxer Low Poly 3D Model XD” by LowPolyFigures on Printables, licensed CC BY 4.0. Auto-rigged and given a pixel texture for this game.</div></div>`}
 function openSettings(){openModal(settingsHTML());const m=$('modal');
   m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;let v=b.dataset.v;if(k==='cam'){v=+v;camStage=v}if(k==='sound')v=v==='true';save.settings[k]=v;persist();if(k==='sound')setCrowd(crowdBase);openSettings()});
-  $('pname').oninput=e=>{save.settings.name=e.target.value.trim().slice(0,16)||'Eunu Park';persist();refreshProfile()};
   $('sens').oninput=e=>{save.settings.sens=+e.target.value;$('sensV').textContent=(+e.target.value).toFixed(1)+'×';persist()};
   $('hookMs').oninput=e=>{save.settings.hookMs=+e.target.value;$('hookV').textContent=e.target.value+'ms';persist()};
   $('resetRec').onclick=e=>{if(e.target.dataset.sure){save.records=[];save.totals=structuredClone(defaults.totals);persist();refreshProfile();openSettings()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to confirm'}};
@@ -1323,30 +1321,39 @@ function renderParty(){
   if(!Party.code){p.hidden=true;p.innerHTML='';playBtnLabel();return}
   p.hidden=!Party.cardOpen;
   const rows=Party.members.map(m=>`<div class="mem">${esc(m.name)}${m.leader?' 👑':''}</div>`).join('')+(Party.members.length<2?'<div class="mem empty">Waiting for a player…</div>':'');
-  const note=Party.note||(Party.host?(Party.members.length>1?'Press START to begin the match.':'Share this code. Friends tap Join Party.'):'Waiting for the leader to start…');
+  const note=Party.note||(Party.host?(Party.members.length>1?'Press START to begin the match.':'Share this code. Friends join from the WhyGames menu.'):'Waiting for the leader to start…');
   p.innerHTML=`<h3>Party</h3><div class="code" id="pCodeBar">${Party.code.split('').join(' ')}</div><div class="mems">${rows}</div><div class="note ${Party.err?'err':''}">${esc(note)}</div><div class="pbtns"><button class="pb" id="pLeave">Leave</button><button class="pb" id="pCopy">Copy code</button></div>`;
-  $('pLeave').onclick=leaveParty;$('pCopy').onclick=()=>{try{navigator.clipboard.writeText(Party.code);$('pCopy').textContent='Copied'}catch(e){}};playBtnLabel()}
-function makeParty(tries=0){
-  if(Party.code){Party.mode='';renderParty();return}
-  partyReset();const code=String(Math.floor(100000+Math.random()*900000));
+  $('pLeave').onclick=()=>{WhyParty.leave().catch(()=>{})};$('pCopy').onclick=()=>{try{navigator.clipboard.writeText(Party.code);$('pCopy').textContent='Copied'}catch(e){}};playBtnLabel()}
+/* Party membership comes from the WhyGames hub (shared/whygames.js). The hub party code doubles as the WebRTC room id. */
+function hostParty(code,tries=0){
+  partyReset();
   Party.host=true;Party.code=code;Party.cardOpen=true;Party.members=[{name:myName(),leader:true,me:true}];Party.note='Opening party…';Party.mode='';renderParty();
   tpHost(code,{onReady(){Party.note='';renderParty()},
     onConn(c){if(Party.conn){c.close();return}Party.conn=c;c.onmessage=onNetMsg;c.onclose=()=>onPartyClose()},
-    onError(t){if(t==='unavailable-id'&&tries<4){partyReset();makeParty(tries+1);return}partyReset();Party.mode='';$('party').hidden=false;$('party').innerHTML=`<h3>Party</h3><div class="note err">${esc(errText(t))}</div><div class="pbtns"><button class="pb" id="pX">OK</button></div>`;$('pX').onclick=()=>{$('party').hidden=true}}})}
-function openJoin(){
-  if(Party.code){Party.mode='';renderParty();return}
-  Party.mode='join';const p=$('party');p.hidden=false;
-  p.innerHTML=`<h3>Join Party</h3><input class="code" id="jCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off"><div class="mems"><input class="code" id="jName" maxlength="16" style="font-size:clamp(16px,2.8vw,22px);letter-spacing:0;text-align:left;border-radius:20px" value="${esc(myName())}"></div><div class="note" id="jNote">Enter the 6-digit code.</div><div class="pbtns"><button class="pb" id="jBack">Back</button><button class="pb pri" id="jGo">Join</button></div>`;
-  const go=()=>{const code=$('jCode').value.replace(/\D/g,'');if(code.length!==6){$('jNote').textContent='The code has 6 digits.';$('jNote').className='note err';return}
-    save.settings.name=$('jName').value.trim().slice(0,16)||'Eunu Park';persist();refreshProfile();
-    $('jNote').textContent='Connecting…';$('jNote').className='note';$('jGo').disabled=true;
-    tpJoin(code,{onOpen(c){Party.conn=c;Party.code=code;Party.host=false;Party.mode='';Party.cardOpen=true;Party.members=[{name:'…',leader:true,me:false},{name:myName(),me:true}];c.onmessage=onNetMsg;c.onclose=()=>onPartyClose();c.send({k:'hello',name:myName()});renderParty()},
-      onError(t){try{Party.peer&&Party.peer.destroy()}catch(e){}Party.peer=null;$('jNote').textContent=errText(t);$('jNote').className='note err';$('jGo').disabled=false}})};
-  $('jGo').onclick=go;$('jBack').onclick=()=>{Party.mode='';p.hidden=true};$('jCode').onkeydown=e=>{if(e.key==='Enter')go()};$('jCode').focus()}
+    onError(t){if(t==='unavailable-id'&&tries<4){setTimeout(()=>{if(hubCode()===code)hostParty(code,tries+1)},1500);return}Party.note=errText(t);Party.err=true;renderParty()}})}
+function joinHubParty(code,tries=0){
+  partyReset();
+  Party.host=false;Party.code=code;Party.cardOpen=true;Party.members=[{name:'…',leader:true,me:false},{name:myName(),me:true}];Party.note='Connecting to the leader…';Party.err=false;renderParty();
+  tpJoin(code,{onOpen(c){Party.conn=c;Party.note='';c.onmessage=onNetMsg;c.onclose=()=>onPartyClose();c.send({k:'hello',name:myName()});renderParty()},
+    onError(t){try{Party.peer&&Party.peer.destroy()}catch(e){}Party.peer=null;Party.conn=null;
+      if(hubCode()!==code)return;
+      if(tries<8){Party.note='Waiting for the leader…';Party.err=false;renderParty();setTimeout(()=>{if(hubCode()===code&&!Party.conn)joinHubParty(code,tries+1)},2000);return}
+      Party.note=errText(t);Party.err=true;renderParty()}})}
+const hubCode=()=>WhyParty.current?WhyParty.current.code:null;
+function syncHubParty(){
+  const hp=WhyParty.current;
+  if(!hp){if(Party.code)leaveParty();return}
+  if(WhyParty.isHost&&hp.game!=='boxing'){WhyParty.setGame('boxing','lobby').catch(()=>{})}
+  if(Party.code===hp.code&&Party.host===WhyParty.isHost)return;
+  if(Party.code)partyReset();
+  if(WhyParty.isHost)hostParty(hp.code);
+  else if(hp.game==='boxing')joinHubParty(hp.code);
+  else{Party.code=hp.code;Party.host=false;Party.members=[];Party.note='Waiting for the leader to open Boxing…';renderParty()}
+}
 function onPartyClose(){
   const wasHost=Party.host;if(state==='fight'&&mode==='pvp'&&phase!=='over'){toast('Opponent left',1800);endFight(player,'Forfeit')}
   if(wasHost&&Party.code){Party.conn=null;Party.members=[{name:myName(),leader:true,me:true}];Party.note='';renderParty()}
-  else{partyReset();renderParty()}}
+  else{partyReset();renderParty();setTimeout(syncHubParty,1500)}}
 function sendMembers(){netSend({k:'members',list:Party.members.map(m=>({name:m.name,leader:!!m.leader}))})}
 function startPvp(){Party.note='';if(state==='ceremony')endCeremony();$('overlay').hidden=true;startFight('pvp')}
 function onNetMsg(m){
@@ -1382,8 +1389,6 @@ function pvpClock(dt){
   if(Party.host&&roundTime<=0){roundTime=0;sfx.bell();const w=player.hp>opp.hp+0.5?player:opp.hp>player.hp+0.5?opp:null;netSend({k:'end',w:w===player?'h':w===opp?'g':'d'});pvpFinish(w)}
   else if(!Party.host&&roundTime<-4){roundTime=0;pvpFinish(player.hp>opp.hp+0.5?player:opp.hp>player.hp+0.5?opp:null)}}
 function pvpFinish(w){sfx.bell();toast(w===player?'YOU WIN':w?'DECISION LOST':'DRAW',0);if(w)w.win=true;endFight(w,'Decision')}
-$('makeBtn').onclick=()=>makeParty();
-$('joinBtn').onclick=openJoin;
 $('playBtn').onclick=()=>{
   if(Party.code){
     if(!Party.host){Party.note='Only the party leader can start.';Party.err=false;renderParty();return}
@@ -1424,6 +1429,8 @@ function frame(){
   renderer.render(arena,camera);
 }
 refreshProfile();setCam(camStage);
+WhyAuth.onChange(()=>{refreshProfile();const u=WhyAuth.user;if(u&&u.picture){const im=$('avatar');im.referrerPolicy='no-referrer';im.src=u.picture;im.alt=u.name||''}});
+WhyParty.onChange(syncHubParty);
 $('loading').hidden=true;$('menu').hidden=false;
 frame();
 </script>

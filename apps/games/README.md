@@ -44,7 +44,7 @@ Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four op
 Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
 When the special gauge is full, your next hook becomes the special.
 
-**Party (online 1v1)**: *Make Party* gives a 6-digit code; a friend taps *Join Party* and enters it. The leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), so no game server is needed; some strict networks/NATs may block the direct connection.
+**Party (online 1v1)**: create or join a party from the WhyGames menu (the party button next to your avatar). The leader opens Boxing, the friend taps the banner, and the leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), with the hub party code as the room id; some strict networks/NATs may block the direct connection.
 
 Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
 
@@ -72,7 +72,7 @@ Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY
 
 Progress and settings are stored in the browser (`localStorage`).
 
-**Lobby and party.** The lobby shows your profile (click the name to rename it), your record and rank, and the menu: Join Party, Make Party, Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Make Party creates a 6-digit code; friends enter it under Join Party (up to 3 players). The host picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. Connections go through PeerJS (loaded from jsDelivr, public cloud broker, WebRTC). If PeerJS cannot load, the party falls back to browser tabs on the same device (BroadcastChannel).
+**Lobby and party.** The lobby shows your Google profile name and photo, your record and rank, and the menu: Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Parties are made and joined in the WhyGames menu (up to 3 players). The host opens Basketball, picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. The hub party code is the room code; connections go through PeerJS (WebRTC) with MQTT relay brokers as a fallback.
 
 ## Shared login + party (hub only)
 Login and parties live in the WhyGames menu, not in each game. Backend: Firebase (Google Auth + Firestore).
