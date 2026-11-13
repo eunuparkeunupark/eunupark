@@ -269,6 +269,9 @@ body.touch #cardsL,body.touch #cardsR,body.touch #toprow,body.touch #hint{displa
 .sbboard img{width:clamp(34px,3.8vw,50px);height:clamp(34px,3.8vw,50px);border-radius:50%;}
 .sbpts{font:900 clamp(26px,3.2vw,40px)/1 var(--sans);font-variant-numeric:tabular-nums;display:flex;gap:10px;align-items:center;min-width:clamp(110px,10vw,150px);justify-content:center;}
 .sbpts .poss{color:var(--accent);}
+#cdown{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font:900 clamp(70px,16vh,150px)/1 var(--sans);color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.55);opacity:0;pointer-events:none;}
+#cdown.pop{animation:cdpop .9s ease-out;}#cdown.red{color:#ff4a55;}
+@keyframes cdpop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.6);}15%{opacity:1;}100%{opacity:0;transform:translate(-50%,-50%) scale(.8);}}
 #toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);font:900 clamp(30px,4vw,50px)/1 var(--sans);color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.75);letter-spacing:.01em;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;white-space:nowrap;}
 #toast.show{opacity:1;}
 #toast small{display:block;font:600 16px var(--sans);margin-top:8px;}
@@ -392,6 +395,7 @@ body.aiming #c{cursor:crosshair;}
   </div>
   <div id="replayTag" hidden><b>REPLAY</b><span>아무 키나 클릭으로 건너뛰기</span></div>
   <div id="gauge" class="card" hidden><i class="gz"></i><i class="gp"></i><i class="gm"></i></div>
+  <div id="cdown"></div>
   <div id="toast"></div>
   <div id="feed"></div>
   <div id="aimtip" hidden></div>
@@ -1041,6 +1045,7 @@ function passRisk(from,to){
 /* ---------- ball control ---------- */
 function give(pl,opt={}){if(pl.team!==G.poss)G.manualCtrl=-1;
   const prev=ball.holder;
+  if(pl.team===0&&(!prev||prev.team!==0))pl.keyLock=G.t+0.55;
   ball.state='held';ball.holder=pl;ball.f=null;ball.lastTeam=pl.team;
   if(pl.team!==G.poss){G.poss=pl.team;G.shot=24;ALL.forEach(p=>{p.cutT=0;});G.fbT=(!opt.inbound&&G.gmode==='real')?2.5:0;
     if(halfCourt()&&!opt.inbound&&G.mode==='game'){const tm=pl.team;G.deadT=0.9;G.after=()=>inbound(tm,1);toast('','공격권 교체 — 탑에서 다시 시작');}}
@@ -1710,6 +1715,7 @@ function keyPct(c,k){if(!c||ball.holder!==c)return '';let type,pos=c.pos;
 function flashCard(code){const el=document.querySelector('#hud .kc[data-code="'+code+'"]');if(!el)return;el.classList.add('press');setTimeout(()=>el.classList.remove('press'),170);}
 function pressJump(){flashCard('Space');if(NET.role==='guest'&&NET.party){netToHost({t:'key',c:'Space'});return;}const c=T[0][G.ctrl];if(c)doJump(c,G.poss!==0,G.poss!==0);}
 function useKey(code,opts){code=normCode(code);flashCard(code);
+  {const c0=T[0][G.ctrl];if(c0&&/^Digit/.test(code)&&G.t<(c0.keyLock||0))return;if(c0&&/^Digit[12]$/.test(code)&&!ctrlHas()&&inDefense())c0.keyLock=G.t+0.55;}
   if(NET.role==='guest'&&NET.party){if(G.mode==='game')netToHost({t:'key',c:code});return;}
   const k=keySkill(code);
   if(!k){toast('',/^Digit/.test(code)?(inDefense()?'수비 중에는 1 스틸 · 2 블록만 쓸 수 있어요':'공을 가지고 있을 때 쓸 수 있어요'):'드리블 기술은 공을 가진 선수만 쓸 수 있어요');return;}
@@ -1906,6 +1912,8 @@ function hudTick(){
   document.querySelectorAll('#rebRow .kc').forEach(b=>b.classList.toggle('off',b.dataset.k==='pick'?!skillAvail('pick'):(!c||!!c.jump||!!c.anim||G.deadT>0)));
   $('#subbar').hidden=!G.stamOn;if(G.stamOn&&c){$('#stamtxt').textContent='체력 '+Math.round(c.stam);$('#stamtxt').style.color=heat(100-c.stam);}
   {const gz=$('#gauge');const an=c&&c.anim;if(an&&an.gauge&&an.hold&&an.frozen&&SAVE.settings.gauge){const w=0.06+0.06*c.data.stats.shoot/100;gz.hidden=false;gz.querySelector('.gz').style.cssText='left:'+((0.55-w)/0.9*100)+'%;width:'+(2*w/0.9*100)+'%';gz.querySelector('.gp').style.cssText='left:'+((0.55-w*0.35)/0.9*100)+'%;width:'+(0.7*w/0.9*100)+'%';gz.querySelector('.gm').style.left=Math.min(100,an.g/0.9*100)+'%';}else gz.hidden=true;}
+  {const cd=$('#cdown');const live=G.deadT<=0&&G.gmode!=='practice'&&!G.sudden&&!G.replay;const n=live&&G.clock>0&&G.clock<=10?Math.ceil(G.clock):0;
+   if(n!==G.cdN){G.cdN=n;if(n>0){cd.textContent=n;cd.classList.toggle('red',n<=3);cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop');sfx('tick');}else{cd.classList.remove('pop');}}}
   document.body.classList.toggle('aiming',!!(G.stroke&&G.stroke.live));
   if(IS_TOUCH&&upd)renderWheel();
   if(now-lastHud>500){lastHud=now;drawJumbo();}
@@ -1979,6 +1987,7 @@ function sfx(type){
         const gg=AC.createGain();gg.gain.setValueAtTime(0.0001,t);gg.gain.exponentialRampToValueAtTime(v,t+0.2);gg.gain.exponentialRampToValueAtTime(0.0001,t+1.0);const vb=AC.createOscillator();vb.frequency.value=6;const vg=AC.createGain();vg.gain.value=10;vb.connect(vg).connect(o.frequency);vb.start(t);vb.stop(t+1.1);o.connect(f).connect(gg).connect(g);o.start(t);o.stop(t+1.1);};
       mk_(330,0.09);mk_(415,0.07);mk_(520,0.05);noise(1.0,900,0.5,0.1);break;}
     case 'groan':{noise(1.1,260,0.7,0.35,'lowpass');const o=osc(170,'sawtooth',0.9,0.06);o.frequency.exponentialRampToValueAtTime(110,t+0.85);break;}
+    case 'tick':osc(1040,'square',0.07,0.1);break;
     case 'crowd':noise(1.6,700,0.4,0.22,'lowpass');break;
   }
 }
@@ -2487,7 +2496,7 @@ function renderParty(){
     pn.innerHTML=h;lobbyMsg(NET.msg,NET.msgOk);
     const inp=$('#pIn');inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,6);};inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')$('#pJoinGo').click();};setTimeout(()=>inp.focus(),0);
     $('#pCancel').onclick=()=>{NET.ui='none';NET.msg='';renderParty();};$('#pJoinGo').onclick=()=>{const c=inp.value;if(c.length!==6){lobbyMsg('6자리 코드를 입력하세요');return;}NET.joinParty(c);};return;}
-  h='<h2>Party</h2><div class="pcode">'+NET.code.split('').map(d=>'<span>'+d+'</span>').join('')+'</div><div class="pmsg" id="pMsg"></div><div class="pmem">'+
+  h='<h2>Party</h2><div class="pcode">'+(NET.role==='host'&&!NET.ready?'<span style="font-size:.45em;line-height:2.3">코드 준비 중…</span>':NET.code.split('').map(d=>'<span>'+d+'</span>').join(''))+'</div><div class="pmsg" id="pMsg"></div><div class="pmem">'+
     NET.members.map(m=>'<div><span>'+esc(m.name)+(m.host?' 👑':'')+'</span>'+(m.id===NET.myId?'<small>나</small>':'')+'</div>').join('')+'</div>';
   if(NET.role==='host')h+='<div class="prow"><span>모드</span><button class="pchip'+(NET.gm==='3v3'?' on':'')+'" data-gm="3v3">3v3 협동</button><button class="pchip'+(NET.gm==='practice'?' on':'')+'" data-gm="practice">Practice 협동</button></div><div class="pnote">친구는 같은 팀 선수를 직접 조작해요 (최대 3명). 준비되면 PLAY!</div>';
   else h+='<div class="pnote">모드: '+(NET.gm==='3v3'?'3v3 협동':'Practice 협동')+' · 호스트가 시작하길 기다리는 중</div>';
@@ -2511,16 +2520,23 @@ function toLobby(){
 /* ================= PARTY / NETWORK (host-authoritative co-op) ================= */
 const NET={party:false,role:null,code:'',tx:null,members:[],gm:'3v3',started:false,quiet:false,buf:[],assign:null,cfg:null,myId:null,ui:'none',msg:'',msgOk:false,sendT:0,pathT:0,fallback:false,joinT:null};
 const PARTY_MAX=3;
+function peerOpts(){const q=new URLSearchParams(location.search);const h=q.get('peerhost');if(!h)return {debug:0};return {host:h,port:+(q.get('peerport')||443),path:q.get('peerpath')||'/',secure:q.get('peersecure')!=='0',debug:0};}
 function peerTx(code,role,cb){
-  const conns={};let peer=null,hostConn=null,dead=false;const hid='wgbb'+code;
-  const wire=c=>{c.on('data',m=>cb.msg(c.peer,m));c.on('close',()=>{delete conns[c.peer];cb.gone(c.peer);});c.on('error',()=>{});};
+  const conns={};let peer=null,hostConn=null,dead=false,tries=0,opened=false;const hid='wgbb'+code;
+  const wire=c=>{c.on('data',m=>cb.msg(c.peer,m));c.on('close',()=>{if(conns[c.peer]===c||role!=='host'){delete conns[c.peer];cb.gone(c.peer);}});c.on('error',()=>{});};
   const tx={id:null,
     send(m,to){if(role==='host'){for(const id in conns){if((!to||to===id)&&conns[id].open){try{conns[id].send(m);}catch(e){}}}}else if(hostConn&&hostConn.open){try{hostConn.send(m);}catch(e){}}},
     close(){dead=true;try{peer&&peer.destroy();}catch(e){}}};
-  try{peer=role==='host'?new Peer(hid):new Peer();}catch(e){setTimeout(()=>cb.err('연결 오류'),0);return tx;}
-  peer.on('error',e=>{if(dead)return;const ty=e&&e.type;cb.err(ty==='unavailable-id'?'taken':ty==='peer-unavailable'?'없는 파티 코드예요':'연결 오류 ('+(ty||'?')+')');});
-  peer.on('open',id=>{tx.id=id;if(role==='host')cb.open();else{const c=peer.connect(hid,{reliable:true});hostConn=c;c.on('open',()=>cb.open());wire(c);}});
-  if(role==='host')peer.on('connection',c=>{c.on('open',()=>{conns[c.peer]=c;cb.peer(c.peer);});wire(c);});
+  try{peer=role==='host'?new Peer(hid,peerOpts()):new Peer(peerOpts());}catch(e){setTimeout(()=>cb.err('연결 오류 (PeerJS)'),0);return tx;}
+  const connect=()=>{if(dead||opened)return;cb.status&&cb.status(tries?'호스트를 찾는 중… ('+tries+'/5)':'호스트에 연결 중…');
+    const c=peer.connect(hid,{reliable:true,serialization:'json'});hostConn=c;c.on('open',()=>{if(opened||dead)return;opened=true;cb.open();});wire(c);};
+  peer.on('error',e=>{if(dead)return;const ty=e&&e.type;
+    if(role==='guest'&&!opened&&(ty==='peer-unavailable'||ty==='network'||ty==='server-error'||ty==='socket-error')&&tries<5){tries++;setTimeout(()=>{if(peer.disconnected&&!peer.destroyed){try{peer.reconnect();}catch(x){}}connect();},2000);cb.status&&cb.status('호스트를 찾는 중… ('+tries+'/5)');return;}
+    if(role==='host'&&opened&&(ty==='network'||ty==='server-error'||ty==='socket-error'||ty==='disconnected'))return;
+    cb.err(ty==='unavailable-id'?'taken':ty==='peer-unavailable'?'파티를 찾을 수 없어요 — 코드를 확인하세요':'연결 오류 ('+(ty||'?')+')');});
+  peer.on('disconnected',()=>{if(!dead)setTimeout(()=>{if(!dead&&peer.disconnected&&!peer.destroyed){try{peer.reconnect();}catch(e){}}},1000);});
+  peer.on('open',id=>{tx.id=id;if(role==='host'){if(!opened){opened=true;cb.open();}}else{cb.status&&cb.status('호스트에 연결 중…');if(!hostConn)connect();}});
+  if(role==='host')peer.on('connection',c=>{c.on('open',()=>{if(conns[c.peer]&&conns[c.peer]!==c){try{conns[c.peer].close();}catch(e){}}conns[c.peer]=c;cb.peer(c.peer);});wire(c);});
   return tx;
 }
 function bcTx(code,role,cb){
@@ -2535,16 +2551,16 @@ function bcTx(code,role,cb){
 function makeTx(code,role,cb){const usePeer=typeof Peer==='function'&&!/[?&]net=bc/.test(location.search);NET.fallback=!usePeer;return usePeer?peerTx(code,role,cb):bcTx(code,role,cb);}
 NET.sendParty=function(){NET.tx&&NET.tx.send({t:'party',members:NET.members,gm:NET.gm});renderLobby();};
 NET.leave=function(){
-  if(NET.tx){try{NET.tx.close();}catch(e){}}clearTimeout(NET.joinT);
-  Object.assign(NET,{tx:null,party:false,role:null,code:'',members:[],started:false,assign:null,cfg:null,buf:[],ui:'none',msg:'',myId:null});
+  if(NET.tx){try{NET.tx.close();}catch(e){}}clearTimeout(NET.joinT);clearInterval(NET.helloI);
+  Object.assign(NET,{ready:false,tx:null,party:false,role:null,code:'',members:[],started:false,assign:null,cfg:null,buf:[],ui:'none',msg:'',myId:null});
   T[0].forEach(p=>{p.remote=false;});
 };
 NET.makeParty=function(){
   NET.leave();const code=String(Math.floor(100000+Math.random()*900000));
-  Object.assign(NET,{code,role:'host',party:true,members:[{id:'H',name:myName(),host:true}],gm:'3v3'});
+  Object.assign(NET,{code,role:'host',party:true,ready:false,members:[{id:'H',name:myName(),host:true}],gm:'3v3'});
   NET.msg='';
   NET.tx=makeTx(code,'host',{
-    open(){NET.myId=NET.tx.id||'H';NET.members[0].id=NET.myId;if(NET.fallback)lobbyMsg('오프라인 모드: 같은 브라우저의 다른 탭만 참가할 수 있어요',true);renderLobby();},
+    open(){NET.ready=true;NET.myId=NET.tx.id||'H';NET.members[0].id=NET.myId;if(NET.fallback)lobbyMsg('오프라인 모드: 같은 브라우저의 다른 탭만 참가할 수 있어요',true);renderLobby();},
     peer(){},
     msg(from,m){hostMsg(from,m);},
     gone(id){hostGone(id);},
@@ -2553,17 +2569,20 @@ NET.makeParty=function(){
   renderLobby();
 };
 NET.joinParty=function(code){
-  NET.ui='join';lobbyMsg('연결 중…',true);const prevTx=NET.tx;if(prevTx)try{prevTx.close();}catch(e){}
-  NET.code=code;NET.role='guest';NET.members=[];
+  NET.ui='join';lobbyMsg('서버에 연결 중…',true);const prevTx=NET.tx;if(prevTx)try{prevTx.close();}catch(e){}
+  clearTimeout(NET.joinT);clearInterval(NET.helloI);NET.code=code;NET.role='guest';NET.members=[];
+  const fail=t=>{clearTimeout(NET.joinT);clearInterval(NET.helloI);lobbyMsg(t);try{NET.tx&&NET.tx.close();}catch(x){}NET.tx=null;NET.role=null;};
+  NET.joinT=setTimeout(()=>{if(!NET.party)fail('파티를 찾을 수 없어요 — 호스트가 파티 화면에 있는지, 코드가 맞는지 확인하세요');},25000);
   NET.tx=makeTx(code,'guest',{
-    open(){NET.myId=NET.tx.id;NET.tx.send({t:'hello',name:myName()});
-      clearTimeout(NET.joinT);NET.joinT=setTimeout(()=>{if(!NET.party){lobbyMsg('파티를 찾을 수 없어요');try{NET.tx.close();}catch(e){}NET.tx=null;NET.role=null;}},6000);},
+    status(t){if(!NET.party)lobbyMsg(t,true);},
+    open(){NET.myId=NET.tx.id;const hi=()=>{if(NET.tx&&!NET.party)NET.tx.send({t:'hello',name:myName()});};hi();clearInterval(NET.helloI);NET.helloI=setInterval(()=>{if(NET.party)clearInterval(NET.helloI);else hi();},2500);lobbyMsg('참가 요청 중…',true);},
     peer(){},
     msg(from,m){guestMsg(m);},
     gone(){hostLost();},
-    err(e){lobbyMsg(e);if(!NET.party){try{NET.tx&&NET.tx.close();}catch(x){}NET.tx=null;NET.role=null;}}
+    err(e){if(!NET.party)fail(e);else lobbyMsg(e);}
   });
 };
+
 function hostLost(){if(!NET.party&&NET.ui==='join'){lobbyMsg('연결이 끊어졌어요');return;}toast('파티 종료','호스트와의 연결이 끊어졌어요');NET.leave();if(G.mode==='game'||G.mode==='over')showLobby();else renderLobby();}
 function playerOf(id){const i=NET.assign&&NET.assign[id];return i!=null?T[0][i]:null;}
 function netExec(pl,fn){const pc=G.ctrl,pk=G.keys,pq=NET.quiet;G.ctrl=pl.idx;G.keys=Object.assign({},pl.rkeys||{});NET.quiet=true;try{fn();}finally{G.ctrl=pc;G.keys=pk;NET.quiet=pq;}}
@@ -2592,7 +2611,7 @@ function hostGone(id){
 }
 function guestMsg(m){
   switch(m.t){
-    case 'party':clearTimeout(NET.joinT);NET.party=true;NET.ui='none';NET.members=m.members;NET.gm=m.gm;lobbyMsg('',true);if(G.mode==='lobby')renderLobby();break;
+    case 'party':clearTimeout(NET.joinT);clearInterval(NET.helloI);NET.party=true;NET.ui='none';NET.members=m.members;NET.gm=m.gm;lobbyMsg('',true);if(G.mode==='lobby')renderLobby();break;
     case 'full':lobbyMsg(m.why||'참가할 수 없어요');clearTimeout(NET.joinT);try{NET.tx.close();}catch(e){}NET.tx=null;NET.role=null;break;
     case 'start':if(G.mode==='game')break;NET.cfg=m;NET.assign=m.assign;NET.started=true;NET.buf=[];G.gmode=m.gm;startGame();break;
     case 's':if(G.mode==='game'&&NET.started){m.rt=performance.now();NET.buf.push(m);if(NET.buf.length>12)NET.buf.shift();const g=m.g;
