@@ -74,5 +74,21 @@ Progress and settings are stored in the browser (`localStorage`).
 
 **Lobby and party.** The lobby shows your profile (click the name to rename it), your record and rank, and the menu: Join Party, Make Party, Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Make Party creates a 6-digit code; friends enter it under Join Party (up to 3 players). The host picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. Connections go through PeerJS (loaded from jsDelivr, public cloud broker, WebRTC). If PeerJS cannot load, the party falls back to browser tabs on the same device (BroadcastChannel).
 
+## Shared login + party (hub only)
+Login and parties live in the WhyGames menu, not in each game. Backend: Firebase (Google Auth + Firestore).
+
+Setup once:
+1. Firebase Console: create a project, enable Authentication > Google, create a Firestore database.
+2. Add your Vercel domain under Authentication > Settings > Authorized domains.
+3. Paste the web app config into `shared/config.js`.
+4. Publish `firestore.rules`.
+
+Each game removes its own login/party code and includes:
+```html
+<script src="/shared/config.js"></script>
+<script src="/shared/whygames.js"></script>
+```
+Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyParty.memberList()`, `WhyParty.onChange(cb)`, `WhyParty.setGame(id, "playing" | "lobby")` (host). Full API is in the header of `shared/whygames.js`.
+
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.

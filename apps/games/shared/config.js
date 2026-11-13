@@ -1,5 +1,11 @@
-// Google Cloud Console > APIs & Services > Credentials > OAuth client ID (Web application)
-// Authorized JavaScript origins: your Vercel domain(s) + http://localhost:3000
+// Firebase Console > Project settings > Your apps > Web app > SDK config
+// Also enable: Authentication > Sign-in method > Google, and Firestore Database.
+// Authentication > Settings > Authorized domains: add your Vercel domain(s).
 window.WHYGAMES_CONFIG = {
-  GOOGLE_CLIENT_ID: "" // e.g. "1234567890-abc.apps.googleusercontent.com"
+  firebase: {
+    apiKey: "",
+    authDomain: "",
+    projectId: "",
+    appId: ""
+  }
 };

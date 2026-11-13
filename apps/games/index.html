@@ -12,14 +12,28 @@
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:16px/1.4 "Helvetica Neue",Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 header{position:relative;display:flex;justify-content:center;padding:14px 16px 0}
 .logo{height:clamp(44px,5.4vw,70px);width:auto;display:block}
-.me{position:absolute;top:20px;right:max(16px,3vw)}
+.me{position:absolute;top:20px;right:max(16px,3vw);display:flex;align-items:center;gap:10px}
 .avatar{width:clamp(44px,5.3vw,54px);aspect-ratio:1;border-radius:50%;border:0;padding:0;background:#222 center/cover;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);display:grid;place-items:center;color:#fff}
 .avatar svg{width:56%;height:56%}
 .avatar:focus-visible{outline:3px solid #b350e0;outline-offset:2px}
-.pop{position:absolute;right:0;top:calc(100% + 10px);min-width:260px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;z-index:10;text-align:center}
+.partybtn{border:0;border-radius:999px;padding:9px 16px;background:#b350e0;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.partybtn.on{background:#222}
+.wrapper{position:relative}
+.pop{position:absolute;right:0;top:calc(100% + 10px);min-width:280px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;z-index:10;text-align:center}
 .pop.open{display:block}
 .pop p{margin:0 0 10px;font-size:14px;color:#555}
 .pop b{display:block;font-size:16px;color:#111}
+.pop input{width:100%;border:1px solid #ddd;border-radius:10px;padding:10px;font:inherit;text-align:center;letter-spacing:.2em;text-transform:uppercase;margin:6px 0}
+.pop button.act{width:100%;border:0;border-radius:999px;padding:10px;background:#b350e0;color:#fff;font:inherit;font-weight:700;cursor:pointer;margin-top:6px}
+.pop button.act.alt{background:#eee;color:#111}
+.code{font-size:30px;font-weight:800;letter-spacing:.18em;margin:2px 0 8px}
+.members{list-style:none;margin:8px 0;padding:0;text-align:left}
+.members li{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.members img,.members i{width:26px;height:26px;border-radius:50%;background:#ccc;object-fit:cover}
+.members em{font-size:11px;font-style:normal;background:#f7931e;color:#fff;border-radius:6px;padding:1px 6px}
+.err{color:#c00;font-size:13px;min-height:1em;margin:6px 0 0}
+.banner{margin:0 auto 24px;max-width:700px;background:#fff;border-radius:16px;padding:12px 18px;box-shadow:0 4px 12px rgba(0,0,0,.12);display:flex;justify-content:space-between;align-items:center;gap:12px}
+.banner a{background:#43a81c;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:8px 16px;white-space:nowrap}
 .pop button.out{margin-top:12px;border:0;border-radius:999px;padding:8px 18px;background:#eee;font:inherit;font-weight:600;cursor:pointer}
 main{padding:clamp(24px,5vw,68px) max(16px,5.5vw)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,334px));gap:clamp(16px,3.4vw,34px);justify-content:start}
@@ -40,27 +54,48 @@ a.card.soon:hover .wrap::after,a.card.soon:focus-visible .wrap::after{opacity:1}
 <header>
   <img class="logo" src="assets/logo.png" alt="WhyGames">
   <div class="me">
-    <button class="avatar" id="avatar" aria-label="계정" aria-haspopup="true">
-      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>
-    </button>
-    <div class="pop" id="pop" role="dialog" aria-label="계정">
-      <div id="signedOut"><p id="hint">Google 계정으로 로그인하면 모든 게임의 기록이 자동으로 연동돼요.</p><div id="gbtn"></div></div>
-      <div id="signedIn" hidden><b id="uname"></b><p id="umail"></p><button class="out" id="out">로그아웃</button></div>
+    <div class="wrapper">
+      <button class="partybtn" id="partybtn">파티</button>
+      <div class="pop" id="partypop" role="dialog" aria-label="파티">
+        <div id="pNone">
+          <p id="pHint">친구와 파티를 만들면 모든 게임에서 함께해요.</p>
+          <button class="act" id="pCreate">파티 만들기</button>
+          <input id="pCode" maxlength="5" placeholder="코드 입력" aria-label="파티 코드">
+          <button class="act alt" id="pJoin">참가</button>
+        </div>
+        <div id="pIn" hidden>
+          <p>파티 코드 (친구에게 알려주세요)</p>
+          <div class="code" id="pShow"></div>
+          <ul class="members" id="pList"></ul>
+          <button class="out" id="pLeave">나가기</button>
+        </div>
+        <div class="err" id="pErr"></div>
+      </div>
+    </div>
+    <div class="wrapper">
+      <button class="avatar" id="avatar" aria-label="계정" aria-haspopup="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>
+      </button>
+      <div class="pop" id="pop" role="dialog" aria-label="계정">
+        <div id="signedOut"><p id="hint">Google 계정으로 로그인하면 모든 게임의 기록과 파티가 자동으로 연동돼요.</p><button class="act" id="signin">Google로 로그인</button></div>
+        <div id="signedIn" hidden><b id="uname"></b><p id="umail"></p><button class="out" id="out">로그아웃</button></div>
+      </div>
     </div>
   </div>
 </header>
 <main>
+  <div id="banner"></div>
   <div class="grid" id="grid"></div>
 </main>
 
 <script src="shared/config.js"></script>
-<script src="shared/auth.js"></script>
+<script src="shared/whygames.js"></script>
 <script>
 // ready:false => "COMING SOON" until that game's folder exists.
 var GAMES = [
-  {name:"WhyBasketball", cls:"basket", img:"assets/basketball.jpg", href:"basketball/", ready:true},
-  {name:"WhyBoxing",     cls:"boxing", img:"assets/boxing.jpg",     href:"boxing/",     ready:true},
-  {name:"WhyBadminton",  cls:"bad",    img:"assets/badminton.jpg",  href:"badminton/",  ready:true}
+  {name:"WhyBasketball", cls:"basket", img:"assets/basketball.jpg", id:"basketball", href:"basketball/", ready:true},
+  {name:"WhyBoxing",     cls:"boxing", img:"assets/boxing.jpg",     id:"boxing", href:"boxing/",     ready:true},
+  {name:"WhyBadminton",  cls:"bad",    img:"assets/badminton.jpg",  id:"badminton", href:"badminton/",  ready:true}
 ];
 var grid = document.getElementById("grid");
 GAMES.forEach(function(g){
@@ -74,27 +109,77 @@ GAMES.forEach(function(g){
   grid.appendChild(a);
 });
 
-var avatar = document.getElementById("avatar"), pop = document.getElementById("pop");
-avatar.addEventListener("click", function(e){ e.stopPropagation(); pop.classList.toggle("open"); });
-document.addEventListener("click", function(e){ if (!pop.contains(e.target)) pop.classList.remove("open"); });
-document.addEventListener("keydown", function(e){ if (e.key === "Escape") pop.classList.remove("open"); });
+var $ = function(id){ return document.getElementById(id); };
+var avatar = $("avatar"), pop = $("pop"), ppop = $("partypop"), pbtn = $("partybtn");
+function toggle(el, other){ other.classList.remove("open"); el.classList.toggle("open"); }
+avatar.addEventListener("click", function(e){ e.stopPropagation(); toggle(pop, ppop); });
+pbtn.addEventListener("click", function(e){ e.stopPropagation(); toggle(ppop, pop); });
+document.addEventListener("click", function(e){ if (!pop.contains(e.target)) pop.classList.remove("open"); if (!ppop.contains(e.target)) ppop.classList.remove("open"); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") { pop.classList.remove("open"); ppop.classList.remove("open"); } });
 
 var defaultSvg = avatar.innerHTML;
-function render(u){
-  document.getElementById("signedOut").hidden = !!u;
-  document.getElementById("signedIn").hidden = !u;
-  if (u){
+function err(m){ $("pErr").textContent = m || ""; }
+function run(p){ err(""); return p.catch(function(e){ err(e.message || "오류가 발생했어요"); }); }
+
+if (!WhyAuth.configured) {
+  $("hint").textContent = "로그인 준비 중이에요. (shared/config.js에 Firebase 설정 필요)";
+  $("signin").disabled = true;
+}
+WhyAuth.onChange(function(u){
+  $("signedOut").hidden = !!u; $("signedIn").hidden = !u;
+  if (u) {
     avatar.style.backgroundImage = u.picture ? 'url("' + u.picture + '")' : "";
     avatar.innerHTML = u.picture ? "" : defaultSvg;
-    document.getElementById("uname").textContent = u.name || "";
-    document.getElementById("umail").textContent = u.email || "";
+    $("uname").textContent = u.name || ""; $("umail").textContent = u.email || "";
   } else { avatar.style.backgroundImage = ""; avatar.innerHTML = defaultSvg; }
+  renderParty();
+});
+$("signin").addEventListener("click", function(){ $("hint").textContent = "Google 로그인 중…"; WhyAuth.signIn().catch(function(e){ $("hint").textContent = e.message; }); });
+$("out").addEventListener("click", function(){ WhyAuth.signOut(); pop.classList.remove("open"); });
+
+$("pCreate").addEventListener("click", function(){ run(WhyParty.create()); });
+$("pJoin").addEventListener("click", function(){ run(WhyParty.join($("pCode").value)); });
+$("pCode").addEventListener("keydown", function(e){ if (e.key === "Enter") $("pJoin").click(); });
+$("pLeave").addEventListener("click", function(){ run(WhyParty.leave()); });
+
+function renderParty(){
+  var p = WhyParty.current;
+  $("pNone").hidden = !!p; $("pIn").hidden = !p;
+  pbtn.classList.toggle("on", !!p);
+  pbtn.textContent = p ? "파티 " + p.code : "파티";
+  $("pHint").textContent = WhyAuth.user ? "친구와 파티를 만들면 모든 게임에서 함께해요." : "파티를 쓰려면 먼저 로그인해 주세요.";
+  $("pLeave").textContent = WhyParty.isHost ? "파티 해체" : "나가기";
+  var ul = $("pList"); ul.textContent = "";
+  if (p) {
+    $("pShow").textContent = p.code;
+    WhyParty.memberList().forEach(function(m){
+      var li = document.createElement("li");
+      var ic = m.photo ? document.createElement("img") : document.createElement("i");
+      if (m.photo) { ic.src = m.photo; ic.referrerPolicy = "no-referrer"; ic.alt = ""; }
+      var n = document.createElement("span"); n.textContent = m.name;
+      li.appendChild(ic); li.appendChild(n);
+      if (m.uid === p.hostUid) { var h = document.createElement("em"); h.textContent = "파티장"; li.appendChild(h); }
+      ul.appendChild(li);
+    });
+  }
+  // Host started a game -> everyone in the party gets a join banner.
+  var bn = $("banner"); bn.textContent = "";
+  var g = p && p.status === "playing" && GAMES.filter(function(x){ return x.id === p.game; })[0];
+  if (g && !WhyParty.isHost) {
+    var d = document.createElement("div"); d.className = "banner";
+    var t = document.createElement("span"); t.textContent = "파티장이 " + g.name + "을(를) 시작했어요";
+    var a = document.createElement("a"); a.href = g.href; a.textContent = "참가하기";
+    d.appendChild(t); d.appendChild(a); bn.appendChild(d);
+  }
 }
-WhyAuth.onChange(render);
-document.getElementById("out").addEventListener("click", function(){ WhyAuth.signOut(); pop.classList.remove("open"); });
-function mountBtn(){ WhyAuth.renderButton(document.getElementById("gbtn")); }
-if (!WhyAuth.configured) document.getElementById("hint").textContent = "Google 로그인 준비 중이에요. (shared/config.js에 GOOGLE_CLIENT_ID 설정 필요)";
-else if (window.google) mountBtn(); else document.addEventListener("whyauth-ready", mountBtn);
+WhyParty.onChange(renderParty);
+
+// Host picks a game -> party follows it.
+grid.addEventListener("click", function(e){
+  var a = e.target.closest("a.card"); if (!a || !WhyParty.isHost) return;
+  var g = GAMES[Array.prototype.indexOf.call(grid.children, a)];
+  if (g && g.ready) WhyParty.setGame(g.id, "playing");
+});
 </script>
 </body>
 </html>
