@@ -647,6 +647,7 @@ body.lobby::before,body.team::before,body.ovwin::before,body.ovlose::before{cont
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 'use strict';
 (function(){
@@ -2924,7 +2925,36 @@ function toLobby(){
 /* ================= PARTY / NETWORK (host-authoritative co-op) ================= */
 const NET={party:false,role:null,code:'',tx:null,members:[],gm:'3v3',started:false,quiet:false,buf:[],assign:null,cfg:null,myId:null,ui:'none',msg:'',msgOk:false,sendT:0,pathT:0,fallback:false,joinT:null};
 const PARTY_MAX=3;
-function peerOpts(){const q=new URLSearchParams(location.search);const h=q.get('peerhost');if(!h)return {debug:0};return {host:h,port:+(q.get('peerport')||443),path:q.get('peerpath')||'/',secure:q.get('peersecure')!=='0',debug:0};}
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun2.l.google.com:19302']},{urls:'stun:stun.cloudflare.com:3478'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
+function peerOpts(){const q=new URLSearchParams(location.search);const h=q.get('peerhost');if(!h)return {debug:0,config:ICE};return {host:h,port:+(q.get('peerport')||443),path:q.get('peerpath')||'/',secure:q.get('peersecure')!=='0',debug:0,config:ICE};}
+/* Relay transport: public MQTT-over-WebSocket brokers. Used when browser-to-browser WebRTC can't be opened
+   (same Wi-Fi without mDNS/hairpin, mobile carriers, strict NAT) — that was the "connecting… forever" join bug. */
+const MQ_BROKERS=(()=>{const u=new URLSearchParams(location.search).get('mqurl');return u?[u]:['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];})();
+function mqTx(code,role,cb,url){
+  const id=role==='host'?'H':'m'+Math.random().toString(36).slice(2,10);const base='whygames/bb/v1/'+code+'/';
+  let cl=null,dead=false,opened=false;const seen={},lastS={};let hostSeen=0,hbI=null;
+  const pub=(topic,m)=>{if(cl&&cl.connected){try{cl.publish(base+topic,JSON.stringify({f:id,m}),{qos:0});}catch(e){}}};
+  const tx={id,url,
+    send(m,to){if(role==='host'){const ids=to?[to]:Object.keys(seen);const now=performance.now();
+        ids.forEach(g=>{if(m.t==='s'){if(now-(lastS[g]||0)<75)return;lastS[g]=now;}pub('g/'+g,m);});}
+      else pub('h',m);},
+    close(){if(dead)return;dead=true;clearInterval(hbI);try{if(role!=='host')pub('h',{t:'bye'});cl&&cl.end(true);}catch(e){}}};
+  if(typeof mqtt==='undefined'){setTimeout(()=>cb.err('relay-missing'),0);return tx;}
+  try{cl=mqtt.connect(url,{clientId:'wgbb_'+id+'_'+Math.random().toString(36).slice(2,6),clean:true,keepalive:20,reconnectPeriod:2500,connectTimeout:7000,protocolVersion:4});}
+  catch(e){setTimeout(()=>cb.err('relay-error'),0);return tx;}
+  cl.on('connect',()=>{if(dead)return;cl.subscribe(role==='host'?base+'h':base+'g/'+id,{qos:0},err=>{if(dead||err)return;if(!opened){opened=true;cb.open();}});});
+  cl.on('message',(t,buf)=>{if(dead)return;let d;try{d=JSON.parse(buf.toString());}catch(e){return;}if(!d||!d.m||d.f===id)return;
+    if(role==='host'){const f=String(d.f).slice(0,24);if(d.m.t==='bye'){if(seen[f]){delete seen[f];cb.gone(f);}return;}
+      seen[f]=performance.now();if(d.m.t==='ping')return;cb.msg(f,d.m);}
+    else{if(d.f!=='H')return;hostSeen=performance.now();if(d.m.t==='hb')return;cb.msg('H',d.m);}});
+  cl.on('error',()=>{});
+  cl.on('offline',()=>{if(!opened&&!dead)cb.err('relay-offline');});
+  hbI=setInterval(()=>{if(dead||!opened)return;const now=performance.now();
+    if(role==='host'){for(const g in seen){if(now-seen[g]>9000){delete seen[g];cb.gone(g);}else pub('g/'+g,{t:'hb'});}}
+    else{pub('h',{t:'ping'});if(hostSeen&&now-hostSeen>10000){hostSeen=0;cb.gone('H');}}},2000);
+  return tx;
+}
 function peerTx(code,role,cb){
   const conns={};let peer=null,hostConn=null,dead=false,tries=0,opened=false;const hid='wgbb'+code;
   const wire=c=>{c.on('data',m=>cb.msg(c.peer,m));c.on('close',()=>{if(conns[c.peer]===c||role!=='host'){delete conns[c.peer];cb.gone(c.peer);}});c.on('error',()=>{});};
@@ -2933,7 +2963,7 @@ function peerTx(code,role,cb){
     close(){dead=true;try{peer&&peer.destroy();}catch(e){}}};
   try{peer=role==='host'?new Peer(hid,peerOpts()):new Peer(peerOpts());}catch(e){setTimeout(()=>cb.err('연결 오류 (PeerJS)'),0);return tx;}
   const connect=()=>{if(dead||opened)return;cb.status&&cb.status(tries?'호스트를 찾는 중… ('+tries+'/5)':'호스트에 연결 중…');
-    const c=peer.connect(hid,{reliable:true,serialization:'json'});hostConn=c;c.on('open',()=>{if(opened||dead)return;opened=true;cb.open();});wire(c);};
+    let c=null;try{c=peer.connect(hid,{reliable:true,serialization:'json'});}catch(e){}if(!c)return;hostConn=c;c.on('open',()=>{if(opened||dead)return;opened=true;cb.open();});wire(c);};
   peer.on('error',e=>{if(dead)return;const ty=e&&e.type;
     if(role==='guest'&&!opened&&(ty==='peer-unavailable'||ty==='network'||ty==='server-error'||ty==='socket-error')&&tries<5){tries++;setTimeout(()=>{if(peer.disconnected&&!peer.destroyed){try{peer.reconnect();}catch(x){}}connect();},2000);cb.status&&cb.status('호스트를 찾는 중… ('+tries+'/5)');return;}
     if(role==='host'&&opened&&(ty==='network'||ty==='server-error'||ty==='socket-error'||ty==='disconnected'))return;
@@ -2952,7 +2982,53 @@ function bcTx(code,role,cb){
   setTimeout(()=>cb.open(),0);
   return tx;
 }
-function makeTx(code,role,cb){const usePeer=typeof Peer==='function'&&!/[?&]net=bc/.test(location.search);NET.fallback=!usePeer;return usePeer?peerTx(code,role,cb):bcTx(code,role,cb);}
+/* Host listens on every transport at once (WebRTC + relay brokers); guest races them and keeps whichever answers first.
+   Members are keyed by a stable guest id (g) carried in 'hello', so the game layer never sees transport ids. */
+function hostMux(code,cb){
+  const subs=[],t2g={},g2t={};let opened=false,fails=0;
+  const tx={id:'H',
+    send(m,to){const one=g=>{const L=g2t[g];if(L&&L.length){const r=L[L.length-1];subs[r.i].send(m,r.tid);}};if(to)one(to);else for(const g in g2t)one(g);},
+    close(){subs.forEach(x=>{try{x.close();}catch(e){}});}};
+  const add=(mk)=>{const i=subs.length;let ok=false;subs.push(mk({
+    open(){ok=true;if(!opened){opened=true;cb.open();}},
+    peer(){},
+    msg(tid,m){const k=i+':'+tid;if(m.t==='hello'&&m.g){const g=String(m.g).slice(0,24);t2g[k]=g;
+        const L=(g2t[g]||[]).filter(r=>r.i!==i||r.tid!==tid);L.push({i,tid});g2t[g]=L;}
+      const g=t2g[k];if(g)cb.msg(g,m);},
+    gone(tid){const k=i+':'+tid,g=t2g[k];delete t2g[k];if(!g||!g2t[g])return;g2t[g]=g2t[g].filter(r=>r.i!==i||r.tid!==tid);
+      if(!g2t[g].length){delete g2t[g];cb.gone(g);}},
+    err(e){if(e==='taken'){cb.err('taken');return;}if(!ok){fails++;if(fails>=subs.length&&!opened)cb.err('연결 서버에 접속할 수 없어요 — 인터넷 연결을 확인하세요');}}
+  }));};
+  if(typeof Peer==='function')add(c=>peerTx(code,'host',c));
+  MQ_BROKERS.forEach(u=>add(c=>mqTx(code,'host',c,u)));
+  if(!subs.length)setTimeout(()=>cb.err('연결 모듈을 불러오지 못했어요'),0);
+  return tx;
+}
+function guestMux(code,cb){
+  const gid='g'+Math.random().toString(36).slice(2,10);const subs=[];let chosen=null,dead=false,opened=false,started=0,fails=0,lastErr='';const timers=[];
+  const tx={id:gid,
+    send(m){if(m&&m.t==='hello')m.g=gid;if(chosen)chosen.tx.send(m);else subs.forEach(x=>{if(x.ok)x.tx.send(m);});},
+    close(){dead=true;timers.forEach(clearTimeout);subs.forEach(x=>{try{x.tx.close();}catch(e){}});}};
+  const add=(label,mk)=>{if(dead||chosen)return;started++;const x={label,ok:false,tx:null};subs.push(x);
+    x.tx=mk({status(t){if(!chosen&&x===subs[0])cb.status&&cb.status(t);},
+      open(){x.ok=true;if(!opened){opened=true;cb.open();}else tx.send({t:'hello',name:myName()});},
+      peer(){},
+      msg(f,m){if(dead)return;if(!chosen){if(m.t!=='party'&&m.t!=='full')return;chosen=x;timers.forEach(clearTimeout);
+          subs.forEach(o=>{if(o!==x){try{o.tx.close();}catch(e){}}});NET.via=label;x.tx.send({t:'hello',name:myName(),g:gid});}
+        if(x===chosen)cb.msg(f,m);},
+      gone(){if(x===chosen)cb.gone();},
+      err(e){if(x===chosen){cb.err(e);return;}if(x.failed)return;x.failed=true;fails++;lastErr=e;
+        if(fails>=started&&started>=1+MQ_BROKERS.length)cb.err(lastErr&&!/^relay/.test(lastErr)?lastErr:'연결 서버에 접속할 수 없어요 — 인터넷 연결을 확인하세요');
+        else if(x.label==='p2p')startRelays(0);}});};
+  let relayIdx=0;const startRelays=d=>{while(relayIdx<MQ_BROKERS.length){const u=MQ_BROKERS[relayIdx],j=relayIdx;relayIdx++;
+      timers.push(setTimeout(()=>{if(!chosen&&!dead){cb.status&&cb.status('중계 서버로 연결 중…');add('relay'+j,c=>mqTx(code,'guest',c,u));}},d+j*2500));}};
+  if(typeof Peer==='function'){add('p2p',c=>peerTx(code,'guest',c));startRelays(3500);}else{started++;fails++;startRelays(0);}
+  return tx;
+}
+function makeTx(code,role,cb){
+  if(/[?&]net=bc/.test(location.search)||(typeof Peer!=='function'&&typeof mqtt==='undefined')){NET.fallback=true;return bcTx(code,role,cb);}
+  NET.fallback=false;return role==='host'?hostMux(code,cb):guestMux(code,cb);
+}
 NET.sendParty=function(){NET.tx&&NET.tx.send({t:'party',members:NET.members,gm:NET.gm});renderLobby();};
 NET.leave=function(){
   if(NET.tx){try{NET.tx.close();}catch(e){}}clearTimeout(NET.joinT);clearInterval(NET.helloI);
