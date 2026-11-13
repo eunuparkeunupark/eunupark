@@ -9,7 +9,7 @@
 <body>
 <title>WhyGames Basketball</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Libre+Baskerville:wght@700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=Teko:wght@500;600;700&family=Libre+Baskerville:wght@700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
 <style>
 /* Layout: full-bleed WebGL arena. Every panel is the same light "spec card" (white→grey gradient, dark outline, 12px radius) seen in the wireframes;
    one heat scale (green→yellow→orange→red) colours stats and shot percentages. */
@@ -474,16 +474,12 @@ body.lobby::before,body.team::before,body.ovwin::before,body.ovlose::before{cont
 #czBtns #czSave,.tmbtns button:first-child{background:var(--gold);}
 #lobby button:focus-visible,#team button:focus-visible,#cz button:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:8px;}
 /* back / cancel links and screen titles use the same serif italic everywhere */
-#tmBack,#czCancel,#lbLeft button,#lbRight>button,#lbModes button,#czMenu .g,#czMenu .s{font-family:"Libre Baskerville",Georgia,serif;}
+#tmBack,#czCancel,#czMenu .g,#czMenu .s{font-family:"Libre Baskerville",Georgia,serif;}
 #tmBack,#czCancel{font-size:clamp(15px,1.7vw,19px);opacity:.92;}
 #tmBack:hover,#czCancel:hover{opacity:1;text-decoration:underline;}
-#lbLeft{gap:8px;}
-#lbLeft button{font-size:clamp(14px,1.7vw,18px);opacity:.9;}
 #lbLeft button:hover,#lbRight>button:hover{opacity:1;}
-#lbRight>button{letter-spacing:-.01em;}
-#lbRight #lbPlay{color:#fff;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));letter-spacing:-.02em;}
+#lbRight #lbPlay{color:#fff;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35));}
 #lbModes button.on{box-shadow:0 2px 8px rgba(0,0,0,.3);}
-#lbAvatar{box-shadow:var(--sh-2);}
 /* Customize: option panel never collides with the Save / Next bar */
 #czPanel{box-sizing:border-box;max-height:calc(100vh - clamp(70px,14vh,130px) - 104px);overflow:auto;}
 #czPanel .opts.hs{max-height:none;overflow:visible;}
@@ -502,6 +498,28 @@ body.lobby::before,body.team::before,body.ovwin::before,body.ovlose::before{cont
 #atkC:active,#mvB:active,#tPersp:active,#tLock:active{transform:translate(-50%,-50%) scale(.94);}
 #mvB:active,#tPersp:active,#tLock:active{transform:scale(.94);}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- Lobby layout v2: profile block top-right, menu list top-left, Inter Bold ---- */
+#lbAvatar{border:0;box-shadow:var(--sh-1);}
+#lbWho{left:auto;right:calc(72px + clamp(52px,6vw,72px) + 16px + env(safe-area-inset-right,0px));text-align:right;}
+#lbWho p{font-weight:700;}
+#lbLeft{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;left:calc(20px + env(safe-area-inset-left,0px));gap:clamp(6px,1.6vh,12px);}
+#lbLeft button,#lbRight>button,#lbModes button{font-family:Inter,"Noto Sans KR",system-ui,sans-serif;font-style:normal;font-weight:800;letter-spacing:-.01em;}
+#lbLeft button{font-size:clamp(20px,2.8vw,32px);line-height:1.1;opacity:.95;}
+#lbLeft button:hover,#lbRight>button:hover{opacity:1;}
+#lbRight>button{font-size:clamp(26px,3.8vw,44px);font-weight:900;}
+#lbRight #lbPlay{font-size:clamp(60px,10vw,112px);font-weight:900;letter-spacing:-.03em;}
+#lbModes button{font-size:clamp(14px,1.7vw,18px);font-weight:800;}
+/* ---- Team Manage cards: Inter Bold, borderless portraits, even rhythm ---- */
+.tmrow{gap:clamp(8px,1.1vw,16px);}
+.tmc{padding:6px 6px 8px;}
+.tmc canvas,.tmc.on canvas{border:0;border-radius:10px;background:#fff;}
+.tmc .tmn,.tmc small,.tmslot{font-family:Inter,"Noto Sans KR",system-ui,sans-serif;}
+.tmc .tmn{font-weight:800;margin:6px 4px 0;}
+.tmc small{font-weight:700;margin:3px 4px 0;opacity:.7;}
+.tmslot{font-weight:800;top:12px;left:12px;}
+.pc2 .pcpic,.lu2-grid .board canvas{border:0;}
+@media (max-width:700px){#lbWho{right:calc(60px + clamp(52px,6vw,72px) + 12px);}}
 </style>
 
 <canvas id="c" tabindex="0" aria-label="농구 게임 화면"></canvas>
