@@ -66,7 +66,9 @@ export class BotController {
     // 조준: 몸통 + 오차 + 약간의 리드
     it.aimPoint.copy(t.chest()).add(this.aimError.clone().multiplyScalar(Math.min(1.5, dist / 10)));
     const facing = Math.abs(dy) < 0.35;
-    it.attack = facing && dist < 40;
+    const kit0 = c.kit as WhyStudyKit | null;
+    // 궁 중엔 띄엄띄엄 레이저
+    it.attack = facing && dist < 40 && (!kit0 || kit0.ult <= 0 || Math.random() < dt * 2.2);
 
     const kit = c.kit as WhyStudyKit | null;
     if (kit) {

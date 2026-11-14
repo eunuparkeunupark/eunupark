@@ -5,6 +5,7 @@ import { Input } from './core/Input';
 import { Match, type MatchMode } from './match/Match';
 import { Hud } from './ui/Hud';
 import { Lobby, LobbyStage } from './ui/Lobby';
+import { buildPortraits } from './ui/Portraits';
 import './ui/style.css';
 
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -85,6 +86,7 @@ function frame() {
 
 loadModels((p) => ((loading.querySelector('.lbar div') as HTMLElement).style.width = `${p * 100}%`))
   .then(() => {
+    buildPortraits();
     loading.remove();
     lobby.show();
     const auto = new URLSearchParams(location.search).get('mode') as MatchMode | null;

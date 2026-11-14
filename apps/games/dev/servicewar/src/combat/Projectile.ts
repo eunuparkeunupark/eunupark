@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Character } from '../entities/Character';
 
-export const BOOK_SPEED = 34;
+export const BOOK_SPEED = 48;
 export const BOOK_RANGE = 60;
 
 let bookGeo: { cover: THREE.BoxGeometry; pages: THREE.BoxGeometry } | null = null;

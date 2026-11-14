@@ -62,8 +62,9 @@ export class CameraRig {
     } else {
       const right = new THREE.Vector3(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
       const pivot = head.clone().addScaledVector(right, 0.6);
-      pivot.y += 0.15 - (target.kit?.heightOffset() ?? 0) * 0.6; // 궁 부양이 보이도록 카메라는 덜 올라감
-      this.camera.position.copy(pivot).addScaledVector(fwd, -3.4);
+      const lift = target.kit?.heightOffset() ?? 0;
+      pivot.y += 0.15 - lift * 0.12; // 궁 부양이 보이도록 카메라는 살짝 덜 올라가고 뒤로 빠짐
+      this.camera.position.copy(pivot).addScaledVector(fwd, -(3.4 + lift * 0.45));
       if (this.camera.position.y < 0.3) this.camera.position.y = 0.3;
     }
     this.camera.lookAt(this.camera.position.clone().add(fwd));

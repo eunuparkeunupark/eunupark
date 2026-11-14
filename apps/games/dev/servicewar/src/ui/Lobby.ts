@@ -4,6 +4,7 @@ import { Character } from '../entities/Character';
 import { COMING_SOON, HEROES, type HeroInfo } from '../heroes/roster';
 import type { MatchMode } from '../match/Match';
 import { onProfileChange, profile } from '../whygames';
+import { portrait } from './Portraits';
 
 /** 로비 3D 무대: 가운데 캐릭터, 드래그 회전, 주기적으로 춤(Clapping) */
 export class LobbyStage {
@@ -211,17 +212,16 @@ export class Lobby {
     this.stage.offsetX = -0.02;
     const cards = HEROES.map(
       (h) => `<button class="hero-card ${h.id === this.selected.id ? 'on' : ''}" data-hero="${h.id}">
-        <img class="hc-icon" src="${iconDataUrl(h.icon, h.color, 128)}" alt="">
-        <div class="hc-body" style="--shirt:${h.colors.Shirt}"></div>
+        <img class="hc-portrait" src="${portrait(h.id)}" alt="">
         <div class="hc-name">${this.heroLabel(h.name)}<img class="hc-badge" src="${iconDataUrl(h.icon, h.color, 48)}" alt=""></div>
       </button>`,
     ).join('');
-    const soon = `<div class="hero-card soon"><img class="hc-icon" src="${iconDataUrl(COMING_SOON.icon, '#000', 128)}" alt=""><div class="hc-body" style="--shirt:#000"></div></div>`;
+    const soon = `<div class="hero-card soon"><img class="hc-portrait" src="${portrait(COMING_SOON.id)}" alt=""></div>`;
     const abilities = this.selected.abilities.length
       ? this.selected.abilities
           .map(
             (a) => `<div class="ability">
-              <div class="ab-icon card"><div class="ab-glyph">${SVG[a.icon]}</div><div class="ab-slot">${a.slot}</div></div>
+              <div class="ab-icon card"><div class="ab-glyph">${a.icon === 'eye' ? SVG.eye : `<img src="${import.meta.env.BASE_URL}icons/${a.icon === 'brain' ? 'brain' : 'book'}.png" alt="">`}</div><div class="ab-slot">${a.slot}</div></div>
               <div class="ab-text card"><div class="ab-name">${a.name}</div><p>${a.desc}</p>${a.stats.map((s) => `<div class="ab-stat">${s}</div>`).join('')}<div class="ab-key">${a.key}</div></div>
             </div>`,
           )

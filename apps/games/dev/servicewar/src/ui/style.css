@@ -54,9 +54,7 @@ button { font-family: inherit; cursor: pointer; }
 .hero-card { position: relative; width: 104px; height: 144px; border: 0; border-radius: 18px; background: #fff; box-shadow: var(--shadow); overflow: hidden; padding: 0; transition: transform 0.15s; pointer-events: auto; }
 .hero-card:hover { transform: translateY(-3px); }
 .hero-card.on { transform: translateY(-14px) scale(1.04); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.25); }
-.hc-icon { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 46px; height: 46px; z-index: 2; filter: drop-shadow(0 2px 2px rgba(0,0,0,.2)); }
-.hc-body { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); width: 78px; height: 56px; background: var(--shirt); border-radius: 22px 22px 6px 6px; }
-.hc-body::before { content: ''; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 24px; height: 100%; background: linear-gradient(#f2f2f2, #dcdcdc); border-radius: 0 0 6px 6px; opacity: 0.85; }
+.hc-portrait { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 104px; height: auto; pointer-events: none; }
 .hc-name { position: absolute; bottom: 8px; left: 0; right: 0; font-family: var(--serif); font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 2px; color: #111; }
 .hc-badge { width: 16px; height: 16px; }
 .hero-card.soon { background: #666; }
@@ -64,7 +62,8 @@ button { font-family: inherit; cursor: pointer; }
 .abilities-panel { position: absolute; right: 54px; top: 148px; width: 510px; display: flex; flex-direction: column; gap: 26px; pointer-events: auto; }
 .ability { display: flex; gap: 10px; }
 .ab-icon { width: 104px; height: 110px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.ab-glyph { width: 62px; height: 62px; }
+.ab-glyph { width: 70px; height: 62px; display: flex; align-items: center; justify-content: center; }
+.ab-glyph img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ab-slot { font-family: var(--serif); font-style: italic; font-size: 14px; margin-top: 4px; }
 .ab-text { flex: 1; padding: 12px 14px; position: relative; min-height: 110px; }
 .ab-name { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
@@ -102,11 +101,11 @@ button { font-family: inherit; cursor: pointer; }
 .ult-btn { position: absolute; left: 0; bottom: 10px; width: 160px; height: 160px; border-radius: 50%; }
 .ult-btn .ring { position: absolute; inset: 0; border-radius: 50%; }
 .ult-btn .inner { position: absolute; inset: 14px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.15); }
-.ult-btn .glyph { width: 96px; height: 96px; opacity: 0.55; }
+.ult-btn .glyph { width: 104px; height: 104px; object-fit: contain; opacity: 0.55; }
 .ult-btn.ready .glyph { opacity: 1; animation: pulse 1s infinite; }
 .ult-btn.ready { box-shadow: 0 0 24px rgba(255, 122, 0, 0.8); }
 @keyframes pulse { 50% { transform: scale(1.08); } }
-.ult-pct { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; color: #c45a00; font-weight: 800; font-size: 14px; }
+.ult-pct { position: absolute; left: 0; right: 0; bottom: 26px; letter-spacing: 2px; text-align: center; color: #c45a00; font-weight: 800; font-size: 14px; }
 .status { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); text-align: center; }
 .status-label { font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); margin-bottom: 6px; }
 .status-bar { width: 280px; height: 6px; background: rgba(0, 0, 0, 0.3); border-radius: 3px; overflow: hidden; margin: 0 auto; }

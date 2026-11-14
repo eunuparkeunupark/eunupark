@@ -43,17 +43,17 @@ export const HEROES: HeroInfo[] = [
       {
         slot: 'Attack', key: '좌클릭', name: 'Power of Knowledge!', icon: 'book3d',
         desc: 'Throw books to opponents. It might hurt! Good luck to stupids!',
-        stats: ['Book Damage : 3'],
+        stats: ['Book Damage : 12'],
       },
       {
         slot: 'Skill', key: '우클릭', name: 'Remind', icon: 'eye',
         desc: 'Start to remind what he learned, close his eye in meditation posture. There will be protection.',
-        stats: ['Damage Protected : -30%', 'Duration : 8 sec'],
+        stats: ['Damage Protected : -80%', 'Duration : 8 sec'],
       },
       {
-        slot: 'R', key: 'R', name: 'Respect of Studying', icon: 'brain',
-        desc: 'Full of Knowledge! Being Master of knowledge and start to levitate and lazerbim opponents!',
-        stats: ['Lazerbim Damage : 5 per second', 'Duration : 7 sec'],
+        slot: 'R', key: 'Shift', name: 'Respect of Studying', icon: 'brain',
+        desc: 'Full of Knowledge! Being Master of knowledge and start to levitate high and lazerbim opponents! Click 5 times to fire.',
+        stats: ['Lazerbim Damage : 30 per shot (wide area)', 'Shots : 5'],
       },
     ],
   },

@@ -3,11 +3,11 @@ export const CONFIG = {
   arenaSize: 80,
   characterHeight: 1.8,
   characterRadius: 0.4,
-  moveSpeed: 5.5,
-  jumpVelocity: 7,
+  moveSpeed: 7.5,
+  jumpVelocity: 8,
   gravity: 20,
   maxHp: 100,
   ultChargePerSecond: 1.2, // % / s
-  ultChargePerDamage: 1.5, // % per damage dealt (책 공격만)
+  ultChargePerDamage: 0.6, // % per damage dealt (책 공격만)
   mouseSensitivity: 0.0022,
 };

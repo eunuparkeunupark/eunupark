@@ -152,13 +152,35 @@ export function iconDataUrl(kind: IconKind, color: string, size = 128): string {
   return u;
 }
 
-export function headSprite(kind: IconKind, color: string): THREE.Sprite {
-  const tex = new THREE.CanvasTexture(iconCanvas(kind, color, 256));
+/** 투명 배경 위 문양만 */
+export function glyphCanvas(kind: IconKind, size = 256): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  drawGlyph(cv.getContext('2d')!, kind, size);
+  return cv;
+}
+
+export interface HeadMesh {
+  group: THREE.Group;
+  materials: THREE.MeshLambertMaterial[];
+}
+
+/** 머리: 단색 구 + 앞면(+Z)에만 문양이 새겨진 곡면 데칼. 뒤/옆에선 문양이 안 보임 */
+export function headMesh(kind: IconKind, color: string): HeadMesh {
+  const r = 0.21;
+  const group = new THREE.Group();
+  const ball = new THREE.MeshLambertMaterial({ color });
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), ball);
+  sphere.castShadow = true;
+  const tex = new THREE.CanvasTexture(glyphCanvas(kind, 256));
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-  const sp = new THREE.Sprite(mat);
-  sp.scale.set(0.42, 0.42, 1);
-  return sp;
+  const decalMat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const span = 1.9; // 앞면 약 110°
+  const cap = new THREE.SphereGeometry(r * 1.01, 24, 24, Math.PI / 2 - span / 2, span, Math.PI / 2 - span / 2, span);
+  const decal = new THREE.Mesh(cap, decalMat);
+  decal.renderOrder = 3;
+  group.add(sphere, decal);
+  return { group, materials: [ball, decalMat] };
 }
 
 /** HUD/카드용 SVG 아이콘 */

@@ -48,8 +48,8 @@ export class Hud {
 
     this.skillBtn.innerHTML = `<div class="glyph">${SVG.eye}</div>`;
     this.skillBtn.append(this.skillCd, h('div', 'key', '우클릭'));
-    this.ultBtn.innerHTML = `<div class="ring"></div><div class="inner"><div class="glyph">${SVG.brain}</div></div>`;
-    this.ultBtn.append(this.ultPct, h('div', 'key', 'R'));
+    this.ultBtn.innerHTML = `<div class="ring"></div><div class="inner"><img class="glyph" src="${import.meta.env.BASE_URL}icons/brain.png" alt=""></div>`;
+    this.ultBtn.append(this.ultPct, h('div', 'key', 'Shift'));
     const abilities = h('div', 'abilities');
     abilities.append(this.skillBtn, this.ultBtn);
 
@@ -58,7 +58,7 @@ export class Hud {
 
     const help = h('div', 'help', `
       <div><b>WASD</b> 이동 · <b>Space</b> 점프</div>
-      <div><b>좌클릭</b> Attack · <b>우클릭</b> 스킬 · <b>R</b> 궁</div>
+      <div><b>좌클릭</b> Attack · <b>우클릭</b> 스킬 · <b>Shift</b> 궁(떠서 좌클릭 5번)</div>
       <div><b>Ctrl</b>(또는 V) 3인칭/1인칭 · <b>Esc</b> 메뉴</div>`);
 
     this.root.append(this.bars, this.numbers, this.vignette, this.crosshair, this.score, this.feed, hpCard, abilities, this.status, help, this.spectate, this.overlay, this.result);
@@ -73,7 +73,8 @@ export class Hud {
     this.numbers.innerHTML = '';
     this.barEls.clear();
     for (const c of match.characters) {
-      if (c === match.player) continue;
+      // 상대 체력바는 숨김: 아군만 표시
+      if (c === match.player || c.team !== match.player.team) continue;
       const el = h('div', 'ohb', `<div class="ohb-name">${c.name}</div><div class="ohb-bar"><div class="ohb-fill"></div></div>`);
       (el.querySelector('.ohb-fill') as HTMLElement).style.background = TEAM_COLORS[c.team];
       this.bars.append(el);
@@ -170,17 +171,17 @@ export class Hud {
         ? `conic-gradient(#ff7a00 ${(hud.ultActive / WHY_STUDY.ultDuration) * 360}deg, rgba(0,0,0,0.12) 0)`
         : `conic-gradient(${ready ? '#ff7a00' : '#f08c1e'} ${pct * 3.6}deg, rgba(0,0,0,0.12) 0)`;
     this.ultBtn.classList.toggle('ready', ready);
-    this.ultPct.textContent = hud.ultActive > 0 ? '' : ready ? 'READY' : `${pct}%`;
+    this.ultPct.textContent = hud.ultActive > 0 ? '●'.repeat(hud.ultShots) + '○'.repeat(WHY_STUDY.ultShots - hud.ultShots) : ready ? 'READY' : `${pct}%`;
 
     // 지속시간 바
     if (hud.skillActive > 0) {
       this.status.classList.remove('hidden');
-      this.statusLabel.textContent = `Remind · 받는 피해 -30% · ${hud.skillActive.toFixed(1)}s`;
+      this.statusLabel.textContent = `Remind · 받는 피해 -${Math.round(WHY_STUDY.remindReduction * 100)}% · ${hud.skillActive.toFixed(1)}s`;
       this.statusFill.style.width = `${(hud.skillActive / WHY_STUDY.remindDuration) * 100}%`;
     } else if (hud.ultActive > 0) {
       this.status.classList.remove('hidden');
-      this.statusLabel.textContent = `Respect of Studying · ${hud.ultActive.toFixed(1)}s`;
-      this.statusFill.style.width = `${(hud.ultActive / WHY_STUDY.ultDuration) * 100}%`;
+      this.statusLabel.textContent = `Respect of Studying · 좌클릭 레이저 ${hud.ultShots}발 남음`;
+      this.statusFill.style.width = `${(hud.ultShots / WHY_STUDY.ultShots) * 100}%`;
     } else this.status.classList.add('hidden');
 
     // 조준 대상 표시

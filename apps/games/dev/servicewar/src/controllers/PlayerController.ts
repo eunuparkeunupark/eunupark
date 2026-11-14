@@ -23,9 +23,9 @@ export class PlayerController {
     it.moveX = k('KeyD') - k('KeyA');
     it.jump = k('Space') === 1;
     it.yaw = this.rig.yaw;
-    it.attack = active && inp.buttons.has(0);
-    it.skill = active && (inp.wasClicked(2) || inp.wasPressed('ShiftLeft') || inp.wasPressed('KeyE'));
-    it.ult = active && (inp.wasPressed('KeyR') || inp.wasPressed('KeyQ'));
+    it.attack = active && (inp.buttons.has(0) || inp.wasClicked(0)); // 빠른 클릭도 놓치지 않게
+    it.skill = active && (inp.wasClicked(2) || inp.wasPressed('KeyE'));
+    it.ult = active && (inp.wasPressed('ShiftLeft') || inp.wasPressed('ShiftRight'));
     if (inp.wasPressed('ControlLeft') || inp.wasPressed('ControlRight') || inp.wasPressed('KeyV')) {
       this.rig.firstPerson = !this.rig.firstPerson;
     }

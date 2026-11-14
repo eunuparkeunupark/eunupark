@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { instantiate } from '../assets/Assets';
-import { headSprite } from '../assets/Icons';
+import { headMesh } from '../assets/Icons';
 import { CONFIG } from '../config';
 import type { HeroInfo } from '../heroes/roster';
 
@@ -23,6 +23,7 @@ export interface KitHud {
   skillActive: number; // 남은 지속시간 (0이면 비활성)
   ultCharge: number; // 0..100
   ultActive: number; // 남은 지속시간
+  ultShots: number; // 남은 레이저 발수
 }
 
 export interface Kit {
@@ -45,8 +46,11 @@ export class Character {
   readonly model: THREE.Object3D;
   readonly mixer: THREE.AnimationMixer;
   readonly actions: Record<string, THREE.AnimationAction> = {};
-  readonly head: THREE.Sprite;
+  readonly head: THREE.Group;
   private headBone: THREE.Object3D | null;
+  private headOffset = new THREE.Quaternion();
+  private flashMats: THREE.MeshLambertMaterial[] = [];
+  private hitFlash = 0;
   readonly ring: THREE.Mesh;
   private shield: THREE.Mesh;
   private baseAnim = '';
@@ -95,8 +99,19 @@ export class Character {
     }
 
     this.headBone = this.model.getObjectByName('Head') ?? null;
-    this.head = headSprite(hero.icon, hero.color);
-    this.head.renderOrder = 2;
+    const hm = headMesh(hero.icon, hero.color);
+    this.head = hm.group;
+    this.flashMats.push(hm.materials[0]);
+    this.model.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!m) return;
+      for (const x of Array.isArray(m) ? m : [m]) if ((x as THREE.MeshLambertMaterial).isMeshLambertMaterial) this.flashMats.push(x as THREE.MeshLambertMaterial);
+    });
+    // 바인드 포즈 기준 머리 본 회전 → 정면(+Z) 보정값
+    if (this.headBone) {
+      this.model.updateMatrixWorld(true);
+      this.headOffset.copy(this.headBone.getWorldQuaternion(new THREE.Quaternion())).invert();
+    }
 
     const ringMat = new THREE.MeshBasicMaterial({ color: TEAM_COLORS[team], transparent: true, opacity: 0.55, depthWrite: false });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.58, 40), ringMat);
@@ -182,6 +197,7 @@ export class Character {
     const dealt = Math.min(this.hp, amount * mult);
     this.hp -= dealt;
     this.lastDamagedAt = now;
+    if (dealt > 0) this.hitFlash = 0.18;
     if (this.hp <= 0.0001) {
       this.hp = 0;
       this.die(now);
@@ -267,16 +283,27 @@ export class Character {
 
     this.mixer.update(dt);
     this.updateHead();
-  }
 
-  /** 원래 머리는 본 스케일로 숨기고, 그 자리에 아이콘 스프라이트 */
+    // 피격 시 빨갛게
+    if (this.hitFlash > 0 || this.flashOn) {
+      this.hitFlash = Math.max(0, this.hitFlash - dt);
+      const k = this.hitFlash / 0.18;
+      for (const m of this.flashMats) m.emissive.setRGB(0.9 * k, 0.05 * k, 0.05 * k);
+      this.flashOn = this.hitFlash > 0;
+    }
+  }
+  private flashOn = false;
+
+  /** 원래 머리는 본 스케일로 숨기고, 그 자리에 아이콘 머리(앞면만 문양) */
   updateHead() {
     if (this.headBone) {
       this.headBone.scale.setScalar(0.001);
       this.model.updateMatrixWorld(true);
       const a = new THREE.Vector3().setFromMatrixPosition(this.headBone.matrixWorld);
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.headBone.getWorldQuaternion(new THREE.Quaternion()));
+      const q = this.headBone.getWorldQuaternion(new THREE.Quaternion()).multiply(this.headOffset);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
       this.head.position.copy(a).addScaledVector(up, 0.15);
+      this.head.quaternion.copy(q);
     } else {
       this.eye(this.head.position);
     }

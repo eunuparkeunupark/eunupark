@@ -122,7 +122,7 @@ export class Match implements World {
     if (source === this.player) {
       this.hud.hitMarker(!target.alive);
       this.pendingNumbers.set(target, (this.pendingNumbers.get(target) ?? 0) + dealt);
-      if (kind === 'book') this.flushNumber(target);
+      this.flushNumber(target);
     }
     if (target === this.player) this.hud.damageFlash();
     if (!target.alive) this.hud.killFeed(source, target);

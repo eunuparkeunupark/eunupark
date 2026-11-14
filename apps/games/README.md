@@ -132,14 +132,14 @@ Games report results with `WhyProfile.reportResult(gameId, win)`: +30 trophies f
 Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
 
 ### Service War (`servicewar/`) — Fantasy
-3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable; the other heroes are shown as "Coming soon". Win/loss goes to WhyGames trophies (`servicewar`).
+3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to WhyGames trophies (`servicewar`).
 
 | Input | Action |
 |---|---|
 | WASD / Space | Move / jump |
-| Left click | Power of Knowledge! — throw a book (3 damage) |
-| Right click | Remind — meditate, take 30% less damage for 8 s (can't move; click again to cancel) |
-| R | Respect of Studying — levitate and fire a laser, 5 damage/s for 7 s (needs full gauge) |
+| Left click | Power of Knowledge! — throw a book (12 damage) |
+| Right click | Remind — meditate, take 80% less damage for 8 s (can't move; click again to cancel) |
+| Shift | Respect of Studying — float 6 m up, then left-click 5 times: wide-area laser, 30 damage per shot (needs full gauge) |
 | Ctrl or V | Third / first person |
 | Esc | Pause menu |
 
