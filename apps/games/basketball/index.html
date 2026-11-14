@@ -1327,7 +1327,7 @@ function passRisk(from,to){
 
 /* ---------- ball control ---------- */
 function give(pl,opt={}){if(pl.team!==G.poss)G.manualCtrl=-1;
-  const prev=ball.holder;
+  const prev=ball.holder;pl.idleT=0;pl.idleShown=false;
   if(pl.team===0&&(!prev||prev.team!==0))pl.keyLock=G.t+0.55;
   ball.state='held';ball.holder=pl;ball.f=null;ball.lastTeam=pl.team;
   if(pl.team!==G.poss){G.poss=pl.team;G.shot=24;ALL.forEach(p=>{p.cutT=0;});G.fbT=(!opt.inbound&&G.gmode==='real')?2.5:0;
@@ -1338,7 +1338,7 @@ function give(pl,opt={}){if(pl.team!==G.poss)G.manualCtrl=-1;
   ALL.forEach(q=>{q.shotMods=null;});
   pl.think=rnd(.35,.8);pl.goal=pl.userOrder?pl.goal:null;
   ALL.forEach(p=>{if(p!==pl&&p.act&&p.act.type!=='screen')p.act=null;});
-  if(!NET.party){if(pl.team===0)setCtrl(pl.idx,true);else if(T[0][pl.idx])setCtrl(pl.idx,true);}else if(NET.role==='host'&&NET.started)partyAuto();
+  if(!NET.party){if(pl.team===0)setCtrl(pl.idx,true);else if(T[0][pl.idx]&&G.manualCtrl<0)setCtrl(pl.idx,true);}else if(NET.role==='host'&&NET.started)partyAuto();
   refreshScore();
 }
 function loose(p,v,team){ball.state='loose';ball.holder=null;ball.f=null;ball.pos.copy(p);ball.vel.copy(v);ball.lastTeam=team;}
@@ -1959,7 +1959,10 @@ function brain(pl,dt,chasers){
     if(Math.random()<dt*0.018*(pl.team===1?D().steal:1)*(hasB(pl,'lock')?1.3:1)*pl.def/100*(1.3-ball.holder.data.stats.dribble/100*0.5)){give(pl);bx(pl,'stl');feed(pl,'스틸!');toast('STEAL!',`${pl.data.last} 스틸`);sfx('steal');return;}
   }
   if(off){
-    if(ball.holder===pl){aiHandler(pl,dt);return;}
+    if(ball.holder===pl){
+      if(pl.team===0&&G.gmode!=='practice'){            // your team's offence is yours: an AI-held ball just waits until you take that player
+        pl.goal=null;pl.path=null;const hp=hoopOf(0);faceTo(pl,hp,dt,5);pl.idleT=(pl.idleT||0)+dt;if(pl.idleT>1.4&&!pl.idleShown&&G.deadT<=0&&!G.ft&&!G.tip){pl.idleShown=true;toast('','공을 가진 선수를 클릭하면 직접 조작할 수 있어요');}return;}
+      aiHandler(pl,dt);return;}
     pl.jitT-=dt;if(pl.jitT<=0){pl.jitT=rnd(3.5,6);pl.jit.set(rnd(-0.9,0.9),0,rnd(-0.9,0.9));if(pl.idx>0&&Math.random()<0.12&&ball.holder&&ball.holder!==pl)pl.cutT=1.8;}
     if(pl.cutT>0)pl.cutT-=dt;
     if(G.fbT>0&&pl.idx%2===1){const ds=dirOf(pl.team);setGoal(pl,new V3(ds*(HX-2.6),0,(pl.idx%4===1?1:-1)*2.6));}else
@@ -2312,7 +2315,9 @@ function endPath(){const R_=G.rdrag;if(!R_)return;G.rdrag=null;const pl=R_.pl;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>{if(G.mode==='game')e.preventDefault();});
 let drag=null;
-function pickMate(e){let b=null,bd=46;for(const q of T[0]){if(q.idx===G.ctrl)continue;const sc=toScreen(q.pos.clone().setY(1.0+q.jumpY));if(!sc.ok)continue;const d=Math.hypot(sc.x-e.clientX,sc.y-e.clientY);if(d<bd){bd=d;b=q;}}return b;}
+function pickMate(e){let b=null,bd=56;for(const q of T[0]){if(q.idx===G.ctrl)continue;const sc=toScreen(q.pos.clone().setY(1.0+q.jumpY));if(!sc.ok)continue;const d=Math.hypot(sc.x-e.clientX,sc.y-e.clientY);if(d<bd){bd=d;b=q;}}
+  if(!b){const fp=floorPoint();if(fp){let dd=1.5;for(const q of T[0]){if(q.idx===G.ctrl)continue;const d=d2(q.pos,fp);if(d<dd){dd=d;b=q;}}}}
+  return b;}
 function moveTarget(){return T[0][G.ctrl];}
 canvas.addEventListener('pointerdown',e=>{
   mouseNDC(e);canvas.focus();ensureAudio();
@@ -3516,7 +3521,7 @@ async function init(){
   showLobby();
   if(window.WhyParty){WhyParty.onChange(syncHubParty);setInterval(syncHubParty,4000);}   // standalone (no hub script): solo play only
   if(window.WhyAuth&&WhyAuth.onChange)WhyAuth.onChange(()=>{if(G.mode==='lobby')renderLobby();});
-  window.__G=G;window.__T=T;window.__ball=ball;window.__step=step;window.__SAVE=SAVE;window.__ALL_any=()=>ALL.some(q=>q.jump);window.__dbg={tipOff,freeThrows,callTimeout,shootingFoul,shotFlight,ftRelease,pbp,OVn:()=>OV.figs.length,partyAuto,humanList,HL,HW,HX,TEMPO,VIEWS,setView,ensureAudio,sfx,crowdEvent,endQuarter,openBreak,queueReplay,startReplay,endReplay,ensureLeague,nextGame,recordSeasonGame,applyAway,checkBadges,openEdit,hasB,callPick,doSub,openSub,gaugeQ,updateAIHelp,doJump,shotProb,routeAt,routeY,releasePass,lineupFor,pickOpp,recommend,openLineup,doFoul,keyPct,keySkill,skillAvail,V3,mirrorPose,give,finishStroke,useKey,classifyStroke,toScreen,hoopOf,doSkill,openSheet,closeSheet,checkTraining,R,renderRoster,clip,buildFigure,applyPose,scene,cam,HOME,AWAY,V3};
+  window.__G=G;window.__T=T;window.__ball=ball;window.__step=step;window.__SAVE=SAVE;window.__ALL_any=()=>ALL.some(q=>q.jump);window.__dbg={toScreen,pickMate,tipOff,freeThrows,callTimeout,shootingFoul,shotFlight,ftRelease,pbp,OVn:()=>OV.figs.length,partyAuto,humanList,HL,HW,HX,TEMPO,VIEWS,setView,ensureAudio,sfx,crowdEvent,endQuarter,openBreak,queueReplay,startReplay,endReplay,ensureLeague,nextGame,recordSeasonGame,applyAway,checkBadges,openEdit,hasB,callPick,doSub,openSub,gaugeQ,updateAIHelp,doJump,shotProb,routeAt,routeY,releasePass,lineupFor,pickOpp,recommend,openLineup,doFoul,keyPct,keySkill,skillAvail,V3,mirrorPose,give,finishStroke,useKey,classifyStroke,toScreen,hoopOf,doSkill,openSheet,closeSheet,checkTraining,R,renderRoster,clip,buildFigure,applyPose,scene,cam,HOME,AWAY,V3};
   requestAnimationFrame(frame);
 }
 init();
