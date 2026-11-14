@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Service War</title>
+    <script>
+      // 상대경로 에셋을 위해 /servicewar → /servicewar/ 로 맞춤
+      if (!/\/$|\.html$/.test(location.pathname)) location.replace(location.pathname + '/' + location.search + location.hash);
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="ui"></div>
+    <!-- WhyGames 공용 로그인/프로필 (사이트에서만 동작, 로컬 dev에선 없어도 됨) -->
+    <script src="../shared/config.js"></script>
+    <script src="../shared/whygames.js"></script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
