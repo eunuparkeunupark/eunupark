@@ -298,6 +298,8 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
   <div id="panelWrap" hidden><div id="panel" role="dialog" aria-modal="true"><div id="panelHead"><h2 id="panelTitle"></h2><button class="x" id="panelX">Close</button></div><div id="panelBody"></div></div></div>
 </div>
 
+<script src="../shared/config.js"></script>
+<script src="../shared/whygames.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
@@ -954,6 +956,7 @@ function endMatch(w){
   const rec={t:Date.now(),diff:settings.diff,games:match.results.slice(),win,dur:Math.round(match.elapsed),ms:JSON.parse(JSON.stringify(ms))};
   if(S.online) rec.opp=S.online.opp;
   records.unshift(rec); records=records.slice(0,150); store.set('records',records);
+  if(window.WhyProfile) WhyProfile.reportResult('badminton',win);
   openPanel('over',{rec}); refreshProfile();
   if(isHost()) psend({k:'end',games:match.results.map(g=>[g[1],g[0]]),win:win?'ai':'me',dur:Math.round(match.elapsed)});
 }

@@ -1002,6 +1002,7 @@ function endFight(winner,method,silent){
   const rec={date:Date.now(),res,method,round,time:fmt((mode==='pvp'?PVP_TIME:ROUND_TIME)-roundTime),opp:$('oName').textContent,diff:save.settings.difficulty,
     landed:Object.values(player.stats.landed).reduce((a,b)=>a+b,0),thrown:Object.values(player.stats.thrown).reduce((a,b)=>a+b,0)};
   save.records.unshift(rec);save.records=save.records.slice(0,60);persist();refreshProfile();
+  if(res!=='D'&&window.WhyProfile)WhyProfile.reportResult('boxing',res==='W');
   if(!silent)setTimeout(()=>{if(state==='fight'){unlockMouse();showResult(rec)}},method==='KO'?2400:method==='Decision'?4200:1800);
 }
 let cer=null;

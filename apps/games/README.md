@@ -120,5 +120,16 @@ Each game removes its own login/party code and includes:
 ```
 Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyParty.memberList()`, `WhyParty.onChange(cb)`, `WhyParty.setGame(id, "playing" | "lobby")` (host). Full API is in the header of `shared/whygames.js`.
 
+## Hub: Games / Character / Friends
+- **Games**: category pills (Sports, Fantasy) and a card per game with your tier and trophies (`Bronze 0 🏆` ... `Master 2500+ 🏆`).
+- **Character**: your 3D avatar (drag to turn) and per-game ranks. **Customize** edits skin color, hair style/color (Bald, Afro, Skin Head, Long Hair) and shirt style/color (None, T-Shirts, Tank top, Long Shirts, Suit).
+- **Friends**: make or join a party.
+
+Character and trophies are stored in Firestore `users/{uid}` when signed in (in the browser when signed out, carried over on first sign-in).
+Games report results with `WhyProfile.reportResult(gameId, win)`: +30 trophies for a win, -15 for a loss.
+`shared/character.js` builds the customized avatar (three 0.160 ES module) so games can reuse it.
+
+Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
+
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.

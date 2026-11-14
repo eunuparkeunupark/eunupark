@@ -13,6 +13,13 @@
    WhyParty.onChange(cb)
    WhyParty.create() / join(code) / leave()
    WhyParty.setGame(gameId, status)   (host only; status: "lobby" | "playing")
+
+   WhyProfile.data               -> {character:{skin,hair,hairColor,shirt,shirtColor}, games:{<id>:{trophies,wins,losses}}}
+   WhyProfile.onChange(cb)
+   WhyProfile.saveCharacter(look)
+   WhyProfile.reportResult(gameId, win)   -> call when a real (non-practice) match ends
+   WhyProfile.tierOf(trophies)   -> {name, color}
+   Signed out, the profile lives in this browser; on sign-in it moves to the account (Firestore users/{uid}).
 */
 (function () {
   var cfg = (window.WHYGAMES_CONFIG || {}).firebase || {};
@@ -34,7 +41,36 @@
       return Object.keys(m).map(function (id) { return Object.assign({ uid: id }, m[id]); });
     }
   };
-  window.WhyAuth = WhyAuth; window.WhyParty = WhyParty;
+  /* ---------- profile: character look + per-game trophies ---------- */
+  var LOCAL_PROFILE = "whygames.profile";
+  var TIERS = [[2500, "Master", "#d6337f"], [2000, "Diamond", "#3b82f6"], [1500, "Platinum", "#14a3a3"],
+               [1000, "Gold", "#d4a017"], [500, "Silver", "#9a9a9a"], [0, "Bronze", "#9a6a4a"]];
+  var profL = [];
+  function readLocal() { try { return JSON.parse(localStorage.getItem(LOCAL_PROFILE)) || {}; } catch (e) { return {}; } }
+  function writeLocal(d) { try { localStorage.setItem(LOCAL_PROFILE, JSON.stringify(d)); } catch (e) {} }
+  var WhyProfile = {
+    data: Object.assign({ character: null, games: {} }, readLocal()),
+    onChange: function (cb) { profL.push(cb); cb(WhyProfile.data); },
+    tierOf: function (t) { t = t || 0; for (var i = 0; i < TIERS.length; i++) if (t >= TIERS[i][0]) return { name: TIERS[i][1], color: TIERS[i][2] }; },
+    game: function (id) { return (WhyProfile.data.games || {})[id] || { trophies: 0, wins: 0, losses: 0 }; }
+  };
+  function emitProfile() { profL.forEach(function (cb) { cb(WhyProfile.data); }); }
+  // remote write hook, replaced once Firebase is up and a user is signed in
+  var remoteSave = null;
+  WhyProfile.saveCharacter = function (look) {
+    WhyProfile.data.character = look; writeLocal(WhyProfile.data); emitProfile();
+    return remoteSave ? remoteSave({ character: look }) : Promise.resolve();
+  };
+  WhyProfile.reportResult = function (id, win) {
+    var g = Object.assign({ trophies: 0, wins: 0, losses: 0 }, WhyProfile.game(id));
+    g.trophies = Math.max(0, g.trophies + (win ? 30 : -15));
+    if (win) g.wins++; else g.losses++;
+    WhyProfile.data.games = Object.assign({}, WhyProfile.data.games); WhyProfile.data.games[id] = g;
+    writeLocal(WhyProfile.data); emitProfile();
+    var up = { games: {} }; up.games[id] = g;
+    return remoteSave ? remoteSave(up) : Promise.resolve();
+  };
+  window.WhyAuth = WhyAuth; window.WhyParty = WhyParty; window.WhyProfile = WhyProfile;
 
   function emitAuth() { authL.forEach(function (cb) { cb(WhyAuth.user); }); }
   function emitParty() {
@@ -144,11 +180,39 @@
     return ref(p.code).update({ game: game, status: status || "lobby" });
   };
 
+  var profUnsub = null;
+  function watchProfile(u) {
+    if (profUnsub) { profUnsub(); profUnsub = null; }
+    remoteSave = null;
+    if (!u) { WhyProfile.data = Object.assign({ character: null, games: {} }, readLocal()); emitProfile(); return; }
+    var r = fb.db.collection("users").doc(u.uid);
+    remoteSave = function (patch) {
+      patch.name = u.displayName || ""; patch.photo = u.photoURL || "";
+      patch.updatedAt = fb.F.serverTimestamp();
+      return r.set(patch, { merge: true });
+    };
+    var first = true;
+    profUnsub = r.onSnapshot(function (snap) {
+      var d = snap.exists ? snap.data() : null;
+      if (first) {
+        first = false;
+        // first sign-in on this account: carry over what was made while signed out
+        var loc = readLocal();
+        if (!d || !d.character) { if (loc.character || loc.games) remoteSave({ character: loc.character || null, games: loc.games || {} }); }
+      }
+      if (d) {
+        WhyProfile.data = { character: d.character || WhyProfile.data.character, games: d.games || {} };
+        writeLocal(WhyProfile.data); emitProfile();
+      }
+    }, function () {});
+  }
+
   boot.then(function (f) {
     fb = f;
     f.auth.onAuthStateChanged(function (u) {
       WhyAuth.user = u ? { uid: u.uid, name: u.displayName, email: u.email, picture: u.photoURL } : null;
       WhyAuth.ready = true; emitAuth();
+      watchProfile(u);
       if (!u) { stop(); return; }
       var c = saved(); if (c && !WhyParty.current) watch(c);
     });

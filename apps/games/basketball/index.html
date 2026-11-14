@@ -3073,7 +3073,7 @@ function gameOver(){
   $('#overT').textContent=(one?'1v1 ':three?'3v3 ':'')+(win?'승리!':'패배');
   $('#overS').textContent=three?`3v3 ${h} : ${a}`:one?`${T[0][0].data.last} ${h} : ${a} ${T[1][0].data.last}`:`${HOME.name} ${h} : ${a} ${AWAY.name}`;
   $('#over').hidden=false;sfx('buzzer');
-  SAVE.records.unshift({d:Date.now(),mode:G.gmode,h,a,win,who:one?`${T[0][0].data.last} vs ${T[1][0].data.last}`:three?`${T[0].map(p=>p.data.last).join('·')} vs ${AWAY.short}`:AWAY.name});SAVE.records=SAVE.records.slice(0,60);
+  SAVE.records.unshift({d:Date.now(),mode:G.gmode,h,a,win,who:one?`${T[0][0].data.last} vs ${T[1][0].data.last}`:three?`${T[0].map(p=>p.data.last).join('·')} vs ${AWAY.short}`:AWAY.name});SAVE.records=SAVE.records.slice(0,60);if(G.gmode!=='practice'&&window.WhyProfile)WhyProfile.reportResult('basketball',win);
   if(G.gmode==='real'&&!G.seasonGame)SAVE.wl[win?0:1]++;
   $('#again').hidden=!!G.seasonGame;if(G.seasonGame){recordSeasonGame(h,a);$('#overT').textContent=(win?'승리! ':'패배 ')+'· '+ensureLeague().teams[G.seasonGame.opp].short;}
   for(const id in G.box){const s=SAVE.season[id]||(SAVE.season[id]={gp:0,pts:0,fgm:0,fga:0,tpm:0,tpa:0,reb:0,ast:0,stl:0,blk:0,dnk:0,clt:0,ank:0});s.gp++;for(const k in G.box[id])s[k]=(s[k]||0)+G.box[id][k];}
