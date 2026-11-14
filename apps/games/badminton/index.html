@@ -303,7 +303,7 @@ const store = {
   set(k,v){ mem[k]=v; try{ localStorage.setItem('wgb_'+k,JSON.stringify(v)); }catch(e){} },
   clear(){ for(const k in mem) delete mem[k]; try{ Object.keys(localStorage).filter(k=>k.startsWith('wgb_')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 };
-const DEF = {name:'Eunu Park',diff:1,length:0,view:0,style:0,touch:0,camSens:1,camLean:1,camLeanSens:1,sound:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
+const DEF = {name:'Eunu Park',diff:1,length:0,view:0,style:0,touch:0,camSens:1,camAuto:1,camMove:1,sound:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
 let settings = Object.assign({},DEF,store.get('settings',{}));
 let records = store.get('records',[]);
 let drillBest = store.get('drillBest',{});
@@ -824,7 +824,7 @@ function startMatch(){
 }
 function startPractice(){ S.mode='practice'; practice={rally:0,best:store.get('practiceBest',0),hits:0}; match=null; ms=null; enterGame(); me.auto=false; ai.auto=false; setupServe('ai'); }
 function enterGame(){
-  $('#menu').hidden=true; $('#hud').hidden=false; $('#app').classList.add('playing'); applyTouch();
+  $('#menu').hidden=true; $('#hud').hidden=false; $('#app').classList.add('playing'); applyTouch(); camAutoStart();
   menuMode=false; resize(); setView(settings.view,true); startCrowd();
   me.auto=false; ai.auto=false; S.paused=false; me.stam=ai.stam=100; fever.v=0; fever.ready=false; S.slowT=0; me.sprint={t:0,cd:0};
   me.x=0;me.z=4.5;ai.x=0;ai.z=-4.5; me.tx=0;me.tz=4.5;ai.tx=0;ai.tz=-4.5;
@@ -1081,7 +1081,7 @@ const lungeBonus=P=>P.lunge.hold>0?0.35:0;
 function keyMove(){
   const B=moveBasis(), k=input.keys, f=((k['w']||k['arrowup'])?1:0)-((k['s']||k['arrowdown'])?1:0)+input.pad.f, r=((k['d']||k['arrowright'])?1:0)-((k['a']||k['arrowleft'])?1:0)+input.pad.r;
   let f2=f, r2=r;
-  if(Math.abs(f)<0.05&&Math.abs(r)<0.05&&cam.on&&cam.lean.ready&&settings.camLean!==0){ f2=cam.lean.f; r2=cam.lean.r; }   // cam mode: lean to move
+  if(Math.abs(f)<0.05&&Math.abs(r)<0.05&&cam.on&&settings.camMove!==0){ const v=camAutoVec(); return v; }   // cam mode: the player moves by itself, you only swing
   let x=B.fx*f2+B.rx*r2, z=B.fz*f2+B.rz*r2; const m=Math.hypot(x,z); if(m>1){ x/=m; z/=m; } return {x,z};
 }
 function moveVecFor(P){ if(P.remote&&P.rin) return {x:P.rin.mx,z:P.rin.mz}; return keyMove(); }
@@ -1268,6 +1268,7 @@ function update(dt){
   stepPlayers(dt);
   if(S.state==='serveWait' && shuttle.pinTo){ const P=players[shuttle.pinTo]; shuttle.x=P.x+0.34*P.side; shuttle.y=1.0; shuttle.z=P.z-P.side*0.4; }
   stepSwing(me,dt); if(ai.remote) stepSwing(ai,dt);
+  camAutoAct();
   if(S.state==='rally') recFrame();
   if(S.state==='rally'||S.state==='pointEnd'){ stepShuttle(); }
   if(shuttle.lastHitter!==prev && shuttle.lastHitter) onHitBy(shuttle.lastHitter);
@@ -1433,8 +1434,8 @@ function settingsHtml(){
   <div class="field"><label>Match length</label>${seg('length',LENGTHS.map(l=>l.label),settings.length)}</div>
   <div class="field"><label>Play style</label>${seg('style',STYLES.map(s=>s.name),settings.style)}<span class="sub">${STYLES[settings.style].blurb}</span></div>
   <div class="field"><label>Touch controls</label>${seg('touch',['Auto','On','Off'],settings.touch)}<span class="sub">Auto shows them on phones and tablets. On also works with a mouse.</span></div>
-  <div class="field"><label>Cam lean move</label>${seg('camLean',['Off','On'],settings.camLean==null?1:settings.camLean)}<span class="sub">Lean forward, back, left or right to move. Press C, step out of the frame for a moment, then stand straight.</span></div>
-  <div class="field"><label>Cam lean sensitivity</label>${seg('camLeanSens',['Low','Normal','High'],settings.camLeanSens==null?1:settings.camLeanSens)}</div>
+  <div class="field"><label>Cam on when a game starts</label>${seg('camAuto',['Off','On'],settings.camAuto==null?1:settings.camAuto)}<span class="sub">Asks for the camera each session. Press C to switch it on or off during a game.</span></div>
+  <div class="field"><label>Cam auto-move</label>${seg('camMove',['Off','On'],settings.camMove==null?1:settings.camMove)}<span class="sub">In cam mode your player moves by itself. You only swing. Keys and the touch pad still take over.</span></div>
   <div class="field"><label>Cam sensitivity</label>${seg('camSens',['Low','Normal','High'],settings.camSens)}<span class="sub">How big and fast a swing must be in cam mode (C).</span></div>
   <div class="field"><label>Starting view</label>${seg('view',VIEWS.map(v=>v.name),settings.view)}</div>
   <div class="field"><label>Shirt</label><div class="sw">${SHIRTS.map(c=>`<button data-color="shirt" data-v="${c}" style="background:${c}" aria-label="Shirt ${c}" aria-pressed="${c===settings.shirt}"></button>`).join('')}</div></div>
@@ -1456,7 +1457,7 @@ function controlsHtml(ingame){
   ${K('F','스프린트','1.5초 동안 빠르게 달리기. 체력 15 소모, 쿨다운 6초')}
   ${K('보라색 피버 바','킬러 스매시','좋은 샷(PERFECT)과 득점으로 충전. 가득 차면 다음 스파이크가 슬로모션 킬러 스매시, 상대가 받을 수 없어요')}
   ${K('L','라인 챌린지','아슬아슬한 아웃/인 판정에 이의 제기(경기당 2회). 판정이 틀렸으면 점수가 뒤집혀요. 리플레이는 클릭이나 Space로 건너뛰기')}
-  ${K('C','캠 모드','웹캠을 켜고 잠깐 화면 밖으로 나갔다가 똑바로 서면 준비 완료. 몸을 앞/뒤/좌/우로 기울이면 그쪽으로 이동하고, 라켓 휘두르듯 팔을 휘두르면 타격(위→아래 스파이크, 아래→위 리프트, 옆 스윙은 그쪽으로 조준, 빠를수록 세요). 카메라 카드를 클릭하면 다시 보정')}
+  ${K('C','캠 모드','게임을 시작하면 웹캠이 자동으로 켜져요(허용 필요). 이동은 알아서 하고, 라켓 휘두르듯 팔을 휘두르면 타격: 위→아래 스파이크, 아래→위 리프트, 옆 스윙은 그쪽으로 조준, 빠를수록 세요. C로 끄고 켜요. 키보드/터치 패드를 누르면 그쪽이 우선')}
   ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT을 누르고 있다가 떼면 타격(오래 누를수록 셈), 좌우로 밀면 조준. Strike/Upper를 누르면 다음 한 번만 그 샷. Jump 두 번 탭=런지')}
   ${K('SPACE 두 번','런지','멀리 있는 공을 향해 순간 돌진. 몸이 길게 뻗어 닿는 거리 증가')}
   ${K('X + L CLICK','드롭샷','네트 앞에 살짝 떨어뜨리는 소프트 샷')}
@@ -1569,7 +1570,7 @@ function sendSnap(){
 }
 // guest: apply the host's state, then keep it moving between snapshots
 function guestFrame(dt){
-  S.time+=dt; if(chg.on) chg.t+=dt;
+  S.time+=dt; if(chg.on) chg.t+=dt; camAutoAct();
   const t=net.tgt, nowT=performance.now();
   if(t){
     const k=1-Math.exp(-22*dt);
@@ -1711,30 +1712,49 @@ canvas.addEventListener('pointermove',e=>{ if(lookPtr&&e.pointerId===lookPtr.id)
 for(const ev of ['pointerup','pointercancel']) canvas.addEventListener(ev,e=>{ if(lookPtr&&e.pointerId===lookPtr.id){ if(lookPtr.moved<8){ look.yaw=0; look.pitch=0; } lookPtr=null; look.drag=false; } });
 canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 
-/* ---------- cam mode: lean to move, swing your arm to hit ---------- */
-const cam={on:false,stream:null,vid:$('#camVid'),ov:$('#camOv'),w:64,h:48,prev:null,g:null,bg:null,fgm:null,bgSum:null,bgN:0,cv:null,ctx:null,hist:[],cool:0,arrow:null,cur:null,raf:0,lastT:0,log:[],
-  state:'off',stateT:0,calib:[],c0:null,pose:null,holdUntil:0,lean:{f:0,r:0,ready:false}};
-async function camStart(){
+/* ---------- cam mode: you swing, the player moves by itself ---------- */
+const cam={on:false,stream:null,vid:$('#camVid'),ov:$('#camOv'),w:64,h:48,prev:null,g:null,cv:null,ctx:null,hist:[],cool:0,arrow:null,cur:null,raf:0,lastT:0,log:[],denied:false,autoPlan:null,autoT:0,autoActT:0};
+async function camStart(quiet){
   if(cam.on) return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('Camera unavailable','Cam mode needs https or localhost',2400); return; }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ if(!quiet) toast('Camera unavailable','Cam mode needs https or localhost',2400); return; }
   try{ cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false}); }
-  catch(e){ toast('Camera blocked','Allow camera access to use cam mode',2600); return; }
+  catch(e){ cam.denied=true; toast('Camera off','Allow camera access, then press C',2600); return; }
+  if(S.mode==='menu'){ cam.stream.getTracks().forEach(t=>t.stop()); cam.stream=null; return; }   // left the game while waiting for permission
   cam.vid.srcObject=cam.stream; try{ await cam.vid.play(); }catch(e){}
   cam.cv=document.createElement('canvas'); cam.cv.width=cam.w; cam.cv.height=cam.h; cam.ctx=cam.cv.getContext('2d',{willReadFrequently:true});
-  cam.prev=null; cam.hist=[]; cam.cool=0; cam.arrow=null; cam.on=true; camRecal(true);
+  cam.prev=null; cam.hist=[]; cam.cool=0; cam.arrow=null; cam.autoPlan=null; cam.on=true; cam.denied=false;
   $('#camBox').hidden=false; $('#camBtn').classList.add('on'); $('#camBtn').setAttribute('aria-pressed','true');
-  toast('Cam mode on',settings.camLean===0?'Swing your arm to hit':'Step out of the frame, then stand straight',2600); camLoop();
+  toast('Cam mode on','Just swing your arm to hit. Down = spike, up = lift',2400); camLoop();
 }
 function camStop(){
-  cam.on=false; cancelAnimationFrame(cam.raf); cam.lean.f=cam.lean.r=0; cam.lean.ready=false; cam.state='off';
+  cam.on=false; cancelAnimationFrame(cam.raf);
   if(cam.stream){ cam.stream.getTracks().forEach(t=>t.stop()); cam.stream=null; }
   cam.vid.srcObject=null; $('#camBox').hidden=true; $('#camBtn').classList.remove('on'); $('#camBtn').setAttribute('aria-pressed','false'); touch.aimX=0;
 }
 function camToggle(){ if(cam.on) camStop(); else camStart(); }
-// (re)calibrate: step out of the frame so the empty room can be learned, then stand straight
-function camRecal(first){
-  cam.lean.f=cam.lean.r=0; cam.lean.ready=false; cam.calib=[]; cam.c0=null; cam.pose=null; cam.bg=null; cam.bgSum=null; cam.bgN=0; cam.hist.length=0;
-  cam.state=settings.camLean===0?'ready':'bgwait'; cam.stateT=performance.now();
+// the camera starts by itself when a game starts (unless it is off in Settings or was refused)
+function camAutoStart(){ if(settings.camAuto!==0&&!cam.on&&!cam.denied&&S.mode!=='menu') camStart(true); }
+// auto-move: run to where the shuttle will be hit, otherwise wait in the middle of the court
+const ZERO={x:0,z:0};
+function camAutoPlan(){
+  const now=performance.now();
+  if(!cam.autoPlan||now-cam.autoT>90){ cam.autoPlan=(shuttle.live&&shuttle.lastHitter&&shuttle.lastHitter!=='me')?aiPlan(me):null; cam.autoT=now; }
+  return cam.autoPlan;
+}
+function camAutoVec(){
+  if(S.state!=='rally') return ZERO;
+  const pl=camAutoPlan(); let tx=0, tz=4.3;
+  if(pl){ if(pl.leave) return ZERO; tx=clamp(pl.x,-3.3,3.3); tz=pl.z; }
+  const dx=tx-me.x, dz=tz-me.z, d=Math.hypot(dx,dz); if(d<0.08) return ZERO;
+  const k=Math.min(1,d*2.5)/d; return {x:dx*k,z:dz*k};
+}
+// high balls: jump; balls that are almost out of reach: lunge (same keys as Space and Space twice)
+function camAutoAct(){
+  if(!cam.on||settings.camMove===0||S.state!=='rally'||S.paused) return;
+  const pl=camAutoPlan(), now=performance.now(); if(!pl||pl.leave||now-cam.autoActT<500) return;
+  const d=Math.hypot(pl.x-me.x,pl.z-me.z);
+  if(pl.y>2.3&&d<1.0&&me.onGround){ cam.autoActT=now; act('jmp'); }
+  else if(pl.dive&&d>0.8&&d<2.6&&me.lunge.cd<=0){ cam.autoActT=now; act('lng'); }
 }
 function camLoop(){
   if(!cam.on) return; cam.raf=requestAnimationFrame(camLoop);
@@ -1749,60 +1769,20 @@ function camProcess(now){
   // frame-to-frame change: where the arm is and which way it is going
   const prev=cam.prev; let sum=0; for(let i=0;i<n;i++) sum+=Math.abs(g[i]-prev[i]);
   const md=sum/n, flicker=md>=14; let cnt=0,sx=0,sy=0,ws=0, nN=0,nX=0,nY=0, nP=0,pX=0,pY=0, mb=0;
-  if(!flicker){
+  if(!flicker){   // a change over the whole picture is a lighting flicker, not a swing
     const th=Math.max(22,md*4);
     for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x, sd=g[i]-prev[i], v=Math.abs(sd); if(v>th){ cnt++; sx+=x*v; sy+=y*v; ws+=v; mb+=g[i]; if(sd<0){ nN++; nX+=x; nY+=y; } else { nP++; pX+=x; pY+=y; } } }
   }
   cam.prev.set(g);
   let pt=null;
   if(cnt>=10){
-    pt={t:now,x:1-((sx/ws)+0.5)/w,y:((sy/ws)+0.5)/h,e:cnt/n,fx:null,fy:null};
+    pt={t:now,x:1-((sx/ws)+0.5)/w,y:((sy/ws)+0.5)/h,e:cnt/n,fx:null,fy:null};   // x is mirrored: your right is the game's right
     if(nN>=4&&nP>=4){   // the edge that darkens is the front of a dark arm; the edge that brightens is the front of a bright one
       const dark=(mb/cnt)<mean, lx=(dark?nX/nN:pX/nP), ly=(dark?nY/nN:pY/nP), tx=(dark?pX/nP:nX/nN), ty=(dark?pY/nP:nY/nN);
       pt.fx=-(lx-tx)/w; pt.fy=(ly-ty)/h;
     }
   }
-  camPose(g,now,flicker,md,cnt/n);
-  if(cam.state==='ready') camTrack(pt,now); else { cam.hist.length=0; cam.cur=null; }
-  camDraw(now);
-}
-// body pose: learn the empty background, then follow the person (left/right position, size, head height)
-function camPose(g,now,flicker,md,motion){
-  const {w,h}=cam, n=w*h, st=cam.state;
-  if(st==='off'||st==='bgwait'){ if(st==='bgwait'&&now-cam.stateT>2500){ cam.state='bg'; cam.stateT=now; cam.bgSum=new Float32Array(n); cam.bgN=0; } return; }
-  if(st==='bg'){
-    if(md>=6){ cam.bgSum.fill(0); cam.bgN=0; return; }   // someone is still moving in the picture: start over
-    for(let i=0;i<n;i++) cam.bgSum[i]+=g[i]; cam.bgN++;
-    if(cam.bgN>=20){ cam.bg=new Float32Array(n); for(let i=0;i<n;i++) cam.bg[i]=cam.bgSum[i]/cam.bgN; cam.fgm=new Uint8Array(n); cam.state='wait'; cam.stateT=now; cam.calib=[]; }
-    return;
-  }
-  if(st==='wait'&&now-cam.stateT>8000){ cam.state='ready'; toast('Lean move not available','Swing to hit. Click the cam card to try again',2400); return; }   // never leave swings blocked
-  if(!cam.bg||flicker) return;
-  const bg=cam.bg, fgm=cam.fgm, hist=new Int16Array(34);
-  for(let i=0;i<n;i++){ let b=((g[i]-bg[i]+68)>>2); b=b<0?0:b>33?33:b; hist[b]++; }
-  let pk=0; for(let b=1;b<34;b++) if(hist[b]>hist[pk]) pk=b; const off=pk*4-68+2;   // whole-picture brightness shift (auto exposure)
-  let cnt=0, sx=0, cl=0; const rows=new Uint16Array(h);
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x; if(Math.abs(g[i]-bg[i]-off)>28){ fgm[i]=1; cnt++; rows[y]++; if(y>=h*0.4){ sx+=x; cl++; } } else { fgm[i]=0; bg[i]+=(g[i]-off-bg[i])*0.01; } }
-  let top=1; for(let y=0;y<h;y++) if(rows[y]>=3){ top=y/h; break; }
-  const area=cnt/n;
-  if(area<0.03||cl<20){ cam.pose=null; if(st==='wait') cam.calib=[]; return; }
-  const raw={cx:1-((sx/cl)+0.5)/w,area,top};   // cx is mirrored: your right is the game's right
-  if(st==='wait'){
-    cam.calib.push(raw); if(cam.calib.length>45) cam.calib.shift();
-    if(cam.calib.length>=30){
-      const m=k=>cam.calib.reduce((a,q)=>a+q[k],0)/cam.calib.length, c0={cx:m('cx'),area:m('area'),top:m('top')};
-      if(cam.calib.every(q=>Math.abs(q.cx-c0.cx)<0.04&&Math.abs(q.area/c0.area-1)<0.2)){ cam.c0=c0; cam.pose={cx:c0.cx,area:c0.area,top:c0.top}; cam.state='ready'; cam.lean.ready=true; toast('Ready','Lean to move, swing to hit',1500); }
-    }
-    return;
-  }
-  // ready: smooth the pose, ignore frames where the arm is swinging hard
-  if(!cam.c0||!cam.pose) return;   // lean was never calibrated: swings only
-  if(now<cam.holdUntil||motion>0.10) return;
-  const P=cam.pose; P.cx+=(raw.cx-P.cx)*0.2; P.area+=(raw.area-P.area)*0.2; P.top+=(raw.top-P.top)*0.2;
-  const ls=[0.7,1,1.4][settings.camLeanSens==null?1:settings.camLeanSens], c0=cam.c0;
-  const dz=v=>{ const a=Math.abs(v); return a<0.15?0:Math.sign(v)*Math.min(1,(a-0.15)/0.7); };
-  cam.lean.r=dz((P.cx-c0.cx)/(0.18/ls));
-  cam.lean.f=dz(Math.log(P.area/c0.area)/0.20*ls);   // closer to the camera = bigger = leaning forward
+  camTrack(pt,now); camDraw(now);
 }
 function camTrack(pt,now){
   const H=cam.hist; if(pt){ H.push(pt); if(!touch.camHold) touch.aimX=clamp((pt.x-0.5)*2.6,-1,1); }
@@ -1812,7 +1792,7 @@ function camTrack(pt,now){
   const sens=[1.35,1,0.7][settings.camSens==null?1:settings.camSens];
   const a=H[0], b=H[H.length-1], dt=(b.t-a.t)/1000; if(dt<0.08) return;
   let pk=0; for(const q of H) pk=Math.max(pk,q.e);
-  if(pk<0.03/sens) return;   // an arm swing moves a lot of pixels at once; slow body leaning does not
+  if(pk<0.03/sens) return;   // an arm swing moves a lot of pixels at once; small movements do not
   let dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx*1.33,dy), speed=dist/dt;
   if(dist<0.2*sens||speed<1.1*sens){
     // an arm turning about the shoulder barely moves the middle of the motion: use the direction of its leading edge instead
@@ -1825,7 +1805,7 @@ function camTrack(pt,now){
   const type=vert&&dy>0?'smash':vert&&dy<0?'under':(speed>2.0?'drive':'auto');
   const p=clamp(0.3+(speed-1.1*sens)/2.6,0.25,1);
   const aimX=vert?(Math.abs(dx)>0.06?clamp(dx/0.3,-1,1):clamp((b.x-0.5)*2.6,-1,1)):clamp(Math.sign(dx||0)*0.45+dx/0.3,-1,1);   // a sideways swing aims the way it went
-  cam.cool=now+450; cam.holdUntil=now+250; cam.arrow={a:{x:b.x-dx,y:b.y-dy},b:{x:b.x,y:b.y},t:now}; H.length=0;
+  cam.cool=now+450; cam.arrow={a:{x:b.x-dx,y:b.y-dy},b:{x:b.x,y:b.y},t:now}; H.length=0;
   const sw={type,p,aimX,speed:+speed.toFixed(2),dx:+dx.toFixed(2),dy:+dy.toFixed(2),t:Math.round(now)};
   cam.log.push(sw); if(cam.log.length>60) cam.log.shift();
   camSwing(sw);
@@ -1846,19 +1826,15 @@ function camDraw(now){
     const ax=ar.a.x*W, ay=ar.a.y*H, bx=ar.b.x*W, by=ar.b.y*H, an=Math.atan2(by-ay,bx-ax);
     x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke();
     x.beginPath(); x.moveTo(bx,by); x.lineTo(bx-14*Math.cos(an-0.45),by-14*Math.sin(an-0.45)); x.lineTo(bx-14*Math.cos(an+0.45),by-14*Math.sin(an+0.45)); x.closePath(); x.fill(); x.globalAlpha=1; } }
-  // lean indicator: a small cross, the dot shows which way you are leaning
-  if(settings.camLean!==0&&cam.lean.ready){ const cx=W-24, cy=H-24, r=15; x.strokeStyle='rgba(255,255,255,.85)'; x.lineWidth=2; x.beginPath(); x.arc(cx,cy,r,0,6.283); x.moveTo(cx-r,cy); x.lineTo(cx+r,cy); x.moveTo(cx,cy-r); x.lineTo(cx,cy+r); x.stroke(); x.fillStyle=(cam.lean.f||cam.lean.r)?'#ffd23f':'#fff'; x.beginPath(); x.arc(cx+cam.lean.r*r,cy-cam.lean.f*r,4.5,0,6.283); x.fill(); }
-  const st=cam.state, lb=$('#camLbl');
-  lb.textContent=st==='bgwait'?'STEP OUT OF THE FRAME · '+Math.max(0,Math.ceil((2500-(now-cam.stateT))/1000)):st==='bg'?'HOLD STILL…':st==='wait'?'STAND STRAIGHT':settings.camLean===0?'CAM · swing to hit':'LEAN to move · SWING to hit';
+  $('#camLbl').textContent=settings.camMove===0?'CAM · swing to hit':'AUTO MOVE · swing to hit';
 }
-$('#camBox').addEventListener('click',()=>{ if(cam.on&&settings.camLean!==0) camRecal(); });
 $('#camBtn').addEventListener('click',()=>{ camToggle(); canvas.focus(); });
 
 /* ---------- boot ---------- */
 recolor(me.m,settings.shirt,settings.shorts);
 refreshProfile(); setView(settings.view,true); resize(); applyTouch(); renderParty();
 requestAnimationFrame(frame);
-window.__wg={cam,camRecal,camSwing,camToggle,tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
+window.__wg={cam,camAutoVec,camAutoStart,camSwing,camToggle,tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
 })();
 </script>
 </body>
