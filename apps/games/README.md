@@ -11,6 +11,7 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 |---|---|
 | WASD / arrows | Move |
 | Mouse | Aim |
+| PLAY | Pick the opponent level, then the match starts |
 | Hold click, release | Charge power, then hit (ring shows power; green circle = predicted landing) |
 | Click | Auto shot by height: lift, drive, clear, net kill |
 | Shift + click | Spike (smash) |
@@ -24,14 +25,14 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | C | Cam mode on/off (see below) |
 | H / Esc | Controls / pause |
 
-### Cam mode (swing your arm in front of the webcam)
-The camera starts by itself when a game starts (the browser asks for permission; Settings > Cam on when a game starts turns this off). Press **C** to switch it off or on. A mirrored preview appears bottom-right.
+### Cam mode (swing your hand in front of the webcam)
+The camera starts by itself when a game starts (the browser asks for permission). Press **C** to switch it off or on. A mirrored preview appears bottom-right.
 
-- **Your player moves by itself**: it runs to where the shuttle will land, jumps for high balls, lunges for almost-unreachable ones, and waits in the middle between shots. Settings > Cam auto-move turns this off. Keys and the touch pad still work and win while you press them.
-- **You only swing**: swing your arm like a racket. Down = spike, up = lift, a sideways swing hits and aims the way it went. Faster = stronger. It also serves.
-- Settings: Cam sensitivity (Low / Normal / High).
-- It compares frames of the video (no model): keep the background still and well lit, and keep other people out of view. The video is analysed on your device and never uploaded.
-- Needs https or localhost. It does not work in the Claude artifact preview.
+- **Palm tracking**: MediaPipe Hand Landmarker (`@mediapipe/tasks-vision` 1.1.1 from jsDelivr, model in `badminton/models/hand_landmarker.task`) finds your hand. A red dot sits on your palm and the hand skeleton is drawn over the preview. If the tracker cannot load, it falls back to basic motion tracking ("BASIC TRACKING").
+- **Swing**: the palm's path is measured in hand-sizes, so distance from the camera does not matter. A quick stroke of at least about two hand-lengths is a swing. Down = spike, up = lift, sideways = a hit aimed that way. Faster = stronger. If the hand blurs and disappears mid-swing, the swing is finished from the path so far. Slow movement and holding still do nothing.
+- **Your player moves by itself** (Settings > Cam auto-move). Keys and the touch pad still win while you press them.
+- **Settings > Camera**: live preview with the palm dot and the last swing ("Last swing: SPIKE · 72% · left"), a camera picker when the device has more than one camera, racket hand (Auto / Right / Left), Cam on when a game starts, Cam auto-move, Cam sensitivity.
+- The video is analysed on your device and never uploaded. Needs https or localhost.
 
 ### Touch controls (phones, tablets, or a mouse)
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
