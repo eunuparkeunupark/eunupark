@@ -24,13 +24,14 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | C | Cam mode on/off (see below) |
 | H / Esc | Controls / pause |
 
-### Cam mode (swing in front of your webcam)
-Press **C** (or the Cam button) and allow the camera. A mirrored preview appears bottom-right with a red dot on your moving hand. Swing your arm like a racket to hit:
+### Cam mode (stand up and play with your webcam)
+Press **C** (or the Cam button) and allow the camera. A mirrored preview appears bottom-right.
 
-- Down swing = spike, up swing = lift, other swings = automatic shot.
-- Faster swing = stronger shot. Swinging left or right aims that way.
-- Works for serving too. Movement and jump stay on keys or the touch pad. Settings > Cam sensitivity: Low / Normal / High.
-- It tracks the biggest moving thing in view by comparing frames, so keep the background still and well lit. The video is analysed on your device and never uploaded.
+1. **Step out of the frame** for a moment while it learns the empty room (a countdown shows), then **stand straight** in the middle. It says "LEAN to move · SWING to hit" when ready. Click the cam card to calibrate again.
+2. **Lean to move**: lean forward, back, left or right and your player goes that way. Standing straight stops. A small cross on the card shows your lean.
+3. **Swing to hit**: swing your arm like a racket. Down = spike, up = lift, a sideways swing hits and aims the way it went. Faster = stronger. It also serves.
+- Settings: Cam lean move (On/Off), Cam lean sensitivity and Cam sensitivity (Low / Normal / High). Keys and the touch pad still work and win while you press them.
+- It compares frames of the video (no model): keep the background still and well lit, show your upper body, and keep other people out of view. Forward/back lean is judged from how big you look, so it is rougher than left/right. The video is analysed on your device and never uploaded.
 - Needs https or localhost. It does not work in the Claude artifact preview.
 
 ### Touch controls (phones, tablets, or a mouse)
