@@ -364,7 +364,11 @@ body.ovwin{background:radial-gradient(ellipse 80% 70% at 50% 40%,#2f7fe0,#0b2a6e
 .br-t{text-align:center;}.br-t b{display:block;font:900 44px/1.1 var(--sans);font-variant-numeric:tabular-nums;}
 @media (max-width:900px){.br-grid{grid-template-columns:1fr}}
 .sub-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;}.sub-h{color:#fff;font:700 20px var(--serif);margin:0 0 10px;}
-.sub-grid .lu-cards{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));}
+.sub-grid .lu-cards{grid-template-columns:1fr;gap:12px;}
+.sub-grid .pc2{padding:12px 12px 10px 16px;}.sub-grid .pc2 .pcn{font-size:clamp(16px,1.6vw,22px);}.sub-grid .pc2 .pcpic{width:clamp(84px,8.5vw,128px);}
+.sub-grid .pc2 .pcs .sr{font-size:11.5px;}.sub-grid .pc2 .pcbadge{right:auto;left:auto;top:8px;right:12px;}
+.brboard{margin-top:8px;}.brboard .tok{width:clamp(34px,13%,56px);}.brboard .tok b{font-size:clamp(11px,1.3vw,16px);}
+.sheet .plan .tok.sm b{font-size:clamp(12px,1.6vw,20px);}
 #planbar::before{content:'작전';font:800 11px var(--sans);color:var(--ink2);margin-right:2px;}
 #planbar button{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line);background:linear-gradient(180deg,#fff,#dcdde3);font:800 12px var(--sans);padding:0;}
 #planbar button.on{background:linear-gradient(180deg,#ee4450,var(--accent));color:#fff;border-color:var(--accent-d);}
@@ -541,7 +545,6 @@ body.lobby::before,body.team::before,body.ovwin::before,body.ovlose::before{cont
       <button class="card menu-btn" data-sheet="analytics">Analytics</button>
       <button class="card menu-btn" data-sheet="plan">Plan</button>
       <button class="card menu-btn" data-sheet="training">Training</button>
-      <button class="card menu-btn" data-sheet="season">Season</button>
       <button class="card menu-btn" data-sheet="settings">Settings</button>
     </nav>
     <div id="namecard" class="card" hidden>
@@ -567,7 +570,7 @@ body.lobby::before,body.team::before,body.ovwin::before,body.ovlose::before{cont
   <div id="lbWho"><h1 id="lbName">Player</h1><p id="lbRec">0W 0L</p><p id="lbRank">Rookie</p></div>
   <canvas id="lbAvatar" width="128" height="128" title="프로필 편집"></canvas>
   <nav id="lbLeft" aria-label="메뉴">
-    <button data-sheet="records">Records</button><button data-sheet="analytics">Analytics</button><button data-sheet="plan">Plan</button><button data-sheet="training">Training</button><button data-sheet="season">Season</button><button data-sheet="settings">Settings</button><button id="lbRoster">Team</button>
+    <button data-sheet="records">Records</button><button data-sheet="analytics">Analytics</button><button data-sheet="plan">Plan</button><button data-sheet="training">Training</button><button id="lbRoster">Team</button><button data-sheet="settings">Settings</button>
   </nav>
   <div id="lbFig"></div>
   <div id="lbParty" hidden></div>
@@ -1248,7 +1251,7 @@ function doSub(team,cid,bid){
   const i=T[team].findIndex(p=>p.data.id===cid);if(i<0)return false;const old=T[team][i];const bl=team===0?G.bench0:G.bench1;const bi=bl.findIndex(d=>d.id===bid);if(bi<0)return false;
   const bd=bl[bi];const np=makePlayer(team,i,JSON.parse(JSON.stringify(bd)));np.pos.copy(old.pos);np.vel.copy(old.vel);np.yaw=old.yaw;np.hand=old.hand;np.stam=G.stam[bd.id]!=null?G.stam[bd.id]:100;
   if(ball.holder===old)ball.holder=np;if(ball.f){for(const k of ['to','from','shooter'])if(ball.f[k]===old)ball.f[k]=np;}
-  G.stam[old.data.id]=old.stam;scene.remove(old.fig.root);T[team][i]=np;ALL=[...T[0],...T[1]];bl.splice(bi,1,old.data);
+  G.stam[old.data.id]=old.stam;scene.remove(old.fig.root);T[team][i]=np;ALL=[...T[0],...T[1]];if(team===0)assignSlots();bl.splice(bi,1,old.data);
   if(team===0&&G.box&&!G.box[bd.id])G.box[bd.id]={pts:0,fgm:0,fga:0,tpm:0,tpa:0,reb:0,ast:0,stl:0,blk:0,dnk:0,clt:0,ank:0};
   makeStamBar(np);if(team===0&&G.ctrl===i)setCtrl(i,true);refreshHud();feed(np,'교체 투입');return true;
 }
@@ -1271,7 +1274,7 @@ const DEFAULT_PLANS=[
   [[0.5,0.64],[0.12,0.45],[0.88,0.45],[0.05,0.07],[0.95,0.07]]];
 function offSpot(pl){
   const dir=dirOf(pl.team),hx=dir*HX;let v;
-  if(pl.team===0){const P=SAVE.plans[SAVE.activePlan]||DEFAULT_PLANS[0];const uv=P[pl.idx]||[0.5,0.6];v=new V3(dir*(HL-uv[1]*HL),0,(uv[0]-0.5)*2*HW*dir);}
+  if(pl.team===0){const P=SAVE.plans[SAVE.activePlan]||DEFAULT_PLANS[0];const uv=P[pl.slot!=null?pl.slot:pl.idx]||[0.5,0.6];v=new V3(dir*(HL-uv[1]*HL),0,(uv[0]-0.5)*2*HW*dir);}
   else{const [dx,z]=SPOTS[pl.idx];v=new V3(hx-dir*dx,0,z);}
   if(pl.team===0&&G.isoT>0&&ball.holder!==pl){const ISO=[[0.05,0.07],[0.95,0.07],[0.07,0.55],[0.93,0.55],[0.5,0.9]];const k=T[0].filter(q=>q!==ball.holder).indexOf(pl);const uv=ISO[Math.max(0,k)];v.set(dir*(HL-uv[1]*HL),0,(uv[0]-0.5)*2*HW*dir);}
   if(pl.cutT>0){v.set(hx-dir*1.3,0,v.z>0?0.6:-0.6);}
@@ -2707,7 +2710,7 @@ function renderPlan(){
     const wrap=document.createElement('div');wrap.className='card plan'+(pi===SAVE.activePlan?' on':'');
     wrap.innerHTML='<div class="board"><canvas></canvas></div><div class="plan-foot"><kbd>Alt + '+(pi+1)+'</kbd><b>'+PLAN_NAMES[pi]+'</b><button class="btn use">'+(pi===SAVE.activePlan?'시작 작전':'시작 작전으로')+'</button></div>';
     grid.appendChild(wrap);const board=wrap.querySelector('.board');drawHalfCourt(board.querySelector('canvas'));
-    plan.forEach((uv,k)=>{const q=HOME.starters[k];const t=document.createElement('button');t.className='tok sm';t.innerHTML='<span class="n">'+esc(shortName(q))+'</span><b>'+q.pos+'</b>';t.title=q.first+' '+q.last;placePct(t,uv[0],uv[1]);board.appendChild(t);
+    plan.forEach((uv,k)=>{const t=document.createElement('button');t.className='tok sm';t.innerHTML='<b>'+POS_ORDER[k]+'</b>';t.title=POS_ORDER[k];placePct(t,uv[0],uv[1]);board.appendChild(t);
       dragTok(t,ev=>{t.classList.add('drag');const r=board.getBoundingClientRect();const c=pctToUV((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);plan[k]=[+c.u.toFixed(3),+c.v.toFixed(3)];placePct(t,c.u,c.v);},()=>{t.classList.remove('drag');persist();});});
     wrap.querySelector('.use').onclick=()=>{SAVE.activePlan=pi;persist();renderPlan();};
   });
@@ -2823,13 +2826,13 @@ let subSel={c:null,b:null};
 function openSub(){if(!G.stamOn||G.mode!=='game'||G.paused||G.sheet)return;subSel={c:null,b:null};G.paused=true;G.sheet='sub';$('#sheet').hidden=false;$('#sheetT').textContent='Substitution';$('#sheetSub').textContent='출전 선수 → 벤치 선수 순서로 눌러 교체 · Esc 닫기';renderSub();}
 function stamRow(v){return '<div class="sr"><span>체력</span><span class="sbar"><i style="width:'+v+'%;background:'+heat(100-v)+'"></i></span><b style="color:'+heat(100-v)+'">'+Math.round(v)+'</b></div>';}
 function subGrid(host,rerender){
-  const card=(d,st,kind,sel)=>{const c=document.createElement('button');c.className='card pc'+(sel?' sel':'');
-    c.innerHTML='<div class="pch"><canvas width="88" height="88"></canvas><div><div class="pcn">'+esc(d.first)+' '+esc(d.last)+'</div><div class="pcp">'+d.pos+' · #'+d.num+' · ★'+ovr(d)+'</div></div></div>'+stamRow(st)+
-      STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(d.stats[k])+'<b style="color:'+heat(d.stats[k])+'">'+d.stats[k]+'</b></div>').join('');
-    drawAvatar(c.querySelector('canvas'),d,HOME);c.onclick=()=>{subSel[kind]=d.id;if(subSel.c&&subSel.b){const ok=doSub(0,subSel.c,subSel.b);subSel={c:null,b:null};if(ok)toast('','교체 완료');}rerender();};return c;};
+  const card=(d,st,kind,sel,slot)=>{const c=document.createElement('button');c.className='pc2'+(sel?' sel':'');
+    c.innerHTML=(slot!=null?'<span class="pcbadge">'+POS_ORDER[slot]+'</span>':'')+'<div class="pcl"><div class="pcn">'+esc(d.first)+'<br>'+esc(d.last)+'</div><div class="body-line">'+d.h+'cm / '+d.w+'kg / '+d.ws+'cm</div>'+
+      '<div class="pcs">'+stamRow(st)+STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(d.stats[k])+'<b style="color:'+heat(d.stats[k])+'">'+d.stats[k]+'</b></div>').join('')+'</div></div><canvas class="pcpic" width="176" height="176"></canvas>';
+    drawPortrait(c.querySelector('canvas'),d,HOME);c.onclick=()=>{subSel[kind]=d.id;if(subSel.c&&subSel.b){const ok=doSub(0,subSel.c,subSel.b);subSel={c:null,b:null};if(ok)toast('','교체 완료');}rerender();};return c;};
   host.innerHTML='<div class="sub-grid"><div><h3 class="sub-h">출전</h3><div class="lu-cards" id="subOn"></div></div><div><h3 class="sub-h">벤치</h3><div class="lu-cards" id="subBn"></div></div></div>';
-  T[0].forEach(p=>host.querySelector('#subOn').appendChild(card(p.data,p.stam,'c',subSel.c===p.data.id)));
-  G.bench0.forEach(d=>host.querySelector('#subBn').appendChild(card(d,G.stam[d.id]!=null?G.stam[d.id]:100,'b',subSel.b===d.id)));
+  [...T[0]].sort((a,b)=>a.data.h-b.data.h).forEach(p=>host.querySelector('#subOn').appendChild(card(p.data,p.stam,'c',subSel.c===p.data.id,p.slot)));
+  [...G.bench0].sort((a,b)=>a.h-b.h).forEach(d=>host.querySelector('#subBn').appendChild(card(d,G.stam[d.id]!=null?G.stam[d.id]:100,'b',subSel.b===d.id,null)));
 }
 function renderSub(){const body=$('#sheetBody');body.innerHTML='<div id="subHost"></div><div class="acts"><button class="btn primary" id="subDone">경기로 돌아가기</button></div>';subGrid($('#subHost'),renderSub);$('#subDone').onclick=closeSheet;}
 function openBreak(half){G.paused=true;G.sheet='break';$('#sheet').hidden=false;$('#sheetT').textContent=half?'Halftime':'Quarter Break';$('#sheetSub').textContent=(G.quarter-1)+'쿼터 종료 · 작전과 교체를 정리하세요';subSel={c:null,b:null};renderBreak();}
@@ -2837,17 +2840,27 @@ function renderBreak(){
   const body=$('#sheetBody');const t=G.tbox;const pct=(m,a)=>a?Math.round(m/a*100)+'%':'–';const row=(l,a,b)=>'<tr><td class="n">'+a+'</td><td style="text-align:center;font-weight:800">'+l+'</td><td>'+b+'</td></tr>';
   const fg=x=>x.fgm+'/'+x.fga+' ('+pct(x.fgm,x.fga)+')',tp=x=>x.tpm+'/'+x.tpa+' ('+pct(x.tpm,x.tpa)+')';
   body.innerHTML='<div class="br-grid"><div><div class="card br-score"><div class="br-t">'+esc(HOME.short)+'<b>'+G.score[0]+'</b></div><div class="br-t">'+esc(AWAY.short)+'<b>'+G.score[1]+'</b></div></div>'+
+    '<div class="acts" style="margin:12px 0 0"><button class="btn primary" id="brGo" style="width:100%">다음 쿼터 시작</button></div>'+
     '<div class="card tblcard" style="margin-top:12px"><table class="tbl"><tbody>'+row('야투',fg(t[0]),fg(t[1]))+row('3점',tp(t[0]),tp(t[1]))+row('리바운드',t[0].reb,t[1].reb)+row('어시스트',t[0].ast,t[1].ast)+row('스틸',t[0].stl,t[1].stl)+row('블록',t[0].blk,t[1].blk)+'</tbody></table></div>'+
-    '<div class="card" style="margin-top:12px;padding:10px 12px"><div class="lu-sumh" style="margin:0 0 6px">작전 (Alt+1~4로도 전환)</div><div class="lu-chips">'+PLAN_NAMES.map((n,i)=>'<button class="chipbtn'+(SAVE.activePlan===i?' on':'')+'" data-p="'+i+'">'+(i+1)+'. '+n+'</button>').join('')+'</div></div>'+
-    '<div class="acts"><button class="btn primary" id="brGo">다음 쿼터 시작</button></div></div><div id="brSub"></div></div>';
+    '<div class="card brplan" style="margin-top:12px;padding:10px 12px"><div class="lu-sumh" style="margin:0 0 6px">작전 (Alt+1~4로도 전환)</div><div class="lu-chips">'+PLAN_NAMES.map((n,i)=>'<button class="chipbtn'+(SAVE.activePlan===i?' on':'')+'" data-p="'+i+'">'+(i+1)+'. '+n+'</button>').join('')+'</div>'+
+    '<div class="board brboard" id="brBoard"><canvas></canvas></div><p class="muted" style="margin:6px 2px 0;font-size:12px">포지션 원을 끌어서 위치를 바꿔요 · 키 작은 선수부터 PG → C 자리를 받아요</p></div>'+
+    '</div><div id="brSub"></div></div>';
   body.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{setPlan(+b.dataset.p);renderBreak();});
+  {const board=$('#brBoard');drawHalfCourt(board.querySelector('canvas'));const plan=SAVE.plans[SAVE.activePlan]||DEFAULT_PLANS[0];
+    plan.forEach((uv,k)=>{const t=document.createElement('button');t.className='tok sm';t.innerHTML='<b>'+POS_ORDER[k]+'</b>';t.title=POS_ORDER[k];placePct(t,uv[0],uv[1]);board.appendChild(t);
+      dragTok(t,ev=>{t.classList.add('drag');const r=board.getBoundingClientRect();const c=pctToUV((ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height);plan[k]=[+c.u.toFixed(3),+c.v.toFixed(3)];placePct(t,c.u,c.v);},()=>{t.classList.remove('drag');persist();});});}
   subGrid($('#brSub'),renderBreak);$('#brGo').onclick=closeSheet;
 }
 /* ---------- 선발 선택 (lineup) ---------- */
 const POS_ORDER=['PG','SG','SF','PF','C'];
 const posIdx=p=>POS_ORDER.indexOf(p.pos);
 const ovr=p=>Math.round(STAT_KEYS.reduce((a,k)=>a+p.stats[k],0)/STAT_KEYS.length);
-const sortPos=l=>[...l];
+const sortPos=l=>[...l].sort((a,b)=>a.h-b.h);
+const SLOT_MAP={1:[0],2:[0,4],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4]};
+/* position slots are not official: the shortest player takes the PG spot, the tallest the C spot (3v3 uses PG / SF / C) */
+function heightSlots(list){const n=Math.min(5,list.length);const map=SLOT_MAP[n]||SLOT_MAP[5];
+  const order=list.map((p,i)=>({p,i,h:(p.data?p.data.h:p.h)})).sort((a,b)=>a.h-b.h||a.i-b.i);const out=new Array(list.length);order.forEach((o,r)=>{out[o.i]=map[Math.min(r,map.length-1)];});return out;}
+function assignSlots(){const sl=heightSlots(T[0]);T[0].forEach((p,i)=>{p.slot=sl[i];});}
 const LU_N={'1v1':1,'3v3':3,real:5};
 let LU=null;
 function lineupFor(gm){
@@ -2885,7 +2898,7 @@ function renderLineup(){
     '<div class="lu2-pager"><button class="btn" id="luPrev"'+(LU.page<=0?' disabled':'')+'>←</button><b>'+(LU.page+1)+' / '+pages+'</b><button class="btn" id="luNext"'+(LU.page>=pages-1?' disabled':'')+'>→</button></div></div>';
   const board=$('#luBoard');drawHalfCourt(board.querySelector('canvas'));
   const plan=SAVE.plans[SAVE.activePlan]||DEFAULT_PLANS[0];
-  sortPos(sel).forEach((q,i)=>{const t=document.createElement('div');t.className='tok sel';t.style.cursor='default';t.innerHTML='<span class="n">'+esc(shortName(q))+'</span><b>'+POS_ORDER[i]+'</b>';placePct(t,plan[i][0],plan[i][1]);board.appendChild(t);});
+  {const ss=sortPos(sel),sl=heightSlots(ss);ss.forEach((q,i)=>{const t=document.createElement('div');t.className='tok sel';t.style.cursor='default';t.innerHTML='<span class="n">'+esc(shortName(q))+'</span><b>'+POS_ORDER[sl[i]]+'</b>';placePct(t,plan[sl[i]][0],plan[sl[i]][1]);board.appendChild(t);});}
   const box=body.querySelector('.lu2-grid');
   list.slice(LU.page*PS,LU.page*PS+PS).forEach(pp=>{const on=LU.sel.includes(pp.id);const c=document.createElement('button');c.className='pc2'+(on?' sel':'');
     c.innerHTML=(on?'<span class="pcbadge">선발</span>':'')+'<div class="pcl"><div class="pcn">'+esc(pp.first)+'<br>'+esc(pp.last)+'</div><div class="body-line">'+pp.h+'cm / '+pp.w+'kg / '+pp.ws+'cm</div>'+
@@ -2919,12 +2932,12 @@ function showRoster(){
   checkTraining();layoutRosterFigs();buildBench();renderRoster();
 }
 function buildTeams(gm){
-  if(NET.role==='guest'&&NET.cfg){ALL.forEach(p=>scene.remove(p.fig.root));T[0]=[];T[1]=[];const cp=d=>JSON.parse(JSON.stringify(d));NET.cfg.home.forEach((d,i)=>T[0].push(makePlayer(0,i,cp(d))));NET.cfg.away.forEach((d,i)=>T[1].push(makePlayer(1,i,cp(d))));ALL=[...T[0],...T[1]];return;}
+  if(NET.role==='guest'&&NET.cfg){ALL.forEach(p=>scene.remove(p.fig.root));T[0]=[];T[1]=[];const cp=d=>JSON.parse(JSON.stringify(d));NET.cfg.home.forEach((d,i)=>T[0].push(makePlayer(0,i,cp(d))));NET.cfg.away.forEach((d,i)=>T[1].push(makePlayer(1,i,cp(d))));ALL=[...T[0],...T[1]];assignSlots();return;}
   ALL.forEach(p=>scene.remove(p.fig.root));T[0]=[];T[1]=[];const cp=d=>JSON.parse(JSON.stringify(d));
   const hl=lineupFor(gm);
   if(gm==='1v1'||gm==='3v3'){const ol=pickOpp(hl);hl.forEach((d,k)=>{T[0].push(makePlayer(0,k,cp(d)));T[1].push(makePlayer(1,k,cp(ol[k])));});}
   else{hl.forEach((d,i)=>T[0].push(makePlayer(0,i,cp(d))));if(gm==='real')AWAY.starters.forEach((d,i)=>T[1].push(makePlayer(1,i,cp(d))));}
-  ALL=[...T[0],...T[1]];
+  ALL=[...T[0],...T[1]];assignSlots();
 }
 function startGame(){
   ensureAudio();checkTraining();
@@ -3058,18 +3071,19 @@ function showTeam(){
   ALL.forEach(q=>scene.remove(q.fig.root));ALL=[];T[0]=[];T[1]=[];G.replay=null;LB.base.visible=true;LB.base.material.color.set(0x5a1216);
   checkTraining();TM.swap=false;renderTeam(true);
 }
+function slotOf(i){return heightSlots(HOME.starters)[i];}
 function renderTeam(rebuild){
   const fill=(box,k)=>{box.innerHTML='';tmList(k).forEach((q,i)=>{const b=document.createElement('button');b.className='tmc'+(TM.k===k&&TM.i===i?' on':'')+(TM.swap&&!(TM.k===k&&TM.i===i)?' tgt':'');
-    b.innerHTML=(k==='s'?'<span class="tmslot">'+POS_ORDER[i]+'</span>':'')+'<canvas width="176" height="186"></canvas><div class="tmn"><span>'+esc(q.first)+'</span><span>'+esc(q.last)+'</span></div><small>'+q.h+'cm / '+q.w+'kg / '+q.ws+'cm</small>';
+    b.innerHTML=(k==='s'?'<span class="tmslot">'+POS_ORDER[slotOf(i)]+'</span>':'')+'<canvas width="176" height="186"></canvas><div class="tmn"><span>'+esc(q.first)+'</span><span>'+esc(q.last)+'</span></div><small>'+q.h+'cm / '+q.w+'kg / '+q.ws+'cm</small>';
     drawPortrait(b.querySelector('canvas'),q,HOME);
-    b.onclick=()=>{if(TM.swap&&!(TM.k===k&&TM.i===i)){const A=tmList(TM.k),Bq=tmList(k);const a=A[TM.i],c=Bq[i];A[TM.i]=c;Bq[i]=a;TM.k=k;TM.i=i;TM.swap=false;SAVE.lineups={};persist();$('#tmHint').textContent=a.last+' ↔ '+c.last+' 교체 완료';renderTeam(true);return;}
+    b.onclick=()=>{if(TM.swap&&!(TM.k===k&&TM.i===i)){const A=tmList(TM.k),Bq=tmList(k);const a=A[TM.i],c=Bq[i];A[TM.i]=c;Bq[i]=a;TM.k=k;TM.i=i;TM.swap=false;{const mv=tmList(k)[i];HOME.starters.sort((x,y)=>x.h-y.h);if(k==='s')TM.i=HOME.starters.indexOf(mv);}SAVE.lineups={};persist();$('#tmHint').textContent=a.last+' ↔ '+c.last+' 교체 완료';renderTeam(true);return;}
       TM.k=k;TM.i=i;TM.swap=false;renderTeam(true);};box.appendChild(b);});};
   fill($('#tmStart'),'s');fill($('#tmBench'),'b');
   const q=tmPl();
-  $('#tmInfo').innerHTML='<div class="nm">'+esc(q.first)+'<br>'+esc(q.last)+'</div><div class="ps">#'+q.num+' · '+(TM.k==='s'?POS_ORDER[TM.i]+' 자리 선발':'벤치')+'</div><div class="bl">'+q.h+'cm / '+q.w+'kg / '+q.ws+'cm</div><div style="margin-top:12px">'+
+  $('#tmInfo').innerHTML='<div class="nm">'+esc(q.first)+'<br>'+esc(q.last)+'</div><div class="ps">#'+q.num+' · '+(TM.k==='s'?'선발 · '+POS_ORDER[slotOf(TM.i)]+' 자리':'벤치')+'</div><div class="bl">'+q.h+'cm / '+q.w+'kg / '+q.ws+'cm</div><div style="margin-top:12px">'+
     STAT_KEYS.map(k=>'<div class="sr"><span>'+STAT_LABEL[k]+'</span>'+dashes(q.stats[k])+'<b style="color:'+heat(q.stats[k])+'">'+q.stats[k]+'</b></div>').join('')+'</div>';
   $('#tmSwap').classList.toggle('on',TM.swap);$('#tmSwap').textContent=TM.swap?'교체할 카드 선택…':'Swap';
-  if(!$('#tmHint').textContent||rebuild===true&&!/교체 완료/.test($('#tmHint').textContent))$('#tmHint').textContent='선발 자리(PG·SG·SF·PF·C)는 자유예요 — 카드를 고르고 Swap을 누른 뒤 바꿀 카드를 눌러 서로 바꾸세요';
+  if(!$('#tmHint').textContent||rebuild===true&&!/교체 완료/.test($('#tmHint').textContent))$('#tmHint').textContent='포지션은 키 순서로 자동 배정돼요 (작은 키 PG → 큰 키 C) — 카드를 고르고 Swap을 누른 뒤 바꿀 카드를 눌러 서로 바꾸세요';
   if(rebuild){buildLobbyFig(q,0.9);}
 }
 
