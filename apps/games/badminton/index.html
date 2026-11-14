@@ -110,6 +110,15 @@ input.pcode:focus{outline:3px solid var(--accent)}
 .sk.on{background:#f0c32f;color:#222;border-color:#fff}
 #kfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at center,transparent 40%,rgba(130,50,220,.6))}
 #kfx.on{opacity:1}
+/* cam mode */
+#camBtn{position:absolute;top:58px;left:max(16px,env(safe-area-inset-left,0px));padding:6px 10px;font-size:13px}
+.btn.on{background:var(--gold);color:#222}
+#camBox{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:clamp(170px,22vw,300px);aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#111;box-shadow:0 10px 28px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85)}
+#camBox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camBox canvas{position:absolute;inset:0;width:100%;height:100%}
+#camLbl{position:absolute;left:8px;top:6px;font:700 11px var(--font-ui);letter-spacing:.08em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.touch #camBox{bottom:auto;right:auto;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));width:clamp(110px,18vw,170px)}
+@media (orientation:portrait){.touch #camBox{top:calc(172px + env(safe-area-inset-top,0px));width:clamp(110px,34vw,170px)}}
 /* touch controls */
 #touch{--u:clamp(3.4px,1.25vmin,9px);position:absolute;inset:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
 @media (orientation:portrait){#touch{--u:clamp(3px,0.95vmin,9px)}}
@@ -245,6 +254,8 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
     <button id="viewBtn" class="btn hit">View 1 · Court</button>
     <div id="chip" hidden></div>
     <button id="pauseBtn" class="btn hit">Pause · Esc</button>
+    <button id="camBtn" class="btn hit" aria-pressed="false">Cam · C</button>
+    <div id="camBox" hidden><video id="camVid" playsinline muted autoplay></video><canvas id="camOv"></canvas><span id="camLbl">CAM · swing to hit</span></div>
     <div id="shotInfo"></div>
     <div id="toast"><div class="big"></div><div class="sub"></div></div>
     <div id="sb">
@@ -291,7 +302,7 @@ const store = {
   set(k,v){ mem[k]=v; try{ localStorage.setItem('wgb_'+k,JSON.stringify(v)); }catch(e){} },
   clear(){ for(const k in mem) delete mem[k]; try{ Object.keys(localStorage).filter(k=>k.startsWith('wgb_')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 };
-const DEF = {name:'Eunu Park',diff:1,length:0,view:0,style:0,touch:0,sound:true,announcer:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
+const DEF = {name:'Eunu Park',diff:1,length:0,view:0,style:0,touch:0,camSens:1,sound:true,announcer:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
 let settings = Object.assign({},DEF,store.get('settings',{}));
 let records = store.get('records',[]);
 let drillBest = store.get('drillBest',{});
@@ -904,7 +915,7 @@ function endPoint(winnerId,reason){
     if(meWon && (reason==='IN'||reason==='ACE')) ms.winners++;
     if(!meWon && shuttle.lastHitter==='me' && reason!=='IN') ms.errors++;
     match.server=winnerId;
-    toast(meWon?'Point':'Opponent point',(reason==='IN'?'Landed in':reason==='ACE'?'Ace':reason)+(pe.chal?` · C: challenge (${match.challenges} left)`:''),pe.chal?3000:1500);
+    toast(meWon?'Point':'Opponent point',(reason==='IN'?'Landed in':reason==='ACE'?'Ace':reason)+(pe.chal?` · L: challenge (${match.challenges} left)`:''),pe.chal?3000:1500);
   } else if(S.mode==='practice'){
     practice.best=Math.max(practice.best,rallyHits); store.set('practiceBest',practice.best);
     toast(reason==='IN'||reason==='ACE'?'Rally over':reason,`${rallyHits} hits`,1300); practice.rally=rallyHits;
@@ -935,7 +946,7 @@ function endMatch(w){
 function quitToMenu(fromRemote){
   if(S.online&&!fromRemote) psend({k:'quit'});
   S.online=null; ai.remote=false; ai.chgOn=false; ai.rin=null; net.tgt=null;
-  closePanel(); S.mode='menu'; S.state='idle'; S.paused=false; match=null; ms=null; stopCrowd(); rp=null; $('#replayTag').hidden=true; $('#verdict').hidden=true; markMesh.visible=false;
+  camStop(); closePanel(); S.mode='menu'; S.state='idle'; S.paused=false; match=null; ms=null; stopCrowd(); rp=null; $('#replayTag').hidden=true; $('#verdict').hidden=true; markMesh.visible=false;
   $('#menu').hidden=false; $('#hud').hidden=true; $('#app').classList.remove('playing'); menuMode=true; hideCharge();
   for(const el of [$('#tagMe'),$('#tagAi')]) el.style.display='none';
   predMesh.visible=false; svcMesh.visible=false; if(zoneMesh){ gameScene.remove(zoneMesh); zoneMesh=null; }
@@ -997,7 +1008,7 @@ function endDrill(){
 /* ---------- input ---------- */
 function aimUpdate(){
   const ray=aimUpdate.ray||(aimUpdate.ray=new THREE.Raycaster()), pl=aimUpdate.pl||(aimUpdate.pl=new THREE.Plane(new THREE.Vector3(0,1,0),0)), pt=aimUpdate.pt||(aimUpdate.pt=new THREE.Vector3());
-  if(touchActive()){ aimPt.x=touch.aimX*2.3; aimPt.z=-4.2; return; }   // touch: the HIT knob picks left/right
+  if(touchActive()||cam.on){ aimPt.x=touch.aimX*2.3; aimPt.z=-4.2; return; }   // touch: the HIT knob picks left/right
   ray.setFromCamera({x:input.nx,y:input.ny},camera);
   if(ray.ray.intersectPlane(pl,pt)){ aimPt.x=pt.x; aimPt.z=pt.z; }
   else { const d=ray.ray.direction, m=Math.hypot(d.x,d.z)||1; aimPt.x=ray.ray.origin.x+d.x/m*20; aimPt.z=ray.ray.origin.z+d.z/m*20; }
@@ -1047,7 +1058,8 @@ window.addEventListener('keydown',e=>{
   if(isTyping(e)) return;
   if(S.state==='replay'){ if(k===' '||k==='escape') endReplay(); input.keys[k]=true; return; }
   if(!e.repeat){
-    if(k==='c') challenge();
+    if(k==='l') challenge();
+    if(k==='c' && S.mode!=='menu') camToggle();
     if(k==='escape'){ if(!$('#panelWrap').hidden && S.mode==='menu') closePanel(); else if(S.mode!=='menu') togglePause(); }
     if(k==='h' && S.mode!=='menu'){ if(S.online){ if(panelKind==='controls') closePanel(); else openPanel('controls',{}); } else if(S.paused&&panelKind==='controls') togglePause(); else if(!S.paused){ S.paused=true; openPanel('controls',{ingame:true}); } }
     if(k==='v' && S.mode!=='menu' && !S.paused) setView(S.view+1);
@@ -1420,6 +1432,7 @@ function settingsHtml(){
   <div class="field"><label>Match length</label>${seg('length',LENGTHS.map(l=>l.label),settings.length)}</div>
   <div class="field"><label>Play style</label>${seg('style',STYLES.map(s=>s.name),settings.style)}<span class="sub">${STYLES[settings.style].blurb}</span></div>
   <div class="field"><label>Touch controls</label>${seg('touch',['Auto','On','Off'],settings.touch)}<span class="sub">Auto shows them on phones and tablets. On also works with a mouse.</span></div>
+  <div class="field"><label>Cam sensitivity</label>${seg('camSens',['Low','Normal','High'],settings.camSens)}<span class="sub">How big and fast a swing must be in cam mode (C).</span></div>
   <div class="field"><label>Starting view</label>${seg('view',VIEWS.map(v=>v.name),settings.view)}</div>
   <div class="field"><label>Shirt</label><div class="sw">${SHIRTS.map(c=>`<button data-color="shirt" data-v="${c}" style="background:${c}" aria-label="Shirt ${c}" aria-pressed="${c===settings.shirt}"></button>`).join('')}</div></div>
   <div class="field"><label>Shorts</label><div class="sw">${SHORTS.map(c=>`<button data-color="shorts" data-v="${c}" style="background:${c}" aria-label="Shorts ${c}" aria-pressed="${c===settings.shorts}"></button>`).join('')}</div></div>
@@ -1440,7 +1453,8 @@ function controlsHtml(ingame){
   ${K('SPACE','점프','점프하면서 치기 가능')}
   ${K('F','스프린트','1.5초 동안 빠르게 달리기. 체력 15 소모, 쿨다운 6초')}
   ${K('보라색 피버 바','킬러 스매시','좋은 샷(PERFECT)과 득점으로 충전. 가득 차면 다음 스파이크가 슬로모션 킬러 스매시, 상대가 받을 수 없어요')}
-  ${K('C','라인 챌린지','아슬아슬한 아웃/인 판정에 이의 제기(경기당 2회). 판정이 틀렸으면 점수가 뒤집혀요. 리플레이는 클릭이나 Space로 건너뛰기')}
+  ${K('L','라인 챌린지','아슬아슬한 아웃/인 판정에 이의 제기(경기당 2회). 판정이 틀렸으면 점수가 뒤집혀요. 리플레이는 클릭이나 Space로 건너뛰기')}
+  ${K('C','캠 모드','웹캠을 켜고 라켓 휘두르듯 손을 휘두르면 타격. 위→아래는 스파이크, 아래→위는 리프트, 빠를수록 세고 좌우로 휘두르면 그쪽으로 조준. 이동과 점프는 그대로')}
   ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT을 누르고 있다가 떼면 타격(오래 누를수록 셈), 좌우로 밀면 조준. Strike/Upper를 누르면 다음 한 번만 그 샷. Jump 두 번 탭=런지')}
   ${K('SPACE 두 번','런지','멀리 있는 공을 향해 순간 돌진. 몸이 길게 뻗어 닿는 거리 증가')}
   ${K('X + L CLICK','드롭샷','네트 앞에 살짝 떨어뜨리는 소프트 샷')}
@@ -1695,11 +1709,86 @@ canvas.addEventListener('pointermove',e=>{ if(lookPtr&&e.pointerId===lookPtr.id)
 for(const ev of ['pointerup','pointercancel']) canvas.addEventListener(ev,e=>{ if(lookPtr&&e.pointerId===lookPtr.id){ if(lookPtr.moved<8){ look.yaw=0; look.pitch=0; } lookPtr=null; look.drag=false; } });
 canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 
+/* ---------- cam mode: swing your arm in front of the webcam ---------- */
+const cam={on:false,stream:null,vid:$('#camVid'),ov:$('#camOv'),w:64,h:48,prev:null,g:null,diff:null,cv:null,ctx:null,hist:[],cool:0,arrow:null,cur:null,live:0.5,raf:0,lastT:0,log:[]};
+async function camStart(){
+  if(cam.on) return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('Camera unavailable','Cam mode needs https or localhost',2400); return; }
+  try{ cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:320},height:{ideal:240}},audio:false}); }
+  catch(e){ toast('Camera blocked','Allow camera access to use cam mode',2600); return; }
+  cam.vid.srcObject=cam.stream; try{ await cam.vid.play(); }catch(e){}
+  cam.cv=document.createElement('canvas'); cam.cv.width=cam.w; cam.cv.height=cam.h; cam.ctx=cam.cv.getContext('2d',{willReadFrequently:true});
+  cam.prev=null; cam.hist=[]; cam.cool=0; cam.arrow=null; cam.on=true;
+  $('#camBox').hidden=false; $('#camBtn').classList.add('on'); $('#camBtn').setAttribute('aria-pressed','true');
+  toast('Cam mode on','Swing your arm to hit. Down = spike, up = lift',2200); camLoop();
+}
+function camStop(){
+  cam.on=false; cancelAnimationFrame(cam.raf);
+  if(cam.stream){ cam.stream.getTracks().forEach(t=>t.stop()); cam.stream=null; }
+  cam.vid.srcObject=null; $('#camBox').hidden=true; $('#camBtn').classList.remove('on'); $('#camBtn').setAttribute('aria-pressed','false'); touch.aimX=0;
+}
+function camToggle(){ if(cam.on) camStop(); else camStart(); }
+function camLoop(){
+  if(!cam.on) return; cam.raf=requestAnimationFrame(camLoop);
+  const now=performance.now(); if(now-cam.lastT<33) return; cam.lastT=now;
+  if(cam.vid.readyState<2) return; camProcess(now);
+}
+function camProcess(now){
+  const {ctx,w,h}=cam, n=w*h; ctx.drawImage(cam.vid,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h).data, g=cam.g||(cam.g=new Uint8Array(n)), diff=cam.diff||(cam.diff=new Uint8Array(n));
+  for(let i=0;i<n;i++) g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  if(!cam.prev){ cam.prev=g.slice(); return; }
+  let sum=0; for(let i=0;i<n;i++){ const v=Math.abs(g[i]-cam.prev[i]); diff[i]=v; sum+=v; }
+  cam.prev.set(g);
+  const md=sum/n; let cnt=0,sx=0,sy=0,ws=0;
+  if(md<14){   // a change over the whole picture is a lighting flicker, not a swing
+    const th=Math.max(22,md*4);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const v=diff[y*w+x]; if(v>th){ cnt++; sx+=x*v; sy+=y*v; ws+=v; } }
+  }
+  const pt=cnt>=10?{t:now,x:1-((sx/ws)+0.5)/w,y:((sy/ws)+0.5)/h,e:cnt/n}:null;   // x is mirrored: your right is the game's right
+  camTrack(pt,now); camDraw(now);
+}
+function camTrack(pt,now){
+  const H=cam.hist; if(pt){ H.push(pt); cam.live=pt.x; if(!touch.camHold) touch.aimX=clamp((pt.x-0.5)*2.6,-1,1); }
+  while(H.length&&now-H[0].t>320) H.shift();
+  cam.cur=pt;
+  if(now<cam.cool||H.length<3) return;
+  const sens=[1.35,1,0.7][settings.camSens==null?1:settings.camSens];
+  const a=H[0], b=H[H.length-1], dt=(b.t-a.t)/1000; if(dt<0.08) return;
+  const dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx*1.33,dy), speed=dist/dt;
+  if(dist<0.2*sens||speed<1.1*sens) return;
+  const vert=Math.abs(dy)>Math.abs(dx*1.33)*0.8;
+  const type=vert&&dy>0?'smash':vert&&dy<0?'under':'auto';
+  const p=clamp(0.3+(speed-1.1*sens)/2.6,0.25,1), aimX=Math.abs(dx)>0.06?clamp(dx/0.3,-1,1):clamp((b.x-0.5)*2.6,-1,1);
+  cam.cool=now+450; cam.arrow={a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},t:now}; H.length=0;
+  const sw={type,p,aimX,speed:+speed.toFixed(2),dx:+dx.toFixed(2),dy:+dy.toFixed(2),t:Math.round(now),ax:+a.x.toFixed(2),ay:+a.y.toFixed(2),bx:+b.x.toFixed(2),by:+b.y.toFixed(2)};
+  cam.log.push(sw); if(cam.log.length>60) cam.log.shift();
+  camSwing(sw);
+}
+// a swing is a charge-and-release in one go: speed sets the power, direction sets the aim and the shot type
+function camSwing(sw){
+  if(S.mode==='menu'||S.paused||!(S.state==='rally'||S.state==='serveWait')) return false;
+  touch.aimX=sw.aimX; touch.camHold=true; setTimeout(()=>{ touch.camHold=false; },350);
+  startCharge(); if(!chg.on) return false;
+  chg.type=sw.type; chg.t=sw.p*CHARGE_T; aimUpdate(); releaseCharge(); return true;
+}
+function camDraw(now){
+  const c=cam.ov, W=c.clientWidth||160, H=c.clientHeight||120; if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
+  const x=c.getContext('2d'); x.clearRect(0,0,W,H);
+  if(cam.cur){ x.fillStyle='#ff1d1d'; x.beginPath(); x.arc(cam.cur.x*W,cam.cur.y*H,5+Math.min(8,cam.cur.e*160),0,6.283); x.fill(); }
+  const ar=cam.arrow; if(ar){ const age=now-ar.t; if(age>450) cam.arrow=null; else {
+    x.globalAlpha=1-age/450; x.strokeStyle='#ff1d1d'; x.fillStyle='#ff1d1d'; x.lineWidth=4; x.lineCap='round';
+    const ax=ar.a.x*W, ay=ar.a.y*H, bx=ar.b.x*W, by=ar.b.y*H, an=Math.atan2(by-ay,bx-ax);
+    x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke();
+    x.beginPath(); x.moveTo(bx,by); x.lineTo(bx-14*Math.cos(an-0.45),by-14*Math.sin(an-0.45)); x.lineTo(bx-14*Math.cos(an+0.45),by-14*Math.sin(an+0.45)); x.closePath(); x.fill(); x.globalAlpha=1; } }
+}
+$('#camBtn').addEventListener('click',()=>{ camToggle(); canvas.focus(); });
+
 /* ---------- boot ---------- */
 recolor(me.m,settings.shirt,settings.shorts);
 refreshProfile(); setView(settings.view,true); resize(); applyTouch(); renderParty();
 requestAnimationFrame(frame);
-window.__wg={tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
+window.__wg={cam,camSwing,camToggle,tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
 })();
 </script>
 </body>

@@ -20,8 +20,18 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | F | Sprint |
 | Scroll or V | Switch view: court, side, first person |
 | Right mouse drag | Look around in first person (R to reset) |
-| C | Line challenge after a close call (2 per match) |
+| L | Line challenge after a close call (2 per match) |
+| C | Cam mode on/off (see below) |
 | H / Esc | Controls / pause |
+
+### Cam mode (swing in front of your webcam)
+Press **C** (or the Cam button) and allow the camera. A mirrored preview appears bottom-right with a red dot on your moving hand. Swing your arm like a racket to hit:
+
+- Down swing = spike, up swing = lift, other swings = automatic shot.
+- Faster swing = stronger shot. Swinging left or right aims that way.
+- Works for serving too. Movement and jump stay on keys or the touch pad. Settings > Cam sensitivity: Low / Normal / High.
+- It tracks the biggest moving thing in view by comparing frames, so keep the background still and well lit. The video is analysed on your device and never uploaded.
+- Needs https or localhost. It does not work in the Claude artifact preview.
 
 ### Touch controls (phones, tablets, or a mouse)
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
