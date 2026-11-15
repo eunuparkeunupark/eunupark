@@ -169,16 +169,16 @@ input.pcode:focus{outline:3px solid var(--accent)}
 #toast2{top:auto;bottom:34%;transform:translate(-50%,50%) rotate(180deg);display:none}
 #app.local #sb2,#app.local #toast2{display:flex;flex-direction:column;align-items:center}
 #app.local #toast2{display:block}
-#app.local #touch{inset:50% 0 0 0;--lift:5vh}
-#app.local #touch2{inset:0 0 50% 0;transform:rotate(180deg);--lift:5vh}
+#app.local #touch{inset:50% 0 0 0;--lift:0px;--u:clamp(2px,0.8vw,4.7px)}
+#app.local #touch2{inset:0 0 50% 0;transform:rotate(180deg);--lift:34px;--u:clamp(2px,0.8vw,4.7px)}   /* 2/3 size, sitting at the outer edges; P2 clears the View button */
 #app.local #sb{bottom:auto;top:calc(50% + 6px)}
 #app.local #toast{top:64%}
 #app.local #toast2{bottom:64%}
-#app.local #topL,#app.local #hint,#app.local #shotInfo,#app.local #ump,#app.local #stam,#app.local #fever,#app.local #skills{display:none!important}
+#app.local #hint,#app.local #shotInfo,#app.local #ump,#app.local #stam,#app.local #fever,#app.local #skills{display:none!important}
 #app.local #topR{top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column}
 #app.local #sb #score,#app.local #sb2 #score{min-width:150px;padding:2px 8px}
 #app.local #score .num{font-size:20px}#app.local #score .av{width:24px;height:24px}
-@media (orientation:landscape){#app.local #touch,#app.local #touch2{--u:0.9vh;--lift:2vh}#app.local #topR{left:calc(50% + 90px);right:auto;flex-direction:row}}
+@media (orientation:landscape){#app.local #touch,#app.local #touch2{--u:0.6vh}#app.local #topR{left:calc(50% + 90px);right:auto;flex-direction:row}}
 #localLine{position:absolute;left:0;right:0;top:50%;height:2px;background:rgba(255,255,255,.35);display:none;pointer-events:none}
 #app.local #localLine{display:block}
 .touch #hint,.touch #charge{display:none!important}
