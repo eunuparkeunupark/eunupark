@@ -58,7 +58,7 @@
     b.className = 'board' + (edit ? ' editing' : '');
     b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
     b.innerHTML = h;
-    document.getElementById('adders').hidden = !edit;
+    ['adders','ctlL','ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
   }
 
   document.getElementById('board').addEventListener('input', function (e) {
@@ -71,6 +71,15 @@
   document.getElementById('addL').addEventListener('click', function () { if (st.cfg.lc < 8) { st.cfg.lc++; persist(); render(); } });
   document.getElementById('addR').addEventListener('click', function () { if (st.cfg.rc < 8) { st.cfg.rc++; persist(); render(); } });
   document.getElementById('addB').addEventListener('click', function () { if (st.cfg.rows < 10) { st.cfg.rows++; persist(); render(); } });
+
+  function bump(key, d, min, max) {
+    var v = st.cfg[key] + d;
+    if (v < min || v > max) return;
+    st.cfg[key] = v; persist(); render();
+  }
+  document.getElementById('subL').addEventListener('click', function () { bump('lc', -1, 1, 8); });
+  document.getElementById('subR').addEventListener('click', function () { bump('rc', -1, 1, 8); });
+  document.getElementById('subB').addEventListener('click', function () { bump('rows', -1, 1, 10); });
 
   async function sha(s) {
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));

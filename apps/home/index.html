@@ -12,11 +12,20 @@
 
   <main>
     <h1 class="logo"><img src="signature.png" alt="Eunu Park" /></h1>
-    <div id="board" class="board"></div>
+    <div class="stage">
+      <div class="side-ctl" id="ctlL" hidden>
+        <button id="addL" type="button" aria-label="Add left column">+</button>
+        <button id="subL" type="button" aria-label="Remove left column">&minus;</button>
+      </div>
+      <div id="board" class="board"></div>
+      <div class="side-ctl" id="ctlR" hidden>
+        <button id="addR" type="button" aria-label="Add right column">+</button>
+        <button id="subR" type="button" aria-label="Remove right column">&minus;</button>
+      </div>
+    </div>
     <div id="adders" class="adders" hidden>
-      <button id="addL" type="button" aria-label="Add left column">+</button>
       <button id="addB" type="button" aria-label="Add row">+</button>
-      <button id="addR" type="button" aria-label="Add right column">+</button>
+      <button id="subB" type="button" aria-label="Remove row">&minus;</button>
     </div>
   </main>
 
