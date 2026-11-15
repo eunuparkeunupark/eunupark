@@ -1036,7 +1036,7 @@ function startCharge(){
 }
 function releaseCharge(){
   if(!chg.on) return; chg.on=false; hideCharge();
-  const p=clamp(chg.t/CHARGE_T,0,1), type=chg.type;
+  let p=clamp(chg.t/CHARGE_T,0,1); const type=chg.type; if(touchHit&&touchDown) p=Math.max(p,0.8);   // down-slide = full Strike
   if(isGuest()){ psend({k:'rel',p,t:S.state==='serveWait'?'serve':type,tc:touchHit?1:0}); return; }
   if(S.state==='serveWait'){
     if(shuttle.pinTo==='me'){ shuttle.pinTo=null; doHit(me,'serve',p,aimAz(me)); }
@@ -1462,7 +1462,7 @@ function controlsHtml(ingame){
   ${K('보라색 피버 바','킬러 스매시','좋은 샷(PERFECT)과 득점으로 충전. 가득 차면 다음 스파이크가 슬로모션 킬러 스매시, 상대가 받을 수 없어요')}
   ${K('L','라인 챌린지','아슬아슬한 아웃/인 판정에 이의 제기(경기당 2회). 판정이 틀렸으면 점수가 뒤집혀요. 리플레이는 클릭이나 Space로 건너뛰기')}
   ${K('C','캠 모드','게임을 시작하면 웹캠이 자동으로 켜져요(허용 필요). 손바닥에 빨간 점이 붙고, 그 점의 움직임으로 스윙을 읽어요: 위→아래 스파이크, 아래→위 리프트, 옆 스윙은 그쪽으로 조준, 빠를수록 세요. 이동은 알아서 해요. Settings에서 카메라 선택·미리보기로 바로 테스트할 수 있어요. C로 끄고 켜요')}
-  ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT: 톡 치면 약하게, 30% 정도 누르면 보통, 오래 누르면 STRIKE(스파이크). 위로 밀면 UPPER(리프트), 좌우로 밀면 조준. Jump 두 번 탭=런지')}
+  ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT: 톡 치면 약하게, 30% 정도 누르면 보통, 오래 누르면 STRIKE(스파이크). 위로 밀면 UPPER(리프트), 아래로 밀면 STRIKE, 좌우로 밀면 조준. Jump 두 번 탭=런지')}
   ${K('SPACE 두 번','런지','멀리 있는 공을 향해 순간 돌진. 몸이 길게 뻗어 닿는 거리 증가')}
   ${K('X + L CLICK','드롭샷','네트 앞에 살짝 떨어뜨리는 소프트 샷')}
   ${K('아래 초록 바','체력','뛰고 점프하고 세게 칠수록 줄어요. 바닥나면 느려지고 약해져요. 랠리 사이에 회복')}
@@ -1677,11 +1677,11 @@ function applyTouch(){
   const on=touchActive(); $('#app').classList.toggle('touch',on); tEl.root.hidden=!(on&&S.mode!=='menu'); viewLabel();
   if(!on){ padReset(); touch.aimX=0; touchUp=false; touchLabels(); }
 }
-let touchHit=false, touchUp=false;   // touchHit: the current charge comes from the HIT pill; touchUp: knob pushed up = Upper
+let touchHit=false, touchUp=false, touchDown=false;   // touchHit: the current charge comes from the HIT pill; touchUp: knob pushed up = Upper
 const STRIKE_AT=0.75, UP_AT=0.6;
-function touchType(){ if(touchUp) return 'under'; return clamp(chg.t/CHARGE_T,0,1)>=STRIKE_AT?'smash':'auto'; }   // tap = weak, ~30% = normal, long = Strike
+function touchType(){ if(touchUp) return 'under'; if(touchDown) return 'smash'; return clamp(chg.t/CHARGE_T,0,1)>=STRIKE_AT?'smash':'auto'; }   // tap = weak, ~30% = normal, long = Strike
 function touchLabels(){
-  const p=clamp(chg.t/CHARGE_T,0,1), up=touchUp&&touchHit, st=!up&&touchHit&&chg.on&&p>=STRIKE_AT;
+  const p=clamp(chg.t/CHARGE_T,0,1), up=touchUp&&touchHit, st=!up&&touchHit&&((chg.on&&p>=STRIKE_AT)||touchDown);
   tEl.lbl.textContent=up?'Upper':st?'Strike':'Hit'; tEl.hit.classList.toggle('up',up); tEl.hit.classList.toggle('strike',st);
 }
 // 8-way pad: straight up/down/left/right get wider zones than the diagonals, so forward/back/left/right are easy to hit
@@ -1706,12 +1706,12 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture']) tEl.pad.addE
 const hitP={id:null,y0:null};
 function hitAim(e){
   const rc=tEl.hit.getBoundingClientRect(); touch.aimX=clamp((e.clientX-(rc.left+rc.width/2))/(rc.width*0.36),-1,1);
-  const dy=hitP.y0==null?0:e.clientY-hitP.y0; touchUp=dy<-rc.height*UP_AT; if(chg.on&&touchHit) chg.type=touchType();
-  tEl.hitKnob.style.transform=`translate(${touch.aimX*rc.width*0.2}px,${clamp(dy,-rc.height*0.9,0)}px)`; touchLabels();
+  const dy=hitP.y0==null?0:e.clientY-hitP.y0; touchUp=dy<-rc.height*UP_AT; touchDown=dy>rc.height*UP_AT; if(chg.on&&touchHit) chg.type=touchType();
+  tEl.hitKnob.style.transform=`translate(${touch.aimX*rc.width*0.2}px,${clamp(dy,-rc.height*0.9,rc.height*0.9)}px)`; touchLabels();
 }
-tEl.hit.addEventListener('pointerdown',e=>{ if(hitP.id!==null) return; e.preventDefault(); hitP.id=e.pointerId; hitP.y0=e.clientY; try{ tEl.hit.setPointerCapture(e.pointerId); }catch(x){} ac(); touchHit=true; touchUp=false; hitAim(e); startCharge(); touchLabels(); });
+tEl.hit.addEventListener('pointerdown',e=>{ if(hitP.id!==null) return; e.preventDefault(); hitP.id=e.pointerId; hitP.y0=e.clientY; try{ tEl.hit.setPointerCapture(e.pointerId); }catch(x){} ac(); touchHit=true; touchUp=false; touchDown=false; hitAim(e); startCharge(); touchLabels(); });
 tEl.hit.addEventListener('pointermove',e=>{ if(e.pointerId===hitP.id) hitAim(e); });
-function hitEnd(e){ if(e.pointerId!==hitP.id) return; hitP.id=null; hitP.y0=null; aimUpdate(); if(chg.on) chg.type=touchType(); releaseCharge(); touchHit=false; touchUp=false; touch.aimX=0; tEl.hitKnob.style.transform=''; touchLabels(); }
+function hitEnd(e){ if(e.pointerId!==hitP.id) return; hitP.id=null; hitP.y0=null; aimUpdate(); if(chg.on) chg.type=touchType(); releaseCharge(); touchHit=false; touchUp=false; touchDown=false; touch.aimX=0; tEl.hitKnob.style.transform=''; touchLabels(); }
 for(const ev of ['pointerup','pointercancel']) tEl.hit.addEventListener(ev,hitEnd);
 tEl.jump.addEventListener('pointerdown',e=>{ e.preventDefault(); ac(); spaceTap(); });
 // first person: drag an empty part of the screen to look around, tap to face forward again

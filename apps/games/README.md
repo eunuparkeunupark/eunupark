@@ -28,7 +28,7 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
 
 - **Left cross pad**: move. 8 directions, with extra-wide zones for straight forward, back, left and right.
-- **HIT** (one button): just tap = a soft shot, hold about 30% = a normal shot, hold until the ring fills (label turns **STRIKE**, orange) = spike. Push the knob up = **UPPER** (lift). Slide toward L or R to aim. The label returns to HIT after each shot.
+- **HIT** (one button): just tap = a soft shot, hold about 30% = a normal shot, hold until the ring fills (label turns **STRIKE**, orange) = spike. Push the knob up = **UPPER** (lift), push it down = **STRIKE** right away. Slide toward L or R to aim. The label returns to HIT after each shot.
 - **Jump**: tap to jump, double-tap to lunge (same as pressing Space once or twice).
 - First-person view: drag an empty part of the screen to look around, tap it to face forward.
 - **Full screen**: the button next to your avatar in the lobby (and next to Pause in a game) goes full screen and asks for landscape. iPhone Safari cannot do this, so add the page to your Home Screen and open it from there.
