@@ -517,7 +517,7 @@ function makePlayer(id,side,shirt,shorts,racket){
   const m=makeCharacter(shirt,shorts,racket);
   m.root.rotation.y = side===1 ? Math.PI : 0;
   const P={id,side,x:0,y:0,z:side*4.5,vx:0,vz:0,yv:0,onGround:true,m,run:0,
-    tx:0,tz:side*4.5,glide:0,locked:false,stam:100,lunge:{t:0,hold:0,cd:0,dx:0,dz:0},sprint:{t:0,cd:0},remote:false,rin:null,chgOn:false,sIdx:0,netTh:null,netPh:null,
+    tx:0,tz:side*4.5,glide:0,locked:false,stam:100,lunge:{t:0,hold:0,cd:0,dx:0,dz:0,stun:0},sprint:{t:0,cd:0},remote:false,rin:null,chgOn:false,sIdx:0,netTh:null,netPh:null,
     sw:{mode:'idle',t:0,th:REST_TH,thW:REST_TH,thC:REST_TH,thF:REST_TH,cur:REST_TH,active:false,time:0,p:0,type:'normal'},
     react:0,plan:null,planT:0,leave:false,auto:false,serveTimer:0};
   gameScene.add(m.root,m.shadow); return P;
@@ -1036,7 +1036,8 @@ function startCharge(){
 }
 function releaseCharge(){
   if(!chg.on) return; chg.on=false; hideCharge();
-  let p=clamp(chg.t/CHARGE_T,0,1); const type=chg.type; if(touchHit&&touchDown) p=Math.max(p,0.8);   // down-slide = full Strike
+  let p=clamp(chg.t/CHARGE_T,0,1); const type=chg.type; if(touchHit&&touchDown) p=Math.max(p,0.35);   // down-slide = Strike, the longer you hold the harder
+  if(touchHit&&S.state==='serveWait'&&p<0.5) p=0.5;   // one plain tap = a medium serve
   if(isGuest()){ psend({k:'rel',p,t:S.state==='serveWait'?'serve':type,tc:touchHit?1:0}); return; }
   if(S.state==='serveWait'){
     if(shuttle.pinTo==='me'){ shuttle.pinTo=null; doHit(me,'serve',p,aimAz(me)); }
@@ -1091,7 +1092,8 @@ function lunge(P){
   if(L.cd>0||L.t>0||P.stam<8||S.paused||!(S.state==='rally'||S.state==='pointEnd')) return;
   const mv=isHuman(P)?moveVecFor(P):{x:0,z:0}; let dx=mv.x, dz=mv.z, m=Math.hypot(dx,dz);
   if(m<0.1){ const s=shuttle; if(s.y>0.05&&P.side*s.z>0){ dx=s.x-P.x; dz=s.z-P.z; } else { dx=0; dz=-P.side; } m=Math.hypot(dx,dz)||1; }
-  L.dx=dx/m; L.dz=dz/m; L.t=0.2; L.hold=0.5; L.cd=1.0; P.stam-=12;
+  L.dx=dx/m; L.dz=dz/m; L.t=0.24; L.hold=0.5; L.cd=1.2; L.stun=0.5;   // dash the way you move, fall, then a short stun
+  P.stam-=12;
   if(P.y<0.35){ P.y=0; P.yv=0; P.onGround=true; }   // the first tap of a double-tap should not leave you airborne
 }
 function togglePause(){
@@ -1181,7 +1183,7 @@ function stepPlayers(dt){
     let dirx=0,dirz=0,spd=5.5,tx=null,tz=null,doJump=false;
     const frozen = (S.state==='serveWait' && isAI) || S.mode==='menu';
     if(P.glide>0){ P.glide-=dt; }
-    P.lunge.cd-=dt; P.lunge.hold-=dt; P.sprint.cd-=dt; P.sprint.t-=dt;
+    P.lunge.cd-=dt; P.lunge.hold-=dt; if(P.lunge.t<=0&&P.lunge.stun>0) P.lunge.stun-=dt; P.sprint.cd-=dt; P.sprint.t-=dt;
     if(S.state==='serveWait' && isAI){
       // the AI glides to its serve spot and serves once it is there; the human is never held in place
       P.x+=(P.tx-P.x)*Math.min(1,6*dt); P.z+=(P.tz-P.z)*Math.min(1,6*dt); P.vx=P.vz=0;
@@ -1198,7 +1200,8 @@ function stepPlayers(dt){
         const mv=moveVecFor(P); dirx=mv.x; dirz=mv.z;
       }
       const fat=fatigue(P)*sty(P).spd*(P.sprint.t>0?1.35:1), tvx=dirx*spd*fat, tvz=dirz*spd*fat, a=(P.onGround?14:3)*dt;
-      if(P.lunge.t>0){ P.lunge.t-=dt; P.vx=P.lunge.dx*8.4; P.vz=P.lunge.dz*8.4; }
+      if(P.lunge.t>0){ P.lunge.t-=dt; P.vx=P.lunge.dx*9.2; P.vz=P.lunge.dz*9.2; }
+      else if(P.lunge.stun>0){ P.vx*=Math.max(0,1-9*dt); P.vz*=Math.max(0,1-9*dt); }   // stunned on the floor
       else { P.vx+=(tvx-P.vx)*Math.min(1,a); P.vz+=(tvz-P.vz)*Math.min(1,a); }
       P.x+=P.vx*dt; P.z+=P.vz*dt;
     } else if(S.state==='feedWait' && P.id==='me'){
@@ -1251,7 +1254,7 @@ function syncModels(dt){
     let yaw=P.side===1?Math.PI:0;
     if(P.id==='me'&&!VIEWS[S.view].fp&&(chg.on||P.sw.mode!=='idle')) yaw+= -aimAz(me)*0.35*P.side*-1;
     m.root.rotation.y=lerp(m.root.rotation.y,yaw,Math.min(1,12*dt));
-    m.body.rotation.x=lerp(m.body.rotation.x,P.lunge.t>0?0.45:(P.onGround?0:-0.12),Math.min(1,10*dt));
+    m.body.rotation.x=lerp(m.body.rotation.x,(P.lunge.t>0||P.lunge.stun>0)?0.45:(P.onGround?0:-0.12),Math.min(1,10*dt));
     m.shadow.position.set(P.x,0.011,P.z); const k=1-P.y*0.4; m.shadow.scale.set(k,k,k);
     if(isGuest()){ P.run+=Math.hypot(P.vx,P.vz)*dt*2.2; m.armR.rotation.x=P.netTh==null?REST_TH:P.netTh; m.wrist.rotation.x=P.netPh==null?REST_PH:P.netPh; } else updateArm(P,dt);
   }
