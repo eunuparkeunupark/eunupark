@@ -295,6 +295,9 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 <script src="../shared/config.js"></script>
 <script src="../shared/whygames.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="../shared/character-core.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
 <script>
 (() => {
@@ -533,7 +536,45 @@ const menuChar=makeCharacter(settings.shirt,settings.shorts,0xe0502a);
 menuChar.root.scale.setScalar(1.0); menuScene.add(menuChar.root,menuChar.shadow);
 menuChar.shadow.scale.setScalar(1.7);
 menuChar.armR.rotation.set(-0.15,0,-0.18); menuChar.wrist.rotation.set(0,0,-2.35); menuChar.armL.rotation.z=0.12;
-function recolor(ch,shirt,shorts){ ch.M.shirt.color.set(shirt); ch.M.shorts.color.set(shorts); }
+function recolor(ch,shirt,shorts){ ch.M.shirt.color.set(shirt); ch.M.shorts.color.set(shorts); if(ch.av){ ch.outfit=Object.assign(ch.outfit||{},{shirt,shorts}); ch.av.apply(avLook(ch)); } }
+
+/* ---------- WhyGames 3D character ----------
+   The simple rig above keeps driving the game (swings, racket, running); a WhyGames character copies its pose.
+   You play as your own character (customized in the WhyGames hub); the badminton shirt/shorts colors still apply. */
+const CK=(window.WhyCharacterKit&&THREE.GLTFLoader&&THREE.SkeletonUtils)?WhyCharacterKit(THREE,THREE.GLTFLoader,THREE.SkeletonUtils.clone):null;
+const AVS=[], HIDE_MAT=new THREE.MeshBasicMaterial({visible:false});
+function avLook(ch){
+  const base=ch.mine?(window.WhyLook&&WhyLook.mine())||{}:WhyLook.seeded('badminton-ai');
+  const L=Object.assign({},base,{pants:ch.outfit.shorts});
+  if(!ch.mine||ch.outfit.custom){ L.shirtColor=ch.outfit.shirt; if(!base.shirt||base.shirt==='suit'||base.shirt==='none') L.shirt='tshirt'; }
+  return L;
+}
+function attachAvatar(ch,mine,shirt,shorts){
+  if(!CK) return;
+  ch.mine=mine; ch.outfit={shirt,shorts,custom:!mine};
+  const keep=new Set(); ch.wrist.traverse(o=>keep.add(o));
+  ch.body.traverse(o=>{ if(o.isMesh&&!keep.has(o)) o.material=HIDE_MAT; });
+  const helper=(parent,x,y,z)=>{ const o=new THREE.Object3D(); o.position.set(x,y,z); parent.add(o); return o; };
+  const pelvis=helper(ch.body,0,0.86,0);
+  const R={sh:ch.armR,el:helper(ch.armR,0,-0.3,-0.05),wr:ch.wrist}, Lf={sh:ch.armL,el:helper(ch.armL,0,-0.3,-0.05),wr:helper(ch.armL,0,-0.6,0)};
+  const leg=l=>({hip:l,kn:helper(l,0,-0.42,0.05),an:helper(l,0,-0.8,0)}), LL=leg(ch.legs[1]), LR=leg(ch.legs[0]);
+  const av=CK.create(avLook(ch),{lambert:true}); ch.av=av;
+  av.ready.then(()=>{
+    av.bindRig({space:ch.root,height:1.77,hipsRest:new THREE.Vector3(0,0.86,0),hips:pelvis,spine:pelvis,chest:pelvis,neck:pelvis,head:pelvis,
+      shoulderL:Lf.sh,elbowL:Lf.el,wristL:Lf.wr,shoulderR:R.sh,elbowR:R.el,wristR:R.wr,hipL:LL.hip,kneeL:LL.kn,ankleL:LL.an,hipR:LR.hip,kneeR:LR.kn,ankleR:LR.an});
+    // first person: keep only the racket arm
+    av.weightAttr('aArmR',/^(UpperArmR|LowerArmR|PalmR|MiddleHandR|FingersR|Thumb\dR)/);
+    ch.uFP={value:ch.fp?1:0};
+    for(const m of av.materials()){ m.onBeforeCompile=sh=>{ sh.uniforms.uFP=ch.uFP;
+      sh.vertexShader='attribute float aArmR;varying float vArmR;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvArmR=aArmR;');
+      sh.fragmentShader='uniform float uFP;varying float vArmR;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(uFP>0.5&&vArmR<0.5)discard;'); }; m.needsUpdate=true; }
+  });
+  AVS.push(ch);
+}
+function syncAvatars(sc){ for(const ch of AVS){ if(!ch.av.bound||!ch.root.parent) continue; let t=ch.root; while(t.parent) t=t.parent; if(t!==sc) continue; ch.root.updateMatrixWorld(true); ch.av.sync(); } }
+{ const _render=renderer.render.bind(renderer); renderer.render=(sc,cm)=>{ syncAvatars(sc); _render(sc,cm); }; }
+attachAvatar(me.m,true,settings.shirt,settings.shorts); attachAvatar(ai.m,false,0x2e6fe0,0xf0f0f0); attachAvatar(menuChar,true,settings.shirt,settings.shorts);
+if(window.WhyProfile) WhyProfile.onChange(()=>{ for(const ch of AVS) if(ch.mine) ch.av.apply(avLook(ch)); });
 
 /* ---------- state ---------- */
 const S = {
@@ -633,7 +674,7 @@ function setView(i,snap){
   viewLabel();
   if(snap){ const t=viewTarget(); camPos.set(...t.p); camLook.set(...t.l); }
 }
-function setFirstPerson(on){ me.m.body.children.forEach(c=>{ if(c!==me.m.armR) c.visible=!on; }); me.m.armR.scale.setScalar(on?0.72:1); }
+function setFirstPerson(on){ me.m.body.children.forEach(c=>{ if(c!==me.m.armR) c.visible=!on; }); me.m.armR.scale.setScalar(on?0.72:1); me.m.fp=on; if(me.m.uFP) me.m.uFP.value=on?1:0; }
 function moveBasis(){
   if(S.view===1) return {fx:-1,fz:0,rx:0,rz:-1};
   return {fx:0,fz:-1,rx:1,rz:0};
@@ -1480,7 +1521,7 @@ $('#panelWrap').addEventListener('click',e=>{
   if(t.id==='panelX'){ if(S.paused&&S.mode!=='menu'&&(panelKind==='pause'||panelKind==='controls')){ togglePause(); } else closePanel(); return; }
   if(t.dataset.set){ const k=t.dataset.set, v=+t.dataset.v; if(['sound','crowd','replays'].includes(k)) settings[k]=!!v; else settings[k]=v; saveSettings(); refreshProfile(); if(k==='sound'&&v) sfx.ui(); if(k==='touch') applyTouch(); openPanel('settings'); return; }
   if(t.dataset.level!=null){ settings.diff=+t.dataset.level; saveSettings(); closePanel(); begin(startMatch); return; }
-  if(t.dataset.color){ settings[t.dataset.color]=t.dataset.v; saveSettings(); recolor(menuChar,settings.shirt,settings.shorts); recolor(me.m,settings.shirt,settings.shorts); openPanel('settings'); return; }
+  if(t.dataset.color){ settings[t.dataset.color]=t.dataset.v; saveSettings(); if(t.dataset.color==='shirt'){ me.m.outfit&&(me.m.outfit.custom=true); menuChar.outfit&&(menuChar.outfit.custom=true); } recolor(menuChar,settings.shirt,settings.shorts); recolor(me.m,settings.shirt,settings.shorts); openPanel('settings'); return; }
   const a=t.dataset.act; if(!a) return;
   if(a==='resume'){ if(S.paused) togglePause(); else closePanel(); }
   else if(a==='controls'){ const wasMenu=S.mode==='menu'; openPanel('controls',{ingame:!wasMenu}); }

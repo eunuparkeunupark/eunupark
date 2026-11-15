@@ -328,6 +328,7 @@ window.RIG_B64="AABGAnJcHQA3AtVbQgAMAnJcWwBaAxVcfwAcAn1ghgBIAh5ihwD2A31cxwAUAuZa
 </script>
 <script type="module">
 import * as THREE from 'three';
+import { kit as charKit } from '../shared/character.js';
 
 const $ = id => document.getElementById(id);
 const V3 = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
@@ -485,8 +486,43 @@ class Boxer{
       sh.updateMatrixWorld(true);sh.getWorldQuaternion(_q2);
       ft.quaternion.copy(_q2.invert().multiply(_q));ft.updateMatrixWorld(true);
     }
+    if(this.av){this.root.updateMatrixWorld(true);this.av.sync()}
   }
 }
+/* ---- WhyGames character: the boxer rig above keeps animating (hidden); the player's 3D character copies its pose ---- */
+const ARM_RE=/^(UpperArm|LowerArm|Palm|MiddleHand|Fingers|Thumb)/,HEAD_RE=/^(Head|Neck)/,BODY_RE=/^(Body|Hips|Abdomen|Torso|Shoulder)/;
+const gloveGeo=new THREE.SphereGeometry(1,10,8),cuffGeo=new THREE.CylinderGeometry(1,1,1,10);
+function boxLook(look,pal){return Object.assign({},look||{},{shirt:'none',pants:pal[4]})}
+Boxer.prototype.useAvatar=function(look){
+  const B=this.B,U=this.mesh.material.userData;
+  this.look=look;
+  if(this.av){this.av.apply(boxLook(look,this.pal));return}
+  const av=charKit.create(boxLook(look,this.pal),{lambert:true});this.av=av;
+  av.ready.then(()=>{
+    this.mesh.material.visible=false; // hide the boxer skin; its bones (and the gloves on them) stay live
+    av.bindRig({space:this.pivot,height:RJ.headTop.y,hipsRest:RJ.hips.clone(),hips:B.hips,spine:B.spine,chest:B.chest,neck:B.neck,head:B.head,footL:B.footL,footR:B.footR,
+      shoulderL:B.upperArmL,elbowL:B.foreArmL,wristL:B.handL,shoulderR:B.upperArmR,elbowR:B.foreArmR,wristR:B.handR,
+      hipL:B.thighL,kneeL:B.shinL,ankleL:B.footL,hipR:B.thighR,kneeR:B.shinR,ankleR:B.footR});
+    av.weightAttr('aArm',ARM_RE);av.weightAttr('aHand',/^(Palm|MiddleHand|Fingers|Thumb)/);av.weightAttr('aHead',HEAD_RE);av.weightAttr('aBody',BODY_RE);
+    // gloves ride on the boxer rig's hand bones (the avatar's palms are pinned to the same wrists)
+    this.gloveMat=new THREE.MeshLambertMaterial({color:this.pal[2],flatShading:true});const cuffMat=new THREE.MeshLambertMaterial({color:0xf4f4f4,flatShading:true});
+    for(const s of ['L','R']){const d=RJ['glove'+s].clone().sub(RJ['wrist'+s]),len=d.length();d.normalize();
+      const g=new THREE.Group();g.position.copy(d).multiplyScalar(len*0.5);g.quaternion.setFromUnitVectors(V3(0,1,0),d);
+      const ball=new THREE.Mesh(gloveGeo,this.gloveMat);ball.scale.set(len*0.46,len*0.56,len*0.5);ball.castShadow=true;g.add(ball);
+      const cuff=new THREE.Mesh(cuffGeo,cuffMat);cuff.scale.set(len*0.3,len*0.3,len*0.3);cuff.position.y=-len*0.42;g.add(cuff);
+      B['hand'+s].add(g)}
+    // first person shows only arms, the opponent's target zone glows, hits flash red (same uniforms as the boxer shader)
+    for(const m of av.materials()){m.onBeforeCompile=sh=>{sh.uniforms.uFP=U.uFP;sh.uniforms.uZone=U.uZone;sh.uniforms.uHurt=U.uHurt;
+      sh.vertexShader='attribute float aArm;attribute float aHead;attribute float aBody;attribute float aHand;varying float vArm;varying float vHead;varying float vBody;varying float vHand;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvArm=aArm;vHead=aHead;vBody=aBody;vHand=aHand;');
+      sh.fragmentShader='uniform float uFP;uniform float uZone;uniform float uHurt;varying float vArm;varying float vHead;varying float vBody;varying float vHand;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(vHand>0.5)discard;if(uFP>0.5&&vArm<0.5)discard;\nfloat zn=(uZone>0.5&&uZone<1.5)?vHead:((uZone>1.5)?vBody:0.0);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.35+vec3(0.12,0.1,0.0),zn*0.6);\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.0,0.25,0.2),uHurt*0.45);')};m.needsUpdate=true}
+    this.first=true;
+  });
+};
+const _setPal=Boxer.prototype.setPalette;
+Boxer.prototype.setPalette=function(pal){_setPal.call(this,pal);if(this.av){if(this.gloveMat)this.gloveMat.color.set(pal[2]);this.av.apply(boxLook(this.look,pal))}};
+// opponents: a look per archetype, or the friend's own character in a party match
+function oppLook(id){return WhyLook.seeded('boxing-'+(id||'sparring'))}
+
 
 /* ================= MENU SCENE ================= */
 const menuScene=new THREE.Scene();
@@ -753,6 +789,8 @@ class Fighter{
   }
 }
 const playerBoxer=new Boxer(PAL_PLAYER),oppBoxer=new Boxer(PAL_OPP);
+playerBoxer.useAvatar(WhyLook.mine());menuBoxer.useAvatar(WhyLook.mine());oppBoxer.useAvatar(oppLook());
+let pvpLook=null;
 arena.add(playerBoxer.root,oppBoxer.root);
 const player=new Fighter(playerBoxer,true),opp=new Fighter(oppBoxer,false);
 
@@ -937,8 +975,8 @@ function placeFighters(){player.pos.set(0,0,-1.5);opp.pos.set(0,0,1.5);player.ya
 let lastOpp='ghost',introCine=false;
 function applyArch(id){
   const a=OPPONENTS.find(o=>o.id===id);
-  if(!a){opp.mod=DEFMOD();oppBoxer.setPalette(PAL_OPP);oppBoxer.setScale(1);ai.A=PRACTICE_AI;ai.arch=null;return null}
-  opp.mod=Object.assign(DEFMOD(),a.mod);oppBoxer.setPalette(a.pal);oppBoxer.setScale(a.scale);ai.A=a.ai;ai.arch=a;return a}
+  if(!a){opp.mod=DEFMOD();oppBoxer.setPalette(PAL_OPP);oppBoxer.setScale(1);oppBoxer.useAvatar(mode==='pvp'&&pvpLook?pvpLook:oppLook());ai.A=PRACTICE_AI;ai.arch=null;return null}
+  opp.mod=Object.assign(DEFMOD(),a.mod);oppBoxer.setPalette(a.pal);oppBoxer.setScale(a.scale);oppBoxer.useAvatar(oppLook(a.id));ai.A=a.ai;ai.arch=a;return a}
 function endIntroCine(){introCine=false;$('hud').classList.remove('cine');$('intro').hidden=true;if(state==='fight')setCam(camStage)}
 function openPick(){
   const p=$('pick');p.hidden=false;const {w,l}=wl();
@@ -1335,7 +1373,7 @@ function hostParty(code,tries=0){
 function joinHubParty(code,tries=0){
   partyReset();
   Party.host=false;Party.code=code;Party.cardOpen=true;Party.members=[{name:'…',leader:true,me:false},{name:myName(),me:true}];Party.note='Connecting to the leader…';Party.err=false;renderParty();
-  tpJoin(code,{onOpen(c){Party.conn=c;Party.note='';c.onmessage=onNetMsg;c.onclose=()=>onPartyClose();c.send({k:'hello',name:myName()});renderParty()},
+  tpJoin(code,{onOpen(c){Party.conn=c;Party.note='';c.onmessage=onNetMsg;c.onclose=()=>onPartyClose();c.send({k:'hello',name:myName(),look:WhyLook.mine()});renderParty()},
     onError(t){try{Party.peer&&Party.peer.destroy()}catch(e){}Party.peer=null;Party.conn=null;
       if(hubCode()!==code)return;
       if(tries<8){Party.note='Waiting for the leader…';Party.err=false;renderParty();setTimeout(()=>{if(hubCode()===code&&!Party.conn)joinHubParty(code,tries+1)},2000);return}
@@ -1355,13 +1393,13 @@ function onPartyClose(){
   const wasHost=Party.host;if(state==='fight'&&mode==='pvp'&&phase!=='over'){toast('Opponent left',1800);endFight(player,'Forfeit')}
   if(wasHost&&Party.code){Party.conn=null;Party.members=[{name:myName(),leader:true,me:true}];Party.note='';renderParty()}
   else{partyReset();renderParty();setTimeout(syncHubParty,1500)}}
-function sendMembers(){netSend({k:'members',list:Party.members.map(m=>({name:m.name,leader:!!m.leader}))})}
+function sendMembers(){netSend({k:'members',list:Party.members.map(m=>({name:m.name,leader:!!m.leader})),look:WhyLook.mine()})}
 function startPvp(){Party.note='';if(state==='ceremony')endCeremony();$('overlay').hidden=true;startFight('pvp')}
 function onNetMsg(m){
   if(!m||!m.k)return;
   switch(m.k){
-    case 'hello':if(Party.host){Party.members=[{name:myName(),leader:true,me:true},{name:String(m.name||'Friend').slice(0,16),me:false}];Party.note='';renderParty();sendMembers()}break;
-    case 'members':if(!Party.host){Party.members=m.list.map((x,i)=>({name:String(x.name).slice(0,16),leader:!!x.leader,me:i===1}));renderParty()}break;
+    case 'hello':if(Party.host){pvpLook=m.look&&typeof m.look==='object'?m.look:null;Party.members=[{name:myName(),leader:true,me:true},{name:String(m.name||'Friend').slice(0,16),me:false}];Party.note='';renderParty();sendMembers()}break;
+    case 'members':if(!Party.host){pvpLook=m.look&&typeof m.look==='object'?m.look:null;Party.members=m.list.map((x,i)=>({name:String(x.name).slice(0,16),leader:!!x.leader,me:i===1}));renderParty()}break;
     case 'start':if(!Party.host){Party.members=Party.members;startPvp()}break;
     case 's':if(pvp.on){const g=opp,M=Party.host?1:-1;g.net={pos:V3(m.x*M,0,m.z*M),vel:V3(m.vx*M,0,m.vz*M)};if(!pvp.got){pvp.got=true;g.pos.copy(g.net.pos)}
       g.y=m.y;if(!g.ko)g.hp=m.hp;g.st=m.st;g.sp=m.sp;g.guarding=!!m.g;g.ducking=!!m.d;g.slipT=m.sl;g.slipDir=m.sd;g.charge=m.ch?{side:m.ch[0],t:m.ch[1]*CHARGE_T,full:m.ch[1]>=1,zone:'head'}:null;
@@ -1432,6 +1470,7 @@ function frame(){
 refreshProfile();setCam(camStage);
 WhyAuth.onChange(()=>{refreshProfile();const u=WhyAuth.user;if(u&&u.picture){const im=$('avatar');im.referrerPolicy='no-referrer';im.src=u.picture;im.alt=u.name||''}});
 WhyParty.onChange(syncHubParty);
+WhyProfile.onChange(()=>{const l=WhyLook.mine();playerBoxer.useAvatar(l);menuBoxer.useAvatar(l)});
 $('loading').hidden=true;$('menu').hidden=false;
 frame();
 </script>

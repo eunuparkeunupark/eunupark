@@ -118,7 +118,9 @@ Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyP
 
 Character and trophies are stored in Firestore `users/{uid}` when signed in (in the browser when signed out, carried over on first sign-in).
 Games report results with `WhyProfile.reportResult(gameId, win)`: +30 trophies for a win, -15 for a loss.
-`shared/character.js` builds the customized avatar (three 0.160 ES module) so games can reuse it.
+The character is used in every game: Boxing (you, the AI opponents and the friend you fight in a party), Basketball (every player wears the team kit; the home team's first starter has your skin and hair) and Badminton (you and the AI).
+Each game keeps its own rig for gameplay (hidden) and the character copies its pose every frame (`avatar.bindRig` / `avatar.sync` in `shared/character-core.js`, two-bone IK so hands and feet land where the game puts them).
+`shared/character-core.js` works with r128 (classic script) and 0.160 (ES module via `shared/character.js`).
 
 Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
 
