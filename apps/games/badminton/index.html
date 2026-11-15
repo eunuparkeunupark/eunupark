@@ -93,7 +93,7 @@ input.pcode:focus{outline:3px solid var(--accent)}
 #chip{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--card);color:var(--card-fg);border-radius:10px;padding:6px 12px;font:600 14px var(--font-ui);box-shadow:0 6px 16px rgba(0,0,0,.28);max-width:90%;text-align:center}
 #topL{position:absolute;top:14px;left:max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 #topR{position:absolute;top:14px;right:max(16px,env(safe-area-inset-right,0px));display:flex;gap:6px}
-#viewBtn,#pauseBtn,#camBtn,#fsBtn2{padding:6px 10px;font-size:13px}
+#viewBtn,#pauseBtn,#fsBtn2{padding:6px 10px;font-size:13px}
 #fsBtn2{padding:6px 9px}
 .fsb{font-size:20px;line-height:1}
 #fsBtn{position:absolute;top:22px;right:calc(max(16px,env(safe-area-inset-right,0px)) + 82px);color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5);font-size:26px;padding:4px 6px}
@@ -118,25 +118,9 @@ input.pcode:focus{outline:3px solid var(--accent)}
 .sk.on{background:#f0c32f;color:#222;border-color:#fff}
 #kfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at center,transparent 40%,rgba(130,50,220,.6))}
 #kfx.on{opacity:1}
-/* cam mode */
 .btn.on{background:var(--gold);color:#222}
-#camBox{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:clamp(170px,22vw,300px);aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#111;box-shadow:0 10px 28px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85)}
-#camBox video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#camBox canvas{position:absolute;inset:0;width:100%;height:100%}
-#camBox{cursor:pointer}
-#camLbl{position:absolute;left:8px;top:6px;font:700 11px var(--font-ui);letter-spacing:.08em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
-.touch #camBox{bottom:auto;right:auto;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px))}
-@media (orientation:portrait){.touch #camBox{top:calc(172px + env(safe-area-inset-top,0px));width:clamp(96px,28vw,120px)}}
-/* camera in settings, level picker */
+/* level picker */
 .field{min-width:0}
-.camset{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:12px;align-items:start;min-width:0}
-.camprev{position:relative;width:100%;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#111;flex:none}
-.camprev video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.camprev canvas{position:absolute;inset:0;width:100%;height:100%}
-.camctl{display:grid;gap:8px;min-width:0}
-.camctl select{width:100%;min-width:0;background:var(--panel-sub);color:var(--panel-fg);border:0;border-radius:10px;padding:9px 10px;font:600 14px var(--font-ui);max-width:100%}
-#setCamInfo{margin:0;font-weight:600;overflow-wrap:anywhere}
-@media (max-width:560px){.camset{grid-template-columns:minmax(0,1fr)}}
 .levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .levels button{border:0;border-radius:16px;padding:18px 10px;background:var(--panel-sub);color:var(--panel-fg);font:800 20px var(--font-ui);cursor:pointer}
 .levels button small{display:block;font:500 12px var(--font-ui);color:var(--muted);margin-top:4px}
@@ -144,9 +128,10 @@ input.pcode:focus{outline:3px solid var(--accent)}
 .levels button:hover{filter:brightness(.96)}
 /* touch controls */
 #touch{--u:clamp(3.4px,1.25vmin,9px);position:absolute;inset:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:none}
-@media (orientation:portrait){#touch{--u:clamp(3px,0.9vmin,9px)}}
+#touch{--lift:0px}
+@media (orientation:portrait){#touch{--u:clamp(3px,1.2vw,7px);--lift:12vh}}
 #touch *{touch-action:none;-webkit-tap-highlight-color:transparent}
-#pad{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(var(--u)*4 + env(safe-area-inset-bottom,0px));width:calc(var(--u)*36);height:calc(var(--u)*36)}
+#pad{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(var(--u)*4 + var(--lift) + env(safe-area-inset-bottom,0px));width:calc(var(--u)*36);height:calc(var(--u)*36)}
 .padv{position:absolute;left:50%;top:50%;width:calc(var(--u)*26);height:calc(var(--u)*26);transform:translate(-50%,-50%);pointer-events:none}
 .arm{position:absolute;display:grid;place-items:center;font:700 calc(var(--u)*4) var(--font-ui);font-style:normal;color:#fff;background:linear-gradient(#8d8d8d,#4a4a4a);border-radius:calc(var(--u)*3.4);box-shadow:0 calc(var(--u)*.8) calc(var(--u)*2) rgba(0,0,0,.35);opacity:.9;transition:background .08s}
 .arm.w{left:36.7%;top:0;width:26.6%;height:38%}
@@ -155,33 +140,28 @@ input.pcode:focus{outline:3px solid var(--accent)}
 .arm.d{right:0;top:36.7%;width:38%;height:26.6%}
 .arm.on{background:linear-gradient(#fff,#d4d4d4);color:#222;opacity:1}
 .padv .knob{position:absolute;left:50%;top:50%;width:41%;height:41%;margin:-20.5% 0 0 -20.5%;border-radius:50%;background:#fff;box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.4)}
-#tHit{position:absolute;right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*8);bottom:calc(var(--u)*24 + env(safe-area-inset-bottom,0px));width:calc(var(--u)*26);height:calc(var(--u)*15);border-radius:calc(var(--u)*8);background:linear-gradient(#8d8d8d,#404040);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.4)}
+#tHit{position:absolute;right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*8);bottom:calc(var(--u)*24 + var(--lift) + env(safe-area-inset-bottom,0px));width:calc(var(--u)*26);height:calc(var(--u)*15);border-radius:calc(var(--u)*8);background:linear-gradient(#8d8d8d,#404040);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.4)}
 #tHit i{position:absolute;top:50%;transform:translateY(-50%);font:700 calc(var(--u)*3.6) var(--font-ui);font-style:normal;color:#fff;opacity:.8;pointer-events:none}
 #tHit .l{left:6%}#tHit .r{right:6%}
 #tHitKnob{position:absolute;left:50%;top:50%;width:calc(var(--u)*15.5);height:calc(var(--u)*15.5);margin:calc(var(--u)*-7.75) 0 0 calc(var(--u)*-7.75);border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font:800 calc(var(--u)*4.6) var(--font-ui);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.4);pointer-events:none}
-#tHitKnob::before{content:"";position:absolute;inset:calc(var(--u)*-1.1);border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent calc(50% - var(--u)*0.2),#000 calc(50% - var(--u)*0.1));mask:radial-gradient(circle,transparent calc(50% - var(--u)*0.2),#000 calc(50% - var(--u)*0.1));z-index:-1;opacity:.95}
+#tHit.strike{--ring:#ff7a1a}
+#tHit.up{--ring:#7cc7ff}
+#tHitKnob::before{content:"";position:absolute;inset:calc(var(--u)*-1.1);border-radius:50%;background:conic-gradient(var(--ring,var(--gold)) calc(var(--p,0)*360deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent calc(50% - var(--u)*0.2),#000 calc(50% - var(--u)*0.1));mask:radial-gradient(circle,transparent calc(50% - var(--u)*0.2),#000 calc(50% - var(--u)*0.1));z-index:-1;opacity:.95}
 .tb{position:absolute;border-radius:50%;background:#fff;color:#111;border:0;font:800 calc(var(--u)*2.9) var(--font-ui);display:grid;place-items:center;padding:0;box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) rgba(0,0,0,.4)}
 .tb:active{transform:scale(.94)}
 .tb.on{background:#f0c32f}
-#tStrike{width:calc(var(--u)*9);height:calc(var(--u)*9);right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*15);bottom:calc(var(--u)*46 + env(safe-area-inset-bottom,0px))}
-#tUpper{width:calc(var(--u)*9);height:calc(var(--u)*9);right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*4);bottom:calc(var(--u)*41 + env(safe-area-inset-bottom,0px))}
-#tJump{width:calc(var(--u)*12);height:calc(var(--u)*12);right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*9);bottom:calc(var(--u)*4 + env(safe-area-inset-bottom,0px))}
+#tJump{width:calc(var(--u)*12);height:calc(var(--u)*12);right:calc(max(16px,env(safe-area-inset-right,0px)) + var(--u)*9);bottom:calc(var(--u)*4 + var(--lift) + env(safe-area-inset-bottom,0px))}
 .touch #hint,.touch #charge{display:none!important}
 .touch #topL{flex-direction:row;gap:5px}
-.touch #viewBtn,.touch #camBtn,.touch #pauseBtn,.touch #fsBtn2{padding:4px 8px;font-size:11px;height:28px;border-radius:8px}
+.touch #viewBtn,.touch #pauseBtn,.touch #fsBtn2{padding:4px 8px;font-size:11px;height:28px;border-radius:8px}
 .touch #fsBtn2{font-size:15px}
-.touch #camBox{width:clamp(96px,16vw,120px)}
 .touch #toast .big{font-size:clamp(24px,5vw,40px)}
 .touch #toast .sub{font-size:13px}
 .touch #shotInfo{font-size:18px;top:9%}
 .touch #sb #score{min-width:190px;padding:3px 10px}.touch #score .num{font-size:24px}.touch #clock{font-size:12px}
-.touch #skills{left:calc(50% + 78px)}
-.touch #stam,.touch #fever{width:110px}
+.touch #stam,.touch #fever,.touch #skills,.touch #ump{display:none!important}
 @media (orientation:portrait){
   .touch #sb{bottom:auto;top:calc(54px + env(safe-area-inset-top,0px))}
-  .touch #fever{bottom:auto;top:calc(138px + env(safe-area-inset-top,0px))}
-  .touch #stam{bottom:auto;top:calc(150px + env(safe-area-inset-top,0px))}
-  .touch #skills{bottom:auto;top:calc(142px + env(safe-area-inset-top,0px))}
 }
 #hint{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));color:#e6efff;font-size:12px;opacity:.8;line-height:1.6;max-width:calc(50% - 140px)}
 kbd{font:600 11px var(--font-ui);background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 5px}
@@ -286,9 +266,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 
   <div id="hud" class="ui" hidden>
     <div id="topL"><button id="viewBtn" class="btn hit">View 1 · Court</button>
-    <div id="chip" hidden></div>
-    <button id="camBtn" class="btn hit" aria-pressed="false">Cam · C</button></div>
-    <div id="camBox" class="hit" hidden><video id="camVid" playsinline muted autoplay></video><canvas id="camOv"></canvas><span id="camLbl">CAM · swing to hit</span></div>
+    <div id="chip" hidden></div></div>
     <div id="shotInfo"></div>
     <div id="toast"><div class="big"></div><div class="sub"></div></div>
     <div id="sb">
@@ -297,8 +275,6 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
     </div>
     <div id="touch" hidden>
       <div id="pad" class="hit" aria-label="Move"><div class="padv"><i class="arm w">W</i><i class="arm s">S</i><i class="arm a">A</i><i class="arm d">D</i><b class="knob"></b></div></div>
-      <button id="tStrike" class="tb hit" aria-label="Strike">Strike</button>
-      <button id="tUpper" class="tb hit" aria-label="Upper">Upper</button>
       <div id="tHit" class="hit" aria-label="Hit"><i class="l">L</i><i class="r">R</i><b id="tHitKnob"><span id="tHitLbl">Hit</span></b></div>
       <button id="tJump" class="tb hit" aria-label="Jump">Jump</button>
     </div>
@@ -338,7 +314,7 @@ const store = {
   set(k,v){ mem[k]=v; try{ localStorage.setItem('wgb_'+k,JSON.stringify(v)); }catch(e){} },
   clear(){ for(const k in mem) delete mem[k]; try{ Object.keys(localStorage).filter(k=>k.startsWith('wgb_')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 };
-const DEF = {name:'Eunu Park',diff:1,length:0,view:2,style:0,touch:0,camSens:1,camAuto:1,camMove:1,camHand:0,camId:'',sound:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
+const DEF = {name:'Eunu Park',diff:1,length:0,view:2,style:0,touch:0,sound:true,crowd:true,replays:true,shirt:'#f0c32f',shorts:'#d11414'};
 let settings = Object.assign({},DEF,store.get('settings',{}));
 let records = store.get('records',[]);
 let drillBest = store.get('drillBest',{});
@@ -447,17 +423,6 @@ const floor=mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshBasicMaterial({c
   n.position.set(0,NET_H-0.38,0); gameScene.add(n);
   for(const sx of [-1,1]){ const p=mesh(new THREE.CylinderGeometry(0.028,0.028,NET_H,10),mat(0x20232b)); p.position.set(sx*POST_X,NET_H/2,0); gameScene.add(p);
     const b=mesh(new THREE.CylinderGeometry(0.14,0.16,0.05,14),mat(0x20232b)); b.position.set(sx*POST_X,0.025,0); gameScene.add(b); }
-})();
-
-// hall (only shown from the behind view)
-const room=(function(){
-  const c=document.createElement('canvas'); c.width=256; c.height=256; const x=c.getContext('2d');
-  x.fillStyle='#6a636f'; x.fillRect(0,0,256,256);
-  for(let i=0;i<256;i+=64){ x.fillStyle='#5f5864'; x.fillRect(i,0,3,256); }
-  x.fillStyle='#4a4450'; x.fillRect(0,0,256,48); x.fillStyle='#3a353f'; x.fillRect(0,230,256,26);
-  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(5,1);
-  const r=mesh(new THREE.BoxGeometry(40,14,60),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide}));
-  r.position.set(0,6.4,-6); r.visible=false; gameScene.add(r); return r;
 })();
 
 // shuttle
@@ -639,9 +604,9 @@ function tickClock(){ if(S.mode==='match'&&!S.paused&&S.state!=='over') $('#cloc
 
 /* ---------- views ---------- */
 const VIEWS=[
-  {name:'Court',fov:42,room:false,pos:(f,P)=>[P.x*0.25,8.0*f,12.2*f],look:P=>[P.x*0.08,0,-0.4]},
-  {name:'Side', fov:42,room:false,pos:(f)=>[10.6*f,3.9*f,0],look:()=>[0,0.7,0]},
-  {name:'First person',fov:72,room:true,fp:true,pos:(f,P)=>[P.x,P.y+1.62,P.z+0.05],look:P=>[P.x*0.6,1.2,P.z-9]}
+  {name:'Court',fov:42,pos:(f,P)=>[P.x*0.25,8.0*f,12.2*f],look:P=>[P.x*0.08,0,-0.4]},
+  {name:'Side', fov:42,pos:(f)=>[10.6*f,3.9*f,0],look:()=>[0,0.7,0]},
+  {name:'First person',fov:72,fp:true,pos:(f,P)=>[P.x,P.y+1.62,P.z+0.05],look:P=>[P.x*0.6,1.2,P.z-9]}
 ];
 const camPos=new THREE.Vector3(0,10,15), camLook=new THREE.Vector3(0,0,0);
 function viewTarget(){
@@ -660,11 +625,11 @@ function viewTarget(){
   }
   return {p,l};
 }
-function viewLabel(){ $('#viewBtn').textContent=(typeof touchActive==='function'&&touchActive())?`View ${S.view+1}`:`View ${S.view+1} · ${VIEWS[S.view].name}`; $('#pauseBtn').textContent=(typeof touchActive==='function'&&touchActive())?'Pause':'Pause · Esc'; $('#camBtn').textContent=(typeof touchActive==='function'&&touchActive())?'Cam':'Cam · C'; }
+function viewLabel(){ $('#viewBtn').textContent=(typeof touchActive==='function'&&touchActive())?`View ${S.view+1}`:`View ${S.view+1} · ${VIEWS[S.view].name}`; $('#pauseBtn').textContent=(typeof touchActive==='function'&&touchActive())?'Pause':'Pause · Esc'; }
 function setView(i,snap){
   S.view=(i+3)%3; settings.view=S.view; saveSettings();
   setFirstPerson(!!VIEWS[S.view].fp); look.yaw=0; look.pitch=0; look.drag=false;
-  room.visible=VIEWS[S.view].room; floor.material.color.set(VIEWS[S.view].room?0x1f8a3c:0x1536a0); camera.fov=VIEWS[S.view].fov; camera.updateProjectionMatrix();
+  applyFov();
   viewLabel();
   if(snap){ const t=viewTarget(); camPos.set(...t.p); camLook.set(...t.l); }
 }
@@ -746,16 +711,17 @@ const fatigue=P=>P.stam>=30?1:lerp((P.id==='ai'&&!P.remote)?0.85:0.62,1,P.stam/3
 const TYPE_LABEL={normal:'HIT',clear:'CLEAR',drop:'DROP',drive:'DRIVE',smash:'SMASH',kill:'KILL',under:'LIFT',serve:'SERVE'};
 function autoType(){ const s=shuttle,y=s.y,zn=Math.abs(s.z); if(y<1.05) return 'under'; if(y>=1.75&&zn<2.6) return 'kill'; if(y>=1.75) return 'clear'; return 'drive'; }
 // Human shots: raise the floor on power, then retarget to the nearest safe spot when the shot would go out, so nearly everything lands in.
-function humanShot(P,type,p,az,q){
-  const res=humanShot0(P,type,p,az,q), st=sty(P);
+function humanShot(P,type,p,az,q,tc){
+  const res=humanShot0(P,type,p,az,q,tc), st=sty(P);
   if(st.spike>1 && (res.v.type==='smash'||res.v.type==='kill')) res.v=killerBoost(res.v,shuttle,[st.spike,1+(st.spike-1)/2]);   // Power: harder spikes that still land in
   return res;
 }
-function humanShot0(P,type,p,az,q){
+function humanShot0(P,type,p,az,q,tc){
   q=q||Q_NONE;
   const s=shuttle, jump=!P.onGround, side=P.side, sx=Math.sign(P.x)||1;
   const st=sty(P), spike=(type==='smash'||type==='kill')?st.spike:1;
-  const p0=clamp((0.32+0.68*p)*q.mult*fatigue(P),0.12,1);
+  const base=tc&&p<0.3?lerp(0.10,0.52,Math.pow(p/0.3,1.5)):0.32+0.68*p;   // touch: a tap is a really soft shot, ~30% matches the normal hit
+  const p0=clamp(base*q.mult*fatigue(P),0.12,1);
   if(q.noise) az+=randn()*q.noise*st.qpen;
   const v=shotVel(type,s.x,s.y,s.z,az,p0,side,jump), r=simulate(s.x,s.y,s.z,v.vx,v.vy,v.vz), d=side*r.z;
   const ok=r.netY!==null && r.netY>=NET_H+0.12 && d<=-0.4 && d>=-(HALF_L-0.3) && Math.abs(r.x)<=HALF_W-0.3 && (type!=='serve'||(d<=-(SSL+0.3)&&r.x*sx<=-0.25));
@@ -774,7 +740,7 @@ function doHit(P,type,p,az,opts){
   const s=shuttle, jump=!P.onGround, q=opts&&opts.q;
   if(s.y<0.08) s.y=0.08;
   let v;
-  if(isHuman(P)){ const h=humanShot(P,type,p,az,q); v=h.v; p=h.p; }
+  if(isHuman(P)){ const h=humanShot(P,type,p,az,q,opts&&opts.tc); v=h.v; p=h.p; }
   else v=shotVel(type,s.x,s.y,s.z,az,p*fatigue(P),P.side,jump);
   const human=isHuman(P);
   let killer=false;
@@ -860,7 +826,7 @@ function startMatch(){
 }
 function startPractice(){ S.mode='practice'; practice={rally:0,best:store.get('practiceBest',0),hits:0}; match=null; ms=null; enterGame(); me.auto=false; ai.auto=false; setupServe('ai'); }
 function enterGame(){
-  $('#menu').hidden=true; $('#hud').hidden=false; $('#app').classList.add('playing'); applyTouch(); camAutoStart();
+  $('#menu').hidden=true; $('#hud').hidden=false; $('#app').classList.add('playing'); applyTouch();
   menuMode=false; resize(); setView(settings.view,true); startCrowd();
   me.auto=false; ai.auto=false; S.paused=false; me.stam=ai.stam=100; fever.v=0; fever.ready=false; S.slowT=0; me.sprint={t:0,cd:0};
   me.x=0;me.z=4.5;ai.x=0;ai.z=-4.5; me.tx=0;me.tz=4.5;ai.tx=0;ai.tz=-4.5;
@@ -982,7 +948,7 @@ function endMatch(w){
 function quitToMenu(fromRemote){
   if(S.online&&!fromRemote) psend({k:'quit'});
   S.online=null; ai.remote=false; ai.chgOn=false; ai.rin=null; net.tgt=null;
-  camStop(); closePanel(); S.mode='menu'; S.state='idle'; S.paused=false; match=null; ms=null; stopCrowd(); rp=null; $('#replayTag').hidden=true; $('#verdict').hidden=true; markMesh.visible=false;
+  closePanel(); S.mode='menu'; S.state='idle'; S.paused=false; match=null; ms=null; stopCrowd(); rp=null; $('#replayTag').hidden=true; $('#verdict').hidden=true; markMesh.visible=false;
   $('#menu').hidden=false; $('#hud').hidden=true; $('#app').classList.remove('playing'); menuMode=true; hideCharge();
   for(const el of [$('#tagMe'),$('#tagAi')]) el.style.display='none';
   predMesh.visible=false; svcMesh.visible=false; if(zoneMesh){ gameScene.remove(zoneMesh); zoneMesh=null; }
@@ -1044,7 +1010,7 @@ function endDrill(){
 /* ---------- input ---------- */
 function aimUpdate(){
   const ray=aimUpdate.ray||(aimUpdate.ray=new THREE.Raycaster()), pl=aimUpdate.pl||(aimUpdate.pl=new THREE.Plane(new THREE.Vector3(0,1,0),0)), pt=aimUpdate.pt||(aimUpdate.pt=new THREE.Vector3());
-  if(touchActive()||cam.on){ aimPt.x=touch.aimX*2.3; aimPt.z=-4.2; return; }   // touch: the HIT knob picks left/right
+  if(touchActive()){ aimPt.x=touch.aimX*2.3; aimPt.z=-4.2; return; }   // touch: the HIT knob picks left/right
   ray.setFromCamera({x:input.nx,y:input.ny},camera);
   if(ray.ray.intersectPlane(pl,pt)){ aimPt.x=pt.x; aimPt.z=pt.z; }
   else { const d=ray.ray.direction, m=Math.hypot(d.x,d.z)||1; aimPt.x=ray.ray.origin.x+d.x/m*20; aimPt.z=ray.ray.origin.z+d.z/m*20; }
@@ -1065,20 +1031,19 @@ function startCharge(){
   if(S.state==='replay'){ endReplay(); return; }
   if(!canAct()) return;
   if(S.state==='serveWait' && shuttle.pinTo!=='me') return;
-  chg.on=true; chg.t=0; chg.type=shotTypeNow()||touch.pending||'auto';
+  chg.on=true; chg.t=0; chg.type=shotTypeNow()||'auto';
   me.sw.mode='wind'; me.sw.cur=me.sw.th;
 }
 function releaseCharge(){
   if(!chg.on) return; chg.on=false; hideCharge();
-  if(touch.pending){ touch.pending=null; touchLabels(); }   // Strike / Upper last for one shot
   const p=clamp(chg.t/CHARGE_T,0,1), type=chg.type;
-  if(isGuest()){ psend({k:'rel',p,t:S.state==='serveWait'?'serve':type}); return; }
+  if(isGuest()){ psend({k:'rel',p,t:S.state==='serveWait'?'serve':type,tc:touchHit?1:0}); return; }
   if(S.state==='serveWait'){
     if(shuttle.pinTo==='me'){ shuttle.pinTo=null; doHit(me,'serve',p,aimAz(me)); }
     else me.sw.mode='idle';
     return;
   }
-  me.sw.active=true; me.sw.time=0; me.sw.p=p; me.sw.type=type; me.sw.az=aimAz(me);
+  me.sw.active=true; me.sw.time=0; me.sw.p=p; me.sw.type=type; me.sw.az=aimAz(me); me.sw.tc=touchHit;
   me.sw.mode='wind';
 }
 function hideCharge(){ $('#charge').style.display='none'; $('#chargeLbl').style.display='none'; if(typeof tEl!=='undefined') tEl.hit.style.setProperty('--p',0); }
@@ -1095,7 +1060,6 @@ window.addEventListener('keydown',e=>{
   if(S.state==='replay'){ if(k===' '||k==='escape') endReplay(); input.keys[k]=true; return; }
   if(!e.repeat){
     if(k==='l') challenge();
-    if(k==='c' && S.mode!=='menu') camToggle();
     if(k==='escape'){ if(!$('#panelWrap').hidden && S.mode==='menu') closePanel(); else if(S.mode!=='menu') togglePause(); }
     if(k==='h' && S.mode!=='menu'){ if(S.online){ if(panelKind==='controls') closePanel(); else openPanel('controls',{}); } else if(S.paused&&panelKind==='controls') togglePause(); else if(!S.paused){ S.paused=true; openPanel('controls',{ingame:true}); } }
     if(k==='v' && S.mode!=='menu' && !S.paused) setView(S.view+1);
@@ -1118,7 +1082,6 @@ const lungeBonus=P=>P.lunge.hold>0?0.35:0;
 function keyMove(){
   const B=moveBasis(), k=input.keys, f=((k['w']||k['arrowup'])?1:0)-((k['s']||k['arrowdown'])?1:0)+input.pad.f, r=((k['d']||k['arrowright'])?1:0)-((k['a']||k['arrowleft'])?1:0)+input.pad.r;
   let f2=f, r2=r;
-  if(Math.abs(f)<0.05&&Math.abs(r)<0.05&&cam.on&&settings.camMove!==0){ const v=camAutoVec(); return v; }   // cam mode: the player moves by itself, you only swing
   let x=B.fx*f2+B.rx*r2, z=B.fz*f2+B.rz*r2; const m=Math.hypot(x,z); if(m>1){ x/=m; z/=m; } return {x,z};
 }
 function moveVecFor(P){ if(P.remote&&P.rin) return {x:P.rin.mx,z:P.rin.mz}; return keyMove(); }
@@ -1260,7 +1223,7 @@ function stepSwing(P,dt){
     w.time+=dt;
     if(w.time>=0.025 && shuttle.live && shuttle.lastHitter!==P.id && inReach(P,shuttle,REACH+lungeBonus(P)+sty(P).reach)){
       w.active=false; const q=hitQuality(P), type=w.type==='auto'?autoType():w.type;
-      w.mode='wind'; w.used=doHit(P,type,w.p,w.az,{q}); onHitBy(P.id);
+      w.mode='wind'; w.used=doHit(P,type,w.p,w.az,{q,tc:w.tc}); onHitBy(P.id);
     } else if(w.time>0.34){ w.active=false; startStrike(P); }
   }
 }
@@ -1305,7 +1268,6 @@ function update(dt){
   stepPlayers(dt);
   if(S.state==='serveWait' && shuttle.pinTo){ const P=players[shuttle.pinTo]; shuttle.x=P.x+0.34*P.side; shuttle.y=1.0; shuttle.z=P.z-P.side*0.4; }
   stepSwing(me,dt); if(ai.remote) stepSwing(ai,dt);
-  camAutoAct();
   if(S.state==='rally') recFrame();
   if(S.state==='rally'||S.state==='pointEnd'){ stepShuttle(); }
   if(shuttle.lastHitter!==prev && shuttle.lastHitter) onHitBy(shuttle.lastHitter);
@@ -1323,9 +1285,14 @@ function update(dt){
 
 /* ---------- per-frame render ---------- */
 let menuMode=true, last=performance.now(), acc=0;
+function applyFov(){   // first person on a tall phone screen: open the vertical angle so the court stays wide
+  const V=VIEWS[S.view]; let f=V.fov;
+  if(V.fp&&camera.aspect<1) f=Math.min(110,2*Math.atan(Math.tan(Math.PI/4)/camera.aspect)*180/Math.PI);
+  camera.fov=f; camera.updateProjectionMatrix();
+}
 function resize(){
   const w=stageEl.clientWidth||innerWidth,h=stageEl.clientHeight||innerHeight;
-  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); menuCam.aspect=w/h; menuCam.updateProjectionMatrix();
+  renderer.setSize(w,h,false); camera.aspect=w/h; applyFov(); menuCam.aspect=w/h; menuCam.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);
 const stamEl=$('#stam'), feverEl=$('#fever'), kfxEl=$('#kfx'), skF=$('#skF');
@@ -1382,7 +1349,9 @@ function updateCharge(){
       el.style.display='block'; el.style.left=input.mx+'px'; el.style.top=input.my+'px'; el.style.setProperty('--p',p);
       lb.style.display='block'; lb.style.left=input.mx+'px'; lb.style.top=input.my+'px'; lb.style.marginTop=''; lb.style.transform='';
     }
-    const t=shotTypeNow(); if(t&&t!==chg.type) chg.type=t;
+    if(touchHit) chg.type=touchType();
+    const t=touchHit?null:shotTypeNow(); if(t&&t!==chg.type) chg.type=t;
+    if(touchHit) touchLabels();
     const ty=S.state==='serveWait'?'serve':(chg.type==='auto'?autoType():chg.type);
     const near=S.state==='rally'&&shuttle.live&&shuttle.lastHitter!=='me'&&inReach(me,shuttle,3.2);
     lb.textContent=(TYPE_LABEL[ty]||'')+' '+Math.round(p*100)+'%'+(near?' · '+hitQuality(me).name:'');
@@ -1392,7 +1361,7 @@ function updatePreview(){
   if(!chg.on||S.paused||!(S.state==='rally'||S.state==='serveWait')){ predMesh.visible=false; return; }
   const s=shuttle; let type=S.state==='serveWait'?'serve':(chg.type==='auto'?autoType():chg.type);
   if(S.state==='rally' && !(s.live&&s.lastHitter!=='me'&&inReach(me,s,3.2))){ predMesh.visible=false; return; }
-  const p=clamp(chg.t/CHARGE_T,0,1), v=humanShot(me,type,p,aimAz(me)).v, r=simulate(s.x,s.y,s.z,v.vx,v.vy,v.vz);
+  const p=clamp(chg.t/CHARGE_T,0,1), v=humanShot(me,type,p,aimAz(me),null,touchHit).v, r=simulate(s.x,s.y,s.z,v.vx,v.vy,v.vz);
   const ok=r.netY!==null && r.netY>=NET_H && inBounds(r.x,r.z) && r.z<0 && (type!=='serve'||r.z<-SSL);
   predMesh.visible=true; predMesh.position.set(r.x,0.025,r.z); predMesh.material.color.set(ok?0x2bd35f:0xff4a4a);
 }
@@ -1414,7 +1383,7 @@ function updateTags(){
 
 /* ---------- panels ---------- */
 let panelKind=null;
-function closePanel(){ if(panelKind==='settings'&&cam.on&&cam.preview&&S.mode==='menu') camStop(); $('#panelWrap').hidden=true; panelKind=null; }
+function closePanel(){ $('#panelWrap').hidden=true; panelKind=null; }
 function openPanel(kind,data){
   panelKind=kind; const P=$('#panelWrap'), title=$('#panelTitle'), body=$('#panelBody'), x=$('#panelX');
   x.hidden=false; x.textContent='Close';
@@ -1432,7 +1401,6 @@ function openPanel(kind,data){
   else if(kind==='drillEnd'){ const dl=drill; title.textContent=dl.def.name+' · done'; x.hidden=true;
     html=`<div class="tiles"><div class="tile"><b>${dl.score}</b><span>Score</span></div><div class="tile"><b>${dl.inZone}/${dl.def.count}</b><span>In the zone</span></div><div class="tile"><b>${data.best}</b><span>${data.isBest?'New best':'Best'}</span></div></div><div class="row"><button class="pri" data-act="drill" data-id="${dl.def.id}">Again</button><button class="x" data-act="quit">Main menu</button></div>`; }
   body.innerHTML=html; P.hidden=false;
-  if(kind==='settings'){ camAttachPreview(); camFillDevices(); }
   const f=body.querySelector('button.pri,input,button'); setTimeout(()=>{ try{(f||x).focus({preventScroll:true});}catch(e){} },30);
 }
 function matchSummary(r){
@@ -1468,21 +1436,12 @@ function trainingHtml(){
 const SHIRTS=['#f0c32f','#e23b3b','#2e6fe0','#2fb36a','#f2f2f2','#222630','#ff7a1a'], SHORTS=['#d11414','#f2f2f2','#222630','#2e6fe0','#f0c32f','#2fb36a'];
 function seg(name,opts,cur){ return `<div class="seg" role="group" aria-label="${name}">${opts.map((o,i)=>`<button data-set="${name}" data-v="${i}" aria-pressed="${i===cur}">${o}</button>`).join('')}</div>`; }
 function settingsHtml(){
-  const inGameCam=cam.on&&!cam.preview;
   return `<div class="field"><label>Match length</label>${seg('length',LENGTHS.map(l=>l.label),settings.length)}</div>
   <div class="field"><label>Opponent level</label>${seg('diff',DIFFS,settings.diff)}</div>
   <div class="field"><label>Play style</label>${seg('style',STYLES.map(s=>s.name),settings.style)}<span class="sub">${STYLES[settings.style].blurb}</span></div>
   <div class="field"><label>Touch controls</label>${seg('touch',['Auto','On','Off'],settings.touch)}<span class="sub">Auto shows them on phones and tablets. On also works with a mouse.</span></div>
   <div class="field"><label>Shirt</label><div class="sw">${SHIRTS.map(c=>`<button data-color="shirt" data-v="${c}" style="background:${c}" aria-label="Shirt ${c}" aria-pressed="${c===settings.shirt}"></button>`).join('')}</div></div>
   <div class="field"><label>Shorts</label><div class="sw">${SHORTS.map(c=>`<button data-color="shorts" data-v="${c}" style="background:${c}" aria-label="Shorts ${c}" aria-pressed="${c===settings.shorts}"></button>`).join('')}</div></div>
-  <div class="field"><label>Camera</label><div class="camset"><div class="camprev"><video id="setCamVid" playsinline muted autoplay></video><canvas id="setCamOv"></canvas></div>
-    <div class="camctl"><select id="camSel" aria-label="Which camera"><option value="">Default camera</option></select>
-    ${inGameCam?'<span class="sub">The camera is on for this game. Press C to turn it off.</span>':`<button class="x" data-act="campreview">${cam.on?'Stop preview':'Start camera preview'}</button>`}
-    <p class="sub" id="setCamInfo">Show your racket hand: a red dot sits on your palm. Swing and the result shows here.</p></div></div></div>
-  <div class="field"><label>Racket hand</label>${seg('camHand',['Auto','Right','Left'],settings.camHand||0)}</div>
-  <div class="field"><label>Cam on when a game starts</label>${seg('camAuto',['Off','On'],settings.camAuto==null?1:settings.camAuto)}<span class="sub">Asks for the camera each session. Press C to switch it on or off during a game.</span></div>
-  <div class="field"><label>Cam auto-move</label>${seg('camMove',['Off','On'],settings.camMove==null?1:settings.camMove)}<span class="sub">In cam mode your player moves by itself. You only swing. Keys and the touch pad still take over.</span></div>
-  <div class="field"><label>Cam sensitivity</label>${seg('camSens',['Low','Normal','High'],settings.camSens)}<span class="sub">How big and fast a swing must be.</span></div>
   <div class="field"><label for="setName">Player name</label><input type="text" id="setName" maxlength="20" value="${esc(settings.name)}" autocomplete="off"></div>
   <div class="field"><label>Starting view</label>${seg('view',VIEWS.map(v=>v.name),settings.view)}</div>
   <div class="field"><label>Sound</label>${seg('sound',['Off','On'],settings.sound?1:0)}</div>
@@ -1503,7 +1462,7 @@ function controlsHtml(ingame){
   ${K('보라색 피버 바','킬러 스매시','좋은 샷(PERFECT)과 득점으로 충전. 가득 차면 다음 스파이크가 슬로모션 킬러 스매시, 상대가 받을 수 없어요')}
   ${K('L','라인 챌린지','아슬아슬한 아웃/인 판정에 이의 제기(경기당 2회). 판정이 틀렸으면 점수가 뒤집혀요. 리플레이는 클릭이나 Space로 건너뛰기')}
   ${K('C','캠 모드','게임을 시작하면 웹캠이 자동으로 켜져요(허용 필요). 손바닥에 빨간 점이 붙고, 그 점의 움직임으로 스윙을 읽어요: 위→아래 스파이크, 아래→위 리프트, 옆 스윙은 그쪽으로 조준, 빠를수록 세요. 이동은 알아서 해요. Settings에서 카메라 선택·미리보기로 바로 테스트할 수 있어요. C로 끄고 켜요')}
-  ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT을 누르고 있다가 떼면 타격(오래 누를수록 셈), 좌우로 밀면 조준. Strike/Upper를 누르면 다음 한 번만 그 샷. Jump 두 번 탭=런지')}
+  ${K('모바일 터치','터치 조작','왼쪽 십자패드로 이동. 오른쪽 HIT: 톡 치면 약하게, 30% 정도 누르면 보통, 오래 누르면 STRIKE(스파이크). 위로 밀면 UPPER(리프트), 좌우로 밀면 조준. Jump 두 번 탭=런지')}
   ${K('SPACE 두 번','런지','멀리 있는 공을 향해 순간 돌진. 몸이 길게 뻗어 닿는 거리 증가')}
   ${K('X + L CLICK','드롭샷','네트 앞에 살짝 떨어뜨리는 소프트 샷')}
   ${K('아래 초록 바','체력','뛰고 점프하고 세게 칠수록 줄어요. 바닥나면 느려지고 약해져요. 랠리 사이에 회복')}
@@ -1526,10 +1485,8 @@ $('#panelWrap').addEventListener('click',e=>{
   else if(a==='nextgame'){ nextGame(); }
   else if(a==='rematch'){ closePanel(); if(isHost()) startOnlineHost(); else startMatch(); }
   else if(a==='drill'){ closePanel(); startDrill(t.dataset.id); }
-  else if(a==='campreview'){ if(cam.on){ if(cam.preview){ camStop(); openPanel('settings'); } } else camStart(false,true).then(()=>{ if(panelKind==='settings') openPanel('settings'); }); }
   else if(a==='reset'){ if(t.dataset.arm){ store.clear(); records=[]; drillBest={}; refreshProfile(); openPanel('settings'); } else { t.dataset.arm=1; t.textContent='Tap again to erase everything'; } }
 });
-$('#panelWrap').addEventListener('change',e=>{ if(e.target.id==='camSel'){ settings.camId=e.target.value; saveSettings(); if(cam.on){ const pv=cam.preview; camStop(); camStart(true,pv).then(()=>{ if(panelKind==='settings') openPanel('settings'); }); } } });
 $('#panelWrap').addEventListener('input',e=>{ if(e.target.id==='setName'){ settings.name=e.target.value; saveSettings(); refreshProfile(); } });
 $('#panelWrap').addEventListener('mousedown',e=>{ if(e.target===$('#panelWrap') && S.mode==='menu') closePanel(); });
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{ sfx.ui(); openPanel(b.dataset.open); }));
@@ -1618,7 +1575,7 @@ function sendSnap(){
 }
 // guest: apply the host's state, then keep it moving between snapshots
 function guestFrame(dt){
-  S.time+=dt; if(chg.on) chg.t+=dt; camAutoAct();
+  S.time+=dt; if(chg.on) chg.t+=dt;
   const t=net.tgt, nowT=performance.now();
   if(t){
     const k=1-Math.exp(-22*dt);
@@ -1647,7 +1604,7 @@ netHandlers.rel=m=>{
   if(!isHost()||!ai.remote||!(S.state==='rally'||S.state==='serveWait')) return;
   ai.chgOn=false; const p=clamp(+m.p||0,0,1), az=aimAzFor(ai,ai.rin.ax,ai.rin.az);
   if(S.state==='serveWait'){ if(shuttle.pinTo==='ai'){ shuttle.pinTo=null; doHit(ai,'serve',p,az); } else ai.sw.mode='idle'; return; }
-  const w=ai.sw; w.active=true; w.time=0; w.p=p; w.type=['auto','smash','under','drop'].includes(m.t)?m.t:'auto'; w.az=az; w.mode='wind';
+  const w=ai.sw; w.active=true; w.time=0; w.p=p; w.type=['auto','smash','under','drop'].includes(m.t)?m.t:'auto'; w.az=az; w.tc=!!m.tc; w.mode='wind';
 };
 netHandlers.jmp=()=>{ if(isHost()&&ai.remote) jump(ai); };
 netHandlers.lng=()=>{ if(isHost()&&ai.remote) lunge(ai); };
@@ -1712,19 +1669,21 @@ $('#makeBtn').addEventListener('click',()=>{ sfx.ui(); if(party.role){ renderPar
 $('#joinBtn').addEventListener('click',()=>{ sfx.ui(); if(party.role){ renderParty(); return; } party.joinForm=true; party.error=''; renderParty(); });
 
 /* ---------- touch controls (also work with a mouse) ---------- */
-const touch={pending:null,aimX:0};
+const touch={aimX:0};
 const isCoarse=()=>{ try{ return matchMedia('(pointer:coarse)').matches; }catch(e){ return false; } };
 function touchActive(){ return settings.touch===1||(settings.touch===0&&isCoarse()); }
-const tEl={root:$('#touch'),pad:$('#pad'),knob:$('#pad .knob'),hit:$('#tHit'),hitKnob:$('#tHitKnob'),lbl:$('#tHitLbl'),strike:$('#tStrike'),upper:$('#tUpper'),jump:$('#tJump')};
+const tEl={root:$('#touch'),pad:$('#pad'),knob:$('#pad .knob'),hit:$('#tHit'),hitKnob:$('#tHitKnob'),lbl:$('#tHitLbl'),jump:$('#tJump')};
 function applyTouch(){
   const on=touchActive(); $('#app').classList.toggle('touch',on); tEl.root.hidden=!(on&&S.mode!=='menu'); viewLabel();
-  if(!on){ padReset(); touch.pending=null; touch.aimX=0; touchLabels(); }
+  if(!on){ padReset(); touch.aimX=0; touchUp=false; touchLabels(); }
 }
+let touchHit=false, touchUp=false;   // touchHit: the current charge comes from the HIT pill; touchUp: knob pushed up = Upper
+const STRIKE_AT=0.75, UP_AT=0.6;
+function touchType(){ if(touchUp) return 'under'; return clamp(chg.t/CHARGE_T,0,1)>=STRIKE_AT?'smash':'auto'; }   // tap = weak, ~30% = normal, long = Strike
 function touchLabels(){
-  tEl.lbl.textContent=touch.pending==='smash'?'Strike':touch.pending==='under'?'Upper':'Hit';
-  tEl.strike.classList.toggle('on',touch.pending==='smash'); tEl.upper.classList.toggle('on',touch.pending==='under');
+  const p=clamp(chg.t/CHARGE_T,0,1), up=touchUp&&touchHit, st=!up&&touchHit&&chg.on&&p>=STRIKE_AT;
+  tEl.lbl.textContent=up?'Upper':st?'Strike':'Hit'; tEl.hit.classList.toggle('up',up); tEl.hit.classList.toggle('strike',st);
 }
-function setPending(t){ touch.pending=touch.pending===t?null:t; if(chg.on&&touch.pending) chg.type=touch.pending; touchLabels(); }
 // 8-way pad: straight up/down/left/right get wider zones than the diagonals, so forward/back/left/right are easy to hit
 const pad={id:null};
 function padSet(f,r){ input.pad.f=f; input.pad.r=r; const on=(c,v)=>tEl.pad.querySelector('.arm.'+c).classList.toggle('on',v); on('w',f>0.3); on('s',f<-0.3); on('d',r>0.3); on('a',r<-0.3); }
@@ -1744,14 +1703,16 @@ tEl.pad.addEventListener('pointerdown',e=>{ if(pad.id!==null) return; e.preventD
 tEl.pad.addEventListener('pointermove',e=>{ if(e.pointerId===pad.id) padMove(e); });
 for(const ev of ['pointerup','pointercancel','lostpointercapture']) tEl.pad.addEventListener(ev,e=>{ if(e.pointerId===pad.id) padReset(); });
 // HIT: hold to charge, release to hit, slide left/right to aim
-const hitP={id:null};
-function hitAim(e){ const rc=tEl.hit.getBoundingClientRect(); touch.aimX=clamp((e.clientX-(rc.left+rc.width/2))/(rc.width*0.36),-1,1); tEl.hitKnob.style.transform=`translateX(${touch.aimX*rc.width*0.2}px)`; }
-tEl.hit.addEventListener('pointerdown',e=>{ if(hitP.id!==null) return; e.preventDefault(); hitP.id=e.pointerId; try{ tEl.hit.setPointerCapture(e.pointerId); }catch(x){} ac(); hitAim(e); startCharge(); });
+const hitP={id:null,y0:null};
+function hitAim(e){
+  const rc=tEl.hit.getBoundingClientRect(); touch.aimX=clamp((e.clientX-(rc.left+rc.width/2))/(rc.width*0.36),-1,1);
+  const dy=hitP.y0==null?0:e.clientY-hitP.y0; touchUp=dy<-rc.height*UP_AT; if(chg.on&&touchHit) chg.type=touchType();
+  tEl.hitKnob.style.transform=`translate(${touch.aimX*rc.width*0.2}px,${clamp(dy,-rc.height*0.9,0)}px)`; touchLabels();
+}
+tEl.hit.addEventListener('pointerdown',e=>{ if(hitP.id!==null) return; e.preventDefault(); hitP.id=e.pointerId; hitP.y0=e.clientY; try{ tEl.hit.setPointerCapture(e.pointerId); }catch(x){} ac(); touchHit=true; touchUp=false; hitAim(e); startCharge(); touchLabels(); });
 tEl.hit.addEventListener('pointermove',e=>{ if(e.pointerId===hitP.id) hitAim(e); });
-function hitEnd(e){ if(e.pointerId!==hitP.id) return; hitP.id=null; aimUpdate(); releaseCharge(); touch.aimX=0; tEl.hitKnob.style.transform=''; }
+function hitEnd(e){ if(e.pointerId!==hitP.id) return; hitP.id=null; hitP.y0=null; aimUpdate(); if(chg.on) chg.type=touchType(); releaseCharge(); touchHit=false; touchUp=false; touch.aimX=0; tEl.hitKnob.style.transform=''; touchLabels(); }
 for(const ev of ['pointerup','pointercancel']) tEl.hit.addEventListener(ev,hitEnd);
-tEl.strike.addEventListener('pointerdown',e=>{ e.preventDefault(); ac(); setPending('smash'); });
-tEl.upper.addEventListener('pointerdown',e=>{ e.preventDefault(); ac(); setPending('under'); });
 tEl.jump.addEventListener('pointerdown',e=>{ e.preventDefault(); ac(); spaceTap(); });
 // first person: drag an empty part of the screen to look around, tap to face forward again
 let lookPtr=null;
@@ -1760,220 +1721,6 @@ canvas.addEventListener('pointermove',e=>{ if(lookPtr&&e.pointerId===lookPtr.id)
 for(const ev of ['pointerup','pointercancel']) canvas.addEventListener(ev,e=>{ if(lookPtr&&e.pointerId===lookPtr.id){ if(lookPtr.moved<8){ look.yaw=0; look.pitch=0; } lookPtr=null; look.drag=false; } });
 canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 
-/* ---------- cam mode: you swing, the player moves by itself ---------- */
-const cam={on:false,stream:null,vid:$('#camVid'),ov:$('#camOv'),w:64,h:48,prev:null,g:null,cv:null,ctx:null,hist:[],cool:0,arrow:null,cur:null,raf:0,lastT:0,log:[],denied:false,autoPlan:null,autoT:0,autoActT:0};
-async function camStart(quiet,preview){
-  if(cam.on){ if(!preview) cam.preview=false; return; }
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ if(!quiet) toast('Camera unavailable','Cam mode needs https or localhost',2400); camInfo('Camera needs https or localhost.'); return; }
-  const base={width:{ideal:640},height:{ideal:480}}, gum=v=>navigator.mediaDevices.getUserMedia({video:v,audio:false});
-  try{
-    try{ cam.stream=await gum(settings.camId?Object.assign({deviceId:{exact:settings.camId}},base):Object.assign({facingMode:'user'},base)); }
-    catch(e){ if(!settings.camId||!/Overconstrained|NotFound|NotReadable/.test(e.name||'')) throw e; settings.camId=''; saveSettings(); cam.stream=await gum(Object.assign({facingMode:'user'},base)); }   // the chosen camera is gone: use the default one
-  }
-  catch(e){ cam.denied=true; toast('Camera off','Allow camera access, then press C',2600); camInfo('Camera blocked. Allow camera access in the browser and try again.'); return; }
-  if(S.mode==='menu'&&!preview){ cam.stream.getTracks().forEach(t=>t.stop()); cam.stream=null; return; }   // left the game while waiting for permission
-  cam.preview=!!preview&&S.mode==='menu'; loadHand(); camAttachPreview(); camFillDevices();
-  cam.vid.srcObject=cam.stream; try{ await cam.vid.play(); }catch(e){}
-  cam.cv=document.createElement('canvas'); cam.cv.width=cam.w; cam.cv.height=cam.h; cam.ctx=cam.cv.getContext('2d',{willReadFrequently:true});
-  cam.prev=null; cam.hist=[]; cam.cool=0; cam.arrow=null; cam.autoPlan=null; cam.on=true; cam.denied=false;
-  $('#camBox').hidden=!!cam.preview; $('#camBtn').classList.add('on'); $('#camBtn').setAttribute('aria-pressed','true');
-  if(!cam.preview) toast('Cam mode on','Swing your racket hand to hit. Down = spike, up = lift',2400); camLoop();
-}
-function camStop(){
-  cam.on=false; cancelAnimationFrame(cam.raf);
-  if(cam.stream){ cam.stream.getTracks().forEach(t=>t.stop()); cam.stream=null; }
-  cam.vid.srcObject=null; $('#camBox').hidden=true; $('#camBtn').classList.remove('on'); $('#camBtn').setAttribute('aria-pressed','false'); touch.aimX=0;
-  cam.preview=false; hand.lms=null; hand.pal=null; hand.st='idle'; hand.sw=null; const sv=$('#setCamVid'); if(sv) sv.srcObject=null;
-}
-function camToggle(){ if(cam.on) camStop(); else camStart(); }
-// the camera starts by itself when a game starts (unless it is off in Settings or was refused)
-function camAutoStart(){ if(cam.on){ cam.preview=false; $('#camBox').hidden=false; return; } if(settings.camAuto!==0&&!cam.denied&&S.mode!=='menu') camStart(true); }
-// auto-move: run to where the shuttle will be hit, otherwise wait in the middle of the court
-const ZERO={x:0,z:0};
-function camAutoPlan(){
-  const now=performance.now();
-  if(!cam.autoPlan||now-cam.autoT>90){ cam.autoPlan=(shuttle.live&&shuttle.lastHitter&&shuttle.lastHitter!=='me')?aiPlan(me):null; cam.autoT=now; }
-  return cam.autoPlan;
-}
-function camAutoVec(){
-  if(S.state!=='rally') return ZERO;
-  const pl=camAutoPlan(); let tx=0, tz=4.3;
-  if(pl){ if(pl.leave) return ZERO; tx=clamp(pl.x,-3.3,3.3); tz=pl.z; }
-  const dx=tx-me.x, dz=tz-me.z, d=Math.hypot(dx,dz); if(d<0.08) return ZERO;
-  const k=Math.min(1,d*2.5)/d; return {x:dx*k,z:dz*k};
-}
-// high balls: jump; balls that are almost out of reach: lunge (same keys as Space and Space twice)
-function camAutoAct(){
-  if(!cam.on||settings.camMove===0||S.state!=='rally'||S.paused) return;
-  const pl=camAutoPlan(), now=performance.now(); if(!pl||pl.leave||now-cam.autoActT<500) return;
-  const d=Math.hypot(pl.x-me.x,pl.z-me.z);
-  if(pl.y>2.3&&d<1.0&&me.onGround){ cam.autoActT=now; act('jmp'); }
-  else if(pl.dive&&d>0.8&&d<2.6&&me.lunge.cd<=0){ cam.autoActT=now; act('lng'); }
-}
-function camLoop(){
-  if(!cam.on) return; cam.raf=requestAnimationFrame(camLoop);
-  const now=performance.now(); if(now-cam.lastT<33) return; cam.lastT=now;
-  if(cam.vid.readyState<2) return; camProcess(now);
-}
-function camProcess(now){
-  const {ctx,w,h}=cam, n=w*h; ctx.drawImage(cam.vid,0,0,w,h);
-  const d=ctx.getImageData(0,0,w,h).data, g=cam.g||(cam.g=new Uint8Array(n));
-  let mean=0; for(let i=0;i<n;i++){ const v=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; g[i]=v; mean+=v; } mean/=n;
-  if(!cam.prev){ cam.prev=g.slice(); return; }
-  // frame-to-frame change: where the arm is and which way it is going
-  const prev=cam.prev; let sum=0; for(let i=0;i<n;i++) sum+=Math.abs(g[i]-prev[i]);
-  const md=sum/n, flicker=md>=14; let cnt=0,sx=0,sy=0,ws=0, nN=0,nX=0,nY=0, nP=0,pX=0,pY=0, mb=0;
-  if(!flicker){   // a change over the whole picture is a lighting flicker, not a swing
-    const th=Math.max(22,md*4);
-    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x, sd=g[i]-prev[i], v=Math.abs(sd); if(v>th){ cnt++; sx+=x*v; sy+=y*v; ws+=v; mb+=g[i]; if(sd<0){ nN++; nX+=x; nY+=y; } else { nP++; pX+=x; pY+=y; } } }
-  }
-  cam.prev.set(g);
-  let pt=null;
-  if(cnt>=10){
-    pt={t:now,x:1-((sx/ws)+0.5)/w,y:((sy/ws)+0.5)/h,e:cnt/n,fx:null,fy:null};   // x is mirrored: your right is the game's right
-    if(nN>=4&&nP>=4){   // the edge that darkens is the front of a dark arm; the edge that brightens is the front of a bright one
-      const dark=(mb/cnt)<mean, lx=(dark?nX/nN:pX/nP), ly=(dark?nY/nN:pY/nP), tx=(dark?pX/nP:nX/nN), ty=(dark?pY/nP:nY/nN);
-      pt.fx=-(lx-tx)/w; pt.fy=(ly-ty)/h;
-    }
-  }
-  if(hand.lm) handStep(now); else camTrack(pt,now);
-  camDraw(now);
-}
-function camTrack(pt,now){
-  const H=cam.hist; if(pt){ H.push(pt); if(!touch.camHold) touch.aimX=clamp((pt.x-0.5)*2.6,-1,1); }
-  while(H.length&&now-H[0].t>320) H.shift();
-  cam.cur=pt;
-  if(now<cam.cool||H.length<3) return;
-  const sens=[1.35,1,0.7][settings.camSens==null?1:settings.camSens];
-  const a=H[0], b=H[H.length-1], dt=(b.t-a.t)/1000; if(dt<0.08) return;
-  let pk=0; for(const q of H) pk=Math.max(pk,q.e);
-  if(pk<0.03/sens) return;   // an arm swing moves a lot of pixels at once; small movements do not
-  let dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx*1.33,dy), speed=dist/dt;
-  if(dist<0.2*sens||speed<1.1*sens){
-    // an arm turning about the shoulder barely moves the middle of the motion: use the direction of its leading edge instead
-    let fx=0,fy=0,es=0,fa=0; for(const q of H){ es+=q.e; if(q.fx!=null){ fx+=q.fx; fy+=q.fy; fa+=Math.abs(q.fx)+Math.abs(q.fy); } }
-    const fd=Math.hypot(fx*1.33,fy), fs=fd/dt;
-    if(!(es>=0.10&&fd>=0.14*sens&&fs>=0.9*sens&&fd/(fa||1)>=0.5)) return;   // the edge must keep moving the same way
-    dx=fx; dy=fy; dist=fd; speed=fs;
-  }
-  const vert=Math.abs(dy)>Math.abs(dx*1.33)*0.8;
-  const type=vert&&dy>0?'smash':vert&&dy<0?'under':(speed>2.0?'drive':'auto');
-  const p=clamp(0.3+(speed-1.1*sens)/2.6,0.25,1);
-  const aimX=vert?(Math.abs(dx)>0.06?clamp(dx/0.3,-1,1):clamp((b.x-0.5)*2.6,-1,1)):clamp(Math.sign(dx||0)*0.45+dx/0.3,-1,1);   // a sideways swing aims the way it went
-  cam.cool=now+450; cam.arrow={a:{x:b.x-dx,y:b.y-dy},b:{x:b.x,y:b.y},t:now}; H.length=0;
-  const sw={type,p,aimX,speed:+speed.toFixed(2),dx:+dx.toFixed(2),dy:+dy.toFixed(2),t:Math.round(now)};
-  cam.log.push(sw); if(cam.log.length>60) cam.log.shift();
-  camSwing(sw);
-}
-// a swing is a charge-and-release in one go: speed sets the power, direction sets the aim and the shot type
-function camSwing(sw){
-  if(S.mode==='menu'||S.paused||!(S.state==='rally'||S.state==='serveWait')) return false;
-  touch.aimX=sw.aimX; touch.camHold=true; setTimeout(()=>{ touch.camHold=false; },350);
-  startCharge(); if(!chg.on) return false;
-  chg.type=sw.type; chg.t=sw.p*CHARGE_T; aimUpdate(); releaseCharge(); return true;
-}
-/* hand tracking: MediaPipe Hand Landmarker puts the red dot on your palm, the swing is read from the palm's path */
-const MP_BASE='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.1';
-const HAND_MODEL=new URL('models/hand_landmarker.task',location.href).href;
-const hand={lm:null,loading:null,failed:false,lms:null,pal:null,size:0,f:{},px:null,py:null,prevX:null,prevY:null,vx:0,vy:0,t:0,seenAt:0,lastSpd:0,st:'idle',sw:null,cool:0,lastSwing:''};
-const HAND_LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function loadHand(){
-  if(hand.lm||hand.failed) return Promise.resolve(hand.lm); if(hand.loading) return hand.loading;
-  hand.loading=(async()=>{
-    try{
-      const v=await import(MP_BASE+'/vision_bundle.mjs'), fs=await v.FilesetResolver.forVisionTasks(MP_BASE+'/wasm');
-      const mk=d=>v.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:HAND_MODEL,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.5,minHandPresenceConfidence:0.5,minTrackingConfidence:0.5});
-      try{ hand.lm=await mk('GPU'); }catch(e){ hand.lm=await mk('CPU'); }
-    }catch(e){ console.warn('Hand tracker unavailable, using basic tracking',e); hand.failed=true; }
-    hand.loading=null; return hand.lm;
-  })();
-  return hand.loading;
-}
-const ASP=4/3;   // palm positions use x*4/3 so a step left equals a step down
-function palmOf(lm){ let x=0,y=0; for(const i of [0,5,9,13,17]){ x+=lm[i].x; y+=lm[i].y; } x/=5; y/=5; return {x:(1-x)*ASP,y,s:Math.hypot((lm[9].x-lm[0].x)*ASP,lm[9].y-lm[0].y)}; }   // mirrored: your right is the game's right
-function euro(st,k,v,dt){   // one-euro filter: steady when still, quick when moving
-  const s=st[k]||(st[k]={x:v,dx:0}); const ad=1/(1+1/(2*Math.PI*1.0*dt)); s.dx+=ad*((v-s.x)/dt-s.dx);
-  const cut=1.5+0.8*Math.abs(s.dx), a=1/(1+1/(2*Math.PI*cut*dt)); s.x+=a*(v-s.x); return s.x;
-}
-const camSensK=()=>[1.3,1,0.75][settings.camSens==null?1:settings.camSens];
-function handStep(now,src){
-  hand.n=(hand.n||0)+1;
-  let res=null; try{ res=hand.lm.detectForVideo(src||cam.vid,now); }catch(e){ return; }
-  const L=(res&&res.landmarks)||[], pref=settings.camHand||0;
-  const cand=L.map((lm,i)=>{ const hd=res.handedness&&res.handedness[i]&&res.handedness[i][0]; return {lm,user:hd?(hd.categoryName==='Left'?'Right':'Left'):'',pc:palmOf(lm)}; });   // the webcam image is not mirrored, so the labels swap
-  let c=null;
-  if(pref===1) c=cand.find(q=>q.user==='Right')||null; else if(pref===2) c=cand.find(q=>q.user==='Left')||null;
-  if(!c&&cand.length&&pref===0) c=hand.pal?cand.reduce((a,b)=>Math.hypot(b.pc.x-hand.pal.x,b.pc.y-hand.pal.y)<Math.hypot(a.pc.x-hand.pal.x,a.pc.y-hand.pal.y)?b:a):cand.reduce((a,b)=>b.pc.s>a.pc.s?b:a);
-  const dt=clamp((now-(hand.t||now-33))/1000,0.01,0.2); hand.t=now;
-  hand.lms=c?c.lm:null;
-  if(c){
-    const gap=hand.px==null?dt:clamp((now-hand.seenAt)/1000,0.01,0.3);   // measure across frames where the hand was briefly lost
-    const p=c.pc, fx=euro(hand.f,'x',p.x,gap), fy=euro(hand.f,'y',p.y,gap);
-    const vx=hand.px==null?0:(fx-hand.px)/gap, vy=hand.py==null?0:(fy-hand.py)/gap; hand.px=fx; hand.py=fy;
-    hand.size=hand.size?hand.size+(p.s-hand.size)*0.3:p.s; hand.pal={x:fx,y:fy}; hand.vx=vx; hand.vy=vy; hand.seenAt=now;
-    handSwing(now,fx,fy,Math.hypot(vx,vy)/Math.max(hand.size,0.02),vx,vy);
-    if(!touch.camHold) touch.aimX=clamp((fx/ASP-0.5)*2.6,-1,1);
-  } else {
-    // a fast swing blurs the hand and the tracker drops it: finish the swing from the path so far
-    // keep the swing open for a moment: the blurred hand usually comes back a few frames later
-    const away=now-hand.seenAt;
-    if(hand.st==='swing'){ if(away>220) handFinish(now,true); }
-    else if(hand.pal&&hand.px!=null&&away>150&&hand.lastSpd>3.2*camSensK()*1.2&&now>hand.cool){ hand.sw={t0:now-80,x0:hand.px-hand.vx*0.1,y0:hand.py-hand.vy*0.1,x:hand.px,y:hand.py,peak:hand.lastSpd,size:hand.size,vx:hand.vx,vy:hand.vy}; handFinish(now,true); hand.lastSpd=0; }
-    if(away>250){ hand.px=hand.py=null; hand.lastSpd=0; }
-    if(now-hand.seenAt>700){ hand.pal=null; hand.f={}; hand.size=0; }
-  }
-}
-function handSwing(now,x,y,spd,vx,vy){
-  const k=camSensK(); hand.lastSpd=spd;
-  if(hand.st==='idle'){ if(now>hand.cool&&spd>3.2*k){ hand.st='swing'; hand.sw={t0:now,x0:hand.prevX==null?x:hand.prevX,y0:hand.prevY==null?y:hand.prevY,x,y,peak:spd,size:hand.size,vx,vy}; } }
-  else { const w=hand.sw; w.x=x; w.y=y; w.vx=vx; w.vy=vy; w.peak=Math.max(w.peak,spd); if(spd<w.peak*0.4||now-w.t0>380) handFinish(now,false); }
-  hand.prevX=x; hand.prevY=y;
-}
-function handFinish(now,lost){
-  const w=hand.sw, k=camSensK(); hand.st='idle'; hand.sw=null; if(!w) return null;
-  let ex=w.x, ey=w.y; if(lost){ ex+=(w.vx||0)*0.05; ey+=(w.vy||0)*0.05; }
-  const sz=Math.max(w.size,0.02), dx=(ex-w.x0)/sz, dy=(ey-w.y0)/sz, dist=Math.hypot(dx,dy);
-  if(dist<2.0*k||w.peak<4.5*k) return null;   // too small or too slow to be a swing
-  const vert=Math.abs(dy)>Math.abs(dx)*0.9;
-  const type=vert&&dy>0?'smash':vert&&dy<0?'under':(w.peak>9?'drive':'auto');
-  const p=clamp(0.3+(w.peak-4.5*k)/20,0.25,1);   // a gentle swing is about 30%, a fast one 100%
-  const aimX=vert?clamp((ex/ASP-0.5)*2.6,-1,1):clamp(Math.sign(dx)*(0.5+Math.min(0.5,Math.abs(dx)/8)),-1,1);   // a sideways swing aims the way it went
-  hand.cool=now+400; cam.arrow={a:{x:w.x0/ASP,y:w.y0},b:{x:ex/ASP,y:ey},t:now};
-  const sw={type,p,aimX,speed:+w.peak.toFixed(1),dx:+dx.toFixed(1),dy:+dy.toFixed(1),t:Math.round(now),lost:!!lost};
-  cam.log.push(sw); if(cam.log.length>60) cam.log.shift();
-  hand.lastSwing=`${{smash:'SPIKE',under:'LIFT',drive:'DRIVE',auto:'HIT'}[type]} · ${Math.round(p*100)}% · ${aimX<-0.3?'left':aimX>0.3?'right':'center'}`;
-  camSwing(sw); return sw;
-}
-function camInfo(t){ const el=$('#setCamInfo'); if(el) el.textContent=t; }
-function camAttachPreview(){ const v=$('#setCamVid'); if(v&&cam.stream&&v.srcObject!==cam.stream){ v.srcObject=cam.stream; v.play().catch(()=>{}); } }
-async function camFillDevices(){
-  const sel=$('#camSel'); if(!sel||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices) return;
-  let list=[]; try{ list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'); }catch(e){}
-  const cur=settings.camId||'';
-  sel.innerHTML='<option value="">Default camera</option>'+list.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||('Camera '+(i+1)))}</option>`).join('');
-  sel.value=list.some(d=>d.deviceId===cur)?cur:'';
-}
-if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange',()=>camFillDevices());
-function camDraw(now){
-  for(const c of [cam.ov,$('#setCamOv')]) if(c) camDrawTo(c,now);
-  const st=hand.failed?'BASIC TRACKING':!hand.lm?'LOADING HAND TRACKER…':!hand.lms?'SHOW YOUR HAND':'';
-  $('#camLbl').textContent=st?(st+(hand.failed?' · swing to hit':'')):(settings.camMove===0?'CAM · swing to hit':'AUTO MOVE · swing to hit');
-  const info=$('#setCamInfo'); if(info) info.textContent=hand.lastSwing?('Last swing: '+hand.lastSwing):(st?st.charAt(0)+st.slice(1).toLowerCase():'Hand found. Swing to test.');
-}
-function camDrawTo(c,now){
-  const W=c.clientWidth||160, H=c.clientHeight||120; if(c.width!==W||c.height!==H){ c.width=W; c.height=H; }
-  const x=c.getContext('2d'); x.clearRect(0,0,W,H);
-  if(hand.lm){
-    if(hand.lms){ const L=hand.lms; x.strokeStyle='rgba(255,255,255,.75)'; x.lineWidth=1.5; x.beginPath(); for(const [a,b] of HAND_LINKS){ x.moveTo((1-L[a].x)*W,L[a].y*H); x.lineTo((1-L[b].x)*W,L[b].y*H); } x.stroke(); }
-    if(hand.pal){ x.fillStyle='#ff1d1d'; x.strokeStyle='#fff'; x.lineWidth=2; x.beginPath(); x.arc(hand.pal.x/ASP*W,hand.pal.y*H,7,0,6.283); x.fill(); x.stroke(); }
-  } else if(cam.cur){ x.fillStyle='#ff1d1d'; x.beginPath(); x.arc(cam.cur.x*W,cam.cur.y*H,5+Math.min(8,cam.cur.e*160),0,6.283); x.fill(); }
-  const ar=cam.arrow; if(ar){ const age=now-ar.t; if(age>450){ if(c===cam.ov) cam.arrow=null; } else {
-    x.globalAlpha=1-age/450; x.strokeStyle='#ff1d1d'; x.fillStyle='#ff1d1d'; x.lineWidth=4; x.lineCap='round';
-    const ax=ar.a.x*W, ay=ar.a.y*H, bx=ar.b.x*W, by=ar.b.y*H, an=Math.atan2(by-ay,bx-ax);
-    x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke();
-    x.beginPath(); x.moveTo(bx,by); x.lineTo(bx-14*Math.cos(an-0.45),by-14*Math.sin(an-0.45)); x.lineTo(bx-14*Math.cos(an+0.45),by-14*Math.sin(an+0.45)); x.closePath(); x.fill(); x.globalAlpha=1; } }
-}
-$('#camBtn').addEventListener('click',()=>{ camToggle(); canvas.focus(); });
 
 /* ---------- full screen (lobby and game) ---------- */
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
@@ -1994,8 +1741,7 @@ document.addEventListener('fullscreenchange',fsSync); document.addEventListener(
 recolor(me.m,settings.shirt,settings.shorts);
 refreshProfile(); setView(settings.view,true); resize(); applyTouch(); renderParty();
 requestAnimationFrame(frame);
-window.__handStepTest=(t,src)=>handStep(t,src);
-window.__wg={hand,handSwing,handFinish,loadHand,cam,camAutoVec,camAutoStart,camSwing,camToggle,tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
+window.__wg={tEl,touch,party,net,doHit,startOnlineHost,get pe(){return pe;},fever,STYLES,sprint,humanShot,setupServe,fast(sec){ for(let i=0;i<sec/DT;i++) update(DT); },S,me,ai,shuttle,settings,startMatch,startPractice,startDrill,setView,simulate,shotVel,get match(){return match;},get ms(){return ms;},get drill(){return drill;},openPanel,closePanel,records:()=>records,setAuto(v){ me.auto=v; },input,chg};
 })();
 </script>
 </body>

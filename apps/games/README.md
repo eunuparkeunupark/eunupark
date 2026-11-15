@@ -22,24 +22,13 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | Scroll or V | Switch view: court, side, first person |
 | Right mouse drag | Look around in first person (R to reset) |
 | L | Line challenge after a close call (2 per match) |
-| C | Cam mode on/off (see below) |
 | H / Esc | Controls / pause |
-
-### Cam mode (swing your hand in front of the webcam)
-The camera starts by itself when a game starts (the browser asks for permission). Press **C** to switch it off or on. A mirrored preview appears bottom-right.
-
-- **Palm tracking**: MediaPipe Hand Landmarker (`@mediapipe/tasks-vision` 1.1.1 from jsDelivr, model in `badminton/models/hand_landmarker.task`) finds your hand. A red dot sits on your palm and the hand skeleton is drawn over the preview. If the tracker cannot load, it falls back to basic motion tracking ("BASIC TRACKING").
-- **Swing**: the palm's path is measured in hand-sizes, so distance from the camera does not matter. A quick stroke of at least about two hand-lengths is a swing. Down = spike, up = lift, sideways = a hit aimed that way. Faster = stronger. If the hand blurs and disappears mid-swing, the swing is finished from the path so far. Slow movement and holding still do nothing.
-- **Your player moves by itself** (Settings > Cam auto-move). Keys and the touch pad still win while you press them.
-- **Settings > Camera**: live preview with the palm dot and the last swing ("Last swing: SPIKE · 72% · left"), a camera picker when the device has more than one camera, racket hand (Auto / Right / Left), Cam on when a game starts, Cam auto-move, Cam sensitivity.
-- The video is analysed on your device and never uploaded. Needs https or localhost.
 
 ### Touch controls (phones, tablets, or a mouse)
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
 
 - **Left cross pad**: move. 8 directions, with extra-wide zones for straight forward, back, left and right.
-- **HIT**: a short pill. Hold to charge (longer = stronger), release to hit. Slide it toward L or R to aim.
-- **Strike / Upper**: tap to turn the next HIT into a spike or a lift. It returns to HIT after one shot. Tap again to cancel.
+- **HIT** (one button): just tap = a soft shot, hold about 30% = a normal shot, hold until the ring fills (label turns **STRIKE**, orange) = spike. Push the knob up = **UPPER** (lift). Slide toward L or R to aim. The label returns to HIT after each shot.
 - **Jump**: tap to jump, double-tap to lunge (same as pressing Space once or twice).
 - First-person view: drag an empty part of the screen to look around, tap it to face forward.
 - **Full screen**: the button next to your avatar in the lobby (and next to Pause in a game) goes full screen and asks for landscape. iPhone Safari cannot do this, so add the page to your Home Screen and open it from there.
