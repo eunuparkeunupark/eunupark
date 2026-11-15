@@ -24,6 +24,9 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | L | Line challenge after a close call (2 per match) |
 | H / Esc | Controls / pause |
 
+### 1v1 Local (one phone, two players)
+Lobby > **1v1 Local**. The screen is split: the bottom half is player 1, the top half (turned upside down) is player 2. Each side has its own pad, HIT and Jump, and its own score bar, so both can play at the same time. Same gestures as the touch controls below. Pause and full screen sit in the middle strip. Local matches are not saved to Records. No keyboard for player 2 yet.
+
 ### Touch controls (phones, tablets, or a mouse)
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
 
