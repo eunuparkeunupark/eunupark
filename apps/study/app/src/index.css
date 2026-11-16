@@ -1001,3 +1001,10 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 /* notes: Why & Solution and T & R, 4 lines each */
 .rv-left .note-edit, .rv-pass .note-edit { height: 88px; }
 .paper-pane { --paper-h: 280px; }
+
+.sc-head .sc-meta { flex: 1; text-align: left; min-width: 0; }
+.rv-back { width: 32px; height: 32px; padding: 0; margin-right: 0; display: inline-grid; place-items: center; }
+.rv-tabs { display: flex; justify-content: center; padding: 10px 0 8px; }
+.rv-tabs .seg { background: #fff; border: 1px solid var(--text); padding: 3px; }
+.rv-tabs .seg button { color: var(--text); font-weight: 600; }
+.rv-tabs .seg button.on { background: var(--text); color: #fff; box-shadow: none; }
