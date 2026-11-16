@@ -89,7 +89,7 @@ export interface DrillSave { excluded: string[]; session: unknown | null }
 export type ResetAt = { RW?: number; MATH?: number; WORDS?: number }
 
 /** Your own notes on a question (오답노트): WHY / T / R boxes. */
-export interface QNote { why?: string; t?: string; r?: string; /** AI feedback text */ ai?: string; /** true: why/t/r are saved as HTML (with highlights) */ h?: boolean; at: number }
+export interface QNote { why?: string; t?: string; r?: string; /** T & R merged (replaces t and r) */ tr?: string; /** AI feedback text */ ai?: string; /** true: why/t/r are saved as HTML (with highlights) */ h?: boolean; at: number }
 export type Notes = Record<string, QNote>
 
 export interface QProgress { n: number; last: boolean; wrong: number; at: number }

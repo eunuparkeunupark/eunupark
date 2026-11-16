@@ -14,6 +14,8 @@ import NoteEditor from './NoteEditor'
 import KoRationale from './KoRationale'
 import PassageKo from './PassageKo'
 import QChat from './QChat'
+import FsButton from './FsButton'
+import { NOTE_FIELDS, noteVal, notePatch } from '../lib/noteFields'
 import DrawLayer, { type DrawStore } from './Scratchpad'
 import { Calculator } from './MathTools'
 import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
@@ -27,7 +29,7 @@ type SetView = (f: (v: View) => View) => void
  * 오답노트: one wide card — passage + WHY/T/R notes on the left, question/choices/explanation/AI feedback on the right.
  * Everything can be highlighted/underlined (drag-select), including the notes. `side`/`onSide` toggle the analysis panel.
  */
-export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void }) {
+export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void; tabs?: React.ReactNode; onBack?: () => void }) {
   const { store, bankById, words } = useApp()
   useAttemptAnnots(a.id)
   const [view, setView] = useState<View>({ mi: initial?.mi ?? 0, idx: initial?.idx ?? 0 })
@@ -37,13 +39,13 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
   const [paperFor, setPaperFor] = useState<string | null>(null)
   const drawStore = useRef<DrawStore>(new Map())
-  const [paperH, setPaperH] = useState(() => { try { return Number(localStorage.getItem('ws-paper-h')) || 369 } catch { return 369 } })
+  const [paperH, setPaperH] = useState(() => { try { return Number(localStorage.getItem('ws-paper-h2')) || 280 } catch { return 369 } })
   const paperHRef = useRef(paperH); paperHRef.current = paperH
   const dragPaper = (e: React.MouseEvent) => {
     e.preventDefault()
     const y0 = e.clientY, h0 = paperHRef.current
     const mv = (ev: MouseEvent) => setPaperH(Math.max(140, Math.min(Math.round(window.innerHeight * 0.7), h0 + (y0 - ev.clientY))))
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-paper-h', String(paperHRef.current)) } catch { /* ignore */ } }
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-paper-h2', String(paperHRef.current)) } catch { /* ignore */ } }
     window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
   }
   // wrong answers: translate the explanation ahead of time (3 at a time, cached on this device)
@@ -144,20 +146,23 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
   const secs = mod.timeSpent[q.id] || 0
   const count = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
   const note = notes[q.id] ?? { at: 0 }
-  const hasNote = (id: string) => !!(notes[id]?.why || notes[id]?.t || notes[id]?.r)
+  const hasNote = (id: string) => !!(notes[id]?.why || noteVal(notes[id], 'tr'))
   const ak = (area: string) => ({ k: `r:${a.id}:${q.id}:${area}`, fb: `t:${a.id}:${q.id}:${area}` })
 
   return (
     <div className="card sc-card rv-card pg-card">
       <button className="pg-arrow left" disabled={!hasBack} onClick={back} title="이전 문제 (←)" aria-label="이전 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="16,0 0,14 16,28" /></svg></button>
       <button className="pg-arrow right" disabled={!hasNext} onClick={next} title="다음 문제 (→)" aria-label="다음 문제"><svg viewBox="0 0 16 28" aria-hidden="true"><polygon points="0,0 16,14 0,28" /></svg></button>
+      {tabs && <div className="rv-tabs">{tabs}</div>}
       <div className="sc-head">
+        {onBack && <button className="btn sm rv-back" onClick={onBack} title="Analytics로 돌아가기">← Analytics</button>}
         <div className="sc-meta">{mod.marked.includes(q.id) && <span className="rv-mark" title="Mark for Review"><svg className="bm" viewBox="0 0 12 16" width="12" height="16" aria-hidden="true"><path d="M1.4 1.4h9.2v12.8L6 10.9l-4.6 3.3z" /></svg>Marked</span>}<b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
           {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
           {math && <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>}
           <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? 'Copied' : 'Copy'}</button>
           <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? 'Saving…' : 'Save'}</button>
+          <FsButton />
         </div>
       </div>
       <div className={`sc-body rv-body ${math ? 'math' : ''} ${calcOn ? 'with-calc' : ''}`}>
@@ -166,15 +171,15 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
           <div className="rv-pass-text"><div ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div><PassageKo key={q.id} q={q} /></div>
           {paperOn ? (
             <>
-              <div className="note-resize" onMouseDown={dragPaper} onDoubleClick={() => setPaperH(369)} title="위아래로 끌어서 그림칸 크기 조절 (더블클릭: 기본 크기)"><i /></div>
+              <div className="note-resize" onMouseDown={dragPaper} onDoubleClick={() => setPaperH(280)} title="위아래로 끌어서 그림칸 크기 조절 (더블클릭: 기본 크기)"><i /></div>
               <div className="paper-pane" style={{ height: paperH }}><DrawLayer qid={q.id} store={drawStore} /></div>
             </>
           ) : (
             <div className="note-boxes">
-              {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
+              {NOTE_FIELDS.map(([k, label]) => (
                 <div key={k} className={`note-box ${k}`}>
                   <span className="note-label">{label}</span>
-                  <NoteEditor key={`${q.id}:${k}:${loaded}`} value={note[k] ?? ''} html={!!note.h} placeholder="메모 (드래그해서 형광펜)" onChange={h => saveNote(q.id, { [k]: h, h: true })} />
+                  <NoteEditor key={`${q.id}:${k}:${loaded}`} value={noteVal(note, k)} html={!!note.h} placeholder="메모 (드래그해서 형광펜)" onChange={h => saveNote(q.id, notePatch(k, h))} />
                 </div>
               ))}
             </div>
@@ -234,12 +239,12 @@ export default function ReviewRunner({ a, initial, onMove }: { a: Attempt; initi
             <div className="cap-cols">
               <div className="cap-left">
                 <Passage parts={q.passage} native={math} annot={ak('p')} />
-                {(['why', 't', 'r'] as const).some(k => note[k]) && (
+                {NOTE_FIELDS.some(([k]) => noteVal(note, k)) && (
                   <div className="cap-notes">
-                    {(['why', 't', 'r'] as const).filter(k => note[k]).map(k => (
+                    {NOTE_FIELDS.filter(([k]) => noteVal(note, k)).map(([k, label]) => (
                       <div key={k} className={`note-box ${k}`}>
-                        <span className="note-label">{k === 'why' ? 'WHY' : k.toUpperCase()}</span>
-                        <div className="note-edit" dangerouslySetInnerHTML={{ __html: note.h ? note[k]! : esc(note[k]!) }} />
+                        <span className="note-label">{label}</span>
+                        <div className="note-edit" dangerouslySetInnerHTML={{ __html: note.h ? noteVal(note, k) : esc(noteVal(note, k)) }} />
                       </div>
                     ))}
                   </div>

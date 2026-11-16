@@ -113,7 +113,7 @@ export async function aiAnalysis(section: string, stats: SkillLine[], wrong: QPa
 }
 
 /** Plain-text summary of a reviewed question (for pasting into a chat): problem, my answer, time, explanation, my notes. */
-export function reviewText(q: Question, mine: string, secs: number, ok: boolean, answerLabel: string, note: { why?: string; t?: string; r?: string; ai?: string; h?: boolean } = {}, title = ''): string {
+export function reviewText(q: Question, mine: string, secs: number, ok: boolean, answerLabel: string, note: { why?: string; t?: string; r?: string; tr?: string; ai?: string; h?: boolean } = {}, title = ''): string {
   const P = qPayload(q, mine, secs)
   const math = q.section === 'MATH'
   const mm = Math.floor(secs / 60), ss = secs % 60
@@ -128,7 +128,7 @@ export function reviewText(q: Question, mine: string, secs: number, ok: boolean,
     P.choices.length && !math ? `■ 선택지\n${P.choices.map((c, i) => `${'ABCD'[i]}. ${c}`).join('\n')}` : '',
     hasImg && math ? '(수학 문제의 식·그림은 텍스트로 못 담아서 "이미지 저장"으로 따로 저장해줘)' : '',
     P.rationale && `■ 해설\n${P.rationale}`,
-    (n(note.why) || n(note.t) || n(note.r)) && `■ 내 메모\n${[['WHY', note.why], ['T', note.t], ['R', note.r]].filter(([, v]) => n(v)).map(([k, v]) => `${k}: ${n(v)}`).join('\n')}`,
+    (n(note.why) || n(note.t) || n(note.r) || n(note.tr)) && `■ 내 메모\n${[['Why & Solution', note.why], ['T & R', note.tr ?? [note.t, note.r].filter(Boolean).join('\n')]].filter(([, v]) => n(v)).map(([k, v]) => `${k}: ${n(v)}`).join('\n')}`,
     cachedKo(q.id) && `■ 해설 (한글 번역)\n${cachedKo(q.id)}`,
     note.ai && `■ AI 피드백\n${note.ai}`,
   ]

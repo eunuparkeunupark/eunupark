@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../lib/app'
 import type { Notes, QNote } from '../lib/types'
 import NoteEditor from './NoteEditor'
+import { NOTE_FIELDS, noteVal, notePatch } from '../lib/noteFields'
 
 /** WHY / T / R boxes (same notes as in 오답노트) for use while solving. */
 export default function NotesBoxes({ qid }: { qid: string }) {
@@ -23,10 +24,10 @@ export default function NotesBoxes({ qid }: { qid: string }) {
   return (
     <>
       <div className="note-boxes">
-        {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).map(([k, label]) => (
+        {NOTE_FIELDS.map(([k, label]) => (
           <div key={k} className={`note-box ${k}`}>
             <span className="note-label">{label}</span>
-            <NoteEditor key={`${qid}:${k}:${loaded}`} value={note[k] ?? ''} html={!!note.h} placeholder="메모 (오답노트에도 저장돼)" onChange={v => save({ [k]: v, h: true })} />
+            <NoteEditor key={`${qid}:${k}:${loaded}`} value={noteVal(note, k)} html={!!note.h} placeholder="메모 (오답노트에도 저장돼)" onChange={v => save(notePatch(k, v))} />
           </div>
         ))}
       </div>

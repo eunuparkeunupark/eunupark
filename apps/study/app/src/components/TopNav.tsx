@@ -10,7 +10,7 @@ const TABS: Record<'test' | 'words', [Tab, string][]> = {
 }
 
 /** Top bar: logo (→ home) + TEST/WORDS switch on the left, page tabs in the middle, upload + account on the right. */
-export default function TopNav({ section, active }: { section: 'test' | 'words'; active?: Tab }) {
+export default function TopNav({ section, active, noFs }: { section: 'test' | 'words'; active?: Tab; noFs?: boolean }) {
   const nav = useNavigate()
   return (
     <header className="topnav">
@@ -28,7 +28,7 @@ export default function TopNav({ section, active }: { section: 'test' | 'words';
       </nav>
       <div className="topnav-right">
         {section === 'test' && <button className="btn ghost sm" onClick={() => nav('/import')}>Upload</button>}
-        <FsButton />
+        {!noFs && <FsButton />}
         <Account inline />
       </div>
     </header>

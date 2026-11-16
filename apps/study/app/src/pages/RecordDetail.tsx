@@ -107,17 +107,20 @@ export default function RecordDetail() {
       </div>
     )
   }
+  const tabSeg = (
+    <div className="seg">
+        <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>Questions</button>
+        <button className={tab === 'a' ? 'on' : ''} onClick={() => setTab('a')}>Analytics</button>
+      </div>
+  )
   const byDomain = [...RW_STRUCTURE, ...MATH_STRUCTURE].map(d => ({ d, skills: d.skills.filter(sk => bySkill.has(sk)) })).filter(x => x.skills.length)
   return (
     <div className="detail rd-page">
-      <TopNav section="test" active="records" />
-      <div className="rd-tabs"><div className="seg">
-        <button className={tab === 'q' ? 'on' : ''} onClick={() => setTab('q')}>Questions</button>
-        <button className={tab === 'a' ? 'on' : ''} onClick={() => setTab('a')}>Analytics</button>
-      </div></div>
+      <TopNav section="test" active="records" noFs={tab === 'q'} />
+      {tab === 'a' && <div className="rd-tabs">{tabSeg}</div>}
       <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
         {tab === 'q' ? (
-          <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} /></div>
+          <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} onBack={() => setTab('a')} tabs={tabSeg} /></div>
         ) : (
           <RecordTable a={a} rows={rows} onOpen={(mi, idx) => { setPos({ mi, idx }); setTab('q') }} />
         )}

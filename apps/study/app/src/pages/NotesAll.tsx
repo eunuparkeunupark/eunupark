@@ -4,6 +4,7 @@ import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import { useApp } from '../lib/app'
 import type { Attempt, Notes } from '../lib/types'
+import { NOTE_FIELDS, noteVal } from '../lib/noteFields'
 
 const PER = 10
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -21,7 +22,7 @@ export default function NotesAll() {
   const items = useMemo(() => {
     if (!notes) return []
     return Object.entries(notes)
-      .filter(([, n]) => [n.why, n.t, n.r].some(v => v && plain(v)))
+      .filter(([, n]) => NOTE_FIELDS.some(([k]) => plain(noteVal(n, k))))
       .map(([qid, n]) => ({ qid, n, q: bankById.get(qid), at: attempts.find(a => a.status === 'done' && !a.ended && a.modules.some(m => m.qids.includes(qid))) ?? attempts.find(a => a.modules.some(m => m.qids.includes(qid))) }))
       .sort((x, y) => (y.n.at || 0) - (x.n.at || 0))
   }, [notes, bankById, attempts])
@@ -44,8 +45,8 @@ export default function NotesAll() {
             </div>
             {q && <div className="na-q">{(q.prompt && q.passage.every(p => p.type !== 'p') ? q.prompt : q.passage.filter(p => p.type === 'p').map(p => plain((p as { html: string }).html)).join(' ')).slice(0, 220)}…</div>}
             <div className="na-notes">
-              {([['why', 'WHY'], ['t', 'T'], ['r', 'R']] as const).filter(([k]) => n[k] && plain(n[k]!)).map(([k, label]) => (
-                <div key={k} className="na-note"><span className="note-label">{label}</span><div dangerouslySetInnerHTML={{ __html: n.h ? n[k]! : esc(n[k]!) }} /></div>
+              {NOTE_FIELDS.filter(([k]) => plain(noteVal(n, k))).map(([k, label]) => (
+                <div key={k} className="na-note"><span className="note-label">{label}</span><div dangerouslySetInnerHTML={{ __html: n.h ? noteVal(n, k) : esc(noteVal(n, k)) }} /></div>
               ))}
             </div>
           </div>
