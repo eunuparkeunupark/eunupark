@@ -1008,3 +1008,9 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rv-tabs .seg { background: #fff; border: 1px solid var(--text); padding: 3px; }
 .rv-tabs .seg button { color: var(--text); font-weight: 600; }
 .rv-tabs .seg button.on { background: var(--text); color: #fff; box-shadow: none; }
+
+/* 오답노트 (Questions tab): the card fills the whole window — no outer margin, border or shadow */
+.rd-bare { background: #fff; height: 100vh; overflow: hidden; }
+.rd-bare .rd-grid.with-tabs { height: 100vh; padding: 0; gap: 0; max-width: none; margin: 0; }
+.rd-bare .rd-left { height: 100%; }
+.rd-bare .sc-card, .rd-bare .rv-card.pg-card { border: 0; border-radius: 0; box-shadow: none; background: #fff; height: 100%; padding: 12px 56px 8px; }

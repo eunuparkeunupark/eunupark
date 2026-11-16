@@ -115,7 +115,7 @@ export default function RecordDetail() {
   )
   const byDomain = [...RW_STRUCTURE, ...MATH_STRUCTURE].map(d => ({ d, skills: d.skills.filter(sk => bySkill.has(sk)) })).filter(x => x.skills.length)
   return (
-    <div className="detail rd-page">
+    <div className={`detail rd-page ${tab === 'q' ? 'rd-bare' : ''}`}>
       {tab === 'a' && <TopNav section="test" active="records" />}
       {tab === 'a' && <div className="rd-tabs">{tabSeg}</div>}
       <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
