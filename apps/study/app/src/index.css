@@ -1006,8 +1006,8 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rv-back { width: 32px; height: 32px; padding: 0; margin-right: 0; display: inline-grid; place-items: center; }
 .rv-tabs { display: flex; justify-content: center; padding: 0 0 10px; }
 
-/* 오답노트 (Questions tab): the card fills the whole window — no outer margin, border or shadow */
-.rd-bare { background: #fff; height: 100vh; overflow: hidden; }
-.rd-bare .rd-grid.with-tabs { height: 100vh; padding: 0; gap: 0; max-width: none; margin: 0; }
+/* 오답노트 (Questions tab): no top nav; the gray-framed card fills the window height */
+.rd-bare { height: 100vh; overflow: hidden; }
+.rd-bare .rd-grid.with-tabs { height: 100vh; padding: 16px 24px; }
 .rd-bare .rd-left { height: 100%; }
-.rd-bare .sc-card, .rd-bare .rv-card.pg-card { border: 0; border-radius: 0; box-shadow: none; background: #fff; height: 100%; padding: 12px 56px 8px; }
+.rd-bare .sc-card { height: 100%; }
