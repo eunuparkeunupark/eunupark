@@ -7,7 +7,7 @@ import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
 import {
-  buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
+  buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, MIX_M2_HARD, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
   type CustomRow,
 } from '../lib/blueprint'
 import { makeAttempt, newModule, nextNo } from '../lib/attempts'
@@ -59,6 +59,7 @@ export default function NewTest() {
 
   // ----- right: test config -----
   const [kind, setKind] = useState<TestKind>('rw')
+  const [halfMod, setHalfMod] = useState<1 | 2>(1)
   const [bpSec, setBpSec] = useState<Section>('RW')   // which section's table to show for Full TEST
   const [rows, setRows] = useState<CustomRow[]>([])
   const [timeOpt, setTimeOpt] = useState<TimeOpt>('std')
@@ -130,6 +131,8 @@ export default function NewTest() {
   }
   const minutesText = secsForTime.map(x => minFor(x)).join('/')
 
+  const isHalf = kind === 'rwhalf' || kind === 'mathhalf'
+
   async function start() {
     if (!store) return
     setMsg('')
@@ -150,10 +153,10 @@ export default function NewTest() {
       mods = [{ ...newModule('Custom', qs.map(q => q.id), limit), section }]
     } else {
       for (const x of planSecs) if (!bank.some(q => q.section === x)) { setMsg(`${SEC_NAME[x]} 문제가 문제은행에 없어. 먼저 가져와줘.`); return }
-      const r = buildModule(bank.filter(q => q.section === sec0), MODULE_BP[sec0], MIX_M1, progress, new Set())
+      const r = buildModule(bank.filter(q => q.section === sec0), MODULE_BP[sec0], isHalf && halfMod === 2 ? MIX_M2_HARD : MIX_M1, progress, new Set())
       shortfall = r.shortfall
       if (r.questions.length === 0) { setMsg('문제은행이 비어 있어. 먼저 문제를 가져와줘.'); return }
-      mods = [{ ...newModule('Module 1', r.questions.map(q => q.id), limit), section: sec0 }]
+      mods = [{ ...newModule(isHalf && halfMod === 2 ? 'Module 2' : 'Module 1', r.questions.map(q => q.id), limit, isHalf && halfMod === 2 ? 'hard' : undefined), section: sec0 }]
     }
     if (shortfall > 0 && !confirm(`문제은행에 해당 유형이 부족해서 ${shortfall}문제가 빠지거나 같은 도메인 문제로 대체됐어. 그래도 시작할까?`)) return
     setBusy(true)
@@ -305,6 +308,12 @@ export default function NewTest() {
               <button className={`pill ${kind === 'math' ? 'on' : ''}`} onClick={() => setKind('math')}>Math Full</button>
               <button className={`pill ${kind === 'mathhalf' ? 'on' : ''}`} onClick={() => setKind('mathhalf')}>Math Half</button>
             </div>
+            {isHalf && (
+              <div className="pillgroup">
+                <button className={`pill ${halfMod === 1 ? 'on' : ''}`} onClick={() => setHalfMod(1)}>Module 1 · 쉬움</button>
+                <button className={`pill ${halfMod === 2 ? 'on' : ''}`} onClick={() => setHalfMod(2)}>Module 2 · 어려움</button>
+              </div>
+            )}
             <button className={`pill wide ${kind === 'custom' ? 'on' : ''}`} onClick={() => { setKind('custom'); if (rows.length === 0 && selected.size === 0) addRow() }}>CUSTOM</button>
 
             {kind !== 'custom' ? (
