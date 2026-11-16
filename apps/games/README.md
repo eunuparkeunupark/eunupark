@@ -65,6 +65,8 @@ Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four op
 | C | Clinch (stamina 50% or less) |
 | Ctrl, wheel | Switch first/third person, zoom |
 
+**1v1 Local** (menu): split screen on one device, player 2's half is rotated 180°, each half has its own pad and buttons.
+
 Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
 When the special gauge is full, your next hook becomes the special.
 
