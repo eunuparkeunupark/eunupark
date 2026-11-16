@@ -23,14 +23,14 @@
     var n = val(k, 'n', it.n), live = LIVE[n];
     if (edit) {
       var name = live
-        ? '<a href="' + live.url + '" target="_blank" rel="noopener"><img src="' + live.logo + '" alt="' + esc(n) + '" /></a>'
+        ? logoHTML(n)
         : '<span class="ed" data-k="' + k + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
       return '<div class="col"><div class="r1">' + name + '</div>' +
         '<div class="r2"><span class="ed" data-k="' + k + '" data-f="s" contenteditable="true">' + esc(val(k, 's', it.s)) + '</span></div>' +
         '<div class="r3"><span class="ed" data-k="' + k + '" data-f="m" contenteditable="true">' + esc(val(k, 'm', it.m)) + '</span></div></div>';
     }
     if (!n) return '<div class="col empty"><div class="r1"></div><div class="r2"></div><div class="r3"></div></div>';
-    if (live) return '<div class="col live"><div class="r1"><a href="' + live.url + '" target="_blank" rel="noopener"><img src="' + live.logo + '" alt="' + esc(n) + '" /></a></div><div class="r2 grey"></div><div class="r3 grey"></div></div>';
+    if (live) return '<div class="col live"><div class="r1">' + logoHTML(n) + '</div><div class="r2 grey"></div><div class="r3 grey"></div></div>';
     return '<div class="col"><div class="r1">' + esc(n) + '</div><div class="r2 grey"></div><div class="r3 grey"><span>Coming Soon !</span></div></div>';
   }
 
@@ -99,6 +99,9 @@
     if (!p) return;
     if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }
   });
+
+  var order = ['WaeMemo', 'WaeInvest', 'WaeHot', 'WaeStudy', 'WaeGames', 'WaeConnect'];
+  document.getElementById('links').innerHTML = order.map(logoHTML).join('');
 
   render();
 })();

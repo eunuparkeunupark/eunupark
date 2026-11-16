@@ -1,4 +1,11 @@
 @font-face {
+  font-family: 'Outfit';
+  src: url('fonts/Outfit-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
   font-family: 'Hedvig Letters Serif';
   src: url('Hedvig_Letters_Serif/HedvigLettersSerif-Regular-VariableFont_opsz.ttf') format('truetype');
   font-weight: 400;
@@ -34,7 +41,7 @@ main {
 }
 
 .logo { margin: 0; line-height: 0; flex: none; }
-.logo img { display: block; width: min(300px, 55vw); height: auto; }
+.logo img { display: block; width: min(260px, 55vw); height: auto; }
 .tableview .logo img { width: min(120px, 25vw); }
 .tableview main { padding-top: 10px; }
 
@@ -42,7 +49,12 @@ main {
 .links[hidden], .stage[hidden] { display: none; }
 .links a { display: block; line-height: 0; transition: transform .25s ease; }
 .links a:hover { transform: translateY(-4px) scale(1.03); }
-.links img { display: block; width: clamp(240px, 30vw, 420px); height: auto; filter: drop-shadow(0 10px 22px rgba(20,17,14,.22)); }
+.wl { font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: clamp(40px, 5.4vw, 72px); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; display: inline-block; }
+.wl b, .wl i { font-weight: 700; font-style: normal; }
+.wl b { color: #000; }
+.links a { filter: drop-shadow(0 8px 16px rgba(20,17,14,.16)); }
+.r1 .wl { font-size: 17px; }
+.links img { display: block; width: clamp(260px, 31vw, 450px); height: auto; filter: drop-shadow(0 10px 22px rgba(20,17,14,.22)); }
 @media (max-width: 700px) { .links { grid-template-columns: 1fr; } }
 
 .stage { flex: 1; min-height: 0; width: min(1560px, 100%); display: flex; align-items: stretch; gap: 8px; }
@@ -97,3 +109,6 @@ main {
   .side + .side { border-left: 0; border-top: 2px solid var(--line); }
   .side { min-width: 760px; min-height: 420px; }
 }
+
+.foot { flex: none; line-height: 0; }
+.foot img { display: block; height: 11px; width: auto; opacity: .85; }
