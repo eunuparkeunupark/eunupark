@@ -995,7 +995,8 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .na-note { position: relative; border: 1px solid var(--border-strong); border-radius: var(--r-md); padding: 14px 14px 10px; white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 1.6; }
 .na-note .note-label { position: absolute; top: -11px; left: 12px; background: var(--accent); font-weight: 800; font-size: var(--fs-sm); padding: 0 6px; border-radius: 4px; line-height: 1.5; font-family: Inter, sans-serif; }
 
-.rv-tabs { display: flex; justify-content: center; padding: 0 0 10px; }
+.sc-head { position: relative; }
+.rv-tabs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); display: flex; justify-content: center; z-index: 2; }
 .rv-back { margin-right: 12px; flex: none; }
 .rv-tools .fs-btn { width: 32px; height: 32px; }
 /* notes: Why & Solution and T & R, 4 lines each */
@@ -1004,7 +1005,8 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 
 .sc-head .sc-meta { flex: 1; text-align: left; min-width: 0; }
 .rv-back { width: 32px; height: 32px; padding: 0; margin-right: 0; display: inline-grid; place-items: center; }
-.rv-tabs { display: flex; justify-content: center; padding: 0 0 10px; }
+.sc-head { position: relative; }
+.rv-tabs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); display: flex; justify-content: center; z-index: 2; }
 
 /* 오답노트 (Questions tab): no top nav; the gray-framed card fills the window height */
 .rd-bare { height: 100vh; overflow: hidden; }
