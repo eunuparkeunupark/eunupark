@@ -46,7 +46,14 @@
     return h + '</div></div>';
   }
 
+  function setMode() {
+    document.body.classList.toggle('tableview', edit);
+    document.getElementById('stage').hidden = !edit;
+    document.getElementById('links').hidden = edit;
+  }
+
   function render() {
+    setMode();
     var rows = st.cfg.rows;
     var h = '';
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {

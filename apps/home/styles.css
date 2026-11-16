@@ -29,12 +29,21 @@ html, body { height: 100%; }
 
 main {
   height: 100vh; min-height: 560px;
-  padding: 10px 20px 12px;
+  padding: 28px 20px 12px;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 
 .logo { margin: 0; line-height: 0; flex: none; }
-.logo img { display: block; width: min(210px, 40vw); height: auto; filter: drop-shadow(0 5px 13px rgba(20,17,14,.3)); }
+.logo img { display: block; width: min(300px, 55vw); height: auto; }
+.tableview .logo img { width: min(120px, 25vw); }
+.tableview main { padding-top: 10px; }
+
+.links { flex: 1; display: grid; grid-template-columns: repeat(2, auto); gap: 4px 56px; justify-content: center; align-content: center; justify-items: center; }
+.links[hidden], .stage[hidden] { display: none; }
+.links a { display: block; line-height: 0; transition: transform .25s ease; }
+.links a:hover { transform: translateY(-4px) scale(1.03); }
+.links img { display: block; width: clamp(240px, 30vw, 420px); height: auto; filter: drop-shadow(0 10px 22px rgba(20,17,14,.22)); }
+@media (max-width: 700px) { .links { grid-template-columns: 1fr; } }
 
 .stage { flex: 1; min-height: 0; width: min(1560px, 100%); display: flex; align-items: stretch; gap: 8px; }
 .side-ctl { flex: 0 0 34px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; }
