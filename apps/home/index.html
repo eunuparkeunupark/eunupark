@@ -32,6 +32,32 @@
     <footer class="foot"><img src="eunupark.png" alt="Eunu Park" /></footer>
   </main>
 
+  <dialog id="linkDlg" class="dlg">
+    <form method="dialog" onsubmit="return false">
+      <label>Link<input id="dUrl" type="text" placeholder="https://..." /></label>
+      <div class="crow">
+        <label>Color<input id="dColor" type="color" value="#6699cc" /></label>
+        <div id="swatches" class="swatches">
+          <button type="button" data-c="#d9523b" style="background:#d9523b"></button>
+          <button type="button" data-c="#ff8a2a" style="background:#ff8a2a"></button>
+          <button type="button" data-c="#ffca18" style="background:#ffca18"></button>
+          <button type="button" data-c="#6cc373" style="background:#6cc373"></button>
+          <button type="button" data-c="#79a6b0" style="background:#79a6b0"></button>
+          <button type="button" data-c="#679acc" style="background:#679acc"></button>
+          <button type="button" data-c="#b451de" style="background:#b451de"></button>
+          <button type="button" data-c="#e05a9c" style="background:#e05a9c"></button>
+        </div>
+      </div>
+      <div id="dPrev" class="dprev"></div>
+      <div class="dbtns">
+        <button id="dRemove" type="button">Remove</button>
+        <span></span>
+        <button id="dCancel" type="button">Cancel</button>
+        <button id="dSave" type="button" class="pri">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="data.js"></script>
   <script src="app.js"></script>
 </body>

@@ -1,73 +1,97 @@
 (function () {
   // SHA-256 of the edit password.
   var PASS_HASH = '8cb76c930bef4ff5f08c2690f145635f2d62c59960c5f63d8ba229845f824699';
-  var KEY = 'eunupark.board.v2';
+  var KEY = 'eunupark.board.v3';
+  var FIELDS = ['n', 's', 'm', 'u', 'c'];
   var edit = false;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = s; } catch (e) {}
+  var gmap = {};
 
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function val(k, f, d) { var x = st.v[k + '|' + f]; return x !== undefined ? x : (d || ''); }
+
+  function base(gid, i, f) { var g = gmap[gid]; var it = g && g.items[i]; return (it && it[f]) || ''; }
+  function get(gid, i, f) {
+    var x = st.v[gid + ':' + i + '|' + f];
+    return x !== undefined ? x : base(gid, i, f);
+  }
+  function set(gid, i, f, v) { st.v[gid + ':' + i + '|' + f] = v; }
 
   function groupsFor(side) {
-    var base = BOARD[side].slice();
-    for (var i = base.length; i < st.cfg.rows; i++) {
-      base.push({ id: side[0] + (i + 1), name: '', color: '#e9e9e9', items: [] });
-    }
-    return base.slice(0, st.cfg.rows);
+    var arr = BOARD[side].slice();
+    for (var i = arr.length; i < st.cfg.rows; i++) arr.push({ id: side[0] + (i + 1), name: '', color: '#e9e9e9', items: [] });
+    arr = arr.slice(0, st.cfg.rows);
+    arr.forEach(function (g) { gmap[g.id] = g; });
+    return arr;
   }
 
-  function cell(g, i, side) {
-    var k = g.id + ':' + i, it = g.items[i] || {};
-    var n = val(k, 'n', it.n), live = LIVE[n];
+  // Colored logo: leading "Why"/"Wae" in black, the rest in the service color.
+  function logoHTML(n, u, c) {
+    var m = /^(Why|Wae)(.*)$/i.exec(n);
+    var inner = m
+      ? '<b>' + esc(m[1]) + '</b><i style="color:' + esc(c) + '">' + esc(m[2]) + '</i>'
+      : '<i style="color:' + esc(c) + '">' + esc(n) + '</i>';
+    return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><span class="wl" aria-label="' + esc(n) + '">' + inner + '</span></a>';
+  }
+
+  var LINK_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>';
+
+  function cell(g, i) {
+    var gid = g.id;
+    var n = get(gid, i, 'n'), u = get(gid, i, 'u'), c = get(gid, i, 'c');
+    var linked = !!(u && c);
     if (edit) {
-      var name = live
-        ? logoHTML(n)
-        : '<span class="ed" data-k="' + k + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
-      return '<div class="col"><div class="r1">' + name + '</div>' +
-        '<div class="r2"><span class="ed" data-k="' + k + '" data-f="s" contenteditable="true">' + esc(val(k, 's', it.s)) + '</span></div>' +
-        '<div class="r3"><span class="ed" data-k="' + k + '" data-f="m" contenteditable="true">' + esc(val(k, 'm', it.m)) + '</span></div></div>';
+      var key = gid + ':' + i;
+      return '<div class="col" data-g="' + gid + '" data-i="' + i + '">' +
+        '<div class="r1"><span class="ed nm" style="' + (linked ? 'color:' + esc(c) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>' +
+        '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" aria-label="Link and color">' + LINK_SVG + '</button></div>' +
+        '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
+        '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
     }
-    if (!n) return '<div class="col empty"><div class="r1"></div><div class="r2"></div><div class="r3"></div></div>';
-    if (live) return '<div class="col live"><div class="r1">' + logoHTML(n) + '</div><div class="r2 grey"></div><div class="r3 grey"></div></div>';
-    return '<div class="col"><div class="r1">' + esc(n) + '</div><div class="r2 grey"></div><div class="r3 grey"><span>Coming Soon !</span></div></div>';
+    return '';
   }
 
-  function group(g, side, n) {
+  function group(g, n) {
     var lk = g.id + ':label';
-    var label = val(lk, 'n', g.name);
-    var lab = edit
-      ? '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>'
-      : esc(label);
-    var blank = !label && !edit;
-    var h = '<div class="grp" style="--c:' + (blank ? '#e6e6e6' : g.color) + ';--n:' + n + '"><div class="label">' + lab + '</div><div class="cols">';
-    for (var i = 0; i < n; i++) h += cell(g, i, side);
+    var label = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name;
+    var lab = '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>';
+    var h = '<div class="grp" style="--c:' + g.color + ';--n:' + n + '"><div class="label">' + lab + '</div><div class="cols">';
+    for (var i = 0; i < n; i++) h += cell(g, i);
     return h + '</div></div>';
   }
 
-  function setMode() {
-    document.body.classList.toggle('tableview', edit);
-    document.getElementById('stage').hidden = !edit;
-    document.getElementById('links').hidden = edit;
+  function renderLinks() {
+    var out = [];
+    [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {
+      groupsFor(s[0]).forEach(function (g) {
+        for (var i = 0; i < s[1]; i++) {
+          var n = get(g.id, i, 'n'), u = get(g.id, i, 'u'), c = get(g.id, i, 'c');
+          if (n && u && c) out.push(logoHTML(n, u, c));
+        }
+      });
+    });
+    document.getElementById('links').innerHTML = out.join('');
   }
 
   function render() {
-    setMode();
-    var rows = st.cfg.rows;
-    var h = '';
+    var rows = st.cfg.rows, h = '';
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {
       h += '<div class="side" style="grid-template-rows:repeat(' + rows + ',minmax(0,1fr))">';
-      groupsFor(s[0]).forEach(function (g) { h += group(g, s[0], s[1]); });
+      groupsFor(s[0]).forEach(function (g) { h += group(g, s[1]); });
       h += '</div>';
     });
     var b = document.getElementById('board');
-    b.className = 'board' + (edit ? ' editing' : '');
+    b.className = 'board editing';
     b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
-    b.innerHTML = h;
-    ['adders','ctlL','ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
+    document.body.classList.toggle('tableview', edit);
+    document.getElementById('stage').hidden = !edit;
+    document.getElementById('links').hidden = edit;
+    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
+    if (edit) b.innerHTML = h; else { b.innerHTML = ''; renderLinks(); }
   }
 
+  // ---- text edits
   document.getElementById('board').addEventListener('input', function (e) {
     var t = e.target;
     if (!t.dataset || !t.dataset.f) return;
@@ -75,33 +99,128 @@
     persist();
   });
 
-  document.getElementById('addL').addEventListener('click', function () { if (st.cfg.lc < 8) { st.cfg.lc++; persist(); render(); } });
-  document.getElementById('addR').addEventListener('click', function () { if (st.cfg.rc < 8) { st.cfg.rc++; persist(); render(); } });
-  document.getElementById('addB').addEventListener('click', function () { if (st.cfg.rows < 10) { st.cfg.rows++; persist(); render(); } });
-
+  // ---- add / remove rows and columns
   function bump(key, d, min, max) {
     var v = st.cfg[key] + d;
     if (v < min || v > max) return;
     st.cfg[key] = v; persist(); render();
   }
+  document.getElementById('addL').addEventListener('click', function () { bump('lc', 1, 1, 8); });
   document.getElementById('subL').addEventListener('click', function () { bump('lc', -1, 1, 8); });
+  document.getElementById('addR').addEventListener('click', function () { bump('rc', 1, 1, 8); });
   document.getElementById('subR').addEventListener('click', function () { bump('rc', -1, 1, 8); });
+  document.getElementById('addB').addEventListener('click', function () { bump('rows', 1, 1, 10); });
   document.getElementById('subB').addEventListener('click', function () { bump('rows', -1, 1, 10); });
 
+  // ---- link + color dialog
+  var dlg = document.getElementById('linkDlg'), dUrl = document.getElementById('dUrl'), dColor = document.getElementById('dColor'), dPrev = document.getElementById('dPrev');
+  var dKey = null;
+  function parseKey(k) { var p = k.split(':'); return [p[0], parseInt(p[1], 10)]; }
+  function preview() {
+    var k = parseKey(dKey), n = get(k[0], k[1], 'n') || 'Name';
+    dPrev.innerHTML = logoHTML(n, '#', dColor.value).replace('<a ', '<a onclick="return false" ');
+  }
+  document.getElementById('board').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-link]');
+    if (!b) return;
+    dKey = b.dataset.link;
+    var k = parseKey(dKey);
+    dUrl.value = get(k[0], k[1], 'u');
+    dColor.value = get(k[0], k[1], 'c') || '#6699cc';
+    preview();
+    dlg.showModal();
+  });
+  dColor.addEventListener('input', preview);
+  document.getElementById('swatches').addEventListener('click', function (e) {
+    var s = e.target.closest('[data-c]'); if (!s) return;
+    dColor.value = s.dataset.c; preview();
+  });
+  document.getElementById('dSave').addEventListener('click', function () {
+    var k = parseKey(dKey), u = dUrl.value.trim();
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    set(k[0], k[1], 'u', u); set(k[0], k[1], 'c', u ? dColor.value : '');
+    persist(); dlg.close(); render();
+  });
+  document.getElementById('dRemove').addEventListener('click', function () {
+    var k = parseKey(dKey); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', '');
+    persist(); dlg.close(); render();
+  });
+  document.getElementById('dCancel').addEventListener('click', function () { dlg.close(); });
+
+  // ---- long-press to move (swap) a service block
+  var LP_MS = 450, press = null, drag = null;
+
+  function swap(a, b) {
+    FIELDS.forEach(function (f) {
+      var va = get(a[0], a[1], f), vb = get(b[0], b[1], f);
+      set(a[0], a[1], f, vb); set(b[0], b[1], f, va);
+    });
+    persist(); render();
+  }
+
+  function startDrag(col, x, y) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    var r = col.getBoundingClientRect();
+    var ghost = col.cloneNode(true);
+    ghost.classList.add('ghost');
+    ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
+    ghost.style.setProperty('--c', getComputedStyle(col.closest('.grp')).getPropertyValue('--c'));
+    document.body.appendChild(ghost);
+    col.classList.add('lifted');
+    document.body.classList.add('dragging');
+    drag = { col: col, ghost: ghost, dx: x - r.left, dy: y - r.top, over: null, from: [col.dataset.g, +col.dataset.i] };
+    moveGhost(x, y);
+  }
+  function moveGhost(x, y) {
+    drag.ghost.style.left = (x - drag.dx) + 'px';
+    drag.ghost.style.top = (y - drag.dy) + 'px';
+    var el = document.elementFromPoint(x, y);
+    var over = el && el.closest ? el.closest('.col[data-g]') : null;
+    if (over === drag.col) over = null;
+    if (drag.over !== over) {
+      if (drag.over) drag.over.classList.remove('drop');
+      if (over) over.classList.add('drop');
+      drag.over = over;
+    }
+  }
+  function endDrag(commit) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.ghost.remove();
+    d.col.classList.remove('lifted');
+    if (d.over) d.over.classList.remove('drop');
+    document.body.classList.remove('dragging');
+    if (commit && d.over) swap(d.from, [d.over.dataset.g, +d.over.dataset.i]);
+  }
+
+  document.getElementById('board').addEventListener('pointerdown', function (e) {
+    if (!edit || e.button > 0 || e.target.closest('[data-link]')) return;
+    var col = e.target.closest('.col[data-g]');
+    if (!col) return;
+    press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, col: col };
+    press.t = setTimeout(function () { if (press) { startDrag(col, press.x, press.y); press = null; } }, LP_MS);
+  });
+  window.addEventListener('pointermove', function (e) {
+    if (drag) { e.preventDefault(); moveGhost(e.clientX, e.clientY); return; }
+    if (!press) return;
+    if (Math.hypot(e.clientX - press.sx, e.clientY - press.sy) > 8) { clearTimeout(press.t); press = null; }
+    else { press.x = e.clientX; press.y = e.clientY; }
+  });
+  window.addEventListener('pointerup', function () { if (press) { clearTimeout(press.t); press = null; } endDrag(true); });
+  window.addEventListener('pointercancel', function () { if (press) { clearTimeout(press.t); press = null; } endDrag(false); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') endDrag(false); });
+
+  // ---- unlock
   async function sha(s) {
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
     return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
-
   document.getElementById('unlock').addEventListener('click', async function () {
     if (edit) { edit = false; render(); return; }
     var p = prompt('Password');
     if (!p) return;
     if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }
   });
-
-  var order = ['WaeMemo', 'WaeInvest', 'WaeHot', 'WaeStudy', 'WaeGames', 'WaeConnect'];
-  document.getElementById('links').innerHTML = order.map(logoHTML).join('');
 
   render();
 })();
