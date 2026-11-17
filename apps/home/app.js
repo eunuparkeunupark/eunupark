@@ -2,7 +2,7 @@
   // SHA-256 of the edit password.
   var PASS_HASH = '8cb76c930bef4ff5f08c2690f145635f2d62c59960c5f63d8ba229845f824699';
   var KEY = 'eunupark.board.v3';
-  var FIELDS = ['n', 's', 'm', 'u', 'c'];
+  var FIELDS = ['n', 's', 'm', 'u', 'c', 'p'];
   var edit = false;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = s; } catch (e) {}
@@ -27,29 +27,33 @@
   }
 
   // Colored logo: leading "Why"/"Wae" in black, the rest in the service color.
-  function logoHTML(n, u, c) {
+  function logoHTML(n, u, c, plain) {
     var m = /^(Why|Wae)(.*)$/i.exec(n);
     var inner = m
       ? '<b>' + esc(m[1]) + '</b><i style="color:' + esc(c) + '">' + esc(m[2]) + '</i>'
       : '<i style="color:' + esc(c) + '">' + esc(n) + '</i>';
-    return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><span class="wl" aria-label="' + esc(n) + '">' + inner + '</span></a>';
+    var span = '<span class="wl" aria-label="' + esc(n) + '">' + inner + '</span>';
+    return plain ? span : '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + span + '</a>';
   }
 
+  var TRI_SVG = '<svg viewBox="0 0 24 24" width="9" height="9" fill="currentColor"><path d="M6 3.500v17l14-8.500z"/></svg>';
   var LINK_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>';
 
   function cell(g, i) {
-    var gid = g.id;
-    var n = get(gid, i, 'n'), u = get(gid, i, 'u'), c = get(gid, i, 'c');
-    var linked = !!(u && c);
-    if (edit) {
-      var key = gid + ':' + i;
-      return '<div class="col" data-g="' + gid + '" data-i="' + i + '">' +
-        '<div class="r1"><span class="ed nm" style="' + (linked ? 'color:' + esc(c) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>' +
-        '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" aria-label="Link and color">' + LINK_SVG + '</button></div>' +
-        '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
-        '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
-    }
-    return '';
+    var gid = g.id, key = gid + ':' + i;
+    var n = get(gid, i, 'n'), u = get(gid, i, 'u'), c = get(gid, i, 'c'), p = get(gid, i, 'p');
+    var linked = !!(u && c), wip = !linked && !!p;
+    var name = linked
+      ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
+      : '<span class="ed nm" style="' + (wip ? 'color:' + esc(p) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
+    return '<div class="col" data-g="' + gid + '" data-i="' + i + '">' +
+      '<div class="r1">' + name +
+      '<div class="btns">' +
+      '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Link (launched)">' + LINK_SVG + '</button>' +
+      '<button type="button" class="lk tri' + (wip ? ' on' : '') + '" style="' + (wip ? 'background:' + esc(p) : '') + '" data-link="' + key + '" data-mode="wip" aria-label="In progress">' + TRI_SVG + '</button>' +
+      '</div></div>' +
+      '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
+      '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
   }
 
   function group(g, n) {
@@ -114,19 +118,23 @@
 
   // ---- link + color dialog
   var dlg = document.getElementById('linkDlg'), dUrl = document.getElementById('dUrl'), dColor = document.getElementById('dColor'), dPrev = document.getElementById('dPrev');
-  var dKey = null;
+  var dKey = null, dMode = 'link';
   function parseKey(k) { var p = k.split(':'); return [p[0], parseInt(p[1], 10)]; }
   function preview() {
     var k = parseKey(dKey), n = get(k[0], k[1], 'n') || 'Name';
-    dPrev.innerHTML = logoHTML(n, '#', dColor.value).replace('<a ', '<a onclick="return false" ');
+    dPrev.innerHTML = dMode === 'link'
+      ? logoHTML(n, '#', dColor.value, true)
+      : '<span class="wl" style="color:' + esc(dColor.value) + '"><i style="color:' + esc(dColor.value) + '">' + esc(n) + '</i></span>';
   }
   document.getElementById('board').addEventListener('click', function (e) {
     var b = e.target.closest('[data-link]');
     if (!b) return;
-    dKey = b.dataset.link;
+    dKey = b.dataset.link; dMode = b.dataset.mode;
     var k = parseKey(dKey);
     dUrl.value = get(k[0], k[1], 'u');
-    dColor.value = get(k[0], k[1], 'c') || '#6699cc';
+    dColor.value = (dMode === 'link' ? get(k[0], k[1], 'c') : get(k[0], k[1], 'p')) || '#6699cc';
+    document.getElementById('dUrlWrap').hidden = dMode !== 'link';
+    document.getElementById('dTitle').textContent = dMode === 'link' ? 'Launched \u2014 link + logo color' : 'In progress \u2014 text color';
     preview();
     dlg.showModal();
   });
@@ -137,12 +145,17 @@
   });
   document.getElementById('dSave').addEventListener('click', function () {
     var k = parseKey(dKey), u = dUrl.value.trim();
-    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
-    set(k[0], k[1], 'u', u); set(k[0], k[1], 'c', u ? dColor.value : '');
+    if (dMode === 'wip') {
+      set(k[0], k[1], 'p', dColor.value); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', '');
+      persist(); dlg.close(); render(); return;
+    }
+    if (!u) { dlg.close(); return; }
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    set(k[0], k[1], 'u', u); set(k[0], k[1], 'c', dColor.value); set(k[0], k[1], 'p', '');
     persist(); dlg.close(); render();
   });
   document.getElementById('dRemove').addEventListener('click', function () {
-    var k = parseKey(dKey); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', '');
+    var k = parseKey(dKey); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', ''); set(k[0], k[1], 'p', '');
     persist(); dlg.close(); render();
   });
   document.getElementById('dCancel').addEventListener('click', function () { dlg.close(); });

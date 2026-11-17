@@ -52,9 +52,8 @@ main {
 .wl { font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: clamp(40px, 5.4vw, 72px); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; display: inline-block; }
 .wl b, .wl i { font-weight: 700; font-style: normal; }
 .wl b { color: #000; }
-.links a { filter: drop-shadow(0 8px 16px rgba(20,17,14,.16)); }
 .r1 .wl { font-size: 17px; }
-.links img { display: block; width: clamp(260px, 31vw, 450px); height: auto; filter: drop-shadow(0 10px 22px rgba(20,17,14,.22)); }
+.links img { display: block; width: clamp(260px, 31vw, 450px); height: auto;  }
 @media (max-width: 700px) { .links { grid-template-columns: 1fr; } }
 
 .stage { flex: 1; min-height: 0; width: min(1560px, 100%); display: flex; align-items: stretch; gap: 8px; }
@@ -138,3 +137,13 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .dbtns { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; }
 .dbtns button { padding: 7px 14px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
 .dbtns .pri { background: #111; color: #fff; border-color: #111; }
+
+.btns { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; }
+.btns .lk { position: static; transform: none; width: 14px; height: 14px; }
+.btns .lk svg { width: 8px; height: 8px; }
+.tri svg { margin-left: 1px; }
+.editing .r1 .nm { padding-right: 16px; }
+.nm.logo { display: flex; justify-content: center; padding-right: 16px; }
+.nm.logo .wl { font-size: 15px; }
+.dtitle { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.dlg [hidden] { display: none; }
