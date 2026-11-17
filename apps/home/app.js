@@ -6,9 +6,37 @@
   var edit = false;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = s; } catch (e) {}
+  if (!st.dg) st.dg = JSON.parse(JSON.stringify(DIAGRAM_DEFAULT));
+  var page = 1;
+
+  // ---- undo / redo (snapshots of the whole state, debounced)
+  var hist = [JSON.stringify(st)], hi = 0, histTimer = null;
+  function flushHist() {
+    clearTimeout(histTimer); histTimer = null;
+    var s = JSON.stringify(st);
+    if (hist[hi] === s) return;
+    hist = hist.slice(0, hi + 1); hist.push(s);
+    if (hist.length > 200) hist.shift();
+    hi = hist.length - 1;
+    syncUndoBtns();
+  }
+  function restoreHist(i) {
+    hi = i; st = JSON.parse(hist[hi]);
+    save(); render(); if (window.DIAGRAM) DIAGRAM.render();
+    syncUndoBtns();
+  }
+  function undo() { flushHist(); if (hi > 0) restoreHist(hi - 1); }
+  function redo() { flushHist(); if (hi < hist.length - 1) restoreHist(hi + 1); }
+  function syncUndoBtns() {
+    var u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+    if (u) u.disabled = hi <= 0;
+    if (r) r.disabled = hi >= hist.length - 1;
+  }
+  window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); } };
   var gmap = {};
 
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function persist() { save(); clearTimeout(histTimer); histTimer = setTimeout(flushHist, 350); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   function base(gid, i, f) { var g = gmap[gid]; var it = g && g.items[i]; return (it && it[f]) || ''; }
@@ -91,9 +119,15 @@
     b.className = 'board editing';
     b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
     document.body.classList.toggle('tableview', edit);
-    document.getElementById('stage').hidden = !edit;
+    var p1 = edit && page === 1, p2 = edit && page === 2;
+    document.getElementById('stage').hidden = !p1;
+    document.getElementById('page2').hidden = !p2;
     document.getElementById('links').hidden = edit;
-    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
+    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
+    ['pager', 'undoBar'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
+    document.getElementById('pgLabel').textContent = page + ' / 2';
+    syncUndoBtns();
+    if (p2 && window.DIAGRAM) { DIAGRAM.render(); DIAGRAM.fit(); }
     if (edit) { b.innerHTML = h; fitNames(); } else { b.innerHTML = ''; renderLinks(); }
   }
 
@@ -250,13 +284,28 @@
   window.addEventListener('pointercancel', function () { if (press) { clearTimeout(press.t); press = null; } endDrag(false); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape') endDrag(false); });
 
+  // ---- pager, undo/redo buttons and shortcuts
+  document.getElementById('prevPg').addEventListener('click', function () { page = page === 1 ? 2 : 1; render(); });
+  document.getElementById('nextPg').addEventListener('click', function () { page = page === 1 ? 2 : 1; render(); });
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('redoBtn').addEventListener('click', redo);
+  window.addEventListener('keydown', function (e) {
+    if (!edit || !(e.ctrlKey || e.metaKey)) return;
+    var k = e.key.toLowerCase();
+    var ae = document.activeElement;
+    if (ae && ae.classList && ae.classList.contains('dt') && ae.isContentEditable) return; // native undo while typing in a shape
+    if (k === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); }
+    else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
+  });
+  window.addEventListener('resize', function () { if (edit && page === 2 && window.DIAGRAM) DIAGRAM.fit(); });
+
   // ---- unlock
   async function sha(s) {
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
     return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
   document.getElementById('unlock').addEventListener('click', async function () {
-    if (edit) { edit = false; render(); return; }
+    if (edit) { edit = false; page = 1; render(); return; }
     var p = prompt('Password');
     if (!p) return;
     if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }

@@ -160,3 +160,44 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 
 .editing .r2 { white-space: nowrap; overflow: hidden; }
 .editing .r2 .ed { white-space: nowrap; }
+
+/* title centering: symmetric padding so buttons do not shift the name */
+.editing .r1 .nm, .nm.logo { padding: 0 16px !important; text-align: center; }
+
+/* undo/redo bar */
+.undobar { position: fixed; top: 8px; left: 10px; display: flex; gap: 6px; z-index: 20; }
+.undobar[hidden], .pager[hidden] { display: none; }
+.undobar button, .pager button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #333; font-size: 16px; line-height: 1; cursor: pointer; }
+.undobar button:disabled { opacity: .35; cursor: default; }
+.undobar button:not(:disabled):hover, .pager button:hover { background: #f1f1f1; }
+.pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; font-family: system-ui, sans-serif; font-size: 13px; color: #555; }
+.pager button { width: 34px; height: 24px; font-size: 11px; }
+
+/* page 2 diagram */
+.page2 { flex: 1; min-height: 0; width: min(1560px, 100%); display: flex; flex-direction: column; gap: 6px; font-family: system-ui, -apple-system, sans-serif; }
+.page2[hidden] { display: none; }
+.dtools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+.dtools button { padding: 4px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; font-size: 12px; }
+.dtools button:hover { background: #f1f1f1; }
+.dtools button.on { background: #111; color: #fff; border-color: #111; }
+.dtools label { display: inline-flex; align-items: center; gap: 4px; color: #555; }
+.dtools input[type=color] { width: 26px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
+.dtools input[type=number] { width: 48px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
+.dtools .sep { width: 1px; height: 20px; background: #ddd; margin: 0 4px; }
+.dtools .hint { color: #999; margin-left: auto; }
+.dtools:not(.has-shape):not(.has-arrow) label, .dtools:not(.has-shape):not(.has-arrow) #tBold, .dtools:not(.has-shape):not(.has-arrow) #tDash, .dtools:not(.has-shape):not(.has-arrow) #tHead,
+.dtools:not(.has-shape):not(.has-arrow) #tDup, .dtools:not(.has-shape):not(.has-arrow) #tFront, .dtools:not(.has-shape):not(.has-arrow) #tBack, .dtools:not(.has-shape):not(.has-arrow) #tDel { opacity: .35; pointer-events: none; }
+.dtools.has-arrow label[title="Fill"], .dtools.has-arrow label[title="Text color"], .dtools.has-arrow label[title="Font size"], .dtools.has-arrow label[title="Corner radius"], .dtools.has-arrow #tBold, .dtools.has-arrow #tFront, .dtools.has-arrow #tBack { opacity: .35; pointer-events: none; }
+.dtools.has-shape #tHead { opacity: .35; pointer-events: none; }
+.dwrap { flex: 1; min-height: 0; position: relative; overflow: hidden; border: 1px solid #e3e3e3; background: #fff; }
+.dcanvas { position: absolute; transform-origin: 0 0; background: #fff; user-select: none; -webkit-user-select: none; touch-action: none; }
+.dshape { position: absolute; box-sizing: border-box; display: flex; justify-content: center; text-align: center; cursor: move; line-height: 1.2; }
+.dshape .dt { white-space: pre-wrap; padding: 2px 6px; max-width: 100%; outline: none; }
+.dshape .dt[contenteditable=true] { background: rgba(255,235,150,.5); cursor: text; user-select: text; -webkit-user-select: text; }
+.dshape.sel { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.rh { position: absolute; width: 11px; height: 11px; background: #fff; border: 2px solid #3b82f6; box-sizing: border-box; border-radius: 2px; }
+.rh.nw { left: -7px; top: -7px; cursor: nwse-resize; } .rh.ne { right: -7px; top: -7px; cursor: nesw-resize; }
+.rh.sw { left: -7px; bottom: -7px; cursor: nesw-resize; } .rh.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.dsvg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.dsvg .hit { pointer-events: stroke; cursor: pointer; }
+.dsvg .vtx { pointer-events: all; cursor: move; }
