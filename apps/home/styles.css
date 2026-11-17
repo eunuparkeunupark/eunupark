@@ -147,3 +147,9 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .nm.logo .wl { font-size: 15px; }
 .dtitle { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
 .dlg [hidden] { display: none; }
+
+.label { position: relative; }
+.gdot { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; padding: 0; border: 1.5px solid rgba(0,0,0,.35); border-radius: 50%; cursor: pointer; -webkit-appearance: none; appearance: none; overflow: hidden; }
+.gdot::-webkit-color-swatch-wrapper { padding: 0; }
+.gdot::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.gdot::-moz-color-swatch { border: 0; border-radius: 50%; }

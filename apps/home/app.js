@@ -60,7 +60,9 @@
     var lk = g.id + ':label';
     var label = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name;
     var lab = '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>';
-    var h = '<div class="grp" style="--c:' + g.color + ';--n:' + n + '"><div class="label">' + lab + '</div><div class="cols">';
+    var gc = st.v[lk + '|color'] || g.color;
+    var dot = '<input type="color" class="gdot" value="' + esc(/^#[0-9a-f]{6}$/i.test(gc) ? gc : '#e9e9e9') + '" data-gc="' + g.id + '" style="background:' + esc(gc) + '" aria-label="Section color" />';
+    var h = '<div class="grp" style="--c:' + gc + ';--n:' + n + '"><div class="label">' + lab + dot + '</div><div class="cols">';
     for (var i = 0; i < n; i++) h += cell(g, i);
     return h + '</div></div>';
   }
@@ -94,6 +96,15 @@
     ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
     if (edit) b.innerHTML = h; else { b.innerHTML = ''; renderLinks(); }
   }
+
+  // ---- section color (small circle at the top-right of a section label)
+  document.getElementById('board').addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t.dataset || !t.dataset.gc) return;
+    st.v[t.dataset.gc + ':label|color'] = t.value;
+    t.closest('.grp').style.setProperty('--c', t.value); t.style.background = t.value;
+    persist();
+  });
 
   // ---- text edits
   document.getElementById('board').addEventListener('input', function (e) {
