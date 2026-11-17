@@ -153,3 +153,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .gdot::-webkit-color-swatch-wrapper { padding: 0; }
 .gdot::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .gdot::-moz-color-swatch { border: 0; border-radius: 50%; }
+
+.editing .r1 .nm { flex: 1; min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-align: center; }
+.nm.logo { display: block; }
+.nm.logo .wl { display: inline-block; }
+
+.editing .r2 { white-space: nowrap; overflow: hidden; }
+.editing .r2 .ed { white-space: nowrap; }

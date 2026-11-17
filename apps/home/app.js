@@ -94,8 +94,23 @@
     document.getElementById('stage').hidden = !edit;
     document.getElementById('links').hidden = edit;
     ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
-    if (edit) b.innerHTML = h; else { b.innerHTML = ''; renderLinks(); }
+    if (edit) { b.innerHTML = h; fitNames(); } else { b.innerHTML = ''; renderLinks(); }
   }
+
+  // Keep every service name on a single line by shrinking its font when needed.
+  function fitOne(box, el) {
+    el.style.fontSize = '';
+    var fs = parseFloat(getComputedStyle(el).fontSize);
+    while (box.scrollWidth > box.clientWidth + 0.5 && fs > 7) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
+  }
+  function fitNames() {
+    document.querySelectorAll('#board .r1 .nm').forEach(function (nm) {
+      var inner = nm.querySelector('.wl');
+      fitOne(nm, inner || nm);
+    });
+    document.querySelectorAll('#board .r2 .ed').forEach(function (s) { fitOne(s.parentNode, s); });
+  }
+  window.addEventListener('resize', function () { if (edit) fitNames(); });
 
   // ---- section color (small circle at the top-right of a section label)
   document.getElementById('board').addEventListener('input', function (e) {
@@ -112,6 +127,7 @@
     if (!t.dataset || !t.dataset.f) return;
     st.v[t.dataset.k + '|' + t.dataset.f] = t.innerText.replace(/\n$/, '');
     persist();
+    if (t.classList.contains('nm')) fitOne(t, t);
   });
 
   // ---- add / remove rows and columns
