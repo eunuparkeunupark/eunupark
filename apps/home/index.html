@@ -127,7 +127,7 @@
     <div class="ovbox">
       <div class="ovhead"><h4>사용 기록 <span id="logCount"></span></h4>
         <div class="ovbtns"><button type="button" id="logCsv" class="act">CSV</button><button type="button" id="logClear" class="act">전체 삭제</button><button type="button" id="logClose" class="act pri">닫기</button></div></div>
-      <p class="ovnote">이 브라우저에서 입력된 기록만 보여요.</p>
+      <p class="ovnote" id="logNote"></p>
       <div class="tbl"><table id="logTable"><thead><tr><th>#</th><th>시간</th><th>이름</th><th>생년월일</th><th>항목</th><th>결과</th><th>기기</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
@@ -163,6 +163,7 @@
   <script src="diagram-data.js"></script>
   <script src="app.js"></script>
   <script src="diagram.js"></script>
+  <script src="config.js"></script>
   <script src="cheerlog.js"></script>
   <script type="module" src="cheer.js"></script>
 </body>
