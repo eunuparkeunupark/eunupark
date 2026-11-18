@@ -1,5 +1,3 @@
-import { Char, pickTwo } from './chars.js';
-
 var $ = function (id) { return document.getElementById(id); };
 var cheer = $('cheer');
 
@@ -35,27 +33,6 @@ var BIG = [100000, 999999, 1000000, 314159, 777777, 123456];
 function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-
-// ---------- characters ----------
-var L = null, R = null, ready = false;
-function startChars() {
-  try {
-    L = new Char($('cL'), 'left'); R = new Char($('cR'), 'right');
-  } catch (e) { $('cL').hidden = $('cR').hidden = true; return; }
-  var last = performance.now();
-  (function loop(now) { var dt = Math.min(0.05, (now - last) / 1000); last = now; L.update(dt); R.update(dt); requestAnimationFrame(loop); })(last);
-  assign();
-}
-async function assign() {
-  ready = false;
-  $('cL').classList.remove('in'); $('cR').classList.remove('in');
-  var two = pickTwo();
-  try {
-    await Promise.all([L.setModel(two[0]), R.setModel(two[1])]);
-    L.play('idle'); R.play('idle'); ready = true;
-    $('cL').classList.add('in'); $('cR').classList.add('in');
-  } catch (e) { console.warn(e); }
-}
 
 // ---------- steps ----------
 function show(step) {
@@ -111,7 +88,6 @@ async function run(name, b) {
   $('cardBody').innerHTML = BODY.map(function (p) { return '<p>' + p.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>'; }).join('');
   show('stepResult');
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  if (ready) { L.play('dance'); R.play('clap'); }
   confettiBurst();
 }
 
@@ -129,8 +105,6 @@ $('inBirth').addEventListener('input', function () { $('formErr').textContent = 
 $('btnAgain').addEventListener('click', function () {
   $('inName').value = ''; $('inBirth').value = '';
   show('stepIntro'); stopConfetti();
-  if (ready) { L.play('idle'); R.play('idle'); }
-  assign();
 });
 $('scrollHint').addEventListener('click', function () { $('why').scrollIntoView({ behavior: 'smooth' }); });
 
@@ -199,15 +173,10 @@ async function buildImage() {
   var paras = BODY.map(function (p) { return wrap(ctx, p, CW - PAD * 2); });
   var bodyLines = paras.reduce(function (a, p) { return a + p.length; }, 0), LH = 42, PG = 26;
   var cardH = 60 + 2 * 62 + 40 + 60 + 70 + bodyLines * LH + (paras.length - 1) * PG + 50 + 150 + 40;
-  var chW = 430, top = 150, chH = Math.round(chW * 4 / 3), H = top + cardH + 30 + chH;
+  var top = 150, H = top + cardH + 70;
   cvs.width = W; cvs.height = H;
   ctx.fillStyle = '#f8f8f8'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.fillStyle = '#111'; ctx.font = '700 64px "Hedvig Letters Serif", serif'; ctx.fillText('Eunu Park', W / 2, 90);
-  // characters (behind the card's lower edge)
-  var cl = L && ready ? L.snapshot() : null, cr = R && ready ? R.snapshot() : null;
-  var chY = top + cardH + 30;
-  if (cl) ctx.drawImage(cl, 20, chY, chW, chW * cl.height / cl.width);
-  if (cr) ctx.drawImage(cr, W - 20 - chW, chY, chW, chW * cr.height / cr.width);
   // card
   var cx0 = 60, cy0 = top;
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
@@ -256,5 +225,4 @@ $('btnShare').addEventListener('click', async function () {
   download(blob); toast('공유가 지원되지 않아 사진으로 저장했어요');
 });
 
-startChars();
-window.CHEER = { run: run, chars: function () { return [L, R]; } };
+window.CHEER = { run: run };

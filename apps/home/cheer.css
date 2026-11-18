@@ -49,13 +49,8 @@
 .act.pri { background: #111; border-color: #111; color: #fff; }
 .act:active { transform: scale(.97); }
 
-.char { position: absolute; bottom: 0; z-index: 1; width: clamp(170px, 27vw, 400px); aspect-ratio: 3 / 4; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
-.char.in { opacity: 1; }
-.char.left { left: clamp(0px, 2vw, 40px); }
-.char.right { right: clamp(0px, 2vw, 40px); }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
-.cheer[data-step="result"] .char { z-index: 3; }
-
+.cheer[data-step="result"] 
 .hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; cursor: pointer; color: #777; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; padding: 6px 12px; }
 .hint i { width: 9px; height: 9px; border-right: 2px solid #777; border-bottom: 2px solid #777; transform: rotate(45deg); animation: bob 1.4s ease-in-out infinite; }
 @keyframes bob { 0%,100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(5px) rotate(45deg); } }
@@ -90,12 +85,8 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
   .pills { flex-direction: column; gap: 12px; }
   .pills input, .pills input:last-of-type { width: min(300px, 82vw); font-size: 17px; }
   .go { width: min(300px, 82vw); height: 50px; border-radius: 999px; font-size: 18px; }
-  .step { padding-bottom: 150px; }
-  .cheer[data-step="result"] .actions { margin-bottom: 18px; }
-  .char { width: 38vw; }
-  .char.left { left: -3vw; }
-  .char.right { right: -3vw; }
-  .card { border-radius: 30px; }
+  .step { padding-bottom: 90px; }
+        .card { border-radius: 30px; }
   .bar { height: 54px; }
   .fill { font-size: 14px; padding-left: 14px; }
   .actions { gap: 8px; }
@@ -110,7 +101,7 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
 
 #stepResult { padding-bottom: clamp(70px, 10vh, 110px); }
 
-@media (max-width: 640px) { .cheer #stepResult { padding-bottom: 56vw; } }
+@media (max-width: 640px) { .cheer #stepResult { padding-bottom: 70px; } }
 
 .unlock { z-index: 150; }
 .undobar { z-index: 140; }
