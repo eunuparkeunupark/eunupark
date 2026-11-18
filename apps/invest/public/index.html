@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhyInvest</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a href="#/" class="logo" aria-label="WhyInvest 홈"><img src="logo.png" alt="WhyInvest" width="183" height="32"></a>
+    <div id="mkt" class="mkt"></div>
+    <div class="tl">
+      <div id="langBox" class="pillgroup" role="group"></div>
+      <div id="modeBox" class="seg" role="group"></div>
+      <div id="mktBox" class="pillgroup" role="group"></div>
+    </div>
+    <div id="authBox" class="auth"></div>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <section id="hero" class="hero" hidden>
+    <p>아직 즐겨찾기한 종목이 없습니다</p>
+  </section>
+  <form id="searchForm" class="search" autocomplete="off" role="search">
+    <input id="q" type="search" placeholder="어떤 종목이 궁금하세요?" aria-label="종목 검색" maxlength="40" enterkeyhint="search">
+    <ul id="sugg" class="sugg" hidden></ul>
+  </form>
+  <p id="hint" class="hint" hidden></p>
+  <main id="app" aria-live="polite"></main>
+  <dialog id="dlg"></dialog>
+  <div id="toast" class="toast" hidden></div>
+  <script src="firebase-config.js"></script>
+  <script src="app.js"></script>
+  <script type="module" src="auth.js"></script>
+</body>
+</html>

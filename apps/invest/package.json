@@ -1,0 +1,18 @@
+{
+  "name": "whyinvest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "주가 + 사건(뉴스) + 매도/관망/매수 비율 대시보드",
+  "scripts": {
+    "start": "node local-server.js",
+    "demo": "WHYINVEST_DEMO=1 node local-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.4.0",
+    "@vercel/functions": "^3.10.6",
+    "firebase-admin": "^14.5.0"
+  }
+}

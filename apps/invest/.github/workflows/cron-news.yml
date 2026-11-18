@@ -1,0 +1,18 @@
+# 매시간 뉴스 미리 수집 (선택). 저장소 Settings → Secrets → Actions 에 CRON_SECRET, SITE_URL 등록 필요.
+name: cron-news
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    if: ${{ vars.CRON_DISABLED != 'true' }}
+    steps:
+      - name: Call cron endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$SITE_URL" ]; then echo "CRON_SECRET/SITE_URL not set, skip"; exit 0; fi
+          curl -sS -m 70 -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron-news"
