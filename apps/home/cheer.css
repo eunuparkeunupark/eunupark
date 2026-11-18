@@ -50,9 +50,14 @@
 .act:active { transform: scale(.97); }
 
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 5; }
-.cheer[data-step="result"] 
-.hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; cursor: pointer; color: #777; font: 600 12px/1 system-ui, sans-serif; letter-spacing: .08em; padding: 6px 12px; }
-.hint i { width: 9px; height: 9px; border-right: 2px solid #777; border-bottom: 2px solid #777; transform: rotate(45deg); animation: bob 1.4s ease-in-out infinite; }
+
+button.more { all: unset; box-sizing: border-box; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 8px 16px 4px; cursor: pointer; color: #666; font: 600 13px/1.2 system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif; letter-spacing: .02em; text-align: center; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+button.more:hover { color: #111; }
+button.more:focus-visible { outline: 2px solid #111; outline-offset: 2px; border-radius: 8px; }
+.more-t { margin-bottom: 4px; }
+.more-t em { font-style: normal; font-weight: 500; color: #999; }
+.more i { display: block; width: 10px; height: 10px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); animation: bob 1.4s ease-in-out infinite; }
+.more i + i { animation-delay: .18s; }
 @keyframes bob { 0%,100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(5px) rotate(45deg); } }
 
 /* ---- Why section (below, revealed by scrolling) ---- */
@@ -97,7 +102,7 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
   .wl { font-size: clamp(34px, 11vw, 48px); }
 }
 @media (max-width: 380px) { .ask { font-size: 18px; } }
-@media (prefers-reduced-motion: reduce) { .step.show { animation: none; } .hint i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .step.show { animation: none; } .more i { animation: none; } }
 
 #stepResult { padding-bottom: clamp(70px, 10vh, 110px); }
 
