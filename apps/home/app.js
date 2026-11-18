@@ -308,8 +308,13 @@
     if (edit) { edit = false; page = 1; render(); return; }
     var p = prompt('Password');
     if (!p) return;
-    if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }
+    if ((await sha(p)) === PASS_HASH) { document.getElementById('adminMenu').hidden = false; } else { alert('Wrong password'); }
   });
+  document.getElementById('admLogs').addEventListener('click', function () { document.getElementById('adminMenu').hidden = true; CHEERLOG.open(); });
+  document.getElementById('admMap').addEventListener('click', function () {
+    document.getElementById('adminMenu').hidden = true; edit = true; window.scrollTo(0, 0); render();
+  });
+  document.getElementById('admClose').addEventListener('click', function () { document.getElementById('adminMenu').hidden = true; });
 
   render();
 })();
