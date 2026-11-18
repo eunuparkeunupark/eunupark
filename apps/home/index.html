@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Eunu Park</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div id="undoBar" class="undobar" hidden>
+    <button id="undoBtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)">&#8630;</button>
+    <button id="redoBtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z / Ctrl+Alt+Z)">&#8631;</button>
+  </div>
+
+  <button id="unlock" class="unlock" type="button" aria-label="Edit">&#9679;</button>
+
+  <main>
+    <h1 class="logo"><img src="wae.png" alt="wae" /></h1>
+    <nav id="links" class="links"></nav>
+
+    <div class="stage" id="stage" hidden>
+      <div class="side-ctl" id="ctlL" hidden>
+        <button id="addL" type="button" aria-label="Add left column">+</button>
+        <button id="subL" type="button" aria-label="Remove left column">&minus;</button>
+      </div>
+      <div id="board" class="board"></div>
+      <div class="side-ctl" id="ctlR" hidden>
+        <button id="addR" type="button" aria-label="Add right column">+</button>
+        <button id="subR" type="button" aria-label="Remove right column">&minus;</button>
+      </div>
+    </div>
+    <div id="adders" class="adders" hidden>
+      <button id="addB" type="button" aria-label="Add row">+</button>
+      <button id="subB" type="button" aria-label="Remove row">&minus;</button>
+    </div>
+    <section id="page2" class="page2" hidden>
+      <div id="dtools" class="dtools">
+        <button type="button" data-add="box">+ Box</button>
+        <button type="button" data-add="group">+ Container</button>
+        <button type="button" data-add="arrow">+ Arrow</button>
+        <button type="button" data-add="line">+ Line</button>
+        <span class="sep"></span>
+        <label title="Fill">Fill<input id="tFill" type="color" value="#ffffff" /></label>
+        <label title="Border / line color">Line<input id="tStroke" type="color" value="#555555" /></label>
+        <label title="Text color">Text<input id="tText" type="color" value="#111111" /></label>
+        <label title="Font size">Size<input id="tSize" type="number" min="6" max="80" value="16" /></label>
+        <label title="Border / line width">W<input id="tW" type="number" min="0" max="12" step="0.5" value="1.5" /></label>
+        <label title="Corner radius">R<input id="tRad" type="number" min="0" max="80" value="8" /></label>
+        <button type="button" id="tBold" title="Bold">B</button>
+        <button type="button" id="tDash" title="Dashed">- -</button>
+        <button type="button" id="tHead" title="Arrow head">&rarr;|</button>
+        <span class="sep"></span>
+        <button type="button" id="tDup">Duplicate</button>
+        <button type="button" id="tFront">Front</button>
+        <button type="button" id="tBack">Back</button>
+        <button type="button" id="tDel">Delete</button>
+        <span class="hint">Double-click text to edit &middot; double-click an arrow to add a bend</span>
+      </div>
+      <div id="dwrap" class="dwrap"><div id="dcanvas" class="dcanvas"></div></div>
+    </section>
+
+    <div id="pager" class="pager" hidden>
+      <button id="prevPg" type="button" aria-label="Previous page">&#9664;</button>
+      <span id="pgLabel">1 / 2</span>
+      <button id="nextPg" type="button" aria-label="Next page">&#9654;</button>
+    </div>
+
+    <footer class="foot"><img src="eunupark.png" alt="Eunu Park" /></footer>
+  </main>
+
+  <dialog id="linkDlg" class="dlg">
+    <form method="dialog" onsubmit="return false">
+      <div id="dTitle" class="dtitle"></div>
+      <label id="dUrlWrap">Link<input id="dUrl" type="text" placeholder="https://..." /></label>
+      <div class="crow">
+        <label>Color<input id="dColor" type="color" value="#6699cc" /></label>
+        <div id="swatches" class="swatches">
+          <button type="button" data-c="#d9523b" style="background:#d9523b"></button>
+          <button type="button" data-c="#ff8a2a" style="background:#ff8a2a"></button>
+          <button type="button" data-c="#ffca18" style="background:#ffca18"></button>
+          <button type="button" data-c="#6cc373" style="background:#6cc373"></button>
+          <button type="button" data-c="#79a6b0" style="background:#79a6b0"></button>
+          <button type="button" data-c="#679acc" style="background:#679acc"></button>
+          <button type="button" data-c="#b451de" style="background:#b451de"></button>
+          <button type="button" data-c="#e05a9c" style="background:#e05a9c"></button>
+        </div>
+      </div>
+      <div id="dPrev" class="dprev"></div>
+      <div class="dbtns">
+        <button id="dRemove" type="button">Remove</button>
+        <span></span>
+        <button id="dCancel" type="button">Cancel</button>
+        <button id="dSave" type="button" class="pri">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="diagram-data.js"></script>
+  <script src="app.js"></script>
+  <script src="diagram.js"></script>
+</body>
+</html>
