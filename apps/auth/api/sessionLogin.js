@@ -1,0 +1,39 @@
+// POST /api/sessionLogin  { idToken, returnUrl? }
+// 로그인 페이지(auth origin)에서만 호출. Firebase ID 토큰 → 세션 쿠키(Domain=.eunupark.com).
+// 응답: { redirect }  (returnUrl 을 서버에서 검증한 결과; 허용되지 않으면 기본 홈)
+
+import { adminAuth } from '../lib/admin.js'
+import { MAX_AUTH_AGE_SEC, SESSION_MS, settings } from '../lib/config.js'
+import { json, sessionCookie } from '../lib/http.js'
+import { safeReturnUrl } from '../lib/returnUrl.js'
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    return json(res, 405, { error: 'method_not_allowed' })
+  }
+
+  // CSRF: 같은 사이트의 다른 서브도메인에서도 쿠키가 붙으므로 Origin 을 auth origin 으로 못 박는다.
+  const { authOrigin, allowLocalhost } = settings()
+  const origin = req.headers.origin
+  const originOk = origin === authOrigin || (allowLocalhost && /^http:\/\/localhost(:\d+)?$/.test(origin ?? ''))
+  if (!originOk) return json(res, 403, { error: 'bad_origin' })
+
+  const { idToken, returnUrl } = req.body ?? {}
+  if (typeof idToken !== 'string' || idToken.length < 20) return json(res, 400, { error: 'bad_request' })
+
+  try {
+    const auth = adminAuth()
+    const decoded = await auth.verifyIdToken(idToken, true)
+    // 탈취된 오래된 토큰으로 세션을 만들지 못하게 "방금 로그인"만 허용
+    if (Date.now() / 1000 - decoded.auth_time > MAX_AUTH_AGE_SEC) {
+      return json(res, 401, { error: 'recent_login_required' })
+    }
+    const cookie = await auth.createSessionCookie(idToken, { expiresIn: SESSION_MS })
+    res.setHeader('Set-Cookie', sessionCookie(cookie, SESSION_MS / 1000))
+    return json(res, 200, { redirect: safeReturnUrl(returnUrl, { allowLocalhost }) })
+  } catch (err) {
+    console.error('sessionLogin failed:', err?.code ?? err?.message)
+    return json(res, 401, { error: 'invalid_token' })
+  }
+}

@@ -4,6 +4,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 
 | App | Dir | Stack | Notes |
 |---|---|---|---|
+| auth | `apps/auth` | Vercel Functions + static login | SSO, auth.eunupark.com — see `apps/auth/README.md` |
 | home | `apps/home` | static | eunupark.com |
 | memo | `apps/memo` | static (single HTML) | Firebase |
 | design | `apps/design` | static (single HTML) | |

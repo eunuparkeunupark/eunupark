@@ -1,0 +1,45 @@
+// GET /api/session  (credentials: 'include')
+// 각 서비스가 로드될 때 호출. 세션이 유효하면 { user, customToken } — 서비스는 customToken 으로
+// signInWithCustomToken 해서 Firestore 규칙(request.auth.uid)을 그대로 쓴다.
+// CORS: Origin 이 *.eunupark.com 일 때만 응답을 읽을 수 있다.
+
+import { adminAuth } from '../lib/admin.js'
+import { settings } from '../lib/config.js'
+import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
+import { safeReturnUrl } from '../lib/returnUrl.js'
+
+export default async function handler(req, res) {
+  const allowed = applyCors(req, res, 'GET')
+  if (req.method === 'OPTIONS') return res.status(allowed ? 204 : 403).end()
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET, OPTIONS')
+    return json(res, 405, { error: 'method_not_allowed' })
+  }
+  if (!allowed) return json(res, 403, { error: 'bad_origin' })
+
+  const cookie = readCookie(req)
+  if (!cookie) return json(res, 200, { user: null })
+
+  try {
+    const auth = adminAuth()
+    // checkRevoked: 로그아웃(everywhere)·계정 비활성화가 즉시 반영된다
+    const claims = await auth.verifySessionCookie(cookie, true)
+    const customToken = await auth.createCustomToken(claims.uid)
+    const ret = typeof req.query?.return === 'string' ? req.query.return : null
+    return json(res, 200, {
+      // 로그인 페이지가 이미 로그인된 사용자를 바로 돌려보낼 때 쓴다. 검증은 서버가 한다.
+      ...(ret !== null && { redirect: safeReturnUrl(ret, { allowLocalhost: settings().allowLocalhost }) }),
+      user: {
+        uid: claims.uid,
+        email: claims.email ?? null,
+        name: claims.name ?? null,
+        picture: claims.picture ?? null,
+      },
+      customToken,
+    })
+  } catch (err) {
+    // 만료/폐기된 쿠키는 지워서 다음 요청부터 조용히 로그아웃 상태가 되게 한다
+    res.setHeader('Set-Cookie', clearCookie())
+    return json(res, 200, { user: null })
+  }
+}
