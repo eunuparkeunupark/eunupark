@@ -206,7 +206,7 @@ function wrap(ctx, text, maxW) {
 }
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 
-async function buildImage() {
+async function buildImage(cta) {
   var FONT = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
   try { await document.fonts.load('700 40px "Hedvig Letters Serif"'); } catch (e) {}
   var W = 1080, PAD = 70, CW = W - 120, cvs = document.createElement('canvas'), ctx = cvs.getContext('2d');
@@ -216,7 +216,7 @@ async function buildImage() {
   var paras = c.body.map(function (p) { return wrap(ctx, p, CW - PAD * 2); });
   var bodyLines = paras.reduce(function (a, p) { return a + p.length; }, 0), LH = 42, PG = 26;
   var cardH = 60 + c.cong.length * 62 + 40 + 60 + 70 + bodyLines * LH + Math.max(0, paras.length - 1) * PG + (paras.length ? 50 : -30) + 150 + 40;
-  var top = 150, H = top + cardH + 70;
+  var top = 150, H = top + cardH + 70 + (cta ? 130 : 0);
   cvs.width = W; cvs.height = H;
   ctx.fillStyle = '#f8f8f8'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.fillStyle = '#111'; ctx.font = '700 64px "Hedvig Letters Serif", serif'; ctx.fillText('Eunu Park', W / 2, 90);
@@ -241,6 +241,16 @@ async function buildImage() {
   ctx.font = '700 36px ' + FONT; ctx.fillText(cc, tx + wa + wb, y);
   y += 78; ctx.textAlign = 'center'; ctx.font = '700 46px "Hedvig Letters Serif", serif';
   ctx.fillText('Eunu Park , 박은우가.', W / 2, y);
+  if (cta) {
+    // "try it yourself" call-to-action under the card
+    var label = '나도 하기', url = 'eunupark.com', by = top + cardH + 34, bh = 84;
+    ctx.font = '700 34px ' + FONT; var lw = ctx.measureText(label).width;
+    ctx.font = '700 34px "Hedvig Letters Serif", serif'; var uw = ctx.measureText(url).width;
+    var bw = lw + uw + 100, bx = (W - bw) / 2;
+    ctx.fillStyle = '#111'; rrect(ctx, bx, by, bw, bh, 42); ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '700 34px ' + FONT; ctx.fillText(label, bx + 36, by + 55);
+    ctx.fillStyle = '#ffb020'; ctx.font = '700 34px "Hedvig Letters Serif", serif'; ctx.fillText(url, bx + 64 + lw, by + 55);
+  }
   return new Promise(function (res) { cvs.toBlob(res, 'image/png'); });
 }
 
@@ -260,12 +270,12 @@ $('btnSave').addEventListener('click', async function () {
 $('btnShare').addEventListener('click', async function () {
   if (!current) return;
   CHEERLOG.track('share', current.metric.t, current.name);
-  var blob = await buildImage();
+  var blob = await buildImage(true);
   var file = new File([blob], 'eunupark-cheer.png', { type: 'image/png' });
-  var text = current.name + '님의 수능 응원 결과 - Eunu Park';
+  var text = current.name + '님의 수능 응원 결과 - Eunu Park\n나도 하기 👉 https://eunupark.com';
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: '수능 응원', text: text }); return; }
-    if (navigator.share) { await navigator.share({ title: '수능 응원', text: text, url: location.href }); return; }
+    if (navigator.share) { await navigator.share({ title: '수능 응원', text: text, url: 'https://eunupark.com' }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   download(blob); toast('공유가 지원되지 않아 사진으로 저장했어요');
 });
