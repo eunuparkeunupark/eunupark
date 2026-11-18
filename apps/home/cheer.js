@@ -100,7 +100,14 @@ $('btnAgain').addEventListener('click', function () {
   $('inName').value = ''; $('inBirth').value = '';
   show('stepIntro'); stopConfetti();
 });
-$('scrollHint').addEventListener('click', function () { $('why').scrollIntoView({ behavior: 'smooth' }); });
+$('scrollHint').addEventListener('click', function () {
+  CHEERLOG.track('more', '', current ? current.name : ''); $('why').scrollIntoView({ behavior: 'smooth' }); });
+
+$('links').addEventListener('click', function (e) {
+  var a = e.target.closest('a'); if (!a) return;
+  var l = a.querySelector('.wl');
+  CHEERLOG.track('service', (l && l.getAttribute('aria-label')) || a.href, current ? current.name : '');
+});
 
 // ---------- confetti / streamers ----------
 var cf = $('confetti'), cx = cf.getContext('2d'), parts = [], cfRun = false;
@@ -205,10 +212,12 @@ function download(blob) {
 }
 $('btnSave').addEventListener('click', async function () {
   if (!current) return;
+  CHEERLOG.track('save', current.metric.t, current.name);
   var blob = await buildImage(); download(blob); toast('사진을 저장했어요');
 });
 $('btnShare').addEventListener('click', async function () {
   if (!current) return;
+  CHEERLOG.track('share', current.metric.t, current.name);
   var blob = await buildImage();
   var file = new File([blob], 'eunupark-cheer.png', { type: 'image/png' });
   var text = current.name + '님의 수능 응원 결과 - Eunu Park';

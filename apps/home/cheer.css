@@ -110,3 +110,9 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
 
 .unlock { z-index: 150; }
 .undobar { z-index: 140; }
+
+.evh { margin: 18px 0 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { background: #f1f1f1; border-radius: 999px; padding: 5px 11px; font-size: 12px; }
+.chip b { margin-left: 4px; }
+.ovbox { overflow: auto; }
