@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Fill the real visible viewport on mobile (not the oversized 100vh that
+     includes the area behind the browser chrome and causes a scrollbar). */
+  --app-height: 100dvh;
+}
+
+@supports not (height: 100dvh) {
+  :root {
+    --app-height: 100vh;
+  }
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: var(--app-height);
+  max-height: var(--app-height);
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* Stop iOS rubber-banding / pull-to-refresh from scrolling the page. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  position: fixed;
+  inset: 0;
+}
+
+#root {
+  position: relative;
+}
+
+/* react-resizable's default handle is a barely-visible dark corner mark;
+   override it to a small white grip so it reads clearly against bookmark
+   tiles and dark backgrounds while in widget-edit mode. */
+.react-resizable-handle {
+  background-image: none !important;
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  margin: 0 4px 4px 0;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* Keep grid items from painting outside the home-screen shell. */
+.react-grid-layout {
+  overflow: hidden !important;
+  max-height: 100%;
+}
