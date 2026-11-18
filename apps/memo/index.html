@@ -709,6 +709,7 @@ let unsub=null,uid=null,warned=false;
 let sess=null;
 async function syncSession(){
   const s=await sso.fetchSession(AUTH);
+  if(s.error)return;
   sess=s.user?s:null;
   if(s.user){
     if(!auth.currentUser||auth.currentUser.uid!==s.user.uid){

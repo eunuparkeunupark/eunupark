@@ -9,14 +9,17 @@
 
 export const AUTH_ORIGIN = 'https://auth.eunupark.com'
 
-/** @returns {Promise<{user: null | {uid:string,email:string|null,name:string|null,picture:string|null}, customToken?: string}>} */
+/**
+ * @returns {Promise<{user: null | {uid:string,email:string|null,name:string|null,picture:string|null}, customToken?: string, error?: true}>}
+ *   error:true 는 "서버에 못 닿음/서버 오류"다. 로그아웃(user:null)과 구분해서, 이때는 기존 로그인 상태를 건드리지 말 것.
+ */
 export async function fetchSession(authOrigin = AUTH_ORIGIN) {
   try {
     const res = await fetch(`${authOrigin}/api/session`, { credentials: 'include' })
-    if (!res.ok) return { user: null }
+    if (!res.ok) return { user: null, error: true }
     return await res.json()
   } catch {
-    return { user: null }
+    return { user: null, error: true }
   }
 }
 
