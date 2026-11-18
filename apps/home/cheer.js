@@ -46,11 +46,25 @@ function parseBirth(s) {
 
 var current = null;
 
+// special names (easter eggs)
+var NEXT_YEAR = ['성우진', '황지원', '홍성연', '박윤우'];
+var NOT_TAKING = ['권해민', '권서준'];
+var DEFAULT_CONG = ['축하드립니다 !', '엄청난 행운아셨군요!'];
+
 async function run(name, b) {
-  var metric = pick(METRICS), big = pick(BIG), low = rnd(7, 64);
-  current = { name: name, b: b, metric: metric, big: big };
+  var key = name.replace(/\s+/g, '');
+  var kind = NEXT_YEAR.indexOf(key) >= 0 ? 'next' : NOT_TAKING.indexOf(key) >= 0 ? 'nope' : 'normal';
+  var metric = kind === 'normal' ? pick(METRICS) : METRICS[0], big = pick(BIG), low = rnd(7, 64);
+  var pctText = kind === 'next' ? '0%' : kind === 'nope' ? '67%' : big + '%';
+  if (kind === 'nope') low = 67;
+  if (kind === 'next') low = rnd(35, 75);
+  current = {
+    name: name, b: b, metric: metric, pctText: pctText,
+    cong: kind === 'next' ? ['내년을 기약하길...'] : kind === 'nope' ? ['? 넌 수능도 안 보잖니.', '내가 모를 줄 알았니?'] : DEFAULT_CONG,
+    body: kind === 'normal' ? BODY : [], confetti: kind === 'normal', kind: kind
+  };
   try {
-    CHEERLOG.add({ t: new Date().toISOString(), name: name, birth: b.y + '-' + (b.m < 10 ? '0' : '') + b.m + '-' + (b.d < 10 ? '0' : '') + b.d, metric: metric.t, pct: big + '%', device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop' });
+    CHEERLOG.add({ t: new Date().toISOString(), name: name, birth: b.y + '-' + (b.m < 10 ? '0' : '') + b.m + '-' + (b.d < 10 ? '0' : '') + b.d, metric: metric.t, pct: pctText, device: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop' });
   } catch (e) {}
 
   $('whoLine').textContent = name + '/' + b.y + '년' + b.m + '월' + b.d + '일생';
@@ -70,20 +84,38 @@ async function run(name, b) {
     })(t0);
   });
   await sleep(800);
-  // ...then burst out of the bar
-  bar.classList.add('boom');
-  pct.textContent = big + '%!!!!!!!!!';
-  await sleep(2100);
+  if (kind === 'next') {
+    // ...then drain back down to 0%
+    await new Promise(function (res) {
+      var t0 = performance.now(), dur = 1400;
+      (function f(now) {
+        var p = Math.min(1, (now - t0) / dur), e = p * p, v = Math.round(low * (1 - e));
+        fill.style.width = Math.max((1 - e) * low, 8) + '%'; pct.textContent = v + '%';
+        p < 1 ? requestAnimationFrame(f) : res();
+      })(t0);
+    });
+    pct.textContent = '0%';
+    await sleep(1100);
+  } else if (kind === 'nope') {
+    await sleep(900);
+  } else {
+    // ...then burst out of the bar
+    bar.classList.add('boom');
+    pct.textContent = big + '%!!!!!!!!!';
+    await sleep(2100);
+  }
 
   $('resTitle').textContent = metric.t;
-  $('resPct').textContent = big + '%';
+  $('resPct').textContent = pctText;
+  $('resPct').style.color = kind === 'next' ? '#d02b1c' : kind === 'nope' ? '#555' : '';
+  $('congText').innerHTML = current.cong.join('<br>');
   $('signLead').textContent = metric.s;
   $('signName').textContent = name;
-  $('cardBody').innerHTML = BODY.map(function (p) { return '<p>' + p.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>'; }).join('');
+  $('cardBody').innerHTML = current.body.map(function (p) { return '<p>' + p.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>'; }).join('');
   show('stepResult');
   fitResult();
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  confettiBurst();
+  if (current.confetti) confettiBurst();
 }
 
 $('cheerForm').addEventListener('submit', function (e) {
@@ -181,9 +213,9 @@ async function buildImage() {
   var c = current;
   // measure
   ctx.font = '400 27px ' + FONT;
-  var paras = BODY.map(function (p) { return wrap(ctx, p, CW - PAD * 2); });
+  var paras = c.body.map(function (p) { return wrap(ctx, p, CW - PAD * 2); });
   var bodyLines = paras.reduce(function (a, p) { return a + p.length; }, 0), LH = 42, PG = 26;
-  var cardH = 60 + 2 * 62 + 40 + 60 + 70 + bodyLines * LH + (paras.length - 1) * PG + 50 + 150 + 40;
+  var cardH = 60 + c.cong.length * 62 + 40 + 60 + 70 + bodyLines * LH + Math.max(0, paras.length - 1) * PG + (paras.length ? 50 : -30) + 150 + 40;
   var top = 150, H = top + cardH + 70;
   cvs.width = W; cvs.height = H;
   ctx.fillStyle = '#f8f8f8'; ctx.fillRect(0, 0, W, H);
@@ -193,11 +225,11 @@ async function buildImage() {
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
   ctx.fillStyle = '#fff'; rrect(ctx, cx0, cy0, CW, cardH, 56); ctx.fill(); ctx.restore();
   var y = cy0 + 100; ctx.fillStyle = '#111'; ctx.font = '700 44px ' + FONT;
-  ctx.fillText('축하드립니다 !', W / 2, y); y += 62; ctx.fillText('엄청난 행운아셨군요!', W / 2, y); y += 100;
+  c.cong.forEach(function (ln, i) { ctx.fillText(ln, W / 2, y); if (i < c.cong.length - 1) y += 62; }); y += 100;
   ctx.font = '700 36px ' + FONT;
-  var t1 = c.metric.t + ' ', t2 = c.big + '%';
+  var t1 = c.metric.t + ' ', t2 = c.pctText;
   var w1 = ctx.measureText(t1).width, w2 = ctx.measureText(t2).width, sx = W / 2 - (w1 + w2) / 2;
-  ctx.textAlign = 'left'; ctx.fillText(t1, sx, y); ctx.fillStyle = '#ff6a00'; ctx.fillText(t2, sx + w1, y);
+  ctx.textAlign = 'left'; ctx.fillText(t1, sx, y); ctx.fillStyle = c.kind === 'next' ? '#d02b1c' : c.kind === 'nope' ? '#555' : '#ff6a00'; ctx.fillText(t2, sx + w1, y);
   ctx.fillStyle = '#222'; ctx.font = '400 27px ' + FONT; y += 70;
   paras.forEach(function (lines, i) { lines.forEach(function (ln) { ctx.fillText(ln, cx0 + PAD, y); y += LH; }); y += PG; });
   y += 30; ctx.textAlign = 'center'; ctx.fillStyle = '#111'; ctx.font = '700 36px ' + FONT;
