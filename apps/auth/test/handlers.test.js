@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import sessionLogin from '../api/sessionLogin.js'
 import session from '../api/session.js'
 import logout from '../api/logout.js'
+import config from '../api/config.js'
 import { readCookie, sessionCookie, clearCookie, applyCors } from '../lib/http.js'
 
 function mock({ method = 'GET', headers = {}, body, query } = {}) {
@@ -102,4 +103,28 @@ test('applyCors: Origin 없는 same-origin 요청은 통과', () => {
   const { req, res } = mock()
   assert.equal(applyCors(req, res, 'GET'), true)
   assert.equal(res.headers['access-control-allow-origin'], undefined)
+})
+
+test('config: 허용 Origin 에만 CORS 헤더, 설정이 없으면 500', () => {
+  const prev = process.env.FIREBASE_WEB_CONFIG
+  try {
+    process.env.FIREBASE_WEB_CONFIG = JSON.stringify({ apiKey: 'k', authDomain: 'a.firebaseapp.com', projectId: 'p' })
+    const ok = mock({ headers: { origin: 'https://whymemo.eunupark.com' } })
+    config(ok.req, ok.res)
+    assert.equal(ok.res.code, 200)
+    assert.equal(ok.res.body.projectId, 'p')
+    assert.equal(ok.res.headers['access-control-allow-origin'], 'https://whymemo.eunupark.com')
+
+    const evil = mock({ headers: { origin: 'https://evil.com' } })
+    config(evil.req, evil.res)
+    assert.equal(evil.res.headers['access-control-allow-origin'], undefined)
+
+    delete process.env.FIREBASE_WEB_CONFIG
+    const none = mock()
+    config(none.req, none.res)
+    assert.equal(none.res.code, 500)
+  } finally {
+    if (prev === undefined) delete process.env.FIREBASE_WEB_CONFIG
+    else process.env.FIREBASE_WEB_CONFIG = prev
+  }
 })
