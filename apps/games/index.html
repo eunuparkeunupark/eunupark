@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhyGames</title>
+<style>
+:root{--bg:#0b1d4a;--fg:#f2f5ff;--muted:#a9b6d9;--card:#f2f3f5;--card-fg:#13161d;--accent:#d6141f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 80% 60% at 50% 20%,#1678d4,var(--bg));color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left))}
+main{max-width:880px;margin:0 auto}
+h1{font-size:clamp(28px,6vw,44px);letter-spacing:.02em;margin:24px 0 4px}
+p.lead{color:var(--muted);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+a.game{display:block;background:var(--card);color:var(--card-fg);border-radius:18px;padding:18px 18px 20px;text-decoration:none;box-shadow:0 10px 24px rgba(0,0,0,.28);transition:transform .15s}
+a.game:hover,a.game:focus-visible{transform:translateY(-3px);outline:3px solid #f0c32f;outline-offset:2px}
+a.game b{display:block;font-size:22px;margin-bottom:4px}
+a.game span{color:#5b6270;font-size:14px}
+a.game i{display:inline-block;margin-top:12px;font-style:normal;background:var(--accent);color:#fff;border-radius:8px;padding:4px 10px;font-weight:700;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>WhyGames</h1>
+  <p class="lead">Small games made one corner at a time.</p>
+  <div class="grid">
+    <a class="game" href="badminton/">
+      <b>Badminton</b>
+      <span>3D badminton with charged shots, spikes, jumps, an AI opponent, online 1v1 parties, drills and match records. Keyboard and mouse.</span>
+      <i>PLAY</i>
+    </a>
+    <a class="game" href="boxing/">
+      <b>Boxing</b>
+      <span>Low-poly 3D boxing: 4 opponents, charged hooks, combos and a special hook. Keyboard and mouse, or touch controls on phones and tablets.</span>
+      <i>PLAY</i>
+    </a>
+  </div>
+</main>
+</body>
+</html>
