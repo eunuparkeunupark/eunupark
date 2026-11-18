@@ -24,5 +24,9 @@ test('private_key 의 \\n 이 실제 줄바꿈으로 바뀐 경우 (Vercel 붙�
 })
 test('CRLF 줄바꿈', () => { ok(pretty.replaceAll('\\n', '\r\n').replaceAll('\n  "', '\r\n  "')) })
 test('읽을 수 없는 값은 null (비밀을 노출하지 않음)', () => {
-  for (const v of ['', '   ', 'hello', '{"a":1}', '{', undefined, null, 42]) assert.equal(parseServiceAccount(v), null, String(v))
+  for (const v of ['', '   ', 'hello', '{', undefined, null, 42]) assert.equal(parseServiceAccount(v), null, String(v))
+})
+
+test('JSON 이지만 필드가 빠진 값은 객체로 돌려준다 (필드 검증은 admin.js 가 service_account_incomplete 로 처리)', () => {
+  assert.deepEqual(parseServiceAccount('{"a":1}'), { a: 1 })
 })
