@@ -1,2 +1,2 @@
-// Paste the Google Apps Script Web app URL (ends with /exec) between the quotes to log every visitor into your sheet.
-window.CHEER_SHEET_URL = '';
+// Google Apps Script Web app URL: every cheer-page entry is logged to the linked spreadsheet.
+window.CHEER_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxAQSPuhoHnB0kZqREScYhJ3f82nO7Fymisjz_Cdk7ip8A2OfukbZMMLpK-LXTlo_23Xw/exec';
