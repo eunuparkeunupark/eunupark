@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo. (invest/pin/connect/study 는 경로 분리 후 추가 예정)
+// 현재 포함: whyhot, whymemo, whystudy. (invest/pin/connect 는 users/{uid} 경로 충돌이라 분리 후 추가 예정)
 rules_version = '2';
 
 service cloud.firestore {
@@ -73,5 +73,17 @@ service cloud.firestore {
     match /users/{uid}/memos/{memoId} {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
+
+    // whystudy: 소유자(허용 이메일) 전용. 문제 은행은 College Board 콘텐츠라 공개하지 않는다.
+    function studyOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['tcoaep@gmail.com'];
+    }
+    match /bank/{doc} { allow read, write: if studyOwner(); }
+    match /figures/{doc} { allow read, write: if studyOwner(); }
+    match /figs/{doc} { allow read, write: if studyOwner(); }
+    // users/{uid}/attempts 등. memos 는 위의 whymemo 규칙과 OR 로 합쳐진다(둘 다 본인 uid 만 해당).
+    match /users/{uid}/{rest=**} { allow read, write: if studyOwner() && request.auth.uid == uid; }
   }
 }
