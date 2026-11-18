@@ -1,0 +1,445 @@
+// WhyConnect front-end: tiny hash router + vanilla DOM (no build step).
+import * as data from './data.js';
+import { renderComposer } from './composer.js';
+import { sanitizeToFragment } from './richtext.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/* ---------- helpers ---------- */
+function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') node.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+    else if (k === 'html') node.innerHTML = v; // only ever used with constant strings
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  const add = (c) => {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) c.forEach(add);
+    else node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  };
+  children.forEach(add);
+  return node;
+}
+
+const ICONS = {
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
+  play: '<svg viewBox="0 0 64 64"><path fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round" d="M16 10l36 22-36 22Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>',
+};
+const icon = (name, cls) => h('span', { class: cls, html: ICONS[name], style: { display: 'contents' } });
+const statEl = (name, n) => h('span', { class: 'stat' }, icon(name), n);
+
+function timeAgo(ms) {
+  const s = Math.max(1, Math.round((Date.now() - ms) / 1000));
+  const units = [['y', 31536000], ['mo', 2592000], ['w', 604800], ['d', 86400], ['h', 3600], ['m', 60]];
+  for (const [u, n] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
+  return 'just now';
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+function avatarEl(user, size) {
+  const px = { width: `${size}px`, height: `${size}px` };
+  if (user?.avatar) return h('img', { class: 'avatar', src: user.avatar, alt: '', referrerpolicy: 'no-referrer', style: px });
+  const name = user?.name || '?';
+  let hue = 0;
+  for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return h('span', { class: 'avatar', style: { ...px, background: `hsl(${hue} 45% 45%)` } }, initials);
+}
+
+/* ---------- state ---------- */
+let me = null;
+let cleanup = () => {};
+
+/* ---------- account area ---------- */
+function renderAccount() {
+  const box = $('#account');
+  box.replaceChildren();
+  if (!me) {
+    box.append(h('button', { class: 'login-btn', onClick: () => openAuthModal('login') }, 'Log in'));
+    return;
+  }
+  const menu = h('div', { class: 'menu', hidden: true },
+    h('div', { class: 'who' }, `Signed in as @${me.username}`),
+    h('a', { href: `#/u/${me.username}` }, 'My page'),
+    h('button', { onClick: () => { menu.hidden = true; openEditProfile(); } }, 'Edit profile'),
+    h('button', { onClick: logout }, 'Log out'));
+  const btn = h('button', {
+    class: 'avatar-btn', 'aria-label': 'Account menu', 'aria-haspopup': 'menu',
+    onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; },
+  }, avatarEl(me, 64));
+  box.append(btn, menu);
+}
+document.addEventListener('click', (e) => {
+  const menu = $('#account .menu');
+  if (menu && !menu.contains(e.target)) menu.hidden = true;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeModal(); const m = $('#account .menu'); if (m) m.hidden = true; }
+});
+
+async function logout() {
+  await data.logout();
+  me = null;
+  renderAccount();
+  toast('Logged out');
+  route();
+}
+
+/* ---------- modals ---------- */
+let lastFocus = null;
+function openModal(content, { onClose } = {}) {
+  closeModal();
+  lastFocus = document.activeElement;
+  const overlay = h('div', { class: 'overlay', onMousedown: (e) => { if (e.target === overlay) closeModal(); } },
+    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, content));
+  overlay._onClose = onClose;
+  $('#modal-root').append(overlay);
+  (overlay.querySelector('input, textarea, button.drop') || overlay.querySelector('button'))?.focus();
+  return overlay;
+}
+function closeModal() {
+  const o = $('#modal-root .overlay');
+  if (!o) return;
+  o._onClose?.();
+  o.remove();
+  lastFocus?.focus?.();
+}
+
+const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.500 42.600 14.600 48 24 48z"/></svg>';
+
+const AUTH_ERRORS = {
+  'auth/popup-blocked': 'Please allow pop-ups for this site and try again.',
+  'auth/unauthorized-domain': 'This domain is not authorized in Firebase yet (Authentication → Settings → Authorized domains).',
+  'auth/operation-not-allowed': 'Google sign-in is not enabled in Firebase.',
+  'auth/network-request-failed': 'Network error. Check your connection and try again.',
+  'permission-denied': 'Firestore rules rejected this request. Make sure the security rules are published.',
+};
+
+function openAuthModal(mode, then) {
+  const err = h('p', { class: 'form-error' });
+  const btn = h('button', { type: 'button', class: 'google-btn' }, h('span', { html: GOOGLE_G, style: { display: 'contents' } }), 'Continue with Google');
+  btn.addEventListener('click', async () => {
+    err.textContent = ''; btn.disabled = true;
+    try {
+      me = await data.loginWithGoogle();
+      closeModal(); renderAccount(); toast(`Welcome, ${me.name}!`);
+      route(); then?.();
+    } catch (ex) {
+      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) {
+        err.textContent = AUTH_ERRORS[ex.code] || `${ex.message}${ex.code ? ` (${ex.code})` : ''}`;
+      }
+    } finally { btn.disabled = false; }
+  });
+  openModal(h('div', {},
+    h('h2', {}, 'Join WhyConnect'),
+    h('p', { class: 'hint', style: { margin: '0 0 16px', textAlign: 'left' } }, 'Log in to post, like and comment.'),
+    h('div', { class: 'google-slot' }, btn),
+    err,
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'))));
+}
+
+function requireLogin(then) {
+  if (me) return true;
+  openAuthModal('login', then);
+  return false;
+}
+
+function openEditProfile() {
+  const name = h('input', { value: me.name, maxlength: 40, required: true });
+  const bio = h('textarea', { rows: 3, maxlength: 200 }, me.bio || '');
+  const file = h('input', { type: 'file', class: 'sr', accept: 'image/jpeg,image/png,image/webp' });
+  const preview = h('div', {}, avatarEl(me, 64));
+  file.addEventListener('change', () => {
+    if (!file.files[0]) return;
+    preview.replaceChildren(h('img', { class: 'avatar', style: { width: '64px', height: '64px' }, src: URL.createObjectURL(file.files[0]), alt: '' }));
+  });
+  const err = h('p', { class: 'form-error' });
+  const submit = h('button', { class: 'btn', type: 'submit' }, 'Save');
+  openModal(h('form', {
+    onSubmit: async (e) => {
+      e.preventDefault(); submit.disabled = true; err.textContent = '';
+      try {
+        me = await data.updateProfile({ name: name.value.trim(), bio: bio.value, avatarFile: file.files[0] });
+        closeModal(); renderAccount(); toast('Profile updated'); route();
+      } catch (ex) { err.textContent = AUTH_ERRORS[ex.code] || ex.message; submit.disabled = false; }
+    },
+  },
+  h('h2', {}, 'Edit profile'),
+  h('div', { class: 'avatar-pick' }, preview, file, h('button', { class: 'btn ghost', type: 'button', onClick: () => file.click() }, 'Change photo')),
+  h('label', { class: 'field' }, h('span', {}, 'Name'), name),
+  h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
+  err,
+  h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'), submit)));
+}
+
+/* ---------- masonry grid ---------- */
+function postCard(p) {
+  const ratio = Math.min(2.2, Math.max(0.45, p.width / p.height));
+  const overlay = h('div', { class: 'over' },
+    h('div', { class: 't' }, p.title),
+    h('div', { class: 'stats' }, statEl('heart', p.likes), statEl('eye', p.views), statEl('chat', p.comments)));
+  if (p.type === 'post' && !p.thumb) { // text-only article: show the title + start of the text
+    return h('a', { class: 'card text-card', href: `#/p/${p.id}`, style: { aspectRatio: '1' }, 'aria-label': p.title },
+      h('div', { class: 'tc' }, h('div', { class: 'tc-tag' }, 'Post'), h('div', { class: 'tc-title' }, p.title), h('div', { class: 'tc-text' }, p.excerpt)),
+      overlay);
+  }
+  const media = p.thumb || p.type === 'photo'
+    ? h('img', { src: p.thumb || p.media, alt: p.title, loading: 'lazy', draggable: 'false' })
+    : h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true });
+  return h('a', { class: 'card', href: `#/p/${p.id}`, style: { aspectRatio: String(ratio) }, 'aria-label': p.title },
+    media,
+    p.type === 'video' && h('span', { class: 'play', html: ICONS.play }),
+    overlay);
+}
+
+function masonry(posts) {
+  const grid = h('div', { class: 'grid' });
+  let cols = 0;
+  const layout = () => {
+    const w = grid.clientWidth || window.innerWidth;
+    const n = w >= 900 ? 4 : w >= 560 ? 3 : 2;
+    if (n === cols) return;
+    cols = n;
+    const columns = Array.from({ length: n }, () => ({ el: h('div', { class: 'col' }), height: 0 }));
+    for (const p of posts) { // shortest column first, so newest posts stay near the top
+      const col = columns.reduce((a, b) => (b.height < a.height ? b : a));
+      col.el.append(postCard(p));
+      col.height += 1 / Math.min(2.2, Math.max(0.45, p.width / p.height)) + 0.04;
+    }
+    grid.replaceChildren(...columns.map((c) => c.el));
+  };
+  window.addEventListener('resize', layout);
+  const stop = () => window.removeEventListener('resize', layout);
+  queueMicrotask(layout);
+  return { grid, layout, stop };
+}
+
+/* ---------- views ---------- */
+const app = $('#app');
+const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
+
+async function viewFeed({ username, home } = {}) {
+  let type = '';
+  let profile = null;
+  if (username) {
+    try { profile = await data.getUserByUsername(username); } catch (e) { return status('error-box', e.message); }
+    if (!profile) return status('error-box', 'User not found');
+  }
+  const gridBox = h('div');
+  const TYPES = ['', 'photo', 'video', 'post'];
+  const LABELS = { '': 'ALL', photo: 'Photo', video: 'Video', post: 'Post' };
+  const chips = TYPES.map((t) => h('button', {
+    class: 'chip', 'aria-pressed': String(t === type),
+    onClick: () => { type = t; chips.forEach((c, i) => c.setAttribute('aria-pressed', String(TYPES[i] === t))); load(); },
+  }, LABELS[t]));
+
+  app.replaceChildren(
+    profile && h('section', { class: 'profile' },
+      avatarEl(profile, 132),
+      h('h1', {}, profile.name),
+      profile.bio && h('p', { class: 'bio' }, profile.bio),
+      me?.id === profile.id && h('button', { class: 'edit', onClick: openEditProfile }, 'Edit profile')),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, chips),
+    gridBox);
+
+  let m = null;
+  async function load() {
+    m?.stop();
+    let posts;
+    try { posts = await data.listPosts({ type, uid: profile?.id }); } catch (e) { return gridBox.replaceChildren(h('div', { class: 'error-box' }, e.message)); }
+    if (!posts.length) {
+      m = null;
+      return gridBox.replaceChildren(h('div', { class: 'empty' },
+        home || me?.username === username ? 'Nothing here yet — hit the + button to post.' : 'No posts yet.'));
+    }
+    m = masonry(posts);
+    gridBox.replaceChildren(m.grid);
+    m.layout();
+  }
+  cleanup = () => m?.stop();
+  await load();
+}
+
+const MEDIA_HOSTS = ['firebasestorage.googleapis.com', 'storage.googleapis.com', 'localhost', '127.0.0.1'];
+function safeMediaUrl(u) {
+  try { const x = new URL(u); return ['http:', 'https:'].includes(x.protocol) && (MEDIA_HOSTS.includes(x.hostname) || x.hostname.endsWith('.firebasestorage.app')); } catch { return false; }
+}
+
+function blockEl(b) {
+  const ok = b.media && safeMediaUrl(b.media);
+  const media = !ok ? null : b.mediaType === 'video'
+    ? h('video', { src: b.media, poster: b.thumb && safeMediaUrl(b.thumb) ? b.thumb : null, controls: true, playsinline: true, preload: 'metadata' })
+    : h('img', { src: b.media, alt: '', loading: 'lazy' });
+  const text = h('div', { class: 'block-text' });
+  text.append(sanitizeToFragment(b.html)); // never trust stored HTML
+  return h('section', { class: `block${b.side === 'right' ? ' right' : ''}${media ? '' : ' no-media'}` },
+    media && h('div', { class: 'block-media' }, media), text);
+}
+
+async function viewPost(id) {
+  let res;
+  try { res = await data.getPost(id); } catch (e) { return status('error-box', e.message); }
+  if (!res) return status('error-box', 'Post not found');
+  const { post, comments } = res;
+  let replyTo = null;
+  const list = h('div', { class: 'comments', 'aria-label': 'Comments' });
+  const input = h('input', { type: 'text', maxlength: 500, placeholder: 'Type what you think...', 'aria-label': 'Add a comment', autocomplete: 'off' });
+  const replying = h('div', { class: 'replying', hidden: true });
+  const heartLabel = h('span', {}, post.likes);
+  const commentCount = h('span', {}, comments.length);
+  const viewsEl = h('span', {}, post.views);
+
+  const setReply = (c) => {
+    replyTo = c;
+    replying.hidden = !c;
+    replying.replaceChildren(h('span', {}, c ? `Replying to ${c.author.name}` : ''),
+      h('button', { type: 'button', onClick: () => setReply(null) }, '✕'));
+    if (c) input.focus();
+  };
+
+  const commentEl = (c, isReply) => h('div', { class: `comment${isReply ? ' reply' : ''}`, 'data-id': c.id },
+    h('a', { href: `#/u/${c.author.username}` }, avatarEl(c.author, 28)),
+    h('div', {},
+      h('div', { class: 'meta' }, h('b', {}, c.author.name), h('span', {}, timeAgo(c.createdAt))),
+      h('div', { class: 'body' }, c.body),
+      h('div', { class: 'actions' },
+        h('button', { onClick: () => { if (requireLogin()) setReply(c); } }, 'Reply'),
+        (me?.id === c.author.id || me?.id === post.author.id) && h('button', {
+          onClick: async () => {
+            const gone = comments.filter((x) => x.id === c.id || x.parentId === c.id).map((x) => x.id);
+            try { await data.deleteComments(post.id, gone); } catch (e) { return toast(e.message); }
+            comments.splice(0, comments.length, ...comments.filter((x) => !gone.includes(x.id)));
+            commentCount.textContent = comments.length;
+            paintComments();
+          },
+        }, 'Delete'))));
+
+  function paintComments() {
+    list.replaceChildren();
+    const tops = comments.filter((c) => !c.parentId);
+    if (!tops.length) list.append(h('p', { class: 'no-comments' }, 'No comments yet. Say something!'));
+    for (const t of tops) {
+      list.append(commentEl(t, false));
+      comments.filter((c) => c.parentId === t.id).forEach((r) => list.append(commentEl(r, true)));
+    }
+  }
+  paintComments();
+
+  const compose = h('form', {
+    class: 'compose',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const body = input.value.trim();
+      if (!body || !requireLogin()) return;
+      input.disabled = true;
+      try {
+        const comment = await data.addComment(post.id, body, replyTo);
+        comments.push(comment);
+        commentCount.textContent = comments.length;
+        input.value = ''; setReply(null); paintComments();
+        list.scrollTop = list.scrollHeight;
+      } catch (ex) { toast(ex.message); } finally { input.disabled = false; input.focus(); }
+    },
+  }, replying, input);
+  input.addEventListener('focus', () => { if (!me) { input.blur(); requireLogin(); } });
+
+  const like = h('button', { class: 'like-btn', 'aria-pressed': String(post.liked), 'aria-label': 'Like', onClick: async () => {
+    if (!requireLogin()) return;
+    try {
+      const r = await data.toggleLike(post.id);
+      like.setAttribute('aria-pressed', String(r.liked)); heartLabel.textContent = r.likes;
+    } catch (e) { toast(e.message); }
+  } }, icon('heart'), heartLabel);
+
+  const statsRow = h('div', { class: 'post-stats' },
+    like,
+    h('span', { class: 'stat' }, icon('eye'), viewsEl),
+    h('span', { class: 'stat' }, icon('chat'), commentCount),
+    me?.id === post.author.id && h('button', {
+      class: 'del-post',
+      onClick: async () => {
+        if (!confirm('Delete this post?')) return;
+        try { await data.deletePost(post); } catch (e) { return toast(e.message); }
+        toast('Post deleted'); location.hash = `#/u/${me.username}`;
+      },
+    }, 'Delete'));
+  const authorEl = h('a', { class: 'author', href: `#/u/${post.author.username}` }, avatarEl(post.author, 44), post.author.name);
+  const back = () => h('a', { class: 'back', href: `#/u/${post.author.username}` }, icon('back'), `Go back to ${post.author.name}'s page`);
+
+  if (post.type === 'post') {
+    app.replaceChildren(h('div', { class: 'post-wrap wide' },
+      back(),
+      h('article', { class: 'post-card article' },
+        authorEl,
+        h('div', { class: 'article-titlebar' }, h('h1', { class: 'post-title' }, post.title), h('span', { class: 'badge' }, 'Post')),
+        statsRow,
+        h('div', { class: 'blocks' }, post.blocks.map(blockEl)),
+        h('hr', { class: 'article-rule' }),
+        list, compose),
+      back()));
+  } else {
+    const media = post.type === 'video'
+      ? h('video', { src: post.media, poster: post.thumb || null, controls: true, playsinline: true, preload: 'metadata' })
+      : h('img', { src: post.media, alt: post.title });
+    app.replaceChildren(h('div', { class: 'post-wrap' },
+      back(),
+      h('article', { class: 'post-card' },
+        h('div', { class: 'media' }, media),
+        h('div', { class: 'side' }, authorEl, h('h1', { class: 'post-title' }, post.title), statsRow, list, compose))));
+  }
+  document.title = `${post.title} · WhyConnect`;
+
+  const seenKey = `wc-viewed-${post.id}`;
+  let seen = false;
+  try { seen = !!sessionStorage.getItem(seenKey); sessionStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ }
+  if (!seen) {
+    data.addView(post.id)
+      .then(() => { post.views += 1; viewsEl.textContent = post.views; }).catch(() => {});
+  }
+}
+
+/* ---------- router ---------- */
+let routeToken = 0;
+async function route() {
+  const token = ++routeToken;
+  cleanup(); cleanup = () => {};
+  closeModal();
+  document.title = 'WhyConnect';
+  const [, kind, arg] = location.hash.match(/^#\/(u|p)\/([^/?#]+)/) || [];
+  window.scrollTo(0, 0);
+  if (location.hash === '#/new') {
+    if (!me) { location.hash = '#/'; openAuthModal('login', () => { location.hash = '#/new'; }); return; }
+    cleanup = renderComposer({ app, me, h, avatarEl, toast, data, go: (hash) => { location.hash = hash; } });
+    return;
+  }
+  if (kind === 'p') await viewPost(decodeURIComponent(arg));
+  else if (kind === 'u') { await viewFeed({ username: decodeURIComponent(arg) }); }
+  else await viewFeed({ home: true });
+  if (token !== routeToken) return;
+  if (kind === 'u') document.title = `${$('.profile h1')?.textContent || 'Profile'} · WhyConnect`;
+}
+
+window.addEventListener('hashchange', route);
+$('#new-post').addEventListener('click', () => {
+  if (requireLogin(() => { location.hash = '#/new'; })) location.hash = '#/new';
+});
+
+(async () => {
+  me = await data.initAuth();
+  renderAccount();
+  route();
+})();

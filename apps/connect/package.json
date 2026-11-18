@@ -1,0 +1,26 @@
+{
+  "name": "whyconnect",
+  "version": "0.1.0",
+  "description": "WhyConnect - a photo & video SNS",
+  "scripts": {
+    "start": "serve public -l 3000",
+    "dev": "serve public -l 3000",
+    "emulators": "npx firebase-tools emulators:start",
+    "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eunuparkeunupark/whyconnect.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/eunuparkeunupark/whyconnect/issues"
+  },
+  "homepage": "https://github.com/eunuparkeunupark/whyconnect#readme",
+  "type": "module",
+  "devDependencies": {
+    "serve": "^14.2.7"
+  }
+}
