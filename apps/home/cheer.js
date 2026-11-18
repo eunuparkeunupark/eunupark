@@ -81,6 +81,7 @@ async function run(name, b) {
   $('signName').textContent = name;
   $('cardBody').innerHTML = BODY.map(function (p) { return '<p>' + p.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>'; }).join('');
   show('stepResult');
+  fitResult();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   confettiBurst();
 }
@@ -108,6 +109,15 @@ $('links').addEventListener('click', function (e) {
   var l = a.querySelector('.wl');
   CHEERLOG.track('service', (l && l.getAttribute('aria-label')) || a.href, current ? current.name : '');
 });
+
+// shrink the result card (--s) until card + buttons fit the viewport
+function fitResult() {
+  var step = $('stepResult'), head = document.querySelector('.ch-head');
+  if (!step.classList.contains('show')) return;
+  var s = 1; step.style.setProperty('--s', s);
+  while (head.offsetHeight + step.offsetHeight > window.innerHeight && s > 0.62) { s = Math.round((s - 0.03) * 100) / 100; step.style.setProperty('--s', s); }
+}
+addEventListener('resize', fitResult);
 
 // ---------- confetti / streamers ----------
 var cf = $('confetti'), cx = cf.getContext('2d'), parts = [], cfRun = false;

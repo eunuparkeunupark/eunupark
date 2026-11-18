@@ -116,3 +116,15 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
 .chip { background: #f1f1f1; border-radius: 999px; padding: 5px 11px; font-size: 12px; }
 .chip b { margin-left: 4px; }
 .ovbox { overflow: auto; }
+
+/* result screen: sized by --s so card + buttons fit one screen (cheer.js fitResult) */
+#stepResult { --s: 1; }
+#stepResult .card { font-size: calc(16px * var(--s)); width: min(640px, 100%); padding: 1.9em 2.1em; border-radius: 2.5em; }
+#stepResult .cong { font-size: 1.6em; margin: 0 0 .8em; }
+#stepResult .res { font-size: 1.2em; margin: 0 0 .9em; }
+#stepResult .card .body p { font-size: .9em; margin: 0 0 .6em; line-height: 1.7; }
+#stepResult .sign { font-size: 1.25em; margin: .9em 0 0; line-height: 1.7; }
+#stepResult .actions { margin-top: calc(16px * var(--s)); gap: calc(10px * var(--s)); }
+#stepResult .act { font-size: calc(14px * var(--s)); padding: calc(11px * var(--s)) calc(20px * var(--s)); }
+.cheer #stepResult { padding-bottom: 64px; }
+@media (max-width: 640px) { .cheer #stepResult { padding-bottom: 64px; padding-left: 12px; padding-right: 12px; } #stepResult .card { padding: 1.5em 1.3em; } }
