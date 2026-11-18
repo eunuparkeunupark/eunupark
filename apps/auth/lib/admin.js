@@ -1,15 +1,42 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 
-// FIREBASE_SERVICE_ACCOUNT: 서비스 계정 JSON 전체를 base64 로 인코딩한 값 (Vercel 환경변수, 절대 커밋 금지)
-function loadCredential() {
+export class ServerConfigError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.code = code
+  }
+}
+
+// FIREBASE_SERVICE_ACCOUNT: 서비스 계정 JSON 전체(또는 그것을 base64 로 인코딩한 값). Vercel 환경변수, 절대 커밋 금지.
+function loadServiceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT
-  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT is not set')
-  const json = raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8')
-  return cert(JSON.parse(json))
+  if (!raw) throw new ServerConfigError('service_account_missing', 'FIREBASE_SERVICE_ACCOUNT is not set')
+  let json
+  try {
+    json = JSON.parse(raw.trim().startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8'))
+  } catch (e) {
+    throw new ServerConfigError('service_account_unparsable', `FIREBASE_SERVICE_ACCOUNT is not valid JSON (${e.message})`)
+  }
+  if (!json.project_id || !json.client_email || !json.private_key) {
+    throw new ServerConfigError('service_account_incomplete', 'service account JSON is missing project_id / client_email / private_key')
+  }
+  // 로그인 페이지가 쓰는 웹 설정과 같은 프로젝트의 키여야 ID 토큰을 검증할 수 있다
+  try {
+    const web = JSON.parse(process.env.FIREBASE_WEB_CONFIG ?? '')
+    if (web.projectId && web.projectId !== json.project_id) {
+      throw new ServerConfigError(
+        'service_account_project_mismatch',
+        `service account is for "${json.project_id}" but FIREBASE_WEB_CONFIG is for "${web.projectId}"`,
+      )
+    }
+  } catch (e) {
+    if (e instanceof ServerConfigError) throw e
+  }
+  return json
 }
 
 export function adminAuth() {
-  const app = getApps()[0] ?? initializeApp({ credential: loadCredential() })
+  const app = getApps()[0] ?? initializeApp({ credential: cert(loadServiceAccount()) })
   return getAuth(app)
 }
