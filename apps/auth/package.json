@@ -8,7 +8,7 @@
     "test": "node --test \"test/*.test.js\""
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0"
