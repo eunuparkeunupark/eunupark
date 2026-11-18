@@ -1,0 +1,6 @@
+{
+  "name": "copy-study-data",
+  "private": true,
+  "type": "module",
+  "dependencies": { "firebase-admin": "^14.5.0" }
+}
