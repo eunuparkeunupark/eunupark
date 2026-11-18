@@ -142,6 +142,19 @@ $('links').addEventListener('click', function (e) {
   CHEERLOG.track('service', (l && l.getAttribute('aria-label')) || a.href, current ? current.name : '');
 });
 
+// feedback form
+var fbLast = 0;
+$('fbForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var v = $('fbText').value.trim(), msg = $('fbMsg');
+  if (!v) return;
+  if (Date.now() - fbLast < 4000) { msg.textContent = '잠시 후 다시 보내주세요.'; return; }
+  fbLast = Date.now();
+  CHEERLOG.feedback(v, current ? current.name : '');
+  $('fbText').value = ''; msg.textContent = '소중한 의견 감사합니다!';
+  setTimeout(function () { msg.textContent = ''; }, 5000);
+});
+
 // shrink the result card (--s) until card + buttons fit the viewport
 function fitResult() {
   var step = $('stepResult'), head = document.querySelector('.ch-head');

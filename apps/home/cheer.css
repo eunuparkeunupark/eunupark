@@ -128,3 +128,12 @@ body:not(.tableview) .links { flex: 0 0 auto; margin: auto 0; }
 #stepResult .act { font-size: calc(14px * var(--s)); padding: calc(11px * var(--s)) calc(20px * var(--s)); }
 .cheer #stepResult { padding-bottom: 64px; }
 @media (max-width: 640px) { .cheer #stepResult { padding-bottom: 64px; padding-left: 12px; padding-right: 12px; } #stepResult .card { padding: 1.5em 1.3em; } }
+
+/* feedback */
+.feedback { width: min(520px, 100%); text-align: center; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif; }
+.feedback h3 { margin: 0 0 12px; font-size: 16px; font-weight: 700; color: #222; }
+.feedback form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.feedback textarea { width: 100%; padding: 12px 14px; border: 1px solid #d5d5d5; border-radius: 14px; font: 400 14px/1.5 inherit; resize: vertical; min-height: 84px; background: #fff; color: #111; outline: none; box-sizing: border-box; }
+.feedback textarea:focus { border-color: #111; }
+.fbmsg { min-height: 18px; margin: 8px 0 0; font-size: 13px; color: #2b8a3e; }
+td.wrap { white-space: normal !important; min-width: 240px; max-width: 420px; }
