@@ -16,14 +16,17 @@ function normalizeHost(hostname) {
   return hostname.toLowerCase().replace(/\.$/, '')
 }
 
-function isAllowedHost(hostname, { allowLocalhost }) {
+// extraHosts: 환경변수 EXTRA_ALLOWED_DOMAINS 로 명시한 "정확히 그 호스트"만(와일드카드·하위 도메인 없음).
+// 쿠키 SSO 대상이 아닌 외부 도메인(예: whyhot.net)이 코드 교환 방식으로만 연동할 때 쓴다.
+function isAllowedHost(hostname, { allowLocalhost, extraHosts }) {
   const h = normalizeHost(hostname)
   if (HOST_RE.test(h)) return true
+  if (extraHosts?.includes(h)) return true
   return Boolean(allowLocalhost) && (h === 'localhost' || h.endsWith('.localhost'))
 }
 
 /** 허용되는 절대 URL 이면 정규화된 문자열을, 아니면 null 을 돌려준다. */
-export function parseReturnUrl(input, { allowLocalhost = false } = {}) {
+export function parseReturnUrl(input, { allowLocalhost = false, extraHosts = [] } = {}) {
   if (typeof input !== 'string' || input.length === 0 || input.length > MAX_LEN) return null
   if (BAD_CHARS_RE.test(input)) return null
   // `https:host` 처럼 // 없는 형태도 파서는 받아주지만, 입력 형태는 엄격히 제한한다
@@ -40,7 +43,7 @@ export function parseReturnUrl(input, { allowLocalhost = false } = {}) {
   if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) return null
   if (url.username || url.password) return null
   if (!local && url.port !== '') return null // https 기본 포트(443)는 파서가 ''로 만든다
-  if (!isAllowedHost(url.hostname, { allowLocalhost })) return null
+  if (!isAllowedHost(url.hostname, { allowLocalhost, extraHosts })) return null
 
   return url.href
 }
@@ -56,9 +59,9 @@ export function safeReturnUrl(input, opts) {
 }
 
 /** Origin 헤더 검증(CORS 용). 경로·쿼리가 붙은 값은 Origin 이 아니므로 거부한다. */
-export function isAllowedOrigin(origin, { allowLocalhost = false } = {}) {
+export function isAllowedOrigin(origin, { allowLocalhost = false, extraHosts = [] } = {}) {
   if (typeof origin !== 'string') return false
-  const parsed = parseReturnUrl(origin, { allowLocalhost })
+  const parsed = parseReturnUrl(origin, { allowLocalhost, extraHosts })
   if (!parsed) return false
   return new URL(parsed).origin === origin
 }

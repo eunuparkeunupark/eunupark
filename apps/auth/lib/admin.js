@@ -1,5 +1,6 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
+import { getFirestore } from 'firebase-admin/firestore'
 import { parseServiceAccount } from './serviceAccount.js'
 
 export class ServerConfigError extends Error {
@@ -38,7 +39,14 @@ function loadServiceAccount() {
   return json
 }
 
+function adminApp() {
+  return getApps()[0] ?? initializeApp({ credential: cert(loadServiceAccount()) })
+}
+
 export function adminAuth() {
-  const app = getApps()[0] ?? initializeApp({ credential: cert(loadServiceAccount()) })
-  return getAuth(app)
+  return getAuth(adminApp())
+}
+
+export function adminDb() {
+  return getFirestore(adminApp())
 }

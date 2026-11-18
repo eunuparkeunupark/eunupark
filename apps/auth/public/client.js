@@ -41,3 +41,34 @@ export async function logout({ everywhere = false, authOrigin = AUTH_ORIGIN } = 
     body: JSON.stringify({ everywhere }),
   })
 }
+
+// ───────────── 외부 도메인(예: whyhot.net) 연동: 코드 교환 방식 ─────────────
+// 쿠키를 공유할 수 없는 도메인은 이 함수들을 쓴다. (*.eunupark.com 은 위의 fetchSession 을 쓴다)
+//
+//   버튼 클릭:   location.assign(authorizeUrl())
+//   페이지 로드: const code = takeCodeFromHash(); if (code) { const r = await exchangeCode(code); await signInWithCustomToken(auth, r.customToken) }
+
+/** 인증 서버로 보내는 주소. 이미 로그인돼 있으면 로그인 화면 없이 바로 돌아온다. */
+export function authorizeUrl(returnTo = location.href.split('#')[0], authOrigin = AUTH_ORIGIN) {
+  return `${authOrigin}/api/authorize?return=${encodeURIComponent(returnTo)}`
+}
+
+/** 돌아온 URL 의 #sso_code=… 를 읽고 주소창에서 지운다. 없으면 null. */
+export function takeCodeFromHash() {
+  const m = /(?:^#|&)sso_code=([A-Za-z0-9_-]+)/.exec(location.hash)
+  if (!m) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  return m[1]
+}
+
+/** 코드를 커스텀 토큰으로 교환(1회용). 실패하면 Error(code) 를 던진다. */
+export async function exchangeCode(code, authOrigin = AUTH_ORIGIN) {
+  const res = await fetch(`${authOrigin}/api/exchange`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.error || `http_${res.status}`), { code: data.error })
+  return data // { customToken, user }
+}

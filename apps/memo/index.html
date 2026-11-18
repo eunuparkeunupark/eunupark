@@ -708,6 +708,7 @@ const fromDoc=d=>{const v=d.data();let objs=[];try{objs=JSON.parse(v.data||'[]')
 let unsub=null,uid=null,warned=false;
 let sess=null;
 async function syncSession(){
+  if(auth.authStateReady)await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 비교
   const s=await sso.fetchSession(AUTH);
   if(s.error)return;
   sess=s.user?s:null;
