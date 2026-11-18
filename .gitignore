@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.vercel/
+.turbo/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+*.local
+__pycache__/
+# whystudy: College Board question banks must never be committed
+apps/study/bank*.json
+apps/study/app/bank*.json
