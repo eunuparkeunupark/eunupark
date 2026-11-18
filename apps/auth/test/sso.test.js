@@ -32,8 +32,8 @@ const settings = () => ({ authOrigin: 'https://auth.eunupark.com', allowLocalhos
 const mkDeps = (db, over = {}) => ({
   settings, db: () => db, now: () => NOW,
   verifySession: async () => ({ uid: 'u1' }),
-  createCustomToken: async (uid) => `CT:${uid}`,
-  getUser: async (uid) => ({ uid, email: 'me@x.com', displayName: '박은우', photoURL: null }),
+  createCustomToken: async (uid, claims) => `CT:${uid}:${JSON.stringify(claims)}`,
+  getUser: async (uid) => ({ uid, email: 'Me@X.com', emailVerified: true, displayName: '박은우', photoURL: null }),
   ...over,
 })
 
@@ -159,8 +159,8 @@ test('exchange: 전체 흐름(authorize → exchange)과 재사용/다른 origin
     const ok = mock({ method: 'POST', headers: { origin: 'https://whyhot.net' }, body: { code: code2 } })
     await exchangeHandler(deps)(ok.req, ok.res)
     assert.equal(ok.res.code, 200)
-    assert.equal(ok.res.body.customToken, 'CT:u1')
-    assert.deepEqual(ok.res.body.user, { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null })
+    assert.equal(ok.res.body.customToken, 'CT:u1:{"sso_email":"me@x.com","sso_email_verified":true}', '이메일은 소문자로, 검증 여부와 함께 클레임에 실린다')
+    assert.deepEqual(ok.res.body.user, { uid: 'u1', email: 'Me@X.com', name: '박은우', picture: null })
     assert.equal(ok.res.headers['access-control-allow-origin'], 'https://whyhot.net')
     assert.equal(ok.res.headers['access-control-allow-credentials'], undefined, '자격증명(쿠키) 없이 쓴다')
     assert.equal(ok.res.headers['cache-control'], 'no-store')
@@ -203,4 +203,12 @@ test('session/logout 의 CORS 는 extra 도메인을 허용하지 않는다(쿠�
   } finally {
     if (prev === undefined) delete process.env.EXTRA_ALLOWED_DOMAINS; else process.env.EXTRA_ALLOWED_DOMAINS = prev
   }
+})
+
+test('ssoClaims: 이메일 소문자화, 미검증/없음은 false/빈 문자열', async () => {
+  const { ssoClaims } = await import('../lib/config.js')
+  assert.deepEqual(ssoClaims('A@B.com', true), { sso_email: 'a@b.com', sso_email_verified: true })
+  assert.deepEqual(ssoClaims('a@b.com', false), { sso_email: 'a@b.com', sso_email_verified: false })
+  assert.deepEqual(ssoClaims(undefined, undefined), { sso_email: '', sso_email_verified: false })
+  assert.deepEqual(ssoClaims(null, 'true'), { sso_email: '', sso_email_verified: false }, '문자열 true 는 인정하지 않는다')
 })

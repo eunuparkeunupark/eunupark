@@ -75,10 +75,17 @@ service cloud.firestore {
     }
 
     // whystudy: 소유자(허용 이메일) 전용. 문제 은행은 College Board 콘텐츠라 공개하지 않는다.
+    // SSO(커스텀 토큰) 로그인에는 email 클레임이 없을 수 있어, 인증 서버가 검증해 실어준 sso_email 도 인정한다.
+    function studyEmail() {
+      return request.auth.token.get('sso_email', request.auth.token.get('email', ''));
+    }
+    function studyEmailVerified() {
+      return request.auth.token.get('sso_email_verified', request.auth.token.get('email_verified', false)) == true;
+    }
     function studyOwner() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.token.email in ['tcoaep@gmail.com'];
+        && studyEmailVerified()
+        && studyEmail() in ['tcoaep@gmail.com'];
     }
     match /bank/{doc} { allow read, write: if studyOwner(); }
     match /figures/{doc} { allow read, write: if studyOwner(); }

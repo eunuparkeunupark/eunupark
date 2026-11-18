@@ -5,6 +5,6 @@ import { exchangeHandler } from '../lib/sso.js'
 export default exchangeHandler({
   db: adminDb,
   now: () => Date.now(),
-  createCustomToken: (uid) => adminAuth().createCustomToken(uid),
+  createCustomToken: (uid, claims) => adminAuth().createCustomToken(uid, claims),
   getUser: (uid) => adminAuth().getUser(uid),
 })

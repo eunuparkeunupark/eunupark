@@ -4,7 +4,7 @@
 // CORS: Origin 이 *.eunupark.com 일 때만 응답을 읽을 수 있다.
 
 import { adminAuth } from '../lib/admin.js'
-import { settings } from '../lib/config.js'
+import { settings, ssoClaims } from '../lib/config.js'
 import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
 
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     const auth = adminAuth()
     // checkRevoked: 로그아웃(everywhere)·계정 비활성화가 즉시 반영된다
     const claims = await auth.verifySessionCookie(cookie, true)
-    const customToken = await auth.createCustomToken(claims.uid)
+    const customToken = await auth.createCustomToken(claims.uid, ssoClaims(claims.email, claims.email_verified))
     const ret = typeof req.query?.return === 'string' ? req.query.return : null
     return json(res, 200, {
       // 로그인 페이지가 이미 로그인된 사용자를 바로 돌려보낼 때 쓴다. 검증은 서버가 한다.

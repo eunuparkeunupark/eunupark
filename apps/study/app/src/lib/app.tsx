@@ -54,8 +54,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     let unsub = () => {}
     import('./firebase').then(({ onUser }) => {
-      unsub = onUser(u => {
-        setUser(u ? { name: u.displayName || u.email || 'Student', email: (u.email || '').toLowerCase(), photo: u.photoURL || undefined } : null)
+      unsub = onUser((u, p) => {
+        // SSO(커스텀 토큰) 사용자는 u.email 이 비어 있어 세션 프로필(p)을 우선한다
+        setUser(u ? { name: p?.name || u.displayName || p?.email || u.email || 'Student', email: (p?.email || u.email || '').toLowerCase(), photo: p?.picture || u.photoURL || undefined } : null)
         setAuthReady(true)
       })
     })

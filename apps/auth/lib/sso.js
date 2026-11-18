@@ -8,7 +8,7 @@
 // 토큰은 URL 에 싣지 않고, 코드는 서버 로그/Referer 에 남지 않도록 fragment(#)에 싣는다.
 
 import { createHash, randomBytes } from 'node:crypto'
-import { CODE_TTL_MS, settings } from './config.js'
+import { CODE_TTL_MS, settings, ssoClaims } from './config.js'
 import { applyCors, clearCookie, json, noStore, readCookie } from './http.js'
 import { parseReturnUrl } from './returnUrl.js'
 
@@ -107,7 +107,8 @@ export function exchangeHandler(deps) {
     if (result.error) return json(res, result.error === 'origin_mismatch' ? 403 : 400, { error: result.error })
 
     try {
-      const [customToken, user] = await Promise.all([deps.createCustomToken(result.uid), deps.getUser(result.uid)])
+      const user = await deps.getUser(result.uid)
+      const customToken = await deps.createCustomToken(result.uid, ssoClaims(user.email, user.emailVerified))
       return json(res, 200, {
         customToken,
         user: { uid: user.uid, email: user.email ?? null, name: user.displayName ?? null, picture: user.photoURL ?? null },

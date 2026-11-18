@@ -19,6 +19,12 @@ export function parseExtraHosts(value) {
     .filter((h) => PLAIN_HOST_RE.test(h) && h !== 'eunupark.com' && !h.endsWith('.eunupark.com'))
 }
 
+// 커스텀 토큰으로 로그인한 사용자는 request.auth.token.email 이 비어 있을 수 있다.
+// 그래서 이메일 기반 규칙(예: whystudy 소유자 확인)을 위해 서버가 검증한 값을 별도 클레임으로 싣는다.
+export function ssoClaims(email, verified) {
+  return { sso_email: typeof email === 'string' ? email.toLowerCase() : '', sso_email_verified: verified === true }
+}
+
 // 코드 수명 / 길이
 export const CODE_TTL_MS = 30 * 1000
 
