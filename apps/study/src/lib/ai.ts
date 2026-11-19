@@ -20,7 +20,8 @@ export async function callAI<T>(body: object): Promise<T> {
   return j as T
 }
 
-export const aiAvailable = FIREBASE_ENABLED
+// VITE_AI_LOCAL=1: show AI buttons in local mode too (for testing against a mocked /api/ai)
+export const aiAvailable = FIREBASE_ENABLED || import.meta.env.VITE_AI_LOCAL === '1'
 
 const plain = (h: string) => h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()
 
@@ -38,7 +39,7 @@ export function qPayload(q: Question, mine: string, secs?: number): QPayload {
   }
 }
 
-async function imageOf(p: Part | null | undefined, store: Store | null): Promise<{ media_type: string; data: string } | null> {
+export async function imageOf(p: Part | null | undefined, store: Store | null): Promise<{ media_type: string; data: string } | null> {
   if (!p || p.type !== 'img') return null
   const src = p.src ?? (p.ref && store ? await store.getFigure(p.ref) : undefined)
   const m = src?.match(/^data:(image\/[a-z]+);base64,(.+)$/)

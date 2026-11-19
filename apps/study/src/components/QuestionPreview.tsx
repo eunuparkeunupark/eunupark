@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Question } from '../lib/types'
-import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
+import { ChoiceBody, Figure, Html, Passage, choiceCount } from './QuestionContent'
 import { answerLabel, isCorrect } from '../lib/grading'
 import DiffBars from './DiffBars'
 
@@ -24,7 +24,7 @@ export default function QuestionPreview({ q, onClose, yourAnswer }: { q: Questio
 
 export function QuestionReview({ q, show, yourAnswer }: { q: Question; show: boolean; yourAnswer?: string }) {
   const math = q.section === 'MATH'
-  const n = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
+  const n = choiceCount(q)
   return (
     <div className="review-q vocab-src" data-qid={q.id}>
       <div className={`review-cols ${math ? 'math' : ''}`}>

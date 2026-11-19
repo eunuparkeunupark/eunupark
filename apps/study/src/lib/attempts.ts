@@ -17,13 +17,14 @@ export function nextNo(list: Attempt[]) {
 export function makeAttempt(p: {
   no: number; kind: TestKind; title?: string; modules: ModuleState[]; pausable: boolean; adaptive: boolean
   minutesPerModule: number | null; timeLabel: string; extended: boolean
-  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }; mode?: 'test' | 'tutor'
+  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }; mode?: 'test' | 'tutor'; ai?: boolean
 }): Attempt {
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     no: p.no, kind: p.kind, title: p.title ?? KIND_LABEL[p.kind], createdAt: Date.now(), status: 'active',
     pausable: p.pausable, adaptive: p.adaptive, timeLabel: p.timeLabel, minutesPerModule: p.minutesPerModule,
     extended: p.extended, modules: p.modules, current: 0, plan: p.plan, limitBySection: p.limitBySection, mode: p.mode ?? 'test',
+    ...(p.ai ? { ai: true } : {}),
   }
 }
 

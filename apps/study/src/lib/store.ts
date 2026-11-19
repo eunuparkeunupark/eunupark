@@ -31,6 +31,9 @@ export interface Store {
   /** Highlights/underlines of one attempt */
   getAnnots(aid: string): Promise<AnnotItem[]>
   saveAnnots(aid: string, items: AnnotItem[]): Promise<void>
+  /** AI-made look-alike questions (kept apart from the College Board bank) */
+  getAiQuestions(): Promise<Question[]>
+  saveAiQuestions(qs: Question[]): Promise<void>
 }
 export interface AnnotItem { k: string; h: string }
 
@@ -94,6 +97,8 @@ class LocalStore implements Store {
     return (await getMany<VocabSession | undefined>(ks)).filter((x): x is VocabSession => !!x).sort((a, b) => b.createdAt - a.createdAt)
   }
   async getVocab(id: string) { return get<VocabSession>('vrec:' + id) }
+  async getAiQuestions() { return (await get<Question[]>('aiq')) ?? [] }
+  async saveAiQuestions(qs: Question[]) { const cur = await this.getAiQuestions(); const m = new Map(cur.map(q => [q.id, q])); qs.forEach(q => m.set(q.id, q)); await set('aiq', [...m.values()]) }
   async saveVocab(s: VocabSession) { await set('vrec:' + s.id, s) }
   async deleteVocab(id: string) { await del('vrec:' + id) }
   async getAnnots(aid: string) { return (await get<AnnotItem[]>('ann:' + aid)) ?? [] }

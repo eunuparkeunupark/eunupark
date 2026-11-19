@@ -28,6 +28,7 @@ interface Ctx {
   recomputeProgress: () => Promise<void>
   /** Mark every question of these sections as unsolved again (records stay). */
   resetProgress: (sections: Section[]) => Promise<void>
+  addAiQuestions: (qs: Question[]) => Promise<void>
 }
 
 const AppCtx = createContext<Ctx>(null!)
@@ -38,6 +39,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false)
   const [store, setStore] = useState<Store | null>(null)
   const [bank, setBank] = useState<Question[]>([])
+  const [aiQs, setAiQs] = useState<Question[]>([])
   const [progress, setProgress] = useState<Progress>({})
   const [ready, setReady] = useState(false)
   const [words, setWords] = useState<MyWord[]>([])
@@ -68,8 +70,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const s = await getStore()
     setStore(s)
-    const [b, p, w, we] = await Promise.all([s.loadBank(), s.getProgress(), s.getWords(), s.getWordEdits().catch(() => ({}))])
-    setBank(b); setProgress(p); setWords(w); setWordEdits(we); setReady(true)
+    const [b, p, w, we, ai] = await Promise.all([s.loadBank(), s.getProgress(), s.getWords(), s.getWordEdits().catch(() => ({})), s.getAiQuestions().catch(() => [] as Question[])])
+    setBank(b); setAiQs(ai); setProgress(p); setWords(w); setWordEdits(we); setReady(true)
   }, [])
 
   useEffect(() => {
@@ -88,7 +90,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const e = fn(editsRef.current); editsRef.current = e; setWordEdits(e)
     if (store) await store.saveWordEdits(e)
   }
-  const bankById = new Map(bank.map(q => [q.id, q]))
+  // AI look-alikes resolve like bank questions (records point at them) but never feed the test builder
+  const bankById = new Map([...aiQs, ...bank].map(q => [q.id, q]))
+  const addAiQuestions = async (qs: Question[]) => {
+    if (!store || !qs.length) return
+    await store.saveAiQuestions(qs)
+    setAiQs(cur => [...cur.filter(x => !qs.some(q => q.id === x.id)), ...qs])
+  }
   const recomputeProgress = async () => {
     if (!store) return
     const [atts, resetAt] = await Promise.all([store.listAttempts(), store.getResetAt()])
@@ -105,7 +113,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     await recomputeProgress()
   }
   return (
-    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords, wordEdits, saveWordEdits, recomputeProgress, resetProgress }}>
+    <AppCtx.Provider value={{ mode: FIREBASE_ENABLED ? 'firebase' : 'local', user, authReady, allowed, store, bank, bankById, progress, ready, refresh, setProgress, signIn, signOut, words, saveWords, wordEdits, saveWordEdits, recomputeProgress, resetProgress, addAiQuestions }}>
       {children}
     </AppCtx.Provider>
   )

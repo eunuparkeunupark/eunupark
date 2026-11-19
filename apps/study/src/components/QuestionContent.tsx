@@ -60,6 +60,7 @@ export function Passage({ parts: raw, native, annot }: { parts: Part[]; native?:
     }
     flush(i)
     if (p.type === 'p') out.push(wrap(i, <p key={i} className={[(p as { verse?: boolean }).verse ? 'verse' : '', p.quote ? 'quote' : ''].filter(Boolean).join(' ') || undefined} dangerouslySetInnerHTML={{ __html: p.html }} />))
+    else if (p.type === 'html') out.push(wrap(i, <div key={i} className="ptable" dangerouslySetInnerHTML={{ __html: p.html }} />))
     else out.push(<Figure key={i} part={p} native={native} />)
   })
   flush(parts.length)
@@ -70,6 +71,9 @@ export const Html = ({ html, className }: { html: string; className?: string }) 
   <span className={className} dangerouslySetInnerHTML={{ __html: html }} />
 
 /** One choice body: text (R&W) or an image (Math). */
+/** Number of answer choices (math choices are images, AI-made math choices are text). */
+export const choiceCount = (q: import('../lib/types').Question) => q.choiceImgs?.length || q.choices.length
+
 export function ChoiceBody({ q, i }: { q: import('../lib/types').Question; i: number }) {
   const img = q.choiceImgs?.[i]
   if (img && img.type === 'img') return <Figure part={img} native />

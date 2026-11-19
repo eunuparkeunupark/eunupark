@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AiOverlay from '../components/AiOverlay'
+import { aiSwap } from '../lib/aiGen'
+import { aiAvailable } from '../lib/ai'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import SideArrows from '../components/SideArrows'
@@ -10,8 +13,8 @@ import {
   buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, MIX_M2_HARD, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
   type CustomRow,
 } from '../lib/blueprint'
-import { makeAttempt, newModule, nextNo } from '../lib/attempts'
-import type { Difficulty, Question, Section, TestKind } from '../lib/types'
+import { KIND_LABEL, makeAttempt, newModule, nextNo } from '../lib/attempts'
+import type { Difficulty, ModuleState, Question, Section, TestKind } from '../lib/types'
 
 const PLANS: Partial<Record<TestKind, Section[]>> = { full: ['RW', 'RW', 'MATH', 'MATH'], rw: ['RW', 'RW'], rwhalf: ['RW'], math: ['MATH', 'MATH'], mathhalf: ['MATH'] }
 const STRUCT = { RW: RW_STRUCTURE, MATH: MATH_STRUCTURE }
@@ -25,7 +28,7 @@ const STATUS_LABEL: Record<Status, string> = { unsolved: '안푼거', solved: '�
 
 export default function NewTest() {
   const nav = useNavigate()
-  const { bank, progress, store, resetProgress } = useApp()
+  const { bank, progress, store, resetProgress, addAiQuestions, bankById } = useApp()
   const [resetOpen, setResetOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
 
@@ -60,6 +63,8 @@ export default function NewTest() {
   // ----- right: test config -----
   const [kind, setKind] = useState<TestKind>('rw')
   const [halfMod, setHalfMod] = useState<1 | 2>(1)
+  const [useAi, setUseAi] = useState(false)
+  const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [bpSec, setBpSec] = useState<Section>('RW')   // which section's table to show for Full TEST
   const [rows, setRows] = useState<CustomRow[]>([])
   const [timeOpt, setTimeOpt] = useState<TimeOpt>('std')
@@ -140,7 +145,7 @@ export default function NewTest() {
     const min = minFor(sec0)
     const limit = min == null ? null : min * 60
     const bySec = (x: Section) => { const m = minFor(x); return m == null ? null : m * 60 }
-    let mods
+    let mods: ModuleState[]
     let shortfall = 0
     if (kind === 'custom') {
       let qs: Question[]
@@ -160,10 +165,25 @@ export default function NewTest() {
     }
     if (shortfall > 0 && !confirm(`문제은행에 해당 유형이 부족해서 ${shortfall}문제가 빠지거나 같은 도메인 문제로 대체됐어. 그래도 시작할까?`)) return
     setBusy(true)
+    if (useAi) {
+      // swap every question for an AI look-alike before the test starts
+      try {
+        const out = []
+        for (const m of mods) {
+          const qs = m.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
+          const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
+          if (r.failed) setMsg(`${r.failed}문제는 AI가 못 만들어서 원래 문제로 넣었어`)
+          out.push({ ...m, qids: r.list.map(q => q.id) })
+        }
+        mods = out
+      } catch (e) { setGen(null); setBusy(false); setMsg((e as Error).message); return }
+      setGen(null)
+    }
     const all = await store.listAttempts()
     const tl = mode === 'tutor' ? 'Tutor' : timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
     const a = makeAttempt({
-      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1,
+      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1, ai: useAi || undefined,
+      title: useAi ? `${KIND_LABEL[kind]} · AI` : undefined,
       minutesPerModule: min, timeLabel: tl, extended: timeOpt === 'ext',
       mode, plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })
@@ -407,7 +427,11 @@ export default function NewTest() {
               {qCount}문제 · {modules > 1 ? `모듈당 ` : ''}{mode === 'tutor' ? 'Tutor · 시간 제한 없음' : timeOpt === 'unl' ? '시간 제한 없음' : `${minutesText}분`}
             </div>
             {msg && <div className="error">{msg}</div>}
-            <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>Start</button>
+            <div className="start-row">
+              {aiAvailable && <button className={`pill ai-toggle ${useAi ? 'on' : ''}`} title="켜고 Start를 누르면 Sonnet이 같은 유형·난이도·구성의 새 문제로 바꿔서 시험지를 만들어" onClick={() => setUseAi(!useAi)}>AI</button>}
+              <button className="pill start" disabled={busy || (kind === 'custom' && customCount === 0)} onClick={start}>{busy && gen ? 'AI 문제 만드는 중…' : 'Start'}</button>
+            </div>
+            {gen && <AiOverlay done={gen.done} total={gen.total} />}
           </div>
         </div>
       </div>

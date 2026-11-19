@@ -131,6 +131,17 @@ export function createFirebaseStore(): Store {
       return s.exists() ? (s.data() as VocabSession) : undefined
     },
     async saveVocab(v) { await setDoc(doc(db, 'users', uid(), 'vocab', v.id), clean(v)) },
+    async getAiQuestions() {
+      const snap = await getDocs(collection(db, 'users', uid(), 'aiq'))
+      return snap.docs.map(d => d.data() as Question)
+    },
+    async saveAiQuestions(qs) {
+      for (let i = 0; i < qs.length; i += 400) {
+        const b = writeBatch(db)
+        qs.slice(i, i + 400).forEach(q => b.set(doc(db, 'users', uid(), 'aiq', q.id), clean(q)))
+        await b.commit()
+      }
+    },
     async deleteVocab(id) { await deleteDoc(doc(db, 'users', uid(), 'vocab', id)) },
     async saveDrill(d) {
       // session holds nested arrays (missed: [word, n][]), which Firestore can't store directly

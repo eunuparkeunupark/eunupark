@@ -72,7 +72,7 @@ export function slowCorrect(entries: Entry[], progress: Progress, section: Secti
 }
 
 /** A practice attempt from a list of questions: one module per section (R&W first), standard time. */
-export async function startPractice(store: Store, qs: Question[], title: string, kind: 'retry' | 'custom' = 'retry'): Promise<Attempt> {
+export async function startPractice(store: Store, qs: Question[], title: string, kind: 'retry' | 'custom' = 'retry', ai = false): Promise<Attempt> {
   const all = await store.listAttempts()
   const secs: Section[] = (['RW', 'MATH'] as Section[]).filter(s => qs.some(q => q.section === s))
   const modules = secs.map(s => {
@@ -81,7 +81,7 @@ export async function startPractice(store: Store, qs: Question[], title: string,
   })
   const mins = modules.map(m => Math.round((m.limitSec ?? 0) / 60))
   const a = makeAttempt({
-    no: nextNo(all), kind, title, modules, pausable: true, adaptive: false,
+    no: nextNo(all), kind, title: ai ? `${title} · AI` : title, modules, pausable: true, adaptive: false, ai,
     minutesPerModule: mins[0], timeLabel: `${mins.join('/')} min`, extended: false,
   })
   await store.saveAttempt(a)

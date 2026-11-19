@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/app'
 import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
-import { ChoiceBody, Figure, Html, Passage } from '../components/QuestionContent'
+import { ChoiceBody, Figure, Html, Passage, choiceCount } from '../components/QuestionContent'
 import Annotatable from '../components/Annotatable'
 import KoRationale from '../components/KoRationale'
 import NotesBoxes from '../components/NotesBoxes'
@@ -13,13 +13,16 @@ import { answerLabel, isCorrect } from '../lib/grading'
 import { Calculator, ReferenceSheet } from '../components/MathTools'
 import DrawLayer, { type DrawStore } from '../components/Scratchpad'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
+import AiOverlay from '../components/AiOverlay'
+import { aiSwap } from '../lib/aiGen'
 
 type View = 'question' | 'review' | 'transition'
 
 export default function TestRunner() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store, bank, bankById, progress, user, recomputeProgress, words } = useApp()
+  const { store, bank, bankById, progress, user, recomputeProgress, words, addAiQuestions } = useApp()
+  const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [a, setA] = useState<Attempt | null>(null)
   useAttemptAnnots(id)
   const [idx, setIdx] = useState(0)
@@ -116,7 +119,15 @@ export default function TestRunner() {
     let next: Attempt = { ...cur, modules }
     const plan = cur.plan ?? (cur.adaptive ? (['RW', 'RW'] as const) : undefined)
     if (plan && cur.current + 1 < plan.length && modules.length === cur.current + 1) {
-      const nm = buildNextModule({ ...next, plan: [...plan] }, bank, bankById, progress)
+      let nm = buildNextModule({ ...next, plan: [...plan] }, bank, bankById, progress)
+      if (cur.ai && nm.qids.length) {
+        // AI test: the next module is made of look-alikes too
+        try {
+          const qs = nm.qids.map(id => bankById.get(id)).filter((x): x is Question => !!x)
+          nm = { ...nm, qids: (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list.map(x => x.id) }
+        } catch (e) { alert(`${(e as Error).message} — 다음 모듈은 원래 문제로 낼게.`) }
+        setGen(null)
+      }
       if (nm.qids.length === 0) { finishing.current = false; alert('다음 모듈에 쓸 문제가 문제은행에 없어. 지금까지 푼 걸로 끝낼게.') }
       else next = { ...next, plan: [...plan], modules: [...modules, nm] }
     }
@@ -387,7 +398,7 @@ export default function TestRunner() {
               </div>
             ) : (
             <div className="choices" ref={choicesRef}>
-              {Array.from({ length: mathMod ? (q.choiceImgs?.length ?? 0) : q.choices.length }, (_, i) => {
+              {Array.from({ length: choiceCount(q) }, (_, i) => {
                 const L = 'ABCD'[i]
                 const sel = mod.answers[q.id] === L
                 const crossed = (mod.eliminated[q.id] || []).includes(L)
@@ -452,6 +463,7 @@ export default function TestRunner() {
       </footer>
 
       <Calculator open={calcOn} slot={calcSlot} />
+      {gen && <AiOverlay done={gen.done} total={gen.total} />}
       {refOpen && <ReferenceSheet onClose={() => setRefOpen(false)} />}
       {endOpen && (
         <div className="pause-bg" onClick={() => setEndOpen(false)}>

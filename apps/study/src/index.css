@@ -1013,3 +1013,18 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rd-bare .rd-grid.with-tabs { height: 100vh; padding: 16px 24px; }
 .rd-bare .rd-left { height: 100%; }
 .rd-bare .sc-card { height: 100%; }
+
+/* AI-made table inside a passage */
+.passage .ptable { margin: 0 0 14px; overflow-x: auto; }
+.passage .ptable table { border-collapse: collapse; font-family: Inter, sans-serif; font-size: 14px; margin: 0 auto; }
+.passage .ptable th, .passage .ptable td { border: 1px solid var(--border-strong); padding: 6px 10px; text-align: left; }
+.passage .ptable th { background: var(--surface-2); font-weight: 700; }
+.passage .ptable caption { font-weight: 700; padding-bottom: 6px; font-family: Inter, sans-serif; }
+.ai-badge { display: inline-flex; align-items: center; margin-right: 8px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--info-soft); color: var(--info); font-size: var(--fs-xs); font-weight: 800; }
+.ai-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(22, 24, 29, .35); display: grid; place-items: center; }
+.ai-overlay-card { background: var(--surface); border-radius: var(--r-lg); padding: 24px 28px; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sh-pop); }
+.ai-overlay-card .muted { font-size: var(--fs-xs); }
+.start-row { display: flex; gap: 8px; align-items: stretch; }
+.start-row .start { flex: 1; }
+.ai-toggle { flex: none; min-width: 64px; font-weight: 800; }
+.ai-toggle.on { background: var(--info); border-color: var(--info); color: #fff; }

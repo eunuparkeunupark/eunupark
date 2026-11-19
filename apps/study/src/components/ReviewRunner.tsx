@@ -18,7 +18,7 @@ import FsButton from './FsButton'
 import { NOTE_FIELDS, noteVal, notePatch } from '../lib/noteFields'
 import DrawLayer, { type DrawStore } from './Scratchpad'
 import { Calculator } from './MathTools'
-import { ChoiceBody, Figure, Html, Passage } from './QuestionContent'
+import { ChoiceBody, Figure, Html, Passage, choiceCount } from './QuestionContent'
 
 interface View { mi: number; idx: number }
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -144,7 +144,7 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
   const paperOn = math && paperFor === q.id
   const calcOn = calcOpen && math
   const secs = mod.timeSpent[q.id] || 0
-  const count = math ? (q.choiceImgs?.length ?? 0) : q.choices.length
+  const count = choiceCount(q)
   const note = notes[q.id] ?? { at: 0 }
   const hasNote = (id: string) => !!(notes[id]?.why || noteVal(notes[id], 'tr'))
   const ak = (area: string) => ({ k: `r:${a.id}:${q.id}:${area}`, fb: `t:${a.id}:${q.id}:${area}` })
@@ -156,7 +156,7 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
       <div className="sc-head">
         {tabs && <div className="rv-tabs">{tabs}</div>}
         {onBack && <button className="btn sm rv-back" onClick={onBack} title="Analytics로 돌아가기" aria-label="Analytics로 돌아가기"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 2 4 8l6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
-        <div className="sc-meta">{mod.marked.includes(q.id) && <span className="rv-mark" title="Mark for Review"><svg className="bm" viewBox="0 0 12 16" width="12" height="16" aria-hidden="true"><path d="M1.4 1.4h9.2v12.8L6 10.9l-4.6 3.3z" /></svg>Marked</span>}<b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
+        <div className="sc-meta">{mod.marked.includes(q.id) && <span className="rv-mark" title="Mark for Review"><svg className="bm" viewBox="0 0 12 16" width="12" height="16" aria-hidden="true"><path d="M1.4 1.4h9.2v12.8L6 10.9l-4.6 3.3z" /></svg>Marked</span>}{q.ai && <span className="ai-badge" title={`AI가 ${q.ai.from} 문제를 본떠 만든 문제`}>AI</span>}<b>{q.id}</b> · {q.domain} · {q.skill} · <DiffBars d={q.difficulty} /> {q.difficulty}</div>
         <div className="rv-tools">
           {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
           {math && <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>}

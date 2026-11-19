@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AiOverlay from '../components/AiOverlay'
+import { aiAvailable } from '../lib/ai'
+import { aiSwap } from '../lib/aiGen'
 import TopNav from '../components/TopNav'
 import DiffBars from '../components/DiffBars'
 import Pagination from '../components/Pagination'
@@ -20,7 +23,9 @@ const pct = (c: number, n: number) => (n ? Math.round((c / n) * 100) : 0)
 
 export default function Analysis() {
   const nav = useNavigate()
-  const { store, bank, bankById, progress } = useApp()
+  const { store, bank, bankById, progress, addAiQuestions } = useApp()
+  const [useAi, setUseAi] = useState(false)
+  const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [atts, setAtts] = useState<Attempt[] | null>(null)
   const [sec, setSec] = useState<Section>('RW')
   const [book, setBook] = useState<Book>('open')
@@ -63,10 +68,16 @@ export default function Analysis() {
       setAi(v); try { localStorage.setItem('ws-ai-' + sec, JSON.stringify(v)) } catch { /* ignore */ }
     } catch (e) { setAiErr((e as Error).message) } finally { setAiBusy(false) }
   }
-  async function go(qs: Question[], title: string) {
+  async function go(list0: Question[], title: string) {
+    let qs = list0
     if (!store || qs.length === 0) return
     setBusy(true)
-    const a = await startPractice(store, qs, title, title.startsWith('약점') ? 'custom' : 'retry')
+    if (useAi) {
+      try { qs = (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list }
+      catch (e) { setGen(null); setBusy(false); alert((e as Error).message); return }
+      setGen(null)
+    }
+    const a = await startPractice(store, qs, title, title.startsWith('약점') ? 'custom' : 'retry', useAi)
     nav('/test/run/' + a.id)
   }
   const weakTest = () => {
@@ -78,6 +89,7 @@ export default function Analysis() {
 
   return (
     <div className="page">
+      {gen && <AiOverlay done={gen.done} total={gen.total} />}
       <TopNav section="test" active="analysis" />
       <div className="page-body an-page">
         <div className="page-head">
@@ -116,7 +128,10 @@ export default function Analysis() {
                   ))}
                 </ol>
               )}
+              <div className="start-row">
+              {aiAvailable && <button className={`pill ai-toggle ${useAi ? 'on' : ''}`} title="켜고 누르면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 만들어" onClick={() => setUseAi(!useAi)}>AI</button>}
               <button className="btn primary wide" disabled={busy || weak.length === 0} onClick={weakTest}>약점 3개로 시험 만들기 · {weak.length * 4}문제</button>
+              </div>
             </div>
             <div className="card">
               <div className="card-head"><h2>기록별 정답률</h2><span className="muted small">최근 {trend.length}개</span></div>
@@ -148,6 +163,7 @@ export default function Analysis() {
                 <select className="input sm" value={limit} onChange={e => setLimit(Number(e.target.value))}>
                   {[10, 20, 30, 9999].map(n => <option key={n} value={n}>{n === 9999 ? '전부' : `${n}문제`}</option>)}
                 </select>
+                {aiAvailable && <button className={`pill ai-toggle ${useAi ? 'on' : ''}`} title="켜고 누르면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 풀게 해줘" onClick={() => setUseAi(!useAi)}>AI</button>}
                 <button className="btn primary" disabled={busy || list.length === 0} onClick={retryList}>다시 풀기 · {Math.min(limit, list.length)}</button>
               </div>
             )}

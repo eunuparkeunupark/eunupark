@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
+import AiOverlay from '../components/AiOverlay'
+import { aiSwap } from '../lib/aiGen'
+import { aiAvailable } from '../lib/ai'
 import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
@@ -16,7 +19,9 @@ export default function RecordDetail() {
   const { id } = useParams()
   const nav = useNavigate()
   const [sp] = useSearchParams()
-  const { store, bankById, recomputeProgress } = useApp()
+  const { store, bankById, recomputeProgress, addAiQuestions } = useApp()
+  const [useAi, setUseAi] = useState(false)
+  const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [resuming, setResuming] = useState(false)
   const [tab, setTab] = useState<'q' | 'a'>('q')
   const [pos, setPos] = useState({ mi: 0, idx: 0 })
@@ -45,7 +50,13 @@ export default function RecordDetail() {
   const slow = rows.filter(r => r.ok && r.q && isSlow(r.q, r.t))
   async function practice(list: typeof rows, label: string) {
     if (!store || list.length === 0) return
-    const x = await startPractice(store, list.map(r => r.q!), `Record ${a!.no} ${label}`)
+    let qs = list.map(r => r.q!)
+    if (useAi) {
+      try { qs = (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list }
+      catch (e) { setGen(null); alert((e as Error).message); return }
+      setGen(null)
+    }
+    const x = await startPractice(store, qs, `Record ${a!.no} ${label}`, 'retry', useAi)
     nav('/test/run/' + x.id)
   }
   async function remove() {
@@ -116,6 +127,7 @@ export default function RecordDetail() {
   const byDomain = [...RW_STRUCTURE, ...MATH_STRUCTURE].map(d => ({ d, skills: d.skills.filter(sk => bySkill.has(sk)) })).filter(x => x.skills.length)
   return (
     <div className={`detail rd-page ${tab === 'q' ? 'rd-bare' : ''}`}>
+      {gen && <AiOverlay done={gen.done} total={gen.total} />}
       {tab === 'a' && <TopNav section="test" active="records" />}
       {tab === 'a' && <div className="rd-tabs">{tabSeg}</div>}
       <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
@@ -175,6 +187,7 @@ export default function RecordDetail() {
           </div>
           <div className="res-actions">
             <div className="row2">
+              {aiAvailable && <button className={`pill ai-toggle ${useAi ? 'on' : ''}`} title="켜고 누르면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 풀게 해줘" onClick={() => setUseAi(!useAi)}>AI</button>}
               <button className="pill" disabled={wrong.length === 0} onClick={() => practice(wrong, '오답')}>오답 다시 풀기 · {wrong.length}</button>
               <button className="pill" disabled={slow.length === 0} title={`맞았지만 오래 걸린 문제 (R&W ${slowLimit('RW')}초, Math ${slowLimit('MATH')}초 초과)`} onClick={() => practice(slow, '느린 정답')}>느린 정답 · {slow.length}</button>
             </div>

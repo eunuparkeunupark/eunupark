@@ -4,6 +4,8 @@ export type Section = 'RW' | 'MATH'
 export type Part =
   | { type: 'p'; html: string; quote?: boolean }
   | { type: 'img'; ref?: string; src?: string; w: number; h: number }
+  /** AI-made questions: a table (or other block) written as HTML */
+  | { type: 'html'; html: string }
 
 export interface Question {
   id: string
@@ -23,6 +25,8 @@ export interface Question {
   /** Math: one image per choice (equations are drawn, not text) and the rationale as an image */
   choiceImgs?: (Part | null)[]
   rationaleImg?: Part | null
+  /** Made by AI (Sonnet) as a look-alike of question `from` */
+  ai?: { from: string; at: number }
 }
 
 export type TestKind = 'full' | 'rw' | 'rwhalf' | 'math' | 'mathhalf' | 'custom' | 'retry'
@@ -68,6 +72,8 @@ export interface Attempt {
   ended?: boolean
   /** 'tutor' shows the answer right after you pick (no time limit) */
   mode?: 'test' | 'tutor'
+  /** Questions are AI look-alikes (later modules are made the same way) */
+  ai?: boolean
 }
 
 export interface MyWord {
