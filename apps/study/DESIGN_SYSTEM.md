@@ -1,6 +1,6 @@
 # WhyStudy 디자인 시스템
 
-다른 서비스에 가져다 쓸 수 있게 정리한 문서. 값은 전부 `app/src/index.css` 맨 위 `:root`에 있고, 아래 "CSS 변수 복붙" 블록을 그대로 쓰면 된다.
+다른 서비스에 가져다 쓸 수 있게 정리한 문서. 값은 전부 `src/index.css` 맨 위 `:root`에 있고, 아래 "CSS 변수 복붙" 블록을 그대로 쓰면 된다.
 
 ---
 
@@ -172,4 +172,4 @@ Google Fonts 한 줄로 불러온다:
 body { background:var(--bg); color:var(--text); font-family:Inter,system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo',sans-serif; font-size:var(--fs-sm); line-height:1.45; }
 ```
 
-대표 부품 CSS는 `app/src/index.css`의 "primitives", "app shell" 구역을 그대로 가져가면 된다.
+대표 부품 CSS는 `src/index.css`의 "primitives", "app shell" 구역을 그대로 가져가면 된다.

@@ -12,7 +12,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
 | hot | `apps/hot` | Vite + React + Vercel `/api` | Firebase |
 | pin | `apps/pin` | Vite + React | Firebase |
-| study | `apps/study` (web app in `app/`) | Vite + React + TS, `api/`, Python `tools/` | Firebase |
+| study | `apps/study` | Vite + React + TS, `api/`, Python `tools/` | Firebase |
 | invest | `apps/invest` | Node + static `public/` + `/api` + crons | Firebase |
 
 ## Deploying (Vercel)

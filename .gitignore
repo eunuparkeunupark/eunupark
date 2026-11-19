@@ -11,4 +11,3 @@ dist/
 __pycache__/
 # whystudy: College Board question banks must never be committed
 apps/study/bank*.json
-apps/study/app/bank*.json

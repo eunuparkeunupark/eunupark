@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the word lists from the SAT Vocab Drill HTML into app/public/vocab/data.json.
+"""Extract the word lists from the SAT Vocab Drill HTML into public/vocab/data.json.
 
 Usage: python3 -I tools/build_vocab_data.py [tools/vocab/sat_vocab_drill_src.html]
 Decks: rw (SAT vocab: word, meaning, synonyms, tier, version), math (math terms + formulas, category),
@@ -44,7 +44,7 @@ def dedupe(items):
     return out
 
 data = {'rw': dedupe(rw), 'math': dedupe(math), 'conv': dedupe(conv)}
-out = os.path.join(ROOT, 'app/public/vocab/data.json')
+out = os.path.join(ROOT, 'public/vocab/data.json')
 os.makedirs(os.path.dirname(out), exist_ok=True)
 json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
 print({k: len(v) for k, v in data.items()}, out)
