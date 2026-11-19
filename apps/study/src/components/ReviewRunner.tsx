@@ -201,6 +201,7 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
             })
             return <div ref={choicesRef}>{math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>}</div>
           })()}
+          {!math && <PassageKo key={'c' + q.id} q={q} kind="choices" />}
           <div className="rv-commentary-bar">
             <button className={`btn sm ${open ? 'primary' : ''}`} onClick={() => setExplainMap(m => ({ ...m, [q.id]: !open }))}>Commentary</button>
           </div>

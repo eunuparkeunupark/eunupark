@@ -99,6 +99,16 @@ const PKO = 'ws-pko2:'
 export const cachedPassageKo = (id: string): string => { try { const v = localStorage.getItem(PKO + id) ?? ''; return /[가-힣]/.test(v) ? v : '' } catch { return '' } }
 export const savePassageKo = (id: string, t: string) => { try { localStorage.setItem(PKO + id, t) } catch { /* ignore */ } }
 export const clearPassageKo = (id: string) => { try { localStorage.removeItem(PKO + id) } catch { /* ignore */ } }
+const CKO = 'ws-cko:'
+export const cachedChoicesKo = (id: string): string => { try { const v = localStorage.getItem(CKO + id) ?? ''; return /[가-힣]/.test(v) ? v : '' } catch { return '' } }
+export const saveChoicesKo = (id: string, t: string) => { try { localStorage.setItem(CKO + id, t) } catch { /* ignore */ } }
+/** Haiku: the four answer choices in Korean (A. … B. …). */
+export async function aiChoicesKo(q: Question): Promise<string> {
+  const text = q.choices.map((c, i) => `${'ABCD'[i]}. ${plain(c)}`).join('\n')
+  const t = (await callAI<{ text: string }>({ task: 'passage_ko', passage: text })).text
+  if (!/[가-힣]/.test(t)) throw new Error('번역 결과가 한국어가 아니야')
+  return t
+}
 /** Haiku: the whole passage in Korean. */
 export async function aiPassageKo(q: Question): Promise<string> {
   const passage = qPayload(q, '').passage

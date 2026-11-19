@@ -70,6 +70,8 @@ export interface Attempt {
   total?: number
   savedAt?: number
   ended?: boolean
+  /** Notes for the whole record (오답노트 in the Analytics tab), 5 columns */
+  reviewNotes?: string[]
   /** 'tutor' shows the answer right after you pick (no time limit) */
   mode?: 'test' | 'tutor'
   /** Questions are AI look-alikes (later modules are made the same way) */

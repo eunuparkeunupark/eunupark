@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { aiPassageKo, cachedPassageKo, savePassageKo } from '../lib/ai'
+import { aiChoicesKo, aiPassageKo, cachedChoicesKo, cachedPassageKo, saveChoicesKo, savePassageKo } from '../lib/ai'
 import type { Question } from '../lib/types'
 
 /** "Translate" under the passage: the whole passage in Korean (Haiku), cached on this device. Mount with key={q.id}. */
-export default function PassageKo({ q }: { q: Question }) {
-  const [text, setText] = useState(() => cachedPassageKo(q.id))
+export default function PassageKo({ q, kind = 'passage' }: { q: Question; kind?: 'passage' | 'choices' }) {
+  const ch = kind === 'choices'
+  const [text, setText] = useState(() => (ch ? cachedChoicesKo(q.id) : cachedPassageKo(q.id)))
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => { if (open) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open, busy, text])
-  if (q.section === 'MATH' || !q.passage.some(p => p.type === 'p')) return null
+  if (ch ? !q.choices.length || !!q.choiceImgs?.length : q.section === 'MATH' || !q.passage.some(p => p.type === 'p')) return null
 
   const run = async () => {
     setBusy(true); setErr('')
-    try { const t = await aiPassageKo(q); setText(t); savePassageKo(q.id, t) }
+    try { const t = await (ch ? aiChoicesKo(q) : aiPassageKo(q)); setText(t); (ch ? saveChoicesKo : savePassageKo)(q.id, t) }
     catch (e) { setErr((e as Error).message) }
     finally { setBusy(false) }
   }

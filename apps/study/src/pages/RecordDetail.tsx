@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
+import NoteEditor from '../components/NoteEditor'
 import AiOverlay from '../components/AiOverlay'
 import { aiSwap } from '../lib/aiGen'
 import { aiAvailable } from '../lib/ai'
@@ -21,6 +22,9 @@ export default function RecordDetail() {
   const [sp] = useSearchParams()
   const { store, bankById, recomputeProgress, addAiQuestions } = useApp()
   const [useAi, setUseAi] = useState(false)
+  const [pickWrong, setPickWrong] = useState(true)
+  const [pickSlow, setPickSlow] = useState(false)
+  const notesTimer = useRef<number | undefined>(undefined)
   const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [resuming, setResuming] = useState(false)
   const [tab, setTab] = useState<'q' | 'a'>('q')
@@ -48,6 +52,7 @@ export default function RecordDetail() {
   const totalTime = rows.reduce((s, r) => s + r.t, 0)
 
   const slow = rows.filter(r => r.ok && r.q && isSlow(r.q, r.t))
+  const picked = [...(pickWrong ? wrong : []), ...(pickSlow ? slow : [])].filter((r, i, arr) => arr.findIndex(x => x.qid === r.qid) === i)
   async function practice(list: typeof rows, label: string) {
     if (!store || list.length === 0) return
     let qs = list.map(r => r.q!)
@@ -58,6 +63,15 @@ export default function RecordDetail() {
     }
     const x = await startPractice(store, qs, `Record ${a!.no} ${label}`, 'retry', useAi)
     nav('/test/run/' + x.id)
+  }
+  // notes for the whole record (5 columns), saved on the record
+  const saveRecNote = (i: number, h: string) => {
+    if (!a || !store) return
+    const arr = [...(a.reviewNotes ?? []), '', '', '', '', ''].slice(0, 5); arr[i] = h
+    const next = { ...a, reviewNotes: arr }
+    setA(next)
+    clearTimeout(notesTimer.current)
+    notesTimer.current = window.setTimeout(() => { store.saveAttempt(next) }, 800)
   }
   async function remove() {
     if (!store || !confirm(`Record ${a!.no}를 삭제할까? 이 기록에서 푼 문제는 다시 안 푼 문제가 돼.`)) return
@@ -129,7 +143,7 @@ export default function RecordDetail() {
     <div className={`detail rd-page ${tab === 'q' ? 'rd-bare' : ''}`}>
       {gen && <AiOverlay done={gen.done} total={gen.total} />}
       {tab === 'a' && <TopNav section="test" active="records" />}
-      {tab === 'a' && <div className="rd-tabs">{tabSeg}</div>}
+      {tab === 'a' && <div className="rd-tabs"><a className="rd-backlink" role="link" tabIndex={0} onClick={() => nav('/test/records')} onKeyDown={e => { if (e.key === 'Enter') nav('/test/records') }}>← Records</a>{tabSeg}</div>}
       <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
         {tab === 'q' ? (
           <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} onBack={() => setTab('a')} tabs={tabSeg} /></div>
@@ -137,12 +151,14 @@ export default function RecordDetail() {
           <RecordTable a={a} rows={rows} onOpen={(mi, idx) => { setPos({ mi, idx }); setTab('q') }} />
         )}
         {tab === 'a' && <div className="card rd-side">
-          <div className="rd-title">Record {a.no}</div>
+          <div className="rd-head-row">
+            <div className="rd-title">Record {a.no}</div>
+            <div className="rd-score">{sat ? sat.total : a.correct}<span> / {sat ? sat.max : a.total}</span></div>
+          </div>
           <div className="det-sub">{a.title} · {fmtDate(a.createdAt)}{a.ended && <span className="ended">중단 · {rows.filter(r => r.ans).length}문제 풀이</span>}</div>
           <div className="det-sub">{a.timeLabel} · {a.pausable ? 'Stop able' : 'Stop Disable'} · 총 {fmtClock(totalTime)}</div>
           {sat ? (
             <>
-              <div className="rd-score">{sat.total}<span> / {sat.max}</span></div>
               <div className="rd-sat">
                 {sat.sections.map(x => <span key={x.section} className="wq-tag">{x.section === 'RW' ? 'R&W' : 'Math'} {x.score}</span>)}
               </div>
@@ -150,7 +166,6 @@ export default function RecordDetail() {
             </>
           ) : (
             <>
-              <div className="rd-score">{a.correct}<span> / {a.total}</span></div>
               <div className="muted small">정답률 {a.total ? Math.round(((a.correct ?? 0) / a.total) * 100) : 0}%</div>
             </>
           )}
@@ -186,15 +201,27 @@ export default function RecordDetail() {
             })}
           </div>
           <div className="res-actions">
-            <div className="row2">
-              {aiAvailable && <button className={`pill ai-toggle ${useAi ? 'on' : ''}`} title="켜고 누르면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 풀게 해줘" onClick={() => setUseAi(!useAi)}>AI</button>}
-              <button className="pill" disabled={wrong.length === 0} onClick={() => practice(wrong, '오답')}>오답 다시 풀기 · {wrong.length}</button>
-              <button className="pill" disabled={slow.length === 0} title={`맞았지만 오래 걸린 문제 (R&W ${slowLimit('RW')}초, Math ${slowLimit('MATH')}초 초과)`} onClick={() => practice(slow, '느린 정답')}>느린 정답 · {slow.length}</button>
+            <div className="row3">
+              {aiAvailable && <button className={`pill ai-circle ${useAi ? 'on' : ''}`} title="켜면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 풀게 해줘" onClick={() => setUseAi(!useAi)}>AI</button>}
+              <button className={`pill ${pickWrong ? 'on' : ''}`} onClick={() => setPickWrong(!pickWrong)}>오답 · {wrong.length}</button>
+              <button className={`pill ${pickSlow ? 'on' : ''}`} title={`맞았지만 오래 걸린 문제 (R&W ${slowLimit('RW')}초, Math ${slowLimit('MATH')}초 초과)`} onClick={() => setPickSlow(!pickSlow)}>느린 정답 · {slow.length}</button>
             </div>
-            <button className="pill" onClick={() => nav('/test/records')}>나가기</button>
+            <button className="pill start" disabled={picked.length === 0} onClick={() => practice(picked, pickWrong && pickSlow ? '오답+느린 정답' : pickSlow ? '느린 정답' : '오답')}>다시 풀기 · {picked.length}</button>
             <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>
         </div>}
+        {tab === 'a' && (
+          <div className="card rd-notes">
+            <div className="rd-notes-head"><b>이 시험 전체 오답노트</b><span className="muted">전체를 보고 느낀 점을 적어 (형광펜도 돼)</span></div>
+            <div className="rd-notes-row">
+              {[0, 1, 2, 3, 4].map(i => (
+                <div key={i} className="note-box rd-note">
+                  <NoteEditor value={a.reviewNotes?.[i] ?? ''} html placeholder={`메모 ${i + 1}`} onChange={h => saveRecNote(i, h)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
