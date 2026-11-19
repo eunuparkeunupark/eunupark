@@ -1,5 +1,6 @@
 // WhyConnect front-end: tiny hash router + vanilla DOM (no build step).
 import * as data from './data.js';
+import { storageEnabled } from './firebase-config.js';
 import { renderComposer } from './composer.js';
 import { sanitizeToFragment } from './richtext.js';
 
@@ -179,7 +180,7 @@ function openEditProfile() {
     },
   },
   h('h2', {}, 'Edit profile'),
-  h('div', { class: 'avatar-pick' }, preview, file, h('button', { class: 'btn ghost', type: 'button', onClick: () => file.click() }, 'Change photo')),
+  h('div', { class: 'avatar-pick' }, preview, file, ...(storageEnabled ? [h('button', { class: 'btn ghost', type: 'button', onClick: () => file.click() }, 'Change photo')] : [])),
   h('label', { class: 'field' }, h('span', {}, 'Name'), name),
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
   err,

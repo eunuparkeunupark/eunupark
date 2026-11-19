@@ -14,6 +14,13 @@ firebase/          firestore.rules + storage.rules  (must be published, see belo
 firebase.json      emulator + rules config      vercel.json   static hosting config
 ```
 
+> **현재 상태 (통합 후)**: 이 앱은 모든 WHY 서비스와 같은 Firebase 프로젝트 `whyhot-60910` 을 쓰고, 로그인은 SSO(`auth.eunupark.com`)다.
+> - Firestore 컬렉션은 `connect_users`, `connect_usernames`, `connect_posts`(+`likes`, `comments`), Storage 경로는 `connect/posts/…`, `connect/avatars/…` 로 분리돼 있다.
+> - **게시할 Firestore 규칙은 저장소 루트의 `firebase/firestore.rules` 하나뿐**이다(이 폴더의 `firebase/firestore.rules` 는 참고용).
+> - **Cloud Storage(사진·영상·프로필 사진)는 Blaze 요금제가 필요**해서 `public/firebase-config.js` 의 `storageEnabled = false` 로 꺼져 있다. 그동안은 글(Post)만 쓸 수 있다.
+>   Blaze 로 전환한 뒤: Storage 시작하기 → `firebase/storage.rules` 게시 → `storageEnabled = true`.
+> 아래 "Firebase setup" 의 `whyconnect-f9714` 관련 안내는 통합 전의 기록이다.
+
 ## 1. Firebase setup (once)
 
 In the [Firebase console](https://console.firebase.google.com) → project `whyconnect-f9714`:

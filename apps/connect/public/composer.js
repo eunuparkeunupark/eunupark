@@ -1,11 +1,13 @@
 // Composer page (#/new): create a Post (rich text rows with optional media), a Photo or a Video.
 import { createToolbar, sanitizeHtml } from './richtext.js';
+import { storageEnabled } from './firebase-config.js';
 
 const OK_IMAGE = /^image\/(jpeg|png|webp|gif|avif)$/;
 const OK_VIDEO = /^video\/(mp4|webm|quicktime)$/;
 const ACCEPT_IMAGE = 'image/jpeg,image/png,image/webp,image/gif,image/avif';
 const ACCEPT_VIDEO = 'video/mp4,video/webm,video/quicktime';
-const MODES = [['post', 'Post'], ['photo', 'Photo'], ['video', 'Video']];
+// Storage(Blaze)가 꺼져 있는 동안은 글(Post)만 쓸 수 있다. 사진/영상 모드와 행의 미디어 추가는 숨긴다.
+const MODES = storageEnabled ? [['post', 'Post'], ['photo', 'Photo'], ['video', 'Video']] : [['post', 'Post']];
 
 class UserError extends Error {}
 
@@ -116,6 +118,7 @@ export function renderComposer({ app, me, h, avatarEl, toast, data, go }) {
     const del = h('button', { type: 'button', class: 'row-btn del', 'aria-label': 'Remove this row', title: 'Remove row',
       onClick: () => removeRow(row) }, '✕');
     row.el = h('div', { class: 'row-edit' }, h('div', { class: 'media-col' }, box, h('div', { class: 'row-ctl' }, swap, del), input), row.editor);
+    if (!storageEnabled) { box.style.display = 'none'; swap.style.display = 'none'; }
     const sync = () => {
       row.el.classList.toggle('right', row.side === 'right');
       swap.textContent = row.side === 'left' ? '→' : '←';
