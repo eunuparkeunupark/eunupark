@@ -1047,3 +1047,24 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rd-notes-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .rd-note { padding: 10px 12px; }
 .rd-note .note-edit { height: 88px; overflow-y: auto; }
+
+/* Study plan */
+.plan-badge { position: fixed; top: 4px; right: 12px; z-index: 180; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 6px 0 10px; border-radius: var(--r-pill); background: var(--primary); color: var(--on-primary); font-size: 12px; font-family: Inter, sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.plan-badge span { font-variant-numeric: tabular-nums; font-weight: 700; }
+.plan-badge i { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; }
+.plan-badge.break { background: var(--ok); } .plan-badge.break i { background: #fff; }
+.plan-badge.done { background: var(--text-2); }
+.plan-badge em { font-style: normal; background: var(--bad); border-radius: var(--r-pill); padding: 1px 7px; font-weight: 700; }
+.plan-badge button { background: rgba(255,255,255,.18); border: 0; color: inherit; width: 18px; height: 18px; border-radius: 50%; line-height: 1; cursor: pointer; }
+.plan-warn { position: fixed; top: 38px; right: 12px; z-index: 180; background: var(--bad-soft); color: var(--bad-ink); border-radius: var(--r-md); padding: 8px 12px; font-size: var(--fs-sm); display: flex; gap: 10px; align-items: center; }
+.plan-break { position: fixed; inset: 0; z-index: 170; background: var(--bg); display: grid; place-items: center; }
+.plan-break-card { text-align: center; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.plan-break-card b { font-size: 96px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.plan-break-card p { color: var(--text-2); line-height: 1.7; }
+.plan-card { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; text-align: left; max-width: 420px; width: 100%; margin-inline: auto; }
+.plan-fields { display: flex; gap: 12px; flex-wrap: wrap; }
+.plan-fields label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.plan-fields input { width: 56px; border: 1px solid var(--border-strong); border-radius: var(--r-sm); padding: 6px 8px; font: inherit; }
+.plan-fs { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); }
+.plan-now { font-size: var(--fs-lg); font-weight: 700; } .plan-now span { font-variant-numeric: tabular-nums; }
+.home .fs-home, .home .account { margin-top: 30px; }

@@ -14,6 +14,7 @@ import WordsResult from './pages/WordsResult'
 import WordsRecords from './pages/WordsRecords'
 import WordsAnalysis from './pages/WordsAnalysis'
 import NotesAll from './pages/NotesAll'
+import PlanBadge from './components/PlanBadge'
 import VocabSelect from './components/VocabSelect'
 
 export default function App() {
@@ -38,6 +39,7 @@ export default function App() {
   return (
     <>
     <VocabSelect />
+    <PlanBadge />
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/test" element={<Navigate to="/test/new" replace />} />

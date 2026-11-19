@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { useApp } from '../lib/app'
 import FsButton from '../components/FsButton'
+import PlanCard from '../components/PlanCard'
 
 export default function Home() {
   const nav = useNavigate()
@@ -20,6 +21,7 @@ export default function Home() {
             <span className="hc-ico">Aa</span><b>Words</b><span>SAT 단어장 · 내 단어 · 단어 퀴즈</span>
           </button>
         </div>
+        <PlanCard />
       </div>
     </div>
   )
