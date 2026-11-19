@@ -5,20 +5,22 @@
 //   AI_MODEL_SMART      optional, default claude-sonnet-5-5  (feedback / analysis)
 // Only signed-in allowed Google accounts can call it (Firebase ID token is verified).
 
-const FB_KEY = process.env.VITE_FIREBASE_API_KEY || 'AIzaSyDlECSJ6u30K1LgvaavB1i7CiIEdtr6n6A'
+// must be the same Firebase project the app signs in to (see src/lib/config.ts)
+const FB_KEY = process.env.VITE_FIREBASE_API_KEY || 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0'
 const ALLOWED = (process.env.ALLOWED_EMAILS || process.env.VITE_ALLOWED_EMAILS || 'tcoaep@gmail.com')
   .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
 const FAST = process.env.AI_MODEL_FAST || 'claude-haiku-5-5'
 const SMART = process.env.AI_MODEL_SMART || 'claude-sonnet-5-5'
 
 async function verify(req) {
+  verify.why = ''
   const h = req.headers.authorization || ''
   const token = h.startsWith('Bearer ') ? h.slice(7) : ''
-  if (!token) return null
+  if (!token) { verify.why = '로그인 토큰이 없어'; return null }
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FB_KEY}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }),
   })
-  if (!r.ok) return null
+  if (!r.ok) { verify.why = '로그인 토큰을 확인하지 못했어 (Firebase 프로젝트 설정 확인)'; return null }
   const u = ((await r.json()).users || [])[0]
   if (!u) return null
   let email = u.emailVerified ? u.email : ''
@@ -30,7 +32,8 @@ async function verify(req) {
       if (c.sso_email && c.sso_email_verified) email = c.sso_email
     } catch { /* no claims */ }
   }
-  return email && ALLOWED.includes(String(email).toLowerCase()) ? email : null
+  if (!email || !ALLOWED.includes(String(email).toLowerCase())) { verify.why = `허용되지 않은 계정이야 (${email || '이메일 없음'})`; return null }
+  return email
 }
 
 async function claude({ model, system, content, messages, max_tokens }) {
@@ -64,7 +67,7 @@ export default async function handler(req, res) {
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Vercel 환경변수에 ANTHROPIC_API_KEY가 없어 (OPENAI_API_KEY와는 별개야)' })
   try {
     const email = await verify(req)
-    if (!email) return res.status(401).json({ error: '로그인이 필요하거나 허용되지 않은 계정이야' })
+    if (!email) return res.status(401).json({ error: verify.why || '로그인이 필요하거나 허용되지 않은 계정이야' })
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {}
 
     if (b.task === 'translate') {
