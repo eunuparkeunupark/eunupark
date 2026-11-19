@@ -441,6 +441,13 @@ $('#new-post').addEventListener('click', () => {
 
 (async () => {
   me = await data.initAuth();
+  if (!me && data.authError) {
+    // 로그인은 됐는데 프로필을 못 불러온 경우를 "로그아웃된 것처럼" 조용히 넘기지 않는다
+    const code = data.authError.code || '';
+    toast(code === 'permission-denied'
+      ? 'Signed in, but your profile could not be loaded: Firestore rules are not published yet (permission-denied).'
+      : `Signed in, but your profile could not be loaded${code ? ` (${code})` : ''}. Please reload.`);
+  }
   renderAccount();
   route();
 })();

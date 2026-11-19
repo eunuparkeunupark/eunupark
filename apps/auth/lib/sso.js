@@ -1,7 +1,7 @@
 // 외부 도메인(예: whyhot.net) 연동: 쿠키는 공유할 수 없으므로 "한 번만 쓰는 짧은 코드"를 넘겨준다.
 //
-//  1) 서비스가 /api/authorize?return=<자기 URL> 로 이동시킨다
-//  2) 세션 쿠키가 있으면 코드를 발급해 return#sso_code=<코드> 로 302 (없으면 로그인 후 돌아옴)
+//  1) 서비스가 /api/authorize?return=<자기 URL> 로 이동시킨다 (silent=1 을 붙이면 로그인 화면 없이 확인만)
+//  2) 세션 쿠키가 있으면 코드를 발급해 return#sso_code=<코드> 로 302 (없으면 로그인 후 돌아옴, silent 면 return#sso_none=1)
 //  3) 서비스(브라우저)가 POST /api/exchange {code} 로 커스텀 토큰을 받아 Firebase 에 로그인
 //
 // 코드: 32바이트 난수, DB 에는 SHA-256 해시만 저장, 30초 유효, 1회용, 발급 대상 origin 에서만 교환 가능.
@@ -63,7 +63,17 @@ export function authorizeHandler(deps) {
     const ret = parseReturnUrl(typeof req.query?.return === 'string' ? req.query.return : '', { allowLocalhost, extraHosts })
     if (!ret) return html(res, 400, 'invalid return URL')
 
+    // silent=1: 로그인 화면을 보여주지 않는다. 세션이 없으면 return#sso_none=1 로 그냥 돌려보낸다(페이지를 열 때의 자동 확인용).
+    const silent = req.query?.silent === '1'
     const toLogin = () => {
+      if (silent) {
+        const back = new URL(ret)
+        back.hash = 'sso_none=1'
+        noStore(res)
+        res.setHeader('Referrer-Policy', 'no-referrer')
+        res.setHeader('Location', back.href)
+        return res.status(302).end()
+      }
       const self = `${authOrigin}/api/authorize?return=${encodeURIComponent(ret)}`
       noStore(res)
       res.setHeader('Location', `${authOrigin}/login?return=${encodeURIComponent(self)}`)

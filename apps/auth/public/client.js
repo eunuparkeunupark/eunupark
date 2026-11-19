@@ -48,9 +48,19 @@ export async function logout({ everywhere = false, authOrigin = AUTH_ORIGIN } = 
 //   버튼 클릭:   location.assign(authorizeUrl())
 //   페이지 로드: const code = takeCodeFromHash(); if (code) { const r = await exchangeCode(code); await signInWithCustomToken(auth, r.customToken) }
 
-/** 인증 서버로 보내는 주소. 이미 로그인돼 있으면 로그인 화면 없이 바로 돌아온다. */
-export function authorizeUrl(returnTo = location.href.split('#')[0], authOrigin = AUTH_ORIGIN) {
-  return `${authOrigin}/api/authorize?return=${encodeURIComponent(returnTo)}`
+/**
+ * 인증 서버로 보내는 주소. 이미 로그인돼 있으면 로그인 화면 없이 바로 돌아온다.
+ * silent:true 면 세션이 없을 때도 로그인 화면을 띄우지 않고 #sso_none=1 로 돌아온다(페이지를 열 때의 자동 확인용).
+ */
+export function authorizeUrl(returnTo = location.href.split('#')[0], authOrigin = AUTH_ORIGIN, { silent = false } = {}) {
+  return `${authOrigin}/api/authorize?return=${encodeURIComponent(returnTo)}${silent ? '&silent=1' : ''}`
+}
+
+/** 돌아온 URL 이 #sso_none=1 (세션 없음 확인 결과)이면 true 를 돌려주고 주소창에서 지운다. */
+export function takeNoSessionFromHash() {
+  if (!/(?:^#|&)sso_none=1(?:&|$)/.test(location.hash)) return false
+  history.replaceState(null, '', location.pathname + location.search)
+  return true
 }
 
 /** 돌아온 URL 의 #sso_code=… 를 읽고 주소창에서 지운다. 없으면 null. */

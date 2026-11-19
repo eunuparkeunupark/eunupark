@@ -1,3 +1,6 @@
+// ⚠ 이 파일은 더 이상 게시하지 말 것. 모든 앱이 하나의 Firebase 프로젝트(whyhot-60910)를 쓰고, 규칙은 프로젝트 전체를 통째로 교체한다.
+// 게시용 규칙은 저장소 루트의 firebase/firestore.rules 하나뿐이다(컬렉션은 games_users / games_parties 로 바뀌었다).
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

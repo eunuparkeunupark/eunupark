@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*)
 rules_version = '2';
 
 service cloud.firestore {
@@ -207,6 +207,24 @@ service cloud.firestore {
           || (resource.data.parentId != null
               && isUser(get(/databases/$(database)/documents/connect_posts/$(postId)/comments/$(resource.data.parentId)).data.uid));
       }
+    }
+
+    // ===== whygames (컬렉션은 games_* 접두사) =====
+    // 플레이어 프로필(캐릭터 + 게임별 트로피): 로그인한 사용자는 읽기(친구 보기), 쓰기는 본인만.
+    match /games_users/{uid} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 파티: 코드로만 조회(get), 목록 조회 없음.
+    match /games_parties/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.hostUid == request.auth.uid;
+      allow update: if request.auth != null && (
+        resource.data.hostUid == request.auth.uid ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
+      );
+      allow delete: if request.auth != null && resource.data.hostUid == request.auth.uid;
     }
   }
 }

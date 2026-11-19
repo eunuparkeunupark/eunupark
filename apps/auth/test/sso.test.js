@@ -212,3 +212,39 @@ test('ssoClaims: 이메일 소문자화, 미검증/없음은 false/빈 문자열
   assert.deepEqual(ssoClaims(undefined, undefined), { sso_email: '', sso_email_verified: false })
   assert.deepEqual(ssoClaims(null, 'true'), { sso_email: '', sso_email_verified: false }, '문자열 true 는 인정하지 않는다')
 })
+
+test('authorize silent=1: 세션이 없어도 로그인으로 보내지 않고 return#sso_none=1 로 돌려보낸다', async () => {
+  const { req, res } = mock({ query: { return: 'https://whyhot.net/x?y=1', silent: '1' } })
+  await authorizeHandler(mkDeps(fakeDb()))(req, res)
+  assert.equal(res.code, 302)
+  const loc = new URL(res.headers.location)
+  assert.equal(loc.origin + loc.pathname + loc.search, 'https://whyhot.net/x?y=1')
+  assert.equal(loc.hash, '#sso_none=1')
+  assert.equal(res.headers['referrer-policy'], 'no-referrer')
+  assert.equal(res.headers['cache-control'], 'no-store')
+})
+
+test('authorize silent=1: 폐기된 쿠키는 지우고 sso_none 으로', async () => {
+  const { req, res } = mock({ headers: { cookie: 'why_session=bad' }, query: { return: 'https://whyhot.net/', silent: '1' } })
+  await authorizeHandler(mkDeps(fakeDb(), { verifySession: async () => { throw new Error('revoked') } }))(req, res)
+  assert.equal(res.code, 302)
+  assert.match(res.headers['set-cookie'], /Max-Age=0/)
+  assert.equal(new URL(res.headers.location).hash, '#sso_none=1')
+})
+
+test('authorize silent=1: 세션이 있으면 평소처럼 코드를 발급', async () => {
+  const db = fakeDb()
+  const { req, res } = mock({ headers: { cookie: 'why_session=good' }, query: { return: 'https://whyhot.net/', silent: '1' } })
+  await authorizeHandler(mkDeps(db))(req, res)
+  assert.match(new URL(res.headers.location).hash, /^#sso_code=[A-Za-z0-9_-]{43}$/)
+  assert.equal(db.store.size, 1)
+})
+
+test('authorize silent: 허용되지 않은 return 은 silent 여도 400 (오픈 리다이렉트 불가)', async () => {
+  for (const ret of ['https://evil.com/', 'https://whyhot.net.evil.com/', 'javascript:alert(1)']) {
+    const { req, res } = mock({ query: { return: ret, silent: '1' } })
+    await authorizeHandler(mkDeps(fakeDb()))(req, res)
+    assert.equal(res.code, 400, ret)
+    assert.equal(res.headers.location, undefined)
+  }
+})

@@ -4,6 +4,8 @@
  *  - cookie  : *.eunupark.com. 세션 쿠키(Domain=.eunupark.com)를 확인해 커스텀 토큰으로 로그인.
  *  - handoff : 그 밖의 도메인(예: whyhot.net). 쿠키를 공유할 수 없으므로, 로그인 버튼을 누르면 인증 서버로 갔다가
  *              한 번만 쓰는 코드(#sso_code)를 들고 돌아와 토큰으로 교환한다. VITE_SSO_HANDOFF=1 일 때만 켠다.
+ *              추가로 "자동 확인": 처음 열 때(하루 1회) 인증 서버에 조용히 다녀와서(silent) 이미 로그인돼 있으면 버튼 없이 로그인한다.
+ *              VITE_SSO_AUTO=0 으로 끌 수 있다. 이미 로그인한 사용자·크롤러는 건너뛰고, 직접 로그아웃하면 7일간 하지 않는다.
  *              (인증 서버의 EXTRA_ALLOWED_DOMAINS 에 이 도메인이 등록돼 있어야 한다.) 로그아웃은 이 도메인에서만 된다.
  *  - off     : 개발 서버 등. 기존 Firebase Google 팝업 로그인을 쓴다.
  */
@@ -23,6 +25,26 @@ export const SSO_MODE = import.meta.env.DEV
       ? 'handoff'
       : 'off'
 export const SSO_ENABLED = SSO_MODE !== 'off'
+
+// 자동 확인(handoff 전용)
+const AUTO_CHECK = import.meta.env.VITE_SSO_AUTO !== '0'
+const CHECK_KEY = 'wae_sso_check_until' // 이 시각 전에는 자동 확인을 하지 않는다
+const DAY = 24 * 60 * 60 * 1000
+const isCrawler = () => /bot|crawl|spider|slurp|lighthouse|pagespeed|facebookexternalhit|preview/i.test(navigator.userAgent || '')
+const readUntil = () => {
+  try {
+    return Number(localStorage.getItem(CHECK_KEY) || 0)
+  } catch {
+    return Infinity // 저장소를 못 쓰면 무한 이동을 막기 위해 자동 확인을 하지 않는다
+  }
+}
+const setUntil = (ms) => {
+  try {
+    localStorage.setItem(CHECK_KEY, String(Date.now() + ms))
+  } catch {
+    /* noop */
+  }
+}
 
 let clientPromise = null
 function client() {
@@ -90,7 +112,16 @@ async function syncHandoff() {
     saveProfile(user)
     return user
   }
-  // 코드가 없으면 이 도메인의 기존 로그인 상태를 그대로 둔다(다른 도메인의 로그아웃과는 연동되지 않는다)
+  const noSession = sso.takeNoSessionFromHash?.() === true // 자동 확인 결과 "세션 없음" — 그대로 진행
+
+  // 자동 확인: 아직 로그인 안 했고, 오늘 확인한 적 없고, 크롤러가 아니면 인증 서버에 조용히 다녀온다
+  if (!noSession && AUTO_CHECK && !auth?.currentUser && !isCrawler() && Date.now() > readUntil()) {
+    setUntil(DAY) // 돌아오지 못하는 경우에도 하루 안에는 다시 이동하지 않는다(무한 이동 방지)
+    location.replace(sso.authorizeUrl(location.href.split('#')[0], AUTH_ORIGIN, { silent: true }))
+    return new Promise(() => {}) // 이동 중
+  }
+
+  // 이 도메인의 기존 로그인 상태를 그대로 둔다(다른 도메인의 로그아웃과는 연동되지 않는다)
   const stored = loadProfile()
   return stored && auth?.currentUser && stored.uid === auth.currentUser.uid ? stored : undefined
 }
@@ -114,6 +145,7 @@ export async function ssoSignIn() {
 export async function ssoSignOut() {
   if (SSO_MODE === 'handoff') {
     clearProfile()
+    setUntil(7 * DAY) // 직접 로그아웃했으면 7일간은 자동으로 다시 로그인하지 않는다
     await firebaseSignOut(auth)
     return
   }

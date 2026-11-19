@@ -27,6 +27,17 @@
   var V = "10.12.2";
   var ready = !!(cfg.apiKey && cfg.projectId);
 
+  /* SSO (auth.eunupark.com): *.eunupark.com 에서는 세션 쿠키 -> 커스텀 토큰으로 Firebase 로그인한다.
+     커스텀 토큰 사용자는 User 에 이름/이메일/사진이 없어서 세션 프로필을 함께 쓴다. */
+  var SSO_ORIGIN = "https://auth.eunupark.com";
+  var ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+  var PROFILE_KEY = "wae_sso_profile";
+  var sso = null, ssoProfile = null, ssoReady = !ssoHost;
+  function loadSsoProfile() { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); } catch (e) { return null; } }
+  function saveSsoProfile(p) { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch (e) {} }
+  // 통합 Firebase 프로젝트에서 다른 앱과 겹치지 않도록 컬렉션에 games_ 접두사를 쓴다
+  var COL_USERS = "games_users", COL_PARTIES = "games_parties";
+
   var authL = [], partyL = [];
   var WhyAuth = {
     configured: ready, ready: false, user: null,
@@ -98,9 +109,13 @@
     return { auth: firebase.auth(), db: firebase.firestore(), F: firebase.firestore.FieldValue };
   });
 
+  var ssoLoad = ssoHost
+    ? import(SSO_ORIGIN + "/client.js").then(function (m) { sso = m; }, function (e) { sso = null; console.warn("SSO 클라이언트를 불러오지 못해 기존 로그인으로 동작합니다", e); })
+    : Promise.resolve();
+
   var fb, unsub = null;
   function me() { var u = WhyAuth.user; return { name: u.name || "Player", photo: u.picture || "" }; }
-  function ref(code) { return fb.db.collection("parties").doc(code); }
+  function ref(code) { return fb.db.collection(COL_PARTIES).doc(code); }
   function remember(code) { try { code ? localStorage.setItem(PARTY_KEY, code) : localStorage.removeItem(PARTY_KEY); } catch (e) {} }
   function saved() { try { return localStorage.getItem(PARTY_KEY); } catch (e) { return null; } }
 
@@ -127,10 +142,16 @@
   function need() { if (!WhyAuth.user) return Promise.reject(new Error("먼저 로그인해 주세요")); return Promise.resolve(); }
 
   WhyAuth.signIn = function () {
-    return boot.then(function (f) { return f.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); });
+    return Promise.all([boot, ssoLoad]).then(function (r) {
+      if (sso) { sso.goLogin(location.href, SSO_ORIGIN); return new Promise(function () {}); } // 인증 서버로 이동한다
+      return r[0].auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    });
   };
   WhyAuth.signOut = function () {
-    return WhyParty.leave().catch(function () {}).then(function () { return fb.auth.signOut(); });
+    return WhyParty.leave().catch(function () {}).then(function () {
+      if (!sso) return null;
+      return sso.logout({ authOrigin: SSO_ORIGIN }).then(function () { ssoProfile = null; saveSsoProfile(null); });
+    }).then(function () { return fb.auth.signOut(); });
   };
 
   WhyParty.create = function () {
@@ -181,13 +202,13 @@
   };
 
   var profUnsub = null;
-  function watchProfile(u) {
+  function watchProfile(u, au) {
     if (profUnsub) { profUnsub(); profUnsub = null; }
     remoteSave = null;
     if (!u) { WhyProfile.data = Object.assign({ character: null, games: {} }, readLocal()); emitProfile(); return; }
-    var r = fb.db.collection("users").doc(u.uid);
+    var r = fb.db.collection(COL_USERS).doc(u.uid);
     remoteSave = function (patch) {
-      patch.name = u.displayName || ""; patch.photo = u.photoURL || "";
+      patch.name = (au && au.name) || ""; patch.photo = (au && au.picture) || "";
       patch.updatedAt = fb.F.serverTimestamp();
       return r.set(patch, { merge: true });
     };
@@ -207,14 +228,51 @@
     }, function () {});
   }
 
+  var lastKey = null;
+  function applyUser(u) {
+    var p = ssoProfile && u && ssoProfile.uid === u.uid ? ssoProfile : null;
+    var au = u ? { uid: u.uid, name: u.displayName || (p && p.name) || null, email: u.email || (p && p.email) || null, picture: u.photoURL || (p && p.picture) || null } : null;
+    var key = au ? [au.uid, au.name, au.picture].join("|") : "";
+    if (WhyAuth.ready && key === lastKey) return; // 같은 사용자/프로필이면 다시 알리지 않는다
+    lastKey = key;
+    WhyAuth.user = au;
+    WhyAuth.ready = true; emitAuth();
+    watchProfile(u, au);
+    if (!u) { stop(); return; }
+    var c = saved(); if (c && !WhyParty.current) watch(c);
+  }
+
+  // 세션 쿠키에 맞춰 Firebase 로그인 상태를 맞춘다. 인증 서버 장애는 로그아웃이 아니다(저장된 로그인 유지).
+  function syncSso() {
+    if (!sso) return Promise.resolve();
+    var a = fb.auth;
+    return (a.authStateReady ? a.authStateReady() : Promise.resolve()).then(function () {
+      return sso.fetchSession(SSO_ORIGIN);
+    }).then(function (s) {
+      if (s.error) {
+        var st = loadSsoProfile(), cu = a.currentUser;
+        ssoProfile = st && cu && st.uid === cu.uid ? st : null;
+        return;
+      }
+      ssoProfile = s.user || null; saveSsoProfile(ssoProfile);
+      if (!s.user) return a.currentUser ? a.signOut().catch(function () {}) : null;
+      if (!a.currentUser || a.currentUser.uid !== s.user.uid) return a.signInWithCustomToken(s.customToken);
+    }).catch(function (e) { console.error("SSO sync failed", e); });
+  }
+
   boot.then(function (f) {
     fb = f;
-    f.auth.onAuthStateChanged(function (u) {
-      WhyAuth.user = u ? { uid: u.uid, name: u.displayName, email: u.email, picture: u.photoURL } : null;
-      WhyAuth.ready = true; emitAuth();
-      watchProfile(u);
-      if (!u) { stop(); return; }
-      var c = saved(); if (c && !WhyParty.current) watch(c);
-    });
+    return ssoLoad;
+  }).then(function () {
+    // SSO 호스트인데 클라이언트를 못 불러왔다면(인증 서버 장애) 마지막으로 확인한 프로필로 이름/사진을 채운다
+    if (ssoHost && !sso) ssoProfile = loadSsoProfile();
+    // SSO 에서는 세션 확인이 끝나기 전의 null 을 "로그아웃"으로 알리지 않는다
+    fb.auth.onAuthStateChanged(function (u) { if (!sso || ssoReady) applyUser(u); });
+    if (sso) {
+      var resync = function () { return syncSso().then(function () { ssoReady = true; applyUser(fb.auth.currentUser); }); };
+      resync();
+      // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때 반영
+      document.addEventListener("visibilitychange", function () { if (!document.hidden && ssoReady) resync(); });
+    }
   }).catch(function () { WhyAuth.ready = true; emitAuth(); });
 })();

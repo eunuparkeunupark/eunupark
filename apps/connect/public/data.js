@@ -129,6 +129,9 @@ async function ensureProfile(rawUser) {
   return getUserById(uid);
 }
 
+/** 로그인은 됐지만 프로필을 불러오지 못했을 때의 오류(예: Firestore 규칙 미게시). 앱이 화면에 알려준다. */
+export let authError = null;
+
 /** Resolves once with the signed-in profile (or null) after Firebase restores the session. */
 export async function initAuth() {
   sso = await loadSso();
@@ -146,7 +149,7 @@ export async function initAuth() {
   return new Promise((resolve) => {
     const off = onAuthStateChanged(auth, async (fbUser) => {
       off();
-      try { resolve(fbUser ? await ensureProfile(fbUser) : null); } catch (e) { console.error(e); resolve(null); }
+      try { resolve(fbUser ? await ensureProfile(fbUser) : null); } catch (e) { console.error(e); authError = e; resolve(null); }
     });
   });
 }
