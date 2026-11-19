@@ -11,6 +11,7 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 |---|---|
 | WASD / arrows | Move |
 | Mouse | Aim |
+| PLAY | Pick the opponent level, then the match starts |
 | Hold click, release | Charge power, then hit (ring shows power; green circle = predicted landing) |
 | Click | Auto shot by height: lift, drive, clear, net kill |
 | Shift + click | Spike (smash) |
@@ -21,26 +22,20 @@ A collection of small browser games. Open `index.html` (or the GitHub Pages site
 | Scroll or V | Switch view: court, side, first person |
 | Right mouse drag | Look around in first person (R to reset) |
 | L | Line challenge after a close call (2 per match) |
-| C | Cam mode on/off (see below) |
 | H / Esc | Controls / pause |
 
-### Cam mode (swing in front of your webcam)
-Press **C** (or the Cam button) and allow the camera. A mirrored preview appears bottom-right with a red dot on your moving hand. Swing your arm like a racket to hit:
-
-- Down swing = spike, up swing = lift, other swings = automatic shot.
-- Faster swing = stronger shot. Swinging left or right aims that way.
-- Works for serving too. Movement and jump stay on keys or the touch pad. Settings > Cam sensitivity: Low / Normal / High.
-- It tracks the biggest moving thing in view by comparing frames, so keep the background still and well lit. The video is analysed on your device and never uploaded.
-- Needs https or localhost. It does not work in the Claude artifact preview.
+### 1v1 Local (one phone, two players)
+Lobby > **1v1 Local**. The screen is split: the bottom half is player 1, the top half (turned upside down) is player 2. Each side has its own pad, HIT and Jump, and its own score bar, so both can play at the same time. Same gestures as the touch controls below. Pause and full screen sit in the middle strip. Local matches are not saved to Records. No keyboard for player 2 yet.
 
 ### Touch controls (phones, tablets, or a mouse)
 Shown automatically on touch devices. Settings > Touch controls: Auto / On / Off (On also works with a mouse).
 
 - **Left cross pad**: move. 8 directions, with extra-wide zones for straight forward, back, left and right.
-- **HIT**: hold to charge (longer = stronger), release to hit. Slide it toward L or R to aim.
-- **Strike / Upper**: tap to turn the next HIT into a spike or a lift. It returns to HIT after one shot. Tap again to cancel.
+- **HIT** (one button): just tap = a soft shot, hold about 30% = a normal shot, hold until the ring fills (label turns **STRIKE**, orange) = spike. Push the knob up = **UPPER** (lift), push it down = **STRIKE** right away. Slide toward L or R to aim. The label returns to HIT after each shot.
 - **Jump**: tap to jump, double-tap to lunge (same as pressing Space once or twice).
 - First-person view: drag an empty part of the screen to look around, tap it to face forward.
+- **Full screen**: the button next to your avatar in the lobby (and next to Pause in a game) goes full screen and asks for landscape. iPhone Safari cannot do this, so add the page to your Home Screen and open it from there.
+- The game starts in first person (change it in Settings > Starting view).
 
 ### Party (online 1v1)
 The lobby follows the boxing game's layout: name and record top-left, text menu on the right, small links bottom-left.
@@ -70,12 +65,91 @@ Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four op
 | C | Clinch (stamina 50% or less) |
 | Ctrl, wheel | Switch first/third person, zoom |
 
+**1v1 Local** (menu): split screen on one device, player 2's half is rotated 180°, each half has its own pad and buttons.
+
 Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
 When the special gauge is full, your next hook becomes the special.
 
-**Party (online 1v1)**: *Make Party* gives a 6-digit code; a friend taps *Join Party* and enters it. The leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), so no game server is needed; some strict networks/NATs may block the direct connection.
+**Party (online 1v1)**: create or join a party from the WhyGames menu (the party button next to your avatar). The leader opens Boxing, the friend taps the banner, and the leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), with the hub party code as the room id; some strict networks/NATs may block the direct connection.
 
 Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
+
+### Basketball (`basketball/`)
+3D basketball in a single HTML file (Three.js r128 from cdnjs). Modes: Practice, 1v1, 3v3 and Real 5v5 with stamina and subs, plus season play and highlight replays. Keyboard and mouse.
+
+| Input | Action |
+|---|---|
+| WASD / arrows | Move |
+| Shift | Sprint |
+| Left drag | Draw a pass (end on a teammate, or on the hoop to shoot); curve up for a lob, down for a bounce pass |
+| Right drag | Draw a movement path |
+| Click a player | Take control of that player (defence auto-picks the nearest) |
+| 1 / 2 / 3 / 4 / 5 | Dunk / layup / floater / jump shot / step-back (on defence: steal / foul) |
+| Hold 3 or 4, release | Shot timing gauge (release in the green zone) |
+| Space | Jump (rebound, block); then 1-4 chains a jump dunk, layup, floater or jump shot |
+| Space + 1 | Extreme dunk |
+| Q W E R T | Dribble moves: spin, cross, between the legs, behind the back, hesitation |
+| F | Pick and roll |
+| B | Substitutions (Real 5v5) |
+| Ctrl / V | Switch view (full court, half court) |
+| Scroll | Zoom |
+| Alt + 1-4 | Set play |
+| Esc | Pause |
+
+Progress and settings are stored in the browser (`localStorage`).
+
+**Lobby and party.** The lobby shows your Google profile name and photo, your record and rank, and the menu: Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Parties are made and joined in the WhyGames menu (up to 3 players). The host opens Basketball, picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. The hub party code is the room code; connections go through PeerJS (WebRTC) with MQTT relay brokers as a fallback.
+
+## Shared login + party (hub only)
+Login and parties live in the WhyGames menu, not in each game. Backend: Firebase (Google Auth + Firestore).
+
+Setup once:
+1. Firebase Console: create a project, enable Authentication > Google, create a Firestore database.
+2. Add your Vercel domain under Authentication > Settings > Authorized domains.
+3. Paste the web app config into `shared/config.js`.
+4. Publish `firestore.rules`.
+
+Each game removes its own login/party code and includes:
+```html
+<script src="/shared/config.js"></script>
+<script src="/shared/whygames.js"></script>
+```
+Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyParty.memberList()`, `WhyParty.onChange(cb)`, `WhyParty.setGame(id, "playing" | "lobby")` (host). Full API is in the header of `shared/whygames.js`.
+
+## Hub: Games / Character / Friends
+- **Games**: category pills (Sports, Fantasy) and a card per game with your tier and trophies (`Bronze 0 🏆` ... `Master 2500+ 🏆`).
+- **Character**: your 3D avatar (drag to turn) and per-game ranks. **Customize** edits skin color, hair style/color (Bald, Afro, Skin Head, Long Hair) and shirt style/color (None, T-Shirts, Tank top, Long Shirts, Suit).
+- **Friends**: make or join a party.
+
+Character and trophies are stored in Firestore `users/{uid}` when signed in (in the browser when signed out, carried over on first sign-in).
+Games report results with `WhyProfile.reportResult(gameId, win)`: +30 trophies for a win, -15 for a loss.
+The character is used in every game: Boxing (you, the AI opponents and the friend you fight in a party), Basketball (every player wears the team kit; the home team's first starter has your skin and hair) and Badminton (you and the AI).
+Each game keeps its own rig for gameplay (hidden) and the character copies its pose every frame (`avatar.bindRig` / `avatar.sync` in `shared/character-core.js`, two-bone IK so hands and feet land where the game puts them).
+`shared/character-core.js` works with r128 (classic script) and 0.160 (ES module via `shared/character.js`).
+
+Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
+
+### Service War (`servicewar/`) — Fantasy
+3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to WhyGames trophies (`servicewar`).
+
+| Input | Action |
+|---|---|
+| WASD / Space | Move / jump |
+| Left click | Power of Knowledge! — throw a book (12 damage) |
+| Right click | Remind — meditate, take 80% less damage for 8 s (can't move; click again to cancel) |
+| Shift | Respect of Studying — float 6 m up, then left-click 5 times: wide-area laser, 30 damage per shot (needs full gauge) |
+| Ctrl or V | Third / first person |
+| Esc | Pause menu |
+
+Unlike the other games this one is a Vite + TypeScript + three.js project. Source is in `dev/servicewar/`; `servicewar/` is the built output that gets served.
+
+```
+cd dev/servicewar
+npm install
+npm run dev     # local dev server
+npm run build   # rebuilds ../../servicewar
+```
+Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/public/models/`. Balance numbers are in `src/heroes/whyStudy.ts` and `src/config.ts`.
 
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.
