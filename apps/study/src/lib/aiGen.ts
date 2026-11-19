@@ -46,6 +46,14 @@ function toQuestion(src: Question, o: VariantOut): Question {
   const answer = String(o.answer ?? '').trim().toUpperCase()
   if (choices.length !== 4 || choices.some(c => !c) || !LETTERS.includes(answer) || !base.prompt) throw new Error('bad question')
   if (new Set(choices.map(c => c.toLowerCase())).size !== 4) throw new Error('duplicate choices')
+  // choices must not repeat the word that stands right before the blank (a typical slip in punctuation items)
+  const text = passage.map(p => ('html' in p ? p.html : '')).join(' ').replace(/<[^>]+>/g, '')
+  const blank = text.indexOf('______')
+  if (blank > 0) {
+    const prevWord = (text.slice(0, blank).trim().match(/([A-Za-z’'-]+)[^A-Za-z]*$/) ?? [])[1]?.toLowerCase()
+    const plain = (c: string) => c.replace(/<[^>]+>/g, '').trim().toLowerCase()
+    if (prevWord && choices.filter(c => plain(c).split(/[^a-z’'-]+/)[0] === prevWord).length >= 2) throw new Error('choices repeat the text before the blank')
+  }
   return { ...base, type: 'mcq', choices, answer }
 }
 
