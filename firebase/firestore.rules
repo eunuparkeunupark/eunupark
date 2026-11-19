@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy. (invest/pin/connect 는 users/{uid} 경로 충돌이라 분리 후 추가 예정)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). (connect 는 경로 분리 후 추가 예정)
 rules_version = '2';
 
 service cloud.firestore {
@@ -92,5 +92,19 @@ service cloud.firestore {
     match /figs/{doc} { allow read, write: if studyOwner(); }
     // users/{uid}/attempts 등. memos 는 위의 whymemo 규칙과 OR 로 합쳐진다(둘 다 본인 uid 만 해당).
     match /users/{uid}/{rest=**} { allow read, write: if studyOwner() && request.auth.uid == uid; }
+
+    // whyinvest: 즐겨찾기. 본인 문서만, 허용된 필드만. (서버의 invest_* 컬렉션은 Admin SDK 전용이라 규칙에 없음 = 클라이언트 거부)
+    match /invest_users/{uid} {
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow write: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['favs', 'updatedAt'])
+        && request.resource.data.favs is list
+        && request.resource.data.favs.size() <= 100;
+    }
+
+    // whypin: 북마크 보드. 본인 문서만.
+    match /pin_users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
   }
 }

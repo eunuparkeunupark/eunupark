@@ -49,30 +49,33 @@ function init() {
   return db;
 }
 
+// 통합 Firebase 프로젝트(whyhot-60910)에서 다른 앱과 컬렉션 이름이 겹치지 않게 모든 컬렉션에 접두사를 붙인다.
+const NS = 'invest_';
+
 async function getDoc(col, id) {
   const d = init();
   if (!d) return mem.has(`${col}/${id}`) ? structuredClone(mem.get(`${col}/${id}`)) : null;
-  const snap = await d.collection(col).doc(id).get();
+  const snap = await d.collection(NS + col).doc(id).get();
   return snap.exists ? snap.data() : null;
 }
 
 async function setDoc(col, id, data) {
   const d = init();
   if (!d) { mem.set(`${col}/${id}`, structuredClone(data)); return; }
-  await d.collection(col).doc(id).set(data);
+  await d.collection(NS + col).doc(id).set(data);
 }
 
 async function mergeDoc(col, id, data) {
   const d = init();
   if (!d) { mem.set(`${col}/${id}`, { ...(mem.get(`${col}/${id}`) || {}), ...structuredClone(data) }); return; }
-  await d.collection(col).doc(id).set(data, { merge: true });
+  await d.collection(NS + col).doc(id).set(data, { merge: true });
 }
 
 /** 모든 사용자 즐겨찾기 종목 합집합 (Firestore 일 때만) */
 async function listFavSymbols() {
   const d = init();
   if (!d) return [];
-  const snap = await d.collection('users').get();
+  const snap = await d.collection(NS + 'users').get(); // 클라이언트 즐겨찾기(public/auth.js)가 쓰는 컬렉션
   const set = new Set();
   snap.forEach((doc) => { const f = doc.get('favs'); if (Array.isArray(f)) f.forEach((s) => typeof s === 'string' && set.add(s)); });
   return [...set];

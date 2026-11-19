@@ -28,7 +28,7 @@ export function useCloudBookmarkSync(user, board, replaceBoard) {
 
     ;(async () => {
       try {
-        const userDocRef = doc(db, 'users', user.uid)
+        const userDocRef = doc(db, 'pin_users', user.uid)
         const snapshot = await getDoc(userDocRef)
         if (isCancelled) return
 
@@ -59,7 +59,7 @@ export function useCloudBookmarkSync(user, board, replaceBoard) {
       return
     }
 
-    setDoc(doc(db, 'users', user.uid), toFirestoreBoard(board), { merge: true })
+    setDoc(doc(db, 'pin_users', user.uid), toFirestoreBoard(board), { merge: true })
       .then(() => setSyncError(null))
       .catch((error) => {
         console.error('Failed to save board to Firestore:', error)
