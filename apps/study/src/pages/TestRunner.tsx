@@ -312,7 +312,16 @@ export default function TestRunner() {
           )}
           <div className="clock-btns">
             {remaining != null && <button className="mini" onClick={() => setHideTimer(!hideTimer)}>{hideTimer ? 'Show' : 'Hide'}</button>}
-            {a.pausable && view !== 'transition' && <button className="mini" onClick={() => setPaused(true)}>STOP</button>}
+            {a.pausable && view !== 'transition' && (
+              (a.stopsUsed ?? 0) >= 1
+                ? <button className="mini" disabled title="STOP은 시험당 한 번만 쓸 수 있어">STOP 사용함</button>
+                : <button className="mini" title="일시정지 (시험당 한 번만)" onClick={() => {
+                    if (!confirm('STOP은 이 시험에서 딱 한 번만 쓸 수 있어. 지금 멈출까?')) return
+                    const next = { ...a, stopsUsed: (a.stopsUsed ?? 0) + 1 }
+                    setA(next); aRef.current = next; void store?.saveAttempt({ ...next, savedAt: Date.now() })
+                    setPaused(true)
+                  }}>STOP</button>
+            )}
           </div>
         </div>
         <div className="r-right">

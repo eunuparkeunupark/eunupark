@@ -56,6 +56,8 @@ export interface Attempt {
   finishedAt?: number
   status: 'active' | 'done'
   pausable: boolean
+  /** How many times STOP was used (only once per test) */
+  stopsUsed?: number
   adaptive: boolean
   /** Section of each module in order, e.g. ['RW','RW','MATH','MATH'] (modules are built one at a time) */
   plan?: Section[]
