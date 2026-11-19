@@ -451,8 +451,10 @@ async function webAnswer({ q, region, locale, apiKey }) {
   }
 
   // 모델이 본문에 "([사이트](url))" 꼴로 출처를 박아 오기도 한다 — 출처 목록으로 옮기고 본문에서는 뺀다.
+  // Claude 웹 검색은 인용 구간을 <cite index="..">..</cite> 태그로 감싸 오므로 태그만 벗기고 글자는 남긴다.
   const text = (value) =>
     (typeof value === 'string' ? value : '')
+      .replace(/<\/?cite\b[^>]*>/gi, '')
       .replace(/\s*\(\s*\[([^\]]*)\]\((https?:[^)\s]+)\)\s*\)/g, (_, label, url) => {
         addSource(label, url)
         return ''
