@@ -1068,3 +1068,5 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .plan-fs { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); }
 .plan-now { font-size: var(--fs-lg); font-weight: 700; } .plan-now span { font-variant-numeric: tabular-nums; }
 .home .fs-home, .home .account { margin-top: 30px; }
+.mode-switch { border: 1.5px solid #333; background: #fff; border-radius: var(--r-pill); padding: 2px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.mode-switch.tutor { background: #2d6a1f; border-color: #2d6a1f; color: #fff; }

@@ -1,5 +1,5 @@
 import { isCorrect } from './grading'
-import { MODULE_MIN, moduleSize, RW_STRUCTURE, MATH_STRUCTURE, skillRank, sortOfficial, standardMinutes } from './blueprint'
+import { MODULE_MIN, moduleSize, RW_STRUCTURE, MATH_STRUCTURE, skillRank, sortOfficial } from './blueprint'
 import { makeAttempt, newModule, nextNo } from './attempts'
 import type { Attempt, Progress, Question, Section } from './types'
 import type { Store } from './store'
@@ -77,12 +77,11 @@ export async function startPractice(store: Store, qs: Question[], title: string,
   const secs: Section[] = (['RW', 'MATH'] as Section[]).filter(s => qs.some(q => q.section === s))
   const modules = secs.map(s => {
     const list = sortOfficial(qs.filter(q => q.section === s))
-    return { ...newModule(secs.length > 1 ? (s === 'RW' ? 'R&W' : 'Math') : kind === 'retry' ? 'Retry' : 'Custom', list.map(q => q.id), standardMinutes(list.length, s) * 60), section: s }
+    return { ...newModule(secs.length > 1 ? (s === 'RW' ? 'R&W' : 'Math') : kind === 'retry' ? 'Retry' : 'Custom', list.map(q => q.id), null), section: s }
   })
-  const mins = modules.map(m => Math.round((m.limitSec ?? 0) / 60))
   const a = makeAttempt({
     no: nextNo(all), kind, title: ai ? `${title} · AI` : title, modules, pausable: true, adaptive: false, ai,
-    minutesPerModule: mins[0], timeLabel: `${mins.join('/')} min`, extended: false,
+    minutesPerModule: null, timeLabel: 'Tutor', extended: false, mode: 'tutor',
   })
   await store.saveAttempt(a)
   return a

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/app'
-import { buildNextModule, fmtClock, scoreAttempt } from '../lib/attempts'
+import { buildNextModule, fmtClock, scoreAttempt, switchMode } from '../lib/attempts'
 import type { Attempt, ModuleState, Question } from '../lib/types'
 import { ChoiceBody, Figure, Html, Passage, choiceCount } from '../components/QuestionContent'
 import Annotatable from '../components/Annotatable'
@@ -280,6 +280,12 @@ export default function TestRunner() {
         <div className="r-left">
           <div className="r-title-row">
             <div className="r-title">{sectionTitle}</div>
+            <button className={`mode-switch ${tutor ? 'tutor' : ''}`} title={tutor ? '일반 시험(시간 제한)으로 바꾸기' : 'Tutor(시간 제한 없음, 제출하면 바로 정답)로 바꾸기'} onClick={() => {
+              const to = tutor ? 'test' : 'tutor'
+              if (!confirm(to === 'tutor' ? 'Tutor로 바꿀까? 이 모듈의 시간 제한이 없어지고, 제출하면 바로 정답과 해설이 보여.' : '일반 시험으로 바꿀까? 이 모듈에 시간 제한이 다시 생겨 (이미 쓴 시간은 빼고 남은 시간으로).')) return
+              const next = switchMode(a, to)
+              setA(next); aRef.current = next; void store?.saveAttempt({ ...next, savedAt: Date.now() })
+            }}>{tutor ? 'Tutor' : 'Test'} ⇄</button>
             {view === 'question' && <div className="qz-ctl" title="문제 글자 크기">
                 <button onClick={() => setQz(Math.max(0.7, +(qz - 0.1).toFixed(1)))} disabled={qz <= 0.7}>A−</button>
                 <button className="qz-v" onClick={() => setQz(1)} title="100%로">{`${Math.round(qz * 100)}%`}</button>

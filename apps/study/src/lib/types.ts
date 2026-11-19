@@ -43,6 +43,8 @@ export interface ModuleState {
   limitSec: number | null
   remainingSec: number | null
   done: boolean
+  /** Time limit before switching to Tutor (restored when switching back) */
+  limitBackup?: number | null
   /** Tutor mode: questions whose answer has been revealed */
   checked?: string[]
 }

@@ -1,4 +1,4 @@
-import { buildModule, MIX_M1, MIX_M2_EASY, MIX_M2_HARD, MODULE_BP, scoreModule } from './blueprint'
+import { MODULE_MIN, buildModule, MIX_M1, MIX_M2_EASY, MIX_M2_HARD, MODULE_BP, scoreModule } from './blueprint'
 import { isCorrect } from './grading'
 import type { Attempt, ModuleState, Progress, Question, Section, TestKind } from './types'
 
@@ -76,4 +76,22 @@ export function resumeAttempt(a: Attempt): Attempt {
     ...a, status: 'active', ended: undefined, finishedAt: undefined, correct: undefined, total: undefined,
     current: last, modules: a.modules.map((m, i) => (i === last ? { ...m, done: false } : m)), savedAt: Date.now(),
   }
+}
+
+/** Switch a running test between Test (timed) and Tutor (no limit, answers after each question). */
+export function switchMode(a: Attempt, mode: 'test' | 'tutor'): Attempt {
+  if ((a.mode ?? 'test') === mode) return a
+  if (mode === 'tutor') {
+    const modules = a.modules.map((m, i) => (i === a.current && !m.done ? { ...m, limitBackup: m.limitSec, limitSec: null, remainingSec: null } : m))
+    return { ...a, mode, modules, limitBySection: a.limitBySection ? { RW: null, MATH: null } : undefined, timeLabel: 'Tutor' }
+  }
+  const std = (s: Section) => MODULE_MIN[s] * 60
+  const modules = a.modules.map((m, i) => {
+    if (i !== a.current || m.done) return m
+    const sec: Section = m.section ?? 'RW'
+    const limit = m.limitBackup ?? std(sec)
+    const used = Object.values(m.timeSpent).reduce((x, y) => x + y, 0)
+    return { ...m, limitSec: limit, remainingSec: Math.max(60, limit - used) }
+  })
+  return { ...a, mode, modules, limitBySection: a.limitBySection ? { RW: std('RW'), MATH: std('MATH') } : undefined, timeLabel: `${Math.round(std(a.modules[a.current]?.section ?? 'RW') / 60)} min` }
 }
