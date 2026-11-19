@@ -8,16 +8,18 @@ Monorepo for all Why services (`*.eunupark.com`).
 | home | `apps/home` | static | eunupark.com |
 | memo | `apps/memo` | static (single HTML) | Firebase |
 | design | `apps/design` | static (single HTML) | |
-| games | `apps/games` | static | Firebase config present |
+| games | `apps/games` | static | no Firebase |
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
 | hot | `apps/hot` | Vite + React + Vercel `/api` | Firebase |
-| pin | `apps/pin/pinit-app` | Vite + React | Firebase |
-| study | `apps/study/app` | Vite + React + TS, `api/`, Python `tools/` | Firebase |
+| pin | `apps/pin` | Vite + React | Firebase |
+| study | `apps/study` (web app in `app/`) | Vite + React + TS, `api/`, Python `tools/` | Firebase |
 | invest | `apps/invest` | Node + static `public/` + `/api` + crons | Firebase |
 
 ## Deploying (Vercel)
-One Vercel project per app. Set **Root Directory** to the app dir (`apps/<name>`; for pin use `apps/pin/pinit-app`).
+One Vercel project per app. Set **Root Directory** to the app dir (`apps/<name>`).
 Each app keeps its own `vercel.json` and lockfile; nothing is shared yet.
+All apps share one Firebase project (`whyhot-60910`); the only rules file to publish is `firebase/firestore.rules`.
+Login is SSO via `apps/auth` (`*.eunupark.com`).
 
 ## Do not commit
 - `.env*` (except `.env.example`)
