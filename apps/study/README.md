@@ -18,3 +18,5 @@ SAT practice-test builder built on top of the College Board Question Bank.
 - `tools/validate_bank.py`: checks an R&W bank against its PDFs. `tools/build_vocab_data.py`: extracts the word lists (SAT vocab, math terms, transitions) into `public/vocab/data.json`.
 
 Do not commit question data (`*.json` banks). It is College Board content.
+
+<!-- deploy trigger: study only -->
