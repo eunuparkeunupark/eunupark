@@ -45,6 +45,7 @@ const BOARD = {
       { n: 'WhyGroup', s: 'band', m: 'Club\nParty Members' } ] },
     { id: 'community', name: 'Community', color: '#fbe9e6', items: [
       { n: 'WhyConnect', u: 'https://whyconnect.eunupark.com', c: '#79a6b0', s: 'Instagram' },
+      { n: 'WhyDaily', u: 'https://whydaily.eunupark.com', c: '#3f7f95', m: '일기' },
       { n: 'WhyCommunity', s: 'Reddit, DC inside' },
       { n: 'WhyWork', s: 'Linkedin' } ] },
     { id: 'place', name: 'Place', color: '#d3e5e1', items: [
