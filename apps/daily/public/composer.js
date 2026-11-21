@@ -1,8 +1,8 @@
 // 일기 쓰기/수정 화면 (PDF p.6): Day N · 제목 · 기분 5단계 · 사진 3칸 · 본문
-import { h, icon, moodFace, toast } from './ui.js';
+import { h, icon, moodFace, toast, dayLabel, fmtDate } from './ui.js';
 import { compressPhoto, safeImg } from './image.js';
 
-export function renderComposer({ app, me, entry, data, go, pageOf }) {
+export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   const editing = !!entry;
   let mood = entry?.mood || 0;
   let changedPhotos = false;
@@ -64,9 +64,9 @@ export function renderComposer({ app, me, entry, data, go, pageOf }) {
           toast('Saved');
           go(`#/e/${entry.id}`);
         } else {
-          const id = await data.createEntry({ title: t, mood, body: body.value.trim(), photos });
-          toast(`Day ${me.entryCount + 1} saved`);
-          go(`#/e/${id}`);
+          const r = await data.createEntry({ title: t, mood, body: body.value.trim(), photos });
+          toast(`${dayLabel(r)} saved`);
+          go(`#/e/${r.id}`);
         }
       } catch (ex) {
         err.textContent = ex.code === 'permission-denied' ? 'Could not save (permission denied). Please reload and try again.' : ex.message;
@@ -74,7 +74,7 @@ export function renderComposer({ app, me, entry, data, go, pageOf }) {
       }
     },
   },
-  h('div', { class: 'c-day' }, `Day ${editing ? entry.day : me.entryCount + 1}`),
+  h('div', { class: 'c-day' }, dayLabel(editing ? entry : next), h('span', { class: 'e-date' }, fmtDate((editing ? entry : next).date))),
   h('div', { class: 'c-top' }, title, moods),
   slotBox,
   body,

@@ -16,16 +16,16 @@ public/   index.html, styles.css, app.js(라우터·화면), composer.js(쓰기)
 
 ## 데이터 (Firestore, `daily_*`)
 ```
-daily_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, entryCount, createdAt, notifSeenAt
+daily_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, entryCount(쓴 Day 수), lastDate, lastSub, createdAt, notifSeenAt
 daily_usernames/{username}   { uid }
 daily_follows/{a_b}          follower, followee, createdAt
-daily_entries/{id}           uid, day, title, mood, thumbs[≤3], body, visibility, likes, views, comments, createdAt
+daily_entries/{id}           uid, day, sub, date, title, mood, thumbs[≤3], body, visibility, likes, views, comments, createdAt
   /photos/{0|1|2}            { data }   원본(압축) 사진
   /likes/{uid}  /comments/{id}
 daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 ```
 - 일기·알림 문서 ID 는 최신이 먼저 오도록 만든다 → `orderBy` 없이 최신순, 복합 색인 불필요.
-- `day` 는 프로필 `entryCount` 와 같은 배치에서 +1 (규칙이 검사).
+- 번호: 하루에 첫 일기는 `Day N`, 같은 날 더 쓰면 `Day N-2`, `N-3`… (날짜는 브라우저 로컬 날짜 `date`). 프로필 `entryCount`/`lastDate`/`lastSub` 와 같은 배치에서 갱신되고 규칙이 검사한다.
 - 공개범위는 일기마다 `visibility` 로 복사해 두고, Account Type 을 바꾸면 내 일기 전부를 함께 바꾼다.
 
 규칙은 저장소 루트 `firebase/firestore.rules` 의 `whydaily` 블록. **게시해야 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
