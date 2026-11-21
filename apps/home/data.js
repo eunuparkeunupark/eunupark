@@ -44,7 +44,7 @@ const BOARD = {
       { n: 'WhyMeet', m: '만난 사람들 다\n보여줌' },
       { n: 'WhyGroup', s: 'band', m: 'Club\nParty Members' } ] },
     { id: 'community', name: 'Community', color: '#fbe9e6', items: [
-      { n: 'WhyConnect', u: 'https://whyconnect.eunupark.com', c: '#79a6b0', s: 'Instagram' },
+      { n: 'WhyConnect', u: 'https://whyconnect.eunupark.com', c: '#79a6b0', s: 'Instagram', m: '사람과 사람을 잇는 곳' },
       { n: 'WhyDaily', u: 'https://whydaily.eunupark.com', c: '#3f7f95', m: '일기' },
       { n: 'WhyCommunity', s: 'Reddit, DC inside' },
       { n: 'WhyWork', s: 'Linkedin' } ] },
@@ -62,7 +62,7 @@ const BOARD = {
       { n: 'WhyDeal', s: 'FB Marketplace' },
       { n: 'WhyWear', m: '옷 피팅 AI' } ] },
     { id: 'money', name: 'Money', color: '#ece9fb', items: [
-      { n: 'WhyInvest', u: 'https://whyinvest.eunupark.com', c: '#6cc373', s: 'Yahoo Finance' },
+      { n: 'WhyInvest', u: 'https://whyinvest.eunupark.com', c: '#6cc373', s: 'Yahoo Finance', m: '투자 정보' },
       { n: 'WhyBudget', m: '지출액\n가계부 작성, 관리' },
       { n: 'WhyPay', s: 'Apple Pay' },
       { n: 'WhyCollect', m: 'Data 수집한거\nPay\n수집 Data 거래' } ] }
