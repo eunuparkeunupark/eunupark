@@ -13,6 +13,14 @@
     <button id="redoBtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z / Ctrl+Alt+Z)">&#8631;</button>
   </div>
 
+  <div id="auth" class="auth">
+    <button id="authBtn" type="button">로그인</button>
+    <div id="authMenu" class="authmenu" hidden>
+      <span id="authWho"></span>
+      <button id="authOut" type="button">로그아웃</button>
+    </div>
+  </div>
+
   <button id="unlock" class="unlock" type="button" aria-label="Edit">&#9679;</button>
 
   <main>
@@ -100,5 +108,39 @@
   <script src="diagram-data.js"></script>
   <script src="app.js"></script>
   <script src="diagram.js"></script>
+  <script type="module">
+    // WAE SSO (auth.eunupark.com): shared login session across *.eunupark.com
+    var AUTH = 'https://auth.eunupark.com';
+    var btn = document.getElementById('authBtn'), menu = document.getElementById('authMenu'), who = document.getElementById('authWho');
+    var sso = null, user = null;
+    function paint() {
+      menu.hidden = true;
+      if (!user) { btn.textContent = '로그인'; return; }
+      var label = user.name || user.email || '내 계정';
+      btn.innerHTML = '';
+      if (user.picture) { var im = document.createElement('img'); im.src = user.picture; im.alt = ''; im.referrerPolicy = 'no-referrer'; btn.appendChild(im); }
+      else { var av = document.createElement('span'); av.className = 'av'; av.textContent = label.charAt(0).toUpperCase(); btn.appendChild(av); }
+      btn.appendChild(document.createTextNode(label));
+      who.textContent = user.email || '';
+    }
+    async function load() {
+      try {
+        sso = await import(AUTH + '/client.js');
+        var s = await sso.fetchSession(AUTH);
+        if (s && s.user) { user = s.user; paint(); }
+      } catch (e) {}
+    }
+    btn.addEventListener('click', async function () {
+      if (user) { menu.hidden = !menu.hidden; return; }
+      try { sso = sso || await import(AUTH + '/client.js'); sso.goLogin(location.href, AUTH); }
+      catch (e) { location.assign(AUTH + '/login?return=' + encodeURIComponent(location.href)); }
+    });
+    document.getElementById('authOut').addEventListener('click', async function () {
+      try { await sso.logout({ authOrigin: AUTH }); } catch (e) {}
+      user = null; paint();
+    });
+    document.addEventListener('click', function (e) { if (!document.getElementById('auth').contains(e.target)) menu.hidden = true; });
+    load();
+  </script>
 </body>
 </html>
