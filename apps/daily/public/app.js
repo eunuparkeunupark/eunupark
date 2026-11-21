@@ -2,7 +2,7 @@
 import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
-import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast } from './ui.js';
+import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, dayLabel, dayShort, fmtDate, localDate } from './ui.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -269,7 +269,7 @@ function entryCard(entry, { big = false } = {}) {
     h('a', { href: `#/u/${c.author.username}` }, avatarEl(c.author, 30)),
     h('div', {},
       h('div', { class: 'c-name' }, c.author.name, h('small', {}, timeAgo(c.createdAt))),
-      h('div', { class: 'c-body' }, c.body),
+      h('div', { class: 'c-text' }, c.body),
       expanded && h('div', { class: 'c-actions' },
         canComment && h('button', { type: 'button', onClick: () => { if (requireLogin()) setReply(c); } }, 'Reply'),
         (me?.id === c.author.id || me?.id === author.id) && h('button', {
@@ -315,7 +315,7 @@ function entryCard(entry, { big = false } = {}) {
     h('a', { class: `e-author${big ? '' : ' small'}`, href: `#/u/${author.username}` }, avatarEl(author, big ? 44 : 26), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', {},
-        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, `Day ${entry.day}`),
+        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, dayLabel(entry), h('span', { class: 'e-date' }, fmtDate(entry.date))),
         h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
       h('span', { class: 'e-mood', title: `Mood ${entry.mood}/5` }, moodFace(entry.mood, true))),
     thumbs.length > 0 && h('div', { class: 'e-photos' }, thumbs.map((t, i) => h('button', {
@@ -354,9 +354,9 @@ async function viewHome() {
 /* ---------- profile (PDF p.2, p.3) ---------- */
 function gridCard(e) {
   const t = safeImg(e.thumbs[0]);
-  return h('a', { class: `tile mood-${e.mood}${t ? '' : ' no-photo'}`, href: `#/e/${e.id}`, 'aria-label': `Day ${e.day}: ${e.title}` },
+  return h('a', { class: `tile mood-${e.mood}${t ? '' : ' no-photo'}`, href: `#/e/${e.id}`, 'aria-label': `${dayLabel(e)}: ${e.title}` },
     t && h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }),
-    h('span', { class: 'tile-day' }, e.day),
+    h('span', { class: `tile-day${e.sub > 1 ? ' long' : ''}` }, dayShort(e)),
     h('span', { class: 'tile-title' }, e.title),
     h('span', { class: 'tile-stats' }, h('span', {}, icon('heart'), e.likes), h('span', {}, icon('eye'), e.views), h('span', {}, icon('chat'), e.comments)));
 }
@@ -367,8 +367,8 @@ function calendar(entries) {
   let y = latest.getFullYear(); let m = latest.getMonth();
   const byDay = new Map();
   for (const e of entries) { // 최신순이라 날짜별 첫 항목이 그날의 마지막 일기
-    const d = new Date(e.createdAt);
-    const k = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const [ey, em, ed] = e.date.split('-').map(Number);
+    const k = `${ey}-${em - 1}-${ed}`;
     if (!byDay.has(k)) byDay.set(k, []);
     byDay.get(k).push(e);
   }
@@ -385,8 +385,8 @@ function calendar(entries) {
       const t = e && safeImg(e.thumbs[0]);
       const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
       cells.push(e
-        ? h('a', { class: `cal-cell has mood-${e.mood}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}`, href: `#/e/${e.id}`, title: list.map((x) => `Day ${x.day}: ${x.title}`).join('\n') },
-          t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d), h('span', { class: 'cal-n' }, e.day), list.length > 1 && h('span', { class: 'cal-more' }, `+${list.length - 1}`))
+        ? h('a', { class: `cal-cell has mood-${e.mood}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}`, href: `#/e/${e.id}`, title: list.map((x) => `${dayLabel(x)}: ${x.title}`).join('\n') },
+          t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d), h('span', { class: 'cal-n' }, dayShort(e)), list.length > 1 && h('span', { class: 'cal-more' }, `+${list.length - 1}`))
         : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
     }
     box.replaceChildren(
@@ -466,7 +466,7 @@ async function viewEntry(id) {
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this diary.' : errText(e));
   }
   if (!entry) return status('error-box', 'Diary not found');
-  document.title = `Day ${entry.day}: ${entry.title} · WhyDaily`;
+  document.title = `${dayLabel(entry)}: ${entry.title} · WhyDaily`;
   const rest = h('div', { class: 'feed rest' });
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
@@ -505,8 +505,9 @@ async function route() {
       if (!entry || entry.uid !== me.id) return status('error-box', 'You can only edit your own diary.');
       try { entry.photos = await data.getPhotos(entry); } catch { entry.photos = entry.thumbs.slice(); }
     }
+    const next = entry ? null : await data.nextDay(me).catch(() => ({ day: me.entryCount + 1, sub: 1, date: localDate() }));
     if (token !== routeToken) return;
-    cleanup = renderComposer({ app, me, entry, data, go, pageOf });
+    cleanup = renderComposer({ app, me, entry, next, data, go, pageOf });
     return;
   }
   const [, kind, arg] = hash.match(/^#\/(u|e)\/([^/?#]+)/) || [];

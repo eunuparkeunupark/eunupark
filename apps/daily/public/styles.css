@@ -77,6 +77,7 @@ main { padding: 0 16px 90px; }
 .entry.big .e-head { margin-top: 16px; }
 .e-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .e-day { display: block; font-size: 15px; font-weight: 600; }
+.e-date { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .e-title { margin: 2px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -.5px; line-height: 1.2; word-break: break-word; }
 .e-mood .face svg, .face svg { display: block; }
 .e-mood .face svg { width: 28px; height: 28px; margin-bottom: 4px; }
@@ -101,7 +102,8 @@ main { padding: 0 16px 90px; }
 .comment.reply { margin-left: 38px; }
 .c-name { font-size: 11px; color: #333; }
 .c-name small { color: var(--muted); margin-left: 6px; }
-.c-body { font-size: 13px; font-weight: 500; line-height: 1.35; word-break: break-word; }
+.comment > div { min-width: 0; flex: 1; }
+.c-text { font-size: 13px; font-weight: 500; line-height: 1.35; word-break: break-word; overflow-wrap: anywhere; }
 .c-actions { display: flex; gap: 10px; margin-top: 2px; }
 .c-actions button { border: 0; background: none; padding: 0; font-size: 11px; font-weight: 600; color: var(--muted); }
 .c-actions button:hover { color: var(--ink); }
@@ -141,6 +143,7 @@ main { padding: 0 16px 90px; }
 .tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.28), rgba(0,0,0,.18) 45%, rgba(0,0,0,.5)); }
 .tile > span { position: relative; z-index: 1; }
 .tile-day { position: absolute !important; left: 9px; top: 6px; font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+.tile-day.long { font-size: 24px; }
 .tile-title { position: absolute !important; left: 10px; right: 10px; top: 50%; transform: translateY(-50%); text-align: center; font-size: 17px; font-weight: 700; line-height: 1.15; text-transform: uppercase; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .tile-stats { position: absolute !important; left: 9px; bottom: 7px; display: flex; gap: 7px; font-size: 11px; }
 .tile-stats > span { display: inline-flex; align-items: center; gap: 2px; }
@@ -173,6 +176,7 @@ main { padding: 0 16px 90px; }
 /* ---------- composer (PDF p.6) ---------- */
 .composer { background: var(--card); border-radius: 30px; box-shadow: var(--shadow); padding: 16px 14px 16px; }
 .c-day { font-size: 18px; font-weight: 700; margin: 0 0 6px 2px; }
+.c-day .e-date { font-size: 13px; }
 .c-top { display: flex; gap: 8px; align-items: center; }
 .c-title { flex: 1; min-width: 0; border: 0; background: var(--slot); border-radius: 999px; padding: 4px 16px; font-size: 18px; font-weight: 700; text-align: center; outline: none; }
 .c-title::placeholder { color: var(--slot-ink); }

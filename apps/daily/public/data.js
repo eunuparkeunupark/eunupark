@@ -1,8 +1,8 @@
 // Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음.
-//   daily_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), entryCount, createdAt, notifSeenAt
+//   daily_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), entryCount(=쓴 Day 수), lastDate, lastSub, createdAt, notifSeenAt
 //   daily_usernames/{username}   { uid }
 //   daily_follows/{a_b}          follower(a), followee(b), createdAt
-//   daily_entries/{id}           uid, day, title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
+//   daily_entries/{id}           uid, day, sub(같은 날 n번째), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
 //     /photos/{0|1|2}            { data }  원본(압축) 사진
 //     /likes/{uid}  /comments/{id}(uid, parentId, body, createdAt)
 //   daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
@@ -16,6 +16,7 @@ import {
   writeBatch, increment, serverTimestamp, connectFirestoreEmulator,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { localDate } from './ui.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -79,7 +80,7 @@ const userCache = new Map();
 const toUser = (id, d) => ({
   id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null,
   accountType: d.accountType || 'anyone', commentPolicy: d.commentPolicy || 'allowed',
-  entryCount: d.entryCount || 0, notifSeenAt: ms(d.notifSeenAt),
+  entryCount: d.entryCount || 0, lastDate: d.lastDate || null, lastSub: d.lastSub || 1, notifSeenAt: ms(d.notifSeenAt),
 });
 
 export async function getUserById(uid, fresh = false) {
@@ -221,7 +222,7 @@ export async function followCounts(uid) {
 /* ---------- entries ---------- */
 async function toEntry(id, d) {
   return {
-    id, uid: d.uid, day: d.day || 0, title: d.title || '', mood: d.mood || 3, thumbs: d.thumbs || [], body: d.body || '',
+    id, uid: d.uid, day: d.day || 0, sub: d.sub || 1, date: d.date || localDate(ms(d.createdAt)), title: d.title || '', mood: d.mood || 3, thumbs: d.thumbs || [], body: d.body || '',
     visibility: d.visibility || 'anyone', likes: d.likes || 0, views: d.views || 0, comments: d.comments || 0,
     createdAt: ms(d.createdAt), author: await getUserById(d.uid),
   };
@@ -287,23 +288,39 @@ export async function getComments(id) {
   })));
 }
 
+/** 지금 쓰면 붙을 번호. 오늘 이미 쓴 날이면 같은 Day 의 다음 번호(Day 3-2), 아니면 다음 Day. */
+export async function nextDay(me) {
+  const date = localDate();
+  let { lastDate, lastSub } = me;
+  let backfill = null;
+  if (!lastDate && me.entryCount > 0) { // lastDate 가 생기기 전에 쓴 일기: 가장 최근 일기의 날짜로 채운다
+    const newest = (await listUserEntries(me.id, { self: true }))[0];
+    lastDate = newest?.date || null; lastSub = 1;
+    if (lastDate) backfill = { lastDate, lastSub };
+  }
+  if (lastDate === date && me.entryCount > 0) return { day: me.entryCount, sub: (lastSub || 1) + 1, date, backfill };
+  return { day: me.entryCount + 1, sub: 1, date, backfill: null };
+}
+
 /** photos: [{ photo, thumb }] (data URL, image.js 의 compressPhoto 결과) */
 export async function createEntry({ title, mood, body, photos }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
+  const nd = await nextDay(me);
+  const userRef = doc(db, 'daily_users', uid);
+  if (nd.backfill) { const b = writeBatch(db); b.update(userRef, nd.backfill); await b.commit(); }
   const id = timeId();
-  const day = me.entryCount + 1;
   const entryRef = doc(db, 'daily_entries', id);
   const batch = writeBatch(db);
   batch.set(entryRef, {
-    uid, day, title, mood, body, thumbs: photos.map((p) => p.thumb), visibility: me.accountType,
+    uid, day: nd.day, sub: nd.sub, date: nd.date, title, mood, body, thumbs: photos.map((p) => p.thumb), visibility: me.accountType,
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'daily_users', uid), { entryCount: increment(1) });
+  batch.update(userRef, nd.sub === 1 ? { entryCount: increment(1), lastDate: nd.date, lastSub: 1 } : { lastSub: nd.sub });
   photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
   await batch.commit();
   userCache.delete(uid);
-  return id;
+  return { id, day: nd.day, sub: nd.sub };
 }
 
 /** photos 가 null 이면 사진은 그대로. 배열이면 전부 교체. */

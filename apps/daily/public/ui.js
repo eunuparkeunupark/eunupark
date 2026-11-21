@@ -60,6 +60,20 @@ export function avatarEl(user, size) {
   return h('span', { class: 'avatar', style: { ...px, background: `hsl(${hue} 45% 45%)`, fontSize: `${Math.round(size * 0.38)}px` } }, initials);
 }
 
+/** 'YYYY-MM-DD'(로컬 날짜). */
+export const localDate = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** 'Day 3' / 같은 날 추가분은 'Day 3-2' */
+export const dayLabel = (e) => `Day ${e.day}${e.sub > 1 ? `-${e.sub}` : ''}`;
+/** 타일·달력용 짧은 번호: '3' / '3-2' */
+export const dayShort = (e) => `${e.day}${e.sub > 1 ? `-${e.sub}` : ''}`;
+export const fmtDate = (s) => {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return y ? new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+};
+
 export function timeAgo(t) {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
   if (s >= 604800) return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: s >= 31536000 ? 'numeric' : undefined });
