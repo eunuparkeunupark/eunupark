@@ -1,0 +1,14 @@
+{
+  "name": "whydaily",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WhyDaily - a diary SNS",
+  "type": "module",
+  "scripts": {
+    "start": "serve public -l 3000",
+    "dev": "serve public -l 3000"
+  },
+  "devDependencies": {
+    "serve": "^14.2.7"
+  }
+}

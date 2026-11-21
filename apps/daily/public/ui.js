@@ -1,0 +1,77 @@
+// Shared DOM helpers (h, icons, mood faces, avatars, toast).
+
+export function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') node.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+    else if (k === 'html') node.innerHTML = v; // constant strings only
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  const add = (c) => {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) c.forEach(add);
+    else node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  };
+  children.forEach(add);
+  return node;
+}
+
+export const ICONS = {
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+};
+export const icon = (name) => h('span', { class: 'ico', html: ICONS[name] });
+
+// 1 = 아주 나쁨(빨강) … 5 = 아주 좋음(초록)
+export const MOOD_COLORS = ['#d9453d', '#ee8a3c', '#e9c440', '#8fbf45', '#3f8f3c'];
+const MOUTHS = [
+  'M8 17c1.2-2 2.6-3 4-3s2.8 1 4 3', // 크게 찡그림
+  'M8.5 16.2c1-1.1 2.2-1.6 3.5-1.6s2.5.5 3.5 1.6',
+  'M8.5 15.5h7',
+  'M8.5 14.8c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6',
+  'M8 14c1.2 2 2.6 3 4 3s2.8-1 4-3', // 활짝
+];
+/** 기분 얼굴 SVG. colored=false 면 회색(작성 화면의 선택 안 된 상태). */
+export function moodFace(mood, colored = true) {
+  const fill = colored ? MOOD_COLORS[mood - 1] : '#d9d9d9';
+  const ink = colored ? 'rgba(0,0,0,.55)' : '#a3a3a3';
+  return h('span', {
+    class: 'face',
+    html: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="${fill}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`
+      + `<circle cx="8.6" cy="9.6" r="1.25" fill="${ink}"/><circle cx="15.4" cy="9.6" r="1.25" fill="${ink}"/>`
+      + `<path d="${MOUTHS[mood - 1]}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  });
+}
+
+export function avatarEl(user, size) {
+  const px = { width: `${size}px`, height: `${size}px` };
+  const src = user?.avatar && (/^data:image\//.test(user.avatar) || /^https:\/\//.test(user.avatar)) ? user.avatar : null;
+  if (src) return h('img', { class: 'avatar', src, alt: '', referrerpolicy: 'no-referrer', style: px });
+  const name = user?.name || '?';
+  let hue = 0;
+  for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return h('span', { class: 'avatar', style: { ...px, background: `hsl(${hue} 45% 45%)`, fontSize: `${Math.round(size * 0.38)}px` } }, initials);
+}
+
+export function timeAgo(t) {
+  const s = Math.max(1, Math.round((Date.now() - t) / 1000));
+  if (s >= 604800) return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: s >= 31536000 ? 'numeric' : undefined });
+  const units = [['d', 86400], ['h', 3600], ['m', 60]];
+  for (const [u, n] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
+  return 'just now';
+}
+
+export function toast(msg) {
+  const t = document.querySelector('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+}

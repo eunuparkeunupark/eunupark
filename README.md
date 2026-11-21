@@ -10,6 +10,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | design | `apps/design` | static (single HTML) | |
 | games | `apps/games` | static | no Firebase |
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
+| daily | `apps/daily` | static | whydaily.eunupark.com — 일기 SNS, Firebase |
 | hot | `apps/hot` | Vite + React + Vercel `/api` | Firebase |
 | pin | `apps/pin` | Vite + React | Firebase |
 | study | `apps/study` | Vite + React + TS, `api/`, Python `tools/` | Firebase |
