@@ -7,7 +7,7 @@
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = s; } catch (e) {}
   if (!st.dg) st.dg = JSON.parse(JSON.stringify(DIAGRAM_DEFAULT));
-  var page = 1, adminPw = '';
+  var page = 1;
 
   // ---- undo / redo (snapshots of the whole state, debounced)
   var hist = [JSON.stringify(st)], hi = 0, histTimer = null;
@@ -308,13 +308,8 @@
     if (edit) { edit = false; page = 1; render(); return; }
     var p = prompt('Password');
     if (!p) return;
-    if ((await sha(p)) === PASS_HASH) { adminPw = p; document.getElementById('adminMenu').hidden = false; } else { alert('Wrong password'); }
+    if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }
   });
-  document.getElementById('admLogs').addEventListener('click', function () { document.getElementById('adminMenu').hidden = true; CHEERLOG.open(adminPw); });
-  document.getElementById('admMap').addEventListener('click', function () {
-    document.getElementById('adminMenu').hidden = true; edit = true; window.scrollTo(0, 0); render();
-  });
-  document.getElementById('admClose').addEventListener('click', function () { document.getElementById('adminMenu').hidden = true; });
 
   render();
 })();
