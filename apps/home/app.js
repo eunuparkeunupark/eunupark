@@ -105,16 +105,11 @@
         }
       });
     });
-    function pad(x) { return (x < 10 ? '0' : '') + x; }
-    function desc(m) {
-      return String(m || '').split('\n').map(function (l) { return l.trim().replace(/,$/, ''); }).filter(Boolean).join(' \u00b7 ');
-    }
-    document.getElementById('links').innerHTML = list.map(function (r, i) {
-      return '<a class="row" style="--i:' + i + '" href="' + esc(r.u) + '" target="_blank" rel="noopener">' +
-        '<span class="ix">' + pad(i + 1) + '</span>' + logoHTML(r.n, r.u, r.c, true) +
-        '<span class="ds">' + esc(desc(r.m)) + '</span><span class="ar" aria-hidden="true">\u2197</span></a>';
+    document.getElementById('links').style.setProperty('--n', Math.max(list.length, 1));
+    document.getElementById('links').innerHTML = list.map(function (r) {
+      return '<a class="row" href="' + esc(r.u) + '" target="_blank" rel="noopener">' +
+        logoHTML(r.n, r.u, r.c, true) + '<span class="ar" aria-hidden="true">\u2197</span></a>';
     }).join('');
-    var cnt = document.getElementById('svcCount'); if (cnt) cnt.textContent = pad(list.length);
   }
 
   function render() {
