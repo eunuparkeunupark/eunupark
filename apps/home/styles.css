@@ -214,39 +214,60 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none;
 .authmenu button { padding: 8px 10px; border: 1px solid #ccc; border-radius: 8px; background: #fff; color: #222; }
 .authmenu button:hover { background: #f0f0f0; }
 
-/* ---- landing (public view): editorial index ---- */
-body:not(.tableview) main {
-  height: auto; min-height: 100vh; min-height: 100svh; max-width: 1240px; margin: 0 auto;
-  padding: clamp(72px, 12vh, 120px) clamp(24px, 6vw, 80px) 28px;
-  display: grid; grid-template-columns: minmax(240px, 5fr) 7fr; grid-template-rows: 1fr auto;
-  column-gap: clamp(32px, 7vw, 110px); align-items: center; justify-content: stretch;
-}
-body:not(.tableview) .brand { grid-column: 1; grid-row: 1; align-self: center; }
-body:not(.tableview) .logo img { width: clamp(180px, 24vw, 320px); }
-.lede { margin: 26px 0 0; font: 400 14px/1.7 system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; color: #6b6b6b; }
-.lede b { color: #111; font-weight: 600; font-variant-numeric: tabular-nums; }
-.tableview .lede { display: none; }
+/* ---- landing (public view): intro -> services panel ---- */
+:root { --u: clamp(0.72px, calc(100vw / 1440), 2.6px); }
+body:not(.tableview) { overflow: hidden; height: 100%; }
+body:not(.tableview) main { position: relative; display: block; height: 100vh; height: 100svh; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: hidden; }
 
-body:not(.tableview) .links { grid-column: 2; grid-row: 1; display: block; width: 100%; margin: 0; flex: none; border-top: 1px solid #dcdcdc; justify-content: normal; justify-items: stretch; align-content: normal; gap: 0; }
-.links a.row { display: grid; width: 100%; box-sizing: border-box; grid-template-columns: 2.4em minmax(0, 1fr) auto 1.2em; align-items: baseline; column-gap: 14px; padding: 18px 6px; border-bottom: 1px solid #dcdcdc; color: #111; text-decoration: none; line-height: 1; transition: background .2s ease, padding .2s ease; animation: rowin .55s cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms); }
-.links a.row:hover { background: #fff; padding-left: 16px; transform: none; }
-.row .ix { font: 500 12px system-ui, sans-serif; color: #9a9a9a; font-variant-numeric: tabular-nums; }
-.row .wl { font-size: clamp(28px, 3.5vw, 46px); }
-.row .ds { font: 400 13px system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; color: #777; text-align: right; }
-.row .ar { font: 400 18px system-ui, sans-serif; color: #111; opacity: 0; transform: translate(-4px, 4px); transition: opacity .2s ease, transform .2s ease; }
+body:not(.tableview) .brand { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; transition: left .9s cubic-bezier(.7, 0, .2, 1), transform .9s cubic-bezier(.7, 0, .2, 1); will-change: left, transform; }
+body:not(.tableview) .logo img { width: calc(340 * var(--u)); }
+.tag { margin: calc(22 * var(--u)) 0 0; font: 400 calc(19 * var(--u))/1.4 system-ui, -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif; letter-spacing: .06em; color: #6f6f6f; }
+.tableview .tag, .tableview .chev { display: none; }
+body[data-view="list"]:not(.tableview) .brand { left: 9%; transform: translate(0, -50%); text-align: left; }
+
+body:not(.tableview) .links { position: absolute; top: 50%; right: 9%; width: 46%; margin: 0; flex: none; display: block; justify-content: normal; justify-items: stretch; align-content: normal; gap: 0; border-top: 1px solid #dcdcdc; transform: translate(70vw, -50%); opacity: 0; visibility: hidden; transition: transform .9s cubic-bezier(.7, 0, .2, 1), opacity .5s ease, visibility 0s linear .9s; }
+body[data-view="list"]:not(.tableview) .links { transform: translate(0, -50%); opacity: 1; visibility: visible; transition: transform .9s cubic-bezier(.7, 0, .2, 1), opacity .6s ease .1s, visibility 0s; }
+
+.links { --rowh: calc(72vh / var(--n, 7)); }
+.links a.row { display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; padding: calc(var(--rowh) * .22) calc(8 * var(--u)); border-bottom: 1px solid #dcdcdc; color: #111; text-decoration: none; line-height: 1; transition: background .2s ease, padding .2s ease; }
+.links a.row:hover { background: #fff; padding-left: calc(22 * var(--u)); transform: none; }
+.row .wl { font-size: min(calc(54 * var(--u)), calc(var(--rowh) * .56)); }
+.row .ar { font: 400 calc(24 * var(--u))/1 system-ui, sans-serif; color: #111; opacity: 0; transform: translate(-6px, 6px); transition: opacity .2s ease, transform .2s ease; padding-right: calc(10 * var(--u)); }
 .links a.row:hover .ar { opacity: 1; transform: none; }
-@keyframes rowin { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-body:not(.tableview) .foot { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: space-between; align-items: center; padding-top: 28px; }
-.foot span { font: 400 12px system-ui, sans-serif; color: #9a9a9a; letter-spacing: .02em; }
+body:not(.tableview) .foot { position: absolute; left: 9%; right: 9%; bottom: calc(32 * var(--u)); display: flex; justify-content: space-between; align-items: center; opacity: 0; transition: opacity .5s ease; }
+body[data-view="list"]:not(.tableview) .foot { opacity: 1; transition-delay: .5s; }
+.foot img { height: calc(13 * var(--u)); width: auto; }
+.foot span { font: 400 calc(13 * var(--u)) system-ui, sans-serif; color: #9a9a9a; letter-spacing: .02em; }
+.tableview .foot span { display: none; }
+
+.chev { position: fixed; top: 50%; z-index: 20; width: calc(64 * var(--u)); height: calc(64 * var(--u)); margin-top: calc(-32 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #8a8a8a; transition: opacity .4s ease, color .2s ease; -webkit-tap-highlight-color: transparent; }
+.chev:hover { color: #111; }
+.chev i { display: block; width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-top: 2px solid currentColor; border-right: 2px solid currentColor; }
+.chev.next { right: calc(24 * var(--u)); }
+.chev.next i { transform: rotate(45deg); animation: nudge 1.8s ease-in-out infinite; }
+.chev.prev { left: calc(18 * var(--u)); opacity: 0; pointer-events: none; }
+.chev.prev i { transform: rotate(-135deg); }
+body[data-view="list"] .chev.next { opacity: 0; pointer-events: none; }
+body[data-view="list"] .chev.prev { opacity: 1; pointer-events: auto; }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 50% { translate: 6px 0; } }
 
 @media (max-width: 760px) {
-  body:not(.tableview) main { display: block; padding: 76px 22px 24px; }
-  body:not(.tableview) .brand { margin-bottom: 36px; }
-  body:not(.tableview) .logo img { width: 150px; }
-  .links a.row { grid-template-columns: 2em minmax(0, 1fr) 1em; grid-template-areas: 'ix nm ar' '. ds .'; row-gap: 8px; padding: 16px 2px; }
-  .row .ix { grid-area: ix; } .row .wl { grid-area: nm; font-size: clamp(30px, 9vw, 40px); } .row .ds { grid-area: ds; text-align: left; } .row .ar { grid-area: ar; opacity: 1; color: #bbb; transform: none; }
-  body:not(.tableview) .foot { margin-top: 40px; padding-top: 0; }
+  body:not(.tableview) .logo img { width: 190px; }
+  .tag { margin-top: 16px; font-size: 15px; }
+  body[data-view="list"]:not(.tableview) .brand { left: 24px; top: 96px; transform: none; text-align: left; }
+  body[data-view="list"]:not(.tableview) .logo img { width: 120px; }
+  body[data-view="list"] .tag { display: none; }
+  body:not(.tableview) .links { top: 190px; left: 24px; right: 24px; width: auto; bottom: 70px; transform: translate(110vw, 0); overflow-y: auto; }
+  body[data-view="list"]:not(.tableview) .links { transform: translate(0, 0); }
+  .links a.row { padding: 15px 2px; }
+  .row .wl { font-size: clamp(30px, 9vw, 40px); }
+  .row .ar { opacity: 1; font-size: 20px; color: #bbb; transform: none; }
+  .row .ar { padding-right: 4px; }
+  body:not(.tableview) .foot { left: 24px; right: 24px; bottom: 22px; }
+  .foot img { height: 12px; } .foot span { font-size: 12px; }
+  .chev { width: 52px; height: 52px; margin-top: -26px; }
+  .chev i { width: 14px; height: 14px; }
+  .chev.next { right: 10px; } .chev.prev { left: 6px; top: 48px; margin-top: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .links a.row { animation: none; } }
-.tableview .foot span { display: none; }
+@media (prefers-reduced-motion: reduce) { body:not(.tableview) .brand, body:not(.tableview) .links { transition-duration: .01s; } .chev.next i { animation: none; } }

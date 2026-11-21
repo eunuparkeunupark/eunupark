@@ -6,7 +6,7 @@
 <title>Eunu Park</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-view="intro">
 
   <div id="undoBar" class="undobar" hidden>
     <button id="undoBtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)">&#8630;</button>
@@ -21,12 +21,15 @@
     </div>
   </div>
 
+  <button id="goList" class="chev next" type="button" aria-label="서비스 보기"><i></i></button>
+  <button id="goIntro" class="chev prev" type="button" aria-label="처음으로"><i></i></button>
+
   <button id="unlock" class="unlock" type="button" aria-label="Edit">&#9679;</button>
 
   <main>
     <div class="brand">
       <h1 class="logo"><img src="wae.png" alt="wae" /></h1>
-      <p class="lede"><b id="svcCount">00</b> services<br>하나씩 만들어 가는 서비스들</p>
+      <p class="tag">Why About Everyone</p>
     </div>
     <nav id="links" class="links"></nav>
 
@@ -111,6 +114,7 @@
   <script src="diagram-data.js"></script>
   <script src="app.js"></script>
   <script src="diagram.js"></script>
+  <script src="landing.js"></script>
   <script type="module">
     // WAE SSO (auth.eunupark.com): shared login session across *.eunupark.com
     var AUTH = 'https://auth.eunupark.com';
