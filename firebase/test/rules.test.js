@@ -87,6 +87,16 @@ test('pin: pin_users 는 본인만', async () => {
   await assertFails(setDoc(doc(anon(), 'pin_users/u1'), { items: [] }))
 })
 
+test('design: design_users/{uid} 아래 projects·images 는 본인만, 다른 하위 컬렉션은 거부', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'design_users/u1/projects/p1'), { name: 'A', data: '[]', updated: 1 }))
+  await assertSucceeds(setDoc(doc(user('u1'), 'design_users/u1/images/i1'), { data: 'data:image/png;base64,AA' }))
+  await assertSucceeds(getDoc(doc(user('u1'), 'design_users/u1/projects/p1')))
+  await assertFails(getDoc(doc(user('u2'), 'design_users/u1/projects/p1')))
+  await assertFails(setDoc(doc(user('u2'), 'design_users/u1/projects/p2'), { name: 'B' }))
+  await assertFails(setDoc(doc(anon(), 'design_users/u1/images/i2'), { data: '' }))
+  await assertFails(setDoc(doc(user('u1'), 'design_users/u1/other/x'), { a: 1 }))
+})
+
 /* ───────────── 옛 공용 경로는 닫혀 있어야 한다 ───────────── */
 test('통합 후: 옛 users/{uid} 문서 자체는 아무도 못 쓴다(앱 간 덮어쓰기 방지)', async () => {
   await assertFails(setDoc(doc(user('u1'), 'users/u1'), { favs: [] }))

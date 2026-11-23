@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --w-app: #ef7b45;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -33,7 +34,9 @@ body,
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--w-font);
+  background: var(--w-bg);
+  color: var(--w-text);
   position: fixed;
   inset: 0;
 }
@@ -52,8 +55,8 @@ body {
   padding: 0 !important;
   margin: 0 4px 4px 0;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  background-color: #fff;
+  box-shadow: 0 0 0 1px #c8c8c2;
 }
 
 /* Keep grid items from painting outside the home-screen shell. */

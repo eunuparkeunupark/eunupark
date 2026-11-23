@@ -4,27 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}</style>
-<title>Wae Design</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>WhyDesign</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Outfit:wght@400;700;800&family=Space+Grotesk:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;700&family=Caveat:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Outfit:wght@400;700;800&family=Asta+Sans:wght@400;600;800&family=Space+Grotesk:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;700&family=Caveat:wght@400;700&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<script>window.__designAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 /* Layout: a light studio desk. Home = two shelves (New / Old). Editor = toolbar band, page rail, centered artboard. */
 :root{
-  --bg:#F7F7F2; --surface:#FFFFFF; --fg:#111111; --muted:#5F6368; --line:#DADCE0;
-  --tool-on:#B3CDCD; --hover:#EEF0EC; --sel:#1A73E8; --pink:#FF8FA3; --danger:#C5221F;
-  --shadow:0 1px 3px rgba(0,0,0,.28); --shadow-lg:0 6px 24px rgba(0,0,0,.18);
-  --ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --w-app:#e05a9c;
+  --bg:#fafafa; --surface:#FFFFFF; --fg:#16181d; --muted:#50545c; --line:#e4e4df;
+  --tool-on:#e9e9e5; --hover:#f2f2ef; --sel:#1A73E8; --pink:#FF8FA3; --danger:#C5221F;
+  --shadow:var(--w-sh-1); --shadow-lg:var(--w-sh-pop);
+  --ui:var(--w-font);
   --logo:"Outfit","Inter",system-ui,sans-serif;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1A1B19; --surface:#262824; --fg:#ECECE6; --muted:#A2A69E; --line:#3A3D38;
-  --tool-on:#3D5A5A; --hover:#30332E; --sel:#5B9BFF; --pink:#E8768B; --danger:#FF6B66;
-  --shadow:0 1px 3px rgba(0,0,0,.7); --shadow-lg:0 6px 24px rgba(0,0,0,.6); color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#1A1B19; --surface:#262824; --fg:#ECECE6; --muted:#A2A69E; --line:#3A3D38;
-  --tool-on:#3D5A5A; --hover:#30332E; --sel:#5B9BFF; --pink:#E8768B; --danger:#FF6B66;
-  --shadow:0 1px 3px rgba(0,0,0,.7); --shadow-lg:0 6px 24px rgba(0,0,0,.6); color-scheme:dark}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--ui);overflow:hidden}
@@ -36,14 +30,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------- Home ---------- */
 #home{overflow:auto}
-.home-top{display:flex;align-items:center;justify-content:space-between;padding-block:8px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
-.logo{font-family:var(--logo);font-weight:700;font-size:30px;letter-spacing:-.02em;display:flex;align-items:center}
-.logo .lw{color:var(--fg)}.logo .ld{color:#e05a9c}
-.logo .pal{width:30px;height:36px;background:var(--pink);display:grid;place-items:center;font-size:24px;box-shadow:var(--shadow)}
-.pfp{width:50px;height:50px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;font-size:14px;overflow:hidden;font-weight:500}
-.pfp img{width:100%;height:100%;object-fit:cover}
 .shelf{max-width:1120px;width:100%;margin:0 auto;padding-block:40px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
-.shelf h2{font-size:19px;font-weight:700;margin:0 0 8px;text-shadow:0 1px 1px rgba(0,0,0,.12);display:flex;align-items:baseline;gap:10px}
+.shelf h2{font-size:20px;font-weight:700;margin:0 0 12px;display:flex;align-items:baseline;gap:10px}
 .shelf h2 small{font-size:12px;font-weight:500;color:var(--muted);text-shadow:none}
 .row{display:flex;flex-wrap:wrap;gap:22px}
 .newcard{height:122px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-variant-numeric:tabular-nums;transition:transform .12s,box-shadow .12s;max-width:100%}
@@ -66,7 +54,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------- Editor ---------- */
 #editor{background:var(--bg)}
-.ed-head{background:var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.14);position:relative;z-index:5;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+.ed-head{background:var(--surface);box-shadow:var(--w-sh-1);position:relative;z-index:5;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 .title-row{display:flex;align-items:center;gap:6px;padding-top:6px}
 .title-row input{font-size:22px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:2px 6px;background:transparent;min-width:0;width:min(520px,60vw)}
 .title-row input:hover{border-color:var(--line)}
@@ -89,7 +77,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .rail{width:210px;flex:none;display:flex;flex-direction:column;position:relative;padding-left:env(safe-area-inset-left,0px)}
 .rail-top{height:36px;display:flex;justify-content:flex-end;align-items:center;padding-right:10px}
 .pages{flex:1;overflow-y:auto;padding:0 6px 96px 24px;display:flex;flex-direction:column;gap:16px}
-.pthumb{position:relative;width:180px;background:var(--surface);box-shadow:0 1px 4px rgba(0,0,0,.25);border:2px solid transparent;flex:none;display:block;padding:0}
+.pthumb{position:relative;width:180px;background:var(--surface);box-shadow:var(--w-sh-1);border:2px solid transparent;flex:none;display:block;padding:0}
 .pthumb.on{border-color:var(--sel)}
 .pthumb canvas{display:block;width:100%;height:auto}
 .pthumb .num{position:absolute;left:6px;top:6px;font-size:11px;color:#000;background:rgba(255,255,255,.7);border-radius:3px;padding:0 3px}
@@ -97,13 +85,13 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pthumb:hover .pacts,.pthumb.on .pacts{display:flex}
 .pacts span{width:24px;height:24px;border-radius:4px;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--fg)}
 .pacts svg.i{width:15px;height:15px}
-.addpage{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:82px;height:46px;border-radius:999px;background:var(--surface);box-shadow:0 3px 6px rgba(0,0,0,.3);font-size:26px;display:grid;place-items:center}
+.addpage{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:82px;height:46px;border-radius:999px;background:var(--surface);box-shadow:var(--w-sh-1);font-size:26px;display:grid;place-items:center}
 .rail.closed{width:0}
 .rail.closed .pages,.rail.closed .addpage{display:none}
 .rail.closed .rail-top{position:absolute;left:max(100px,calc(env(safe-area-inset-left,0px) + 100px));top:0;z-index:3;width:auto;padding:0}
 .stage{flex:1;overflow:auto;position:relative;touch-action:none}
 .stage-inner{position:relative;margin:auto}
-.page-wrap{position:absolute;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+.page-wrap{position:absolute;box-shadow:var(--w-sh-2)}
 .page{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden}
 .el{position:absolute;box-sizing:border-box}
 .el svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -162,7 +150,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (max-width:700px){
   .rail:not(.closed){width:130px}.pages{padding-left:12px}.pthumb{width:110px}
   .addpage{width:60px;height:40px}
-  .logo{font-size:24px}.title-row input{font-size:18px}
+ .title-row input{font-size:18px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -170,10 +158,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </head>
 <body>
 <div id="home" class="view">
-  <div class="home-top">
-    <div class="logo" aria-label="WhyDesign"><span class="lw">Why</span><span class="ld">Design</span></div>
-    <div class="pfp" id="pfp" title="Profile">PFP</div>
-  </div>
+  <header class="w-header">
+    <div class="w-header-left"><span class="w-logo" aria-label="WhyDesign"><span class="w-logo-why">Why</span><span class="w-logo-name">Design</span></span></div>
+    <div class="w-header-center"></div>
+    <div class="w-header-right"><div id="account"></div></div>
+  </header>
   <section class="shelf">
     <h2>New</h2>
     <div class="row" id="newRow"></div>
@@ -283,31 +272,30 @@ const EXAMPLES = [
     { id: uid(), type:'text', x:120, y:880, w:700, h:120, rot:0, text:'No Name 36', font:'Outfit', size:96, bold:true, italic:false, underline:false, color:'#FFFFFF', align:'left', hl:'none', lh:1.15, fill:'none', stroke:'none', sw:0, dash:'solid', shadow:false } ] }] },
 ];
 
-/* ---------- storage: private per-viewer db, falling back to this browser ---------- */
+/* ---------- storage: 로그인 계정(Firestore design_users/{uid}) — 연결이 안 되면 이 브라우저 ---------- */
+// 디자인의 pages 는 중첩 배열이 있어 JSON 문자열(data)로 저장한다. 이미지는 문서 1MB 한도 때문에 큰 것은 이 기기에만 둔다.
+const IMG_MAX = 900000;
+const toCloud = r => ({ name:r.name, w:r.w, h:r.h, updated:r.updated, data: JSON.stringify(r.pages) });
+const fromCloud = (id, d) => { let pages = []; try { pages = JSON.parse(d.data || '[]'); } catch {} return { id, name:d.name, w:d.w, h:d.h, updated:d.updated || 0, pages }; };
+const localList = () => { try { return JSON.parse(localStorage.getItem('wae-projects') || '[]'); } catch { return []; } };
 const store = {
   mode:'local', col:null, list:[], chains:{},
   async init() {
-    let db = null, user = null;
-    try {
-      if (window.claude && window.claude.use) {
-        const t = new Promise(r => setTimeout(() => r(null), 10000));
-        [db, user] = await Promise.all([Promise.race([claude.use('db'), t]), Promise.race([claude.use('user'), t])]);
-      }
-    } catch { db = null; }
-    if (user) loadProfile(user);
-    if (db && user) {
+    let cloud = null;
+    try { cloud = await window.__designAuth; } catch { cloud = null; }
+    if (cloud) {
       try {
-        const id = await user.id();
-        if (id) {
-          this.col = db.collection('data/users/' + id + '/projects'); this.imgCol = db.collection('data/users/' + id + '/images');
-          const snap = await Promise.race([this.col.get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
-          this.list = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-          this.mode = 'db';
-          return;
-        }
-      } catch (e) { this.col = null; }
+        this.col = cloud.col('projects'); this.imgCol = cloud.col('images');
+        const snap = await this.col.get();
+        this.list = snap.docs.map(d => fromCloud(d.id, d.data()));
+        this.mode = 'db';
+        // 로그인 전에 이 브라우저에 만든 디자인은 계정으로 올린다
+        const have = new Set(this.list.map(x => x.id));
+        for (const p of localList()) if (p && p.id && !have.has(p.id)) { this.list.push(p); this.write(p).catch(() => {}); }
+        return;
+      } catch (e) { console.warn('cloud load failed', e); this.col = null; }
     }
-    try { this.list = JSON.parse(localStorage.getItem('wae-projects') || '[]'); } catch { this.list = []; }
+    this.list = localList();
     this.mode = 'local';
   },
   upsert(p) {
@@ -317,37 +305,31 @@ const store = {
     return this.write(rec);
   },
   saveImage(id, url) {
-    if (this.mode === 'db') return this.imgCol.doc(id).set({ data: url });
+    if (this.mode === 'db' && url.length <= IMG_MAX) return this.imgCol.doc(id).set({ data: url });
     try { localStorage.setItem('wae-img-' + id, url); } catch { return Promise.reject(new Error('quota')); }
     return Promise.resolve();
   },
   async loadImage(id) {
-    if (this.mode === 'db') { const s = await this.imgCol.doc(id).get(); const d = s.data(); return d ? d.data : null; }
-    try { return localStorage.getItem('wae-img-' + id); } catch { return null; }
+    let local = null;
+    try { local = localStorage.getItem('wae-img-' + id); } catch {}
+    if (local || this.mode !== 'db') return local;
+    const s = await this.imgCol.doc(id).get(); const d = s.data(); return d ? d.data : null;
   },
   remove(id) {
     const old = this.list.find(x => x.id === id);
     const imgs = old ? [...new Set(old.pages.flatMap(p => p.els).filter(e => e.type === 'image').map(e => e.imgId))] : [];
-    imgs.forEach(i => { if (this.mode === 'db') this.imgCol.doc(i).delete().catch(() => {}); else { try { localStorage.removeItem('wae-img-' + i); } catch {} } });
+    imgs.forEach(i => { if (this.mode === 'db') this.imgCol.doc(i).delete().catch(() => {}); try { localStorage.removeItem('wae-img-' + i); } catch {} });
     this.list = this.list.filter(x => x.id !== id);
     if (this.mode === 'db') return this.chain(id, () => this.col.doc(id).delete());
     this.local(); return Promise.resolve();
   },
   write(rec) {
-    if (this.mode === 'db') { const { id, ...data } = rec; return this.chain(id, () => this.col.doc(id).set(clone(data))); }
+    if (this.mode === 'db') return this.chain(rec.id, () => this.col.doc(rec.id).set(toCloud(rec)));
     this.local(); return Promise.resolve();
   },
   chain(id, fn) { const p = (this.chains[id] || Promise.resolve()).catch(() => {}).then(fn); this.chains[id] = p; return p; },
   local() { try { localStorage.setItem('wae-projects', JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser. Storage may be blocked.'); } },
 };
-async function loadProfile(user) {
-  try {
-    const me = await user.me();
-    const pfp = $('#pfp');
-    if (me && me.name) { pfp.title = me.name; pfp.textContent = me.name.trim().split(/\s+/).map(s => s[0]).slice(0, 2).join('').toUpperCase(); }
-    if (me && me.avatarUrl && me.name) { const img = new Image(); img.alt = ''; img.onload = () => { pfp.textContent = ''; pfp.append(img); }; img.src = me.avatarUrl; }
-  } catch {}
-}
 
 const hexA = (hex, a) => { const m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex; const n = parseInt(m[1], 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 const IMG = new Map();
@@ -621,7 +603,7 @@ function renderOld() {
   const or = $('#oldRow'); or.innerHTML = '';
   const mine = [...store.list].sort((a, b) => b.updated - a.updated);
   const items = mine.length ? mine : EXAMPLES;
-  $('#oldHead').innerHTML = mine.length ? 'Old' : 'Old <small>Examples to start from. Open one to make your own copy.</small>';
+  $('#oldHead').textContent = 'Old';
   for (const p of items) {
     const cv = document.createElement('canvas'); cv.className = 'chk';
     const sc = Math.min(192 / p.w, 120 / p.h) * (devicePixelRatio || 1);
@@ -638,7 +620,7 @@ function renderOld() {
   }
   const pend = items.filter(p => p.pages.some(pg => pg.els.some(e => e.type === 'image' && !IMG.has(e.imgId))));
   if (pend.length) Promise.all(pend.map(ensureImages)).then(() => { if (!$('#home').hidden) renderOld(); });
-  $('#storageNote').textContent = store.mode === 'db' ? 'Your designs are saved to your Claude account.' : 'Your designs are saved in this browser only.';
+  $('#storageNote').textContent = store.mode === 'db' ? '' : 'Saved in this browser only.';
 }
 function openSaved(p) {
   if (p.example) {
@@ -1181,7 +1163,6 @@ function dupPage(i) { const c = clone(S.proj.pages[i]); c.id = uid(); c.els.forE
 function delPage(i) { if (S.proj.pages.length < 2) return; S.proj.pages.splice(i, 1); S.pi = Math.min(S.pi >= i && S.pi > 0 ? S.pi - 1 : S.pi, S.proj.pages.length - 1); S.sel = null; renderAll(); commit(); toast(`Page ${i + 1} deleted. Press Ctrl+Z to undo.`); }
 
 /* ---------- export ---------- */
-let downloadsP = null;
 async function exportPNG() {
   endEdit();
   const fams = new Set(page().els.filter(e => e.type === 'text').map(e => e));
@@ -1189,12 +1170,6 @@ async function exportPNG() {
   const cv = renderPage(document.createElement('canvas'), S.proj, page(), 1);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   const name = `${(S.proj.name || 'design').replace(/[\\/:*?"<>|]+/g, '').trim() || 'design'}${S.proj.pages.length > 1 ? ' - page ' + (S.pi + 1) : ''}.png`;
-  let dl = null;
-  try { if (window.claude && claude.use) dl = await (downloadsP || (downloadsP = Promise.race([claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 4000))]))); } catch { dl = null; }
-  if (dl) {
-    try { await dl.save({ filename: name, data: blob }); toast('PNG saved'); return; }
-    catch (err) { if (err && (err.code === 'declined')) return; if (err && err.code === 'rate_limited') { toast('A save is already waiting for you. Try again in a moment.'); return; } }
-  }
   const url = URL.createObjectURL(blob);
   modal((m, close) => {
     m.style.width = 'min(560px,100%)';
@@ -1323,6 +1298,76 @@ async function boot() {
 }
 boot();
 })();
+</script>
+<script type="module">
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 로그인 전에는 쓸 수 없다.
+// *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로 동작한다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const done = (v) => window.__designAuth.resolve(v);
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+let sso = null;
+const gate = createGate({ name: 'Design', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  mountProfile(document.getElementById('account'), {
+    user: { name: u.displayName || p.name || p.email, picture: u.photoURL || p.picture },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const col = (kind) => {
+    const c = F.collection(db, 'design_users', u.uid, kind);
+    return {
+      get: async () => { const snap = await F.getDocs(c); return { docs: snap.docs.map((d) => ({ id: d.id, data: () => d.data() })) }; },
+      doc: (id) => {
+        const r = F.doc(c, id);
+        return { set: (data) => F.setDoc(r, data), delete: () => F.deleteDoc(r), get: async () => { const x = await F.getDoc(r); return { data: () => (x.exists() ? x.data() : undefined) }; } };
+      },
+    };
+  };
+  done({ col });
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); done(null); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); done(null); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
 </script>
 
 </body>

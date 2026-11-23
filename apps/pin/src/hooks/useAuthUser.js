@@ -76,5 +76,5 @@ export function useAuthUser() {
     }
   }
 
-  return { user, login, logout }
+  return { user, ready, login, logout }
 }

@@ -9,8 +9,7 @@ export const SETTINGS_BUTTON_CLASS = 'bookmark-settings-handle'
 
 // Soft multi-layer shadow that sits on the icon itself (not a translucent
 // plate behind it) — closer to iOS / Android home-screen icons.
-const ICON_SHADOW =
-  '0 6px 14px rgba(0, 0, 0, 0.32), 0 2px 4px rgba(0, 0, 0, 0.18)'
+const ICON_SHADOW = '0 1px 2px rgba(16, 18, 24, 0.04), 0 2px 6px rgba(16, 18, 24, 0.05)'
 
 function getFaviconUrl(url) {
   try {
@@ -69,7 +68,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         onDragStart={(event) => event.preventDefault()}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
-        className={`relative flex flex-col items-center justify-center gap-1.5 px-1 py-1 text-white transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 sm:gap-2 ${
+        className={`relative flex flex-col items-center justify-center gap-1.5 px-1 py-1 text-[#16181d] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 sm:gap-2 ${
           isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
@@ -97,7 +96,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
           {bookmark.name.charAt(0).toUpperCase()}
         </span>
 
-        <span className="max-w-full truncate text-[11px] font-medium drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)] sm:text-sm">
+        <span className="max-w-full truncate text-[11px] font-medium sm:text-sm">
           {bookmark.name}
         </span>
       </a>

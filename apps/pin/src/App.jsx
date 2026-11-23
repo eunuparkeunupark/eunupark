@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, Image as ImageIcon, Pencil, Plus, RotateCcw, Settings } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { AlertTriangle, Check, Pencil, Plus, RotateCcw, Settings } from 'lucide-react'
 import 'react-grid-layout/css/styles.css'
 import { usePersistedBookmarks } from './hooks/usePersistedBookmarks'
-import { usePersistedBackground } from './hooks/usePersistedBackground'
 import { useAuthUser } from './hooks/useAuthUser'
 import { useCloudBookmarkSync } from './hooks/useCloudBookmarkSync'
 import { useLanguage } from './i18n/LanguageContext'
@@ -10,7 +9,7 @@ import BookmarkGrid from './components/BookmarkGrid'
 import AddBookmarkModal from './components/AddBookmarkModal'
 import EditBookmarkModal from './components/EditBookmarkModal'
 import WidgetSettingsModal from './components/WidgetSettingsModal'
-import GoogleLoginButton from './components/GoogleLoginButton'
+import ProfileMenu from './components/ProfileMenu'
 
 function App() {
   const { t } = useLanguage()
@@ -24,8 +23,7 @@ function App() {
     resetLayout,
     replaceBoard,
   } = usePersistedBookmarks()
-  const [backgroundImage, setBackgroundImage] = usePersistedBackground()
-  const { user, login, logout } = useAuthUser()
+  const { user, ready, login, logout } = useAuthUser()
   // Syncs shared icon list + separate mobile/desktop position maps.
   const syncError = useCloudBookmarkSync(user, board, replaceBoard)
   const [syncWarningDismissed, setSyncWarningDismissed] = useState(false)
@@ -37,25 +35,6 @@ function App() {
   const [settingsItemId, setSettingsItemId] = useState(null)
   const [isWidgetSettingsOpen, setIsWidgetSettingsOpen] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
-  const fileInputRef = useRef(null)
-
-  const handleBackgroundButtonClick = () => {
-    fileInputRef.current?.click()
-  }
-
-  const handleBackgroundFileChange = (event) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setBackgroundImage(reader.result)
-      }
-    }
-    reader.readAsDataURL(file)
-    event.target.value = ''
-  }
 
   const handleAddBookmark = ({ name, url }) => {
     addBookmark({
@@ -81,164 +60,99 @@ function App() {
   const clockItem = bookmarks.find((bookmark) => bookmark.type === 'clock') ?? null
   const searchItem = bookmarks.find((bookmark) => bookmark.type === 'search') ?? null
 
-  const toolBtn =
-    'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white shadow-sm backdrop-blur-md transition-colors hover:bg-white/25 sm:h-11 sm:w-11'
+  // 공통 규격(wae.css .w-icon-btn): 흰 원 + 옅은 그림자
+  const toolBtn = 'w-icon-btn shrink-0'
+
+  // 로그인 전에는 쓸 수 없다. 세션 확인 중에는 로고만.
+  if (!user) {
+    return (
+      <div className="w-gate">
+        <span className="w-logo w-logo-gate" aria-label="WhyPin">
+          <span className="w-logo-why">Why</span>
+          <span className="w-logo-name">Pin</span>
+        </span>
+        {ready && (
+          <button type="button" className="w-btn w-lg" onClick={login}>
+            Google로 로그인
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div
-      className="relative w-full overflow-hidden bg-cover bg-center bg-no-repeat"
+      className="relative w-full overflow-hidden bg-[#fafafa]"
       style={{
-        backgroundImage: `url(${backgroundImage})`,
         height: 'var(--app-height)',
         maxHeight: 'var(--app-height)',
       }}
     >
-      <div className="absolute inset-0 bg-black/10" />
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleBackgroundFileChange}
-        className="hidden"
-      />
-
-      {/* Home-screen style top bar: profile left, tools right, respects notch. */}
-      <div
-        className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-6"
-        style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <GoogleLoginButton user={user} onLogin={login} onLogout={logout} />
+      {/* 공통 헤더: 왼쪽 위 로고, 오른쪽 위 도구 + 프로필 */}
+      <header className="w-header absolute inset-x-0 top-0 z-20" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="w-header-left">
+          <span className="w-logo" aria-label="WhyPin">
+            <span className="w-logo-why">Why</span>
+            <span className="w-logo-name">Pin</span>
+          </span>
         </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="w-header-center" />
+        <div className="w-header-right">
           {syncError && !syncWarningDismissed && (
-            <div className="relative">
-              <button
-                type="button"
-                title={t.syncWarningTitle}
-                onClick={() =>
-                  window.alert(
-                    [
-                      t.syncBlocked,
-                      t.syncBlockedHint,
-                      '',
-                      `${t.syncErrorLabel}: ${syncError.code ?? syncError.message ?? syncError}`,
-                      '',
-                      t.syncFixTitle,
-                      t.syncFix1,
-                      t.syncFix2,
-                      t.syncFix3,
-                      '',
-                      "rules_version = '2';",
-                      'service cloud.firestore {',
-                      '  match /databases/{database}/documents {',
-                      '    match /users/{userId} {',
-                      '      allow read, write: if request.auth != null',
-                      '        && request.auth.uid == userId;',
-                      '    }',
-                      '  }',
-                      '}',
-                      '',
-                      t.syncFixNote,
-                    ].join('\n'),
-                  )
-                }
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500/85 text-white shadow-sm backdrop-blur-md sm:h-11 sm:w-11"
-              >
-                ⚠
-              </button>
-              <button
-                type="button"
-                aria-label={t.dismissWarning}
-                onClick={() => setSyncWarningDismissed(true)}
-                className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-neutral-800 text-[10px] font-bold text-white"
-              >
-                ×
-              </button>
-            </div>
+            <button
+              type="button"
+              title={t.syncBlocked}
+              aria-label={t.syncBlocked}
+              onClick={() => {
+                window.alert(`${t.syncBlocked}\n${t.syncErrorLabel}: ${syncError.code ?? syncError.message ?? syncError}`)
+                setSyncWarningDismissed(true)
+              }}
+              className={`${toolBtn} !text-[#8a5a00]`}
+            >
+              <AlertTriangle size={18} />
+            </button>
           )}
 
-          {/* Edit-only tools (gallery / add / reset) slide out when pencil is on. */}
-          <div
-            className={`flex items-center gap-1.5 overflow-hidden transition-[max-width,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:gap-2 ${
-              isEditMode
-                ? 'mr-0.5 max-w-[12rem] opacity-100 sm:max-w-[14rem]'
-                : 'mr-0 max-w-0 opacity-0'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={handleBackgroundButtonClick}
-              aria-label={t.changeBackground}
-              tabIndex={isEditMode ? 0 : -1}
-              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-            >
-              <ImageIcon size={18} className="sm:hidden" />
-              <ImageIcon size={20} className="hidden sm:block" />
+          {/* 편집 중에만 보이는 도구 */}
+          {isEditMode && (
+            <button type="button" onClick={handleResetLayout} aria-label={t.resetLayout} title={t.resetLayout} className={toolBtn}>
+              <RotateCcw size={16} />
             </button>
-
-            <button
-              type="button"
-              onClick={() => setIsModalOpen(true)}
-              aria-label={t.addBookmark}
-              tabIndex={isEditMode ? 0 : -1}
-              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform delay-75 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-            >
-              <Plus size={20} className="sm:hidden" />
-              <Plus size={22} className="hidden sm:block" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResetLayout}
-              aria-label={t.resetLayout}
-              tabIndex={isEditMode ? 0 : -1}
-              className={`${toolBtn} ${isEditMode ? 'translate-x-0 scale-100' : 'translate-x-2 scale-90'} transition-transform delay-100 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]`}
-            >
-              <RotateCcw size={16} className="sm:hidden" />
-              <RotateCcw size={18} className="hidden sm:block" />
-            </button>
-          </div>
+          )}
 
           <button
             type="button"
             onClick={() => setIsWidgetSettingsOpen(true)}
             aria-label={t.widgetSettings}
+            title={t.widgetSettings}
             className={toolBtn}
           >
-            <Settings size={18} className="sm:hidden" />
-            <Settings size={20} className="hidden sm:block" />
+            <Settings size={18} />
           </button>
 
           <button
             type="button"
             onClick={() => setIsEditMode((prev) => !prev)}
             aria-label={isEditMode ? t.editDone : t.editWidgets}
-            className={`${toolBtn} ${
-              isEditMode ? '!bg-white !text-neutral-900 hover:!bg-white/90' : ''
-            }`}
+            title={isEditMode ? t.editDone : t.editWidgets}
+            className={`${toolBtn} ${isEditMode ? '!bg-[#16181d] !text-white' : ''}`}
           >
-            {isEditMode ? (
-              <>
-                <Check size={18} className="sm:hidden" />
-                <Check size={20} className="hidden sm:block" />
-              </>
-            ) : (
-              <>
-                <Pencil size={16} className="sm:hidden" />
-                <Pencil size={18} className="hidden sm:block" />
-              </>
-            )}
+            {isEditMode ? <Check size={18} /> : <Pencil size={16} />}
           </button>
+
+          <ProfileMenu user={user} onLogout={logout} />
         </div>
-      </div>
+      </header>
+
+      {/* 북마크 추가: 오른쪽 아래 + 버튼 */}
+      <button type="button" className="w-fab" onClick={() => setIsModalOpen(true)} aria-label={t.addBookmark} title={t.addBookmark}>
+        <Plus size={24} />
+      </button>
 
       <div
         className="relative flex h-full min-h-0 w-full flex-col overflow-hidden"
         style={{
-          paddingTop: 'calc(3.25rem + env(safe-area-inset-top, 0px))',
+          paddingTop: 'calc(var(--w-header-h) + env(safe-area-inset-top, 0px))',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
       >

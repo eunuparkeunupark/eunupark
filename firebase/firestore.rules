@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydaily(daily_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydaily(daily_*), whydesign(design_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -386,6 +386,13 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if signedIn() && resource.data.to == request.auth.uid;
+    }
+
+    // ===== whydesign (design_users/{uid}/projects|images) =====
+    // 디자인과 이미지(data URL)는 본인만 읽고 쓴다. 다른 하위 컬렉션은 막는다.
+    match /design_users/{uid}/{kind}/{docId} {
+      allow read, write: if request.auth != null && request.auth.uid == uid
+        && kind in ['projects', 'images'];
     }
 
     // ===== whygames (컬렉션은 games_* 접두사) =====
