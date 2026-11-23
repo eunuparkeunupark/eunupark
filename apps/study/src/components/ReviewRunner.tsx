@@ -41,15 +41,6 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack, onModif
   const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
   const [paperFor, setPaperFor] = useState<string | null>(null)
   const drawStore = useRef<DrawStore>(new Map())
-  const [paperH, setPaperH] = useState(() => { try { return Number(localStorage.getItem('ws-paper-h2')) || 280 } catch { return 369 } })
-  const paperHRef = useRef(paperH); paperHRef.current = paperH
-  const dragPaper = (e: React.MouseEvent) => {
-    e.preventDefault()
-    const y0 = e.clientY, h0 = paperHRef.current
-    const mv = (ev: MouseEvent) => setPaperH(Math.max(140, Math.min(Math.round(window.innerHeight * 0.7), h0 + (y0 - ev.clientY))))
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-paper-h2', String(paperHRef.current)) } catch { /* ignore */ } }
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
-  }
   // wrong answers: translate the explanation ahead of time (3 at a time, cached on this device)
   useEffect(() => {
     if (!aiAvailable) return
@@ -164,12 +155,8 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack, onModif
         {calcOn && <aside className="rv-calc"><div className="calc-slot" ref={setCalcSlot} /></aside>}
         <section className="sc-pass rv-left vocab-src" data-qid={q.id}>
           <div className="rv-pass-text"><div ref={passRef}><Passage parts={q.passage} native={math} annot={ak('p')} /></div><PassageKo key={q.id} q={q} /></div>
-          {paperOn ? (
-            <>
-              <div className="note-resize" onMouseDown={dragPaper} onDoubleClick={() => setPaperH(280)} title="위아래로 끌어서 그림칸 크기 조절 (더블클릭: 기본 크기)"><i /></div>
-              <div className="paper-pane" style={{ height: paperH }}><DrawLayer qid={q.id} store={drawStore} /></div>
-            </>
-          ) : (
+          {paperOn && <DrawLayer qid={q.id} store={drawStore} />}
+          {!paperOn && (
             <div className="note-boxes">
               {NOTE_FIELDS.map(([k, label]) => (
                 <div key={k} className={`note-box ${k}`}>
