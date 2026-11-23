@@ -16,8 +16,11 @@ step "인증 서버 테스트 (apps/auth)"
 deps apps/auth
 if out=$(cd apps/auth && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "apps/auth 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)' | head -20; fi
 
+step "공통 디자인 복사본 (packages/wae-ui → apps)"
+if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
+
 step "정적 JS 문법 (빌드 없는 앱들)"
-for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js; do
+for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/daily/public/*.js packages/wae-ui/*.js; do
   node --check --input-type=module < "$f" 2>/dev/null || { bad "문법 오류: $f"; continue; }
 done
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"

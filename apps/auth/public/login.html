@@ -4,29 +4,25 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
-<title>로그인 · WAE</title>
+<title>로그인 · Wae</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&display=swap" />
+<link rel="stylesheet" href="/wae/wae.css" />
 <style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#111; --muted:#666; --line:#ddd; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#f2f2f2; --muted:#999; --line:#333; } }
   * { box-sizing: border-box; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
-         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width:min(360px, calc(100vw - 32px)); text-align:center; }
-  h1 { font-size:1.4rem; margin:0 0 .4rem; }
-  p { color:var(--muted); margin:0 0 1.4rem; font-size:.95rem; }
-  button { width:100%; padding:.8rem 1rem; font-size:1rem; border:1px solid var(--line); border-radius:10px;
-           background:transparent; color:var(--fg); cursor:pointer; }
-  button:hover:not(:disabled) { border-color:var(--fg); }
-  button:disabled { opacity:.5; cursor:default; }
-  #status { min-height:1.4em; margin-top:1rem; font-size:.9rem; color:var(--muted); }
-  #status.error { color:#d33; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--w-bg); color: var(--w-text); font-family: var(--w-font); }
+  main { width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: center; gap: 32px; }
+  .logo { width: 200px; height: auto; display: block; }
+  #signin { width: 100%; }
+  #status { min-height: 20px; margin-top: -16px; font-size: var(--w-fs-xs); color: var(--w-text-3); text-align: center; }
+  #status.error { color: #c22525; }
 </style>
 </head>
 <body>
 <main>
-  <h1>WAE</h1>
-  <p>한 번 로그인하면 모든 서비스에서 이어져요.</p>
-  <button id="signin" type="button" disabled>Google로 계속하기</button>
+  <img class="logo" src="/wae.png" alt="Wae" width="900" height="324" />
+  <button id="signin" class="w-btn w-lg" type="button" disabled>Google로 계속하기</button>
   <div id="status" role="status" aria-live="polite"></div>
 </main>
 <script type="module" src="/login.js"></script>
