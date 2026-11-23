@@ -1,0 +1,43 @@
+# 의존성 자동 업데이트. PR 이 올라오면 CI(scripts/check.sh --full: 빌드 + 규칙 + SSO 브라우저 테스트)가 검사한다.
+# 초록색이면 머지, 빨간색이면 그 PR 은 닫거나 고친다.
+version: 2
+updates:
+  # React 앱(hot, pin, study): 같은 패키지는 세 앱을 한 PR 로 묶어 버전을 맞춘다.
+  - package-ecosystem: npm
+    directories: ["/apps/hot", "/apps/pin", "/apps/study"]
+    schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Seoul }
+    open-pull-requests-limit: 5
+    groups:
+      react-apps-minor:
+        group-by: dependency-name
+        update-types: [minor, patch]
+        patterns: ["*"]
+    commit-message: { prefix: "deps(react-apps)" }
+
+  # 서버(auth, invest)와 테스트 도구. firebase-admin 은 13.x 고정(14.x 는 Vercel 에서 ERR_REQUIRE_ESM).
+  - package-ecosystem: npm
+    directories: ["/apps/auth", "/apps/invest", "/firebase/test", "/scripts/copy-study-data"]
+    schedule: { interval: monthly, timezone: Asia/Seoul }
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: firebase-admin
+        update-types: [version-update:semver-major]
+    groups:
+      servers-minor:
+        update-types: [minor, patch]
+        patterns: ["*"]
+    commit-message: { prefix: "deps(servers)" }
+
+  # 브라우저 테스트의 playwright 는 개발 환경에 설치된 브라우저와 버전을 맞춰 둔다.
+  - package-ecosystem: npm
+    directory: /tests/sso
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: playwright
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]

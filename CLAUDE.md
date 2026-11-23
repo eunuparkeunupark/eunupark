@@ -42,14 +42,17 @@
 ## 작업 방식
 - `main`에서 바로 작업하지 않는다. 기능 브랜치에서 작업하고, 검사가 통과하면 `main`으로 fast-forward 한다.
 - **푸시 전에 `scripts/check.sh`** (hook이 자동으로 돌리고, 실패하면 푸시를 막는다). 크게 바꿨으면 `scripts/check.sh --full`(규칙 테스트 + React 앱 빌드).
-- 로그인 흐름을 바꾸면 브라우저로 확인한다(Playwright, 가짜 인증 서버 응답 + Firebase API 응답). 확인하지 못한 것은 "확인하지 못했다"고 말한다.
+- 로그인 흐름을 바꾸면 `tests/sso`의 브라우저 테스트(Playwright, 가짜 인증 서버 응답 + Firebase API 응답)를 돌리고, 새 동작이면 시나리오를 추가한다. 새 앱은 `tests/sso/<app>.cjs`와 `run.cjs`의 `APPS`에 추가한다. 확인하지 못한 것은 "확인하지 못했다"고 말한다.
+- 의존성은 Dependabot(`.github/dependabot.yml`)이 PR로 올린다. CI가 초록색일 때만 머지한다. `firebase-admin` 메이저 업데이트는 막아 두었다.
+- Vercel은 각 프로젝트의 Ignored Build Step으로 자기 폴더가 바뀐 커밋만 배포한다. 앱 밖의 파일(예: `apps/auth/public/client.js`)에 기대는 빌드를 새로 만들면 이 규칙을 다시 본다.
 - 새 앱을 추가하거나 기존 앱을 SSO/통합 Firebase로 옮길 때는 `.claude/skills/new-app` 스킬을 따른다.
 - 원본(옛) 저장소에서 코드를 가져올 때는 **모든 브랜치**를 확인한다(기본 브랜치만 가져와서 최신 버전이 빠진 적이 있다).
 
 ## 명령
 ```bash
 scripts/check.sh            # 빠른 검사 (인증 서버 테스트, 정적 JS 문법, 규칙 변경 시 규칙 테스트)
-scripts/check.sh --full     # 전체 검사 (+ 규칙 테스트, hot/pin/study 빌드)
+scripts/check.sh --full     # 전체 검사 (+ 규칙 테스트, hot/pin/study 빌드, SSO 브라우저 테스트)
+node tests/sso/run.cjs pin  # SSO 브라우저 테스트 일부만 (hot/pin/study 는 먼저 빌드)
 cd apps/auth && npm test    # 인증 서버 단위 테스트
 cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
 ```

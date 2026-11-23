@@ -1,0 +1,72 @@
+// SSO 브라우저 테스트 실행기. 앱마다 정적 서버를 띄우고(실제 도메인은 --host-resolver-rules 로 흉내),
+// auth.eunupark.com / Firebase API 는 각 테스트가 가짜 응답한다. 하나라도 FAIL 이면 종료 코드 1.
+//   node tests/sso/run.cjs            # 전체 (hot/pin/study 는 먼저 npm run build 필요)
+//   node tests/sso/run.cjs memo pin   # 일부만
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '../..');
+const APPS = {
+  memo: { port: 8765, dir: 'apps/memo' },
+  hot: { port: 8766, dir: 'apps/hot/dist', build: true },
+  study: { port: 8768, dir: 'apps/study/dist', build: true },
+  invest: { port: 8769, dir: 'apps/invest/public' },
+  pin: { port: 8770, dir: 'apps/pin/dist', build: true },
+  connect: { port: 8771, dir: 'apps/connect/public' },
+  games: { port: 8772, dir: 'apps/games' },
+};
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+
+function serve(dir, port) {
+  const root = path.join(ROOT, dir);
+  const server = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let file = path.join(root, p);
+    if (!file.startsWith(root)) return res.writeHead(403).end();
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+    if (!fs.existsSync(file)) {
+      if (path.extname(p)) return res.writeHead(404).end();
+      file = path.join(root, 'index.html'); // SPA fallback
+    }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(server)));
+}
+
+function run(file) {
+  return new Promise((ok) => {
+    const child = spawn(process.execPath, [path.join(__dirname, file)], { cwd: __dirname });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (out += d));
+    const timer = setTimeout(() => child.kill('SIGKILL'), 180000);
+    child.on('close', (code) => { clearTimeout(timer); ok({ code, out }); });
+  });
+}
+
+(async () => {
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(APPS);
+  let pass = 0, fail = 0;
+  for (const name of names) {
+    const app = APPS[name];
+    if (!app) { console.log(`✗ 알 수 없는 앱: ${name}`); fail++; continue; }
+    if (app.build && !fs.existsSync(path.join(ROOT, app.dir, 'index.html'))) {
+      console.log(`✗ ${name}: ${app.dir} 없음 — 먼저 cd apps/${name} && npm run build`); fail++; continue;
+    }
+    const server = await serve(app.dir, app.port);
+    const { code, out } = await run(`${name}.cjs`);
+    server.close();
+    const lines = out.split('\n').filter((l) => /^(PASS|FAIL) /.test(l));
+    const p = lines.filter((l) => l.startsWith('PASS')).length;
+    const f = lines.length - p;
+    pass += p; fail += f;
+    if (!lines.length || code !== 0) { fail++; console.log(`✗ ${name}: 실행 실패 (code ${code})\n${out.slice(-1500)}`); continue; }
+    console.log(`${f ? '✗' : '✓'} ${name}: ${p} 통과${f ? `, ${f} 실패` : ''}`);
+    for (const l of lines) if (l.startsWith('FAIL')) console.log('    ' + l.slice(0, 600));
+  }
+  console.log(`\nSSO 브라우저 테스트: ${pass} 통과, ${fail} 실패`);
+  process.exit(fail ? 1 : 0);
+})();

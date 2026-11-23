@@ -1,0 +1,6 @@
+{
+  "name": "wae-sso-browser-tests",
+  "private": true,
+  "scripts": { "test": "node run.cjs" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

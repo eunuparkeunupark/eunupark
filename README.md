@@ -31,6 +31,7 @@ Login is SSO via `apps/auth` (`*.eunupark.com`).
 
 ## Development
 - Read `CLAUDE.md` first (rules that came from real incidents: one Firebase project, per-app collection prefixes, one rules file, firebase-admin 13.x).
-- `scripts/check.sh` before pushing (auth tests, JS syntax, Firestore rules tests when `firebase/` changed). `scripts/check.sh --full` adds rules tests and app builds; CI (`.github/workflows/ci.yml`) runs the same on every PR and push to `main`.
+- `scripts/check.sh` before pushing (auth tests, JS syntax, Firestore rules tests when `firebase/` changed). `scripts/check.sh --full` adds rules tests, app builds and SSO browser tests (`tests/sso`, Playwright); CI (`.github/workflows/ci.yml`) runs the same on every PR and push.
+- Dependencies: Dependabot (`.github/dependabot.yml`) opens weekly/monthly PRs; merge only when CI is green.
 - Firestore rules tests: `cd firebase/test && npm test` (Firestore emulator, needs Java).
 - Claude Code: `.claude/settings.json` hooks block `git push` when checks fail and `git commit` when secrets are staged; `.claude/skills/new-app` is the checklist for adding or migrating an app.

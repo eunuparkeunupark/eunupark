@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 저장소 검사. 푸시 전 hook(.claude/hooks/guard-git.sh)과 CI(.github/workflows/ci.yml)가 같이 쓴다.
 #   scripts/check.sh          빠른 검사: 인증 서버 테스트, 정적 JS 문법, (firebase/ 가 바뀌었으면) 규칙 테스트
-#   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, pin, study)
+#   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, pin, study) + SSO 브라우저 테스트
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -41,6 +41,12 @@ if [ $FULL -eq 1 ]; then
     deps "apps/$app"
     if out=$(cd "apps/$app" && npm run build 2>&1); then ok "빌드 통과"; else bad "apps/$app 빌드 실패"; echo "$out" | tail -15; fi
   done
+fi
+
+if [ $FULL -eq 1 ]; then
+  step "SSO 브라우저 테스트 (tests/sso, Playwright)"
+  deps tests/sso
+  if out=$(node tests/sso/run.cjs 2>&1); then ok "$(echo "$out" | tail -1)"; else bad "SSO 브라우저 테스트 실패"; echo "$out" | grep -E '^(✗|    FAIL)' | head -30; echo "$out" | tail -1; fi
 fi
 
 echo

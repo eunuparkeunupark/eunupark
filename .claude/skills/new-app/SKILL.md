@@ -54,7 +54,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 
 ## 5. 검증
 - `scripts/check.sh --full` 통과(빌드 포함). 새 앱에 테스트나 빌드가 있으면 `scripts/check.sh`에 추가한다.
-- 브라우저 확인(Playwright): `--host-resolver-rules=MAP <app>.eunupark.com 127.0.0.1`로 실제 도메인을 흉내 내고, `auth.eunupark.com`(`/client.js`는 `apps/auth/public/client.js`, `/api/session`은 가짜 응답)과 `identitytoolkit.googleapis.com`(`signInWithCustomToken`, `accounts:lookup`)을 route로 가짜 응답한다. 최소 시나리오: 세션 있음→자동 로그인, 세션 없음→로그인 이동(`return` 포함), 로그아웃, 다른 곳에서 로그아웃 후 새로고침, 인증 서버 장애, 비`eunupark.com` 호스트.
+- 브라우저 테스트: `tests/sso/<app>.cjs`를 기존 파일(정적 앱은 `invest.cjs`, React 앱은 `pin.cjs`)을 본떠 만들고 `tests/sso/run.cjs`의 `APPS`에 포트·폴더를 추가한다. 실제 도메인은 `--host-resolver-rules`로 흉내 내고, `auth.eunupark.com`과 `identitytoolkit.googleapis.com`은 route로 가짜 응답한다. 최소 시나리오: 세션 있음→자동 로그인, 세션 없음→로그인 이동(`return` 포함), 로그아웃, 다른 곳에서 로그아웃 후 새로고침, 인증 서버 장애(API만 실패), 비`eunupark.com` 호스트. `node tests/sso/run.cjs <app>`로 통과를 확인한다.
 - 확인하지 못한 것(실제 Firebase, 실제 배포)은 결과 보고에 그대로 적는다.
 
 ## 6. 문서
