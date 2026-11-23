@@ -1070,3 +1070,16 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .home .fs-home, .home .account { margin-top: 30px; }
 .mode-switch { border: 1.5px solid #333; background: #fff; border-radius: var(--r-pill); padding: 2px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
 .mode-switch.tutor { background: #2d6a1f; border-color: #2d6a1f; color: #fff; }
+
+/* AI 단어 정리 */
+.triage-btn { width: 100%; }
+.pause.triage { width: min(760px, calc(100vw - 32px)); max-height: 86vh; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.triage-counts { display: flex; gap: 8px; }
+.lvl { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 800; }
+.lvl.l1 { background: var(--bad-soft); color: var(--bad-ink); } .lvl.l2 { background: var(--warn-soft); color: var(--warn-ink); } .lvl.l3 { background: var(--surface-2); color: var(--text-2); } .lvl.l4 { background: var(--text); color: #fff; }
+.triage-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
+.triage-list { display: flex; flex-direction: column; gap: 4px; max-height: 42vh; overflow-y: auto; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.triage-list label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.triage-list em { color: var(--text-3); font-style: normal; }
+.pause.triage .btn-row { display: flex; gap: 8px; justify-content: flex-end; }
+@media (max-width: 700px) { .triage-cols { grid-template-columns: 1fr; } }

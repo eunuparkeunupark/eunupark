@@ -4,6 +4,8 @@ import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import SideArrows from '../components/SideArrows'
 import { useApp } from '../lib/app'
+import WordTriage from '../components/WordTriage'
+import { aiAvailable } from '../lib/ai'
 import { applyEdits, DECK_LABEL, loadWordData, myItems, newSession, TIER_LABEL, wordStatus, type DeckId, type WordData, type WordItem } from '../lib/words'
 
 type WStatus = 'unsolved' | 'solved' | 'wrong'
@@ -24,6 +26,7 @@ export default function WordsNew() {
   const [size, setSize] = useState(25)
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
+  const [triage, setTriage] = useState(false)
   // 20 equal rows sized to the card (blank rows on a short page)
   const fillRef = useRef<HTMLDivElement>(null)
   const [rowH, setRowH] = useState<number | undefined>(undefined)
@@ -70,7 +73,7 @@ export default function WordsNew() {
   const groupOf = (x: WordItem) => (x.mine ? 'MY' : deck === 'rw' ? 'V' + x.v : x.cat ?? '')
   const groupList = useMemo(() => {
     const m = new Map<string, number>()
-    for (const x of deckItems) if (deck !== 'rw' || x.mine || tiers.size === 0 || tiers.has(x.t!)) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
+    for (const x of deckItems) if (deck !== 'rw' || tiers.size === 0 || (x.t != null && tiers.has(x.t))) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
     const arr = [...m.entries()]
     if (deck === 'rw') arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : Number(b[0].slice(1)) - Number(a[0].slice(1))))
     else arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : 0))
@@ -78,7 +81,7 @@ export default function WordsNew() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deckItems, deck, tiers])
 
-  const filtered = deckItems.filter(x => stOk(x) && (deck !== 'rw' || (x.mine ? tiers.size === 0 : tiers.size === 0 || tiers.has(x.t!))) && (groups.size === 0 || groups.has(groupOf(x))))
+  const filtered = deckItems.filter(x => stOk(x) && (deck !== 'rw' || tiers.size === 0 || (x.t != null && tiers.has(x.t))) && (groups.size === 0 || groups.has(groupOf(x))))
   const usable = filtered.filter(x => x.m)
   const pages = Math.max(1, Math.ceil(filtered.length / PER))
   const cur = Math.min(page, pages)
@@ -135,7 +138,7 @@ export default function WordsNew() {
               <tbody>
                 {pageRows.map(x => (
                   <tr key={(x.mine ? 'm' + x.at : 'b' + x.n) + (editAll ? 'e' : '')}>
-                    {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p" />}</>
+                    {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p">{x.t && <span className={`lvl l${x.t}`}>{['', '상', '중', '하'][x.t]}</span>}</td>}</>
                       : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
                     {editAll ? (
@@ -175,6 +178,8 @@ export default function WordsNew() {
             ))}
           </div>
           <button className="link reset-link" onClick={resetWords}>푼 단어 초기화 · {wst.size}개</button>
+          {aiAvailable && words.length > 0 && <button className="btn sm triage-btn" onClick={() => setTriage(true)}>AI 단어 정리 · 내 단어 {words.length}개</button>}
+          {triage && <WordTriage onClose={() => setTriage(false)} />}
           {deck === 'rw' && (
             <div className="tier-btns">
               {TIERS.map(({ t, label }) => (

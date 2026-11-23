@@ -35,7 +35,7 @@ export const wordSection = (w: MyWord, bankById: Map<string, Question>): Section
 /** `base`: size of the built-in deck — your words keep counting from there (1385, 1386, …). */
 export function myItems(words: MyWord[], bankById: Map<string, Question>, sec: Section, base = 0): WordItem[] {
   return words.filter(w => wordSection(w, bankById) === sec)
-    .map((w, i, arr) => ({ w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, cat: 'MY', n: base + arr.length - i, mine: true, at: w.at }))
+    .map((w, i, arr) => ({ w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, cat: 'MY', n: base + arr.length - i, mine: true, at: w.at, t: w.t }))
 }
 
 export interface VocabSession {

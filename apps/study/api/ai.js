@@ -70,6 +70,29 @@ export default async function handler(req, res) {
     if (!email) return res.status(401).json({ error: verify.why || '로그인이 필요하거나 허용되지 않은 계정이야' })
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {}
 
+    if (b.task === 'word_triage') {
+      const list = (Array.isArray(b.words) ? b.words : []).slice(0, 160).map(x => ({ i: Number(x.i), w: cut(x.w, 60), m: cut(x.m, 60), sec: x.sec === 'MATH' ? 'MATH' : 'RW' }))
+      if (!list.length) return res.status(400).json({ error: '단어가 없어' })
+      const raw = await claude({
+        model: SMART, max_tokens: 6000,
+        system: [
+          'You sort a Korean SAT student\'s personal word list. Each item: i (id), w (word or phrase), m (Korean meaning, may be empty), sec (RW = Reading & Writing deck, MATH = Math deck).',
+          'TASK 1 — level every item:',
+          '"상" = appears often in SAT Reading & Writing (academic words such as ambiguous, undermine, mitigate, corroborate, plausible).',
+          '"중" = shows up in SAT now and then; general academic vocabulary worth knowing.',
+          '"하" = rare on the SAT but still a real, reusable English word.',
+          '"최하" = not worth keeping: one-off words, proper nouns, very technical science/medical terms, typos, fragments, or very basic words a SAT student already knows.',
+          'For MATH items judge by SAT Math usefulness: core math terms (integer, coefficient, quadrant, median, perpendicular) are "상"; obscure technical terms are "최하".',
+          'TASK 2 — find duplicates: items that are forms of the same word with the SAME meaning (eat / eating / ate, analyze / analysis only if the meaning recorded is the same idea, plural vs singular, -ly adverb of the same adjective when the meaning matches). Do NOT merge when the forms share spelling but the recorded meanings are different senses. Keep the most useful base form (usually the dictionary form) and list the others as drop.',
+          'Output ONE JSON object, no code fence: {"items":[{"i":0,"lvl":"상"}],"merges":[{"keep":3,"drop":[7],"why":"짧은 한국어 이유"}]}. Every item must appear in items exactly once.',
+        ].join('\n'),
+        content: JSON.stringify(list),
+      })
+      const m = raw.match(/\{[\s\S]*\}/)
+      try { return res.status(200).json(JSON.parse(m ? m[0] : raw)) }
+      catch { return res.status(502).json({ error: '결과 형식이 깨져서 왔어' }) }
+    }
+
     if (b.task === 'translate') {
       const word = cut(b.word, 80)
       const text = await claude({

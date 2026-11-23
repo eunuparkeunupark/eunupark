@@ -90,6 +90,7 @@ export interface MyWord {
   ctx?: string       // sentence it was found in
   qid?: string       // question it came from
   sec?: Section      // section of that question: goes to the R&W or the Math word deck
+  t?: 1 | 2 | 3      // importance set by AI 단어 정리: 1 상 (SAT 빈출), 2 중, 3 하
   at: number
 }
 /** Your changes to built-in word-list entries, keyed `${deck}-${n}`. */
