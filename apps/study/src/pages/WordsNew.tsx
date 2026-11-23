@@ -12,6 +12,7 @@ type WStatus = 'unsolved' | 'solved' | 'wrong'
 const WSTATUS: [WStatus, string][] = [['unsolved', '안푼거'], ['solved', '푼거'], ['wrong', '틀린거']]
 
 const PER = 20
+const LV = ['', '상', '중', '하']
 const TIERS = [{ t: 1, label: 'Important' }, { t: 2, label: 'Normal' }, { t: 3, label: 'Less Important' }]
 
 export default function WordsNew() {
@@ -73,15 +74,15 @@ export default function WordsNew() {
   const groupOf = (x: WordItem) => (x.mine ? 'MY' : deck === 'rw' ? 'V' + x.v : x.cat ?? '')
   const groupList = useMemo(() => {
     const m = new Map<string, number>()
-    for (const x of deckItems) if (deck !== 'rw' || tiers.size === 0 || (x.t != null && tiers.has(x.t))) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
+    for (const x of deckItems) if (tiers.size === 0 || (x.t != null && tiers.has(x.t))) m.set(groupOf(x), (m.get(groupOf(x)) ?? 0) + 1)
     const arr = [...m.entries()]
     if (deck === 'rw') arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : Number(b[0].slice(1)) - Number(a[0].slice(1))))
     else arr.sort((a, b) => (a[0] === 'MY' ? -1 : b[0] === 'MY' ? 1 : 0))
     return arr
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deckItems, deck, tiers])
+  }, [deckItems, tiers])
 
-  const filtered = deckItems.filter(x => stOk(x) && (deck !== 'rw' || tiers.size === 0 || (x.t != null && tiers.has(x.t))) && (groups.size === 0 || groups.has(groupOf(x))))
+  const filtered = deckItems.filter(x => stOk(x) && (tiers.size === 0 || (x.t != null && tiers.has(x.t))) && (groups.size === 0 || groups.has(groupOf(x))))
   const usable = filtered.filter(x => x.m)
   const pages = Math.max(1, Math.ceil(filtered.length / PER))
   const cur = Math.min(page, pages)
@@ -138,8 +139,8 @@ export default function WordsNew() {
               <tbody>
                 {pageRows.map(x => (
                   <tr key={(x.mine ? 'm' + x.at : 'b' + x.n) + (editAll ? 'e' : '')}>
-                    {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p">{x.t && <span className={`lvl l${x.t}`}>{['', '상', '중', '하'][x.t]}</span>}</td>}</>
-                      : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.p}</td></>
+                    {x.mine ? <><td className="c-v my-tag">MY</td><td className="c-n">{x.n}</td>{deck === 'rw' && <td className="c-p">{x.t && <span className={`lvl l${x.t}`}>{LV[x.t]}</span>}</td>}</>
+                      : deck === 'rw' ? <><td className="c-v">V{x.v}</td><td className="c-n">{x.n}</td><td className="c-p">{x.t ? <span className={`lvl l${x.t}`}>{LV[x.t]}</span> : x.p}</td></>
                       : <><td className="c-cat">{x.cat}</td><td className="c-n">{x.n}</td></>}
                     {editAll ? (
                       <>
@@ -149,7 +150,7 @@ export default function WordsNew() {
                       </>
                     ) : (
                       <>
-                        <td className="c-w">{x.w}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
+                        <td className="c-w">{x.w}{deck !== 'rw' && x.t ? <span className={`lvl l${x.t} lvl-in`}>{LV[x.t]}</span> : null}{wst.has(x.w.toLowerCase()) && <span className={`dot ${wst.get(x.w.toLowerCase()) ? 'ok' : 'bad'}`} title={wst.get(x.w.toLowerCase()) ? '최근에 맞음' : '최근에 틀림'} />}</td>
                         <td className="c-m" title={x.m}>{x.m || (x.mine ? <span className="muted">뜻 없음</span> : '')}</td>
                       </>
                     )}
@@ -180,13 +181,11 @@ export default function WordsNew() {
           <button className="link reset-link" onClick={resetWords}>푼 단어 초기화 · {wst.size}개</button>
           {aiAvailable && <button className="btn sm triage-btn" onClick={() => setTriage(true)}>AI 단어 정리 · 전체 단어</button>}
           {triage && <WordTriage onClose={() => setTriage(false)} />}
-          {deck === 'rw' && (
-            <div className="tier-btns">
-              {TIERS.map(({ t, label }) => (
-                <button key={t} className={`pill ${tiers.has(t) ? 'on' : ''}`} onClick={() => toggle(tiers, t, setTiers)}>{label}</button>
-              ))}
-            </div>
-          )}
+          <div className="tier-btns">
+            {TIERS.map(({ t, label }) => (
+              <button key={t} className={`pill ${tiers.has(t) ? 'on' : ''}`} onClick={() => toggle(tiers, t, setTiers)}>{label}</button>
+            ))}
+          </div>
           <div className="deck-btns">
             {(['rw', 'math', 'conv'] as DeckId[]).map(d => (
               <button key={d} className={`pill ${deck === d ? 'on' : ''}`} onClick={() => pickDeck(d)}>
@@ -215,7 +214,7 @@ export default function WordsNew() {
           <div className="size-row">
             {[25, 50, 100, 0].map(n => <button key={n} className={`vchip ${size === n ? 'on' : ''}`} onClick={() => setSize(n)}>{n === 0 ? '전부' : n + '개'}</button>)}
           </div>
-          <div className="muted small center-text">{usable.length}개 중 {size > 0 ? Math.min(size, usable.length) : usable.length}개{deck === 'rw' && tiers.size > 0 ? ` · ${[...tiers].map(t => TIER_LABEL[t]).join(', ')}` : ''}</div>
+          <div className="muted small center-text">{usable.length}개 중 {size > 0 ? Math.min(size, usable.length) : usable.length}개{tiers.size > 0 ? ` · ${[...tiers].map(t => TIER_LABEL[t]).join(', ')}` : ''}</div>
           <button className="pill start" disabled={busy || usable.length === 0} onClick={start}>Start</button>
         </div>
       </div>

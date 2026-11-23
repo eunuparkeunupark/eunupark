@@ -1083,6 +1083,16 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .triage-list em { color: var(--text-3); font-style: normal; }
 .pause.triage .btn-row { display: flex; gap: 8px; justify-content: flex-end; }
 @media (max-width: 700px) { .triage-cols { grid-template-columns: 1fr; } }
+.triage-tabs { display: flex; gap: 6px; margin-top: 6px; }
+.triage-q { width: 140px; padding: 4px 8px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: var(--fs-sm); background: var(--surface); color: var(--text); }
+.pause.triage > * { flex-shrink: 0; }
+.triage-cols .triage-list { max-height: 22vh; }
+.triage-list.lv { max-height: 30vh; }
+.triage-tabs .pill { padding: 4px 10px; min-height: 0; font-size: var(--fs-sm); }
+.lv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lv-row select { font-size: var(--fs-xs); padding: 1px 4px; }
+.lvl-in { margin-left: 6px; min-width: 0; padding: 0 6px; }
+.pause.triage { overflow-y: auto; }
 .triage-h { display: flex; justify-content: space-between; align-items: baseline; }
 .triage-counts { align-items: center; }
 .head-btns { display: flex; gap: 8px; }
