@@ -10,7 +10,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
   // 슬롯 3칸: { photo, thumb } | null
   const slots = [0, 1, 2].map((i) => (entry?.thumbs[i] ? { photo: entry.photos?.[i] || entry.thumbs[i], thumb: entry.thumbs[i] } : null));
 
-  const title = h('input', { class: 'c-title', placeholder: 'Title?', maxlength: 100, value: entry?.title || '', 'aria-label': 'Title' });
+  const title = h('input', { class: 'c-title', placeholder: 'Title of your day', maxlength: 100, value: entry?.title || '', 'aria-label': 'Title' });
   const body = h('textarea', { class: 'c-body', placeholder: 'Write your thoughts', maxlength: 5000, 'aria-label': 'Write your thoughts' }, entry?.body || '');
   const err = h('p', { class: 'form-error' });
 
@@ -40,7 +40,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       src
         ? [h('img', { src, alt: '' }),
           h('button', { type: 'button', class: 'c-remove', 'aria-label': 'Remove photo', onClick: () => { slots[i] = null; changedPhotos = true; paintSlots(); } }, '✕')]
-        : h('button', { type: 'button', class: 'c-add', onClick: () => file.click() }, 'ADD', h('br'), 'Image'));
+        : h('button', { type: 'button', class: 'c-add', onClick: () => file.click() }, icon('photo'), h('span', {}, 'Add photo')));
     if (src) slot.addEventListener('click', (e) => { if (e.target.tagName === 'IMG') file.click(); });
     return slot;
   }));
@@ -74,13 +74,13 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       }
     },
   },
-  h('div', { class: 'c-day' }, dayLabel(editing ? entry : next), h('span', { class: 'e-date' }, fmtDate((editing ? entry : next).date))),
+  h('div', { class: 'c-day e-day' }, h('b', {}, dayLabel(editing ? entry : next)), h('span', { class: 'e-date' }, fmtDate((editing ? entry : next).date))),
   h('div', { class: 'c-top' }, title, moods),
   slotBox,
   body,
   err,
   h('div', { class: 'row' },
-    h('button', { class: 'btn ghost', type: 'button', onClick: () => history.back() }, 'Cancel'),
+    h('button', { class: 'btn secondary', type: 'button', onClick: () => history.back() }, 'Cancel'),
     save));
 
   app.replaceChildren(h('div', { class: 'feed' },

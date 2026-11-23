@@ -24,7 +24,9 @@ export const ICONS = {
   eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8.5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
 };
 export const icon = (name) => h('span', { class: 'ico', html: ICONS[name] });
 
@@ -49,15 +51,24 @@ export function moodFace(mood, colored = true) {
   });
 }
 
-export function avatarEl(user, size) {
-  const px = { width: `${size}px`, height: `${size}px` };
-  const src = user?.avatar && (/^data:image\//.test(user.avatar) || /^https:\/\//.test(user.avatar)) ? user.avatar : null;
-  if (src) return h('img', { class: 'avatar', src, alt: '', referrerpolicy: 'no-referrer', style: px });
+function initialsEl(user, size) {
   const name = user?.name || '?';
   let hue = 0;
   for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  return h('span', { class: 'avatar', style: { ...px, background: `hsl(${hue} 45% 45%)`, fontSize: `${Math.round(size * 0.38)}px` } }, initials);
+  return h('span', { class: 'avatar', style: { width: `${size}px`, height: `${size}px`, background: `hsl(${hue} 40% 46%)`, fontSize: `${Math.round(size * 0.4)}px` } }, initials);
+}
+
+/** 둥근 프로필 사진. 사진이 없거나 못 불러오면(예: 만료된 Google 사진 주소) 이니셜로 대신한다. */
+export function avatarEl(user, size) {
+  const src = user?.avatar && (/^data:image\//.test(user.avatar) || /^https:\/\//.test(user.avatar)) ? user.avatar : null;
+  if (!src) return initialsEl(user, size);
+  const img = h('img', {
+    class: 'avatar', src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async', width: size, height: size,
+    style: { width: `${size}px`, height: `${size}px` },
+  });
+  img.addEventListener('error', () => img.replaceWith(initialsEl(user, size)), { once: true });
+  return img;
 }
 
 /** 'YYYY-MM-DD'(로컬 날짜). */
