@@ -118,7 +118,7 @@ export function refreshSession(s: VocabSession, data: WordData, edits: WordEdits
   for (const it of s.items) {
     let now: WordItem | undefined
     if (it.mine) {
-      const w = mine.get(it.at)
+      const w = it.at != null ? mine.get(it.at) : undefined // at 이 없으면 원래도 get(undefined) → undefined
       now = w ? { ...it, w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, t: w.t } : undefined
     } else {
       const c = cur[deckOf(it)].get(it.n!)
