@@ -26,7 +26,7 @@ export const aiAvailable = FIREBASE_ENABLED || import.meta.env.VITE_AI_LOCAL ===
 const plain = (h: string) => h.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()
 
 /** Haiku: Korean meaning (+ synonyms, part of speech) of a selected word/phrase in its sentence. */
-export const aiTranslate = (word: string, ctx: string) => callAI<{ m: string; s: string; pos: string }>({ task: 'translate', word, ctx })
+export const aiTranslate = (word: string, ctx: string, sec?: string, passage?: string, hint?: string) => callAI<{ m: string; s: string; pos: string }>({ task: 'translate', word, ctx, sec, passage, hint })
 
 export interface QPayload { id: string; section: string; skill: string; difficulty: string; passage: string; prompt: string; choices: string[]; answer: string; mine: string; rationale: string; secs?: number }
 

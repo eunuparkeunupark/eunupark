@@ -65,8 +65,11 @@ export default function VocabSelect() {
   async function add(p: { word: string; ctx: string; qid?: string }, fromSelection: boolean) {
     setPick(null); if (fromSelection) window.getSelection()?.removeAllRanges()
     if (words.some(w => sameWord(w.w, p.word))) { show(`“${p.word}” 이미 단어장에 있어`); return }
-    const hit = await lookupBuiltin(p.word)
     const sec = (p.qid && bankById.get(p.qid)?.section) || 'RW'
+    const bq = p.qid ? bankById.get(p.qid) : undefined
+    const qText = bq ? [...bq.passage.map(x => ('html' in x ? x.html : '')), bq.prompt].join('\n').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : ''
+    // the built-in list is R&W vocabulary: not used for Math words (mode = 최빈값, not 모드)
+    const hit = sec === 'MATH' ? null : await lookupBuiltin(p.word)
     const entry = { w: hit && sameWord(hit.w, p.word) ? hit.w : p.word, m: hit?.m, s: hit?.s, ctx: p.ctx, qid: p.qid, sec, at: Date.now() }
     await saveWords(cur => [entry, ...cur])
     const where = sec === 'MATH' ? 'Mathematics' : 'Reading & Writing'
@@ -75,8 +78,8 @@ export default function VocabSelect() {
     // Haiku translates in the sentence's context (curated SAT-list meanings win when the word is in the list)
     if (aiAvailable) {
       try {
-        const ai = await aiTranslate(p.word, p.ctx)
-        const m = hit?.m || ai.m
+        const ai = await aiTranslate(p.word, p.ctx, sec, qText, hit?.m)
+        const m = ai.m || hit?.m
         await patch({ m: m || undefined, s: entry.s || ai.s || undefined })
         show(`“${entry.w}” = ${m}`)
         return

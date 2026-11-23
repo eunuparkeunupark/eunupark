@@ -97,8 +97,8 @@ export default async function handler(req, res) {
       const word = cut(b.word, 80)
       const text = await claude({
         model: FAST, max_tokens: 300,
-        system: 'SAT 단어장용 번역기. 반드시 JSON 한 줄만 출력: {"m":"한국어 뜻","s":"영어 유의어 2~3개(쉼표)","pos":"품사(명/동/형/부)"}. 뜻은 문장 속 의미에 맞게 간결하게(최대 2개, 쉼표로 구분). 설명이나 코드블록 금지.',
-        content: `단어/구: ${word}\n문장: ${cut(b.ctx, 500)}`,
+        system: 'SAT 단어장용 번역기. 반드시 JSON 한 줄만 출력: {"m":"한국어 뜻","s":"영어 유의어 2~3개(쉼표)","pos":"품사(명/동/형/부)"}. 먼저 문제의 지문/문장을 읽고, 그 단어가 이 문맥에서 실제로 쓰인 의미로 번역해. 사전의 첫 번째 뜻이 아니라 문맥 속 뜻이어야 해. 섹션이 MATH면 수학 용어 의미로 번역해(예: mode=최빈값, median=중앙값, range=범위, function=함수, factor=인수, expression=식, term=항, mean=평균; 일반 영어 뜻 "방식/모드" 같은 것은 틀림). 섹션이 RW면 독해 문맥 속 뜻. 뜻은 간결하게(최대 2개, 쉼표로 구분). 참고 뜻(hint)이 문맥과 맞지 않으면 무시해. 설명이나 코드블록 금지.',
+        content: `섹션: ${b.sec === 'MATH' ? 'MATH' : 'RW'}\n단어/구: ${word}\n선택한 문장: ${cut(b.ctx, 500)}\n문제 전체(지문·질문): ${cut(b.passage, 2500)}${b.hint ? `\n참고 뜻(hint): ${cut(b.hint, 80)}` : ''}`,
       })
       const m = text.match(/\{[\s\S]*\}/)
       let o = {}
