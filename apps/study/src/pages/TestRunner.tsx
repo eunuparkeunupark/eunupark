@@ -39,17 +39,8 @@ export default function TestRunner() {
   const [qz, setQzState] = useState(() => { try { return Number(localStorage.getItem('ws-q-zoom')) || 1 } catch { return 1 } })
   const setQz = (v: number) => { setQzState(v); try { localStorage.setItem('ws-q-zoom', String(v)) } catch { /* ignore */ } }
   const drawStore = useRef<DrawStore>(new Map())
-  const [paperOpen, setPaperOpen] = useState(true)
+  const [paperOpen, setPaperOpen] = useState(false)
   const [flipFor, setFlipFor] = useState<string | null>(null)
-  const [paperH, setPaperH] = useState(() => { try { return Number(localStorage.getItem('ws-paper-h2')) || 280 } catch { return 280 } })
-  const paperHRef = useRef(paperH); paperHRef.current = paperH
-  const dragPaper = (e: React.MouseEvent) => {
-    e.preventDefault()
-    const y0 = e.clientY, h0 = paperHRef.current
-    const mv = (ev: MouseEvent) => setPaperH(Math.max(140, Math.min(Math.round(window.innerHeight * 0.75), h0 + (y0 - ev.clientY))))
-    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); try { localStorage.setItem('ws-paper-h2', String(paperHRef.current)) } catch { /* ignore */ } }
-    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
-  }
   const [showExp, setShowExp] = useState(false)
   const [refOpen, setRefOpen] = useState(false)
   const [fs, setFs] = useState(!!document.fullscreenElement)
@@ -384,12 +375,8 @@ export default function TestRunner() {
             <div className="pass-top">
               <div className="rv-pass-text"><div className="pass-zoom" style={{ zoom: qz, '--qz': qz } as React.CSSProperties}><Passage parts={q.passage} native={mathMod} annot={{ k: `t:${a.id}:${q.id}:p` }} /></div></div>
             </div>
-            {canvasVisible ? (
-              <>
-                <div className="note-resize" onMouseDown={dragPaper} onDoubleClick={() => setPaperH(280)} title="위아래로 끌어서 그림칸 크기 조절 (더블클릭: 기본 크기)"><i /></div>
-                <div className="paper-pane" style={{ height: paperH }}><DrawLayer qid={q.id} store={drawStore} /></div>
-              </>
-            ) : tutor && revealed ? <NotesBoxes qid={q.id} /> : null}
+            {!canvasVisible && tutor && revealed ? <NotesBoxes qid={q.id} /> : null}
+            {canvasVisible && <DrawLayer qid={q.id} store={drawStore} />}
           </section>
           <div className="r-divider"><button onMouseDown={() => { dragging.current = 'pass'; document.body.classList.add('dragging') }} onDoubleClick={() => setSplit(isMathMod ? 72 : 58)}>⇔</button></div>
           <section className="r-q vocab-src" data-qid={q.id}>

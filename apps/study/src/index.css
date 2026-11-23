@@ -694,7 +694,7 @@ body.dragging { cursor: col-resize; user-select: none; }
 .r-left.with-back { display: flex; align-items: center; gap: 12px; }
 .back-arrow-in { background: none; border: 0; font-size: 30px; line-height: 1; font-weight: 700; color: #333; padding: 0 4px; }
 .back-arrow-in:hover { color: #000; }
-.r-pass.rv-pass { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.r-pass.rv-pass { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .rv-pass-text { flex: 1; min-height: 0; overflow-y: auto; padding: 32px 56px 12px; }
 .rv-pass.math .rv-pass-text { padding: 30px 28px 12px; }
 .note-boxes { display: flex; flex-direction: column; flex: none; margin: 0; padding: 12px 40px 18px; gap: 16px; border-top: 1px solid var(--border); background: #fff; max-height: 56%; overflow-y: auto; }
@@ -968,10 +968,11 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .qz-ctl button:disabled { color: var(--text-3); cursor: default; }
 .qz-ctl .qz-v { font-weight: 600; min-width: 44px; color: var(--text-2); }
 .paper-pane { flex: none; height: var(--paper-h, 280px); position: relative; border-top: 1px solid var(--border); background: #fff; }
-.draw-layer { position: absolute; inset: 0; }
+.draw-layer { position: absolute; inset: 0; z-index: 5; }
+.rv-pass > .draw-layer canvas { background: transparent; }
 .draw-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .draw-layer canvas.erase { cursor: cell; }
-.draw-bar { position: absolute; right: 12px; top: 10px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); font-family: Inter, sans-serif; }
+.draw-bar { position: absolute; right: 12px; bottom: 12px; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 6px 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--r-md); font-family: Inter, sans-serif; }
 .draw-bar .seg button { font-size: 12px; padding: 4px 10px; }
 .draw-w { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--text-2); }
 .draw-w input { width: 72px; accent-color: var(--primary); }
