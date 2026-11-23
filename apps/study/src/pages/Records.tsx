@@ -28,7 +28,7 @@ export default function Records() {
     <div className="page records">
       <TopNav section="test" active="records" />
       <div className="page-body narrow">
-        <div className="page-head"><div><h1>Records</h1><p className="muted">시험 {list.length}개 · 누르면 오답노트와 분석이 열려</p></div><button className="pill" onClick={() => nav('/test/notes')}>오답노트 모아보기</button></div>
+        <div className="page-head"><div><h1>Records</h1><p className="muted">시험 {list.length}개 · 누르면 오답노트와 분석이 열려</p></div><div className="head-btns"><button className="pill" onClick={() => nav('/test/wrong')}>오답 모아보기</button><button className="pill" onClick={() => nav('/test/notes')}>오답노트 모아보기</button></div></div>
         <div className="rec-list">
           {items.length === 0 && <div className="card empty-card muted">아직 기록이 없어. New에서 시험을 시작해봐.</div>}
           {items.map(a => {

@@ -14,6 +14,7 @@ import WordsResult from './pages/WordsResult'
 import WordsRecords from './pages/WordsRecords'
 import WordsAnalysis from './pages/WordsAnalysis'
 import NotesAll from './pages/NotesAll'
+import WrongAll from './pages/WrongAll'
 import PlanBadge from './components/PlanBadge'
 import VocabSelect from './components/VocabSelect'
 
@@ -46,6 +47,7 @@ export default function App() {
       <Route path="/test/new" element={<NewTest />} />
       <Route path="/test/records" element={<Records />} />
       <Route path="/test/notes" element={<NotesAll />} />
+      <Route path="/test/wrong" element={<WrongAll />} />
       <Route path="/test/analysis" element={<Analysis />} />
       <Route path="/test/records/:id" element={<RecordDetail />} />
       <Route path="/test/run/:id" element={<TestRunner />} />
