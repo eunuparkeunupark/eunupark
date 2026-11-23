@@ -14,7 +14,8 @@ import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
 import { isSlow, slowLimit, startPractice } from '../lib/analysis'
 import RecordTable from '../components/RecordTable'
 import { dropAnnots } from '../lib/annot'
-import type { Attempt } from '../lib/types'
+import type { Attempt, Notes } from '../lib/types'
+import { NOTE_FIELDS, noteVal } from '../lib/noteFields'
 
 export default function RecordDetail() {
   const { id } = useParams()
@@ -24,10 +25,13 @@ export default function RecordDetail() {
   const [useAi, setUseAi] = useState(false)
   const [pickWrong, setPickWrong] = useState(true)
   const [pickSlow, setPickSlow] = useState(false)
+  const [pickUnsure, setPickUnsure] = useState(false)
+  const [notes, setNotes] = useState<Notes>({})
   const notesTimer = useRef<number | undefined>(undefined)
   const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [resuming, setResuming] = useState(false)
   const [tab, setTab] = useState<'q' | 'a'>('q')
+  useEffect(() => { store?.getNotes().then(setNotes).catch(() => {}) }, [store, tab])
   const [pos, setPos] = useState({ mi: 0, idx: 0 })
   const [a, setA] = useState<Attempt | null>(null)
   useEffect(() => { if (store && id) store.getAttempt(id).then(x => {
@@ -52,7 +56,10 @@ export default function RecordDetail() {
   const totalTime = rows.reduce((s, r) => s + r.t, 0)
 
   const slow = rows.filter(r => r.ok && r.q && isSlow(r.q, r.t))
-  const picked = [...(pickWrong ? wrong : []), ...(pickSlow ? slow : [])].filter((r, i, arr) => arr.findIndex(x => x.qid === r.qid) === i)
+  // 맞았지만 찜찜: correct, but you wrote something in its notes
+  const plainNote = (h?: string) => (h ?? '').replace(/<[^>]+>/g, '').replace(/&nbsp;|\u200b/g, ' ').trim()
+  const unsure = rows.filter(r => r.ok && r.q && NOTE_FIELDS.some(([k]) => plainNote(noteVal(notes[r.qid], k))))
+  const picked = [...(pickWrong ? wrong : []), ...(pickSlow ? slow : []), ...(pickUnsure ? unsure : [])].filter((r, i, arr) => arr.findIndex(x => x.qid === r.qid) === i)
   async function practice(list: typeof rows, label: string) {
     if (!store || list.length === 0) return
     let qs = list.map(r => r.q!)
@@ -224,8 +231,9 @@ export default function RecordDetail() {
               {aiAvailable && <button className={`pill ai-circle ${useAi ? 'on' : ''}`} title="켜면 Sonnet이 같은 유형·난이도의 새 문제로 바꿔서 풀게 해줘" onClick={() => setUseAi(!useAi)}>AI</button>}
               <button className={`pill ${pickWrong ? 'on' : ''}`} onClick={() => setPickWrong(!pickWrong)}>오답 · {wrong.length}</button>
               <button className={`pill ${pickSlow ? 'on' : ''}`} title={`맞았지만 오래 걸린 문제 (R&W ${slowLimit('RW')}초, Math ${slowLimit('MATH')}초 초과)`} onClick={() => setPickSlow(!pickSlow)}>느린 정답 · {slow.length}</button>
+              <button className={`pill ${pickUnsure ? 'on' : ''}`} title="맞았지만 메모(Why & Solution, T & R)를 적어 둔 문제" onClick={() => setPickUnsure(!pickUnsure)}>찜찜한 정답 · {unsure.length}</button>
             </div>
-            <button className="pill start" disabled={picked.length === 0} onClick={() => practice(picked, pickWrong && pickSlow ? '오답+느린 정답' : pickSlow ? '느린 정답' : '오답')}>다시 풀기 · {picked.length}</button>
+            <button className="pill start" disabled={picked.length === 0} onClick={() => practice(picked, [pickWrong && '오답', pickSlow && '느린 정답', pickUnsure && '찜찜한 정답'].filter(Boolean).join('+'))}>다시 풀기 · {picked.length}</button>
             <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>
           <div className="rd-memo note-box">

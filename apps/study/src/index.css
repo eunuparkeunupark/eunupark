@@ -1098,3 +1098,4 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rd-memo { margin-top: 14px; padding: 16px 14px 8px; }
 .rd-memo .note-edit { height: 88px; overflow-y: auto; }
 .rd-grid.a-mode { grid-template-rows: minmax(0, 1fr); }
+.res-actions .row3 .pill { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
