@@ -4,14 +4,15 @@ import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import SideArrows from '../components/SideArrows'
 import { useApp } from '../lib/app'
-import { DECK_LABEL, firstCorrect, newSession, type VocabSession, type WordItem } from '../lib/words'
+import { DECK_LABEL, firstCorrect, loadWordData, newSession, refreshSession, type VocabSession, type WordItem } from '../lib/words'
 
 const PER = 14
 
 export default function WordsResult() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { store } = useApp()
+  const { store, words, wordEdits } = useApp()
+  const [msg, setMsg] = useState('')
   const [s, setS] = useState<VocabSession | null>(null)
   const [tab, setTab] = useState<'all' | 'wrong'>('all')
   const [page, setPage] = useState(1)
@@ -26,6 +27,12 @@ export default function WordsResult() {
   const total = s.ended ? answered.length : s.items.length
   const right = firstCorrect(s)
   const pct = total ? Math.round((right / total) * 100) : 0
+
+  async function update() {
+    if (!store) return
+    const r = refreshSession(s!, await loadWordData(), wordEdits, words)
+    if (r.changed || r.removed) { await store.saveVocab(r.s); setS(r.s); setMsg(`${r.changed}개 수정, ${r.removed}개 삭제된 단어 제거`) } else setMsg('바뀐 단어가 없어')
+  }
 
   async function again(items: WordItem[]) {
     if (!store || items.length === 0) return
@@ -77,6 +84,8 @@ export default function WordsResult() {
           <div className="res-actions">
             <button className="pill" disabled={wrong.length === 0} onClick={() => again(wrong)}>틀린 것만 풀기 | {wrong.length}</button>
             <button className="pill" onClick={() => again(s.items)}>전부 다시 풀기 | {s.items.length}</button>
+            <button className="pill" title="단어장에서 고치거나 지운 단어를 이 기록에 반영" onClick={update}>단어 업데이트</button>
+            {msg && <div className="muted small">{msg}</div>}
             <button className="pill" onClick={() => nav('/words/new')}>나가기</button>
           </div>
         </div>

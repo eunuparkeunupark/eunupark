@@ -101,3 +101,41 @@ export function buildChoices(item: WordItem, pool: WordItem[], fallback: WordIte
   }
   return shuffle([item.m, ...picked]).map(t => ({ text: t, ok: t === item.m }))
 }
+
+/**
+ * Bring a record in line with the current word lists (after AI 단어 정리 / edits / deletions):
+ * words that were deleted or merged away are dropped, renamed / re-translated words are updated.
+ */
+export function refreshSession(s: VocabSession, data: WordData, edits: WordEdits, my: MyWord[]): { s: VocabSession; changed: number; removed: number } {
+  const cur: Record<string, Map<number, WordItem>> = {}
+  for (const d of ['rw', 'math', 'conv'] as const) cur[d] = new Map(applyEdits(data[d], d, edits).map(x => [x.n!, x]))
+  const mine = new Map(my.map(w => [w.at, w]))
+  const deckOf = (it: WordItem): 'rw' | 'math' | 'conv' => (it.cat === 'MY' ? 'rw' : it.v ? 'rw' : s.deck === 'math' || s.deck === 'conv' ? s.deck : 'rw')
+  const rename = new Map<string, string>()
+  const gone = new Set<string>()
+  const items: WordItem[] = []
+  let changed = 0
+  for (const it of s.items) {
+    let now: WordItem | undefined
+    if (it.mine) {
+      const w = mine.get(it.at)
+      now = w ? { ...it, w: w.w, m: w.m || w.def || '', s: w.s, ctx: w.ctx, t: w.t } : undefined
+    } else {
+      const c = cur[deckOf(it)].get(it.n!)
+      now = c ? { ...it, w: c.w, m: c.m, t: c.t } : undefined
+    }
+    if (!now) { gone.add(it.w); continue }
+    if (now.w !== it.w) rename.set(it.w, now.w)
+    if (now.w !== it.w || now.m !== it.m || now.t !== it.t) changed++
+    items.push(now)
+  }
+  const keep = (w: string) => !gone.has(w)
+  const rn = (w: string) => rename.get(w) ?? w
+  const first: Record<string, boolean> = {}, tries: Record<string, number> = {}
+  for (const [w, v] of Object.entries(s.first)) if (keep(w)) first[rn(w)] = v
+  for (const [w, v] of Object.entries(s.tries)) if (keep(w)) tries[rn(w)] = v
+  const seen = new Set<string>()
+  const queue = s.queue.filter(keep).map(rn)
+  const uniq = items.filter(x => !seen.has(x.w) && seen.add(x.w))
+  return { s: { ...s, items: uniq, queue, first, tries }, changed, removed: gone.size + (items.length - uniq.length) }
+}
