@@ -37,7 +37,6 @@ function ReactionBar({ keyword, region = 'KR' }) {
     setError(null)
 
     if (!user) {
-      setHint('로그인하면 반응할 수 있어요')
       try {
         await signIn()
       } catch {
@@ -81,13 +80,11 @@ function ReactionBar({ keyword, region = 'KR' }) {
               aria-label={`${reaction.label} ${count}`}
               onClick={() => handleClick(reaction.id)}
               className={`flex h-9 items-center gap-[7px] rounded-full bg-wh-surface px-[15px] shadow-wh-pill transition-all duration-150 ease-out
-                ${selected ? 'shadow-[0_0_0_2px_#d9523b,0_3px_8px_rgba(0,0,0,0.12)]' : 'hover:shadow-wh-pill-hover'}
+                ${selected ? 'bg-wh-primary text-white' : 'text-wh-text hover:shadow-wh-pill-hover'}
                 ${busy ? 'opacity-60' : ''}`}
             >
-              <span aria-hidden="true" className="text-base leading-none">
-                {reaction.emoji}
-              </span>
-              <span className="min-w-[1ch] text-[12.5px] font-semibold text-wh-text [font-variant-numeric:tabular-nums]">
+              <span className="text-[12px] font-semibold">{reaction.label}</span>
+              <span className={`min-w-[1ch] text-[12px] font-semibold [font-variant-numeric:tabular-nums] ${selected ? 'text-white/70' : 'text-wh-faint'}`}>
                 {count}
               </span>
             </button>

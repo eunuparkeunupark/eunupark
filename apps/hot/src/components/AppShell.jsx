@@ -1,7 +1,7 @@
 import { APP_VERSION } from '../version'
 
 /**
- * 루트 페이지: min-h-screen, flex column, 배경 #f6f4f0.
+ * 루트 페이지: min-h-screen, flex column, 배경 #fafafa(공통 규격).
  * footer는 margin-top:auto로 항상 바닥에 붙는다.
  */
 function AppShell({ children }) {

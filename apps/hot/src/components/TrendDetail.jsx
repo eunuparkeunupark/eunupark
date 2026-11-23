@@ -128,7 +128,6 @@ function TrendDetail({ selectedKeyword, region }) {
       <span className="min-w-[300px] rounded-full bg-wh-surface px-11 py-[19px] text-center text-2xl font-semibold tracking-[-0.02em] text-wh-text shadow-wh-pill-lg sm:text-[26px]">
         {title}
       </span>
-      <p className="-mt-2 text-sm text-wh-muted">{t('detailSubtitle')}</p>
 
       {status === 'error' && activeTab === 'why' && (
         <TrendListError

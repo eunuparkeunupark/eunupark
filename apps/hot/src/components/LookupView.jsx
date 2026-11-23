@@ -96,7 +96,7 @@ function Sources({ sources, label }) {
             rel="noopener noreferrer"
             className="inline-flex h-[29px] max-w-full items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-wh-muted transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
           >
-            <span aria-hidden="true">🔗</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-3.5 w-3.5 shrink-0"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
             <span className="truncate">{source.title}</span>
           </a>
         ))}
@@ -154,7 +154,7 @@ function HotReason({ hot, news }) {
                         rel="noopener noreferrer"
                         className="inline-flex h-[29px] items-center gap-1 rounded-full bg-wh-chip px-3 text-xs font-medium text-wh-muted transition-colors hover:bg-wh-chip-hover hover:text-wh-text"
                       >
-                        <span aria-hidden="true">🔗</span>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-3.5 w-3.5 shrink-0"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
                         <span>{source.source || 'Source'}</span>
                       </a>
                     ))}

@@ -27,7 +27,7 @@ export default function Home() {
   )
 }
 
-/** Signed-in Google account in the top-right corner (click for email / sign out). */
+/** 오른쪽 위 프로필(공통 규격). 누르면 Sign out. */
 export function Account({ inline }: { inline?: boolean }) {
   const { mode, user, signOut } = useApp()
   const [open, setOpen] = useState(false)
@@ -35,20 +35,20 @@ export function Account({ inline }: { inline?: boolean }) {
   useEffect(() => {
     if (!open) return
     const close = () => setOpen(false)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('click', close)
-    return () => window.removeEventListener('click', close)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('click', close); window.removeEventListener('keydown', key) }
   }, [open])
-  const initial = (user?.name || '?').trim().charAt(0).toUpperCase()
+  const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase()
   return (
-    <div className={`account ${inline ? 'inline' : ''}`} onClick={e => e.stopPropagation()}>
-      <button className="avatar" onClick={() => setOpen(!open)} title={user?.email}>
+    <div className={`account w-profile ${inline ? 'inline' : ''}`} onClick={e => e.stopPropagation()}>
+      <button className="w-avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen(!open)}>
         {user?.photo && !broken ? <img src={user.photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} /> : <span>{initial}</span>}
       </button>
-      {open && (
-        <div className="account-pop">
-          <b>{user?.name}</b>
-          <span className="muted">{mode === 'firebase' ? user?.email : '로컬 모드 (이 브라우저에만 저장)'}</span>
-          {mode === 'firebase' && <button className="btn sm" onClick={() => signOut()}>로그아웃</button>}
+      {open && mode === 'firebase' && (
+        <div className="w-menu" role="menu">
+          <button role="menuitem" data-signout="" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
         </div>
       )}
     </div>

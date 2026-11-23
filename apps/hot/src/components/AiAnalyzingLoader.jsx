@@ -32,12 +32,6 @@ function AiAnalyzingLoader() {
             />
           ))}
         </div>
-        <span
-          aria-hidden="true"
-          className="absolute text-2xl [animation:wh-glass-hop_2.7s_ease-in-out_infinite]"
-        >
-          🔍
-        </span>
       </div>
 
       <p className="text-sm font-medium text-wh-muted" aria-live="polite">

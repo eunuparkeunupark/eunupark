@@ -9,7 +9,6 @@ function TrendListError({ title, message, onRetry }) {
 
   return (
     <div className="flex flex-col items-center gap-4 rounded-2xl border border-neutral-200 bg-white px-6 py-14 text-center">
-      <span className="text-3xl">⚠️</span>
       <div className="space-y-1">
         <p className="text-base font-semibold text-neutral-900">
           {title || t('trendsLoadError')}

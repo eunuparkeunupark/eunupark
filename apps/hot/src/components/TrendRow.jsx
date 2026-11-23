@@ -69,7 +69,7 @@ function TrendRow({ trend, onSelect }) {
         </span>
       </button>
 
-      {/* hover mini-preview: Circle 뷰와 같은 "왜 핫한지" 한 줄 + 바로가기 */}
+      {/* hover mini-preview: "왜 핫한지" 한 줄 + 바로가기 */}
       <div
         className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden w-56 -translate-x-1/2 scale-95 opacity-0 sm:block
           transition-all duration-150 ease-out
@@ -77,9 +77,9 @@ function TrendRow({ trend, onSelect }) {
           group-focus-within:pointer-events-auto group-focus-within:scale-100 group-focus-within:opacity-100"
       >
         <div className="rounded-xl bg-neutral-900/95 p-2.5 text-left shadow-xl">
-          <p className="line-clamp-2 text-[11px] leading-snug text-white/90">
-            {snippet || t('circleWhyFallback')}
-          </p>
+          {snippet && (
+            <p className="line-clamp-2 text-[11px] leading-snug text-white/90">{snippet}</p>
+          )}
           <button
             type="button"
             onClick={() => onSelect(trend)}

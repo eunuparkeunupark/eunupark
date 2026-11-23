@@ -7,7 +7,7 @@
    - Spacing: multiples of 4
    ===================================================================== */
 :root {
-  --bg: #f6f6f3;
+  --bg: #fafafa;
   --surface: #ffffff;
   --surface-2: #f2f2ef;
   --surface-3: #e9e9e5;
@@ -53,9 +53,10 @@
   --r-lg: 16px;
   --r-pill: 999px;
 
-  --sh-1: 0 1px 2px rgba(16, 18, 24, .05), 0 1px 3px rgba(16, 18, 24, .06);
-  --sh-2: 0 4px 12px rgba(16, 18, 24, .08), 0 1px 3px rgba(16, 18, 24, .06);
-  --sh-pop: 0 12px 40px rgba(16, 18, 24, .22);
+  --sh-1: var(--w-sh-1);
+  --sh-2: var(--w-sh-2);
+  --sh-pop: var(--w-sh-pop);
+  --w-app: #ffca18;
 
   --serif: 'Noto Serif', Georgia, serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
@@ -64,7 +65,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; }
-body { background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif; font-size: var(--fs-sm); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--text); font-family: var(--w-font); font-size: var(--fs-sm); line-height: 1.45; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .45; }
 input, select, textarea { font: inherit; color: inherit; }
@@ -166,11 +167,7 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 .pagination button.on { background: var(--primary); color: var(--on-primary); font-weight: 700; }
 
 /* logo */
-.logo { display: inline-flex; align-items: center; user-select: none; }
 .logo[role=button] { cursor: pointer; }
-.logo img { display: block; height: 100%; width: auto; }
-.logo-lg { height: 64px; }
-.logo-sm { height: 28px; }
 
 .center-screen { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; }
 
@@ -195,10 +192,6 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 /* account */
 .account { position: absolute; top: 16px; right: 16px; z-index: 20; }
 .account.inline { position: relative; top: auto; right: auto; }
-.avatar { width: 36px; height: 36px; border-radius: 50%; padding: 0; border: 1px solid var(--border-strong); background: var(--surface-2); overflow: hidden; display: grid; place-items: center; font-weight: 700; font-size: var(--fs-sm); color: var(--text-2); }
-.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.account-pop { position: absolute; right: 0; top: 44px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--sh-pop); padding: 16px; display: flex; flex-direction: column; gap: 4px; min-width: 220px; z-index: 50; }
-.account-pop .btn { align-self: flex-start; margin-top: 8px; }
 
 /* =========================== home =========================== */
 .home { min-height: 100vh; display: flex; align-items: center; justify-content: center; position: relative; padding: 24px; }
@@ -863,12 +856,12 @@ span.ul-red { text-decoration-color: #e03131; } span.ul-blue { text-decoration-c
 /* Korean translation of explanations */
 .ko-box { background: var(--surface-2); border-radius: var(--r-md); padding: 10px 14px; margin: 8px 0 12px; }
 .ko-head { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-xs); color: var(--text-3); margin-bottom: 4px; }
-.ko-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; color: var(--text); font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
+.ko-text { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.7; color: var(--text); font-family: var(--w-font); }
 .choice[role=button] { cursor: pointer; user-select: text; }
 
 /* word-book words in passages: highlight + (뜻) */
 mark.gloss { background: #fff1a8; color: inherit; padding: 0 1px; border-radius: 2px; }
-.gloss-m { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; font-size: .78em; color: var(--warn-ink); margin-left: 1px; user-select: none; -webkit-user-select: none; }
+.gloss-m { font-family: var(--w-font); font-size: .78em; color: var(--warn-ink); margin-left: 1px; user-select: none; -webkit-user-select: none; }
 /* Korean explanation, evidence hover */
 ::highlight(evidence) { background-color: #ffe066; }
 .ko-item { margin: 0 0 10px; line-height: 1.75; font-size: var(--fs-sm); }
@@ -930,7 +923,7 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 
 .pko { margin-top: 12px; }
 .pko .ko-box { margin: 8px 0 0; }
-.pko .ko-text { font-family: Inter, 'Apple SD Gothic Neo', sans-serif; }
+.pko .ko-text { font-family: var(--w-font); }
 
 .rationale .ko-box { background: transparent; padding: 0; margin: 4px 0 0; }
 
@@ -938,7 +931,7 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .qchat-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .qchat-head .muted { font-size: var(--fs-xs); flex: 1; }
 .qchat-log { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
-.qchat-msg { white-space: pre-wrap; font-family: Inter, 'Apple SD Gothic Neo', sans-serif; font-size: var(--fs-sm); line-height: 1.7; padding: 8px 12px; border-radius: var(--r-md); max-width: 92%; }
+.qchat-msg { white-space: pre-wrap; font-family: var(--w-font); font-size: var(--fs-sm); line-height: 1.7; padding: 8px 12px; border-radius: var(--r-md); max-width: 92%; }
 .qchat-msg.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); }
 .qchat-msg.assistant { align-self: flex-start; background: var(--surface-2); color: var(--text); }
 .qchat-in { display: flex; gap: 8px; align-items: flex-end; }

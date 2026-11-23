@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Logo from './components/Logo'
-import AuthButton from './components/AuthButton'
-import BackButton from './components/BackButton'
+import ProfileMenu from './components/ProfileMenu'
+import LoginGate from './components/LoginGate'
+import { useAuth } from './auth/AuthContext'
 import TrendList from './components/TrendList'
-import TrendCircle from './components/TrendCircle'
-import ViewModeSelector from './components/ViewModeSelector'
 import TrendListSkeleton from './components/TrendListSkeleton'
 import TrendListError from './components/TrendListError'
 import TrendDetail from './components/TrendDetail'
@@ -52,22 +51,18 @@ function SearchPage({ region }) {
     relatedQueries: location.state?.relatedQueries || [],
   }
 
-  const handleBack = () => {
-    if (location.state?.fromApp) {
-      navigate(-1)
-      return
-    }
-    navigate('/')
-  }
-
   return (
     <AppShell>
-      <div className="relative z-[41] flex w-full items-start justify-between gap-3 px-5 pt-4">
-        <BackButton onClick={handleBack} />
-        <AuthButton />
-      </div>
-      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <Logo compact onClick={() => navigate('/')} />
+      <header className="w-header relative z-[41]">
+        <div className="w-header-left">
+          <Logo onClick={() => navigate('/')} />
+        </div>
+        <div className="w-header-center" />
+        <div className="w-header-right">
+          <ProfileMenu />
+        </div>
+      </header>
+      <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pt-6 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <main className="w-full">
           {isSearch ? (
             <LookupView query={title} region={region} />
@@ -104,7 +99,6 @@ function HomePage({
   const [errorMessage, setErrorMessage] = useState(null)
   const [rankError, setRankError] = useState(null)
   const [isRefiningAudience, setIsRefiningAudience] = useState(false)
-  const [viewMode, setViewMode] = useState('lineup') // 'lineup' | 'circle'
 
   const audienceCacheRef = useRef(new Map())
   const rankRequestIdRef = useRef(0)
@@ -383,21 +377,20 @@ function HomePage({
 
   return (
     <AppShell>
-      <div className="relative z-[41] flex w-full flex-wrap items-center justify-between gap-y-2 gap-x-2 px-3 pt-3 sm:gap-x-3 sm:px-5 sm:pt-4">
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+      <div className="relative z-[41] flex w-full flex-wrap items-center justify-between gap-2 px-4 pt-3 sm:px-6 sm:pt-4">
+        <div className="flex shrink-0 items-center gap-2">
           <GlobalSelector
             selectedRegion={region}
             onRegionChange={(code) => setRegion(normalizeRegionCode(code))}
           />
           <DateSelector selectedDate={selectedDate} onChange={setSelectedDate} />
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          <ViewModeSelector selectedMode={viewMode} onChange={setViewMode} />
-          <AuthButton />
+        <div className="flex shrink-0 items-center gap-2">
+          <ProfileMenu />
         </div>
       </div>
       <div className="mx-auto flex w-full max-w-[840px] flex-col items-center px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <Logo />
+        <Logo variant="hero" />
         <SearchBox onSearch={handleSearch} />
         <main className="w-full transition-[margin] duration-300 ease-out">
           {!isHistoryView && (
@@ -425,14 +418,10 @@ function HomePage({
               )}
               {archiveStatus === 'success' && (
                 <div
-                  key={`${viewMode}:${selectedDate}`}
+                  key={`${selectedDate}`}
                   className="mt-6 [animation:wh-page-in_0.32s_ease-out_both]"
                 >
-                  {viewMode === 'circle' ? (
-                    <TrendCircle trends={archivedTrends} onSelect={handleSelect} />
-                  ) : (
-                    <TrendList trends={archivedTrends} onSelect={handleSelect} />
-                  )}
+                  <TrendList trends={archivedTrends} onSelect={handleSelect} />
                 </div>
               )}
             </>
@@ -468,14 +457,10 @@ function HomePage({
                     </div>
                   )}
                   <div
-                    key={`${viewMode}:${ageBand}:${gender}:${isRefiningAudience}`}
+                    key={`${ageBand}:${gender}:${isRefiningAudience}`}
                     className="[animation:wh-page-in_0.32s_ease-out_both]"
                   >
-                    {viewMode === 'circle' ? (
-                      <TrendCircle trends={trends} onSelect={handleSelect} />
-                    ) : (
-                      <TrendList trends={trends} onSelect={handleSelect} />
-                    )}
+                    <TrendList trends={trends} onSelect={handleSelect} />
                   </div>
                 </>
               )}
@@ -492,14 +477,10 @@ function HomePage({
                   )}
                   {themeStatus === 'success' && (
                     <div
-                      key={`${viewMode}:${theme}`}
+                      key={`${theme}`}
                       className="[animation:wh-page-in_0.32s_ease-out_both]"
                     >
-                      {viewMode === 'circle' ? (
-                        <TrendCircle trends={themeTrends} onSelect={handleSelect} />
-                      ) : (
-                        <TrendList trends={themeTrends} onSelect={handleSelect} />
-                      )}
+                      <TrendList trends={themeTrends} onSelect={handleSelect} />
                     </div>
                   )}
                 </>
@@ -513,12 +494,16 @@ function HomePage({
 }
 
 function App() {
+  const { user, configured } = useAuth()
   const [region, setRegion] = useState('KR')
   const [timeRange, setTimeRange] = useState('24')
   const [ageBand, setAgeBand] = useState('ALL')
   const [gender, setGender] = useState('ALL')
   const [theme, setTheme] = useState('ALL')
   const [selectedDate, setSelectedDate] = useState(todayDateString())
+
+  // 로그인 전에는 서비스를 쓸 수 없다(Firebase 미설정 개발 환경은 예외).
+  if (configured && !user) return <LoginGate />
 
   return (
     <Routes>
