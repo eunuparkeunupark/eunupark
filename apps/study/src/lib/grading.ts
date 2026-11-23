@@ -24,3 +24,9 @@ export function isCorrect(q: Question, ans: string | undefined): boolean {
 
 /** Text shown as "the answer" for a question. */
 export const answerLabel = (q: Question) => (q.type === 'spr' ? (q.accept ?? [q.answer]).join('  or  ') : q.answer)
+
+/** An answer counts only once it was submitted: in Tutor that means 제출 was pressed (unanswered never counts as wrong). */
+export function submitted(a: { mode?: string }, m: { answers: Record<string, string>; checked?: string[] }, id: string): boolean {
+  if (!m.answers[id]) return false
+  return a.mode !== 'tutor' || (m.checked ?? []).includes(id)
+}

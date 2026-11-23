@@ -1,4 +1,4 @@
-import { isCorrect } from './grading'
+import { isCorrect, submitted } from './grading'
 import { MODULE_MIN, moduleSize, RW_STRUCTURE, MATH_STRUCTURE, skillRank, sortOfficial } from './blueprint'
 import { makeAttempt, newModule, nextNo } from './attempts'
 import type { Attempt, Progress, Question, Section } from './types'
@@ -24,7 +24,7 @@ export function history(attempts: Attempt[], bankById: Map<string, Question>): E
     for (const m of a.modules) for (const id of m.qids) {
       const q = bankById.get(id); if (!q) continue
       const ans = m.answers[id] ?? ''
-      if (a.ended && !ans) continue
+      if (!submitted(a, m, id)) continue
       out.push({ q, ok: isCorrect(q, ans), t: m.timeSpent[id] || 0, at, aid: a.id, ans })
     }
   }

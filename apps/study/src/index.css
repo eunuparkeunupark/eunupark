@@ -1087,3 +1087,14 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .triage-counts { align-items: center; }
 .head-btns { display: flex; gap: 8px; }
 .wrong-empty { flex: 1; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; }
+
+/* Modify answers in the review */
+.choice.editable { cursor: pointer; }
+.choice.editable:hover { border-color: var(--text); }
+.choice.editable.sel { border-color: var(--info); background: var(--info-soft); }
+.modify-hint { font-size: var(--fs-xs); color: var(--info); margin: 0 0 8px; font-family: Inter, sans-serif; }
+.modify-spr { display: flex; gap: 8px; align-items: center; }
+/* Analytics: one memo under the buttons */
+.rd-memo { margin-top: 14px; padding: 16px 14px 8px; }
+.rd-memo .note-edit { height: 88px; overflow-y: auto; }
+.rd-grid.a-mode { grid-template-rows: minmax(0, 1fr); }

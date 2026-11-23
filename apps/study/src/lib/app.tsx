@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ALLOWED_EMAILS, FIREBASE_ENABLED } from './config'
 import { getStore, type Store } from './store'
-import { isCorrect } from './grading'
+import { isCorrect, submitted } from './grading'
 import type { Attempt, MyWord, WordEdits, Progress, Question, ResetAt, Section } from './types'
 
 export interface AppUser { name: string; email: string; photo?: string }
@@ -126,7 +126,8 @@ export function applyAttempt(prog: Progress, a: Attempt, bankById: Map<string, Q
   for (const m of a.modules) for (const id of m.qids) {
     const q = bankById.get(id); if (!q) continue
     if ((resetAt[q.section] ?? 0) >= at) continue
-    if (answeredOnly && !m.answers[id]) continue
+    void answeredOnly
+    if (!submitted(a, m, id)) continue   // not answered / not submitted: neither right nor wrong
     const ok = isCorrect(q, m.answers[id])
     const cur = next[id] ?? { n: 0, last: false, wrong: 0, at: 0 }
     next[id] = { n: cur.n + 1, last: ok, wrong: cur.wrong + (ok ? 0 : 1), at }

@@ -13,7 +13,7 @@ import { buildCustom } from '../lib/blueprint'
 import { aiAnalysis, qPayload } from '../lib/ai'
 import { history, PACE, skillStats, slowCorrect, slowLimit, startPractice, weakest, wrongBook, type Entry, type SkillStat } from '../lib/analysis'
 import { satScore } from '../lib/satScore'
-import { isCorrect as isRight } from '../lib/grading'
+import { isCorrect as isRight, submitted } from '../lib/grading'
 import type { Attempt, Question, Section } from '../lib/types'
 
 type Book = 'open' | 'slow' | 'fixed'
@@ -240,7 +240,7 @@ function trendOf(atts: Attempt[], sec: Section, bankById: Map<string, Question>)
     let c = 0, n = 0
     for (const m of a.modules) for (const id of m.qids) {
       const q = bankById.get(id); if (!q || q.section !== sec) continue
-      const ans = m.answers[id]; if (a.ended && !ans) continue
+      const ans = m.answers[id]; if (!submitted(a, m, id)) continue
       n++; if (ans && isRight(q, ans)) c++
     }
     if (n < 5) continue

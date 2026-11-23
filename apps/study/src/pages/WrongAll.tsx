@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReviewRunner from '../components/ReviewRunner'
 import { useApp } from '../lib/app'
-import { isCorrect } from '../lib/grading'
+import { isCorrect, submitted } from '../lib/grading'
 import { sortOfficial } from '../lib/blueprint'
 import type { Attempt, ModuleState, Question, Section } from '../lib/types'
 
@@ -29,7 +29,7 @@ export default function WrongAll() {
     for (const at of [...list].filter(x => x.status === 'done').sort((x, y) => (x.finishedAt ?? x.createdAt) - (y.finishedAt ?? y.createdAt))) {
       for (const m of at.modules) for (const id of m.qids) {
         const ans = m.answers[id]
-        if (!ans) continue
+        if (!submitted(at, m, id)) continue
         const q = bankById.get(id); if (!q) continue
         const v = { ans, t: m.timeSpent[id] || 0, marked: m.marked.includes(id) }
         last.set(id, v)

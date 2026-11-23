@@ -6,7 +6,7 @@ import { answerLabel, isCorrect } from '../lib/grading'
 import { isSlow } from '../lib/analysis'
 import { useAttemptAnnots } from '../lib/annot'
 import { useGloss } from '../lib/gloss'
-import { aiAvailable, aiRationaleKo, cachedKo, cachedKoData, reviewText, saveKo } from '../lib/ai'
+import { aiAvailable, aiRationaleKo, cachedKo, cachedKoData, saveKo } from '../lib/ai'
 import type { Attempt, Notes, QNote, Question } from '../lib/types'
 import Annotatable from './Annotatable'
 import DiffBars from './DiffBars'
@@ -29,11 +29,13 @@ type SetView = (f: (v: View) => View) => void
  * 오답노트: one wide card — passage + WHY/T/R notes on the left, question/choices/explanation/AI feedback on the right.
  * Everything can be highlighted/underlined (drag-select), including the notes. `side`/`onSide` toggle the analysis panel.
  */
-export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void; tabs?: React.ReactNode; onBack?: () => void }) {
+export default function ReviewRunner({ a, initial, onMove, tabs, onBack, onModify }: { a: Attempt; initial?: { mi: number; idx: number }; onMove?: (p: { mi: number; idx: number }) => void; tabs?: React.ReactNode; onBack?: () => void; onModify?: (mi: number, qid: string, ans: string) => void }) {
   const { store, bankById, words } = useApp()
   useAttemptAnnots(a.id)
   const [view, setView] = useState<View>({ mi: initial?.mi ?? 0, idx: initial?.idx ?? 0 })
   const [gridOpen, setGridOpen] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [sprDraft, setSprDraft] = useState('')
   const [explainMap, setExplainMap] = useState<Record<string, boolean>>({})
   const [calcOpen, setCalcOpen] = useState(false)
   const [calcSlot, setCalcSlot] = useState<HTMLDivElement | null>(null)
@@ -73,12 +75,6 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
   const [cap, setCap] = useState(false)
   const [capErr, setCapErr] = useState('')
   const capRef = useRef<HTMLDivElement>(null)
-  const [copied, setCopied] = useState(false)
-  const copyText = async (text: string) => {
-    try { await navigator.clipboard.writeText(text) }
-    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
-    setCopied(true); setTimeout(() => setCopied(false), 1800)
-  }
   const capName = useRef('question')
   useEffect(() => {
     if (!cap) return
@@ -160,8 +156,7 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
         <div className="rv-tools">
           {math && <button className={`btn sm ${calcOn ? 'primary' : ''}`} onClick={() => setCalcOpen(!calcOpen)}>Calculator</button>}
           {math && <button className={`btn sm ${paperOn ? 'primary' : ''}`} onClick={() => setPaperFor(paperOn ? null : q.id)}>Draw</button>}
-          <button className="btn sm" title="문제·내 답·걸린 시간·해설·메모를 글로 복사" onClick={() => copyText(reviewText(q, ans ?? '', secs, ok, answerLabel(q), note, a.title))}>{copied ? 'Copied' : 'Copy'}</button>
-          <button className="btn sm" disabled={cap} title="이 문제 화면(지문·내 답·해설·메모)을 이미지로 저장" onClick={() => { capName.current = `${a.title.replace(/\s+/g, '_')}_${q.id}`; setCapErr(''); setCap(true) }}>{cap ? 'Saving…' : 'Save'}</button>
+          {onModify && <button className={`btn sm ${editing === q.id ? 'primary' : ''}`} title="제출한 답을 고쳐. 맞는 답으로 고치면 오답으로 안 세" onClick={() => setEditing(editing === q.id ? null : q.id)}>{editing === q.id ? 'Done' : 'Modify'}</button>}
           <FsButton />
         </div>
       </div>
@@ -190,15 +185,19 @@ export default function ReviewRunner({ a, initial, onMove, tabs, onBack }: { a: 
           {q.type === 'spr' ? (
             <div className="spr-box">
               <label>Student-produced response</label>
-              <div className={`spr-input static ${ok ? 'ok' : 'bad'}`}>{ans || '—'}</div>
+              {editing === q.id
+                ? <div className="modify-spr"><input className="spr-input" value={sprDraft} placeholder={ans || '답 입력'} onChange={e => setSprDraft(e.target.value)} /><button className="btn sm primary" disabled={!sprDraft.trim()} onClick={() => { onModify?.(view.mi, q.id, sprDraft.trim()); setSprDraft('') }}>저장</button></div>
+                : <div className={`spr-input static ${ok ? 'ok' : 'bad'}`}>{ans || '—'}</div>}
               <div className="spr-preview"><span>Correct answer</span><b>{answerLabel(q)}</b></div>
             </div>
           ) : (() => {
             const rows = Array.from({ length: count }, (_, i) => {
               const L = 'ABCD'[i]
               const cls = L === q.answer ? 'sc-right' : L === ans ? 'sc-wrong' : ''
+              if (editing === q.id) return <div key={L} role="button" tabIndex={0} className={`choice editable ${L === ans ? 'sel' : ''}`} onClick={() => onModify?.(view.mi, q.id, L)}><span className="letter">{L}</span><ChoiceBody q={q} i={i} /></div>
               return <div key={L} className={`choice ${cls}`}><span className="letter">{L}</span><ChoiceBody q={q} i={i} /></div>
             })
+            if (editing === q.id) return <div><div className="modify-hint">바꿀 답을 눌러. 정답으로 고치면 오답으로 세지 않아. 다 고쳤으면 Done.</div><div className="choices">{rows}</div></div>
             return <div ref={choicesRef}>{math ? <div className="choices">{rows}</div> : <Annotatable {...ak('c')} className="choices">{rows}</Annotatable>}</div>
           })()}
           {!math && <PassageKo key={'c' + q.id} q={q} kind="choices" />}

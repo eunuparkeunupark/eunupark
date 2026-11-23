@@ -8,7 +8,7 @@ import { aiAvailable } from '../lib/ai'
 import ReviewRunner from '../components/ReviewRunner'
 import { satScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
-import { isCorrect } from '../lib/grading'
+import { isCorrect, submitted } from '../lib/grading'
 import { fmtClock, fmtDate, KIND_LABEL, resumeAttempt, scoreAttempt } from '../lib/attempts'
 import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
 import { isSlow, slowLimit, startPractice } from '../lib/analysis'
@@ -44,7 +44,7 @@ export default function RecordDetail() {
     const ans = m.answers[qid] ?? ''
     return { m, mi, i, q, qid, ans, ok: !!q && isCorrect(q, ans), t: m.timeSpent[qid] || 0 }
   }))
-  const wrong = rows.filter(r => !r.ok && r.q && (!a.ended || r.ans))
+  const wrong = rows.filter(r => !r.ok && r.q && submitted(a, a.modules[r.mi], r.qid))
 
   // per-domain/skill breakdown
   const bySkill = new Map<string, { c: number; n: number }>()
@@ -65,6 +65,25 @@ export default function RecordDetail() {
     nav('/test/run/' + x.id)
   }
   // notes for the whole record (5 columns), saved on the record
+  // Modify: change a submitted answer from the review (a corrected answer stops counting as wrong)
+  const modifyAnswer = async (mi: number, qid: string, ans: string) => {
+    if (!a || !store) return
+    const modules = a.modules.map((m, k) => {
+      if (k !== mi) return m
+      const orig = m.modified?.[qid] ?? m.answers[qid] ?? ''
+      return {
+        ...m, answers: { ...m.answers, [qid]: ans },
+        modified: { ...(m.modified ?? {}), [qid]: orig },
+        checked: a.mode === 'tutor' && !(m.checked ?? []).includes(qid) ? [...(m.checked ?? []), qid] : m.checked,
+      }
+    })
+    let next: Attempt = { ...a, modules }
+    const { correct, total } = scoreAttempt(next, bankById)
+    next = { ...next, correct, total }
+    setA(next)
+    await store.saveAttempt(next)
+    await recomputeProgress()
+  }
   const saveRecNote = (i: number, h: string) => {
     if (!a || !store) return
     const arr = [...(a.reviewNotes ?? []), '', '', '', '', ''].slice(0, 5); arr[i] = h
@@ -146,7 +165,7 @@ export default function RecordDetail() {
       {tab === 'a' && <div className="rd-tabs"><a className="rd-backlink" role="link" tabIndex={0} onClick={() => nav('/test/records')} onKeyDown={e => { if (e.key === 'Enter') nav('/test/records') }}>← Records</a>{tabSeg}</div>}
       <div className={`rd-grid with-tabs ${tab === 'q' ? 'no-side' : 'a-mode'}`}>
         {tab === 'q' ? (
-          <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} onBack={() => setTab('a')} tabs={tabSeg} /></div>
+          <div className="rd-left"><ReviewRunner a={a} initial={pos} onMove={setPos} onBack={() => setTab('a')} tabs={tabSeg} onModify={modifyAnswer} /></div>
         ) : (
           <RecordTable a={a} rows={rows} onOpen={(mi, idx) => { setPos({ mi, idx }); setTab('q') }} />
         )}
@@ -209,19 +228,11 @@ export default function RecordDetail() {
             <button className="pill start" disabled={picked.length === 0} onClick={() => practice(picked, pickWrong && pickSlow ? '오답+느린 정답' : pickSlow ? '느린 정답' : '오답')}>다시 풀기 · {picked.length}</button>
             <button className="pill ghost danger-text" onClick={remove}>기록 삭제</button>
           </div>
-        </div>}
-        {tab === 'a' && (
-          <div className="card rd-notes">
-            <div className="rd-notes-head"><b>이 시험 전체 오답노트</b><span className="muted">전체를 보고 느낀 점을 적어 (형광펜도 돼)</span></div>
-            <div className="rd-notes-row">
-              {[0, 1, 2, 3, 4].map(i => (
-                <div key={i} className="note-box rd-note">
-                  <NoteEditor value={a.reviewNotes?.[i] ?? ''} html placeholder={`메모 ${i + 1}`} onChange={h => saveRecNote(i, h)} />
-                </div>
-              ))}
-            </div>
+          <div className="rd-memo note-box">
+            <span className="note-label">이 시험 오답노트</span>
+            <NoteEditor value={a.reviewNotes?.[0] ?? ''} html placeholder="전체를 보고 느낀 점 (형광펜도 돼)" onChange={h => saveRecNote(0, h)} />
           </div>
-        )}
+        </div>}
       </div>
     </div>
   )
