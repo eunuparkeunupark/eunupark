@@ -37,9 +37,9 @@ img { display: block; max-width: 100%; }
 .bell svg { width: 26px; height: 26px; fill: currentColor; }
 .bell:hover { color: #6f6f6f; }
 .bell.unread::after { content: ''; position: absolute; top: 0; right: 1px; width: 9px; height: 9px; border-radius: 50%; background: #e5292f; box-shadow: 0 0 0 2px var(--bg); }
-.logo { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 34px; letter-spacing: -.6px; line-height: 1; text-shadow: 0 2px 4px rgba(0,0,0,.22); }
-.logo .why { color: var(--teal); }
-.logo .daily { color: #111; }
+.logo { font-family: 'Outfit', 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 34px; letter-spacing: -.02em; line-height: 1; }
+.logo .why { color: #000; }
+.logo .daily { color: var(--teal); }
 .account { position: absolute; right: 18px; top: 14px; }
 .avatar-btn { border: 0; padding: 0; background: none; border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.3); display: block; }
 .login-btn { border: 0; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; padding: 10px 18px; border-radius: 999px; margin-top: 12px; }
