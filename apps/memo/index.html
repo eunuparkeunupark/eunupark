@@ -7,11 +7,14 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;700&family=Nanum+Pen+Script&family=Do+Hyeon&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;700&family=Nanum+Pen+Script&family=Do+Hyeon&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
 <style>
-/* WhyStudy 디자인 시스템 적용. 중립색+포인트(노랑), 글자 5단계, 둥글기 4종, 간격 4의 배수, 단일 라이트 테마. */
+/* 공통 디자인 규격(wae/wae.css) 위에 메모 전용 값. */
 :root{
-  --bg:#f6f6f3; --surface:#fff; --surface-2:#f2f2ef; --surface-3:#e9e9e5;
+  --w-app:#679acc;
+  --bg:#fafafa; --surface:#fff; --surface-2:#f2f2ef; --surface-3:#e9e9e5;
   --border:#e4e4df; --border-strong:#c8c8c2;
   --text:#16181d; --text-2:#50545c; --text-3:#8a8e96;
   --primary:#16181d; --primary-hover:#2c2f37; --on-primary:#fff;
@@ -22,33 +25,29 @@
   --info:#3049c8; --info-soft:#eaeefc;
   --fs-xs:12px; --fs-sm:14px; --fs-md:16px; --fs-lg:20px; --fs-xl:28px;
   --r-sm:8px; --r-md:12px; --r-lg:16px; --r-pill:999px;
-  --sh-1:0 1px 2px rgba(16,18,24,.05),0 1px 3px rgba(16,18,24,.06);
-  --sh-2:0 4px 12px rgba(16,18,24,.08),0 1px 3px rgba(16,18,24,.06);
-  --sh-pop:0 12px 40px rgba(16,18,24,.22);
+  --sh-1:var(--w-sh-1);
+  --sh-2:var(--w-sh-2);
+  --sh-pop:var(--w-sh-pop);
   --serif:'Noto Serif',Georgia,serif;
-  --f-ui:Inter,system-ui,-apple-system,'Segoe UI','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  --f-ui:var(--w-font);
   color-scheme:light;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-ui);font-size:var(--fs-sm);line-height:1.45;padding-block:8px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-ui);font-size:var(--fs-sm);line-height:1.45;padding:0 0 32px}
 img{max-width:100%}
 [hidden]{display:none!important}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.logo{display:flex;align-items:center;justify-content:center;padding:12px 0 24px;position:relative}
-.logo-img{height:56px;width:auto;display:block}
-.acct,.saved{font-family:var(--f-ui);font-weight:400;font-size:var(--fs-xs);color:var(--text-3);letter-spacing:0;position:absolute;top:50%;transform:translateY(-50%)}
-.acct{left:0;display:flex;gap:8px;align-items:center}
-.saved{right:0}
+.w-header{margin-bottom:8px}
+.saved{font-size:var(--fs-xs);color:var(--text-3)}
 .saved.err{color:var(--bad-ink)}
-.btn,.acct button{height:32px;padding:0 12px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--r-pill);box-shadow:var(--sh-1);font-size:var(--fs-xs);font-weight:600;color:var(--text)}
-.acct button:hover{background:var(--surface-2)}
-@media(max-width:760px){.acct span{display:none}.logo-img{height:44px}}
+.btn{height:32px;padding:0 12px;border:1px solid var(--border-strong);background:var(--surface);border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:600;color:var(--text)}
+#home,#edit{padding:0 max(var(--w-gutter),env(safe-area-inset-right,0px)) 0 max(var(--w-gutter),env(safe-area-inset-left,0px))}
 
 /* home */
 .grid{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px}
-.card{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:1px solid var(--border);overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;min-width:0;transition:box-shadow .15s}
+.card{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:0;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;min-width:0;transition:box-shadow .15s}
 .card:hover{box-shadow:var(--sh-2)}
 .card h3{margin:0;padding:16px 16px 0;font-size:var(--fs-lg);font-weight:700;letter-spacing:-.02em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .card .pv{position:absolute;left:16px;right:16px;top:56px;bottom:16px;overflow:hidden;pointer-events:none;display:flex;flex-direction:column;gap:12px;font-size:var(--fs-md)}
@@ -61,21 +60,18 @@ button{cursor:pointer}
 .card .x{position:absolute;right:12px;top:12px;height:28px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:var(--r-pill);padding:0 12px;font-size:var(--fs-xs);font-weight:600;opacity:0;transition:opacity .15s}
 .card:hover .x,.card .x:focus-visible,.card .x.ask{opacity:1}
 .card .x.ask{background:var(--bad-soft);border-color:var(--bad);color:var(--bad-ink)}
-.fab{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:56px;height:56px;border-radius:50%;border:0;background:var(--primary);color:var(--on-primary);box-shadow:var(--sh-2);display:grid;place-items:center;z-index:20}
-.fab:hover{background:var(--primary-hover)}
-.fab svg{width:28px;height:28px}
 .empty{grid-column:1/-1;text-align:center;color:var(--text-3);padding:80px 0}
 
 /* editor */
-.editor{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:84px minmax(0,900px);justify-content:center;gap:12px;align-items:start}
+.editor{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:64px minmax(0,900px);justify-content:center;gap:12px;align-items:start}
 .menuwrap{position:sticky;top:8px;z-index:30}
-.menu{align-items:center;width:max-content;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:8px;display:flex;flex-direction:column;gap:4px}
-.menu button{width:68px;height:56px;padding:0;border:0;background:transparent;border-radius:var(--r-md);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text)}
-.menu button span{font-size:var(--fs-xs);line-height:1;width:100%;text-align:center;color:var(--text-2);white-space:nowrap}
+.menu{align-items:center;width:max-content;background:var(--surface);border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:4px;display:flex;flex-direction:column;gap:2px}
+.menu button{width:56px;height:48px;padding:0;border:0;background:transparent;border-radius:var(--r-sm);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text)}
+.menu button span{font-size:11px;line-height:1;width:100%;text-align:center;color:var(--text-2);white-space:nowrap}
 .menu button:hover{background:var(--surface-2)}
 .menu button.on{background:var(--primary);color:var(--on-primary)}
 .menu button.on span{color:var(--on-primary)}
-.menu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.menu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .pop{position:absolute;left:calc(100% + 8px);top:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-pop);width:304px;max-width:calc(100vw - 100px);z-index:40;padding:8px}
 .pop .tabs{display:flex;gap:2px;background:var(--surface-3);border-radius:var(--r-pill);padding:2px;margin-bottom:8px}
 .pop .tabs button{flex:1;border:0;background:transparent;border-radius:var(--r-pill);padding:4px 0;height:28px;font-size:var(--fs-xs);font-weight:600;color:var(--text-2)}
@@ -95,7 +91,7 @@ button{cursor:pointer}
   .menu button{flex:0 0 auto}
   .pop{left:0;top:calc(100% + 4px)}
 }
-.paper{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-1);overflow:hidden;position:relative;min-width:0;padding:0 16px 16px}
+.paper{background:var(--surface);color:var(--text);border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);overflow:hidden;position:relative;min-width:0;padding:0 16px 16px}
 .titlebar{display:flex;align-items:center;gap:8px;padding:16px 0 8px 8px}
 .titlebar input{flex:1;min-width:0;border:0;background:transparent;font-size:var(--fs-xl);font-weight:700;letter-spacing:-.02em;color:var(--text);outline:none;padding:0}
 .titlebar input::placeholder{color:var(--text-3)}
@@ -142,7 +138,7 @@ button{cursor:pointer}
 
 /* format bar */
 .barwrap{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:30;margin-top:16px;display:flex;justify-content:center;grid-column:1/-1}
-.bar{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-pop);padding:4px 8px;max-width:100%}
+.bar{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;background:var(--surface);border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:4px 8px;max-width:100%}
 .bar.off .grp{opacity:.45;pointer-events:none}
 .bar .sep{width:1px;height:24px;background:var(--border);margin:0 4px}
 .bar button,.bar .cbtn{min-width:44px;height:48px;border:0;background:transparent;border-radius:var(--r-sm);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative;padding:0 4px;color:var(--text)}
@@ -164,20 +160,23 @@ button{cursor:pointer}
 .bpop .go{align-self:flex-end;height:32px;background:var(--primary);color:var(--on-primary);border:0;border-radius:var(--r-pill);padding:0 16px;width:auto;font-size:var(--fs-xs);font-weight:600}
 .bpop .go:hover{background:var(--primary-hover)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);background:var(--primary);color:var(--on-primary);padding:8px 16px;border-radius:var(--r-pill);font-size:var(--fs-sm);z-index:60}
-.hint{max-width:900px;margin:8px auto 0;color:var(--text-3);font-size:var(--fs-xs);text-align:center;grid-column:1/-1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
+<header class="w-header">
+  <div class="w-header-left"><a class="w-logo" id="logoHome" href="./" aria-label="WhyMemo"><span class="w-logo-why">Why</span><span class="w-logo-name">Memo</span></a></div>
+  <div class="w-header-center"></div>
+  <div class="w-header-right"><span class="saved" id="saved"></span><div id="account"></div></div>
+</header>
+
 <div id="home">
-  <div class="logo"><div class="acct"><span id="acctName">게스트 · 이 브라우저에 저장</span><button type="button" id="acctBtn">Google 로그인</button></div><img class="logo-img" src="logo.png" alt="WhyMemo"><span class="saved" id="savedH"></span></div>
   <div class="grid" id="grid"></div>
-  <button class="fab" id="fab" type="button" aria-label="새 메모"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></button>
+  <button class="w-fab" id="fab" type="button" aria-label="새 메모"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
 </div>
 
 <div id="edit" hidden>
-  <div class="logo"><img class="logo-img" src="logo.png" alt="WhyMemo"><span class="saved" id="savedE"></span></div>
   <div class="editor">
     <div class="menuwrap" id="menuwrap">
       <div class="menu" id="menu"></div>
@@ -222,7 +221,6 @@ button{cursor:pointer}
         <div class="bpop" id="bpop" hidden></div>
       </div>
     </div>
-    <div class="hint">빈 곳을 더블클릭하면 글상자 추가 · 오브젝트를 클릭해 선택, 한 번 더 클릭하면 글 편집 · Delete로 삭제 · 선 도구는 오브젝트 두 개를 차례로 클릭</div>
   </div>
 </div>
 <input type="file" id="fileImg" accept="image/*" hidden>
@@ -285,7 +283,7 @@ const pend=new Set();
 function load(){try{const j=localStorage.getItem(KEY);if(j){const a=JSON.parse(j);if(Array.isArray(a)){a.forEach(normMemo);S.memos=a;return}}}catch(e){}S.memos=seed()}
 let saveT;
 function save(mm){const m=mm||cur();if(m){m.updated=Date.now();delete m.seed;pend.add(m.id)}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S.memos));flash('저장됨')}catch(e){flash('저장 공간 부족 · 큰 이미지/영상을 줄이세요',true)}pend.forEach(id=>{const x=S.memos.find(k=>k.id===id);if(x&&window.__wm.onSave)window.__wm.onSave(x)});pend.clear()},250)}
-function flash(t,err){['savedH','savedE'].forEach(id=>{const el=$(id);el.textContent=t;el.className='saved'+(err?' err':'')});clearTimeout(flash.t);flash.t=setTimeout(()=>{$('savedH').textContent='';$('savedE').textContent=''},err?5000:1500)}
+function flash(t,err){const el=$('saved');el.textContent=t;el.className='saved'+(err?' err':'');clearTimeout(flash.t);flash.t=setTimeout(()=>{el.textContent=''},err?5000:1500)}
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2400)}
 const cur=()=>S.memos.find(m=>m.id===S.cur);
 const getObj=id=>{const m=cur();return m&&m.objs.find(o=>o.id===id)};
@@ -389,7 +387,7 @@ function fit(){
 function show(v){$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
 function renderHome(){
  S.cur=null;S.sel=null;show('home');const g=$('grid');g.innerHTML='';
- if(!S.memos.length){g.appendChild(div('empty','메모가 없습니다. 오른쪽 아래 ＋ 버튼으로 첫 메모를 만드세요.'))}
+ if(!S.memos.length){g.appendChild(div('empty','메모가 없습니다'))}
  S.memos.forEach(m=>{
   const c=document.createElement('div');c.className='card';c.tabIndex=0;c.setAttribute('role','button');c.style.background=m.bg;c.setAttribute('aria-label',m.title+' 열기');
   const h=document.createElement('h3');h.textContent=m.title||'제목 없음';c.appendChild(h);
@@ -649,6 +647,7 @@ on('dDel','click',()=>diagOp(o=>{if(o.nodes.length>2)o.nodes.pop()}));
 
 /* ---------- misc ---------- */
 on('back','click',closeMemo);
+on('logoHome','click',e=>{e.preventDefault();if(!$('edit').hidden)closeMemo()});
 on('titleIn','input',e=>{cur().title=e.target.value;save()});
 on('fab','click',()=>{const m={id:uid(),title:'',bg:'#ffffff',objs:[],updated:Date.now(),created:Date.now()};S.memos.unshift(m);save(m);openMemo(m.id);$('titleIn').focus()});
 window.addEventListener('resize',()=>{if(!$('edit').hidden)fit();else renderHome()});
@@ -658,7 +657,6 @@ function refreshView(){
 }
 Object.assign(window.__wm,{
  toast,flash,
- setUser(u){$('acctName').textContent=u?(u.name+' · 동기화 중'):'게스트 · 이 브라우저에 저장';$('acctBtn').textContent=u?'로그아웃':'Google 로그인'},
  mergeInitial(remote){
   const rm=new Map(remote.map(x=>[x.id,x])),up=[];
   S.memos.forEach(m=>{if(m.seed)return;const x=rm.get(m.id);if(!x||m.updated>x.updated)up.push(m)});
@@ -682,19 +680,26 @@ load();renderHome();
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,signInWithCustomToken,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {createGate,mountProfile} from './wae/wae-shell.js';
 const wm=window.__wm;
 // SSO: 로그인 UI·세션은 auth.eunupark.com 이 담당. Firebase 설정도 거기서 받아 쓴다.
 const AUTH='https://auth.eunupark.com';
-function $btn(){return document.getElementById('acctBtn')}
-let sso=null,cfg=null;
+let sso=null,cfg=null,prof=null,signOutAll=null,sessionChecked=false;
+// 로그인 전에는 쓸 수 없다. 확인하는 동안은 로고만 보인다.
+const gate=createGate({name:'Memo',onLogin:()=>{if(sso)sso.goLogin(location.href,AUTH);else wm.toast('로그인 서버에 연결할 수 없어요')}});
+gate.loading();
+function paintAccount(u){
+  if(prof){prof.destroy();prof=null}
+  if(u)prof=mountProfile(document.getElementById('account'),{user:u,onSignOut:()=>signOutAll&&signOutAll()});
+}
 try{
   sso=await import(AUTH+'/client.js');
   const r=await fetch(AUTH+'/api/config');
   if(r.ok)cfg=await r.json();
 }catch(e){}
 if(!cfg){
-  // 로그인 서버에 닿지 않으면 게스트(localStorage)로 계속 동작
-  $btn().addEventListener('click',()=>wm.toast('로그인 서버에 연결할 수 없어요'));
+  // 로그인 서버 장애는 로그아웃이 아니다: 이 기기에 저장된 메모로 계속 쓸 수 있게 둔다.
+  gate.hide();
 }else await boot(cfg);
 async function boot(firebaseConfig){
 const app=initializeApp(firebaseConfig);
@@ -710,26 +715,25 @@ let sess=null;
 async function syncSession(){
   if(auth.authStateReady)await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 비교
   const s=await sso.fetchSession(AUTH);
-  if(s.error)return;
+  if(s.error){if(auth.currentUser)gate.hide();else gate.login();return}
   sess=s.user?s:null;
   if(s.user){
     if(!auth.currentUser||auth.currentUser.uid!==s.user.uid){
       try{await signInWithCustomToken(auth,s.customToken)}catch(e){wm.toast('로그인 실패: '+(e.code||e.message))}
     }
   }else if(auth.currentUser){try{await signOut(auth)}catch(e){}}
+  if(auth.currentUser)gate.hide();else gate.login();
 }
-$btn().addEventListener('click',async()=>{
-  if(auth.currentUser){try{await sso.logout({authOrigin:AUTH});await signOut(auth)}catch(e){wm.toast('로그아웃 실패')}return}
-  sso.goLogin(location.href,AUTH);
-});
 onAuthStateChanged(auth,user=>{
   if(unsub){unsub();unsub=null}
   if(!user){
-    wm.setUser(null);wm.onSave=null;wm.onDelete=null;
+    paintAccount(null);wm.onSave=null;wm.onDelete=null;
+    if(sessionChecked)gate.login();
     if(uid){uid=null;wm.clearLocal()}
     return;
   }
-  uid=user.uid;wm.setUser({name:(sess&&(sess.user.name||sess.user.email))||user.displayName||user.email||'로그인됨'});
+  uid=user.uid;gate.hide();
+  paintAccount({name:(sess&&(sess.user.name||sess.user.email))||user.displayName||user.email||'',picture:(sess&&sess.user.picture)||user.photoURL||''});
   const col=collection(db,'users',uid,'memos');
   wm.onSave=m=>{
     const d=toDoc(m);
@@ -753,7 +757,8 @@ onAuthStateChanged(auth,user=>{
     });
   },err=>wm.toast('동기화 오류: '+err.code));
 });
-syncSession();
+signOutAll=async()=>{try{await sso.logout({authOrigin:AUTH})}catch(e){}try{await signOut(auth)}catch(e){wm.toast('로그아웃 실패')}};
+syncSession().finally(()=>{sessionChecked=true});
 // 다른 탭/서비스에서 로그인·로그아웃한 경우 돌아왔을 때 반영
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSession()});
 }

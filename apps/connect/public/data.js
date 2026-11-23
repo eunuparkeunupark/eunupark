@@ -90,7 +90,7 @@ const uploadsOff = () => Object.assign(new Error('Photo and video uploads are no
 
 /* ---------- users ---------- */
 const userCache = new Map();
-const toUser = (id, d) => ({ id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null });
+const toUser = (id, d) => ({ id, username: d.username || id, name: d.name || d.username || 'User', bio: d.bio || '', avatar: d.avatar || null });
 
 export async function getUserById(uid) {
   if (!userCache.has(uid)) {

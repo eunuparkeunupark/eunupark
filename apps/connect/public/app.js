@@ -3,6 +3,7 @@ import * as data from './data.js';
 import { storageEnabled } from './firebase-config.js';
 import { renderComposer } from './composer.js';
 import { sanitizeToFragment } from './richtext.js';
+import { createGate, mountProfile } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -65,39 +66,43 @@ function avatarEl(user, size) {
 let me = null;
 let cleanup = () => {};
 
-/* ---------- account area ---------- */
+/* ---------- account area (공통 프로필: 오른쪽 위 아바타 → 메뉴) ---------- */
+let profileUi = null;
 function renderAccount() {
+  profileUi?.destroy(); profileUi = null;
   const box = $('#account');
   box.replaceChildren();
-  if (!me) {
-    box.append(h('button', { class: 'login-btn', onClick: () => openAuthModal('login') }, 'Log in'));
-    return;
-  }
-  const menu = h('div', { class: 'menu', hidden: true },
-    h('div', { class: 'who' }, `Signed in as @${me.username}`),
-    h('a', { href: `#/u/${me.username}` }, 'My page'),
-    h('button', { onClick: () => { menu.hidden = true; openEditProfile(); } }, 'Edit profile'),
-    h('button', { onClick: logout }, 'Log out'));
-  const btn = h('button', {
-    class: 'avatar-btn', 'aria-label': 'Account menu', 'aria-haspopup': 'menu',
-    onClick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; },
-  }, avatarEl(me, 64));
-  box.append(btn, menu);
+  if (!me) return;
+  profileUi = mountProfile(box, {
+    user: { name: me.name, picture: me.avatar },
+    items: [
+      { label: 'My page', onClick: () => { location.hash = `#/u/${me.username}`; } },
+      { label: 'Edit profile', onClick: openEditProfile },
+    ],
+    onSignOut: logout,
+  });
 }
-document.addEventListener('click', (e) => {
-  const menu = $('#account .menu');
-  if (menu && !menu.contains(e.target)) menu.hidden = true;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+/* ---------- login gate: 로그인 전에는 서비스를 쓸 수 없다 ---------- */
+const gate = createGate({
+  name: 'Connect',
+  onLogin: async () => {
+    try {
+      me = await data.loginWithGoogle();
+      gate.hide(); renderAccount(); route();
+    } catch (ex) {
+      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(AUTH_ERRORS[ex.code] || ex.message);
+    }
+  },
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeModal(); const m = $('#account .menu'); if (m) m.hidden = true; }
-});
+gate.loading();
 
 async function logout() {
   await data.logout();
   me = null;
   renderAccount();
-  toast('Logged out');
-  route();
+  gate.login();
 }
 
 /* ---------- modals ---------- */
@@ -120,8 +125,6 @@ function closeModal() {
   lastFocus?.focus?.();
 }
 
-const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.500 42.600 14.600 48 24 48z"/></svg>';
-
 const AUTH_ERRORS = {
   'auth/popup-blocked': 'Please allow pop-ups for this site and try again.',
   'auth/unauthorized-domain': 'This domain is not authorized in Firebase yet (Authentication → Settings → Authorized domains).',
@@ -130,32 +133,9 @@ const AUTH_ERRORS = {
   'permission-denied': 'Firestore rules rejected this request. Make sure the security rules are published.',
 };
 
-function openAuthModal(mode, then) {
-  const err = h('p', { class: 'form-error' });
-  const btn = h('button', { type: 'button', class: 'google-btn' }, h('span', { html: GOOGLE_G, style: { display: 'contents' } }), 'Continue with Google');
-  btn.addEventListener('click', async () => {
-    err.textContent = ''; btn.disabled = true;
-    try {
-      me = await data.loginWithGoogle();
-      closeModal(); renderAccount(); toast(`Welcome, ${me.name}!`);
-      route(); then?.();
-    } catch (ex) {
-      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) {
-        err.textContent = AUTH_ERRORS[ex.code] || `${ex.message}${ex.code ? ` (${ex.code})` : ''}`;
-      }
-    } finally { btn.disabled = false; }
-  });
-  openModal(h('div', {},
-    h('h2', {}, 'Join WhyConnect'),
-    h('p', { class: 'hint', style: { margin: '0 0 16px', textAlign: 'left' } }, 'Log in to post, like and comment.'),
-    h('div', { class: 'google-slot' }, btn),
-    err,
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'))));
-}
-
-function requireLogin(then) {
+function requireLogin() {
   if (me) return true;
-  openAuthModal('login', then);
+  gate.login();
   return false;
 }
 
@@ -265,7 +245,7 @@ async function viewFeed({ username, home } = {}) {
     if (!posts.length) {
       m = null;
       return gridBox.replaceChildren(h('div', { class: 'empty' },
-        home || me?.username === username ? 'Nothing here yet — hit the + button to post.' : 'No posts yet.'));
+        'No posts yet'));
     }
     m = masonry(posts);
     gridBox.replaceChildren(m.grid);
@@ -332,7 +312,7 @@ async function viewPost(id) {
   function paintComments() {
     list.replaceChildren();
     const tops = comments.filter((c) => !c.parentId);
-    if (!tops.length) list.append(h('p', { class: 'no-comments' }, 'No comments yet. Say something!'));
+    if (!tops.length) list.append(h('p', { class: 'no-comments' }, 'No comments yet'));
     for (const t of tops) {
       list.append(commentEl(t, false));
       comments.filter((c) => c.parentId === t.id).forEach((r) => list.append(commentEl(r, true)));
@@ -379,7 +359,7 @@ async function viewPost(id) {
       },
     }, 'Delete'));
   const authorEl = h('a', { class: 'author', href: `#/u/${post.author.username}` }, avatarEl(post.author, 44), post.author.name);
-  const back = () => h('a', { class: 'back', href: `#/u/${post.author.username}` }, icon('back'), `Go back to ${post.author.name}'s page`);
+  const back = () => h('a', { class: 'back', href: `#/u/${post.author.username}` }, icon('back'), 'Back');
 
   if (post.type === 'post') {
     app.replaceChildren(h('div', { class: 'post-wrap wide' },
@@ -422,8 +402,9 @@ async function route() {
   document.title = 'WhyConnect';
   const [, kind, arg] = location.hash.match(/^#\/(u|p)\/([^/?#]+)/) || [];
   window.scrollTo(0, 0);
+  $('#new-post').hidden = location.hash === '#/new';
   if (location.hash === '#/new') {
-    if (!me) { location.hash = '#/'; openAuthModal('login', () => { location.hash = '#/new'; }); return; }
+    if (!me) { location.hash = '#/'; gate.login(); return; }
     cleanup = renderComposer({ app, me, h, avatarEl, toast, data, go: (hash) => { location.hash = hash; } });
     return;
   }
@@ -436,7 +417,7 @@ async function route() {
 
 window.addEventListener('hashchange', route);
 $('#new-post').addEventListener('click', () => {
-  if (requireLogin(() => { location.hash = '#/new'; })) location.hash = '#/new';
+  if (requireLogin()) location.hash = '#/new';
 });
 
 (async () => {
@@ -449,5 +430,7 @@ $('#new-post').addEventListener('click', () => {
       : `Signed in, but your profile could not be loaded${code ? ` (${code})` : ''}. Please reload.`);
   }
   renderAccount();
+  if (!me) { gate.login(); return; }
+  gate.hide();
   route();
 })();

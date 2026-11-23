@@ -118,7 +118,7 @@ export function renderComposer({ app, me, h, avatarEl, toast, data, go }) {
     const del = h('button', { type: 'button', class: 'row-btn del', 'aria-label': 'Remove this row', title: 'Remove row',
       onClick: () => removeRow(row) }, '✕');
     row.el = h('div', { class: 'row-edit' }, h('div', { class: 'media-col' }, box, h('div', { class: 'row-ctl' }, swap, del), input), row.editor);
-    if (!storageEnabled) { box.style.display = 'none'; swap.style.display = 'none'; }
+    if (!storageEnabled) { box.style.display = 'none'; swap.style.display = 'none'; row.el.classList.add('no-media'); }
     const sync = () => {
       row.el.classList.toggle('right', row.side === 'right');
       swap.textContent = row.side === 'left' ? '→' : '←';
@@ -197,7 +197,7 @@ export function renderComposer({ app, me, h, avatarEl, toast, data, go }) {
   }
 
   app.replaceChildren(h('div', { class: 'post-wrap' },
-    h('a', { class: 'back', href: `#/u/${me.username}` }, h('span', { html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>', style: { display: 'contents' } }), 'Cancel and go back'),
+    h('a', { class: 'back', href: `#/u/${me.username}` }, h('span', { html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>', style: { display: 'contents' } }), 'Cancel'),
     h('article', { class: 'post-card composer' },
       h('div', { class: 'composer-head' }, h('div', { class: 'author' }, avatarEl(me, 44), me.name), switcher),
       body)));

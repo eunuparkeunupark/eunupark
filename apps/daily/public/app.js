@@ -3,6 +3,7 @@ import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
 import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, dayLabel, dayShort, fmtDate, localDate } from './ui.js';
+import { createGate, mountProfile } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -13,27 +14,38 @@ const app = $('#app');
 const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
 const pageOf = (user) => (me?.id === user.id ? 'your page' : `${user.name}'s page`);
 
-/* ---------- account area + notifications ---------- */
+/* ---------- account area (공통 프로필) + notifications ---------- */
+let profileUi = null;
 function renderAccount() {
+  profileUi?.destroy(); profileUi = null;
   const box = $('#account');
   box.replaceChildren();
   $('#bell').hidden = !me;
-  if (!me) {
-    box.append(h('button', { class: 'btn sm', onClick: () => openAuthModal() }, 'Log in'));
-    return;
-  }
-  const menu = h('div', { class: 'menu', hidden: true },
-    h('div', { class: 'who' }, `Signed in as @${me.username}`),
-    h('a', { href: `#/u/${me.username}`, onClick: () => { menu.hidden = true; } }, 'My page'),
-    h('button', { onClick: () => { menu.hidden = true; openSettings(); } }, 'Settings'),
-    h('button', { onClick: logout }, 'Log out'));
-  const btn = h('button', {
-    class: 'avatar-btn', 'aria-label': 'Account menu', 'aria-haspopup': 'menu',
-    onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; },
-  }, avatarEl(me, 36));
-  box.append(btn, menu);
+  if (!me) return;
+  profileUi = mountProfile(box, {
+    user: { name: me.name, picture: me.avatar },
+    items: [
+      { label: 'My page', onClick: () => { location.hash = `#/u/${me.username}`; } },
+      { label: 'Settings', onClick: openSettings },
+    ],
+    onSignOut: logout,
+  });
   refreshBell();
 }
+
+/* ---------- login gate: 로그인 전에는 서비스를 쓸 수 없다 ---------- */
+const gate = createGate({
+  name: 'Daily',
+  onLogin: async () => {
+    try {
+      me = await data.loginWithGoogle();
+      gate.hide(); renderAccount(); route();
+    } catch (ex) {
+      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(errText(ex));
+    }
+  },
+});
+gate.loading();
 
 function closePanels(except) {
   document.querySelectorAll('.menu, .notif-panel').forEach((m) => { if (m !== except) m.hidden = true; });
@@ -80,8 +92,7 @@ async function logout() {
   await data.logout();
   me = null;
   renderAccount();
-  toast('Logged out');
-  route();
+  gate.login();
 }
 
 /* ---------- modals ---------- */
@@ -102,8 +113,6 @@ function closeModal() {
   lastFocus?.focus?.();
 }
 
-const GOOGLE_G = '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
-
 const ERRORS = {
   'auth/popup-blocked': 'Please allow pop-ups for this site and try again.',
   'auth/unauthorized-domain': 'This domain is not authorized in Firebase yet (Authentication → Settings → Authorized domains).',
@@ -112,30 +121,9 @@ const ERRORS = {
 };
 const errText = (ex) => ERRORS[ex.code] || ex.message;
 
-function openAuthModal(then) {
-  const err = h('p', { class: 'form-error' });
-  const btn = h('button', { type: 'button', class: 'google-btn' }, h('span', { html: GOOGLE_G, style: { display: 'contents' } }), 'Continue with Google');
-  btn.addEventListener('click', async () => {
-    err.textContent = ''; btn.disabled = true;
-    try {
-      me = await data.loginWithGoogle();
-      closeModal(); renderAccount(); toast(`Welcome, ${me.name}!`);
-      route(); then?.();
-    } catch (ex) {
-      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) err.textContent = errText(ex);
-    } finally { btn.disabled = false; }
-  });
-  openModal(h('div', {},
-    h('h2', {}, 'Join WhyDaily'),
-    h('p', { class: 'hint' }, 'Log in to write your diary, follow friends and comment.'),
-    h('div', { class: 'google-slot' }, btn),
-    err,
-    h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'))));
-}
-
-function requireLogin(then) {
+function requireLogin() {
   if (me) return true;
-  openAuthModal(then);
+  gate.login();
   return false;
 }
 
@@ -191,7 +179,6 @@ function openSettings() {
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
   h('h3', {}, 'Account Type'),
   account.el,
-  h('p', { class: 'set-hint' }, 'Who can read your diary. Friends = people who follow you and you follow back.'),
   h('h3', {}, 'Comment'),
   comment.el,
   err,
@@ -359,9 +346,9 @@ async function viewHome() {
   try { res = await data.listHome(); } catch (e) { return status('error-box', errText(e)); }
   const { kind, entries } = res;
   app.replaceChildren(h('div', { class: 'feed' },
-    kind === 'discover' && h('div', { class: 'feed-label' }, me ? 'Discover — follow people to see their diaries here' : 'Discover'),
+    kind === 'discover' && h('div', { class: 'feed-label' }, 'Discover'),
     entries.length ? entries.map((e) => entryCard(e))
-      : h('div', { class: 'empty' }, me ? 'No diaries yet — hit the + button to write your first one.' : 'No diaries yet.')));
+      : h('div', { class: 'empty' }, 'No diaries yet')));
 }
 
 /* ---------- profile (PDF p.2, p.3) ---------- */
@@ -433,9 +420,9 @@ async function viewProfile(username) {
   }, label));
   function paintBody() {
     if (!entries.length) {
-      let msg = rel.self ? 'No diaries yet — hit the + button to write Day 1.' : 'No diaries yet.';
+      let msg = 'No diaries yet';
       if (!rel.self && profile.accountType === 'only') msg = 'This diary is private.';
-      if (!rel.self && profile.accountType === 'friends' && !rel.friends) msg = 'Only friends can read this diary. Follow each other to become friends.';
+      if (!rel.self && profile.accountType === 'friends' && !rel.friends) msg = 'Friends only';
       return body.replaceChildren(h('div', { class: 'empty' }, msg));
     }
     body.replaceChildren(tab === 'calendar' ? calendar(entries) : h('div', { class: 'tiles' }, entries.map(gridCard)));
@@ -508,8 +495,9 @@ async function route() {
   const hash = location.hash;
   const go = (to) => { location.hash = to; };
   const compose = hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash);
+  $('#new-post').hidden = compose;
   if (compose) {
-    if (!me) { go('#/'); openAuthModal(() => go(hash)); return; }
+    if (!me) { go('#/'); gate.login(); return; }
     me = await data.refreshMe();
     let entry = null;
     const editId = hash.match(/^#\/e\/([^/]+)\/edit$/)?.[1];
@@ -532,9 +520,8 @@ async function route() {
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
 $('#new-post').addEventListener('click', () => {
-  if (requireLogin(() => { location.hash = '#/new'; })) location.hash = '#/new';
+  if (requireLogin()) location.hash = '#/new';
 });
-$('#new-post').innerHTML = ICONS.plus;
 const topbar = $('.topbar');
 const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 4);
 window.addEventListener('scroll', onScroll, { passive: true });
@@ -549,5 +536,7 @@ onScroll();
       : `Signed in, but your profile could not be loaded${code ? ` (${code})` : ''}. Please reload.`);
   }
   renderAccount();
+  if (!me) { gate.login(); return; }
+  gate.hide();
   route();
 })();

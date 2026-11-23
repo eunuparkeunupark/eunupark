@@ -1,7 +1,8 @@
 /* WhyDaily — one design system: tokens first, components use only tokens. */
 :root {
   /* color */
-  --bg: #f6f6f4;
+  --w-app: #3f7f95;
+  --bg: #fafafa;
   --card: #fff;
   --surface: #f1f1ef;        /* inputs, secondary buttons, empty slots */
   --surface-2: #e7e7e4;      /* hover of surface */
@@ -15,15 +16,15 @@
   --heart: #e5383b;
 
   /* type */
-  --font: 'Inter', 'Noto Sans KR', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: var(--w-font);
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 22px; --fs-2xl: 28px;
 
   /* space · radius · elevation */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --r-card: 24px; --r-media: 14px; --r-sm: 10px; --r-pill: 999px;
-  --shadow-sm: 0 1px 2px rgba(17, 17, 17, .08);
-  --shadow-md: 0 1px 2px rgba(17, 17, 17, .04), 0 6px 20px rgba(17, 17, 17, .06);
-  --shadow-lg: 0 12px 40px rgba(17, 17, 17, .16);
+  --shadow-sm: var(--w-sh-1);
+  --shadow-md: var(--w-sh-1);
+  --shadow-lg: var(--w-sh-pop);
   --ring: 0 0 0 3px rgba(63, 127, 149, .28);
 
   --header-h: 72px;
@@ -79,24 +80,12 @@ img { display: block; max-width: 100%; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-checked="true"], .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 
-/* ---------- top bar ---------- */
-.topbar {
-  position: sticky; top: 0; z-index: 40; height: var(--header-h); padding: 0 20px;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-  background: rgba(246, 246, 244, .86); -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid transparent; transition: border-color .2s;
-}
+/* ---------- top bar (공통 헤더 wae.css .w-header) ---------- */
+.topbar { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s; }
 .topbar.scrolled { border-bottom-color: var(--line); }
-.top-left { position: relative; display: flex; align-items: center; gap: var(--s2); justify-self: start; }
-.logo { font-family: 'Outfit', 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 30px; letter-spacing: -.02em; line-height: 1; }
-.logo .why { color: #000; }
-.logo .daily { color: var(--teal); }
-.account { position: relative; justify-self: end; display: flex; align-items: center; }
-.avatar-btn { border: 0; padding: 2px; background: none; border-radius: 50%; display: block; }
-.avatar-btn:hover .avatar { filter: brightness(.95); }
-.bell { position: relative; }
-.bell svg { width: 22px; height: 22px; fill: currentColor; }
-.bell.unread::after { content: ''; position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--heart); box-shadow: 0 0 0 2px var(--bg); }
+.account { position: relative; display: flex; align-items: center; }
+.bell-wrap { position: relative; display: flex; }
+.bell.unread::after { content: ''; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--heart); box-shadow: 0 0 0 2px #fff; }
 
 /* popovers: account menu, entry menu, notifications */
 .menu, .notif-panel { position: absolute; background: var(--card); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 6px; z-index: 50; border: 1px solid var(--line); }
@@ -105,7 +94,7 @@ img { display: block; max-width: 100%; }
 .menu a:hover, .menu button:hover { background: var(--surface); }
 .menu .danger { color: var(--danger); }
 .menu .who { padding: 8px 12px 10px; font-size: var(--fs-xs); color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.notif-panel { left: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; }
+.notif-panel { right: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; }
 .notif-title { font-weight: 700; font-size: var(--fs-md); padding: 8px 10px 8px; }
 .notif { display: flex; gap: var(--s3); align-items: center; padding: 8px 10px; border-radius: var(--r-sm); font-size: var(--fs-sm); line-height: 1.4; }
 .notif:hover { background: var(--surface); }
@@ -309,9 +298,6 @@ main { padding: var(--s4) var(--s4) 96px; }
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
   :root { --header-h: 60px; }
-  .topbar { padding: 0 12px; }
-  .top-left { gap: 2px; }
-  .logo { font-size: 24px; }
   main { padding: var(--s2) var(--s3) 80px; }
   .entry { padding: 40px var(--s4) var(--s3); border-radius: 20px; margin-top: 36px; }
   .composer, .cal { padding: var(--s4); border-radius: 20px; }
