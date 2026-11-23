@@ -24,7 +24,7 @@ export function applyEdits(items: WordItem[], deck: string, edits: WordEdits): W
     const e = edits[`${deck}-${x.n}`]
     if (!e) { out.push(x); continue }
     if (e.del) continue
-    out.push({ ...x, w: e.w ?? x.w, m: e.m ?? x.m })
+    out.push({ ...x, w: e.w ?? x.w, m: e.m ?? x.m, t: e.t ?? x.t })
   }
   return out
 }

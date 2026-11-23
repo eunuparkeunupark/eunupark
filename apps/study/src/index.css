@@ -1083,3 +1083,5 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .triage-list em { color: var(--text-3); font-style: normal; }
 .pause.triage .btn-row { display: flex; gap: 8px; justify-content: flex-end; }
 @media (max-width: 700px) { .triage-cols { grid-template-columns: 1fr; } }
+.triage-h { display: flex; justify-content: space-between; align-items: baseline; }
+.triage-counts { align-items: center; }

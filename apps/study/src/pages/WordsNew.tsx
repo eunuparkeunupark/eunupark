@@ -178,7 +178,7 @@ export default function WordsNew() {
             ))}
           </div>
           <button className="link reset-link" onClick={resetWords}>푼 단어 초기화 · {wst.size}개</button>
-          {aiAvailable && words.length > 0 && <button className="btn sm triage-btn" onClick={() => setTriage(true)}>AI 단어 정리 · 내 단어 {words.length}개</button>}
+          {aiAvailable && <button className="btn sm triage-btn" onClick={() => setTriage(true)}>AI 단어 정리 · 전체 단어</button>}
           {triage && <WordTriage onClose={() => setTriage(false)} />}
           {deck === 'rw' && (
             <div className="tier-btns">

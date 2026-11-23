@@ -94,7 +94,7 @@ export interface MyWord {
   at: number
 }
 /** Your changes to built-in word-list entries, keyed `${deck}-${n}`. */
-export interface WordEdit { w?: string; m?: string; del?: boolean }
+export interface WordEdit { w?: string; m?: string; del?: boolean; /** importance from AI 단어 정리 (1 상, 2 중, 3 하) */ t?: 1 | 2 | 3 }
 export type WordEdits = Record<string, WordEdit>
 export interface DrillSave { excluded: string[]; session: unknown | null }
 
