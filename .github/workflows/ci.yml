@@ -1,9 +1,11 @@
 # 모든 PR 과 main 푸시에서 전체 검사: 인증 서버 테스트, 정적 JS 문법, Firestore 규칙 테스트(에뮬레이터), React 앱 빌드.
 # 로컬에서는 같은 스크립트를 scripts/check.sh --full 로 돌린다.
 name: ci
+# 모든 브랜치 푸시에서 돈다: main 보호 규칙(Require status checks)이 '이미 검사를 통과한 커밋'만 main 에 받기 때문에,
+# 기능 브랜치를 먼저 푸시해 검사를 통과시킨 뒤 main 으로 fast-forward 한다.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 jobs:
   check:
