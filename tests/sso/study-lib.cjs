@@ -29,6 +29,7 @@ async function setup(ctx, { session, authDown }) {
       if (u.pathname.endsWith('accounts:lookup')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ users: [{ localId: 'u1', providerUserInfo: [], lastLoginAt: '1', createdAt: '1' }] }) });
       return r.fulfill({ status: 200, headers: h, body: '{}' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs, fb };

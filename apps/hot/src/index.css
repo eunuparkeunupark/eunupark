@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+:root {
+  --w-app: #d9523b; /* 공통 로고의 앱 색 */
+}
+
 @theme {
   --animate-fade-in: fade-in 0.4s ease-out;
   --font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;

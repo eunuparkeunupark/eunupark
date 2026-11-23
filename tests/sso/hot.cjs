@@ -35,39 +35,40 @@ async function setup(browser, { session, authDown }) {
       if (u.pathname.endsWith('accounts:lookup')) return r.fulfill({ status: 200, headers: cors, body: JSON.stringify({ users: [{ localId: 'u1', providerUserInfo: [], lastLoginAt: '1', createdAt: '1' }] }) });
       return r.fulfill({ status: 200, headers: cors, body: '{}' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort(); // 그 외 외부(폰트, 파이어스토어 등) 차단
   });
   return { page, errors, reqs, fb };
 }
 const text = p => p.evaluate(() => document.body.innerText);
+const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const named = p => avatarInitial(p).then(t => t === '박');
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyhot.eunupark.com 127.0.0.1, MAP whyhot.net 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
 
   { const { page, errors } = await setup(browser, { authDown: true });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
-    const t = await text(page);
-    rec('A 인증 서버 불가 → 앱 정상 로드, 비로그인 표시(로그인 버튼)', /로그인|Sign in/.test(t) && !errors.length, { errors, sample: t.slice(0, 120) }); await page.close(); }
+    const gated = await gateShown(page);
+    rec('A 인증 서버 불가 + 저장된 로그인 없음 → 로그인 화면(게이트)', gated && !errors.length, { errors, gated }); await page.close(); }
 
   { const { page, errors, reqs } = await setup(browser, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
-    await page.getByRole('button', { name: /Google로 로그인|Sign in with Google/ }).first().click();
-    await page.waitForTimeout(400);
+    const gated = await gateShown(page);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await page.getByRole('button', { name: /Google로 로그인|Sign in with Google/ }).last().click();
+    await clickGateLogin(page);
     await nav; const url = page.url();
-    rec('B 세션 없음 → 로그인 클릭 시 auth 로그인으로 이동(return 포함)',
-      url === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && reqs.includes('GET /api/session') && !errors.length, { url, reqs, errors }); await page.close(); }
+    rec('B 세션 없음 → 로그인 화면(게이트), 클릭 시 auth 로그인으로 이동(return 포함)',
+      gated && url === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && reqs.includes('GET /api/session') && !errors.length, { url, reqs, errors }); await page.close(); }
 
   { const session = { value: { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' } };
     const { page, errors, reqs, fb } = await setup(browser, { session });
     await page.goto(base + '/'); await page.waitForTimeout(3500);
-    const t = await text(page);
-    rec('C 세션 있음 → 진짜 SDK 로 custom token 로그인, 세션 프로필 이름 표시',
-      fb.includes('accounts:signInWithCustomToken') && t.includes('박은우') && !errors.length, { fb, name: t.includes('박은우'), errors, sample: t.slice(0, 160) });
-    const so = page.getByRole('button', { name: /로그아웃|Sign out/ });
-    if (await so.count()) { await so.first().click(); await page.waitForTimeout(1500); }
-    const t2 = await text(page);
-    rec('D 로그아웃 → POST /api/logout, 이름 사라지고 로그인 버튼 복귀', reqs.includes('POST /api/logout') && !t2.includes('박은우') && /로그인|Sign in/.test(t2), { reqs, sample: t2.slice(0, 120) });
+    await require('./ui.cjs').shot(page, 'hot');
+    const nm = await named(page);
+    rec('C 세션 있음 → 진짜 SDK 로 custom token 로그인, 아바타에 세션 프로필 이름(이니셜)',
+      fb.includes('accounts:signInWithCustomToken') && nm && !(await gateShown(page)) && !errors.length, { fb, nm, errors });
+    await signOut(page); await page.waitForTimeout(1500);
+    rec('D 로그아웃 → POST /api/logout, 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs });
     await page.close(); }
 
   { // G: 저장된 로그인이 있는 상태에서 다른 곳에서 로그아웃 → 새로고침하면 이 서비스도 로그아웃돼야 한다
@@ -75,19 +76,18 @@ const text = p => p.evaluate(() => document.body.innerText);
     const session = { value: { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' } };
     let s1 = await setup(ctx, { session });
     await s1.page.goto(base + '/'); await s1.page.waitForTimeout(3500);
-    const loggedIn = (await text(s1.page)).includes('박은우');
+    const loggedIn = await named(s1.page);
     await s1.page.close();
     // 같은 세션이 유효한 채로 재방문 → 다시 로그인(토큰 교환) 하지 않아야 한다
     let s2 = await setup(ctx, { session });
     await s2.page.goto(base + '/'); await s2.page.waitForTimeout(3500);
-    const stillIn = (await text(s2.page)).includes('박은우');
+    const stillIn = await named(s2.page);
     rec('G1 로그인 유지 + 재방문 시 불필요한 토큰 로그인 없음', loggedIn && stillIn && !s2.fb.includes('accounts:signInWithCustomToken'), { loggedIn, stillIn, fb: s2.fb });
     await s2.page.close();
     session.value = { user: null }; // 다른 곳에서 로그아웃
     let s3 = await setup(ctx, { session });
     await s3.page.goto(base + '/'); await s3.page.waitForTimeout(3500);
-    const t3 = await text(s3.page);
-    rec('G2 다른 곳에서 로그아웃 → 새로고침하면 저장된 로그인도 정리되어 로그아웃 표시', !t3.includes('박은우') && /로그인|Sign in/.test(t3), { sample: t3.slice(0, 100) });
+    rec('G2 다른 곳에서 로그아웃 → 새로고침하면 저장된 로그인도 정리되어 로그인 화면', !(await named(s3.page)) && await gateShown(s3.page), {});
     await s3.page.close(); await ctx.close();
   }
   { // 서버 장애일 때는 저장된 로그인을 건드리지 않는다
@@ -95,8 +95,8 @@ const text = p => p.evaluate(() => document.body.innerText);
     const session = { value: { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' } };
     let s1 = await setup(ctx, { session }); await s1.page.goto(base + '/'); await s1.page.waitForTimeout(3500); await s1.page.close();
     let s2 = await setup(ctx, { authDown: true }); await s2.page.goto(base + '/'); await s2.page.waitForTimeout(3500);
-    const t = await text(s2.page);
-    rec('G3 인증 서버 장애 + 저장된 로그인 → 로그아웃으로 오인하지 않음(이름은 비어도 로그인 상태 유지)', !/Sign in with Google|Google로 로그인/.test(t) || t.includes('로그아웃') || t.includes('Sign out'), { sample: t.slice(0, 140) });
+    const gated = await gateShown(s2.page); const av = await avatarInitial(s2.page);
+    rec('G3 인증 서버 장애 + 저장된 로그인 → 로그아웃으로 오인하지 않음(게이트 없이 프로필 유지)', !gated && av !== null, { gated, av });
     await s2.page.close(); await ctx.close();
   }
   { // E: whyhot.net 에서는 SSO 비활성 — 인증 서버로 아무 요청도 보내지 않아야 한다

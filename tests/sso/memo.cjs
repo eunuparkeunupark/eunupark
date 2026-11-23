@@ -36,45 +36,48 @@ async function setup(browser, { session, authDown }) {
     if (u.pathname === '/api/session') return J(session);
     if (u.pathname === '/api/logout') { session = { user: null }; return J({ ok: true }); }
     if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs };
 }
+const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
 (async () => {
   const browser = await chromium.launch(); const out = [];
   const rec = (n, ok, d) => out.push([n, ok, d]);
 
   { const { page, errors } = await setup(browser, { authDown: true });
     await page.goto(base + 'index.html'); await page.waitForTimeout(1200);
-    const label = await page.textContent('#acctBtn'); await page.click('#acctBtn'); await page.waitForTimeout(300);
-    const toast = await page.evaluate(() => document.body.innerText.includes('로그인 서버에 연결할 수 없어요'));
-    rec('A 인증 서버 불가 → 게스트 유지 + 안내', label === 'Google 로그인' && toast && !errors.length, { label, toast, errors }); await page.close(); }
+    const gated = await gateShown(page); const grid = await page.isVisible('#grid');
+    rec('A 인증 서버 불가 → 로그아웃으로 보지 않고 이 기기 메모로 계속(게이트 없음)', !gated && grid && !errors.length, { gated, grid, errors }); await page.close(); }
 
   { const { page, errors, reqs } = await setup(browser, { session: { user: null } });
     await page.goto(base + 'index.html'); await page.waitForTimeout(1200);
     const cfg = await page.evaluate(() => window.__fb?.cfg);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 5000 }).catch(() => null);
-    await page.click('#acctBtn'); await nav; const url = page.url();
-    rec('B 세션 없음 → 서버 설정으로 초기화 후 로그인 페이지로 이동(return 포함)',
-      cfg?.projectId === 'wae-test' && url === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + 'index.html') && reqs.includes('GET /api/session') && !errors.length, { cfg, url, reqs, errors }); await page.close(); }
+    const gated = await gateShown(page); await require('./ui.cjs').shot(page, 'memo-gate');
+    await clickGateLogin(page); await nav; const url = page.url();
+    rec('B 세션 없음 → 로그인 화면(게이트), 버튼이 로그인 페이지로 이동(return 포함)',
+      gated && cfg?.projectId === 'wae-test' && url === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + 'index.html') && reqs.includes('GET /api/session') && !errors.length, { cfg, url, reqs, errors }); await page.close(); }
 
   { const { page, errors, reqs } = await setup(browser, { session: { user: { uid: 'u1', email: 'me@x.com', name: '박은우' }, customToken: 'TOKEN123' } });
     await page.goto(base + 'index.html'); await page.waitForTimeout(1500);
-    const label = await page.textContent('#acctBtn'); const name = await page.textContent('#acctName');
+    await require('./ui.cjs').shot(page, 'memo');
+    const ini = await avatarInitial(page); const gated = await gateShown(page);
     const calls = await page.evaluate(() => window.__fb.calls);
-    rec('C 세션 있음 → custom token 로그인, 세션의 이름 표시',
-      calls.includes('customToken:TOKEN123') && label === '로그아웃' && name.startsWith('박은우') && !errors.length, { label, name, calls, errors });
+    rec('C 세션 있음 → custom token 로그인, 게이트 닫힘, 아바타에 세션 이름(이니셜)',
+      calls.includes('customToken:TOKEN123') && ini === '박' && !gated && !errors.length, { ini, gated, calls, errors });
     // D 로그아웃
-    await page.click('#acctBtn'); await page.waitForTimeout(800);
-    const label2 = await page.textContent('#acctBtn'); const calls2 = await page.evaluate(() => window.__fb.calls);
-    rec('D 로그아웃 → POST /api/logout + Firebase signOut, 게스트 복귀', reqs.includes('POST /api/logout') && calls2.includes('signOut') && label2 === 'Google 로그인', { label2, calls2, reqs });
+    await signOut(page); await page.waitForTimeout(800);
+    const calls2 = await page.evaluate(() => window.__fb.calls); const gated2 = await gateShown(page);
+    rec('D 로그아웃 → POST /api/logout + Firebase signOut, 로그인 화면', reqs.includes('POST /api/logout') && calls2.includes('signOut') && gated2, { gated2, calls2, reqs });
     // E 다른 탭에서 로그아웃된 상태로 복귀: 세션 null → 로컬 Firebase 사용자도 정리
     await page.close(); }
 
   { const { page, errors } = await setup(browser, { session: { user: { uid: 'u1', email: 'me@x.com', name: null }, customToken: 'T' } });
     await page.goto(base + 'index.html'); await page.waitForTimeout(1200);
-    const name = await page.textContent('#acctName');
-    rec('F 이름이 없으면 이메일 표시', name.startsWith('me@x.com') && !errors.length, { name, errors }); await page.close(); }
+    const ini = await avatarInitial(page);
+    rec('F 이름이 없으면 이메일로 아바타 이니셜', ini === 'M' && !errors.length, { ini, errors }); await page.close(); }
 
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));

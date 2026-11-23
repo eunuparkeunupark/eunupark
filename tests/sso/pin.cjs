@@ -30,26 +30,29 @@ async function setup(ctx, { session, authDown }) {
       if (u.pathname.endsWith('accounts:lookup')) return r.fulfill({ status: 200, headers: h, body: JSON.stringify({ users: [{ localId: 'u1', providerUserInfo: [], lastLoginAt: '1', createdAt: '1' }] }) });
       return r.fulfill({ status: 200, headers: h, body: '{}' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs, fb, fs: fs_ };
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
-const hasName = p => p.locator('[aria-label="박은우"]').count().then(n => n > 0);
+const { avatarInitial, gateShown, clickGateLogin } = require('./ui.cjs');
+const hasName = p => avatarInitial(p).then(t => t === '박');
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whypin.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors, fb, fs: f } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/'); await page.waitForTimeout(3500);
+    await require('./ui.cjs').shot(page, 'pin');
     const joined = f.join('\n');
-    rec('P1 세션 있음 → 진짜 SDK 로 토큰 로그인, 세션 프로필 이름 표시', fb.includes('accounts:signInWithCustomToken') && await hasName(page) && !errors.length, { fb, name: await hasName(page), errors });
+    rec('P1 세션 있음 → 진짜 SDK 로 토큰 로그인, 프로필 아바타에 세션 이름(이니셜)', fb.includes('accounts:signInWithCustomToken') && await hasName(page) && !errors.length, { fb, name: await hasName(page), errors });
     rec('P1b 클라우드 보드는 pin_users/{uid} 를 사용(users/{uid} 아님)', /pin_users\/u1/.test(joined) && !/documents\/users\/u1/.test(joined), { sample: joined.slice(0, 300) });
-    await page.locator('[aria-label="박은우"]').first().click().catch(() => {}); await page.waitForTimeout(400);
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await page.getByRole('button', { name: /Google|로그인|Sign in/i }).first().click(); await nav;
-    rec('P2 세션 없음 → 로그인 버튼이 auth 로그인으로 이동(return 포함)', page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
+    const gated = await gateShown(page);
+    await clickGateLogin(page); await nav;
+    rec('P2 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500); await s.page.close();
     s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
@@ -57,7 +60,7 @@ const hasName = p => p.locator('[aria-label="박은우"]').count().then(n => n >
     rec('P3 재방문 → 로그인 유지 + 불필요한 토큰 로그인 없음', await hasName(s.page) && again, { fb: s.fb }); await s.page.close();
     session.value = { user: null };
     s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
-    rec('P4 다른 곳에서 로그아웃 → 새로고침하면 로그아웃 표시', !(await hasName(s.page)), {}); await s.page.close();
+    rec('P4 다른 곳에서 로그아웃 → 새로고침하면 로그인 화면', !(await hasName(s.page)) && await gateShown(s.page), {}); await s.page.close();
     await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500); await s.page.close();

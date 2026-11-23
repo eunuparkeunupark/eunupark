@@ -228,14 +228,15 @@ async function viewFeed({ username, home } = {}) {
     onClick: () => { type = t; chips.forEach((c, i) => c.setAttribute('aria-pressed', String(TYPES[i] === t))); load(); },
   }, LABELS[t]));
 
-  app.replaceChildren(
+  // replaceChildren 은 null 을 "null" 글자로 넣는다(홈 화면 왼쪽 위의 null) — 프로필이 없으면 아예 넘기지 않는다
+  app.replaceChildren(...[
     profile && h('section', { class: 'profile' },
       avatarEl(profile, 132),
       h('h1', {}, profile.name),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       me?.id === profile.id && h('button', { class: 'edit', onClick: openEditProfile }, 'Edit profile')),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, chips),
-    gridBox);
+    gridBox].filter(Boolean));
 
   let m = null;
   async function load() {

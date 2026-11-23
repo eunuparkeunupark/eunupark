@@ -50,12 +50,14 @@ async function setup(ctx, { session, authDown }) {
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs };
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 const fbState = p => p.evaluate(() => window.__fb);
+const { avatarInitial, gateShown, clickGateLogin } = require('./ui.cjs');
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyconnect.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
@@ -65,32 +67,36 @@ const fbState = p => p.evaluate(() => window.__fb);
       fb.calls.includes('customToken:CT') && /set:connect_usernames\/me_/.test(w) && /set:connect_users\/u1\|username=me_\|name=박은우/.test(w) && !/(set|update|add):(users|usernames|posts)\//.test(w) && !errors.length,
       { calls: fb.calls, writes: fb.writes, errors });
     rec('C1b 읽기도 connect_users 경로(users 아님)', fb.reads.some(r => r.startsWith('connect_users/')) && !fb.reads.some(r => /^(users|usernames|posts)\//.test(r)), { reads: fb.reads });
-    await page.waitForSelector('.avatar-btn', { timeout: 3000 }).catch(() => {});
-    rec('C1c 로그인 상태 표시(계정 메뉴)', (await page.locator('.avatar-btn').count()) === 1, {}); await ctx.close(); }
+    await page.waitForSelector('.w-avatar', { timeout: 3000 }).catch(() => {}); await require('./ui.cjs').shot(page, 'connect');
+    rec('C1d 홈 화면에 "null" 글자가 없다', !/\bnull\b/.test(await page.evaluate(() => document.querySelector('#app').innerText)), {});
+    rec('C1c 로그인 상태 표시(오른쪽 위 아바타, 게이트 닫힘, + 버튼 오른쪽 아래)', (await page.locator('.w-avatar').count()) === 1 && !(await gateShown(page)) && await page.locator('.w-fab').isVisible(), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/new'); await page.waitForTimeout(3000);
     const txt = await page.evaluate(() => document.body.innerText);
     const modes = await page.locator('.mode-opt').allInnerTexts();
-    rec('C2 Storage 꺼짐 → 작성기에 Post 만 표시(Photo/Video 없음), 미디어 추가칸 숨김', modes.length === 1 && /Post/.test(modes[0]) && !(await page.locator('.mediabox').first().isVisible().catch(() => false)), { modes, mediabox: await page.locator('.mediabox').count() }); await ctx.close(); }
+    rec('C2 Storage 꺼짐 → 작성기에 Post 만 표시(Photo/Video 없음), 미디어 추가칸 숨김', modes.length === 1 && /Post/.test(modes[0]) && !(await page.locator('.mediabox').first().isVisible().catch(() => false)), { modes, mediabox: await page.locator('.mediabox').count() });
+    await require('./ui.cjs').shot(page, 'connect-new');
+    const cols = await page.evaluate(() => getComputedStyle(document.querySelector('.row-edit')).gridTemplateColumns.split(' ').length);
+    rec('C2b Storage 꺼짐 → 작성기 왼쪽 빈 미디어 칸 없이 글 칸 하나', cols === 1, { cols }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/'); await page.waitForTimeout(3000);
-    await page.locator('.avatar-btn').click(); await page.getByRole('button', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
+    await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
     rec('C3 프로필 편집 → "Change photo" 버튼 숨김', (await page.getByRole('button', { name: 'Change photo' }).count()) === 0 && (await page.getByText('Edit profile').count()) >= 1, {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
-    await page.locator('.login-btn').click(); await page.waitForTimeout(300);
+    const gated = await gateShown(page);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await page.locator('.google-btn').click(); await nav; const url = new URL(page.url());
-    rec('C4 세션 없음 → Continue with Google 이 auth 로그인으로 이동(return 포함, 팝업 아님)', url.origin + url.pathname === 'https://auth.eunupark.com/login' && url.searchParams.get('return') === base + '/#/' && !errors.length, { url: page.url(), errors }); await ctx.close(); }
+    await clickGateLogin(page); await nav; const url = new URL(page.url());
+    rec('C4 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함, 팝업 아님)', gated && url.origin + url.pathname === 'https://auth.eunupark.com/login' && url.searchParams.get('return') === base + '/#/' && !errors.length, { url: page.url(), errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000); await s.page.close();
     session.value = { user: null };
     s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000);
-    rec('C5 다른 곳에서 로그아웃 → 새로고침하면 로그아웃 표시', (await s.page.locator('.login-btn').count()) === 1, {}); await ctx.close(); }
+    rec('C5 다른 곳에서 로그아웃 → 새로고침하면 로그인 화면', await gateShown(s.page), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3500);
-    rec('C6 인증 서버 장애 → 저장된 로그인 유지', (await s.page.locator('.avatar-btn').count()) === 1, {}); await ctx.close(); }
+    rec('C6 인증 서버 장애 → 저장된 로그인 유지', (await s.page.locator('.w-avatar').count()) === 1 && !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8771/#/'); await page.waitForTimeout(2500);
     rec('C7 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건)', reqs.length === 0, { reqs }); await ctx.close(); }

@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const { gateShown, clickGateLogin } = require('./ui.cjs');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const base = 'http://whygames.eunupark.com:8772';
@@ -40,6 +41,7 @@ async function setup(ctx, { session, authDown }) {
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs };
@@ -49,7 +51,7 @@ const user = p => p.evaluate(() => window.WhyAuth && window.WhyAuth.user);
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whygames.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto(base + '/'); await page.waitForTimeout(3000); const u = await user(page); const fb = await page.evaluate(() => window.__fb);
+    await page.goto(base + '/'); await page.waitForTimeout(3000); await require('./ui.cjs').shot(page, 'games'); const u = await user(page); const fb = await page.evaluate(() => window.__fb);
     rec('G1 세션 있음 → 토큰 로그인, WhyAuth.user 에 세션 프로필(이름/이메일/사진) 반영',
       fb.calls.includes('customToken:CT') && u && u.uid === 'u1' && u.name === '박은우' && u.email === 'me@x.com' && u.picture === 'https://x/p.png' && fb.cfg.projectId === 'whyhot-60910' && !errors.length, { u, calls: fb.calls, cfg: fb.cfg && fb.cfg.projectId, errors });
     const paths = fb.paths.join(' ');
@@ -63,8 +65,9 @@ const user = p => p.evaluate(() => window.WhyAuth && window.WhyAuth.user);
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await page.evaluate(() => { window.WhyAuth.signIn(); }); await nav;
-    rec('G2 세션 없음 → WhyAuth.signIn() 이 auth 로그인으로 이동(return 포함, 팝업 아님)', page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
+    const gated = await gateShown(page);
+    await clickGateLogin(page); await nav;
+    rec('G2 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함, 팝업 아님)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     session.value = { user: null };

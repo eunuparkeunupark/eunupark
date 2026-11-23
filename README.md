@@ -7,7 +7,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | auth | `apps/auth` | Vercel Functions + static login | SSO, auth.eunupark.com — see `apps/auth/README.md` |
 | home | `apps/home` | static | eunupark.com |
 | memo | `apps/memo` | static (single HTML) | Firebase |
-| design | `apps/design` | static (single HTML) | |
+| design | `apps/design` | static (single HTML) | WhyDesign — SSO + Firestore `design_users/{uid}` |
 | games | `apps/games` | static | no Firebase |
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
 | daily | `apps/daily` | static | whydaily.eunupark.com — 일기 SNS, Firebase |

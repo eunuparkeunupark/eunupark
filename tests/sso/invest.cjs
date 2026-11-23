@@ -42,42 +42,48 @@ async function setup(ctx, { session, authDown }) {
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(new URL(r.request().url()).hostname)) return r.continue();
     return r.abort();
   });
   return { page, errors, reqs };
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 const text = p => p.evaluate(() => document.body.innerText);
+const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const named = p => avatarInitial(p).then(t => t === '박');
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whyinvest.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/'); await page.waitForTimeout(3000);
     const fb = await page.evaluate(() => window.__fb); const t = await text(page);
-    rec('I1 세션 있음 → 커스텀 토큰 로그인, 세션 이름 표시, 즐겨찾기를 invest_users/{uid} 에서 읽음',
-      fb.calls.includes('customToken:CT') && t.includes('박은우') && fb.paths.includes('get:invest_users/u1') && !fb.paths.some(p => /(^|:)users\//.test(p)) && fb.cfg.projectId === 'whyhot-60910' && !errors.length,
-      { calls: fb.calls, paths: fb.paths, cfg: fb.cfg && fb.cfg.projectId, name: t.includes('박은우'), errors });
-    await page.locator('[data-signout]').click(); await page.waitForTimeout(1200);
-    const t2 = await text(page); const fb2 = await page.evaluate(() => window.__fb);
-    rec('I2 로그아웃 → POST /api/logout + Firebase signOut, 로그인 버튼 복귀', fb2.calls.includes('signOut') && (await page.locator('[data-signin]').count()) === 1 && !t2.includes('박은우'), { calls: fb2.calls }); await ctx.close(); }
+    await require('./ui.cjs').shot(page, 'invest');
+    const nm = await named(page);
+    rec('I1 세션 있음 → 커스텀 토큰 로그인, 아바타에 세션 이름(이니셜), 즐겨찾기를 invest_users/{uid} 에서 읽음',
+      fb.calls.includes('customToken:CT') && nm && !(await gateShown(page)) && fb.paths.includes('get:invest_users/u1') && !fb.paths.some(p => /(^|:)users\//.test(p)) && fb.cfg.projectId === 'whyhot-60910' && !errors.length,
+      { calls: fb.calls, paths: fb.paths, cfg: fb.cfg && fb.cfg.projectId, nm, errors });
+    await signOut(page); await page.waitForTimeout(1200);
+    const fb2 = await page.evaluate(() => window.__fb);
+    rec('I2 로그아웃 → POST /api/logout + Firebase signOut, 로그인 화면', fb2.calls.includes('signOut') && await gateShown(page), { calls: fb2.calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await page.locator('[data-signin]').click(); await nav;
-    rec('I3 세션 없음 → 로그인 버튼이 auth 로그인으로 이동(팝업 아님)', page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
+    const gated = await gateShown(page);
+    await clickGateLogin(page); await nav;
+    rec('I3 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(팝업 아님)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     session.value = { user: null };
     s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
-    rec('I4 다른 곳에서 로그아웃 → 새로고침하면 로그아웃 표시', (await s.page.locator('[data-signin]').count()) === 1 && !(await text(s.page)).includes('박은우'), { sample: (await text(s.page)).slice(0, 80) }); await ctx.close(); }
+    rec('I4 다른 곳에서 로그아웃 → 새로고침하면 로그인 화면', await gateShown(s.page) && !(await named(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(4500);
-    rec('I5 인증 서버 장애 → 저장된 로그인 유지(저장한 프로필로 이름 표시)', (await text(s.page)).includes('박은우'), { sample: (await text(s.page)).slice(0, 80) }); await ctx.close(); }
+    rec('I5 인증 서버 장애 → 저장된 로그인 유지(저장한 프로필로 아바타 이니셜)', await named(s.page) && !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8769/'); await page.waitForTimeout(2500);
     const fb = await page.evaluate(() => window.__fb);
     rec('I6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 기존 팝업 로그인', reqs.length === 0 && !fb.calls.includes('customToken:CT'), { reqs, calls: fb.calls });
-    await page.locator('[data-signin]').click(); await page.waitForTimeout(500);
+    await clickGateLogin(page); await page.waitForTimeout(500);
     const fb2 = await page.evaluate(() => window.__fb);
     rec('I6b 팝업 로그인 호출', fb2.calls.includes('popup'), { calls: fb2.calls }); await ctx.close(); }
   await browser.close();
