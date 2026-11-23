@@ -8,32 +8,25 @@
 <link rel="icon" href="assets/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&family=Source+Serif+4:opsz,wght@8..60,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&family=Source+Serif+4:opsz,wght@8..60,800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-:root{--bg:#f8f8f8;--fg:#111;--muted:#8a8a8a;--chip:#e6e6e6;--card:#fff;--sh:0 4px 10px rgba(0,0,0,.16);--sh-txt:0 3px 4px rgba(0,0,0,.18)}
+:root{--w-app:#b451de;--bg:#fafafa;--fg:#111;--muted:#8a8a8a;--chip:#e6e6e6;--card:#fff;--sh:0 4px 10px rgba(0,0,0,.16);--sh-txt:0 3px 4px rgba(0,0,0,.18)}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 Inter,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 var(--w-font);-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
-/* ---------- header ---------- */
-header{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px max(16px,1.2vw);background:var(--bg)}
-.logo{display:block;justify-self:start}
-.logo img{height:clamp(30px,3vw,44px);width:auto;display:block}
-nav.tabs{display:flex;gap:clamp(18px,10vw,150px)}
-nav.tabs a{font-size:clamp(17px,1.7vw,25px);color:#111;text-decoration:none;text-shadow:var(--sh-txt);padding:6px 2px;position:relative}
-nav.tabs a.on{font-weight:800}
+/* ---------- header (공통 .w-header) ---------- */
+header.w-header{position:sticky;top:0;z-index:20;background:var(--bg)}
+nav.tabs{display:flex;gap:32px}
+nav.tabs a{font-size:16px;font-weight:600;color:var(--w-text-3);text-decoration:none;padding:6px 2px;position:relative;transition:color .15s}
+nav.tabs a:hover{color:var(--w-text-2)}
+nav.tabs a.on{color:var(--w-text)}
 nav.tabs a .dot{position:absolute;top:4px;right:-10px;width:8px;height:8px;border-radius:50%;background:#43a81c}
-.me{justify-self:end;position:relative}
-.avatar{width:clamp(40px,3.4vw,50px);aspect-ratio:1;border-radius:50%;border:0;padding:0;background:#222 center/cover;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);display:grid;place-items:center;color:#fff}
-.avatar svg{width:56%;height:56%}
-.avatar:focus-visible,.pill:focus-visible,.sw:focus-visible,.tile:focus-visible,a:focus-visible{outline:3px solid #b350e0;outline-offset:2px}
-.pop{position:absolute;right:0;top:calc(100% + 10px);min-width:270px;background:#fff;border-radius:18px;padding:16px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;text-align:center}
-.pop.open{display:block}
-.pop p{margin:0 0 10px;font-size:14px;color:#555}
-.pop b{display:block;font-size:16px}
+.pill:focus-visible,.sw:focus-visible,.tile:focus-visible,a:focus-visible{outline:3px solid #b350e0;outline-offset:2px}
 .btn{border:0;border-radius:999px;padding:10px 18px;background:#b350e0;color:#fff;font-weight:700;cursor:pointer}
 .btn.alt{background:#eee;color:#111}
 .btn.wide{width:100%;margin-top:6px}
@@ -44,9 +37,11 @@ main{padding:0 16px 48px}
 
 /* ---------- games ---------- */
 #v-games{padding-top:clamp(28px,8vh,110px)}
-.cats{display:flex;gap:10px;margin:0 0 22px}
-.pill{border:0;border-radius:999px;padding:6px 16px;font-size:13px;font-weight:500;background:#d9d9d9;color:#6b6b6b;cursor:pointer}
-.pill.on{background:#666;color:#fff}
+.cats{display:flex;gap:8px;margin:0 0 24px}
+.pill{border:0;border-radius:999px;height:32px;padding:0 16px;font-size:12px;font-weight:600;background:#fff;color:var(--w-text-2);box-shadow:var(--w-sh-1);cursor:pointer;transition:box-shadow .15s,color .15s}
+.pill:hover{box-shadow:var(--w-sh-2);color:var(--w-text)}
+.pill.on{background:var(--w-primary);color:#fff}
+.rank svg{width:16px;height:16px;align-self:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,214px));gap:clamp(16px,2vw,24px)}
 a.card{position:relative;display:block;background:var(--card);border-radius:30px;padding:0 10px 14px;text-decoration:none;color:inherit;box-shadow:var(--sh);transition:transform .15s,box-shadow .15s}
 a.card:hover{transform:translateY(-4px);box-shadow:0 10px 22px rgba(0,0,0,.2)}
@@ -113,9 +108,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
 .note{margin-top:16px;text-align:center;color:var(--muted);font-size:13px}
 
 @media (max-width:820px){
-  header{grid-template-columns:auto 1fr auto}
-  nav.tabs{justify-content:center;gap:clamp(12px,5vw,40px)}
-  .logo img{height:28px}
+  nav.tabs{gap:20px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   #v-character{grid-template-columns:1fr;gap:12px}
   .cname,.ranks,.stage,.side{grid-column:1;grid-row:auto}
@@ -126,26 +119,18 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
   .ttl{font-size:34px;margin-bottom:6px}.lbl{margin:14px 0 10px 2px}
   .row{gap:10px}.sw,.tile,.tile.afro svg{width:54px;height:54px}
 }
-@media (max-width:480px){ header{gap:8px;padding:10px 12px} .logo img{height:18px} nav.tabs{gap:12px} nav.tabs a{font-size:14px} .avatar{width:36px} }
+@media (max-width:560px){ header.w-header{grid-template-columns:auto 1fr auto;gap:8px} nav.tabs{gap:12px} nav.tabs a{font-size:14px} }
 </style>
 </head>
 <body>
-<header>
-  <a class="logo" href="#games" aria-label="WhyGames 홈"><img src="assets/logo.png" alt="WhyGames"></a>
-  <nav class="tabs" aria-label="메뉴">
+<header class="w-header">
+  <div class="w-header-left"><a class="w-logo" href="#games" aria-label="WhyGames"><span class="w-logo-why">Why</span><span class="w-logo-name">Games</span></a></div>
+  <nav class="tabs w-header-center" aria-label="메뉴">
     <a href="#games" data-v="games">Games</a>
     <a href="#character" data-v="character">Character</a>
     <a href="#friends" data-v="friends">Friends<span class="dot" id="partyDot" hidden></span></a>
   </nav>
-  <div class="me">
-    <button class="avatar" id="avatar" aria-label="계정" aria-haspopup="true">
-      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>
-    </button>
-    <div class="pop" id="pop" role="dialog" aria-label="계정">
-      <div id="signedOut"><p id="hint">Google 계정으로 로그인하면 캐릭터, 랭크, 파티가 모든 게임에 연동돼요.</p><button class="btn wide" id="signin">Google로 로그인</button></div>
-      <div id="signedIn" hidden><b id="uname"></b><p id="umail"></p><button class="btn alt" id="out">로그아웃</button></div>
-    </div>
-  </div>
+  <div class="w-header-right"><div id="me"></div></div>
 </header>
 
 <main>
@@ -164,7 +149,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
     <h1 class="cname" id="cname">Guest</h1>
     <div class="ranks" id="ranks"></div>
     <div class="stage" id="charStage"><div class="load">캐릭터 불러오는 중…</div></div>
-    <div class="side"><button class="cust" id="toCustomize">✎ Customize</button></div>
+    <div class="side"><button class="cust" id="toCustomize">Customize</button></div>
   </section>
 
   <!-- Customize -->
@@ -186,21 +171,19 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
     <div class="box">
       <div id="pNone">
         <h2>Party</h2>
-        <p id="pHint">친구와 파티를 만들면 모든 게임에서 함께해요.</p>
         <button class="btn wide" id="pCreate">파티 만들기</button>
         <input id="pCode" maxlength="5" placeholder="코드 입력" aria-label="파티 코드" autocomplete="off">
         <button class="btn alt wide" id="pJoin">참가</button>
       </div>
       <div id="pIn" hidden>
         <h2>Party</h2>
-        <p>파티 코드 (친구에게 알려주세요)</p>
+        <p>파티 코드</p>
         <div class="code" id="pShow"></div>
         <ul class="members" id="pList"></ul>
         <button class="btn alt" id="pLeave">나가기</button>
       </div>
       <div class="err" id="pErr"></div>
     </div>
-    <p class="note">파티장이 Games에서 게임을 고르면 파티원 화면에 참가 버튼이 떠요.</p>
   </section>
 </main>
 
@@ -215,12 +198,14 @@ var GAMES = [
   {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true}
 ];
 var $ = function(id){ return document.getElementById(id); };
+var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
 function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function rankNode(id){
   var g = WhyProfile.game(id), t = WhyProfile.tierOf(g.trophies);
   var f = document.createDocumentFragment();
   var a = el("span", "t", t.name); a.style.color = t.color; f.appendChild(a);
-  f.appendChild(document.createTextNode(" " + g.trophies + " 🏆"));
+  f.appendChild(document.createTextNode(" " + g.trophies));
+  var tr = el("span"); tr.style.display = "inline-flex"; tr.innerHTML = TROPHY; f.appendChild(tr);
   return f;
 }
 
@@ -349,25 +334,19 @@ $("czNext").addEventListener("click", function(){ var i = SECS.indexOf(czSec); i
 /* ---------- 3D viewer (filled in by the module below) ---------- */
 var Viewer = { show: function(){}, hide: function(){}, apply: function(){}, frame: function(){}, play: function(){} };
 
-/* ---------- account ---------- */
-var avatar = $("avatar"), pop = $("pop");
-avatar.addEventListener("click", function(e){ e.stopPropagation(); pop.classList.toggle("open"); });
-document.addEventListener("click", function(e){ if (!pop.contains(e.target)) pop.classList.remove("open"); });
-document.addEventListener("keydown", function(e){ if (e.key === "Escape") pop.classList.remove("open"); });
-var defaultSvg = avatar.innerHTML;
-if (!WhyAuth.configured) { $("hint").textContent = "로그인 준비 중이에요. (shared/config.js에 Firebase 설정 필요)"; $("signin").disabled = true; }
+/* ---------- account: 오른쪽 위 공통 프로필(로그인 게이트는 shared/whygames.js) ---------- */
+var profileUi = null;
+function paintMe(){
+  if (profileUi) { profileUi.destroy(); profileUi = null; }
+  var u = WhyAuth.user;
+  if (u && window.WaeShell) profileUi = WaeShell.mountProfile($("me"), { user: u, onSignOut: function(){ WhyAuth.signOut(); } });
+}
 WhyAuth.onChange(function(u){
-  $("signedOut").hidden = !!u; $("signedIn").hidden = !u;
-  if (u) {
-    avatar.style.backgroundImage = u.picture ? 'url("' + u.picture + '")' : "";
-    avatar.innerHTML = u.picture ? "" : defaultSvg;
-    $("uname").textContent = u.name || ""; $("umail").textContent = u.email || "";
-  } else { avatar.style.backgroundImage = ""; avatar.innerHTML = defaultSvg; }
+  paintMe();
   $("cname").textContent = (u && u.name) || "Guest";
   renderParty();
 });
-$("signin").addEventListener("click", function(){ $("hint").textContent = "Google 로그인 중…"; WhyAuth.signIn().catch(function(e){ $("hint").textContent = e.message; }); });
-$("out").addEventListener("click", function(){ WhyAuth.signOut(); pop.classList.remove("open"); });
+window.addEventListener("wae-shell", paintMe);
 
 /* ---------- profile (ranks + character) ---------- */
 WhyProfile.onChange(function(){
@@ -385,7 +364,6 @@ $("pLeave").addEventListener("click", function(){ run(WhyParty.leave()); });
 function renderParty(){
   var p = WhyParty.current;
   $("pNone").hidden = !!p; $("pIn").hidden = !p; $("partyDot").hidden = !p;
-  $("pHint").textContent = WhyAuth.user ? "친구와 파티를 만들면 모든 게임에서 함께해요." : "파티를 쓰려면 먼저 오른쪽 위에서 로그인해 주세요.";
   $("pLeave").textContent = WhyParty.isHost ? "파티 해체" : "나가기";
   var ul = $("pList"); ul.textContent = "";
   if (p) {

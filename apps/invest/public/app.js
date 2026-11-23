@@ -43,8 +43,7 @@
   const I18N = {
     ko: {
       logoAria: 'WhyInvest 홈', placeholder: '어떤 종목이 궁금하세요?', searchAria: '종목 검색', hero: '아직 즐겨찾기한 종목이 없습니다',
-      hintUser: '종목을 검색해서 상세 화면의 ♥ 를 누르면 여기에 표시됨', hintGuest: '로그인하면 즐겨찾기를 저장하고 여기서 바로 볼 수 있음',
-      signin: 'Google 로그인', signout: '로그아웃', back: '← 목록', pages: '페이지',
+      signin: 'Google 로그인', signout: '로그아웃', back: '목록', pages: '페이지',
       chartEmpty: '차트 데이터 없음', chartAria: (s, r) => `${s} ${r} 차트`, loading: '불러오는 중…', retry: '다시 시도',
       noEvents: '관련 사건(뉴스) 없음', score: '뉴스 점수', verdict: '종합 판단', sell: '매도', hold: '관망', buy: '매수',
       badge: { 악: '악', 중: '중', 상: '상' }, badgeWord: { 악: '악재', 중: '중립', 상: '호재' },
@@ -78,8 +77,7 @@
     },
     en: {
       logoAria: 'WhyInvest home', placeholder: 'Which stock are you curious about?', searchAria: 'Search stocks', hero: 'No favorite stocks yet',
-      hintUser: 'Search a stock and tap ♥ on its page to show it here', hintGuest: 'Sign in to save favorites and see them right here',
-      signin: 'Sign in with Google', signout: 'Sign out', back: '← List', pages: 'Pages',
+      signin: 'Sign in with Google', signout: 'Sign out', back: 'List', pages: 'Pages',
       chartEmpty: 'No chart data', chartAria: (s, r) => `${s} ${r} chart`, loading: 'Loading…', retry: 'Retry',
       noEvents: 'No related news', score: 'News score', verdict: 'Verdict', sell: 'Sell', hold: 'Hold', buy: 'Buy',
       badge: { 악: '▼', 중: '–', 상: '▲' }, badgeWord: { 악: 'Negative', 중: 'Neutral', 상: 'Positive' },
@@ -419,7 +417,7 @@
     const label = isKrSym(sym) && st && st.d && st.d.code ? `${esc(ex)}${esc(st.d.name)} <small class="code">${esc(st.d.code)}</small>` : `${esc(ex)}${esc(sym)}`;
     const pill = `<div class="pill-row"><div class="pill">
       ${mode === 'grid' ? `<button class="sym" data-open="${esc(sym)}">${label}</button>` : `<span class="sym">${label}</span>`}
-      <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="${L10().fav}" aria-pressed="${fav}">♥</button>
+      <button class="heart ${fav ? 'on' : ''}" data-fav="${esc(sym)}" aria-label="${L10().fav}" aria-pressed="${fav}"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       ${state.edit && mode === 'grid' ? `<button class="del" data-del="${esc(sym)}" aria-label="${L10().del}">×</button>` : ''}
     </div></div>`;
 
@@ -626,14 +624,25 @@
     render();
   }
 
+  // 공통 셸(wae/wae-shell.js): 오른쪽 위 프로필 + 로그인 게이트. 로그인 전에는 서비스를 쓸 수 없다.
+  let shell = null, gate = null, profileUi = null;
+  import('./wae/wae-shell.js').then((m) => {
+    shell = m;
+    gate = m.createGate({ name: 'Invest', onLogin: () => { if (!state.authEnabled) { toast(L10().tAuthOff); return; } signIn(); } });
+    renderAuth();
+  }).catch((e) => console.error('wae-shell', e));
   function renderAuth() {
-    if (!state.authReady) { $auth.innerHTML = ''; return; }
-    if (state.user) {
-      const photo = state.user.photo ? `<img src="${esc(state.user.photo)}" alt="" referrerpolicy="no-referrer">` : '';
-      $auth.innerHTML = `${photo}<span class="name">${esc(state.user.name || state.user.email || '')}</span><button data-signout>${L10().signout}</button>`;
-    } else {
-      $auth.innerHTML = `<button data-signin>${L10().signin}</button>`;
-    }
+    if (!shell) return;
+    profileUi?.destroy(); profileUi = null;
+    $auth.innerHTML = '';
+    if (!state.authReady) { gate.loading(); return; }
+    // Firebase 를 못 쓰는 환경(설정 없음·로드 실패)은 게이트 없이 둔다(서버 장애를 로그아웃으로 보지 않음)
+    if (!state.user) { if (state.authEnabled) gate.login(); else gate.hide(); return; }
+    gate.hide();
+    profileUi = shell.mountProfile($auth, {
+      user: { name: state.user.name || state.user.email, picture: state.user.photo },
+      onSignOut: () => A().signOut().catch((err) => toast(L10().tLogout(err.message))),
+    });
   }
 
   window.addEventListener('wi-auth', (e) => onAuth(e.detail));
@@ -657,7 +666,7 @@
   function renderToggles() {
     const v = route().view;
     const issuesOn = v === 'issues' || v === 'issue';
-    document.getElementById('modeBox').innerHTML = `<button data-mode="fav" class="${issuesOn ? '' : 'on'}" title="${L10().modeFav}" aria-label="${L10().modeFav}">♥</button><button data-mode="issues" class="q ${issuesOn ? 'on' : ''}" title="${L10().modeIssues}" aria-label="${L10().modeIssues}">?</button>`;
+    document.getElementById('modeBox').innerHTML = `<button data-mode="fav" class="${issuesOn ? '' : 'on'}" title="${L10().modeFav}" aria-label="${L10().modeFav}"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button><button data-mode="issues" class="q ${issuesOn ? 'on' : ''}" title="${L10().modeIssues}" aria-label="${L10().modeIssues}">?</button>`;
     document.getElementById('mktBox').innerHTML = ['US', 'KR', 'MIX'].map((k) => `<button data-mkt="${k}" class="${state.mkt === k ? 'on' : ''}" title="${k === 'MIX' ? L10().mktAll : k}">${k}</button>`).join('');
   }
 
@@ -691,12 +700,7 @@
     const empty = r.view === 'grid' && state.authReady && state.favs.length === 0;
     $hero.hidden = !empty;
     document.body.classList.toggle('empty-mode', empty);
-    $hint.hidden = !empty;
-    if (empty) {
-      $hint.textContent = state.user
-        ? L10().hintUser
-        : state.authEnabled ? L10().hintGuest : '';
-    }
+    $hint.hidden = true;
 
     let syms = [];
     if (r.view === 'detail') {

@@ -22,6 +22,7 @@
    Signed out, the profile lives in this browser; on sign-in it moves to the account (Firestore users/{uid}).
 */
 (function () {
+  var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || location.href;
   var cfg = (window.WHYGAMES_CONFIG || {}).firebase || {};
   var PARTY_KEY = "whygames.party";
   var V = "10.12.2";
@@ -275,4 +276,25 @@
       document.addEventListener("visibilitychange", function () { if (!document.hidden && ssoReady) resync(); });
     }
   }).catch(function () { WhyAuth.ready = true; emitAuth(); });
+
+  /* ---------- 로그인 게이트(공통 규격 apps/games/wae): 로그인 전에는 허브와 게임을 쓸 수 없다 ---------- */
+  (function gate() {
+    var base = new URL("../wae/", SCRIPT_SRC).href;
+    var head = document.head || document.documentElement;
+    function css(href) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; head.appendChild(l); }
+    if (!document.querySelector('link[href$="wae/wae.css"]')) css(base + "wae.css");
+    if (!/Outfit/.test(Array.prototype.map.call(document.querySelectorAll("link"), function (l) { return l.href; }).join(" ")))
+      css("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&display=swap");
+    import(base + "wae-shell.js").then(function (m) {
+      window.WaeShell = m;
+      window.dispatchEvent(new Event("wae-shell"));
+      if (!ready) return; // Firebase 설정이 없는 환경(개발)은 게이트 없이
+      var start = function () {
+        var g = m.createGate({ name: "Games", onLogin: function () { WhyAuth.signIn().catch(function () {}); } });
+        var upd = function () { if (!WhyAuth.ready) g.loading(); else if (!WhyAuth.user) g.login(); else g.hide(); };
+        authL.push(upd); upd();
+      };
+      if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+    }).catch(function (e) { console.error("wae-shell", e); });
+  })();
 })();
