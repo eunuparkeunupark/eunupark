@@ -1,0 +1,192 @@
+// Firestore 보안 규칙 테스트 (에뮬레이터). 실행: cd firebase/test && npm test
+// 게시용 규칙 파일 하나(firebase/firestore.rules)를 앱별 시나리오로 검증한다.
+import test, { after, before, beforeEach } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
+import {
+  doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, writeBatch, serverTimestamp, increment,
+} from 'firebase/firestore'
+
+let env
+const OWNER = 'tcoaep@gmail.com'
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-wae',
+    firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'), host: '127.0.0.1', port: 8085 },
+  })
+})
+after(async () => { await env?.cleanup() })
+beforeEach(async () => { await env.clearFirestore() })
+
+// 로그인 형태별 클라이언트
+const anon = () => env.unauthenticatedContext().firestore()
+const user = (uid, claims = {}) => env.authenticatedContext(uid, claims).firestore()
+// SSO(커스텀 토큰): email 클레임 없이 서버가 실어준 sso_email 만 있다
+const ssoUser = (uid, email, verified = true) => user(uid, { sso_email: email, sso_email_verified: verified })
+// 기존 Google 로그인: 표준 email 클레임
+const googleUser = (uid, email, verified = true) => user(uid, { email, email_verified: verified })
+const seed = (fn) => env.withSecurityRulesDisabled((ctx) => fn(ctx.firestore()))
+
+/* ───────────── whymemo ───────────── */
+test('memo: 본인 메모만 읽고 쓴다', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'users/u1/memos/m1'), { t: 1 }))
+  await assertSucceeds(getDoc(doc(user('u1'), 'users/u1/memos/m1')))
+  await assertFails(getDoc(doc(user('u2'), 'users/u1/memos/m1')))
+  await assertFails(setDoc(doc(user('u2'), 'users/u1/memos/m2'), { t: 1 }))
+  await assertFails(getDoc(doc(anon(), 'users/u1/memos/m1')))
+})
+
+/* ───────────── whystudy (SSO 이메일 클레임) ───────────── */
+test('study: SSO 로그인(sso_email 클레임)한 소유자는 문제 은행을 읽고 쓴다', async () => {
+  await seed((db) => setDoc(doc(db, 'bank/c000'), { questions: [] }))
+  await assertSucceeds(getDoc(doc(ssoUser('u1', OWNER), 'bank/c000')))
+  await assertSucceeds(setDoc(doc(ssoUser('u1', OWNER), 'figs/q1'), { m: 'x' }))
+})
+
+test('study: 기존 Google 로그인(email 클레임)한 소유자도 그대로 허용', async () => {
+  await seed((db) => setDoc(doc(db, 'bank/c000'), { questions: [] }))
+  await assertSucceeds(getDoc(doc(googleUser('u1', OWNER), 'bank/c000')))
+})
+
+test('study: 다른 이메일·미인증 이메일·익명은 거부', async () => {
+  await seed((db) => setDoc(doc(db, 'bank/c000'), { questions: [] }))
+  await assertFails(getDoc(doc(ssoUser('u2', 'other@x.com'), 'bank/c000')))
+  await assertFails(getDoc(doc(ssoUser('u1', OWNER, false), 'bank/c000')))
+  await assertFails(getDoc(doc(googleUser('u1', OWNER, false), 'bank/c000')))
+  await assertFails(getDoc(doc(user('u1'), 'bank/c000')), '이메일 클레임이 전혀 없는 토큰')
+  await assertFails(getDoc(doc(anon(), 'bank/c000')))
+})
+
+test('study: 풀이 기록은 소유자 본인 uid 아래만', async () => {
+  await assertSucceeds(setDoc(doc(ssoUser('u1', OWNER), 'users/u1/attempts/a1'), { s: 1 }))
+  await assertFails(setDoc(doc(ssoUser('u1', OWNER), 'users/u9/attempts/a1'), { s: 1 }))
+  await assertFails(setDoc(doc(ssoUser('u2', 'other@x.com'), 'users/u2/attempts/a1'), { s: 1 }))
+})
+
+/* ───────────── whyinvest ───────────── */
+test('invest: invest_users 는 본인 문서, 허용 필드, 100개 이하만', async () => {
+  const db = user('u1')
+  await assertSucceeds(setDoc(doc(db, 'invest_users/u1'), { favs: ['AAPL'], updatedAt: serverTimestamp() }))
+  await assertSucceeds(getDoc(doc(db, 'invest_users/u1')))
+  await assertFails(setDoc(doc(db, 'invest_users/u1'), { favs: [], hacked: true }))
+  await assertFails(setDoc(doc(db, 'invest_users/u1'), { favs: Array.from({ length: 101 }, (_, i) => `S${i}`) }))
+  await assertFails(setDoc(doc(user('u2'), 'invest_users/u1'), { favs: [] }))
+  await assertFails(getDoc(doc(user('u2'), 'invest_users/u1')))
+})
+
+test('invest: 서버 전용 컬렉션(invest_meta 등)은 클라이언트 접근 불가', async () => {
+  await assertFails(getDoc(doc(user('u1'), 'invest_meta/cron')))
+  await assertFails(setDoc(doc(user('u1'), 'invest_issues/US'), { x: 1 }))
+})
+
+/* ───────────── whypin ───────────── */
+test('pin: pin_users 는 본인만', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'pin_users/u1'), { items: [] }))
+  await assertFails(getDoc(doc(user('u2'), 'pin_users/u1')))
+  await assertFails(setDoc(doc(anon(), 'pin_users/u1'), { items: [] }))
+})
+
+/* ───────────── 옛 공용 경로는 닫혀 있어야 한다 ───────────── */
+test('통합 후: 옛 users/{uid} 문서 자체는 아무도 못 쓴다(앱 간 덮어쓰기 방지)', async () => {
+  await assertFails(setDoc(doc(user('u1'), 'users/u1'), { favs: [] }))
+  await assertFails(setDoc(doc(user('u1'), 'parties/ABCDE'), { hostUid: 'u1' }))
+  await assertFails(setDoc(doc(user('u1'), 'posts/p1'), { uid: 'u1' }))
+})
+
+test('SSO 코드(ssoCodes)는 클라이언트가 읽거나 쓸 수 없다(서버 Admin 전용)', async () => {
+  await seed((db) => setDoc(doc(db, 'ssoCodes/h1'), { uid: 'u1' }))
+  await assertFails(getDoc(doc(user('u1'), 'ssoCodes/h1')))
+  await assertFails(setDoc(doc(user('u1'), 'ssoCodes/h2'), { uid: 'u1' }))
+})
+
+/* ───────────── whyhot ───────────── */
+test('hot: 반응은 공개 읽기, 본인 표만 허용된 타입으로', async () => {
+  await seed((db) => setDoc(doc(db, 'keywordReactions/k1'), { keyword: 'a', region: 'KR', updatedAt: 1 }))
+  await assertSucceeds(getDoc(doc(anon(), 'keywordReactions/k1')))
+  await assertSucceeds(setDoc(doc(user('u1'), 'keywordReactions/k1/votes/u1'), { type: 'hot', updatedAt: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'keywordReactions/k1/votes/u1'), { type: 'nope', updatedAt: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'keywordReactions/k1/votes/u2'), { type: 'hot', updatedAt: 1 }))
+})
+
+/* ───────────── whyconnect ───────────── */
+async function connectSignup(db, uid, username) {
+  const b = writeBatch(db)
+  b.set(doc(db, `connect_usernames/${username}`), { uid })
+  b.set(doc(db, `connect_users/${uid}`), { username, name: 'Eunu', bio: '', avatar: null, createdAt: serverTimestamp() })
+  return b.commit()
+}
+
+test('connect: 첫 로그인 — 사용자명 선점과 프로필 생성을 한 배치로 (getAfter)', async () => {
+  await assertSucceeds(connectSignup(user('u1'), 'u1', 'me_'))
+  await assertSucceeds(getDoc(doc(anon(), 'connect_users/u1')))
+})
+
+test('connect: 사용자명만 따로 선점하거나, 남의 사용자명/규칙 밖 사용자명은 거부', async () => {
+  await assertFails(setDoc(doc(user('u1'), 'connect_usernames/solo'), { uid: 'u1' }))
+  await assertSucceeds(connectSignup(user('u1'), 'u1', 'taken'))
+  await assertFails(connectSignup(user('u2'), 'u2', 'taken'), '이미 있는 사용자명')
+  await assertFails(connectSignup(user('u3'), 'u3', 'AB'), '대문자·3자 미만')
+})
+
+test('connect: 프로필은 이름·소개·사진만 수정, 사용자명은 못 바꾼다', async () => {
+  await connectSignup(user('u1'), 'u1', 'me_')
+  await assertSucceeds(updateDoc(doc(user('u1'), 'connect_users/u1'), { name: 'New', bio: 'hi', avatar: null }))
+  await assertFails(updateDoc(doc(user('u1'), 'connect_users/u1'), { username: 'other' }))
+  await assertFails(updateDoc(doc(user('u2'), 'connect_users/u1'), { name: 'x' }))
+})
+
+const article = (uid) => ({
+  uid, title: 'Hello', type: 'post', blocks: [{ side: 'left', html: '<p>hi</p>' }], excerpt: 'hi',
+  thumb: null, thumbPath: null, width: 1, height: 1, views: 0, likes: 0, comments: 0, createdAt: serverTimestamp(),
+})
+
+test('connect: 글(Post) 작성 — Storage 없이 되는 경로', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'connect_posts/p1'), article('u1')))
+  await assertFails(setDoc(doc(user('u2'), 'connect_posts/p2'), article('u1')), '남의 uid 로 작성')
+  await assertFails(setDoc(doc(user('u1'), 'connect_posts/p3'), { ...article('u1'), likes: 5 }), '카운터 조작')
+})
+
+test('connect: 사진 글의 mediaPath 는 connect/posts/{본인uid}/ 아래여야 한다', async () => {
+  const photo = (path) => ({
+    uid: 'u1', title: 'pic', type: 'photo', media: 'https://x/y.jpg', mediaPath: path, thumb: null, thumbPath: null,
+    width: 10, height: 10, views: 0, likes: 0, comments: 0, createdAt: serverTimestamp(),
+  })
+  await assertSucceeds(setDoc(doc(user('u1'), 'connect_posts/p1'), photo('connect/posts/u1/a.jpg')))
+  await assertFails(setDoc(doc(user('u1'), 'connect_posts/p2'), photo('posts/u1/a.jpg')), '통합 전 경로')
+  await assertFails(setDoc(doc(user('u1'), 'connect_posts/p3'), photo('connect/posts/u2/a.jpg')), '남의 폴더')
+})
+
+test('connect: 좋아요 — like 문서와 카운터를 함께 바꿀 때만 (existsAfter)', async () => {
+  await seed((db) => setDoc(doc(db, 'connect_posts/p1'), { ...article('u1'), createdAt: 1 }))
+  const db = user('u2')
+  const like = writeBatch(db)
+  like.set(doc(db, 'connect_posts/p1/likes/u2'), { createdAt: serverTimestamp() })
+  like.update(doc(db, 'connect_posts/p1'), { likes: increment(1) })
+  await assertSucceeds(like.commit())
+  await assertFails(updateDoc(doc(user('u3'), 'connect_posts/p1'), { likes: increment(1) }), 'like 문서 없이 카운터만')
+  await assertSucceeds(updateDoc(doc(anon(), 'connect_posts/p1'), { views: increment(1) }), '조회수는 누구나 +1')
+})
+
+test('connect: 글 삭제는 작성자만', async () => {
+  await seed((db) => setDoc(doc(db, 'connect_posts/p1'), { ...article('u1'), createdAt: 1 }))
+  await assertFails(deleteDoc(doc(user('u2'), 'connect_posts/p1')))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'connect_posts/p1')))
+})
+
+/* ───────────── whygames ───────────── */
+test('games: 프로필은 로그인하면 읽기, 쓰기는 본인만', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'games_users/u1'), { character: { skin: 1 } }))
+  await assertSucceeds(getDoc(doc(user('u2'), 'games_users/u1')))
+  await assertFails(getDoc(doc(anon(), 'games_users/u1')))
+  await assertFails(setDoc(doc(user('u2'), 'games_users/u1'), { character: null }))
+})
+
+test('games: 파티는 방장만 만들고, 코드로만 조회(목록 불가)', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'games_parties/ABCDE'), { hostUid: 'u1', members: {}, memberIds: ['u1'] }))
+  await assertFails(setDoc(doc(user('u2'), 'games_parties/FGHIJ'), { hostUid: 'u1' }))
+  await assertSucceeds(getDoc(doc(user('u2'), 'games_parties/ABCDE')))
+  await assertFails(getDocs(collection(user('u2'), 'games_parties')))
+  await assertSucceeds(updateDoc(doc(user('u2'), 'games_parties/ABCDE'), { memberIds: ['u1', 'u2'] }), '참가: members 만 변경')
+  await assertFails(updateDoc(doc(user('u2'), 'games_parties/ABCDE'), { hostUid: 'u2' }), '방장 탈취')
+})

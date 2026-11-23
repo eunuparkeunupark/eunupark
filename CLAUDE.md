@@ -1,0 +1,58 @@
+# WAE (Why 서비스 모노레포)
+
+`*.eunupark.com`에서 돌아가는 Why 서비스들을 한 저장소에 모아 둔 곳이다. 앱마다 Vercel 프로젝트가 따로 있고 Root Directory가 `apps/<name>`이다.
+
+| 앱 | 폴더 | 도메인 | 형태 |
+|---|---|---|---|
+| auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
+| home | `apps/home` | eunupark.com | 정적 |
+| memo | `apps/memo` | whymemo.eunupark.com | 정적 단일 HTML |
+| hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
+| study | `apps/study` | whystudy.eunupark.com | Vite + React + TS + `/api`, Python `tools/` |
+| invest | `apps/invest` | whyinvest.eunupark.com | Node `/api` + 정적 `public/` + 크론 |
+| pin | `apps/pin` | (pin).eunupark.com | Vite + React |
+| connect | `apps/connect` | whyconnect.eunupark.com | 정적 ES 모듈 |
+| games | `apps/games` | whygames.eunupark.com | 정적, 공용 `shared/whygames.js` |
+| design | `apps/design` | | 정적 단일 HTML, Firebase 없음 |
+
+## 반드시 지킬 것 (실제로 사고가 났던 것들)
+
+### Firebase는 프로젝트 하나
+- 모든 앱이 Firebase 프로젝트 **`whyhot-60910`** 하나를 쓴다. 새 Firebase 프로젝트를 만들지 않는다(계정 한도에 걸린다).
+- **컬렉션 이름은 앱 접두사를 붙인다**: `invest_users`, `pin_users`, `connect_posts`, `games_parties` … 공용 이름(`users/{uid}` 문서, `posts`, `parties`)을 새로 쓰지 않는다. 예전에 세 앱이 `users/{uid}`를 서로 다른 구조로 덮어썼다.
+  - 예외(기존): whymemo `users/{uid}/memos/*`, whystudy `users/{uid}/*` 하위 컬렉션과 `bank`/`figs`/`figures`, whyhot `keywordReactions`/`dailyTrends`/`searchEvents`.
+- **게시하는 규칙 파일은 `firebase/firestore.rules` 하나뿐**이다. 앱 폴더의 `firestore.rules`는 참고용이고 게시하면 안 된다(게시는 프로젝트 전체 규칙을 통째로 교체한다).
+- 규칙을 바꾸면 **`firebase/test/rules.test.js`에 시나리오를 추가하고** `cd firebase/test && npm test`로 에뮬레이터 테스트를 돌린다(Java 필요).
+- 서버 코드의 `firebase-admin`은 **13.x만** 쓴다. 14.x는 ESM 전용 `jose`를 끌어와서 Vercel 런타임에서 `ERR_REQUIRE_ESM`으로 죽는다.
+
+### 로그인은 SSO (`apps/auth`)
+- 세션 쿠키 `why_session`(`Domain=.eunupark.com`) → 각 앱이 `auth.eunupark.com/client.js`의 `fetchSession()`으로 확인 → `signInWithCustomToken`.
+- 커스텀 토큰 사용자는 Firebase `User`에 이름/이메일이 **없다**. 세션 프로필(`user.name/email/picture`)을 합쳐서 쓴다. 이메일 기반 규칙은 `sso_email`/`sso_email_verified` 클레임을 쓴다.
+- Firebase가 저장된 로그인을 복원하기 전에 비교하지 않는다: `await auth.authStateReady()` 후에 세션과 맞춘다.
+- `fetchSession()`의 `{error:true}`(서버 장애)는 **로그아웃이 아니다**. 이때 기존 로그인 상태를 건드리지 않는다.
+- return URL은 `*.eunupark.com`만(`apps/auth/lib/returnUrl.js`). 다른 도메인은 `EXTRA_ALLOWED_DOMAINS`에 정확한 호스트로 등록하고 코드 교환(`/api/authorize`, `/api/exchange`)으로만 연동한다. 토큰을 URL에 싣지 않는다.
+- 개발 서버(`import.meta.env.DEV`)와 `*.eunupark.com`이 아닌 호스트에서는 SSO를 끄고 기존 팝업 로그인을 쓴다.
+
+### 비밀값
+- 서비스 계정 키, API 키는 저장소에 넣지 않는다. Vercel 환경변수에만 둔다(`.claude/hooks/guard-git.sh`가 커밋을 막는다).
+- Firebase **웹** API 키(`AIza…`)는 공개 값이라 코드에 있어도 된다.
+- Vercel에서 **Sensitive로 가려진 값을 복사해 붙여넣지 않는다**(점 `•`이 그대로 들어가서 키가 깨진 적이 있다).
+- whystudy의 문제 은행 `bank*.json`은 College Board 콘텐츠라 절대 커밋하지 않는다.
+
+## 작업 방식
+- `main`에서 바로 작업하지 않는다. 기능 브랜치에서 작업하고, 검사가 통과하면 `main`으로 fast-forward 한다.
+- **푸시 전에 `scripts/check.sh`** (hook이 자동으로 돌리고, 실패하면 푸시를 막는다). 크게 바꿨으면 `scripts/check.sh --full`(규칙 테스트 + React 앱 빌드).
+- 로그인 흐름을 바꾸면 브라우저로 확인한다(Playwright, 가짜 인증 서버 응답 + Firebase API 응답). 확인하지 못한 것은 "확인하지 못했다"고 말한다.
+- 새 앱을 추가하거나 기존 앱을 SSO/통합 Firebase로 옮길 때는 `.claude/skills/new-app` 스킬을 따른다.
+- 원본(옛) 저장소에서 코드를 가져올 때는 **모든 브랜치**를 확인한다(기본 브랜치만 가져와서 최신 버전이 빠진 적이 있다).
+
+## 명령
+```bash
+scripts/check.sh            # 빠른 검사 (인증 서버 테스트, 정적 JS 문법, 규칙 변경 시 규칙 테스트)
+scripts/check.sh --full     # 전체 검사 (+ 규칙 테스트, hot/pin/study 빌드)
+cd apps/auth && npm test    # 인증 서버 단위 테스트
+cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
+```
+
+## 아직 안 된 것
+- whyconnect의 Cloud Storage(사진·영상 업로드)는 Blaze 요금제 전환 전까지 꺼져 있다(`apps/connect/public/firebase-config.js`의 `storageEnabled`).

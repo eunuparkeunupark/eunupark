@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# 저장소 검사. 푸시 전 hook(.claude/hooks/guard-git.sh)과 CI(.github/workflows/ci.yml)가 같이 쓴다.
+#   scripts/check.sh          빠른 검사: 인증 서버 테스트, 정적 JS 문법, (firebase/ 가 바뀌었으면) 규칙 테스트
+#   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, pin, study)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+FULL=0; [ "${1:-}" = "--full" ] && FULL=1
+fail=0
+step() { printf '\n▶ %s\n' "$1"; }
+ok()   { printf '  ✓ %s\n' "$1"; }
+bad()  { printf '  ✗ %s\n' "$1"; fail=1; }
+deps() { [ -d "$1/node_modules" ] || (cd "$1" && npm ci --no-audit --no-fund --silent >/dev/null 2>&1) || (cd "$1" && npm install --no-audit --no-fund --silent >/dev/null 2>&1); }
+
+step "인증 서버 테스트 (apps/auth)"
+deps apps/auth
+if out=$(cd apps/auth && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "apps/auth 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)' | head -20; fi
+
+step "정적 JS 문법 (빌드 없는 앱들)"
+for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js; do
+  node --check --input-type=module < "$f" 2>/dev/null || { bad "문법 오류: $f"; continue; }
+done
+node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
+for f in apps/invest/lib/*.js apps/invest/api/*.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
+[ $fail -eq 0 ] && ok "정적 JS 문법 통과"
+
+# firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다.
+base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD~1)
+changed=$(git diff --name-only "$base" HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null)
+if [ $FULL -eq 1 ] || echo "$changed" | grep -q '^firebase/'; then
+  step "Firestore 규칙 테스트 (에뮬레이터)"
+  if ! command -v java >/dev/null; then bad "java 가 없어 규칙 테스트를 못 돌림"; else
+    deps firebase/test
+    if out=$(cd firebase/test && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "규칙 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)|Error' | head -20; fi
+  fi
+fi
+
+if [ $FULL -eq 1 ]; then
+  for app in hot pin study; do
+    step "빌드: apps/$app"
+    deps "apps/$app"
+    if out=$(cd "apps/$app" && npm run build 2>&1); then ok "빌드 통과"; else bad "apps/$app 빌드 실패"; echo "$out" | tail -15; fi
+  done
+fi
+
+echo
+if [ $fail -eq 0 ]; then echo "모든 검사 통과"; else echo "검사 실패 — 위 ✗ 항목을 고친 뒤 다시 시도"; fi
+exit $fail
