@@ -19,7 +19,7 @@ function renderAccount() {
   box.replaceChildren();
   $('#bell').hidden = !me;
   if (!me) {
-    box.append(h('button', { class: 'login-btn', onClick: () => openAuthModal() }, 'Log in'));
+    box.append(h('button', { class: 'btn sm', onClick: () => openAuthModal() }, 'Log in'));
     return;
   }
   const menu = h('div', { class: 'menu', hidden: true },
@@ -30,7 +30,7 @@ function renderAccount() {
   const btn = h('button', {
     class: 'avatar-btn', 'aria-label': 'Account menu', 'aria-haspopup': 'menu',
     onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; },
-  }, avatarEl(me, 46));
+  }, avatarEl(me, 36));
   box.append(btn, menu);
   refreshBell();
 }
@@ -127,10 +127,10 @@ function openAuthModal(then) {
   });
   openModal(h('div', {},
     h('h2', {}, 'Join WhyDaily'),
-    h('p', { class: 'hint left' }, 'Log in to write your diary, follow friends and comment.'),
+    h('p', { class: 'hint' }, 'Log in to write your diary, follow friends and comment.'),
     h('div', { class: 'google-slot' }, btn),
     err,
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'))));
+    h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'))));
 }
 
 function requireLogin(then) {
@@ -153,14 +153,14 @@ function segmented(options, value) {
 
 function openSettings() {
   let avatar; // undefined = 그대로
-  const preview = h('div', { class: 'set-avatar' }, avatarEl(me, 84));
+  const preview = h('div', { class: 'set-avatar' }, avatarEl(me, 72));
   const file = h('input', { type: 'file', class: 'sr', accept: 'image/*' });
   file.addEventListener('change', async () => {
     const f = file.files[0];
     if (!f) return;
     try {
       avatar = await compressAvatar(f);
-      preview.replaceChildren(h('img', { class: 'avatar', src: avatar, alt: '', style: { width: '84px', height: '84px' } }));
+      preview.replaceChildren(avatarEl({ name: me.name, avatar }, 72));
     } catch (ex) { toast(ex.message); }
   });
   const name = h('input', { value: me.name, maxlength: 40, required: true });
@@ -181,10 +181,12 @@ function openSettings() {
       } catch (ex) { err.textContent = errText(ex); submit.disabled = false; }
     },
   },
+  h('h2', {}, 'Settings'),
   h('h3', {}, 'Profile Picture'),
   h('div', { class: 'set-row' }, preview, file,
-    h('button', { class: 'mini', type: 'button', onClick: () => file.click() }, 'Edit'),
-    me.avatar && h('button', { class: 'mini', type: 'button', onClick: () => { avatar = null; preview.replaceChildren(avatarEl({ name: me.name }, 84)); } }, 'Remove')),
+    h('div', { class: 'set-actions' },
+      h('button', { class: 'btn sm secondary', type: 'button', onClick: () => file.click() }, 'Change photo'),
+      me.avatar && h('button', { class: 'btn sm text', type: 'button', onClick: () => { avatar = null; preview.replaceChildren(avatarEl({ name: me.name }, 72)); } }, 'Remove'))),
   h('label', { class: 'field' }, h('span', {}, 'Name'), name),
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
   h('h3', {}, 'Account Type'),
@@ -193,7 +195,7 @@ function openSettings() {
   h('h3', {}, 'Comment'),
   comment.el,
   err,
-  h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
+  h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
 }
 
 /* ---------- photo viewer ---------- */
@@ -219,13 +221,13 @@ async function openViewer(entry, start) {
 }
 
 /* ---------- entry card (PDF p.1, p.5) ---------- */
-function entryCard(entry, { big = false } = {}) {
+function entryCard(entry) {
   const { author } = entry;
   let comments = null;
   let expanded = false;
   let replyTo = null;
   const commentsBox = h('div', { class: 'e-comments' });
-  const more = h('button', { class: 'see-more', type: 'button' }, 'See More');
+  const more = h('button', { class: 'see-more', type: 'button' });
   const heartN = h('span', {}, entry.likes);
   const commentN = h('span', {}, entry.comments);
   const viewsN = h('span', {}, entry.views);
@@ -266,7 +268,7 @@ function entryCard(entry, { big = false } = {}) {
   }, replying, input);
 
   const commentEl = (c, isReply) => h('div', { class: `comment${isReply ? ' reply' : ''}` },
-    h('a', { href: `#/u/${c.author.username}` }, avatarEl(c.author, 30)),
+    h('a', { href: `#/u/${c.author.username}`, class: 'c-avatar' }, avatarEl(c.author, 28)),
     h('div', {},
       h('div', { class: 'c-name' }, c.author.name, h('small', {}, timeAgo(c.createdAt))),
       h('div', { class: 'c-text' }, c.body),
@@ -287,8 +289,8 @@ function entryCard(entry, { big = false } = {}) {
     const tops = comments.filter((c) => !c.parentId);
     if (!expanded) {
       commentsBox.replaceChildren(...tops.slice(0, 1).map((c) => commentEl(c, false)));
-      more.hidden = !(tops.length > 1 || comments.length > 1 || canComment);
-      more.textContent = 'See More';
+      more.hidden = !(comments.length > 1 || canComment);
+      more.textContent = comments.length > 1 ? `View all ${comments.length} comments` : (comments.length ? 'Reply' : 'Add a comment');
       return;
     }
     const rows = [];
@@ -298,7 +300,7 @@ function entryCard(entry, { big = false } = {}) {
     }
     if (!rows.length) rows.push(h('p', { class: 'no-comments' }, canComment ? 'No comments yet.' : 'Comments are turned off.'));
     commentsBox.replaceChildren(...rows, canComment ? compose : '');
-    more.textContent = 'See Less';
+    more.textContent = 'Hide comments';
     more.hidden = false;
   }
   more.addEventListener('click', async () => {
@@ -311,14 +313,34 @@ function entryCard(entry, { big = false } = {}) {
 
   const thumbs = entry.thumbs.map(safeImg).filter(Boolean);
   const owner = me?.id === author.id;
-  return h('article', { class: `entry${big ? ' big' : ''}` },
-    h('a', { class: `e-author${big ? '' : ' small'}`, href: `#/u/${author.username}` }, avatarEl(author, big ? 44 : 26), h('span', {}, author.name)),
+  let ownerMenu = null;
+  if (owner) {
+    const menu = h('div', { class: 'menu e-menu', hidden: true },
+      h('a', { href: `#/e/${entry.id}/edit` }, 'Edit'),
+      h('button', {
+        class: 'danger', type: 'button',
+        onClick: async () => {
+          menu.hidden = true;
+          if (!confirm('Delete this diary?')) return;
+          try { await data.deleteEntry(entry); } catch (e) { return toast(errText(e)); }
+          toast('Deleted'); location.hash = `#/u/${me.username}`;
+        },
+      }, 'Delete'));
+    ownerMenu = h('div', { class: 'e-more' },
+      h('button', {
+        class: 'icon-btn sm', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu',
+        onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; },
+      }, icon('more')),
+      menu);
+  }
+  return h('article', { class: 'entry' },
+    h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
-      h('div', {},
-        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, dayLabel(entry), h('span', { class: 'e-date' }, fmtDate(entry.date))),
+      h('div', { class: 'e-headtext' },
+        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, dayLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
         h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
       h('span', { class: 'e-mood', title: `Mood ${entry.mood}/5` }, moodFace(entry.mood, true))),
-    thumbs.length > 0 && h('div', { class: 'e-photos' }, thumbs.map((t, i) => h('button', {
+    thumbs.length > 0 && h('div', { class: `e-photos n-${thumbs.length}` }, thumbs.map((t, i) => h('button', {
       type: 'button', class: 'e-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i),
     }, h('img', { src: t, alt: '', loading: 'lazy' })))),
     entry.body && h('p', { class: 'e-body' }, entry.body),
@@ -326,16 +348,7 @@ function entryCard(entry, { big = false } = {}) {
       like,
       h('span', { class: 'stat' }, icon('eye'), viewsN),
       h('span', { class: 'stat' }, icon('chat'), commentN),
-      h('span', { class: 'e-when' }, timeAgo(entry.createdAt)),
-      owner && h('a', { class: 'e-edit', href: `#/e/${entry.id}/edit` }, 'Edit'),
-      owner && h('button', {
-        class: 'e-del', type: 'button',
-        onClick: async () => {
-          if (!confirm('Delete this diary?')) return;
-          try { await data.deleteEntry(entry); } catch (e) { return toast(errText(e)); }
-          toast('Deleted'); location.hash = `#/u/${me.username}`;
-        },
-      }, 'Delete')),
+      ownerMenu),
     commentsBox,
     more);
 }
@@ -347,7 +360,7 @@ async function viewHome() {
   const { kind, entries } = res;
   app.replaceChildren(h('div', { class: 'feed' },
     kind === 'discover' && h('div', { class: 'feed-label' }, me ? 'Discover — follow people to see their diaries here' : 'Discover'),
-    entries.length ? entries.map((e) => entryCard(e, { big: true }))
+    entries.length ? entries.map((e) => entryCard(e))
       : h('div', { class: 'empty' }, me ? 'No diaries yet — hit the + button to write your first one.' : 'No diaries yet.')));
 }
 
@@ -414,7 +427,7 @@ async function viewProfile(username) {
   try { tab = sessionStorage.getItem('wd-tab') || 'photo'; } catch { /* noop */ }
   const body = h('div', { class: 'profile-body' });
   const tabs = [['photo', 'Photo'], ['calendar', 'Calendar']].map(([k, label]) => h('button', {
-    class: 'chip', 'aria-pressed': String(k === tab),
+    class: 'chip', type: 'button', 'aria-pressed': String(k === tab),
     onClick: () => { tab = k; try { sessionStorage.setItem('wd-tab', k); } catch { /* noop */ } tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paintBody(); },
     'data-k': k,
   }, label));
@@ -431,10 +444,10 @@ async function viewProfile(username) {
   const followersN = h('b', {}, counts.followers);
   let followBtn = null;
   if (rel.self) {
-    followBtn = h('button', { class: 'pill-btn', onClick: openSettings }, 'Edit');
+    followBtn = h('button', { class: 'btn secondary follow-btn', onClick: openSettings }, 'Edit profile');
   } else {
     const label = () => (rel.following ? (rel.followedBy ? 'Friends' : 'Following') : (rel.followedBy ? 'Follow back' : 'Follow'));
-    followBtn = h('button', { class: 'pill-btn', 'aria-pressed': String(rel.following) }, label());
+    followBtn = h('button', { class: 'btn follow-btn', 'aria-pressed': String(rel.following) }, label());
     followBtn.addEventListener('click', async () => {
       if (!requireLogin()) return;
       followBtn.disabled = true;
@@ -449,12 +462,12 @@ async function viewProfile(username) {
 
   app.replaceChildren(
     h('section', { class: 'profile' },
-      h('div', { class: 'p-avatar' }, avatarEl(profile, 112), profile.entryCount > 0 && h('span', { class: 'p-badge', title: 'Days written' }, profile.entryCount)),
+      h('div', { class: 'p-avatar' }, avatarEl(profile, 104), profile.entryCount > 0 && h('span', { class: 'p-badge', title: 'Days written' }, profile.entryCount)),
       h('h1', {}, profile.name),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, followersN, ' followers · ', h('b', {}, counts.following), ' following'),
       followBtn),
-    h('div', { class: 'tabs', role: 'group', 'aria-label': 'View' }, tabs),
+    h('div', { class: 'tabs-row' }, h('div', { class: 'seg tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     body);
   paintBody();
 }
@@ -470,7 +483,7 @@ async function viewEntry(id) {
   const rest = h('div', { class: 'feed rest' });
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
-    entryCard(entry, { big: true })), rest);
+    entryCard(entry)), rest);
 
   const seenKey = `wd-viewed-${entry.id}`;
   let seen = false;
@@ -522,6 +535,10 @@ $('#new-post').addEventListener('click', () => {
   if (requireLogin(() => { location.hash = '#/new'; })) location.hash = '#/new';
 });
 $('#new-post').innerHTML = ICONS.plus;
+const topbar = $('.topbar');
+const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 4);
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
 (async () => {
   me = await data.initAuth();
