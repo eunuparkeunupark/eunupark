@@ -1,8 +1,8 @@
 // Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음.
-//   daily_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), entryCount(=쓴 Day 수), lastDate, lastSub, createdAt, notifSeenAt
+//   daily_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(쓴 일기 수), createdAt, notifSeenAt
 //   daily_usernames/{username}   { uid }
 //   daily_follows/{a_b}          follower(a), followee(b), createdAt
-//   daily_entries/{id}           uid, day, sub(같은 날 n번째), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
+//   daily_entries/{id}           uid, seq(몇 번째 일기), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
 //     /photos/{0|1|2}            { data }  원본(압축) 사진
 //     /likes/{uid}  /comments/{id}(uid, parentId, body, createdAt)
 //   daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
@@ -80,14 +80,14 @@ const userCache = new Map();
 const toUser = (id, d) => ({
   id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null,
   accountType: d.accountType || 'anyone', commentPolicy: d.commentPolicy || 'allowed',
-  entryCount: d.entryCount || 0, lastDate: d.lastDate || null, lastSub: d.lastSub || 1, notifSeenAt: ms(d.notifSeenAt),
+  postCount: typeof d.postCount === 'number' ? d.postCount : null, notifSeenAt: ms(d.notifSeenAt),
 });
 
 export async function getUserById(uid, fresh = false) {
   if (fresh) userCache.delete(uid);
   if (!userCache.has(uid)) {
     const p = getDoc(doc(db, 'daily_users', uid)).then((s) => (
-      s.exists() ? toUser(uid, s.data()) : { id: uid, username: 'deleted', name: 'Deleted user', bio: '', avatar: null, entryCount: 0 }));
+      s.exists() ? toUser(uid, s.data()) : { id: uid, username: 'deleted', name: 'Deleted user', bio: '', avatar: null, postCount: 0 }));
     p.catch(() => userCache.delete(uid));
     userCache.set(uid, p);
   }
@@ -116,7 +116,7 @@ async function ensureProfile(rawUser) {
     batch.set(doc(db, 'daily_users', uid), {
       username, name: (fbUser.displayName || username).slice(0, 40), bio: '',
       avatar: fbUser.photoURL && fbUser.photoURL.startsWith('https://') ? fbUser.photoURL : null,
-      accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0,
+      accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 0,
       createdAt: serverTimestamp(), notifSeenAt: serverTimestamp(),
     });
     try { await batch.commit(); break; } catch (e) { if (e.code !== 'permission-denied' || i === 7) throw e; }
@@ -222,7 +222,7 @@ export async function followCounts(uid) {
 /* ---------- entries ---------- */
 async function toEntry(id, d) {
   return {
-    id, uid: d.uid, day: d.day || 0, sub: d.sub || 1, date: d.date || localDate(ms(d.createdAt)), title: d.title || '', mood: d.mood || 3, thumbs: d.thumbs || [], body: d.body || '',
+    id, uid: d.uid, seq: d.seq ?? d.day ?? 0, hasSeq: typeof d.seq === 'number', date: d.date || localDate(ms(d.createdAt)), title: d.title || '', mood: d.mood || 3, thumbs: d.thumbs || [], body: d.body || '',
     visibility: d.visibility || 'anyone', likes: d.likes || 0, views: d.views || 0, comments: d.comments || 0,
     createdAt: ms(d.createdAt), author: await getUserById(d.uid),
   };
@@ -238,7 +238,30 @@ export async function listUserEntries(owner, rel) {
     : (rel.friends ? ['anyone', 'friends'] : ['anyone']).map((v) => query(col, where('uid', '==', owner), where('visibility', '==', v), limit(300)));
   const snaps = await Promise.all(queries.map(getDocs));
   const entries = await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
-  return entries.sort(byNewest);
+  entries.sort(byNewest);
+  if (rel.self && owner === currentUid()) {
+    const me = await getUserById(owner);
+    if (me.postCount === null || entries.some((e) => !e.hasSeq)) {
+      try { await renumber(owner, entries); } catch (e) { console.warn('renumber failed', e); }
+    }
+  }
+  return entries;
+}
+
+/** 번호(seq)가 없던 예전 일기: 올린 순서대로 1, 2, 3… 을 매기고 프로필 postCount 를 맞춘다(본인만). */
+async function renumber(uid, entries) {
+  const oldest = entries.slice().sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? 1 : -1));
+  const writes = [];
+  oldest.forEach((e, i) => { if (e.seq !== i + 1 || !e.hasSeq) { writes.push([e.id, i + 1]); } e.seq = i + 1; e.hasSeq = true; });
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach(([id, seq]) => batch.update(doc(db, 'daily_entries', id), { seq }));
+    await batch.commit();
+  }
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'daily_users', uid), { postCount: oldest.length });
+  await batch.commit();
+  userCache.delete(uid);
 }
 
 /** 홈: 내가 팔로우한 사람들 + 내 일기. 비어 있으면(또는 로그아웃) 공개 일기 둘러보기. */
@@ -288,39 +311,33 @@ export async function getComments(id) {
   })));
 }
 
-/** 지금 쓰면 붙을 번호. 오늘 이미 쓴 날이면 같은 Day 의 다음 번호(Day 3-2), 아니면 다음 Day. */
-export async function nextDay(me) {
-  const date = localDate();
-  let { lastDate, lastSub } = me;
-  let backfill = null;
-  if (!lastDate && me.entryCount > 0) { // lastDate 가 생기기 전에 쓴 일기: 가장 최근 일기의 날짜로 채운다
-    const newest = (await listUserEntries(me.id, { self: true }))[0];
-    lastDate = newest?.date || null; lastSub = 1;
-    if (lastDate) backfill = { lastDate, lastSub };
+/** 지금 쓰면 붙을 번호(#N). 예전 데이터라 postCount 가 없으면 먼저 번호를 매긴다. */
+export async function nextSeq(me) {
+  let user = await getUserById(me.id, true);
+  if (user.postCount === null) {
+    await listUserEntries(me.id, { self: true });
+    user = await getUserById(me.id, true);
   }
-  if (lastDate === date && me.entryCount > 0) return { day: me.entryCount, sub: (lastSub || 1) + 1, date, backfill };
-  return { day: me.entryCount + 1, sub: 1, date, backfill: null };
+  return { seq: (user.postCount || 0) + 1, date: localDate() };
 }
 
 /** photos: [{ photo, thumb }] (data URL, image.js 의 compressPhoto 결과) */
 export async function createEntry({ title, mood, body, photos }) {
   const uid = currentUid();
   const me = await getUserById(uid, true);
-  const nd = await nextDay(me);
-  const userRef = doc(db, 'daily_users', uid);
-  if (nd.backfill) { const b = writeBatch(db); b.update(userRef, nd.backfill); await b.commit(); }
+  const { seq, date } = await nextSeq(me);
   const id = timeId();
   const entryRef = doc(db, 'daily_entries', id);
   const batch = writeBatch(db);
   batch.set(entryRef, {
-    uid, day: nd.day, sub: nd.sub, date: nd.date, title, mood, body, thumbs: photos.map((p) => p.thumb), visibility: me.accountType,
+    uid, seq, date, title, mood, body, thumbs: photos.map((p) => p.thumb), visibility: me.accountType,
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   });
-  batch.update(userRef, nd.sub === 1 ? { entryCount: increment(1), lastDate: nd.date, lastSub: 1 } : { lastSub: nd.sub });
+  batch.update(doc(db, 'daily_users', uid), { postCount: increment(1) });
   photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
   await batch.commit();
   userCache.delete(uid);
-  return { id, day: nd.day, sub: nd.sub };
+  return { id, seq };
 }
 
 /** photos 가 null 이면 사진은 그대로. 배열이면 전부 교체. */

@@ -76,10 +76,8 @@ export const localDate = (t = Date.now()) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-/** 'Day 3' / 같은 날 추가분은 'Day 3-2' */
-export const dayLabel = (e) => `Day ${e.day}${e.sub > 1 ? `-${e.sub}` : ''}`;
-/** 타일·달력용 짧은 번호: '3' / '3-2' */
-export const dayShort = (e) => `${e.day}${e.sub > 1 ? `-${e.sub}` : ''}`;
+/** 몇 번째 일기인지: '#3' */
+export const seqLabel = (e) => `#${e.seq}`;
 export const fmtDate = (s) => {
   const [y, m, d] = String(s).split('-').map(Number);
   return y ? new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';

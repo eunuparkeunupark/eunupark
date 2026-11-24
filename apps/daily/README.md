@@ -4,8 +4,8 @@
 사진은 브라우저에서 압축해 Firestore 문서에 data URL 로 저장한다(원본 긴 변 1600px ≤ 600KB, 썸네일 480px 정사각 ≤ 60KB). 영상은 지원하지 않는다.
 
 - **홈** `#/` – 팔로우한 사람 + 내 일기 카드 피드. 비어 있거나 로그아웃 상태면 공개 일기 둘러보기.
-- **프로필** `#/u/:username` – 아바타 + Day 배지, Follow/Edit, `Photo`(정사각 타일) / `Calendar`(월 달력) 탭.
-- **일기** `#/e/:id` – Day N · 제목 · 기분(5단계 얼굴) · 사진 3장(클릭하면 원본) · 본문 · 좋아요 · 댓글/답글. 아래로 같은 사람의 이전 일기.
+- **프로필** `#/u/:username` – 아바타, Follow/Edit, `Photo`(정사각 타일) / `Calendar`(월 달력) 탭.
+- **일기** `#/e/:id` – #N(몇 번째 일기) · 날짜 · 제목 · 기분(5단계 얼굴) · 사진 3장(클릭하면 원본) · 본문 · 좋아요 · 댓글/답글. 아래로 같은 사람의 이전 일기.
 - **쓰기** `#/new`, `#/e/:id/edit` – 제목, 기분, 사진 3칸, 본문.
 - **설정** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned). Friends = 서로 팔로우.
 - **🔔 알림** – 좋아요·댓글·팔로우.
@@ -16,16 +16,16 @@ public/   index.html, styles.css, app.js(라우터·화면), composer.js(쓰기)
 
 ## 데이터 (Firestore, `daily_*`)
 ```
-daily_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, entryCount(쓴 Day 수), lastDate, lastSub, createdAt, notifSeenAt
+daily_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount(쓴 일기 수), createdAt, notifSeenAt
 daily_usernames/{username}   { uid }
 daily_follows/{a_b}          follower, followee, createdAt
-daily_entries/{id}           uid, day, sub, date, title, mood, thumbs[≤3], body, visibility, likes, views, comments, createdAt
+daily_entries/{id}           uid, seq, date, title, mood, thumbs[≤3], body, visibility, likes, views, comments, createdAt
   /photos/{0|1|2}            { data }   원본(압축) 사진
   /likes/{uid}  /comments/{id}
 daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 ```
 - 일기·알림 문서 ID 는 최신이 먼저 오도록 만든다 → `orderBy` 없이 최신순, 복합 색인 불필요.
-- 번호: 하루에 첫 일기는 `Day N`, 같은 날 더 쓰면 `Day N-2`, `N-3`… (날짜는 브라우저 로컬 날짜 `date`). 프로필 `entryCount`/`lastDate`/`lastSub` 와 같은 배치에서 갱신되고 규칙이 검사한다.
+- 번호: 올린 순서대로 `#1`, `#2`, `#3`… (`seq`, 프로필 `postCount` 와 같은 배치에서 +1, 규칙이 검사). 예전 Day 번호(`day`/`sub`)로 쓴 일기는 본인이 접속하면 올린 순서대로 자동으로 번호가 매겨진다. 날짜(`date`)는 브라우저 로컬 날짜.
 - 공개범위는 일기마다 `visibility` 로 복사해 두고, Account Type 을 바꾸면 내 일기 전부를 함께 바꾼다.
 
 규칙은 저장소 루트 `firebase/firestore.rules` 의 `whydaily` 블록. **게시해야 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
