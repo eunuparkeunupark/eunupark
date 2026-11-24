@@ -207,6 +207,23 @@ async function openViewer(entry, start) {
   try { photos = await data.getPhotos(entry); if (ov.isConnected) show(); } catch (e) { console.warn(e); }
 }
 
+/* ---------- who liked / who read (작성자만) ---------- */
+async function openPeople(entry, kind) {
+  const list = h('div', { class: 'people' }, h('p', { class: 'people-empty' }, 'Loading…'));
+  openModal(h('div', {},
+    h('h2', {}, kind === 'likes' ? 'Liked by' : 'Read by'),
+    list,
+    h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Close'))));
+  let people;
+  try { people = kind === 'likes' ? await data.listLikers(entry) : await data.listViewers(entry); } catch (e) {
+    list.replaceChildren(h('p', { class: 'people-empty' }, errText(e))); return;
+  }
+  list.replaceChildren(...(people.length ? people.map((p) => h('a', {
+    class: 'person', href: `#/u/${p.user.username}`, onClick: closeModal,
+  }, avatarEl(p.user, 36), h('span', { class: 'person-name' }, p.user.name), h('small', {}, timeAgo(p.at))))
+    : [h('p', { class: 'people-empty' }, kind === 'likes' ? 'No likes yet.' : 'No one has read this yet.')]));
+}
+
 /* ---------- entry card (PDF p.1, p.5) ---------- */
 function entryCard(entry) {
   const { author } = entry;
@@ -219,13 +236,38 @@ function entryCard(entry) {
   const commentN = h('span', {}, entry.comments);
   const viewsN = h('span', {}, entry.views);
 
+  const isAuthor = me?.id === author.id;
   const like = h('button', { class: 'like-btn', 'aria-pressed': 'false', 'aria-label': 'Like', onClick: async () => {
     if (!requireLogin()) return;
     try {
       const r = await data.toggleLike(entry);
       like.setAttribute('aria-pressed', String(r.liked)); heartN.textContent = r.likes; entry.likes = r.likes;
     } catch (e) { toast(errText(e)); }
-  } }, icon('heart'), heartN);
+  } }, icon('heart'), isAuthor ? null : heartN);
+  // 작성자만: 숫자를 누르면 누가 좋아요/조회했는지 본다
+  const likesStat = isAuthor
+    ? h('span', { class: 'stat' }, like, h('button', { class: 'stat-btn', type: 'button', 'aria-label': 'Who liked this', onClick: () => openPeople(entry, 'likes') }, heartN))
+    : like;
+  const viewsStat = isAuthor
+    ? h('button', { class: 'stat stat-btn', type: 'button', 'aria-label': 'Who read this', onClick: () => openPeople(entry, 'views') }, icon('eye'), viewsN)
+    : h('span', { class: 'stat' }, icon('eye'), viewsN);
+
+  // 긴 글은 몇 줄만 보여주고 Read more 로 펼친다. 조회는 Read more 를 눌렀을 때만 기록한다.
+  const bodyEl = entry.body ? h('p', { class: 'e-body clamp' }, entry.body) : null;
+  const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
+  readMore.addEventListener('click', async () => {
+    bodyEl.classList.remove('clamp');
+    readMore.hidden = true;
+    try {
+      if (await data.addView(entry)) { entry.views += 1; viewsN.textContent = entry.views; }
+    } catch (e) { console.warn('view', e); }
+  });
+  if (bodyEl) {
+    requestAnimationFrame(() => {
+      if (bodyEl.isConnected && bodyEl.scrollHeight > bodyEl.clientHeight + 2) readMore.hidden = false;
+      else bodyEl.classList.remove('clamp');
+    });
+  }
   if (me) data.isLiked(entry.id).then((v) => like.setAttribute('aria-pressed', String(v))).catch(() => {});
 
   const canComment = !me ? true : me.id === author.id || author.commentPolicy !== 'banned';
@@ -330,10 +372,11 @@ function entryCard(entry) {
     thumbs.length > 0 && h('div', { class: `e-photos n-${thumbs.length}` }, thumbs.map((t, i) => h('button', {
       type: 'button', class: 'e-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i),
     }, h('img', { src: t, alt: '', loading: 'lazy' })))),
-    entry.body && h('p', { class: 'e-body' }, entry.body),
+    bodyEl,
+    bodyEl && readMore,
     h('div', { class: 'e-stats' },
-      like,
-      h('span', { class: 'stat' }, icon('eye'), viewsN),
+      likesStat,
+      viewsStat,
       h('span', { class: 'stat' }, icon('chat'), commentN),
       ownerMenu),
     commentsBox,
@@ -472,11 +515,6 @@ async function viewEntry(id) {
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
     entryCard(entry)), rest);
-
-  const seenKey = `wd-viewed-${entry.id}`;
-  let seen = false;
-  try { seen = !!sessionStorage.getItem(seenKey); sessionStorage.setItem(seenKey, '1'); } catch { /* noop */ }
-  if (!seen && me?.id !== entry.uid) data.addView(entry.id).catch(() => {});
 
   try {
     const older = (await data.listUserEntries(entry.uid)).filter((e) => e.createdAt < entry.createdAt || (e.createdAt === entry.createdAt && e.id > entry.id));

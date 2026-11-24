@@ -143,6 +143,17 @@ main { padding: var(--s4) var(--s4) 96px; }
 
 .e-body { margin: var(--s4) 0 0; font-size: var(--fs-md); line-height: 1.65; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
 
+.e-body.clamp { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.read-more { display: inline-block; margin-top: var(--s1); padding: 4px 0; border: 0; background: none; color: var(--ink); font-size: var(--fs-sm); font-weight: 600; }
+.read-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stat-btn { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; color: inherit; font: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.stat-btn:hover { background: var(--surface); color: var(--ink); }
+.people { display: flex; flex-direction: column; gap: 2px; max-height: 60vh; overflow-y: auto; margin: 0 -8px; }
+.person { display: flex; align-items: center; gap: var(--s3); padding: 8px; border-radius: var(--r-sm); }
+.person:hover { background: var(--surface); }
+.person-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person small { color: var(--muted); font-size: var(--fs-xs); }
+.people-empty { color: var(--muted); font-size: var(--fs-sm); margin: var(--s2) 8px; }
 .e-stats { display: flex; align-items: center; gap: var(--s4); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); min-height: 44px; }
 .stat, .like-btn { display: inline-flex; align-items: center; gap: 6px; }
 .stat .ico svg { width: 16px; height: 16px; }

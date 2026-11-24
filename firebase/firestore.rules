@@ -304,10 +304,13 @@ service cloud.firestore {
           && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && dailyValidEntry(request.resource.data))
-        // 조회수: 볼 수 있는 사람이면 +1
-        || (changed().hasOnly(['views'])
+        // 조회수: 끝까지 읽은(Read more) 다른 사람이 views/{uid} 문서와 함께 +1, 한 사람당 한 번
+        || (signedIn() && changed().hasOnly(['views'])
+          && request.auth.uid != resource.data.uid
           && request.resource.data.views == resource.data.views + 1
-          && dailyCanSee(resource.data.uid, resource.data.visibility))
+          && dailyCanSee(resource.data.uid, resource.data.visibility)
+          && !exists(/databases/$(database)/documents/daily_entries/$(entryId)/views/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/daily_entries/$(entryId)/views/$(request.auth.uid)))
         // 좋아요: like 문서와 함께 ±1
         || (signedIn() && changed().hasOnly(['likes'])
           && dailyCanSee(resource.data.uid, resource.data.visibility)
@@ -338,8 +341,21 @@ service cloud.firestore {
         allow delete: if signedIn() && dailyEntry(entryId).uid == request.auth.uid;
       }
 
+      // 읽은 사람 기록(작성자만 목록을 본다)
+      match /views/{uid} {
+        allow read: if isUser(uid) || isUser(dailyEntry(entryId).uid);
+        allow create: if isUser(uid)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && dailyEntry(entryId).uid != uid
+          && getAfter(/databases/$(database)/documents/daily_entries/$(entryId)).data.views == dailyEntry(entryId).views + 1;
+        allow update: if false;
+        allow delete: if isUser(dailyEntry(entryId).uid);
+      }
+
+      // 좋아요: 본인 것과, 작성자는 누가 눌렀는지 목록을 본다
       match /likes/{uid} {
-        allow read: if true;
+        allow read: if isUser(uid) || isUser(dailyEntry(entryId).uid);
         allow create: if isUser(uid) && request.resource.data.keys().hasOnly(['createdAt']);
         allow delete: if isUser(uid) || isUser(dailyEntry(entryId).uid);
       }

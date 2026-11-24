@@ -4,7 +4,7 @@
 //   daily_follows/{a_b}          follower(a), followee(b), createdAt
 //   daily_entries/{id}           uid, seq(몇 번째 일기), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
 //     /photos/{0|1|2}            { data }  원본(압축) 사진
-//     /likes/{uid}  /comments/{id}(uid, parentId, body, createdAt)
+//     /likes/{uid}  /views/{uid}(Read more 로 읽은 사람, 작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
 //   daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 // 일기·알림 문서 ID 는 "최신이 먼저" 정렬되게 만든다(timeId) → orderBy 없이도 최신순이라 복합 색인이 필요 없다.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
@@ -357,7 +357,7 @@ export async function updateEntry(entry, { title, mood, body, photos }) {
 export async function deleteEntry(entry) {
   const entryRef = doc(db, 'daily_entries', entry.id);
   try {
-    for (const sub of ['comments', 'likes']) {
+    for (const sub of ['comments', 'likes', 'views']) {
       const docs = (await getDocs(collection(entryRef, sub))).docs;
       for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
@@ -372,7 +372,26 @@ export async function deleteEntry(entry) {
   await batch.commit();
 }
 
-export const addView = (id) => writeBatch(db).update(doc(db, 'daily_entries', id), { views: increment(1) }).commit();
+/** Read more 를 눌러 끝까지 읽었을 때만 조회로 센다. 한 사람당 한 번, 작성자 본인은 세지 않는다. 셌으면 true. */
+export async function addView(entry) {
+  const uid = currentUid();
+  if (!uid || uid === entry.uid) return false;
+  const viewRef = doc(db, 'daily_entries', entry.id, 'views', uid);
+  if ((await getDoc(viewRef)).exists()) return false;
+  const batch = writeBatch(db);
+  batch.set(viewRef, { createdAt: serverTimestamp() });
+  batch.update(doc(db, 'daily_entries', entry.id), { views: increment(1) });
+  await batch.commit();
+  return true;
+}
+
+async function people(entry, sub) {
+  const snap = await getDocs(query(collection(db, 'daily_entries', entry.id, sub), orderBy('createdAt', 'desc'), limit(500)));
+  return Promise.all(snap.docs.map(async (d) => ({ user: await getUserById(d.id), at: ms(d.data().createdAt) })));
+}
+/** 작성자만: 좋아요 누른 사람 / 읽은 사람 목록(최신순) */
+export const listLikers = (entry) => people(entry, 'likes');
+export const listViewers = (entry) => people(entry, 'views');
 
 export async function toggleLike(entry) {
   const uid = currentUid();
