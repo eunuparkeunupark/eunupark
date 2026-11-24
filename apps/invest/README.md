@@ -127,7 +127,7 @@ firestore.rules  Firestore 보안 규칙
 
 ## 디자인 (WhyStudy 디자인 시스템)
 - `public/style.css` 맨 위 `:root` 토큰만 사용: 색(중립 + 포인트 초록 `--accent`(#6cc373, 로고 `$` 박스색) + 상태색 ok/bad/warn/info), 글자 5단계(12/14/16/20/28), 둥글기 4종(8/12/16/pill), 간격 4의 배수.
-- 로고: `public/logo.png`(이미지), 파비콘 `public/favicon.png`. Playfair 글꼴은 로고가 이미지라 불필요해 제거.
+- 로고: 공통 규격 텍스트 로고(Outfit). 탭 아이콘 `public/favicon.svg`·`apple-touch-icon.png` 은 `scripts/make-icons.py` 로 만든다.
 - 부품: `.btn`(알약·흰 바탕·테두리, primary=검정), `.pillgroup`(고르는 선택지: 언어·시장·기간·뉴스 필터·페이지), `.seg`(화면 전환: ♥/?), `.card`, 배지(원 안 글자).
 - 의미색(초록/빨강/주황)은 상태(상·악, 매수·매도, 신뢰도)에만 사용. 읽는 글(뉴스 설명·이슈 요약)은 Noto Serif.
 - 다크 모드는 디자인 규칙에 없어 제거함.
