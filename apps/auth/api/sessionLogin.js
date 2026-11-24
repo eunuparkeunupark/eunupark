@@ -2,10 +2,11 @@
 // 로그인 페이지(auth origin)에서만 호출. Firebase ID 토큰 → 세션 쿠키(Domain=.eunupark.com).
 // 응답: { redirect }  (returnUrl 을 서버에서 검증한 결과; 허용되지 않으면 기본 홈)
 
-import { adminAuth, ServerConfigError } from '../lib/admin.js'
+import { adminAuth, adminDb, ServerConfigError } from '../lib/admin.js'
 import { MAX_AUTH_AGE_SEC, SESSION_MS, settings } from '../lib/config.js'
 import { json, sessionCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
+import { recordLogin } from '../lib/members.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -38,6 +39,10 @@ export default async function handler(req, res) {
       return json(res, 401, { error: 'recent_login_required' })
     }
     const cookie = await auth.createSessionCookie(idToken, { expiresIn: SESSION_MS })
+    // 가입자 목록 기록(wae_members). 실패해도 로그인은 계속한다.
+    await Promise.resolve()
+      .then(() => recordLogin(adminDb(), decoded, returnUrl))
+      .catch((err) => console.error('recordLogin failed:', err?.code ?? err?.message))
     res.setHeader('Set-Cookie', sessionCookie(cookie, SESSION_MS / 1000))
     return json(res, 200, { redirect: safeReturnUrl(returnUrl, { allowLocalhost }) })
   } catch (err) {

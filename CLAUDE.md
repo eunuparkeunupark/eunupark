@@ -69,5 +69,10 @@ cd apps/auth && npm test    # 인증 서버 단위 테스트
 cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
 ```
 
+## 가입자 목록
+- auth 서버가 로그인할 때 `wae_members/{uid}`(이름·이메일·마지막 로그인·횟수·들어온 서비스)를 기록한다(`apps/auth/lib/members.js`). 클라이언트는 이 컬렉션에 접근할 수 없다(규칙 + 테스트).
+- `GET auth.eunupark.com/api/members`는 Vercel auth 프로젝트 환경변수 `ADMIN_EMAILS`(쉼표 구분)에 있는 인증된 이메일만, 메인(`eunupark.com`) Origin에서만 읽을 수 있다. Firebase Auth 사용자 목록과 합쳐서 기록 이전 가입자도 나온다.
+- 메인 왼쪽 위 점: 관리자면 가입자 표(`apps/home/members.js`), 아니면 예전처럼 편집 비밀번호.
+
 ## 아직 안 된 것
 - whyconnect의 Cloud Storage(사진·영상 업로드)는 Blaze 요금제 전환 전까지 꺼져 있다(`apps/connect/public/firebase-config.js`의 `storageEnabled`).
