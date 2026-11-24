@@ -1,0 +1,77 @@
+# 바뀐 앱만 Vercel 에 배포한다.
+# Vercel 의 Git 자동 배포는 각 앱 vercel.json 의 git.deploymentEnabled=false 로 꺼 두었다(모노레포라서 푸시 한 번에
+# 프로젝트 12개가 모두 배포를 시도해 Hobby 요금제의 하루 배포 한도를 다 써 버렸다).
+# 필요한 것: 저장소 Secret VERCEL_TOKEN (Vercel → Account Settings → Tokens 에서 eunupark 팀 범위로 만든 토큰).
+# 수동 배포: Actions → deploy → Run workflow → apps 에 "daily memo" 처럼 폴더 이름(또는 all).
+name: deploy
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**']
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: '배포할 앱 폴더 이름(공백으로 구분, 예: "daily memo") 또는 all'
+        required: true
+        default: all
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_ORG_ID: team_jOLBvcbC6bplmyhLOihfY2Tw
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick apps
+        id: pick
+        env:
+          INPUT_APPS: ${{ inputs.apps }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            apps="$INPUT_APPS"
+            [ "$apps" = all ] && apps=$(ls apps)
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            apps=$(ls apps)
+          else
+            apps=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" -- apps | cut -d/ -f2 | sort -u)
+          fi
+          apps=$(echo $apps)
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "Apps to deploy: ${apps:-(none)}"
+      - name: Deploy
+        if: steps.pick.outputs.apps != ''
+        env:
+          APPS: ${{ steps.pick.outputs.apps }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Secret VERCEL_TOKEN 이 없다. GitHub → Settings → Secrets and variables → Actions 에 추가할 것."
+            exit 1
+          fi
+          # 앱 폴더 → Vercel 프로젝트 이름
+          declare -A PROJECT=(
+            [auth]=auth [connect]=whyconnect [daily]=whydaily [design]=whydesign [games]=whygames
+            [home]=eunupark [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy
+          )
+          failed=""
+          for app in $APPS; do
+            name="${PROJECT[$app]:-}"
+            if [ -z "$name" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
+            id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v9/projects/$name?teamId=$VERCEL_ORG_ID" | jq -r .id) || id=""
+            if [ -z "$id" ] || [ "$id" = null ]; then echo "::error::Vercel 프로젝트 $name 를 찾지 못함"; failed="$failed $app"; continue; fi
+            echo "::group::$app → $name ($id)"
+            # 저장소 루트에서 배포하면 프로젝트의 Root Directory(apps/<app>) 설정이 그대로 적용된다.
+            if VERCEL_PROJECT_ID="$id" npx --yes vercel@65.10.0 deploy --prod --yes --token "$VERCEL_TOKEN"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"; echo "::error::$app 배포 실패"; failed="$failed $app"
+            fi
+          done
+          [ -z "$failed" ] || { echo "실패:$failed"; exit 1; }
