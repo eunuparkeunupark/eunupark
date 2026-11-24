@@ -91,7 +91,12 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .mkt { text-align: center; font-size: var(--fs-xs); color: var(--text-3); margin: 0 0 8px; }
 .mkt span.on { color: var(--ok-ink); } .mkt span.on::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
 .mkt .sep { font-style: normal; margin: 0 8px; color: var(--border-strong); }
-.auth { display: flex; align-items: center; }
+.auth { display: flex; align-items: center; position: static; transform: none; gap: 0; font-size: inherit; }
+/* 예전 헤더 규칙(가운데 정렬·28px 사진)이 캐시에 남아 섞여도 공통 규격이 이기도록 */
+.top.w-header { text-align: left; min-height: 0; }
+.top .w-logo { font-size: 26px; line-height: 1; }
+.auth .w-avatar img { width: 100%; height: 100%; border: 0; border-radius: 0; }
+@media (max-width: 720px) { .top .w-logo { font-size: 22px; } }
 .banner {
   max-width: 880px; margin: 8px auto 0; padding: 8px 16px; border-radius: var(--r-md);
   background: var(--warn-soft); border: 1px solid var(--warn); color: var(--warn-ink); font-size: var(--fs-xs); text-align: center;
