@@ -53,6 +53,7 @@
 - 의존성은 Dependabot(`.github/dependabot.yml`)이 PR로 올린다. CI가 초록색일 때만 머지한다. `firebase-admin` 메이저 업데이트는 막아 두었다.
 - Vercel은 각 프로젝트의 Ignored Build Step으로 자기 폴더가 바뀐 커밋만 배포한다. 앱 밖의 파일(예: `apps/auth/public/client.js`)에 기대는 빌드를 새로 만들면 이 규칙을 다시 본다.
   - `ignoreCommand`는 0(건너뜀)·1(빌드) 말고 다른 코드로 끝나면 **배포 실패**가 된다. Vercel은 얕게 클론하므로 마지막 배포 커밋이 클론에 없을 수 있다(`fatal: bad object` → exit 128). 그래서 `git cat-file -e`로 먼저 확인하고 끝에 `|| false`를 둔다. 모든 앱의 `vercel.json`이 같은 명령을 쓴다.
+  - 같은 커밋을 기능 브랜치에 먼저 푸시하고 바로 `main`으로 올리면 Vercel이 미리보기만 만들고 **production 배포를 만들지 않을 수 있다**. `main`으로 합칠 때는 `main`에 먼저 푸시하고, 그래도 안 생기면 대시보드에서 Redeploy 한다.
 - 새 앱을 추가하거나 기존 앱을 SSO/통합 Firebase로 옮길 때는 `.claude/skills/new-app` 스킬을 따른다.
 - 원본(옛) 저장소에서 코드를 가져올 때는 **모든 브랜치**를 확인한다(기본 브랜치만 가져와서 최신 버전이 빠진 적이 있다).
 
