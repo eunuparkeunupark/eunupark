@@ -1,5 +1,5 @@
 // 일기 쓰기/수정 화면 (PDF p.6): Day N · 제목 · 기분 5단계 · 사진 3칸 · 본문
-import { h, icon, moodFace, toast, dayLabel, fmtDate } from './ui.js';
+import { h, icon, moodFace, toast, seqLabel, fmtDate } from './ui.js';
 import { compressPhoto, safeImg } from './image.js';
 
 export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
@@ -65,7 +65,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
           go(`#/e/${entry.id}`);
         } else {
           const r = await data.createEntry({ title: t, mood, body: body.value.trim(), photos });
-          toast(`${dayLabel(r)} saved`);
+          toast(`${seqLabel(r)} saved`);
           go(`#/e/${r.id}`);
         }
       } catch (ex) {
@@ -74,7 +74,7 @@ export function renderComposer({ app, me, entry, next, data, go, pageOf }) {
       }
     },
   },
-  h('div', { class: 'c-day e-day' }, h('b', {}, dayLabel(editing ? entry : next)), h('span', { class: 'e-date' }, fmtDate((editing ? entry : next).date))),
+  h('div', { class: 'c-day e-day' }, h('b', {}, seqLabel(editing ? entry : next)), h('span', { class: 'e-date' }, fmtDate((editing ? entry : next).date))),
   h('div', { class: 'c-top' }, title, moods),
   slotBox,
   body,

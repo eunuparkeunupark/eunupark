@@ -2,7 +2,7 @@
 import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
-import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, dayLabel, dayShort, fmtDate, localDate } from './ui.js';
+import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, seqLabel, fmtDate, localDate } from './ui.js';
 import { createGate, mountProfile } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -324,7 +324,7 @@ function entryCard(entry) {
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
-        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, dayLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
+        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
         h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
       h('span', { class: 'e-mood', title: `Mood ${entry.mood}/5` }, moodFace(entry.mood, true))),
     thumbs.length > 0 && h('div', { class: `e-photos n-${thumbs.length}` }, thumbs.map((t, i) => h('button', {
@@ -354,9 +354,9 @@ async function viewHome() {
 /* ---------- profile (PDF p.2, p.3) ---------- */
 function gridCard(e) {
   const t = safeImg(e.thumbs[0]);
-  return h('a', { class: `tile mood-${e.mood}${t ? '' : ' no-photo'}`, href: `#/e/${e.id}`, 'aria-label': `${dayLabel(e)}: ${e.title}` },
+  return h('a', { class: `tile mood-${e.mood}${t ? '' : ' no-photo'}`, href: `#/e/${e.id}`, 'aria-label': `${seqLabel(e)}: ${e.title}` },
     t && h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }),
-    h('span', { class: `tile-day${e.sub > 1 ? ' long' : ''}` }, dayShort(e)),
+    h('span', { class: 'tile-day' }, e.seq),
     h('span', { class: 'tile-title' }, e.title),
     h('span', { class: 'tile-stats' }, h('span', {}, icon('heart'), e.likes), h('span', {}, icon('eye'), e.views), h('span', {}, icon('chat'), e.comments)));
 }
@@ -380,13 +380,14 @@ function calendar(entries) {
     const cells = [];
     for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal-cell blank' }));
     for (let d = 1; d <= days; d++) {
-      const list = byDay.get(`${y}-${m}-${d}`) || [];
-      const e = list[0];
-      const t = e && safeImg(e.thumbs[0]);
+      const list = (byDay.get(`${y}-${m}-${d}`) || []).slice().sort((a, b) => a.seq - b.seq);
+      const cover = list.find((x) => safeImg(x.thumbs[0]));
+      const t = cover && safeImg(cover.thumbs[0]);
       const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
-      cells.push(e
-        ? h('a', { class: `cal-cell has mood-${e.mood}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}`, href: `#/e/${e.id}`, title: list.map((x) => `${dayLabel(x)}: ${x.title}`).join('\n') },
-          t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d), h('span', { class: 'cal-n' }, dayShort(e)), list.length > 1 && h('span', { class: 'cal-more' }, `+${list.length - 1}`))
+      cells.push(list.length
+        ? h('div', { class: `cal-cell has mood-${list[0].mood}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
+          t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d),
+          h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: `${seqLabel(x)}: ${x.title}` }, x.seq))))
         : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
     }
     box.replaceChildren(
@@ -449,7 +450,7 @@ async function viewProfile(username) {
 
   app.replaceChildren(
     h('section', { class: 'profile' },
-      h('div', { class: 'p-avatar' }, avatarEl(profile, 104), profile.entryCount > 0 && h('span', { class: 'p-badge', title: 'Days written' }, profile.entryCount)),
+      h('div', { class: 'p-avatar' }, avatarEl(profile, 104)),
       h('h1', {}, profile.name),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, followersN, ' followers · ', h('b', {}, counts.following), ' following'),
@@ -466,7 +467,7 @@ async function viewEntry(id) {
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this diary.' : errText(e));
   }
   if (!entry) return status('error-box', 'Diary not found');
-  document.title = `${dayLabel(entry)}: ${entry.title} · WhyDaily`;
+  document.title = `${seqLabel(entry)}: ${entry.title} · WhyDaily`;
   const rest = h('div', { class: 'feed rest' });
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
@@ -506,7 +507,7 @@ async function route() {
       if (!entry || entry.uid !== me.id) return status('error-box', 'You can only edit your own diary.');
       try { entry.photos = await data.getPhotos(entry); } catch { entry.photos = entry.thumbs.slice(); }
     }
-    const next = entry ? null : await data.nextDay(me).catch(() => ({ day: me.entryCount + 1, sub: 1, date: localDate() }));
+    const next = entry ? null : await data.nextSeq(me).catch(() => ({ seq: (me.postCount || 0) + 1, date: localDate() }));
     if (token !== routeToken) return;
     cleanup = renderComposer({ app, me, entry, next, data, go, pageOf });
     return;
