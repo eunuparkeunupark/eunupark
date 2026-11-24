@@ -200,3 +200,13 @@ test('games: 파티는 방장만 만들고, 코드로만 조회(목록 불가)',
   await assertSucceeds(updateDoc(doc(user('u2'), 'games_parties/ABCDE'), { memberIds: ['u1', 'u2'] }), '참가: members 만 변경')
   await assertFails(updateDoc(doc(user('u2'), 'games_parties/ABCDE'), { hostUid: 'u2' }), '방장 탈취')
 })
+
+/* ───────────── WAE 가입자 목록 ───────────── */
+test('wae_members: 클라이언트는 본인 문서도 읽기·쓰기·목록 불가(서버 전용)', async () => {
+  await seed((db) => setDoc(doc(db, 'wae_members/u1'), { email: 'a@x.com', loginCount: 1 }))
+  await assertFails(getDoc(doc(user('u1'), 'wae_members/u1')))
+  await assertFails(getDoc(doc(ssoUser('u1', OWNER), 'wae_members/u1')), '소유자 이메일이어도')
+  await assertFails(getDocs(collection(user('u1'), 'wae_members')))
+  await assertFails(setDoc(doc(user('u1'), 'wae_members/u1'), { loginCount: 999 }))
+  await assertFails(getDoc(doc(anon(), 'wae_members/u1')))
+})

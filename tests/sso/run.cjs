@@ -18,6 +18,7 @@ const APPS = {
   games: { port: 8772, dir: 'apps/games' },
   daily: { port: 8773, dir: 'apps/daily/public' },
   design: { port: 8774, dir: 'apps/design' },
+  home: { port: 8775, dir: 'apps/home' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 

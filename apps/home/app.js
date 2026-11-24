@@ -308,11 +308,17 @@
     var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
     return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
   }
-  document.getElementById('unlock').addEventListener('click', async function () {
-    if (edit) { edit = false; page = 1; render(); return; }
+  async function askEdit() {
     var p = prompt('Password');
     if (!p) return;
     if ((await sha(p)) === PASS_HASH) { edit = true; render(); } else { alert('Wrong password'); }
+  }
+  window.WAE_EDIT = askEdit; // 가입자 목록 창의 "편집 모드" 버튼이 쓴다
+  // 왼쪽 위 점: 편집 중이면 편집 종료. 관리자로 로그인돼 있으면 가입자 목록(members.js), 아니면 편집 비밀번호.
+  document.getElementById('unlock').addEventListener('click', async function () {
+    if (edit) { edit = false; page = 1; render(); return; }
+    if (window.WAE_MEMBERS && (await window.WAE_MEMBERS.open())) return;
+    askEdit();
   });
 
   render();
