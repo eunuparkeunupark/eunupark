@@ -3,7 +3,8 @@
   var NS = 'http://www.w3.org/2000/svg';
   var wrap = document.getElementById('twrap'), cv = document.getElementById('tcanvas');
   var tools = document.getElementById('ttools'), back = document.getElementById('tback');
-  var DEF_W = [440, 0, 200, 100, 100, 54], ROW_H = [100, 130, 115, 110, 56, 60], ROW_GAP = [80, 60, 100, 100, 100, 100];
+  // every box on the same row (depth) has the same size
+  var DEF_W = [440, 280, 132, 100, 74, 74], ROW_H = [100, 130, 115, 110, 56, 40], ROW_GAP = [80, 60, 100, 100, 100, 100];
   var sel = null, zoomId = null, linking = false, W = 1000, H = 800, fullT = null;
 
   function T() {
@@ -40,9 +41,9 @@
   var pos = {};
   function shift(n, dx) { walk(n, 0, null, function (c) { pos[c.id].x += dx; }); }
   function place(n, d, left) {
-    var own = n.w || DEF_W[Math.min(d, DEF_W.length - 1)], ks = kids(n), cx = left;
+    var own = DEF_W[Math.min(d, DEF_W.length - 1)], ks = kids(n), cx = left;
     if (n.stack) {
-      ks.forEach(function (c, j) { pos[c.id] = { x: left, y: rowY(d + 1) + j * 30, w: own, h: 26, d: d + 1, chip: 1 }; });
+      ks.forEach(function (c, j) { pos[c.id] = { x: left, y: rowY(d + 1) + j * 44, w: own, h: 40, d: d + 1, chip: 1 }; });
       pos[n.id] = { x: left, y: rowY(d), w: own, h: rowH(d), d: d };
       return own;
     }
@@ -55,8 +56,7 @@
       cx += place(c, d + 1, cx);
     });
     var kw = cx - left, sw;
-    if (d === 1) { own = Math.max(kw, own || 120); sw = own; }
-    else if (own > kw) { ks.forEach(function (c) { shift(c, (own - kw) / 2); }); sw = own; }
+    if (own > kw) { ks.forEach(function (c) { shift(c, (own - kw) / 2); }); sw = own; }
     else sw = kw;
     pos[n.id] = { x: left + (sw - own) / 2, y: rowY(d), w: own, h: rowH(d), d: d };
     return sw;

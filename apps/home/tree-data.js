@@ -12,7 +12,7 @@ var TREE_DEFAULT = (function () {
   var root = N('Wae', [
     N('Digital AI', { c: '#cfe2f3' }, [
       Y0 = N('Y0-5 / $0\nAI Platform', [
-        N('Platform', { w: 150, tb: 1 })
+        N('Platform', { tb: 1 })
       ]),
       Y5 = N('Y5-10 / $50M\nAI Data Factory', [
         N('B2B Data Transaction'),
@@ -23,23 +23,23 @@ var TREE_DEFAULT = (function () {
     ]),
     N('Physical AI', { c: '#d9ead3' }, [
       Y10 = N('Y10-20 / $1B\nAI SCM Factory', [
-        N('B2B Factory Technology Transaction', [N('AS', { w: 50 }), N('Install', { w: 50 })]),
-        N('Own AI SCM Factory', [N('OEM', { w: 50 }), OWNP = N('Own Product', { w: 50 })])
+        N('B2B Factory Technology Transaction', [N('AS'), N('Install')]),
+        N('Own AI SCM Factory', [N('OEM'), OWNP = N('Own Product')])
       ]),
       Y20 = N('Y20-30 / $10B\nRetail & Market Outlets', [
-        N('Kiosk Tech Transaction', [AS1 = N('AS', { w: 50 }), N('Install', { w: 50 })]),
+        N('Kiosk Tech Transaction', [AS1 = N('AS'), N('Install')]),
         INF = N('Infinite Custom Apparel')
       ])
     ]),
     N('Infrastructure & Tech', { c: '#d5b8a8' }, [
-      N('Energy', { w: 130 }), N('Tech & Robotics Lab', { w: 130 })
+      N('Energy'), N('Tech & Robotics Lab')
     ]),
     N('Business & Finance', { c: '#f4cccc' }, [
-      N('Fundraising & Investing', { w: 88 }), N('Financial Management', { w: 88 }),
-      N('People HR', { w: 88 }), N('Procurement & Logistics', { w: 88 })
+      N('Fundraising & Investing'), N('Financial Management'),
+      N('People HR'), N('Procurement & Logistics')
     ]),
     N('Governance', { c: '#fff2cc' }, [
-      N('Cyber security', { w: 88 }), N('IP & Legal', { w: 88 }), N('PR', { w: 88 }), N('Trust & Safety', { w: 88 })
+      N('Cyber security'), N('IP & Legal'), N('PR'), N('Trust & Safety')
     ])
   ]);
   return {

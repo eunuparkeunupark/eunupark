@@ -6,7 +6,6 @@
   var edit = false;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) st = s; } catch (e) {}
-  if (!st.dg) st.dg = JSON.parse(JSON.stringify(DIAGRAM_DEFAULT));
   var page = 1;
 
   // ---- undo / redo (snapshots of the whole state, debounced)
@@ -22,7 +21,7 @@
   }
   function restoreHist(i) {
     hi = i; st = JSON.parse(hist[hi]);
-    save(); render(); if (window.DIAGRAM) DIAGRAM.render(); if (window.TREE) TREE.render();
+    save(); render(); if (window.TREE) TREE.render();
     syncUndoBtns();
   }
   function undo() { flushHist(); if (hi > 0) restoreHist(hi - 1); }
@@ -49,7 +48,7 @@
     return out;
   };
   APP.setCell = function (gid, i, f, v) { if (i === null) st.v[gid + ':label|n'] = v; else set(gid, i, f, v); };
-  var PAGES = 3; // 1 = org tree, 2 = service table, 3 = free diagram
+  var PAGES = 2; // 1 = org tree, 2 = service table
   var gmap = {};
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -140,17 +139,15 @@
     b.className = 'board editing';
     b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
     document.body.classList.toggle('tableview', edit);
-    var p0 = edit && page === 1, p1 = edit && page === 2, p2 = edit && page === 3;
+    var p0 = edit && page === 1, p1 = edit && page === 2;
     document.body.classList.toggle('treepage', p0);
     document.getElementById('treepg').hidden = !p0;
     document.getElementById('stage').hidden = !p1;
-    document.getElementById('page2').hidden = !p2;
     document.getElementById('links').hidden = edit;
     ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
     ['pager', 'undoBar'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
     document.getElementById('pgLabel').textContent = page + ' / ' + PAGES;
     syncUndoBtns();
-    if (p2 && window.DIAGRAM) { DIAGRAM.render(); DIAGRAM.fit(); }
     if (p0 && window.TREE) TREE.render();
     if (edit) { b.innerHTML = h; fitNames(); } else { b.innerHTML = ''; renderLinks(); }
   }
@@ -321,7 +318,6 @@
     if (k === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); }
     else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
   });
-  window.addEventListener('resize', function () { if (edit && page === 3 && window.DIAGRAM) DIAGRAM.fit(); });
 
   // ---- unlock
   async function sha(s) {
