@@ -22,7 +22,7 @@
   }
   function restoreHist(i) {
     hi = i; st = JSON.parse(hist[hi]);
-    save(); render(); if (window.DIAGRAM) DIAGRAM.render();
+    save(); render(); if (window.DIAGRAM) DIAGRAM.render(); if (window.TREE) TREE.render();
     syncUndoBtns();
   }
   function undo() { flushHist(); if (hi > 0) restoreHist(hi - 1); }
@@ -32,7 +32,24 @@
     if (u) u.disabled = hi <= 0;
     if (r) r.disabled = hi >= hist.length - 1;
   }
-  window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); } };
+  window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); }, go: function (n) { page = n; render(); } };
+  // the service table, read by the org tree (page 1) to show it under the node flagged tb
+  APP.table = function () {
+    var out = [];
+    [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
+      groupsFor(sd[0]).forEach(function (g) {
+        var lk = g.id + ':label', items = [];
+        for (var i = 0; i < sd[1]; i++) {
+          var n = get(g.id, i, 'n');
+          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'u'), c: get(g.id, i, 'c') });
+        }
+        out.push({ gid: g.id, name: st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, color: st.v[lk + '|color'] || g.color, items: items });
+      });
+    });
+    return out;
+  };
+  APP.setCell = function (gid, i, f, v) { if (i === null) st.v[gid + ':label|n'] = v; else set(gid, i, f, v); };
+  var PAGES = 3; // 1 = org tree, 2 = service table, 3 = free diagram
   var gmap = {};
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -123,15 +140,18 @@
     b.className = 'board editing';
     b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
     document.body.classList.toggle('tableview', edit);
-    var p1 = edit && page === 1, p2 = edit && page === 2;
+    var p0 = edit && page === 1, p1 = edit && page === 2, p2 = edit && page === 3;
+    document.body.classList.toggle('treepage', p0);
+    document.getElementById('treepg').hidden = !p0;
     document.getElementById('stage').hidden = !p1;
     document.getElementById('page2').hidden = !p2;
     document.getElementById('links').hidden = edit;
     ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
     ['pager', 'undoBar'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
-    document.getElementById('pgLabel').textContent = page + ' / 2';
+    document.getElementById('pgLabel').textContent = page + ' / ' + PAGES;
     syncUndoBtns();
     if (p2 && window.DIAGRAM) { DIAGRAM.render(); DIAGRAM.fit(); }
+    if (p0 && window.TREE) TREE.render();
     if (edit) { b.innerHTML = h; fitNames(); } else { b.innerHTML = ''; renderLinks(); }
   }
 
@@ -289,19 +309,19 @@
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape') endDrag(false); });
 
   // ---- pager, undo/redo buttons and shortcuts
-  document.getElementById('prevPg').addEventListener('click', function () { page = page === 1 ? 2 : 1; render(); });
-  document.getElementById('nextPg').addEventListener('click', function () { page = page === 1 ? 2 : 1; render(); });
+  document.getElementById('prevPg').addEventListener('click', function () { page = page === 1 ? PAGES : page - 1; render(); });
+  document.getElementById('nextPg').addEventListener('click', function () { page = page === PAGES ? 1 : page + 1; render(); });
   document.getElementById('undoBtn').addEventListener('click', undo);
   document.getElementById('redoBtn').addEventListener('click', redo);
   window.addEventListener('keydown', function (e) {
     if (!edit || !(e.ctrlKey || e.metaKey)) return;
     var k = e.key.toLowerCase();
     var ae = document.activeElement;
-    if (ae && ae.classList && ae.classList.contains('dt') && ae.isContentEditable) return; // native undo while typing in a shape
+    if (ae && ae.isContentEditable && ae.closest && ae.closest('.dt, .tn')) return; // native undo while typing in a shape
     if (k === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); }
     else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
   });
-  window.addEventListener('resize', function () { if (edit && page === 2 && window.DIAGRAM) DIAGRAM.fit(); });
+  window.addEventListener('resize', function () { if (edit && page === 3 && window.DIAGRAM) DIAGRAM.fit(); });
 
   // ---- unlock
   async function sha(s) {
