@@ -69,34 +69,9 @@
       <button id="addB" type="button" aria-label="Add row">+</button>
       <button id="subB" type="button" aria-label="Remove row">&minus;</button>
     </div>
-    <section id="page2" class="page2" hidden>
-      <div id="dtools" class="dtools">
-        <button type="button" data-add="box">+ Box</button>
-        <button type="button" data-add="group">+ Container</button>
-        <button type="button" data-add="arrow">+ Arrow</button>
-        <button type="button" data-add="line">+ Line</button>
-        <span class="sep"></span>
-        <label title="Fill">Fill<input id="tFill" type="color" value="#ffffff" /></label>
-        <label title="Border / line color">Line<input id="tStroke" type="color" value="#555555" /></label>
-        <label title="Text color">Text<input id="tText" type="color" value="#111111" /></label>
-        <label title="Font size">Size<input id="tSize" type="number" min="6" max="80" value="16" /></label>
-        <label title="Border / line width">W<input id="tW" type="number" min="0" max="12" step="0.5" value="1.5" /></label>
-        <label title="Corner radius">R<input id="tRad" type="number" min="0" max="80" value="8" /></label>
-        <button type="button" id="tBold" title="Bold">B</button>
-        <button type="button" id="tDash" title="Dashed">- -</button>
-        <button type="button" id="tHead" title="Arrow head">&rarr;|</button>
-        <span class="sep"></span>
-        <button type="button" id="tDup">Duplicate</button>
-        <button type="button" id="tFront">Front</button>
-        <button type="button" id="tBack">Back</button>
-        <button type="button" id="tDel">Delete</button>
-      </div>
-      <div id="dwrap" class="dwrap"><div id="dcanvas" class="dcanvas"></div></div>
-    </section>
-
     <div id="pager" class="pager" hidden>
       <button id="prevPg" type="button" aria-label="Previous page">&#9664;</button>
-      <span id="pgLabel">1 / 3</span>
+      <span id="pgLabel">1 / 2</span>
       <button id="nextPg" type="button" aria-label="Next page">&#9654;</button>
     </div>
 
@@ -131,10 +106,8 @@
   </dialog>
 
   <script src="data.js"></script>
-  <script src="diagram-data.js"></script>
   <script src="tree-data.js"></script>
   <script src="app.js"></script>
-  <script src="diagram.js"></script>
   <script src="tree.js"></script>
   <script src="landing.js"></script>
   <script type="module" src="members.js"></script>
