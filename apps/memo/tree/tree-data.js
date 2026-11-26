@@ -31,14 +31,14 @@ var TREE_DEFAULT = (function () {
         INF = N('Infinite Custom Apparel')
       ])
     ]),
-    N('Infrastructure & Tech', { c: '#d5b8a8' }, [
+    N('Infrastructure & Tech', { fl: 2, c: '#d5b8a8' }, [
       N('Energy'), N('Tech & Robotics Lab')
     ]),
-    N('Business & Finance', { c: '#f4cccc' }, [
+    N('Business & Finance', { fl: 2, c: '#f4cccc' }, [
       N('Fundraising & Investing'), N('Financial Management'),
       N('People HR'), N('Procurement & Logistics')
     ]),
-    N('Governance', { c: '#fff2cc' }, [
+    N('Governance', { fl: 2, c: '#fff2cc' }, [
       N('Cyber security'), N('IP & Legal'), N('PR'), N('Trust & Safety')
     ])
   ]);

@@ -1,6 +1,6 @@
 // WAE 가입자 목록 창. 왼쪽 위 점(app.js)을 누르면 열린다.
 // auth.eunupark.com/api/members 가 관리자(ADMIN_EMAILS)에게만 목록을 준다. 로그인 안 했거나 관리자가 아니면
-// open() 이 false 를 돌려주고, 점은 예전처럼 편집 비밀번호를 묻는다.
+// open() 이 false 를 돌려주고 아무 일도 일어나지 않는다.
 var AUTH = 'https://auth.eunupark.com';
 var dlg = null, rows = [], filter = '';
 
@@ -70,7 +70,6 @@ function build() {
       el('span', { class: 'mb-count' }),
       el('span', { class: 'mb-sp' }),
       el('button', { type: 'button', class: 'w-btn w-sm w-in', text: 'CSV', on: { click: csv } }),
-      el('button', { type: 'button', class: 'w-btn w-sm w-in', text: '편집 모드', on: { click: function () { dlg.close(); window.WAE_EDIT && window.WAE_EDIT(); } } }),
       el('button', { type: 'button', class: 'w-btn w-sm w-ghost', 'aria-label': '닫기', text: '✕', on: { click: function () { dlg.close(); } } }),
     ]),
     el('input', { class: 'w-input mb-q', type: 'search', placeholder: '이름·이메일·서비스 검색', on: { input: function (e) { filter = e.target.value.trim(); renderRows(); } } }),
@@ -94,7 +93,7 @@ function message(text) {
   dlg.querySelector('.mb-q').hidden = !!text;
 }
 
-/** 목록을 보여줬으면 true. 로그인 안 함·관리자 아님·서버 오류면 false(호출부가 편집 비밀번호로 넘어감). */
+/** 목록을 보여줬으면 true. 로그인 안 함·관리자 아님·서버 오류면 false(호출부는 아무것도 하지 않음). */
 async function open() {
   var res, body;
   try {
