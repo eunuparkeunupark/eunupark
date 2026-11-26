@@ -1,0 +1,34 @@
+# WhyDaily(옛 이름) 데이터를 WhyDiary 로 합치는 일회용 작업. 수동 실행만.
+# 필요: 저장소 Secret FIREBASE_SERVICE_ACCOUNT (Firebase 서비스 계정 키 JSON 전체). 다 옮긴 뒤에는 Secret 과 키를 지운다.
+name: diary-migrate
+on:
+  workflow_dispatch:
+    inputs:
+      write:
+        description: '실제로 옮기기(끄면 개수만 확인)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/diary
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check secret
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::Secret FIREBASE_SERVICE_ACCOUNT 이 없다. Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키 생성 → JSON 내용 전체를 GitHub → Settings → Secrets and variables → Actions 에 추가할 것."
+            exit 1
+          fi
+      - run: npm i --no-save --no-audit --no-fund firebase-admin@13
+      - name: Migrate
+        run: node scripts/migrate-from-daily.mjs ${{ inputs.write && '--write' || '' }}

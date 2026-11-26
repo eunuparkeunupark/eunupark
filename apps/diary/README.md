@@ -31,12 +31,11 @@ diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, creat
 규칙은 저장소 루트 `firebase/firestore.rules` 의 `whydiary` 블록. **게시해야 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
 
 ## WhyDaily 에서 옮기기 (한 번만)
-예전 이름(WhyDaily) 때 데이터는 `daily_*` 컬렉션에 있다. `scripts/migrate-from-daily.mjs` 가 하위 컬렉션까지 같은 ID 로 `diary_*` 에 복사한다(옛 데이터는 남겨 둔다). 서비스 계정 키가 필요하다(저장소에 넣지 않는다).
-```bash
-cd apps/diary && npm i --no-save firebase-admin@13
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json node scripts/migrate-from-daily.mjs          # 개수 확인
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json node scripts/migrate-from-daily.mjs --write  # 복사
-```
+예전 이름(WhyDaily) 때 데이터는 `daily_*` 컬렉션에 있다.
+- 본인 글: 로그인하면 앱이 자기 옛 글을 가져온다(`importFromDaily`, 임시 규칙으로 본인 `daily_entries` 읽기 허용).
+- 나머지(댓글·좋아요·조회 기록·팔로우·알림·아직 안 들어온 사람 프로필과 글): `scripts/migrate-from-daily.mjs` 가 관리자 키로 합친다. 이미 있는 것은 건드리지 않고, 여러 번 돌려도 같다.
+  GitHub → Actions → **diary-migrate** → Run workflow(먼저 write 끄고 개수 확인 → 켜고 실행). Secret `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 키 JSON 전체)가 필요하고, 끝나면 Secret 과 키를 지운다.
+- 다 옮기고 `daily_*` 를 지우면 임시 규칙·`importFromDaily`·이 스크립트·워크플로를 뺀다.
 
 ## 로컬 실행
 ```bash
