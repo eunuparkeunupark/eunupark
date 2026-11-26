@@ -2,7 +2,7 @@
 # Vercel 의 Git 자동 배포는 각 앱 vercel.json 의 git.deploymentEnabled=false 로 꺼 두었다(모노레포라서 푸시 한 번에
 # 프로젝트 12개가 모두 배포를 시도해 Hobby 요금제의 하루 배포 한도를 다 써 버렸다).
 # 필요한 것: 저장소 Secret VERCEL_TOKEN (Vercel → Account Settings → Tokens 에서 eunupark 팀 범위로 만든 토큰).
-# 수동 배포: Actions → deploy → Run workflow → apps 에 "daily memo" 처럼 폴더 이름(또는 all).
+# 수동 배포: Actions → deploy → Run workflow → apps 에 "diary memo" 처럼 폴더 이름(또는 all).
 name: deploy
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: '배포할 앱 폴더 이름(공백으로 구분, 예: "daily memo") 또는 all'
+        description: '배포할 앱 폴더 이름(공백으로 구분, 예: "diary memo") 또는 all'
         required: true
         default: all
 concurrency:
@@ -56,7 +56,7 @@ jobs:
           fi
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
-            [auth]=auth [connect]=whyconnect [daily]=whydaily [design]=whydesign [games]=whygames
+            [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames
             [home]=eunupark [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy
           )
           failed=""

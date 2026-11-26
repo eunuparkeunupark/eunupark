@@ -9,4 +9,4 @@ export const firebaseConfig = {
   appId: '1:53320917628:web:db2d51dab574e2aae75ff9',
 };
 
-// WhyDaily 는 Cloud Storage 를 쓰지 않는다. 사진은 브라우저에서 압축해 Firestore 문서에 data URL 로 저장한다.
+// WhyDiary 는 Cloud Storage 를 쓰지 않는다. 사진은 브라우저에서 압축해 Firestore 문서에 data URL 로 저장한다.

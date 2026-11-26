@@ -15,7 +15,7 @@ TARGETS=(
   "apps/design/wae:wae.css wae-shell.js"
   "apps/games/wae:wae.css wae-shell.js"
   "apps/connect/public/wae:wae.css wae-shell.js"
-  "apps/daily/public/wae:wae.css wae-shell.js"
+  "apps/diary/public/wae:wae.css wae-shell.js"
   "apps/invest/public/wae:wae.css wae-shell.js"
   "apps/hot/src/wae:wae.css"
   "apps/study/src/wae:wae.css"

@@ -1,9 +1,9 @@
-// WhyDaily SSO + 공통 셸(로그인 게이트, 오른쪽 위 프로필, + 버튼) 브라우저 테스트
+// WhyDiary SSO + 공통 셸(로그인 게이트, 오른쪽 위 프로필, + 버튼) 브라우저 테스트
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
-const base = 'http://whydaily.eunupark.com:8773';
+const base = 'http://whydiary.eunupark.com:8773';
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
   'firebase-auth.js': `
@@ -37,7 +37,7 @@ async function setup(ctx, { session, authDown }) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (['whydaily.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (['whydiary.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
     if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
     if (u.hostname === 'auth.eunupark.com') {
       reqs.push(r.request().method() + ' ' + u.pathname);
@@ -56,15 +56,15 @@ async function setup(ctx, { session, authDown }) {
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whydaily.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whydiary.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/'); await page.waitForTimeout(3000);
-    await require('./ui.cjs').shot(page, 'daily');
+    await require('./ui.cjs').shot(page, 'diary');
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const bellBeforeAvatar = await page.evaluate(() => { const r = document.querySelector('.w-header-right'); const b = r && r.querySelector('#bell'), a = r && r.querySelector('.w-avatar'); return !!(b && a && (b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)); });
     const fab = await page.evaluate(() => { const f = document.querySelector('.w-fab'); if (!f) return null; const s = getComputedStyle(f); return s.position === 'fixed' && s.right === '24px' && s.bottom === '24px'; });
-    rec('D1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, daily_* 컬렉션',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && fb.writes.some(w => /daily_users\/u1/.test(w)) && !fb.writes.some(w => /:(users|posts)\//.test(w)) && !errors.length, { calls: fb.calls, writes: fb.writes, ini, errors });
+    rec('D1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, diary_* 컬렉션',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && fb.writes.some(w => /diary_users\/u1/.test(w)) && !fb.writes.some(w => /:(users|posts)\//.test(w)) && !errors.length, { calls: fb.calls, writes: fb.writes, ini, errors });
     rec('D1b 알림 벨은 오른쪽 위 프로필 왼쪽, + 버튼은 오른쪽 아래', bellBeforeAvatar && fab === true, { bellBeforeAvatar, fab });
     await signOut(page); await page.waitForTimeout(1000);
     const fb2 = await page.evaluate(() => window.__fb);

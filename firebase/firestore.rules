@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydaily(daily_*), whydesign(design_users)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -209,24 +209,24 @@ service cloud.firestore {
       }
     }
 
-    // ===== whydaily (컬렉션은 daily_* 접두사, Storage 안 씀: 사진은 압축한 data URL 로 문서에 저장) =====
-    function dailyFollows(a, b) { return exists(/databases/$(database)/documents/daily_follows/$(a + '_' + b)); }
-    function dailyFriends(a, b) { return dailyFollows(a, b) && dailyFollows(b, a); }
+    // ===== whydiary (컬렉션은 diary_* 접두사, Storage 안 씀: 사진은 압축한 data URL 로 문서에 저장) =====
+    function diaryFollows(a, b) { return exists(/databases/$(database)/documents/diary_follows/$(a + '_' + b)); }
+    function diaryFriends(a, b) { return diaryFollows(a, b) && diaryFollows(b, a); }
     // 공개범위: anyone(모두) / friends(서로 팔로우) / only(나만)
-    function dailyCanSee(owner, vis) {
+    function diaryCanSee(owner, vis) {
       return vis == 'anyone'
         || (signedIn() && (request.auth.uid == owner
-          || (vis == 'friends' && dailyFriends(request.auth.uid, owner))));
+          || (vis == 'friends' && diaryFriends(request.auth.uid, owner))));
     }
-    function dailyEntry(entryId) { return get(/databases/$(database)/documents/daily_entries/$(entryId)).data; }
-    function dailyValidProfile(d) {
+    function diaryEntry(entryId) { return get(/databases/$(database)/documents/diary_entries/$(entryId)).data; }
+    function diaryValidProfile(d) {
       return d.name is string && d.name.size() >= 1 && d.name.size() <= 40
         && d.bio is string && d.bio.size() <= 200
         && (d.avatar == null || (d.avatar is string && d.avatar.size() <= 150000))
         && d.accountType in ['anyone', 'friends', 'only']
         && d.commentPolicy in ['allowed', 'friends', 'banned'];
     }
-    function dailyValidEntry(d) {
+    function diaryValidEntry(d) {
       return d.title is string && d.title.size() >= 1 && d.title.size() <= 100
         && d.body is string && d.body.size() <= 5000
         && d.mood is int && d.mood >= 1 && d.mood <= 5
@@ -235,14 +235,14 @@ service cloud.firestore {
     }
 
     // ---- profiles (공개). postCount = 지금까지 쓴 일기 수(다음 일기 번호 - 1). entryCount/lastDate/lastSub 는 예전 Day 번호용(더 안 씀) ----
-    match /daily_users/{uid} {
+    match /diary_users/{uid} {
       allow read: if true;
       allow create: if isUser(uid)
         && request.resource.data.keys().hasOnly(['username', 'name', 'bio', 'avatar', 'accountType', 'commentPolicy', 'entryCount', 'postCount', 'createdAt', 'notifSeenAt'])
         && request.resource.data.username is string
         && request.resource.data.username.matches('^[a-z0-9_.]{3,24}$')
-        && getAfter(/databases/$(database)/documents/daily_usernames/$(request.resource.data.username)).data.uid == uid
-        && dailyValidProfile(request.resource.data)
+        && getAfter(/databases/$(database)/documents/diary_usernames/$(request.resource.data.username)).data.uid == uid
+        && diaryValidProfile(request.resource.data)
         && request.resource.data.entryCount == 0
         && request.resource.data.get('postCount', 0) == 0
         && request.resource.data.createdAt == request.time
@@ -252,25 +252,25 @@ service cloud.firestore {
         && (!changed().hasAny(['postCount']) || (request.resource.data.postCount is int && request.resource.data.postCount >= 0))
         && (!changed().hasAny(['lastDate']) || (request.resource.data.lastDate is string && request.resource.data.lastDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (!changed().hasAny(['lastSub']) || (request.resource.data.lastSub is int && request.resource.data.lastSub >= 1 && request.resource.data.lastSub <= 99))
-        && dailyValidProfile(request.resource.data)
+        && diaryValidProfile(request.resource.data)
         && (request.resource.data.entryCount == resource.data.entryCount
           || request.resource.data.entryCount == resource.data.entryCount + 1)
         && (!changed().hasAny(['notifSeenAt']) || request.resource.data.notifSeenAt == request.time);
       allow delete: if false;
     }
 
-    match /daily_usernames/{username} {
+    match /diary_usernames/{username} {
       allow read: if true;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
         && username.matches('^[a-z0-9_.]{3,24}$')
-        && getAfter(/databases/$(database)/documents/daily_users/$(request.auth.uid)).data.username == username;
+        && getAfter(/databases/$(database)/documents/diary_users/$(request.auth.uid)).data.username == username;
       allow update, delete: if false;
     }
 
     // ---- follows: 문서 ID = follower_followee ----
-    match /daily_follows/{followId} {
+    match /diary_follows/{followId} {
       allow read: if true;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['follower', 'followee', 'createdAt'])
@@ -278,51 +278,51 @@ service cloud.firestore {
         && request.resource.data.followee is string
         && request.resource.data.followee != request.auth.uid
         && followId == request.auth.uid + '_' + request.resource.data.followee
-        && exists(/databases/$(database)/documents/daily_users/$(request.resource.data.followee))
+        && exists(/databases/$(database)/documents/diary_users/$(request.resource.data.followee))
         && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if signedIn() && resource.data.follower == request.auth.uid;
     }
 
     // ---- entries (일기). 썸네일만 여기, 원본 사진은 photos 하위 문서 ----
-    match /daily_entries/{entryId} {
-      allow read: if dailyCanSee(resource.data.uid, resource.data.visibility);
+    match /diary_entries/{entryId} {
+      allow read: if diaryCanSee(resource.data.uid, resource.data.visibility);
       allow create: if isUser(request.resource.data.uid)
         && request.resource.data.keys().hasOnly(['uid', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt'])
-        && dailyValidEntry(request.resource.data)
+        && diaryValidEntry(request.resource.data)
         && request.resource.data.likes == 0 && request.resource.data.views == 0 && request.resource.data.comments == 0
         && request.resource.data.createdAt == request.time
         // 번호(seq): 그 사람의 몇 번째 일기. 프로필 postCount 와 같은 배치에서 +1.
         && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && request.resource.data.seq is int
-        && request.resource.data.seq == get(/databases/$(database)/documents/daily_users/$(request.auth.uid)).data.get('postCount', 0) + 1
-        && getAfter(/databases/$(database)/documents/daily_users/$(request.auth.uid)).data.postCount == request.resource.data.seq;
+        && request.resource.data.seq == get(/databases/$(database)/documents/diary_users/$(request.auth.uid)).data.get('postCount', 0) + 1
+        && getAfter(/databases/$(database)/documents/diary_users/$(request.auth.uid)).data.postCount == request.resource.data.seq;
 
       allow update: if
         // 작성자 수정
         (isUser(resource.data.uid)
           && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
-          && dailyValidEntry(request.resource.data))
+          && diaryValidEntry(request.resource.data))
         // 조회수: 끝까지 읽은(Read more) 다른 사람이 views/{uid} 문서와 함께 +1, 한 사람당 한 번
         || (signedIn() && changed().hasOnly(['views'])
           && request.auth.uid != resource.data.uid
           && request.resource.data.views == resource.data.views + 1
-          && dailyCanSee(resource.data.uid, resource.data.visibility)
-          && !exists(/databases/$(database)/documents/daily_entries/$(entryId)/views/$(request.auth.uid))
-          && existsAfter(/databases/$(database)/documents/daily_entries/$(entryId)/views/$(request.auth.uid)))
+          && diaryCanSee(resource.data.uid, resource.data.visibility)
+          && !exists(/databases/$(database)/documents/diary_entries/$(entryId)/views/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/diary_entries/$(entryId)/views/$(request.auth.uid)))
         // 좋아요: like 문서와 함께 ±1
         || (signedIn() && changed().hasOnly(['likes'])
-          && dailyCanSee(resource.data.uid, resource.data.visibility)
+          && diaryCanSee(resource.data.uid, resource.data.visibility)
           && ((request.resource.data.likes == resource.data.likes + 1
-                && !exists(/databases/$(database)/documents/daily_entries/$(entryId)/likes/$(request.auth.uid))
-                && existsAfter(/databases/$(database)/documents/daily_entries/$(entryId)/likes/$(request.auth.uid)))
+                && !exists(/databases/$(database)/documents/diary_entries/$(entryId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/diary_entries/$(entryId)/likes/$(request.auth.uid)))
            || (request.resource.data.likes == resource.data.likes - 1
-                && exists(/databases/$(database)/documents/daily_entries/$(entryId)/likes/$(request.auth.uid))
-                && !existsAfter(/databases/$(database)/documents/daily_entries/$(entryId)/likes/$(request.auth.uid)))))
+                && exists(/databases/$(database)/documents/diary_entries/$(entryId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/diary_entries/$(entryId)/likes/$(request.auth.uid)))))
         // 댓글 수
         || (signedIn() && changed().hasOnly(['comments'])
-          && dailyCanSee(resource.data.uid, resource.data.visibility)
+          && diaryCanSee(resource.data.uid, resource.data.visibility)
           && request.resource.data.comments >= 0
           && request.resource.data.comments - resource.data.comments <= 1
           && request.resource.data.comments - resource.data.comments >= -100);
@@ -331,37 +331,37 @@ service cloud.firestore {
 
       // 원본 사진 (0, 1, 2)
       match /photos/{photoId} {
-        allow read: if dailyCanSee(dailyEntry(entryId).uid, dailyEntry(entryId).visibility);
+        allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
         allow create, update: if signedIn()
-          && getAfter(/databases/$(database)/documents/daily_entries/$(entryId)).data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/diary_entries/$(entryId)).data.uid == request.auth.uid
           && photoId in ['0', '1', '2']
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 800000;
-        allow delete: if signedIn() && dailyEntry(entryId).uid == request.auth.uid;
+        allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
       }
 
       // 읽은 사람 기록(작성자만 목록을 본다)
       match /views/{uid} {
-        allow read: if isUser(uid) || isUser(dailyEntry(entryId).uid);
+        allow read: if isUser(uid) || isUser(diaryEntry(entryId).uid);
         allow create: if isUser(uid)
           && request.resource.data.keys().hasOnly(['createdAt'])
           && request.resource.data.createdAt == request.time
-          && dailyEntry(entryId).uid != uid
-          && getAfter(/databases/$(database)/documents/daily_entries/$(entryId)).data.views == dailyEntry(entryId).views + 1;
+          && diaryEntry(entryId).uid != uid
+          && getAfter(/databases/$(database)/documents/diary_entries/$(entryId)).data.views == diaryEntry(entryId).views + 1;
         allow update: if false;
-        allow delete: if isUser(dailyEntry(entryId).uid);
+        allow delete: if isUser(diaryEntry(entryId).uid);
       }
 
       // 좋아요: 본인 것과, 작성자는 누가 눌렀는지 목록을 본다
       match /likes/{uid} {
-        allow read: if isUser(uid) || isUser(dailyEntry(entryId).uid);
+        allow read: if isUser(uid) || isUser(diaryEntry(entryId).uid);
         allow create: if isUser(uid) && request.resource.data.keys().hasOnly(['createdAt']);
-        allow delete: if isUser(uid) || isUser(dailyEntry(entryId).uid);
+        allow delete: if isUser(uid) || isUser(diaryEntry(entryId).uid);
       }
 
       match /comments/{commentId} {
-        allow read: if dailyCanSee(dailyEntry(entryId).uid, dailyEntry(entryId).visibility);
+        allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['uid', 'parentId', 'body', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
@@ -369,19 +369,19 @@ service cloud.firestore {
           && request.resource.data.body is string
           && request.resource.data.body.size() >= 1 && request.resource.data.body.size() <= 500
           && request.resource.data.createdAt == request.time
-          && dailyCanSee(dailyEntry(entryId).uid, dailyEntry(entryId).visibility)
+          && diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility)
           // 작성자 설정: allowed(모두) / friends(서로 팔로우) / banned(작성자 본인만)
-          && (request.auth.uid == dailyEntry(entryId).uid
-            || get(/databases/$(database)/documents/daily_users/$(dailyEntry(entryId).uid)).data.commentPolicy == 'allowed'
-            || (get(/databases/$(database)/documents/daily_users/$(dailyEntry(entryId).uid)).data.commentPolicy == 'friends'
-              && dailyFriends(request.auth.uid, dailyEntry(entryId).uid)));
+          && (request.auth.uid == diaryEntry(entryId).uid
+            || get(/databases/$(database)/documents/diary_users/$(diaryEntry(entryId).uid)).data.commentPolicy == 'allowed'
+            || (get(/databases/$(database)/documents/diary_users/$(diaryEntry(entryId).uid)).data.commentPolicy == 'friends'
+              && diaryFriends(request.auth.uid, diaryEntry(entryId).uid)));
         allow update: if false;
-        allow delete: if isUser(resource.data.uid) || isUser(dailyEntry(entryId).uid);
+        allow delete: if isUser(resource.data.uid) || isUser(diaryEntry(entryId).uid);
       }
     }
 
     // ---- notifications: 받는 사람만 읽고 지움 ----
-    match /daily_notifs/{notifId} {
+    match /diary_notifs/{notifId} {
       allow read: if signedIn() && resource.data.to == request.auth.uid;
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['to', 'from', 'kind', 'entryId', 'createdAt'])

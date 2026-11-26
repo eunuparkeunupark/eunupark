@@ -26,7 +26,7 @@ INK = '#16181d'
 APPS = {
     'home': ('apps/home', None, None),
     'auth': ('apps/auth/public', None, None),
-    'daily': ('apps/daily/public', 'D', '#3f7f95'),
+    'diary': ('apps/diary/public', 'D', '#3f7f95'),
     'memo': ('apps/memo', 'M', '#679acc'),
     'hot': ('apps/hot/public', 'H', '#d9523b'),
     'study': ('apps/study/public', 'S', '#ffca18'),

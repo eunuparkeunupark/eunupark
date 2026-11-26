@@ -1,4 +1,4 @@
-// WhyDaily front-end: tiny hash router + vanilla DOM (no build step). Structure follows apps/connect.
+// WhyDiary front-end: tiny hash router + vanilla DOM (no build step). Structure follows apps/connect.
 import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
@@ -35,7 +35,7 @@ function renderAccount() {
 
 /* ---------- login gate: 로그인 전에는 서비스를 쓸 수 없다 ---------- */
 const gate = createGate({
-  name: 'Daily',
+  name: 'Diary',
   onLogin: async () => {
     try {
       me = await data.loginWithGoogle();
@@ -452,7 +452,7 @@ async function viewProfile(username) {
     [rel, counts] = await Promise.all([data.relation(profile.id), data.followCounts(profile.id)]);
     entries = await data.listUserEntries(profile.id, rel);
   } catch (e) { return status('error-box', errText(e)); }
-  document.title = `${profile.name} · WhyDaily`;
+  document.title = `${profile.name} · WhyDiary`;
 
   let tab = 'photo';
   try { tab = sessionStorage.getItem('wd-tab') || 'photo'; } catch { /* noop */ }
@@ -510,7 +510,7 @@ async function viewEntry(id) {
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this diary.' : errText(e));
   }
   if (!entry) return status('error-box', 'Diary not found');
-  document.title = `${seqLabel(entry)}: ${entry.title} · WhyDaily`;
+  document.title = `${seqLabel(entry)}: ${entry.title} · WhyDiary`;
   const rest = h('div', { class: 'feed rest' });
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
@@ -528,7 +528,7 @@ async function route() {
   const token = ++routeToken;
   cleanup(); cleanup = () => {};
   closeModal(); closePanels();
-  document.title = 'WhyDaily';
+  document.title = 'WhyDiary';
   window.scrollTo(0, 0);
   refreshBell();
   const hash = location.hash;
