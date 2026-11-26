@@ -4,6 +4,8 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'
 
+import { detectInApp, escapeInApp, renderInAppNotice } from './inapp.js'
+
 const returnUrl = new URLSearchParams(location.search).get('return') ?? ''
 const btn = document.getElementById('signin')
 const statusEl = document.getElementById('status')
@@ -42,6 +44,13 @@ async function finish(user) {
 }
 
 async function boot() {
+  // 카카오톡·인스타그램 등 앱 안 브라우저: Google 이 로그인을 막으므로 바깥 브라우저로 넘기거나 방법을 안내한다
+  const inApp = detectInApp()
+  if (inApp) {
+    if (escapeInApp(inApp)) say('브라우저로 여는 중…')
+    renderInAppNotice(inApp, document.querySelector('main'))
+  }
+
   // 이미 세션이 있으면 로그인 화면 없이 바로 복귀
   try {
     const q = new URLSearchParams({ return: returnUrl })
