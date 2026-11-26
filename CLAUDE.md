@@ -5,7 +5,7 @@
 | 앱 | 폴더 | 도메인 | 형태 |
 |---|---|---|---|
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
-| home | `apps/home` | eunupark.com | 정적 |
+| home (Vercel 프로젝트 `why`) | `apps/home` | eunupark.com, why.eunupark.com (`/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
 | memo | `apps/memo` | whymemo.eunupark.com | 정적 단일 HTML |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
 | study | `apps/study` | whystudy.eunupark.com | Vite + React + TS + `/api`, Python `tools/` |
@@ -15,7 +15,6 @@
 | games | `apps/games` | whygames.eunupark.com | 정적, 공용 `shared/whygames.js` |
 | design | `apps/design` | whydesign.eunupark.com(가정) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
 | diary | `apps/diary` | whydiary.eunupark.com | 정적 ES 모듈 |
-| why (관리자) | `apps/why` | why.eunupark.com (`/admin`, `/settings`) | 정적, SSO + Firestore `wae_plan` |
 
 ## 반드시 지킬 것 (실제로 사고가 났던 것들)
 
@@ -72,9 +71,9 @@ cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Jav
 
 ## 관리자 (why.eunupark.com/admin)
 - 관리자: 코드에 고정된 `tcoaep@gmail.com`(`apps/auth/lib/members.js` 의 `DEFAULT_ADMINS`) + 환경변수 `ADMIN_EMAILS`(쉼표 구분). 이메일이 **검증된** 경우만. Firestore 규칙(`waeAdmin()`)에도 같은 이메일이 있으니 관리자를 바꾸면 둘 다 고친다.
-- `apps/why`(Vercel 프로젝트 `why`, 도메인 why.eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
+- `apps/home`(Vercel 프로젝트 `why`, 도메인 eunupark.com + why.eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
   - Manage: `GET auth.eunupark.com/api/members`(가입자 목록: Firebase Auth 사용자 + `wae_members` 기록) + `POST /api/memberStatus`(정지·밴·해제). 둘 다 관리자만, `why.eunupark.com` Origin 에서만 읽을 수 있다.
-  - Plan: 서비스 구조 트리 + 서비스 표(`apps/why/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
+  - Plan: 서비스 구조 트리 + 서비스 표(`apps/home/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
 - 정지/밴: `wae_members/{uid}` 의 `status`('banned'|'suspended')·`reason`·`until`(ms). 제한이 걸리면 `/api/session` 이 `user:null, blocked:{status,reason,until}` 을 주고 `client.js` 가 모든 서비스 위에 사유 안내 화면을 덮는다. 로그인(`sessionLogin`)·코드 교환(`exchange`)도 막는다. 제한을 걸 때 그 사람의 refresh token 도 폐기한다. 관리자 자신과 다른 관리자는 제한할 수 없다.
 - 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings, Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin. 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
 
