@@ -35,25 +35,25 @@
 
     <section id="treepg" class="treepg" hidden>
       <div id="ttools" class="ttools">
-        <label class="need" title="색 (아래 칸까지 같이 바뀜)">색<input id="tColor" type="color" value="#ffffff" /></label>
-        <button type="button" id="tNoColor" class="need" title="기본색">기본색</button>
+        <label class="need">색<input id="tColor" type="color" value="#ffffff" /></label>
+        <button type="button" id="tNoColor" class="need">기본색</button>
+        <button type="button" id="tMemo" class="sw" role="switch">메모<i></i></button>
         <span class="sep"></span>
-        <button type="button" id="tFsDn" title="글자 작게">가<small>&minus;</small></button>
+        <button type="button" id="tFsDn">가<small>&minus;</small></button>
         <span id="tFsVal" class="fsval">100%</span>
-        <button type="button" id="tFsUp" title="글자 크게">가<small>+</small></button>
+        <button type="button" id="tFsUp">가<small>+</small></button>
         <span class="sep"></span>
         <button type="button" id="tDelN" class="need nr">삭제</button>
         <button type="button" id="tFit">전체 보기</button>
-        <span class="hint">드래그: 옮기기 &middot; 더블클릭: 확대/원래대로</span>
       </div>
       <div id="twrap" class="twrap">
         <div id="tcanvas" class="tcanvas"></div>
         <button id="tback" class="tback" type="button" aria-label="전체 보기" hidden>&larr;</button>
-        <button id="tAdd" class="tfab" type="button" aria-label="하위 칸 추가" title="선택한 칸 아래에 새 칸 (선택 없으면 Wae 아래)">+</button>
+        <button id="tAdd" class="tfab" type="button" aria-label="하위 칸 추가">+</button>
       </div>
     </section>
 
-    <button id="tblBack" class="tblback" type="button" title="트리로 돌아가기 (빈 곳 더블클릭)" hidden>&larr; 트리</button>
+    <button id="tblBack" class="tblback" type="button" hidden>&larr; 트리</button>
     <div class="stage" id="stage" hidden>
       <div class="side-ctl" id="ctlL" hidden>
         <button id="addL" type="button" aria-label="Add left column">+</button>

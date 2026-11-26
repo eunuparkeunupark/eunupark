@@ -10,7 +10,11 @@
   var ROW_W = [300, 210, 150, 118, 94, 80], ROW_H = [84, 92, 96, 84, 66, 58], ROW_GAP = [60, 56, 60, 56, 50, 50];
   var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 420, MINI_H = 350, SEL_MIN_W = 240;
   var FS_MIN = 0.7, FS_MAX = 1.6;
+  var MEMO_H = 56;   // three small lines under the title when the memo switch is on
   var sel = null, zoomId = null, W = 1000, H = 800;
+
+  function memoOn() { return T().memo !== false; }
+  function rowHt(d) { return clamp(ROW_H, d) + (memoOn() && d > 0 ? MEMO_H : 0); }
 
   function T() {
     var s = APP.st();
@@ -30,7 +34,7 @@
     (function w(n) { if (n.tb) VK[n.id] = [{ id: 'x:table:' + n.id, t: 'WhyPlatform', v: 'mini' }]; (n.k || []).forEach(w); })(T().root);
   }
   function find(id) { var r = null; walk(T().root, 0, null, function (n, d, p) { if (n.id === id) r = { n: n, d: d, p: p }; }); return r; }
-  function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += clamp(ROW_H, i) + clamp(ROW_GAP, i); return y; }
+  function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += rowHt(i) + clamp(ROW_GAP, i); return y; }
   function hasLink(a, b) { return T().links.some(function (l) { return (l.a === a && l.b === b) || (l.a === b && l.b === a); }); }
   function edge(n, last) { var out = []; while (n) { out.push(n.id); var k = kids(n); n = k.length ? k[last ? k.length - 1 : 0] : null; } return out; }
   function inside(root, id) { var r = false; walk(root, 0, null, function (c) { if (c.id === id) r = true; }); return r; }
@@ -51,7 +55,7 @@
     });
     var kw = cx - left, sw = Math.max(own, kw);
     if (own > kw) ks.forEach(function (c) { shift(c, (own - kw) / 2); });
-    pos[n.id] = { x: left + (sw - own) / 2, y: rowY(d), w: own, h: clamp(ROW_H, d), d: d };
+    pos[n.id] = { x: left + (sw - own) / 2, y: rowY(d), w: own, h: rowHt(d), d: d };
     return sw;
   }
 
@@ -74,7 +78,7 @@
       return '<div class="mc" style="--sc:' + esc(g.color || '#eee') + '"><div class="mn">' + esc(g.name) + '<em>' + g.items.length + '</em></div>' +
         '<div class="md">' + dots + '</div>' + names + '</div>';
     }).join('');
-    return '<div class="mh"><span class="ml">Why<b>Platform</b></span><span class="mx">더블클릭해서 표 열기</span></div><div class="mg">' + cells + '</div>';
+    return '<div class="mh"><span class="ml">Why<b>Platform</b></span></div><div class="mg">' + cells + '</div>';
   }
 
   function nodeHTML(n, d) {
@@ -85,7 +89,8 @@
     var h = '<div class="' + cls + '" data-id="' + n.id + '" style="' + style + '">';
     if (p.mini) return h + miniHTML() + '</div>';
     h += titleHTML(n, s);
-    if (s) h += '<div class="mm" contenteditable="true" data-f="m" data-ph="메모를 적어 주세요">' + esc(n.m || '') + '</div>';
+    if (s) h += '<div class="mm" contenteditable="true" data-f="m">' + esc(n.m || '') + '</div>';
+    else if (memoOn() && d > 0) h += '<div class="mm pv">' + esc(n.m || '') + '</div>';
     return h + '</div>';
   }
 
@@ -125,6 +130,7 @@
 
     var fz = t.fs || 1;
     cv.style.setProperty('--fz', fz);
+    document.getElementById('tMemo').classList.toggle('on', memoOn());
     document.getElementById('tFsVal').textContent = Math.round(fz * 100) + '%';
 
     var h = '';
@@ -163,7 +169,7 @@
     t.links.forEach(function (l) {
       var a = pos[l.a], b = pos[l.b];
       if (b.x < a.x) { var tmp = a; a = b; b = tmp; }
-      var ya = a.y + clamp(ROW_H, a.d) / 2, yb = b.y + clamp(ROW_H, b.d) / 2, xm = (a.x + a.w + b.x) / 2;
+      var ya = a.y + rowHt(a.d) / 2, yb = b.y + rowHt(b.d) / 2, xm = (a.x + a.w + b.x) / 2;
       path(svg, 'M' + (a.x + a.w + 3) + ' ' + ya + ' H' + xm + ' V' + yb + ' H' + (b.x - 3), 'tflow', 'tmA');
     });
 
@@ -258,7 +264,7 @@
     return { parent: best, index: idx };
   }
   function preview(t) {
-    var pp = pos[t.parent.id], d = pp.d + 1, w = clamp(ROW_W, d), h = clamp(ROW_H, d), ks = realKids(t.parent, drag.n), x;
+    var pp = pos[t.parent.id], d = pp.d + 1, w = clamp(ROW_W, d), h = rowHt(d), ks = realKids(t.parent, drag.n), x;
     if (!ks.length) x = pp.x + pp.w / 2 - w / 2;
     else if (t.index === 0) x = pos[ks[0].id].x - w - GAP;
     else if (t.index >= ks.length) { var l = pos[ks[ks.length - 1].id]; x = l.x + l.w + GAP; }
@@ -387,6 +393,9 @@
     var t = T(); t.fs = Math.round(Math.min(FS_MAX, Math.max(FS_MIN, (t.fs || 1) + dir * 0.1)) * 10) / 10;
     APP.commit(); render();
   }
+  document.getElementById('tMemo').addEventListener('click', function () {
+    var t = T(); t.memo = !memoOn(); APP.commit(); render();
+  });
   document.getElementById('tFsDn').addEventListener('click', function () { fontStep(-1); });
   document.getElementById('tFsUp').addEventListener('click', function () { fontStep(1); });
   document.getElementById('tFit').addEventListener('click', function () { zoomId = null; view(true); });
