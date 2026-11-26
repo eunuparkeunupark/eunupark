@@ -21,15 +21,24 @@ async function post(path, body) {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw Object.assign(new Error(data.error || `http_${res.status}`), { code: data.error })
+  if (!res.ok) throw Object.assign(new Error(data.error || `http_${res.status}`), { code: data.error, blocked: data.blocked })
   return data
 }
 
 async function finish(user) {
   say('로그인 중…')
   const idToken = await user.getIdToken(true)
-  const { redirect } = await post('/api/sessionLogin', { idToken, returnUrl })
-  location.replace(redirect)
+  try {
+    const { redirect } = await post('/api/sessionLogin', { idToken, returnUrl })
+    location.replace(redirect)
+  } catch (e) {
+    if (e.code === 'blocked' && e.blocked) {   // 정지·밴된 계정: 사유를 보여 주고 끝낸다
+      const { showBlocked } = await import('./client.js')
+      showBlocked(e.blocked)
+      return
+    }
+    throw e
+  }
 }
 
 async function boot() {

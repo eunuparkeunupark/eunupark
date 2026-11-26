@@ -23,15 +23,6 @@ body {
   background: var(--bg);
 }
 
-.unlock {
-  position: fixed; bottom: 10px; left: 14px; z-index: 30;
-  width: 22px; height: 22px; padding: 0;
-  border: 0; border-radius: 50%;
-  background: transparent; color: #d4d4d4;
-  font-size: 10px; cursor: pointer;
-}
-.unlock:hover { color: #999; }
-
 html, body { height: 100%; }
 
 main {
@@ -104,29 +95,3 @@ body[data-view="list"] .chev.prev { opacity: 1; pointer-events: auto; }
   .chev.next { right: 10px; } .chev.prev { left: 6px; top: 48px; margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) { body:not(.tableview) .brand, body:not(.tableview) .links { transition-duration: .01s; } .chev.next i { animation: none; } }
-
-/* ---- WAE 가입자 목록 (members.js) ---- */
-.mb-dlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--w-border, #e5e5e5); border-radius: 16px; background: #fff; color: #111; font-family: var(--w-font, Inter, system-ui, sans-serif); box-shadow: 0 20px 60px rgba(0,0,0,.18); }
-.mb-dlg[open] { display: flex; flex-direction: column; }
-.mb-dlg::backdrop { background: rgba(0,0,0,.35); }
-.mb-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; flex-wrap: wrap; }
-.mb-head strong { font-size: 16px; }
-.mb-count { color: #777; font-size: 13px; }
-.mb-sp { flex: 1; }
-.mb-q { margin: 0 16px 10px; width: calc(100% - 32px); }
-.mb-q[hidden], .mb-wrap[hidden] { display: none; }
-.mb-msg { margin: 4px 16px 18px; padding: 12px 14px; border-radius: 10px; background: #fff7e6; color: #7a4b00; font-size: 13px; line-height: 1.6; }
-.mb-wrap { overflow: auto; padding: 0 16px 16px; }
-.mb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.mb-table th { position: sticky; top: 0; background: #fff; text-align: left; font-weight: 600; color: #666; padding: 8px 10px; border-bottom: 1px solid #e5e5e5; white-space: nowrap; }
-.mb-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; vertical-align: middle; }
-.mb-table tr:hover td { background: #fafafa; }
-.mb-num { text-align: right; color: #888; font-variant-numeric: tabular-nums; }
-.mb-name { display: inline-flex; align-items: center; gap: 8px; }
-.mb-av { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; }
-.mb-av-t { display: inline-grid; place-items: center; background: #eee; color: #555; font-size: 11px; font-weight: 700; }
-.mb-mail { color: #333; }
-.mb-svc { color: #666; }
-.mb-off td { color: #aaa; text-decoration: line-through; }
-.mb-empty { text-align: center; color: #999; padding: 24px 0; }
-.mb-empty[hidden], .mb-msg[hidden] { display: none; }

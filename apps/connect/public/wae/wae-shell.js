@@ -27,25 +27,35 @@ function avatarInner(user) {
   return esc(n.trim().charAt(0).toUpperCase() || '?');
 }
 
-// 오른쪽 위 프로필. items: [{label, onClick}] (앱별 항목) — 마지막에 항상 Sign out.
+// 오른쪽 위 프로필. items: [{label, onClick}] (앱별 항목) — 그 뒤에 Settings, Sign out, (관리자만) 빨간 Admin 이 붙는다.
+// Admin 여부는 SSO 세션의 user.admin(window.__waeUser, auth client.js 가 채움)이나 옵션 admin 으로 정한다.
+// 메뉴는 열 때마다 새로 그리므로, 세션 확인이 프로필보다 늦게 끝나도 반영된다.
 // 반환값의 destroy() 로 바깥 클릭 리스너를 정리한다.
-export function mountProfile(container, { user, items = [], onSignOut } = {}) {
+export const WHY_ORIGIN = 'https://why.eunupark.com';
+export function mountProfile(container, { user, items = [], onSignOut, admin } = {}) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
   wrap.className = 'w-profile';
   wrap.innerHTML = `<button type="button" class="w-avatar" aria-haspopup="menu" aria-expanded="false" aria-label="Account">${avatarInner(user)}</button><div class="w-menu" role="menu" hidden></div>`;
   const btn = wrap.querySelector('.w-avatar');
   const menu = wrap.querySelector('.w-menu');
-  const all = [...items, { label: 'Sign out', onClick: onSignOut, signout: true }];
-  for (const it of all) {
-    if (it === '-') { menu.appendChild(document.createElement('hr')); continue; }
-    const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('role', 'menuitem'); b.textContent = it.label;
-    if (it.signout) b.dataset.signout = '';
-    b.addEventListener('click', (e) => { e.stopPropagation(); close(); it.onClick && it.onClick(); });
-    menu.appendChild(b);
-  }
-  const open = () => { menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
+  const build = () => {
+    menu.innerHTML = '';
+    const adm = admin !== undefined ? !!admin : !!((user && user.admin) || (typeof window !== 'undefined' && window.__waeUser && window.__waeUser.admin));
+    const all = [...items, { label: 'Settings', href: WHY_ORIGIN + '/settings' }, { label: 'Sign out', onClick: onSignOut, signout: true }];
+    if (adm) all.push({ label: 'Admin', href: WHY_ORIGIN + '/admin', admin: true });
+    for (const it of all) {
+      if (it === '-') { menu.appendChild(document.createElement('hr')); continue; }
+      const b = document.createElement(it.href ? 'a' : 'button');
+      if (it.href) b.href = it.href; else b.type = 'button';
+      b.setAttribute('role', 'menuitem'); b.textContent = it.label;
+      if (it.signout) b.dataset.signout = '';
+      if (it.admin) b.classList.add('w-admin');
+      if (!it.href) b.addEventListener('click', (e) => { e.stopPropagation(); close(); it.onClick && it.onClick(); });
+      menu.appendChild(b);
+    }
+  };
+  const open = () => { build(); menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); };
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => { e.stopPropagation(); menu.hidden ? open() : close(); });
   const onDoc = (e) => { if (!wrap.contains(e.target)) close(); };

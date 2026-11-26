@@ -6,7 +6,7 @@ import { adminAuth, adminDb, ServerConfigError } from '../lib/admin.js'
 import { MAX_AUTH_AGE_SEC, SESSION_MS, settings } from '../lib/config.js'
 import { json, sessionCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
-import { recordLogin } from '../lib/members.js'
+import { getBlock, recordLogin } from '../lib/members.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -38,6 +38,9 @@ export default async function handler(req, res) {
     if (Date.now() / 1000 - decoded.auth_time > MAX_AUTH_AGE_SEC) {
       return json(res, 401, { error: 'recent_login_required' })
     }
+    // 정지·밴된 계정은 세션을 만들지 않고 사유를 돌려준다(로그인 화면에 보여 줌)
+    const block = await getBlock(adminDb(), decoded.uid).catch(() => null)
+    if (block) return json(res, 403, { error: 'blocked', blocked: block })
     const cookie = await auth.createSessionCookie(idToken, { expiresIn: SESSION_MS })
     // 가입자 목록 기록(wae_members). 실패해도 로그인은 계속한다.
     await Promise.resolve()

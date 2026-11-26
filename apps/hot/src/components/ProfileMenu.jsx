@@ -31,9 +31,13 @@ function ProfileMenu() {
       </button>
       {open && (
         <div className="w-menu" role="menu">
+          <a role="menuitem" href="https://why.eunupark.com/settings">Settings</a>
           <button type="button" role="menuitem" data-signout="" onClick={() => { setOpen(false); signOut().catch(() => {}) }}>
             Sign out
           </button>
+          {window.__waeUser && window.__waeUser.admin && (
+            <a role="menuitem" className="w-admin" href="https://why.eunupark.com/admin">Admin</a>
+          )}
         </div>
       )}
     </div>

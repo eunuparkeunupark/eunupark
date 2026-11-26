@@ -37,6 +37,17 @@ test('memo: 본인 메모만 읽고 쓴다', async () => {
   await assertFails(getDoc(doc(anon(), 'users/u1/memos/m1')))
 })
 
+/* ───────────── WAE 관리자 Plan (wae_plan) ───────────── */
+test('wae_plan: 검증된 관리자 이메일만 읽고 쓴다', async () => {
+  await assertSucceeds(setDoc(doc(ssoUser('a1', OWNER), 'wae_plan/main'), { state: '{}' }))
+  await assertSucceeds(getDoc(doc(ssoUser('a1', OWNER), 'wae_plan/main')))
+  await assertFails(getDoc(doc(ssoUser('u2', 'other@x.com'), 'wae_plan/main')))
+  await assertFails(setDoc(doc(ssoUser('u2', 'other@x.com'), 'wae_plan/main'), { state: 'x' }))
+  await assertFails(setDoc(doc(ssoUser('a1', OWNER, false), 'wae_plan/main'), { state: 'x' }))   // 미인증 이메일
+  await assertFails(getDoc(doc(user('u3'), 'wae_plan/main')))                                      // 이메일 클레임 없음
+  await assertFails(getDoc(doc(anon(), 'wae_plan/main')))
+})
+
 /* ───────────── whystudy (SSO 이메일 클레임) ───────────── */
 test('study: SSO 로그인(sso_email 클레임)한 소유자는 문제 은행을 읽고 쓴다', async () => {
   await seed((db) => setDoc(doc(db, 'bank/c000'), { questions: [] }))

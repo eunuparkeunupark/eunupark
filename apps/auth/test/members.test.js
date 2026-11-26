@@ -105,3 +105,89 @@ test('recordLogin: merge 로 기록, 서비스는 *.eunupark.com 일 때만', as
   assert.equal(writes[0].data.email, 'e@x.com'); assert.equal(writes[0].data.provider, 'google.com')
   assert.ok(writes[0].data.services); assert.equal(writes[1].data.services, undefined)
 })
+
+// ---- 관리자 기본값 · 정지/밴
+import { activeBlock, allAdminEmails, isAdminClaims, memberStatusHandler, parseStatusInput, getBlock, DEFAULT_ADMINS } from '../lib/members.js'
+const WHY = 'https://why.eunupark.com'
+
+test('관리자: tcoaep@gmail.com 은 환경변수 없이도 관리자, 환경변수로 더 추가', () => {
+  assert.deepEqual(DEFAULT_ADMINS, ['tcoaep@gmail.com'])
+  assert.deepEqual(allAdminEmails(''), ['tcoaep@gmail.com'])
+  assert.deepEqual(allAdminEmails('A@x.com, tcoaep@gmail.com'), ['tcoaep@gmail.com', 'a@x.com'])
+  assert.equal(isAdminClaims({ email: 'TCOAEP@gmail.com', email_verified: true }, allAdminEmails('')), true)
+  assert.equal(isAdminClaims({ email: 'tcoaep@gmail.com', email_verified: false }, allAdminEmails('')), false)
+  assert.equal(isAdminClaims({ email: 'x@x.com', email_verified: true }, allAdminEmails('')), false)
+})
+
+test('제한: 밴은 계속, 기간 정지는 until 까지만', () => {
+  const now = 1000
+  assert.equal(activeBlock(null, now), null)
+  assert.equal(activeBlock({ status: null }, now), null)
+  assert.deepEqual(activeBlock({ status: 'banned', reason: '스팸', until: 5 }, now), { status: 'banned', reason: '스팸', until: null })
+  assert.deepEqual(activeBlock({ status: 'suspended', reason: 'r', until: 2000 }, now), { status: 'suspended', reason: 'r', until: 2000 })
+  assert.equal(activeBlock({ status: 'suspended', reason: 'r', until: 999 }, now), null)
+  assert.equal(activeBlock({ status: 'suspended', reason: 'r' }, now), null)
+})
+
+test('제한 입력 검증', () => {
+  const now = 0
+  assert.equal(parseStatusInput({ action: 'x', uid: 'u' }, now).error, 'bad_action')
+  assert.equal(parseStatusInput({ action: 'ban', uid: '' }, now).error, 'bad_uid')
+  assert.equal(parseStatusInput({ action: 'ban', uid: 'u', reason: '  ' }, now).error, 'reason_required')
+  assert.equal(parseStatusInput({ action: 'ban', uid: 'u', reason: 'x'.repeat(301) }, now).error, 'reason_too_long')
+  assert.equal(parseStatusInput({ action: 'suspend', uid: 'u', reason: 'r', hours: 0 }, now).error, 'bad_duration')
+  assert.deepEqual(parseStatusInput({ action: 'suspend', uid: 'u', reason: ' r ', hours: 24 }, now), { uid: 'u', status: 'suspended', reason: 'r', until: 86400000 })
+  assert.deepEqual(parseStatusInput({ action: 'ban', uid: 'u', reason: 'r' }, now), { uid: 'u', status: 'banned', reason: 'r', until: null })
+  assert.deepEqual(parseStatusInput({ action: 'clear', uid: 'u' }, now), { uid: 'u', status: null, reason: '', until: null })
+})
+
+test('getBlock: wae_members 문서에서 읽는다', async () => {
+  const db = { collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => ({ status: 'banned', reason: 'r' }) }) }) }) }
+  assert.deepEqual(await getBlock(db, 'u'), { status: 'banned', reason: 'r', until: null })
+  const db2 = { collection: () => ({ doc: () => ({ get: async () => ({ exists: false }) }) }) }
+  assert.equal(await getBlock(db2, 'u'), null)
+})
+
+function statusDeps(over = {}) {
+  const calls = { set: [], revoke: [] }
+  return {
+    calls, homeOrigins: [WHY], adminEmails: ['boss@x.com'], now: () => 0,
+    auth: () => ({
+      verifySessionCookie: async () => over.claims ?? { uid: 'adm', email: 'boss@x.com', email_verified: true },
+      getUser: async (uid) => { if (uid === 'ghost') { const e = new Error('x'); e.code = 'auth/user-not-found'; throw e } return { uid, email: uid === 'adm2' ? 'boss@x.com' : 'u@x.com' } },
+      revokeRefreshTokens: async (uid) => void calls.revoke.push(uid),
+    }),
+    db: () => ({ collection: () => ({ doc: (id) => ({ set: async (d, o) => void calls.set.push([id, d, o]) }) }) }),
+  }
+}
+async function run(deps, body, headers) {
+  const m = mock({ method: 'POST', headers: headers ?? { origin: WHY, cookie: 'why_session=abc' } })
+  m.req.body = body
+  await memberStatusHandler(deps)(m.req, m.res)
+  return m.res
+}
+
+test('memberStatus: 관리자가 정지 → 문서 기록 + 세션 폐기', async () => {
+  const d = statusDeps()
+  const res = await run(d, { uid: 'u1', action: 'suspend', reason: '도배', hours: 24 })
+  assert.equal(res.code, 200)
+  assert.equal(res.body.status, 'suspended'); assert.equal(res.body.until, 86400000)
+  assert.equal(d.calls.set[0][0], 'u1'); assert.equal(d.calls.set[0][1].reason, '도배'); assert.deepEqual(d.calls.revoke, ['u1'])
+  assert.equal(res.headers['access-control-allow-origin'], WHY)
+})
+
+test('memberStatus: 해제는 세션을 폐기하지 않는다', async () => {
+  const d = statusDeps()
+  const res = await run(d, { uid: 'u1', action: 'clear' })
+  assert.equal(res.code, 200); assert.equal(d.calls.set[0][1].status, null); assert.deepEqual(d.calls.revoke, [])
+})
+
+test('memberStatus: 관리자 아님/로그인 없음/잘못된 origin/자기 자신/다른 관리자/없는 사용자', async () => {
+  assert.equal((await run(statusDeps({ claims: { uid: 'x', email: 'x@x.com', email_verified: true } }), { uid: 'u1', action: 'ban', reason: 'r' })).code, 403)
+  assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: 'r' }, { origin: WHY })).code, 401)
+  assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: 'r' }, { origin: 'https://eunupark.com', cookie: 'why_session=a' })).code, 403)
+  assert.equal((await run(statusDeps(), { uid: 'adm', action: 'ban', reason: 'r' })).body.error, 'cannot_target_self')
+  assert.equal((await run(statusDeps(), { uid: 'adm2', action: 'ban', reason: 'r' })).body.error, 'cannot_target_admin')
+  assert.equal((await run(statusDeps(), { uid: 'ghost', action: 'ban', reason: 'r' })).code, 404)
+  assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: '' })).code, 400)
+})

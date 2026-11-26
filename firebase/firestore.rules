@@ -74,6 +74,17 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
 
+    // WAE 관리자 화면(why.eunupark.com/admin)의 Plan(서비스 구조 트리·표). 관리자 이메일(검증된 SSO 이메일)만.
+    // 관리자를 더 늘리려면 auth 의 DEFAULT_ADMINS/ADMIN_EMAILS 와 여기 목록을 같이 고친다.
+    function waeAdmin() {
+      return isSignedIn()
+        && request.auth.token.get('sso_email_verified', false) == true
+        && request.auth.token.get('sso_email', '') in ['tcoaep@gmail.com'];
+    }
+    match /wae_plan/{doc} {
+      allow read, write: if waeAdmin();
+    }
+
     // whystudy: 소유자(허용 이메일) 전용. 문제 은행은 College Board 콘텐츠라 공개하지 않는다.
     // SSO(커스텀 토큰) 로그인에는 email 클레임이 없을 수 있어, 인증 서버가 검증해 실어준 sso_email 도 인정한다.
     function studyEmail() {

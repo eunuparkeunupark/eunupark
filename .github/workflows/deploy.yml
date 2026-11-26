@@ -57,7 +57,7 @@ jobs:
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
             [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames
-            [home]=eunupark [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy
+            [home]=eunupark [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy [why]=why
           )
           failed=""
           for app in $APPS; do
@@ -67,6 +67,9 @@ jobs:
             if [ -z "$name" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
             id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
               "https://api.vercel.com/v9/projects/$name?teamId=$VERCEL_ORG_ID" | jq -r .id) || id=""
+            if [ "$app" = why ] && { [ -z "$id" ] || [ "$id" = null ]; }; then
+              echo "::warning::Vercel 프로젝트 why 가 아직 없어 건너뜀(Root Directory apps/why 로 만들고 why.eunupark.com 을 연결할 것)"; continue
+            fi
             if [ -z "$id" ] || [ "$id" = null ]; then echo "::error::Vercel 프로젝트 $name 를 찾지 못함"; failed="$failed $app"; continue; fi
             echo "::group::$app → $name ($id)"
             # 저장소 루트에서 배포하면 프로젝트의 Root Directory(apps/<app>) 설정이 그대로 적용된다.

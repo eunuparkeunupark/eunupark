@@ -3,7 +3,8 @@
 // signInWithCustomToken 해서 Firestore 규칙(request.auth.uid)을 그대로 쓴다.
 // CORS: Origin 이 *.eunupark.com 일 때만 응답을 읽을 수 있다.
 
-import { adminAuth } from '../lib/admin.js'
+import { adminAuth, adminDb } from '../lib/admin.js'
+import { allAdminEmails, getBlock, isAdminClaims } from '../lib/members.js'
 import { settings, ssoClaims } from '../lib/config.js'
 import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
@@ -24,6 +25,9 @@ export default async function handler(req, res) {
     const auth = adminAuth()
     // checkRevoked: 로그아웃(everywhere)·계정 비활성화가 즉시 반영된다
     const claims = await auth.verifySessionCookie(cookie, true)
+    // 정지·밴된 계정: 로그인 상태로 취급하지 않고 사유만 돌려준다(서비스들이 안내 화면을 띄운다)
+    const block = await getBlock(adminDb(), claims.uid).catch((e) => { console.error('block check failed:', e?.code ?? e?.message); return null })
+    if (block) return json(res, 200, { user: null, blocked: block })
     const customToken = await auth.createCustomToken(claims.uid, ssoClaims(claims.email, claims.email_verified))
     const ret = typeof req.query?.return === 'string' ? req.query.return : null
     return json(res, 200, {
@@ -34,6 +38,7 @@ export default async function handler(req, res) {
         email: claims.email ?? null,
         name: claims.name ?? null,
         picture: claims.picture ?? null,
+        admin: isAdminClaims(claims, allAdminEmails()),
       },
       customToken,
     })
