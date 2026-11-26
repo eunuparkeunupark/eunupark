@@ -61,6 +61,8 @@ jobs:
           )
           failed=""
           for app in $APPS; do
+            # 지워지거나 이름이 바뀐 폴더(예: 옛 apps/daily)는 배포하지 않는다
+            if [ ! -d "apps/$app" ]; then echo "apps/$app 이 없어 건너뜀"; continue; fi
             name="${PROJECT[$app]:-}"
             if [ -z "$name" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
             id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
