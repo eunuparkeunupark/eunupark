@@ -214,13 +214,65 @@
     if (info && !info.n.v) c.value = /^#[0-9a-f]{6}$/i.test(cat[info.n.id] || '') ? cat[info.n.id] : '#ffffff';
   }
 
-  // ---- drag a box to move it
-  var press = null, drag = null, ghost = null, dropAt = null, eatClick = false;
-  function clearDrop() { cv.querySelectorAll('.drop-in,.drop-before,.drop-after').forEach(function (e) { e.classList.remove('drop-in', 'drop-before', 'drop-after'); }); dropAt = null; }
+  // ---- drag a box to move it: drop on a box (middle = child, left/right edge = before/after) or on empty space
+  // (the row and the boxes above decide where it goes). A see-through blue box shows where it will land.
+  var press = null, drag = null, ghost = null, dropAt = null, eatClick = false, ph = null;
+  function clearDrop() {
+    cv.querySelectorAll('.drop-in').forEach(function (e) { e.classList.remove('drop-in'); });
+    if (ph) ph.hidden = true;
+    dropAt = null;
+  }
+  function realKids(n, skip) { return (n.k || []).filter(function (c) { return c !== skip; }); }
+  // where a drop would put the dragged box: { parent, index } plus the preview rectangle
+  function target(e) {
+    var src = drag.n;
+    var under = document.elementFromPoint(e.clientX, e.clientY), tg = under && under.closest && under.closest('#tcanvas .tn');
+    if (tg && !tg.classList.contains('mini') && !inside(src, tg.dataset.id)) {
+      var tf = find(tg.dataset.id), rr = tg.getBoundingClientRect(), rel = (e.clientX - rr.left) / rr.width;
+      if (!tf.p || (rel >= 0.25 && rel <= 0.75)) return { parent: tf.n, index: realKids(tf.n, src).length, onto: tg };
+      var sib = realKids(tf.p, src);
+      return { parent: tf.p, index: sib.indexOf(tf.n) + (rel > 0.75 ? 1 : 0) };
+    }
+    // empty space: pick the row under the pointer, then the box one row up whose branch is closest
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / curS, y = (e.clientY - r.top) / curS;
+    var d = 1; while (rowY(d + 1) - clamp(ROW_GAP, d) / 2 < y && d < 12) d++;
+    var best = null, bestD = 1e9, ext = {};
+    walk(T().root, 0, null, function (n, nd) {
+      if (n.v || inside(src, n.id)) return;
+      var x0 = 1e9, x1 = -1e9;
+      walk(n, 0, null, function (c) { if (inside(src, c.id) || !pos[c.id]) return; x0 = Math.min(x0, pos[c.id].x); x1 = Math.max(x1, pos[c.id].x + pos[c.id].w); });
+      ext[n.id] = [x0, x1];
+      if (nd !== d - 1) return;
+      var dist = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+      if (dist < bestD) { bestD = dist; best = n; }
+    });
+    if (!best) {   // row deeper than anything: hang it under the deepest box nearest the pointer
+      walk(T().root, 0, null, function (n) {
+        if (n.v || inside(src, n.id) || !pos[n.id]) return;
+        var p = pos[n.id], dist = Math.abs(p.x + p.w / 2 - x) + Math.abs(p.y - y) * 0.2;
+        if (dist < bestD) { bestD = dist; best = n; }
+      });
+    }
+    var ks = realKids(best, src), idx = 0;
+    ks.forEach(function (c) { if (pos[c.id] && pos[c.id].x + pos[c.id].w / 2 < x) idx++; });
+    return { parent: best, index: idx };
+  }
+  function preview(t) {
+    var pp = pos[t.parent.id], d = pp.d + 1, w = clamp(ROW_W, d), h = clamp(ROW_H, d), ks = realKids(t.parent, drag.n), x;
+    if (!ks.length) x = pp.x + pp.w / 2 - w / 2;
+    else if (t.index === 0) x = pos[ks[0].id].x - w - GAP;
+    else if (t.index >= ks.length) { var l = pos[ks[ks.length - 1].id]; x = l.x + l.w + GAP; }
+    else { var a = pos[ks[t.index - 1].id], b = pos[ks[t.index].id]; x = (a.x + a.w + b.x) / 2 - w / 2; }
+    var y = rowY(d);
+    if (!ph || !cv.contains(ph)) { ph = document.createElement('div'); ph.className = 'tph'; cv.appendChild(ph); }
+    ph.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px';
+    ph.hidden = false;
+  }
   cv.addEventListener('pointerdown', function (e) {
     if (e.button > 0) return;
     var el = e.target.closest('.tn'); if (!el || el.classList.contains('mini') || el.classList.contains('d0')) return;
-    if (e.target.closest('[contenteditable="true"]')) return;
+    var ed = e.target.closest('[contenteditable="true"]');
+    if (ed && document.activeElement === ed) return;   // typing in it: let the text selection work
     press = { id: el.dataset.id, x: e.clientX, y: e.clientY, el: el };
   });
   window.addEventListener('pointermove', function (e) {
@@ -228,6 +280,9 @@
     if (!drag) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
       drag = find(press.id); if (!drag || drag.n.v || !drag.p) { press = drag = null; return; }
+      APP.commit();   // anything typed before the drag is its own undo step
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      getSelection().removeAllRanges();
       var r = press.el.getBoundingClientRect();
       ghost = press.el.cloneNode(true); ghost.classList.add('ghost'); ghost.classList.remove('sel');
       ghost.style.left = '0px'; ghost.style.top = '0px'; ghost.style.transformOrigin = '0 0';
@@ -238,24 +293,20 @@
     }
     ghost.style.translate = (e.clientX - press.dx) + 'px ' + (e.clientY - press.dy) + 'px';
     clearDrop();
-    var under = document.elementFromPoint(e.clientX, e.clientY), tg = under && under.closest && under.closest('#tcanvas .tn');
-    if (!tg || tg.classList.contains('mini')) return;
-    var tid = tg.dataset.id; if (inside(drag.n, tid)) return;
-    var tf = find(tid); if (!tf) return;
-    var rr = tg.getBoundingClientRect(), rel = (e.clientX - rr.left) / rr.width;
-    var mode = !tf.p ? 'in' : rel < 0.25 ? 'before' : rel > 0.75 ? 'after' : 'in';
-    tg.classList.add('drop-' + mode); dropAt = { id: tid, mode: mode };
+    var t = target(e); if (!t || !pos[t.parent.id]) return;
+    if (t.onto) t.onto.classList.add('drop-in');
+    preview(t); dropAt = t;
   });
   window.addEventListener('pointerup', function () {
     if (drag) {
       eatClick = true; setTimeout(function () { eatClick = false; }, 0);
       if (ghost) ghost.remove(); document.body.classList.remove('tdrag');
-      var d = dropAt; clearDrop();
-      if (d) {
-        var src = drag; src.p.k.splice(src.p.k.indexOf(src.n), 1); if (!src.p.k.length) delete src.p.k;
-        var tf = find(d.id);
-        if (d.mode === 'in') (tf.n.k = tf.n.k || []).push(src.n);
-        else { var k = tf.p.k; k.splice(k.indexOf(tf.n) + (d.mode === 'after' ? 1 : 0), 0, src.n); }
+      var t = dropAt; clearDrop();
+      if (t) {
+        var src = drag;
+        src.p.k.splice(src.p.k.indexOf(src.n), 1); if (!src.p.k.length) delete src.p.k;
+        var k = t.parent.k = t.parent.k || [];
+        k.splice(Math.min(t.index, k.length), 0, src.n);
         sel = src.n.id; APP.commit();
       }
       drag = null; press = null; ghost = null; render(); return;
