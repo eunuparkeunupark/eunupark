@@ -68,12 +68,6 @@ export default function WordsQuiz() {
     setCurW(x.queue[0])
   }, [picked, finish])
 
-  // auto-advance after a correct answer
-  useEffect(() => {
-    if (picked === null || !choices.length) return
-    if (picked >= 0 && choices[picked]?.ok) { const t = setTimeout(advance, 700); return () => clearTimeout(t) }
-  }, [picked, choices, advance])
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (picked !== null) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advance() } return }
