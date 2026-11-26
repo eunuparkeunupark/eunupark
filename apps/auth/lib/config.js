@@ -41,8 +41,13 @@ export function settings(env = process.env) {
   }
 }
 
-// 관리자 화면(why.eunupark.com/admin)이 올라간 origin. 이 origin 에서만 관리자 API 응답을 읽을 수 있다.
+// 관리자 화면(WhyAdmin, 별도 저장소)이 올라간 origin. 이 origin 에서만 관리자 API 응답을 읽을 수 있다.
+// 기본 https://admin.eunupark.com, 환경변수 ADMIN_ORIGINS(쉼표 구분, https://*.eunupark.com 만)로 더 추가.
 export function adminOrigins(env = process.env) {
-  const list = ['https://why.eunupark.com']
+  const extra = String(env.ADMIN_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter((o) => /^https:\/\/(?:[a-z0-9-]+\.)*eunupark\.com$/.test(o))
+  const list = [...new Set(['https://admin.eunupark.com', ...extra])]
   return env.ALLOW_LOCALHOST === '1' ? [...list, 'http://localhost:8080'] : list
 }

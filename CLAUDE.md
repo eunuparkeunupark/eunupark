@@ -5,7 +5,7 @@
 | 앱 | 폴더 | 도메인 | 형태 |
 |---|---|---|---|
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
-| home (Vercel 프로젝트 `why`) | `apps/home` | eunupark.com, why.eunupark.com (`/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
+| home (Vercel 프로젝트 `why`) | `apps/home` | eunupark.com (`/`, `/settings`) | 정적 |
 | memo | `apps/memo` | whymemo.eunupark.com | 정적 단일 HTML |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
 | study | `apps/study` | whystudy.eunupark.com | Vite + React + TS + `/api`, Python `tools/` |
@@ -69,13 +69,15 @@ cd apps/auth && npm test    # 인증 서버 단위 테스트
 cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
 ```
 
-## 관리자 (why.eunupark.com/admin)
-- 관리자: 코드에 고정된 `tcoaep@gmail.com`(`apps/auth/lib/members.js` 의 `DEFAULT_ADMINS`) + 환경변수 `ADMIN_EMAILS`(쉼표 구분). 이메일이 **검증된** 경우만. Firestore 규칙(`waeAdmin()`)에도 같은 이메일이 있으니 관리자를 바꾸면 둘 다 고친다.
-- `apps/home`(Vercel 프로젝트 `why`, 도메인 eunupark.com + why.eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
-  - Manage: `GET auth.eunupark.com/api/members`(가입자 목록: Firebase Auth 사용자 + `wae_members` 기록) + `POST /api/memberStatus`(정지·밴·해제). 둘 다 관리자만, `why.eunupark.com` Origin 에서만 읽을 수 있다.
-  - Plan: 서비스 구조 트리 + 서비스 표(`apps/home/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
+## 관리자 (WhyAdmin — 별도 저장소 `Admin`)
+- 관리자 화면은 이 모노레포가 아니라 **별도 저장소 `Admin`**(Vercel 프로젝트 `WhyAdmin`, 도메인 `admin.eunupark.com`, 정적)에 있다. Manage(가입자·정지/밴)와 Plan(서비스 구조 트리·표)이 거기 있다.
+- 이 저장소가 그쪽에 주는 것:
+  - 관리자 판정: 코드에 고정된 `tcoaep@gmail.com`(`apps/auth/lib/members.js` 의 `DEFAULT_ADMINS`) + 환경변수 `ADMIN_EMAILS`. 이메일이 **검증된** 경우만. Firestore 규칙(`waeAdmin()`)에도 같은 이메일이 있으니 관리자를 바꾸면 둘 다 고친다.
+  - API: `GET auth.eunupark.com/api/members`, `POST /api/memberStatus`(관리자만, `adminOrigins()` 의 origin 에서만 응답을 읽을 수 있다 — 기본 `https://admin.eunupark.com`, 환경변수 `ADMIN_ORIGINS` 로 추가).
+  - Firestore `wae_plan/main`(Plan 저장, 규칙 `waeAdmin()`).
+  - 프로필 메뉴의 Admin 링크: `packages/wae-ui/wae-shell.js` 의 `ADMIN_ORIGIN`(React 앱 메뉴도 같은 주소).
 - 정지/밴: `wae_members/{uid}` 의 `status`('banned'|'suspended')·`reason`·`until`(ms). 제한이 걸리면 `/api/session` 이 `user:null, blocked:{status,reason,until}` 을 주고 `client.js` 가 모든 서비스 위에 사유 안내 화면을 덮는다. 로그인(`sessionLogin`)·코드 교환(`exchange`)도 막는다. 제한을 걸 때 그 사람의 refresh token 도 폐기한다. 관리자 자신과 다른 관리자는 제한할 수 없다.
-- 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings, Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin. 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
+- 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings(`eunupark.com/settings`, 아직 빈 페이지), Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin. 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
 
 ## 아직 안 된 것
 - whyconnect의 Cloud Storage(사진·영상 업로드)는 Blaze 요금제 전환 전까지 꺼져 있다(`apps/connect/public/firebase-config.js`의 `storageEnabled`).

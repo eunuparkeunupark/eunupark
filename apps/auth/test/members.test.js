@@ -108,7 +108,7 @@ test('recordLogin: merge 로 기록, 서비스는 *.eunupark.com 일 때만', as
 
 // ---- 관리자 기본값 · 정지/밴
 import { activeBlock, allAdminEmails, isAdminClaims, memberStatusHandler, parseStatusInput, getBlock, DEFAULT_ADMINS } from '../lib/members.js'
-const WHY = 'https://why.eunupark.com'
+const WHY = 'https://admin.eunupark.com'
 
 test('관리자: tcoaep@gmail.com 은 환경변수 없이도 관리자, 환경변수로 더 추가', () => {
   assert.deepEqual(DEFAULT_ADMINS, ['tcoaep@gmail.com'])
@@ -190,4 +190,11 @@ test('memberStatus: 관리자 아님/로그인 없음/잘못된 origin/자기 �
   assert.equal((await run(statusDeps(), { uid: 'adm2', action: 'ban', reason: 'r' })).body.error, 'cannot_target_admin')
   assert.equal((await run(statusDeps(), { uid: 'ghost', action: 'ban', reason: 'r' })).code, 404)
   assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: '' })).code, 400)
+})
+
+import { adminOrigins } from '../lib/config.js'
+test('adminOrigins: 기본 admin.eunupark.com, 환경변수로 *.eunupark.com 만 추가', () => {
+  assert.deepEqual(adminOrigins({}), ['https://admin.eunupark.com'])
+  assert.deepEqual(adminOrigins({ ADMIN_ORIGINS: 'https://adm.eunupark.com/, https://evil.com, http://x.eunupark.com, https://admin.eunupark.com' }), ['https://admin.eunupark.com', 'https://adm.eunupark.com'])
+  assert.deepEqual(adminOrigins({ ALLOW_LOCALHOST: '1' }), ['https://admin.eunupark.com', 'http://localhost:8080'])
 })

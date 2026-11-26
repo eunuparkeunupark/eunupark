@@ -6,4 +6,4 @@
 - Firebase 프로젝트: whymemo-a3d5b (설정 값은 `index.html` 하단 module script)
 - 한계: 메모 1개가 약 900KB를 넘으면 동기화 제외(사진/영상은 추후 Firebase Storage 필요)
 
-- 예전 "트리 다이어그램" 메모(`kind:'tree'`)는 WAE 관리자 화면의 Plan(why.eunupark.com/admin/plan)으로 옮겼다. 메모 앱은 그런 문서를 건드리지 않고 목록에서 숨긴다.
+- 예전 "트리 다이어그램" 메모(`kind:'tree'`)는 WhyAdmin(admin.eunupark.com)의 Plan으로 옮겼다. 메모 앱은 그런 문서를 건드리지 않고 목록에서 숨긴다.

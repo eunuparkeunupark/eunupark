@@ -5,29 +5,8 @@
   },
   "rewrites": [
     {
-      "source": "/admin",
-      "destination": "/admin.html"
-    },
-    {
-      "source": "/admin/(.*)",
-      "destination": "/admin.html"
-    },
-    {
       "source": "/settings",
       "destination": "/settings.html"
-    }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "why.eunupark.com"
-        }
-      ],
-      "destination": "/settings",
-      "permanent": false
     }
   ]
 }
