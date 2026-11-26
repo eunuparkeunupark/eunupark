@@ -24,7 +24,7 @@ body {
 }
 
 .unlock {
-  position: fixed; top: 10px; left: 14px; z-index: 30;
+  position: fixed; bottom: 10px; left: 14px; z-index: 30;
   width: 22px; height: 22px; padding: 0;
   border: 0; border-radius: 50%;
   background: transparent; color: #d4d4d4;
@@ -40,11 +40,6 @@ main {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
 }
 
-.logo { margin: 0; line-height: 0; flex: none; }
-.logo img { display: block; width: min(260px, 55vw); height: auto; }
-.tableview .logo img { width: min(120px, 25vw); }
-.tableview main { padding-top: 10px; }
-
 .links { flex: 1; display: grid; grid-template-columns: repeat(2, auto); gap: 4px 56px; justify-content: center; align-content: center; justify-items: center; }
 .links[hidden] { display: none; }
 .links a { display: block; line-height: 0; transition: transform .25s ease; }
@@ -52,14 +47,8 @@ main {
 .wl { font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: clamp(40px, 5.4vw, 72px); line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap; display: inline-block; }
 .wl b, .wl i { font-weight: 700; font-style: normal; }
 .wl b { color: #000; }
-.r1 .wl { font-size: 17px; }
 .links img { display: block; width: clamp(260px, 31vw, 450px); height: auto;  }
 @media (max-width: 700px) { .links { grid-template-columns: 1fr; } }
-
-}
-
-.foot { flex: none; line-height: 0; }
-.foot img { display: block; height: 11px; width: auto; opacity: .85; }
 
 
 /* login (top right): 공통 프로필(wae.css) */
@@ -72,10 +61,12 @@ body:not(.tableview) { overflow: hidden; height: 100%; }
 body:not(.tableview) main { position: relative; display: block; height: 100vh; height: 100svh; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: hidden; }
 
 body:not(.tableview) .brand { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; transition: left .9s cubic-bezier(.7, 0, .2, 1), transform .9s cubic-bezier(.7, 0, .2, 1); will-change: left, transform; }
-body:not(.tableview) .logo img { width: calc(340 * var(--u)); }
-.tag { margin: calc(22 * var(--u)) 0 0; font: 400 calc(19 * var(--u))/1.4 var(--w-font); letter-spacing: .06em; color: #6f6f6f; }
-.tableview .tag, .tableview .chev { display: none; }
-body[data-view="list"]:not(.tableview) .brand { left: 9%; transform: translate(0, -50%); text-align: left; }
+.toplogo { position: fixed; top: 0; left: var(--w-gutter); height: var(--w-header-h); z-index: 30; align-items: center; }
+.plat { margin: 0; font: 700 calc(104 * var(--u))/1.05 'Outfit', var(--w-font); letter-spacing: -0.03em; white-space: nowrap; transition: font-size .9s cubic-bezier(.7, 0, .2, 1); }
+.plat b, .plat i { font-weight: 700; font-style: normal; }
+.plat b { color: #000; }
+body[data-view="list"] .plat { font-size: calc(60 * var(--u)); }
+body[data-view="list"]:not(.tableview) .brand { left: 8%; transform: translate(0, -50%); text-align: left; }
 
 body:not(.tableview) .links { position: absolute; top: 50%; right: 9%; width: 46%; margin: 0; flex: none; display: block; justify-content: normal; justify-items: stretch; align-content: normal; gap: 0; border-top: 1px solid #dcdcdc; transform: translate(70vw, -50%); opacity: 0; visibility: hidden; transition: transform .9s cubic-bezier(.7, 0, .2, 1), opacity .5s ease, visibility 0s linear .9s; }
 body[data-view="list"]:not(.tableview) .links { transform: translate(0, -50%); opacity: 1; visibility: visible; transition: transform .9s cubic-bezier(.7, 0, .2, 1), opacity .6s ease .1s, visibility 0s; }
@@ -86,12 +77,6 @@ body[data-view="list"]:not(.tableview) .links { transform: translate(0, -50%); o
 .row .wl { font-size: min(calc(54 * var(--u)), calc(var(--rowh) * .56)); }
 .row .ar { font: 400 calc(24 * var(--u))/1 var(--w-font); color: #111; opacity: 0; transform: translate(-6px, 6px); transition: opacity .2s ease, transform .2s ease; padding-right: calc(10 * var(--u)); }
 .links a.row:hover .ar { opacity: 1; transform: none; }
-
-body:not(.tableview) .foot { position: absolute; left: 9%; right: 9%; bottom: calc(32 * var(--u)); display: flex; justify-content: space-between; align-items: center; opacity: 0; transition: opacity .5s ease; }
-body[data-view="list"]:not(.tableview) .foot { opacity: 1; transition-delay: .5s; }
-.foot img { height: calc(13 * var(--u)); width: auto; }
-.foot span { font: 400 calc(13 * var(--u)) var(--w-font); color: #9a9a9a; letter-spacing: .02em; }
-.tableview .foot span { display: none; }
 
 .chev { position: fixed; top: 50%; z-index: 20; width: calc(64 * var(--u)); height: calc(64 * var(--u)); margin-top: calc(-32 * var(--u)); padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #8a8a8a; transition: opacity .4s ease, color .2s ease; -webkit-tap-highlight-color: transparent; }
 .chev:hover { color: #111; }
@@ -105,20 +90,16 @@ body[data-view="list"] .chev.prev { opacity: 1; pointer-events: auto; }
 @keyframes nudge { 0%, 100% { translate: 0 0; } 50% { translate: 6px 0; } }
 
 @media (max-width: 760px) {
-  body:not(.tableview) .logo img { width: 190px; }
-  .tag { margin-top: 16px; font-size: 15px; }
-  body[data-view="list"]:not(.tableview) .brand { left: 24px; top: 96px; transform: none; text-align: left; }
-  body[data-view="list"]:not(.tableview) .logo img { width: 120px; }
-  body[data-view="list"] .tag { display: none; }
-  body:not(.tableview) .links { top: 190px; left: 24px; right: 24px; width: auto; bottom: 70px; transform: translate(110vw, 0); overflow-y: auto; }
+  .plat { font-size: 46px; }
+  body[data-view="list"] .plat { font-size: 34px; }
+  body[data-view="list"]:not(.tableview) .brand { left: 24px; top: 86px; transform: none; text-align: left; }
+  body:not(.tableview) .links { top: 150px; left: 24px; right: 24px; width: auto; bottom: 70px; transform: translate(110vw, 0); overflow-y: auto; }
   body[data-view="list"]:not(.tableview) .links { transform: translate(0, 0); }
   .links a.row { padding: 15px 2px; }
   .row .wl { font-size: clamp(30px, 9vw, 40px); }
   .row .ar { opacity: 1; font-size: 20px; color: #bbb; transform: none; }
   .row .ar { padding-right: 4px; }
-  body:not(.tableview) .foot { left: 24px; right: 24px; bottom: 22px; }
-  .foot img { height: 12px; } .foot span { font-size: 12px; }
-  .chev { width: 52px; height: 52px; margin-top: -26px; }
+      .chev { width: 52px; height: 52px; margin-top: -26px; }
   .chev i { width: 14px; height: 14px; }
   .chev.next { right: 10px; } .chev.prev { left: 6px; top: 48px; margin-top: 0; }
 }
