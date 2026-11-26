@@ -346,11 +346,11 @@ body[data-view="list"] .chev.prev { opacity: 1; pointer-events: auto; }
 
 /* drag to move */
 .tn.dragging { opacity: .35; }
-.tn.ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .92; box-shadow: 0 16px 36px rgba(0,0,0,.18); }
+.tn.ghost { position: fixed; z-index: 50; pointer-events: none; opacity: .7; box-shadow: 0 16px 36px rgba(0,0,0,.18); }
 body.tdrag, body.tdrag * { cursor: grabbing !important; user-select: none; }
 .tn.drop-in { box-shadow: 0 0 0 3px #3d7be0; }
-.tn.drop-before { box-shadow: -6px 0 0 -1px #3d7be0; }
-.tn.drop-after { box-shadow: 6px 0 0 -1px #3d7be0; }
+.tph { position: absolute; z-index: 4; box-sizing: border-box; border-radius: 12px; background: rgba(61,123,224,.16); border: 2px dashed rgba(61,123,224,.7); pointer-events: none; transition: left .12s ease, top .12s ease; }
+.tph[hidden] { display: none; }
 
 /* + : new box under the selected one */
 .tfab { position: absolute; right: 24px; bottom: 24px; z-index: 6; width: 56px; height: 56px; border-radius: 50%; border: 0; background: #111; color: #fff; font: 300 32px/1 'Inter', system-ui, sans-serif;
