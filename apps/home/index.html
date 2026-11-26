@@ -14,11 +14,6 @@
 </head>
 <body data-view="intro">
 
-  <div id="undoBar" class="undobar" hidden>
-    <button id="undoBtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)">&#8630;</button>
-    <button id="redoBtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z / Ctrl+Alt+Z)">&#8631;</button>
-  </div>
-
   <div id="auth" class="auth"></div>
 
   <button id="goList" class="chev next" type="button" aria-label="서비스 보기"><i></i></button>
@@ -33,77 +28,13 @@
     </div>
     <nav id="links" class="links"></nav>
 
-    <section id="treepg" class="treepg" hidden>
-      <div id="ttools" class="ttools">
-        <label class="need">색<input id="tColor" type="color" value="#ffffff" /></label>
-        <button type="button" id="tNoColor" class="need">기본색</button>
-        <button type="button" id="tMemo" class="sw" role="switch">메모<i></i></button>
-        <span class="sep"></span>
-        <button type="button" id="tFsDn">가<small>&minus;</small></button>
-        <span id="tFsVal" class="fsval">100%</span>
-        <button type="button" id="tFsUp">가<small>+</small></button>
-        <span class="sep"></span>
-        <button type="button" id="tDelN" class="need nr">삭제</button>
-        <button type="button" id="tFit">전체 보기</button>
-      </div>
-      <div id="twrap" class="twrap">
-        <div id="tcanvas" class="tcanvas"></div>
-        <button id="tback" class="tback" type="button" aria-label="전체 보기" hidden>&larr;</button>
-        <button id="tAdd" class="tfab" type="button" aria-label="하위 칸 추가">+</button>
-      </div>
-    </section>
-
-    <button id="tblBack" class="tblback" type="button" hidden>&larr; 트리</button>
-    <div class="stage" id="stage" hidden>
-      <div class="side-ctl" id="ctlL" hidden>
-        <button id="addL" type="button" aria-label="Add left column">+</button>
-        <button id="subL" type="button" aria-label="Remove left column">&minus;</button>
-      </div>
-      <div id="board" class="board"></div>
-      <div class="side-ctl" id="ctlR" hidden>
-        <button id="addR" type="button" aria-label="Add right column">+</button>
-        <button id="subR" type="button" aria-label="Remove right column">&minus;</button>
-      </div>
-    </div>
-    <div id="adders" class="adders" hidden>
-      <button id="addB" type="button" aria-label="Add row">+</button>
-      <button id="subB" type="button" aria-label="Remove row">&minus;</button>
-    </div>
-
     <footer class="foot"><img src="eunupark.png" alt="Eunu Park" /><span>eunupark.com</span></footer>
   </main>
 
-  <dialog id="linkDlg" class="dlg">
-    <form method="dialog" onsubmit="return false">
-      <div id="dTitle" class="dtitle"></div>
-      <label id="dUrlWrap">Link<input id="dUrl" type="text" placeholder="https://..." /></label>
-      <div class="crow">
-        <label>Color<input id="dColor" type="color" value="#6699cc" /></label>
-        <div id="swatches" class="swatches">
-          <button type="button" data-c="#d9523b" style="background:#d9523b"></button>
-          <button type="button" data-c="#ff8a2a" style="background:#ff8a2a"></button>
-          <button type="button" data-c="#ffca18" style="background:#ffca18"></button>
-          <button type="button" data-c="#6cc373" style="background:#6cc373"></button>
-          <button type="button" data-c="#79a6b0" style="background:#79a6b0"></button>
-          <button type="button" data-c="#679acc" style="background:#679acc"></button>
-          <button type="button" data-c="#b451de" style="background:#b451de"></button>
-          <button type="button" data-c="#e05a9c" style="background:#e05a9c"></button>
-        </div>
-      </div>
-      <div id="dPrev" class="dprev"></div>
-      <div class="dbtns">
-        <button id="dRemove" type="button">Remove</button>
-        <span></span>
-        <button id="dCancel" type="button">Cancel</button>
-        <button id="dSave" type="button" class="pri">Save</button>
-      </div>
-    </form>
-  </dialog>
+
 
   <script src="data.js"></script>
-  <script src="tree-data.js"></script>
   <script src="app.js"></script>
-  <script src="tree.js"></script>
   <script src="landing.js"></script>
   <script type="module" src="members.js"></script>
   <script type="module">
