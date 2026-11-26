@@ -106,7 +106,7 @@
     var lab = '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>';
     var gc = st.v[lk + '|color'] || g.color;
     var dot = '<input type="color" class="gdot" value="' + esc(/^#[0-9a-f]{6}$/i.test(gc) ? gc : '#e9e9e9') + '" data-gc="' + g.id + '" style="background:' + esc(gc) + '" aria-label="Section color" />';
-    var h = '<div class="grp" style="--c:' + gc + ';--n:' + n + '"><div class="label">' + lab + dot + '</div><div class="cols">';
+    var h = '<div class="grp" data-g="' + g.id + '" style="--c:' + gc + ';--n:' + n + '"><div class="label" data-g="' + g.id + '">' + lab + dot + '</div><div class="cols">';
     for (var i = 0; i < n; i++) h += cell(g, i);
     return h + '</div></div>';
   }
@@ -114,7 +114,7 @@
   function render() {
     var rows = st.cfg.rows, h = '';
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {
-      h += '<div class="side" style="grid-template-rows:repeat(' + rows + ',minmax(0,1fr))">';
+      h += '<div class="side" style="grid-template-rows:repeat(' + rows + ',auto)">';
       groupsFor(s[0]).forEach(function (g) { h += group(g, s[1]); });
       h += '</div>';
     });
@@ -126,7 +126,8 @@
     document.body.classList.toggle('treepage', p0);
     document.getElementById('treepg').hidden = !p0;
     document.getElementById('stage').hidden = !p1;
-    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
+    ['adders', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
+    document.body.classList.toggle('tablepage', p1);
     document.getElementById('undoBar').hidden = !edit;
     document.getElementById('tblBack').hidden = !p1;
     syncUndoBtns();
@@ -140,12 +141,14 @@
     var fs = parseFloat(getComputedStyle(el).fontSize);
     while (box.scrollWidth > box.clientWidth + 0.5 && fs > 7) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
   }
-  // Size the table text to the screen: a section row = name + subtitle + four memo lines.
+  // Size the table text to the screen (width and height both have to fit).
   // --fs is the memo font size; everything else in the table is a multiple of it.
   function sizeBoard() {
-    var b = document.getElementById('board'), g = b.querySelector('.grp'), c = b.querySelector('.col');
-    if (!g || !c || !g.offsetHeight) return;
-    var fs = Math.min(g.offsetHeight / 10.6, c.offsetWidth / 7.4);
+    var b = document.getElementById('board'), c = b.querySelector('.col');
+    if (!c) return;
+    // a section row = name (2.6) + subtitle (1.8) + five memo lines (~7.05) in fs units; leave room for the buttons below
+    var avail = window.innerHeight - b.getBoundingClientRect().top - 70;
+    var fs = Math.min(avail / (st.cfg.rows * 11.7), c.offsetWidth / 7.4);
     b.style.setProperty('--fs', Math.max(9, Math.min(24, fs)).toFixed(2) + 'px');
   }
   function fitNames() {
@@ -183,10 +186,14 @@
     if (v < min || v > max) return;
     st.cfg[key] = v; persist(); render();
   }
-  document.getElementById('addL').addEventListener('click', function () { bump('lc', 1, 1, 8); });
-  document.getElementById('subL').addEventListener('click', function () { bump('lc', -1, 1, 8); });
-  document.getElementById('addR').addEventListener('click', function () { bump('rc', 1, 1, 8); });
-  document.getElementById('subR').addEventListener('click', function () { bump('rc', -1, 1, 8); });
+  // the right-hand + / − changes the number of service columns on both sides together
+  function bumpCols(d) {
+    var lc = st.cfg.lc + d, rc = st.cfg.rc + d;
+    if (lc < 1 || rc < 1 || lc > 8 || rc > 8) return;
+    st.cfg.lc = lc; st.cfg.rc = rc; persist(); render();
+  }
+  document.getElementById('addR').addEventListener('click', function () { bumpCols(1); });
+  document.getElementById('subR').addEventListener('click', function () { bumpCols(-1); });
   document.getElementById('addB').addEventListener('click', function () { bump('rows', 1, 1, 10); });
   document.getElementById('subB').addEventListener('click', function () { bump('rows', -1, 1, 10); });
 
@@ -245,25 +252,71 @@
     persist(); render();
   }
 
-  function startDrag(col, x, y) {
+  // swap two whole categories (label, colour and every service cell in them)
+  function swapGroups(a, b) {
+    var ga = gmap[a], gb = gmap[b];
+    if (!ga || !gb) return;
+    function lab(g, k, base) { var x = st.v[g.id + ':label|' + k]; return x !== undefined ? x : base; }
+    var an = lab(ga, 'n', ga.name), bn = lab(gb, 'n', gb.name), ac = lab(ga, 'color', ga.color), bc = lab(gb, 'color', gb.color);
+    st.v[a + ':label|n'] = bn; st.v[b + ':label|n'] = an;
+    st.v[a + ':label|color'] = bc; st.v[b + ':label|color'] = ac;
+    for (var i = 0; i < 8; i++) FIELDS.forEach(function (f) {
+      var va = get(a, i, f), vb = get(b, i, f);
+      set(a, i, f, vb); set(b, i, f, va);
+    });
+    persist(); render();
+  }
+
+  // the table as plain text (copy button)
+  function tableText() {
+    var out = [];
+    [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
+      groupsFor(sd[0]).forEach(function (g) {
+        var lk = g.id + ':label', name = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, lines = [];
+        for (var i = 0; i < sd[1]; i++) {
+          var n = get(g.id, i, 'n'), sub = get(g.id, i, 's'), m = get(g.id, i, 'm');
+          if (!n && !sub && !m) continue;
+          var line = '- ' + (n || '(이름 없음)') + (sub ? ' (' + sub + ')' : '');
+          if (m) line += ' — ' + String(m).replace(/\s*\n+\s*/g, ' / ');
+          lines.push(line);
+        }
+        if (lines.length) out.push((name || g.id) + '\n' + lines.join('\n'));
+      });
+    });
+    return out.join('\n\n');
+  }
+  document.getElementById('copyTxt').addEventListener('click', function () {
+    var btn = this, text = tableText();
+    function done(ok) { btn.textContent = ok ? '복사됨' : '복사 실패'; setTimeout(function () { btn.textContent = '복사'; }, 1400); }
+    function fallback() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-999px;top:0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    else fallback();
+  });
+
+  function startDrag(col, x, y, group) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     var r = col.getBoundingClientRect();
     var ghost = col.cloneNode(true);
-    ghost.classList.add('ghost');
+    ghost.classList.add(group ? 'gghost' : 'ghost');
     ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
     ghost.style.setProperty('--c', getComputedStyle(col.closest('.grp')).getPropertyValue('--c'));
     document.body.appendChild(ghost);
     col.classList.add('lifted');
     document.body.classList.add('dragging');
-    drag = { col: col, ghost: ghost, dx: x - r.left, dy: y - r.top, over: null, from: [col.dataset.g, +col.dataset.i] };
+    drag = { col: col, ghost: ghost, group: !!group, dx: x - r.left, dy: y - r.top, over: null, from: group ? [col.dataset.g] : [col.dataset.g, +col.dataset.i] };
     moveGhost(x, y);
   }
   function moveGhost(x, y) {
     drag.ghost.style.left = (x - drag.dx) + 'px';
     drag.ghost.style.top = (y - drag.dy) + 'px';
     var el = document.elementFromPoint(x, y);
-    var over = el && el.closest ? el.closest('.col[data-g]') : null;
-    if (over === drag.col) over = null;
+    var over = el && el.closest ? el.closest(drag.group ? '.grp[data-g]' : '.col[data-g]') : null;
+    if (over === drag.col || (drag.group && over === drag.col.closest('.grp'))) over = null;
     if (drag.over !== over) {
       if (drag.over) drag.over.classList.remove('drop');
       if (over) over.classList.add('drop');
@@ -277,15 +330,20 @@
     d.col.classList.remove('lifted');
     if (d.over) d.over.classList.remove('drop');
     document.body.classList.remove('dragging');
-    if (commit && d.over) swap(d.from, [d.over.dataset.g, +d.over.dataset.i]);
+    if (commit && d.over) {
+      if (d.group) swapGroups(d.from[0], d.over.dataset.g);
+      else swap(d.from, [d.over.dataset.g, +d.over.dataset.i]);
+    }
   }
 
   document.getElementById('board').addEventListener('pointerdown', function (e) {
     if (!edit || e.button > 0 || e.target.closest('[data-link]')) return;
-    var col = e.target.closest('.col[data-g]');
+    var lab = e.target.closest('.label[data-g]');   // long-press a category name: move the whole category
+    var col = lab && !e.target.closest('.gdot') ? lab : e.target.closest('.col[data-g]');
     if (!col) return;
+    var isGroup = col === lab;
     press = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, col: col };
-    press.t = setTimeout(function () { if (press) { startDrag(col, press.x, press.y); press = null; } }, LP_MS);
+    press.t = setTimeout(function () { if (press) { startDrag(col, press.x, press.y, isGroup); press = null; } }, LP_MS);
   });
   window.addEventListener('pointermove', function (e) {
     if (drag) { e.preventDefault(); moveGhost(e.clientX, e.clientY); return; }

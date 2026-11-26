@@ -339,3 +339,22 @@ body:not(.treepage) main { padding: 48px 12px 12px; }
 .tn.head:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(0,0,0,.18); }
 .tn.head.on { box-shadow: 0 0 0 3px #3d7be0, 0 10px 26px rgba(0,0,0,.18); }
 .label .ed { white-space: nowrap; }
+
+/* ---- table page: fixed 5-line memo, left rail for back/undo, copy button ---- */
+.stage { align-items: flex-start; }
+.board { align-self: flex-start; }
+.r3 { flex: none !important; height: calc(var(--fs) * .92 * 1.38 * 5 + var(--fs) * .7); font-size: calc(var(--fs) * .92) !important; }
+.editing .r3 { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.editing .r3::-webkit-scrollbar { display: none; }
+.side { align-content: start; }
+.grp.drop { outline: 3px solid #3d7be0; outline-offset: -3px; background: rgba(61,123,224,.06); }
+.label { cursor: grab; }
+.label.lifted { opacity: .35; }
+.gghost { position: fixed; z-index: 60; pointer-events: none; opacity: .88; display: flex; align-items: center; justify-content: center; background: var(--c); border: 1px solid #aaa; border-radius: 10px; box-shadow: 0 14px 30px rgba(0,0,0,.22); font-weight: 800; font-size: 14px; }
+.gghost .gdot { display: none; }
+.copybtn { width: auto !important; padding: 0 14px; border-radius: 999px !important; font: 600 12px/1 'Inter', system-ui, sans-serif !important; }
+.adders { gap: 8px; }
+.tablepage .stage { padding-left: 66px; }
+.tablepage .undobar { left: 12px; top: 58px; flex-direction: column; }
+.tablepage .tblback { left: 12px; top: 16px; width: 52px; padding: 0; text-align: center; }
+body.tablepage main { padding: 14px 12px 8px; }
