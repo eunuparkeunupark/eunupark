@@ -64,26 +64,6 @@ button{cursor:pointer}
 .empty{grid-column:1/-1;text-align:center;color:var(--text-3);padding:80px 0}
 
 /* editor */
-.kind{display:inline-flex;flex:none;background:var(--surface-2);border-radius:var(--r-pill);padding:3px}
-.kind button{border:0;background:transparent;height:30px;padding:0 14px;border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:600;color:var(--text-2)}
-.kind button.on{background:var(--surface);color:var(--text);box-shadow:var(--sh-1)}
-.treebox{margin:0 -16px -16px;height:calc(100vh - 150px);min-height:520px;border-top:1px solid var(--border)}
-.treebox iframe{display:block;width:100%;height:100%;border:0;background:#fafafa}
-#edit.treemode .editor{max-width:none;grid-template-columns:minmax(0,1fr)}
-/* tree memo: the diagram fills the whole screen; only a back arrow (and the 일반/트리 switch) float on top */
-body.tm .w-header{display:none}
-body.tm{padding:0}
-#edit.treemode{padding:0}
-#edit.treemode .paper{background:transparent!important;box-shadow:none;padding:0;overflow:visible}
-#edit.treemode .titlebar{position:fixed;top:10px;left:12px;right:12px;z-index:60;padding:0;pointer-events:none;justify-content:space-between}
-#edit.treemode .titlebar input{display:none}
-#edit.treemode .titlebar .back,#edit.treemode .titlebar .kind{pointer-events:auto}
-#edit.treemode .titlebar .back{order:-1}
-#edit.treemode .treebox{position:fixed;inset:0;margin:0;height:auto;min-height:0;border:0;z-index:50;background:#fafafa}
-#edit.treemode .menuwrap,#edit.treemode .barwrap,#edit.treemode .cvwrap{display:none}
-.card .tp{display:flex;flex-direction:column;gap:10px}
-.card .tp b{font-family:'Outfit',var(--f-ui);font-size:26px;letter-spacing:-.02em}
-.card .tp span{display:inline-block;padding:3px 9px;border-radius:var(--r-pill);background:var(--surface-2);font-size:var(--fs-xs);font-weight:600;margin:0 4px 4px 0}
 .editor{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:64px minmax(0,900px);justify-content:center;gap:12px;align-items:start}
 .menuwrap{position:sticky;top:8px;z-index:30}
 .menu{align-items:center;width:max-content;background:var(--surface);border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:4px;display:flex;flex-direction:column;gap:2px}
@@ -204,11 +184,10 @@ body.tm{padding:0}
       <div class="pop" id="pop" hidden></div>
     </div>
     <div class="paper" id="paper">
-      <div class="titlebar"><input id="titleIn" aria-label="메모 제목" placeholder="제목" maxlength="80"><div class="kind" id="kind" role="group" aria-label="메모 형태"><button id="kN" type="button">일반</button><button id="kT" type="button">트리</button></div><button class="back" id="back" type="button" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button></div>
+      <div class="titlebar"><input id="titleIn" aria-label="메모 제목" placeholder="제목" maxlength="80"><button class="back" id="back" type="button" aria-label="목록으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button></div>
       <div class="cvwrap" id="cvwrap">
         <div id="canvas"><svg id="lines" viewBox="0 0 900 720"></svg></div>
       </div>
-      <div class="treebox" id="treebox" hidden><iframe id="treeFrame" title="트리 다이어그램" src="about:blank"></iframe></div>
     </div>
     <div class="barwrap">
       <div class="bar off" id="bar">
@@ -302,7 +281,7 @@ function persistLocal(){try{localStorage.setItem(KEY,JSON.stringify(S.memos))}ca
 function sortMemos(){S.memos.sort((a,b)=>(b.created||b.updated)-(a.created||a.updated))}
 window.__wm={onSave:null,onDelete:null};
 const pend=new Set();
-function load(){try{const j=localStorage.getItem(KEY);if(j){const a=JSON.parse(j);if(Array.isArray(a)){a.forEach(normMemo);S.memos=a;return}}}catch(e){}S.memos=seed()}
+function load(){try{const j=localStorage.getItem(KEY);if(j){const a=JSON.parse(j);if(Array.isArray(a)){S.memos=a.filter(m=>m.kind!=='tree');S.memos.forEach(normMemo);return}}}catch(e){}S.memos=seed()}
 let saveT;
 function save(mm){const m=mm||cur();if(m){m.updated=Date.now();delete m.seed;pend.add(m.id)}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S.memos));flash('저장됨')}catch(e){flash('저장 공간 부족 · 큰 이미지/영상을 줄이세요',true)}pend.forEach(id=>{const x=S.memos.find(k=>k.id===id);if(x&&window.__wm.onSave)window.__wm.onSave(x)});pend.clear()},250)}
 function flash(t,err){const el=$('saved');el.textContent=t;el.className='saved'+(err?' err':'');clearTimeout(flash.t);flash.t=setTimeout(()=>{el.textContent=''},err?5000:1500)}
@@ -406,7 +385,7 @@ function fit(){
 }
 
 /* ---------- views ---------- */
-function show(v){if(v!=='edit')document.body.classList.remove('tm');$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
+function show(v){$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
 function renderHome(){
  S.cur=null;S.sel=null;show('home');const g=$('grid');g.innerHTML='';
  if(!S.memos.length){g.appendChild(div('empty','메모가 없습니다'))}
@@ -414,12 +393,7 @@ function renderHome(){
   const c=document.createElement('div');c.className='card';c.tabIndex=0;c.setAttribute('role','button');c.style.background=m.bg;c.setAttribute('aria-label',m.title+' 열기');
   const h=document.createElement('h3');h.textContent=m.title||'제목 없음';c.appendChild(h);
   const pv=div('pv cv-static');
-  if(m.kind==='tree'){
-   const tt=m.tree&&m.tree.tree&&m.tree.tree.root;
-   const tp=div('tp');tp.appendChild(div('',`<b>${esc((tt&&tt.t)||m.title||'Tree')}</b>`));
-   const row=div('');(tt&&tt.k||[]).slice(0,8).forEach(k=>{const sp=document.createElement('span');sp.textContent=String(k.t).replace(/\n/g,' ');row.appendChild(sp)});tp.appendChild(row);pv.appendChild(tp);
-  }
-  else m.objs.filter(o=>o.type!=='line').slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>pv.appendChild(renderObj(o,true)));
+  m.objs.filter(o=>o.type!=='line').slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(o=>pv.appendChild(renderObj(o,true)));
   c.appendChild(pv);
   const x=document.createElement('button');x.type='button';x.className='x';x.textContent='삭제';
   x.addEventListener('click',e=>{e.stopPropagation();if(x.classList.contains('ask')){S.memos=S.memos.filter(k=>k.id!==m.id);pend.delete(m.id);save();if(window.__wm.onDelete)window.__wm.onDelete(m.id);renderHome()}else{x.classList.add('ask');x.textContent='정말 삭제?';setTimeout(()=>{x.classList.remove('ask');x.textContent='삭제'},3000)}});
@@ -431,38 +405,7 @@ function renderHome(){
 function openMemo(id){
  S.cur=id;S.sel=null;S.connect=null;show('edit');const m=cur();
  $('titleIn').value=m.title;$('paper').style.background=m.bg;
- applyKind();
  fit();renderCanvas();updateBar();closePops();
-}
-/* ---------- 일반 / 트리 다이어그램 ---------- */
-let frameReady=false;
-const treeMode=()=>{const m=cur();return !!m&&m.kind==='tree'};
-function applyKind(){
- const t=treeMode();
- $('edit').classList.toggle('treemode',t);
- $('kN').classList.toggle('on',!t);$('kT').classList.toggle('on',t);
- $('treebox').hidden=!t;
- document.body.classList.toggle('tm',t);
- if(!t)return;
- S.edit=null;S.sel=null;
- const f=$('treeFrame');
- if(!f.getAttribute('data-src')){f.setAttribute('data-src','1');f.src='tree/index.html'}
- else if(frameReady)sendInit();
-}
-function sendInit(){
- const m=cur();if(!m||m.kind!=='tree')return;
- S.treeId=m.id;
- $('treeFrame').contentWindow.postMessage({t:'init',state:m.tree||null,title:m.title,tpl:m.tpl||''},location.origin);
-}
-window.addEventListener('message',e=>{
- if(e.origin!==location.origin||e.source!==$('treeFrame').contentWindow)return;
- const d=e.data||{};
- if(d.t==='ready'){frameReady=true;if(treeMode())sendInit()}
- else if(d.t==='state'){const m=S.memos.find(x=>x.id===S.treeId);if(m&&m.kind==='tree'){m.tree=d.state;save(m)}}
-});
-function setKind(k){
- const m=cur();if(!m||(m.kind==='tree')===(k==='tree'))return;
- endEdit();m.kind=k==='tree'?'tree':'';save(m);applyKind();if(k!=='tree'){fit();renderCanvas();updateBar()}
 }
 function closeMemo(){endEdit();S.sel=null;S.connect=null;save();renderHome()}
 
@@ -705,7 +648,6 @@ on('dDel','click',()=>diagOp(o=>{if(o.nodes.length>2)o.nodes.pop()}));
 
 /* ---------- misc ---------- */
 on('back','click',closeMemo);
-on('kN','click',()=>setKind('normal'));on('kT','click',()=>setKind('tree'));
 on('logoHome','click',e=>{e.preventDefault();if(!$('edit').hidden)closeMemo()});
 on('titleIn','input',e=>{cur().title=e.target.value;save()});
 on('fab','click',()=>{const m={id:uid(),title:'',bg:'#ffffff',objs:[],updated:Date.now(),created:Date.now()};S.memos.unshift(m);save(m);openMemo(m.id);$('titleIn').focus()});
@@ -721,17 +663,11 @@ Object.assign(window.__wm,{
   S.memos.forEach(m=>{if(m.seed)return;const x=rm.get(m.id);if(!x||m.updated>x.updated)up.push(m)});
   if(remote.length)S.memos=S.memos.filter(m=>!m.seed);
   remote.forEach(x=>{normMemo(x);const i=S.memos.findIndex(m=>m.id===x.id);if(i<0)S.memos.push(x);else if(x.updated>=S.memos[i].updated)S.memos[i]=x});
-  const WK='whymemo.wae.registered';
-  if(!S.memos.some(m=>m.id==='wae-tree')&&!localStorage.getItem(WK)){
-   const now=Date.now(),m={id:'wae-tree',title:'Wae',bg:'#ffffff',objs:[],kind:'tree',tpl:'wae',created:now,updated:now};
-   S.memos.push(m);up.push(m);
-  }
-  try{localStorage.setItem(WK,'1')}catch(e){}
   sortMemos();persistLocal();refreshView();return up;
  },
  applyRemote(x){
   const i=S.memos.findIndex(m=>m.id===x.id);if(i>=0&&x.updated<=S.memos[i].updated)return;
-  if(S.cur===x.id&&(S.edit||S.drag||treeMode()))return;
+  if(S.cur===x.id&&(S.edit||S.drag))return;
   normMemo(x);if(i<0)S.memos.push(x);else S.memos[i]=x;
   sortMemos();persistLocal();refreshView();
  },
@@ -773,8 +709,8 @@ let db;
 try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
 catch(e){db=initializeFirestore(app,{})}
 const MAX=900000;
-const toDoc=m=>({title:m.title||'',bg:m.bg||'#ffffff',updated:m.updated||Date.now(),created:m.created||m.updated||Date.now(),data:JSON.stringify(m.objs||[]),kind:m.kind||'',tpl:m.tpl||'',tree:JSON.stringify(m.tree||null)});
-const fromDoc=d=>{const v=d.data();let objs=[];try{objs=JSON.parse(v.data||'[]')}catch(e){}let tree=null;try{tree=JSON.parse(v.tree||'null')}catch(e){}return{id:d.id,title:v.title||'',bg:v.bg||'#ffffff',updated:v.updated||0,created:v.created||v.updated||0,objs,kind:v.kind||'',tpl:v.tpl||'',tree}};
+const toDoc=m=>({title:m.title||'',bg:m.bg||'#ffffff',updated:m.updated||Date.now(),created:m.created||m.updated||Date.now(),data:JSON.stringify(m.objs||[])});
+const fromDoc=d=>{const v=d.data();let objs=[];try{objs=JSON.parse(v.data||'[]')}catch(e){}return{id:d.id,title:v.title||'',bg:v.bg||'#ffffff',updated:v.updated||0,created:v.created||v.updated||0,objs,legacyTree:v.kind==='tree'}};
 let unsub=null,uid=null,warned=false;
 let sess=null;
 async function syncSession(){
@@ -802,7 +738,7 @@ onAuthStateChanged(auth,user=>{
   const col=collection(db,'users',uid,'memos');
   wm.onSave=m=>{
     const d=toDoc(m);
-    if(d.data.length+d.tree.length>MAX){if(!warned){warned=true;wm.toast('용량이 큰 메모는 동기화되지 않음 (이미지·영상 줄이기)')}return}
+    if(d.data.length>MAX){if(!warned){warned=true;wm.toast('용량이 큰 메모는 동기화되지 않음 (이미지·영상 줄이기)')}return}
     setDoc(doc(col,m.id),d).then(()=>wm.flash('동기화됨')).catch(e=>wm.toast('동기화 실패: '+e.code));
   };
   wm.onDelete=id=>{deleteDoc(doc(col,id)).catch(e=>wm.toast('삭제 동기화 실패: '+e.code))};
@@ -811,14 +747,14 @@ onAuthStateChanged(auth,user=>{
     if(!merged){
       if(snap.metadata.fromCache)return;
       merged=true;
-      const up=wm.mergeInitial(snap.docs.map(fromDoc));
+      const up=wm.mergeInitial(snap.docs.map(fromDoc).filter(x=>!x.legacyTree));
       up.forEach(m=>wm.onSave(m));
       wm.flash('동기화됨');
       return;
     }
     snap.docChanges().forEach(ch=>{
       if(ch.doc.metadata.hasPendingWrites)return;
-      if(ch.type==='removed')wm.removeLocal(ch.doc.id);else wm.applyRemote(fromDoc(ch.doc));
+      if(ch.type==='removed')wm.removeLocal(ch.doc.id);else{const x=fromDoc(ch.doc);if(!x.legacyTree)wm.applyRemote(x)}
     });
   },err=>wm.toast('동기화 오류: '+err.code));
 });

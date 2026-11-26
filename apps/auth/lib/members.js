@@ -10,11 +10,57 @@ import { json, noStore, readCookie } from './http.js'
 export const MEMBERS = 'wae_members'
 const HOST_RE = /^(?:[a-z0-9-]+\.)*eunupark\.com$/
 
+// 항상 관리자인 계정(코드에 고정). 환경변수 ADMIN_EMAILS 로 더 추가할 수 있다.
+export const DEFAULT_ADMINS = ['tcoaep@gmail.com']
+
 export function parseAdminEmails(value) {
   return String(value ?? '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))
+}
+
+/** 기본 관리자 + 환경변수 관리자. */
+export function allAdminEmails(value = process.env.ADMIN_EMAILS) {
+  return [...new Set([...DEFAULT_ADMINS, ...parseAdminEmails(value)])]
+}
+
+/** 검증된 이메일이 관리자 목록에 있으면 true. claims: { email, email_verified } */
+export function isAdminClaims(claims, adminEmails = allAdminEmails()) {
+  const email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
+  return claims?.email_verified === true && adminEmails.includes(email)
+}
+
+// ---- 계정 제한(영구 정지 banned / 기간 정지 suspended). wae_members/{uid} 에 status·reason·until 로 저장한다.
+export const MAX_REASON = 300
+const HOUR = 60 * 60 * 1000
+
+/** 지금 적용 중인 제한. 없거나 기간이 끝났으면 null. */
+export function activeBlock(rec, now = Date.now()) {
+  if (!rec || (rec.status !== 'banned' && rec.status !== 'suspended')) return null
+  const until = typeof rec.until === 'number' ? rec.until : null
+  if (rec.status === 'suspended' && (until === null || until <= now)) return null
+  return { status: rec.status, reason: typeof rec.reason === 'string' ? rec.reason : '', until: rec.status === 'suspended' ? until : null }
+}
+
+export async function getBlock(db, uid, now = Date.now()) {
+  const snap = await db.collection(MEMBERS).doc(uid).get()
+  return activeBlock(snap.exists ? snap.data() : null, now)
+}
+
+/** 관리자가 제한을 걸거나 푼다. 입력 검증은 여기서. 성공하면 { status, reason, until }. */
+export function parseStatusInput(body, now = Date.now()) {
+  const action = body?.action
+  if (!['ban', 'suspend', 'clear'].includes(action)) return { error: 'bad_action' }
+  if (typeof body?.uid !== 'string' || !body.uid || body.uid.length > 128) return { error: 'bad_uid' }
+  if (action === 'clear') return { uid: body.uid, status: null, reason: '', until: null }
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
+  if (!reason) return { error: 'reason_required' }
+  if (reason.length > MAX_REASON) return { error: 'reason_too_long' }
+  if (action === 'ban') return { uid: body.uid, status: 'banned', reason, until: null }
+  const hours = Number(body.hours)
+  if (!Number.isFinite(hours) || hours < 1 || hours > 24 * 365) return { error: 'bad_duration' }
+  return { uid: body.uid, status: 'suspended', reason, until: now + Math.round(hours * HOUR) }
 }
 
 /** return 주소에서 서비스 이름(호스트)을 뽑는다. *.eunupark.com 만, 아니면 null. */
@@ -64,6 +110,9 @@ export function mergeMember(user, rec) {
     loginCount: typeof r.loginCount === 'number' ? r.loginCount : 0,
     services: Array.isArray(r.services) ? r.services : [],
     disabled: user.disabled === true,
+    status: activeBlock(r)?.status ?? null,
+    reason: activeBlock(r)?.reason ?? '',
+    until: activeBlock(r)?.until ?? null,
   }
 }
 
@@ -79,14 +128,15 @@ async function listAllUsers(auth, max = 10000) {
 }
 
 /** 메인 페이지(eunupark.com)에서만 읽을 수 있게 하는 CORS. 다른 서브도메인 앱에는 응답을 보여주지 않는다. */
-export function membersCors(req, res, homeOrigins) {
+export function membersCors(req, res, homeOrigins, methods = 'GET') {
   const origin = req.headers.origin
   res.setHeader('Vary', 'Origin')
   if (!origin) return true
   if (!homeOrigins.includes(origin)) return false
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
+  res.setHeader('Access-Control-Allow-Methods', `${methods}, OPTIONS`)
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
   res.setHeader('Access-Control-Max-Age', '600')
   return true
 }
@@ -115,10 +165,7 @@ export function membersHandler(deps) {
       return json(res, 401, { error: 'not_signed_in' })
     }
     if (!deps.adminEmails.length) return json(res, 403, { error: 'admin_not_configured' })
-    const email = typeof claims.email === 'string' ? claims.email.toLowerCase() : ''
-    if (claims.email_verified !== true || !deps.adminEmails.includes(email)) {
-      return json(res, 403, { error: 'not_admin' })
-    }
+    if (!isAdminClaims(claims, deps.adminEmails)) return json(res, 403, { error: 'not_admin' })
 
     try {
       const [users, snap] = await Promise.all([listAllUsers(deps.auth()), deps.db().collection(MEMBERS).get()])
@@ -131,6 +178,52 @@ export function membersHandler(deps) {
     } catch (err) {
       console.error('members failed:', err?.code ?? err?.message)
       return json(res, 500, { error: 'members_failed' })
+    }
+  }
+}
+
+/**
+ * POST /api/memberStatus  { uid, action:'ban'|'suspend'|'clear', reason?, hours? }
+ * 관리자만. 자기 자신과 다른 관리자는 건드릴 수 없다. 제한을 걸면 그 사람의 로그인 세션을 폐기한다.
+ * deps: { auth, db, adminEmails, homeOrigins, now? }
+ */
+export function memberStatusHandler(deps) {
+  return async function handler(req, res) {
+    const allowed = membersCors(req, res, deps.homeOrigins, 'POST')
+    if (req.method === 'OPTIONS') return res.status(allowed ? 204 : 403).end()
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST, OPTIONS')
+      return json(res, 405, { error: 'method_not_allowed' })
+    }
+    if (!allowed || !req.headers.origin) return json(res, 403, { error: 'bad_origin' })
+
+    const cookie = readCookie(req)
+    if (!cookie) return json(res, 401, { error: 'not_signed_in' })
+    let claims
+    try {
+      claims = await deps.auth().verifySessionCookie(cookie, true)
+    } catch {
+      return json(res, 401, { error: 'not_signed_in' })
+    }
+    if (!isAdminClaims(claims, deps.adminEmails)) return json(res, 403, { error: 'not_admin' })
+
+    const input = parseStatusInput(req.body, deps.now?.() ?? Date.now())
+    if (input.error) return json(res, 400, { error: input.error })
+    if (input.uid === claims.uid) return json(res, 400, { error: 'cannot_target_self' })
+
+    try {
+      const target = await deps.auth().getUser(input.uid)
+      if (target.email && deps.adminEmails.includes(String(target.email).toLowerCase())) return json(res, 400, { error: 'cannot_target_admin' })
+      const data = { status: input.status, reason: input.reason, until: input.until, statusAt: Date.now(), statusBy: claims.uid }
+      await deps.db().collection(MEMBERS).doc(input.uid).set(data, { merge: true })
+      // 이미 발급된 세션·토큰을 끊는다(제한을 거는 경우에만)
+      if (input.status) await deps.auth().revokeRefreshTokens(input.uid)
+      noStore(res)
+      return json(res, 200, { ok: true, status: input.status, reason: input.reason, until: input.until })
+    } catch (err) {
+      if (err?.code === 'auth/user-not-found') return json(res, 404, { error: 'user_not_found' })
+      console.error('memberStatus failed:', err?.code ?? err?.message)
+      return json(res, 500, { error: 'status_failed' })
     }
   }
 }

@@ -11,6 +11,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { CODE_TTL_MS, settings, ssoClaims } from './config.js'
 import { applyCors, clearCookie, json, noStore, readCookie } from './http.js'
 import { parseReturnUrl } from './returnUrl.js'
+import { getBlock } from './members.js'
 
 export const COLLECTION = 'ssoCodes'
 const sha256 = (s) => createHash('sha256').update(s).digest('hex')
@@ -117,6 +118,8 @@ export function exchangeHandler(deps) {
     if (result.error) return json(res, result.error === 'origin_mismatch' ? 403 : 400, { error: result.error })
 
     try {
+      const block = await getBlock(deps.db(), result.uid).catch(() => null)
+      if (block) return json(res, 403, { error: 'blocked', blocked: block })
       const user = await deps.getUser(result.uid)
       const customToken = await deps.createCustomToken(result.uid, ssoClaims(user.email, user.emailVerified))
       return json(res, 200, {

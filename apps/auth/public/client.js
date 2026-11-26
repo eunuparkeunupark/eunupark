@@ -17,10 +17,34 @@ export async function fetchSession(authOrigin = AUTH_ORIGIN) {
   try {
     const res = await fetch(`${authOrigin}/api/session`, { credentials: 'include' })
     if (!res.ok) return { user: null, error: true }
-    return await res.json()
+    const s = await res.json()
+    // 정지·밴된 계정: 어느 서비스에서든 사유를 보여 주는 안내 화면을 덮어 띄운다
+    if (s && s.blocked) showBlocked(s.blocked)
+    // 공통 프로필 메뉴(Admin·Settings)가 읽는다
+    if (typeof window !== 'undefined') window.__waeUser = s && s.user ? s.user : null
+    return s
   } catch {
     return { user: null, error: true }
   }
+}
+
+/** 정지·밴 안내 화면. blocked: { status:'banned'|'suspended', reason, until(ms|null) } */
+export function showBlocked(b) {
+  if (typeof document === 'undefined' || document.getElementById('wae-blocked')) return
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const banned = b.status === 'banned'
+  const until = b.until ? new Date(b.until).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  const el = document.createElement('div')
+  el.id = 'wae-blocked'
+  el.setAttribute('role', 'alertdialog')
+  el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#111'
+  el.innerHTML = `<div style="max-width:440px;width:100%;text-align:left">
+    <div style="font:700 28px/1.2 Outfit,Inter,sans-serif;letter-spacing:-.02em;margin-bottom:20px">Wae</div>
+    <div style="font-size:22px;font-weight:700;margin-bottom:10px">${banned ? '이용이 정지된 계정이에요' : '이용이 잠시 정지된 계정이에요'}</div>
+    ${until ? `<div style="font-size:14px;color:#666;margin-bottom:16px">${esc(until)}까지</div>` : '<div style="margin-bottom:16px"></div>'}
+    <div style="background:#fff;border:1px solid #e4e4e4;border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">${esc(b.reason || '사유가 적혀 있지 않아요.')}</div>
+  </div>`
+  document.body.appendChild(el)
 }
 
 export function loginUrl(returnTo = location.href, authOrigin = AUTH_ORIGIN) {

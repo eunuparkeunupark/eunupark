@@ -34,7 +34,7 @@
 
   window.addEventListener('keydown', function (e) {
     var t = e.target; if (t && /INPUT|TEXTAREA/.test(t.tagName) || (t && t.isContentEditable)) return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { if (view() === 'intro' && !document.getElementById('unlock').matches(':focus')) next(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { if (view() === 'intro') next(); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'Escape') prev();
   });
 })();

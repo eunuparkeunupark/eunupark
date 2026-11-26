@@ -32,9 +32,4 @@
     return '<a class="row" href="' + esc(r.u) + '" target="_blank" rel="noopener">' +
       logoHTML(r.n, r.c) + '<span class="ar" aria-hidden="true">↗</span></a>';
   }).join('');
-
-  // 왼쪽 위 점: 관리자로 로그인돼 있으면 가입자 목록(members.js).
-  document.getElementById('unlock').addEventListener('click', function () {
-    if (window.WAE_MEMBERS) window.WAE_MEMBERS.open();
-  });
 })();

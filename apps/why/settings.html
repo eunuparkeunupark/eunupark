@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Settings</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&display=swap">
+<link rel="stylesheet" href="/wae/wae.css">
+<style>
+:root { --bg: #fafafa; }
+body { margin: 0; background: var(--bg); color: var(--w-text); font: 14px/1.45 var(--w-font); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="w-header">
+  <div class="w-header-left"><a class="w-logo" href="https://eunupark.com/" aria-label="Wae"><span class="w-logo-why">Wae</span></a></div>
+  <div></div>
+  <div class="w-header-right"><div id="me"></div></div>
+</header>
+<main id="settings"></main>
+<script type="module">
+  // 내용은 아직 비어 있다. 로그인한 사람만 들어올 수 있다.
+  import { mountProfile } from '/wae/wae-shell.js';
+  const AUTH = 'https://auth.eunupark.com';
+  try {
+    const sso = await import(AUTH + '/client.js');
+    const s = await sso.fetchSession(AUTH);
+    if (!s.user) { if (!s.error && !s.blocked) sso.goLogin(location.href, AUTH); }
+    else mountProfile(document.getElementById('me'), { user: s.user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
+  } catch {}
+</script>
+</body>
+</html>

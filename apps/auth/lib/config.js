@@ -40,3 +40,9 @@ export function settings(env = process.env) {
     allowLocalhost: env.ALLOW_LOCALHOST === '1',
   }
 }
+
+// 관리자 화면(why.eunupark.com/admin)이 올라간 origin. 이 origin 에서만 관리자 API 응답을 읽을 수 있다.
+export function adminOrigins(env = process.env) {
+  const list = ['https://why.eunupark.com']
+  return env.ALLOW_LOCALHOST === '1' ? [...list, 'http://localhost:8080'] : list
+}
