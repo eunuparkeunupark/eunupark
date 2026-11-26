@@ -7,7 +7,7 @@
   var wrap = document.getElementById('twrap'), cv = document.getElementById('tcanvas');
   var tools = document.getElementById('ttools'), back = document.getElementById('tback');
   // every box on the same row (depth) has the same size; boxes get narrower further down
-  var ROW_W = [300, 210, 150, 118, 94, 80], ROW_H = [84, 92, 96, 84, 66, 58], ROW_GAP = [60, 56, 60, 56, 50, 50];
+  var ROW_W = [380, 300, 210, 168, 138, 118], ROW_H = [80, 84, 88, 76, 62, 54], ROW_GAP = [60, 56, 60, 56, 50, 50];
   var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 420, MINI_H = 350, SEL_MIN_W = 240;
   var FS_MIN = 0.7, FS_MAX = 1.6;
   var MEMO_H = 56;   // three small lines under the title when the memo switch is on

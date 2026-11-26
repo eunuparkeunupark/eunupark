@@ -70,6 +70,16 @@ button{cursor:pointer}
 .treebox{margin:0 -16px -16px;height:calc(100vh - 150px);min-height:520px;border-top:1px solid var(--border)}
 .treebox iframe{display:block;width:100%;height:100%;border:0;background:#fafafa}
 #edit.treemode .editor{max-width:none;grid-template-columns:minmax(0,1fr)}
+/* tree memo: the diagram fills the whole screen; only a back arrow (and the 일반/트리 switch) float on top */
+body.tm .w-header{display:none}
+body.tm{padding:0}
+#edit.treemode{padding:0}
+#edit.treemode .paper{background:transparent!important;box-shadow:none;padding:0;overflow:visible}
+#edit.treemode .titlebar{position:fixed;top:10px;left:12px;right:12px;z-index:60;padding:0;pointer-events:none;justify-content:space-between}
+#edit.treemode .titlebar input{display:none}
+#edit.treemode .titlebar .back,#edit.treemode .titlebar .kind{pointer-events:auto}
+#edit.treemode .titlebar .back{order:-1}
+#edit.treemode .treebox{position:fixed;inset:0;margin:0;height:auto;min-height:0;border:0;z-index:50;background:#fafafa}
 #edit.treemode .menuwrap,#edit.treemode .barwrap,#edit.treemode .cvwrap{display:none}
 .card .tp{display:flex;flex-direction:column;gap:10px}
 .card .tp b{font-family:'Outfit',var(--f-ui);font-size:26px;letter-spacing:-.02em}
@@ -396,7 +406,7 @@ function fit(){
 }
 
 /* ---------- views ---------- */
-function show(v){$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
+function show(v){if(v!=='edit')document.body.classList.remove('tm');$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
 function renderHome(){
  S.cur=null;S.sel=null;show('home');const g=$('grid');g.innerHTML='';
  if(!S.memos.length){g.appendChild(div('empty','메모가 없습니다'))}
@@ -432,6 +442,7 @@ function applyKind(){
  $('edit').classList.toggle('treemode',t);
  $('kN').classList.toggle('on',!t);$('kT').classList.toggle('on',t);
  $('treebox').hidden=!t;
+ document.body.classList.toggle('tm',t);
  if(!t)return;
  S.edit=null;S.sel=null;
  const f=$('treeFrame');

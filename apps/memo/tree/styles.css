@@ -314,3 +314,6 @@ body.tdrag, body.tdrag * { cursor: grabbing !important; user-select: none; }
 .undobar { left: 12px; }
 .tblback { left: 84px; }
 body:not(.treepage) main { padding: 48px 12px 12px; }
+
+.undobar { left: 60px; }
+.tblback { left: 132px; }
