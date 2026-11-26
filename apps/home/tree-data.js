@@ -45,6 +45,6 @@ var TREE_DEFAULT = (function () {
   return {
     n: n,
     root: root,
-    links: [{ a: Y0.id, b: Y5.id }, { a: Y5.id, b: Y10.id }, { a: Y10.id, b: Y20.id }, { a: OWNP.id, b: INF.id }]
+    links: [{ a: Y0.id, b: Y5.id }, { a: Y5.id, b: Y10.id }, { a: Y10.id, b: Y20.id }]
   };
 })();
