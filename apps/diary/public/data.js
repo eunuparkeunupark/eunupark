@@ -1,11 +1,11 @@
 // Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음.
-//   daily_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(쓴 일기 수), createdAt, notifSeenAt
-//   daily_usernames/{username}   { uid }
-//   daily_follows/{a_b}          follower(a), followee(b), createdAt
-//   daily_entries/{id}           uid, seq(몇 번째 일기), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
+//   diary_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(쓴 일기 수), createdAt, notifSeenAt
+//   diary_usernames/{username}   { uid }
+//   diary_follows/{a_b}          follower(a), followee(b), createdAt
+//   diary_entries/{id}           uid, seq(몇 번째 일기), date(YYYY-MM-DD), title, mood(1-5), thumbs[≤3], body, visibility, likes, views, comments, createdAt
 //     /photos/{0|1|2}            { data }  원본(압축) 사진
 //     /likes/{uid}  /views/{uid}(Read more 로 읽은 사람, 작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
-//   daily_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
+//   diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 // 일기·알림 문서 ID 는 "최신이 먼저" 정렬되게 만든다(timeId) → orderBy 없이도 최신순이라 복합 색인이 필요 없다.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
@@ -86,7 +86,7 @@ const toUser = (id, d) => ({
 export async function getUserById(uid, fresh = false) {
   if (fresh) userCache.delete(uid);
   if (!userCache.has(uid)) {
-    const p = getDoc(doc(db, 'daily_users', uid)).then((s) => (
+    const p = getDoc(doc(db, 'diary_users', uid)).then((s) => (
       s.exists() ? toUser(uid, s.data()) : { id: uid, username: 'deleted', name: 'Deleted user', bio: '', avatar: null, postCount: 0 }));
     p.catch(() => userCache.delete(uid));
     userCache.set(uid, p);
@@ -95,14 +95,14 @@ export async function getUserById(uid, fresh = false) {
 }
 
 export async function getUserByUsername(username) {
-  const s = await getDoc(doc(db, 'daily_usernames', String(username).toLowerCase()));
+  const s = await getDoc(doc(db, 'diary_usernames', String(username).toLowerCase()));
   return s.exists() ? getUserById(s.data().uid, true) : null;
 }
 
 async function ensureProfile(rawUser) {
   const fbUser = identOf(rawUser);
   const uid = fbUser.uid;
-  const existing = await getDoc(doc(db, 'daily_users', uid));
+  const existing = await getDoc(doc(db, 'diary_users', uid));
   if (existing.exists()) return getUserById(uid, true);
 
   // 첫 로그인: 이메일 앞부분으로 사용자명을 만든다
@@ -110,10 +110,10 @@ async function ensureProfile(rawUser) {
     .slice(0, 18).padEnd(3, '_');
   for (let i = 0; i < 8; i++) {
     const username = i === 0 ? base : `${base}${Math.floor(100 + Math.random() * 99900)}`;
-    if ((await getDoc(doc(db, 'daily_usernames', username))).exists()) continue;
+    if ((await getDoc(doc(db, 'diary_usernames', username))).exists()) continue;
     const batch = writeBatch(db);
-    batch.set(doc(db, 'daily_usernames', username), { uid });
-    batch.set(doc(db, 'daily_users', uid), {
+    batch.set(doc(db, 'diary_usernames', username), { uid });
+    batch.set(doc(db, 'diary_users', uid), {
       username, name: (fbUser.displayName || username).slice(0, 40), bio: '',
       avatar: fbUser.photoURL && fbUser.photoURL.startsWith('https://') ? fbUser.photoURL : null,
       accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 0,
@@ -169,13 +169,13 @@ export async function updateProfile({ name, bio, avatar, accountType, commentPol
   const before = await getUserById(uid, true);
   const data = { name, bio, accountType, commentPolicy };
   if (avatar !== undefined) data.avatar = avatar;
-  const userRef = doc(db, 'daily_users', uid);
+  const userRef = doc(db, 'diary_users', uid);
   if (accountType === before.accountType) {
     const batch = writeBatch(db);
     batch.update(userRef, data);
     await batch.commit();
   } else {
-    const mine = (await getDocs(query(collection(db, 'daily_entries'), where('uid', '==', uid)))).docs;
+    const mine = (await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid)))).docs;
     for (let i = 0; i < Math.max(1, mine.length); i += 400) {
       const batch = writeBatch(db);
       if (i === 0) batch.update(userRef, data);
@@ -187,7 +187,7 @@ export async function updateProfile({ name, bio, avatar, accountType, commentPol
 }
 
 /* ---------- follows ---------- */
-const followRef = (a, b) => doc(db, 'daily_follows', `${a}_${b}`);
+const followRef = (a, b) => doc(db, 'diary_follows', `${a}_${b}`);
 
 export async function relation(owner) {
   const me = currentUid();
@@ -200,7 +200,7 @@ export async function follow(owner) {
   const me = currentUid();
   const batch = writeBatch(db);
   batch.set(followRef(me, owner), { follower: me, followee: owner, createdAt: serverTimestamp() });
-  batch.set(doc(db, 'daily_notifs', timeId()), { to: owner, from: me, kind: 'follow', entryId: null, createdAt: serverTimestamp() });
+  batch.set(doc(db, 'diary_notifs', timeId()), { to: owner, from: me, kind: 'follow', entryId: null, createdAt: serverTimestamp() });
   await batch.commit();
 }
 
@@ -211,7 +211,7 @@ export async function unfollow(owner) {
 }
 
 export async function followCounts(uid) {
-  const col = collection(db, 'daily_follows');
+  const col = collection(db, 'diary_follows');
   const [a, b] = await Promise.all([
     getDocs(query(col, where('followee', '==', uid), limit(1000))),
     getDocs(query(col, where('follower', '==', uid), limit(1000))),
@@ -232,7 +232,7 @@ const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 /** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
 export async function listUserEntries(owner, rel) {
   rel = rel || await relation(owner);
-  const col = collection(db, 'daily_entries');
+  const col = collection(db, 'diary_entries');
   const queries = rel.self
     ? [query(col, where('uid', '==', owner), limit(300))]
     : (rel.friends ? ['anyone', 'friends'] : ['anyone']).map((v) => query(col, where('uid', '==', owner), where('visibility', '==', v), limit(300)));
@@ -255,11 +255,11 @@ async function renumber(uid, entries) {
   oldest.forEach((e, i) => { if (e.seq !== i + 1 || !e.hasSeq) { writes.push([e.id, i + 1]); } e.seq = i + 1; e.hasSeq = true; });
   for (let i = 0; i < writes.length; i += 400) {
     const batch = writeBatch(db);
-    writes.slice(i, i + 400).forEach(([id, seq]) => batch.update(doc(db, 'daily_entries', id), { seq }));
+    writes.slice(i, i + 400).forEach(([id, seq]) => batch.update(doc(db, 'diary_entries', id), { seq }));
     await batch.commit();
   }
   const batch = writeBatch(db);
-  batch.update(doc(db, 'daily_users', uid), { postCount: oldest.length });
+  batch.update(doc(db, 'diary_users', uid), { postCount: oldest.length });
   await batch.commit();
   userCache.delete(uid);
 }
@@ -269,7 +269,7 @@ export async function listHome() {
   const me = currentUid();
   let entries = [];
   if (me) {
-    const following = (await getDocs(query(collection(db, 'daily_follows'), where('follower', '==', me), limit(200))))
+    const following = (await getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))))
       .docs.map((d) => d.data().followee);
     const lists = await Promise.all([me, ...following].map(async (uid) => {
       try {
@@ -284,27 +284,27 @@ export async function listHome() {
 }
 
 export async function listPublic() {
-  const snap = await getDocs(query(collection(db, 'daily_entries'), where('visibility', '==', 'anyone'), limit(40)));
+  const snap = await getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(40)));
   return (await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data())))).sort(byNewest);
 }
 
 export async function getEntry(id) {
-  const snap = await getDoc(doc(db, 'daily_entries', id));
+  const snap = await getDoc(doc(db, 'diary_entries', id));
   return snap.exists() ? toEntry(snap.id, snap.data()) : null;
 }
 
 export async function isLiked(id) {
   const uid = currentUid();
-  return uid ? (await getDoc(doc(db, 'daily_entries', id, 'likes', uid))).exists() : false;
+  return uid ? (await getDoc(doc(db, 'diary_entries', id, 'likes', uid))).exists() : false;
 }
 
 export async function getPhotos(entry) {
-  const snaps = await Promise.all(entry.thumbs.map((_, i) => getDoc(doc(db, 'daily_entries', entry.id, 'photos', String(i)))));
+  const snaps = await Promise.all(entry.thumbs.map((_, i) => getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i)))));
   return snaps.map((s, i) => (s.exists() ? s.data().data : entry.thumbs[i]));
 }
 
 export async function getComments(id) {
-  const cs = await getDocs(query(collection(db, 'daily_entries', id, 'comments'), orderBy('createdAt')));
+  const cs = await getDocs(query(collection(db, 'diary_entries', id, 'comments'), orderBy('createdAt')));
   return Promise.all(cs.docs.map(async (d) => ({
     id: d.id, parentId: d.data().parentId || null, body: d.data().body,
     createdAt: ms(d.data().createdAt), author: await getUserById(d.data().uid),
@@ -327,13 +327,13 @@ export async function createEntry({ title, mood, body, photos }) {
   const me = await getUserById(uid, true);
   const { seq, date } = await nextSeq(me);
   const id = timeId();
-  const entryRef = doc(db, 'daily_entries', id);
+  const entryRef = doc(db, 'diary_entries', id);
   const batch = writeBatch(db);
   batch.set(entryRef, {
     uid, seq, date, title, mood, body, thumbs: photos.map((p) => p.thumb), visibility: me.accountType,
     likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'daily_users', uid), { postCount: increment(1) });
+  batch.update(doc(db, 'diary_users', uid), { postCount: increment(1) });
   photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
   await batch.commit();
   userCache.delete(uid);
@@ -342,7 +342,7 @@ export async function createEntry({ title, mood, body, photos }) {
 
 /** photos 가 null 이면 사진은 그대로. 배열이면 전부 교체. */
 export async function updateEntry(entry, { title, mood, body, photos }) {
-  const entryRef = doc(db, 'daily_entries', entry.id);
+  const entryRef = doc(db, 'diary_entries', entry.id);
   const batch = writeBatch(db);
   const data = { title, mood, body };
   if (photos) {
@@ -355,7 +355,7 @@ export async function updateEntry(entry, { title, mood, body, photos }) {
 }
 
 export async function deleteEntry(entry) {
-  const entryRef = doc(db, 'daily_entries', entry.id);
+  const entryRef = doc(db, 'diary_entries', entry.id);
   try {
     for (const sub of ['comments', 'likes', 'views']) {
       const docs = (await getDocs(collection(entryRef, sub))).docs;
@@ -376,17 +376,17 @@ export async function deleteEntry(entry) {
 export async function addView(entry) {
   const uid = currentUid();
   if (!uid || uid === entry.uid) return false;
-  const viewRef = doc(db, 'daily_entries', entry.id, 'views', uid);
+  const viewRef = doc(db, 'diary_entries', entry.id, 'views', uid);
   if ((await getDoc(viewRef)).exists()) return false;
   const batch = writeBatch(db);
   batch.set(viewRef, { createdAt: serverTimestamp() });
-  batch.update(doc(db, 'daily_entries', entry.id), { views: increment(1) });
+  batch.update(doc(db, 'diary_entries', entry.id), { views: increment(1) });
   await batch.commit();
   return true;
 }
 
 async function people(entry, sub) {
-  const snap = await getDocs(query(collection(db, 'daily_entries', entry.id, sub), orderBy('createdAt', 'desc'), limit(500)));
+  const snap = await getDocs(query(collection(db, 'diary_entries', entry.id, sub), orderBy('createdAt', 'desc'), limit(500)));
   return Promise.all(snap.docs.map(async (d) => ({ user: await getUserById(d.id), at: ms(d.data().createdAt) })));
 }
 /** 작성자만: 좋아요 누른 사람 / 읽은 사람 목록(최신순) */
@@ -395,15 +395,15 @@ export const listViewers = (entry) => people(entry, 'views');
 
 export async function toggleLike(entry) {
   const uid = currentUid();
-  const likeRef = doc(db, 'daily_entries', entry.id, 'likes', uid);
-  const entryRef = doc(db, 'daily_entries', entry.id);
+  const likeRef = doc(db, 'diary_entries', entry.id, 'likes', uid);
+  const entryRef = doc(db, 'diary_entries', entry.id);
   const liked = (await getDoc(likeRef)).exists();
   const batch = writeBatch(db);
   if (liked) { batch.delete(likeRef); batch.update(entryRef, { likes: increment(-1) }); }
   else {
     batch.set(likeRef, { createdAt: serverTimestamp() });
     batch.update(entryRef, { likes: increment(1) });
-    if (entry.uid !== uid) batch.set(doc(db, 'daily_notifs', timeId()), { to: entry.uid, from: uid, kind: 'like', entryId: entry.id, createdAt: serverTimestamp() });
+    if (entry.uid !== uid) batch.set(doc(db, 'diary_notifs', timeId()), { to: entry.uid, from: uid, kind: 'like', entryId: entry.id, createdAt: serverTimestamp() });
   }
   await batch.commit();
   return { liked: !liked, likes: (await getDoc(entryRef)).data().likes };
@@ -412,25 +412,25 @@ export async function toggleLike(entry) {
 export async function addComment(entry, body, parent) {
   const uid = currentUid();
   const parentId = parent ? (parent.parentId ?? parent.id) : null; // 답글은 한 단계만
-  const cRef = doc(collection(db, 'daily_entries', entry.id, 'comments'));
+  const cRef = doc(collection(db, 'diary_entries', entry.id, 'comments'));
   const batch = writeBatch(db);
   batch.set(cRef, { uid, parentId, body, createdAt: serverTimestamp() });
-  batch.update(doc(db, 'daily_entries', entry.id), { comments: increment(1) });
-  if (entry.uid !== uid) batch.set(doc(db, 'daily_notifs', timeId()), { to: entry.uid, from: uid, kind: 'comment', entryId: entry.id, createdAt: serverTimestamp() });
+  batch.update(doc(db, 'diary_entries', entry.id), { comments: increment(1) });
+  if (entry.uid !== uid) batch.set(doc(db, 'diary_notifs', timeId()), { to: entry.uid, from: uid, kind: 'comment', entryId: entry.id, createdAt: serverTimestamp() });
   await batch.commit();
   return { id: cRef.id, parentId, body, createdAt: Date.now(), author: await getUserById(uid) };
 }
 
 export async function deleteComments(entry, ids) {
   const batch = writeBatch(db);
-  ids.forEach((id) => batch.delete(doc(db, 'daily_entries', entry.id, 'comments', id)));
-  batch.update(doc(db, 'daily_entries', entry.id), { comments: increment(-ids.length) });
+  ids.forEach((id) => batch.delete(doc(db, 'diary_entries', entry.id, 'comments', id)));
+  batch.update(doc(db, 'diary_entries', entry.id), { comments: increment(-ids.length) });
   await batch.commit();
 }
 
 /* ---------- notifications ---------- */
 export async function listNotifs() {
-  const snap = await getDocs(query(collection(db, 'daily_notifs'), where('to', '==', currentUid()), limit(40)));
+  const snap = await getDocs(query(collection(db, 'diary_notifs'), where('to', '==', currentUid()), limit(40)));
   return Promise.all(snap.docs.map(async (d) => ({
     id: d.id, kind: d.data().kind, entryId: d.data().entryId || null,
     createdAt: ms(d.data().createdAt), from: await getUserById(d.data().from),
@@ -439,7 +439,7 @@ export async function listNotifs() {
 
 export async function markNotifsSeen() {
   const batch = writeBatch(db);
-  batch.update(doc(db, 'daily_users', currentUid()), { notifSeenAt: serverTimestamp() });
+  batch.update(doc(db, 'diary_users', currentUid()), { notifSeenAt: serverTimestamp() });
   await batch.commit();
   userCache.delete(currentUid());
 }

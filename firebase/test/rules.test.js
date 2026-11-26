@@ -211,38 +211,38 @@ test('wae_members: 클라이언트는 본인 문서도 읽기·쓰기·목록 �
   await assertFails(getDoc(doc(anon(), 'wae_members/u1')))
 })
 
-/* ───────────── whydaily ───────────── */
-const dailyEntry = (extra = {}) => ({
+/* ───────────── whydiary ───────────── */
+const diaryEntry = (extra = {}) => ({
   uid: 'author', seq: 1, date: '2026-11-24', title: 't', mood: 3, thumbs: [], body: 'long text',
   visibility: 'anyone', likes: 0, views: 0, comments: 0, ...extra,
 })
 const viewBatch = (db, uid) => {
   const b = writeBatch(db)
-  b.set(doc(db, `daily_entries/e1/views/${uid}`), { createdAt: serverTimestamp() })
-  b.update(doc(db, 'daily_entries/e1'), { views: increment(1) })
+  b.set(doc(db, `diary_entries/e1/views/${uid}`), { createdAt: serverTimestamp() })
+  b.update(doc(db, 'diary_entries/e1'), { views: increment(1) })
   return b.commit()
 }
 
-test('daily: 조회는 다른 사람이 views 문서와 함께 한 번만 +1', async () => {
-  await seed((db) => setDoc(doc(db, 'daily_entries/e1'), dailyEntry()))
+test('diary: 조회는 다른 사람이 views 문서와 함께 한 번만 +1', async () => {
+  await seed((db) => setDoc(doc(db, 'diary_entries/e1'), diaryEntry()))
   await assertSucceeds(viewBatch(user('reader'), 'reader'))
   await assertFails(viewBatch(user('reader'), 'reader'), '같은 사람이 두 번')
   await assertFails(viewBatch(user('author'), 'author'), '작성자 본인은 세지 않는다')
-  await assertFails(updateDoc(doc(user('r2'), 'daily_entries/e1'), { views: increment(1) }), 'views 문서 없이 숫자만')
-  await assertFails(setDoc(doc(user('r3'), 'daily_entries/e1/views/r3'), { createdAt: serverTimestamp() }), '숫자 없이 문서만')
+  await assertFails(updateDoc(doc(user('r2'), 'diary_entries/e1'), { views: increment(1) }), 'views 문서 없이 숫자만')
+  await assertFails(setDoc(doc(user('r3'), 'diary_entries/e1/views/r3'), { createdAt: serverTimestamp() }), '숫자 없이 문서만')
   await assertFails(viewBatch(user('r4'), 'someone-else'), '남의 이름으로 기록')
 })
 
-test('daily: 누가 읽었는지·좋아요 눌렀는지 목록은 작성자만', async () => {
+test('diary: 누가 읽었는지·좋아요 눌렀는지 목록은 작성자만', async () => {
   await seed(async (db) => {
-    await setDoc(doc(db, 'daily_entries/e1'), dailyEntry({ views: 1, likes: 1 }))
-    await setDoc(doc(db, 'daily_entries/e1/views/reader'), { createdAt: new Date() })
-    await setDoc(doc(db, 'daily_entries/e1/likes/reader'), { createdAt: new Date() })
+    await setDoc(doc(db, 'diary_entries/e1'), diaryEntry({ views: 1, likes: 1 }))
+    await setDoc(doc(db, 'diary_entries/e1/views/reader'), { createdAt: new Date() })
+    await setDoc(doc(db, 'diary_entries/e1/likes/reader'), { createdAt: new Date() })
   })
-  await assertSucceeds(getDocs(collection(user('author'), 'daily_entries/e1/views')))
-  await assertSucceeds(getDocs(collection(user('author'), 'daily_entries/e1/likes')))
-  await assertFails(getDocs(collection(user('other'), 'daily_entries/e1/views')))
-  await assertFails(getDocs(collection(user('other'), 'daily_entries/e1/likes')))
-  await assertSucceeds(getDoc(doc(user('reader'), 'daily_entries/e1/likes/reader')), '내 좋아요 여부는 본다')
-  await assertSucceeds(getDoc(doc(user('reader'), 'daily_entries/e1/views/reader')), '내가 읽었는지는 본다')
+  await assertSucceeds(getDocs(collection(user('author'), 'diary_entries/e1/views')))
+  await assertSucceeds(getDocs(collection(user('author'), 'diary_entries/e1/likes')))
+  await assertFails(getDocs(collection(user('other'), 'diary_entries/e1/views')))
+  await assertFails(getDocs(collection(user('other'), 'diary_entries/e1/likes')))
+  await assertSucceeds(getDoc(doc(user('reader'), 'diary_entries/e1/likes/reader')), '내 좋아요 여부는 본다')
+  await assertSucceeds(getDoc(doc(user('reader'), 'diary_entries/e1/views/reader')), '내가 읽었는지는 본다')
 })

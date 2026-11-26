@@ -16,7 +16,7 @@ const APPS = {
   pin: { port: 8770, dir: 'apps/pin/dist', build: true },
   connect: { port: 8771, dir: 'apps/connect/public' },
   games: { port: 8772, dir: 'apps/games' },
-  daily: { port: 8773, dir: 'apps/daily/public' },
+  diary: { port: 8773, dir: 'apps/diary/public' },
   design: { port: 8774, dir: 'apps/design' },
   home: { port: 8775, dir: 'apps/home' },
 };

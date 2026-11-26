@@ -1,8 +1,8 @@
 {
-  "name": "whydaily",
+  "name": "whydiary",
   "version": "0.1.0",
   "private": true,
-  "description": "WhyDaily - a diary SNS",
+  "description": "WhyDiary - a diary SNS",
   "type": "module",
   "scripts": {
     "start": "serve public -l 3000",
