@@ -140,12 +140,22 @@
     var fs = parseFloat(getComputedStyle(el).fontSize);
     while (box.scrollWidth > box.clientWidth + 0.5 && fs > 7) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
   }
+  // Size the table text to the screen: a section row = name + subtitle + four memo lines.
+  // --fs is the memo font size; everything else in the table is a multiple of it.
+  function sizeBoard() {
+    var b = document.getElementById('board'), g = b.querySelector('.grp'), c = b.querySelector('.col');
+    if (!g || !c || !g.offsetHeight) return;
+    var fs = Math.min(g.offsetHeight / 10.6, c.offsetWidth / 7.4);
+    b.style.setProperty('--fs', Math.max(9, Math.min(24, fs)).toFixed(2) + 'px');
+  }
   function fitNames() {
+    sizeBoard();
     document.querySelectorAll('#board .r1 .nm').forEach(function (nm) {
       var inner = nm.querySelector('.wl');
       fitOne(nm, inner || nm);
     });
     document.querySelectorAll('#board .r2 .ed').forEach(function (s) { fitOne(s.parentNode, s); });
+    document.querySelectorAll('#board .label .ed').forEach(function (s) { fitOne(s.parentNode, s); });
   }
   window.addEventListener('resize', function () { if (edit) fitNames(); });
 

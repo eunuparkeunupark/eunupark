@@ -11,7 +11,10 @@
   var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 420, MINI_H = 350, SEL_MIN_W = 240;
   var FS_MIN = 0.7, FS_MAX = 1.6;
   var MEMO_H = 56;   // three small lines under the title when the memo switch is on
-  var TOP = 64, LEFT = 74, FLOOR_GAP = 70;   // left margin holds the floor labels and the trunk line to the second floor
+  var TOP = 64, LEFT = 24, FLOOR_GAP = 90;
+  // The root box itself is not drawn: its children hang from two head boxes, Main (top floor) and Other (fl: 2, below).
+  var HEADS = { 'x:main': 'Main', 'x:other': 'Other' }, HEAD_W = 240, HEAD_H = 64;
+  function isHead(id) { return Object.prototype.hasOwnProperty.call(HEADS, id); }
   var FL = { f2top: 0, off: 0, has: false };
   var sel = null, zoomId = null, W = 1000, H = 800;
 
@@ -36,7 +39,7 @@
     (function w(n) { if (n.tb) VK[n.id] = [{ id: 'x:table:' + n.id, t: 'WhyPlatform', v: 'mini' }]; (n.k || []).forEach(w); })(T().root);
   }
   function find(id) { var r = null; walk(T().root, 0, null, function (n, d, p) { if (n.id === id) r = { n: n, d: d, p: p }; }); return r; }
-  function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += rowHt(i) + clamp(ROW_GAP, i); return y; }
+  function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += (i === 0 ? HEAD_H : rowHt(i)) + clamp(ROW_GAP, i); return y; }
   function hasLink(a, b) { return T().links.some(function (l) { return (l.a === a && l.b === b) || (l.a === b && l.b === a); }); }
   function edge(n, last) { var out = []; while (n) { out.push(n.id); var k = kids(n); n = k.length ? k[last ? k.length - 1 : 0] : null; } return out; }
   function inside(root, id) { var r = false; walk(root, 0, null, function (c) { if (c.id === id) r = true; }); return r; }
@@ -51,17 +54,19 @@
   }
   function placeRoot(n, left) {
     var ks = kids(n), f1 = ks.filter(function (c) { return c.fl !== 2; }), f2 = ks.filter(function (c) { return c.fl === 2; });
-    var own = clamp(ROW_W, 0), w1 = lane(f1, left), w2 = lane(f2, left), sw = Math.max(own, w1, w2);
+    var own = HEAD_W, w1 = lane(f1, left), w2 = lane(f2, left), sw = Math.max(own, w1, w2);
     f1.forEach(function (c) { shift(c, (sw - w1) / 2); });
     f2.forEach(function (c) { shift(c, (sw - w2) / 2); });
     var bottom1 = 0;
     f1.forEach(function (c) { walk(c, 0, null, function (x) { bottom1 = Math.max(bottom1, pos[x.id].y + pos[x.id].h); }); });
-    FL = { has: f2.length > 0, f2top: 0, off: 0 };
-    if (f2.length) {
-      FL.f2top = Math.max(bottom1, rowY(1) + rowHt(1)) + FLOOR_GAP; FL.off = FL.f2top - rowY(1);
-      f2.forEach(function (c) { walk(c, 0, null, function (x) { pos[x.id].y += FL.off; pos[x.id].fl = 2; }); });
-    }
-    pos[n.id] = { x: left + (sw - own) / 2, y: 0, w: own, h: rowHt(0), d: 0 };
+    // Other: its head box sits below everything on the Main floor, its children one row under it
+    var otherY = Math.max(bottom1, rowY(1)) + FLOOR_GAP;
+    FL = { has: true, f2top: otherY + rowY(1), off: otherY };
+    f2.forEach(function (c) { walk(c, 0, null, function (x) { pos[x.id].y += FL.off; pos[x.id].fl = 2; }); });
+    var hx = left + (sw - own) / 2;
+    pos['x:main'] = { x: hx, y: 0, w: own, h: HEAD_H, d: 0, head: 1 };
+    pos['x:other'] = { x: hx, y: otherY, w: own, h: HEAD_H, d: 0, head: 1, fl: 2 };
+    pos[n.id] = pos['x:main'];
     return sw;
   }
   function place(n, d, left) {
@@ -103,7 +108,13 @@
     return '<div class="mh"><span class="ml">Why<b>Platform</b></span></div><div class="mg">' + cells + '</div>';
   }
 
+  function headHTML(id) {
+    var p = pos[id];
+    return '<div class="tn d0 head' + (sel === id ? ' on' : '') + '" data-id="' + id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px">' +
+      '<div class="tt">' + HEADS[id] + '</div></div>';
+  }
   function nodeHTML(n, d) {
+    if (d === 0) return headHTML('x:main') + headHTML('x:other');
     var p = pos[n.id], s = sel === n.id;
     var style = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;' + (s && !p.mini ? 'min-height:' : 'height:') + p.h + 'px;';
     if (cat[n.id]) style += '--cat:' + esc(cat[n.id]) + ';';
@@ -137,8 +148,8 @@
   function render() {
     if (document.getElementById('treepg').hidden) return;
     var t = T();
-    if (sel && !find(sel)) sel = null;
-    if (zoomId && !find(zoomId)) zoomId = null;
+    if (sel && !isHead(sel) && !find(sel)) sel = null;
+    if (zoomId && !isHead(zoomId) && !find(zoomId)) zoomId = null;
     buildVirtual();
 
     // colour: a box takes the colour set on itself or the nearest box above it (categories carry one)
@@ -147,7 +158,7 @@
 
     pos = {};
     W = placeRoot(t.root, LEFT) + LEFT;
-    if (sel && !pos[sel].mini && pos[sel].w < SEL_MIN_W) { pos[sel].x -= (SEL_MIN_W - pos[sel].w) / 2; pos[sel].w = SEL_MIN_W; }
+    if (sel && !isHead(sel) && !pos[sel].mini && pos[sel].w < SEL_MIN_W) { pos[sel].x -= (SEL_MIN_W - pos[sel].w) / 2; pos[sel].w = SEL_MIN_W; }
 
     var fz = t.fs || 1;
     cv.style.setProperty('--fz', fz);
@@ -161,13 +172,13 @@
       '</defs></svg>' + h;
 
     // the open box grows to show its memo; its subtree moves down by the same amount
-    if (sel && !pos[sel].mini) {
+    if (sel && !isHead(sel) && !pos[sel].mini) {
       var el = cv.querySelector('.tn.sel'), p = pos[sel], extra = Math.max(0, el.offsetHeight - p.h);
       p.h = el.offsetHeight;
       if (extra) {
         var push = {};
         walk(find(sel).n, 0, null, function (c) { if (c.id !== sel) push[c.id] = 1; });
-        if (p.fl !== 2 && FL.has) walk(t.root, 0, null, function (c) { if (pos[c.id].fl === 2) push[c.id] = 1; });
+        if (p.fl !== 2) { walk(t.root, 0, null, function (c) { if (pos[c.id].fl === 2) push[c.id] = 1; }); push['x:other'] = 1; }
         for (var pid in push) { pos[pid].y += extra; cv.querySelector('.tn[data-id="' + pid + '"]').style.top = pos[pid].y + 'px'; }
         if (p.fl !== 2) FL.f2top += extra;
       }
@@ -179,25 +190,19 @@
     var svg = cv.querySelector('svg');
     svg.setAttribute('width', W); svg.setAttribute('height', H);
     // org-chart connectors: down, across, down
-    walk(t.root, 0, null, function (n) {
-      var a = pos[n.id], all = kids(n); if (!all.length) return;
-      var ax = a.x + a.w / 2, ay = a.y + a.h;
-      var ks = n === t.root ? all.filter(function (c) { return c.fl !== 2; }) : all;
-      var ks2 = n === t.root ? all.filter(function (c) { return c.fl === 2; }) : [];
-      var d = '', my = 0;
-      if (ks.length) {
-        my = ay + (pos[ks[0].id].y - ay) / 2;
-        var xs = ks.map(function (c) { return pos[c.id].x + pos[c.id].w / 2; });
-        d = 'M' + ax + ' ' + ay + ' V' + my + ' M' + Math.min.apply(null, xs.concat(ax)) + ' ' + my + ' H' + Math.max.apply(null, xs.concat(ax));
-        ks.forEach(function (c, j) { d += ' M' + xs[j] + ' ' + my + ' V' + pos[c.id].y; });
-      }
-      if (ks2.length) {   // second floor hangs from a trunk line down the left edge
-        var tx = LEFT - 28, y2 = FL.f2top - FLOOR_GAP / 2, xs2 = ks2.map(function (c) { return pos[c.id].x + pos[c.id].w / 2; });
-        var my1 = ks.length ? my : ay + 28;
-        d += ' M' + ax + ' ' + ay + ' V' + my1 + ' M' + tx + ' ' + my1 + ' H' + ax + ' M' + tx + ' ' + my1 + ' V' + y2 + ' H' + Math.max.apply(null, xs2);
-        ks2.forEach(function (c, j) { d += ' M' + xs2[j] + ' ' + y2 + ' V' + pos[c.id].y; });
-      }
+    function fan(a, ks) {
+      if (!ks.length) return;
+      var ax = a.x + a.w / 2, ay = a.y + a.h, my = ay + (pos[ks[0].id].y - ay) / 2;
+      var xs = ks.map(function (c) { return pos[c.id].x + pos[c.id].w / 2; });
+      var d = 'M' + ax + ' ' + ay + ' V' + my + ' M' + Math.min.apply(null, xs.concat(ax)) + ' ' + my + ' H' + Math.max.apply(null, xs.concat(ax));
+      ks.forEach(function (c, j) { d += ' M' + xs[j] + ' ' + my + ' V' + pos[c.id].y; });
       path(svg, d, 'tl');
+    }
+    walk(t.root, 0, null, function (n) {
+      var all = kids(n);
+      if (n !== t.root) return fan(pos[n.id], all);
+      fan(pos['x:main'], all.filter(function (c) { return c.fl !== 2; }));
+      fan(pos['x:other'], all.filter(function (c) { return c.fl === 2; }));
     });
     // timeline arrows between boxes on the same row (Y0-5 -> Y5-10 -> ...)
     t.links = t.links.filter(function (l) { var a = pos[l.a], b = pos[l.b]; return a && b && a.d === b.d; });
@@ -208,12 +213,6 @@
       path(svg, 'M' + (a.x + a.w + 3) + ' ' + ya + ' H' + xm + ' V' + yb + ' H' + (b.x - 3), 'tflow', 'tmA');
     });
 
-    if (FL.has) {
-      [['Main', pos[(t.root.k.filter(function (c) { return c.fl !== 2; })[0] || t.root).id]], ['Other', pos[t.root.k.filter(function (c) { return c.fl === 2; })[0].id]]].forEach(function (f) {
-        var lb = document.createElement('div'); lb.className = 'tfloor'; lb.textContent = f[0];
-        lb.style.top = (f[1].y + 8) + 'px'; cv.appendChild(lb);
-      });
-    }
     cv.querySelectorAll('.tn').forEach(fitText);
     syncTools();
     view(false);
@@ -222,7 +221,11 @@
   // ---- view: fit everything, or zoom onto one subtree
   function frame(id) {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    walk(find(id).n, 0, null, function (c) { var p = pos[c.id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+    function add(p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); }
+    if (isHead(id)) {   // a whole floor: its head box and everything under it
+      add(pos[id]);
+      kids(T().root).forEach(function (c) { if ((c.fl === 2) === (id === 'x:other')) walk(c, 0, null, function (x) { add(pos[x.id]); }); });
+    } else walk(find(id).n, 0, null, function (c) { add(pos[c.id]); });
     return [x0, y0, x1, y1];
   }
   var curS = 1;
@@ -282,6 +285,10 @@
   function target(e) {
     var src = drag.n, root = T().root;
     var under = document.elementFromPoint(e.clientX, e.clientY), tg = under && under.closest && under.closest('#tcanvas .tn');
+    if (tg && isHead(tg.dataset.id)) {
+      var hf = tg.dataset.id === 'x:other' ? 2 : 1;
+      return { parent: root, index: realKids(root, src, hf).length, fl: hf, onto: tg };
+    }
     if (tg && !tg.classList.contains('mini') && !inside(src, tg.dataset.id)) {
       var tf = find(tg.dataset.id), rr = tg.getBoundingClientRect(), rel = (e.clientX - rr.left) / rr.width;
       if (!tf.p || (rel >= 0.25 && rel <= 0.75)) return { parent: tf.n, index: realKids(tf.n, src, 1).length, fl: 1, onto: tg };
@@ -413,9 +420,10 @@
 
   // + (bottom right): new box under the selected one, or under the root when nothing is selected
   document.getElementById('tAdd').addEventListener('click', function () {
-    var info = sel && find(sel);
+    var info = sel && !isHead(sel) && find(sel);
     if (info && info.n.v) info = info.p ? find(info.p.id) : null;
     var parent = info ? info.n : T().root, c = newNode();
+    if (!info && sel === 'x:other') c.fl = 2;   // Other selected: new box on the Other floor
     (parent.k = parent.k || []).push(c);
     sel = c.id; APP.commit(); render(); focusTitle();
   });
