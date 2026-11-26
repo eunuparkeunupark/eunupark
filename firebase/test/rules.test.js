@@ -4,7 +4,7 @@ import test, { after, before, beforeEach } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, writeBatch, serverTimestamp, increment,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, writeBatch, serverTimestamp, increment, query, where,
 } from 'firebase/firestore'
 
 let env
@@ -245,4 +245,18 @@ test('diary: 누가 읽었는지·좋아요 눌렀는지 목록은 작성자만'
   await assertFails(getDocs(collection(user('other'), 'diary_entries/e1/likes')))
   await assertSucceeds(getDoc(doc(user('reader'), 'diary_entries/e1/likes/reader')), '내 좋아요 여부는 본다')
   await assertSucceeds(getDoc(doc(user('reader'), 'diary_entries/e1/views/reader')), '내가 읽었는지는 본다')
+})
+
+test('diary: 옛 WhyDaily 글(daily_entries)은 본인만 읽고 아무도 못 쓴다', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'daily_entries/old1'), { uid: 'me', title: 'old', visibility: 'anyone' })
+    await setDoc(doc(db, 'daily_entries/old1/photos/0'), { data: 'x' })
+  })
+  await assertSucceeds(getDocs(query(collection(user('me'), 'daily_entries'), where('uid', '==', 'me'))))
+  await assertSucceeds(getDoc(doc(user('me'), 'daily_entries/old1/photos/0')))
+  await assertFails(getDoc(doc(user('other'), 'daily_entries/old1')))
+  await assertFails(getDoc(doc(user('other'), 'daily_entries/old1/photos/0')))
+  await assertFails(getDocs(collection(user('other'), 'daily_entries')))
+  await assertFails(updateDoc(doc(user('me'), 'daily_entries/old1'), { title: 'x' }))
+  await assertFails(setDoc(doc(user('me'), 'daily_entries/new1'), { uid: 'me', title: 'x' }))
 })

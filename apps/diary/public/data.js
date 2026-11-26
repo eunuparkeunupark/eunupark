@@ -264,6 +264,45 @@ async function renumber(uid, entries) {
   userCache.delete(uid);
 }
 
+/**
+ * 임시: WhyDaily(옛 이름) 시절 내 일기(daily_entries)를 WhyDiary 로 가져온다. 같은 문서 ID 로 복사해서 두 번 들어오지 않는다.
+ * 옛 글은 규칙상 본인만 읽을 수 있다. 가져온 개수를 돌려준다. (모두 옮기고 daily_* 를 지우면 이 함수와 규칙을 뺀다)
+ */
+export async function importFromDaily() {
+  const uid = currentUid();
+  if (!uid) return 0;
+  const old = (await getDocs(query(collection(db, 'daily_entries'), where('uid', '==', uid), limit(300)))).docs;
+  if (!old.length) return 0;
+  const have = new Set((await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid), limit(300)))).docs.map((d) => d.id));
+  const todo = old.filter((d) => !have.has(d.id)).sort((a, b) => ms(a.data().createdAt) - ms(b.data().createdAt));
+  let n = 0;
+  for (const d of todo) {
+    const o = d.data();
+    const me = await getUserById(uid, true);
+    const seq = (me.postCount ?? 0) + 1;
+    const photos = (await getDocs(collection(db, 'daily_entries', d.id, 'photos'))).docs
+      .filter((p) => ['0', '1', '2'].includes(p.id) && typeof p.data().data === 'string');
+    const date = typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : localDate(ms(o.createdAt));
+    const ref = doc(db, 'diary_entries', d.id);
+    const batch = writeBatch(db);
+    batch.set(ref, {
+      uid, seq, date,
+      title: String(o.title || 'Untitled').slice(0, 100),
+      mood: Number.isInteger(o.mood) && o.mood >= 1 && o.mood <= 5 ? o.mood : 3,
+      body: String(o.body || '').slice(0, 5000),
+      thumbs: (o.thumbs || o.images || []).filter((t) => typeof t === 'string').slice(0, 3),
+      visibility: me.accountType || 'anyone',
+      likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'diary_users', uid), { postCount: seq });
+    photos.forEach((p) => batch.set(doc(ref, 'photos', p.id), { data: p.data().data }));
+    await batch.commit();
+    userCache.delete(uid);
+    n += 1;
+  }
+  return n;
+}
+
 /** 홈: 내가 팔로우한 사람들 + 내 일기. 비어 있으면(또는 로그아웃) 공개 일기 둘러보기. */
 export async function listHome() {
   const me = currentUid();

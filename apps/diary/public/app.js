@@ -578,4 +578,8 @@ onScroll();
   if (!me) { gate.login(); return; }
   gate.hide();
   route();
+  // 임시: WhyDaily 시절 내 일기 가져오기(한 번만 들어온다)
+  data.importFromDaily().then((n) => {
+    if (n) { toast(`Restored ${n} ${n === 1 ? 'diary' : 'diaries'} from WhyDaily`); route(); }
+  }).catch((e) => console.warn('import from WhyDaily', e));
 })();
