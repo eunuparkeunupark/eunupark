@@ -48,10 +48,10 @@ export function Account({ inline }: { inline?: boolean }) {
       </button>
       {open && mode === 'firebase' && (
         <div className="w-menu" role="menu">
-          <a role="menuitem" href="https://why.eunupark.com/settings">Settings</a>
+          <a role="menuitem" href="https://eunupark.com/settings">Settings</a>
           <button role="menuitem" data-signout="" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
           {(window as unknown as { __waeUser?: { admin?: boolean } }).__waeUser?.admin && (
-            <a role="menuitem" className="w-admin" href="https://why.eunupark.com/admin">Admin</a>
+            <a role="menuitem" className="w-admin" href="https://admin.eunupark.com/">Admin</a>
           )}
         </div>
       )}

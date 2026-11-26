@@ -17,8 +17,8 @@
 | `POST /api/sessionLogin` | auth origin 만 | ID 토큰 → 세션 쿠키. 5분 이내 로그인만 허용. `{redirect}` 반환 |
 | `POST /api/logout` | CORS(*.eunupark.com) | 쿠키 삭제. `{everywhere:true}` 면 refresh token 폐기(모든 기기 로그아웃) |
 | `GET /api/config` | 공개 | 로그인 페이지용 Firebase 웹 설정 |
-| `GET /api/members` | 관리자 + why.eunupark.com | 가입자 목록(정지/밴 상태 포함) |
-| `POST /api/memberStatus` | 관리자 + why.eunupark.com | `{uid, action:'ban'\|'suspend'\|'clear', reason, hours}` — 정지·밴·해제 |
+| `GET /api/members` | 관리자 + admin.eunupark.com | 가입자 목록(정지/밴 상태 포함) |
+| `POST /api/memberStatus` | 관리자 + admin.eunupark.com | `{uid, action:'ban'\|'suspend'\|'clear', reason, hours}` — 정지·밴·해제 |
 | `GET /api/authorize?return=` | 최상위 이동 | 외부 도메인용. 세션이 있으면 `return#sso_code=<코드>` 로 302, 없으면 로그인 후 복귀 |
 | `POST /api/exchange` | 허용 도메인(쿠키 없음) | 코드 → 커스텀 토큰(1회용, 30초, 발급 대상 origin 에서만) |
 | `/client.js` | 공개 | 서비스용 클라이언트(`fetchSession`, `goLogin`, `logout`, `authorizeUrl`, `takeCodeFromHash`, `exchangeCode`) |
@@ -47,6 +47,8 @@
 | `COOKIE_DOMAIN` | 생략 시 `.eunupark.com` |
 | `AUTH_ORIGIN` | 생략 시 `https://auth.eunupark.com` |
 | `EXTRA_ALLOWED_DOMAINS` | 코드 교환으로 연동할 외부 도메인의 정확한 호스트, 쉼표로 구분 (예: `whyhot.net`). 기본값 없음. 와일드카드·`eunupark.com` 하위는 무시된다 |
+| `ADMIN_ORIGINS` | 관리자 화면 origin 을 더 허용(쉼표 구분, `https://…eunupark.com` 만). 기본 `https://admin.eunupark.com` |
+| `ADMIN_EMAILS` | 코드에 고정된 관리자(`tcoaep@gmail.com`) 외에 더할 관리자 이메일, 쉼표 구분 |
 | `ALLOW_LOCALHOST` | 로컬 개발에서만 `1`. 프리뷰/운영에서는 설정하지 않는다 |
 
 ## 새 Firebase 프로젝트 만들기 (콘솔에서)
