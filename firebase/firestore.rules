@@ -74,7 +74,7 @@ service cloud.firestore {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // WAE 관리자 화면(WhyAdmin, admin.eunupark.com)의 Plan(서비스 구조 트리·표). 관리자 이메일(검증된 SSO 이메일)만.
+    // WAE 관리자 화면(why.eunupark.com/admin)의 Plan(서비스 구조 트리·표). 관리자 이메일(검증된 SSO 이메일)만.
     // 관리자를 더 늘리려면 auth 의 DEFAULT_ADMINS/ADMIN_EMAILS 와 여기 목록을 같이 고친다.
     function waeAdmin() {
       return isSignedIn()

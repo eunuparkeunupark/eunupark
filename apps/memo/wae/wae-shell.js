@@ -31,9 +31,7 @@ function avatarInner(user) {
 // Admin 여부는 SSO 세션의 user.admin(window.__waeUser, auth client.js 가 채움)이나 옵션 admin 으로 정한다.
 // 메뉴는 열 때마다 새로 그리므로, 세션 확인이 프로필보다 늦게 끝나도 반영된다.
 // 반환값의 destroy() 로 바깥 클릭 리스너를 정리한다.
-// 관리자 화면은 별도 저장소(Admin)의 앱. 설정 페이지는 메인(eunupark.com)에 있다.
-export const ADMIN_ORIGIN = 'https://admin.eunupark.com';
-export const SETTINGS_URL = 'https://eunupark.com/settings';
+export const WHY_ORIGIN = 'https://why.eunupark.com';
 export function mountProfile(container, { user, items = [], onSignOut, admin } = {}) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
@@ -44,8 +42,8 @@ export function mountProfile(container, { user, items = [], onSignOut, admin } =
   const build = () => {
     menu.innerHTML = '';
     const adm = admin !== undefined ? !!admin : !!((user && user.admin) || (typeof window !== 'undefined' && window.__waeUser && window.__waeUser.admin));
-    const all = [...items, { label: 'Settings', href: SETTINGS_URL }, { label: 'Sign out', onClick: onSignOut, signout: true }];
-    if (adm) all.push({ label: 'Admin', href: ADMIN_ORIGIN + '/', admin: true });
+    const all = [...items, { label: 'Settings', href: WHY_ORIGIN + '/settings' }, { label: 'Sign out', onClick: onSignOut, signout: true }];
+    if (adm) all.push({ label: 'Admin', href: WHY_ORIGIN + '/admin', admin: true });
     for (const it of all) {
       if (it === '-') { menu.appendChild(document.createElement('hr')); continue; }
       const b = document.createElement(it.href ? 'a' : 'button');
