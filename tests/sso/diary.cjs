@@ -2,8 +2,10 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
-const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
 const base = 'http://whydiary.eunupark.com:8773';
+// WhyDiary 는 로그인 전에도 피드를 보여 준다(게이트 대신 오른쪽 위 Sign in 버튼). 더 읽기·좋아요·댓글·쓰기에서 로그인 창.
+const loggedOutView = async (page) => !(await gateShown(page)) && (await page.locator('#account button', { hasText: 'Sign in' }).count()) === 1 && (await page.locator('.w-avatar').count()) === 0;
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
   'firebase-auth.js': `
@@ -68,18 +70,20 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     rec('D1b 알림 벨은 오른쪽 위 프로필 왼쪽, + 버튼은 오른쪽 아래', bellBeforeAvatar && fab === true, { bellBeforeAvatar, fab });
     await signOut(page); await page.waitForTimeout(1000);
     const fb2 = await page.evaluate(() => window.__fb);
-    rec('D2 로그아웃 → POST /api/logout + Firebase signOut, 로그인 화면', reqs.includes('POST /api/logout') && fb2.calls.includes('signOut') && await gateShown(page), { reqs, calls: fb2.calls }); await ctx.close(); }
+    rec('D2 로그아웃 → POST /api/logout + Firebase signOut, 로그아웃 화면(Sign in 버튼)', reqs.includes('POST /api/logout') && fb2.calls.includes('signOut') && await loggedOutView(page), { reqs, calls: fb2.calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
-    const gated = await gateShown(page);
+    const gated = await loggedOutView(page);
+    await page.locator('.w-fab').click(); await page.waitForTimeout(300);
+    const prompt = await page.locator('.login-prompt').count() === 1;
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    await clickGateLogin(page); await nav; const url = new URL(page.url());
-    rec('D3 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함)', gated && url.origin + url.pathname === 'https://auth.eunupark.com/login' && url.searchParams.get('return') === base + '/#/' && !errors.length, { url: page.url(), gated, errors }); await ctx.close(); }
+    await page.locator('.login-prompt button', { hasText: 'Sign in' }).click(); await nav; const url = new URL(page.url());
+    rec('D3 세션 없음 → 피드 + Sign in 버튼, + 누르면 로그인 창, 버튼이 auth 로그인으로 이동(return 포함)', gated && prompt && url.origin + url.pathname === 'https://auth.eunupark.com/login' && url.searchParams.get('return') === base + '/#/' && !errors.length, { url: page.url(), gated, prompt, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000); await s.page.close();
     session.value = { user: null };
     s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000);
-    rec('D4 다른 곳에서 로그아웃 → 새로고침하면 로그인 화면', await gateShown(s.page), {}); await ctx.close(); }
+    rec('D4 다른 곳에서 로그아웃 → 새로고침하면 로그아웃 화면', await loggedOutView(s.page), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3000); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/#/'); await s.page.waitForTimeout(3500);

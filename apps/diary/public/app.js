@@ -21,7 +21,7 @@ function renderAccount() {
   const box = $('#account');
   box.replaceChildren();
   $('#bell').hidden = !me;
-  if (!me) return;
+  if (!me) { box.append(h('button', { class: 'w-btn w-sm w-primary', type: 'button', onClick: startLogin }, 'Sign in')); return; }
   profileUi = mountProfile(box, {
     user: { name: me.name, picture: me.avatar },
     items: [
@@ -33,19 +33,27 @@ function renderAccount() {
   refreshBell();
 }
 
-/* ---------- login gate: 로그인 전에는 서비스를 쓸 수 없다 ---------- */
-const gate = createGate({
-  name: 'Diary',
-  onLogin: async () => {
-    try {
-      me = await data.loginWithGoogle();
-      gate.hide(); renderAccount(); route();
-    } catch (ex) {
-      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(errText(ex));
-    }
-  },
-});
+/* ---------- 로그인: 로그인 전에도 피드는 볼 수 있고, 더 읽기·좋아요·댓글·쓰기는 로그인 필요 ---------- */
+async function startLogin() {
+  try {
+    me = await data.loginWithGoogle();
+    closeModal(); gate.hide(); renderAccount(); route();
+  } catch (ex) {
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(errText(ex));
+  }
+}
+const gate = createGate({ name: 'Diary', onLogin: startLogin });
 gate.loading();
+
+/** 로그인 안내 창(닫을 수 있음) */
+function loginPrompt(title = 'Sign in to continue') {
+  openModal(h('div', { class: 'login-prompt' },
+    h('h2', {}, title),
+    h('p', { class: 'muted' }, 'Sign in with Google to read the whole diary, like and comment.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Not now'),
+      h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in with Google'))));
+}
 
 function closePanels(except) {
   document.querySelectorAll('.menu, .notif-panel').forEach((m) => { if (m !== except) m.hidden = true; });
@@ -92,7 +100,7 @@ async function logout() {
   await data.logout();
   me = null;
   renderAccount();
-  gate.login();
+  route();
 }
 
 /* ---------- modals ---------- */
@@ -123,7 +131,7 @@ const errText = (ex) => ERRORS[ex.code] || ex.message;
 
 function requireLogin() {
   if (me) return true;
-  gate.login();
+  loginPrompt();
   return false;
 }
 
@@ -256,6 +264,7 @@ function entryCard(entry) {
   const bodyEl = entry.body ? h('p', { class: 'e-body clamp' }, entry.body) : null;
   const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
   readMore.addEventListener('click', async () => {
+    if (!me) { loginPrompt('Sign in to keep reading'); return; }
     bodyEl.classList.remove('clamp');
     readMore.hidden = true;
     try {
@@ -536,7 +545,7 @@ async function route() {
   const compose = hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash);
   $('#new-post').hidden = compose;
   if (compose) {
-    if (!me) { go('#/'); gate.login(); return; }
+    if (!me) { history.replaceState(null, '', '#/'); await route(); loginPrompt('Sign in to write a diary'); return; }
     me = await data.refreshMe();
     let entry = null;
     const editId = hash.match(/^#\/e\/([^/]+)\/edit$/)?.[1];
@@ -575,9 +584,9 @@ onScroll();
       : `Signed in, but your profile could not be loaded${code ? ` (${code})` : ''}. Please reload.`);
   }
   renderAccount();
-  if (!me) { gate.login(); return; }
   gate.hide();
   route();
+  if (!me) return;
   // 임시: WhyDaily 시절 내 일기 가져오기(한 번만 들어온다)
   data.importFromDaily().then((n) => {
     if (n) { toast(`Restored ${n} ${n === 1 ? 'diary' : 'diaries'} from WhyDaily`); route(); }
