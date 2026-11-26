@@ -31,7 +31,7 @@
     if (u) u.disabled = hi <= 0;
     if (r) r.disabled = hi >= hist.length - 1;
   }
-  window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); }, go: function (n) { page = n; render(); } };
+  window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); }, go: function (n) { page = n; pageAt = Date.now(); render(); } };
   // the service table, read by the org tree (page 1) to show it under the node flagged tb
   APP.table = function () {
     var out = [];
@@ -48,7 +48,8 @@
     return out;
   };
   APP.setCell = function (gid, i, f, v) { if (i === null) st.v[gid + ':label|n'] = v; else set(gid, i, f, v); };
-  var PAGES = 2; // 1 = org tree, 2 = service table
+  // page 1 = org tree, page 2 = service table (opened from the table preview in the tree)
+  var pageAt = 0;
   var gmap = {};
 
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
@@ -145,8 +146,8 @@
     document.getElementById('stage').hidden = !p1;
     document.getElementById('links').hidden = edit;
     ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
-    ['pager', 'undoBar'].forEach(function (id) { document.getElementById(id).hidden = !edit; });
-    document.getElementById('pgLabel').textContent = page + ' / ' + PAGES;
+    document.getElementById('undoBar').hidden = !edit;
+    document.getElementById('tblBack').hidden = !p1;
     syncUndoBtns();
     if (p0 && window.TREE) TREE.render();
     if (edit) { b.innerHTML = h; fitNames(); } else { b.innerHTML = ''; renderLinks(); }
@@ -305,9 +306,14 @@
   window.addEventListener('pointercancel', function () { if (press) { clearTimeout(press.t); press = null; } endDrag(false); });
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape') endDrag(false); });
 
-  // ---- pager, undo/redo buttons and shortcuts
-  document.getElementById('prevPg').addEventListener('click', function () { page = page === 1 ? PAGES : page - 1; render(); });
-  document.getElementById('nextPg').addEventListener('click', function () { page = page === PAGES ? 1 : page + 1; render(); });
+  // ---- back from the table to the tree: the button, or a double-click anywhere outside the text
+  document.getElementById('tblBack').addEventListener('click', function () { APP.go(1); });
+  document.getElementById('stage').addEventListener('dblclick', function (e) {
+    if (!edit || page !== 2 || Date.now() - pageAt < 600) return;
+    if (e.target.closest('[contenteditable="true"], button, input, a, dialog')) return;
+    APP.go(1);
+  });
+  // ---- undo/redo buttons and shortcuts
   document.getElementById('undoBtn').addEventListener('click', undo);
   document.getElementById('redoBtn').addEventListener('click', redo);
   window.addEventListener('keydown', function (e) {

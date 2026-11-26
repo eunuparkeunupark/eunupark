@@ -42,11 +42,10 @@
         <label class="need" title="색">색<input id="tColor" type="color" value="#ffffff" /></label>
         <button type="button" id="tNoColor" class="need" title="기본색">기본색</button>
         <button type="button" id="tLink" class="need" title="연결할 박스를 클릭 (다시 하면 연결 해제)">&#8594; 연결</button>
-        <button type="button" id="tTable" class="need" title="표 페이지로 가는 버튼 달기/떼기">표 버튼</button>
         <button type="button" id="tDelN" class="need nr">삭제</button>
         <span class="sep"></span>
         <button type="button" id="tFit">전체 보기</button>
-        <span class="hint">클릭: 메모 보기·수정 &middot; 더블클릭: 확대 &middot; Esc: 뒤로</span>
+        <span class="hint">클릭: 메모 &middot; 더블클릭: 확대/원래대로</span>
       </div>
       <div id="twrap" class="twrap">
         <div id="tcanvas" class="tcanvas"></div>
@@ -54,6 +53,7 @@
       </div>
     </section>
 
+    <button id="tblBack" class="tblback" type="button" title="트리로 돌아가기 (빈 곳 더블클릭)" hidden>&larr; 트리</button>
     <div class="stage" id="stage" hidden>
       <div class="side-ctl" id="ctlL" hidden>
         <button id="addL" type="button" aria-label="Add left column">+</button>
@@ -68,11 +68,6 @@
     <div id="adders" class="adders" hidden>
       <button id="addB" type="button" aria-label="Add row">+</button>
       <button id="subB" type="button" aria-label="Remove row">&minus;</button>
-    </div>
-    <div id="pager" class="pager" hidden>
-      <button id="prevPg" type="button" aria-label="Previous page">&#9664;</button>
-      <span id="pgLabel">1 / 2</span>
-      <button id="nextPg" type="button" aria-label="Next page">&#9654;</button>
     </div>
 
     <footer class="foot"><img src="eunupark.png" alt="Eunu Park" /><span>eunupark.com</span></footer>
