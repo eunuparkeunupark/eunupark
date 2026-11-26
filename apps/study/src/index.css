@@ -523,7 +523,9 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; font-
 .wq-choice.right, .wq-choice.right:hover { background: var(--ok); border-color: var(--ok); color: #fff; }
 .wq-choice.wrong, .wq-choice.wrong:hover { background: var(--bad); border-color: var(--bad); color: #fff; }
 .wq-choice.dim:hover { background: var(--surface); color: inherit; border-color: var(--border-strong); }
-.wq-foot { min-height: 48px; display: flex; justify-content: center; align-items: center; padding-top: 12px; }
+.wq-foot { display: flex; justify-content: center; align-items: center; padding-top: 12px; }
+.wq-idk { width: 100%; padding: 14px 20px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-md); color: var(--text-2); font-size: var(--fs-md); font-weight: 600; }
+.wq-idk:hover { background: var(--surface-3); }
 .wq-keys { color: var(--text-3); font-size: var(--fs-xs); text-align: center; }
 .wq-end { font-size: var(--fs-xs); color: var(--text-3); }
 

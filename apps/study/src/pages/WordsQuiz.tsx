@@ -47,7 +47,8 @@ export default function WordsQuiz() {
   finishRef.current = finish
 
   const answer = (i: number) => {
-    if (!s || !item || picked !== null || !revealed) return
+    if (!s || !item || picked !== null || (!revealed && i !== -1)) return
+    setRevealed(true)
     const ok = i >= 0 && choices[i]?.ok
     setPicked(i)
     const q = s.queue.slice(1)
@@ -78,7 +79,7 @@ export default function WordsQuiz() {
       if (picked !== null) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); advance() } return }
       if (!revealed && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setRevealed(true); return }
       if (revealed && /^[1-4]$/.test(e.key)) answer(Number(e.key) - 1)
-      if (revealed && e.key === '0') answer(-1)
+      if (e.key === '0') answer(-1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -119,11 +120,11 @@ export default function WordsQuiz() {
         )}
         <div className="wq-foot">
           {picked === null
-            ? revealed && <button className="link" onClick={() => answer(-1)}>모르겠다 (0)</button>
-            : !ok && <button className="pill on wq-next" onClick={advance}>다음 (Enter)</button>}
+            ? <button className="wq-idk" onClick={() => answer(-1)}>I don’t know</button>
+            : <button className="wq-idk" onClick={advance}>다음 (Enter)</button>}
         </div>
       </div>
-      <div className="wq-keys">Space 선택지 열기 · 1–4 선택 · 0 모르겠다 · Enter 다음 · 틀린 단어는 맞출 때까지 다시 나와</div>
+      <div className="wq-keys">Space 선택지 열기 · 1–4 선택 · 0 I don’t know · Enter 다음 · 틀린 단어는 맞출 때까지 다시 나와</div>
       <button className="link wq-end" onClick={() => { if (confirm(`지금까지 ${doneN}개로 끝낼까? (${firstCorrect(s)}개 한 번에 정답)`)) finish(s, true) }}>여기서 끝내기</button>
     </div>
   )
