@@ -141,6 +141,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
     <div class="cats" role="tablist">
       <button class="pill on" data-cat="sports" role="tab" aria-selected="true">Sports</button>
       <button class="pill" data-cat="fantasy" role="tab" aria-selected="false">Fantasy</button>
+      <button class="pill" data-cat="party" role="tab" aria-selected="false">Party</button>
     </div>
     <div class="grid" id="grid"></div>
   </section>
@@ -196,7 +197,8 @@ var GAMES = [
   {name:"WhyBoxing",     id:"boxing",     cat:"sports", color:"linear-gradient(#e80f0f,#bd0000)", text:"#cc0000", img:"assets/boxing.jpg",     href:"boxing/",     ready:true},
   {name:"WhyBadminton",  id:"badminton",  cat:"sports", color:"linear-gradient(#6cd02f,#43a81c)", text:"#6aa84f", img:"assets/badminton.jpg",  href:"badminton/",  ready:true},
   {name:"WhySoccer",     id:"soccer",     cat:"sports", color:"linear-gradient(#888,#6a6a6a)",    text:"#777",    ready:false},
-  {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true}
+  {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true},
+  {name:"WhyLiar",       id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true}
 ];
 var $ = function(id){ return document.getElementById(id); };
 var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
@@ -236,10 +238,13 @@ function renderGames(){
     a.href = g.ready ? g.href : "#games";
     if (!g.ready) { a.setAttribute("aria-disabled", "true"); a.addEventListener("click", function(e){ e.preventDefault(); }); }
     var tag = el("span", "tag", g.name); tag.style.background = g.color; a.appendChild(tag);
-    var r = el("div", "rank"); if (g.ready) r.appendChild(rankNode(g.id)); a.appendChild(r);
+    var r = el("div", "rank");
+    if (g.solo) { var pl = el("span", "t", "5 Players"); pl.style.color = g.text; r.appendChild(pl); }
+    else if (g.ready) r.appendChild(rankNode(g.id));
+    a.appendChild(r);
     if (g.ready) { var im = el("img", "thumb"); im.src = g.img; im.alt = g.name; a.appendChild(im); }
     else a.appendChild(el("div", "soonbox", "Coming soon !"));
-    a.addEventListener("click", function(){ if (g.ready && WhyParty.isHost) WhyParty.setGame(g.id, "playing"); });
+    a.addEventListener("click", function(){ if (g.ready && !g.solo && WhyParty.isHost) WhyParty.setGame(g.id, "playing"); });
     grid.appendChild(a);
   });
 }
@@ -254,7 +259,7 @@ document.querySelectorAll(".cats .pill").forEach(function(b){
 /* ---------- character page ---------- */
 function renderRanks(){
   var box = $("ranks"); box.textContent = "";
-  GAMES.filter(function(g){ return g.ready; }).forEach(function(g){
+  GAMES.filter(function(g){ return g.ready && !g.solo; }).forEach(function(g){
     var a = el("a", "rk"); a.href = g.href;
     var b = el("b", null, g.name); b.style.color = g.text; a.appendChild(b);
     var s = el("span"); s.appendChild(rankNode(g.id)); a.appendChild(s);
