@@ -16,18 +16,5 @@
       "source": "/settings",
       "destination": "/settings.html"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "why.eunupark.com"
-        }
-      ],
-      "destination": "/settings",
-      "permanent": false
-    }
   ]
 }
