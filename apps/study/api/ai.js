@@ -36,14 +36,24 @@ async function verify(req) {
   return email
 }
 
-async function claude({ model, system, content, messages, max_tokens, temperature }) {
+async function claude({ model, system, content, messages, max_tokens, temperature, schema }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens, system, messages: messages || [{ role: 'user', content }], ...(temperature !== undefined ? { temperature } : {}) }),
+    body: JSON.stringify({
+      model, max_tokens, system, messages: messages || [{ role: 'user', content }], ...(temperature !== undefined ? { temperature } : {}),
+      // schema: force a tool call so the answer comes back as a parsed JSON object (no broken quotes / code fences)
+      ...(schema ? { tools: [{ name: 'answer', description: 'Return the result.', input_schema: schema }], tool_choice: { type: 'tool', name: 'answer' } } : {}),
+    }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j.error && j.error.message) || `Anthropic API ${r.status}`)
+  if (schema) {
+    const t = (j.content || []).find(b => b.type === 'tool_use')
+    if (!t) throw new Error(j.stop_reason === 'max_tokens' ? '답이 너무 길어서 잘렸어' : 'AI가 결과를 안 돌려줬어')
+    if (j.stop_reason === 'max_tokens') throw new Error('답이 너무 길어서 잘렸어')
+    return t.input
+  }
   return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim()
 }
 
@@ -58,6 +68,26 @@ const qBlock = q => [
 ].filter(Boolean).join('\n')
 
 const VARIANT_SYS = "You write practice questions for the digital SAT. You get ONE official College Board question (text, and images for figures or math). Write ONE new question that a student could not tell apart from an official one: same skill, same difficulty, same layout and length, same way of testing — but completely new content.\n\nKEEP IDENTICAL\n- Skill and sub-type. Words in Context stays a one-blank vocabulary item; Text Structure/Purpose stays a \"main purpose / overall structure / function of the underlined sentence\" item; Cross-Text Connections keeps Text 1 + Text 2; Command of Evidence (textual) asks which quotation/finding would support or weaken a claim; Command of Evidence (quantitative) uses a table or graph; Inferences ends with a blank completed by the most logical conclusion; Central Ideas asks for the main idea; Boundaries tests the same punctuation choice; Form, Structure, and Sense tests the same grammar point (verb tense/form, subject-verb agreement, pronoun, modifier, plural/possessive…); Transitions tests the same logical relationship (contrast, cause, example, addition, sequence…); Rhetorical Synthesis keeps \"While researching a topic, a student has taken the following notes:\" + bullet notes + a goal-based question.\n- Layout: same number of paragraphs/blocks and the same special parts (an italic intro line such as \"The following text is adapted from …\" followed by an indented quotation, poem lines, \"Text 1\"/\"Text 2\" headings, bullet notes, an underlined portion with <u>, a blank written as ______ with exactly six underscores).\n- Length: within ±15% of the original word count for the passage, prompt and each choice. Choices keep the same length pattern relative to each other.\n- Question stem: if the original stem is a standard SAT stem (\"Which choice completes the text with the most logical and precise word or phrase?\", \"Which choice best states the main purpose of the text?\", \"Which choice completes the text so that it conforms to the conventions of Standard English?\" …), copy it word for word.\n- Difficulty: match the original's vocabulary level, sentence complexity and how close the distractors are.\n\nCHANGE COMPLETELY\n- Topic and field: pick a different field than the original from the SAT's range (life/earth/physical science, social science, history, arts and literature, economics, linguistics, archaeology, astronomy…). Do not reuse its names, numbers, findings or wording.\n- Make it concrete and specific, the way official passages are: a named researcher or team and their institution, a year, a species, a place, a measured result. Use realistic but invented names for people and works. Never attribute invented findings, quotations or works to famous real people. For literary passages, write an original passage in the voice of the period and attribute it to an invented author and title.\n\nSOUND LIKE THE COLLEGE BOARD, NOT LIKE AN AI\n- Plain, precise, neutral academic prose. Mix short and long sentences. One idea per sentence.\n- Never use: delve, tapestry, testament, intricate, nuanced, multifaceted, pivotal, realm, landscape (figurative), underscore, showcase, foster, navigate (figurative), crucial, vital, robust, seamless, groundbreaking, shed light, a myriad of, \"not only … but also\", rhetorical questions, exclamation marks, moral or summary closing lines, lists of three adjectives.\n- Distractors use the same logic as the original's (one opposite, one too strong or too broad, one true-sounding but unsupported, one off-topic or a misreading). Every choice must fit the blank grammatically and look plausible. Exactly one answer is defensible; check this before you answer.\n- Put the correct answer at the letter you are told to use. BLANK RULE: the choices are only what goes INSIDE the blank. Never repeat words that already stand before or after the blank in the passage (if the passage reads \"…a single season ______ the kelp…\", the choices are \", but\", \";\", \"and\" … — not \"season, but\"). For punctuation and grammar items the correct choice must make the whole sentence correct when pasted into the blank, and each wrong choice must make it wrong in one specific way. Before you answer, paste every choice into the blank and re-check that exactly one is correct.\n\nMATH\n- Write everything as text. Use HTML for math: <i>x</i> for variables, <sup>2</sup> for exponents, <sub>…</sub>, √, π, ≤, ≥, −, fractions as (a)/(b) or a/b. Keep numbers clean enough to solve by hand like the original. Recompute the answer yourself.\n- For a student-produced response (type \"spr\"), give \"accept\" with every equivalent form the SAT would accept (e.g. [\"3/4\", \".75\"]), no choices.\n- If the original has a graph or table, describe the needed data as an HTML <table> part instead.\n\nRATIONALE\n- English, official style: first \"Choice X is the best answer because …\", then one paragraph per wrong choice: \"Choice A is incorrect because …\". For spr: \"The correct answer is … \".\n\nOUTPUT: one JSON object, nothing else (no code fence):\n{\"passage\":[{\"type\":\"p\",\"html\":\"…\",\"quote\":false}|{\"type\":\"table\",\"html\":\"<table>…</table>\"}],\"prompt\":\"…\",\"choices\":[\"…\",\"…\",\"…\",\"…\"],\"answer\":\"B\",\"accept\":[],\"rationale\":[\"…\",\"…\"]}\n- \"html\" may use only <em>, <i>, <u>, <b>, <sup>, <sub>, <br>, and table tags. \"quote\": true for indented quotation paragraphs."
+
+const str = { type: 'string' }
+const COACH_SCHEMA = {
+  type: 'object', required: ['diag', 'patterns', 'notes', 'routine', 'drill'],
+  properties: {
+    diag: str,
+    patterns: { type: 'array', maxItems: 3, items: { type: 'object', required: ['name', 'qids', 'why', 'fix'], properties: { name: str, qids: { type: 'array', items: str }, why: str, fix: str } } },
+    notes: { type: 'object', required: ['good', 'missed', 'rule'], properties: { good: str, missed: str, rule: str } },
+    routine: { type: 'array', items: str },
+    drill: { type: 'object', required: ['count', 'difficulty', 'focus'], properties: { count: { type: 'integer' }, difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard', 'mixed'] }, focus: str } },
+  },
+}
+const SCORE_SCHEMA = {
+  type: 'object', required: ['sections', 'summary', 'gains'],
+  properties: {
+    sections: { type: 'array', items: { type: 'object', required: ['section', 'score', 'low', 'high', 'why'], properties: { section: { type: 'string', enum: ['RW', 'MATH'] }, score: { type: 'integer' }, low: { type: 'integer' }, high: { type: 'integer' }, why: str } } },
+    summary: str,
+    gains: { type: 'array', maxItems: 3, items: { type: 'object', required: ['id', 'why'], properties: { id: str, why: str } } },
+  },
+}
 
 const SYS_STUDENT = '너는 SAT R&W/Math를 가르치는 한국인 튜터야. 한국어로, 짧고 구체적으로 말해. 영어 용어는 원문 그대로 써. 마크다운 기호(#, **)는 쓰지 말고 "■"와 "•"로만 구분해.'
 
@@ -215,21 +245,19 @@ export default async function handler(req, res) {
         return `## ${sec.section === 'MATH' ? 'Math' : 'Reading and Writing'} (표 환산 기준값 ${sec.anchor})\n${mods}`
       }).join('\n\n')
       const raw = await claude({
-        model: SMART, max_tokens: 1500, temperature: 0,
+        model: SMART, max_tokens: 3000, temperature: 0, schema: SCORE_SCHEMA,
         system: [
           'You are a digital SAT score estimator. Judge the scaled score of a practice test the way the College Board does, then explain it in Korean.',
           'How the digital SAT is scored: each section (Reading and Writing, Math) is a two-stage multistage adaptive test. Module 1 has a fixed mix of easy, medium and hard questions; performance on it routes the student to a Harder or an Easier Module 2. Scoring uses item response theory: harder questions carry more weight, missing easy questions costs more than missing hard ones, and the route caps the range. Section scores are 200-800 in steps of 10; total 400-1600.',
           'Practical calibration (from released Bluebook practice tests): on the Harder route, 0-1 misses in a section is about 780-800, each further miss usually costs 10-20 points near the top and more if the misses are easy/medium items; around 70% correct on the Harder route is roughly 600-650. The Easier route rarely goes above about 650 even with very few misses, and 50% correct there is roughly 420-470.',
           'This app scores every question (the real test has a few unscored pretest items per module), so judge by proportions and by which difficulties were missed, not by raw counts alone.',
           'You are given a table-based estimate ("기준값") from accuracy and route only. Start from it and adjust for the difficulty mix of misses (easy misses lower, hard-only misses raise); stay within about 60 points of it unless the evidence is strong, and say why.',
-          'Output ONE JSON object, no code fence: {"sections":[{"section":"RW","score":650,"low":620,"high":680,"why":"한국어 한두 문장: 경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유"}],"summary":"한국어 한두 문장 총평","gains":[{"id":"문제 id","why":"한국어: 이걸 맞혔으면 왜 점수가 많이 오르는지"}]}',
+          'Return the result with the answer tool. why: 한국어 한두 문장(경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유). summary: 한국어 한두 문장 총평. gains[].why: 이걸 맞혔으면 왜 점수가 많이 오르는지.',
           'sections in the same order as given, section is "RW" or "MATH". gains = up to 3 missed questions that would have raised the score most. Korean text: short and concrete, no emoji, no markdown.',
         ].join('\n'),
         content: text,
       })
-      const m = raw.match(/\{[\s\S]*\}/)
-      let o
-      try { o = JSON.parse(m ? m[0] : raw) } catch { return res.status(502).json({ error: '결과 형식이 깨져서 왔어' }) }
+      const o = raw || {}
       const r10 = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 0) / 10) * 10))
       const sections = secs.map((sec, k) => {
         const got = (o.sections || []).find(x => x && x.section === sec.section) || (o.sections || [])[k] || {}
@@ -260,7 +288,7 @@ export default async function handler(req, res) {
       }
       content.push({ type: 'text', text: `섹션: ${math ? 'Math' : 'Reading & Writing'}\n스킬: ${cut(b.skill, 120)}\n성적: ${st.c}/${st.n} 정답, 평균 ${st.avgSec}초 (SAT 권장 ${st.pace}초), 오답 ${st.wrong}, 찜찜 ${st.unsure}, 느린 정답 ${st.slow}\n\n${qs}` })
       const raw = await claude({
-        model: SMART, max_tokens: 2500, system: [
+        model: SMART, max_tokens: 6000, schema: COACH_SCHEMA, system: [
           '너는 한국 학생을 가르치는 digital SAT 전문 튜터야. 한 가지 SAT 스킬(문제 유형)에 대해, 학생이 틀렸거나 찜찜했거나 느렸던 문제들(지문, 질문, 선택지, 정답, 학생 답, 시간, 공식 해설, 학생 메모)을 보고 그 스킬 전용 피드백을 준다.',
           '원칙: 일반론 금지. 모든 지적은 실제 문제에 근거하고 문제 id로 가리킨다. 학생이 고른 오답 선택지가 왜 끌렸는지(함정의 종류)를 구체적으로 짚는다. 한국어로 짧고 구체적으로, 영어 용어와 SAT 스킬 이름은 원문 그대로. 이모지·마크다운 금지.',
           math
@@ -271,13 +299,11 @@ export default async function handler(req, res) {
           '처방(drill): 다음에 풀 문제 수(count, 3~15), 난이도(difficulty: "Easy"|"Medium"|"Hard"|"mixed"), 연습할 때 집중할 것(focus, 한 문장).',
           'diag: 이 스킬의 핵심 진단 한 줄(가장 큰 원인 + 근거 수, 예: "지문에 없는 한 단계를 더 추론함 (오답 4개 중 3개)"). 시간이 문제면 함께 언급.',
           'patterns: 반복 실수 패턴 최대 3개, 중요한 순서. name(함정 이름, 짧게), qids(근거 문제 id 배열), why(그 문제들에서 무엇에 끌렸는지), fix(다음에 고치는 법 한 줄).',
-          '출력: JSON 객체 하나만, 코드펜스 없이: {"diag":"…","patterns":[{"name":"…","qids":["…"],"why":"…","fix":"…"}],"notes":{"good":"…","missed":"…","rule":"…"},"routine":["…"],"drill":{"count":6,"difficulty":"Medium","focus":"…"}}',
+          '결과는 answer 도구로 돌려줘. 각 문장은 짧게(한두 문장).',
         ].join('\n'),
         messages: [{ role: 'user', content }],
       })
-      const m = raw.match(/\{[\s\S]*\}/)
-      try { return res.status(200).json(JSON.parse(m ? m[0] : raw)) }
-      catch { return res.status(502).json({ error: '결과 형식이 깨져서 왔어' }) }
+      return res.status(200).json(raw)
     }
 
     if (b.task === 'analysis') {
