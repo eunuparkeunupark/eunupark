@@ -1,0 +1,105 @@
+import { callAI, imageOf, qPayload, type QPayload } from './ai'
+import { isSlow, PACE, skillStats, type Entry, type SkillStat } from './analysis'
+import { MODULE_BP } from './blueprint'
+import { NOTE_FIELDS, noteVal, plainNote } from './noteFields'
+import type { Store } from './store'
+import type { Notes, Question, Section } from './types'
+
+/**
+ * 유형별 피드백 (SAT coach): for each skill, Sonnet reads the questions you missed / got right with doubts /
+ * answered slowly — passage, your answer, time and your own notes — and returns a diagnosis, your recurring
+ * trap patterns, feedback on your notes, a solving routine and a drill. See the `coach` task in api/ai.js.
+ */
+
+export interface CoachOut {
+  diag: string
+  patterns: { name: string; qids: string[]; why: string; fix: string }[]
+  notes: { good: string; missed: string; rule: string }
+  routine: string[]
+  drill: { count: number; difficulty: string; focus: string }
+}
+export interface CoachSkill { at: number; sig: string; out: CoachOut }
+export interface CoachSave { skills: Record<string, CoachSkill> }
+
+export type Why = 'wrong' | 'unsure' | 'slow'
+export interface Sample { e: Entry; why: Why; notes: { why: string; tr: string } }
+export interface SkillRow extends SkillStat { wrong: number; unsure: number; slowN: number; gain: number; samples: Sample[]; sig: string }
+
+const MAX_SAMPLES = 8
+
+const notesOf = (notes: Notes, id: string) => ({ why: plainNote(noteVal(notes[id], 'why')), tr: plainNote(noteVal(notes[id], 'tr')) })
+const hasNote = (n: { why: string; tr: string }) => !!(n.why || n.tr)
+
+/** Small stable hash, so a saved analysis can tell when its questions or notes changed. */
+function hash(s: string): string {
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
+}
+
+/**
+ * One row per skill of the section: stats, how much it can still add to the score, and up to 8 sample questions
+ * (latest try of each question: wrong first — noted ones first — then correct-but-noted, then slow correct).
+ */
+export function coachRows(entries: Entry[], notes: Notes, sec: Section): SkillRow[] {
+  const stats = skillStats(entries, sec)
+  const last = new Map<string, Entry>()
+  for (const e of entries) if (e.q.section === sec) last.set(e.q.id, e)   // entries are oldest first
+  const bp = MODULE_BP[sec] as Record<string, number>
+  return stats.map(st => {
+    const latest = [...last.values()].filter(e => e.q.skill === st.skill).sort((a, b) => b.at - a.at)
+    const tagged = latest.map(e => {
+      const n = notesOf(notes, e.q.id)
+      const why: Why | null = !e.ok ? 'wrong' : hasNote(n) ? 'unsure' : isSlow(e.q, e.t) ? 'slow' : null
+      return { e, why, notes: n }
+    }).filter((x): x is Sample => x.why !== null)
+    const rank = (x: Sample) => (x.why === 'wrong' ? (hasNote(x.notes) ? 0 : 1) : x.why === 'unsure' ? 2 : 3)
+    const samples = [...tagged].sort((a, b) => rank(a) - rank(b) || b.e.at - a.e.at).slice(0, MAX_SAMPLES)
+    const wrong = tagged.filter(x => x.why === 'wrong').length
+    const unsure = tagged.filter(x => x.why === 'unsure').length
+    const slowN = tagged.filter(x => x.why === 'slow').length
+    // points left on the table: miss rate × how many of this skill one module has (+ a little for doubts / slowness)
+    const miss = st.n ? 1 - st.c / st.n : 0
+    const gain = st.n ? (miss + 0.15 * (unsure + slowN) / Math.max(1, latest.length)) * (bp[st.skill] ?? 1) : 0
+    const sig = hash(samples.map(x => `${x.e.q.id}:${x.e.ans}:${x.notes.why.length}:${x.notes.tr.length}`).join('|'))
+    return { ...st, wrong, unsure, slowN, gain, samples, sig }
+  })
+}
+
+export interface CoachQ extends QPayload { why: Why; note_why: string; note_tr: string }
+
+/** Ask Sonnet about one skill. */
+export async function analyzeSkill(row: SkillRow, sec: Section, store: Store | null): Promise<CoachOut> {
+  const qs: CoachQ[] = row.samples.map(s => ({ ...qPayload(s.e.q, s.e.ans, s.e.t), why: s.why, note_why: s.notes.why, note_tr: s.notes.tr }))
+  // Math figures matter: send up to 3 images from the sampled questions
+  const images: { media_type: string; data: string }[] = []
+  for (const s of row.samples) {
+    if (images.length >= 3) break
+    for (const p of s.e.q.passage) {
+      if (images.length >= 3) break
+      const img = await imageOf(p, store).catch(() => null)
+      if (img) images.push(img)
+    }
+  }
+  const out = await callAI<CoachOut>({
+    task: 'coach', section: sec, skill: row.skill,
+    stat: { n: row.n, c: row.c, avgSec: row.n ? Math.round(row.time / row.n) : 0, pace: PACE[sec], slow: row.slow, wrong: row.wrong, unsure: row.unsure },
+    qs, images,
+  })
+  if (!out || typeof out.diag !== 'string') throw new Error('피드백 형식이 깨져서 왔어')
+  return {
+    diag: out.diag,
+    patterns: (out.patterns ?? []).slice(0, 3).map(p => ({ name: String(p.name ?? ''), qids: (p.qids ?? []).map(String), why: String(p.why ?? ''), fix: String(p.fix ?? '') })),
+    notes: { good: String(out.notes?.good ?? ''), missed: String(out.notes?.missed ?? ''), rule: String(out.notes?.rule ?? '') },
+    routine: (out.routine ?? []).map(String).slice(0, 5),
+    drill: { count: Math.max(3, Math.min(20, Number(out.drill?.count) || 6)), difficulty: String(out.drill?.difficulty ?? ''), focus: String(out.drill?.focus ?? '') },
+  }
+}
+
+export const WHY_LABEL: Record<Why, string> = { wrong: '오답', unsure: '찜찜', slow: '느림' }
+
+/** Questions to drill for a skill: unseen or wrong ones first, preferring the difficulty the coach asked for. */
+export function drillPool(bank: Question[], skill: string, difficulty: string): Question[] {
+  return bank.filter(q => q.skill === skill && (!difficulty || difficulty === 'mixed' || q.difficulty === difficulty))
+}
+export { NOTE_FIELDS }

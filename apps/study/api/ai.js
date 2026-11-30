@@ -200,6 +200,43 @@ export default async function handler(req, res) {
       return res.status(200).json({ text: raw })
     }
 
+    if (b.task === 'coach') {
+      const math = b.section === 'MATH'
+      const st = b.stat || {}
+      const WHY = { wrong: '오답', unsure: '맞았지만 찜찜(메모 남김)', slow: '맞았지만 느림' }
+      const qs = (Array.isArray(b.qs) ? b.qs : []).slice(0, 8).map(q => [
+        `### 분류: ${WHY[q.why] || q.why}`,
+        qBlock({ ...q, passage: cut(q.passage, 1800), rationale: cut(q.rationale, 900) }),
+        `내 메모 (Why & Solution): ${cut(q.note_why, 600) || '(없음)'}`,
+        `내 메모 (T & R): ${cut(q.note_tr, 600) || '(없음)'}`,
+      ].join('\n')).join('\n\n')
+      if (!qs) return res.status(400).json({ error: '분석할 문제가 없어' })
+      const content = []
+      for (const im of (b.images || []).slice(0, 3)) {
+        if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) content.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
+      }
+      content.push({ type: 'text', text: `섹션: ${math ? 'Math' : 'Reading & Writing'}\n스킬: ${cut(b.skill, 120)}\n성적: ${st.c}/${st.n} 정답, 평균 ${st.avgSec}초 (SAT 권장 ${st.pace}초), 오답 ${st.wrong}, 찜찜 ${st.unsure}, 느린 정답 ${st.slow}\n\n${qs}` })
+      const raw = await claude({
+        model: SMART, max_tokens: 2500, system: [
+          '너는 한국 학생을 가르치는 digital SAT 전문 튜터야. 한 가지 SAT 스킬(문제 유형)에 대해, 학생이 틀렸거나 찜찜했거나 느렸던 문제들(지문, 질문, 선택지, 정답, 학생 답, 시간, 공식 해설, 학생 메모)을 보고 그 스킬 전용 피드백을 준다.',
+          '원칙: 일반론 금지. 모든 지적은 실제 문제에 근거하고 문제 id로 가리킨다. 학생이 고른 오답 선택지가 왜 끌렸는지(함정의 종류)를 구체적으로 짚는다. 한국어로 짧고 구체적으로, 영어 용어와 SAT 스킬 이름은 원문 그대로. 이모지·마크다운 금지.',
+          math
+            ? '함정 분류(Math): 질문 오독(구하는 값 착각, 단위), 조건 누락, 계산·부호 실수, 개념 공백(공식·성질 모름), 비효율(Desmos·대입으로 빨리 풀 수 있었는데 오래 걸림), 그래프/표 읽기 실수. 해당되는 것만.'
+            : '함정 분류(R&W): 범위 과장/축소(too broad/too strong), 지문 밖 정보(unsupported), 방향 반대, 반만 맞음(half-right), 단어 뜻은 맞지만 문맥 불일치, 주제는 맞지만 질문이 묻는 것과 다름, 문법 규칙(Boundaries·Form, Structure, and Sense는 어떤 규칙인지 명시: 독립절 연결, 콤마 스플라이스, 수일치, 시제, 대명사, 수식어 등), Transitions는 논리 관계 착각(대조/인과/예시/추가). 해당되는 것만.',
+          '메모 피드백: 학생 메모가 정확히 짚은 점(good), 메모가 놓친 진짜 원인(missed), 다음에 같은 유형에서 바로 쓸 "내 규칙" 한 줄(rule). 메모가 전혀 없으면 good은 빈 문자열, missed에 "이런 식으로 메모하면 좋다"는 예시 한 줄.',
+          '풀이 루틴(routine): 이 스킬을 SAT에서 푸는 순서 3~4단계. 학생의 실수 패턴을 막는 단계를 포함. 각 단계 한 문장.',
+          '처방(drill): 다음에 풀 문제 수(count, 3~15), 난이도(difficulty: "Easy"|"Medium"|"Hard"|"mixed"), 연습할 때 집중할 것(focus, 한 문장).',
+          'diag: 이 스킬의 핵심 진단 한 줄(가장 큰 원인 + 근거 수, 예: "지문에 없는 한 단계를 더 추론함 (오답 4개 중 3개)"). 시간이 문제면 함께 언급.',
+          'patterns: 반복 실수 패턴 최대 3개, 중요한 순서. name(함정 이름, 짧게), qids(근거 문제 id 배열), why(그 문제들에서 무엇에 끌렸는지), fix(다음에 고치는 법 한 줄).',
+          '출력: JSON 객체 하나만, 코드펜스 없이: {"diag":"…","patterns":[{"name":"…","qids":["…"],"why":"…","fix":"…"}],"notes":{"good":"…","missed":"…","rule":"…"},"routine":["…"],"drill":{"count":6,"difficulty":"Medium","focus":"…"}}',
+        ].join('\n'),
+        messages: [{ role: 'user', content }],
+      })
+      const m = raw.match(/\{[\s\S]*\}/)
+      try { return res.status(200).json(JSON.parse(m ? m[0] : raw)) }
+      catch { return res.status(502).json({ error: '결과 형식이 깨져서 왔어' }) }
+    }
+
     if (b.task === 'analysis') {
       const stats = (b.stats || []).slice(0, 20).map(s => `• ${s.skill}: ${s.c}/${s.n} (${s.n ? Math.round((s.c / s.n) * 100) : 0}%), 평균 ${s.avgSec}초${s.slow ? `, 느린 정답 ${s.slow}` : ''}`).join('\n')
       const wrong = (b.wrong || []).slice(0, 12).map(qBlock).join('\n\n---\n')

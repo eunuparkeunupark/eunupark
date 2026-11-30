@@ -15,7 +15,7 @@ import { isSlow, slowLimit, startPractice } from '../lib/analysis'
 import RecordTable from '../components/RecordTable'
 import { dropAnnots } from '../lib/annot'
 import type { Attempt, Notes } from '../lib/types'
-import { NOTE_FIELDS, noteVal } from '../lib/noteFields'
+import { NOTE_FIELDS, noteVal, plainNote } from '../lib/noteFields'
 
 export default function RecordDetail() {
   const { id } = useParams()
@@ -57,7 +57,6 @@ export default function RecordDetail() {
 
   const slow = rows.filter(r => r.ok && r.q && isSlow(r.q, r.t))
   // 맞았지만 찜찜: correct, but you wrote something in its notes
-  const plainNote = (h?: string) => (h ?? '').replace(/<[^>]+>/g, '').replace(/&nbsp;|\u200b/g, ' ').trim()
   const unsure = rows.filter(r => r.ok && r.q && NOTE_FIELDS.some(([k]) => plainNote(noteVal(notes[r.qid], k))))
   const picked = [...(pickWrong ? wrong : []), ...(pickSlow ? slow : []), ...(pickUnsure ? unsure : [])].filter((r, i, arr) => arr.findIndex(x => x.qid === r.qid) === i)
   async function practice(list: typeof rows, label: string) {

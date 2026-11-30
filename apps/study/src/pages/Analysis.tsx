@@ -10,7 +10,6 @@ import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
 import { fmtClock, fmtDate } from '../lib/attempts'
 import { buildCustom } from '../lib/blueprint'
-import { aiAnalysis, qPayload } from '../lib/ai'
 import { history, PACE, skillStats, slowCorrect, slowLimit, startPractice, weakest, wrongBook, type Entry, type SkillStat } from '../lib/analysis'
 import { satScore } from '../lib/satScore'
 import { isCorrect as isRight, submitted } from '../lib/grading'
@@ -31,10 +30,6 @@ export default function Analysis() {
   const [book, setBook] = useState<Book>('open')
   const [limit, setLimit] = useState(20)
   const [pg, setPg] = useState(1)
-  const [ai, setAi] = useState<{ text: string; at: number } | null>(null)
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiErr, setAiErr] = useState('')
-  useEffect(() => { try { const v = localStorage.getItem('ws-ai-' + sec); setAi(v ? JSON.parse(v) : null) } catch { setAi(null) } setAiErr('') }, [sec])
   const [preview, setPreview] = useState<Question | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { store?.listAttempts().then(setAtts) }, [store])
@@ -57,17 +52,6 @@ export default function Analysis() {
     : slow.map(({ q, t }) => ({ q, extra: `${fmtClock(t)} 걸림` }))
 
   const pages = Math.max(1, Math.ceil(list.length / PER))
-  async function runAI() {
-    setAiBusy(true); setAiErr('')
-    try {
-      const weakSet = new Set(weak.map(w => w.skill))
-      const last = new Map<string, Entry>(); for (const e of mine) last.set(e.q.id, e)
-      const wr = [...last.values()].filter(e => !e.ok).sort((x, y) => Number(weakSet.has(y.q.skill)) - Number(weakSet.has(x.q.skill)) || y.at - x.at).slice(0, 12)
-      const text = await aiAnalysis(sec, stats.filter(x => x.n > 0).map(x => ({ skill: x.skill, n: x.n, c: x.c, avgSec: Math.round(x.time / x.n), slow: x.slow })), wr.map(e => qPayload(e.q, e.ans, e.t)))
-      const v = { text, at: Date.now() }
-      setAi(v); try { localStorage.setItem('ws-ai-' + sec, JSON.stringify(v)) } catch { /* ignore */ }
-    } catch (e) { setAiErr((e as Error).message) } finally { setAiBusy(false) }
-  }
   async function go(list0: Question[], title: string) {
     let qs = list0
     if (!store || qs.length === 0) return
@@ -142,12 +126,10 @@ export default function Analysis() {
 
         <div className="card an-ai">
           <div className="card-head">
-            <h2>🤖 AI 오답 분석</h2>
-            <span className="muted small">{ai ? `마지막 분석 ${fmtDate(ai.at)}` : '스킬별 성적과 최근 틀린 문제(최대 12개)를 보고 원인과 연습 계획을 알려줘'}</span>
-            <button className="btn primary sm" disabled={aiBusy || mine.length === 0} onClick={runAI}>{aiBusy ? '분석 중… (20초 안팎)' : ai ? '다시 분석' : 'AI로 분석하기'}</button>
+            <h2>유형별 피드백</h2>
+            <span className="muted small">틀린 문제·찜찜한 정답·느린 정답과 내 메모를 스킬별로 분석해서 실수 패턴, 메모 피드백, 풀이 루틴, 처방을 줘</span>
+            <button className="btn primary sm" onClick={() => nav('/test/coach')}>열기</button>
           </div>
-          {aiErr && <div className="error">{aiErr}</div>}
-          {ai ? <div className="ai-text">{ai.text}</div> : !aiErr && <p className="muted small">{mine.length === 0 ? '먼저 시험을 풀어줘.' : '버튼을 누르면 AI가 약점 원인과 이번 주 연습 계획을 써줘.'}</p>}
         </div>
 
         <div className="card an-book">

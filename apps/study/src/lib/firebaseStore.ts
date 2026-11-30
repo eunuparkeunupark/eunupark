@@ -3,6 +3,7 @@ import { fb } from './firebase'
 import { figQid, splitFigures, type Store } from './store'
 import type { Attempt, DrillSave, MyWord, WordEdits, Notes, Progress, Question, ResetAt } from './types'
 import type { VocabSession } from './words'
+import type { CoachSave } from './coach'
 
 const CHUNK = 120
 
@@ -104,6 +105,11 @@ export function createFirebaseStore(): Store {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'notes'))
       return s.exists() ? ((s.data().n as Notes) ?? {}) : {}
     },
+    async getCoach(sec) {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'coach_' + sec))
+      return s.exists() ? (s.data() as CoachSave) : undefined
+    },
+    async saveCoach(sec, c) { await setDoc(doc(db, 'users', uid(), 'meta', 'coach_' + sec), clean(c)) },
     async saveNotes(n) { await setDoc(doc(db, 'users', uid(), 'meta', 'notes'), { n: clean(n) }) },
     async saveResetAt(r) { await setDoc(doc(db, 'users', uid(), 'meta', 'reset'), clean(r)) },
     async getWords() {
