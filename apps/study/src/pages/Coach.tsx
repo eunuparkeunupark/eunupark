@@ -8,7 +8,7 @@ import { aiAvailable } from '../lib/ai'
 import { aiSwap } from '../lib/aiGen'
 import { fmtClock, fmtDate } from '../lib/attempts'
 import { history, PACE, startPractice } from '../lib/analysis'
-import { analyzeSkill, coachRows, drillPool, WHY_LABEL, type CoachSave, type SkillRow } from '../lib/coach'
+import { analyzeSkill, coachRows, drillPool, questionRange, WHY_LABEL, type CoachSave, type SkillRow } from '../lib/coach'
 import type { Attempt, Notes, Question, Section } from '../lib/types'
 
 const pct = (c: number, n: number) => (n ? Math.round((c / n) * 100) : 0)
@@ -34,7 +34,9 @@ export default function Coach() {
   useEffect(() => { setOpen(null); setErrs({}); store?.getCoach(sec).then(c => setSave(c ?? { skills: {} })).catch(() => setSave({ skills: {} })) }, [store, sec])
 
   const entries = useMemo(() => (atts ? history(atts, bankById) : []), [atts, bankById])
-  const rows = useMemo(() => coachRows(entries, notes, sec).filter(r => r.n > 0).sort((a, b) => b.gain - a.gain), [entries, notes, sec])
+  // official test order (coachRows follows the section structure); the 3 skills with the most points to gain get a badge
+  const rows = useMemo(() => coachRows(entries, notes, sec).filter(r => r.n > 0), [entries, notes, sec])
+  const top = useMemo(() => new Set([...rows].filter(r => r.gain > 0).sort((a, b) => b.gain - a.gain).slice(0, 3).map(r => r.skill)), [rows])
 
   if (!atts) return <div className="center-screen muted">불러오는 중…</div>
 
@@ -89,7 +91,7 @@ export default function Coach() {
           <div>
             <button className="link" onClick={() => nav('/test/analysis')}>← Analysis</button>
             <h1>유형별 피드백</h1>
-            <p className="muted">틀린 문제·찜찜한 정답·느린 정답의 지문, 내 답, 시간, 메모를 스킬별로 분석해. 위에서부터 점수를 가장 많이 올릴 수 있는 순서야.</p>
+            <p className="muted">틀린 문제·찜찜한 정답·느린 정답의 지문, 내 답, 시간, 메모를 스킬별로 분석해. 시험에 나오는 순서대로야. “우선” 표시는 점수를 가장 많이 올릴 수 있는 3개 유형.</p>
           </div>
           <div className="coach-top">
             <div className="seg">
@@ -106,15 +108,15 @@ export default function Coach() {
         {rows.length === 0 && <div className="card empty-card muted">먼저 {sec === 'RW' ? 'R&W' : 'Math'} 시험을 풀어줘.</div>}
 
         <div className="coach-list">
-          {rows.map((r, i) => {
+          {rows.map(r => {
             const s = save.skills[r.skill]
             const isOpen = open === r.skill
             const avg = r.n ? r.time / r.n : 0
             return (
               <div key={r.skill} className={`card coach-card ${isOpen ? 'open' : ''}`}>
                 <button className="coach-row" onClick={() => setOpen(isOpen ? null : r.skill)}>
-                  <span className="coach-rank">{i + 1}</span>
-                  <span className="coach-name"><b>{r.skill}</b><span className="muted small">{r.domain}</span></span>
+                  <span className="coach-rank">{questionRange(sec, r.skill)}</span>
+                  <span className="coach-name"><b>{r.skill}{top.has(r.skill) && <span className="badge info coach-top-badge">우선</span>}</b><span className="muted small">{r.domain}</span></span>
                   <span className="coach-nums">
                     <span className={`coach-acc ${pct(r.c, r.n) < 60 ? 'bad' : pct(r.c, r.n) < 80 ? 'mid' : 'ok'}`}>{pct(r.c, r.n)}%</span>
                     <span className="muted small">{r.c}/{r.n}</span>

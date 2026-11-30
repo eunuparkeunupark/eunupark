@@ -1,6 +1,6 @@
 import { callAI, imageOf, qPayload, type QPayload } from './ai'
 import { isSlow, PACE, skillStats, type Entry, type SkillStat } from './analysis'
-import { MODULE_BP } from './blueprint'
+import { MODULE_BP, RW_STRUCTURE } from './blueprint'
 import { NOTE_FIELDS, noteVal, plainNote } from './noteFields'
 import type { Store } from './store'
 import type { Notes, Question, Section } from './types'
@@ -103,3 +103,16 @@ export function drillPool(bank: Question[], skill: string, difficulty: string): 
   return bank.filter(q => q.skill === skill && (!difficulty || difficulty === 'mixed' || q.difficulty === difficulty))
 }
 export { NOTE_FIELDS }
+
+/** Where a skill sits in one module: R&W questions come grouped by skill in a fixed order; Math mixes them. */
+export function questionRange(sec: Section, skill: string): string {
+  const bp = MODULE_BP[sec] as Record<string, number>
+  if (sec === 'MATH') return `모듈당 ${bp[skill] ?? 0}문제`
+  let start = 1
+  for (const d of RW_STRUCTURE) for (const k of d.skills) {
+    const n = bp[k] ?? 0
+    if (k === skill) return n <= 1 ? `${start}번` : `${start}–${start + n - 1}번`
+    start += n
+  }
+  return ''
+}
