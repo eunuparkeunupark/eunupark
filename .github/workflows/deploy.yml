@@ -59,14 +59,21 @@ jobs:
             [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames
             [home]=why [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy
           )
+          # 프로젝트 이름이 바뀌어도 찾을 수 있게, 팀의 프로젝트 목록에서 Root Directory(apps/<app>)로 먼저 찾는다
+          curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v10/projects?teamId=$VERCEL_ORG_ID&limit=100" > /tmp/projects.json || echo '{"projects":[]}' > /tmp/projects.json
           failed=""
           for app in $APPS; do
             # 지워지거나 이름이 바뀐 폴더(예: 옛 apps/daily)는 배포하지 않는다
             if [ ! -d "apps/$app" ]; then echo "apps/$app 이 없어 건너뜀"; continue; fi
             name="${PROJECT[$app]:-}"
-            if [ -z "$name" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
-            id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
-              "https://api.vercel.com/v9/projects/$name?teamId=$VERCEL_ORG_ID" | jq -r .id) || id=""
+            id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' /tmp/projects.json)
+            if [ -n "$id" ]; then name=$(jq -r --arg i "$id" '.projects[] | select(.id == $i) | .name' /tmp/projects.json); fi
+            if [ -z "$id" ] && [ -n "$name" ]; then
+              id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+                "https://api.vercel.com/v9/projects/$name?teamId=$VERCEL_ORG_ID" | jq -r .id) || id=""
+            fi
+            if [ -z "$name" ] && [ -z "$id" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
             if [ -z "$id" ] || [ "$id" = null ]; then echo "::error::Vercel 프로젝트 $name 를 찾지 못함"; failed="$failed $app"; continue; fi
             echo "::group::$app → $name ($id)"
             # 저장소 루트에서 배포하면 프로젝트의 Root Directory(apps/<app>) 설정이 그대로 적용된다.
