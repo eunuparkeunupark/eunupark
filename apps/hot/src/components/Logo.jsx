@@ -11,12 +11,12 @@ function Logo({ variant = 'header', onClick }) {
   if (variant === 'hero') {
     return (
       <h1 className="m-0 flex w-full items-center justify-center px-2 py-4 sm:py-8">
-        <span className="w-logo w-logo-lg" aria-label="WhyHot">{inner}</span>
+        <span className="w-logo w-why w-logo-lg" aria-label="WhyHot">{inner}</span>
       </h1>
     )
   }
   return (
-    <button type="button" onClick={onClick} className="w-logo" aria-label="WhyHot">
+    <button type="button" onClick={onClick} className="w-logo w-why" aria-label="WhyHot">
       {inner}
     </button>
   )

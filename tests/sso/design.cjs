@@ -58,8 +58,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await require('./ui.cjs').shot(page, 'design');
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
-    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 이름은 WhyDesign',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'WhyDesign' && logo === 'WhyDesign' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Design',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Design' && logo === 'WhyDesign' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     rec('E1b 디자인 목록은 design_users/u1/projects 에서 읽고, 로그인 전 디자인은 계정으로 올림(pages 는 JSON data)',
       fb.reads.includes('list:design_users/u1/projects') && fb.writes.includes('set:design_users/u1/projects/loc1|data,h,name,updated,w'), { reads: fb.reads, writes: fb.writes });
     await signOut(page); await page.waitForTimeout(1500);

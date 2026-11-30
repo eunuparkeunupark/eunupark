@@ -5,12 +5,6 @@
   var FIRST = ['WhyStudy', 'WhyHot', 'WhyMemo'];   // 먼저 보일 순서
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function label(n) { return (n === 'WhyHot' ? n : n.replace(/^Why/i, '')).toUpperCase(); }
-  // 밝은 배경이면 검은 글자
-  function ink(hex) {
-    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#fff';
-    var v = parseInt(m[1], 16), r = v >> 16, g = (v >> 8) & 255, b = v & 255;
-    return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? '#111' : '#fff';
-  }
 
   var list = [];
   ['left', 'right'].forEach(function (side) {
@@ -28,7 +22,7 @@
   });
 
   document.getElementById('tags').innerHTML = list.map(function (r, i) {
-    return '<a class="tag" href="' + esc(r.u) + '" target="_blank" rel="noopener" style="--c:' + esc(r.c) + ';--ink:' + ink(r.c) + ';--i:' + i + '">' +
+    return '<a class="tag" href="' + esc(r.u) + '" target="_blank" rel="noopener" style="--c:' + esc(r.c) + ';--ink:#fff;--i:' + i + '">' +
       '<span>' + esc(label(r.n)) + '</span></a>';
   }).join('');
 })();

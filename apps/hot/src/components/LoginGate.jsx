@@ -5,7 +5,7 @@ function LoginGate() {
   const { loading, signIn } = useAuth()
   return (
     <div className="w-gate">
-      <span className="w-logo w-logo-gate" aria-label="WhyHot">
+      <span className="w-logo w-why w-logo-gate" aria-label="WhyHot">
         <span className="w-logo-why">Why</span>
         <span className="w-logo-name">Hot</span>
       </span>
