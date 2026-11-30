@@ -36,25 +36,23 @@ async function verify(req) {
   return email
 }
 
-async function claude({ model, system, content, messages, max_tokens, temperature, schema }) {
+async function claude({ model, system, content, messages, max_tokens, temperature, schema, effort }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model, max_tokens, system, messages: messages || [{ role: 'user', content }], ...(temperature !== undefined ? { temperature } : {}),
-      // schema: force a tool call so the answer comes back as a parsed JSON object (no broken quotes / code fences)
-      ...(schema ? { tools: [{ name: 'answer', description: 'Return the result.', input_schema: schema }], tool_choice: { type: 'tool', name: 'answer' } } : {}),
+      // schema: structured outputs, so the answer is valid JSON for that schema (forced tool_choice is not allowed on Sonnet 5.5)
+      ...(schema || effort ? { output_config: { ...(schema ? { format: { type: 'json_schema', schema } } : {}), ...(effort ? { effort } : {}) } } : {}),
     }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j.error && j.error.message) || `Anthropic API ${r.status}`)
-  if (schema) {
-    const t = (j.content || []).find(b => b.type === 'tool_use')
-    if (!t) throw new Error(j.stop_reason === 'max_tokens' ? '답이 너무 길어서 잘렸어' : 'AI가 결과를 안 돌려줬어')
-    if (j.stop_reason === 'max_tokens') throw new Error('답이 너무 길어서 잘렸어')
-    return t.input
-  }
-  return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim()
+  if (j.stop_reason === 'refusal') throw new Error('AI가 이 요청을 거절했어')
+  if (schema && j.stop_reason === 'max_tokens') throw new Error('답이 너무 길어서 잘렸어')
+  const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim()
+  if (schema) { try { return JSON.parse(text) } catch { throw new Error('결과 형식이 깨져서 왔어') } }
+  return text
 }
 
 const cut = (s, n) => String(s || '').slice(0, n)
@@ -71,21 +69,21 @@ const VARIANT_SYS = "You write practice questions for the digital SAT. You get O
 
 const str = { type: 'string' }
 const COACH_SCHEMA = {
-  type: 'object', required: ['diag', 'patterns', 'notes', 'routine', 'drill'],
+  type: 'object', additionalProperties: false, required: ['diag', 'patterns', 'notes', 'routine', 'drill'],
   properties: {
     diag: str,
-    patterns: { type: 'array', maxItems: 3, items: { type: 'object', required: ['name', 'qids', 'why', 'fix'], properties: { name: str, qids: { type: 'array', items: str }, why: str, fix: str } } },
-    notes: { type: 'object', required: ['good', 'missed', 'rule'], properties: { good: str, missed: str, rule: str } },
+    patterns: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'qids', 'why', 'fix'], properties: { name: str, qids: { type: 'array', items: str }, why: str, fix: str } } },
+    notes: { type: 'object', additionalProperties: false, required: ['good', 'missed', 'rule'], properties: { good: str, missed: str, rule: str } },
     routine: { type: 'array', items: str },
-    drill: { type: 'object', required: ['count', 'difficulty', 'focus'], properties: { count: { type: 'integer' }, difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard', 'mixed'] }, focus: str } },
+    drill: { type: 'object', additionalProperties: false, required: ['count', 'difficulty', 'focus'], properties: { count: { type: 'integer' }, difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard', 'mixed'] }, focus: str } },
   },
 }
 const SCORE_SCHEMA = {
-  type: 'object', required: ['sections', 'summary', 'gains'],
+  type: 'object', additionalProperties: false, required: ['sections', 'summary', 'gains'],
   properties: {
-    sections: { type: 'array', items: { type: 'object', required: ['section', 'score', 'low', 'high', 'why'], properties: { section: { type: 'string', enum: ['RW', 'MATH'] }, score: { type: 'integer' }, low: { type: 'integer' }, high: { type: 'integer' }, why: str } } },
+    sections: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['section', 'score', 'low', 'high', 'why'], properties: { section: { type: 'string', enum: ['RW', 'MATH'] }, score: { type: 'integer' }, low: { type: 'integer' }, high: { type: 'integer' }, why: str } } },
     summary: str,
-    gains: { type: 'array', maxItems: 3, items: { type: 'object', required: ['id', 'why'], properties: { id: str, why: str } } },
+    gains: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'why'], properties: { id: str, why: str } } },
   },
 }
 
@@ -245,14 +243,14 @@ export default async function handler(req, res) {
         return `## ${sec.section === 'MATH' ? 'Math' : 'Reading and Writing'} (표 환산 기준값 ${sec.anchor})\n${mods}`
       }).join('\n\n')
       const raw = await claude({
-        model: SMART, max_tokens: 3000, temperature: 0, schema: SCORE_SCHEMA,
+        model: SMART, max_tokens: 3000, schema: SCORE_SCHEMA, effort: 'medium',
         system: [
           'You are a digital SAT score estimator. Judge the scaled score of a practice test the way the College Board does, then explain it in Korean.',
           'How the digital SAT is scored: each section (Reading and Writing, Math) is a two-stage multistage adaptive test. Module 1 has a fixed mix of easy, medium and hard questions; performance on it routes the student to a Harder or an Easier Module 2. Scoring uses item response theory: harder questions carry more weight, missing easy questions costs more than missing hard ones, and the route caps the range. Section scores are 200-800 in steps of 10; total 400-1600.',
           'Practical calibration (from released Bluebook practice tests): on the Harder route, 0-1 misses in a section is about 780-800, each further miss usually costs 10-20 points near the top and more if the misses are easy/medium items; around 70% correct on the Harder route is roughly 600-650. The Easier route rarely goes above about 650 even with very few misses, and 50% correct there is roughly 420-470.',
           'This app scores every question (the real test has a few unscored pretest items per module), so judge by proportions and by which difficulties were missed, not by raw counts alone.',
           'You are given a table-based estimate ("기준값") from accuracy and route only. Start from it and adjust for the difficulty mix of misses (easy misses lower, hard-only misses raise); stay within about 60 points of it unless the evidence is strong, and say why.',
-          'Return the result with the answer tool. why: 한국어 한두 문장(경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유). summary: 한국어 한두 문장 총평. gains[].why: 이걸 맞혔으면 왜 점수가 많이 오르는지.',
+          'gains: at most 3. why: 한국어 한두 문장(경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유). summary: 한국어 한두 문장 총평. gains[].why: 이걸 맞혔으면 왜 점수가 많이 오르는지.',
           'sections in the same order as given, section is "RW" or "MATH". gains = up to 3 missed questions that would have raised the score most. Korean text: short and concrete, no emoji, no markdown.',
         ].join('\n'),
         content: text,
@@ -288,7 +286,7 @@ export default async function handler(req, res) {
       }
       content.push({ type: 'text', text: `섹션: ${math ? 'Math' : 'Reading & Writing'}\n스킬: ${cut(b.skill, 120)}\n성적: ${st.c}/${st.n} 정답, 평균 ${st.avgSec}초 (SAT 권장 ${st.pace}초), 오답 ${st.wrong}, 찜찜 ${st.unsure}, 느린 정답 ${st.slow}\n\n${qs}` })
       const raw = await claude({
-        model: SMART, max_tokens: 6000, schema: COACH_SCHEMA, system: [
+        model: SMART, max_tokens: 6000, schema: COACH_SCHEMA, effort: 'medium', system: [
           '너는 한국 학생을 가르치는 digital SAT 전문 튜터야. 한 가지 SAT 스킬(문제 유형)에 대해, 학생이 틀렸거나 찜찜했거나 느렸던 문제들(지문, 질문, 선택지, 정답, 학생 답, 시간, 공식 해설, 학생 메모)을 보고 그 스킬 전용 피드백을 준다.',
           '원칙: 일반론 금지. 모든 지적은 실제 문제에 근거하고 문제 id로 가리킨다. 학생이 고른 오답 선택지가 왜 끌렸는지(함정의 종류)를 구체적으로 짚는다. 한국어로 짧고 구체적으로, 영어 용어와 SAT 스킬 이름은 원문 그대로. 이모지·마크다운 금지.',
           math
@@ -299,7 +297,7 @@ export default async function handler(req, res) {
           '처방(drill): 다음에 풀 문제 수(count, 3~15), 난이도(difficulty: "Easy"|"Medium"|"Hard"|"mixed"), 연습할 때 집중할 것(focus, 한 문장).',
           'diag: 이 스킬의 핵심 진단 한 줄(가장 큰 원인 + 근거 수, 예: "지문에 없는 한 단계를 더 추론함 (오답 4개 중 3개)"). 시간이 문제면 함께 언급.',
           'patterns: 반복 실수 패턴 최대 3개, 중요한 순서. name(함정 이름, 짧게), qids(근거 문제 id 배열), why(그 문제들에서 무엇에 끌렸는지), fix(다음에 고치는 법 한 줄).',
-          '결과는 answer 도구로 돌려줘. 각 문장은 짧게(한두 문장).',
+          '각 문장은 짧게(한두 문장). patterns는 최대 3개.',
         ].join('\n'),
         messages: [{ role: 'user', content }],
       })
