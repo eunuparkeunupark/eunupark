@@ -1140,3 +1140,7 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
   .coach-nums, .coach-diag { grid-column: 2; white-space: normal; flex-wrap: wrap; }
   .coach-body { padding-left: 18px; }
 }
+
+.rd-judge { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-md); }
+.rd-judge p { margin: 0; }
+.rd-gains { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }

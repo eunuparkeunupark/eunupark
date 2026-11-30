@@ -1,5 +1,6 @@
 import { isCorrect } from './grading'
-import type { Attempt, Question, Section } from './types'
+import { callAI } from './ai'
+import type { AiScore, Attempt, Question, Section } from './types'
 
 // Estimated scaled score from the share of questions right, per Module-2 route.
 // The real SAT uses item-response scoring that isn't published, so this is an approximation:
@@ -33,4 +34,41 @@ export function satScore(a: Attempt, bankById: Map<string, Question>): SatScore 
     sections.push({ section: sec, correct, total, route, score: Math.round(raw / 10) * 10 })
   }
   return { sections, max: secs.length * 800, total: sections.reduce((s, x) => s + x.score, 0) }
+}
+
+interface ModIn { route?: 'hard' | 'easy'; qs: { id: string; skill: string; difficulty: string; ok: boolean; secs: number }[] }
+export interface ScoreInput { kind: string; sections: { section: Section; anchor: number; route?: 'hard' | 'easy'; modules: ModIn[] }[] }
+
+/** What the AI judge sees: every question of both modules (skill, difficulty, right/wrong, time) + the table estimate. */
+export function scoreInput(a: Attempt, bankById: Map<string, Question>): ScoreInput | null {
+  const base = satScore(a, bankById); if (!base) return null
+  return {
+    kind: a.kind,
+    sections: base.sections.map(x => {
+      const mods = a.modules.filter(m => (m.section ?? (a.kind === 'math' ? 'MATH' : 'RW')) === x.section)
+      return {
+        section: x.section, anchor: x.score, route: x.route,
+        modules: mods.map(m => ({ route: m.route, qs: m.qids.map(id => { const q = bankById.get(id); return { id, skill: q?.skill ?? '', difficulty: q?.difficulty ?? '', ok: !!q && isCorrect(q, m.answers[id]), secs: m.timeSpent[id] || 0 } }) })),
+      }
+    }),
+  }
+}
+
+/** Fingerprint of the answers, so a modified answer triggers a new judgement. */
+export const answerSig = (a: Attempt) => a.modules.map(m => m.qids.map(id => m.answers[id] ?? '').join(',')).join('|')
+
+/** Sonnet judges the SAT score from the difficulty mix (see `sat_score` in api/ai.js). */
+export async function aiSatScore(a: Attempt, bankById: Map<string, Question>): Promise<AiScore> {
+  const input = scoreInput(a, bankById); if (!input) throw new Error('점수를 낼 수 있는 시험이 아니야')
+  const r = await callAI<Omit<AiScore, 'at' | 'sig' | 'max'>>({ task: 'sat_score', input })
+  return { ...r, at: Date.now(), sig: answerSig(a), max: input.sections.length * 800 }
+}
+
+export interface ShownScore { total: number; max: number; ai: boolean; sections: { section: Section; score: number; low?: number; high?: number }[] }
+/** The score to show: the AI judgement when it matches the current answers, else the table estimate. */
+export function displayScore(a: Attempt, bankById: Map<string, Question>): ShownScore | null {
+  const base = satScore(a, bankById); if (!base) return null
+  const ai = a.aiScore
+  if (ai && ai.sig === answerSig(a) && ai.sections.length === base.sections.length) return { total: ai.total, max: ai.max, ai: true, sections: ai.sections }
+  return { total: base.total ?? 0, max: base.max, ai: false, sections: base.sections }
 }

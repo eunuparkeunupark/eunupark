@@ -36,11 +36,11 @@ async function verify(req) {
   return email
 }
 
-async function claude({ model, system, content, messages, max_tokens }) {
+async function claude({ model, system, content, messages, max_tokens, temperature }) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens, system, messages: messages || [{ role: 'user', content }] }),
+    body: JSON.stringify({ model, max_tokens, system, messages: messages || [{ role: 'user', content }], ...(temperature !== undefined ? { temperature } : {}) }),
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j.error && j.error.message) || `Anthropic API ${r.status}`)
@@ -198,6 +198,49 @@ export default async function handler(req, res) {
         if (Array.isArray(o.items)) return res.status(200).json({ items: o.items })
       } catch { /* fall through */ }
       return res.status(200).json({ text: raw })
+    }
+
+    if (b.task === 'sat_score') {
+      const inp = b.input || {}
+      const secs = (Array.isArray(inp.sections) ? inp.sections : []).slice(0, 2)
+      if (!secs.length) return res.status(400).json({ error: '채점할 섹션이 없어' })
+      const D = ['Easy', 'Medium', 'Hard']
+      const text = secs.map(sec => {
+        const mods = (sec.modules || []).slice(0, 2).map((m, k) => {
+          const qs = (m.qs || []).slice(0, 40)
+          const by = D.map(d => { const x = qs.filter(q => q.difficulty === d); return `${d} ${x.filter(q => q.ok).length}/${x.length}` }).join(', ')
+          return `Module ${k + 1}${k === 1 ? ` (${m.route === 'easy' ? 'Easier' : 'Harder'} Module 2)` : ''}: ${qs.filter(q => q.ok).length}/${qs.length} 정답 · 난이도별 ${by}\n` +
+            qs.map(q => `  ${cut(q.id, 20)} | ${cut(q.skill, 60)} | ${q.difficulty} | ${q.ok ? 'O' : 'X'} | ${Number(q.secs) || 0}s`).join('\n')
+        }).join('\n')
+        return `## ${sec.section === 'MATH' ? 'Math' : 'Reading and Writing'} (표 환산 기준값 ${sec.anchor})\n${mods}`
+      }).join('\n\n')
+      const raw = await claude({
+        model: SMART, max_tokens: 1500, temperature: 0,
+        system: [
+          'You are a digital SAT score estimator. Judge the scaled score of a practice test the way the College Board does, then explain it in Korean.',
+          'How the digital SAT is scored: each section (Reading and Writing, Math) is a two-stage multistage adaptive test. Module 1 has a fixed mix of easy, medium and hard questions; performance on it routes the student to a Harder or an Easier Module 2. Scoring uses item response theory: harder questions carry more weight, missing easy questions costs more than missing hard ones, and the route caps the range. Section scores are 200-800 in steps of 10; total 400-1600.',
+          'Practical calibration (from released Bluebook practice tests): on the Harder route, 0-1 misses in a section is about 780-800, each further miss usually costs 10-20 points near the top and more if the misses are easy/medium items; around 70% correct on the Harder route is roughly 600-650. The Easier route rarely goes above about 650 even with very few misses, and 50% correct there is roughly 420-470.',
+          'This app scores every question (the real test has a few unscored pretest items per module), so judge by proportions and by which difficulties were missed, not by raw counts alone.',
+          'You are given a table-based estimate ("기준값") from accuracy and route only. Start from it and adjust for the difficulty mix of misses (easy misses lower, hard-only misses raise); stay within about 60 points of it unless the evidence is strong, and say why.',
+          'Output ONE JSON object, no code fence: {"sections":[{"section":"RW","score":650,"low":620,"high":680,"why":"한국어 한두 문장: 경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유"}],"summary":"한국어 한두 문장 총평","gains":[{"id":"문제 id","why":"한국어: 이걸 맞혔으면 왜 점수가 많이 오르는지"}]}',
+          'sections in the same order as given, section is "RW" or "MATH". gains = up to 3 missed questions that would have raised the score most. Korean text: short and concrete, no emoji, no markdown.',
+        ].join('\n'),
+        content: text,
+      })
+      const m = raw.match(/\{[\s\S]*\}/)
+      let o
+      try { o = JSON.parse(m ? m[0] : raw) } catch { return res.status(502).json({ error: '결과 형식이 깨져서 왔어' }) }
+      const r10 = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 0) / 10) * 10))
+      const sections = secs.map((sec, k) => {
+        const got = (o.sections || []).find(x => x && x.section === sec.section) || (o.sections || [])[k] || {}
+        const score = r10(got.score ?? sec.anchor, 200, 800)
+        const low = r10(got.low ?? score - 30, 200, score), high = r10(got.high ?? score + 30, score, 800)
+        return { section: sec.section === 'MATH' ? 'MATH' : 'RW', score, low, high, why: cut(got.why, 400) }
+      })
+      return res.status(200).json({
+        sections, total: sections.reduce((t, x) => t + x.score, 0), summary: cut(o.summary, 500),
+        gains: (Array.isArray(o.gains) ? o.gains : []).slice(0, 3).map(g => ({ id: cut(g && g.id, 30), why: cut(g && g.why, 300) })),
+      })
     }
 
     if (b.task === 'coach') {

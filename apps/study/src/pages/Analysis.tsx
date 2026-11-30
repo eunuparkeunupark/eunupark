@@ -11,7 +11,7 @@ import { useApp } from '../lib/app'
 import { fmtClock, fmtDate } from '../lib/attempts'
 import { buildCustom } from '../lib/blueprint'
 import { history, PACE, skillStats, slowCorrect, slowLimit, startPractice, weakest, wrongBook, type SkillStat } from '../lib/analysis'
-import { satScore } from '../lib/satScore'
+import { displayScore } from '../lib/satScore'
 import { isCorrect as isRight, submitted } from '../lib/grading'
 import type { Attempt, Question, Section } from '../lib/types'
 
@@ -226,7 +226,7 @@ function trendOf(atts: Attempt[], sec: Section, bankById: Map<string, Question>)
       n++; if (ans && isRight(q, ans)) c++
     }
     if (n < 5) continue
-    const sc = satScore(a, bankById)?.sections.find(x => x.section === sec)?.score
+    const sc = displayScore(a, bankById)?.sections.find(x => x.section === sec)?.score
     out.push({ label: `Record ${a.no}`, date: fmtDate(a.finishedAt ?? a.createdAt), pct: pct(c, n), score: sc })
   }
   return out.slice(-15)

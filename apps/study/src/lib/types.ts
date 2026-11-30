@@ -51,6 +51,16 @@ export interface ModuleState {
   checked?: string[]
 }
 
+export interface AiScore {
+  at: number
+  sig: string            // answers it was judged on (re-judged when an answer is modified)
+  total: number
+  max: number
+  sections: { section: Section; score: number; low: number; high: number; why: string }[]
+  summary: string
+  gains: { id: string; why: string }[]
+}
+
 export interface Attempt {
   id: string
   no: number
@@ -62,6 +72,8 @@ export interface Attempt {
   pausable: boolean
   /** How many times STOP was used (only once per test) */
   stopsUsed?: number
+  /** SAT score judged by Sonnet (full-length tests) */
+  aiScore?: AiScore
   adaptive: boolean
   /** Section of each module in order, e.g. ['RW','RW','MATH','MATH'] (modules are built one at a time) */
   plan?: Section[]

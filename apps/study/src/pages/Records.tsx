@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import Pagination from '../components/Pagination'
 import { useApp } from '../lib/app'
-import { satScore } from '../lib/satScore'
+import { displayScore } from '../lib/satScore'
 import { fmtDate } from '../lib/attempts'
 import { dropAnnots } from '../lib/annot'
 import type { Attempt } from '../lib/types'
@@ -32,7 +32,7 @@ export default function Records() {
         <div className="rec-list">
           {items.length === 0 && <div className="card empty-card muted">아직 기록이 없어. New에서 시험을 시작해봐.</div>}
           {items.map(a => {
-            const sc = a.status === 'done' && !a.ended ? satScore(a, bankById) : null
+            const sc = a.status === 'done' && !a.ended ? displayScore(a, bankById) : null
             return (
               <div key={a.id} className="rec-row-wrap">
                 <button className="rec-row" onClick={() => nav(a.status === 'done' ? '/test/records/' + a.id : '/test/run/' + a.id)}>

@@ -6,7 +6,7 @@ import AiOverlay from '../components/AiOverlay'
 import { aiSwap } from '../lib/aiGen'
 import { aiAvailable } from '../lib/ai'
 import ReviewRunner from '../components/ReviewRunner'
-import { satScore } from '../lib/satScore'
+import { aiSatScore, answerSig, displayScore } from '../lib/satScore'
 import { useApp } from '../lib/app'
 import { isCorrect, submitted } from '../lib/grading'
 import { fmtClock, fmtDate, KIND_LABEL, resumeAttempt, scoreAttempt } from '../lib/attempts'
@@ -40,8 +40,29 @@ export default function RecordDetail() {
     if (qid) x.modules.forEach((m, mi) => { const i = m.qids.indexOf(qid); if (i >= 0) setPos({ mi, idx: i }) })
     setA(x)
   }) }, [store, id, nav]) // eslint-disable-line react-hooks/exhaustive-deps
+  // SAT score judged by Sonnet: once per set of answers (new records, old records, after Modify), saved on the record
+  const [judging, setJudging] = useState(false)
+  const [judgeErr, setJudgeErr] = useState('')
+  const judgedFor = useRef('')
+  const judge = async (force = false) => {
+    const cur = a
+    if (!cur || !store || !aiAvailable || cur.status !== 'done' || cur.ended) return
+    const sig = answerSig(cur)
+    if (!force && (cur.aiScore?.sig === sig || judgedFor.current === sig)) return
+    if (!displayScore(cur, bankById)) return
+    judgedFor.current = sig; setJudging(true); setJudgeErr('')
+    try {
+      const aiScore = await aiSatScore(cur, bankById)
+      const fresh = (await store.getAttempt(cur.id)) ?? cur
+      if (answerSig(fresh) !== sig) return
+      const next = { ...fresh, aiScore }
+      await store.saveAttempt(next); setA(next)
+    } catch (e) { setJudgeErr((e as Error).message) } finally { setJudging(false) }
+  }
+  useEffect(() => { void judge() }, [a ? answerSig(a) : '', bankById.size]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!a) return <div className="center-screen muted">불러오는 중…</div>
-  const sat = satScore(a, bankById)
+  const sat = displayScore(a, bankById)
+  const ai = sat?.ai ? a.aiScore : undefined
 
   const rows = a.modules.flatMap((m, mi) => m.qids.map((qid, i) => {
     const q = bankById.get(qid)
@@ -185,9 +206,28 @@ export default function RecordDetail() {
           {sat ? (
             <>
               <div className="rd-sat">
-                {sat.sections.map(x => <span key={x.section} className="wq-tag">{x.section === 'RW' ? 'R&W' : 'Math'} {x.score}</span>)}
+                {sat.sections.map(x => <span key={x.section} className="wq-tag">{x.section === 'RW' ? 'R&W' : 'Math'} {x.score}{x.low != null && x.high != null && x.high > x.low ? <span className="muted"> ({x.low}–{x.high})</span> : null}</span>)}
               </div>
-              <div className="muted small">예상 점수 · 원점수 {a.correct} / {a.total}</div>
+              <div className="muted small">
+                {ai ? 'AI 판정 (난이도·경로 반영)' : judging ? 'AI 채점 중…' : '표 기준 예상 점수'} · 원점수 {a.correct} / {a.total}
+                {aiAvailable && !judging && <> · <button className="link" onClick={() => judge(true)}>{ai ? '다시 채점' : 'AI 채점'}</button></>}
+              </div>
+              {judgeErr && <div className="error small">AI 채점 실패: {judgeErr}</div>}
+              {ai && (
+                <div className="rd-judge">
+                  {ai.summary && <p>{ai.summary}</p>}
+                  {ai.sections.map(x => x.why && <p key={x.section}><b>{x.section === 'RW' ? 'R&W' : 'Math'}</b> {x.why}</p>)}
+                  {ai.gains.length > 0 && (
+                    <div className="rd-gains">
+                      <b>맞혔으면 점수가 가장 많이 올랐을 문제</b>
+                      {ai.gains.map(g => {
+                        const r = rows.find(x => x.qid === g.id)
+                        return <p key={g.id}>{r ? <button className="qid-chip" onClick={() => { setPos({ mi: r.mi, idx: r.i }); setTab('q') }}>{g.id}</button> : <span className="qid-chip">{g.id}</span>} {g.why}</p>
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           ) : (
             <>
