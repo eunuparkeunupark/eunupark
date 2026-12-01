@@ -1,7 +1,7 @@
 /* WAE 공통 디자인 규격. 정본: packages/wae-ui/wae.css
    각 앱의 복사본은 scripts/sync-ui.sh 로만 갱신한다(직접 고치지 않는다).
    폰트는 각 앱 <head> 에서 Google Fonts 로 불러온다:
-   https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&display=swap */
+   https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Montserrat:wght@800;900&display=swap */
 :root {
   --w-bg: #fafafa;
   --w-surface: #ffffff;
@@ -15,7 +15,7 @@
   --w-primary: #16181d;
   --w-primary-hover: #2c2f37;
   --w-font: 'Inter', 'Asta Sans', system-ui, -apple-system, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
-  --w-logo-font: 'Outfit', 'Inter', sans-serif;
+  --w-logo-font: 'Montserrat', 'Inter', sans-serif;
   --w-fs-xs: 12px; --w-fs-sm: 14px; --w-fs-md: 16px; --w-fs-lg: 20px; --w-fs-xl: 28px;
   --w-r-sm: 8px; --w-r-md: 12px; --w-r-lg: 16px; --w-r-pill: 999px;
   --w-sh-1: 0 1px 2px rgba(16,18,24,.04), 0 2px 6px rgba(16,18,24,.05);
@@ -28,18 +28,23 @@
 @media (max-width: 720px) { :root { --w-header-h: 56px; --w-gutter: 16px; } }
 
 /* ---------- 로고 ----------
-   Eunu Park 브랜드: 앱 색 깃발(왼쪽 끝에서 시작, 오른쪽이 파임)에 흰 굵은 대문자. "Why" 는 숨긴다(WhyHot 만 .w-why 로 표시). */
-.w-logo { font-family: 'Montserrat', var(--w-logo-font); font-weight: 900; text-transform: uppercase; letter-spacing: 0; line-height: 1; font-size: 22px;
-  color: #fff; background: var(--w-app, #111); padding: .2em 1em .2em .5em; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; user-select: none;
-  clip-path: polygon(0 0, 100% 0, calc(100% - .5em) 50%, 100% 100%, 0 100%); text-shadow: 0 2px 2px rgba(0,0,0,.18); }
-.w-logo .w-logo-why { display: none; }
-.w-logo.w-why .w-logo-why { display: inline; color: inherit; }
-.w-logo .w-logo-name { color: inherit; }
-a.w-logo, button.w-logo { cursor: pointer; border: 0; }
-.w-header-left > .w-logo, .w-header-left > a.w-logo { margin-left: calc(-1 * var(--w-gutter)); }
-.w-logo-lg { font-size: 56px; }
-.w-logo-gate { font-size: 48px; }
-@media (max-width: 720px) { .w-logo { font-size: 19px; } .w-logo-lg { font-size: 38px; } .w-logo-gate { font-size: 34px; } }
+   EP 배너: 왼쪽 검정 "EP"(왼쪽 화살표, ::before) + 앱 색 리본(흰 굵은 대문자, 왼쪽 ◀·오른쪽 제비꼬리).
+   "Why" 는 쓰지 않는다(.w-logo-why 는 항상 숨김). 크기는 font-size 로만 바꾼다. EP 없이 리본만: .w-no-ep */
+.w-logo { --w-tip: .42em; font-family: 'Montserrat', var(--w-logo-font); font-weight: 900; font-size: 20px; line-height: 1; letter-spacing: .01em; text-transform: uppercase;
+  color: #fff; background: none; padding: 0; height: 1.5em; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: stretch; user-select: none;
+  filter: drop-shadow(0 1px 1.5px rgba(16,18,24,.18)); }
+.w-logo::before { content: 'EP'; display: inline-flex; align-items: center; background: #000; color: #fff; padding: 0 .5em 0 calc(var(--w-tip) + .28em);
+  clip-path: polygon(var(--w-tip) 0, 100% 0, 100% 100%, var(--w-tip) 100%, 0 50%); }
+.w-logo .w-logo-why, .w-logo.w-why .w-logo-why { display: none; }
+.w-logo .w-logo-name { display: inline-flex; align-items: center; color: #fff; background: var(--w-app, #111); margin-left: calc(var(--w-tip) * -1 + .06em);
+  padding: 0 calc(var(--w-tip) + .42em) 0 calc(var(--w-tip) + .3em);
+  clip-path: polygon(0 50%, var(--w-tip) 0, 100% 0, calc(100% - var(--w-tip)) 50%, 100% 100%, var(--w-tip) 100%); }
+.w-logo.w-no-ep::before { content: none; }
+.w-logo.w-no-ep .w-logo-name { margin-left: 0; padding-left: .5em; clip-path: polygon(0 0, 100% 0, calc(100% - var(--w-tip)) 50%, 100% 100%, 0 100%); }
+a.w-logo, button.w-logo { cursor: pointer; border: 0; background: none; }
+.w-logo-lg { font-size: 48px; }
+.w-logo-gate { font-size: 40px; }
+@media (max-width: 720px) { .w-logo { font-size: 17px; } .w-logo-lg { font-size: 32px; } .w-logo-gate { font-size: 30px; } }
 
 /* ---------- 헤더 ---------- */
 .w-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; height: var(--w-header-h); padding: 0 var(--w-gutter); box-sizing: border-box; font-family: var(--w-font); }

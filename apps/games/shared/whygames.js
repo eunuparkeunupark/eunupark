@@ -283,8 +283,8 @@
     var head = document.head || document.documentElement;
     function css(href) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = href; head.appendChild(l); }
     if (!document.querySelector('link[href$="wae/wae.css"]')) css(base + "wae.css");
-    if (!/Outfit/.test(Array.prototype.map.call(document.querySelectorAll("link"), function (l) { return l.href; }).join(" ")))
-      css("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&display=swap");
+    if (!/Montserrat/.test(Array.prototype.map.call(document.querySelectorAll("link"), function (l) { return l.href; }).join(" ")))
+      css("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Montserrat:wght@800;900&display=swap");
     import(base + "wae-shell.js").then(function (m) {
       window.WaeShell = m;
       window.dispatchEvent(new Event("wae-shell"));

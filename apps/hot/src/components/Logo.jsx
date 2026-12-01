@@ -1,5 +1,5 @@
 /**
- * WhyHot 로고(공통 규격: Outfit 700 텍스트). variant="hero" 는 첫 화면 가운데 대형, 기본은 헤더 왼쪽 위.
+ * WhyHot 로고(공통 규격: EP 배너, Why 숨김). variant="hero" 는 첫 화면 가운데 대형, 기본은 헤더 왼쪽 위.
  */
 function Logo({ variant = 'header', onClick }) {
   const inner = (
