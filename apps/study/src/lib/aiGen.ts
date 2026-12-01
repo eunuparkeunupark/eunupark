@@ -1,4 +1,4 @@
-import { callAI, imageOf } from './ai'
+import { AIError, aiAvailable, callAI, imageOf } from './ai'
 import type { Store } from './store'
 import type { Part, Question } from './types'
 
@@ -69,37 +69,52 @@ async function variantOf(q: Question, store: Store | null): Promise<Question> {
   let last: unknown
   for (let attempt = 0; attempt < 2; attempt++) {
     try { return toQuestion(q, await callAI<VariantOut>({ task: 'variant', q: payload, images, target })) }
-    catch (e) { last = e }
+    catch (e) { last = e; if (e instanceof AIError && e.fatal) break }
   }
   throw last
 }
 
+/** AI look-alikes are made for R&W only: Math (figures, exact arithmetic) always keeps the original question. */
+export const aiEligible = (q: Question) => q.section !== 'MATH'
+
+export interface SwapResult { list: Question[]; made: Question[]; failed: number; kept: number; note: string }
+
 /**
- * Make a look-alike for every question (4 at a time). A question that fails twice keeps the original.
- * Returns the new list in the same order, plus how many fell back to the original.
+ * Make a look-alike for every R&W question (4 at a time). Never throws: a question that can't be made keeps
+ * the original; Math questions are never sent; when AI can't be used at all (not signed in, no API key,
+ * no server) it stops calling and the whole list stays original. `note` is one line for the user ('' if all went fine).
  */
-export async function makeVariants(qs: Question[], store: Store | null, onProgress?: (done: number, total: number) => void): Promise<{ list: Question[]; made: Question[]; failed: number; error?: string }> {
+export async function makeVariants(qs: Question[], store: Store | null, onProgress?: (done: number, total: number) => void): Promise<SwapResult> {
   const out: Question[] = [...qs]
   const made: Question[] = []
-  let done = 0, failed = 0, error: string | undefined
+  const todo = qs.map((_, i) => i).filter(i => aiEligible(qs[i]))
+  const kept = qs.length - todo.length
+  let done = 0, failed = 0, error = '', stop = !aiAvailable
+  if (!aiAvailable) error = 'AI를 쓸 수 없는 환경이야'
   let next = 0
-  onProgress?.(0, qs.length)
+  onProgress?.(0, todo.length)
   const worker = async () => {
-    while (next < qs.length) {
-      const i = next++
+    while (!stop && next < todo.length) {
+      const i = todo[next++]
       try { const v = await variantOf(qs[i], store); out[i] = v; made.push(v) }
-      catch (e) { failed++; error = (e as Error).message }
-      onProgress?.(++done, qs.length)
+      catch (e) { failed++; error = (e as Error).message; if (e instanceof AIError && e.fatal) stop = true }
+      onProgress?.(++done, todo.length)
     }
   }
-  await Promise.all([worker(), worker(), worker(), worker()])
-  return { list: out, made, failed, error }
+  if (todo.length) await Promise.all([worker(), worker(), worker(), worker()])
+  const notMade = todo.length - made.length
+  const parts: string[] = []
+  if (kept) parts.push(`Math ${kept}문제는 원래 문제로 냈어`)
+  if (todo.length && made.length === 0) parts.push(`AI를 쓸 수 없어서 원래 문제로 냈어${error ? ` (${error})` : ''}`)
+  else if (notMade) parts.push(`${notMade}문제는 AI가 못 만들어서 원래 문제로 냈어`)
+  return { list: out, made, failed, kept, note: parts.join(' · ') }
 }
 
-/** makeVariants + save the new questions; throws when none could be made. */
-export async function aiSwap(qs: Question[], store: Store | null, save: (qs: Question[]) => Promise<void>, onProgress?: (done: number, total: number) => void): Promise<{ list: Question[]; failed: number }> {
+/** makeVariants + save the new questions. Never throws; falls back to the original questions. */
+export async function aiSwap(qs: Question[], store: Store | null, save: (qs: Question[]) => Promise<void>, onProgress?: (done: number, total: number) => void): Promise<SwapResult> {
   const r = await makeVariants(qs, store, onProgress)
-  if (!r.made.length) throw new Error(`AI 문제를 못 만들었어${r.error ? `: ${r.error}` : ''}`)
-  await save(r.made)
-  return { list: r.list, failed: r.failed }
+  if (!r.made.length) return r
+  // the new questions must be stored for the test to show them; if that fails, use the originals
+  try { await save(r.made) } catch (e) { return { list: qs, made: [], failed: r.failed, kept: r.kept, note: `AI 문제를 저장하지 못해서 원래 문제로 냈어 (${(e as Error).message})` } }
+  return r
 }

@@ -14,7 +14,7 @@ import { Calculator, ReferenceSheet } from '../components/MathTools'
 import DrawLayer, { type DrawStore } from '../components/Scratchpad'
 import { enterFullscreen, exitFullscreen } from '../lib/fullscreen'
 import AiOverlay from '../components/AiOverlay'
-import { aiSwap } from '../lib/aiGen'
+import { aiEligible, aiSwap } from '../lib/aiGen'
 
 type View = 'question' | 'review' | 'transition'
 
@@ -71,6 +71,31 @@ export default function TestRunner() {
     })
   }, [store, id, nav])
 
+  // AI note from the screen that made this test (Math kept, AI unavailable …), and:
+  // tests already in progress: AI-made Math questions you haven't answered go back to the original question
+  const [aiNote, setAiNote] = useState(() => { try { const v = sessionStorage.getItem('ws-ai-note') ?? ''; sessionStorage.removeItem('ws-ai-note'); return v } catch { return '' } })
+  const aiFixed = useRef('')
+  useEffect(() => {
+    const cur = a
+    if (!cur || !store || aiFixed.current === cur.id || bankById.size === 0) return
+    aiFixed.current = cur.id
+    let n = 0
+    const modules = cur.modules.map((m, i) => {
+      if (i < cur.current || m.done) return m
+      const qids = m.qids.map(id => {
+        const q = bankById.get(id)
+        if (!q?.ai || q.section !== 'MATH' || m.answers[id] || !bankById.has(q.ai.from) || m.qids.includes(q.ai.from)) return id
+        n++; return q.ai.from
+      })
+      return n ? { ...m, qids } : m
+    })
+    if (!n) return
+    const next = { ...cur, modules }
+    setA(next); void store.saveAttempt({ ...next, savedAt: Date.now() })
+    setAiNote(t => [t, `AI가 만든 Math ${n}문제를 원래 문제로 바꿨어`].filter(Boolean).join(' · '))
+  }, [a, store, bankById])
+  useEffect(() => { if (!aiNote) return; const t = setTimeout(() => setAiNote(''), 8000); return () => clearTimeout(t) }, [aiNote])
+
   const save = useCallback(async () => {
     if (store && aRef.current && dirty.current) { dirty.current = false; await store.saveAttempt({ ...aRef.current, savedAt: Date.now() }) }
   }, [store])
@@ -112,11 +137,9 @@ export default function TestRunner() {
     if (plan && cur.current + 1 < plan.length && modules.length === cur.current + 1) {
       let nm = buildNextModule({ ...next, plan: [...plan] }, bank, bankById, progress)
       if (cur.ai && nm.qids.length) {
-        // AI test: the next module is made of look-alikes too
-        try {
-          const qs = nm.qids.map(id => bankById.get(id)).filter((x): x is Question => !!x)
-          nm = { ...nm, qids: (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list.map(x => x.id) }
-        } catch (e) { alert(`${(e as Error).message} — 다음 모듈은 원래 문제로 낼게.`) }
+        // AI test: the next module is made of look-alikes too (R&W only; Math or no AI → the original questions)
+        const qs = nm.qids.map(id => bankById.get(id)).filter((x): x is Question => !!x)
+        if (qs.some(aiEligible)) nm = { ...nm, qids: (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list.map(x => x.id) }
         setGen(null)
       }
       if (nm.qids.length === 0) { finishing.current = false; alert('다음 모듈에 쓸 문제가 문제은행에 없어. 지금까지 푼 걸로 끝낼게.') }
@@ -267,6 +290,7 @@ export default function TestRunner() {
 
   return (
     <div className="runner" onClick={() => { setDirOpen(false); setMoreOpen(false) }}>
+      {aiNote && <div className="ai-note" onClick={() => setAiNote('')}>{aiNote}</div>}
       <header className="r-head">
         <div className="r-left">
           <div className="r-title-row">

@@ -56,12 +56,14 @@ export default function Analysis() {
     let qs = list0
     if (!store || qs.length === 0) return
     setBusy(true)
+    let aiOn = false
     if (useAi) {
-      try { qs = (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list }
-      catch (e) { setGen(null); setBusy(false); alert((e as Error).message); return }
+      const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
+      qs = r.list; aiOn = r.made.length > 0
       setGen(null)
+      if (r.note) sessionStorage.setItem('ws-ai-note', r.note)
     }
-    const a = await startPractice(store, qs, title, title.startsWith('약점') ? 'custom' : 'retry', useAi)
+    const a = await startPractice(store, qs, title, title.startsWith('약점') ? 'custom' : 'retry', aiOn)
     nav('/test/run/' + a.id)
   }
   const weakTest = () => {

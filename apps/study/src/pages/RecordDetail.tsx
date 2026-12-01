@@ -83,12 +83,14 @@ export default function RecordDetail() {
   async function practice(list: typeof rows, label: string) {
     if (!store || list.length === 0) return
     let qs = list.map(r => r.q!)
+    let aiOn = false
     if (useAi) {
-      try { qs = (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list }
-      catch (e) { setGen(null); alert((e as Error).message); return }
+      const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
+      qs = r.list; aiOn = r.made.length > 0
       setGen(null)
+      if (r.note) sessionStorage.setItem('ws-ai-note', r.note)
     }
-    const x = await startPractice(store, qs, `Record ${a!.no} ${label}`, 'retry', useAi)
+    const x = await startPractice(store, qs, `Record ${a!.no} ${label}`, 'retry', aiOn)
     nav('/test/run/' + x.id)
   }
   // notes for the whole record (5 columns), saved on the record

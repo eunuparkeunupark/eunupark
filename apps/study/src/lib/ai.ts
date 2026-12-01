@@ -8,15 +8,24 @@ async function token(): Promise<string> {
   return (await fb().auth.currentUser?.getIdToken()) ?? ''
 }
 
-/** Call the serverless AI proxy (/api/ai). Throws an Error with a readable (Korean) message. */
+/** AI error; `fatal` = AI can't be used right now at all (not signed in, no API key, no /api/ai, offline). */
+export class AIError extends Error {
+  fatal: boolean
+  constructor(message: string, fatal = false) { super(message); this.fatal = fatal }
+}
+
+/** Call the serverless AI proxy (/api/ai). Throws an AIError with a readable (Korean) message. */
 export async function callAI<T>(body: object): Promise<T> {
   let r: Response
   try {
     r = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await token()) }, body: JSON.stringify(body) })
-  } catch { throw new Error('AI 서버에 연결하지 못했어') }
+  } catch { throw new AIError('AI 서버에 연결하지 못했어', true) }
   const j = await r.json().catch(() => null)
-  if (!j) throw new Error('AI 서버(/api/ai)가 없어. 배포된 사이트에서만 쓸 수 있어')
-  if (!r.ok) throw new Error(j.error || `AI 오류 (${r.status})`)
+  if (!j) throw new AIError('AI 서버(/api/ai)가 없어. 배포된 사이트에서만 쓸 수 있어', true)
+  if (!r.ok) {
+    const msg = j.error || `AI 오류 (${r.status})`
+    throw new AIError(msg, [401, 403, 404, 405].includes(r.status) || /ANTHROPIC_API_KEY|api[_ -]?key|credit|billing/i.test(msg))
+  }
   return j as T
 }
 

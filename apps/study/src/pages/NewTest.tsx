@@ -165,25 +165,28 @@ export default function NewTest() {
     }
     if (shortfall > 0 && !confirm(`문제은행에 해당 유형이 부족해서 ${shortfall}문제가 빠지거나 같은 도메인 문제로 대체됐어. 그래도 시작할까?`)) return
     setBusy(true)
+    // AI: swap R&W questions for look-alikes; Math, or no AI available → the original questions (never blocks the start)
+    let aiMade = 0
     if (useAi) {
-      // swap every question for an AI look-alike before the test starts
-      try {
-        const out = []
-        for (const m of mods) {
-          const qs = m.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
-          const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
-          if (r.failed) setMsg(`${r.failed}문제는 AI가 못 만들어서 원래 문제로 넣었어`)
-          out.push({ ...m, qids: r.list.map(q => q.id) })
-        }
-        mods = out
-      } catch (e) { setGen(null); setBusy(false); setMsg((e as Error).message); return }
+      const notes: string[] = []
+      const out = []
+      for (const m of mods) {
+        const qs = m.qids.map(id => bankById.get(id)).filter((q): q is Question => !!q)
+        const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
+        aiMade += r.made.length
+        if (r.note) notes.push(r.note)
+        out.push({ ...m, qids: r.list.map(q => q.id) })
+      }
+      mods = out
       setGen(null)
+      if (notes.length) sessionStorage.setItem('ws-ai-note', [...new Set(notes)].join(' · '))
     }
+    const isAi = aiMade > 0
     const all = await store.listAttempts()
     const tl = mode === 'tutor' ? 'Tutor' : timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
     const a = makeAttempt({
-      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1, ai: useAi || undefined,
-      title: useAi ? `${KIND_LABEL[kind]} · AI` : undefined,
+      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1, ai: isAi || undefined,
+      title: isAi ? `${KIND_LABEL[kind]} · AI` : undefined,
       minutesPerModule: min, timeLabel: tl, extended: timeOpt === 'ext',
       mode, plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })

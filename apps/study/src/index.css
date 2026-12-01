@@ -1145,3 +1145,5 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .rd-judge { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-md); }
 .rd-judge p { margin: 0; }
 .rd-gains { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+
+.ai-note { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 60; max-width: min(640px, calc(100vw - 32px)); padding: 10px 16px; background: var(--text); color: #fff; border-radius: var(--r-md); font-size: var(--fs-sm); box-shadow: var(--sh-2); cursor: pointer; }

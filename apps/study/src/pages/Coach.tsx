@@ -60,12 +60,14 @@ export default function Coach() {
   async function practice(qs: Question[], title: string) {
     if (!store || qs.length === 0) return
     let list = qs
+    let aiOn = false
     if (useAi) {
-      try { list = (await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))).list }
-      catch (e) { setGen(null); alert((e as Error).message); return }
+      const r = await aiSwap(qs, store, addAiQuestions, (d, t) => setGen({ done: d, total: t }))
+      list = r.list; aiOn = r.made.length > 0
       setGen(null)
+      if (r.note) sessionStorage.setItem('ws-ai-note', r.note)
     }
-    const a = await startPractice(store, list, title, 'custom', useAi)
+    const a = await startPractice(store, list, title, 'custom', aiOn)
     nav('/test/run/' + a.id)
   }
   // unseen / wrong-last-time first, then the rest; the coach's difficulty when the bank has enough of it
