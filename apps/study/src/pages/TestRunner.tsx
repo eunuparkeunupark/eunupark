@@ -68,8 +68,25 @@ export default function TestRunner() {
       const m = x.modules[x.current]
       const first = m.qids.findIndex(qid => !m.answers[qid])
       if (first > 0) setIdx(first)
+      // came back before starting Math in a Full Test: show the break screen again (it has "여기서 끝내기")
+      if (rwOnlyPoint(x) && Object.keys(m.answers).length === 0 && Object.values(m.timeSpent).every(t => !t)) setView('transition')
     })
   }, [store, id, nav])
+
+  // Full Test: R&W and Math are scored separately, so after R&W Module 2 you can stop and get an R&W score (/800)
+  const endAfterRW = async () => {
+    const cur = aRef.current
+    if (!cur || !store || !rwOnlyPoint(cur)) return
+    if (!confirm('Math는 건너뛰고 R&W만 채점할까? R&W 800점 만점으로 점수가 나와.')) return
+    const rw = cur.modules.slice(0, cur.current).map(m => ({ ...m, done: true }))
+    let next: Attempt = { ...cur, kind: 'rw', title: 'R&W Test (Full에서 R&W만)', modules: rw, current: rw.length - 1, plan: ['RW', 'RW'], status: 'done', ended: undefined, finishedAt: Date.now() }
+    const { correct, total } = scoreAttempt(next, bankById)
+    next = { ...next, correct, total }
+    dirty.current = false
+    await store.saveAttempt(next)
+    await recomputeProgress()
+    nav('/test/records/' + next.id, { replace: true })
+  }
 
   // AI note from the screen that made this test (Math kept, AI unavailable …), and:
   // tests already in progress: AI-made Math questions you haven't answered go back to the original question
@@ -367,6 +384,7 @@ export default function TestRunner() {
           <h2>{a.modules[a.current - 1]?.label} 완료</h2>
           <p>{a.modules[a.current - 1]?.section && mod.section && a.modules[a.current - 1].section !== mod.section ? `다음은 ${secName} 섹션이야. ` : ''}{mod.label} 시작 준비 됐어. {mod.qids.length}문제{mod.limitSec ? ` · ${Math.round(mod.limitSec / 60)}분` : ''}.</p>
           <button className="next-btn" onClick={() => setView('question')}>Start {mod.label}</button>
+          {rwOnlyPoint(a) && <button className="link end-rw" onClick={endAfterRW}>여기서 끝내기 · R&W 점수 받기 (800점 만점)</button>}
         </main>
       ) : view === 'review' ? (
         <main className="r-review">
@@ -510,4 +528,11 @@ export default function TestRunner() {
       )}
     </div>
   )
+}
+
+/** Full Test, both R&W modules done, Math not started yet. */
+function rwOnlyPoint(a: Attempt): boolean {
+  if (a.kind !== 'full') return false
+  const before = a.modules.slice(0, a.current)
+  return before.length === 2 && before.every(m => (m.section ?? 'RW') === 'RW') && a.modules[a.current]?.section === 'MATH'
 }
