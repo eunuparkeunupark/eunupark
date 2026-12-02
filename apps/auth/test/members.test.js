@@ -185,7 +185,7 @@ test('memberStatus: 해제는 세션을 폐기하지 않는다', async () => {
 test('memberStatus: 관리자 아님/로그인 없음/잘못된 origin/자기 자신/다른 관리자/없는 사용자', async () => {
   assert.equal((await run(statusDeps({ claims: { uid: 'x', email: 'x@x.com', email_verified: true } }), { uid: 'u1', action: 'ban', reason: 'r' })).code, 403)
   assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: 'r' }, { origin: WHY })).code, 401)
-  assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: 'r' }, { origin: 'https://eunupark.com', cookie: 'why_session=a' })).code, 403)
+  assert.equal((await run(statusDeps(), { uid: 'u1', action: 'ban', reason: 'r' }, { origin: 'https://whymemo.eunupark.com', cookie: 'why_session=a' })).code, 403)
   assert.equal((await run(statusDeps(), { uid: 'adm', action: 'ban', reason: 'r' })).body.error, 'cannot_target_self')
   assert.equal((await run(statusDeps(), { uid: 'adm2', action: 'ban', reason: 'r' })).body.error, 'cannot_target_admin')
   assert.equal((await run(statusDeps(), { uid: 'ghost', action: 'ban', reason: 'r' })).code, 404)
