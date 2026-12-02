@@ -6,15 +6,15 @@
 |---|---|---|---|
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
 | home (Vercel 프로젝트 `home`) | `apps/home` | eunupark.com (`/`, `/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
-| memo | `apps/memo` | whymemo.eunupark.com | 정적 단일 HTML |
+| memo | `apps/memo` | memo.eunupark.com (옛 whymemo. 도 연결됨) | 정적 단일 HTML |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
-| study | `apps/study` | whystudy.eunupark.com | Vite + React + TS + `/api`, Python `tools/` |
-| invest | `apps/invest` | whyinvest.eunupark.com | Node `/api` + 정적 `public/` + 크론 |
+| study | `apps/study` | study.eunupark.com (옛 whystudy. 도 연결됨) | Vite + React + TS + `/api`, Python `tools/` |
+| invest | `apps/invest` | invest.eunupark.com (옛 whyinvest. 도 연결됨) | Node `/api` + 정적 `public/` + 크론 |
 | pin | `apps/pin` | (pin).eunupark.com | Vite + React |
-| connect | `apps/connect` | whyconnect.eunupark.com | 정적 ES 모듈 |
-| games | `apps/games` | whygames.eunupark.com | 정적, 공용 `shared/whygames.js` |
-| design | `apps/design` | whydesign.eunupark.com(가정) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
-| diary | `apps/diary` | whydiary.eunupark.com | 정적 ES 모듈 |
+| connect | `apps/connect` | connect.eunupark.com (옛 whyconnect. 도 연결됨) | 정적 ES 모듈 |
+| games | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js` |
+| design | `apps/design` | design.eunupark.com (옛 whydesign. 도 연결됨) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
+| diary | `apps/diary` | diary.eunupark.com (옛 whydiary. 도 연결됨) | 정적 ES 모듈 |
 
 ## 반드시 지킬 것 (실제로 사고가 났던 것들)
 
@@ -76,6 +76,8 @@ cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Jav
   - Plan: 서비스 구조 트리 + 서비스 표(`apps/home/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
 - 정지/밴: `wae_members/{uid}` 의 `status`('banned'|'suspended')·`reason`·`until`(ms). 제한이 걸리면 `/api/session` 이 `user:null, blocked:{status,reason,until}` 을 주고 `client.js` 가 모든 서비스 위에 사유 안내 화면을 덮는다. 로그인(`sessionLogin`)·코드 교환(`exchange`)도 막는다. 제한을 걸 때 그 사람의 refresh token 도 폐기한다. 관리자 자신과 다른 관리자는 제한할 수 없다.
 - 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings(`eunupark.com/settings`), Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin(`eunupark.com/admin`). 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
+
+- 서비스 도메인은 앞에 why 가 없는 `<앱>.eunupark.com`(whyhot 만 예외). `.github/workflows/domains.yml` 이 각 Vercel 프로젝트에 붙인다. 옛 `why<앱>.` 도메인도 남아 있다.
 
 ## 아직 안 된 것
 - whyconnect의 Cloud Storage(사진·영상 업로드)는 Blaze 요금제 전환 전까지 꺼져 있다(`apps/connect/public/firebase-config.js`의 `storageEnabled`).

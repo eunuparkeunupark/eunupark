@@ -1,0 +1,35 @@
+# 서비스 짧은 도메인(<앱>.eunupark.com, 앞의 why 없음)을 각 Vercel 프로젝트에 붙인다.
+# 이미 붙어 있으면 그대로 둔다. 옛 why<앱>.eunupark.com 도메인도 그대로 남는다.
+# DNS 는 Cloudflare 에 있다. 새 이름이 Vercel 로 가지 않으면(misconfigured) Cloudflare 에 CNAME cname.vercel-dns.com 을 넣는다.
+name: domains
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/domains.yml']
+  workflow_dispatch:
+jobs:
+  domains:
+    runs-on: ubuntu-latest
+    env:
+      TEAM: team_jOLBvcbC6bplmyhLOihfY2Tw
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      APPS: study memo connect diary games invest design
+    steps:
+      - name: Add domains
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          api "https://api.vercel.com/v10/projects?teamId=$TEAM&limit=100" > projects.json
+          failed=""
+          for app in $APPS; do
+            id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' projects.json)
+            if [ -z "$id" ]; then echo "::error::apps/$app 프로젝트 없음"; failed="$failed $app"; continue; fi
+            d="$app.eunupark.com"
+            r=$(api -X POST "https://api.vercel.com/v10/projects/$id/domains?teamId=$TEAM" -d "{\"name\":\"$d\"}")
+            code=$(echo "$r" | jq -r '.error.code // "added"')
+            if [ "$code" != added ] && [ "$code" != domain_already_in_use_by_project ] && ! echo "$r" | jq -e '.error.message | test("already")' >/dev/null; then
+              echo "::error::$d: $(echo "$r" | jq -c .error)"; failed="$failed $app"; continue
+            fi
+            cfg=$(api "https://api.vercel.com/v6/domains/$d/config?teamId=$TEAM" | jq -c '{misconfigured, cnames, aValues}')
+            echo "$d → $id ($code) $cfg"
+          done
+          [ -z "$failed" ] || exit 1
