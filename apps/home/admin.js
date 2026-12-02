@@ -1,4 +1,4 @@
-// why.eunupark.com/admin — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표).
+// eunupark.com/admin — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';

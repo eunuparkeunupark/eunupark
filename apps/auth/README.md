@@ -17,8 +17,8 @@
 | `POST /api/sessionLogin` | auth origin 만 | ID 토큰 → 세션 쿠키. 5분 이내 로그인만 허용. `{redirect}` 반환 |
 | `POST /api/logout` | CORS(*.eunupark.com) | 쿠키 삭제. `{everywhere:true}` 면 refresh token 폐기(모든 기기 로그아웃) |
 | `GET /api/config` | 공개 | 로그인 페이지용 Firebase 웹 설정 |
-| `GET /api/members` | 관리자 + why.eunupark.com | 가입자 목록(정지/밴 상태 포함) |
-| `POST /api/memberStatus` | 관리자 + why.eunupark.com | `{uid, action:'ban'\|'suspend'\|'clear', reason, hours}` — 정지·밴·해제 |
+| `GET /api/members` | 관리자 + eunupark.com | 가입자 목록(정지/밴 상태 포함) |
+| `POST /api/memberStatus` | 관리자 + eunupark.com | `{uid, action:'ban'\|'suspend'\|'clear', reason, hours}` — 정지·밴·해제 |
 | `GET /api/authorize?return=` | 최상위 이동 | 외부 도메인용. 세션이 있으면 `return#sso_code=<코드>` 로 302, 없으면 로그인 후 복귀 |
 | `POST /api/exchange` | 허용 도메인(쿠키 없음) | 코드 → 커스텀 토큰(1회용, 30초, 발급 대상 origin 에서만) |
 | `/client.js` | 공개 | 서비스용 클라이언트(`fetchSession`, `goLogin`, `logout`, `authorizeUrl`, `takeCodeFromHash`, `exchangeCode`) |

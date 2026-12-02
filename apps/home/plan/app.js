@@ -382,10 +382,17 @@
       inc.cfg = inc.cfg || { lc: 5, rc: 5, rows: 6 }; inc.v = inc.v || {};
       inc.tree = msg.tpl === 'wae' ? JSON.parse(JSON.stringify(TREE_DEFAULT)) : { n: 1, root: { id: 't1', t: msg.title || 'Wae', m: '' }, links: [] };
     }
+    // 서비스 이름에서 "Why" 를 뗀다(WhyHot 만 그대로). 저장된 표에 남아 있던 이름도 여기서 고친다.
+    var renamed = false;
+    Object.keys(inc.v || {}).forEach(function (k) {
+      if (!/\|n$/.test(k) || typeof inc.v[k] !== 'string') return;
+      var nv = inc.v[k].replace(/^Why(?!Hot$)(?=[A-Z])/, '');
+      if (nv !== inc.v[k]) { inc.v[k] = nv; renamed = true; }
+    });
     st = inc; page = 1; ready = true;
     hist = [JSON.stringify(st)]; hi = 0; syncUndoBtns();
     render();
-    if (!msg.state || !msg.state.tree) save();   // first open: store what was generated
+    if (!msg.state || !msg.state.tree || renamed) save();   // first open (or renamed): store it
   }
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data) return;

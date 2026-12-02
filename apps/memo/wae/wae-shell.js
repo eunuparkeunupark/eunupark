@@ -31,7 +31,7 @@ function avatarInner(user) {
 // Admin 여부는 SSO 세션의 user.admin(window.__waeUser, auth client.js 가 채움)이나 옵션 admin 으로 정한다.
 // 메뉴는 열 때마다 새로 그리므로, 세션 확인이 프로필보다 늦게 끝나도 반영된다.
 // 반환값의 destroy() 로 바깥 클릭 리스너를 정리한다.
-export const WHY_ORIGIN = 'https://why.eunupark.com';
+export const WHY_ORIGIN = 'https://eunupark.com';
 export function mountProfile(container, { user, items = [], onSignOut, admin } = {}) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
