@@ -13,7 +13,9 @@ export interface LogEntry {
   money: number;
   /** 순자산 변화량 */
   delta: number;
-  kind: "origin" | "main" | "random" | "world" | "synergy" | "life" | "end";
+  kind: "origin" | "main" | "random" | "twist" | "world" | "synergy" | "life" | "end";
+  /** 이벤트/선택지 참조 (그림·비교표용) */
+  ref?: { e: string; c: number };
 }
 
 export interface PlayerState {
@@ -48,6 +50,8 @@ export interface PlayerState {
   log: LogEntry[];
   /** 독립 지원금 받았는지 */
   gifted: boolean;
+  /** 예약된 후속(반전) 이벤트. due = 등장할 챕터 인덱스 (미정이면 after만) */
+  pending: { id: string; due?: number; after?: number }[];
 }
 
 export interface WorldState {

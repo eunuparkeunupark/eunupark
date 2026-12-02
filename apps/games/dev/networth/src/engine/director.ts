@@ -3,6 +3,7 @@ import { CHAPTER_EVENTS } from "../data/events";
 import { RANDOM_EVENTS } from "../data/randomEvents";
 import { RIVALS } from "../data/rivals";
 import { WORLD_EVENTS } from "../data/worldEvents";
+import { applyLinks } from "../data/links";
 import { JOB_MAP, checkCond, successChance, visibleChoices, type ChoiceMod, type ChoiceView } from "./rules";
 import { clamp, pickWeighted, shuffle, type Rng } from "./rng";
 import { netWorth, type GameState, type PlayerState, type WorldState } from "./state";
@@ -11,6 +12,8 @@ import { STAT_LABEL, type Choice, type GameEvent, type WorldEvent } from "./type
 export const EVENT_MAP = new Map<string, GameEvent>();
 for (const list of Object.values(CHAPTER_EVENTS)) for (const e of list) EVENT_MAP.set(e.id, e);
 for (const e of RANDOM_EVENTS) EVENT_MAP.set(e.id, e);
+/** 반전 연결표 적용. 못 찾은 키는 validate 스크립트가 보고 */
+export const LINK_MISSING = applyLinks(EVENT_MAP);
 export const WORLD_MAP = new Map(WORLD_EVENTS.map((w) => [w.id, w]));
 
 // ─────────────────────────────────────────────────────────────
@@ -23,6 +26,7 @@ export function eligibleMain(p: PlayerState, chapterN: number): GameEvent[] {
 
 export function eligibleRandom(p: PlayerState, ageFrom: number, ageTo: number): GameEvent[] {
   return RANDOM_EVENTS.filter((e) => {
+    if (e.chain) return false;
     if (!e.repeat && p.seen.includes(e.id)) return false;
     const [a, b] = e.age ?? [0, 120];
     if (b < ageFrom || a > ageTo) return false;
@@ -57,6 +61,8 @@ export interface DirectorRequest {
   player: PlayerSummary;
   main: CandidateBrief[];
   random: CandidateBrief[];
+  /** 이번 챕터에 반드시 일어나는 반전(과거 선택의 후속). Director가 고르지 않고 엔진이 끼워 넣는다 */
+  twists: CandidateBrief[];
   worldCandidates: { id: string; title: string; news: string }[];
 }
 
@@ -159,11 +165,58 @@ export function buildRequest(state: GameState, p: PlayerState, rng: Rng): Direct
     world: { year: state.world.year, cycle: state.world.cycle, recentNews: state.world.news.slice(-4).map((n) => `${n.year}: ${n.text}`) },
     player: summarize(p),
     main: mainPool.slice(0, MAIN_CANDIDATES).map((e) => brief(p, e)),
+    twists: dueTwists(state, p).map((e) => brief(p, e)),
     random: randPool.slice(0, RANDOM_CANDIDATES).map((e) => brief(p, e)),
     worldCandidates: shuffle(rng, eligibleWorld(state.world, yearFrom, yearTo))
       .slice(0, 6)
       .map((w) => ({ id: w.id, title: w.t, news: w.news })),
   };
+}
+
+/** 이번 챕터에 만기된 후속 이벤트 (최대 2개, 조건 불충족이면 버림) */
+export function dueTwists(state: GameState, p: PlayerState): GameEvent[] {
+  const out: GameEvent[] = [];
+  for (const x of p.pending) {
+    if (x.due === undefined || x.due > state.chapterIdx) continue;
+    const ev = EVENT_MAP.get(x.id);
+    if (!ev || p.seen.includes(ev.id)) continue;
+    // 나이가 아직 안 맞으면 다음 챕터로 미룸 (예약은 유지)
+    if (ev.age && (p.age < ev.age[0] || p.age > ev.age[1])) continue;
+    if (!checkCond(p, ev.req)) continue;
+    out.push(ev);
+    if (out.length >= MAX_TWISTS) break;
+  }
+  return out;
+}
+
+const MAX_TWISTS = 2;
+const MAX_EVENTS = 3;
+
+/**
+ * 만기된 반전을 계획에 끼워 넣는다 (AI 응답이든 로컬이든 마지막에 항상 호출).
+ * 반전은 돌발 슬롯을 먼저 대체하고, 2개면 메인 하나를 대체한다. 메인은 최소 1개 유지.
+ */
+export function injectTwists(plan: DirectorPlan, req: DirectorRequest, state: GameState, p: PlayerState, rng: Rng): DirectorPlan {
+  if (!req.twists.length) return plan;
+  const persona = p.persona ? RIVALS.find((r) => r.id === p.persona) : undefined;
+  const twists: PlannedEvent[] = req.twists
+    .filter((t) => !plan.events.some((e) => e.id === t.id))
+    .map((t) => {
+      const ev = EVENT_MAP.get(t.id)!;
+      const pick = req.role === "ai" ? heuristicPick(p, visibleChoices(p, ev), persona?.bias ?? {}, persona?.risk ?? 0, rng) : undefined;
+      return { id: t.id, kind: "random" as const, mods: [], pick };
+    });
+  let events = plan.events.filter((e) => e.kind === "main");
+  while (events.length > 1 && events.length + twists.length > MAX_EVENTS) events = events.slice(0, -1);
+  // 메인 사이에 반전을 끼워 흐름을 섞는다
+  const merged: PlannedEvent[] = [];
+  events.forEach((e, i) => {
+    merged.push(e);
+    if (i === 0) merged.push(...twists);
+  });
+  if (!events.length) merged.push(...twists);
+  void state;
+  return { ...plan, events: merged.slice(0, MAX_EVENTS) };
 }
 
 // ─────────────────────────────────────────────────────────────

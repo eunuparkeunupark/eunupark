@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { CHAPTERS } from "../../data/chapters";
-import { RIVALS } from "../../data/rivals";
 import { requestPlan } from "../../engine/ai";
-import { buildRequest, EVENT_MAP, localPlan, type DirectorPlan } from "../../engine/director";
+import { buildRequest, EVENT_MAP, injectTwists, localPlan, type DirectorPlan } from "../../engine/director";
 import { CYCLE_LABEL } from "../../engine/economy";
 import { advanceChapter, applyWorldEvent, playEvent, type AdvanceResult, type PlayResult, type WorldResult } from "../../engine/game";
 import { formatDelta, formatMoney } from "../../engine/money";
 import type { Rng } from "../../engine/rng";
-import { JOB_MAP, successChance, visibleChoices } from "../../engine/rules";
+import { JOB_MAP, visibleChoices } from "../../engine/rules";
 import { netWorth, type GameState } from "../../engine/state";
 import { ChapterBar } from "../components/ChapterBar";
 import { MoneyCounter } from "../components/MoneyCounter";
 import { PixelCharacter } from "../components/PixelCharacter";
-import { RivalHud } from "../components/RivalHud";
+import { PixelIcon } from "../components/PixelIcon";
+import { iconFor } from "../pixel/iconMatch";
 import type { Mood } from "../pixel/sprites";
 import "./screens.css";
 
@@ -21,20 +21,12 @@ interface Plans {
   r: DirectorPlan;
 }
 
-interface RivalItem {
-  title: string;
-  choice: string;
-  text: string;
-  delta: number;
-  success: boolean | null;
-}
-
+// 라이벌 정보는 챕터 중에 보여주지 않는다 — 결과 화면에서 한꺼번에 비교
 type Phase =
   | { k: "loading" }
   | { k: "world"; res: WorldResult }
   | { k: "event"; i: number }
-  | { k: "result"; i: number; res: PlayResult }
-  | { k: "rival"; items: RivalItem[]; line?: string }
+  | { k: "result"; i: number; res: PlayResult; icon: string; twist: boolean }
   | { k: "skip"; adv: AdvanceResult; fromChapter: number };
 
 interface Props {
@@ -61,7 +53,11 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
     const reqR = buildRequest(game, rival, rng);
     const fbH = localPlan(reqH, game, rng);
     const fbR = localPlan(reqR, game, rng);
-    return Promise.all([requestPlan(reqH, fbH), requestPlan(reqR, fbR)]).then(([h, r]) => ({ h, r }));
+    return Promise.all([requestPlan(reqH, fbH), requestPlan(reqR, fbR)]).then(([h, r]) => ({
+      // 과거 선택의 후속(반전)은 AI 계획과 상관없이 엔진이 반드시 끼워 넣는다
+      h: injectTwists(h, reqH, game, human, rng),
+      r: injectTwists(r, reqR, game, rival, rng),
+    }));
   };
 
   // 챕터 시작: AI 플랜 받기 (이전 챕터 시간 경과 화면에서 미리 요청해둔 것이 있으면 사용)
@@ -90,33 +86,33 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
   const goEvent = (i: number) => {
     const pl = plans.current!;
     if (i < pl.h.events.length) setPhase({ k: "event", i });
-    else runRival();
+    else runSkip();
   };
 
   const choose = (i: number, visibleIndex: number) => {
     const pe = plans.current!.h.events[i];
+    const ev = EVENT_MAP.get(pe.id)!;
+    const view = visibleChoices(human, ev)[visibleIndex];
+    const icon = view ? iconFor(view.choice, ev) : "question";
     const mod = pe.mods.find((m) => m.index === visibleIndex);
     const res = playEvent(game, HUMAN, pe.id, visibleIndex, rng, pe.kind, mod);
     commit();
     if (!res) return goEvent(i + 1);
     setMood(res.success === false || res.delta < -1e6 ? "sad" : res.success || res.delta > 1e6 || res.synergies.length ? "happy" : "normal");
-    setPhase({ k: "result", i, res });
+    setPhase({ k: "result", i, res, icon, twist: !!ev.twist });
   };
 
-  const runRival = () => {
+  /** 라이벌은 화면 없이 조용히 자기 인생을 산다 */
+  const runRivalSilently = () => {
     const pl = plans.current!;
-    const items: RivalItem[] = [];
     for (const e of pl.r.events) {
-      const ev = EVENT_MAP.get(e.id);
       const pick = e.pick ?? 0;
-      const res = playEvent(game, RIVAL, e.id, pick, rng, e.kind, e.mods.find((m) => m.index === pick));
-      if (ev && res) items.push({ title: ev.t, choice: res.choiceLabel, text: res.text, delta: res.delta, success: res.success });
+      playEvent(game, RIVAL, e.id, pick, rng, e.kind, e.mods.find((m) => m.index === pick));
     }
-    commit();
-    setPhase({ k: "rival", items, line: pl.r.line });
   };
 
   const runSkip = () => {
+    runRivalSilently();
     const from = game.chapterIdx;
     const adv = advanceChapter(game, rng);
     commit();
@@ -133,7 +129,8 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
 
   const chIdx = phase.k === "skip" ? phase.fromChapter : chapterKey;
   const ch = CHAPTERS[Math.min(chIdx, CHAPTERS.length - 1)];
-  const persona = RIVALS.find((r) => r.id === rival.persona);
+  const myWorld = phase.k === "world" ? phase.res.perPlayer[HUMAN] : null;
+  const mySkip = phase.k === "skip" ? phase.adv.perPlayer[HUMAN] : null;
 
   return (
     <div className="stage">
@@ -155,7 +152,6 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
       </section>
 
       <section className="stage-right">
-        <RivalHud rival={rival} slot={1} />
         <div className="chapter-head">
           챕터 {ch.n} : {ch.title}
         </div>
@@ -171,19 +167,16 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
           </div>
         )}
 
-        {phase.k === "world" && (
+        {phase.k === "world" && myWorld && (
           <div className="px-card news pop-in">
             <div className="news-tag">📰 {game.world.year}년 속보</div>
             <div className="news-title">{phase.res.title}</div>
             <div className="news-body">{phase.res.news}</div>
             <div className="news-effects">
-              {phase.res.perPlayer.map((pp, i) => (
-                <div key={pp.playerId}>
-                  <b>{game.players[i].name}</b>{" "}
-                  <span className={pp.delta >= 0 ? "plus" : "minus"}>{Math.abs(pp.delta) < 1 ? "영향 없음" : formatDelta(pp.delta)}</span>
-                  {pp.hits.length ? <small> · {pp.hits.join(", ")}</small> : null}
-                </div>
-              ))}
+              <div>
+                내 재산 <span className={myWorld.delta >= 0 ? "plus" : "minus"}>{Math.abs(myWorld.delta) < 1 ? "영향 없음" : formatDelta(myWorld.delta)}</span>
+                {myWorld.hits.length ? <small> · {myWorld.hits.join(", ")}</small> : null}
+              </div>
             </div>
             <button className="px-btn" onClick={() => goEvent(0)}>
               계속 ▶
@@ -194,9 +187,14 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
         {phase.k === "event" && <EventView key={`${chapterKey}-${phase.i}`} game={game} plan={plans.current!.h} i={phase.i} onChoose={choose} />}
 
         {phase.k === "result" && (
-          <div className="px-card result-box pop-in">
-            <div className="r-title">
-              {phase.res.choiceLabel} {phase.res.success === true ? "· 성공!" : phase.res.success === false ? "· 실패…" : ""}
+          <div className={`px-card result-box pop-in ${phase.twist ? "twist-card" : ""}`}>
+            <div className="r-head">
+              <div className="r-icon">
+                <PixelIcon name={phase.icon} size={64} />
+              </div>
+              <div className="r-title">
+                {phase.res.choiceLabel} {phase.res.success === true ? "· 성공!" : phase.res.success === false ? "· 실패…" : ""}
+              </div>
             </div>
             <div className="r-text">{phase.res.text}</div>
             {phase.res.note ? <div className="badge link">🔗 {phase.res.note}</div> : null}
@@ -212,48 +210,20 @@ export function ChapterScreen({ game, rng, commit, onFinish }: Props) {
           </div>
         )}
 
-        {phase.k === "rival" && (
-          <div className="px-card rival-turn pop-in">
-            <div className="rt-head">
-              <PixelCharacter age={rival.age} slot={1} size={48} mood={phase.items.some((x) => x.delta > 0) ? "happy" : "normal"} />
-              <div>
-                <b>
-                  {persona?.emoji} {rival.name}의 선택
-                </b>
-                {phase.line ? <div className="bubble">“{phase.line}”</div> : null}
-              </div>
-            </div>
-            <ul>
-              {phase.items.map((it, k) => (
-                <li key={k}>
-                  <span className="rt-title">{it.title}</span> → <b>{it.choice}</b>
-                  {it.success !== null ? <span className="badge">{it.success ? "성공" : "실패"}</span> : null}
-                  <span className={it.delta >= 0 ? "plus" : "minus"}> {Math.abs(it.delta) < 1 ? "" : formatDelta(it.delta)}</span>
-                  <div className="rt-text">{it.text}</div>
-                </li>
-              ))}
-            </ul>
-            <button className="px-btn" onClick={runSkip}>
-              시간 흐르기 ⏩
-            </button>
-          </div>
-        )}
-
-        {phase.k === "skip" && (
+        {phase.k === "skip" && mySkip && (
           <div className="px-card skip-box pop-in">
             <div className="skip-title">⏳ {phase.adv.yearsPassed}년이 흘렀다…</div>
-            {phase.adv.perPlayer.map((pp, i) => (
-              <div key={pp.playerId} className="skip-row">
-                <div className="skip-name">
-                  <PixelCharacter age={game.players[i].age} slot={i} size={26} bob={false} /> {game.players[i].name} · {game.players[i].age}살
-                </div>
-                <div>
-                  {formatMoney(pp.before)} → <b>{formatMoney(pp.after)}</b>{" "}
-                  <span className={pp.after - pp.before >= 0 ? "plus" : "minus"}>({formatDelta(pp.after - pp.before)})</span>
-                </div>
-                {pp.events.length ? <div className="skip-events">{pp.events.slice(0, 4).join(" · ")}</div> : null}
+            <div className="skip-row">
+              <div className="skip-name">
+                <PixelCharacter age={human.age} slot={0} size={26} bob={false} /> {human.name} · {human.age}살
               </div>
-            ))}
+              <div>
+                {formatMoney(mySkip.before)} → <b>{formatMoney(mySkip.after)}</b>{" "}
+                <span className={mySkip.after - mySkip.before >= 0 ? "plus" : "minus"}>({formatDelta(mySkip.after - mySkip.before)})</span>
+              </div>
+              {mySkip.events.length ? <div className="skip-events">{mySkip.events.slice(0, 4).join(" · ")}</div> : null}
+            </div>
+            <div className="skip-hint">라이벌의 인생은 마지막에 한꺼번에 공개됩니다.</div>
             <button className="px-btn" onClick={nextChapter}>
               {game.finished ? "인생 연대기 보기 ▶" : `챕터 ${CHAPTERS[game.chapterIdx].n} : ${CHAPTERS[game.chapterIdx].title} ▶`}
             </button>
@@ -276,21 +246,31 @@ function EventView({ game, plan, i, onChoose }: { game: GameState; plan: Directo
   return (
     <>
       {i === 0 && plan.intro ? <div className="intro-line slide-up">{plan.intro}</div> : null}
-      <div className="question slide-up">
-        {pe.kind === "random" ? <span className="badge kind">돌발</span> : null} <b className="q-title">{ev.t}</b>
+      <div className={`question slide-up ${ev.twist ? "twist-q" : ""}`}>
+        {ev.twist ? (
+          <span className="badge twist">
+            <PixelIcon name="bolt" size={16} /> 반전!
+          </span>
+        ) : pe.kind === "random" ? (
+          <span className="badge kind">돌발</span>
+        ) : null}{" "}
+        <b className="q-title">{ev.t}</b>
         <div>{ev.q}</div>
       </div>
       <div className="choices">
         {views.map((v, vi) => {
           const mod = pe.mods.find((m) => m.index === vi);
-          const chance = v.choice.r ? Math.round(successChance(p, v.choice, mod) * 100) : null;
           return (
             <button key={v.idx} className="choice slide-up" style={{ animationDelay: `${vi * 60}ms` }} onClick={() => onChoose(i, vi)}>
-              <span className="c-title">{v.choice.l}</span>
-              {v.choice.d ? <span className="c-sub">{v.choice.d}</span> : null}
-              <span className="c-meta">
-                {chance !== null ? <span className="badge risk">🎲 성공 {chance}%</span> : null}
-                {mod?.note ? <span className="badge link">🔗 {mod.note}</span> : null}
+              <span className="c-icon">
+                <PixelIcon name={iconFor(v.choice, ev)} size={56} />
+              </span>
+              <span className="c-body">
+                <span className="c-title">{v.choice.l}</span>
+                {v.choice.d ? <span className="c-sub">{v.choice.d}</span> : null}
+                <span className="c-meta">
+                  {mod?.note ? <span className="badge link">🔗 {mod.note}</span> : null}
+                </span>
               </span>
             </button>
           );

@@ -2,6 +2,16 @@ import { ORIGINS } from "../data/origins";
 import { JOB_MAP } from "./rules";
 import { netWorth, type GameState, type LogEntry, type PlayerState } from "./state";
 import type { ChronicleOut } from "./ai";
+import { EVENT_MAP } from "./director";
+import { iconFor } from "../ui/pixel/iconMatch";
+
+function lineIcon(l: LogEntry): string | undefined {
+  if (l.kind === "twist") return "bolt";
+  if (!l.ref) return undefined;
+  const ev = EVENT_MAP.get(l.ref.e);
+  const c = ev?.c[l.ref.c];
+  return c ? iconFor(c, ev) : undefined;
+}
 
 export interface ChronicleLine {
   index: number;
@@ -10,6 +20,8 @@ export interface ChronicleLine {
   text: string;
   kind: LogEntry["kind"];
   delta: number;
+  /** 그림 키 (선택지 로그만) */
+  icon?: string;
 }
 
 export interface PlayerChronicle {
@@ -30,7 +42,7 @@ export interface Chronicle {
 /** 연대기에 보여줄 로그만 추림 (사소한 0원 생활 로그 제외, 최대 40줄) */
 export function chronicleEntries(p: PlayerState): ChronicleLine[] {
   const lines = p.log
-    .map((l, index) => ({ index, age: l.age, money: l.money, text: l.text, kind: l.kind, delta: l.delta }))
+    .map((l, index) => ({ index, age: l.age, money: l.money, text: l.text, kind: l.kind, delta: l.delta, icon: lineIcon(l) }))
     .filter((l) => l.kind !== "life" || Math.abs(l.delta) > 0 || /파산|은퇴|취업|독립|빚/.test(l.text));
   if (lines.length <= 40) return lines;
   // 영향 큰 순으로 40개 남기고 시간순 정렬

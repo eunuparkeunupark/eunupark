@@ -178,7 +178,7 @@ canvas.pixel {
 }
 .stage-right {
   background: var(--panel);
-  padding: 84px 48px 24px;
+  padding: 48px 48px 24px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -270,6 +270,10 @@ canvas.pixel {
 }
 .choice {
   text-align: left;
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 14px !important;
   background: var(--paper);
   border: 1px solid #555;
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18);
@@ -320,6 +324,61 @@ canvas.pixel {
 .badge.kind {
   background: var(--ink);
   color: #fff;
+}
+
+/* 선택지 그림 */
+.c-icon {
+  flex: none;
+  padding: 6px;
+  background: #f4f4f4;
+  border: 2px solid var(--ink);
+  box-shadow: var(--px-shadow-sm);
+}
+.choice:hover .c-icon {
+  background: #fff1e5;
+}
+.c-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 반전 */
+.badge.twist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #1d1d1d;
+  color: #ffc928;
+  border-color: #1d1d1d;
+  animation: shake 0.5s steps(4) 2;
+}
+@keyframes shake {
+  25% { transform: translateX(-3px) rotate(-3deg); }
+  75% { transform: translateX(3px) rotate(3deg); }
+}
+.question.twist-q {
+  border: 3px solid #1d1d1d;
+  background: repeating-linear-gradient(135deg, #fff 0 14px, #fff8dc 14px 28px);
+  box-shadow: 4px 4px 0 #ffc928;
+}
+.twist-card {
+  box-shadow: 4px 4px 0 #ffc928, 8px 8px 0 var(--ink);
+}
+.r-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.r-icon {
+  padding: 6px;
+  background: #f4f4f4;
+  border: 2px solid var(--ink);
+}
+.skip-hint {
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 /* 결과 팝업 */
@@ -503,6 +562,10 @@ canvas.pixel {
   .choice {
     min-height: 0;
     font-size: 18px;
+  }
+  .c-icon img {
+    width: 44px !important;
+    height: 44px !important;
   }
   .chapter-head {
     font-size: 20px;

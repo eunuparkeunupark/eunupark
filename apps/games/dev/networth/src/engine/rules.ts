@@ -1,6 +1,12 @@
 import { JOBS } from "../data/jobs";
 import { SYNERGIES } from "../data/synergies";
 import { clamp, type Rng } from "./rng";
+
+/** 후속 예약 확률용 난수 (게임 엔진이 시드 난수로 교체) */
+let fxRng: Rng = Math.random;
+export function setFxRng(r: Rng) {
+  fxRng = r;
+}
 import { netWorth, type PlayerState } from "./state";
 import { STAT_KEYS, type AssetKey, type Choice, type Cond, type Fx, type GameEvent } from "./types";
 
@@ -91,6 +97,12 @@ export function applyFx(p: PlayerState, fx: Fx | undefined, mult = 1): number {
   if (fx.kids) p.kids = Math.max(0, p.kids + fx.kids);
   if (fx.life) p.life = clamp(p.life * fx.life, 0.4, 3);
   if (fx.side) p.side = Math.max(0, p.side + fx.side);
+  if (fx.then) {
+    for (const t of fx.then) {
+      if (t.p !== undefined && fxRng() >= t.p) continue;
+      if (!p.pending.some((x) => x.id === t.id) && !p.seen.includes(t.id)) p.pending.push({ id: t.id, after: t.after });
+    }
+  }
   return netWorth(p) - before;
 }
 

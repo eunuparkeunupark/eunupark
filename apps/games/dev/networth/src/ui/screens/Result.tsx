@@ -4,6 +4,7 @@ import { RIVALS } from "../../data/rivals";
 import type { Chronicle } from "../../engine/chronicle";
 import { formatMoney } from "../../engine/money";
 import type { GameState } from "../../engine/state";
+import { CompareTable } from "../components/CompareTable";
 import { MoneyCounter } from "../components/MoneyCounter";
 import { PixelCharacter } from "../components/PixelCharacter";
 import "./screens.css";
@@ -90,6 +91,7 @@ export function ResultScreen({ game, chronicle, onRestart }: { game: GameState; 
           </section>
         );
       })}
+      <CompareTable game={game} />
       {toast && <div className="toast pop-in no-capture">{toast}</div>}
     </div>
   );

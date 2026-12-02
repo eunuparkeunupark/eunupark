@@ -5,6 +5,8 @@ import { ORIGINS } from "../src/data/origins";
 import { RANDOM_EVENTS } from "../src/data/randomEvents";
 import { SYNERGIES } from "../src/data/synergies";
 import { WORLD_EVENTS } from "../src/data/worldEvents";
+import { EVENT_MAP, LINK_MISSING } from "../src/engine/director";
+import { TAG_TWISTS } from "../src/data/twists";
 import type { Cond, Fx, GameEvent } from "../src/engine/types";
 
 const errors: string[] = [];
@@ -14,8 +16,13 @@ const originIds = new Set(ORIGINS.map((o) => o.id));
 const setFlags = new Set<string>();
 const usedFlags = new Map<string, string>();
 
+const thenTargets = new Set<string>();
 const collectFx = (fx: Fx | undefined, where: string) => {
   if (!fx) return;
+  for (const t of fx.then ?? []) {
+    thenTargets.add(t.id);
+    if (!EVENT_MAP.has(t.id)) errors.push(`${where}: 없는 후속 이벤트 "${t.id}"`);
+  }
   fx.f?.forEach((f) => setFlags.add(f));
   if (fx.job && !jobIds.has(fx.job)) errors.push(`${where}: 없는 직업 id "${fx.job}"`);
 };
@@ -60,6 +67,11 @@ for (const s of SYNERGIES) {
   collectCond(s.req, s.id);
   collectFx(s.fx, s.id);
 }
+for (const m of LINK_MISSING) errors.push(`links.ts: 대상 없음 → ${m}`);
+const chains = all.filter((e) => e.chain);
+for (const id of Object.values(TAG_TWISTS).flat()) thenTargets.add(id);
+for (const e of chains) if (!thenTargets.has(e.id)) warns.push(`체인 반전 "${e.id}" 을 예약하는 선택지가 없음`);
+console.log(`반전 이벤트 ${all.filter((e) => e.twist).length}개 (체인 ${chains.length}) · 반전 예약 선택지 ${[...all].reduce((n, e) => n + e.c.filter((c) => c.fx?.then || c.r?.win.then || c.r?.lose.then).length, 0)}개`);
 for (const [f, where] of usedFlags) {
   if (!setFlags.has(f) && !jobIds.has(f) && !originIds.has(f)) warns.push(`플래그 "${f}" 는 조건에만 쓰이고 어디서도 부여되지 않음 (${where})`);
 }
