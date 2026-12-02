@@ -31,6 +31,16 @@ export function OriginReveal({ game, onNext }: { game: GameState; onNext: () => 
         {game.players.map((p, i) => {
           const origin = ORIGINS.find((o) => o.id === p.originId)!;
           const shown = done ? origin : ORIGINS[(spin * (i + 3) + i * 7) % ORIGINS.length];
+          // 라이벌의 출생은 결과 화면에서 공개
+          if (i > 0)
+            return (
+              <div key={p.id} className="origin-card px-card hidden-rival">
+                <div className="o-player">AI 라이벌 · {p.name}</div>
+                <div className="o-char mystery">?</div>
+                <div className="o-name">어딘가에서 태어났다</div>
+                <div className="o-desc">라이벌의 인생은 마지막에 한꺼번에 공개됩니다.</div>
+              </div>
+            );
           return (
             <div key={p.id} className={`origin-card px-card ${done ? "pop-in" : ""}`}>
               <div className="o-player">{i === 0 ? `Player 1 · ${p.name}` : `AI · ${p.name}`}</div>

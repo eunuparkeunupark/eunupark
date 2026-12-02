@@ -1,7 +1,7 @@
 // 헤드리스 밸런스 시뮬레이터: npm run sim [판수]
 import { ORIGINS } from "../src/data/origins";
 import { RIVALS } from "../src/data/rivals";
-import { buildRequest, EVENT_MAP, localPlan } from "../src/engine/director";
+import { buildRequest, EVENT_MAP, injectTwists, localPlan } from "../src/engine/director";
 import { advanceChapter, applyWorldEvent, createGame, playEvent } from "../src/engine/game";
 import { formatMoney } from "../src/engine/money";
 import { makeRng } from "../src/engine/rng";
@@ -11,6 +11,7 @@ const N = Number(process.argv[2] ?? 1000);
 const finals: { origin: string; persona: string; nw: number }[] = [];
 const seenCount = new Map<string, number>();
 let nanCount = 0;
+let twistCount = 0;
 let minNw = Infinity;
 
 for (let g = 0; g < N; g++) {
@@ -21,7 +22,7 @@ for (let g = 0; g < N; g++) {
     let worldDone = false;
     state.players.forEach((p, i) => {
       const req = buildRequest(state, p, rng);
-      const plan = localPlan({ ...req, role: "ai" }, state, rng);
+      const plan = injectTwists(localPlan({ ...req, role: "ai" }, state, rng), { ...req, role: "ai" }, state, p, rng);
       if (!worldDone) {
         worldDone = true;
         const wp = localPlan({ ...req, role: "human" }, state, rng);
@@ -30,6 +31,7 @@ for (let g = 0; g < N; g++) {
       for (const e of plan.events) {
         playEvent(state, i, e.id, e.pick ?? 0, rng, e.kind, e.mods[0]);
         seenCount.set(e.id, (seenCount.get(e.id) ?? 0) + 1);
+        if (EVENT_MAP.get(e.id)?.twist) twistCount++;
       }
     });
     advanceChapter(state, rng);
@@ -50,6 +52,7 @@ const all = finals.map((f) => f.nw);
 console.log(`\n== ${N}판 (${finals.length}명) 최종 순자산 ==`);
 console.log(`하위10% ${formatMoney(q(all, 0.1))} | 중앙값 ${formatMoney(q(all, 0.5))} | 상위10% ${formatMoney(q(all, 0.9))} | 최저 ${formatMoney(minNw)}`);
 console.log(`NaN/Infinity: ${nanCount}`);
+console.log(`반전 등장: 한 명당 평균 ${(twistCount / finals.length).toFixed(1)}회`);
 console.log(`\n== 출생 배경별 중앙값 ==`);
 for (const o of ORIGINS) {
   const xs = finals.filter((f) => f.origin === o.id).map((f) => f.nw);

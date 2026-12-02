@@ -90,6 +90,17 @@ export interface Fx {
   life?: number;
   /** 연간 부수입(원/년) 증감 — 월세, 인세, 부업 등 */
   side?: number;
+  /** 나중 챕터에 터질 후속(반전) 이벤트 예약 */
+  then?: Then[];
+}
+
+export interface Then {
+  /** 후속 이벤트 id */
+  id: string;
+  /** 몇 챕터 뒤 (기본 1~3 랜덤) */
+  after?: number;
+  /** 예약될 확률 (기본 1) */
+  p?: number;
 }
 
 export interface RollOutcome extends Fx {
@@ -123,6 +134,8 @@ export interface Choice {
   log?: string;
   /** 시너지/AI 성향 판정용 태그 */
   tag?: string[];
+  /** 선택지 그림 (icons.ts 키). 없으면 내용으로 자동 매칭 */
+  img?: string;
 }
 
 export interface GameEvent {
@@ -140,6 +153,10 @@ export interface GameEvent {
   age?: [number, number];
   /** 한 게임에서 반복 가능 여부 */
   repeat?: boolean;
+  /** 반전 이벤트 (UI 배지·연대기 강조) */
+  twist?: boolean;
+  /** 후속 예약으로만 등장 (랜덤 풀에서 제외) */
+  chain?: boolean;
 }
 
 export interface WorldEvent {

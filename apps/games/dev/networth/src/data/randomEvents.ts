@@ -1,5 +1,6 @@
 import type { GameEvent } from "../engine/types";
 import { EXTRA_RANDOM } from "./extraPack";
+import { TAG_TWIST_EVENTS, TWIST_EVENTS } from "./twists";
 
 /** 개인 돌발 이벤트 — 나이 범위 안에서 AI Director가 골라서 끼워넣음 */
 const BASE_RANDOM_EVENTS: GameEvent[] = [
@@ -216,4 +217,4 @@ const BASE_RANDOM_EVENTS: GameEvent[] = [
   ]},
 ];
 
-export const RANDOM_EVENTS: GameEvent[] = [...BASE_RANDOM_EVENTS, ...EXTRA_RANDOM];
+export const RANDOM_EVENTS: GameEvent[] = [...BASE_RANDOM_EVENTS, ...EXTRA_RANDOM, ...TWIST_EVENTS, ...TAG_TWIST_EVENTS];

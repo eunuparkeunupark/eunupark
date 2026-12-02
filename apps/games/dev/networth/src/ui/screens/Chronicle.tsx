@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Chronicle } from "../../engine/chronicle";
 import { formatMoney } from "../../engine/money";
 import { PixelCharacter } from "../components/PixelCharacter";
+import { PixelIcon } from "../components/PixelIcon";
 import "./screens.css";
 
 const ROW = 64;
@@ -80,7 +81,10 @@ export function ChronicleScreen({ chronicle, onNext }: { chronicle: Chronicle | 
           {pc.lines.map((l, i) => (
             <div key={l.index} className={`tl-row ${i < shown ? "on" : ""}`} style={{ top: i * ROW + 20 }}>
               <div className="tl-money">재산 {formatMoney(l.money)}</div>
-              <div className={`tl-text kind-${l.kind}`}>{l.text}</div>
+              <div className={`tl-text kind-${l.kind}`}>
+                {l.icon ? <PixelIcon name={l.icon} size={22} className="tl-icon" /> : null}
+                {l.text}
+              </div>
             </div>
           ))}
           {shown > 0 && (

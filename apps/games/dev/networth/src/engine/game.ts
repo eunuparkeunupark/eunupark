@@ -1,9 +1,10 @@
 import { CHAPTERS } from "../data/chapters";
 import { ORIGINS } from "../data/origins";
 import { RIVALS } from "../data/rivals";
+import { TAG_TWISTS } from "../data/twists";
 import { EVENT_MAP, WORLD_MAP } from "./director";
 import { nextCycle, yearTick } from "./economy";
-import { applyFx, checkCond, checkSynergies, resolveChoice, visibleChoices, type ChoiceMod, type Resolution } from "./rules";
+import { applyFx, checkCond, checkSynergies, resolveChoice, setFxRng, visibleChoices, type ChoiceMod, type Resolution } from "./rules";
 import { pickWeighted, type Rng } from "./rng";
 import { netWorth, type ControllerKind, type GameState, type LogEntry, type PlayerState } from "./state";
 import type { Origin, Stats } from "./types";
@@ -58,6 +59,7 @@ export function createPlayer(setup: PlayerSetup, idx: number, origin: Origin, rn
     synergies: [],
     log: [],
     gifted: false,
+    pending: [],
   };
   if (setup.persona) {
     const persona = RIVALS.find((r) => r.id === setup.persona);
@@ -147,16 +149,41 @@ export function playEvent(
   const views = visibleChoices(p, ev);
   const view = views[Math.min(Math.max(0, visibleIndex), views.length - 1)];
   if (!p.seen.includes(ev.id)) p.seen.push(ev.id);
+  p.pending = p.pending.filter((x) => x.id !== ev.id);
+  setFxRng(rng);
   const res = resolveChoice(p, view.choice, rng, mod);
+  scheduleTagTwist(p, view.choice.tag, rng);
+  settlePending(s, p, rng);
   pushLog(p, s, {
     text: res.success === false && view.choice.r?.lose.x ? `${res.log} → 실패` : res.log,
     detail: res.text,
     delta: res.delta,
-    kind,
+    kind: ev.twist ? "twist" : kind,
+    ref: { e: ev.id, c: view.idx },
   });
   const syn = checkSynergies(p);
   for (const x of syn) pushLog(p, s, { text: x.x, delta: x.delta, kind: "synergy" });
   return { ...res, synergies: syn, choiceLabel: view.choice.l };
+}
+
+/** 성향 태그가 있는 선택은 일정 확률로 "예전 선택이 돌아오는" 범용 반전을 예약 */
+const TAG_TWIST_CHANCE = 0.22;
+function scheduleTagTwist(p: PlayerState, tags: string[] | undefined, rng: Rng) {
+  if (!tags?.length || rng() >= TAG_TWIST_CHANCE) return;
+  const tag = tags[Math.floor(rng() * tags.length)];
+  const pool = (TAG_TWISTS[tag] ?? []).filter((id) => !p.seen.includes(id) && !p.pending.some((x) => x.id === id));
+  if (!pool.length) return;
+  p.pending.push({ id: pool[Math.floor(rng() * pool.length)], after: 2 + Math.floor(rng() * 3) });
+}
+
+/** 새로 예약된 후속 이벤트에 등장 챕터를 정함 (마지막 챕터를 넘기면 마지막 챕터로) */
+export function settlePending(s: GameState, p: PlayerState, rng: Rng) {
+  const last = CHAPTERS.length - 1;
+  for (const x of p.pending) {
+    if (x.due !== undefined) continue;
+    const after = x.after ?? 1 + Math.floor(rng() * 3);
+    x.due = Math.min(last, s.chapterIdx + Math.max(1, after));
+  }
 }
 
 export interface AdvanceResult {
@@ -197,12 +224,14 @@ export function advanceChapter(s: GameState, rng: Rng): AdvanceResult {
           events[i].push(origin.gift > 0 ? "독립 자금 지원" : "부모님 빚 상속");
         }
       }
+      setFxRng(rng);
       for (const x of checkSynergies(p)) {
         pushLog(p, s, { text: x.x, delta: x.delta, kind: "synergy" });
         events[i].push(x.x);
       }
     });
   }
+  for (const p of s.players) settlePending(s, p, rng);
   s.chapterIdx += 1;
   if (s.chapterIdx >= CHAPTERS.length) {
     s.finished = true;
