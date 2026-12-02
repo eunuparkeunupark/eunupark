@@ -385,8 +385,10 @@
     // 서비스 이름에서 "Why" 를 뗀다(WhyHot 만 그대로). 저장된 표에 남아 있던 이름도 여기서 고친다.
     var renamed = false;
     Object.keys(inc.v || {}).forEach(function (k) {
-      if (!/\|n$/.test(k) || typeof inc.v[k] !== 'string') return;
-      var nv = inc.v[k].replace(/^Why(?!Hot$)(?=[A-Z])/, '');
+      if (typeof inc.v[k] !== 'string') return;
+      var nv = /\|n$/.test(k) ? inc.v[k].replace(/^Why(?!Hot$)(?=[A-Z])/, '')
+        : /\|u$/.test(k) ? inc.v[k].replace(/^https:\/\/why(?!hot\.)([a-z]+)\.eunupark\.com/, 'https://$1.eunupark.com')
+        : inc.v[k];
       if (nv !== inc.v[k]) { inc.v[k] = nv; renamed = true; }
     });
     st = inc; page = 1; ready = true;

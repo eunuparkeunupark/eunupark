@@ -16,7 +16,7 @@ const BOARD = {
       { n: 'Poll', s: 'Google Forms' },
       { n: 'Review', m: 'Place\nBook / Music' } ] },
     { id: 'learn', name: 'Learn', color: '#e4f2e3', items: [
-      { n: 'Study', u: 'https://whystudy.eunupark.com', c: '#ffca18', s: 'Khan Academy', m: '온라인강의,\n전문지식\n수학, 영어' },
+      { n: 'Study', u: 'https://study.eunupark.com', c: '#ffca18', s: 'Khan Academy', m: '온라인강의,\n전문지식\n수학, 영어' },
       { n: 'Class', s: 'Google Classroom', m: '반이나 수업같은거\n진행공간' },
       { n: 'Learn', m: 'Hobby\n낚시, 종이접기' },
       { n: 'Ask', s: 'Quora, 지식in' } ] },
@@ -32,7 +32,7 @@ const BOARD = {
       { n: 'Video', s: 'Youtube' },
       { n: 'Music', s: 'Spotify', m: '모인 음악 갤러리\n외부 음악' } ] },
     { id: 'manage', name: 'Manage', color: '#e3eefa', items: [
-      { n: 'Memo', u: 'https://whymemo.eunupark.com', c: '#679acc', s: 'Google Keep', m: 'Memo' },
+      { n: 'Memo', u: 'https://memo.eunupark.com', c: '#679acc', s: 'Google Keep', m: 'Memo' },
       { n: 'Drive', m: 'Files' },
       { n: 'Calendar', s: 'Samsung', m: '날짜보기' },
       { n: 'Todo', m: 'Managing Habit\nTodo' } ] }
@@ -44,8 +44,8 @@ const BOARD = {
       { n: 'Meet', m: '만난 사람들 다\n보여줌' },
       { n: 'Group', s: 'band', m: 'Club\nParty Members' } ] },
     { id: 'community', name: 'Community', color: '#fbe9e6', items: [
-      { n: 'Connect', u: 'https://whyconnect.eunupark.com', c: '#79a6b0', s: 'Instagram', m: '사람과 사람을 잇는 곳' },
-      { n: 'Diary', u: 'https://whydiary.eunupark.com', c: '#3f7f95', m: '일기' },
+      { n: 'Connect', u: 'https://connect.eunupark.com', c: '#79a6b0', s: 'Instagram', m: '사람과 사람을 잇는 곳' },
+      { n: 'Diary', u: 'https://diary.eunupark.com', c: '#3f7f95', m: '일기' },
       { n: 'Community', s: 'Reddit, DC inside' },
       { n: 'Work', s: 'Linkedin' } ] },
     { id: 'place', name: 'Place', color: '#d3e5e1', items: [
@@ -55,14 +55,14 @@ const BOARD = {
       { n: 'Travel', m: 'AI 맞춤 여행 계획' } ] },
     { id: 'life', name: 'Life', color: '#f8ecd6', items: [
       { n: 'Fitness', m: '운동\nAI 맞춤 루틴' },
-      { n: 'Games', u: 'https://whygames.eunupark.com', c: '#b451de', s: 'Roblox', m: '게임' } ] },
+      { n: 'Games', u: 'https://games.eunupark.com', c: '#b451de', s: 'Roblox', m: '게임' } ] },
     { id: 'shop', name: 'Shop', color: '#fbe4e4', items: [
       { n: 'Buy', s: 'Amazon', m: 'Shop' },
       { n: 'Book', s: 'Amazon Kindle', m: 'E book\n현실 책\n전용 리더 기기' },
       { n: 'Deal', s: 'FB Marketplace' },
       { n: 'Wear', m: '옷 피팅 AI' } ] },
     { id: 'money', name: 'Money', color: '#ece9fb', items: [
-      { n: 'Invest', u: 'https://whyinvest.eunupark.com', c: '#6cc373', s: 'Yahoo Finance', m: '투자 정보' },
+      { n: 'Invest', u: 'https://invest.eunupark.com', c: '#6cc373', s: 'Yahoo Finance', m: '투자 정보' },
       { n: 'Budget', m: '지출액\n가계부 작성, 관리' },
       { n: 'Pay', s: 'Apple Pay' },
       { n: 'Collect', m: 'Data 수집한거\nPay\n수집 Data 거래' } ] }
