@@ -29,6 +29,11 @@ jobs:
             if [ "$code" != added ] && [ "$code" != domain_already_in_use_by_project ] && ! echo "$r" | jq -e '.error.message | test("already")' >/dev/null; then
               echo "::error::$d: $(echo "$r" | jq -c .error)"; failed="$failed $app"; continue
             fi
+            [ "$code" = added ] || echo "$d: $(echo "$r" | jq -r .error.message)"
+            own=$(api "https://api.vercel.com/v9/projects/$id/domains/$d?teamId=$TEAM" | jq -r '.projectId // .error.code')
+            if [ "$own" != "$id" ]; then
+              echo "::error::$d 가 apps/$app 프로젝트에 없음 ($own)"; failed="$failed $app"; continue
+            fi
             cfg=$(api "https://api.vercel.com/v6/domains/$d/config?teamId=$TEAM" | jq -c '{misconfigured, cnames, aValues}')
             echo "$d → $id ($code) $cfg"
           done
