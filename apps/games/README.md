@@ -163,3 +163,11 @@ It has no trophies (`solo: true` in the hub's `GAMES` list), so it is left out o
 
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.
+
+### Networth (`networth/`)
+출생부터 80살까지 15챕터 동안 선택을 하고 최종 재산으로 AI 라이벌과 겨루는 픽셀 인생 게임. 소스는 `dev/networth/`(Vite + React + TS), `npm run build` 하면 `networth/`에 빌드 결과와 `api/networth/_spec.json`(프롬프트·스키마)이 생성된다.
+
+- AI Director: `api/networth/{health,director,chronicle}.js`(Vercel Functions). 환경변수 `ANTHROPIC_API_KEY` 필요, `NETWORTH_PASS`(AI 사용 비밀번호, 임시 기본값 1010), `NETWORTH_MODEL`(기본 claude-opus-5-5).
+- 키가 없거나 비밀번호가 틀리면 미리 짜둔 데이터만으로 로컬 Director가 진행한다.
+- 자세한 내용: `dev/networth/README.md`
+

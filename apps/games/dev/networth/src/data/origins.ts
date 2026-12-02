@@ -1,0 +1,30 @@
+import type { Origin } from "../engine/types";
+
+/** 출생 배경 — 시작 재산은 '본인 몫'(가족이 마련해 둔 돈), gift는 25살 독립 시 지원/부담 */
+export const ORIGINS: Origin[] = [
+  { id: "chaebol", name: "재벌가 막내로 태어남", desc: "할아버지가 그룹 회장. 태어나자마자 지분 증여.", money: 3e9, assets: { stock: 2e9 }, gift: 1e10, s: { charm: 8, rep: 20, grit: -12, sense: 5, happy: -5 }, f: ["chaebol", "rich", "gangnam"], w: 0.25 },
+  { id: "gangnam_building", name: "강남 건물주 집안에서 태어남", desc: "부모님 명의 빌딩 2채. 월세가 끊이지 않는 집.", money: 2e9, assets: { re: 1e9 }, gift: 2e9, s: { charm: 5, grit: -6, rep: 8 }, f: ["gangnam", "rich", "landlord_family"], w: 0.6 },
+  { id: "doctor_family", name: "의사 부부의 첫째로 태어남", desc: "부모 모두 대학병원 교수. 교육열 최상.", money: 5e8, gift: 5e8, s: { int: 8, mental: -3, rep: 6 }, f: ["doctor_family", "rich"], w: 0.8 },
+  { id: "lawyer_family", name: "법조인 집안에서 태어남", desc: "할아버지는 대법관, 아버지는 로펌 파트너.", money: 4e8, gift: 4e8, s: { int: 6, rep: 8, mental: 2 }, f: ["lawyer_family", "rich"], w: 0.6 },
+  { id: "daechi", name: "강남에서 태어남", desc: "대치동 학원가 옆 아파트. 맞벌이 부모의 교육 올인.", money: 1.5e8, gift: 2e8, s: { int: 5, happy: -4 }, f: ["gangnam", "daechi"], w: 1 },
+  { id: "pangyo", name: "판교 IT 부부 사이에서 태어남", desc: "개발자 엄마, PM 아빠. 집에 컴퓨터만 5대.", money: 1.2e8, gift: 1.5e8, s: { int: 4, sense: 6 }, f: ["it_family"], w: 1 },
+  { id: "seoul_middle", name: "서울 평범한 직장인 집안에서 태어남", desc: "아빠 회사원, 엄마 파트타임. 25평 전세.", money: 5e7, gift: 8e7, s: {}, f: ["middle"], w: 2 },
+  { id: "newtown", name: "신도시 아파트에서 태어남", desc: "대출 낀 34평. 공원과 학교가 가깝다.", money: 6e7, gift: 1e8, s: { hp: 3, happy: 3 }, f: ["middle"], w: 1.5 },
+  { id: "local_city", name: "지방 광역시 자영업 집안에서 태어남", desc: "부모님은 동네 식당 운영. 늘 바쁘지만 정이 많다.", money: 3e7, gift: 5e7, s: { grit: 5, charm: 3 }, f: ["local", "merchant_family"], w: 1.5 },
+  { id: "small_town", name: "지방 소도시에서 태어남", desc: "논밭과 버스 정류장. 학원은 읍내에 하나.", money: 2e7, gift: 3e7, s: { hp: 5, happy: 5, int: -2 }, f: ["local", "rural"], w: 1.2 },
+  { id: "farm", name: "시골 농가에서 태어남", desc: "현금은 없지만 땅은 있다. 할아버지의 과수원.", money: 1.5e7, assets: { re: 1.2e8 }, gift: 0, s: { hp: 10, grit: 8, int: -3 }, f: ["rural", "farm"], w: 0.8 },
+  { id: "island", name: "섬마을 어부 집안에서 태어남", desc: "바다가 놀이터. 배 타고 학교 간다.", money: 1e7, gift: 2e7, s: { hp: 12, mental: 5, int: -4 }, f: ["rural", "island"], w: 0.4 },
+  { id: "banjiha", name: "반지하 단칸방에서 태어남", desc: "장마철마다 물이 샌다. 그래도 가족은 웃는다.", money: 2e6, gift: 0, s: { grit: 12, mental: 5, health: -5 }, f: ["poor"], w: 1 },
+  { id: "bankrupt", name: "부도난 집에서 태어남", desc: "아버지 사업 부도 직후. 빚쟁이 전화가 울린다.", money: 0, gift: -3e7, s: { grit: 15, mental: -4, happy: -6 }, f: ["poor", "debt_family"], w: 0.6 },
+  { id: "single_mom", name: "한부모 가정에서 태어남", desc: "엄마 혼자 두 몫을 한다.", money: 5e6, gift: 1e7, s: { grit: 10, mental: 5, charm: 3 }, f: ["single_parent"], w: 0.8 },
+  { id: "grandparents", name: "조부모 손에서 자람", desc: "부모님은 해외 근무. 할머니 밥이 제일 맛있다.", money: 8e6, gift: 3e7, s: { happy: 5, grit: 5, int: -2 }, f: ["grandparents"], w: 0.6 },
+  { id: "orphan", name: "보육원에서 자람", desc: "기댈 곳은 없지만 누구보다 단단하다.", money: 0, gift: 1e7, s: { grit: 18, mental: 8, luck: -6, happy: -5 }, f: ["orphan", "poor"], w: 0.3 },
+  { id: "multicultural", name: "다문화 가정에서 태어남", desc: "베트남 출신 엄마 덕에 2개 국어를 한다.", money: 1.5e7, gift: 3e7, s: { charm: 5, int: 3 }, f: ["multicultural", "bilingual"], w: 0.6 },
+  { id: "korean_american", name: "미국 교포 2세로 태어남", desc: "LA 코리아타운. 영어가 모국어.", money: 8e7, gift: 1.5e8, s: { charm: 5 }, f: ["abroad_born", "bilingual", "english"], w: 0.5 },
+  { id: "diplomat", name: "외교관 부모를 따라 해외에서 태어남", desc: "3년마다 나라가 바뀐다.", money: 2e8, gift: 2e8, s: { int: 5, charm: 5, mental: -3 }, f: ["bilingual", "english", "rich"], w: 0.4 },
+  { id: "celeb", name: "톱스타 부모 사이에서 태어남", desc: "태어나자마자 기사가 났다.", money: 1e9, gift: 1e9, s: { charm: 15, rep: 10, mental: -6 }, f: ["celeb_family", "rich"], w: 0.3 },
+  { id: "artist_family", name: "예술가 부모 사이에서 태어남", desc: "화가 아빠, 첼리스트 엄마. 집이 곧 작업실.", money: 2e7, gift: 2e7, s: { charm: 5, happy: 5, sense: -5 }, f: ["artist_family"], w: 0.6 },
+  { id: "teacher_family", name: "교사 부부의 외동으로 태어남", desc: "안정이 최고라는 가훈.", money: 7e7, gift: 1e8, s: { int: 6, mental: 3 }, f: ["teacher_family", "middle"], w: 1 },
+  { id: "market", name: "시장 상인 집안에서 태어남", desc: "새벽 4시 도매시장. 계산은 누구보다 빠르다.", money: 3e7, gift: 6e7, s: { charm: 6, grit: 6, sense: 6 }, f: ["merchant_family"], w: 1 },
+  { id: "crypto_dad", name: "코인 대박 난 아빠에게서 태어남", desc: "2017년 비트코인으로 졸부가 된 집.", money: 1e9, assets: { coin: 3e8 }, gift: 8e8, s: { sense: 8, mental: -3 }, f: ["rich", "crypto_family"], w: 0.4 },
+];

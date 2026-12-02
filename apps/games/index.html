@@ -198,7 +198,8 @@ var GAMES = [
   {name:"WhyBadminton",  id:"badminton",  cat:"sports", color:"linear-gradient(#6cd02f,#43a81c)", text:"#6aa84f", img:"assets/badminton.jpg",  href:"badminton/",  ready:true},
   {name:"WhySoccer",     id:"soccer",     cat:"sports", color:"linear-gradient(#888,#6a6a6a)",    text:"#777",    ready:false},
   {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true},
-  {name:"WhyLiar",       id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true}
+  {name:"WhyLiar",       id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true, players:"5 Players"},
+  {name:"Networth",      id:"networth",   cat:"party",   color:"linear-gradient(#ff7a00,#ff3d00)", text:"#ff5a00", img:"assets/networth.svg",   href:"networth/",   ready:true, solo:true, players:"1P vs AI"}
 ];
 var $ = function(id){ return document.getElementById(id); };
 var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
@@ -239,7 +240,7 @@ function renderGames(){
     if (!g.ready) { a.setAttribute("aria-disabled", "true"); a.addEventListener("click", function(e){ e.preventDefault(); }); }
     var tag = el("span", "tag", g.name); tag.style.background = g.color; a.appendChild(tag);
     var r = el("div", "rank");
-    if (g.solo) { var pl = el("span", "t", "5 Players"); pl.style.color = g.text; r.appendChild(pl); }
+    if (g.solo) { var pl = el("span", "t", g.players || "5 Players"); pl.style.color = g.text; r.appendChild(pl); }
     else if (g.ready) r.appendChild(rankNode(g.id));
     a.appendChild(r);
     if (g.ready) { var im = el("img", "thumb"); im.src = g.img; im.alt = g.name; a.appendChild(im); }
