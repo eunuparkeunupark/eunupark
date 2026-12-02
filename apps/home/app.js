@@ -2,7 +2,7 @@
   // 메인(Eunu Park): 왼쪽 위 EUNU PARK 배너 + 오른쪽에 서비스 태그. 서비스 목록은 data.js 에서 링크와 색이 있는 것만.
   // 이름에서 "Why" 는 떼고 대문자로(WhyHot 만 그대로).
   var cfg = { lc: 5, rc: 5, rows: 6 };
-  var FIRST = ['WhyStudy', 'WhyHot', 'WhyMemo'];   // 먼저 보일 순서
+  var FIRST = ['Study', 'WhyHot', 'Memo'];   // 먼저 보일 순서
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function label(n) { return (n === 'WhyHot' ? n : n.replace(/^Why/i, '')).toUpperCase(); }
 

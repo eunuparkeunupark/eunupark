@@ -36,7 +36,7 @@
   function walk(n, d, p, f) { f(n, d, p); kids(n).forEach(function (c) { walk(c, d + 1, n, f); }); }
   function buildVirtual() {
     VK = {};
-    (function w(n) { if (n.tb) VK[n.id] = [{ id: 'x:table:' + n.id, t: 'WhyPlatform', v: 'mini' }]; (n.k || []).forEach(w); })(T().root);
+    (function w(n) { if (n.tb) VK[n.id] = [{ id: 'x:table:' + n.id, t: 'Platform', v: 'mini' }]; (n.k || []).forEach(w); })(T().root);
   }
   function find(id) { var r = null; walk(T().root, 0, null, function (n, d, p) { if (n.id === id) r = { n: n, d: d, p: p }; }); return r; }
   function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += (i === 0 ? HEAD_H : rowHt(i)) + clamp(ROW_GAP, i); return y; }
@@ -105,7 +105,7 @@
       return '<div class="mc" style="--sc:' + esc(g.color || '#eee') + '"><div class="mn">' + esc(g.name) + '<em>' + g.items.length + '</em></div>' +
         '<div class="md">' + dots + '</div>' + names + '</div>';
     }).join('');
-    return '<div class="mh"><span class="ml">Why<b>Platform</b></span></div><div class="mg">' + cells + '</div>';
+    return '<div class="mh"><span class="ml"><b>Platform</b></span></div><div class="mg">' + cells + '</div>';
   }
 
   function headHTML(id) {
