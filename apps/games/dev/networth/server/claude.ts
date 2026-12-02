@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { CHRONICLE_SYSTEM, DIRECTOR_SYSTEM } from "./prompts";
 
-export const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
+export const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 
 export function aiEnabled(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -58,9 +58,8 @@ async function call<T extends z.ZodType>(system: string, schema: T, payload: unk
   const res = await getClient().beta.messages.parse({
     model: MODEL,
     max_tokens: maxTokens,
-    // 안전 분류기 거절 시 서버에서 자동으로 다른 모델로 재시도
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // 안전 분류기 거절 시 서버에서 자동으로 다른 모델로 재시도 (Haiku는 미지원)
+    ...(/haiku/i.test(MODEL) ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     output_config: { effort: "low", format: betaZodOutputFormat(schema) },
     messages: [{ role: "user", content: JSON.stringify(payload) }],
