@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import TopNav from '../components/TopNav'
-import QuestionPreview from '../components/QuestionPreview'
+import QuestionPreview, { QuestionReview } from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
 import { aiAvailable } from '../lib/ai'
 import { history } from '../lib/analysis'
@@ -9,7 +9,8 @@ import { coachRows, myTips, questionRange, type TipSave } from '../lib/coach'
 import TIPS from '../data/tips.json'
 import type { Attempt, Notes, Question, Section } from '../lib/types'
 
-interface Tip { text: string; evidence?: string }
+interface Mark { c: number; words: string[]; tag: string }
+interface Tip { text: string; evidence?: string; examples?: { id: string; marks: Mark[] }[] }
 const BANK = TIPS as unknown as { source: string; general: Record<Section, Tip[]>; RW: Record<string, Tip[]>; MATH: Record<string, Tip[]> }
 
 /** Tip 탭: per part (skill), in test order — patterns from the question bank + my own tips from my notes (Sonnet). */
@@ -22,6 +23,7 @@ export default function Tips() {
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [preview, setPreview] = useState<{ q: Question; ans: string } | null>(null)
+  const [exTip, setExTip] = useState<Tip | null>(null)
 
   useEffect(() => { store?.listAttempts().then(setAtts); store?.getNotes().then(setNotes).catch(() => {}) }, [store])
   useEffect(() => { setErrs({}); store?.getTips(sec).then(t => setSave(t ?? { skills: {} })).catch(() => setSave({ skills: {} })) }, [store, sec])
@@ -75,7 +77,7 @@ export default function Tips() {
                 <div className="tip-cols">
                   <section>
                     <h4>문제은행 패턴</h4>
-                    {bankTips.length ? <ul>{bankTips.map((t, i) => <li key={i}>{t.text}{t.evidence && <span className="tip-ev">{t.evidence}</span>}</li>)}</ul> : <p className="muted small">없어</p>}
+                    {bankTips.length ? <ul>{bankTips.map((t, i) => <li key={i}>{t.examples?.length ? <button className="tip-link" onClick={() => setExTip(t)}>{t.text}<span className="tip-n">예시 {t.examples.length}</span></button> : t.text}{t.evidence && <span className="tip-ev">{t.evidence}</span>}</li>)}</ul> : <p className="muted small">없어</p>}
                   </section>
                   <section>
                     <h4>내 팁{stale && <span className="badge warn">새 기록</span>}</h4>
@@ -97,7 +99,49 @@ export default function Tips() {
           })}
         </div>
       </div>
+      {exTip && <TipExamples tip={exTip} bankById={bankById} onClose={() => setExTip(null)} />}
       {preview && <QuestionPreview q={preview.q} yourAnswer={preview.ans} onClose={() => setPreview(null)} />}
+    </div>
+  )
+}
+
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Wrap the given words in <mark> inside the text parts of an HTML string (tags untouched). */
+function markHtml(html: string, words: string[]): string {
+  if (!words.length) return html
+  const rx = new RegExp(words.map(w => (/^\w/.test(w) ? `\\b${esc(w)}\\b` : esc(w))).join('|'), 'gi')
+  return html.split(/(<[^>]+>)/).map(part => (part.startsWith('<') ? part : part.replace(rx, m => `<mark class="tip-hl">${m}</mark>`))).join('')
+}
+
+/** The real questions behind a tip, answer shown, with the pattern highlighted (words) and labelled (tags). */
+function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<string, Question>; onClose: () => void }) {
+  const list = (tip.examples ?? []).filter(e => bankById.has(e.id))
+  const [k, setK] = useState(0)
+  const ex = list[Math.min(k, list.length - 1)]
+  const q0 = ex ? bankById.get(ex.id)! : null
+  const q = q0 && ex ? { ...q0, choices: q0.choices.map((c, i) => {
+    const m = ex.marks.filter(x => x.c === i)
+    const html = markHtml(c, m.flatMap(x => x.words))
+    return m.length ? `${html} ${m.map(x => `<span class="tip-tag ${'ABCD'[i] === q0.answer ? 'ok' : 'bad'}">${x.tag}</span>`).join(' ')}` : html
+  }) } : null
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal tip-modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-head">
+          <div><b>예시</b> · {tip.text}</div>
+          <button className="x" onClick={onClose}>×</button>
+        </div>
+        {!q ? <p className="muted">문제은행에 이 예시 문제가 없어. Upload에서 문제은행을 먼저 가져와줘.</p> : (
+          <>
+            <div className="tip-nav">
+              <button className="btn sm" disabled={k === 0} onClick={() => setK(k - 1)}>‹</button>
+              <span>{k + 1} / {list.length} · {q.id} · {q.difficulty}</span>
+              <button className="btn sm" disabled={k >= list.length - 1} onClick={() => setK(k + 1)}>›</button>
+            </div>
+            <QuestionReview key={q.id} q={q} show yourAnswer={undefined} />
+          </>
+        )}
+      </div>
     </div>
   )
 }

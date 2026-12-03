@@ -74,5 +74,97 @@ def main(path):
         out[sk] = rec
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
-if __name__ == '__main__':
+if __name__ == '__main__' and len(sys.argv) == 2:
     main(sys.argv[1])
+
+
+# ---------- examples for the Tip tab: question ids + what to highlight (no question text) ----------
+MODAL_REL = r"\b(would|could|should|will|might|may|must|has been|have been|had been|being|which|that|who|whom|whose|where|having)\b"
+CRITIQUE = NEG
+HEDGE = r"\b(may|might|some|likely|suggests?|possibly|perhaps|partly|partially|can)\b"
+
+def _words(rx, text):
+    return sorted({m.group(0) for m in re.finditer(rx, text, re.I)})
+
+def _rel(t):
+    t = t.lower().strip(' ,.;')
+    return next((r for r, rx in TRANS.items() if re.search(rx, t)), None)
+
+def rule_hits(rule, q):
+    """[(choice index, words, tag)] when question q shows the pattern, else None."""
+    cs = [plain(c) for c in q['choices']]; i = L.index(q['answer'])
+    lens = [len(c) for c in cs]; wrong = [k for k in range(4) if k != i]
+    if rule == 'shortest_answer_modal':
+        if lens[i] != min(lens): return None
+        marks = [(k, _words(MODAL_REL, cs[k]), '조동사·관계사') for k in wrong if _words(MODAL_REL, cs[k])]
+        return [(i, [], '가장 짧은 정답')] + marks if marks else None
+    if rule == 'shortest_answer':
+        return [(i, [], '가장 짧은 정답')] if lens[i] == min(lens) else None
+    if rule == 'longest_answer':
+        return [(i, [], '가장 긴 정답')] if lens[i] == max(lens) else None
+    if rule == 'shortest_is_wrong':
+        k = min(range(4), key=lambda x: lens[x])
+        return [(k, [], '가장 짧은 보기 = 오답'), (i, [], '정답')] if k != i else None
+    if rule == 'answer_critique':
+        w = _words(CRITIQUE + r"\w*", cs[i])
+        return [(i, w, '반박·한계 지적')] if w else None
+    if rule == 'answer_hedge':
+        w = _words(HEDGE, cs[i])
+        return [(i, w, '조심스러운 표현')] if w else None
+    if rule == 'wrong_extreme':
+        marks = [(k, _words(EXTREME, cs[k]), '극단 표현') for k in wrong if _words(EXTREME, cs[k])]
+        return marks + [(i, [], '정답')] if marks and not _words(EXTREME, cs[i]) else None
+    if rule == 'comma_splice':
+        if not re.search(r'[;.]', cs[i]): return None
+        marks = [(k, [','], '쉼표 하나로 연결') for k in wrong if ',' in cs[k] and not re.search(r'[;.:—]', cs[k]) and not re.search(r'\b(and|but|or|so|yet|for|nor)\b', cs[k])]
+        return [(i, [p for p in ';.' if p in cs[i]], '정답')] + marks if marks else None
+    if rule == 'colon':
+        return [(i, [':'], '콜론 = 앞 문장 설명')] if ':' in cs[i] else None
+    if rule == 'no_punct':
+        if re.search(r'[;:,.—]', cs[i]): return None
+        return [(i, [], '부호 없음이 정답')] + [(k, [p for p in ';:,.—' if p in cs[k]], '불필요한 부호') for k in wrong if re.search(r'[;:,.—]', cs[k])]
+    if rule == 'contrast':
+        return [(i, [cs[i].strip(' ,.;')], '대조')] if _rel(cs[i]) == 'contrast' else None
+    if rule == 'same_relation_pair':
+        rel = collections.defaultdict(list)
+        for k in wrong:
+            r = _rel(cs[k])
+            if r: rel[r].append(k)
+        pair = next((v for v in rel.values() if len(v) >= 2), None)
+        return [(k, [cs[k].strip(' ,.;')], '같은 관계 두 개 = 둘 다 오답') for k in pair] + [(i, [], '정답')] if pair else None
+    if rule == 'goal_compare':
+        p = plain(q.get('prompt')).lower()
+        return [(i, [], '두 대상을 모두 언급')] if ('compar' in p or 'contrast' in p or 'similar' in p or 'differ' in p) else None
+    return None
+
+RULES = {  # (skill, tip index in src/data/tips.json) → rule
+    ('Cross-Text Connections', 0): 'answer_critique', ('Cross-Text Connections', 2): 'wrong_extreme',
+    ('Central Ideas and Details', 1): 'answer_hedge',
+    ('Command of Evidence', 2): 'shortest_is_wrong',
+    ('Inferences', 1): 'wrong_extreme', ('Inferences', 2): 'answer_hedge',
+    ('Boundaries', 0): 'comma_splice', ('Boundaries', 1): 'colon', ('Boundaries', 2): 'no_punct',
+    ('Form, Structure, and Sense', 1): 'shortest_answer_modal',
+    ('Transitions', 0): 'contrast', ('Transitions', 1): 'same_relation_pair', ('Transitions', 2): 'shortest_answer',
+    ('Rhetorical Synthesis', 1): 'goal_compare', ('Rhetorical Synthesis', 2): 'longest_answer',
+}
+
+def add_examples(bank_path, tips_path, per=6):
+    qs = [q for q in json.load(open(bank_path))['questions'] if q.get('type') == 'mcq' and len(q.get('choices') or []) == 4 and q.get('answer') in L]
+    tips = json.load(open(tips_path))
+    for (skill, idx), rule in RULES.items():
+        tip = tips['RW'][skill][idx]
+        hits = {d: [] for d in ('Easy', 'Medium', 'Hard')}
+        for q in sorted((q for q in qs if q['skill'] == skill), key=lambda q: q['id']):
+            h = rule_hits(rule, q)
+            if h: hits.setdefault(q.get('difficulty'), []).append((q['id'], h))
+        ex = []
+        while len(ex) < per and any(hits.values()):           # round-robin over difficulty
+            for d in ('Easy', 'Medium', 'Hard'):
+                if hits.get(d) and len(ex) < per: ex.append(hits[d].pop(0))
+        tip['rule'] = rule
+        tip['examples'] = [{'id': i, 'marks': [{'c': c, 'words': w, 'tag': t} for c, w, t in h]} for i, h in ex]
+        print(f'{skill} #{idx} {rule}: {len(ex)}', file=sys.stderr)
+    json.dump(tips, open(tips_path, 'w'), ensure_ascii=False, indent=1)
+
+if __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[2] == '--examples':
+    add_examples(sys.argv[1], sys.argv[3])

@@ -1163,3 +1163,10 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .tip-ev { display: block; color: var(--text-3); font-size: var(--fs-xs); }
 .tip-cols .qid-chip { margin-left: 6px; }
 @media (max-width: 800px) { .tip-cols { grid-template-columns: 1fr; padding-left: 0; } }
+.tip-link { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.tip-link:hover { text-decoration-color: var(--text); }
+.tip-n { margin-left: 6px; font-size: var(--fs-xs); color: var(--text-3); text-decoration: none; display: inline-block; }
+.tip-hl { background: #ffe066; color: inherit; border-radius: 2px; padding: 0 1px; }
+.tip-tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; font-family: var(--sans, inherit); vertical-align: middle; }
+.tip-tag.ok { background: var(--ok-soft, #e6f4ea); color: var(--ok-ink); } .tip-tag.bad { background: var(--bad-soft); color: var(--bad-ink); }
+.tip-nav { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 4px 0 10px; font-size: var(--fs-sm); }
