@@ -3,7 +3,7 @@ import { fb } from './firebase'
 import { figQid, splitFigures, type Store } from './store'
 import type { Attempt, DrillSave, MyWord, WordEdits, Notes, Progress, Question, ResetAt } from './types'
 import type { VocabSession } from './words'
-import type { CoachSave, TipSave } from './coach'
+import type { CoachSave, TipNote, TipSave } from './coach'
 
 const CHUNK = 120
 
@@ -114,6 +114,11 @@ export function createFirebaseStore(): Store {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'tips_' + sec))
       return s.exists() ? (s.data() as TipSave) : undefined
     },
+    async getTipNotes() {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'tipnotes'))
+      return s.exists() ? ((s.data().n as Record<string, TipNote>) ?? {}) : {}
+    },
+    async saveTipNotes(n) { await setDoc(doc(db, 'users', uid(), 'meta', 'tipnotes'), { n: clean(n) }) },
     async saveTips(sec, t) { await setDoc(doc(db, 'users', uid(), 'meta', 'tips_' + sec), clean(t)) },
     async saveNotes(n) { await setDoc(doc(db, 'users', uid(), 'meta', 'notes'), { n: clean(n) }) },
     async saveResetAt(r) { await setDoc(doc(db, 'users', uid(), 'meta', 'reset'), clean(r)) },

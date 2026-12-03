@@ -126,3 +126,12 @@ export async function myTips(row: SkillRow, sec: Section): Promise<MyTip[]> {
   const out = await callAI<{ tips: MyTip[] }>({ task: 'tips', section: sec, skill: row.skill, qs })
   return (out.tips ?? []).slice(0, 5).map(t => ({ text: String(t.text ?? ''), from: (t.from ?? []).map(String) })).filter(t => t.text)
 }
+
+/** AI drawing on a Tip example: how the tip applies + marks (text quote or OCR box) + lines between marks. */
+export interface TipMark { id: string; where: 'passage' | 'prompt' | 'A' | 'B' | 'C' | 'D'; quote: string; box: number; note: string; kind: 'evidence' | 'answer' | 'trap' }
+export interface TipNote { how: string; marks: TipMark[]; links: { from: string; to: string; label: string }[] }
+
+export async function annotateExample(tip: string, q: Question, images: { media_type: string; data: string }[], boxes: number): Promise<TipNote> {
+  const out = await callAI<TipNote>({ task: 'tip_annotate', tip, q: q.section === 'MATH' ? { section: 'MATH', answer: q.answer } : { ...qPayload(q, ''), section: q.section }, images, boxes })
+  return { how: String(out.how ?? ''), marks: (out.marks ?? []).slice(0, 8), links: (out.links ?? []).slice(0, 4) }
+}

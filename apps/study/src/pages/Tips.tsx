@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import TopNav from '../components/TopNav'
 import QuestionPreview, { QuestionReview } from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
-import { aiAvailable } from '../lib/ai'
+import { aiAvailable, imageOf } from '../lib/ai'
 import { history } from '../lib/analysis'
 import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
-import { coachRows, myTips, questionRange, type TipSave } from '../lib/coach'
+import { annotateExample, coachRows, myTips, questionRange, type TipMark, type TipNote, type TipSave } from '../lib/coach'
 import TIPS from '../data/tips.json'
-import type { Attempt, Notes, Question, Section } from '../lib/types'
+import type { Attempt, Notes, Part, Question, Section } from '../lib/types'
 
 interface Mark { c: number; words: string[]; tag: string }
-interface Tip { text: string; evidence?: string; examples?: { id: string; marks: Mark[] }[] }
+interface Tip { text: string; evidence?: string; rule?: string; examples?: { id: string; marks?: Mark[]; boxes?: number[][]; hits?: number[]; tag?: string }[] }
 const BANK = TIPS as unknown as { source: string; general: Record<Section, Tip[]>; RW: Record<string, Tip[]>; MATH: Record<string, Tip[]> }
 
 /** Tip 탭: per part (skill), in test order — patterns from the question bank + my own tips from my notes (Sonnet). */
@@ -113,17 +113,151 @@ function markHtml(html: string, words: string[]): string {
   return html.split(/(<[^>]+>)/).map(part => (part.startsWith('<') ? part : part.replace(rx, m => `<mark class="tip-hl">${m}</mark>`))).join('')
 }
 
-/** The real questions behind a tip, answer shown, with the pattern highlighted (words) and labelled (tags). */
+const CIRC = '①②③④⑤⑥⑦⑧'
+
+/** Wrap the AI's quotes (exact text pieces) in a numbered, coloured span + inline note; tags are left alone. */
+function annotateHtml(html: string, marks: TipMark[], nums: Map<string, number>): string {
+  let out = html
+  for (const m of marks) {
+    const q = m.quote.trim(); if (!q) continue
+    const plainText = out.replace(/<[^>]+>/g, '')
+    if (!plainText.includes(q)) continue
+    // replace in the first text segment run that contains the quote
+    const parts = out.split(/(<[^>]+>)/)
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].startsWith('<') || !parts[i].includes(q)) continue
+      const n = CIRC[nums.get(m.id) ?? 0] ?? ''
+      parts[i] = parts[i].replace(q, `<span class="ann ann-${m.kind}" data-mid="${m.id}">${q}</span><span class="ann-note ann-${m.kind}">${n} ${m.note.replace(/</g, '&lt;')}</span>`)
+      break
+    }
+    out = parts.join('')
+  }
+  return out
+}
+
+/** Lines between marks, drawn over the modal body. */
+function Links({ root, links, dep }: { root: HTMLElement | null; links: TipNote['links']; dep: unknown }) {
+  const [paths, setPaths] = useState<{ d: string; x: number; y: number; label: string }[]>([])
+  useEffect(() => {
+    if (!root) return
+    const draw = () => {
+      const r0 = root.getBoundingClientRect()
+      const box = (id: string) => { const el = root.querySelector(`[data-mid="${id}"]`); return el ? el.getBoundingClientRect() : null }
+      setPaths(links.flatMap(l => {
+        const a = box(l.from), b = box(l.to); if (!a || !b) return []
+        const ax = a.right - r0.left + root.scrollLeft, ay = a.top + a.height / 2 - r0.top + root.scrollTop
+        const bx = b.left - r0.left + root.scrollLeft - 6, by = b.top + b.height / 2 - r0.top + root.scrollTop
+        const [x1, y1, x2, y2] = ax <= bx ? [ax, ay, bx, by] : [a.left - r0.left + root.scrollLeft, ay, b.right - r0.left + root.scrollLeft, by]
+        const dx = Math.max(40, Math.abs(x2 - x1) / 2)
+        return [{ d: `M${x1},${y1} C${x1 + (x2 > x1 ? dx : -dx)},${y1} ${x2 - (x2 > x1 ? dx : -dx)},${y2} ${x2},${y2}`, x: (x1 + x2) / 2, y: (y1 + y2) / 2, label: l.label }]
+      }))
+    }
+    const t = setTimeout(draw, 60)
+    const ro = new ResizeObserver(draw); ro.observe(root)
+    window.addEventListener('resize', draw)
+    return () => { clearTimeout(t); ro.disconnect(); window.removeEventListener('resize', draw) }
+  }, [root, links, dep])
+  return (
+    <svg className="ann-links" style={{ width: root?.scrollWidth ?? 0, height: root?.scrollHeight ?? 0 }}>
+      <defs><marker id="ann-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2f6fed" /></marker></defs>
+      {paths.map((p, i) => (
+        <g key={i}><path d={p.d} fill="none" stroke="#2f6fed" strokeWidth="2" strokeDasharray="5 4" markerEnd="url(#ann-arrow)" />
+          {p.label && <text x={p.x} y={p.y - 6} textAnchor="middle" className="ann-link-label">{p.label}</text>}</g>
+      ))}
+    </svg>
+  )
+}
+
+/** Math: the question image with OCR boxes; AI marks point at box numbers. */
+function MathFigure({ part, boxes, marks, nums, hits, tag }: { part: Extract<Part, { type: 'img' }>; boxes: number[][]; marks: TipMark[]; nums: Map<string, number>; hits: number[]; tag: string }) {
+  const { store } = useApp()
+  const [src, setSrc] = useState(part.src)
+  useEffect(() => { if (!part.src && part.ref && store) store.getFigure(part.ref).then(setSrc) }, [part, store])
+  const byBox = new Map(marks.filter(m => m.box > 0).map(m => [m.box - 1, m]))
+  return (
+    <div className="ann-fig" style={{ maxWidth: Math.round(part.w * 1.4) }}>
+      {src && <img src={src} alt="question" />}
+      {boxes.map((b, i) => {
+        const m = byBox.get(i)
+        if (!m && !(marks.length === 0 && hits.includes(i))) return null
+        const kind = m?.kind ?? 'evidence'
+        return (
+          <div key={i} className={`ann-box ann-${kind}`} data-mid={m?.id} style={{ left: `${b[0] - 0.5}%`, top: `${b[1] - 2}%`, width: `${b[2] + 1}%`, height: `${b[3] + 4}%` }}>
+            <span className={`ann-note ann-${kind}`}>{m ? `${CIRC[nums.get(m.id) ?? 0] ?? ''} ${m.note}` : tag}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Draw the question image with numbered red boxes for the AI (so it can point at a line by number). */
+async function numberedImage(src: string, boxes: number[][]): Promise<{ media_type: string; data: string } | null> {
+  const img = new Image(); img.src = src
+  await img.decode().catch(() => null)
+  if (!img.naturalWidth) return null
+  const W = img.naturalWidth, H = img.naturalHeight
+  const c = document.createElement('canvas'); c.width = W + 40; c.height = H
+  const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 40, 0)
+  g.strokeStyle = '#e03131'; g.fillStyle = '#e03131'; g.lineWidth = 2; g.font = 'bold 14px sans-serif'
+  boxes.forEach((b, i) => { const x = 40 + (b[0] / 100) * W, y = (b[1] / 100) * H; g.strokeRect(x, y, (b[2] / 100) * W, (b[3] / 100) * H); g.fillText(String(i + 1), x - 22, y + 14) })
+  return { media_type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] }
+}
+
+/** The real questions behind a tip, answer shown; AI draws how the tip applies (marks + notes + lines), cached. */
 function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<string, Question>; onClose: () => void }) {
+  const { store } = useApp()
   const list = (tip.examples ?? []).filter(e => bankById.has(e.id))
   const [k, setK] = useState(0)
+  const [notes, setNotes] = useState<Record<string, TipNote>>({})
+  const [loaded, setLoaded] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const ex = list[Math.min(k, list.length - 1)]
   const q0 = ex ? bankById.get(ex.id)! : null
-  const q = q0 && ex ? { ...q0, choices: q0.choices.map((c, i) => {
-    const m = ex.marks.filter(x => x.c === i)
-    const html = markHtml(c, m.flatMap(x => x.words))
-    return m.length ? `${html} ${m.map(x => `<span class="tip-tag ${'ABCD'[i] === q0.answer ? 'ok' : 'bad'}">${x.tag}</span>`).join(' ')}` : html
-  }) } : null
+  const key = ex ? `${tip.rule ?? tip.text.slice(0, 30)}:${ex.id}` : ''
+  const note = notes[key]
+  const isMath = q0?.section === 'MATH'
+
+  useEffect(() => { store?.getTipNotes().then(setNotes).catch(() => {}).finally(() => setLoaded(true)) }, [store])
+  useEffect(() => {
+    if (!loaded || !ex || !q0 || !store || !aiAvailable || note || busy) return
+    let off = false
+    setBusy(true); setErr('')
+    ;(async () => {
+      const images: { media_type: string; data: string }[] = []
+      if (isMath) {
+        const p = q0.passage.find(x => x.type === 'img') as Extract<Part, { type: 'img' }> | undefined
+        const src = p ? (p.src ?? (p.ref ? await store.getFigure(p.ref) : undefined)) : undefined
+        const num = src && ex.boxes ? await numberedImage(src, ex.boxes) : null
+        if (num) images.push(num)
+        for (const part of [...(q0.choiceImgs ?? []), q0.rationaleImg]) { const im = await imageOf(part, store).catch(() => null); if (im && images.length < 5) images.push(im) }
+      }
+      const n = await annotateExample(tip.text, q0, images, ex.boxes?.length ?? 0)
+      if (off) return
+      const next = { ...(await store.getTipNotes().catch(() => ({}))), [key]: n }
+      setNotes(next); await store.saveTipNotes(next)
+    })().catch(e => { if (!off) setErr((e as Error).message) }).finally(() => { if (!off) setBusy(false) })
+    return () => { off = true }
+  }, [key, store, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const marks = note?.marks ?? []
+  const nums = new Map(marks.map((m, i) => [m.id, i]))
+  const at = (w: TipMark['where']) => marks.filter(m => m.where === w && m.quote)
+  const q = q0 && ex ? {
+    ...q0,
+    passage: isMath ? [] : q0.passage.map(p => (p.type === 'p' ? { ...p, html: annotateHtml(p.html, at('passage'), nums) } : p)),
+    prompt: annotateHtml(q0.prompt, at('prompt'), nums),
+    choices: q0.choices.map((c, i) => {
+      const m = (ex.marks ?? []).filter(x => x.c === i)
+      const L = 'ABCD'[i] as TipMark['where']
+      const html = annotateHtml(note ? c : markHtml(c, m.flatMap(x => x.words)), at(L), nums)
+      return !note && m.length ? `${html} ${m.map(x => `<span class="tip-tag ${L === q0.answer ? 'ok' : 'bad'}">${x.tag}</span>`).join(' ')}` : html
+    }),
+  } : null
+  const fig = isMath ? (q0!.passage.find(x => x.type === 'img') as Extract<Part, { type: 'img' }> | undefined) : undefined
+
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal tip-modal" onClick={e => e.stopPropagation()}>
@@ -131,14 +265,23 @@ function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<strin
           <div><b>예시</b> · {tip.text}</div>
           <button className="x" onClick={onClose}>×</button>
         </div>
-        {!q ? <p className="muted">문제은행에 이 예시 문제가 없어. Upload에서 문제은행을 먼저 가져와줘.</p> : (
+        {!q || !ex ? <p className="muted">문제은행에 이 예시 문제가 없어. Upload에서 문제은행을 먼저 가져와줘.</p> : (
           <>
             <div className="tip-nav">
               <button className="btn sm" disabled={k === 0} onClick={() => setK(k - 1)}>‹</button>
               <span>{k + 1} / {list.length} · {q.id} · {q.difficulty}</span>
               <button className="btn sm" disabled={k >= list.length - 1} onClick={() => setK(k + 1)}>›</button>
             </div>
-            <QuestionReview key={q.id} q={q} show yourAnswer={undefined} />
+            <div className="ann-how">
+              <b>이 문제에 팁 적용</b>
+              {note ? <span>{note.how}</span> : busy ? <span className="muted">표시 만드는 중… (10~20초)</span> : err ? <span className="error small">표시를 못 만들었어: {err}</span> : <span className="muted">AI 표시는 배포된 사이트에서 만들어져</span>}
+              {note && <span className="ann-legend"><i className="ann-evidence" />근거 <i className="ann-answer" />정답 <i className="ann-trap" />함정</span>}
+            </div>
+            <div className="ann-root" ref={setRoot}>
+              {isMath && fig && <MathFigure part={fig} boxes={ex.boxes ?? []} marks={marks} nums={nums} hits={ex.hits ?? []} tag={ex.tag ?? ''} />}
+              <QuestionReview key={q.id + (note ? ':n' : '')} q={q} show yourAnswer={undefined} />
+              {note && <Links root={root} links={note.links} dep={key} />}
+            </div>
           </>
         )}
       </div>

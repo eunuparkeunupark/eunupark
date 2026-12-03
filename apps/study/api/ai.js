@@ -79,6 +79,14 @@ const COACH_SCHEMA = {
     drill: { type: 'object', additionalProperties: false, required: ['count', 'difficulty', 'focus'], properties: { count: { type: 'integer' }, difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard', 'mixed'] }, focus: str } },
   },
 }
+const ANNOT_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['how', 'marks', 'links'],
+  properties: {
+    how: str,
+    marks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'where', 'quote', 'box', 'note', 'kind'], properties: { id: str, where: { type: 'string', enum: ['passage', 'prompt', 'A', 'B', 'C', 'D'] }, quote: str, box: { type: 'integer' }, note: str, kind: { type: 'string', enum: ['evidence', 'answer', 'trap'] } } } },
+    links: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['from', 'to', 'label'], properties: { from: str, to: str, label: str } } },
+  },
+}
 const TIPS_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['tips'],
   properties: { tips: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'from'], properties: { text: str, from: { type: 'array', items: str } } } } },
@@ -275,6 +283,34 @@ export default async function handler(req, res) {
         sections, total: sections.reduce((t, x) => t + x.score, 0), summary: cut(o.summary, 500),
         gains: (Array.isArray(o.gains) ? o.gains : []).slice(0, 3).map(g => ({ id: cut(g && g.id, 30), why: cut(g && g.why, 300) })),
       })
+    }
+
+    if (b.task === 'tip_annotate') {
+      const q = b.q || {}
+      const math = q.section === 'MATH'
+      const content = []
+      for (const im of (b.images || []).slice(0, 5)) {
+        if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) content.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
+      }
+      content.push({ type: 'text', text: [
+        `팁: ${cut(b.tip, 400)}`,
+        math ? `Math 문제. 첫 이미지가 문제이고, 글자 줄마다 빨간 번호 박스(1..${Number(b.boxes) || 0})가 그려져 있어. 나머지 이미지는 보기·해설.\n정답: ${cut(q.answer, 40)}` : qBlock(q),
+      ].join('\n\n') })
+      const out = await claude({
+        model: SMART, max_tokens: 3000, effort: 'medium', schema: ANNOT_SCHEMA,
+        system: [
+          '너는 SAT 튜터야. 학생이 팁 하나를 눌러 예시 문제를 보고 있다. 문제 위에 직접 줄을 긋고 글을 써서 "이 문제에서 팁을 어떻게 적용하는지"를 보여줄 표시를 만든다.',
+          'how: 이 문제에 팁을 적용하는 과정 1~2문장(구체적으로, 이 문제의 단어를 써서).',
+          math
+            ? 'marks: 표시할 곳 2~5개. where는 "passage", box는 문제 이미지의 박스 번호, quote는 빈 문자열. note는 그 부분이 무엇이고 어떻게 쓰는지 짧게(예: "no solution → 기울기 같고 절편 다름").'
+            : 'marks: 표시할 곳 3~6개. where는 "passage" | "prompt" | "A" | "B" | "C" | "D", quote는 그 위치 원문에서 그대로 복사한 짧은 조각(2~12단어, 철자·부호 그대로), box는 0. 지문의 근거/주장, 정답 보기의 대응 부분, 오답 보기의 함정 부분을 고른다.',
+          'kind: 근거·주장은 "evidence", 정답 쪽은 "answer", 오답·함정은 "trap". note: 15자~40자 한국어, 영어 용어 원문. id: m1, m2 …',
+          'links: 서로 대응하는 표시를 잇는 선 1~3개(예: 지문 주장 m1 → 정답 보기 m2, label "같은 내용"). 없으면 빈 배열.',
+          '이모지·마크다운 금지.',
+        ].join('\n'),
+        messages: [{ role: 'user', content }],
+      })
+      return res.status(200).json(out)
     }
 
     if (b.task === 'tips') {

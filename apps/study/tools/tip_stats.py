@@ -168,3 +168,68 @@ def add_examples(bank_path, tips_path, per=6):
 
 if __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[2] == '--examples':
     add_examples(sys.argv[1], sys.argv[3])
+
+
+# ---------- Math examples (question images → OCR lines with positions, made outside the repo) ----------
+MATH_RULES = {  # skill → (regex on the OCR text of a line, tag)
+    'Linear equations in one variable': (r'no solution|infinitely many|how many solutions', '해의 개수'),
+    'Linear functions': (r'per|each|rate|increase[sd]? by', '변화율 = 기울기'),
+    'Linear equations in two variables': (r'slope|intercept|line|graph', '기울기·절편'),
+    'Systems of two linear equations in two variables': (r'no solution|infinitely many|solution \(x, ?y\)|system', '연립 조건'),
+    'Linear inequalities in one or two variables': (r'at least|at most|no more than|no less than|maximum|minimum|greater than|less than', '부등호 표현'),
+    'Nonlinear functions': (r'exponential|percent|doubl|half|\(1 ?[+-]', '지수 증가/감소'),
+    'Nonlinear equations in one variable and systems of equations in two variables': (r'solution|intersect|real', '해·교점'),
+    'Equivalent expressions': (r'equivalent', '같은 식'),
+    'Ratios, rates, proportional relationships, and units': (r'per|ratio|rate|each|miles|hour|minute|feet|inch|meter', '단위·비율'),
+    'Percentages': (r'percent|%|increase|decrease', '기준값과 %'),
+    'One-variable data: Distributions and measures of center and spread': (r'mean|median|outlier|range|standard deviation', '평균·중앙값'),
+    'Two-variable data: Models and scatterplots': (r'line of best fit|scatterplot|predict|model', '최적선 해석'),
+    'Probability and conditional probability': (r'given|probability|at random|selected', '조건부 확률'),
+    'Inference from sample statistics and margin of error': (r'margin of error|random sample|sample|estimate', '표본·오차범위'),
+    'Evaluating statistical claims: Observational studies and experiments': (r'randomly assigned|random|conclusion|study', '무작위 배정'),
+    'Area and volume': (r'area|volume|surface|radius|length', '넓이·부피'),
+    'Lines, angles, and triangles': (r'parallel|angle|triangle|degrees|°', '평행·각도'),
+    'Right triangles and trigonometry': (r'sin|cos|tan|right triangle|hypotenuse', '삼각비'),
+    'Circles': (r'circle|center|radius|arc|diameter', '원'),
+}
+
+def add_math_examples(ocr_path, tips_path, per=5):
+    ocr = json.load(open(ocr_path))
+    tips = json.load(open(tips_path))
+    for skill, (rx, tag) in MATH_RULES.items():
+        cand = {'Easy': [], 'Medium': [], 'Hard': []}
+        for qid, o in sorted(ocr.items()):
+            if o['skill'] != skill or not o['lines']: continue
+            W, H = o['W'], o['H']
+            boxes, hits = [], []
+            for k, ln in enumerate(o['lines']):
+                xs = [p[0] for p in ln['box']]; ys = [p[1] for p in ln['box']]
+                boxes.append([round(100 * min(xs) / W, 1), round(100 * min(ys) / H, 1), round(min(100, 100 * (max(xs) - min(xs)) / W + 3), 1), round(100 * (max(ys) - min(ys)) / H, 1)])  # a little wider: OCR boxes often clip the last characters
+                if re.search(rx, ln['t'], re.I): hits.append(k)
+            if hits and len(boxes) <= 40:
+                # earlier alternatives in the rule are the stronger signals (e.g. "no solution" before "system")
+                alts = rx.split('|')
+                score = min((j for j, a in enumerate(alts) for ln in o['lines'] if re.search(a, ln['t'], re.I)), default=99)
+                cand.setdefault(o.get('diff'), []).append({'id': qid, 'boxes': boxes, 'hits': hits, 'tag': tag, '_s': score, 'diff': o.get('diff')})
+        # strongest signal first; among equally strong ones, mix difficulties
+        order = {'Easy': 0, 'Medium': 1, 'Hard': 2}
+        pool = sorted((c for d, cs in cand.items() for c in cs), key=lambda c: c['_s'])
+        ex = []
+        best = sorted({c['_s'] for c in pool})
+        for s_ in best:
+            tier = [c for c in pool if c['_s'] == s_]
+            by = {d: [c for c in tier if c.get('diff') == d] for d in order}
+            rest = [c for c in tier if c.get('diff') not in order]
+            while len(ex) < per and (any(by.values()) or rest):
+                for d in order:
+                    if by[d] and len(ex) < per: ex.append(by[d].pop(0))
+                if not any(by.values()) and rest and len(ex) < per: ex.append(rest.pop(0))
+            if len(ex) >= per: break
+        for e in ex: e.pop('_s', None); e.pop('diff', None)
+        for t in tips['MATH'].get(skill, [])[:1]:
+            t['rule'] = 'math:' + tag; t['examples'] = ex
+        print(f'{skill}: {len(ex)}', file=sys.stderr)
+    json.dump(tips, open(tips_path, 'w'), ensure_ascii=False, indent=1)
+
+if __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[2] == '--math-examples':
+    add_math_examples(sys.argv[1], sys.argv[3])

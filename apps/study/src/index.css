@@ -1170,3 +1170,24 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .tip-tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700; font-family: var(--sans, inherit); vertical-align: middle; }
 .tip-tag.ok { background: var(--ok-soft, #e6f4ea); color: var(--ok-ink); } .tip-tag.bad { background: var(--bad-soft); color: var(--bad-ink); }
 .tip-nav { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 4px 0 10px; font-size: var(--fs-sm); }
+/* Tip 예시 주석 (AI가 긋고 쓰는 표시) */
+.tip-modal { width: min(1280px, calc(100vw - 32px)); }
+.ann-how { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; padding: 10px 14px; margin-bottom: 12px; border: 2px solid #f2c94c; background: #fff9e0; border-radius: var(--r-md); font-size: var(--fs-sm); line-height: 1.6; }
+.ann-how b { white-space: nowrap; }
+.ann-legend { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; color: var(--text-3); font-size: var(--fs-xs); }
+.ann-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-left: 4px; }
+.ann-root { position: relative; }
+.ann { border-bottom: 3px solid; padding-bottom: 1px; border-radius: 2px; }
+.ann.ann-evidence { border-color: #2f6fed; background: rgba(47, 111, 237, .08); }
+.ann.ann-answer { border-color: #1f9d55; background: rgba(31, 157, 85, .10); }
+.ann.ann-trap { border-color: #d6336c; background: rgba(214, 51, 108, .08); text-decoration: line-through; text-decoration-color: rgba(214, 51, 108, .5); }
+.ann-legend i.ann-evidence { background: #2f6fed; } .ann-legend i.ann-answer { background: #1f9d55; } .ann-legend i.ann-trap { background: #d6336c; }
+.ann-note { display: inline-block; margin: 0 4px; padding: 1px 8px; border-radius: 10px; font-family: var(--sans, Inter, sans-serif); font-size: 12px; font-weight: 700; line-height: 1.5; color: #fff; text-decoration: none; vertical-align: middle; }
+.ann-note.ann-evidence { background: #2f6fed; } .ann-note.ann-answer { background: #1f9d55; } .ann-note.ann-trap { background: #d6336c; }
+.ann-links { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 3; }
+.ann-link-label { font: 700 12px Inter, sans-serif; fill: #2f6fed; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.ann-fig { position: relative; width: 100%; margin: 0 auto 14px; }
+.ann-fig img { width: 100%; height: auto; display: block; }
+.ann-box { position: absolute; border: 2.5px solid; border-radius: 4px; }
+.ann-box.ann-evidence { border-color: #2f6fed; } .ann-box.ann-answer { border-color: #1f9d55; } .ann-box.ann-trap { border-color: #d6336c; }
+.ann-box .ann-note { position: absolute; left: -2px; top: 100%; margin: 3px 0 0; white-space: nowrap; z-index: 2; }

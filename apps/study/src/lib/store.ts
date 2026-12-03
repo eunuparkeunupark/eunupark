@@ -1,6 +1,6 @@
 import { get, set, del, keys, getMany } from 'idb-keyval'
 import type { Attempt, DrillSave, MyWord, WordEdits, Notes, Part, Progress, Question, ResetAt, Section } from './types'
-import type { CoachSave, TipSave } from './coach'
+import type { CoachSave, TipNote, TipSave } from './coach'
 import type { VocabSession } from './words'
 import { FIREBASE_ENABLED } from './config'
 
@@ -41,6 +41,9 @@ export interface Store {
   /** Tip 탭: my tips per skill (saved per section) */
   getTips(sec: Section): Promise<TipSave | undefined>
   saveTips(sec: Section, t: TipSave): Promise<void>
+  /** AI drawings on Tip examples, keyed by tip+question */
+  getTipNotes(): Promise<Record<string, TipNote>>
+  saveTipNotes(n: Record<string, TipNote>): Promise<void>
 }
 export interface AnnotItem { k: string; h: string }
 
@@ -96,6 +99,8 @@ class LocalStore implements Store {
   async saveCoach(sec: Section, c: CoachSave) { await set('coach:' + sec, c) }
   async getTips(sec: Section) { return get<TipSave>('tips:' + sec) }
   async saveTips(sec: Section, t: TipSave) { await set('tips:' + sec, t) }
+  async getTipNotes() { return (await get<Record<string, TipNote>>('tipnotes')) ?? {} }
+  async saveTipNotes(n: Record<string, TipNote>) { await set('tipnotes', n) }
   async saveResetAt(r: ResetAt) { await set('resetAt', r) }
   async getWords() { return (await get<MyWord[]>('words')) ?? [] }
   async saveWords(w: MyWord[]) { await set('words', w) }
