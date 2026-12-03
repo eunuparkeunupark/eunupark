@@ -11,17 +11,25 @@ type Book = 'open' | 'fixed'
 const PER = 15
 const pct = (c: number, n: number) => (n ? Math.round((c / n) * 100) : 0)
 
-interface WStat { item: WordItem; n: number; wrong: number; last: boolean; at: number }
+interface WStat { item: WordItem; n: number; wrong: number; miss: number; seen: number; last: boolean; at: number }
 
-/** Per-word history from every word record of a deck (first-try results, oldest first, after the last reset). */
+/**
+ * Per-word history from every word record of a deck (oldest first, after the last reset), recomputed from the
+ * saved records each time, so a change in how we count applies to old records too.
+ * n / wrong: first try of each record. seen / miss: every answer — a missed word comes back in the same record
+ * until you get it (s.tries), so all those misses count.
+ */
 function wordHistory(sessions: VocabSession[], deck: Deck, resetAt: number): Map<string, WStat> {
   const m = new Map<string, WStat>()
   for (const s of sessions.filter(x => x.deck === deck && x.createdAt > resetAt).sort((a, b) => a.createdAt - b.createdAt)) {
     for (const it of s.items) {
       if (!(it.w in s.first)) continue
       const ok = s.first[it.w]
-      const cur = m.get(it.w) ?? { item: it, n: 0, wrong: 0, last: true, at: 0 }
-      m.set(it.w, { item: it, n: cur.n + 1, wrong: cur.wrong + (ok ? 0 : 1), last: ok, at: s.createdAt })
+      const tries = Math.max(1, s.tries?.[it.w] ?? 1)
+      const gotIt = !(s.queue ?? []).includes(it.w)      // still queued = never answered right in this record
+      const key = it.w.toLowerCase()
+      const cur = m.get(key) ?? { item: it, n: 0, wrong: 0, miss: 0, seen: 0, last: true, at: 0 }
+      m.set(key, { item: it, n: cur.n + 1, wrong: cur.wrong + (ok ? 0 : 1), miss: cur.miss + tries - (gotIt ? 1 : 0), seen: cur.seen + tries, last: ok, at: s.createdAt })
     }
   }
   return m
@@ -48,10 +56,10 @@ export default function WordsAnalysis() {
   if (!sessions) return <div className="center-screen muted">불러오는 중…</div>
 
   const all = [...hist.values()]
-  const tries = all.reduce((s, x) => s + x.n, 0), wrongTries = all.reduce((s, x) => s + x.wrong, 0)
-  const open = all.filter(x => !x.last).sort((a, b) => b.wrong - a.wrong || b.at - a.at)
-  const fixed = all.filter(x => x.last && x.wrong > 0).sort((a, b) => b.wrong - a.wrong)
-  const top = all.filter(x => x.wrong > 0).sort((a, b) => b.wrong - a.wrong || Number(a.last) - Number(b.last)).slice(0, 8)
+  const tries = all.reduce((s, x) => s + x.n, 0), answers = all.reduce((s, x) => s + x.seen, 0), wrongTries = all.reduce((s, x) => s + x.wrong, 0)
+  const open = all.filter(x => !x.last).sort((a, b) => b.miss - a.miss || b.at - a.at)
+  const fixed = all.filter(x => x.last && x.miss > 0).sort((a, b) => b.miss - a.miss)
+  const top = all.filter(x => x.miss > 0).sort((a, b) => b.miss - a.miss || b.wrong - a.wrong || Number(a.last) - Number(b.last)).slice(0, 8)
 
   // accuracy by version (R&W) or category (Math / Conversion)
   const groups = new Map<string, { n: number; c: number }>()
@@ -91,7 +99,7 @@ export default function WordsAnalysis() {
         </div>
 
         <div className="an-stats">
-          <Stat label="푼 단어" value={String(all.length)} sub={`시도 ${tries}번`} />
+          <Stat label="푼 단어" value={String(all.length)} sub={`답한 횟수 ${answers}번`} />
           <Stat label="첫 시도 정답률" value={`${pct(tries - wrongTries, tries)}%`} sub={`${tries - wrongTries} / ${tries}`} />
           <Stat label="아직 틀림" value={String(open.length)} sub="마지막에 틀린 단어" warn={open.length > 0} />
           <Stat label="정복" value={String(fixed.length)} sub="틀렸다가 다시 맞힘" />
@@ -118,7 +126,7 @@ export default function WordsAnalysis() {
               <div className="card-head"><h2>자주 틀린 단어</h2></div>
               {top.length === 0 ? <p className="muted small">틀린 단어가 생기면 여기 모여.</p> : (
                 <ol className="weak-list">
-                  {top.map(x => <li key={x.item.w}><span title={x.item.m}><b className="wl-word">{x.item.w}</b> <span className="muted">{x.item.m}</span></span><b>{x.wrong}번</b></li>)}
+                  {top.map(x => <li key={x.item.w}><span title={x.item.m}><b className="wl-word">{x.item.w}</b> <span className="muted">{x.item.m}</span></span><b title={`첫 시도에 틀린 기록 ${x.wrong}개 · 답한 횟수 ${x.seen}번`}>{x.miss}번</b></li>)}
                 </ol>
               )}
               <button className="btn primary wide" disabled={busy || top.length === 0} onClick={() => retry(top.map(x => x.item), '자주 틀린 단어')}>이 단어들로 시험 · {top.length}개</button>
@@ -154,7 +162,7 @@ export default function WordsAnalysis() {
                   <td><b>{x.item.w}</b></td>
                   <td>{x.item.m}</td>
                   <td className="muted">{groupOf(x.item)}</td>
-                  <td className="r muted">{x.wrong}번 틀림 / {x.n}번 · {fmtDate(x.at)}</td>
+                  <td className="r muted">{x.miss}번 틀림 / {x.seen}번 · {fmtDate(x.at)}</td>
                 </tr>
               ))}
             </tbody>
