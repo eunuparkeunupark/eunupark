@@ -86,5 +86,6 @@ export async function callClaudeJson(
         )
       : await client.messages.create(params, requestOptions)
 
+  if (response.usage) console.log('[ai-usage]', JSON.stringify({ app: 'hot', model: response.model || model, in: response.usage.input_tokens, out: response.usage.output_tokens }))
   return extractJsonObject(responseText(response))
 }

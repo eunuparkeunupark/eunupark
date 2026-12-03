@@ -9,7 +9,7 @@
 import { buildSystemPrompt, buildUserMessage, normalizeAnalysis } from '../src/data/subtopics.js'
 import { buildVideoSearchQueries } from '../src/data/media.js'
 import { fetchNewsForQuery, fetchVideosForQueries } from './mediaFetch.js'
-import { callClaudeJson, CLAUDE_SMART_MODEL } from './claudeChat.js'
+import { callClaudeJson, CLAUDE_FAST_MODEL } from './claudeChat.js'
 
 const CACHE_TTL_MS = 10 * 60 * 1000
 // 뉴스/영상 탭이 6개로 끝나 휑해 보이던 걸 리스트와 같은 10개로 맞춘다.
@@ -71,7 +71,7 @@ async function generate({ keyword, region, locale, relatedQueries, mode, trendin
       },
     ],
     apiKey,
-    { model: CLAUDE_SMART_MODEL, effort: 'medium' },
+    { model: CLAUDE_FAST_MODEL, effort: 'medium' },
   )
 
   const [videoResult, parsed] = await Promise.all([videosPromise, aiPromise])

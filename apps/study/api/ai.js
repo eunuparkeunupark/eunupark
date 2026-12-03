@@ -48,6 +48,7 @@ async function claude({ model, system, content, messages, max_tokens, temperatur
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error((j.error && j.error.message) || `Anthropic API ${r.status}`)
+  if (j.usage) console.log('[ai-usage]', JSON.stringify({ app: 'study', task: claude.task, model, in: j.usage.input_tokens, out: j.usage.output_tokens }))
   if (j.stop_reason === 'refusal') throw new Error('AI가 이 요청을 거절했어')
   if (schema && j.stop_reason === 'max_tokens') throw new Error('답이 너무 길어서 잘렸어')
   const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim()
@@ -97,6 +98,7 @@ export default async function handler(req, res) {
     const email = await verify(req)
     if (!email) return res.status(401).json({ error: verify.why || '로그인이 필요하거나 허용되지 않은 계정이야' })
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {}
+    claude.task = String(b.task || '')
 
     if (b.task === 'word_triage') {
       const list = (Array.isArray(b.words) ? b.words : []).slice(0, 160).map(x => ({ i: Number(x.i), w: cut(x.w, 60), m: cut(x.m, 60), sec: x.sec === 'MATH' ? 'MATH' : 'RW' }))
@@ -209,7 +211,7 @@ export default async function handler(req, res) {
       ].filter(Boolean).join('\n\n')
       content.push({ type: 'text', text: ctx })
       const raw = await claude({
-        model: SMART, max_tokens: 3000, content,
+        model: FAST, max_tokens: 3000, content,
         system: [
           'SAT 공식 해설을 자연스러운 한국어로 번역해. 반말 설명체("~야", "~거든", "~지")로.',
           '반드시 JSON 하나만 출력 (코드블록 금지): {"items":[{"c":"A","ok":true,"parts":[{"t":"한국어 문장","q":"지문 인용"}]}]}',
