@@ -62,6 +62,18 @@ export const MIX_M1: Mix = [0.33, 0.34, 0.33]
 export const MIX_M2_HARD: Mix = [0.1, 0.35, 0.55]
 export const MIX_M2_EASY: Mix = [0.45, 0.45, 0.1]
 
+/** Test difficulty, separate from the adaptive Module 1 / Module 2 routing. */
+export type Level = 'easy' | 'normal' | 'hard'
+export const LEVEL_LABEL: Record<Level, string> = { easy: '쉬움', normal: '보통', hard: '어려움' }
+const MIXES: Record<Level, { m1: Mix; m2hard: Mix; m2easy: Mix; route: number }> = {
+  easy: { m1: [0.5, 0.35, 0.15], m2hard: [0.25, 0.45, 0.3], m2easy: [0.6, 0.35, 0.05], route: 0.7 },
+  normal: { m1: MIX_M1, m2hard: MIX_M2_HARD, m2easy: MIX_M2_EASY, route: 0.63 },
+  hard: { m1: [0.15, 0.35, 0.5], m2hard: [0, 0.25, 0.75], m2easy: [0.25, 0.5, 0.25], route: 0.55 },
+}
+/** Difficulty mix for a module; `route` = share of Module 1 needed for the harder Module 2. */
+export const mixFor = (level: Level | undefined, stage: 'm1' | 'm2hard' | 'm2easy'): Mix => MIXES[level ?? 'normal'][stage]
+export const routeShare = (level: Level | undefined) => MIXES[level ?? 'normal'].route
+
 const DIFFS: Difficulty[] = ['Easy', 'Medium', 'Hard']
 export const diffRank = (d: string) => Math.max(0, DIFFS.indexOf(d as Difficulty))
 

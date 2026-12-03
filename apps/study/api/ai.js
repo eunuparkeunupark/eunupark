@@ -244,18 +244,20 @@ export default async function handler(req, res) {
         }).join('\n')
         return `## ${sec.section === 'MATH' ? 'Math' : 'Reading and Writing'} (표 환산 기준값 ${sec.anchor})\n${mods}`
       }).join('\n\n')
+      const level = inp.level === 'hard' ? '어려움(Hard 비중이 높은 시험지)' : inp.level === 'easy' ? '쉬움(Easy 비중이 높은 시험지)' : '보통(공식 구성)'
       const raw = await claude({
         model: SMART, max_tokens: 3000, schema: SCORE_SCHEMA, effort: 'medium',
         system: [
           'You are a digital SAT score estimator. Judge the scaled score of a practice test the way the College Board does, then explain it in Korean.',
           'How the digital SAT is scored: each section (Reading and Writing, Math) is a two-stage multistage adaptive test. Module 1 has a fixed mix of easy, medium and hard questions; performance on it routes the student to a Harder or an Easier Module 2. Scoring uses item response theory: harder questions carry more weight, missing easy questions costs more than missing hard ones, and the route caps the range. Section scores are 200-800 in steps of 10; total 400-1600.',
           'Practical calibration (from released Bluebook practice tests): on the Harder route, 0-1 misses in a section is about 780-800, each further miss usually costs 10-20 points near the top and more if the misses are easy/medium items; around 70% correct on the Harder route is roughly 600-650. The Easier route rarely goes above about 650 even with very few misses, and 50% correct there is roughly 420-470.',
+          'The test may be set harder or easier than an official form (시험 난이도 설정). Like equating on real forms: on a harder form each miss costs fewer points, on an easier form each miss costs more. The table estimate already weights misses by difficulty; keep that direction.',
           'This app scores every question (the real test has a few unscored pretest items per module), so judge by proportions and by which difficulties were missed, not by raw counts alone.',
           'You are given a table-based estimate ("기준값") from accuracy and route only. Start from it and adjust for the difficulty mix of misses (easy misses lower, hard-only misses raise); stay within about 60 points of it unless the evidence is strong, and say why.',
           'gains: at most 3. why: 한국어 한두 문장(경로, 어떤 난이도를 놓쳤는지, 기준값과 다른 이유). summary: 한국어 한두 문장 총평. gains[].why: 이걸 맞혔으면 왜 점수가 많이 오르는지.',
           'sections in the same order as given, section is "RW" or "MATH". gains = up to 3 missed questions that would have raised the score most. Korean text: short and concrete, no emoji, no markdown.',
         ].join('\n'),
-        content: text,
+        content: `시험 난이도 설정: ${level}\n\n${text}`,
       })
       const o = raw || {}
       const r10 = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round((Number(v) || 0) / 10) * 10))

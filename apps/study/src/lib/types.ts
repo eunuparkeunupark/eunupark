@@ -94,6 +94,8 @@ export interface Attempt {
   mode?: 'test' | 'tutor'
   /** Questions are AI look-alikes (later modules are made the same way) */
   ai?: boolean
+  /** test difficulty (easy / normal / hard); missing = normal */
+  level?: 'easy' | 'normal' | 'hard'
 }
 
 export interface MyWord {

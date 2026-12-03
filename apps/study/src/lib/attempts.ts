@@ -1,4 +1,4 @@
-import { MODULE_MIN, buildModule, MIX_M1, MIX_M2_EASY, MIX_M2_HARD, MODULE_BP, scoreModule } from './blueprint'
+import { MODULE_MIN, buildModule, mixFor, MODULE_BP, routeShare, scoreModule, type Level } from './blueprint'
 import { isCorrect } from './grading'
 import type { Attempt, ModuleState, Progress, Question, Section, TestKind } from './types'
 
@@ -17,7 +17,7 @@ export function nextNo(list: Attempt[]) {
 export function makeAttempt(p: {
   no: number; kind: TestKind; title?: string; modules: ModuleState[]; pausable: boolean; adaptive: boolean
   minutesPerModule: number | null; timeLabel: string; extended: boolean
-  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }; mode?: 'test' | 'tutor'; ai?: boolean
+  plan?: Section[]; limitBySection?: { RW: number | null; MATH: number | null }; mode?: 'test' | 'tutor'; ai?: boolean; level?: Level
 }): Attempt {
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -25,6 +25,7 @@ export function makeAttempt(p: {
     pausable: p.pausable, adaptive: p.adaptive, timeLabel: p.timeLabel, minutesPerModule: p.minutesPerModule,
     extended: p.extended, modules: p.modules, current: 0, plan: p.plan, limitBySection: p.limitBySection, mode: p.mode ?? 'test',
     ...(p.ai ? { ai: true } : {}),
+    ...(p.level && p.level !== 'normal' ? { level: p.level } : {}),
   }
 }
 
@@ -40,12 +41,12 @@ export function buildNextModule(a: Attempt, bank: Question[], bankById: Map<stri
   const limitSec = a.limitBySection ? a.limitBySection[section] : prev.limitSec
   if (sameSection) {
     const qs = prev.qids.map(id => bankById.get(id)!).filter(Boolean)
-    const need = Math.round(0.63 * qs.length)               // ≈ 17 of 27 (R&W), 14 of 22 (Math)
+    const need = Math.round(routeShare(a.level) * qs.length)  // normal ≈ 17 of 27 (R&W), 14 of 22 (Math)
     const hard = scoreModule(qs, prev.answers) >= need
-    const { questions } = buildModule(pool, MODULE_BP[section], hard ? MIX_M2_HARD : MIX_M2_EASY, prog, used)
+    const { questions } = buildModule(pool, MODULE_BP[section], mixFor(a.level, hard ? 'm2hard' : 'm2easy'), prog, used)
     return { ...newModule('Module 2', questions.map(q => q.id), limitSec, hard ? 'hard' : 'easy'), section }
   }
-  const { questions } = buildModule(pool, MODULE_BP[section], MIX_M1, prog, used)
+  const { questions } = buildModule(pool, MODULE_BP[section], mixFor(a.level, 'm1'), prog, used)
   return { ...newModule('Module 1', questions.map(q => q.id), limitSec), section }
 }
 

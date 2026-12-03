@@ -10,9 +10,10 @@ import DiffBars from '../components/DiffBars'
 import QuestionPreview from '../components/QuestionPreview'
 import { useApp } from '../lib/app'
 import {
-  buildCustom, buildModule, diffRank, MATH_STRUCTURE, MIX_M1, MIX_M2_HARD, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
+  buildCustom, buildModule, diffRank, LEVEL_LABEL, MATH_STRUCTURE, mixFor, MODULE_BP, MODULE_MIN, moduleSize, RW_STRUCTURE, skillRank, sortOfficial, standardMinutes,
   type CustomRow,
 } from '../lib/blueprint'
+import type { Level } from '../lib/blueprint'
 import { KIND_LABEL, makeAttempt, newModule, nextNo } from '../lib/attempts'
 import type { Difficulty, ModuleState, Question, Section, TestKind } from '../lib/types'
 
@@ -63,6 +64,7 @@ export default function NewTest() {
   // ----- right: test config -----
   const [kind, setKind] = useState<TestKind>('rw')
   const [halfMod, setHalfMod] = useState<1 | 2>(1)
+  const [level, setLevel] = useState<Level>('normal')
   const [useAi, setUseAi] = useState(false)
   const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
   const [bpSec, setBpSec] = useState<Section>('RW')   // which section's table to show for Full TEST
@@ -158,7 +160,7 @@ export default function NewTest() {
       mods = [{ ...newModule('Custom', qs.map(q => q.id), limit), section }]
     } else {
       for (const x of planSecs) if (!bank.some(q => q.section === x)) { setMsg(`${SEC_NAME[x]} 문제가 문제은행에 없어. 먼저 가져와줘.`); return }
-      const r = buildModule(bank.filter(q => q.section === sec0), MODULE_BP[sec0], isHalf && halfMod === 2 ? MIX_M2_HARD : MIX_M1, progress, new Set())
+      const r = buildModule(bank.filter(q => q.section === sec0), MODULE_BP[sec0], mixFor(level, isHalf && halfMod === 2 ? 'm2hard' : 'm1'), progress, new Set())
       shortfall = r.shortfall
       if (r.questions.length === 0) { setMsg('문제은행이 비어 있어. 먼저 문제를 가져와줘.'); return }
       mods = [{ ...newModule(isHalf && halfMod === 2 ? 'Module 2' : 'Module 1', r.questions.map(q => q.id), limit, isHalf && halfMod === 2 ? 'hard' : undefined), section: sec0 }]
@@ -185,8 +187,8 @@ export default function NewTest() {
     const all = await store.listAttempts()
     const tl = mode === 'tutor' ? 'Tutor' : timeOpt === 'unl' ? 'Unlimited' : `${minutesText} min${timeOpt === 'ext' ? ' (2x)' : ''}`
     const a = makeAttempt({
-      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1, ai: isAi || undefined,
-      title: isAi ? `${KIND_LABEL[kind]} · AI` : undefined,
+      no: nextNo(all), kind, modules: mods, pausable, adaptive: plan.length > 1, ai: isAi || undefined, level: kind === 'custom' ? undefined : level,
+      title: kind !== 'custom' && (isAi || level !== 'normal') ? [KIND_LABEL[kind], level !== 'normal' ? LEVEL_LABEL[level] : '', isAi ? 'AI' : ''].filter(Boolean).join(' · ') : undefined,
       minutesPerModule: min, timeLabel: tl, extended: timeOpt === 'ext',
       mode, plan: kind === 'custom' ? undefined : plan, limitBySection: kind === 'custom' ? undefined : { RW: bySec('RW'), MATH: bySec('MATH') },
     })
@@ -335,6 +337,11 @@ export default function NewTest() {
               <div className="pillgroup">
                 <button className={`pill ${halfMod === 1 ? 'on' : ''}`} onClick={() => setHalfMod(1)}>Module 1 · 쉬움</button>
                 <button className={`pill ${halfMod === 2 ? 'on' : ''}`} onClick={() => setHalfMod(2)}>Module 2 · 어려움</button>
+              </div>
+            )}
+            {kind !== 'custom' && (
+              <div className="pillgroup level-row">
+                {(['easy', 'normal', 'hard'] as Level[]).map(l => <button key={l} className={`pill ${level === l ? 'on' : ''}`} title="시험 전체 난이도 (Module 1/2 경로와 별개)" onClick={() => setLevel(l)}>난이도 · {LEVEL_LABEL[l]}</button>)}
               </div>
             )}
             <button className={`pill wide ${kind === 'custom' ? 'on' : ''}`} onClick={() => { setKind('custom'); if (rows.length === 0 && selected.size === 0) addRow() }}>CUSTOM</button>
