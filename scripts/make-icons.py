@@ -34,6 +34,7 @@ APPS = {
     'connect': ('apps/connect/public', 'C', '#79a6b0'),
     'games': ('apps/games', 'G', '#b451de'),
     'design': ('apps/design', 'D', '#e05a9c'),
+    'video': ('apps/video', 'V', '#7b52c4'),
     'pin': ('apps/pin/public', 'P', '#ef7b45'),
 }
 

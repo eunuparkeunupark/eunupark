@@ -1,0 +1,1476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<script>window.__videoAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
+<style>
+:root{
+  --w-app:#7b52c4;
+  --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#d9d9d9;
+  --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#666; --sel:#3d85c6; --ph:#f26b1d; --danger:#c5221f;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--w-font);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.view{position:absolute;inset:0}
+
+/* ---------- Home ---------- */
+#home{overflow:auto;display:flex;flex-direction:column}
+#home .w-header{flex:none}
+.home-wrap{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:12px 16px 48px}
+.home-card{width:min(612px,100%);background:var(--surface);border-radius:32px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.08);border:1px solid #e6e6e6;padding:22px 20px 28px;box-sizing:border-box}
+.home-card h2{font-size:18px;font-weight:700;margin:0 0 10px;letter-spacing:-.01em}
+.home-card h2:not(:first-child){margin-top:22px}
+.hrow{display:flex;flex-wrap:wrap;gap:14px 18px}
+.tile{height:76px;min-width:40px;background:var(--surface);border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.08);border:1px solid #ececec;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;transition:transform .12s,box-shadow .12s;position:relative;box-sizing:border-box;padding:0 6px}
+.tile:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.tile .ar{font-size:14px;color:#8a8a8a;font-weight:500}
+.tile .px{font-size:10px;color:#9a9a9a;font-variant-numeric:tabular-nums;line-height:1.15}
+.tile .nm{font-size:14px;font-weight:500;color:var(--fg);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .du{font-size:10.5px;color:#9a9a9a;font-variant-numeric:tabular-nums}
+.tile.rec{width:124px}
+.tile .x{position:absolute;right:4px;top:4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:#999;opacity:0;transition:opacity .12s}
+.tile .x:hover{background:#f0f0f0;color:var(--danger)}
+.tile:hover .x,.tile .x:focus-visible{opacity:1}
+@media (hover:none){.tile .x{opacity:1}}
+.tile.upload{width:124px;background:#eee;color:#aaa;cursor:default;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tile.upload:hover{transform:none}
+.tile.upload .t{font-size:13px;line-height:1.3}
+.soon{position:absolute;right:6px;top:6px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--w-app);color:#fff;border-radius:99px;padding:2px 6px}
+.empty{color:var(--muted);font-size:13px;padding:6px 0}
+
+/* ---------- Editor ---------- */
+#editor{display:flex;flex-direction:column;gap:12px;padding:12px 14px;box-sizing:border-box;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.ed-top{flex:none;height:46px;background:var(--surface);border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.14),0 4px 14px rgba(0,0,0,.07);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 8px;gap:8px}
+.ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px}
+.ed-top .r{justify-content:flex-end}
+.tb{width:32px;height:27px;border-radius:5px;background:var(--btn);display:grid;place-items:center;color:#111;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.tb:hover{background:var(--btn-h);--ic-bg:var(--btn-h)}
+.tb.on{background:var(--btn-on);color:#fff;--ic-bg:var(--btn-on)}
+.tb svg.i{width:19px;height:19px}
+.ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:6px;white-space:nowrap}
+.ed-name{font-size:13px;font-weight:600;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px;color:#333}
+.ed-body{flex:1;min-height:0;display:grid;gap:14px;grid-template-columns:var(--cols,1fr)}
+.panel{background:var(--surface);border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.07);min-height:0;min-width:0;box-sizing:border-box}
+.ed-center{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+.ed-center .ph-empty{flex:1;border-radius:18px;background:#e3e3e3}
+#pv{flex:1.25;min-height:120px;position:relative;display:grid;place-items:center}
+#pv canvas{display:block;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#000;touch-action:none}
+
+/* timeline */
+#tl{flex:1;min-height:150px;position:relative;background:var(--surface);border:1px solid #cfcfcf}
+.tl-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
+.tl-inner{position:relative;min-height:100%;--rh:60px}
+.tl-ruler{position:sticky;top:0;z-index:4;height:18px;display:flex;background:#fff;border-bottom:1px solid var(--line);cursor:ew-resize;touch-action:none}
+.tl-corner{position:sticky;left:0;z-index:5;width:44px;flex:none;background:#fff;border-right:1px solid var(--line)}
+.tl-ticks{position:relative;flex:none;height:100%}
+.tl-ticks span{position:absolute;top:0;height:100%;border-left:1px solid #cfcfcf;font-size:9.5px;color:#888;padding-left:3px;line-height:18px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.tl-row{display:flex;height:var(--rh);border-bottom:1px solid var(--line)}
+.tl-head{position:sticky;left:0;z-index:3;width:44px;flex:none;display:grid;place-items:center;font-size:11px;font-weight:500;color:#111;text-align:center;overflow:hidden;word-break:break-all;line-height:1.1;user-select:none;border-right:1px solid rgba(0,0,0,.06)}
+.tl-head input{width:40px;font-size:11px;border:0;border-radius:3px;padding:2px;text-align:center;box-sizing:border-box}
+.tl-lane{position:relative;flex:none;height:100%}
+.tl-lane.drop{background:rgba(61,133,198,.08)}
+.tl-add{display:flex;height:24px}
+.tl-add button{position:sticky;left:0;width:44px;height:24px;color:#888;font-size:16px;line-height:1}
+.tl-add button:hover{color:#111;background:#f2f2f2}
+.tl-ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ph);z-index:6;pointer-events:none}
+.tl-ph::before{content:'';position:absolute;top:0;left:-4px;border:5px solid transparent;border-top-color:var(--ph)}
+.clip{position:absolute;top:0;height:100%;box-sizing:border-box;border-radius:0;cursor:grab;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.25);background-size:auto 100%;background-repeat:repeat-x;background-position:left center;touch-action:none;user-select:none}
+.clip:active{cursor:grabbing}
+.clip.sel{outline:3px solid #6aa1d8;outline-offset:-3px;border-radius:6px;z-index:2}
+.clip .badge{position:absolute;left:4px;top:3px;width:13px;height:13px;border:1.3px solid #fff;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:8px;font-weight:700;line-height:1;pointer-events:none;box-sizing:border-box}
+.clip .badge svg{width:7px;height:7px;fill:#fff;stroke:none}
+.clip .lbl{position:absolute;left:10px;right:6px;top:50%;transform:translateY(-50%);font-size:13px;color:#222;white-space:pre-line;overflow:hidden;text-overflow:ellipsis;line-height:1.25;max-height:calc(100% - 16px);pointer-events:none;padding-top:6px}
+.clip.k-audio .lbl{color:#fff;text-align:center}
+.clip.missing{background:repeating-linear-gradient(45deg,#ddd 0 6px,#eee 6px 12px)!important}
+.clip.missing .lbl{color:#a33;font-size:11px}
+.clip .h{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1}
+.clip .h.l{left:0}.clip .h.r{right:0}
+.clip.sel .h{background:rgba(106,161,216,.35)}
+
+/* files panel */
+#fp{display:flex;flex-direction:column;padding:10px 10px 12px;gap:8px;overflow:hidden}
+.fp-top{display:flex;gap:6px;align-items:center}
+.fp-tabs{display:flex;gap:4px;flex:1}
+.fp-tabs button{height:22px;padding:0 9px;border-radius:99px;font-size:11px;font-weight:600;color:#555;border:1px solid #ddd}
+.fp-tabs button.on{background:#222;color:#fff;border-color:#222}
+.fp-ib{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:#444}
+.fp-ib:hover{background:#efefef}
+.fp-ib svg.i{width:15px;height:15px}
+.fp-path{display:flex;align-items:center;gap:4px;height:20px;border-radius:99px;background:#d9d9d9;padding:0 4px 0 6px;font-size:10px;color:#222;min-width:0}
+.fp-path span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.fp-path button{width:16px;height:16px;display:grid;place-items:center;border-radius:50%}
+.fp-path button:hover{background:#c8c8c8}
+.fp-path svg.i{width:12px;height:12px}
+.fp-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:12px 10px;align-content:start;padding:4px 2px}
+.ft{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:9.5px;color:#222;text-align:center;border-radius:8px;padding:3px 2px;cursor:pointer;user-select:none;min-width:0}
+.ft:hover{background:#f3f3f3}
+.ft.sel{background:#e7eef7}
+.ft .th{width:66px;height:54px;display:grid;place-items:center;position:relative}
+.ft .th img{max-width:66px;max-height:54px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.25);object-fit:cover;display:block}
+.ft.k-video .th img{width:66px;height:46px;background:#111}
+.ft .th .play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.ft .th .play svg{width:16px;height:16px;fill:#fff;opacity:.9}
+.ft .th .note{width:50px;height:46px;border-radius:9px;background:#6fa8dc;display:grid;place-items:center;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.ft .th .note svg{width:16px;height:16px}
+.ft .nm{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-msg{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-align:center;padding:24px 6px}
+.fp-info{flex:none;background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.14),0 4px 14px rgba(0,0,0,.1);padding:12px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;margin:0 -2px}
+.fp-info .pvw{width:100%;max-width:140px;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#111;position:relative;display:grid;place-items:center;margin-bottom:8px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer}
+.fp-info .pvw img,.fp-info .pvw video{width:100%;height:100%;object-fit:cover;display:block}
+.fp-info .pvw .play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.fp-info .pvw .play svg{width:30px;height:30px;fill:#fff;opacity:.92}
+.fp-info .pvw.audio{background:#6fa8dc;color:#fff}
+.fp-info b{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-info small{font-size:11px;color:#333;font-variant-numeric:tabular-nums}
+.fp-info .add{margin-top:8px}
+
+/* properties panel */
+#props{padding:10px 12px 14px;overflow:auto;font-size:13px}
+.pp-tabs{display:flex;gap:4px;margin-bottom:16px}
+.pp-tabs button{height:20px;padding:0 9px;border-radius:99px;font-size:10px;font-weight:600;color:#333;background:#eee;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.pp-tabs button.on{background:#fff;box-shadow:0 0 0 1px #bbb,0 1px 2px rgba(0,0,0,.15)}
+.pp-row{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:6px;margin:0 0 14px}
+.pp-row>label{font-size:13px;color:#222;white-space:nowrap}
+.pp-row output{font-size:9.5px;font-weight:700;min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+.pp-xy{display:flex;gap:6px}
+.pp-pill{display:flex;align-items:center;gap:2px;background:#ddd;border-radius:99px;height:18px;padding:0 6px;font-size:9px;font-weight:700;flex:1;min-width:0}
+.pp-pill input{width:100%;min-width:0;border:0;background:transparent;font-size:9.5px;font-weight:700;text-align:center;padding:0}
+.pp-sep{height:18px}
+.pp-in{width:100%;box-sizing:border-box;border:1px solid #d6d6d6;border-radius:8px;padding:6px 8px;font-size:13px;background:#fff;resize:vertical}
+.pp-num{width:64px;box-sizing:border-box;border:1px solid #d6d6d6;border-radius:6px;padding:3px 6px;font-size:12px;font-variant-numeric:tabular-nums}
+.pp-check{display:flex;align-items:center;gap:6px;font-size:12px;margin:0 0 10px}
+.pp-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.pp-actions button,.pp-preset{height:28px;padding:0 10px;border-radius:8px;background:#eee;font-size:12px;font-weight:600}
+.pp-actions button:hover,.pp-preset:hover{background:#e2e2e2}
+.pp-actions .del{color:var(--danger)}
+.pp-presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pp-title{font-size:15px;font-weight:700;margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-meta{font-size:12px;color:var(--muted);line-height:1.7;font-variant-numeric:tabular-nums}
+.pp-warn{font-size:12px;color:#a33;margin:0 0 10px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:#c9c9c9}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:#c9c9c9}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #bbb,0 1px 3px rgba(0,0,0,.3);margin-top:-3.5px}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #bbb,0 1px 3px rgba(0,0,0,.3)}
+input[type=color]{width:34px;height:24px;border:1px solid #ccc;border-radius:6px;padding:1px;background:#fff}
+
+/* dialogs, menu, toast */
+dialog{border:0;border-radius:18px;padding:22px;box-shadow:var(--w-sh-pop);width:min(360px,calc(100vw - 32px));box-sizing:border-box;font-size:14px}
+dialog::backdrop{background:rgba(20,20,20,.28)}
+dialog h3{margin:0 0 14px;font-size:18px}
+.dl-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.dl-row label{width:84px;color:#444;font-size:13px}
+.dl-row input:not([type=color]),.dl-row select{flex:1;min-width:0;height:34px;border:1px solid #d0d0d0;border-radius:8px;padding:0 10px;box-sizing:border-box;background:#fff}
+.dl-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.dl-btns .left{margin-right:auto}
+.dl-meta{color:var(--muted);font-size:13px;margin:0 0 14px;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:99px;background:#eee;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--w-app);transition:width .15s}
+.dl-status{font-size:12px;color:var(--muted);min-height:16px;font-variant-numeric:tabular-nums}
+.menu{position:fixed;z-index:3000;background:#fff;border-radius:10px;box-shadow:var(--w-sh-pop);border:1px solid #e6e6e6;padding:4px;display:flex;flex-direction:column;min-width:150px}
+.menu button{height:32px;text-align:left;padding:0 10px;border-radius:6px;font-size:13px}
+.menu button:hover{background:#f2f2f2}
+.menu button.del{color:var(--danger)}
+.menu button:disabled{opacity:.4;cursor:default;background:none}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
+#toast.on{opacity:1}
+#pool{position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none}
+#pool video,#pool audio{width:2px;height:2px}
+
+@media (max-width:760px){
+  .ed-body{grid-template-columns:1fr!important}
+  #fp,#props{position:fixed;top:70px;bottom:12px;width:min(280px,82vw);z-index:20;box-shadow:var(--w-sh-pop)}
+  #fp{left:12px}
+  #props{right:12px}
+  .ed-name,.ed-time{display:none}
+  .ed-top .c{gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home" class="view" hidden>
+  <header class="w-header">
+    <div class="w-header-left"><span class="w-logo" aria-label="EP Video"><span class="w-logo-why">Why</span><span class="w-logo-name">Video</span></span></div>
+    <div class="w-header-center"></div>
+    <div class="w-header-right"><div id="account"></div></div>
+  </header>
+  <div class="home-wrap">
+    <div class="home-card">
+      <h2>New</h2>
+      <div class="hrow" id="newRow"></div>
+      <h2>Record</h2>
+      <div class="hrow" id="recRow"></div>
+      <h2>Upload</h2>
+      <div class="hrow">
+        <div class="tile upload" aria-disabled="true" title="Coming soon"><span class="soon">Soon</span><span class="t">Upload File<br>.EPVD</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="editor" class="view" hidden>
+  <div class="ed-top">
+    <div class="l">
+      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
+      <span class="ed-time" id="edTime">0:00.0</span>
+    </div>
+    <div class="c">
+      <button class="tb" data-ui="timeline" title="Timeline" aria-label="Timeline"></button>
+      <button class="tb" data-ui="preview" title="Preview" aria-label="Preview"></button>
+      <button class="tb" data-ui="props" title="Properties" aria-label="Properties"></button>
+      <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
+    </div>
+    <div class="r">
+      <span class="ed-name" id="edName"></span>
+      <button class="tb" id="bExport" title="Export MP4" aria-label="Export"></button>
+      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
+    </div>
+  </div>
+  <div class="ed-body" id="edBody">
+    <aside class="panel" id="fp"></aside>
+    <div class="ed-center">
+      <div id="pv"><canvas id="pvCanvas"></canvas></div>
+      <div id="tl">
+        <div class="tl-scroll" id="tlScroll">
+          <div class="tl-inner" id="tlInner">
+            <div class="tl-ruler" id="tlRuler"><div class="tl-corner"></div><div class="tl-ticks" id="tlTicks"></div></div>
+            <div id="tlRows"></div>
+            <div class="tl-add"><button id="bAddTrack" title="Add track" aria-label="Add track">+</button></div>
+            <div class="tl-ph" id="tlPh"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ph-empty" id="centerEmpty" hidden></div>
+    </div>
+    <aside class="panel" id="props"></aside>
+  </div>
+</section>
+
+<dialog id="dlgCustom">
+  <h3>Custom size</h3>
+  <div class="dl-row"><label for="cW">Width</label><input id="cW" type="number" min="16" max="4096" step="2" value="1280"></div>
+  <div class="dl-row"><label for="cH">Height</label><input id="cH" type="number" min="16" max="4096" step="2" value="720"></div>
+  <div class="dl-btns"><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="cOk">Create</button></div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h3>Project</h3>
+  <div class="dl-row"><label for="sName">Name</label><input id="sName" maxlength="80"></div>
+  <div class="dl-row"><label for="sW">Width</label><input id="sW" type="number" min="16" max="4096" step="2"></div>
+  <div class="dl-row"><label for="sH">Height</label><input id="sH" type="number" min="16" max="4096" step="2"></div>
+  <div class="dl-row"><label for="sFps">FPS</label><select id="sFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></div>
+  <div class="dl-row"><label for="sBg">Background</label><input id="sBg" type="color"></div>
+  <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
+</dialog>
+
+<dialog id="dlgExport">
+  <h3>Export</h3>
+  <p class="dl-meta" id="xMeta"></p>
+  <div class="bar"><i id="xBar"></i></div>
+  <div class="dl-status" id="xStatus"></div>
+  <div class="dl-btns"><button class="w-btn w-in" id="xCancel">Cancel</button><button class="w-btn w-primary" id="xGo">Export MP4</button></div>
+</dialog>
+
+<input type="file" id="fileIn" accept="video/*,image/*,audio/*" multiple hidden>
+<input type="file" id="relinkIn" accept="video/*,image/*,audio/*" hidden>
+<div id="pool"></div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import { Muxer, ArrayBufferTarget } from './vendor/mp4-muxer.js';
+
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const pad = (n) => String(n).padStart(2, '0');
+const fmt = (s) => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`; };
+const fmtT = (s) => { s = Math.max(0, s || 0); return `${fmt(s)}.${Math.floor((s % 1) * 10 + 1e-6)}`; };
+const fmtSize = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + 'GB' : b >= 1e6 ? Math.round(b / 1e6) + 'MB' : Math.max(1, Math.round(b / 1e3)) + 'KB';
+const fmtDate = (ms) => { const d = new Date(ms); return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`; };
+const even = (n) => Math.max(16, Math.min(4096, Math.round((+n || 0) / 2) * 2));
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+
+const SVG = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24"${extra}>${d}</svg>`;
+const IC = {
+  play: SVG('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>'),
+  pause: SVG('<rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/>'),
+  timeline: SVG('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M3 12h18M3 16h18M7.5 4v16M12 4v16M16.5 4v16"/>', ' style="stroke-width:1.3"'),
+  monitor: SVG('<rect x="3" y="4" width="18" height="12.5" rx="1.5"/><path d="M8.5 20h7M12 16.5V20"/>'),
+  sliders: SVG('<path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="15" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="12" cy="8" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="18" cy="14" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/>'),
+  folder: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
+  download: SVG('<path d="M12 3.5v11.5M7 10l5 5 5-5M4.5 20h15"/>', ' style="stroke-width:2"'),
+  gear: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M19.4 13a7.8 7.8 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+  back: SVG('<path d="M15 5l-7 7 7 7"/>', ' style="stroke-width:2.4"'),
+  plus: SVG('<path d="M12 5v14M5 12h14"/>'),
+  x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', ' style="stroke-width:2.2"'),
+  note: SVG('<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>', ' style="stroke-width:2"'),
+  openDir: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v1M3 7.5v10A1.5 1.5 0 0 0 4.5 19h13l3.5-7H7z"/>'),
+  refresh: SVG('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>'),
+};
+const PLAYTRI = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
+const FOLDER_TILE = '<svg viewBox="0 0 66 50" width="66" height="50"><path d="M2 8a4 4 0 0 1 4-4h17l5 5h32a4 4 0 0 1 4 4v1H2z" fill="#5b95cf"/><path d="M2 14h62l-3 32a4 4 0 0 1-4 3.6H9A4 4 0 0 1 5 46z" fill="#6fa8dc"/></svg>';
+const BADGE = {
+  text: 'T',
+  video: '<svg viewBox="0 0 10 10"><path d="M3 2v6l5-3z"/></svg>',
+  audio: '<svg viewBox="0 0 10 10"><path d="M4 1.5v5.2a1.6 1.6 0 1 0 1 1.5V3.3l3-.8V1z"/></svg>',
+  image: '<svg viewBox="0 0 10 10"><path d="M1.5 8l2.5-3 1.6 1.8L7 5l1.5 3z"/></svg>',
+};
+
+/* ================= IndexedDB (media files, folder handle) ================= */
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((ok, bad) => {
+    const r = indexedDB.open('epvideo', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('media'); r.result.createObjectStore('handles'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  }));
+  const run = async (store, mode, fn) => {
+    const db = await open();
+    return new Promise((ok, bad) => {
+      const t = db.transaction(store, mode); const req = fn(t.objectStore(store));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => bad(t.error); t.onabort = () => bad(t.error);
+    });
+  };
+  return {
+    get: (s, k) => run(s, 'readonly', (x) => x.get(k)),
+    put: (s, k, v) => run(s, 'readwrite', (x) => x.put(v, k)),
+    del: (s, k) => run(s, 'readwrite', (x) => x.delete(k)),
+  };
+})();
+
+/* ================= projects store (account Firestore or this browser) ================= */
+const LKEY = 'epvideo-projects';
+const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
+const DATA_KEYS = ['fps', 'bg', 'tracks', 'clips'];
+const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
+const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'No name', w: d.w || 1920, h: d.h || 1080, duration: d.duration || 0, updated: d.updated || 0, ...x }; };
+const store = {
+  mode: 'local', col: null, list: [],
+  async init(auth) {
+    if (!auth) { this.list = localList(); return; }
+    this.mode = 'db'; this.col = auth.col('projects');
+    try {
+      const snap = await this.col.get();
+      this.list = snap.docs.map((d) => fromDoc(d.id, d.data())).filter(Boolean);
+      const local = localList();
+      for (const p of local) if (!this.list.find((x) => x.id === p.id)) { await this.col.doc(p.id).set(toDoc(p)); this.list.push(p); }
+      if (local.length) try { localStorage.removeItem(LKEY); } catch {}
+    } catch (e) {
+      console.error('load projects', e); this.mode = 'local'; this.list = localList();
+      toast('Couldn’t reach your account. Saving in this browser.');
+    }
+  },
+  local() { try { localStorage.setItem(LKEY, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
+  async save(p) {
+    const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
+    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+    else this.local();
+  },
+  async remove(id) {
+    this.list = this.list.filter((x) => x.id !== id);
+    if (this.mode === 'db') { try { await this.col.doc(id).delete(); } catch (e) { console.error(e); } } else this.local();
+  },
+};
+
+/* ================= media ================= */
+const MEDIA = new Map(); // key -> media
+const SESSION = new Set(); // keys added with "Add files"
+const EXT = { video: ['mp4', 'webm', 'mov', 'm4v', 'mkv', 'ogv'], image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'svg'], audio: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'flac', 'opus'] };
+const kindByExt = (name) => { const e = (name.split('.').pop() || '').toLowerCase(); return Object.keys(EXT).find((k) => EXT[k].includes(e)) || null; };
+const kindOf = (type, name) => (type || '').startsWith('video/') ? 'video' : (type || '').startsWith('image/') ? 'image' : (type || '').startsWith('audio/') ? 'audio' : kindByExt(name);
+const mediaKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+const metaOf = (m) => ({ key: m.key, name: m.name, size: m.size, lastModified: m.lastModified, type: m.type, kind: m.kind, duration: m.duration || 0, w: m.w || 0, h: m.h || 0 });
+const waitEv = (el, ok, ms = 8000) => new Promise((res, rej) => {
+  const t = setTimeout(() => { done(); rej(new Error('timeout')); }, ms);
+  const y = () => { done(); res(); }; const n = () => { done(); rej(new Error('media error')); };
+  const done = () => { clearTimeout(t); el.removeEventListener(ok, y); el.removeEventListener('error', n); };
+  el.addEventListener(ok, y); el.addEventListener('error', n);
+});
+const probing = new Map();
+function probe(file) {
+  const key = mediaKey(file);
+  const have = MEDIA.get(key); if (have && !have.missing) return Promise.resolve(have);
+  if (probing.has(key)) return probing.get(key);
+  const p = (async () => {
+    const kind = kindOf(file.type, file.name);
+    const m = { key, name: file.name, size: file.size, lastModified: file.lastModified, type: file.type, kind, blob: file, url: URL.createObjectURL(file), duration: 0, w: 0, h: 0 };
+    try {
+      if (kind === 'image') {
+        const img = new Image(); img.src = m.url; await img.decode();
+        m.img = img; m.w = img.naturalWidth || 1; m.h = img.naturalHeight || 1; m.thumb = m.url;
+      } else if (kind === 'video') {
+        const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = m.url;
+        await waitEv(v, 'loadedmetadata');
+        m.duration = isFinite(v.duration) ? v.duration : 0; m.w = v.videoWidth || 16; m.h = v.videoHeight || 9;
+        try {
+          v.currentTime = Math.min(0.5, m.duration / 3 || 0); await waitEv(v, 'seeked', 5000);
+          const c = document.createElement('canvas'); c.height = 90; c.width = Math.max(1, Math.round(90 * m.w / m.h));
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); m.thumb = c.toDataURL('image/jpeg', 0.7);
+        } catch {}
+        v.removeAttribute('src'); v.load();
+      } else if (kind === 'audio') {
+        const a = new Audio(); a.preload = 'metadata'; a.src = m.url;
+        await waitEv(a, 'loadedmetadata'); m.duration = isFinite(a.duration) ? a.duration : 0;
+      } else m.error = true;
+    } catch { m.error = true; }
+    MEDIA.set(key, m); probing.delete(key);
+    return m;
+  })();
+  probing.set(key, p);
+  return p;
+}
+let quotaWarned = false;
+function ensureSaved(m) {
+  if (m.saved || !m.blob) return;
+  m.saved = true;
+  idb.put('media', m.key, { blob: m.blob, name: m.name, type: m.type, lastModified: m.lastModified, size: m.size }).catch(() => {
+    m.saved = false; if (!quotaWarned) { quotaWarned = true; toast('This browser couldn’t keep a copy of the file. Keep the original.'); }
+  });
+}
+async function loadProjectMedia() {
+  const keys = [...new Set(P.clips.filter((c) => c.media).map((c) => c.media.key))];
+  await Promise.all(keys.map(async (k) => {
+    const have = MEDIA.get(k); if (have && !have.missing) return;
+    let rec = null; try { rec = await idb.get('media', k); } catch {}
+    if (rec && rec.blob) {
+      const f = new File([rec.blob], rec.name, { type: rec.type, lastModified: rec.lastModified });
+      const m = await probe(f); m.saved = true;
+    } else {
+      const c = P.clips.find((x) => x.media && x.media.key === k);
+      MEDIA.set(k, { ...c.media, missing: true });
+    }
+  }));
+}
+
+/* ================= project model ================= */
+const TRACK_COLORS = ['#ea9999', '#f6b26b', '#c27ba0', '#3d85c6', '#f1c232', '#990000', '#93c47d', '#8e7cc3', '#76a5af', '#e06666'];
+const TEXT_COLORS = ['#6fa8dc', '#ffd966', '#6aa84f', '#e06666', '#b4a7d6', '#76a5af'];
+const PRESET_SIZES = [{ ar: '16:9', w: 2560, h: 1440 }, { ar: '16:9', w: 1920, h: 1080 }, { ar: '9:16', w: 1080, h: 1920 }, { ar: '4:3', w: 1440, h: 1080 }];
+let P = null, SEL = null, T = 0, pps = 60, playing = false;
+const HW = 44, RULER_H = 18, ADD_H = 24;
+
+function newProject(w, h) {
+  let n = store.list.length + 1; const names = new Set(store.list.map((p) => p.name));
+  while (names.has('No name ' + n)) n++;
+  return {
+    id: uid(), name: 'No name ' + n, w: even(w), h: even(h), fps: 30, bg: '#000000', duration: 0, updated: Date.now(),
+    tracks: ['Text', 'Text2', '', '', '', ''].map((name, i) => ({ id: uid(), name, color: TRACK_COLORS[i] })),
+    clips: [],
+  };
+}
+function normalize(p) {
+  p = JSON.parse(JSON.stringify(p));
+  p.fps = p.fps || 30; p.bg = p.bg || '#000000';
+  if (!Array.isArray(p.tracks) || !p.tracks.length) p.tracks = ['Text', 'Text2', '', '', '', ''].map((name, i) => ({ id: uid(), name, color: TRACK_COLORS[i] }));
+  if (!Array.isArray(p.clips)) p.clips = [];
+  const ids = new Set(p.tracks.map((t) => t.id));
+  p.clips = p.clips.filter((c) => ids.has(c.track));
+  return p;
+}
+const duration = () => P ? P.clips.reduce((a, c) => Math.max(a, c.start + c.dur), 0) : 0;
+const trackIndex = (id) => P.tracks.findIndex((t) => t.id === id);
+const selClip = () => P && SEL ? P.clips.find((c) => c.id === SEL) || null : null;
+const mediaOf = (c) => c.media ? MEDIA.get(c.media.key) : null;
+const maxDurOf = (c) => (c.kind === 'video' || c.kind === 'audio') && c.media && c.media.duration ? c.media.duration - c.in : Infinity;
+function defaultProps(kind) {
+  const base = { x: Math.round(P.w / 2), y: Math.round(P.h / 2), scale: 100, bright: 100, sat: 100, opacity: 100 };
+  if (kind === 'text') return { ...base, y: Math.round(P.h * 0.85), size: Math.round(P.h * 0.06), color: '#ffffff', bold: true, box: false };
+  if (kind === 'audio') return { volume: 100 };
+  if (kind === 'video') return { ...base, volume: 100 };
+  return base;
+}
+const overlaps = (ti, s, d, ex) => P.clips.some((c) => c.id !== ex && c.track === P.tracks[ti].id && s < c.start + c.dur - 1e-6 && c.start < s + d - 1e-6);
+function freeTrack(pref, s, d, ex) {
+  pref = clamp(pref, 0, P.tracks.length - 1);
+  const order = [pref]; for (let i = pref + 1; i < P.tracks.length; i++) order.push(i); for (let i = pref - 1; i >= 0; i--) order.push(i);
+  for (const i of order) if (!overlaps(i, s, d, ex)) return i;
+  addTrack(); return P.tracks.length - 1;
+}
+function addTrack() { P.tracks.push({ id: uid(), name: '', color: TRACK_COLORS[P.tracks.length % TRACK_COLORS.length] }); }
+function addClip(kind, ti, start, m) {
+  const dur = kind === 'text' ? 3 : kind === 'image' ? 5 : (m && m.duration > 0 ? m.duration : 5);
+  const i = freeTrack(ti, start, dur);
+  const nText = P.clips.filter((c) => c.kind === 'text').length;
+  const c = { id: uid(), track: P.tracks[i].id, kind, start: Math.max(0, start), dur, in: 0, media: m ? metaOf(m) : null,
+    color: kind === 'text' ? TEXT_COLORS[nText % TEXT_COLORS.length] : kind === 'audio' ? '#d5a6bd' : '#555', props: defaultProps(kind) };
+  if (kind === 'text') c.text = 'Text';
+  P.clips.push(c);
+  return c;
+}
+
+/* ================= undo + save ================= */
+let undoS = [], redoS = [], pending = null, saveT = null;
+const snap = () => JSON.stringify({ tracks: P.tracks, clips: P.clips });
+function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
+function edit(fn) { pushUndo(snap()); fn(); changed(); }
+function beginEdit() { if (!pending) pending = snap(); }
+function endEdit() { if (pending) { if (pending !== snap()) pushUndo(pending); pending = null; } }
+function restore(s) { const o = JSON.parse(s); P.tracks = o.tracks; P.clips = o.clips; if (!selClip()) SEL = null; changed(); }
+function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
+function changed() { renderTimeline(); renderProps(); if (!playing) syncPaused(); requestRender(); scheduleSave(); }
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
+function saveNow() {
+  clearTimeout(saveT); saveT = null; if (!P) return;
+  P.updated = Date.now(); P.duration = Math.round(duration() * 1000) / 1000;
+  store.save(JSON.parse(JSON.stringify(P)));
+}
+addEventListener('beforeunload', () => { if (saveT) saveNow(); });
+
+/* ================= media elements (preview/export) ================= */
+const pool = new Map(); // clip id -> <video>|<audio>
+function mediaEl(c) {
+  const m = mediaOf(c); if (!m || m.missing || m.error || !m.url) return null;
+  let el = pool.get(c.id);
+  if (el && el.dataset.key !== m.key) { el.remove(); pool.delete(c.id); el = null; }
+  if (!el) {
+    el = document.createElement(c.kind === 'video' ? 'video' : 'audio');
+    el.preload = 'auto'; el.playsInline = true; el.dataset.key = m.key; el.src = m.url;
+    el.addEventListener('seeked', requestRender); el.addEventListener('loadeddata', requestRender);
+    $('#pool').appendChild(el); pool.set(c.id, el);
+  }
+  return el;
+}
+function prunePool() { const ids = new Set(P ? P.clips.map((c) => c.id) : []); for (const [id, el] of pool) if (!ids.has(id)) { el.pause(); el.remove(); pool.delete(id); } }
+function clearPool() { for (const el of pool.values()) { el.pause(); el.removeAttribute('src'); el.load(); el.remove(); } pool.clear(); }
+const activeAt = (c, t) => t >= c.start && t < c.start + c.dur;
+function syncPaused() {
+  if (!P) return; prunePool();
+  for (const c of P.clips) {
+    if (c.kind !== 'video' && c.kind !== 'audio') continue;
+    const el = mediaEl(c); if (!el) continue;
+    if (!el.paused) el.pause();
+    if (c.kind === 'video' && activeAt(c, T)) {
+      const target = c.in + (T - c.start);
+      if (Math.abs(el.currentTime - target) > 0.01) el.currentTime = target;
+    }
+  }
+}
+function syncPlaying(t, mute) {
+  for (const c of P.clips) {
+    if (c.kind !== 'video' && c.kind !== 'audio') continue;
+    const el = mediaEl(c); if (!el) continue;
+    if (activeAt(c, t)) {
+      const target = c.in + (t - c.start);
+      el.volume = clamp((c.props.volume ?? 100) / 100, 0, 1); el.muted = !!mute;
+      if (el.paused) { el.currentTime = target; el.play().catch(() => {}); }
+      else if (Math.abs(el.currentTime - target) > 0.3) el.currentTime = target;
+    } else if (!el.paused) el.pause();
+  }
+}
+
+/* ================= rendering ================= */
+const mctx = document.createElement('canvas').getContext('2d');
+const fontOf = (c) => { const p = c.props; return `${p.bold ? 800 : 500} ${Math.max(1, p.size * p.scale / 100)}px 'Asta Sans','Inter',sans-serif`; };
+function clipBox(c) {
+  const p = c.props;
+  if (c.kind === 'text') {
+    const fs = Math.max(1, p.size * p.scale / 100); mctx.font = fontOf(c);
+    const lines = String(c.text || '').split('\n');
+    const w = Math.max(fs * 0.5, ...lines.map((l) => mctx.measureText(l).width)); const h = fs * 1.25 * lines.length;
+    const pd = p.box ? fs * 0.4 : 0;
+    return { x: p.x - w / 2 - pd, y: p.y - h / 2 - pd * 0.6, w: w + pd * 2, h: h + pd * 1.2 };
+  }
+  const m = mediaOf(c); const mw = (m && m.w) || (c.media && c.media.w) || P.w, mh = (m && m.h) || (c.media && c.media.h) || P.h;
+  const k = Math.min(P.w / mw, P.h / mh) * p.scale / 100;
+  return { x: p.x - mw * k / 2, y: p.y - mh * k / 2, w: mw * k, h: mh * k };
+}
+function drawClip(ctx, c) {
+  const p = c.props;
+  ctx.save();
+  ctx.globalAlpha = clamp((p.opacity ?? 100) / 100, 0, 1);
+  const f = []; if ((p.bright ?? 100) !== 100) f.push(`brightness(${p.bright}%)`); if ((p.sat ?? 100) !== 100) f.push(`saturate(${p.sat}%)`);
+  ctx.filter = f.length ? f.join(' ') : 'none';
+  if (c.kind === 'text') {
+    const fs = Math.max(1, p.size * p.scale / 100); const lines = String(c.text || '').split('\n'); const lh = fs * 1.25;
+    ctx.font = fontOf(c); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (p.box) {
+      const b = clipBox(c); ctx.fillStyle = 'rgba(0,0,0,.6)';
+      ctx.beginPath(); (ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, fs * 0.25) : ctx.rect(b.x, b.y, b.w, b.h)); ctx.fill();
+    } else { ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = fs * 0.15; ctx.shadowOffsetY = fs * 0.03; }
+    ctx.fillStyle = p.color || '#fff';
+    lines.forEach((l, i) => ctx.fillText(l, p.x, p.y + (i - (lines.length - 1) / 2) * lh));
+  } else {
+    let src = null; const m = mediaOf(c);
+    if (c.kind === 'image' && m && m.img) src = m.img;
+    else if (c.kind === 'video') { const el = mediaEl(c); if (el && el.readyState >= 2) src = el; }
+    if (src) { const b = clipBox(c); ctx.drawImage(src, b.x, b.y, b.w, b.h); }
+  }
+  ctx.restore();
+}
+function drawScene(ctx, t, s) {
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
+  ctx.fillStyle = P.bg; ctx.fillRect(0, 0, P.w, P.h);
+  for (let i = P.tracks.length - 1; i >= 0; i--) {
+    const id = P.tracks[i].id;
+    for (const c of P.clips) if (c.track === id && c.kind !== 'audio' && activeAt(c, t)) drawClip(ctx, c);
+  }
+}
+const pv = $('#pvCanvas'); const pctx = pv.getContext('2d');
+let rq = false;
+function requestRender() { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; renderPreview(); }); }
+function renderPreview() {
+  if (!P || !UI.preview) return;
+  const s = pv.width / P.w; drawScene(pctx, T, s);
+  const c = selClip();
+  if (c && c.kind !== 'audio' && activeAt(c, T)) {
+    const b = clipBox(c); pctx.setTransform(s, 0, 0, s, 0, 0);
+    pctx.lineWidth = 2 / s; pctx.setLineDash([8 / s, 5 / s]); pctx.strokeStyle = '#6aa1d8'; pctx.strokeRect(b.x, b.y, b.w, b.h); pctx.setLineDash([]);
+  }
+}
+function fitPreview() {
+  if (!P || !UI.preview) return;
+  const r = $('#pv').getBoundingClientRect(); const padd = 6;
+  const k = Math.min((r.width - padd * 2) / P.w, (r.height - padd * 2) / P.h);
+  if (!(k > 0)) return;
+  const cw = Math.max(10, Math.floor(P.w * k)), ch = Math.max(10, Math.floor(P.h * k));
+  pv.style.width = cw + 'px'; pv.style.height = ch + 'px';
+  pv.style.borderRadius = Math.min(22, cw * 0.06, ch * 0.06) + 'px';
+  const dpr = devicePixelRatio || 1; const w = Math.min(P.w, Math.round(cw * dpr));
+  if (pv.width !== w) { pv.width = w; pv.height = Math.max(1, Math.round(w * P.h / P.w)); }
+  requestRender();
+}
+
+/* ================= playback ================= */
+let t0 = 0, p0 = 0;
+function setPlayIcon() { const b = $('#bPlay'); b.innerHTML = playing ? IC.pause : IC.play; b.title = playing ? 'Pause (Space)' : 'Play (Space)'; }
+function play() {
+  const d = duration(); if (!P || d <= 0) return;
+  if (T >= d - 0.02) T = 0;
+  playing = true; p0 = T; t0 = performance.now(); setPlayIcon(); syncPlaying(T); requestAnimationFrame(tick);
+}
+function stop() { if (!playing) return; playing = false; setPlayIcon(); syncPaused(); requestRender(); }
+function togglePlay() { playing ? stop() : play(); }
+function tick() {
+  if (!playing || !P) return;
+  const d = duration(); T = p0 + (performance.now() - t0) / 1000;
+  if (T >= d) { T = d; placePlayhead(); stop(); return; }
+  syncPlaying(T); renderPreview(); placePlayhead(true);
+  requestAnimationFrame(tick);
+}
+function setT(t) { T = clamp(t, 0, Math.max(duration(), 0)); if (playing) { p0 = T; t0 = performance.now(); syncPlaying(T); } else syncPaused(); placePlayhead(); requestRender(); }
+function placePlayhead(follow) {
+  const x = HW + T * pps; $('#tlPh').style.left = x + 'px';
+  $('#edTime').textContent = `${fmtT(T)} / ${fmt(duration())}`;
+  if (follow && UI.timeline) { const sc = $('#tlScroll'); if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft + HW) sc.scrollLeft = x - HW - 20; }
+}
+
+/* ================= layout (toggles) ================= */
+const UI_KEY = 'epvideo-ui';
+const UI = (() => { let u = null; try { u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch {} const narrow = innerWidth < 760; return Object.assign({ timeline: true, preview: true, props: !narrow, files: !narrow }, u || {}); })();
+function applyLayout() {
+  $$('[data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
+  $('#fp').hidden = !UI.files; $('#props').hidden = !UI.props;
+  $('#pv').hidden = !UI.preview; $('#tl').hidden = !UI.timeline; $('#centerEmpty').hidden = UI.preview || UI.timeline;
+  const narrow = innerWidth < 760;
+  $('#edBody').style.setProperty('--cols', narrow ? '1fr' : [UI.files && 'minmax(170px,186px)', '1fr', UI.props && 'minmax(170px,186px)'].filter(Boolean).join(' '));
+  try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch {}
+  requestAnimationFrame(() => { fitPreview(); renderTimeline(); });
+}
+$$('[data-ui]').forEach((b) => b.addEventListener('click', () => { UI[b.dataset.ui] = !UI[b.dataset.ui]; applyLayout(); if (b.dataset.ui === 'files' && UI.files) renderFiles(); if (b.dataset.ui === 'props') renderProps(); }));
+new ResizeObserver(() => { fitPreview(); }).observe($('#pv'));
+new ResizeObserver(() => { renderTimeline(); }).observe($('#tl'));
+
+/* ================= timeline ================= */
+const tlScroll = $('#tlScroll'), tlInner = $('#tlInner'), tlRows = $('#tlRows'), tlTicks = $('#tlTicks');
+function laneWidth() { return Math.max(tlScroll.clientWidth - HW - 2, (Math.max(duration(), 10) + 20) * pps); }
+function tickStep() { return [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s * pps >= 56) || 1200; }
+function clipHTML(c) {
+  const m = mediaOf(c); const missing = !!(c.media && (!m || m.missing));
+  const thumb = (c.kind === 'video' || c.kind === 'image') && m && m.thumb && !missing;
+  const bg = thumb ? `background-image:url('${m.thumb}');background-color:#222` : `background-color:${c.color}`;
+  const label = missing ? 'Missing · ' + c.media.name : c.kind === 'text' ? c.text : c.kind === 'audio' ? c.media.name : (thumb ? '' : (c.media ? c.media.name : ''));
+  return `<div class="clip k-${c.kind}${c.id === SEL ? ' sel' : ''}${missing ? ' missing' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${Math.max(4, c.dur * pps)}px;${bg}"><span class="badge">${BADGE[c.kind]}</span>${label ? `<span class="lbl">${esc(label)}</span>` : ''}<i class="h l"></i><i class="h r"></i></div>`;
+}
+function renderTimeline() {
+  if (!P || !UI.timeline) return;
+  const lw = laneWidth();
+  tlInner.style.width = HW + lw + 'px'; tlTicks.style.width = lw + 'px';
+  const step = tickStep(); let th = '';
+  for (let i = 0; i * step * pps < lw; i++) { const t = i * step; th += `<span style="left:${t * pps}px">${step < 1 && t % 1 ? t.toFixed(step < 0.5 ? 2 : 1) + 's' : fmt(t)}</span>`; }
+  tlTicks.innerHTML = th;
+  const avail = tlScroll.clientHeight - RULER_H - ADD_H - 2;
+  const rh = clamp(Math.floor(avail / P.tracks.length), 38, 80);
+  tlInner.style.setProperty('--rh', rh + 'px');
+  tlRows.innerHTML = P.tracks.map((tr, i) => `<div class="tl-row" data-ti="${i}"><div class="tl-head" style="background:${tr.color}" title="Double-click to rename">${esc(tr.name)}</div><div class="tl-lane" style="width:${lw}px">${P.clips.filter((c) => c.track === tr.id).map(clipHTML).join('')}</div></div>`).join('');
+  placePlayhead();
+}
+function select(id) {
+  if (SEL === id) return; endEdit(); SEL = id;
+  $$('.clip', tlRows).forEach((el) => el.classList.toggle('sel', el.dataset.id === id));
+  renderProps(); requestRender();
+}
+const laneT = (lane, clientX) => (clientX - lane.getBoundingClientRect().left) / pps;
+function rowAt(clientY) {
+  const rows = $$('.tl-row', tlRows); if (!rows.length) return 0;
+  for (let i = 0; i < rows.length; i++) { const r = rows[i].getBoundingClientRect(); if (clientY < r.bottom) return i; }
+  return rows.length - 1;
+}
+function snapEdges(ex) { const e = [0, T]; for (const c of P.clips) if (c.id !== ex) e.push(c.start, c.start + c.dur); return e; }
+function snapTo(v, edges) { const th = 8 / pps; let best = v, bd = th; for (const e of edges) { const d = Math.abs(e - v); if (d < bd) { bd = d; best = e; } } return best; }
+
+// ruler: move playhead
+$('#tlRuler').addEventListener('pointerdown', (e) => {
+  if (!P) return; const el = e.currentTarget; el.setPointerCapture(e.pointerId);
+  const mv = (ev) => setT((ev.clientX - tlTicks.getBoundingClientRect().left) / pps);
+  mv(e); el.onpointermove = mv; el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; };
+});
+// clips: select, move, trim; empty lane: deselect + move playhead
+tlRows.addEventListener('pointerdown', (e) => {
+  if (!P || e.button > 0) return;
+  const clipEl = e.target.closest('.clip');
+  const lane = e.target.closest('.tl-lane');
+  if (!clipEl) { if (lane) { select(null); setT(laneT(lane, e.clientX)); } return; }
+  e.preventDefault();
+  const c = P.clips.find((x) => x.id === clipEl.dataset.id); if (!c) return;
+  select(c.id);
+  const mode = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'move';
+  const before = snap(); const s0 = c.start, d0 = c.dur, i0 = c.in, x0 = e.clientX, y0 = e.clientY;
+  const edges = snapEdges(c.id); let moved = false, row = trackIndex(c.track);
+  clipEl.setPointerCapture(e.pointerId);
+  const ti0 = trackIndex(c.track);
+  const prevEnd = () => Math.max(0, ...P.clips.filter((x) => x.id !== c.id && x.track === c.track && x.start + x.dur <= s0 + 1e-6).map((x) => x.start + x.dur));
+  const nextStart = () => Math.min(Infinity, ...P.clips.filter((x) => x.id !== c.id && x.track === c.track && x.start >= s0 + d0 - 1e-6).map((x) => x.start));
+  const lo = prevEnd(), hi = nextStart();
+  clipEl.onpointermove = (ev) => {
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+    moved = true; const dt = dx / pps;
+    if (mode === 'move') {
+      let s = Math.max(0, s0 + dt); const se = snapTo(s, edges), ee = snapTo(s + d0, edges);
+      if (se !== s) s = se; else if (ee !== s + d0) s = ee - d0;
+      c.start = Math.max(0, s);
+      const r = rowAt(ev.clientY); if (r !== row) { row = r; $$('.tl-lane', tlRows)[r].appendChild(clipEl); }
+      clipEl.style.left = c.start * pps + 'px';
+    } else if (mode === 'l') {
+      let s = snapTo(s0 + dt, edges);
+      const minS = Math.max(lo, (c.kind === 'video' || c.kind === 'audio') && c.media ? s0 - i0 : 0);
+      s = clamp(s, minS, s0 + d0 - 0.1);
+      c.start = s; c.dur = s0 + d0 - s; c.in = Math.max(0, i0 + (s - s0));
+      clipEl.style.left = c.start * pps + 'px'; clipEl.style.width = c.dur * pps + 'px';
+    } else {
+      let end = snapTo(s0 + d0 + dt, edges);
+      end = clamp(end, s0 + 0.1, Math.min(hi, s0 + ((c.kind === 'video' || c.kind === 'audio') && c.media && c.media.duration ? c.media.duration - i0 : Infinity)));
+      c.dur = end - s0; clipEl.style.width = c.dur * pps + 'px';
+    }
+    requestRender(); if (!playing) syncPaused();
+  };
+  clipEl.onpointerup = clipEl.onpointercancel = () => {
+    clipEl.onpointermove = clipEl.onpointerup = clipEl.onpointercancel = null;
+    if (!moved) return;
+    if (mode === 'move') {
+      let ti = row; if (ti !== ti0 || overlaps(ti, c.start, c.dur, c.id)) ti = freeTrack(ti, c.start, c.dur, c.id);
+      c.track = P.tracks[ti].id;
+    }
+    if (snap() !== before) pushUndo(before);
+    changed();
+  };
+});
+tlRows.addEventListener('dblclick', (e) => {
+  if (!P) return;
+  const head = e.target.closest('.tl-head'); if (head) { renameTrack(+head.parentElement.dataset.ti); return; }
+  const clipEl = e.target.closest('.clip');
+  if (clipEl) { const c = selClip(); if (c && c.kind === 'text') { if (!UI.props) { UI.props = true; applyLayout(); renderProps(); } const ta = $('#props [data-k=text]'); if (ta) { ta.focus(); ta.select(); } } return; }
+  const lane = e.target.closest('.tl-lane'); if (!lane) return;
+  const ti = +lane.parentElement.dataset.ti; const t = Math.max(0, laneT(lane, e.clientX));
+  let c; edit(() => { c = addClip('text', ti, t); }); select(c.id);
+  const ta = $('#props [data-k=text]'); if (ta) { ta.focus(); ta.select(); }
+});
+tlRows.addEventListener('contextmenu', (e) => {
+  if (!P) return;
+  const head = e.target.closest('.tl-head');
+  if (head) {
+    e.preventDefault(); const ti = +head.parentElement.dataset.ti;
+    popMenu(e.clientX, e.clientY, [
+      { label: 'Rename', fn: () => renameTrack(ti) },
+      { label: 'Delete track', del: true, disabled: P.tracks.length <= 1, fn: () => edit(() => { const id = P.tracks[ti].id; P.clips = P.clips.filter((c) => c.track !== id); P.tracks.splice(ti, 1); if (!selClip()) SEL = null; }) },
+    ]);
+    return;
+  }
+  const clipEl = e.target.closest('.clip'); if (!clipEl) return;
+  e.preventDefault(); select(clipEl.dataset.id);
+  popMenu(e.clientX, e.clientY, clipMenu());
+});
+function clipMenu() {
+  const c = selClip(); if (!c) return [];
+  return [
+    { label: 'Split at playhead', disabled: !(T > c.start + 0.05 && T < c.start + c.dur - 0.05), fn: splitSel },
+    { label: 'Duplicate', fn: dupSel },
+    { label: 'Delete', del: true, fn: delSel },
+  ];
+}
+function renameTrack(ti) {
+  const head = $$('.tl-head', tlRows)[ti]; if (!head) return;
+  const tr = P.tracks[ti]; head.innerHTML = `<input value="${esc(tr.name)}" maxlength="20" aria-label="Track name">`;
+  const inp = head.firstChild; inp.focus(); inp.select();
+  let done = false;
+  const fin = (ok) => { if (done) return; done = true; if (ok && inp.value !== tr.name) edit(() => { tr.name = inp.value.trim(); }); else renderTimeline(); };
+  inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') fin(true); if (ev.key === 'Escape') fin(false); });
+  inp.addEventListener('blur', () => fin(true));
+}
+$('#bAddTrack').addEventListener('click', () => edit(addTrack));
+// drag files onto a track
+tlRows.addEventListener('dragover', (e) => {
+  const lane = e.target.closest('.tl-lane'); if (!lane) return;
+  if (FP.drag || [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; $$('.tl-lane.drop').forEach((l) => l !== lane && l.classList.remove('drop')); lane.classList.add('drop'); }
+});
+tlRows.addEventListener('dragleave', (e) => { const lane = e.target.closest('.tl-lane'); if (lane && !lane.contains(e.relatedTarget)) lane.classList.remove('drop'); });
+tlRows.addEventListener('drop', async (e) => {
+  const lane = e.target.closest('.tl-lane'); if (!lane) return;
+  e.preventDefault(); lane.classList.remove('drop');
+  const ti = +lane.parentElement.dataset.ti; let t = Math.max(0, laneT(lane, e.clientX));
+  const list = [];
+  if (FP.drag) { const m = await entryMedia(FP.drag); if (m) list.push(m); FP.drag = null; }
+  else for (const f of e.dataTransfer.files) { if (!kindOf(f.type, f.name)) continue; const m = await probe(f); SESSION.add(m.key); list.push(m); }
+  for (const m of list) { const c = placeMedia(m, ti, t); if (c) t = c.start + c.dur; }
+  if (UI.files) renderFiles();
+});
+function placeMedia(m, ti, t) {
+  if (!m || m.error) { toast('This file can’t be played in this browser.'); return null; }
+  ensureSaved(m); let c;
+  edit(() => { c = addClip(m.kind, ti, t, m); });
+  select(c.id); return c;
+}
+// zoom (Ctrl/⌘ + wheel or pinch)
+tlScroll.addEventListener('wheel', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0025), e.clientX);
+}, { passive: false });
+function zoom(f, clientX) {
+  const r = tlScroll.getBoundingClientRect(); const cx = clientX == null ? r.left + HW + (r.width - HW) / 2 : clientX;
+  const tAt = (tlScroll.scrollLeft + cx - r.left - HW) / pps;
+  pps = clamp(pps * f, 4, 600); renderTimeline();
+  tlScroll.scrollLeft = Math.max(0, tAt * pps - (cx - r.left - HW));
+}
+
+/* ================= clip ops ================= */
+function delSel() { const c = selClip(); if (!c) return; edit(() => { P.clips = P.clips.filter((x) => x.id !== c.id); SEL = null; }); }
+function dupSel() {
+  const c = selClip(); if (!c) return; let n;
+  edit(() => { n = JSON.parse(JSON.stringify(c)); n.id = uid(); n.start = c.start + c.dur; n.track = P.tracks[freeTrack(trackIndex(c.track), n.start, n.dur)].id; P.clips.push(n); });
+  select(n.id);
+}
+function splitSel() {
+  const c = selClip(); if (!c || !(T > c.start + 0.05 && T < c.start + c.dur - 0.05)) return;
+  let n;
+  edit(() => { n = JSON.parse(JSON.stringify(c)); n.id = uid(); n.start = T; n.in = c.in + (T - c.start); n.dur = c.start + c.dur - T; c.dur = T - c.start; P.clips.push(n); });
+  select(n.id);
+}
+
+/* ================= preview: pick + move ================= */
+const toProject = (e) => { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * P.w, y: (e.clientY - r.top) / r.height * P.h }; };
+pv.addEventListener('pointerdown', (e) => {
+  if (!P) return; const pt = toProject(e);
+  const inBox = (c) => { const b = clipBox(c); return pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h; };
+  let c = selClip(); if (!(c && c.kind !== 'audio' && activeAt(c, T) && inBox(c))) {
+    c = null;
+    for (let i = 0; i < P.tracks.length && !c; i++) { const id = P.tracks[i].id; const hits = P.clips.filter((x) => x.track === id && x.kind !== 'audio' && activeAt(x, T) && inBox(x)); if (hits.length) c = hits[hits.length - 1]; }
+  }
+  select(c ? c.id : null); if (!c) return;
+  e.preventDefault(); pv.setPointerCapture(e.pointerId);
+  const before = snap(); const x0 = c.props.x, y0 = c.props.y; let moved = false;
+  pv.onpointermove = (ev) => {
+    const q = toProject(ev); let x = Math.round(x0 + q.x - pt.x), y = Math.round(y0 + q.y - pt.y);
+    const th = 12 * P.w / pv.getBoundingClientRect().width;
+    if (Math.abs(x - P.w / 2) < th) x = Math.round(P.w / 2); if (Math.abs(y - P.h / 2) < th) y = Math.round(P.h / 2);
+    c.props.x = x; c.props.y = y; moved = true; requestRender(); updatePropInputs();
+  };
+  pv.onpointerup = pv.onpointercancel = () => { pv.onpointermove = pv.onpointerup = pv.onpointercancel = null; if (moved) { pushUndo(before); scheduleSave(); } };
+});
+
+/* ================= properties panel ================= */
+let ppTab = 'basic';
+const slider = (k, label, v, min, max) => `<div class="pp-row"><label>${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="1" value="${Math.round(v)}" aria-label="${label}"><output data-o="${k}">${Math.round(v)}</output></div>`;
+function renderProps() {
+  const box = $('#props'); if (!P || !UI.props) return;
+  if (box.contains(document.activeElement) && document.activeElement.matches('input[type=range],textarea,input[type=number],input[type=text]') && pending) return;
+  const c = selClip();
+  const tabs = `<div class="pp-tabs"><button data-tab="basic" class="${ppTab === 'basic' ? 'on' : ''}">기본</button><button data-tab="preset" class="${ppTab === 'preset' ? 'on' : ''}">프리셋</button></div>`;
+  if (!c) {
+    box.innerHTML = `<p class="pp-title">${esc(P.name)}</p><div class="pp-meta">${P.w}×${P.h} · ${P.fps}fps<br>${fmt(duration())} · ${P.clips.length} clips</div>`;
+    return;
+  }
+  const p = c.props; let h = tabs;
+  const m = mediaOf(c); const missing = c.media && (!m || m.missing);
+  if (ppTab === 'basic') {
+    if (missing) h += `<p class="pp-warn">${esc(c.media.name)} isn’t in this browser.</p><div class="pp-actions" style="margin:0 0 16px"><button data-act="relink">파일 다시 연결</button></div>`;
+    if (c.kind === 'text') h += `<div style="margin:0 0 14px"><textarea class="pp-in" data-k="text" rows="2" aria-label="텍스트">${esc(c.text)}</textarea></div>`;
+    if (c.kind !== 'audio') {
+      h += `<div class="pp-row"><label>위치</label><div class="pp-xy"><span class="pp-pill">X:<input type="number" data-k="x" value="${Math.round(p.x)}" aria-label="X"></span><span class="pp-pill">Y:<input type="number" data-k="y" value="${Math.round(p.y)}" aria-label="Y"></span></div><span></span></div>`;
+      h += slider('scale', '크기', p.scale, 5, 400);
+      if (c.kind === 'text') h += slider('size', '글자', p.size, 8, Math.max(400, Math.round(P.h / 2)));
+      h += '<div class="pp-sep"></div>';
+      h += slider('bright', '밝기', p.bright, 0, 200);
+      h += slider('sat', '채도', p.sat, 0, 200);
+      h += slider('opacity', '투명', p.opacity, 0, 100);
+      if (c.kind === 'text') h += `<div class="pp-row"><label>색</label><input type="color" data-k="color" value="${esc(p.color)}" aria-label="색"><span></span></div><label class="pp-check"><input type="checkbox" data-k="bold"${p.bold ? ' checked' : ''}> 굵게</label><label class="pp-check"><input type="checkbox" data-k="box"${p.box ? ' checked' : ''}> 배경 상자</label>`;
+    }
+    if (c.kind === 'video' || c.kind === 'audio') h += slider('volume', '볼륨', p.volume ?? 100, 0, 100);
+    h += `<div class="pp-sep"></div><div class="pp-row"><label>시작</label><input class="pp-num" type="number" step="0.1" min="0" data-k="start" value="${c.start.toFixed(2)}" aria-label="시작"><span></span></div><div class="pp-row"><label>길이</label><input class="pp-num" type="number" step="0.1" min="0.1" data-k="dur" value="${c.dur.toFixed(2)}" aria-label="길이"><span></span></div>`;
+    h += `<div class="pp-actions"><button data-act="split">분할</button><button data-act="dup">복제</button><button data-act="del" class="del">삭제</button></div>`;
+  } else {
+    const ps = PRESETS.filter((x) => x.kinds.includes(c.kind));
+    h += ps.length ? `<div class="pp-presets">${ps.map((x, i) => `<button class="pp-preset" data-preset="${PRESETS.indexOf(x)}">${x.label}</button>`).join('')}</div>` : '<div class="pp-meta">—</div>';
+  }
+  box.innerHTML = h;
+}
+const PRESETS = [
+  { label: '자막', kinds: ['text'], fn: (c) => Object.assign(c.props, { x: Math.round(P.w / 2), y: Math.round(P.h * 0.85), size: Math.round(P.h * 0.06), scale: 100, box: false, bold: true }) },
+  { label: '자막 상자', kinds: ['text'], fn: (c) => Object.assign(c.props, { x: Math.round(P.w / 2), y: Math.round(P.h * 0.85), size: Math.round(P.h * 0.05), scale: 100, box: true, bold: false, color: '#ffffff' }) },
+  { label: '제목', kinds: ['text'], fn: (c) => Object.assign(c.props, { x: Math.round(P.w / 2), y: Math.round(P.h / 2), size: Math.round(P.h * 0.11), scale: 100, box: false, bold: true }) },
+  { label: '상단', kinds: ['text', 'image', 'video'], fn: (c) => { c.props.x = Math.round(P.w / 2); c.props.y = c.kind === 'text' ? Math.round(P.h * 0.12) : Math.round(P.h * 0.25); if (c.kind !== 'text') c.props.scale = 50; } },
+  { label: '화면 맞춤', kinds: ['image', 'video'], fn: (c) => Object.assign(c.props, { x: Math.round(P.w / 2), y: Math.round(P.h / 2), scale: 100 }) },
+  { label: '화면 채우기', kinds: ['image', 'video'], fn: (c) => { const b = clipBox({ ...c, props: { ...c.props, scale: 100 } }); Object.assign(c.props, { x: Math.round(P.w / 2), y: Math.round(P.h / 2), scale: Math.ceil(100 * Math.max(P.w / b.w, P.h / b.h)) }); } },
+  { label: '작은 화면', kinds: ['image', 'video'], fn: (c) => Object.assign(c.props, { x: Math.round(P.w * 0.78), y: Math.round(P.h * 0.75), scale: 35 }) },
+  { label: '흑백', kinds: ['text', 'image', 'video'], fn: (c) => { c.props.sat = 0; } },
+  { label: '선명하게', kinds: ['image', 'video'], fn: (c) => Object.assign(c.props, { sat: 140, bright: 105 }) },
+  { label: '밝게', kinds: ['text', 'image', 'video'], fn: (c) => { c.props.bright = 125; } },
+  { label: '어둡게', kinds: ['text', 'image', 'video'], fn: (c) => { c.props.bright = 70; } },
+  { label: '음소거', kinds: ['video', 'audio'], fn: (c) => { c.props.volume = 0; } },
+  { label: '초기화', kinds: ['text', 'image', 'video', 'audio'], fn: (c) => { const keep = c.kind === 'text' ? { color: c.props.color } : {}; c.props = { ...defaultProps(c.kind), ...keep }; } },
+];
+function updatePropInputs() {
+  const c = selClip(); if (!c) return;
+  for (const el of $$('#props [data-k]')) {
+    if (el === document.activeElement) continue; const k = el.dataset.k;
+    const v = k === 'text' ? c.text : k === 'start' ? c.start.toFixed(2) : k === 'dur' ? c.dur.toFixed(2) : c.props[k];
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = typeof v === 'number' ? Math.round(v * 100) / 100 : v;
+    const o = $(`#props [data-o="${k}"]`); if (o) o.textContent = Math.round(v);
+  }
+}
+$('#props').addEventListener('input', (e) => {
+  const el = e.target; const k = el.dataset.k; const c = selClip(); if (!k || !c) return;
+  let v = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.type === 'number') ? parseFloat(el.value) : el.value;
+  if ((el.type === 'range' || el.type === 'number') && !isFinite(v)) return;
+  beginEdit();
+  if (k === 'text') c.text = v;
+  else if (k === 'start') c.start = Math.max(0, v);
+  else if (k === 'dur') c.dur = clamp(v, 0.1, maxDurOf(c));
+  else c.props[k] = v;
+  const o = $(`#props [data-o="${k}"]`); if (o) o.textContent = Math.round(v);
+  if (k === 'text' || k === 'start' || k === 'dur') { const ce = $(`.clip[data-id="${c.id}"]`, tlRows); if (ce) { ce.style.left = c.start * pps + 'px'; ce.style.width = c.dur * pps + 'px'; const l = $('.lbl', ce); if (l && c.kind === 'text') l.textContent = c.text; } }
+  if (!playing) syncPaused(); requestRender(); scheduleSave();
+});
+$('#props').addEventListener('change', (e) => {
+  const c = selClip();
+  if (c && (e.target.dataset.k === 'start' || e.target.dataset.k === 'dur')) { const ti = trackIndex(c.track); if (overlaps(ti, c.start, c.dur, c.id)) c.track = P.tracks[freeTrack(ti, c.start, c.dur, c.id)].id; }
+  endEdit(); renderTimeline(); placePlayhead(); updatePropInputs();
+});
+$('#props').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.tab) { ppTab = t.dataset.tab; renderProps(); return; }
+  if (t.dataset.preset) { const c = selClip(); const pr = PRESETS[+t.dataset.preset]; if (c && pr) edit(() => pr.fn(c)); return; }
+  const a = t.dataset.act;
+  if (a === 'split') splitSel(); else if (a === 'dup') dupSel(); else if (a === 'del') delSel();
+  else if (a === 'relink') $('#relinkIn').click();
+});
+$('#relinkIn').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; const c = selClip(); if (!f || !c || !c.media) return;
+  const m = await probe(f); if (m.error) { toast('This file can’t be played in this browser.'); return; }
+  if (m.kind !== c.kind) { toast(`Pick a ${c.kind} file.`); return; }
+  ensureSaved(m); const old = c.media.key;
+  edit(() => { for (const x of P.clips) if (x.media && x.media.key === old) { x.media = metaOf(m); if (x.in + x.dur > m.duration && m.duration) x.dur = Math.max(0.1, m.duration - x.in); } });
+  SESSION.add(m.key); if (UI.files) renderFiles();
+});
+
+/* ================= files panel ================= */
+const canPick = 'showDirectoryPicker' in window;
+const FP = { mode: canPick ? 'folder' : 'project', root: null, pendingRoot: null, stack: [], entries: [], sel: null, drag: null, gen: 0, urls: [] };
+async function initFolder() {
+  if (!canPick || FP.root) return;
+  let h = null; try { h = await idb.get('handles', 'root'); } catch {}
+  if (!h) return;
+  try { if ((await h.queryPermission({ mode: 'read' })) === 'granted') { FP.root = h; FP.stack = [h]; await loadDir(); return; } } catch {}
+  FP.pendingRoot = h; renderFiles();
+}
+async function openFolder() {
+  try {
+    const h = await window.showDirectoryPicker({ id: 'epvideo', mode: 'read' });
+    FP.root = h; FP.pendingRoot = null; FP.stack = [h]; FP.mode = 'folder';
+    idb.put('handles', 'root', h).catch(() => {});
+    await loadDir();
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Couldn’t open that folder.'); }
+}
+async function reconnect() {
+  const h = FP.pendingRoot; if (!h) return;
+  try { if ((await h.requestPermission({ mode: 'read' })) === 'granted') { FP.root = h; FP.pendingRoot = null; FP.stack = [h]; await loadDir(); } } catch { toast('Couldn’t open that folder.'); }
+}
+async function loadDir() {
+  const h = FP.stack[FP.stack.length - 1]; const gen = ++FP.gen;
+  FP.urls.forEach((u) => URL.revokeObjectURL(u)); FP.urls = [];
+  const out = [];
+  try {
+    for await (const [name, e] of h.entries()) {
+      if (name.startsWith('.')) continue;
+      if (e.kind === 'directory') out.push({ id: uid(), kind: 'dir', name, handle: e });
+      else { const k = kindByExt(name); if (k) out.push({ id: uid(), kind: k, name, handle: e }); }
+    }
+  } catch { toast('Couldn’t read that folder.'); }
+  if (gen !== FP.gen) return;
+  out.sort((a, b) => (a.kind === 'dir') === (b.kind === 'dir') ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === 'dir' ? -1 : 1);
+  FP.entries = out; FP.sel = null; renderFiles(); loadThumbs(gen);
+}
+async function loadThumbs(gen) {
+  for (const en of FP.entries.slice(0, 120)) {
+    if (gen !== FP.gen) return;
+    if (en.kind !== 'image' && en.kind !== 'video') continue;
+    try {
+      if (en.kind === 'image') { const f = await en.handle.getFile(); const u = URL.createObjectURL(f); FP.urls.push(u); en.thumb = u; }
+      else { const m = await entryMedia(en); en.thumb = m && m.thumb; }
+    } catch {}
+    if (gen !== FP.gen) return;
+    const img = $(`#fp .ft[data-id="${en.id}"] img`); if (img && en.thumb) { img.src = en.thumb; img.hidden = false; }
+  }
+}
+async function entryMedia(en) {
+  if (en.m) return en.m;
+  if (en.handle) { try { const f = await en.handle.getFile(); en.m = await probe(f); } catch { return null; } }
+  return en.m || null;
+}
+function projectEntries() {
+  const keys = new Set([...(P ? P.clips.filter((c) => c.media).map((c) => c.media.key) : []), ...SESSION]);
+  return [...keys].map((k) => MEDIA.get(k)).filter((m) => m && !m.missing).map((m) => ({ id: 'm:' + m.key, kind: m.kind, name: m.name, m, thumb: m.thumb }));
+}
+function tileHTML(en) {
+  let th;
+  if (en.kind === 'dir') th = FOLDER_TILE;
+  else if (en.kind === 'audio') th = `<span class="note">${IC.note}</span>`;
+  else th = `<img alt=""${en.thumb ? ` src="${esc(en.thumb)}"` : ' hidden'}>${en.kind === 'video' ? `<span class="play">${PLAYTRI}</span>` : ''}`;
+  return `<div class="ft k-${en.kind}${FP.sel === en.id ? ' sel' : ''}" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}"><div class="th">${th}</div><span class="nm">${esc(en.name)}</span></div>`;
+}
+function renderFiles() {
+  const box = $('#fp'); if (!P || !UI.files) return;
+  const inFolder = FP.mode === 'folder';
+  const entries = inFolder ? FP.entries : projectEntries();
+  let top = `<div class="fp-top"><div class="fp-tabs">${canPick ? `<button data-fmode="folder" class="${inFolder ? 'on' : ''}">Folder</button>` : ''}<button data-fmode="project" class="${!inFolder ? 'on' : ''}">Project</button></div>`;
+  if (canPick) top += `<button class="fp-ib" data-fa="open" title="Open folder" aria-label="Open folder">${IC.openDir}</button>`;
+  top += `<button class="fp-ib" data-fa="add" title="Add files" aria-label="Add files">${IC.plus}</button></div>`;
+  let path = '';
+  if (inFolder && FP.root) path = `<div class="fp-path">${FP.stack.length > 1 ? `<button data-fa="up" aria-label="Back">${IC.back}</button>` : ''}<span>${esc(FP.stack.map((h) => h.name).join('/'))}</span><button data-fa="reload" aria-label="Refresh" title="Refresh">${IC.refresh}</button></div>`;
+  let grid;
+  if (inFolder && !FP.root) {
+    grid = FP.pendingRoot
+      ? `<div class="fp-msg"><button class="w-btn w-in w-sm" data-fa="reconnect">Open ${esc(FP.pendingRoot.name)}</button></div>`
+      : `<div class="fp-msg"><button class="w-btn w-in w-sm" data-fa="open">Open folder</button></div>`;
+  } else if (!entries.length) grid = `<div class="fp-msg">${inFolder ? 'No media here' : `<button class="w-btn w-in w-sm" data-fa="add">Add files</button>`}</div>`;
+  else grid = entries.map(tileHTML).join('');
+  box.innerHTML = top + path + `<div class="fp-grid">${grid}</div><div class="fp-info" id="fpInfo" hidden></div>`;
+  renderInfo();
+}
+const findEntry = (id) => (FP.mode === 'folder' ? FP.entries : projectEntries()).find((e) => e.id === id);
+async function renderInfo() {
+  const box = $('#fpInfo'); if (!box) return;
+  const en = FP.sel && findEntry(FP.sel); if (!en || en.kind === 'dir') { box.hidden = true; return; }
+  const m = await entryMedia(en); if (!m || FP.sel !== en.id) return;
+  let pvw;
+  if (m.kind === 'image') pvw = `<div class="pvw"><img src="${esc(m.url)}" alt=""></div>`;
+  else if (m.kind === 'video') pvw = `<div class="pvw" data-fa="pv"><video src="${esc(m.url)}" playsinline preload="metadata"${m.thumb ? ` poster="${esc(m.thumb)}"` : ''}></video><span class="play">${PLAYTRI}</span></div>`;
+  else pvw = `<div class="pvw audio" data-fa="pv"><audio src="${esc(m.url)}" preload="metadata"></audio>${IC.note}<span class="play" style="display:none"></span></div>`;
+  box.innerHTML = `${pvw}<b title="${esc(m.name)}">${esc(m.name)}</b><small>${fmtDate(m.lastModified)}</small>${m.duration ? `<small>${fmt(m.duration)}</small>` : m.w ? `<small>${m.w}×${m.h}</small>` : ''}<small>${fmtSize(m.size)}</small>${m.error ? '<small style="color:#a33">Can’t play here</small>' : `<button class="w-btn w-in w-sm add" data-fa="place">Add to timeline</button>`}`;
+  box.hidden = false;
+}
+$('#fp').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fmode],[data-fa]');
+  if (b && b.dataset.fmode) { FP.mode = b.dataset.fmode; FP.sel = null; renderFiles(); if (FP.mode === 'folder' && FP.root && !FP.entries.length) loadDir(); return; }
+  if (b) {
+    const a = b.dataset.fa;
+    if (a === 'open') return openFolder();
+    if (a === 'reconnect') return reconnect();
+    if (a === 'add') return $('#fileIn').click();
+    if (a === 'up') { FP.stack.pop(); return loadDir(); }
+    if (a === 'reload') return loadDir();
+    if (a === 'place') { const en = findEntry(FP.sel); const m = en && await entryMedia(en); if (m) placeAtPlayhead(m); return; }
+    if (a === 'pv') { const el = $('video,audio', b); if (el) { if (el.paused) { el.play().catch(() => {}); $('.play', b).style.visibility = 'hidden'; el.onpause = el.onended = () => { $('.play', b).style.visibility = ''; }; } else el.pause(); } return; }
+  }
+  const t = e.target.closest('.ft'); if (!t) return;
+  const en = findEntry(t.dataset.id); if (!en) return;
+  if (en.kind === 'dir') return;
+  FP.sel = en.id; $$('#fp .ft').forEach((x) => x.classList.toggle('sel', x === t)); renderInfo();
+});
+$('#fp').addEventListener('dblclick', async (e) => {
+  const t = e.target.closest('.ft'); if (!t) return;
+  const en = findEntry(t.dataset.id); if (!en) return;
+  if (en.kind === 'dir') { FP.stack.push(en.handle); return loadDir(); }
+  const m = await entryMedia(en); if (m) placeAtPlayhead(m);
+});
+$('#fp').addEventListener('dragstart', (e) => {
+  const t = e.target.closest('.ft'); if (!t) return;
+  const en = findEntry(t.dataset.id); if (!en || en.kind === 'dir') { e.preventDefault(); return; }
+  FP.drag = en; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', en.name);
+  entryMedia(en);
+});
+$('#fp').addEventListener('dragend', () => { setTimeout(() => { FP.drag = null; }, 0); $$('.tl-lane.drop').forEach((l) => l.classList.remove('drop')); });
+function placeAtPlayhead(m) {
+  const pref = m.kind === 'audio' ? Math.min(3, P.tracks.length - 1) : Math.min(2, P.tracks.length - 1);
+  placeMedia(m, pref, T);
+}
+$('#fileIn').addEventListener('change', async (e) => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) { if (!kindOf(f.type, f.name)) continue; const m = await probe(f); SESSION.add(m.key); }
+  FP.mode = 'project'; renderFiles();
+});
+// don't let the browser open files dropped outside the timeline
+addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+addEventListener('drop', (e) => { if (!e.target.closest || !e.target.closest('.tl-lane')) e.preventDefault(); });
+
+/* ================= menu ================= */
+function popMenu(x, y, items) {
+  $$('.menu').forEach((m) => m.remove()); if (!items.length) return;
+  const m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu');
+  for (const it of items) { const b = document.createElement('button'); b.textContent = it.label; b.disabled = !!it.disabled; if (it.del) b.className = 'del'; b.onclick = () => { m.remove(); it.fn(); }; m.appendChild(b); }
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect(); m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+  setTimeout(() => { const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); });
+}
+
+/* ================= keyboard ================= */
+addEventListener('keydown', (e) => {
+  if (!P || $('#editor').hidden || isTyping(e.target) || document.querySelector('dialog[open]')) return;
+  const mod = e.metaKey || e.ctrlKey; const k = e.key.toLowerCase();
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { if (SEL) { e.preventDefault(); delSel(); } }
+  else if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && k === 'y') { e.preventDefault(); redo(); }
+  else if (mod && k === 'd') { e.preventDefault(); dupSel(); }
+  else if (!mod && k === 's') splitSel();
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setT(T + (e.shiftKey ? 1 : 1 / P.fps) * (e.key === 'ArrowLeft' ? -1 : 1)); }
+  else if (e.key === 'Home') setT(0);
+  else if (e.key === 'End') setT(duration());
+  else if (!mod && (e.key === '=' || e.key === '+')) zoom(1.25);
+  else if (!mod && e.key === '-') zoom(0.8);
+  else if (e.key === 'Escape') select(null);
+});
+
+/* ================= dialogs ================= */
+$$('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+$('#cOk').addEventListener('click', () => { const w = even($('#cW').value), h = even($('#cH').value); $('#dlgCustom').close(); createProject(w, h); });
+$('#bSettings').addEventListener('click', () => {
+  $('#sName').value = P.name; $('#sW').value = P.w; $('#sH').value = P.h; $('#sFps').value = String(P.fps); $('#sBg').value = P.bg;
+  $('#dlgSettings').showModal();
+});
+$('#sHome').addEventListener('click', () => { $('#dlgSettings').close(); location.hash = ''; });
+$('#sOk').addEventListener('click', () => {
+  const name = $('#sName').value.trim() || P.name; const w = even($('#sW').value), h = even($('#sH').value);
+  const fps = +$('#sFps').value || 30; const bg = $('#sBg').value;
+  if (w !== P.w || h !== P.h) {
+    const kx = w / P.w, ky = h / P.h;
+    pushUndo(snap());
+    for (const c of P.clips) if (c.props && 'x' in c.props) { c.props.x = Math.round(c.props.x * kx); c.props.y = Math.round(c.props.y * ky); if (c.kind === 'text') c.props.size = Math.max(1, Math.round(c.props.size * ky)); }
+  }
+  Object.assign(P, { name, w, h, fps, bg }); $('#edName').textContent = name;
+  $('#dlgSettings').close(); fitPreview(); changed(); saveNow();
+});
+
+/* ================= export ================= */
+const AUDIO_CACHE = new Map();
+async function pickVideoCodec(w, h, fps) {
+  if (!('VideoEncoder' in window)) return null;
+  const bitrate = Math.round(clamp(w * h * fps * 0.11, 2e6, 40e6));
+  const cands = [['avc', 'avc1.640034'], ['avc', 'avc1.640033'], ['avc', 'avc1.4d0034'], ['avc', 'avc1.42e034'], ['avc', 'avc1.42001f'], ['vp9', 'vp09.00.51.08'], ['vp9', 'vp09.00.41.08'], ['av1', 'av01.0.12M.08'], ['av1', 'av01.0.08M.08']];
+  for (const [mux, codec] of cands) {
+    const cfg = { codec, width: w, height: h, bitrate, framerate: fps };
+    if (mux === 'avc') cfg.avc = { format: 'avc' };
+    try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { mux, cfg }; } catch {}
+  }
+  return null;
+}
+async function pickAudioCodec() {
+  if (!('AudioEncoder' in window)) return null;
+  for (const [mux, codec] of [['aac', 'mp4a.40.2'], ['opus', 'opus']]) {
+    const cfg = { codec, sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 };
+    try { if ((await AudioEncoder.isConfigSupported(cfg)).supported) return { mux, cfg }; } catch {}
+  }
+  return null;
+}
+async function renderMix(dur) {
+  const items = P.clips.filter((c) => (c.kind === 'audio' || c.kind === 'video') && c.media && (c.props.volume ?? 100) > 0);
+  if (!items.length || dur <= 0) return null;
+  const SR = 48000; const oac = new OfflineAudioContext(2, Math.max(1, Math.ceil(dur * SR)), SR);
+  let any = false;
+  for (const c of items) {
+    const m = mediaOf(c); if (!m || m.missing || !m.blob) continue;
+    let buf = AUDIO_CACHE.get(m.key);
+    if (buf === undefined) { try { buf = await oac.decodeAudioData(await m.blob.arrayBuffer()); } catch { buf = null; } AUDIO_CACHE.set(m.key, buf); }
+    if (!buf) continue;
+    const src = oac.createBufferSource(); src.buffer = buf;
+    const g = oac.createGain(); g.gain.value = clamp((c.props.volume ?? 100) / 100, 0, 1);
+    src.connect(g); g.connect(oac.destination);
+    src.start(c.start, Math.min(c.in, buf.duration), Math.max(0, Math.min(c.dur, buf.duration - c.in)));
+    any = true;
+  }
+  return any ? await oac.startRendering() : null;
+}
+function seekTo(el, target) {
+  return new Promise((res) => {
+    const finish = () => { clearTimeout(t); el.removeEventListener('seeked', finish); el.removeEventListener('loadeddata', finish); res(); };
+    const t = setTimeout(finish, 4000);
+    if (Math.abs(el.currentTime - target) < 1e-4) { if (el.readyState >= 2) return finish(); el.addEventListener('loadeddata', finish); return; }
+    el.addEventListener('seeked', finish); el.currentTime = target;
+  });
+}
+async function seekAll(t) {
+  const jobs = [];
+  for (const c of P.clips) if (c.kind === 'video' && activeAt(c, t)) { const el = mediaEl(c); if (el) jobs.push(seekTo(el, c.in + (t - c.start))); }
+  await Promise.all(jobs);
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const safeName = () => (P.name || 'video').replace(/[\\/:*?"<>|]+/g, '_').trim() || 'video';
+async function exportMP4(ui) {
+  const dur = duration(), fps = P.fps, n = Math.max(1, Math.ceil(dur * fps));
+  const W = P.w & ~1, H = P.h & ~1;
+  const vc = await pickVideoCodec(W, H, fps);
+  if (!vc) return exportRealtime(ui);
+  ui.status('Mixing audio…');
+  const mix = await renderMix(dur);
+  const ac = mix ? await pickAudioCodec() : null;
+  if (mix && !ac) return exportRealtime(ui);
+  if (ui.cancelled) return;
+  const muxer = new Muxer({ target: new ArrayBufferTarget(), video: { codec: vc.mux, width: W, height: H, frameRate: fps }, audio: ac ? { codec: ac.mux, numberOfChannels: 2, sampleRate: 48000 } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+  let err = null;
+  const venc = new VideoEncoder({ output: (ch, meta) => muxer.addVideoChunk(ch, meta), error: (e) => { err = e; } });
+  venc.configure(vc.cfg);
+  let aenc = null;
+  if (ac) {
+    aenc = new AudioEncoder({ output: (ch, meta) => muxer.addAudioChunk(ch, meta), error: (e) => { err = e; } });
+    aenc.configure(ac.cfg);
+    const L = mix.getChannelData(0), R = mix.numberOfChannels > 1 ? mix.getChannelData(1) : L; const SR = 48000, CH = 4800;
+    for (let i = 0; i < mix.length; i += CH) {
+      const fr = Math.min(CH, mix.length - i); const data = new Float32Array(fr * 2);
+      data.set(L.subarray(i, i + fr), 0); data.set(R.subarray(i, i + fr), fr);
+      const ad = new AudioData({ format: 'f32-planar', sampleRate: SR, numberOfFrames: fr, numberOfChannels: 2, timestamp: Math.round(i / SR * 1e6), data });
+      aenc.encode(ad); ad.close();
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  const sx = W / P.w;
+  for (let i = 0; i < n; i++) {
+    if (ui.cancelled || err) break;
+    const t = i / fps; await seekAll(t); drawScene(ctx, t, sx);
+    const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+    venc.encode(f, { keyFrame: i % (fps * 2) === 0 }); f.close();
+    while (venc.encodeQueueSize > 6) await sleep(2);
+    ui.progress((i + 1) / n, `Frame ${i + 1} / ${n}`);
+  }
+  if (ui.cancelled) { try { venc.close(); aenc && aenc.close(); } catch {} return; }
+  await venc.flush(); if (aenc) await aenc.flush();
+  if (err) throw err;
+  muxer.finalize();
+  try { venc.close(); aenc && aenc.close(); } catch {}
+  const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+  download(blob, safeName() + '.mp4');
+  return { size: blob.size, codec: vc.cfg.codec, audio: ac ? ac.cfg.codec : null };
+}
+async function exportRealtime(ui) {
+  if (!('MediaRecorder' in window) || !HTMLCanvasElement.prototype.captureStream) throw new Error('This browser can’t export video.');
+  const dur = duration(), fps = P.fps;
+  const mime = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!mime) throw new Error('This browser can’t export video.');
+  ui.status('Mixing audio…');
+  const mix = await renderMix(dur);
+  const cv = document.createElement('canvas'); cv.width = P.w & ~1; cv.height = P.h & ~1; const ctx = cv.getContext('2d');
+  const stream = cv.captureStream(fps);
+  let actx = null, src = null;
+  if (mix) { actx = new AudioContext({ sampleRate: 48000 }); const dest = actx.createMediaStreamDestination(); src = actx.createBufferSource(); src.buffer = mix; src.connect(dest); dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t)); }
+  const chunks = []; const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(clamp(P.w * P.h * fps * 0.11, 2e6, 25e6)) });
+  rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((r) => { rec.onstop = r; });
+  await seekAll(0);
+  rec.start(250); if (src) src.start();
+  const start = performance.now();
+  await new Promise((resolve) => {
+    const loop = () => {
+      const t = (performance.now() - start) / 1000;
+      if (ui.cancelled || t >= dur) return resolve();
+      syncPlaying(t, true); drawScene(ctx, t, cv.width / P.w); ui.progress(t / dur, `${fmt(t)} / ${fmt(dur)} (real time)`);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  });
+  for (const el of pool.values()) el.pause();
+  rec.stop(); await stopped; if (actx) actx.close();
+  if (ui.cancelled) return;
+  const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type: mime.split(';')[0] });
+  download(blob, safeName() + '.' + ext);
+  return { size: blob.size, codec: mime, audio: mix ? 'yes' : null };
+}
+let exporting = null;
+$('#bExport').addEventListener('click', () => {
+  if (!P) return; stop();
+  const d = duration(); const miss = P.clips.some((c) => c.media && (!mediaOf(c) || mediaOf(c).missing));
+  $('#xMeta').textContent = `${P.w}×${P.h} · ${P.fps}fps · ${fmt(d)}` + (miss ? ' · some files are missing' : '');
+  $('#xBar').style.width = '0'; $('#xStatus').textContent = d > 0 ? '' : 'Add something to the timeline first.';
+  $('#xGo').disabled = d <= 0; $('#xGo').hidden = false; $('#xCancel').textContent = 'Cancel';
+  $('#dlgExport').showModal();
+});
+$('#xGo').addEventListener('click', async () => {
+  if (exporting) return;
+  const ui = { cancelled: false, status: (s) => { $('#xStatus').textContent = s; }, progress: (f, s) => { $('#xBar').style.width = (f * 100).toFixed(1) + '%'; if (s) $('#xStatus').textContent = s; } };
+  exporting = ui; $('#xGo').hidden = true;
+  try {
+    await document.fonts.ready;
+    const r = await exportMP4(ui);
+    if (ui.cancelled) { $('#xStatus').textContent = 'Cancelled'; }
+    else { ui.progress(1, `Done · ${fmtSize(r.size)}`); $('#xCancel').textContent = 'Close'; window.__epvLastExport = r; }
+  } catch (e) { console.error(e); $('#xStatus').textContent = 'Export failed: ' + (e && e.message || e); }
+  finally { exporting = null; $('#xGo').hidden = false; syncPaused(); requestRender(); }
+});
+$('#xCancel').addEventListener('click', () => { if (exporting) exporting.cancelled = true; else $('#dlgExport').close(); });
+$('#dlgExport').addEventListener('cancel', (e) => { if (exporting) { e.preventDefault(); exporting.cancelled = true; } });
+
+/* ================= home ================= */
+function renderHome() {
+  $('#newRow').innerHTML = PRESET_SIZES.map((s, i) => {
+    const w = Math.max(40, Math.round(76 * s.w / s.h * (s.w > s.h ? 0.92 : 1)));
+    const px = s.h > s.w ? `${s.w}<br>x<br>${s.h}` : `${s.w}×${s.h}`;
+    return `<button class="tile" data-new="${i}" style="width:${s.h > s.w ? 40 : w}px" aria-label="New ${s.ar} ${s.w} by ${s.h}"><span class="ar">${s.ar}</span><span class="px">${px}</span></button>`;
+  }).join('') + `<button class="tile" data-new="custom" style="width:74px"><span class="ar">Custom</span></button>`;
+  const list = [...store.list].sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="tile rec" role="button" tabindex="0" data-open="${esc(p.id)}" title="${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="du">${fmt(p.duration)}</span><button class="x" data-del="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">${IC.x}</button></div>`).join('') : '<div class="empty">No projects yet</div>';
+}
+$('#newRow').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-new]'); if (!b) return;
+  if (b.dataset.new === 'custom') { $('#dlgCustom').showModal(); return; }
+  const s = PRESET_SIZES[+b.dataset.new]; createProject(s.w, s.h);
+});
+$('#recRow').addEventListener('click', async (e) => {
+  const d = e.target.closest('[data-del]');
+  if (d) { e.stopPropagation(); const p = store.list.find((x) => x.id === d.dataset.del); if (p && confirm(`Delete “${p.name}”?`)) { await store.remove(p.id); renderHome(); } return; }
+  const o = e.target.closest('[data-open]'); if (o) location.hash = '#/p/' + o.dataset.open;
+});
+$('#recRow').addEventListener('keydown', (e) => { const o = e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = '#/p/' + o.dataset.open; } });
+async function createProject(w, h) {
+  const p = newProject(w, h); await store.save(p); location.hash = '#/p/' + p.id;
+}
+
+/* ================= routing ================= */
+async function openEditor(p) {
+  P = normalize(p); SEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; pps = 60;
+  $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video';
+  $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
+  const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
+  $$('[data-ui]').forEach((b) => { b.innerHTML = ics[b.dataset.ui]; });
+  applyLayout();
+  await loadProjectMedia();
+  if (!P || P.id !== p.id) return;
+  changedNoSave(); renderFiles(); initFolder();
+}
+function changedNoSave() { renderTimeline(); renderProps(); syncPaused(); requestRender(); }
+function closeEditor() {
+  if (!P) return; stop(); if (saveT) saveNow(); clearPool(); P = null; SEL = null;
+}
+function route() {
+  const m = location.hash.match(/^#\/p\/([\w-]+)/);
+  const p = m && store.list.find((x) => x.id === m[1]);
+  if (p) { if (!P || P.id !== p.id) { closeEditor(); openEditor(p); } return; }
+  closeEditor(); document.title = 'Video';
+  $('#editor').hidden = true; $('#home').hidden = false; renderHome();
+  if (m) history.replaceState(null, '', location.pathname + location.search);
+}
+addEventListener('hashchange', route);
+addEventListener('resize', () => { if (P) applyLayout(); });
+
+// test/debug handle
+window.__epv = { get P() { return P; }, get T() { return T; }, MEDIA, store, setT, select, probe, placeMedia, duration, exportMP4 };
+
+const auth = await window.__videoAuth;
+await store.init(auth);
+route();
+</script>
+
+<script type="module">
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 로그인 전에는 쓸 수 없다.
+// *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로 동작한다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const done = (v) => window.__videoAuth.resolve(v);
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+let sso = null;
+const gate = createGate({ name: 'Video', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  mountProfile(document.getElementById('account'), {
+    user: { name: u.displayName || p.name || p.email, picture: u.photoURL || p.picture },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const col = (kind) => {
+    const c = F.collection(db, 'video_users', u.uid, kind);
+    return {
+      get: async () => { const snap = await F.getDocs(c); return { docs: snap.docs.map((d) => ({ id: d.id, data: () => d.data() })) }; },
+      doc: (id) => {
+        const r = F.doc(c, id);
+        return { set: (data) => F.setDoc(r, data), delete: () => F.deleteDoc(r) };
+      },
+    };
+  };
+  done({ col });
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); done(null); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); done(null); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+
+</body>
+</html>

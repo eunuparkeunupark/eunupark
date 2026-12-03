@@ -8,6 +8,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | home | `apps/home` | static | eunupark.com |
 | memo | `apps/memo` | static (single HTML) | Firebase |
 | design | `apps/design` | static (single HTML) | WhyDesign — SSO + Firestore `design_users/{uid}` |
+| video | `apps/video` | static (single HTML) | EPVIDEO video editor — SSO + Firestore `video_users/{uid}/projects`, media in IndexedDB, MP4 export (WebCodecs) |
 | games | `apps/games` | static | no Firebase |
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
 | diary | `apps/diary` | static | whydiary.eunupark.com — 일기 SNS, Firebase |
