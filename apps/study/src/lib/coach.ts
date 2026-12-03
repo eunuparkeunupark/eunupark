@@ -116,3 +116,13 @@ export function questionRange(sec: Section, skill: string): string {
   }
   return ''
 }
+
+/** Tip 탭 — my own tips for a skill, written by Sonnet from my notes and the questions I missed / doubted. */
+export interface MyTip { text: string; from: string[] }
+export interface TipSave { skills: Record<string, { at: number; sig: string; tips: MyTip[] }> }
+
+export async function myTips(row: SkillRow, sec: Section): Promise<MyTip[]> {
+  const qs: CoachQ[] = row.samples.map(s => ({ ...qPayload(s.e.q, s.e.ans, s.e.t), why: s.why, note_why: s.notes.why, note_tr: s.notes.tr }))
+  const out = await callAI<{ tips: MyTip[] }>({ task: 'tips', section: sec, skill: row.skill, qs })
+  return (out.tips ?? []).slice(0, 5).map(t => ({ text: String(t.text ?? ''), from: (t.from ?? []).map(String) })).filter(t => t.text)
+}

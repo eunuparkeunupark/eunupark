@@ -1,0 +1,279 @@
+{
+ "source": "bank-rw-1844 (1844 문제) 통계",
+ "general": {
+  "RW": [
+   {
+    "text": "모르는 문제는 표시(Mark)하고 넘어갔다가 마지막에 돌아온다. 한 문제에 2분 넘기지 않는다.",
+    "evidence": ""
+   },
+   {
+    "text": "정답 알파벳(A–D)에는 치우침이 거의 없다. 같은 글자가 연속으로 나와도 신경 쓰지 말 것.",
+    "evidence": ""
+   }
+  ],
+  "MATH": [
+   {
+    "text": "Desmos를 적극 활용: 연립·이차식·그래프 문제는 식을 그대로 넣으면 대부분 바로 풀린다.",
+    "evidence": ""
+   },
+   {
+    "text": "마지막에 \"구하는 값\"을 다시 읽는다(x를 구했는데 2x를 물은 경우 등).",
+    "evidence": ""
+   }
+  ]
+ },
+ "RW": {
+  "Words in Context": [
+   {
+    "text": "빈칸 앞뒤 문장의 논리(대조·인과·예시)를 먼저 정하고, 그 방향에 맞는 단어를 고른다. 단어 뜻보다 문맥 방향이 우선.",
+    "evidence": ""
+   },
+   {
+    "text": "보기 4개 중 2개가 비슷한 뜻이면 둘 다 오답일 가능성이 높다. 하나만 다른 결의 단어가 정답인 경우가 많다.",
+    "evidence": ""
+   },
+   {
+    "text": "정답 위치·길이에는 치우침이 거의 없다. 찍을 때 길이로 고르지 말 것.",
+    "evidence": "정답이 가장 짧은 보기 31%, 가장 긴 보기 23%"
+   }
+  ],
+  "Text Structure and Purpose": [
+   {
+    "text": "\"main purpose\"는 글 전체가 하는 일(소개·반박·설명·대조)을 한 동사로 말해 본 뒤 고른다. 세부 내용만 말하는 보기는 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "밑줄 문장 기능 문제는 바로 앞뒤 문장과의 관계(예시 제시, 반론 제기, 결론 도출)를 본다.",
+    "evidence": ""
+   }
+  ],
+  "Cross-Text Connections": [
+   {
+    "text": "Text 2 저자는 Text 1에 대해 그대로 동의하기보다 \"일부는 인정하지만 한계·문제를 지적\"하는 입장이 정답인 경우가 많다. 찍어야 하면 동의보다 반박·한계 지적 보기를 고른다.",
+    "evidence": "정답 보기에 반박·한계 표현이 들어간 비율 23% (오답 보기 13%)"
+   },
+   {
+    "text": "질문이 \"How would the author of Text 2 most likely respond\"면 Text 2의 핵심 주장 한 줄을 먼저 적고, 그 주장으로 Text 1의 어느 부분을 겨냥하는지 찾는다.",
+    "evidence": ""
+   },
+   {
+    "text": "\"전적으로 틀렸다/완전히 증명했다\"처럼 센 표현은 오답이 많다. SAT 저자들은 대개 \"추가 연구가 필요하다\", \"일반화하기 이르다\" 정도로 반박한다.",
+    "evidence": ""
+   }
+  ],
+  "Central Ideas and Details": [
+   {
+    "text": "main idea는 지문 전체를 덮는 보기. 한 문장에만 해당하는 세부 내용은 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "정답은 \"may / suggests / some\"처럼 단정하지 않는 표현을 쓰는 경우가 더 많다.",
+    "evidence": "정답 보기의 완곡 표현 비율 22% (오답 16%)"
+   }
+  ],
+  "Command of Evidence": [
+   {
+    "text": "\"support\"는 주장과 같은 방향, \"weaken/undermine\"은 반대 방향 결과를 고른다. 문제의 주장(claim)을 먼저 한 줄로 정리.",
+    "evidence": ""
+   },
+   {
+    "text": "표·그래프 문제는 보기 내용이 사실인지보다 \"주장과 연결되는지\"를 본다. 표에 맞는 사실이어도 주장과 무관하면 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "가장 짧은 보기는 정답인 경우가 적다(근거가 구체적이어야 해서).",
+    "evidence": "정답이 가장 짧은 보기인 비율 16% (무작위면 25%)"
+   }
+  ],
+  "Inferences": [
+   {
+    "text": "빈칸 결론은 지문에서 한 걸음만 나간다. 두 걸음 이상 나가거나 새 정보가 필요한 보기는 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "all / always / only / proves 같은 극단 표현이 든 보기는 오답일 확률이 더 높다.",
+    "evidence": "극단 표현: 정답 보기 5%, 오답 보기 9%"
+   },
+   {
+    "text": "may / some / likely 처럼 조심스러운 보기가 정답인 경우가 많다.",
+    "evidence": "완곡 표현: 정답 28%, 오답 16%"
+   }
+  ],
+  "Boundaries": [
+   {
+    "text": "독립절 + 독립절이면 . / ; / , + FANBOYS(for, and, nor, but, or, yet, so) 중 하나. 쉼표 하나만으로 잇는 보기(comma splice)는 항상 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "콜론(:)은 앞이 완전한 문장이고 뒤가 앞을 설명·나열할 때만. 대시(—)는 콜론이나 쉼표 짝과 같은 역할.",
+    "evidence": ""
+   },
+   {
+    "text": "주어와 동사, 동사와 목적어 사이에는 아무 부호도 넣지 않는다. 정답이 \"부호 없음\"인 경우가 4번에 1번꼴.",
+    "evidence": "정답 문장부호: 쉼표 25%, 없음 24%, 마침표 16%"
+   },
+   {
+    "text": "삽입구는 쉼표·대시·괄호 중 같은 부호 두 개로 열고 닫는다. 한쪽만 쉼표, 다른 쪽 대시는 오답.",
+    "evidence": ""
+   }
+  ],
+  "Form, Structure, and Sense": [
+   {
+    "text": "주어를 찾아 수일치(단수/복수)를 먼저 확인. 주어와 동사 사이 수식어구는 지우고 본다.",
+    "evidence": ""
+   },
+   {
+    "text": "정답은 짧은 보기인 경우가 많다. 불필요하게 길거나 조동사·관계사가 붙은 형태는 오답이 많다.",
+    "evidence": "정답이 가장 짧은 보기 44%, 가장 긴 보기 7%"
+   },
+   {
+    "text": "시제는 같은 문단의 다른 동사 시제에 맞춘다. 대명사는 가리키는 명사와 수·격을 맞춘다(its/their, it’s/its).",
+    "evidence": ""
+   }
+  ],
+  "Transitions": [
+   {
+    "text": "빈칸 앞 문장과 뒤 문장의 관계를 한 단어(대조/인과/예시/추가/순서)로 먼저 말한 뒤 보기를 본다. 대조가 가장 자주 나온다.",
+    "evidence": "정답 관계: 대조 21%, 인과 16%, 순서 15%, 추가 14%, 예시 11%"
+   },
+   {
+    "text": "같은 관계의 연결어가 보기에 2개 있으면(예: however/nevertheless) 둘 다 오답일 가능성이 높다.",
+    "evidence": ""
+   },
+   {
+    "text": "정답 연결어는 짧은 쪽이 조금 더 많다.",
+    "evidence": "정답이 가장 짧은 보기 34%, 가장 긴 보기 19%"
+   }
+  ],
+  "Rhetorical Synthesis": [
+   {
+    "text": "질문의 목표(emphasize, compare, introduce …)만 보고 고른다. 메모 내용으로 맞는 문장이어도 목표를 안 채우면 오답.",
+    "evidence": ""
+   },
+   {
+    "text": "compare/contrast 목표면 두 대상을 모두 언급하는 보기만 남긴다. introduce면 대상이 무엇인지 설명하는 보기.",
+    "evidence": ""
+   },
+   {
+    "text": "정답은 가장 긴 보기인 경우가 많다(목표를 채우려면 정보가 더 들어가서). 찍을 때는 긴 쪽.",
+    "evidence": "정답이 가장 긴 보기 37%, 가장 짧은 보기 15%"
+   }
+  ]
+ },
+ "MATH": {
+  "Linear equations in one variable": [
+   {
+    "text": "양변 정리 후 해가 없거나(계수 같고 상수 다름) 무수히 많은(완전히 같은 식) 조건을 묻는 문제가 자주 나온다.",
+    "evidence": ""
+   }
+  ],
+  "Linear functions": [
+   {
+    "text": "기울기 = 변화율, y절편 = 시작값. 문장 속 \"per\", \"each\"는 기울기다.",
+    "evidence": ""
+   }
+  ],
+  "Linear equations in two variables": [
+   {
+    "text": "표나 두 점이 주어지면 기울기부터. Desmos에 점을 넣고 확인하면 빠르다.",
+    "evidence": ""
+   }
+  ],
+  "Systems of two linear equations in two variables": [
+   {
+    "text": "해가 없음 = 기울기 같고 절편 다름, 무수히 많음 = 두 식이 같음. Desmos 교점으로 바로 확인.",
+    "evidence": ""
+   }
+  ],
+  "Linear inequalities in one or two variables": [
+   {
+    "text": "음수를 곱하거나 나누면 부등호 방향이 바뀐다. 보기의 점을 직접 대입하는 게 가장 안전.",
+    "evidence": ""
+   }
+  ],
+  "Nonlinear functions": [
+   {
+    "text": "지수함수: (1 ± r)^t에서 1+r이면 증가, 1−r이면 감소. 그래프 문제는 Desmos에 식을 그대로 넣는다.",
+    "evidence": ""
+   }
+  ],
+  "Nonlinear equations in one variable and systems of equations in two variables": [
+   {
+    "text": "이차식 해의 개수는 판별식(b² − 4ac). 연립은 Desmos 교점 개수로 확인.",
+    "evidence": ""
+   }
+  ],
+  "Equivalent expressions": [
+   {
+    "text": "보기와 원래 식에 같은 숫자(예: x = 2)를 넣어 값이 같은 보기를 고르면 빠르다.",
+    "evidence": ""
+   }
+  ],
+  "Ratios, rates, proportional relationships, and units": [
+   {
+    "text": "단위를 식에 같이 써서 약분되는지 확인. 구하는 값의 단위를 마지막에 다시 본다.",
+    "evidence": ""
+   }
+  ],
+  "Percentages": [
+   {
+    "text": "p% 증가 = ×(1 + p/100), 감소 = ×(1 − p/100). \"무엇의 몇 %\"에서 기준값을 먼저 정한다.",
+    "evidence": ""
+   }
+  ],
+  "One-variable data: Distributions and measures of center and spread": [
+   {
+    "text": "이상값(outlier)은 평균을 크게 움직이고 중앙값은 거의 안 움직인다. 범위·표준편차는 퍼짐 정도.",
+    "evidence": ""
+   }
+  ],
+  "Two-variable data: Models and scatterplots": [
+   {
+    "text": "최적선의 기울기·절편을 문장으로 해석하는 문제가 많다: \"x가 1 늘 때 y가 약 m만큼 변한다\".",
+    "evidence": ""
+   }
+  ],
+  "Probability and conditional probability": [
+   {
+    "text": "조건부 확률은 표에서 \"주어진 조건\" 행/열의 합을 분모로.",
+    "evidence": ""
+   }
+  ],
+  "Inference from sample statistics and margin of error": [
+   {
+    "text": "무작위 표본이어야 모집단으로 일반화 가능. 오차범위는 추정값 ± 오차.",
+    "evidence": ""
+   }
+  ],
+  "Evaluating statistical claims: Observational studies and experiments": [
+   {
+    "text": "무작위 배정 실험만 인과관계를 말할 수 있다. 관찰 연구는 연관성까지만.",
+    "evidence": ""
+   }
+  ],
+  "Area and volume": [
+   {
+    "text": "참고 공식(Reference)을 바로 열어서 쓴다. 단위가 넓이(²)인지 부피(³)인지 확인.",
+    "evidence": ""
+   }
+  ],
+  "Lines, angles, and triangles": [
+   {
+    "text": "평행선과 횡단선: 엇각·동위각이 같다. 삼각형 내각 합 180°.",
+    "evidence": ""
+   }
+  ],
+  "Right triangles and trigonometry": [
+   {
+    "text": "SOH-CAH-TOA, 그리고 sin x = cos(90° − x). 30-60-90, 45-45-90 비율 기억.",
+    "evidence": ""
+   }
+  ],
+  "Circles": [
+   {
+    "text": "원의 방정식은 완전제곱으로 바꿔 중심과 반지름을 읽는다. 호 길이 = 2πr × (각/360).",
+    "evidence": ""
+   }
+  ]
+ }
+}

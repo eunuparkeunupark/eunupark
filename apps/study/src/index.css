@@ -1149,3 +1149,17 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .ai-note { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); z-index: 60; max-width: min(640px, calc(100vw - 32px)); padding: 10px 16px; background: var(--text); color: #fff; border-radius: var(--r-md); font-size: var(--fs-sm); box-shadow: var(--sh-2); cursor: pointer; }
 
 .r-transition .end-rw { margin-top: 14px; font-size: var(--fs-sm); color: var(--text-2); }
+
+/* Tip 탭 */
+.tip-general { padding: 14px 20px; margin-bottom: 12px; }
+.tip-general h3 { margin: 0 0 6px; font-size: var(--fs-sm); color: var(--text-2); }
+.tip-general ul, .tip-cols ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; }
+.tip-list { display: flex; flex-direction: column; gap: 10px; }
+.tip-card { padding: 14px 18px; }
+.tip-head { display: grid; grid-template-columns: 72px 1fr; gap: 14px; align-items: center; margin-bottom: 10px; }
+.tip-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-left: 86px; }
+.tip-cols h4 { margin: 0 0 6px; font-size: var(--fs-xs); color: var(--text-3); font-weight: 800; display: flex; gap: 6px; align-items: center; }
+.tip-cols section { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.tip-ev { display: block; color: var(--text-3); font-size: var(--fs-xs); }
+.tip-cols .qid-chip { margin-left: 6px; }
+@media (max-width: 800px) { .tip-cols { grid-template-columns: 1fr; padding-left: 0; } }

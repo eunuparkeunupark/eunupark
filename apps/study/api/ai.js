@@ -79,6 +79,10 @@ const COACH_SCHEMA = {
     drill: { type: 'object', additionalProperties: false, required: ['count', 'difficulty', 'focus'], properties: { count: { type: 'integer' }, difficulty: { type: 'string', enum: ['Easy', 'Medium', 'Hard', 'mixed'] }, focus: str } },
   },
 }
+const TIPS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['tips'],
+  properties: { tips: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'from'], properties: { text: str, from: { type: 'array', items: str } } } } },
+}
 const SCORE_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['sections', 'summary', 'gains'],
   properties: {
@@ -271,6 +275,28 @@ export default async function handler(req, res) {
         sections, total: sections.reduce((t, x) => t + x.score, 0), summary: cut(o.summary, 500),
         gains: (Array.isArray(o.gains) ? o.gains : []).slice(0, 3).map(g => ({ id: cut(g && g.id, 30), why: cut(g && g.why, 300) })),
       })
+    }
+
+    if (b.task === 'tips') {
+      const math = b.section === 'MATH'
+      const WHY = { wrong: '오답', unsure: '맞았지만 찜찜(메모 남김)', slow: '맞았지만 느림' }
+      const qs = (Array.isArray(b.qs) ? b.qs : []).slice(0, 8).map(q => [
+        `### ${WHY[q.why] || q.why}`,
+        qBlock({ ...q, passage: cut(q.passage, 1500), rationale: cut(q.rationale, 700) }),
+        `내 메모 (Why & Solution): ${cut(q.note_why, 600) || '(없음)'}`,
+        `내 메모 (T & R): ${cut(q.note_tr, 600) || '(없음)'}`,
+      ].join('\n')).join('\n\n')
+      if (!qs) return res.status(400).json({ error: '팁을 만들 문제가 없어' })
+      const out = await claude({
+        model: SMART, max_tokens: 3000, effort: 'medium', schema: TIPS_SCHEMA,
+        system: [
+          `너는 digital SAT ${math ? 'Math' : 'Reading and Writing'} 튜터야. 한 스킬(${cut(b.skill, 120)})에 대해, 학생이 틀렸거나 찜찜했던 문제와 학생 메모를 보고 이 학생에게 맞춘 "시험장에서 바로 쓰는 팁" 3~5개를 만든다.`,
+          '팁 형식: 한 문장, 구체적인 행동 규칙. 예) "독립절+독립절이면 ; 또는 , + FANBOYS — 쉼표 하나는 무조건 오답", "Text 2 저자는 동의보다 한계 지적이 정답인 경우가 많다". 학생 메모에 나온 실수 습관을 막는 팁을 우선.',
+          '일반론(꼼꼼히 읽어라 등) 금지. from에는 그 팁의 근거가 된 문제 id를 넣는다. 한국어, 영어 용어는 원문, 이모지·마크다운 금지.',
+        ].join('\n'),
+        content: qs,
+      })
+      return res.status(200).json(out)
     }
 
     if (b.task === 'coach') {

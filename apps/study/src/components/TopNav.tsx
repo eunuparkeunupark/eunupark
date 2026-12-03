@@ -3,9 +3,9 @@ import Logo from './Logo'
 import { Account } from '../pages/Home'
 import FsButton from './FsButton'
 
-type Tab = 'new' | 'records' | 'analysis'
+type Tab = 'new' | 'records' | 'analysis' | 'tips'
 const TABS: Record<'test' | 'words', [Tab, string][]> = {
-  test: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis']],
+  test: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis'], ['tips', 'Tip']],
   words: [['new', 'New'], ['records', 'Records'], ['analysis', 'Analysis']],
 }
 
