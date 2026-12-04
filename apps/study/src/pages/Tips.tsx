@@ -8,6 +8,7 @@ import { MATH_STRUCTURE, RW_STRUCTURE } from '../lib/blueprint'
 import { annotateExample, coachRows, myTips, questionRange, type TipMark, type TipNote, type TipSave } from '../lib/coach'
 import TIPS from '../data/tips.json'
 import type { Attempt, Notes, Part, Question, Section } from '../lib/types'
+import { noteVal, plainNote } from '../lib/noteFields'
 
 interface Mark { c: number; words: string[]; tag: string }
 interface Tip { text: string; evidence?: string; rule?: string; examples?: { id: string; marks?: Mark[]; boxes?: number[][]; hits?: number[]; tag?: string }[] }
@@ -23,13 +24,20 @@ export default function Tips() {
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [preview, setPreview] = useState<{ q: Question; ans: string } | null>(null)
-  const [exTip, setExTip] = useState<Tip | null>(null)
+  const [exTip, setExTipState] = useState<{ tip: Tip; initial: number } | null>(null)
+  const setExTip = (v: Tip | { tip: Tip; initial: number } | null) => setExTipState(v && 'tip' in v ? v : v ? { tip: v, initial: 0 } : null)
 
   useEffect(() => { store?.listAttempts().then(setAtts); store?.getNotes().then(setNotes).catch(() => {}) }, [store])
   useEffect(() => { setErrs({}); store?.getTips(sec).then(t => setSave(t ?? { skills: {} })).catch(() => setSave({ skills: {} })) }, [store, sec])
 
   const entries = useMemo(() => history(atts, bankById), [atts, bankById])
   const rows = useMemo(() => new Map(coachRows(entries, notes, sec).map(r => [r.skill, r])), [entries, notes, sec])
+  // my latest answer + notes per question (shown in the example viewer for my own tips)
+  const mine = useMemo(() => {
+    const m = new Map<string, { ans: string; why: string; tr: string }>()
+    for (const e of entries) m.set(e.q.id, { ans: e.ans, why: plainNote(noteVal(notes[e.q.id], 'why')), tr: plainNote(noteVal(notes[e.q.id], 'tr')) })
+    return m
+  }, [entries, notes])
   const skills = (sec === 'RW' ? RW_STRUCTURE : MATH_STRUCTURE).flatMap(d => d.skills.map(s => ({ skill: s, domain: d.domain })))
 
   async function make(skill: string) {
@@ -85,7 +93,7 @@ export default function Tips() {
                     {mine?.tips.length ? (
                       <ul>{mine.tips.map((t, i) => (
                         <li key={i}>{t.text}
-                          {t.from.map(id => { const sm = r?.samples.find(x => x.e.q.id === id); const q = sm?.e.q ?? bankById.get(id); return q ? <button key={id} className="qid-chip" onClick={() => setPreview({ q, ans: sm?.e.ans ?? '' })}>{id}</button> : null })}
+                          {t.from.filter(id => bankById.has(id)).map((id, j, ids) => <button key={id} className="qid-chip" onClick={() => setExTip({ tip: { text: t.text, rule: `my:${skill}:${hash(t.text)}`, examples: ids.map(x => ({ id: x })) }, initial: j })}>{id}</button>)}
                         </li>
                       ))}</ul>
                     ) : <p className="muted small">{r?.samples.length ? '틀리거나 찜찜한 문제와 메모로 나만의 팁을 만들 수 있어.' : '아직 틀리거나 찜찜한 문제가 없어.'}</p>}
@@ -99,7 +107,7 @@ export default function Tips() {
           })}
         </div>
       </div>
-      {exTip && <TipExamples tip={exTip} bankById={bankById} onClose={() => setExTip(null)} />}
+      {exTip && <TipExamples tip={exTip.tip} initial={exTip.initial} mine={mine} bankById={bankById} onClose={() => setExTip(null)} />}
       {preview && <QuestionPreview q={preview.q} yourAnswer={preview.ans} onClose={() => setPreview(null)} />}
     </div>
   )
@@ -205,10 +213,10 @@ async function numberedImage(src: string, boxes: number[][]): Promise<{ media_ty
 }
 
 /** The real questions behind a tip, answer shown; AI draws how the tip applies (marks + notes + lines), cached. */
-function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<string, Question>; onClose: () => void }) {
+function TipExamples({ tip, bankById, onClose, initial = 0, mine }: { tip: Tip; bankById: Map<string, Question>; onClose: () => void; initial?: number; mine?: Map<string, { ans: string; why: string; tr: string }> }) {
   const { store } = useApp()
   const list = (tip.examples ?? []).filter(e => bankById.has(e.id))
-  const [k, setK] = useState(0)
+  const [k, setK] = useState(initial)
   const [notes, setNotes] = useState<Record<string, TipNote>>({})
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -216,7 +224,9 @@ function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<strin
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const ex = list[Math.min(k, list.length - 1)]
   const q0 = ex ? bankById.get(ex.id)! : null
-  const key = ex ? `${tip.rule ?? tip.text.slice(0, 30)}:${ex.id}` : ''
+  const my = ex && tip.rule?.startsWith('my:') ? mine?.get(ex.id) : undefined
+  // my own tips: the drawing depends on my answer + notes, so a changed note makes a new one
+  const key = ex ? `${tip.rule ?? tip.text.slice(0, 30)}:${ex.id}${my ? `:${my.ans}:${my.why.length + my.tr.length}` : ''}` : ''
   const note = notes[key]
   const isMath = q0?.section === 'MATH'
 
@@ -231,10 +241,11 @@ function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<strin
         const p = q0.passage.find(x => x.type === 'img') as Extract<Part, { type: 'img' }> | undefined
         const src = p ? (p.src ?? (p.ref ? await store.getFigure(p.ref) : undefined)) : undefined
         const num = src && ex.boxes ? await numberedImage(src, ex.boxes) : null
-        if (num) images.push(num)
+        const plainImg = !num && p ? await imageOf(p, store).catch(() => null) : null
+        if (num) images.push(num); else if (plainImg) images.push(plainImg)
         for (const part of [...(q0.choiceImgs ?? []), q0.rationaleImg]) { const im = await imageOf(part, store).catch(() => null); if (im && images.length < 5) images.push(im) }
       }
-      const n = await annotateExample(tip.text, q0, images, ex.boxes?.length ?? 0)
+      const n = await annotateExample(tip.text, q0, images, ex.boxes?.length ?? 0, my)
       if (off) return
       const next = { ...(await store.getTipNotes().catch(() => ({}))), [key]: n }
       setNotes(next); await store.saveTipNotes(next)
@@ -277,9 +288,19 @@ function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<strin
               {note ? <span>{note.how}</span> : busy ? <span className="muted">표시 만드는 중… (10~20초)</span> : err ? <span className="error small">표시를 못 만들었어: {err}</span> : <span className="muted">AI 표시는 배포된 사이트에서 만들어져</span>}
               {note && <span className="ann-legend"><i className="ann-evidence" />근거 <i className="ann-answer" />정답 <i className="ann-trap" />함정</span>}
             </div>
+            {my && (
+              <div className="ann-memo">
+                <b>내 메모</b>
+                <div><span className="muted">Why &amp; Solution</span> {my.why || <span className="muted">없음</span>}</div>
+                <div><span className="muted">T &amp; R</span> {my.tr || <span className="muted">없음</span>}</div>
+              </div>
+            )}
+            {note && marks.some(m => !m.quote && (!m.box || !ex.boxes)) && (
+              <ol className="ann-list">{marks.filter(m => !m.quote && (!m.box || !ex.boxes)).map(m => <li key={m.id} className={`ann-${m.kind}`}>{CIRC[nums.get(m.id) ?? 0]} {m.note}</li>)}</ol>
+            )}
             <div className="ann-root" ref={setRoot}>
               {isMath && fig && <MathFigure part={fig} boxes={ex.boxes ?? []} marks={marks} nums={nums} hits={ex.hits ?? []} tag={ex.tag ?? ''} />}
-              <QuestionReview key={q.id + (note ? ':n' : '')} q={q} show yourAnswer={undefined} />
+              <QuestionReview key={q.id + (note ? ':n' : '')} q={q} show yourAnswer={my ? my.ans : undefined} />
               {note && <Links root={root} links={note.links} dep={key} />}
             </div>
           </>
@@ -288,3 +309,5 @@ function TipExamples({ tip, bankById, onClose }: { tip: Tip; bankById: Map<strin
     </div>
   )
 }
+
+function hash(t: string) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }

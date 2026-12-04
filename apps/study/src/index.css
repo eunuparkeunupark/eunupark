@@ -1191,3 +1191,7 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .ann-box { position: absolute; border: 2.5px solid; border-radius: 4px; }
 .ann-box.ann-evidence { border-color: #2f6fed; } .ann-box.ann-answer { border-color: #1f9d55; } .ann-box.ann-trap { border-color: #d6336c; }
 .ann-box .ann-note { position: absolute; left: -2px; top: 100%; margin: 3px 0 0; white-space: nowrap; z-index: 2; }
+.ann-memo { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; margin: -4px 0 12px; border: 1px solid var(--border); background: var(--surface-2); border-radius: var(--r-md); font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; }
+.ann-memo .muted { margin-right: 6px; font-size: var(--fs-xs); }
+.ann-list { margin: -4px 0 12px; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 600; }
+.ann-list li.ann-evidence { color: #2f6fed; } .ann-list li.ann-answer { color: #1f9d55; } .ann-list li.ann-trap { color: #d6336c; }

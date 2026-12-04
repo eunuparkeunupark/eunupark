@@ -131,7 +131,7 @@ export async function myTips(row: SkillRow, sec: Section): Promise<MyTip[]> {
 export interface TipMark { id: string; where: 'passage' | 'prompt' | 'A' | 'B' | 'C' | 'D'; quote: string; box: number; note: string; kind: 'evidence' | 'answer' | 'trap' }
 export interface TipNote { how: string; marks: TipMark[]; links: { from: string; to: string; label: string }[] }
 
-export async function annotateExample(tip: string, q: Question, images: { media_type: string; data: string }[], boxes: number): Promise<TipNote> {
-  const out = await callAI<TipNote>({ task: 'tip_annotate', tip, q: q.section === 'MATH' ? { section: 'MATH', answer: q.answer } : { ...qPayload(q, ''), section: q.section }, images, boxes })
+export async function annotateExample(tip: string, q: Question, images: { media_type: string; data: string }[], boxes: number, mine?: { ans: string; why: string; tr: string }): Promise<TipNote> {
+  const out = await callAI<TipNote>({ task: 'tip_annotate', tip, q: q.section === 'MATH' ? { section: 'MATH', answer: q.answer } : { ...qPayload(q, mine?.ans ?? ''), section: q.section }, images, boxes, mine })
   return { how: String(out.how ?? ''), marks: (out.marks ?? []).slice(0, 8), links: (out.links ?? []).slice(0, 4) }
 }

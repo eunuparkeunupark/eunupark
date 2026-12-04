@@ -294,7 +294,8 @@ export default async function handler(req, res) {
       }
       content.push({ type: 'text', text: [
         `팁: ${cut(b.tip, 400)}`,
-        math ? `Math 문제. 첫 이미지가 문제이고, 글자 줄마다 빨간 번호 박스(1..${Number(b.boxes) || 0})가 그려져 있어. 나머지 이미지는 보기·해설.\n정답: ${cut(q.answer, 40)}` : qBlock(q),
+        math ? `Math 문제. 첫 이미지가 문제이고, 글자 줄마다 빨간 번호 박스(1..${Number(b.boxes) || 0})가 그려져 있어(박스가 0개면 번호 없이 원래 이미지 — 이때 box는 0으로). 나머지 이미지는 보기·해설.\n정답: ${cut(q.answer, 40)}` : qBlock(q),
+        b.mine ? `학생 기록 — 내 답: ${cut(b.mine.ans, 40) || '(안 품)'}\n내 메모 (Why & Solution): ${cut(b.mine.why, 600) || '(없음)'}\n내 메모 (T & R): ${cut(b.mine.tr, 600) || '(없음)'}\n학생이 고른 보기와 메모를 보고, 학생이 실제로 헷갈린 지점을 trap으로 표시하고 메모의 생각이 맞는지 짚어줘.` : '',
       ].join('\n\n') })
       const out = await claude({
         model: SMART, max_tokens: 3000, effort: 'medium', schema: ANNOT_SCHEMA,
