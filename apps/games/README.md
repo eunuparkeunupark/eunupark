@@ -183,6 +183,7 @@ Main menu:
 | Esc / right click | Unpick |
 | Ctrl | Next player's board |
 | P | Pause |
+| F / FULL button | Fullscreen (hidden where the browser has none, e.g. iPhone Safari) |
 
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.

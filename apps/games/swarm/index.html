@@ -168,7 +168,7 @@ body.inmenu .bar,body.inmenu .top,body.inmenu #banner,body.inmenu #feed{display:
   <div class="top">
     <button class="who box" id="who" title="Ctrl: 다음 유저">Me</button>
     <div class="roster" id="roster"></div>
-    <div class="sp"><div class="pill box" id="menuBtn" title="메뉴로">MENU</div><div class="pill box" id="speedBtn">1x</div><div class="pill box" id="pauseBtn" title="일시정지 (P)">II</div></div>
+    <div class="sp"><div class="pill box" id="fsBtn" title="전체화면 (F)">FULL</div><div class="pill box" id="menuBtn" title="메뉴로">MENU</div><div class="pill box" id="speedBtn">1x</div><div class="pill box" id="pauseBtn" title="일시정지 (P)">II</div></div>
   </div>
   <div id="pops"></div>
   <div id="feed"></div>
@@ -405,7 +405,7 @@ function fire(b,t,dt){
   else if(k==='yellow'){const hit=[tgt];let cur=tgt;for(let i=1;i<chainN(l);i++){let nx=null,bd=1.7;for(const o of b.mons)if(!hit.includes(o)){const dd=d2(mpos(o),mpos(cur));if(dd<bd){bd=dd;nx=o}}if(!nx)break;hit.push(nx);cur=nx}
     zap(b,[from,...hit.map(m=>mpos(m).clone())]);hit.forEach((m,i)=>{m.stunT=.25;damage(b,m,i?sk*.85**(i-1):atk,'yellow')})}
   else if(k==='blue')shoot(b,from,tgt,0xbfe6ff,.08,m=>{const c=mpos(m).clone();b.mons.slice().forEach(o=>{if(d2(mpos(o),c)<=.9){o.slowT=2;o.slowPct=Math.max(sk,o.slowT>0?o.slowPct:0);damage(b,o,atk,'blue')}});ring(b,c,0x9fd8ff,.9)});
-  else{shoot(b,from,tgt,0x7ed957,.08,m=>damage(b,m,atk,'green'));let any=false;b.towers.forEach(o=>{if(o!==t&&d2(o.mesh.position,p)<=1.6){o.buffT=2;o.buffPct=sk;any=true}});if(any)ring(b,p,0x7ed957,1.6,BH+.06)}
+  else{shoot(b,from,tgt,0x7ed957,.08,m=>damage(b,m,atk,'green'));let any=false;b.towers.forEach(o=>{if(o!==t&&d2(o.mesh.position,p)<=BUFF_R){o.buffT=2;o.buffPct=sk;any=true}});if(any)ring(b,p,0x7ed957,BUFF_R,BH+.06)}
 }
 
 /* ---- AI ---- */
@@ -478,7 +478,14 @@ function step(dt){
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();ray.layers.enableAll();
 const ringGeo=new THREE.RingGeometry(.96,1,32);
 const rangeRing=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0x16162a,transparent:true,opacity:.55}));rangeRing.rotation.x=-Math.PI/2;rangeRing.visible=false;scene.add(rangeRing);
-const ghostRing=new THREE.Mesh(ringGeo,rangeRing.material);ghostRing.rotation.x=-Math.PI/2;ghostRing.visible=false;scene.add(ghostRing);
+const ghostRing=new THREE.Mesh(ringGeo,rangeRing.material);
+/* nature buff zone: green ring + faint fill, radius = how far allies get the attack-speed buff */
+const BUFF_R=1.6;function buffZone(){const g=new THREE.Group(),r=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0x2f9a1f,transparent:true,opacity:.85,depthWrite:false})),f=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:0x7ed957,transparent:true,opacity:.22,depthWrite:false}));
+  r.rotation.x=f.rotation.x=-Math.PI/2;f.position.y=-.005;g.add(f,r);g.scale.set(BUFF_R,1,BUFF_R);g.visible=false;scene.add(g);return g}
+const buffRing=buffZone(),ghostBuff=buffZone();
+/* selected tower: white outline with a dark edge so it shows on the white road too (inverted hull on every cube, follows bob/turn/upgrades) */
+const hullM=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide});const hullInk=new THREE.MeshBasicMaterial({color:0x16162a,side:THREE.BackSide});let outlined=null,outlinedLv=0;
+function setOutline(t,on){if(!t)return;const ped=t.mesh.children[0];for(const c of[...t.mesh.userData.stack.children,ped]){for(const h of c.children.filter(x=>x.userData.hull))c.remove(h);if(on)for(const[m,k]of[[hullM,1.35],[hullInk,1.95]]){const h=new THREE.Mesh(c===ped?pedG:cubeG,m),a=c===ped?1+.16*k:1+.24*k;h.scale.set(a,c===ped?1+.5*k:a,a);h.userData.hull=true;c.add(h)}}}ghostRing.rotation.x=-Math.PI/2;ghostRing.visible=false;scene.add(ghostRing);
 /* silhouettes: translucent pedestal+cube, one per cell in a drag */
 const gOk=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}),gBad=new THREE.MeshBasicMaterial({color:0xe5484d,transparent:true,opacity:.45,depthWrite:false});
 const ghosts=[];
@@ -486,8 +493,9 @@ function ghostAt(i){while(ghosts.length<=i){const g=new THREE.Group(),p=new THRE
 function showGhosts(cells){let n=0,afford=Math.floor(me.gold/COST);gOk.color.set(mode?EL[mode].css:'#fff');
   for(const[c,r]of cells){if(towerAt(me,c,r))continue;const g=ghostAt(n++),ok=afford-->0,m=ok?gOk:gBad;g.children.forEach(x=>x.material=m);g.position.copy(W(c,r)).setY(BH);g.visible=true}
   for(let i=n;i<ghosts.length;i++)ghosts[i].visible=false;
-  const last=cells[cells.length-1];ghostRing.visible=!!(mode&&last&&cells.length===1&&!drag);if(ghostRing.visible){const R=rangeAt(mode,1),p=W(...last);ghostRing.scale.set(R,R,1);ghostRing.position.set(p.x,BH+.07,p.z)}}
-function hideGhosts(){ghosts.forEach(g=>g.visible=false);ghostRing.visible=false}
+  const last=cells[cells.length-1];ghostRing.visible=!!(mode&&last&&cells.length===1&&!drag);if(ghostRing.visible){const R=rangeAt(mode,1),p=W(...last);ghostRing.scale.set(R,R,1);ghostRing.position.set(p.x,BH+.07,p.z)}
+  ghostBuff.visible=ghostRing.visible&&mode==='green';if(ghostBuff.visible){const p=W(...last);ghostBuff.position.set(p.x,BH+.075,p.z)}}
+function hideGhosts(){ghosts.forEach(g=>g.visible=false);ghostRing.visible=false;ghostBuff.visible=false}
 function nextView(dir){const n=boards.length;let i=view.i;for(let k=0;k<n;k++){i=(i+dir+n)%n;if(boards[i].alive)return boards[i]}return me}
 function setView(b){view=b;boards.forEach(o=>o.group.visible=o===b);mode=null;selected=null;drag=null;hideGhosts();pops.forEach(p=>p.el.remove());pops.length=0;
   const peek=b!==me;host.classList.toggle('peek',peek);$('banner').hidden=!peek&&me.alive;$('banner').textContent=!me.alive?`탈락 · 관전 중 · ${b===me?'':b.name+' · '}${NEXT} = 다음`:`${b.name} 보는 중 · 색 버튼 = ${SEND}C 몬스터 보내기 · ${NEXT} = 다음`;
@@ -529,6 +537,8 @@ function refreshUI(force){
   const sig=[view.i,mode,selected&&selected.lv,selected&&b.towers.indexOf(selected),selected&&me.gold>=upCost(selected.lv),!selected&&b!==me&&b.towers.length].join();
   if(force||sig!==lastSig){lastSig=sig;renderInfo()}
   rangeRing.visible=!!selected;if(selected){const R=rangeAt(selected.type,selected.lv);rangeRing.scale.set(R,R,1);rangeRing.position.set(selected.mesh.position.x,BH+.07,selected.mesh.position.z)}
+  buffRing.visible=!!(selected&&selected.type==='green');if(buffRing.visible)buffRing.position.set(selected.mesh.position.x,BH+.075,selected.mesh.position.z);
+  if(selected!==outlined||(selected&&selected.lv!==outlinedLv)){setOutline(outlined,false);setOutline(selected,true);outlined=selected;outlinedLv=selected?selected.lv:0}
 }
 function sell(){if(!selected||view!==me)return;me.gold+=selected.inv/2;me.group.remove(selected.mesh);me.towers.splice(me.towers.indexOf(selected),1);selected=null;refreshUI(true)}
 /* picking: raycast real meshes (towers first, then tiles) so the block height is respected */
@@ -575,6 +585,7 @@ addEventListener('keydown',e=>{
   else if((e.key==='u'||e.key==='U'||e.key===' ')&&selected&&view===me&&me.alive){e.preventDefault();if(selected.lv<MAXLV&&!upgradeT(me,selected))flash('골드 부족',.8);refreshUI(true)}
   else if(e.key===' ')e.preventDefault();
   else if((e.key==='p'||e.key==='P')&&!NET.on)togglePause()
+  else if(e.key==='f'||e.key==='F')toggleFS()
 });
 $('speedBtn').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('speedBtn').textContent=speed+'x'};
 function togglePause(){paused=!paused;$('pauseBtn').textContent=paused?'▶':'II'}
@@ -582,6 +593,13 @@ $('pauseBtn').onclick=togglePause;
 $('restart').onclick=()=>{if(NET.on){if(NET.host)hostStart(NET.lastN)}else startSolo(NET.lastN)};
 $('toMenu').onclick=()=>toMenu();
 let menuTap=0;$('menuBtn').onclick=()=>{if(!view)return;if(ended||performance.now()-menuTap<2500)toMenu();else{menuTap=performance.now();flash(NET.on&&!NET.host?'한 번 더: 나가기 (AI가 대신)':'한 번 더 누르면 메뉴로',1.6)}};
+/* fullscreen (not offered where the browser has none, e.g. iPhone Safari) */
+const fsEl=document.documentElement,canFS=!!(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen);
+const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function toggleFS(){const no=()=>flash('여기선 전체화면을 쓸 수 없어요',1.4);if(!canFS)return no();
+  try{if(isFS())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{const r=(fsEl.requestFullscreen||fsEl.webkitRequestFullscreen).call(fsEl);if(r&&r.catch)r.catch(no)}}catch(_){no()}}
+function fsLabel(){$('fsBtn').textContent=isFS()?'EXIT':'FULL';renderMenu()}
+$('fsBtn').hidden=!canFS;$('fsBtn').onclick=toggleFS;document.addEventListener('fullscreenchange',fsLabel);document.addEventListener('webkitfullscreenchange',fsLabel);
 let toastT=0;function flash(s,dur=1.2){$('toast').textContent=s;$('toast').classList.add('on');toastT=dur}
 let hitT=0;function flashHit(){hitT=.25}
 const getBest=()=>{try{return+localStorage.getItem('swarm.best')||0}catch(_){return 0}},setBest=n=>{try{localStorage.setItem('swarm.best',n)}catch(_){}};
@@ -748,7 +766,7 @@ function hostStart(n){const live=NET.conns.filter(e=>e.name);NET.conns.forEach(e
   NET.on=true;NET.lastN=n;live.forEach((e,i)=>{e.seat=i+1;try{e.c.send({k:'start',n,seats,you:i+1})}catch(_){}});start(seats,0)}
 function toMenu(silent){
   if(NET.on&&!silent){if(NET.host){if(!ended)bcast({k:'abort'})}else netSend({k:'leave'})}
-  NET.on=false;ended=true;boards.forEach(b=>scene.remove(b.group));boards=[];me=null;view=null;selected=null;mode=null;drag=null;hideGhosts();rangeRing.visible=false;
+  NET.on=false;ended=true;boards.forEach(b=>scene.remove(b.group));boards=[];me=null;view=null;selected=null;mode=null;drag=null;hideGhosts();rangeRing.visible=false;buffRing.visible=false;outlined=null;
   $('over').hidden=true;$('banner').hidden=true;host.classList.remove('peek');NET.conns.forEach(e=>e.seat=null);menuView='main';showMenu(true)}
 
 /* ---- main menu: START (1P record / 2-4 players FFA) and PARTY ---- */
@@ -759,7 +777,7 @@ function renderMenu(){if($('menu').hidden)return;const hp=hasParty()&&window.Why
   const back='<button class="lnk" data-a="back">뒤로</button>';let h='';
   if(menuView==='main'){
     h=`<p class="msub">픽셀 타워 디펜스 · 1인 1팀 개인전</p><div class="mcol"><button class="btn mbtn" data-a="start">START</button><button class="btn mbtn alt" data-a="party">PARTY</button></div>`+
-      (inP?`<span class="badge" data-a="party">PARTY ${esc(hp.code)} · ${cnt}/4${NET.host?' · 리더':''}</span>`:'')+`<div class="mbest">BEST · STAGE ${best||'-'}</div>`}
+      (canFS?`<button class="lnk" data-a="fs">${isFS()?'전체화면 끄기':'전체화면'}</button>`:'')+(inP?`<span class="badge" data-a="party">PARTY ${esc(hp.code)} · ${cnt}/4${NET.host?' · 리더':''}</span>`:'')+`<div class="mbest">BEST · STAGE ${best||'-'}</div>`}
   else if(menuView==='pick'){
     if(guest)h=`<h3 class="mh">START</h3><div class="mems">${NET.lobby.map((n,i)=>`<div class="mem">${esc(n)}<em>${i?'':'리더'}</em></div>`).join('')}</div><p class="mnote ${NET.err?'err':''}">${esc(NET.hc?'리더가 시작하길 기다리는 중…':NET.note||'리더에게 연결 중…')}</p>`+back;
     else{const opt=(n,label,sub,cls)=>`<button class="btn mbtn ${cls}" data-n="${n}" ${n<humans||(n===1&&humans>1)?'disabled':''}>${label}<small>${sub}</small></button>`;
@@ -780,6 +798,7 @@ $('mBody').onclick=e=>{const t=e.target.closest('[data-a],[data-n]');if(!t||t.di
   else if(a==='login')WhyAuth.signIn().catch(fail);
   else if(a==='create'){t.disabled=true;WhyParty.create().catch(fail);return}
   else if(a==='join'){const c=(($('jCode')||{}).value||'').trim().toUpperCase();if(!c)menuErr='코드를 입력해 주세요';else{t.disabled=true;WhyParty.join(c).catch(fail);return}}
+  else if(a==='fs'){toggleFS();return}
   else if(a==='copy'){try{navigator.clipboard.writeText(hubCode());t.textContent='복사됨'}catch(_){}return}
   else if(a==='leave'){WhyParty.leave().catch(fail);return}
   renderMenu()};
