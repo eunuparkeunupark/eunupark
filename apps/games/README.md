@@ -117,7 +117,7 @@ Each game removes its own login/party code and includes:
 Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyParty.memberList()`, `WhyParty.onChange(cb)`, `WhyParty.setGame(id, "playing" | "lobby")` (host). Full API is in the header of `shared/whygames.js`.
 
 ## Hub: Games / Character / Friends
-- **Games**: category pills (Sports, Fantasy) and a card per game with your tier and trophies (`Bronze 0 🏆` ... `Master 2500+ 🏆`).
+- **Games**: category pills (All, Sports, Fantasy, Party; All is the default and shows every game) and a card per game with your tier and trophies (`Bronze 0 🏆` ... `Master 2500+ 🏆`).
 - **Character**: your 3D avatar (drag to turn) and per-game ranks. **Customize** edits skin color, hair style/color (Bald, Afro, Skin Head, Long Hair) and shirt style/color (None, T-Shirts, Tank top, Long Shirts, Suit).
 - **Friends**: make or join a party.
 
@@ -160,6 +160,23 @@ Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/pu
 4. After all five have looked, explain the word in order, then **라이어 공개** shows the liar and both words.
 
 It has no trophies (`solo: true` in the hub's `GAMES` list), so it is left out of the Character ranks and does not touch the party.
+
+### WhySwarm (`swarm/`) — Fantasy
+Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). You and 3 AI rivals defend the same waves on separate boards. Monsters walk the white road; towers go on the grey blocks, one block higher. Source of truth: the WhyGames repo (`swarm/`).
+
+- Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); the level symbol (circle, triangle, square, star) is painted on the head.
+- Fire: splash + burn. Electric: chains with a short stun. Ice: splash + slow. Nature: speeds up nearby towers.
+- Monsters start slow and get faster and much tougher every stage; gold is tight (50C start, 1C/s).
+- Ctrl looks at another player's board, where the colour buttons send that element's monster for 40C.
+
+| Input | Action |
+|---|---|
+| 1-4 / colour buttons | Pick a tower (stays picked; press again to unpick) |
+| Click or drag over grey blocks | Place one, or many along the drag. Leaving the grey blocks cancels it |
+| Click a tower, Space (or U) | Select, upgrade |
+| Esc / right click | Unpick |
+| Ctrl | Next player's board |
+| P | Pause |
 
 ## Adding a game
 Create a folder with an `index.html`, then add a card to the root `index.html`.

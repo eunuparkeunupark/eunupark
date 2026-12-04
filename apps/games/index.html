@@ -139,7 +139,8 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
   <section class="view" id="v-games">
     <div id="banner"></div>
     <div class="cats" role="tablist">
-      <button class="pill on" data-cat="sports" role="tab" aria-selected="true">Sports</button>
+      <button class="pill on" data-cat="all" role="tab" aria-selected="true">All</button>
+      <button class="pill" data-cat="sports" role="tab" aria-selected="false">Sports</button>
       <button class="pill" data-cat="fantasy" role="tab" aria-selected="false">Fantasy</button>
       <button class="pill" data-cat="party" role="tab" aria-selected="false">Party</button>
     </div>
@@ -197,6 +198,7 @@ var GAMES = [
   {name:"WhyBoxing",     id:"boxing",     cat:"sports", color:"linear-gradient(#e80f0f,#bd0000)", text:"#cc0000", img:"assets/boxing.jpg",     href:"boxing/",     ready:true},
   {name:"WhyBadminton",  id:"badminton",  cat:"sports", color:"linear-gradient(#6cd02f,#43a81c)", text:"#6aa84f", img:"assets/badminton.jpg",  href:"badminton/",  ready:true},
   {name:"WhySoccer",     id:"soccer",     cat:"sports", color:"linear-gradient(#888,#6a6a6a)",    text:"#777",    ready:false},
+  {name:"WhySwarm",      id:"swarm",      cat:"fantasy", color:"linear-gradient(#a06bf2,#7a3dd6)", text:"#7a3dd6", img:"assets/swarm.jpg",      href:"swarm/",      ready:true, solo:true, players:"1P vs 3 AI"},
   {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true},
   {name:"WhyLiar",       id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true, players:"5 Players"},
   {name:"Networth",      id:"networth",   cat:"party",   color:"linear-gradient(#ff7a00,#ff3d00)", text:"#ff5a00", img:"assets/networth.svg",   href:"networth/",   ready:true, solo:true, players:"1P vs AI"}
@@ -229,10 +231,10 @@ function route(){
 window.addEventListener("hashchange", route);
 
 /* ---------- games ---------- */
-var cat = "sports";
+var cat = "all";
 function renderGames(){
   var grid = $("grid"); grid.textContent = "";
-  var list = GAMES.filter(function(g){ return g.cat === cat; });
+  var list = GAMES.filter(function(g){ return cat === "all" || g.cat === cat; });
   if (!list.length) { grid.appendChild(el("p", "empty", "Coming soon !")); return; }
   list.forEach(function(g){
     var a = el("a", "card" + (g.ready ? "" : " soon"));
