@@ -43,6 +43,9 @@ export interface Store {
   saveTips(sec: Section, t: TipSave): Promise<void>
   /** AI drawings on Tip examples, keyed by tip+question */
   getTipNotes(): Promise<Record<string, TipNote>>
+  /** my own wording of the built-in tips, keyed g:<sec>:<i> / b:<sec>:<skill>:<i> */
+  getTipEdits(): Promise<Record<string, string>>
+  saveTipEdits(e: Record<string, string>): Promise<void>
   saveTipNotes(n: Record<string, TipNote>): Promise<void>
 }
 export interface AnnotItem { k: string; h: string }
@@ -99,6 +102,8 @@ class LocalStore implements Store {
   async saveCoach(sec: Section, c: CoachSave) { await set('coach:' + sec, c) }
   async getTips(sec: Section) { return get<TipSave>('tips:' + sec) }
   async saveTips(sec: Section, t: TipSave) { await set('tips:' + sec, t) }
+  async getTipEdits() { return (await get<Record<string, string>>('tipedits')) ?? {} }
+  async saveTipEdits(e: Record<string, string>) { await set('tipedits', e) }
   async getTipNotes() { return (await get<Record<string, TipNote>>('tipnotes')) ?? {} }
   async saveTipNotes(n: Record<string, TipNote>) { await set('tipnotes', n) }
   async saveResetAt(r: ResetAt) { await set('resetAt', r) }

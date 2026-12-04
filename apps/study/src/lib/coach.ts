@@ -118,7 +118,7 @@ export function questionRange(sec: Section, skill: string): string {
 }
 
 /** Tip 탭 — my own tips for a skill, written by Sonnet from my notes and the questions I missed / doubted. */
-export interface MyTip { text: string; from: string[] }
+export interface MyTip { text: string; from: string[]; orig?: string }
 export interface TipSave { skills: Record<string, { at: number; sig: string; tips: MyTip[] }> }
 
 export async function myTips(row: SkillRow, sec: Section): Promise<MyTip[]> {

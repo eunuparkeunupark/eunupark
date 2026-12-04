@@ -114,6 +114,11 @@ export function createFirebaseStore(): Store {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'tips_' + sec))
       return s.exists() ? (s.data() as TipSave) : undefined
     },
+    async getTipEdits() {
+      const s = await getDoc(doc(db, 'users', uid(), 'meta', 'tipedits'))
+      return s.exists() ? ((s.data().e as Record<string, string>) ?? {}) : {}
+    },
+    async saveTipEdits(e) { await setDoc(doc(db, 'users', uid(), 'meta', 'tipedits'), { e: clean(e) }) },
     async getTipNotes() {
       const s = await getDoc(doc(db, 'users', uid(), 'meta', 'tipnotes'))
       return s.exists() ? ((s.data().n as Record<string, TipNote>) ?? {}) : {}
