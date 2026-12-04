@@ -167,12 +167,17 @@ Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). E
 Main menu:
 - **START**: `1P 기록 도전` (solo record run, best stage saved in `localStorage` `swarm.best`), or **2 / 3 / 4 Players** free-for-all (1 player per team, last board standing wins).
 - **PARTY**: create or join a hub party (`WhyParty`, max 4). The leader picks 2-4 players; friends take seats and AI fills the rest. Knocked-out players spectate. Online matches with 2+ humans report trophies (`WhyProfile.reportResult('swarm', win)`).
-- Online sync (PeerJS id `wgswarm-<code>`): the leader runs the stage clock and the AI boards; each player simulates only their own board and sends 8 snapshots/s, relayed by the leader. Sent monsters are routed through the leader. A player who leaves is replaced by AI. `?netmock=1` swaps PeerJS for a BroadcastChannel between tabs (tests).
-- AI rates each option (new tower on the best free spot vs. upgrade) by damage per coin weighted by road coverage, keeps an element mix, spends everything when monsters get close, and only attacks the weakest rival when its own defence is comfortable.
+- Online sync (PeerJS id `wgswarm-<code>`): the leader runs the stage clock and the AI boards; each player simulates only their own board and sends 8 snapshots/s, relayed by the leader. Sent monsters are routed through the leader. A player who leaves is replaced by AI. ICE uses several STUN servers plus the public Open Relay TURN (for phones on mobile data); a join times out after 12 s and retries up to 8 times. The leader's START screen shows each party member as connected or still connecting, and starting while someone is still connecting needs a second tap. `?netmock=1` swaps PeerJS for a BroadcastChannel between tabs (tests).
+- AI rates each option (new tower on the best free spot vs. upgrade) by damage per coin weighted by road coverage (more weight near the exit in later stages) and by skills (slow, buffed neighbours, chain), favours whatever covers the monster closest to leaking, picks Lv 4 branches, keeps an element mix, spends everything when monsters get close, and only attacks the weakest rival when its own defence is comfortable.
 
-- Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); selling returns exactly half of what was paid. The game clock runs at 1.6x tempo; the level symbol (circle, triangle, square, star) is painted on the head.
+- Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); selling returns exactly half of what was paid. The game clock runs at 2x tempo; the level symbol (circle, triangle, square, star) is painted on the head.
 - Fire: splash + burn. Electric: chains with a short stun. Ice: splash + slow. Nature: speeds up nearby towers.
-- Monsters start slow and get faster and tougher every stage. 100C start, 2C/s income, clear bonus 12+4n; short 2 s breaks (5 s before the first wave); leaks cost about half as much HP as before. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
+- Lv 4 branch (Lv 3 → 4 asks for one; keys 1 / 2, Esc cancels). The head star turns white or black:
+  - Fire: white 불길 (burning monsters leave fire on the road), black 폭발 (burning monsters explode on death and spread fire).
+  - Electric: white 낙뢰 (every 5th attack a sky bolt hits an area for 2.2x ATK), black 방전 (chain reaches 3.2 blocks and 3 more targets).
+  - Ice: white 빙결 (4 hits freeze for 1 s, then 1.5 s immune; boss 8 hits), black 미끄럼 (hits push the target back).
+  - Nature: white 확산 (every 10th attack buffs allies in twice the range for 3 s), black 흡수 (6% per hit to remove the monster; boss 1.5%).
+- Monsters start slow and get tougher every stage on a smooth curve (HP x1.2 per stage, speed capped at 1.6x, boss 8x HP), so there is no sudden wall. 100C start, 2C/s income, clear bonus 12+4n; 1.2 s breaks (3 s before the first wave); leaks cost about half as much HP as before. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
 - Ctrl looks at another player's board, where the colour buttons send that element's monster for 40C.
 
 | Input | Action |
