@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """모든 앱의 탭 아이콘(favicon.svg)과 홈 화면 아이콘(apple-touch-icon.png)을 만든다.
 
-규칙(Eunu Park 브랜드): 앱 색 배경 + 흰 글자 한 개(표시 이름의 첫 글자), Montserrat Black.
-메인(eunupark.com)과 로그인(auth)은 검정 배경에 E.
+규칙(Eunu Park 브랜드): 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리) + 큰 흰 글자 한 개(표시 이름의 첫 글자), Montserrat Black.
+메인(eunupark.com)과 로그인(auth)은 검정 리본에 E. scripts/avatars/<app>.png 는 Vercel 프로젝트 아이콘(.github/workflows/avatars.yml 이 올린다).
 파비콘 SVG는 웹폰트를 못 쓰므로 scripts/fonts/Montserrat-Black.woff2 의 글자를 벡터 경로로 바꿔 넣는다.
-favicon.svg 는 둥근 사각형, apple-touch-icon.png 는 꽉 찬 사각형(iOS 가 모서리를 둥글게 깎는다).
+favicon.svg 는 투명 배경·그림자 없음, apple-touch-icon.png 와 avatar 는 흰 배경 + 옅은 그림자(iOS 는 투명을 검게 칠한다).
 
 필요: pip install fonttools brotli, tests/sso 의 playwright (PNG 렌더용)
   python3 scripts/make-icons.py
@@ -60,45 +60,59 @@ def layout(text):
     return items, box
 
 
-# 모든 글자를 같은 배율(가장 큰 글자 기준)로 그려서 좁은 글자(I 등)만 커 보이지 않게 한다
-def _extent(text):
-    _, (x0, y0, x1, y1) = layout(text)
-    return max(x1 - x0, y1 - y0)
+# 글자 크기: 대문자 높이(E 기준)를 맞추고, 넓은 글자(W, M)는 리본 몸통을 넘지 않게 함께 줄인다
+_, (_, CAP0, _, CAP1) = layout('E')
+CAP = CAP1 - CAP0
+WIDEST = max(layout(l)[1][2] - layout(l)[1][0] for _, l, _ in APPS.values() if l)
+
+# 리본(64 기준): 왼쪽은 ◀ 끝, 오른쪽은 안으로 파인 제비꼬리. EP 배너의 앱 리본 조각과 같은 모양.
+RIBBON = [(2, 32), (15, 8), (63, 8), (50, 32), (63, 56), (15, 56)]
+CX, CY, CAP_H, MAX_W = 33, 32, 32, 42
 
 
-EXTENT = max(_extent(l) for _, l, _ in APPS.values() if l)
-
-
-def svg(letter, color, size=64, scale=0.62, radius=14):
+def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
+    """size 크기 정사각형 SVG. pad 는 64 기준 여백(홈 화면 아이콘은 가장자리에 붙지 않게)."""
+    k = (64 - 2 * pad) / 64
+    pt = lambda x, y: (pad + x * k, pad + y * k)
     items, (x0, y0, x1, y1) = layout(letter)
-    w, h = x1 - x0, y1 - y0
-    s = size * scale / EXTENT
-    ox = (size - w * s) / 2 - x0 * s
-    oy = (size - h * s) / 2 + y1 * s  # 글꼴 좌표는 위가 + 라서 뒤집는다
+    s = min(CAP_H / CAP, MAX_W / WIDEST) * k
+    cx, cy = pt(CX, CY)
+    ox = cx - (x0 + x1) / 2 * s
+    oy = cy + (CAP0 + CAP1) / 2 * s  # 글꼴 좌표는 위가 + 라서 뒤집는다
     pen = SVGPathPen(gs, ntos=lambda v: ('%.2f' % v).rstrip('0').rstrip('.'))
     name, gx = items[0]
     gs[name].draw(TransformPen(pen, (s, 0, 0, -s, ox + gx * s, oy)))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}">'
-            f'<rect width="{size}" height="{size}" rx="{radius}" fill="{color}"/>'
-            f'<path fill="#ffffff" d="{pen.getCommands()}"/></svg>\n')
+    poly = ' '.join('%g,%g' % tuple(round(v, 2) for v in pt(x, y)) for x, y in RIBBON)
+    defs = ('<defs><filter id="s" x="-10%" y="-10%" width="120%" height="130%">'
+            '<feDropShadow dx="0" dy="1.2" stdDeviation="1.2" flood-color="#101218" flood-opacity=".22"/></filter></defs>') if shadow else ''
+    back = f'<rect width="64" height="64" fill="{bg}"/>' if bg else ''
+    g = ' filter="url(#s)"' if shadow else ''
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="{size}" height="{size}">{defs}{back}'
+            f'<g{g}><polygon points="{poly}" fill="{color}"/><path fill="#ffffff" d="{pen.getCommands()}"/></g></svg>\n')
 
 
+AVATARS = os.path.join(ROOT, 'scripts/avatars')
+os.makedirs(AVATARS, exist_ok=True)
 jobs = []
 for app, (folder, letter, color) in APPS.items():
     d = os.path.join(ROOT, folder)
+    if not os.path.isdir(d):
+        continue
     with open(os.path.join(d, 'favicon.svg'), 'w') as f:
         f.write(svg(letter, color))
-    jobs.append({'svg': svg(letter, color, scale=0.56, radius=0), 'out': os.path.join(d, 'apple-touch-icon.png')})
+    jobs.append({'svg': svg(letter, color, 180, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(d, 'apple-touch-icon.png'), 'px': 180})
+    jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
     print('favicon.svg', folder)
 
-# PNG(180x180)는 Playwright 로 SVG 를 렌더해서 만든다
+# PNG(apple-touch-icon 180px, Vercel 프로젝트 아이콘 512px)는 Playwright 로 SVG 를 렌더해서 만든다
 render = r"""
 const { chromium } = require(process.env.PW);
 (async () => {
   const jobs = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 180, height: 180 } });
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 512, height: 512 } });
   for (const j of jobs) {
-    await p.setContent(`<style>html,body{margin:0}svg{display:block;width:180px;height:180px}</style>${j.svg}`);
+    await p.setViewportSize({ width: j.px, height: j.px });
+    await p.setContent(`<style>html,body{margin:0}svg{display:block}</style>${j.svg}`);
     await p.screenshot({ path: j.out });
   }
   await b.close();
@@ -108,4 +122,4 @@ pw = os.path.join(ROOT, 'tests/sso/node_modules/playwright')
 r = subprocess.run(['node', '-e', render], input=json.dumps(jobs), text=True, env={**os.environ, 'PW': pw})
 if r.returncode:
     sys.exit('PNG 렌더 실패 (tests/sso 에서 npm ci 필요)')
-print('apple-touch-icon.png', len(jobs), '개')
+print('apple-touch-icon.png + scripts/avatars/*.png', len(jobs), '개')
