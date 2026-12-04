@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Games</title>
-<meta name="description" content="WhyGames - 작은 브라우저 게임 모음">
+<meta name="description" content="Games - 작은 브라우저 게임 모음">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&family=Source+Serif+4:opsz,wght@8..60,800&display=swap">
@@ -125,7 +125,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
 </head>
 <body>
 <header class="w-header">
-  <div class="w-header-left"><a class="w-logo" href="#games" aria-label="WhyGames"><span class="w-logo-why">Why</span><span class="w-logo-name">Games</span></a></div>
+  <div class="w-header-left"><a class="w-logo" href="#games" aria-label="Games"><span class="w-logo-name">Games</span></a></div>
   <nav class="tabs w-header-center" aria-label="메뉴">
     <a href="#games" data-v="games">Games</a>
     <a href="#character" data-v="character">Character</a>
@@ -194,13 +194,13 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
 <script src="shared/whygames.js"></script>
 <script>
 var GAMES = [
-  {name:"WhyBasketball", id:"basketball", cat:"sports", color:"linear-gradient(#f7931e,#ec7a00)", text:"#f59a0b", img:"assets/basketball.jpg", href:"basketball/", ready:true},
-  {name:"WhyBoxing",     id:"boxing",     cat:"sports", color:"linear-gradient(#e80f0f,#bd0000)", text:"#cc0000", img:"assets/boxing.jpg",     href:"boxing/",     ready:true},
-  {name:"WhyBadminton",  id:"badminton",  cat:"sports", color:"linear-gradient(#6cd02f,#43a81c)", text:"#6aa84f", img:"assets/badminton.jpg",  href:"badminton/",  ready:true},
-  {name:"WhySoccer",     id:"soccer",     cat:"sports", color:"linear-gradient(#888,#6a6a6a)",    text:"#777",    ready:false},
-  {name:"WhySwarm",      id:"swarm",      cat:"fantasy", color:"linear-gradient(#a06bf2,#7a3dd6)", text:"#7a3dd6", img:"assets/swarm.jpg",      href:"swarm/",      ready:true, solo:true, players:"1-4P"},
+  {name:"Basketball",    id:"basketball", cat:"sports", color:"linear-gradient(#f7931e,#ec7a00)", text:"#f59a0b", img:"assets/basketball.jpg", href:"basketball/", ready:true},
+  {name:"Boxing",        id:"boxing",     cat:"sports", color:"linear-gradient(#e80f0f,#bd0000)", text:"#cc0000", img:"assets/boxing.jpg",     href:"boxing/",     ready:true},
+  {name:"Badminton",     id:"badminton",  cat:"sports", color:"linear-gradient(#6cd02f,#43a81c)", text:"#6aa84f", img:"assets/badminton.jpg",  href:"badminton/",  ready:true},
+  {name:"Soccer",        id:"soccer",     cat:"sports", color:"linear-gradient(#888,#6a6a6a)",    text:"#777",    ready:false},
+  {name:"Swarm",         id:"swarm",      cat:"fantasy", color:"linear-gradient(#a06bf2,#7a3dd6)", text:"#7a3dd6", img:"assets/swarm.jpg",      href:"swarm/",      ready:true, solo:true, players:"1-4P"},
   {name:"Service War",   id:"servicewar", cat:"fantasy", color:"linear-gradient(#f7c51e,#e0a100)", text:"#d49a00", img:"assets/servicewar.jpg", href:"servicewar/", ready:true},
-  {name:"WhyLiar",       id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true, players:"5 Players"},
+  {name:"Liar",          id:"liar",       cat:"party",   color:"linear-gradient(#f06b9b,#e8467c)", text:"#e8467c", img:"assets/liar.svg",       href:"liar/",       ready:true, solo:true, players:"5 Players"},
   {name:"Networth",      id:"networth",   cat:"party",   color:"linear-gradient(#ff7a00,#ff3d00)", text:"#ff5a00", img:"assets/networth.svg",   href:"networth/",   ready:true, solo:true, players:"1P vs AI"}
 ];
 var $ = function(id){ return document.getElementById(id); };
@@ -343,12 +343,17 @@ $("czNext").addEventListener("click", function(){ var i = SECS.indexOf(czSec); i
 /* ---------- 3D viewer (filled in by the module below) ---------- */
 var Viewer = { show: function(){}, hide: function(){}, apply: function(){}, frame: function(){}, play: function(){} };
 
-/* ---------- account: 오른쪽 위 공통 프로필(로그인 게이트는 shared/whygames.js) ---------- */
+/* ---------- account: 오른쪽 위 공통 프로필. Games 는 게이트가 없어서 로그아웃 상태면 Sign in 버튼 ---------- */
 var profileUi = null;
 function paintMe(){
   if (profileUi) { profileUi.destroy(); profileUi = null; }
-  var u = WhyAuth.user;
-  if (u && window.WaeShell) profileUi = WaeShell.mountProfile($("me"), { user: u, onSignOut: function(){ WhyAuth.signOut(); } });
+  var u = WhyAuth.user, box = $("me"); box.textContent = "";
+  if (u && window.WaeShell) profileUi = WaeShell.mountProfile(box, { user: u, onSignOut: function(){ WhyAuth.signOut(); } });
+  else if (!u && WhyAuth.ready) {
+    var b = el("button", "w-btn w-primary", "Sign in"); b.type = "button"; b.setAttribute("data-signin", "");
+    b.addEventListener("click", function(){ WhyAuth.signIn().catch(function(e){ err(e && e.message); }); });
+    box.appendChild(b);
+  }
 }
 WhyAuth.onChange(function(u){
   paintMe();

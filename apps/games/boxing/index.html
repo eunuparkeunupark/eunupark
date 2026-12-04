@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#05305f">
-<title>WhyGames Boxing</title>
+<title>Boxing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=DM+Serif+Display&family=Inter:wght@400;500;600;800;900&family=Silkscreen&family=Pacifico&display=swap">
 <style>
@@ -263,7 +263,7 @@ html,body{touch-action:none;overscroll-behavior:none}
   </div>
   <button id="pBadge" hidden></button>
   <div id="party" hidden></div>
-  <div id="brand"><a href="../" style="color:inherit">WhyGames</a> | Boxing · Boxer model: “Boxer Low Poly 3D Model XD” by LowPolyFigures (Printables), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rigged and textured for this game.</div>
+  <div id="brand"><a href="../" style="color:inherit">Games</a> | Boxing · Boxer model: “Boxer Low Poly 3D Model XD” by LowPolyFigures (Printables), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Rigged and textured for this game.</div>
 </div>
 
 <div id="hud" hidden>
@@ -1453,7 +1453,7 @@ function renderParty(){
   if(!Party.code){p.hidden=true;p.innerHTML='';playBtnLabel();return}
   p.hidden=!Party.cardOpen;
   const rows=Party.members.map(m=>`<div class="mem">${esc(m.name)}${m.leader?' 👑':''}</div>`).join('')+(Party.members.length<2?'<div class="mem empty">Waiting for a player…</div>':'');
-  const note=Party.note||(Party.host?(Party.members.length>1?'Press START to begin the match.':'Share this code. Friends join from the WhyGames menu.'):'Waiting for the leader to start…');
+  const note=Party.note||(Party.host?(Party.members.length>1?'Press START to begin the match.':'Share this code. Friends join from the Games menu.'):'Waiting for the leader to start…');
   p.innerHTML=`<h3>Party</h3><div class="code" id="pCodeBar">${Party.code.split('').join(' ')}</div><div class="mems">${rows}</div><div class="note ${Party.err?'err':''}">${esc(note)}</div><div class="pbtns"><button class="pb" id="pLeave">Leave</button><button class="pb" id="pCopy">Copy code</button></div>`;
   $('pLeave').onclick=()=>{WhyParty.leave().catch(()=>{})};$('pCopy').onclick=()=>{try{navigator.clipboard.writeText(Party.code);$('pCopy').textContent='Copied'}catch(e){}};playBtnLabel()}
 /* Party membership comes from the WhyGames hub (shared/whygames.js). The hub party code doubles as the WebRTC room id. */

@@ -1,4 +1,4 @@
-# WhyGames
+# Games
 
 A collection of small browser games. Open `index.html` (or the GitHub Pages site) to pick a game.
 
@@ -70,7 +70,7 @@ Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four op
 Mobile: left joystick, swipe the big JAB button left/right to punch; Upper / Kick / Slip switch what it does; Guard (double-tap = dash).
 When the special gauge is full, your next hook becomes the special.
 
-**Party (online 1v1)**: create or join a party from the WhyGames menu (the party button next to your avatar). The leader opens Boxing, the friend taps the banner, and the leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), with the hub party code as the room id; some strict networks/NATs may block the direct connection.
+**Party (online 1v1)**: create or join a party from the Games menu (the party button next to your avatar). The leader opens Boxing, the friend taps the banner, and the leader presses START for a 3-minute match (KO or higher HP wins). Peer-to-peer over WebRTC via PeerJS (public broker), with the hub party code as the room id; some strict networks/NATs may block the direct connection.
 
 Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Rigged and textured for this game.
 
@@ -98,10 +98,10 @@ Boxer model: "Boxer Low Poly 3D Model XD" by LowPolyFigures (Printables), [CC BY
 
 Progress and settings are stored in the browser (`localStorage`).
 
-**Lobby and party.** The lobby shows your Google profile name and photo, your record and rank, and the menu: Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Parties are made and joined in the WhyGames menu (up to 3 players). The host opens Basketball, picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. The hub party code is the room code; connections go through PeerJS (WebRTC) with MQTT relay brokers as a fallback.
+**Lobby and party.** The lobby shows your Google profile name and photo, your record and rank, and the menu: Practice and PLAY, plus Records, Analytics, Plan, Training, Season, Settings and Roster. Parties are made and joined in the Games menu (up to 3 players). The host opens Basketball, picks 3v3 or Practice co-op and presses PLAY. Everyone plays on the same team, each controlling their own player with the usual controls, while the host's browser runs the game and streams it to the others. The hub party code is the room code; connections go through PeerJS (WebRTC) with MQTT relay brokers as a fallback.
 
 ## Shared login + party (hub only)
-Login and parties live in the WhyGames menu, not in each game. Backend: Firebase (Google Auth + Firestore).
+Login and parties live in the Games menu, not in each game. Backend: Firebase (Google Auth + Firestore). There is no login gate: anyone can play right away, and the hub shows a Sign in button at the top right. Login is only needed for parties and for syncing trophies and the character to the account.
 
 Setup once:
 1. Firebase Console: create a project, enable Authentication > Google, create a Firestore database.
@@ -130,7 +130,7 @@ Each game keeps its own rig for gameplay (hidden) and the character copies its p
 Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
 
 ### Service War (`servicewar/`) — Fantasy
-3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to WhyGames trophies (`servicewar`).
+3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to Games trophies (`servicewar`).
 
 | Input | Action |
 |---|---|
@@ -151,7 +151,7 @@ npm run build   # rebuilds ../../servicewar
 ```
 Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/public/models/`. Balance numbers are in `src/heroes/whyStudy.ts` and `src/config.ts`.
 
-### WhyLiar (`liar/`) — Party
+### Liar (`liar/`) — Party
 라이어게임. One phone passed around five fixed players in order: 소원, 해민, 유나, 서준, 은우 (the names stay on top). Single HTML file, no login, no Firebase.
 
 1. Pick a topic: 음식, 동물, 물건, 장소, 직업, 스포츠, 영화/애니, 나라, 과일, 탈것, 전체 랜덤, or 직접 입력 (your own word list).
@@ -161,8 +161,8 @@ Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/pu
 
 It has no trophies (`solo: true` in the hub's `GAMES` list), so it is left out of the Character ranks and does not touch the party.
 
-### WhySwarm (`swarm/`) — Fantasy
-Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). Everyone defends the same waves on their own board. Monsters walk the white road; towers go on the grey blocks, one block higher. This copy is the source of truth (it loads `shared/whygames.js` and PeerJS for party play); the WhyGames repo keeps an offline snapshot.
+### Swarm (`swarm/`) — Fantasy
+Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). Everyone defends the same waves on their own board. Monsters walk the white road; towers go on the grey blocks, one block higher. This copy is the source of truth (it loads `shared/whygames.js` and PeerJS for party play).
 
 Main menu:
 - **START**: `1P 기록 도전` (solo record run, best stage saved in `localStorage` `swarm.best`), or **2 / 3 / 4 Players** free-for-all (1 player per team, last board standing wins).

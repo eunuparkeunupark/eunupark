@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { gateShown, clickGateLogin } = require('./ui.cjs');
+const { gateShown } = require('./ui.cjs');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const base = 'http://whygames.eunupark.com:8772';
@@ -65,9 +65,9 @@ const user = p => p.evaluate(() => window.WhyAuth && window.WhyAuth.user);
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
-    const gated = await gateShown(page);
-    await clickGateLogin(page); await nav;
-    rec('G2 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함, 팝업 아님)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), errors }); await ctx.close(); }
+    const gated = await gateShown(page), cards = await page.locator('.card, [data-id]').count(), btn = await page.locator('#me [data-signin]').isVisible();
+    await page.locator('#me [data-signin]').click(); await nav;
+    rec('G2 세션 없음 → 게이트 없이 허브가 열리고(Games 는 로그인 불필요), 오른쪽 위 Sign in 이 auth 로그인으로 이동(return 포함, 팝업 아님)', !gated && btn && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { gated, btn, cards, url: page.url(), errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     session.value = { user: null };

@@ -288,13 +288,7 @@
     import(base + "wae-shell.js").then(function (m) {
       window.WaeShell = m;
       window.dispatchEvent(new Event("wae-shell"));
-      if (!ready) return; // Firebase 설정이 없는 환경(개발)은 게이트 없이
-      var start = function () {
-        var g = m.createGate({ name: "Games", onLogin: function () { WhyAuth.signIn().catch(function () {}); } });
-        var upd = function () { if (!WhyAuth.ready) g.loading(); else if (!WhyAuth.user) g.login(); else g.hide(); };
-        authL.push(upd); upd();
-      };
-      if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+      // Games 는 로그인 게이트가 없다: 로그인 없이 바로 플레이하고, 파티·랭크·캐릭터 저장만 로그인이 필요하다(허브 오른쪽 위 Sign in).
     }).catch(function (e) { console.error("wae-shell", e); });
   })();
 })();

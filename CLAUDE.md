@@ -12,7 +12,7 @@
 | invest | `apps/invest` | invest.eunupark.com (옛 whyinvest. 도 연결됨) | Node `/api` + 정적 `public/` + 크론 |
 | pin | `apps/pin` | (pin).eunupark.com | Vite + React |
 | connect | `apps/connect` | connect.eunupark.com (옛 whyconnect. 도 연결됨) | 정적 ES 모듈 |
-| games | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js` |
+| games (표시 이름 Games, 게임 이름에 Why 없음) | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js`, 로그인 게이트 없음 |
 | design | `apps/design` | design.eunupark.com (옛 whydesign. 도 연결됨) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
 | video (EPVIDEO) | `apps/video` | video.eunupark.com | 정적 단일 HTML 영상 편집기, SSO + Firestore `video_users/{uid}/projects`(타임라인 JSON). 미디어는 브라우저 IndexedDB·PC 폴더(File System Access), MP4 내보내기는 WebCodecs + `vendor/mp4-muxer.js` |
 | diary | `apps/diary` | diary.eunupark.com (옛 whydiary. 도 연결됨) | 정적 ES 모듈 |
@@ -42,7 +42,7 @@
 - whystudy의 문제 은행 `bank*.json`은 College Board 콘텐츠라 절대 커밋하지 않는다.
 
 ### 공통 디자인 (`packages/wae-ui`)
-- 모든 앱이 같은 규격을 쓴다: 배경 `#fafafa`, 영어 Inter·한글 Asta Sans(Google Fonts), 왼쪽 위 EP 배너 로고(Montserrat 900: 검정 "EP" + 앱 색 리본에 흰 대문자 앱 이름, Why 없음. CSS `.w-logo` 가 그린다, 리본만: `.w-no-ep`), 오른쪽 위 아바타만(이름 없음, 누르면 메뉴 + `Sign out`), 로그인 전에는 로그인 게이트(eunupark.com 메인 제외. whydiary 는 로그인 전에도 피드를 보여 주고 오른쪽 위 Sign in 버튼, 더 읽기·좋아요·댓글·쓰기에서 로그인 창), 작성 `+` 는 오른쪽 아래 고정. 이모지와 지나친 안내 문구는 쓰지 않는다.
+- 모든 앱이 같은 규격을 쓴다: 배경 `#fafafa`, 영어 Inter·한글 Asta Sans(Google Fonts), 왼쪽 위 EP 배너 로고(Montserrat 900: 검정 "EP" + 앱 색 리본에 흰 대문자 앱 이름, Why 없음. CSS `.w-logo` 가 그린다, 리본만: `.w-no-ep`), 오른쪽 위 아바타만(이름 없음, 누르면 메뉴 + `Sign out`), 로그인 전에는 로그인 게이트(eunupark.com 메인·Games 제외. Games 는 로그인 없이 플레이하고 오른쪽 위 Sign in 버튼, 파티·랭크 동기화만 로그인 필요. whydiary 는 로그인 전에도 피드를 보여 주고 오른쪽 위 Sign in 버튼, 더 읽기·좋아요·댓글·쓰기에서 로그인 창), 작성 `+` 는 오른쪽 아래 고정. 이모지와 지나친 안내 문구는 쓰지 않는다.
 - 정본은 `packages/wae-ui/wae.css`(토큰·부품)와 `wae-shell.js`(정적 앱용 로고·프로필·게이트·+버튼). **앱 안의 `wae/` 복사본은 직접 고치지 말고** 정본을 고친 뒤 `scripts/sync-ui.sh` 를 돌린다(`check.sh` 가 다르면 실패). 앱 폴더만 배포되므로 앱 밖 파일을 직접 불러오지 않는다.
 - 탭 아이콘은 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리, EP 배너의 앱 리본 조각) + 큰 흰 글자 하나(표시 이름의 첫 글자: MEMO→M, WHYHOT→W), Montserrat Black(`scripts/fonts/Montserrat-Black.woff2`). 메인·로그인은 검정 리본에 E. 손으로 그리지 말고 `python3 scripts/make-icons.py`(앱 목록·색은 스크립트 안)로 `favicon.svg`·`apple-touch-icon.png`·`scripts/avatars/<앱>.png` 를 만든다. avatars 가 바뀌어 `main` 에 푸시되면 `.github/workflows/avatars.yml` 이 Vercel 프로젝트 아이콘을 바꾼다(배포 한도와 무관).
 - React 앱(hot, study, pin)은 같은 클래스(`.w-logo`, `.w-avatar`, `.w-menu`, `.w-gate`, `.w-fab` …)를 쓰는 자체 컴포넌트를 둔다. 앱 색은 `--w-app` 으로 준다.
