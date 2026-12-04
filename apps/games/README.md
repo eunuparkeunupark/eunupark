@@ -162,7 +162,13 @@ Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/pu
 It has no trophies (`solo: true` in the hub's `GAMES` list), so it is left out of the Character ranks and does not touch the party.
 
 ### WhySwarm (`swarm/`) — Fantasy
-Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). You and 3 AI rivals defend the same waves on separate boards. Monsters walk the white road; towers go on the grey blocks, one block higher. Source of truth: the WhyGames repo (`swarm/`).
+Pixel-style 3D tower defense in a single HTML file (three.js r128 from cdnjs). Everyone defends the same waves on their own board. Monsters walk the white road; towers go on the grey blocks, one block higher. This copy is the source of truth (it loads `shared/whygames.js` and PeerJS for party play); the WhyGames repo keeps an offline snapshot.
+
+Main menu:
+- **START**: `1P 기록 도전` (solo record run, best stage saved in `localStorage` `swarm.best`), or **2 / 3 / 4 Players** free-for-all (1 player per team, last board standing wins).
+- **PARTY**: create or join a hub party (`WhyParty`, max 4). The leader picks 2-4 players; friends take seats and AI fills the rest. Knocked-out players spectate. Online matches with 2+ humans report trophies (`WhyProfile.reportResult('swarm', win)`).
+- Online sync (PeerJS id `wgswarm-<code>`): the leader runs the stage clock and the AI boards; each player simulates only their own board and sends 8 snapshots/s, relayed by the leader. Sent monsters are routed through the leader. A player who leaves is replaced by AI. `?netmock=1` swaps PeerJS for a BroadcastChannel between tabs (tests).
+- AI rates each option (new tower on the best free spot vs. upgrade) by damage per coin weighted by road coverage, keeps an element mix, spends everything when monsters get close, and only attacks the weakest rival when its own defence is comfortable.
 
 - Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); the level symbol (circle, triangle, square, star) is painted on the head.
 - Fire: splash + burn. Electric: chains with a short stun. Ice: splash + slow. Nature: speeds up nearby towers.
