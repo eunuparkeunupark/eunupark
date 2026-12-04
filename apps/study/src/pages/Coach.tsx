@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import TopNav from '../components/TopNav'
 import AiOverlay from '../components/AiOverlay'
 import QuestionPreview from '../components/QuestionPreview'
+import { ReviewSetModal } from './ReviewSet'
 import { useApp } from '../lib/app'
 import { aiAvailable } from '../lib/ai'
 import { aiSwap } from '../lib/aiGen'
@@ -27,6 +28,7 @@ export default function Coach() {
   const [busy, setBusy] = useState<Set<string>>(new Set())
   const [errs, setErrs] = useState<Record<string, string>>({})
   const [all, setAll] = useState<{ done: number; total: number } | null>(null)
+  const [review, setReview] = useState<{ ids: string[]; start: string; title: string } | null>(null)
   const [preview, setPreview] = useState<{ q: Question; ans: string } | null>(null)
   const [useAi, setUseAi] = useState(false)
   const [gen, setGen] = useState<{ done: number; total: number } | null>(null)
@@ -140,7 +142,7 @@ export default function Coach() {
                             {s.out.patterns.map((p, k) => (
                               <div key={k} className="coach-pat">
                                 <div className="coach-pat-h"><b>{p.name}</b>
-                                  {p.qids.map(id => { const sm = r.samples.find(x => x.e.q.id === id); const q = sm?.e.q ?? bankById.get(id); return q ? <button key={id} className="qid-chip" onClick={() => nav(`/test/review?${new URLSearchParams({ ids: p.qids.filter(x => bankById.has(x)).join(','), start: id, title: `${r.skill} · ${p.name}`, back: `/test/coach?sec=${sec}` })}`)}>{id}{sm ? ` · ${WHY_LABEL[sm.why]}` : ''}</button> : null })}
+                                  {p.qids.map(id => { const sm = r.samples.find(x => x.e.q.id === id); const q = sm?.e.q ?? bankById.get(id); return q ? <button key={id} className="qid-chip" onClick={() => setReview({ ids: p.qids.filter(x => bankById.has(x)), start: id, title: `${r.skill} · ${p.name}` })}>{id}{sm ? ` · ${WHY_LABEL[sm.why]}` : ''}</button> : null })}
                                 </div>
                                 <p>{p.why}</p>
                                 <p className="coach-fix">→ {p.fix}</p>
@@ -189,6 +191,7 @@ export default function Coach() {
           })}
         </div>
       </div>
+      {review && <ReviewSetModal {...review} onClose={() => setReview(null)} />}
       {preview && <QuestionPreview q={preview.q} yourAnswer={preview.ans} onClose={() => setPreview(null)} />}
     </div>
   )
