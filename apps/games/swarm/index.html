@@ -77,6 +77,7 @@ button{font-family:inherit;color:inherit}
 .info .dot img{width:80%;image-rendering:pixelated}
 .info .dot span{position:absolute;bottom:-12px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font:11px/1 var(--dot);padding:2px 6px;white-space:nowrap}
 .info .stats{flex:1;font:clamp(10px,1vw,13px)/1.7 var(--px)}
+.info .stats .nx{font-style:normal;color:#2f8a1f}
 .info .stats .lv{display:flex;align-items:center;gap:8px}
 .info .stats .lv img{width:18px;image-rendering:pixelated}
 .info .stats small{display:block;font:13px/1.35 var(--dot);color:var(--mute);margin-top:4px}
@@ -221,7 +222,7 @@ const EL={
   green:{name:'자연',css:'#5cb043',hue:105,atk:16,rate:1,range:2.4,desc:'칠 때 주변 아군 공속 증가',sk:'공속 +%'}
 };
 const ORDER=['red','yellow','blue','green'];
-const COST=20,SEND=40,MAXLV=4;
+const COST=20,SEND=40,MAXLV=4,TEMPO=1.4; /* whole game clock runs 1.4x: same difficulty, faster pace */
 const atkAt=(k,l)=>EL[k].atk*2**(l-1);
 const skillAt=(k,l)=>k==='red'?6*1.7**(l-1):k==='yellow'?12*1.8**(l-1):k==='blue'?30+10*(l-1):25+10*(l-1);
 const rangeAt=(k,l)=>EL[k].range+.15*(l-1);
@@ -498,15 +499,23 @@ $('roster').onclick=e=>{const c=e.target.closest('.chip');if(c){const b=boards[+
 $('who').onclick=()=>{if(view)setView(nextView(1))};
 function renderRoster(){$('roster').innerHTML=boards.length<2?'':boards.map(b=>`<div class="chip box" data-i="${b.i}">${esc(b.name)}<i><b></b></i></div>`).join('')}
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* tower stats; nx: show what the next upgrade adds in brackets. Slow and attack-speed buff are percentages */
+function statHTML(k,l,nx){const up=nx&&l<MAXLV,d=v=>up?` <i class="nx">(+${v})</i>`:'',a=atkAt(k,l),s=skillAt(k,l),ds=skillAt(k,l+1)-s;
+  let h=`ATK ${Math.round(a)}${d(Math.round(atkAt(k,l+1)-a))}<br>`;
+  if(k==='red')h+=`화상 ${Math.round(s)}/s${d(Math.round(ds)+'/s')}`;
+  else if(k==='yellow')h+=`연쇄 ${Math.round(s)}${d(Math.round(ds))} · ${chainN(l)}명${d('1명')}`;
+  else if(k==='blue')h+=`감속 ${Math.round(s)}%${d(Math.round(ds)+'%')}`;
+  else h+=`주변 공속 +${Math.round(s)}%${d(Math.round(ds)+'%')}`;
+  return h}
 const symImg=(k,l)=>`<img src="${symCanvas(k,l).toDataURL()}" alt="${SYM[l]}">`;
 function renderInfo(){
   const el=$('info'),peek=view!==me;
   if(selected){const k=selected.type,l=selected.lv,can=l<MAXLV,c=upCost(l),ok=!peek&&can&&me.gold>=c;
-    const extra=k==='yellow'?` · ${chainN(l)}연쇄`:'';
-    el.innerHTML=`<div class="dot" style="background:${EL[k].css}"><img src="${FACE[k]}" alt=""><span>${EL[k].name}</span></div><div class="stats"><div class="lv">Lv ${l}/${MAXLV} ${symImg(k,l)}</div>ATK ${Math.round(atkAt(k,l))}<br>SKL ${Math.round(skillAt(k,l))}<small>${EL[k].desc} · Skill = ${EL[k].sk}${extra}${peek?' · '+view.name+'의 캐릭터':''}</small></div>`+
-      (peek?'':`<div class="acts"><button class="up ${ok?'ok':''} ${can?'':'max'}" id="upBtn" title="업그레이드 (Space / U)" ${can?'':'disabled'}>${can?'▲ UP<br>'+c+'C':'MAX ★'}</button><button class="sell" id="sellBtn">판매 ${Math.round(selected.inv*.6)}C</button></div>`);
+    
+    el.innerHTML=`<div class="dot" style="background:${EL[k].css}"><img src="${FACE[k]}" alt=""><span>${EL[k].name}</span></div><div class="stats"><div class="lv">Lv ${l}/${MAXLV} ${symImg(k,l)}</div>${statHTML(k,l,!peek)}<small>${EL[k].desc}${peek?' · '+view.name+'의 캐릭터':''}</small></div>`+
+      (peek?'':`<div class="acts"><button class="up ${ok?'ok':''} ${can?'':'max'}" id="upBtn" title="업그레이드 (Space / U)" ${can?'':'disabled'}>${can?'▲ UP<br>'+c+'C':'MAX ★'}</button><button class="sell" id="sellBtn">판매 ${selected.inv/2}C</button></div>`);
     if(!peek){$('upBtn').onclick=()=>{upgradeT(me,selected);refreshUI(true)};$('sellBtn').onclick=sell}}
-  else if(mode){const k=mode;el.innerHTML=`<div class="dot" style="background:${EL[k].css}"><img src="${FACE[k]}" alt=""><span>${EL[k].name}</span></div><div class="stats"><div class="lv">Lv 1/${MAXLV} ${symImg(k,1)}</div>ATK ${EL[k].atk}<br>SKL ${Math.round(skillAt(k,1))}<small>${EL[k].desc}<br>회색 칸을 누르거나 드래그해서 여러 개 설치 · ${COST}C씩<br>${TOUCH?'같은 버튼 다시 = 선택 해제':'같은 버튼 / Esc / 우클릭 = 선택 해제'}</small></div>`}
+  else if(mode){const k=mode;el.innerHTML=`<div class="dot" style="background:${EL[k].css}"><img src="${FACE[k]}" alt=""><span>${EL[k].name}</span></div><div class="stats"><div class="lv">Lv 1/${MAXLV} ${symImg(k,1)}</div>${statHTML(k,1,false)}<small>${EL[k].desc}<br>회색 칸을 누르거나 드래그해서 여러 개 설치 · ${COST}C씩<br>${TOUCH?'같은 버튼 다시 = 선택 해제':'같은 버튼 / Esc / 우클릭 = 선택 해제'}</small></div>`}
   else if(peek)el.innerHTML=`<div class="hint"><b>${view.name}</b> · 캐릭터 ${view.towers.length}개<br>색 버튼으로 그 원소 몬스터를 보내요 (${SEND}C). 같은 원소 공격엔 50% 저항.<br>캐릭터를 누르면 정보를 볼 수 있어요.</div>`;
   else el.innerHTML=`<div class="hint">색 버튼을 고르고 <b>회색 블록</b>을 누르거나 드래그해서 설치하세요 (${COST}C).<br>캐릭터를 누르고 ${TOUCH?'<b>▲ UP</b>':'<b>Space</b>'}로 업그레이드 (최대 Lv ${MAXLV}). <b>${NEXT_RO}</b> 다른 유저 화면을 봐요.</div>`;
 }
@@ -521,7 +530,7 @@ function refreshUI(force){
   if(force||sig!==lastSig){lastSig=sig;renderInfo()}
   rangeRing.visible=!!selected;if(selected){const R=rangeAt(selected.type,selected.lv);rangeRing.scale.set(R,R,1);rangeRing.position.set(selected.mesh.position.x,BH+.07,selected.mesh.position.z)}
 }
-function sell(){if(!selected||view!==me)return;me.gold+=Math.round(selected.inv*.6);me.group.remove(selected.mesh);me.towers.splice(me.towers.indexOf(selected),1);selected=null;refreshUI(true)}
+function sell(){if(!selected||view!==me)return;me.gold+=selected.inv/2;me.group.remove(selected.mesh);me.towers.splice(me.towers.indexOf(selected),1);selected=null;refreshUI(true)}
 /* picking: raycast real meshes (towers first, then tiles) so the block height is respected */
 function hitAt(e){const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
   const tw=ray.intersectObjects(view.towers.map(t=>t.mesh),true)[0];
@@ -604,10 +613,10 @@ function visuals(dt,now){
 }
 let last=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(view){if(!paused&&!ended)for(let i=0;i<(NET.on?1:speed);i++)step(dt);visuals(dt,now);refreshUI(false)}else{swirl.rotation.z+=dt*2;swirl2.rotation.z-=dt*3}
+  if(view){if(!paused&&!ended)for(let i=0;i<(NET.on?1:speed);i++)step(dt*TEMPO);visuals(dt,now);refreshUI(false)}else{swirl.rotation.z+=dt*2;swirl2.rotation.z-=dt*3}
   draw();requestAnimationFrame(loop)}
 /* online: keep the match ticking while this tab is in the background (rAF stops there) */
-let hidLast=0;setInterval(()=>{const now=performance.now();if(!document.hidden||!NET.on||ended||!view){hidLast=now;return}let dt=Math.min(1,(now-hidLast)/1000);hidLast=now;while(dt>0){const s=Math.min(.05,dt);step(s);dt-=s}},250);
+let hidLast=0;setInterval(()=>{const now=performance.now();if(!document.hidden||!NET.on||ended||!view){hidLast=now;return}let dt=Math.min(1,(now-hidLast)/1000);hidLast=now;while(dt>0){const s=Math.min(.05,dt);step(s*TEMPO);dt-=s}},250);
 
 function fit(){
   const w=host.clientWidth,h=host.clientHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,2));const pr=Math.min(1,620/Math.max(w,h,1));boardRT.setSize(Math.max(1,Math.round(w*pr)),Math.max(1,Math.round(h*pr)));renderer.setSize(w,h,false);camera.aspect=w/h;
