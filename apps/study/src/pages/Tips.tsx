@@ -66,8 +66,8 @@ export default function Tips() {
         </div>
 
         <div className="card tip-general">
-          <h3>공통</h3>
-          <ul>{BANK.general[sec].map((t, i) => <li key={i}>{t.text}</li>)}</ul>
+          <h3>{sec === 'RW' ? 'R&W' : 'Math'} 전체 팁</h3>
+          <ul>{BANK.general[sec].map((t, i) => <li key={i}>{t.text}{t.evidence && <span className="tip-ev">{t.evidence}</span>}</li>)}</ul>
         </div>
 
         <div className="tip-list">
@@ -231,27 +231,27 @@ function TipExamples({ tip, bankById, onClose, initial = 0, mine }: { tip: Tip; 
   const isMath = q0?.section === 'MATH'
 
   useEffect(() => { store?.getTipNotes().then(setNotes).catch(() => {}).finally(() => setLoaded(true)) }, [store])
-  useEffect(() => {
-    if (!loaded || !ex || !q0 || !store || !aiAvailable || note || busy) return
-    let off = false
+  // AI drawing only when "적용" is pressed (saved, so it shows right away next time)
+  async function apply() {
+    if (!loaded || !ex || !q0 || !store || busy) return
+    const k0 = key, ex0 = ex, q = q0
     setBusy(true); setErr('')
-    ;(async () => {
+    try {
       const images: { media_type: string; data: string }[] = []
-      if (isMath) {
-        const p = q0.passage.find(x => x.type === 'img') as Extract<Part, { type: 'img' }> | undefined
+      if (q.section === 'MATH') {
+        const p = q.passage.find(x => x.type === 'img') as Extract<Part, { type: 'img' }> | undefined
         const src = p ? (p.src ?? (p.ref ? await store.getFigure(p.ref) : undefined)) : undefined
-        const num = src && ex.boxes ? await numberedImage(src, ex.boxes) : null
+        const num = src && ex0.boxes ? await numberedImage(src, ex0.boxes) : null
         const plainImg = !num && p ? await imageOf(p, store).catch(() => null) : null
         if (num) images.push(num); else if (plainImg) images.push(plainImg)
-        for (const part of [...(q0.choiceImgs ?? []), q0.rationaleImg]) { const im = await imageOf(part, store).catch(() => null); if (im && images.length < 5) images.push(im) }
+        for (const part of [...(q.choiceImgs ?? []), q.rationaleImg]) { const im = await imageOf(part, store).catch(() => null); if (im && images.length < 5) images.push(im) }
       }
-      const n = await annotateExample(tip.text, q0, images, ex.boxes?.length ?? 0, my)
-      if (off) return
-      const next = { ...(await store.getTipNotes().catch(() => ({}))), [key]: n }
+      const n = await annotateExample(tip.text, q, images, ex0.boxes?.length ?? 0, my)
+      const next = { ...(await store.getTipNotes().catch(() => ({}))), [k0]: n }
       setNotes(next); await store.saveTipNotes(next)
-    })().catch(e => { if (!off) setErr((e as Error).message) }).finally(() => { if (!off) setBusy(false) })
-    return () => { off = true }
-  }, [key, store, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  useEffect(() => { setErr('') }, [key])
 
   const marks = note?.marks ?? []
   const nums = new Map(marks.map((m, i) => [m.id, i]))
@@ -274,7 +274,12 @@ function TipExamples({ tip, bankById, onClose, initial = 0, mine }: { tip: Tip; 
       <div className="modal tip-modal" onClick={e => e.stopPropagation()}>
         <div className="modal-head">
           <div><b>예시</b> · {tip.text}</div>
-          <button className="x" onClick={onClose}>×</button>
+          <div className="tip-head-btns">
+            {aiAvailable && q0 && (note
+              ? <button className="link" disabled={busy} onClick={apply}>{busy ? '적용 중…' : '다시 적용'}</button>
+              : <button className="btn primary sm" disabled={busy || !loaded} onClick={apply}>{busy ? '적용 중…' : '적용'}</button>)}
+            <button className="x" onClick={onClose}>×</button>
+          </div>
         </div>
         {!q || !ex ? <p className="muted">문제은행에 이 예시 문제가 없어. Upload에서 문제은행을 먼저 가져와줘.</p> : (
           <>
@@ -285,7 +290,7 @@ function TipExamples({ tip, bankById, onClose, initial = 0, mine }: { tip: Tip; 
             </div>
             <div className="ann-how">
               <b>이 문제에 팁 적용</b>
-              {note ? <span>{note.how}</span> : busy ? <span className="muted">표시 만드는 중… (10~20초)</span> : err ? <span className="error small">표시를 못 만들었어: {err}</span> : <span className="muted">AI 표시는 배포된 사이트에서 만들어져</span>}
+              {note ? <span>{note.how}</span> : busy ? <span className="muted">표시 만드는 중… (10~20초)</span> : err ? <span className="error small">표시를 못 만들었어: {err}</span> : <span className="muted">{aiAvailable ? '오른쪽 위 적용을 누르면 이 문제에 팁을 어떻게 적용하는지 그려줘' : 'AI 표시는 배포된 사이트에서 만들 수 있어'}</span>}
               {note && <span className="ann-legend"><i className="ann-evidence" />근거 <i className="ann-answer" />정답 <i className="ann-trap" />함정</span>}
             </div>
             {my && (
