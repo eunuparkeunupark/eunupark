@@ -1209,3 +1209,8 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .tip-edit { width: 100%; font: inherit; font-size: var(--fs-sm); line-height: 1.6; padding: 6px 8px; border: 1.5px solid var(--primary); border-radius: var(--r-md); background: var(--surface); color: var(--text); resize: vertical; }
 .tip-edited { margin-left: 6px; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
 .tip-edited .link { font-size: var(--fs-xs); }
+.doc-view { cursor: text; }
+.doc-view ul, .doc-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.6; }
+.doc-edit { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.doc-list { outline: none; border: 1.5px solid var(--primary); border-radius: var(--r-md); padding: 8px 10px 8px 26px; background: var(--surface); min-height: 60px; }
+.doc-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

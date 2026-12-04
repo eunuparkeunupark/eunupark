@@ -26,14 +26,21 @@ export default function Tips() {
   const [preview, setPreview] = useState<{ q: Question; ans: string } | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
   useEffect(() => { store?.getTipEdits().then(setEdits).catch(() => {}) }, [store])
-  const saveEdit = async (key: string, text: string | null) => {
-    const next = { ...edits }; if (text === null) delete next[key]; else next[key] = text
+  /** A list as I edited it: [{t: text, s: index of the original tip it came from, or -1}] (old one-line edits are folded in). */
+  const listOf = (key: string, base: Tip[]): { t: string; s: number }[] => {
+    const raw = edits[key]
+    if (raw) { try { return JSON.parse(raw) } catch { /* fall through */ } }
+    return base.map((x, i) => ({ t: edits[`${key}:${i}`] ?? x.text, s: i }))
+  }
+  const edited = (key: string) => !!edits[key] || Object.keys(edits).some(k => k.startsWith(key + ':'))
+  const saveList = async (key: string, items: { t: string; s: number }[] | null) => {
+    const next = Object.fromEntries(Object.entries(edits).filter(([k]) => k !== key && !k.startsWith(key + ':')))
+    if (items) next[key] = JSON.stringify(items)
     setEdits(next); await store?.saveTipEdits(next)
   }
-  const withEdit = (t: Tip, key: string): Tip => (edits[key] ? { ...t, text: edits[key] } : t)
-  const saveMine = async (skill: string, i: number, text: string) => {
+  const saveMineList = async (skill: string, lines: string[]) => {
     const cur = save.skills[skill]; if (!cur || !store) return
-    const tips = cur.tips.map((t, j) => (j === i ? { ...t, orig: t.orig ?? t.text, text } : t))
+    const tips = matchLines(lines, cur.tips.map(t => t.text)).map(({ t, s }) => (s >= 0 ? { ...cur.tips[s], orig: cur.tips[s].orig ?? cur.tips[s].text, text: t } : { text: t, from: [] }))
     const next: TipSave = { skills: { ...save.skills, [skill]: { ...cur, tips } } }
     setSave(next); await store.saveTips(sec, next)
   }
@@ -80,7 +87,10 @@ export default function Tips() {
 
         <div className="card tip-general">
           <h3>{sec === 'RW' ? 'R&W' : 'Math'} 전체 팁</h3>
-          <ul>{BANK.general[sec].map((t, i) => { const k = `g:${sec}:${i}`; return <li key={k}><EditableTip text={edits[k] ?? t.text} edited={!!edits[k]} onSave={v => saveEdit(k, v)} onReset={() => saveEdit(k, null)} />{t.evidence && <span className="tip-ev">{t.evidence}</span>}</li> })}</ul>
+          {(() => { const k = `g:${sec}`; const base = BANK.general[sec]; const items = listOf(k, base); return (
+            <DocList lines={items.map(x => x.t)} edited={edited(k)} onReset={() => saveList(k, null)} onSave={lines => saveList(k, matchLines(lines, items.map(x => x.t)).map(m => ({ t: m.t, s: m.s >= 0 ? items[m.s].s : -1 })))}
+              render={i => { const o = items[i].s >= 0 ? base[items[i].s] : undefined; return <>{items[i].t}{o?.evidence && <span className="tip-ev">{o.evidence}</span>}</> }} />
+          ) })()}
         </div>
 
         <div className="tip-list">
@@ -98,17 +108,19 @@ export default function Tips() {
                 <div className="tip-cols">
                   <section>
                     <h4>문제은행 패턴</h4>
-                    {bankTips.length ? <ul>{bankTips.map((t0, i) => { const k = `b:${sec}:${skill}:${i}`; const t = withEdit(t0, k); return <li key={k}><EditableTip text={t.text} edited={!!edits[k]} onSave={v => saveEdit(k, v)} onReset={() => saveEdit(k, null)} onOpen={t.examples?.length ? () => setExTip(t) : undefined} extra={t.examples?.length ? <span className="tip-n">예시 {t.examples.length}</span> : null} />{t.evidence && <span className="tip-ev">{t.evidence}</span>}</li> })}</ul> : <p className="muted small">없어</p>}
+                    {bankTips.length ? (() => { const k = `b:${sec}:${skill}`; const items = listOf(k, bankTips); return (
+                      <DocList lines={items.map(x => x.t)} edited={edited(k)} onReset={() => saveList(k, null)} onSave={lines => saveList(k, matchLines(lines, items.map(x => x.t)).map(m => ({ t: m.t, s: m.s >= 0 ? items[m.s].s : -1 })))}
+                        render={i => { const o = items[i].s >= 0 ? bankTips[items[i].s] : undefined; const t = o ? { ...o, text: items[i].t } : { text: items[i].t }
+                          return <>{t.examples?.length ? <button className="tip-link" onClick={() => setExTip(t)}>{t.text}<span className="tip-n">예시 {t.examples.length}</span></button> : t.text}{o?.evidence && <span className="tip-ev">{o.evidence}</span>}</> }} />
+                    ) })() : <p className="muted small">없어</p>}
                   </section>
                   <section>
                     <h4>내 팁{stale && <span className="badge warn">새 기록</span>}</h4>
                     {errs[skill] && <div className="error small">{errs[skill]}</div>}
                     {mine?.tips.length ? (
-                      <ul>{mine.tips.map((t, i) => (
-                        <li key={i}><EditableTip text={t.text} edited={!!t.orig} onSave={v => saveMine(skill, i, v)} />
-                          {t.from.filter(id => bankById.has(id)).map((id, j, ids) => <button key={id} className="qid-chip" onClick={() => setExTip({ tip: { text: t.text, rule: `my:${skill}:${hash(t.orig ?? t.text)}`, examples: ids.map(x => ({ id: x })) }, initial: j })}>{id}</button>)}
-                        </li>
-                      ))}</ul>
+                      <DocList lines={mine.tips.map(t => t.text)} edited={mine.tips.some(t => !!t.orig)} onSave={lines => saveMineList(skill, lines)}
+                        render={i => { const t = mine.tips[i]; return <>{t.text}
+                          {t.from.filter(id => bankById.has(id)).map((id, j, ids) => <button key={id} className="qid-chip" onClick={() => setExTip({ tip: { text: t.text, rule: `my:${skill}:${hash(t.orig ?? t.text)}`, examples: ids.map(x => ({ id: x })) }, initial: j })}>{id}</button>)}</> }} />
                     ) : <p className="muted small">{r?.samples.length ? '틀리거나 찜찜한 문제와 메모로 나만의 팁을 만들 수 있어.' : '아직 틀리거나 찜찜한 문제가 없어.'}</p>}
                     {aiAvailable && !!r?.samples.length && (
                       <button className="btn sm" disabled={busy.has(skill)} onClick={() => make(skill)}>{busy.has(skill) ? '만드는 중…' : mine ? '다시 만들기' : '내 팁 만들기'}</button>
@@ -330,25 +342,56 @@ function TipExamples({ tip, bankById, onClose, initial = 0, mine }: { tip: Tip; 
 
 function hash(t: string) { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
 
-/** A tip sentence you can rewrite: double-click to edit (Enter saves, Shift+Enter new line, Esc cancels). One click opens examples when there are some. */
-function EditableTip({ text, edited, onSave, onReset, onOpen, extra }: { text: string; edited: boolean; onSave: (v: string) => void; onReset?: () => void; onOpen?: () => void; extra?: React.ReactNode }) {
+/** Pair edited lines with the lines they came from: same text, else the same first 20 characters. -1 = a new line. */
+function matchLines(lines: string[], prev: string[]): { t: string; s: number }[] {
+  const used = new Set<number>()
+  const norm = (x: string) => x.replace(/\s+/g, ' ').trim()
+  const pick = (f: (p: string) => boolean) => { const i = prev.findIndex((p, j) => !used.has(j) && f(norm(p))); if (i >= 0) used.add(i); return i }
+  return lines.map(l => { const t = norm(l); let s = pick(p => p === t); if (s < 0) s = pick(p => p.slice(0, 20) === t.slice(0, 20)); return { t, s } })
+}
+
+/**
+ * A list of tips you edit like a document: double-click → the whole list becomes editable text (select several lines,
+ * delete, Enter for a new line, paste). 완료 / click outside saves, Esc cancels.
+ */
+function DocList({ lines, render, onSave, onReset, edited }: { lines: string[]; render: (i: number) => React.ReactNode; onSave: (lines: string[]) => void; onReset?: () => void; edited: boolean }) {
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(text)
-  const clickT = useRef<number | undefined>(undefined)
-  useEffect(() => { if (!editing) setDraft(text) }, [text, editing])
-  const commit = () => { const v = draft.trim(); setEditing(false); if (v && v !== text) onSave(v) }
+  const ref = useRef<HTMLUListElement>(null)
+  const done = useRef(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!editing || !el) return
+    done.current = false
+    el.innerHTML = (lines.length ? lines : ['']).map(l => `<li>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</li>`).join('')
+    el.focus()
+    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false)
+    const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r)
+  }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const finish = (save: boolean) => {
+    if (done.current) return
+    done.current = true
+    const el = ref.current
+    if (save && el) {
+      const out = [...el.querySelectorAll('li')].map(li => li.innerText)
+      const loose = el.querySelectorAll('li').length ? [] : el.innerText.split('\n')
+      const next = [...out, ...loose].flatMap(x => x.split('\n')).map(x => x.trim()).filter(Boolean)
+      if (next.join('\n') !== lines.join('\n')) onSave(next)
+    }
+    setEditing(false)
+  }
   if (editing) return (
-    <textarea className="tip-edit" autoFocus value={draft} rows={Math.max(2, Math.ceil(draft.length / 60))}
-      onChange={e => setDraft(e.target.value)} onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit() } else if (e.key === 'Escape') { setDraft(text); setEditing(false) } }} />
+    <div key="edit" className="doc-edit">
+      <ul ref={ref} className="doc-list" contentEditable suppressContentEditableWarning
+        onBlur={e => { if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) finish(true) }}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); finish(false) } }}
+        onPaste={e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')) }} />
+      <div className="doc-bar"><span className="muted small">글 쓰듯이 고쳐 · Enter 새 줄 · Esc 취소</span><button className="btn primary sm" onMouseDown={e => e.preventDefault()} onClick={() => finish(true)}>완료</button></div>
+    </div>
   )
-  const startEdit = () => { clearTimeout(clickT.current); setEditing(true) }
   return (
-    <span className="tip-text" title="더블클릭해서 고치기">
-      {onOpen
-        ? <button className="tip-link" onClick={() => { clearTimeout(clickT.current); clickT.current = window.setTimeout(onOpen, 250) }} onDoubleClick={startEdit}>{text}{extra}</button>
-        : <span onDoubleClick={startEdit}>{text}</span>}
-      {edited && <span className="tip-edited">수정됨{onReset && <> · <button className="link" onClick={onReset}>원래대로</button></>}</span>}
-    </span>
+    <div key="view" className="doc-view" onDoubleClick={() => setEditing(true)} title="더블클릭해서 글처럼 고치기">
+      {lines.length ? <ul>{lines.map((_, i) => <li key={i}>{render(i)}</li>)}</ul> : <p className="muted small">비어 있어 (더블클릭해서 쓰기)</p>}
+      {edited && <span className="tip-edited">수정됨{onReset && <> · <button className="link" onClick={e => { e.stopPropagation(); onReset() }}>원래대로</button></>}</span>}
+    </div>
   )
 }
