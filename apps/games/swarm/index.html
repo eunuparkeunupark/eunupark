@@ -238,9 +238,9 @@ const rangeAt=(k,l)=>EL[k].range+.22*(l-1);
 const chainN=l=>2+l;
 const upCost=l=>[0,30,50,80][l]||0;
 const SYM=['','○','△','□','★'];
-const MT={orb:{hp:1,spd:1.5,col:0xe85d75,bounty:1,leak:2},dart:{hp:.6,spd:2.4,col:0x8a5cd6,bounty:1,leak:1},star:{hp:2.6,spd:1.05,col:0xf2a930,bounty:3,leak:2},boss:{hp:8,spd:.8,col:0x5b2a90,bounty:25,leak:8},sent:{hp:3,spd:1.45,bounty:3,leak:3}};
+const MT={orb:{hp:1,spd:1.5,col:0xe85d75,bounty:1,leak:2},dart:{hp:.6,spd:2.4,col:0x8a5cd6,bounty:1,leak:1},star:{hp:2.6,spd:1.05,col:0xf2a930,bounty:3,leak:2},boss:{hp:8,spd:.8,col:0x5b2a90,bounty:25,leak:6},sent:{hp:3,spd:1.45,bounty:3,leak:3}};
 const spdMul=n=>Math.min(1.6,.65+.035*(n-1));
-const stageHp=n=>14*1.2**(n-1),stageTotal=n=>8+2*n+(n%5===0?1:0);
+const stageHp=n=>9.8*1.2**(n-1),stageTotal=n=>8+2*n+(n%5===0?1:0);
 
 /* ---- path ---- */
 const segs=[];let total=0;

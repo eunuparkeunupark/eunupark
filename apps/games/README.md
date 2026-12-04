@@ -177,7 +177,7 @@ Main menu:
   - Electric: white 낙뢰 (every 5th attack a sky bolt hits an area for 2.2x ATK), black 방전 (chain reaches 3.2 blocks and 3 more targets).
   - Ice: white 빙결 (4 hits freeze for 1 s, then 1.5 s immune; boss 8 hits), black 미끄럼 (hits push the target back).
   - Nature: white 확산 (every 10th attack buffs allies in twice the range for 3 s), black 흡수 (6% per hit to remove the monster; boss 1.5%).
-- Monsters start slow and get tougher every stage on a smooth curve (HP x1.2 per stage, speed capped at 1.6x, boss 8x HP), so there is no sudden wall. 100C start, 2C/s income, clear bonus 12+4n; 1.2 s breaks (3 s before the first wave); leaks cost about half as much HP as before. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
+- Monsters start slow and get tougher every stage on a smooth curve (HP 9.8 x1.2 per stage, speed capped at 1.6x, boss 8x HP and 6 HP leak), so there is no sudden wall. 100C start, 2C/s income, clear bonus 12+4n; 1.2 s breaks (3 s before the first wave); leaks cost about half as much HP as before. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
 - Ctrl looks at another player's board, where the colour buttons send that element's monster for 40C.
 
 | Input | Action |
