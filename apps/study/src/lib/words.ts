@@ -139,3 +139,17 @@ export function refreshSession(s: VocabSession, data: WordData, edits: WordEdits
   const uniq = items.filter(x => !seen.has(x.w) && seen.add(x.w))
   return { s: { ...s, items: uniq, queue, first, tries }, changed, removed: gone.size + (items.length - uniq.length) }
 }
+
+/** Misses of a word in one record: it comes back until you get it, so every wrong answer counts. */
+export function missesIn(s: VocabSession, w: string): number {
+  if (!(w in s.first)) return 0
+  const tries = Math.max(1, s.tries?.[w] ?? 1)
+  return tries - ((s.queue ?? []).includes(w) ? 0 : 1)
+}
+
+/** Misses per word (lower-cased) over every word record. */
+export function missTotals(sessions: VocabSession[]): Map<string, number> {
+  const m = new Map<string, number>()
+  for (const s of sessions) for (const it of s.items) { const k = it.w.toLowerCase(); const n = missesIn(s, it.w); if (n) m.set(k, (m.get(k) ?? 0) + n) }
+  return m
+}

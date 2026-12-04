@@ -1203,3 +1203,5 @@ button.rt-row:hover > span:not(.rt-ans) { background: transparent; }
 .review-window .rd-bare .rd-grid.with-tabs { padding: 0; }
 .review-window .rd-bare { height: 100%; min-height: 0; }
 .review-window .rd-bare .rd-grid.with-tabs { height: 100%; min-height: 0; }
+.wtable .c-miss { width: 84px; text-align: center; font-weight: 800; color: var(--bad-ink); font-size: var(--fs-sm); white-space: nowrap; }
+.wtable .c-miss.total { color: var(--text-2); font-weight: 600; }
