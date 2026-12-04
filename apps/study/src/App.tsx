@@ -8,6 +8,7 @@ import Records from './pages/Records'
 import Analysis from './pages/Analysis'
 import Coach from './pages/Coach'
 import Tips from './pages/Tips'
+import ReviewSet from './pages/ReviewSet'
 import RecordDetail from './pages/RecordDetail'
 import ImportPage from './pages/ImportPage'
 import WordsNew from './pages/WordsNew'
@@ -53,6 +54,7 @@ export default function App() {
       <Route path="/test/analysis" element={<Analysis />} />
       <Route path="/test/coach" element={<Coach />} />
       <Route path="/test/tips" element={<Tips />} />
+      <Route path="/test/review" element={<ReviewSet />} />
       <Route path="/test/records/:id" element={<RecordDetail />} />
       <Route path="/test/run/:id" element={<TestRunner />} />
       <Route path="/words" element={<Navigate to="/words/new" replace />} />
