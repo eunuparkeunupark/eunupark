@@ -170,9 +170,9 @@ Main menu:
 - Online sync (PeerJS id `wgswarm-<code>`): the leader runs the stage clock and the AI boards; each player simulates only their own board and sends 8 snapshots/s, relayed by the leader. Sent monsters are routed through the leader. A player who leaves is replaced by AI. `?netmock=1` swaps PeerJS for a BroadcastChannel between tabs (tests).
 - AI rates each option (new tower on the best free spot vs. upgrade) by damage per coin weighted by road coverage, keeps an element mix, spends everything when monsters get close, and only attacks the weakest rival when its own defence is comfortable.
 
-- Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); selling returns exactly half of what was paid. The game clock runs at 1.4x tempo; the level symbol (circle, triangle, square, star) is painted on the head.
+- Towers cost 20C and stack up to Lv 4 (upgrades 30C / 50C / 80C); selling returns exactly half of what was paid. The game clock runs at 1.6x tempo; the level symbol (circle, triangle, square, star) is painted on the head.
 - Fire: splash + burn. Electric: chains with a short stun. Ice: splash + slow. Nature: speeds up nearby towers.
-- Monsters start slow and get faster and tougher every stage. 50C start, 1.6C/s income, clear bonus 12+4n; short 2 s breaks. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
+- Monsters start slow and get faster and tougher every stage. 100C start, 2C/s income, clear bonus 12+4n; short 2 s breaks (5 s before the first wave); leaks cost about half as much HP as before. Each upgrade multiplies ATK by 1.6; tower range is 3.6 blocks (+0.22 per level).
 - Ctrl looks at another player's board, where the colour buttons send that element's monster for 40C.
 
 | Input | Action |
