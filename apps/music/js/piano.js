@@ -55,7 +55,10 @@ function renderNotes() {
   const el = $('#prNotes'); if (!el) return;
   const ch = curCh(), pt = curPat(); IDX = null;
   if (!ch) { el.innerHTML = ''; return; }
-  el.innerHTML = (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.note === i ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color}" title="${noteName(n.key)}"><i class="rs"></i></div>`).join('');
+  // other pitched channels' notes in this pattern, faint and not clickable, so chords line up
+  const ghosts = P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
+    `<div class="note ghost" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${c.color}"></div>`)).join('');
+  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.note === i ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color}" title="${noteName(n.key)}"><i class="rs"></i></div>`).join('');
   drawPlayhead();
 }
 function notesOf(ch) { const pt = curPat(); return pt.notes[ch.id] || (pt.notes[ch.id] = []); }

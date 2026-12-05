@@ -9,23 +9,23 @@ function renderPatterns() {
     + '<button class="add" id="bAddPat" title="New pattern" aria-label="New pattern">+</button>';
 }
 
-/* Mini preview of a pattern: white blocks, one band per channel that has notes. */
+/* Mini preview of a pattern: blocks in each channel's color, one band per channel that has notes. */
 function patShapes(pt) {
   const used = P.channels.filter((c) => (pt.notes[c.id] || []).length);
   const rows = Math.max(1, used.length), out = [];
   used.forEach((c, i) => {
     const ns = pt.notes[c.id]; const lo = Math.min(...ns.map((n) => n.key)), hi = Math.max(...ns.map((n) => n.key));
     for (const n of ns) {
-      if (c.tonal && hi > lo) { const y = i + 0.15 + (1 - (n.key - lo) / (hi - lo)) * 0.55; out.push([n.t, y / rows, n.len, 0.25 / rows]); }
-      else out.push([n.t, (i + 0.2) / rows, Math.max(0.6, n.len - 0.3), 0.6 / rows]);
+      if (c.tonal && hi > lo) { const y = i + 0.15 + (1 - (n.key - lo) / (hi - lo)) * 0.55; out.push([n.t, y / rows, n.len, 0.25 / rows, c.color]); }
+      else out.push([n.t, (i + 0.2) / rows, Math.max(0.6, n.len - 0.3), 0.6 / rows, c.color]);
     }
   });
   return out;
 }
 function clipSvg(c, pt, shapes) {
   const L = patLen(pt); let r = '';
-  for (let o = 0; o < c.len; o += L) for (const [t, y, w, h] of shapes) { if (o + t >= c.len) continue; r += `<rect x="${o + t}" y="${y.toFixed(3)}" width="${Math.min(w, c.len - o - t)}" height="${h.toFixed(3)}"/>`; }
-  return `<svg viewBox="0 0 ${c.len} 1" preserveAspectRatio="none" fill="#fff" fill-opacity=".9">${r}</svg>`;
+  for (let o = 0; o < c.len; o += L) for (const [t, y, w, h, col] of shapes) { if (o + t >= c.len) continue; r += `<rect x="${o + t}" y="${y.toFixed(3)}" width="${Math.min(w, c.len - o - t)}" height="${h.toFixed(3)}" fill="${col}"/>`; }
+  return `<svg viewBox="0 0 ${c.len} 1" preserveAspectRatio="none">${r}</svg>`;
 }
 
 function renderPlaylist() {
@@ -39,7 +39,7 @@ function renderPlaylist() {
   let h = P.tracks.map((t) => `<div class="lane" data-track="${t.id}"></div>`).join('');
   for (const c of P.clips) {
     const pt = patById(c.pattern), ti = P.tracks.findIndex((t) => t.id === c.track); if (!pt || ti < 0) continue;
-    h += `<div class="clip${c.id === S.clip ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px;background:${pt.color}" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
+    h += `<div class="clip${c.id === S.clip ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
   }
   h += '<div class="ph" id="plPh" hidden></div>';
   g.innerHTML = h;
