@@ -28,8 +28,6 @@ const IC = {
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.5"/>', 'i f'),
   wave: svg('<path d="M3 12h1M6 9v6M9 5v14M12 8v8M15 3v18M18 9v6M21 12h0"/>'),
   piano: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M13 4v16M18 4v16"/><path d="M6.5 4h3v9h-3zM11.5 4h3v9h-3zM16.5 4h3v9h-3z" fill="currentColor"/>'),
-  mixer: svg('<path d="M6 3v18M12 3v18M18 3v18"/><rect x="3.5" y="13" width="5" height="3" rx="1" fill="currentColor"/><rect x="9.5" y="7" width="5" height="3" rx="1" fill="currentColor"/><rect x="15.5" y="11" width="5" height="3" rx="1" fill="currentColor"/>'),
-  list: svg('<path d="M4 6h16M4 12h16M4 18h16" stroke-width="2.4"/>'),
   folder: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10.5h18"/>'),
   download: svg('<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="2.2"/>'),
   gear: svg('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
@@ -121,8 +119,10 @@ function normalize(p) {
   p.clips = Array.isArray(p.clips) ? p.clips : [];
   return p;
 }
-/* A channel plays one sound file (sample). Presets come with empty channels: drop a file on one to give it a sound. */
-const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, sample: null, ...extra });
+/* A channel plays one sound file (sample) or an official plugin (plugins.js). Drum channels in presets start empty:
+   drop a file on one to give it a sound. */
+const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, sample: null, plugin: null, ...extra });
+const plugChan = (id, name, color) => chan(name, color, { tonal: true, plugin: { id, params: plugDefaults(id) } });
 const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
 const stepSec = (bpm = P.bpm) => 60 / bpm / 4;
 const patById = (id) => P.patterns.find((x) => x.id === id);
@@ -138,7 +138,7 @@ const curCh = () => chById(S.ch) || P.channels[0] || null;
 
 function newProject(kind) {
   const p = normalize({ id: uid(), name: 'No name', bpm: 140, updated: Date.now(), channels: [], patterns: null, tracks: null, clips: [] });
-  const kick = chan('Kick', '#cc0000'), hat = chan('Hi Hat', '#ffd966'), snare = chan('Snare', '#93c47d'), inst = chan('Inst', '#6fa8dc', { tonal: true });
+  const kick = chan('Kick', '#cc0000'), hat = chan('Hi Hat', '#ffd966'), snare = chan('Snare', '#93c47d'), inst = plugChan('piano', 'Piano', '#6fa8dc');
   if (kind === 'preset1' || kind === 'preset2') p.channels = [kick, hat, snare, inst];
   const P1 = p.patterns[0];
   if (kind === 'preset1') {

@@ -1,12 +1,13 @@
 'use strict';
 /* Home, routing, top bar, dialogs, keyboard. */
 
-const UI = (() => { try { return { pl: true, pr: true, pats: true, files: false, tab: 'piano', ...JSON.parse(localStorage.getItem('epmusic-ui') || '{}') }; } catch { return { pl: true, pr: true, pats: true, tab: 'piano' }; } })();
+const UI = (() => { try { return { pl: true, pr: true, files: false, tab: 'piano', ...JSON.parse(localStorage.getItem('epmusic-ui') || '{}') }; } catch { return { pl: true, pr: true, tab: 'piano' }; } })();
+delete UI.pats; // the pattern list is always shown
 if (UI.tab !== 'piano' && UI.tab !== 'each') UI.tab = 'piano';
 const saveUI = () => { try { localStorage.setItem('epmusic-ui', JSON.stringify(UI)); } catch {} };
 
 function applyLayout() {
-  $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#pats').hidden = !UI.pats; $('#fp').hidden = !UI.files;
+  $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#fp').hidden = !UI.files;
   if (UI.files) initFolder();
   $('#pl').style.flex = '1 1 0'; $('#pr').style.flex = UI.pl ? '1.25 1 0' : '1 1 0';
   $$('.ed-top [data-ui]').forEach((b) => b.classList.toggle('on', !!UI[b.dataset.ui]));
@@ -45,8 +46,14 @@ async function openItem(kind, id) {
   $('#iName').value = d.name;
   $('#iCh').hidden = kind !== 'channel';
   if (kind === 'channel') {
-    $('#iPitch').checked = !!d.tonal; $('#iVol').value = d.vol ?? 80;
-    await renderLib();
+    $('#iVol').value = d.vol ?? 80;
+    const pl = d.plugin && PLUGINS[d.plugin.id];
+    $('#iSmp').hidden = !!d.plugin; $('#iPlug').hidden = !d.plugin;
+    if (d.plugin) {
+      d.plugin.params = plugParams(d);
+      $('#iPlugName').textContent = pl ? pl.name : `${d.plugin.id} (not available)`;
+      $('#iKnobs').innerHTML = (pl ? pl.params : []).map((x) => `<div class="dl-row"><label for="k_${x.key}">${esc(x.label)}</label><input type="range" id="k_${x.key}" data-k="${x.key}" min="${x.min}" max="${x.max}" step="${x.step}" value="${d.plugin.params[x.key]}"><span class="kv">${esc(String(x.fmt(d.plugin.params[x.key])))}</span></div>`).join('');
+    } else { $('#iPitch').checked = !!d.tonal; await renderLib(); }
   }
   renderSwatches();
   $('#dlgItem').showModal();
@@ -64,6 +71,12 @@ function initItemDialog() {
   $('#iColors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ITEM.draft.color = b.dataset.color; renderSwatches(); } });
   $('#iPitch').addEventListener('change', (e) => { ITEM.draft.tonal = e.target.checked; });
   $('#iVol').addEventListener('input', (e) => { ITEM.draft.vol = +e.target.value; });
+  $('#iKnobs').addEventListener('input', (e) => {
+    const k = e.target.dataset.k, d = ITEM.draft; if (!k || !d.plugin) return;
+    const x = PLUGINS[d.plugin.id].params.find((q) => q.key === k);
+    d.plugin.params[k] = +e.target.value; e.target.nextElementSibling.textContent = x.fmt(+e.target.value);
+  });
+  $('#iKnobs').addEventListener('change', () => preview(ITEM.draft, 60, 4));
   $('#iLib').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-key]'); if (!b) return;
     const d = ITEM.draft, k = b.dataset.key;
@@ -99,8 +112,7 @@ function initItemDialog() {
 
 /* ---------- top bar ---------- */
 function initTopBar() {
-  $('[data-ui="pl"]').innerHTML = IC.wave; $('[data-ui="pr"]').innerHTML = IC.piano; $('[data-ui="mixer"]').innerHTML = IC.mixer;
-  $('[data-ui="pats"]').innerHTML = IC.list; $('[data-ui="files"]').innerHTML = IC.folder;
+  $('[data-ui="pl"]').innerHTML = IC.wave; $('[data-ui="pr"]').innerHTML = IC.piano; $('[data-ui="files"]').innerHTML = IC.folder;
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
   $$('.ed-top [data-ui]').forEach((b) => b.addEventListener('click', () => {
     if (b.disabled) return;
@@ -168,11 +180,11 @@ function openEditor(p) {
   S.pat = P.patterns[0].id; S.ch = P.channels[0]?.id || null; S.clip = null; S.note = null;
   undoS = []; redoS = []; pendingSnap = null; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
   $('#prScroll').dataset.view = '';
-  if (!P.channels.some((c) => c.sample)) { UI.files = true; saveUI(); } // start by bringing sounds in
+  if (!P.channels.some((c) => c.sample || c.plugin)) { UI.files = true; saveUI(); } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
   applyLayout(); renderAll(); ensureSamples();
 }
-function closeEditor() { stop(); stopListen(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
+function closeEditor() { stop(); stopListen(); closePlugMenu(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
 function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);

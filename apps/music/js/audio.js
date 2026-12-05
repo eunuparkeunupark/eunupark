@@ -1,5 +1,5 @@
 'use strict';
-/* Audio engine: sample voices (files the user dragged in), look-ahead scheduler, WAV export. */
+/* Audio engine: plugin voices (plugins.js) and sample voices (files the user dragged in), look-ahead scheduler, WAV export. */
 
 const AU = { ctx: null, master: null, bufs: new Map(), missing: new Set(), loading: new Map() };
 function actx() {
@@ -37,14 +37,18 @@ async function ensureSamples() {
 /* Play one note of a channel at time t on ctx → out. A channel without a sound file is silent.
    Key 60 (C4) plays the file at its own pitch. Pitched channels stop at the end of the note. */
 function voice(ctx, out, ch, n, t, dur) {
+  if (ch.plugin) {
+    const pl = PLUGINS[ch.plugin.id]; if (!pl) return;
+    pl.voice(ctx, out, n.key, t, dur, ((n.vel ?? 100) / 127) * ((ch.vol ?? 80) / 100), plugParams(ch)); return;
+  }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
   const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * ((ch.vol ?? 80) / 100) * 1.2; g.connect(out);
   const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = 2 ** ((n.key - 60) / 12);
   s.connect(g); s.start(t);
   if (ch.tonal) { g.gain.setValueAtTime(g.gain.value, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.05); s.stop(t + dur + 0.4); }
 }
-const hasSound = () => P.channels.some((c) => c.sample && AU.bufs.has(c.sample.key));
-const NO_SOUND = 'Open the files panel and drag sounds onto the channel list.';
+const hasSound = () => P.channels.some((c) => (c.plugin && PLUGINS[c.plugin.id]) || (c.sample && AU.bufs.has(c.sample.key)));
+const NO_SOUND = 'Add a plugin with + or drag sounds onto the channel list.';
 function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch.sample) loadSample(ch.sample.key); voice(ctx, AU.master, ch, { key, vel: 100 }, ctx.currentTime + 0.01, len * stepSec()); }
 
 /* ---------- scheduling ---------- */

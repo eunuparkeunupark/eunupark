@@ -132,6 +132,17 @@ svg.f{fill:currentColor;stroke:none}
 .chs button.c.drop{box-shadow:inset 0 0 0 3px #111}
 .chs button.c.sel{background:#000!important;color:#fff!important}
 .chs button.c.miss::after{content:'';position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.8}
+.chs button.c.plug::after{content:'';position:absolute;right:6px;top:50%;width:5px;height:10px;margin-top:-6px;border:1.5px solid currentColor;border-radius:2px;opacity:.75}
+.chs button.add{display:block;width:100%;height:30px;color:#9a9a9a;font-size:20px}
+.chs button.add:hover,.chs button.add.on{background:#f4f4f4;color:#333}
+#plugMenu{position:fixed;z-index:40;width:230px;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:6px}
+#plugMenu h4{margin:4px 8px 6px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+#plugMenu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:8px;text-align:left}
+#plugMenu button:hover,#plugMenu button:focus-visible{background:#f3f3f3;outline:none}
+#plugMenu .pi{width:30px;height:30px;flex:none;border-radius:7px;background:var(--w-app);color:#fff;display:grid;place-items:center;font:900 15px Montserrat,Inter,sans-serif}
+#plugMenu b{display:block;font-size:13px;font-weight:600;color:#111}
+#plugMenu small{display:block;font-size:11px;color:var(--muted)}
+.kv{width:70px;flex:none;font-size:12px;color:#555;text-align:right}
 .chs-empty{margin:8px;padding:16px 6px;border:1.5px dashed #cfcfcf;border-radius:8px;font-size:12px;color:#999;text-align:center}
 .chs.drop{background:rgba(91,63,214,.08)}
 .keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
@@ -236,8 +247,6 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
     <div class="c">
       <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
       <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
-      <button class="tb" data-ui="mixer" title="Mixer (soon)" aria-label="Mixer" disabled></button>
-      <button class="tb" data-ui="pats" title="Pattern list" aria-label="Pattern list"></button>
       <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
     </div>
     <div class="r">
@@ -277,9 +286,15 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <div class="dl-row"><label for="iName">Name</label><input id="iName" maxlength="40"></div>
   <div class="dl-row"><label>Color</label><div class="sw" id="iColors"></div></div>
   <div id="iCh">
+    <div id="iSmp">
     <div class="dl-row"><label>Sample</label><span class="val" id="iSample"></span><button class="w-btn w-in small" id="iLoad">Upload</button></div>
     <div class="lib" id="iLib"></div>
     <div class="dl-row"><label for="iPitch">Pitched</label><input type="checkbox" id="iPitch"><span class="val">Play notes at their key (melody)</span></div>
+    </div>
+    <div id="iPlug">
+    <div class="dl-row"><label>Plugin</label><span class="val" id="iPlugName"></span></div>
+    <div id="iKnobs"></div>
+    </div>
     <div class="dl-row"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="100"></div>
   </div>
   <div class="dl-btns"><button class="w-btn w-in left" id="iDel">Delete</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="iOk">Save</button></div>
@@ -297,6 +312,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <div id="toast" role="status"></div>
 
 <script defer src="js/core.js"></script>
+<script defer src="js/plugins.js"></script>
 <script defer src="js/audio.js"></script>
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>
