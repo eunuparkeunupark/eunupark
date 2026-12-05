@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — helpers, storage, media, project model, undo/save, media elements. Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — helpers, storage, media, project model, undo/save, media elements. Classic scripts share one global scope (loaded in order from index.html).
 const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade } = window.EPV_LIB;
 
 /* ================= helpers ================= */

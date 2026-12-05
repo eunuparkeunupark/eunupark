@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — files panel. Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — files panel. Classic scripts share one global scope (loaded in order from index.html).
 /* ================= files panel ================= */
 const canPick = 'showDirectoryPicker' in window;
 const FP = { mode: canPick ? 'folder' : 'project', root: null, pendingRoot: null, stack: [], entries: [], sel: null, drag: null, gen: 0, urls: [] };

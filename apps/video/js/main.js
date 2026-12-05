@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — menu, keyboard, dialogs, export, home, routing. Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — menu, keyboard, dialogs, export, home, routing. Classic scripts share one global scope (loaded in order from index.html).
 /* ================= menu ================= */
 function popMenu(x, y, items) {
   $$('.menu').forEach((m) => m.remove()); if (!items.length) return;
@@ -331,7 +331,7 @@ async function createProject(w, h) {
 async function openEditor(p) {
   P = normalize(p); SEL = null; SELS = new Set(); TRSEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; rate = 1; pps = 60;
   $('#xRange').dataset.touched = '';
-  $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video';
+  $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video Edit';
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
   $$('[data-ui]').forEach((b) => { b.innerHTML = ics[b.dataset.ui]; });
@@ -348,7 +348,7 @@ function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
   if (p) { if (!P || P.id !== p.id) { closeEditor(); openEditor(p); } return; }
-  closeEditor(); document.title = 'Video';
+  closeEditor(); document.title = 'Video Edit';
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
   if (m) history.replaceState(null, '', location.pathname + location.search);
 }

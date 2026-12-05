@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — layout + pages, timeline (tools, tracks, markers, transitions), clip ops + clipboard, preview pick. Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — layout, timeline (tools, tracks, markers, transitions), clip ops + clipboard, preview pick. Classic scripts share one global scope (loaded in order from index.html).
 /* ================= layout (pages + toggles) ================= */
 const UI_KEY = 'epvideo-ui';
 const UI = (() => {

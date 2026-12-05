@@ -59,8 +59,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     const rec1 = await page.evaluate(() => [...document.querySelectorAll('#recRow [data-open]')].map((e) => e.dataset.open));
-    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Video',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Video' && logo === 'WhyVideo' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Video Edit',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Video Edit' && logo === 'WhyVideo Edit' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     rec('E1b 프로젝트 목록은 video_users/u1/projects 에서 읽고, 로그인 전 프로젝트는 계정으로 올림(타임라인은 JSON data), Record 에 보임',
       fb.reads.includes('list:video_users/u1/projects') && fb.writes.includes('set:video_users/u1/projects/loc1|data,duration,h,name,updated,w') && rec1.includes('loc1'), { reads: fb.reads, writes: fb.writes, rec1 });
     await page.click('#newRow [data-new="1"]'); await page.waitForTimeout(800);

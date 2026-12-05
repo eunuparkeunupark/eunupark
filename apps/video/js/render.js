@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — rendering + playback. Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — rendering + playback. Classic scripts share one global scope (loaded in order from index.html).
 /* ================= rendering ================= */
 const GR = createGrader();
 const mctx = document.createElement('canvas').getContext('2d');

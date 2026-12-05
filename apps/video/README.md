@@ -1,4 +1,4 @@
-# EPVIDEO
+# Video Edit
 
 Browser video editor at video.eunupark.com. Static files, no build step: `index.html` (layout + CSS), `grade.js` (WebGL grading/effects, ES module) and classic scripts in `js/` that share one global scope, loaded in order — `core.js` (helpers, storage, media, project model, undo), `render.js` (scene, transitions, playback), `timeline.js` (layout, timeline, clip ops, clipboard, preview handles, mask editing), `props.js` (properties panel), `files.js` (files + asset rail), `main.js` (keyboard, export, routing). Requires sign-in (WAE SSO).
 

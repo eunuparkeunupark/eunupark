@@ -1,5 +1,5 @@
 'use strict';
-// EPVIDEO — properties panel (기본 / 색보정 / 프리셋 / VST / 전환). Classic scripts share one global scope (loaded in order from index.html).
+// Video Edit — properties panel (기본 / 색보정 / 프리셋 / VST / 전환). Classic scripts share one global scope (loaded in order from index.html).
 /* ================= properties panel ================= */
 let ppTab = 'basic', curveCh = 'm';
 const CHEV = SVG('<path d="M6 9l6 6 6-6"/>', ' style="stroke-width:2.2"');
