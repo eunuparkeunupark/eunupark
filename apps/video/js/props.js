@@ -146,7 +146,7 @@ function basicHTML(c) {
   const p = c.props; let h = '';
   const m = mediaOf(c); const missing = c.media && (!m || m.missing);
   if (missing) h += `<p class="pp-warn">${esc(c.media.name)} isn’t in this browser.</p><div class="pp-actions" style="margin:0 0 16px"><button data-act="relink">파일 다시 연결</button></div>`;
-  if (trackOf(c).lock) h += `<p class="pp-note">잠긴 트랙</p>`;
+  if (trackOf(c).lock && !c.live) h += `<p class="pp-note">잠긴 트랙</p>`;
   if (c.kind === 'text') h += `<div style="margin:0 0 12px"><textarea class="pp-in" data-k="text" rows="2" aria-label="텍스트">${esc(c.text)}</textarea></div>`;
   if (c.kind === 'video' || c.kind === 'audio') h += sec('audio', '오디오', audioBody(c), (c.props.volume ?? 100) !== 100 || !!kfOf(c, 'p.volume'));
   if (c.kind !== 'audio') h += sec('transform', '변형', transformBody(c), transformMod(c));

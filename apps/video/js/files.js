@@ -56,7 +56,7 @@ async function entryMedia(en) {
 }
 function projectEntries() {
   const keys = new Set([...(P ? P.clips.filter((c) => c.media).map((c) => c.media.key) : []), ...SESSION]);
-  return [...keys].map((k) => MEDIA.get(k)).filter((m) => m && !m.missing).map((m) => ({ id: 'm:' + m.key, kind: m.kind, name: m.name, m, thumb: m.thumb }));
+  return [...keys].map((k) => MEDIA.get(k)).filter((m) => m && !m.missing && !m.live).map((m) => ({ id: 'm:' + m.key, kind: m.kind, name: m.name, m, thumb: m.thumb }));
 }
 function tileHTML(en) {
   let th;

@@ -25,6 +25,7 @@ function clipBox(c) {
   return { x: p.x - mw * k / 2, y: p.y - mh * k / 2, w: mw * k, h: mh * k };
 }
 function srcOf(c) {
+  if (c.live) return REC.source();
   const m = mediaOf(c);
   if (c.kind === 'image') return m && m.img ? m.img : null;
   if (c.kind === 'video') { const el = mediaEl(c); return el && el.readyState >= 2 ? el : null; }

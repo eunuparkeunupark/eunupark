@@ -118,7 +118,7 @@ const idb = (() => {
 const LKEY = 'epvideo-projects';
 const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
 const DATA_KEYS = ['fps', 'bg', 'tracks', 'clips', 'markers', 'transitions', 'range'];
-const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
+const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, k === 'clips' ? p[k].filter((c) => !c.live) : k === 'tracks' ? p[k].filter((t) => !t._temp) : p[k]]))) });
 const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'No name', w: d.w || 1920, h: d.h || 1080, duration: d.duration || 0, updated: d.updated || 0, ...x }; };
 const store = {
   mode: 'local', col: null, list: [],
@@ -451,7 +451,8 @@ function addClip(kind, ti, start, m) {
 
 /* ================= undo + save ================= */
 let undoS = [], redoS = [], pending = null, saveT = null;
-const snap = () => JSON.stringify({ tracks: P.tracks, clips: P.clips, markers: P.markers, transitions: P.transitions, range: P.range });
+// 카메라 미리보기(LIVE 클립·임시 트랙)는 저장·실행취소에 넣지 않는다
+const snap = () => JSON.stringify({ tracks: P.tracks.filter((t) => !t._temp), clips: P.clips.filter((c) => !c.live), markers: P.markers, transitions: P.transitions, range: P.range });
 function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
 function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pending) pending = snap(); }

@@ -89,7 +89,7 @@ function clipHTML(c) {
   const strip = c.kind === 'video' && m && m.sprite && !missing;
   const thumb = !strip && (c.kind === 'video' || c.kind === 'image') && m && m.thumb && !missing;
   const bg = thumb ? `background-image:url('${m.thumb}');background-color:#222` : strip ? 'background-color:#222' : `background-color:${c.color}`;
-  const label = missing ? 'Missing · ' + c.media.name : c.kind === 'text' ? c.text : c.kind === 'audio' ? c.media.name : c.kind === 'adjust' ? ['Adjustment', ...fxNames(c)].join(' · ') : (thumb || strip ? '' : (c.media ? c.media.name : ''));
+  const label = c.live ? REC.label() : missing ? 'Missing · ' + c.media.name : c.kind === 'text' ? c.text : c.kind === 'audio' ? c.media.name : c.kind === 'adjust' ? ['Adjustment', ...fxNames(c)].join(' · ') : (thumb || strip ? '' : (c.media ? c.media.name : ''));
   const graded = c.kind !== 'adjust' && VISUAL(c) && needsGrade(c.grade, c.fx);
   const sel = SELS.has(c.id);
   let inner = strip ? stripHTML(c, m, w) : '';
@@ -102,7 +102,7 @@ function clipHTML(c) {
   if (c.kind === 'audio' || (c.kind === 'video' && sel)) inner += `<i class="gl" style="top:${(1 - clamp((c.props.volume ?? 100) / 100, 0, 1)) * 100}%" title="볼륨 ${Math.round(c.props.volume ?? 100)}"></i>`;
   if (sel && hasKf(c)) inner += `<div class="kfs">${kfTimes(c).filter((t) => t <= c.dur + 1e-3).map((t) => `<i class="kd" data-kt="${t}" style="left:${t * pps}px" title="키프레임 ${fmtT(c.start + t)}"></i>`).join('')}</div>`;
   inner += '<i class="h l"></i><i class="h r"></i>';
-  return `<div class="clip k-${c.kind}${sel ? ' sel' : ''}${missing ? ' missing' : ''}${graded ? ' graded' : ''}${c.link ? ' linked' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${w}px;${bg}">${inner}</div>`;
+  return `<div class="clip k-${c.kind}${c.live ? ' live' : ''}${sel ? ' sel' : ''}${missing ? ' missing' : ''}${graded ? ' graded' : ''}${c.link ? ' linked' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${w}px;${bg}">${inner}</div>`;
 }
 // 테이블의 키프레임 다이아: 클릭 = 그 시점으로, 끌기 = 그 시점의 키 전부 시간 이동
 function kfDrag(e, c, el) {
