@@ -305,6 +305,45 @@ input[type=color]{width:34px;height:24px;border:1px solid #ccc;border-radius:6px
 
 /* dialogs, menu, toast */
 dialog{border:0;border-radius:18px;padding:22px;box-shadow:var(--w-sh-pop);width:min(360px,calc(100vw - 32px));box-sizing:border-box;font-size:14px}
+#bRec:hover{background:#fde8e7}
+#dlgRec{width:min(1120px,calc(100vw - 32px));height:min(780px,calc(100vh - 32px));max-height:none;display:none;grid-template-columns:minmax(0,1fr) 290px;grid-template-rows:minmax(0,1fr) auto;gap:16px;padding:18px}
+#dlgRec[open]{display:grid}
+.rec-main{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.rec-stage{position:relative;flex:1;min-height:0;background:#111;border-radius:14px;overflow:hidden;display:grid;place-items:center}
+.rec-stage canvas{max-width:100%;max-height:100%;display:block}
+.rec-stage.pick{cursor:crosshair}
+.rec-time{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1 var(--w-font);padding:6px 10px;border-radius:99px;font-variant-numeric:tabular-nums}
+.rec-time i{width:8px;height:8px;border-radius:50%;background:#888}
+.rec-time.on i{background:#e5322d;animation:recblink 1s steps(2) infinite}
+@keyframes recblink{50%{opacity:.2}}
+.rec-err{position:absolute;inset:auto 16px 16px;margin:0;color:#fff;font-size:13px;text-align:center}
+.rec-trim{display:flex;align-items:center;gap:10px}
+.rec-bar{position:relative;flex:1;height:34px;background:#ececec;border-radius:8px;cursor:pointer;touch-action:none}
+.rec-sel{position:absolute;top:0;bottom:0;background:rgba(229,50,45,.18);border:2px solid #e5322d;border-radius:8px;box-sizing:border-box}
+.rec-h{position:absolute;top:-2px;bottom:-2px;width:12px;background:#e5322d;cursor:ew-resize}
+.rec-h[data-h="in"]{left:-6px;border-radius:6px 0 0 6px}.rec-h[data-h="out"]{right:-6px;border-radius:0 6px 6px 0}
+.rec-ph{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#111;pointer-events:none}
+.rec-len{font-size:12px;color:#444;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rec-ctl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.rec-ctl #rcRetake{justify-self:start}
+.rec-btn{width:58px;height:58px;border-radius:50%;border:4px solid #ddd;background:#fff;display:grid;place-items:center;grid-column:2}
+.rec-btn i{width:38px;height:38px;border-radius:50%;background:#e5322d;transition:all .15s}
+.rec-btn.on i{width:22px;height:22px;border-radius:5px}
+.rec-btn:disabled{opacity:.4}
+.rec-lvl{justify-self:end;width:80px;height:6px;border-radius:3px;background:#eee;overflow:hidden}
+.rec-lvl i{display:block;height:100%;width:0;background:#4caf50}
+.rec-side{min-height:0;overflow:auto;font-size:13px}
+.rec-tabs{margin:0 0 14px}
+.rec-side .pp-row .pp-flip{grid-column:2/5}.rec-side .pp-flip button{white-space:nowrap}
+.rec-side .dl-row label{width:70px}
+.rec-chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px}
+.rec-chips button{height:24px;padding:0 9px;border-radius:99px;font-size:11px;font-weight:600;background:#eee;color:#222}
+.rec-chips button.on{background:#444;color:#fff}
+.rec-chips button b{font-size:9px;color:#e5322d;margin-left:4px}
+.rec-chips button.on b{color:#ffb3b0}
+.rec-h4{font-size:12px;font-weight:700;color:#555;margin:4px 0 8px}
+.rec-btns{grid-column:1/-1;margin-top:0;align-items:center}
+@media (max-width:760px){#dlgRec{grid-template-columns:1fr}.rec-side{max-height:40vh}}
 dialog::backdrop{background:rgba(20,20,20,.28)}
 dialog h3{margin:0 0 14px;font-size:18px}
 .dl-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
@@ -373,6 +412,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
     <div class="l">
       <span class="w-logo ed-logo" aria-label="EP Video Edit"><span class="w-logo-why">Why</span><span class="w-logo-name">Video Edit</span></span>
       <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
+      <button class="tb" id="bRec" title="Record" aria-label="Record"></button>
       <span class="ed-time" id="edTime">0:00.0</span>
       <span class="ed-name" id="edName"></span>
     </div>
@@ -454,6 +494,33 @@ dialog h3{margin:0 0 14px;font-size:18px}
   <div class="dl-btns"><button class="w-btn w-in" id="suClose">Close</button><button class="w-btn w-primary" id="suGo">자막 만들기</button></div>
 </dialog>
 
+<dialog id="dlgRec" aria-label="Record">
+  <div class="rec-main">
+    <div class="rec-stage" id="rcStage"><canvas id="rcCv"></canvas><div class="rec-time" id="rcTime"><i></i><span>0:00.0</span></div><p class="rec-err" id="rcErr" hidden></p></div>
+    <div class="rec-trim" id="rcTrim" hidden>
+      <button class="tb" id="rcPlay" aria-label="Play"></button>
+      <div class="rec-bar" id="rcBar"><div class="rec-sel" id="rcSel"><i class="rec-h" data-h="in" aria-label="시작"></i><i class="rec-h" data-h="out" aria-label="끝"></i></div><b class="rec-ph" id="rcPh"></b></div>
+      <span class="rec-len" id="rcLen"></span>
+    </div>
+    <div class="rec-ctl">
+      <button class="w-btn w-in" id="rcRetake" hidden>다시 찍기</button>
+      <button class="rec-btn" id="rcRec" aria-label="녹화 시작"><i></i></button>
+      <span class="rec-lvl" title="마이크"><i id="rcLvl"></i></span>
+    </div>
+  </div>
+  <aside class="rec-side">
+    <div class="pp-flip rec-tabs"><button data-rtab="cam" class="on">카메라</button><button data-rtab="fx">효과</button></div>
+    <div id="rcCam">
+      <div class="dl-row"><label for="rcDev">카메라</label><select id="rcDev"></select></div>
+      <div class="dl-row"><label for="rcMic">마이크</label><select id="rcMic"></select></div>
+      <div class="dl-row"><label for="rcRes">해상도</label><select id="rcRes"><option value="720">720p</option><option value="1080">1080p</option></select></div>
+      <div class="dl-row"><label for="rcMirror">좌우 반전</label><span class="dl-check"><input type="checkbox" id="rcMirror"> 거울처럼 보기</span></div>
+    </div>
+    <div id="rcFx" hidden></div>
+  </aside>
+  <div class="dl-btns rec-btns"><span class="dl-status left" id="rcStatus"></span><button class="w-btn w-in" id="rcClose">Close</button><button class="w-btn w-primary" id="rcAdd" disabled>타임라인에 추가</button></div>
+</dialog>
+
 <input type="file" id="fileIn" accept="video/*,image/*,audio/*" multiple hidden>
 <input type="file" id="relinkIn" accept="video/*,image/*,audio/*" hidden>
 <div id="pool"></div>
@@ -471,6 +538,7 @@ window.EPV_LIB = { Muxer, ArrayBufferTarget, ...G };
 <script defer src="js/props.js"></script>
 <script defer src="js/files.js"></script>
 <script defer src="js/subs.js"></script>
+<script defer src="js/rec.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">

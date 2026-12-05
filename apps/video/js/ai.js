@@ -44,6 +44,7 @@ const AIX = (() => {
   const cache = new Map(), last = new Map(), lastAt = new Map();
   const inCv = document.createElement('canvas');
   function frameKey(c, t) {
+    if (c.live) return `l${c.id}|${Math.floor(performance.now() / 70)}`; // Record 창 미리보기: 70ms 마다 새로 인식
     if (c.kind === 'adjust') return `a${c.id}|${Math.round(t * 30)}`;
     if (c.kind === 'image') return `i${c.media && c.media.key}`;
     return `v${c.media && c.media.key}|${Math.round(mediaTime(c, t) * 30)}`;

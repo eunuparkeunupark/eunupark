@@ -21,6 +21,7 @@ const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT
 
 const SVG = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24"${extra}>${d}</svg>`;
 const IC = {
+  rec: SVG('<circle cx="12" cy="12" r="6.2" fill="#e5322d" stroke="none"/>'),
   play: SVG('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>'),
   pause: SVG('<rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/>'),
   timeline: SVG('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M3 12h18M3 16h18M7.5 4v16M12 4v16M16.5 4v16"/>', ' style="stroke-width:1.3"'),
@@ -176,6 +177,8 @@ function probe(file) {
       } else if (kind === 'video') {
         const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = m.url;
         await waitEv(v, 'loadedmetadata');
+        // MediaRecorder 로 만든 webm 은 길이가 Infinity 로 나온다: 끝으로 보내면 실제 길이가 잡힌다
+        if (!isFinite(v.duration)) { v.currentTime = 1e9; await waitEv(v, 'seeked', 5000).catch(() => {}); v.currentTime = 0; }
         m.duration = isFinite(v.duration) ? v.duration : 0; m.w = v.videoWidth || 16; m.h = v.videoHeight || 9;
         try {
           v.currentTime = Math.min(0.5, m.duration / 3 || 0); await waitEv(v, 'seeked', 5000);
