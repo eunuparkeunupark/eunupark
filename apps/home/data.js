@@ -21,7 +21,7 @@ const BOARD = {
       { n: 'Learn', m: 'Hobby\n낚시, 종이접기' },
       { n: 'Ask', s: 'Quora, 지식in' } ] },
     { id: 'create', name: 'Create', color: '#ece9fb', items: [
-      { n: 'Edit', s: 'Photoroom', m: 'AI 색보정' },
+      { n: 'Edit', s: 'Lightroom', m: 'AI 색보정', u: 'https://imageedit.eunupark.com', c: '#7b52c4' },
       { n: 'Cut', s: 'Capcut + Davinci', m: 'AI 컷편집\nAI 자막' },
       { n: 'Compose', s: 'FL studio', m: '음악 편집', u: 'https://music.eunupark.com', c: '#5b3fd6' },
       { n: 'Slides', s: 'Google Slides' },

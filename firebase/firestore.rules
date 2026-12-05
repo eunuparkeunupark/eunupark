@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -440,6 +440,24 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 200
         && request.resource.data.bpm is number
         && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+    }
+
+    // ===== imageedit (imageedit_users/{uid}/projects, presets) =====
+    // Image Edit 프로젝트(보정값·기록 JSON 문자열 + 작은 썸네일)와 내 프리셋은 본인만. 원본 사진은 브라우저(IndexedDB)에만 있고 여기 올리지 않는다.
+    match /imageedit_users/{uid}/projects/{docId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'w', 'h', 'thumb', 'updated', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.thumb is string && request.resource.data.thumb.size() < 100000
+        && request.resource.data.data is string && request.resource.data.data.size() < 800000;
+    }
+    match /imageedit_users/{uid}/presets/{docId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'updated', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.data is string && request.resource.data.data.size() < 50000;
     }
 
     // ===== whygames (컬렉션은 games_* 접두사) =====

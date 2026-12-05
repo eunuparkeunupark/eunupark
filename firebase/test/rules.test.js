@@ -139,6 +139,28 @@ test('music: music_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1'), { a: 1 }))
 })
 
+test('imageedit: imageedit_users/{uid}/projects·presets 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
+  const P = { name: 'Photo', w: 4000, h: 3000, thumb: 'data:image/jpeg;base64,AAAA', updated: 1, data: '{"s":{}}' }
+  await assertSucceeds(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p1'), P))
+  await assertSucceeds(getDoc(doc(user('u1'), 'imageedit_users/u1/projects/p1')))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'imageedit_users/u1/projects/p1')))
+  await assertFails(getDoc(doc(user('u2'), 'imageedit_users/u1/projects/p1')))
+  await assertFails(setDoc(doc(user('u2'), 'imageedit_users/u1/projects/p2'), P))
+  await assertFails(setDoc(doc(anon(), 'imageedit_users/u1/projects/p3'), P))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p4'), { ...P, extra: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p5'), { ...P, data: { s: {} } }))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p6'), { ...P, data: 'x'.repeat(800001) }))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p7'), { ...P, thumb: 'x'.repeat(100001) }))
+  const R = { name: 'Warm', updated: 1, data: '{"temp":20}' }
+  await assertSucceeds(setDoc(doc(user('u1'), 'imageedit_users/u1/presets/r1'), R))
+  await assertSucceeds(getDoc(doc(user('u1'), 'imageedit_users/u1/presets/r1')))
+  await assertFails(getDoc(doc(user('u2'), 'imageedit_users/u1/presets/r1')))
+  await assertFails(setDoc(doc(user('u2'), 'imageedit_users/u1/presets/r2'), R))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/presets/r3'), { ...R, s: {} }))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1/images/i1'), { a: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'imageedit_users/u1'), { a: 1 }))
+})
+
 /* ───────────── 옛 공용 경로는 닫혀 있어야 한다 ───────────── */
 test('통합 후: 옛 users/{uid} 문서 자체는 아무도 못 쓴다(앱 간 덮어쓰기 방지)', async () => {
   await assertFails(setDoc(doc(user('u1'), 'users/u1'), { favs: [] }))

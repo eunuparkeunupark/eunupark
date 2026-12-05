@@ -1,0 +1,146 @@
+'use strict';
+// Image Edit — 헬퍼, 저장(Firestore 또는 이 브라우저), 이미지(IndexedDB), 프로젝트 모델, 기록(undo/history).
+// 클래식 스크립트들은 전역 범위를 같이 쓴다(index.html 순서대로 로드).
+const { DEFAULT, SECTIONS, HSL_COLORS, WB_PRESETS, PRESET_GROUPS, PRESETS, IDENTITY_CURVE, curveFn, paramFn, curveIsId, sectionChanged, isDefault, applyPreset, createEngine, autoTone, wbGains, fresh, normalize, clone } = window.EPI_LIB;
+
+/* ================= helpers ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (ms) => { const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !(el.type === 'range'));
+
+const SVG = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24"${extra}>${d}</svg>`;
+const IC = {
+  download: SVG('<path d="M12 3.5v11.5M7 10l5 5 5-5M4.5 20h15"/>', ' style="stroke-width:2.2"'),
+  gear: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M19.4 13a7.8 7.8 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+  undo: SVG('<path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13"/>'),
+  redo: SVG('<path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13"/>'),
+  compare: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="M12 4h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7z" fill="currentColor" stroke="none" opacity=".35"/>'),
+  clip: SVG('<path d="M4 20h16M6 20V9M10 20V5M14 20v-8M18 20V7"/><path d="M17 3l4 4M21 3l-4 4" style="stroke:#e5322d"/>'),
+  panel: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M17 8h2M17 11h2M17 14h2"/>'),
+  eye: SVG('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  eyeOff: SVG('<path d="M3 3l18 18M10.6 5.6A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3 3.6M6.3 6.8C3.6 8.5 2 12 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 4.4-1"/>'),
+  reset: SVG('<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/>'),
+  picker: SVG('<path d="M14.5 4.5l5 5M17 2.5l4.5 4.5-3 3-4.5-4.5zM15 8l-9.5 9.5L4 20l2.5-1.5L16 9"/>'),
+  x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', ' style="stroke-width:2.2"'),
+};
+
+/* ================= IndexedDB (원본 이미지) ================= */
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((ok, bad) => {
+    const r = indexedDB.open('epimage', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('images'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  }));
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((ok, bad) => {
+      const t = db.transaction('images', mode); const req = fn(t.objectStore('images'));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => bad(t.error); t.onabort = () => bad(t.error);
+    });
+  };
+  return { get: (k) => run('readonly', (x) => x.get(k)), put: (k, v) => run('readwrite', (x) => x.put(v, k)), del: (k) => run('readwrite', (x) => x.delete(k)) };
+})();
+
+/* ================= 저장소 (계정 Firestore 또는 이 브라우저) ================= */
+// 프로젝트 문서: name, w, h, thumb(작은 JPEG dataURL), updated, data(JSON 문자열: 보정값·기록·스냅샷·파일 정보)
+const DATA_KEYS = ['s', 'hist', 'hi', 'snaps', 'file'];
+const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, thumb: p.thumb || '', updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
+const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'No name', w: d.w || 0, h: d.h || 0, thumb: d.thumb || '', updated: d.updated || 0, ...x }; };
+function makeStore(kind, lkey, to, from) {
+  const localList = () => { try { return JSON.parse(localStorage.getItem(lkey) || '[]'); } catch { return []; } };
+  return {
+    mode: 'local', col: null, list: [],
+    async init(auth) {
+      if (!auth) { this.list = localList(); return; }
+      this.mode = 'db'; this.col = auth.col(kind);
+      try {
+        const snap = await this.col.get();
+        this.list = snap.docs.map((d) => from(d.id, d.data())).filter(Boolean);
+        const local = localList();
+        for (const p of local) if (!this.list.find((x) => x.id === p.id)) { await this.col.doc(p.id).set(to(p)); this.list.push(p); }
+        if (local.length) try { localStorage.removeItem(lkey); } catch {}
+      } catch (e) {
+        console.error('load ' + kind, e); this.mode = 'local'; this.list = localList();
+        toast('Couldn’t reach your account. Saving in this browser.');
+      }
+    },
+    local() { try { localStorage.setItem(lkey, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
+    async save(p) {
+      const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
+      if (this.mode === 'db') { try { await this.col.doc(p.id).set(to(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+      else this.local();
+    },
+    async remove(id) {
+      this.list = this.list.filter((x) => x.id !== id);
+      if (this.mode === 'db') { try { await this.col.doc(id).delete(); } catch (e) { console.error(e); } } else this.local();
+    },
+  };
+}
+const store = makeStore('projects', 'epimage-projects', toDoc, fromDoc);
+// 내 프리셋: name, updated, data(JSON: 바뀐 값만)
+const presetStore = makeStore('presets', 'epimage-presets',
+  (p) => ({ name: p.name, updated: p.updated || Date.now(), data: JSON.stringify(p.s || {}) }),
+  (id, d) => { let s = {}; try { s = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'Preset', updated: d.updated || 0, s }; });
+
+/* ================= 이미지 ================= */
+// EXIF 방향을 반영해 디코드한다. 원본(풀 해상도)과 미리보기용 축소본 캔버스를 만든다.
+async function decode(blob) {
+  let bmp;
+  try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
+  catch { const url = URL.createObjectURL(blob); const im = new Image(); im.src = url; await im.decode(); bmp = im; }
+  return { src: bmp, w: bmp.width || bmp.naturalWidth, h: bmp.height || bmp.naturalHeight };
+}
+function scaled(src, w, h, max) {
+  const k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+/* ================= 현재 프로젝트 · 기록 ================= */
+let P = null;      // 열린 프로젝트
+let S = fresh();   // 현재 보정값
+let IMG = null;    // { blob, src, w, h }
+let off = new Set(); // 잠시 끈 섹션(눈 아이콘)
+// 기록: P.hist = [{l: 이름, s: 값}], P.hi = 현재 위치
+const HIST_MAX = 100;
+function histInit() { if (!P.hist || !P.hist.length) { P.hist = [{ l: '가져오기', s: clone(S) }]; P.hi = 0; } }
+function commit(label) {
+  const last = P.hist[P.hi];
+  if (last && JSON.stringify(last.s) === JSON.stringify(S)) return;
+  P.hist = P.hist.slice(0, P.hi + 1); P.hist.push({ l: label, s: clone(S) });
+  if (P.hist.length > HIST_MAX) P.hist.splice(1, P.hist.length - HIST_MAX);
+  P.hi = P.hist.length - 1;
+  afterEdit();
+}
+function goHist(i) {
+  if (!P || i < 0 || i >= P.hist.length) return;
+  P.hi = i; S = normalize(P.hist[i].s); presetState = null;
+  afterEdit(true);
+}
+const undo = () => goHist(P.hi - 1);
+const redo = () => goHist(P.hi + 1);
+// 보정값으로 렌더할 때: 꺼 둔 섹션은 기본값으로
+function effective() {
+  if (!off.size) return S;
+  const o = clone(S);
+  for (const id of off) for (const k of SECTIONS.find((x) => x.id === id).keys) o[k] = clone(DEFAULT[k]);
+  return o;
+}
+let saveT = null;
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
+async function saveNow() {
+  clearTimeout(saveT); saveT = null; if (!P) return;
+  P.s = clone(S); P.updated = Date.now();
+  try { P.thumb = makeThumb(); } catch {}
+  await store.save(P);
+}
+let presetState = null; // { id, base, ps, label } — 마지막으로 적용한 프리셋(양 슬라이더)
