@@ -164,10 +164,26 @@ function colorHTML(c) {
   return h;
 }
 const TW = 160, TH = 90;
-const thumbBtn = (attr, th, label, on) => `<button class="pp-look${on ? ' on' : ''}" ${attr} aria-pressed="${on}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas><span>${esc(label)}</span></button>`;
+// 즐겨찾기(별): 룩·VST·전환·텍스트 스타일. 레일과 속성 패널이 같은 목록을 쓴다.
+const favList = (kind) => { if (!UI.fav || typeof UI.fav !== 'object') UI.fav = {}; return UI.fav[kind] || (UI.fav[kind] = []); };
+const isFav = (kind, id) => favList(kind).includes(id);
+function toggleFav(kind, id) {
+  const l = favList(kind), i = l.indexOf(id);
+  if (i >= 0) l.splice(i, 1); else l.push(id);
+  saveUI(); renderAssets(); if (P && LAY.props) renderProps();
+}
+const favStar = (th) => { const [k, id] = th.split(':'); const on = isFav(k, id); return `<span class="fav${on ? ' on' : ''}" role="button" tabindex="0" data-fav="${esc(th)}" title="${on ? '즐겨찾기에서 빼기' : '즐겨찾기'}" aria-label="${on ? '즐겨찾기에서 빼기' : '즐겨찾기에 추가'}" aria-pressed="${on}"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z"/></svg></span>`; };
+// items: [[id, html]] (전체 순서). 즐겨찾기가 있으면 맨 위에 따로 상자, 그 아래 "전체".
+function favWrap(kind, items, gridCls) {
+  const map = new Map(items), fav = favList(kind).filter((id) => map.has(id));
+  const all = items.map(([, h]) => h).join('');
+  if (!fav.length) return `<div class="${gridCls}">${all}</div>`;
+  return `<div class="fav-box"><p class="fav-h">즐겨찾기</p><div class="${gridCls}">${fav.map((id) => map.get(id)).join('')}</div></div><p class="fav-h fav-all">전체</p><div class="${gridCls}">${all}</div>`;
+}
+const thumbBtn = (attr, th, label, on) => `<button class="pp-look${on ? ' on' : ''}" ${attr} aria-pressed="${on}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
 function presetHTML(c) {
   const cur = c.grade && c.grade._p;
-  return slider('g.mix', '강도', gv(c, 'mix'), 0, 100, 100) + `<div class="pp-looks">${LOOKS.map((l) => thumbBtn(`data-look="${l.id}"`, 'look:' + l.id, l.label, cur ? cur === l.id : (l.id === 'original' && gradeIsDefault(c.grade)))).join('')}</div>`;
+  return slider('g.mix', '강도', gv(c, 'mix'), 0, 100, 100) + favWrap('look', LOOKS.map((l) => [l.id, thumbBtn(`data-look="${l.id}"`, 'look:' + l.id, l.label, cur ? cur === l.id : (l.id === 'original' && gradeIsDefault(c.grade)))]), 'pp-looks');
 }
 function vstHTML(c) {
   let h = '';
@@ -189,12 +205,12 @@ function vstHTML(c) {
     for (const [k, l, def] of d.colors || []) h += `<div class="pp-row"><label>${l}</label><input type="color" data-k="fx.${i}.${k}" value="${esc(f[k] || def)}" aria-label="${l}"><span></span></div>`;
     h += '</div>';
   });
-  return h + `<div class="pp-looks">${EFFECTS.map((d) => thumbBtn(`data-fxadd="${d.id}"`, 'fx:' + d.id, d.label, (c.fx || []).some((f) => f.type === d.id))).join('')}</div>`;
+  return h + favWrap('fx', EFFECTS.map((d) => [d.id, thumbBtn(`data-fxadd="${d.id}"`, 'fx:' + d.id, d.label, (c.fx || []).some((f) => f.type === d.id))]), 'pp-looks');
 }
 function transHTMLProps(tr) {
   const v = transValid(tr); const d = v ? v.d : tr.dur; const mx = v ? Math.max(0.2, +Math.min(3, v.a.dur, v.b.dur).toFixed(1)) : 3;
   return `<p class="pp-title">전환</p><p class="pp-note">${esc((TRANSITIONS.find((x) => x[0] === tr.type) || [, ''])[1])} · ${d.toFixed(1)}s</p>` + slider('tr.dur', '길이', +d.toFixed(2), 0.1, mx, 0.6, 0.1) +
-    `<div class="pp-looks">${TRANSITIONS.map(([id, l]) => thumbBtn(`data-trtype="${id}"`, 'tr:' + id, l, tr.type === id)).join('')}</div><div class="pp-actions"><button data-act="trdel" class="del">전환 삭제</button></div>`;
+    `${favWrap('tr', TRANSITIONS.map(([id, l]) => [id, thumbBtn(`data-trtype="${id}"`, 'tr:' + id, l, tr.type === id)]), 'pp-looks')}<div class="pp-actions"><button data-act="trdel" class="del">전환 삭제</button></div>`;
 }
 const PP_TABS = [['basic', '기본'], ['color', '색보정'], ['preset', '프리셋'], ['vst', 'VST']];
 function renderProps() {
@@ -417,6 +433,7 @@ $('#props').addEventListener('dblclick', (e) => {
   edit(() => { setV(c, el.dataset.k, parseFloat(el.dataset.def)); if (el.dataset.k === 'speed') fixOverlap(c); });
 });
 $('#props').addEventListener('click', (e) => {
+  const fv = e.target.closest('[data-fav]'); if (fv) { e.preventDefault(); const [k, id] = fv.dataset.fav.split(':'); toggleFav(k, id); return; }
   const t = e.target.closest('button'); if (!t || t.disabled) return;
   if (t.dataset.tab) { ppTab = t.dataset.tab; renderProps(); return; }
   if (t.dataset.trtype) { const tr = P.transitions.find((x) => x.id === TRSEL); if (tr) edit(() => { tr.type = t.dataset.trtype; }); return; }

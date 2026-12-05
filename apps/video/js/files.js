@@ -122,6 +122,7 @@ $('#fp').addEventListener('dblclick', async (e) => {
   const m = await entryMedia(en); if (m) placeAtPlayhead(m);
 });
 $('#fp').addEventListener('dragstart', (e) => {
+  if (e.target.closest && e.target.closest('[data-fav]')) { e.preventDefault(); return; }
   const ac = e.target.closest('.ac');
   if (ac) { FP.drag = { asset: ac.dataset.asset, id: ac.dataset.id }; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', ac.title || ac.dataset.id); return; }
   const t = e.target.closest('.ft'); if (!t) return;
@@ -147,13 +148,13 @@ function renderAssets() {
   $('#rail').innerHTML = RAIL.map(([k, ic, l]) => `<button data-rail="${k}" class="${UI.rail === k ? 'on' : ''}" title="${l}" aria-label="${l}" aria-pressed="${UI.rail === k}">${ic}<span>${l}</span></button>`).join('');
   const box = $('#fpBody');
   if (UI.rail === 'media' || UI.rail === 'audio') { renderFiles(); return; }
-  const card = (asset, id, label, th) => `<button class="ac" draggable="true" data-asset="${asset}" data-id="${esc(id)}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas><span>${esc(label)}</span></button>`;
+  const card = (asset, id, label, th) => `<button class="ac" draggable="true" data-asset="${asset}" data-id="${esc(id)}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
   let h = '', hint = '';
-  if (UI.rail === 'text') { h = TEXT_PRESETS.map((p) => card('text', p.id, p.label, 'tx:' + p.id)).join(''); hint = '클릭하면 재생 위치에 추가 · 트랙으로 끌어 놓기'; }
-  else if (UI.rail === 'fx') { h = EFFECTS.map((d) => card('fx', d.id, d.label, 'fx:' + d.id)).join(''); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
-  else if (UI.rail === 'trans') { h = TRANSITIONS.map(([id, l]) => card('trans', id, l, 'tr:' + id)).join(''); hint = '재생 위치에 가까운 컷에 적용 · 컷으로 끌어 놓기'; }
-  else { h = LOOKS.map((l) => card('look', l.id, l.label, 'look:' + l.id)).join(''); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
-  box.innerHTML = (UI.rail === 'text' ? '<button class="fp-auto" data-autosub>자동 자막 (음성 인식)</button>' : '') + `<p class="fp-hint">${hint}</p><div class="ac-grid">${h}</div>`;
+  if (UI.rail === 'text') { h = favWrap('tx', TEXT_PRESETS.map((p) => [p.id, card('text', p.id, p.label, 'tx:' + p.id)]), 'ac-grid'); hint = '클릭하면 재생 위치에 추가 · 트랙으로 끌어 놓기'; }
+  else if (UI.rail === 'fx') { h = favWrap('fx', EFFECTS.map((d) => [d.id, card('fx', d.id, d.label, 'fx:' + d.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
+  else if (UI.rail === 'trans') { h = favWrap('tr', TRANSITIONS.map(([id, l]) => [id, card('trans', id, l, 'tr:' + id)]), 'ac-grid'); hint = '재생 위치에 가까운 컷에 적용 · 컷으로 끌어 놓기'; }
+  else { h = favWrap('look', LOOKS.map((l) => [l.id, card('look', l.id, l.label, 'look:' + l.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
+  box.innerHTML = (UI.rail === 'text' ? '<button class="fp-auto" data-autosub>자동 자막 (음성 인식)</button>' : '') + `<p class="fp-hint">${hint}</p><div class="ac-scroll">${h}</div>`;
   requestAnimationFrame(() => $$('#fpBody canvas[data-th]').forEach(paintAssetThumb));
 }
 // 카드 그림: 샘플 장면에 룩·효과·전환·텍스트를 입힌다
@@ -190,6 +191,7 @@ function paintAssetThumb(cv) {
 $('#fp').addEventListener('click', (e) => {
   const r = e.target.closest('[data-rail]');
   if (r) { UI.rail = r.dataset.rail; saveUI(); renderAssets(); if ((UI.rail === 'media' || UI.rail === 'audio') && FP.mode === 'folder' && FP.root && !FP.entries.length) loadDir(); return; }
+  const fv = e.target.closest('[data-fav]'); if (fv) { e.preventDefault(); const [k, id] = fv.dataset.fav.split(':'); toggleFav(k, id); return; }
   if (e.target.closest('[data-autosub]')) { SUBS.open(); return; }
   const ac = e.target.closest('.ac'); if (!ac || !P) return;
   useAsset(ac.dataset.asset, ac.dataset.id);
@@ -208,3 +210,8 @@ function useAsset(asset, id) {
     else { const l = LOOKS.find((q) => q.id === id); if (l) addAdjust(0, T, (c) => { c.grade = { ...clone(l.g), mix: 100 }; if (id !== 'original') c.grade._p = id; c.fx = lookFx(l); }); }
   }
 }
+// 별(즐겨찾기)은 span 이라 Enter/Space 를 직접 받는다. 카드 버튼까지 눌리지 않게 막는다.
+addEventListener('keydown', (e) => {
+  const fv = e.target.closest && e.target.closest('[data-fav]'); if (!fv || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); e.stopPropagation(); const [k, id] = fv.dataset.fav.split(':'); toggleFav(k, id);
+}, true);
