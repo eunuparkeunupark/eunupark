@@ -34,22 +34,14 @@ const IC = {
   download: svg('<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="2.2"/>'),
   gear: svg('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7"/>'),
+  refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
+  openDir: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
 };
 
 const PALETTE = ['#cc0000', '#ffd966', '#93c47d', '#6fa8dc', '#8e7cc3', '#f6b26b', '#c27ba0', '#76a5af', '#e06666', '#45818e', '#999999', '#000000'];
 
-/* Built-in sounds (synthesized in audio.js). A channel can also use an uploaded sample. */
-const SOUNDS = {
-  kick: { name: 'Kick', tonal: false },
-  snare: { name: 'Snare', tonal: false },
-  clap: { name: 'Clap', tonal: false },
-  hat: { name: 'Hi Hat', tonal: false },
-  openhat: { name: 'Open Hat', tonal: false },
-  b808: { name: '808', tonal: true },
-  keys: { name: 'Keys', tonal: true },
-  pluck: { name: 'Pluck', tonal: true },
-  pad: { name: 'Pad', tonal: true },
-};
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const noteName = (k) => NOTE_NAMES[k % 12] + (Math.floor(k / 12) - 1);
 const isBlack = (k) => [1, 3, 6, 8, 10].includes(k % 12);
@@ -58,8 +50,8 @@ const isBlack = (k) => [1, 3, 6, 8, 10].includes(k % 12);
 const idb = (() => {
   let dbp;
   const open = () => dbp || (dbp = new Promise((ok, bad) => {
-    const r = indexedDB.open('epmusic', 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore('samples'); };
+    const r = indexedDB.open('epmusic', 2);
+    r.onupgradeneeded = () => { for (const s of ['samples', 'handles']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
     r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
   }));
   const run = async (store, mode, fn) => {
@@ -78,6 +70,9 @@ const idb = (() => {
 })();
 const sampleKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
 const sampleName = (key) => String(key).split('|')[0];
+const AUDIO_EXT = /\.(wav|mp3|ogg|oga|flac|m4a|aac|aif|aiff|opus)$/i;
+const isAudioFile = (f) => /^audio\//.test(f.type || '') || AUDIO_EXT.test(f.name || '');
+const baseName = (n) => String(n).replace(/\.[^.]+$/, '');
 
 /* ================= projects store (account Firestore or this browser) ================= */
 const LKEY = 'epmusic-projects';
@@ -126,7 +121,8 @@ function normalize(p) {
   p.clips = Array.isArray(p.clips) ? p.clips : [];
   return p;
 }
-const chan = (name, color, sound, extra = {}) => ({ id: uid(), name, color, sound, tonal: SOUNDS[sound].tonal, vol: 80, sample: null, ...extra });
+/* A channel plays one sound file (sample). Presets come with empty channels: drop a file on one to give it a sound. */
+const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, sample: null, ...extra });
 const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
 const stepSec = (bpm = P.bpm) => 60 / bpm / 4;
 const patById = (id) => P.patterns.find((x) => x.id === id);
@@ -142,13 +138,13 @@ const curCh = () => chById(S.ch) || P.channels[0] || null;
 
 function newProject(kind) {
   const p = normalize({ id: uid(), name: 'No name', bpm: 140, updated: Date.now(), channels: [], patterns: null, tracks: null, clips: [] });
-  const kick = chan('Kick', '#cc0000', 'kick'), hat = chan('Hi Hat', '#ffd966', 'hat'), snare = chan('Snare', '#93c47d', 'snare'), inst = chan('Inst', '#6fa8dc', 'keys');
-  p.channels = [kick, hat, snare, inst];
+  const kick = chan('Kick', '#cc0000'), hat = chan('Hi Hat', '#ffd966'), snare = chan('Snare', '#93c47d'), inst = chan('Inst', '#6fa8dc', { tonal: true });
+  if (kind === 'preset1' || kind === 'preset2') p.channels = [kick, hat, snare, inst];
   const P1 = p.patterns[0];
   if (kind === 'preset1') {
     // trap-ish: half-time snare, rolling hats, minor melody
     p.name = 'Preset 1'; p.bpm = 140;
-    const b808 = chan('808', '#8e7cc3', 'b808'); p.channels.push(b808);
+    const b808 = chan('808', '#8e7cc3', { tonal: true }); p.channels.push(b808);
     P1.name = 'Drums'; P1.color = '#6fa8dc';
     P1.notes[kick.id] = [0, 7, 10, 16, 23, 26, 28].map((t) => N(t));
     P1.notes[snare.id] = [8, 24].map((t) => N(t));
@@ -162,9 +158,8 @@ function newProject(kind) {
   } else if (kind === 'preset2') {
     // house: four on the floor, offbeat open hat, clap, chord stabs
     p.name = 'Preset 2'; p.bpm = 124;
-    const clap = chan('Clap', '#f6b26b', 'clap'), oh = chan('Open Hat', '#c27ba0', 'openhat');
-    snare.name = 'Snare'; p.channels = [kick, clap, hat, oh, snare, inst];
-    inst.sound = 'pluck';
+    const clap = chan('Clap', '#f6b26b'), oh = chan('Open Hat', '#c27ba0');
+    p.channels = [kick, clap, hat, oh, snare, inst];
     P1.name = 'Beat'; P1.color = '#6fa8dc';
     P1.notes[kick.id] = [0, 4, 8, 12].map((t) => N(t));
     P1.notes[clap.id] = [4, 12].map((t) => N(t));

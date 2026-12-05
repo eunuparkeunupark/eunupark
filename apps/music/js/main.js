@@ -1,12 +1,13 @@
 'use strict';
 /* Home, routing, top bar, dialogs, keyboard. */
 
-const UI = (() => { try { return { pl: true, pr: true, pats: true, tab: 'piano', ...JSON.parse(localStorage.getItem('epmusic-ui') || '{}') }; } catch { return { pl: true, pr: true, pats: true, tab: 'piano' }; } })();
+const UI = (() => { try { return { pl: true, pr: true, pats: true, files: false, tab: 'piano', ...JSON.parse(localStorage.getItem('epmusic-ui') || '{}') }; } catch { return { pl: true, pr: true, pats: true, tab: 'piano' }; } })();
 if (UI.tab !== 'piano' && UI.tab !== 'each') UI.tab = 'piano';
 const saveUI = () => { try { localStorage.setItem('epmusic-ui', JSON.stringify(UI)); } catch {} };
 
 function applyLayout() {
-  $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#pats').hidden = !UI.pats;
+  $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#pats').hidden = !UI.pats; $('#fp').hidden = !UI.files;
+  if (UI.files) initFolder();
   $('#pl').style.flex = '1 1 0'; $('#pr').style.flex = UI.pl ? '1.25 1 0' : '1 1 0';
   $$('.ed-top [data-ui]').forEach((b) => b.classList.toggle('on', !!UI[b.dataset.ui]));
 }
@@ -21,7 +22,7 @@ function renderTransport() {
   $('#edTime').textContent = fmtTime(songEnd() * stepSec());
 }
 function drawPlayhead() { if (!P) return; drawPlaylistHead(); drawPianoHead(); }
-function renderAll() { if (!P) return; IDX = null; renderTransport(); renderPlaylist(); renderPiano(); }
+function renderAll() { if (!P) return; IDX = null; renderTransport(); renderPlaylist(); renderPiano(); renderFiles(); }
 
 /* ---------- samples ---------- */
 async function saveSampleFile(f) {
@@ -44,7 +45,6 @@ async function openItem(kind, id) {
   $('#iName').value = d.name;
   $('#iCh').hidden = kind !== 'channel';
   if (kind === 'channel') {
-    $('#iSound').innerHTML = Object.entries(SOUNDS).map(([k, v]) => `<option value="${k}"${k === d.sound ? ' selected' : ''}>${v.name}</option>`).join('');
     $('#iPitch').checked = !!d.tonal; $('#iVol').value = d.vol ?? 80;
     await renderLib();
   }
@@ -55,19 +55,13 @@ function renderSwatches() { const d = ITEM.draft; $('#iColors').innerHTML = PALE
 async function renderLib() {
   const d = ITEM.draft; let keys = [];
   try { keys = await idb.keys('samples'); } catch {}
-  $('#iSample').textContent = d.sample ? d.sample.name + (AU.missing.has(d.sample.key) ? ' (not in this browser)' : '') : `None — built-in ${SOUNDS[d.sound]?.name || ''}`;
-  $('#iLib').innerHTML = `<button data-key=""${d.sample ? '' : ' class="on"'}>Built-in sound</button>`
-    + (keys.length ? keys.map((k) => `<button data-key="${esc(k)}" class="${d.sample && d.sample.key === k ? 'on' : ''}">${esc(sampleName(k))}</button>`).join('') : '<div class="none">Uploaded files show up here.</div>');
+  $('#iSample').textContent = d.sample ? d.sample.name + (AU.missing.has(d.sample.key) ? ' (not in this browser)' : '') : 'None — drop a file on the channel';
+  $('#iLib').innerHTML = `<button data-key=""${d.sample ? '' : ' class="on"'}>No sound</button>`
+    + (keys.length ? keys.map((k) => `<button data-key="${esc(k)}" class="${d.sample && d.sample.key === k ? 'on' : ''}">${esc(sampleName(k))}</button>`).join('') : '<div class="none">Sounds you drag in show up here.</div>');
 }
 function initItemDialog() {
   const dlg = $('#dlgItem');
   $('#iColors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (b) { ITEM.draft.color = b.dataset.color; renderSwatches(); } });
-  $('#iSound').addEventListener('change', (e) => {
-    const d = ITEM.draft, wasDefault = Object.values(SOUNDS).some((s) => s.name === d.name) || /^Channel \d+$/.test(d.name);
-    d.sound = e.target.value; d.tonal = SOUNDS[d.sound].tonal; $('#iPitch').checked = d.tonal;
-    if (wasDefault && !d.sample && $('#iName').value === d.name) { d.name = SOUNDS[d.sound].name; $('#iName').value = d.name; }
-    renderLib(); preview(d, 60);
-  });
   $('#iPitch').addEventListener('change', (e) => { ITEM.draft.tonal = e.target.checked; });
   $('#iVol').addEventListener('input', (e) => { ITEM.draft.vol = +e.target.value; });
   $('#iLib').addEventListener('click', async (e) => {
@@ -81,9 +75,7 @@ function initItemDialog() {
   $('#fileIn').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f || !ITEM) return;
     const s = await saveSampleFile(f); if (!s) return;
-    const d = ITEM.draft;
-    if ($('#iName').value === d.name && (/^Channel \d+$/.test(d.name) || Object.values(SOUNDS).some((x) => x.name === d.name))) { d.name = f.name.replace(/\.[^.]+$/, ''); $('#iName').value = d.name; }
-    d.sample = s; renderLib(); preview(d, 60);
+    ITEM.draft.sample = s; renderLib(); preview(ITEM.draft, 60); refreshLib();
   });
   $('#iOk').addEventListener('click', () => {
     const { kind, id, draft } = ITEM; draft.name = $('#iName').value.trim() || draft.name;
@@ -176,10 +168,11 @@ function openEditor(p) {
   S.pat = P.patterns[0].id; S.ch = P.channels[0]?.id || null; S.clip = null; S.note = null;
   undoS = []; redoS = []; pendingSnap = null; PB.cursor = 0; PB.mode = 'song'; PR.scrolled = false;
   $('#prScroll').dataset.view = '';
+  if (!P.channels.some((c) => c.sample)) { UI.files = true; saveUI(); } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
   applyLayout(); renderAll(); ensureSamples();
 }
-function closeEditor() { stop(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
+function closeEditor() { stop(); stopListen(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
 function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
@@ -189,7 +182,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, wavBlob, songEnd };
 window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });

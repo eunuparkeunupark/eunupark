@@ -1,5 +1,5 @@
 'use strict';
-/* Audio engine: built-in synth voices, uploaded samples, look-ahead scheduler, WAV export. */
+/* Audio engine: sample voices (files the user dragged in), look-ahead scheduler, WAV export. */
 
 const AU = { ctx: null, master: null, bufs: new Map(), missing: new Set(), loading: new Map() };
 function actx() {
@@ -12,72 +12,6 @@ function actx() {
   if (AU.ctx.state === 'suspended') AU.ctx.resume();
   return AU.ctx;
 }
-const mtof = (k) => 440 * 2 ** ((k - 69) / 12);
-function noise(ctx) {
-  if (ctx.__noise) return ctx.__noise;
-  const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return (ctx.__noise = b);
-}
-function env(ctx, out, t, peak, decay) { const g = ctx.createGain(); g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0008, t + decay); g.connect(out); return g; }
-function noiseSrc(ctx, t, dur) { const s = ctx.createBufferSource(); s.buffer = noise(ctx); s.start(t, Math.random() * 0.5); s.stop(t + dur); return s; }
-function filt(ctx, type, f, q = 0.7) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
-
-/* Each synth voice: (ctx, out, t, dur, key). Drum voices treat key 60 as their normal pitch. */
-const SYN = {
-  kick(ctx, out, t, d, k) {
-    const r = 2 ** ((k - 60) / 12), o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(160 * r, t); o.frequency.exponentialRampToValueAtTime(44 * r, t + 0.12);
-    o.connect(env(ctx, out, t, 1, 0.45)); o.start(t); o.stop(t + 0.5);
-    const c = noiseSrc(ctx, t, 0.02), f = filt(ctx, 'highpass', 2500); c.connect(f); f.connect(env(ctx, out, t, 0.25, 0.02));
-  },
-  snare(ctx, out, t, d, k) {
-    const r = 2 ** ((k - 60) / 12);
-    const n = noiseSrc(ctx, t, 0.25), f = filt(ctx, 'highpass', 1300 * r); n.connect(f); f.connect(env(ctx, out, t, 0.7, 0.2));
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(220 * r, t); o.frequency.exponentialRampToValueAtTime(160 * r, t + 0.08);
-    o.connect(env(ctx, out, t, 0.6, 0.12)); o.start(t); o.stop(t + 0.15);
-  },
-  clap(ctx, out, t, d, k) {
-    const r = 2 ** ((k - 60) / 12), f = filt(ctx, 'bandpass', 1500 * r, 1.2); const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    for (const o of [0, 0.011, 0.022]) { g.gain.setValueAtTime(0.9, t + o); g.gain.exponentialRampToValueAtTime(0.08, t + o + 0.009); }
-    g.gain.setValueAtTime(0.7, t + 0.031); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.22);
-    const n = noiseSrc(ctx, t, 0.25); n.connect(f); f.connect(g); g.connect(out);
-  },
-  hat(ctx, out, t, d, k) { const r = 2 ** ((k - 60) / 12), n = noiseSrc(ctx, t, 0.08), f = filt(ctx, 'highpass', 7500 * r); n.connect(f); f.connect(env(ctx, out, t, 0.35, 0.05)); },
-  openhat(ctx, out, t, d, k) { const r = 2 ** ((k - 60) / 12), n = noiseSrc(ctx, t, 0.4), f = filt(ctx, 'highpass', 6800 * r); n.connect(f); f.connect(env(ctx, out, t, 0.3, 0.32)); },
-  b808(ctx, out, t, d, k) {
-    const f0 = mtof(k), o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(f0 * 2.2, t); o.frequency.exponentialRampToValueAtTime(f0, t + 0.05);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.95, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.35, t + Math.max(0.1, d)); g.gain.setTargetAtTime(0, t + Math.max(0.1, d), 0.06);
-    const sh = ctx.createWaveShaper(); sh.curve = SHAPE; o.connect(g); g.connect(sh); sh.connect(out); o.start(t); o.stop(t + d + 0.5);
-  },
-  keys(ctx, out, t, d, k) {
-    const f0 = mtof(k), lp = filt(ctx, 'lowpass', 1800); lp.frequency.setValueAtTime(3800, t); lp.frequency.exponentialRampToValueAtTime(1100, t + 0.4);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.16, t + 0.35); g.gain.setTargetAtTime(0, t + d, 0.07);
-    lp.connect(g); g.connect(out);
-    for (const [type, det, lv] of [['sawtooth', -7, 0.5], ['sawtooth', 7, 0.5], ['triangle', 0, 0.8]]) {
-      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f0; o.detune.value = det;
-      const m = ctx.createGain(); m.gain.value = lv; o.connect(m); m.connect(lp); o.start(t); o.stop(t + d + 0.5);
-    }
-  },
-  pluck(ctx, out, t, d, k) {
-    const f0 = mtof(k), lp = filt(ctx, 'lowpass', 900, 4); lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(600, t + 0.18);
-    const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f0;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.0008, t + Math.min(0.5, d + 0.25));
-    o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + 0.6);
-  },
-  pad(ctx, out, t, d, k) {
-    const f0 = mtof(k), lp = filt(ctx, 'lowpass', 1400);
-    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.25); g.gain.setTargetAtTime(0, t + d, 0.25);
-    lp.connect(g); g.connect(out);
-    for (const det of [-12, -4, 5, 12]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f0; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + d + 1.5); }
-  },
-};
-const SHAPE = (() => { const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 1.6); } return c; })();
-
 /* ---------- uploaded samples ---------- */
 async function loadSample(key) {
   if (AU.bufs.has(key)) return AU.bufs.get(key);
@@ -97,22 +31,20 @@ async function ensureSamples() {
   const keys = [...new Set(P.channels.map((c) => c.sample && c.sample.key).filter(Boolean))];
   const before = AU.missing.size;
   await Promise.all(keys.map(loadSample));
-  if (AU.missing.size && AU.missing.size !== before) { toast('Some samples aren’t in this browser. Using the built-in sound.'); renderChannels(); }
+  if (AU.missing.size && AU.missing.size !== before) { toast('Some sounds aren’t in this browser. Drag them onto their channels again.'); renderChannels(); }
 }
 
-/* Play one note of a channel at time t on ctx → out. */
+/* Play one note of a channel at time t on ctx → out. A channel without a sound file is silent.
+   Key 60 (C4) plays the file at its own pitch. Pitched channels stop at the end of the note. */
 function voice(ctx, out, ch, n, t, dur) {
+  const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
   const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * ((ch.vol ?? 80) / 100) * 1.2; g.connect(out);
-  const buf = ch.sample && AU.bufs.get(ch.sample.key);
-  if (buf) {
-    const s = ctx.createBufferSource(); s.buffer = buf;
-    s.playbackRate.value = 2 ** ((n.key - 60) / 12); // key 60 = the file's own pitch
-    s.connect(g); s.start(t);
-    if (ch.tonal) { g.gain.setValueAtTime(g.gain.value, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.05); s.stop(t + dur + 0.4); }
-    return;
-  }
-  (SYN[ch.sound] || SYN.keys)(ctx, g, t, dur, n.key);
+  const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = 2 ** ((n.key - 60) / 12);
+  s.connect(g); s.start(t);
+  if (ch.tonal) { g.gain.setValueAtTime(g.gain.value, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.05); s.stop(t + dur + 0.4); }
 }
+const hasSound = () => P.channels.some((c) => c.sample && AU.bufs.has(c.sample.key));
+const NO_SOUND = 'Open the files panel and drag sounds onto the channel list.';
 function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch.sample) loadSample(ch.sample.key); voice(ctx, AU.master, ch, { key, vel: 100 }, ctx.currentTime + 0.01, len * stepSec()); }
 
 /* ---------- scheduling ---------- */
@@ -144,6 +76,7 @@ function loopEnd() {
 async function play() {
   if (PB.on) return;
   const ctx = actx(); await ensureSamples(); buildIndex();
+  if (!hasSound()) toast(NO_SOUND);
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master);
   PB.step = PB.pm === 'song' ? Math.min(PB.cursor, loopEnd() - 1) : 0;
@@ -182,6 +115,7 @@ async function exportWav() {
   if (!steps) { toast('Put a pattern in the playlist first.'); return; }
   toast('Rendering…');
   await ensureSamples(); buildIndex();
+  if (!hasSound()) { toast(NO_SOUND); return; }
   const sd = stepSec(), sr = 44100, len = Math.ceil((steps * sd + 2) * sr);
   const off = new OfflineAudioContext(2, len, sr);
   const m = off.createGain(); m.gain.value = 0.85;

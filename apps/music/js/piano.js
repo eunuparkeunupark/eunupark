@@ -7,9 +7,10 @@ const keyY = (k) => (PR.hi - 1 - k) * PR.kh;
 function renderChannels() {
   const el = $('#chs');
   el.innerHTML = P.channels.map((c) => {
-    const miss = c.sample && AU.missing.has(c.sample.key);
-    return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}" data-ch="${c.id}" style="background:${c.color}" title="${esc(c.name)}${miss ? ' — sample not in this browser' : ''} · double-click to edit">${esc(c.name)}</button>`;
-  }).join('') + '<button class="add" id="bAddCh" title="New channel (or drop audio files here)" aria-label="New channel">+</button>';
+    const miss = c.sample && AU.missing.has(c.sample.key), empty = !c.sample;
+    const tip = empty ? 'Drop a sound file here' : miss ? `${c.sample.name} isn’t in this browser — drop it here again` : c.sample.name;
+    return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}${empty ? ' empty' : ''}" data-ch="${c.id}" style="--cc:${c.color}" title="${esc(tip)} · double-click to edit">${esc(c.name)}</button>`;
+  }).join('') + (P.channels.length ? '' : '<div class="chs-empty">Drag sounds here</div>');
   el.style.paddingTop = UI.tab === 'each' ? '21px' : '0';
 }
 
@@ -21,7 +22,7 @@ function renderPiano() {
   renderChannels();
   const ch = curCh();
   $('#prHint').textContent = UI.tab === 'piano'
-    ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a channel with +')
+    ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Open the files panel and drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
   if (UI.tab === 'each') renderEach(); else renderRoll();
 }
@@ -130,6 +131,25 @@ function drawPianoHead() {
   ph.hidden = false; ph.style.left = pos * PR.sw + 'px';
 }
 
+/* Files dropped on a channel replace its sound; anywhere else in the list they become new channels. */
+async function samplesFromDrop(dt) {
+  const ids = (dt.getData(FP_MIME) || '').split('\n').filter(Boolean);
+  if (ids.length) return fpSamples(ids);
+  const out = [];
+  for (const f of [...dt.files].filter(isAudioFile)) { const s = await saveSampleFile(f); if (s) out.push(s); }
+  return out;
+}
+function dropSamples(samples, chId) {
+  if (!P || !samples.length) return;
+  edit(() => {
+    let list = samples;
+    const ch = chId && chById(chId);
+    if (ch) { ch.sample = samples[0]; S.ch = ch.id; list = samples.slice(1); }
+    for (const s of list) { const c = chan(baseName(s.name), PALETTE[P.channels.length % PALETTE.length], { sample: s }); P.channels.push(c); S.ch = c.id; }
+  });
+  IDX = null;
+}
+
 function initPiano() {
   $('#pr').addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (!t || t.disabled) return;
@@ -138,24 +158,26 @@ function initPiano() {
   $('#prPat').addEventListener('change', (e) => { S.pat = e.target.value; S.note = null; renderAll(); });
   const chs = $('#chs');
   chs.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ch]');
-    if (b) { if (dbl('ch' + b.dataset.ch)) { openItem('channel', b.dataset.ch); return; } S.ch = b.dataset.ch; S.note = null; renderPiano(); return; }
-    if (e.target.closest('#bAddCh')) {
-      const n = P.channels.length + 1, c = chan(`Channel ${n}`, PALETTE[(n + 3) % PALETTE.length], 'keys');
-      edit(() => { P.channels.push(c); S.ch = c.id; });
-      openItem('channel', c.id);
-    }
+    const b = e.target.closest('[data-ch]'); if (!b) return;
+    if (dbl('ch' + b.dataset.ch)) { openItem('channel', b.dataset.ch); return; }
+    S.ch = b.dataset.ch; S.note = null; renderPiano();
   });
-  chs.addEventListener('dragover', (e) => { if ([...e.dataTransfer.items].some((i) => i.kind === 'file')) { e.preventDefault(); chs.classList.add('drop'); } });
-  chs.addEventListener('dragleave', () => chs.classList.remove('drop'));
+  const accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
+  const clearDrop = () => { chs.classList.remove('drop'); $$('#chs .c.drop').forEach((x) => x.classList.remove('drop')); };
+  chs.addEventListener('dragover', (e) => {
+    if (!accepts(e.dataTransfer)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    const b = e.target.closest('[data-ch]');
+    $$('#chs .c').forEach((x) => x.classList.toggle('drop', x === b));
+    chs.classList.toggle('drop', !b);
+  });
+  chs.addEventListener('dragleave', (e) => { if (!chs.contains(e.relatedTarget)) clearDrop(); });
   chs.addEventListener('drop', async (e) => {
-    e.preventDefault(); chs.classList.remove('drop');
-    const files = [...e.dataTransfer.files].filter((f) => /^audio\//.test(f.type) || /\.(wav|mp3|ogg|flac|m4a|aac|aif|aiff)$/i.test(f.name));
-    if (!files.length) { toast('Drop audio files (wav, mp3…).'); return; }
-    const added = [];
-    for (const f of files) { const s = await saveSampleFile(f); if (s) added.push(s); }
-    if (!added.length) return;
-    edit(() => { for (const s of added) { const c = chan(s.name.replace(/\.[^.]+$/, ''), PALETTE[(P.channels.length + 3) % PALETTE.length], 'kick', { sample: s }); P.channels.push(c); S.ch = c.id; } });
+    e.preventDefault(); clearDrop();
+    const b = e.target.closest('[data-ch]');
+    const samples = await samplesFromDrop(e.dataTransfer);
+    if (!samples.length) { toast('Drop sound files (wav, mp3…).'); return; }
+    dropSamples(samples, b ? b.dataset.ch : null);
   });
   // keep the channel list next to the rows in Each
   $('#prScroll').addEventListener('scroll', () => { if (UI.tab === 'each') chs.scrollTop = $('#prScroll').scrollTop; });
