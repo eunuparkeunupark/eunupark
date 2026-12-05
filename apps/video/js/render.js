@@ -2,6 +2,7 @@
 // Video Edit — rendering + playback. Classic scripts share one global scope (loaded in order from index.html).
 /* ================= rendering ================= */
 const GR = createGrader();
+AIX.onChange(() => { requestRender(); if (P && LAY.props && ppTab === 'vst') renderProps(); });
 const mctx = document.createElement('canvas').getContext('2d');
 const fsOf = (c) => Math.max(1, c.props.size * c.props.scale / 100);
 const fontOf = (c) => { const p = c.props; return `${p.italic ? 'italic ' : ''}${p.bold ? 800 : 400} ${fsOf(c)}px '${p.font || 'Asta Sans'}','Asta Sans','Inter',sans-serif`; };
@@ -159,7 +160,7 @@ function drawClipRaw(ctx, c, t, s) {
       if (needsGrade(c.grade, c.fx)) {
         if (GR.ok) {
           const ow = Math.min(4096, b.w * s * an.sc), oh = Math.min(4096, b.h * s * an.sc);
-          const out = GR.render(src, ow, oh, c.grade, c.fx, { time: t - c.start, ppu: Math.round(ow) / b.w });
+          const out = GR.render(src, ow, oh, c.grade, c.fx, { time: t - c.start, ppu: Math.round(ow) / b.w, key: c.id, mask: AIX.maskFor(c, src, t) });
           if (out) src = out;
         } else ctx.filter = filterOf(c.grade);
       }
@@ -174,7 +175,7 @@ function applyAdjust(ctx, c, t, s) {
   c = evalClip(c, t);
   if (!needsGrade(c.grade, c.fx)) return;
   const cv = ctx.canvas; let out = null;
-  if (GR.ok) out = GR.render(cv, cv.width, cv.height, c.grade, c.fx, { time: t - c.start, ppu: s });
+  if (GR.ok) out = GR.render(cv, cv.width, cv.height, c.grade, c.fx, { time: t - c.start, ppu: s, key: c.id, mask: AIX.maskFor(c, cv, t) });
   else {
     adjTmp = adjTmp || document.createElement('canvas'); adjTmp.width = cv.width; adjTmp.height = cv.height;
     const x = adjTmp.getContext('2d'); x.filter = filterOf(c.grade); x.drawImage(cv, 0, 0); out = adjTmp;

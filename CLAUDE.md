@@ -14,7 +14,7 @@
 | connect | `apps/connect` | connect.eunupark.com (옛 whyconnect. 도 연결됨) | 정적 ES 모듈 |
 | games (표시 이름 Games, 게임 이름에 Why 없음) | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js`, 로그인 게이트 없음 |
 | design | `apps/design` | design.eunupark.com (옛 whydesign. 도 연결됨) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
-| video (Video Edit) | `apps/video` | video.eunupark.com | 정적 단일 HTML 영상 편집기, SSO + Firestore `video_users/{uid}/projects`(타임라인 JSON). 미디어는 브라우저 IndexedDB·PC 폴더(File System Access), MP4 내보내기는 WebCodecs + `vendor/mp4-muxer.js` |
+| video (Video Edit) | `apps/video` | video.eunupark.com | 정적 단일 HTML 영상 편집기, SSO + Firestore `video_users/{uid}/projects`(타임라인 JSON). 미디어는 브라우저 IndexedDB·PC 폴더(File System Access), MP4 내보내기는 WebCodecs + `vendor/mp4-muxer.js`. AI VST 는 브라우저 MediaPipe, 자동 자막은 브라우저 Whisper + `/api/subs`(Claude Haiku, env `ANTHROPIC_API_KEY`) |
 | diary | `apps/diary` | diary.eunupark.com (옛 whydiary. 도 연결됨) | 정적 ES 모듈 |
 
 ## 반드시 지킬 것 (실제로 사고가 났던 것들)

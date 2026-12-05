@@ -230,6 +230,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pp-flip{display:flex;gap:6px}
 .pp-flip button{height:22px;padding:0 10px;border-radius:99px;font-size:11px;font-weight:600;background:#eee}
 .pp-flip button.on{background:#444;color:#fff}
+.pp-aitgt{flex-wrap:wrap}.pp-aitgt button.wait{background:#3d85c6;color:#fff}
+.pp-note.err{color:var(--danger)}.pp-note .sm{height:20px;padding:0 8px;font-size:11px;margin-left:4px}
 .pp-wc{display:flex;align-items:center;gap:8px;min-width:0}
 .pp-wc input[type=color]{width:26px;height:20px;flex:none}
 .pp-sel{width:100%;min-width:0;height:24px;border:1px solid #d6d6d6;border-radius:6px;background:#fff;font-size:12px;padding:0 4px}
@@ -307,6 +309,9 @@ dialog::backdrop{background:rgba(20,20,20,.28)}
 dialog h3{margin:0 0 14px;font-size:18px}
 .dl-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
 .dl-row label{width:84px;color:#444;font-size:13px}
+.dl-check{flex:1;display:flex;align-items:center;gap:8px;font-size:13px;color:#333}
+.fp-auto{width:100%;height:34px;margin:0 0 10px;border-radius:9px;background:#222;color:#fff;font-weight:700;font-size:12.5px}
+.fp-auto:hover{background:#000}
 .dl-row input:not([type=color]),.dl-row select{flex:1;min-width:0;height:34px;border:1px solid #d0d0d0;border-radius:8px;padding:0 10px;box-sizing:border-box;background:#fff}
 .dl-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .dl-btns .left{margin-right:auto}
@@ -435,6 +440,20 @@ dialog h3{margin:0 0 14px;font-size:18px}
   <div class="dl-btns"><button class="w-btn w-in" id="xCancel">Close</button><button class="w-btn w-primary" id="xGo">Export MP4</button></div>
 </dialog>
 
+<dialog id="dlgSubs">
+  <h3>자동 자막</h3>
+  <div class="dl-row"><label for="suRange">구간</label><select id="suRange"></select></div>
+  <div class="dl-row"><label for="suLang">언어</label><select id="suLang"></select></div>
+  <div class="dl-row"><label for="suModel">인식</label><select id="suModel"></select></div>
+  <div class="dl-row"><label for="suLen">줄 길이</label><select id="suLen"></select></div>
+  <div class="dl-row"><label for="suStyle">스타일</label><select id="suStyle"></select></div>
+  <div class="dl-row"><label for="suAi">다듬기</label><span class="dl-check"><input type="checkbox" id="suAi"> Claude 로 맞춤법 · 줄 나누기</span></div>
+  <p class="dl-meta">음성 인식은 이 브라우저 안에서 돌아가요. 처음 한 번 모델을 받습니다.</p>
+  <div class="bar"><i id="suBar"></i></div>
+  <div class="dl-status" id="suStatus"></div>
+  <div class="dl-btns"><button class="w-btn w-in" id="suClose">Close</button><button class="w-btn w-primary" id="suGo">자막 만들기</button></div>
+</dialog>
+
 <input type="file" id="fileIn" accept="video/*,image/*,audio/*" multiple hidden>
 <input type="file" id="relinkIn" accept="video/*,image/*,audio/*" hidden>
 <div id="pool"></div>
@@ -446,10 +465,12 @@ import * as G from './grade.js';
 window.EPV_LIB = { Muxer, ArrayBufferTarget, ...G };
 </script>
 <script defer src="js/core.js"></script>
+<script defer src="js/ai.js"></script>
 <script defer src="js/render.js"></script>
 <script defer src="js/timeline.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/files.js"></script>
+<script defer src="js/subs.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">
@@ -493,6 +514,7 @@ async function boot(cfg) {
     },
   });
   gate.hide();
+  window.EPV_TOKEN = () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('로그인이 필요해'));
   const col = (kind) => {
     const c = F.collection(db, 'video_users', u.uid, kind);
     return {

@@ -1,6 +1,6 @@
 'use strict';
 // Video Edit — helpers, storage, media, project model, undo/save, media elements. Classic scripts share one global scope (loaded in order from index.html).
-const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade } = window.EPV_LIB;
+const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade, needsMask, EFFECT_MODES } = window.EPV_LIB;
 
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);

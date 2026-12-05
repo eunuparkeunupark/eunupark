@@ -176,7 +176,16 @@ function vstHTML(c) {
     const off = f.on === false;
     h += `<div class="pp-fx${off ? ' off' : ''}" data-fxi="${i}"><div class="pp-fxh"><button class="grip" data-fxgrip="${i}" title="끌어서 순서 바꾸기" aria-label="${esc(d.label)} 순서">${IC.grip}</button><span>${esc(d.label)}</span><button data-fxon="${i}" title="${off ? '켜기' : '끄기'}" aria-label="${esc(d.label)} ${off ? '켜기' : '끄기'}" aria-pressed="${!off}">${off ? IC.eyeOff : IC.eye}</button><button data-fxdel="${i}" title="삭제" aria-label="${esc(d.label)} 삭제">${IC.x}</button></div>`;
     h += slider(`fx.${i}.amount`, '강도', getV(c, `fx.${i}.amount`), 0, 100, d.amount);
-    for (const [k, l, mn, mx, def] of d.p) h += slider(`fx.${i}.${k}`, l, getV(c, `fx.${i}.${k}`) ?? def, mn, mx, def);
+    if (d.ai) {
+      const pick = f.target === 'pick', picking = AIX.picking && AIX.picking.cid === c.id && AIX.picking.fid === f.id;
+      h += `<div class="pp-row"><label>대상</label><div class="pp-flip pp-aitgt"><button data-aitgt="${i}:all" class="${pick ? '' : 'on'}">모든 사람</button><button data-aitgt="${i}:pick" class="${pick ? 'on' : ''}${picking ? ' wait' : ''}">${picking ? '미리보기를 누르세요' : pick ? '다시 고르기' : '한 사람 고르기'}</button></div><span></span><span></span></div>`;
+      const st = AIX.state; if (st === 'loading' || st === 'idle') h += '<p class="pp-note">사람 인식 모델을 받는 중</p>'; else if (st === 'error') h += `<p class="pp-note err">사람 인식 모델을 불러오지 못했어 <button class="w-btn w-in sm" data-aiload>다시 시도</button></p>`;
+    }
+    for (const [k, l, mn, mx, def] of d.p) {
+      const modes = EFFECT_MODES[d.id];
+      if (modes && k === 'a') { const v = Math.round(getV(c, `fx.${i}.${k}`) ?? def); h += `<div class="pp-row"><label>${l}</label><select data-k="fx.${i}.${k}" data-num>${modes.map((m, j) => `<option value="${j}"${j === v ? ' selected' : ''}>${m}</option>`).join('')}</select><span></span><span></span></div>`; continue; }
+      h += slider(`fx.${i}.${k}`, l, getV(c, `fx.${i}.${k}`) ?? def, mn, mx, def);
+    }
     for (const [k, l, def] of d.colors || []) h += `<div class="pp-row"><label>${l}</label><input type="color" data-k="fx.${i}.${k}" value="${esc(f[k] || def)}" aria-label="${l}"><span></span></div>`;
     h += '</div>';
   });
@@ -335,8 +344,8 @@ function refreshThumbs() {
   for (const el of cvs) {
     const [kind, id] = el.dataset.th.split(':'); let out = null;
     if (GR.ok) {
-      if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(thumbBase, TW, TH, l.g, [], opt); }
-      else out = GR.render(thumbBase, TW, TH, c.grade, [newEffect(id)], opt);
+      if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(thumbBase, TW, TH, l.g, lookFx(l), { ...opt, key: 'th:' + id }); }
+      else out = GR.render(thumbBase, TW, TH, c.grade, [newEffect(id)], thumbOpt(opt, id));
     }
     const x = el.getContext('2d'); x.clearRect(0, 0, TW, TH); x.drawImage(out || thumbBase, 0, 0, TW, TH);
   }
@@ -353,9 +362,14 @@ function resetSec(c, id) {
     delete c.grade._p;
   });
 }
+// 프리셋에 딸린 효과(그레인·블룸 …). 프리셋을 바꾸면 이전 프리셋의 효과는 빠진다.
+const lookFx = (l) => (l.fx || []).map(([type, o]) => ({ ...newEffect(type), ...o, _look: l.id }));
+// 썸네일: AI 효과는 가짜 사람 마스크로 보여 준다
+let demoMaskCv = null;
+const thumbOpt = (opt, id) => { const d = EFFECTS[EFFECT_INDEX[id]]; const o = { ...opt, key: 'th:' + id }; if (d && d.ai) o.mask = demoMaskCv || (demoMaskCv = AIX.demoMask(TW, TH)); return o; };
 function applyLook(id) {
   const l = LOOKS.find((x) => x.id === id); const cs = selClips().filter(VISUAL); if (!l || !cs.length) return;
-  edit(() => { for (const c of cs) { const mix = gv(c, 'mix'); c.grade = { ...clone(l.g), mix }; if (id !== 'original') c.grade._p = id; } });
+  edit(() => { for (const c of cs) { const mix = gv(c, 'mix'); c.grade = { ...clone(l.g), mix }; if (id !== 'original') c.grade._p = id; c.fx = (c.fx || []).filter((f) => !f._look).concat(lookFx(l)); } });
 }
 function toggleFx(id) {
   const c = selClip(); const cs = selClips().filter(VISUAL); if (!cs.length || !EFFECTS[EFFECT_INDEX[id]]) return;
@@ -388,7 +402,7 @@ $('#props').addEventListener('change', (e) => {
   if (el.dataset.kfease !== undefined) { const cc = selClip(); if (cc) edit(() => { for (const [kk, i] of kfHere(cc)) cc.kf[kk][i].e = el.value; }); return; }
   const c = selClip(); if (!k || !c) return;
   if (el.type === 'checkbox') { edit(() => setV(c, k, el.checked)); return; }
-  if (el.tagName === 'SELECT') { beginEdit(); setV(c, k, el.value); endEdit(); changed(); return; }
+  if (el.tagName === 'SELECT') { beginEdit(); setV(c, k, el.dataset.num !== undefined ? +el.value : el.value); endEdit(); changed(); return; }
   if (k === 'start' || k === 'dur' || k === 'speed') fixOverlap(c);
   const focused = document.activeElement === el;
   endEdit(); renderTimeline(); placePlayhead();
@@ -417,6 +431,12 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.look) return applyLook(t.dataset.look);
   if (t.dataset.fxadd) return toggleFx(t.dataset.fxadd);
   if (t.dataset.fxdel) { const i = +t.dataset.fxdel; edit(() => { const f = c.fx[i]; c.fx.splice(i, 1); if (f && c.kf) { for (const k of Object.keys(c.kf)) if (k.startsWith(`fx.${f.id}.`)) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; } }); return; }
+  if (t.dataset.aiload !== undefined) { AIX.load().catch(() => {}); renderProps(); return; }
+  if (t.dataset.aitgt) {
+    const [i, m] = t.dataset.aitgt.split(':'); const f = c.fx[+i]; if (!f) return;
+    if (m === 'all') { AIX.picking = null; edit(() => { f.target = 'all'; }); return; }
+    AIX.picking = { cid: c.id, fid: f.id }; renderProps(); toast('미리보기에서 사람을 누르세요'); return;
+  }
   if (t.dataset.fxon) { const f = c.fx[+t.dataset.fxon]; if (f) edit(() => { f.on = f.on === false; }); return; }
   if (t.dataset.kf) { const keys = kfKeysFor(c, t.dataset.kf); if (!keys.length) return; const st = kfState(c, keys); edit(() => { for (const kk of keys) { if (st === 'on') { if (keyIdx(kfOf(c, kk), localT(c, T)) >= 0) toggleKey(c, kk); } else if (keyIdx(kfOf(c, kk), localT(c, T)) < 0) toggleKey(c, kk); } }); return; }
   if (t.dataset.kfall) { const here = kfHere(c); edit(() => { if (here.length) for (const [kk] of here) toggleKey(c, kk); else for (const kk of Object.keys(c.kf || {})) setKey(c, kk, T, valueAt(c, kk, T)); }); return; }

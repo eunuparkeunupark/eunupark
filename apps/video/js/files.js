@@ -153,7 +153,7 @@ function renderAssets() {
   else if (UI.rail === 'fx') { h = EFFECTS.map((d) => card('fx', d.id, d.label, 'fx:' + d.id)).join(''); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
   else if (UI.rail === 'trans') { h = TRANSITIONS.map(([id, l]) => card('trans', id, l, 'tr:' + id)).join(''); hint = '재생 위치에 가까운 컷에 적용 · 컷으로 끌어 놓기'; }
   else { h = LOOKS.map((l) => card('look', l.id, l.label, 'look:' + l.id)).join(''); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
-  box.innerHTML = `<p class="fp-hint">${hint}</p><div class="ac-grid">${h}</div>`;
+  box.innerHTML = (UI.rail === 'text' ? '<button class="fp-auto" data-autosub>자동 자막 (음성 인식)</button>' : '') + `<p class="fp-hint">${hint}</p><div class="ac-grid">${h}</div>`;
   requestAnimationFrame(() => $$('#fpBody canvas[data-th]').forEach(paintAssetThumb));
 }
 // 카드 그림: 샘플 장면에 룩·효과·전환·텍스트를 입힌다
@@ -172,7 +172,7 @@ function paintAssetThumb(cv) {
   const opt = { time: 0.5, ppu: TW / 480 };
   if (kind === 'look' || kind === 'fx') {
     let out = null;
-    if (GR.ok) { if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(sampleImage(), TW, TH, l.g, [], opt); } else out = GR.render(sampleImage(), TW, TH, {}, [newEffect(id)], opt); }
+    if (GR.ok) { if (kind === 'look') { const l = LOOKS.find((q) => q.id === id); if (l) out = GR.render(sampleImage(), TW, TH, l.g, lookFx(l), { ...opt, key: 'th:' + id }); } else out = GR.render(sampleImage(), TW, TH, {}, [newEffect(id)], thumbOpt(opt, id)); }
     x.drawImage(out || sampleImage(), 0, 0, W, H);
   } else if (kind === 'tr') {
     composeTrans(x, id, sampleImage(), sampleImage2(), 0.5, W, H, 3);
@@ -190,6 +190,7 @@ function paintAssetThumb(cv) {
 $('#fp').addEventListener('click', (e) => {
   const r = e.target.closest('[data-rail]');
   if (r) { UI.rail = r.dataset.rail; saveUI(); renderAssets(); if ((UI.rail === 'media' || UI.rail === 'audio') && FP.mode === 'folder' && FP.root && !FP.entries.length) loadDir(); return; }
+  if (e.target.closest('[data-autosub]')) { SUBS.open(); return; }
   const ac = e.target.closest('.ac'); if (!ac || !P) return;
   useAsset(ac.dataset.asset, ac.dataset.id);
 });
@@ -204,6 +205,6 @@ function useAsset(asset, id) {
   }
   if (asset === 'look') {
     if (vis.length) { const sv = SELS; applyLook(id); SELS = sv; if (ppTab === 'basic' || ppTab === 'vst') ppTab = 'preset'; renderProps(); }
-    else { const l = LOOKS.find((q) => q.id === id); if (l) addAdjust(0, T, (c) => { c.grade = { ...clone(l.g), mix: 100 }; if (id !== 'original') c.grade._p = id; }); }
+    else { const l = LOOKS.find((q) => q.id === id); if (l) addAdjust(0, T, (c) => { c.grade = { ...clone(l.g), mix: 100 }; if (id !== 'original') c.grade._p = id; c.fx = lookFx(l); }); }
   }
 }

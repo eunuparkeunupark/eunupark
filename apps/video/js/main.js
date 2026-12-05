@@ -183,7 +183,16 @@ async function loadFonts() {
   await Promise.all(fams.flatMap((f) => [`400 40px '${f}'`, `800 40px '${f}'`].map((s) => document.fonts.load(s).catch(() => {}))));
   await document.fonts.ready;
 }
+// AI(사람 인식) 효과가 있으면 모델을 먼저 받고, 내보내기 동안은 매 프레임 정확히 인식한다. 잔상 효과는 처음부터.
 async function exportMP4(ui, o) {
+  if (P.clips.some((c) => needsMask(c.fx))) {
+    ui.status('사람 인식 모델 준비 중…');
+    try { await AIX.load(); } catch (e) { throw new Error('사람 인식 모델을 불러오지 못했어'); }
+  }
+  AIX.exact = true; if (GR.resetHistory) GR.resetHistory();
+  try { return await exportMP4Core(ui, o); } finally { AIX.exact = false; }
+}
+async function exportMP4Core(ui, o) {
   o = exportOpts(o); const { fps, t0, t1 } = o; const dur = t1 - t0, n = Math.max(1, Math.ceil(dur * fps));
   const W = o.w, H = o.h;
   const vc = await pickVideoCodec(W, H, fps, o.q);

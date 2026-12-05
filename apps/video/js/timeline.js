@@ -766,6 +766,11 @@ pv.addEventListener('pointermove', (e) => {
 });
 pv.addEventListener('pointerdown', (e) => {
   if (!P) return; const pt = toProject(e);
+  if (AIX.picking) { // AI 효과의 대상 사람 고르기
+    const pk = AIX.picking, c = P.clips.find((x) => x.id === pk.cid), f = c && (c.fx || []).find((x) => x.id === pk.fid); AIX.picking = null; e.preventDefault();
+    if (c && f) { const l = projectToLocal(evalClip(c, T), pt); edit(() => { f.target = 'pick'; f.px = +clamp(l.u, 0, 1).toFixed(4); f.py = +clamp(l.v, 0, 1).toFixed(4); }); }
+    renderProps(); return;
+  }
   const mc = !playing && maskEditClip(); if (mc && maskPointer(e, mc, pt)) return;
   const hc = handleClip(); if (hc && handleDrag(e, hc, pt)) return;
   const pickable = (x) => x.kind !== 'audio' && x.kind !== 'adjust' && activeAt(x, T) && !trackOf(x).hide && hitClip(x, pt);
