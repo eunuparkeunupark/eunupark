@@ -109,10 +109,11 @@ svg.f{fill:currentColor;stroke:none}
 .pl-grid{position:relative;--sw:6px;--th:56px}
 .pl-grid .lane{height:var(--th);border-bottom:1px solid #c9c9c9;box-sizing:border-box}
 .gridbg{background-image:linear-gradient(90deg,#b9b9b9 1px,transparent 1px),linear-gradient(90deg,#dcdcdc 1px,transparent 1px),linear-gradient(90deg,transparent 50%,#f1f1f1 50%);background-size:calc(var(--sw)*64) 100%,calc(var(--sw)*4) 100%,calc(var(--sw)*32) 100%}
-.clip{position:absolute;border-radius:2px;overflow:hidden;cursor:grab;touch-action:none;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.clip{position:absolute;background:#fff;border-radius:2px;overflow:hidden;cursor:grab;touch-action:none;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .clip.sel{box-shadow:inset 0 0 0 2px #111}
-.clip .cn{position:absolute;left:4px;top:2px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
-.clip svg{position:absolute;inset:14px 0 3px 0;width:100%;height:calc(100% - 17px);pointer-events:none}
+.clip.sel .cn{box-shadow:inset 0 2px 0 #111,inset 2px 0 0 #111,inset -2px 0 0 #111}
+.clip .cn{position:absolute;left:0;right:0;top:0;height:14px;line-height:14px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
+.clip svg{position:absolute;inset:16px 0 2px 0;width:100%;height:calc(100% - 18px);pointer-events:none}
 .clip .rs{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
 .ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ph);z-index:6;pointer-events:none}
 
@@ -159,6 +160,7 @@ svg.f{fill:currentColor;stroke:none}
 .pr-grid .row.b{background:rgba(0,0,0,.035)}
 .note{position:absolute;height:calc(var(--kh) - 1px);border-radius:3px;box-sizing:border-box;cursor:grab;touch-action:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
 .note.sel{box-shadow:0 0 0 2px #111}
+.note.ghost{opacity:.3;pointer-events:none;box-shadow:none;cursor:default}
 .note .rs{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize}
 .each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
 .each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
