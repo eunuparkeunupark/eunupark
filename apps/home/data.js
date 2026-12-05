@@ -23,7 +23,7 @@ const BOARD = {
     { id: 'create', name: 'Create', color: '#ece9fb', items: [
       { n: 'Edit', s: 'Photoroom', m: 'AI 색보정' },
       { n: 'Cut', s: 'Capcut + Davinci', m: 'AI 컷편집\nAI 자막' },
-      { n: 'Compose', s: 'FL studio', m: '음악 편집' },
+      { n: 'Compose', s: 'FL studio', m: '음악 편집', u: 'https://music.eunupark.com', c: '#5b3fd6' },
       { n: 'Slides', s: 'Google Slides' },
       { n: 'Docs', s: 'Google Docs' } ] },
     { id: 'media', name: 'Media', color: '#f8ecd6', items: [

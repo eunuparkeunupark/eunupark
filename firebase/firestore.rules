@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -428,6 +428,17 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'w', 'h', 'duration', 'updated', 'data'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+    }
+
+    // ===== music (music_users/{uid}/projects) =====
+    // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 올린 샘플 파일은 브라우저(IndexedDB)에만 있고 여기 올리지 않는다.
+    match /music_users/{uid}/projects/{docId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'bpm', 'duration', 'updated', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.bpm is number
         && request.resource.data.data is string && request.resource.data.data.size() < 900000;
     }
 

@@ -1,0 +1,205 @@
+'use strict';
+/* EP Music — shared state, storage, model. Classic scripts share one global scope:
+   core → audio → playlist → piano → main. Time unit everywhere is a step (a 16th note). */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtTime = (sec) => { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* Drag helper: calls move(dx, dy, ev) while the pointer is down, then up(moved). */
+function drag(e, move, up) {
+  const x0 = e.clientX, y0 = e.clientY; let moved = false;
+  const mv = (ev) => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return; moved = true; move(dx, dy, ev); };
+  const end = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); up && up(moved, ev); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+}
+
+/* Double-click/tap that survives re-rendering: true when the same key is hit twice within 400ms. */
+const dbl = (() => { let k = '', t = 0; return (key) => { const now = performance.now(), hit = key === k && now - t < 400; k = hit ? '' : key; t = now; return hit; }; })();
+
+const svg = (body, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const IC = {
+  play: svg('<path d="M7 4.5v15l12-7.5z"/>', 'i f'),
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.5"/>', 'i f'),
+  wave: svg('<path d="M3 12h1M6 9v6M9 5v14M12 8v8M15 3v18M18 9v6M21 12h0"/>'),
+  piano: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M13 4v16M18 4v16"/><path d="M6.5 4h3v9h-3zM11.5 4h3v9h-3zM16.5 4h3v9h-3z" fill="currentColor"/>'),
+  mixer: svg('<path d="M6 3v18M12 3v18M18 3v18"/><rect x="3.5" y="13" width="5" height="3" rx="1" fill="currentColor"/><rect x="9.5" y="7" width="5" height="3" rx="1" fill="currentColor"/><rect x="15.5" y="11" width="5" height="3" rx="1" fill="currentColor"/>'),
+  list: svg('<path d="M4 6h16M4 12h16M4 18h16" stroke-width="2.4"/>'),
+  folder: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10.5h18"/>'),
+  download: svg('<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="2.2"/>'),
+  gear: svg('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+};
+
+const PALETTE = ['#cc0000', '#ffd966', '#93c47d', '#6fa8dc', '#8e7cc3', '#f6b26b', '#c27ba0', '#76a5af', '#e06666', '#45818e', '#999999', '#000000'];
+
+/* Built-in sounds (synthesized in audio.js). A channel can also use an uploaded sample. */
+const SOUNDS = {
+  kick: { name: 'Kick', tonal: false },
+  snare: { name: 'Snare', tonal: false },
+  clap: { name: 'Clap', tonal: false },
+  hat: { name: 'Hi Hat', tonal: false },
+  openhat: { name: 'Open Hat', tonal: false },
+  b808: { name: '808', tonal: true },
+  keys: { name: 'Keys', tonal: true },
+  pluck: { name: 'Pluck', tonal: true },
+  pad: { name: 'Pad', tonal: true },
+};
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = (k) => NOTE_NAMES[k % 12] + (Math.floor(k / 12) - 1);
+const isBlack = (k) => [1, 3, 6, 8, 10].includes(k % 12);
+
+/* ================= IndexedDB (uploaded samples) ================= */
+const idb = (() => {
+  let dbp;
+  const open = () => dbp || (dbp = new Promise((ok, bad) => {
+    const r = indexedDB.open('epmusic', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('samples'); };
+    r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error);
+  }));
+  const run = async (store, mode, fn) => {
+    const db = await open();
+    return new Promise((ok, bad) => {
+      const t = db.transaction(store, mode); const req = fn(t.objectStore(store));
+      t.oncomplete = () => ok(req && req.result); t.onerror = () => bad(t.error); t.onabort = () => bad(t.error);
+    });
+  };
+  return {
+    get: (s, k) => run(s, 'readonly', (x) => x.get(k)),
+    put: (s, k, v) => run(s, 'readwrite', (x) => x.put(v, k)),
+    del: (s, k) => run(s, 'readwrite', (x) => x.delete(k)),
+    keys: (s) => run(s, 'readonly', (x) => x.getAllKeys()),
+  };
+})();
+const sampleKey = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+const sampleName = (key) => String(key).split('|')[0];
+
+/* ================= projects store (account Firestore or this browser) ================= */
+const LKEY = 'epmusic-projects';
+const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
+const DATA_KEYS = ['channels', 'patterns', 'tracks', 'clips'];
+const toDoc = (p) => ({ name: p.name, bpm: p.bpm, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
+const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return normalize({ id, name: d.name || 'No name', bpm: d.bpm || 140, duration: d.duration || 0, updated: d.updated || 0, ...x }); };
+const store = {
+  mode: 'local', col: null, list: [],
+  async init(auth) {
+    if (!auth) { this.list = localList().map(normalize); return; }
+    this.mode = 'db'; this.col = auth.col('projects');
+    try {
+      const snap = await this.col.get();
+      this.list = snap.docs.map((d) => fromDoc(d.id, d.data())).filter(Boolean);
+      const local = localList().map(normalize);
+      for (const p of local) if (!this.list.find((x) => x.id === p.id)) { await this.col.doc(p.id).set(toDoc(p)); this.list.push(p); }
+      if (local.length) try { localStorage.removeItem(LKEY); } catch {}
+    } catch (e) {
+      console.error('load projects', e); this.mode = 'local'; this.list = localList().map(normalize);
+      toast('Couldn’t reach your account. Saving in this browser.');
+    }
+  },
+  local() { try { localStorage.setItem(LKEY, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
+  async save(p) {
+    const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
+    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+    else this.local();
+  },
+  async remove(id) {
+    this.list = this.list.filter((x) => x.id !== id);
+    if (this.mode === 'db') { try { await this.col.doc(id).delete(); } catch (e) { console.error(e); } } else this.local();
+  },
+};
+
+/* ================= model ================= */
+let P = null; // open project
+const S = { pat: null, ch: null, clip: null, note: null }; // selection (not saved)
+
+function normalize(p) {
+  p.bpm = clamp(Math.round(p.bpm || 140), 40, 300);
+  p.channels = Array.isArray(p.channels) ? p.channels : [];
+  p.patterns = Array.isArray(p.patterns) && p.patterns.length ? p.patterns : [{ id: uid(), name: 'Pattern 1', color: '#6fa8dc', notes: {} }];
+  for (const pt of p.patterns) pt.notes = pt.notes && typeof pt.notes === 'object' ? pt.notes : {};
+  p.tracks = Array.isArray(p.tracks) && p.tracks.length ? p.tracks : Array.from({ length: 8 }, (_, i) => ({ id: uid(), name: `Track ${i + 1}` }));
+  p.clips = Array.isArray(p.clips) ? p.clips : [];
+  return p;
+}
+const chan = (name, color, sound, extra = {}) => ({ id: uid(), name, color, sound, tonal: SOUNDS[sound].tonal, vol: 80, sample: null, ...extra });
+const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
+const stepSec = (bpm = P.bpm) => 60 / bpm / 4;
+const patById = (id) => P.patterns.find((x) => x.id === id);
+const chById = (id) => P.channels.find((x) => x.id === id);
+function patLen(pt) {
+  let end = 0;
+  for (const k in pt.notes) for (const n of pt.notes[k]) end = Math.max(end, n.t + n.len);
+  return Math.max(16, Math.ceil(end / 16) * 16);
+}
+const songEnd = (p = P) => p.clips.reduce((m, c) => Math.max(m, c.start + c.len), 0);
+const curPat = () => patById(S.pat) || P.patterns[0];
+const curCh = () => chById(S.ch) || P.channels[0] || null;
+
+function newProject(kind) {
+  const p = normalize({ id: uid(), name: 'No name', bpm: 140, updated: Date.now(), channels: [], patterns: null, tracks: null, clips: [] });
+  const kick = chan('Kick', '#cc0000', 'kick'), hat = chan('Hi Hat', '#ffd966', 'hat'), snare = chan('Snare', '#93c47d', 'snare'), inst = chan('Inst', '#6fa8dc', 'keys');
+  p.channels = [kick, hat, snare, inst];
+  const P1 = p.patterns[0];
+  if (kind === 'preset1') {
+    // trap-ish: half-time snare, rolling hats, minor melody
+    p.name = 'Preset 1'; p.bpm = 140;
+    const b808 = chan('808', '#8e7cc3', 'b808'); p.channels.push(b808);
+    P1.name = 'Drums'; P1.color = '#6fa8dc';
+    P1.notes[kick.id] = [0, 7, 10, 16, 23, 26, 28].map((t) => N(t));
+    P1.notes[snare.id] = [8, 24].map((t) => N(t));
+    P1.notes[hat.id] = [...Array.from({ length: 16 }, (_, i) => N(i * 2, 1, 60, i % 2 ? 70 : 100)), N(29, 1, 60, 70), N(31, 1, 60, 70)];
+    P1.notes[b808.id] = [N(0, 6, 33), N(7, 3, 33), N(10, 6, 36), N(16, 6, 31), N(23, 3, 31), N(26, 6, 29)];
+    const P2 = { id: uid(), name: 'Melody', color: '#cc0000', notes: {} };
+    P2.notes[inst.id] = [N(0, 4, 69), N(4, 2, 72), N(6, 2, 76), N(8, 4, 74), N(12, 4, 72), N(16, 4, 69), N(20, 2, 67), N(22, 2, 64), N(24, 8, 65)];
+    p.patterns.push(P2, { id: uid(), name: 'Pattern 3', color: '#93c47d', notes: {} });
+    p.clips = [0, 32, 64, 96].map((s) => ({ id: uid(), track: p.tracks[0].id, pattern: P1.id, start: s, len: 32 }))
+      .concat([32, 64, 96].map((s) => ({ id: uid(), track: p.tracks[1].id, pattern: P2.id, start: s, len: 32 })));
+  } else if (kind === 'preset2') {
+    // house: four on the floor, offbeat open hat, clap, chord stabs
+    p.name = 'Preset 2'; p.bpm = 124;
+    const clap = chan('Clap', '#f6b26b', 'clap'), oh = chan('Open Hat', '#c27ba0', 'openhat');
+    snare.name = 'Snare'; p.channels = [kick, clap, hat, oh, snare, inst];
+    inst.sound = 'pluck';
+    P1.name = 'Beat'; P1.color = '#6fa8dc';
+    P1.notes[kick.id] = [0, 4, 8, 12].map((t) => N(t));
+    P1.notes[clap.id] = [4, 12].map((t) => N(t));
+    P1.notes[hat.id] = [1, 3, 5, 7, 9, 11, 13, 15].map((t) => N(t, 1, 60, 60));
+    P1.notes[oh.id] = [2, 6, 10, 14].map((t) => N(t, 1, 60, 85));
+    const P2 = { id: uid(), name: 'Chords', color: '#8e7cc3', notes: {} };
+    const chord = (t, ks) => ks.map((k) => N(t, 2, k, 90));
+    P2.notes[inst.id] = [...chord(2, [57, 60, 64]), ...chord(6, [57, 60, 64]), ...chord(10, [55, 59, 62]), ...chord(14, [55, 59, 62]),
+      ...chord(18, [53, 57, 60]), ...chord(22, [53, 57, 60]), ...chord(26, [52, 55, 59]), ...chord(30, [52, 55, 59])];
+    p.patterns.push(P2);
+    p.clips = [0, 16, 32, 48, 64, 80, 96, 112].map((s) => ({ id: uid(), track: p.tracks[0].id, pattern: P1.id, start: s, len: 16 }))
+      .concat([32, 64, 96].map((s) => ({ id: uid(), track: p.tracks[1].id, pattern: P2.id, start: s, len: 32 })));
+  } else {
+    p.name = 'No name';
+  }
+  p.duration = Math.round(songEnd(p) * stepSec(p.bpm) * 1000) / 1000;
+  return p;
+}
+
+/* ================= undo + save ================= */
+let undoS = [], redoS = [], pendingSnap = null, saveT = null;
+const snap = () => JSON.stringify({ bpm: P.bpm, channels: P.channels, patterns: P.patterns, tracks: P.tracks, clips: P.clips });
+function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
+function edit(fn) { pushUndo(snap()); fn(); changed(); }
+function beginEdit() { if (!pendingSnap) pendingSnap = snap(); }
+function endEdit() { if (pendingSnap) { if (pendingSnap !== snap()) { pushUndo(pendingSnap); changed(); } pendingSnap = null; } }
+function restore(s) { const o = JSON.parse(s); Object.assign(P, o); changed(); }
+function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
+function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
+/* changed() re-renders (renderAll lives in main.js) and queues a save. */
+function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; renderAll(); scheduleSave(); }
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
+function saveNow() {
+  clearTimeout(saveT); saveT = null; if (!P) return;
+  P.updated = Date.now(); P.duration = Math.round(songEnd() * stepSec() * 1000) / 1000;
+  store.save(JSON.parse(JSON.stringify(P)));
+}
+addEventListener('beforeunload', () => { if (saveT) saveNow(); });

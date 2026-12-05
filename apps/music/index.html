@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Music</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<script>window.__musicAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
+<style>
+:root{
+  --w-app:#5b3fd6;
+  --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#d9d9d9;
+  --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#666; --sel:#3d85c6; --ph:#f26b1d; --danger:#c5221f;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--w-font);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input,select{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.f{fill:currentColor;stroke:none}
+.view{position:absolute;inset:0}
+
+/* ---------- Home ---------- */
+#home{overflow:auto;display:flex;flex-direction:column}
+#home .w-header{flex:none}
+.home-wrap{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:12px 16px 48px}
+.home-card{width:min(890px,100%);background:var(--surface);border-radius:40px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.08);border:1px solid #e6e6e6;padding:26px 28px 34px;box-sizing:border-box}
+.home-card h2{font-size:26px;font-weight:700;margin:0 0 16px;letter-spacing:-.01em}
+.home-card h2:not(:first-child){margin-top:26px}
+.hrow{display:flex;flex-wrap:wrap;gap:18px 26px;padding-left:6px}
+.tile{width:180px;height:110px;background:var(--surface);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.1);border:1px solid #e4e4e4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;transition:transform .12s,box-shadow .12s;position:relative;box-sizing:border-box;padding:0 8px}
+.tile:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.tile .ar{font-size:19px;color:#9a9a9a;font-weight:500}
+.tile .nm{font-size:19px;font-weight:500;color:var(--fg);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .du{font-size:14px;color:#9a9a9a;font-variant-numeric:tabular-nums}
+.tile .x{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#999;opacity:0;transition:opacity .12s}
+.tile .x:hover{background:#f0f0f0;color:var(--danger)}
+.tile:hover .x,.tile .x:focus-visible{opacity:1}
+@media (hover:none){.tile .x{opacity:1}}
+.tile.upload{background:#eee;color:#9a9a9a;cursor:default;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tile.upload:hover{transform:none}
+.tile.upload .t{font-size:19px;line-height:1.25}
+.tile.upload .t small{display:block;font-size:12px;color:#aaa}
+.soon{position:absolute;right:7px;top:7px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--w-app);color:#fff;border-radius:99px;padding:2px 6px}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+
+/* ---------- Editor ---------- */
+#editor{display:flex;flex-direction:column;gap:14px;padding:18px 20px;box-sizing:border-box;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+.ed-top{flex:none;height:66px;background:var(--surface);border-radius:22px;box-shadow:0 1px 3px rgba(0,0,0,.14),0 4px 14px rgba(0,0,0,.07);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 10px;gap:8px}
+.ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
+.ed-top .r{justify-content:flex-end}
+.tb{width:48px;height:40px;border-radius:6px;background:var(--btn);display:grid;place-items:center;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.tb:hover{background:var(--btn-h)}
+.tb.on{background:var(--btn-on);color:#fff}
+.tb:disabled{opacity:.4;cursor:default;background:var(--btn)}
+.tb svg.i{width:24px;height:24px}
+.tb.bpm{width:auto;min-width:48px;padding:0 6px;font-size:13px;line-height:1.15;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;text-align:center}
+.tb.mode{width:auto;padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
+.ed-name{font-size:13px;font-weight:600;max-width:20vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px;color:#333}
+.ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:4px;white-space:nowrap}
+.ed-logo{font-size:15px;flex:none;margin:0 6px 0 2px}
+.ed-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px}
+.ed-body>section{min-height:0}
+.ed-body>section.grow{flex:1}
+.panel{background:var(--surface);border-radius:22px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.07);box-sizing:border-box;overflow:hidden;display:flex;min-width:0}
+
+/* playlist */
+#pl{gap:0;padding:0}
+.pats{flex:none;width:116px;border-right:1px solid #cfcfcf;display:flex;flex-direction:column;overflow-y:auto;background:#fff}
+.pats button.p{flex:none;height:52px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.pats button.p.sel{background:#000!important;color:#fff!important}
+.pats button.add{flex:none;height:40px;color:#9a9a9a;font-size:20px}
+.pats button.add:hover{background:#f4f4f4;color:#333}
+.scroll{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain}
+.ruler{position:sticky;top:0;z-index:4;height:20px;background:#fff;border-bottom:1px solid #cfcfcf;cursor:pointer}
+.ruler span{position:absolute;top:0;height:100%;border-left:1px solid #c4c4c4;font-size:10px;color:#888;padding-left:3px;line-height:20px;font-variant-numeric:tabular-nums;pointer-events:none}
+.pl-grid{position:relative;--sw:6px;--th:56px}
+.pl-grid .lane{height:var(--th);border-bottom:1px solid #c9c9c9;box-sizing:border-box}
+.gridbg{background-image:linear-gradient(90deg,#b9b9b9 1px,transparent 1px),linear-gradient(90deg,#dcdcdc 1px,transparent 1px),linear-gradient(90deg,transparent 50%,#f1f1f1 50%);background-size:calc(var(--sw)*64) 100%,calc(var(--sw)*4) 100%,calc(var(--sw)*32) 100%}
+.clip{position:absolute;border-radius:2px;overflow:hidden;cursor:grab;touch-action:none;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.clip.sel{box-shadow:inset 0 0 0 2px #111}
+.clip .cn{position:absolute;left:4px;top:2px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
+.clip svg{position:absolute;inset:14px 0 3px 0;width:100%;height:calc(100% - 17px);pointer-events:none}
+.clip .rs{position:absolute;right:0;top:0;bottom:0;width:8px;cursor:ew-resize}
+.ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ph);z-index:6;pointer-events:none}
+
+/* piano roll */
+#pr{flex-direction:column;padding:12px 14px 14px}
+.pr-head{flex:none;display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.pill{height:24px;padding:0 10px;border-radius:99px;border:1.5px solid #cfcfcf;font-size:11px;font-weight:700;color:#aaa}
+.pill.on{background:#c9c9c9;border-color:#c9c9c9;color:#fff}
+.pill:disabled{opacity:.5;cursor:default}
+.pr-head select{height:26px;border:1px solid #d6d6d6;border-radius:8px;padding:0 6px;background:#fff;font-size:12px;margin-left:8px;max-width:180px}
+.pr-head .hint{margin-left:auto;font-size:11px;color:#9a9a9a}
+.pr-body{flex:1;min-height:0;display:flex;border:1px solid #cfcfcf}
+.chs{flex:none;width:116px;overflow-y:auto;overflow-x:hidden;border-right:1px solid #cfcfcf;scrollbar-width:none}
+.chs::-webkit-scrollbar{display:none}
+.chs button.c{display:block;width:100%;height:28px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative}
+.chs button.c.sel{background:#000!important;color:#fff!important}
+.chs button.c.miss::after{content:'';position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.8}
+.chs button.add{display:block;width:100%;height:28px;color:#9a9a9a;font-size:18px}
+.chs button.add:hover{background:#f4f4f4;color:#333}
+.chs.drop{background:rgba(91,63,214,.08)}
+.keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
+.keys div{height:var(--kh);box-sizing:border-box;border-bottom:1px solid #e3e3e3;font-size:9px;color:#888;display:flex;align-items:center;justify-content:flex-end;padding-right:4px;cursor:pointer}
+.keys div.b{background:#444;color:#ddd;width:62%;border-bottom-color:#444}
+.keys div.c4{font-weight:700;color:#333}
+.pr-wrap{display:flex;position:relative;min-width:max-content}
+#prRuler{position:sticky;top:0;z-index:4}
+.pr-grid{position:relative;--sw:20px;--kh:14px;cursor:crosshair;touch-action:none}
+.pr-grid .row{height:var(--kh);box-sizing:border-box;border-bottom:1px solid #e6e6e6}
+.pr-grid .row.b{background-color:#f3f3f3}
+.pr-grid.gridbg,.each.gridbg{background-image:linear-gradient(90deg,#a9a9a9 1px,transparent 1px),linear-gradient(90deg,#cfcfcf 1px,transparent 1px),linear-gradient(90deg,#e8e8e8 1px,transparent 1px);background-size:calc(var(--sw)*16) 100%,calc(var(--sw)*4) 100%,var(--sw) 100%}
+.pr-grid .row{background:transparent}
+.pr-grid .row.b{background:rgba(0,0,0,.035)}
+.note{position:absolute;height:calc(var(--kh) - 1px);border-radius:3px;box-sizing:border-box;cursor:grab;touch-action:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.note.sel{box-shadow:0 0 0 2px #111}
+.note .rs{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+.each{position:relative;--sw:20px;cursor:pointer;touch-action:none;min-width:max-content}
+.each .row{height:28px;border-bottom:1px solid #e2e2e2;box-sizing:border-box;position:relative}
+.each .row:nth-child(even){background:rgba(0,0,0,.025)}
+.each .st{position:absolute;top:3px;bottom:3px;border-radius:2px}
+.each .ln{position:absolute;height:5px;border-radius:2px;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+
+/* dialogs, toast */
+dialog{border:0;border-radius:18px;padding:22px;box-shadow:var(--w-sh-pop);width:min(380px,calc(100vw - 32px));box-sizing:border-box;font-size:14px}
+dialog::backdrop{background:rgba(20,20,20,.28)}
+dialog h3{margin:0 0 14px;font-size:18px}
+.dl-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.dl-row label{width:76px;flex:none;color:#444;font-size:13px}
+.dl-row input:not([type=checkbox]),.dl-row select{flex:1;min-width:0;height:34px;border:1px solid #d0d0d0;border-radius:8px;padding:0 10px;box-sizing:border-box;background:#fff}
+.dl-row .val{flex:1;min-width:0;font-size:13px;color:#555;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.sw button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #111}
+.dl-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.dl-btns .left{margin-right:auto}
+.w-btn.small{height:30px;padding:0 10px;font-size:12px}
+.lib{max-height:132px;overflow:auto;border:1px solid #e3e3e3;border-radius:8px;margin:0 0 10px}
+.lib button{display:flex;width:100%;height:30px;align-items:center;padding:0 10px;font-size:13px;text-align:left;gap:8px;border-bottom:1px solid #f0f0f0}
+.lib button:hover{background:#f4f4f4}
+.lib button.on{background:#ece8fb;font-weight:600}
+input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
+.lib .none{padding:8px 10px;font-size:12px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
+#toast.on{opacity:1}
+
+@media (max-width:760px){
+  #editor{padding:10px;gap:10px}
+  .ed-top{height:52px;border-radius:16px;grid-template-columns:auto 1fr auto;padding:0 6px;gap:4px}
+  .ed-top .c{justify-content:center;gap:3px}
+  .tb{width:34px;height:32px}
+  .tb svg.i{width:19px;height:19px}
+  .ed-logo .w-logo-name,.ed-name,.ed-time{display:none}
+  .ed-logo,.ed-top .c .tb:disabled,.pr-head .hint{display:none}
+  .tb{width:32px}
+  .tb.bpm{min-width:40px;font-size:11px;padding:0 4px}
+  .tb.mode{padding:0 5px;font-size:9px}
+  #pr{padding:8px}
+  .keys{width:40px}
+  .pats,.chs{width:76px}
+  .home-card{border-radius:28px;padding:20px 16px 26px}
+  .home-card h2{font-size:20px}
+  .tile{width:calc(50% - 13px);height:84px}
+  .tile .nm,.tile .ar,.tile.upload .t{font-size:15px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home" class="view" hidden>
+  <header class="w-header">
+    <div class="w-header-left"><span class="w-logo" aria-label="EP Music"><span class="w-logo-name">Music</span></span></div>
+    <div class="w-header-center"></div>
+    <div class="w-header-right"><div id="account"></div></div>
+  </header>
+  <div class="home-wrap">
+    <div class="home-card">
+      <h2>New</h2>
+      <div class="hrow" id="newRow"></div>
+      <h2>Record</h2>
+      <div class="hrow" id="recRow"></div>
+      <h2>Upload</h2>
+      <div class="hrow">
+        <div class="tile upload" aria-disabled="true" title="Coming soon"><span class="soon">Soon</span><span class="t">Upload<small>.EPMS</small></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="editor" class="view" hidden>
+  <div class="ed-top">
+    <div class="l">
+      <span class="w-logo ed-logo" aria-label="EP Music"><span class="w-logo-name">Music</span></span>
+      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
+      <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
+      <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
+      <span class="ed-name" id="edName"></span>
+      <span class="ed-time" id="edTime"></span>
+    </div>
+    <div class="c">
+      <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
+      <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
+      <button class="tb" data-ui="mixer" title="Mixer (soon)" aria-label="Mixer" disabled></button>
+      <button class="tb" data-ui="pats" title="Pattern list" aria-label="Pattern list"></button>
+      <button class="tb" data-ui="files" title="Files (soon)" aria-label="Files" disabled></button>
+    </div>
+    <div class="r">
+      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
+      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
+    </div>
+  </div>
+  <div class="ed-body" id="edBody">
+    <section class="panel" id="pl">
+      <nav class="pats" id="pats" aria-label="Patterns"></nav>
+      <div class="scroll" id="plScroll">
+        <div class="ruler" id="plRuler"></div>
+        <div class="pl-grid gridbg" id="plGrid"></div>
+      </div>
+    </section>
+    <section class="panel" id="pr">
+      <div class="pr-head">
+        <button class="pill" data-tab="piano">Piano</button>
+        <button class="pill" data-tab="each">Each</button>
+        <button class="pill" data-tab="mixer" disabled title="Coming soon">Mixer</button>
+        <select id="prPat" aria-label="Pattern"></select>
+        <span class="hint" id="prHint"></span>
+      </div>
+      <div class="pr-body">
+        <nav class="chs" id="chs" aria-label="Channels"></nav>
+        <div class="scroll" id="prScroll"></div>
+      </div>
+    </section>
+  </div>
+</section>
+
+<dialog id="dlgItem">
+  <h3 id="iTitle">Channel</h3>
+  <div class="dl-row"><label for="iName">Name</label><input id="iName" maxlength="40"></div>
+  <div class="dl-row"><label>Color</label><div class="sw" id="iColors"></div></div>
+  <div id="iCh">
+    <div class="dl-row"><label for="iSound">Sound</label><select id="iSound"></select></div>
+    <div class="dl-row"><label>Sample</label><span class="val" id="iSample"></span><button class="w-btn w-in small" id="iLoad">Upload</button></div>
+    <div class="lib" id="iLib"></div>
+    <div class="dl-row"><label for="iPitch">Pitched</label><input type="checkbox" id="iPitch"><span class="val">Play notes at their key (melody)</span></div>
+    <div class="dl-row"><label for="iVol">Volume</label><input type="range" id="iVol" min="0" max="100"></div>
+  </div>
+  <div class="dl-btns"><button class="w-btn w-in left" id="iDel">Delete</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="iOk">Save</button></div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h3>Project</h3>
+  <div class="dl-row"><label for="sName">Name</label><input id="sName" maxlength="80"></div>
+  <div class="dl-row"><label for="sBpm">BPM</label><input id="sBpm" type="number" min="40" max="300"></div>
+  <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
+</dialog>
+
+<input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" hidden>
+<div id="toast" role="status"></div>
+
+<script defer src="js/core.js"></script>
+<script defer src="js/audio.js"></script>
+<script defer src="js/playlist.js"></script>
+<script defer src="js/piano.js"></script>
+<script defer src="js/main.js"></script>
+
+<script type="module">
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 로그인 전에는 쓸 수 없다.
+// *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로 동작한다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const done = (v) => window.__musicAuth.resolve(v);
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+let sso = null;
+const gate = createGate({ name: 'Music', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  mountProfile(document.getElementById('account'), {
+    user: { name: u.displayName || p.name || p.email, picture: u.photoURL || p.picture },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const col = (kind) => {
+    const c = F.collection(db, 'music_users', u.uid, kind);
+    return {
+      get: async () => { const snap = await F.getDocs(c); return { docs: snap.docs.map((d) => ({ id: d.id, data: () => d.data() })) }; },
+      doc: (id) => {
+        const r = F.doc(c, id);
+        return { set: (data) => F.setDoc(r, data), delete: () => F.deleteDoc(r) };
+      },
+    };
+  };
+  done({ col });
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); done(null); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); done(null); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+
+</body>
+</html>

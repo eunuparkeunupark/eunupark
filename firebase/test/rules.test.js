@@ -123,6 +123,22 @@ test('video: video_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'video_users/u1'), { a: 1 }))
 })
 
+test('music: music_users/{uid}/projects 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
+  const P = { name: 'No name', bpm: 140, duration: 13.7, updated: 1, data: '{"channels":[],"patterns":[],"tracks":[],"clips":[]}' }
+  await assertSucceeds(setDoc(doc(user('u1'), 'music_users/u1/projects/p1'), P))
+  await assertSucceeds(getDoc(doc(user('u1'), 'music_users/u1/projects/p1')))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'music_users/u1/projects/p1')))
+  await assertFails(getDoc(doc(user('u2'), 'music_users/u1/projects/p1')))
+  await assertFails(setDoc(doc(user('u2'), 'music_users/u1/projects/p2'), P))
+  await assertFails(setDoc(doc(anon(), 'music_users/u1/projects/p3'), P))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p4'), { ...P, extra: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p5'), { ...P, data: { clips: [] } }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p6'), { ...P, data: 'x'.repeat(900001) }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/projects/p7'), { ...P, bpm: '140' }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1/samples/s1'), { a: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'music_users/u1'), { a: 1 }))
+})
+
 /* ───────────── 옛 공용 경로는 닫혀 있어야 한다 ───────────── */
 test('통합 후: 옛 users/{uid} 문서 자체는 아무도 못 쓴다(앱 간 덮어쓰기 방지)', async () => {
   await assertFails(setDoc(doc(user('u1'), 'users/u1'), { favs: [] }))

@@ -14,6 +14,7 @@ TARGETS=(
   "apps/memo/wae:wae.css wae-shell.js"
   "apps/design/wae:wae.css wae-shell.js"
   "apps/video/wae:wae.css wae-shell.js"
+  "apps/music/wae:wae.css wae-shell.js"
   "apps/games/wae:wae.css wae-shell.js"
   "apps/connect/public/wae:wae.css wae-shell.js"
   "apps/diary/public/wae:wae.css wae-shell.js"
