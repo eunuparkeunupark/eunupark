@@ -4,11 +4,39 @@
 let ppTab = 'basic', curveCh = 'm';
 const CHEV = SVG('<path d="M6 9l6 6 6-6"/>', ' style="stroke-width:2.2"');
 const gv = (c, k) => (c.grade && c.grade[k] !== undefined && c.grade[k] !== null ? c.grade[k] : DEFAULT_GRADE[k]);
+// 키프레임: 속성 패널 키(fx.<번호>.<값>) → 키프레임 키(fx.<효과 id>.<값>)
+function kfKeyOf(c, k) {
+  if (!c || !k) return null; const [a, b, d] = k.split('.');
+  if (a === 'p' && KF_P.has(b)) return k;
+  if (a === 'g' && typeof DEFAULT_GRADE[b] === 'number') return k;
+  if (a === 'm' && KF_M.has(b)) return c.mask ? k : null;
+  if (a === 'fx') { const f = c.fx && c.fx[+b]; if (!f) return null; if (d === 'amount') return `fx.${f.id}.amount`; const def = EFFECTS[EFFECT_INDEX[f.type]]; return def && def.p.some((q) => q[0] === d) ? `fx.${f.id}.${d}` : null; }
+  return null;
+}
+const kfKeysFor = (c, k) => k === 'pos' ? ['p.x', 'p.y'] : [kfKeyOf(c, k)].filter(Boolean);
+let curC = null;
+const KF_SVG = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .9 9.1 5 5 9.1 .9 5z"/></svg>';
+function kfState(c, keys) { let st = ''; for (const kk of keys) { const ks = kfOf(c, kk); if (!ks) continue; if (keyIdx(ks, localT(c, T)) >= 0) return 'on'; st = 'anim'; } return st; }
+function kfBtn(k) { const c = curC; const keys = c ? kfKeysFor(c, k) : []; if (!keys.length) return ''; return `<button class="kf ${kfState(c, keys)}" data-kf="${k}" title="키프레임 (우클릭: 모두 지우기)" aria-label="키프레임">${KF_SVG}</button>`; }
+function kfHere(c) { const lt = localT(c, T); return hasKf(c) ? Object.keys(c.kf).map((k) => [k, keyIdx(c.kf[k], lt)]).filter(([, i]) => i >= 0) : []; }
+function kfBarHTML(c) {
+  if (!hasKf(c)) return '';
+  const here = kfHere(c), e = here.length ? c.kf[here[0][0]][here[0][1]].e : 'linear';
+  return `<div class="pp-kfbar"><button data-kfnav="-1" title="이전 키프레임" aria-label="이전 키프레임">‹</button><button class="kf ${here.length ? 'on' : 'anim'}" data-kfall="1" title="재생 위치 키프레임" aria-label="재생 위치 키프레임">${KF_SVG}</button><button data-kfnav="1" title="다음 키프레임" aria-label="다음 키프레임">›</button><select class="pp-sel" data-kfease aria-label="이징"${here.length ? '' : ' disabled'}>${EASES.map(([v, l]) => `<option value="${v}"${v === e ? ' selected' : ''}>${l}</option>`).join('')}</select><span>${kfTimes(c).length}</span></div>`;
+}
+function refreshKfUI() {
+  const c = selClip(); if (!c || !LAY.props) return; curC = c;
+  for (const b of $$('#props .kf[data-kf]')) b.className = 'kf ' + kfState(c, kfKeysFor(c, b.dataset.kf));
+  const bar = $('#props .pp-kfbar'); if (bar) bar.outerHTML = kfBarHTML(c);
+  if (hasKf(c)) updatePropInputs();
+}
 function getV(c, k) {
   if (k === 'text') return c.text; if (k === 'start') return c.start; if (k === 'dur') return c.dur;
   if (k === 'speed' || k === 'fadeIn' || k === 'fadeOut' || k === 'reverse') return c[k];
+  const kk = kfKeyOf(c, k); if (kk && kfOf(c, kk)) return Math.round(valueAt(c, kk, T) * 100) / 100;
   const [a, b, d] = k.split('.');
   if (a === 'p') return c.props[b];
+  if (a === 'm') return c.mask ? c.mask[b] : undefined;
   if (a === 'g') return gv(c, b);
   if (a === 'a') return c.anim ? c.anim[b] : undefined;
   if (a === 'fx') { const f = c.fx && c.fx[+b]; return f ? f[d] : undefined; }
@@ -20,33 +48,36 @@ function setV(c, k, v) {
   if (k === 'speed') { const old = c.speed || 1; c.speed = clamp(v, 0.1, 10); c.dur = clamp(c.dur * old / c.speed, 0.1, maxDurOf(c)); return; }
   if (k === 'fadeIn') { c.fadeIn = clamp(v, 0, c.dur - c.fadeOut); return; }
   if (k === 'fadeOut') { c.fadeOut = clamp(v, 0, c.dur - c.fadeIn); return; }
+  const kk = kfKeyOf(c, k); if (kk && kfOf(c, kk)) { setKey(c, kk, T, v); return; }
   const [a, b, d] = k.split('.');
   if (a === 'p') c.props[b] = v;
+  else if (a === 'm') { if (c.mask) c.mask[b] = v; }
   else if (a === 'a') { c.anim = c.anim || { in: 'none', out: 'none', inD: 0.5, outD: 0.5 }; c.anim[b] = v; }
   else if (a === 'g') { c.grade = c.grade || {}; c.grade[b] = v; if (b !== 'mix') delete c.grade._p; }
   else if (a === 'fx') { const f = c.fx && c.fx[+b]; if (f) f[d] = v; }
 }
 const fmtV = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(2))) : '';
-const slider = (k, label, v, min, max, def, step = 1) => `<div class="pp-row"><label title="${label}">${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}" data-def="${def}" aria-label="${label}"><output data-o="${k}">${fmtV(v)}</output></div>`;
+const slider = (k, label, v, min, max, def, step = 1) => `<div class="pp-row"><label title="${label}">${label}</label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}" data-def="${def}" aria-label="${label}"><output data-o="${k}">${fmtV(v)}</output>${kfBtn(k)}</div>`;
 const colorAmt = (label, ck, cv, ak, av, min, max, def) => `<div class="pp-row"><label>${label}</label><div class="pp-wc"><input type="color" data-k="${ck}" value="${esc(cv)}" aria-label="${label} 색"><input type="range" data-k="${ak}" min="${min}" max="${max}" step="1" value="${av}" data-def="${def}" aria-label="${label}"></div><output data-o="${ak}">${fmtV(av)}</output></div>`;
 const selectRow = (k, label, v, opts) => `<div class="pp-row"><label>${label}</label><select class="pp-sel" data-k="${k}" aria-label="${label}">${opts.map(([val, l]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><span></span></div>`;
 const isOpen = (id) => UI.open.includes(id);
 const sec = (id, label, body, mod) => `<div class="pp-sec${isOpen(id) ? ' open' : ''}"><button class="pp-sh" data-sec="${id}" aria-expanded="${isOpen(id)}">${CHEV}<span>${label}</span>${mod ? '<i></i>' : ''}</button>${mod ? `<button class="pp-rs" data-reset="${id}" title="초기화" aria-label="${label} 초기화">${IC.refresh}</button>` : ''}</div><div class="pp-sb">${body}</div>`;
 
 function transformBody(c) {
-  const p = c.props; let h = '';
+  const p = evalClip(c, T).props; let h = '';
   if (c.kind !== 'adjust') {
-    h += `<div class="pp-row"><label>위치</label><div class="pp-xy"><span class="pp-pill">X<input type="number" data-k="p.x" value="${Math.round(p.x)}" aria-label="X"></span><span class="pp-pill">Y<input type="number" data-k="p.y" value="${Math.round(p.y)}" aria-label="Y"></span></div><span></span></div>`;
+    h += `<div class="pp-row"><label>위치</label><div class="pp-xy"><span class="pp-pill">X<input type="number" data-k="p.x" value="${Math.round(p.x)}" aria-label="X"></span><span class="pp-pill">Y<input type="number" data-k="p.y" value="${Math.round(p.y)}" aria-label="Y"></span></div><span></span>${kfBtn('pos')}</div>`;
     h += slider('p.scale', '크기', p.scale, 5, 400, 100);
     h += slider('p.rot', '회전', p.rot || 0, -180, 180, 0);
     h += `<div class="pp-row"><label>반전</label><div class="pp-flip"><button data-act="flipX" class="${p.flipX ? 'on' : ''}" aria-pressed="${!!p.flipX}">좌우</button><button data-act="flipY" class="${p.flipY ? 'on' : ''}" aria-pressed="${!!p.flipY}">상하</button></div><span></span></div>`;
   }
   h += slider('p.opacity', '투명', p.opacity ?? 100, 0, 100, 100);
+  h += selectRow('p.blend', '블렌드', p.blend || 'source-over', BLENDS);
   return h;
 }
 function transformMod(c) {
   const p = c.props, d = defaultProps(c.kind);
-  return ['x', 'y', 'scale', 'rot', 'flipX', 'flipY', 'opacity'].some((k) => k in d && (p[k] ?? d[k]) !== d[k]);
+  return ['x', 'y', 'scale', 'rot', 'flipX', 'flipY', 'opacity'].some((k) => k in d && (p[k] ?? d[k]) !== d[k]) || !!blendOf(c) || ['p.x', 'p.y', 'p.scale', 'p.rot', 'p.opacity'].some((k) => kfOf(c, k));
 }
 function styleBody(c) {
   const p = c.props; const fonts = FONTS.includes(p.font) ? FONTS : [p.font, ...FONTS];
@@ -74,30 +105,55 @@ function timingBody(c) {
 }
 const timingMod = (c) => c.speed !== 1 || c.reverse || c.fadeIn > 0 || c.fadeOut > 0;
 function animBody(c) {
-  const a = c.anim || {}; const ins = c.kind === 'text' ? ANIM_IN : ANIM_IN.filter((x) => x[0] !== 'typewriter');
-  return selectRow('a.in', '등장', a.in || 'none', ins) + slider('a.inD', '길이', a.inD ?? 0.5, 0.1, 3, 0.5, 0.1) + selectRow('a.out', '퇴장', a.out || 'none', ANIM_OUT) + slider('a.outD', '길이', a.outD ?? 0.5, 0.1, 3, 0.5, 0.1);
+  const a = c.anim || {}, txt = c.kind === 'text';
+  const ins = txt ? ANIM_IN : ANIM_IN.filter((x) => !TEXT_ONLY_ANIM.has(x[0])), outs = txt ? ANIM_OUT : ANIM_OUT.filter((x) => !TEXT_ONLY_ANIM.has(x[0]));
+  return selectRow('a.in', '등장', a.in || 'none', ins) + slider('a.inD', '길이', a.inD ?? 0.5, 0.1, 3, 0.5, 0.1) + selectRow('a.out', '퇴장', a.out || 'none', outs) + slider('a.outD', '길이', a.outD ?? 0.5, 0.1, 3, 0.5, 0.1);
 }
 const animMod = (c) => !!c.anim && (c.anim.in !== 'none' || c.anim.out !== 'none');
 function gradeBody(c, s) {
   return s.rows.map((r) => {
     if (r === 'curves') return `<div class="pp-curve"><div class="pp-ctabs">${[['m', 'RGB'], ['r', 'R'], ['g', 'G'], ['b', 'B']].map(([k, l]) => `<button data-curve="${k}" class="c-${k}${curveCh === k ? ' on' : ''}">${l}</button>`).join('')}</div><canvas id="ppCurve" width="240" height="240" aria-label="커브"></canvas></div>`;
-    if (Array.isArray(r)) { const [k, l, mn, mx] = r; return slider('g.' + k, l, gv(c, k), mn, mx, DEFAULT_GRADE[k]); }
+    if (Array.isArray(r)) { const [k, l, mn, mx] = r; return slider('g.' + k, l, getV(c, 'g.' + k), mn, mx, DEFAULT_GRADE[k]); }
     return colorAmt(r.label, 'g.' + r.color, gv(c, r.color), 'g.' + r.amt, gv(c, r.amt), 0, 100, 0);
   }).join('');
 }
 const secMod = (c, id) => SECTION_KEYS[id].some((k) => k === 'curves' ? !curvesIdentity(c.grade && c.grade.curves) : /C$/.test(k) ? false : gv(c, k) !== DEFAULT_GRADE[k]);
 
+function audioBody(c) {
+  const v = getV(c, 'p.volume') ?? 100, muted = v <= 0;
+  return slider('p.volume', '볼륨', v, 0, 100, 100) + `<div class="pp-row"><label>음소거</label><div class="pp-flip"><button data-act="mute" class="${muted ? 'on' : ''}" aria-pressed="${muted}" title="${muted ? '소리 켜기' : '음소거'}">${muted ? IC.muted : IC.speaker}<span>${muted ? '꺼짐' : '켜짐'}</span></button></div><span></span></div>`;
+}
+const MASK_TYPES = [['none', '없음'], ['rect', '사각형'], ['ellipse', '원'], ['pen', '펜']];
+function maskBody(c) {
+  const m = c.mask ? evalClip(c, T).mask : null;
+  let h = `<div class="pp-row"><label>종류</label><div class="pp-flip pp-mtypes">${MASK_TYPES.map(([v, l]) => `<button data-mask="${v}" class="${(m ? m.type : 'none') === v ? 'on' : ''}" aria-pressed="${(m ? m.type : 'none') === v}">${l}</button>`).join('')}</div><span></span></div>`;
+  if (!m) return h;
+  if (m.type === 'pen') h += `<div class="pp-row"><label>점</label><div class="pp-flip"><button data-act="pendraw" class="${penDraw ? 'on' : ''}" aria-pressed="${penDraw}">${penDraw ? '그리기 끝' : '펜으로 그리기'}</button><button data-act="penclear">지우기</button></div><output>${(m.pts || []).length}</output></div>`;
+  else h += slider('m.x', '가로 위치', m.x ?? 50, -50, 150, 50, 0.1) + slider('m.y', '세로 위치', m.y ?? 50, -50, 150, 50, 0.1) + slider('m.w', '너비', m.w ?? 60, 0, 200, 60, 0.1) + slider('m.h', '높이', m.h ?? 60, 0, 200, 60, 0.1);
+  h += slider('m.feather', '페더', m.feather || 0, 0, 200, 0) + slider('m.expand', '확장', m.expand || 0, -100, 100, 0);
+  h += `<div class="pp-row"><label>옵션</label><div class="pp-flip"><button data-act="minvert" class="${m.invert ? 'on' : ''}" aria-pressed="${!!m.invert}">반전</button><button data-act="moff" class="${m.on === false ? 'on' : ''}" aria-pressed="${m.on === false}">끄기</button></div><span></span></div>`;
+  return h;
+}
+function setMask(c, type) {
+  if (c.kf) { for (const k of Object.keys(c.kf)) if (k.startsWith('m.')) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; }
+  const old = c.mask;
+  if (type === 'none') { delete c.mask; penDraw = false; return; }
+  c.mask = { type, x: 50, y: 50, w: 60, h: 60, feather: old ? old.feather || 0 : 0, expand: 0, invert: old ? !!old.invert : false, on: true, pts: type === 'pen' ? (old && old.pts) || [] : undefined };
+  if (type !== 'pen') delete c.mask.pts;
+  penDraw = type === 'pen' && !c.mask.pts.length;
+}
 function basicHTML(c) {
   const p = c.props; let h = '';
   const m = mediaOf(c); const missing = c.media && (!m || m.missing);
   if (missing) h += `<p class="pp-warn">${esc(c.media.name)} isn’t in this browser.</p><div class="pp-actions" style="margin:0 0 16px"><button data-act="relink">파일 다시 연결</button></div>`;
   if (trackOf(c).lock) h += `<p class="pp-note">잠긴 트랙</p>`;
   if (c.kind === 'text') h += `<div style="margin:0 0 12px"><textarea class="pp-in" data-k="text" rows="2" aria-label="텍스트">${esc(c.text)}</textarea></div>`;
+  if (c.kind === 'video' || c.kind === 'audio') h += sec('audio', '오디오', audioBody(c), (c.props.volume ?? 100) !== 100 || !!kfOf(c, 'p.volume'));
   if (c.kind !== 'audio') h += sec('transform', '변형', transformBody(c), transformMod(c));
   if (c.kind === 'text') h += sec('style', '텍스트 스타일', styleBody(c), false);
   h += sec('timing', timed(c) ? '속도 · 페이드' : '페이드', timingBody(c), timingMod(c));
+  if (c.kind !== 'audio') h += sec('mask', '마스크', maskBody(c), !!c.mask);
   if (c.kind !== 'audio' && c.kind !== 'adjust') h += sec('anim', '애니메이션', animBody(c), animMod(c));
-  if (c.kind === 'video' || c.kind === 'audio') h += `<div class="pp-sep"></div>` + slider('p.volume', '볼륨', p.volume ?? 100, 0, 100, 100);
   h += `<div class="pp-sep"></div><div class="pp-row"><label>시작</label><input class="pp-num" type="number" step="0.1" min="0" data-k="start" value="${c.start.toFixed(2)}" aria-label="시작"><span></span></div><div class="pp-row"><label>길이</label><input class="pp-num" type="number" step="0.1" min="0.1" data-k="dur" value="${c.dur.toFixed(2)}" aria-label="길이"><span></span></div>`;
   h += `<div class="pp-actions"><button data-act="split">분할</button><button data-act="dup">복제</button>${c.kind === 'video' && c.media ? '<button data-act="detach">오디오 분리</button>' : ''}<button data-act="del" class="del">삭제</button></div>`;
   return h;
@@ -117,9 +173,10 @@ function vstHTML(c) {
   let h = '';
   (c.fx || []).forEach((f, i) => {
     const d = EFFECTS[EFFECT_INDEX[f.type]]; if (!d) return;
-    h += `<div class="pp-fx"><div class="pp-fxh"><span>${esc(d.label)}</span><button data-fxdel="${i}" title="끄기" aria-label="${esc(d.label)} 끄기">${IC.x}</button></div>`;
-    h += slider(`fx.${i}.amount`, '강도', f.amount, 0, 100, d.amount);
-    for (const [k, l, mn, mx, def] of d.p) h += slider(`fx.${i}.${k}`, l, f[k] ?? def, mn, mx, def);
+    const off = f.on === false;
+    h += `<div class="pp-fx${off ? ' off' : ''}" data-fxi="${i}"><div class="pp-fxh"><button class="grip" data-fxgrip="${i}" title="끌어서 순서 바꾸기" aria-label="${esc(d.label)} 순서">${IC.grip}</button><span>${esc(d.label)}</span><button data-fxon="${i}" title="${off ? '켜기' : '끄기'}" aria-label="${esc(d.label)} ${off ? '켜기' : '끄기'}" aria-pressed="${!off}">${off ? IC.eyeOff : IC.eye}</button><button data-fxdel="${i}" title="삭제" aria-label="${esc(d.label)} 삭제">${IC.x}</button></div>`;
+    h += slider(`fx.${i}.amount`, '강도', getV(c, `fx.${i}.amount`), 0, 100, d.amount);
+    for (const [k, l, mn, mx, def] of d.p) h += slider(`fx.${i}.${k}`, l, getV(c, `fx.${i}.${k}`) ?? def, mn, mx, def);
     for (const [k, l, def] of d.colors || []) h += `<div class="pp-row"><label>${l}</label><input type="color" data-k="fx.${i}.${k}" value="${esc(f[k] || def)}" aria-label="${l}"><span></span></div>`;
     h += '</div>';
   });
@@ -132,7 +189,7 @@ function transHTMLProps(tr) {
 }
 const PP_TABS = [['basic', '기본'], ['color', '색보정'], ['preset', '프리셋'], ['vst', 'VST']];
 function renderProps() {
-  const box = $('#props'); if (!P || !LAY.props || UI.page === 'export') return;
+  const box = $('#props'); if (!P || !LAY.props) return;
   if (box.contains(document.activeElement) && document.activeElement.matches('input[type=range],textarea,input[type=number],input[type=text],input[type=color]') && pending) return;
   const tr = TRSEL && P.transitions.find((x) => x.id === TRSEL);
   if (tr) {
@@ -146,8 +203,9 @@ function renderProps() {
     box.innerHTML = `<p class="pp-title">${esc(P.name)}</p><div class="pp-meta">${P.w}×${P.h} · ${P.fps}fps<br>${fmt(duration())} · ${P.clips.length} clips${P.markers.length ? ` · ${P.markers.length} markers` : ''}</div>`;
     box.dataset.for = ''; return;
   }
-  const vis = VISUAL(c); const tab = vis ? ppTab : 'basic';
+  const vis = VISUAL(c); const tab = vis ? ppTab : 'basic'; curC = c;
   let h = `<div class="pp-tabs" role="tablist">${PP_TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}"${k !== 'basic' && !vis ? ' disabled' : ''}>${l}</button>`).join('')}</div>`;
+  h += kfBarHTML(c);
   if (SELS.size > 1) h += `<p class="pp-note">${SELS.size}개 선택${tab === 'preset' || tab === 'vst' ? ' · 모두에 적용' : ''}</p>`;
   h += tab === 'basic' ? basicHTML(c) : tab === 'color' ? colorHTML(c) : tab === 'preset' ? presetHTML(c) : vstHTML(c);
   const st = box.dataset.for === c.id + tab ? box.scrollTop : 0;
@@ -222,7 +280,26 @@ $('#props').addEventListener('pointerdown', (e) => {
   cv.onpointermove = mv;
   cv.onpointerup = cv.onpointercancel = () => { cv.onpointermove = cv.onpointerup = cv.onpointercancel = null; endEdit(); changed(); };
 });
-$('#props').addEventListener('contextmenu', (e) => { if (e.target.closest('#ppCurve')) e.preventDefault(); });
+$('#props').addEventListener('contextmenu', (e) => {
+  if (e.target.closest('#ppCurve')) { e.preventDefault(); return; }
+  const b = e.target.closest('.kf[data-kf]'); const c = selClip(); if (!b || !c) return;
+  e.preventDefault(); const keys = kfKeysFor(c, b.dataset.kf).filter((kk) => kfOf(c, kk)); if (keys.length) edit(() => { for (const kk of keys) clearKeys(c, kk); });
+});
+// VST 카드 순서: 손잡이를 위아래로 끌기
+$('#props').addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('[data-fxgrip]'); const c = selClip(); if (!g || !c || e.button !== 0) return;
+  e.preventDefault(); const i0 = +g.dataset.fxgrip, cards = $$('#props .pp-fx'), card = cards[i0]; if (!card) return;
+  const y0 = e.clientY; let j = i0; g.setPointerCapture(e.pointerId); card.classList.add('drag');
+  g.onpointermove = (ev) => {
+    card.style.transform = `translateY(${ev.clientY - y0}px)`;
+    const y = card.getBoundingClientRect().top + card.offsetHeight / 2;
+    j = cards.filter((el, k) => k !== i0 && el.getBoundingClientRect().top + el.offsetHeight / 2 < y).length;
+  };
+  g.onpointerup = g.onpointercancel = () => {
+    g.onpointermove = g.onpointerup = g.onpointercancel = null; card.style.transform = ''; card.classList.remove('drag');
+    if (j !== i0) edit(() => { const [f] = c.fx.splice(i0, 1); c.fx.splice(j, 0, f); });
+  };
+});
 
 // 프리셋·VST 썸네일: 선택한 클립의 지금 프레임에 각 룩/효과를 입혀서
 let thumbBase = null, thumbScene = null, sampleCv = null;
@@ -267,11 +344,12 @@ function refreshThumbs() {
 
 function resetSec(c, id) {
   edit(() => {
-    if (id === 'transform') { const d = defaultProps(c.kind); for (const k of ['x', 'y', 'scale', 'rot', 'flipX', 'flipY', 'opacity']) if (k in d) c.props[k] = d[k]; return; }
+    if (id === 'transform') { const d = defaultProps(c.kind); for (const k of ['x', 'y', 'scale', 'rot', 'flipX', 'flipY', 'opacity']) { if (k in d) c.props[k] = d[k]; if (c.kf) delete c.kf['p.' + k]; } delete c.props.blend; if (c.kf && !Object.keys(c.kf).length) delete c.kf; return; }
     if (id === 'timing') { setV(c, 'speed', 1); c.reverse = false; c.fadeIn = 0; c.fadeOut = 0; return; }
     if (id === 'anim') { c.anim = { in: 'none', out: 'none', inD: 0.5, outD: 0.5 }; return; }
     c.grade = c.grade || {};
-    for (const k of SECTION_KEYS[id]) { if (k === 'curves') c.grade.curves = null; else delete c.grade[k]; }
+    for (const k of SECTION_KEYS[id]) { if (k === 'curves') c.grade.curves = null; else delete c.grade[k]; if (c.kf) delete c.kf['g.' + k]; }
+    if (c.kf && !Object.keys(c.kf).length) delete c.kf;
     delete c.grade._p;
   });
 }
@@ -307,6 +385,7 @@ $('#props').addEventListener('input', (e) => {
 $('#props').addEventListener('change', (e) => {
   const el = e.target; const k = el.dataset.k;
   if (k === 'tr.dur') { endEdit(); changed(); return; }
+  if (el.dataset.kfease !== undefined) { const cc = selClip(); if (cc) edit(() => { for (const [kk, i] of kfHere(cc)) cc.kf[kk][i].e = el.value; }); return; }
   const c = selClip(); if (!k || !c) return;
   if (el.type === 'checkbox') { edit(() => setV(c, k, el.checked)); return; }
   if (el.tagName === 'SELECT') { beginEdit(); setV(c, k, el.value); endEdit(); changed(); return; }
@@ -337,12 +416,21 @@ $('#props').addEventListener('click', (e) => {
   if (t.dataset.curve) { curveCh = t.dataset.curve; $$('#props [data-curve]').forEach((b) => b.classList.toggle('on', b === t)); drawCurve(); return; }
   if (t.dataset.look) return applyLook(t.dataset.look);
   if (t.dataset.fxadd) return toggleFx(t.dataset.fxadd);
-  if (t.dataset.fxdel) { const i = +t.dataset.fxdel; edit(() => { c.fx.splice(i, 1); }); return; }
+  if (t.dataset.fxdel) { const i = +t.dataset.fxdel; edit(() => { const f = c.fx[i]; c.fx.splice(i, 1); if (f && c.kf) { for (const k of Object.keys(c.kf)) if (k.startsWith(`fx.${f.id}.`)) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; } }); return; }
+  if (t.dataset.fxon) { const f = c.fx[+t.dataset.fxon]; if (f) edit(() => { f.on = f.on === false; }); return; }
+  if (t.dataset.kf) { const keys = kfKeysFor(c, t.dataset.kf); if (!keys.length) return; const st = kfState(c, keys); edit(() => { for (const kk of keys) { if (st === 'on') { if (keyIdx(kfOf(c, kk), localT(c, T)) >= 0) toggleKey(c, kk); } else if (keyIdx(kfOf(c, kk), localT(c, T)) < 0) toggleKey(c, kk); } }); return; }
+  if (t.dataset.kfall) { const here = kfHere(c); edit(() => { if (here.length) for (const [kk] of here) toggleKey(c, kk); else for (const kk of Object.keys(c.kf || {})) setKey(c, kk, T, valueAt(c, kk, T)); }); return; }
+  if (t.dataset.kfnav) { const lt = localT(c, T), ts = kfTimes(c), tol = kfTol(); const nt = +t.dataset.kfnav > 0 ? ts.find((x) => x > lt + tol) : ts.filter((x) => x < lt - tol).pop(); if (nt !== undefined) setT(c.start + nt); return; }
+  if (t.dataset.mask) { const ty = t.dataset.mask; edit(() => setMask(c, ty)); if (ty !== 'none' && !UI.open.includes('mask')) { UI.open.push('mask'); saveUI(); renderProps(); } requestRender(); return; }
   const a = t.dataset.act;
   if (t.dataset.speed) { edit(() => { setV(c, 'speed', +t.dataset.speed); fixOverlap(c); }); return; }
   if (t.dataset.align) { edit(() => { c.props.align = t.dataset.align; }); return; }
   if (a === 'flipX' || a === 'flipY' || a === 'bold' || a === 'italic') edit(() => { c.props[a] = !c.props[a]; });
   else if (a === 'reverse') edit(() => { c.reverse = !c.reverse; });
+  else if (a === 'mute') { const v = getV(c, 'p.volume') ?? 100; edit(() => { if (v > 0) { c.props.volBefore = v; kset(c, 'p.volume', 0); } else kset(c, 'p.volume', c.props.volBefore || 100); }); }
+  else if (a === 'pendraw') { penDraw = !penDraw; renderProps(); requestRender(); }
+  else if (a === 'penclear') { edit(() => { if (c.mask) c.mask.pts = []; }); penDraw = true; renderProps(); requestRender(); }
+  else if (a === 'minvert' || a === 'moff') { if (c.mask) edit(() => { if (a === 'minvert') c.mask.invert = !c.mask.invert; else c.mask.on = c.mask.on === false; }); }
   else if (a === 'split') splitSel(); else if (a === 'dup') dupSel(); else if (a === 'del') delSel(); else if (a === 'detach') detachAudio(c);
   else if (a === 'relink') $('#relinkIn').click();
 });

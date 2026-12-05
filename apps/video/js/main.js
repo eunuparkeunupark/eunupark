@@ -133,7 +133,7 @@ async function decodeFor(m, rev, ctx) {
 }
 async function renderMix(t0 = 0, t1 = duration()) {
   const dur = t1 - t0;
-  const items = P.clips.filter((c) => (c.kind === 'audio' || c.kind === 'video') && c.media && (c.props.volume ?? 100) > 0 && audible(c) && c.start < t1 && c.start + c.dur > t0);
+  const items = P.clips.filter((c) => (c.kind === 'audio' || c.kind === 'video') && c.media && ((c.props.volume ?? 100) > 0 || kfOf(c, 'p.volume')) && audible(c) && c.start < t1 && c.start + c.dur > t0);
   if (!items.length || dur <= 0) return null;
   const SR = 48000; const oac = new OfflineAudioContext(2, Math.max(1, Math.ceil(dur * SR)), SR);
   let any = false;
@@ -147,9 +147,9 @@ async function renderMix(t0 = 0, t1 = duration()) {
     let take = len * sp; if (pos < 0) { take += pos; pos = 0; } take = Math.min(take, buf.duration - pos); if (take <= 0) continue;
     const src = oac.createBufferSource(); src.buffer = buf; src.playbackRate.value = sp;
     const g = oac.createGain(); const vol = clamp((c.props.volume ?? 100) / 100, 0, 1);
-    if (c.fadeIn > 0 || c.fadeOut > 0) {
+    if (c.fadeIn > 0 || c.fadeOut > 0 || kfOf(c, 'p.volume')) {
       const n = Math.max(2, Math.ceil(len * 60)); const curve = new Float32Array(n);
-      for (let i = 0; i < n; i++) curve[i] = vol * fadeK(c, c.start + off + i / (n - 1) * len);
+      for (let i = 0; i < n; i++) { const tt = c.start + off + i / (n - 1) * len; curve[i] = clamp(valueAt(c, 'p.volume', tt) / 100, 0, 1) * fadeK(c, tt); }
       g.gain.setValueCurveAtTime(curve, when, len);
     } else g.gain.value = vol;
     src.connect(g); g.connect(oac.destination);
@@ -263,7 +263,7 @@ async function exportRealtime(ui, o) {
   return { size: blob.size, codec: mime, audio: mix ? 'yes' : null };
 }
 let exporting = null;
-// 내보내기 페이지
+// 내보내기 대화상자
 function exportChoice() {
   const [w, h] = ($('#xRes').value || `${P.w}x${P.h}`).split('x').map(Number);
   const io = $('#xRange').value === 'io' && P.range;
@@ -279,14 +279,14 @@ function renderExport() {
   const io = $('#xRange option[value=io]'); io.disabled = !P.range; io.textContent = P.range ? `I/O ${fmtT(P.range.in)} – ${fmtT(P.range.out)}` : 'I/O (I · O 키로 지정)';
   if (!P.range) $('#xRange').value = 'all'; else if (!exporting && !$('#xRange').dataset.touched) $('#xRange').value = 'io';
   exportMeta();
-  if (!exporting) { $('#xBar').style.width = '0'; $('#xStatus').textContent = duration() > 0 ? '' : 'Add something to the timeline first.'; $('#xGo').disabled = duration() <= 0; $('#xGo').hidden = false; $('#xCancel').textContent = '편집으로'; }
+  if (!exporting) { $('#xBar').style.width = '0'; $('#xStatus').textContent = duration() > 0 ? '' : 'Add something to the timeline first.'; $('#xGo').disabled = duration() <= 0; $('#xGo').hidden = false; $('#xCancel').textContent = 'Close'; }
 }
 function exportMeta() {
   const o = exportChoice(); const miss = P.clips.some((c) => c.media && (!mediaOf(c) || mediaOf(c).missing));
   $("#xMeta").textContent = `${o.w}×${o.h} · ${o.fps}fps · ${fmtT(o.t1 - o.t0)}` + (miss ? ' · some files are missing' : '');
 }
-$('#xPanel').addEventListener('change', (e) => { if (e.target.id === 'xRange') e.target.dataset.touched = '1'; exportMeta(); });
-$('#bExport').addEventListener('click', () => { if (P) setPage('export'); });
+$('#dlgExport').addEventListener('change', (e) => { if (e.target.id === 'xRange') e.target.dataset.touched = '1'; exportMeta(); });
+$('#bExport').addEventListener('click', () => { if (!P) return; stop(); renderExport(); $('#dlgExport').showModal(); });
 $('#xGo').addEventListener('click', async () => {
   if (exporting) return; stop();
   const ui = { cancelled: false, status: (s) => { $('#xStatus').textContent = s; }, progress: (f, s) => { $('#xBar').style.width = (f * 100).toFixed(1) + '%'; if (s) $('#xStatus').textContent = s; } };
@@ -297,9 +297,10 @@ $('#xGo').addEventListener('click', async () => {
     if (ui.cancelled) { $('#xStatus').textContent = 'Cancelled'; }
     else { ui.progress(1, `Done · ${fmtSize(r.size)}`); window.__epvLastExport = r; }
   } catch (e) { console.error(e); $('#xStatus').textContent = 'Export failed: ' + (e && e.message || e); }
-  finally { exporting = null; $('#xGo').hidden = false; $('#xCancel').textContent = '편집으로'; syncPaused(); requestRender(); }
+  finally { exporting = null; $('#xGo').hidden = false; $('#xCancel').textContent = 'Close'; syncPaused(); requestRender(); }
 });
-$('#xCancel').addEventListener('click', () => { if (exporting) exporting.cancelled = true; else setPage('edit'); });
+$('#xCancel').addEventListener('click', () => { if (exporting) exporting.cancelled = true; else $('#dlgExport').close(); });
+$('#dlgExport').addEventListener('cancel', (e) => { if (exporting) { e.preventDefault(); exporting.cancelled = true; } });
 
 /* ================= home ================= */
 function renderHome() {
@@ -328,7 +329,7 @@ async function createProject(w, h) {
 
 /* ================= routing ================= */
 async function openEditor(p) {
-  P = normalize(p); SEL = null; SELS = new Set(); TRSEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; rate = 1; pps = 60; UI.page = 'edit';
+  P = normalize(p); SEL = null; SELS = new Set(); TRSEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; rate = 1; pps = 60;
   $('#xRange').dataset.touched = '';
   $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video';
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
@@ -356,6 +357,6 @@ addEventListener('resize', () => { if (P) applyLayout(); });
 
 // test/debug handle
 window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { return SELS; }, get TRSEL() { return TRSEL; }, get LAY() { return LAY; }, get rate() { return rate; }, get playing() { return playing; }, UI, MEDIA, store, setT, select, setSel, probe, placeMedia, duration, exportMP4, renderMix, copySel, pasteClips, readClipboard, addAdjust, applyLook, toggleFx, GR, LOOKS, EFFECTS,
-  setPage, setTool, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
+  setTool, toggleFullscreen, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
 
 window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });

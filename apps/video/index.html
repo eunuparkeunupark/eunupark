@@ -59,13 +59,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tb:hover{background:var(--btn-h);--ic-bg:var(--btn-h)}
 .tb.on{background:var(--btn-on);color:#fff;--ic-bg:var(--btn-on)}
 .tb svg.i{width:19px;height:19px}
-.ed-tg{display:flex;gap:6px;margin-left:8px}
-.pages{display:flex;gap:2px;background:#ececec;border-radius:9px;padding:2px}
-.pages button{height:28px;padding:0 13px;border-radius:7px;font-size:12.5px;font-weight:600;color:#555;white-space:nowrap}
-.pages button:hover{color:#111}
-.pages button.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.16)}
 .ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:6px;white-space:nowrap}
-.ed-name{font-size:13px;font-weight:600;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px;color:#333}
+.ed-name{font-size:13px;font-weight:600;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px;color:#333;min-width:0}
+.ed-top .l{min-width:0}
 .ed-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .ed-row{min-height:0;display:grid;gap:14px;grid-template-columns:var(--cols,1fr);grid-template-rows:minmax(0,1fr)}
 .ed-split{flex:none;height:14px;cursor:row-resize;touch-action:none;position:relative}
@@ -79,6 +75,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #pv:hover .pv-tools,.pv-tools:focus-within{opacity:1}
 .pv-tools button{height:24px;min-width:26px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.92);font-size:11px;font-weight:700;color:#333;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .pv-tools button.on{background:#333;color:#fff}
+.pv-tools [data-pv="play"],.pv-tools [data-pv="fs"]{min-width:30px}
 .pv-tools svg.i{width:15px;height:15px}
 
 /* timeline */
@@ -133,7 +130,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tl-ph::before{content:'';position:absolute;top:0;left:-4px;border:5px solid transparent;border-top-color:var(--ph)}
 .clip{position:absolute;top:0;height:100%;box-sizing:border-box;border-radius:0;cursor:grab;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.25);background-size:auto 100%;background-repeat:repeat-x;background-position:left center;touch-action:none;user-select:none}
 .clip:active{cursor:grabbing}
-.clip.sel{outline:3px solid #6aa1d8;outline-offset:-3px;border-radius:6px;z-index:2}
+.clip.sel{z-index:2}
+.clip.sel::after{content:'';position:absolute;inset:0;border:2.5px solid #fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35);pointer-events:none;z-index:5}
 .clip .badge{position:absolute;left:4px;top:3px;width:13px;height:13px;border:1.3px solid #fff;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:8px;font-weight:700;line-height:1;pointer-events:none;box-sizing:border-box}
 .clip .badge svg{width:7px;height:7px;fill:#fff;stroke:none}
 .clip .lbl{position:absolute;left:10px;right:6px;top:50%;transform:translateY(-50%);font-size:13px;color:#222;white-space:pre-line;overflow:hidden;text-overflow:ellipsis;line-height:1.25;max-height:calc(100% - 16px);pointer-events:none;padding-top:6px}
@@ -155,11 +153,14 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .clip .fade.r{right:0;background:linear-gradient(to top left,rgba(0,0,0,.45) 50%,transparent 50%)}
 .clip .fh{position:absolute;top:1px;width:9px;height:9px;border-radius:50%;background:#fff;border:1.5px solid #555;box-sizing:border-box;cursor:ew-resize;z-index:4;opacity:0;transition:opacity .1s}
 .clip:hover .fh,.clip.sel .fh{opacity:1}
+.clip .kfs{position:absolute;left:0;right:0;bottom:2px;height:10px;z-index:6;pointer-events:none}
+.clip .kd{position:absolute;bottom:1px;width:8px;height:8px;margin-left:-4px;background:#fff;border:1.5px solid #2b2b2b;box-sizing:border-box;transform:rotate(45deg);pointer-events:auto;cursor:ew-resize}
+.clip .kd:hover{background:#ffd400}
 .clip .gl{position:absolute;left:0;right:0;height:0;border-top:1.5px solid rgba(255,214,0,.95);cursor:ns-resize;z-index:2}
 .clip .gl::after{content:'';position:absolute;left:0;right:0;top:-5px;height:9px}
 .tl-lane .tr{position:absolute;top:18%;height:64%;box-sizing:border-box;border-radius:6px;background:rgba(255,255,255,.9);border:1.5px solid #7a5af5;z-index:3;display:grid;place-items:center;overflow:hidden;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .tl-lane .tr span{font-size:9px;font-weight:700;color:#5b3fd6;white-space:nowrap}
-.tl-lane .tr.sel{background:#7a5af5;outline:2px solid #fff}
+.tl-lane .tr.sel{background:#7a5af5;border-color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 1px 6px rgba(0,0,0,.35)}
 .tl-lane .tr.sel span{color:#fff}
 
 /* asset rail + files */
@@ -219,7 +220,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pp-tabs button.on{background:#fff;box-shadow:0 0 0 1px #bbb,0 1px 2px rgba(0,0,0,.15)}
 .pp-tabs button:disabled{opacity:.4;cursor:default}
 .pp-note{font-size:11px;color:var(--muted);margin:-6px 0 10px}
-.pp-row{display:grid;grid-template-columns:66px minmax(0,1fr) 28px;align-items:center;gap:8px;margin:0 0 9px}
+.pp-row{display:grid;grid-template-columns:62px minmax(0,1fr) 28px 14px;align-items:center;gap:7px;margin:0 0 9px}
 .pp-row>label{font-size:12px;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-row output{font-size:10px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
 .pp-xy{display:flex;gap:6px}
@@ -235,8 +236,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pp-speeds{flex-wrap:wrap;gap:4px}
 .pp-speeds button{padding:0 7px}
 #ppHisto{display:block;width:100%;height:84px;border-radius:10px;margin:0 0 8px}
-#xPanel{padding:16px 16px 14px;overflow:auto;font-size:13px}
-#xPanel .dl-row label{width:56px}
+#pv:fullscreen{background:#000}
+#pv:fullscreen canvas{border-radius:0!important;box-shadow:none}
+#pv:fullscreen .pv-tools{opacity:.8}
 .pp-sec{display:flex;align-items:center;gap:2px;border-top:1px solid #eee;margin:6px 0 4px;padding-top:6px}
 .pp-sh{flex:1;display:flex;align-items:center;gap:6px;height:26px;font-size:12.5px;font-weight:700;color:#222;text-align:left;min-width:0}
 .pp-sh svg.i{width:13px;height:13px;transition:transform .15s;transform:rotate(-90deg);color:#888}
@@ -259,11 +261,27 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pp-look.on canvas{box-shadow:0 0 0 2.5px var(--sel),0 1px 3px rgba(0,0,0,.22)}
 .pp-look span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-fx{border:1px solid #e6e6e6;border-radius:12px;padding:8px 10px 1px;margin:0 0 10px}
-.pp-fxh{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.pp-fxh{display:flex;align-items:center;gap:2px;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.pp-fxh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-fxh .grip{cursor:grab;touch-action:none;margin-left:-6px}.pp-fxh .grip:hover{color:#222}
+.pp-fx.off>*:not(.pp-fxh){opacity:.4}.pp-fx.off .pp-fxh span{color:#999}
+.pp-fx.drag{position:relative;z-index:3;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .pp-fxh button{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#888}
-.pp-fxh button:hover{background:#f0f0f0;color:var(--danger)}
+.pp-fxh button:hover{background:#f0f0f0;color:#222}.pp-fxh [data-fxdel]:hover{color:var(--danger)}
 .pp-fxh svg.i{width:12px;height:12px}
 .pp-sep{height:10px}
+.kf{width:14px;height:14px;display:grid;place-items:center;color:#c9c9c9;padding:0;border-radius:3px}
+.kf svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6}
+.kf:hover{color:#777}.kf.anim{color:#3d85c6}.kf.on{color:#3d85c6}.kf.on svg{fill:currentColor}
+.pp-kfbar{display:flex;align-items:center;gap:4px;margin:-4px 0 10px;padding:4px 6px;border-radius:9px;background:#f2f6fb}
+.pp-kfbar>button:not(.kf){width:22px;height:22px;border-radius:6px;font-size:16px;line-height:1;color:#444}
+.pp-kfbar>button:not(.kf):hover{background:#e3ebf5}
+.pp-kfbar .kf{width:22px;height:22px}.pp-kfbar .kf svg{width:12px;height:12px}
+.pp-kfbar select{flex:1;height:22px;font-size:11px}
+.pp-kfbar span{font-size:10px;font-weight:700;color:#5a7aa0;min-width:14px;text-align:right}
+.pp-mtypes{flex-wrap:wrap;gap:4px}.pp-mtypes button{padding:0 8px}
+.pp-flip button svg.i{width:13px;height:13px;vertical-align:-2px}
+.pp-flip button svg.i+span{margin-left:4px}
 .pp-in{width:100%;box-sizing:border-box;border:1px solid #d6d6d6;border-radius:8px;padding:6px 8px;font-size:13px;background:#fff;resize:vertical}
 .pp-num{width:64px;box-sizing:border-box;border:1px solid #d6d6d6;border-radius:6px;padding:3px 6px;font-size:12px;font-variant-numeric:tabular-nums}
 .pp-check{display:flex;align-items:center;gap:6px;font-size:12px;margin:0 0 10px}
@@ -309,16 +327,12 @@ dialog h3{margin:0 0 14px;font-size:18px}
 
 @media (max-width:760px){
   .ed-row{grid-template-columns:1fr!important}
-  #fp,#propsPanel,#xPanel{position:fixed;top:70px;bottom:12px;width:min(300px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
+  #fp,#propsPanel{position:fixed;top:70px;bottom:12px;width:min(300px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
   #fp{left:12px}
-  #propsPanel,#xPanel{right:12px}
+  #propsPanel{right:12px}
   .ed-name,.ed-time{display:none}
-  .ed-top{grid-template-columns:auto minmax(0,1fr) auto;padding:0 6px;gap:6px}
-  .ed-top .c{min-width:0;justify-content:center}
-  .ed-tg{gap:3px;margin-left:3px}
-  .tb{width:28px}
-  .pages{overflow-x:auto;scrollbar-width:none;max-width:100%}
-  .pages button{padding:0 7px;font-size:11px;flex:none}
+  .ed-top{grid-template-columns:auto 1fr auto;padding:0 6px;gap:6px}
+  .ed-top .c{justify-content:center;gap:4px}
   .ed-top .c{gap:4px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -351,20 +365,15 @@ dialog h3{margin:0 0 14px;font-size:18px}
     <div class="l">
       <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
       <span class="ed-time" id="edTime">0:00.0</span>
-      <span class="ed-tg" id="edToggles">
-        <button class="tb" data-ui="timeline" title="Timeline" aria-label="Timeline"></button>
-        <button class="tb" data-ui="preview" title="Preview" aria-label="Preview"></button>
-        <button class="tb" data-ui="props" title="Properties" aria-label="Properties"></button>
-        <button class="tb" data-ui="files" title="Assets" aria-label="Assets"></button>
-      </span>
+      <span class="ed-name" id="edName"></span>
     </div>
     <div class="c">
-      <nav class="pages" id="pages" role="tablist" aria-label="Pages">
-        <button data-page="edit" role="tab">편집</button><button data-page="fx" role="tab">효과</button><button data-page="color" role="tab">색보정</button><button data-page="export" role="tab">내보내기</button>
-      </nav>
+      <button class="tb" data-ui="timeline" title="Timeline" aria-label="Timeline"></button>
+      <button class="tb" data-ui="preview" title="Preview" aria-label="Preview"></button>
+      <button class="tb" data-ui="props" title="Properties" aria-label="Properties"></button>
+      <button class="tb" data-ui="files" title="Assets" aria-label="Assets"></button>
     </div>
     <div class="r">
-      <span class="ed-name" id="edName"></span>
       <button class="tb" id="bExport" title="Export MP4" aria-label="Export"></button>
       <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
     </div>
@@ -375,17 +384,6 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <div id="pv"><canvas id="pvCanvas"></canvas><div class="pv-tools" id="pvTools"></div></div>
       <div class="ph-empty" id="centerEmpty" hidden></div>
       <aside class="panel" id="propsPanel"><div id="props"></div></aside>
-      <aside class="panel" id="xPanel" hidden>
-        <p class="pp-title">내보내기</p>
-        <div class="dl-row"><label for="xRes">해상도</label><select id="xRes"></select></div>
-        <div class="dl-row"><label for="xFps">FPS</label><select id="xFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></div>
-        <div class="dl-row"><label for="xQ">화질</label><select id="xQ"><option value="0.16">높음</option><option value="0.11" selected>보통</option><option value="0.06">낮음</option></select></div>
-        <div class="dl-row"><label for="xRange">구간</label><select id="xRange"><option value="all">전체</option><option value="io">I/O</option></select></div>
-        <p class="dl-meta" id="xMeta"></p>
-        <div class="bar"><i id="xBar"></i></div>
-        <div class="dl-status" id="xStatus"></div>
-        <div class="dl-btns"><button class="w-btn w-in" id="xCancel">편집으로</button><button class="w-btn w-primary" id="xGo">Export MP4</button></div>
-      </aside>
     </div>
     <div class="ed-split" id="edSplit" role="separator" aria-orientation="horizontal" aria-label="Resize timeline" title="Drag to resize"></div>
     <div id="tl">
@@ -419,6 +417,18 @@ dialog h3{margin:0 0 14px;font-size:18px}
   <div class="dl-row"><label for="sFps">FPS</label><select id="sFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></div>
   <div class="dl-row"><label for="sBg">Background</label><input id="sBg" type="color"></div>
   <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
+</dialog>
+
+<dialog id="dlgExport">
+  <h3>Export</h3>
+  <div class="dl-row"><label for="xRes">해상도</label><select id="xRes"></select></div>
+  <div class="dl-row"><label for="xFps">FPS</label><select id="xFps"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select></div>
+  <div class="dl-row"><label for="xQ">화질</label><select id="xQ"><option value="0.16">높음</option><option value="0.11" selected>보통</option><option value="0.06">낮음</option></select></div>
+  <div class="dl-row"><label for="xRange">구간</label><select id="xRange"><option value="all">전체</option><option value="io">I/O</option></select></div>
+  <p class="dl-meta" id="xMeta"></p>
+  <div class="bar"><i id="xBar"></i></div>
+  <div class="dl-status" id="xStatus"></div>
+  <div class="dl-btns"><button class="w-btn w-in" id="xCancel">Close</button><button class="w-btn w-primary" id="xGo">Export MP4</button></div>
 </dialog>
 
 <input type="file" id="fileIn" accept="video/*,image/*,audio/*" multiple hidden>

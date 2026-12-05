@@ -5,31 +5,22 @@ const UI_KEY = 'epvideo-ui';
 const UI = (() => {
   let u = null; try { u = JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch {}
   const narrow = innerWidth < 760;
-  return Object.assign({ timeline: true, preview: true, props: !narrow, files: !narrow, split: 0.55, open: ['transform', 'style', 'timing', 'light', 'color'], page: 'edit', rail: 'media', tool: 'select', snap: true, link: true, guides: false, pq: 1 }, u || {});
+  const o = Object.assign({ timeline: true, preview: true, props: !narrow, files: !narrow, split: 0.55, open: ['audio', 'transform', 'style', 'timing', 'light', 'color'], rail: 'media', tool: 'select', snap: true, link: true, guides: false, pq: 1 }, u || {});
+  if (!o.v4) { o.v4 = 1; if (!o.open.includes('audio')) o.open.push('audio'); }
+  return o;
 })();
-// LAY: 지금 실제로 보이는 칸 (편집 페이지는 토글대로, 다른 페이지는 고정 배치)
+// LAY: 지금 실제로 보이는 칸 (위 토글)
 let LAY = { timeline: true, preview: true, props: true, files: true };
 const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch {} };
-const PAGES = [['edit', '편집'], ['fx', '효과'], ['color', '색보정'], ['export', '내보내기']];
-function setPage(pg) {
-  if (!PAGES.some((p) => p[0] === pg)) pg = 'edit';
-  stop(); UI.page = pg;
-  if (pg === 'fx') { UI.rail = 'fx'; ppTab = 'vst'; }
-  else if (pg === 'color') { UI.rail = 'filter'; ppTab = 'color'; }
-  else if (pg === 'edit' && (ppTab === 'color' || ppTab === 'vst')) ppTab = 'basic';
-  applyLayout(); renderAssets(); renderProps(); if (pg === 'export') renderExport();
-}
 function applyLayout() {
-  const narrow = innerWidth < 760, pg = UI.page || 'edit';
-  LAY = pg === 'edit' ? { timeline: UI.timeline, preview: UI.preview, props: UI.props, files: UI.files } : { timeline: true, preview: true, files: pg !== 'export' && !narrow, props: !narrow || pg === 'export' };
+  const narrow = innerWidth < 760;
+  LAY = { timeline: UI.timeline, preview: UI.preview, props: UI.props, files: UI.files };
   $$('[data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
-  $$('#pages [data-page]').forEach((b) => { const on = b.dataset.page === pg; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-  $('#edToggles').hidden = pg !== 'edit';
   const sides = LAY.files || LAY.props;
   const row = $('#edRow'), tl = $('#tl');
   const showRow = !(LAY.timeline && !LAY.preview && !sides); // 위 칸을 다 끄면 타임라인만
   const rowFlat = narrow && !LAY.preview && LAY.timeline;     // 좁은 화면: 위 칸은 겹쳐 뜨는 패널만
-  $('#fp').hidden = !LAY.files; $('#propsPanel').hidden = !LAY.props || pg === 'export'; $('#xPanel').hidden = pg !== 'export'; $('#pv').hidden = !LAY.preview;
+  $('#fp').hidden = !LAY.files; $('#propsPanel').hidden = !LAY.props; $('#pv').hidden = !LAY.preview;
   $('#centerEmpty').hidden = LAY.preview || rowFlat || (!narrow && !sides && LAY.timeline);
   row.hidden = !showRow; tl.hidden = !LAY.timeline;
   $('#edSplit').hidden = !showRow || tl.hidden || rowFlat;
@@ -44,7 +35,6 @@ $$('[data-ui]').forEach((b) => b.addEventListener('click', () => {
   const k = b.dataset.ui; UI[k] = !UI[k];
   if (innerWidth < 760 && UI[k] && (k === 'files' || k === 'props')) UI[k === 'files' ? 'props' : 'files'] = false; // 좁은 화면: 겹쳐 뜨는 패널은 하나만
   applyLayout(); if (b.dataset.ui === 'files' && UI.files) renderAssets(); if (b.dataset.ui === 'props') renderProps(); }));
-$('#pages').addEventListener('click', (e) => { const b = e.target.closest('[data-page]'); if (b && P) setPage(b.dataset.page); });
 // 위 줄(파일·화면·속성)과 타임라인 사이 높이 조절
 $('#edSplit').addEventListener('pointerdown', (e) => {
   const el = e.currentTarget; el.setPointerCapture(e.pointerId); el.classList.add('on');
@@ -58,10 +48,19 @@ new ResizeObserver(() => { renderTimeline(); }).observe($('#tl'));
 // 미리보기 위 도구: 격자·안전 영역, 미리보기 품질
 function renderPvTools() {
   const q = { 1: 'Full', 0.5: '½', 0.25: '¼' }[UI.pq] || 'Full';
-  $('#pvTools').innerHTML = `<button data-pv="guides" class="${UI.guides ? 'on' : ''}" title="격자 · 안전 영역" aria-pressed="${!!UI.guides}">${IC.grid}</button><button data-pv="pq" title="미리보기 품질">${q}</button>`;
+  const fs = document.fullscreenElement === $('#pv');
+  $('#pvTools').innerHTML = `<button data-pv="play" title="${playing ? 'Pause' : 'Play'} (Space)" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? IC.pause : IC.play}</button><button data-pv="guides" class="${UI.guides ? 'on' : ''}" title="격자 · 안전 영역" aria-pressed="${!!UI.guides}">${IC.grid}</button><button data-pv="pq" title="미리보기 품질">${q}</button><button data-pv="fs" title="${fs ? 'Exit full screen' : 'Full screen'}" aria-label="${fs ? 'Exit full screen' : 'Full screen'}">${fs ? IC.shrink : IC.expand}</button>`;
 }
+function toggleFullscreen() {
+  const el = $('#pv');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here.'));
+}
+document.addEventListener('fullscreenchange', () => { if (P) { renderPvTools(); fitPreview(); } });
 $('#pvTools').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-pv]'); if (!b) return;
+  const b = e.target.closest('[data-pv]'); if (!b || !P) return;
+  if (b.dataset.pv === 'play') { togglePlay(); return; }
+  if (b.dataset.pv === 'fs') { toggleFullscreen(); return; }
   if (b.dataset.pv === 'guides') UI.guides = !UI.guides;
   else { const qs = [1, 0.5, 0.25]; UI.pq = qs[(qs.indexOf(+UI.pq) + 1) % qs.length]; }
   saveUI(); renderPvTools(); fitPreview(); requestRender();
@@ -101,8 +100,25 @@ function clipHTML(c) {
   if (c.fadeOut > 0) inner += `<i class="fade r" style="width:${c.fadeOut * pps}px"></i>`;
   if (c.kind !== 'adjust' && w > 30) inner += `<i class="fh l" style="left:${clamp(c.fadeIn * pps - 4.5, 0, w - 9)}px" title="페이드 인"></i><i class="fh r" style="right:${clamp(c.fadeOut * pps - 4.5, 0, w - 9)}px" title="페이드 아웃"></i>`;
   if (c.kind === 'audio' || (c.kind === 'video' && sel)) inner += `<i class="gl" style="top:${(1 - clamp((c.props.volume ?? 100) / 100, 0, 1)) * 100}%" title="볼륨 ${Math.round(c.props.volume ?? 100)}"></i>`;
+  if (sel && hasKf(c)) inner += `<div class="kfs">${kfTimes(c).filter((t) => t <= c.dur + 1e-3).map((t) => `<i class="kd" data-kt="${t}" style="left:${t * pps}px" title="키프레임 ${fmtT(c.start + t)}"></i>`).join('')}</div>`;
   inner += '<i class="h l"></i><i class="h r"></i>';
   return `<div class="clip k-${c.kind}${sel ? ' sel' : ''}${missing ? ' missing' : ''}${graded ? ' graded' : ''}${c.link ? ' linked' : ''}" data-id="${c.id}" style="left:${c.start * pps}px;width:${w}px;${bg}">${inner}</div>`;
+}
+// 테이블의 키프레임 다이아: 클릭 = 그 시점으로, 끌기 = 그 시점의 키 전부 시간 이동
+function kfDrag(e, c, el) {
+  const t0 = +el.dataset.kt, x0 = e.clientX, base = clone(c.kf), before = snap(); let moved = false, nt = t0;
+  if (trackOf(c).lock) { setT(c.start + t0); return; }
+  el.setPointerCapture(e.pointerId);
+  el.onpointermove = (ev) => {
+    if (!moved && Math.abs(ev.clientX - x0) < 3) return; moved = true;
+    nt = +clamp(t0 + (ev.clientX - x0) / pps, 0, c.dur).toFixed(4); if (UI.snap && Math.abs(c.start + nt - T) * pps < 6) nt = +(T - c.start).toFixed(4);
+    c.kf = {}; for (const k in base) { c.kf[k] = base[k].filter((q) => Math.abs(q.t - t0) > 1e-3 && Math.abs(q.t - nt) > kfTol()).concat(base[k].filter((q) => Math.abs(q.t - t0) <= 1e-3).map((q) => ({ ...q, t: nt }))).sort((a, b) => a.t - b.t); }
+    el.style.left = nt * pps + 'px'; requestRender();
+  };
+  el.onpointerup = el.onpointercancel = () => {
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    if (moved) { if (snap() !== before) pushUndo(before); changed(); } else setT(c.start + t0);
+  };
 }
 function transHTML(tr) {
   const v = transValid(tr); if (!v) return '';
@@ -251,6 +267,7 @@ tlRows.addEventListener('pointerdown', (e) => {
   const locked = !!trackOf(c).lock;
   if (UI.tool === 'blade' && !locked) { let t = laneT(lane, e.clientX); if (UI.snap && Math.abs(t - T) * pps < 8) t = T; bladeAt(c, t); return; }
   if (addKey) { toggleSel(c.id); return; }
+  if (e.target.classList.contains('kd')) { kfDrag(e, c, e.target); return; }
   const cl = e.target.classList;
   const mode = cl.contains('h') ? (cl.contains('l') ? 'l' : 'r') : cl.contains('fh') ? (cl.contains('l') ? 'fi' : 'fo') : cl.contains('gl') ? 'gain' : 'move';
   const group = mode === 'move' && SELS.has(c.id) && SELS.size > 1;
@@ -276,7 +293,7 @@ tlRows.addEventListener('pointerdown', (e) => {
   const nb0 = nb && { start: nb.start, dur: nb.dur, in: nb.in };
   const nbEl = nb && $(`.clip[data-id="${nb.id}"]`, tlRows);
   const els = new Map(moving.map((x) => [x.id, x.id === c.id ? clipEl : $(`.clip[data-id="${x.id}"]`, tlRows)]));
-  const box = clipEl.getBoundingClientRect();
+  const box = clipEl.getBoundingClientRect(); const kf0 = hasKf(c) ? clone(c.kf) : null;
   const kindOK = (x, ti) => { const tk = P.tracks[ti]; return tk && !tk.lock && fitsTrack(x.kind, tk); };
   clipEl.onpointermove = (ev) => {
     const dx = ev.clientX - x0, dy = ev.clientY - y0;
@@ -303,8 +320,8 @@ tlRows.addEventListener('pointerdown', (e) => {
       if (mode === 'fi') c.fadeIn = v; else c.fadeOut = v;
       refreshClipEl(clipEl, c);
     } else if (mode === 'gain') {
-      c.props.volume = Math.round(clamp(100 * (1 - (ev.clientY - box.top) / box.height), 0, 100));
-      const g = $('.gl', clipEl); if (g) { g.style.top = (100 - c.props.volume) + '%'; g.title = '볼륨 ' + c.props.volume; } drawWaves();
+      const vol = Math.round(clamp(100 * (1 - (ev.clientY - box.top) / box.height), 0, 100)); kset(c, 'p.volume', vol);
+      const g = $('.gl', clipEl); if (g) { g.style.top = (100 - vol) + '%'; g.title = '볼륨 ' + vol; } drawWaves(); updatePropInputs();
     } else if (rollOk) {
       const cut0 = mode === 'r' ? s0 + d0 : s0; const a = mode === 'r' ? c : nb, b = mode === 'r' ? nb : c;
       const a0 = mode === 'r' ? { start: s0, dur: d0, in: i0 } : nb0, b0 = mode === 'r' ? nb0 : { start: s0, dur: d0, in: i0 };
@@ -318,6 +335,7 @@ tlRows.addEventListener('pointerdown', (e) => {
       const minS = Math.max(lo, timed(c) ? (c.reverse ? s0 + d0 - (mdur - i0) / sp : s0 - i0 / sp) : 0);
       s = clamp(s, minS, s0 + d0 - 0.1);
       c.start = s; c.dur = s0 + d0 - s; if (timed(c) && !c.reverse) c.in = Math.max(0, i0 + (s - s0) * sp);
+      if (kf0) shiftKeys(c, kf0, s0 - s);
       clipEl.style.left = c.start * pps + 'px'; clipEl.style.width = c.dur * pps + 'px';
     } else {
       let end = snapTo(s0 + d0 + dt, edges);
@@ -630,6 +648,7 @@ function splitClip(c, t) {
   c.dur = t - c.start;
   c.fadeOut = 0; n.fadeIn = 0; c.fadeIn = Math.min(c.fadeIn, c.dur); n.fadeOut = Math.min(n.fadeOut, n.dur);
   if (c.anim) { c.anim.out = 'none'; n.anim.in = 'none'; }
+  splitKeys(c, n, t - c.start);
   for (const tr of P.transitions) if (tr.a === c.id) tr.a = n.id;
   P.clips.push(n); return n;
 }
@@ -692,34 +711,62 @@ function addTransition(type, ti, t, tol = Infinity) {
 /* ================= preview: pick + move + handles ================= */
 const toProject = (e) => { const r = pv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * P.w, y: (e.clientY - r.top) / r.height * P.h }; };
 function hitClip(c, pt) {
-  const p = c.props, b = clipBox(c), r = -(p.rot || 0) * Math.PI / 180;
+  c = evalClip(c, T); const p = c.props, b = clipBox(c), r = -(p.rot || 0) * Math.PI / 180;
   let dx = pt.x - p.x, dy = pt.y - p.y; const x = dx * Math.cos(r) - dy * Math.sin(r), y = dx * Math.sin(r) + dy * Math.cos(r);
   dx = x * (p.flipX ? -1 : 1) + p.x; dy = y * (p.flipY ? -1 : 1) + p.y;
   return dx >= b.x && dx <= b.x + b.w && dy >= b.y && dy <= b.y + b.h;
 }
 function handleDrag(e, c, pt) {
-  const h = handlePts(c), th = 11 * h.k, p = c.props;
+  const h = handlePts(c), th = 11 * h.k, p = evalClip(c, T).props;
   const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th;
   const mode = near(h.top) ? 'rot' : h.corners.some(near) ? 'scale' : null; if (!mode) return false;
   e.preventDefault(); pv.setPointerCapture(e.pointerId);
-  const before = snap(), s0 = p.scale, r0 = p.rot || 0, d0 = Math.max(1, Math.hypot(pt.x - p.x, pt.y - p.y));
+  const before = snap(), s0 = p.scale, d0 = Math.max(1, Math.hypot(pt.x - p.x, pt.y - p.y));
   let moved = false;
   pv.onpointermove = (ev) => {
     const q = toProject(ev); moved = true;
-    if (mode === 'scale') p.scale = clamp(Math.round(s0 * Math.hypot(q.x - p.x, q.y - p.y) / d0), 5, 1000);
-    else { let a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90; if (a > 180) a -= 360; if (ev.shiftKey) a = Math.round(a / 15) * 15; p.rot = Math.round(a); }
+    if (mode === 'scale') kset(c, 'p.scale', clamp(Math.round(s0 * Math.hypot(q.x - p.x, q.y - p.y) / d0), 5, 1000));
+    else { let a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI + 90; if (a > 180) a -= 360; if (ev.shiftKey) a = Math.round(a / 15) * 15; kset(c, 'p.rot', Math.round(a)); }
+    requestRender(); updatePropInputs();
+  };
+  pv.onpointerup = pv.onpointercancel = () => { pv.onpointermove = pv.onpointerup = pv.onpointercancel = null; if (moved && snap() !== before) { pushUndo(before); scheduleSave(); } requestRender(); };
+  return true;
+}
+function maskPointer(e, c, pt) {
+  const h = maskHandles(c), ev0 = h.e, k = P.w / pv.getBoundingClientRect().width || 1, th = 10 * k;
+  const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th;
+  const loc = (q) => projectToLocal(ev0, q);
+  if (c.mask.type === 'pen' && penDraw) {
+    e.preventDefault();
+    if (h.pts.length >= 3 && near(h.pts[0])) { penDraw = false; renderProps(); requestRender(); return true; }
+    const l = loc(pt); edit(() => { c.mask.pts = [...(c.mask.pts || []), [+l.u.toFixed(4), +l.v.toFixed(4)]]; }); return true;
+  }
+  let mode = null, idx = -1;
+  if (c.mask.type === 'pen') { idx = h.pts.findIndex(near); if (idx >= 0) mode = 'pt'; }
+  else { idx = h.corners.findIndex(near); if (idx >= 0) mode = 'corner'; else if (near(h.center)) mode = 'center'; }
+  if (!mode) return false;
+  e.preventDefault(); pv.setPointerCapture(e.pointerId);
+  const before = snap(), m0 = { ...ev0.mask }, l0 = loc(pt); let moved = false;
+  pv.onpointermove = (ev) => {
+    const l = loc(toProject(ev)); moved = true;
+    if (mode === 'pt') c.mask.pts[idx] = [+l.u.toFixed(4), +l.v.toFixed(4)];
+    else if (mode === 'center') { kset(c, 'm.x', Math.round((m0.x + (l.u - l0.u) * 100) * 10) / 10); kset(c, 'm.y', Math.round((m0.y + (l.v - l0.v) * 100) * 10) / 10); }
+    else { kset(c, 'm.w', Math.round(Math.abs(l.u * 100 - m0.x) * 20) / 10); kset(c, 'm.h', Math.round(Math.abs(l.v * 100 - m0.y) * 20) / 10); }
     requestRender(); updatePropInputs();
   };
   pv.onpointerup = pv.onpointercancel = () => { pv.onpointermove = pv.onpointerup = pv.onpointercancel = null; if (moved && snap() !== before) { pushUndo(before); scheduleSave(); } requestRender(); };
   return true;
 }
 pv.addEventListener('pointermove', (e) => {
-  if (!P || pv.onpointermove) return; const hc = handleClip(); if (!hc) { pv.style.cursor = ''; return; }
+  if (!P || pv.onpointermove) return;
+  const mc = !playing && maskEditClip();
+  if (mc) { if (mc.mask.type === 'pen' && penDraw) { pv.style.cursor = 'crosshair'; return; } const pt = toProject(e), h = maskHandles(mc), th = 10 * (P.w / pv.getBoundingClientRect().width || 1); const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th; if ((h.pts || []).some(near) || (h.corners || []).some(near)) { pv.style.cursor = 'pointer'; return; } if (h.center && near(h.center)) { pv.style.cursor = 'move'; return; } } const hc = handleClip(); if (!hc) { pv.style.cursor = ''; return; }
   const pt = toProject(e), h = handlePts(hc), th = 11 * h.k; const near = (q) => Math.hypot(q.x - pt.x, q.y - pt.y) < th;
   pv.style.cursor = near(h.top) ? 'grab' : h.corners.some(near) ? 'nwse-resize' : '';
 });
 pv.addEventListener('pointerdown', (e) => {
   if (!P) return; const pt = toProject(e);
+  const mc = !playing && maskEditClip(); if (mc && maskPointer(e, mc, pt)) return;
   const hc = handleClip(); if (hc && handleDrag(e, hc, pt)) return;
   const pickable = (x) => x.kind !== 'audio' && x.kind !== 'adjust' && activeAt(x, T) && !trackOf(x).hide && hitClip(x, pt);
   let c = selClip(); if (!(c && pickable(c))) {
@@ -731,13 +778,13 @@ pv.addEventListener('pointerdown', (e) => {
   if (!c || trackOf(c).lock) return;
   e.preventDefault(); pv.setPointerCapture(e.pointerId);
   const moving = selClips().filter((x) => x.props && 'x' in x.props && unlocked(x));
-  const start = new Map(moving.map((x) => [x.id, [x.props.x, x.props.y]]));
+  const start = new Map(moving.map((x) => { const q = evalClip(x, T).props; return [x.id, [q.x, q.y]]; }));
   const before = snap(); const [x0, y0] = start.get(c.id); let moved = false;
   pv.onpointermove = (ev) => {
     const q = toProject(ev); let x = Math.round(x0 + q.x - pt.x), y = Math.round(y0 + q.y - pt.y);
     const th = 12 * P.w / pv.getBoundingClientRect().width;
     if (Math.abs(x - P.w / 2) < th) x = Math.round(P.w / 2); if (Math.abs(y - P.h / 2) < th) y = Math.round(P.h / 2);
-    for (const m of moving) { const [a, b] = start.get(m.id); m.props.x = a + x - x0; m.props.y = b + y - y0; }
+    for (const m of moving) { const [a, b] = start.get(m.id); kset(m, 'p.x', a + x - x0); kset(m, 'p.y', b + y - y0); }
     moved = true; requestRender(); updatePropInputs();
   };
   pv.onpointerup = pv.onpointercancel = () => { pv.onpointermove = pv.onpointerup = pv.onpointercancel = null; if (moved) { pushUndo(before); scheduleSave(); } requestRender(); };

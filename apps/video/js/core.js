@@ -1,6 +1,6 @@
 'use strict';
 // EPVIDEO — helpers, storage, media, project model, undo/save, media elements. Classic scripts share one global scope (loaded in order from index.html).
-const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade } = window.EPV_LIB;
+const { Muxer, ArrayBufferTarget, createGrader, DEFAULT_GRADE, GRADE_SECTIONS, SECTION_KEYS, LOOKS, EFFECTS, EFFECT_INDEX, newEffect: newEffect0, curveFn, curvesIdentity, IDENTITY_CURVE, gradeIsDefault, needsGrade } = window.EPV_LIB;
 
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -55,6 +55,9 @@ const IC = {
   sparkle: SVG('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
   trans: SVG('<rect x="3" y="6" width="9" height="12" rx="1.5"/><path d="M12 6h7.5A1.5 1.5 0 0 1 21 7.5v9a1.5 1.5 0 0 1-1.5 1.5H12" stroke-dasharray="2 2"/><path d="M9 12h6M13 10l2 2-2 2"/>'),
   filter: SVG('<circle cx="9" cy="9.5" r="5.5"/><circle cx="15" cy="9.5" r="5.5"/><circle cx="12" cy="14.5" r="5.5"/>', ' style="stroke-width:1.5"'),
+  expand: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', ' style="stroke-width:2"'),
+  shrink: SVG('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', ' style="stroke-width:2"'),
+  grip: SVG('<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>', ' style="fill:currentColor;stroke:none"'),
   grid: SVG('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16M15 4v16M3 9.3h18M3 14.7h18"/>', ' style="stroke-width:1.4"'),
 };
 // 텍스트 스타일 프리셋 (에셋 레일 · 텍스트)
@@ -72,8 +75,12 @@ const TEXT_PRESETS = [
 ];
 const FONTS = ['Asta Sans', 'Inter', 'Montserrat', 'Black Han Sans', 'Do Hyeon', 'Nanum Myeongjo', 'Nanum Pen Script', 'serif', 'monospace'];
 const TRANSITIONS = [['dissolve', '디졸브'], ['dipBlack', '검정 페이드'], ['dipWhite', '흰색 페이드'], ['slide', '슬라이드'], ['push', '밀기'], ['wipe', '와이프'], ['zoom', '줌'], ['blur', '블러'], ['glitch', '글리치'], ['circle', '원형']];
-const ANIM_IN = [['none', '없음'], ['fade', '페이드'], ['pop', '튀어오름'], ['zoom', '줌'], ['slideUp', '아래서 위로'], ['slideLeft', '옆에서'], ['typewriter', '타자기']];
-const ANIM_OUT = [['none', '없음'], ['fade', '페이드'], ['pop', '작아지기'], ['zoom', '줌'], ['slideDown', '아래로'], ['slideLeft', '옆으로']];
+const ANIM_CH = [['chFade', '글자 페이드'], ['chPop', '글자 튀어오름'], ['chUp', '글자 올라오기'], ['wordFade', '단어 페이드']];
+const ANIM_IN = [['none', '없음'], ['fade', '페이드'], ['pop', '튀어오름'], ['zoom', '줌'], ['slideUp', '아래서 위로'], ['slideLeft', '옆에서'], ['typewriter', '타자기'], ...ANIM_CH];
+const ANIM_OUT = [['none', '없음'], ['fade', '페이드'], ['pop', '작아지기'], ['zoom', '줌'], ['slideDown', '아래로'], ['slideLeft', '옆으로'], ...ANIM_CH];
+const TEXT_ONLY_ANIM = new Set(['typewriter', ...ANIM_CH.map((a) => a[0])]);
+const BLENDS = [['source-over', '보통'], ['multiply', '곱하기'], ['screen', '스크린'], ['overlay', '오버레이'], ['soft-light', '소프트 라이트'], ['hard-light', '하드 라이트'], ['lighter', '더하기'], ['difference', '차이'], ['exclusion', '제외'], ['darken', '어둡게'], ['lighten', '밝게'], ['color-dodge', '색상 닷지'], ['color-burn', '색상 번'], ['hue', '색조'], ['saturation', '채도'], ['color', '색'], ['luminosity', '광도']];
+const EASES = [['linear', '선형'], ['inout', '부드럽게'], ['in', '가속'], ['out', '감속'], ['hold', '정지']];
 const PLAYTRI = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
 const FOLDER_TILE = '<svg viewBox="0 0 66 50" width="66" height="50"><path d="M2 8a4 4 0 0 1 4-4h17l5 5h32a4 4 0 0 1 4 4v1H2z" fill="#5b95cf"/><path d="M2 14h62l-3 32a4 4 0 0 1-4 3.6H9A4 4 0 0 1 5 46z" fill="#6fa8dc"/></svg>';
 const BADGE = {
@@ -265,13 +272,16 @@ function newProject(w, h) {
 }
 const defaultTracks = () => ['Text', 'Text2', 'V1', 'V2', 'A1', 'A2'].map((name, i) => ({ id: uid(), name, color: TRACK_COLORS[i], kind: i >= 4 ? 'audio' : 'video' }));
 // 옛 프로젝트(props.bright/sat)와 붙여넣은 클립을 지금 구조로 맞춘다
+const newEffect = (id) => ({ ...newEffect0(id), id: uid() });
 function migrateClip(c) {
   c.props = c.props || {};
+  if (c.kf && typeof c.kf === 'object') { for (const k in c.kf) if (!Array.isArray(c.kf[k]) || !c.kf[k].length) delete c.kf[k]; if (!Object.keys(c.kf).length) delete c.kf; } else delete c.kf;
   if (VISUAL(c)) {
     c.grade = { ...(c.grade || {}) };
     if (c.props.bright !== undefined && c.props.bright !== 100 && c.grade.bright === undefined) c.grade.bright = clamp(c.props.bright - 100, -100, 100);
     if (c.props.sat !== undefined && c.props.sat !== 100 && c.grade.sat === undefined) c.grade.sat = c.props.sat;
     if (!Array.isArray(c.fx)) c.fx = [];
+    for (const fx of c.fx) if (!fx.id) fx.id = uid();
   }
   delete c.props.bright; delete c.props.sat;
   if (c.kind !== 'audio' && c.kind !== 'adjust') { if (c.props.rot === undefined) c.props.rot = 0; }
@@ -314,6 +324,79 @@ function mediaTime(c, t) {
   const s = c.speed || 1, rel = t - c.start;
   const v = c.reverse ? c.in + (c.dur - rel) * s : c.in + rel * s;
   return clamp(v, 0, c.media && c.media.duration ? Math.max(0, c.media.duration - 0.001) : Infinity);
+}
+/* ---- 키프레임 ----
+   c.kf = { 'p.x': [{ t, v, e }] } — t 는 클립 시작 기준(초), e 는 다음 키까지의 이징.
+   키: p.x p.y p.scale p.rot p.opacity p.volume / g.<색보정> / fx.<효과 id>.<값> / m.<마스크 값> */
+const EASE_F = { linear: (k) => k, in: (k) => k * k * k, out: (k) => 1 - (1 - k) ** 3, inout: (k) => k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2, hold: () => 0 };
+const KF_P = new Set(['x', 'y', 'scale', 'rot', 'opacity', 'volume']);
+const KF_M = new Set(['x', 'y', 'w', 'h', 'feather', 'expand']);
+const kfOf = (c, key) => c && c.kf && c.kf[key] && c.kf[key].length ? c.kf[key] : null;
+const hasKf = (c) => !!(c && c.kf && Object.keys(c.kf).some((k) => c.kf[k].length));
+const kfTol = () => 0.5 / ((P && P.fps) || 30);
+function effDef(type, k) { const d = EFFECTS[EFFECT_INDEX[type]]; const r = d && d.p.find((q) => q[0] === k); return r ? r[4] : 0; }
+function baseVal(c, key) {
+  const [a, b, d] = key.split('.');
+  if (a === 'p') return c.props[b] ?? (b === 'opacity' || b === 'volume' || b === 'scale' ? 100 : 0);
+  if (a === 'g') return (c.grade && typeof c.grade[b] === 'number') ? c.grade[b] : DEFAULT_GRADE[b];
+  if (a === 'fx') { const f = (c.fx || []).find((q) => q.id === b); return f ? (f[d] ?? effDef(f.type, d)) : 0; }
+  if (a === 'm') return c.mask ? c.mask[b] ?? 0 : 0;
+  return 0;
+}
+function setBase(c, key, v) {
+  const [a, b, d] = key.split('.');
+  if (a === 'p') c.props[b] = v;
+  else if (a === 'g') { c.grade = c.grade || {}; c.grade[b] = v; delete c.grade._p; }
+  else if (a === 'fx') { const f = (c.fx || []).find((q) => q.id === b); if (f) f[d] = v; }
+  else if (a === 'm' && c.mask) c.mask[b] = v;
+}
+function interpKeys(ks, lt) {
+  if (lt <= ks[0].t) return ks[0].v; const L = ks[ks.length - 1]; if (lt >= L.t) return L.v;
+  let i = 0; while (i < ks.length - 2 && lt >= ks[i + 1].t) i++;
+  const a = ks[i], b = ks[i + 1]; const k = (lt - a.t) / Math.max(1e-6, b.t - a.t);
+  return a.v + (b.v - a.v) * (EASE_F[a.e] || EASE_F.linear)(clamp(k, 0, 1));
+}
+function valueAt(c, key, t) { const ks = kfOf(c, key); return ks ? interpKeys(ks, t - c.start) : baseVal(c, key); }
+// 키프레임 값을 입힌 얕은 사본 (그리기·소리 전용)
+function evalClip(c, t) {
+  if (!hasKf(c)) return c;
+  const o = { ...c, props: { ...c.props } }; let g = null, fx = null, m = null;
+  for (const key in c.kf) {
+    if (!c.kf[key].length) continue;
+    const v = interpKeys(c.kf[key], t - c.start); const [a, b, d] = key.split('.');
+    if (a === 'p') o.props[b] = v;
+    else if (a === 'g') { g = g || (o.grade = { ...c.grade }); g[b] = v; }
+    else if (a === 'fx') { fx = fx || (o.fx = (c.fx || []).map((q) => ({ ...q }))); const q = fx.find((z) => z.id === b); if (q) q[d] = v; }
+    else if (a === 'm' && c.mask) { m = m || (o.mask = { ...c.mask }); m[b] = v; }
+  }
+  return o;
+}
+const keyIdx = (ks, lt) => ks ? ks.findIndex((k) => Math.abs(k.t - lt) <= kfTol()) : -1;
+const localT = (c, t) => +clamp(t - c.start, 0, c.dur).toFixed(4);
+function setKey(c, key, t, v) {
+  c.kf = c.kf || {}; const ks = c.kf[key] || (c.kf[key] = []); const lt = localT(c, t); const i = keyIdx(ks, lt);
+  if (i >= 0) ks[i].v = v; else { ks.push({ t: lt, v, e: 'linear' }); ks.sort((a, b) => a.t - b.t); }
+}
+// 애니메이션 중이면 재생 위치에 키, 아니면 기본값
+function kset(c, key, v, t = T) { if (kfOf(c, key)) setKey(c, key, t, v); else setBase(c, key, v); }
+function toggleKey(c, key, t = T) {
+  const ks = kfOf(c, key); const lt = localT(c, t); const i = keyIdx(ks, lt);
+  if (i >= 0) { ks.splice(i, 1); if (!ks.length) { setBase(c, key, valueAt(c, key, t)); delete c.kf[key]; } }
+  else setKey(c, key, t, valueAt(c, key, t));
+  if (c.kf && !Object.keys(c.kf).length) delete c.kf;
+}
+function clearKeys(c, key, t = T) { if (!kfOf(c, key)) return; setBase(c, key, valueAt(c, key, t)); delete c.kf[key]; if (!Object.keys(c.kf).length) delete c.kf; }
+const kfTimes = (c) => hasKf(c) ? [...new Set(Object.values(c.kf).flat().map((k) => +k.t.toFixed(3)))].sort((a, b) => a - b) : [];
+function shiftKeys(c, base, dt) { if (!base) return; c.kf = {}; for (const k in base) c.kf[k] = base[k].map((q) => ({ ...q, t: +(q.t + dt).toFixed(4) })); }
+// 분할: 앞 조각은 자르는 점까지, 뒤 조각은 그 뒤(경계에 보간값 키)
+function splitKeys(c, n, cut) {
+  if (!hasKf(c)) return; const a = {}, b = {};
+  for (const key in c.kf) {
+    const ks = c.kf[key], v = interpKeys(ks, cut), e = (ks.filter((q) => q.t <= cut).pop() || ks[0]).e;
+    a[key] = ks.filter((q) => q.t < cut - 1e-4).map((q) => ({ ...q })); a[key].push({ t: +cut.toFixed(4), v, e });
+    b[key] = [{ t: 0, v, e }, ...ks.filter((q) => q.t > cut + 1e-4).map((q) => ({ ...q, t: +(q.t - cut).toFixed(4) }))];
+  }
+  c.kf = a; n.kf = b;
 }
 // 클립 페이드(0~1): 영상·이미지·텍스트는 투명도, 오디오는 볼륨
 function fadeK(c, t) {
@@ -434,7 +517,7 @@ function syncPlaying(t, mute, rate = 1) {
     const el = mediaEl(c); if (!el) continue;
     if (liveAt(c, t)) {
       const target = mediaTime(c, t);
-      el.volume = clamp((c.props.volume ?? 100) / 100 * fadeK(c, t), 0, 1);
+      el.volume = clamp(valueAt(c, 'p.volume', t) / 100 * fadeK(c, t), 0, 1);
       el.muted = !!mute || !audible(c) || rate < 0 || c.reverse || !activeAt(c, t);
       if (rate < 0 || c.reverse) { if (!el.paused) el.pause(); if (Math.abs(el.currentTime - target) > 0.04) el.currentTime = target; continue; }
       const pr = clamp((c.speed || 1) * rate, 0.0625, 16); if (Math.abs(el.playbackRate - pr) > 1e-3) el.playbackRate = pr;
