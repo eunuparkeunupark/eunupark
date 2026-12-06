@@ -366,12 +366,15 @@ body.tablepage main { padding: 14px 12px 8px; }
 .stage { position: relative; }
 .col { position: relative; }
 .col.sel { outline: 2px solid #111; outline-offset: -2px; z-index: 2; }
-.hd { position: absolute; z-index: 3; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; border: 1.5px solid #111; cursor: crosshair; opacity: 0; pointer-events: none; transition: opacity .12s, transform .12s; box-sizing: border-box; }
-.hd-t { left: 50%; top: 5px; } .hd-b { left: 50%; top: calc(100% - 5px); }
-.hd-l { left: 5px; top: 50%; } .hd-r { left: calc(100% - 5px); top: 50%; }
-.col.sel .hd, .linking .col:hover .hd { opacity: 1; pointer-events: auto; }
-.hd:hover, .hd.target { transform: scale(1.5); background: #111; }
-.hd.used { background: #111; }
+.hd { position: absolute; z-index: 3; cursor: crosshair; pointer-events: none; }
+.hd::after { content: ''; position: absolute; background: #111; opacity: 0; transition: opacity .12s; }
+.hd-t { left: 0; right: 0; top: 0; height: 8px; } .hd-b { left: 0; right: 0; bottom: 0; height: 8px; }
+.hd-l { top: 0; bottom: 0; left: 0; width: 8px; } .hd-r { top: 0; bottom: 0; right: 0; width: 8px; }
+.hd-t::after { left: 0; right: 0; top: 0; height: 5px; } .hd-b::after { left: 0; right: 0; bottom: 0; height: 5px; }
+.hd-l::after { top: 0; bottom: 0; left: 0; width: 5px; } .hd-r::after { top: 0; bottom: 0; right: 0; width: 5px; }
+.col.sel .hd, .linking .col:hover .hd { pointer-events: auto; }
+.col.sel .hd:hover::after, .linking .hd:hover::after, .hd.target::after, .hd.from::after { opacity: 1; }
+.btns { z-index: 4; }
 .linking, .linking * { cursor: crosshair !important; user-select: none; }
 .links-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
 .lnk { fill: none; stroke: #111; stroke-width: 2; stroke-linecap: round; }

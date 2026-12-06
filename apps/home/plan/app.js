@@ -37,7 +37,7 @@
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
       groupsFor(sd[0]).forEach(function (g) {
         var lk = g.id + ':label', items = [];
-        for (var i = 0; i < sd[1]; i++) {
+        for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
           var n = get(g.id, i, 'n');
           if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') ? svcUrl(n) : '', c: get(g.id, i, 'c') });
         }
@@ -62,6 +62,14 @@
   }
   function set(gid, i, f, v) { st.v[gid + ':' + i + '|' + f] = v; }
 
+  // columns of one category row: its own count if it has one, else the side's count.
+  // Rows of a side always span the same width, so a row with more cells just has narrower cells.
+  var MAXC = 12;
+  function ncols(g, side) {
+    var o = st.cfg.n && st.cfg.n[g.id];
+    return o ? o : side === 'left' ? st.cfg.lc : st.cfg.rc;
+  }
+  function sideOf(gid) { return groupsFor('left').some(function (g) { return g.id === gid; }) ? 'left' : 'right'; }
   function groupsFor(side) {
     var arr = BOARD[side].slice();
     for (var i = arr.length; i < st.cfg.rows; i++) arr.push({ id: side[0] + (i + 1), name: '', color: '#e9e9e9', items: [] });
@@ -118,7 +126,7 @@
     var rows = st.cfg.rows, h = '';
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {
       h += '<div class="side" style="grid-template-rows:repeat(' + rows + ',auto)">';
-      groupsFor(s[0]).forEach(function (g) { h += group(g, s[1]); });
+      groupsFor(s[0]).forEach(function (g) { h += group(g, ncols(g, s[0])); });
       h += '</div>';
     });
     var b = document.getElementById('board');
@@ -172,8 +180,10 @@
   function cls() { return st.cl || (st.cl = []); }
   function hdEl(end) { return document.querySelector('#board [data-hd="' + end + '"]'); }
   function hdPos(el, box) {
-    var r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+    var r = el.getBoundingClientRect(), sd = el.dataset.hd.slice(-1);   // middle of that edge of the cell
+    var x = sd === 'l' ? r.left : sd === 'r' ? r.right : r.left + r.width / 2;
+    var y = sd === 't' ? r.top : sd === 'b' ? r.bottom : r.top + r.height / 2;
+    return { x: x - box.left, y: y - box.top };
   }
   var DIR = { t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] };
   function curve(p, ps, q, qs) {
@@ -203,7 +213,6 @@
       var ln = document.createElementNS(SVGNS, 'path'); ln.setAttribute('d', dd); ln.setAttribute('class', 'lnk');
       var t = document.createElementNS(SVGNS, 'title'); t.textContent = '클릭하면 삭제'; hit.appendChild(t);
       svg.appendChild(ln); svg.appendChild(hit);
-      [ea, eb].forEach(function (e) { e.classList.add('used'); });
     });
     if (linkDrag) {
       var tmp = document.createElementNS(SVGNS, 'path'); tmp.setAttribute('class', 'lnk tmp');
@@ -215,7 +224,6 @@
     selKey = key;
     document.querySelectorAll('#board .col.sel').forEach(function (c) { c.classList.remove('sel'); });
     if (key) { var k = key.split(':'); var c = document.querySelector('#board .col[data-g="' + k[0] + '"][data-i="' + k[1] + '"]'); if (c) c.classList.add('sel'); }
-    document.querySelectorAll('#board .hd.used').forEach(function (h) { h.classList.remove('used'); });
     drawLinks();
   }
   function moveLink(x, y) {
@@ -233,7 +241,7 @@
   function endLink(commit) {
     var d = linkDrag; if (!d) return;
     linkDrag = null; document.body.classList.remove('linking');
-    document.querySelectorAll('#board .hd.target').forEach(function (h) { h.classList.remove('target'); });
+    document.querySelectorAll('#board .hd.target, #board .hd.from').forEach(function (h) { h.classList.remove('target', 'from'); });
     if (commit && d.to) {
       var dup = cls().some(function (L) { return (L.a === d.from && L.b === d.to) || (L.a === d.to && L.b === d.from); });
       if (!dup) { cls().push({ a: d.from, b: d.to }); persist(); }
@@ -248,6 +256,7 @@
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       select(hd.dataset.hd.slice(0, -2));
       linkDrag = { from: hd.dataset.hd, x: e.clientX, y: e.clientY };
+      hd.classList.add('from');
       document.body.classList.add('linking');
       drawLinks(); return;
     }
@@ -255,7 +264,7 @@
     select(col ? col.dataset.g + ':' + col.dataset.i : null);
   }, true);
   document.getElementById('stage').addEventListener('pointerdown', function (e) {
-    if (!e.target.closest('#board') && !e.target.closest('.lnk-hit')) select(null);
+    if (!e.target.closest('#board, .lnk-hit, .side-ctl')) select(null);
   });
   window.addEventListener('pointermove', function (e) { if (linkDrag) { e.preventDefault(); moveLink(e.clientX, e.clientY); } });
   window.addEventListener('pointerup', function () { endLink(true); });
@@ -295,10 +304,28 @@
     st.cfg[key] = v; persist(); render();
   }
   // left + / − = columns of the left table, right + / − = columns of the right table
-  document.getElementById('addL').addEventListener('click', function () { bump('lc', 1, 1, 8); });
-  document.getElementById('subL').addEventListener('click', function () { bump('lc', -1, 1, 8); });
-  document.getElementById('addR').addEventListener('click', function () { bump('rc', 1, 1, 8); });
-  document.getElementById('subR').addEventListener('click', function () { bump('rc', -1, 1, 8); });
+  // With a cell selected on that side: only its category row gets one more / one less cell (same width, narrower cells).
+  // Nothing selected: every row on that side.
+  function bumpSide(side, d) {
+    var n = st.cfg.n || (st.cfg.n = {});
+    var gid = selKey && selKey.split(':')[0];
+    if (gid && sideOf(gid) === side) {
+      var g = gmap[gid], v = ncols(g, side) + d;
+      if (v < 1 || v > MAXC) return;
+      n[gid] = v;
+      if (+selKey.split(':')[1] >= v) selKey = null;
+    } else {
+      var key = side === 'left' ? 'lc' : 'rc', base = st.cfg[key] + d;
+      if (base < 1 || base > MAXC) return;
+      st.cfg[key] = base;
+      groupsFor(side).forEach(function (g) { if (n[g.id]) n[g.id] = Math.max(1, Math.min(MAXC, n[g.id] + d)); });
+    }
+    persist(); render();
+  }
+  document.getElementById('addL').addEventListener('click', function () { bumpSide('left', 1); });
+  document.getElementById('subL').addEventListener('click', function () { bumpSide('left', -1); });
+  document.getElementById('addR').addEventListener('click', function () { bumpSide('right', 1); });
+  document.getElementById('subR').addEventListener('click', function () { bumpSide('right', -1); });
   document.getElementById('addB').addEventListener('click', function () { bump('rows', 1, 1, 10); });
   document.getElementById('subB').addEventListener('click', function () { bump('rows', -1, 1, 10); });
 
@@ -369,7 +396,9 @@
     remapLinks(function (e) { var g = e.split(':')[0]; return g === a ? b + e.slice(a.length) : g === b ? a + e.slice(b.length) : e; });
     st.v[a + ':label|n'] = bn; st.v[b + ':label|n'] = an;
     st.v[a + ':label|color'] = bc; st.v[b + ':label|color'] = ac;
-    for (var i = 0; i < 8; i++) FIELDS.forEach(function (f) {
+    var na = ncols(ga, sideOf(a)), nb = ncols(gb, sideOf(b)), nn = st.cfg.n || (st.cfg.n = {});
+    nn[a] = nb; nn[b] = na;
+    for (var i = 0; i < MAXC; i++) FIELDS.forEach(function (f) {
       var va = get(a, i, f), vb = get(b, i, f);
       set(a, i, f, vb); set(b, i, f, va);
     });
@@ -382,7 +411,7 @@
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
       groupsFor(sd[0]).forEach(function (g) {
         var lk = g.id + ':label', name = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, lines = [];
-        for (var i = 0; i < sd[1]; i++) {
+        for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
           var n = get(g.id, i, 'n'), sub = get(g.id, i, 's'), m = get(g.id, i, 'm');
           if (!n && !sub && !m) continue;
           var line = '- ' + (n || '(이름 없음)') + (sub ? ' (' + sub + ')' : '');
