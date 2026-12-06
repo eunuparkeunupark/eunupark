@@ -6,6 +6,31 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function label(n) { return (n === 'WhyHot' ? n : n.replace(/^Why/i, '')).toUpperCase(); }
 
+  // 목록은 관리자 화면 Plan 에 저장된 표에서 온다(auth.eunupark.com/api/services). 못 받으면 data.js 의 기본 표.
+  var CACHE = 'ep_services';
+  function paint(list) {
+    list = list.slice().sort(function (a, b) {
+      var ia = FIRST.indexOf(a.n), ib = FIRST.indexOf(b.n);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    document.getElementById('tags').innerHTML = list.map(function (r, i) {
+      return '<a class="tag" href="' + esc(r.u) + '" target="_blank" rel="noopener" style="--c:' + esc(r.c) + ';--ink:#fff;--i:' + i + '">' +
+        '<span>' + esc(label(r.n)) + '</span></a>';
+    }).join('');
+  }
+  var shown = '';
+  function show(list) { var k = JSON.stringify(list); if (k !== shown) { shown = k; paint(list); } }
+  try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (Array.isArray(c) && c.length) show(c); } catch (e) {}
+  var fallback = setTimeout(function () { if (!shown) show(defaults()); }, 2500);
+  fetch('https://auth.eunupark.com/api/services').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    clearTimeout(fallback);
+    if (d && Array.isArray(d.services) && d.services.length) {
+      show(d.services);
+      try { localStorage.setItem(CACHE, JSON.stringify(d.services)); } catch (e) {}
+    } else if (!shown) show(defaults());
+  }).catch(function () { clearTimeout(fallback); if (!shown) show(defaults()); });
+
+  function defaults() {
   var list = [];
   ['left', 'right'].forEach(function (side) {
     var cols = side === 'left' ? cfg.lc : cfg.rc;
@@ -16,13 +41,6 @@
       }
     });
   });
-  list.sort(function (a, b) {
-    var ia = FIRST.indexOf(a.n), ib = FIRST.indexOf(b.n);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-  });
-
-  document.getElementById('tags').innerHTML = list.map(function (r, i) {
-    return '<a class="tag" href="' + esc(r.u) + '" target="_blank" rel="noopener" style="--c:' + esc(r.c) + ';--ink:#fff;--i:' + i + '">' +
-      '<span>' + esc(label(r.n)) + '</span></a>';
-  }).join('');
+  return list;
+  }
 })();
