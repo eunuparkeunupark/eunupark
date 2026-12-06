@@ -12,8 +12,17 @@ const saveUI = () => { try { localStorage.setItem('epmusic-ui', JSON.stringify(U
 function applyLayout() {
   $('#pl').hidden = !UI.pl; $('#pr').hidden = !UI.pr; $('#fp').hidden = !UI.files;
   if (UI.files) initFolder();
-  $('#pl').style.flex = '1 1 0'; $('#pr').style.flex = UI.pl ? '1.25 1 0' : '1 1 0';
+  const r = clamp(+UI.plr || 0.44, 0.12, 0.88);
+  $('#pl').style.flex = UI.pr ? `${r} 1 0` : '1 1 0'; $('#pr').style.flex = UI.pl ? `${1 - r} 1 0` : '1 1 0';
+  $('#fp').style.width = UI.fpW && innerWidth > 760 ? `${UI.fpW}px` : '';
   $$('.ed-top [data-ui]').forEach((b) => b.classList.toggle('on', !!UI[b.dataset.ui]));
+}
+/* Drag the gaps: Files | (Playlist / Piano roll). Double-click resets. */
+function initGutters() {
+  gutter($('#edBody'), (g, pos) => { if (g.its[g.i].id !== 'fp') return; const half = (g.b.left - g.a.right) / 2; UI.fpW = Math.round(clamp(pos - g.a.left - half, 180, 560)); applyLayout(); saveUI(); },
+    () => { delete UI.fpW; applyLayout(); saveUI(); });
+  gutter($('#edBody .ed-col'), (g, pos) => { const half = (g.b.top - g.a.bottom) / 2, tot = g.b.bottom - g.a.top - half * 2; UI.plr = +clamp((pos - g.a.top - half) / tot, 0.12, 0.88).toFixed(3); applyLayout(); saveUI(); },
+    () => { delete UI.plr; applyLayout(); saveUI(); });
 }
 function setMode(m) { PB.mode = m; renderTransport(); }
 
@@ -196,7 +205,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer(); initGutters();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, wavBlob, songEnd };
 window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });

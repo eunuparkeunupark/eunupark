@@ -313,6 +313,11 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 .lib .none{padding:8px 10px;font-size:12px;color:var(--muted)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
 #toast.on{opacity:1}
+#gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
+#gutHint.x{width:4px;height:46px}
+#gutHint.y{width:46px;height:4px}
+#gutHint.on{background:#7a7a82}
+
 
 @media (max-width:760px){
   #editor{padding:10px;gap:10px}
@@ -456,6 +461,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <div id="toast" role="status"></div>
 
 <script defer src="js/core.js"></script>
+<script defer src="js/gutter.js"></script>
 <script defer src="js/plugins.js"></script>
 <script defer src="js/fx.js"></script>
 <script defer src="js/audio.js"></script>

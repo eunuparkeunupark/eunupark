@@ -108,6 +108,15 @@ async function deleteProject(id) {
 }
 
 /* ================= 시작 ================= */
+/* Panel size from the gutter (saved in this browser). */
+const PS = (() => { try { return { w: 0, h: 0, ...JSON.parse(localStorage.getItem('epimage-panel') || '{}') }; } catch { return { w: 0, h: 0 }; } })();
+function panelSize(save) {
+  const b = $('#editor .ed-body'), off = $('#editor').classList.contains('nopanel'), narrow = innerWidth <= 860;
+  b.style.gridTemplateColumns = !off && !narrow && PS.w ? `minmax(0,1fr) ${PS.w}px` : '';
+  b.style.gridTemplateRows = !off && narrow && PS.h ? `minmax(0,1fr) ${PS.h}%` : '';
+  if (save) try { localStorage.setItem('epimage-panel', JSON.stringify(PS)); } catch {}
+}
+
 (async () => {
   $('#bCompare').innerHTML = IC.compare; $('#bClip').innerHTML = IC.clip; $('#bPanel').innerHTML = IC.panel;
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
@@ -129,7 +138,15 @@ async function deleteProject(id) {
   $('#bCompare').addEventListener('click', () => { V.compare = !V.compare; updateButtons(); draw(); });
   $('#bClip').addEventListener('click', toggleClip);
   $('#bZoom').addEventListener('click', () => toggleZoom());
-  $('#bPanel').addEventListener('click', () => { $('#editor').classList.toggle('nopanel'); $('#bPanel').classList.toggle('on', $('#editor').classList.contains('nopanel')); });
+  $('#bPanel').addEventListener('click', () => { $('#editor').classList.toggle('nopanel'); $('#bPanel').classList.toggle('on', $('#editor').classList.contains('nopanel')); panelSize(); });
+  // 사진 | 패널 사이 틈을 끌어 패널 폭(좁은 화면은 높이) 조절, 더블클릭하면 원래대로
+  gutter($('#editor .ed-body'), (g, pos) => {
+    if (g.axis === 'x') { const half = (g.b.left - g.a.right) / 2; PS.w = Math.round(clamp(g.b.right - pos - half, 280, 640)); }
+    else { const half = (g.b.top - g.a.bottom) / 2, tot = g.b.bottom - g.a.top; PS.h = Math.round(clamp(((g.b.bottom - pos - half) / tot) * 100, 20, 80)); }
+    panelSize(true);
+  }, (g) => { if (g.axis === 'x') PS.w = 0; else PS.h = 0; panelSize(true); });
+  addEventListener('resize', () => panelSize());
+  panelSize();
   $('#bExport').addEventListener('click', openExport); $('#bSettings').addEventListener('click', openSettings);
   $('#pv').addEventListener('click', (e) => { if (e.target.id === 'bRelink') $('#relinkIn').click(); });
   $('#relinkIn').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return; await idb.put(P.id, f).catch(() => {}); P.file = { name: f.name, size: f.size, type: f.type }; await loadBlob(f); scheduleSave(); });

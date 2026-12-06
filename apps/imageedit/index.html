@@ -175,6 +175,11 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .w-btn.danger{color:var(--danger)}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:99px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 40px);text-align:center}
 #toast.on{opacity:1}
+
+#gutHint{position:fixed;z-index:60;pointer-events:none;border-radius:99px;background:#c4c4ca;transform:translate(-50%,-50%);transition:background .12s}
+#gutHint.x{width:4px;height:46px}
+#gutHint.y{width:46px;height:4px}
+#gutHint.on{background:#7a7a82}
 </style>
 </head>
 <body>
@@ -263,6 +268,7 @@ import * as G from './grade.js';
 window.EPI_LIB = G;
 </script>
 <script defer src="js/core.js"></script>
+<script defer src="js/gutter.js"></script>
 <script defer src="js/view.js"></script>
 <script defer src="js/props.js"></script>
 <script defer src="js/presets.js"></script>

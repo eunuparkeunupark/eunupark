@@ -27,7 +27,7 @@ function applyLayout() {
   const sp = clamp(+UI.split || 0.55, 0.2, 0.8);
   row.style.flex = rowFlat ? '0 0 0' : tl.hidden ? '1 1 0' : `${sp} 1 0`;
   tl.style.flex = !showRow || rowFlat ? '1 1 0' : `${1 - sp} 1 0`;
-  row.style.setProperty('--cols', narrow ? '1fr' : [LAY.files && 'minmax(230px,.85fr)', 'minmax(0,1.25fr)', LAY.props && 'minmax(260px,.9fr)'].filter(Boolean).join(' '));
+  row.style.setProperty('--cols', narrow ? '1fr' : [LAY.files && (UI.fpW ? `${UI.fpW}px` : 'minmax(230px,.85fr)'), 'minmax(0,1.25fr)', LAY.props && (UI.propsW ? `${UI.propsW}px` : 'minmax(260px,.9fr)')].filter(Boolean).join(' '));
   saveUI();
   requestAnimationFrame(() => { fitPreview(); renderTimeline(); });
 }
@@ -43,6 +43,14 @@ $('#edSplit').addEventListener('pointerdown', (e) => {
   el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; el.classList.remove('on'); saveUI(); };
 });
 $('#edSplit').addEventListener('dblclick', () => { UI.split = 0.55; applyLayout(); });
+// 파일 | 화면 | 속성 사이 틈을 끌어 폭 조절, 더블클릭하면 원래대로
+gutter($('#edRow'), (g, pos) => {
+  const half = (g.b.left - g.a.right) / 2, l = g.its[g.i], r = g.its[g.i + 1];
+  if (l.id === 'fp') UI.fpW = Math.round(clamp(pos - g.a.left - half, 200, 640));
+  else if (r.id === 'propsPanel') UI.propsW = Math.round(clamp(g.b.right - pos - half, 220, 640));
+  else return;
+  applyLayout();
+}, (g) => { const l = g.its[g.i]; if (l.id === 'fp') delete UI.fpW; else delete UI.propsW; applyLayout(); });
 new ResizeObserver(() => { fitPreview(); }).observe($('#pv'));
 new ResizeObserver(() => { renderTimeline(); }).observe($('#tl'));
 // 미리보기 위 도구: 격자·안전 영역, 미리보기 품질
