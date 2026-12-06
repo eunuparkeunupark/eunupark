@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}</style>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Fitness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<script>window.__fitAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
+<style>
+/* Layout: a training board — day columns (A, B, C…) of exercise cards on the left, a coach panel (goal, time, AI suggestions) on the right. */
+:root{
+  --w-app:#f5921e;
+  --bg:#fafafa; --surface:#ffffff; --surface-2:#f9f9f7; --line:#dcdcd6; --line-soft:#e9e9e4;
+  --ink:#121211; --ink-2:#55554f; --ink-3:#8a8a83;
+  --brand:#f5921e; --brand-ink:#b4620a;
+  --hit:#e2492b; --hit-2:#f2a48f;
+  --body:#e4e4e0; --muscle:#cfcfca;
+  --ok:#3f9a45; --no:#cc2b2b;
+  --shadow:0 1px 2px rgba(20,20,10,.05),0 4px 14px rgba(20,20,10,.04);
+  --f-display:"Archivo","Inter",system-ui,sans-serif;
+  --f-body:var(--w-font);
+  --r:14px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* header */
+.w-header{max-width:1488px;margin-inline:auto;padding-left:max(var(--w-gutter),env(safe-area-inset-left,0px));padding-right:max(var(--w-gutter),env(safe-area-inset-right,0px))}
+.wrap{padding-left:max(var(--w-gutter),env(safe-area-inset-left,0px));padding-right:max(var(--w-gutter),env(safe-area-inset-right,0px));padding-block:4px 40px}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;box-shadow:var(--shadow);transition:background .15s,border-color .15s}
+.icon-btn:hover{border-color:var(--ink-3)}
+.icon-btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.icon-btn svg{width:18px;height:18px}
+
+/* app grid */
+.app{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;max-width:1440px;margin-inline:auto;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.panel{order:-1}}
+
+/* banner */
+.banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line-soft);color:var(--ink-2);margin-bottom:14px;min-width:0}
+.banner b{color:var(--ink);font-weight:600}
+.banner .dot{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+
+/* board */
+.board-wrap{overflow-x:auto;padding-bottom:6px}
+.board{display:flex;gap:18px;align-items:flex-start;min-width:min-content}
+.day{flex:1 1 0;min-width:240px;max-width:400px;display:flex;flex-direction:column;align-items:stretch}
+.day-head{text-align:center;padding-bottom:10px}
+.day-letter{font-family:var(--f-display);font-weight:900;font-size:44px;line-height:1;letter-spacing:-.02em}
+.day-meta{font-size:12px;color:var(--ink-3);margin-top:4px;min-height:17px;font-variant-numeric:tabular-nums}
+.day-meta .focus{color:var(--ink-2);font-weight:600}
+.day-meta .over{color:var(--hit);font-weight:600}
+.stack{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden;box-shadow:var(--shadow)}
+.slot{display:block;width:100%;text-align:left;border:0;background:transparent;padding:12px 14px 10px;border-top:1px solid var(--line-soft);position:relative;transition:background .15s}
+.slot:first-child{border-top:0}
+.slot:hover{background:var(--surface-2)}
+.slot-top{display:flex;align-items:baseline;gap:8px;min-width:0}
+.code{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-3);flex:none}
+.name{font-weight:600;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dose{font-weight:600;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
+.dose small{font-weight:500;color:var(--ink-3);font-size:12px}
+.fig{display:flex;justify-content:center;padding:6px 0 4px}
+.fig svg{height:104px;width:auto;max-width:100%}
+.tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-soft);color:var(--ink-2)}
+.tag.p{border-color:color-mix(in srgb,var(--hit) 40%,transparent);color:var(--hit)}
+.slot.empty{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3)}
+.slot.empty .code{position:absolute;top:12px;left:14px}
+.slot.empty svg{height:70px;opacity:.55}
+.slot.empty .hint{font-size:12px}
+.slot.loading{min-height:150px;background:linear-gradient(90deg,var(--surface) 0%,var(--surface-2) 40%,var(--surface) 80%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{to{background-position:-150% 0}}
+.slot.flash{animation:flash 1.2s ease}
+@keyframes flash{0%{background:color-mix(in srgb,var(--brand) 22%,transparent)}100%{background:transparent}}
+
+.ctrl{display:flex;gap:10px;justify-content:center;padding-top:10px}
+.ctrl[hidden]{display:none}
+.round{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;box-shadow:var(--shadow);font-size:18px;font-weight:600;line-height:1}
+.round:hover{border-color:var(--ink-3)}
+.round:disabled{opacity:.35;cursor:default}
+.daypill{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:999px;background:var(--line-soft);border:1px solid var(--line);margin-top:60px}
+.daypill .lbl{font-family:var(--f-display);font-weight:800;font-size:20px;line-height:1}
+
+/* panel */
+.panel{display:flex;flex-direction:column;gap:12px;position:sticky;top:12px}
+@media (max-width:900px){.panel{position:static}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.card-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
+.card-h .count{font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
+#goal{width:100%;border:0;background:transparent;resize:vertical;min-height:84px;font:500 16px/1.45 var(--f-body);color:var(--ink);padding:0}
+#goal::placeholder{color:var(--ink-3)}
+.time{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px;border-radius:999px}
+.time .val{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.time .round{width:32px;height:32px;box-shadow:none}
+.opts{display:grid;gap:10px}
+.seg-l{font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:5px;letter-spacing:.04em;text-transform:uppercase}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 4px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-weight:600}
+.primary{width:100%;border:0;border-radius:12px;padding:13px 16px;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+.primary:disabled{opacity:.6;cursor:progress}
+.primary .spark{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.primary.busy .spark{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.8);opacity:.5}}
+.status{font-size:12.5px;color:var(--ink-2);min-height:18px;text-align:center}
+.status.err{color:var(--hit)}
+.linkish{border:0;background:none;padding:0;color:var(--brand-ink);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.ghost{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 12px;font-weight:600;font-size:13px;width:100%}
+.ghost:hover{border-color:var(--ink-3)}
+.ghost:disabled{opacity:.5;cursor:default}
+
+/* suggestion */
+.sugg-ex{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.sugg-ex svg{height:90px;width:auto}
+.sugg-row{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:4px;align-items:baseline}
+.sugg-row .nm{font-weight:600;text-align:left;min-width:0}
+.sugg-row .nm small{display:block;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
+.sugg-row .ds{font-weight:600;font-variant-numeric:tabular-nums;flex:none}
+.arrow{display:flex;justify-content:center;padding:6px 0;color:var(--ok)}
+.reason{font-size:13px;color:var(--ink-2);margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line-soft)}
+.yn{display:flex;justify-content:center;gap:28px;margin-top:12px}
+.yn button{width:44px;height:44px;border-radius:50%;border:0;color:#fff;display:grid;place-items:center;box-shadow:var(--shadow)}
+.yn .yes{background:var(--ok)} .yn .no{background:var(--no)}
+.yn svg{width:20px;height:20px}
+.sugg-empty{color:var(--ink-3);font-size:13px;text-align:center;padding:10px 0 12px}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(10,10,8,.45);display:grid;place-items:center;z-index:50;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:18px;width:min(520px,100%);max-height:min(720px,100%);display:flex;flex-direction:column;overflow:hidden}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line-soft)}
+.sheet-h h2{margin:0;font-family:var(--f-display);font-size:18px;font-weight:800}
+.sheet-b{padding:14px 16px;overflow:auto;display:grid;gap:12px}
+.sheet-f{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line-soft);justify-content:flex-end;flex-wrap:wrap}
+.sheet-f .danger{margin-right:auto;color:var(--hit)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.field{display:grid;gap:6px}
+.field label{font-size:12px;font-weight:600;color:var(--ink-2)}
+.inp{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:9px 11px;font:inherit;color:var(--ink);width:100%}
+.exlist{border:1px solid var(--line-soft);border-radius:10px;max-height:240px;overflow:auto}
+.exlist button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-top:1px solid var(--line-soft);background:transparent;padding:8px 11px;text-align:left}
+.exlist button:first-child{border-top:0}
+.exlist button:hover{background:var(--surface-2)}
+.exlist button[aria-selected="true"]{background:color-mix(in srgb,var(--brand) 16%,transparent)}
+.exlist .mu{font-size:11.5px;color:var(--ink-3)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.why{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper .round{box-shadow:none;width:34px;height:34px}
+.stepper .v{min-width:28px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+
+@media (max-width:640px){
+  .board{flex-direction:column;min-width:0}
+  .day{max-width:none;min-width:0;width:100%}
+  .daypill{flex-direction:row;margin-top:0;align-self:center}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="w-header">
+  <div class="w-header-left"><span class="w-logo" aria-label="WhyFitness"><span class="w-logo-why">Why</span><span class="w-logo-name">Fitness</span></span></div>
+  <div class="w-header-center"></div>
+  <div class="w-header-right">
+    <button class="icon-btn" id="editBtn" aria-pressed="false" title="Edit layout" aria-label="Edit layout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    </button>
+    <div id="account"></div>
+  </div>
+</header>
+
+<div class="wrap"><main class="app">
+  <section style="min-width:0">
+    <div class="banner" id="banner"></div>
+    <div class="board-wrap"><div class="board" id="board"></div></div>
+  </section>
+
+  <aside class="panel">
+    <div class="card">
+      <h3 class="card-h">Goal</h3>
+      <textarea id="goal" rows="3" placeholder="- Bigger chest&#10;- Stronger arms&#10;- Dunk"></textarea>
+    </div>
+    <div class="card" style="padding:6px 8px">
+      <div class="time">
+        <button class="round" id="tMinus" aria-label="Less time">−</button>
+        <span class="val" id="tVal">1 hour / day</span>
+        <button class="round" id="tPlus" aria-label="More time">+</button>
+      </div>
+    </div>
+    <div class="card opts">
+      <div><div class="seg-l">Level</div><div class="seg" id="segLevel"></div></div>
+      <div><div class="seg-l">Equipment</div><div class="seg" id="segEquip"></div></div>
+    </div>
+    <button class="primary" id="genBtn"><span class="spark"></span><span id="genLbl">Build my plan</span></button>
+    <div class="status" id="status"></div>
+    <div class="card" id="suggCard"></div>
+  </aside>
+</main></div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+    <div class="sheet-h"><h2 id="edTitle">Edit</h2><button class="round" id="edClose" aria-label="Close" style="box-shadow:none">×</button></div>
+    <div class="sheet-b">
+      <div class="why" id="edWhy" hidden></div>
+      <div class="field"><label for="edSearch">Exercise</label><input class="inp" id="edSearch" placeholder="Search by name or muscle"></div>
+      <div class="exlist" id="edList" role="listbox"></div>
+      <div class="row2">
+        <div class="field"><label>Sets</label><div class="stepper"><button class="round" id="edSm">−</button><span class="v" id="edSets">3</span><button class="round" id="edSp">+</button></div></div>
+        <div class="field"><label for="edReps">Reps / time</label><input class="inp" id="edReps" value="10"></div>
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn danger" id="edRemove">Clear slot</button>
+      <button class="btn" id="edCancel">Cancel</button>
+      <button class="btn dark" id="edSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- exercise library ---------- */
+const MUSCLE = {chest:"Chest",shoulders:"Shoulders",biceps:"Biceps",triceps:"Triceps",forearms:"Forearms",abs:"Abs",obliques:"Obliques",traps:"Traps",lats:"Back",lowerback:"Lower back",glutes:"Glutes",quads:"Quads",hamstrings:"Hamstrings",calves:"Calves"};
+let RAW = [];
+const EX = {};
+const EQUIP = {gym:{label:"Full gym",ok:null},home:{label:"Dumbbells",ok:["bw","db","pullup"]},bw:{label:"Bodyweight",ok:["bw","pullup"]}};
+const LEVELS = {beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
+const LETTERS = "ABCDEF";
+
+/* ---------- body map ---------- */
+const SIL = `<circle cx="30" cy="10" r="7"/><rect x="27" y="16" width="6" height="6"/>
+<path d="M18 23Q30 20 42 23L44 40Q42 52 40 58L20 58Q18 52 16 40Z"/>
+<rect x="10" y="23" width="7.5" height="21" rx="3.7"/><rect x="42.5" y="23" width="7.5" height="21" rx="3.7"/>
+<rect x="8" y="43" width="6.5" height="19" rx="3.2"/><rect x="45.5" y="43" width="6.5" height="19" rx="3.2"/>
+<circle cx="11" cy="64.5" r="2.6"/><circle cx="49" cy="64.5" r="2.6"/>
+<path d="M20 56L40 56L41 65L19 65Z"/>
+<rect x="19" y="62" width="10.5" height="29" rx="5"/><rect x="30.5" y="62" width="10.5" height="29" rx="5"/>
+<rect x="20" y="90" width="8.5" height="27" rx="4"/><rect x="31.5" y="90" width="8.5" height="27" rx="4"/>
+<ellipse cx="24" cy="118.5" rx="4.5" ry="2"/><ellipse cx="36" cy="118.5" rx="4.5" ry="2"/>`;
+const FRONT = {
+ shoulders:`<ellipse cx="16" cy="27" rx="4.6" ry="5"/><ellipse cx="44" cy="27" rx="4.6" ry="5"/>`,
+ chest:`<path d="M21 26Q26 24 29.5 26L29.5 34Q25 36 20.5 33Z"/><path d="M39 26Q34 24 30.5 26L30.5 34Q35 36 39.5 33Z"/>`,
+ abs:`<rect x="25.5" y="36" width="9" height="19" rx="2.5"/>`,
+ obliques:`<path d="M20.5 37L24.5 38L24.5 54L21 55Q19 46 20.5 37Z"/><path d="M39.5 37L35.5 38L35.5 54L39 55Q41 46 39.5 37Z"/>`,
+ biceps:`<ellipse cx="13.7" cy="35" rx="2.9" ry="7"/><ellipse cx="46.3" cy="35" rx="2.9" ry="7"/>`,
+ forearms:`<ellipse cx="11.2" cy="52" rx="2.5" ry="7"/><ellipse cx="48.8" cy="52" rx="2.5" ry="7"/>`,
+ quads:`<ellipse cx="24.2" cy="75" rx="4.3" ry="12"/><ellipse cx="35.8" cy="75" rx="4.3" ry="12"/>`,
+ calves:`<ellipse cx="24.2" cy="102" rx="2.8" ry="9"/><ellipse cx="35.8" cy="102" rx="2.8" ry="9"/>`,
+};
+const BACK = {
+ traps:`<path d="M24 20.5L36 20.5L40.5 26L30 34L19.5 26Z"/>`,
+ shoulders:`<ellipse cx="16" cy="27" rx="4.6" ry="5"/><ellipse cx="44" cy="27" rx="4.6" ry="5"/>`,
+ lats:`<path d="M20 30L28 36L27.2 50L22 50Q19 40 20 30Z"/><path d="M40 30L32 36L32.8 50L38 50Q41 40 40 30Z"/>`,
+ lowerback:`<rect x="26" y="43" width="8" height="12" rx="2"/>`,
+ triceps:`<ellipse cx="13.7" cy="35" rx="2.9" ry="7"/><ellipse cx="46.3" cy="35" rx="2.9" ry="7"/>`,
+ forearms:`<ellipse cx="11.2" cy="52" rx="2.5" ry="7"/><ellipse cx="48.8" cy="52" rx="2.5" ry="7"/>`,
+ glutes:`<ellipse cx="25" cy="61" rx="5" ry="5"/><ellipse cx="35" cy="61" rx="5" ry="5"/>`,
+ hamstrings:`<ellipse cx="24.2" cy="78" rx="4.2" ry="10"/><ellipse cx="35.8" cy="78" rx="4.2" ry="10"/>`,
+ calves:`<ellipse cx="24.2" cy="100" rx="3.4" ry="9"/><ellipse cx="35.8" cy="100" rx="3.4" ry="9"/>`,
+};
+function fig(map,p,s){
+  let out = `<g fill="var(--body)">${SIL}</g>`;
+  for(const k in map){
+    const c = p.includes(k)?"var(--hit)":s.includes(k)?"var(--hit-2)":"var(--muscle)";
+    out += `<g fill="${c}">${map[k]}</g>`;
+  }
+  return out;
+}
+function bodySVG(p=[],s=[]){
+  return `<svg viewBox="0 0 132 122" aria-hidden="true"><g>${fig(FRONT,p,s)}</g><g transform="translate(72 0)">${fig(BACK,p,s)}</g></svg>`;
+}
+
+/* ---------- state ---------- */
+const blankDay = () => ({focus:"",slots:[null,null,null,null]});
+const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",equip:"gym",
+  days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
+let S = load() || structuredClone(DEFAULT);
+S.edit = false;
+let STORE = null, saveTimer = 0;
+const persistable = () => { const {edit, ...rest} = S; return rest; };
+function load(){try{const v=JSON.parse(localStorage.getItem("wae-fitness"));return v&&v.days?v:null}catch(e){return null}}
+function save(){
+  try{localStorage.setItem("wae-fitness",JSON.stringify(persistable()))}catch(e){}
+  if(!STORE) return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>STORE.save(JSON.stringify(persistable())).catch(e=>console.error("save failed",e)),1200);
+}
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtTime = m => { const h=Math.floor(m/60), r=m%60; return (h?`${h} hour${h>1?"s":""}`:"")+(h&&r?" ":"")+(r?`${r} min`:"")+" / day"; };
+const dayMin = d => Math.round(5 + d.slots.reduce((a,x)=>a+(x?x.sets*2.5:0),0));
+const filled = () => S.days.some(d=>d.slots.some(Boolean));
+let loading = false;
+
+/* ---------- render ---------- */
+function render(){
+  $("editBtn").setAttribute("aria-pressed",S.edit);
+  $("tVal").textContent = fmtTime(S.minutes);
+  $("tMinus").disabled = S.minutes<=20; $("tPlus").disabled = S.minutes>=150;
+  segs();
+  banner();
+  board();
+  sugg();
+  save();
+}
+function segs(){
+  $("segLevel").innerHTML = Object.entries(LEVELS).map(([k,v])=>`<button data-k="${k}" aria-pressed="${S.level===k}">${v}</button>`).join("");
+  $("segEquip").innerHTML = Object.entries(EQUIP).map(([k,v])=>`<button data-k="${k}" aria-pressed="${S.equip===k}">${v.label}</button>`).join("");
+}
+function banner(){
+  const b=$("banner");
+  if(loading){b.innerHTML=`<span class="dot"></span><span>Building a ${S.days.length}-day split for <b>${esc(S.minutes)} min</b> sessions…</span>`;return}
+  if(filled()&&S.summary){b.innerHTML=`<span class="dot"></span><span>${esc(S.summary)}</span>`;return}
+  if(filled()){b.innerHTML=`<span class="dot"></span><span>Tap any card to change the exercise, sets or reps.</span>`;return}
+  b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Set your goal and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
+}
+function board(){
+  const html = S.days.map((d,di)=>{
+    const L = LETTERS[di];
+    const m = dayMin(d), has = d.slots.some(Boolean);
+    const meta = has ? `${d.focus?`<span class="focus">${esc(d.focus)}</span> · `:""}<span class="${m>S.minutes?"over":""}">~${m} min</span>` : "&nbsp;";
+    const slots = d.slots.map((x,i)=>slotHTML(x,L+(i+1),di,i)).join("");
+    return `<div class="day"><div class="day-head"><div class="day-letter">${L}</div><div class="day-meta">${meta}</div></div>
+      <div class="stack">${slots}</div>
+      <div class="ctrl" ${S.edit?"":"hidden"}><button class="round" data-act="addslot" data-d="${di}" aria-label="Add exercise to ${L}" ${d.slots.length>=10?"disabled":""}>+</button><button class="round" data-act="delslot" data-d="${di}" aria-label="Remove last exercise from ${L}" ${d.slots.length<=1?"disabled":""}>−</button></div></div>`;
+  }).join("");
+  const pill = S.edit ? `<div class="daypill"><button class="round" data-act="addday" aria-label="Add day" ${S.days.length>=6?"disabled":""}>+</button><span class="lbl">${LETTERS[S.days.length]||"·"}</span><button class="round" data-act="delday" aria-label="Remove last day" ${S.days.length<=1?"disabled":""}>−</button></div>` : "";
+  $("board").innerHTML = html + pill;
+}
+function slotHTML(x,code,di,i){
+  if(loading) return `<div class="slot loading" aria-hidden="true"></div>`;
+  if(!x || !EX[x.id]) return `<button class="slot empty" data-act="edit" data-d="${di}" data-i="${i}" aria-label="Add exercise ${code}"><span class="code">${code}</span>${bodySVG()}<span class="hint">Empty</span></button>`;
+  const e = EX[x.id];
+  const tags = e.p.map(k=>`<span class="tag p">${MUSCLE[k]}</span>`).join("")+e.s.slice(0,2).map(k=>`<span class="tag">${MUSCLE[k]}</span>`).join("");
+  return `<button class="slot${x.flash?" flash":""}" data-act="edit" data-d="${di}" data-i="${i}" title="${esc(x.why||"")}">
+    <div class="slot-top"><span class="code">${code}</span><span class="name">${esc(e.name)}</span><span class="dose">${esc(x.reps)} <small>×</small> ${x.sets} <small>sets</small></span></div>
+    <div class="fig">${bodySVG(e.p,e.s)}</div><div class="tags">${tags}</div></button>`;
+}
+function sugg(){
+  const c=$("suggCard"), list=S.suggestions.filter(s=>validSugg(s));
+  S.suggestions=list; if(S.sIdx>=list.length) S.sIdx=0;
+  const s=list[S.sIdx];
+  if(!s){
+    c.innerHTML=`<h3 class="card-h">Suggestion</h3><div class="sugg-empty">${filled()?"No open suggestions. Ask the coach to review your current plan.":"Suggestions appear here once you have a plan."}</div>
+      <button class="ghost" id="reviewBtn" ${filled()&&!loading?"":"disabled"}>Review my plan</button>`;
+    return;
+  }
+  const di=LETTERS.indexOf(s.day), cur=S.days[di].slots[s.slot], from=EX[cur.id], to=EX[s.to.id];
+  c.innerHTML=`<h3 class="card-h">Suggestion <span class="count">${S.sIdx+1} of ${list.length}</span></h3>
+   <div class="sugg-ex">${bodySVG(from.p,from.s)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets</span></div></div>
+   <div class="arrow"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><path d="M7 0h8v14h7L11 26 0 14h7z"/></svg></div>
+   <div class="sugg-ex">${bodySVG(to.p,to.s)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets</span></div></div>
+   ${s.reason?`<p class="reason">${esc(s.reason)}</p>`:""}
+   <div class="yn"><button class="yes" id="sYes" aria-label="Accept suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
+   <button class="no" id="sNo" aria-label="Dismiss suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+}
+function validSugg(s){
+  const di=LETTERS.indexOf(s?.day); const d=S.days[di];
+  return d && d.slots[s.slot] && EX[d.slots[s.slot].id] && s.to && EX[s.to.id] && s.to.id!==d.slots[s.slot].id;
+}
+
+/* ---------- AI (서버 /api/plan 이 Claude 를 부른다) ---------- */
+function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="status"+(err?" err":"")}
+async function callCoach(task){
+  if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
+  const token=await STORE.getToken();
+  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,equip:S.equip,days:S.days.length,
+    plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps}:null)}))};
+  const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||"Couldn't reach the coach. Try again.");
+  return j;
+}
+function cleanEx(x){
+  const id=String(x?.id||""); if(!EX[id]) return null;
+  const sets=Math.max(1,Math.min(6,parseInt(x.sets)||3));
+  const reps=String(x.reps??"10").slice(0,8)||"10";
+  return {id,sets,reps,why:String(x.why||"").slice(0,240)};
+}
+function cleanSuggs(arr){
+  return (Array.isArray(arr)?arr:[]).map(s=>({day:String(s.day||"").toUpperCase().slice(0,1),slot:(parseInt(s.slot)||1)-1,to:cleanEx(s.to),reason:String(s.reason||"").slice(0,300)})).filter(s=>s.to);
+}
+async function generate(){
+  if(loading) return;
+  const n=S.days.length;
+  loading=true; setBusy(true); setStatus("Thinking… this usually takes 20–60 seconds."); render();
+  const t0=Date.now(); const tick=setInterval(()=>setStatus(`Thinking… ${Math.round((Date.now()-t0)/1000)}s`),1000);
+  try{
+    const r = await callCoach("build");
+    const days=(Array.isArray(r?.days)?r.days:[]).slice(0,n);
+    if(!days.length) throw new Error("The coach's answer came back empty. Try again.");
+    S.days = Array.from({length:n},(_,i)=>{
+      const d=days[i]||{}; const ex=(Array.isArray(d.exercises)?d.exercises:[]).map(cleanEx).filter(Boolean).slice(0,10);
+      return {focus:String(d.focus||"").slice(0,28),slots:ex.length?ex:[null,null,null,null]};
+    });
+    S.summary=String(r.summary||"").slice(0,200);
+    S.suggestions=cleanSuggs(r.suggestions); S.sIdx=0;
+    clearInterval(tick); setStatus("Plan ready. Tap a card to adjust it.");
+  }catch(e){ clearInterval(tick); setStatus(e.message,true); }
+  finally{ clearInterval(tick); loading=false; setBusy(false); render(); }
+}
+async function review(){
+  const btn=$("reviewBtn"); if(btn){btn.disabled=true;btn.textContent="Reviewing…";}
+  try{
+    const r = await callCoach("review");
+    S.suggestions=cleanSuggs(r?.suggestions); S.sIdx=0;
+    setStatus(S.suggestions.length?"":"The coach has no changes to suggest.");
+  }catch(e){ setStatus(e.message,true); }
+  render();
+}
+function setBusy(b){ const g=$("genBtn"); g.disabled=b; g.classList.toggle("busy",b); $("genLbl").textContent=b?"Building…":(filled()?"Rebuild plan":"Build my plan"); }
+
+/* ---------- example ---------- */
+function loadExample(){
+  const mk=(id,sets,reps,why="")=>({id,sets,reps,why});
+  S.days=[
+    {focus:"Pull & Arms",slots:[mk("pull_up",3,"10"),mk("db_row",3,"12"),mk("rear_fly",3,"15"),mk("hammer_curl",3,"12")]},
+    {focus:"Legs & Power",slots:[mk("box_jump",4,"5"),mk("goblet_squat",3,"10"),mk("bulgarian_split",3,"8/leg"),mk("calf_raise",3,"15")]},
+    {focus:"Push",slots:[mk("db_shoulder_press",2,"10"),mk("incline_db_press",3,"10"),mk("push_up",3,"20"),mk("oh_tri_ext",3,"12")]},
+  ];
+  S.summary="Example: a pull / legs / push split. Build your own plan to tailor it.";
+  S.suggestions=[{day:"C",slot:0,to:{id:"push_up",sets:3,reps:"25"},reason:"Shoulders already get work from incline press. More push-up volume targets your chest goal directly."}];
+  S.sIdx=0; setStatus(""); }
+
+/* ---------- editor ---------- */
+let ed=null;
+function openEditor(di,i){
+  const x=S.days[di].slots[i];
+  ed={di,i,id:x?.id||null,sets:x?.sets||3,reps:x?.reps||"10"};
+  $("edTitle").textContent=`${LETTERS[di]}${i+1} · ${x?"Edit exercise":"Add exercise"}`;
+  $("edWhy").hidden=!x?.why; $("edWhy").textContent=x?.why||"";
+  $("edSearch").value=""; $("edReps").value=ed.reps; $("edSets").textContent=ed.sets;
+  $("edRemove").hidden=!x;
+  edList(); $("overlay").hidden=false; setTimeout(()=>$("edSearch").focus(),30);
+}
+function edList(){
+  const q=$("edSearch").value.trim().toLowerCase();
+  const ids=RAW.map(r=>r[0]).filter(id=>{const e=EX[id];return !q||e.name.toLowerCase().includes(q)||e.p.concat(e.s).some(k=>MUSCLE[k].toLowerCase().includes(q))});
+  $("edList").innerHTML=ids.map(id=>{const e=EX[id];return `<button role="option" data-id="${id}" aria-selected="${ed.id===id}"><span>${esc(e.name)}</span><span class="mu">${e.p.map(k=>MUSCLE[k]).join(", ")}</span></button>`}).join("")||`<div class="sugg-empty">No match</div>`;
+}
+function closeEditor(){ $("overlay").hidden=true; ed=null; }
+
+/* ---------- events ---------- */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button"); if(!t) return;
+  if(t.id==="exampleBtn") return loadExample();
+  if(t.id==="reviewBtn") return review();
+  if(t.id==="sYes"){ const s=S.suggestions[S.sIdx]; const di=LETTERS.indexOf(s.day);
+    S.days[di].slots[s.slot]={...s.to,why:s.reason,flash:true}; S.suggestions.splice(S.sIdx,1); render();
+    setTimeout(()=>{S.days.forEach(d=>d.slots.forEach(x=>{if(x)delete x.flash}));save()},1300); return; }
+  if(t.id==="sNo"){ S.suggestions.splice(S.sIdx,1); return render(); }
+  if(t.closest("#segLevel")){S.level=t.dataset.k;return render()}
+  if(t.closest("#segEquip")){S.equip=t.dataset.k;return render()}
+  if(t.closest("#edList")){ed.id=t.dataset.id;return edList()}
+  const a=t.dataset.act; if(!a||loading) return;
+  const di=+t.dataset.d;
+  if(a==="edit") openEditor(di,+t.dataset.i);
+  if(a==="addslot"){S.days[di].slots.push(null);render()}
+  if(a==="delslot"){S.days[di].slots.pop();render()}
+  if(a==="addday"){S.days.push(blankDay());render()}
+  if(a==="delday"){S.days.pop();render()}
+});
+$("editBtn").onclick=()=>{S.edit=!S.edit;render()};
+$("tMinus").onclick=()=>{S.minutes=Math.max(20,S.minutes-15);render()};
+$("tPlus").onclick=()=>{S.minutes=Math.min(150,S.minutes+15);render()};
+$("goal").oninput=e=>{S.goal=e.target.value;save()};
+$("genBtn").onclick=generate;
+$("edSearch").oninput=edList;
+$("edSm").onclick=()=>{ed.sets=Math.max(1,ed.sets-1);$("edSets").textContent=ed.sets};
+$("edSp").onclick=()=>{ed.sets=Math.min(6,ed.sets+1);$("edSets").textContent=ed.sets};
+$("edClose").onclick=$("edCancel").onclick=closeEditor;
+$("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEditor()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ed)closeEditor()});
+$("edRemove").onclick=()=>{S.days[ed.di].slots[ed.i]=null;closeEditor();render()};
+$("edSave").onclick=()=>{
+  if(!ed.id){$("edSearch").focus();return}
+  const old=S.days[ed.di].slots[ed.i];
+  S.days[ed.di].slots[ed.i]={id:ed.id,sets:ed.sets,reps:($("edReps").value.trim()||"10").slice(0,8),why:old&&old.id===ed.id?old.why:""};
+  closeEditor();render();
+};
+
+/* ---------- boot ---------- */
+(async()=>{
+  try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
+  RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
+  $("goal").value=S.goal; setBusy(false); render();
+  STORE = await window.__fitAuth;
+  if(STORE){
+    try{
+      const remote = await STORE.load();
+      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; $("goal").value=S.goal; } }
+      else if(filled()) save();
+    }catch(e){ console.error("load failed",e); }
+    setBusy(false); render();
+  }
+})();
+
+</script>
+<script type="module">
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 플랜은 fitness_users/{uid}/plans/main 에 JSON 문자열로 저장한다.
+// *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로만 동작하고 AI 코치는 쓸 수 없다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const done = (v) => window.__fitAuth.resolve(v);
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+let sso = null;
+const gate = createGate({ name: 'Fitness', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  mountProfile(document.getElementById('account'), {
+    user: { name: u.displayName || p.name || p.email, picture: u.photoURL || p.picture },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const ref = F.doc(db, 'fitness_users', u.uid, 'plans', 'main');
+  done({
+    load: async () => { const x = await F.getDoc(ref); return x.exists() ? x.data().data : null; },
+    save: (data) => F.setDoc(ref, { updated: Date.now(), data }),
+    getToken: () => u.getIdToken(),
+  });
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); done(null); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); done(null); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+
+</body>
+</html>

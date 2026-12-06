@@ -1,0 +1,107 @@
+// Fitness SSO + Firestore(fitness_users/{uid}/plans/main) + AI 코치(/api/plan) + 공통 셸 브라우저 테스트
+const { chromium } = require('playwright');
+const fs = require('fs');
+const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const base = 'http://fitness.eunupark.com:8778';
+const FAKE = {
+  'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
+  'firebase-auth.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    const tok=u=>u&&Object.assign(u,{getIdToken:async()=>'IDT'});
+    const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
+    const auth={currentUser:tok(saved), authStateReady: async()=>{}};
+    const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
+    export const getAuth=()=>auth;
+    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser=tok({uid:'u1',displayName:null,email:null,photoURL:null});persist();return{}};
+    export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist()};`,
+  'firebase-firestore.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    export const getFirestore=()=>({});
+    export const doc=(d,...p)=>({path:p.join('/')});
+    export const getDoc=async(r)=>{st().reads.push(r.path);return{exists:()=>false,data:()=>undefined}};
+    export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};`,
+};
+const PLAN = { summary: 'Test split', days: [
+  { focus: 'Pull', exercises: [{ id: 'pull_up', sets: 3, reps: '10', why: 'back' }, { id: 'nope', sets: 3, reps: '8', why: '' }] },
+  { focus: 'Legs', exercises: [{ id: 'box_jump', sets: 4, reps: '5', why: 'dunk' }] },
+  { focus: 'Push', exercises: [{ id: 'push_up', sets: 3, reps: '20', why: 'chest' }] },
+], suggestions: [{ day: 'C', slot: 1, to: { id: 'dips', sets: 3, reps: '10' }, reason: 'chest' }] };
+async function setup(ctx, { session, authDown }) {
+  const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('**/*', r => {
+    const u = new URL(r.request().url());
+    if (['fitness.eunupark.com', '127.0.0.1'].includes(u.hostname)) {
+      if (u.pathname === '/api/plan') {
+        api.push({ auth: r.request().headers().authorization, body: JSON.parse(r.request().postData() || '{}') });
+        return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(PLAN) });
+      }
+      return r.continue();
+    }
+    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
+    if (u.hostname === 'auth.eunupark.com') {
+      reqs.push(r.request().method() + ' ' + u.pathname);
+      if (authDown && u.pathname !== '/client.js') return r.abort();
+      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+      if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
+      if (u.pathname === '/api/session') return J(session.value);
+      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
+      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
+    }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return r.continue();
+    return r.abort();
+  });
+  return { page, errors, reqs, api };
+}
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot:not(.empty) .name')].map((e) => e.textContent));
+(async () => {
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP fitness.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  { const ctx = await browser.newContext();
+    const { page, errors, reqs, api } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/'); await page.waitForTimeout(3000);
+    await require('./ui.cjs').shot(page, 'fitness');
+    const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
+    const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
+    const empty = await page.evaluate(() => document.querySelectorAll('.slot.empty').length);
+    rec('F1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 Fitness, 처음엔 빈칸 12개, 플랜은 fitness_users/u1/plans/main 에서 읽음',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Fitness' && logo === 'WhyFitness' && empty === 12 && fb.reads.includes('fitness_users/u1/plans/main') && !errors.length, { calls: fb.calls, reads: fb.reads, ini, title, logo, empty, errors });
+    await page.click('#genBtn'); await page.waitForTimeout(2500);
+    const c = await cards(page); const fb2 = await page.evaluate(() => window.__fb);
+    const sugg = await page.evaluate(() => !!document.querySelector('#sYes'));
+    rec('F2 Build my plan → /api/plan 에 ID 토큰·목표·시간·요일 수 전송, 목록에 없는 운동은 버리고 카드 채움, 제안 카드, 계정에 저장(data,updated)',
+      api.length === 1 && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
+      && c.join('|') === 'Pull Up|Box Jump|Push Up' && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { api, c, sugg, writes: fb2.writes });
+    await page.click('#sYes'); await page.waitForTimeout(300);
+    rec('F3 제안 수락 → C1 이 Parallel Bar Dip 으로 바뀜', (await cards(page))[2] === 'Parallel Bar Dip', { c: await cards(page) });
+    await signOut(page); await page.waitForTimeout(1500);
+    rec('F4 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
+    await page.goto(base + '/'); await page.waitForTimeout(2500);
+    const gated = await gateShown(page);
+    const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
+    await clickGateLogin(page); await nav;
+    rec('F5 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), gated, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const session = { value: U };
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
+    session.value = { user: null };
+    s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
+    const fb = await s.page.evaluate(() => window.__fb);
+    rec('F6 다른 곳에서 로그아웃 → 새로고침하면 Firebase 로그아웃 + 로그인 화면', fb.calls.includes('signOut') && await gateShown(s.page), { calls: fb.calls }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const session = { value: U };
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
+    s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
+    rec('F7 인증 서버 장애 → 로그아웃으로 보지 않음(게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, reqs, errors, api } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8778/'); await page.waitForTimeout(2500);
+    await page.click('#exampleBtn'); await page.waitForTimeout(300);
+    const local = await page.evaluate(() => (JSON.parse(localStorage.getItem('wae-fitness') || '{}').days || []).length);
+    await page.click('#genBtn'); await page.waitForTimeout(500);
+    const st = await page.evaluate(() => document.getElementById('status').textContent);
+    rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st), { reqs, errors, local, st }); await ctx.close(); }
+  await browser.close();
+  for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
+})();

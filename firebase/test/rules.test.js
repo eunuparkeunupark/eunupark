@@ -139,6 +139,23 @@ test('music: music_users/{uid}/projects 는 본인만, 필드·크기 제한, �
   await assertFails(setDoc(doc(user('u1'), 'music_users/u1'), { a: 1 }))
 })
 
+test('fitness: fitness_users/{uid}/plans/main 은 본인만, 필드·크기 제한, 다른 문서·하위 컬렉션은 거부', async () => {
+  const P = { updated: 1, data: '{"days":[]}' }
+  await assertSucceeds(setDoc(doc(user('u1'), 'fitness_users/u1/plans/main'), P))
+  await assertSucceeds(getDoc(doc(user('u1'), 'fitness_users/u1/plans/main')))
+  await assertFails(getDoc(doc(user('u2'), 'fitness_users/u1/plans/main')))
+  await assertFails(setDoc(doc(user('u2'), 'fitness_users/u1/plans/main'), P))
+  await assertFails(setDoc(doc(anon(), 'fitness_users/u1/plans/main'), P))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/plans/other'), P))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/plans/main'), { ...P, extra: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/plans/main'), { ...P, data: { days: [] } }))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/plans/main'), { ...P, updated: 'now' }))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/plans/main'), { ...P, data: 'x'.repeat(200001) }))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1/logs/l1'), P))
+  await assertFails(setDoc(doc(user('u1'), 'fitness_users/u1'), { a: 1 }))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'fitness_users/u1/plans/main')))
+})
+
 test('imageedit: imageedit_users/{uid}/projects·presets 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
   const P = { name: 'Photo', w: 4000, h: 3000, thumb: 'data:image/jpeg;base64,AAAA', updated: 1, data: '{"s":{}}' }
   await assertSucceeds(setDoc(doc(user('u1'), 'imageedit_users/u1/projects/p1'), P))

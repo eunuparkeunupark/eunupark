@@ -37,6 +37,7 @@ APPS = {
     'video': ('apps/video', 'V', '#7b52c4'),
     'music': ('apps/music', 'M', '#5b3fd6'),
     'imageedit': ('apps/imageedit', 'I', '#7b52c4'),
+    'fitness': ('apps/fitness', 'F', '#f5921e'),
     'pin': ('apps/pin/public', 'P', '#ef7b45'),
 }
 
