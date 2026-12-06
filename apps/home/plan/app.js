@@ -92,7 +92,8 @@
     var name = linked
       ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
       : '<span class="ed nm" style="' + (wip ? 'color:' + esc(p) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
-    return '<div class="col" data-g="' + gid + '" data-i="' + i + '">' +
+    var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
+    return '<div class="col' + (selKey === key ? ' sel' : '') + '" data-g="' + gid + '" data-i="' + i + '">' + hds +
       '<div class="r1">' + name +
       '<div class="btns">' +
       '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Link (launched)">' + LINK_SVG + '</button>' +
@@ -134,7 +135,7 @@
     document.getElementById('tblBack').hidden = !p1;
     syncUndoBtns();
     if (p0 && window.TREE) TREE.render();
-    b.innerHTML = h; fitNames();
+    b.innerHTML = h; fitNames(); drawLinks();
   }
 
   // Keep every service name on a single line by shrinking its font when needed.
@@ -162,7 +163,112 @@
     document.querySelectorAll('#board .r2 .ed').forEach(function (s) { fitOne(s.parentNode, s); });
     document.querySelectorAll('#board .label .ed').forEach(function (s) { fitOne(s.parentNode, s); });
   }
-  window.addEventListener('resize', function () { if (edit) fitNames(); });
+  window.addEventListener('resize', function () { if (edit) { fitNames(); drawLinks(); } });
+
+  // ---- select a cell (black border) and connect cells with lines from the dots on its four sides.
+  // Links live in st.cl = [{ a: 'gid:i:side', b: 'gid:i:side' }]; only the selected cell's lines are drawn.
+  var selKey = null, linkDrag = null;
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function cls() { return st.cl || (st.cl = []); }
+  function hdEl(end) { return document.querySelector('#board [data-hd="' + end + '"]'); }
+  function hdPos(el, box) {
+    var r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top };
+  }
+  var DIR = { t: [0, -1], r: [1, 0], b: [0, 1], l: [-1, 0] };
+  function curve(p, ps, q, qs) {
+    var d = Math.max(30, Math.hypot(q.x - p.x, q.y - p.y) * 0.4);
+    var a = DIR[ps] || [0, 0], c = DIR[qs] || [0, 0];
+    return 'M' + p.x + ' ' + p.y + ' C' + (p.x + a[0] * d) + ' ' + (p.y + a[1] * d) + ' ' + (q.x + c[0] * d) + ' ' + (q.y + c[1] * d) + ' ' + q.x + ' ' + q.y;
+  }
+  function svgLayer() {
+    var svg = document.getElementById('links');
+    if (!svg) {
+      svg = document.createElementNS(SVGNS, 'svg'); svg.id = 'links'; svg.setAttribute('class', 'links-layer');
+      document.getElementById('stage').appendChild(svg);
+    }
+    return svg;
+  }
+  function drawLinks() {
+    var svg = svgLayer(), stage = document.getElementById('stage');
+    svg.innerHTML = '';
+    if (page !== 2) return;
+    var box = stage.getBoundingClientRect();
+    cls().forEach(function (L, idx) {
+      if (!selKey || (L.a.lastIndexOf(selKey + ':', 0) !== 0 && L.b.lastIndexOf(selKey + ':', 0) !== 0)) return;
+      var ea = hdEl(L.a), eb = hdEl(L.b);
+      if (!ea || !eb) return;
+      var dd = curve(hdPos(ea, box), L.a.slice(-1), hdPos(eb, box), L.b.slice(-1));
+      var hit = document.createElementNS(SVGNS, 'path'); hit.setAttribute('d', dd); hit.setAttribute('class', 'lnk-hit'); hit.dataset.li = idx;
+      var ln = document.createElementNS(SVGNS, 'path'); ln.setAttribute('d', dd); ln.setAttribute('class', 'lnk');
+      var t = document.createElementNS(SVGNS, 'title'); t.textContent = '클릭하면 삭제'; hit.appendChild(t);
+      svg.appendChild(ln); svg.appendChild(hit);
+      [ea, eb].forEach(function (e) { e.classList.add('used'); });
+    });
+    if (linkDrag) {
+      var tmp = document.createElementNS(SVGNS, 'path'); tmp.setAttribute('class', 'lnk tmp');
+      linkDrag.path = tmp; svg.appendChild(tmp); moveLink(linkDrag.x, linkDrag.y);
+    }
+  }
+  function select(key) {
+    if (selKey === key) return;
+    selKey = key;
+    document.querySelectorAll('#board .col.sel').forEach(function (c) { c.classList.remove('sel'); });
+    if (key) { var k = key.split(':'); var c = document.querySelector('#board .col[data-g="' + k[0] + '"][data-i="' + k[1] + '"]'); if (c) c.classList.add('sel'); }
+    document.querySelectorAll('#board .hd.used').forEach(function (h) { h.classList.remove('used'); });
+    drawLinks();
+  }
+  function moveLink(x, y) {
+    var d = linkDrag; d.x = x; d.y = y;
+    var box = document.getElementById('stage').getBoundingClientRect();
+    var a = hdEl(d.from); if (!a || !d.path) return;
+    var el = document.elementFromPoint(x, y), to = el && el.closest ? el.closest('.hd') : null;
+    if (to && to.dataset.hd.slice(0, -2) === d.from.slice(0, -2)) to = null;
+    document.querySelectorAll('#board .hd.target').forEach(function (h) { if (h !== to) h.classList.remove('target'); });
+    if (to) to.classList.add('target');
+    d.to = to ? to.dataset.hd : null;
+    var q = to ? hdPos(to, box) : { x: x - box.left, y: y - box.top };
+    d.path.setAttribute('d', curve(hdPos(a, box), d.from.slice(-1), q, to ? d.to.slice(-1) : ''));
+  }
+  function endLink(commit) {
+    var d = linkDrag; if (!d) return;
+    linkDrag = null; document.body.classList.remove('linking');
+    document.querySelectorAll('#board .hd.target').forEach(function (h) { h.classList.remove('target'); });
+    if (commit && d.to) {
+      var dup = cls().some(function (L) { return (L.a === d.from && L.b === d.to) || (L.a === d.to && L.b === d.from); });
+      if (!dup) { cls().push({ a: d.from, b: d.to }); persist(); }
+    }
+    drawLinks();
+  }
+  document.getElementById('board').addEventListener('pointerdown', function (e) {
+    if (!edit) return;
+    var hd = e.target.closest('.hd');
+    if (hd) {
+      e.preventDefault(); e.stopPropagation();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      select(hd.dataset.hd.slice(0, -2));
+      linkDrag = { from: hd.dataset.hd, x: e.clientX, y: e.clientY };
+      document.body.classList.add('linking');
+      drawLinks(); return;
+    }
+    var col = e.target.closest('.col[data-g]');
+    select(col ? col.dataset.g + ':' + col.dataset.i : null);
+  }, true);
+  document.getElementById('stage').addEventListener('pointerdown', function (e) {
+    if (!e.target.closest('#board') && !e.target.closest('.lnk-hit')) select(null);
+  });
+  window.addEventListener('pointermove', function (e) { if (linkDrag) { e.preventDefault(); moveLink(e.clientX, e.clientY); } });
+  window.addEventListener('pointerup', function () { endLink(true); });
+  window.addEventListener('pointercancel', function () { endLink(false); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (linkDrag) endLink(false); else select(null); } });
+  document.getElementById('stage').addEventListener('click', function (e) {
+    var h = e.target.closest('.lnk-hit'); if (!h) return;
+    cls().splice(+h.dataset.li, 1); persist(); drawLinks();
+  });
+  // moving a cell / category carries its lines along
+  function remapLinks(fn) {
+    cls().forEach(function (L) { L.a = fn(L.a); L.b = fn(L.b); });
+  }
 
   // ---- section color (small circle at the top-right of a section label)
   document.getElementById('board').addEventListener('input', function (e) {
@@ -244,6 +350,9 @@
   var LP_MS = 450, press = null, drag = null;
 
   function swap(a, b) {
+    var ka = a[0] + ':' + a[1] + ':', kb = b[0] + ':' + b[1] + ':';
+    remapLinks(function (e) { return e.indexOf(ka) === 0 ? kb + e.slice(ka.length) : e.indexOf(kb) === 0 ? ka + e.slice(kb.length) : e; });
+    if (selKey === ka.slice(0, -1)) selKey = kb.slice(0, -1);
     FIELDS.forEach(function (f) {
       var va = get(a[0], a[1], f), vb = get(b[0], b[1], f);
       set(a[0], a[1], f, vb); set(b[0], b[1], f, va);
@@ -257,6 +366,7 @@
     if (!ga || !gb) return;
     function lab(g, k, base) { var x = st.v[g.id + ':label|' + k]; return x !== undefined ? x : base; }
     var an = lab(ga, 'n', ga.name), bn = lab(gb, 'n', gb.name), ac = lab(ga, 'color', ga.color), bc = lab(gb, 'color', gb.color);
+    remapLinks(function (e) { var g = e.split(':')[0]; return g === a ? b + e.slice(a.length) : g === b ? a + e.slice(b.length) : e; });
     st.v[a + ':label|n'] = bn; st.v[b + ':label|n'] = an;
     st.v[a + ':label|color'] = bc; st.v[b + ':label|color'] = ac;
     for (var i = 0; i < 8; i++) FIELDS.forEach(function (f) {
