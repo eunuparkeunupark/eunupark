@@ -75,7 +75,7 @@ const baseName = (n) => String(n).replace(/\.[^.]+$/, '');
 /* ================= projects store (account Firestore or this browser) ================= */
 const LKEY = 'epmusic-projects';
 const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
-const DATA_KEYS = ['channels', 'patterns', 'tracks', 'clips'];
+const DATA_KEYS = ['channels', 'patterns', 'tracks', 'clips', 'master'];
 const toDoc = (p) => ({ name: p.name, bpm: p.bpm, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
 const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return normalize({ id, name: d.name || 'No name', bpm: d.bpm || 140, duration: d.duration || 0, updated: d.updated || 0, ...x }); };
 const store = {
@@ -108,7 +108,7 @@ const store = {
 
 /* ================= model ================= */
 let P = null; // open project
-const S = { pat: null, ch: null, clip: null, note: null }; // selection (not saved)
+const S = { pat: null, ch: null, clip: null, sel: new Set() }; // selection (not saved); sel = note indices of the current channel+pattern
 
 function normalize(p) {
   p.bpm = clamp(Math.round(p.bpm || 140), 40, 300);
@@ -117,11 +117,11 @@ function normalize(p) {
   for (const pt of p.patterns) pt.notes = pt.notes && typeof pt.notes === 'object' ? pt.notes : {};
   p.tracks = Array.isArray(p.tracks) && p.tracks.length ? p.tracks : Array.from({ length: 8 }, (_, i) => ({ id: uid(), name: `Track ${i + 1}` }));
   p.clips = Array.isArray(p.clips) ? p.clips : [];
-  return p;
+  return normMix(p);
 }
 /* A channel plays one sound file (sample) or an official plugin (plugins.js). Drum channels in presets start empty:
    drop a file on one to give it a sound. */
-const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, sample: null, plugin: null, ...extra });
+const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 }, sample: null, plugin: null, ...extra });
 const plugChan = (id, name, color) => chan(name, color, { tonal: true, plugin: { id, params: plugDefaults(id) } });
 const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
 const stepSec = (bpm = P.bpm) => 60 / bpm / 4;
@@ -181,12 +181,12 @@ function newProject(kind) {
 
 /* ================= undo + save ================= */
 let undoS = [], redoS = [], pendingSnap = null, saveT = null;
-const snap = () => JSON.stringify({ bpm: P.bpm, channels: P.channels, patterns: P.patterns, tracks: P.tracks, clips: P.clips });
+const snap = () => JSON.stringify({ bpm: P.bpm, channels: P.channels, patterns: P.patterns, tracks: P.tracks, clips: P.clips, master: P.master });
 function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
 function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pendingSnap) pendingSnap = snap(); }
 function endEdit() { if (pendingSnap) { if (pendingSnap !== snap()) { pushUndo(pendingSnap); changed(); } pendingSnap = null; } }
-function restore(s) { const o = JSON.parse(s); Object.assign(P, o); changed(); }
+function restore(s) { const o = JSON.parse(s); Object.assign(P, o); S.sel.clear(); changed(); syncMixer(); }
 function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
 /* changed() re-renders (renderAll lives in main.js) and queues a save. */

@@ -39,17 +39,17 @@ async function ensureSamples() {
 function voice(ctx, out, ch, n, t, dur) {
   if (ch.plugin) {
     const pl = PLUGINS[ch.plugin.id]; if (!pl) return;
-    pl.voice(ctx, out, n.key, t, dur, ((n.vel ?? 100) / 127) * ((ch.vol ?? 80) / 100), plugParams(ch)); return;
+    pl.voice(ctx, out, n.key, t, dur, (n.vel ?? 100) / 127, plugParams(ch)); return;
   }
   const buf = ch.sample && AU.bufs.get(ch.sample.key); if (!buf) return;
-  const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * ((ch.vol ?? 80) / 100) * 1.2; g.connect(out);
+  const g = ctx.createGain(); g.gain.value = ((n.vel ?? 100) / 127) * 1.2; g.connect(out);
   const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = 2 ** ((n.key - 60) / 12);
   s.connect(g); s.start(t);
   if (ch.tonal) { g.gain.setValueAtTime(g.gain.value, t + dur); g.gain.setTargetAtTime(0, t + dur, 0.05); s.stop(t + dur + 0.4); }
 }
 const hasSound = () => P.channels.some((c) => (c.plugin && PLUGINS[c.plugin.id]) || (c.sample && AU.bufs.has(c.sample.key)));
 const NO_SOUND = 'Add a plugin with + or drag sounds onto the channel list.';
-function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch.sample) loadSample(ch.sample.key); voice(ctx, AU.master, ch, { key, vel: 100 }, ctx.currentTime + 0.01, len * stepSec()); }
+function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch.sample) loadSample(ch.sample.key); voice(ctx, chanIn(ctx, AU.master, ch), ch, { key, vel: 100 }, ctx.currentTime + 0.01, len * stepSec()); }
 
 /* ---------- scheduling ---------- */
 let IDX = null; // patternId -> { len, at: Map(localStep -> [[ch, note]]) }
@@ -63,7 +63,7 @@ function buildIndex() {
 }
 function fireStep(ctx, out, mode, step, t, sd) {
   if (!IDX) buildIndex();
-  const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) voice(ctx, out, ch, n, t, n.len * sd); };
+  const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) voice(ctx, chanIn(ctx, out, ch), ch, n, t, n.len * sd); };
   if (mode === 'pattern') { fire(curPat().id, step); return; }
   for (const c of P.clips) {
     if (step < c.start || step >= c.start + c.len) continue;
@@ -82,7 +82,7 @@ async function play() {
   const ctx = actx(); await ensureSamples(); buildIndex();
   if (!hasSound()) toast(NO_SOUND);
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
-  PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master);
+  PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
   PB.step = PB.pm === 'song' ? Math.min(PB.cursor, loopEnd() - 1) : 0;
   PB.next = ctx.currentTime + 0.06; PB.anchors = [];
   tick(); PB.timer = setInterval(tick, 25);
@@ -101,7 +101,7 @@ function tick() {
 function stop() {
   if (!PB.on) return;
   PB.on = false; clearInterval(PB.timer); cancelAnimationFrame(PB.raf);
-  const b = PB.bus, ctx = AU.ctx; b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); setTimeout(() => b.disconnect(), 300);
+  const b = PB.bus, ctx = AU.ctx; dropLiveGraph(b); b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); setTimeout(() => b.disconnect(), 300);
   drawPlayhead(); renderTransport();
 }
 /* Current playing position in steps (fractional), or null when stopped. */
@@ -122,7 +122,7 @@ async function exportWav() {
   if (!hasSound()) { toast(NO_SOUND); return; }
   const sd = stepSec(), sr = 44100, len = Math.ceil((steps * sd + 2) * sr);
   const off = new OfflineAudioContext(2, len, sr);
-  const m = off.createGain(); m.gain.value = 0.85;
+  const m = off.createGain(); m.gain.value = masterGain();
   const comp = off.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4; m.connect(comp); comp.connect(off.destination);
   for (let s = 0; s < steps; s++) fireStep(off, m, 'song', s, 0.02 + s * sd, sd);
   const buf = await off.startRendering();

@@ -25,7 +25,9 @@ function renderPiano() {
   $('#prHint').textContent = UI.tab === 'piano'
     ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a plugin with + or drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
-  if (UI.tab === 'each') renderEach(); else renderRoll();
+  $('#chs').hidden = UI.tab === 'mixer'; $('#prPat').hidden = UI.tab === 'mixer';
+  if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
+  else if (UI.tab === 'each') renderEach(); else renderRoll();
 }
 
 function gridSteps() { return Math.max(patLen(curPat()) + 16, 64); }
@@ -36,15 +38,20 @@ function renderRoll() {
   const box = $('#prScroll'), steps = gridSteps(), W = steps * PR.sw;
   if (!$('.pr-grid', box) || box.dataset.view !== 'piano') {
     box.dataset.view = 'piano';
-    let keys = '', rows = '';
+    let whites = '', blacks = '', rows = '';
+    const H = (PR.hi - PR.lo) * PR.kh;
     for (let k = PR.hi - 1; k >= PR.lo; k--) {
       const b = isBlack(k);
-      keys += `<div class="${b ? 'b' : ''}${k === 60 ? ' c4' : ''}" data-key="${k}">${k % 12 === 0 ? noteName(k) : ''}</div>`;
       rows += `<div class="row${b ? ' b' : ''}"></div>`;
+      if (b) { blacks += `<div class="bk" data-key="${k}" style="top:${keyY(k)}px;height:${PR.kh}px"></div>`; continue; }
+      // a white key reaches halfway into the black keys next to it, so 7 white keys share an octave evenly
+      const top = Math.max(0, keyY(k) - (k + 1 < PR.hi && isBlack(k + 1) ? PR.kh / 2 : 0));
+      const bot = Math.min(H, keyY(k) + PR.kh + (k - 1 >= PR.lo && isBlack(k - 1) ? PR.kh / 2 : 0));
+      whites += `<div class="wk${k === 60 ? ' c4' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
     }
     box.innerHTML = `<div class="pr-wrap" style="--kh:${PR.kh}px">
-      <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:2;border-bottom:1px solid #cfcfcf;cursor:default"></div>${keys}</div>
-      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="ph" id="prPh" hidden></div></div></div></div>`;
+      <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div></div>
+      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="ph" id="prPh" hidden></div></div></div></div>`;
     if (!PR.scrolled) { PR.scrolled = true; requestAnimationFrame(() => { box.scrollTop = keyY(79); }); }
   }
   $('#prRuler').innerHTML = rulerHTML(W, steps);
@@ -58,7 +65,7 @@ function renderNotes() {
   // other pitched channels' notes in this pattern, faint and not clickable, so chords line up
   const ghosts = P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
     `<div class="note ghost" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${c.color}"></div>`)).join('');
-  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.note === i ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color}" title="${noteName(n.key)}"><i class="rs"></i></div>`).join('');
+  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.sel.has(i) ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color}" title="${noteName(n.key)}"><i class="rs"></i></div>`).join('');
   drawPlayhead();
 }
 function notesOf(ch) { const pt = curPat(); return pt.notes[ch.id] || (pt.notes[ch.id] = []); }
@@ -68,31 +75,113 @@ function rollPoint(e) {
 }
 function rollDown(e) {
   if (e.button !== 0) return;
+  e.preventDefault(); // no text caret / selection in the grid
   const ch = curCh(); if (!ch) { toast('Add a channel first.'); return; }
   const ns = notesOf(ch), el = e.target.closest('[data-n]');
-  let n;
-  if (el && dbl('note' + el.dataset.n)) { deleteNote(+el.dataset.n); return; }
-  beginEdit();
-  if (el) {
-    n = ns[+el.dataset.n]; if (!n) { endEdit(); return; }
-    if (e.target.classList.contains('rs')) {
-      const l0 = n.len; S.note = ns.indexOf(n); renderNotes();
-      drag(e, (dx) => { n.len = Math.max(1, Math.round(l0 + dx / PR.sw)); PR.lastLen[ch.id] = n.len; renderNotes(); }, () => { endEdit(); renderNotes(); });
-      return;
-    }
-  } else {
-    const { step, key } = rollPoint(e);
-    n = N(step, PR.lastLen[ch.id] || (ch.tonal ? 2 : 1), key); ns.push(n);
+  if (!el) return marquee(e, ch, ns);
+  const i = +el.dataset.n, n = ns[i]; if (!n) return;
+  if (dbl('note' + i)) { deleteNotes([i]); return; }
+  if (e.shiftKey) { S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i); renderNotes(); return; }
+  if (!S.sel.has(i)) { S.sel.clear(); S.sel.add(i); }
+  S.clip = null;
+  const group = [...S.sel].map((j) => ns[j]).filter(Boolean), orig = group.map((x) => ({ t: x.t, key: x.key, len: x.len }));
+  beginEdit(); preview(ch, n.key, n.len); renderNotes();
+  if (e.target.classList.contains('rs')) {
+    drag(e, (dx) => { const d = Math.round(dx / PR.sw); group.forEach((x, j) => { x.len = Math.max(1, orig[j].len + d); }); PR.lastLen[ch.id] = n.len; renderNotes(); }, () => { endEdit(); renderAll(); });
+    return;
   }
-  S.note = ns.indexOf(n); S.clip = null; preview(ch, n.key, n.len); renderNotes();
-  const t0 = n.t, k0 = n.key;
+  const minT = Math.min(...orig.map((o) => o.t)), minK = Math.min(...orig.map((o) => o.key)), maxK = Math.max(...orig.map((o) => o.key));
+  let lastK = n.key;
   drag(e, (dx, dy) => {
-    const k = clamp(k0 - Math.round(dy / PR.kh), PR.lo, PR.hi - 1);
-    if (k !== n.key) { n.key = k; preview(ch, k, n.len); }
-    n.t = Math.max(0, t0 + Math.round(dx / PR.sw)); renderNotes();
+    const dt = Math.max(-minT, Math.round(dx / PR.sw)), dk = clamp(-Math.round(dy / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
+    group.forEach((x, j) => { x.t = orig[j].t + dt; x.key = orig[j].key + dk; });
+    if (n.key !== lastK) { lastK = n.key; preview(ch, n.key, n.len); }
+    renderNotes();
   }, () => { endEdit(); renderAll(); });
 }
-function deleteNote(i) { const ch = curCh(); if (!ch) return; edit(() => { notesOf(ch).splice(i, 1); S.note = null; }); }
+/* Click on empty grid: add a note. Drag: select the notes inside the rectangle (Shift adds). */
+function marquee(e, ch, ns) {
+  const g = $('#prGrid'), r = g.getBoundingClientRect(), x0 = e.clientX - r.left, y0 = e.clientY - r.top, box = $('#prMarq');
+  const base = e.shiftKey ? new Set(S.sel) : new Set();
+  drag(e, (dx, dy) => {
+    const x1 = x0 + dx, y1 = y0 + dy, L = Math.min(x0, x1), T = Math.min(y0, y1), W = Math.abs(dx), Hh = Math.abs(dy);
+    Object.assign(box.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: Hh + 'px' }); box.hidden = false;
+    S.sel = new Set(base);
+    ns.forEach((n, i) => { const nx = n.t * PR.sw, ny = keyY(n.key), nw = n.len * PR.sw; if (nx < L + W && nx + nw > L && ny < T + Hh && ny + PR.kh > T) S.sel.add(i); });
+    renderNotes();
+  }, (moved) => {
+    box.hidden = true;
+    if (moved) return;
+    const { step, key } = rollPoint(e);
+    edit(() => { const n = N(step, PR.lastLen[ch.id] || (ch.tonal ? 2 : 1), key); ns.push(n); S.sel = new Set([ns.length - 1]); S.clip = null; preview(ch, n.key, n.len); });
+  });
+}
+function deleteNotes(idx) {
+  const ch = curCh(); if (!ch || !idx.length) return;
+  const del = new Set(idx);
+  edit(() => { const pt = curPat(); pt.notes[ch.id] = notesOf(ch).filter((_, i) => !del.has(i)); S.sel.clear(); });
+}
+function deleteNote(i) { deleteNotes([i]); }
+
+/* ---------- selection keys: copy / paste / move ---------- */
+let CLIP = null; // [{t,len,key,vel}] with t relative to the first note
+function selNotes() { const ch = curCh(); if (!ch) return []; const ns = notesOf(ch); return [...S.sel].sort((a, b) => a - b).map((i) => ns[i]).filter(Boolean); }
+function copySel() {
+  const sel = selNotes(); if (!sel.length) return false;
+  const t0 = Math.min(...sel.map((n) => n.t)), t1 = Math.max(...sel.map((n) => n.t + n.len));
+  CLIP = { notes: sel.map((n) => ({ t: n.t - t0, len: n.len, key: n.key, vel: n.vel ?? 100 })), from: t0, span: t1 - t0 };
+  return true;
+}
+function pasteAt(t) {
+  const ch = curCh(); if (!ch || !CLIP) return;
+  edit(() => {
+    const ns = notesOf(ch), start = ns.length;
+    for (const n of CLIP.notes) ns.push({ t: t + n.t, len: n.len, key: n.key, vel: n.vel });
+    S.sel = new Set(Array.from({ length: CLIP.notes.length }, (_, j) => start + j));
+  });
+}
+function pianoKey(e) {
+  if (UI.tab !== 'piano' || !UI.pr) return false;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), ch = curCh(); if (!ch) return false;
+  const ns = notesOf(ch);
+  if (mod && k === 'a') { S.sel = new Set(ns.map((_, i) => i)); renderNotes(); return true; }
+  if (mod && k === 'c') { if (copySel()) toast(`Copied ${CLIP.notes.length} note${CLIP.notes.length > 1 ? 's' : ''}.`); return true; }
+  if (mod && k === 'x') { if (copySel()) deleteNotes([...S.sel]); return true; }
+  if (mod && k === 'v') {
+    if (!CLIP) return true;
+    const at = PR.mouse != null ? Math.floor(PR.mouse / 4) * 4 : CLIP.from + Math.ceil(CLIP.span / 4) * 4;
+    pasteAt(at); return true;
+  }
+  if (mod && k === 'd') { if (copySel()) pasteAt(CLIP.from + Math.ceil(CLIP.span / 4) * 4); return true; }
+  if (mod) return false;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.size) { deleteNotes([...S.sel]); return true; }
+  if (e.key === 'Escape' && S.sel.size) { S.sel.clear(); renderNotes(); return true; }
+  const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (mv && S.sel.size) {
+    const sel = selNotes(), dt = mv[0] * (e.shiftKey ? 4 : 1), dk = mv[1] * (e.shiftKey ? 12 : 1);
+    if (sel.some((n) => n.t + dt < 0 || n.key + dk < PR.lo || n.key + dk >= PR.hi)) return true;
+    edit(() => sel.forEach((n) => { n.t += dt; n.key += dk; }));
+    if (dk) preview(ch, sel[0].key, 2);
+    return true;
+  }
+  return false;
+}
+
+/* ---------- zoom (Ctrl+wheel: width, Ctrl+Shift+wheel: key height) ---------- */
+function zoomRoll(e) {
+  const box = $('#prScroll'), r = box.getBoundingClientRect(), f = (e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15;
+  const keysW = UI.tab === 'piano' ? ($('.keys', box)?.offsetWidth || 0) : 0;
+  if (e.shiftKey && UI.tab === 'piano') {
+    const y = e.clientY - r.top + box.scrollTop - 20, key = y / PR.kh, kh = Math.round(clamp(PR.kh * f, 9, 28));
+    if (kh === PR.kh) return; PR.kh = kh; UI.zkh = kh; saveUI(); box.dataset.view = '';
+    renderPiano(); box.scrollTop = key * kh - (e.clientY - r.top - 20);
+  } else {
+    const x = e.clientX - r.left + box.scrollLeft - keysW, step = x / PR.sw, sw = +clamp(PR.sw * f, 6, 64).toFixed(2);
+    if (sw === PR.sw) return; PR.sw = sw; UI.zsw = sw; saveUI();
+    if (UI.tab === 'piano') { $('#prGrid').style.setProperty('--sw', sw + 'px'); renderRoll(); } else renderEach();
+    box.scrollLeft = step * sw - (e.clientX - r.left - keysW);
+  }
+}
 
 /* ---------- Each ---------- */
 function renderEach() {
@@ -159,7 +248,7 @@ function addPlugin(id) {
   const pl = PLUGINS[id]; if (!pl || !P) return;
   const names = new Set(P.channels.map((c) => c.name));
   let name = pl.name; for (let i = 2; names.has(name); i++) name = `${pl.name} ${i}`;
-  edit(() => { const c = plugChan(id, name, PALETTE[P.channels.length % PALETTE.length]); P.channels.push(c); S.ch = c.id; S.note = null; });
+  edit(() => { const c = plugChan(id, name, PALETTE[P.channels.length % PALETTE.length]); P.channels.push(c); S.ch = c.id; S.sel.clear(); });
   if (UI.tab !== 'piano') { UI.tab = 'piano'; saveUI(); renderPiano(); }
 }
 function closePlugMenu() { const m = $('#plugMenu'); if (m) m.remove(); $('#bAddPlug')?.classList.remove('on'); }
@@ -182,13 +271,13 @@ function initPiano() {
     const t = e.target.closest('[data-tab]'); if (!t || t.disabled) return;
     UI.tab = t.dataset.tab; saveUI(); renderPiano();
   });
-  $('#prPat').addEventListener('change', (e) => { S.pat = e.target.value; S.note = null; renderAll(); });
+  $('#prPat').addEventListener('change', (e) => { S.pat = e.target.value; S.sel.clear(); renderAll(); });
   const chs = $('#chs');
   chs.addEventListener('click', (e) => {
     if (e.target.closest('#bAddPlug')) { togglePlugMenu(e.target.closest('#bAddPlug')); return; }
     const b = e.target.closest('[data-ch]'); if (!b) return;
     if (dbl('ch' + b.dataset.ch)) { const c = chById(b.dataset.ch); if (c && c.plugin) openPlug(c.id); else openItem('channel', b.dataset.ch); return; }
-    S.ch = b.dataset.ch; S.note = null; renderPiano();
+    S.ch = b.dataset.ch; S.sel.clear(); renderPiano();
   });
   const accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
   const clearDrop = () => { chs.classList.remove('drop'); $$('#chs .c.drop').forEach((x) => x.classList.remove('drop')); };
@@ -210,9 +299,13 @@ function initPiano() {
   // keep the channel list next to the rows in Each
   $('#prScroll').addEventListener('scroll', () => { if (UI.tab === 'each') chs.scrollTop = $('#prScroll').scrollTop; });
   $('#prScroll').addEventListener('pointerdown', (e) => {
-    if (UI.tab === 'each') return eachDown(e);
+    if (UI.tab === 'mixer') return;
+    if (UI.tab === 'each') { e.preventDefault(); return eachDown(e); }
     const key = e.target.closest('.keys [data-key]'); if (key) { preview(curCh(), +key.dataset.key); return; }
     if (e.target.closest('#prGrid')) rollDown(e);
   });
   $('#prScroll').addEventListener('contextmenu', (e) => { const n = e.target.closest('[data-n]'); if (!n) return; e.preventDefault(); deleteNote(+n.dataset.n); });
+  $('#prScroll').addEventListener('pointermove', (e) => { const g = $('#prGrid'); if (UI.tab !== 'piano' || !g || !e.target.closest('#prGrid')) { PR.mouse = null; return; } PR.mouse = Math.max(0, Math.floor((e.clientX - g.getBoundingClientRect().left) / PR.sw)); });
+  $('#prScroll').addEventListener('pointerleave', () => { PR.mouse = null; });
+  $('#prScroll').addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey) || UI.tab === 'mixer') return; e.preventDefault(); zoomRoll(e); }, { passive: false });
 }

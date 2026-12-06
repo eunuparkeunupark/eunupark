@@ -65,12 +65,13 @@ function initPlaylist() {
   const g = $('#plGrid');
   g.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    e.preventDefault();
     const el = e.target.closest('[data-clip]');
     let c;
     if (el) {
       c = P.clips.find((x) => x.id === el.dataset.clip); if (!c) return;
       if (dbl('clip' + c.id)) { S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
-      S.clip = c.id; S.note = null; S.pat = c.pattern;
+      S.clip = c.id; S.sel.clear(); S.pat = c.pattern;
       if (e.target.classList.contains('rs')) {
         const len0 = c.len; beginEdit();
         drag(e, (dx) => { c.len = Math.max(PL.snap, Math.round((len0 + dx / PL.sw) / PL.snap) * PL.snap); renderPlaylist(); }, () => { endEdit(); renderPlaylist(); renderPiano(); });
@@ -81,7 +82,7 @@ function initPlaylist() {
       const { step, ti } = plPoint(e);
       beginEdit();
       c = { id: uid(), track: P.tracks[ti].id, pattern: pt.id, start: snapDown(step), len: patLen(pt) };
-      P.clips.push(c); S.clip = c.id; S.note = null;
+      P.clips.push(c); S.clip = c.id; S.sel.clear();
     }
     const s0 = c.start, t0 = P.tracks.findIndex((t) => t.id === c.track);
     if (el) beginEdit();
@@ -97,6 +98,12 @@ function initPlaylist() {
     const el = e.target.closest('[data-clip]'); if (!el) return;
     edit(() => { P.clips = P.clips.filter((x) => x.id !== el.dataset.clip); });
   });
+  $('#plScroll').addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+    const box = $('#plScroll'), r = box.getBoundingClientRect(), step = (e.clientX - r.left + box.scrollLeft) / PL.sw;
+    const sw = +clamp(PL.sw * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15), 2, 24).toFixed(2); if (sw === PL.sw) return;
+    PL.sw = sw; UI.zpl = sw; saveUI(); renderPlaylist(); box.scrollLeft = step * sw - (e.clientX - r.left);
+  }, { passive: false });
   $('#plRuler').addEventListener('pointerdown', (e) => {
     const r = $('#plRuler').getBoundingClientRect();
     PB.cursor = Math.max(0, Math.floor((e.clientX - r.left) / PL.sw / 16) * 16);
