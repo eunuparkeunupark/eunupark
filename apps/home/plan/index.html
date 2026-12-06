@@ -39,6 +39,10 @@
 
     <button id="tblBack" class="tblback" type="button" hidden>&larr; 트리</button>
     <div class="stage" id="stage" hidden>
+      <div class="side-ctl" id="ctlL" hidden>
+        <button id="addL" type="button" aria-label="Add left column">+</button>
+        <button id="subL" type="button" aria-label="Remove left column">&minus;</button>
+      </div>
       <div id="board" class="board"></div>
       <div class="side-ctl" id="ctlR" hidden>
         <button id="addR" type="button" aria-label="Add right column">+</button>
@@ -56,7 +60,7 @@
   <dialog id="linkDlg" class="dlg">
     <form method="dialog" onsubmit="return false">
       <div id="dTitle" class="dtitle"></div>
-      <label id="dUrlWrap">Link<input id="dUrl" type="text" placeholder="https://..." /></label>
+      <div id="dUrl" class="durl"></div>
       <div class="crow">
         <label>Color<input id="dColor" type="color" value="#6699cc" /></label>
         <div id="swatches" class="swatches">

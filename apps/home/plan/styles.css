@@ -358,3 +358,6 @@ body:not(.treepage) main { padding: 48px 12px 12px; }
 .tablepage .undobar { left: 12px; top: 58px; flex-direction: column; }
 .tablepage .tblback { left: 12px; top: 16px; width: 52px; padding: 0; text-align: center; }
 body.tablepage main { padding: 14px 12px 8px; }
+/* link dialog: the address is fixed to <name>.eunupark.com */
+.durl { font: 600 13px/1.4 Inter, system-ui, sans-serif; color: #555; padding: 6px 0; }
+.btns .lk.del:hover { background: #d9523b; color: #fff; }

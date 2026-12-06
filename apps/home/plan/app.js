@@ -39,7 +39,7 @@
         var lk = g.id + ':label', items = [];
         for (var i = 0; i < sd[1]; i++) {
           var n = get(g.id, i, 'n');
-          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'u'), c: get(g.id, i, 'c') });
+          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') ? svcUrl(n) : '', c: get(g.id, i, 'c') });
         }
         out.push({ gid: g.id, name: st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, color: st.v[lk + '|color'] || g.color, items: items });
       });
@@ -80,12 +80,14 @@
     return plain ? span : '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + span + '</a>';
   }
 
-  var TRI_SVG = '<svg viewBox="0 0 24 24" width="9" height="9" fill="currentColor"><path d="M6 3.500v17l14-8.500z"/></svg>';
+  var DEL_SVG = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  // a launched service lives at <name>.eunupark.com (letters and digits of the name, lower case)
+  function svcUrl(n) { var h = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return h ? 'https://' + h + '.eunupark.com' : ''; }
   var LINK_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>';
 
   function cell(g, i) {
     var gid = g.id, key = gid + ':' + i;
-    var n = get(gid, i, 'n'), u = get(gid, i, 'u'), c = get(gid, i, 'c'), p = get(gid, i, 'p');
+    var n = get(gid, i, 'n'), c = get(gid, i, 'c'), p = get(gid, i, 'p'), u = c ? svcUrl(n) : '';
     var linked = !!(u && c), wip = !linked && !!p;
     var name = linked
       ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
@@ -94,7 +96,7 @@
       '<div class="r1">' + name +
       '<div class="btns">' +
       '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Link (launched)">' + LINK_SVG + '</button>' +
-      '<button type="button" class="lk tri' + (wip ? ' on' : '') + '" style="' + (wip ? 'background:' + esc(p) : '') + '" data-link="' + key + '" data-mode="wip" aria-label="In progress">' + TRI_SVG + '</button>' +
+      '<button type="button" class="lk del" data-del="' + key + '" aria-label="Delete">' + DEL_SVG + '</button>' +
       '</div></div>' +
       '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
       '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
@@ -126,7 +128,7 @@
     document.body.classList.toggle('treepage', p0);
     document.getElementById('treepg').hidden = !p0;
     document.getElementById('stage').hidden = !p1;
-    ['adders', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
+    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
     document.body.classList.toggle('tablepage', p1);
     document.getElementById('undoBar').hidden = !edit;
     document.getElementById('tblBack').hidden = !p1;
@@ -186,14 +188,11 @@
     if (v < min || v > max) return;
     st.cfg[key] = v; persist(); render();
   }
-  // the right-hand + / − changes the number of service columns on both sides together
-  function bumpCols(d) {
-    var lc = st.cfg.lc + d, rc = st.cfg.rc + d;
-    if (lc < 1 || rc < 1 || lc > 8 || rc > 8) return;
-    st.cfg.lc = lc; st.cfg.rc = rc; persist(); render();
-  }
-  document.getElementById('addR').addEventListener('click', function () { bumpCols(1); });
-  document.getElementById('subR').addEventListener('click', function () { bumpCols(-1); });
+  // left + / − = columns of the left table, right + / − = columns of the right table
+  document.getElementById('addL').addEventListener('click', function () { bump('lc', 1, 1, 8); });
+  document.getElementById('subL').addEventListener('click', function () { bump('lc', -1, 1, 8); });
+  document.getElementById('addR').addEventListener('click', function () { bump('rc', 1, 1, 8); });
+  document.getElementById('subR').addEventListener('click', function () { bump('rc', -1, 1, 8); });
   document.getElementById('addB').addEventListener('click', function () { bump('rows', 1, 1, 10); });
   document.getElementById('subB').addEventListener('click', function () { bump('rows', -1, 1, 10); });
 
@@ -208,14 +207,19 @@
       : '<span class="wl" style="color:' + esc(dColor.value) + '"><i style="color:' + esc(dColor.value) + '">' + esc(n) + '</i></span>';
   }
   document.getElementById('board').addEventListener('click', function (e) {
+    var x = e.target.closest('[data-del]');
+    if (x) {   // delete button: empty the whole cell
+      var dk = parseKey(x.dataset.del);
+      FIELDS.forEach(function (f) { set(dk[0], dk[1], f, ''); });
+      persist(); render(); return;
+    }
     var b = e.target.closest('[data-link]');
     if (!b) return;
-    dKey = b.dataset.link; dMode = b.dataset.mode;
+    dKey = b.dataset.link; dMode = 'link';
     var k = parseKey(dKey);
-    dUrl.value = get(k[0], k[1], 'u');
-    dColor.value = (dMode === 'link' ? get(k[0], k[1], 'c') : get(k[0], k[1], 'p')) || '#6699cc';
-    document.getElementById('dUrlWrap').hidden = dMode !== 'link';
-    document.getElementById('dTitle').textContent = dMode === 'link' ? 'Launched \u2014 link + logo color' : 'In progress \u2014 text color';
+    dUrl.textContent = svcUrl(get(k[0], k[1], 'n')).replace('https://', '') || '이름을 먼저 입력';
+    dColor.value = get(k[0], k[1], 'c') || '#6699cc';
+    document.getElementById('dTitle').textContent = 'Launched \u2014 logo color';
     preview();
     dlg.showModal();
   });
@@ -225,13 +229,8 @@
     dColor.value = s.dataset.c; preview();
   });
   document.getElementById('dSave').addEventListener('click', function () {
-    var k = parseKey(dKey), u = dUrl.value.trim();
-    if (dMode === 'wip') {
-      set(k[0], k[1], 'p', dColor.value); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', '');
-      persist(); dlg.close(); render(); return;
-    }
+    var k = parseKey(dKey), u = svcUrl(get(k[0], k[1], 'n'));
     if (!u) { dlg.close(); return; }
-    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
     set(k[0], k[1], 'u', u); set(k[0], k[1], 'c', dColor.value); set(k[0], k[1], 'p', '');
     persist(); dlg.close(); render();
   });
@@ -337,7 +336,7 @@
   }
 
   document.getElementById('board').addEventListener('pointerdown', function (e) {
-    if (!edit || e.button > 0 || e.target.closest('[data-link]')) return;
+    if (!edit || e.button > 0 || e.target.closest('[data-link],[data-del]')) return;
     var lab = e.target.closest('.label[data-g]');   // long-press a category name: move the whole category
     var col = lab && !e.target.closest('.gdot') ? lab : e.target.closest('.col[data-g]');
     if (!col) return;
