@@ -15,7 +15,7 @@
 | games (표시 이름 Games, 게임 이름에 Why 없음) | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js`, 로그인 게이트 없음 |
 | design | `apps/design` | design.eunupark.com (옛 whydesign. 도 연결됨) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
 | video (Video Edit) | `apps/video` | video.eunupark.com | 정적 단일 HTML 영상 편집기, SSO + Firestore `video_users/{uid}/projects`(타임라인 JSON). 미디어는 브라우저 IndexedDB·PC 폴더(File System Access), MP4 내보내기는 WebCodecs + `vendor/mp4-muxer.js`. AI VST 는 브라우저 MediaPipe, 자동 자막은 브라우저 Whisper + `/api/subs`(Claude Haiku, env `ANTHROPIC_API_KEY`) |
-| music (Music) | `apps/music` | music.eunupark.com | 정적 단일 HTML 작곡 앱(FL Studio 단순화), SSO + Firestore `music_users/{uid}/projects`(채널·패턴·플레이리스트 JSON). 채널은 공식 플러그인(`js/plugins.js`: Piano·Synth, Web Audio 합성, 채널 목록 `+`) 또는 파일 패널(PC 폴더, File System Access)에서 끌어 놓은 샘플(브라우저 IndexedDB), WAV 내보내기 |
+| music (Music) | `apps/music` | music.eunupark.com | 정적 단일 HTML 작곡 앱(FL Studio 단순화), SSO + Firestore `music_users/{uid}/projects`(채널·패턴·플레이리스트 JSON). 채널은 공식 플러그인(`js/plugins.js`: Piano·E. Piano·Organ·Synth·Strings·Choir·Guitar·Bass Guitar·Brass, Web Audio 합성, 채널 목록 `+`, 더블클릭하면 `js/plugwin.js` 플러그인 창) 또는 파일 패널(PC 폴더, File System Access)에서 끌어 놓은 샘플(브라우저 IndexedDB), WAV 내보내기 |
 | imageedit (Image Edit) | `apps/imageedit` | imageedit.eunupark.com | 정적 단일 HTML 사진 보정 앱(Lightroom Develop 목표), SSO + Firestore `imageedit_users/{uid}/projects`(보정값·기록 JSON + 썸네일)·`presets`. 원본 사진은 브라우저 IndexedDB(`epimage`), 보정은 `grade.js` WebGL 셰이더(미리보기·내보내기 공용) |
 | diary | `apps/diary` | diary.eunupark.com (옛 whydiary. 도 연결됨) | 정적 ES 모듈 |
 

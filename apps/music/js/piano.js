@@ -166,7 +166,7 @@ function closePlugMenu() { const m = $('#plugMenu'); if (m) m.remove(); $('#bAdd
 function togglePlugMenu(btn) {
   if ($('#plugMenu')) { closePlugMenu(); return; }
   const m = document.createElement('div'); m.id = 'plugMenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = '<h4>Plugins</h4>' + Object.entries(PLUGINS).map(([id, pl]) => `<button role="menuitem" data-plug="${id}"><span class="pi">${pl.letter}</span><span><b>${esc(pl.name)}</b><small>${esc(pl.desc)}</small></span></button>`).join('');
+  m.innerHTML = '<h4>Plugins</h4>' + PLUGIN_ORDER.map((id) => [id, PLUGINS[id]]).map(([id, pl]) => `<button role="menuitem" data-plug="${id}"><span class="pi">${pl.letter}</span><span><b>${esc(pl.name)}</b><small>${esc(pl.desc)}</small></span></button>`).join('');
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect(), h = m.offsetHeight;
   m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 8) + 'px';
@@ -187,7 +187,7 @@ function initPiano() {
   chs.addEventListener('click', (e) => {
     if (e.target.closest('#bAddPlug')) { togglePlugMenu(e.target.closest('#bAddPlug')); return; }
     const b = e.target.closest('[data-ch]'); if (!b) return;
-    if (dbl('ch' + b.dataset.ch)) { openItem('channel', b.dataset.ch); return; }
+    if (dbl('ch' + b.dataset.ch)) { const c = chById(b.dataset.ch); if (c && c.plugin) openPlug(c.id); else openItem('channel', b.dataset.ch); return; }
     S.ch = b.dataset.ch; S.note = null; renderPiano();
   });
   const accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
