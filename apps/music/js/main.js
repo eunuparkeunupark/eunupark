@@ -24,6 +24,7 @@ function renderTransport() {
   $('#bMode').textContent = PB.mode === 'song' ? 'SONG' : 'PAT';
   $('#edName').textContent = P.name;
   $('#edTime').textContent = fmtTime(songEnd() * stepSec());
+  $('#bUndo').disabled = !undoS.length && !pendingSnap; $('#bRedo').disabled = !redoS.length;
 }
 function drawPlayhead() { if (!P) return; drawPlaylistHead(); drawPianoHead(); }
 function renderAll() { if (!P) return; IDX = null; renderTransport(); renderPlaylist(); renderPiano(); renderFiles(); }
@@ -111,6 +112,10 @@ function initItemDialog() {
 function initTopBar() {
   $('[data-ui="pl"]').innerHTML = IC.wave; $('[data-ui="pr"]').innerHTML = IC.piano; $('[data-ui="files"]').innerHTML = IC.folder;
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
+  $('#bRec').innerHTML = IC.rec; $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo;
+  $('#bRec').addEventListener('click', () => toggleRec());
+  $('#bUndo').addEventListener('click', () => undo());
+  $('#bRedo').addEventListener('click', () => redo());
   $$('.ed-top [data-ui]').forEach((b) => b.addEventListener('click', () => {
     if (b.disabled) return;
     UI[b.dataset.ui] = !UI[b.dataset.ui]; saveUI(); applyLayout(); renderAll();

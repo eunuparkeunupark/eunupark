@@ -52,7 +52,7 @@ svg.f{fill:currentColor;stroke:none}
 
 /* ---------- Editor ---------- */
 #editor{display:flex;flex-direction:column;gap:14px;padding:18px 20px;box-sizing:border-box;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
-.ed-top{flex:none;height:66px;background:var(--surface);border-radius:22px;box-shadow:0 1px 3px rgba(0,0,0,.14),0 4px 14px rgba(0,0,0,.07);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 10px;gap:8px}
+.ed-top{flex:none;height:52px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 2px;gap:12px}
 .ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
 .ed-top .r{justify-content:flex-end}
 .tb{width:48px;height:40px;border-radius:6px;background:var(--btn);display:grid;place-items:center;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.14)}
@@ -62,9 +62,15 @@ svg.f{fill:currentColor;stroke:none}
 .tb svg.i{width:24px;height:24px}
 .tb.bpm{width:auto;min-width:48px;padding:0 6px;font-size:13px;line-height:1.15;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;text-align:center}
 .tb.mode{width:auto;padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
-.ed-name{font-size:13px;font-weight:600;max-width:20vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:8px;color:#333}
-.ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:4px;white-space:nowrap}
-.ed-logo{font-size:15px;flex:none;margin:0 6px 0 2px}
+.ed-name{font-size:14px;font-weight:600;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px;color:#333}
+.ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 2px;white-space:nowrap}
+.tb-gap{width:10px;flex:none}
+.tb.rec{color:#e5534b;transition:box-shadow .06s}
+.tb.rec svg.i{width:18px;height:18px}
+.tb.rec.recording{background:#e5534b;color:#fff;box-shadow:0 0 0 var(--lv,0) rgba(229,83,75,.35);animation:recblink 1s steps(2) infinite}
+.tb.rec.busy{opacity:.5}
+@keyframes recblink{50%{background:#c83c35}}
+.ed-logo{flex:none;margin:0 2px}
 .ed-body{flex:1;min-height:0;display:flex;gap:14px}
 .ed-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px}
 .ed-col>section{min-height:0}
@@ -185,6 +191,28 @@ dialog.pw{width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px);padd
 .pw-kb .b{position:absolute;top:0;height:58%;background:linear-gradient(#111,#333);border-radius:0 0 3px 3px;z-index:1;touch-action:none}
 .pw-kb .w.on{background:#d9d1ff}.pw-kb .b.on{background:var(--w-app)}
 @media (max-width:760px){.pw-sec{grid-column:span 12}.pw-logo{font-size:18px}.pw-kb{height:64px}}
+/* light plugin window: mixer effects */
+dialog.pw.light{background:#fafafa;color:#333}
+.pw.light .pw-head{background:#fff;border-bottom:1px solid #e6e6ea}
+.pw.light .pw-logo{color:#111;text-shadow:none}
+.pw.light .pw-name{color:#777}
+.pw.light .pw-btn{background:#fff;color:#444;border-color:#dcdce1;box-shadow:none}
+.pw.light .pw-btn:hover{background:#f3f3f5;color:#111}
+.pw.light .pw-sec{background:#fff;border-color:#e6e6ea;box-shadow:none}
+.pw.light .pw-sec h5{background:#f6f6f8;border-bottom-color:#ececf0;color:#333}
+.pw.light .pw-sec .led{background:#d8d8de;border-color:#c9c9cf}
+.pw.light .pw-sec .led.on{background:var(--w-app);border-color:var(--w-app);box-shadow:none}
+.pw.light .pw-disp{background:#fff;border-color:#e3e3e8;box-shadow:none}
+.pw.light .pw-disp[data-disp="fxeq"]{height:260px;cursor:crosshair;touch-action:none}
+.pw.light .pw-kn .tr{stroke:#e2e2e7}
+.pw.light .pw-kn .cap{fill:#fff;stroke:#c9c9cf}
+.pw.light .pw-kn .ptr{stroke:#333}
+.pw.light .pw-kn:focus-visible .cap{stroke:var(--w-app)}
+.pw.light .kl{color:#888}
+.pw.light .pw-sw{background:#f6f6f8;border-color:#dcdce1}
+.pw.light .pw-sw span{color:#222}
+.pw.light .pw-sw button{color:#888}
+.pw.light .pw-sw button:hover{color:#111}
 .chs-empty{margin:8px;padding:16px 6px;border:1.5px dashed #cfcfcf;border-radius:8px;font-size:12px;color:#999;text-align:center}
 .chs.drop{background:rgba(91,63,214,.08)}
 .keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
@@ -289,8 +317,11 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 
 @media (max-width:760px){
   #editor{padding:10px;gap:10px}
-  .ed-top{height:52px;border-radius:16px;grid-template-columns:auto 1fr auto;padding:0 6px;gap:4px}
-  .ed-top .c{justify-content:center;gap:3px}
+  .ed-top{height:44px;grid-template-columns:auto 1fr auto;padding:0;gap:4px}
+  .ed-top .c{justify-content:flex-start;gap:3px;overflow-x:auto;scrollbar-width:none}
+  .ed-top .c::-webkit-scrollbar{display:none}
+  .ed-top .c>*{flex:none}
+  .tb-gap{width:2px}
   .tb{width:34px;height:32px}
   .tb svg.i{width:19px;height:19px}
   .ed-logo .w-logo-name,.ed-name,.ed-time{display:none}
@@ -336,20 +367,24 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <div class="ed-top">
     <div class="l">
       <span class="w-logo ed-logo" aria-label="EP Music"><span class="w-logo-name">Music</span></span>
-      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
-      <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
-      <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
       <span class="ed-name" id="edName"></span>
-      <span class="ed-time" id="edTime"></span>
     </div>
     <div class="c">
+      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
+      <button class="tb rec" id="bRec" title="Record from the microphone" aria-label="Record" aria-pressed="false"></button>
+      <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
+      <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
+      <span class="ed-time" id="edTime"></span>
+      <span class="tb-gap"></span>
+      <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+      <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
+      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
+      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
+    </div>
+    <div class="r">
       <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
       <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
       <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
-    </div>
-    <div class="r">
-      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
-      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
     </div>
   </div>
   <div class="ed-body" id="edBody">
@@ -431,6 +466,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/files.js"></script>
 <script defer src="js/plugwin.js"></script>
 <script defer src="js/mixer.js"></script>
+<script defer src="js/record.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">

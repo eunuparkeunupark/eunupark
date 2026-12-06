@@ -18,6 +18,11 @@ function wetDry(ctx) {
   i.connect(dry); dry.connect(o); wet.connect(o);
   return { i, o, dry, wet, mix(m, sv) { sv(dry.gain, Math.cos((m / 100) * Math.PI / 2)); sv(wet.gain, Math.sin((m / 100) * Math.PI / 2)); } };
 }
+const EQ_MAX = 24;
+const EQ_TYPES = ['Bell', 'Low shelf', 'High shelf', 'Low cut', 'High cut'];
+const EQ_BIQ = ['peaking', 'lowshelf', 'highshelf', 'highpass', 'lowpass'];
+/* Bell: Q as is. Cuts: Q is resonance in dB, 0.707 = flat (Butterworth). Shelves ignore it. */
+const eqQ = (x) => (x.t >= 3 ? 20 * Math.log10(x.q / 0.7071) : x.q);
 const DELAY_NOTES = ['1/2', '1/4 dotted', '1/4', '1/8 dotted', '1/8', '1/16'];
 const DELAY_BEATS = [2, 1.5, 1, 0.75, 0.5, 0.25];
 function distCurve(drive) {
@@ -28,28 +33,48 @@ function distCurve(drive) {
 
 const FX = {
   eq: {
-    name: 'EQ', letter: 'EQ', desc: '4-band parametric EQ',
-    params: [
-      K('f1', 'Low', 0, 100, 0.5, hzX(100), fmtHz), K('g1', 'Gain', -18, 18, 0.1, 0, fmtDb),
-      K('f2', 'Lo-Mid', 0, 100, 0.5, hzX(500), fmtHz), K('g2', 'Gain', -18, 18, 0.1, 0, fmtDb), K('q2', 'Q', 0.3, 8, 0.05, 1, (v) => v.toFixed(2)),
-      K('f3', 'Hi-Mid', 0, 100, 0.5, hzX(3000), fmtHz), K('g3', 'Gain', -18, 18, 0.1, 0, fmtDb), K('q3', 'Q', 0.3, 8, 0.05, 1, (v) => v.toFixed(2)),
-      K('f4', 'High', 0, 100, 0.5, hzX(8000), fmtHz), K('g4', 'Gain', -18, 18, 0.1, 0, fmtDb),
-      K('out', 'Output', -18, 18, 0.1, 0, fmtDb),
+    name: 'EQ', letter: 'EQ', desc: 'Parametric EQ, click to add points',
+    // stored: { pts: [{ t, f, g, q }], out }. t indexes EQ_TYPES; the window edits the selected point
+    // through the virtual knobs pt/pf/pg/pq (plugwin.js eqParams).
+    params: [K('out', 'Output', -18, 18, 0.1, 0, fmtDb)],
+    vparams: [
+      SW('pt', 'Type', EQ_TYPES, 0), K('pf', 'Freq', 0, 100, 0.25, hzX(1000), fmtHz),
+      K('pg', 'Gain', -18, 18, 0.1, 0, fmtDb), K('pq', 'Q', 0.2, 12, 0.05, 1, (v) => v.toFixed(2)),
     ],
     ui: [
       { title: 'Curve', span: 12, display: 'fxeq', keys: [] },
-      { title: 'Low', span: 3, keys: ['f1', 'g1'] }, { title: 'Lo-Mid', span: 3, keys: ['f2', 'g2', 'q2'] },
-      { title: 'Hi-Mid', span: 3, keys: ['f3', 'g3', 'q3'] }, { title: 'High · Out', span: 3, keys: ['f4', 'g4', 'out'] },
+      { title: 'Point', span: 9, keys: ['pt', 'pf', 'pg', 'pq'], when: (t) => t.sel >= 0 },
+      { title: 'Out', span: 3, keys: ['out'] },
     ],
-    bands: (p) => [['lowshelf', LF(p.f1), p.g1, 0.7], ['peaking', LF(p.f2), p.g2, p.q2], ['peaking', LF(p.f3), p.g3, p.q3], ['highshelf', LF(p.f4), p.g4, 0.7]],
+    extra: () => ({ pts: [] }),
+    norm(p) {
+      if (!Array.isArray(p.pts)) { // old 4-band saves: keep the bands that did something
+        const old = [[1, 'f1', 'g1', null], [0, 'f2', 'g2', 'q2'], [0, 'f3', 'g3', 'q3'], [2, 'f4', 'g4', null]];
+        p.pts = old.filter(([, f, g]) => typeof p[f] === 'number' && Math.abs(p[g] || 0) > 0.05)
+          .map(([t, f, g, q]) => ({ t, f: LF(p[f]), g: p[g], q: q ? p[q] : 0.7 }));
+      }
+      for (const k of ['f1', 'g1', 'f2', 'g2', 'q2', 'f3', 'g3', 'q3', 'f4', 'g4']) delete p[k];
+      p.pts = p.pts.filter((x) => x && typeof x === 'object').slice(0, EQ_MAX).map((x) => ({
+        t: clamp(Math.round(+x.t || 0), 0, EQ_TYPES.length - 1), f: clamp(+x.f || 1000, 20, 20000),
+        g: clamp(+x.g || 0, -18, 18), q: clamp(+x.q || 1, 0.2, 12),
+      }));
+      return p;
+    },
+    bands: (p) => p.pts.map((x) => [EQ_BIQ[x.t], x.f, x.t >= 3 ? 0 : x.g, eqQ(x)]),
     build(ctx) {
-      const b = [0, 1, 2, 3].map(() => ctx.createBiquadFilter()), o = ctx.createGain();
-      b[0].connect(b[1]); b[1].connect(b[2]); b[2].connect(b[3]); b[3].connect(o);
+      const i = ctx.createGain(), o = ctx.createGain(); let bs = [], sig = null;
       return {
-        in: b[0], out: o,
+        in: i, out: o,
         set(p, now) {
+          const s = p.pts.map((x) => x.t).join(',');
+          if (s !== sig) { // number or kind of points changed: rebuild the chain
+            i.disconnect(); for (const b of bs) b.disconnect();
+            bs = p.pts.map(() => ctx.createBiquadFilter()); let cur = i;
+            for (const b of bs) { cur.connect(b); cur = b; }
+            cur.connect(o); sig = s; now = true;
+          }
           const sv = fxSet(ctx, now);
-          FX.eq.bands(p).forEach(([t, f, g, q], i) => { b[i].type = t; sv(b[i].frequency, f); sv(b[i].gain, g); sv(b[i].Q, q); });
+          FX.eq.bands(p).forEach(([type, f, g, q], k) => { const b = bs[k]; b.type = type; sv(b.frequency, f); sv(b.gain, g); sv(b.Q, q); });
           sv(o.gain, 10 ** (p.out / 20));
         },
       };
@@ -184,11 +209,12 @@ const FX = {
   },
 };
 const FX_ORDER = ['eq', 'comp', 'reverb', 'delay', 'dist', 'chorus', 'filter', 'limit'];
-function fxDefaults(type) { const o = {}; for (const x of FX[type].params) o[x.key] = x.def; return o; }
+function fxDefaults(type) { const d = FX[type], o = {}; for (const x of d.params) o[x.key] = x.def; return d.extra ? Object.assign(o, d.extra()) : o; }
 function fxParams(slot) {
-  const d = fxDefaults(slot.type), p = { ...d, ...(slot.p || {}) };
-  for (const x of FX[slot.type].params) if (typeof p[x.key] !== 'number' || Number.isNaN(p[x.key])) p[x.key] = x.def;
-  return p;
+  const d = FX[slot.type], p = { ...fxDefaults(slot.type), ...JSON.parse(JSON.stringify(slot.p || {})) };
+  for (const x of d.params) if (typeof p[x.key] !== 'number' || Number.isNaN(p[x.key])) p[x.key] = x.def;
+  if (slot.p && !Array.isArray(slot.p.pts) && d.norm) delete p.pts; // let norm() migrate old saves
+  return d.norm ? d.norm(p) : p;
 }
 /* Fill defaults, drop unknown effects, keep at most FX_MAX. */
 function normFx(list) {

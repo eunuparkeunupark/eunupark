@@ -456,11 +456,11 @@ const snap = () => JSON.stringify({ tracks: P.tracks.filter((t) => !t._temp), cl
 function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
 function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pending) pending = snap(); }
-function endEdit() { if (pending) { if (pending !== snap()) pushUndo(pending); pending = null; } }
+function endEdit() { if (pending) { if (pending !== snap()) pushUndo(pending); pending = null; } if (typeof updUndo === 'function') updUndo(); }
 function restore(s) { const o = JSON.parse(s); P.tracks = o.tracks; P.clips = o.clips; P.markers = o.markers || []; P.transitions = o.transitions || []; P.range = o.range || null; pruneSel(); changed(); }
 function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
-function changed() { pruneSel(); pruneTransitions(); renderTimeline(); renderProps(); if (!playing) syncPaused(); requestRender(); scheduleSave(); }
+function changed() { pruneSel(); pruneTransitions(); renderTimeline(); renderProps(); if (!playing) syncPaused(); requestRender(); scheduleSave(); if (typeof updUndo === 'function') updUndo(); }
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;

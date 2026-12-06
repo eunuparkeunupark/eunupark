@@ -33,13 +33,15 @@ function fxTarget(id, i) {
   const list = fxList(id), s = list && list[i]; if (!s) return null;
   const d = FX[s.type], c = id === 'master' ? null : chById(id);
   s.p = fxParams(s);
-  return { params: s.p, defs: d.params, ui: d.ui, title: d.name, sub: `${c ? c.name : 'Master'} · Slot ${i + 1}`, color: c ? c.color : '#8a8f96', keys: false, fx: s, onChange: syncMixer, draw: drawFxDisp };
+  const t = { params: s.p, defs: d.params, ui: d.ui, title: d.name, sub: `${c ? c.name : 'Master'} · Slot ${i + 1}`, color: c ? c.color : '#8a8f96', keys: false, light: true, sel: -1, fx: s, onChange: syncMixer, draw: drawFxDisp };
+  if (s.type === 'eq') { t.params = eqParams(t, s.p); t.defs = [...d.params, ...d.vparams]; }
+  return t;
 }
 function openTarget(t) {
   stopListen && stopListen();
   PW.t = t; beginEdit();
   const dlg = $('#dlgPlug');
-  dlg.style.setProperty('--cc', t.color);
+  dlg.style.setProperty('--cc', t.color); dlg.classList.toggle('light', !!t.light);
   $('#pwLogo').textContent = t.title.toUpperCase();
   $('#pwName').textContent = t.sub;
   $('#pwCh').style.display = t.keys ? '' : 'none';
@@ -60,7 +62,7 @@ const defOf = (k) => PW.t.defs.find((q) => q.key === k);
 function renderPlugBody() {
   const t = PW.t, p = t.params, byKey = new Map(t.defs.map((x) => [x.key, x]));
   $('#pwBody').innerHTML = t.ui.map((s) => {
-    const off = s.toggle && !p[s.toggle];
+    const off = (s.toggle && !p[s.toggle]) || (s.when && !s.when(t));
     const head = `<h5>${s.toggle ? `<button class="led${off ? '' : ' on'}" data-tg="${s.toggle}" aria-label="Turn ${esc(s.title)} ${off ? 'on' : 'off'}" aria-pressed="${!off}"></button>` : '<i class="led on"></i>'}${esc(s.title)}</h5>`;
     const disp = s.display ? `<canvas class="pw-disp" data-disp="${s.display}"></canvas>` : '';
     const ctl = s.keys.length ? `<div class="pw-ctl">${s.keys.map((k) => ctlHTML(byKey.get(k), p[k])).join('')}</div>` : '';
@@ -92,8 +94,12 @@ function canvasCtx(cv) {
   const g = cv.getContext('2d'); g.scale(d, d); return [g, r.width, r.height];
 }
 const ACC = '#a996ff';
+/* Drawing colors: dark for instruments, light for mixer effects. */
+const DARK = { bg: '#1b1f23', grid: 'rgba(255,255,255,.06)', zero: 'rgba(255,255,255,.18)', line: ACC, fill: 'rgba(169,150,255,.16)', dot: '#fff', text: 'rgba(255,255,255,.45)' };
+const LIGHT = { bg: '#fff', grid: '#eeeef1', zero: '#d6d6dc', line: '#5b3fd6', fill: 'rgba(91,63,214,.10)', dot: '#fff', text: '#9a9aa3' };
+const TH = () => (PW.t && PW.t.light ? LIGHT : DARK);
 function grid(g, w, h, nx, ny) {
-  g.strokeStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.beginPath();
+  g.strokeStyle = TH().grid; g.lineWidth = 1; g.beginPath();
   for (let i = 1; i < nx; i++) { const x = Math.round(w * i / nx) + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
   for (let i = 1; i < ny; i++) { const y = Math.round(h * i / ny) + 0.5; g.moveTo(0, y); g.lineTo(w, y); }
   g.stroke();
@@ -164,18 +170,18 @@ function drawResponse(cv, bands, lo, hi) {
       for (let i = 0; i < N; i++) tot[i] += 20 * Math.log10(mag[i] || 1e-6);
     }
     const yOf = (db) => h * (1 - (clamp(db, lo, hi) - lo) / (hi - lo));
-    if (lo < 0 && hi > 0) { const y0 = Math.round(yOf(0)) + 0.5; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, y0); g.lineTo(w, y0); g.stroke(); }
+    if (lo < 0 && hi > 0) { const y0 = Math.round(yOf(0)) + 0.5; g.strokeStyle = TH().zero; g.beginPath(); g.moveTo(0, y0); g.lineTo(w, y0); g.stroke(); }
     g.beginPath();
     for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * w; i ? g.lineTo(x, yOf(tot[i])) : g.moveTo(x, yOf(tot[i])); }
-    g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
-    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = 'rgba(169,150,255,.16)'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = TH().line; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = TH().fill; g.fill();
   } catch (e) { console.error(e); }
 }
 function drawComp(cv, p) {
   const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c;
   grid(g, w, h, 6, 6);
   const X = (db) => ((db + 60) / 60) * w, Y = (db) => h - ((db + 60) / 60) * h;
-  g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, h); g.lineTo(w, 0); g.stroke();
+  g.strokeStyle = TH().zero; g.beginPath(); g.moveTo(0, h); g.lineTo(w, 0); g.stroke();
   g.beginPath();
   const k = p.knee / 2;
   for (let i = 0; i <= 120; i++) {
@@ -183,17 +189,123 @@ function drawComp(cv, p) {
     let y = x < p.thr - k ? x : x > p.thr + k ? p.thr + (x - p.thr) / p.ratio : x + ((1 / p.ratio - 1) * (x - p.thr + k) ** 2) / (4 * k || 1);
     y += p.gain; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y));
   }
-  g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p.thr), Y(p.thr + p.gain), 2.6, 0, 7); g.fill();
+  g.lineWidth = 2; g.strokeStyle = TH().line; g.stroke();
+  g.fillStyle = TH().line; g.beginPath(); g.arc(X(p.thr), Y(p.thr + p.gain), 3, 0, 7); g.fill();
 }
 function drawFxDisp(cv, d, p) {
-  if (d === 'fxeq') drawResponse(cv, FX.eq.bands(p), -24, 24);
+  if (d === 'fxeq') drawEq(cv, PW.t.fx.p);
   else if (d === 'fxfilter') drawResponse(cv, [[FX.filter.btype(p.type), LF(p.cut), 0, p.reso]], -36, 24);
   else if (d === 'fxcomp') drawComp(cv, p);
 }
 function drawPlug() {
   if (!PW.t || !PW.t.draw) return; const p = PW.t.params;
   $$('#pwBody canvas[data-disp]').forEach((cv) => PW.t.draw(cv, cv.dataset.disp, p));
+}
+
+/* ---------- EQ point editor ----------
+   Click the curve (or anywhere) to add a bell, drag a point (x = frequency, y = gain), wheel over a point
+   for its width (Q), double-click or Delete to remove it. The knobs under the curve edit the selected point. */
+const EQ_DB = 24, EQ_HIT = 11;
+const eqX = (f, w) => (Math.log(f / 20) / Math.log(1000)) * w;
+const eqF = (x, w) => clamp(20 * 1000 ** (x / w), 20, 20000);
+const eqY = (g, h) => h / 2 - (g / EQ_DB) * (h / 2 - 8);
+const eqG = (y, h) => clamp(((h / 2 - y) / (h / 2 - 8)) * EQ_DB, -18, 18);
+/* Total response in dB at one frequency. */
+function eqDbAt(p, f) {
+  if (!FR) { const ctx = new OfflineAudioContext(1, 128, 44100); FR = { ctx, node: ctx.createBiquadFilter() }; }
+  const n = FR.node, fq = new Float32Array([f]), mag = new Float32Array(1), ph = new Float32Array(1); let db = 0;
+  for (const [type, bf, g, q] of FX.eq.bands(p)) { n.type = type; n.frequency.value = bf; n.gain.value = g; n.Q.value = q; n.getFrequencyResponse(fq, mag, ph); db += 20 * Math.log10(mag[0] || 1e-6); }
+  return db;
+}
+/* Where a point is drawn: bells and shelves at their gain, cuts on the curve. */
+function eqPointXY(p, x, w, h) { return [eqX(x.f, w), eqY(x.t >= 3 ? eqDbAt(p, x.f) : x.g, h)]; }
+/* Virtual knobs pt/pf/pg/pq read and write the selected point; out is the real param. */
+function eqParams(t, p) {
+  const sp = () => p.pts[t.sel] || { t: 0, f: 1000, g: 0, q: 1 };
+  const o = {};
+  Object.defineProperties(o, {
+    out: { get: () => p.out, set: (v) => { p.out = v; }, enumerable: true },
+    pt: { get: () => sp().t, set: (v) => { if (p.pts[t.sel]) p.pts[t.sel].t = v; } },
+    pf: { get: () => hzX(sp().f), set: (v) => { if (p.pts[t.sel]) p.pts[t.sel].f = clamp(LF(v), 20, 20000); } },
+    pg: { get: () => sp().g, set: (v) => { if (p.pts[t.sel]) p.pts[t.sel].g = v; } },
+    pq: { get: () => sp().q, set: (v) => { if (p.pts[t.sel]) p.pts[t.sel].q = v; } },
+  });
+  return o;
+}
+function drawEq(cv, p) {
+  const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c, th = TH();
+  g.fillStyle = th.bg; g.fillRect(0, 0, w, h);
+  // grid: decades and dB lines with labels
+  g.lineWidth = 1; g.strokeStyle = th.grid; g.beginPath();
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(eqX(f, w)) + 0.5; g.moveTo(x, 0); g.lineTo(x, h); }
+  for (const d of [-18, -12, -6, 6, 12, 18]) { const y = Math.round(eqY(d, h)) + 0.5; g.moveTo(0, y); g.lineTo(w, y); }
+  g.stroke();
+  g.strokeStyle = th.zero; g.beginPath(); g.moveTo(0, Math.round(eqY(0, h)) + 0.5); g.lineTo(w, Math.round(eqY(0, h)) + 0.5); g.stroke();
+  g.fillStyle = th.text; g.font = '10px Inter, sans-serif'; g.textBaseline = 'bottom';
+  for (const [f, l] of [[100, '100'], [1000, '1k'], [10000, '10k']]) g.fillText(l, eqX(f, w) + 3, h - 3);
+  g.textBaseline = 'middle';
+  for (const d of [-12, 12]) g.fillText(`${d > 0 ? '+' : ''}${d}`, 4, eqY(d, h));
+  // curve
+  try {
+    if (!FR) { const ctx = new OfflineAudioContext(1, 128, 44100); FR = { ctx, node: ctx.createBiquadFilter() }; }
+    const n = FR.node, N = Math.max(2, Math.round(w)), fq = new Float32Array(N), mag = new Float32Array(N), ph = new Float32Array(N), tot = new Float32Array(N);
+    for (let i = 0; i < N; i++) fq[i] = eqF((i / (N - 1)) * w, w);
+    for (const [type, f, gain, q] of FX.eq.bands(p)) {
+      n.type = type; n.frequency.value = f; n.gain.value = gain; n.Q.value = q; n.getFrequencyResponse(fq, mag, ph);
+      for (let i = 0; i < N; i++) tot[i] += 20 * Math.log10(mag[i] || 1e-6);
+    }
+    g.beginPath();
+    for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * w, y = eqY(clamp(tot[i], -EQ_DB - 6, EQ_DB + 6), h); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.lineWidth = 2; g.strokeStyle = th.line; g.stroke();
+    g.lineTo(w, eqY(0, h)); g.lineTo(0, eqY(0, h)); g.closePath(); g.fillStyle = th.fill; g.fill();
+  } catch (e) { console.error(e); }
+  // points
+  p.pts.forEach((x, i) => {
+    const [px, py] = eqPointXY(p, x, w, h), sel = PW.t && PW.t.sel === i;
+    g.beginPath(); g.arc(px, py, sel ? 9 : 8, 0, 7);
+    g.fillStyle = sel ? th.line : th.dot; g.fill(); g.lineWidth = 2; g.strokeStyle = th.line; g.stroke();
+    g.fillStyle = sel ? '#fff' : th.line; g.font = '700 10px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), px, py + 0.5); g.textAlign = 'left';
+  });
+  if (!p.pts.length) { g.fillStyle = th.text; g.font = '12px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('Click the line to add a point', w / 2, eqY(0, h) - 16); g.textAlign = 'left'; }
+}
+function eqHit(cv, e) {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, p = PW.t.fx.p;
+  let best = -1, bd = EQ_HIT;
+  p.pts.forEach((q, i) => { const [px, py] = eqPointXY(p, q, r.width, r.height), d = Math.hypot(px - x, py - y); if (d <= bd) { bd = d; best = i; } });
+  return { i: best, x, y, w: r.width, h: r.height };
+}
+function eqChanged(reselect) {
+  if (reselect) { renderPlugBody(); } else for (const k of ['pt', 'pf', 'pg', 'pq']) updateCtl(k);
+  drawPlug(); PW.t.onChange && PW.t.onChange();
+}
+function eqRemove(i) { const t = PW.t, p = t.fx.p; if (!p.pts[i]) return; p.pts.splice(i, 1); t.sel = Math.min(t.sel, p.pts.length - 1); if (t.sel === i) t.sel = -1; eqChanged(true); }
+function eqDown(e, cv) {
+  e.preventDefault();
+  const t = PW.t, p = t.fx.p, hit = eqHit(cv, e);
+  let i = hit.i;
+  if (i >= 0 && dbl('eqpt' + i)) { eqRemove(i); return; }
+  if (i < 0) {
+    if (p.pts.length >= EQ_MAX) { toast(`Up to ${EQ_MAX} points.`); return; }
+    const f = eqF(hit.x, hit.w), cy = eqY(eqDbAt(p, f), hit.h);
+    p.pts.push({ t: 0, f, g: Math.abs(cy - hit.y) <= 8 ? clamp(eqDbAt(p, f), -18, 18) : eqG(hit.y, hit.h), q: 1 });
+    i = p.pts.length - 1; dbl('eqpt-new');
+  }
+  t.sel = i; eqChanged(true);
+  const pt = p.pts[i], f0 = pt.f, g0 = pt.g;
+  drag(e, (dx, dy, ev) => {
+    const k = ev.shiftKey ? 0.25 : 1;
+    pt.f = eqF(eqX(f0, hit.w) + dx * k, hit.w);
+    if (pt.t < 3) pt.g = +eqG(eqY(g0, hit.h) + dy * k, hit.h).toFixed(1);
+    eqChanged(false);
+  });
+}
+function eqWheel(e, cv) {
+  const hit = eqHit(cv, e), t = PW.t, i = hit.i >= 0 ? hit.i : -1; if (i < 0) return false;
+  e.preventDefault();
+  const pt = t.fx.p.pts[i]; pt.q = +clamp(pt.q * (e.deltaY < 0 ? 1 / 1.12 : 1.12), 0.2, 12).toFixed(3);
+  if (t.sel !== i) { t.sel = i; eqChanged(true); } else eqChanged(false);
+  return true;
 }
 
 /* ---------- keyboard ---------- */
@@ -222,6 +334,7 @@ function initPlugWin() {
   addEventListener('resize', () => { if (dlg.open) drawPlug(); });
 
   body.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && e.target.matches('canvas[data-disp="fxeq"]')) { eqDown(e, e.target); return; }
     const kn = e.target.closest('.pw-kn'); if (!kn || e.button !== 0) return;
     e.preventDefault(); kn.focus();
     const k = kn.dataset.k, x = defOf(k), v0 = PW.t.params[k];
@@ -230,6 +343,7 @@ function initPlugWin() {
     drag(e, (dx, dy, ev) => setParam(k, v0 + ((dx - dy) / (ev.shiftKey ? 600 : 150)) * (x.max - x.min)), () => kn.classList.remove('drag'));
   });
   body.addEventListener('wheel', (e) => {
+    if (e.target.matches('canvas[data-disp="fxeq"]')) { if (!eqWheel(e, e.target)) e.preventDefault(); return; }
     const kn = e.target.closest('.pw-kn'); if (!kn) return; e.preventDefault();
     const k = kn.dataset.k, x = defOf(k);
     setParam(k, PW.t.params[k] + Math.sign(-e.deltaY) * Math.max(x.step, (x.max - x.min) / 50));
@@ -258,6 +372,7 @@ function initPlugWin() {
   $('#pwDown').addEventListener('click', () => { PW.oct = Math.max(1, PW.oct - 1); renderKeys(); });
   $('#pwUp').addEventListener('click', () => { PW.oct = Math.min(6, PW.oct + 1); renderKeys(); });
   dlg.addEventListener('keydown', (e) => {
+    if (PW.t && PW.t.fx && PW.t.fx.type === 'eq' && PW.t.sel >= 0 && (e.key === 'Delete' || e.key === 'Backspace') && !e.target.closest('.pw-kn, input')) { e.preventDefault(); eqRemove(PW.t.sel); return; }
     if (!PW.t || !PW.t.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn')) return;
     const i = PC_KEYS.indexOf(e.key.toLowerCase());
     if (i >= 0) { e.preventDefault(); const k = PW.oct * 12 + 12 + i; PW.keys.set(e.key.toLowerCase(), k); hitKey(k, true); }

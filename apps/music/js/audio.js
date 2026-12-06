@@ -84,7 +84,7 @@ async function play() {
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
   PB.step = PB.pm === 'song' ? Math.min(PB.cursor, loopEnd() - 1) : 0;
-  PB.next = ctx.currentTime + 0.06; PB.anchors = [];
+  PB.next = ctx.currentTime + 0.06; PB.t0 = PB.next; PB.anchors = [];
   tick(); PB.timer = setInterval(tick, 25);
   const frame = () => { if (!PB.on) return; drawPlayhead(); PB.raf = requestAnimationFrame(frame); };
   frame(); renderTransport();
@@ -103,6 +103,7 @@ function stop() {
   PB.on = false; clearInterval(PB.timer); cancelAnimationFrame(PB.raf);
   const b = PB.bus, ctx = AU.ctx; dropLiveGraph(b); b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); setTimeout(() => b.disconnect(), 300);
   drawPlayhead(); renderTransport();
+  if (typeof REC !== 'undefined' && REC.on) stopRec();
 }
 /* Current playing position in steps (fractional), or null when stopped. */
 function playPos() {

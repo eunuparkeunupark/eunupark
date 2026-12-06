@@ -343,6 +343,7 @@ async function openEditor(p) {
   $('#xRange').dataset.touched = '';
   $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video Edit';
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
+  $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; updUndo();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
   $$('[data-ui]').forEach((b) => { b.innerHTML = ics[b.dataset.ui]; });
   renderBar(); renderPvTools(); applyLayout(); renderAssets();
@@ -370,3 +371,8 @@ window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { retu
   setTool, toggleFullscreen, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
 
 window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });
+
+/* Toolbar undo / redo */
+function updUndo() { const u = $('#bUndo'), r = $('#bRedo'); if (!u) return; u.disabled = !undoS.length && !pending; r.disabled = !redoS.length; }
+$('#bUndo').addEventListener('click', () => undo());
+$('#bRedo').addEventListener('click', () => redo());

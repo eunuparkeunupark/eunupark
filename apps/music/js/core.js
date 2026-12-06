@@ -36,6 +36,9 @@ const IC = {
   refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
   openDir: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  rec: svg('<circle cx="12" cy="12" r="7"/>', 'i f'),
+  undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+  redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
 };
 
 const PALETTE = ['#cc0000', '#ffd966', '#93c47d', '#6fa8dc', '#8e7cc3', '#f6b26b', '#c27ba0', '#76a5af', '#e06666', '#45818e', '#999999', '#000000'];
