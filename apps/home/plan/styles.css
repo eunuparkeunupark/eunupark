@@ -365,7 +365,8 @@ body.tablepage main { padding: 14px 12px 8px; }
 /* selected cell + connector dots + lines */
 .stage { position: relative; }
 .col { position: relative; }
-.col.sel { outline: 2px solid #111; outline-offset: -2px; z-index: 2; }
+.col.sel { z-index: 2; }
+.col.sel::after { content: ''; position: absolute; inset: 0; border: 2px solid #111; pointer-events: none; z-index: 6; }
 .hd { position: absolute; z-index: 3; cursor: crosshair; pointer-events: none; }
 .hd::after { content: ''; position: absolute; background: #111; opacity: 0; transition: opacity .12s; }
 .hd-t { left: 0; right: 0; top: 0; height: 8px; } .hd-b { left: 0; right: 0; bottom: 0; height: 8px; }
@@ -381,3 +382,10 @@ body.tablepage main { padding: 14px 12px 8px; }
 .lnk.tmp { stroke-dasharray: 5 4; }
 .lnk-hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; cursor: pointer; }
 .lnk-hit:hover { stroke: rgba(217,82,59,.35); }
+
+/* per-row + / − (on the category name, shown on hover) */
+.rowctl { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 4px; opacity: 0; transition: opacity .15s; }
+.grp:hover .rowctl { opacity: 1; }
+.rowctl button { width: calc(var(--fs) * 1.6); height: calc(var(--fs) * 1.6); min-width: 16px; min-height: 16px; padding: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; background: rgba(255,255,255,.85); color: #333; font: 600 calc(var(--fs) * 1.1)/1 Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.rowctl button:hover { background: #111; color: #fff; border-color: #111; }
+.gghost .rowctl { display: none; }
