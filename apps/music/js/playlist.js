@@ -55,7 +55,7 @@ const snapDown = (s) => Math.floor(s / PL.snap) * PL.snap;
 function initPlaylist() {
   $('#pats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pat]');
-    if (b) { if (dbl('pat' + b.dataset.pat)) { openItem('pattern', b.dataset.pat); return; } S.pat = b.dataset.pat; renderPatterns(); renderPiano(); return; }
+    if (b) { if (dbl('pat' + b.dataset.pat)) { openItem('pattern', b.dataset.pat); return; } S.pat = b.dataset.pat; S.sel.clear(); renderPatterns(); renderPiano(); return; }
     if (e.target.closest('#bAddPat')) edit(() => {
       const n = P.patterns.length + 1, pt = { id: uid(), name: `Pattern ${n}`, color: PALETTE[(n + 2) % PALETTE.length], notes: {} };
       P.patterns.push(pt); S.pat = pt.id;

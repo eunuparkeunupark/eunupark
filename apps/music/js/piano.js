@@ -1,5 +1,5 @@
 'use strict';
-/* Piano roll panel: channel list + Piano (notes of one channel) / Each (all channels at once). */
+/* Piano roll panel: pattern list + channel list + Piano (notes of one channel) / Each (all channels at once). */
 
 const PR = { sw: 20, kh: 14, lo: 24, hi: 96, eachH: 28, lastLen: { }, scrolled: false };
 const keyY = (k) => (PR.hi - 1 - k) * PR.kh;
@@ -12,20 +12,17 @@ function renderChannels() {
     return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}${empty ? ' empty' : ''}${plug ? ' plug' : ''}" data-ch="${c.id}" style="--cc:${c.color}" title="${esc(tip)} · double-click to edit">${esc(c.name)}</button>`;
   }).join('') + (P.channels.length ? '' : '<div class="chs-empty">Drag sounds here</div>')
     + '<button class="add" id="bAddPlug" title="Add a plugin" aria-label="Add a plugin" aria-haspopup="menu">+</button>';
-  el.style.paddingTop = UI.tab === 'each' ? '21px' : '0';
 }
 
 function renderPiano() {
   if (!P) return;
   $$('#pr [data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === UI.tab));
-  const sel = $('#prPat');
-  sel.innerHTML = P.patterns.map((pt) => `<option value="${pt.id}"${pt.id === S.pat ? ' selected' : ''}>${esc(pt.name)}</option>`).join('');
-  renderChannels();
+  renderPatterns(); renderChannels();
   const ch = curCh();
   $('#prHint').textContent = UI.tab === 'piano'
     ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a plugin with + or drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
-  $('#chs').hidden = UI.tab === 'mixer'; $('#prPat').hidden = UI.tab === 'mixer';
+  $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer';
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
   else if (UI.tab === 'each') renderEach(); else renderRoll();
 }
@@ -275,7 +272,6 @@ function initPiano() {
     const t = e.target.closest('[data-tab]'); if (!t || t.disabled) return;
     UI.tab = t.dataset.tab; saveUI(); renderPiano();
   });
-  $('#prPat').addEventListener('change', (e) => { S.pat = e.target.value; S.sel.clear(); renderAll(); });
   const chs = $('#chs');
   chs.addEventListener('click', (e) => {
     if (e.target.closest('#bAddPlug')) { togglePlugMenu(e.target.closest('#bAddPlug')); return; }

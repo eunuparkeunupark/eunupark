@@ -104,8 +104,8 @@ svg.f{fill:currentColor;stroke:none}
 
 /* playlist */
 #pl{gap:0;padding:0}
-.pats{flex:none;width:116px;border-right:1px solid #cfcfcf;display:flex;flex-direction:column;overflow-y:auto;background:#fff}
-.pats button.p{flex:none;height:52px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.pats{flex:none;width:104px;border-right:1px solid #cfcfcf;display:flex;flex-direction:column;overflow-y:auto;background:#fff;padding-top:21px;box-sizing:border-box;scrollbar-width:none}
+.pats button.p{flex:none;height:40px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .pats button.p.sel{background:#000!important;color:#fff!important}
 .pats button.add{flex:none;height:40px;color:#9a9a9a;font-size:20px}
 .pats button.add:hover{background:#f4f4f4;color:#333}
@@ -129,10 +129,9 @@ svg.f{fill:currentColor;stroke:none}
 .pill{height:24px;padding:0 10px;border-radius:99px;border:1.5px solid #cfcfcf;font-size:11px;font-weight:700;color:#aaa}
 .pill.on{background:#c9c9c9;border-color:#c9c9c9;color:#fff}
 .pill:disabled{opacity:.5;cursor:default}
-.pr-head select{height:26px;border:1px solid #d6d6d6;border-radius:8px;padding:0 6px;background:#fff;font-size:12px;margin-left:8px;max-width:180px}
 .pr-head .hint{margin-left:auto;font-size:11px;color:#9a9a9a}
 .pr-body{flex:1;min-height:0;display:flex;border:1px solid #cfcfcf}
-.chs{flex:none;width:116px;overflow-y:auto;overflow-x:hidden;border-right:1px solid #cfcfcf;scrollbar-width:none}
+.chs{flex:none;width:116px;overflow-y:auto;overflow-x:hidden;border-right:1px solid #cfcfcf;scrollbar-width:none;padding-top:21px;box-sizing:border-box}
 .chs::-webkit-scrollbar{display:none}
 .chs button.c{display:block;width:100%;height:28px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;background:var(--cc);padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative}
 .chs button.c.empty{background:#fff;color:#888;box-shadow:inset 3px 0 0 var(--cc);border-bottom-style:dashed}
@@ -391,7 +390,6 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
     <aside class="panel" id="fp" aria-label="Files"><div id="fpBody"></div></aside>
     <div class="ed-col">
     <section class="panel" id="pl">
-      <nav class="pats" id="pats" aria-label="Patterns"></nav>
       <div class="scroll" id="plScroll">
         <div class="ruler" id="plRuler"></div>
         <div class="pl-grid gridbg" id="plGrid"></div>
@@ -402,10 +400,10 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
         <button class="pill" data-tab="piano">Piano</button>
         <button class="pill" data-tab="each">Each</button>
         <button class="pill" data-tab="mixer">Mixer</button>
-        <select id="prPat" aria-label="Pattern"></select>
         <span class="hint" id="prHint"></span>
       </div>
       <div class="pr-body">
+        <nav class="pats" id="pats" aria-label="Patterns"></nav>
         <nav class="chs" id="chs" aria-label="Channels"></nav>
         <div class="scroll" id="prScroll"></div>
       </div>
