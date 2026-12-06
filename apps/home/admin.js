@@ -178,6 +178,7 @@ async function loadPlan() {
 function sendInit() {
   if (!frameReady || !planLoaded) return;
   frame.contentWindow.postMessage({ t: 'init', state: planState, title: 'Wae', tpl: 'wae' }, location.origin);
+  setTimeout(() => { if (planState) save(); }, 1500);   // 메인 태그 목록(pub)을 지금 표로 맞춰 둔다
 }
 async function openPlan() {
   if (!frame.getAttribute('data-src')) {
@@ -197,10 +198,18 @@ window.addEventListener('message', (e) => {
     saveT = setTimeout(save, 600);
   }
 });
+// 메인(eunupark.com) 태그용: 링크·색이 정해진 서비스만 [{n,u,c}]. auth 의 /api/services 가 이것만 공개한다.
+function publicServices() {
+  const out = [];
+  try {
+    for (const g of frame.contentWindow.APP.table()) for (const it of g.items) if (it.n && it.u && it.c) out.push({ n: it.n, u: it.u, c: it.c });
+  } catch {}
+  return out;
+}
 async function save() {
   try {
     const { db } = await fbInit();
-    await setDoc(doc(db, 'wae_plan', 'main'), { state: JSON.stringify(planState), updated: Date.now() });
+    await setDoc(doc(db, 'wae_plan', 'main'), { state: JSON.stringify(planState), pub: JSON.stringify(publicServices()), updated: Date.now() });
   } catch { /* 다음 변경 때 다시 시도 */ }
 }
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
