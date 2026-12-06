@@ -63,6 +63,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tb.on{background:var(--btn-on);color:#fff}
 .tb:disabled{opacity:.35;cursor:default}
 .tb.txt{width:auto;padding:0 10px;font-size:12px;font-weight:700}
+.tb-pair{display:flex;border-radius:7px;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.tb-pair .tb{box-shadow:none;border-radius:0}
+.tb-pair .tb:first-child{border-radius:7px 0 0 7px;border-right:1px solid #cfcfcf}
+.tb-pair .tb:last-child{border-radius:0 7px 7px 0}
 .ed-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:14px}
 #editor.nopanel .ed-body{grid-template-columns:minmax(0,1fr)}
 #editor.nopanel #panel{display:none}
@@ -209,8 +213,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <button class="tb" id="bPanel" title="패널" aria-label="Panel"></button>
     </div>
     <div class="r">
-      <button class="tb" id="bUndo" title="실행 취소 (Ctrl+Z)" aria-label="Undo"></button>
-      <button class="tb" id="bRedo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="Redo"></button>
+      <span class="tb-pair"><button class="tb" id="bUndo" title="실행 취소 (Ctrl+Z)" aria-label="Undo"></button><button class="tb" id="bRedo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="Redo"></button></span>
       <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
       <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
     </div>
