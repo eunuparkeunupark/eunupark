@@ -117,7 +117,7 @@
     var lab = '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>';
     var gc = st.v[lk + '|color'] || g.color;
     var dot = '<input type="color" class="gdot" value="' + esc(/^#[0-9a-f]{6}$/i.test(gc) ? gc : '#e9e9e9') + '" data-gc="' + g.id + '" style="background:' + esc(gc) + '" aria-label="Section color" />';
-    var h = '<div class="grp" data-g="' + g.id + '" style="--c:' + gc + ';--n:' + n + '"><div class="label" data-g="' + g.id + '">' + lab + dot + '</div><div class="cols">';
+    var h = '<div class="grp" data-g="' + g.id + '" style="--c:' + gc + ';--n:' + n + '"><div class="label" data-g="' + g.id + '">' + lab + dot + '<span class="rowctl"><button type="button" data-row="' + g.id + '" data-d="-1" aria-label="Remove a cell">&minus;</button><button type="button" data-row="' + g.id + '" data-d="1" aria-label="Add a cell">+</button></span>' + '</div><div class="cols">';
     for (var i = 0; i < n; i++) h += cell(g, i);
     return h + '</div></div>';
   }
@@ -306,21 +306,19 @@
   // left + / − = columns of the left table, right + / − = columns of the right table
   // With a cell selected on that side: only its category row gets one more / one less cell (same width, narrower cells).
   // Nothing selected: every row on that side.
-  function bumpSide(side, d) {
-    var n = st.cfg.n || (st.cfg.n = {});
-    var gid = selKey && selKey.split(':')[0];
-    if (gid && sideOf(gid) === side) {
-      var g = gmap[gid], v = ncols(g, side) + d;
-      if (v < 1 || v > MAXC) return;
-      n[gid] = v;
-      if (+selKey.split(':')[1] >= v) selKey = null;
-    } else {
-      var key = side === 'left' ? 'lc' : 'rc', base = st.cfg[key] + d;
-      if (base < 1 || base > MAXC) return;
-      st.cfg[key] = base;
-      groupsFor(side).forEach(function (g) { if (n[g.id]) n[g.id] = Math.max(1, Math.min(MAXC, n[g.id] + d)); });
-    }
+  // Each category row has its own cell count; the row keeps its width, so more cells = narrower cells.
+  function bumpRow(gid, d) {
+    var g = gmap[gid]; if (!g) return;
+    var v = ncols(g, sideOf(gid)) + d;
+    if (v < 1 || v > MAXC) return;
+    (st.cfg.n || (st.cfg.n = {}))[gid] = v;
+    if (selKey && selKey.split(':')[0] === gid && +selKey.split(':')[1] >= v) selKey = null;
     persist(); render();
+  }
+  // side + / −: the selected cell's row (if it is on that side)
+  function bumpSide(side, d) {
+    var gid = selKey && selKey.split(':')[0];
+    if (gid && sideOf(gid) === side) bumpRow(gid, d);
   }
   document.getElementById('addL').addEventListener('click', function () { bumpSide('left', 1); });
   document.getElementById('subL').addEventListener('click', function () { bumpSide('left', -1); });
@@ -340,6 +338,8 @@
       : '<span class="wl" style="color:' + esc(dColor.value) + '"><i style="color:' + esc(dColor.value) + '">' + esc(n) + '</i></span>';
   }
   document.getElementById('board').addEventListener('click', function (e) {
+    var rb = e.target.closest('[data-row]');
+    if (rb) { bumpRow(rb.dataset.row, +rb.dataset.d); return; }
     var x = e.target.closest('[data-del]');
     if (x) {   // delete button: empty the whole cell
       var dk = parseKey(x.dataset.del);
@@ -475,7 +475,7 @@
   }
 
   document.getElementById('board').addEventListener('pointerdown', function (e) {
-    if (!edit || e.button > 0 || e.target.closest('[data-link],[data-del]')) return;
+    if (!edit || e.button > 0 || e.target.closest('[data-link],[data-del],[data-row]')) return;
     var lab = e.target.closest('.label[data-g]');   // long-press a category name: move the whole category
     var col = lab && !e.target.closest('.gdot') ? lab : e.target.closest('.col[data-g]');
     if (!col) return;
