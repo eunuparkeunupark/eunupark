@@ -199,29 +199,53 @@ dialog.pw{width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px);padd
 #editor{user-select:none;-webkit-user-select:none;caret-color:transparent}
 #editor input,#editor select,#editor textarea{user-select:text;-webkit-user-select:text;caret-color:auto}
 /* mixer */
-.mx{display:flex;gap:6px;padding:8px;min-height:100%;box-sizing:border-box;background:#2b3036;width:max-content;min-width:100%}
-.mx-strip{width:84px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;background:linear-gradient(#3b4249,#343a41);border:1px solid #1d2126;border-radius:6px;padding:0 0 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:#cfd6dd}
-.mx-strip.sel{border-color:var(--w-app)}
-.mx-strip.master{width:92px;background:linear-gradient(#41484f,#383e45)}
-.mx-name{align-self:stretch;height:22px;line-height:22px;padding:0 6px;font-size:11px;font-weight:700;color:#fff;background:var(--cc,#20252a);border-radius:5px 5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.mx{display:flex;align-items:flex-start;gap:6px;padding:10px;min-height:100%;box-sizing:border-box;width:max-content;min-width:100%}
+.mx-strip{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;background:#f4f4f5;border:1px solid #e2e2e5;border-radius:8px;padding:0 0 6px;color:#333}
+.mx-strip.sel{border-color:var(--w-app);box-shadow:0 0 0 1px var(--w-app)}
+.mx-strip.master{width:96px;background:#ececee}
+.mx-name{align-self:stretch;height:22px;line-height:22px;padding:0 6px;font-size:11px;font-weight:700;color:#fff;background:var(--cc,#555b62);border-radius:7px 7px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .mx-knobs{display:grid;grid-template-columns:repeat(2,38px);gap:2px 2px;justify-items:center}
 .mx-strip.master .mx-knobs{grid-template-columns:38px}
 .mx-kn{width:38px}
 .mx-kn svg{width:28px;height:28px}
-.mx-kn .kl{font-size:9px}
+.mx-kn .kl{font-size:9px;color:#777}
+.mx .pw-kn .tr{stroke:#d9d9de}
+.mx .pw-kn .va{stroke:var(--cc,var(--w-app))}
+.mx .pw-kn .cap{fill:#fff;stroke:#c9c9cf}
+.mx .pw-kn .ptr{stroke:#333}
+.mx .pw-kn:focus-visible .cap{stroke:var(--w-app)}
 .mx-kn[data-mk="pan"]{grid-column:1/-1}
 .mx-ms{display:flex;gap:4px;min-height:22px}
-.mx-ms button{width:26px;height:22px;border-radius:4px;background:#1f2328;border:1px solid #14171a;color:#aeb7c0;font-size:11px;font-weight:800}
-.mx-ms button[data-mute].on{background:#e06666;color:#fff}
-.mx-ms button[data-solo].on{background:#f1c232;color:#222}
+.mx-ms button{width:26px;height:22px;border-radius:5px;background:#fff;border:1px solid #d6d6db;color:#666;font-size:11px;font-weight:800}
+.mx-ms button:hover{border-color:#b9b9c0;color:#222}
+.mx-ms button[data-mute].on{background:#f59e0b;border-color:#f59e0b;color:#fff}
+.mx-ms button[data-solo].on{background:#22a35a;border-color:#22a35a;color:#fff}
 .mx-fd{display:flex;gap:8px;height:120px;cursor:ns-resize;touch-action:none;padding:0 4px}
-.mx-meter{width:8px;background:#15181b;border-radius:2px;position:relative;overflow:hidden}
-.mx-meter i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#6aa84f,#f1c232 75%,#e06666)}
-.mx-meter i.clip{box-shadow:0 2px 0 #f00 inset}
-.mx-track{width:6px;background:#15181b;border-radius:3px;position:relative}
-.mx-track b{position:absolute;left:50%;width:26px;height:12px;margin:0 0 -6px -13px;border-radius:3px;background:linear-gradient(#e8e8e8,#a9a9a9);box-shadow:0 1px 3px rgba(0,0,0,.6)}
-.mx-db{font-size:10px;color:#aeb7c0}
-.mx-empty{align-self:center;color:#aeb7c0;font-size:12px;padding:20px}
+.mx-meter{width:8px;background:#e4e4e8;border-radius:2px;position:relative;overflow:hidden}
+.mx-meter i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,#3cb26b,#f1c232 75%,#e5534b)}
+.mx-meter i.clip{box-shadow:0 2px 0 #e5534b inset}
+.mx-track{width:6px;background:#dcdce1;border-radius:3px;position:relative}
+.mx-track b{position:absolute;left:50%;width:26px;height:12px;margin:0 0 -6px -13px;border-radius:3px;background:#fff;border:1px solid #c4c4cb;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.mx-track b::after{content:'';position:absolute;left:4px;right:4px;top:5px;height:1px;background:#888}
+.mx-db{font-size:10px;color:#777}
+.mx-empty{align-self:center;color:var(--muted);font-size:12px;padding:20px}
+.mx-fx{align-self:stretch;display:flex;flex-direction:column;gap:2px;padding:4px 5px 0;border-top:1px solid #e2e2e5;margin-top:2px}
+.fx-slot{position:relative;height:20px;display:flex;align-items:center;gap:5px;padding:0 4px;border-radius:4px;background:#fff;border:1px solid #e0e0e4;font-size:10px;font-weight:600;color:#333;box-sizing:border-box;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.fx-slot span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-slot:hover{border-color:#bdbdc5}
+.fx-slot:focus-visible{outline:2px solid var(--w-app);outline-offset:-1px}
+.fx-slot.off span{color:#aaa}
+.fx-slot.drag{z-index:5;box-shadow:0 3px 10px rgba(0,0,0,.18);cursor:grabbing}
+.fx-led{width:8px;height:8px;flex:none;padding:0;border-radius:50%;background:#d0d0d6}
+.fx-led.on{background:#3cb26b}
+.fx-x{display:none;width:14px;height:14px;flex:none;padding:0;border-radius:3px;color:#888;font-size:13px;line-height:12px}
+.fx-x:hover{background:#eee;color:#111}
+.fx-slot:hover .fx-x,.fx-slot:focus-within .fx-x{display:block}
+.fx-empty{background:transparent;border:1px dashed #e3e3e7;cursor:default}
+.fx-empty:hover{border-color:#e3e3e7}
+.fx-add{justify-content:center;background:transparent;border:1px dashed #c9c9d0;color:#888;font-size:14px;font-weight:500;width:100%}
+.fx-add:hover,.fx-add.on{border-color:var(--w-app);color:var(--w-app);background:#fff}
+@media (hover:none){.fx-x{display:block}}
 .pr-wrap{display:flex;position:relative;min-width:max-content}
 #prRuler{position:sticky;top:0;z-index:4}
 .pr-grid{position:relative;--sw:20px;--kh:14px;cursor:crosshair;touch-action:none}
@@ -400,6 +424,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 
 <script defer src="js/core.js"></script>
 <script defer src="js/plugins.js"></script>
+<script defer src="js/fx.js"></script>
 <script defer src="js/audio.js"></script>
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>

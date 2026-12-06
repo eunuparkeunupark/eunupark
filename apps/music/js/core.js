@@ -121,7 +121,7 @@ function normalize(p) {
 }
 /* A channel plays one sound file (sample) or an official plugin (plugins.js). Drum channels in presets start empty:
    drop a file on one to give it a sound. */
-const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 }, sample: null, plugin: null, ...extra });
+const chan = (name, color, extra = {}) => ({ id: uid(), name, color, tonal: false, vol: 80, pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 }, fx: [], sample: null, plugin: null, ...extra });
 const plugChan = (id, name, color) => chan(name, color, { tonal: true, plugin: { id, params: plugDefaults(id) } });
 const N = (t, len = 1, key = 60, vel = 100) => ({ t, len, key, vel });
 const stepSec = (bpm = P.bpm) => 60 / bpm / 4;

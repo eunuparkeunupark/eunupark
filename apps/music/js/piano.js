@@ -251,19 +251,23 @@ function addPlugin(id) {
   edit(() => { const c = plugChan(id, name, PALETTE[P.channels.length % PALETTE.length]); P.channels.push(c); S.ch = c.id; S.sel.clear(); });
   if (UI.tab !== 'piano') { UI.tab = 'piano'; saveUI(); renderPiano(); }
 }
-function closePlugMenu() { const m = $('#plugMenu'); if (m) m.remove(); $('#bAddPlug')?.classList.remove('on'); }
-function togglePlugMenu(btn) {
-  if ($('#plugMenu')) { closePlugMenu(); return; }
+function closePlugMenu() { const m = $('#plugMenu'); if (m) m.remove(); $$('#bAddPlug, [data-fxadd]').forEach((b) => b.classList.remove('on')); }
+/* Pop-up list (plugins, effects) under or above btn: items [{ id, letter, name, desc }]. */
+function popMenu(btn, title, items, pick) {
   const m = document.createElement('div'); m.id = 'plugMenu'; m.setAttribute('role', 'menu');
-  m.innerHTML = '<h4>Plugins</h4>' + PLUGIN_ORDER.map((id) => [id, PLUGINS[id]]).map(([id, pl]) => `<button role="menuitem" data-plug="${id}"><span class="pi">${pl.letter}</span><span><b>${esc(pl.name)}</b><small>${esc(pl.desc)}</small></span></button>`).join('');
+  m.innerHTML = `<h4>${esc(title)}</h4>` + items.map((x) => `<button role="menuitem" data-pick="${x.id}"><span class="pi">${esc(x.letter)}</span><span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></span></button>`).join('');
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect(), h = m.offsetHeight;
-  m.style.left = Math.min(r.left, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
   btn.classList.add('on'); m.querySelector('button').focus();
-  m.addEventListener('click', (e) => { const b = e.target.closest('[data-plug]'); if (b) { closePlugMenu(); addPlugin(b.dataset.plug); } });
+  m.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { closePlugMenu(); pick(b.dataset.pick); } });
 }
-addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug')) closePlugMenu(); }, true);
+function togglePlugMenu(btn) {
+  if ($('#plugMenu')) { closePlugMenu(); return; }
+  popMenu(btn, 'Plugins', PLUGIN_ORDER.map((id) => ({ id, ...PLUGINS[id] })), addPlugin);
+}
+addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]')) closePlugMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#plugMenu')) { e.stopPropagation(); closePlugMenu(); } }, true);
 
 function initPiano() {

@@ -1,5 +1,6 @@
 'use strict';
-/* Mixer: every channel plays into its own strip (EQ → pan → fader → meter, plus a reverb send),
+/* Mixer: every channel plays into its own strip (FX slots → EQ → pan → fader → meter, plus a reverb send),
+   strips and the reverb meet in the Master FX chain,
    built per output node so live playback, previews and the WAV export share the same routing. */
 
 const MIX_DEF = { pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 } };
@@ -14,9 +15,11 @@ const MK = { // knob ranges
 const revSec = (v) => 0.4 + (v / 100) * 4.6;
 function normMix(p) {
   p.master = { vol: 80, revSize: 40, ...(p.master || {}) };
+  p.master.fx = normFx(p.master.fx);
   for (const c of p.channels) {
     c.vol = c.vol ?? 80; c.pan = c.pan ?? 0; c.rev = c.rev ?? 0; c.mute = !!c.mute; c.solo = !!c.solo;
     c.eq = { lo: 0, mid: 0, hi: 0, ...(c.eq || {}) };
+    c.fx = normFx(c.fx);
   }
   return p;
 }
@@ -43,8 +46,10 @@ function graphOf(ctx, out) {
   if (!g) {
     const rin = ctx.createGain(), conv = ctx.createConvolver(), rout = ctx.createGain();
     conv.buffer = impulse(ctx.sampleRate, P.master?.revSize ?? 40); rout.gain.value = 0.7;
-    rin.connect(conv); conv.connect(rout); rout.connect(out);
-    g = { ctx, out, strips: new Map(), rev: { in: rin, conv, size: P.master?.revSize ?? 40 } };
+    const mIn = ctx.createGain(); // everything meets here, then the Master FX chain, then out
+    rin.connect(conv); conv.connect(rout); rout.connect(mIn);
+    g = { ctx, out, mIn, mfx: { fx: [], sig: null }, strips: new Map(), rev: { in: rin, conv, size: P.master?.revSize ?? 40 } };
+    wireFx(ctx, mIn, out, P.master?.fx || [], g.mfx);
     MXG.set(out, g);
     if (ctx === AU.ctx) MX_LIVE.add(g);
   }
@@ -60,17 +65,30 @@ function chanIn(ctx, out, ch) {
     const mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 1000; mid.Q.value = 0.8;
     const hi = ctx.createBiquadFilter(); hi.type = 'highshelf'; hi.frequency.value = 5000;
     const pan = ctx.createStereoPanner(), fader = ctx.createGain(), send = ctx.createGain();
-    inp.connect(lo); lo.connect(mid); mid.connect(hi); hi.connect(pan); pan.connect(fader); fader.connect(out);
+    lo.connect(mid); mid.connect(hi); hi.connect(pan); pan.connect(fader); fader.connect(g.mIn);
     fader.connect(send); send.connect(g.rev.in);
     let an = null;
     if (ctx === AU.ctx) { an = ctx.createAnalyser(); an.fftSize = 512; fader.connect(an); }
-    s = { inp, lo, mid, hi, pan, fader, send, an };
+    s = { inp, lo, mid, hi, pan, fader, send, an, fxh: { fx: [], sig: null } };
     g.strips.set(ch.id, s);
     setStrip(s, ch, true, ctx);
   }
   return s.inp;
 }
+/* Chain the slots that are on between two nodes. Rebuilt only when the list of effects changes;
+   otherwise the params are pushed into the existing nodes. */
+function wireFx(ctx, from, to, list, h) {
+  const sig = list.map((x) => (x.on ? x.type : '-')).join(',');
+  const on = list.filter((x) => x.on);
+  if (h.sig === sig) { on.forEach((x, i) => h.fx[i].set(x.p, false)); return; }
+  from.disconnect();
+  for (const f of h.fx) { f.out.disconnect(); f.kill && f.kill(); }
+  h.fx = []; let cur = from;
+  for (const x of on) { const f = FX[x.type].build(ctx); f.set(x.p, true); cur.connect(f.in); cur = f.out; h.fx.push(f); }
+  cur.connect(to); h.sig = sig;
+}
 function setStrip(s, ch, now, ctx) {
+  wireFx(ctx, s.inp, s.lo, ch.fx || [], s.fxh);
   const set = (p, v) => { if (now) p.value = v; else p.setTargetAtTime(v, ctx.currentTime, 0.02); };
   set(s.lo.gain, ch.eq.lo); set(s.mid.gain, ch.eq.mid); set(s.hi.gain, ch.eq.hi);
   set(s.pan.pan, (ch.pan ?? 0) / 100); set(s.fader.gain, chGain(ch)); set(s.send.gain, (ch.rev ?? 0) / 100);
@@ -83,9 +101,15 @@ function syncMixer() {
     for (const ch of P.channels) { const s = g.strips.get(ch.id); if (s) setStrip(s, ch, false, g.ctx); }
     const size = P.master.revSize;
     if (Math.round(size) !== Math.round(g.rev.size)) { g.rev.size = size; g.rev.conv.buffer = impulse(g.ctx.sampleRate, size); }
+    wireFx(g.ctx, g.mIn, g.out, P.master.fx, g.mfx);
   }
 }
-function dropLiveGraph(out) { const g = MXG.get(out); if (g) MX_LIVE.delete(g); }
+function dropLiveGraph(out) {
+  const g = MXG.get(out); if (!g) return;
+  MX_LIVE.delete(g);
+  setTimeout(() => { for (const f of [...g.mfx.fx, ...[...g.strips.values()].flatMap((s) => s.fxh.fx)]) f.kill && f.kill(); }, 400);
+}
+const fxList = (id) => (id === 'master' ? P.master.fx : chById(id)?.fx);
 
 /* ---------- UI ---------- */
 const MXS = { raf: 0, peaks: new Map() };
@@ -96,16 +120,38 @@ function mixKnob(key, v, id) {
 function faderHTML(id, vol) {
   return `<div class="mx-fd" data-fd="${id}" title="Volume — drag, double-click for 80"><div class="mx-meter"><i data-meter="${id}"></i></div><div class="mx-track"><b style="bottom:${vol}%"></b></div></div><div class="mx-db" data-db="${id}">${dbText(vol)}</div>`;
 }
+/* FX_MAX slot rows under the fader: filled slots, then a + in the next free row, then empty rows. */
+function fxSlots(id, list) {
+  let h = `<div class="mx-fx" data-fxo="${id}">`;
+  for (let i = 0; i < FX_MAX; i++) {
+    const s = list[i];
+    if (s) {
+      const n = FX[s.type].name;
+      h += `<div class="fx-slot${s.on ? '' : ' off'}" data-fxi="${i}" tabindex="0" title="${n} — click to open, drag to reorder"><button class="fx-led${s.on ? ' on' : ''}" data-fxtg aria-label="Turn ${n} ${s.on ? 'off' : 'on'}" aria-pressed="${s.on}"></button><span>${n}</span><button class="fx-x" data-fxrm aria-label="Remove ${n}">&times;</button></div>`;
+    } else if (i === list.length) h += `<button class="fx-slot fx-add" data-fxadd aria-label="Add effect" title="Add effect">+</button>`;
+    else h += '<div class="fx-slot fx-empty"></div>';
+  }
+  return h + '</div>';
+}
+function toggleFxMenu(btn, id) {
+  if ($('#plugMenu')) { closePlugMenu(); return; }
+  popMenu(btn, 'Effects', FX_ORDER.map((t) => ({ id: t, letter: FX[t].letter, name: FX[t].name, desc: FX[t].desc })), (t) => addFx(id, t));
+}
+function addFx(id, type) {
+  const list = fxList(id); if (!list || list.length >= FX_MAX) return;
+  edit(() => list.push(newFx(type))); syncMixer();
+  openFx(id, fxList(id).length - 1);
+}
 const dbText = (vol) => (vol <= 0 ? '−∞' : `${(20 * Math.log10(vol / 100)).toFixed(1)} dB`);
 function renderMixer() {
   const box = $('#prScroll'); box.dataset.view = 'mixer';
   const m = P.master;
-  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}</div><div class="mx-ms"></div>${faderHTML('master', m.vol)}</div>`;
+  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}</div><div class="mx-ms"></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
   for (const c of P.channels) {
     h += `<div class="mx-strip${c.id === S.ch ? ' sel' : ''}" data-strip="${c.id}" style="--cc:${c.color}"><div class="mx-name" title="${esc(c.name)}">${esc(c.name)}</div>`
       + `<div class="mx-knobs">${mixKnob('hi', c.eq.hi, c.id)}${mixKnob('mid', c.eq.mid, c.id)}${mixKnob('lo', c.eq.lo, c.id)}${mixKnob('rev', c.rev, c.id)}${mixKnob('pan', c.pan, c.id)}</div>`
       + `<div class="mx-ms"><button data-mute="${c.id}" class="${c.mute ? 'on' : ''}" aria-pressed="${c.mute}" title="Mute">M</button><button data-solo="${c.id}" class="${c.solo ? 'on' : ''}" aria-pressed="${c.solo}" title="Solo">S</button></div>`
-      + faderHTML(c.id, c.vol) + '</div>';
+      + faderHTML(c.id, c.vol) + fxSlots(c.id, c.fx) + '</div>';
   }
   if (!P.channels.length) h += '<div class="mx-empty">Add a channel to mix it.</div>';
   box.innerHTML = h + '</div>';
@@ -143,10 +189,27 @@ function meterLoop() {
   };
   step();
 }
+/* Click opens the slot; dragging it up or down moves it in the chain. */
+function fxSlotDown(e, slot) {
+  e.preventDefault();
+  const id = slot.closest('[data-fxo]').dataset.fxo, i = +slot.dataset.fxi, n = fxList(id).length;
+  const rh = slot.getBoundingClientRect().height + 2;
+  let to = i;
+  drag(e, (dx, dy) => {
+    to = clamp(i + Math.round(dy / rh), 0, n - 1);
+    slot.classList.add('drag'); slot.style.transform = `translateY(${clamp(dy, -i * rh, (n - 1 - i) * rh)}px)`;
+  }, (moved) => {
+    if (!moved) { openFx(id, i); return; }
+    slot.classList.remove('drag'); slot.style.transform = '';
+    if (to !== i) { edit(() => { const l = fxList(id), [x] = l.splice(i, 1); l.splice(to, 0, x); }); syncMixer(); }
+  });
+}
 function initMixer() {
   const box = $('#prScroll');
   box.addEventListener('pointerdown', (e) => {
     if (UI.tab !== 'mixer' || e.button !== 0) return;
+    const slot = e.target.closest('.fx-slot[data-fxi]');
+    if (slot && !e.target.closest('button')) { fxSlotDown(e, slot); return; }
     const kn = e.target.closest('.mx-kn'), fd = e.target.closest('.mx-fd');
     if (!kn && !fd) return;
     e.preventDefault();
@@ -164,11 +227,26 @@ function initMixer() {
   });
   box.addEventListener('click', (e) => {
     if (UI.tab !== 'mixer') return;
+    const fo = e.target.closest('[data-fxo]');
+    if (fo) {
+      const id = fo.dataset.fxo, add = e.target.closest('[data-fxadd]'), sl = e.target.closest('[data-fxi]');
+      if (add) { toggleFxMenu(add, id); return; }
+      if (sl && e.target.closest('[data-fxtg]')) { edit(() => { const x = fxList(id)[+sl.dataset.fxi]; x.on = !x.on; }); syncMixer(); return; }
+      if (sl && e.target.closest('[data-fxrm]')) { edit(() => fxList(id).splice(+sl.dataset.fxi, 1)); syncMixer(); return; }
+      return;
+    }
     const m = e.target.closest('[data-mute]'), s = e.target.closest('[data-solo]');
     if (m) { edit(() => { const c = chById(m.dataset.mute); c.mute = !c.mute; }); syncMixer(); return; }
     if (s) { edit(() => { const c = chById(s.dataset.solo); c.solo = !c.solo; }); syncMixer(); return; }
     const st = e.target.closest('[data-strip]');
-    if (st && !e.target.closest('.mx-kn, .mx-fd') && dbl('st' + st.dataset.strip)) { const c = chById(st.dataset.strip); if (c && c.plugin) openPlug(c.id); else if (c) openItem('channel', c.id); }
+    if (st && !e.target.closest('.mx-kn, .mx-fd, .mx-fx') && dbl('st' + st.dataset.strip)) { const c = chById(st.dataset.strip); if (c && c.plugin) openPlug(c.id); else if (c) openItem('channel', c.id); }
+  });
+  box.addEventListener('keydown', (e) => {
+    const sl = e.target.closest?.('.fx-slot[data-fxi]');
+    if (UI.tab !== 'mixer' || !sl || e.target !== sl) return;
+    const id = sl.closest('[data-fxo]').dataset.fxo, i = +sl.dataset.fxi;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openFx(id, i); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); edit(() => fxList(id).splice(i, 1)); syncMixer(); }
   });
   box.addEventListener('wheel', (e) => {
     if (UI.tab !== 'mixer' || e.ctrlKey) return;

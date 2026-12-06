@@ -1,9 +1,9 @@
 'use strict';
-/* Plugin window: a dark panel of knobs (laid out by PLUGINS[id].ui), drawings for the Synth
+/* Plugin window: a dark panel of knobs (laid out by PLUGINS[id].ui or FX[type].ui), drawings for the Synth
    (oscillator waves, filter response, envelope) and a small keyboard to try the sound.
    Knobs write straight into the channel's plugin.params; one window session is one undo step. */
 
-const PW = { ch: null, oct: 4, keys: new Map() };
+const PW = { t: null, oct: 4, keys: new Map() };
 
 /* ---------- knob ---------- */
 const A0 = -135, A1 = 135;
@@ -23,47 +23,65 @@ function ctlHTML(x, v) {
   return `<div class="pw-kn" data-k="${x.key}" tabindex="0" role="slider" aria-label="${esc(x.label)}" aria-valuemin="${x.min}" aria-valuemax="${x.max}" aria-valuenow="${v}"><span class="kv">${esc(String(x.fmt(v)))}</span>${knobSvg(x, v)}<span class="kl">${esc(x.label)}</span></div>`;
 }
 
-/* ---------- open / render ---------- */
-function openPlug(id) {
-  const ch = chById(id); if (!ch || !ch.plugin) return;
+/* ---------- open / render ----------
+   The window edits a "target": an instrument channel (plugTarget) or a mixer effect slot (fxTarget). */
+function plugTarget(ch) {
   const pl = PLUGINS[ch.plugin.id];
-  if (!pl) { openItem('channel', id); return; }
+  return { params: ch.plugin.params, defs: pl.params, ui: pl.ui, title: pl.name, sub: ch.name, color: ch.color, keys: true, ch, draw: drawSynthDisp };
+}
+function fxTarget(id, i) {
+  const list = fxList(id), s = list && list[i]; if (!s) return null;
+  const d = FX[s.type], c = id === 'master' ? null : chById(id);
+  s.p = fxParams(s);
+  return { params: s.p, defs: d.params, ui: d.ui, title: d.name, sub: `${c ? c.name : 'Master'} · Slot ${i + 1}`, color: c ? c.color : '#8a8f96', keys: false, fx: s, onChange: syncMixer, draw: drawFxDisp };
+}
+function openTarget(t) {
   stopListen && stopListen();
-  ch.plugin.params = plugParams(ch); // fills defaults, upgrades old saves
-  PW.ch = ch; beginEdit();
+  PW.t = t; beginEdit();
   const dlg = $('#dlgPlug');
-  dlg.style.setProperty('--cc', ch.color);
-  $('#pwLogo').textContent = pl.name.toUpperCase();
-  $('#pwName').textContent = ch.name;
+  dlg.style.setProperty('--cc', t.color);
+  $('#pwLogo').textContent = t.title.toUpperCase();
+  $('#pwName').textContent = t.sub;
+  $('#pwCh').style.display = t.keys ? '' : 'none';
+  $('#dlgPlug .pw-keys').style.display = t.keys ? '' : 'none';
   renderPlugBody();
-  renderKeys();
-  dlg.showModal();
+  if (t.keys) renderKeys();
+  if (!dlg.open) dlg.showModal();
   drawPlug();
 }
+function openPlug(id) {
+  const ch = chById(id); if (!ch || !ch.plugin) return;
+  if (!PLUGINS[ch.plugin.id]) { openItem('channel', id); return; }
+  ch.plugin.params = plugParams(ch); // fills defaults, upgrades old saves
+  openTarget(plugTarget(ch));
+}
+function openFx(id, i) { const t = fxTarget(id, i); if (t) openTarget(t); }
+const defOf = (k) => PW.t.defs.find((q) => q.key === k);
 function renderPlugBody() {
-  const ch = PW.ch, pl = PLUGINS[ch.plugin.id], p = ch.plugin.params, byKey = new Map(pl.params.map((x) => [x.key, x]));
-  $('#pwBody').innerHTML = pl.ui.map((s) => {
+  const t = PW.t, p = t.params, byKey = new Map(t.defs.map((x) => [x.key, x]));
+  $('#pwBody').innerHTML = t.ui.map((s) => {
     const off = s.toggle && !p[s.toggle];
     const head = `<h5>${s.toggle ? `<button class="led${off ? '' : ' on'}" data-tg="${s.toggle}" aria-label="Turn ${esc(s.title)} ${off ? 'on' : 'off'}" aria-pressed="${!off}"></button>` : '<i class="led on"></i>'}${esc(s.title)}</h5>`;
     const disp = s.display ? `<canvas class="pw-disp" data-disp="${s.display}"></canvas>` : '';
-    return `<section class="pw-sec${off ? ' off' : ''}" style="--span:${s.span || 4}">${head}${disp}<div class="pw-ctl">${s.keys.map((k) => ctlHTML(byKey.get(k), p[k])).join('')}</div></section>`;
+    const ctl = s.keys.length ? `<div class="pw-ctl">${s.keys.map((k) => ctlHTML(byKey.get(k), p[k])).join('')}</div>` : '';
+    return `<section class="pw-sec${off ? ' off' : ''}" style="--span:${s.span || 4}">${head}${disp}${ctl}</section>`;
   }).join('');
 }
 function updateCtl(k) {
-  const ch = PW.ch, x = PLUGINS[ch.plugin.id].params.find((q) => q.key === k), v = ch.plugin.params[k];
+  const x = defOf(k), v = PW.t.params[k];
   const el = $(`#pwBody [data-k="${k}"]`); if (!el || !x) return;
   if (x.opts) el.querySelector('.pw-sw span').textContent = x.opts[v];
   else { el.querySelector('svg').outerHTML = knobSvg(x, v); el.querySelector('.kv').textContent = x.fmt(v); el.setAttribute('aria-valuenow', v); }
 }
 function setParam(k, v) {
-  const ch = PW.ch, x = PLUGINS[ch.plugin.id].params.find((q) => q.key === k); if (!x) return;
+  const x = defOf(k); if (!x) return;
   const st = x.step || 1, nv = +clamp(Math.round((v - x.min) / st) * st + x.min, x.min, x.max).toFixed(4);
-  if (ch.plugin.params[k] === nv) return;
-  ch.plugin.params[k] = nv; updateCtl(k); drawPlug();
+  if (PW.t.params[k] === nv) return;
+  PW.t.params[k] = nv; updateCtl(k); drawPlug(); PW.t.onChange && PW.t.onChange();
 }
 function closePlug() {
-  if (!PW.ch) return;
-  PW.ch = null; endEdit(); scheduleSave && scheduleSave();
+  if (!PW.t) return;
+  PW.t = null; endEdit(); scheduleSave && scheduleSave();
 }
 
 /* ---------- drawings (Synth) ---------- */
@@ -126,15 +144,56 @@ function drawEnv(cv, p) {
   g.lineTo(X(tot), bot); g.lineTo(X(0), bot); g.closePath(); g.fillStyle = 'rgba(169,150,255,.16)'; g.fill();
   g.fillStyle = '#fff'; for (const [s, v] of pts.slice(1, 5)) { g.beginPath(); g.arc(X(s), Y(v), 2.6, 0, 7); g.fill(); }
 }
+function drawSynthDisp(cv, d, p) {
+  if (d === 'oscA') drawOsc(cv, p.aWave, p.aLvl, true);
+  else if (d === 'oscB') drawOsc(cv, p.bWave, p.bLvl, !!p.bOn);
+  else if (d === 'filter') drawFilter(cv, p);
+  else if (d === 'env') drawEnv(cv, p);
+}
+/* Magnitude response of a chain of biquads [[type, freq, gain, Q]] in dB, 20 Hz .. 20 kHz. */
+function drawResponse(cv, bands, lo, hi) {
+  const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c;
+  grid(g, w, h, 6, 4);
+  try {
+    if (!FR) { const ctx = new OfflineAudioContext(1, 128, 44100); FR = { ctx, node: ctx.createBiquadFilter() }; }
+    const n = FR.node, N = Math.max(2, Math.round(w)), fq = new Float32Array(N), mag = new Float32Array(N), ph = new Float32Array(N), tot = new Float32Array(N);
+    for (let i = 0; i < N; i++) fq[i] = 20 * 1000 ** (i / (N - 1));
+    for (const [type, f, gain, q] of bands) {
+      n.type = type; n.frequency.value = f; n.gain.value = gain; n.Q.value = q;
+      n.getFrequencyResponse(fq, mag, ph);
+      for (let i = 0; i < N; i++) tot[i] += 20 * Math.log10(mag[i] || 1e-6);
+    }
+    const yOf = (db) => h * (1 - (clamp(db, lo, hi) - lo) / (hi - lo));
+    if (lo < 0 && hi > 0) { const y0 = Math.round(yOf(0)) + 0.5; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, y0); g.lineTo(w, y0); g.stroke(); }
+    g.beginPath();
+    for (let i = 0; i < N; i++) { const x = (i / (N - 1)) * w; i ? g.lineTo(x, yOf(tot[i])) : g.moveTo(x, yOf(tot[i])); }
+    g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = 'rgba(169,150,255,.16)'; g.fill();
+  } catch (e) { console.error(e); }
+}
+function drawComp(cv, p) {
+  const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c;
+  grid(g, w, h, 6, 6);
+  const X = (db) => ((db + 60) / 60) * w, Y = (db) => h - ((db + 60) / 60) * h;
+  g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, h); g.lineTo(w, 0); g.stroke();
+  g.beginPath();
+  const k = p.knee / 2;
+  for (let i = 0; i <= 120; i++) {
+    const x = -60 + i / 2;
+    let y = x < p.thr - k ? x : x > p.thr + k ? p.thr + (x - p.thr) / p.ratio : x + ((1 / p.ratio - 1) * (x - p.thr + k) ** 2) / (4 * k || 1);
+    y += p.gain; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y));
+  }
+  g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(p.thr), Y(p.thr + p.gain), 2.6, 0, 7); g.fill();
+}
+function drawFxDisp(cv, d, p) {
+  if (d === 'fxeq') drawResponse(cv, FX.eq.bands(p), -24, 24);
+  else if (d === 'fxfilter') drawResponse(cv, [[FX.filter.btype(p.type), LF(p.cut), 0, p.reso]], -36, 24);
+  else if (d === 'fxcomp') drawComp(cv, p);
+}
 function drawPlug() {
-  if (!PW.ch) return; const p = PW.ch.plugin.params;
-  $$('#pwBody canvas[data-disp]').forEach((cv) => {
-    const d = cv.dataset.disp;
-    if (d === 'oscA') drawOsc(cv, p.aWave, p.aLvl, true);
-    else if (d === 'oscB') drawOsc(cv, p.bWave, p.bLvl, !!p.bOn);
-    else if (d === 'filter') drawFilter(cv, p);
-    else if (d === 'env') drawEnv(cv, p);
-  });
+  if (!PW.t || !PW.t.draw) return; const p = PW.t.params;
+  $$('#pwBody canvas[data-disp]').forEach((cv) => PW.t.draw(cv, cv.dataset.disp, p));
 }
 
 /* ---------- keyboard ---------- */
@@ -151,7 +210,7 @@ function renderKeys() {
 }
 function hitKey(k, on) {
   const b = $(`#pwKb [data-key="${k}"]`); if (b) b.classList.toggle('on', on);
-  if (on && PW.ch) preview(PW.ch, k, 6);
+  if (on && PW.t && PW.t.ch) preview(PW.t.ch, k, 6);
 }
 
 function initPlugWin() {
@@ -159,34 +218,34 @@ function initPlugWin() {
   $('#pwX').addEventListener('click', () => dlg.close());
   dlg.addEventListener('close', closePlug);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-  $('#pwCh').addEventListener('click', () => { const id = PW.ch.id; dlg.close(); openItem('channel', id); });
+  $('#pwCh').addEventListener('click', () => { const id = PW.t.ch.id; dlg.close(); openItem('channel', id); });
   addEventListener('resize', () => { if (dlg.open) drawPlug(); });
 
   body.addEventListener('pointerdown', (e) => {
     const kn = e.target.closest('.pw-kn'); if (!kn || e.button !== 0) return;
     e.preventDefault(); kn.focus();
-    const k = kn.dataset.k, x = PLUGINS[PW.ch.plugin.id].params.find((q) => q.key === k), v0 = PW.ch.plugin.params[k];
+    const k = kn.dataset.k, x = defOf(k), v0 = PW.t.params[k];
     if (dbl('kn' + k)) { setParam(k, x.def); return; }
     kn.classList.add('drag');
     drag(e, (dx, dy, ev) => setParam(k, v0 + ((dx - dy) / (ev.shiftKey ? 600 : 150)) * (x.max - x.min)), () => kn.classList.remove('drag'));
   });
   body.addEventListener('wheel', (e) => {
     const kn = e.target.closest('.pw-kn'); if (!kn) return; e.preventDefault();
-    const k = kn.dataset.k, x = PLUGINS[PW.ch.plugin.id].params.find((q) => q.key === k);
-    setParam(k, PW.ch.plugin.params[k] + Math.sign(-e.deltaY) * Math.max(x.step, (x.max - x.min) / 50));
+    const k = kn.dataset.k, x = defOf(k);
+    setParam(k, PW.t.params[k] + Math.sign(-e.deltaY) * Math.max(x.step, (x.max - x.min) / 50));
   }, { passive: false });
   body.addEventListener('keydown', (e) => {
     const kn = e.target.closest('.pw-kn'); if (!kn) return;
     const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return;
     e.preventDefault(); e.stopPropagation();
-    const k = kn.dataset.k, x = PLUGINS[PW.ch.plugin.id].params.find((q) => q.key === k);
-    setParam(k, PW.ch.plugin.params[k] + d * Math.max(x.step, (x.max - x.min) / (e.shiftKey ? 200 : 50)));
+    const k = kn.dataset.k, x = defOf(k);
+    setParam(k, PW.t.params[k] + d * Math.max(x.step, (x.max - x.min) / (e.shiftKey ? 200 : 50)));
   });
   body.addEventListener('click', (e) => {
     const sw = e.target.closest('.pw-sel [data-d]');
-    if (sw) { const k = sw.closest('.pw-sel').dataset.k, x = PLUGINS[PW.ch.plugin.id].params.find((q) => q.key === k), n = x.opts.length; setParam(k, (PW.ch.plugin.params[k] + +sw.dataset.d + n) % n); return; }
+    if (sw) { const k = sw.closest('.pw-sel').dataset.k, x = defOf(k), n = x.opts.length; setParam(k, (PW.t.params[k] + +sw.dataset.d + n) % n); return; }
     const tg = e.target.closest('[data-tg]');
-    if (tg) { const k = tg.dataset.tg; PW.ch.plugin.params[k] = PW.ch.plugin.params[k] ? 0 : 1; renderPlugBody(); drawPlug(); }
+    if (tg) { const k = tg.dataset.tg; PW.t.params[k] = PW.t.params[k] ? 0 : 1; renderPlugBody(); drawPlug(); PW.t.onChange && PW.t.onChange(); }
   });
 
   const kb = $('#pwKb');
@@ -199,7 +258,7 @@ function initPlugWin() {
   $('#pwDown').addEventListener('click', () => { PW.oct = Math.max(1, PW.oct - 1); renderKeys(); });
   $('#pwUp').addEventListener('click', () => { PW.oct = Math.min(6, PW.oct + 1); renderKeys(); });
   dlg.addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn')) return;
+    if (!PW.t || !PW.t.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('.pw-kn')) return;
     const i = PC_KEYS.indexOf(e.key.toLowerCase());
     if (i >= 0) { e.preventDefault(); const k = PW.oct * 12 + 12 + i; PW.keys.set(e.key.toLowerCase(), k); hitKey(k, true); }
     else if (e.key === 'z') { PW.oct = Math.max(1, PW.oct - 1); renderKeys(); }
