@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-/* The art is pixel art made for a 192x108 view. The canvas is drawn at that size
-   (a little wider or taller to fill the window) and scaled up by a whole number. */
+/* Pixel art. The canvas shows about 480x270 game pixels (a little more to fill the window)
+   and is scaled up by a whole number. */
 :root{--ink:#111;--green:#3a6f35;--px:'Press Start 2P',monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -67,12 +67,12 @@ var loaded = Promise.all(["person", "shadow", "cave", "grass"].map(function (n) 
   });
 }));
 
-/* ---------- canvas: 192x108 art scaled by a whole number ---------- */
+/* ---------- canvas: about 480x270 game pixels, scaled by a whole number ---------- */
 var cv = document.getElementById("c"), ctx = cv.getContext("2d");
 var VW = 192, VH = 108, S = 6;
 function resize() {
   var w = innerWidth, h = innerHeight;
-  S = Math.max(1, Math.floor(Math.min(w / 192, h / 108)));
+  S = Math.max(2, Math.floor(Math.min(w / 480, h / 270)));   // about 480x270 game px in view
   VW = Math.ceil(w / S); VH = Math.ceil(h / S);
   cv.width = VW; cv.height = VH;
   ctx.imageSmoothingEnabled = false;
@@ -80,8 +80,8 @@ function resize() {
 addEventListener("resize", resize); resize();
 
 /* ---------- world (the grass tile is 192x108, the world is 3x4 of them) ---------- */
-var WORLD_W = 576, WORLD_H = 432;
-var CAVE = { x: WORLD_W / 2, y: 210 };           // x = centre, y = bottom of the cave sprite
+var WORLD_W = 1152, WORLD_H = 864;
+var CAVE = { x: WORLD_W / 2, y: 430 };           // x = centre, y = bottom of the cave sprite
 var HOLE = { x1: CAVE.x - 13, x2: CAVE.x + 13 }; // the dark mouth, bottom-centre of the sprite
 // feet can't enter this ellipse (the rocky mound)
 var MOUND = { x: CAVE.x, y: CAVE.y - 9, rx: 23, ry: 9 };
@@ -106,7 +106,7 @@ function launch(m) {
     mates.forEach(function (p, i) { p.free = true; p.delay = 0.7 + i * 0.7; p.face = i ? 1 : -1; });
   }
   intro = 0.9;
-  cam.x = player.x; cam.y = player.y - 8;
+  centreCam();
   document.getElementById("title").hidden = true;
   document.getElementById("hud").hidden = false;
   document.getElementById("modeTag").textContent = m === "team" ? "TEAM" : "SOLO";
@@ -247,19 +247,31 @@ function update(dt) {
     if (!m.moving) m.face = player.x > m.x ? 1 : -1;
   });
 
-  // camera eases toward the player and stays inside the world
-  cam.x += (player.x - cam.x) * Math.min(1, dt * 5);
-  cam.y += (player.y - 8 - cam.y) * Math.min(1, dt * 5);
+  followEdge();
 }
 
 /* ---------- drawing ---------- */
-var cam = { x: CAVE.x, y: CAVE.y - 10 }, grassPat = null;
+var cam = { x: 0, y: 0 }, grassPat = null;      // cam = top-left of the view in the world
 function R(n) { return Math.round(n); }
-function camOrigin() {
-  var ox = Math.max(0, Math.min(WORLD_W - VW, R(cam.x - VW / 2)));
-  var oy = Math.max(0, Math.min(WORLD_H - VH, R(cam.y - VH / 2)));
-  return { x: ox, y: oy };
+function clampCam() {
+  cam.x = Math.max(0, Math.min(WORLD_W - VW, cam.x));
+  cam.y = Math.max(0, Math.min(WORLD_H - VH, cam.y));
 }
+function centreCam() {                               // cave in the middle of the view; the camera then stays put
+  cam.x = CAVE.x - VW / 2; cam.y = CAVE.y - 15 - VH / 2; clampCam();
+}
+// The camera does not follow the player. It only moves when the player would leave the view:
+// it is pushed just far enough to keep them inside a margin at the edge.
+var MARGIN = { l: 24, r: 24, t: 40 /* head is 24 px above the feet */, b: 16 };
+function followEdge() {
+  var px = player.x - cam.x, py = player.y - cam.y;
+  if (px < MARGIN.l) cam.x = player.x - MARGIN.l;
+  else if (px > VW - MARGIN.r) cam.x = player.x - (VW - MARGIN.r);
+  if (py < MARGIN.t) cam.y = player.y - MARGIN.t;
+  else if (py > VH - MARGIN.b) cam.y = player.y - (VH - MARGIN.b);
+  clampCam();
+}
+function camOrigin() { clampCam(); return { x: R(cam.x), y: R(cam.y) }; }
 
 function drawGround(o) {
   if (!grassPat) grassPat = ctx.createPattern(IMG.grass, "repeat");
@@ -367,7 +379,7 @@ function makeDemo() {
 
 function draw() {
   var o = camOrigin();
-  if (!running) { o = { x: R(CAVE.x - VW / 2), y: R(CAVE.y - 16 - VH / 2) }; }
+  if (!running) { centreCam(); o = camOrigin(); }
   drawGround(o);
   var list = [{ y: CAVE.y - 0.5, d: function () { drawCave(o); } }];
   var folks = running ? [player].concat(mates) : demo;
@@ -389,7 +401,7 @@ function frame(now) {
 loaded.then(function () { makeDemo(); requestAnimationFrame(function (t) { last = t; frame(t); }); },
             function (e) { console.error(e); });
 
-window.__tribe = { get player() { return player; }, get mates() { return mates; }, get sel() { return sel; }, get S() { return S; } };
+window.__tribe = { get player() { return player; }, get mates() { return mates; }, get sel() { return sel; }, get S() { return S; }, get cam() { return { x: cam.x, y: cam.y, VW: VW, VH: VH }; } };
 })();
 </script>
 </body>

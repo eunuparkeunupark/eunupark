@@ -54,6 +54,7 @@ Records, analytics and settings are stored in the browser (`localStorage`).
 ### Tribe to Nation (`tribe/`)
 Survive from the Stone Age and grow a tribe into a nation. Single HTML file, 2D canvas drawn at low resolution and scaled up pixelated, no libraries. Only the opening is built so far: you walk out of a cave in the middle of a grass field with an item bar bottom-left.
 
+- The camera is fixed and shows a wide stretch of ground. It only moves when you walk to the edge of the screen, and then just far enough to keep you in view.
 - **Solo**: you alone. **Team**: two tribe members (one with a spear, one with a berry) follow you and wander nearby. Online team play comes later.
 
 | Input | Action |
