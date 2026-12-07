@@ -17,7 +17,22 @@
       return '<a class="tag" href="' + esc(r.u) + '" target="_blank" rel="noopener" style="--c:' + esc(r.c) + ';--ink:#fff;--i:' + i + '">' +
         '<span>' + esc(label(r.n)) + '</span></a>';
     }).join('');
+    fit();
   }
+  // 서비스가 많아지면 태그를 줄여서 한 화면에 다 들어오게 한다(--k: 1 → 작게).
+  function fit() {
+    var t = document.getElementById('tags'); if (!t || !t.children.length) return;
+    t.style.setProperty('--k', 1);
+    for (var n = 0; n < 6; n++) {
+      var r = t.getBoundingClientRect(), last = t.lastElementChild.getBoundingClientRect();
+      var room = window.innerHeight - r.top - 16, need = last.bottom - r.top;
+      var k = parseFloat(t.style.getPropertyValue('--k')) || 1;
+      if (need <= room + 0.5) break;
+      t.style.setProperty('--k', Math.max(0.25, k * room / need).toFixed(4));
+    }
+  }
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   var shown = '';
   function show(list) { var k = JSON.stringify(list); if (k !== shown) { shown = k; paint(list); } }
   try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (Array.isArray(c) && c.length) show(c); } catch (e) {}
