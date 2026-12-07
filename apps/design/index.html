@@ -187,6 +187,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .gwrap>.gwrap{pointer-events:none}
 .shshare{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.35;padding:8px;border-radius:6px;background:var(--hover)}
 .shshare input{margin-top:2px}
+.scope-opts{display:flex;flex-direction:column;gap:6px;margin:4px 0 6px}
+.scope-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:14px}
+.scope-opt:has(input:checked){border-color:var(--sel);background:var(--hover)}
+.scope-picks{display:flex;flex-wrap:wrap;gap:6px 14px;padding:2px 12px 6px 36px;font-size:13px}
+.scope-picks label{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.scope-err{color:var(--danger);font-size:13px;min-height:1.2em;margin:0}
 .marquee{position:absolute;border:1px solid var(--sel);background:rgba(26,115,232,.08);pointer-events:none}
 .guide{position:absolute;background:#FF2D87;pointer-events:none;box-shadow:0 0 0 .5px rgba(255,45,135,.35)}
 .chk{background:conic-gradient(var(--line) 25%,var(--surface) 0 50%,var(--line) 0 75%,var(--surface) 0) 0 0/16px 16px}
@@ -1277,7 +1283,7 @@ function renderToolbar() {
   const t = $('#toolbar'); t.innerHTML = '';
   const e = selEl();
   t.append(tb('undo', 'Undo (Ctrl+Z)', undo, { disabled: S.hi <= 0 }), tb('redo', 'Redo (Ctrl+Shift+Z)', redo, { disabled: S.hi >= S.hist.length - 1 }),
-    (() => { const b = tb('download', 'Save', null, { caret:true, pop:true }); b.onclick = () => menu(b, [{ label:'Save as image (PNG)', value:'png', icon:'image' }, { label:'Save as text (design spec)', value:'txt', icon:'doc' }], null, v => v === 'png' ? exportPNG() : showSpec()); return b; })());
+    (() => { const b = tb('download', 'Save', null, { caret:true, pop:true }); b.onclick = () => menu(b, [{ label:'Save as image (PNG)', value:'png', icon:'image' }, { label:'Save as text (design spec)', value:'txt', icon:'doc' }], null, v => askScope(v)); return b; })());
   const zb = tb('zoom', 'Zoom', null, { label: S.zoom === 'fit' ? 'Fit' : Math.round(S.zoom * 100) + '%', caret:true, pop:true });
   zb.onclick = () => menu(zb, [{ label:'Fit', value:'fit' }, ...[.25, .5, .75, 1, 1.5, 2].map(z => ({ label: z * 100 + '%', value: z }))], S.zoom, v => { S.zoom = v; v === 'fit' ? fit() : setScale(v); renderToolbar(); });
   t.append(zb, h('span', { class:'sep' }));
@@ -2101,23 +2107,95 @@ function finishDrop(st) {
 
 /* ---------- export ---------- */
 let downloadsP = null;
-async function exportPNG() {
+/* ---------- save: pick what to save (all / this / chosen slides, or the selected layers) ---------- */
+function askScope(kind) {
   endEdit();
-  const fams = new Set(leaves(page().els).filter(e => e.type === 'text' || hasInnerText(e)));
+  const n = S.proj.pages.length, sel = selIds().filter(id => findEl(id));
+  const go = sc => kind === 'png' ? exportPNG(sc) : showSpec(sc);
+  if (n === 1 && !sel.length) { go({ pages:[0] }); return; }
+  modal((m, close) => {
+    const opts = [];
+    if (n > 1) opts.push(['all', `All slides (${n})`]);
+    opts.push(['cur', n > 1 ? `This slide (slide ${S.pi + 1})` : 'Whole slide']);
+    if (n > 1) opts.push(['pick', 'Choose slides']);
+    if (sel.length) opts.push(['sel', `Selected layers only (${sel.length})`]);
+    let choice = opts[0][0];
+    const list = h('div', { class:'scope-opts', role:'radiogroup', 'aria-label':'What to save' });
+    const picks = h('div', { class:'scope-picks' }), boxes = [];
+    for (let i = 0; i < n; i++) { const cb = h('input', { type:'checkbox', id:'pick' + i }); cb.checked = i === S.pi; boxes.push(cb); picks.append(h('label', { for:'pick' + i }, [cb, 'Slide ' + (i + 1)])); }
+    for (const [v, label] of opts) {
+      const r = h('input', { type:'radio', name:'scope', id:'scope-' + v, value:v }); r.checked = v === choice;
+      r.addEventListener('change', () => { choice = v; picks.hidden = v !== 'pick'; });
+      list.append(h('label', { class:'scope-opt', for:'scope-' + v }, [r, label]));
+      if (v === 'pick') list.append(picks);
+    }
+    picks.hidden = choice !== 'pick';
+    const err = h('p', { class:'scope-err', role:'alert' });
+    const okB = h('button', { class:'btn primary', onclick: () => {
+      let sc;
+      if (choice === 'all') sc = { pages: [...Array(n).keys()] };
+      else if (choice === 'cur') sc = { pages: [S.pi] };
+      else if (choice === 'pick') { const pg = boxes.map((b, i) => b.checked ? i : -1).filter(i => i >= 0); if (!pg.length) { err.textContent = 'Pick at least one slide.'; return; } sc = { pages: pg }; }
+      else sc = { sel };
+      close(); go(sc);
+    } }, kind === 'png' ? 'Save image' : 'Show text');
+    m.append(h('h3', {}, kind === 'png' ? 'Save as image' : 'Save as text'),
+      h('p', {}, kind === 'png' ? 'Choose what to save. Several slides download together as one .zip of PNGs.' : 'Choose what the design spec covers.'),
+      list, err, h('div', { class:'actions' }, [h('button', { class:'btn', onclick: close }, 'Cancel'), okB]));
+  });
+}
+const orderedSel = ids => { const order = [...walkEls(page().els)].map(x => x.e.id); return ids.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(id => clone(findEl(id))); };
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+/* minimal .zip (stored, no compression; PNGs are already compressed) */
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + sz;
+  }
+  const cd = central.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cd, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type:'application/zip' });
+}
+async function exportPNG(scope = { pages:[S.pi] }) {
+  endEdit();
+  const idx = scope.sel ? [S.pi] : scope.pages, W = S.proj.w, H = S.proj.h;
+  const fams = new Set(idx.flatMap(i => leaves(S.proj.pages[i].els)).filter(e => e.type === 'text' || hasInnerText(e)));
   try { await Promise.all([...fams].map(e => document.fonts.load(`${e.italic ? 'italic ' : ''}${e.bold ? 700 : 400} ${Math.min(e.size, 100)}px "${e.font}"`))); } catch {}
-  const cv = renderPage(document.createElement('canvas'), S.proj, page(), 1);
-  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  const name = baseName() + (S.proj.pages.length > 1 ? ' - slide ' + (S.pi + 1) : '') + '.png';
+  const toBlob = cv => new Promise(r => cv.toBlob(r, 'image/png'));
+  const files = [];
+  if (scope.sel) {
+    const items = orderedSel(scope.sel), b = unionBox(items);
+    let pad = 2; for (const l of allLeaves(items)) { if (l.shadow) { const sh = shOf(l); pad = Math.max(pad, Math.abs(sh.x) + sh.b * 2, Math.abs(sh.y) + sh.b * 2); } if (l.sw && l.stroke && l.stroke !== 'none') pad = Math.max(pad, l.sw); }
+    const full = renderPage(document.createElement('canvas'), S.proj, { bg:'#FFFFFF', bga:0, els: items }, 1);
+    const x0 = Math.max(0, Math.floor(b.x0 - pad)), y0 = Math.max(0, Math.floor(b.y0 - pad)), x1 = Math.min(W, Math.ceil(b.x1 + pad)), y1 = Math.min(H, Math.ceil(b.y1 + pad));
+    if (x1 <= x0 || y1 <= y0) { toast('The selected layers are outside the canvas.'); return; }
+    const cv = document.createElement('canvas'); cv.width = x1 - x0; cv.height = y1 - y0; cv.getContext('2d').drawImage(full, -x0, -y0);
+    files.push({ name: baseName() + ' - selection.png', blob: await toBlob(cv) });
+  } else {
+    for (const i of idx) files.push({ name: baseName() + (S.proj.pages.length > 1 ? ' - slide ' + String(i + 1).padStart(2, '0') : '') + '.png', blob: await toBlob(renderPage(document.createElement('canvas'), S.proj, S.proj.pages[i], 1)) });
+  }
+  let out = files[0].blob, outName = files[0].name;
+  if (files.length > 1) { const data = await Promise.all(files.map(async f => ({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) }))); out = makeZip(data); outName = baseName() + ' - ' + files.length + ' slides.zip'; }
   const dl = await getDownloads();
   if (dl) {
-    try { await dl.save({ filename: name, data: blob }); toast('PNG saved'); return; }
+    try { await dl.save({ filename: outName, data: out }); toast(files.length > 1 ? `${files.length} slides saved as a .zip` : 'PNG saved'); return; }
     catch (err) { if (err && (err.code === 'declined')) return; if (err && err.code === 'rate_limited') { toast('A save is already waiting for you. Try again in a moment.'); return; } }
   }
-  const url = URL.createObjectURL(blob);
+  const urls = files.map(f => URL.createObjectURL(f.blob));
   modal((m, close) => {
     m.style.width = 'min(560px,100%)';
-    m.append(h('h3', {}, 'Your PNG'), h('img', { src:url, alt:'Exported page preview' }), h('p', {}, 'Right-click the image (or press and hold on a phone) and choose Save image.'),
-      h('div', { class:'actions' }, h('button', { class:'btn primary', onclick: () => { close(); URL.revokeObjectURL(url); } }, 'Done')));
+    m.append(h('h3', {}, files.length > 1 ? 'Your PNGs' : 'Your PNG'), ...urls.map((u, i) => h('img', { src:u, alt: files[i].name })), h('p', {}, 'Right-click an image (or press and hold on a phone) and choose Save image.'),
+      h('div', { class:'actions' }, h('button', { class:'btn primary', onclick: () => { close(); urls.forEach(u => URL.revokeObjectURL(u)); } }, 'Done')));
   });
 }
 
@@ -2214,11 +2292,23 @@ function specEl(out, e, num, depth, zline, mctx) {
   if (kind === 'rect' || kind === 'ellipse') L(`CSS:      ${pos}${tf} box-sizing:border-box; background:${hasFill ? HEX(e.fill) : 'transparent'};${hasStroke ? ` border:${f2(e.sw)}px ${e.dash === 'dash' ? 'dashed' : e.dash === 'dot' ? 'dotted' : 'solid'} ${HEX(e.stroke)};` : ''}${kind === 'ellipse' ? ' border-radius:50%;' : ''}${filt}`);
   else L(`CSS:      ${pos}${tf} background:${hasFill ? HEX(e.fill) : 'transparent'}; clip-path:path("${path}");${filt}${hasStroke ? '  (CSS clip-path cannot draw the border; use the SVG above)' : ''}`);
 }
-function buildSpec() {
-  const n = S.proj.pages.length; if (n === 1) return buildPageSpec();
+function buildSpec(idx) {
+  const n = S.proj.pages.length; idx = idx || [...Array(n).keys()];
   const keep = S.pi, parts = [];
-  try { for (let i = 0; i < n; i++) { S.pi = i; let t = buildPageSpec(); if (i) t = t.replace(/\nHOW TO READ THIS\n-+\n[\s\S]*?\n\n(?=LAYERS \(front to back\))/, '\n'); parts.push('#'.repeat(72) + `\nSLIDE ${i + 1} of ${n}\n` + '#'.repeat(72) + '\n' + t); } } finally { S.pi = keep; }
+  try {
+    for (let j = 0; j < idx.length; j++) {
+      S.pi = idx[j]; let t = buildPageSpec();
+      if (n === 1) return t;
+      if (j) t = t.replace(/\nHOW TO READ THIS\n-+\n[\s\S]*?\n\n(?=LAYERS \(front to back\))/, '\n');
+      parts.push('#'.repeat(72) + `\nSLIDE ${idx[j] + 1} of ${n}\n` + '#'.repeat(72) + '\n' + t);
+    }
+  } finally { S.pi = keep; }
   return parts.join('\n\n');
+}
+function buildSelSpec(ids) {
+  const pg = page(), saved = pg.els, items = orderedSel(ids);
+  pg.els = items;
+  try { return `SCOPE: selected layers only (${items.length}) on slide ${S.pi + 1} of ${S.proj.pages.length}\n\n` + buildPageSpec(); } finally { pg.els = saved; }
 }
 function buildPageSpec() {
   const p = S.proj, pg = page(), out = [], mctx = document.createElement('canvas').getContext('2d');
@@ -2267,9 +2357,10 @@ function buildPageSpec() {
   for (const f of fk) out.push(`${f} — ${[...fonts[f]].join(' · ')}`);
   return out.join('\n');
 }
-async function showSpec() {
+async function showSpec(scope = { pages: [...Array(S.proj.pages.length).keys()] }) {
   endEdit();
-  const txt = buildSpec(), count = S.proj.pages.reduce((a, pg) => a + [...walkEls(pg.els)].length, 0), slides = S.proj.pages.length;
+  const txt = scope.sel ? buildSelSpec(scope.sel) : buildSpec(scope.pages);
+  const count = scope.sel ? orderedSel(scope.sel).reduce((a, e) => a + [...walkEls([e])].length, 0) : scope.pages.reduce((a, i) => a + [...walkEls(S.proj.pages[i].els)].length, 0), slides = scope.sel ? 0 : scope.pages.length;
   modal((m, close) => {
     m.classList.add('wide');
     const ta = h('textarea', { class:'spec', id:'specText', readonly:'readonly', spellcheck:'false', 'aria-label':'Design spec text' }); ta.value = txt;
