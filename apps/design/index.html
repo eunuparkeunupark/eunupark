@@ -182,6 +182,11 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .shpop .sl input[type=range]{min-width:0;width:100%}
 .shpop .sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--fg)}
 .shpop .foot{display:flex;align-items:center;gap:8px}
+.gwrap{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.gwrap>.el:not(.draw){pointer-events:auto}
+.gwrap>.gwrap{pointer-events:none}
+.shshare{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.35;padding:8px;border-radius:6px;background:var(--hover)}
+.shshare input{margin-top:2px}
 .marquee{position:absolute;border:1px solid var(--sel);background:rgba(26,115,232,.08);pointer-events:none}
 .guide{position:absolute;background:#FF2D87;pointer-events:none;box-shadow:0 0 0 .5px rgba(255,45,135,.35)}
 .chk{background:conic-gradient(var(--line) 25%,var(--surface) 0 50%,var(--line) 0 75%,var(--surface) 0) 0 0/16px 16px}
@@ -919,13 +924,13 @@ function wrapLines(ctx, text, maxW) {
   return out;
 }
 function dashFor(d, sw) { return d === 'dash' ? [sw * 3, sw * 2] : d === 'dot' ? [sw * 0.01, sw * 2] : []; }
-function drawEl(ctx, e) {
+function drawEl(ctx, e, noShadow) {
   ctx.save();
   ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
   ctx.rotate((e.rot || 0) * Math.PI / 180);
   const x = -e.w / 2, y = -e.h / 2;
   const hasFill = e.fill && e.fill !== 'none', hasStroke = e.stroke && e.stroke !== 'none' && e.sw > 0;
-  if (e.shadow) { const s = shOf(e), m = ctx.getTransform(), k = Math.hypot(m.a, m.b), o = rotV(s.x, s.y, e.rot || 0); ctx.shadowColor = hexA(s.c, s.a); ctx.shadowBlur = s.b * 2 * k; ctx.shadowOffsetX = o.x * k; ctx.shadowOffsetY = o.y * k; }
+  if (e.shadow && !noShadow) { const s = shOf(e), m = ctx.getTransform(), k = Math.hypot(m.a, m.b), o = rotV(s.x, s.y, e.rot || 0); ctx.shadowColor = hexA(s.c, s.a); ctx.shadowBlur = s.b * 2 * k; ctx.shadowOffsetX = o.x * k; ctx.shadowOffsetY = o.y * k; }
   ctx.lineCap = e.dash === 'dot' ? 'round' : 'butt'; ctx.lineJoin = 'miter';
   if (e.type === 'rect' || e.type === 'ellipse' || e.type === 'triangle') {
     ctx.beginPath();
@@ -958,12 +963,25 @@ function drawEl(ctx, e) {
   if (e.type !== 'text' && hasInnerText(e)) { ctx.shadowColor = 'transparent'; ctx.setLineDash([]); const pd = innerPad(e); drawText(ctx, { ...e, w: Math.max(1, e.w - 2 * pd), h: Math.max(1, e.h - 2 * pd), valign: e.valign || 'middle' }, x + pd, y + pd); }
   ctx.restore();
 }
+/* a group with a shared shadow is drawn as one picture that casts a single shadow, so its members don't shade each other */
+function drawEls(ctx, els, scale, off) {
+  for (const e of els) {
+    if (e.hidden) continue;
+    if (e.type !== 'group') { drawEl(ctx, e, off); continue; }
+    if (!e.shShare) { drawEls(ctx, e.children, scale, off); continue; }
+    const c2 = document.createElement('canvas'); c2.width = ctx.canvas.width; c2.height = ctx.canvas.height;
+    const o = c2.getContext('2d'); o.setTransform(ctx.getTransform()); drawEls(o, e.children, scale, true);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (e.shadow) { const sh = shOf(e); ctx.shadowColor = hexA(sh.c, sh.a); ctx.shadowBlur = sh.b * 2 * scale; ctx.shadowOffsetX = sh.x * scale; ctx.shadowOffsetY = sh.y * scale; }
+    ctx.drawImage(c2, 0, 0); ctx.restore();
+  }
+}
 function renderPage(canvas, proj, page, scale) {
   canvas.width = Math.max(1, Math.round(proj.w * scale)); canvas.height = Math.max(1, Math.round(proj.h * scale));
   const ctx = canvas.getContext('2d');
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.globalAlpha = page.bga ?? 1; ctx.fillStyle = page.bg || '#FFFFFF'; ctx.fillRect(0, 0, proj.w, proj.h); ctx.globalAlpha = 1;
-  for (const e of leaves(page.els)) drawEl(ctx, e);
+  drawEls(ctx, page.els, scale, false);
   return canvas;
 }
 
@@ -1169,6 +1187,8 @@ const PROP_GROUP = { fill:'fill', stroke:'stroke', sw:'stroke', dash:'stroke', s
 const isMultiSel = () => S.multi.length > 0 || (!!selEl() && selEl().type === 'group');
 /* the layers a property change applies to: the one selected layer, or every fitting layer inside a multi-selection / group */
 function propTargets(key) {
+  const g0 = selEl();
+  if (g0 && g0.type === 'group' && g0.shShare && PROP_GROUP[key] === 'shadow') return [g0];
   if (!isMultiSel()) { const e = selEl(); return e ? [e] : []; }
   const ok = PROP_OK[PROP_GROUP[key]];
   if (!ok) return [];
@@ -1205,6 +1225,17 @@ function shadowPop(anchor) {
   const sw = h('div', { class:'swatches', style:'grid-template-columns:repeat(8,22px)' });
   ['#000000', '#434343', '#999999', '#FFFFFF', '#CC0000', '#0B5394', '#6AA84F', '#F1C232'].forEach(c => sw.append(h('button', { type:'button', title:c, style:'background:' + c, onclick: () => { ci.value = c; apply('shc', c, false); pushRecent(c); } })));
   const rs = h('button', { type:'button', class:'btn', style:'padding:4px 12px;font-size:13px;margin-left:auto', onclick: () => { const ts = propTargets('shadow'); if (!ts.length) return; for (const el of ts) { ['shx', 'shy', 'shb', 'shc', 'sha'].forEach(k => delete el[k]); el.shadow = true; } closePop(); renderPageEls(); renderOverlay(); commit(); } }, 'Reset');
+  const grp = selEl() && selEl().type === 'group' ? selEl() : null;
+  if (grp) {
+    const share = h('input', { type:'checkbox', id:'shShare' }); share.checked = !!grp.shShare;
+    share.addEventListener('change', () => {
+      grp.shShare = share.checked;
+      if (grp.shShare) { const src = allLeaves(grp.children).find(x => x.shadow); ['shx', 'shy', 'shb', 'shc', 'sha'].forEach(k => { if (src && src[k] !== undefined) grp[k] = src[k]; }); grp.shadow = true; }
+      renderPageEls(); renderOverlay(); commit(); closePop();
+      const nb = document.querySelector('#toolbar button[title="Shadow settings"]'); if (nb) shadowPop(nb);
+    });
+    wrap.append(h('label', { class:'shshare', for:'shShare' }, [share, h('span', {}, [h('b', {}, 'One shadow for the whole group'), h('br'), 'Merged layers cast a single shadow, so they don’t shade each other.'])]));
+  }
   wrap.append(h('div', { class:'hd' }, [h('span', {}, 'Shadow'), h('label', { style:'display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px' }, [on, 'On'])]),
     row('Offset X', 'shx', -L, L, s.x, 1, ' px'), row('Offset Y', 'shy', -L, L, s.y, 1, ' px'), row('Blur', 'shb', 0, L, s.b, 1, ' px'), row('Opacity', 'sha', 0, 100, s.a, 100, '%'),
     h('div', { class:'sl', style:'grid-template-columns:68px 1fr' }, [h('span', {}, 'Color'), h('div', { class:'foot' }, [ci, rs])]), sw, recentRow(c => { ci.value = c; apply('shc', c, false); }));
@@ -1224,7 +1255,8 @@ function multiProps(t) {
     db.onclick = () => menu(db, [{ label:'Solid', value:'solid' }, { label:'Dashed', value:'dash' }, { label:'Dotted', value:'dot' }], same(strokeT, 'dash') ? strokeT[0].dash : null, v => setProp('dash', v));
     t.append(wb, db);
   }
-  if (shT.length) { const shb = tb('shadow', 'Shadow settings', null, { on: shT.every(x => x.shadow), pop:true }); shb.onclick = () => shadowPop(shb); t.append(shb); }
+  const grpSel = selEl() && selEl().type === 'group' ? selEl() : null;
+  if (shT.length || grpSel) { const shb = tb('shadow', 'Shadow settings', null, { on: shT.length ? shT.every(x => x.shadow) : false, pop:true }); shb.onclick = () => shadowPop(shb); t.append(shb); }
   if (txT.length) {
     const f = txT[0], sf = same(txT, 'font'), allOn = k => txT.every(x => !!x[k]);
     const fb = h('button', { class:'tb txt', title:'Font', 'data-pop':'1', style:`font-family:${fontStack(f.font)};min-width:110px;justify-content:space-between` }, [sf ? f.font : 'Mixed', h('span', { class:'caret' })]);
@@ -1323,7 +1355,7 @@ function elNode(e) {
   const d = h('div', { class:'el', 'data-id': e.id });
   d.style.cssText = `left:${e.x}px;top:${e.y}px;width:${e.w}px;height:${e.type === 'text' ? 'auto' : e.h + 'px'};transform:rotate(${e.rot || 0}deg)`;
   const hasStroke = e.stroke && e.stroke !== 'none' && e.sw > 0;
-  const sh = e.shadow ? shCss(e) : '';
+  const sh = e.shadow && !SHADOW_OFF.has(e.id) ? shCss(e) : '';
   const dashArr = e.dash === 'dash' ? `${e.sw * 3} ${e.sw * 2}` : e.dash === 'dot' ? `0.01 ${e.sw * 2}` : '';
   if (e.type === 'rect' || e.type === 'ellipse') {
     if (e.dash === 'solid' || !hasStroke) {
@@ -1364,11 +1396,22 @@ function elNode(e) {
   if (SHAPE_T.has(e.type) && (hasInnerText(e) || S.editing === e.id)) d.append(shapeTextNode(e));
   return d;
 }
+let SHADOW_OFF = new Set();
+function appendEls(box, els, off) {
+  for (const e of els) {
+    if (e.hidden) continue;
+    if (e.type !== 'group') { if (off) SHADOW_OFF.add(e.id); box.append(elNode(e)); continue; }
+    if (!e.shShare) { appendEls(box, e.children, off); continue; }
+    const wrap = h('div', { class:'gwrap', 'data-group': e.id });
+    if (e.shadow) wrap.style.filter = shCss(e);
+    appendEls(wrap, e.children, true); box.append(wrap);
+  }
+}
 function renderPageEls() {
   const pg = $('#page'), p = S.proj;
   pg.style.width = p.w + 'px'; pg.style.height = p.h + 'px'; pg.style.background = hexA(page().bg, page().bga ?? 1);
   pg.innerHTML = '';
-  for (const e of leaves(page().els)) pg.append(elNode(e));
+  SHADOW_OFF = new Set(); appendEls(pg, page().els, false);
   syncTextHeights();
   if (S.editing) { const n = pg.querySelector(`[data-id="${S.editing}"] .txt`); if (n) beginEditNode(n, false); }
 }
@@ -2101,7 +2144,7 @@ function specEl(out, e, num, depth, zline, mctx) {
   const tf = rot ? ` transform:rotate(${f2(rot)}deg);` : '';
   const filt = e.shadow ? ` filter:drop-shadow(${f2(shOf(e).x)}px ${f2(shOf(e).y)}px ${f2(shOf(e).b)}px ${hexA(shOf(e).c, f2(shOf(e).a))});` : '';
   const pos = `position:absolute; left:${f2(e.x)}px; top:${f2(e.y)}px; width:${f2(e.w)}px; height:${f2(e.h)}px;`;
-  if (e.type === 'group') { L(`Contains: ${e.children.length} layer(s), listed below. The group frame is the box around all of them.`); return; }
+  if (e.type === 'group') { L(`Contains: ${e.children.length} layer(s), listed below. The group frame is the box around all of them.`); if (e.shShare) L(`Shadow:   shared, one shadow for the whole group (members' own shadows are not drawn): ${shadowDesc(e)}`); return; }
   if (e.type === 'line' || e.type === 'arrow') {
     const a = rot * Math.PI / 180, cx = e.x + e.w / 2, cy = e.y + e.h / 2, ux = Math.cos(a) * e.w / 2, uy = Math.sin(a) * e.w / 2;
     L(`Points:   start (${f2(cx - ux)}, ${f2(cy - uy)}) → end (${f2(cx + ux)}, ${f2(cy + uy)}) · length ${f2(e.w)}px · angle ${f2(rot)}°`);
