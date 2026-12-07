@@ -51,6 +51,18 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 
 Records, analytics and settings are stored in the browser (`localStorage`).
 
+### Tribe to Nation (`tribe/`)
+Survive from the Stone Age and grow a tribe into a nation. Single HTML file, 2D canvas drawn at low resolution and scaled up pixelated, no libraries. Only the opening is built so far: you walk out of a cave in the middle of a grass field with an item bar bottom-left.
+
+- **Solo**: you alone. **Team**: two tribe members (one with a spear, one with a berry) follow you and wander nearby. Online team play comes later.
+
+| Input | Action |
+|---|---|
+| WASD / arrows | Move |
+| 1-9 / mouse wheel / tap a slot | Select an item bar slot |
+| Drag on the screen (touch or mouse) | Move with a virtual stick |
+| Esc | Back to the title screen |
+
 ### Boxing (`boxing/`)
 Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four opponents (out-boxer, in-fighter, counter-puncher, boss brawler), 3 rounds, knockdowns and judges' scorecards. Desktop and mobile/tablet.
 

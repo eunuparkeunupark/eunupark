@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>Tribe to Nation</title>
+<meta name="description" content="Tribe to Nation - 석기시대 동굴에서 시작해 나라를 세우는 게임">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* Stone Age start: flat green field, white round-headed tribe, grey cave in the middle,
+   hotbar bottom-left. The canvas is drawn at low resolution and scaled up pixelated. */
+:root{--ink:#111;--green:#1f5a1f;--px:'Press Start 2P',monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--green)}
+body{font:12px/1.4 var(--px);color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:rgba(10,30,10,.55);text-align:center;padding:24px}
+#title h1{margin:0;font:clamp(20px,5vw,44px)/1.3 var(--px);text-shadow:4px 4px 0 var(--ink)}
+#title p{margin:0;font:clamp(8px,1.6vw,12px)/1.6 var(--px);color:#cfe8c8;text-shadow:2px 2px 0 var(--ink)}
+.modes{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.modes button{font:clamp(12px,2vw,16px)/1 var(--px);color:var(--ink);background:#f2f2f2;border:4px solid var(--ink);padding:16px 26px;cursor:pointer;box-shadow:inset -4px -4px 0 #bdbdbd,5px 5px 0 var(--ink)}
+.modes button:hover{background:#fff}
+.modes button:active{transform:translate(3px,3px);box-shadow:inset -4px -4px 0 #bdbdbd,2px 2px 0 var(--ink)}
+.modes button small{display:block;font-size:8px;color:#555;margin-top:8px}
+#title a{font-size:9px;color:#cfe8c8;text-decoration:none;text-shadow:2px 2px 0 var(--ink)}
+#title a:hover{color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="title">
+  <h1>Tribe to Nation</h1>
+  <p>STONE AGE</p>
+  <div class="modes">
+    <button id="solo">SOLO<small>1 player</small></button>
+    <button id="team">TEAM<small>with tribe</small></button>
+  </div>
+  <a href="../">&lt; Games</a>
+</div>
+
+<script src="../shared/config.js"></script>
+<script src="../shared/whygames.js"></script>
+<script>
+(function () {
+"use strict";
+
+/* ---------- canvas / pixel scale ---------- */
+var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+var VW = 384, VH = 216, S = 3;            // view size in game pixels, screen pixels per game pixel
+function resize() {
+  var w = innerWidth, h = innerHeight;
+  S = Math.max(2, Math.floor(Math.min(w / 320, h / 180)));
+  VW = Math.ceil(w / S); VH = Math.ceil(h / S);
+  cv.width = VW; cv.height = VH;
+  ctx.imageSmoothingEnabled = false;
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- world ---------- */
+var WORLD_W = 1200, WORLD_H = 800;
+var CAVE = { x: WORLD_W / 2, y: WORLD_H / 2, rx: 34, ry: 22 };   // y = base of the mound
+var C = { grass: "#1f5a1f", grassD: "#184a18", grassL: "#2b6e2a", edge: "#123a12",
+          white: "#f4f4f4", ink: "#111", shadow: "rgba(0,0,0,.32)",
+          rock: "#8c8c8c", rockL: "#ababab", rockD: "#6c6c6c",
+          wood: "#8a5a2b", woodD: "#5e3a17", tip: "#c9c9c9", berry: "#e22020" };
+
+// fixed pseudo-random grass marks
+var tufts = (function () {
+  var s = 7, out = [];
+  function r() { s = (s * 16807) % 2147483647; return s / 2147483647; }
+  for (var i = 0; i < 520; i++) out.push({ x: r() * WORLD_W, y: r() * WORLD_H, k: r() < 0.6 ? 0 : 1 });
+  return out;
+})();
+
+/* ---------- people ---------- */
+function person(x, y, hold) {
+  return { x: x, y: y, vx: 0, vy: 0, face: 1, step: 0, moving: false, hold: hold,
+           wander: { x: 0, y: 0, t: 0 }, look: 0 };
+}
+var player, mates = [], mode = null, intro = 0, running = false;
+
+function start(m) {
+  mode = m;
+  player = person(CAVE.x, CAVE.y - 2, null);
+  mates = [];
+  if (m === "team") {
+    mates.push(person(CAVE.x - 8, CAVE.y - 3, "spear"));
+    mates.push(person(CAVE.x + 8, CAVE.y - 3, "berry"));
+    mates[0].delay = 0.5; mates[1].delay = 0.9;
+  }
+  intro = 0.9;   // seconds the player walks out of the cave on their own
+  cam.x = player.x; cam.y = player.y - 10;
+  document.getElementById("title").hidden = true;
+  running = true;
+}
+document.getElementById("solo").onclick = function () { start("solo"); };
+document.getElementById("team").onclick = function () { start("team"); };
+
+/* ---------- hotbar ---------- */
+var SLOTS = 9, SLOT = 12, sel = 0;
+var items = ["stick", null, null, null, null, null, null, null, null];
+function barRect(i) { return { x: 4 + i * (SLOT + 1), y: VH - SLOT - 4, w: SLOT, h: SLOT }; }
+
+/* ---------- input ---------- */
+var keys = {};
+addEventListener("keydown", function (e) {
+  keys[e.code] = true;
+  if (e.code.indexOf("Digit") === 0) { var n = +e.code.slice(5); if (n >= 1 && n <= 9) sel = n - 1; }
+  if (e.code === "Escape" && running) { running = false; document.getElementById("title").hidden = false; }
+  if (/Arrow/.test(e.code)) e.preventDefault();
+});
+addEventListener("keyup", function (e) { keys[e.code] = false; });
+addEventListener("blur", function () { keys = {}; });
+addEventListener("wheel", function (e) {
+  if (!running) return;
+  sel = (sel + (e.deltaY > 0 ? 1 : -1) + SLOTS) % SLOTS;
+}, { passive: true });
+
+// touch / mouse: tap a slot to select it, drag anywhere else to move (virtual stick)
+var stick = null;
+function toGame(e) { return { x: e.clientX / S, y: e.clientY / S }; }
+cv.addEventListener("pointerdown", function (e) {
+  if (!running) return;
+  var p = toGame(e);
+  for (var i = 0; i < SLOTS; i++) {
+    var r = barRect(i);
+    if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) { sel = i; return; }
+  }
+  stick = { id: e.pointerId, ox: p.x, oy: p.y, dx: 0, dy: 0 };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", function (e) {
+  if (!stick || e.pointerId !== stick.id) return;
+  var p = toGame(e), dx = p.x - stick.ox, dy = p.y - stick.oy, d = Math.hypot(dx, dy), m = 14;
+  if (d > m) { dx = dx / d * m; dy = dy / d * m; }
+  stick.dx = dx / m; stick.dy = dy / m;
+});
+function endStick(e) { if (stick && e.pointerId === stick.id) stick = null; }
+cv.addEventListener("pointerup", endStick);
+cv.addEventListener("pointercancel", endStick);
+
+/* ---------- movement ---------- */
+var SPEED = 46;   // game px per second
+function blockCave(p) {
+  // the mound is solid; push people back out to its ellipse edge
+  var dx = (p.x - CAVE.x) / (CAVE.rx + 3), dy = (p.y - (CAVE.y - 9)) / (CAVE.ry * 0.75);
+  var d = Math.hypot(dx, dy);
+  if (d < 1 && p.y < CAVE.y + 1) {
+    if (d < 1e-4) { dy = 1; d = 1; }
+    p.x = CAVE.x + dx / d * (CAVE.rx + 3);
+    p.y = CAVE.y - 9 + dy / d * (CAVE.ry * 0.75);
+  }
+}
+function moveBy(p, ax, ay, speed, dt, solid) {
+  var l = Math.hypot(ax, ay);
+  if (l > 1) { ax /= l; ay /= l; l = 1; }
+  p.moving = l > 0.08;
+  if (p.moving) {
+    p.x += ax * speed * dt; p.y += ay * speed * dt;
+    if (Math.abs(ax) > 0.15) p.face = ax > 0 ? 1 : -1;
+    p.step += dt * 10 * Math.max(0.5, l);
+  } else p.step = 0;
+  p.x = Math.max(8, Math.min(WORLD_W - 8, p.x));
+  p.y = Math.max(20, Math.min(WORLD_H - 4, p.y));
+  if (solid) blockCave(p);
+}
+
+function update(dt) {
+  if (!running) return;
+  var ax = 0, ay = 0;
+  if (intro > 0) { intro -= dt; ay = 1; }
+  else {
+    if (keys.KeyA || keys.ArrowLeft) ax -= 1;
+    if (keys.KeyD || keys.ArrowRight) ax += 1;
+    if (keys.KeyW || keys.ArrowUp) ay -= 1;
+    if (keys.KeyS || keys.ArrowDown) ay += 1;
+    if (stick) { ax += stick.dx; ay += stick.dy; }
+  }
+  moveBy(player, ax, ay, SPEED, dt, intro <= 0);
+
+  // companions: follow loosely, wander a little when close
+  mates.forEach(function (m, i) {
+    if (m.delay > 0) { m.delay -= dt; m.moving = false; m.step = 0; return; }
+    var w = m.wander;
+    w.t -= dt;
+    if (w.t <= 0) {
+      var a = Math.random() * Math.PI * 2, r = 14 + Math.random() * 22;
+      w.x = Math.cos(a) * r; w.y = Math.sin(a) * r * 0.6; w.t = 2 + Math.random() * 3;
+      w.idle = Math.random() < 0.4;
+    }
+    var side = i === 0 ? -1 : 1;
+    var tx = player.x + side * 22 + w.x, ty = player.y + 6 + w.y;
+    var dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy);
+    var far = Math.hypot(player.x - m.x, player.y - m.y) > 60;
+    var mx = 0, my = 0, sp = far ? SPEED * 1.15 : SPEED * 0.55;
+    if (d > 4 && (!w.idle || far)) { mx = dx / d; my = dy / d; }
+    // keep a little personal space from everyone else
+    [player].concat(mates).forEach(function (o) {
+      if (o === m) return;
+      var ox = m.x - o.x, oy = m.y - o.y, od = Math.hypot(ox, oy);
+      if (od < 18 && od > 0.01) { mx += ox / od * 1.2; my += oy / od * 1.2; }
+    });
+    moveBy(m, mx, my, sp, dt, m.y > CAVE.y + 1 || Math.hypot(m.x - CAVE.x, m.y - CAVE.y) > 30);
+    if (!m.moving) m.face = player.x > m.x ? 1 : -1;
+  });
+
+  // camera eases toward the player
+  cam.x += (player.x - cam.x) * Math.min(1, dt * 5);
+  cam.y += (player.y - 10 - cam.y) * Math.min(1, dt * 5);
+}
+
+/* ---------- drawing ---------- */
+var cam = { x: CAVE.x, y: CAVE.y };
+function R(n) { return Math.round(n); }
+
+function drawGround(ox, oy) {
+  ctx.fillStyle = C.edge; ctx.fillRect(0, 0, VW, VH);
+  ctx.fillStyle = C.grass; ctx.fillRect(R(-ox), R(-oy), WORLD_W, WORLD_H);
+  for (var i = 0; i < tufts.length; i++) {
+    var t = tufts[i], x = R(t.x - ox), y = R(t.y - oy);
+    if (x < -3 || y < -3 || x > VW + 3 || y > VH + 3) continue;
+    if (t.k === 0) { ctx.fillStyle = C.grassD; ctx.fillRect(x, y, 1, 2); ctx.fillRect(x + 2, y + 1, 1, 1); }
+    else { ctx.fillStyle = C.grassL; ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 1, y - 1, 1, 2); }
+  }
+}
+
+function ellipse(x, y, rx, ry, fill, stroke, lw) {
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.lineWidth = lw || 1; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function line(x1, y1, x2, y2, col, lw) {
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.lineCap = "round"; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
+}
+
+function drawCave(ox, oy) {
+  var x = CAVE.x - ox, y = CAVE.y - oy;
+  ellipse(x, y + 1, CAVE.rx + 3, 5, C.shadow);
+  // mound: lumpy grey dome made of overlapping rounded rocks
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y - 4, CAVE.rx, CAVE.ry, 0, Math.PI, 0);
+  ctx.lineTo(x + CAVE.rx, y); ctx.lineTo(x - CAVE.rx, y); ctx.closePath();
+  ctx.fillStyle = C.rock; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = C.ink; ctx.stroke();
+  ctx.clip();
+  ellipse(x - 8, y - 20, 20, 8, C.rockL);
+  ellipse(x + 14, y - 16, 12, 6, C.rockL);
+  ellipse(x + 22, y - 2, 12, 9, C.rockD);
+  ellipse(x - 24, y - 2, 10, 8, C.rockD);
+  ctx.restore();
+  // dark entrance
+  ctx.beginPath();
+  ctx.ellipse(x, y, 13, 12, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fillStyle = "#0b0b0b"; ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = C.rockD; ctx.stroke();
+}
+
+function drawPerson(p, ox, oy) {
+  var x = R(p.x - ox), y = R(p.y - oy), f = p.face;
+  var sw = p.moving ? Math.sin(p.step) : 0, bob = p.moving ? Math.abs(Math.sin(p.step)) * 0.8 : 0;
+  ellipse(x, y + 1, 6, 2, C.shadow);
+  // legs
+  line(x - 1.5, y - 5, x - 1.5 - sw * 2, y, C.ink, 2.2);
+  line(x + 1.5, y - 5, x + 1.5 + sw * 2, y, C.ink, 2.2);
+  line(x - 1.5, y - 5, x - 1.5 - sw * 2, y, C.white, 1);
+  line(x + 1.5, y - 5, x + 1.5 + sw * 2, y, C.white, 1);
+  var by = y - bob;
+  // back arm
+  line(x - f * 2, by - 9, x - f * 4 + sw * f, by - 5, C.ink, 1.6);
+  // body
+  ellipse(x, by - 8, 3.5, 4.5, C.white, C.ink, 1.2);
+  // held item (behind the front hand)
+  var hx = x + f * 5, hy = by - 7;
+  if (p.hold === "spear") {
+    line(hx - f * 7, hy + 5, hx + f * 9, hy - 6, C.woodD, 2);
+    line(hx - f * 7, hy + 5, hx + f * 9, hy - 6, C.wood, 1);
+    ctx.beginPath();
+    ctx.moveTo(hx + f * 9, hy - 8); ctx.lineTo(hx + f * 13, hy - 9); ctx.lineTo(hx + f * 10, hy - 5); ctx.closePath();
+    ctx.fillStyle = C.tip; ctx.fill(); ctx.lineWidth = 0.8; ctx.strokeStyle = C.ink; ctx.stroke();
+  } else if (p.hold === "berry") {
+    ellipse(hx + f, hy, 2.6, 2.6, C.berry, "#7a0d0d", 0.8);
+  } else if (p.hold === "stick") {
+    line(hx - f, hy + 3, hx + f * 5, hy - 6, C.woodD, 2);
+    line(hx - f, hy + 3, hx + f * 5, hy - 6, C.wood, 1);
+  }
+  // front arm
+  line(x + f * 2, by - 9, hx, hy, C.ink, 1.6);
+  // head
+  var hy2 = by - 18;
+  ellipse(x, hy2, 7, 7, C.white, C.ink, 1.4);
+  // eyes look the way they face
+  ctx.fillStyle = C.ink;
+  ctx.fillRect(R(x + f * 1 - 2), R(hy2 - 1), 1, 2);
+  ctx.fillRect(R(x + f * 1 + 2), R(hy2 - 1), 1, 2);
+}
+
+function drawItem(name, x, y) {
+  if (name === "stick") {
+    line(x + 2, y + 9, x + 9, y + 2, C.woodD, 2.2);
+    line(x + 2, y + 9, x + 9, y + 2, C.wood, 1);
+  }
+}
+
+function drawHotbar() {
+  for (var i = 0; i < SLOTS; i++) {
+    var r = barRect(i);
+    ctx.fillStyle = C.ink; ctx.fillRect(r.x - 1, r.y - 1, r.w + 2, r.h + 2);
+    ctx.fillStyle = i === sel ? "#5a5a5a" : "#2c2c2c"; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = i === sel ? "#7a7a7a" : "#3a3a3a"; ctx.fillRect(r.x, r.y, r.w, 1);
+    if (items[i]) drawItem(items[i], r.x, r.y);
+  }
+  var r0 = barRect(sel);
+  ctx.strokeStyle = "#f4f4f4"; ctx.lineWidth = 1;
+  ctx.strokeRect(r0.x - 0.5, r0.y - 0.5, r0.w + 1, r0.h + 1);
+}
+
+function drawLabel() {
+  ctx.font = "8px 'Press Start 2P', monospace";
+  ctx.textBaseline = "top";
+  var t = "STONE AGE";
+  ctx.fillStyle = C.ink; ctx.fillText(t, 5, 5);
+  ctx.fillStyle = "#e8f2e0"; ctx.fillText(t, 4, 4);
+  if (mode === "team") {
+    var s = "TEAM", w = ctx.measureText(s).width;
+    ctx.fillStyle = C.ink; ctx.fillText(s, VW - w - 3, 5);
+    ctx.fillStyle = "#e8f2e0"; ctx.fillText(s, VW - w - 4, 4);
+  }
+}
+
+function drawStick() {
+  if (!stick) return;
+  ellipse(stick.ox, stick.oy, 14, 14, "rgba(255,255,255,.12)", "rgba(255,255,255,.35)", 1);
+  ellipse(stick.ox + stick.dx * 14, stick.oy + stick.dy * 14, 5, 5, "rgba(255,255,255,.5)");
+}
+
+function draw() {
+  var ox = R(cam.x - VW / 2), oy = R(cam.y - VH / 2);
+  drawGround(ox, oy);
+  // depth sort everything that stands on the ground by its feet
+  var list = [{ y: CAVE.y, d: function () { drawCave(ox, oy); } }];
+  if (player) {
+    player.hold = items[sel];
+    [player].concat(mates).forEach(function (p) {
+      // during the intro the player is still inside the cave mouth, so draw them over it
+      var y = p.y + (p.y < CAVE.y + 2 && Math.abs(p.x - CAVE.x) < 13 ? 3 : 0);
+      list.push({ y: y, d: function () { drawPerson(p, ox, oy); } });
+    });
+  }
+  list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
+  if (running) { drawHotbar(); drawLabel(); drawStick(); }
+}
+
+/* ---------- loop ---------- */
+var last = performance.now();
+function frame(now) {
+  var dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+// title screen backdrop: the cave with a couple of tribe members standing around
+player = null;
+var demo = [person(CAVE.x - 60, CAVE.y - 14, "spear"), person(CAVE.x + 36, CAVE.y + 2, "berry"), person(CAVE.x - 6, CAVE.y + 30, null)];
+demo[1].face = -1;
+(function demoDraw() {
+  if (running || player) return;
+  var ox = R(cam.x - VW / 2), oy = R(cam.y - VH / 2);
+  drawGround(ox, oy);
+  var list = [{ y: CAVE.y, d: function () { drawCave(ox, oy); } }];
+  demo.forEach(function (p) { list.push({ y: p.y, d: function () { drawPerson(p, ox, oy); } }); });
+  list.sort(function (a, b) { return a.y - b.y; }).forEach(function (o) { o.d(); });
+  requestAnimationFrame(demoDraw);
+})();
+requestAnimationFrame(function go(now) {
+  if (!player) { last = now; requestAnimationFrame(go); return; }
+  last = now; requestAnimationFrame(frame);
+});
+window.__tribe = { get player() { return player; }, get mates() { return mates; }, get sel() { return sel; } };
+})();
+</script>
+</body>
+</html>
