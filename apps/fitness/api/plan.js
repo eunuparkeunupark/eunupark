@@ -40,7 +40,7 @@ async function verify(req) {
 
 const SYSTEM = `You are an experienced strength & conditioning coach who designs weekly training splits.
 Use ONLY exercise ids from the library you are given. Budget every set at 2.5 minutes including rest, plus a 5-minute warm-up per session, and never exceed the athlete's session length.
-Prioritise the athlete's goals (jumping or dunking → plyometrics, lower-body power and calves; bigger chest → chest volume; stronger arms → biceps and triceps), keep weekly push/pull/legs balance, put heavy or explosive moves first in a day, use 3-8 exercises per day and never repeat an exercise within a day.
+Prioritise the athlete's goals (jumping or dunking → plyometrics, lower-body power and calves; bigger chest → chest volume; stronger arms → biceps and triceps), keep weekly push/pull/legs balance, put heavy or explosive moves first in a day, use exactly the number of exercises per day the athlete asks for (lower sets, never drop exercises, when time is tight) and never repeat an exercise within a day.
 Reps is a short string such as "8", "12", "30s" or "5/leg". Keep every reason short and concrete, in English.
 Answer only with the JSON object.`;
 
@@ -100,6 +100,7 @@ module.exports = async (req, res) => {
     if (!b || typeof b !== 'object') return res.status(400).json({ error: 'Bad request.' });
     const task = b.task === 'review' ? 'review' : 'build';
     const n = Math.max(1, Math.min(6, parseInt(b.days, 10) || 3));
+    const per = Math.max(1, Math.min(10, parseInt(b.perDay, 10) || 4));
     const minutes = Math.max(20, Math.min(150, parseInt(b.minutes, 10) || 60));
     const level = LEVELS[b.level] ? b.level : 'intermediate';
     const equip = EQUIP[b.equip] ? b.equip : 'gym';
@@ -111,7 +112,7 @@ module.exports = async (req, res) => {
     const head = `Athlete goals (their own words):\n${goal}\n\nSession length: ${minutes} minutes (at most ${Math.floor((minutes - 5) / 2.5)} total sets per day). Level: ${LEVELS[level]}. Equipment: ${EQUIP[equip].label}.\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
     let user;
     if (task === 'build') {
-      user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order. Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, a summary sentence under 140 characters, and 2-3 optional single-slot swaps the athlete might prefer (day letter, 1-based slot).`;
+      user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order, each with exactly ${per} exercises (fit the session length by choosing the sets, at least 1 set each). Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, a summary sentence under 140 characters, and 2-3 optional single-slot swaps the athlete might prefer (day letter, 1-based slot).`;
     } else {
       const plan = (Array.isArray(b.plan) ? b.plan : []).slice(0, n).map((d, i) => `Day ${LETTERS[i]}${d && d.focus ? ` (${String(d.focus).slice(0, 28)})` : ''}:\n` +
         ((d && Array.isArray(d.slots)) ? d.slots.slice(0, 10) : []).map((x, k) => { const c = cleanEx(x); return `  ${LETTERS[i]}${k + 1}: ${c ? `${c.id} ${c.sets}x${c.reps}` : '(empty)'}`; }).join('\n')).join('\n');
@@ -121,7 +122,7 @@ module.exports = async (req, res) => {
     if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, n) });
     const days = (Array.isArray(out.days) ? out.days : []).slice(0, n).map((d) => ({
       focus: String((d && d.focus) || '').slice(0, 28),
-      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter(Boolean).slice(0, 10),
+      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter(Boolean).slice(0, per),
     }));
     return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, n) });
   } catch (e) {

@@ -67,14 +67,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .name{font-weight:600;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dose{font-weight:600;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
 .dose small{font-weight:500;color:var(--ink-3);font-size:12px}
-.fig{display:flex;justify-content:center;padding:6px 0 4px}
-.fig svg{height:104px;width:auto;max-width:100%}
+.fig{display:flex;justify-content:center;padding:4px 0 2px}
+.fig svg{width:100%;height:auto;max-height:150px;display:block}
 .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-soft);color:var(--ink-2)}
 .tag.p{border-color:color-mix(in srgb,var(--hit) 40%,transparent);color:var(--hit)}
 .slot.empty{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3)}
 .slot.empty .code{position:absolute;top:12px;left:14px}
-.slot.empty svg{height:70px;opacity:.55}
+.slot.empty svg{width:70%;height:auto;max-height:96px}
 .slot.empty .hint{font-size:12px}
 .slot.loading{min-height:150px;background:linear-gradient(90deg,var(--surface) 0%,var(--surface-2) 40%,var(--surface) 80%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
 @keyframes shimmer{to{background-position:-150% 0}}
@@ -100,6 +100,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .time{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px;border-radius:999px}
 .time .val{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
 .time .round{width:32px;height:32px;box-shadow:none}
+.grid{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 6px 4px;border-top:1px solid var(--line-soft);margin-top:4px}
+.grid .st{display:flex;align-items:center;gap:4px;flex:1;justify-content:space-between}
+.grid .lab{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.grid .st .round{width:28px;height:28px;box-shadow:none;font-size:16px}
+.grid .num{font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.grid .unit{font-size:10px;font-weight:600;color:var(--ink-3);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.grid .x{color:var(--ink-3);font-weight:600}
 .opts{display:grid;gap:10px}
 .seg-l{font-size:11px;font-weight:600;color:var(--ink-3);margin-bottom:5px;letter-spacing:.04em;text-transform:uppercase}
 .seg{display:flex;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:10px;padding:3px;gap:3px}
@@ -119,7 +126,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 
 /* suggestion */
 .sugg-ex{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
-.sugg-ex svg{height:90px;width:auto}
+.sugg-ex svg{width:100%;height:auto;max-height:96px}
 .sugg-row{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:4px;align-items:baseline}
 .sugg-row .nm{font-weight:600;text-align:left;min-width:0}
 .sugg-row .nm small{display:block;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
@@ -194,6 +201,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
         <span class="val" id="tVal">1 hour / day</span>
         <button class="round" id="tPlus" aria-label="More time">+</button>
       </div>
+      <div class="grid" id="grid">
+        <div class="st"><button class="round" id="gdMinus" aria-label="Fewer days">−</button><span class="lab"><span class="num" id="gdVal">3</span><span class="unit">days</span></span><button class="round" id="gdPlus" aria-label="More days">+</button></div>
+        <span class="x">×</span>
+        <div class="st"><button class="round" id="geMinus" aria-label="Fewer exercises per day">−</button><span class="lab"><span class="num" id="geVal">4</span><span class="unit">per day</span></span><button class="round" id="gePlus" aria-label="More exercises per day">+</button></div>
+      </div>
     </div>
     <div class="card opts">
       <div><div class="seg-l">Level</div><div class="seg" id="segLevel"></div></div>
@@ -225,6 +237,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   </div>
 </div>
 
+<script src="figures.js"></script>
 <script>
 /* ---------- exercise library ---------- */
 const MUSCLE = {chest:"Chest",shoulders:"Shoulders",biceps:"Biceps",triceps:"Triceps",forearms:"Forearms",abs:"Abs",obliques:"Obliques",traps:"Traps",lats:"Back",lowerback:"Lower back",glutes:"Glutes",quads:"Quads",hamstrings:"Hamstrings",calves:"Calves"};
@@ -234,54 +247,22 @@ const EQUIP = {gym:{label:"Full gym",ok:null},home:{label:"Dumbbells",ok:["bw","
 const LEVELS = {beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
 const LETTERS = "ABCDEF";
 
-/* ---------- body map ---------- */
-const SIL = `<circle cx="30" cy="10" r="7"/><rect x="27" y="16" width="6" height="6"/>
-<path d="M18 23Q30 20 42 23L44 40Q42 52 40 58L20 58Q18 52 16 40Z"/>
-<rect x="10" y="23" width="7.5" height="21" rx="3.7"/><rect x="42.5" y="23" width="7.5" height="21" rx="3.7"/>
-<rect x="8" y="43" width="6.5" height="19" rx="3.2"/><rect x="45.5" y="43" width="6.5" height="19" rx="3.2"/>
-<circle cx="11" cy="64.5" r="2.6"/><circle cx="49" cy="64.5" r="2.6"/>
-<path d="M20 56L40 56L41 65L19 65Z"/>
-<rect x="19" y="62" width="10.5" height="29" rx="5"/><rect x="30.5" y="62" width="10.5" height="29" rx="5"/>
-<rect x="20" y="90" width="8.5" height="27" rx="4"/><rect x="31.5" y="90" width="8.5" height="27" rx="4"/>
-<ellipse cx="24" cy="118.5" rx="4.5" ry="2"/><ellipse cx="36" cy="118.5" rx="4.5" ry="2"/>`;
-const FRONT = {
- shoulders:`<ellipse cx="16" cy="27" rx="4.6" ry="5"/><ellipse cx="44" cy="27" rx="4.6" ry="5"/>`,
- chest:`<path d="M21 26Q26 24 29.5 26L29.5 34Q25 36 20.5 33Z"/><path d="M39 26Q34 24 30.5 26L30.5 34Q35 36 39.5 33Z"/>`,
- abs:`<rect x="25.5" y="36" width="9" height="19" rx="2.5"/>`,
- obliques:`<path d="M20.5 37L24.5 38L24.5 54L21 55Q19 46 20.5 37Z"/><path d="M39.5 37L35.5 38L35.5 54L39 55Q41 46 39.5 37Z"/>`,
- biceps:`<ellipse cx="13.7" cy="35" rx="2.9" ry="7"/><ellipse cx="46.3" cy="35" rx="2.9" ry="7"/>`,
- forearms:`<ellipse cx="11.2" cy="52" rx="2.5" ry="7"/><ellipse cx="48.8" cy="52" rx="2.5" ry="7"/>`,
- quads:`<ellipse cx="24.2" cy="75" rx="4.3" ry="12"/><ellipse cx="35.8" cy="75" rx="4.3" ry="12"/>`,
- calves:`<ellipse cx="24.2" cy="102" rx="2.8" ry="9"/><ellipse cx="35.8" cy="102" rx="2.8" ry="9"/>`,
-};
-const BACK = {
- traps:`<path d="M24 20.5L36 20.5L40.5 26L30 34L19.5 26Z"/>`,
- shoulders:`<ellipse cx="16" cy="27" rx="4.6" ry="5"/><ellipse cx="44" cy="27" rx="4.6" ry="5"/>`,
- lats:`<path d="M20 30L28 36L27.2 50L22 50Q19 40 20 30Z"/><path d="M40 30L32 36L32.8 50L38 50Q41 40 40 30Z"/>`,
- lowerback:`<rect x="26" y="43" width="8" height="12" rx="2"/>`,
- triceps:`<ellipse cx="13.7" cy="35" rx="2.9" ry="7"/><ellipse cx="46.3" cy="35" rx="2.9" ry="7"/>`,
- forearms:`<ellipse cx="11.2" cy="52" rx="2.5" ry="7"/><ellipse cx="48.8" cy="52" rx="2.5" ry="7"/>`,
- glutes:`<ellipse cx="25" cy="61" rx="5" ry="5"/><ellipse cx="35" cy="61" rx="5" ry="5"/>`,
- hamstrings:`<ellipse cx="24.2" cy="78" rx="4.2" ry="10"/><ellipse cx="35.8" cy="78" rx="4.2" ry="10"/>`,
- calves:`<ellipse cx="24.2" cy="100" rx="3.4" ry="9"/><ellipse cx="35.8" cy="100" rx="3.4" ry="9"/>`,
-};
-function fig(map,p,s){
-  let out = `<g fill="var(--body)">${SIL}</g>`;
-  for(const k in map){
-    const c = p.includes(k)?"var(--hit)":s.includes(k)?"var(--hit-2)":"var(--muscle)";
-    out += `<g fill="${c}">${map[k]}</g>`;
-  }
-  return out;
-}
-function bodySVG(p=[],s=[]){
-  return `<svg viewBox="0 0 132 122" aria-hidden="true"><g>${fig(FRONT,p,s)}</g><g transform="translate(72 0)">${fig(BACK,p,s)}</g></svg>`;
-}
-
 /* ---------- state ---------- */
-const blankDay = () => ({focus:"",slots:[null,null,null,null]});
+const blankDay = (n=4) => ({focus:"",slots:Array(n).fill(null)});
 const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",equip:"gym",
-  days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
+  perDay:4,days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
 let S = load() || structuredClone(DEFAULT);
+fixPerDay();
+// 칸 수: 옛 플랜은 가장 긴 날 기준
+function fixPerDay(){ if(!(S.perDay>=1)) S.perDay=Math.max(1,...S.days.map(d=>d.slots.length)); S.perDay=Math.min(10,S.perDay); }
+function setGrid(days,per){
+  days=Math.max(1,Math.min(6,days)); per=Math.max(1,Math.min(10,per));
+  while(S.days.length<days) S.days.push(blankDay(per));
+  S.days.length=days;
+  S.days.forEach(d=>{ while(d.slots.length<per) d.slots.push(null); d.slots.length=per; });
+  S.perDay=per;
+  S.suggestions=S.suggestions.filter(validSugg);
+}
 S.edit = false;
 let STORE = null, saveTimer = 0;
 const persistable = () => { const {edit, ...rest} = S; return rest; };
@@ -305,6 +286,9 @@ function render(){
   $("editBtn").setAttribute("aria-pressed",S.edit);
   $("tVal").textContent = fmtTime(S.minutes);
   $("tMinus").disabled = S.minutes<=20; $("tPlus").disabled = S.minutes>=150;
+  $("gdVal").textContent = S.days.length; $("geVal").textContent = S.perDay;
+  $("gdMinus").disabled = loading||S.days.length<=1; $("gdPlus").disabled = loading||S.days.length>=6;
+  $("geMinus").disabled = loading||S.perDay<=1; $("gePlus").disabled = loading||S.perDay>=10;
   segs();
   banner();
   board();
@@ -337,12 +321,12 @@ function board(){
 }
 function slotHTML(x,code,di,i){
   if(loading) return `<div class="slot loading" aria-hidden="true"></div>`;
-  if(!x || !EX[x.id]) return `<button class="slot empty" data-act="edit" data-d="${di}" data-i="${i}" aria-label="Add exercise ${code}"><span class="code">${code}</span>${bodySVG()}<span class="hint">Empty</span></button>`;
+  if(!x || !EX[x.id]) return `<button class="slot empty" data-act="edit" data-d="${di}" data-i="${i}" aria-label="Add exercise ${code}"><span class="code">${code}</span>${exerciseSVG("",{faded:true})}<span class="hint">Empty</span></button>`;
   const e = EX[x.id];
   const tags = e.p.map(k=>`<span class="tag p">${MUSCLE[k]}</span>`).join("")+e.s.slice(0,2).map(k=>`<span class="tag">${MUSCLE[k]}</span>`).join("");
   return `<button class="slot${x.flash?" flash":""}" data-act="edit" data-d="${di}" data-i="${i}" title="${esc(x.why||"")}">
     <div class="slot-top"><span class="code">${code}</span><span class="name">${esc(e.name)}</span><span class="dose">${esc(x.reps)} <small>×</small> ${x.sets} <small>sets</small></span></div>
-    <div class="fig">${bodySVG(e.p,e.s)}</div><div class="tags">${tags}</div></button>`;
+    <div class="fig">${exerciseSVG(e.id)}</div><div class="tags">${tags}</div></button>`;
 }
 function sugg(){
   const c=$("suggCard"), list=S.suggestions.filter(s=>validSugg(s));
@@ -355,9 +339,9 @@ function sugg(){
   }
   const di=LETTERS.indexOf(s.day), cur=S.days[di].slots[s.slot], from=EX[cur.id], to=EX[s.to.id];
   c.innerHTML=`<h3 class="card-h">Suggestion <span class="count">${S.sIdx+1} of ${list.length}</span></h3>
-   <div class="sugg-ex">${bodySVG(from.p,from.s)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets</span></div></div>
+   <div class="sugg-ex">${exerciseSVG(from.id)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets</span></div></div>
    <div class="arrow"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><path d="M7 0h8v14h7L11 26 0 14h7z"/></svg></div>
-   <div class="sugg-ex">${bodySVG(to.p,to.s)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets</span></div></div>
+   <div class="sugg-ex">${exerciseSVG(to.id)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets</span></div></div>
    ${s.reason?`<p class="reason">${esc(s.reason)}</p>`:""}
    <div class="yn"><button class="yes" id="sYes" aria-label="Accept suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
    <button class="no" id="sNo" aria-label="Dismiss suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -372,7 +356,7 @@ function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="s
 async function callCoach(task){
   if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
   const token=await STORE.getToken();
-  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,equip:S.equip,days:S.days.length,
+  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,equip:S.equip,days:S.days.length,perDay:S.perDay,
     plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps}:null)}))};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
@@ -390,7 +374,7 @@ function cleanSuggs(arr){
 }
 async function generate(){
   if(loading) return;
-  const n=S.days.length;
+  const n=S.days.length, per=S.perDay;
   loading=true; setBusy(true); setStatus("Thinking… this usually takes 20–60 seconds."); render();
   const t0=Date.now(); const tick=setInterval(()=>setStatus(`Thinking… ${Math.round((Date.now()-t0)/1000)}s`),1000);
   try{
@@ -398,8 +382,9 @@ async function generate(){
     const days=(Array.isArray(r?.days)?r.days:[]).slice(0,n);
     if(!days.length) throw new Error("The coach's answer came back empty. Try again.");
     S.days = Array.from({length:n},(_,i)=>{
-      const d=days[i]||{}; const ex=(Array.isArray(d.exercises)?d.exercises:[]).map(cleanEx).filter(Boolean).slice(0,10);
-      return {focus:String(d.focus||"").slice(0,28),slots:ex.length?ex:[null,null,null,null]};
+      const d=days[i]||{}; const ex=(Array.isArray(d.exercises)?d.exercises:[]).map(cleanEx).filter(Boolean).slice(0,per);
+      while(ex.length<per) ex.push(null);
+      return {focus:String(d.focus||"").slice(0,28),slots:ex};
     });
     S.summary=String(r.summary||"").slice(0,200);
     S.suggestions=cleanSuggs(r.suggestions); S.sIdx=0;
@@ -426,9 +411,10 @@ function loadExample(){
     {focus:"Legs & Power",slots:[mk("box_jump",4,"5"),mk("goblet_squat",3,"10"),mk("bulgarian_split",3,"8/leg"),mk("calf_raise",3,"15")]},
     {focus:"Push",slots:[mk("db_shoulder_press",2,"10"),mk("incline_db_press",3,"10"),mk("push_up",3,"20"),mk("oh_tri_ext",3,"12")]},
   ];
+  S.perDay=4;
   S.summary="Example: a pull / legs / push split. Build your own plan to tailor it.";
   S.suggestions=[{day:"C",slot:0,to:{id:"push_up",sets:3,reps:"25"},reason:"Shoulders already get work from incline press. More push-up volume targets your chest goal directly."}];
-  S.sIdx=0; setStatus(""); }
+  S.sIdx=0; setStatus(""); render(); }
 
 /* ---------- editor ---------- */
 let ed=null;
@@ -463,14 +449,18 @@ document.addEventListener("click",e=>{
   const a=t.dataset.act; if(!a||loading) return;
   const di=+t.dataset.d;
   if(a==="edit") openEditor(di,+t.dataset.i);
-  if(a==="addslot"){S.days[di].slots.push(null);render()}
-  if(a==="delslot"){S.days[di].slots.pop();render()}
-  if(a==="addday"){S.days.push(blankDay());render()}
+  if(a==="addslot"){S.days[di].slots.push(null);S.perDay=Math.max(...S.days.map(d=>d.slots.length));render()}
+  if(a==="delslot"){S.days[di].slots.pop();S.perDay=Math.max(1,...S.days.map(d=>d.slots.length));S.suggestions=S.suggestions.filter(validSugg);render()}
+  if(a==="addday"){S.days.push(blankDay(S.perDay));render()}
   if(a==="delday"){S.days.pop();render()}
 });
 $("editBtn").onclick=()=>{S.edit=!S.edit;render()};
 $("tMinus").onclick=()=>{S.minutes=Math.max(20,S.minutes-15);render()};
 $("tPlus").onclick=()=>{S.minutes=Math.min(150,S.minutes+15);render()};
+$("gdMinus").onclick=()=>{setGrid(S.days.length-1,S.perDay);render()};
+$("gdPlus").onclick=()=>{setGrid(S.days.length+1,S.perDay);render()};
+$("geMinus").onclick=()=>{setGrid(S.days.length,S.perDay-1);render()};
+$("gePlus").onclick=()=>{setGrid(S.days.length,S.perDay+1);render()};
 $("goal").oninput=e=>{S.goal=e.target.value;save()};
 $("genBtn").onclick=generate;
 $("edSearch").oninput=edList;
@@ -496,7 +486,7 @@ $("edSave").onclick=()=>{
   if(STORE){
     try{
       const remote = await STORE.load();
-      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; $("goal").value=S.goal; } }
+      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; fixPerDay(); $("goal").value=S.goal; } }
       else if(filled()) save();
     }catch(e){ console.error("load failed",e); }
     setBusy(false); render();

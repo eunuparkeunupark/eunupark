@@ -4,7 +4,8 @@ fitness.eunupark.com — AI가 목표(Goal)와 하루 운동 시간에 맞춰 �
 
 - 로그인: SSO(auth.eunupark.com) + Firebase(whyhot-60910). 플랜은 Firestore `fitness_users/{uid}/plans/main`(`{updated, data}`, data 는 JSON 문자열). 로그인 전·다른 호스트에서는 이 브라우저(`localStorage` `wae-fitness`)에만 저장.
 - AI: `api/plan.js` 가 Claude 를 부른다. `task: "build"`(플랜 짜기) / `"review"`(교체 제안). 운동 목록은 `exercises.json`(`[id, 이름, 주동근, 보조근, 장비]`)이고 클라이언트·서버가 같이 쓴다.
-- 운동 그림은 앞·뒤 인체도 SVG 에 근육을 칠해서 그린다(외부 이미지 없음).
+- 운동 그림은 `figures.js` 가 코드로 그린다(외부 이미지 없음): 흰 블록 인형(디자인 "No name 8" 규격, 흰색 + 그림자, 검은 덤벨) 의 시작 → 끝 두 동작. `window.exerciseSVG(id)`, 자세는 `POSES` 표(몸통 기울기 + 팔다리 각도). 운동을 추가하면 여기에도 자세를 넣는다(없으면 서 있는 그림).
+- 칸 수: 시간 아래 `days × exercises`(1–6 × 1–10). 플랜의 `perDay` 로 저장되고, AI 는 날마다 정확히 그 수만큼 채운다.
 
 ## Vercel 환경변수
 | 이름 | 필수 | 설명 |
