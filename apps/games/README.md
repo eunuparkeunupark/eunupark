@@ -52,17 +52,21 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 Records, analytics and settings are stored in the browser (`localStorage`).
 
 ### Tribe to Nation (`tribe/`)
-Survive from the Stone Age and grow a tribe into a nation. Single HTML file, 2D canvas drawn at low resolution and scaled up pixelated, no libraries. Only the opening is built so far: you walk out of a cave in the middle of a grass field with an item bar bottom-left.
+Survive from the Stone Age and grow a tribe into a nation. A 3D game in a single HTML file with Three.js r160 (bundled in `tribe/vendor/`, no CDN), drawn in a flat vector style: pale sky, green field, white round people with black afros, an orange tiger. Only the opening is built so far.
 
-- The camera is fixed and shows a wide stretch of ground. It only moves when you walk to the edge of the screen, and then just far enough to keep you in view.
-- **Solo**: you alone. **Team**: two tribe members (one with a spear, one with a berry) follow you and wander nearby. Online team play comes later.
+- **Solo**: you alone. **Team**: two friends follow you and wander nearby. Online team play comes later.
+- First person by default: your two hands are at the bottom corners and the right one holds a spear. Scroll down to pull the camera back into third person, scroll up to return.
+- A tiger roams the field. Stab it with the spear and it backs off for a few seconds. It does not attack yet.
 
 | Input | Action |
 |---|---|
+| Click the screen | Lock the mouse (Esc to release) |
+| Mouse | Look |
 | WASD / arrows | Move |
-| 1-9 / mouse wheel / tap a slot | Select an item bar slot |
-| Drag on the screen (touch or mouse) | Move with a virtual stick |
-| Esc | Back to the title screen |
+| Space | Jump |
+| Left click / F | Stab with the spear |
+| Scroll down / up | Third person / first person |
+| Touch | Left side drag = move, right side drag = look, SPEAR and JUMP buttons |
 
 ### Boxing (`boxing/`)
 Low-poly 3D boxing in a single HTML file (three.js 0.160 from jsDelivr). Four opponents (out-boxer, in-fighter, counter-puncher, boss brawler), 3 rounds, knockdowns and judges' scorecards. Desktop and mobile/tablet.
