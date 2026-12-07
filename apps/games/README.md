@@ -52,7 +52,7 @@ The fever gauge fills with good contacts and points. When full, the next spike i
 Records, analytics and settings are stored in the browser (`localStorage`).
 
 ### Tribe to Nation (`tribe/`)
-Survive from the Stone Age and grow a tribe into a nation. A 3D game in a single HTML file with Three.js r160 (bundled in `tribe/vendor/`, no CDN), drawn in a flat vector style: pale sky, green field, white round people with black afros, an orange tiger. Only the opening is built so far.
+Survive from the Stone Age and grow a tribe into a nation. A 3D game in a single HTML file with Three.js r160 (bundled in `tribe/vendor/`, no CDN), drawn as a 3D game that looks like a flat storybook: unlit colours (sky #9FC5E8, field and tree crowns #166F3C, tiger #E69138, spear and trunks #603F24, apples #CC0000), no outlines, soft cut-out drop shadows, white round people with black afros, a cute orange tiger whose head always turns to you, and apple trees. Only the opening is built so far.
 
 - **Solo**: you alone. **Team**: two friends follow you and wander nearby. Online team play comes later.
 - First person by default: your two hands are at the bottom corners and the right one holds a spear. Scroll down to pull the camera back into third person, scroll up to return.

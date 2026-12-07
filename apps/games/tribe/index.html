@@ -8,37 +8,36 @@
 <title>Tribe to Nation</title>
 <meta name="description" content="Tribe to Nation - 석기시대에서 시작해 나라를 세우는 3D 게임">
 <style>
-/* Flat vector look: pale sky, green field, white round people with black afros, orange tiger.
-   Everything is drawn with unlit colours and a thin grey outline. */
-:root{--sky:#cde2f3;--grass:#397820;--line:#666;--ink:#2b2b2b;--font:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+/* Storybook flat look: pale sky, green field, white round people with black afros, orange tiger.
+   Unlit flat colours; soft drop shadows instead of outlines (like cut-out paper). */
+:root{--sky:#9FC5E8;--green:#166F3C;--ink:#000;--sh:2px 4px 4px rgba(0,0,0,.35);--font:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--sky);font-family:var(--font);color:var(--ink);-webkit-user-select:none;user-select:none;touch-action:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:24px}
-#title{background:rgba(205,226,243,.35)}
-h1{margin:0;font-size:clamp(30px,6vw,60px);font-weight:800;letter-spacing:-.01em}
-.sub{margin:-12px 0 0;font-size:clamp(12px,1.8vw,16px);letter-spacing:.3em;font-weight:600;color:#4a5a66}
+#title{background:transparent}
+h1{margin:0;font-size:clamp(30px,6vw,60px);font-weight:800;letter-spacing:-.01em;color:#fff;text-shadow:var(--sh)}
+.sub{margin:-12px 0 0;font-size:clamp(12px,1.8vw,16px);letter-spacing:.3em;font-weight:700;color:#fff;text-shadow:var(--sh)}
 .modes{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
-.btn{font:700 clamp(15px,2.2vw,20px)/1 var(--font);color:var(--ink);background:#f0f0f0;border:2px solid var(--line);border-radius:16px;padding:18px 34px;cursor:pointer}
-.btn:hover{background:#fff}
-.btn:active{transform:translateY(2px)}
-.btn small{display:block;font:500 12px/1 var(--font);color:#667;margin-top:8px}
-.back{font-size:13px;color:#4a5a66;text-decoration:none}
-.back:hover{color:var(--ink)}
-#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;font:700 12px/1 var(--font);letter-spacing:.14em;color:#33424d;pointer-events:none}
-#hint{position:fixed;left:50%;top:44px;transform:translateX(-50%);max-width:92vw;text-align:center;font:500 13px/1.4 var(--font);color:#33424d;background:rgba(240,240,240,.85);border:2px solid var(--line);border-radius:12px;padding:8px 14px;pointer-events:none;transition:opacity .6s}
+.btn{font:700 clamp(15px,2.2vw,20px)/1 var(--font);color:var(--ink);background:#fff;border:0;border-radius:18px;padding:18px 34px;cursor:pointer;box-shadow:var(--sh)}
+.btn:hover{background:#f4f9ff}
+.btn:active{transform:translateY(2px);box-shadow:1px 2px 3px rgba(0,0,0,.35)}
+.btn small{display:block;font:500 12px/1 var(--font);color:#555;margin-top:8px}
+.back{font-size:13px;color:#fff;text-decoration:none;text-shadow:var(--sh)}
+#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;font:700 12px/1 var(--font);letter-spacing:.14em;color:#fff;text-shadow:var(--sh);pointer-events:none}
+#hint{position:fixed;left:50%;top:44px;transform:translateX(-50%);max-width:92vw;text-align:center;font:500 13px/1.4 var(--font);color:#000;background:rgba(255,255,255,.92);border-radius:14px;box-shadow:var(--sh);padding:8px 14px;pointer-events:none;transition:opacity .6s}
 #hint.off{opacity:0}
-#pause{background:rgba(205,226,243,.55);cursor:pointer}
-#pause p{margin:0;font-weight:700;font-size:18px}
-.tbtn{position:fixed;width:76px;height:76px;border-radius:50%;border:2px solid var(--line);background:rgba(240,240,240,.8);font:700 13px/1 var(--font);color:var(--ink);display:none;touch-action:none}
+#pause{background:rgba(159,197,232,.55);cursor:pointer}
+#pause p{margin:0;font-weight:700;font-size:18px;color:#fff;text-shadow:var(--sh)}
+.tbtn{position:fixed;width:76px;height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.9);box-shadow:var(--sh);font:700 13px/1 var(--font);color:var(--ink);display:none;touch-action:none}
 .tbtn:active{background:#fff}
 #jumpBtn{right:max(18px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px))}
 #stabBtn{right:max(104px,env(safe-area-inset-right,0px));bottom:max(46px,env(safe-area-inset-bottom,0px))}
 @media (pointer:coarse){.tbtn.on{display:block}}
-#ring{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(80,90,100,.5);background:rgba(240,240,240,.25);pointer-events:none}
-#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(240,240,240,.9);border:2px solid var(--line)}
-#nogl{color:var(--ink);font-weight:700}
+#ring{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.3);box-shadow:var(--sh);pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;box-shadow:var(--sh)}
+#nogl{color:#000;font-weight:700}
 </style>
 </head>
 <body>
@@ -68,8 +67,9 @@ h1{margin:0;font-size:clamp(30px,6vw,60px);font-weight:800;letter-spacing:-.01em
 import * as THREE from "./vendor/three.module.min.js";
 
 const $ = (id) => document.getElementById(id);
-const C = { sky: 0xcde2f3, grass: 0x397820, patch: 0x2f6a1a, body: 0xf0f0f0, hand: 0xececec, black: 0x000000,
-            tiger: 0xe69138, spear: 0x8b5a1e, line: 0x666666 };
+const START_PITCH = 0, HORIZON = 0.22;   // lens shift (not tilt) puts the horizon low like the picture book, so trunks stay upright
+const C = { sky: 0x9fc5e8, grass: 0x166f3c, patch: 0x1d7b45, body: 0xffffff, hand: 0xffffff, black: 0x000000,
+            tiger: 0xe69138, spear: 0x603f24, apple: 0xcc0000 };
 
 /* ---------- renderer / scene ---------- */
 let renderer;
@@ -82,24 +82,48 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 900);
 camera.rotation.order = "YXZ";
 scene.add(camera);
 const handK = { x: 1, z: 0 };
+const hands = new THREE.Group();
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.fov = camera.aspect < 1 ? 85 : 70;       // a bit wider on tall phone screens
   const na = Math.min(1, camera.aspect * 1.1);                   // narrow screens: pull the hands in and push them back
   handK.x = na; handK.z = -(1 / Math.max(0.55, na) - 1);
+  camera.setViewOffset(innerWidth, innerHeight, 0, -innerHeight * HORIZON, innerWidth, innerHeight);
+  hands.position.y = HORIZON * 2 * Math.tan(camera.fov * Math.PI / 360) * 1.05;   // hands ride with the shift
   camera.updateProjectionMatrix();
 }
 addEventListener("resize", () => resize());
 
 /* ---------- flat-colour helpers ---------- */
-const OUTLINE = new THREE.MeshBasicMaterial({ color: C.line, side: THREE.BackSide });
 function flat(c) { return new THREE.MeshBasicMaterial({ color: c }); }
-function mk(geo, color, outline = 1.05) {
+// Every shape gets a soft black copy pushed a little right/down/back: the paper cut-out shadow of the design.
+const SHADOW_OFF = new THREE.Vector3(0.04, -0.06, -0.1);   // right, down, away from the viewer (re-aimed every frame)
+const shadowList = [];
+function mk(geo, color, shadow = true) {
   const m = new THREE.Mesh(geo, flat(color));
   m.userData.base = color;
-  if (outline) { const o = new THREE.Mesh(geo, OUTLINE.clone()); o.scale.setScalar(outline); m.add(o); }
+  if (shadow) {
+    const sm = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
+    const o = new THREE.Mesh(geo, sm); o.position.copy(SHADOW_OFF); o.userData.shadow = true; shadowList.push(o); m.add(o);
+  }
   return m;
+}
+// Soft round blob on the ground under people, the tiger and trees.
+const blobTex = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(0,0,0,.35)"); g.addColorStop(0.6, "rgba(0,0,0,.22)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); return t;
+})();
+const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function makeBlob(rx, rz) {
+  const m = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
+  m.scale.set(rx * 2, 1, rz * 2); m.position.y = 0.03; m.renderOrder = -5; m.userData.rx = rx; m.userData.rz = rz; scene.add(m); return m;
+}
+function segment(r, a0, a1) {      // a flat bow: arc plus its chord
+  const s = new THREE.Shape(); s.absarc(0, 0, r, a0, a1, false); s.closePath(); return new THREE.ShapeGeometry(s, 16);
 }
 function roundedBox(w, h, d, r) {
   const x = -w / 2, y = -h / 2, s = new THREE.Shape();
@@ -145,10 +169,12 @@ function makePerson() {
   p.root.add(at(head, 0, 1.5, 0));
   [[0, 0.18, 0, 0.4], [-0.35, 0.08, 0, 0.3], [0.35, 0.08, 0, 0.3], [-0.22, 0.3, 0.05, 0.28], [0.22, 0.3, 0.05, 0.28],
    [0, 0.34, -0.1, 0.3], [-0.45, -0.08, -0.02, 0.22], [0.45, -0.08, -0.02, 0.22], [0, 0.03, 0.25, 0.22], [0, 0.1, -0.3, 0.32]]
-    .forEach((h) => p.root.add(at(mk(new THREE.SphereGeometry(h[3], 20, 14), C.black, 1.04), h[0], 1.82 + h[1], h[2])));
+    .forEach((h) => p.root.add(at(mk(new THREE.SphereGeometry(h[3], 20, 14), C.black), h[0], 1.82 + h[1], h[2])));
   [-1, 1].forEach((s) => {
-    const e = mk(new THREE.SphereGeometry(1, 16, 12), C.black, 0); e.scale.set(0.07, 0.11, 0.04);
+    const e = mk(new THREE.SphereGeometry(1, 16, 12), C.black, false); e.scale.set(0.07, 0.11, 0.04);
     p.root.add(at(e, s * 0.2, 1.52, 0.43));
+    const hl = new THREE.Mesh(new THREE.CircleGeometry(0.024, 10), flat(0xffffff));
+    p.root.add(at(hl, s * 0.2 + 0.022, 1.56, 0.475));
   });
   const foot = roundedBox(0.5, 0.26, 0.5, 0.11), hand = new THREE.SphereGeometry(0.13, 16, 12);
   p.footL = at(new THREE.Group(), -0.27, 0.13, 0.08); p.footL.add(mk(foot, C.body));
@@ -159,7 +185,7 @@ function makePerson() {
   g.userData.parts = p;
   return g;
 }
-function makeSpearMesh(len, th = 0.07) { return mk(new THREE.BoxGeometry(th, th, len), C.spear, 1.1); }
+function makeSpearMesh(len, th = 0.07) { return mk(new THREE.BoxGeometry(th, th, len), C.spear); }
 
 function animatePerson(g, phase, moving, air, stab, hasSpear) {
   const p = g.userData.parts, s = moving ? Math.sin(phase) : 0;
@@ -170,45 +196,85 @@ function animatePerson(g, phase, moving, air, stab, hasSpear) {
   p.root.rotation.z = s * 0.04;
 }
 
-/* ---------- the tiger: inverted-trapezoid head, two rectangle ears, rounded body, four legs ---------- */
+/* ---------- the tiger: inverted-trapezoid head with a cute face, rounded body, four legs, curly tail ---------- */
 function makeTiger() {
   const g = new THREE.Group(), legs = [], fills = [];
-  const add = (m) => { fills.push(m); g.add(m); return m; };
-  add(at(mk(roundedBox(1.0, 0.95, 2.2, 0.22), C.tiger), 0, 1.2, -0.5));
-  add(at(mk(polyPrism([[-0.5, 0.42], [0.5, 0.42], [0.28, -0.42], [-0.28, -0.42]], 0.55), C.tiger), 0, 1.5, 0.95));
-  [-1, 1].forEach((s) => add(at(mk(roundedBox(0.2, 0.46, 0.14, 0.05), C.tiger), s * 0.33, 2.1, 0.95)));
+  const add = (parent, m) => { parent.add(m); return m; };
+  const body = at(mk(roundedBox(1.0, 0.95, 2.2, 0.22), C.tiger), 0, 1.2, -0.5);
+  g.add(body); fills.push(body);
   [[-1, 0.3], [1, 0.3], [-1, -1.3], [1, -1.3]].forEach(([s, z]) => {
     const l = at(new THREE.Group(), s * 0.3, 0.8, z);
-    l.add(at(mk(roundedBox(0.22, 0.8, 0.22, 0.06), C.tiger), 0, -0.4, 0));
-    legs.push(l); g.add(l); l.traverse((o) => { if (o.userData.base) fills.push(o); });
+    const leg = at(mk(roundedBox(0.22, 0.8, 0.22, 0.06), C.tiger), 0, -0.4, 0);
+    l.add(leg); fills.push(leg); legs.push(l); g.add(l);
   });
-  g.userData = { legs, fills };
+  // tail: a thin tube rising from the back and curling up
+  const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -0.1, -0.7), new THREE.Vector3(0, 0.75, -0.95));
+  const tail = at(mk(new THREE.TubeGeometry(curve, 14, 0.07, 8), C.tiger), 0, 1.35, -1.55);
+  g.add(tail); fills.push(tail);
+  // head on a neck pivot so it can look at the player while the body goes elsewhere
+  const neck = at(new THREE.Group(), 0, 1.5, 0.55); g.add(neck);
+  const head = at(mk(polyPrism([[-0.5, 0.42], [0.5, 0.42], [0.28, -0.42], [-0.28, -0.42]], 0.55), C.tiger), 0, 0, 0.45);
+  neck.add(head); fills.push(head);
+  [-1, 1].forEach((s) => {
+    const ear = at(mk(polyPrism([[-0.14, -0.2], [0.14, -0.2], [0.07, 0.22], [-0.07, 0.22]], 0.14), C.tiger), s * 0.38, 0.55, 0.45);
+    ear.rotation.z = -s * 0.28; neck.add(ear); fills.push(ear);
+  });
+  const face = new THREE.Group(); face.position.set(0, 0, 0.45 + 0.285); neck.add(face);
+  const inFace = (geo, color, x, y, z) => { const m = at(new THREE.Mesh(geo, flat(color)), x, y, z); face.add(m); return m; };
+  [-1, 1].forEach((s) => {
+    inFace(new THREE.CircleGeometry(0.075, 16), C.black, s * 0.22, 0.15, 0);
+    inFace(new THREE.CircleGeometry(0.026, 10), 0xffffff, s * 0.22 + 0.026, 0.18, 0.006);
+    const m = inFace(segment(0.19, Math.PI * 1.12, Math.PI * 1.88), C.black, s * 0.17, -0.02, 0);   // whisker bow
+    m.scale.x = s;
+  });
+  const nose = new THREE.Shape(); nose.moveTo(-0.09, 0.03); nose.lineTo(0.09, 0.03); nose.lineTo(0, -0.08); nose.closePath();
+  inFace(new THREE.ShapeGeometry(nose), C.black, 0, 0.0, 0.004);
+  g.userData = { legs, fills, neck, tail };
   return g;
 }
-function animateTiger(g, phase, moving) {
+function animateTiger(g, phase, moving, look) {
   const s = moving ? Math.sin(phase) : 0, L = g.userData.legs;
   L[0].rotation.x = s * 0.5; L[3].rotation.x = s * 0.5; L[1].rotation.x = -s * 0.5; L[2].rotation.x = -s * 0.5;
+  g.userData.neck.rotation.y = look;
+  g.userData.tail.rotation.y = Math.sin(phase * 0.6 + 1) * (moving ? 0.5 : 0.25);
 }
 function flashTiger(g, on) {
   g.userData.fills.forEach((m) => m.material.color.set(on ? 0xffffff : m.userData.base));
 }
 
+/* ---------- a tree: brown trunk, big round green crown (always facing the camera), four red apples ---------- */
+function makeTree() {
+  const g = new THREE.Group();
+  g.add(at(mk(new THREE.BoxGeometry(0.5, 2.6, 0.5), C.spear), 0, 1.3, 0));
+  const crown = mk(new THREE.CircleGeometry(1, 40), C.grass); crown.scale.set(2.5, 1.9, 1); crown.position.y = 3.7;
+  g.add(crown);
+  [[-0.9, 0.2], [0.05, 0.55], [0.8, 0.1], [-0.2, -0.45]].forEach(([x, y]) => {
+    const a = mk(new THREE.CircleGeometry(0.2, 20), C.apple); at(a, x * 1.0, y, 0.03);
+    a.scale.set(1 / 2.5, 1 / 1.9, 1);       // undo the crown's stretch
+    const st = mk(new THREE.BoxGeometry(0.035, 0.13, 0.01), C.spear, false);
+    a.add(at(st, 0, 0.22, 0.01));
+    crown.add(a); a.position.set(x / 2.5, y / 1.9, 0.03);
+  });
+  // the crown always faces the camera, so its shadows just sit behind it, in its own plane
+  crown.traverse((o) => { if (o.userData.shadow) { o.userData.fixed = true; o.position.set(o === crown.children[0] ? 0.02 : 0.03, o === crown.children[0] ? -0.037 : -0.04, o === crown.children[0] ? -0.05 : -0.02); } });
+  g.userData.crown = crown;
+  return g;
+}
+
 /* ---------- first-person hands: two rounded rectangles low in the view, a spear in the right ---------- */
-const hands = new THREE.Group();
 camera.add(hands);
-const handL = mk(roundedBox(0.3, 0.6, 0.16, 0.09), C.hand, 1.03);
-const handR = mk(roundedBox(0.3, 0.6, 0.16, 0.09), C.hand, 1.03);
-const grip = mk(roundedBox(0.22, 0.42, 0.14, 0.07), C.hand, 1.04);
+const handL = mk(roundedBox(0.3, 0.6, 0.16, 0.09), C.hand);
+const handR = mk(roundedBox(0.3, 0.6, 0.16, 0.09), C.hand);
+const grip = mk(roundedBox(0.22, 0.42, 0.14, 0.07), C.hand);
 const fpSpear = makeSpearMesh(2.1, 0.05);
 at(handL, -0.8, -0.72, -1.0).rotation.z = 0.28;
 at(handR, 0.86, -0.82, -1.0).rotation.z = -0.22;
 at(grip, 0.72, -0.66, -0.95).rotation.set(0, 0, -0.95);
-at(fpSpear, 1.0, -0.6, -1.2).rotation.set(0, 0, 0);
-fpSpear.rotation.order = "YXZ";
-fpSpear.rotation.y = Math.PI / 2 - 0.45;     // lies across the lower right, tip forward and out
-fpSpear.rotation.z = 0.0;
+at(fpSpear, 1.2, -0.12, -1.1);
+fpSpear.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.35, 0.93, -0.1).normalize());   // rises to the upper right
 hands.add(handL, handR, grip, fpSpear);
-hands.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.renderOrder = o.parent === hands ? 11 : 10; } });
+// no depth test, so hands always sit on top; all transparent so renderOrder (shadow first, shape on top) decides the order
+hands.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.material.transparent = true; o.renderOrder = o.parent === hands ? 11 : 10; if (o.userData.shadow) { o.position.set(0.025, -0.035, 0); o.userData.fixed = true; } } });
 resize();
 const handBase = { l: handL.position.clone(), r: handR.position.clone(), g: grip.position.clone(), s: fpSpear.position.clone() };
 
@@ -223,7 +289,16 @@ const friends = [0, 1].map((i) => {
   return { g, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, h: 0, phase: 0, moving: false, hop: 3 + i * 2 };
 });
 const tigerG = makeTiger(); scene.add(tigerG);
-const T = { x: 0, z: 0, vx: 0, vz: 0, h: 0, phase: 0, state: "wander", timer: 0, tx: 0, tz: 0, idle: false, flash: 0, home: { x: 9, z: -15 } };
+const TREE_POS = [[7.5, -11], [-14, -6], [15, 4], [-9, 12], [20, -18], [-22, -20], [4, 22], [-5, -26], [28, 8], [-30, 6], [12, -32], [-16, 28]];
+const trees = TREE_POS.map(([x, z]) => { const g = makeTree(); g.position.set(x, 0, z); scene.add(g); makeBlob(1.9, 1.0).position.set(x + 0.5, 0.03, z + 0.3); return g; });
+const blobMe = makeBlob(0.7, 0.5), blobT = makeBlob(1.7, 1.0), blobF = friends.map(() => makeBlob(0.7, 0.5));
+function pushTrees(o, r) {
+  trees.forEach((t) => {
+    const dx = o.x - t.position.x, dz = o.z - t.position.z, d = Math.hypot(dx, dz);
+    if (d < r && d > 1e-3) { o.x = t.position.x + dx / d * r; o.z = t.position.z + dz / d * r; }
+  });
+}
+const T = { x: 0, z: 0, vx: 0, vz: 0, h: 0, phase: 0, state: "wander", timer: 0, tx: 0, tz: 0, idle: false, flash: 0, home: { x: -3, z: -12 } };
 
 let mode = null, running = false, locked = false, wasLocked = false;
 let camDist = 0, camTarget = 0, tAcc = 0;
@@ -233,20 +308,20 @@ function turn(h, to, rate, dt) { return h + wrapAngle(to - h) * Math.min(1, rate
 function clampR(o) { const d = Math.hypot(o.x, o.z); if (d > BOUND) { o.x *= BOUND / d; o.z *= BOUND / d; } }
 
 function placeTitleScene() {
-  P.x = P.z = P.y = 0; P.yaw = 0; P.pitch = 0;
+  P.x = P.z = P.y = 0; P.yaw = 0; P.pitch = START_PITCH;
   friends.forEach((f, i) => { f.g.visible = true; f.x = i ? 1.4 : -1.6; f.z = i ? -4.4 : -5.2; f.y = 0; f.h = 0; f.vx = f.vz = 0; f.moving = false; });
   T.x = 3.6; T.z = -8.5; T.h = 0.35; T.vx = T.vz = 0; T.state = "idle";
   me.visible = false; hands.visible = false;
 }
 function start(m) {
   mode = m; running = true;
-  P.x = 0; P.z = 0; P.y = 0; P.vy = 0; P.yaw = 0; P.pitch = 0; P.stab = 0; P.stabDone = true;
+  P.x = 0; P.z = 0; P.y = 0; P.vy = 0; P.yaw = 0; P.pitch = START_PITCH; P.stab = 0; P.stabDone = true;
   camDist = camTarget = 0;
   friends.forEach((f, i) => {
     f.g.visible = m === "team";
     f.x = i ? 2.6 : -2.6; f.z = -3.2; f.y = 0; f.vy = 0; f.vx = f.vz = 0; f.h = 0; f.hop = 3 + i * 2;
   });
-  T.x = 8; T.z = -13; T.vx = T.vz = 0; T.h = Math.PI; T.state = "wander"; T.timer = 0; T.flash = 0; flashTiger(tigerG, false);
+  T.x = -2.4; T.z = -6; T.vx = T.vz = 0; T.h = 0; T.state = "wander"; T.timer = 0; T.flash = 0; flashTiger(tigerG, false);
   $("title").hidden = true; $("pause").hidden = true; $("hud").hidden = false;
   $("modeTag").textContent = m === "team" ? "TEAM" : "SOLO";
   document.querySelectorAll(".tbtn").forEach((b) => b.classList.add("on"));
@@ -346,7 +421,7 @@ function updatePlayer(dt) {
   const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
   const s = Math.sin(P.yaw), c = Math.cos(P.yaw);
   const mx = -s * iz + c * ix, mz = -c * iz - s * ix;
-  P.x += mx * SPEED * dt; P.z += mz * SPEED * dt; clampR(P);
+  P.x += mx * SPEED * dt; P.z += mz * SPEED * dt; clampR(P); pushTrees(P, 0.9);
   P.moving = l > 0.1;
   if (P.moving && P.y === 0) P.phase += dt * 11;
   if (jumpQ && P.y === 0) P.vy = JUMP_V;
@@ -386,7 +461,7 @@ function updateFriends(dt) {
     });
     const k = Math.min(1, dt * 5);
     f.vx += (wx - f.vx) * k; f.vz += (wz - f.vz) * k;
-    f.x += f.vx * dt; f.z += f.vz * dt; clampR(f);
+    f.x += f.vx * dt; f.z += f.vz * dt; clampR(f); pushTrees(f, 1.2);
     const spd = Math.hypot(f.vx, f.vz); f.moving = spd > 0.4;
     if (f.moving && f.y === 0) f.phase += dt * (6 + spd * 0.7);
     f.h = turn(f.h, f.moving ? Math.atan2(f.vx, f.vz) : Math.atan2(P.x - f.x, P.z - f.z), 6, dt);
@@ -405,7 +480,7 @@ function updateTiger(dt) {
     if (T.timer <= 0) { T.state = "wander"; T.timer = 0; }
   } else if (d < 16) {
     T.state = "approach";
-    if (d > 7) { wx = dx / d * 2.6; wz = dz / d * 2.6; }
+    if (d > 6) { wx = dx / d * 2.6; wz = dz / d * 2.6; }
   } else {
     if (T.state !== "wander") { T.state = "wander"; T.timer = 0; }
     if (T.timer <= 0) {
@@ -417,7 +492,7 @@ function updateTiger(dt) {
   }
   const k = Math.min(1, dt * (T.state === "flee" ? 6 : 3));
   T.vx += (wx - T.vx) * k; T.vz += (wz - T.vz) * k;
-  T.x += T.vx * dt; T.z += T.vz * dt; clampR(T);
+  T.x += T.vx * dt; T.z += T.vz * dt; clampR(T); pushTrees(T, 1.6);
   if (d < 1.8) { T.x -= dx / d * (1.8 - d); T.z -= dz / d * (1.8 - d); }   // not inside the player
   const spd = Math.hypot(T.vx, T.vz), moving = spd > 0.4;
   if (moving) T.phase += dt * (4 + spd * 1.4);
@@ -435,7 +510,7 @@ function frame(now) {
     if (!window.__tribe.freeze) { updateFriends(dt); updateTiger(dt); }   // freeze is only for taking test pictures
     camDist += (camTarget - camDist) * Math.min(1, dt * 8);
   } else {
-    P.yaw = Math.sin(clock * 0.25) * 0.3; camDist = 0;
+    P.yaw = Math.sin(clock * 0.25) * 0.3; P.pitch = START_PITCH; camDist = 0;
     friends.forEach((f) => { f.phase += dt; });
   }
   render(dt);
@@ -465,7 +540,27 @@ function render() {
     animatePerson(f.g, f.phase, f.moving, f.y > 0, 0, false);
   });
   tigerG.position.set(T.x, 0, T.z); tigerG.rotation.y = T.h;
-  animateTiger(tigerG, T.phase, T.moving);
+  // the head keeps looking at the player (within 70 degrees of the body) so the cute face is always shown
+  const look = Math.max(-1.22, Math.min(1.22, wrapAngle(Math.atan2(camera.position.x - T.x, camera.position.z - T.z) - T.h)));
+  animateTiger(tigerG, T.phase, T.moving, look);
+  trees.forEach((t) => { t.userData.crown.rotation.y = Math.atan2(camera.position.x - t.position.x, camera.position.z - t.position.z) - 0; });
+  const shade = (b, x, z, y = 0, k = 1) => { b.position.set(x + 0.35, 0.03, z + 0.25); const q = k / (1 + y * 0.6); b.scale.set(b.userData.rx * 2 * q, 1, b.userData.rz * 2 * q); b.visible = true; };
+  shade(blobMe, P.x, P.z, P.y); blobMe.visible = running && third;
+  shade(blobT, T.x, T.z);
+  friends.forEach((f, i) => { shade(blobF[i], f.x, f.z, f.y); blobF[i].visible = f.g.visible; });
+  // keep every cut-out shadow falling right/down/back as seen from the camera, whichever way the model faces
+  scene.updateMatrixWorld();
+  // sideways/down parts come from the camera's right/up; the "behind" part points along the ray to that object,
+  // so a shadow never ends up in front of its own shape, even near the screen edge
+  const camR = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), camU = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const inv = new THREE.Matrix4(), zero = new THREE.Vector3(), pw = new THREE.Vector3(), vw = new THREE.Vector3();
+  shadowList.forEach((o) => {
+    if (o.userData.fixed) return;
+    pw.setFromMatrixPosition(o.parent.matrixWorld).sub(camera.position).normalize();
+    vw.copy(camR).multiplyScalar(SHADOW_OFF.x).addScaledVector(camU, SHADOW_OFF.y).addScaledVector(pw, -SHADOW_OFF.z);
+    inv.copy(o.parent.matrixWorld).invert();
+    o.position.copy(vw).applyMatrix4(inv).sub(zero.set(0, 0, 0).applyMatrix4(inv));
+  });
   renderer.render(scene, camera);
 }
 
