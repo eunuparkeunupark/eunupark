@@ -182,6 +182,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .shpop .sl input[type=range]{min-width:0;width:100%}
 .shpop .sl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--fg)}
 .shpop .foot{display:flex;align-items:center;gap:8px}
+.marquee{position:absolute;border:1px solid var(--sel);background:rgba(26,115,232,.08);pointer-events:none}
 .guide{position:absolute;background:#FF2D87;pointer-events:none;box-shadow:0 0 0 .5px rgba(255,45,135,.35)}
 .chk{background:conic-gradient(var(--line) 25%,var(--surface) 0 50%,var(--line) 0 75%,var(--surface) 0) 0 0/16px 16px}
 .selbox{position:absolute;border:2px solid var(--sel);box-sizing:border-box;pointer-events:none}
@@ -523,6 +524,7 @@ function fmt(rk, key, val, live) {
   setProp(key, val, live);
 }
 function setValign(v) {
+  if (isMultiSel()) { setProp('valign', v); return; }
   const e = selEl(); if (!e) return;
   if (e.type === 'text' && v !== 'top' && !e.fixed) { e.fixed = true; e.h = Math.max(e.h * 3, 140); }
   setProp('valign', v);
@@ -1157,20 +1159,38 @@ function colorBtn(iconName, title, value, onPick, allowNone) {
   b.onclick = () => colorPop(b, value, allowNone, (c, live) => onPick(c, live));
   return b;
 }
+const PROP_OK = {
+  fill: e => SHAPE_T.has(e.type) || e.type === 'text',
+  stroke: e => SHAPE_T.has(e.type) || e.type === 'line' || e.type === 'arrow',
+  shadow: e => SHAPE_T.has(e.type) || e.type === 'image' || e.type === 'draw',
+  text: e => e.type === 'text' || hasInnerText(e),
+};
+const PROP_GROUP = { fill:'fill', stroke:'stroke', sw:'stroke', dash:'stroke', shadow:'shadow', shx:'shadow', shy:'shadow', shb:'shadow', shc:'shadow', sha:'shadow', font:'text', size:'text', bold:'text', italic:'text', underline:'text', color:'text', hl:'text', align:'text', lh:'text', valign:'text' };
+const isMultiSel = () => S.multi.length > 0 || (!!selEl() && selEl().type === 'group');
+/* the layers a property change applies to: the one selected layer, or every fitting layer inside a multi-selection / group */
+function propTargets(key) {
+  if (!isMultiSel()) { const e = selEl(); return e ? [e] : []; }
+  const ok = PROP_OK[PROP_GROUP[key]];
+  if (!ok) return [];
+  return allLeaves(selIds().map(findEl).filter(Boolean)).filter(x => !x.hidden && ok(x));
+}
 function setProp(key, val, live) {
-  const e = selEl(); if (!e) return;
-  e[key] = val;
-  const rk = RUNKEY[key]; if (rk && e.runs) { e.runs.forEach(r => delete r[rk]); e.runs = normRuns(e.runs); }
-  if (key === 'sw' && (e.type === 'line' || e.type === 'arrow')) { const cy = e.y + e.h / 2; e.h = Math.max(24, val * 3); e.y = cy - e.h / 2; }
+  const list = propTargets(key); if (!list.length) return;
+  for (const e of list) {
+    if (key === 'stroke' && val === 'none' && (e.type === 'line' || e.type === 'arrow')) continue;
+    e[key] = val;
+    const rk = RUNKEY[key]; if (rk && e.runs) { e.runs.forEach(r => delete r[rk]); e.runs = normRuns(e.runs); }
+    if (key === 'sw' && (e.type === 'line' || e.type === 'arrow')) { const cy = e.y + e.h / 2; e.h = Math.max(24, val * 3); e.y = cy - e.h / 2; }
+  }
   renderPageEls(); renderOverlay();
   if (!live) commit();
 }
 function shadowPop(anchor) {
-  const e = selEl(); if (!e) return;
+  const e = propTargets('shadow')[0]; if (!e) return;
   const L = Math.max(40, Math.round(Math.max(S.proj.w, S.proj.h) / 8));
   const wrap = h('div', { class:'shpop' });
   const on = h('input', { type:'checkbox', id:'shOn' }); on.checked = !!e.shadow;
-  const apply = (key, v, live) => { const el = selEl(); if (!el) return; if (!el.shadow) { el.shadow = true; on.checked = true; } setProp(key, v, live); };
+  const apply = (key, v, live) => { const ts = propTargets('shadow'); if (!ts.length) return; if (ts.some(x => !x.shadow)) { ts.forEach(x => { x.shadow = true; }); on.checked = true; } setProp(key, v, live); };
   on.addEventListener('change', () => setProp('shadow', on.checked));
   const row = (label, key, min, max, val, scale, unit) => {
     const out = h('output', {}, Math.round(val * scale) + unit);
@@ -1184,11 +1204,42 @@ function shadowPop(anchor) {
   ci.addEventListener('input', () => apply('shc', ci.value, true)); ci.addEventListener('change', () => { apply('shc', ci.value, false); pushRecent(ci.value); });
   const sw = h('div', { class:'swatches', style:'grid-template-columns:repeat(8,22px)' });
   ['#000000', '#434343', '#999999', '#FFFFFF', '#CC0000', '#0B5394', '#6AA84F', '#F1C232'].forEach(c => sw.append(h('button', { type:'button', title:c, style:'background:' + c, onclick: () => { ci.value = c; apply('shc', c, false); pushRecent(c); } })));
-  const rs = h('button', { type:'button', class:'btn', style:'padding:4px 12px;font-size:13px;margin-left:auto', onclick: () => { const el = selEl(); if (!el) return; ['shx', 'shy', 'shb', 'shc', 'sha'].forEach(k => delete el[k]); el.shadow = true; closePop(); renderPageEls(); renderOverlay(); commit(); } }, 'Reset');
+  const rs = h('button', { type:'button', class:'btn', style:'padding:4px 12px;font-size:13px;margin-left:auto', onclick: () => { const ts = propTargets('shadow'); if (!ts.length) return; for (const el of ts) { ['shx', 'shy', 'shb', 'shc', 'sha'].forEach(k => delete el[k]); el.shadow = true; } closePop(); renderPageEls(); renderOverlay(); commit(); } }, 'Reset');
   wrap.append(h('div', { class:'hd' }, [h('span', {}, 'Shadow'), h('label', { style:'display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px' }, [on, 'On'])]),
     row('Offset X', 'shx', -L, L, s.x, 1, ' px'), row('Offset Y', 'shy', -L, L, s.y, 1, ' px'), row('Blur', 'shb', 0, L, s.b, 1, ' px'), row('Opacity', 'sha', 0, 100, s.a, 100, '%'),
     h('div', { class:'sl', style:'grid-template-columns:68px 1fr' }, [h('span', {}, 'Color'), h('div', { class:'foot' }, [ci, rs])]), sw, recentRow(c => { ci.value = c; apply('shc', c, false); }));
   popover(anchor, wrap);
+}
+function multiProps(t) {
+  const fillT = propTargets('fill'), strokeT = propTargets('stroke'), shT = propTargets('shadow'), txT = propTargets('font');
+  const same = (arr, k) => arr.every(x => x[k] === arr[0][k]);
+  if (fillT.length || strokeT.length || shT.length) t.append(h('span', { class:'sep' }));
+  if (fillT.length) t.append(colorBtn('fill', 'Fill color', fillT[0].fill, (c, l) => setProp('fill', c, l), true));
+  if (strokeT.length) {
+    const s0 = strokeT.find(x => x.type !== 'line' && x.type !== 'arrow') || strokeT[0];
+    t.append(colorBtn('pen', 'Border color', s0.stroke, (c, l) => setProp('stroke', c, l), true));
+    const wb = tb('weight', 'Border weight', null, { pop:true });
+    wb.onclick = () => menu(wb, [1, 2, 4, 8, 12, 16, 24].map(v => ({ label: v + ' px', value: v })), same(strokeT, 'sw') ? strokeT[0].sw : null, v => setProp('sw', v));
+    const db = tb('dash', 'Border dash', null, { pop:true });
+    db.onclick = () => menu(db, [{ label:'Solid', value:'solid' }, { label:'Dashed', value:'dash' }, { label:'Dotted', value:'dot' }], same(strokeT, 'dash') ? strokeT[0].dash : null, v => setProp('dash', v));
+    t.append(wb, db);
+  }
+  if (shT.length) { const shb = tb('shadow', 'Shadow settings', null, { on: shT.every(x => x.shadow), pop:true }); shb.onclick = () => shadowPop(shb); t.append(shb); }
+  if (txT.length) {
+    const f = txT[0], sf = same(txT, 'font'), allOn = k => txT.every(x => !!x[k]);
+    const fb = h('button', { class:'tb txt', title:'Font', 'data-pop':'1', style:`font-family:${fontStack(f.font)};min-width:110px;justify-content:space-between` }, [sf ? f.font : 'Mixed', h('span', { class:'caret' })]);
+    fb.onclick = () => menu(fb, FONTS.map(x => ({ label:x, value:x, style:`font-family:${fontStack(x)}` })), sf ? f.font : null, v => setProp('font', v));
+    const sizeIn = h('input', { id:'fontSize', type:'text', inputmode:'numeric', value: same(txT, 'size') ? f.size : '', placeholder:'Mixed', 'aria-label':'Font size' });
+    sizeIn.addEventListener('change', () => { const v = clamp(Math.round(+sizeIn.value) || f.size, 6, 800); setProp('size', v); });
+    sizeIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') sizeIn.blur(); ev.stopPropagation(); });
+    const step = d => { for (const x of txT) x.size = Math.max(6, Math.round(x.size * (d > 0 ? 1.15 : 1 / 1.15))); renderPageEls(); renderOverlay(); commit(); };
+    const ab = tb(same(txT, 'align') ? (f.align || 'left') : 'left', 'Align', null, { caret:true, pop:true });
+    ab.onclick = () => menu(ab, [{ label:'Left', value:'left', icon:'left' }, { label:'Center', value:'center', icon:'center' }, { label:'Right', value:'right', icon:'right' }], same(txT, 'align') ? f.align : null, v => setProp('align', v));
+    t.append(h('span', { class:'sep' }), fb, h('span', { class:'sep' }), h('span', { class:'size-box' }, [tb(null, 'Decrease font size', () => step(-1), { label:'−' }), sizeIn, tb(null, 'Increase font size', () => step(1), { label:'+' })]), h('span', { class:'sep' }),
+      tb('bold', 'Bold', () => setProp('bold', !allOn('bold')), { on: allOn('bold'), pressed: allOn('bold') }), tb('italic', 'Italic', () => setProp('italic', !allOn('italic')), { on: allOn('italic'), pressed: allOn('italic') }),
+      tb('underline', 'Underline', () => setProp('underline', !allOn('underline')), { on: allOn('underline'), pressed: allOn('underline') }),
+      colorBtn('tcolor', 'Text color', f.color, (c, l) => setProp('color', c, l), false), ab);
+  }
 }
 function renderToolbar() {
   const t = $('#toolbar'); t.innerHTML = '';
@@ -1208,6 +1259,7 @@ function renderToolbar() {
   bgb.onclick = () => colorPop(bgb, page().bg, false, (c, live) => { page().bg = c; renderPageEls(); if (!live) commit(); }, { value: page().bga ?? 1, onChange: (v, live) => { page().bga = v; renderPageEls(); if (!live) commit(); } });
   t.append(bgb);
   if (e && e.type === 'group') {
+    multiProps(t);
     t.append(h('span', { class:'sep' }), tb('ungroup', 'Ungroup (Ctrl+Shift+G)', ungroupSel, { label:'Ungroup' }), h('span', { class:'sep' }), tb('front', 'Bring forward (Ctrl+])', () => reorder(1)), tb('back', 'Send backward (Ctrl+[)', () => reorder(-1)),
       tb('copy', 'Duplicate (Ctrl+D)', duplicateSel), tb('trash', 'Delete (Del)', deleteSel));
   } else if (e) {
@@ -1246,6 +1298,7 @@ function renderToolbar() {
     t.append(h('span', { class:'sep' }), tb('front', 'Bring forward (Ctrl+])', () => reorder(1)), tb('back', 'Send backward (Ctrl+[)', () => reorder(-1)),
       tb('copy', 'Duplicate (Ctrl+D)', duplicateSel), tb('trash', 'Delete (Del)', deleteSel));
   } else if (S.multi.length) {
+    multiProps(t);
     t.append(h('span', { class:'sep' }), h('span', { style:'font-size:13px;color:var(--muted);padding:0 8px;white-space:nowrap' }, S.multi.length + ' selected'), tb('group', 'Merge into a group (Ctrl+G)', groupSel, { label:'Merge' }), tb('copy', 'Duplicate (Ctrl+D)', duplicateSel), tb('trash', 'Delete (Del)', deleteSel));
   }
   const cb = h('button', { class:'tb collapse', title: S.showTitle ? 'Hide title' : 'Show title', 'aria-label': S.showTitle ? 'Hide title' : 'Show title', onclick: () => { S.showTitle = !S.showTitle; applyTitle(); renderToolbar(); requestAnimationFrame(() => S.zoom === 'fit' && fit()); } }, S.showTitle ? '▼' : '▲');
@@ -1439,13 +1492,19 @@ $('#stage').addEventListener('pointerdown', ev => {
     capture(ev);
     const ids = selIds();
     drag = { kind:'move', ids, p0: p, box0: unionBox(ids.map(findEl)), adx:0, ady:0, moved:false, snapT: snapTargets(ids) };
-  } else if (selIds().length) { setSelection([]); renderOverlay(); renderToolbar(); }
+  } else {
+    if (!ev.shiftKey && selIds().length) { setSelection([]); renderOverlay(); renderToolbar(); }
+    capture(ev);
+    drag = { kind:'marquee', p0: p, base: ev.shiftKey ? selIds() : [], moved:false };
+  }
 });
 addEventListener('pointermove', ev => {
   if (!drag || !S.proj) return;
   const p = toPage(ev), e = selEl();
   if (drag.kind === 'pen') {
     penMove(ev);
+  } else if (drag.kind === 'marquee') {
+    marqueeMove(p);
   } else if (drag.kind === 'move') {
     if (!drag.moved && Math.hypot(p.x - drag.p0.x, p.y - drag.p0.y) * S.scale < 3) return;
     drag.moved = true;
@@ -1501,11 +1560,22 @@ addEventListener('pointermove', ev => {
     renderOverlay(dEl);
   }
 });
+function marqueeMove(p) {
+  const d = drag;
+  if (!d.moved && Math.hypot(p.x - d.p0.x, p.y - d.p0.y) * S.scale < 3) return;
+  d.moved = true;
+  const x0 = Math.min(d.p0.x, p.x), x1 = Math.max(d.p0.x, p.x), y0 = Math.min(d.p0.y, p.y), y1 = Math.max(d.p0.y, p.y);
+  const hits = page().els.filter(e => { if (e.hidden) return false; const b = boxOf(e); return b.x0 <= x1 && b.x1 >= x0 && b.y0 <= y1 && b.y1 >= y0; }).map(e => e.id);
+  setSelection([...new Set([...d.base, ...hits])]);
+  const pw = $('#pageWrap'), ox = parseFloat(pw.style.left), oy = parseFloat(pw.style.top), s = S.scale;
+  renderOverlay(h('div', { class:'marquee', style:`left:${ox + x0 * s}px;top:${oy + y0 * s}px;width:${(x1 - x0) * s}px;height:${(y1 - y0) * s}px` }));
+}
 function moveNode(e) { if (e.type === 'group') { e.children.forEach(moveNode); return; } const n = $('#page').querySelector(`[data-id="${e.id}"]`); if (n) { n.style.left = e.x + 'px'; n.style.top = e.y + 'px'; n.style.transform = `rotate(${e.rot || 0}deg)`; } }
 addEventListener('pointerup', ev => {
   if (!drag) return;
   const d = drag; drag = null; S.guides = null;
   if (d.kind === 'pen') { penUp(d); return; }
+  if (d.kind === 'marquee') { renderOverlay(); renderToolbar(); return; }
   if (d.kind === 'draw') {
     const base = Math.round(Math.min(S.proj.w, S.proj.h) / 5);
     let e;
