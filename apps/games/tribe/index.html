@@ -169,7 +169,7 @@ cv.addEventListener("pointerup", endStick);
 cv.addEventListener("pointercancel", endStick);
 
 /* ---------- movement ---------- */
-var SPEED = 30;                 // game px per second
+var SPEED = 60;                 // game px per second: exactly 1 px per 60 Hz step, so walking is even
 var JUMP_V = 62, GRAV = 190;    // peak about 10 px, about 0.65 s in the air
 function pushOutOfMound(p) {
   var dx = (p.x - MOUND.x) / MOUND.rx, dy = (p.y - MOUND.y) / MOUND.ry, d = Math.hypot(dx, dy);
@@ -186,7 +186,7 @@ function moveBy(p, ax, ay, speed, dt) {
   if (p.moving) {
     p.x += ax * speed * dt; p.y += ay * speed * dt;
     if (Math.abs(ax) > 0.2) p.face = ax > 0 ? 1 : -1;
-    p.step += dt * 9 * Math.max(0.6, l);
+    p.step += dt * 11 * Math.max(0.6, l);
   } else p.step = 0;
   p.x = Math.max(10, Math.min(WORLD_W - 10, p.x));
   p.y = Math.max(28, Math.min(WORLD_H - 4, p.y));
@@ -311,7 +311,7 @@ function drawPerson(p, o) {
   // shadow: stays on the ground, shrinks and fades as the person rises
   var k = Math.max(0, 1 - p.z / 22), sw = Math.max(7, R(17 * (0.55 + 0.45 * k)));
   ctx.globalAlpha = 0.45 + 0.55 * k;
-  ctx.drawImage(IMG.shadow, gx - R(sw / 2), gy - 5, sw, 7);
+  ctx.drawImage(IMG.shadow, gx - Math.floor(sw / 2) + 1, gy - 3, sw, 7);
   ctx.globalAlpha = 1;
 
   var ph = p.moving && !air ? Math.sin(p.step) : 0;
@@ -330,9 +330,8 @@ function drawPerson(p, o) {
   // feet: left half and right half, each lifted on its own beat
   var fy = gy - 2 - air;
   var ls = liftL ? -1 : 0, rs = liftR ? -1 : 0;
-  var lf = air ? 0 : (liftL ? 1 : 0), rf = air ? 0 : (liftR ? 1 : 0);
-  ctx.drawImage(IMG.person, 0, 22, P.split, 2, ox + lf, fy + ls, P.split, 2);
-  ctx.drawImage(IMG.person, P.split, 22, P.w - P.split, 2, ox + P.split + rf, fy + rs, P.w - P.split, 2);
+  ctx.drawImage(IMG.person, 0, 22, P.split, 2, ox, fy + ls, P.split, 2);
+  ctx.drawImage(IMG.person, P.split, 22, P.w - P.split, 2, ox + P.split, fy + rs, P.w - P.split, 2);
   ctx.restore();
 
   // what a tribe member carries
@@ -396,10 +395,11 @@ function draw() {
 }
 
 /* ---------- loop ---------- */
-var last = performance.now();
+var last = performance.now(), acc = 0, TICK = 1 / 60;
 function frame(now) {
-  var dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); draw();
+  acc = Math.min(0.25, acc + (now - last) / 1000); last = now;
+  while (acc >= TICK) { update(TICK); acc -= TICK; }   // fixed 60 Hz steps: movement stays evenly paced
+  draw();
   requestAnimationFrame(frame);
 }
 loaded.then(function () { makeDemo(); requestAnimationFrame(function (t) { last = t; frame(t); }); },
