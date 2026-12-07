@@ -65,6 +65,7 @@ Survive from the Stone Age and grow a tribe into a nation. A 3D game in a single
 | WASD / arrows | Move |
 | Space | Jump |
 | Left click / F | Stab with the spear |
+| 1 / 2 / 3 / 4 | Item slots, top right: tools / blocks / food / other. Press the selected slot again to list the other items of that kind you own; wheel to pick, click (or Enter) to switch, Esc to close. On touch, tap the slots and items |
 | Scroll down / up | Third person / first person |
 | Touch | Left side drag = move, right side drag = look, SPEAR and JUMP buttons |
 

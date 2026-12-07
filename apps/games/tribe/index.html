@@ -25,7 +25,7 @@ h1{margin:0;font-size:clamp(30px,6vw,60px);font-weight:800;letter-spacing:-.01em
 .btn:active{transform:translateY(2px);box-shadow:1px 2px 3px rgba(0,0,0,.35)}
 .btn small{display:block;font:500 12px/1 var(--font);color:#555;margin-top:8px}
 .back{font-size:13px;color:#fff;text-decoration:none;text-shadow:var(--sh)}
-#hud{position:fixed;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;font:700 12px/1 var(--font);letter-spacing:.14em;color:#fff;text-shadow:var(--sh);pointer-events:none}
+#hud{position:fixed;top:12px;left:16px;display:flex;gap:14px;font:700 12px/1 var(--font);letter-spacing:.14em;color:#fff;text-shadow:var(--sh);pointer-events:none}
 #hint{position:fixed;left:50%;top:44px;transform:translateX(-50%);max-width:92vw;text-align:center;font:500 13px/1.4 var(--font);color:#000;background:rgba(255,255,255,.92);border-radius:14px;box-shadow:var(--sh);padding:8px 14px;pointer-events:none;transition:opacity .6s}
 #hint.off{opacity:0}
 #pause{background:rgba(159,197,232,.55);cursor:pointer}
@@ -38,12 +38,24 @@ h1{margin:0;font-size:clamp(30px,6vw,60px);font-weight:800;letter-spacing:-.01em
 #ring{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;background:rgba(255,255,255,.3);box-shadow:var(--sh);pointer-events:none}
 #knob{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;box-shadow:var(--sh)}
 #nogl{color:#000;font-weight:700}
+/* item slots: tools / blocks / food / other, keys 1-4; press the selected one again to list what you own */
+.ipanel{position:fixed;background:#fff;border-radius:14px;padding:8px;display:flex;gap:12px;box-shadow:var(--sh)}
+#slots{top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));flex-direction:column}
+#pick{flex-direction:row}
+.slot{position:relative;width:64px;height:66px;border-radius:10px;background:#ccc;border:0;padding:0;cursor:pointer;font-family:var(--font);color:#000}
+.slot.sel{box-shadow:inset 0 0 0 4px #000,0 0 0 4px #000}
+.slot svg{position:absolute;left:10px;top:11px;width:44px;height:44px;filter:drop-shadow(1px 2px 2px rgba(0,0,0,.35));pointer-events:none}
+.slot .n{position:absolute;top:5px;right:7px;font:700 11px/1 var(--font)}
+.slot .t{position:absolute;bottom:5px;right:7px;font:700 10px/1 var(--font)}
+@media (max-width:600px),(max-height:520px){.slot{width:50px;height:52px}.slot svg{left:8px;top:8px;width:34px;height:34px}.ipanel{gap:9px;padding:6px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden><span>STONE AGE</span><span id="modeTag"></span></div>
 <div id="hint" class="off"></div>
+<div id="slots" class="ipanel" hidden></div>
+<div id="pick" class="ipanel" hidden></div>
 <div id="ring" hidden><div id="knob"></div></div>
 <button id="stabBtn" class="tbtn" aria-label="Spear">SPEAR</button>
 <button id="jumpBtn" class="tbtn" aria-label="Jump">JUMP</button>
@@ -278,6 +290,43 @@ hands.traverse((o) => { if (o.isMesh) { o.material.depthTest = false; o.material
 resize();
 const handBase = { l: handL.position.clone(), r: handR.position.clone(), g: grip.position.clone(), s: fpSpear.position.clone() };
 
+/* ---------- items: four slots (tools, blocks, food, other) ---------- */
+const ITEMS = {
+  spear:  { name: "창", cat: 0, color: C.spear },
+  stone:  { name: "돌", cat: 1, color: 0x363636 },
+  apple:  { name: "사과", cat: 2, color: C.apple },
+  pear:   { name: "배", cat: 2, color: 0xffe599 },
+  banana: { name: "바나나", cat: 2, color: 0xf1c232 },
+  orange: { name: "오렌지", cat: 2, color: 0xe69138 },
+};
+const ICON = {
+  spear: '<g transform="rotate(45 22 22)"><rect x="19" y="12" width="6" height="32" rx="1.5" fill="#83511B"/><path d="M22 0L28 15H16Z" fill="#696969"/></g>',
+  stone: '<path d="M2 10.8H33.3V42.7H2ZM2 10.8L10.8 2H42.1L33.3 10.8ZM33.3 10.8L42.1 2V33.9L33.3 42.7Z" fill="#363636"/>',
+  apple: '<rect x="19.5" y="4" width="5" height="11" fill="#603F24"/><circle cx="22" cy="28" r="15" fill="#CC0000"/>',
+  pear: '<rect x="19.5" y="4" width="5" height="11" fill="#603F24"/><circle cx="22" cy="28" r="15" fill="#FFE599"/>',
+  banana: '<path d="M8 8C4 26 16 40 38 36C24 34 15 24 14 8Z" fill="#F1C232"/><rect x="9" y="4" width="5" height="6" fill="#603F24"/>',
+  orange: '<rect x="19.5" y="4" width="5" height="9" fill="#603F24"/><circle cx="22" cy="28" r="15" fill="#E69138"/>',
+};
+const inv = { spear: 1, stone: 84, apple: 2, pear: 3, banana: 21, orange: 2 };
+const equip = ["spear", "stone", "apple", null];   // what each slot holds
+let cur = 0, pickCat = -1, pickList = [], pickHi = 0;
+const held = () => equip[cur];
+
+// what the right hand shows in first person when it is not the spear
+const fpItems = {};
+(function makeHeld() {
+  const fruit = (c) => { const g = new THREE.Group(); g.add(mk(new THREE.SphereGeometry(0.15, 20, 16), c)); g.add(at(mk(new THREE.BoxGeometry(0.035, 0.1, 0.035), C.spear, false), 0, 0.17, 0)); return g; };
+  fpItems.stone = mk(roundedBox(0.26, 0.26, 0.26, 0.03), ITEMS.stone.color);
+  ["apple", "pear", "orange"].forEach((k) => { fpItems[k] = fruit(ITEMS[k].color); });
+  const bc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.14, 0.12, 0), new THREE.Vector3(0, -0.12, 0), new THREE.Vector3(0.16, 0.1, 0));
+  fpItems.banana = mk(new THREE.TubeGeometry(bc, 12, 0.045, 8), ITEMS.banana.color);
+  for (const k in fpItems) {
+    const o = fpItems[k]; o.visible = false; o.scale.setScalar(0.6); hands.add(o);
+    o.traverse((m) => { if (m.isMesh) { m.material.depthTest = false; m.material.transparent = true; m.renderOrder = m.userData.shadow ? 10 : 11; if (m.userData.shadow) { m.position.set(0.02, -0.03, 0); m.userData.fixed = true; } } });
+  }
+})();
+const heldBase = new THREE.Vector3(0.74, -0.5, -1.0);   // sits on top of the right hand
+
 /* ---------- game state ---------- */
 const BOUND = 140, TAU = Math.PI * 2;
 const P = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, phase: 0, moving: false, stab: 0, stabDone: true, hitFlash: 0 };
@@ -324,13 +373,14 @@ function start(m) {
   T.x = -2.4; T.z = -6; T.vx = T.vz = 0; T.h = 0; T.state = "wander"; T.timer = 0; T.flash = 0; flashTiger(tigerG, false);
   $("title").hidden = true; $("pause").hidden = true; $("hud").hidden = false;
   $("modeTag").textContent = m === "team" ? "TEAM" : "SOLO";
+  cur = 0; closePick(); $("slots").hidden = false; drawSlots();
   document.querySelectorAll(".tbtn").forEach((b) => b.classList.add("on"));
-  showHint(matchMedia("(pointer:coarse)").matches ? "왼쪽 드래그: 이동  /  오른쪽 드래그: 시점" : "클릭: 마우스 잠금  /  WASD 이동  /  Space 점프  /  클릭 또는 F 창  /  스크롤: 시점");
+  showHint(matchMedia("(pointer:coarse)").matches ? "왼쪽 드래그: 이동  /  오른쪽 드래그: 시점" : "클릭: 마우스 잠금  /  WASD 이동  /  Space 점프  /  클릭 또는 F 창  /  스크롤: 시점  /  1-4 슬롯, 한 번 더 누르면 목록");
 }
 function toTitle() {
   running = false; mode = null;
   if (document.pointerLockElement) document.exitPointerLock();
-  $("title").hidden = false; $("pause").hidden = true; $("hud").hidden = true; $("hint").classList.add("off");
+  $("title").hidden = false; $("pause").hidden = true; $("hud").hidden = true; $("slots").hidden = true; closePick(); $("hint").classList.add("off");
   document.querySelectorAll(".tbtn").forEach((b) => b.classList.remove("on"));
   placeTitleScene();
 }
@@ -341,6 +391,43 @@ $("solo").onclick = () => start("solo");
 $("team").onclick = () => start("team");
 $("toTitle").onclick = (e) => { e.stopPropagation(); toTitle(); };
 
+/* ---------- slot bar ---------- */
+function slotHTML(id, extra = "") {
+  if (!id) return `<button class="slot${extra}"></button>`;
+  const it = ITEMS[id], n = it.cat === 0 ? "" : inv[id];
+  return `<button class="slot${extra}" data-id="${id}"><svg viewBox="0 0 44 44">${ICON[id]}</svg><span class="n">${n}</span><span class="t">${it.name}</span></button>`;
+}
+function drawSlots() {
+  const el = $("slots");
+  el.innerHTML = equip.map((id, i) => slotHTML(id, i === cur ? " sel" : "")).join("");
+  [...el.children].forEach((b, i) => b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); pressSlot(i); }));
+}
+function drawPick() {
+  const el = $("pick");
+  el.innerHTML = pickList.map((id, i) => slotHTML(id, i === pickHi ? " sel" : "")).join("");
+  [...el.children].forEach((b, i) => b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); pickHi = i; confirmPick(); }));
+  // sits to the left of its slot, on the same row
+  const sb = $("slots").children[pickCat].getBoundingClientRect(), pb = $("slots").getBoundingClientRect();
+  el.style.right = (innerWidth - pb.left + 8) + "px";
+  el.hidden = false;
+  el.style.top = (sb.top + sb.height / 2 - el.offsetHeight / 2) + "px";
+}
+function openPick(cat) {
+  pickList = Object.keys(ITEMS).filter((k) => ITEMS[k].cat === cat && inv[k] > 0 && k !== equip[cat]);
+  if (!pickList.length) return;
+  pickCat = cat; pickHi = pickList.length - 1; drawPick();
+}
+function closePick() { pickCat = -1; $("pick").hidden = true; }
+function confirmPick() {
+  if (pickCat < 0) return;
+  equip[pickCat] = pickList[pickHi]; cur = pickCat; closePick(); drawSlots();
+}
+function pressSlot(i) {
+  if (pickCat === i) closePick();
+  else if (cur === i) openPick(i);          // the second press opens the list of that kind
+  else { closePick(); cur = i; drawSlots(); }
+}
+
 /* ---------- input ---------- */
 const keys = {};
 let jumpQ = false, stabQ = false;
@@ -349,13 +436,20 @@ addEventListener("keydown", (e) => {
   keys[e.code] = true;
   if (e.code === "Space") { jumpQ = true; e.preventDefault(); }
   if (e.code === "KeyF") stabQ = true;
-  if (e.code === "Escape" && !document.pointerLockElement) toTitle();
+  const dn = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  if (dn) pressSlot(+dn[1] - 1);
+  if (e.code === "Enter" && pickCat >= 0) confirmPick();
+  if (e.code === "Escape" && pickCat >= 0) closePick();
+  else if (e.code === "Escape" && !document.pointerLockElement) toTitle();
   if (/^Arrow/.test(e.code)) e.preventDefault();
 });
 addEventListener("keyup", (e) => { keys[e.code] = false; });
 addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
 addEventListener("wheel", (e) => {
   if (!running) return;
+  if (pickCat >= 0) {                        // while the list is open the wheel picks an item
+    pickHi = (pickHi + (e.deltaY > 0 ? -1 : 1) + pickList.length) % pickList.length; drawPick(); return;
+  }
   camTarget = Math.max(0, Math.min(7, camTarget + (e.deltaY > 0 ? 0.7 : -0.7)));
   if (camTarget < 0.3) camTarget = 0;
 }, { passive: true });
@@ -378,6 +472,7 @@ $("c").addEventListener("pointerdown", (e) => {
   if (!running) return;
   if (e.pointerType === "mouse") {
     if (e.button !== 0) return;
+    if (pickCat >= 0) { if (locked) confirmPick(); else closePick(); return; }
     if (!locked) { try { const r = $("c").requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
     stabQ = true; pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, mouse: true });
   } else if (e.clientX < innerWidth * 0.45 && !stick) {
@@ -431,7 +526,7 @@ function updatePlayer(dt) {
   stabQ = false;
   if (P.stab > 0) {
     P.stab += dt;
-    if (!P.stabDone && P.stab > 0.14) { P.stabDone = true; tryHitTiger(); }
+    if (!P.stabDone && P.stab > 0.14) { P.stabDone = true; if (held() === "spear") tryHitTiger(); }
     if (P.stab >= STAB_T) P.stab = 0;
   }
 }
@@ -534,6 +629,12 @@ function render() {
   handR.position.set(handBase.r.x * kx, handBase.r.y - sw, handBase.r.z + kz - a * 0.5);
   grip.position.set((handBase.g.x - a * 0.1) * kx, handBase.g.y - sw, handBase.g.z + kz - a * 0.5);
   fpSpear.position.set((handBase.s.x - a * 0.25) * kx, handBase.s.y - sw, handBase.s.z + kz - a * 1.3);
+  const h = held();
+  fpSpear.visible = h === "spear"; mySpear.visible = h === "spear";
+  for (const k in fpItems) {
+    const o = fpItems[k]; o.visible = k === h;
+    if (o.visible) o.position.set(heldBase.x * kx, heldBase.y - sw, heldBase.z + kz - a * 0.5);
+  }
   friends.forEach((f) => {
     if (!f.g.visible) return;
     f.g.position.set(f.x, f.y, f.z); f.g.rotation.y = f.h;
@@ -566,7 +667,7 @@ function render() {
 
 placeTitleScene();
 requestAnimationFrame(frame);
-window.__tribe = { freeze: false, P, T, friends, camera, get camDist() { return camDist; }, get camTarget() { return camTarget; }, get running() { return running; }, get mode() { return mode; } };
+window.__tribe = { freeze: false, P, T, friends, camera, get camDist() { return camDist; }, get camTarget() { return camTarget; }, get running() { return running; }, get mode() { return mode; }, inv, equip, get cur() { return cur; }, get pickCat() { return pickCat; } };
 </script>
 </body>
 </html>
