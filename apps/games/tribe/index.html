@@ -237,13 +237,17 @@ function update(dt) {
     var far = Math.hypot(player.x - m.x, player.y - m.y) > 44;
     var mx = 0, my = 0, sp = far ? SPEED * 1.1 : SPEED * 0.55;
     if (m.free) { my = 1; sp = SPEED * 0.8; }                 // walk out of the cave first
-    else if (d > 3 && (!w.idle || far)) { mx = dx / d; my = dy / d; }
+    else if (d > 6 && (!w.idle || far)) { mx = dx / d; my = dy / d; }
     [player].concat(mates).forEach(function (o) {              // a little personal space
       if (o === m || m.free) return;
       var ox = m.x - o.x, oy = m.y - o.y, od = Math.hypot(ox, oy);
       if (od < 11 && od > 0.01) { mx += ox / od * 1.2; my += oy / od * 1.2; }
     });
-    moveBy(m, mx, my, sp, dt);
+    // smooth the wish direction so followers glide instead of twitching
+    var k = Math.min(1, dt * 6);
+    m.sx = (m.sx || 0) + (mx - (m.sx || 0)) * k;
+    m.sy = (m.sy || 0) + (my - (m.sy || 0)) * k;
+    moveBy(m, m.sx, m.sy, sp, dt);
     if (!m.moving) m.face = player.x > m.x ? 1 : -1;
   });
 
@@ -312,7 +316,7 @@ function drawPerson(p, o) {
 
   var ph = p.moving && !air ? Math.sin(p.step) : 0;
   var liftL = ph > 0.35 ? 1 : 0, liftR = ph < -0.35 ? 1 : 0;
-  var bob = (liftL || liftR) ? 1 : 0;                 // body rises 1 px on each step
+  var bob = 0;                                        // the body stays steady; only the feet move
   var squash = p.land > 0 ? 1 : 0;                    // 1 px lower for a moment on landing
   var topY = gy - P.soleY - air - bob + squash;
   var footY = gy - 2 - air - liftL * 0;               // feet rows 22-23 sit on the ground point
