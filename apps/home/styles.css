@@ -19,19 +19,19 @@ body { margin: 0; background: #fff; color: #111; font-family: var(--w-font); ove
 }
 
 /* service tags: from the right edge, pointed on the left */
-.tags { position: absolute; right: 0; top: calc(204 * var(--u)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(26 * var(--u)); padding-bottom: 40px; }
+.tags { --t: calc(var(--u) * var(--k, 1)); position: absolute; right: 0; top: calc(204 * var(--u)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(26 * var(--t)); padding-bottom: 40px; }
 .tag {
   position: relative; display: block; text-decoration: none; color: var(--ink);
   background: var(--c); line-height: 1;
-  padding: calc(12 * var(--u)) calc(32 * var(--u)) calc(12 * var(--u)) calc(80 * var(--u));
-  font: 900 calc(66 * var(--u))/1 'Montserrat', 'Inter', sans-serif; letter-spacing: 0.005em;
-  clip-path: polygon(calc(38 * var(--u)) 0, 100% 0, 100% 100%, calc(38 * var(--u)) 100%, 0 50%);
-  filter: drop-shadow(0 calc(4 * var(--u)) calc(4 * var(--u)) rgba(0, 0, 0, .14));
+  padding: calc(12 * var(--t)) calc(32 * var(--t)) calc(12 * var(--t)) calc(80 * var(--t));
+  font: 900 calc(66 * var(--t))/1 'Montserrat', 'Inter', sans-serif; letter-spacing: 0.005em;
+  clip-path: polygon(calc(38 * var(--t)) 0, 100% 0, 100% 100%, calc(38 * var(--t)) 100%, 0 50%);
+  filter: drop-shadow(0 calc(4 * var(--t)) calc(4 * var(--t)) rgba(0, 0, 0, .14));
   transition: transform .25s cubic-bezier(.2, .8, .2, 1);
   animation: inR .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.15s + var(--i) * .07s);
 }
-.tag span { display: block; text-shadow: 0 calc(3 * var(--u)) calc(3 * var(--u)) rgba(0, 0, 0, .18); }
-.tag:hover, .tag:focus-visible { transform: translateX(calc(-18 * var(--u))); outline: none; }
+.tag span { display: block; text-shadow: 0 calc(3 * var(--t)) calc(3 * var(--t)) rgba(0, 0, 0, .18); }
+.tag:hover, .tag:focus-visible { transform: translateX(calc(-18 * var(--t))); outline: none; }
 
 @keyframes inL { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes inR { from { transform: translateX(105%); } to { transform: none; } }

@@ -101,7 +101,7 @@
       ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
       : '<span class="ed nm" style="' + (wip ? 'color:' + esc(p) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
     var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
-    return '<div class="col' + (selKey === key ? ' sel' : '') + '" data-g="' + gid + '" data-i="' + i + '">' + hds +
+    return '<div class="col' + (selKey === key ? ' sel' : '') + (linked ? ' live' : '') + '" data-g="' + gid + '" data-i="' + i + '"' + (linked ? ' style="--sc:' + esc(c) + '"' : '') + '>' + hds +
       '<div class="r1">' + name +
       '<div class="btns">' +
       '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Link (launched)">' + LINK_SVG + '</button>' +
@@ -159,8 +159,15 @@
     if (!c) return;
     // a section row = name (2.6) + subtitle (1.8) + five memo lines (~7.05) in fs units; leave room for the buttons below
     var avail = window.innerHeight - b.getBoundingClientRect().top - 70;
-    var fs = Math.min(avail / (st.cfg.rows * 11.7), c.offsetWidth / 7.4);
-    b.style.setProperty('--fs', Math.max(9, Math.min(24, fs)).toFixed(2) + 'px');
+    var fs = Math.max(4, Math.min(24, avail / (st.cfg.rows * 11.7), c.offsetWidth / 7.4));
+    b.style.setProperty('--fs', fs.toFixed(2) + 'px');
+    // many rows: shrink until the whole table fits on the screen (never runs off the bottom)
+    for (var n = 0; n < 6; n++) {
+      var h = b.scrollHeight;
+      if (h <= avail + 1 || fs <= 4) break;
+      fs = Math.max(4, fs * avail / h);
+      b.style.setProperty('--fs', fs.toFixed(2) + 'px');
+    }
   }
   function fitNames() {
     sizeBoard();

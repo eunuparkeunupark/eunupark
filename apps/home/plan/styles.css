@@ -389,3 +389,11 @@ body.tablepage main { padding: 14px 12px 8px; }
 .rowctl button { width: calc(var(--fs) * 1.6); height: calc(var(--fs) * 1.6); min-width: 16px; min-height: 16px; padding: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; background: rgba(255,255,255,.85); color: #333; font: 600 calc(var(--fs) * 1.1)/1 Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .rowctl button:hover { background: #111; color: #fff; border-color: #111; }
 .gghost .rowctl { display: none; }
+
+/* launched services: filled with their colour so they stand out */
+.col.live .r1 { background: var(--sc); }
+.col.live .r1 .wl b, .col.live .r1 .wl i { color: #fff !important; }
+.col.live .r1 .wl { text-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.col.live .r2 { background: color-mix(in srgb, var(--sc), #fff 75%); }
+.col.live .r3 { background: color-mix(in srgb, var(--sc), #fff 90%); }
+.col.live .btns .lk.on { box-shadow: 0 0 0 1.5px #fff; }
