@@ -118,7 +118,9 @@ function playPos() {
 async function exportWav() {
   const steps = songEnd();
   if (!steps) { toast('Put a pattern in the playlist first.'); return; }
-  toast('Rendering…');
+  const btn = $('#bExport'); if (btn.classList.contains('prog')) return;
+  btnProg(btn, 0);
+  try {
   await ensureSamples(); buildIndex();
   if (!hasSound()) { toast(NO_SOUND); return; }
   const sd = stepSec(), sr = 44100, len = Math.ceil((steps * sd + 2) * sr);
@@ -126,13 +128,18 @@ async function exportWav() {
   const m = off.createGain(); m.gain.value = masterGain();
   const comp = off.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4; m.connect(comp); comp.connect(off.destination);
   for (let s = 0; s < steps; s++) fireStep(off, m, 'song', s, 0.02 + s * sd, sd);
+  // progress: pause the render at checkpoints and fill the button
+  const dur = len / sr, N = 40;
+  for (let i = 1; i < N; i++) { const t = Math.floor((dur * i / N) * sr / 128) * 128 / sr; off.suspend(t).then(() => { btnProg(btn, i / N); off.resume(); }).catch(() => {}); }
   const buf = await off.startRendering();
+  btnProg(btn, 1);
   const blob = wavBlob(buf);
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `${(P.name || 'music').replace(/[\\/:*?"<>|]+/g, '_')}.wav`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast('Downloaded WAV.');
   return blob;
+  } finally { setTimeout(() => btnProg(btn, null), 250); }
 }
 function wavBlob(buf) {
   const ch = buf.numberOfChannels, n = buf.length, bytes = n * ch * 2;

@@ -126,7 +126,7 @@ function selNotes() { const ch = curCh(); if (!ch) return []; const ns = notesOf
 function copySel() {
   const sel = selNotes(); if (!sel.length) return false;
   const t0 = Math.min(...sel.map((n) => n.t)), t1 = Math.max(...sel.map((n) => n.t + n.len));
-  MELCLIP = null;
+  CLIPKIND = 'notes';
   CLIP = { notes: sel.map((n) => ({ t: n.t - t0, len: n.len, key: n.key, vel: n.vel ?? 100 })), from: t0, span: t1 - t0 };
   return true;
 }

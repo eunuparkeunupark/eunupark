@@ -57,9 +57,12 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px}
 .ed-top .r{justify-content:flex-end}
 .tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s;--ic-bg:#fff}
+.tb.prog{background:linear-gradient(to top,var(--w-app) var(--p),#fff var(--p));cursor:progress;color:var(--w-app)}
+.tb.prog.hi{color:#fff}
 .tb:hover{background:#f4f4f6;--ic-bg:#f4f4f6}
 .tb.on{background:#55555c;color:#fff;--ic-bg:#55555c}
 .tb:disabled{opacity:.45;cursor:default;background:#fff}
+.ed-top .tb svg.i,.ed-top .tb svg.i *{stroke-width:2.4!important}
 .tb svg.i{width:22px;height:22px;stroke-width:2.4}
 .tb.home img{width:28px;height:28px;display:block}
 .ed-time{font-size:13px;font-weight:600;color:#55555c;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap;min-width:96px;text-align:right}

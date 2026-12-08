@@ -11,9 +11,10 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 - 녹음(`js/record.js`): 툴바 빨간 버튼 → 마이크 권한 → 재생과 함께 녹음, 다시 누르거나 정지하면 끝. 첫 박까지의 지연을 잘라 WAV 샘플(IndexedDB)로 저장하고 새 채널 `Rec n` 을 만든다. SONG 모드는 새 패턴 + 녹음을 시작한 자리의 클립, PAT 모드는 지금 패턴 0스텝. undo 한 번.
 - 패턴 목록은 Piano/Each/Mixer 칸 맨 왼쪽(채널 목록 옆). 두 목록 모두 위에 눈금자 높이만큼 빈칸.
 - 패널 사이 틈(Files | Playlist·Piano roll, Playlist / Piano roll)을 끌면 크기 조절, 더블클릭하면 원래대로(`js/gutter.js`, 값은 `epmusic-ui`). Video Edit·Image Edit 도 같은 `js/gutter.js`.
+- Download 를 누르면 렌더링하는 동안 버튼이 아래부터 진행률만큼 보라색으로 찬다(`btnProg`, Video Edit 내보내기도 같음).
 - 툴바: 배경 없이 흰 버튼(그림자, 회색 굵은 아이콘). 왼쪽 Home(앱 아이콘 `favicon.svg`)·Download·Settings, 가운데 `지금 시간 / 전체 길이`·Play·Rec·BPM·SONG/PAT·Undo·Redo, 오른쪽 패널 토글 3개. Video Edit·Image Edit 도 같은 버튼 모양·배치(왼쪽 Home·Export·Settings). 글꼴은 Inter 만.
 - PlayTable(Playlist): 빈 곳을 끌면 범위 선택(Shift 추가, Ctrl+클릭 토글), 선택한 클립을 함께 이동·길이 조절. Ctrl+A/C/X/V(마우스 자리)/D, Delete, 화살표(좌우 스냅·Shift 1마디, 상하 트랙). 표는 늘 패널을 꽉 채운다(트랙·마디 자동 추가). Alt+휠·Alt+드래그는 트랙 높이.
-- 채널 목록: Delete 로 삭제, 0.3초 누른 채 끌어 순서 바꾸기, 왼쪽 점은 뮤트, 우클릭 메뉴(Open·Rename·Clone·Mute·Delete). 패턴 목록 우클릭은 Rename·Clone·Delete. 패턴 버튼 높이는 채널과 같은 28px. 코드는 `js/tools.js`.
+- 채널 목록: Delete 로 삭제, 0.3초 누른 채 끌어 순서 바꾸기, 왼쪽 점은 뮤트, 우클릭 메뉴(Open·Rename·Clone·Mute·Delete). 패턴 목록 우클릭은 Rename·Clone·Delete. 패턴 버튼 높이는 채널과 같은 28px. 채널·패턴도 목록을 클릭한 뒤 Ctrl+C/X/V/D(우클릭 메뉴 Copy·Paste·Clone)로 복사·붙여넣기, 다른 프로젝트에도 붙는다. 코드는 `js/tools.js`.
 - 악기 플러그인 창도 흰 톤. 머리에 Volume 노브(채널 볼륨)와 삭제 버튼.
 - 멜로디 파일 `.epmn`(JSON `{app:'ep-music', kind:'pattern'|'melody', bpm, name, len, channels:[{name,color,tonal,vol,plugin,sample,notes}]}`): Piano/Each 아래 줄의 Copy·Download 버튼 → 패턴 전체 또는 지금 악기 멜로디. Copy 후 Ctrl+V 로 붙이고, 파일은 Files 패널(폴더)이나 컴퓨터에서 Piano 칸에 끌어 놓거나 더블클릭하면 불러온다. 패턴은 새 패턴으로, 멜로디는 지금 채널에 더한다. 채널은 이름·소리로 찾고 없으면 만든다.
 - 피아노롤 편집: 빈 곳 클릭=노트 추가, 빈 곳 드래그=사각형 선택(Shift 추가), 선택 노트 드래그=함께 이동/길이, Ctrl+A/C/X/V(마우스 위치 박자에 붙임)/D, Delete, ↑↓ 반음(Shift 옥타브), ←→ 한 스텝(Shift 한 박), Esc. Ctrl+휠 가로 확대, Ctrl+Shift+휠 세로(건반 높이), 플레이리스트 Ctrl+휠. 확대 값은 `epmusic-ui` 에 저장.

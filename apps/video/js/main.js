@@ -300,15 +300,15 @@ $('#dlgExport').addEventListener('change', (e) => { if (e.target.id === 'xRange'
 $('#bExport').addEventListener('click', () => { if (!P) return; stop(); renderExport(); $('#dlgExport').showModal(); });
 $('#xGo').addEventListener('click', async () => {
   if (exporting) return; stop();
-  const ui = { cancelled: false, status: (s) => { $('#xStatus').textContent = s; }, progress: (f, s) => { $('#xBar').style.width = (f * 100).toFixed(1) + '%'; if (s) $('#xStatus').textContent = s; } };
-  exporting = ui; $('#xGo').hidden = true; $('#xCancel').textContent = 'Cancel';
+  const ui = { cancelled: false, status: (s) => { $('#xStatus').textContent = s; }, progress: (f, s) => { $('#xBar').style.width = (f * 100).toFixed(1) + '%'; btnProg($('#bExport'), f); if (s) $('#xStatus').textContent = s; } };
+  exporting = ui; btnProg($('#bExport'), 0); $('#xGo').hidden = true; $('#xCancel').textContent = 'Cancel';
   try {
     await loadFonts();
     const r = await exportMP4(ui, exportChoice());
     if (ui.cancelled) { $('#xStatus').textContent = 'Cancelled'; }
     else { ui.progress(1, `Done · ${fmtSize(r.size)}`); window.__epvLastExport = r; }
   } catch (e) { console.error(e); $('#xStatus').textContent = 'Export failed: ' + (e && e.message || e); }
-  finally { exporting = null; $('#xGo').hidden = false; $('#xCancel').textContent = 'Close'; syncPaused(); requestRender(); }
+  finally { exporting = null; setTimeout(() => btnProg($('#bExport'), null), 400); $('#xGo').hidden = false; $('#xCancel').textContent = 'Close'; syncPaused(); requestRender(); }
 });
 $('#xCancel').addEventListener('click', () => { if (exporting) exporting.cancelled = true; else $('#dlgExport').close(); });
 $('#dlgExport').addEventListener('cancel', (e) => { if (exporting) { e.preventDefault(); exporting.cancelled = true; } });

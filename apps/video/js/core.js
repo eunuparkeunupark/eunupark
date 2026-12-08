@@ -8,6 +8,12 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/* Fill a toolbar button from the bottom while something renders: f = 0..1, null clears. */
+function btnProg(el, f) {
+  if (!el) return;
+  if (f == null) { el.classList.remove('prog', 'hi'); el.style.removeProperty('--p'); el.removeAttribute('aria-busy'); return; }
+  el.classList.add('prog'); el.classList.toggle('hi', f >= 0.55); el.style.setProperty('--p', `${(clamp(f, 0, 1) * 100).toFixed(1)}%`); el.setAttribute('aria-busy', 'true');
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pad = (n) => String(n).padStart(2, '0');
 const fmt = (s) => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`; };
@@ -24,7 +30,7 @@ const IC = {
   rec: SVG('<circle cx="12" cy="12" r="6.2" fill="#e5322d" stroke="none"/>'),
   play: SVG('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none"/>'),
   pause: SVG('<rect x="7" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1" fill="currentColor" stroke="none"/>'),
-  timeline: SVG('<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 8h18M3 12h18M3 16h18M7.5 4v16M12 4v16M16.5 4v16"/>', ' style="stroke-width:1.3"'),
+  timeline: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>'),
   monitor: SVG('<rect x="3" y="4" width="18" height="12.5" rx="1.5"/><path d="M8.5 20h7M12 16.5V20"/>'),
   sliders: SVG('<path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="15" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="12" cy="8" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="18" cy="14" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/>'),
   folder: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),

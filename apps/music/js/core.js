@@ -8,6 +8,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtTime = (sec) => { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
+/* Fill a toolbar button from the bottom while something renders: f = 0..1, null clears. */
+function btnProg(el, f) {
+  if (!el) return;
+  if (f == null) { el.classList.remove('prog', 'hi'); el.style.removeProperty('--p'); el.removeAttribute('aria-busy'); return; }
+  el.classList.add('prog'); el.classList.toggle('hi', f >= 0.55); el.style.setProperty('--p', `${(clamp(f, 0, 1) * 100).toFixed(1)}%`); el.setAttribute('aria-busy', 'true');
+}
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
 
@@ -27,7 +33,7 @@ const IC = {
   play: svg('<path d="M7 4.5v15l12-7.5z"/>', 'i f'),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.5"/>', 'i f'),
   wave: svg('<path d="M3 12h1M6 9v6M9 5v14M12 8v8M15 3v18M18 9v6M21 12h0"/>'),
-  piano: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M13 4v16M18 4v16"/><path d="M6.5 4h3v9h-3zM11.5 4h3v9h-3zM16.5 4h3v9h-3z" fill="currentColor"/>'),
+  piano: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 13.5V20M15 13.5V20"/><path d="M7.3 4h3.4v9.5H7.3zM13.3 4h3.4v9.5h-3.4z" fill="currentColor" stroke-linejoin="round"/>'),
   folder: svg('<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10.5h18"/>'),
   download: svg('<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="2.2"/>'),
   gear: svg('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),

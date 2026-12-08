@@ -31,19 +31,61 @@ function channelMenu(btn, id) {
   popMenu(btn, c.name, [
     { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : 'Open', desc: 'Sound and settings' },
     { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
-    { id: 'clone', letter: 'C', name: 'Clone', desc: 'Copy with its notes' },
+    { id: 'copy', letter: 'C', name: 'Copy', desc: 'Ctrl+C' },
+    ...(CHCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${CHCLIP.ch.name}`, desc: 'Ctrl+V' }] : []),
+    { id: 'clone', letter: 'D', name: 'Clone', desc: 'Ctrl+D' },
     { id: 'mute', letter: 'M', name: c.mute ? 'Unmute' : 'Mute', desc: 'Silence this channel' },
-    { id: 'delete', letter: 'D', name: 'Delete', desc: 'Delete key' },
+    { id: 'delete', letter: 'X', name: 'Delete', desc: 'Delete key' },
   ], (a) => {
+    if (a === 'copy') copyChannel(id); else if (a === 'paste') { S.ch = id; pasteChannel(); }
     if (a === 'open') { if (c.plugin) openPlug(id); else openItem('channel', id); }
     else if (a === 'rename') openItem('channel', id);
+    else if (a === 'copy' || a === 'paste') {}
     else if (a === 'clone') cloneChannel(id);
     else if (a === 'mute') toggleMute(id);
     else if (a === 'delete') deleteChannel(id);
   });
 }
 
+/* Copy a channel (sound, plugin, mixer settings and its notes in every pattern), paste it after the current one.
+   Works across projects: notes of patterns that aren't in this project go into the current pattern. */
+function copyChannel(id) {
+  const c = chById(id); if (!c) return false;
+  const notes = {}; for (const pt of P.patterns) if ((pt.notes[id] || []).length) notes[pt.id] = JSON.parse(JSON.stringify(pt.notes[id]));
+  CHCLIP = { ch: JSON.parse(JSON.stringify(c)), notes, cur: S.pat }; CLIPKIND = 'ch';
+  toast(`Copied ${c.name}. Ctrl+V pastes it.`); return true;
+}
+function pasteChannel() {
+  const src = CHCLIP; if (!src) return;
+  edit(() => {
+    const c = JSON.parse(JSON.stringify(src.ch)); c.id = uid(); c.name = uniqueName(c.name, P.channels);
+    const at = P.channels.findIndex((x) => x.id === S.ch); P.channels.splice(at < 0 ? P.channels.length : at + 1, 0, c);
+    let placed = false;
+    for (const [pid, ns] of Object.entries(src.notes)) { const pt = patById(pid); if (pt) { pt.notes[c.id] = JSON.parse(JSON.stringify(ns)); placed = true; } }
+    if (!placed && src.notes[src.cur]) curPat().notes[c.id] = JSON.parse(JSON.stringify(src.notes[src.cur]));
+    S.ch = c.id; S.sel.clear();
+  });
+  IDX = null;
+}
+
 /* ---------- patterns ---------- */
+/* Copy a pattern with the sounds it uses, paste it as a new pattern (channels matched like melody files). */
+function copyPattern(id) {
+  const pt = patById(id); if (!pt) return false;
+  const chans = P.channels.filter((c) => (pt.notes[c.id] || []).length).map((c) => ({ id: c.id, ...chInfo(c) }));
+  PATCLIP = { name: pt.name, color: pt.color, notes: JSON.parse(JSON.stringify(pt.notes)), chans }; CLIPKIND = 'pat';
+  toast(`Copied ${pt.name}. Ctrl+V pastes it.`); return true;
+}
+function pastePattern() {
+  const src = PATCLIP; if (!src) return;
+  edit(() => {
+    const pt = { id: uid(), name: uniqueName(src.name, P.patterns), color: src.color, notes: {} };
+    for (const info of src.chans) { const c = chById(info.id) || chanFor(info); pt.notes[c.id] = (pt.notes[c.id] || []).concat(JSON.parse(JSON.stringify(src.notes[info.id] || []))); }
+    const at = P.patterns.findIndex((x) => x.id === S.pat); P.patterns.splice(at < 0 ? P.patterns.length : at + 1, 0, pt);
+    S.pat = pt.id; S.sel.clear();
+  });
+  IDX = null;
+}
 function clonePattern(id) {
   const i = P.patterns.findIndex((p) => p.id === id); if (i < 0) return;
   edit(() => {
@@ -64,9 +106,11 @@ function patternMenu(btn, id) {
   const pt = patById(id); if (!pt) return;
   popMenu(btn, pt.name, [
     { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
-    { id: 'clone', letter: 'C', name: 'Clone', desc: 'Copy with its notes' },
-    { id: 'delete', letter: 'D', name: 'Delete', desc: 'Also removes its clips' },
-  ], (a) => { if (a === 'rename') openItem('pattern', id); else if (a === 'clone') clonePattern(id); else if (a === 'delete') deletePattern(id); });
+    { id: 'copy', letter: 'C', name: 'Copy', desc: 'Ctrl+C' },
+    ...(PATCLIP ? [{ id: 'paste', letter: 'V', name: `Paste ${PATCLIP.name}`, desc: 'Ctrl+V' }] : []),
+    { id: 'clone', letter: 'D', name: 'Clone', desc: 'Ctrl+D' },
+    { id: 'delete', letter: 'X', name: 'Delete', desc: 'Also removes its clips' },
+  ], (a) => { if (a === 'copy') copyPattern(id); else if (a === 'paste') { S.pat = id; pastePattern(); } else if (a === 'rename') openItem('pattern', id); else if (a === 'clone') clonePattern(id); else if (a === 'delete') deletePattern(id); });
 }
 
 /* ---------- reorder channels: hold 0.3 s, then drag ---------- */
@@ -98,6 +142,8 @@ function chHoldDown(e) {
 
 /* ---------- melody files (.epmn) ---------- */
 let MELCLIP = null;
+let CLIPKIND = null; // what Ctrl+V pastes: 'notes' | 'mel' | 'ch' | 'pat'
+let CHCLIP = null, PATCLIP = null;
 const chInfo = (c) => ({ name: c.name, color: c.color, tonal: !!c.tonal, vol: c.vol, plugin: c.plugin ? JSON.parse(JSON.stringify(c.plugin)) : null, sample: c.sample ? { ...c.sample } : null });
 function melData(kind) {
   const pt = curPat(), ch = curCh();
@@ -145,7 +191,7 @@ function importMel(o) {
 }
 async function melCopy(kind) {
   const d = melData(kind); if (!d.channels.length) { toast('Nothing to copy yet.'); return; }
-  MELCLIP = d; CLIP = null;
+  MELCLIP = d; CLIPKIND = 'mel';
   try { await navigator.clipboard.writeText(JSON.stringify(d)); } catch {}
   toast(kind === 'melody' ? `Copied ${d.name}. Ctrl+V pastes it.` : `Copied ${d.name}. Ctrl+V pastes it as a new pattern.`);
 }
@@ -181,7 +227,14 @@ async function importMelFiles(files) {
 /* Keys: Delete on a selected channel/pattern, Ctrl+V of a copied melody. Returns true when handled. */
 function toolsKey(e) {
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 'v' && MELCLIP && !CLIP && S.focus !== 'pl' && UI.pr && UI.tab !== 'mixer') { importMel(MELCLIP); return true; }
+  const k = e.key.toLowerCase(), list = (S.focus === 'ch' || S.focus === 'pat') && UI.pr && UI.tab !== 'mixer';
+  if (mod && list && (k === 'c' || k === 'x')) { if (S.focus === 'ch') { if (copyChannel(S.ch) && k === 'x') deleteChannel(S.ch); } else if (copyPattern(S.pat) && k === 'x') deletePattern(S.pat); return true; }
+  if (mod && list && k === 'd') { if (S.focus === 'ch') cloneChannel(S.ch); else clonePattern(S.pat); return true; }
+  if (mod && k === 'v' && S.focus !== 'pl' && UI.pr && UI.tab !== 'mixer') {
+    if (CLIPKIND === 'ch' && CHCLIP) { pasteChannel(); return true; }
+    if (CLIPKIND === 'pat' && PATCLIP) { pastePattern(); return true; }
+    if (CLIPKIND === 'mel' && MELCLIP) { importMel(MELCLIP); return true; }
+  }
   if (mod || !(e.key === 'Delete' || e.key === 'Backspace')) return false;
   if (S.focus === 'ch' && S.ch && UI.pr && UI.tab !== 'mixer') { deleteChannel(S.ch); return true; }
   if (S.focus === 'pat' && S.pat && UI.pr && UI.tab !== 'mixer') { deletePattern(S.pat); return true; }
