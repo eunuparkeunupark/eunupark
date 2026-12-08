@@ -7,12 +7,13 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Music</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
 <script>window.__musicAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 :root{
   --w-app:#5b3fd6;
+  --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#d9d9d9;
   --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#666; --sel:#3d85c6; --ph:#f26b1d; --danger:#c5221f;
 }
@@ -55,22 +56,21 @@ svg.f{fill:currentColor;stroke:none}
 .ed-top{flex:none;height:52px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 2px;gap:12px}
 .ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
 .ed-top .r{justify-content:flex-end}
-.tb{width:48px;height:40px;border-radius:6px;background:var(--btn);display:grid;place-items:center;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.14)}
-.tb:hover{background:var(--btn-h)}
-.tb.on{background:var(--btn-on);color:#fff}
-.tb:disabled{opacity:.4;cursor:default;background:var(--btn)}
-.tb svg.i{width:24px;height:24px}
-.tb.bpm{width:auto;min-width:48px;padding:0 6px;font-size:13px;line-height:1.15;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;text-align:center}
+.tb{width:48px;height:40px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s}
+.tb:hover{background:#f4f4f6}
+.tb.on{background:#55555c;color:#fff}
+.tb:disabled{opacity:.45;cursor:default;background:#fff}
+.tb svg.i{width:24px;height:24px;stroke-width:2.4}
+.tb.home img{width:30px;height:30px;display:block}
+.tb.bpm{width:auto;min-width:48px;padding:0 6px;font-size:13px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;text-align:center}
 .tb.mode{width:auto;padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.06em}
-.ed-name{font-size:14px;font-weight:600;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:10px;color:#333}
-.ed-time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 2px;white-space:nowrap}
+.ed-time{font-size:13px;font-weight:600;color:#55555c;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap;min-width:84px;text-align:right}
 .tb-gap{width:10px;flex:none}
 .tb.rec{color:#e5534b;transition:box-shadow .06s}
 .tb.rec svg.i{width:18px;height:18px}
 .tb.rec.recording{background:#e5534b;color:#fff;box-shadow:0 0 0 var(--lv,0) rgba(229,83,75,.35);animation:recblink 1s steps(2) infinite}
 .tb.rec.busy{opacity:.5}
 @keyframes recblink{50%{background:#c83c35}}
-.ed-logo{flex:none;margin:0 2px}
 .ed-body{flex:1;min-height:0;display:flex;gap:14px}
 .ed-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px}
 .ed-col>section{min-height:0}
@@ -105,9 +105,9 @@ svg.f{fill:currentColor;stroke:none}
 /* playlist */
 #pl{gap:0;padding:0}
 .pats{flex:none;width:104px;border-right:1px solid #cfcfcf;display:flex;flex-direction:column;overflow-y:auto;background:#fff;padding-top:21px;box-sizing:border-box;scrollbar-width:none}
-.pats button.p{flex:none;height:40px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.pats button.p{flex:none;height:28px;border-bottom:1px solid #e2e2e2;font-size:13px;color:#fff;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
 .pats button.p.sel{background:#000!important;color:#fff!important}
-.pats button.add{flex:none;height:40px;color:#9a9a9a;font-size:20px}
+.pats button.add{flex:none;height:28px;color:#9a9a9a;font-size:20px}
 .pats button.add:hover{background:#f4f4f4;color:#333}
 .scroll{flex:1;min-width:0;overflow:auto;position:relative;overscroll-behavior:contain}
 .ruler{position:sticky;top:0;z-index:4;height:20px;background:#fff;border-bottom:1px solid #cfcfcf;cursor:pointer}
@@ -130,6 +130,19 @@ svg.f{fill:currentColor;stroke:none}
 .pill.on{background:#c9c9c9;border-color:#c9c9c9;color:#fff}
 .pill:disabled{opacity:.5;cursor:default}
 .pr-head .hint{margin-left:auto;font-size:11px;color:#9a9a9a}
+.pr-tools{flex:none;display:flex;align-items:center;gap:6px;margin:-2px 0 10px}
+.tb.sm{width:32px;height:28px;border-radius:7px}
+.tb.sm svg.i{width:17px;height:17px}
+#pr.drop .pr-body{box-shadow:0 0 0 2px var(--w-app)}
+.chs button.c{padding-left:18px!important}
+.chs .mled{position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:rgba(0,0,0,.35);box-shadow:0 0 0 1px rgba(255,255,255,.6);cursor:pointer}
+.chs .mled.on{background:#7dff8a}
+.chs .mled::before{content:'';position:absolute;inset:-8px -6px}
+.chs button.c.muted{opacity:.45}
+.chs button.c.lift{opacity:.6;outline:2px dashed #111;outline-offset:-3px}
+.chs button.c.ins{box-shadow:inset 0 3px 0 #111}
+.chs button.c.ins-end{box-shadow:inset 0 -3px 0 #111}
+.ft .th.mel{background:#8e7cc3;font:900 18px Montserrat,Inter,sans-serif}
 .pr-body{flex:1;min-height:0;display:flex;border:1px solid #cfcfcf}
 .chs{flex:none;width:116px;overflow-y:auto;overflow-x:hidden;border-right:1px solid #cfcfcf;scrollbar-width:none;padding-top:21px;box-sizing:border-box}
 .chs::-webkit-scrollbar{display:none}
@@ -212,6 +225,19 @@ dialog.pw.light{background:#fafafa;color:#333}
 .pw.light .pw-sw span{color:#222}
 .pw.light .pw-sw button{color:#888}
 .pw.light .pw-sw button:hover{color:#111}
+.pw-vol{width:34px;flex:none}
+.pw-vol svg{width:30px;height:30px}
+.pw-vol .kv{top:auto;bottom:-18px}
+.pw-del{display:grid;place-items:center;padding:0;width:30px}
+.pw-del svg.i{width:16px;height:16px;stroke-width:2.2}
+.pw-del:hover{color:var(--danger)!important}
+.pw.light .pw-oct{background:#fff;border-color:#dcdce1;color:#333}
+.pw.light .pw-kb{background:#d6d6dc}
+.pw.light .pw-kb .w{background:#fff;box-shadow:inset 0 -1px 0 #e3e3e8}
+.pw.light .pw-kb .w span{color:#9a9aa3}
+.pw.light .pw-kb .b{background:linear-gradient(#2b2b30,#45454c)}
+.pw.light .pw-kb .w.on{background:#e4ddff}.pw.light .pw-kb .b.on{background:var(--w-app)}
+dialog.pw{font-family:var(--w-font)}
 .chs-empty{margin:8px;padding:16px 6px;border:1.5px dashed #cfcfcf;border-radius:8px;font-size:12px;color:#999;text-align:center}
 .chs.drop{background:rgba(91,63,214,.08)}
 .keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
@@ -328,8 +354,9 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   .tb-gap{width:2px}
   .tb{width:34px;height:32px}
   .tb svg.i{width:19px;height:19px}
-  .ed-logo .w-logo-name,.ed-name,.ed-time{display:none}
-  .ed-logo,.ed-top .c .tb:disabled,.pr-head .hint{display:none}
+  .ed-time{min-width:0;font-size:11px}
+  .ed-top .c .tb:disabled,.pr-head .hint{display:none}
+  .tb.home img{width:22px;height:22px}
   .tb{width:32px}
   .tb.bpm{min-width:40px;font-size:11px;padding:0 4px}
   .tb.mode{padding:0 5px;font-size:9px}
@@ -370,20 +397,19 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <section id="editor" class="view" hidden>
   <div class="ed-top">
     <div class="l">
-      <span class="w-logo ed-logo" aria-label="EP Music"><span class="w-logo-name">Music</span></span>
-      <span class="ed-name" id="edName"></span>
+      <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
+      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
+      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
     </div>
     <div class="c">
+      <span class="ed-time" id="edTime" aria-label="Time"></span>
       <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
       <button class="tb rec" id="bRec" title="Record from the microphone" aria-label="Record" aria-pressed="false"></button>
       <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
       <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
-      <span class="ed-time" id="edTime"></span>
       <span class="tb-gap"></span>
       <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
       <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
-      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
-      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
     </div>
     <div class="r">
       <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
@@ -406,6 +432,10 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
         <button class="pill" data-tab="each">Each</button>
         <button class="pill" data-tab="mixer">Mixer</button>
         <span class="hint" id="prHint"></span>
+      </div>
+      <div class="pr-tools" id="prTools">
+        <button class="tb sm" id="bCopyMel" title="Copy the pattern or this instrument’s melody" aria-label="Copy" aria-haspopup="menu"></button>
+        <button class="tb sm" id="bSaveMel" title="Download the pattern or this instrument’s melody (.epmn)" aria-label="Download melody" aria-haspopup="menu"></button>
       </div>
       <div class="pr-body">
         <nav class="pats" id="pats" aria-label="Patterns"></nav>
@@ -439,7 +469,9 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <div class="pw-head">
     <span class="pw-logo" id="pwLogo"></span><span class="pw-name" id="pwName"></span>
     <span class="pw-sp"></span>
+    <div class="pw-kn pw-vol" id="pwVol" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" title="Volume (drag, wheel, double-click resets)"></div>
     <button class="pw-btn" id="pwCh">Channel</button>
+    <button class="pw-btn pw-del" id="pwDel" title="Delete this channel" aria-label="Delete channel"></button>
     <button class="pw-btn pw-x" id="pwX" aria-label="Close">&times;</button>
   </div>
   <div class="pw-body" id="pwBody"></div>
@@ -456,7 +488,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
 </dialog>
 
-<input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" hidden>
+<input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn" hidden>
 <input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" multiple hidden>
 <div id="toast" role="status"></div>
 
@@ -468,6 +500,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>
 <script defer src="js/files.js"></script>
+<script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>
 <script defer src="js/mixer.js"></script>
 <script defer src="js/record.js"></script>

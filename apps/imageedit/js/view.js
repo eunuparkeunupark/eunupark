@@ -59,7 +59,7 @@ function canvasPos() {
   return V.zoom === 'fit' ? base : { x: base.x + V.x, y: base.y + V.y };
 }
 function layout() {
-  if (!ENG || !ENG.width) return;
+  if (!ENG || !ENG.width || !IMG) return;
   const c = $('#pvCanvas'); const s = curScale(); const L = canvasPos();
   c.style.width = ENG.width + 'px'; c.style.height = ENG.height + 'px';
   c.style.transform = `translate(${L.x}px,${L.y}px) scale(${s})`;

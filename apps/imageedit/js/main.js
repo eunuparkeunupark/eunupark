@@ -21,7 +21,7 @@ async function openProject(id) {
   const p = store.list.find((x) => x.id === id);
   if (!p) { location.hash = ''; return; }
   P = p; S = normalize(p.s); off.clear(); presetState = null; IMG = null; histInit();
-  $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = p.name; document.title = `${p.name} — Image Edit`;
+  $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} — Image Edit`;
   updateButtons(); renderPanel();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}
@@ -96,7 +96,7 @@ function openSettings() {
   $('#dlgSettings').showModal();
 }
 async function saveSettings() {
-  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); $('#edName').textContent = P.name; }
+  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); document.title = `${P.name} — Image Edit`; }
   const q = +$('#sQ').value; $('#dlgSettings').close();
   if (q !== previewMax) { previewMax = q; localStorage.setItem('epimage-pq', String(q)); if (IMG) await viewSetImage(); }
   saveNow();
@@ -133,7 +133,7 @@ function panelSize(save) {
   document.addEventListener('paste', (e) => { if (!$('#home').hidden) { const f = [...(e.clipboardData?.files || [])][0]; if (f) newFromFile(f); } });
 
   // 편집기
-  $('#edLogo').addEventListener('click', () => { location.hash = ''; });
+  $('#bHome').addEventListener('click', () => { location.hash = ''; });
   $('#bUndo').addEventListener('click', undo); $('#bRedo').addEventListener('click', redo);
   $('#bCompare').addEventListener('click', () => { V.compare = !V.compare; updateButtons(); draw(); });
   $('#bClip').addEventListener('click', toggleClip);

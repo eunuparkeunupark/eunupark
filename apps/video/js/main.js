@@ -87,6 +87,7 @@ $('#bSettings').addEventListener('click', () => {
   $('#dlgSettings').showModal();
 });
 $('#sHome').addEventListener('click', () => { $('#dlgSettings').close(); location.hash = ''; });
+$('#bHome').addEventListener('click', () => { if (playing) stop(); location.hash = ''; });
 $('#sOk').addEventListener('click', () => {
   const name = $('#sName').value.trim() || P.name; const w = even($('#sW').value), h = even($('#sH').value);
   const fps = +$('#sFps').value || 30; const bg = $('#sBg').value;
@@ -95,7 +96,7 @@ $('#sOk').addEventListener('click', () => {
     pushUndo(snap());
     for (const c of P.clips) if (c.props && 'x' in c.props) { c.props.x = Math.round(c.props.x * kx); c.props.y = Math.round(c.props.y * ky); if (c.kind === 'text') c.props.size = Math.max(1, Math.round(c.props.size * ky)); }
   }
-  Object.assign(P, { name, w, h, fps, bg }); $('#edName').textContent = name;
+  Object.assign(P, { name, w, h, fps, bg }); document.title = name + ' · Video Edit';
   $('#dlgSettings').close(); fitPreview(); changed(); saveNow();
 });
 
@@ -341,7 +342,7 @@ async function createProject(w, h) {
 async function openEditor(p) {
   P = normalize(p); SEL = null; SELS = new Set(); TRSEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; rate = 1; pps = 60;
   $('#xRange').dataset.touched = '';
-  $('#home').hidden = true; $('#editor').hidden = false; $('#edName').textContent = P.name; document.title = P.name + ' · Video Edit';
+  $('#home').hidden = true; $('#editor').hidden = false; document.title = P.name + ' · Video Edit';
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; updUndo();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };

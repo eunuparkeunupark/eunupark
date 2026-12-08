@@ -9,7 +9,7 @@ function renderChannels() {
   el.innerHTML = P.channels.map((c) => {
     const plug = !!c.plugin, miss = !plug && c.sample && AU.missing.has(c.sample.key), empty = !plug && !c.sample;
     const tip = plug ? `${PLUGINS[c.plugin.id]?.name || c.plugin.id} plugin` : empty ? 'Drop a sound file here' : miss ? `${c.sample.name} isn’t in this browser — drop it here again` : c.sample.name;
-    return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}${empty ? ' empty' : ''}${plug ? ' plug' : ''}" data-ch="${c.id}" style="--cc:${c.color}" title="${esc(tip)} · double-click to edit">${esc(c.name)}</button>`;
+    return `<button class="c${c.id === S.ch ? ' sel' : ''}${miss ? ' miss' : ''}${empty ? ' empty' : ''}${plug ? ' plug' : ''}${c.mute ? ' muted' : ''}" data-ch="${c.id}" style="--cc:${c.color}" title="${esc(tip)} · double-click to edit · right-click for more · hold to reorder"><i class="mled${c.mute ? '' : ' on'}" data-mute="${c.id}" title="${c.mute ? 'Unmute' : 'Mute'}"></i>${esc(c.name)}</button>`;
   }).join('') + (P.channels.length ? '' : '<div class="chs-empty">Drag sounds here</div>')
     + '<button class="add" id="bAddPlug" title="Add a plugin" aria-label="Add a plugin" aria-haspopup="menu">+</button>';
 }
@@ -22,7 +22,7 @@ function renderPiano() {
   $('#prHint').textContent = UI.tab === 'piano'
     ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a plugin with + or drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
-  $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer';
+  $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; $('#prTools').hidden = UI.tab === 'mixer';
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
   else if (UI.tab === 'each') renderEach(); else renderRoll();
 }
@@ -126,6 +126,7 @@ function selNotes() { const ch = curCh(); if (!ch) return []; const ns = notesOf
 function copySel() {
   const sel = selNotes(); if (!sel.length) return false;
   const t0 = Math.min(...sel.map((n) => n.t)), t1 = Math.max(...sel.map((n) => n.t + n.len));
+  MELCLIP = null;
   CLIP = { notes: sel.map((n) => ({ t: n.t - t0, len: n.len, key: n.key, vel: n.vel ?? 100 })), from: t0, span: t1 - t0 };
   return true;
 }
@@ -290,7 +291,8 @@ function initPiano() {
   });
   chs.addEventListener('dragleave', (e) => { if (!chs.contains(e.relatedTarget)) clearDrop(); });
   chs.addEventListener('drop', async (e) => {
-    e.preventDefault(); clearDrop();
+    clearDrop(); if (dropHasMel(e.dataTransfer)) return; // the panel imports melody files
+    e.preventDefault(); e.stopPropagation();
     const b = e.target.closest('[data-ch]');
     const samples = await samplesFromDrop(e.dataTransfer);
     if (!samples.length) { toast('Drop sound files (wav, mp3…).'); return; }

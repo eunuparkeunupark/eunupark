@@ -1,0 +1,224 @@
+'use strict';
+/* Channel and pattern tools (FL-style): delete / clone / mute / reorder channels, pattern menu,
+   and melody files (.epmn): copy or download a pattern or one instrument's notes, then drop the file back in. */
+
+/* ---------- channels ---------- */
+function deleteChannel(id) {
+  const i = P.channels.findIndex((c) => c.id === id); if (i < 0) return;
+  edit(() => {
+    P.channels.splice(i, 1);
+    for (const pt of P.patterns) delete pt.notes[id];
+    S.ch = (P.channels[i] || P.channels[i - 1] || {}).id || null; S.sel.clear();
+  });
+}
+function uniqueName(base, list) {
+  const names = new Set(list.map((x) => x.name)); if (!names.has(base)) return base;
+  const stem = base.replace(/ \d+$/, ''); for (let n = 2; ; n++) if (!names.has(`${stem} ${n}`)) return `${stem} ${n}`;
+}
+function cloneChannel(id) {
+  const i = P.channels.findIndex((c) => c.id === id); if (i < 0) return;
+  edit(() => {
+    const c = JSON.parse(JSON.stringify(P.channels[i])); c.id = uid(); c.name = uniqueName(c.name, P.channels);
+    P.channels.splice(i + 1, 0, c);
+    for (const pt of P.patterns) if (pt.notes[id]) pt.notes[c.id] = JSON.parse(JSON.stringify(pt.notes[id]));
+    S.ch = c.id; S.sel.clear();
+  });
+}
+function toggleMute(id) { const c = chById(id); if (c) edit(() => { c.mute = !c.mute; }); }
+
+function channelMenu(btn, id) {
+  const c = chById(id); if (!c) return;
+  popMenu(btn, c.name, [
+    { id: 'open', letter: 'O', name: c.plugin ? 'Open plugin' : 'Open', desc: 'Sound and settings' },
+    { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
+    { id: 'clone', letter: 'C', name: 'Clone', desc: 'Copy with its notes' },
+    { id: 'mute', letter: 'M', name: c.mute ? 'Unmute' : 'Mute', desc: 'Silence this channel' },
+    { id: 'delete', letter: 'D', name: 'Delete', desc: 'Delete key' },
+  ], (a) => {
+    if (a === 'open') { if (c.plugin) openPlug(id); else openItem('channel', id); }
+    else if (a === 'rename') openItem('channel', id);
+    else if (a === 'clone') cloneChannel(id);
+    else if (a === 'mute') toggleMute(id);
+    else if (a === 'delete') deleteChannel(id);
+  });
+}
+
+/* ---------- patterns ---------- */
+function clonePattern(id) {
+  const i = P.patterns.findIndex((p) => p.id === id); if (i < 0) return;
+  edit(() => {
+    const pt = JSON.parse(JSON.stringify(P.patterns[i])); pt.id = uid(); pt.name = uniqueName(pt.name, P.patterns);
+    pt.color = PALETTE[(P.patterns.length + 3) % PALETTE.length];
+    P.patterns.splice(i + 1, 0, pt); S.pat = pt.id; S.sel.clear();
+  });
+}
+function deletePattern(id) {
+  if (P.patterns.length < 2) { toast('A project needs at least one pattern.'); return; }
+  const i = P.patterns.findIndex((p) => p.id === id); if (i < 0) return;
+  edit(() => {
+    P.patterns.splice(i, 1); P.clips = P.clips.filter((c) => c.pattern !== id);
+    S.pat = (P.patterns[i] || P.patterns[i - 1]).id; S.sel.clear();
+  });
+}
+function patternMenu(btn, id) {
+  const pt = patById(id); if (!pt) return;
+  popMenu(btn, pt.name, [
+    { id: 'rename', letter: 'R', name: 'Rename / color', desc: 'Name and color' },
+    { id: 'clone', letter: 'C', name: 'Clone', desc: 'Copy with its notes' },
+    { id: 'delete', letter: 'D', name: 'Delete', desc: 'Also removes its clips' },
+  ], (a) => { if (a === 'rename') openItem('pattern', id); else if (a === 'clone') clonePattern(id); else if (a === 'delete') deletePattern(id); });
+}
+
+/* ---------- reorder channels: hold 0.3 s, then drag ---------- */
+let CHDRAG = null;
+function chHoldDown(e) {
+  const b = e.target.closest('[data-ch]'); if (!b || e.button !== 0) return;
+  const id = b.dataset.ch, x0 = e.clientX, y0 = e.clientY;
+  const st = { id, lifted: false, to: -1 };
+  const btns = () => $$('#chs [data-ch]');
+  const target = (y) => { const bs = btns(); let k = bs.length; for (let i = 0; i < bs.length; i++) { const r = bs[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { k = i; break; } } return k; };
+  const mark = () => btns().forEach((x, i) => { x.classList.toggle('ins', i === st.to); x.classList.toggle('ins-end', st.to === btns().length && i === btns().length - 1); });
+  const timer = setTimeout(() => { st.lifted = true; CHDRAG = st; b.classList.add('lift'); document.body.style.cursor = 'grabbing'; }, 300);
+  const mv = (ev) => {
+    if (!st.lifted) { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 6) cancel(); return; }
+    ev.preventDefault(); st.to = target(ev.clientY); mark();
+  };
+  const cancel = () => { clearTimeout(timer); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); };
+  const up = () => {
+    cancel(); document.body.style.cursor = '';
+    if (!st.lifted) return;
+    st.done = performance.now(); setTimeout(() => { if (CHDRAG === st) CHDRAG = null; }, 400);
+    btns().forEach((x) => x.classList.remove('ins', 'ins-end', 'lift'));
+    const from = P.channels.findIndex((c) => c.id === id); let to = st.to;
+    if (from < 0 || to < 0 || to === from || to === from + 1) return;
+    edit(() => { const [c] = P.channels.splice(from, 1); if (to > from) to--; P.channels.splice(to, 0, c); S.ch = c.id; });
+  };
+  addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
+}
+
+/* ---------- melody files (.epmn) ---------- */
+let MELCLIP = null;
+const chInfo = (c) => ({ name: c.name, color: c.color, tonal: !!c.tonal, vol: c.vol, plugin: c.plugin ? JSON.parse(JSON.stringify(c.plugin)) : null, sample: c.sample ? { ...c.sample } : null });
+function melData(kind) {
+  const pt = curPat(), ch = curCh();
+  const chans = kind === 'melody' ? (ch ? [ch] : []) : P.channels.filter((c) => (pt.notes[c.id] || []).length);
+  return {
+    app: 'ep-music', v: 1, kind, bpm: P.bpm, name: kind === 'melody' && ch ? ch.name : pt.name, len: patLen(pt),
+    channels: chans.map((c) => ({ ...chInfo(c), notes: (pt.notes[c.id] || []).map((n) => ({ t: n.t, len: n.len, key: n.key, vel: n.vel ?? 100 })) })),
+  };
+}
+function parseMel(text) {
+  try { const o = JSON.parse(text); return o && o.app === 'ep-music' && Array.isArray(o.channels) ? o : null; } catch { return null; }
+}
+const cleanNotes = (ns) => (Array.isArray(ns) ? ns : []).filter((n) => n && isFinite(n.t) && isFinite(n.len) && isFinite(n.key))
+  .map((n) => ({ t: Math.max(0, Math.round(n.t)), len: Math.max(1, Math.round(n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));
+/* Find a channel for a file's channel: same name and same sound, then same plugin, else make one. */
+function chanFor(info) {
+  const same = (c) => (info.plugin ? c.plugin && c.plugin.id === info.plugin.id : info.sample ? c.sample && c.sample.key === info.sample.key : !c.plugin && !c.sample);
+  let c = P.channels.find((x) => x.name === info.name && same(x)) || (info.plugin && P.channels.find((x) => x.plugin && x.plugin.id === info.plugin.id));
+  if (c) return c;
+  const color = /^#[0-9a-f]{6}$/i.test(info.color || '') ? info.color : PALETTE[P.channels.length % PALETTE.length];
+  const name = uniqueName(String(info.name || 'Channel').slice(0, 40), P.channels);
+  if (info.plugin && PLUGINS[info.plugin.id]) { c = plugChan(info.plugin.id, name, color); if (info.plugin.params) c.plugin.params = { ...c.plugin.params, ...info.plugin.params }; }
+  else c = chan(name, color, { tonal: !!info.tonal, sample: info.sample && info.sample.key ? { key: String(info.sample.key), name: String(info.sample.name || '') } : null });
+  if (isFinite(info.vol)) c.vol = clamp(+info.vol, 0, 100);
+  P.channels.push(c);
+  return c;
+}
+function importMel(o) {
+  if (!P || !o) return;
+  const list = o.channels.filter((x) => x && typeof x === 'object'); if (!list.length) { toast('That file has no notes.'); return; }
+  edit(() => {
+    if (o.kind === 'melody') {
+      const info = list[0], ch = curCh() || chanFor(info), pt = curPat(), ns = pt.notes[ch.id] || (pt.notes[ch.id] = []);
+      const start = ns.length; for (const n of cleanNotes(info.notes)) ns.push(n);
+      S.ch = ch.id; S.sel = new Set(Array.from({ length: ns.length - start }, (_, j) => start + j));
+      toast(`Added ${ns.length - start} notes to ${ch.name}.`);
+    } else {
+      const pt = { id: uid(), name: uniqueName(String(o.name || 'Pattern').slice(0, 40), P.patterns), color: PALETTE[(P.patterns.length + 3) % PALETTE.length], notes: {} };
+      for (const info of list) { const c = chanFor(info); pt.notes[c.id] = (pt.notes[c.id] || []).concat(cleanNotes(info.notes)); }
+      P.patterns.push(pt); S.pat = pt.id; S.sel.clear();
+      toast(`Added pattern ${pt.name}.`);
+    }
+  });
+  IDX = null;
+}
+async function melCopy(kind) {
+  const d = melData(kind); if (!d.channels.length) { toast('Nothing to copy yet.'); return; }
+  MELCLIP = d; CLIP = null;
+  try { await navigator.clipboard.writeText(JSON.stringify(d)); } catch {}
+  toast(kind === 'melody' ? `Copied ${d.name}. Ctrl+V pastes it.` : `Copied ${d.name}. Ctrl+V pastes it as a new pattern.`);
+}
+function melSave(kind) {
+  const d = melData(kind); if (!d.channels.length) { toast('Nothing to save yet.'); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' }));
+  a.download = `${d.name.replace(/[\\/:*?"<>|]+/g, '_')}.epmn`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function melMenu(btn, act) {
+  if ($('#plugMenu')) { closePlugMenu(); return; }
+  const pt = curPat(), ch = curCh();
+  const items = [{ id: 'pattern', letter: 'P', name: 'Pattern', desc: `Every instrument in ${pt.name}` }];
+  if (ch) items.push({ id: 'melody', letter: (ch.name[0] || 'M').toUpperCase(), name: `${ch.name} melody`, desc: 'Only this instrument' });
+  popMenu(btn, act === 'copy' ? 'Copy' : 'Download', items, (k) => (act === 'copy' ? melCopy(k) : melSave(k)));
+}
+const isMelName = (n) => /\.epmn$/i.test(n || '');
+function dropHasMel(dt) {
+  const ids = (dt.getData(FP_MIME) || '').split('\n').filter(Boolean);
+  if (ids.some((id) => FP.byId.get(id)?.kind === 'mel')) return true;
+  return [...(dt.files || [])].some((f) => isMelName(f.name));
+}
+async function melFromDrop(dt) {
+  const files = [];
+  for (const id of (dt.getData(FP_MIME) || '').split('\n').filter(Boolean)) { const en = FP.byId.get(id); if (en && en.kind === 'mel') try { files.push(await en.handle.getFile()); } catch {} }
+  for (const f of dt.files || []) if (isMelName(f.name)) files.push(f);
+  return files;
+}
+async function importMelFiles(files) {
+  for (const f of files) { const o = parseMel(await f.text()); if (o) importMel(o); else toast(`${f.name} isn’t an EP Music melody file.`); }
+}
+
+/* Keys: Delete on a selected channel/pattern, Ctrl+V of a copied melody. Returns true when handled. */
+function toolsKey(e) {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'v' && MELCLIP && !CLIP && S.focus !== 'pl' && UI.pr && UI.tab !== 'mixer') { importMel(MELCLIP); return true; }
+  if (mod || !(e.key === 'Delete' || e.key === 'Backspace')) return false;
+  if (S.focus === 'ch' && S.ch && UI.pr && UI.tab !== 'mixer') { deleteChannel(S.ch); return true; }
+  if (S.focus === 'pat' && S.pat && UI.pr && UI.tab !== 'mixer') { deletePattern(S.pat); return true; }
+  return false;
+}
+
+function initTools() {
+  const chs = $('#chs'), pats = $('#pats'), pr = $('#pr');
+  // where the last click was decides what Delete / Ctrl+V act on
+  chs.addEventListener('pointerdown', (e) => { S.focus = 'ch'; if (!e.target.closest('[data-mute]')) chHoldDown(e); });
+  pats.addEventListener('pointerdown', () => { S.focus = 'pat'; });
+  $('#prScroll').addEventListener('pointerdown', () => { S.focus = 'notes'; });
+  // a drag that just reordered, or a mute LED, should not also select/open the channel
+  chs.addEventListener('click', (e) => {
+    const m = e.target.closest('[data-mute]');
+    if (m) { e.stopImmediatePropagation(); toggleMute(m.dataset.mute); return; }
+    if (CHDRAG && CHDRAG.done) { e.stopImmediatePropagation(); CHDRAG = null; }
+  }, true);
+  chs.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-ch]'); if (!b) return; e.preventDefault(); S.focus = 'ch'; S.ch = b.dataset.ch; renderPiano(); channelMenu($(`#chs [data-ch="${b.dataset.ch}"]`) || b, b.dataset.ch); });
+  pats.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-pat]'); if (!b) return; e.preventDefault(); S.focus = 'pat'; S.pat = b.dataset.pat; renderPiano(); renderPlaylist(); patternMenu($(`#pats [data-pat="${b.dataset.pat}"]`) || b, b.dataset.pat); });
+
+  $('#bCopyMel').innerHTML = IC.copy; $('#bSaveMel').innerHTML = IC.download;
+  $('#bCopyMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'copy'));
+  $('#bSaveMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'save'));
+
+  // drop a .epmn (from the Files panel or the computer) anywhere on the piano panel; sounds dropped on the grid become channels
+  const accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
+  pr.addEventListener('dragover', (e) => { if (!accepts(e.dataTransfer) || UI.tab === 'mixer') return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; pr.classList.add('drop'); });
+  pr.addEventListener('dragleave', (e) => { if (!pr.contains(e.relatedTarget)) pr.classList.remove('drop'); });
+  pr.addEventListener('drop', async (e) => {
+    pr.classList.remove('drop');
+    if (UI.tab === 'mixer' || !accepts(e.dataTransfer)) return;
+    e.preventDefault();
+    const dt = e.dataTransfer;
+    if (dropHasMel(dt)) { await importMelFiles(await melFromDrop(dt)); return; }
+    if (e.target.closest('#chs')) return; // the channel list handles sounds itself
+    const samples = await samplesFromDrop(dt);
+    if (samples.length) dropSamples(samples, null); else toast('Drop sound files or .epmn melody files.');
+  });
+}

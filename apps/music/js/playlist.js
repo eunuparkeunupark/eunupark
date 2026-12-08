@@ -30,8 +30,11 @@ function clipSvg(c, pt, shapes) {
 
 function renderPlaylist() {
   renderPatterns();
-  const g = $('#plGrid'), ruler = $('#plRuler');
-  const bars = Math.max(32, Math.ceil(songEnd() / 16) + 8), W = bars * 16 * PL.sw;
+  const g = $('#plGrid'), ruler = $('#plRuler'), box = $('#plScroll');
+  // the table always fills the panel: enough bars for the width and enough tracks for the height
+  const bars = Math.max(32, Math.ceil(songEnd() / 16) + 8, Math.ceil((box.clientWidth || 0) / (16 * PL.sw)) + 1), W = bars * 16 * PL.sw;
+  const need = Math.ceil(Math.max(0, (box.clientHeight || 0) - 20) / PL.th);
+  while (P.tracks.length < need) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}` });
   g.style.setProperty('--sw', PL.sw + 'px'); g.style.setProperty('--th', PL.th + 'px');
   g.style.width = W + 'px'; ruler.style.width = W + 'px';
   ruler.innerHTML = Array.from({ length: bars }, (_, i) => `<span style="left:${i * 16 * PL.sw}px">${i + 1}</span>`).join('');
@@ -39,9 +42,9 @@ function renderPlaylist() {
   let h = P.tracks.map((t) => `<div class="lane" data-track="${t.id}"></div>`).join('');
   for (const c of P.clips) {
     const pt = patById(c.pattern), ti = P.tracks.findIndex((t) => t.id === c.track); if (!pt || ti < 0) continue;
-    h += `<div class="clip${c.id === S.clip ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
+    h += `<div class="clip${S.clips.has(c.id) ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
   }
-  h += '<div class="ph" id="plPh" hidden></div>';
+  h += '<div class="marq" id="plMarq" hidden></div><div class="ph" id="plPh" hidden></div>';
   g.innerHTML = h;
   drawPlayhead();
 }
@@ -51,8 +54,84 @@ function plPoint(e) {
   return { step: Math.max(0, Math.floor((e.clientX - r.left) / PL.sw)), ti: clamp(Math.floor((e.clientY - r.top) / PL.th), 0, P.tracks.length - 1) };
 }
 const snapDown = (s) => Math.floor(s / PL.snap) * PL.snap;
+const trackIdx = (c) => P.tracks.findIndex((t) => t.id === c.track);
+const selClips = () => P.clips.filter((c) => S.clips.has(c.id));
+function ensureTracks(n) { while (P.tracks.length < n) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}` }); }
+
+/* Row height: Alt+wheel or Alt+drag. */
+function setTrackH(th) {
+  th = Math.round(clamp(th, 24, 120)); if (th === PL.th) return;
+  PL.th = th; UI.thpl = th; saveUI(); renderPlaylist();
+}
+
+/* ---------- PlayTable clipboard and keys (like the piano roll) ---------- */
+let PLCLIP = null; // { items: [{ dt, pattern, ds, len }], span, from, ti0 }
+function copyClips() {
+  const sel = selClips(); if (!sel.length) return false;
+  const from = Math.min(...sel.map((c) => c.start)), to = Math.max(...sel.map((c) => c.start + c.len)), ti0 = Math.min(...sel.map(trackIdx));
+  PLCLIP = { items: sel.map((c) => ({ dt: trackIdx(c) - ti0, pattern: c.pattern, ds: c.start - from, len: c.len })), span: to - from, from, ti0 };
+  return true;
+}
+function pasteClips(at, ti) {
+  if (!PLCLIP) return;
+  edit(() => {
+    ensureTracks(ti + Math.max(...PLCLIP.items.map((x) => x.dt)) + 1);
+    S.clips = new Set();
+    for (const x of PLCLIP.items) {
+      if (!patById(x.pattern)) continue;
+      const c = { id: uid(), track: P.tracks[ti + x.dt].id, pattern: x.pattern, start: at + x.ds, len: x.len };
+      P.clips.push(c); S.clips.add(c.id); S.clip = c.id;
+    }
+  });
+}
+function deleteClips(ids) { const del = new Set(ids); if (!del.size) return; edit(() => { P.clips = P.clips.filter((c) => !del.has(c.id)); S.clips = new Set(); S.clip = null; }); }
+function playlistKey(e) {
+  if (S.focus !== 'pl' || !UI.pl) return false;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), bar = 16;
+  const after = () => PLCLIP.from + Math.ceil(PLCLIP.span / bar) * bar;
+  if (mod && k === 'a') { S.clips = new Set(P.clips.map((c) => c.id)); renderPlaylist(); return true; }
+  if (mod && k === 'c') { if (copyClips()) toast(`Copied ${PLCLIP.items.length} clip${PLCLIP.items.length > 1 ? 's' : ''}.`); return true; }
+  if (mod && k === 'x') { if (copyClips()) deleteClips([...S.clips]); return true; }
+  if (mod && k === 'v') {
+    if (!PLCLIP) return true;
+    if (PL.mouse) pasteClips(snapDown(PL.mouse.step), PL.mouse.ti); else pasteClips(after(), PLCLIP.ti0);
+    return true;
+  }
+  if (mod && k === 'd') { if (copyClips()) pasteClips(after(), PLCLIP.ti0); return true; }
+  if (mod) return false;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.clips.size) { deleteClips([...S.clips]); return true; }
+  if (e.key === 'Escape' && S.clips.size) { S.clips = new Set(); renderPlaylist(); return true; }
+  const mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+  if (mv && S.clips.size) {
+    const sel = selClips(), ds = mv[0] * (e.shiftKey ? bar : PL.snap), dt = mv[1];
+    if (sel.some((c) => c.start + ds < 0 || trackIdx(c) + dt < 0)) return true;
+    edit(() => { ensureTracks(Math.max(...sel.map(trackIdx)) + dt + 1); sel.forEach((c) => { const ti = trackIdx(c) + dt; c.start += ds; c.track = P.tracks[ti].id; }); });
+    return true;
+  }
+  return false;
+}
+
+/* Drag on empty space: select the clips inside the rectangle (Shift adds). A click without moving places a clip. */
+function plMarquee(e) {
+  const g = $('#plGrid'), r = g.getBoundingClientRect(), x0 = e.clientX - r.left, y0 = e.clientY - r.top, box = $('#plMarq');
+  const base = e.shiftKey ? new Set(S.clips) : new Set();
+  drag(e, (dx, dy) => {
+    const L = Math.min(x0, x0 + dx), T = Math.min(y0, y0 + dy), W = Math.abs(dx), H = Math.abs(dy);
+    Object.assign(box.style, { left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px' }); box.hidden = false;
+    S.clips = new Set(base);
+    for (const c of P.clips) { const ti = trackIdx(c), cx = c.start * PL.sw, cy = ti * PL.th; if (ti >= 0 && cx < L + W && cx + c.len * PL.sw > L && cy < T + H && cy + PL.th > T) S.clips.add(c.id); }
+    $$('#plGrid .clip').forEach((el) => el.classList.toggle('sel', S.clips.has(el.dataset.clip)));
+  }, (moved) => {
+    box.hidden = true;
+    if (moved) return;
+    const pt = curPat(); if (!pt) return;
+    const { step, ti } = plPoint(e);
+    edit(() => { const c = { id: uid(), track: P.tracks[ti].id, pattern: pt.id, start: snapDown(step), len: patLen(pt) }; P.clips.push(c); S.clip = c.id; S.clips = new Set([c.id]); S.sel.clear(); });
+  });
+}
 
 function initPlaylist() {
+  if (UI.thpl) PL.th = clamp(+UI.thpl, 24, 120);
   $('#pats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-pat]');
     if (b) { if (dbl('pat' + b.dataset.pat)) { openItem('pattern', b.dataset.pat); return; } S.pat = b.dataset.pat; S.sel.clear(); renderPatterns(); renderPiano(); return; }
@@ -65,45 +144,58 @@ function initPlaylist() {
   const g = $('#plGrid');
   g.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    e.preventDefault();
-    const el = e.target.closest('[data-clip]');
-    let c;
-    if (el) {
-      c = P.clips.find((x) => x.id === el.dataset.clip); if (!c) return;
-      if (dbl('clip' + c.id)) { S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
-      S.clip = c.id; S.sel.clear(); S.pat = c.pattern;
-      if (e.target.classList.contains('rs')) {
-        const len0 = c.len; beginEdit();
-        drag(e, (dx) => { c.len = Math.max(PL.snap, Math.round((len0 + dx / PL.sw) / PL.snap) * PL.snap); renderPlaylist(); }, () => { endEdit(); renderPlaylist(); renderPiano(); });
-        renderPlaylist(); renderPiano(); return;
-      }
-    } else {
-      const pt = curPat(); if (!pt) return;
-      const { step, ti } = plPoint(e);
-      beginEdit();
-      c = { id: uid(), track: P.tracks[ti].id, pattern: pt.id, start: snapDown(step), len: patLen(pt) };
-      P.clips.push(c); S.clip = c.id; S.sel.clear();
+    e.preventDefault(); S.focus = 'pl';
+    if (e.altKey) { // Alt+drag: row height
+      const th0 = PL.th, rows = Math.max(1, plPoint(e).ti + 1);
+      drag(e, (dx, dy) => setTrackH(th0 + dy / rows));
+      return;
     }
-    const s0 = c.start, t0 = P.tracks.findIndex((t) => t.id === c.track);
-    if (el) beginEdit();
-    renderPlaylist(); renderPiano();
+    const el = e.target.closest('[data-clip]');
+    if (!el) { plMarquee(e); return; }
+    const c = P.clips.find((x) => x.id === el.dataset.clip); if (!c) return;
+    if (dbl('clip' + c.id)) { S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
+    if (e.ctrlKey || e.metaKey) { if (S.clips.has(c.id)) S.clips.delete(c.id); else S.clips.add(c.id); S.clip = c.id; renderPlaylist(); return; }
+    const was = S.clips.has(c.id);
+    if (e.shiftKey) S.clips.add(c.id); else if (!was) S.clips = new Set([c.id]);
+    S.clip = c.id; S.sel.clear(); S.pat = c.pattern;
+    const sel = selClips();
+    beginEdit(); renderPlaylist(); renderPiano();
+    if (e.target.classList.contains('rs')) {
+      const len0 = new Map(sel.map((x) => [x.id, x.len]));
+      drag(e, (dx) => { const d = Math.round(dx / PL.sw / PL.snap) * PL.snap; sel.forEach((x) => { x.len = Math.max(PL.snap, len0.get(x.id) + d); }); renderPlaylist(); },
+        () => { endEdit(); renderPlaylist(); renderPiano(); });
+      return;
+    }
+    const s0 = new Map(sel.map((x) => [x.id, x.start])), t0 = new Map(sel.map((x) => [x.id, trackIdx(x)]));
+    const minS = Math.min(...s0.values()), minT = Math.min(...t0.values());
     drag(e, (dx, dy) => {
-      c.start = Math.max(0, s0 + Math.round(dx / PL.sw / PL.snap) * PL.snap);
-      c.track = P.tracks[clamp(t0 + Math.round(dy / PL.th), 0, P.tracks.length - 1)].id;
+      const ds = Math.max(-minS, Math.round(dx / PL.sw / PL.snap) * PL.snap), dt = Math.max(-minT, Math.round(dy / PL.th));
+      ensureTracks(Math.max(...t0.values()) + dt + 1);
+      sel.forEach((x) => { x.start = s0.get(x.id) + ds; x.track = P.tracks[t0.get(x.id) + dt].id; });
       renderPlaylist();
-    }, () => { endEdit(); renderPlaylist(); });
+    }, (moved) => {
+      endEdit();
+      if (!moved && was && !e.shiftKey && S.clips.size > 1) S.clips = new Set([c.id]); // click inside a group: keep just this one
+      renderPlaylist();
+    });
   });
+  g.addEventListener('pointermove', (e) => { PL.mouse = plPoint(e); });
+  g.addEventListener('pointerleave', () => { PL.mouse = null; });
   g.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     const el = e.target.closest('[data-clip]'); if (!el) return;
-    edit(() => { P.clips = P.clips.filter((x) => x.id !== el.dataset.clip); });
+    deleteClips([el.dataset.clip]);
   });
   $('#plScroll').addEventListener('wheel', (e) => {
+    if (e.altKey) { e.preventDefault(); setTrackH(PL.th * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15)); return; }
     if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
     const box = $('#plScroll'), r = box.getBoundingClientRect(), step = (e.clientX - r.left + box.scrollLeft) / PL.sw;
     const sw = +clamp(PL.sw * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15), 2, 24).toFixed(2); if (sw === PL.sw) return;
     PL.sw = sw; UI.zpl = sw; saveUI(); renderPlaylist(); box.scrollLeft = step * sw - (e.clientX - r.left);
   }, { passive: false });
+  // keep the table filling the panel when it is resized (gutter, window, panels toggled)
+  let rq = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (P && UI.pl && !$('#editor').hidden) renderPlaylist(); }); }).observe($('#plScroll'));
   $('#plRuler').addEventListener('pointerdown', (e) => {
     const r = $('#plRuler').getBoundingClientRect();
     PB.cursor = Math.max(0, Math.floor((e.clientX - r.left) / PL.sw / 16) * 16);

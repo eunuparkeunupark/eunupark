@@ -7,11 +7,12 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Image Edit</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
 <script>window.__imgAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 :root{
+  --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --w-app:#7b52c4;
   --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#e2e2e2;
   --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#555; --sel:#3d85c6; --danger:#c5221f;
@@ -57,18 +58,18 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tb-gap{width:10px;flex:none}
 .ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
 .ed-top .r{justify-content:flex-end}
-.ed-logo{flex:none;cursor:pointer;margin:0 2px}
-.ed-name{font-size:14px;font-weight:600;color:#333;margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tb{width:36px;height:32px;border-radius:7px;background:var(--btn);display:grid;place-items:center;color:#111;box-shadow:0 1px 2px rgba(0,0,0,.14)}
-.tb:hover{background:var(--btn-h)}
-.tb.on{background:var(--btn-on);color:#fff}
-.tb:disabled{opacity:.35;cursor:default}
+.tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s;--ic-bg:#fff}
+.tb:hover{background:#f4f4f6;--ic-bg:#f4f4f6}
+.tb.on{background:#55555c;color:#fff;--ic-bg:#55555c}
+.tb:disabled{opacity:.45;cursor:default;background:#fff}
+.tb svg.i{width:22px;height:22px;stroke-width:2.4}
+.tb.home img{width:28px;height:28px;display:block}
 .tb.txt{width:auto;padding:0 10px;font-size:12px;font-weight:700}
 .ed-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:14px}
 #editor.nopanel .ed-body{grid-template-columns:minmax(0,1fr)}
 #editor.nopanel #panel{display:none}
 @media (max-width:860px){.ed-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46%}}
-@media (max-width:760px){.ed-top{grid-template-columns:auto 1fr auto;gap:6px;padding:0}.ed-logo .w-logo-name,.ed-name{display:none}.ed-top .c{justify-content:flex-start;gap:4px;overflow-x:auto;scrollbar-width:none}.ed-top .c::-webkit-scrollbar{display:none}.ed-top .c>*{flex:none}.tb-gap{width:2px}}
+@media (max-width:760px){.ed-top{grid-template-columns:auto 1fr auto;gap:6px;padding:0}.tb.home img{width:22px;height:22px}.ed-top .c{justify-content:flex-start;gap:4px;overflow-x:auto;scrollbar-width:none}.ed-top .c::-webkit-scrollbar{display:none}.ed-top .c>*{flex:none}.tb-gap{width:2px}}
 
 #pv{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:22px;background:#1b1b1d;box-shadow:0 2px 10px rgba(0,0,0,.2);touch-action:none;cursor:grab}
 #pv.pan{cursor:grabbing}
@@ -206,8 +207,9 @@ dialog h3{margin:0 0 14px;font-size:18px}
 <section id="editor" class="view" hidden>
   <div class="ed-top">
     <div class="l">
-      <span class="w-logo ed-logo" id="edLogo" title="Home" aria-label="EP Image Edit"><span class="w-logo-why">Why</span><span class="w-logo-name">Image Edit</span></span>
-      <span class="ed-name" id="edName"></span>
+      <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
+      <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
+      <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
     </div>
     <div class="c">
       <button class="tb" id="bUndo" title="실행 취소 (Ctrl+Z)" aria-label="Undo"></button>
@@ -216,9 +218,6 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <button class="tb" id="bCompare" title="전후 비교 (\)" aria-label="Before / After"></button>
       <button class="tb" id="bClip" title="클리핑 표시 (J)" aria-label="Clipping"></button>
       <button class="tb txt" id="bZoom" title="맞춤 / 100% (Z)">Fit</button>
-      <span class="tb-gap"></span>
-      <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
-      <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
     </div>
     <div class="r">
       <button class="tb" id="bPanel" title="패널" aria-label="Panel"></button>

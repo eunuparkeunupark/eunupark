@@ -31,11 +31,17 @@ function renderTransport() {
   const b = $('#bPlay'); b.innerHTML = PB.on ? IC.stop : IC.play; b.title = PB.on ? 'Stop (Space)' : 'Play (Space)'; b.classList.toggle('on', PB.on);
   $('#bBpm').innerHTML = `${P.bpm}<br>BPM`;
   $('#bMode').textContent = PB.mode === 'song' ? 'SONG' : 'PAT';
-  $('#edName').textContent = P.name;
-  $('#edTime').textContent = fmtTime(songEnd() * stepSec());
+  drawTime();
   $('#bUndo').disabled = !undoS.length && !pendingSnap; $('#bRedo').disabled = !redoS.length;
 }
-function drawPlayhead() { if (!P) return; drawPlaylistHead(); drawPianoHead(); }
+/* Toolbar clock: current position / whole length (song, or the pattern in PAT mode). */
+function drawTime() {
+  const pm = PB.on ? PB.pm : PB.mode, end = pm === 'pattern' ? patLen(curPat()) : songEnd();
+  const pos = PB.on ? (playPos() ?? 0) : (pm === 'song' ? Math.min(PB.cursor || 0, end) : 0), sd = stepSec();
+  const t = `${fmtTime(Math.floor(pos * sd))} / ${fmtTime(end * sd)}`, el = $('#edTime');
+  if (el.textContent !== t) el.textContent = t;
+}
+function drawPlayhead() { if (!P) return; drawPlaylistHead(); drawPianoHead(); drawTime(); }
 function renderAll() { if (!P) return; IDX = null; renderTransport(); renderPlaylist(); renderPiano(); renderFiles(); }
 
 /* ---------- samples ---------- */
@@ -122,6 +128,7 @@ function initTopBar() {
   $('[data-ui="pl"]').innerHTML = IC.wave; $('[data-ui="pr"]').innerHTML = IC.piano; $('[data-ui="files"]').innerHTML = IC.folder;
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
   $('#bRec').innerHTML = IC.rec; $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo;
+  $('#bHome').addEventListener('click', () => { if (PB.on) stop(); location.hash = ''; });
   $('#bRec').addEventListener('click', () => toggleRec());
   $('#bUndo').addEventListener('click', () => undo());
   $('#bRedo').addEventListener('click', () => redo());
@@ -153,13 +160,10 @@ addEventListener('keydown', (e) => {
   if (!P || $('#editor').hidden || document.querySelector('dialog[open]')) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const mod = e.ctrlKey || e.metaKey;
-  if (!(mod && /^[zy]$/i.test(e.key)) && pianoKey(e)) { e.preventDefault(); return; }
+  if (!(mod && /^[zy]$/i.test(e.key)) && (playlistKey(e) || toolsKey(e) || (S.focus !== 'pl' && pianoKey(e)))) { e.preventDefault(); return; }
   if (e.code === 'Space') { e.preventDefault(); PB.on ? stop() : play(); }
   else if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-  else if (e.key === 'Delete' || e.key === 'Backspace') {
-    if (S.clip) { e.preventDefault(); const id = S.clip; S.clip = null; edit(() => { P.clips = P.clips.filter((c) => c.id !== id); }); }
-  }
 });
 
 /* ---------- home ---------- */
@@ -205,7 +209,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer(); initGutters();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer(); initTools(); initGutters();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, wavBlob, songEnd };
 window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });

@@ -38,6 +38,8 @@ const IC = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   rec: svg('<circle cx="12" cy="12" r="7"/>', 'i f'),
   undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+  copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
 };
 
@@ -111,7 +113,7 @@ const store = {
 
 /* ================= model ================= */
 let P = null; // open project
-const S = { pat: null, ch: null, clip: null, sel: new Set() }; // selection (not saved); sel = note indices of the current channel+pattern
+const S = { pat: null, ch: null, clip: null, clips: new Set(), sel: new Set(), focus: null }; // selection (not saved); sel = note indices of the current channel+pattern
 
 function normalize(p) {
   p.bpm = clamp(Math.round(p.bpm || 140), 40, 300);

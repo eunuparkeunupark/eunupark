@@ -27,7 +27,7 @@ function ctlHTML(x, v) {
    The window edits a "target": an instrument channel (plugTarget) or a mixer effect slot (fxTarget). */
 function plugTarget(ch) {
   const pl = PLUGINS[ch.plugin.id];
-  return { params: ch.plugin.params, defs: pl.params, ui: pl.ui, title: pl.name, sub: ch.name, color: ch.color, keys: true, ch, draw: drawSynthDisp };
+  return { params: ch.plugin.params, defs: pl.params, ui: pl.ui, title: pl.name, sub: ch.name, color: ch.color, keys: true, light: true, ch, draw: drawSynthDisp };
 }
 function fxTarget(id, i) {
   const list = fxList(id), s = list && list[i]; if (!s) return null;
@@ -44,7 +44,8 @@ function openTarget(t) {
   dlg.style.setProperty('--cc', t.color); dlg.classList.toggle('light', !!t.light);
   $('#pwLogo').textContent = t.title.toUpperCase();
   $('#pwName').textContent = t.sub;
-  $('#pwCh').style.display = t.keys ? '' : 'none';
+  $('#pwCh').style.display = t.keys ? '' : 'none'; $('#pwDel').style.display = t.ch ? '' : 'none'; $('#pwVol').style.display = t.ch ? '' : 'none';
+  if (t.ch) drawVol();
   $('#dlgPlug .pw-keys').style.display = t.keys ? '' : 'none';
   renderPlugBody();
   if (t.keys) renderKeys();
@@ -95,8 +96,8 @@ function canvasCtx(cv) {
 }
 const ACC = '#a996ff';
 /* Drawing colors: dark for instruments, light for mixer effects. */
-const DARK = { bg: '#1b1f23', grid: 'rgba(255,255,255,.06)', zero: 'rgba(255,255,255,.18)', line: ACC, fill: 'rgba(169,150,255,.16)', dot: '#fff', text: 'rgba(255,255,255,.45)' };
-const LIGHT = { bg: '#fff', grid: '#eeeef1', zero: '#d6d6dc', line: '#5b3fd6', fill: 'rgba(91,63,214,.10)', dot: '#fff', text: '#9a9aa3' };
+const DARK = { bg: '#1b1f23', grid: 'rgba(255,255,255,.06)', zero: 'rgba(255,255,255,.18)', line: ACC, fill: 'rgba(169,150,255,.16)', dot: '#fff', text: 'rgba(255,255,255,.45)', off: 'rgba(255,255,255,.25)', offFill: 'rgba(255,255,255,.04)', pt: '#fff' };
+const LIGHT = { bg: '#fff', grid: '#eeeef1', zero: '#d6d6dc', line: '#5b3fd6', fill: 'rgba(91,63,214,.10)', dot: '#fff', text: '#9a9aa3', off: '#c9c9cf', offFill: 'rgba(0,0,0,.03)', pt: '#5b3fd6' };
 const TH = () => (PW.t && PW.t.light ? LIGHT : DARK);
 function grid(g, w, h, nx, ny) {
   g.strokeStyle = TH().grid; g.lineWidth = 1; g.beginPath();
@@ -115,11 +116,11 @@ function drawOsc(cv, wave, lvl, on) {
   const c = canvasCtx(cv); if (!c) return; const [g, w, h] = c;
   grid(g, w, h, 8, 4);
   const mid = h / 2, amp = (h / 2 - 6) * (0.25 + 0.75 * lvl / 100);
-  g.strokeStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); g.stroke();
+  const th = TH(); g.strokeStyle = th.zero; g.beginPath(); g.moveTo(0, mid + 0.5); g.lineTo(w, mid + 0.5); g.stroke();
   g.beginPath();
   for (let x = 0; x <= w; x++) { const y = mid - waveAt(wave, ((x / w) * 1.5) % 1) * amp; x ? g.lineTo(x, y) : g.moveTo(x, y); }
-  g.lineWidth = 2; g.strokeStyle = on ? ACC : 'rgba(255,255,255,.25)'; g.stroke();
-  g.lineTo(w, mid); g.lineTo(0, mid); g.closePath(); g.fillStyle = on ? 'rgba(169,150,255,.16)' : 'rgba(255,255,255,.04)'; g.fill();
+  g.lineWidth = 2; g.strokeStyle = on ? th.line : th.off; g.stroke();
+  g.lineTo(w, mid); g.lineTo(0, mid); g.closePath(); g.fillStyle = on ? th.fill : th.offFill; g.fill();
 }
 let FR = null; // { ctx, node }
 function drawFilter(cv, p) {
@@ -135,8 +136,8 @@ function drawFilter(cv, p) {
     const yOf = (db) => h * (1 - (clamp(db, -36, 24) + 36) / 60);
     g.beginPath();
     for (let i = 0; i < N; i++) { let db = 20 * Math.log10(mag[i] || 1e-6); if (p.fType === 1) db *= 2; const x = (i / (N - 1)) * w; i ? g.lineTo(x, yOf(db)) : g.moveTo(x, yOf(db)); }
-    g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
-    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = 'rgba(169,150,255,.16)'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = TH().line; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = TH().fill; g.fill();
   } catch (e) { console.error(e); }
 }
 function drawEnv(cv, p) {
@@ -146,9 +147,9 @@ function drawEnv(cv, p) {
   const tot = A + H + D + hold + R, X = (s) => 4 + (s / tot) * (w - 8), top = 6, bot = h - 4, Y = (v) => bot - v * (bot - top);
   const pts = [[0, 0], [A, 1], [A + H, 1], [A + H + D, S], [A + H + D + hold, S], [tot, 0]];
   g.beginPath(); pts.forEach(([s, v], i) => (i ? g.lineTo(X(s), Y(v)) : g.moveTo(X(s), Y(v))));
-  g.lineWidth = 2; g.strokeStyle = ACC; g.stroke();
-  g.lineTo(X(tot), bot); g.lineTo(X(0), bot); g.closePath(); g.fillStyle = 'rgba(169,150,255,.16)'; g.fill();
-  g.fillStyle = '#fff'; for (const [s, v] of pts.slice(1, 5)) { g.beginPath(); g.arc(X(s), Y(v), 2.6, 0, 7); g.fill(); }
+  g.lineWidth = 2; g.strokeStyle = TH().line; g.stroke();
+  g.lineTo(X(tot), bot); g.lineTo(X(0), bot); g.closePath(); g.fillStyle = TH().fill; g.fill();
+  g.fillStyle = TH().pt; for (const [s, v] of pts.slice(1, 5)) { g.beginPath(); g.arc(X(s), Y(v), 2.6, 0, 7); g.fill(); }
 }
 function drawSynthDisp(cv, d, p) {
   if (d === 'oscA') drawOsc(cv, p.aWave, p.aLvl, true);
@@ -320,6 +321,13 @@ function renderKeys() {
     + blacks.map((k) => { const i = whites.filter((x) => x < k).length; return `<button class="b" data-key="${k}" style="left:calc(${(i * ww).toFixed(3)}% - ${(ww * 0.3).toFixed(3)}%);width:${(ww * 0.6).toFixed(3)}%" aria-label="${noteName(k)}"></button>`; }).join('');
   $('#pwOct').textContent = `C${PW.oct}`;
 }
+/* Channel volume knob in the window header (instruments). */
+const VOL_DEF = { key: 'vol', label: 'Volume', min: 0, max: 100, def: 80, step: 1, fmt: (v) => `${Math.round(v)}%` };
+function drawVol() {
+  const el = $('#pwVol'), ch = PW.t && PW.t.ch; if (!ch) return;
+  el.innerHTML = `<span class="kv">${VOL_DEF.fmt(ch.vol)}</span>${knobSvg(VOL_DEF, ch.vol)}`; el.setAttribute('aria-valuenow', Math.round(ch.vol));
+}
+function setVol(v) { const ch = PW.t && PW.t.ch; if (!ch) return; v = Math.round(clamp(v, 0, 100)); if (v === ch.vol) return; ch.vol = v; drawVol(); syncMixer(); }
 function hitKey(k, on) {
   const b = $(`#pwKb [data-key="${k}"]`); if (b) b.classList.toggle('on', on);
   if (on && PW.t && PW.t.ch) preview(PW.t.ch, k, 6);
@@ -331,6 +339,17 @@ function initPlugWin() {
   dlg.addEventListener('close', closePlug);
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   $('#pwCh').addEventListener('click', () => { const id = PW.t.ch.id; dlg.close(); openItem('channel', id); });
+  $('#pwDel').innerHTML = IC.trash;
+  $('#pwDel').addEventListener('click', () => { const id = PW.t && PW.t.ch && PW.t.ch.id; if (!id) return; closePlug(); dlg.close(); deleteChannel(id); });
+  const vol = $('#pwVol');
+  vol.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !PW.t || !PW.t.ch) return; e.preventDefault(); vol.focus();
+    if (dbl('pwvol')) { setVol(VOL_DEF.def); return; }
+    const v0 = PW.t.ch.vol; vol.classList.add('drag');
+    drag(e, (dx, dy, ev) => setVol(v0 + ((dx - dy) / (ev.shiftKey ? 600 : 150)) * 100), () => vol.classList.remove('drag'));
+  });
+  vol.addEventListener('wheel', (e) => { if (!PW.t || !PW.t.ch) return; e.preventDefault(); setVol(PW.t.ch.vol + Math.sign(-e.deltaY) * 2); }, { passive: false });
+  vol.addEventListener('keydown', (e) => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d || !PW.t || !PW.t.ch) return; e.preventDefault(); e.stopPropagation(); setVol(PW.t.ch.vol + d * 2); });
   addEventListener('resize', () => { if (dlg.open) drawPlug(); });
 
   body.addEventListener('pointerdown', (e) => {

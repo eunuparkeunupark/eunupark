@@ -36,6 +36,7 @@ async function loadDir() {
       if (name.startsWith('.')) continue;
       if (e.kind === 'directory') out.push({ id: 'f:' + uid(), kind: 'dir', name, handle: e });
       else if (AUDIO_EXT.test(name)) out.push({ id: 'f:' + uid(), kind: 'audio', name, handle: e });
+      else if (/\.epmn$/i.test(name)) out.push({ id: 'f:' + uid(), kind: 'mel', name, handle: e });
     }
   } catch { toast('Couldn’t read that folder.'); }
   if (gen !== FP.gen) return;
@@ -50,8 +51,9 @@ async function refreshLib() {
 }
 
 function tileHTML(en) {
-  const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : '<span class="th au">&#9835;</span>';
-  return `<div class="ft${FP.playing === en.id ? ' playing' : ''}" data-id="${esc(en.id)}"${en.kind === 'audio' ? ' draggable="true"' : ''} title="${esc(en.name)}${en.kind === 'audio' ? ' — click to listen, drag onto the channel list' : ''}">${th}<span class="nm">${esc(en.name)}</span></div>`;
+  const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : en.kind === 'mel' ? '<span class="th au mel">N</span>' : '<span class="th au">&#9835;</span>';
+  const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
+  return `<div class="ft${FP.playing === en.id ? ' playing' : ''}" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(en.name)}</span></div>`;
 }
 function renderFiles() {
   const box = $('#fpBody'); if (!box || !P || !UI.files) return;
@@ -124,6 +126,7 @@ function initFiles() {
     const tile = e.target.closest('.ft'); if (!tile) return;
     const en = FP.byId.get(tile.dataset.id); if (!en) return;
     if (en.kind === 'dir') { stopListen(); FP.stack.push(en.handle); return loadDir(); }
+    if (en.kind === 'mel') { if (dbl('fp' + en.id)) try { await importMelFiles([await en.handle.getFile()]); } catch { toast(`Couldn’t read ${en.name}.`); } return; }
     if (dbl('fp' + en.id)) { stopListen(); dropSamples(await fpSamples([en.id]), null); return; }
     listen(en);
   });
@@ -134,6 +137,7 @@ function initFiles() {
     e.dataTransfer.effectAllowed = 'copy';
   });
   $('#addIn').addEventListener('change', async (e) => {
+    const mels = [...e.target.files].filter((f) => /\.epmn$/i.test(f.name)); if (mels.length) await importMelFiles(mels);
     const files = [...e.target.files].filter(isAudioFile); e.target.value = '';
     if (!files.length) return;
     for (const f of files) await saveSampleFile(f);
