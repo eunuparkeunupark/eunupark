@@ -1,5 +1,6 @@
-// Fitness 운동 그림: 흰 블록 인형(사용자 디자인 "No name 8" 규격) 두 동작(시작 → 끝)을 SVG 로 그린다.
-// 사람 크기 단위는 그 디자인의 px 그대로(머리 124×158, 몸통 231/139×301, 팔 158×70, 허벅지 175×104, 정강이 246, 발 135×52).
+// Fitness 운동 그림: 사용자 디자인("No name 8" 흰 인형)을 참고한 관절 인형이 시작 → 끝 두 동작을 하는 SVG.
+// 흰 몸 + 진한 외곽선, 먼 쪽 팔다리는 옅은 회색, 굵기가 줄어드는 둥근 팔다리(팔꿈치·무릎), 옆모습 몸통, 신발 모양 발.
+// 기구는 실제처럼(덤벨 = 손잡이 + 원판 두 개, 바벨 = 원판), 움직임은 주황 화살표(ARROW 표)로 짚어 준다.
 // 자세는 몸통 기울기 L(0 = 서 있음, 90 = 머리가 오른쪽으로 엎드림, -90 = 머리가 왼쪽으로 누움)과
 // 팔다리 각도(아래 = 0, 오른쪽 = 90, 위 = 180, 왼쪽 = -90)로 정한다. 값이 [가까운 쪽, 먼 쪽] 이거나 숫자 하나(둘 다).
 // window.exerciseSVG(id) → <svg> 문자열. 모르는 id 는 서 있는 그림.
@@ -9,9 +10,12 @@
   const sin = (a) => Math.sin(a * RAD), cos = (a) => Math.cos(a * RAD);
   const D = (t) => [sin(t), cos(t)];
   const add = (p, v, k = 1) => [p[0] + v[0] * k, p[1] + v[1] * k];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const len = (v) => Math.hypot(v[0], v[1]);
   const two = (v, d) => (v == null ? [d, d] : Array.isArray(v) ? v : [v, v]);
   const n1 = (x) => Math.round(x * 10) / 10;
-  const DEPTH = [46, -12]; // 먼 쪽 팔다리는 오른쪽 위로 조금 비켜서 뒤에 그린다
+  const INK = '#1d1d1f', FAR = '#d6d6dc', IRON = '#2b2b30', ACCENT = '#f5921e';
+  const DEPTH = [40, -12]; // 먼 쪽 팔다리는 오른쪽 위로 조금 비켜서 뒤에 그린다
 
   // 축(t) 을 따라 a0..a1, 폭 w0→w1 인 사각형(사다리꼴) 네 꼭짓점
   function quad(P, t, a0, a1, w0, w1 = w0, off = 0) {
@@ -20,11 +24,26 @@
     return [p(a0, -w0 / 2), p(a0, w0 / 2), p(a1, w1 / 2), p(a1, -w1 / 2)];
   }
   const poly = (pts, fill = '#fff') => ({ t: 'p', pts, fill });
-  const disc = (c, r, fill = '#000') => ({ t: 'c', c, r, fill });
-  const box = (x0, y0, x1, y1, rx = 10) => ({ t: 'r', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), rx });
+  const smooth = (pts, fill = '#fff') => ({ t: 'sp', pts, fill });
+  const disc = (c, r, fill = IRON) => ({ t: 'c', c, r, fill });
+  const box = (x0, y0, x1, y1, rx = 10, fill = '#fff') => ({ t: 'r', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), rx, fill });
   const line = (a, b, w = 7) => ({ t: 'l', a, b, w });
-  // 둥근 사각형(머리·발): 중심 c, 회전 rot(시계 방향 도), 크기 w×h
-  const rrect = (c, rot, w, h, rx, extra = '') => ({ t: 'rr', c, rot, w, h, rx, extra });
+  const rrect = (c, rot, w, h, rx, extra = '', fill = '#fff') => ({ t: 'rr', c, rot, w, h, rx, extra, fill });
+  // a → b 로 굵기가 r0 → r1 로 줄어드는 둥근 막대(팔다리 한 마디)
+  function capsule(a, b, r0, r1, fill = '#fff') {
+    const v = sub(b, a), l = len(v) || 1, d = [v[0] / l, v[1] / l], nm = [-d[1], d[0]], pts = [], N = 9;
+    for (let i = 0; i <= N; i++) { const q = (i / N) * Math.PI; pts.push(add(add(b, nm, r1 * Math.cos(q)), d, r1 * Math.sin(q))); }
+    for (let i = 0; i <= N; i++) { const q = (i / N) * Math.PI; pts.push(add(add(a, nm, -r0 * Math.cos(q)), d, -r0 * Math.sin(q))); }
+    return poly(pts, fill);
+  }
+  // 덤벨: 손잡이 + 원판 둘(3/4 방향으로 비켜 보임). big = 무거운 덤벨(파머 캐리)
+  function dumbbell(h, big) {
+    const off = big ? [62, -16] : [48, -12], pw = big ? 44 : 34, ph = big ? 128 : 92;
+    const plate = (c) => box(c[0] - pw / 2, c[1] - ph / 2, c[0] + pw / 2, c[1] + ph / 2, 12, IRON);
+    return { pre: [plate(add(h, off)), line(add(h, off), add(h, off, -1), 20)], post: [plate(add(h, off, -1))] };
+  }
+  // 바벨(옆에서 보면 원판): 원판 + 가운데 축
+  const barbellEnd = (c) => [disc(c, 74), disc(c, 15, '#9a9aa2')];
 
   function build(pose) {
     const L = pose.L || 0;
@@ -36,39 +55,43 @@
     const lift = pose.shrug || 0;
     const side = (p, k) => (k ? add(p, DEPTH) : p);
 
-    const S0 = T(-22, 250 + lift), HIP = T(-4, 14);
+    const S0 = T(-12, 262 + lift), HIP = T(-4, 18);
     const arms = [0, 1].map((k) => {
-      const s = side(S0, k), e = add(s, D(ua[k]), 158), w = add(e, D(fa[k]), 158), h = add(w, D(fa[k]), 26);
-      const parts = [poly(quad(s, ua[k], -32, 176, 70)), poly(quad(e, fa[k], -28, 168, 70))];
-      if (hand[k] === 'db') parts.push(disc(h, 43));
-      if (hand[k] === 'bb') parts.push(disc(h, 62));
-      if (hand[k] === 'bar') parts.push(disc(w, 18));
-      return { s, e, w, h, parts };
+      const fill = k ? FAR : '#fff';
+      const s = side(S0, k), e = add(s, D(ua[k]), 150), w = add(e, D(fa[k]), 142), h = add(w, D(fa[k]), 22);
+      const pre = [], post = [];
+      if (hand[k] === 'db' || hand[k] === 'db2') { const q = dumbbell(h, hand[k] === 'db2'); pre.push(...q.pre); post.push(...q.post); }
+      if (hand[k] === 'bb') pre.push(...barbellEnd(h));
+      if (hand[k] === 'bar') post.push(disc(h, 15));
+      const limb = [capsule(s, e, 36, 29, fill), capsule(e, w, 28, 21, fill), disc(h, 25, fill)];
+      return { s, e, w, h, parts: limb, pre, post };
     });
     const legs = [0, 1].map((k) => {
-      const hp = side(HIP, k), kn = add(hp, D(th[k]), 175), an = add(kn, D(sh[k]), 246);
-      const foot = quad(an, ft[k], -26, 110, 52, 52, -16);
-      const fc = [(foot[0][0] + foot[2][0]) / 2, (foot[0][1] + foot[2][1]) / 2];
-      const parts = [poly(quad(hp, th[k], -22, 190, 104)), poly(quad(kn, sh[k], -14, 250, 100, 60)), rrect(fc, -ft[k] + 90, 136, 52, 8)];
-      return { hp, kn, an, foot, parts };
+      const fill = k ? FAR : '#fff';
+      const hp = side(HIP, k), kn = add(hp, D(th[k]), 178), an = add(kn, D(sh[k]), 236);
+      const fd = D(ft[k]), down = [-cos(ft[k]), sin(ft[k])];
+      const heel = add(add(an, fd, -26), down, 12), toe = add(add(an, fd, 104), down, 18);
+      const shoe = capsule(heel, toe, 30, 22, fill);
+      const parts = [capsule(hp, kn, 54, 38, fill), capsule(kn, an, 37, 25, fill), shoe];
+      return { hp, kn, an, foot: shoe.pts, parts };
     });
-    const torso = [
-      poly([T(-70, 0), T(70, 0), T(116, 255), T(-116, 255)]),
-      poly([T(-116, 255), T(116, 255), T(69, 301), T(-69, 301)]),
-    ];
-    const neck = poly([T(-40, 296), T(40, 296), T(40, 346), T(-40, 346)]);
-    const hc = T(14, 402);
-    const head = rrect(hc, L + (pose.tilt == null ? 10 : pose.tilt), 124, 158, 20, 'head');
+    // 옆모습 몸통: 가슴은 앞으로, 등은 둥글게, 허리는 잘록하게, 엉덩이
+    const torso = smooth([T(46, 318), T(84, 262), T(80, 196), T(56, 132), T(62, 60), T(44, -12), T(-30, -30), T(-74, 18), T(-58, 104), T(-64, 190), T(-72, 266), T(-40, 318)]);
+    const neck = capsule(T(-2, 300), T(8, 352), 30, 27);
+    const hc = T(14, 408);
+    const head = rrect(hc, L + (pose.tilt == null ? 6 : pose.tilt), 128, 150, 48, 'head');
 
-    const body = [...legs[1].parts, ...arms[1].parts, neck, { t: 'g', items: torso }, ...arms[0].parts, ...legs[0].parts, head];
+    const body = [
+      ...legs[1].parts, ...arms[1].pre, ...arms[1].parts, ...arms[1].post,
+      neck, torso, ...legs[0].parts, head, ...arms[0].pre, ...arms[0].parts, ...arms[0].post,
+    ];
     const pts = [];
     const collect = (sh) => {
-      if (sh.t === 'p') pts.push(...sh.pts);
+      if (sh.t === 'p' || sh.t === 'sp') pts.push(...sh.pts);
       else if (sh.t === 'c') pts.push([sh.c[0] - sh.r, sh.c[1] - sh.r], [sh.c[0] + sh.r, sh.c[1] + sh.r]);
       else if (sh.t === 'rr') { const r = Math.hypot(sh.w, sh.h) / 2; pts.push([sh.c[0] - r * 0.8, sh.c[1] - r * 0.8], [sh.c[0] + r * 0.8, sh.c[1] + r * 0.8]); }
       else if (sh.t === 'r') pts.push([sh.x0, sh.y0], [sh.x1, sh.y1]);
       else if (sh.t === 'l') pts.push(sh.a, sh.b);
-      else if (sh.t === 'g') sh.items.forEach(collect);
     };
     body.forEach(collect);
     // 바닥: 몸에서 가장 낮은 점(발바닥 등). 공중 동작은 air 만큼 더 내린다.
@@ -77,7 +100,7 @@
     const c = {
       T, H, f, u, L, arms, legs, g: bodyG + (pose.air || 0), bodyG, footLow,
       hand: (k = 0) => arms[k].w, grip: (k = 0) => arms[k].h,
-      torsoBack: (y) => T(-116, y), torsoFront: (y) => T(116, y),
+      torsoBack: (y) => T(-70, y), torsoFront: (y) => T(80, y),
     };
     let back = [], front = [];
     if (pose.props) {
@@ -88,20 +111,30 @@
     [...back, ...front].forEach(collect);
     pts.push([0, c.g]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    return { shapes: [...back, ...body, ...front], bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g] };
+    const keys = { hand: arms[0].h, shoulder: S0, hip: HIP, head: hc, foot: legs[0].an, knee: legs[0].kn };
+    return { shapes: [...back, ...body, ...front], bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
   }
 
-  function emit(sh, F) {
-    const fl = ` filter="url(#${F})"`;
-    if (sh.t === 'p') return `<path d="M${sh.pts.map((p) => n1(p[0]) + ' ' + n1(p[1])).join('L')}Z" fill="${sh.fill}"${fl}/>`;
-    if (sh.t === 'c') return `<circle cx="${n1(sh.c[0])}" cy="${n1(sh.c[1])}" r="${sh.r}" fill="${sh.fill}"${fl}/>`;
-    if (sh.t === 'r') return `<rect x="${n1(sh.x0)}" y="${n1(sh.y0)}" width="${n1(sh.x1 - sh.x0)}" height="${n1(sh.y1 - sh.y0)}" rx="${sh.rx}" fill="#fff"${fl}/>`;
-    if (sh.t === 'l') return `<path d="M${n1(sh.a[0])} ${n1(sh.a[1])}L${n1(sh.b[0])} ${n1(sh.b[1])}" stroke="#222" stroke-width="${sh.w}" stroke-linecap="round"/>`;
-    if (sh.t === 'g') return `<g${fl}>${sh.items.map((x) => emit(x, null).replace(/ filter="url\(#null\)"/, '')).join('')}</g>`;
+  // 닫힌 부드러운 곡선(Catmull-Rom → 베지어)
+  function smoothD(p) {
+    const n = p.length, P = (i) => p[(i + n) % n];
+    let d = `M${n1(p[0][0])} ${n1(p[0][1])}`;
+    for (let i = 0; i < n; i++) {
+      const a = P(i - 1), b = P(i), c = P(i + 1), e = P(i + 2);
+      d += `C${n1(b[0] + (c[0] - a[0]) / 6)} ${n1(b[1] + (c[1] - a[1]) / 6)} ${n1(c[0] - (e[0] - b[0]) / 6)} ${n1(c[1] - (e[1] - b[1]) / 6)} ${n1(c[0])} ${n1(c[1])}`;
+    }
+    return d + 'Z';
+  }
+  function emit(sh) {
+    if (sh.t === 'p') return `<path d="M${sh.pts.map((p) => n1(p[0]) + ' ' + n1(p[1])).join('L')}Z" fill="${sh.fill}"/>`;
+    if (sh.t === 'sp') return `<path d="${smoothD(sh.pts)}" fill="${sh.fill}"/>`;
+    if (sh.t === 'c') return `<circle cx="${n1(sh.c[0])}" cy="${n1(sh.c[1])}" r="${sh.r}" fill="${sh.fill}"/>`;
+    if (sh.t === 'r') return `<rect x="${n1(sh.x0)}" y="${n1(sh.y0)}" width="${n1(sh.x1 - sh.x0)}" height="${n1(sh.y1 - sh.y0)}" rx="${sh.rx}" fill="${sh.fill}"/>`;
+    if (sh.t === 'l') return `<path d="M${n1(sh.a[0])} ${n1(sh.a[1])}L${n1(sh.b[0])} ${n1(sh.b[1])}" fill="none" stroke="${IRON}" stroke-width="${sh.w}"/>`;
     if (sh.t === 'rr') {
       const g = `<g transform="translate(${n1(sh.c[0])} ${n1(sh.c[1])}) rotate(${n1(sh.rot)})">`;
-      const r = `<rect x="${-sh.w / 2}" y="${-sh.h / 2}" width="${sh.w}" height="${sh.h}" rx="${sh.rx}" fill="#fff"${fl}/>`;
-      const eyes = sh.extra === 'head' ? `<circle cx="-28" cy="-14" r="12.2" fill="#000"${fl}/><circle cx="33" cy="-14" r="12.2" fill="#000"${fl}/>` : '';
+      const r = `<rect x="${-sh.w / 2}" y="${-sh.h / 2}" width="${sh.w}" height="${sh.h}" rx="${sh.rx}" fill="${sh.fill}"/>`;
+      const eyes = sh.extra === 'head' ? `<circle cx="6" cy="-12" r="11" fill="${INK}" stroke="none"/><circle cx="42" cy="-12" r="11" fill="${INK}" stroke="none"/>` : '';
       return g + r + eyes + '</g>';
     }
     return '';
@@ -112,26 +145,33 @@
   const bench = (x0, x1, top, g, th = 48) => [...legsTo(x0, x1, top + th - 4, g), box(x0, top, x1, top + th, 10)];
   // 몸통 뒤(등) 쪽 패드: 몸통 축 y0..y1 구간, 두께 46, 가운데에서 바닥까지 기둥
   function backPad(c, y0, y1, g) {
-    const p = [c.T(-116, y0), c.T(-116, y1), c.T(-164, y1), c.T(-164, y0)];
+    const p = [c.T(-74, y0), c.T(-74, y1), c.T(-124, y1), c.T(-124, y0)];
     const mid = [(p[2][0] + p[3][0]) / 2, (p[2][1] + p[3][1]) / 2];
     const low = Math.max(p[2][1], p[3][1]);
     return [box(mid[0] - 16, Math.min(mid[1], low) , mid[0] + 16, g, 4), poly(p)];
   }
   function chestPad(c, y0, y1, g) {
-    const p = [c.T(116, y0), c.T(116, y1), c.T(164, y1), c.T(164, y0)];
+    const p = [c.T(84, y0), c.T(84, y1), c.T(134, y1), c.T(134, y0)];
     const lowP = p[2][1] > p[3][1] ? p[2] : p[3];
     return [box(lowP[0] - 16, lowP[1] - 10, lowP[0] + 16, g, 4), poly(p)];
+  }
+  // 등받이 의자: 엉덩이 밑 좌석 + 등 뒤 등받이 + 기둥
+  function seatBack(c) {
+    const y = c.bodyG - 236 - 40, x = c.H[0];
+    const seat = box(x - 150, y + 6, x + 110, y + 50, 12);
+    const p = [c.T(-74, 10), c.T(-74, 330), c.T(-124, 330), c.T(-124, 10)];
+    return { back: [box(x - 30, y + 40, x + 6, c.g, 4), box(x - 170, c.g - 20, x + 130, c.g, 6), poly(p), seat] };
   }
   const seatUnder = (c, g) => { const y = Math.max(c.T(-70, 0)[1], c.T(70, 0)[1]); return [box(c.H[0] - 150, y, c.H[0] + 120, g, 10)]; };
   function pullbar(c) {
     const b = c.hand(0), g = b[1] + 1180;
-    return { g, back: [box(b[0] - 300, b[1] - 34, b[0] + 40, b[1] - 4, 6), box(b[0] - 300, b[1] - 34, b[0] - 268, g, 4)], front: [disc(b, 17, '#000')] };
+    return { g, back: [box(b[0] - 300, b[1] - 34, b[0] + 40, b[1] - 4, 6), box(b[0] - 300, b[1] - 34, b[0] - 268, g, 4)], front: [disc(b, 17, IRON)] };
   }
   function dipbar(c) {
     const b = c.hand(0), g = b[1] + 640;
-    return { g, back: [box(b[0] - 18, b[1], b[0] + 18, g, 4)], front: [disc(b, 18, '#000')] };
+    return { g, back: [box(b[0] - 18, b[1], b[0] + 18, g, 4)], front: [disc(b, 18, IRON)] };
   }
-  const cable = (c, to, k = 0) => ({ back: [line(c.hand(k), to), disc(to, 22, '#000'), box(to[0] - 20, to[1] - 40, to[0] + 20, c.g, 4)] });
+  const cable = (c, to, k = 0) => ({ back: [line(c.hand(k), to), disc(to, 22, IRON), box(to[0] - 20, to[1] - 40, to[0] + 20, c.g, 4)] });
 
   // ---------- 자세 ----------
   const ST = { L: 0, ua: 5, fa: 5, th: 4, sh: -3, ft: 85 };
@@ -194,8 +234,8 @@
     },
     dips: { a: { L: 10, ua: 0, fa: 0, th: 16, sh: -70, ft: 20, props: dipbar }, b: { L: 26, ua: -64, fa: 6, th: 16, sh: -70, ft: 20, props: dipbar } },
     db_shoulder_press: {
-      a: { L: -3, ua: 70, fa: 172, ...SEAT, hand: 'db', props: (c) => ({ back: seatUnder(c, c.g) }) },
-      b: { L: -3, ua: 178, fa: 178, ...SEAT, hand: 'db', props: (c) => ({ back: seatUnder(c, c.g) }) },
+      a: { L: -3, ua: 70, fa: 172, ...SEAT, hand: 'db', props: seatBack },
+      b: { L: -3, ua: 178, fa: 178, ...SEAT, hand: 'db', props: seatBack },
     },
     ohp: { a: S({ L: -3, ua: 34, fa: 172, hand: 'bb' }), b: S({ L: -3, ua: 178, fa: 178, hand: 'bb' }) },
     lateral_raise: { a: S({ ua: 8, fa: 12, hand: 'db' }), b: S({ ua: 88, fa: 94, hand: 'db' }) },
@@ -210,8 +250,8 @@
     },
     goblet_squat: { a: S({ ua: 24, fa: 166, hand: ['db', null] }), b: { L: 30, ua: 44, fa: 168, ...squatB, hand: ['db', null] } },
     back_squat: {
-      a: S({ ua: -40, fa: 160, props: (c) => ({ front: [disc(c.T(-60, 282), 62)] }) }),
-      b: { L: 40, ua: -40, fa: 160, ...squatB, props: (c) => ({ front: [disc(c.T(-60, 282), 62)] }) },
+      a: S({ ua: -40, fa: 160, props: (c) => ({ front: barbellEnd(c.T(-50, 286)) }) }),
+      b: { L: 40, ua: -40, fa: 160, ...squatB, props: (c) => ({ front: barbellEnd(c.T(-50, 286)) }) },
     },
     bulgarian_split: {
       a: { L: 4, ua: 0, fa: 0, th: [10, -24], sh: [-4, -108], ft: [85, -100], hand: 'db', props: (c) => { const a = c.legs[1].an; return { back: bench(a[0] - 260, a[0] + 40, c.footLow(1) - 6, c.g) }; } },
@@ -223,8 +263,8 @@
     db_rdl: { a: S({ ua: 0, fa: 0, hand: ['db', null] }), b: { L: 80, ua: 0, fa: 0, th: [-4, -96], sh: [4, -96], ft: [85, -6], hand: ['db', null] } },
     deadlift: { a: { L: 50, ua: 0, fa: 0, th: 70, sh: -20, ft: 85, hand: 'bb' }, b: S({ ua: 0, fa: 0, hand: 'bb' }) },
     hip_thrust: {
-      a: { L: -55, ua: 70, fa: 80, th: 128, sh: 10, ft: 85, props: (c) => { const p = c.torsoBack(250); return { back: bench(p[0] - 200, p[0] + 40, p[1], c.g), front: [disc(c.T(150, 30), 62)] }; } },
-      b: { L: -90, ua: 80, fa: 84, th: 96, sh: 0, ft: 85, props: (c) => { const p = c.torsoBack(250); return { back: bench(p[0] - 200, p[0] + 40, p[1], c.g), front: [disc(c.T(150, 30), 62)] }; } },
+      a: { L: -55, ua: 70, fa: 80, th: 128, sh: 10, ft: 85, props: (c) => { const p = c.torsoBack(250); return { back: bench(p[0] - 200, p[0] + 40, p[1], c.g), front: barbellEnd(c.T(130, 50)) }; } },
+      b: { L: -90, ua: 80, fa: 84, th: 96, sh: 0, ft: 85, props: (c) => { const p = c.torsoBack(250); return { back: bench(p[0] - 200, p[0] + 40, p[1], c.g), front: barbellEnd(c.T(130, 50)) }; } },
     },
     glute_bridge: { a: { L: -92, ua: 90, fa: 90, th: 132, sh: 22, ft: 85 }, b: { L: -112, ua: 88, fa: 90, th: 102, sh: 2, ft: 85 } },
     leg_press: {
@@ -243,44 +283,104 @@
     broad_jump: { a: { L: 40, ua: -40, fa: -46, th: 70, sh: -24, ft: 85 }, b: { L: 24, ua: 150, fa: 156, th: 70, sh: 30, ft: 60, air: 200 } },
     jump_squat: { a: { L: 30, ua: 30, fa: 40, ...squatB }, b: S({ ua: -5, fa: -5, th: -2, sh: -2, ft: 22, air: 200 }) },
     pogo_hops: { a: S({ ft: 40 }), b: S({ ft: 22, air: 130 }) },
-    plank: { a: { L: 80, ua: 0, fa: 90, th: -80, sh: -80, ft: 0 }, b: { L: 82, ua: 0, fa: 0, th: -82, sh: -82, ft: 0 } },
+    plank: { a: { L: 80, ua: 0, fa: 90, th: -80, sh: -80, ft: 0 }, b: null },
     hanging_leg_raise: { a: { ...hang, th: 0, sh: 0, ft: 70, props: pullbar }, b: { ...hang, L: -6, th: 96, sh: 96, ft: 170, props: pullbar } },
     russian_twist: { a: { L: -40, ua: 70, fa: 48, th: 126, sh: 80, ft: 120, hand: ['db', null] }, b: { L: -40, ua: 112, fa: 132, th: 126, sh: 80, ft: 120, hand: ['db', null] } },
     farmer_carry: {
-      a: { L: 0, ua: 0, fa: 0, th: [22, -18], sh: [0, -30], ft: [85, 60], hand: 'db' },
-      b: { L: 0, ua: 0, fa: 0, th: [-18, 22], sh: [-30, 0], ft: [60, 85], hand: 'db' },
+      a: { L: -2, ua: [-4, 4], fa: [-2, 6], th: [24, -16], sh: [2, -32], ft: [85, 55], hand: 'db2' },
+      b: { L: -2, ua: [4, -4], fa: [6, -2], th: [-16, 24], sh: [-32, 2], ft: [55, 85], hand: 'db2' },
     },
-    shrug: { a: S({ ua: 0, fa: 0, hand: 'db' }), b: S({ ua: 0, fa: 0, hand: 'db', shrug: 44 }) },
+    shrug: { a: S({ ua: 0, fa: 0, hand: 'db' }), b: S({ ua: 0, fa: 0, hand: 'db', shrug: 50, tilt: 0 }) },
   };
+
+  // ---------- 움직임 화살표 ----------
+  // key: 끝 동작에서 짚을 점(hand·shoulder·hip·head·foot·knee), anchor: 두 동작에서 안 움직이는 점(여기에 맞춰 시작 위치를 옮긴다).
+  // vec: 시작 위치 = 끝 점 + vec(점프처럼 몸 전체가 움직일 때). from/to: 끝 동작 몸통 좌표로 직접. bend: 휘는 정도(+/-). hold: 버티기(시계).
+  const H_ = { key: 'hand', anchor: 'hip' }, F_ = { key: 'hand', anchor: 'foot' };
+  const ARROW = {
+    pull_up: { key: 'head', anchor: 'hand', bend: 0 }, chin_up: { key: 'head', anchor: 'hand', bend: 0 },
+    inverted_row: { key: 'shoulder', anchor: 'foot', bend: 0 },
+    db_row: { ...F_, bend: -0.2 }, bb_row: { ...F_, bend: -0.2 },
+    lat_pulldown: { ...H_, bend: 0 }, face_pull: { ...F_, bend: 0.15 }, rear_fly: { ...F_, bend: 0.3 },
+    push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, diamond_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, decline_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 },
+    bench_press: { ...H_, bend: 0 }, incline_db_press: { ...H_, bend: 0 }, db_bench: { ...H_, bend: 0 }, db_fly: { ...H_, bend: 0.35 },
+    cable_cross: { ...F_, bend: -0.3 }, dips: { key: 'shoulder', anchor: 'hand', bend: 0 },
+    db_shoulder_press: { ...H_, bend: 0 }, ohp: { ...F_, bend: 0 }, lateral_raise: { ...F_, bend: -0.35 },
+    db_curl: { ...F_, bend: -0.4 }, hammer_curl: { ...F_, bend: -0.4 }, bb_curl: { ...F_, bend: -0.4 },
+    oh_tri_ext: { ...F_, bend: 0.4 }, skull_crusher: { ...H_, bend: -0.4 }, tri_pushdown: { ...F_, bend: 0.4 },
+    goblet_squat: { key: 'hip', anchor: 'foot', bend: 0.15 }, back_squat: { key: 'hip', anchor: 'foot', bend: 0.15 },
+    bulgarian_split: { key: 'hip', anchor: 'foot', bend: 0 }, split_squat_bw: { key: 'hip', anchor: 'foot', bend: 0 }, walking_lunge: { key: 'hip', anchor: 'foot', bend: 0.2 },
+    rdl: { key: 'head', anchor: 'foot', bend: -0.3 }, db_rdl: { key: 'head', anchor: 'foot', bend: -0.3 }, deadlift: { ...F_, bend: 0 },
+    hip_thrust: { key: 'hip', anchor: 'foot', bend: 0 }, glute_bridge: { key: 'hip', anchor: 'foot', bend: 0 },
+    leg_press: { key: 'foot', anchor: 'hip', bend: 0 },
+    calf_raise: { from: [-160, -400], to: [-160, -200], bend: 0 },
+    box_jump: { key: 'hip', vec: [-420, 260], bend: 0.35 }, depth_jump: { key: 'hip', vec: [-440, -260], bend: -0.3 },
+    broad_jump: { key: 'hip', vec: [-480, 200], bend: 0.35 }, jump_squat: { key: 'hip', vec: [0, 260], bend: 0 }, pogo_hops: { key: 'hip', vec: [0, 200], bend: 0 },
+    plank: { hold: [-60, 160] },
+    hanging_leg_raise: { key: 'foot', anchor: 'hand', bend: 0.3 }, russian_twist: { ...H_, bend: 0.4 },
+    farmer_carry: { from: [120, 120], to: [440, 120], bend: 0 }, shrug: { from: [-160, 120], to: [-160, 340], bend: 0 },
+  };
+
+  function arrowSVG(p0, p1, bend, s) {
+    const v = sub(p1, p0), l = len(v);
+    if (l < 60) return '';
+    const a = add(p0, v, 0.14), b = add(p0, v, 0.86);
+    const m = add(add(a, v, 0.36), [-v[1] / l, v[0] / l], l * (bend || 0));
+    const dir = sub(b, m), dl = len(dir) || 1, ux = [dir[0] / dl, dir[1] / dl], px = [-ux[1], ux[0]];
+    const hs = 9 / s, tip = add(b, ux, hs * 0.6), base = add(b, ux, -hs * 0.9);
+    const d = `M${n1(a[0])} ${n1(a[1])}Q${n1(m[0])} ${n1(m[1])} ${n1(base[0])} ${n1(base[1])}`;
+    const head = [tip, add(base, px, hs * 0.75), add(base, px, -hs * 0.75)].map((q) => n1(q[0]) + ' ' + n1(q[1])).join('L');
+    return `<path d="${d}" fill="none" stroke="#fff" stroke-width="${n1(6 / s)}" stroke-linecap="round"/><path d="M${head}Z" fill="#fff" stroke="#fff" stroke-width="${n1(3 / s)}" stroke-linejoin="round"/>`
+      + `<path d="${d}" fill="none" stroke="${ACCENT}" stroke-width="${n1(3 / s)}" stroke-linecap="round"/><path d="M${head}Z" fill="${ACCENT}" stroke="none"/>`;
+  }
+  // 버티기 표시: 작은 스톱워치
+  function holdSVG(c, s) {
+    const r = 9 / s, w = n1(2.2 / s);
+    return `<g fill="none" stroke="${ACCENT}" stroke-width="${w}" stroke-linecap="round"><circle cx="${n1(c[0])}" cy="${n1(c[1])}" r="${n1(r)}" fill="#fff"/>`
+      + `<path d="M${n1(c[0])} ${n1(c[1])}V${n1(c[1] - r * 0.6)}M${n1(c[0])} ${n1(c[1])}L${n1(c[0] + r * 0.45)} ${n1(c[1] + r * 0.2)}M${n1(c[0] - r * 0.3)} ${n1(c[1] - r * 1.35)}H${n1(c[0] + r * 0.3)}"/></g>`;
+  }
 
   let uid = 0;
   const VW = 320, VH = 180;
-  function render(a, b, opts = {}) {
+  function render(a, b, opts = {}, arrow = null) {
     const A = build(a), B = b ? build(b) : null;
     const dims = (P) => [P.bbox[2] - P.bbox[0], P.bbox[3] - P.bbox[1]];
     const fit = (w, h) => Math.min(...[A, B].filter(Boolean).map((P) => { const [pw, ph] = dims(P); return Math.min(w / pw, h / ph); }));
     // 나란히(왼쪽 시작 → 오른쪽 끝) 또는 누운 동작처럼 넓으면 위아래로 쌓는다
     let cells, s;
-    if (!B) { s = fit(VW - 40, VH - 14); cells = [[A, VW / 2, VH - 7]]; }
+    if (!B) { s = fit(VW - 40, VH - 16); cells = [[A, VW / 2, VH - 8]]; }
     else {
-      const side = fit(VW / 2 - 14, VH - 14), stack = fit(VW - 24, VH / 2 - 10);
-      if (stack > side * 1.25) { s = stack; cells = [[A, VW / 2, VH / 2 - 5], [B, VW / 2, VH - 5]]; }
-      else { s = side; cells = [[A, VW * 0.26, VH - 7], [B, VW * 0.74, VH - 7]]; }
+      const side = fit(VW / 2 - 16, VH - 16), stack = fit(VW - 28, VH / 2 - 12);
+      if (stack > side * 1.05) { s = stack; cells = [[A, VW / 2, VH / 2 - 6], [B, VW / 2, VH - 6]]; }
+      else { s = side; cells = [[A, VW * 0.26, VH - 8], [B, VW * 0.74, VH - 8]]; }
     }
-    const id = 'wf' + (++uid);
-    // 디자인의 drop-shadow(2px 4px 4px .35) 를 카드 크기에 맞춘 값(화면 px 기준)
-    const k = 1 / s;
-    let out = `<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"${opts.faded ? ' opacity=".7"' : ''}><defs><filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="${n1(0.9 * k)}" dy="${n1(1.7 * k)}" stdDeviation="${n1(1.2 * k)}" flood-color="#000" flood-opacity=".42"/></filter></defs>`;
-    for (const [P, cx, base] of cells) {
+    let out = `<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"${opts.faded ? ' opacity=".55"' : ''}>`;
+    cells.forEach(([P, cx, base], i) => {
       const bx = (P.bbox[0] + P.bbox[2]) / 2;
-      out += `<g transform="translate(${n1(cx - bx * s)} ${n1(base - P.bbox[3] * s)}) scale(${s.toFixed(4)})">${P.shapes.map((x) => emit(x, id)).join('')}</g>`;
-    }
+      const floor = `<path d="M${n1(P.bbox[0] - 50)} ${n1(P.g)}H${n1(P.bbox[2] + 50)}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
+      let extra = '';
+      if (arrow && !opts.faded) {
+        const last = i === cells.length - 1;
+        if (arrow.hold && last) extra = holdSVG(P.T(...arrow.hold), s);
+        else if (B && P === B) {
+          let p0, p1;
+          if (arrow.from) { p0 = B.T(...arrow.from); p1 = B.T(...arrow.to); }
+          else {
+            p1 = B.keys[arrow.key];
+            p0 = arrow.vec ? add(p1, arrow.vec) : add(sub(A.keys[arrow.key], A.keys[arrow.anchor]), B.keys[arrow.anchor]);
+          }
+          extra = arrowSVG(p0, p1, arrow.bend, s);
+        }
+      }
+      out += `<g transform="translate(${n1(cx - bx * s)} ${n1(base - P.bbox[3] * s)}) scale(${s.toFixed(4)})">${floor}`
+        + `<g stroke="${INK}" stroke-width="${n1(1.5 / s)}" stroke-linejoin="round">${P.shapes.map(emit).join('')}</g>${extra}</g>`;
+    });
     return out + '</svg>';
   }
 
   window.exerciseSVG = function (id, opts) {
     const p = POSES[id];
-    return p ? render(p.a, p.b, opts) : render(ST, null, opts);
+    return p ? render(p.a, p.b, opts, ARROW[id]) : render(ST, null, opts);
   };
   window.exercisePoseIds = Object.keys(POSES);
 })();

@@ -67,14 +67,14 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .name{font-weight:600;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dose{font-weight:600;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
 .dose small{font-weight:500;color:var(--ink-3);font-size:12px}
-.fig{display:flex;justify-content:center;padding:4px 0 2px}
+.fig{display:flex;justify-content:center;padding:6px;margin:6px 0 4px;background:#f1f1f3;border-radius:12px}
 .fig svg{width:100%;height:auto;max-height:150px;display:block}
 .tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line-soft);color:var(--ink-2)}
 .tag.p{border-color:color-mix(in srgb,var(--hit) 40%,transparent);color:var(--hit)}
 .slot.empty{min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-3)}
 .slot.empty .code{position:absolute;top:12px;left:14px}
-.slot.empty svg{width:70%;height:auto;max-height:96px}
+.slot.empty svg{width:70%;height:auto;max-height:96px;background:#f1f1f3;border-radius:12px;padding:4px}
 .slot.empty .hint{font-size:12px}
 .slot.loading{min-height:150px;background:linear-gradient(90deg,var(--surface) 0%,var(--surface-2) 40%,var(--surface) 80%);background-size:300% 100%;animation:shimmer 1.4s linear infinite}
 @keyframes shimmer{to{background-position:-150% 0}}
@@ -126,7 +126,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 
 /* suggestion */
 .sugg-ex{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
-.sugg-ex svg{width:100%;height:auto;max-height:96px}
+.sugg-ex svg{width:100%;height:auto;max-height:110px;background:#f1f1f3;border-radius:12px;padding:4px;box-sizing:border-box}
 .sugg-row{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:4px;align-items:baseline}
 .sugg-row .nm{font-weight:600;text-align:left;min-width:0}
 .sugg-row .nm small{display:block;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
