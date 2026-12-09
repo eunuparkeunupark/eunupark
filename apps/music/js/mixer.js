@@ -146,7 +146,7 @@ const dbText = (vol) => (vol <= 0 ? '−∞' : `${(20 * Math.log10(vol / 100)).t
 function renderMixer() {
   const box = $('#prScroll'); box.dataset.view = 'mixer';
   const m = P.master;
-  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}</div><div class="mx-ms"></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
+  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}<i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp" data-mk="pan"></i></div><div class="mx-ms"><button class="ph" tabindex="-1" aria-hidden="true">M</button><button class="ph" tabindex="-1" aria-hidden="true">S</button></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
   for (const c of P.channels) {
     h += `<div class="mx-strip${c.id === S.ch ? ' sel' : ''}" data-strip="${c.id}" style="--cc:${c.color}"><div class="mx-name" title="${esc(c.name)}">${esc(c.name)}</div>`
       + `<div class="mx-knobs">${mixKnob('hi', c.eq.hi, c.id)}${mixKnob('mid', c.eq.mid, c.id)}${mixKnob('lo', c.eq.lo, c.id)}${mixKnob('rev', c.rev, c.id)}${mixKnob('pan', c.pan, c.id)}</div>`

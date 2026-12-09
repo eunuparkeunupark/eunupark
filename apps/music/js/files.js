@@ -52,7 +52,7 @@ async function refreshLib() {
 
 function tileHTML(en) {
   const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : en.kind === 'mel' ? '<span class="th au mel">N</span>' : '<span class="th au">&#9835;</span>';
-  const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
+  const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list or the playlist' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
   return `<div class="ft${FP.playing === en.id ? ' playing' : ''}" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(en.name)}</span></div>`;
 }
 function renderFiles() {

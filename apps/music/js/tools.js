@@ -8,6 +8,7 @@ function deleteChannel(id) {
   edit(() => {
     P.channels.splice(i, 1);
     for (const pt of P.patterns) delete pt.notes[id];
+    P.clips = P.clips.filter((c) => c.audio !== id);
     S.ch = (P.channels[i] || P.channels[i - 1] || {}).id || null; S.sel.clear();
   });
 }
@@ -241,6 +242,60 @@ function toolsKey(e) {
   return false;
 }
 
+/* ---------- computer keyboard as a piano (FL layout) + scale highlight ---------- */
+const KEYMAP = (() => {
+  const m = new Map();
+  'zsxdcvgbhnjm,l.;/'.split('').forEach((c, i) => m.set(c, 60 + i));   // C4 … E5
+  'q2w3er5t6y7ui9o0p'.split('').forEach((c, i) => m.set(c, 72 + i));   // C5 … E6
+  return m;
+})();
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
+const keysCfg = () => (UI.keys = { on: false, root: 0, mode: 'none', ...(UI.keys || {}) });
+function inScale(k) { const c = keysCfg(), sc = SCALES[c.mode]; return !!sc && sc.includes(((k - c.root) % 12 + 12) % 12); }
+const TYPING = new Set();
+function litKey(k) {
+  const el = $(`#prScroll .kbd [data-key="${k}"]`); if (!el) return;
+  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 160);
+}
+/* Called first by the editor's keydown: plays the current channel while typing is on. */
+function typingKey(e) {
+  if (!keysCfg().on || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const k = KEYMAP.get(e.key.toLowerCase()); if (k == null) return false;
+  if (!e.repeat && !TYPING.has(e.code)) { TYPING.add(e.code); const ch = curCh(); if (ch) preview(ch, k, 4); litKey(k); }
+  return true;
+}
+addEventListener('keyup', (e) => TYPING.delete(e.code));
+addEventListener('blur', () => TYPING.clear());
+function renderKeysBtn() { const b = $('#bKeys'); if (b) { b.classList.toggle('on', !!keysCfg().on); b.setAttribute('aria-pressed', String(!!keysCfg().on)); } }
+function closeKeysMenu() { const m = $('#keysMenu'); if (m) m.remove(); }
+function keysMenu(btn) {
+  if ($('#keysMenu')) { closeKeysMenu(); return; }
+  closePlugMenu();
+  const m = document.createElement('div'); m.id = 'keysMenu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Keyboard and scale');
+  const draw = () => {
+    const c = keysCfg();
+    m.innerHTML = `<label class="km-row"><span>Play with computer keyboard</span><button class="km-sw${c.on ? ' on' : ''}" data-km="on" role="switch" aria-checked="${c.on}"><i></i></button></label>`
+      + `<p class="km-hint">Z–M and Q–P rows, starting at C4</p>`
+      + `<h4>Scale</h4><div class="km-seg">${['none', 'major', 'minor'].map((x) => `<button data-mode="${x}" class="${c.mode === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>`
+      + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`;
+  };
+  draw(); document.body.appendChild(m);
+  const r = btn.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = (r.bottom + 6 + m.offsetHeight > innerHeight - 8 ? Math.max(8, r.top - m.offsetHeight - 6) : r.bottom + 6) + 'px';
+  m.addEventListener('click', (e) => {
+    const c = keysCfg(), t = e.target.closest('[data-km], [data-mode], [data-root]'); if (!t) return;
+    e.preventDefault();
+    if (t.dataset.km) c.on = !c.on;
+    else if (t.dataset.mode) c.mode = t.dataset.mode;
+    else c.root = +t.dataset.root;
+    saveUI(); draw(); renderKeysBtn();
+    if (!t.dataset.km) { const box = $('#prScroll'); box.dataset.view = ''; if (UI.tab === 'piano') renderPiano(); }
+  });
+}
+addEventListener('pointerdown', (e) => { if ($('#keysMenu') && !e.target.closest('#keysMenu, #bKeys')) closeKeysMenu(); }, true);
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#keysMenu')) { e.stopPropagation(); closeKeysMenu(); } }, true);
+
 function initTools() {
   const chs = $('#chs'), pats = $('#pats'), pr = $('#pr');
   // where the last click was decides what Delete / Ctrl+V act on
@@ -256,6 +311,8 @@ function initTools() {
   chs.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-ch]'); if (!b) return; e.preventDefault(); S.focus = 'ch'; S.ch = b.dataset.ch; renderPiano(); channelMenu($(`#chs [data-ch="${b.dataset.ch}"]`) || b, b.dataset.ch); });
   pats.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-pat]'); if (!b) return; e.preventDefault(); S.focus = 'pat'; S.pat = b.dataset.pat; renderPiano(); renderPlaylist(); patternMenu($(`#pats [data-pat="${b.dataset.pat}"]`) || b, b.dataset.pat); });
 
+  $('#bKeys').innerHTML = IC.piano; renderKeysBtn();
+  $('#bKeys').addEventListener('click', (e) => keysMenu(e.currentTarget));
   $('#bCopyMel').innerHTML = IC.copy; $('#bSaveMel').innerHTML = IC.download;
   $('#bCopyMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'copy'));
   $('#bSaveMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'save'));

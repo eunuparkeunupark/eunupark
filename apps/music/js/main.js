@@ -159,6 +159,7 @@ function openSettings(bpm) { $('#sName').value = P.name; $('#sBpm').value = P.bp
 addEventListener('keydown', (e) => {
   if (!P || $('#editor').hidden || document.querySelector('dialog[open]')) return;
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (typingKey(e)) { e.preventDefault(); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (!(mod && /^[zy]$/i.test(e.key)) && (playlistKey(e) || toolsKey(e) || (S.focus !== 'pl' && pianoKey(e)))) { e.preventDefault(); return; }
   if (e.code === 'Space') { e.preventDefault(); PB.on ? stop() : play(); }

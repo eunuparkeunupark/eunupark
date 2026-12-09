@@ -61,12 +61,20 @@ function buildIndex() {
     IDX.set(pt.id, { len: patLen(pt), at });
   }
 }
+/* Audio clip: the channel's whole sample from offset (seconds), cut at the clip end. */
+function playAudioClip(ctx, out, c, t, offset, sd) {
+  const ch = chById(c.audio), buf = ch && ch.sample && AU.bufs.get(ch.sample.key); if (!buf || offset >= buf.duration) return;
+  const g = ctx.createGain(); g.gain.value = (100 / 127) * 1.2; g.connect(chanIn(ctx, out, ch));
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(g); s.start(t, offset);
+  const end = t + c.len * sd - offset; g.gain.setValueAtTime(g.gain.value, end - 0.01); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.01);
+}
 function fireStep(ctx, out, mode, step, t, sd) {
   if (!IDX) buildIndex();
   const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) voice(ctx, chanIn(ctx, out, ch), ch, n, t, n.len * sd); };
   if (mode === 'pattern') { fire(curPat().id, step); return; }
   for (const c of P.clips) {
     if (step < c.start || step >= c.start + c.len) continue;
+    if (c.audio) { if (step === c.start || PB.first) playAudioClip(ctx, out, c, t, (step - c.start) * sd, sd); continue; }
     const ix = IDX.get(c.pattern); if (!ix) continue;
     fire(c.pattern, (step - c.start) % ix.len);
   }
@@ -84,7 +92,7 @@ async function play() {
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
   PB.step = PB.pm === 'song' ? Math.min(PB.cursor, loopEnd() - 1) : 0;
-  PB.next = ctx.currentTime + 0.06; PB.t0 = PB.next; PB.anchors = [];
+  PB.next = ctx.currentTime + 0.06; PB.t0 = PB.next; PB.first = true; PB.anchors = [];
   tick(); PB.timer = setInterval(tick, 25);
   const frame = () => { if (!PB.on) return; drawPlayhead(); PB.raf = requestAnimationFrame(frame); };
   frame(); renderTransport();
@@ -93,7 +101,7 @@ function tick() {
   const ctx = AU.ctx, sd = stepSec();
   while (PB.next < ctx.currentTime + 0.12) {
     if (PB.step >= loopEnd()) PB.step = 0;
-    fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd);
+    fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd); PB.first = false;
     PB.anchors.push({ step: PB.step, time: PB.next, sd }); if (PB.anchors.length > 48) PB.anchors.shift();
     PB.next += sd; PB.step++;
   }

@@ -1,7 +1,7 @@
 'use strict';
 /* Piano roll panel: pattern list + channel list + Piano (notes of one channel) / Each (all channels at once). */
 
-const PR = { sw: 20, kh: 14, lo: 24, hi: 96, eachH: 28, lastLen: { }, scrolled: false };
+const PR = { sw: 20, kh: 14, lo: 24, hi: 109, eachH: 28, lastLen: { }, scrolled: false };
 const keyY = (k) => (PR.hi - 1 - k) * PR.kh;
 
 function renderChannels() {
@@ -40,16 +40,16 @@ function renderRoll() {
     for (let k = PR.hi - 1; k >= PR.lo; k--) {
       const b = isBlack(k);
       rows += `<div class="row${b ? ' b' : ''}"></div>`;
-      if (b) { blacks += `<div class="bk" data-key="${k}" style="top:${keyY(k)}px;height:${PR.kh}px"></div>`; continue; }
+      if (b) { blacks += `<div class="bk${inScale(k) ? ' sc' : ''}" data-key="${k}" style="top:${keyY(k)}px;height:${PR.kh}px"></div>`; continue; }
       // a white key reaches halfway into the black keys next to it, so 7 white keys share an octave evenly
       const top = Math.max(0, keyY(k) - (k + 1 < PR.hi && isBlack(k + 1) ? PR.kh / 2 : 0));
       const bot = Math.min(H, keyY(k) + PR.kh + (k - 1 >= PR.lo && isBlack(k - 1) ? PR.kh / 2 : 0));
-      whites += `<div class="wk${k === 60 ? ' c4' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
+      whites += `<div class="wk${k === 60 ? ' c4' : ''}${inScale(k) ? ' sc' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
     }
     box.innerHTML = `<div class="pr-wrap" style="--kh:${PR.kh}px">
       <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div></div>
       <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="ph" id="prPh" hidden></div></div></div></div>`;
-    if (!PR.scrolled) { PR.scrolled = true; requestAnimationFrame(() => { box.scrollTop = keyY(79); }); }
+    if (!PR.scrolled) { PR.scrolled = true; requestAnimationFrame(() => { box.scrollTop = Math.max(0, keyY(60) + 20 - box.clientHeight / 2); }); }
   }
   $('#prRuler').innerHTML = rulerHTML(W, steps);
   $('#prGrid').style.width = W + 'px';
@@ -156,7 +156,7 @@ function pianoKey(e) {
   if (e.key === 'Escape' && S.sel.size) { S.sel.clear(); renderNotes(); return true; }
   const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (mv && S.sel.size) {
-    const sel = selNotes(), dt = mv[0] * (e.shiftKey ? 4 : 1), dk = mv[1] * (e.shiftKey ? 12 : 1);
+    const sel = selNotes(), dt = mv[0], dk = mv[1] * (e.shiftKey ? 12 : 1);
     if (sel.some((n) => n.t + dt < 0 || n.key + dk < PR.lo || n.key + dk >= PR.hi)) return true;
     edit(() => sel.forEach((n) => { n.t += dt; n.key += dk; }));
     if (dk) preview(ch, sel[0].key, 2);

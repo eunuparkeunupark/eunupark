@@ -28,6 +28,57 @@ function clipSvg(c, pt, shapes) {
   return `<svg viewBox="0 0 ${c.len} 1" preserveAspectRatio="none">${r}</svg>`;
 }
 
+/* ---------- audio clips: a sound file placed straight on the PlayTable (FL-style) ----------
+   { id, track, audio: channelId, start, len } — the channel holds the sample, so mixer and FX apply. */
+const PEAKS = new Map(), PEAK_WAIT = new Set();
+function peaksOf(key) {
+  if (PEAKS.has(key)) return PEAKS.get(key);
+  const buf = AU.bufs.get(key);
+  if (!buf) {
+    if (!PEAK_WAIT.has(key) && !AU.missing.has(key)) { PEAK_WAIT.add(key); loadSample(key).then((b) => { PEAK_WAIT.delete(key); if (b && P) renderPlaylist(); }); }
+    return null;
+  }
+  const N = 600, chans = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), len = chans[0].length, w = len / N, out = new Float32Array(N);
+  let top = 0;
+  for (let i = 0; i < N; i++) {
+    let m = 0; const a = Math.floor(i * w), b = Math.min(len, Math.floor((i + 1) * w)), st = Math.max(1, Math.floor((b - a) / 64));
+    for (const d of chans) for (let j = a; j < b; j += st) { const v = Math.abs(d[j]); if (v > m) m = v; }
+    out[i] = m; if (m > top) top = m;
+  }
+  if (top > 0) for (let i = 0; i < N; i++) out[i] /= top;
+  const r = { pk: out, dur: buf.duration }; PEAKS.set(key, r); return r;
+}
+function audioSvg(c, ch) {
+  const pk = ch && ch.sample && peaksOf(ch.sample.key);
+  if (!pk) return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"><rect x="0" y="0.97" width="${c.len}" height="0.06" fill="${ch ? ch.color : '#999'}"/></svg>`;
+  const fileSteps = pk.dur / stepSec(), N = pk.pk.length, top = [], bot = [];
+  for (let i = 0; i <= N; i++) {
+    const x = (i / N) * fileSteps; if (x > c.len) break;
+    const v = Math.max(0.015, pk.pk[Math.min(N - 1, i)] * 0.92);
+    top.push(`${x.toFixed(3)},${(1 - v).toFixed(3)}`); bot.unshift(`${x.toFixed(3)},${(1 + v).toFixed(3)}`);
+  }
+  return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"><path d="M${top.join('L')}L${bot.join('L')}Z" fill="${ch.color}"/></svg>`;
+}
+const isAudioClip = (c) => !!c.audio;
+const clipSrc = (c) => (c.audio ? chById(c.audio) : patById(c.pattern));
+/* Drop sounds on the PlayTable: each becomes (or reuses) a sample channel and an audio clip, one after another. */
+async function dropAudioOnPlaylist(e) {
+  const pt0 = plPoint(e), samples = await samplesFromDrop(e.dataTransfer);
+  if (!samples.length) { toast('Drop sound files (wav, mp3…).'); return; }
+  edit(() => {
+    let at = snapDown(pt0.step);
+    for (const s of samples) {
+      let ch = P.channels.find((c) => !c.plugin && c.sample && c.sample.key === s.key);
+      if (!ch) { ch = chan(baseName(s.name), PALETTE[P.channels.length % PALETTE.length], { sample: s }); P.channels.push(ch); }
+      const buf = AU.bufs.get(s.key), len = buf ? Math.max(PL.snap, Math.ceil(buf.duration / stepSec() / PL.snap) * PL.snap) : 16;
+      const c = { id: uid(), track: P.tracks[pt0.ti].id, audio: ch.id, start: at, len };
+      P.clips.push(c); S.clips = new Set([c.id]); S.clip = c.id; S.ch = ch.id;
+      at += len;
+    }
+  });
+  IDX = null;
+}
+
 function renderPlaylist() {
   renderPatterns();
   const g = $('#plGrid'), ruler = $('#plRuler'), box = $('#plScroll');
@@ -41,7 +92,14 @@ function renderPlaylist() {
   const shapes = new Map(P.patterns.map((pt) => [pt.id, patShapes(pt)]));
   let h = P.tracks.map((t) => `<div class="lane" data-track="${t.id}"></div>`).join('');
   for (const c of P.clips) {
-    const pt = patById(c.pattern), ti = P.tracks.findIndex((t) => t.id === c.track); if (!pt || ti < 0) continue;
+    const ti = P.tracks.findIndex((t) => t.id === c.track); if (ti < 0) continue;
+    if (c.audio) {
+      const ch = chById(c.audio); if (!ch) continue;
+      const nm = (ch.sample && ch.sample.name) || ch.name;
+      h += `<div class="clip au${S.clips.has(c.id) ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(nm)} — double-click for the channel, right-click to delete"><span class="cn" style="background:${ch.color}">${esc(nm)}</span>${audioSvg(c, ch)}<i class="rs"></i></div>`;
+      continue;
+    }
+    const pt = patById(c.pattern); if (!pt) continue;
     h += `<div class="clip${S.clips.has(c.id) ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
   }
   h += '<div class="marq" id="plMarq" hidden></div><div class="ph" id="plPh" hidden></div>';
@@ -69,7 +127,7 @@ let PLCLIP = null; // { items: [{ dt, pattern, ds, len }], span, from, ti0 }
 function copyClips() {
   const sel = selClips(); if (!sel.length) return false;
   const from = Math.min(...sel.map((c) => c.start)), to = Math.max(...sel.map((c) => c.start + c.len)), ti0 = Math.min(...sel.map(trackIdx));
-  PLCLIP = { items: sel.map((c) => ({ dt: trackIdx(c) - ti0, pattern: c.pattern, ds: c.start - from, len: c.len })), span: to - from, from, ti0 };
+  PLCLIP = { items: sel.map((c) => ({ dt: trackIdx(c) - ti0, pattern: c.pattern, audio: c.audio, ds: c.start - from, len: c.len })), span: to - from, from, ti0 };
   return true;
 }
 function pasteClips(at, ti) {
@@ -78,8 +136,8 @@ function pasteClips(at, ti) {
     ensureTracks(ti + Math.max(...PLCLIP.items.map((x) => x.dt)) + 1);
     S.clips = new Set();
     for (const x of PLCLIP.items) {
-      if (!patById(x.pattern)) continue;
-      const c = { id: uid(), track: P.tracks[ti + x.dt].id, pattern: x.pattern, start: at + x.ds, len: x.len };
+      if (x.audio ? !chById(x.audio) : !patById(x.pattern)) continue;
+      const c = { id: uid(), track: P.tracks[ti + x.dt].id, start: at + x.ds, len: x.len, ...(x.audio ? { audio: x.audio } : { pattern: x.pattern }) };
       P.clips.push(c); S.clips.add(c.id); S.clip = c.id;
     }
   });
@@ -153,11 +211,11 @@ function initPlaylist() {
     const el = e.target.closest('[data-clip]');
     if (!el) { plMarquee(e); return; }
     const c = P.clips.find((x) => x.id === el.dataset.clip); if (!c) return;
-    if (dbl('clip' + c.id)) { S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
+    if (dbl('clip' + c.id)) { if (c.audio) { openItem('channel', c.audio); return; } S.pat = c.pattern; UI.pr = true; setMode('pattern'); saveUI(); applyLayout(); renderAll(); return; }
     if (e.ctrlKey || e.metaKey) { if (S.clips.has(c.id)) S.clips.delete(c.id); else S.clips.add(c.id); S.clip = c.id; renderPlaylist(); return; }
     const was = S.clips.has(c.id);
     if (e.shiftKey) S.clips.add(c.id); else if (!was) S.clips = new Set([c.id]);
-    S.clip = c.id; S.sel.clear(); S.pat = c.pattern;
+    S.clip = c.id; S.sel.clear(); if (c.audio) S.ch = c.audio; else S.pat = c.pattern;
     const sel = selClips();
     beginEdit(); renderPlaylist(); renderPiano();
     if (e.target.classList.contains('rs')) {
@@ -193,6 +251,15 @@ function initPlaylist() {
     const sw = +clamp(PL.sw * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15), 2, 24).toFixed(2); if (sw === PL.sw) return;
     PL.sw = sw; UI.zpl = sw; saveUI(); renderPlaylist(); box.scrollLeft = step * sw - (e.clientX - r.left);
   }, { passive: false });
+  // sound files dropped on the table become audio clips
+  const sc = $('#plScroll'), accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
+  sc.addEventListener('dragover', (e) => { if (!accepts(e.dataTransfer)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; $('#pl').classList.add('drop'); });
+  sc.addEventListener('dragleave', (e) => { if (!sc.contains(e.relatedTarget)) $('#pl').classList.remove('drop'); });
+  sc.addEventListener('drop', (e) => {
+    $('#pl').classList.remove('drop'); if (!accepts(e.dataTransfer)) return; e.preventDefault();
+    if (dropHasMel(e.dataTransfer)) { toast('Drop melody files on the piano panel.'); return; }
+    S.focus = 'pl'; dropAudioOnPlaylist(e);
+  });
   // keep the table filling the panel when it is resized (gutter, window, panels toggled)
   let rq = 0;
   new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (P && UI.pl && !$('#editor').hidden) renderPlaylist(); }); }).observe($('#plScroll'));
