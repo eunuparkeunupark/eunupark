@@ -22,6 +22,7 @@ const APPS = {
   music: { port: 8776, dir: 'apps/music' },
   imageedit: { port: 8777, dir: 'apps/imageedit' },
   fitness: { port: 8778, dir: 'apps/fitness' },
+  group: { port: 8779, dir: 'apps/group' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 

@@ -341,3 +341,102 @@ test('diary: 옛 WhyDaily 글(daily_entries)은 본인만 읽고 아무도 못 �
   await assertFails(updateDoc(doc(user('me'), 'daily_entries/old1'), { title: 'x' }))
   await assertFails(setDoc(doc(user('me'), 'daily_entries/new1'), { uid: 'me', title: 'x' }))
 })
+
+/* ───────────── group (group_*) ───────────── */
+const grp = (over = {}) => ({
+  name: 'Jensen Party', color: '#cc0000', ownerUid: 'own', inviteCode: 'CODE1', created: 1,
+  memberIds: ['own', 'mem'],
+  members: { own: { name: 'O', role: 'owner' }, mem: { name: 'M', role: 'member' } },
+  ...over,
+})
+const seedGroup = (over) => seed(async (db) => {
+  await setDoc(doc(db, 'group_groups/g1'), grp(over))
+  await setDoc(doc(db, 'group_invites/CODE1'), { gid: 'g1' })
+  await setDoc(doc(db, 'group_groups/g1/channels/c1'), { name: 'Hello?', ts: 1 })
+})
+
+test('group: 만들기 — 내가 Owner 이고 멤버는 나 하나, 초대 코드도 같은 배치로', async () => {
+  const db = user('own')
+  const b = writeBatch(db)
+  b.set(doc(db, 'group_groups/g9'), { name: 'New', color: '#cc0000', ownerUid: 'own', inviteCode: 'C9', created: 1, memberIds: ['own'], members: { own: { name: 'O', role: 'owner' } } })
+  b.set(doc(db, 'group_invites/C9'), { gid: 'g9' })
+  await assertSucceeds(b.commit())
+  await assertFails(setDoc(doc(user('x'), 'group_groups/g8'), { name: 'N', ownerUid: 'own', inviteCode: 'c', memberIds: ['own'], members: { own: { role: 'owner' } } }), '남을 Owner 로')
+  await assertFails(setDoc(doc(user('x'), 'group_groups/g7'), { name: 'N', ownerUid: 'x', inviteCode: 'c', memberIds: ['x', 'y'], members: { x: { role: 'owner' } } }), '다른 멤버 끼워 넣기')
+  await assertFails(setDoc(doc(user('x'), 'group_invites/C9x'), { gid: 'g9' }), '남의 그룹 초대 코드')
+})
+
+test('group: 멤버만 그룹·채널·메시지를 읽는다', async () => {
+  await seedGroup()
+  await assertSucceeds(getDoc(doc(user('mem'), 'group_groups/g1')))
+  await assertSucceeds(getDocs(query(collection(user('mem'), 'group_groups'), where('memberIds', 'array-contains', 'mem'))))
+  await assertSucceeds(getDocs(collection(user('mem'), 'group_groups/g1/channels/c1/messages')))
+  await assertFails(getDoc(doc(user('out'), 'group_groups/g1')))
+  await assertFails(getDocs(collection(user('out'), 'group_groups/g1/channels')))
+  await assertFails(getDocs(collection(user('out'), 'group_groups/g1/channels/c1/messages')))
+  await assertFails(getDocs(collection(user('out'), 'group_invites')), '초대 코드 목록')
+  await assertSucceeds(getDoc(doc(user('out'), 'group_invites/CODE1')), '코드를 알면 조회')
+})
+
+test('group: 초대 코드가 맞을 때만 가입, 나 자신만 Member 로', async () => {
+  await seedGroup()
+  const join = (uid, code, role = 'member', extra = []) => {
+    const db = user(uid)
+    const b = writeBatch(db)
+    b.set(doc(db, `group_groups/g1/joins/${uid}`), { code, ts: 1 })
+    b.update(doc(db, 'group_groups/g1'), {
+      memberIds: ['own', 'mem', uid, ...extra],
+      [`members.${uid}`]: { name: uid, role },
+    })
+    return b.commit()
+  }
+  await assertFails(join('new', 'WRONG'), '틀린 코드')
+  await assertFails(join('new', 'CODE1', 'owner'), 'Owner 로 가입')
+  await assertFails(join('new', 'CODE1', 'member', ['friend']), '남까지 끼워 넣기')
+  await assertSucceeds(join('new', 'CODE1'))
+  await assertSucceeds(getDoc(doc(user('new'), 'group_groups/g1')))
+})
+
+test('group: Owner 만 그룹 수정·채널 생성·멤버 내보내기, 멤버는 나가기만', async () => {
+  await seedGroup()
+  await assertFails(updateDoc(doc(user('mem'), 'group_groups/g1'), { name: 'Hacked' }))
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/channels/c2'), { name: 'x', ts: 1 }))
+  await assertSucceeds(setDoc(doc(user('own'), 'group_groups/g1/channels/c2'), { name: 'Party', ts: 1 }))
+  await assertSucceeds(updateDoc(doc(user('own'), 'group_groups/g1'), { name: 'Renamed' }))
+  await assertFails(updateDoc(doc(user('own'), 'group_groups/g1'), { ownerUid: 'mem' }), '소유자 바꾸기')
+  await assertFails(updateDoc(doc(user('mem'), 'group_groups/g1'), { 'members.mem.role': 'owner' }), '스스로 승격')
+  await assertSucceeds(updateDoc(doc(user('mem'), 'group_groups/g1'), { 'members.mem.name': 'New name' }))
+  // 나가기
+  const { deleteField } = await import('firebase/firestore')
+  await assertFails(updateDoc(doc(user('own'), 'group_groups/g1'), { memberIds: ['mem'], 'members.own': deleteField() }), 'Owner 는 못 나간다')
+  await assertSucceeds(updateDoc(doc(user('mem'), 'group_groups/g1'), { memberIds: ['own'], 'members.mem': deleteField() }))
+  await assertFails(getDoc(doc(user('mem'), 'group_groups/g1')))
+  await assertFails(deleteDoc(doc(user('mem'), 'group_groups/g1')))
+  await assertSucceeds(deleteDoc(doc(user('own'), 'group_groups/g1')))
+})
+
+test('group: 메시지는 내 이름으로만, 지우기는 본인 또는 Owner', async () => {
+  await seedGroup()
+  const m = (uid, text = 'hi') => ({ uid, text, ts: 1 })
+  await assertSucceeds(setDoc(doc(user('mem'), 'group_groups/g1/channels/c1/messages/m1'), m('mem')))
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/channels/c1/messages/m2'), m('own')), '남의 이름')
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/channels/c1/messages/m3'), m('mem', 'x'.repeat(4001))), '너무 김')
+  await assertFails(setDoc(doc(user('out'), 'group_groups/g1/channels/c1/messages/m4'), m('out')), '멤버 아님')
+  await assertSucceeds(setDoc(doc(user('own'), 'group_groups/g1/channels/c1/messages/m5'), m('own')))
+  await assertFails(deleteDoc(doc(user('mem'), 'group_groups/g1/channels/c1/messages/m5')), '남의 메시지')
+  await assertSucceeds(deleteDoc(doc(user('own'), 'group_groups/g1/channels/c1/messages/m1')), 'Owner 는 지운다')
+})
+
+test('group: 플랜은 멤버가, 통화 신호는 받는 사람만 읽는다', async () => {
+  await seedGroup()
+  await assertSucceeds(setDoc(doc(user('mem'), 'group_groups/g1/plans/p1'), { date: '2026-12-08', title: '광성축제', uid: 'mem', ts: 1 }))
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/plans/p2'), { date: '12/8', title: 'x', uid: 'mem', ts: 1 }), '날짜 형식')
+  await assertFails(setDoc(doc(user('out'), 'group_groups/g1/plans/p3'), { date: '2026-12-08', title: 'x', uid: 'out', ts: 1 }))
+  await assertSucceeds(setDoc(doc(user('mem'), 'group_groups/g1/call/mem'), { ts: 1, mic: true }))
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/call/own'), { ts: 1 }), '남의 참가 표시')
+  await assertSucceeds(setDoc(doc(user('mem'), 'group_groups/g1/call_signals/s1'), { from: 'mem', to: 'own', data: '{}', ts: 1 }))
+  await assertFails(setDoc(doc(user('mem'), 'group_groups/g1/call_signals/s2'), { from: 'own', to: 'mem', data: '{}', ts: 1 }), '남인 척')
+  await assertSucceeds(getDocs(query(collection(user('own'), 'group_groups/g1/call_signals'), where('to', '==', 'own'))))
+  await assertFails(getDocs(query(collection(user('mem'), 'group_groups/g1/call_signals'), where('to', '==', 'own'))), '남의 신호')
+  await assertSucceeds(deleteDoc(doc(user('own'), 'group_groups/g1/call_signals/s1')))
+})
