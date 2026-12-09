@@ -45,20 +45,6 @@ body {
   position: relative;
 }
 
-/* react-resizable's default handle is a barely-visible dark corner mark;
-   override it to a small white grip so it reads clearly against bookmark
-   tiles and dark backgrounds while in widget-edit mode. */
-.react-resizable-handle {
-  background-image: none !important;
-  width: 16px !important;
-  height: 16px !important;
-  padding: 0 !important;
-  margin: 0 4px 4px 0;
-  border-radius: 9999px;
-  background-color: #fff;
-  box-shadow: 0 0 0 1px #c8c8c2;
-}
-
 /* Keep grid items from painting outside the home-screen shell. */
 .react-grid-layout {
   overflow: hidden !important;
@@ -94,9 +80,9 @@ body {
 }
 
 .pin-editing .pin-widget {
-  outline: 1.5px dashed rgba(22, 24, 29, 0.18);
-  outline-offset: 4px;
-  border-radius: 20px;
+  outline: 1.5px solid rgba(22, 24, 29, 0.22);
+  outline-offset: 0;
+  border-radius: 16px;
 }
 
 /* 끄는 동안 놓일 자리: 라이브러리 기본 빨강 대신 옅은 회색 */
@@ -315,4 +301,59 @@ body {
 .pin-section:last-of-type {
   padding-bottom: 0;
   border-bottom: 0;
+}
+
+/* ---------- 편집 모드: 칸 안내 + 위젯 크기 조절 손잡이 ---------- */
+.pin-guides {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.pin-guides > span {
+  border-radius: 14px;
+  background: rgba(22, 24, 29, 0.028);
+}
+
+/* Small white dots on the widget frame (like a launcher's resize frame). */
+.react-grid-item > .react-resizable-handle {
+  position: absolute;
+  z-index: 5;
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff !important;
+  background-image: none !important;
+  box-shadow: 0 0 0 1.5px var(--w-text-3), var(--w-sh-1);
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+.react-grid-item > .react-resizable-handle::after {
+  content: none !important;
+}
+
+.react-grid-item > .react-resizable-handle-n { top: -7px; left: calc(50% - 7px); cursor: ns-resize; }
+.react-grid-item > .react-resizable-handle-s { bottom: -7px; left: calc(50% - 7px); cursor: ns-resize; }
+.react-grid-item > .react-resizable-handle-e { right: -7px; top: calc(50% - 7px); cursor: ew-resize; }
+.react-grid-item > .react-resizable-handle-w { left: -7px; top: calc(50% - 7px); cursor: ew-resize; }
+.react-grid-item > .react-resizable-handle-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.react-grid-item > .react-resizable-handle-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+
+/* Bigger touch targets on phones, same look. */
+@media (pointer: coarse) {
+  .react-grid-item > .react-resizable-handle::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+  }
+}
+
+.react-grid-item.react-resizable-hide > .react-resizable-handle,
+.react-grid-layout:not(.pin-editing) .react-resizable-handle {
+  display: none !important;
 }

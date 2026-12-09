@@ -7,10 +7,12 @@ import {
   parseBoard,
   removeFromBoard,
   resetBoardLayout,
+  setBoardDensity,
   stringifyBoard,
   updateBoardItem,
   withLayout,
 } from '../utils/bookmarkSerialization'
+import { gridFor, layoutKey } from '../utils/layoutBreakpoints'
 import { useLanguage } from '../i18n/LanguageContext'
 import { useLayoutBreakpoint } from './useLayoutBreakpoint'
 
@@ -49,32 +51,31 @@ export function usePersistedBookmarks() {
     }
   }, [board, t.storageFull])
 
-  // Merged view for the current screen size — what BookmarkGrid renders.
+  const density = board.density
+  const key = layoutKey(breakpoint, density)
+  const grid = gridFor(breakpoint, density)
+
+  // Merged view for the current device + grid size — what BookmarkGrid renders.
   const bookmarks = useMemo(
-    () => withLayout(board.items, board.layouts[breakpoint], breakpoint),
-    [board, breakpoint],
+    () => withLayout(board.items, board.layouts[key], breakpoint, density),
+    [board, key, breakpoint, density],
   )
 
-  // Drag/drop: write positions into the *current* breakpoint only.
+  // Drag/resize: write positions into the *current* layout only.
   const applyLayoutChange = useCallback(
     (positionedItems) => {
-      setBoard((prev) => mergeLayoutIntoBoard(prev, breakpoint, positionedItems))
+      setBoard((prev) => mergeLayoutIntoBoard(prev, key, positionedItems))
     },
-    [breakpoint],
+    [key],
   )
 
+  // Visibility / settings never touch positions.
   const updateItem = useCallback((id, patch) => {
-    setBoard((prev) => {
-      const { x, y, w, h, ...identityPatch } = patch
-      let next = updateBoardItem(prev, id, identityPatch)
-      // Visibility / settings never touch positions. Ignore stray x/y/w/h here;
-      // layout changes go through applyLayoutChange instead.
-      void x
-      void y
-      void w
-      void h
-      return next
-    })
+    setBoard((prev) => updateBoardItem(prev, id, patch))
+  }, [])
+
+  const setDensity = useCallback((next) => {
+    setBoard((prev) => setBoardDensity(prev, next))
   }, [])
 
   const addBookmark = useCallback((bookmark) => {
@@ -86,8 +87,8 @@ export function usePersistedBookmarks() {
   }, [])
 
   const resetLayout = useCallback(() => {
-    setBoard((prev) => resetBoardLayout(prev, breakpoint))
-  }, [breakpoint])
+    setBoard((prev) => resetBoardLayout(prev, breakpoint, density))
+  }, [breakpoint, density])
 
   // Full replace used by cloud sync (items + both layout maps).
   const replaceBoard = useCallback((nextBoard) => {
@@ -98,6 +99,9 @@ export function usePersistedBookmarks() {
     bookmarks,
     board,
     breakpoint,
+    grid,
+    density,
+    setDensity,
     setBookmarks: applyLayoutChange,
     updateItem,
     addBookmark,
