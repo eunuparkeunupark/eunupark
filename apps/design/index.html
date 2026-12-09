@@ -202,6 +202,9 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .h.s{border-radius:6px}
 .h.s.hz{width:28px;height:10px;margin:-5px 0 0 -14px}
 .h.s.vt{width:10px;height:28px;margin:-14px 0 0 -5px}
+.h.adj{width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:rgba(26,115,232,.45);border:2px solid #fff;box-shadow:0 0 0 1px rgba(26,115,232,.7),0 1px 3px rgba(0,0,0,.25);cursor:pointer;z-index:2}
+.h.adj:hover{background:rgba(26,115,232,.7)}
+.shnone{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
 .h.rot{width:26px;height:26px;border-radius:50%;margin:-13px 0 0 -13px;background:var(--sel);border:0;display:grid;place-items:center;cursor:grab}
 .h.rot svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round}
 .rotstem{position:absolute;width:2.5px;background:var(--sel);margin-left:-1.25px}
@@ -706,47 +709,64 @@ const rectP = (x, y, w, h, ccw) => ccw ? `M${N(x)} ${N(y)}V${N(y + h)}H${N(x + w
 const rr = (w, h, r) => { r = Math.min(r, w / 2, h / 2); const R = N(r); return `M${R} 0H${N(w - r)}A${R} ${R} 0 0 1 ${N(w)} ${R}V${N(h - r)}A${R} ${R} 0 0 1 ${N(w - r)} ${N(h)}H${R}A${R} ${R} 0 0 1 0 ${N(h - r)}V${R}A${R} ${R} 0 0 1 ${R} 0Z`; };
 const CLOUD = 'M.26 .88C.1 .88 0 .76 .05 .62C-.02 .5 .08 .34 .24 .37C.26 .18 .48 .1 .58 .25C.67 .12 .9 .17 .88 .36C1.02 .42 1.02 .64 .9 .72C.94 .84 .8 .92 .68 .86C.6 .95 .38 .96 .26 .88Z';
 const SH = [];
+/* adjustable shapes: o.adj = default values, o.hd = handles { at(w,h,a) -> [x,y] in layer px, set(x,y,w,h,a) -> new values } */
+const SS = (w, h) => Math.min(w, h);
+const hTL = max => ({ at: (w, h, a) => [a[0] * SS(w, h), 0], set: (x, y, w, h) => [clamp(x / SS(w, h), 0, max)] });
+const hTR = max => ({ at: (w, h, a) => [w - a[0] * SS(w, h), 0], set: (x, y, w, h) => [clamp((w - x) / SS(w, h), 0, max)] });
+const hFX = (max, min = 0) => ({ at: (w, h, a) => [a[0] * w, 0], set: (x, y, w, h) => [clamp(x / w, min, max)] });
+const hIn = max => ({ at: (w, h, a) => [a[0] * SS(w, h), a[0] * SS(w, h)], set: (x, y, w, h) => [clamp((x + y) / 2 / SS(w, h), 0, max)] });
+const hMidL = max => ({ at: (w, h, a) => [a[0] * SS(w, h), h / 2], set: (x, y, w, h) => [clamp(x / SS(w, h), 0, max)] });
+const hAng = start => ({ at: (w, h, a) => { const t = (start + a[0]) * Math.PI / 180; return [w / 2 + w / 2 * Math.cos(t), h / 2 + h / 2 * Math.sin(t)]; }, set: (x, y, w, h) => { let d = Math.atan2((y - h / 2) / (h / 2 || 1), (x - w / 2) / (w / 2 || 1)) * 180 / Math.PI - start; d = ((d % 360) + 360) % 360; return [clamp(d, 1, 359)]; } });
+const hTip = (ymin = 0) => ({ at: (w, h, a) => [a[0] * w, a[1] * h], set: (x, y, w, h) => [clamp(x / w, 0, 1), clamp(y / h, ymin, 1)] });
+const F4 = v => (+v).toFixed(4);
+const ORI = { r: [(u, v) => [u, v], (x, y) => [x, y]], l: [(u, v) => [1 - u, v], (x, y) => [1 - x, y]], u: [(u, v) => [v, 1 - u], (x, y) => [1 - y, x]], d: [(u, v) => [v, u], (x, y) => [y, x]] };
+const arrowDef = (kind, label, o, pts, adj, hds) => def(kind, label, 'arrows', 1, (w, h, a) => P01(pts(a).map(([u, v]) => ORI[o][0](u, v)))(w, h), { adj, hd: hds.map(q => ({ at: (w, h, a) => { const [x, y] = ORI[o][0](...q.at(a)); return [x * w, y * h]; }, set: (px, py, w, h, a) => { const [u, v] = ORI[o][1](px / w, py / h); return q.set(u, v, a); } })) });
+const RA = a => { const t = a[0], k = a[1]; return [[0, .5 - t / 2], [1 - k, .5 - t / 2], [1 - k, 0], [1, .5], [1 - k, 1], [1 - k, .5 + t / 2], [0, .5 + t / 2]]; };
+const RAH = [{ at: a => [1 - a[1], 0], set: (u, v, a) => [a[0], clamp(1 - u, 0, 1)] }, { at: a => [0, .5 - a[0] / 2], set: (u, v, a) => [clamp(1 - 2 * v, .02, 1), a[1]] }];
+const LRA = a => { const t = a[0], k = a[1]; return [[0, .5], [k, 0], [k, .5 - t / 2], [1 - k, .5 - t / 2], [1 - k, 0], [1, .5], [1 - k, 1], [1 - k, .5 + t / 2], [k, .5 + t / 2], [k, 1]]; };
+const LRH = [{ at: a => [1 - a[1], 0], set: (u, v, a) => [a[0], clamp(1 - u, 0, .5)] }, { at: a => [.5, .5 - a[0] / 2], set: (u, v, a) => [clamp(1 - 2 * v, .02, 1), a[1]] }];
+const POINT = max => [{ at: a => [1 - a[0], 0], set: (u, v) => [clamp(1 - u, 0, max)] }];
 const def = (kind, label, cat, sec, path, o = {}) => SH.push({ kind, label, cat, sec, path, ...o });
 const RIGHT = [[0, .25], [.6, .25], [.6, 0], [1, .5], [.6, 1], [.6, .75], [0, .75]];
 const LR = [[0, .5], [.25, 0], [.25, .25], [.75, .25], [.75, 0], [1, .5], [.75, 1], [.75, .75], [.25, .75], [.25, 1]];
 // Shapes · row 1: rectangles
 def('rect', 'Rectangle', 'shapes', 1, P01([[0, 0], [1, 0], [1, 1], [0, 1]]));
-def('roundRect', 'Rounded rectangle', 'shapes', 1, (w, h) => rr(w, h, mn(w, h, .16)));
-def('snip1', 'Snip single corner rectangle', 'shapes', 1, (w, h) => { const r = mn(w, h, .22); return `M0 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H0Z`; });
-def('snip2', 'Snip same side corner rectangle', 'shapes', 1, (w, h) => { const r = mn(w, h, .22); return `M${N(r)} 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H0V${N(r)}Z`; });
-def('snipDiag', 'Snip diagonal corner rectangle', 'shapes', 1, (w, h) => { const r = mn(w, h, .22); return `M0 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H${N(r)}L0 ${N(h - r)}Z`; });
-def('round1', 'Round single corner rectangle', 'shapes', 1, (w, h) => { const r = N(mn(w, h, .22)); return `M0 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H0Z`; });
-def('round2', 'Round same side corner rectangle', 'shapes', 1, (w, h) => { const r = N(mn(w, h, .22)); return `M${r} 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H0V${r}A${r} ${r} 0 0 1 ${r} 0Z`; });
-def('roundDiag', 'Round diagonal corner rectangle', 'shapes', 1, (w, h) => { const r = N(mn(w, h, .22)); return `M0 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H${r}A${r} ${r} 0 0 1 0 ${N(h - r)}Z`; });
+def('roundRect', 'Rounded rectangle', 'shapes', 1, (w, h, a) => rr(w, h, a[0] * SS(w, h)), { adj:[.16], hd:[hTL(.5)] });
+def('snip1', 'Snip single corner rectangle', 'shapes', 1, (w, h, a) => { const r = a[0] * SS(w, h); return `M0 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H0Z`; }, { adj:[.22], hd:[hTR(.5)] });
+def('snip2', 'Snip same side corner rectangle', 'shapes', 1, (w, h, a) => { const r = a[0] * SS(w, h); return `M${N(r)} 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H0V${N(r)}Z`; }, { adj:[.22], hd:[hTR(.5)] });
+def('snipDiag', 'Snip diagonal corner rectangle', 'shapes', 1, (w, h, a) => { const r = a[0] * SS(w, h); return `M0 0H${N(w - r)}L${N(w)} ${N(r)}V${N(h)}H${N(r)}L0 ${N(h - r)}Z`; }, { adj:[.22], hd:[hTR(.5)] });
+def('round1', 'Round single corner rectangle', 'shapes', 1, (w, h, a) => { const r = N(a[0] * SS(w, h)); return `M0 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H0Z`; }, { adj:[.22], hd:[hTR(.5)] });
+def('round2', 'Round same side corner rectangle', 'shapes', 1, (w, h, a) => { const r = N(a[0] * SS(w, h)); return `M${r} 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H0V${r}A${r} ${r} 0 0 1 ${r} 0Z`; }, { adj:[.22], hd:[hTR(.5)] });
+def('roundDiag', 'Round diagonal corner rectangle', 'shapes', 1, (w, h, a) => { const r = N(a[0] * SS(w, h)); return `M0 0H${N(w - r)}A${r} ${r} 0 0 1 ${N(w)} ${r}V${N(h)}H${r}A${r} ${r} 0 0 1 0 ${N(h - r)}Z`; }, { adj:[.22], hd:[hTR(.5)] });
 // Shapes · row 2: basic shapes
 def('ellipse', 'Ellipse', 'shapes', 2, (w, h) => ell(w / 2, h / 2, w / 2, h / 2));
-def('triangle', 'Triangle', 'shapes', 2, P01([[.5, 0], [1, 1], [0, 1]]));
+def('triangle', 'Triangle', 'shapes', 2, (w, h, a) => P01([[a[0], 0], [1, 1], [0, 1]])(w, h), { adj:[.5], hd:[hFX(1)] });
 def('rtriangle', 'Right triangle', 'shapes', 2, P01([[0, 0], [1, 1], [0, 1]]));
-def('parallelogram', 'Parallelogram', 'shapes', 2, P01([[.25, 0], [1, 0], [.75, 1], [0, 1]]));
-def('trapezoid', 'Trapezoid', 'shapes', 2, P01([[.2, 0], [.8, 0], [1, 1], [0, 1]]));
+def('parallelogram', 'Parallelogram', 'shapes', 2, (w, h, a) => P01([[a[0], 0], [1, 0], [1 - a[0], 1], [0, 1]])(w, h), { adj:[.25], hd:[hFX(.95)] });
+def('trapezoid', 'Trapezoid', 'shapes', 2, (w, h, a) => P01([[a[0], 0], [1 - a[0], 0], [1, 1], [0, 1]])(w, h), { adj:[.2], hd:[hFX(.5)] });
 def('diamond', 'Diamond', 'shapes', 2, P01([[.5, 0], [1, .5], [.5, 1], [0, .5]]));
 def('pentagon', 'Pentagon', 'shapes', 2, P01(regPts(5)));
-def('hexagon', 'Hexagon', 'shapes', 2, P01([[.25, 0], [.75, 0], [1, .5], [.75, 1], [.25, 1], [0, .5]]));
+def('hexagon', 'Hexagon', 'shapes', 2, (w, h, a) => P01([[a[0], 0], [1 - a[0], 0], [1, .5], [1 - a[0], 1], [a[0], 1], [0, .5]])(w, h), { adj:[.25], hd:[hFX(.5)] });
 def('heptagon', 'Heptagon', 'shapes', 2, P01(regPts(7)));
-def('octagon', 'Octagon', 'shapes', 2, P01([[.3, 0], [.7, 0], [1, .3], [1, .7], [.7, 1], [.3, 1], [0, .7], [0, .3]]));
+def('octagon', 'Octagon', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return `M${N(t)} 0H${N(w - t)}L${N(w)} ${N(t)}V${N(h - t)}L${N(w - t)} ${N(h)}H${N(t)}L0 ${N(h - t)}V${N(t)}Z`; }, { adj:[.3], hd:[hTL(.5)] });
 def('decagon', 'Decagon', 'shapes', 2, P01(regPts(10)));
 def('dodecagon', 'Dodecagon', 'shapes', 2, P01(regPts(12)));
-def('pie', 'Pie', 'shapes', 2, (w, h) => `M${N(w / 2)} ${N(h / 2)}L${N(w / 2)} 0A${N(w / 2)} ${N(h / 2)} 0 1 1 0 ${N(h / 2)}Z`);
-def('arc', 'Arc', 'shapes', 2, (w, h) => `M${ept(w / 2, h / 2, w / 2, h / 2, 270)}A${N(w / 2)} ${N(h / 2)} 0 0 1 ${ept(w / 2, h / 2, w / 2, h / 2, 0)}`, { line:true });
+def('pie', 'Pie', 'shapes', 2, (w, h, a) => { const s = clamp(a[0], 1, 359); return `M${N(w / 2)} ${N(h / 2)}L${N(w / 2)} 0A${N(w / 2)} ${N(h / 2)} 0 ${s > 180 ? 1 : 0} 1 ${ept(w / 2, h / 2, w / 2, h / 2, 270 + s)}Z`; }, { adj:[270], hd:[hAng(270)] });
+def('arc', 'Arc', 'shapes', 2, (w, h, a) => { const s = clamp(a[0], 1, 359); return `M${ept(w / 2, h / 2, w / 2, h / 2, 270)}A${N(w / 2)} ${N(h / 2)} 0 ${s > 180 ? 1 : 0} 1 ${ept(w / 2, h / 2, w / 2, h / 2, 270 + s)}`; }, { line:true, adj:[90], hd:[hAng(270)] });
 def('chord', 'Chord', 'shapes', 2, (w, h) => `M${ept(w / 2, h / 2, w / 2, h / 2, 60)}A${N(w / 2)} ${N(h / 2)} 0 1 1 ${ept(w / 2, h / 2, w / 2, h / 2, 300)}Z`);
 def('teardrop', 'Teardrop', 'shapes', 2, (w, h) => `M${N(w / 2)} 0H${N(w)}V${N(h / 2)}A${N(w / 2)} ${N(h / 2)} 0 1 1 ${N(w / 2)} 0Z`);
-def('frame', 'Frame', 'shapes', 2, (w, h) => { const t = mn(w, h, .12); return rectP(0, 0, w, h) + rectP(t, t, w - 2 * t, h - 2 * t, true); });
-def('halfFrame', 'Half frame', 'shapes', 2, (w, h) => { const t = mn(w, h, .25); return `M0 0H${N(w)}L${N(w - t)} ${N(t)}H${N(t)}V${N(h - t)}L0 ${N(h)}Z`; });
-def('lshape', 'L-shape', 'shapes', 2, (w, h) => { const t = mn(w, h, .42); return `M0 0H${N(t)}V${N(h - t)}H${N(w)}V${N(h)}H0Z`; });
-def('diagStripe', 'Diagonal stripe', 'shapes', 2, P01([[0, .5], [.5, 0], [1, 0], [0, 1]]));
-def('plus', 'Cross', 'shapes', 2, P01(crossPts(.3)));
-def('can', 'Can', 'shapes', 2, (w, h) => { const e = Math.min(h * .14, h / 2), rx = N(w / 2), ry = N(e); return `M0 ${ry}A${rx} ${ry} 0 0 1 ${N(w)} ${ry}V${N(h - e)}A${rx} ${ry} 0 0 1 0 ${N(h - e)}ZM0 ${ry}A${rx} ${ry} 0 0 0 ${N(w)} ${ry}`; });
-def('cube', 'Cube', 'shapes', 2, (w, h) => { const d = mn(w, h, .22); return `M0 ${N(d)}H${N(w - d)}V${N(h)}H0ZM0 ${N(d)}L${N(d)} 0H${N(w)}L${N(w - d)} ${N(d)}ZM${N(w - d)} ${N(d)}L${N(w)} 0V${N(h - d)}L${N(w - d)} ${N(h)}Z`; });
-def('bevel', 'Bevel', 'shapes', 2, (w, h) => { const t = mn(w, h, .14); return rectP(0, 0, w, h) + rectP(t, t, w - 2 * t, h - 2 * t) + `M0 0L${N(t)} ${N(t)}M${N(w)} 0L${N(w - t)} ${N(t)}M${N(w)} ${N(h)}L${N(w - t)} ${N(h - t)}M0 ${N(h)}L${N(t)} ${N(h - t)}`; }, { detail:true });
-def('donut', 'Donut', 'shapes', 2, (w, h) => { const t = mn(w, h, .25); return ell(w / 2, h / 2, w / 2, h / 2) + ell(w / 2, h / 2, w / 2 - t, h / 2 - t, true); });
+def('frame', 'Frame', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return rectP(0, 0, w, h) + rectP(t, t, w - 2 * t, h - 2 * t, true); }, { adj:[.12], hd:[hIn(.49)] });
+def('halfFrame', 'Half frame', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return `M0 0H${N(w)}L${N(w - t)} ${N(t)}H${N(t)}V${N(h - t)}L0 ${N(h)}Z`; }, { adj:[.25], hd:[hIn(.5)] });
+def('lshape', 'L-shape', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return `M0 0H${N(t)}V${N(h - t)}H${N(w)}V${N(h)}H0Z`; }, { adj:[.42], hd:[{ at: (w, h, a) => [a[0] * SS(w, h), h - a[0] * SS(w, h)], set: (x, y, w, h) => [clamp((x + h - y) / 2 / SS(w, h), .02, 1)] }] });
+def('diagStripe', 'Diagonal stripe', 'shapes', 2, (w, h, a) => P01([[0, a[0]], [a[0], 0], [1, 0], [0, 1]])(w, h), { adj:[.5], hd:[hFX(1)] });
+def('plus', 'Cross', 'shapes', 2, (w, h, a) => P01(crossPts(a[0]))(w, h), { adj:[.3], hd:[hFX(.49, .01)] });
+def('can', 'Can', 'shapes', 2, (w, h, a) => { const e = a[0] * h, rx = N(w / 2), ry = N(e); return `M0 ${ry}A${rx} ${ry} 0 0 1 ${N(w)} ${ry}V${N(h - e)}A${rx} ${ry} 0 0 1 0 ${N(h - e)}ZM0 ${ry}A${rx} ${ry} 0 0 0 ${N(w)} ${ry}`; }, { adj:[.14], hd:[{ at: (w, h, a) => [w / 2, 2 * a[0] * h], set: (x, y, w, h) => [clamp(y / 2 / h, .01, .5)] }] });
+def('cube', 'Cube', 'shapes', 2, (w, h, a) => { const d = a[0] * SS(w, h); return `M0 ${N(d)}H${N(w - d)}V${N(h)}H0ZM0 ${N(d)}L${N(d)} 0H${N(w)}L${N(w - d)} ${N(d)}ZM${N(w - d)} ${N(d)}L${N(w)} 0V${N(h - d)}L${N(w - d)} ${N(h)}Z`; }, { adj:[.22], hd:[{ at: (w, h, a) => [0, a[0] * SS(w, h)], set: (x, y, w, h) => [clamp(y / SS(w, h), 0, 1)] }] });
+def('bevel', 'Bevel', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return rectP(0, 0, w, h) + rectP(t, t, w - 2 * t, h - 2 * t) + `M0 0L${N(t)} ${N(t)}M${N(w)} 0L${N(w - t)} ${N(t)}M${N(w)} ${N(h)}L${N(w - t)} ${N(h - t)}M0 ${N(h)}L${N(t)} ${N(h - t)}`; }, { detail:true, adj:[.14], hd:[hIn(.5)] });
+def('donut', 'Donut', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h); return ell(w / 2, h / 2, w / 2, h / 2) + ell(w / 2, h / 2, Math.max(.5, w / 2 - t), Math.max(.5, h / 2 - t), true); }, { adj:[.25], hd:[hMidL(.49)] });
 def('noSymbol', '"No" symbol', 'shapes', 2, (w, h) => { const t = .17, ri = .5 - t, th = .085; const bar = rotPts([[.5 - ri, .5 - th], [.5 + ri, .5 - th], [.5 + ri, .5 + th], [.5 - ri, .5 + th]], 45); return ell(w / 2, h / 2, w / 2, h / 2) + ell(w / 2, h / 2, w * ri, h * ri, true) + P01(bar)(w, h); });
-def('blockArc', 'Block arc', 'shapes', 2, (w, h) => { const t = mn(w, h, .25), rx = w / 2, ry = h / 2; return `M0 ${N(ry)}A${N(rx)} ${N(ry)} 0 0 1 ${N(w)} ${N(ry)}H${N(w - t)}A${N(rx - t)} ${N(ry - t)} 0 0 0 ${N(t)} ${N(ry)}Z`; });
-def('folded', 'Folded corner', 'shapes', 2, (w, h) => { const f = mn(w, h, .2); return `M0 0H${N(w)}V${N(h - f)}L${N(w - f)} ${N(h)}H0ZM${N(w - f)} ${N(h)}V${N(h - f)}H${N(w)}`; }, { detail:true });
+def('blockArc', 'Block arc', 'shapes', 2, (w, h, a) => { const t = a[0] * SS(w, h), rx = w / 2, ry = h / 2; return `M0 ${N(ry)}A${N(rx)} ${N(ry)} 0 0 1 ${N(w)} ${N(ry)}H${N(w - t)}A${N(Math.max(.5, rx - t))} ${N(Math.max(.5, ry - t))} 0 0 0 ${N(t)} ${N(ry)}Z`; }, { adj:[.25], hd:[hMidL(.49)] });
+def('folded', 'Folded corner', 'shapes', 2, (w, h, a) => { const f = a[0] * SS(w, h); return `M0 0H${N(w)}V${N(h - f)}L${N(w - f)} ${N(h)}H0ZM${N(w - f)} ${N(h)}V${N(h - f)}H${N(w)}`; }, { detail:true, adj:[.2], hd:[{ at: (w, h, a) => [w - a[0] * SS(w, h), h], set: (x, y, w, h) => [clamp((w - x) / SS(w, h), 0, 1)] }] });
 def('smiley', 'Smiley face', 'shapes', 2, (w, h) => ell(w / 2, h / 2, w / 2, h / 2) + ell(w * .35, h * .38, w * .06, h * .06, true) + ell(w * .65, h * .38, w * .06, h * .06, true) + scalePath('M.28 .62Q.5 .86 .72 .62Q.5 .74 .28 .62Z', w, h));
 def('heart', 'Heart', 'shapes', 2, S01('M.5 .28C.5 .05 .18 -.02 .06 .16C-.04 .32 .1 .55 .5 .95C.9 .55 1.04 .32 .94 .16C.82 -.02 .5 .05 .5 .28Z'));
 def('lightning', 'Lightning bolt', 'shapes', 2, P01([[.4, 0], [.66, .3], [.55, .35], [.82, .6], [.7, .65], [1, 1], [.45, .72], [.58, .66], [.24, .47], [.37, .42], [0, .14]]));
@@ -781,30 +801,30 @@ def('fcDisk', 'Flowchart: magnetic disk', 'shapes', 3, (w, h) => { const e = Mat
 def('fcDirect', 'Flowchart: direct access storage', 'shapes', 3, (w, h) => { const e = N(Math.min(w * .12, w / 2)), ry = N(h / 2); return `M${e} 0H${N(w - e)}A${e} ${ry} 0 0 1 ${N(w - e)} ${N(h)}H${e}A${e} ${ry} 0 0 1 ${e} 0ZM${N(w - e)} 0A${e} ${ry} 0 0 0 ${N(w - e)} ${N(h)}`; });
 def('fcDisplay', 'Flowchart: display', 'shapes', 3, S01('M0 .5L.18 0H.8C1 .1 1 .9 .8 1H.18Z'));
 // Arrows
-def('rightArrow', 'Right arrow', 'arrows', 1, P01(RIGHT));
-def('leftArrow', 'Left arrow', 'arrows', 1, P01(RIGHT.map(([x, y]) => [1 - x, y])));
-def('upArrow', 'Up arrow', 'arrows', 1, P01(RIGHT.map(([x, y]) => [y, 1 - x])));
-def('downArrow', 'Down arrow', 'arrows', 1, P01(RIGHT.map(([x, y]) => [y, x])));
-def('leftRightArrow', 'Left-right arrow', 'arrows', 1, P01(LR));
-def('upDownArrow', 'Up-down arrow', 'arrows', 1, P01(LR.map(([x, y]) => [y, x])));
+arrowDef('rightArrow', 'Right arrow', 'r', RA, [.5, .4], RAH);
+arrowDef('leftArrow', 'Left arrow', 'l', RA, [.5, .4], RAH);
+arrowDef('upArrow', 'Up arrow', 'u', RA, [.5, .4], RAH);
+arrowDef('downArrow', 'Down arrow', 'd', RA, [.5, .4], RAH);
+arrowDef('leftRightArrow', 'Left-right arrow', 'r', LRA, [.5, .25], LRH);
+arrowDef('upDownArrow', 'Up-down arrow', 'd', LRA, [.5, .25], LRH);
 def('quadArrow', 'Quad arrow', 'arrows', 1, P01((() => { const a = .1, b = .22, c = .22; return [[.5, 0], [.5 + b, c], [.5 + a, c], [.5 + a, .5 - a], [1 - c, .5 - a], [1 - c, .5 - b], [1, .5], [1 - c, .5 + b], [1 - c, .5 + a], [.5 + a, .5 + a], [.5 + a, 1 - c], [.5 + b, 1 - c], [.5, 1], [.5 - b, 1 - c], [.5 - a, 1 - c], [.5 - a, .5 + a], [c, .5 + a], [c, .5 + b], [0, .5], [c, .5 - b], [c, .5 - a], [.5 - a, .5 - a], [.5 - a, c], [.5 - b, c]]; })()));
-def('notchedArrow', 'Notched right arrow', 'arrows', 1, P01([...RIGHT, [.14, .5]]));
+arrowDef('notchedArrow', 'Notched right arrow', 'r', a => [...RA(a), [Math.min(.14, (1 - a[1]) * .6), .5]], [.5, .4], RAH);
 def('stripedArrow', 'Striped right arrow', 'arrows', 1, S01('M0 .25H.06V.75H0ZM.11 .25H.17V.75H.11ZM.23 .25H.6V0L1 .5L.6 1V.75H.23Z'));
-def('chevron', 'Chevron', 'arrows', 1, P01([[0, 0], [.7, 0], [1, .5], [.7, 1], [0, 1], [.3, .5]]));
-def('homePlate', 'Pentagon arrow', 'arrows', 1, P01([[0, 0], [.75, 0], [1, .5], [.75, 1], [0, 1]]));
+arrowDef('chevron', 'Chevron', 'r', a => [[0, 0], [1 - a[0], 0], [1, .5], [1 - a[0], 1], [0, 1], [a[0], .5]], [.3], POINT(.95));
+arrowDef('homePlate', 'Pentagon arrow', 'r', a => [[0, 0], [1 - a[0], 0], [1, .5], [1 - a[0], 1], [0, 1]], [.25], POINT(1));
 def('bentArrow', 'Bent arrow', 'arrows', 1, S01('M0 1V.45C0 .3 .1 .2 .25 .2H.7V0L1 .3L.7 .6V.4H.3C.25 .4 .2 .45 .2 .5V1Z'));
 def('uturnArrow', 'U-turn arrow', 'arrows', 1, S01('M0 1V.4C0 .15 .2 0 .45 0C.7 0 .85 .15 .85 .4V.55H1L.7 .85L.4 .55H.55V.4C.55 .32 .52 .28 .45 .28C.38 .28 .3 .32 .3 .4V1Z'));
 def('curvedArrow', 'Curved right arrow', 'arrows', 1, S01('M0 1C0 .45 .3 .25 .7 .25V0L1 .4L.7 .8V.55C.45 .55 .25 .7 .25 1Z'));
 // Callouts
-def('wedgeRect', 'Rectangular callout', 'callouts', 1, S01('M0 0H1V.75H.42L.2 1L.26 .75H0Z'));
-def('wedgeRoundRect', 'Rounded rectangular callout', 'callouts', 1, S01('M.08 0H.92Q1 0 1 .1V.65Q1 .75 .92 .75H.42L.2 1L.26 .75H.08Q0 .75 0 .65V.1Q0 0 .08 0Z'));
-def('wedgeEllipse', 'Oval callout', 'callouts', 1, (w, h) => { const cx = w / 2, cy = h * .4, rx = w / 2, ry = h * .4; return `M${ept(cx, cy, rx, ry, 122)}A${N(rx)} ${N(ry)} 0 1 1 ${ept(cx, cy, rx, ry, 100)}L${N(w * .16)} ${N(h)}Z`; });
+def('wedgeRect', 'Rectangular callout', 'callouts', 1, (w, h, a) => { const b = clamp(a[0] + .06, .02, .82); return P01([[0, 0], [1, 0], [1, .75], [b + .16, .75], [a[0], a[1]], [b, .75], [0, .75]])(w, h); }, { adj:[.2, 1], hd:[hTip(.8)] });
+def('wedgeRoundRect', 'Rounded rectangular callout', 'callouts', 1, (w, h, a) => { const b = clamp(a[0] + .06, .09, .75); return scalePath(`M.08 0H.92Q1 0 1 .1V.65Q1 .75 .92 .75H${F4(b + .16)}L${F4(a[0])} ${F4(a[1])}L${F4(b)} .75H.08Q0 .75 0 .65V.1Q0 0 .08 0Z`, w, h); }, { adj:[.2, 1], hd:[hTip(.8)] });
+def('wedgeEllipse', 'Oval callout', 'callouts', 1, (w, h, a) => { const cx = w / 2, cy = h * .4, rx = w / 2, ry = h * .4, th = Math.atan2((a[1] * h - cy) / ry, (a[0] * w - cx) / rx) * 180 / Math.PI; return `M${ept(cx, cy, rx, ry, th + 11)}A${N(rx)} ${N(ry)} 0 1 1 ${ept(cx, cy, rx, ry, th - 11)}L${N(a[0] * w)} ${N(a[1] * h)}Z`; }, { adj:[.16, 1], hd:[hTip()] });
 def('cloudCallout', 'Cloud callout', 'callouts', 1, (w, h) => scalePath(CLOUD, w, h * .78) + ell(w * .2, h * .86, w * .05, h * .045) + ell(w * .1, h * .955, w * .03, h * .03));
-def('lineCallout', 'Line callout', 'callouts', 1, (w, h) => rectP(0, 0, w, h * .7) + `M${N(w * .3)} ${N(h * .7)}L${N(w * .12)} ${N(h)}`, { detail:true });
+def('lineCallout', 'Line callout', 'callouts', 1, (w, h, a) => rectP(0, 0, w, h * .7) + `M${N(w * .3)} ${N(h * .7)}L${N(a[0] * w)} ${N(a[1] * h)}`, { detail:true, adj:[.12, 1], hd:[hTip(.72)] });
 def('lineCallout2', 'Bent line callout', 'callouts', 1, (w, h) => rectP(w * .25, 0, w * .75, h * .7) + `M${N(w * .25)} ${N(h * .35)}H${N(w * .1)}L0 ${N(h)}`, { detail:true });
 // Equation
-def('mathPlus', 'Plus', 'equation', 1, P01(crossPts(.38)));
-def('mathMinus', 'Minus', 'equation', 1, P01([[0, .38], [1, .38], [1, .62], [0, .62]]));
+def('mathPlus', 'Plus', 'equation', 1, (w, h, a) => P01(crossPts(a[0]))(w, h), { adj:[.38], hd:[hFX(.49, .05)] });
+def('mathMinus', 'Minus', 'equation', 1, (w, h, a) => P01([[0, .5 - a[0]], [1, .5 - a[0]], [1, .5 + a[0]], [0, .5 + a[0]]])(w, h), { adj:[.12], hd:[{ at: (w, h, a) => [w / 2, (.5 - a[0]) * h], set: (x, y, w, h) => [clamp(.5 - y / h, .01, .5)] }] });
 def('mathMultiply', 'Multiply', 'equation', 1, P01(rotPts(crossPts(.38), 45, .74)));
 def('mathDivide', 'Divide', 'equation', 1, (w, h) => P01([[0, .42], [1, .42], [1, .58], [0, .58]])(w, h) + ell(w / 2, h * .2, mn(w, h, .11), mn(w, h, .11)) + ell(w / 2, h * .8, mn(w, h, .11), mn(w, h, .11)));
 def('mathEqual', 'Equal', 'equation', 1, (w, h) => P01([[0, .22], [1, .22], [1, .42], [0, .42]])(w, h) + P01([[0, .58], [1, .58], [1, .78], [0, .78]])(w, h));
@@ -812,8 +832,11 @@ def('mathNotEqual', 'Not equal', 'equation', 1, (w, h) => P01([[0, .22], [1, .22
 const SHAPES = Object.fromEntries(SH.map(x => [x.kind, x]));
 const SHAPE_CATS = [['shapes', 'Shapes', 'rect'], ['arrows', 'Arrows', 'rightArrow'], ['callouts', 'Callouts', 'wedgeRect'], ['equation', 'Equation', 'mathPlus']];
 const OLD_KIND = { rect:'rect', ellipse:'ellipse', triangle:'triangle' };
-const shapePath = e => { const k = e.type === 'shape' ? e.kind : OLD_KIND[e.type]; return (SHAPES[k] || SHAPES.rect).path(e.w, e.h); };
-function shapeIcon(kind) { const t = document.createElement('template'); const sp = SHAPES[kind] || SHAPES.rect; t.innerHTML = `<svg class="i" viewBox="-2 -2 22 22"><path d="${sp.path(18, 18)}"/></svg>`; return t.content.firstChild; }
+const kindOf = e => e.type === 'shape' ? e.kind : e.type === 'image' ? e.mask : OLD_KIND[e.type];
+const adjVals = (sp, e) => (sp.adj || []).map((d, i) => e && e.adj && Number.isFinite(e.adj[i]) ? e.adj[i] : d);
+const shapePath = e => { const sp = SHAPES[kindOf(e)] || SHAPES.rect; return sp.path(e.w, e.h, adjVals(sp, e)); };
+const adjSpec = e => { if (!e || !(e.type === 'shape' || (e.type === 'image' && e.mask))) return null; const sp = SHAPES[kindOf(e)]; return sp && sp.hd ? sp : null; };
+function shapeIcon(kind) { const t = document.createElement('template'); const sp = SHAPES[kind] || SHAPES.rect; t.innerHTML = `<svg class="i" viewBox="-2 -2 22 22"><path d="${sp.path(18, 18, adjVals(sp))}"/></svg>`; return t.content.firstChild; }
 
 /* ---------- layer tree: groups hold children with absolute page coordinates ---------- */
 function* walkEls(els, depth = 0, parent = null) { for (const e of els) { yield { e, depth, parent }; if (e.type === 'group') yield* walkEls(e.children, depth + 1, e); } }
@@ -960,7 +983,13 @@ function drawEl(ctx, e, noShadow) {
     paintDraw(ctx, e, x, y);
   } else if (e.type === 'image') {
     const im = IMG.get(e.imgId);
-    if (im && im.ok) ctx.drawImage(im.el, x, y, e.w, e.h); else { ctx.fillStyle = 'rgba(128,128,128,.3)'; ctx.fillRect(x, y, e.w, e.h); }
+    if (e.mask && SHAPES[e.mask]) {
+      // clip on a scratch canvas, then draw it once so the shadow follows the cropped outline
+      const c2 = document.createElement('canvas'); c2.width = ctx.canvas.width; c2.height = ctx.canvas.height;
+      const o = c2.getContext('2d'); o.setTransform(ctx.getTransform()); o.translate(x, y); o.clip(new Path2D(shapePath(e)));
+      if (im && im.ok) o.drawImage(im.el, 0, 0, e.w, e.h); else { o.fillStyle = 'rgba(128,128,128,.3)'; o.fillRect(0, 0, e.w, e.h); }
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c2, 0, 0); ctx.restore();
+    } else if (im && im.ok) ctx.drawImage(im.el, x, y, e.w, e.h); else { ctx.fillStyle = 'rgba(128,128,128,.3)'; ctx.fillRect(x, y, e.w, e.h); }
   } else if (e.type === 'text') {
     if (hasFill) { ctx.fillStyle = e.fill; ctx.fillRect(x, y, e.w, e.h); }
     ctx.shadowColor = 'transparent';
@@ -1285,14 +1314,14 @@ function renderToolbar() {
   t.append(tb('undo', 'Undo (Ctrl+Z)', undo, { disabled: S.hi <= 0 }), tb('redo', 'Redo (Ctrl+Shift+Z)', redo, { disabled: S.hi >= S.hist.length - 1 }),
     (() => { const b = tb('download', 'Save', null, { caret:true, pop:true }); b.onclick = () => menu(b, [{ label:'Save as image (PNG)', value:'png', icon:'image' }, { label:'Save as text (design spec)', value:'txt', icon:'doc' }], null, v => askScope(v)); return b; })());
   const zb = tb('zoom', 'Zoom', null, { label: S.zoom === 'fit' ? 'Fit' : Math.round(S.zoom * 100) + '%', caret:true, pop:true });
-  zb.onclick = () => menu(zb, [{ label:'Fit', value:'fit' }, ...[.25, .5, .75, 1, 1.5, 2].map(z => ({ label: z * 100 + '%', value: z }))], S.zoom, v => { S.zoom = v; v === 'fit' ? fit() : setScale(v); renderToolbar(); });
+  zb.onclick = () => menu(zb, [{ label:'Fit', value:'fit' }, ...[.25, .5, .75, 1, 1.5, 2].map(z => ({ label: z * 100 + '%', value: z }))], S.zoom, v => { if (v === 'fit') { fit(); renderToolbar(); } else zoomAt(v); });
   t.append(zb, h('span', { class:'sep' }));
   t.append(tb('select', 'Select (V)', () => setTool('select'), { on: S.tool === 'select' }), tb('text', 'Text box (T)', () => setTool('text'), { on: S.tool === 'text' }), tb('draw', 'Pen (P)', () => setTool(S.tool === 'pen' ? 'select' : 'pen'), { on: S.tool === 'pen' }));
   const sb = tb(null, 'Shape (R)', null, { on: S.tool === 'shape', caret:true, pop:true });
   sb.prepend(shapeIcon(S.shape)); sb.onclick = () => shapeMenu(sb);
   const lb = tb(S.lineKind, 'Line (L)', null, { on: S.tool === 'line', caret:true, pop:true });
   lb.onclick = () => menu(lb, [{ label:'Line', value:'line', icon:'line' }, { label:'Arrow', value:'arrow', icon:'arrow' }], S.lineKind, v => { S.lineKind = v; setTool('line'); });
-  t.append(sb, lb, h('span', { class:'sep' }));
+  t.append(sb, lb, tb('image', 'Image (I)', pickImage), h('span', { class:'sep' }));
   const bgb = h('button', { class:'tb txt', title:'Page background', 'data-pop':'1' }, 'Background');
   bgb.onclick = () => colorPop(bgb, page().bg, false, (c, live) => { page().bg = c; renderPageEls(); if (!live) commit(); }, { value: page().bga ?? 1, onChange: (v, live) => { page().bga = v; renderPageEls(); if (!live) commit(); } });
   t.append(bgb);
@@ -1312,6 +1341,7 @@ function renderToolbar() {
     if (!isImg) t.append(wb, db);
     if (isLine) t.append(tb('arrow', 'Arrowhead', () => setProp('type', e.type === 'arrow' ? 'line' : 'arrow'), { on: e.type === 'arrow', pressed: e.type === 'arrow' }));
     if (e.type !== 'text' && !isLine) { const shb = tb('shadow', 'Shadow settings', null, { on: e.shadow, pop:true }); shb.onclick = () => shadowPop(shb); t.append(shb); }
+    if (e.type === 'image') { const mb = tb(null, 'Crop to shape', null, { on: !!e.mask, caret:true, pop:true, label:'Crop' }); mb.prepend(shapeIcon(e.mask || 'ellipse')); mb.onclick = () => shapeMenu(mb, k => setMask(e, k), e.mask || null); t.append(mb); }
     if (isText) {
       t.append(h('span', { class:'sep' }));
       const ts = tSel(), st = ts ? rangeState(e, ts.s, ts.e) : { b: e.bold, i: e.italic, u: e.underline, f: e.font, c: e.color, hl: e.hl };
@@ -1341,6 +1371,16 @@ function renderToolbar() {
   }
   const cb = h('button', { class:'tb collapse', title: S.showTitle ? 'Hide title' : 'Show title', 'aria-label': S.showTitle ? 'Hide title' : 'Show title', onclick: () => { S.showTitle = !S.showTitle; applyTitle(); renderToolbar(); requestAnimationFrame(() => S.zoom === 'fit' && fit()); } }, S.showTitle ? '▼' : '▲');
   t.append(cb);
+}
+function setMask(e, kind) {
+  if ((e.mask || null) === (kind || null)) return;
+  if (kind) e.mask = kind; else delete e.mask;
+  delete e.adj; renderPageEls(); renderOverlay(); renderToolbar(); commit();
+}
+function pickImage() {
+  const inp = h('input', { type:'file', accept:'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml', multiple:true, style:'display:none' });
+  inp.addEventListener('change', () => { [...inp.files].forEach((f, i) => addImageFile(f, i)); inp.remove(); });
+  document.body.append(inp); inp.click();
 }
 function applyTitle() { $('#titleRow').hidden = !S.showTitle; }
 function applyRail() {
@@ -1387,7 +1427,8 @@ function elNode(e) {
   } else if (e.type === 'image') {
     const im = IMG.get(e.imgId);
     if (sh) d.style.filter = sh;
-    if (im && im.ok) { const g = im.el.cloneNode(); g.className = 'pic'; g.alt = ''; g.draggable = false; d.append(g); } else d.style.background = 'rgba(128,128,128,.25)';
+    const clip = e.mask && SHAPES[e.mask] ? `path('${shapePath(e)}')` : '';
+    if (im && im.ok) { const g = im.el.cloneNode(); g.className = 'pic'; g.alt = ''; g.draggable = false; if (clip) g.style.clipPath = clip; d.append(g); } else { d.style.background = 'rgba(128,128,128,.25)'; if (clip) d.style.clipPath = clip; }
   } else if (e.type === 'text') {
     d.style.minHeight = e.size * (e.lh || 1.2) + 'px';
     if (e.fixed) d.style.height = e.h + 'px';
@@ -1444,7 +1485,9 @@ function setScale(s, isFit) {
 function layoutStage() {
   const st = $('#stage'), p = S.proj, s = S.scale, pad = innerWidth < 600 ? 24 : 56;
   const w = p.w * s, hh = p.h * s;
-  const iw = Math.max(st.clientWidth, w + pad * 2), ih = Math.max(st.clientHeight, hh + pad * 2);
+  // once the page is bigger than the view, leave room around it so any spot can sit under the pointer when zooming
+  const px = w + pad * 2 > st.clientWidth ? Math.max(pad, st.clientWidth * .8) : pad, py = hh + pad * 2 > st.clientHeight ? Math.max(pad, st.clientHeight * .8) : pad;
+  const iw = Math.max(st.clientWidth, w + px * 2), ih = Math.max(st.clientHeight, hh + py * 2);
   const inner = $('#stageInner'); inner.style.width = iw + 'px'; inner.style.height = ih + 'px';
   const pw = $('#pageWrap'); pw.style.width = w + 'px'; pw.style.height = hh + 'px';
   pw.style.left = (iw - w) / 2 + 'px'; pw.style.top = (ih - hh) / 2 + 'px';
@@ -1485,6 +1528,8 @@ function drawOverlay(draft) {
     el.addEventListener('pointerdown', ev => startResize(ev, dx, dy));
     box.append(el);
   }
+  const asp = adjSpec(e);
+  if (asp && S.editing !== e.id) asp.hd.forEach((q, i) => { const [ax, ay] = q.at(e.w, e.h, adjVals(asp, e)); const el = h('div', { class:'h adj', 'data-adj': i, title:'Drag to adjust the shape', style:`left:${(ax - e.w / 2) * s}px;top:${(ay - e.h / 2) * s}px` }); el.addEventListener('pointerdown', ev => { ev.stopPropagation(); ev.preventDefault(); capture(ev); drag = { kind:'adjust', i, moved:false }; }); box.append(el); });
   const off = isLine ? 34 : 54;
   box.append(h('div', { class:'rotstem', style:`left:0;top:${-hh / 2 - off + 13}px;height:${off - 13}px` }));
   const r = h('div', { class:'h rot', title:'Rotate (hold Shift to snap)', style:`left:0;top:${-hh / 2 - off}px` }); r.innerHTML = `<svg viewBox="0 0 24 24">${P.rot}</svg>`;
@@ -1583,6 +1628,13 @@ addEventListener('pointermove', ev => {
     if (e.type === 'text' && drag.dy && !drag.dx) e.fixed = true;
     const n = $('#page').querySelector(`[data-id="${e.id}"]`); if (n) n.replaceWith(elNode(e));
     if (e.type === 'text') syncTextHeights();
+    renderOverlay();
+  } else if (drag.kind === 'adjust' && e) {
+    const sp = adjSpec(e); if (!sp) return;
+    drag.moved = true;
+    const l = rotV(p.x - (e.x + e.w / 2), p.y - (e.y + e.h / 2), -(e.rot || 0));
+    e.adj = sp.hd[drag.i].set(l.x + e.w / 2, l.y + e.h / 2, e.w, e.h, adjVals(sp, e)).map(v => Math.round(v * 10000) / 10000);
+    const n = $('#page').querySelector(`[data-id="${e.id}"]`); if (n) n.replaceWith(elNode(e));
     renderOverlay();
   } else if (drag.kind === 'rotate' && e && e.type === 'group') {
     drag.moved = true;
@@ -1934,15 +1986,15 @@ function renderDrawPanel() {
 }
 
 /* ---------- shape menu ---------- */
-function shapeMenu(anchor) {
+function shapeMenu(anchor, onPick, cur) {
   const wrap = h('div', { class:'shmenu' }), left = h('div', { class:'shcats' }), grid = h('div', { class:'shgrid' });
   const show = cat => {
     left.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
     grid.innerHTML = ''; let sec = null;
-    for (const sp of SH.filter(x => x.cat === cat)) {
+    for (const sp of SH.filter(x => x.cat === cat && !(onPick && x.line))) {
       if (sec !== null && sp.sec !== sec) grid.append(h('div', { class:'shsep' }));
       sec = sp.sec;
-      const b = h('button', { title: sp.label, 'aria-label': sp.label, class: sp.kind === S.shape ? 'on' : '', onclick: () => { closePop(); S.shape = sp.kind; setTool('shape'); } });
+      const b = h('button', { title: sp.label, 'aria-label': sp.label, class: sp.kind === (onPick ? cur : S.shape) ? 'on' : '', onclick: () => { closePop(); if (onPick) { onPick(sp.kind); return; } S.shape = sp.kind; setTool('shape'); } });
       b.append(shapeIcon(sp.kind)); grid.append(b);
     }
   };
@@ -1950,7 +2002,8 @@ function shapeMenu(anchor) {
     const b = h('button', { 'data-cat': cat, onmouseenter: () => show(cat), onclick: () => show(cat) });
     b.append(shapeIcon(ic), h('span', {}, label), h('span', { class:'chv' }, '▸')); left.append(b);
   }
-  wrap.append(left, grid); show((SHAPES[S.shape] || SHAPES.rect).cat); popover(anchor, wrap);
+  if (onPick) left.append(h('button', { class:'shnone', disabled: !cur, onclick: () => { closePop(); onPick(null); } }, [h('span', {}, 'No crop')]));
+  wrap.append(left, grid); show((SHAPES[onPick ? cur || 'ellipse' : S.shape] || SHAPES.rect).cat); popover(anchor, wrap);
 }
 
 /* ---------- left panel: Slide / Layer tabs ---------- */
@@ -2272,8 +2325,10 @@ function specEl(out, e, num, depth, zline, mctx) {
   if (e.type === 'image') {
     const im = IMG.get(e.imgId), nw = im && im.el ? im.el.naturalWidth : 0, nh = im && im.el ? im.el.naturalHeight : 0;
     L(`Image:    shown at ${f2(e.w)} × ${f2(e.h)}px` + (nw ? ` · stored file ${nw} × ${nh}px · aspect ${f2(nw / nh)} : 1` : ' · image data not loaded'));
+    const mk = e.mask && SHAPES[e.mask] ? shapePath(e) : '';
+    if (mk) L(`Crop:     cropped to the ${SHAPES[e.mask].label.toLowerCase()} outline; clip path in layer px (0,0 = layer top-left, before rotation):`), L(`          ${mk}`);
     L(`Shadow:   ${shadowDesc(e)}`);
-    L(`CSS:      ${pos}${tf} object-fit:fill;${filt}`);
+    L(`CSS:      ${pos}${tf} object-fit:fill;${mk ? ` clip-path:path("${mk}");` : ''}${filt}`);
     return;
   }
   const kind = e.type === 'shape' ? e.kind : OLD_KIND[e.type], inside = e.type === 'rect' || e.type === 'ellipse', path = shapePath(e);
@@ -2286,6 +2341,7 @@ function specEl(out, e, num, depth, zline, mctx) {
     L(`Align:    horizontal ${e.align || 'center'} · vertical ${e.valign || 'middle'}`);
     let q = 0; for (const r of runsOf(e)) { const df = []; if (r.b !== undefined && r.b !== e.bold) df.push('weight ' + weightLabel(r.b)); if (r.i !== undefined && r.i !== e.italic) df.push(r.i ? 'italic' : 'not italic'); if (r.u !== undefined && r.u !== e.underline) df.push(r.u ? 'underlined' : 'no underline'); if (r.f && r.f !== e.font) df.push('font ' + r.f); if (r.c && HEX(r.c) !== HEX(e.color)) df.push('color ' + HEX(r.c)); if (r.hl && r.hl !== e.hl) df.push('highlight ' + (r.hl === 'none' ? 'none' : HEX(r.hl))); if (df.length) L(`  [${q}–${q + r.t.length}) ${JSON.stringify(r.t)}: ${df.join(' · ')}`); q += r.t.length; }
   }
+  { const sp = SHAPES[kind]; if (sp && sp.adj && e.type === 'shape') L(`Adjust:   ${adjVals(sp, e).map(v => f2(v)).join(', ')}${e.adj ? '' : ' (default)'}`); }
   L(`Geometry: ${(SHAPES[kind] || SHAPES.rect).label}; outline path in layer px (0,0 = layer top-left, before rotation):`);
   L(`          ${path}`);
   L(`SVG:      <svg width="${f2(e.w)}" height="${f2(e.h)}" viewBox="0 0 ${f2(e.w)} ${f2(e.h)}"><path d="${path}" fill="${hasFill ? HEX(e.fill) : 'none'}"${hasStroke ? ` stroke="${HEX(e.stroke)}" stroke-width="${f2(e.sw)}"` : ''}/></svg>`);
@@ -2393,7 +2449,7 @@ addEventListener('keydown', ev => {
   if (mod && k === 'c' && selIds().length) { copySel(); return; }
   if (mod && k === 'x' && selIds().length) { copySel(); deleteSel(); return; }
   if (mod && (ev.key === ']' || ev.key === '[')) { ev.preventDefault(); reorder(ev.key === ']' ? 1 : -1); return; }
-  if (mod && (k === '=' || k === '+' || k === '-')) { ev.preventDefault(); setScale(clamp(S.scale * (k === '-' ? 1 / 1.2 : 1.2), .05, 8)); renderToolbar(); return; }
+  if (mod && (k === '=' || k === '+' || k === '-')) { ev.preventDefault(); zoomAt(S.scale * (k === '-' ? 1 / 1.2 : 1.2)); return; }
   if (mod && k === '0') { ev.preventDefault(); fit(); renderToolbar(); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { if (selIds().length) { ev.preventDefault(); deleteSel(); } return; }
@@ -2401,11 +2457,22 @@ addEventListener('keydown', ev => {
   if (k === 'enter' && selEl() && (selEl().type === 'text' || SHAPE_T.has(selEl().type))) { ev.preventDefault(); startTextEdit(selEl()); return; }
   const step = ev.shiftKey ? 10 : 1;
   if (k.startsWith('arrow') && selIds().length) { ev.preventDefault(); nudge(k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0, k === 'arrowup' ? -step : k === 'arrowdown' ? step : 0); return; }
-  if (k === 'v') setTool('select'); else if (k === 't') setTool('text'); else if (k === 'r') setTool('shape'); else if (k === 'l') setTool('line'); else if (k === 'p') setTool('pen');
+  if (k === 'v') setTool('select'); else if (k === 't') setTool('text'); else if (k === 'r') setTool('shape'); else if (k === 'l') setTool('line'); else if (k === 'p') setTool('pen'); else if (k === 'i') pickImage();
 });
+function zoomAt(s, cx, cy) {
+  const st = $('#stage');
+  if (cx == null) { const r = st.getBoundingClientRect(); cx = r.left + st.clientWidth / 2; cy = r.top + st.clientHeight / 2; }
+  const r0 = $('#pageWrap').getBoundingClientRect(), px = (cx - r0.left) / S.scale, py = (cy - r0.top) / S.scale;
+  setScale(clamp(s, .05, 8));
+  const r1 = $('#pageWrap').getBoundingClientRect();
+  st.scrollLeft += r1.left + px * S.scale - cx; st.scrollTop += r1.top + py * S.scale - cy;
+  renderOverlay(); renderToolbar();
+}
 $('#stage').addEventListener('wheel', ev => {
   if (!(ev.ctrlKey || ev.metaKey)) return;
-  ev.preventDefault(); setScale(clamp(S.scale * (ev.deltaY < 0 ? 1.1 : 1 / 1.1), .05, 8)); renderToolbar();
+  ev.preventDefault();
+  const dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
+  zoomAt(S.scale * Math.exp(-clamp(dy, -60, 60) * .003), ev.clientX, ev.clientY);
 }, { passive:false });
 
 /* ---------- images, clipboard, drop ---------- */
