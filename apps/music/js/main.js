@@ -200,7 +200,7 @@ function openEditor(p) {
   $('#home').hidden = true; $('#editor').hidden = false;
   applyLayout(); renderAll(); ensureSamples();
 }
-function closeEditor() { stop(); stopListen(); closePlugMenu(); if ($('#dlgPlug').open) $('#dlgPlug').close(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
+function closeEditor() { tourEnd(); stop(); stopListen(); closePlugMenu(); if ($('#dlgPlug').open) $('#dlgPlug').close(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
 function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
@@ -210,7 +210,7 @@ function route() {
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
 }
 
-initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer(); initTools(); initGutters();
+initTopBar(); initItemDialog(); initHome(); initPlaylist(); initPiano(); initFiles(); initPlugWin(); initMixer(); initTools(); initTutorial(); initGutters();
 addEventListener('hashchange', route);
 window.__epm = { get P() { return P; }, S, PB, AU, UI, store, play, stop, exportWav, wavBlob, songEnd };
 window.__musicAuth.then(async (auth) => { await store.init(auth); route(); });

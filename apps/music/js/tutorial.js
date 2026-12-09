@@ -1,0 +1,93 @@
+/* Guided tour of the editor: "Tutorial" (top right) highlights one part at a time with a short note.
+   Steps whose part is hidden are skipped; a step may first open the panel or tab it talks about. */
+const TOUR = [
+  { el: '#bHome', t: 'Home', d: 'Back to your projects. Everything saves on its own.' },
+  { el: '#bExport', t: 'Download WAV', d: 'Renders the song to a WAV file. The button fills up while it renders.' },
+  { el: '#bSettings', t: 'Settings', d: 'Project name and tempo.' },
+  { el: '#bPlay', t: 'Play', d: 'Play or stop. Space does the same.' },
+  { el: '#bRec', t: 'Record', d: 'Record from the microphone into a new channel, pattern and clip.' },
+  { el: '#bBpm', t: 'Tempo', d: 'Drag up or down to change the BPM, or click to type it.' },
+  { el: '#bMode', t: 'Song / Pattern', d: 'SONG plays the PlayTable. PAT loops only the pattern you are editing.' },
+  { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', pad: [0, 54] },
+  { el: '.ed-top .r', t: 'Panels', d: 'Show or hide the PlayTable, the piano panel and the Files panel.' },
+  { el: '#fp', t: 'Files', d: 'Open a folder on your computer. Drag sounds onto the channel list, the piano roll or the PlayTable.', ui: 'files' },
+  { el: '#pl', t: 'PlayTable', d: 'Arrange the song here. Click to place the current pattern, drag clips to move them, drag empty space to select. Drop audio files here to make audio clips. Ctrl+C / V / D copy, paste and duplicate.', ui: 'pl' },
+  { el: '#pats', t: 'Patterns', d: 'Each pattern is a block of notes for all channels. + adds one. Right-click for copy, rename and delete.', ui: 'pr', tab: 'piano' },
+  { el: '#chs', t: 'Channels', d: 'Your instruments. + adds one, double-click opens its window, right-click for more. Drag to reorder, Delete removes the selected one.', ui: 'pr', tab: 'piano' },
+  { el: '#prScroll', t: 'Piano roll', d: 'Click to add a note, drag its end to make it longer, double-click to delete. Drag empty space to select. Arrows move notes (Shift+Up/Down: one octave). Ctrl+wheel zooms.', ui: 'pr', tab: 'piano' },
+  { el: '#bKeys', t: 'Keyboard and scale', d: 'Play notes with your computer keyboard (Z row from C4, Q row an octave up). Pick a scale and every key plays a note of it. Snap keeps new notes in the scale.', ui: 'pr', tab: 'piano' },
+  { el: '#bCopyMel', t: 'Melody files', d: 'Copy or download a pattern or one instrument’s melody as .epmn. Drop .epmn files on the piano panel to bring them back.', ui: 'pr', tab: 'piano', pad: [0, 76] },
+  { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on.', ui: 'pr', tab: 'each' },
+  { el: '#pr [data-tab="mixer"]', t: 'Mixer', d: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip.', ui: 'pr', tab: 'mixer' },
+];
+let TOURI = -1, TOURUI = null; // the panels/tab before the tour, put back when it ends
+const tourOn = () => TOURI >= 0;
+function tourVisible(el) { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.closest('[hidden]'); }
+function tourPrep(s) {
+  if (s.ui && !UI[s.ui]) { UI[s.ui] = true; saveUI(); applyLayout(); renderAll(); }
+  if (s.tab && UI.tab !== s.tab) { const b = $(`#pr [data-tab="${s.tab}"]`); if (b) b.click(); }
+}
+function tourShow(i, dir = 1) {
+  while (i >= 0 && i < TOUR.length) {
+    tourPrep(TOUR[i]);
+    if (tourVisible($(TOUR[i].el))) break;
+    i += dir;
+  }
+  if (i < 0 || i >= TOUR.length) { tourEnd(); return; }
+  TOURI = i; tourDraw();
+}
+function tourDraw() {
+  if (!tourOn()) return;
+  const s = TOUR[TOURI], el = $(s.el); if (!el) return;
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const r = el.getBoundingClientRect(), [pt, pr] = s.pad || [0, 0], m = 5;
+  const box = { l: r.left - m, t: r.top - m - pt, w: r.width + 2 * m + pr, h: r.height + 2 * m + pt };
+  const hole = $('#tourHole'), card = $('#tourCard');
+  Object.assign(hole.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
+  const n = TOUR.length;
+  card.innerHTML = `<div class="tc-n">${TOURI + 1} / ${n}</div><h3>${s.t}</h3><p>${s.d}</p>`
+    + `<div class="tc-b"><button class="tc-skip" data-tour="end">${TOURI === n - 1 ? '' : 'Skip'}</button><span></span>`
+    + `${TOURI > 0 ? '<button data-tour="back">Back</button>' : ''}<button class="pri" data-tour="next">${TOURI === n - 1 ? 'Done' : 'Next'}</button></div>`;
+  // place the card below the part, else above, else beside it; always on screen
+  const cw = card.offsetWidth, ch = card.offsetHeight, g = 12;
+  let x = box.l, y = box.t + box.h + g;
+  if (y + ch > innerHeight - 8) y = box.t - ch - g;
+  if (y < 8) { y = clamp(box.t, 8, innerHeight - ch - 8); x = box.l + box.w + g; if (x + cw > innerWidth - 8) x = box.l - cw - g; }
+  card.style.left = clamp(x, 8, innerWidth - cw - 8) + 'px'; card.style.top = clamp(y, 8, innerHeight - ch - 8) + 'px';
+  card.querySelector('.pri').focus({ preventScroll: true });
+}
+function tourStart() {
+  if (!P) return;
+  if (PB.on) stop();
+  closeKeysMenu(); closePlugMenu();
+  if (!$('#tour')) {
+    const t = document.createElement('div'); t.id = 'tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-label', 'Tutorial');
+    t.innerHTML = '<div id="tourHole"></div><div id="tourCard" aria-live="polite"></div>';
+    document.body.appendChild(t);
+    t.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tour]'); if (!b) return;
+      const a = b.dataset.tour;
+      if (a === 'end') tourEnd(); else if (a === 'back') tourShow(TOURI - 1, -1); else if (TOURI === TOUR.length - 1) tourEnd(); else tourShow(TOURI + 1, 1);
+    });
+  }
+  $('#tour').hidden = false;
+  TOURUI = { pl: UI.pl, pr: UI.pr, files: UI.files, tab: UI.tab };
+  tourShow(0, 1);
+}
+function tourEnd() {
+  if (!tourOn()) return;
+  TOURI = -1; const t = $('#tour'); if (t) t.hidden = true;
+  const o = TOURUI; TOURUI = null; if (!o || !P) return;
+  if (o.tab !== UI.tab) { const b = $(`#pr [data-tab="${o.tab}"]`); if (b) b.click(); }
+  if (o.pl !== UI.pl || o.pr !== UI.pr || o.files !== UI.files) { Object.assign(UI, { pl: o.pl, pr: o.pr, files: o.files }); saveUI(); applyLayout(); renderAll(); }
+}
+/* keys while the tour is open: arrows / Enter step through it, Esc closes it; nothing reaches the editor */
+addEventListener('keydown', (e) => {
+  if (!tourOn()) return;
+  e.stopImmediatePropagation();
+  if (e.key === 'Escape') { e.preventDefault(); tourEnd(); }
+  else if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); TOURI === TOUR.length - 1 ? tourEnd() : tourShow(TOURI + 1, 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); if (TOURI > 0) tourShow(TOURI - 1, -1); }
+}, true);
+addEventListener('resize', () => tourDraw());
+function initTutorial() { $('#bTour').addEventListener('click', tourStart); }

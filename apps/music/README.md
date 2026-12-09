@@ -16,6 +16,7 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 - PlayTable(Playlist): 빈 곳을 끌면 범위 선택(Shift 추가, Ctrl+클릭 토글), 선택한 클립을 함께 이동·길이 조절. Ctrl+A/C/X/V(마우스 자리)/D, Delete, 화살표(좌우 스냅·Shift 1마디, 상하 트랙). 표는 늘 패널을 꽉 채운다(트랙·마디 자동 추가). Alt+휠·Alt+드래그는 트랙 높이.
 - PlayTable 오디오 클립: 파일 패널이나 PC 에서 오디오 파일을 PlayTable 에 끌어 놓으면 그 샘플 채널(같은 샘플이면 재사용)과 클립 `{audio: chId, start, len}` 을 만든다. 채널 색 헤더 + 같은 색 파형, 믹서·FX 적용, 중간부터 재생해도 오프셋으로 이어 재생, WAV 에도 들어간다.
 - 키보드 버튼(Piano/Each/Mixer 아래 피아노 모양): 컴퓨터 키보드 연주(FL 배열, Z 줄 C4~·Q 줄 한 옥타브 위). 스케일(None/Major/Minor, C~B)을 고르면 모든 키가 차례로 스케일 음만 낸다(Z=근음, S=2음 …). 건반은 늘 흰색·검정, 연주한 건반만 보라색, 스케일 밖 음 줄은 격자에 옅은 회색. `Snap notes to scale` 스위치를 켜면 피아노롤에서 찍기·끌기·화살표 위아래도 스케일 음으로만. 설정은 브라우저 `UI.keys`.
+- Tutorial: 편집기 오른쪽 위 글자 버튼(`js/tutorial.js`). 부분마다 테두리로 강조하고 설명 카드(Back/Next/Skip, 화살표·Enter·Esc). 필요한 패널·탭을 열어 보여 주고 끝나면 원래 배치로 되돌린다. 단계 목록은 `TOUR`.
 - 피아노롤은 C1~C8, 처음 열면 C4 가 가운데. 선택한 음 화살표: 상하 반음(Shift 한 옥타브), 좌우 한 칸.
 - 채널 목록: Delete 로 삭제, 0.3초 누른 채 끌어 순서 바꾸기, 왼쪽 점은 뮤트, 우클릭 메뉴(Open·Rename·Clone·Mute·Delete). 패턴 목록 우클릭은 Rename·Clone·Delete. 패턴 버튼 높이는 채널과 같은 28px. 채널·패턴도 목록을 클릭한 뒤 Ctrl+C/X/V/D(우클릭 메뉴 Copy·Paste·Clone)로 복사·붙여넣기, 다른 프로젝트에도 붙는다. 코드는 `js/tools.js`.
 - 악기 플러그인 창도 흰 톤. 머리에 Volume 노브(채널 볼륨)와 삭제 버튼.

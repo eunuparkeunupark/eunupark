@@ -255,6 +255,19 @@ dialog.pw{font-family:var(--w-font)}
 .kbd .wk:active,.kbd .wk.on{background:#b9a6ff!important}
 .kbd .bk{position:absolute;left:0;width:60%;z-index:1;box-sizing:border-box;background:linear-gradient(90deg,#1a1a1a,#3d3d3d 75%,#2a2a2a);border-radius:0 3px 3px 0;box-shadow:1px 1px 2px rgba(0,0,0,.35);cursor:pointer}
 .kbd .bk:active,.kbd .bk.on{background:var(--w-app)!important}
+.tour-link{font-size:13px;font-weight:600;color:#6b6b73;padding:6px 8px;margin-right:6px;border-radius:6px}
+.tour-link:hover{color:#111;text-decoration:underline;text-underline-offset:3px}
+#tour{position:fixed;inset:0;z-index:60}
+#tourHole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(20,20,26,.5),0 0 0 2px var(--w-app);transition:all .2s ease;pointer-events:none}
+#tourCard{position:fixed;width:290px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:14px 16px 12px;font-size:13px;line-height:1.45;color:#333;transition:left .2s ease,top .2s ease}
+#tourCard h3{margin:2px 0 4px;font-size:15px;color:#111}
+#tourCard p{margin:0}
+#tourCard .tc-n{font-size:11px;font-weight:600;color:var(--muted)}
+#tourCard .tc-b{display:flex;align-items:center;gap:6px;margin-top:12px}
+#tourCard .tc-b span{flex:1}
+#tourCard .tc-b button{height:30px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;color:#55555c;background:#f1f1f3}
+#tourCard .tc-b button.pri{background:var(--w-app);color:#fff}
+#tourCard .tc-b .tc-skip{background:none;padding:0 4px;color:var(--muted)}
 #keysMenu{position:fixed;z-index:40;width:260px;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:12px;font-size:13px}
 #keysMenu h4{margin:12px 0 6px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 .km-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;cursor:pointer}
@@ -438,6 +451,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
       <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
     </div>
     <div class="r">
+      <button class="tour-link" id="bTour">Tutorial</button>
       <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
       <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
       <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
@@ -531,6 +545,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/plugwin.js"></script>
 <script defer src="js/mixer.js"></script>
 <script defer src="js/record.js"></script>
+<script defer src="js/tutorial.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">
