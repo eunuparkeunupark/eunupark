@@ -41,11 +41,12 @@ function App() {
   const [isWidgetSettingsOpen, setIsWidgetSettingsOpen] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
 
-  const handleAddBookmark = ({ name, url }) => {
+  const handleAddBookmark = ({ name, url, icon }) => {
     addBookmark({
       id: `bookmark-${Date.now()}`,
       name,
       url,
+      ...(icon ? { icon } : {}),
       type: 'bookmark',
     })
     setIsModalOpen(false)
@@ -181,6 +182,8 @@ function App() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onAdd={handleAddBookmark}
+        bookmarks={bookmarks}
+        onShowWidget={(id) => updateItem(id, { visible: true })}
       />
 
       <EditBookmarkModal

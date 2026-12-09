@@ -23,7 +23,8 @@ function getFaviconUrl(url) {
 
 function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
   const { t } = useLanguage()
-  const faviconUrl = getFaviconUrl(bookmark.url)
+  // EP services carry their own app icon; everything else uses the site favicon.
+  const faviconUrl = bookmark.icon || getFaviconUrl(bookmark.url)
   const pointerDownPositionRef = useRef(null)
 
   const handleMouseDown = (event) => {

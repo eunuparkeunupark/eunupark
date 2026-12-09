@@ -427,3 +427,140 @@ body {
 .react-grid-layout:not(.pin-editing) .react-resizable-handle {
   display: none !important;
 }
+
+/* ---------- 추가 창: 아이콘/위젯 고르기, EP 목록 ---------- */
+.pin-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  margin: -6px 0 -4px -6px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--w-r-pill);
+  background: transparent;
+  color: var(--w-text-2);
+  font: 600 var(--w-fs-sm) / 1 var(--w-font);
+  cursor: pointer;
+}
+
+.pin-back:hover {
+  background: var(--w-surface-2);
+  color: var(--w-text);
+}
+
+.pin-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pin-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 120px;
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-r-lg);
+  background: var(--w-surface);
+  color: var(--w-text);
+  font: 600 var(--w-fs-md) / 1 var(--w-font);
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.pin-choice:hover {
+  background: var(--w-surface-2);
+}
+
+.pin-seg > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pin-ep-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(360px, calc(var(--app-height) - 260px));
+  overflow-y: auto;
+  margin: 0 -6px;
+}
+
+.pin-ep-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--w-r-md);
+  background: transparent;
+  color: var(--w-text);
+  text-align: left;
+  font-family: var(--w-font);
+  cursor: pointer;
+}
+
+.pin-ep-item:hover:not(:disabled) {
+  background: var(--w-surface-2);
+}
+
+.pin-ep-item:disabled {
+  cursor: default;
+}
+
+.pin-ep-item > img {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 22%;
+  object-fit: contain;
+}
+
+.pin-widget-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 22%;
+  background: var(--w-surface-2);
+  color: var(--w-text-2);
+}
+
+.pin-ep-name {
+  font-size: var(--w-fs-sm);
+  font-weight: 600;
+}
+
+.pin-ep-host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--w-text-3);
+  font-size: var(--w-fs-xs);
+}
+
+.pin-ep-added {
+  margin-left: auto;
+  color: var(--w-text-3);
+  font-size: var(--w-fs-xs);
+  font-weight: 600;
+}
+
+.pin-empty {
+  display: grid;
+  place-items: center;
+  height: 120px;
+}
+
+.pin-ep-fallback {
+  color: #fff;
+  font-weight: 800;
+}

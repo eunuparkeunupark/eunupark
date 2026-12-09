@@ -260,10 +260,15 @@ export function addBookmarkToBoard(board, bookmark) {
   for (const { key, breakpoint, density } of LAYOUT_KEYS) {
     const grid = gridFor(breakpoint, density)
     const layout = { ...layouts[key] }
-    const occupied = board.items
-      .filter((item) => item.visible !== false && layout[item.id])
-      .map((item) => layout[item.id])
-    layout[identity.id] = firstFreeCell(occupied, grid)
+    const visible = board.items.filter((item) => item.visible !== false && layout[item.id])
+    const occupied = visible.map((item) => layout[item.id])
+    // New icons go to the first free cell under the widgets (top of the grid if that's full).
+    const belowWidgets = visible
+      .filter((item) => isWidgetType(item.type))
+      .reduce((max, item) => Math.max(max, layout[item.id].y + layout[item.id].h), 0)
+    let cell = firstFreeCell(occupied, grid, belowWidgets < grid.rows ? belowWidgets : 0)
+    if (cell.y >= grid.rows) cell = firstFreeCell(occupied, grid, 0)
+    layout[identity.id] = cell
     layouts[key] = layout
   }
 
