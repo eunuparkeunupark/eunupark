@@ -3,6 +3,7 @@
 :root {
   color-scheme: light;
   --w-app: #ef7b45;
+  --pin-resize: #2f7cf6;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -317,32 +318,99 @@ body {
   background: rgba(22, 24, 29, 0.028);
 }
 
-/* Small white dots on the widget frame (like a launcher's resize frame). */
+/* Resize: no visible knobs. The widget's border itself is the handle —
+   touching an edge turns it blue and dragging pulls that edge. */
 .react-grid-item > .react-resizable-handle {
   position: absolute;
   z-index: 5;
-  width: 14px !important;
-  height: 14px !important;
   margin: 0;
   padding: 0;
-  border-radius: 50%;
-  background: #fff !important;
+  background: none !important;
   background-image: none !important;
-  box-shadow: 0 0 0 1.5px var(--w-text-3), var(--w-sh-1);
+  box-shadow: none;
   transform: none !important;
   opacity: 1 !important;
 }
 
 .react-grid-item > .react-resizable-handle::after {
-  content: none !important;
+  content: '' !important;
+  position: absolute;
+  border: 0 !important;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 0.12s;
 }
 
-.react-grid-item > .react-resizable-handle-n { top: -7px; left: calc(50% - 7px); cursor: ns-resize; }
-.react-grid-item > .react-resizable-handle-s { bottom: -7px; left: calc(50% - 7px); cursor: ns-resize; }
-.react-grid-item > .react-resizable-handle-e { right: -7px; top: calc(50% - 7px); cursor: ew-resize; }
-.react-grid-item > .react-resizable-handle-w { left: -7px; top: calc(50% - 7px); cursor: ew-resize; }
-.react-grid-item > .react-resizable-handle-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
-.react-grid-item > .react-resizable-handle-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.react-grid-item > .react-resizable-handle-n,
+.react-grid-item > .react-resizable-handle-s {
+  left: 12px !important;
+  right: 12px !important;
+  width: auto !important;
+  height: 14px !important;
+  cursor: ns-resize;
+}
+.react-grid-item > .react-resizable-handle-n { top: -7px !important; bottom: auto !important; }
+.react-grid-item > .react-resizable-handle-s { bottom: -7px !important; top: auto !important; }
+.react-grid-item > .react-resizable-handle-n::after,
+.react-grid-item > .react-resizable-handle-s::after {
+  left: 0 !important;
+  right: 0 !important;
+  top: 5.5px !important;
+  bottom: auto !important;
+  width: auto !important;
+  height: 3px !important;
+}
+
+.react-grid-item > .react-resizable-handle-e,
+.react-grid-item > .react-resizable-handle-w {
+  top: 12px !important;
+  bottom: 12px !important;
+  height: auto !important;
+  width: 14px !important;
+  margin-top: 0 !important;
+  cursor: ew-resize;
+}
+.react-grid-item > .react-resizable-handle-e { right: -7px !important; left: auto !important; }
+.react-grid-item > .react-resizable-handle-w { left: -7px !important; right: auto !important; }
+.react-grid-item > .react-resizable-handle-e::after,
+.react-grid-item > .react-resizable-handle-w::after {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 5.5px !important;
+  right: auto !important;
+  height: auto !important;
+  width: 3px !important;
+}
+
+.react-grid-item > .react-resizable-handle-se,
+.react-grid-item > .react-resizable-handle-sw {
+  width: 18px !important;
+  height: 18px !important;
+  bottom: -7px !important;
+  top: auto !important;
+}
+.react-grid-item > .react-resizable-handle-se { right: -7px !important; left: auto !important; cursor: nwse-resize; }
+.react-grid-item > .react-resizable-handle-sw { left: -7px !important; right: auto !important; cursor: nesw-resize; }
+.react-grid-item > .react-resizable-handle-se::after,
+.react-grid-item > .react-resizable-handle-sw::after {
+  inset: 4px !important;
+  width: auto !important;
+  height: auto !important;
+  border-radius: 50%;
+}
+
+/* Touching an edge: that edge and the whole frame turn blue. */
+.react-grid-item > .react-resizable-handle:hover::after,
+.react-grid-item > .react-resizable-handle:active::after {
+  background: var(--pin-resize);
+}
+
+.pin-editing .react-grid-item:has(> .react-resizable-handle:hover) .pin-widget,
+.pin-editing .react-grid-item.resizing .pin-widget,
+.pin-editing .react-grid-item.react-resizable-resizing .pin-widget {
+  outline-color: var(--pin-resize);
+  outline-width: 2px;
+}
 
 /* Bigger touch targets on phones, same look. */
 @media (pointer: coarse) {

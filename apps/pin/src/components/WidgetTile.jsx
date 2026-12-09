@@ -20,7 +20,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
         {children}
 
         <div
-          className={`absolute right-1 top-1 z-10 flex items-center gap-1 transition-opacity ${isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+          className={`absolute right-1 top-1 z-10 flex items-center gap-1 transition-opacity ${isEditMode ? 'opacity-100' : 'pointer-events-none invisible opacity-0'}`}
         >
           <button
             type="button"

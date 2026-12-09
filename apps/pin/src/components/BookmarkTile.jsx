@@ -112,7 +112,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
           top: 'calc(50% - (var(--pin-icon) + 6px + var(--pin-label) * 1.3) / 2 - 8px)',
         }}
         className={`absolute z-10 flex items-center gap-1 transition-opacity ${
-          isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          isEditMode ? 'opacity-100' : 'pointer-events-none invisible opacity-0'
         }`}
       >
         <button
