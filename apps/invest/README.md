@@ -15,7 +15,7 @@ npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
 - 즐겨찾기는 Firestore `users/{uid}.favs` 에 계정별 저장.
 
 ## 언어 (한국어 / EN)
-- 왼쪽 위 `한국어 | EN` 버튼. 처음엔 브라우저 언어를 따르고, 선택은 localStorage(`wi.lang`)에 저장.
+- 앱 안 언어 버튼 없음. 공통 Settings(`eunupark.com/settings`, `wae_lang` 쿠키·`wae:prefs` 이벤트)를 따름. 고른 적 없으면 예전 localStorage(`wi.lang`) → 브라우저 언어.
 - UI 문구·날짜 형식·점수 근거 문구가 모두 전환됨.
 - **한국어 선택 시 뉴스(제목·요약)는 자동 번역**. 제목에 마우스를 올리면 영어 원문 표시. 번역 실패 시 원문(영어)을 보여주고 안내 문구 표시.
 - 뉴스 수집 (`lib/news.js`, 키 불필요, 출처별 실패는 무시):
@@ -128,6 +128,6 @@ firestore.rules  Firestore 보안 규칙
 ## 디자인 (WhyStudy 디자인 시스템)
 - `public/style.css` 맨 위 `:root` 토큰만 사용: 색(중립 + 포인트 초록 `--accent`(#6cc373, 로고 `$` 박스색) + 상태색 ok/bad/warn/info), 글자 5단계(12/14/16/20/28), 둥글기 4종(8/12/16/pill), 간격 4의 배수.
 - 로고: 공통 규격 텍스트 로고(Outfit). 탭 아이콘 `public/favicon.svg`·`apple-touch-icon.png` 은 `scripts/make-icons.py` 로 만든다.
-- 부품: `.btn`(알약·흰 바탕·테두리, primary=검정), `.pillgroup`(고르는 선택지: 언어·시장·기간·뉴스 필터·페이지), `.seg`(화면 전환: ♥/?), `.card`, 배지(원 안 글자).
+- 부품: `.btn`(알약·흰 바탕·테두리, primary=검정), `.pillgroup`(고르는 선택지: 시장·기간·뉴스 필터·페이지), `.seg`(화면 전환: ♥/?), `.card`, 배지(원 안 글자).
 - 의미색(초록/빨강/주황)은 상태(상·악, 매수·매도, 신뢰도)에만 사용. 읽는 글(뉴스 설명·이슈 요약)은 Noto Serif.
 - 다크 모드는 디자인 규칙에 없어 제거함.

@@ -37,7 +37,6 @@
   const $form = document.getElementById('searchForm');
   const $q = document.getElementById('q');
   const $sugg = document.getElementById('sugg');
-  const $lang = document.getElementById('langBox');
 
   // ---------- i18n ----------
   const I18N = {
@@ -465,12 +464,14 @@
   const canFit = () => window.innerWidth > 1000 && window.innerHeight >= 640;
   let fitTimer = 0;
   function scheduleFit() { cancelAnimationFrame(fitTimer); fitTimer = requestAnimationFrame(fitLayout); }
+  // 검색창↔카드 간격과 카드↔바닥 간격을 같게(--gap-v)
+  const gapV = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap-v')) || 16;
   function fitLayout() {
     const fit = canFit();
     document.body.classList.toggle('fit', fit);
     if (fit) {
       const top = $app.getBoundingClientRect().top + window.scrollY;
-      document.documentElement.style.setProperty('--app-h', `${Math.max(400, window.innerHeight - top - 10)}px`);
+      document.documentElement.style.setProperty('--app-h', `${Math.max(400, window.innerHeight - top - gapV())}px`);
     }
     document.querySelectorAll('.cell .chart[data-chart]').forEach((el) => {
       const cell = el.closest('.cell');
@@ -662,8 +663,6 @@
     $q.setAttribute('aria-label', L10().searchAria);
     $hero.querySelector('p').textContent = L10().hero;
     document.querySelector('.logo').setAttribute('aria-label', L10().logoAria);
-    $lang.setAttribute('aria-label', L10().lang);
-    $lang.innerHTML = ['ko', 'en'].map((l) => `<button data-lang="${l}" class="${l === state.lang ? 'on' : ''}" aria-pressed="${l === state.lang}">${l === 'ko' ? '한국어' : 'EN'}</button>`).join('');
     renderToggles();
   }
 
@@ -883,7 +882,6 @@
     const t = e.target.closest('button, a');
     if (!t) return;
     const cell = t.closest('.cell');
-    if (t.dataset.lang) { setLang(t.dataset.lang); return; }
     if (t.dataset.mode) { location.hash = t.dataset.mode === 'issues' ? '#/issues' : '#/'; return; }
     if (t.dataset.mkt) {
       state.mkt = t.dataset.mkt; state.page = 1; state.ipage = 1;
