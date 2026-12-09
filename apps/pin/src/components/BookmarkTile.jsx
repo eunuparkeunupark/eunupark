@@ -7,9 +7,10 @@ const CLICK_DRAG_THRESHOLD_PX = 5
 export const DELETE_BUTTON_CLASS = 'bookmark-delete-handle'
 export const SETTINGS_BUTTON_CLASS = 'bookmark-settings-handle'
 
-// Soft multi-layer shadow that sits on the icon itself (not a translucent
-// plate behind it) — closer to iOS / Android home-screen icons.
-const ICON_SHADOW = '0 1px 2px rgba(16, 18, 24, 0.04), 0 2px 6px rgba(16, 18, 24, 0.05)'
+// drop-shadow (not box-shadow) so the shadow follows the logo's own shape.
+// A box-shadow drew a rounded square around round/transparent favicons
+// (Facebook, YouTube) and left visible corners behind them.
+const ICON_SHADOW = 'drop-shadow(0 1px 1px rgba(16, 18, 24, 0.06)) drop-shadow(0 2px 4px rgba(16, 18, 24, 0.06))'
 
 function getFaviconUrl(url) {
   try {
@@ -72,15 +73,14 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
           isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
-        {/* Icon only — no translucent backing plate. Slight scale crops the
-            padded favicon canvas so logos (YouTube etc.) read clean. */}
+        {/* Icon only — no backing plate. */}
         {faviconUrl ? (
           <img
             src={faviconUrl}
             alt=""
             draggable={false}
-            style={{ boxShadow: ICON_SHADOW }}
-            className="h-11 w-11 scale-[1.12] rounded-[22%] bg-transparent object-cover sm:h-14 sm:w-14"
+            style={{ filter: ICON_SHADOW }}
+            className="h-11 w-11 rounded-[22%] bg-transparent object-contain sm:h-14 sm:w-14"
             onError={(event) => {
               event.currentTarget.style.display = 'none'
               const fallback = event.currentTarget.nextElementSibling
@@ -90,7 +90,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         ) : null}
         <span
           hidden={Boolean(faviconUrl)}
-          style={{ boxShadow: ICON_SHADOW }}
+          style={{ filter: ICON_SHADOW }}
           className="flex h-11 w-11 items-center justify-center rounded-[22%] bg-neutral-500/90 text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg"
         >
           {bookmark.name.charAt(0).toUpperCase()}

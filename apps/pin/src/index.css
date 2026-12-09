@@ -64,3 +64,254 @@ body {
   overflow: hidden !important;
   max-height: 100%;
 }
+
+/* Grid cells must not clip: hover zoom and the corner settings / delete
+   buttons used to get cut off at the cell edge. */
+.react-grid-item.pin-cell {
+  overflow: visible;
+}
+
+.react-grid-item.pin-cell:hover,
+.react-grid-item.pin-cell:focus-within {
+  z-index: 4;
+}
+
+.react-grid-item.react-draggable-dragging {
+  z-index: 6;
+}
+
+/* Edit mode: every tile (icons, clock, search) can be dragged. */
+.pin-editing .react-grid-item {
+  cursor: grab;
+}
+
+.pin-editing .react-grid-item.react-draggable-dragging {
+  cursor: grabbing;
+}
+
+.pin-editing input {
+  pointer-events: none;
+}
+
+.pin-editing .pin-widget {
+  outline: 1.5px dashed rgba(22, 24, 29, 0.18);
+  outline-offset: 4px;
+  border-radius: 20px;
+}
+
+.react-grid-item.react-grid-placeholder {
+  background: var(--w-app);
+  opacity: 0.12;
+  border-radius: 16px;
+}
+
+/* Chrome autofill painted a light-blue box inside the white search pill. */
+#search-input:-webkit-autofill,
+#search-input:-webkit-autofill:hover,
+#search-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 100px #fff inset;
+  -webkit-text-fill-color: #16181d;
+  transition: background-color 9999s;
+}
+
+/* ---------- 모달 (공통 토큰만 사용: 흰 패널, 회색 스위치, 검정 기본 버튼) ---------- */
+.pin-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(16, 18, 24, 0.35);
+}
+
+.pin-modal {
+  width: 100%;
+  max-width: 380px;
+  max-height: calc(var(--app-height) - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  border-radius: var(--w-r-lg);
+  background: var(--w-surface);
+  color: var(--w-text);
+  box-shadow: var(--w-sh-pop);
+  font-family: var(--w-font);
+}
+
+.pin-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.pin-modal-head h2 {
+  margin: 0;
+  font-size: var(--w-fs-lg);
+  font-weight: 700;
+}
+
+.pin-modal-close {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--w-text-3);
+  cursor: pointer;
+}
+
+.pin-modal-close:hover {
+  background: var(--w-surface-2);
+  color: var(--w-text);
+}
+
+.pin-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pin-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--w-border);
+}
+
+.pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pin-row-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-row-title {
+  font-size: var(--w-fs-sm);
+  font-weight: 600;
+}
+
+.pin-row-sub {
+  font-size: var(--w-fs-sm);
+  color: var(--w-text-2);
+}
+
+.pin-label {
+  font-size: var(--w-fs-xs);
+  font-weight: 600;
+  color: var(--w-text-3);
+}
+
+.pin-seg {
+  display: flex;
+}
+
+.pin-seg > button {
+  flex: 1;
+  height: 32px;
+  font-size: var(--w-fs-sm);
+}
+
+.pin-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-r-pill);
+  background: var(--w-surface-3);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pin-switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--w-surface);
+  box-shadow: var(--w-sh-1);
+  transition: transform 0.18s ease-out;
+}
+
+.pin-switch[aria-checked='true'] {
+  background: var(--w-primary);
+}
+
+.pin-switch[aria-checked='true'] > span {
+  transform: translateX(16px);
+}
+
+.pin-clock-preview {
+  padding: 14px 0;
+  border-radius: var(--w-r-md);
+  background: var(--w-surface-2);
+  text-align: center;
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pin-font-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 148px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-r-md);
+}
+
+.pin-font-list > button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--w-r-sm);
+  background: transparent;
+  color: var(--w-text-2);
+  text-align: left;
+  font-size: var(--w-fs-md);
+  cursor: pointer;
+}
+
+.pin-font-list > button:hover {
+  background: var(--w-surface-2);
+}
+
+.pin-font-list > button[aria-pressed='true'] {
+  background: var(--w-surface-2);
+  color: var(--w-text);
+  font-weight: 600;
+}
+
+.pin-field {
+  width: 100%;
+  outline: none;
+}
+
+.pin-field:focus {
+  border-color: var(--w-text-3);
+}
+
+.pin-modal-action {
+  width: 100%;
+  height: 44px;
+}
+
+.pin-section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}

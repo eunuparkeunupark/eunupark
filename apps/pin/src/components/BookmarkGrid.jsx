@@ -45,25 +45,28 @@ function clampY(y, h, maxRows) {
   return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
 }
 
-function ejectFromStaticWidgets(layout, maxRows) {
-  const statics = layout.filter((item) => item.static)
+const isWidgetType = (type) => type === 'clock' || type === 'search'
+
+// Push app icons out of widgets (clock / search) so they never overlap.
+function ejectFromWidgets(layout, maxRows, widgetIds) {
+  const widgets = layout.filter((item) => widgetIds.has(item.i))
   return layout.map((item) => {
-    if (item.static) return item
+    if (widgetIds.has(item.i)) return item
     const next = { ...item }
     let guard = 0
-    while (statics.some((widget) => collides(next, widget)) && guard < maxRows + 20) {
+    while (widgets.some((widget) => collides(next, widget)) && guard < maxRows + 20) {
       next.y += 1
       guard += 1
     }
     next.y = clampY(next.y, next.h, maxRows)
     guard = 0
-    while (statics.some((widget) => collides(next, widget)) && next.y > 0 && guard < 20) {
+    while (widgets.some((widget) => collides(next, widget)) && next.y > 0 && guard < 20) {
       next.y -= 1
       guard += 1
     }
-    if (statics.some((widget) => collides(next, widget))) {
-      const staticBottom = statics.reduce((max, widget) => Math.max(max, widget.y + widget.h), 0)
-      next.y = clampY(staticBottom, next.h, maxRows)
+    if (widgets.some((widget) => collides(next, widget))) {
+      const widgetBottom = widgets.reduce((max, widget) => Math.max(max, widget.y + widget.h), 0)
+      next.y = clampY(widgetBottom, next.h, maxRows)
     }
     return next
   })
@@ -93,35 +96,50 @@ function BookmarkGrid({
   // doesn't stretch edge-to-edge (was feeling like a giant invisible button).
   const clockW = Math.min(cols, isPhone ? Math.max(3, cols - 1) : Math.max(4, Math.round(cols * 0.42)))
 
-  const layout = ejectFromStaticWidgets(
-    visibleItems.map(({ id, type, x, y, w, h }) => {
-      const isWidget = type === 'clock' || type === 'search'
+  const widgetIds = new Set(visibleItems.filter((item) => isWidgetType(item.type)).map((item) => item.id))
+  const customById = new Map(visibleItems.map((item) => [item.id, Boolean(item.custom)]))
+
+  const layout = ejectFromWidgets(
+    visibleItems.map(({ id, type, x, y, w, h, custom }) => {
+      const isWidget = isWidgetType(type)
       const itemW = type === 'clock' ? clockW : type === 'search' ? searchW : Math.min(w, cols)
-      const itemX = isWidget
+      // Widgets are centered until the user moves them in edit mode.
+      const itemX = isWidget && !custom
         ? Math.max(0, Math.round((cols - itemW) / 2))
-        : Math.min(x, Math.max(0, cols - itemW))
+        : Math.max(0, Math.min(x, cols - itemW))
       const itemH = type === 'clock' ? 2 : h
-      return { i: id, x: itemX, y: clampY(y, itemH, maxRows), w: itemW, h: itemH, static: isWidget }
+      return { i: id, x: itemX, y: clampY(y, itemH, maxRows), w: itemW, h: itemH }
     }),
     maxRows,
+    widgetIds,
   )
 
-  const handleLayoutChange = (newLayout) => {
+  const commitLayout = (newLayout, movedIds) => {
     const layoutById = new Map(newLayout.map((item) => [item.i, item]))
+    const before = new Map(layout.map((item) => [item.i, item]))
     const updated = bookmarks.map((bookmark) => {
       const item = layoutById.get(bookmark.id)
       if (!item) return bookmark
-      return { ...bookmark, x: item.x, y: item.y, w: item.w, h: item.h }
+      const prev = before.get(bookmark.id)
+      const moved = movedIds.has(bookmark.id) || !prev || prev.x !== item.x || prev.y !== item.y
+      const custom = widgetIds.has(bookmark.id) ? customById.get(bookmark.id) || moved : false
+      return { ...bookmark, x: item.x, y: item.y, w: item.w, h: item.h, custom }
     })
     onLayoutChange(updated)
   }
 
   const handleDragStop = (_droppedLayout, _oldItem, newItem) => {
-    const target = getLayoutItem(layout, newItem.i)
+    const draggingWidget = widgetIds.has(newItem.i)
+    // Dragging an icon never shoves the widgets around; dragging a widget
+    // pushes icons out of its way.
+    const working = layout.map((item) =>
+      draggingWidget ? item : { ...item, static: widgetIds.has(item.i) },
+    )
+    const target = getLayoutItem(working, newItem.i)
     if (!target) return
-    const resolved = moveElement(layout, target, newItem.x, newItem.y, true, false, 'vertical', cols, false)
-    const bounded = resolved.map((item) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
-    handleLayoutChange(ejectFromStaticWidgets(bounded, maxRows))
+    let resolved = moveElement(working, target, newItem.x, newItem.y, true, false, 'vertical', cols, false)
+    resolved = resolved.map(({ static: _s, ...item }) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
+    commitLayout(ejectFromWidgets(resolved, maxRows, widgetIds), new Set([newItem.i]))
   }
 
   return (
@@ -130,7 +148,7 @@ function BookmarkGrid({
         <GridLayout
           width={width}
           layout={layout}
-          className="min-h-0 flex-1 !overflow-hidden"
+          className={`min-h-0 flex-1 !overflow-hidden ${isEditMode ? 'pin-editing' : ''}`}
           style={{ height: '100%', maxHeight: '100%' }}
           compactor={noOverlapCompactor}
           autoSize={false}
@@ -143,13 +161,13 @@ function BookmarkGrid({
           }}
           dragConfig={{
             enabled: isEditMode,
-            cancel: `input, .${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}, .${WIDGET_HIDE_BUTTON_CLASS}`,
+            cancel: `.${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}, .${WIDGET_HIDE_BUTTON_CLASS}`,
           }}
           resizeConfig={{ enabled: false }}
           onDragStop={handleDragStop}
         >
           {visibleItems.map((item) => (
-            <div key={item.id} className="overflow-hidden">
+            <div key={item.id} className="pin-cell">
               {item.type === 'clock' ? (
                 <WidgetTile
                   compact
