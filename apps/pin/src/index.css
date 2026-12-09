@@ -346,54 +346,56 @@ body {
   left: 12px !important;
   right: 12px !important;
   width: auto !important;
-  height: 14px !important;
+  height: 12px !important;
   cursor: ns-resize;
 }
-.react-grid-item > .react-resizable-handle-n { top: -7px !important; bottom: auto !important; }
-.react-grid-item > .react-resizable-handle-s { bottom: -7px !important; top: auto !important; }
+/* Grab zone sits mostly inside the widget (2px outside), so two widgets a
+   few px apart never share an edge zone. */
+.react-grid-item > .react-resizable-handle-n { top: -2px !important; bottom: auto !important; }
+.react-grid-item > .react-resizable-handle-s { bottom: -2px !important; top: auto !important; }
 .react-grid-item > .react-resizable-handle-n::after,
 .react-grid-item > .react-resizable-handle-s::after {
   left: 0 !important;
   right: 0 !important;
-  top: 5.5px !important;
-  bottom: auto !important;
   width: auto !important;
   height: 3px !important;
 }
+.react-grid-item > .react-resizable-handle-n::after { top: 0.5px !important; bottom: auto !important; }
+.react-grid-item > .react-resizable-handle-s::after { bottom: 0.5px !important; top: auto !important; }
 
 .react-grid-item > .react-resizable-handle-e,
 .react-grid-item > .react-resizable-handle-w {
   top: 12px !important;
   bottom: 12px !important;
   height: auto !important;
-  width: 14px !important;
+  width: 12px !important;
   margin-top: 0 !important;
   cursor: ew-resize;
 }
-.react-grid-item > .react-resizable-handle-e { right: -7px !important; left: auto !important; }
-.react-grid-item > .react-resizable-handle-w { left: -7px !important; right: auto !important; }
+.react-grid-item > .react-resizable-handle-e { right: -2px !important; left: auto !important; }
+.react-grid-item > .react-resizable-handle-w { left: -2px !important; right: auto !important; }
 .react-grid-item > .react-resizable-handle-e::after,
 .react-grid-item > .react-resizable-handle-w::after {
   top: 0 !important;
   bottom: 0 !important;
-  left: 5.5px !important;
-  right: auto !important;
   height: auto !important;
   width: 3px !important;
 }
+.react-grid-item > .react-resizable-handle-e::after { right: 0.5px !important; left: auto !important; }
+.react-grid-item > .react-resizable-handle-w::after { left: 0.5px !important; right: auto !important; }
 
 .react-grid-item > .react-resizable-handle-se,
 .react-grid-item > .react-resizable-handle-sw {
-  width: 18px !important;
-  height: 18px !important;
-  bottom: -7px !important;
+  width: 16px !important;
+  height: 16px !important;
+  bottom: -2px !important;
   top: auto !important;
 }
-.react-grid-item > .react-resizable-handle-se { right: -7px !important; left: auto !important; cursor: nwse-resize; }
-.react-grid-item > .react-resizable-handle-sw { left: -7px !important; right: auto !important; cursor: nesw-resize; }
+.react-grid-item > .react-resizable-handle-se { right: -2px !important; left: auto !important; cursor: nwse-resize; }
+.react-grid-item > .react-resizable-handle-sw { left: -2px !important; right: auto !important; cursor: nesw-resize; }
 .react-grid-item > .react-resizable-handle-se::after,
 .react-grid-item > .react-resizable-handle-sw::after {
-  inset: 4px !important;
+  inset: 5px !important;
   width: auto !important;
   height: auto !important;
   border-radius: 50%;
