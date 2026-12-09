@@ -22,6 +22,7 @@ module.exports = async (req, res) => {
     model: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-haiku-5-5' : process.env.OPENAI_MODEL || 'gpt-5.4-mini',
     newsModel: process.env.ANTHROPIC_API_KEY ? process.env.WHYINVEST_MODEL || 'claude-haiku-5-5' : process.env.OPENAI_NEWS_MODEL || process.env.OPENAI_MODEL || 'gpt-5.4-mini',
     store: store.storeInfo(),
+    paper: { ready: store.storeInfo().mode === 'firestore', note: '모의투자는 Firestore(FIREBASE_SERVICE_ACCOUNT) 필요' },
     firebaseValue: (() => { const v = process.env.FIREBASE_SERVICE_ACCOUNT; if (!v) return null; const t = v.trim(); return { length: v.length, first: t[0] === '{' ? 'brace' : /^["']/.test(t) ? 'quote' : 'other' }; })(),
     demo: process.env.WHYINVEST_DEMO === '1',
     aiEnvNames: Object.keys(process.env).filter((k) => /OPENAI|ANTHROPIC|CLAUDE|GPT|FIREBASE|CRON|(^|_)AI(_|$)/i.test(k)).sort(),

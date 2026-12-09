@@ -81,6 +81,37 @@ async function listFavSymbols() {
   return [...set];
 }
 
+/** 읽기→계산→쓰기를 원자적으로. fn(현재값|null) 이 새 문서를 반환(throw 하면 쓰기 안 함) */
+let memChain = Promise.resolve();
+async function transact(col, id, fn) {
+  const d = init();
+  if (!d) {
+    const run = memChain.then(async () => {
+      const cur = mem.has(`${col}/${id}`) ? structuredClone(mem.get(`${col}/${id}`)) : null;
+      const next = await fn(cur);
+      mem.set(`${col}/${id}`, structuredClone(next));
+      return next;
+    });
+    memChain = run.catch(() => {});
+    return run;
+  }
+  const ref = d.collection(NS + col).doc(id);
+  return d.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const next = await fn(snap.exists ? snap.data() : null);
+    tx.set(ref, next);
+    return next;
+  });
+}
+
+/** Firebase ID 토큰 검증 → {uid,...}. 서비스 계정(FIREBASE_SERVICE_ACCOUNT) 연결이 있어야 가능 */
+async function verifyIdToken(token) {
+  if (!init()) throw Object.assign(new Error(mode === 'failed' ? `store failed: ${initError}` : 'FIREBASE_SERVICE_ACCOUNT 없음'), { status: 503 });
+  const { getApps } = require('firebase-admin/app');
+  const { getAuth } = require('firebase-admin/auth');
+  return getAuth(getApps()[0]).verifyIdToken(token);
+}
+
 const storeInfo = () => { init(); return { mode, error: initError }; };
 
-module.exports = { parseServiceAccount, getDoc, setDoc, mergeDoc, listFavSymbols, storeInfo };
+module.exports = { parseServiceAccount, getDoc, setDoc, mergeDoc, transact, verifyIdToken, listFavSymbols, storeInfo };

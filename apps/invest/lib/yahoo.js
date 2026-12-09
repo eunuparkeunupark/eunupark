@@ -207,4 +207,25 @@ function mergeNews(...lists) {
   return out.sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 80);
 }
 
-module.exports = { RANGES, NotFoundError, getChart, getQuoteExtras, getNews, getGoogleNews, mergeNews, getProfile, getRss, searchSymbols, prettyExchange };
+/** 1D 차트의 정규장 구간(마지막 데이터가 있는 날 기준) */
+function sessionFor(meta, lastTs) {
+  const reg = meta.currentTradingPeriod && meta.currentTradingPeriod.regular;
+  if (!reg) return null;
+  let { start, end } = reg;
+  // 주말/장 전에는 Yahoo가 '다음 거래일' 세션을 줄 수 있음 → 마지막 데이터가 있는 날로 이동
+  while (start > lastTs) {
+    start -= 86400;
+    end -= 86400;
+  }
+  return { start, end };
+}
+
+/** 장 상태: 마지막 데이터 20분 이내 + 정규장 안 → REGULAR, 정규장 뒤 → POST, 그 외 CLOSED */
+function marketStateOf(meta, lastTs, nowSec = Date.now() / 1000) {
+  const s = sessionFor(meta, lastTs);
+  let state = 'CLOSED';
+  if (s && nowSec - lastTs < 20 * 60) state = nowSec <= s.end ? 'REGULAR' : 'POST';
+  return { state, session: s };
+}
+
+module.exports = { sessionFor, marketStateOf, RANGES, NotFoundError, getChart, getQuoteExtras, getNews, getGoogleNews, mergeNews, getProfile, getRss, searchSymbols, prettyExchange };

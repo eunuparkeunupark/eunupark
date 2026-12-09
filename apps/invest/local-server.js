@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { handle, FORCE_DEMO } = require('./lib/service');
+const { handlePaper } = require('./lib/paper');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC = path.join(__dirname, 'public');
@@ -32,6 +33,12 @@ const server = http.createServer(async (req, res) => {
       }
       if (url.pathname === '/api/stock' || url.pathname === '/api/chart' || url.pathname === '/api/quote') {
         const r = await handle(url.pathname.slice(5), url.searchParams.get('symbol'), url.searchParams.get('range'), url.searchParams.get('lang'));
+        return send(res, r.status, r.body);
+      }
+      if (url.pathname === '/api/paper') {
+        let body = '';
+        if (req.method === 'POST') for await (const ch of req) { body += ch; if (body.length > 1e4) break; }
+        const r = await handlePaper(req.method, req.headers.authorization, body, url.searchParams.get('lang'));
         return send(res, r.status, r.body);
       }
       return send(res, 404, { error: 'not found' });

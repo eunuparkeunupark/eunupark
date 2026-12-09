@@ -24,6 +24,11 @@
     evPage: 0,
     chartBox: {}, // `${sym}|${mode}` -> {w,h} 차트 칸 실측 크기
     evSort: 'impact',
+    paper: null,      // 모의투자 {status, d, t}
+    paperBusy: false,
+    oside: 'buy',
+    oqty: 1,
+    tpage: 1,
     tzMode: (() => { try { return localStorage.getItem('wi.tz') === 'kst' ? 'kst' : 'et'; } catch { return 'et'; } })(),
   };
 
@@ -65,6 +70,18 @@
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
       tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
       confirmDel: (s) => `${s} 즐겨찾기에서 삭제?`, lang: '언어',
+      paperSw: '모의', paperSwTitle: '모의투자 모드', pTitle: '모의투자', pLogin: '모의투자는 로그인 후 사용 가능',
+      pSetupTitle: '시작 재산 설정', pSetupNote: '원하는 금액으로 가상 계좌를 만듦. 실제 시세로 사고팔며 실제 돈은 쓰지 않음.', pStart: '시작하기', pReset: '재설정',
+      pResetTitle: '계좌 재설정', pResetWarn: '보유 종목과 거래 내역이 모두 지워지고 새 금액으로 다시 시작함.', pCancel: '취소',
+      pTotal: '총 평가금액', pCash: '현금', pInvested: '주식 평가', pRealized: '실현 손익', pCapital: '시작 재산', pFx: '환율',
+      pHold: '보유 종목', pTrades: '거래 내역', pNoHold: '보유 종목 없음. 위 검색창에서 종목을 찾아 매수.', pNoTrades: '거래 없음',
+      cols: { sym: '종목', qty: '수량', avg: '평균단가', price: '현재가', value: '평가금액', pl: '손익' }, unit: '주',
+      pBuy: '매수', pSell: '매도', pQty: '수량', pMax: '최대', pAmount: '주문 금액', pFee: '수수료', pTax: '거래세', pPay: '결제 금액', pGet: '받을 금액',
+      pOrder: (sd) => (sd === 'buy' ? '매수 주문' : '매도 주문'), pOpen: '정규장 · 즉시 체결', pClosed: (t) => `장 마감 · 주문 불가${t ? ` (다음 개장 ${t} KST)` : ''}`,
+      pHave: (n, avg) => `보유 ${n}주 · 평균 ${avg}`, pNone: '보유 없음', pAccNeed: '모의투자 계좌가 아직 없음', pGoSetup: '계좌 만들기', pBack: '← 모의투자',
+      pFxNone: '환율 정보 없음 · 주문 불가', pFail: (m) => `모의투자 오류: ${m}`, pBadCap: '금액을 입력할 것', pResetDone: '계좌를 새로 시작함',
+      pDone: (t) => `${t.side === 'buy' ? '매수' : '매도'} 체결: ${t.name} ${t.qty}주`, pNote: '모의 거래 · 정규장 시세로 즉시 체결 · 국내 수수료 0.015%, 매도 시 거래세 0.20% · 미국 수수료 0 · 원화 계좌(실시간 환율)',
+      presets: [[1e7, '1천만'], [1e8, '1억'], [1e9, '10억']], won: '원', stalePx: '* 시세를 못 받아 마지막 체결가로 계산',
       dlgTitle: '안내 / 산출 방식', close: '닫기',
       dlg: ['시세는 지연되거나 틀릴 수 있음. 투자 조언 아님. 손익 책임은 본인.', '<b>의견 비중</b>은 확률이 아님. 4개 요인 점수를 매도/관망/매수 비중으로 바꾼 값. <b>종합 판단</b> = 중간값이 가장 큰 칸 (직전 판정과 차이 5%p 미만이면 직전 판정 유지).',
         '<b>뉴스 35%</b>: AI가 매긴 사건별 영향(-1~1) × 범주 가중(회사 1.0 · 경쟁사 0.6 · 업계 0.5 · 거시 0.4) × 최신성 × 기사 수. 사건이 적으면 비중을 줄임.',
@@ -99,6 +116,18 @@
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
       tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
       confirmDel: (s) => `Remove ${s} from favorites?`, lang: 'Language',
+      paperSw: 'Paper', paperSwTitle: 'Paper trading mode', pTitle: 'Paper trading', pLogin: 'Sign in to use paper trading',
+      pSetupTitle: 'Starting balance', pSetupNote: 'Create a virtual account with any amount. Trade at real prices without real money.', pStart: 'Start', pReset: 'Reset',
+      pResetTitle: 'Reset account', pResetWarn: 'All holdings and trades are erased and you start again with the new amount.', pCancel: 'Cancel',
+      pTotal: 'Total value', pCash: 'Cash', pInvested: 'Stocks', pRealized: 'Realized P/L', pCapital: 'Starting balance', pFx: 'FX',
+      pHold: 'Holdings', pTrades: 'Trades', pNoHold: 'No holdings. Search a stock above to buy.', pNoTrades: 'No trades',
+      cols: { sym: 'Stock', qty: 'Qty', avg: 'Avg cost', price: 'Price', value: 'Value', pl: 'P/L' }, unit: ' sh',
+      pBuy: 'Buy', pSell: 'Sell', pQty: 'Qty', pMax: 'Max', pAmount: 'Order amount', pFee: 'Fee', pTax: 'Tax', pPay: 'You pay', pGet: 'You get',
+      pOrder: (sd) => (sd === 'buy' ? 'Place buy' : 'Place sell'), pOpen: 'Regular session · fills now', pClosed: (t) => `Market closed · no orders${t ? ` (opens ${t} KST)` : ''}`,
+      pHave: (n, avg) => `${n} sh held · avg ${avg}`, pNone: 'None held', pAccNeed: 'No paper account yet', pGoSetup: 'Create account', pBack: '← Paper trading',
+      pFxNone: 'No FX rate · orders disabled', pFail: (m) => `Paper trading error: ${m}`, pBadCap: 'Enter an amount', pResetDone: 'Account restarted',
+      pDone: (t) => `${t.side === 'buy' ? 'Bought' : 'Sold'} ${t.qty} sh of ${t.name}`, pNote: 'Paper trades · fill at regular-session price · KR fee 0.015%, sell tax 0.20% · US fee 0 · KRW account (live FX)',
+      presets: [[1e7, '₩10M'], [1e8, '₩100M'], [1e9, '₩1B']], won: 'KRW', stalePx: '* No live quote; valued at last fill price',
       dlgTitle: 'Notes / How it works', close: 'Close',
       dlg: ['Quotes may be delayed or wrong. Not investment advice. You are responsible for your gains and losses.', '<b>Opinion mix</b> is not a probability: 4 factor scores turned into Sell/Hold/Buy shares. <b>Verdict</b> = the box with the highest midpoint (the previous verdict is kept when the gap is under 5pt).',
         '<b>News 35%</b>: AI impact per event (-1..1) × scope weight (company 1.0 · rival 0.6 · industry 0.5 · macro 0.4) × recency × article count, shrunk when there are few events.',
@@ -311,9 +340,10 @@
   }
 
   function eventsHtml(d, mode) {
-    const pad = (n) => '<div class="ev ph" aria-hidden="true"></div>'.repeat(Math.max(0, 5 - n));
+    const slots = mode === 'detail' ? 5 : 4;
+    const pad = (n) => '<div class="ev ph" aria-hidden="true"></div>'.repeat(Math.max(0, slots - n));
     if (!d.events.length && mode !== 'detail') return `<article class="ev empty">${L10().noEvents}</article>`;
-    if (mode !== 'detail') { const top = d.events.slice(0, 5); return top.map(eventHtml).join('') + pad(top.length); }
+    if (mode !== 'detail') { const top = d.events.slice(0, 4); return top.map(eventHtml).join('') + pad(top.length); }
     let evs = state.evFilter === 'all' ? d.events : d.events.filter((e) => (e.scope || 'company') === state.evFilter);
     if (state.evSort === 'recent') evs = [...evs].sort((a, b) => (b.firstSeen || b.time || 0) - (a.firstSeen || a.time || 0));
     const scopes = ['all', 'company', 'competitor', 'industry', 'macro'].filter((k) => k === 'all' || d.events.some((e) => (e.scope || 'company') === k));
@@ -434,10 +464,10 @@
       sum = !vk
         ? `<div class="sumline"><small class="busy">${L10().newsBusy}</small></div>`
         : `<div class="sumline"><b class="v v-${vk}">${L10()[vk]}</b>${d.signal.confidence ? `<span>${L10().conf[d.signal.confidence]}</span>` : ''}${d.headline ? `<span class="hl">${esc(d.headline)}</span>` : ''}${d.pending || d.stale ? `<small class="busy">${L10().newsBusy}</small>` : d.newsUpdatedAt ? `<small>${esc(L10().updated(L10().ago(minsAgo(d.newsUpdatedAt))))}</small>` : ''}</div>`;
-      const evs = d.signal ? eventsHtml(d, mode) : '<div class="sk sk-ev"></div>'.repeat(5);
+      const evs = d.signal ? eventsHtml(d, mode) : '<div class="sk sk-ev"></div>'.repeat(mode === 'detail' ? 5 : 4);
       const sig = d.signal ? signalHtml(d, mode) : '<div class="sk sk-sig"></div>';
       body = mode === 'detail'
-        ? `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}</div><div class="sigrow">${sig}</div>`
+        ? `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}</div><div class="sigrow">${route().view === 'porder' ? orderHtml(sym, d) : sig}</div>`
         : `<div class="events">${evs}</div><div class="side">${quoteHtml(sym, d, mode)}${sig}</div>`;
     }
     const drag = state.edit && mode === 'grid' ? ' draggable="true"' : '';
@@ -445,17 +475,19 @@
   }
 
   function skeletonHtml() {
-    const ev = '<div class="sk sk-ev"></div>'.repeat(5);
+    const ev = '<div class="sk sk-ev"></div>'.repeat(4);
     return `<div class="events">${ev}</div><div class="side"><div class="sk sk-quote"></div><div class="sk sk-sig"></div></div>`;
   }
 
   function refreshCell(sym) {
+    const qf = document.activeElement && document.activeElement.id === 'oqty';
     document.querySelectorAll(`.cell[data-sym="${CSS.escape(sym)}"]`).forEach((el) => {
       const mode = el.dataset.mode;
       const tmp = document.createElement('div');
       tmp.innerHTML = cellHtml(sym, mode);
       el.replaceWith(tmp.firstElementChild);
     });
+    if (qf) { const q = document.getElementById('oqty'); if (q) { q.focus(); q.select(); } }
     updateBanner();
     scheduleFit();
   }
@@ -604,6 +636,7 @@
 
   async function onAuth(detail) {
     const user = detail && detail.user;
+    if ((user && user.uid) !== (state.user && state.user.uid)) state.paper = null;
     state.authEnabled = !!(detail && detail.enabled);
     state.user = user || null;
     if (user) {
@@ -670,6 +703,15 @@
     const v = route().view;
     const issuesOn = v === 'issues' || v === 'issue';
     document.getElementById('modeBox').innerHTML = `<button data-mode="fav" class="${issuesOn ? '' : 'on'}" title="${L10().modeFav}" aria-label="${L10().modeFav}"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button><button data-mode="issues" class="q ${issuesOn ? 'on' : ''}" title="${L10().modeIssues}" aria-label="${L10().modeIssues}">?</button>`;
+    const paperOn = v === 'paper' || v === 'porder';
+    const pb = document.getElementById('paperBox');
+    if (pb) {
+      pb.className = `psw ${paperOn ? 'on' : ''}`;
+      pb.setAttribute('aria-checked', String(paperOn));
+      pb.title = L10().paperSwTitle;
+      pb.innerHTML = `<span>${L10().paperSw}</span><i class="trk"></i>`;
+    }
+    document.body.classList.toggle('paper-mode', paperOn);
     document.getElementById('mktBox').innerHTML = ['US', 'KR', 'MIX'].map((k) => `<button data-mkt="${k}" class="${state.mkt === k ? 'on' : ''}" title="${k === 'MIX' ? L10().mktAll : k}">${k}</button>`).join('');
   }
 
@@ -685,11 +727,12 @@
     applyStatic();
     renderAuth();
     render();
-    updateMarket();
   }
 
   // ---------- views ----------
   function route() {
+    const pp = location.hash.match(/^#\/paper(?:\/s\/([^/]+))?/);
+    if (pp) return pp[1] ? { view: 'porder', sym: decodeURIComponent(pp[1]).toUpperCase() } : { view: 'paper' };
     const m = location.hash.match(/^#\/s\/([^/]+)/);
     if (m) return { view: 'detail', sym: decodeURIComponent(m[1]).toUpperCase() };
     const i = location.hash.match(/^#\/issues(?:\/([^/]+))?/);
@@ -708,10 +751,15 @@
     $hint.hidden = true;
 
     let syms = [];
-    if (r.view === 'detail') {
-      if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.evPage = 0; state.lastDetail = r.sym; }
+    if (r.view === 'detail' || r.view === 'porder') {
+      if (state.lastDetail !== r.sym) { state.evFilter = 'all'; state.evPage = 0; state.lastDetail = r.sym; state.oqty = 1; }
       syms = [r.sym];
-      $app.innerHTML = `<div class="detail-wrap"><a class="back" href="#/">${L10().back}</a>${cellHtml(r.sym, 'detail')}</div>`;
+      const back = r.view === 'porder' ? `<a class="back" href="#/paper">${L10().pBack}</a>` : `<a class="back" href="#/">${L10().back}</a>`;
+      $app.innerHTML = `<div class="detail-wrap">${back}${cellHtml(r.sym, 'detail')}</div>`;
+      if (r.view === 'porder') loadPaper();
+    } else if (r.view === 'paper') {
+      $hero.hidden = true; document.body.classList.remove('empty-mode');
+      renderPaper();
     } else if (r.view === 'issues' || r.view === 'issue') {
       $hero.hidden = true; $hint.hidden = true; document.body.classList.remove('empty-mode');
       renderIssues(r);
@@ -739,6 +787,212 @@
     scheduleFit();
     syms.forEach((s) => load(s));
   }
+
+  // ---------- 모의투자 ----------
+  const krw = (n) => (state.lang === 'ko' ? `${num(n, 0)}원` : `₩${num(n, 0)}`);
+  const sKrw = (n) => `${n >= 0 ? '+' : '-'}${krw(Math.abs(n))}`;
+  const sPct = (n) => `${Math.abs(n) < 0.005 ? '' : n >= 0 ? '+' : '-'}${num(Math.abs(n))}%`;
+  const updown = (n) => (n >= 0 ? 'up' : 'down');
+  const kstDT = (ms) => dtf('Asia/Seoul', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, locale()).format(ms);
+
+  async function paperApi(method, body) {
+    if (!state.user || !A() || !A().idToken) throw new Error(L10().pLogin);
+    const tok = await A().idToken();
+    const res = await fetch(`/api/paper?lang=${state.lang}`, {
+      method,
+      headers: { Authorization: `Bearer ${tok}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+    return j;
+  }
+
+  function afterPaper() {
+    const r = route();
+    if (r.view === 'paper') renderPaper();
+    else if (r.view === 'porder') refreshCell(r.sym);
+  }
+
+  async function loadPaper(force) {
+    if (!state.user || state.paperBusy) return;
+    const cur = state.paper;
+    if (!force && cur && (cur.status === 'ok' ? Date.now() - cur.t < 30000 : cur.status === 'err')) return;
+    state.paperBusy = true;
+    if (!cur || cur.status !== 'ok') state.paper = { status: 'loading' };
+    try {
+      state.paper = { status: 'ok', d: await paperApi('GET'), t: Date.now() };
+    } catch (e) {
+      state.paper = cur && cur.status === 'ok' ? cur : { status: 'err', err: e.message };
+    }
+    state.paperBusy = false;
+    afterPaper();
+  }
+
+  function setupHtml(reset) {
+    const L = L10();
+    return `<h3>${reset ? L.pResetTitle : L.pSetupTitle}</h3><p>${reset ? L.pResetWarn : L.pSetupNote}</p>
+      <div class="pillgroup">${L.presets.map(([v, lb]) => `<button data-pcap="${v}">${lb}</button>`).join('')}</div>
+      <div class="o-row pf-in"><input class="pcap" type="text" inputmode="numeric" placeholder="10,000,000" maxlength="20" aria-label="${L.pCapital}"><span>${L.won}</span></div>
+      <div class="o-row pf-go">${reset ? `<button class="btn" data-pcancel>${L.pCancel}</button>` : ''}<button class="btn primary" data-pstart>${reset ? L.pReset : L.pStart}</button></div>
+      <p class="note">${krw(1e4)} ~ ${krw(1e11)}</p>`;
+  }
+
+  async function startPaper(btn) {
+    const box = btn.closest('.pf-setup');
+    const v = Number(String(box.querySelector('.pcap').value).replace(/[^\d]/g, ''));
+    if (!v) { toast(L10().pBadCap); return; }
+    btn.disabled = true;
+    try {
+      const r = await paperApi('POST', { action: 'reset', capital: v });
+      state.paper = { status: 'ok', d: r.portfolio, t: Date.now() };
+      state.tpage = 1;
+      if ($dlg.open) { $dlg.close(); toast(L10().pResetDone); }
+      afterPaper();
+    } catch (e) { toast(L10().pFail(e.message)); btn.disabled = false; }
+  }
+
+  function renderPaper() {
+    const L = L10();
+    if (!state.authReady) { $app.innerHTML = `<div class="loading">${L.loading}</div>`; return; }
+    if (!state.user) { $app.innerHTML = `<div class="card pf-gate"><h3>${L.pTitle}</h3><p>${L.pLogin}</p><button class="btn primary" data-signin>${L.signin}</button></div>`; return; }
+    const P = state.paper;
+    if (!P || P.status === 'loading') { $app.innerHTML = `<div class="loading">${L.loading}</div>`; if (!P) loadPaper(); return; }
+    if (P.status === 'err') { $app.innerHTML = `<div class="error">${esc(L.pFail(P.err))}<br><button data-preload>${L.retry}</button></div>`; return; }
+    const pf = P.d;
+    if (!pf.exists) { $app.innerHTML = `<div class="card pf-gate pf-setup">${setupHtml(false)}</div>`; return; }
+    const C = L.cols;
+    const rows = pf.positions.map((p) => `<tr data-popen="${esc(p.symbol)}" tabindex="0">
+        <td><b>${esc(p.name)}</b><small>${esc(p.symbol)}</small></td><td>${num(p.qty, 0)}</td><td>${num(p.avgLocal, dpOf(p.currency))}</td>
+        <td>${num(p.price, dpOf(p.currency))}${p.stale ? '*' : ''}</td><td>${krw(p.value)}</td>
+        <td class="txt ${updown(p.pl)}">${sKrw(p.pl)}<small class="txt ${updown(p.pl)}">${sPct(p.plPct)}</small></td></tr>`).join('');
+    const hold = rows
+      ? `<div class="pf-tw"><table class="pf-table"><thead><tr><th>${C.sym}</th><th>${C.qty}</th><th>${C.avg}</th><th>${C.price}</th><th>${C.value}</th><th>${C.pl}</th></tr></thead><tbody>${rows}</tbody></table></div>${pf.positions.some((p) => p.stale) ? `<p class="note">${L.stalePx}</p>` : ''}`
+      : `<div class="pf-empty">${L.pNoHold}</div>`;
+    const TP = 6;
+    const tps = Math.max(1, Math.ceil(pf.trades.length / TP));
+    state.tpage = Math.min(Math.max(1, state.tpage), tps);
+    const trs = pf.trades.slice((state.tpage - 1) * TP, state.tpage * TP).map((t) => `<li>
+        <span class="tside s-${t.side}">${t.side === 'buy' ? L.pBuy : L.pSell}</span>
+        <div class="tl-m"><b>${esc(t.name)}</b><small>${num(t.qty, 0)}${L.unit} @ ${num(t.price, dpOf(t.currency))} ${esc(t.currency)} · ${esc(kstDT(t.t))} KST</small></div>
+        <div class="tl-a"><b>${krw(t.total)}</b>${t.realized != null ? `<small class="txt ${updown(t.realized)}">${sKrw(t.realized)}</small>` : ''}</div></li>`).join('');
+    const tpager = tps > 1 ? `<nav class="pager"><button data-tpage="${state.tpage - 1}" ${state.tpage === 1 ? 'disabled' : ''}>←</button><b>${state.tpage} / ${tps}</b><button data-tpage="${state.tpage + 1}" ${state.tpage === tps ? 'disabled' : ''}>→</button></nav>` : '';
+    const fx = pf.fx ? `${num(pf.fx.rate)} <small>USD/KRW</small>` : '-';
+    $app.innerHTML = `<div class="pf">
+      <div class="card pf-sum">
+        <div class="pf-total"><small>${L.pTotal}</small><div><b>${krw(pf.total)}</b><span class="chip ${updown(pf.pl)}">${sPct(pf.plPct)}</span><span class="txt ${updown(pf.pl)}">${sKrw(pf.pl)}</span></div></div>
+        <dl class="pf-kv">
+          <div><dt>${L.pCash}</dt><dd>${krw(pf.cash)}</dd></div>
+          <div><dt>${L.pInvested}</dt><dd>${krw(pf.invested)}</dd></div>
+          <div><dt>${L.pRealized}</dt><dd class="txt ${updown(pf.realized)}">${sKrw(pf.realized)}</dd></div>
+          <div><dt>${L.pCapital}</dt><dd>${krw(pf.capital)}</dd></div>
+          <div><dt>${L.pFx}</dt><dd>${fx}</dd></div>
+        </dl>
+        <button class="btn" data-preset>${L.pReset}</button>
+      </div>
+      <div class="pf-body">
+        <section class="card pf-hold"><h4>${L.pHold} <small>${pf.positions.length}</small></h4>${hold}</section>
+        <section class="card pf-trades"><h4>${L.pTrades} <small>${pf.trades.length}</small></h4>${trs ? `<ul class="tlist">${trs}</ul>` : `<div class="pf-empty">${L.pNoTrades}</div>`}${tpager}</section>
+      </div>
+      <p class="note pf-note">${L.pNote}</p>
+    </div>`;
+    scheduleFit();
+  }
+
+  // 주문 금액: 서버(lib/paper.js costOf)와 같은 식
+  function pcost(side, price, qty, rate, kr, f) {
+    const gross = Math.round(price * qty * rate);
+    const fee = Math.round(gross * (kr ? f.krCommission : f.usCommission));
+    const tax = kr && side === 'sell' ? Math.round(gross * f.krSellTax) : 0;
+    return { gross, fee, tax, total: side === 'buy' ? gross + fee : gross - fee - tax };
+  }
+  function orderCtx(sym) {
+    const st = state.data[sym];
+    const P = state.paper;
+    if (!st || !st.d || !P || P.status !== 'ok' || !P.d.exists) return null;
+    const d = st.d;
+    const pf = P.d;
+    const kr = d.currency === 'KRW';
+    const rate = kr ? 1 : d.currency === 'USD' && pf.fx ? pf.fx.rate : null;
+    return { d, pf, kr, rate, pos: pf.positions.find((p) => p.symbol === sym) || null };
+  }
+  function maxQty(sym) {
+    const c = orderCtx(sym);
+    if (!c || !c.rate) return 0;
+    if (state.oside === 'sell') return c.pos ? c.pos.qty : 0;
+    const per = c.d.price * c.rate * (1 + (c.kr ? c.pf.fees.krCommission : c.pf.fees.usCommission));
+    let n = Math.floor(c.pf.cash / per);
+    while (n > 0 && pcost('buy', c.d.price, n, c.rate, c.kr, c.pf.fees).total > c.pf.cash) n--;
+    return n;
+  }
+  function previewHtml(sym) {
+    const L = L10();
+    const c = orderCtx(sym);
+    if (!c) return '';
+    if (!c.rate) return `<dt>${L.pFxNone}</dt><dd></dd>`;
+    const x = pcost(state.oside, c.d.price, state.oqty, c.rate, c.kr, c.pf.fees);
+    return `<dt>${L.pAmount}</dt><dd>${num(c.d.price * state.oqty, dpOf(c.d.currency))} ${esc(c.d.currency)}</dd>
+      ${c.kr ? '' : `<dt>${L.pFx}</dt><dd>× ${num(c.rate)}</dd>`}
+      <dt>${L.pFee}</dt><dd>${krw(x.fee)}</dd>
+      ${state.oside === 'sell' && c.kr ? `<dt>${L.pTax}</dt><dd>${krw(x.tax)}</dd>` : ''}
+      <dt class="tot">${state.oside === 'buy' ? L.pPay : L.pGet}</dt><dd class="tot">${krw(x.total)}</dd>`;
+  }
+  function orderHtml(sym, d) {
+    const L = L10();
+    if (!state.user) return `<div class="card order gate"><span>${L.pLogin}</span><button class="btn primary" data-signin>${L.signin}</button></div>`;
+    const P = state.paper;
+    if (!P || P.status !== 'ok') return `<div class="card order gate"><span>${P && P.status === 'err' ? esc(L.pFail(P.err)) : L.loading}</span>${P && P.status === 'err' ? `<button class="btn" data-preload>${L.retry}</button>` : ''}</div>`;
+    if (!P.d.exists) return `<div class="card order gate"><span>${L.pAccNeed}</span><a class="btn primary" href="#/paper">${L.pGoSetup}</a></div>`;
+    const c = orderCtx(sym);
+    const open = d.marketState === 'REGULAR';
+    const kr = d.currency === 'KRW';
+    const ms = marketState(kr ? 'Asia/Seoul' : 'America/New_York', kr ? [9, 0] : [9, 30], kr ? [15, 30] : [16, 0]);
+    const status = open ? `<span class="o-open">${L.pOpen}</span>` : `<span class="o-closed">${esc(L.pClosed(ms && !ms.open ? kst(ms.at) : ''))}</span>`;
+    const sd = state.oside;
+    return `<div class="card order">
+      <div class="o-a">
+        <div class="o-row"><div class="pillgroup"><button data-oside="buy" class="${sd === 'buy' ? 'on' : ''}">${L.pBuy}</button><button data-oside="sell" class="${sd === 'sell' ? 'on' : ''}">${L.pSell}</button></div>${status}</div>
+        <div class="o-row"><label class="o-qty">${L.pQty}<input id="oqty" type="number" min="1" step="1" inputmode="numeric" value="${state.oqty}"></label><button class="btn" data-omax>${L.pMax}</button>
+          <button class="btn primary o-go" data-osubmit ${open && c && c.rate ? '' : 'disabled'}>${L.pOrder(sd)}</button></div>
+      </div>
+      <dl class="o-b" id="oprev">${previewHtml(sym)}</dl>
+      <div class="o-c">
+        <div>${c && c.pos ? esc(L.pHave(c.pos.qty, `${num(c.pos.avgLocal, dpOf(c.pos.currency))} ${c.pos.currency}`)) : L.pNone}</div>
+        <div>${L.pCash} <b>${krw(P.d.cash)}</b></div>
+        <p class="note">${L.pNote}</p>
+      </div>
+    </div>`;
+  }
+  async function submitOrder(sym, btn) {
+    btn.disabled = true;
+    try {
+      const r = await paperApi('POST', { action: 'order', side: state.oside, symbol: sym, qty: state.oqty });
+      state.paper = { status: 'ok', d: r.portfolio, t: Date.now() };
+      toast(L10().pDone(r.trade));
+    } catch (e) { toast(L10().pFail(e.message)); }
+    refreshCell(sym);
+  }
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'oqty') {
+      state.oqty = Math.max(1, Math.floor(Number(e.target.value) || 1));
+      const pv = document.getElementById('oprev');
+      const cell = e.target.closest('.cell');
+      if (pv && cell) pv.innerHTML = previewHtml(cell.dataset.sym);
+    }
+    if (e.target.classList && e.target.classList.contains('pcap')) {
+      const v = String(e.target.value).replace(/[^\d]/g, '');
+      e.target.value = v ? Number(v).toLocaleString('en-US') : '';
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('pcap')) e.target.closest('.pf-setup').querySelector('[data-pstart]').click();
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-popen]')) location.hash = `#/paper/s/${encodeURIComponent(e.target.dataset.popen)}`;
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button, a')) return;
+    const tr = e.target.closest('tr[data-popen]');
+    if (tr) location.hash = `#/paper/s/${encodeURIComponent(tr.dataset.popen)}`;
+  });
 
   // ---------- ? 화면: 중요 사건 ----------
   const fmtPct = (v) => `${v > 0 ? '+' : ''}${v.toFixed(1).replace(/\.0$/, '')}`;
@@ -834,7 +1088,8 @@
   function openSymbol(sym) {
     $q.value = '';
     hideSug();
-    const target = `#/s/${encodeURIComponent(sym)}`;
+    const v = route().view;
+    const target = `${v === 'paper' || v === 'porder' ? '#/paper/s/' : '#/s/'}${encodeURIComponent(sym)}`;
     if (location.hash === target) render(); else location.hash = target;
   }
 
@@ -882,6 +1137,16 @@
     const t = e.target.closest('button, a');
     if (!t) return;
     const cell = t.closest('.cell');
+    if (t.id === 'paperBox') { const v = route().view; location.hash = v === 'paper' || v === 'porder' ? '#/' : '#/paper'; return; }
+    if (t.dataset.oside) { state.oside = t.dataset.oside; if (cell) refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.omax !== undefined && cell) { state.oqty = Math.max(1, maxQty(cell.dataset.sym)); refreshCell(cell.dataset.sym); return; }
+    if (t.dataset.osubmit !== undefined && cell) { submitOrder(cell.dataset.sym, t); return; }
+    if (t.dataset.tpage) { state.tpage = Number(t.dataset.tpage); renderPaper(); return; }
+    if (t.dataset.pcap) { const box = t.closest('.pf-setup'); const inp = box && box.querySelector('.pcap'); if (inp) { inp.value = Number(t.dataset.pcap).toLocaleString('en-US'); inp.focus(); } return; }
+    if (t.dataset.pstart !== undefined) { startPaper(t); return; }
+    if (t.dataset.preset !== undefined) { $dlg.innerHTML = `<div class="pf-setup">${setupHtml(true)}</div>`; $dlg.showModal(); return; }
+    if (t.dataset.pcancel !== undefined) { $dlg.close(); return; }
+    if (t.dataset.preload !== undefined) { state.paper = null; loadPaper(); afterPaper(); return; }
     if (t.dataset.mode) { location.hash = t.dataset.mode === 'issues' ? '#/issues' : '#/'; return; }
     if (t.dataset.mkt) {
       state.mkt = t.dataset.mkt; state.page = 1; state.ipage = 1;
@@ -953,15 +1218,13 @@
     }
     return null;
   }
-  function updateMarket() {
+  function updateMarket() { // 헤더 장 상태 문구는 제거됨(#mkt 없음). 남겨 두면 #mkt 가 다시 생길 때만 동작
     if (!$mkt) return;
     const part = (label, st) => (st ? `<span class="${st.open ? 'on' : ''}">${esc(st.open ? L10().mktOpen(label, kstTime(st.at)) : L10().mktClosed(label, kst(st.at)))}</span>` : '');
     $mkt.innerHTML = [part(L10().mktUs, marketState('America/New_York', [9, 30], [16, 0])), part(L10().mktKr, marketState('Asia/Seoul', [9, 0], [15, 30]))].filter(Boolean).join('<i class="sep">|</i>');
     $mkt.className = 'mkt';
     $mkt.title = L10().mktNote;
   }
-  updateMarket();
-  setInterval(updateMarket, 60000);
 
   // ---------- EDIT 모드: 드래그로 순서 변경 ----------
   let dragSym = null;
@@ -1031,6 +1294,8 @@
   setInterval(() => {
     if (document.hidden) return;
     document.querySelectorAll('.cell').forEach((el) => load(el.dataset.sym, true));
+    const v = route().view;
+    if (v === 'paper' || v === 'porder') loadPaper(true);
   }, STALE_MS);
 
   applyStatic();

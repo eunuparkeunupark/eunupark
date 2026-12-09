@@ -27,17 +27,7 @@ async function cached(key, fn) {
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.\-^=]{0,11}$/;
 
 // ---------- live ----------
-function sessionFor(meta, lastTs) {
-  const reg = meta.currentTradingPeriod && meta.currentTradingPeriod.regular;
-  if (!reg) return null;
-  let { start, end } = reg;
-  // 주말/장 전에는 Yahoo가 '다음 거래일' 세션을 줄 수 있음 → 마지막 데이터가 있는 날로 이동
-  while (start > lastTs) {
-    start -= 86400;
-    end -= 86400;
-  }
-  return { start, end };
-}
+const { sessionFor } = yahoo;
 
 function chartPayload(c, key) {
   const pts = c.points;
@@ -73,9 +63,7 @@ async function liveRaw(sym, { withNews = true } = {}) {
 
   const regPts = s ? pts.filter((q) => q[0] >= s.start && q[0] <= s.end) : pts;
   const openPt = s ? c1.opens.find((q) => q[0] >= s.start) : c1.opens[0];
-  const nowSec = Date.now() / 1000;
-  let marketState = 'CLOSED';
-  if (s && nowSec - lastTs < 20 * 60) marketState = nowSec <= s.end ? 'REGULAR' : 'POST';
+  const { state: marketState } = yahoo.marketStateOf(m, lastTs);
 
   let afterHours = null;
   if (s && lastTs > s.end) {

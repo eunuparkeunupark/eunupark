@@ -90,6 +90,7 @@ if (!enabled) {
         const f = snap.exists() ? snap.data().favs : [];
         return Array.isArray(f) ? f.filter((x) => typeof x === 'string') : [];
       },
+      idToken: () => auth.currentUser.getIdToken(),
       saveFavs: (favs) => F.setDoc(ref(), { favs, updatedAt: F.serverTimestamp() }),
     };
     if (!sso) {
