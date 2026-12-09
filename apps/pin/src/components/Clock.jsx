@@ -35,17 +35,17 @@ function Clock({ fontFamily = 'default', hour12 = false, showSeconds = true, sho
   return (
     <div
       style={{ fontFamily: resolvedFontFamily }}
-      className="flex w-full flex-col items-center justify-center gap-1 text-[#16181d] select-none sm:gap-1.5"
+      className="flex w-full flex-col items-center justify-center gap-[3cqh] text-[#16181d] select-none"
     >
       <span
-        style={{ fontSize: 'clamp(1.6rem, 14cqw, 4.5rem)' }}
+        style={{ fontSize: showDate ? 'min(15cqw, 46cqh)' : 'min(15cqw, 62cqh)', lineHeight: 1.05 }}
         className="font-semibold tracking-wide tabular-nums"
       >
         {time}
       </span>
       {showDate && (
         <span
-          style={{ fontSize: 'clamp(0.65rem, 3.5cqw, 1.05rem)' }}
+          style={{ fontSize: 'max(10px, min(3.6cqw, 11cqh))' }}
           className="font-medium tracking-wide text-[#50545c]"
         >
           {date}

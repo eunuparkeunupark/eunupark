@@ -19,7 +19,8 @@ function SearchBar() {
     <form onSubmit={handleSubmit} className="flex h-full w-full items-center px-1 sm:px-2">
       <label
         htmlFor="search-input"
-        className="flex h-12 w-full items-center gap-2 rounded-full bg-white px-5 shadow-[var(--w-sh-1)] transition-shadow duration-150 focus-within:shadow-[var(--w-sh-2)] sm:gap-3 sm:px-6"
+        style={{ height: 'clamp(40px, 70cqh, 64px)' }}
+        className="flex w-full items-center gap-2 rounded-full bg-white px-5 shadow-[var(--w-sh-1)] transition-shadow duration-150 focus-within:shadow-[var(--w-sh-2)] sm:gap-3 sm:px-6"
       >
         <Search size={18} className="shrink-0 text-[#8a8e96] sm:hidden" />
         <Search size={20} className="hidden shrink-0 text-[#8a8e96] sm:block" />

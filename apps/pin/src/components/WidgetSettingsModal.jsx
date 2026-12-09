@@ -47,7 +47,7 @@ function Segmented({ options, value, onChange }) {
   )
 }
 
-function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSearch, onClose }) {
+function WidgetSettingsModal({ clockItem, searchItem, density, onChangeDensity, onUpdateClock, onUpdateSearch, onClose }) {
   const { t, language, setLanguage, localeTag } = useLanguage()
   const now = useLiveTime()
   const clockVisible = clockItem?.visible ?? true
@@ -69,6 +69,19 @@ function WidgetSettingsModal({ clockItem, searchItem, onUpdateClock, onUpdateSea
             options={LOCALES.map((locale) => ({ id: locale.id, label: locale.label }))}
             value={language}
             onChange={setLanguage}
+          />
+        </section>
+
+        <section className="pin-section">
+          <span className="pin-label">{t.gridSize}</span>
+          <Segmented
+            options={[
+              { id: 's', label: t.gridSmall },
+              { id: 'm', label: t.gridMedium },
+              { id: 'l', label: t.gridLarge },
+            ]}
+            value={density}
+            onChange={onChangeDensity}
           />
         </section>
 

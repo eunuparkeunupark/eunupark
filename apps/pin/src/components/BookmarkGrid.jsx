@@ -1,67 +1,36 @@
 import { GridLayout, collides, useContainerWidth } from 'react-grid-layout'
 import { noCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
-import { LAYOUT_BREAKPOINT_PX } from '../utils/layoutBreakpoints'
+import { fitSlot, isWidgetType, widgetLimits } from '../utils/bookmarkSerialization'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
 import SearchBar from './SearchBar'
 import WidgetTile, { WIDGET_HIDE_BUTTON_CLASS, WIDGET_SETTINGS_BUTTON_CLASS } from './WidgetTile'
 
-// Phone vs desktop grid density - phone uses a tighter pitch so icons fit
-// a real home-screen layout without overflowing the viewport (which was
-// causing the scrollbar + "duplicated" icon peeking below the fold).
-function computeGridMetrics(width) {
-  const isPhone = width > 0 && width < LAYOUT_BREAKPOINT_PX
-  if (isPhone) {
-    return {
-      rowHeight: 70,
-      margin: [8, 8],
-      containerPadding: [6, 6],
-      targetColPitch: 76,
-      minCols: 4,
-    }
-  }
-  return {
-    rowHeight: 108,
-    margin: [28, 28],
-    containerPadding: [28, 28],
-    targetColPitch: 116,
-    minCols: 6,
-  }
-}
+const RESIZE_HANDLES = ['n', 's', 'e', 'w', 'se', 'sw']
 
-function computeCols(width, targetColPitch, minCols) {
-  if (!width) return minCols
-  return Math.max(minCols, Math.round(width / targetColPitch))
+// Spacing around/between cells. The cell *count* is fixed (grid prop); the
+// cells stretch to fill whatever screen the board is on.
+function spacingFor(breakpoint) {
+  return breakpoint === 'mobile'
+    ? { margin: [6, 6], padding: [8, 8] }
+    : { margin: [16, 16], padding: [24, 16] }
 }
-
-function computeMaxRows(height, rowHeight, margin, containerPadding) {
-  if (!height) return Infinity
-  const usableHeight = height - containerPadding[1] * 2 + margin[1]
-  return Math.max(1, Math.floor(usableHeight / (rowHeight + margin[1])))
-}
-
-function clampY(y, h, maxRows) {
-  return Math.max(0, Math.min(y, Math.max(0, maxRows - h)))
-}
-
-const isWidgetType = (type) => type === 'clock' || type === 'search'
 
 // Places every tile without overlap. Tiles are placed in priority order
 // (earlier ids keep their spot); a tile that would overlap something already
 // placed moves to the nearest free spot, preferring below, then above.
-function resolveCollisions(layout, priorityIds, cols, maxRows) {
+function resolveCollisions(layout, priorityIds, cols, rows) {
   const rank = (item) => {
     const index = priorityIds.indexOf(item.i)
     return index === -1 ? priorityIds.length : index
   }
   const ordered = [...layout].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
-  const rows = Number.isFinite(maxRows) ? maxRows : 200
   const placed = []
   const fits = (candidate) => !placed.some((other) => collides(candidate, other))
 
   for (const item of ordered) {
-    const next = { ...item, x: Math.max(0, Math.min(item.x, cols - item.w)), y: clampY(item.y, item.h, rows) }
+    const next = { ...item }
     if (!fits(next)) {
       let best = null
       let bestScore = Infinity
@@ -82,8 +51,8 @@ function resolveCollisions(layout, priorityIds, cols, maxRows) {
         next.x = best.x
         next.y = best.y
       } else {
-        // Board is full: stack below everything (clipped, but never overlapping).
-        next.y = placed.reduce((max, other) => Math.max(max, other.y + other.h), 0)
+        // Grid is full: park it below the grid (hidden) rather than overlap.
+        next.y = rows
       }
     }
     placed.push(next)
@@ -95,6 +64,8 @@ function resolveCollisions(layout, priorityIds, cols, maxRows) {
 
 function BookmarkGrid({
   bookmarks,
+  grid,
+  breakpoint,
   onLayoutChange,
   onDeleteBookmark,
   onOpenSettings,
@@ -104,21 +75,20 @@ function BookmarkGrid({
 }) {
   const { width, containerRef, mounted } = useContainerWidth()
   const containerHeight = useContainerHeight(containerRef)
-  const { rowHeight, margin, containerPadding, targetColPitch, minCols } = computeGridMetrics(width)
-  const cols = computeCols(width, targetColPitch, minCols)
-  const maxRows = computeMaxRows(containerHeight, rowHeight, margin, containerPadding)
+  const { cols, rows } = grid
+  const { margin, padding } = spacingFor(breakpoint)
+
+  const rowHeight = containerHeight
+    ? Math.max(24, (containerHeight - padding[1] * 2 - margin[1] * (rows - 1)) / rows)
+    : 80
+  const cellWidth = width ? (width - padding[0] * 2 - margin[0] * (cols - 1)) / cols : 80
+  // Icon size follows the cell, so a sparse grid (Large) shows big icons.
+  const iconSize = Math.round(Math.max(28, Math.min(104, Math.min(cellWidth, rowHeight - 22) * 0.62)))
+  const labelSize = Math.round(Math.max(10, Math.min(15, iconSize * 0.24)))
 
   const visibleItems = bookmarks.filter((item) => item.visible !== false)
-
-  const isPhone = width > 0 && width < LAYOUT_BREAKPOINT_PX
-  // Search: full-ish on phone, centered band on desktop.
-  const searchW = Math.min(cols, isPhone ? cols : Math.min(6, cols))
-  // Clock: much narrower than the full board so its hit-box / hover area
-  // doesn't stretch edge-to-edge (was feeling like a giant invisible button).
-  const clockW = Math.min(cols, isPhone ? Math.max(3, cols - 1) : Math.max(4, Math.round(cols * 0.42)))
-
-  const widgetIds = new Set(visibleItems.filter((item) => isWidgetType(item.type)).map((item) => item.id))
-  const customById = new Map(visibleItems.map((item) => [item.id, Boolean(item.custom)]))
+  const typeById = new Map(visibleItems.map((item) => [item.id, item.type]))
+  const isWidgetId = (id) => isWidgetType(typeById.get(id))
 
   // Widgets first (clock, then search), then icons in reading order.
   const widgetOrder = visibleItems
@@ -127,52 +97,69 @@ function BookmarkGrid({
     .map((item) => item.id)
 
   const layout = resolveCollisions(
-    visibleItems.map(({ id, type, x, y, w, h, custom }) => {
-      const isWidget = isWidgetType(type)
-      const itemW = type === 'clock' ? clockW : type === 'search' ? searchW : Math.min(w, cols)
-      // Widgets are centered until the user moves them in edit mode.
-      const itemX = isWidget && !custom
-        ? Math.max(0, Math.round((cols - itemW) / 2))
-        : Math.max(0, Math.min(x, cols - itemW))
-      const itemH = type === 'clock' ? 2 : h
-      return { i: id, x: itemX, y: clampY(y, itemH, maxRows), w: itemW, h: itemH }
+    visibleItems.map((item) => {
+      const slot = fitSlot(item, item.type, grid)
+      const widget = isWidgetType(item.type)
+      return {
+        i: item.id,
+        ...slot,
+        ...(widget ? widgetLimits(item.type, grid) : {}),
+        isResizable: widget,
+        resizeHandles: widget ? RESIZE_HANDLES : undefined,
+      }
     }),
     widgetOrder,
     cols,
-    maxRows,
+    rows,
   )
 
-  const commitLayout = (newLayout, movedIds) => {
+  const commitLayout = (newLayout) => {
     const layoutById = new Map(newLayout.map((item) => [item.i, item]))
-    const before = new Map(layout.map((item) => [item.i, item]))
     const updated = bookmarks.map((bookmark) => {
       const item = layoutById.get(bookmark.id)
       if (!item) return bookmark
-      const prev = before.get(bookmark.id)
-      const moved = movedIds.has(bookmark.id) || !prev || prev.x !== item.x || prev.y !== item.y
-      const custom = widgetIds.has(bookmark.id) ? customById.get(bookmark.id) || moved : false
-      return { ...bookmark, x: item.x, y: item.y, w: item.w, h: item.h, custom }
+      return { ...bookmark, x: item.x, y: item.y, w: item.w, h: item.h }
     })
     onLayoutChange(updated)
   }
 
-  const handleDragStop = (_droppedLayout, _oldItem, newItem) => {
-    if (!layout.some((item) => item.i === newItem.i)) return
-    // The dropped tile keeps the spot it was dropped on; everything it lands
-    // on (widgets included) moves to the nearest free spot.
-    const dropped = layout.map((item) =>
-      item.i === newItem.i ? { ...item, x: newItem.x, y: newItem.y } : item,
+  // The moved/resized tile keeps its new spot; anything it now covers moves
+  // to the nearest free spot. A dragged icon never shoves a widget aside —
+  // it settles into the nearest free cell instead.
+  const settle = (changed) => {
+    if (!layout.some((item) => item.i === changed.i)) return
+    const next = layout.map((item) =>
+      item.i === changed.i ? { ...item, x: changed.x, y: changed.y, w: changed.w, h: changed.h } : item,
     )
-    // A dragged widget pushes others aside; a dragged icon never shoves a
-    // widget, it settles into the nearest free cell instead.
-    const priority = widgetIds.has(newItem.i)
-      ? [newItem.i, ...widgetOrder.filter((id) => id !== newItem.i)]
-      : [...widgetOrder, newItem.i]
-    commitLayout(resolveCollisions(dropped, priority, cols, maxRows), new Set([newItem.i]))
+    const priority = isWidgetId(changed.i)
+      ? [changed.i, ...widgetOrder.filter((id) => id !== changed.i)]
+      : [...widgetOrder, changed.i]
+    commitLayout(resolveCollisions(next, priority, cols, rows))
   }
 
   return (
-    <div ref={containerRef} className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+    <div
+      ref={containerRef}
+      className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+      style={{ '--pin-icon': `${iconSize}px`, '--pin-label': `${labelSize}px` }}
+    >
+      {/* Cell guides: only while editing, like a launcher's edit mode. */}
+      {mounted && isEditMode && (
+        <div
+          aria-hidden="true"
+          className="pin-guides"
+          style={{
+            padding: `${padding[1]}px ${padding[0]}px`,
+            gridTemplateColumns: `repeat(${cols}, 1fr)`,
+            gridTemplateRows: `repeat(${rows}, ${rowHeight}px)`,
+            gap: `${margin[1]}px ${margin[0]}px`,
+          }}
+        >
+          {Array.from({ length: cols * rows }, (_, index) => (
+            <span key={index} />
+          ))}
+        </div>
+      )}
       {mounted && (
         <GridLayout
           width={width}
@@ -185,21 +172,21 @@ function BookmarkGrid({
             cols,
             rowHeight,
             margin,
-            containerPadding,
-            maxRows,
+            containerPadding: padding,
+            maxRows: rows,
           }}
           dragConfig={{
             enabled: isEditMode,
-            cancel: `.${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}, .${WIDGET_HIDE_BUTTON_CLASS}`,
+            cancel: `.${DELETE_BUTTON_CLASS}, .${SETTINGS_BUTTON_CLASS}, .${WIDGET_SETTINGS_BUTTON_CLASS}, .${WIDGET_HIDE_BUTTON_CLASS}, .react-resizable-handle`,
           }}
-          resizeConfig={{ enabled: false }}
-          onDragStop={handleDragStop}
+          resizeConfig={{ enabled: isEditMode, handles: RESIZE_HANDLES }}
+          onDragStop={(_layout, _old, item) => settle(item)}
+          onResizeStop={(_layout, _old, item) => settle(item)}
         >
           {visibleItems.map((item) => (
             <div key={item.id} className="pin-cell">
               {item.type === 'clock' ? (
                 <WidgetTile
-                  compact
                   isEditMode={isEditMode}
                   onOpenSettings={onOpenWidgetSettings}
                   onHide={() => onHideWidget(item.id)}

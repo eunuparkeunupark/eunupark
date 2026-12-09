@@ -4,28 +4,23 @@ import { useLanguage } from '../i18n/LanguageContext'
 export const WIDGET_SETTINGS_BUTTON_CLASS = 'widget-settings-handle'
 export const WIDGET_HIDE_BUTTON_CLASS = 'widget-hide-handle'
 
-// `compact` shrinks the hover/hit chrome to hug the content (used by the
-// clock) instead of filling the whole grid cell — so the clock doesn't feel
-// like a giant invisible button across the screen.
-function WidgetTile({ isEditMode, onOpenSettings, onHide, compact = false, children }) {
+// Fills its grid cells; content scales with the widget's size (container
+// queries), so resizing the widget in edit mode resizes what's inside.
+function WidgetTile({ isEditMode, onOpenSettings, onHide, children }) {
   const { t } = useLanguage()
 
   return (
     <div className="relative flex h-full w-full items-center justify-center">
       <div
-        style={{ containerType: 'inline-size' }}
-        className={`pin-widget group relative flex items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-[1.04] active:scale-[1.02] ${
-          compact
-            ? 'h-auto max-h-full w-[min(100%,20rem)] max-w-full px-2 py-1 sm:w-[min(100%,24rem)]'
-            : 'h-full w-full'
+        style={{ containerType: 'size' }}
+        className={`pin-widget group relative flex h-full w-full items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isEditMode ? '' : '[@media(hover:hover)]:hover:scale-[1.02]'
         }`}
       >
         {children}
 
         <div
-          className={`absolute z-10 flex items-center gap-1 transition-opacity ${
-            compact ? 'right-0 top-0' : 'right-1 top-1'
-          } ${isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+          className={`absolute right-1 top-1 z-10 flex items-center gap-1 transition-opacity ${isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
         >
           <button
             type="button"

@@ -69,7 +69,7 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         onDragStart={(event) => event.preventDefault()}
         onMouseDown={handleMouseDown}
         onClick={handleClick}
-        className={`relative flex flex-col items-center justify-center gap-1.5 px-1 py-1 text-[#16181d] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 sm:gap-2 ${
+        className={`relative flex max-w-full flex-col items-center justify-center gap-[6px] px-1 py-1 text-[#16181d] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-110 active:scale-105 ${
           isEditMode ? 'cursor-move' : 'cursor-grab active:cursor-grabbing'
         }`}
       >
@@ -79,8 +79,8 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
             src={faviconUrl}
             alt=""
             draggable={false}
-            style={{ filter: ICON_SHADOW }}
-            className="h-11 w-11 rounded-[22%] bg-transparent object-contain sm:h-14 sm:w-14"
+            style={{ filter: ICON_SHADOW, width: 'var(--pin-icon)', height: 'var(--pin-icon)' }}
+            className="rounded-[22%] bg-transparent object-contain"
             onError={(event) => {
               event.currentTarget.style.display = 'none'
               const fallback = event.currentTarget.nextElementSibling
@@ -90,19 +90,28 @@ function BookmarkTile({ bookmark, onDelete, onOpenSettings, isEditMode }) {
         ) : null}
         <span
           hidden={Boolean(faviconUrl)}
-          style={{ filter: ICON_SHADOW }}
-          className="flex h-11 w-11 items-center justify-center rounded-[22%] bg-neutral-500/90 text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg"
+          style={{
+            filter: ICON_SHADOW,
+            width: 'var(--pin-icon)',
+            height: 'var(--pin-icon)',
+            fontSize: 'calc(var(--pin-icon) * 0.4)',
+          }}
+          className="flex items-center justify-center rounded-[22%] bg-[#8a8e96] font-semibold text-white"
         >
           {bookmark.name.charAt(0).toUpperCase()}
         </span>
 
-        <span className="max-w-full truncate text-[11px] font-medium sm:text-sm">
+        <span style={{ fontSize: 'var(--pin-label)', lineHeight: 1.3 }} className="max-w-full truncate font-medium">
           {bookmark.name}
         </span>
       </a>
 
       <div
-        className={`absolute right-[calc(50%-1.75rem)] top-[calc(50%-2.75rem)] z-10 flex items-center gap-1 transition-opacity sm:right-[calc(50%-2rem)] sm:top-[calc(50%-3.25rem)] ${
+        style={{
+          right: 'calc(50% - var(--pin-icon) / 2 - 8px)',
+          top: 'calc(50% - (var(--pin-icon) + 6px + var(--pin-label) * 1.3) / 2 - 8px)',
+        }}
+        className={`absolute z-10 flex items-center gap-1 transition-opacity ${
           isEditMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
         }`}
       >

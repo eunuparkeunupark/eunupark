@@ -23,6 +23,10 @@ function App() {
     deleteBookmark,
     resetLayout,
     replaceBoard,
+    breakpoint,
+    grid,
+    density,
+    setDensity,
   } = usePersistedBookmarks()
   const { user, ready, login, logout } = useAuthUser()
   // Syncs shared icon list + separate mobile/desktop position maps.
@@ -160,6 +164,8 @@ function App() {
         <div className="flex min-h-0 w-full flex-1 flex-col px-2 sm:px-6">
           <BookmarkGrid
             bookmarks={bookmarks}
+            grid={grid}
+            breakpoint={breakpoint}
             onLayoutChange={setBookmarks}
             onDeleteBookmark={deleteBookmark}
             onOpenSettings={(item) => setSettingsItemId(item.id)}
@@ -186,6 +192,8 @@ function App() {
         <WidgetSettingsModal
           clockItem={clockItem}
           searchItem={searchItem}
+          density={density}
+          onChangeDensity={setDensity}
           onUpdateClock={(patch) => clockItem && updateItem(clockItem.id, patch)}
           onUpdateSearch={(patch) => searchItem && updateItem(searchItem.id, patch)}
           onClose={() => setIsWidgetSettingsOpen(false)}

@@ -1,4 +1,4 @@
-import { LAYOUT_BREAKPOINTS, colsForBreakpoint } from './layoutBreakpoints'
+import { DEFAULT_DENSITY, LAYOUT_KEYS, gridFor, layoutKey, normalizeDensity } from './layoutBreakpoints'
 
 export const initialBookmarks = [
   { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com', type: 'bookmark' },
@@ -31,204 +31,198 @@ const SEARCH_WIDGET = {
   visible: true,
 }
 
-const WIDGETS_ROW_SPAN = 3
-
 const INFINITY_SENTINEL = '__Infinity__'
+
+export const isWidgetType = (type) => type === 'clock' || type === 'search'
+
+// How far each widget may be resized, in grid cells. Icons are always 1x1.
+export function widgetLimits(type, grid) {
+  if (type === 'clock') return { minW: 2, minH: 1, maxW: grid.cols, maxH: Math.min(4, grid.rows) }
+  if (type === 'search') return { minW: 2, minH: 1, maxW: grid.cols, maxH: Math.min(2, grid.rows) }
+  return { minW: 1, minH: 1, maxW: 1, maxH: 1 }
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+// Keeps a slot inside the grid and within the item's size limits.
+export function fitSlot(slot, type, grid) {
+  const limits = widgetLimits(type, grid)
+  const w = clamp(Math.round(slot.w ?? 1), limits.minW, limits.maxW)
+  const h = clamp(Math.round(slot.h ?? 1), limits.minH, limits.maxH)
+  const x = clamp(Math.round(Number.isFinite(slot.x) ? slot.x : 0), 0, Math.max(0, grid.cols - w))
+  const y = clamp(Math.round(Number.isFinite(slot.y) ? slot.y : 0), 0, Math.max(0, grid.rows - h))
+  return { x, y, w, h }
+}
 
 function stripPosition(item) {
   const { x, y, w, h, custom, ...identity } = item
+  void x
+  void y
+  void w
+  void h
+  void custom
   return identity
 }
 
-function clockWidthForCols(cols, breakpoint) {
-  if (breakpoint === 'mobile') return Math.max(3, cols - 1)
-  return Math.max(4, Math.min(cols, Math.round(cols * 0.42)))
+function widgetDefault(type, breakpoint, grid) {
+  if (type === 'clock') {
+    const w = breakpoint === 'mobile' ? grid.cols : Math.max(2, Math.round(grid.cols * 0.5))
+    return { x: Math.floor((grid.cols - w) / 2), y: 0, w, h: 2 }
+  }
+  const w = breakpoint === 'mobile' ? grid.cols : Math.max(2, Math.round(grid.cols * 0.6))
+  return { x: Math.floor((grid.cols - w) / 2), y: 2, w, h: 1 }
 }
 
-function defaultSlot(item, breakpoint) {
-  const cols = colsForBreakpoint(breakpoint)
-  if (item.type === 'clock') {
-    const w = clockWidthForCols(cols, breakpoint)
-    return { x: Math.max(0, Math.round((cols - w) / 2)), y: 0, w, h: 2 }
-  }
-  if (item.type === 'search') {
-    const w = breakpoint === 'mobile' ? cols : Math.min(6, cols)
-    return { x: Math.max(0, Math.round((cols - w) / 2)), y: 2, w, h: 1 }
-  }
-  return { x: 0, y: WIDGETS_ROW_SPAN, w: 1, h: 1 }
-}
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-// Pack app icons left-to-right under the clock/search band for a breakpoint.
-export function packLayoutForBreakpoint(items, breakpoint) {
-  const cols = colsForBreakpoint(breakpoint)
-  const layout = {}
-  let appIndex = 0
-
-  for (const item of items) {
-    if (item.type === 'clock') {
-      const w = clockWidthForCols(cols, breakpoint)
-      layout[item.id] = { x: Math.max(0, Math.round((cols - w) / 2)), y: 0, w, h: 2 }
-    } else if (item.type === 'search') {
-      const w = breakpoint === 'mobile' ? cols : Math.min(6, cols)
-      layout[item.id] = { x: Math.max(0, Math.round((cols - w) / 2)), y: 2, w, h: 1 }
-    } else {
-      layout[item.id] = {
-        x: appIndex % cols,
-        y: WIDGETS_ROW_SPAN + Math.floor(appIndex / cols),
-        w: 1,
-        h: 1,
-      }
-      appIndex += 1
+// First free 1x1 cell in reading order, or below everything if the grid is full.
+function firstFreeCell(occupied, grid) {
+  for (let y = 0; y < grid.rows; y += 1) {
+    for (let x = 0; x < grid.cols; x += 1) {
+      const cell = { x, y, w: 1, h: 1 }
+      if (!occupied.some((slot) => overlaps(cell, slot))) return cell
     }
   }
+  return { x: 0, y: grid.rows, w: 1, h: 1 }
+}
 
+// Default arrangement: clock and search on top, icons packed below.
+export function packLayout(items, breakpoint, density) {
+  const grid = gridFor(breakpoint, density)
+  const layout = {}
+  const occupied = []
+  for (const item of items) {
+    if (isWidgetType(item.type) && item.visible !== false) {
+      layout[item.id] = widgetDefault(item.type, breakpoint, grid)
+      occupied.push(layout[item.id])
+    }
+  }
+  for (const item of items) {
+    if (isWidgetType(item.type)) {
+      if (!layout[item.id]) layout[item.id] = widgetDefault(item.type, breakpoint, grid)
+      continue
+    }
+    layout[item.id] = firstFreeCell(occupied, grid)
+    occupied.push(layout[item.id])
+  }
   return layout
+}
+
+function scaleSlot(slot, from, to) {
+  return {
+    x: Math.round((slot.x * to.cols) / from.cols),
+    y: Math.round((slot.y * to.rows) / from.rows),
+    w: Math.round((slot.w * to.cols) / from.cols),
+    h: Math.round((slot.h * to.rows) / from.rows),
+  }
 }
 
 export function ensureDefaultWidgets(items) {
   const hasClock = items.some((item) => item.type === 'clock')
   const hasSearch = items.some((item) => item.type === 'search')
-  if (hasClock && hasSearch) return items.map(stripPosition)
-
-  const others = items.filter((item) => item.type !== 'clock' && item.type !== 'search').map(stripPosition)
-  return [CLOCK_WIDGET, SEARCH_WIDGET, ...others]
+  const stripped = items.map(stripPosition)
+  if (hasClock && hasSearch) return stripped
+  return [
+    ...(hasClock ? [] : [CLOCK_WIDGET]),
+    ...(hasSearch ? [] : [SEARCH_WIDGET]),
+    ...stripped,
+  ]
 }
 
-export function extractLayoutMap(items) {
+function isFiniteSlot(slot) {
+  return slot && Number.isFinite(slot.x) && Number.isFinite(slot.y)
+}
+
+// Builds one layout map from what was saved for it (if anything).
+// Legacy saves (before fixed grids) only kept widget positions the user had
+// moved (`custom`); un-moved widgets fall back to the default spot.
+function buildLayout(items, breakpoint, density, saved, { legacy = false } = {}) {
+  const grid = gridFor(breakpoint, density)
+  const packed = packLayout(items, breakpoint, density)
   const layout = {}
   for (const item of items) {
-    if (Number.isFinite(item.x) && Number.isFinite(item.y)) {
-      layout[item.id] = {
-        x: item.x,
-        y: item.y,
-        w: Number.isFinite(item.w) ? item.w : 1,
-        h: Number.isFinite(item.h) ? item.h : 1,
-      }
-    }
+    const slot = saved?.[item.id]
+    const usable = isFiniteSlot(slot) && (!legacy || !isWidgetType(item.type) || slot.custom)
+    layout[item.id] = usable ? fitSlot(slot, item.type, grid) : packed[item.id]
   }
   return layout
 }
 
-export function withLayout(items, layoutMap, breakpoint) {
-  const map = layoutMap ?? {}
-  return items.map((item) => {
-    const slot = map[item.id] ?? defaultSlot(item, breakpoint)
-    return {
-      ...item,
-      x: slot.x,
-      y: slot.y,
-      w: slot.w,
-      h: slot.h,
-      custom: Boolean(slot.custom),
-    }
-  })
-}
-
-function emptyLayouts() {
-  return Object.fromEntries(LAYOUT_BREAKPOINTS.map((key) => [key, {}]))
-}
-
-// Migrate legacy flat bookmark arrays (positions on each item) into the
-// board shape: shared items + per-breakpoint layout maps.
+// Shared items + one layout map per (device, grid size) + the chosen grid size.
 export function normalizeBoard(raw) {
   if (Array.isArray(raw)) {
-    const items = ensureDefaultWidgets(sanitizeBookmarks(raw))
-    const inherited = extractLayoutMap(raw)
-    const layouts = emptyLayouts()
-    for (const breakpoint of LAYOUT_BREAKPOINTS) {
-      const packed = packLayoutForBreakpoint(items, breakpoint)
-      // Old saves had one shared layout (usually from desktop). Keep those
-      // positions on desktop; always re-pack mobile so icons fit a phone
-      // grid instead of stacking/overlapping from PC coordinates.
-      if (breakpoint === 'desktop' && Object.keys(inherited).length > 0) {
-        layouts[breakpoint] = { ...packed, ...inherited }
-        for (const item of items) {
-          if (item.type === 'clock' || item.type === 'search') {
-            layouts[breakpoint][item.id] = packed[item.id]
-          } else if (!layouts[breakpoint][item.id]) {
-            layouts[breakpoint][item.id] = packed[item.id]
-          }
-        }
-      } else {
-        layouts[breakpoint] = packed
-      }
-    }
-    return { items, layouts }
+    // Oldest format: a flat array with one shared (desktop) layout.
+    const items = ensureDefaultWidgets(raw)
+    const inherited = Object.fromEntries(raw.filter(isFiniteSlot).map((item) => [item.id, item]))
+    return buildBoard(items, { 'desktop-m': inherited }, DEFAULT_DENSITY, true)
   }
 
   const items = ensureDefaultWidgets(Array.isArray(raw?.items) ? raw.items : initialBookmarks)
-  const layouts = emptyLayouts()
-  for (const breakpoint of LAYOUT_BREAKPOINTS) {
-    const saved = raw?.layouts?.[breakpoint] && typeof raw.layouts[breakpoint] === 'object' ? raw.layouts[breakpoint] : {}
-    const packed = packLayoutForBreakpoint(items, breakpoint)
-    layouts[breakpoint] = { ...packed }
-    for (const item of items) {
-      if (item.type === 'clock' || item.type === 'search') {
-        // Widgets stay centered until the user drags them in edit mode.
-        const slot = saved[item.id]
-        layouts[breakpoint][item.id] = slot?.custom && Number.isFinite(slot.x) && Number.isFinite(slot.y)
-          ? { ...packed[item.id], x: slot.x, y: slot.y, custom: true }
-          : packed[item.id]
-      } else if (saved[item.id]) {
-        layouts[breakpoint][item.id] = {
-          x: saved[item.id].x,
-          y: saved[item.id].y,
-          w: saved[item.id].w ?? 1,
-          h: saved[item.id].h ?? 1,
+  const savedLayouts = raw?.layouts && typeof raw.layouts === 'object' ? raw.layouts : {}
+  return buildBoard(items, savedLayouts, normalizeDensity(raw?.density))
+}
+
+function buildBoard(items, savedLayouts, density, forceLegacy = false) {
+  const layouts = {}
+  for (const breakpoint of ['mobile', 'desktop']) {
+    const mediumKey = layoutKey(breakpoint, 'm')
+    // Before fixed grids, layouts were keyed by device only ('mobile'/'desktop').
+    const legacy = forceLegacy || !savedLayouts[mediumKey]
+    const mediumSaved = savedLayouts[mediumKey] ?? savedLayouts[breakpoint]
+    layouts[mediumKey] = buildLayout(items, breakpoint, 'm', mediumSaved, { legacy })
+
+    for (const other of ['s', 'l']) {
+      const key = layoutKey(breakpoint, other)
+      if (savedLayouts[key]) {
+        layouts[key] = buildLayout(items, breakpoint, other, savedLayouts[key])
+      } else if (mediumSaved) {
+        // First time on this grid size: start from the medium arrangement, scaled.
+        const from = gridFor(breakpoint, 'm')
+        const to = gridFor(breakpoint, other)
+        const scaled = {}
+        for (const item of items) {
+          const slot = layouts[mediumKey][item.id]
+          scaled[item.id] = isWidgetType(item.type) ? scaleSlot(slot, from, to) : { ...scaleSlot(slot, from, to), w: 1, h: 1 }
         }
+        layouts[key] = buildLayout(items, breakpoint, other, scaled)
+      } else {
+        layouts[key] = packLayout(items, breakpoint, other)
       }
     }
   }
-
-  return { items, layouts }
+  return { items, layouts, density }
 }
 
 export function createInitialBoard() {
-  return normalizeBoard(initialBookmarks)
+  return normalizeBoard({ items: initialBookmarks })
 }
 
-export function mergeLayoutIntoBoard(board, breakpoint, positionedItems) {
-  const nextLayout = { ...board.layouts[breakpoint] }
+export function mergeLayoutIntoBoard(board, key, positionedItems) {
+  const nextLayout = { ...board.layouts[key] }
   for (const item of positionedItems) {
     nextLayout[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h }
-    if (item.custom) nextLayout[item.id].custom = true
   }
   return {
     ...board,
     layouts: {
       ...board.layouts,
-      [breakpoint]: nextLayout,
+      [key]: nextLayout,
     },
   }
 }
 
 export function updateBoardItem(board, id, patch) {
-  const { x, y, w, h, ...identityPatch } = patch
-  void x
-  void y
-  void w
-  void h
+  const identityPatch = stripPosition(patch)
   return {
     ...board,
     items: board.items.map((item) => (item.id === id ? { ...item, ...identityPatch } : item)),
   }
 }
 
-// Position-only patches must target a specific breakpoint.
-export function updateBoardItemPosition(board, breakpoint, id, position) {
-  return {
-    ...board,
-    layouts: {
-      ...board.layouts,
-      [breakpoint]: {
-        ...board.layouts[breakpoint],
-        [id]: {
-          ...(board.layouts[breakpoint]?.[id] ?? { x: 0, y: 0, w: 1, h: 1 }),
-          ...position,
-        },
-      },
-    },
-  }
+export function setBoardDensity(board, density) {
+  return { ...board, density: normalizeDensity(density) }
 }
 
 export function addBookmarkToBoard(board, bookmark) {
@@ -236,58 +230,48 @@ export function addBookmarkToBoard(board, bookmark) {
   const items = [...board.items, identity]
   const layouts = { ...board.layouts }
 
-  for (const breakpoint of LAYOUT_BREAKPOINTS) {
-    const layout = { ...layouts[breakpoint] }
-    const apps = items.filter((item) => item.type === 'bookmark')
-    const cols = colsForBreakpoint(breakpoint)
-    const index = apps.length - 1
-    layout[identity.id] = {
-      x: index % cols,
-      y: WIDGETS_ROW_SPAN + Math.floor(index / cols),
-      w: 1,
-      h: 1,
-    }
-    layouts[breakpoint] = layout
+  for (const { key, breakpoint, density } of LAYOUT_KEYS) {
+    const grid = gridFor(breakpoint, density)
+    const layout = { ...layouts[key] }
+    const occupied = board.items
+      .filter((item) => item.visible !== false && layout[item.id])
+      .map((item) => layout[item.id])
+    layout[identity.id] = firstFreeCell(occupied, grid)
+    layouts[key] = layout
   }
 
-  return { items, layouts }
+  return { ...board, items, layouts }
 }
 
 export function removeFromBoard(board, id) {
   const items = board.items.filter((item) => item.id !== id)
-  const layouts = emptyLayouts()
-  for (const breakpoint of LAYOUT_BREAKPOINTS) {
-    const next = { ...board.layouts[breakpoint] }
+  const layouts = {}
+  for (const { key } of LAYOUT_KEYS) {
+    const next = { ...board.layouts[key] }
     delete next[id]
-    layouts[breakpoint] = next
+    layouts[key] = next
   }
-  return { items, layouts }
+  return { ...board, items, layouts }
 }
 
-export function resetBoardLayout(board, breakpoint) {
+export function resetBoardLayout(board, breakpoint, density) {
   return {
     ...board,
     layouts: {
       ...board.layouts,
-      [breakpoint]: packLayoutForBreakpoint(board.items, breakpoint),
+      [layoutKey(breakpoint, density)]: packLayout(board.items, breakpoint, density),
     },
   }
 }
 
-export function sanitizeBookmarks(bookmarks) {
-  const sanitized = []
-  for (const bookmark of bookmarks) {
-    if (Number.isFinite(bookmark.y) || bookmark.y === undefined) {
-      sanitized.push(bookmark)
-    } else {
-      const y = sanitized.reduce((max, item) => {
-        const bottom = (Number.isFinite(item.y) ? item.y : 0) + (item.h || 1)
-        return Math.max(max, bottom)
-      }, 0)
-      sanitized.push({ ...bookmark, y })
-    }
-  }
-  return sanitized
+// Merged view (identity + position) for one device and grid size.
+export function withLayout(items, layoutMap, breakpoint, density) {
+  const map = layoutMap ?? {}
+  const packed = packLayout(items, breakpoint, density)
+  return items.map((item) => {
+    const slot = map[item.id] ?? packed[item.id]
+    return { ...item, x: slot.x, y: slot.y, w: slot.w, h: slot.h }
+  })
 }
 
 export function stringifyBoard(board) {
@@ -302,10 +286,7 @@ function mapLayoutY(layout, mapY) {
   if (!layout || typeof layout !== 'object') return {}
   const next = {}
   for (const [id, slot] of Object.entries(layout)) {
-    next[id] = {
-      ...slot,
-      y: mapY(slot.y),
-    }
+    next[id] = { ...slot, y: mapY(slot.y) }
   }
   return next
 }
@@ -313,10 +294,11 @@ function mapLayoutY(layout, mapY) {
 export function toFirestoreBoard(board) {
   return {
     items: board.items,
+    density: board.density ?? DEFAULT_DENSITY,
     layouts: Object.fromEntries(
-      LAYOUT_BREAKPOINTS.map((breakpoint) => [
-        breakpoint,
-        mapLayoutY(board.layouts[breakpoint], (y) => (y === Infinity ? INFINITY_SENTINEL : y)),
+      LAYOUT_KEYS.map(({ key }) => [
+        key,
+        mapLayoutY(board.layouts[key], (y) => (y === Infinity ? INFINITY_SENTINEL : y)),
       ]),
     ),
   }
@@ -331,39 +313,14 @@ export function fromFirestoreBoard(data) {
     })))
   }
 
-  const layouts = emptyLayouts()
-  for (const breakpoint of LAYOUT_BREAKPOINTS) {
-    layouts[breakpoint] = mapLayoutY(data?.layouts?.[breakpoint], (y) =>
-      y === INFINITY_SENTINEL ? Infinity : y,
-    )
+  const layouts = {}
+  for (const [key, layout] of Object.entries(data?.layouts ?? {})) {
+    layouts[key] = mapLayoutY(layout, (y) => (y === INFINITY_SENTINEL ? Infinity : y))
   }
 
   return normalizeBoard({
     items: data?.items ?? [],
     layouts,
+    density: data?.density,
   })
-}
-
-// Back-compat helpers used by older call sites / tests of the flat format.
-export function stringifyBookmarks(bookmarks) {
-  return stringifyBoard(normalizeBoard(bookmarks))
-}
-
-export function parseBookmarks(json) {
-  const board = parseBoard(json)
-  return withLayout(board.items, board.layouts.desktop, 'desktop')
-}
-
-export function toFirestoreBookmarks(bookmarks) {
-  return toFirestoreBoard(normalizeBoard(bookmarks)).items
-}
-
-export function fromFirestoreBookmarks(bookmarks) {
-  return fromFirestoreBoard({ bookmarks }).items
-}
-
-export function resetLayoutPositions(bookmarks, breakpoint = 'desktop') {
-  const board = normalizeBoard(bookmarks)
-  const reset = resetBoardLayout(board, breakpoint)
-  return withLayout(reset.items, reset.layouts[breakpoint], breakpoint)
 }
