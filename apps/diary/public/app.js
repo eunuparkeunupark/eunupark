@@ -26,7 +26,7 @@ function renderAccount() {
     user: { name: me.name, picture: me.avatar },
     items: [
       { label: 'My page', onClick: () => { location.hash = `#/u/${me.username}`; } },
-      { label: 'Settings', onClick: openSettings },
+      { label: 'Edit profile', onClick: openSettings },
     ],
     onSignOut: logout,
   });

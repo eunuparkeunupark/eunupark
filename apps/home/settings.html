@@ -15,6 +15,12 @@
 :root { --bg: #fafafa; --w-app: #000; }
 body { margin: 0; background: var(--bg); color: var(--w-text); font: 14px/1.45 var(--w-font); }
 [hidden] { display: none !important; }
+main { max-width: 560px; margin: 24px auto; padding: 0 var(--w-gutter); display: grid; gap: 12px; }
+main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-spacing: -.01em; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.row h2 { font-size: var(--w-fs-md); font-weight: 600; margin: 0; }
+.soon { font-size: var(--w-fs-sm); color: var(--w-text-3); font-weight: 600; }
+.note { min-height: 18px; font-size: var(--w-fs-xs); color: var(--w-text-3); margin: 0; }
 </style>
 </head>
 <body>
@@ -23,16 +29,56 @@ body { margin: 0; background: var(--bg); color: var(--w-text); font: 14px/1.45 v
   <div></div>
   <div class="w-header-right"><div id="me"></div></div>
 </header>
-<main id="settings"></main>
+<main id="settings" hidden>
+  <h1 data-t="title">Settings</h1>
+  <section class="w-card row">
+    <h2 data-t="language">Language</h2>
+    <div class="w-seg" id="lang" role="group">
+      <button type="button" data-lang="en" aria-pressed="false">English</button>
+      <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
+    </div>
+  </section>
+  <section class="w-card row">
+    <h2 data-t="theme">Dark / Light</h2>
+    <span class="soon">Coming soon!</span>
+  </section>
+  <p class="note" id="note" role="status"></p>
+</main>
 <script type="module">
-  // 내용은 아직 비어 있다. 로그인한 사람만 들어올 수 있다.
-  import { mountProfile } from '/wae/wae-shell.js';
+  // 공통 설정: 언어(모든 서비스의 공통 메뉴·로그인 화면 + 언어 전환이 있는 앱). 계정(wae_prefs)과 wae_lang 쿠키에 저장한다.
+  // 다크 모드는 아직 없다(Coming soon!). 로그인한 사람만 들어올 수 있다.
+  import { mountProfile, waeLang } from '/wae/wae-shell.js';
   const AUTH = 'https://auth.eunupark.com';
+  const T = {
+    en: { title: 'Settings', language: 'Language', theme: 'Dark / Light', saved: 'Saved', failed: 'Saved on this browser only. Could not reach the server.' },
+    ko: { title: '설정', language: '언어', theme: '다크 / 라이트', saved: '저장했어요', failed: '이 브라우저에만 저장됐어요. 서버에 연결하지 못했어요.' },
+  };
+  const main = document.getElementById('settings');
+  const note = document.getElementById('note');
+  const paint = () => {
+    const lang = waeLang();
+    document.documentElement.lang = lang;
+    document.title = T[lang].title;
+    main.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[lang][el.dataset.t]; });
+    main.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  };
+  window.addEventListener('wae:prefs', paint);
   try {
     const sso = await import(AUTH + '/client.js');
     const s = await sso.fetchSession(AUTH);
     if (!s.user) { if (!s.error && !s.blocked) sso.goLogin(location.href, AUTH); }
-    else mountProfile(document.getElementById('me'), { user: s.user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
+    else {
+      mountProfile(document.getElementById('me'), { user: s.user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
+      paint();
+      main.hidden = false;
+      document.getElementById('lang').addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-lang]');
+        if (!b || b.dataset.lang === waeLang()) return;
+        note.textContent = '';
+        const r = await sso.setPrefs({ lang: b.dataset.lang }, AUTH);
+        note.textContent = T[waeLang()][r.ok ? 'saved' : 'failed'];
+      });
+    }
   } catch {}
 </script>
 </body>

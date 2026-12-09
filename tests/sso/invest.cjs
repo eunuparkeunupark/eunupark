@@ -86,6 +86,13 @@ const named = p => avatarInitial(p).then(t => t === '박');
     await clickGateLogin(page); await page.waitForTimeout(500);
     const fb2 = await page.evaluate(() => window.__fb);
     rec('I6b 팝업 로그인 호출', fb2.calls.includes('popup'), { calls: fb2.calls }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { ...U, user: { ...U.user, prefs: { lang: 'en' } } } } });
+    await page.addInitScript(() => { try { localStorage.setItem('wi.lang', 'ko'); } catch {} });
+    await page.goto(base + '/'); await page.waitForTimeout(3000);
+    const r = await page.evaluate(() => ({ lang: document.documentElement.lang, cookie: document.cookie }));
+    await page.locator('.w-avatar').first().click();
+    const items = await page.$$eval('.w-menu [role=menuitem]', (els) => els.map((e) => e.textContent.trim()));
+    rec('I7 공통 언어 설정(계정 en)이 앱에 저장된 언어(ko)보다 먼저 → 앱이 영어, 공통 메뉴도 영어', r.lang === 'en' && /wae_lang=en/.test(r.cookie) && items.join() === 'Settings,Sign out' && !errors.length, { r, items, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

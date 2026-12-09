@@ -20,6 +20,9 @@ export function logoHTML(name, { href, size, tag } = {}) {
   return `<${el} class="${cls}"${href ? ` href="${esc(href)}"` : ''} aria-label="Why${esc(name)}">${inner}</${el}>`;
 }
 
+import { t, waeLang } from './wae-lang.js';
+export { t, waeLang };
+
 function avatarInner(user) {
   const photo = user && (user.photo || user.picture || user.photoURL);
   if (photo) return `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">`;
@@ -42,8 +45,10 @@ export function mountProfile(container, { user, items = [], onSignOut, admin } =
   const build = () => {
     menu.innerHTML = '';
     const adm = admin !== undefined ? !!admin : !!((user && user.admin) || (typeof window !== 'undefined' && window.__waeUser && window.__waeUser.admin));
-    const all = [...items, { label: 'Settings', href: WHY_ORIGIN + '/settings' }, { label: 'Sign out', onClick: onSignOut, signout: true }];
-    if (adm) all.push({ label: 'Admin', href: WHY_ORIGIN + '/admin', admin: true });
+    // 앱이 넘긴 "Settings" 는 공통 설정과 겹치므로 뺀다
+    const own = items.filter((it) => it === '-' || !/^settings$/i.test(String(it.label).trim()));
+    const all = [...own, { label: t('settings'), href: WHY_ORIGIN + '/settings' }, { label: t('signOut'), onClick: onSignOut, signout: true }];
+    if (adm) all.push({ label: t('admin'), href: WHY_ORIGIN + '/admin', admin: true });
     for (const it of all) {
       if (it === '-') { menu.appendChild(document.createElement('hr')); continue; }
       const b = document.createElement(it.href ? 'a' : 'button');
@@ -67,15 +72,19 @@ export function mountProfile(container, { user, items = [], onSignOut, admin } =
 }
 
 // 로그인 게이트. state: 'loading'(로고만) | 'login'(로고 + 버튼) | 'hidden'.
-export function createGate({ name, onLogin, label = 'Google로 로그인' } = {}) {
+export function createGate({ name, onLogin, label } = {}) {
   let el = document.querySelector('.w-gate');
   if (!el) {
     el = document.createElement('div');
     el.className = 'w-gate';
-    el.innerHTML = `${logoHTML(name, { size: 'gate' })}<button type="button" class="w-btn w-lg w-gate-btn" hidden>${esc(label)}</button>`;
+    el.innerHTML = `${logoHTML(name, { size: 'gate' })}<button type="button" class="w-btn w-lg w-gate-btn" hidden></button>`;
     document.body.appendChild(el);
   }
   const btn = el.querySelector('.w-gate-btn');
+  // 버튼 글자는 공통 언어 설정을 따른다(label 을 주면 그 글자 그대로)
+  const paint = () => { btn.textContent = label || t('login'); };
+  paint();
+  if (!label && typeof window !== 'undefined') window.addEventListener('wae:prefs', paint);
   btn.onclick = () => onLogin && onLogin();
   const set = (state) => {
     el.hidden = state === 'hidden';

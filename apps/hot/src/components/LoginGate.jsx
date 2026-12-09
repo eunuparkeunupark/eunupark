@@ -1,4 +1,5 @@
 import { useAuth } from '../auth/AuthContext'
+import { t } from '../wae/wae-lang.js'
 
 /** 로그인 전 화면(공통 규격). 인증 확인 중에는 로고만 보인다. */
 function LoginGate() {
@@ -11,7 +12,7 @@ function LoginGate() {
       </span>
       {!loading && (
         <button type="button" className="w-btn w-lg" onClick={() => signIn().catch(() => {})}>
-          Google로 로그인
+          {t('login')}
         </button>
       )}
     </div>

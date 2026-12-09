@@ -1,0 +1,69 @@
+// eunupark.com/settings: 언어 설정(계정 + wae_lang 쿠키), 다크 모드는 Coming soon!
+const { chromium } = require('playwright');
+const fs = require('fs');
+const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const base = 'http://127.0.0.1:8780/';
+const USER = { uid: 'u1', name: 'Kim', email: 'k@x.com', picture: null, admin: false };
+
+async function setup(browser, { session, cookie }) {
+  const ctx = await browser.newContext();
+  if (cookie) await ctx.addCookies([{ name: 'wae_lang', value: cookie, url: base }]);
+  const page = await ctx.newPage();
+  const errors = [], posts = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('https://auth.eunupark.com/**', async (r) => {
+    const u = new URL(r.request().url());
+    const cors = { 'access-control-allow-origin': base.slice(0, -1), 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+    const J = (b) => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+    if (u.pathname === '/api/session') return J(session);
+    if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); posts.push(JSON.parse(r.request().postData() || '{}')); return J({ ok: true }); }
+    return r.abort();
+  });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  return { ctx, page, errors, posts };
+}
+const read = (page) => page.evaluate(() => ({
+  h1: document.querySelector('main h1')?.textContent,
+  pressed: [...document.querySelectorAll('[data-lang][aria-pressed="true"]')].map((b) => b.dataset.lang),
+  soon: document.querySelector('.soon')?.textContent,
+  cookie: document.cookie,
+  lang: document.documentElement.lang,
+}));
+async function menu(page) {
+  await page.locator('.w-avatar').first().click();
+  const items = await page.$$eval('.w-menu [role=menuitem]', (els) => els.map((e) => e.textContent.trim()));
+  await page.keyboard.press('Escape');
+  return items;
+}
+
+(async () => {
+  const browser = await chromium.launch(); const out = [];
+  const rec = (n, ok, d) => out.push([n, ok, d]);
+
+  { const { ctx, page, errors, posts } = await setup(browser, { session: { user: { ...USER, prefs: { lang: 'en' } }, customToken: 'CT' } });
+    await page.goto(base + 'settings.html'); await page.waitForTimeout(1200);
+    const r = await read(page); const items = await menu(page);
+    rec('P1 계정 값 en → 쿠키 en, 영어 화면, 메뉴 Settings·Sign out, 다크 모드는 Coming soon!',
+      r.h1 === 'Settings' && r.pressed.join() === 'en' && /wae_lang=en/.test(r.cookie) && r.soon === 'Coming soon!' && items.join() === 'Settings,Sign out' && !posts.length && !errors.length, { r, items, posts, errors });
+    await page.locator('[data-lang="ko"]').click(); await page.waitForTimeout(600);
+    const k = await read(page); const items2 = await menu(page);
+    rec('P2 한국어 누르면 → 바로 한국어 화면·메뉴, 쿠키 ko, /api/prefs 에 {lang:ko} 저장',
+      k.h1 === '설정' && k.pressed.join() === 'ko' && /wae_lang=ko/.test(k.cookie) && k.lang === 'ko' && items2.join() === '설정,로그아웃' && posts.length === 1 && posts[0].lang === 'ko' && !errors.length, { k, items2, posts, errors });
+    await ctx.close(); }
+
+  { const { ctx, page, errors, posts } = await setup(browser, { session: { user: { ...USER, prefs: { lang: 'ko' } }, customToken: 'CT' }, cookie: 'en' });
+    await page.goto(base + 'settings.html'); await page.waitForTimeout(1200);
+    const r = await read(page);
+    rec('P3 쿠키(en)와 계정(ko)이 다르면 계정 값이 이긴다', r.h1 === '설정' && /wae_lang=ko/.test(r.cookie) && !posts.length && !errors.length, { r, posts, errors });
+    await ctx.close(); }
+
+  { const { ctx, page, errors, posts } = await setup(browser, { session: { user: { ...USER, prefs: {} }, customToken: 'CT' }, cookie: 'en' });
+    await page.goto(base + 'settings.html'); await page.waitForTimeout(1200);
+    const r = await read(page);
+    rec('P4 계정에 아직 없고 쿠키에만 있으면 그 값을 계정에 한 번 올린다', r.h1 === 'Settings' && posts.length === 1 && posts[0].lang === 'en' && !errors.length, { r, posts, errors });
+    await ctx.close(); }
+
+  for (const [n, ok, d] of out) console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok ? '' : ' ' + JSON.stringify(d)}`);
+  await browser.close();
+})();

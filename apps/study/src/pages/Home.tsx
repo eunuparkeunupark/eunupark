@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Logo from '../components/Logo'
 import { useApp } from '../lib/app'
+import { onWaeLang, t, waeLang } from '../wae/wae-lang.js'
 import FsButton from '../components/FsButton'
 import PlanCard from '../components/PlanCard'
 
@@ -30,6 +31,8 @@ export default function Home() {
 /** 오른쪽 위 프로필(공통 규격). 누르면 Sign out. */
 export function Account({ inline }: { inline?: boolean }) {
   const { mode, user, signOut } = useApp()
+  const [, setLang] = useState(waeLang())
+  useEffect(() => onWaeLang(setLang), [])
   const [open, setOpen] = useState(false)
   const [broken, setBroken] = useState(false)
   useEffect(() => {
@@ -48,10 +51,10 @@ export function Account({ inline }: { inline?: boolean }) {
       </button>
       {open && mode === 'firebase' && (
         <div className="w-menu" role="menu">
-          <a role="menuitem" href="https://eunupark.com/settings">Settings</a>
-          <button role="menuitem" data-signout="" onClick={() => { setOpen(false); signOut() }}>Sign out</button>
+          <a role="menuitem" href="https://eunupark.com/settings">{t('settings')}</a>
+          <button role="menuitem" data-signout="" onClick={() => { setOpen(false); signOut() }}>{t('signOut')}</button>
           {(window as unknown as { __waeUser?: { admin?: boolean } }).__waeUser?.admin && (
-            <a role="menuitem" className="w-admin" href="https://eunupark.com/admin">Admin</a>
+            <a role="menuitem" className="w-admin" href="https://eunupark.com/admin">{t('admin')}</a>
           )}
         </div>
       )}

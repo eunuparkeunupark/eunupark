@@ -8,6 +8,7 @@ import { allAdminEmails, getBlock, isAdminClaims } from '../lib/members.js'
 import { settings, ssoClaims } from '../lib/config.js'
 import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
+import { readPrefs } from '../lib/prefs.js'
 
 export default async function handler(req, res) {
   const allowed = applyCors(req, res, 'GET')
@@ -29,6 +30,8 @@ export default async function handler(req, res) {
     const block = await getBlock(adminDb(), claims.uid).catch((e) => { console.error('block check failed:', e?.code ?? e?.message); return null })
     if (block) return json(res, 200, { user: null, blocked: block })
     const customToken = await auth.createCustomToken(claims.uid, ssoClaims(claims.email, claims.email_verified))
+    // 계정 공통 설정(언어). 못 읽어도 로그인은 그대로 된다
+    const prefs = await readPrefs(adminDb(), claims.uid).catch((e) => { console.error('prefs read failed:', e?.code ?? e?.message); return {} })
     const ret = typeof req.query?.return === 'string' ? req.query.return : null
     return json(res, 200, {
       // 로그인 페이지가 이미 로그인된 사용자를 바로 돌려보낼 때 쓴다. 검증은 서버가 한다.
@@ -39,6 +42,7 @@ export default async function handler(req, res) {
         name: claims.name ?? null,
         picture: claims.picture ?? null,
         admin: isAdminClaims(claims, allAdminEmails()),
+        prefs,
       },
       customToken,
     })

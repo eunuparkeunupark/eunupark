@@ -110,7 +110,11 @@
 
     },
   };
+  // 공통 언어 설정(eunupark.com/settings, wae_lang 쿠키)을 고른 적 있으면 그것이 먼저다
+  const waeLang = () => { const m = /(?:^|;\s*)wae_lang=(en|ko)(?:;|$)/.exec(document.cookie); return m ? m[1] : null; };
   const detectLang = () => {
+    const w = waeLang();
+    if (w) return w;
     let l = null;
     try { l = localStorage.getItem('wi.lang'); } catch { /* ignore */ }
     if (l === 'ko' || l === 'en') return l;
@@ -669,6 +673,8 @@
     document.getElementById('modeBox').innerHTML = `<button data-mode="fav" class="${issuesOn ? '' : 'on'}" title="${L10().modeFav}" aria-label="${L10().modeFav}"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button><button data-mode="issues" class="q ${issuesOn ? 'on' : ''}" title="${L10().modeIssues}" aria-label="${L10().modeIssues}">?</button>`;
     document.getElementById('mktBox').innerHTML = ['US', 'KR', 'MIX'].map((k) => `<button data-mkt="${k}" class="${state.mkt === k ? 'on' : ''}" title="${k === 'MIX' ? L10().mktAll : k}">${k}</button>`).join('');
   }
+
+  window.addEventListener('wae:prefs', () => { const w = waeLang(); if (w) setLang(w); });
 
   function setLang(l) {
     if (l === state.lang) return;

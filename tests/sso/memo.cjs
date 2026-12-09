@@ -79,6 +79,11 @@ const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs'
     const ini = await avatarInitial(page);
     rec('F 이름이 없으면 이메일로 아바타 이니셜', ini === 'M' && !errors.length, { ini, errors }); await page.close(); }
 
+  { const { page, errors } = await setup(browser, { session: { user: null } });
+    await page.context().addCookies([{ name: 'wae_lang', value: 'en', url: base }]);
+    await page.goto(base + 'index.html'); await page.waitForTimeout(1200);
+    const label = await page.locator('.w-gate button.w-btn').first().textContent();
+    rec('L 공통 언어 설정 en → 로그인 게이트 버튼이 영어', label.trim() === 'Sign in with Google' && !errors.length, { label, errors }); await page.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

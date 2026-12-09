@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { useApp } from './lib/app'
+import { t } from './wae/wae-lang.js'
 import Logo from './components/Logo'
 import Home from './pages/Home'
 import NewTest from './pages/NewTest'
@@ -28,7 +29,7 @@ export default function App() {
     return (
       <div className="center-screen">
         <Logo />
-        <button className="pill pill-lg" onClick={() => signIn()}>Google로 로그인</button>
+        <button className="pill pill-lg" onClick={() => signIn()}>{t('login')}</button>
       </div>
     )
   if (!allowed)

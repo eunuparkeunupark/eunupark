@@ -10,6 +10,7 @@ import AddBookmarkModal from './components/AddBookmarkModal'
 import EditBookmarkModal from './components/EditBookmarkModal'
 import WidgetSettingsModal from './components/WidgetSettingsModal'
 import ProfileMenu from './components/ProfileMenu'
+import { t as waeT } from './wae/wae-lang.js'
 
 function App() {
   const { t } = useLanguage()
@@ -73,7 +74,7 @@ function App() {
         </span>
         {ready && (
           <button type="button" className="w-btn w-lg" onClick={login}>
-            Google로 로그인
+            {waeT('login')}
           </button>
         )}
       </div>

@@ -1,10 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { DEFAULT_LOCALE, getLocaleTag, translations } from './translations'
+import { onWaeLang, waeLangChoice } from '../wae/wae-lang.js'
 
 const STORAGE_KEY = 'pinit:language'
 const LanguageContext = createContext(null)
 
 function loadLanguage() {
+  // 공통 언어 설정(eunupark.com/settings)을 고른 적 있으면 그것이 먼저다
+  const common = waeLangChoice()
+  if (common) return common
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored && translations[stored]) return stored
@@ -25,6 +29,8 @@ export function LanguageProvider({ children }) {
     }
     document.documentElement.lang = language
   }, [language])
+
+  useEffect(() => onWaeLang((l) => setLanguageState(l)), [])
 
   const value = useMemo(() => {
     const dict = translations[language] ?? translations[DEFAULT_LOCALE]

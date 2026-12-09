@@ -22,9 +22,71 @@ export async function fetchSession(authOrigin = AUTH_ORIGIN) {
     if (s && s.blocked) showBlocked(s.blocked)
     // 공통 프로필 메뉴(Admin·Settings)가 읽는다
     if (typeof window !== 'undefined') window.__waeUser = s && s.user ? s.user : null
+    if (s && s.user) syncPrefs(s.user.prefs || {}, authOrigin)
     return s
   } catch {
     return { user: null, error: true }
+  }
+}
+
+// ───────────── 공통 설정(언어) ─────────────
+// 값은 wae_lang 쿠키(Domain=.eunupark.com)와 계정(wae_prefs/{uid}, /api/prefs) 두 곳에 있다.
+// 페이지는 쿠키로 바로 그리고, 세션을 확인하면 계정 값으로 맞춘다. 바뀌면 window 에 'wae:prefs' 이벤트.
+//   import { getPrefs, onPrefs } from 'https://auth.eunupark.com/client.js'
+//   getPrefs().lang  // 'en' | 'ko' | undefined(아직 고른 적 없음 → 앱 기본값)
+const LANGS = ['en', 'ko']
+const LANG_COOKIE = 'wae_lang'
+
+export function getPrefs() {
+  if (typeof document === 'undefined') return {}
+  const m = /(?:^|;\s*)wae_lang=(en|ko)(?:;|$)/.exec(document.cookie)
+  return m ? { lang: m[1] } : {}
+}
+
+function writeLangCookie(lang) {
+  const host = location.hostname
+  const domain = host === 'eunupark.com' || host.endsWith('.eunupark.com') ? '; Domain=.eunupark.com' : ''
+  document.cookie = `${LANG_COOKIE}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}${domain}`
+}
+
+function emitPrefs(prefs) {
+  window.__waePrefs = prefs
+  window.dispatchEvent(new CustomEvent('wae:prefs', { detail: prefs }))
+}
+
+/** 설정이 바뀔 때마다 cb(prefs). 반환값을 부르면 해제. */
+export function onPrefs(cb) {
+  const h = (e) => cb(e.detail || getPrefs())
+  window.addEventListener('wae:prefs', h)
+  return () => window.removeEventListener('wae:prefs', h)
+}
+
+/** 설정 저장: 쿠키는 바로, 계정은 서버에. { ok } 를 돌려준다(쿠키는 실패해도 바뀐 채로 둔다). */
+export async function setPrefs(prefs, authOrigin = AUTH_ORIGIN) {
+  if (!prefs || !LANGS.includes(prefs.lang)) throw new Error('bad_prefs')
+  writeLangCookie(prefs.lang)
+  emitPrefs({ ...getPrefs() })
+  try {
+    const res = await fetch(`${authOrigin}/api/prefs`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lang: prefs.lang }),
+    })
+    return { ok: res.ok }
+  } catch {
+    return { ok: false }
+  }
+}
+
+// 세션의 계정 값이 이긴다. 계정에 아직 없고 쿠키에만 있으면 그 값을 계정에 한 번 올린다.
+function syncPrefs(account, authOrigin) {
+  if (typeof document === 'undefined') return
+  const local = getPrefs()
+  if (LANGS.includes(account.lang)) {
+    if (account.lang !== local.lang) { writeLangCookie(account.lang); emitPrefs({ lang: account.lang }) }
+  } else if (local.lang) {
+    setPrefs(local, authOrigin).catch(() => {})
   }
 }
 
@@ -33,16 +95,20 @@ export function showBlocked(b) {
   if (typeof document === 'undefined' || document.getElementById('wae-blocked')) return
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const banned = b.status === 'banned'
-  const until = b.until ? new Date(b.until).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  const en = getPrefs().lang === 'en'
+  const until = b.until ? new Date(b.until).toLocaleString(en ? 'en-US' : 'ko-KR', { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  const T = en
+    ? { banned: 'This account has been suspended', suspended: 'This account is temporarily suspended', until: (t) => `Until ${t}`, none: 'No reason was given.' }
+    : { banned: '이용이 정지된 계정이에요', suspended: '이용이 잠시 정지된 계정이에요', until: (t) => `${t}까지`, none: '사유가 적혀 있지 않아요.' }
   const el = document.createElement('div')
   el.id = 'wae-blocked'
   el.setAttribute('role', 'alertdialog')
   el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#111'
   el.innerHTML = `<div style="max-width:440px;width:100%;text-align:left">
     <div style="font:700 28px/1.2 Outfit,Inter,sans-serif;letter-spacing:-.02em;margin-bottom:20px">Wae</div>
-    <div style="font-size:22px;font-weight:700;margin-bottom:10px">${banned ? '이용이 정지된 계정이에요' : '이용이 잠시 정지된 계정이에요'}</div>
-    ${until ? `<div style="font-size:14px;color:#666;margin-bottom:16px">${esc(until)}까지</div>` : '<div style="margin-bottom:16px"></div>'}
-    <div style="background:#fff;border:1px solid #e4e4e4;border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">${esc(b.reason || '사유가 적혀 있지 않아요.')}</div>
+    <div style="font-size:22px;font-weight:700;margin-bottom:10px">${banned ? T.banned : T.suspended}</div>
+    ${until ? `<div style="font-size:14px;color:#666;margin-bottom:16px">${esc(T.until(until))}</div>` : '<div style="margin-bottom:16px"></div>'}
+    <div style="background:#fff;border:1px solid #e4e4e4;border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">${esc(b.reason || T.none)}</div>
   </div>`
   document.body.appendChild(el)
 }

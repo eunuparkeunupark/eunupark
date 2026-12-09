@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { onWaeLang, t, waeLang } from '../wae/wae-lang.js'
 
-/** 오른쪽 위 프로필(공통 규격 wae.css). 누르면 Sign out. 이름은 보이지 않는다. */
+// 공통 언어 설정(eunupark.com/settings)이 바뀌면 다시 그린다
+function useWaeLang() {
+  const [lang, setLang] = useState(waeLang())
+  useEffect(() => onWaeLang(setLang), [])
+  return lang
+}
+
+/** 오른쪽 위 프로필(공통 규격 wae.css). 누르면 Settings·Sign out. 이름은 보이지 않는다. */
 function ProfileMenu({ user, onLogout }) {
+  useWaeLang()
   const [open, setOpen] = useState(false)
   const [broken, setBroken] = useState(false)
   const ref = useRef(null)
@@ -28,12 +37,12 @@ function ProfileMenu({ user, onLogout }) {
       </button>
       {open && (
         <div className="w-menu" role="menu">
-          <a role="menuitem" href="https://eunupark.com/settings">Settings</a>
+          <a role="menuitem" href="https://eunupark.com/settings">{t('settings')}</a>
           <button type="button" role="menuitem" data-signout="" onClick={() => { setOpen(false); onLogout() }}>
-            Sign out
+            {t('signOut')}
           </button>
           {window.__waeUser && window.__waeUser.admin && (
-            <a role="menuitem" className="w-admin" href="https://eunupark.com/admin">Admin</a>
+            <a role="menuitem" className="w-admin" href="https://eunupark.com/admin">{t('admin')}</a>
           )}
         </div>
       )}
