@@ -1,5 +1,5 @@
-import { GridLayout, collides, getLayoutItem, moveElement, useContainerWidth } from 'react-grid-layout'
-import { noOverlapCompactor } from 'react-grid-layout/core'
+import { GridLayout, collides, useContainerWidth } from 'react-grid-layout'
+import { noCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
 import { LAYOUT_BREAKPOINT_PX } from '../utils/layoutBreakpoints'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
@@ -47,29 +47,50 @@ function clampY(y, h, maxRows) {
 
 const isWidgetType = (type) => type === 'clock' || type === 'search'
 
-// Push app icons out of widgets (clock / search) so they never overlap.
-function ejectFromWidgets(layout, maxRows, widgetIds) {
-  const widgets = layout.filter((item) => widgetIds.has(item.i))
-  return layout.map((item) => {
-    if (widgetIds.has(item.i)) return item
-    const next = { ...item }
-    let guard = 0
-    while (widgets.some((widget) => collides(next, widget)) && guard < maxRows + 20) {
-      next.y += 1
-      guard += 1
+// Places every tile without overlap. Tiles are placed in priority order
+// (earlier ids keep their spot); a tile that would overlap something already
+// placed moves to the nearest free spot, preferring below, then above.
+function resolveCollisions(layout, priorityIds, cols, maxRows) {
+  const rank = (item) => {
+    const index = priorityIds.indexOf(item.i)
+    return index === -1 ? priorityIds.length : index
+  }
+  const ordered = [...layout].sort((a, b) => rank(a) - rank(b) || a.y - b.y || a.x - b.x)
+  const rows = Number.isFinite(maxRows) ? maxRows : 200
+  const placed = []
+  const fits = (candidate) => !placed.some((other) => collides(candidate, other))
+
+  for (const item of ordered) {
+    const next = { ...item, x: Math.max(0, Math.min(item.x, cols - item.w)), y: clampY(item.y, item.h, rows) }
+    if (!fits(next)) {
+      let best = null
+      let bestScore = Infinity
+      for (let y = 0; y + next.h <= rows; y += 1) {
+        for (let x = 0; x + next.w <= cols; x += 1) {
+          const candidate = { ...next, x, y }
+          if (!fits(candidate)) continue
+          const dy = y - next.y
+          // Moving down is cheaper than up; sideways costs least per step.
+          const score = (dy >= 0 ? dy : -dy * 1.5) * 4 + Math.abs(x - next.x)
+          if (score < bestScore) {
+            bestScore = score
+            best = candidate
+          }
+        }
+      }
+      if (best) {
+        next.x = best.x
+        next.y = best.y
+      } else {
+        // Board is full: stack below everything (clipped, but never overlapping).
+        next.y = placed.reduce((max, other) => Math.max(max, other.y + other.h), 0)
+      }
     }
-    next.y = clampY(next.y, next.h, maxRows)
-    guard = 0
-    while (widgets.some((widget) => collides(next, widget)) && next.y > 0 && guard < 20) {
-      next.y -= 1
-      guard += 1
-    }
-    if (widgets.some((widget) => collides(next, widget))) {
-      const widgetBottom = widgets.reduce((max, widget) => Math.max(max, widget.y + widget.h), 0)
-      next.y = clampY(widgetBottom, next.h, maxRows)
-    }
-    return next
-  })
+    placed.push(next)
+  }
+
+  const byId = new Map(placed.map((item) => [item.i, item]))
+  return layout.map((item) => byId.get(item.i))
 }
 
 function BookmarkGrid({
@@ -99,7 +120,13 @@ function BookmarkGrid({
   const widgetIds = new Set(visibleItems.filter((item) => isWidgetType(item.type)).map((item) => item.id))
   const customById = new Map(visibleItems.map((item) => [item.id, Boolean(item.custom)]))
 
-  const layout = ejectFromWidgets(
+  // Widgets first (clock, then search), then icons in reading order.
+  const widgetOrder = visibleItems
+    .filter((item) => isWidgetType(item.type))
+    .sort((a, b) => (a.type === 'clock' ? -1 : 1) - (b.type === 'clock' ? -1 : 1))
+    .map((item) => item.id)
+
+  const layout = resolveCollisions(
     visibleItems.map(({ id, type, x, y, w, h, custom }) => {
       const isWidget = isWidgetType(type)
       const itemW = type === 'clock' ? clockW : type === 'search' ? searchW : Math.min(w, cols)
@@ -110,8 +137,9 @@ function BookmarkGrid({
       const itemH = type === 'clock' ? 2 : h
       return { i: id, x: itemX, y: clampY(y, itemH, maxRows), w: itemW, h: itemH }
     }),
+    widgetOrder,
+    cols,
     maxRows,
-    widgetIds,
   )
 
   const commitLayout = (newLayout, movedIds) => {
@@ -129,17 +157,18 @@ function BookmarkGrid({
   }
 
   const handleDragStop = (_droppedLayout, _oldItem, newItem) => {
-    const draggingWidget = widgetIds.has(newItem.i)
-    // Dragging an icon never shoves the widgets around; dragging a widget
-    // pushes icons out of its way.
-    const working = layout.map((item) =>
-      draggingWidget ? item : { ...item, static: widgetIds.has(item.i) },
+    if (!layout.some((item) => item.i === newItem.i)) return
+    // The dropped tile keeps the spot it was dropped on; everything it lands
+    // on (widgets included) moves to the nearest free spot.
+    const dropped = layout.map((item) =>
+      item.i === newItem.i ? { ...item, x: newItem.x, y: newItem.y } : item,
     )
-    const target = getLayoutItem(working, newItem.i)
-    if (!target) return
-    let resolved = moveElement(working, target, newItem.x, newItem.y, true, false, 'vertical', cols, false)
-    resolved = resolved.map(({ static: _s, ...item }) => ({ ...item, y: clampY(item.y, item.h, maxRows) }))
-    commitLayout(ejectFromWidgets(resolved, maxRows, widgetIds), new Set([newItem.i]))
+    // A dragged widget pushes others aside; a dragged icon never shoves a
+    // widget, it settles into the nearest free cell instead.
+    const priority = widgetIds.has(newItem.i)
+      ? [newItem.i, ...widgetOrder.filter((id) => id !== newItem.i)]
+      : [...widgetOrder, newItem.i]
+    commitLayout(resolveCollisions(dropped, priority, cols, maxRows), new Set([newItem.i]))
   }
 
   return (
@@ -150,7 +179,7 @@ function BookmarkGrid({
           layout={layout}
           className={`min-h-0 flex-1 !overflow-hidden ${isEditMode ? 'pin-editing' : ''}`}
           style={{ height: '100%', maxHeight: '100%' }}
-          compactor={noOverlapCompactor}
+          compactor={noCompactor}
           autoSize={false}
           gridConfig={{
             cols,

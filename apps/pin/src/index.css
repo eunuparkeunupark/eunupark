@@ -99,9 +99,10 @@ body {
   border-radius: 20px;
 }
 
-.react-grid-item.react-grid-placeholder {
-  background: var(--w-app);
-  opacity: 0.12;
+/* 끄는 동안 놓일 자리: 라이브러리 기본 빨강 대신 옅은 회색 */
+.react-grid-layout .react-grid-item.react-grid-placeholder {
+  background: var(--w-text) !important;
+  opacity: 0.06 !important;
   border-radius: 16px;
 }
 
