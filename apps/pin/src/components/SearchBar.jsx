@@ -26,6 +26,7 @@ function SearchBar() {
         <input
           id="search-input"
           type="text"
+          autoComplete="off"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t.searchPlaceholder}

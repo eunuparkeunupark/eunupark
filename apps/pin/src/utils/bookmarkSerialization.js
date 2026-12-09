@@ -36,7 +36,7 @@ const WIDGETS_ROW_SPAN = 3
 const INFINITY_SENTINEL = '__Infinity__'
 
 function stripPosition(item) {
-  const { x, y, w, h, ...identity } = item
+  const { x, y, w, h, custom, ...identity } = item
   return identity
 }
 
@@ -119,6 +119,7 @@ export function withLayout(items, layoutMap, breakpoint) {
       y: slot.y,
       w: slot.w,
       h: slot.h,
+      custom: Boolean(slot.custom),
     }
   })
 }
@@ -163,7 +164,11 @@ export function normalizeBoard(raw) {
     layouts[breakpoint] = { ...packed }
     for (const item of items) {
       if (item.type === 'clock' || item.type === 'search') {
-        layouts[breakpoint][item.id] = packed[item.id]
+        // Widgets stay centered until the user drags them in edit mode.
+        const slot = saved[item.id]
+        layouts[breakpoint][item.id] = slot?.custom && Number.isFinite(slot.x) && Number.isFinite(slot.y)
+          ? { ...packed[item.id], x: slot.x, y: slot.y, custom: true }
+          : packed[item.id]
       } else if (saved[item.id]) {
         layouts[breakpoint][item.id] = {
           x: saved[item.id].x,
@@ -186,6 +191,7 @@ export function mergeLayoutIntoBoard(board, breakpoint, positionedItems) {
   const nextLayout = { ...board.layouts[breakpoint] }
   for (const item of positionedItems) {
     nextLayout[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h }
+    if (item.custom) nextLayout[item.id].custom = true
   }
   return {
     ...board,

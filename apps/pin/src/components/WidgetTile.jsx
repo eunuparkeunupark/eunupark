@@ -14,7 +14,7 @@ function WidgetTile({ isEditMode, onOpenSettings, onHide, compact = false, child
     <div className="relative flex h-full w-full items-center justify-center">
       <div
         style={{ containerType: 'inline-size' }}
-        className={`group relative flex items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-[1.04] active:scale-[1.02] ${
+        className={`pin-widget group relative flex items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform [@media(hover:hover)]:hover:z-10 [@media(hover:hover)]:hover:scale-[1.04] active:scale-[1.02] ${
           compact
             ? 'h-auto max-h-full w-[min(100%,20rem)] max-w-full px-2 py-1 sm:w-[min(100%,24rem)]'
             : 'h-full w-full'

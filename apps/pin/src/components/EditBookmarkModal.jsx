@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
+import Modal from './Modal'
 import { useLanguage } from '../i18n/LanguageContext'
 
 function EditBookmarkModal({ item, onClose, onSave }) {
@@ -30,30 +30,10 @@ function EditBookmarkModal({ item, onClose, onSave }) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        style={{ boxShadow: '0 8px 28px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06)' }}
-        className="w-full max-w-sm rounded-3xl bg-white p-6 ring-1 ring-black/5"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-neutral-800">{t.editBookmarkTitle}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.close}
-            className="rounded-full p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="edit-bookmark-name" className="text-sm font-medium text-neutral-600">
+    <Modal title={t.editBookmarkTitle} onClose={onClose}>
+        <form onSubmit={handleSubmit} className="pin-modal-body">
+          <div className="pin-row-stack">
+            <label htmlFor="edit-bookmark-name" className="pin-label">
               {t.name}
             </label>
             <input
@@ -63,12 +43,12 @@ function EditBookmarkModal({ item, onClose, onSave }) {
               onChange={(event) => setName(event.target.value)}
               autoFocus
               required
-              className="rounded-xl border border-neutral-200 bg-[#F2F2F7] px-3 py-2 text-sm text-neutral-800 outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-200"
+              className="w-input pin-field"
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="edit-bookmark-url" className="text-sm font-medium text-neutral-600">
+          <div className="pin-row-stack">
+            <label htmlFor="edit-bookmark-url" className="pin-label">
               {t.link}
             </label>
             <input
@@ -77,19 +57,18 @@ function EditBookmarkModal({ item, onClose, onSave }) {
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               required
-              className="rounded-xl border border-neutral-200 bg-[#F2F2F7] px-3 py-2 text-sm text-neutral-800 outline-none focus:border-neutral-300 focus:bg-white focus:ring-2 focus:ring-neutral-200"
+              className="w-input pin-field"
             />
           </div>
 
           <button
             type="submit"
-            className="mt-2 rounded-xl bg-[#636366] py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#48484A]"
+            className="w-btn w-primary pin-modal-action"
           >
             {t.save}
           </button>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
