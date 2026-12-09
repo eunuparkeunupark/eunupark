@@ -76,13 +76,19 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const figs = await page.evaluate(() => [...document.querySelectorAll('.slot:not(.empty) .fig svg path')].length > 20);
     const slots = await page.evaluate(() => document.querySelectorAll('.slot').length);
     rec('F2 Build my plan → /api/plan 에 ID 토큰·목표·시간·요일 수·칸 수 전송, 목록에 없는 운동은 버리고 카드 채움(운동 그림, 칸 수 유지), 제안 카드, 계정에 저장(data,updated)',
-      api.length === 1 && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
+      api.length === 1 && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
       && c.join('|') === 'Pull Up|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { api, c, figs, slots, sugg, writes: fb2.writes });
     await page.click('#sYes'); await page.waitForTimeout(300);
     rec('F3 제안 수락 → C1 이 Parallel Bar Dip 으로 바뀜', (await cards(page))[2] === 'Parallel Bar Dip', { c: await cards(page) });
     await page.click('#gdPlus'); await page.click('#gePlus'); await page.waitForTimeout(200);
     const g = await page.evaluate(() => ({ n: document.querySelectorAll('.slot').length, d: document.querySelectorAll('.day').length, grid: $('gdVal').textContent + 'x' + $('geVal').textContent, keep: [...document.querySelectorAll('.slot:not(.empty) .name')].length }));
     rec('F9 칸 수 4x5 로 바꿈 → 20칸, 채운 운동은 그대로', g.n === 20 && g.grid === '4x5' && g.keep === 3, g);
+    await page.click('[data-g="cable"]'); await page.click('[data-g="barbell"]'); await page.click('#genBtn'); await page.waitForTimeout(1500);
+    const gear = (api[1] && api[1].body.gear) || [];
+    await page.click('.slot.empty'); await page.fill('#edSearch', 'Lat Pull'); await page.waitForTimeout(100);
+    const need = await page.evaluate(() => document.querySelector('#edList .need')?.textContent || '');
+    await page.click('#edClose');
+    rec('F10 기구 체크 해제(케이블·바벨) → /api/plan 의 gear 에서 빠짐, 편집기에서 Lat Pulldown 에 "Needs: Cable machine"', gear.length === 7 && !gear.includes('cable') && !gear.includes('barbell') && need === 'Needs: Cable machine', { gear, need });
     await signOut(page); await page.waitForTimeout(1500);
     rec('F4 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });

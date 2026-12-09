@@ -14,7 +14,10 @@ const ALLOWED = (process.env.ALLOWED_EMAILS || 'tcoaep@gmail.com').split(',').ma
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 
 const EX = {}; LIB.forEach(([id, name, p, s, eq]) => { EX[id] = { id, name, p, s, eq }; });
-const EQUIP = { gym: { label: 'Full gym', ok: null }, home: { label: 'Dumbbells', ok: ['bw', 'db', 'pullup'] }, bw: { label: 'Bodyweight', ok: ['bw', 'pullup'] } };
+// 가진 기구(화면의 체크 목록과 같은 id). 운동마다 필요한 기구는 exercises.json 5번째 칸: ["db","bench"], "a|b" = 둘 중 하나.
+const GEAR = { db: 'Dumbbells', barbell: 'Barbell + rack', bench: 'Bench', pullup: 'Pull-up bar', dip: 'Dip bars', pushup_bars: 'Push-up bars', cable: 'Cable machine', legpress: 'Leg press', box: 'Plyo box' };
+const OLD_EQUIP = { gym: Object.keys(GEAR), home: ['db', 'pullup'], bw: ['pullup'] };
+const canDo = (id, gear) => !!EX[id] && EX[id].eq.every((n) => n.split('|').some((g) => gear.includes(g)));
 const LEVELS = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
 const LETTERS = 'ABCDEF';
 
@@ -86,9 +89,9 @@ const cleanEx = (x, withWhy) => {
   if (withWhy) o.why = String(x.why || '').slice(0, 240);
   return o;
 };
-const cleanSuggs = (arr, n) => (Array.isArray(arr) ? arr : []).slice(0, 4).map((s) => ({
+const cleanSuggs = (arr, n, gear) => (Array.isArray(arr) ? arr : []).slice(0, 4).map((s) => ({
   day: String(s.day || '').toUpperCase().slice(0, 1), slot: parseInt(s.slot, 10) || 1, to: cleanEx(s.to), reason: String(s.reason || '').slice(0, 300),
-})).filter((s) => s.to && LETTERS.slice(0, n).includes(s.day));
+})).filter((s) => s.to && canDo(s.to.id, gear) && LETTERS.slice(0, n).includes(s.day));
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -103,13 +106,12 @@ module.exports = async (req, res) => {
     const per = Math.max(1, Math.min(10, parseInt(b.perDay, 10) || 4));
     const minutes = Math.max(20, Math.min(150, parseInt(b.minutes, 10) || 60));
     const level = LEVELS[b.level] ? b.level : 'intermediate';
-    const equip = EQUIP[b.equip] ? b.equip : 'gym';
+    const gear = Array.isArray(b.gear) ? [...new Set(b.gear.map(String).filter((g) => GEAR[g]))] : (OLD_EQUIP[b.equip] || OLD_EQUIP.gym);
     const goal = String(b.goal || '').replace(/\r/g, '').slice(0, 600).trim() || 'General fitness';
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The AI coach is not set up yet (missing ANTHROPIC_API_KEY).' });
 
-    const ok = EQUIP[equip].ok;
-    const lib = LIB.filter((r) => !ok || ok.includes(r[4])).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
-    const head = `Athlete goals (their own words):\n${goal}\n\nSession length: ${minutes} minutes (at most ${Math.floor((minutes - 5) / 2.5)} total sets per day). Level: ${LEVELS[level]}. Equipment: ${EQUIP[equip].label}.\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
+    const lib = LIB.filter((r) => canDo(r[0], gear)).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
+    const head = `Athlete goals (their own words):\n${goal}\n\nSession length: ${minutes} minutes (at most ${Math.floor((minutes - 5) / 2.5)} total sets per day). Level: ${LEVELS[level]}. Equipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
     let user;
     if (task === 'build') {
       user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order, each with exactly ${per} exercises (fit the session length by choosing the sets, at least 1 set each). Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, a summary sentence under 140 characters, and 2-3 optional single-slot swaps the athlete might prefer (day letter, 1-based slot).`;
@@ -119,12 +121,12 @@ module.exports = async (req, res) => {
       user = head + `Current plan:\n${plan}\n\nSuggest up to 3 single-slot swaps (day letter, 1-based slot of a filled slot) that would best move the athlete toward their goals or fix imbalance or time overruns. Each reason under 120 characters.`;
     }
     const out = await claude(task, user);
-    if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, n) });
+    if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, n, gear) });
     const days = (Array.isArray(out.days) ? out.days : []).slice(0, n).map((d) => ({
       focus: String((d && d.focus) || '').slice(0, 28),
-      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter(Boolean).slice(0, per),
+      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter((x) => x && canDo(x.id, gear)).slice(0, per),
     }));
-    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, n) });
+    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, n, gear) });
   } catch (e) {
     console.error('plan', e);
     return res.status(e.status || 500).json({ error: e.status ? String(e.message) : 'Something went wrong. Try again.' });

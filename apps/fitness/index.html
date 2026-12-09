@@ -158,6 +158,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .exlist button:hover{background:var(--surface-2)}
 .exlist button[aria-selected="true"]{background:color-mix(in srgb,var(--brand) 16%,transparent)}
 .exlist .mu{font-size:11.5px;color:var(--ink-3)}
+.exlist button.na>span:first-child{color:var(--ink-3)}
+.exlist .need{display:block;font-size:11px;color:#c2410c;margin-top:1px}
+.gear-h{display:flex;justify-content:space-between;align-items:center}
+.gear-all{text-transform:none;letter-spacing:0;font-weight:500}
+.gear-all .linkish{font-size:11.5px}
+.gear{display:flex;flex-wrap:wrap;gap:6px}
+.gear button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px 5px 8px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.gear button::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line);box-sizing:border-box;flex:none}
+.gear button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.gear button[aria-pressed="true"]::before{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat;border-color:var(--ink)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .why{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:10px 12px}
 .stepper{display:flex;align-items:center;gap:8px}
@@ -209,7 +219,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
     </div>
     <div class="card opts">
       <div><div class="seg-l">Level</div><div class="seg" id="segLevel"></div></div>
-      <div><div class="seg-l">Equipment</div><div class="seg" id="segEquip"></div></div>
+      <div><div class="seg-l gear-h"><span>Equipment</span><span class="gear-all"><button class="linkish" id="gearAll">All</button> · <button class="linkish" id="gearNone">None</button></span></div><div class="gear" id="gear" role="group" aria-label="Equipment you have"></div></div>
     </div>
     <button class="primary" id="genBtn"><span class="spark"></span><span id="genLbl">Build my plan</span></button>
     <div class="status" id="status"></div>
@@ -243,17 +253,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 const MUSCLE = {chest:"Chest",shoulders:"Shoulders",biceps:"Biceps",triceps:"Triceps",forearms:"Forearms",abs:"Abs",obliques:"Obliques",traps:"Traps",lats:"Back",lowerback:"Lower back",glutes:"Glutes",quads:"Quads",hamstrings:"Hamstrings",calves:"Calves"};
 let RAW = [];
 const EX = {};
-const EQUIP = {gym:{label:"Full gym",ok:null},home:{label:"Dumbbells",ok:["bw","db","pullup"]},bw:{label:"Bodyweight",ok:["bw","pullup"]}};
+// 가진 기구. 운동마다 필요한 기구는 exercises.json 5번째 칸(["db","bench"], "a|b" = 둘 중 하나). api/plan.js 와 같은 id.
+const GEAR = {db:"Dumbbells",barbell:"Barbell + rack",bench:"Bench",pullup:"Pull-up bar",dip:"Dip bars",pushup_bars:"Push-up bars",cable:"Cable machine",legpress:"Leg press",box:"Plyo box"};
+const OLD_EQUIP = {gym:Object.keys(GEAR),home:["db","pullup"],bw:["pullup"]};
+const missing = id => (EX[id]?.eq||[]).filter(n=>!n.split("|").some(g=>S.gear.includes(g)));
+const needText = id => missing(id).map(n=>n.split("|").map(g=>GEAR[g]).join(" or ")).join(", ");
 const LEVELS = {beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
 const LETTERS = "ABCDEF";
 
 /* ---------- state ---------- */
 const blankDay = (n=4) => ({focus:"",slots:Array(n).fill(null)});
-const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",equip:"gym",
+const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",gear:Object.keys(GEAR),
   perDay:4,days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
 let S = load() || structuredClone(DEFAULT);
-fixPerDay();
+fixPerDay(); fixGear();
 // 칸 수: 옛 플랜은 가장 긴 날 기준
+// 옛 플랜의 equip(gym/home/bw) → 기구 목록
+function fixGear(){ if(!Array.isArray(S.gear)) S.gear=(OLD_EQUIP[S.equip]||OLD_EQUIP.gym).slice(); S.gear=S.gear.filter(g=>GEAR[g]); delete S.equip; }
 function fixPerDay(){ if(!(S.perDay>=1)) S.perDay=Math.max(1,...S.days.map(d=>d.slots.length)); S.perDay=Math.min(10,S.perDay); }
 function setGrid(days,per){
   days=Math.max(1,Math.min(6,days)); per=Math.max(1,Math.min(10,per));
@@ -297,7 +313,7 @@ function render(){
 }
 function segs(){
   $("segLevel").innerHTML = Object.entries(LEVELS).map(([k,v])=>`<button data-k="${k}" aria-pressed="${S.level===k}">${v}</button>`).join("");
-  $("segEquip").innerHTML = Object.entries(EQUIP).map(([k,v])=>`<button data-k="${k}" aria-pressed="${S.equip===k}">${v.label}</button>`).join("");
+  $("gear").innerHTML = Object.entries(GEAR).map(([k,v])=>`<button data-g="${k}" aria-pressed="${S.gear.includes(k)}">${v}</button>`).join("");
 }
 function banner(){
   const b=$("banner");
@@ -356,7 +372,7 @@ function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="s
 async function callCoach(task){
   if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
   const token=await STORE.getToken();
-  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,equip:S.equip,days:S.days.length,perDay:S.perDay,
+  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,gear:S.gear,days:S.days.length,perDay:S.perDay,
     plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps}:null)}))};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
@@ -430,7 +446,7 @@ function openEditor(di,i){
 function edList(){
   const q=$("edSearch").value.trim().toLowerCase();
   const ids=RAW.map(r=>r[0]).filter(id=>{const e=EX[id];return !q||e.name.toLowerCase().includes(q)||e.p.concat(e.s).some(k=>MUSCLE[k].toLowerCase().includes(q))});
-  $("edList").innerHTML=ids.map(id=>{const e=EX[id];return `<button role="option" data-id="${id}" aria-selected="${ed.id===id}"><span>${esc(e.name)}</span><span class="mu">${e.p.map(k=>MUSCLE[k]).join(", ")}</span></button>`}).join("")||`<div class="sugg-empty">No match</div>`;
+  $("edList").innerHTML=ids.map(id=>{const e=EX[id], need=needText(id);return `<button role="option" data-id="${id}" aria-selected="${ed.id===id}"${need?' class="na"':""}><span>${esc(e.name)}${need?`<span class="need">Needs: ${esc(need)}</span>`:""}</span><span class="mu">${e.p.map(k=>MUSCLE[k]).join(", ")}</span></button>`}).join("")||`<div class="sugg-empty">No match</div>`;
 }
 function closeEditor(){ $("overlay").hidden=true; ed=null; }
 
@@ -444,7 +460,9 @@ document.addEventListener("click",e=>{
     setTimeout(()=>{S.days.forEach(d=>d.slots.forEach(x=>{if(x)delete x.flash}));save()},1300); return; }
   if(t.id==="sNo"){ S.suggestions.splice(S.sIdx,1); return render(); }
   if(t.closest("#segLevel")){S.level=t.dataset.k;return render()}
-  if(t.closest("#segEquip")){S.equip=t.dataset.k;return render()}
+  if(t.dataset.g){const g=t.dataset.g;S.gear=S.gear.includes(g)?S.gear.filter(x=>x!==g):[...S.gear,g];return render()}
+  if(t.id==="gearAll"){S.gear=Object.keys(GEAR);return render()}
+  if(t.id==="gearNone"){S.gear=[];return render()}
   if(t.closest("#edList")){ed.id=t.dataset.id;return edList()}
   const a=t.dataset.act; if(!a||loading) return;
   const di=+t.dataset.d;
@@ -486,7 +504,7 @@ $("edSave").onclick=()=>{
   if(STORE){
     try{
       const remote = await STORE.load();
-      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; fixPerDay(); $("goal").value=S.goal; } }
+      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; if(!Array.isArray(v.gear)) delete S.gear; fixPerDay(); fixGear(); $("goal").value=S.goal; } }
       else if(filled()) save();
     }catch(e){ console.error("load failed",e); }
     setBusy(false); render();

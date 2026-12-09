@@ -171,6 +171,15 @@
     const b = c.hand(0), g = b[1] + 640;
     return { g, back: [box(b[0] - 18, b[1], b[0] + 18, g, 4)], front: [disc(b, 18, IRON)] };
   }
+  // 푸시업 바: 손 밑 손잡이 + 바닥까지 받침
+  function pushBars(c) {
+    const h = c.grip(0), g = c.g, out = [];
+    for (const k of [1, 0]) {
+      const q = c.grip(k);
+      out.push(poly([[q[0] - 22, q[1] + 10], [q[0] + 22, q[1] + 10], [q[0] + 64, g], [q[0] - 64, g]]), disc(q, 17));
+    }
+    return { back: out, g: Math.max(g, h[1] + 20) };
+  }
   const cable = (c, to, k = 0) => ({ back: [line(c.hand(k), to), disc(to, 22, IRON), box(to[0] - 20, to[1] - 40, to[0] + 20, c.g, 4)] });
 
   // ---------- 자세 ----------
@@ -181,8 +190,8 @@
   const benchUnderBack = (c) => ({ back: backPad(c, -40, 330, c.g) });
   const curl = (hand) => ({ a: S({ ua: 5, fa: 51, hand }), b: S({ ua: 5, fa: 123, hand }) });
   const hang = { L: 0, ua: 178, fa: 178, th: 8, sh: -25, ft: 60 };
-  const pushA = { L: 84, ua: 0, fa: 0, th: -84, sh: -84, ft: 0 };
-  const pushB = { L: 90, ua: -50, fa: 8, th: -90, sh: -90, ft: 0 };
+  const pushA = { L: 70, ua: 0, fa: 0, th: -70, sh: -70, ft: 10 };
+  const pushB = { L: 80, ua: -50, fa: 8, th: -80, sh: -80, ft: 0 };
   const squatB = { th: 95, sh: -26, ft: 85 };
   const splitA = { th: [14, -22], sh: [-4, -16], ft: [85, 10] };
   const splitB = { th: [86, -2], sh: [-8, -86], ft: [85, 0] };
@@ -217,6 +226,7 @@
     },
     push_up: { a: pushA, b: pushB },
     diamond_push_up: { a: { ...pushA, ua: 4, fa: 4 }, b: { ...pushB, ua: -55, fa: 55 } },
+    deep_push_up: { a: { L: 64, ua: 0, fa: 0, th: -64, sh: -64, ft: 16, props: pushBars }, b: { L: 72, ua: -55, fa: 6, th: -72, sh: -72, ft: 8, props: pushBars } },
     decline_push_up: {
       a: { L: 104, ua: -2, fa: -2, th: -104, sh: -104, ft: -20, props: (c) => { const y = c.footLow(0); const x = c.legs[0].an[0]; return { back: [box(x - 150, y, x + 110, c.g, 12)] }; } },
       b: { L: 108, ua: -70, fa: 45, th: -108, sh: -108, ft: -20, props: (c) => { const y = c.footLow(0); const x = c.legs[0].an[0]; return { back: [box(x - 150, y, x + 110, c.g, 12)] }; } },
@@ -302,7 +312,7 @@
     inverted_row: { key: 'shoulder', anchor: 'foot', bend: 0 },
     db_row: { ...F_, bend: -0.2 }, bb_row: { ...F_, bend: -0.2 },
     lat_pulldown: { ...H_, bend: 0 }, face_pull: { ...F_, bend: 0.15 }, rear_fly: { ...F_, bend: 0.3 },
-    push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, diamond_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, decline_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 },
+    push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, diamond_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, decline_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, deep_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 },
     bench_press: { ...H_, bend: 0 }, incline_db_press: { ...H_, bend: 0 }, db_bench: { ...H_, bend: 0 }, db_fly: { ...H_, bend: 0.35 },
     cable_cross: { ...F_, bend: -0.3 }, dips: { key: 'shoulder', anchor: 'hand', bend: 0 },
     db_shoulder_press: { ...H_, bend: 0 }, ohp: { ...F_, bend: 0 }, lateral_raise: { ...F_, bend: -0.35 },
