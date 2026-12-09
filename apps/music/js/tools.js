@@ -242,16 +242,36 @@ function toolsKey(e) {
   return false;
 }
 
-/* ---------- computer keyboard as a piano (FL layout) + scale highlight ---------- */
-const KEYMAP = (() => {
+/* ---------- computer keyboard as a piano (FL layout) + scale ---------- */
+// each row is a list of positions; with no scale a position is a semitone, with a scale it is a scale degree
+const KEYROWS = (() => {
   const m = new Map();
-  'zsxdcvgbhnjm,l.;/'.split('').forEach((c, i) => m.set(c, 60 + i));   // C4 … E5
-  'q2w3er5t6y7ui9o0p'.split('').forEach((c, i) => m.set(c, 72 + i));   // C5 … E6
+  'zsxdcvgbhnjm,l.;/'.split('').forEach((c, i) => m.set(c, [0, i]));   // starts at C4 (or the scale root)
+  'q2w3er5t6y7ui9o0p'.split('').forEach((c, i) => m.set(c, [1, i]));   // one octave higher
   return m;
 })();
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
-const keysCfg = () => (UI.keys = { on: false, root: 0, mode: 'none', ...(UI.keys || {}) });
+const keysCfg = () => (UI.keys = { on: false, root: 0, mode: 'none', snap: false, ...(UI.keys || {}) });
+const scaleOn = () => !!SCALES[keysCfg().mode];
+const snapActive = () => scaleOn() && !!keysCfg().snap;
 function inScale(k) { const c = keysCfg(), sc = SCALES[c.mode]; return !!sc && sc.includes(((k - c.root) % 12 + 12) % 12); }
+function typedKey(ch) {
+  const p = KEYROWS.get(ch); if (!p) return null;
+  const [row, i] = p, c = keysCfg(), sc = SCALES[c.mode];
+  if (!sc) return 60 + row * 12 + i;
+  const d = i + row * 7;
+  return 60 + c.root + 12 * Math.floor(d / 7) + sc[d % 7];
+}
+/* nearest scale note (the lower one on a tie), kept in the roll's range */
+function toScale(k) {
+  if (!scaleOn() || inScale(k)) return k;
+  for (let d = 1; d < 12; d++) {
+    if (k - d >= PR.lo && inScale(k - d)) return k - d;
+    if (k + d < PR.hi && inScale(k + d)) return k + d;
+  }
+  return k;
+}
+function scaleStep(k, dir) { let j = k + dir; while (j >= PR.lo && j < PR.hi && !inScale(j)) j += dir; return j; }
 const TYPING = new Set();
 function litKey(k) {
   const el = $(`#prScroll .kbd [data-key="${k}"]`); if (!el) return;
@@ -260,7 +280,7 @@ function litKey(k) {
 /* Called first by the editor's keydown: plays the current channel while typing is on. */
 function typingKey(e) {
   if (!keysCfg().on || e.ctrlKey || e.metaKey || e.altKey) return false;
-  const k = KEYMAP.get(e.key.toLowerCase()); if (k == null) return false;
+  const k = typedKey(e.key.toLowerCase()); if (k == null) return false;
   if (!e.repeat && !TYPING.has(e.code)) { TYPING.add(e.code); const ch = curCh(); if (ch) preview(ch, k, 4); litKey(k); }
   return true;
 }
@@ -275,9 +295,10 @@ function keysMenu(btn) {
   const draw = () => {
     const c = keysCfg();
     m.innerHTML = `<label class="km-row"><span>Play with computer keyboard</span><button class="km-sw${c.on ? ' on' : ''}" data-km="on" role="switch" aria-checked="${c.on}"><i></i></button></label>`
-      + `<p class="km-hint">Z–M and Q–P rows, starting at C4</p>`
+      + `<p class="km-hint">${c.mode === 'none' ? 'Z–/ and Q–P rows, starting at C4' : `Every key plays a note of ${NOTE_NAMES[c.root]} ${c.mode === 'major' ? 'Major' : 'Minor'}`}</p>`
       + `<h4>Scale</h4><div class="km-seg">${['none', 'major', 'minor'].map((x) => `<button data-mode="${x}" class="${c.mode === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>`
-      + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`;
+      + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`
+      + `<label class="km-row km-snap${c.mode === 'none' ? ' off' : ''}"><span>Snap notes to scale</span><button class="km-sw${c.snap && c.mode !== 'none' ? ' on' : ''}" data-km="snap" role="switch" aria-checked="${!!c.snap}"${c.mode === 'none' ? ' disabled' : ''}><i></i></button></label>`;
   };
   draw(); document.body.appendChild(m);
   const r = btn.getBoundingClientRect();
@@ -286,11 +307,13 @@ function keysMenu(btn) {
   m.addEventListener('click', (e) => {
     const c = keysCfg(), t = e.target.closest('[data-km], [data-mode], [data-root]'); if (!t) return;
     e.preventDefault();
-    if (t.dataset.km) c.on = !c.on;
+    if (t.disabled) return;
+    if (t.dataset.km === 'on') c.on = !c.on;
+    else if (t.dataset.km === 'snap') c.snap = !c.snap;
     else if (t.dataset.mode) c.mode = t.dataset.mode;
     else c.root = +t.dataset.root;
     saveUI(); draw(); renderKeysBtn();
-    if (!t.dataset.km) { const box = $('#prScroll'); box.dataset.view = ''; if (UI.tab === 'piano') renderPiano(); }
+    if (t.dataset.km !== 'on') { const box = $('#prScroll'); box.dataset.view = ''; if (UI.tab === 'piano') renderPiano(); }
   });
 }
 addEventListener('pointerdown', (e) => { if ($('#keysMenu') && !e.target.closest('#keysMenu, #bKeys')) closeKeysMenu(); }, true);

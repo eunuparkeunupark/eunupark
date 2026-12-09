@@ -39,12 +39,12 @@ function renderRoll() {
     const H = (PR.hi - PR.lo) * PR.kh;
     for (let k = PR.hi - 1; k >= PR.lo; k--) {
       const b = isBlack(k);
-      rows += `<div class="row${b ? ' b' : ''}"></div>`;
-      if (b) { blacks += `<div class="bk${inScale(k) ? ' sc' : ''}" data-key="${k}" style="top:${keyY(k)}px;height:${PR.kh}px"></div>`; continue; }
+      rows += `<div class="row${b ? ' b' : ''}${scaleOn() && !inScale(k) ? ' out' : ''}"></div>`;
+      if (b) { blacks += `<div class="bk" data-key="${k}" style="top:${keyY(k)}px;height:${PR.kh}px"></div>`; continue; }
       // a white key reaches halfway into the black keys next to it, so 7 white keys share an octave evenly
       const top = Math.max(0, keyY(k) - (k + 1 < PR.hi && isBlack(k + 1) ? PR.kh / 2 : 0));
       const bot = Math.min(H, keyY(k) + PR.kh + (k - 1 >= PR.lo && isBlack(k - 1) ? PR.kh / 2 : 0));
-      whites += `<div class="wk${k === 60 ? ' c4' : ''}${inScale(k) ? ' sc' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
+      whites += `<div class="wk${k === 60 ? ' c4' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
     }
     box.innerHTML = `<div class="pr-wrap" style="--kh:${PR.kh}px">
       <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div></div>
@@ -91,7 +91,7 @@ function rollDown(e) {
   let lastK = n.key;
   drag(e, (dx, dy) => {
     const dt = Math.max(-minT, Math.round(dx / PR.sw)), dk = clamp(-Math.round(dy / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
-    group.forEach((x, j) => { x.t = orig[j].t + dt; x.key = orig[j].key + dk; });
+    group.forEach((x, j) => { x.t = orig[j].t + dt; x.key = snapActive() ? toScale(orig[j].key + dk) : orig[j].key + dk; });
     if (n.key !== lastK) { lastK = n.key; preview(ch, n.key, n.len); }
     renderNotes();
   }, () => { endEdit(); renderAll(); });
@@ -109,7 +109,7 @@ function marquee(e, ch, ns) {
   }, (moved) => {
     box.hidden = true;
     if (moved) return;
-    const { step, key } = rollPoint(e);
+    const { step } = rollPoint(e), key = snapActive() ? toScale(rollPoint(e).key) : rollPoint(e).key;
     edit(() => { const n = N(step, PR.lastLen[ch.id] || (ch.tonal ? 2 : 1), key); ns.push(n); S.sel = new Set([ns.length - 1]); S.clip = null; preview(ch, n.key, n.len); });
   });
 }
@@ -157,8 +157,9 @@ function pianoKey(e) {
   const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
   if (mv && S.sel.size) {
     const sel = selNotes(), dt = mv[0], dk = mv[1] * (e.shiftKey ? 12 : 1);
-    if (sel.some((n) => n.t + dt < 0 || n.key + dk < PR.lo || n.key + dk >= PR.hi)) return true;
-    edit(() => sel.forEach((n) => { n.t += dt; n.key += dk; }));
+    const nk = (k) => (mv[1] && !e.shiftKey && snapActive() ? scaleStep(k, mv[1]) : k + dk);
+    if (sel.some((n) => n.t + dt < 0 || nk(n.key) < PR.lo || nk(n.key) >= PR.hi)) return true;
+    edit(() => sel.forEach((n) => { n.t += dt; n.key = nk(n.key); }));
     if (dk) preview(ch, sel[0].key, 2);
     return true;
   }
