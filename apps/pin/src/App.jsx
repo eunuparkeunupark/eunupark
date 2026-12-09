@@ -166,6 +166,7 @@ function App() {
             bookmarks={bookmarks}
             grid={grid}
             breakpoint={breakpoint}
+            density={density}
             onLayoutChange={setBookmarks}
             onDeleteBookmark={deleteBookmark}
             onOpenSettings={(item) => setSettingsItemId(item.id)}

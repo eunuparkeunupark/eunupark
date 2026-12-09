@@ -1,4 +1,4 @@
-import { DEFAULT_DENSITY, LAYOUT_KEYS, gridFor, layoutKey, normalizeDensity } from './layoutBreakpoints'
+import { DEFAULT_DENSITY, GRIDS_V1, GRID_VERSION, LAYOUT_KEYS, gridFor, layoutKey, normalizeDensity } from './layoutBreakpoints'
 
 export const initialBookmarks = [
   { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com', type: 'bookmark' },
@@ -37,7 +37,7 @@ export const isWidgetType = (type) => type === 'clock' || type === 'search'
 
 // How far each widget may be resized, in grid cells. Icons are always 1x1.
 export function widgetLimits(type, grid) {
-  if (type === 'clock') return { minW: 2, minH: 1, maxW: grid.cols, maxH: Math.min(4, grid.rows) }
+  if (type === 'clock') return { minW: 2, minH: 1, maxW: grid.cols, maxH: Math.min(5, grid.rows) }
   if (type === 'search') return { minW: 2, minH: 1, maxW: grid.cols, maxH: Math.min(2, grid.rows) }
   return { minW: 1, minH: 1, maxW: 1, maxH: 1 }
 }
@@ -67,19 +67,22 @@ function stripPosition(item) {
 }
 
 function widgetDefault(type, breakpoint, grid) {
+  const mobile = breakpoint === 'mobile'
   if (type === 'clock') {
-    const w = breakpoint === 'mobile' ? grid.cols : Math.max(2, Math.round(grid.cols * 0.5))
-    return { x: Math.floor((grid.cols - w) / 2), y: 0, w, h: 2 }
+    const w = mobile ? grid.cols : Math.max(2, Math.round(grid.cols * 0.4))
+    const h = Math.max(2, Math.round(grid.rows * 0.22))
+    return { x: Math.floor((grid.cols - w) / 2), y: 0, w, h }
   }
-  const w = breakpoint === 'mobile' ? grid.cols : Math.max(2, Math.round(grid.cols * 0.6))
-  return { x: Math.floor((grid.cols - w) / 2), y: 2, w, h: 1 }
+  const w = mobile ? grid.cols : Math.max(2, Math.round(grid.cols * 0.5))
+  const clockH = Math.max(2, Math.round(grid.rows * 0.22))
+  return { x: Math.floor((grid.cols - w) / 2), y: clockH, w, h: 1 }
 }
 
 const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 // First free 1x1 cell in reading order, or below everything if the grid is full.
-function firstFreeCell(occupied, grid) {
-  for (let y = 0; y < grid.rows; y += 1) {
+function firstFreeCell(occupied, grid, startY = 0) {
+  for (let y = startY; y < grid.rows; y += 1) {
     for (let x = 0; x < grid.cols; x += 1) {
       const cell = { x, y, w: 1, h: 1 }
       if (!occupied.some((slot) => overlaps(cell, slot))) return cell
@@ -99,12 +102,15 @@ export function packLayout(items, breakpoint, density) {
       occupied.push(layout[item.id])
     }
   }
+  // Icons start under the widgets, like a fresh home screen.
+  const belowWidgets = occupied.reduce((max, slot) => Math.max(max, slot.y + slot.h), 0)
+  const iconStartY = belowWidgets < grid.rows ? belowWidgets : 0
   for (const item of items) {
     if (isWidgetType(item.type)) {
       if (!layout[item.id]) layout[item.id] = widgetDefault(item.type, breakpoint, grid)
       continue
     }
-    layout[item.id] = firstFreeCell(occupied, grid)
+    layout[item.id] = firstFreeCell(occupied, grid, iconStartY)
     occupied.push(layout[item.id])
   }
   return layout
@@ -160,8 +166,29 @@ export function normalizeBoard(raw) {
   }
 
   const items = ensureDefaultWidgets(Array.isArray(raw?.items) ? raw.items : initialBookmarks)
-  const savedLayouts = raw?.layouts && typeof raw.layouts === 'object' ? raw.layouts : {}
+  let savedLayouts = raw?.layouts && typeof raw.layouts === 'object' ? raw.layouts : {}
+  if (raw?.gridVersion !== GRID_VERSION) savedLayouts = rescaleV1Layouts(savedLayouts, items)
   return buildBoard(items, savedLayouts, normalizeDensity(raw?.density))
+}
+
+// Layouts saved on the version-1 grids (fewer cells) → same spots on today's grids.
+function rescaleV1Layouts(savedLayouts, items) {
+  const typeById = new Map(items.map((item) => [item.id, item.type]))
+  const next = { ...savedLayouts }
+  for (const { key, breakpoint, density } of LAYOUT_KEYS) {
+    const layout = savedLayouts[key]
+    if (!layout || typeof layout !== 'object') continue
+    const from = GRIDS_V1[breakpoint][density]
+    const to = gridFor(breakpoint, density)
+    const scaled = {}
+    for (const [id, slot] of Object.entries(layout)) {
+      if (!isFiniteSlot(slot)) continue
+      const s = scaleSlot({ w: 1, h: 1, ...slot }, from, to)
+      scaled[id] = isWidgetType(typeById.get(id)) ? s : { ...s, w: 1, h: 1 }
+    }
+    next[key] = scaled
+  }
+  return next
 }
 
 function buildBoard(items, savedLayouts, density, forceLegacy = false) {
@@ -192,7 +219,7 @@ function buildBoard(items, savedLayouts, density, forceLegacy = false) {
       }
     }
   }
-  return { items, layouts, density }
+  return { items, layouts, density, gridVersion: GRID_VERSION }
 }
 
 export function createInitialBoard() {
@@ -295,6 +322,7 @@ export function toFirestoreBoard(board) {
   return {
     items: board.items,
     density: board.density ?? DEFAULT_DENSITY,
+    gridVersion: GRID_VERSION,
     layouts: Object.fromEntries(
       LAYOUT_KEYS.map(({ key }) => [
         key,
@@ -322,5 +350,6 @@ export function fromFirestoreBoard(data) {
     items: data?.items ?? [],
     layouts,
     density: data?.density,
+    gridVersion: data?.gridVersion,
   })
 }

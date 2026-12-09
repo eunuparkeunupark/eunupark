@@ -1,6 +1,7 @@
 import { GridLayout, collides, useContainerWidth } from 'react-grid-layout'
 import { noCompactor } from 'react-grid-layout/core'
 import { useContainerHeight } from '../hooks/useContainerHeight'
+import { iconSizeFor } from '../utils/layoutBreakpoints'
 import { fitSlot, isWidgetType, widgetLimits } from '../utils/bookmarkSerialization'
 import BookmarkTile, { DELETE_BUTTON_CLASS, SETTINGS_BUTTON_CLASS } from './BookmarkTile'
 import Clock from './Clock'
@@ -13,8 +14,8 @@ const RESIZE_HANDLES = ['n', 's', 'e', 'w', 'se', 'sw']
 // cells stretch to fill whatever screen the board is on.
 function spacingFor(breakpoint) {
   return breakpoint === 'mobile'
-    ? { margin: [6, 6], padding: [8, 8] }
-    : { margin: [16, 16], padding: [24, 16] }
+    ? { margin: [4, 4], padding: [8, 8] }
+    : { margin: [10, 10], padding: [24, 12] }
 }
 
 // Places every tile without overlap. Tiles are placed in priority order
@@ -66,6 +67,7 @@ function BookmarkGrid({
   bookmarks,
   grid,
   breakpoint,
+  density,
   onLayoutChange,
   onDeleteBookmark,
   onOpenSettings,
@@ -82,9 +84,10 @@ function BookmarkGrid({
     ? Math.max(24, (containerHeight - padding[1] * 2 - margin[1] * (rows - 1)) / rows)
     : 80
   const cellWidth = width ? (width - padding[0] * 2 - margin[0] * (cols - 1)) / cols : 80
-  // Icon size follows the cell, so a sparse grid (Large) shows big icons.
-  const iconSize = Math.round(Math.max(28, Math.min(104, Math.min(cellWidth, rowHeight - 22) * 0.62)))
-  const labelSize = Math.round(Math.max(10, Math.min(15, iconSize * 0.24)))
+  // Icon size is set by the grid size (Small/Medium/Large); it only shrinks
+  // when a cell is too small to hold it.
+  const iconSize = Math.round(Math.max(24, Math.min(iconSizeFor(breakpoint, density), cellWidth * 0.85, rowHeight - 24)))
+  const labelSize = Math.round(Math.max(10, Math.min(14, iconSize * 0.22)))
 
   const visibleItems = bookmarks.filter((item) => item.visible !== false)
   const typeById = new Map(visibleItems.map((item) => [item.id, item.type]))
