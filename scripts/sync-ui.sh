@@ -11,6 +11,7 @@ SRC="$ROOT/packages/wae-ui"
 TARGETS=(
   "apps/auth/public/wae:wae.css"
   "apps/services/wae:wae.css wae-shell.js wae-lang.js"
+  "apps/admin/wae:wae.css wae-shell.js wae-lang.js"
   "apps/memo/wae:wae.css wae-shell.js wae-lang.js"
   "apps/design/wae:wae.css wae-shell.js wae-lang.js"
   "apps/video/wae:wae.css wae-shell.js wae-lang.js"

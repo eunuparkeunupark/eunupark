@@ -41,8 +41,8 @@ export function settings(env = process.env) {
   }
 }
 
-// 관리자 화면(eunupark.com/admin)이 올라간 origin. 이 origin 에서만 관리자 API 응답을 읽을 수 있다.
+// 관리자 화면(admin.eunupark.com)이 올라간 origin. 이 origin 에서만 관리자 API 응답을 읽을 수 있다.
 export function adminOrigins(env = process.env) {
-  const list = ['https://eunupark.com', 'https://www.eunupark.com']
+  const list = ['https://admin.eunupark.com']
   return env.ALLOW_LOCALHOST === '1' ? [...list, 'http://localhost:8080'] : list
 }

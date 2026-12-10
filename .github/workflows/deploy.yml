@@ -57,7 +57,7 @@ jobs:
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
             [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames [video]=video [music]=music [imageedit]=imageedit [fitness]=fitness [group]=group
-            [services]=why [hot]=whyhot [invest]=whyinvest [memo]=whymemo [home]=whypin [study]=whystudy
+            [services]=why [admin]=admin [hot]=whyhot [invest]=whyinvest [memo]=whymemo [home]=whypin [study]=whystudy
           )
           # 프로젝트 이름이 바뀌어도 찾을 수 있게, 팀의 프로젝트 목록에서 Root Directory(apps/<app>)로 먼저 찾는다
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \

@@ -35,6 +35,7 @@ function avatarInner(user) {
 // 메뉴는 열 때마다 새로 그리므로, 세션 확인이 프로필보다 늦게 끝나도 반영된다.
 // 반환값의 destroy() 로 바깥 클릭 리스너를 정리한다.
 export const WHY_ORIGIN = 'https://eunupark.com';
+export const ADMIN_ORIGIN = 'https://admin.eunupark.com';
 export function mountProfile(container, { user, items = [], onSignOut, admin } = {}) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
@@ -48,7 +49,7 @@ export function mountProfile(container, { user, items = [], onSignOut, admin } =
     // 앱이 넘긴 "Settings" 는 공통 설정과 겹치므로 뺀다
     const own = items.filter((it) => it === '-' || !/^settings$/i.test(String(it.label).trim()));
     const all = [...own, { label: t('settings'), href: WHY_ORIGIN + '/settings' }, { label: t('signOut'), onClick: onSignOut, signout: true }];
-    if (adm) all.push({ label: t('admin'), href: WHY_ORIGIN + '/admin', admin: true });
+    if (adm) all.push({ label: t('admin'), href: ADMIN_ORIGIN, admin: true });
     for (const it of all) {
       if (it === '-') { menu.appendChild(document.createElement('hr')); continue; }
       const b = document.createElement(it.href ? 'a' : 'button');

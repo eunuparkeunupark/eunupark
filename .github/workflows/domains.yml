@@ -13,7 +13,7 @@ jobs:
     env:
       TEAM: team_jOLBvcbC6bplmyhLOihfY2Tw
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      APPS: study memo connect diary games invest design video music imageedit fitness group
+      APPS: study memo connect diary games invest design video music imageedit fitness group admin
     steps:
       - name: Add domains
         run: |

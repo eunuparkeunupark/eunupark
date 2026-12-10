@@ -5,16 +5,20 @@
   },
   "rewrites": [
     {
+      "source": "/settings",
+      "destination": "/settings.html"
+    }
+  ],
+  "redirects": [
+    {
       "source": "/admin",
-      "destination": "/admin.html"
+      "destination": "https://admin.eunupark.com/manage",
+      "permanent": false
     },
     {
       "source": "/admin/(.*)",
-      "destination": "/admin.html"
-    },
-    {
-      "source": "/settings",
-      "destination": "/settings.html"
+      "destination": "https://admin.eunupark.com/$1",
+      "permanent": false
     }
   ]
 }
