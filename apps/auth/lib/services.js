@@ -13,11 +13,24 @@ export function cleanServices(raw) {
     .map((s) => ({ n: s.n.trim(), u: s.u, c: s.c }))
 }
 
-export function servicesHandler({ db, cors }) {
+// 공개(pub): 누구나. 비공개(priv): ?private=1 요청에서 서버가 관리자 세션을 확인했을 때만(아니면 빈 목록).
+export function servicesHandler({ db, cors, isAdmin = async () => false }) {
   return async (req, res) => {
-    cors(req, res)
+    const wantPrivate = req.query?.private === '1'
+    const allowed = cors(req, res, wantPrivate)
     if (req.method === 'OPTIONS') return res.status(204).end()
     if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' })
+    if (wantPrivate) {
+      res.setHeader('Cache-Control', 'no-store')
+      if (allowed === false) return res.status(403).json({ error: 'bad_origin' })
+      try {
+        if (!(await isAdmin(req))) return res.status(200).json({ services: [] })
+        const snap = await db().collection('wae_plan').doc('main').get()
+        return res.status(200).json({ services: (snap.exists && cleanServices(snap.get('priv'))) || [] })
+      } catch {
+        return res.status(200).json({ services: [] })
+      }
+    }
     try {
       const snap = await db().collection('wae_plan').doc('main').get()
       const services = snap.exists ? cleanServices(snap.get('pub')) : null

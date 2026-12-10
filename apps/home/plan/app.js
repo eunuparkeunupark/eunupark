@@ -1,7 +1,7 @@
 (function () {
   // Tree-diagram editor of a WhyMemo memo. It runs in an iframe: the memo page sends the saved state
   // ({ t: 'init', state, title, tpl }) and receives every change back as { t: 'state', state }.
-  var FIELDS = ['n', 's', 'm', 'u', 'c', 'p'];
+  var FIELDS = ['n', 's', 'm', 'u', 'c', 'p', 'q'];   // c = Public colour, q = Private colour
   var edit = true;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   var page = 1;
@@ -39,7 +39,7 @@
         var lk = g.id + ':label', items = [];
         for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
           var n = get(g.id, i, 'n');
-          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') ? svcUrl(n) : '', c: get(g.id, i, 'c') });
+          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') || get(g.id, i, 'q') ? svcUrl(n) : '', c: get(g.id, i, 'c'), q: get(g.id, i, 'q') });
         }
         out.push({ gid: g.id, name: st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, color: st.v[lk + '|color'] || g.color, items: items });
       });
@@ -88,6 +88,7 @@
     return plain ? span : '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + span + '</a>';
   }
 
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   var DEL_SVG = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   // a launched service lives at <name>.eunupark.com (letters and digits of the name, lower case)
   function svcUrl(n) { var h = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return h ? 'https://' + h + '.eunupark.com' : ''; }
@@ -95,18 +96,21 @@
 
   function cell(g, i) {
     var gid = g.id, key = gid + ':' + i;
-    var n = get(gid, i, 'n'), c = get(gid, i, 'c'), p = get(gid, i, 'p'), u = c ? svcUrl(n) : '';
+    var n = get(gid, i, 'n'), pc = get(gid, i, 'c'), q = get(gid, i, 'q'), p = get(gid, i, 'p');
+    var c = pc || q, priv = !pc && !!q, u = c ? svcUrl(n) : '';   // Private = only the admin sees it on eunupark.com
     var linked = !!(u && c), wip = !linked && !!p;
     var name = linked
       ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
       : '<span class="ed nm" style="' + (wip ? 'color:' + esc(p) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
     var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
-    return '<div class="col' + (selKey === key ? ' sel' : '') + (linked ? ' live' : '') + '" data-g="' + gid + '" data-i="' + i + '"' + (linked ? ' style="--sc:' + esc(c) + '"' : '') + '>' + hds +
+    return '<div class="col' + (selKey === key ? ' sel' : '') + (linked ? ' live' : '') + (linked && priv ? ' priv' : '') + '" data-g="' + gid + '" data-i="' + i + '"' + (linked ? ' style="--sc:' + esc(c) + '"' : '') + '>' + hds +
       '<div class="r1">' + name +
       '<div class="btns">' +
-      '<button type="button" class="lk' + (linked ? ' on' : '') + '" style="' + (linked ? 'background:' + esc(c) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Link (launched)">' + LINK_SVG + '</button>' +
+      '<button type="button" class="lk' + (pc ? ' on' : '') + '" style="' + (pc ? 'background:' + esc(pc) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Public" title="Public — everyone">' + LINK_SVG + '</button>' +
       '<button type="button" class="lk del" data-del="' + key + '" aria-label="Delete">' + DEL_SVG + '</button>' +
-      '</div></div>' +
+      '</div>' +
+      '<button type="button" class="lk pv' + (priv ? ' on' : '') + '" style="' + (priv ? 'background:' + esc(q) : '') + '" data-link="' + key + '" data-mode="priv" aria-label="Private" title="Private — only you">' + LOCK_SVG + '</button>' +
+      '</div>' +
       '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
       '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
   }
@@ -355,11 +359,11 @@
     }
     var b = e.target.closest('[data-link]');
     if (!b) return;
-    dKey = b.dataset.link; dMode = 'link';
+    dKey = b.dataset.link; dMode = b.dataset.mode === 'priv' ? 'priv' : 'link';
     var k = parseKey(dKey);
     dUrl.textContent = svcUrl(get(k[0], k[1], 'n')).replace('https://', '') || '이름을 먼저 입력';
-    dColor.value = get(k[0], k[1], 'c') || '#6699cc';
-    document.getElementById('dTitle').textContent = 'Launched \u2014 logo color';
+    dColor.value = get(k[0], k[1], dMode === 'priv' ? 'q' : 'c') || get(k[0], k[1], 'c') || get(k[0], k[1], 'q') || '#6699cc';
+    document.getElementById('dTitle').textContent = dMode === 'priv' ? 'Private \u2014 only you see it on eunupark.com' : 'Public \u2014 everyone sees it on eunupark.com';
     preview();
     dlg.showModal();
   });
@@ -371,11 +375,13 @@
   document.getElementById('dSave').addEventListener('click', function () {
     var k = parseKey(dKey), u = svcUrl(get(k[0], k[1], 'n'));
     if (!u) { dlg.close(); return; }
-    set(k[0], k[1], 'u', u); set(k[0], k[1], 'c', dColor.value); set(k[0], k[1], 'p', '');
+    set(k[0], k[1], 'u', u); set(k[0], k[1], 'p', '');
+    set(k[0], k[1], 'c', dMode === 'priv' ? '' : dColor.value);   // Public and Private exclude each other
+    set(k[0], k[1], 'q', dMode === 'priv' ? dColor.value : '');
     persist(); dlg.close(); render();
   });
   document.getElementById('dRemove').addEventListener('click', function () {
-    var k = parseKey(dKey); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', ''); set(k[0], k[1], 'p', '');
+    var k = parseKey(dKey); set(k[0], k[1], 'u', ''); set(k[0], k[1], 'c', ''); set(k[0], k[1], 'q', ''); set(k[0], k[1], 'p', '');
     persist(); dlg.close(); render();
   });
   document.getElementById('dCancel').addEventListener('click', function () { dlg.close(); });

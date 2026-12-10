@@ -12,7 +12,7 @@ function mock(method = 'GET') {
   }
   return { req: { method, headers: {} }, res }
 }
-const db = (pub, exists = true) => () => ({ collection: () => ({ doc: () => ({ get: async () => ({ exists, get: () => pub }) }) }) })
+const db = (pub, exists = true, priv) => () => ({ collection: () => ({ doc: () => ({ get: async () => ({ exists, get: (k) => (k === 'priv' ? priv : pub) }) }) }) })
 
 test('cleanServices: eunupark.com 링크와 색이 있는 것만 남긴다', () => {
   const out = cleanServices(JSON.stringify([
@@ -36,4 +36,26 @@ test('servicesHandler: 저장된 목록을 돌려주고, 없으면 null', async 
   ;({ req, res } = mock('POST'))
   await servicesHandler({ db: db(null), cors: () => {} })(req, res)
   assert.equal(res.code, 405)
+})
+
+test('servicesHandler: 비공개 목록은 관리자에게만, 공개 목록에는 절대 섞이지 않는다', async () => {
+  const priv = '[{"n":"Lab","u":"https://lab.eunupark.com","c":"#123456"}]'
+  const pub = '[{"n":"Memo","u":"https://memo.eunupark.com","c":"#679acc"}]'
+  const run = async (query, isAdmin) => {
+    const { req, res } = mock(); req.query = query
+    await servicesHandler({ db: db(pub, true, priv), cors: () => true, isAdmin })(req, res)
+    return res
+  }
+  let res = await run({}, async () => true)
+  assert.deepEqual(res.body.services.map((s) => s.n), ['Memo'])                       // 관리자여도 기본 요청은 공개만
+  res = await run({ private: '1' }, async () => true)
+  assert.deepEqual(res.body.services.map((s) => s.n), ['Lab'])
+  assert.equal(res.headers['cache-control'], 'no-store')
+  res = await run({ private: '1' }, async () => false)
+  assert.deepEqual(res.body, { services: [] })                                        // 관리자가 아니면 빈 목록
+  res = await run({ private: '1' }, async () => { throw new Error('bad cookie') })
+  assert.deepEqual(res.body, { services: [] })                                        // 쿠키 오류도 빈 목록
+  const { req, res: r2 } = mock(); req.query = { private: '1' }
+  await servicesHandler({ db: db(pub, true, priv), cors: () => false, isAdmin: async () => true })(req, r2)
+  assert.equal(r2.code, 403)                                                          // 허용되지 않은 Origin
 })

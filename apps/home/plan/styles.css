@@ -397,3 +397,9 @@ body.tablepage main { padding: 14px 12px 8px; }
 .col.live .r2 { background: color-mix(in srgb, var(--sc), #fff 75%); }
 .col.live .r3 { background: color-mix(in srgb, var(--sc), #fff 90%); }
 .col.live .btns .lk.on { box-shadow: 0 0 0 1.5px #fff; }
+
+/* Private button (left of the name) and Private cells (striped fill) */
+.r1 .lk.pv { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); width: calc(var(--fs) * 1.25); height: calc(var(--fs) * 1.25); opacity: 0; transition: opacity .15s; }
+.r1 .lk.pv svg { width: calc(var(--fs) * .7); height: calc(var(--fs) * .7); }
+.col:hover .r1 .lk.pv, .r1 .lk.pv.on { opacity: 1; }
+.col.priv .r1 { background: repeating-linear-gradient(135deg, var(--sc) 0 7px, color-mix(in srgb, var(--sc), #000 22%) 7px 14px); }
