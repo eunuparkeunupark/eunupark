@@ -198,18 +198,24 @@ window.addEventListener('message', (e) => {
     saveT = setTimeout(save, 600);
   }
 });
-// 메인(eunupark.com) 태그용: 링크·색이 정해진 서비스만 [{n,u,c}]. auth 의 /api/services 가 이것만 공개한다.
-function publicServices() {
-  const out = [];
+// 메인(eunupark.com) 태그용: 링크·색이 정해진 서비스만 [{n,u,c}].
+// pub = Public(누구나 보는 목록), priv = Private(관리자 세션에서만 /api/services?private=1 로 내려간다).
+function serviceLists() {
+  const pub = [], priv = [];
   try {
-    for (const g of frame.contentWindow.APP.table()) for (const it of g.items) if (it.n && it.u && it.c) out.push({ n: it.n, u: it.u, c: it.c });
+    for (const g of frame.contentWindow.APP.table()) for (const it of g.items) {
+      if (!it.n || !it.u) continue;
+      if (it.c) pub.push({ n: it.n, u: it.u, c: it.c });
+      else if (it.q) priv.push({ n: it.n, u: it.u, c: it.q });
+    }
   } catch {}
-  return out;
+  return { pub, priv };
 }
 async function save() {
   try {
     const { db } = await fbInit();
-    await setDoc(doc(db, 'wae_plan', 'main'), { state: JSON.stringify(planState), pub: JSON.stringify(publicServices()), updated: Date.now() });
+    const { pub, priv } = serviceLists();
+    await setDoc(doc(db, 'wae_plan', 'main'), { state: JSON.stringify(planState), pub: JSON.stringify(pub), priv: JSON.stringify(priv), updated: Date.now() });
   } catch { /* 다음 변경 때 다시 시도 */ }
 }
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });

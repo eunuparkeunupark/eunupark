@@ -96,11 +96,11 @@
   function miniHTML() {
     var tab = APP.table ? APP.table() : [];
     var cells = tab.map(function (g) {
-      var live = g.items.filter(function (it) { return it.u && it.c; });
-      var dots = g.items.map(function (it) { return '<i style="background:' + esc(it.u && it.c ? it.c : '#d4d4d4') + '"></i>'; }).join('');
+      var live = g.items.filter(function (it) { return it.u && (it.c || it.q); });
+      var dots = g.items.map(function (it) { return '<i style="background:' + esc(it.u && (it.c || it.q) ? (it.c || it.q) : '#d4d4d4') + '"></i>'; }).join('');
       var names = live.slice(0, 2).map(function (it) {
         var m = /^(Why)(.+)$/.exec(it.n);
-        return '<span class="ln">' + (m ? esc(m[1]) + '<b style="color:' + esc(it.c) + '">' + esc(m[2]) + '</b>' : esc(it.n)) + '</span>';
+        return '<span class="ln">' + (m ? esc(m[1]) + '<b style="color:' + esc(it.c || it.q) + '">' + esc(m[2]) + '</b>' : esc(it.n)) + '</span>';
       }).join('');
       return '<div class="mc" style="--sc:' + esc(g.color || '#eee') + '"><div class="mn">' + esc(g.name) + '<em>' + g.items.length + '</em></div>' +
         '<div class="md">' + dots + '</div>' + names + '</div>';

@@ -42,3 +42,6 @@ body { margin: 0; background: #fff; color: #111; font-family: var(--w-font); ove
   .tags { top: 150px; gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .banner a, .tag { animation: none; } }
+
+/* Private services (only the admin sees them): striped fill */
+.tag.priv { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0) 0 calc(14 * var(--t)), rgba(0,0,0,.16) calc(14 * var(--t)) calc(28 * var(--t))); background-color: var(--c); }
