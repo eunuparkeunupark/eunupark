@@ -12,7 +12,7 @@ export interface AbilityInfo {
 
 export interface HeroInfo {
   id: string;
-  name: string; // "Why" + suffix
+  name: string; // 표시 이름
   color: string; // 머리 아이콘 원 색
   icon: IconKind;
   model: ModelId;
@@ -25,19 +25,19 @@ const SKIN = { Skin: '#eee5dc', Socks: '#f2efe9', Shoes: '#1b1b1b', Eyes: '#1111
 
 export const HEROES: HeroInfo[] = [
   {
-    id: 'whyhot', name: 'WhyHot', color: '#de5a3e', icon: 'flame', model: 'Male_Casual', playable: false, abilities: [],
+    id: 'whyhot', name: 'Hot', color: '#de5a3e', icon: 'flame', model: 'Male_Casual', playable: false, abilities: [],
     colors: { ...SKIN, Shirt: '#c8151c', Pants: '#222326', Hair: '#2a1d14' },
   },
   {
-    id: 'whyinvest', name: 'WhyInvest', color: '#6cc070', icon: 'dollar', model: 'Male_Suit', playable: false, abilities: [],
+    id: 'whyinvest', name: 'Invest', color: '#6cc070', icon: 'dollar', model: 'Male_Suit', playable: false, abilities: [],
     colors: { ...SKIN, Shirt: '#2f6f45', Pants: '#22262a', Details: '#e8e8e8' },
   },
   {
-    id: 'whymemo', name: 'WhyMemo', color: '#6699cc', icon: 'pencil', model: 'Male_LongSleeve', playable: false, abilities: [],
+    id: 'whymemo', name: 'Memo', color: '#6699cc', icon: 'pencil', model: 'Male_LongSleeve', playable: false, abilities: [],
     colors: { ...SKIN, Shirt: '#3f6fa8', Pants: '#2a2d33' },
   },
   {
-    id: 'whystudy', name: 'WhyStudy', color: '#f5c518', icon: 'book', model: 'Male_Shirt', playable: true,
+    id: 'whystudy', name: 'Study', color: '#f5c518', icon: 'book', model: 'Male_Shirt', playable: true,
     colors: { ...SKIN, Shirt: '#ecb92a', Shirt2: '#d29f17', Pants: '#38383f', Hair: '#3a2a18', Hair2: '#3a2a18' },
     abilities: [
       {
@@ -58,7 +58,7 @@ export const HEROES: HeroInfo[] = [
     ],
   },
   {
-    id: 'whyconnect', name: 'WhyConnect', color: '#6fa3ad', icon: 'globe', model: 'Male_Shirt', playable: false, abilities: [],
+    id: 'whyconnect', name: 'Connect', color: '#6fa3ad', icon: 'globe', model: 'Male_Shirt', playable: false, abilities: [],
     colors: { ...SKIN, Shirt: '#3f8794', Shirt2: '#336f7a', Pants: '#2b2b30' },
   },
 ];

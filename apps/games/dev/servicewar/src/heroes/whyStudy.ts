@@ -5,7 +5,7 @@ import { CONFIG } from '../config';
 import type { Character, Kit, KitHud } from '../entities/Character';
 import type { World } from '../match/World';
 
-/** WhyStudy 수치 (밸런스 조정은 여기서) */
+/** Study 수치 (밸런스 조정은 여기서) */
 export const WHY_STUDY = {
   bookDamage: 12,
   attackCooldown: 0.45,
@@ -24,7 +24,7 @@ export const WHY_STUDY = {
   ultMoveMultiplier: 0.5,
 };
 
-export class WhyStudyKit implements Kit {
+export class StudyKit implements Kit {
   attackCd = 0;
   skillCd = 0;
   remind = 0;

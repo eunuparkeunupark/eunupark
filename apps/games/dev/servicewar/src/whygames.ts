@@ -1,4 +1,4 @@
-/** WhyGames 허브 공용 스크립트(shared/whygames.js) 연동. 없으면(로컬 dev) 기본값 사용 */
+/** Games 허브 공용 스크립트(shared/whygames.js) 연동. 없으면(로컬 dev) 기본값 사용 */
 export const GAME_ID = 'servicewar';
 
 interface WG {

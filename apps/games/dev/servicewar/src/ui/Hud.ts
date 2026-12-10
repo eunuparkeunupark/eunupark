@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { iconDataUrl, SVG } from '../assets/Icons';
 import type { Character } from '../entities/Character';
 import { TEAM_COLORS } from '../entities/Character';
-import type { WhyStudyKit } from '../heroes/whyStudy';
+import type { StudyKit } from '../heroes/whyStudy';
 import { WHY_STUDY } from '../heroes/whyStudy';
 import type { Match } from '../match/Match';
 
@@ -41,7 +41,7 @@ export class Hud {
   constructor(parent: HTMLElement) {
     const study = { icon: iconDataUrl('book', '#f5c518', 96) };
     const hpCard = h('div', 'hp-card');
-    hpCard.innerHTML = `<img src="${study.icon}" alt=""><div class="hp-col"><div class="hp-name">WhyStudy</div></div>`;
+    hpCard.innerHTML = `<img src="${study.icon}" alt=""><div class="hp-col"><div class="hp-name">Study</div></div>`;
     const bar = h('div', 'hp-bar');
     bar.append(this.hpFill);
     hpCard.querySelector('.hp-col')!.append(bar, this.hpText);
@@ -151,7 +151,7 @@ export class Hud {
 
   updateMatch(match: Match, follow: Character, aim: Character | null) {
     const p = follow;
-    const kit = p.kit as WhyStudyKit;
+    const kit = p.kit as StudyKit;
     const hud = kit.hud();
     this.hpFill.style.width = `${(p.hp / p.maxHp) * 100}%`;
     this.hpFill.classList.toggle('low', p.hp < p.maxHp * 0.3);

@@ -151,8 +151,7 @@ export class Lobby {
   }
 
   private heroLabel(name: string) {
-    const suffix = name.replace(/^Why/, '');
-    return `<span><span class="why">Why</span>${suffix}</span>`;
+    return `<span>${name}</span>`;
   }
 
   render() {
@@ -176,12 +175,12 @@ export class Lobby {
     this.root.innerHTML = `
       ${this.nav()}
       <div class="profile card">
-        ${pf.picture ? `<img class="avatar" src="${pf.picture}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">Why<br>Google<br>Profile</div>`}
+        ${pf.picture ? `<img class="avatar" src="${pf.picture}" alt="" referrerpolicy="no-referrer">` : `<div class="avatar">Google<br>Profile</div>`}
         <div><div class="pname"></div><div class="prank"><b style="color:${pf.tier.color}">${pf.tier.name}</b> ${pf.trophies} 🏆</div></div>
       </div>
       <div class="hint">드래그로 회전</div>
       <div class="corner-left">
-        <a class="pill" href="../#games">← WhyGames</a>
+        <a class="pill" href="../#games">← Games</a>
         <button class="pill" data-soon="Records">Records</button>
         <button class="pill" data-act="settings">Settings</button>
       </div>

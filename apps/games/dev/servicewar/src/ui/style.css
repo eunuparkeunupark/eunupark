@@ -58,7 +58,6 @@ button { font-family: inherit; cursor: pointer; }
 .hc-name { position: absolute; bottom: 8px; left: 0; right: 0; font-family: var(--serif); font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 2px; color: #111; }
 .hc-badge { width: 16px; height: 16px; }
 .hero-card.soon { background: #666; }
-.why { font-family: var(--serif); }
 .abilities-panel { position: absolute; right: 54px; top: 148px; width: 510px; display: flex; flex-direction: column; gap: 26px; pointer-events: auto; }
 .ability { display: flex; gap: 10px; }
 .ab-icon { width: 104px; height: 110px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }

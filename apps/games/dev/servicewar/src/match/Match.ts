@@ -8,7 +8,7 @@ import { BotController } from '../controllers/BotController';
 import { PlayerController } from '../controllers/PlayerController';
 import { Character, type Team } from '../entities/Character';
 import { HEROES, heroById } from '../heroes/roster';
-import { WHY_STUDY, WhyStudyKit } from '../heroes/whyStudy';
+import { WHY_STUDY, StudyKit } from '../heroes/whyStudy';
 import type { Hud } from '../ui/Hud';
 import { buildArena, spawnPoint } from '../world/Arena';
 import { reportResult } from '../whygames';
@@ -80,7 +80,7 @@ export class Match implements World {
 
   private addCharacter(c: Character, pos: THREE.Vector3) {
     c.position.copy(pos);
-    c.kit = new WhyStudyKit(c, this);
+    c.kit = new StudyKit(c, this);
     c.addTo(this.scene);
     this.characters.push(c);
     this.spawns.set(c, pos.clone());
@@ -172,7 +172,7 @@ export class Match implements World {
     }
     const fp = this.rig.firstPerson && follow === this.player && this.player.alive;
     for (const c of this.characters) c.setFirstPerson(fp && c === this.player);
-    const kit = follow.kit as WhyStudyKit | null;
+    const kit = follow.kit as StudyKit | null;
     const moving = Math.abs(follow.intent.moveX) + Math.abs(follow.intent.moveZ) > 0;
     this.rig.update(follow, dt, moving, (kit?.remind ?? 0) > 0, fp);
 

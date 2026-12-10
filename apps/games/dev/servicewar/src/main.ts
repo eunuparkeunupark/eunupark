@@ -25,7 +25,7 @@ let match: Match | null = null;
 
 const loading = document.createElement('div');
 loading.className = 'loading';
-loading.innerHTML = `<div class="logo">Service War</div><div class="by">WhyGames</div><div class="lbar"><div></div></div>`;
+loading.innerHTML = `<div class="logo">Service War</div><div class="by">Games</div><div class="lbar"><div></div></div>`;
 ui.append(loading);
 
 function resize() {

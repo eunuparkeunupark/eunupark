@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Character } from '../entities/Character';
-import type { WhyStudyKit } from '../heroes/whyStudy';
+import type { StudyKit } from '../heroes/whyStudy';
 import type { World } from '../match/World';
 
 export type BotMode = 'fight' | 'strafe' | 'idle';
@@ -66,11 +66,11 @@ export class BotController {
     // 조준: 몸통 + 오차 + 약간의 리드
     it.aimPoint.copy(t.chest()).add(this.aimError.clone().multiplyScalar(Math.min(1.5, dist / 10)));
     const facing = Math.abs(dy) < 0.35;
-    const kit0 = c.kit as WhyStudyKit | null;
+    const kit0 = c.kit as StudyKit | null;
     // 궁 중엔 띄엄띄엄 레이저
     it.attack = facing && dist < 40 && (!kit0 || kit0.ult <= 0 || Math.random() < dt * 2.2);
 
-    const kit = c.kit as WhyStudyKit | null;
+    const kit = c.kit as StudyKit | null;
     if (kit) {
       const recentlyHit = this.world.time - c.lastDamagedAt < 1;
       if (c.hp < c.maxHp * 0.4 && recentlyHit && kit.skillCd <= 0 && kit.ult <= 0 && Math.random() < dt * 2) it.skill = true;
