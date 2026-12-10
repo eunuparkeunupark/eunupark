@@ -1,4 +1,4 @@
-/* WhyGames character for ES-module pages (three 0.160 via import map). The shared logic lives in
+/* Games character for ES-module pages (three 0.160 via import map). The shared logic lives in
    character-core.js, which Basketball and Badminton (r128, classic scripts) load directly.
 
    import { createCharacter, kit, DEFAULT_LOOK, OPTIONS } from "/shared/character.js";

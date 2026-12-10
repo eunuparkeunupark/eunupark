@@ -1,4 +1,4 @@
-# WhyStudy
+# Study
 
 SAT practice-test builder built on top of the College Board Question Bank.
 

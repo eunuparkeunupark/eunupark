@@ -1,4 +1,4 @@
-// Vercel serverless function: proxies Anthropic API calls for WhyStudy (the API key never reaches the browser).
+// Vercel serverless function: proxies Anthropic API calls for Study (the API key never reaches the browser).
 // Env vars (Vercel → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY   required
 //   AI_MODEL_FAST       optional, default claude-haiku-5-5   (word translation)

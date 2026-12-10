@@ -46,7 +46,7 @@
   // ---------- i18n ----------
   const I18N = {
     ko: {
-      logoAria: 'WhyInvest 홈', placeholder: '어떤 종목이 궁금하세요?', searchAria: '종목 검색', hero: '아직 즐겨찾기한 종목이 없습니다',
+      logoAria: 'Invest 홈', placeholder: '어떤 종목이 궁금하세요?', searchAria: '종목 검색', hero: '아직 즐겨찾기한 종목이 없습니다',
       signin: 'Google 로그인', signout: '로그아웃', back: '목록', pages: '페이지',
       chartEmpty: '차트 데이터 없음', chartAria: (s, r) => `${s} ${r} 차트`, loading: '불러오는 중…', retry: '다시 시도',
       noEvents: '관련 사건(뉴스) 없음', score: '뉴스 점수', verdict: '종합 판단', sell: '매도', hold: '관망', buy: '매수',
@@ -92,7 +92,7 @@
 
     },
     en: {
-      logoAria: 'WhyInvest home', placeholder: 'Which stock are you curious about?', searchAria: 'Search stocks', hero: 'No favorite stocks yet',
+      logoAria: 'Invest home', placeholder: 'Which stock are you curious about?', searchAria: 'Search stocks', hero: 'No favorite stocks yet',
       signin: 'Sign in with Google', signout: 'Sign out', back: 'List', pages: 'Pages',
       chartEmpty: 'No chart data', chartAria: (s, r) => `${s} ${r} chart`, loading: 'Loading…', retry: 'Retry',
       noEvents: 'No related news', score: 'News score', verdict: 'Verdict', sell: 'Sell', hold: 'Hold', buy: 'Buy',

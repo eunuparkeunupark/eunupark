@@ -1,4 +1,4 @@
-// WhyConnect front-end: tiny hash router + vanilla DOM (no build step).
+// Connect front-end: tiny hash router + vanilla DOM (no build step).
 import * as data from './data.js';
 import { storageEnabled } from './firebase-config.js';
 import { renderComposer } from './composer.js';
@@ -383,7 +383,7 @@ async function viewPost(id) {
         h('div', { class: 'media' }, media),
         h('div', { class: 'side' }, authorEl, h('h1', { class: 'post-title' }, post.title), statsRow, list, compose))));
   }
-  document.title = `${post.title} · WhyConnect`;
+  document.title = `${post.title} · Connect`;
 
   const seenKey = `wc-viewed-${post.id}`;
   let seen = false;
@@ -400,7 +400,7 @@ async function route() {
   const token = ++routeToken;
   cleanup(); cleanup = () => {};
   closeModal();
-  document.title = 'WhyConnect';
+  document.title = 'Connect';
   const [, kind, arg] = location.hash.match(/^#\/(u|p)\/([^/?#]+)/) || [];
   window.scrollTo(0, 0);
   $('#new-post').hidden = location.hash === '#/new';
@@ -413,7 +413,7 @@ async function route() {
   else if (kind === 'u') { await viewFeed({ username: decodeURIComponent(arg) }); }
   else await viewFeed({ home: true });
   if (token !== routeToken) return;
-  if (kind === 'u') document.title = `${$('.profile h1')?.textContent || 'Profile'} · WhyConnect`;
+  if (kind === 'u') document.title = `${$('.profile h1')?.textContent || 'Profile'} · Connect`;
 }
 
 window.addEventListener('hashchange', route);

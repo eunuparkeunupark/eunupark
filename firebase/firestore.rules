@@ -392,7 +392,7 @@ service cloud.firestore {
     }
 
     // ---- notifications: 받는 사람만 읽고 지움 ----
-    // 임시: WhyDaily(옛 이름) 시절 내 일기를 WhyDiary 로 가져오기 위한 읽기 전용. 본인 글만, 쓰기 불가. daily_* 를 지우면 이 블록도 뺀다.
+    // 임시: Daily(옛 이름) 시절 내 일기를 Diary 로 가져오기 위한 읽기 전용. 본인 글만, 쓰기 불가. daily_* 를 지우면 이 블록도 뺀다.
     match /daily_entries/{entryId} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
       match /photos/{photoId} {

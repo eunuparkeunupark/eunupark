@@ -1,4 +1,4 @@
-// WhyGames · Networth AI 함수 공용 코드 (Vercel Functions, CommonJS)
+// Games · Networth AI 함수 공용 코드 (Vercel Functions, CommonJS)
 // 환경변수 (Vercel → whygames → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY  필수. 없으면 503 → 게임은 로컬 Director로 진행
 //   NETWORTH_PASS      선택. AI 사용 비밀번호 (임시 기본값 1010)

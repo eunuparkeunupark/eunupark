@@ -2,7 +2,7 @@
   "name": "whydiary",
   "version": "0.1.0",
   "private": true,
-  "description": "WhyDiary - a diary SNS",
+  "description": "Diary - a diary SNS",
   "type": "module",
   "scripts": {
     "start": "serve public -l 3000",

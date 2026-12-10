@@ -1,4 +1,4 @@
-/* WhyGames character core. Works with any three.js build (r128 global THREE in Basketball/Badminton,
+/* Games character core. Works with any three.js build (r128 global THREE in Basketball/Badminton,
    0.160 ES modules in the hub and Boxing), so it takes THREE, a GLTFLoader class and SkeletonUtils.clone.
 
    Classic script:  WhyCharacterKit(THREE, THREE.GLTFLoader, THREE.SkeletonUtils.clone)

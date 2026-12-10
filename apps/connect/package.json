@@ -1,7 +1,7 @@
 {
   "name": "whyconnect",
   "version": "0.1.0",
-  "description": "WhyConnect - a photo & video SNS",
+  "description": "Connect - a photo & video SNS",
   "scripts": {
     "start": "serve public -l 3000",
     "dev": "serve public -l 3000",

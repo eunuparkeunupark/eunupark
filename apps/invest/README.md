@@ -1,4 +1,4 @@
-# WhyInvest $
+# Invest $
 
 주가 + 사건(뉴스) + 매도/관망/매수 비율을 한 화면에 보여주는 대시보드. 의존성 없음 (Node ≥ 18).
 
@@ -126,7 +126,7 @@ firestore.rules  Firestore 보안 규칙
 - 생성: 출력 한도 32,000토큰, 추론 low, 기업 업종당 ≤5. 잘리면(`max_tokens`) 사건 3개로 줄여 자동 재시도. 실패 후 15분 대기, 하루 최대 3회, Firestore `lock` 으로 동시 생성 방지.
 - 진단: `/api/health` 의 `issues.US|KR` (`count`, `ms`, `reduced`, `error`, `errorAt`).
 
-## 디자인 (WhyStudy 디자인 시스템)
+## 디자인 (Study 디자인 시스템)
 - `public/style.css` 맨 위 `:root` 토큰만 사용: 색(중립 + 포인트 초록 `--accent`(#6cc373, 로고 `$` 박스색) + 상태색 ok/bad/warn/info), 글자 5단계(12/14/16/20/28), 둥글기 4종(8/12/16/pill), 간격 4의 배수.
 - 로고: 공통 규격 텍스트 로고(Outfit). 탭 아이콘 `public/favicon.svg`·`apple-touch-icon.png` 은 `scripts/make-icons.py` 로 만든다.
 - 부품: `.btn`(알약·흰 바탕·테두리, primary=검정), `.pillgroup`(고르는 선택지: 시장·기간·뉴스 필터·페이지), `.seg`(화면 전환: ♥/?), `.card`, 배지(원 안 글자).

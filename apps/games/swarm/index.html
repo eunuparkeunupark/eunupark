@@ -790,7 +790,7 @@ function guestJoin(code,tries=0){NET.joining=true;NET.host=false;NET.code=code;N
 function hostGone(c){if(NET.hc!==c)return;const was=NET.on;NET.hc=null;try{NET.peer&&NET.peer.destroy()}catch(_){}NET.peer=null;NET.lobby=[];
   if(was){toMenu(true);flash('리더와 연결이 끊겼어요',2)}NET.note='리더와 연결이 끊겼어요';renderMenu();
   setTimeout(()=>{const c2=hubCode();if(c2&&!NET.hc&&!NET.host&&!NET.joining&&!NET.blocked)guestJoin(c2)},1500)}
-/* party membership comes from the WhyGames hub (shared/whygames.js); its code doubles as the WebRTC room id */
+/* party membership comes from the Games hub (shared/whygames.js); its code doubles as the WebRTC room id */
 function syncParty(){const hp=window.WhyParty&&WhyParty.current;
   if(!hp||!hasParty()){if(NET.code)netReset();renderMenu();return}
   if(WhyParty.isHost&&hp.game!=='swarm')WhyParty.setGame('swarm','lobby').catch(()=>{});

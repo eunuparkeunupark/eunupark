@@ -71,7 +71,7 @@ async function loadMembers() {
   renderRows();
 }
 
-const short = (h) => h.replace(/\.eunupark\.com$/, '').replace(/^eunupark\.com$/, 'main');
+const short = (h) => h.replace(/\.eunupark\.com$/, '').replace(/^eunupark\.com$/, 'main').replace(/^why(?!hot$)(?=[a-z0-9])/, '');   // 옛 why<앱> 기록도 현재 이름으로
 function match(m) {
   if (!filter) return true;
   const q = filter.toLowerCase();
@@ -92,7 +92,7 @@ function renderRows() {
     const acts = self ? '<span class="me">나</span>' : (m.status
       ? `<button data-a="clear" data-u="${esc(m.uid)}">해제</button>`
       : `<button data-a="suspend" data-u="${esc(m.uid)}">정지</button><button class="danger" data-a="ban" data-u="${esc(m.uid)}">밴</button>`);
-    return `<tr><td class="num">${list.length - i}</td><td><span class="who">${av}${esc(m.name || '')}</span></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc((m.services || []).map(short).join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="num">${list.length - i}</td><td><span class="who">${av}${esc(m.name || '')}</span></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join('');
 }
 $('q').addEventListener('input', (e) => { filter = e.target.value.trim(); renderRows(); });
@@ -149,7 +149,7 @@ async function apply(body) {
 
 // ================= Plan =================
 // 편집기(plan/)는 iframe. 상태는 Firestore wae_plan/main 에 저장한다(관리자만 읽고 쓰는 규칙).
-// 처음 열 때 저장된 게 없으면, 예전에 WhyMemo 에 만들어 둔 "Wae" 트리 메모(users/{uid}/memos/wae-tree)를 가져온다.
+// 처음 열 때 저장된 게 없으면, 예전에 Memo 에 만들어 둔 "Wae" 트리 메모(users/{uid}/memos/wae-tree)를 가져온다.
 let fb = null, planUser = null, frameReady = false, planState = null, planLoaded = false, saveT = null;
 const frame = $('planFrame');
 
@@ -169,7 +169,7 @@ async function loadPlan() {
   const { db, uid } = await fbInit();
   const cur = await getDoc(doc(db, 'wae_plan', 'main'));
   if (cur.exists()) { try { return JSON.parse(cur.data().state); } catch {} }
-  try {   // 예전 WhyMemo 의 Wae 트리 메모에서 이어받기
+  try {   // 예전 Memo 의 Wae 트리 메모에서 이어받기
     const old = await getDoc(doc(db, 'users', uid, 'memos', 'wae-tree'));
     if (old.exists()) { const t = JSON.parse(old.data().tree || 'null'); if (t && t.tree) return t; }
   } catch {}

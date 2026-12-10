@@ -1,10 +1,10 @@
-// WhyDiary SSO + 공통 셸(로그인 게이트, 오른쪽 위 프로필, + 버튼) 브라우저 테스트
+// Diary SSO + 공통 셸(로그인 게이트, 오른쪽 위 프로필, + 버튼) 브라우저 테스트
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
 const base = 'http://whydiary.eunupark.com:8773';
-// WhyDiary 는 로그인 전에도 피드를 보여 준다(게이트 대신 오른쪽 위 Sign in 버튼). 더 읽기·좋아요·댓글·쓰기에서 로그인 창.
+// Diary 는 로그인 전에도 피드를 보여 준다(게이트 대신 오른쪽 위 Sign in 버튼). 더 읽기·좋아요·댓글·쓰기에서 로그인 창.
 const loggedOutView = async (page) => !(await gateShown(page)) && (await page.locator('#account button', { hasText: 'Sign in' }).count()) === 1 && (await page.locator('.w-avatar').count()) === 0;
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,

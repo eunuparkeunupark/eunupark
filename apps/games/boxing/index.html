@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=DM+Serif+Display&family=Inter:wght@400;500;600;800;900&family=Silkscreen&family=Pacifico&display=swap">
 <style>
-/* Layout: full-screen game canvas; menu chrome pinned to corners like the WhyGames mockup */
+/* Layout: full-screen game canvas; menu chrome pinned to corners like the Games mockup */
 :root{
   --blue-hi:#1478d4; --blue:#0b5fb3; --blue-lo:#05305f;
   --card:#f1f1f1; --card-edge:#cfd3d8; --ink:#101214; --muted:#5b6470;
@@ -420,7 +420,7 @@ const RJ=kit.J;
 // palette slots: skin, hair, gloves, wrist tape, shorts, waistband, shoes, soles
 const PAL_PLAYER=['#eeeeee','#141414','#d40000','#ffffff','#0d58a6','#d40000','#151515','#f2f2f2'];
 const PAL_OPP=['#e2e2e2','#141414','#d40000','#ffffff','#cc0000','#f4f4f4','#151515','#f2f2f2'];
-// the WhyGames block head: flat box, brow ledge, T nose
+// the Games block head: flat box, brow ledge, T nose
 function pixelMat(color){const m=new THREE.MeshLambertMaterial({color,flatShading:true});
   m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     sh.fragmentShader='varying vec3 vP;\nfloat h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=0.9+0.14*h3(floor(vP*44.0));')};return m}
@@ -510,7 +510,7 @@ class Boxer{
     if(this.av){this.root.updateMatrixWorld(true);this.av.sync()}
   }
 }
-/* ---- WhyGames character: the boxer rig above keeps animating (hidden); the player's 3D character copies its pose ---- */
+/* ---- Games character: the boxer rig above keeps animating (hidden); the player's 3D character copies its pose ---- */
 const ARM_RE=/^(UpperArm|LowerArm|Palm|MiddleHand|Fingers|Thumb)/,HEAD_RE=/^(Head|Neck)/,BODY_RE=/^(Body|Hips|Abdomen|Torso|Shoulder)/;
 const gloveGeo=new THREE.SphereGeometry(1,10,8),cuffGeo=new THREE.CylinderGeometry(1,1,1,10);
 function boxLook(look,pal){return Object.assign({},look||{},{shirt:'none',pants:pal[4]})}
@@ -1456,7 +1456,7 @@ function renderParty(){
   const note=Party.note||(Party.host?(Party.members.length>1?'Press START to begin the match.':'Share this code. Friends join from the Games menu.'):'Waiting for the leader to start…');
   p.innerHTML=`<h3>Party</h3><div class="code" id="pCodeBar">${Party.code.split('').join(' ')}</div><div class="mems">${rows}</div><div class="note ${Party.err?'err':''}">${esc(note)}</div><div class="pbtns"><button class="pb" id="pLeave">Leave</button><button class="pb" id="pCopy">Copy code</button></div>`;
   $('pLeave').onclick=()=>{WhyParty.leave().catch(()=>{})};$('pCopy').onclick=()=>{try{navigator.clipboard.writeText(Party.code);$('pCopy').textContent='Copied'}catch(e){}};playBtnLabel()}
-/* Party membership comes from the WhyGames hub (shared/whygames.js). The hub party code doubles as the WebRTC room id. */
+/* Party membership comes from the Games hub (shared/whygames.js). The hub party code doubles as the WebRTC room id. */
 function hostParty(code,tries=0){
   partyReset();
   Party.host=true;Party.code=code;Party.cardOpen=true;Party.members=[{name:myName(),leader:true,me:true}];Party.note='Opening party…';Party.mode='';renderParty();

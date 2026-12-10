@@ -57,4 +57,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`WhyInvest → http://localhost:${PORT}${FORCE_DEMO ? '  (DEMO 모드)' : ''}`));
+server.listen(PORT, () => console.log(`Invest → http://localhost:${PORT}${FORCE_DEMO ? '  (DEMO 모드)' : ''}`));

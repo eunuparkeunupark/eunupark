@@ -1,6 +1,6 @@
-// WhyDaily(옛 이름) → WhyDiary 데이터 합치기: daily_* 를 diary_* 로 옮긴다. 이미 diary_* 에 있는 것은 건드리지 않는다.
+// Daily(옛 이름) → Diary 데이터 합치기: daily_* 를 diary_* 로 옮긴다. 이미 diary_* 에 있는 것은 건드리지 않는다.
 //
-// - 프로필(daily_users / daily_usernames): WhyDiary 에 아직 없는 사람만 복사. 이미 있으면 지금 프로필 그대로.
+// - 프로필(daily_users / daily_usernames): Diary 에 아직 없는 사람만 복사. 이미 있으면 지금 프로필 그대로.
 // - 일기(daily_entries): 이미 있으면(앱이 가져온 글) 번호(seq)는 그대로. 없으면 복사하고 그 사람 번호 뒤로 이어 붙인다.
 //   하위 likes / views / comments / photos 는 없는 문서만 복사. 끝으로 좋아요·댓글 수는 실제 문서 수로, 조회수는 옛 값과 비교해 큰 쪽으로 맞춘다.
 // - 팔로우(daily_follows), 알림(daily_notifs): 없는 것만 복사.
@@ -38,7 +38,7 @@ for (const d of (await db.collection('daily_users').get()).docs) {
   if (diaryUsers.has(d.id)) continue;
   const u = d.data();
   const owner = diaryNames.get(u.username);
-  if (owner && owner !== d.id) { console.warn(`! 사용자명 ${u.username} 은 WhyDiary 에서 다른 사람이 쓰고 있어 ${d.id} 프로필을 건너뜀`); continue; }
+  if (owner && owner !== d.id) { console.warn(`! 사용자명 ${u.username} 은 Diary 에서 다른 사람이 쓰고 있어 ${d.id} 프로필을 건너뜀`); continue; }
   newUsers.add(d.id);
   postCount.set(d.id, 0);
   put(`diary_users/${d.id}`, { ...u, postCount: 0 }, 'profiles');

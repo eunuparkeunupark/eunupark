@@ -1,4 +1,4 @@
-// WhyDiary front-end: tiny hash router + vanilla DOM (no build step). Structure follows apps/connect.
+// Diary front-end: tiny hash router + vanilla DOM (no build step). Structure follows apps/connect.
 import * as data from './data.js';
 import { renderComposer } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
@@ -461,7 +461,7 @@ async function viewProfile(username) {
     [rel, counts] = await Promise.all([data.relation(profile.id), data.followCounts(profile.id)]);
     entries = await data.listUserEntries(profile.id, rel);
   } catch (e) { return status('error-box', errText(e)); }
-  document.title = `${profile.name} · WhyDiary`;
+  document.title = `${profile.name} · Diary`;
 
   let tab = 'photo';
   try { tab = sessionStorage.getItem('wd-tab') || 'photo'; } catch { /* noop */ }
@@ -519,7 +519,7 @@ async function viewEntry(id) {
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this diary.' : errText(e));
   }
   if (!entry) return status('error-box', 'Diary not found');
-  document.title = `${seqLabel(entry)}: ${entry.title} · WhyDiary`;
+  document.title = `${seqLabel(entry)}: ${entry.title} · Diary`;
   const rest = h('div', { class: 'feed rest' });
   app.replaceChildren(h('div', { class: 'feed' },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
@@ -537,7 +537,7 @@ async function route() {
   const token = ++routeToken;
   cleanup(); cleanup = () => {};
   closeModal(); closePanels();
-  document.title = 'WhyDiary';
+  document.title = 'Diary';
   window.scrollTo(0, 0);
   refreshBell();
   const hash = location.hash;
@@ -587,8 +587,8 @@ onScroll();
   gate.hide();
   route();
   if (!me) return;
-  // 임시: WhyDaily 시절 내 일기 가져오기(한 번만 들어온다)
+  // 임시: Daily 시절 내 일기 가져오기(한 번만 들어온다)
   data.importFromDaily().then((n) => {
-    if (n) { toast(`Restored ${n} ${n === 1 ? 'diary' : 'diaries'} from WhyDaily`); route(); }
-  }).catch((e) => console.warn('import from WhyDaily', e));
+    if (n) { toast(`Restored ${n} ${n === 1 ? 'diary' : 'diaries'} from Daily`); route(); }
+  }).catch((e) => console.warn('import from Daily', e));
 })();

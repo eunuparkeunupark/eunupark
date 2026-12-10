@@ -1,3 +1,3 @@
-# WhyDesign
+# Design
 
 A browser-based canvas design editor: size presets, a shape library (shapes, flowchart, arrows, callouts, equation), lines, rich text, images, a Layers panel (press-and-hold to reorder, Shift+click to select several, Merge to group), center snap guides, and Save as PNG or as a text design spec. Older multi-page designs open page 1; the other pages stay in the saved data. Single static `index.html`, no build step. Requires sign-in (WAE SSO). Designs are saved to the account in Firestore (`design_users/{uid}/projects|images`); large images (over ~900KB as data URL) stay in this browser only until Storage is enabled. Outside `*.eunupark.com` (local dev) it falls back to localStorage.

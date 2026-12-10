@@ -9,7 +9,7 @@
   --font-serif: 'Noto Serif', Georgia, 'Times New Roman', serif;
   --font-sans: 'Inter', 'Asta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* WhyHot 디자인 토큰 — WhyStudy 디자인 시스템 기준.
+  /* WhyHot 디자인 토큰 — Study 디자인 시스템 기준.
      거의 흑백 + 포인트 하나(로고의 빨강). 상태색(ok/bad/warn/info)은 의미가 있을 때만 쓴다. */
   --color-wh-bg: #fafafa;
   --color-wh-surface: #ffffff;

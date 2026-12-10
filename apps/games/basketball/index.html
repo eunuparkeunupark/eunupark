@@ -888,7 +888,7 @@ function buildFigure(p,kit){
   const fig={root,body,pelvis,spine,neck,legs,arms,kit,cur:Object.assign({},BASE_POSE),clip:'idle'};
   scaleFigure(fig,p);applyPose(fig,fig.cur);attachAvatar(fig,p,kit);return fig;
 }
-/* ---------- WhyGames 3D character: every player is a WhyGames character that copies the pose of the
+/* ---------- Games 3D character: every player is a Games character that copies the pose of the
    blocky rig above (kept, hidden: the game logic, ball and clicks still use it). The home team's
    first starter is you, with your own skin and hair; everyone wears the team kit. ---------- */
 const CK=(window.WhyCharacterKit&&THREE.GLTFLoader&&THREE.SkeletonUtils)?WhyCharacterKit(THREE,THREE.GLTFLoader,THREE.SkeletonUtils.clone):null;
@@ -3915,7 +3915,7 @@ function applyJoy(dt){
   if(pl.screenT>0){pl.screenT=0;pl.pose=null;}
   pl.path=null;pl.goal=new V3(gx,0,gz);pl.userOrder=true;pl.joyGoal=true;pl.act=null;
 }
-/* Party membership comes from the WhyGames hub (shared/whygames.js); the hub party code is the room code. */
+/* Party membership comes from the Games hub (shared/whygames.js); the hub party code is the room code. */
 const hubCode=()=>window.WhyParty&&WhyParty.current?WhyParty.current.code:null;
 let hubLast=null;
 function syncHubParty(){

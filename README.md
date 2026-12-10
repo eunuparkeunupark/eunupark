@@ -7,7 +7,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | auth | `apps/auth` | Vercel Functions + static login | SSO, auth.eunupark.com — see `apps/auth/README.md` |
 | home | `apps/home` | static | eunupark.com |
 | memo | `apps/memo` | static (single HTML) | Firebase |
-| design | `apps/design` | static (single HTML) | WhyDesign — SSO + Firestore `design_users/{uid}` |
+| design | `apps/design` | static (single HTML) | Design — SSO + Firestore `design_users/{uid}` |
 | music | `apps/music` | static (single HTML) | EP Music — simplified web DAW (playlist, piano roll, WAV export) — SSO + Firestore `music_users/{uid}/projects`, uploaded samples in IndexedDB |
 | imageedit | `apps/imageedit` | static (single HTML) | Image Edit — Lightroom-style photo editor (WebGL develop, presets, history, export) — SSO + Firestore `imageedit_users/{uid}/projects`·`presets`, originals in IndexedDB |
 | fitness | `apps/fitness` | static (single HTML) + `api/plan` | Fitness — AI weekly workout split from goal + daily time (Claude, env `ANTHROPIC_API_KEY`) — SSO + Firestore `fitness_users/{uid}/plans/main` |

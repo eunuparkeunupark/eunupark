@@ -580,9 +580,9 @@ menuChar.shadow.scale.setScalar(1.7);
 menuChar.armR.rotation.set(-0.15,0,-0.18); menuChar.wrist.rotation.set(0,0,-2.35); menuChar.armL.rotation.z=0.12;
 function recolor(ch,shirt,shorts){ ch.M.shirt.color.set(shirt); ch.M.shorts.color.set(shorts); if(ch.av){ ch.outfit=Object.assign(ch.outfit||{},{shirt,shorts}); ch.av.apply(avLook(ch)); } }
 
-/* ---------- WhyGames 3D character ----------
-   The simple rig above keeps driving the game (swings, racket, running); a WhyGames character copies its pose.
-   You play as your own character (customized in the WhyGames hub); the badminton shirt/shorts colors still apply. */
+/* ---------- Games 3D character ----------
+   The simple rig above keeps driving the game (swings, racket, running); a Games character copies its pose.
+   You play as your own character (customized in the Games hub); the badminton shirt/shorts colors still apply. */
 const CK=(window.WhyCharacterKit&&THREE.GLTFLoader&&THREE.SkeletonUtils)?WhyCharacterKit(THREE,THREE.GLTFLoader,THREE.SkeletonUtils.clone):null;
 const AVS=[], HIDE_MAT=new THREE.MeshBasicMaterial({visible:false});
 function avLook(ch){

@@ -202,7 +202,7 @@ export function renderComposer({ app, me, h, avatarEl, toast, data, go }) {
       h('div', { class: 'composer-head' }, h('div', { class: 'author' }, avatarEl(me, 44), me.name), switcher),
       body)));
   paint();
-  document.title = 'New post · WhyConnect';
+  document.title = 'New post · Connect';
 
   return () => { // cleanup when leaving the page
     abort?.abort();

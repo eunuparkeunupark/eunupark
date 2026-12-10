@@ -1,4 +1,4 @@
-/* WhyInvest — 공통 디자인 규격(wae/wae.css) 위에 앱 전용 값.
+/* Invest — 공통 디자인 규격(wae/wae.css) 위에 앱 전용 값.
    값은 :root 토큰만 사용. 글자 5단계 / 둥글기 4종 / 간격 4의 배수. */
 :root {
   --w-app:#6cc373;

@@ -148,7 +148,7 @@ Each game keeps its own rig for gameplay (hidden) and the character copies its p
 Character models: "Animated Men" by Quaternius (CC0), converted to GLB in `assets/character/`.
 
 ### Service War (`servicewar/`) — Fantasy
-3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **WhyStudy** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to Games trophies (`servicewar`).
+3D team shooter with hero skills (Overwatch × LoL style). Flat arena, bots only for now (Practice, 1v1, 2v2, 5v5). Only **Study** is playable (enemy HP bars are hidden; enemies flash red when hit); the other heroes are shown as "Coming soon". Win/loss goes to Games trophies (`servicewar`).
 
 | Input | Action |
 |---|---|

@@ -1,4 +1,4 @@
-# WhyConnect 🌐
+# Connect 🌐
 
 A small photo & video social network. **No server**: a static site (hosted on Vercel) talking directly to
 Firebase Auth (Google login), Firestore (data) and Cloud Storage (photos/videos), protected by security rules.

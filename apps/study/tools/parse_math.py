@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse College Board Question Bank *Math* PDF exports into WhyStudy JSON.
+"""Parse College Board Question Bank *Math* PDF exports into Study JSON.
 
 Math is mostly vector-drawn equations (not in the PDF text layer), so every block
 (question, each choice, rationale) is rendered from the PDF as a trimmed image.

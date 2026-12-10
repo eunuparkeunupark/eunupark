@@ -72,8 +72,7 @@ function App() {
   if (!user) {
     return (
       <div className="w-gate">
-        <span className="w-logo w-logo-gate" aria-label="WhyPin">
-          <span className="w-logo-why">Why</span>
+        <span className="w-logo w-logo-gate" aria-label="Pin">
           <span className="w-logo-name">Pin</span>
         </span>
         {ready && (
@@ -96,8 +95,7 @@ function App() {
       {/* 공통 헤더: 왼쪽 위 로고, 오른쪽 위 도구 + 프로필 */}
       <header className="w-header absolute inset-x-0 top-0 z-20" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="w-header-left">
-          <span className="w-logo" aria-label="WhyPin">
-            <span className="w-logo-why">Why</span>
+          <span className="w-logo" aria-label="Pin">
             <span className="w-logo-name">Pin</span>
           </span>
         </div>

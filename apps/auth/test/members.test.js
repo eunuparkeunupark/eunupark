@@ -40,7 +40,7 @@ test('members: 관리자면 Auth 사용자 + 기록을 합쳐 최신 가입순�
   assert.equal(res.body.total, 2)
   assert.deepEqual(res.body.members.map((m) => m.uid), ['b', 'a'])
   const b = res.body.members[0]
-  assert.equal(b.name, 'B'); assert.equal(b.loginCount, 3); assert.deepEqual(b.services, ['whymemo.eunupark.com'])
+  assert.equal(b.name, 'B'); assert.equal(b.loginCount, 3); assert.deepEqual(b.services, ['memo.eunupark.com'])
   assert.equal(b.lastLoginAt, '2026-05-01T00:00:00.000Z')
   const a = res.body.members[1]
   assert.equal(a.lastLoginAt, '2026-01-02T00:00:00.000Z') // 기록이 없으면 Auth 의 마지막 로그인
@@ -89,7 +89,9 @@ test('members: OPTIONS / 다른 메서드', async () => {
 test('parseAdminEmails / serviceFromReturn / mergeMember', () => {
   assert.deepEqual(parseAdminEmails(' A@x.com, bad, b@y.co '), ['a@x.com', 'b@y.co'])
   assert.deepEqual(parseAdminEmails(undefined), [])
-  assert.equal(serviceFromReturn('https://whymemo.eunupark.com/x?y'), 'whymemo.eunupark.com')
+  assert.equal(serviceFromReturn('https://whymemo.eunupark.com/x?y'), 'memo.eunupark.com')
+  assert.equal(serviceFromReturn('https://memo.eunupark.com/'), 'memo.eunupark.com')
+  assert.equal(serviceFromReturn('https://whyhot.eunupark.com/'), 'whyhot.eunupark.com')
   assert.equal(serviceFromReturn('https://eunupark.com/'), 'eunupark.com')
   assert.equal(serviceFromReturn('https://evil.com/'), null)
   assert.equal(serviceFromReturn(undefined), null)

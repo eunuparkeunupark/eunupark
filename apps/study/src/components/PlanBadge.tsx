@@ -16,11 +16,11 @@ export default function PlanBadge() {
 
   // phase change → beep + title
   useEffect(() => {
-    if (!plan || !phase) { document.title = 'WhyStudy'; last.current = ''; return }
+    if (!plan || !phase) { document.title = 'Study'; last.current = ''; return }
     const id = `${phase.kind}${phase.round}`
     if (last.current && last.current !== id) beep(phase.kind === 'break' ? 3 : 2)
     last.current = id
-    document.title = phase.kind === 'done' ? '✔ 플랜 끝 · WhyStudy' : `${phase.kind === 'study' ? '공부' : '휴식'} ${fmtMMSS(phase.remainSec)} · WhyStudy`
+    document.title = phase.kind === 'done' ? '✔ 플랜 끝 · Study' : `${phase.kind === 'study' ? '공부' : '휴식'} ${fmtMMSS(phase.remainSec)} · Study`
   }, [plan, phase])
 
   // leaving the window during a study block

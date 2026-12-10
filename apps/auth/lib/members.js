@@ -63,11 +63,16 @@ export function parseStatusInput(body, now = Date.now()) {
   return { uid: body.uid, status: 'suspended', reason, until: now + Math.round(hours * HOUR) }
 }
 
-/** return 주소에서 서비스 이름(호스트)을 뽑는다. *.eunupark.com 만, 아니면 null. */
+/** 옛 why<앱>.eunupark.com 호스트를 현재 이름(<앱>.eunupark.com)으로. whyhot 만 그대로. */
+export function currentHost(host) {
+  return String(host).replace(/^why(?!hot\.)(?=[a-z0-9])/, '')
+}
+
+/** return 주소에서 서비스 이름(호스트)을 뽑는다. *.eunupark.com 만, 아니면 null. 옛 why 이름은 현재 이름으로 적는다. */
 export function serviceFromReturn(returnUrl) {
   try {
     const host = new URL(String(returnUrl)).hostname.toLowerCase()
-    return HOST_RE.test(host) ? host : null
+    return HOST_RE.test(host) ? currentHost(host) : null
   } catch {
     return null
   }
@@ -108,7 +113,7 @@ export function mergeMember(user, rec) {
     createdAt: iso(user.metadata?.creationTime),
     lastLoginAt: iso(r.lastLoginAt) ?? iso(user.metadata?.lastSignInTime),
     loginCount: typeof r.loginCount === 'number' ? r.loginCount : 0,
-    services: Array.isArray(r.services) ? r.services : [],
+    services: Array.isArray(r.services) ? [...new Set(r.services.map(currentHost))] : [],
     disabled: user.disabled === true,
     status: activeBlock(r)?.status ?? null,
     reason: activeBlock(r)?.reason ?? '',

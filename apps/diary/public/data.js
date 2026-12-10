@@ -265,7 +265,7 @@ async function renumber(uid, entries) {
 }
 
 /**
- * 임시: WhyDaily(옛 이름) 시절 내 일기(daily_entries)를 WhyDiary 로 가져온다. 같은 문서 ID 로 복사해서 두 번 들어오지 않는다.
+ * 임시: Daily(옛 이름) 시절 내 일기(daily_entries)를 Diary 로 가져온다. 같은 문서 ID 로 복사해서 두 번 들어오지 않는다.
  * 옛 글은 규칙상 본인만 읽을 수 있다. 가져온 개수를 돌려준다. (모두 옮기고 daily_* 를 지우면 이 함수와 규칙을 뺀다)
  */
 export async function importFromDaily() {

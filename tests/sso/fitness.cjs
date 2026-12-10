@@ -69,7 +69,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const empty = await page.evaluate(() => document.querySelectorAll('.slot.empty').length);
     const grid = await page.evaluate(() => $('gdVal').textContent + 'x' + $('geVal').textContent);
     rec('F1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 Fitness, 처음엔 빈칸 12개(칸 수 3x4), 플랜은 fitness_users/u1/plans/main 에서 읽음',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Fitness' && logo === 'WhyFitness' && empty === 12 && grid === '3x4' && fb.reads.includes('fitness_users/u1/plans/main') && !errors.length, { calls: fb.calls, reads: fb.reads, ini, title, logo, empty, grid, errors });
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Fitness' && logo === 'Fitness' && empty === 12 && grid === '3x4' && fb.reads.includes('fitness_users/u1/plans/main') && !errors.length, { calls: fb.calls, reads: fb.reads, ini, title, logo, empty, grid, errors });
     await page.click('#genBtn'); await page.waitForTimeout(2500);
     const c = await cards(page); const fb2 = await page.evaluate(() => window.__fb);
     const sugg = await page.evaluate(() => !!document.querySelector('#sYes'));

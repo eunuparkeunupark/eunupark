@@ -12,7 +12,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 - `*.eunupark.com`이 아니면 쿠키 SSO가 안 된다. 서브도메인을 쓰도록 권하고, 꼭 외부 도메인이면 `EXTRA_ALLOWED_DOMAINS` + 코드 교환 방식(apps/hot의 `handoff` 모드)을 쓴다.
 
 ## 1. 옛 저장소 가져오기 (있다면)
-- **모든 브랜치**를 먼저 본다: `git ls-remote --heads <url>`. 기본 브랜치가 최신이 아닐 수 있다(WhyGames는 `main`이 최신이고 기본 브랜치는 옛 버전이었다).
+- **모든 브랜치**를 먼저 본다: `git ls-remote --heads <url>`. 기본 브랜치가 최신이 아닐 수 있다(Games는 `main`이 최신이고 기본 브랜치는 옛 버전이었다).
 - 어느 브랜치가 최신인지 커밋 날짜·내용으로 판단하고, 애매하면 사용자에게 묻는다.
 - 히스토리를 보존해 가져온다:
   ```bash

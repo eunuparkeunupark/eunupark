@@ -328,7 +328,7 @@ test('diary: 누가 읽었는지·좋아요 눌렀는지 목록은 작성자만'
   await assertSucceeds(getDoc(doc(user('reader'), 'diary_entries/e1/views/reader')), '내가 읽었는지는 본다')
 })
 
-test('diary: 옛 WhyDaily 글(daily_entries)은 본인만 읽고 아무도 못 쓴다', async () => {
+test('diary: 옛 Daily 글(daily_entries)은 본인만 읽고 아무도 못 쓴다', async () => {
   await seed(async (db) => {
     await setDoc(doc(db, 'daily_entries/old1'), { uid: 'me', title: 'old', visibility: 'anyone' })
     await setDoc(doc(db, 'daily_entries/old1/photos/0'), { data: 'x' })

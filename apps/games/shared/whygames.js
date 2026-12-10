@@ -1,4 +1,4 @@
-/* WhyGames shared system: ONE Google login + ONE party for every game.
+/* Games shared system: ONE Google login + ONE party for every game.
    Include in the hub and in each game (same origin, so login + party carry over):
      <script src="/shared/config.js"></script>
      <script src="/shared/whygames.js"></script>

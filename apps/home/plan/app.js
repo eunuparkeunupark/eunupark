@@ -1,5 +1,5 @@
 (function () {
-  // Tree-diagram editor of a WhyMemo memo. It runs in an iframe: the memo page sends the saved state
+  // Tree-diagram editor of a Memo memo. It runs in an iframe: the memo page sends the saved state
   // ({ t: 'init', state, title, tpl }) and receives every change back as { t: 'state', state }.
   var FIELDS = ['n', 's', 'm', 'u', 'c', 'p', 'q'];   // c = Public colour, q = Private colour
   var edit = true;

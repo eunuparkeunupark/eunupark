@@ -1,6 +1,6 @@
 'use strict';
 // SEC EDGAR 공시(8-K/10-Q/10-K). SEC 정책: User-Agent 에 연락처 필요.
-const UA = process.env.SEC_USER_AGENT || 'WhyInvest tcoaep@gmail.com';
+const UA = process.env.SEC_USER_AGENT || 'Invest tcoaep@gmail.com';
 const ITEMS = {
   '1.01': 'Material agreement', '1.02': 'Agreement terminated', '1.03': 'Bankruptcy', '2.01': 'Acquisition or disposition',
   '2.02': 'Earnings results', '2.03': 'New debt obligation', '2.05': 'Restructuring costs', '2.06': 'Impairment',

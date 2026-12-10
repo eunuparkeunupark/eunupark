@@ -12,12 +12,12 @@ export const ICONS = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>',
 };
 
-// <span class="w-logo">Why<span>Name</span></span>. name 은 "Why" 뒤에 오는 부분.
+// <span class="w-logo"><span class="w-logo-name">Name</span></span>.
 export function logoHTML(name, { href, size, tag } = {}) {
   const cls = 'w-logo' + (size === 'lg' ? ' w-logo-lg' : size === 'gate' ? ' w-logo-gate' : '');
-  const inner = `<span class="w-logo-why">Why</span><span class="w-logo-name">${esc(name)}</span>`;
+  const inner = `<span class="w-logo-name">${esc(name)}</span>`;
   const el = tag || (href ? 'a' : 'span');
-  return `<${el} class="${cls}"${href ? ` href="${esc(href)}"` : ''} aria-label="Why${esc(name)}">${inner}</${el}>`;
+  return `<${el} class="${cls}"${href ? ` href="${esc(href)}"` : ''} aria-label="${esc(name)}">${inner}</${el}>`;
 }
 
 import { t, waeLang } from './wae-lang.js';

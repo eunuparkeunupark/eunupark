@@ -63,7 +63,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     const rec1 = await page.evaluate(() => [...document.querySelectorAll('#recRow [data-open]')].map((e) => e.dataset.open));
     rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Image Edit',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Image Edit' && logo === 'WhyImage Edit' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Image Edit' && logo === 'Image Edit' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     rec('E1b 프로젝트·프리셋 목록은 imageedit_users/u1/{projects,presets} 에서 읽고, 로그인 전 프로젝트는 계정으로 올림(보정값은 JSON data), Record 에 보임',
       fb.reads.includes('list:imageedit_users/u1/projects') && fb.reads.includes('list:imageedit_users/u1/presets') && fb.writes.includes('set:imageedit_users/u1/projects/loc1|data,h,name,thumb,updated,w') && rec1.includes('loc1'), { reads: fb.reads, writes: fb.writes, rec1 });
     await page.setInputFiles('#fileIn', FILE); await page.waitForTimeout(1500);

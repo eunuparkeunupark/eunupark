@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse a College Board SAT Suite Question Bank PDF export into WhyStudy JSON.
+"""Parse a College Board SAT Suite Question Bank PDF export into Study JSON.
 
 Usage: python3 -I parse_qb.py OUT.json IN1.pdf [IN2.pdf ...]
 Merges into OUT.json if it already exists (by question id).
