@@ -56,7 +56,7 @@
 - 테스트는 이름 대신 아바타 이니셜·게이트로 로그인 상태를 본다(`tests/sso/ui.cjs`). `SHOT=<폴더> node tests/sso/run.cjs` 로 주요 화면 스크린샷을 찍을 수 있다.
 
 ## 작업 방식
-- `main`에서 바로 작업하지 않는다. 기능 브랜치에서 작업하고, 검사가 통과하면 `main`으로 fast-forward 한다.
+- 작업이 끝나고 `scripts/check.sh` 가 통과하면 **허락을 따로 묻지 말고 바로 `main`에 푸시한다**(브랜치를 쌓아 두지 않는다. 사용자가 정한 방식). 브랜치를 쓴 경우에도 검사 후 바로 `main`에 합치고 그 브랜치는 지운다.
 - **푸시 전에 `scripts/check.sh`** (hook이 자동으로 돌리고, 실패하면 푸시를 막는다). 크게 바꿨으면 `scripts/check.sh --full`(규칙 테스트 + React 앱 빌드).
 - 로그인 흐름을 바꾸면 `tests/sso`의 브라우저 테스트(Playwright, 가짜 인증 서버 응답 + Firebase API 응답)를 돌리고, 새 동작이면 시나리오를 추가한다. 새 앱은 `tests/sso/<app>.cjs`와 `run.cjs`의 `APPS`에 추가한다. 확인하지 못한 것은 "확인하지 못했다"고 말한다.
 - 의존성은 Dependabot(`.github/dependabot.yml`)이 PR로 올린다. CI가 초록색일 때만 머지한다. `firebase-admin` 메이저 업데이트는 막아 두었다.
