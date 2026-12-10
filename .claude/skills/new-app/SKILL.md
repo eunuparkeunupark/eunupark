@@ -23,14 +23,14 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 - 하위 폴더에 앱이 중첩돼 있으면(`app/`, `pinit-app/`) `git mv`로 `apps/<app>` 바로 아래로 올린다. 겹치는 `.gitignore`/`README`/`vercel.json`은 합친다.
 
 ## 2. Firebase 설정
-- 웹 설정을 통합 프로젝트 값으로 바꾼다(공개 값, `apps/pin/src/firebase.js` 참고). 옛 프로젝트 ID가 코드·`vercel.json` 리라이트(`/__/` 프록시 등)에 남지 않게 검색한다.
+- 웹 설정을 통합 프로젝트 값으로 바꾼다(공개 값, `apps/home/src/firebase.js` 참고). 옛 프로젝트 ID가 코드·`vercel.json` 리라이트(`/__/` 프록시 등)에 남지 않게 검색한다.
 - **모든 컬렉션에 `<app>_` 접두사**를 붙인다. `users/{uid}` 문서, `posts`, `parties` 같은 공용 이름 금지. Storage 경로도 `<app>/…`.
 - 서버(`/api`)가 `firebase-admin`을 쓰면 **13.x**로 고정한다(14.x는 Vercel에서 죽는다). 서버 전용 컬렉션도 접두사를 붙인다(`apps/invest/lib/store.js`의 `NS`).
 
 ## 3. SSO 연결 — 형태에 맞는 참고 구현을 따른다
 | 형태 | 참고 파일 |
 |---|---|
-| Vite + React (훅) | `apps/pin/src/auth/sso.js`, `apps/pin/src/hooks/useAuthUser.js` |
+| Vite + React (훅) | `apps/home/src/auth/sso.js`, `apps/home/src/hooks/useAuthUser.js` |
 | Vite + React (Context) | `apps/hot/src/auth/sso.js`, `apps/hot/src/auth/AuthProvider.jsx` |
 | Vite + React + TS | `apps/study/src/lib/sso.ts`, `apps/study/src/lib/firebase.ts` |
 | 정적 ES 모듈 | `apps/invest/public/auth.js`, `apps/connect/public/data.js` |
@@ -44,7 +44,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 - 커스텀 토큰 사용자는 `displayName`/`email`/`photoURL`이 비어 있다 → 세션 프로필과 합친다. 이메일로 접근을 제한하는 앱은 규칙에서 `sso_email` 클레임을 쓴다(`firebase/firestore.rules`의 `studyEmail()`).
 - 로그인 버튼 → `goLogin(location.href)`, 로그아웃 → `logout()` + Firebase `signOut`.
 - 탭으로 돌아오면(`visibilitychange`) 세션을 다시 확인.
-- 사용자 객체가 바뀔 때마다 데이터를 다시 부르는 구조면, 세션 확인이 끝난 뒤 한 번만 사용자를 내보낸다(`apps/pin/src/hooks/useAuthUser.js`의 `ready`).
+- 사용자 객체가 바뀔 때마다 데이터를 다시 부르는 구조면, 세션 확인이 끝난 뒤 한 번만 사용자를 내보낸다(`apps/home/src/hooks/useAuthUser.js`의 `ready`).
 
 ## 4. 규칙과 테스트
 - `firebase/firestore.rules`에 `// ===== <app> =====` 구역을 추가한다. 함수 이름이 기존과 겹치지 않게 한다.
@@ -54,7 +54,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 
 ## 5. 검증
 - `scripts/check.sh --full` 통과(빌드 포함). 새 앱에 테스트나 빌드가 있으면 `scripts/check.sh`에 추가한다.
-- 브라우저 테스트: `tests/sso/<app>.cjs`를 기존 파일(정적 앱은 `invest.cjs`, React 앱은 `pin.cjs`)을 본떠 만들고 `tests/sso/run.cjs`의 `APPS`에 포트·폴더를 추가한다. 실제 도메인은 `--host-resolver-rules`로 흉내 내고, `auth.eunupark.com`과 `identitytoolkit.googleapis.com`은 route로 가짜 응답한다. 최소 시나리오: 세션 있음→자동 로그인, 세션 없음→로그인 이동(`return` 포함), 로그아웃, 다른 곳에서 로그아웃 후 새로고침, 인증 서버 장애(API만 실패), 비`eunupark.com` 호스트. `node tests/sso/run.cjs <app>`로 통과를 확인한다.
+- 브라우저 테스트: `tests/sso/<app>.cjs`를 기존 파일(정적 앱은 `invest.cjs`, React 앱은 `home.cjs`)을 본떠 만들고 `tests/sso/run.cjs`의 `APPS`에 포트·폴더를 추가한다. 실제 도메인은 `--host-resolver-rules`로 흉내 내고, `auth.eunupark.com`과 `identitytoolkit.googleapis.com`은 route로 가짜 응답한다. 최소 시나리오: 세션 있음→자동 로그인, 세션 없음→로그인 이동(`return` 포함), 로그아웃, 다른 곳에서 로그아웃 후 새로고침, 인증 서버 장애(API만 실패), 비`eunupark.com` 호스트. `node tests/sso/run.cjs <app>`로 통과를 확인한다.
 - 확인하지 못한 것(실제 Firebase, 실제 배포)은 결과 보고에 그대로 적는다.
 
 ## 6. 문서

@@ -7,7 +7,7 @@ const BOARD = {
       { n: 'Why', m: '치면 다림' },
       { n: 'AI', s: 'ChatGPT/Claude', m: 'API / Model' },
       { n: 'Routine', m: '뭐하면 뭐하게 연동' },
-      { n: 'Pin', m: 'Smart Wallpaper\nApps, Usage' },
+      { n: 'Home', m: 'Smart Wallpaper\nApps, Usage' },
       { n: 'Theme', m: '모든 서비스 디자인\n색 테마로\n유동적으로 관리' } ] },
     { id: 'discover', name: 'Discover', color: '#fbe9e6', items: [
       { n: 'WhyHot', u: 'https://whyhot.net', c: '#d9523b', m: '트렌드 검색' },

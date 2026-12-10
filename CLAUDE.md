@@ -5,12 +5,12 @@
 | 앱 | 폴더 | 도메인 | 형태 |
 |---|---|---|---|
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
-| home (Vercel 프로젝트 `home`) | `apps/home` | eunupark.com (`/`, `/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
+| services (Vercel 프로젝트 `why`) | `apps/services` | eunupark.com (`/`, `/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
 | memo | `apps/memo` | memo.eunupark.com (옛 whymemo. 도 연결됨) | 정적 단일 HTML |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
 | study | `apps/study` | study.eunupark.com (옛 whystudy. 도 연결됨) | Vite + React + TS + `/api`, Python `tools/` |
 | invest | `apps/invest` | invest.eunupark.com (옛 whyinvest. 도 연결됨) | Node `/api` + 정적 `public/` + 크론 |
-| pin | `apps/pin` | (pin).eunupark.com | Vite + React |
+| home (Vercel 프로젝트 `whypin`, 옛 이름 Pin) | `apps/home` | (home).eunupark.com | Vite + React. 북마크 보드 |
 | connect | `apps/connect` | connect.eunupark.com (옛 whyconnect. 도 연결됨) | 정적 ES 모듈 |
 | games (표시 이름 Games, 게임 이름에 Why 없음) | `apps/games` | games.eunupark.com (옛 whygames. 도 연결됨) | 정적, 공용 `shared/whygames.js`, 로그인 게이트 없음 |
 | design | `apps/design` | design.eunupark.com (옛 whydesign. 도 연결됨) | 정적 단일 HTML, SSO + Firestore `design_users/{uid}` |
@@ -26,6 +26,7 @@
 ### Firebase는 프로젝트 하나
 - 모든 앱이 Firebase 프로젝트 **`whyhot-60910`** 하나를 쓴다. 새 Firebase 프로젝트를 만들지 않는다(계정 한도에 걸린다).
 - **컬렉션 이름은 앱 접두사를 붙인다**: `invest_users`, `pin_users`, `connect_posts`, `games_parties` … 공용 이름(`users/{uid}` 문서, `posts`, `parties`)을 새로 쓰지 않는다. 예전에 세 앱이 `users/{uid}`를 서로 다른 구조로 덮어썼다.
+  - home 앱은 예전 이름(Pin)의 컬렉션 `pin_users`와 localStorage 키 `pinit:*`를 그대로 쓴다(이름을 바꾸면 저장된 북마크가 사라진다). 바꾸지 말 것.
   - 예외(기존): whymemo `users/{uid}/memos/*`, whystudy `users/{uid}/*` 하위 컬렉션과 `bank`/`figs`/`figures`, whyhot `keywordReactions`/`dailyTrends`/`searchEvents`.
 - **게시하는 규칙 파일은 `firebase/firestore.rules` 하나뿐**이다. 앱 폴더의 `firestore.rules`는 참고용이고 게시하면 안 된다(게시는 프로젝트 전체 규칙을 통째로 교체한다).
 - 규칙을 바꾸면 **`firebase/test/rules.test.js`에 시나리오를 추가하고** `cd firebase/test && npm test`로 에뮬레이터 테스트를 돌린다(Java 필요).
@@ -49,8 +50,8 @@
 - 모든 앱이 같은 규격을 쓴다: 배경 `#fafafa`, 영어 Inter·한글 Asta Sans(Google Fonts), 왼쪽 위 EP 배너 로고(Montserrat 900: 검정 "EP" + 앱 색 리본에 흰 대문자 앱 이름, Why 없음. CSS `.w-logo` 가 그린다, 리본만: `.w-no-ep`), 오른쪽 위 아바타만(이름 없음, 누르면 메뉴 + `Sign out`), 로그인 전에는 로그인 게이트(eunupark.com 메인·Games 제외. Games 는 로그인 없이 플레이하고 오른쪽 위 Sign in 버튼, 파티·랭크 동기화만 로그인 필요. whydiary 는 로그인 전에도 피드를 보여 주고 오른쪽 위 Sign in 버튼, 더 읽기·좋아요·댓글·쓰기에서 로그인 창), 작성 `+` 는 오른쪽 아래 고정. 이모지와 지나친 안내 문구는 쓰지 않는다.
 - 정본은 `packages/wae-ui/wae.css`(토큰·부품)와 `wae-shell.js`(정적 앱용 로고·프로필·게이트·+버튼). **앱 안의 `wae/` 복사본은 직접 고치지 말고** 정본을 고친 뒤 `scripts/sync-ui.sh` 를 돌린다(`check.sh` 가 다르면 실패). 앱 폴더만 배포되므로 앱 밖 파일을 직접 불러오지 않는다.
 - 탭 아이콘은 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리, EP 배너의 앱 리본 조각) + 큰 흰 글자 하나(표시 이름의 첫 글자: MEMO→M, WHYHOT→W), Montserrat Black(`scripts/fonts/Montserrat-Black.woff2`). 메인·로그인은 검정 리본에 E. 손으로 그리지 말고 `python3 scripts/make-icons.py`(앱 목록·색은 스크립트 안)로 `favicon.svg`·`apple-touch-icon.png`·`scripts/avatars/<앱>.png` 를 만든다. avatars 가 바뀌어 `main` 에 푸시되면 `.github/workflows/avatars.yml` 이 Vercel 프로젝트 아이콘을 바꾼다(배포 한도와 무관).
-- **공통 설정**: 프로필 메뉴의 Settings → `eunupark.com/settings`(`apps/home/settings.html`). 언어(English/한국어)를 고르면 계정(`wae_prefs/{uid}`, auth `POST /api/prefs`, `/api/session` 의 `user.prefs`)과 `wae_lang` 쿠키(`Domain=.eunupark.com`, JS 에서 읽음)에 저장되고, 세션 확인 시 계정 값이 이긴다(`client.js` 의 `getPrefs/setPrefs/onPrefs`, 바뀌면 `wae:prefs` 이벤트). 공통 문구(메뉴·게이트·정지 안내)는 `packages/wae-ui/wae-lang.js`(`t()`, `waeLang()`, `onWaeLang()`)를 쓴다. 언어 전환이 있는 앱(hot·pin·invest)은 공통 설정을 고른 적 있으면 그 값으로 시작하고 이벤트를 따른다. 나머지 앱 본문은 아직 번역 안 됨. 다크 모드는 아직 없음(설정 페이지에 Coming soon!). 앱이 메뉴에 "Settings" 항목을 넘기면 공통 Settings 와 겹쳐서 빠진다.
-- React 앱(hot, study, pin)은 같은 클래스(`.w-logo`, `.w-avatar`, `.w-menu`, `.w-gate`, `.w-fab` …)를 쓰는 자체 컴포넌트를 둔다. 앱 색은 `--w-app` 으로 준다.
+- **공통 설정**: 프로필 메뉴의 Settings → `eunupark.com/settings`(`apps/services/settings.html`). 언어(English/한국어)를 고르면 계정(`wae_prefs/{uid}`, auth `POST /api/prefs`, `/api/session` 의 `user.prefs`)과 `wae_lang` 쿠키(`Domain=.eunupark.com`, JS 에서 읽음)에 저장되고, 세션 확인 시 계정 값이 이긴다(`client.js` 의 `getPrefs/setPrefs/onPrefs`, 바뀌면 `wae:prefs` 이벤트). 공통 문구(메뉴·게이트·정지 안내)는 `packages/wae-ui/wae-lang.js`(`t()`, `waeLang()`, `onWaeLang()`)를 쓴다. 언어 전환이 있는 앱(hot·pin·invest)은 공통 설정을 고른 적 있으면 그 값으로 시작하고 이벤트를 따른다. 나머지 앱 본문은 아직 번역 안 됨. 다크 모드는 아직 없음(설정 페이지에 Coming soon!). 앱이 메뉴에 "Settings" 항목을 넘기면 공통 Settings 와 겹쳐서 빠진다.
+- React 앱(hot, study, home)은 같은 클래스(`.w-logo`, `.w-avatar`, `.w-menu`, `.w-gate`, `.w-fab` …)를 쓰는 자체 컴포넌트를 둔다. 앱 색은 `--w-app` 으로 준다.
 - 테스트는 이름 대신 아바타 이니셜·게이트로 로그인 상태를 본다(`tests/sso/ui.cjs`). `SHOT=<폴더> node tests/sso/run.cjs` 로 주요 화면 스크린샷을 찍을 수 있다.
 
 ## 작업 방식
@@ -69,17 +70,17 @@
 ## 명령
 ```bash
 scripts/check.sh            # 빠른 검사 (인증 서버 테스트, 정적 JS 문법, 규칙 변경 시 규칙 테스트)
-scripts/check.sh --full     # 전체 검사 (+ 규칙 테스트, hot/pin/study 빌드, SSO 브라우저 테스트)
-node tests/sso/run.cjs pin  # SSO 브라우저 테스트 일부만 (hot/pin/study 는 먼저 빌드)
+scripts/check.sh --full     # 전체 검사 (+ 규칙 테스트, hot/home/study 빌드, SSO 브라우저 테스트)
+node tests/sso/run.cjs home # SSO 브라우저 테스트 일부만 (hot/home/study 는 먼저 빌드)
 cd apps/auth && npm test    # 인증 서버 단위 테스트
 cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
 ```
 
 ## 관리자 (eunupark.com/admin)
 - 관리자: 코드에 고정된 `tcoaep@gmail.com`(`apps/auth/lib/members.js` 의 `DEFAULT_ADMINS`) + 환경변수 `ADMIN_EMAILS`(쉼표 구분). 이메일이 **검증된** 경우만. Firestore 규칙(`waeAdmin()`)에도 같은 이메일이 있으니 관리자를 바꾸면 둘 다 고친다.
-- `apps/home`(Vercel 프로젝트 `home`, 도메인 eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
+- `apps/services`(Vercel 프로젝트 `why`, 도메인 eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
   - Manage: `GET auth.eunupark.com/api/members`(가입자 목록: Firebase Auth 사용자 + `wae_members` 기록) + `POST /api/memberStatus`(정지·밴·해제). 둘 다 관리자만, `eunupark.com` Origin 에서만 읽을 수 있다.
-  - Plan: 서비스 구조 트리 + 서비스 표(`apps/home/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 저장할 때 링크·색이 정해진 서비스만 `pub` 필드([{n,u,c}])에 같이 넣고, 메인(`apps/home/app.js`)은 `auth.eunupark.com/api/services` 로 그 목록만 받아 태그를 그린다(못 받으면 `data.js`). 표의 칸에는 Public 버튼(링크 아이콘, `pub`)과 Private 버튼(자물쇠, `priv`)이 있다. Private 서비스는 `/api/services?private=1` 이 서버에서 관리자 세션 쿠키를 확인했을 때만 내려가고(아니면 빈 목록, no-store), 메인에서는 줄무늬 태그로 보인다. Public/Private 은 서로 배타적이다. 링크는 이름으로 정해진다: `<이름 소문자>.eunupark.com`. 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
+  - Plan: 서비스 구조 트리 + 서비스 표(`apps/services/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 저장할 때 링크·색이 정해진 서비스만 `pub` 필드([{n,u,c}])에 같이 넣고, 메인(`apps/home/app.js`)은 `auth.eunupark.com/api/services` 로 그 목록만 받아 태그를 그린다(못 받으면 `data.js`). 표의 칸에는 Public 버튼(링크 아이콘, `pub`)과 Private 버튼(자물쇠, `priv`)이 있다. Private 서비스는 `/api/services?private=1` 이 서버에서 관리자 세션 쿠키를 확인했을 때만 내려가고(아니면 빈 목록, no-store), 메인에서는 줄무늬 태그로 보인다. Public/Private 은 서로 배타적이다. 링크는 이름으로 정해진다: `<이름 소문자>.eunupark.com`. 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
 - 정지/밴: `wae_members/{uid}` 의 `status`('banned'|'suspended')·`reason`·`until`(ms). 제한이 걸리면 `/api/session` 이 `user:null, blocked:{status,reason,until}` 을 주고 `client.js` 가 모든 서비스 위에 사유 안내 화면을 덮는다. 로그인(`sessionLogin`)·코드 교환(`exchange`)도 막는다. 제한을 걸 때 그 사람의 refresh token 도 폐기한다. 관리자 자신과 다른 관리자는 제한할 수 없다.
 - 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings(`eunupark.com/settings`), Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin(`eunupark.com/admin`). 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
 

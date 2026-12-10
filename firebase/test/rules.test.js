@@ -91,8 +91,8 @@ test('invest: 서버 전용 컬렉션(invest_meta 등)은 클라이언트 접근
   await assertFails(setDoc(doc(user('u1'), 'invest_issues/US'), { x: 1 }))
 })
 
-/* ───────────── whypin ───────────── */
-test('pin: pin_users 는 본인만', async () => {
+/* ───────────── home (구 pin) ───────────── */
+test('home: pin_users(구 pin) 는 본인만', async () => {
   await assertSucceeds(setDoc(doc(user('u1'), 'pin_users/u1'), { items: [] }))
   await assertFails(getDoc(doc(user('u2'), 'pin_users/u1')))
   await assertFails(setDoc(doc(anon(), 'pin_users/u1'), { items: [] }))

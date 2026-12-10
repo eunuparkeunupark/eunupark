@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
-const base = 'http://whypin.eunupark.com:8770';
+const base = 'http://home.eunupark.com:8770';
 const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
 const idToken = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ iss: 'https://securetoken.google.com/whyhot-60910', aud: 'whyhot-60910', auth_time: now, user_id: 'u1', sub: 'u1', iat: now, exp: now + 3600, firebase: { identities: {}, sign_in_provider: 'custom' } })}.sig`;
@@ -10,7 +10,7 @@ async function setup(ctx, { session, authDown }) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (u.hostname === 'whypin.eunupark.com' || u.hostname === '127.0.0.1') return r.continue();
+    if (u.hostname === 'home.eunupark.com' || u.hostname === '127.0.0.1') return r.continue();
     if (u.hostname === 'firestore.googleapis.com') { fs_.push(u.pathname + ' ' + decodeURIComponent((r.request().postData() || '').replace(/%(?![0-9A-Fa-f]{2})/g, '%25'))); return r.abort(); }
     if (u.hostname === 'auth.eunupark.com') {
       reqs.push(r.request().method() + ' ' + u.pathname);
@@ -39,10 +39,10 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
 const { avatarInitial, gateShown, clickGateLogin } = require('./ui.cjs');
 const hasName = p => avatarInitial(p).then(t => t === '박');
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whypin.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP home.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext(); const { page, errors, fb, fs: f } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/'); await page.waitForTimeout(3500);
-    await require('./ui.cjs').shot(page, 'pin');
+    await require('./ui.cjs').shot(page, 'home');
     const joined = f.join('\n');
     rec('P1 세션 있음 → 진짜 SDK 로 토큰 로그인, 프로필 아바타에 세션 이름(이니셜)', fb.includes('accounts:signInWithCustomToken') && await hasName(page) && !errors.length, { fb, name: await hasName(page), errors });
     rec('P1b 클라우드 보드는 pin_users/{uid} 를 사용(users/{uid} 아님)', /pin_users\/u1/.test(joined) && !/documents\/users\/u1/.test(joined), { sample: joined.slice(0, 300) });

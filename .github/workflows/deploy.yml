@@ -57,7 +57,7 @@ jobs:
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
             [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames [video]=video [music]=music [imageedit]=imageedit [fitness]=fitness [group]=group
-            [home]=why [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=whypin [study]=whystudy
+            [services]=why [hot]=whyhot [invest]=whyinvest [memo]=whymemo [home]=whypin [study]=whystudy
           )
           # 프로젝트 이름이 바뀌어도 찾을 수 있게, 팀의 프로젝트 목록에서 Root Directory(apps/<app>)로 먼저 찾는다
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
@@ -67,6 +67,15 @@ jobs:
             # 지워지거나 이름이 바뀐 폴더(예: 옛 apps/daily)는 배포하지 않는다
             if [ ! -d "apps/$app" ]; then echo "apps/$app 이 없어 건너뜀"; continue; fi
             name="${PROJECT[$app]:-}"
+            # 안전장치: 표의 프로젝트가 있는데 그 프로젝트의 Root Directory 가 apps/<app> 이 아니면 배포하지 않는다.
+            # (폴더 이름을 바꾸고 Vercel 설정을 아직 안 바꿨을 때, 다른 앱이 이 프로젝트에 배포되는 사고를 막는다.)
+            if [ -n "$name" ]; then
+              have=$(jq -r --arg n "$name" '[.projects[] | select(.name == $n)] | first | .rootDirectory // empty' /tmp/projects.json)
+              if [ -n "$have" ] && [ "$have" != "apps/$app" ]; then
+                echo "::error::Vercel 프로젝트 $name 의 Root Directory 가 $have 입니다(apps/$app 이어야 함). Vercel → $name → Settings → Build and Deployment → Root Directory 를 바꾼 뒤 다시 실행하세요."
+                failed="$failed $app"; continue
+              fi
+            fi
             id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' /tmp/projects.json)
             if [ -n "$id" ]; then name=$(jq -r --arg i "$id" '.projects[] | select(.id == $i) | .name' /tmp/projects.json); fi
             if [ -z "$id" ] && [ -n "$name" ]; then

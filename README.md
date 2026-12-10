@@ -5,7 +5,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | App | Dir | Stack | Notes |
 |---|---|---|---|
 | auth | `apps/auth` | Vercel Functions + static login | SSO, auth.eunupark.com — see `apps/auth/README.md` |
-| home | `apps/home` | static | eunupark.com |
+| services | `apps/services` | static | eunupark.com (main + /admin) |
 | memo | `apps/memo` | static (single HTML) | Firebase |
 | design | `apps/design` | static (single HTML) | Design — SSO + Firestore `design_users/{uid}` |
 | music | `apps/music` | static (single HTML) | EP Music — simplified web DAW (playlist, piano roll, WAV export) — SSO + Firestore `music_users/{uid}/projects`, uploaded samples in IndexedDB |
@@ -17,7 +17,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
 | diary | `apps/diary` | static | whydiary.eunupark.com — 일기 SNS, Firebase |
 | hot | `apps/hot` | Vite + React + Vercel `/api` | Firebase |
-| pin | `apps/pin` | Vite + React | Firebase |
+| home | `apps/home` | Vite + React | Firebase (bookmark board; formerly Pin) |
 | study | `apps/study` | Vite + React + TS, `api/`, Python `tools/` | Firebase |
 | invest | `apps/invest` | Node + static `public/` + `/api` + crons | Firebase |
 

@@ -2,9 +2,9 @@
 # 초록색이면 머지, 빨간색이면 그 PR 은 닫거나 고친다.
 version: 2
 updates:
-  # React 앱(hot, pin, study): 같은 패키지는 세 앱을 한 PR 로 묶어 버전을 맞춘다.
+  # React 앱(hot, home, study): 같은 패키지는 세 앱을 한 PR 로 묶어 버전을 맞춘다.
   - package-ecosystem: npm
-    directories: ["/apps/hot", "/apps/pin", "/apps/study"]
+    directories: ["/apps/hot", "/apps/home", "/apps/study"]
     schedule: { interval: weekly, day: monday, time: "09:00", timezone: Asia/Seoul }
     open-pull-requests-limit: 5
     groups:

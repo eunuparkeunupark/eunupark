@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), whypin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*)
 rules_version = '2';
 
 service cloud.firestore {
@@ -113,7 +113,7 @@ service cloud.firestore {
         && request.resource.data.favs.size() <= 100;
     }
 
-    // whypin: 북마크 보드. 본인 문서만.
+    // home(구 pin): 북마크 보드. 컬렉션 이름은 데이터를 지키려고 pin_users 그대로 둔다. 본인 문서만.
     match /pin_users/{uid} {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }

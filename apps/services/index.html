@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Eunu Park</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&display=swap" />
+<link rel="stylesheet" href="wae/wae.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <div id="auth" class="auth"></div>
+
+  <header class="brand">
+    <h1 class="banner"><a href="./">EUNU PARK</a></h1>
+  </header>
+
+  <nav id="tags" class="tags" aria-label="서비스"></nav>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script type="module">
+    // SSO (auth.eunupark.com): 메인은 로그인 없이 열리고, 오른쪽 위에 프로필만 둔다.
+    import { mountProfile } from './wae/wae-shell.js';
+    var AUTH = 'https://auth.eunupark.com';
+    var box = document.getElementById('auth');
+    var sso = null, prof = null;
+    async function client() { return sso || (sso = await import(AUTH + '/client.js')); }
+    function paint(user) {
+      if (prof) { prof.destroy(); prof = null; }
+      box.innerHTML = '';
+      if (user) {
+        prof = mountProfile(box, { user: user, onSignOut: async function () {
+          try { await (await client()).logout({ authOrigin: AUTH }); } catch (e) {}
+          paint(null);
+        } });
+        return;
+      }
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'w-btn w-sm'; b.id = 'authBtn'; b.textContent = '로그인';
+      b.addEventListener('click', async function () {
+        try { (await client()).goLogin(location.href, AUTH); }
+        catch (e) { location.assign(AUTH + '/login?return=' + encodeURIComponent(location.href)); }
+      });
+      box.appendChild(b);
+    }
+    (async function () {
+      try { var s = await (await client()).fetchSession(AUTH); paint(s && s.user ? s.user : null); }
+      catch (e) { paint(null); }
+    })();
+  </script>
+</body>
+</html>

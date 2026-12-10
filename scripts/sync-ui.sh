@@ -10,7 +10,7 @@ SRC="$ROOT/packages/wae-ui"
 # 대상 폴더 : 복사할 파일들
 TARGETS=(
   "apps/auth/public/wae:wae.css"
-  "apps/home/wae:wae.css wae-shell.js wae-lang.js"
+  "apps/services/wae:wae.css wae-shell.js wae-lang.js"
   "apps/memo/wae:wae.css wae-shell.js wae-lang.js"
   "apps/design/wae:wae.css wae-shell.js wae-lang.js"
   "apps/video/wae:wae.css wae-shell.js wae-lang.js"
@@ -24,7 +24,7 @@ TARGETS=(
   "apps/invest/public/wae:wae.css wae-shell.js wae-lang.js"
   "apps/hot/src/wae:wae.css wae-lang.js"
   "apps/study/src/wae:wae.css wae-lang.js wae-lang.d.ts"
-  "apps/pin/src/wae:wae.css wae-lang.js"
+  "apps/home/src/wae:wae.css wae-lang.js"
 )
 check=0; [ "${1:-}" = "--check" ] && check=1
 bad=0
