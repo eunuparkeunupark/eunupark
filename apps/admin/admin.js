@@ -1,4 +1,4 @@
-// eunupark.com/admin — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표).
+// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -35,8 +35,8 @@ async function boot() {
 
 // ---- 화면 전환 (Manage / Plan)
 function route() {
-  const v = /^\/admin\/plan/.test(location.pathname) ? 'plan' : 'manage';
-  if (!/^\/admin\/(manage|plan)/.test(location.pathname)) history.replaceState(null, '', '/admin/manage');
+  const v = /^\/plan/.test(location.pathname) ? 'plan' : 'manage';
+  if (!/^\/(manage|plan)/.test(location.pathname)) history.replaceState(null, '', '/manage');
   document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
@@ -183,7 +183,7 @@ function sendInit() {
 async function openPlan() {
   if (!frame.getAttribute('data-src')) {
     frame.setAttribute('data-src', '1');
-    frame.src = '/plan/index.html';
+    frame.src = '/editor/index.html';
     try { planState = await loadPlan(); planLoaded = true; sendInit(); }
     catch { $('v-plan').insertAdjacentHTML('afterbegin', '<div class="state" style="position:absolute;inset:0;background:#fafafa"><div><b>Plan을 불러오지 못했어요</b>관리자 권한이나 네트워크를 확인해 주세요.</div></div>'); }
   }

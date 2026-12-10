@@ -45,7 +45,7 @@ function ProfileMenu() {
             {t('signOut')}
           </button>
           {window.__waeUser && window.__waeUser.admin && (
-            <a role="menuitem" className="w-admin" href="https://eunupark.com/admin">{t('admin')}</a>
+            <a role="menuitem" className="w-admin" href="https://admin.eunupark.com">{t('admin')}</a>
           )}
         </div>
       )}

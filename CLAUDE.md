@@ -5,7 +5,8 @@
 | 앱 | 폴더 | 도메인 | 형태 |
 |---|---|---|---|
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
-| home (Vercel 프로젝트 `home`) | `apps/home` | eunupark.com (`/`, `/admin`, `/settings`) | 정적. 메인 + 관리자 화면 |
+| home (Vercel 프로젝트 `home`) | `apps/home` | eunupark.com (`/`, `/settings`; 옛 `/admin` 은 admin. 으로 리다이렉트) | 정적. 메인 + 설정 |
+| admin | `apps/admin` | admin.eunupark.com (`/manage`, `/plan`) | 정적. 관리자 화면(Manage 가입자·정지/밴, Plan 서비스 구조 편집기 `editor/` iframe) |
 | memo | `apps/memo` | memo.eunupark.com (옛 whymemo. 도 연결됨) | 정적 단일 HTML |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
 | study | `apps/study` | study.eunupark.com (옛 whystudy. 도 연결됨) | Vite + React + TS + `/api`, Python `tools/` |
@@ -75,13 +76,13 @@ cd apps/auth && npm test    # 인증 서버 단위 테스트
 cd firebase/test && npm test  # Firestore 규칙 테스트 (에뮬레이터, Java 필요)
 ```
 
-## 관리자 (eunupark.com/admin)
+## 관리자 (admin.eunupark.com)
 - 관리자: 코드에 고정된 `tcoaep@gmail.com`(`apps/auth/lib/members.js` 의 `DEFAULT_ADMINS`) + 환경변수 `ADMIN_EMAILS`(쉼표 구분). 이메일이 **검증된** 경우만. Firestore 규칙(`waeAdmin()`)에도 같은 이메일이 있으니 관리자를 바꾸면 둘 다 고친다.
-- `apps/home`(Vercel 프로젝트 `home`, 도메인 eunupark.com): `/admin`(상단 메뉴 Manage / Plan), `/settings`(아직 빈 페이지). SSO 로그인, 관리자 아니면 막는다.
-  - Manage: `GET auth.eunupark.com/api/members`(가입자 목록: Firebase Auth 사용자 + `wae_members` 기록) + `POST /api/memberStatus`(정지·밴·해제). 둘 다 관리자만, `eunupark.com` Origin 에서만 읽을 수 있다.
-  - Plan: 서비스 구조 트리 + 서비스 표(`apps/home/plan/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 저장할 때 링크·색이 정해진 서비스만 `pub` 필드([{n,u,c}])에 같이 넣고, 메인(`apps/home/app.js`)은 `auth.eunupark.com/api/services` 로 그 목록만 받아 태그를 그린다(못 받으면 `data.js`). 표의 칸에는 Public 버튼(링크 아이콘, `pub`)과 Private 버튼(자물쇠, `priv`)이 있다. Private 서비스는 `/api/services?private=1` 이 서버에서 관리자 세션 쿠키를 확인했을 때만 내려가고(아니면 빈 목록, no-store), 메인에서는 줄무늬 태그로 보인다. Public/Private 은 서로 배타적이다. 링크는 이름으로 정해진다: `<이름 소문자>.eunupark.com`. 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
+- `apps/admin`(도메인 admin.eunupark.com, Vercel 프로젝트는 Root Directory `apps/admin` 으로 새로 만들 것): `/manage`, `/plan`(상단 메뉴 Manage / Plan). SSO 로그인, 관리자 아니면 막는다. `apps/home` 의 `/admin` 은 여기로 리다이렉트한다.
+  - Manage: `GET auth.eunupark.com/api/members`(가입자 목록: Firebase Auth 사용자 + `wae_members` 기록) + `POST /api/memberStatus`(정지·밴·해제). 둘 다 관리자만, `admin.eunupark.com` Origin 에서만 읽을 수 있다(`apps/auth/lib/config.js` 의 `adminOrigins`).
+  - Plan: 서비스 구조 트리 + 서비스 표(`apps/admin/editor/`, iframe 편집기). 저장은 Firestore `wae_plan/main`(관리자만). 저장할 때 링크·색이 정해진 서비스만 `pub` 필드([{n,u,c}])에 같이 넣고, 메인(`apps/home/app.js`)은 `auth.eunupark.com/api/services` 로 그 목록만 받아 태그를 그린다(못 받으면 `data.js`). 표의 칸에는 Public 버튼(링크 아이콘, `pub`)과 Private 버튼(자물쇠, `priv`)이 있다. Private 서비스는 `/api/services?private=1` 이 서버에서 관리자 세션 쿠키를 확인했을 때만 내려가고(아니면 빈 목록, no-store), 메인에서는 줄무늬 태그로 보인다. Public/Private 은 서로 배타적이다. 링크는 이름으로 정해진다: `<이름 소문자>.eunupark.com`. 처음엔 예전 WhyMemo 의 `users/{uid}/memos/wae-tree` 를 가져온다.
 - 정지/밴: `wae_members/{uid}` 의 `status`('banned'|'suspended')·`reason`·`until`(ms). 제한이 걸리면 `/api/session` 이 `user:null, blocked:{status,reason,until}` 을 주고 `client.js` 가 모든 서비스 위에 사유 안내 화면을 덮는다. 로그인(`sessionLogin`)·코드 교환(`exchange`)도 막는다. 제한을 걸 때 그 사람의 refresh token 도 폐기한다. 관리자 자신과 다른 관리자는 제한할 수 없다.
-- 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings(`eunupark.com/settings`), Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin(`eunupark.com/admin`). 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
+- 프로필 메뉴(공통 `wae-shell.js`, React 앱은 자체 컴포넌트): Settings(`eunupark.com/settings`), Sign out, 그리고 관리자에게만 맨 아래 빨간 Admin(`admin.eunupark.com`). 관리자 여부는 `/api/session` 의 `user.admin`(`window.__waeUser`)에서 온다.
 
 - 서비스 도메인은 앞에 why 가 없는 `<앱>.eunupark.com`(whyhot 만 예외). `.github/workflows/domains.yml` 이 각 Vercel 프로젝트에 붙인다. 옛 `why<앱>.` 도메인도 남아 있다.
 
