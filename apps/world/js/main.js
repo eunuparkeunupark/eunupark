@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { setupLook, bake } from './gfx.js';
 import { buildMap, WALK } from './map.js';
 import { buildCity } from './city.js';
+import { createStreet } from './street.js';
 import { makeAvatar } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
@@ -48,6 +49,7 @@ export function start(store) {
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
   bake(map.statics, scene); scene.remove(map.statics);
+  const street = createStreet({ scene, city, mobile });
 
   // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
@@ -349,7 +351,7 @@ export function start(store) {
     map.update(t, dt, people);
     cat.update(t, dt, P.x, P.z);
     water.update(dt);
-    city.update(t, dt);
+    city.update(t, dt); street.update(t, dt, camera);
     net.mixAudio(P.x, P.z);
     look.follow(P.x + fx * 6, P.z + fz * 6);
 
@@ -393,6 +395,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, cat, get hoops() { return arenas[0]; }, mine,
+    toggleSit, controls, cat, street, city, get hoops() { return arenas[0]; }, mine,
   };
 }

@@ -364,6 +364,7 @@ const glass = () => new THREE.MeshStandardMaterial({ color: "#9CC8E8", roughness
 const glow = (c, k = 1.6) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k });
 const iron = (c = "#4A4E54") => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.6 });
 export {
+  surfaceMaps,
   board,
   boardTex,
   gable,
