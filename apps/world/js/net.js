@@ -8,7 +8,7 @@ const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:1
 export const FRESH_MS = 35000;
 const sid = () => Math.random().toString(36).slice(2, 10);
 
-export function createNet({ store, getState, onChange }) {
+export function createNet({ store, getState, onChange, onMessage }) {
   const me = store.me;
   const sess = sid();
   const peers = new Map(); // uid → peer
@@ -28,6 +28,9 @@ export function createNet({ store, getState, onChange }) {
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
+    // 놓치면 안 되는 메시지(농구 시작·슛·점수 등)는 순서 있고 다시 보내 주는 채널로
+    p.rc = pc.createDataChannel('r', { negotiated: true, id: 1 });
+    p.rc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMessage && onMessage(uid, m); };
     pc.onnegotiationneeded = async () => {
       try { p.makingOffer = true; await pc.setLocalDescription(); send(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
       catch (e) { console.warn('world offer', e); } finally { p.makingOffer = false; }
@@ -44,7 +47,7 @@ export function createNet({ store, getState, onChange }) {
   }
   function closePeer(uid) {
     const p = peers.get(uid); if (!p) return;
-    try { p.dc && p.dc.close(); } catch {}
+    try { p.dc && p.dc.close(); p.rc && p.rc.close(); } catch {}
     try { p.pc.close(); } catch {}
     for (const el of p.els) el.srcObject = null;
     peers.delete(uid); changed();
@@ -82,7 +85,7 @@ export function createNet({ store, getState, onChange }) {
     Object.assign(r, {
       name: m.name ?? r.name, handle: m.handle ?? r.handle,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
-      hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, at: Date.now(), p2p,
+      hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, at: Date.now(), p2p,
     });
     remote.set(uid, r);
   }
@@ -111,16 +114,17 @@ export function createNet({ store, getState, onChange }) {
   };
   const round = (v) => Math.round((+v || 0) * 100) / 100;
 
-  // 데이터 채널로 내 상태를 초당 10번(가만히 있으면 1초에 한 번)
-  let lastSent = '', lastAt = 0;
+  // 데이터 채널로 내 상태를 초당 10번(농구 중에는 20번, 가만히 있으면 1초에 한 번)
+  let lastSent = '', lastAt = 0, tick = 0;
   const tx = setInterval(() => {
     const s = getState();
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20 };
+    if (!s.fast && tick++ % 2) return;
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1 };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
     for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') { try { p.dc.send(j); } catch {} }
-  }, 100);
+  }, 50);
 
   // ── 마이크 + 내 목소리 크기 ──
   async function setMic(on) {
@@ -179,5 +183,9 @@ export function createNet({ store, getState, onChange }) {
     get level() { return level; },
     get micOn() { return micOn; },
     setMic, presence, mixAudio, leave,
+    // 믿을 수 있는 채널로 한 사람에게 / 연결된 모두에게
+    send(uid, msg) { const p = peers.get(uid); if (!p || !p.rc || p.rc.readyState !== 'open') return false; try { p.rc.send(JSON.stringify(msg)); return true; } catch { return false; } },
+    broadcast(msg) { const j = JSON.stringify(msg); for (const p of peers.values()) if (p.rc && p.rc.readyState === 'open') { try { p.rc.send(j); } catch {} } },
+    ready(uid) { const p = peers.get(uid); return !!(p && p.rc && p.rc.readyState === 'open'); },
   };
 }

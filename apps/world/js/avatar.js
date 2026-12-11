@@ -32,9 +32,29 @@ export function makeAvatar({ name = '', handle = '' } = {}) {
   const setName = (n, h) => { label.firstChild.textContent = n || ''; label.lastChild.textContent = h ? '@' + h : ''; };
   setName(name, handle);
 
-  const A = { phase: 0, moveK: 0, sitK: 0, hitT: 0, lvl: 0, jumpY: 0 };
+  // 농구티(몸통보다 살짝 큰 원통). 등(u=0.5)에 이름을 그린다
+  let jersey = null, jerseyKey = '';
+  function setJersey(color, nm) {
+    const key = color ? color + '|' + nm : '';
+    if (key === jerseyKey) return; jerseyKey = key;
+    if (jersey) { jersey.geometry.dispose(); jersey.material.map?.dispose(); jersey.material.dispose(); body.remove(jersey); jersey = null; }
+    if (!color) return;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const t = String(nm || '').toUpperCase().slice(0, 12);
+    x.font = `800 ${t.length > 8 ? 30 : 40}px Inter, "Asta Sans", system-ui, sans-serif`; x.fillText(t, 256, 92);
+    x.font = '800 70px Inter, system-ui, sans-serif'; x.fillText('1', 256, 165);
+    x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(0, 30, 34, 0, Math.PI * 2); x.arc(512, 30, 34, 0, Math.PI * 2); x.fill(); // 목 둘레(앞)
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    jersey = new THREE.Mesh(new THREE.CylinderGeometry(0.315, 0.535, 0.9, 32, 1, true), flat(0xffffff, { map: tex }));
+    jersey.position.y = 0.04; body.add(jersey);
+  }
+
+  const A = { phase: 0, moveK: 0, sitK: 0, hitT: 0, lvl: 0, jumpY: 0, drib: 0, upK: 0, hand: 1 };
   return {
-    g, root, head, blob, label, setName,
+    g, root, head, blob, label, setName, setJersey, handL, handR,
+    get drib() { return A.drib; },
     // st: {moving, sit, y(점프 높이), hit(0..1 진행, 0 이면 없음), level}
     update(dt, st) {
       A.moveK += ((st.moving ? 1 : 0) - A.moveK) * Math.min(1, dt * 10);
@@ -51,6 +71,19 @@ export function makeAvatar({ name = '', handle = '' } = {}) {
       const hit = st.hit > 0 ? Math.sin(Math.min(1, st.hit) * Math.PI) : 0;
       handL.position.set(handL.userData.p0.x, handL.userData.p0.y + (air ? 0.35 : 0) - sitK * 0.05, handL.userData.p0.z - sw * 0.22 + sitK * 0.25);
       handR.position.set(handR.userData.p0.x - hit * 0.35, handR.userData.p0.y + (air ? 0.35 : 0) + hit * 0.55 - sitK * 0.05, handR.userData.p0.z + sw * 0.22 + hit * 0.75 + sitK * 0.25);
+      // 농구: pose 'shoot' 이면 두 손을 머리 위로, 'dribble' 이면 공 쪽 손을 아래위로(hand -1 왼손, 1 오른손)
+      A.upK += ((st.pose === 'shoot' ? 1 : 0) - A.upK) * Math.min(1, dt * 14);
+      if (st.pose === 'dribble') {
+        A.drib += dt * (A.moveK > 0.3 ? 3.4 : 2.6);
+        A.hand += ((st.hand || 1) - A.hand) * Math.min(1, dt * 12);
+        const b = Math.abs(Math.cos(Math.PI * A.drib)), H = A.hand > 0 ? handR : handL;
+        H.position.x = A.hand * 0.5; H.position.y = 0.55 + b * 0.25; H.position.z = 0.32;
+      }
+      if (A.upK > 0.01) {
+        const u = A.upK;
+        handL.position.lerp(new THREE.Vector3(-0.2, 1.95, 0.32), u);
+        handR.position.lerp(new THREE.Vector3(0.2, 1.95, 0.32), u);
+      }
       const k = 1 + A.lvl * 0.45;
       head.scale.setScalar(k);
       head.position.y = 1.55 + (k - 1) * 0.3;

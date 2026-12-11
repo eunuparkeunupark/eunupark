@@ -1,5 +1,5 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 드래그 시점, 클릭·F Hit, Space 점프, Shift 앉기, Ctrl(또는 V) 시점 전환, Tab·Enter 채팅.
+// PC: WASD/화살표 이동, 마우스 드래그 시점, 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버, Space 점프, Shift 앉기, Ctrl(또는 V) 시점 전환, Tab·Enter 채팅.
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
   const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false };
@@ -17,7 +17,9 @@ export function createControls({ canvas, touchRoot, on }) {
     if (e.repeat) { keys.add(k); return; }
     keys.add(k);
     if (k === ' ') { e.preventDefault(); fire('jump'); }
-    else if (k === 'f') fire('hit');
+    else if (k === 'f') on.press && on.press('key');
+    else if (k === 'q') fire('crossL');
+    else if (k === 'e') fire('crossR');
     else if (k === 'Shift') fire('sit');
     else if (k === 'v') fire('view');
     else if (k === 'Enter') { e.preventDefault(); fire('chat'); }
@@ -26,6 +28,7 @@ export function createControls({ canvas, touchRoot, on }) {
   addEventListener('keyup', (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     keys.delete(k);
+    if (k === 'f') on.release && on.release('key', false);
     if (e.key === 'Control' && ctrlAlone && !isTyping()) fire('view');
     ctrlAlone = false;
   });
@@ -38,11 +41,12 @@ export function createControls({ canvas, touchRoot, on }) {
     drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: e.pointerType });
     canvas.setPointerCapture?.(e.pointerId);
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (e.pointerType === 'mouse' && e.button === 0) on.press && on.press('mouse');
   });
   canvas.addEventListener('pointermove', (e) => {
     const d = drags.get(e.pointerId); if (!d) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
-    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true;
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.moved = true; if (d.type === 'mouse' && d.btn === 0) on.cancel && on.cancel('mouse'); }
     if (!d.moved) return;
     const k = d.type === 'touch' ? 0.006 : 0.0045;
     I.yaw -= dx * k; I.pitch -= dy * k;
@@ -50,7 +54,7 @@ export function createControls({ canvas, touchRoot, on }) {
   const end = (e) => {
     const d = drags.get(e.pointerId); if (!d) return;
     drags.delete(e.pointerId);
-    if (!d.moved && d.type === 'mouse' && d.btn === 0) fire('hit');
+    if (d.type === 'mouse' && d.btn === 0) on.release && on.release('mouse', d.moved);
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
@@ -74,7 +78,12 @@ export function createControls({ canvas, touchRoot, on }) {
   const joyEnd = (e) => { if (e.pointerId !== J.id) return; J.id = null; J.x = J.y = 0; knob.style.transform = ''; };
   joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
   for (const b of touchRoot.querySelectorAll('[data-act]')) {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fire(b.dataset.act); });
+    const act = b.dataset.act;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (act === 'hit') on.press && on.press('touch'); else fire(act); });
+    if (act === 'hit') {
+      const up = (e) => { e.preventDefault(); on.release && on.release('touch', false); };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+    }
   }
   const setTouch = (v) => { I.touch = v; document.documentElement.classList.toggle('touch', v); };
   setTouch(matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'));

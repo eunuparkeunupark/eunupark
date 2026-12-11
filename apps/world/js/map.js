@@ -3,6 +3,7 @@
 // 단위는 m, y 가 위. 화면에서 북쪽 = -z, 동쪽 = +x.
 import * as THREE from 'three';
 import { C, flat, mk, makeBlob, groundMesh, textTexture, roundedBox, at, rng } from './gfx.js';
+import { buildCourt } from './court.js';
 
 export const SOUTH = { x: 0, z: 0, r: 12 };
 export const NORTH = { x: 0, z: -30, r: 11 };
@@ -11,13 +12,13 @@ export const SEATS_PER_BENCH = 3;
 
 const COURTS = [
   { id: 'futsal', name: 'Futsal', sub: 'Coming soon', x: 48, z: -26, w: 15, d: 9.5 },
-  { id: 'basketball', name: 'Basketball', x: 48, z: -10.5, w: 15, d: 9.5 },
+  { id: 'basketball', name: 'Basketball', x: 47.2, z: -10.5, w: 14.5, d: 17, custom: true }, // court.js 가 그린다(w·d 는 풀 안 나는 범위)
   { id: 'badminton', name: 'Badminton', x: 48, z: 6, w: 13, d: 7 },
   { id: 'boxing', name: 'Boxing', x: 48, z: 22, w: 9, d: 9 },
 ];
 const PATHS = [
   [[11, -1.5], [20, -4.5], [27, -12], [31, -22], [40.5, -26]],
-  [[11.5, -0.6], [22, -3.5], [32, -9.5], [40.5, -10.5]],
+  [[11.5, -0.6], [22, -3.5], [32, -9.5], [39.4, -10.5]],
   [[11.5, 0.6], [23, 2], [32, 5], [41.5, 6]],
   [[11, 1.5], [20, 4.5], [27, 12], [31, 19], [43.5, 22]],
 ];
@@ -64,7 +65,9 @@ export function buildMap(scene) {
   for (const p of [SOUTH, NORTH]) { const m = groundMesh(new THREE.RingGeometry(p.r, p.r + 0.35, 72), 0xe6ddcc, -8.5); m.position.set(p.x, 0.012, p.z); add(m); }
 
   // ── 코트(장식): 빨간 바닥 + 흰 선 + 이름, 입구에 표지판 ──
+  const court = buildCourt(scene); colliders.push(...court.colliders);
   for (const c of COURTS) {
+    if (c.custom) continue;
     const tex = courtTexture(c);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(c.w, c.d), flat(0xffffff, { map: tex, depthWrite: false, depthTest: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(c.x, 0.02, c.z); m.renderOrder = -7; add(m);
@@ -74,15 +77,7 @@ export function buildMap(scene) {
   }
 
   function courtProps(c) {
-    if (c.id === 'basketball') {
-      for (const s of [-1, 1]) {
-        const g = new THREE.Group(); g.position.set(c.x + s * (c.w / 2 - 0.6), 0, c.z); g.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2;
-        g.add(at(mk(new THREE.CylinderGeometry(0.09, 0.09, 3.2, 10), 0x777777), 0, 1.6, -0.5));
-        g.add(at(mk(new THREE.BoxGeometry(1.8, 1.05, 0.08), 0xffffff), 0, 3.1, -0.3));
-        const rim = mk(new THREE.TorusGeometry(0.23, 0.03, 6, 20), 0xe69138); rim.rotation.x = Math.PI / 2; g.add(at(rim, 0, 2.85, 0.02));
-        add(g); colliders.push({ x: g.position.x, z: c.z, r: 0.4 });
-      }
-    } else if (c.id === 'badminton') {
+    if (c.id === 'badminton') {
       for (const s of [-1, 1]) { add(at(mk(new THREE.CylinderGeometry(0.05, 0.05, 1.55, 8), 0x555555), c.x, 0.78, c.z + s * (c.d / 2 + 0.2))); colliders.push({ x: c.x, z: c.z + s * (c.d / 2 + 0.2), r: 0.25 }); }
       const net = new THREE.Mesh(new THREE.PlaneGeometry(c.d + 0.4, 0.7), flat(0xffffff, { transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
       net.rotation.y = Math.PI / 2; add(at(net, c.x, 1.2, c.z));
@@ -291,7 +286,7 @@ export function buildMap(scene) {
   });
 
   return {
-    benches, colliders, courts: COURTS, trees,
+    benches, colliders, courts: COURTS, trees, court,
     spawn: () => ({ x: -9 + (Math.random() - 0.5) * 2, z: 1.5 + (Math.random() - 0.5) * 3, ry: Math.PI / 2 }),
     update(t, dt, people) { uTime.value = t; for (const u of updaters) u(t, dt, people || []); },
   };
@@ -305,8 +300,7 @@ function courtTexture(c) {
   x.strokeStyle = 'rgba(255,255,255,.85)'; x.lineWidth = 4;
   const m = 14; x.strokeRect(m, m, W - 2 * m, H - 2 * m);
   if (c.id !== 'boxing') { x.beginPath(); x.moveTo(W / 2, m); x.lineTo(W / 2, H - m); x.stroke(); }
-  if (c.id === 'futsal' || c.id === 'basketball') { x.beginPath(); x.arc(W / 2, H / 2, H * 0.17, 0, Math.PI * 2); x.stroke(); }
-  if (c.id === 'basketball') for (const s of [0, 1]) { x.beginPath(); x.arc(s ? W - m : m, H / 2, H * 0.36, s ? Math.PI / 2 : -Math.PI / 2, s ? Math.PI * 1.5 : Math.PI / 2); x.stroke(); }
+  if (c.id === 'futsal') { x.beginPath(); x.arc(W / 2, H / 2, H * 0.17, 0, Math.PI * 2); x.stroke(); }
   if (c.id === 'badminton') for (const s of [-1, 1]) { x.beginPath(); x.moveTo(W / 2 + s * W * 0.12, m); x.lineTo(W / 2 + s * W * 0.12, H - m); x.stroke(); }
   x.fillStyle = 'rgba(255,255,255,.95)'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.font = `800 ${Math.round(H * (c.sub ? 0.17 : 0.2))}px Inter, system-ui, sans-serif`;
