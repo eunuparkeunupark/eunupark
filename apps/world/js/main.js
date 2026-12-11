@@ -137,6 +137,18 @@ export function start(store) {
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
   const chat = createChat({ root: $('chat'), store });
 
+  // 서버(Firestore)에 막히면 Offline. ?debug 면 오른쪽 아래에 접속자 수·연결 수·마지막 오류
+  let lastErr = null;
+  const offline = $('offline'), dbg = $('dbg'), debug = /[?&]debug\b/.test(location.search);
+  store.health && store.health((e) => { lastErr = e || lastErr; offline.hidden = !e; });
+  if (debug) {
+    dbg.hidden = false;
+    setInterval(() => {
+      const open = [...net.peers.keys()].filter((u) => net.ready(u)).length;
+      dbg.textContent = `${store.local ? 'demo' : 'online'}  rows ${net.rows}  people ${net.remote.size}  p2p ${open}/${net.peers.size}` + (lastErr ? `\n${lastErr.where}: ${lastErr.code}` : '');
+    }, 1000);
+  }
+
   // ── 마이크 ──
   const micBtn = $('mic');
   micBtn.addEventListener('click', async () => {

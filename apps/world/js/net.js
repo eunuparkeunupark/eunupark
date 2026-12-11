@@ -180,6 +180,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
 
   return {
     remote, peers,
+    get rows() { return rows.length; },
     get level() { return level; },
     get micOn() { return micOn; },
     setMic, presence, mixAudio, leave,

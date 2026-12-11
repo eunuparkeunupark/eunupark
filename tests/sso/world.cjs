@@ -43,11 +43,11 @@ const FAKE = {
       if(op==='del')delete D.docs[path];else if(op==='set')D.docs[path]=apply({},data);else{if(!(path in D.docs))throw new Error('not-found');D.docs[path]=apply(D.docs[path],data);}};
     export const getDoc=async r=>{st().reads.push(r.path);return snapDoc(r.path)};
     export const getDocs=async r=>run(r);
-    export const setDoc=async(r,d,o)=>{w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d);notify()};
+    export const setDoc=async(r,d,o)=>{if(window.__deny&&window.__deny.test(r.path))throw Object.assign(new Error('denied'),{code:'permission-denied'});w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d);notify()};
     export const updateDoc=async(r,d)=>{w('upd',r.path,d);notify()};
     export const deleteDoc=async r=>{w('del',r.path);notify()};
     export const writeBatch=()=>{const ops=[];const b={set:(r,d,o)=>(ops.push(()=>w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d)),b),update:(r,d)=>(ops.push(()=>w('upd',r.path,d)),b),delete:r=>(ops.push(()=>w('del',r.path)),b),commit:async()=>{ops.forEach(f=>f());notify()}};return b};
-    export const onSnapshot=(r,cb,err)=>{const s={r,cb,k:null};D.subs.add(s);setTimeout(()=>fire(s),0);return()=>D.subs.delete(s)};
+    export const onSnapshot=(r,cb,err)=>{if(window.__deny&&window.__deny.test(r.path)){setTimeout(()=>err&&err(Object.assign(new Error('denied'),{code:'permission-denied'})),0);return()=>{}}const s={r,cb,k:null};D.subs.add(s);setTimeout(()=>fire(s),0);return()=>D.subs.delete(s)};
     export const serverTimestamp=()=>Date.now();`,
 };
 async function setup(ctx, { session, authDown, seed }) {
@@ -135,6 +135,16 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const tag = await page.evaluate(() => document.querySelector('#tags .tag.me')?.textContent);
     rec('W10 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 같은 브라우저 탭끼리 공유하는 데모',
       reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester@tester', { reqs, errors, tag }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const { page, errors } = await setup(ctx, { session: { value: U }, seed: () => { window.__deny = /^world_/; } });
+    await page.goto(base + '/?debug'); await page.waitForTimeout(3500);
+    const st = await page.evaluate(() => ({ off: !document.getElementById('offline').hidden, dbg: document.getElementById('dbg').textContent }));
+    rec('W11 Firestore 가 막히면(규칙 미게시 등) 화면에 Offline, ?debug 에 막힌 곳·오류 코드',
+      st.off && /permission-denied/.test(st.dbg) && !errors.length && await page.evaluate(() => !!window.__world), { st, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const { page } = await setup(ctx, { session: { value: U }, seed: SEED });
+    await page.goto(base + '/'); await page.waitForTimeout(3500);
+    rec('W12 Firestore 정상이면 Offline 없음', await page.evaluate(() => document.getElementById('offline').hidden), {}); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
