@@ -77,9 +77,9 @@ async function setup(ctx, { session, authDown, seed }) {
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 // 다른 접속자 한 명(방금 갱신)과 지난 채팅 하나
 const SEED = () => { const now = Date.now(); window.__seed = {
-  'world_players/u2': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now },
+  'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now },
   'world_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 0, z: 5, ry: 0, sit: null, ts: now - 50000 },
-  'world_chat/m1': { uid: 'u2', name: 'James', text: '안녕', ts: now - 1000 },
+  'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now - 1000 },
 }; };
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
@@ -96,8 +96,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W2 접속 표시 → world_players/u1 에 이름(세션)·핸들(이메일 앞)·세션 id·위치·ts',
       me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
     const others = await page.evaluate(() => ({ remote: [...window.__world.net.remote.keys()], tags: [...document.querySelectorAll('#tags .tag')].map((t) => t.textContent) }));
-    rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표 James @james), 35초 넘은 사람은 안 보임, 나에게 P2P 연결 시도(신호 보냄)',
-      JSON.stringify(others.remote) === '["u2"]' && others.tags.some((t) => /James@james/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
+    rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표 James @james), 35초 넘은 사람은 안 보임, uid 가 작은 상대에게 P2P 제안(신호 보냄)',
+      JSON.stringify(others.remote) === '["u0"]' && others.tags.some((t) => /James@james/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
       && (await writes(page)).some((w) => /^set:world_signals\/[^|]+\|data,from,to,ts$/.test(w)), { others, w: await writes(page) });
     const log0 = await page.evaluate(() => document.querySelector('.chat-log').textContent);
     await page.keyboard.press('Tab'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
