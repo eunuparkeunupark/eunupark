@@ -1,5 +1,7 @@
 // 로컬 데모 저장소: *.eunupark.com 밖(개발)이나 설정을 못 받았을 때. 같은 브라우저의 탭끼리 BroadcastChannel 로
 // 접속자·신호·채팅을 주고받으므로, 탭 두 개를 열면 멀티플레이(WebRTC 포함)를 그대로 시험할 수 있다.
+import { sortSignals } from './signals.js';
+
 export function localStore(me) {
   const bc = new BroadcastChannel('epworld-demo');
   const players = new Map();
@@ -13,9 +15,16 @@ export function localStore(me) {
   bc.onmessage = ({ data: m }) => {
     if (m.k === 'player') { m.row ? players.set(m.id, m.row) : players.delete(m.id); emitP(); }
     else if (m.k === 'hello') { const mine = players.get(me.uid); if (mine) bc.postMessage({ k: 'player', id: me.uid, row: mine }); }
-    else if (m.k === 'signal') { if (m.to === me.uid) SL.forEach((cb) => cb({ id: 's' + ++n, from: m.from, to: m.to, data: m.data })); }
+    else if (m.k === 'signal') { if (m.to === me.uid) deliver({ id: 's' + ++n, from: m.from, to: m.to, data: m.data, ts: m.ts }); }
     else if (m.k === 'chat') { chat.push(m.msg); emitC(); }
   };
+  // ?jitter: Firestore 처럼 신호를 묶어서 섞어 준다(순서 문제 시험용)
+  const jitter = /[?&]jitter\b/.test(location.search); let batch = [], bt = 0;
+  function deliver(sig) {
+    if (!jitter) { SL.forEach((cb) => cb(sig)); return; }
+    batch.push(sig); clearTimeout(bt);
+    bt = setTimeout(() => { const b = batch.sort(() => Math.random() - 0.5); batch = []; for (const x of sortSignals(b)) SL.forEach((cb) => cb(x)); }, 350);
+  }
   bc.postMessage({ k: 'hello' });
   return {
     me,
@@ -24,7 +33,7 @@ export function localStore(me) {
     setPlayer: async (row) => { const r = { ...row, ts: Date.now() }; players.set(me.uid, r); bc.postMessage({ k: 'player', id: me.uid, row: r }); emitP(); },
     removePlayer: async () => { players.delete(me.uid); bc.postMessage({ k: 'player', id: me.uid, row: null }); },
     signals: (cb) => { SL.add(cb); return () => SL.delete(cb); },
-    sendSignal: async (to, data) => { bc.postMessage({ k: 'signal', from: me.uid, to, data: JSON.stringify(data) }); },
+    sendSignal: async (to, data) => { bc.postMessage({ k: 'signal', from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }); },
     dropSignal: () => {},
     chat: (cb) => { CL.add(cb); setTimeout(() => cb(chat.slice(-50)), 0); return () => CL.delete(cb); },
     say: async (text) => {

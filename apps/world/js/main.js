@@ -145,7 +145,7 @@ export function start(store) {
     dbg.hidden = false;
     setInterval(() => {
       const open = [...net.peers.keys()].filter((u) => net.ready(u)).length;
-      dbg.textContent = `${store.local ? 'demo' : 'online'}  rows ${net.rows}  people ${net.remote.size}  p2p ${open}/${net.peers.size}` + (lastErr ? `\n${lastErr.where}: ${lastErr.code}` : '');
+      dbg.textContent = `${store.local ? 'demo' : 'online'}  rows ${net.rows}  people ${net.remote.size}  p2p ${open}/${net.peers.size} ${[...net.peers.values()].map((p) => p.pc.connectionState).join(',')}` + (lastErr ? `\n${lastErr.where}: ${lastErr.code}` : '');
     }, 1000);
   }
 

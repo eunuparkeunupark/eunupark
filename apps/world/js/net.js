@@ -18,11 +18,12 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const changed = () => onChange && onChange();
 
   // ── 신호 ──
-  const send = (p, data) => store.sendSignal(p.uid, { ...data, sess, to: p.sess }).catch((e) => console.warn('world signal', e));
+  let seq = 0;
+  const send = (p, data) => store.sendSignal(p.uid, { ...data, sess, to: p.sess, n: ++seq }).catch((e) => console.warn('world signal', e));
 
   function makePeer(uid, remoteSess) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
+    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), iceWait: [], els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
     p.tx = pc.addTransceiver('audio', { direction: 'sendrecv' });
     if (mic && micOn) p.tx.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {});
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
@@ -69,8 +70,10 @@ export function createNet({ store, getState, onChange, onMessage }) {
       p.ignoreOffer = !p.polite && collision;
       if (p.ignoreOffer) return;
       await pc.setRemoteDescription(desc);
+      for (const c of p.iceWait.splice(0)) { try { await pc.addIceCandidate(c); } catch (e) { console.warn('world ice', e); } }
       if (desc.type === 'offer') { await pc.setLocalDescription(); send(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
     } else if (d.type === 'ice') {
+      if (!pc.remoteDescription) { p.iceWait.push(d.candidate); return; } // SDP 보다 먼저 온 후보는 기다렸다가
       try { await pc.addIceCandidate(d.candidate); } catch (e) { if (!p.ignoreOffer) console.warn('world ice', e); }
     }
   }
