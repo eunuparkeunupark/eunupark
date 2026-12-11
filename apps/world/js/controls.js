@@ -44,14 +44,14 @@ export function createControls({ canvas, touchRoot, on }) {
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'touch' && I.touch && e.clientX < innerWidth * 0.4) return; // 왼쪽은 조이스틱 자리
     drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: e.pointerType });
-    canvas.setPointerCapture?.(e.pointerId);
+    try { canvas.setPointerCapture?.(e.pointerId); } catch {}
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     if (e.pointerType === 'mouse' && !I.locked && lockable && !I.touch) { // 첫 클릭은 마우스 잠금만(Hit 아님)
       drags.get(e.pointerId).lockClick = true;
       try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch {}
       return;
     }
-    if (e.pointerType === 'mouse' && e.button === 0) on.press && on.press('mouse');
+    if (e.pointerType === 'mouse' && e.button === 0) on.press && on.press('mouse', e.altKey);
   });
   canvas.addEventListener('pointermove', (e) => {
     const d = drags.get(e.pointerId); if (!d || I.locked) return;

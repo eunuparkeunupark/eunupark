@@ -122,6 +122,18 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       return { want: s.id, a, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
     });
     rec('W13 책상 의자에 Shift 로 앉고 일어나면 책상 반대쪽으로 나옴', sit.a === sit.want && sit.after === null && sit.back > 0.6 && (sit.x - sit.sx) * Math.sin(sit.ry) + (sit.z - sit.sz) * Math.cos(sit.ry) < 0, sit);
+    // 잔디 한가운데: Shift 한 번 땅에 앉기, 한 번 더 눕기, Space 로 일어나기(점프하지 않음)
+    await page.evaluate(() => {
+      const W = window.__world, seats = W.map.benches.flatMap((b) => b.seats), cats = W.cat.cats;
+      for (let x = -70; x < 30; x += 2.5) for (let z = -50; z < 50; z += 2.5) {
+        if (W.map.busy(x, z, 1) || seats.some((s) => Math.hypot(s.x - x, s.z - z) < 4) || cats.some((c) => c.dist(x, z) < 6)) continue;
+        W.P.x = x; W.P.z = z; return;
+      }
+    });
+    await page.waitForTimeout(300);
+    const gs = [];
+    for (const k of ['Shift', 'Shift', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(250); gs.push(await page.evaluate(() => ({ g: window.__world.P.ground, y: window.__world.P.y }))); }
+    rec('W14 잔디에서 Shift 앉기 → Shift 눕기 → Space 일어나기', gs[0].g === 1 && gs[1].g === 2 && gs[2].g === 0 && gs[2].y < 0.05, gs);
     await signOut(page); await page.waitForTimeout(1500);
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });

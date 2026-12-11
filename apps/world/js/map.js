@@ -41,7 +41,8 @@ export function buildMap(scene) {
   const R = rng(11);
 
   // ── 바닥 ──
-  const meadow = tmat('meadow', 60, 45);
+  // 얼룩 텍스처 없이 풀뿌리 색 한 가지(풀잎이 촘촘하게 덮는다)
+  const meadow = new THREE.MeshStandardMaterial({ color: '#4a8530', roughness: 0.95, metalness: 0 });
   live(floor(new THREE.PlaneGeometry(PARK.x1 - PARK.x0, PARK.z1 - PARK.z0), meadow, 0));
   const gravel = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = C.path; x.fillRect(0, 0, w, h);
@@ -438,10 +439,36 @@ export function buildMap(scene) {
     }
   }
 
+  // ── 꽃밭(잔디 빈 곳, 나비·벌이 모인다. critters.js) ──
+  const beds = [];
+  {
+    const cols = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d', '#6fa8ff'].map((c) => lit(c, { flat: false, rough: 0.6 }));
+    const stemM = lit('#3f8a35', { flat: false }), mid = lit('#f6c431', { flat: false }), leafM = lit('#357a30');
+    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 8, 6), midG = new THREE.SphereGeometry(0.035, 8, 6), leafG = new THREE.IcosahedronGeometry(0.16, 0);
+    let tries = 0;
+    while (beds.length < 8 && tries++ < 4000) {
+      const x = PARK.x0 + 6 + R() * (40 - PARK.x0 - 6), z = PARK.z0 + 6 + R() * (PARK.z1 - PARK.z0 - 12);
+      if (busy(x, z, 1.8) || trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 3.2) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 16)) continue;
+      if (Math.abs(x) < 10 && z > 12 && z < 31) continue;
+      if (!benches.some((b) => Math.hypot(b.x - x, b.z - z) < 14) && R() < 0.6) continue; // 되도록 벤치 근처
+      const bed = { x, z, r: 1.5, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
+      for (let i = 0; i < 22; i++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 1.3, fx = Math.cos(a) * d, fz = Math.sin(a) * d * 0.8, h = 0.32 + R() * 0.3;
+        const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
+        const c = cols[Math.floor(R() * cols.length)], hd = new THREE.Group(); hd.position.set(fx, h, fz); hd.rotation.set((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5); g.add(hd);
+        for (let k = 0; k < 5; k++) { const pa = (k / 5) * Math.PI * 2, p = mk(petalG, c); p.scale.set(1, 0.4, 0.7); p.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055); p.rotation.y = -pa; p.castShadow = false; hd.add(p); }
+        const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
+        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(1, 0.45, 1); l.position.set(fx + 0.08, 0.06, fz); g.add(l); }
+        bed.flowers.push({ x: x + fx, y: h + 0.03, z: z + fz });
+      }
+      add(g); beds.push(bed);
+    }
+  }
+
   // ── 잔디(내 주변만 빽빽하고 낮게, meadow.js) ──
   if (!/[?&]lite\b/.test(location.search)) {
     const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6), count: mobile ? 45000 : 120000, tile: mobile ? 44 : 64 }));
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, (b.z - z) * 1.2) < 1.2), count: mobile ? 90000 : 260000, tile: mobile ? 40 : 56 }));
   }
 
   // ── 구름 ──
@@ -510,7 +537,7 @@ export function buildMap(scene) {
   }
 
   return {
-    benches, colliders, rects, trees, court, statics, busy, signs,
+    benches, colliders, rects, trees, court, statics, busy, signs, beds,
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },

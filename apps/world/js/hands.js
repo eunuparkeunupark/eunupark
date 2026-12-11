@@ -1,19 +1,16 @@
-// 1인칭 손: 카메라에 붙은 두 팔(옷 색 소매 + 흰 손). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
+// 1인칭 손: 카메라에 붙은 흰 손 두 개(팔 없음, 캐릭터와 같이). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
 import * as THREE from 'three';
 import { mat } from './v/kit.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
-  const sleeve = mat(torso, { flat: false, rough: 0.7 }), skin = mat('#ffffff', { flat: false, rough: 0.55 });
+  const skin = mat('#ffffff', { flat: false, rough: 0.55 });
   const arm = (side) => {
     const a = new THREE.Group();
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.42, 14), sleeve);
-    s.rotation.x = Math.PI / 2; s.position.z = 0.12; a.add(s);
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 6, 16), sleeve); cuff.position.z = -0.09; a.add(cuff);
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), skin); h.scale.set(1, 0.9, 1.1); h.position.z = -0.13; a.add(h);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), skin); h.scale.set(1, 0.9, 1.1); a.add(h);
     a.userData.hand = h;
     a.traverse((o) => { if (o.isMesh) { o.renderOrder = 10; o.castShadow = false; } });
-    a.position.set(side * 0.3, -0.3, -0.5); a.scale.setScalar(0.72); a.rotation.set(0.1, side * 0.12, 0);
+    a.position.set(side * 0.28, -0.27, -0.6); a.rotation.set(0.1, side * 0.12, 0);
     g.add(a); return a;
   };
   const L = arm(-1), R = arm(1);
@@ -25,9 +22,9 @@ export function createHands(camera, torso) {
       const key = kind ? kind + '|' + color : '';
       if (key === gearKey) return; gearKey = key;
       for (const o of gear) o.parent.remove(o); gear = [];
-      if (kind === 'gloves') for (const a of [L, R]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), mat(color, { flat: false, rough: 0.35 })); m.scale.set(1, 0.95, 1.25); m.renderOrder = 10; a.userData.hand.add(m); gear.push(m); }
+      if (kind === 'gloves') for (const a of [L, R]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12), mat(color, { flat: false, rough: 0.35 })); m.scale.set(1, 0.95, 1.2); m.renderOrder = 10; a.userData.hand.add(m); gear.push(m); }
       else if (kind === 'racket') {
-        const r = new THREE.Group(); r.rotation.x = -1.1; r.position.set(0, 0.02, -0.02);
+        const r = new THREE.Group(); r.rotation.x = -1.1; r.position.set(0, 0.03, -0.03); r.scale.setScalar(0.75);
         const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 6), mat('#333333', { flat: false })); sh.position.y = 0.17; r.add(sh);
         const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.009, 6, 24), mat(color, { flat: false })); hoop.position.y = 0.4; r.add(hoop);
         r.traverse((o) => { if (o.isMesh) o.renderOrder = 10; }); R.userData.hand.add(r); gear.push(r);

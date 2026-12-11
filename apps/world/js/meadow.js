@@ -43,7 +43,7 @@ export function meadow({ park, keep, count, tile, cell = 0.4, height = 0.13, see
     off[n * 2] = r() * tile; off[n * 2 + 1] = r() * tile;
     const h = height * (0.7 + r() * 0.6);
     e.set((r() - 0.5) * 0.4, r() * Math.PI * 2, (r() - 0.5) * 0.4); q.setFromEuler(e);
-    sc.set(h * (0.2 + r() * 0.12), h, h);
+    sc.set(h * (0.15 + r() * 0.1), h, h);
     m.compose(zero, q, sc); mesh.setMatrixAt(n, m);
     mesh.setColorAt(n, tints[Math.floor(r() * tints.length)]);
   }

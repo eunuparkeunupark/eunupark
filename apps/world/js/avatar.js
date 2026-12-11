@@ -139,8 +139,19 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       if (ps === 'upper') { rx = -2.6; rz = -0.15; lx = -1.9; lz = -0.55; }
       if (A.duckK > 0.01) { body.position.y -= 0.13 * A.duckK; body.rotation.x += 0.4 * A.duckK; f.footL.position.z += 0.06 * A.duckK; }
       if (A.kickK > 0.01) { f.footR.position.set(0.09, 0.035 + 0.3 * A.kickK, 0.03 + 0.28 * A.kickK); body.rotation.x -= 0.25 * A.kickK; }
-      root.rotation.set(-1.45 * A.downK, 0, 0.32 * A.slipK);
-      if (A.downK > 0.01) root.position.y = Math.max(root.position.y, 0.06 * A.downK);
+      // 고양이 쓰다듬기: 몸을 숙이고 오른손을 앞 아래로 뻗어 문지른다
+      A.petK = ease(A.petK || 0, ps === 'pet', 10);
+      if (A.petK > 0.01) { const u = A.petK; rx += (-0.95 + Math.sin(A.t * 9) * 0.22 - rx) * u; rz += (0.12 + Math.cos(A.t * 9) * 0.1 - rz) * u; body.rotation.x -= 0.35 * u; }
+      // 땅에 앉기(다리를 앞으로 뻗고 손은 뒤로 짚음)·눕기(등을 대고 두 손은 머리 뒤)
+      A.gK = ease(A.gK || 0, ps === 'sitG', 8); A.lieK = ease(A.lieK || 0, ps === 'lie', 6);
+      if (A.gK > 0.01) { const u = A.gK; root.position.y -= 0.16 * u; for (const ft of [f.footL, f.footR]) { ft.position.z += 0.16 * u; ft.position.y += 0.075 * u; } lx += (0.45 - lx) * u; rx += (0.45 - rx) * u; lz += (-0.2 - lz) * u; rz += (0.2 - rz) * u; }
+      if (A.lieK > 0.01) { const u = A.lieK; lx += (-2.85 - lx) * u; rx += (-2.85 - rx) * u; lz += (0.35 - lz) * u; rz += (-0.35 - rz) * u; }
+      // 복싱 왼손 펀치(오른손은 Hit 과 같다)
+      A.jabL = ease(A.jabL || 0, ps === 'jabL', 22);
+      if (A.jabL > 0.01) { const u = A.jabL; lx += (-1.6 - lx) * u; lz += (-0.3 - lz) * u; }
+      const lay = Math.max(A.downK, A.lieK);
+      root.rotation.set(-1.45 * lay, 0, 0.32 * A.slipK);
+      if (lay > 0.01) root.position.y = Math.max(root.position.y, 0.06 * lay);
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;
