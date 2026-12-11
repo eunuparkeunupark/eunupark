@@ -1,0 +1,182 @@
+// 공원 소리: 발소리(바닥마다 다르게), 지나가는 차 엔진과 경적, 바람·새·귀뚜라미·분수·먼 도시 소리, 오리 꽥, 애벌레 톡.
+// 모두 Web Audio 로 합성한다(파일 없음). 소리마다 PannerNode 로 위치를 주고, 듣는 위치는 카메라.
+// 브라우저는 사용자 동작 전에 소리를 막으므로 첫 클릭·키에서 깨운다. 탭이 숨겨지면 조용히.
+import { NOW } from './daytime.js';
+
+const VOL = 0.55;
+export const STATS = { steps: 0, honks: 0, chirps: 0, crickets: 0 }; // 테스트용 셈
+window.__sound = STATS;
+let AC = null, master = null, noiseBuf = null;
+export function ac() {
+  try {
+    if (!AC) {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      master = AC.createGain(); master.gain.value = document.hidden ? 0 : VOL; master.connect(AC.destination);
+    }
+    if (AC.state === 'suspended') AC.resume();
+  } catch { AC = null; }
+  return AC;
+}
+export const out = () => (ac() ? master : null);
+const wake = () => { ac(); startAmbient(); };
+addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
+document.addEventListener('visibilitychange', () => { if (master) master.gain.setTargetAtTime(document.hidden ? 0 : VOL, AC.currentTime, 0.1); });
+
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  const n = AC.sampleRate * 2, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return (noiseBuf = b);
+}
+function panner(x, y, z, ref = 2, max = 80, roll = 1) {
+  const p = AC.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = ref; p.maxDistance = max; p.rolloffFactor = roll;
+  setPos(p, x, y, z); p.connect(master); return p;
+}
+function setPos(p, x, y, z) {
+  if (p.positionX) { const t = AC.currentTime; p.positionX.setTargetAtTime(x, t, 0.03); p.positionY.setTargetAtTime(y, t, 0.03); p.positionZ.setTargetAtTime(z, t, 0.03); }
+  else p.setPosition(x, y, z);
+}
+const live = () => !!(AC && AC.state === 'running' && master);
+
+// 듣는 사람 = 카메라(매 프레임)
+export function listen(cam) {
+  if (!live()) return;
+  const L = AC.listener, p = cam.position, e = cam.matrixWorld.elements, t = AC.currentTime;
+  if (L.positionX) {
+    L.positionX.setTargetAtTime(p.x, t, 0.02); L.positionY.setTargetAtTime(p.y, t, 0.02); L.positionZ.setTargetAtTime(p.z, t, 0.02);
+    L.forwardX.setTargetAtTime(-e[8], t, 0.02); L.forwardY.setTargetAtTime(-e[9], t, 0.02); L.forwardZ.setTargetAtTime(-e[10], t, 0.02);
+    L.upX.setTargetAtTime(e[4], t, 0.02); L.upY.setTargetAtTime(e[5], t, 0.02); L.upZ.setTargetAtTime(e[6], t, 0.02);
+  } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(-e[8], -e[9], -e[10], e[4], e[5], e[6]); }
+  ambientAt(p.x, p.z);
+}
+
+// ── 발소리: kind = grass | stone | wood | water ──
+const STEP = {
+  grass: { type: 'lowpass', f: 900, q: 0.7, len: 0.07, g: 0.22 },
+  stone: { type: 'highpass', f: 1600, q: 0.8, len: 0.045, g: 0.3, thump: 120 },
+  wood: { type: 'bandpass', f: 380, q: 3, len: 0.06, g: 0.5, thump: 170 },
+  water: { type: 'bandpass', f: 1300, q: 1.2, len: 0.14, g: 0.3 },
+};
+export function step(x, y, z, kind = 'grass', vol = 1) {
+  if (!live()) return;
+  STATS.steps++; STATS.last = kind;
+  const k = STEP[kind] || STEP.grass, t = AC.currentTime + Math.random() * 0.01, p = panner(x, y, z, 1.5, 30, 1.4);
+  const s = AC.createBufferSource(); s.buffer = noise(); s.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = AC.createBiquadFilter(); f.type = k.type; f.frequency.value = k.f * (0.85 + Math.random() * 0.3); f.Q.value = k.q;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k.g * vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + k.len);
+  s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 1.5); s.stop(t + k.len + 0.02);
+  if (k.thump) { // 딱딱한 바닥은 뒤꿈치 쿵
+    const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(k.thump, t); o.frequency.exponentialRampToValueAtTime(k.thump * 0.5, t + 0.05);
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(og).connect(p); o.start(t); o.stop(t + 0.07);
+  }
+}
+
+// ── 차: 가까운 몇 대에만 엔진 소리를 붙인다(slot 재사용) ──
+export function engine() {
+  if (!ac()) return null;
+  const p = panner(0, 0.6, 0, 4, 120, 1.1), o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
+  o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 50; o2.frequency.value = 25.5;
+  const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const nf = AC.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 0.6; const ng = AC.createGain(); ng.gain.value = 0.25;
+  f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0;
+  const og2 = AC.createGain(); og2.gain.value = 0.4;
+  o.connect(f); o2.connect(og2).connect(f); s.connect(nf).connect(ng).connect(f); f.connect(g).connect(p);
+  o.start(); o2.start(); s.start(0, Math.random());
+  let last = null;
+  return {
+    // speed m/s, toward: 듣는 사람 쪽으로 다가오는 속도(도플러)
+    set(x, z, speed, toward, on) {
+      if (!live()) return;
+      const t = AC.currentTime, hz = 38 + speed * 5.5, dop = 1 + Math.max(-0.12, Math.min(0.12, toward / 340 * 2.5));
+      o.frequency.setTargetAtTime(hz * dop, t, 0.15); o2.frequency.setTargetAtTime(hz * 0.51 * dop, t, 0.15);
+      f.frequency.setTargetAtTime(260 + speed * 40, t, 0.2);
+      g.gain.setTargetAtTime(on ? 0.12 + speed * 0.012 : 0, t, 0.25);
+      if (!last || Math.abs(last.x - x) + Math.abs(last.z - z) > 0.05) { setPos(p, x, 0.6, z); last = { x, z }; }
+    },
+  };
+}
+export function honk(x, z, long = false) {
+  if (!live()) return;
+  STATS.honks++;
+  const p = panner(x, 1, z, 5, 160, 0.9), t0 = AC.currentTime;
+  const beeps = long ? [[0, 0.45]] : [[0, 0.16], [0.24, 0.22]];
+  for (const [d, len] of beeps) {
+    const t = t0 + d, g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.015); g.gain.setValueAtTime(0.32, t + len - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    for (const hz of [392, 494]) { const o = AC.createOscillator(); o.type = 'square'; o.frequency.value = hz; o.connect(f); o.start(t); o.stop(t + len + 0.02); }
+    f.connect(g).connect(p);
+  }
+}
+
+// ── 짧은 소리들 ──
+export function quack(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 50), t = AC.currentTime;
+  for (const d of [0, 0.17]) {
+    const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(330, t + d); o.frequency.linearRampToValueAtTime(260, t + d + 0.12);
+    f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 3;
+    g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.13);
+    o.connect(f).connect(g).connect(p); o.start(t + d); o.stop(t + d + 0.14);
+  }
+}
+export function tap(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 20, 1.5), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(300, t + 0.05);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2 * vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
+}
+
+// ── 배경: 바람·새(낮)·귀뚜라미(밤)·분수·먼 도시 ──
+let amb = null, birdsAt = 0, crickAt = 0;
+const AMB = { trees: [], fountain: null, park: null };
+export function setScene({ trees, fountain, park }) { AMB.trees = trees || []; AMB.fountain = fountain; AMB.park = park; startAmbient(); }
+function loopNoise(type, f, q, gain, dest) {
+  const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; s.playbackRate.value = 0.5 + Math.random() * 0.2;
+  const bf = AC.createBiquadFilter(); bf.type = type; bf.frequency.value = f; bf.Q.value = q;
+  const g = AC.createGain(); g.gain.value = gain; s.connect(bf).connect(g).connect(dest); s.start(0, Math.random() * 1.5);
+  return g;
+}
+function startAmbient() {
+  if (amb || !live() || !AMB.park) return;
+  amb = {};
+  amb.wind = loopNoise('lowpass', 420, 0.5, 0.05, master); // 바람(방향 없음, 천천히 출렁)
+  amb.city = loopNoise('lowpass', 160, 0.7, 0.04, master); // 먼 도시 웅웅
+  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 3, 60, 1.2); amb.fount = loopNoise('bandpass', 1400, 0.5, 0.35, p); }
+}
+function ambientAt(x, z) {
+  if (!amb) return;
+  const t = AC.currentTime, n = NOW.night, P = AMB.park;
+  amb.wind.gain.setTargetAtTime(0.035 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.13)), t, 0.6);
+  const edge = P ? Math.min(x - P.x0, P.x1 - x, z - P.z0, P.z1 - z) : 30;
+  amb.city.gain.setTargetAtTime(0.03 + 0.09 * Math.max(0, 1 - edge / 30) * (1 - n * 0.5), t, 0.8);
+  // 새: 낮에 가까운 나무에서 몇 초마다 짹짹
+  if (n < 0.5 && t > birdsAt && AMB.trees.length) {
+    birdsAt = t + 1.5 + Math.random() * 4;
+    let best = null, bd = 1e9;
+    for (let i = 0; i < 6; i++) { const tr = AMB.trees[Math.floor(Math.random() * AMB.trees.length)], p = tr.position || tr, d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    if (best && bd < 40) chirp(best.x, 3 + Math.random() * 2, best.z);
+  }
+  // 귀뚜라미: 밤에 내 주변 풀밭 여기저기
+  if (n > 0.6 && t > crickAt) { crickAt = t + 0.4 + Math.random() * 1.2; cricket(x + (Math.random() - 0.5) * 16, z + (Math.random() - 0.5) * 16); }
+}
+function chirp(x, y, z) {
+  STATS.chirps++;
+  const p = panner(x, y, z, 4, 60, 1), t0 = AC.currentTime, n = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 1800;
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * (0.09 + Math.random() * 0.05), o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.setValueAtTime(base * (1 + Math.random() * 0.2), t); o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * 0.4), t + 0.05);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
+  }
+}
+function cricket(x, z) {
+  STATS.crickets++;
+  const p = panner(x, 0.2, z, 3, 40, 1.2), t0 = AC.currentTime, o = AC.createOscillator(), am = AC.createOscillator(), amg = AC.createGain(), g = AC.createGain();
+  o.frequency.value = 4300 + Math.random() * 600; am.frequency.value = 28 + Math.random() * 8; amg.gain.value = 0.5;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.03); g.gain.setValueAtTime(0.035, t0 + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+  const mix = AC.createGain(); mix.gain.value = 0.5; am.connect(amg).connect(mix.gain);
+  o.connect(mix).connect(g).connect(p); o.start(t0); am.start(t0); o.stop(t0 + 0.36); am.stop(t0 + 0.36);
+}

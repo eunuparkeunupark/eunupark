@@ -5,6 +5,7 @@
 // 생김새(WAE Design 그림): 둥근 큰 머리·뾰족한 세모 귀·큰 검은 눈·검은 콧수염·타원 몸·동그란 발 4개·굵게 휜 꼬리.
 // 무늬: 주황·고등어·젖소·흰 고양이. 소리는 파일 없이 Web Audio 로 만든다(거리 따라 작아진다).
 import * as THREE from 'three';
+import { ac, out } from './sound.js';
 import { mk, lit, at, textTexture } from './gfx.js';
 
 export const CAT_FEED_R = 1.8;
@@ -12,7 +13,6 @@ export const CAT_PET_R = 1.7;
 
 const COATS = [
   { name: 'orange', base: '#f0a04b', ear: '#e58e34', belly: '#f7c48a' },
-  { name: 'tabby', base: '#9a8f82', ear: '#7d7266', belly: '#d8d0c4', stripe: '#4b4239' },
   { name: 'cow', base: '#f6f4ef', ear: '#1d1d1d', belly: '#ffffff', spots: '#1d1d1d' },
   { name: 'white', base: '#fbfaf7', ear: '#f3d6d6', belly: '#ffffff' },
 ];
@@ -23,8 +23,6 @@ const HOMES = [
   { x: -52, z: 36, r: 12 },
 ];
 
-let AC = null;
-const ac = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch { AC = null; } return AC; };
 function meow(vol, pitch = 1) {
   const a = ac(); if (!a || vol <= 0.01) return;
   const t = a.currentTime, o = a.createOscillator(), f = a.createBiquadFilter(), f2 = a.createBiquadFilter(), g = a.createGain();
@@ -33,9 +31,8 @@ function meow(vol, pitch = 1) {
   f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(1900, t + 0.18); f.frequency.linearRampToValueAtTime(1100, t + 0.55);
   f2.type = 'lowpass'; f2.frequency.value = 3200;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.06); g.gain.setValueAtTime(0.22 * vol, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-  o.connect(f).connect(f2).connect(g).connect(a.destination); o.start(t); o.stop(t + 0.62);
+  o.connect(f).connect(f2).connect(g).connect(out()); o.start(t); o.stop(t + 0.62);
 }
-addEventListener('pointerdown', () => ac(), { once: true });
 
 export function makeCan() {
   const g = new THREE.Group();
@@ -53,30 +50,37 @@ export function makeCan() {
 }
 
 // 무늬 텍스처(구의 u 방향 = 몸 둘레). 고등어: 세로 줄무늬(옆에서 보면 등에서 배로 내려오는 줄), 젖소: 큰 얼룩
+// 털 재질: 주황·흰색은 단색, 젖소는 흰 바탕에 큰 검은 얼룩(머리는 한쪽 눈·귀, 몸은 등 안장·엉덩이·옆구리, 꼬리는 검정)
+// 캔버스 좌표 = 구의 UV: x 0 왼쪽(-x)·¼ 앞(+z)·½ 오른쪽(+x)·¾ 뒤, y 0 꼭대기 → 끝 바닥
 const coatCache = new Map();
-function coatMat(coat) {
+function blob(x, cx, cy, rx, ry, seed) {
+  let s0 = seed; const r = () => ((s0 = (s0 * 16807) % 2147483647) / 2147483647);
+  x.beginPath();
+  for (let k = 0; k <= 20; k++) { const a = (k / 20) * Math.PI * 2, q = 0.82 + r() * 0.3; x.lineTo(cx + Math.cos(a) * rx * q, cy + Math.sin(a) * ry * q); }
+  x.fill();
+}
+function spotted(base, spots, draw) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = base; x.fillRect(0, 0, 512, 256); x.fillStyle = spots; draw(x);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 });
+}
+function coatMats(coat) {
   if (coatCache.has(coat.name)) return coatCache.get(coat.name);
   let m;
-  if (coat.stripe || coat.spots) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-    const x = c.getContext('2d'); x.fillStyle = coat.base; x.fillRect(0, 0, 256, 128);
-    let seed = coat.name.length * 97 + 13; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    if (coat.stripe) {
-      x.strokeStyle = coat.stripe; x.lineCap = 'round';
-      for (let i = 0; i < 18; i++) { const u = (i / 18) * 256 + r() * 4; x.lineWidth = 4 + r() * 4; x.beginPath(); x.moveTo(u, 24); x.bezierCurveTo(u + 6, 50, u - 6, 80, u + 2, 98 + r() * 14); x.stroke(); }
-      x.fillStyle = coat.belly; x.fillRect(0, 110, 256, 18);
-    } else {
-      x.fillStyle = coat.spots;
-      for (let i = 0; i < 9; i++) { const cx = r() * 256, cy = 10 + r() * 90, rr = 12 + r() * 20; x.beginPath(); for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, q = rr * (0.7 + r() * 0.5); x.lineTo(cx + Math.cos(a) * q * 1.3, cy + Math.sin(a) * q); } x.fill(); }
-    }
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
-    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 });
-  } else m = lit(coat.base, { flat: false, rough: 0.75 });
+  if (coat.spots) {
+    m = {
+      head: spotted(coat.base, coat.spots, (x) => { blob(x, 185, 72, 64, 60, 11); }), // 오른쪽 눈·귀를 덮는 둥근 얼룩
+      body: spotted(coat.base, coat.spots, (x) => { blob(x, 380, 70, 95, 55, 21); blob(x, 80, 120, 55, 40, 33); blob(x, 470, 150, 40, 35, 45); blob(x, 300, 140, 30, 22, 57); }),
+      tail: lit(coat.spots, { flat: false, rough: 0.75 }),
+      earL: lit('#f2d2d2', { flat: false, rough: 0.7 }), earR: lit(coat.spots, { flat: false, rough: 0.7 }),
+    };
+  } else { const f = lit(coat.base, { flat: false, rough: 0.75 }), e = lit(coat.ear, { flat: false, rough: 0.7 }); m = { head: f, body: f, tail: f, earL: e, earR: e }; }
   coatCache.set(coat.name, m); return m;
 }
 
 // 큰 동그란 검은 눈(반짝임 없음)과 굵은 검은 팔자 수염. 나비·애벌레·벌·오리도 같이 쓴다(critters.js, map.js)
-const eyeMat = lit('#151515', { flat: false, rough: 0.35 });
+const eyeMat = lit('#151515', { flat: false, rough: 0.95 }); eyeMat.envMapIntensity = 0.1;
 // 수염 윤곽(가로 반폭 1 기준): 코 밑 가운데가 두껍고 위아래가 두 갈래로 볼록, 양끝은 가늘어지며 아래로 처진다
 // 오른쪽 반과 왼쪽 반을 따로 그린 뒤 합친다(한 경로로 그리면 가운데에서 꼬인다)
 // surf(x, y) → 그 자리 얼굴 앞면의 z(머리 좌표). 수염을 얼굴 곡면에 얹는다(가운데·끝 모두 묻히지 않게)
@@ -108,6 +112,7 @@ export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1,
     const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), eyeMat); ball.scale.set(1, 1, 0.45); e.add(ball);
     eyes.push(e);
   }
+  if (!mus) return eyes;
   const w = (gap + r) * 1.08 * mus;
   const my = y - r * 1.75 - w * 0.05;
   const m = new THREE.Mesh(mustacheGeo(w, r * 0.35, my, surf), eyeMat);
@@ -115,25 +120,43 @@ export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1,
   return eyes;
 }
 
+// 고양이 얼굴: 동그란 검은 눈 + 흰 동그라미 두 개 주둥이(OO) + 양쪽 = = 털 수염
+const muzzleM = lit('#ffffff', { flat: false, rough: 0.6 }), whiskM = lit('#2b2b2b', { flat: false, rough: 0.5 });
+const HEAD_R = 0.38;
+function catFace(head) {
+  const R = HEAD_R, zAt = (x, y) => Math.sqrt(Math.max(0, R * R - x * x - y * y));
+  const eyes = addFace(head, { r: 0.085, gap: 0.14, y: 0.05, z: zAt(0.14, 0.05), mus: 0 });
+  for (const s of [-1, 1]) { // OO
+    const mz = mk(new THREE.SphereGeometry(0.085, 16, 12), muzzleM); mz.scale.set(1, 0.9, 0.55);
+    mz.position.set(s * 0.075, -0.11, zAt(0.075, -0.11) - 0.005); head.add(mz);
+    for (const k of [0, 1]) { // = 수염 두 가닥
+      const w = mk(new THREE.CylinderGeometry(0.008, 0.006, 0.22, 6), whiskM);
+      w.rotation.z = Math.PI / 2 + s * (k ? -0.12 : 0.04); w.rotation.y = -s * 0.35;
+      const x = s * 0.26, y = -0.09 - k * 0.05;
+      w.position.set(x, y, zAt(x * 0.85, y) + 0.01); head.add(w);
+    }
+  }
+  return eyes;
+}
 function makeCatMesh(coat) {
   const g = new THREE.Group(), lift = new THREE.Group(); g.add(lift);
-  const fur = coatMat(coat), earM = lit(coat.ear, { flat: false, rough: 0.7 }), pawM = lit(coat.name === 'cow' ? '#ffffff' : coat.base, { flat: false, rough: 0.75 });
-  const body = mk(new THREE.SphereGeometry(1, 24, 16), fur); body.scale.set(0.36, 0.33, 0.56); lift.add(at(body, 0, 0.4, 0));
+  const M = coatMats(coat), pawM = lit(coat.name === 'cow' ? '#ffffff' : coat.base, { flat: false, rough: 0.75 });
+  const body = mk(new THREE.SphereGeometry(1, 24, 16), M.body); body.scale.set(0.36, 0.33, 0.56); lift.add(at(body, 0, 0.4, 0));
   const neck = new THREE.Group(); neck.position.set(0, 0.62, 0.36); lift.add(neck);
   const head = new THREE.Group(); head.position.set(0, 0.2, 0.12); neck.add(head);
-  const hm = mk(new THREE.SphereGeometry(0.38, 24, 16), fur); hm.scale.set(0.95, 1.12, 0.95); hm.rotation.z = Math.PI / 2; head.add(hm); // 무늬의 극을 귀 옆으로
+  head.add(mk(new THREE.SphereGeometry(HEAD_R, 28, 20), M.head)); // 완전한 공 모양 머리
   // 세모 귀: 납작한 삼각뿔
   for (const s of [-1, 1]) {
-    const ear = mk(new THREE.ConeGeometry(0.15, 0.3, 3), earM); ear.scale.z = 0.45; ear.rotation.z = -s * 0.32;
-    head.add(at(ear, s * 0.23, 0.36, -0.02));
+    const ear = mk(new THREE.ConeGeometry(0.15, 0.3, 3), s < 0 ? M.earL : M.earR); ear.scale.z = 0.45; ear.rotation.z = -s * 0.32;
+    head.add(at(ear, s * 0.22, 0.33, -0.02));
   }
-  const eyes = addFace(head, { r: 0.085, gap: 0.14, y: 0.04, z: 0.33, mus: 1, surf: (x, y) => 0.361 * Math.sqrt(Math.max(0, 1 - (x / 0.426) ** 2 - (y / 0.361) ** 2)) }); // 머리 타원체(옆 0.426, 위·앞 0.361)
+  const eyes = catFace(head);
   for (const s of [-1, 1]) { const paw = mk(new THREE.SphereGeometry(0.11, 12, 8), pawM); paw.scale.y = 0.75; lift.add(at(paw, s * 0.2, 0.08, 0.3)); lift.add(at(paw.clone(), s * 0.2, 0.08, -0.3)); }
   // 굵게 휜 꼬리(뒤에서 위로 말려 올라감)
   const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.5); lift.add(tail);
   const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.04, 0.12, -0.22), new THREE.Vector3(0.14, 0.4, -0.28), new THREE.Vector3(0.18, 0.62, -0.12), new THREE.Vector3(0.1, 0.72, 0.02)]);
-  const tm = mk(new THREE.TubeGeometry(curve, 20, 0.075, 10), fur); tail.add(tm);
-  const tip = mk(new THREE.SphereGeometry(0.075, 10, 8), fur); tip.position.copy(curve.getPoint(1)); tail.add(tip);
+  const tm = mk(new THREE.TubeGeometry(curve, 20, 0.075, 10), M.tail); tail.add(tm);
+  const tip = mk(new THREE.SphereGeometry(0.075, 10, 8), M.tail); tip.position.copy(curve.getPoint(1)); tail.add(tip);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   return { g, lift, neck, head, tail, eyes, body };
 }

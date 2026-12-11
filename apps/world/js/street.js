@@ -2,6 +2,7 @@
 // 가게 문으로 들어가면 유리 너머 가게 안을 돌아다니다 나오고, 가게마다 점원이 카운터에서 움직인다(PC).
 // 움직임은 모두 Date.now() 의 함수(사람마다 시드로 정한 일정)라서 접속한 모두에게 같은 장면이 보인다. 네트워크는 쓰지 않는다.
 import * as THREE from 'three';
+import { NOW } from './daytime.js';
 import { makeFolk, stride } from './v/folk.js';
 import { lookOf } from './avatar.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
@@ -121,7 +122,7 @@ export function createStreet({ scene, city, mobile }) {
   }
 
   const N = mobile ? 12 : 28, people = [];
-  for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0 }); }
+  for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
   // 점원(PC): 카운터 뒤를 천천히 오간다
   const clerks = mobile ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
@@ -136,7 +137,7 @@ export function createStreet({ scene, city, mobile }) {
         let x, z, ry = p.g.rotation.y, moving = false;
         if (s.a) { const u = (lt - s.t0) / Math.max(1e-6, s.t1 - s.t0); x = s.a.x + (s.b.x - s.a.x) * u; z = s.a.z + (s.b.z - s.a.z) * u; ry = Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z); moving = true; if (s.door) s.door.want = 1; }
         else { x = s.at.x; z = s.at.z; if (s.face !== undefined) ry = s.face; }
-        p.g.visible = !s.hide;
+        p.g.visible = !s.hide && !(NOW.night > 0.6 && p.k % 2); // 밤에는 거리에 사람이 절반
         p.g.position.set(x, 0, z); p.g.rotation.y = ry;
         if (!p.g.visible) continue;
         if (cam && cam.position.distanceToSquared(tmpV.set(x, 1, z)) > 140 * 140) continue;

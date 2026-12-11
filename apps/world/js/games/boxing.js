@@ -1,9 +1,9 @@
 // 복싱(공원 정자 아래 링). 조작·판정은 Games 의 Boxing(apps/games/boxing) 원작을 옮겼다:
-//  · 클릭(왼손)·오른쪽 클릭(오른손) 짧게 = 잽, 0.2초 넘게 누르고 있으면 차징 → 떼면 강한 훅(1.2초에 최대, 너무 오래 쥐면 힘이 빠지고 지친다)
-//  · 1+클릭 어퍼컷, 2+클릭(또는 Alt+클릭) 킥. 마우스를 위/아래로 보면 머리·몸통 조준(가운데 표시 HEAD / BODY)
-//  · Q/E 제끼기(머리로 오는 잽·훅을 피함, 처음 0.22초 안이면 PERFECT SLIP → 다음 한 방 ×1.6 카운터)
-//  · Shift 수그리기(머리 펀치는 어퍼컷만 맞음, 어퍼컷에는 ×1.4), Space 누르고 있기 가드, Space 두 번 대쉬
-//  · 몸통 공격은 상대 스태미나를 깎는다. 가드는 머리/몸통·기술마다 막는 비율이 다르고, 스태미나가 0 이면 가드가 깨진다
+//  조작은 다섯 가지만(원작보다 단순하게):
+//  · 클릭 = 잽(왼손·오른손을 번갈아), 0.2초 넘게 누르고 있으면 차징 → 떼면 강한 훅(1.2초에 최대, 너무 오래 쥐면 힘이 빠지고 지친다)
+//  · Shift+클릭 = 발차기, Space 누르고 있기 가드, Space 두 번 대쉬
+//  · 화면 아래 동그라미(원작 스킬 버튼)가 남은 쿨타임을 보여 준다
+//  · 가드는 기술마다 막는 비율이 다르고, 스태미나가 0 이면 가드가 깨진다
 //  · 상대가 칠 때 맞히면 카운터 ×1.35, 연타 콤보, 맞히고 맞으면 필살기 게이지 → 100% 면 다음 훅이 막을 수 없는 필살기
 //  · 스태미나 0 = 2초 탈진. 크게 맞으면 잠깐 기절(어지러움)
 //  · 체력 0 = 다운: 카운트 1~10, Space 연타로 일어난다(다운이 쌓일수록 더 많이). 10 이면 KO, 한 라운드에 세 번 다운이면 TKO
@@ -29,13 +29,12 @@ const RED = '#cc0000', BLUE = '#0b5394', ROUNDS = 3, ROUND_S = 60;
 const ATK = {
   jab: { w: 0.09, a: 0.09, r: 0.22, dmg: 5, range: 1.6, cost: 6, stun: 0.2, cd: 0.6 },
   hook: { w: 0.2, a: 0.12, r: 0.3, dmg: 10, range: 1.45, cost: 12, stun: 0.35, cd: 1.4 },
-  upper: { w: 0.16, a: 0.1, r: 0.3, dmg: 11, range: 1.35, cost: 12, stun: 0.42, cd: 1.6 },
   kick: { w: 0.28, a: 0.15, r: 0.4, dmg: 13, range: 1.9, cost: 16, stun: 0.45, cd: 2.4 },
 };
-const SLIP = 0.45, SLIP_CD = 1.1, DASH_CD = 1.5, HOOK_MS = 0.2;
+const DASH_CD = 1.5, HOOK_MS = 0.2;
 const CHARGE_T = 1.2, CHARGE_OVER = 1.0, CHARGE_DMG = 1.3, CHARGE_DRAIN = 5;
-const COMBO_WIN = 2.5, COMBO_STEP = 0.08, COMBO_MAX = 0.3, PERFECT_WIN = 0.22, SP_HIT = 1.6, SP_TAKEN = 2.2, SPECIAL_DMG = 1.5;
-const BLOCK = { head: { jab: 0.12, hook: 0.12, upper: 0.5, kick: 0.35 }, body: { jab: 0.5, hook: 0.5, upper: 0.5, kick: 0.5 } };
+const COMBO_WIN = 2.5, COMBO_STEP = 0.08, COMBO_MAX = 0.3, SP_HIT = 1.6, SP_TAKEN = 2.2, SPECIAL_DMG = 1.5;
+const BLOCK = { head: { jab: 0.12, hook: 0.12, kick: 0.35 }, body: { jab: 0.5, hook: 0.5, kick: 0.5 } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -108,13 +107,9 @@ export function createBoxing(ctx) {
   const H = { f: {}, at: 0, downAt: 0, countN: 0 };
   const keys = new Set();
   let A = null;
-  addEventListener('keydown', (e) => { keys.add(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && A && A.mine) e.preventDefault(); }, true);
-  addEventListener('keyup', (e) => { keys.delete(e.code); if ((e.code === 'AltLeft' || e.code === 'AltRight') && A && A.mine) e.preventDefault(); }, true);
+  addEventListener('keydown', (e) => keys.add(e.code), true);
+  addEventListener('keyup', (e) => keys.delete(e.code), true);
   addEventListener('blur', () => { keys.clear(); if (L.charge) cancelCharge(0.3); });
-  // 오른쪽 클릭 = 오른손(왼쪽 클릭은 공원 입력이 press 로 넘겨준다)
-  const cv = document.getElementById('c');
-  cv.addEventListener('mousedown', (e) => { if (e.button === 2 && A && A.mine && document.pointerLockElement === cv) press('mouseR'); });
-  addEventListener('mouseup', (e) => { if (e.button === 2 && A && A.mine) release('mouseR'); });
 
   const other = (G, u) => (u === G.red ? G.blue : G.red);
   const ryOf = (uid) => (uid === me.uid ? P.ry : net.remote.get(uid)?.ry || 0);
@@ -132,8 +127,29 @@ export function createBoxing(ctx) {
   }
   function sparkStep(dt) { for (const s of sparks) { if (s.life <= 0) continue; s.life -= dt; s.v.y -= 7 * dt; s.m.position.addScaledVector(s.v, dt); s.m.material.opacity = clamp(s.life * 4, 0, 1); if (s.life <= 0) s.m.visible = false; } }
 
-  // ── 조준 표시(HEAD / BODY) ──
-  const aimEl = document.createElement('div'); aimEl.className = 'bx-aim'; aimEl.hidden = true; aimEl.innerHTML = '<i></i><span>HEAD</span>'; document.body.appendChild(aimEl);
+  // ── 스킬 버튼(원작 skL/skR/skT): 흰 동그라미, 빨간 부채꼴이 남은 쿨타임, 가운데 숫자는 남은 초 ──
+  const SK = [['jab', 'Click<br>Jab', ATK.jab.cd], ['hook', 'Hold<br>Hook', ATK.hook.cd], ['kick', 'Shift+Click<br>Kick', ATK.kick.cd], ['guard', 'Space<br>Guard'], ['dash', '2×Space<br>Dash', DASH_CD], ['special', 'Special']];
+  const skBar = document.createElement('div'); skBar.className = 'sk-bar'; skBar.hidden = true;
+  skBar.innerHTML = SK.map(([k, lb]) => `<div class="sk" data-k="${k}"><div class="cd"></div><span class="lb">${lb}</span><span class="n"></span></div>`).join('');
+  document.body.appendChild(skBar);
+  const skEls = [...skBar.children].map((el, i) => ({ el, k: SK[i][0], max: SK[i][2], cd: el.querySelector('.cd'), n: el.querySelector('.n'), last: -1, tx: '' }));
+  function skillFlash(k) { for (const s of skEls) if (s.k === k) { s.el.classList.remove('flash'); void s.el.offsetWidth; s.el.classList.add('flash'); } }
+  const cdLeft = (k) => { const t = now(); if (k === 'dash') return Math.max(0, (L.cd.dash || 0) - t); return Math.max(0, (L.cd[k + L.nextSide] || 0) - t); };
+  function skillUpdate(G) {
+    for (const s of skEls) {
+      const k = s.k;
+      if (k === 'guard') { s.el.classList.toggle('on', L.guard); continue; }
+      if (k === 'hook') s.el.classList.toggle('on', !!L.charge);
+      if (k === 'special') {
+        const sp = G.sp?.[me.uid] || 0, v = Math.round(100 - sp);
+        if (v !== s.last) { s.last = v; s.cd.style.setProperty('--p', v + '%'); s.el.classList.toggle('cool', v > 0); s.el.classList.toggle('on', v <= 0); if (v <= 0) skillFlash(k); }
+        const tx = v > 0 ? Math.round(sp) + '%' : ''; if (tx !== s.tx) { s.tx = tx; s.n.textContent = tx; } continue;
+      }
+      const left = cdLeft(k), v = Math.round((left / s.max) * 100);
+      if (v !== s.last) { if (s.last > 0 && v === 0) skillFlash(k); s.last = v; s.cd.style.setProperty('--p', v + '%'); s.el.classList.toggle('cool', v > 0); }
+      const tx = left > 0.05 ? left.toFixed(1) : ''; if (tx !== s.tx) { s.tx = tx; s.n.textContent = tx; }
+    }
+  }
 
   // ── 호스트: 공격 시작 → 준비 시간(w) 뒤에 판정(원작 attack / resolveHit0) ──
   function startAtk(G, uid, m) {
@@ -183,18 +199,8 @@ export function createBoxing(ctx) {
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
     if (d > A_.range + 0.25 * pw || (dx * Math.sin(ry) + dz * Math.cos(ry)) / d < 0.55) return;
     const g = F(o), at = { x: b.x - ux * 0.3, y: RING.h + (b.y || 0) + (head ? 1.62 : 1.12), z: b.z - uz * 0.3 };
-    // 수그리기: 머리 펀치는 어퍼컷만
-    if (head && g.duck && act.type !== 'upper') { fx(G, { by: uid, to: o, k: 'miss', txtA: 'MISS', txtD: 'DUCKED' }); A.push(); return; }
-    // 제끼기: 머리로 오는 잽·훅을 피함. 처음 0.22초면 PERFECT(다음 한 방 ×1.6)
-    const el = now() - g.slipAt, sk = el < SLIP ? Math.sin((Math.PI * el) / SLIP) : 0;
-    if (head && (act.type === 'jab' || act.type === 'hook') && sk > 0.3) {
-      if (el < PERFECT_WIN && !spec) { g.counterUntil = now() + 1.3; G.sp[o] = Math.min(100, (G.sp[o] || 0) + 8); fx(G, { by: uid, to: o, k: 'miss', txtA: 'MISS', txtD: 'PERFECT SLIP!' }); }
-      else fx(G, { by: uid, to: o, k: 'miss', txtA: 'MISS', txtD: 'SLIPPED' });
-      A.push(); return;
-    }
     let ctr2 = false; if (now() < f.counterUntil) { dmg *= 1.6; f.counterUntil = 0; ctr2 = true; }
     if (!head) { dmg *= 0.85; G.st[o] = Math.max(0, (G.st[o] ?? 0) - dmg * 1.2); g.spendAt = now(); }
-    let upDuck = false; if (act.type === 'upper' && g.duck) { dmg *= 1.4; upDuck = true; }
     if (g.guard && now() >= g.gbUntil && !spec) {
       dmg *= Math.min(1.3, Math.min(1, BLOCK[act.zone][act.type] + (pw >= 0.95 ? 0.25 : 0)));
       G.st[o] = Math.max(0, (G.st[o] ?? 0) - A_.dmg * 1.3); g.spendAt = now(); G.hp[o] -= dmg;
@@ -211,7 +217,7 @@ export function createBoxing(ctx) {
       G.sp[uid] = Math.min(100, (G.sp[uid] || 0) + dmg * SP_HIT); G.sp[o] = Math.min(100, (G.sp[o] || 0) + dmg * SP_TAKEN * low);
       const big = act.type !== 'jab' || counter;
       const kb = (big ? 2.8 : 1.5) * (head ? 1 : 0.75) * (1 + 1.5 * pw) + (spec ? 3.2 : 0);
-      const txtA = spec ? 'SPECIAL HIT!' : ctr2 ? 'PERFECT COUNTER!' : pw >= 0.95 ? 'FULL HOOK!' : upDuck ? 'UPPERCUT!' : counter ? 'COUNTER!' : pw > 0.4 ? 'POWER HOOK' : !head ? 'BODY SHOT' : nCombo >= 3 ? `${nCombo} HIT COMBO` : '';
+      const txtA = spec ? 'SPECIAL HIT!' : ctr2 ? 'PERFECT COUNTER!' : pw >= 0.95 ? 'FULL HOOK!' : counter ? 'COUNTER!' : pw > 0.4 ? 'POWER HOOK' : !head ? 'BODY SHOT' : nCombo >= 3 ? `${nCombo} HIT COMBO` : '';
       fx(G, { by: uid, to: o, k: 'hit', zone: act.zone, side: -act.side, big, kb, stun, ...at, txtA, txtD: !head ? 'BODY HIT' : '' });
     }
     G.dmg[uid] = (G.dmg[uid] || 0) + Math.max(0, dmg);
@@ -246,7 +252,7 @@ export function createBoxing(ctx) {
   function fire(type, side, pw = 0, ct = 0) {
     const G = A.G; if (!canAct(G) || busy()) return false;
     const A_ = ATK[type], key = type + side;
-    if ((L.cd[key] || 0) > now() + 0.15) { A.say(type === 'jab' ? '' : 'COOLDOWN'); return false; }
+    if ((L.cd[key] || 0) > now() + 0.15) { skillFlash(type); return false; }
     if (stOf(G) < A_.cost * 0.6) { A.say('NO STAMINA'); return false; }
     L.cd[key] = now() + A_.cd;
     const w = pw > 0 ? 0.06 : A_.w, spec = type === 'hook' && (G.sp?.[me.uid] || 0) >= 100;
@@ -258,9 +264,8 @@ export function createBoxing(ctx) {
   function press(src, alt) {
     if (!A || !A.mine) return false;
     if (downMe() || L.down) return true;
-    const side = src === 'mouse' ? 1 : src === 'mouseR' ? -1 : (L.nextSide = -L.nextSide);
-    if (keys.has('Digit1')) { fire('upper', side); return true; }
-    if (keys.has('Digit2') || alt || keys.has('AltLeft') || keys.has('AltRight')) { fire('kick', side); return true; }
+    const side = L.nextSide; // 왼손·오른손은 알아서 번갈아
+    if (keys.has('ShiftLeft') || keys.has('ShiftRight')) { if (fire('kick', side)) L.nextSide = -side; return true; }
     L.down = { side, t: now(), fired: false };
     return true;
   }
@@ -271,14 +276,9 @@ export function createBoxing(ctx) {
       const c = L.charge; if (!c || !canAct(A.G)) { cancelCharge(0.3); return true; }
       const ct = now() - c.t0, lv = clamp(ct / CHARGE_T, 0, 1); let pw = lv > 0.1 ? lv : 0;
       if (ct > CHARGE_T + CHARGE_OVER) pw *= 0.8;
-      L.charge = null; fire('hook', c.side, pw, ct);
-    } else if (!d.fired) fire('jab', d.side);
+      L.charge = null; if (fire('hook', c.side, pw, ct)) L.nextSide = -c.side;
+    } else if (!d.fired) { if (fire('jab', d.side)) L.nextSide = -d.side; }
     return true;
-  }
-  function slip(dir) {
-    const G = A.G; if (!canAct(G) || busy() || now() < L.slipUntil || (L.cd.slip || 0) > now()) return;
-    if (stOf(G) < 4) return;
-    L.slipUntil = now() + SLIP; L.slipDir = dir; L.cd.slip = now() + SLIP_CD; A.send({ a: 'slip', dir });
   }
   function dash() {
     const G = A.G; if (!A.mine || !G || downMe() || now() < L.stunUntil || now() < L.exhaustUntil || (L.cd.dash || 0) > now() || stOf(G) < 8) return;
@@ -303,8 +303,6 @@ export function createBoxing(ctx) {
     const t = now();
     if (busy() && L.act.pose) return L.act.pose;
     if (L.charge) return 'chg' + L.charge.side;
-    if (t < L.slipUntil) return L.slipDir > 0 ? 'slipL' : 'slipR';
-    if (L.duck) return 'duck';
     if (t < L.dizzyUntil) return 'dizzy';
     if (t < L.exhaustUntil) return 'exhaust';
     return L.guard ? 'guard' : 'fight';
@@ -323,18 +321,15 @@ export function createBoxing(ctx) {
       else if (!canAct(G) || L.guard || L.dashT > 0) { cancelCharge(0.4); if (L.down) L.down.fired = true; }
       else { ui.gauge.hidden = true; }
     }
-    const guardKey = keys.has('Space') || L.touchGuard, duckKey = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const guardKey = keys.has('Space') || L.touchGuard;
     const free = !busy() && t >= L.stunUntil && !downMe();
-    const duck = duckKey && free, guard = guardKey && !duck && free && stOf(G) > 3 && t >= L.exhaustUntil;
+    const guard = guardKey && free && stOf(G) > 3 && t >= L.exhaustUntil;
     if (guardKey && L.charge) { cancelCharge(0.4); if (L.down) L.down.fired = true; }
-    if (duck) L.slipUntil = 0;
-    if (guard !== L.guard || duck !== L.duck) { L.guard = guard; L.duck = duck; A.send({ a: 'def', g: guard ? 1 : 0, d: duck ? 1 : 0 }); }
+    if (guard !== L.guard) { L.guard = guard; A.send({ a: 'def', g: guard ? 1 : 0, d: 0 }); }
     if (L.dashT > 0) { L.dashT -= dt; P.x += L.dx * 9 * dt; P.z += L.dz * 9 * dt; }
     if (L.kbx || L.kbz) { P.x += L.kbx * dt; P.z += L.kbz * dt; const k = Math.exp(-dt * 6); L.kbx *= k; L.kbz *= k; if (Math.hypot(L.kbx, L.kbz) < 0.05) L.kbx = L.kbz = 0; }
-    // 조준: 위를 보면 머리, 아래를 보면 몸통
-    L.zone = (window.__world?.camPitch ?? 0) < -0.15 ? 'body' : 'head';
-    aimEl.hidden = !(G.solo || G.phase === 'fight');
-    aimEl.className = 'bx-aim ' + L.zone; const lb = L.zone === 'head' ? 'HEAD' : 'BODY'; if (aimEl.lastChild.textContent !== lb) aimEl.lastChild.textContent = lb;
+    skBar.hidden = !!window.__world?.controls?.I?.touch;
+    if (!skBar.hidden) skillUpdate(G);
   }
 
   const game = {
@@ -367,9 +362,8 @@ export function createBoxing(ctx) {
     },
     input(uid, m, G) {
       const f = F(uid);
-      if (m.a === 'def') { f.guard = !!m.g && now() >= f.gbUntil; f.duck = !!m.d; if (f.duck) f.slipAt = -9; return; }
+      if (m.a === 'def') { f.guard = !!m.g && now() >= f.gbUntil; return; }
       if (m.a === 'atk') return startAtk(G, uid, m);
-      if (m.a === 'slip') { if (now() >= (f.cd.slip || 0) && (G.st[uid] ?? 0) >= 4) { f.slipAt = now(); f.slipDir = m.dir; f.cd.slip = now() + SLIP_CD; G.st[uid] -= 4; f.spendAt = now(); } return; }
       if (m.a === 'dash') { G.st[uid] = Math.max(0, (G.st[uid] ?? 0) - 8); f.spendAt = now(); return; }
       if (m.a === 'up' && G.phase === 'count' && G.down && G.down.uid === uid) { G.down.got++; if (G.down.got % 2 === 0) A.push(); }
     },
@@ -413,7 +407,7 @@ export function createBoxing(ctx) {
       }
     },
     frame(dt, G) {
-      if (A.mine) myFrame(dt, G); else aimEl.hidden = true;
+      if (A.mine) myFrame(dt, G); else skBar.hidden = true;
       sparkStep(dt);
       // 샌드백: 감쇠 진자
       BG.vx += ((-BG.ax * 9.8) / 2.2) * dt; BG.vz += ((-BG.az * 9.8) / 2.2) * dt; BG.vx *= 1 - dt * 1.2; BG.vz *= 1 - dt * 1.2;
@@ -422,7 +416,7 @@ export function createBoxing(ctx) {
       bag.visible = !!G.solo;
     },
     dress(G, on) { for (const [u, c] of [[G.red, RED], [G.blue, BLUE]]) if (u) avatarOf(u)?.setGear(on ? 'gloves' : null, c); },
-    ended() { Object.assign(L, { guard: false, duck: false, touchGuard: false, act: null, charge: null, down: null, kbx: 0, kbz: 0, dashT: 0 }); aimEl.hidden = true; ui.gauge.hidden = true; bag.visible = true; },
+    ended() { Object.assign(L, { guard: false, duck: false, touchGuard: false, act: null, charge: null, down: null, kbx: 0, kbz: 0, dashT: 0 }); skBar.hidden = true; ui.gauge.hidden = true; bag.visible = true; },
     face(G) {
       if (G.solo) { const b = bagPos(); return Math.atan2(b.x - P.x, b.z - P.z); }
       const o = posOf(other(G, me.uid)); return o ? Math.atan2(o.x - P.x, o.z - P.z) : null;
@@ -439,13 +433,13 @@ export function createBoxing(ctx) {
     },
     hint(G) {
       if (downMe()) return `Mash Space to get up  ${G.down.got}/${G.down.need}`;
-      return 'Click Jab · Hold Hook (right click: right hand) · 1+Click Upper · 2+Click Kick · Look up/down Head/Body\nQ/E Slip · Shift Duck · Space Guard · Space×2 Dash';
+      return ''; // 조작은 화면 아래 스킬 버튼이 보여 준다
     },
     pose(G) { return myPose(G); },
     speed(G) {
       const t = now();
       if (downMe() || L.dashT > 0) return 0;
-      let m = L.guard ? 0.55 : L.duck ? 0.45 : busy() ? 0.45 : L.charge ? 0.5 : 1;
+      let m = L.guard ? 0.55 : busy() ? 0.45 : L.charge ? 0.5 : 1;
       if (t < L.stunUntil) m = 0.15; if (stOf(G) < 25) m *= 0.75; if (t < L.exhaustUntil) m *= 0.6;
       return m * 0.88;
     },
@@ -461,7 +455,7 @@ export function createBoxing(ctx) {
   // 모바일: Hit 짧게 잽·길게 훅, Sit 누르는 동안 가드, Jump 대쉬(다운이면 일어나기 연타)
   return Object.assign(arena, {
     press, release, cancel() {},
-    cross: (side) => { if (!A || !A.mine) return false; slip(-side); return true; }, // Q(-1) → 원작 slip(1), E → slip(-1)
+    cross: () => !!(A && A.mine), // Q/E 는 쓰지 않는다(공원 동작도 막음)
     sit: () => { if (!A.mine) return false; if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) L.touchGuard = true; return true; },
     sitUp: () => { if (!A.mine) return false; L.touchGuard = false; return true; },
     jump,

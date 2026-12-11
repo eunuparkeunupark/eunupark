@@ -2,7 +2,7 @@
 // 닫혀 있을 때는 최근 메시지만 잠깐 보이고 흐려진다.
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function createChat({ root, store, onSay }) {
+export function createChat({ root, store, onSay, onCommand }) {
   const log = root.querySelector('.chat-log'), form = root.querySelector('form'), input = root.querySelector('input');
   let open = false, rows = [], fadeT = 0;
   const paint = () => {
@@ -25,7 +25,7 @@ export function createChat({ root, store, onSay }) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const t = input.value.trim().slice(0, 300);
-    if (t) { store.say(t).catch((err) => console.warn('world chat', err)); onSay && onSay(t); }
+    if (t && !(t[0] === '/' && onCommand && onCommand(t))) { store.say(t).catch((err) => console.warn('world chat', err)); onSay && onSay(t); }
     input.value = '';
     setOpen(false);
   });

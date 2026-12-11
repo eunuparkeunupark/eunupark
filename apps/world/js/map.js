@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { C, mk, lit, at, rng, textTexture, canvasTex, floor } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { meadow as meadowGrass } from './meadow.js';
+import { quack } from './sound.js';
 import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
 import { addFace } from './cat.js';
@@ -171,6 +172,7 @@ export function buildMap(scene) {
         u.body.rotation.x = Math.sin(t * 2 + u.a) * 0.05; u.body.rotation.z = Math.sin(t * 1.3 + u.a) * 0.04;
         const ph = (t + u.a * 3) % (u.dip + 1.6), k = ph > u.dip ? Math.sin(((ph - u.dip) / 1.6) * Math.PI) : 0; // 가끔 머리를 물에 숙였다 든다
         u.neck.rotation.x = k * 1.1;
+        if (t > (u.qAt ??= u.a * 7 + 4)) { u.qAt = t + 9 + Math.random() * 20; quack(d.position.x, 0.3, d.position.z); } // 가끔 꽥
       }
     });
   }
@@ -205,6 +207,14 @@ export function buildMap(scene) {
     if (ax > LOOP.x - LOOP.r && az > LOOP.z - LOOP.r) dl = Math.abs(Math.hypot(ax - (LOOP.x - LOOP.r), az - (LOOP.z - LOOP.r)) - LOOP.r);
     else dl = Math.min(ax > LOOP.x - LOOP.r - 1 ? Math.abs(ax - LOOP.x) : 99, az > LOOP.z - LOOP.r - 1 ? Math.abs(az - LOOP.z) : 99);
     return dl < 2 + m;
+  }
+
+  // 발밑 바닥 종류(발소리): 공원 밖 인도·길·광장은 돌, 분수 안은 물, 나머지는 잔디
+  function surface(x, z) {
+    if (x < PARK.x0 || x > PARK.x1 || z < PARK.z0 || z > PARK.z1) return 'stone';
+    if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < 4.0) return 'water';
+    if (((x - POND.x) / (POND.rx + 1.5)) ** 2 + ((z - POND.z) / (POND.rz + 1.5)) ** 2 < 1) return 'grass';
+    return busy(x, z, -0.8) ? 'stone' : 'grass';
   }
 
   // ── 벤치(갈색 나무살 + 검은 철 다리), 3자리 ──
@@ -451,30 +461,47 @@ export function buildMap(scene) {
     const cols = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d', '#6fa8ff'].map((c) => lit(c, { flat: false, rough: 0.6 }));
     const stemM = lit('#3f8a35', { flat: false }), mid = lit('#f6c431', { flat: false }), leafM = lit('#357a30');
     const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 8, 6), midG = new THREE.SphereGeometry(0.035, 8, 6), leafG = new THREE.IcosahedronGeometry(0.16, 0);
+    // 한 송이: 줄기 + 꽃잎 5장 + 가운데
+    const flower = (g, fx, fz, c, h, out) => {
+      const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
+      const hd = new THREE.Group(); hd.position.set(fx, h, fz); hd.rotation.set((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5); g.add(hd);
+      for (let k = 0; k < 5; k++) { const pa = (k / 5) * Math.PI * 2, p = mk(petalG, c); p.scale.set(1, 0.4, 0.7); p.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055); p.rotation.y = -pa; p.castShadow = false; hd.add(p); }
+      const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
+      if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz });
+    };
+    const spotOk = (x, z, m) => !busy(x, z, m) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 31);
+    const X0 = PARK.x0 + 4, X1 = Math.min(44, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
+    // 작은 무더기: 공원 곳곳에 듬성듬성(3~9송이, 무더기마다 한두 가지 색)
     let tries = 0;
-    while (beds.length < 8 && tries++ < 4000) {
-      const x = PARK.x0 + 6 + R() * (40 - PARK.x0 - 6), z = PARK.z0 + 6 + R() * (PARK.z1 - PARK.z0 - 12);
-      if (busy(x, z, 1.8) || trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 3.2) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 16)) continue;
-      if (Math.abs(x) < 10 && z > 12 && z < 31) continue;
-      if (!benches.some((b) => Math.hypot(b.x - x, b.z - z) < 14) && R() < 0.6) continue; // 되도록 벤치 근처
-      const bed = { x, z, r: 1.5, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
-      for (let i = 0; i < 22; i++) {
-        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 1.3, fx = Math.cos(a) * d, fz = Math.sin(a) * d * 0.8, h = 0.32 + R() * 0.3;
-        const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
-        const c = cols[Math.floor(R() * cols.length)], hd = new THREE.Group(); hd.position.set(fx, h, fz); hd.rotation.set((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5); g.add(hd);
-        for (let k = 0; k < 5; k++) { const pa = (k / 5) * Math.PI * 2, p = mk(petalG, c); p.scale.set(1, 0.4, 0.7); p.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055); p.rotation.y = -pa; p.castShadow = false; hd.add(p); }
-        const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
-        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(1, 0.45, 1); l.position.set(fx + 0.08, 0.06, fz); g.add(l); }
-        bed.flowers.push({ x: x + fx, y: h + 0.03, z: z + fz });
+    while (beds.length < 36 && tries++ < 6000) {
+      const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
+      if (!spotOk(x, z, 1.2) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 7)) continue;
+      const n = 3 + Math.floor(R() * 7), rad = 0.4 + R() * 0.5;
+      const c1 = cols[Math.floor(R() * cols.length)], c2 = R() < 0.5 ? c1 : cols[Math.floor(R() * cols.length)];
+      const bed = { x, z, r: rad + 0.25, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
+      for (let i = 0; i < n; i++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * rad;
+        flower(g, Math.cos(a) * d, Math.sin(a) * d * 0.85, R() < 0.75 ? c1 : c2, 0.22 + R() * 0.3, bed.flowers);
+        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(0.8, 0.4, 0.8); l.position.set(Math.cos(a) * d + 0.07, 0.05, Math.sin(a) * d * 0.85); l.castShadow = false; g.add(l); }
       }
       add(g); beds.push(bed);
     }
+    // 떨어져 핀 한 송이들
+    const singles = new THREE.Group(); let ns = 0; tries = 0;
+    while (ns < 120 && tries++ < 6000) {
+      const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
+      if (!spotOk(x, z, 0.5) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 2)) continue;
+      const g = new THREE.Group(); g.position.set(x, 0, z); singles.add(g);
+      flower(g, 0, 0, cols[Math.floor(R() * cols.length)], 0.16 + R() * 0.22); ns++;
+      beds.push({ x, z, r: 0.25, flowers: [], single: true });
+    }
+    add(singles);
   }
 
-  // ── 잔디(내 주변만 빽빽하고 낮게, meadow.js) ──
-  if (!/[?&]lite\b/.test(location.search)) {
+  // ── 잔디(내 주변만, 듬성듬성 자연스럽게, meadow.js) ──
+  if (!/[?&]lite\b/.test(location.search) && !window.__worldLite) {
     const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, (b.z - z) * 1.2) < 1.2), count: mobile ? 130000 : 360000, tile: mobile ? 26 : 40 }));
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: mobile ? 50000 : 150000, tile: mobile ? 40 : 56 }));
   }
 
   // ── 구름 ──
@@ -542,7 +569,23 @@ export function buildMap(scene) {
     }
   }
 
+  // ── 밤: 가스등 유리가 밝아지고, 내 근처 가스등 몇 개에만 실제 불빛(PointLight)을 옮겨 단다 ──
+  const mobileL = navigator.maxTouchPoints > 0, lampLights = [];
+  for (let i = 0; i < (mobileL ? 3 : 6); i++) { const l = new THREE.PointLight('#ffcf8a', 0, 18, 1.3); l.position.set(0, -50, 0); scene.add(l); lampLights.push(l); }
+  const lampPos = lamps.map((l) => l.position);
+  let lampAt = -9, cloudK = -1;
+  function night(N, x, z, t) {
+    lampGlass.emissiveIntensity = 0.6 + N.lamp * 4.5;
+    if (Math.abs(cloudK - N.night) > 0.01) { cloudK = N.night; cloudMat.emissiveIntensity = 0.35 * (1 - N.night * 0.85); cloudMat.color.setScalar(1 - N.night * 0.75); }
+    if (t - lampAt > 0.5 || !N.lamp) {
+      lampAt = t;
+      const near = N.lamp ? [...lampPos].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : [];
+      lampLights.forEach((l, i) => { const p = near[i]; if (p) l.position.set(p.x, 3.7, p.z); l.intensity = p ? N.lamp * 30 : 0; });
+    }
+  }
+
   return {
+    night, surface,
     benches, colliders, rects, trees, court, statics, busy, signs, beds, park: PARK,
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),

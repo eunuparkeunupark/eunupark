@@ -249,6 +249,12 @@ export function buildCity(scene, statics) {
     for (const [len, f] of segs) { if (s <= len) return f(s); s -= len; }
     return segs[0][1](0);
   }
+  // 차 불빛은 모든 차가 같은 재질(밤에 함께 밝아짐)
+  const headM = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff2c0', emissiveIntensity: 0.6 }), tailM = new THREE.MeshStandardMaterial({ color: '#c0392b', emissive: '#a01010', emissiveIntensity: 0.5 });
+  const headG = new THREE.BoxGeometry(0.3, 0.14, 0.05), tailG = new THREE.BoxGeometry(0.3, 0.12, 0.05);
+  const beamTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,240,200,.9)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(20, 128); x.lineTo(44, 128); x.lineTo(64, 0); x.lineTo(0, 0); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const beamG = new THREE.PlaneGeometry(2.6, 6.4), beamM = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  function carNight(k) { headM.emissiveIntensity = 0.6 + k * 3; tailM.emissiveIntensity = 0.5 + k * 1.5; beamM.opacity = k * 0.35; beamM.visible = k > 0.02; }
   function car(color) {
     const g = new THREE.Group();
     const body = mk(new THREE.BoxGeometry(1.8, 0.7, 4.2), lit(color, { flat: false, rough: 0.35 })); g.add(at(body, 0, 0.6, 0));
@@ -256,7 +262,9 @@ export function buildCity(scene, statics) {
     const roof = mk(new THREE.BoxGeometry(1.62, 0.08, 1.9), lit(color, { flat: false, rough: 0.35 })); g.add(at(roof, 0, 1.52, -0.2));
     const wheelG = new THREE.CylinderGeometry(0.34, 0.34, 0.25, 14).rotateZ(Math.PI / 2), wm = lit('#1a1a1a', { flat: false });
     for (const sx of [-0.85, 0.85]) for (const sz of [-1.3, 1.3]) g.add(at(mk(wheelG, wm), sx, 0.34, sz));
-    for (const sx of [-0.6, 0.6]) { g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff2c0', emissiveIntensity: 0.6 })), sx, 0.7, 2.11)); g.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.05), new THREE.MeshStandardMaterial({ color: '#c0392b', emissive: '#a01010', emissiveIntensity: 0.5 })), sx, 0.72, -2.11)); }
+    for (const sx of [-0.6, 0.6]) { g.add(at(new THREE.Mesh(headG, headM), sx, 0.7, 2.11)); g.add(at(new THREE.Mesh(tailG, tailM), sx, 0.72, -2.11)); }
+    // 밤에 켜지는 헤드라이트 빛줄기(앞 땅에 비치는 반투명 판)
+    const beam = new THREE.Mesh(beamG, beamM); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 2.2 + 3.2); beam.renderOrder = 1; g.add(beam);
     return g;
   }
   const lanes = [{ off: 1.9, dir: -1 }, { off: 5.2, dir: -1 }, { off: 8.8, dir: 1 }, { off: 12.1, dir: 1 }];
@@ -288,7 +296,7 @@ export function buildCity(scene, statics) {
     }
   });
 
-  return { doors, shops, cars, update(t, dt) { for (const u of updaters) u(t, dt); } };
+  return { doors, shops, cars, carNight, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); } };
 }
 
 // 금색 돔 건물(State House 풍): 붉은 벽돌 본관 + 양 날개, 흰 석재 모서리(퀸)·화강암 밑단·치형 코니스·난간,

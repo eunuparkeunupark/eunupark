@@ -2,7 +2,10 @@
 // 시점은 마인크래프트처럼 뒤(기본) → 앞 → 1인칭(Ctrl), 마우스로 바라보기(포인터 락), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Tab).
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import * as THREE from 'three';
-import { setupLook, bake } from './gfx.js';
+import { setupLook, bake, envScale } from './gfx.js';
+import { tick as dayTick } from './daytime.js';
+import { windowsLit } from './facade.js';
+import * as sound from './sound.js';
 import { buildMap, WALK } from './map.js';
 import { buildCity } from './city.js';
 import { createStreet } from './street.js';
@@ -11,6 +14,7 @@ import { makeAvatar, lookOf } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
+import { createBots } from './bots.js';
 import { createCats, CAT_FEED_R } from './cat.js';
 import { createHands } from './hands.js';
 import { createWater } from './water.js';
@@ -57,7 +61,37 @@ export function start(store) {
     const av = uid === me.uid ? mine : others.get(uid)?.av;
     return av ? av.handR.getWorldPosition(out) : null;
   };
-  const critters = createCritters({ scene, map, mobile, handPos });
+  // 던진 애벌레가 부딪힌 것: 사람(몸통) → 고양이 → 나무·가로등 기둥 → 펜스·울타리
+  const hitTest = (x, y, z) => {
+    for (const [uid, o] of others) {
+      const oy = o.y || 0, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+      if (d < 0.42 && y > oy + 0.25 && y < oy + 1.85) { const k = 0.3 / (d || 1); return { kind: 'person', uid, x, y, z, o: [dx * k, y - oy, dz * k] }; }
+    }
+    for (const c of cat.cats) { const V = c.pos, dx = x - V.x, dz = z - V.z, d = Math.hypot(dx, dz); if (d < 0.5 && y < 1.05) { const k = 0.38 / (d || 1); return { kind: 'cat', ci: c.k, x, y, z, o: [dx * k, Math.max(0.35, y), dz * k] }; } }
+    for (const c of map.colliders) {
+      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
+      if (d < c.r + 0.06 && y < 3.2) { const k = (c.r + 0.04) / (d || 1); return { kind: 'tree', x: c.x + dx * k, y, z: c.z + dz * k }; }
+    }
+    for (const f of map.rects) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && y < 2.8) {
+      const opts = [[f.x0 - 0.03, z], [f.x1 + 0.03, z], [x, f.z0 - 0.03], [x, f.z1 + 0.03]].sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z));
+      return { kind: 'wall', x: opts[0][0], y, z: opts[0][1] };
+    }
+    const PK = map.park, m = 0.5;
+    if (y < 1.7 && (x < PK.x0 + m || x > PK.x1 - m || z < PK.z0 + m || z > PK.z1 - m)) return { kind: 'wall', x: Math.max(PK.x0 + 0.35, Math.min(PK.x1 - 0.35, x)), y, z: Math.max(PK.z0 + 0.35, Math.min(PK.z1 - 0.35, z)) };
+    return null;
+  };
+  // 붙은 대상의 지금 위치(+오프셋)
+  const anchor = (st, out) => {
+    const o = st.o || [0, 1, 0];
+    if (st.kind === 'cat') { const c = cat.cats[st.ci]; return c ? out.set(c.pos.x + o[0], o[1], c.pos.z + o[2]) : null; }
+    if (st.kind === 'person') {
+      if (st.uid === me.uid) return out.set(P.x + o[0], P.y + o[1], P.z + o[2]);
+      const r = others.get(st.uid); return r ? out.set(r.x + o[0], (r.y || 0) + o[1], r.z + o[2]) : null;
+    }
+    return null;
+  };
+  const critters = createCritters({ scene, map, mobile, handPos, hitTest, anchor, meUid: me.uid, camera,
+    onStick: (k, st) => net.broadcast({ t: 'crit', k, a: 'stick', kind: st.kind, uid: st.uid, ci: st.ci, p: [st.x, st.y, st.z].map((v) => Math.round(v * 1000) / 1000), o: st.o && st.o.map((v) => Math.round(v * 1000) / 1000) }) });
 
   // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
@@ -137,7 +171,7 @@ export function start(store) {
       v = [Math.sin(camYaw) * Math.cos(pit) * sp, Math.sin(pit) * sp, Math.cos(camYaw) * Math.cos(pit) * sp].map((x) => Math.round(x * 1000) / 1000);
       P.hitT = HIT_S; P.hit++;
     }
-    critters.toss(k, p, v); net.broadcast({ t: 'crit', k, a: 'throw', p, v });
+    critters.toss(k, p, v, true); net.broadcast({ t: 'crit', k, a: 'throw', p, v });
   }
   // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
   const canFeed = () => { if (P.sit || P.feedT > 0) return false; const c = cat.nearest(P.x, P.z), d = c.dist(P.x, P.z); if (c.busy || d >= CAT_FEED_R) return false; const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > d; };
@@ -168,7 +202,7 @@ export function start(store) {
       const a = active();
       return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
     },
-    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { critters.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
+    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { critters.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
 
   const cat = createCats({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
@@ -186,7 +220,8 @@ export function start(store) {
     createBoxing({ ...ctx, built: bxBuilt }),
   ];
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
-  const chat = createChat({ root: $('chat'), store });
+  const bots = createBots({ scene, tags, net, me, map, walk: WALK, groundAt, placeTag: (...a) => placeTag(...a), getMe: () => P });
+  const chat = createChat({ root: $('chat'), store, onCommand: (t) => bots.command(t) });
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   const people = { el: $('people'), list: $('people').querySelector('.list'), more: $('people').querySelector('.more'), key: '' };
@@ -212,6 +247,17 @@ export function start(store) {
       const open = [...net.peers.keys()].filter((u) => net.ready(u)).length;
       dbg.textContent = `${store.local ? 'demo' : 'online'}  rows ${net.rows}  people ${net.remote.size}  p2p ${open}/${net.peers.size} ${[...net.peers.values()].map((p) => p.pc.connectionState).join(',')}` + (lastErr ? `\n${lastErr.where}: ${lastErr.code}` : '');
     }, 1000);
+  }
+
+  // ── 전체화면(오른쪽 위, 프로필 왼쪽) ──
+  const fsBtn = $('fs'), de = document.documentElement;
+  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    fsBtn.hidden = false;
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    fsBtn.addEventListener('click', () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else fsReq.call(de); });
+    const paintFs = () => { const on = !!fsEl(); fsBtn.classList.toggle('on', on); fsBtn.title = on ? 'Exit full screen' : 'Full screen'; };
+    document.addEventListener('fullscreenchange', paintFs); document.addEventListener('webkitfullscreenchange', paintFs);
   }
 
   // ── 마이크 ──
@@ -297,6 +343,56 @@ export function start(store) {
   // ── 루프 ──
   let last = performance.now(), t = 0, paintT = 0;
   const ovCam = { on: false, p: new THREE.Vector3(), l: new THREE.Vector3() };
+  let envK = null;
+  // ── 소리(sound.js) ──
+  sound.setScene({ trees: map.trees, fountain: map.fountain, park: map.park });
+  const floorOf = (x, z) => (ringGround(x, z) > 0 ? 'wood' : map.surface(x, z));
+  const stepS = new Map();
+  function footsteps() {
+    const list = [['me', P.x, P.y, P.z, !P.sit && !P.ground, 0.75]];
+    for (const [uid, o] of others) if (o.av.g.visible && Math.hypot(o.x - camera.position.x, o.z - camera.position.z) < 20) list.push([uid, o.x, o.y || 0, o.z, !net.remote.get(uid)?.sit, 1]);
+    for (const [u, x, y, z, ok, vol] of list) {
+      let s = stepS.get(u); if (!s) stepS.set(u, (s = { x, z, acc: 0, air: false }));
+      const d = Math.hypot(x - s.x, z - s.z); s.x = x; s.z = z;
+      if (d > 3) { s.acc = 0; continue; } // 순간이동
+      if (y > 0.05) { s.air = true; continue; }
+      if (s.air) { s.air = false; s.acc = 0; sound.step(x, 0.05, z, floorOf(x, z), vol * 1.3); continue; } // 착지
+      if (!ok) { s.acc = 0; continue; }
+      s.acc += d;
+      if (s.acc > 0.72) { s.acc = 0; sound.step(x, 0.05, z, floorOf(x, z), vol); }
+    }
+    for (const u of stepS.keys()) if (u !== 'me' && !others.has(u)) stepS.delete(u);
+  }
+  // 차: 가까운 차 몇 대에만 엔진 소리, 가끔 경적(초록불로 바뀌었는데 멈춰 있던 차가 빵빵하기도)
+  const engines = [], NE = mobile ? 3 : 6;
+  let engAt = 0, honkAt = 20 + Math.random() * 20, lastSig = 0;
+  const carPrev = new Map();
+  function carSounds(t, dt) {
+    if (!engines.length) { for (let i = 0; i < NE; i++) { const e = sound.engine(); if (!e) return; engines.push({ e, car: null }); } }
+    const cx = camera.position.x, cz = camera.position.z;
+    if (t > engAt) {
+      engAt = t + 0.5;
+      const near = city.cars.map((c) => ({ c, d: Math.hypot(c.g.position.x - cx, c.g.position.z - cz) })).filter((o) => o.d < 70).sort((a, b) => a.d - b.d).slice(0, NE).map((o) => o.c);
+      for (const sl of engines) if (sl.car && !near.includes(sl.car)) sl.car = null;
+      for (const c of near) if (!engines.some((sl) => sl.car === c)) { const sl = engines.find((x) => !x.car); if (sl) sl.car = c; }
+    }
+    for (const sl of engines) {
+      const c = sl.car;
+      if (!c) { sl.e.set(0, 0, 0, 0, false); continue; }
+      const p = c.g.position, q = carPrev.get(c) || { x: p.x, z: p.z };
+      const vx = (p.x - q.x) / Math.max(dt, 1e-3), vz = (p.z - q.z) / Math.max(dt, 1e-3), dx = cx - p.x, dz = cz - p.z, dd = Math.hypot(dx, dz) || 1;
+      carPrev.set(c, { x: p.x, z: p.z });
+      sl.e.set(p.x, p.z, c.spd ?? 0, (vx * dx + vz * dz) / dd, true);
+    }
+    const ph = city.sig(), green = ph >= 18.5 && ph <= 48, turned = green && !lastSig; lastSig = green;
+    const stopped = city.cars.filter((c) => (c.spd ?? 1) < 0.4 && Math.hypot(c.g.position.x - cx, c.g.position.z - cz) < 60);
+    if (turned && stopped.length && Math.random() < 0.35) { const c = stopped[Math.floor(Math.random() * stopped.length)]; setTimeout(() => sound.honk(c.g.position.x, c.g.position.z), 1200 + Math.random() * 800); }
+    if (t > honkAt) {
+      honkAt = t + 25 + Math.random() * 40;
+      const near = city.cars.filter((c) => Math.hypot(c.g.position.x - cx, c.g.position.z - cz) < 80);
+      if (near.length) { const c = near[Math.floor(Math.random() * near.length)]; sound.honk(c.g.position.x, c.g.position.z, Math.random() < 0.3); }
+    }
+  }
   function frame(nowMs) {
     const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs; t += dt;
     const inp = controls.read();
@@ -346,7 +442,7 @@ export function start(store) {
     mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: myPose(act), hand: act ? act.hand() : 1, swing: act ? act.swing() : 0, pitch: camPitch, wet: P.wet, shake: P.shake });
     mine.g.visible = view !== 'first';
     hands.setGear(mine.gearKind || null, mine.gearColor || null);
-    hands.update(dt, { visible: view === 'first', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0 });
+    hands.update(dt, { visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0 });
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
@@ -371,6 +467,7 @@ export function start(store) {
       wetFx(o.av, o.x, o.y + og, o.z, r.wet || 0, r.shake || 0, og, dt);
     }
     for (const [uid, o] of others) if (!net.remote.has(uid)) { o.av.dispose(); others.delete(uid); }
+    bots.update(dt);
 
     // 카메라
     const camView = act && view === 'front' ? 'back' : view;
@@ -419,8 +516,18 @@ export function start(store) {
     map.update(t, dt, people);
     cat.update(t, dt, P.x, P.z);
     water.update(dt);
-    city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera);
+    city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first');
     net.mixAudio(P.x, P.z);
+    // 소리: 듣는 위치, 발소리, 차
+    sound.listen(camera);
+    footsteps(t);
+    carSounds(t, dt);
+
+    // 시간·밤낮(daytime.js): 하늘·빛·가스등·창·차 불빛
+    const N = dayTick();
+    look.setTime(N.h);
+    if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); city.carNight(N.lamp); }
+    map.night(N, P.x, P.z, t);
     look.follow(P.x + fx * 6, P.z + fz * 6);
     look.sky(camera);
 
@@ -469,6 +576,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, cat, street, city, critters, get hoops() { return arenas[0]; }, mine,
+    toggleSit, controls, cat, street, city, critters, get hoops() { return arenas[0]; }, mine, me, hands, bots,
   };
 }

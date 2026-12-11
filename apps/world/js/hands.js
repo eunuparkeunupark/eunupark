@@ -15,7 +15,11 @@ export function createHands(camera, torso) {
   };
   const L = arm(-1), R = arm(1);
   const base = { L: L.position.clone(), R: R.position.clone() };
+  // 1인칭 발차기 때 아래에서 올라오는 발
+  const foot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat('#2b2b2b', { flat: false, rough: 0.6 }));
+  foot.scale.set(0.9, 0.7, 1.6); foot.renderOrder = 10; foot.visible = false; g.add(foot);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
+  let lastPose = '', act = null, bxK = 0, gdK = 0;
   return {
     group: g,
     setGear(kind, color) {
@@ -44,6 +48,52 @@ export function createHands(camera, torso) {
       const p = st.hit > 0 ? Math.sin(Math.min(1, st.hit) * Math.PI) : 0;
       R.position.z -= p * 0.32; R.position.x -= p * 0.12; R.position.y += p * 0.08;
       R.rotation.set(0.1 + p * 0.1, 0.12 + p * 0.35, 0);
+      L.rotation.set(0.1, -0.12, 0);
+      // 복싱: 주먹을 들고(fight·guard), 잽은 가운데로 곧게, 훅은 옆에서 크게 휘두르고, 차징은 뒤로 당겨 떨고, 킥은 발이 올라온다
+      const ps = st.pose || '';
+      if (ps !== lastPose) {
+        const m = /^(jab|hook|upper)(-?1)$/.exec(ps);
+        if (m) act = { k: m[1], sd: +m[2], t: 0 }; else if (ps === 'kick') act = { k: 'kick', t: 0 };
+        lastPose = ps;
+      }
+      const boxing = /^(fight|guard|jab|hook|upper|chg|kick|dizzy|exhaust)/.test(ps);
+      bxK += ((boxing ? 1 : 0) - bxK) * Math.min(1, dt * 12);
+      gdK += ((ps === 'guard' ? 1 : 0) - gdK) * Math.min(1, dt * 16);
+      if (bxK > 0.01) {
+        for (const [a, sd] of [[L, -1], [R, 1]]) {
+          const tx = sd * (0.2 - gdK * 0.09), ty = -0.2 + gdK * 0.1, tz = -0.55 + gdK * 0.12;
+          a.position.x += (tx - a.position.x) * bxK; a.position.y += (ty - a.position.y) * bxK; a.position.z += (tz - a.position.z) * bxK;
+        }
+        const cm = /^chg(-?1)$/.exec(ps);
+        if (cm) { const a = +cm[1] > 0 ? R : L, sd = +cm[1]; a.position.x += sd * 0.16; a.position.y -= 0.1; a.position.z += 0.2; a.position.x += Math.sin(t * 60) * 0.008; a.position.y += Math.cos(t * 53) * 0.008; }
+      }
+      foot.visible = false;
+      if (act) {
+        act.t += dt; const k = act.t;
+        if (act.k === 'kick') {
+          const D = 0.5, u = k / D; if (u >= 1) act = null;
+          else {
+            const up = u < 0.3 ? 0 : Math.sin(Math.min(1, (u - 0.3) / 0.7) * Math.PI);
+            foot.visible = up > 0.02;
+            foot.position.set(0.12, -0.75 + up * 0.55, -0.75 - up * 0.25); foot.rotation.set(-0.6 + up * 0.5, 0.15, 0);
+            L.position.y -= up * 0.08; R.position.y -= up * 0.12; R.position.x += up * 0.12; // 차는 동안 손은 옆으로
+            g.position.y = u < 0.3 ? -Math.sin(u / 0.3 * Math.PI) * 0.03 : 0;
+          }
+        } else {
+          const D = act.k === 'jab' ? 0.26 : 0.38, u = k / D; if (u >= 1) act = null;
+          else {
+            const a = act.sd > 0 ? R : L, sd = act.sd, e = Math.sin(u * Math.PI);
+            if (act.k === 'jab') { a.position.x += (sd * 0.03 - a.position.x) * e; a.position.y += 0.08 * e; a.position.z -= 0.55 * e; a.rotation.z = -sd * 0.3 * e; }
+            else if (act.k === 'hook') {
+              const ang = -sd * (1.2 - u * 2.2); // 옆 바깥에서 가운데를 지나 반대쪽으로
+              a.position.x = Math.sin(ang) * 0.55 * e + a.position.x * (1 - e); a.position.z += (-Math.cos(ang) * 0.75 - a.position.z) * e; a.position.y += 0.1 * e;
+              a.rotation.z = sd * 1.1 * e;
+            } else { a.position.y += 0.35 * e; a.position.z -= 0.3 * e; a.position.x += (sd * 0.03 - a.position.x) * e; }
+            a.scale.setScalar(1 + e * 0.15);
+          }
+        }
+      } else g.position.y = 0;
+      if (!act) { L.scale.setScalar(1); R.scale.setScalar(1); L.rotation.z = 0; R.rotation.z = 0; }
     },
   };
 }

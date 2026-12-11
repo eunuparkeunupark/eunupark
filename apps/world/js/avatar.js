@@ -163,7 +163,33 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
         twist = B.tw * u; body.rotation.x += B.lean * u;
       }
       if (A.duckK > 0.01) { body.position.y -= 0.13 * A.duckK; body.rotation.x += 0.4 * A.duckK; f.footL.position.z += 0.06 * A.duckK; }
-      if (A.kickK > 0.01) { f.footR.position.set(0.09, 0.035 + 0.3 * A.kickK, 0.03 + 0.28 * A.kickK); body.rotation.x -= 0.25 * A.kickK; }
+      // 주먹: 손을 팔 방향으로 더 뻗고(잽·훅) 몸을 앞으로 싣는다. 차징은 손을 떨며 뒤로 모은다
+      const pm = /^(jab|hook|upper|chg)(-?1)$/.exec(ps);
+      for (const [hd, sd] of [[handL, -1], [handR, 1]]) {
+        const on = pm && +pm[2] === sd, tgt = on && pm[1] !== 'chg' ? 1 : on ? -0.4 : 0;
+        hd.userData.ext = (hd.userData.ext || 0) + (tgt - (hd.userData.ext || 0)) * Math.min(1, dt * (tgt > 0 ? 34 : 14));
+        const e = hd.userData.ext, sh = on && pm[1] === 'chg' ? Math.sin(A.t * 70) * 0.012 : 0;
+        hd.position.set(sd * 0.035 + sh, -0.15 - e * 0.15, 0.07 + sh);
+        hd.scale.setScalar(1 + Math.max(0, e) * 0.18);
+      }
+      A.lunge = ease(A.lunge || 0, pm && pm[1] !== 'chg', 26);
+      body.position.z = A.lunge * 0.07; body.rotation.x += A.lunge * 0.12;
+      if (pm && pm[1] === 'chg') { body.position.y -= 0.03; body.rotation.x += 0.08; }
+      // 발차기: 뒤로 끌어 당겼다가(0~0.16초) 높이 차올리고(~0.32초) 내린다
+      if (ps === 'kick' && A.lastPs !== 'kick') A.kickT = 0;
+      if (A.kickT != null) {
+        A.kickT += dt; const k = A.kickT;
+        if (k > 0.5 && ps !== 'kick') A.kickT = null;
+        else {
+          const wind = Math.min(1, k / 0.16), snap = Math.min(1, Math.max(0, (k - 0.16) / 0.12)), back = Math.min(1, Math.max(0, (k - 0.34) / 0.16));
+          const up = snap * (1 - back), wb = wind * (1 - snap);
+          f.footR.position.set(0.09 - up * 0.03, 0.035 + wb * 0.1 + up * 0.46, 0.03 - wb * 0.2 + up * 0.36);
+          f.footR.rotation.x = -up * 0.9 + wb * 0.4;
+          body.rotation.x -= up * 0.38 - wb * 0.1; twist += up * 0.35; body.position.y += up * 0.04;
+          lx += (-0.9 - lx) * up; rx += (0.5 - rx) * up; lz += (0.5 - lz) * up; rz += (-0.6 - rz) * up;
+        }
+      } else f.footR.rotation.x = 0;
+      A.lastPs = ps;
       // 맞음: 머리는 뒤로 젖히고 몸통은 앞으로 꺾인다 + 잠깐 붉게
       if (A.hurtT > 0) {
         A.hurtT = Math.max(0, A.hurtT - dt); const k = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5);

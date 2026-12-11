@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { lit } from './gfx.js';
 import { addFace } from './cat.js';
+import { NOW } from './daytime.js';
+import { tap } from './sound.js';
 
 const FAR = 32;
 const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
@@ -102,8 +104,14 @@ function makeCrawler(kind) {
 
 // map: { beds:[{x,z,flowers:[{x,y,z}]}], busy(x,z,m), park }
 // handPos(uid, out): 그 사람 오른손의 월드 위치(없으면 null)
-export function createCritters({ scene, map, mobile, handPos = () => null }) {
-  const R = rng(4242), beds = map.beds || [];
+// hitTest(x,y,z) → 던진 애벌레가 부딪힌 것 {kind:'wall'|'tree'|'cat'|'person', x,y,z, uid?, ci?} 또는 null (던진 사람 쪽에서만 판정)
+// anchor(st, out) → 붙은 대상(고양이·사람)의 지금 위치 + 오프셋. onStick(k, st) 내가 판정한 붙기를 다른 사람에게 알린다
+// meUid: 나. 내 몸에 붙으면 1인칭 화면 앞을 기어가다 떨어진다(overlay)
+export function createCritters({ scene, map, mobile, handPos = () => null, hitTest = () => null, anchor = () => null, onStick = () => {}, meUid = null, camera = null }) {
+  const R = rng(4242);
+  // 나비·벌이 모이는 무더기: 5송이 넘는 것 중 고루(PC 10곳, 모바일 4곳)
+  const big = (map.beds || []).filter((b) => b.flowers.length >= 5), beds = [];
+  for (let i = 0, n = Math.min(big.length, mobile ? 4 : 10); i < n; i++) beds.push(big[Math.floor((i * big.length) / n)]);
   const flies = [], bees = [], crawlers = [];
   beds.forEach((bed, bi) => {
     const nb = mobile ? 1 : 2 + (bi % 2), nf = mobile ? 1 : 1 + ((bi + 1) % 2);
@@ -136,13 +144,61 @@ export function createCritters({ scene, map, mobile, handPos = () => null }) {
     o.prev = { x, y, z };
   };
 
+  // ── 반딧불(밤): 내 주변 잔디 위 노란 점들이 천천히 떠다니며 깜빡인다 ──
+  const NF = mobile ? 16 : 40, ffPos = new Float32Array(NF * 3), ffSeed = [];
+  for (let i = 0; i < NF; i++) ffSeed.push({ x: R() * 24 - 12, z: R() * 24 - 12, o: R() * 100, s: 0.15 + R() * 0.2 });
+  const ffGeo = new THREE.BufferGeometry(); ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+  const ffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,200,1)'); g.addColorStop(0.3, 'rgba(230,255,120,.7)'); g.addColorStop(1, 'rgba(200,255,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); return t; })();
+  const ffMat = new THREE.PointsMaterial({ map: ffTex, size: 0.22, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 });
+  const ffPts = new THREE.Points(ffGeo, ffMat); ffPts.frustumCulled = false; ffPts.visible = false; scene.add(ffPts);
+  function fireflies(now, cam) {
+    const k = Math.max(0, (NOW.night - 0.6) / 0.4); ffPts.visible = k > 0.02 && !!cam; if (!ffPts.visible) return;
+    // 반짝임은 점마다 다르게 할 수 없어(PointsMaterial) 전체 밝기 + 위치 흔들림으로, 12m 격자로 감싸 내 주변에 늘 있게
+    ffMat.opacity = k * (0.75 + 0.25 * Math.sin(now * 2.3));
+    const cx = cam.position.x, cz = cam.position.z;
+    for (let i = 0; i < NF; i++) {
+      const f = ffSeed[i], T = now * f.s + f.o;
+      let x = f.x + Math.sin(T * 1.3) * 1.5, z = f.z + Math.cos(T * 1.1) * 1.5;
+      x = cx + ((((x - cx) % 24) + 36) % 24) - 12; z = cz + ((((z - cz) % 24) + 36) % 24) - 12;
+      const blink = Math.sin(T * 7 + f.o) > 0.2 ? 1 : 0;
+      ffPos[i * 3] = x; ffPos[i * 3 + 1] = blink ? 0.35 + Math.sin(T * 2) * 0.3 : -5; ffPos[i * 3 + 2] = z;
+    }
+    ffGeo.attributes.position.needsUpdate = true;
+  }
+
   // ── 줍기·던지기 ──
   const GRAV = 9.8, hv = new THREE.Vector3();
   const angleAt = (c, T) => c.dir * (T * c.sp) / c.rad;
-  function pick(k, uid) { const c = crawlers[k]; if (!c) return; c.hold = uid; c.fly = null; c.g.visible = true; }
-  function toss(k, p, v) {
+  function pick(k, uid) { const c = crawlers[k]; if (!c) return; c.hold = uid; c.fly = null; c.stick = null; c.g.visible = true; }
+  function toss(k, p, v, mine = false) {
     const c = crawlers[k]; if (!c) return;
-    c.hold = null; c.fly = { x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], b: 0 };
+    c.hold = null; c.stick = null; c.fly = { x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], b: 0, mine, age: 0 };
+  }
+  // 붙기: 벽·나무는 그 자리, 고양이·사람은 따라다닌다. 3.5초 뒤 떨어진다
+  const STICK_S = 3.5;
+  function stick(k, st) {
+    const c = crawlers[k]; if (!c) return;
+    c.fly = null; c.hold = null; c.stick = { ...st, t0: performance.now() / 1000 };
+    if (st.kind === 'person' && st.uid === meUid) ov.t0 = performance.now() / 1000;
+    tap(st.x, st.y, st.z, 0.8);
+  }
+  function stickPos(c, out) {
+    const st = c.stick;
+    if (st.kind === 'wall' || st.kind === 'tree') return out.set(st.x, st.y, st.z);
+    return anchor(st, out);
+  }
+  // 1인칭 화면 앞을 기어 지나가는 애벌레(내 몸에 붙었을 때)
+  const ov = { g: null, t0: -99 };
+  if (camera) { const m = makeCrawler('cat'); ov.g = m.g; ov.segs = m.segs; m.g.visible = false; m.g.scale.setScalar(0.55); camera.add(m.g); m.g.traverse((o) => { o.castShadow = false; if (o.material) o.renderOrder = 5; }); }
+  function overlay(now, first) {
+    if (!ov.g) return;
+    const u = (now - ov.t0) / STICK_S;
+    ov.g.visible = first && u >= 0 && u < 1.15;
+    if (!ov.g.visible) return;
+    // 왼쪽 위에서 오른쪽으로 꿈틀꿈틀 기어가다가, 마지막엔 아래로 툭 떨어진다
+    const x = -0.32 + Math.min(1, u / 0.85) * 0.5, fall = Math.max(0, u - 0.85) / 0.3, y = 0.1 - fall * fall * 0.6;
+    ov.g.position.set(x, y, -0.5); ov.g.rotation.set(Math.PI / 2 - 0.3, 0, -Math.PI / 2 + Math.sin(now * 3) * 0.1);
+    ov.segs.forEach((m, i) => { m.position.set(0, Math.sin(now * 9 - i * 0.9) * 0.012, -i * 0.07); });
   }
   // 떨어진 자리에서 다시 원을 돈다: 지금 시각의 각도에서 머리가 그 자리에 오도록 중심을 옮긴다
   function land(c, x, z) {
@@ -181,7 +237,7 @@ export function createCritters({ scene, map, mobile, handPos = () => null }) {
       const fx = x + Math.sin(ry) * 0.75, fz = z + Math.cos(ry) * 0.75;
       let best = -1, bd = 1.5;
       for (const c of crawlers) {
-        if (c.hold || c.fly || !c.g.visible) continue;
+        if (c.hold || c.fly || c.stick || !c.g.visible) continue;
         const h = headPos(c), d = Math.min(Math.hypot(h.x - fx, h.z - fz), Math.hypot(h.x - x, h.z - z));
         if (d < bd) { bd = d; best = c.k; }
       }
@@ -194,9 +250,16 @@ export function createCritters({ scene, map, mobile, handPos = () => null }) {
     onMessage(uid, m) {
       if (m.a === 'pick') pick(m.k, uid);
       else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) toss(m.k, m.p, m.v);
+      else if (m.a === 'stick' && Array.isArray(m.p) && ['wall', 'tree', 'cat', 'person'].includes(m.kind)) stick(m.k, { kind: m.kind, uid: m.uid, ci: m.ci, x: m.p[0], y: m.p[1], z: m.p[2], o: m.o });
     },
-    update(t, dt, cam) {
+    stuckOn(uid) { return crawlers.some((c) => c.stick && c.stick.kind === 'person' && c.stick.uid === uid); },
+    update(t, dt, cam, first = false) {
       const now = Date.now() / 1000;
+      fireflies(now, cam); overlay(performance.now() / 1000, first);
+      // 밤에는 나비·벌이 쉬러 가고(안 보임), 반딧불이 뜬다
+      const day = NOW.night < 0.55;
+      if (!day) { for (const f of flies) f.g.visible = false; for (const f of free) { f.g.visible = false; f.prev = null; } for (const b of bees) b.g.visible = false; }
+      else {
       // 나비: 12초마다 3초는 꽃에 앉아 날개를 천천히 접었다 편다
       for (const f of flies) {
         const vis = near(cam, f.bed.x, f.bed.z); f.g.visible = vis; if (!vis) continue;
@@ -237,6 +300,7 @@ export function createCritters({ scene, map, mobile, handPos = () => null }) {
         const fl = Math.sin(now * 90 + b.off) * 0.6;
         for (const w of b.wings) w.rotation.z = w.userData.s * (0.2 + fl);
       }
+      }
       // 애벌레·지렁이: 원 궤도를 꿈틀대며 천천히(마디가 차례로 들썩인다). 손에 있거나 날아가는 중이면 그쪽
       const step = Math.min(dt, 0.05);
       for (const c of crawlers) {
@@ -246,18 +310,32 @@ export function createCritters({ scene, map, mobile, handPos = () => null }) {
           if (!h) { const p = headPos(c); toss(c.k, [p.x, p.y, p.z], [0, 0, 0]); }
           else { c.g.visible = near(cam, h.x, h.z); chainHang(c, T, h.x, h.y - 0.03, h.z); continue; }
         }
+        if (c.stick) {
+          const st = c.stick, pn = performance.now() / 1000, h = stickPos(c, hv);
+          if (!h || pn - st.t0 > STICK_S) { const p = h || headPos(c); c.stick = null; toss(c.k, [p.x, p.y, p.z], [0, -0.5, 0]); }
+          else {
+            // 내 몸에 붙어 1인칭이면 3D 애벌레는 숨기고 화면 앞 overlay 가 대신
+            c.g.visible = near(cam, h.x, h.z) && !(st.kind === 'person' && st.uid === meUid && first);
+            chainHang(c, T, h.x, h.y, h.z); continue;
+          }
+        }
         if (c.fly) {
           const f = c.fly;
           for (let left = step; left > 1e-6;) {
             const h = Math.min(left, 0.01); left -= h;
-            f.vy -= GRAV * h; f.x += f.vx * h; f.y += f.vy * h; f.z += f.vz * h;
+            f.vy -= GRAV * h; f.x += f.vx * h; f.y += f.vy * h; f.z += f.vz * h; f.age += h;
+            if (f.mine && f.age > 0.08 && f.y > 0.15) { // 던진 사람만 부딪힘을 판정하고 알린다
+              const hit = hitTest(f.x, f.y, f.z);
+              if (hit) { const st = { kind: hit.kind, uid: hit.uid, ci: hit.ci, x: hit.x, y: hit.y, z: hit.z, o: hit.o }; stick(c.k, st); onStick(c.k, st); break; }
+            }
             const floor = c.segs[0].userData.r * 0.9;
             if (f.y <= floor && f.vy < 0) {
               f.y = floor;
               if (f.b === 0 && f.vy < -1.2) { f.vy = -f.vy * 0.3; f.vx *= 0.55; f.vz *= 0.55; f.b = 1; }
-              else { f.vx = f.vy = f.vz = 0; land(c, f.x, f.z); break; }
+              else { f.vx = f.vy = f.vz = 0; land(c, f.x, f.z); tap(f.x, 0.05, f.z, 0.5); break; }
             }
           }
+          if (c.stick) continue;
           if (c.fly) { c.g.visible = near(cam, f.x, f.z); chainTrail(c, T); continue; }
         }
         const vis = near(cam, c.cx, c.cz); c.g.visible = vis; if (!vis) continue;

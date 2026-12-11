@@ -53,6 +53,7 @@ const FAKE = {
 async function setup(ctx, { session, authDown, seed }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => { window.__worldLite = true; }); // 소프트웨어 렌더링(CI)이 느려서 잔디는 빼고 띄운다
   if (seed) await page.addInitScript(seed);
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
@@ -107,7 +108,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       /James: 안녕/.test(log0) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
-    await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 15000, polling: 200 }).catch(() => {});
+    await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 40000, polling: 200 }).catch(() => {});
     await page.keyboard.up('w');
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const vFront = await page.evaluate(() => window.__world.view);
@@ -134,7 +135,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const gs = [];
     for (const k of ['Shift', 'Shift', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(250); gs.push(await page.evaluate(() => ({ g: window.__world.P.ground, y: window.__world.P.y }))); }
     rec('W14 잔디에서 Shift 앉기 → Shift 눕기 → Space 일어나기', gs[0].g === 1 && gs[1].g === 2 && gs[2].g === 0 && gs[2].y < 0.05, gs);
-    await signOut(page); await page.waitForTimeout(1500);
+    await signOut(page); await page.waitForFunction(() => { const g = document.querySelector('.w-gate'); return g && !g.hidden && getComputedStyle(g).display !== 'none'; }, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);

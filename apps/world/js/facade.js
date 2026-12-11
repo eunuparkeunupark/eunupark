@@ -86,8 +86,21 @@ const winGlass = () => once('winAtlas', () => {
     void r;
   }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.2, metalness: 0.12, envMapIntensity: 0.9 });
+  // 밤에 켜지는 창: 같은 칸 배치의 발광 맵(켜진 칸은 따뜻한 노랑, 커튼 칸은 커튼 너머로 은은하게, 꺼진 칸은 검정)
+  const e = document.createElement('canvas'); e.width = 512; e.height = 512; const ex = e.getContext('2d');
+  ex.fillStyle = '#000'; ex.fillRect(0, 0, 512, 512);
+  const LIT = [1, 0, 0.8, 0, 0.6, 1, 0, 0.9];
+  for (let i = 0; i < WIN_N; i++) {
+    if (!LIT[i]) continue;
+    const ox = (i % 4) * cw, oy = Math.floor(i / 4) * ch, gg = ex.createLinearGradient(ox, oy, ox, oy + ch);
+    gg.addColorStop(0, `rgba(255,214,150,${LIT[i] * 0.75})`); gg.addColorStop(1, `rgba(255,190,110,${LIT[i]})`);
+    ex.fillStyle = gg; ex.fillRect(ox + 4, oy + 4, cw - 8, ch - 8);
+  }
+  const emissiveMap = new THREE.CanvasTexture(e); emissiveMap.colorSpace = THREE.SRGBColorSpace; emissiveMap.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map, emissiveMap, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.2, metalness: 0.12, envMapIntensity: 0.9 });
 });
+// 밤에 창 불 켜기(0~1)
+export function windowsLit(k) { winGlass().emissiveIntensity = k * 2.6; }
 function shade(hex, d) { const o = hsl(hex); return col(o.h, o.s, Math.max(0, o.l + d)); }
 // 아틀라스의 i 번째 칸을 쓰는 유리 평면(칸 가장자리 4px 안쪽만 써서 밉맵 번짐을 막는다)
 function glassPane(g, w, h, i, x, y, z) {

@@ -1,6 +1,6 @@
 // 코트 공용 부품: 철조망 펜스(사이로 안이 보임), 발판(올라서면 테두리 초록), 표지판.
 import * as THREE from 'three';
-import { mk, lit, at, roundedBox, textTexture } from './gfx.js';
+import { mk, lit, at, roundedBox } from './gfx.js';
 
 let linkTex = null;
 function chainTex() {
@@ -62,14 +62,40 @@ export function makePads(scene, list) {
     return { ...p, ring, set(on) { ringM.color.set(on ? '#6aa84f' : '#ffffff'); } };
   });
 }
+// 나무 표지판: 양옆 기둥 두 개 사이에 판자 간판(기둥이 글자를 가리지 않게), 나뭇결 위에 크림색 글자
+function woodSignTex(title, sub) {
+  const W = 512, H = 240, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const planks = 3, ph = H / planks;
+  for (let i = 0; i < planks; i++) {
+    const y = i * ph, base = ['#8a5a32', '#7f522d', '#925f35'][i];
+    g.fillStyle = base; g.fillRect(0, y, W, ph);
+    g.globalAlpha = 0.22; g.strokeStyle = '#4a2c14'; g.lineWidth = 1.5;
+    for (let k = 0; k < 9; k++) { const yy = y + 6 + k * (ph - 12) / 8; g.beginPath(); g.moveTo(0, yy); for (let x = 0; x <= W; x += 32) g.lineTo(x, yy + Math.sin(x * 0.018 + i * 3 + k) * 2.5); g.stroke(); }
+    g.globalAlpha = 1; g.fillStyle = 'rgba(40,20,8,.55)'; g.fillRect(0, y + ph - 3, W, 3);
+  }
+  g.strokeStyle = '#4a2c14'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f6ead2';
+  g.shadowColor = 'rgba(30,14,4,.7)'; g.shadowOffsetY = 3; g.shadowBlur = 2;
+  g.font = `900 ${sub ? 84 : 96}px Montserrat, Inter, sans-serif`; g.fillText(title, W / 2, sub ? H * 0.4 : H / 2);
+  if (sub) { g.font = '700 46px Inter, sans-serif'; g.fillText(sub, W / 2, H * 0.76); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+export const SIGNS = []; // 표지판 자리(테스트용)
 export function courtSign(add, x, z, title, sub, colliders) {
+  SIGNS.push({ x, z, title });
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
-  g.add(at(mk(new THREE.BoxGeometry(0.12, 2.2, 0.12), '#24272b', { flat: false }), 0, 1.1, 0));
-  const tex = textTexture(sub ? [{ t: title, size: 70 }, { t: sub, size: 40, font: 600 }] : [{ t: title, size: 80 }], { bg: '#cc0000' });
-  g.add(at(mk(new THREE.BoxGeometry(1.9, 0.95, 0.07), '#a30000'), 0, 2.15, 0));
-  const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
-  for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.85), fm); face.position.set(0, 2.15, s * 0.04); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
-  add(g); colliders && colliders.push({ x, z, r: 0.25 });
+  const post = '#5e3b1e';
+  for (const s of [-1, 1]) {
+    g.add(at(mk(new THREE.BoxGeometry(0.12, 2.75, 0.12), post), s * 1.02, 1.375, 0));
+    g.add(at(mk(new THREE.BoxGeometry(0.17, 0.06, 0.17), post), s * 1.02, 2.76, 0)); // 기둥 머리
+  }
+  g.add(at(mk(new THREE.BoxGeometry(1.94, 0.92, 0.08), '#6a4322'), 0, 2.15, 0));
+  const fm = new THREE.MeshStandardMaterial({ map: woodSignTex(title, sub), roughness: 0.8 });
+  for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.89), fm); face.position.set(0, 2.15, s * 0.042); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
+  add(g);
+  if (colliders) for (const s of [-1, 1]) colliders.push({ x: x, z: z - s * 1.02, r: 0.12 });
 }
 // 바닥 캔버스 텍스처 → 평면
 export function courtFloor(add, f, draw, PX = 48) {

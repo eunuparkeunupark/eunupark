@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mat } from './v/kit.js';
+import { skyAt } from './daytime.js';
 
 export { mat };
 export const C = {
@@ -106,14 +107,13 @@ export function setupLook(renderer, scene) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
-  scene.background = canvasTex(4, 256, (x) => {
-    const g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.5, '#9cc8ea'); g.addColorStop(1, '#dcebf2');
-    x.fillStyle = g; x.fillRect(0, 0, 4, 256);
-  }, { aniso: 1 });
+  // 하늘: 세 가지 색 그라데이션 캔버스를 시간에 맞춰 다시 그린다(daytime.js)
+  const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyX = skyC.getContext('2d');
+  const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyT;
   scene.fog = new THREE.Fog(C.haze, 70, 260);
-  scene.add(new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95));
-  // 해는 하늘에 보이는 높이(약 34°)에 둔다. 빛과 하늘의 해가 같은 방향이라 그림자는 해 반대쪽으로 진다
+  const hemi = new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95); scene.add(hemi);
+  // 해(낮)·달(밤)은 같은 DirectionalLight 하나. 그림자는 늘 빛 반대쪽으로 진다
   const sun = new THREE.DirectionalLight('#ffe6be', 3.9);
   const DIR = new THREE.Vector3(-0.55, 0.56, 0.62).normalize();
   sun.castShadow = true;
@@ -124,25 +124,62 @@ export function setupLook(renderer, scene) {
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
   scene.add(sun); scene.add(sun.target);
   const texel = (2 * S) / sm;
-  // 하늘의 해: 빛나는 원반 + 둘레의 빛무리. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
-  const sunTex = canvasTex(256, 256, (x) => {
+  // 하늘의 해·달: 빛나는 원반 + 둘레의 빛무리. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
+  const glowTex = (core, halo) => canvasTex(256, 256, (x) => {
     const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-    g.addColorStop(0, 'rgba(255,255,250,1)'); g.addColorStop(0.16, 'rgba(255,252,236,1)'); g.addColorStop(0.2, 'rgba(255,240,200,0.75)');
-    g.addColorStop(0.4, 'rgba(255,228,170,0.28)'); g.addColorStop(0.7, 'rgba(255,220,160,0.08)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+    g.addColorStop(0, core); g.addColorStop(0.16, core); g.addColorStop(0.2, halo(0.75));
+    g.addColorStop(0.4, halo(0.28)); g.addColorStop(0.7, halo(0.08)); g.addColorStop(1, halo(0));
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
   }, { aniso: 1 });
+  const sunTex = glowTex('rgba(255,253,244,1)', (a) => `rgba(255,232,180,${a})`), moonTex = glowTex('rgba(246,248,255,1)', (a) => `rgba(190,205,255,${a * 0.5})`);
   const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, fog: false, toneMapped: false, depthWrite: false, transparent: true }));
   disc.scale.setScalar(150); disc.renderOrder = -1; disc.frustumCulled = false;
   scene.add(disc);
-  return {
-    sun, disc,
+  // 별: 카메라를 둘러싼 큰 구 위의 점들, 밤에만 보인다
+  const NS = mobile ? 350 : 900, sp = new Float32Array(NS * 3);
+  let seed = 99; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < NS; i++) { const u = r() * 2 - 1, a = r() * Math.PI * 2, y = Math.abs(u) * 0.95 + 0.05, q = Math.sqrt(1 - y * y); sp.set([Math.cos(a) * q * 500, y * 500, Math.sin(a) * q * 500], i * 3); }
+  const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: '#ffffff', size: mobile ? 1.6 : 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+  stars.frustumCulled = false; stars.renderOrder = -2; scene.add(stars);
+  let lastH = -1, cx = 0, cz = 0;
+  const setTime = (h) => {
+    if (Math.abs(h - lastH) < 0.004) return; lastH = h;
+    const k = skyAt(h);
+    const g = skyX.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#' + k.top.getHexString()); g.addColorStop(0.5, '#' + k.mid.getHexString()); g.addColorStop(1, '#' + k.bot.getHexString());
+    skyX.fillStyle = g; skyX.fillRect(0, 0, 4, 256); skyT.needsUpdate = true;
+    scene.fog.color.copy(k.fog);
+    hemi.color.copy(k.hSky); hemi.groundColor.copy(k.hGnd); hemi.intensity = k.hI;
+    sun.color.copy(k.lCol); sun.intensity = k.lI; DIR.copy(k.dir);
+    renderer.toneMappingExposure = k.exp;
+    disc.material.map = k.moon ? moonTex : sunTex; disc.scale.setScalar(k.moon ? 70 : 150);
+    disc.material.opacity = k.moon ? 0.95 : Math.min(1, 0.35 + k.lI / 3);
+    stars.material.opacity = Math.max(0, k.night - 0.25) / 0.75 * 0.9;
+    stars.visible = stars.material.opacity > 0.01;
+    look.follow(cx, cz);
+  };
+  const look = {
+    sun, disc, hemi, setTime,
     // 해 원반을 카메라 기준 하늘 끝(600m)에. 건물·나무 뒤로는 가려진다
-    sky(camera) { disc.position.copy(camera.position).addScaledVector(DIR, 600); },
+    sky(camera) { disc.position.copy(camera.position).addScaledVector(DIR, 600); stars.position.copy(camera.position); },
     // 그림자 상자를 (x,z) 중심으로. 텍셀 단위로 맞춰서 움직일 때 그림자 가장자리가 떨리지 않게
     follow(x, z) {
+      cx = x; cz = z;
       const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel;
       sun.target.position.set(sx, 0, sz);
       sun.position.set(sx + DIR.x * 120, DIR.y * 120, sz + DIR.z * 120);
     },
   };
+  setTime(12);
+  return look;
+}
+
+// 밤에는 환경맵(RoomEnvironment) 반사도 어둡게: 장면의 재질마다 원래 값을 기억해 두고 비율을 곱한다
+const envBase = new WeakMap();
+export function envScale(scene, k) {
+  scene.traverse((o) => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
+    for (const m of ms) { if (m.envMapIntensity === undefined) continue; if (!envBase.has(m)) envBase.set(m, m.envMapIntensity); m.envMapIntensity = envBase.get(m) * k; }
+  });
 }
