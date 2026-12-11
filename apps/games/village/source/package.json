@@ -1,0 +1,21 @@
+{
+  "name": "red-border-village",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "build:single": "tsc --noEmit && SINGLE=1 vite build && node scripts/inline.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8",
+    "vite": "6.3",
+    "vitest": "3.2"
+  },
+  "dependencies": {
+    "@types/three": "^0.160.0",
+    "three": "^0.160.1"
+  }
+}
