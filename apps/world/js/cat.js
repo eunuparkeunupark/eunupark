@@ -1,6 +1,6 @@
 // 공원 고양이들: 모두에게 같은 고양이. 마리마다 접속자 중 uid 가 가장 작은 사람(호스트)이 움직이고 0.5초마다 상태를 P2P 로 보낸다.
 // 호스트 상태가 3초 넘게 안 오면(연결이 안 된 경우) 각자 움직인다.
-//  · 클릭·Hit(앞에 있을 때): 쓰다듬기 → 눈을 감고 꼬리를 세워 흔들며 그르렁, 끝나면 가끔 냐옹
+//  · 클릭·Hit(앞에 있을 때): 쓰다듬기 → 냐옹 하고 눈을 감고 꼬리를 세워 흔든다
 //  · Shift(가까울 때): 참치캔을 따서 바닥에 놓아 준다 → 고양이가 와서 먹고, 다 먹으면 "냐옹"
 // 생김새(WAE Design 그림): 둥근 큰 머리·뾰족한 세모 귀·큰 검은 눈·검은 콧수염·타원 몸·동그란 발 4개·굵게 휜 꼬리.
 // 무늬: 주황·고등어·젖소·흰 고양이. 소리는 파일 없이 Web Audio 로 만든다(거리 따라 작아진다).
@@ -34,18 +34,6 @@ function meow(vol, pitch = 1) {
   f2.type = 'lowpass'; f2.frequency.value = 3200;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.06); g.gain.setValueAtTime(0.22 * vol, t + 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
   o.connect(f).connect(f2).connect(g).connect(a.destination); o.start(t); o.stop(t + 0.62);
-}
-// 그르렁: 낮은 톱니파를 25Hz 로 떨게 한다
-function purr(vol, dur = 3) {
-  const a = ac(); if (!a || vol <= 0.01) return;
-  const t = a.currentTime, o = a.createOscillator(), lp = a.createBiquadFilter(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(), env = a.createGain();
-  o.type = 'sawtooth'; o.frequency.value = 48;
-  lp.type = 'lowpass'; lp.frequency.value = 380;
-  lfo.frequency.value = 25; lg.gain.value = 0.5; g.gain.value = 0.5;
-  lfo.connect(lg).connect(g.gain);
-  env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.32 * vol, t + 0.3); env.gain.setValueAtTime(0.32 * vol, t + dur - 0.5); env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(lp).connect(g).connect(env).connect(a.destination);
-  o.start(t); lfo.start(t); o.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
 }
 addEventListener('pointerdown', () => ac(), { once: true });
 
@@ -87,22 +75,43 @@ function coatMat(coat) {
   coatCache.set(coat.name, m); return m;
 }
 
-// 큰 검은 눈(+작은 흰 반짝임)과 검은 콧수염. 나비·애벌레·벌도 같이 쓴다(critters.js)
-const eyeMat = lit('#151515', { flat: false, rough: 0.3 }), shineMat = lit('#ffffff', { flat: false, emissive: '#ffffff' });
-export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1 } = {}) {
+// 큰 동그란 검은 눈(반짝임 없음)과 굵은 검은 팔자 수염. 나비·애벌레·벌·오리도 같이 쓴다(critters.js, map.js)
+const eyeMat = lit('#151515', { flat: false, rough: 0.35 });
+// 수염 윤곽(가로 반폭 1 기준): 코 밑 가운데가 두껍고 위아래가 두 갈래로 볼록, 양끝은 가늘어지며 아래로 처진다
+// 오른쪽 반과 왼쪽 반을 따로 그린 뒤 합친다(한 경로로 그리면 가운데에서 꼬인다)
+// surf(x, y) → 그 자리 얼굴 앞면의 z(머리 좌표). 수염을 얼굴 곡면에 얹는다(가운데·끝 모두 묻히지 않게)
+function mustacheGeo(w, depth, y0, surf) {
+  const parts = [];
+  for (const sx of [1, -1]) {
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.26);
+    sh.bezierCurveTo(sx * 0.18, 0.4, sx * 0.42, 0.44, sx * 0.62, 0.3);
+    sh.bezierCurveTo(sx * 0.8, 0.17, sx * 0.94, -0.08, sx * 1.0, -0.42);
+    sh.bezierCurveTo(sx * 0.86, -0.18, sx * 0.74, -0.12, sx * 0.5, -0.16);
+    sh.bezierCurveTo(sx * 0.24, -0.2, sx * 0.08, -0.1, 0, 0.04);
+    sh.lineTo(0, 0.26);
+    parts.push(sh);
+  }
+  const g = new THREE.ExtrudeGeometry(parts, { depth: depth / w, bevelEnabled: true, bevelThickness: depth * 0.4 / w, bevelSize: 0.04, bevelSegments: 2, curveSegments: 10 });
+  g.scale(w, w, w);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, surf(x, y0 + y) + p.getZ(i) - depth * 0.45); }
+  g.computeVertexNormals();
+  return g;
+}
+// surf 를 안 주면 눈 자리를 지나는 구(머리 중심이 원점)로 본다
+export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1, surf = null } = {}) {
+  const R = Math.hypot(gap, y, z);
+  surf = surf || ((x, yy) => Math.sqrt(Math.max(0, R * R - x * x - yy * yy)));
   const eyes = [];
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.set(s * gap, y, z); head.add(e);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), eyeMat); ball.scale.set(0.85, 1.1, 0.45); e.add(ball);
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 8, 6), shineMat); sh.position.set(r * 0.25, r * 0.4, r * 0.4); e.add(sh);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), eyeMat); ball.scale.set(1, 1, 0.45); e.add(ball);
     eyes.push(e);
   }
-  // 콧수염: 납작한 타원 둘을 V 자로(그림처럼 가운데가 붙은 팔자 수염)
-  for (const s of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), eyeMat);
-    m.scale.set(r * 1.25 * mus, r * 0.42 * mus, r * 0.3); m.rotation.z = s * 0.38;
-    m.position.set(s * r * 1.05 * mus, y - r * 1.85, z - r * 0.05); head.add(m);
-  }
+  const w = (gap + r) * 1.08 * mus;
+  const my = y - r * 1.75 - w * 0.05;
+  const m = new THREE.Mesh(mustacheGeo(w, r * 0.35, my, surf), eyeMat);
+  m.position.set(0, my, 0); head.add(m);
   return eyes;
 }
 
@@ -118,7 +127,7 @@ function makeCatMesh(coat) {
     const ear = mk(new THREE.ConeGeometry(0.15, 0.3, 3), earM); ear.scale.z = 0.45; ear.rotation.z = -s * 0.32;
     head.add(at(ear, s * 0.23, 0.36, -0.02));
   }
-  const eyes = addFace(head, { r: 0.085, gap: 0.14, y: 0.04, z: 0.33, mus: 1 });
+  const eyes = addFace(head, { r: 0.085, gap: 0.14, y: 0.04, z: 0.33, mus: 1, surf: (x, y) => 0.361 * Math.sqrt(Math.max(0, 1 - (x / 0.426) ** 2 - (y / 0.361) ** 2)) }); // 머리 타원체(옆 0.426, 위·앞 0.361)
   for (const s of [-1, 1]) { const paw = mk(new THREE.SphereGeometry(0.11, 12, 8), pawM); paw.scale.y = 0.75; lift.add(at(paw, s * 0.2, 0.08, 0.3)); lift.add(at(paw.clone(), s * 0.2, 0.08, -0.3)); }
   // 굵게 휜 꼬리(뒤에서 위로 말려 올라감)
   const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.5); lift.add(tail);
@@ -150,8 +159,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
   // 이벤트(누가 했든 모두에게 같은 효과)
   function applyEvent(e) {
     if (e.a === 'pet') {
-      purr(vol(V.x, V.z), 3);
-      if (S.mode === 'eat' || S.mode === 'toCan') return; // 먹는 중이면 그르렁만
+      meow(vol(V.x, V.z), 1.05 + Math.random() * 0.15);
+      if (S.mode === 'eat' || S.mode === 'toCan') return; // 먹는 중이면 냐옹만
       S.pet = { x: e.x, z: e.z }; setMode('pet', 3);
     } else if (e.a === 'feed') {
       S.can = { x: e.x, z: e.z }; setMode('toCan', 6);
@@ -249,9 +258,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       // 꼬리: 좋아하면 곧게 세우고 끝을 흔든다
       m.tail.rotation.x += ((happy ? 0.25 : S.mode === 'toCan' ? 0.15 : -0.1 + Math.sin(t * 1.6) * 0.12) - m.tail.rotation.x) * Math.min(1, dt * 5);
       m.tail.rotation.z = Math.sin(t * (happy ? 6 : 1.7)) * (happy ? 0.35 : 0.25);
-      // 소리: 다 먹으면 냐옹, 쓰다듬기가 끝나면 가끔 냐옹, 가끔 혼자 냐옹
+      // 소리: 쓰다듬으면 냐옹(applyEvent), 다 먹으면 냐옹, 가끔 혼자 냐옹
       if (prevMode === 'eat' && S.mode !== 'eat') meow(vol(V.x, V.z), 1.1);
-      if (prevMode === 'pet' && S.mode !== 'pet' && Math.random() < 0.6) meow(vol(V.x, V.z) * 0.8, 1.2);
       prevMode = S.mode;
       if ((meowT -= dt) <= 0) { meowT = 14 + Math.random() * 16; if (Math.hypot(px - V.x, pz - V.z) < 6) meow(vol(V.x, V.z) * 0.7, 0.95 + Math.random() * 0.2); }
     },

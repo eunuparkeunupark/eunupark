@@ -7,6 +7,7 @@ import { tmat } from './v/tex.js';
 import { meadow as meadowGrass } from './meadow.js';
 import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
+import { addFace } from './cat.js';
 
 export const PARK = { x0: -80, x1: 80, z0: -60, z1: 60 };
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
@@ -42,7 +43,7 @@ export function buildMap(scene) {
 
   // ── 바닥 ──
   // 얼룩 텍스처 없이 풀뿌리 색 한 가지(풀잎이 촘촘하게 덮는다)
-  const meadow = new THREE.MeshStandardMaterial({ color: '#4a8530', roughness: 0.95, metalness: 0 });
+  const meadow = new THREE.MeshStandardMaterial({ color: '#4f8a32', roughness: 0.95, metalness: 0 });
   live(floor(new THREE.PlaneGeometry(PARK.x1 - PARK.x0, PARK.z1 - PARK.z0), meadow, 0));
   const gravel = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = C.path; x.fillRect(0, 0, w, h);
@@ -147,16 +148,31 @@ export function buildMap(scene) {
     }
     for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; colliders.push({ x: POND.x + Math.cos(a) * POND.rx * 0.8, z: POND.z + Math.sin(a) * POND.rz * 0.8, r: POND.rz * 0.42 }); }
     for (const dx of [-8, -4, 0, 4, 8]) colliders.push({ x: POND.x + dx, z: POND.z, r: POND.rz * (1 - Math.abs(dx) / 22) });
-    const ducks = [];
+    // 오리(생물 그림체): 둥근 흰 몸·큰 둥근 머리·주황 부리·동그란 검은 눈과 팔자 수염, 물에서 까딱이다 가끔 머리를 숙인다
+    const ducks = [], duckW = lit('#ffffff', { flat: false, rough: 0.6 }), beakM = lit('#f2a33a', { flat: false, rough: 0.5 });
+    const duckBody = new THREE.SphereGeometry(0.26, 16, 12), duckHead = new THREE.SphereGeometry(0.17, 16, 12);
     for (let i = 0; i < 4; i++) {
-      const d = new THREE.Group();
-      const b = mk(new THREE.SphereGeometry(0.26, 14, 10), '#ffffff', { flat: false }); b.scale.set(1, 0.7, 1.4); d.add(at(b, 0, 0.12, 0));
-      d.add(at(mk(new THREE.SphereGeometry(0.14, 12, 8), i ? '#ffffff' : '#2f6b3a', { flat: false }), 0, 0.33, 0.24));
-      d.add(at(mk(new THREE.ConeGeometry(0.05, 0.14, 6).rotateX(Math.PI / 2), '#f2a33a'), 0, 0.31, 0.4));
-      d.userData = { a: R() * 6, r: 0.35 + R() * 0.45, sp: 0.05 + R() * 0.05 };
+      const d = new THREE.Group(), body = new THREE.Group(); d.add(body);
+      const b = mk(duckBody, duckW); b.scale.set(1, 0.75, 1.25); body.add(at(b, 0, 0.12, 0));
+      const tail = mk(new THREE.ConeGeometry(0.09, 0.2, 8), duckW); tail.rotation.x = -1.0; body.add(at(tail, 0, 0.24, -0.33));
+      for (const s of [-1, 1]) { const w = mk(duckBody, duckW); w.scale.set(0.25, 0.42, 0.75); body.add(at(w, s * 0.24, 0.16, -0.03)); }
+      const neck = new THREE.Group(); neck.position.set(0, 0.24, 0.18); body.add(neck);
+      const head = new THREE.Group(); head.position.set(0, 0.16, 0.04); neck.add(head);
+      head.add(mk(duckHead, i ? duckW : lit('#2f6b3a', { flat: false, rough: 0.5 })));
+      const beak = mk(new THREE.SphereGeometry(0.075, 12, 8), beakM); beak.scale.set(1.1, 0.42, 1.3); head.add(at(beak, 0, -0.06, 0.17));
+      addFace(head, { r: 0.036, gap: 0.062, y: 0.06, z: 0.145, mus: 1 });
+      d.userData = { a: R() * 6, r: 0.35 + R() * 0.45, sp: 0.05 + R() * 0.05, neck, body, dip: 4 + R() * 8 };
       live(d); ducks.push(d);
     }
-    updaters.push((t) => { for (const d of ducks) { const u = d.userData, a = u.a + t * u.sp; d.position.set(POND.x + Math.cos(a) * POND.rx * u.r, 0.05 + Math.sin(t * 2 + u.a) * 0.02, POND.z + Math.sin(a) * POND.rz * u.r); d.rotation.y = -a; } });
+    updaters.push((t) => {
+      for (const d of ducks) {
+        const u = d.userData, a = u.a + t * u.sp;
+        d.position.set(POND.x + Math.cos(a) * POND.rx * u.r, 0.05 + Math.sin(t * 2 + u.a) * 0.02, POND.z + Math.sin(a) * POND.rz * u.r); d.rotation.y = -a;
+        u.body.rotation.x = Math.sin(t * 2 + u.a) * 0.05; u.body.rotation.z = Math.sin(t * 1.3 + u.a) * 0.04;
+        const ph = (t + u.a * 3) % (u.dip + 1.6), k = ph > u.dip ? Math.sin(((ph - u.dip) / 1.6) * Math.PI) : 0; // 가끔 머리를 물에 숙였다 든다
+        u.neck.rotation.x = k * 1.1;
+      }
+    });
   }
 
   // ── 책상 광장: 둥근 책상 7개(가운데 + 둘레 6), 책상마다 의자 4개(앉을 수 있다. 자리는 벤치 쪽에서 만든다) ──
@@ -312,7 +328,7 @@ export function buildMap(scene) {
     }
   }
 
-  // ── 나무: 9가지(느릅·참나무·둥근·소나무·자작·포플러·단풍·벚꽃·버드나무). 크기는 예전의 0.7배 ──
+  // ── 나무: 8가지(느릅·참나무·둥근·소나무·자작·포플러·단풍·벚꽃). 크기는 예전의 0.7배 ──
   const trees = [];
   const TREE_K = 0.7;
   const bark = lit('#6b4a2b', { rough: 0.9 }), barkDark = lit('#4f3620', { rough: 0.9 });
@@ -324,7 +340,6 @@ export function buildMap(scene) {
   const leaves = leafHex.map((c) => lit(c));
   const autumn = ['#e07b28', '#d0452b', '#f0b43c', '#c9622a'].map((c) => lit(c));
   const blossom = ['#f7b7cc', '#f49ab6', '#fbd3e0', '#ffffff'].map((c) => lit(c));
-  const willowLeaf = lit('#86b85a'), willowLeaf2 = lit('#6fa448');
   const UPV = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
   const pick = (arr) => arr[Math.floor(R() * arr.length)];
   // 줄기 꼭대기(y0)에서 바깥으로 비스듬히 뻗는 가지. 끝 좌표를 돌려준다
@@ -339,7 +354,7 @@ export function buildMap(scene) {
   const blob = (g, r, m, x, y, z, sy = 0.85, detail = 1) => { const b = mk(new THREE.IcosahedronGeometry(r, detail), m); b.scale.set(1, sy, 1); b.rotation.y = R() * 6; g.add(at(b, x, y, z)); return b; };
   const TOPS = { // 3인칭 카메라가 잎 속에 들어가지 않게 쓰는 잎 범위(k=1 기준)
     pine: { r: 2.0, bot: 1.1, top: 6.5 }, elm: { r: 3.4, bot: 4.0, top: 8 }, oak: { r: 3.6, bot: 3.0, top: 6.6 }, round: { r: 2.3, bot: 2.0, top: 5.3 },
-    birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 }, willow: { r: 3.4, bot: 1.2, top: 6.4 },
+    birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 },
   };
   function tree(x, z, k0, kind) {
     const k = k0 * TREE_K;
@@ -357,7 +372,7 @@ export function buildMap(scene) {
         const a = (i / n) * Math.PI * 2 + R() * 0.5, e = branch(g, 3.0, a, 2.4 + R() * 0.6, 0.55 + R() * 0.2, 0.22, 0.1);
         blob(g, 1.6 + R() * 0.5, R() > 0.3 ? col : pick(leaves), e.x * 1.15, e.y + 0.6, e.z * 1.15, 0.75);
       }
-      blob(g, 2.0, col, 0, 6.2, 0, 0.7);
+      branch(g, 3.0, 0, 2.2, 0, 0.2, 0.1); blob(g, 2.0, col, 0, 6.2, 0, 0.7);
     } else if (kind === 'oak') { // 짧고 굵은 줄기, 옆으로 길게 갈라진 가지, 넓고 납작한 잎
       g.add(at(mk(new THREE.CylinderGeometry(0.42, 0.62, 2.4, 9), barkDark), 0, 1.2, 0));
       const col = pick([leaves[0], leaves[3], leaves[6], leaves[8]]);
@@ -365,7 +380,7 @@ export function buildMap(scene) {
         const a = (i / 5) * Math.PI * 2 + R() * 0.6, e = branch(g, 2.2, a, 2.0 + R() * 0.8, 0.95 + R() * 0.25, 0.24, 0.1, barkDark);
         blob(g, 1.5 + R() * 0.5, R() > 0.25 ? col : pick(leaves), e.x * 1.1, e.y + 0.7, e.z * 1.1, 0.6);
       }
-      blob(g, 2.1, col, 0, 4.8, 0, 0.6); blob(g, 1.4, pick(leaves), (R() - 0.5) * 1.5, 5.6, (R() - 0.5) * 1.5, 0.7);
+      branch(g, 2.2, 0, 1.9, 0, 0.3, 0.14, barkDark); blob(g, 2.1, col, 0, 4.8, 0, 0.6); blob(g, 1.4, pick(leaves), (R() - 0.5) * 1.5, 5.6, (R() - 0.5) * 1.5, 0.7);
     } else if (kind === 'birch') { // 흰 줄기 두세 개, 좁은 잎
       const n = 1 + Math.floor(R() * 3), col = pick([leaves[5], leaves[7], leaves[2]]);
       for (let i = 0; i < n; i++) {
@@ -378,7 +393,7 @@ export function buildMap(scene) {
       const col = pick([leaves[4], leaves[6], leaves[1]]);
       for (let i = 0; i < 4; i++) blob(g, 1.15 - i * 0.18, i % 2 ? col : pick(leaves), (R() - 0.5) * 0.25, 2.2 + i * 1.45, (R() - 0.5) * 0.25, 1.7);
     } else if (kind === 'maple') { // 단풍이 섞인 둥근 나무
-      g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.34, 2.2, 8), bark), 0, 1.1, 0));
+      g.add(at(mk(new THREE.CylinderGeometry(0.2, 0.34, 3.4, 8), bark), 0, 1.7, 0));
       const autumnal = R() < 0.55;
       for (let i = 0; i < 3; i++) { const e = branch(g, 1.9, (i / 3) * 6.28 + R(), 1.3, 0.6, 0.14, 0.07); blob(g, 1.2 + R() * 0.4, autumnal ? pick(autumn) : pick(leaves), e.x * 1.2, e.y + 0.7, e.z * 1.2, 0.85); }
       blob(g, 1.6, autumnal ? pick(autumn) : pick(leaves), 0, 4.4, 0, 0.85);
@@ -389,26 +404,17 @@ export function buildMap(scene) {
         const e = branch(g, 1.5, (i / 4) * 6.28 + R() * 0.6, 1.6 + R() * 0.5, 0.9 + R() * 0.3, 0.13, 0.06, barkDark);
         blob(g, 1.0 + R() * 0.4, pick(blossom), e.x * 1.1, e.y + 0.45, e.z * 1.1, 0.7);
       }
-      blob(g, 1.4, pick(blossom), 0, 3.6, 0, 0.7);
-    } else if (kind === 'willow') { // 늘어진 가지(가는 띠를 둥글게 늘어뜨림)
-      g.add(at(mk(new THREE.CylinderGeometry(0.3, 0.5, 2.8, 9), barkDark), 0, 1.4, 0));
-      for (let i = 0; i < 4; i++) branch(g, 2.6, (i / 4) * 6.28 + R(), 1.8, 0.8, 0.16, 0.08, barkDark);
-      blob(g, 2.3, willowLeaf, 0, 4.9, 0, 0.55);
-      const strand = new THREE.BoxGeometry(0.16, 1, 0.05); strand.translate(0, -0.5, 0);
-      const N = 70, im = new THREE.InstancedMesh(strand, R() > 0.5 ? willowLeaf : willowLeaf2, N), Mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2 + R() * 0.1, rr = 1.6 + R() * 1.4, L = 2.4 + R() * 1.6;
-        q.setFromEuler(e.set(Math.sin(a) * 0.08, -a, -Math.cos(a) * 0.08));
-        Mx.compose(new THREE.Vector3(Math.cos(a) * rr, 5.0 - rr * 0.25, Math.sin(a) * rr), q, new THREE.Vector3(1, L, 1));
-        im.setMatrixAt(i, Mx);
+      branch(g, 1.5, 0, 1.6, 0, 0.15, 0.08, barkDark); blob(g, 1.4, pick(blossom), 0, 3.6, 0, 0.7);
+    } else { // round: 줄기가 가운데 잎 속까지 올라가고, 옆 잎덩이마다 가지가 닿는다
+      g.add(at(mk(new THREE.CylinderGeometry(0.2, 0.36, 3.6, 8), bark), 0, 1.8, 0));
+      const col = pick(leaves), n = 3 + Math.floor(R() * 2);
+      blob(g, 1.7, pick(leaves), 0, 4.0, 0, 0.9);
+      for (let i = 0; i < n; i++) {
+        const e = branch(g, 2.4 + R() * 0.4, (i / n) * 6.28 + R() * 0.8, 1.3 + R() * 0.4, 0.75 + R() * 0.25, 0.13, 0.06);
+        blob(g, 1.1 + R() * 0.4, col, e.x * 1.15, e.y + 0.35, e.z * 1.15, 0.9);
       }
-      im.castShadow = true; im.receiveShadow = true; g.add(im);
-    } else { // round
-      g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.36, 2.6, 8), bark), 0, 1.3, 0));
-      const col = pick(leaves);
-      for (let i = 0; i < 4 + Math.floor(R() * 2); i++) { const a = R() * 6.28, d = i ? 0.9 + R() * 0.6 : 0; blob(g, 1.25 + R() * 0.6, i ? col : pick(leaves), Math.cos(a) * d, 3.4 + R() * 0.9 + (i ? 0 : 0.5), Math.sin(a) * d, 0.9); }
     }
-    add(g); trees.push(g); colliders.push({ x, z, r: (kind === 'elm' || kind === 'oak' || kind === 'willow' ? 0.55 : 0.4) * k });
+    add(g); trees.push(g); colliders.push({ x, z, r: (kind === 'elm' || kind === 'oak' ? 0.55 : 0.4) * k });
   }
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
@@ -423,7 +429,7 @@ export function buildMap(scene) {
     if (clump < 0.1 && R() > 0.15) continue;
     if (!treeOk(x, z, 4.4)) continue;
     const pd = Math.hypot((x - POND.x) / (POND.rx + 5), (z - POND.z) / (POND.rz + 5));
-    tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? 'willow' : randomKind());
+    tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? (R() < 0.5 ? 'round' : 'maple') : randomKind());
   }
   for (const [x, z] of [[47, -47], [47, 4], [47, 27.5], [74, 4], [74, 28]]) tree(x, z, 0.72, 'round');
   // 꽃 화단(분수 광장 둘레)
@@ -468,7 +474,7 @@ export function buildMap(scene) {
   // ── 잔디(내 주변만 빽빽하고 낮게, meadow.js) ──
   if (!/[?&]lite\b/.test(location.search)) {
     const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, (b.z - z) * 1.2) < 1.2), count: mobile ? 90000 : 260000, tile: mobile ? 40 : 56 }));
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, (b.z - z) * 1.2) < 1.2), count: mobile ? 130000 : 360000, tile: mobile ? 26 : 40 }));
   }
 
   // ── 구름 ──
@@ -537,7 +543,7 @@ export function buildMap(scene) {
   }
 
   return {
-    benches, colliders, rects, trees, court, statics, busy, signs, beds,
+    benches, colliders, rects, trees, court, statics, busy, signs, beds, park: PARK,
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },

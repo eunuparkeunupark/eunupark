@@ -1,5 +1,6 @@
-// 작은 생물(WAE Design 그림): 나비·벌(꽃밭 주변)·애벌레·지렁이(잔디). 모두 큰 검은 눈 두 개와 검은 콧수염.
-// 네트워크로 보내지 않는다: Date.now() 로 움직여서 모두에게 대체로 같게 보인다. 멀면(32m) 숨기고 갱신하지 않는다.
+// 작은 생물(WAE Design 그림): 나비(꽃밭 주변 + 공원을 자유롭게)·벌(꽃밭)·애벌레·지렁이(잔디). 모두 큰 동그란 검은 눈과 검은 팔자 수염.
+// 평소에는 네트워크로 보내지 않는다: Date.now() 로 움직여서 모두에게 대체로 같게 보인다. 멀면(32m) 숨기고 갱신하지 않는다.
+// 애벌레·지렁이는 클릭으로 주워(손에 들림) 다시 클릭으로 던진다(꾹 누르면 멀리). 줍기·던지기만 P2P 이벤트 crit 로 모두에게 보낸다.
 import * as THREE from 'three';
 import { lit } from './gfx.js';
 import { addFace } from './cat.js';
@@ -9,23 +10,21 @@ const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525
 const noShadow = (g) => { g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } }); return g; };
 const black = lit('#151515', { flat: false, rough: 0.4 });
 
-// ── 나비: 흰 캡슐 몸, 검은 더듬이, 날개 4장(굵은 색 테두리 + 반투명 안쪽) ──
-const WING = ['#f5c518', '#1f1f1f', '#3d7bff', '#ff6fae'];
+// ── 나비: 흰 캡슐 몸, 검은 더듬이, 날개 4장(안쪽까지 꽉 찬 색 + 조금 진한 테두리) ──
+const WING = ['#f5c518', '#3d7bff', '#ff6fae'];
 const wingCache = new Map();
 function wingParts(color) {
   if (wingCache.has(color)) return wingCache.get(color);
-  const ell = (rx, ry, cx, cy) => { const p = new THREE.Path(); p.absellipse(cx, cy, rx, ry, 0, Math.PI * 2, false, 0); return p; };
-  const mkWing = (rx, ry, cx, cy) => {
-    const s = new THREE.Shape(); s.absellipse(cx, cy, rx, ry, 0, Math.PI * 2, false, 0);
-    s.holes.push(ell(rx * 0.62, ry * 0.62, cx, cy));
-    return { rim: new THREE.ShapeGeometry(s, 24), fill: new THREE.ShapeGeometry(new THREE.Shape(ell(rx * 0.64, ry * 0.64, cx, cy).getPoints(24)), 24) };
-  };
+  const ell = (rx, ry, cx, cy) => { const s = new THREE.Shape(); s.absellipse(cx, cy, rx, ry, 0, Math.PI * 2, false, 0); return s; };
+  // 테두리는 꽉 찬 날개보다 조금 크고 살짝 아래(겹치는 면이 깜빡이지 않게 2mm 떨어뜨림)
+  const mkWing = (rx, ry, cx, cy) => ({ fill: new THREE.ShapeGeometry(ell(rx * 0.86, ry * 0.86, cx, cy), 24), rim: new THREE.ShapeGeometry(ell(rx, ry, cx, cy), 24).translate(0, 0, -0.002) });
+  const dark = new THREE.Color(color).multiplyScalar(0.62);
   const parts = {
     up: mkWing(0.13, 0.1, 0.13, 0.05), lo: mkWing(0.09, 0.075, 0.09, -0.07),
-    rim: lit(color, { flat: false, rough: 0.5 }),
-    fill: new THREE.MeshStandardMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.55), transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6 }),
+    rim: lit('#' + dark.getHexString(), { flat: false, rough: 0.5 }),
+    fill: lit(color, { flat: false, rough: 0.55 }),
   };
-  parts.rim.side = THREE.DoubleSide;
+  parts.rim.side = THREE.DoubleSide; parts.fill.side = THREE.DoubleSide;
   wingCache.set(color, parts); return parts;
 }
 function makeButterfly(color) {
@@ -51,7 +50,7 @@ function makeButterfly(color) {
   return { g: noShadow(g), body, wings };
 }
 
-// ── 벌: 노란 타원 몸 + 검은 줄 셋, 흰 고리 날개 둘 ──
+// ── 벌: 노란 타원 몸 + 검은 줄 셋, 꽉 찬 흰 타원 날개 둘(연회색 테두리) ──
 let beeTex = null;
 function beeMat() {
   if (!beeTex) {
@@ -62,19 +61,25 @@ function beeMat() {
   }
   return new THREE.MeshStandardMaterial({ map: beeTex, roughness: 0.55 });
 }
-let beeM = null;
+let beeM = null, beeWing = null;
 function makeBee() {
   beeM = beeM || beeMat();
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const geo = new THREE.SphereGeometry(1, 16, 12).rotateX(-Math.PI / 2); // 극이 앞뒤 → 줄무늬가 몸을 두른다
   const b = new THREE.Mesh(geo, beeM); b.scale.set(0.065, 0.062, 0.09); body.add(b);
   const head = new THREE.Group(); head.position.set(0, 0.005, 0.07); body.add(head);
-  addFace(head, { r: 0.016, gap: 0.024, y: 0.012, z: 0.022, mus: 0.9 });
+  // 벌 얼굴은 몸(타원체) 앞쪽: 머리 좌표 = 몸 좌표 - (0, 0.005, 0.07)
+  addFace(head, { r: 0.016, gap: 0.024, y: 0.012, z: 0.022, mus: 0.9, surf: (x, y) => 0.09 * Math.sqrt(Math.max(0, 1 - (x / 0.065) ** 2 - ((y + 0.005) / 0.062) ** 2)) - 0.07 });
   const sting = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.035, 6), black); sting.rotation.x = -Math.PI / 2; sting.position.z = -0.1; body.add(sting);
-  const ringM = lit('#ffffff', { flat: false, rough: 0.3 }), wings = [];
+  beeWing = beeWing || {
+    fill: new THREE.CircleGeometry(0.04, 20), rim: new THREE.CircleGeometry(0.047, 20).translate(0, 0, -0.002),
+    fm: Object.assign(lit('#ffffff', { flat: false, rough: 0.35 }), { side: THREE.DoubleSide }), rm: Object.assign(lit('#cfd3d8', { flat: false, rough: 0.4 }), { side: THREE.DoubleSide }),
+  };
+  const wings = [];
   for (const s of [-1, 1]) {
     const pv = new THREE.Group(); pv.position.set(s * 0.02, 0.05, -0.005); body.add(pv);
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.007, 6, 18), ringM); r.position.set(s * 0.035, 0.025, 0); r.rotation.set(Math.PI / 2 - 0.3, 0, s * 0.5); pv.add(r);
+    const w = new THREE.Group(); w.position.set(s * 0.035, 0.025, 0); w.rotation.set(Math.PI / 2 - 0.3, 0, s * 0.5); w.scale.set(1, 0.8, 1); pv.add(w);
+    w.add(new THREE.Mesh(beeWing.fill, beeWing.fm), new THREE.Mesh(beeWing.rim, beeWing.rm));
     pv.userData.s = s; wings.push(pv);
   }
   return { g: noShadow(g), body, wings };
@@ -96,7 +101,8 @@ function makeCrawler(kind) {
 }
 
 // map: { beds:[{x,z,flowers:[{x,y,z}]}], busy(x,z,m), park }
-export function createCritters({ scene, map, mobile }) {
+// handPos(uid, out): 그 사람 오른손의 월드 위치(없으면 null)
+export function createCritters({ scene, map, mobile, handPos = () => null }) {
   const R = rng(4242), beds = map.beds || [];
   const flies = [], bees = [], crawlers = [];
   beds.forEach((bed, bi) => {
@@ -104,6 +110,13 @@ export function createCritters({ scene, map, mobile }) {
     for (let i = 0; i < nb; i++) { const m = makeBee(); scene.add(m.g); bees.push({ ...m, bed, off: R() * 100, sp: 0.8 + R() * 0.5, prev: null }); }
     for (let i = 0; i < nf; i++) { const m = makeButterfly(WING[Math.floor(R() * WING.length)]); scene.add(m.g); flies.push({ ...m, bed, off: R() * 100, a: 0.23 + R() * 0.1, b: 0.31 + R() * 0.1, prev: null }); }
   });
+  // 꽃밭과 상관없이 공원 위를 자유롭게 나는 나비: 넓은 Lissajous 경로
+  const free = [];
+  for (let i = 0; i < (mobile ? 3 : 8); i++) {
+    const m = makeButterfly(WING[i % WING.length]); scene.add(m.g);
+    const ax = 8 + R() * 10, az = 6 + R() * 8;
+    free.push({ ...m, cx: -60 + ax + R() * (90 - 2 * ax), cz: -50 + az + R() * (100 - 2 * az), ax, az, fa: 0.035 + R() * 0.03, fb: 0.045 + R() * 0.03, off: R() * 1000, prev: null });
+  }
   // 기어다니는 것: 잔디 위 원 궤도(궤도 전체가 빈 곳인지 확인)
   const P = map.park || { x0: -80, x1: 40, z0: -60, z1: 60 };
   let tries = 0;
@@ -113,7 +126,7 @@ export function createCritters({ scene, map, mobile }) {
     for (let k = 0; k < 16 && ok; k++) { const a = (k / 16) * Math.PI * 2; if (map.busy(cx + Math.cos(a) * rad, cz + Math.sin(a) * rad, 0.2)) ok = false; }
     if (!ok) continue;
     const m = makeCrawler(crawlers.length % 3 === 2 ? 'worm' : 'cat'); scene.add(m.g);
-    crawlers.push({ ...m, cx, cz, rad, dir: R() < 0.5 ? 1 : -1, off: R() * 1000, sp: m.worm ? 0.07 : 0.1 });
+    crawlers.push({ ...m, k: crawlers.length, cx, cz, rad, dir: R() < 0.5 ? 1 : -1, off: R() * 1000, sp: m.worm ? 0.07 : 0.1, hold: null, fly: null });
   }
   const tmp = new THREE.Vector3();
   const near = (cam, x, z) => !cam || (cam.position.x - x) ** 2 + (cam.position.z - z) ** 2 < FAR * FAR;
@@ -123,8 +136,65 @@ export function createCritters({ scene, map, mobile }) {
     o.prev = { x, y, z };
   };
 
+  // ── 줍기·던지기 ──
+  const GRAV = 9.8, hv = new THREE.Vector3();
+  const angleAt = (c, T) => c.dir * (T * c.sp) / c.rad;
+  function pick(k, uid) { const c = crawlers[k]; if (!c) return; c.hold = uid; c.fly = null; c.g.visible = true; }
+  function toss(k, p, v) {
+    const c = crawlers[k]; if (!c) return;
+    c.hold = null; c.fly = { x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], b: 0 };
+  }
+  // 떨어진 자리에서 다시 원을 돈다: 지금 시각의 각도에서 머리가 그 자리에 오도록 중심을 옮긴다
+  function land(c, x, z) {
+    x = Math.max(P.x0 + 2.5, Math.min(P.x1 - 2.5, x)); z = Math.max(P.z0 + 2.5, Math.min(P.z1 - 2.5, z));
+    const a = angleAt(c, Date.now() / 1000 + c.off);
+    c.cx = x - Math.cos(a) * c.rad; c.cz = z - Math.sin(a) * c.rad; c.fly = null;
+  }
+  function headPos(c) { return c.segs[0].position; }
+  // 들고 있을 때: 머리는 손에, 나머지 마디는 아래로 늘어져 꿈틀
+  function chainHang(c, T, x, y, z) {
+    let s = 0;
+    for (let i = 0; i < c.segs.length; i++) {
+      const m = c.segs[i];
+      if (i) s += (c.segs[i - 1].userData.r + m.userData.r) * 0.85;
+      m.position.set(x + Math.sin(T * 6 - i * 0.9) * 0.025 * Math.min(1, i), y - s, z + Math.cos(T * 5 - i * 0.7) * 0.015 * Math.min(1, i));
+    }
+    c.segs[0].rotation.set(0, 0, 0);
+  }
+  // 나는 중: 속도 반대쪽으로 마디가 따라온다
+  function chainTrail(c, T) {
+    const f = c.fly, sp = Math.hypot(f.vx, f.vy, f.vz) || 1, dx = -f.vx / sp, dy = -f.vy / sp, dz = -f.vz / sp;
+    let s = 0;
+    for (let i = 0; i < c.segs.length; i++) {
+      const m = c.segs[i];
+      if (i) s += (c.segs[i - 1].userData.r + m.userData.r) * 0.85;
+      m.position.set(f.x + dx * s, Math.max(m.userData.r * 0.9, f.y + dy * s) + Math.sin(T * 8 - i) * 0.01, f.z + dz * s);
+    }
+    c.segs[0].rotation.y = Math.atan2(f.vx, f.vz);
+  }
+
   return {
-    count: () => ({ bees: bees.length, flies: flies.length, crawlers: crawlers.length }),
+    count: () => ({ bees: bees.length, flies: flies.length, free: free.length, crawlers: crawlers.length }),
+    crawlers, flies, free,
+    // 앞(ry 방향) 1.5m 안의 애벌레·지렁이
+    tryPick(x, z, ry) {
+      const fx = x + Math.sin(ry) * 0.75, fz = z + Math.cos(ry) * 0.75;
+      let best = -1, bd = 1.5;
+      for (const c of crawlers) {
+        if (c.hold || c.fly || !c.g.visible) continue;
+        const h = headPos(c), d = Math.min(Math.hypot(h.x - fx, h.z - fz), Math.hypot(h.x - x, h.z - z));
+        if (d < bd) { bd = d; best = c.k; }
+      }
+      return best;
+    },
+    heldBy(uid) { const c = crawlers.find((c) => c.hold === uid); return c ? c.k : -1; },
+    pick, toss,
+    // 손에서 놓는 자리(던질 때 출발점)
+    handOf(k) { const h = headPos(crawlers[k]); return [h.x, h.y, h.z]; },
+    onMessage(uid, m) {
+      if (m.a === 'pick') pick(m.k, uid);
+      else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) toss(m.k, m.p, m.v);
+    },
     update(t, dt, cam) {
       const now = Date.now() / 1000;
       // 나비: 12초마다 3초는 꽃에 앉아 날개를 천천히 접었다 편다
@@ -144,6 +214,17 @@ export function createCritters({ scene, map, mobile }) {
         f.g.position.set(x, y + (u >= 3 ? Math.sin(T * 19) * 0.015 : 0), z); face(f, x, y, z);
         for (const w of f.wings) w.rotation.z = w.userData.s * flap;
       }
+      // 자유 나비: 공원 위 넓은 경로, 높이 1~2.5m
+      for (const f of free) {
+        const T = now + f.off;
+        const x = f.cx + Math.sin(T * f.fa * 2 * Math.PI) * f.ax + Math.sin(T * 0.7) * 0.6;
+        const z = f.cz + Math.sin(T * f.fb * 2 * Math.PI + f.off) * f.az + Math.cos(T * 0.9) * 0.6;
+        const y = 1.7 + Math.sin(T * 0.45 + f.off) * 0.6 + Math.sin(T * 2.3) * 0.15;
+        const vis = near(cam, x, z); f.g.visible = vis; if (!vis) { f.prev = null; continue; }
+        f.g.position.set(x, y + Math.sin(T * 19) * 0.015, z); face(f, x, y, z);
+        const flap = 0.15 + (0.5 + 0.5 * Math.sin(T * 19)) * 1.1;
+        for (const w of f.wings) w.rotation.z = w.userData.s * flap;
+      }
       // 벌: 꽃 하나 둘레를 8자로 돌다가 6초마다 다른 꽃으로
       for (const b of bees) {
         const vis = near(cam, b.bed.x, b.bed.z); b.g.visible = vis; if (!vis) continue;
@@ -156,10 +237,31 @@ export function createCritters({ scene, map, mobile }) {
         const fl = Math.sin(now * 90 + b.off) * 0.6;
         for (const w of b.wings) w.rotation.z = w.userData.s * (0.2 + fl);
       }
-      // 애벌레·지렁이: 원 궤도를 꿈틀대며 천천히(마디가 차례로 들썩인다)
+      // 애벌레·지렁이: 원 궤도를 꿈틀대며 천천히(마디가 차례로 들썩인다). 손에 있거나 날아가는 중이면 그쪽
+      const step = Math.min(dt, 0.05);
       for (const c of crawlers) {
+        const T = now + c.off;
+        if (c.hold) {
+          const h = handPos(c.hold, hv);
+          if (!h) { const p = headPos(c); toss(c.k, [p.x, p.y, p.z], [0, 0, 0]); }
+          else { c.g.visible = near(cam, h.x, h.z); chainHang(c, T, h.x, h.y - 0.03, h.z); continue; }
+        }
+        if (c.fly) {
+          const f = c.fly;
+          for (let left = step; left > 1e-6;) {
+            const h = Math.min(left, 0.01); left -= h;
+            f.vy -= GRAV * h; f.x += f.vx * h; f.y += f.vy * h; f.z += f.vz * h;
+            const floor = c.segs[0].userData.r * 0.9;
+            if (f.y <= floor && f.vy < 0) {
+              f.y = floor;
+              if (f.b === 0 && f.vy < -1.2) { f.vy = -f.vy * 0.3; f.vx *= 0.55; f.vz *= 0.55; f.b = 1; }
+              else { f.vx = f.vy = f.vz = 0; land(c, f.x, f.z); break; }
+            }
+          }
+          if (c.fly) { c.g.visible = near(cam, f.x, f.z); chainTrail(c, T); continue; }
+        }
         const vis = near(cam, c.cx, c.cz); c.g.visible = vis; if (!vis) continue;
-        const T = now + c.off, a0 = c.dir * (T * c.sp) / c.rad;
+        const a0 = angleAt(c, T);
         let s = 0;
         for (let i = 0; i < c.segs.length; i++) {
           const m = c.segs[i], r = m.userData.r;
@@ -168,10 +270,10 @@ export function createCritters({ scene, map, mobile }) {
           const rr = c.rad + wig, x = c.cx + Math.cos(a) * rr, z = c.cz + Math.sin(a) * rr;
           const lift = c.worm ? 0 : Math.max(0, Math.sin(T * 3 - i * 0.8)) * 0.03;
           m.position.set(x, r * 0.9 + lift, z);
-          if (i === 0) m.rotation.y = Math.atan2(-Math.sin(a) * c.dir, Math.cos(a) * c.dir);
+          if (i === 0) m.rotation.set(0, Math.atan2(-Math.sin(a) * c.dir, Math.cos(a) * c.dir), 0);
         }
       }
-      void tmp; void dt;
+      void tmp;
     },
   };
 }

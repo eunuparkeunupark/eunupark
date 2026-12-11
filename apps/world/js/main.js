@@ -35,7 +35,7 @@ export function start(store) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
   const scene = new THREE.Scene();
   const look = setupLook(renderer, scene);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 700);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.15, 700);
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 80 : 66; camera.updateProjectionMatrix();
@@ -51,7 +51,13 @@ export function start(store) {
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
   bake(map.statics, scene); scene.remove(map.statics);
   const street = createStreet({ scene, city, mobile });
-  const critters = createCritters({ scene, map, mobile });
+  // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
+  const handPos = (uid, out) => {
+    if (uid === me.uid && view === 'first') { camera.updateMatrixWorld(); return out.set(0.28, -0.2, -0.6).applyMatrix4(camera.matrixWorld); }
+    const av = uid === me.uid ? mine : others.get(uid)?.av;
+    return av ? av.handR.getWorldPosition(out) : null;
+  };
+  const critters = createCritters({ scene, map, mobile, handPos });
 
   // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
@@ -114,7 +120,24 @@ export function start(store) {
   function punch() {
     if (P.petT > 0 || P.feedT > 0) return;
     if (!P.sit && cat.tryPet(P.x, P.z, P.ry)) { P.petT = 1.6; P.ground = 0; return; }
+    if (!P.sit && critters.heldBy(me.uid) < 0) { const k = critters.tryPick(P.x, P.z, P.ry); if (k >= 0) { critters.pick(k, me.uid); net.broadcast({ t: 'crit', k, a: 'pick' }); P.petT = 0.6; P.ground = 0; return; } }
     if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; }
+  }
+  // 든 애벌레 던지기: 짧게 누르면 가볍게, 꾹 누르면 게이지만큼 멀리(보는 방향)
+  const TOSS_TAP = 0.18, TOSS_FULL = 1.2;
+  const carrying = () => critters.heldBy(me.uid);
+  function tossStart() { P.chg = 0; ui.fill.style.width = '0%'; ui.gauge.classList.add('plain'); }
+  function tossEnd(drop) {
+    const k = carrying(), c = P.chg; P.chg = null; ui.gauge.hidden = true; ui.gauge.classList.remove('plain');
+    if (k < 0) return;
+    const p = critters.handOf(k).map((v) => Math.round(v * 1000) / 1000);
+    let v = [0, 0, 0];
+    if (!drop) {
+      const q = Math.max(0, Math.min(1, ((c || 0) - TOSS_TAP) / (TOSS_FULL - TOSS_TAP))), sp = 4 + 8 * q, pit = Math.max(-0.6, Math.min(1.1, camPitch + 0.35));
+      v = [Math.sin(camYaw) * Math.cos(pit) * sp, Math.sin(pit) * sp, Math.cos(camYaw) * Math.cos(pit) * sp].map((x) => Math.round(x * 1000) / 1000);
+      P.hitT = HIT_S; P.hit++;
+    }
+    critters.toss(k, p, v); net.broadcast({ t: 'crit', k, a: 'throw', p, v });
   }
   // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
   const canFeed = () => { if (P.sit || P.feedT > 0) return false; const c = cat.nearest(P.x, P.z), d = c.dist(P.x, P.z); if (c.busy || d >= CAT_FEED_R) return false; const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > d; };
@@ -126,8 +149,8 @@ export function start(store) {
     canvas, touchRoot,
     on: {
       jump: (src) => { const a = active(); if (a && a.jump(src)) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src, alt) => { const a = active(); if (a) a.press(src, alt); else if (src !== 'mouse') punch(); },
-      release: (src, moved) => { const a = active(); if (a) a.release(src); else if (src === 'mouse' && !moved) punch(); },
+      press: (src, alt) => { const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0) tossStart(); else if (src !== 'mouse') punch(); },
+      release: (src, moved) => { const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
       crossR: () => active()?.cross(1),
@@ -145,7 +168,7 @@ export function start(store) {
       const a = active();
       return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
     },
-    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
+    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { critters.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
 
   const cat = createCats({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
@@ -293,6 +316,8 @@ export function start(store) {
     P.hitT = Math.max(0, P.hitT - dt);
     if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; const c = P.feedCat || cat.nearest(P.x, P.z); c.feed(P.x, P.z, Math.atan2(c.pos.x - P.x, c.pos.z - P.z)); } }
     P.petT = Math.max(0, P.petT - dt);
+    if (P.chg != null) { P.chg += dt; if (P.chg >= TOSS_TAP) { ui.gauge.hidden = false; ui.fill.style.width = Math.min(100, ((P.chg - TOSS_TAP) / (TOSS_FULL - TOSS_TAP)) * 100) + '%'; } }
+    if (act && carrying() >= 0) tossEnd(true); // 경기에 들어가면 그 자리에 내려놓는다
     const gy = groundAt(P.x, P.z);
     wetStep(dt, gy);
 
@@ -393,12 +418,14 @@ export function start(store) {
     else if (padHint) tip = padHint;
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
+    else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';
+    else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && P.ground) tip = controls.I.touch ? '' : P.ground === 1 ? 'Shift  Lie down   Space  Stand up' : 'Space  Stand up';
     else if (seat || P.sit) tip = controls.I.touch ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);
-    const lb = now2 ? now2.labels() : { hit: petOk ? 'Pet' : 'Hit', sit: feedOk ? 'Feed' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(seat || P.sit || feedOk || P.ground) };
+    const lb = now2 ? now2.labels() : { hit: petOk ? 'Pet' : carrying() >= 0 ? 'Throw' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: feedOk ? 'Feed' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(seat || P.sit || feedOk || P.ground) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
     if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit;
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;

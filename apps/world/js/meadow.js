@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { wind } from './v/sway.js';
 
 function bladeGeometry() {
-  const seg = 2, pos = [], col = [], nor = [], idx = [];
+  const seg = 1, pos = [], col = [], nor = [], idx = [];
   const root = new THREE.Color('#2f6a24'), tip = new THREE.Color('#9cc95a');
   for (let i = 0; i <= seg; i++) {
     const v = i / seg, w = 0.5 * (1 - v) ** 0.85 + 0.03, bend = v * v * 0.3;
@@ -25,7 +25,7 @@ function bladeGeometry() {
 }
 
 // park: {x0,x1,z0,z1}, keep(x,z) → 풀이 나도 되는지
-export function meadow({ park, keep, count, tile, cell = 0.4, height = 0.13, seed = 7 }) {
+export function meadow({ park, keep, count, tile, cell = 0.4, height = 0.065, seed = 7 }) {
   // 마스크
   const mw = Math.ceil((park.x1 - park.x0) / cell), mh = Math.ceil((park.z1 - park.z0) / cell);
   const data = new Uint8Array(mw * mh);
@@ -43,7 +43,7 @@ export function meadow({ park, keep, count, tile, cell = 0.4, height = 0.13, see
     off[n * 2] = r() * tile; off[n * 2 + 1] = r() * tile;
     const h = height * (0.7 + r() * 0.6);
     e.set((r() - 0.5) * 0.4, r() * Math.PI * 2, (r() - 0.5) * 0.4); q.setFromEuler(e);
-    sc.set(h * (0.15 + r() * 0.1), h, h);
+    sc.set(h * (0.3 + r() * 0.2), h, h); // 잎 폭은 높이와 상관없이 약 2.5cm
     m.compose(zero, q, sc); mesh.setMatrixAt(n, m);
     mesh.setColorAt(n, tints[Math.floor(r() * tints.length)]);
   }

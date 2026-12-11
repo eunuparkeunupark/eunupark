@@ -65,7 +65,36 @@ export function stone(color, rows = 4) {
   }, { tu: 2.4, tv: rows * 0.45, rough: 0.85, bump: 0.5 });
 }
 export const plain = (c, rough = 0.7, metal = 0) => once('p' + c + rough + metal, () => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }));
-const glassDark = (k) => once('gl' + k, () => new THREE.MeshStandardMaterial({ color: ['#26323d', '#2e3a44', '#1f2a33'][k], roughness: 0.06, metalness: 0.55, envMapIntensity: 1.3 }));
+const glassDark = (k) => once('gl' + k, () => new THREE.MeshStandardMaterial({ color: ['#26323d', '#2e3a44', '#1f2a33'][k], roughness: 0.18, metalness: 0.15, envMapIntensity: 1.0 }));
+// 창 유리 아틀라스: 4×2 칸(맨유리 2·양쪽 커튼 3·블라인드 2·얇은 커튼 1). 유리와 커튼을 평면 하나로 그려 겹치는 면이 없고 재질도 하나
+const WIN_N = 8;
+const winGlass = () => once('winAtlas', () => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d'), r = rng(77), cw = 128, ch = 256;
+  const curtains = ['#efe6d2', '#b9504a', '#5b6f8a', '#d8c7a8', '#f2f0ea'];
+  for (let i = 0; i < WIN_N; i++) {
+    const ox = (i % 4) * cw, oy = Math.floor(i / 4) * ch;
+    const g = x.createLinearGradient(ox, oy, ox + cw, oy + ch); g.addColorStop(0, '#3c4a57'); g.addColorStop(0.55, '#26323d'); g.addColorStop(1, '#1c252d');
+    x.fillStyle = g; x.fillRect(ox, oy, cw, ch);
+    x.fillStyle = 'rgba(200,220,235,.16)'; x.beginPath(); x.moveTo(ox + cw * 0.15, oy); x.lineTo(ox + cw * 0.5, oy); x.lineTo(ox + cw * 0.1, oy + ch * 0.7); x.lineTo(ox, oy + ch * 0.7); x.lineTo(ox, oy + ch * 0.3); x.fill();
+    const cc = curtains[i % curtains.length];
+    if (i >= 2 && i <= 4) { // 양쪽 커튼(주름)
+      for (const sx of [0, 1]) for (let k = 0; k < 4; k++) { x.fillStyle = k % 2 ? cc : shade(cc, -0.08); x.fillRect(ox + (sx ? cw * 0.72 : 0) + k * cw * 0.07, oy + 6, cw * 0.07, ch - 12); }
+    } else if (i === 5 || i === 6) { // 블라인드(위쪽)
+      const hh = ch * (i === 5 ? 0.35 : 0.55);
+      for (let y = 0; y < hh; y += 8) { x.fillStyle = y % 16 ? '#e9e4d8' : '#d6d0c2'; x.fillRect(ox, oy + y, cw, 8); }
+    } else if (i === 7) { x.fillStyle = 'rgba(245,242,232,.55)'; x.fillRect(ox, oy, cw, ch); }
+    void r;
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.2, metalness: 0.12, envMapIntensity: 0.9 });
+});
+function shade(hex, d) { const o = hsl(hex); return col(o.h, o.s, Math.max(0, o.l + d)); }
+// 아틀라스의 i 번째 칸을 쓰는 유리 평면(칸 가장자리 4px 안쪽만 써서 밉맵 번짐을 막는다)
+function glassPane(g, w, h, i, x, y, z) {
+  const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv, cx = i % 4, cy = Math.floor(i / 4), iu = 4 / 512, iv = 4 / 512;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + (uv.getX(k) ? 1 : 0)) / 4 + (uv.getX(k) ? -iu : iu), 1 - (cy + (uv.getY(k) ? 0 : 1)) / 2 + (uv.getY(k) ? -iv : iv));
+  const o = new THREE.Mesh(geo, winGlass()); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o;
+}
 const shopGlass = () => once('sg', () => new THREE.MeshStandardMaterial({ color: '#cfe6f2', roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 1.4 }));
 const glow = (c, k = 0.6) => once('gw' + c + k, () => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.6 }));
 
@@ -84,18 +113,16 @@ const plane = (g, w, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.Plan
 // ── 창문 한 칸(앞면 z=0 위, 바깥 +z) ──
 // st: {trim, sill, shutter, lintel:'flat'|'key'|'hood'|'arch', muntin}
 export function windowUnit(g, x, y, w, h, st, r, lite) {
-  const trim = plain(st.trim, 0.55), sill = plain(st.sill || '#b9b2a4', 0.8);
-  box(g, w + 0.18, h + 0.18, 0.08, trim, x, y, 0.04);                     // 창틀
-  plane(g, w, h, glassDark(Math.floor(r() * 3)), x, y, 0.085);              // 유리
+  const trim = plain(st.trim, 0.55), sill = plain(st.sill || '#b9b2a4', 0.8), F = 0.09;
+  // 창틀: 테두리 막대 넷(가운데는 비어 있고 유리가 벽 앞 2cm 에 들어가 있다. 같은 높이에서 겹치는 면이 없다)
+  box(g, w + 2 * F, F, 0.08, trim, x, y + h / 2 + F / 2, 0.04); box(g, w + 2 * F, F, 0.08, trim, x, y - h / 2 - F / 2, 0.04);
+  box(g, F, h, 0.08, trim, x - w / 2 - F / 2, y, 0.04); box(g, F, h, 0.08, trim, x + w / 2 + F / 2, y, 0.04);
+  const v = Math.floor(r() * WIN_N);
+  glassPane(g, w, h, lite ? v % 2 : v, x, y, 0.03);                         // 유리(+커튼·블라인드), 벽 앞 3cm
   if (!lite) {
-    if (r() < 0.55) { // 커튼(양쪽) 또는 블라인드
-      const cc = ['#efe6d2', '#e9dcc3', '#d8c7a8', '#b9504a', '#5b6f8a', '#f2f0ea'][Math.floor(r() * 6)], cm = plain(cc, 0.95);
-      if (r() < 0.6) { plane(g, w * 0.26, h * 0.92, cm, x - w * 0.36, y, 0.088); plane(g, w * 0.26, h * 0.92, cm, x + w * 0.36, y, 0.088); }
-      else plane(g, w * 0.96, h * (0.2 + r() * 0.4), cm, x, y + h * 0.3, 0.088);
-    }
-    box(g, 0.05, h, 0.03, trim, x, y, 0.1);                                 // 창살(세로)
-    box(g, w, 0.06, 0.04, trim, x, y + h * 0.08, 0.1);                       // 위아래 창 사이
-    if (st.muntin) { box(g, w, 0.03, 0.025, trim, x, y + h * 0.33, 0.1); box(g, w, 0.03, 0.025, trim, x, y - h * 0.2, 0.1); }
+    box(g, 0.05, h, 0.03, trim, x, y, 0.06);                                 // 창살(세로)
+    box(g, w, 0.06, 0.04, trim, x, y + h * 0.08, 0.06);                       // 위아래 창 사이
+    if (st.muntin) { box(g, w, 0.03, 0.025, trim, x, y + h * 0.33, 0.05); box(g, w, 0.03, 0.025, trim, x, y - h * 0.2, 0.05); }
   }
   box(g, w + 0.36, 0.09, 0.2, sill, x, y - h / 2 - 0.13, 0.1);              // 창턱
   const lt = st.lintel;
