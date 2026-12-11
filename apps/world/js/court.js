@@ -46,7 +46,10 @@ export function buildCourt(statics) {
     grp.add(at(mk(new THREE.BoxGeometry(0.22, C.rimY + 0.9, 0.22), white), 0, (C.rimY + 0.9) / 2, -1.45));
     grp.add(at(mk(new THREE.BoxGeometry(0.12, 0.12, 1.1), white), 0, C.rimY + 0.75, -0.95));
     grp.add(at(mk(new THREE.BoxGeometry(1.8, 1.1, 0.06), white), 0, C.rimY + 0.45, -0.42));
-    const sq = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.3, 4, 1), lit('#0b5394')); sq.rotation.z = Math.PI / 4; sq.scale.set(1.15, 0.85, 1); grp.add(at(sq, 0, C.rimY + 0.27, -0.385));
+    // 슈팅 사각형(가로 59cm·세로 45cm, 아래 변이 림 15cm 위): 굵기 5cm 의 막대 4개
+    const blue = lit('#0b5394'), sqW = 0.59, sqH = 0.45, ln = 0.05, sqY = C.rimY + 0.15 + sqH / 2;
+    for (const [w, h, x, y] of [[sqW, ln, 0, sqY - sqH / 2 + ln / 2], [sqW, ln, 0, sqY + sqH / 2 - ln / 2], [ln, sqH, -sqW / 2 + ln / 2, sqY], [ln, sqH, sqW / 2 - ln / 2, sqY]]) grp.add(at(mk(new THREE.BoxGeometry(w, h, 0.012), blue), x, y, -0.385));
+    grp.add(at(mk(new THREE.BoxGeometry(0.1, 0.04, 0.2), '#0b5394'), 0, C.rimY - 0.01, -0.29)); // 림 받침(백보드와 림을 잇는다)
     const rim = mk(new THREE.TorusGeometry(C.rimR, 0.025, 8, 28), '#0b5394', { flat: false }); rim.rotation.x = Math.PI / 2; grp.add(at(rim, 0, C.rimY, 0));
     const net = new THREE.Mesh(new THREE.CylinderGeometry(C.rimR, C.rimR * 0.62, 0.42, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 }));
     net.name = 'live-net'; grp.add(at(net, 0, C.rimY - 0.22, 0)); rims.push({ net, s });

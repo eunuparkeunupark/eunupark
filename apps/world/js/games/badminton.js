@@ -1,6 +1,7 @@
 // 배드민턴(공원 배드민턴장). Games 의 Badminton(apps/games/badminton) 조작과 물리를 옮겨 왔다:
 //  · 셔틀: 공기저항 K 0.09 + 중력(원작 simulate). 경로는 발사 값으로 모두가 똑같이 계산한다
-//  · 클릭·F 를 누르고 있으면 차징(0.7초에 최대), 떼면 스윙. 스윙 0.34초 안에 셔틀이 리치(어깨에서 2.1m)에 들어오면 친다
+//  · 뒤 시점(Ctrl)은 원작 Court 시점: 내 코트 뒤 높은 곳에서 네트 쪽을 내려다보는 고정 카메라. 마우스는 상대 코트의 조준점을 움직인다
+//  · 클릭·F 를 누르고 있으면 차징(0.7초에 최대), 떼면 스윙. 누르는 동안 조준점 옆에 원작 차징 링(샷 종류·힘·타이밍)과 떨어질 곳(초록 = 안, 빨강 = 밖) 스윙 0.34초 안에 셔틀이 리치(어깨에서 2.1m)에 들어오면 친다
 //    누르는 동안 Shift = 스파이크, Q·Z = 리프트, X = 드롭, 아니면 높이로 자동(낮으면 리프트, 높으면 클리어·킬, 어깨 높이 드라이브)
 //  · 맞는 자리로 PERFECT / GOOD / LATE / STRETCH, 힘과 정확도가 달라진다. 사람 샷은 웬만하면 코트 안에 떨어지게 보정(원작 humanShot)
 //  · Space 점프(점프 스매시), Space 두 번 런지(리치 +0.35), R 스프린트. 스태미나가 모자라면 힘이 빠진다
@@ -174,6 +175,18 @@ export function createBadminton(ctx) {
   addEventListener('keyup', (e) => keys.delete(e.code), true);
   addEventListener('blur', () => keys.clear());
   let liftNext = false; // 모바일 Lift 버튼
+  // 조준점(상대 코트, 코트 좌표: x 화면 오른쪽, d 네트에서 깊이) — 원작 reticle/aimPt
+  const AIM = { x: 0, d: 4.2 }; let ovSeen = false, ovNow = false; // 이번 프레임에 코트 시점 카메라를 썼는지
+  const ovOn = () => ovNow;
+  const reticle = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  reticle.rotation.x = -Math.PI / 2; reticle.visible = false; reticle.renderOrder = 2; scene.add(reticle);
+  const pred = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), new THREE.MeshBasicMaterial({ color: '#2bd35f', transparent: true, opacity: 0.55, depthWrite: false }));
+  pred.rotation.x = -Math.PI / 2; pred.visible = false; pred.renderOrder = 2; scene.add(pred);
+  // 원작 차징 링(금색 원호) + 글자
+  const ring = document.createElement('div'); ring.className = 'chg-ring'; ring.hidden = true;
+  const ringLb = document.createElement('div'); ringLb.className = 'chg-lb'; ringLb.hidden = true;
+  document.body.append(ring, ringLb);
+  const aimWorld = (G) => { const s = sideZ(G, me.uid); return { x: CX + s * AIM.x, z: CZ - s * AIM.d }; };
   const now = () => performance.now() / 1000;
   let A = null;
   const machine = ctx.built.machine;
@@ -254,19 +267,23 @@ export function createBadminton(ctx) {
 
   // ── 내 입력 ──
   const shoulder = () => ({ x: P.x - Math.cos(P.ry) * 0.27, y: P.y + 1.38, z: P.z + Math.sin(P.ry) * 0.27 });
-  const myAz = (G) => { const s = sideZ(G, me.uid); return clamp(Math.atan2(Math.sin(P.ry), Math.cos(P.ry) * -s), -1.1, 1.1); };
+  const myAz = (G) => {
+    const s = sideZ(G, me.uid);
+    if (ovOn()) { const a = aimWorld(G); return clamp(Math.atan2(clamp(a.x - CX, -3.6, 3.6) + CX - P.x, Math.max(0.6, (a.z - P.z) * -s)), -1.1, 1.1); } // 원작 aimAzFor
+    return clamp(Math.atan2(Math.sin(P.ry), Math.cos(P.ry) * -s), -1.1, 1.1);
+  };
   const modType = () => (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 'smash' : keys.has('KeyQ') || keys.has('KeyZ') || liftNext ? 'under' : keys.has('KeyX') ? 'drop' : 'auto');
   function press() {
     const G = A && A.G; if (!A || !A.mine || !G) return false;
     if (G.phase === 'serve' && G.server !== me.uid) return true;
-    L.chg = { t: 0, k: modType() }; ui.fill.style.width = '0%'; ui.gauge.hidden = false;
+    L.chg = { t: 0, k: modType() };
     return true;
   }
   function release() {
     const G = A && A.G; if (!A || !A.mine || !G) return false;
     if (!L.chg) return true;
     const p = clamp(L.chg.t / CHARGE_T, 0, 1), k = L.chg.k === 'auto' ? modType() : L.chg.k;
-    L.chg = null; ui.gauge.hidden = true; liftNext = false;
+    L.chg = null; hideRing(); liftNext = false;
     L.sw++;
     if (G.phase === 'serve') { if (G.server === me.uid) A.send({ a: 'serve', p: r3(p), az: r3(myAz(G)), st: Math.round(L.stam) }); return true; }
     L.win = { t: 0, p, k };
@@ -288,9 +305,33 @@ export function createBadminton(ctx) {
     L.lastJump = t;
     return false; // 보통 점프는 공원 점프 그대로
   }
+  function hideRing() { ring.hidden = ringLb.hidden = true; pred.visible = false; }
+  const scr = new THREE.Vector3();
+  // 원작 updateCharge + updatePreview
+  function chargeUi(G) {
+    if (!L.chg || !(G.phase === 'play' || G.phase === 'serve')) { hideRing(); return; }
+    const p = clamp(L.chg.t / CHARGE_T, 0, 1), side = sideZ(G, me.uid), serve = G.phase === 'serve';
+    let s = null;
+    if (serve) s = { x: P.x - CX + 0.34 * side, y: 1.0, z: P.z - CZ - side * 0.4 };
+    else if (S.fl && G.f && G.f.by !== me.uid) { const w = at_(S.fl, now() - S.ft), sh = shoulder(); if (Math.hypot(w.x - sh.x, w.y - sh.y, w.z - sh.z) <= 3.2) s = local(w); }
+    const type = serve ? 'serve' : L.chg.k === 'auto' ? (s ? autoType(s) : 'normal') : L.chg.k;
+    let q = '';
+    if (s && !serve) { const w = at_(S.fl, now() - S.ft), sh = shoulder(), d = Math.hypot(w.x - sh.x, w.y - sh.y, w.z - sh.z), f = -side * (w.z - P.z); q = f < -0.05 ? 'LATE' : d > 1.75 ? 'STRETCH' : d <= 1.25 ? 'PERFECT' : 'GOOD'; }
+    // 링은 조준점(코트 시점) 또는 화면 가운데
+    let sx = innerWidth / 2, sy = innerHeight / 2;
+    if (ovOn() && window.__world) { const a = aimWorld(G); scr.set(a.x, 0.05, a.z).project(window.__world.camera); sx = (scr.x * 0.5 + 0.5) * innerWidth; sy = (-scr.y * 0.5 + 0.5) * innerHeight; }
+    ring.hidden = ringLb.hidden = false;
+    ring.style.left = ringLb.style.left = sx + 'px'; ring.style.top = ringLb.style.top = sy + 'px'; ring.style.setProperty('--p', p);
+    ringLb.textContent = `${TYPE_LABEL[type] || 'HIT'} ${Math.round(p * 100)}%${q ? ' · ' + q : ''}`;
+    if (!s) { pred.visible = false; return; }
+    const v = humanShot(s, side, type, p, myAz(G), 'GOOD', fatigue(L.stam), P.y > 0.15, s.x), r = simulate(s.x, s.y, s.z, v.vx, v.vy, v.vz), d = side * r.z;
+    const ok = r.netY !== null && r.netY >= NET_H && Math.abs(r.x) <= HALF_W && Math.abs(r.z) <= HALF_L && d < 0 && (!serve || d < -SSL);
+    pred.visible = true; pred.position.set(r.x + CX, 0.06, r.z + CZ); pred.material.color.set(ok ? '#2bd35f' : '#ff4a4a');
+  }
   // 매 프레임: 스윙 창 안에서 셔틀이 리치에 들어오면 친다
   function myFrame(dt, G) {
-    if (L.chg) { L.chg.t += dt; ui.fill.style.width = Math.min(100, (L.chg.t / CHARGE_T) * 100) + '%'; }
+    if (L.chg) { L.chg.t += dt; const k = modType(); if (k !== 'auto') L.chg.k = k; } // 누르는 중에 Shift·Q·X 를 바꿔도 된다(원작)
+    chargeUi(G);
     L.lungeCd -= dt; L.lungeHold -= dt; L.sprintCd -= dt; L.sprint -= dt;
     if (L.lunge > 0) { L.lunge -= dt; P.x += L.ldx * 9.2 * dt; P.z += L.ldz * 9.2 * dt; }
     const spNow = P.moving ? (L.sprint > 0 ? 1.35 : 1) : 0;
@@ -334,7 +375,10 @@ export function createBadminton(ctx) {
       } else if (G.phase === 'play' && S.fl && now() - S.ft >= S.fl.T + 0.2) judge(G); // 0.2초: 상대 타구가 오는 지연 여유
     },
     frame(dt, G) {
-      if (A.mine) myFrame(dt, G);
+      ovNow = ovSeen; ovSeen = false;
+      if (A.mine) myFrame(dt, G); else hideRing();
+      reticle.visible = !!(A.mine && ovOn() && (G.phase === 'play' || G.phase === 'serve'));
+      if (reticle.visible) { const a = aimWorld(G); reticle.position.set(a.x, 0.06, a.z); }
       machine.position.set(G.solo ? CX : CX + 2.2, 0, G.solo ? CZ + machineSide(G) * 6.9 : MACHINE.z + 0.4);
       machine.rotation.y = G.solo && machineSide(G) < 0 ? 0 : Math.PI;
       shuttle.visible = true;
@@ -348,12 +392,13 @@ export function createBadminton(ctx) {
       else shuttle.visible = false;
     },
     dress(G, on) { for (const [u, c] of [[G.red, RED], [G.blue, BLUE]]) if (u) avatarOf(u)?.setGear(on ? 'racket' : null, c); },
-    ended() { shuttle.visible = false; S.fl = null; L.chg = null; L.win = null; ui.gauge.hidden = true; machine.position.set(MACHINE.x + 2.2, 0, MACHINE.z + 0.4); machine.rotation.y = Math.PI; },
+    ended() { shuttle.visible = false; S.fl = null; L.chg = null; L.win = null; ui.gauge.hidden = true; hideRing(); reticle.visible = false; machine.position.set(MACHINE.x + 2.2, 0, MACHINE.z + 0.4); machine.rotation.y = Math.PI; },
     score(G) {
       if (G.solo) { const u = G.red || G.blue; return `<span class="bb-team" style="--c:${G.red ? RED : BLUE}">${esc(G.names[u])}</span><b>${G.rally || 0}</b><small>Rally · best ${G.best || 0} · waiting for a player</small>`; }
       const dot = (u) => (G.server === u && G.phase !== 'over' ? '<i class="bb-dot bd"></i>' : '');
       return `<span class="bb-team" style="--c:${RED}">${dot(G.red)}${esc(G.names[G.red])}</span><b>${G.score[G.red]}</b><span class="bb-sep">:</span><b>${G.score[G.blue]}</b><span class="bb-team" style="--c:${BLUE}">${esc(G.names[G.blue])}${dot(G.blue)}</span><small>${G.phase === 'over' ? 'Final' : 'First to 11'}</small>`;
     },
+    face(G) { if (!ovOn()) return null; const a = aimWorld(G); return Math.atan2(a.x - P.x, a.z - P.z); },
     hint(G) { return G.phase === 'serve' && G.server === me.uid ? 'Hold F  Charge, release to serve' : 'Hold F Charge · release Swing   +Shift Spike   +Q Lift   +X Drop   Space×2 Lunge   R Sprint'; },
     pose() { return L.chg ? 'racketUp' : 'racket'; },
     swing() { return L.sw; },
@@ -368,7 +413,15 @@ export function createBadminton(ctx) {
   });
   A = arena.A;
   return Object.assign(arena, {
-    press, release, cancel() { L.chg = null; ui.gauge.hidden = true; }, cross: () => !!A.mine,
+    press, release, cancel() { L.chg = null; hideRing(); }, cross: () => !!A.mine,
+    // 원작 VIEWS[0] 'Court': pos [x*0.25, 8f, 12.2f], look [x*0.08, 0, -0.4], fov 42 (f = 화면이 좁을수록 멀리)
+    overhead() {
+      const G = A.G; if (!A.mine || !G) return null;
+      ovSeen = true; ovNow = true;
+      const s = sideZ(G, me.uid), f = clamp(1.78 / (innerWidth / innerHeight), 1, 2.4), dx = P.x - CX;
+      return { yaw: s > 0 ? Math.PI : 0, fov: 42, pos: [CX + dx * 0.25, 8 * f, CZ + s * 12.2 * f], look: [CX + dx * 0.08, 0, CZ - s * 0.4] };
+    },
+    aim(dyaw, dpitch) { AIM.x = clamp(AIM.x - dyaw * 5, -3.4, 3.4); AIM.d = clamp(AIM.d + dpitch * 5, 0.3, 7.2); },
     sit() { if (!A.mine) return false; if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) liftNext = !liftNext; return true; }, sitUp: () => !!A.mine, jump,
     shuttle: () => (S.fl ? { p: at_(S.fl, now() - S.ft), q: at_(S.fl, now() - S.ft + 0.05), land: S.fl.land, left: S.fl.T - (now() - S.ft) } : null),
     labels: () => ({ hit: A.G && A.G.phase === 'serve' && A.G.server === me.uid ? 'Serve' : 'Swing', sit: liftNext ? 'Lift on' : 'Lift', ready: !!S.fl && A.G && A.G.f && A.G.f.by !== me.uid }),
