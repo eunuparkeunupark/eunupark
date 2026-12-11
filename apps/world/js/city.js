@@ -9,6 +9,7 @@ import { mk, lit, at, rng, canvasTex, floor } from './gfx.js';
 import { tmat, glass } from './v/tex.js';
 import { brick, stone as stoneM, plain as plainM, box, windowUnit, doorway, storefront, SHOP_KINDS } from './facade.js';
 import { PARK } from './map.js';
+import { makeCar, CAR_KINDS } from './car.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -59,10 +60,37 @@ export function buildCity(scene, statics) {
     add(at(mk(new THREE.BoxGeometry(0.25, 0.16, 2 * Z), curb), sg * X, 0.08, 0));
     add(at(mk(new THREE.BoxGeometry(2 * X, 0.16, 0.25), curb), 0, 0.08, sg * Z));
   }
-  // 횡단보도(문 앞)
-  const zebra = lit('#f2f2f0', { rough: 0.7 });
-  const cross = (x, z, alongX) => { for (let i = -5; i <= 5; i++) { const m = floor(new THREE.PlaneGeometry(alongX ? 0.6 : ROAD - 1, alongX ? ROAD - 1 : 0.6), zebra, 0.04); m.position.x = x + (alongX ? i * 1.1 : 0); m.position.z = z + (alongX ? 0 : i * 1.1); add(m); } };
+  // 횡단보도(문 앞): 걷는 방향과 수직인 흰 띠를 길 폭 전체에 0.5m 간격으로(차선 위를 아스팔트로 덮고 그 위에 그림, 살짝 닳음)
+  const CW = 4.2; // 건너는 폭
+  const crossTex = canvasTex(256, 512, (x, w, h) => {
+    x.fillStyle = '#3b3d40'; x.fillRect(0, 0, w, h);
+    const r = rng(31); for (let i = 0; i < 2500; i++) { x.fillStyle = r() > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; x.fillRect(r() * w, r() * h, 2, 2); }
+    const n = 13, bar = h / (n * 2); // 띠 13개(0.5m), 사이 0.5m
+    for (let i = 0; i < n; i++) {
+      const y = bar * 0.5 + i * bar * 2 + (h - n * bar * 2) / 2;
+      x.fillStyle = '#ecebe6'; x.fillRect(w * 0.03, y, w * 0.94, bar);
+      for (let k = 0; k < 90; k++) { x.fillStyle = `rgba(59,61,64,${0.25 + r() * 0.5})`; x.fillRect(w * 0.03 + r() * w * 0.94, y + r() * bar, 2 + r() * 6, 1 + r() * 3); } // 닳은 자국
+    }
+  });
+  const crossM = new THREE.MeshStandardMaterial({ map: crossTex, roughness: 0.85 });
+  const cross = (x, z, alongX) => {
+    const m = floor(new THREE.PlaneGeometry(CW, ROAD), crossM, 0.04, 2); // 평면 세로(v) = 도로 폭 방향
+    m.position.x = x; m.position.z = z; if (!alongX) m.rotation.z = Math.PI / 2; add(m);
+  };
   cross(0, -(RZ + ROAD / 2), true); cross(0, RZ + ROAD / 2, true); cross(-(RX + ROAD / 2), 0, false); cross(RX + ROAD / 2, 0, false);
+  // 정지선: 횡단보도 가운데에서 양쪽 3.9m, 그쪽으로 다가오는 차선 반쪽만
+  const stopM = new THREE.MeshStandardMaterial({ color: '#ecebe6', roughness: 0.8 });
+  for (const [cx, cz, alongX] of [[0, -(RZ + ROAD / 2), true], [0, RZ + ROAD / 2, true], [-(RX + ROAD / 2), 0, false], [RX + ROAD / 2, 0, false]]) {
+    for (const sg of [-1, 1]) {
+      // 차 방향은 시계 반대(둘레 s 증가)가 dir 1: 바깥 반쪽(off>7)이 dir 1. 위쪽 길(z<0)에서 dir 1 차는 +x 로 간다
+      const outerSide = alongX ? Math.sign(cz) : Math.sign(cx); // 바깥 반쪽이 길 가운데에서 어느 쪽인지
+      const flowOuter = alongX ? (cz < 0 ? 1 : -1) : (cx > 0 ? 1 : -1); // 바깥 반쪽 차가 가는 방향(+x / +z)
+      const half = sg === -flowOuter ? outerSide : -outerSide; // sg 쪽에서 다가오는 차선 반쪽
+      const g = floor(new THREE.PlaneGeometry(alongX ? 0.4 : ROAD / 2 - 0.4, alongX ? ROAD / 2 - 0.4 : 0.4), stopM, 0.04, 2);
+      if (alongX) { g.position.x = cx + sg * 3.9; g.position.z = cz + half * ROAD / 4; } else { g.position.z = cz + sg * 3.9; g.position.x = cx + half * ROAD / 4; }
+      add(g);
+    }
+  }
 
   // ── 가로수·가로등(건너편 인도) ──
   const leaf = lit('#4c9f45'), bark = lit('#6b4a2b'), post = lit('#1d2024', { flat: false, rough: 0.4 });
@@ -251,27 +279,20 @@ export function buildCity(scene, statics) {
   }
   // 차 불빛은 모든 차가 같은 재질(밤에 함께 밝아짐)
   const headM = new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#fff2c0', emissiveIntensity: 0.6 }), tailM = new THREE.MeshStandardMaterial({ color: '#c0392b', emissive: '#a01010', emissiveIntensity: 0.5 });
-  const headG = new THREE.BoxGeometry(0.3, 0.14, 0.05), tailG = new THREE.BoxGeometry(0.3, 0.12, 0.05);
   const beamTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,240,200,.9)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(20, 128); x.lineTo(44, 128); x.lineTo(64, 0); x.lineTo(0, 0); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const beamG = new THREE.PlaneGeometry(2.6, 6.4), beamM = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   function carNight(k) { headM.emissiveIntensity = 0.6 + k * 3; tailM.emissiveIntensity = 0.5 + k * 1.5; beamM.opacity = k * 0.35; beamM.visible = k > 0.02; }
-  function car(color) {
-    const g = new THREE.Group();
-    const body = mk(new THREE.BoxGeometry(1.8, 0.7, 4.2), lit(color, { flat: false, rough: 0.35 })); g.add(at(body, 0, 0.6, 0));
-    const cab = mk(new THREE.BoxGeometry(1.6, 0.6, 2.2), glass()); g.add(at(cab, 0, 1.2, -0.2));
-    const roof = mk(new THREE.BoxGeometry(1.62, 0.08, 1.9), lit(color, { flat: false, rough: 0.35 })); g.add(at(roof, 0, 1.52, -0.2));
-    const wheelG = new THREE.CylinderGeometry(0.34, 0.34, 0.25, 14).rotateZ(Math.PI / 2), wm = lit('#1a1a1a', { flat: false });
-    for (const sx of [-0.85, 0.85]) for (const sz of [-1.3, 1.3]) g.add(at(mk(wheelG, wm), sx, 0.34, sz));
-    for (const sx of [-0.6, 0.6]) { g.add(at(new THREE.Mesh(headG, headM), sx, 0.7, 2.11)); g.add(at(new THREE.Mesh(tailG, tailM), sx, 0.72, -2.11)); }
+  function car(color, i) {
+    const g = makeCar(color, CAR_KINDS[i % CAR_KINDS.length], { headM, tailM });
     // 밤에 켜지는 헤드라이트 빛줄기(앞 땅에 비치는 반투명 판)
-    const beam = new THREE.Mesh(beamG, beamM); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, 2.2 + 3.2); beam.renderOrder = 1; g.add(beam);
+    const beam = new THREE.Mesh(beamG, beamM); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, g.userData.front + 3.2); beam.renderOrder = 1; g.add(beam);
     return g;
   }
   const lanes = [{ off: 1.9, dir: -1 }, { off: 5.2, dir: -1 }, { off: 8.8, dir: 1 }, { off: 12.1, dir: 1 }];
   lanes.forEach((ln, li) => {
     const X = RX + ln.off, Z = RZ + ln.off, r = 8 + ln.off, P = per(X, Z, r), n = 4;
     for (let i = 0; i < n; i++) {
-      const c = car(carCols[(li * 3 + i) % carCols.length]); live(c);
+      const c = car(carCols[(li * 3 + i) % carCols.length], li * 2 + i * 3 + (i >> 1)); live(c);
       cars.push({ g: c, X, Z, r, P, s: (P / n) * i + R() * 20, v: (8 + R() * 3) * ln.dir });
     }
   });
@@ -282,9 +303,9 @@ export function buildCity(scene, statics) {
   updaters.push((t, dt) => {
     const ph = sigPhase(), red = ph < 18.5 || ph > 48;
     for (const c of cars) {
-      // 빨간불: 정지선(횡단보도 9m 앞)까지 남은 거리만큼만 간다(프레임이 느려도 넘지 않게)
+      // 빨간불: 정지선(횡단보도 가운데 3.9m 앞, 차 가운데는 6.5m)까지 남은 거리만큼만 간다(프레임이 느려도 넘지 않게)
       let room = Infinity;
-      if (red) for (const sc of c.cs) { const d = ahead(c, sc); if (d > 8.2 && d < 30) room = Math.min(room, d - 9); }
+      if (red) for (const sc of c.cs) { const d = ahead(c, sc); if (d > 5.9 && d < 30) room = Math.min(room, d - 6.5); }
       for (const o of cars) if (o !== c && o.X === c.X) { const d = ahead(c, o.s); if (d > 0 && d < 30) room = Math.min(room, d - 6.5); }
       room = Math.max(0, room);
       const want = Math.min(Math.abs(c.v), room * 1.6);

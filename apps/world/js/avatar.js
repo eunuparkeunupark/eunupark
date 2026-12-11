@@ -12,6 +12,18 @@ const HAIR = ['none', 'side', 'bob', 'curly', 'beret', 'bandana', 'none', 'side'
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const lookOf = (seed) => { const h = hash(seed); return { torso: TORSO[h % TORSO.length], hair: HAIR[(h >> 8) % HAIR.length], glasses: ((h >> 16) & 7) === 0 }; };
 
+// 쏘인 부위(머리·손·몸 local). eyelid 는 눈 위가 부어 눈이 가늘어진다
+const SWELL = {
+  cheek: { p: [0.115, -0.06, 0.14], r: 0.062, s: [1, 0.9, 0.75] },
+  eyelid: { p: [0.075, 0.055, 0.175], r: 0.055, s: [1.2, 0.8, 0.7] },
+  lips: { p: [0, -0.095, 0.19], r: 0.045, s: [1.7, 0.75, 0.8] },
+  forehead: { p: [0.05, 0.15, 0.15], r: 0.065, s: [1, 1, 0.9] },
+  hand: { p: [0, 0.01, 0.02], r: 0.07, s: [1.1, 1, 1.1] },
+  body: { p: [0.07, 0.36, 0.13], r: 0.08, s: [1, 1, 0.8] },
+};
+const swellGeo = new THREE.SphereGeometry(1, 18, 14);
+const swellMat = new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 });
+export const SWELL_PARTS = Object.keys(SWELL);
 export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
   const look = lookOf(seed || handle || name);
   const f = makeFolk({ torso: look.torso, hair: look.hair, glasses: look.glasses });
@@ -75,18 +87,35 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
     }
   }
 
+  const swells = [];
   const A = { shakeSeen: null, shakeT: 0, phase: 0, moveK: 0, sitK: 0, lvl: 0, drib: 0, upK: 0, hand: 1, swingT: 0, swingSeen: 0, guardK: 0, hookK: 0, t: 0 };
   const api = {
     flinch: 0,
     dribOff: 0, cross: -1, // 농구: 드리블 위상 보정, 크로스오버 중 손 높이(0..1, 아니면 -1)
     // 복싱에서 맞음: zone 'head'|'body', side 맞은 쪽(-1|1)
     hurt(zone, side) { A.hurtT = 0.35; A.hurtZ = zone; A.hurtS = side || 0; },
+    // 벌에 쏘임: 부위가 0.4초 동안 빨갛게 부어오르고 20초 뒤 4초에 걸쳐 가라앉는다
+    swell(part, side = 1) {
+      const P = SWELL[part]; if (!P) return;
+      const m = new THREE.Mesh(swellGeo, swellMat); m.castShadow = false;
+      const [x, y, z] = P.p; m.position.set(x * side, y, z); m.userData = { r: P.r, sc: P.s || [1, 1, 1], t: 0, eye: part === 'eyelid' ? eyes.find((e) => Math.sign(e.position.x) === Math.sign(x * side)) : null };
+      (part === 'hand' ? handR : part === 'body' ? body : head).add(m); swells.push(m);
+      A.hurtT = 0.35; A.hurtZ = part === 'hand' || part === 'body' ? 'body' : 'head'; A.hurtS = side;
+    },
+    get swollenHand() { return swells.some((m) => m.parent === handR); },
     g, root, head, label, setName, setJersey, setGear, handL, handR, look,
     blob: new THREE.Object3D(),
     get drib() { return A.drib; },
     // st: {moving, sit, y, hit(0..1), level, pose, hand, swing(카운터)}
     update(dt, st) {
       A.t += dt;
+      for (let i = swells.length - 1; i >= 0; i--) {
+        const m = swells[i], u = m.userData; u.t += dt;
+        const k = u.t < 0.4 ? Math.sin((u.t / 0.4) * Math.PI / 2) * (1 + 0.15 * Math.sin(u.t * 20)) : u.t < 20 ? 1 + Math.sin(u.t * 1.3) * 0.03 : Math.max(0, 1 - (u.t - 20) / 4);
+        m.scale.set(u.r * u.sc[0] * k, u.r * u.sc[1] * k, u.r * u.sc[2] * k);
+        if (u.eye) u.eye.scale.y = 1.1 * (1 - 0.7 * Math.min(1, k));
+        if (u.t > 24) { if (u.eye) u.eye.scale.y = 1.1; m.parent.remove(m); swells.splice(i, 1); }
+      }
       A.moveK += ((st.moving ? 1 : 0) - A.moveK) * Math.min(1, dt * 10);
       A.sitK += ((st.sit ? 1 : 0) - A.sitK) * Math.min(1, dt * 8);
       A.phase += dt * 11 * A.moveK;
@@ -134,6 +163,9 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
         rx = -1.15 + down * 0.5; rz = 0.15; lx = -1.0 + down * 0.4; lz = -0.25;
         body.rotation.x = -down * 0.25;
       } else { feedT = 0; if (can) can.visible = false; }
+      // 과일 먹기: 오른손을 입으로 가져가 세 번 베어 문다
+      if (st.pose === 'eat') { A.eatT = (A.eatT || 0) + dt; const b = Math.max(0, Math.sin(A.eatT * Math.PI * 2 / 0.5)); rx = -2.5 + b * 0.25; rz = -0.55; }
+      else A.eatT = 0;
       // 복싱(Games 원작 동작을 단순한 팔로): 기본 자세 fight/guard, 손마다 jab·hook·upper·chg(뒤로 당긴 차징)
       // 손 이름의 1 = 몸 local +x 팔(armR 메시), -1 = local -x 팔(armL). 안쪽(가로지르기)은 -s 쪽
       const ps = st.pose || '';
@@ -201,7 +233,27 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       if (stars) { stars.visible = A.dizK > 0.02; if (stars.visible) { stars.children.forEach((m, i) => { const a = A.t * 4 + (i * Math.PI * 2) / 3; m.position.set(Math.cos(a) * 0.17, Math.sin(A.t * 6 + i) * 0.02, Math.sin(a) * 0.17); m.rotation.y = A.t * 5; }); stars.scale.setScalar(A.dizK); } }
       // 고양이 쓰다듬기: 몸을 숙이고 오른손을 앞 아래로 뻗어 문지른다
       A.petK = ease(A.petK || 0, ps === 'pet', 10);
-      if (A.petK > 0.01) { const u = A.petK; rx += (-0.95 + Math.sin(A.t * 9) * 0.22 - rx) * u; rz += (0.12 + Math.cos(A.t * 9) * 0.1 - rz) * u; body.rotation.x -= 0.35 * u; }
+      // 쓰다듬기: 쪼그려 앉아 오른손을 고양이 머리에 얹고 등 쪽으로 쓸어내린 뒤 들어서 돌아온다(2초마다)
+      A.petT = ps === 'pet' ? (A.petT || 0) + dt : 0;
+      if (A.petK > 0.01) {
+        const u = A.petK, c = (A.petT % 2) / 2;
+        let ext, low;
+        if (c < 0.15) { ext = 0; low = c / 0.15; } // 머리 위에 손을 내린다
+        else if (c < 0.7) { const q = (c - 0.15) / 0.55; ext = q * q * (3 - 2 * q); low = 1; } // 머리 → 등 → 꼬리 쪽
+        else { const q = (c - 0.7) / 0.3; ext = 1 - q; low = 1 - Math.sin(q * Math.PI) * 0.9; } // 들어서 돌아온다
+        rx += (-1.25 + low * 0.35 + ext * 0.1 - rx) * u; rz += (0.08 - rz) * u;
+        lx += (-0.5 - lx) * u; lz += (-0.15 - lz) * u; // 왼손은 무릎 위
+        handR.position.set(0.035, -0.15 - (0.06 + ext * 0.16) * u, 0.07);
+        root.position.y -= 0.13 * u; body.rotation.x -= 0.42 * u;
+        for (const ft of [f.footL, f.footR]) { ft.position.z += 0.08 * u; ft.position.y += 0.06 * u; }
+      }
+      // 수영(자유형): 몸을 앞으로 눕히고 두 팔을 번갈아 앞으로 크게 돌린다
+      A.swimK = ease(A.swimK || 0, ps === 'swim', 6);
+      if (A.swimK > 0.01) {
+        const u = A.swimK, ph = A.t * (A.moveK > 0.3 ? 5 : 2.4), al = Math.sin(ph), ar = Math.sin(ph + Math.PI);
+        lx += (-1.6 - al * 1.3 - lx) * u; rx += (-1.6 - ar * 1.3 - rx) * u; lz += (0.15 - lz) * u; rz += (-0.15 - rz) * u;
+        body.rotation.x += 0.45 * u * A.moveK + 0.1 * u; twist += Math.sin(ph) * 0.18 * u * A.moveK;
+      }
       // 땅에 앉기(다리를 앞으로 뻗고 손은 뒤로 짚음)·눕기(등을 대고 두 손은 머리 뒤)
       A.gK = ease(A.gK || 0, ps === 'sitG', 8); A.lieK = ease(A.lieK || 0, ps === 'lie', 6);
       if (A.gK > 0.01) { const u = A.gK; root.position.y -= 0.16 * u; for (const ft of [f.footL, f.footR]) { ft.position.z += 0.16 * u; ft.position.y += 0.075 * u; } lx += (0.45 - lx) * u; rx += (0.45 - rx) * u; lz += (-0.2 - lz) * u; rz += (0.2 - rz) * u; }

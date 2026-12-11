@@ -5,11 +5,13 @@
 // 생김새(WAE Design 그림): 둥근 큰 머리·뾰족한 세모 귀·큰 검은 눈·검은 콧수염·타원 몸·동그란 발 4개·굵게 휜 꼬리.
 // 무늬: 주황·고등어·젖소·흰 고양이. 소리는 파일 없이 Web Audio 로 만든다(거리 따라 작아진다).
 import * as THREE from 'three';
-import { ac, out } from './sound.js';
+import { ac, out, purr } from './sound.js';
 import { mk, lit, at, textTexture } from './gfx.js';
 
 export const CAT_FEED_R = 1.8;
-export const CAT_PET_R = 1.7;
+export const CAT_PET_R = 1.5;
+export const PET_S = 3.6; // 쓰다듬기 시간(손으로 머리→등을 2초마다 한 번씩 쓸어내림)
+const CAT_S = 0.7; // 고양이 크기
 
 const COATS = [
   { name: 'orange', base: '#f0a04b', ear: '#e58e34', belly: '#f7c48a' },
@@ -158,6 +160,7 @@ function makeCatMesh(coat) {
   const tm = mk(new THREE.TubeGeometry(curve, 20, 0.075, 10), M.tail); tail.add(tm);
   const tip = mk(new THREE.SphereGeometry(0.075, 10, 8), M.tail); tip.position.copy(curve.getPoint(1)); tail.add(tip);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  g.scale.setScalar(CAT_S);
   return { g, lift, neck, head, tail, eyes, body };
 }
 
@@ -184,7 +187,9 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
     if (e.a === 'pet') {
       meow(vol(V.x, V.z), 1.05 + Math.random() * 0.15);
       if (S.mode === 'eat' || S.mode === 'toCan') return; // 먹는 중이면 냐옹만
-      S.pet = { x: e.x, z: e.z }; setMode('pet', 3);
+      S.pet = { x: e.x, z: e.z }; setMode('pet', PET_S); purr(V.x, 0.3, V.z, PET_S);
+    } else if (e.a === 'unpet') {
+      if (S.mode === 'pet') { S.pet = null; setMode('happy', 1); }
     } else if (e.a === 'feed') {
       S.can = { x: e.x, z: e.z }; setMode('toCan', 6);
     }
@@ -232,6 +237,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       return Math.abs(a) < 1.25 || d < 0.8;
     },
     pet(x, z) { sendEvent({ a: 'pet', x, z }); },
+    unpet() { if (S.mode === 'pet') sendEvent({ a: 'unpet' }); },
+    get petting() { return S.mode === 'pet'; },
     // 캔을 놓는다(내 앞 0.6m)
     feed(x, z, ry) { sendEvent({ a: 'feed', x: x + Math.sin(ry) * 0.6, z: z + Math.cos(ry) * 0.6 }); },
     onMessage(uid, msg) {
@@ -260,9 +267,12 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       const moving = sp > 0.1;
       phase += dt * (moving ? 4 + sp * 3 : 2);
       const petting = S.mode === 'pet';
-      m.lift.position.y = moving ? Math.abs(Math.sin(phase)) * 0.05 : 0;
-      // 쓰다듬으면 몸을 좌우로 비빈다
-      m.lift.rotation.z = petting ? Math.sin(t * 3.2) * 0.12 : 0;
+      // 쓰다듬기: 손이 등을 지날 때(주기 2초의 0.25~0.6) 등을 들어 올리고, 머리를 손에 비빈다
+      const pu = petting ? ((PET_S - S.modeT) % 2) / 2 : 0, arch = petting ? Math.max(0, Math.sin(Math.min(1, Math.max(0, (pu - 0.2) / 0.45)) * Math.PI)) : 0;
+      m.archK = (m.archK || 0) + (arch - (m.archK || 0)) * Math.min(1, dt * 10);
+      m.lift.position.y = (moving ? Math.abs(Math.sin(phase)) * 0.05 : 0) + m.archK * 0.06;
+      m.lift.rotation.x = -m.archK * 0.08;
+      m.lift.rotation.z = petting ? Math.sin(t * 2.2) * 0.05 : 0;
       // 고개: 먹을 때 까딱, 쓰다듬을 때 위로 들고 기울임, 아니면 가까운 사람 쪽
       if (S.mode === 'eat') { m.neck.rotation.x = 0.55 + Math.abs(Math.sin(t * 7)) * 0.25; m.head.rotation.y = 0; m.head.rotation.z = 0; }
       else {

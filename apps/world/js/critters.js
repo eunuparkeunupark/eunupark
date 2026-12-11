@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { lit } from './gfx.js';
 import { addFace } from './cat.js';
 import { NOW } from './daytime.js';
-import { tap } from './sound.js';
+import { tap, buzz } from './sound.js';
 
 const FAR = 32;
 const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
@@ -107,7 +107,7 @@ function makeCrawler(kind) {
 // hitTest(x,y,z) → 던진 애벌레가 부딪힌 것 {kind:'wall'|'tree'|'cat'|'person', x,y,z, uid?, ci?} 또는 null (던진 사람 쪽에서만 판정)
 // anchor(st, out) → 붙은 대상(고양이·사람)의 지금 위치 + 오프셋. onStick(k, st) 내가 판정한 붙기를 다른 사람에게 알린다
 // meUid: 나. 내 몸에 붙으면 1인칭 화면 앞을 기어가다 떨어진다(overlay)
-export function createCritters({ scene, map, mobile, handPos = () => null, hitTest = () => null, anchor = () => null, onStick = () => {}, meUid = null, camera = null }) {
+export function createCritters({ scene, map, mobile, handPos = () => null, hitTest = () => null, anchor = () => null, onStick = () => {}, meUid = null, camera = null, headOf = () => null, onSting = () => {} }) {
   const R = rng(4242);
   // 나비·벌이 모이는 무더기: 5송이 넘는 것 중 고루(PC 10곳, 모바일 4곳)
   const big = (map.beds || []).filter((b) => b.flowers.length >= 5), beds = [];
@@ -169,6 +169,40 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   // ── 줍기·던지기 ──
   const GRAV = 9.8, hv = new THREE.Vector3();
   const angleAt = (c, T) => c.dir * (T * c.sp) / c.rad;
+  // ── 화난 벌: 빨갛게 깜빡이며 때린 사람 머리 둘레를 2초 맴돌다 날아가 쏜다. 쏘임은 맞은 사람이 판정(onSting) ──
+  const angryM = new THREE.MeshStandardMaterial({ map: null, color: '#ff5a3a', emissive: '#ff1a00', emissiveIntensity: 0.6, roughness: 0.5 });
+  const HOVER = 2.6, DASH = 0.35;
+  function anger(k, uid) {
+    const b = bees[k]; if (!b) return;
+    if (b.angry && b.angry.buzz) b.angry.buzz.stop();
+    const p = b.g.position;
+    b.angry = { uid, t0: performance.now() / 1000, from: { x: p.x, y: p.y, z: p.z }, buzz: buzz() };
+    if (!angryM.map) angryM.map = beeM.map;
+    b.body.children[0].material = angryM;
+  }
+  function calm(k) {
+    const b = bees[k]; if (!b || !b.angry) return;
+    if (b.angry.buzz) b.angry.buzz.stop();
+    const p = b.g.position;
+    b.angry = null; b.calm = performance.now() / 1000 + 30; b.back = { x: p.x, y: p.y, z: p.z, t0: performance.now() / 1000 };
+    b.body.children[0].material = beeM;
+  }
+  const hp = new THREE.Vector3();
+  function angryStep(b, k, pn) {
+    const A = b.angry, T = pn - A.t0, h = headOf(A.uid, hp);
+    if (!h || T > HOVER + DASH + 1.5) { calm(k); return; }
+    let x, y, z;
+    const orb = (tt) => [h.x + Math.cos(tt * 3.4) * 0.55, h.y + 0.12 + Math.sin(tt * 6.1) * 0.12, h.z + Math.sin(tt * 3.4) * 0.55];
+    if (T < 0.6) { const u = ease(T / 0.6), [ox, oy, oz] = orb(T); x = A.from.x + (ox - A.from.x) * u; y = A.from.y + (oy - A.from.y) * u; z = A.from.z + (oz - A.from.z) * u; }
+    else if (T < HOVER) [x, y, z] = orb(T);
+    else { const u = Math.min(1, (T - HOVER) / DASH), [ox, oy, oz] = orb(HOVER); x = ox + (h.x - ox) * u * 0.8; y = oy + (h.y - oy) * u * 0.8; z = oz + (h.z - oz) * u * 0.8;
+      if (u >= 1 && !A.stung) { A.stung = true; if (A.uid === meUid) onSting(k); } }
+    b.g.visible = true;
+    b.g.position.set(x + (Math.random() - 0.5) * 0.02, y, z + (Math.random() - 0.5) * 0.02); face(b, x, y, z);
+    angryM.emissiveIntensity = 0.3 + (Math.sin(pn * 18) * 0.5 + 0.5) * 0.9;
+    for (const w of b.wings) w.rotation.z = w.userData.s * (0.2 + Math.sin(pn * 140) * 0.7);
+    if (A.buzz) A.buzz.set(x, y, z, true);
+  }
   function pick(k, uid) { const c = crawlers[k]; if (!c) return; c.hold = uid; c.fly = null; c.stick = null; c.g.visible = true; }
   function toss(k, p, v, mine = false) {
     const c = crawlers[k]; if (!c) return;
@@ -248,17 +282,30 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
     // 손에서 놓는 자리(던질 때 출발점)
     handOf(k) { const h = headPos(crawlers[k]); return [h.x, h.y, h.z]; },
     onMessage(uid, m) {
-      if (m.a === 'pick') pick(m.k, uid);
+      if (m.a === 'anger' && bees[m.k] && typeof m.uid === 'string') anger(m.k, m.uid);
+      else if (m.a === 'pick') pick(m.k, uid);
       else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) toss(m.k, m.p, m.v);
       else if (m.a === 'stick' && Array.isArray(m.p) && ['wall', 'tree', 'cat', 'person'].includes(m.kind)) stick(m.k, { kind: m.kind, uid: m.uid, ci: m.ci, x: m.p[0], y: m.p[1], z: m.p[2], o: m.o });
     },
+    // Hit 앞 1.5m 안의 벌(화난 적 없거나 30초 지난 것)
+    tryHitBee(x, y, z, ry) {
+      const pn = performance.now() / 1000; let best = -1, bd = 1.5;
+      bees.forEach((b, k) => {
+        if (b.angry || pn < (b.calm || 0) || !b.g.visible) return;
+        const p = b.g.position, dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+        let da = Math.atan2(dx, dz) - ry; da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (d < bd && (Math.abs(da) < 1.1 || d < 0.5) && p.y > y - 0.2 && p.y < y + 2.4) { bd = d; best = k; }
+      });
+      return best;
+    },
+    anger, calm,
     stuckOn(uid) { return crawlers.some((c) => c.stick && c.stick.kind === 'person' && c.stick.uid === uid); },
     update(t, dt, cam, first = false) {
       const now = Date.now() / 1000;
       fireflies(now, cam); overlay(performance.now() / 1000, first);
       // 밤에는 나비·벌이 쉬러 가고(안 보임), 반딧불이 뜬다
       const day = NOW.night < 0.55;
-      if (!day) { for (const f of flies) f.g.visible = false; for (const f of free) { f.g.visible = false; f.prev = null; } for (const b of bees) b.g.visible = false; }
+      if (!day) { for (const f of flies) f.g.visible = false; for (const f of free) { f.g.visible = false; f.prev = null; } bees.forEach((b, k) => { if (b.angry) calm(k); b.g.visible = false; }); }
       else {
       // 나비: 12초마다 3초는 꽃에 앉아 날개를 천천히 접었다 편다
       for (const f of flies) {
@@ -289,13 +336,17 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
         for (const w of f.wings) w.rotation.z = w.userData.s * flap;
       }
       // 벌: 꽃 하나 둘레를 8자로 돌다가 6초마다 다른 꽃으로
-      for (const b of bees) {
+      const pn = performance.now() / 1000;
+      for (let bk = 0; bk < bees.length; bk++) {
+        const b = bees[bk];
+        if (b.angry) { angryStep(b, bk, pn); continue; }
         const vis = near(cam, b.bed.x, b.bed.z); b.g.visible = vis; if (!vis) continue;
         const T = now * b.sp + b.off, cyc = Math.floor(T / 6), u = T - cyc * 6, fs = b.bed.flowers;
         const A = fs[(cyc * 5 + Math.floor(b.off)) % fs.length], B = fs[((cyc + 1) * 5 + Math.floor(b.off)) % fs.length];
         const eight = (c, tt) => [c.x + Math.sin(tt * 2.2) * 0.28, c.y + 0.16 + Math.sin(tt * 3.1) * 0.05, c.z + Math.sin(tt * 4.4) * 0.14];
         let [x, y, z] = eight(A, T);
         if (u > 5) { const [x2, y2, z2] = eight(B, T), k = ease(u - 5); x += (x2 - x) * k; y += (y2 - y) * k + Math.sin(k * Math.PI) * 0.25; z += (z2 - z) * k; }
+        if (b.back) { const u = (pn - b.back.t0) / 1.5; if (u >= 1) b.back = null; else { const e = ease(u); x = b.back.x + (x - b.back.x) * e; y = b.back.y + (y - b.back.y) * e; z = b.back.z + (z - b.back.z) * e; } }
         b.g.position.set(x, y, z); face(b, x, y, z);
         const fl = Math.sin(now * 90 + b.off) * 0.6;
         for (const w of b.wings) w.rotation.z = w.userData.s * (0.2 + fl);

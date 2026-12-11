@@ -10,12 +10,13 @@ import { buildMap, WALK } from './map.js';
 import { buildCity } from './city.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
-import { makeAvatar, lookOf } from './avatar.js';
+import { createFruit } from './fruit.js';
+import { makeAvatar, lookOf, SWELL_PARTS } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { createBots } from './bots.js';
-import { createCats, CAT_FEED_R } from './cat.js';
+import { createCats, CAT_FEED_R, PET_S } from './cat.js';
 import { createHands } from './hands.js';
 import { createWater } from './water.js';
 import { createBasketball } from './games/basketball.js';
@@ -57,7 +58,7 @@ export function start(store) {
   const street = createStreet({ scene, city, mobile });
   // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
   const handPos = (uid, out) => {
-    if (uid === me.uid && view === 'first') { camera.updateMatrixWorld(); return out.set(0.28, -0.2, -0.6).applyMatrix4(camera.matrixWorld); }
+    if (uid === me.uid && view === 'first') { camera.updateMatrixWorld(); return (P.eatT > 0 ? out.set(0.03, -0.1, -0.3) : out.set(0.28, -0.2, -0.6)).applyMatrix4(camera.matrixWorld); }
     const av = uid === me.uid ? mine : others.get(uid)?.av;
     return av ? av.handR.getWorldPosition(out) : null;
   };
@@ -67,7 +68,7 @@ export function start(store) {
       const oy = o.y || 0, dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
       if (d < 0.42 && y > oy + 0.25 && y < oy + 1.85) { const k = 0.3 / (d || 1); return { kind: 'person', uid, x, y, z, o: [dx * k, y - oy, dz * k] }; }
     }
-    for (const c of cat.cats) { const V = c.pos, dx = x - V.x, dz = z - V.z, d = Math.hypot(dx, dz); if (d < 0.5 && y < 1.05) { const k = 0.38 / (d || 1); return { kind: 'cat', ci: c.k, x, y, z, o: [dx * k, Math.max(0.35, y), dz * k] }; } }
+    for (const c of cat.cats) { const V = c.pos, dx = x - V.x, dz = z - V.z, d = Math.hypot(dx, dz); if (d < 0.38 && y < 0.75) { const k = 0.27 / (d || 1); return { kind: 'cat', ci: c.k, x, y, z, o: [dx * k, Math.max(0.25, y), dz * k] }; } }
     for (const c of map.colliders) {
       const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz);
       if (d < c.r + 0.06 && y < 3.2) { const k = (c.r + 0.04) / (d || 1); return { kind: 'tree', x: c.x + dx * k, y, z: c.z + dz * k }; }
@@ -90,8 +91,20 @@ export function start(store) {
     }
     return null;
   };
-  const critters = createCritters({ scene, map, mobile, handPos, hitTest, anchor, meUid: me.uid, camera,
+  // 화난 벌이 노리는 머리 위치
+  const headOf = (uid, out) => { const av = uid === me.uid ? mine : others.get(uid)?.av; return av ? av.head.getWorldPosition(out) : null; };
+  // 쏘였다(나만 판정): 랜덤 부위가 붓고, 화면 가장자리가 잠깐 붉어진다
+  const stingFx = document.getElementById('stingFx');
+  function stung(k) {
+    const part = SWELL_PARTS[Math.floor(Math.random() * SWELL_PARTS.length)], side = Math.random() < 0.5 ? -1 : 1;
+    mine.swell(part, side); critters.calm(k); sound.sting(P.x, P.y + 1.4, P.z);
+    if (stingFx) { stingFx.classList.remove('on'); void stingFx.offsetWidth; stingFx.classList.add('on'); }
+    net.broadcast({ t: 'crit', a: 'sting', k, uid: me.uid, part, side });
+  }
+  const critters = createCritters({ scene, map, mobile, handPos, hitTest, anchor, meUid: me.uid, camera, headOf, onSting: (k) => stung(k),
     onStick: (k, st) => net.broadcast({ t: 'crit', k, a: 'stick', kind: st.kind, uid: st.uid, ci: st.ci, p: [st.x, st.y, st.z].map((v) => Math.round(v * 1000) / 1000), o: st.o && st.o.map((v) => Math.round(v * 1000) / 1000) }) });
+  // 나무 흔들기·과일(net 은 아래에서 만들어지므로 늦게 부른다)
+  const fruit = createFruit({ scene, map, handPos, hitTest, meUid: me.uid, mobile, net: { broadcast: (m) => net.broadcast(m) } });
 
   // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
@@ -99,19 +112,23 @@ export function start(store) {
   let camDist = 5.6;
   const tags = document.getElementById('tags');
   const sp = map.spawn();
-  const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false, petT: 0, ground: 0 };
+  const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false, petT: 0, eatT: 0, ground: 0 };
   let camYaw = sp.ry, camPitch = -0.05, view = 'back';
   const VIEWS = ['back', 'front', 'first'];
 
   const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
   scene.add(camera);
   const hands = createHands(camera, mine.look.torso);
-  const water = createWater(scene);
+  const water = createWater(scene, { fountain: map.fountain });
   // 분수: 테두리를 점프로 넘어 들어가고 나온다. 안은 얕은 물(젖음), 나와서 땅에 닿으면 몸을 턴다
   const FT = map.fountain;
   const fountainGround = (x, z) => { const d = Math.hypot(x - FT.x, z - FT.z); return d < FT.rIn ? FT.floor : d < FT.rim ? FT.top : 0; };
-  const groundAt = (x, z) => ringGround(x, z) + fountainGround(x, z);
-  P.wet = 0; P.shake = 0; P.shakeT = 0; P.inWater = false; P.wasIn = false;
+  // 연못: 돌 테두리(0.3m)는 점프로만 넘는다. 안은 깊은 물(수영, 어깨까지 잠김). 나오기는 가장자리 가까이에서 Space
+  const PD = map.pond;
+  const pondGround = (x, z) => { const q = PD.dist(x, z); return q.e < 0 ? PD.depth : q.e < PD.rim ? PD.top : 0; };
+  const waterGround = (x, z) => fountainGround(x, z) + pondGround(x, z);
+  const groundAt = (x, z) => ringGround(x, z) + waterGround(x, z);
+  P.wet = 0; P.shake = 0; P.shakeT = 0; P.inWater = false; P.wasIn = false; P.swim = false;
   scene.add(mine.g); tags.appendChild(mine.label); mine.label.classList.add('me');
   const others = new Map(); // uid → {av, x, z, y, ry, hitSeen, hitT}
 
@@ -152,43 +169,61 @@ export function start(store) {
   const touchRoot = $('touch');
   // 앞에 고양이가 있으면 Hit·클릭은 쓰다듬기
   function punch() {
+    if (P.petCat) { stopPet(); return; } // 쓰다듬는 중 다시 클릭하면 멈춘다
     if (P.petT > 0 || P.feedT > 0) return;
-    if (!P.sit && cat.tryPet(P.x, P.z, P.ry)) { P.petT = 1.6; P.ground = 0; return; }
-    if (!P.sit && critters.heldBy(me.uid) < 0) { const k = critters.tryPick(P.x, P.z, P.ry); if (k >= 0) { critters.pick(k, me.uid); net.broadcast({ t: 'crit', k, a: 'pick' }); P.petT = 0.6; P.ground = 0; return; } }
-    if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; }
+    if (!P.sit && cat.tryPet(P.x, P.z, P.ry)) { P.petT = PET_S; P.petCat = cat.nearest(P.x, P.z); P.ground = 0; return; }
+    if (!P.sit && critters.heldBy(me.uid) < 0 && !fruit.heldBy(me.uid)) {
+      const k = critters.tryPick(P.x, P.z, P.ry); if (k >= 0) { critters.pick(k, me.uid); net.broadcast({ t: 'crit', k, a: 'pick' }); P.petT = 0.6; P.ground = 0; return; }
+      if (fruit.tryPick(P.x, P.z, P.ry)) { P.petT = 0.6; P.ground = 0; return; }
+    }
+    if (P.hitT <= 0) {
+      P.hitT = HIT_S; P.hit++;
+      const bk = critters.tryHitBee(P.x, P.y + groundAt(P.x, P.z), P.z, P.ry);
+      if (bk >= 0) { critters.anger(bk, me.uid); net.broadcast({ t: 'crit', a: 'anger', k: bk, uid: me.uid }); return; }
+      const ti = P.sit || P.swim ? -1 : fruit.treeAhead(P.x, P.z, P.ry); if (ti >= 0) setTimeout(() => fruit.hitTree(ti, P.x, P.z), 140);
+    }
   }
+  // 던진 과일에 맞았다: 화면이 잠깐 흔들리고 툭
+  let bonkT = 0;
+  function bonked() { bonkT = 0.35; sound.tap(P.x, P.y + 1.6, P.z, 1); }
+  function stopPet() { if (P.petCat) P.petCat.unpet(); P.petCat = null; P.petT = 0; }
   // 든 애벌레 던지기: 짧게 누르면 가볍게, 꾹 누르면 게이지만큼 멀리(보는 방향)
   const TOSS_TAP = 0.18, TOSS_FULL = 1.2;
   const carrying = () => critters.heldBy(me.uid);
   function tossStart() { P.chg = 0; ui.fill.style.width = '0%'; ui.gauge.classList.add('plain'); }
   function tossEnd(drop) {
-    const k = carrying(), c = P.chg; P.chg = null; ui.gauge.hidden = true; ui.gauge.classList.remove('plain');
-    if (k < 0) return;
-    const p = critters.handOf(k).map((v) => Math.round(v * 1000) / 1000);
+    const k = carrying(), c = P.chg, fr = fruit.heldBy(me.uid); P.chg = null; ui.gauge.hidden = true; ui.gauge.classList.remove('plain');
+    if (k < 0 && !fr) return;
+    if (fr && P.eatT > 0) return;
+    const p = (fr ? [fr.x, fr.y, fr.z] : critters.handOf(k)).map((v) => Math.round(v * 1000) / 1000);
     let v = [0, 0, 0];
     if (!drop) {
       const q = Math.max(0, Math.min(1, ((c || 0) - TOSS_TAP) / (TOSS_FULL - TOSS_TAP))), sp = 4 + 8 * q, pit = Math.max(-0.6, Math.min(1.1, camPitch + 0.35));
       v = [Math.sin(camYaw) * Math.cos(pit) * sp, Math.sin(pit) * sp, Math.cos(camYaw) * Math.cos(pit) * sp].map((x) => Math.round(x * 1000) / 1000);
       P.hitT = HIT_S; P.hit++;
     }
+    if (fr) { fruit.toss(fr.id, p, v); return; }
     critters.toss(k, p, v, true); net.broadcast({ t: 'crit', k, a: 'throw', p, v });
   }
+  // 든 과일 먹기: 손을 입으로 세 번(한 입씩 작아진다)
+  const EAT_S = 1.8;
+  function eat() { const f = fruit.heldBy(me.uid); if (!fruit.edible(f) || P.eatT > 0) return false; P.eatT = EAT_S; P.eatN = 0; P.eatId = f.id; return true; }
   // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
   const canFeed = () => { if (P.sit || P.feedT > 0) return false; const c = cat.nearest(P.x, P.z), d = c.dist(P.x, P.z); if (c.busy || d >= CAT_FEED_R) return false; const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > d; };
   function feed() { P.feedT = 1.1; P.fed = false; P.feedCat = cat.nearest(P.x, P.z); P.ground = 0; }
   // 땅에 앉기·눕기: Shift 한 번 앉기, 한 번 더 눕기(누운 채 Shift 는 일어나기), Space·걷기로 일어난다
   function groundSit() { if (P.y > 0.02 || P.inWater) return; P.ground = (P.ground + 1) % 3; net.presence(); }
-  const myPose = (a) => a ? a.pose() : P.feedT > 0 ? 'feed' : P.petT > 0 ? 'pet' : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  const myPose = (a) => a ? a.pose() : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? 'pet' : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
   const controls = createControls({
     canvas, touchRoot,
     on: {
-      jump: (src) => { const a = active(); if (a && a.jump(src)) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src, alt) => { const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0) tossStart(); else if (src !== 'mouse') punch(); },
+      jump: (src) => { const a = active(); if (a && a.jump(src)) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
+      press: (src, alt) => { const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
       release: (src, moved) => { const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
-      crossR: () => active()?.cross(1),
-      sit: () => { const a = active(); if (a) a.sit(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
+      crossR: () => { const a = active(); if (a) a.cross(1); else eat(); },
+      sit: () => { const a = active(); if (a) a.sit(); else if (fruit.edible(fruit.heldBy(me.uid))) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
       sitUp: () => active()?.sitUp(),
       view: () => { view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
       chat: () => { controls.unlock(); chat.toggle(); },
@@ -202,7 +237,7 @@ export function start(store) {
       const a = active();
       return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
     },
-    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { critters.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
+    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { if (m.a === 'sting') { critters.calm(m.k); const o = others.get(uid); if (o && SWELL_PARTS.includes(m.part)) { o.av.swell(m.part, m.side === -1 ? -1 : 1); sound.sting(o.x, (o.y || 0) + 1.4, o.z); } } else critters.onMessage(uid, m); return; } if (m.t === 'fruit') { if (m.a === 'bonk') { if (m.uid === me.uid) bonked(); } else fruit.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
 
   const cat = createCats({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
@@ -222,6 +257,8 @@ export function start(store) {
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
   const bots = createBots({ scene, tags, net, me, map, walk: WALK, groundAt, placeTag: (...a) => placeTag(...a), getMe: () => P });
   const chat = createChat({ root: $('chat'), store, onCommand: (t) => bots.command(t) });
+  $('chatBtn').addEventListener('click', (e) => { e.preventDefault(); chat.toggle(); });
+  if (mobile) for (const a of hands.group.children) if (a.userData.hand) a.userData.hand.scale.multiplyScalar(0.8);
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   const people = { el: $('people'), list: $('people').querySelector('.list'), more: $('people').querySelector('.more'), key: '' };
@@ -302,18 +339,34 @@ export function start(store) {
     const lim = pd >= FT.rim ? FT.rim + 0.02 : FT.rIn - 0.02; // 밖에서 오면 테두리 밖, 물속에서 오면 물속에 남는다
     P.x = FT.x + (dx / d) * lim; P.z = FT.z + (dz / d) * lim;
   }
+  function pondEdge(feet) {
+    const want = pondGround(P.x, P.z);
+    if (want <= feet + 0.06) return;
+    const q = PD.dist(P.x, P.z), pq = PD.dist(prevPos.x, prevPos.z);
+    const lim = pq.e >= PD.rim ? PD.rim + 0.02 : pq.e >= 0 ? q.e : -0.05; // 밖에서 오면 테두리 밖, 물속이면 물속
+    P.x = PD.x + q.nx * (q.r + lim); P.z = PD.z + q.nz * (q.r + lim);
+  }
+  // 물속 Space: 가장자리 1.1m 안이면 테두리를 짚고 밖으로 올라오고, 아니면 살짝 뜬다
+  function swimJump() {
+    const q = PD.dist(P.x, P.z);
+    if (q.e > -1.1) { const out = q.r + PD.rim + 0.25; P.x = PD.x + q.nx * out; P.z = PD.z + q.nz * out; P.y = 0.25; P.vy = 2.5; P.swim = false; sound.splash(P.x, 0.2, P.z, 0.7); }
+    else if (P.y <= 0.001) P.vy = JUMP * 0.4;
+  }
   const prevPos = { x: 0, z: 0 };
   // ── 젖음: 물속이면 1, 나와서 땅에 닿으면 털고 8초 동안 마른다 ──
   let rippleT = 0;
   function wetStep(dt, gy) {
-    const d = Math.hypot(P.x - FT.x, P.z - FT.z);
+    const d = Math.hypot(P.x - FT.x, P.z - FT.z), inPond = PD.dist(P.x, P.z).e < 0;
     const was = P.inWater;
-    P.inWater = d < FT.rIn && P.y < FT.water - FT.floor;
+    P.swim = inPond && P.y < 0.6;
+    P.inWater = (d < FT.rIn && P.y < FT.water - FT.floor) || P.swim;
+    const lvl = inPond ? PD.water : FT.water;
     if (P.inWater) {
-      if (!was) { water.burst(P.x, FT.water, P.z, 26, 3.4, FT.water - 0.05); water.ring(P.x, FT.water, P.z, 1.6); }
+      if (!was) { water.burst(P.x, lvl, P.z, inPond ? 40 : 26, inPond ? 4 : 3.4, lvl - 0.05); water.ring(P.x, lvl, P.z, inPond ? 2.2 : 1.6); sound.splash(P.x, lvl, P.z, inPond ? 1 : 0.6); }
       P.wet = 1; P.wasIn = true;
       rippleT -= dt;
-      if (P.moving && rippleT <= 0) { rippleT = 0.28; water.ring(P.x, FT.water, P.z, 0.8); water.burst(P.x, FT.water, P.z, 4, 1.4, FT.water - 0.05); }
+      if (P.moving && rippleT <= 0) { rippleT = inPond ? 0.45 : 0.28; water.ring(P.x, lvl, P.z, inPond ? 1.1 : 0.8); water.burst(P.x, lvl, P.z, 4, 1.4, lvl - 0.05); }
+      else if (inPond && rippleT <= -1.2) { rippleT = 0; water.ring(P.x, lvl, P.z, 0.7); }
     } else if (P.wasIn && P.y <= 0.001) {
       P.wasIn = false; P.shake++; P.shakeT = 1.2;
     }
@@ -414,8 +467,15 @@ export function start(store) {
     if (mv && P.ground) P.ground = 0;
     if (act && P.ground) P.ground = 0;
     P.moving = mv && !P.sit;
+    if (mv && P.petCat) stopPet();
+    if (P.petCat) { // 쓰다듬기: 고양이 앞 0.75m 로 다가가 고양이를 본다
+      const c = P.petCat.pos, dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, dt * 5);
+      P.x += (dx / d) * (d - 0.75) * k; P.z += (dz / d) * (d - 0.75) * k;
+      P.ry += wrap(Math.atan2(dx, dz) - P.ry) * k;
+      if (P.petT <= 0 || !P.petCat.petting) { P.petCat = null; P.petT = 0; }
+    }
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1) * (P.inWater ? 0.6 : 1);
+      const s = SPEED * (act ? act.speed() : 1) * (P.swim ? 0.55 : P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
     }
     // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
@@ -424,25 +484,29 @@ export function start(store) {
       if (face != null && view !== 'first') P.ry += wrap(face - P.ry) * Math.min(1, dt * 14);
       else P.ry += wrap(camYaw - P.ry) * Math.min(1, dt * (view === 'first' ? 60 : 18));
     }
-    const g0 = fountainGround(prevX, prevZ), feet = g0 + P.y;
-    if (!P.sit) { collide(act); fountainEdge(feet); }
-    const g1 = fountainGround(P.x, P.z);
+    const g0 = waterGround(prevX, prevZ), feet = g0 + P.y;
+    if (!P.sit) { collide(act); fountainEdge(feet); pondEdge(feet); }
+    const g1 = waterGround(P.x, P.z);
     P.y = Math.max(0, feet - g1);
     P.vy -= GRAV * (act && act.grav ? act.grav() : 1) * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
     P.hitT = Math.max(0, P.hitT - dt);
     if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; const c = P.feedCat || cat.nearest(P.x, P.z); c.feed(P.x, P.z, Math.atan2(c.pos.x - P.x, c.pos.z - P.z)); } }
     P.petT = Math.max(0, P.petT - dt);
+    if (P.eatT > 0) { P.eatT = Math.max(0, P.eatT - dt); const e = EAT_S - P.eatT; if (P.eatN < 3 && e > 0.45 + P.eatN * 0.5) { P.eatN++; if (!fruit.bite(P.eatId)) P.eatT = 0; } }
+    if (fruit.heldBy(me.uid) && (act || P.swim)) tossEnd(true);
     if (P.chg != null) { P.chg += dt; if (P.chg >= TOSS_TAP) { ui.gauge.hidden = false; ui.fill.style.width = Math.min(100, ((P.chg - TOSS_TAP) / (TOSS_FULL - TOSS_TAP)) * 100) + '%'; } }
     if (act && carrying() >= 0) tossEnd(true); // 경기에 들어가면 그 자리에 내려놓는다
     const gy = groundAt(P.x, P.z);
     wetStep(dt, gy);
 
     // 내 캐릭터
-    mine.g.position.set(P.x, P.y + gy, P.z); mine.g.rotation.y = P.ry;
+    mine.g.position.set(P.x, P.y + gy + (P.swim ? Math.sin(t * 2.2) * 0.04 : 0), P.z); mine.g.rotation.y = P.ry;
+    map.swimmers.length = 0; if (P.swim) map.swimmers.push({ x: P.x, z: P.z });
+    for (const [uid, o] of others) if (net.remote.get(uid)?.pose === 'swim') map.swimmers.push({ x: o.x, z: o.z });
     mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: myPose(act), hand: act ? act.hand() : 1, swing: act ? act.swing() : 0, pitch: camPitch, wet: P.wet, shake: P.shake });
     mine.g.visible = view !== 'first';
     hands.setGear(mine.gearKind || null, mine.gearColor || null);
-    hands.update(dt, { visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0 });
+    hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0 });
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
@@ -470,7 +534,7 @@ export function start(store) {
     bots.update(dt);
 
     // 카메라
-    const camView = act && view === 'front' ? 'back' : view;
+    const camView = view; // 경기 중에도 앞면 가능(천장 카메라는 back 일 때만)
     ov = ov && act.overhead();
     if (ov) { // 고정 카메라: 부드럽게 따라간다(원작 k = 1 - e^-6dt)
       const k = ovCam.on ? 1 - Math.exp(-6 * dt) : 1; ovCam.on = true;
@@ -511,12 +575,13 @@ export function start(store) {
       camera.position.set(P.x + Math.sin(P.ground === 2 ? P.ry : camYaw) * back, ey, P.z + Math.cos(P.ground === 2 ? P.ry : camYaw) * back);
       camera.lookAt(camera.position.x + Math.sin(camYaw) * Math.cos(camPitch), ey + Math.sin(camPitch), camera.position.z + Math.cos(camYaw) * Math.cos(camPitch));
     }
+    if (bonkT > 0) { bonkT = Math.max(0, bonkT - dt); camera.rotateZ(Math.sin(bonkT * 70) * 0.05 * bonkT / 0.35); }
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
     cat.update(t, dt, P.x, P.z);
-    water.update(dt);
-    city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first');
+    water.update(dt, camera);
+    city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
     net.mixAudio(P.x, P.z);
     // 소리: 듣는 위치, 발소리, 차
     sound.listen(camera);
@@ -549,19 +614,22 @@ export function start(store) {
 
     // 안내: 경기 > 발판 > 벤치. 모바일은 버튼 글자가 바뀐다
     const seat = !P.sit && !now2 && nearSeat();
+    const heldFruit = fruit.heldBy(me.uid), fruitNear = !heldFruit && carrying() < 0 && fruit.canPick(P.x, P.z, P.ry);
     let tip = '';
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (padHint) tip = padHint;
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
     else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';
+    else if (!now2 && heldFruit) tip = controls.I.touch ? '' : fruit.edible(heldFruit) ? 'E  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
+    else if (!now2 && !P.sit && fruitNear) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && P.ground) tip = controls.I.touch ? '' : P.ground === 1 ? 'Shift  Lie down   Space  Stand up' : 'Space  Stand up';
     else if (seat || P.sit) tip = controls.I.touch ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);
-    const lb = now2 ? now2.labels() : { hit: petOk ? 'Pet' : carrying() >= 0 ? 'Throw' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: feedOk ? 'Feed' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(seat || P.sit || feedOk || P.ground) };
+    const lb = now2 ? now2.labels() : { hit: petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
     if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit;
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
@@ -576,6 +644,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, cat, street, city, critters, get hoops() { return arenas[0]; }, mine, me, hands, bots,
+    toggleSit, controls, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots,
   };
 }

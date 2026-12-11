@@ -15,6 +15,10 @@ export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z
 export const PLAZA = { x: 0, z: 0, r: 12 };
 export const DESKS = { x: 0, z: 34, r: 11.5 };
 export const POND = { x: -42, z: -30, rx: 15, rz: 9 };
+// 연못 가장자리까지 거리: 방향 (c, s) 의 타원 반지름, 그리고 점에서 가장자리까지(안쪽이면 음수)
+const pondR = (c, s) => 1 / Math.sqrt((c / POND.rx) ** 2 + (s / POND.rz) ** 2);
+export function pondDist(x, z) { const dx = x - POND.x, dz = z - POND.z, d = Math.hypot(dx, dz) || 1e-4; const r = pondR(dx / d, dz / d); return { e: d - r, r, d, nx: dx / d, nz: dz / d }; }
+const swimmers = []; // main 이 매 프레임 채움(오리가 피함)
 export const SPORTS = { x0: 40, x1: 76, z0: -50, z1: 52 };
 export const FUTSAL = { x: 55, z: 40, w: 12, l: 20 };
 const LOOP = { x: 73, z: 53, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
@@ -43,8 +47,19 @@ export function buildMap(scene) {
   const R = rng(11);
 
   // ── 바닥 ──
-  // 얼룩 텍스처 없이 풀뿌리 색 한 가지(풀잎이 촘촘하게 덮는다)
-  const meadow = new THREE.MeshStandardMaterial({ color: '#4f8a32', roughness: 0.95, metalness: 0 });
+  // 풀뿌리 바닥: 옅은 얼룩 + 짧은 풀결 + 군데군데 흙(대비는 낮게, 풀잎이 위를 덮는다)
+  const meadow = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, map: canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = '#2f7a1c'; x.fillRect(0, 0, w, h);
+    const r = rng(5);
+    for (let i = 0; i < 60; i++) { const cx = r() * w, cy = r() * h, rr = 30 + r() * 70, g = x.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      const c = r() < 0.5 ? '90,160,45' : '40,100,25'; g.addColorStop(0, `rgba(${c},.22)`); g.addColorStop(1, `rgba(${c},0)`);
+      x.fillStyle = g; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); }
+    // 촘촘한 잔디결: 짧은 선을 아주 많이(어두운 결 위에 밝은 잎끝)
+    x.lineWidth = 1;
+    for (let i = 0; i < 26000; i++) { const px = r() * w, py = r() * h, l = 2 + r() * 4, a = -1.57 + (r() - 0.5) * 1.6, v = r();
+      x.strokeStyle = v < 0.4 ? 'rgba(25,70,15,.45)' : v < 0.85 ? 'rgba(110,185,55,.45)' : 'rgba(170,220,90,.5)';
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
+  }, { repeat: [(PARK.x1 - PARK.x0) / 3, (PARK.z1 - PARK.z0) / 3] }) });
   live(floor(new THREE.PlaneGeometry(PARK.x1 - PARK.x0, PARK.z1 - PARK.z0), meadow, 0));
   const gravel = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = C.path; x.fillRect(0, 0, w, h);
@@ -122,33 +137,33 @@ export function buildMap(scene) {
     f.add(at(mk(new THREE.SphereGeometry(0.3, 16, 12), stone2), 0, 4.0, 0));
     for (const [y, r] of [[2.46, 1.75], [3.8, 0.9]]) { const w = floor(new THREE.CircleGeometry(r, 40), water, y); w.position.x = PLAZA.x; w.position.z = PLAZA.z; live(w); }
     // 접시 가장자리에서 떨어지는 물줄기(반투명 원뿔 띠)
-    const sheetMat = new THREE.MeshStandardMaterial({ color: '#cfe8f7', roughness: 0.05, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, normalMap: waterNormal });
+    // 흐르는 줄무늬(세로 물결 알파맵, 아래로 흐름) + 가장자리 반짝임
+    const streak = canvasTex(256, 128, (x, w, h) => {
+      x.fillStyle = '#4a4a4a'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 120; i++) { const sx = R() * w, sw = 1 + R() * 3, a = 0.3 + R() * 0.7; x.fillStyle = `rgba(255,255,255,${a})`; x.fillRect(sx, R() * h * 0.3, sw, h * (0.4 + R() * 0.8)); }
+    }, { repeat: [10, 1] });
+    const sheetMat = new THREE.MeshStandardMaterial({ color: '#e3f3ff', roughness: 0.03, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, normalMap: waterNormal, alphaMap: streak, envMapIntensity: 2.2 });
+    updaters.push((t) => { streak.offset.y = (t * 1.6) % 1; });
     for (const [y, r0, r1, h] of [[3.78, 0.95, 1.2, 1.3], [2.44, 1.8, 2.2, 1.9]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 40, 1, true), sheetMat); c.position.set(PLAZA.x, y - h / 2, PLAZA.z); live(c); }
     updaters.push((t) => { waterNormal.offset.set(t * 0.03, t * 0.02); });
     add(f);
-    const drops = [], dg = new THREE.SphereGeometry(0.06, 6, 5), dm = new THREE.MeshStandardMaterial({ color: '#d6ecfa', roughness: 0.1, transparent: true, opacity: 0.8 });
-    const dropsG = live(new THREE.Group()); dropsG.position.set(PLAZA.x, 0, PLAZA.z);
-    for (let i = 0; i < 64; i++) { const d = new THREE.Mesh(dg, dm); d.userData = { a: (i / 64) * Math.PI * 2, ph: R(), top: i % 2 }; dropsG.add(d); drops.push(d); }
-    updaters.push((t) => {
-      for (const d of drops) {
-        const u = (t * 0.6 + d.userData.ph) % 1;
-        if (d.userData.top) { const rr = 0.9 + u * 0.95; d.position.set(Math.cos(d.userData.a) * rr, 3.8 - u * u * 1.3, Math.sin(d.userData.a) * rr); }
-        else { const rr = 1.75 + u * 1.9; d.position.set(Math.cos(d.userData.a) * rr, 2.45 + u * 0.4 - u * u * 2.2, Math.sin(d.userData.a) * rr); }
-      }
-    });
+    // 떨어지는 물방울·튀는 물은 water.js(createWater 의 fountain)가 그린다
   }
 
   // ── 연못(Frog Pond 풍) ──
   {
     const shape = new THREE.Shape(); shape.absellipse(0, 0, POND.rx, POND.rz, 0, Math.PI * 2);
     const pond = floor(new THREE.ShapeGeometry(shape, 64), water, 0.05); pond.position.x = POND.x; pond.position.z = POND.z; live(pond);
-    const N = 64;
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2, x = POND.x + Math.cos(a) * (POND.rx + 0.3), z = POND.z + Math.sin(a) * (POND.rz + 0.3);
-      const s = mk(new THREE.DodecahedronGeometry(0.42 + R() * 0.2, 0), i % 3 ? stone : stone2); s.scale.y = 0.55; s.rotation.y = R() * 3; add(at(s, x, 0.12, z));
+    // 테두리 돌: 둘레를 따라 0.42m 마다 두 줄로 서로 겹치게(빈틈 없이). 돌 꼭대기 ≈ 0.3m
+    const per = 2 * Math.PI * Math.sqrt((POND.rx ** 2 + POND.rz ** 2) / 2);
+    for (const [off, gap, sz] of [[0.18, 0.42, 0.3], [0.5, 0.5, 0.34]]) {
+      const n = Math.round(per / gap);
+      for (let i = 0; i < n; i++) {
+        const a = ((i + (off > 0.3 ? 0.5 : 0)) / n) * Math.PI * 2, rr = pondR(Math.cos(a), Math.sin(a)) + off;
+        const s = mk(new THREE.DodecahedronGeometry(sz + R() * 0.12, 0), R() < 0.6 ? stone : stone2); s.scale.set(1, 0.6 + R() * 0.25, 1); s.rotation.set(R() * 0.4, R() * 3, R() * 0.4);
+        add(at(s, POND.x + Math.cos(a) * rr, 0.1, POND.z + Math.sin(a) * rr));
+      }
     }
-    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; colliders.push({ x: POND.x + Math.cos(a) * POND.rx * 0.8, z: POND.z + Math.sin(a) * POND.rz * 0.8, r: POND.rz * 0.42 }); }
-    for (const dx of [-8, -4, 0, 4, 8]) colliders.push({ x: POND.x + dx, z: POND.z, r: POND.rz * (1 - Math.abs(dx) / 22) });
     // 오리(생물 그림체): 둥근 흰 몸·큰 둥근 머리·주황 부리·동그란 검은 눈과 팔자 수염, 물에서 까딱이다 가끔 머리를 숙인다
     const ducks = [], duckW = lit('#ffffff', { flat: false, rough: 0.6 }), beakM = lit('#f2a33a', { flat: false, rough: 0.5 });
     const duckBody = new THREE.SphereGeometry(0.26, 16, 12), duckHead = new THREE.SphereGeometry(0.17, 16, 12);
@@ -161,14 +176,18 @@ export function buildMap(scene) {
       const head = new THREE.Group(); head.position.set(0, 0.16, 0.04); neck.add(head);
       head.add(mk(duckHead, i ? duckW : lit('#2f6b3a', { flat: false, rough: 0.5 })));
       const beak = mk(new THREE.SphereGeometry(0.075, 12, 8), beakM); beak.scale.set(1.1, 0.42, 1.3); head.add(at(beak, 0, -0.06, 0.17));
-      addFace(head, { r: 0.036, gap: 0.062, y: 0.06, z: 0.145, mus: 1 });
+      addFace(head, { r: 0.036, gap: 0.062, y: 0.06, z: 0.145, mus: 0 });
       d.userData = { a: R() * 6, r: 0.35 + R() * 0.45, sp: 0.05 + R() * 0.05, neck, body, dip: 4 + R() * 8 };
       live(d); ducks.push(d);
     }
     updaters.push((t) => {
       for (const d of ducks) {
         const u = d.userData, a = u.a + t * u.sp;
-        d.position.set(POND.x + Math.cos(a) * POND.rx * u.r, 0.05 + Math.sin(t * 2 + u.a) * 0.02, POND.z + Math.sin(a) * POND.rz * u.r); d.rotation.y = -a;
+        let dx0 = POND.x + Math.cos(a) * POND.rx * u.r, dz0 = POND.z + Math.sin(a) * POND.rz * u.r;
+        // 수영하는 사람은 피한다(1.3m 밖으로 비켜 감, 부드럽게)
+        let ox = 0, oz = 0; for (const w of swimmers) { const ex = dx0 - w.x, ez = dz0 - w.z, e = Math.hypot(ex, ez); if (e < 1.3) { ox += (ex / (e || 1)) * (1.3 - e); oz += (ez / (e || 1)) * (1.3 - e); } }
+        u.ox = (u.ox || 0) + (ox - (u.ox || 0)) * 0.08; u.oz = (u.oz || 0) + (oz - (u.oz || 0)) * 0.08;
+        d.position.set(dx0 + u.ox, 0.05 + Math.sin(t * 2 + u.a) * 0.02, dz0 + u.oz); d.rotation.y = -a;
         u.body.rotation.x = Math.sin(t * 2 + u.a) * 0.05; u.body.rotation.z = Math.sin(t * 1.3 + u.a) * 0.04;
         const ph = (t + u.a * 3) % (u.dip + 1.6), k = ph > u.dip ? Math.sin(((ph - u.dip) / 1.6) * Math.PI) : 0; // 가끔 머리를 물에 숙였다 든다
         u.neck.rotation.x = k * 1.1;
@@ -366,6 +385,30 @@ export function buildMap(scene) {
     pine: { r: 2.0, bot: 1.1, top: 6.5 }, elm: { r: 3.4, bot: 4.0, top: 8 }, oak: { r: 3.6, bot: 3.0, top: 6.6 }, round: { r: 2.3, bot: 2.0, top: 5.3 },
     birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 },
   };
+  // 흔들기: 나무 재질만 복제해 셰이더를 붙인다. aTree(나무 번호+1)가 uTS[i].x 와 같은 나무만 높이에 비례해 감쇠 진동
+  const shake = { uTS: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -99, 0, 1)) }, uTD: { value: [0, 1, 2, 3].map(() => new THREE.Vector2(1, 0)) }, uNow: { value: 0 } };
+  const treeMats = new Map();
+  const treeMat = (m) => {
+    let c = treeMats.get(m); if (c) return c;
+    c = m.clone();
+    c.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, shake);
+      sh.vertexShader = 'attribute float aTree; uniform vec4 uTS[4]; uniform vec2 uTD[4]; uniform float uNow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  for (int i = 0; i < 4; i++) {
+    if (aTree > 0.5 && abs(aTree - uTS[i].x) < 0.5) {
+      float dt = uNow - uTS[i].y;
+      if (dt > 0.0 && dt < 2.0) {
+        float h = clamp(transformed.y / uTS[i].w, 0.0, 1.2);
+        float a = uTS[i].z * exp(-dt * 3.2) * sin(dt * 19.0) * h * h;
+        transformed.xz += uTD[i] * a;
+        transformed.y -= abs(a) * 0.15;
+      }
+    }
+  }`);
+    };
+    c.customProgramCacheKey = () => 'eptree';
+    treeMats.set(m, c); return c;
+  };
   function tree(x, z, k0, kind) {
     const k = k0 * TREE_K;
     const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = R() * 6;
@@ -424,7 +467,10 @@ export function buildMap(scene) {
         blob(g, 1.1 + R() * 0.4, col, e.x * 1.15, e.y + 0.35, e.z * 1.15, 0.9);
       }
     }
-    add(g); trees.push(g); colliders.push({ x, z, r: (kind === 'elm' || kind === 'oak' ? 0.55 : 0.4) * k });
+    const id = trees.length + 1;
+    g.traverse((o) => { if (!o.isMesh) return; o.material = treeMat(o.material); o.geometry.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(id), 1)); });
+    g.userData.trunk = (kind === 'elm' || kind === 'oak' ? 0.55 : 0.4) * k;
+    add(g); trees.push(g); colliders.push({ x, z, r: g.userData.trunk });
   }
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
@@ -501,7 +547,7 @@ export function buildMap(scene) {
   // ── 잔디(내 주변만, 듬성듬성 자연스럽게, meadow.js) ──
   if (!/[?&]lite\b/.test(location.search) && !window.__worldLite) {
     const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: mobile ? 50000 : 150000, tile: mobile ? 40 : 56 }));
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: mobile ? 50000 : 150000, tile: mobile ? 16 : 24, height: 0.045 }));
   }
 
   // ── 구름 ──
@@ -586,7 +632,9 @@ export function buildMap(scene) {
 
   return {
     night, surface,
-    benches, colliders, rects, trees, court, statics, busy, signs, beds, park: PARK,
+    benches, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
+    swimmers,
+    pond: { ...POND, water: 0.05, depth: -1.0, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },

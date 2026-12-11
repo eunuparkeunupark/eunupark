@@ -81,7 +81,7 @@ export function bake(root, scene) {
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '');
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: o.material, cast: o.castShadow, list: [] }));
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n);
+    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'aTree'].includes(n)) geo.deleteAttribute(n);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
     geo.morphAttributes = {};
@@ -90,6 +90,8 @@ export function bake(root, scene) {
   });
   const out = new THREE.Group(); out.name = 'baked';
   for (const g of groups.values()) {
+    // 나무 번호(aTree, 흔들기 셰이더용)가 섞인 묶음은 없는 쪽에 0 을 채운다
+    if (g.list.some((x) => x.attributes.aTree)) for (const x of g.list) if (!x.attributes.aTree) x.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count), 1));
     const merged = mergeGeometries(g.list, false); if (!merged) continue;
     const m = new THREE.Mesh(merged, g.m); m.castShadow = g.cast; m.receiveShadow = true; m.matrixAutoUpdate = false;
     out.add(m);

@@ -54,14 +54,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tag span{font-size:13px}
 
 /* 채팅 */
-#chat{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 40px));border-radius:22px;background:rgba(0,0,0,.3);color:#fff;padding:12px 16px;z-index:4;transition:opacity .4s,background .2s;opacity:.55;cursor:text}
-#chat.lively,#chat.open{opacity:1}
+#chat{font-weight:400;text-shadow:none;position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 40px));border-radius:22px;background:rgba(0,0,0,.3);color:#fff;padding:12px 16px;z-index:4;transition:opacity .6s,background .2s;opacity:0;pointer-events:none;cursor:text}
+#chat.lively,#chat.open{opacity:1;pointer-events:auto} /* 닫혀 있으면 새 메시지 뒤 12초만 보인다 */
 #chat.open{background:rgba(0,0,0,.42)}
 .chat-log{max-height:126px;overflow-y:auto;font-size:14px;line-height:1.45;scrollbar-width:none}
 .chat-log::-webkit-scrollbar{display:none}
 #chat.open .chat-log{max-height:220px}
 .chat-log:empty::before{content:"Tab to chat";color:rgba(255,255,255,.7)}
-.touch .chat-log:empty::before{content:"Chat"}
+
 .msg{overflow-wrap:anywhere}
 #chat form{display:none;margin-top:8px}
 #chat.open form{display:block}
@@ -78,19 +78,28 @@ html[data-view=first] #xhair{display:block}
 /* 모바일 조작(사진 3 + 앉기·시점) */
 #touch{display:none}
 .touch #touch{display:block}
-.joy{position:fixed;left:calc(28px + env(safe-area-inset-left,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:var(--sh);touch-action:none;z-index:4}
-.knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}
-.tb{position:fixed;border:0;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:var(--sh);font-weight:700;color:#111;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center}
+.joy{position:fixed;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.4);box-shadow:inset 0 0 0 2px rgba(255,255,255,.7),0 2px 10px rgba(0,0,0,.12);touch-action:none;z-index:4}
+.knob{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.95);box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}
+.tb{position:fixed;border:0;border-radius:50%;background:rgba(255,255,255,.82);box-shadow:var(--sh);font-weight:700;color:#111;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center;padding:0}
 .tb:active{transform:scale(.94);background:#fff}
-.tb.hit{right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:92px;height:92px;font-size:22px}
-.tb.jump{right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:92px;height:92px;font-size:20px}
-.tb.sit{right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(140px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:14px;opacity:.55}
-.tb.sit.ready{opacity:1;background:#fff;box-shadow:0 0 0 3px var(--w-app),var(--sh)}
-.tb.view{right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:13px}
-.touch #chat{left:calc(196px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 440px));min-width:180px}
-@media (max-width:640px){
-  .touch #chat{left:20px;right:auto;bottom:auto;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 4px);margin-left:64px;width:calc(100vw - 104px);min-width:0}
-}
+/* 오른쪽 아래 엄지 호: View(모서리) · Hit(위) · Jump(왼쪽) · Sit(대각선) */
+.tb.view{right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));width:48px;height:48px;font-size:12px}
+.tb.hit{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(76px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:17px}
+.tb.jump{right:calc(76px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:66px;height:66px;font-size:16px}
+.tb.sit{right:calc(92px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));width:48px;height:48px;font-size:12px}
+.tb.sit.ready{background:#fff;box-shadow:0 0 0 3px var(--w-app),var(--sh)}
+/* 모바일 채팅: 오른쪽 위 채팅 버튼으로 열고, 메시지는 사람 목록 아래에 작게 */
+#chatBtn{display:none}
+.touch #chatBtn{display:grid}
+.touch #chat{position:static;margin-top:6px;width:min(260px,calc(100vw - 40px));min-width:0;padding:8px 12px;border-radius:14px;font-size:12px}
+.touch #chat.open{width:min(300px,calc(100vw - 40px))}
+.touch #chat .chat-log{max-height:62px;font-size:12px}
+.touch #chat.open .chat-log{max-height:140px}
+.touch #chat .chat-log:empty{display:none}
+.touch #people{font-size:12px}
+.touch #people .pp{height:24px}
+.touch #xhair{transform:scale(.75)}
+@media (pointer:coarse) and (max-height:500px){ .top .w-logo{transform:scale(.8);transform-origin:left center} }
 
 /* 농구 1v1 */
 #bbScore{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 320px);background:#fff;border-radius:16px;padding:8px 16px;box-shadow:var(--sh);font-size:14px;font-weight:700;z-index:5}
@@ -128,6 +137,9 @@ html[data-view=first] #xhair{display:block}
 .bx-hp.sp em{background:#f1c232;box-shadow:0 0 6px #f1c232}
 #bbMsg{position:fixed;left:50%;top:32%;transform:translateX(-50%);font-size:28px;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.35);pointer-events:none;z-index:4;white-space:nowrap}
 @media (max-width:640px){ #bbScore{max-width:calc(100vw - 150px);font-size:12px;padding:6px 10px;gap:6px} .bb-team{max-width:70px} .bx-hp{width:56px} }
+#stingFx{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(220,20,10,0) 55%,rgba(220,20,10,.55) 100%)}
+#stingFx.on{animation:stingFx .9s ease-out}
+@keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -139,6 +151,9 @@ html[data-view=first] #xhair{display:block}
 <header class="top">
   <span class="w-logo" aria-label="World"><span class="w-logo-name">World</span></span>
   <div class="tr">
+  <button type="button" class="tbtn" id="chatBtn" title="Chat" aria-label="Chat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+  </button>
   <button type="button" class="tbtn" id="mic" aria-pressed="false" title="Mic off" aria-label="Microphone">
     <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.3 5.5M12 19v3M3 3l18 18"/></svg>
     <svg class="on-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
@@ -150,14 +165,16 @@ html[data-view=first] #xhair{display:block}
   <div id="account"></div>
   </div>
 </header>
-<div id="people" aria-label="People here"><div class="list"></div><div class="more" hidden></div></div>
-<span id="offline" hidden>Offline</span>
-<div id="dbg" hidden></div>
+<div id="people" aria-label="People here"><div class="list"></div><div class="more" hidden></div>
 <div id="chat">
   <div class="chat-log"></div>
   <form autocomplete="off"><input maxlength="300" placeholder="Message" enterkeyhint="send"></form>
 </div>
+</div>
+<span id="offline" hidden>Offline</span>
+<div id="dbg" hidden></div>
 <div id="hint" hidden></div>
+<div id="stingFx"></div>
 <div id="xhair"></div>
 <div id="nogl" hidden>This browser can't show 3D. Turn on hardware acceleration or try another browser.</div>
 <div id="touch">

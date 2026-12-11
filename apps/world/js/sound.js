@@ -129,6 +129,65 @@ export function tap(x, y, z, vol = 1) {
   o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
 }
 
+// 고양이 골골: 낮은 노이즈를 초당 24번 떨게 한다(dur 초)
+export function purr(x, y, z, dur = 3) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 12, 1.6), t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220;
+  const g = AC.createGain(), am = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain();
+  lfo.frequency.value = 24; lg.gain.value = 0.5; am.gain.value = 0.5; lfo.connect(lg).connect(am.gain);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.3); g.gain.setValueAtTime(0.5, t + dur - 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(am).connect(g).connect(p); s.start(t, Math.random()); lfo.start(t); s.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+}
+// 나무를 치는 둔탁한 소리 + 잎 바스락
+export function thud(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 40), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.22);
+  const s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; const g2 = AC.createGain();
+  g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.25, t + 0.05); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+  s.connect(f).connect(g2).connect(p); s.start(t, Math.random()); s.stop(t + 0.75);
+}
+// 과일 한 입: 와삭
+export function crunch(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 15, 1.5), t = AC.currentTime;
+  for (const d of [0, 0.05, 0.11]) {
+    const s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200 + Math.random() * 1500; f.Q.value = 1.5; const g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.4, t + d + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.05);
+    s.connect(f).connect(g).connect(p); s.start(t + d, Math.random()); s.stop(t + d + 0.06);
+  }
+}
+// 화난 벌 윙: 위치를 따라가는 높은 웅웅(set 으로 움직이고 stop 으로 끈다)
+export function buzz() {
+  if (!ac()) return null;
+  const p = panner(0, 1, 0, 0.8, 15, 1.8), o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+  o.type = 'sawtooth'; o.frequency.value = 230; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2; g.gain.value = 0;
+  o.connect(f).connect(g).connect(p); o.start();
+  return {
+    set(x, y, z, on) { if (!live()) return; const t = AC.currentTime; setPos(p, x, y, z); g.gain.setTargetAtTime(on ? 0.12 : 0, t, 0.1); o.frequency.setTargetAtTime(220 + Math.sin(t * 9) * 25, t, 0.05); },
+    stop() { try { g.gain.value = 0; o.stop(); p.disconnect(); } catch {} },
+  };
+}
+// 쏘임: 짧은 찌르는 소리
+export function sting(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 20), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(500, t + 0.15);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.2);
+}
+// 물 첨벙
+export function splash(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 40), t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise();
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(700, t); f.frequency.linearRampToValueAtTime(1800, t + 0.3); f.Q.value = 0.8;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+  s.connect(f).connect(g).connect(p); s.start(t, Math.random()); s.stop(t + 0.55);
+}
+
 // ── 배경: 바람·새(낮)·귀뚜라미(밤)·분수·먼 도시 ──
 let amb = null, birdsAt = 0, crickAt = 0;
 const AMB = { trees: [], fountain: null, park: null };

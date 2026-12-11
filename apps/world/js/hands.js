@@ -18,8 +18,11 @@ export function createHands(camera, torso) {
   // 1인칭 발차기 때 아래에서 올라오는 발
   const foot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), mat('#2b2b2b', { flat: false, rough: 0.6 }));
   foot.scale.set(0.9, 0.7, 1.6); foot.renderOrder = 10; foot.visible = false; g.add(foot);
+  // 벌에 쏘인 오른손: 손등이 빨갛게 부푼다(avatar.swollenHand)
+  const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
+  sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
-  let lastPose = '', act = null, bxK = 0, gdK = 0;
+  let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0;
   return {
     group: g,
     setGear(kind, color) {
@@ -38,6 +41,7 @@ export function createHands(camera, torso) {
     update(dt, st) {
       g.visible = st.visible; if (!st.visible) return;
       t += dt;
+      sw.visible = !!st.swollen;
       moveK += ((st.moving ? 1 : 0) - moveK) * Math.min(1, dt * 10);
       phase += dt * 10 * moveK;
       const bobY = Math.abs(Math.sin(phase)) * 0.035 * moveK + Math.sin(t * 2) * 0.006;
@@ -67,6 +71,19 @@ export function createHands(camera, torso) {
         const cm = /^chg(-?1)$/.exec(ps);
         if (cm) { const a = +cm[1] > 0 ? R : L, sd = +cm[1]; a.position.x += sd * 0.16; a.position.y -= 0.1; a.position.z += 0.2; a.position.x += Math.sin(t * 60) * 0.008; a.position.y += Math.cos(t * 53) * 0.008; }
       }
+      // 쓰다듬기: 오른손이 아래 고양이 머리에 닿아 앞(등) 쪽으로 쓸고, 들어서 돌아온다
+      petT = ps === 'pet' ? petT + dt : 0;
+      if (petT > 0) {
+        const c = (petT % 2) / 2, u = Math.min(1, petT * 4);
+        let ext, low;
+        if (c < 0.15) { ext = 0; low = c / 0.15; }
+        else if (c < 0.7) { const q = (c - 0.15) / 0.55; ext = q * q * (3 - 2 * q); low = 1; }
+        else { const q = (c - 0.7) / 0.3; ext = 1 - q; low = 1 - Math.sin(q * Math.PI) * 0.9; }
+        R.position.x += (0.04 - R.position.x) * u; R.position.y += (-0.3 - low * 0.2 + ext * 0.04 - R.position.y) * u; R.position.z += (-0.6 - ext * 0.45 - R.position.z) * u;
+        R.rotation.x = 0.1 + low * 0.5 * u; L.position.y -= 0.1 * u;
+      }
+      // 과일 먹기: 오른손이 입 앞으로 올라와 세 번 들썩인다
+      if (ps === 'eat') { const b = Math.max(0, Math.sin(t * Math.PI * 4)); R.position.x += (0.03 - R.position.x) * 0.3; R.position.y += (-0.12 - b * 0.03 - R.position.y) * 0.3; R.position.z += (-0.3 + b * 0.05 - R.position.z) * 0.3; }
       foot.visible = false;
       if (act) {
         act.t += dt; const k = act.t;
