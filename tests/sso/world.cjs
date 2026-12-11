@@ -110,8 +110,10 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 15000, polling: 200 }).catch(() => {});
     await page.keyboard.up('w');
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
+    const vFront = await page.evaluate(() => window.__world.view);
+    await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
-    rec('W5 W 로 걷고 Ctrl 로 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && p1.view === 'first', { p0, p1 });
+    rec('W5 W 로 걷고 Ctrl 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
     // 책상 광장 의자: Shift 로 앉고(presence 에 의자 자리), 다시 Shift 로 책상 반대쪽으로 일어남
     const sit = await page.evaluate(async () => {
       const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];

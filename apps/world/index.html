@@ -53,6 +53,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #chat input::placeholder{color:rgba(255,255,255,.65)}
 
 #nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:16px;font-weight:600;color:#16181d;z-index:3}
+#xhair{position:fixed;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;pointer-events:none;z-index:3;display:none}
+#xhair::before,#xhair::after{content:'';position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 2px rgba(0,0,0,.6)}
+#xhair::before{left:6px;top:0;width:2px;height:14px}#xhair::after{top:6px;left:0;height:2px;width:14px}
+html[data-view=first] #xhair{display:block}
 #hint{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fff;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--sh);pointer-events:none;z-index:3;white-space:pre}
 
 /* 모바일 조작(사진 3 + 앉기·시점) */
@@ -117,6 +121,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   <form autocomplete="off"><input maxlength="300" placeholder="Message" enterkeyhint="send"></form>
 </div>
 <div id="hint" hidden></div>
+<div id="xhair"></div>
 <div id="nogl" hidden>This browser can't show 3D. Turn on hardware acceleration or try another browser.</div>
 <div id="touch">
   <div class="joy"><div class="knob"></div></div>

@@ -27,6 +27,10 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
   const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
   const blink = { next: 1 + Math.random() * 4, t: 0 };
   let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
+  // 젖음 표현을 위해 재질은 사람마다 따로(색·거칠기를 바꿔도 남에게 번지지 않게)
+  const wetMats = [];
+  root.traverse((o) => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); wetMats.push({ m: o.material, c: o.material.color.clone(), r: o.material.roughness ?? 0.8 }); } });
+  let wetShown = -1;
 
   const label = document.createElement('div');
   label.className = 'tag';
@@ -57,7 +61,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
   let gear = [], gearKey = '';
   function setGear(kind, color) {
     const key = kind ? kind + '|' + color : '';
-    if (key === gearKey) return; gearKey = key;
+    if (key === gearKey) return; gearKey = key; api.gearKind = kind || null; api.gearColor = color || null;
     for (const o of gear) o.parent.remove(o); gear = [];
     if (kind === 'gloves') {
       for (const h of [handL, handR]) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 16, 12), mat(color, { flat: false, rough: 0.35 })); m.scale.set(1, 0.95, 1.25); m.castShadow = true; h.add(m); gear.push(m); }
@@ -71,7 +75,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
     }
   }
 
-  const A = { phase: 0, moveK: 0, sitK: 0, lvl: 0, drib: 0, upK: 0, hand: 1, swingT: 0, swingSeen: 0, guardK: 0, hookK: 0, t: 0 };
+  const A = { shakeSeen: null, shakeT: 0, phase: 0, moveK: 0, sitK: 0, lvl: 0, drib: 0, upK: 0, hand: 1, swingT: 0, swingSeen: 0, guardK: 0, hookK: 0, t: 0 };
   const api = {
     flinch: 0,
     g, root, head, label, setName, setJersey, setGear, handL, handR, look,
@@ -137,6 +141,20 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       if (blink.t > 0) blink.t = Math.max(0, blink.t - dt);
       const ey = blink.t > 0 ? 0.12 : 1.1;
       for (const e of eyes) e.scale.y = ey;
+      // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
+      head.rotation.x += (-(st.pitch || 0) * 0.55 - head.rotation.x) * Math.min(1, dt * 12);
+      // 젖음: 어둡고 번들번들
+      const w = Math.round((st.wet || 0) * 10) / 10;
+      if (w !== wetShown) { wetShown = w; for (const q of wetMats) { q.m.color.copy(q.c).multiplyScalar(1 - 0.18 * w); q.m.roughness = q.r + (0.18 - q.r) * w; } }
+      // 물 털기(1.2초, 강아지처럼 좌우로 빠르게)
+      if (A.shakeSeen === null) A.shakeSeen = st.shake || 0;
+      if ((st.shake || 0) !== A.shakeSeen) { A.shakeSeen = st.shake || 0; A.shakeT = 1.2; }
+      if (A.shakeT > 0) {
+        A.shakeT = Math.max(0, A.shakeT - dt);
+        const env = Math.sin((A.shakeT / 1.2) * Math.PI), q = Math.sin(A.t * 42) * env;
+        body.rotation.y = q * 0.45; head.rotation.y = -q * 0.6; head.rotation.z += q * 0.15;
+        f.armL.rotation.z = -0.6 * env + q * 0.3; f.armR.rotation.z = 0.6 * env + q * 0.3;
+      } else { body.rotation.y = 0; head.rotation.y = 0; }
     },
     dispose() { label.remove(); g.parent && g.parent.remove(g); },
   };

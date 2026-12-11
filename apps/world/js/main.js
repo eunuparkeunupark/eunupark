@@ -1,5 +1,5 @@
 // EP World: 보스턴 공원 같은 곳을 걸어 다니며 친구들과 노는 메타버스(Games 로비를 대신한다).
-// 3인칭(기본) ↔ 1인칭(Ctrl), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Tab).
+// 시점은 마인크래프트처럼 뒤(기본) → 앞 → 1인칭(Ctrl), 마우스로 바라보기(포인터 락), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Tab).
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import * as THREE from 'three';
 import { setupLook, bake } from './gfx.js';
@@ -10,6 +10,8 @@ import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { createCat, CAT_FEED_R } from './cat.js';
+import { createHands } from './hands.js';
+import { createWater } from './water.js';
 import { createBasketball } from './games/basketball.js';
 import { buildBadminton, createBadminton } from './games/badminton.js';
 import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
@@ -54,9 +56,18 @@ export function start(store) {
   const tags = document.getElementById('tags');
   const sp = map.spawn();
   const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false };
-  let camYaw = sp.ry, camPitch = -0.05, view = 'third';
+  let camYaw = sp.ry, camPitch = -0.05, view = 'back';
+  const VIEWS = ['back', 'front', 'first'];
 
   const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
+  scene.add(camera);
+  const hands = createHands(camera, mine.look.torso);
+  const water = createWater(scene);
+  // 분수: 테두리를 점프로 넘어 들어가고 나온다. 안은 얕은 물(젖음), 나와서 땅에 닿으면 몸을 턴다
+  const FT = map.fountain;
+  const fountainGround = (x, z) => { const d = Math.hypot(x - FT.x, z - FT.z); return d < FT.rIn ? FT.floor : d < FT.rim ? FT.top : 0; };
+  const groundAt = (x, z) => ringGround(x, z) + fountainGround(x, z);
+  P.wet = 0; P.shake = 0; P.shakeT = 0; P.inWater = false; P.wasIn = false;
   scene.add(mine.g); tags.appendChild(mine.label); mine.label.classList.add('me');
   const others = new Map(); // uid → {av, x, z, y, ry, hitSeen, hitT}
 
@@ -79,7 +90,7 @@ export function start(store) {
     if (P.sit) { standUp(); return; }
     const s = nearSeat(); if (!s) return;
     P.sit = s.id; P.x = s.x; P.z = s.z; P.ry = s.ry; P.y = 0; P.vy = 0;
-    if (view === 'first') camYaw = s.ry;
+    camYaw = s.ry;
     net.presence();
   }
 
@@ -98,7 +109,7 @@ export function start(store) {
   function punch() { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; if (P.feedT <= 0) setTimeout(() => cat.tryHit(P.x, P.z, P.ry), 120); } }
   // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
   const canFeed = () => !P.sit && P.feedT <= 0 && !cat.busy && cat.dist(P.x, P.z) < CAT_FEED_R && (() => { const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > cat.dist(P.x, P.z); })();
-  function feed() { P.ry = Math.atan2(cat.pos.x - P.x, cat.pos.z - P.z); if (view === 'first') camYaw = P.ry; P.feedT = 1.1; P.fed = false; }
+  function feed() { P.feedT = 1.1; P.fed = false; }
   const controls = createControls({
     canvas, touchRoot,
     on: {
@@ -110,8 +121,8 @@ export function start(store) {
       crossR: () => active()?.cross(1),
       sit: () => { const a = active(); if (a) a.sit(); else if (canFeed()) feed(); else toggleSit(); },
       sitUp: () => active()?.sitUp(),
-      view: () => { view = view === 'third' ? 'first' : 'third'; if (view === 'first') { camYaw = P.ry; camPitch = 0; } else camPitch = -0.05; document.documentElement.dataset.view = view; },
-      chat: () => chat.toggle(),
+      view: () => { view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
+      chat: () => { controls.unlock(); chat.toggle(); },
     },
   });
   document.documentElement.dataset.view = view;
@@ -120,7 +131,7 @@ export function start(store) {
     store, onChange: () => {},
     getState: () => {
       const a = active();
-      return { x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: a ? a.pose() : P.feedT > 0 ? 'feed' : null, hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
+      return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: a ? a.pose() : P.feedT > 0 ? 'feed' : null, hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
     },
     onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
@@ -185,6 +196,43 @@ export function start(store) {
     P.x = Math.max(WALK.x0, Math.min(WALK.x1, P.x)); P.z = Math.max(WALK.z0, Math.min(WALK.z1, P.z));
   }
 
+  // ── 분수 테두리: 발이 테두리보다 낮으면 못 넘는다 ──
+  function fountainEdge(feet) {
+    const dx = P.x - FT.x, dz = P.z - FT.z, d = Math.hypot(dx, dz) || 1e-4;
+    const want = fountainGround(P.x, P.z);
+    if (want <= feet + 0.06) { // 기둥
+      if (d < FT.pillar + R) { P.x = FT.x + (dx / d) * (FT.pillar + R); P.z = FT.z + (dz / d) * (FT.pillar + R); }
+      return;
+    }
+    const pd = Math.hypot(prevPos.x - FT.x, prevPos.z - FT.z);
+    const lim = pd >= FT.rim ? FT.rim + 0.02 : FT.rIn - 0.02; // 밖에서 오면 테두리 밖, 물속에서 오면 물속에 남는다
+    P.x = FT.x + (dx / d) * lim; P.z = FT.z + (dz / d) * lim;
+  }
+  const prevPos = { x: 0, z: 0 };
+  // ── 젖음: 물속이면 1, 나와서 땅에 닿으면 털고 8초 동안 마른다 ──
+  let rippleT = 0;
+  function wetStep(dt, gy) {
+    const d = Math.hypot(P.x - FT.x, P.z - FT.z);
+    const was = P.inWater;
+    P.inWater = d < FT.rIn && P.y < FT.water - FT.floor;
+    if (P.inWater) {
+      if (!was) { water.burst(P.x, FT.water, P.z, 26, 3.4, FT.water - 0.05); water.ring(P.x, FT.water, P.z, 1.6); }
+      P.wet = 1; P.wasIn = true;
+      rippleT -= dt;
+      if (P.moving && rippleT <= 0) { rippleT = 0.28; water.ring(P.x, FT.water, P.z, 0.8); water.burst(P.x, FT.water, P.z, 4, 1.4, FT.water - 0.05); }
+    } else if (P.wasIn && P.y <= 0.001) {
+      P.wasIn = false; P.shake++; P.shakeT = 1.2;
+    }
+    if (P.shakeT > 0) P.shakeT -= dt;
+    else if (!P.inWater && P.wet > 0) P.wet = Math.max(0, P.wet - dt / 8);
+    wetFx(mine, P.x, P.y + gy, P.z, P.wet, P.shake, gy, dt);
+  }
+  // 젖은 몸에서 물방울, 털기 시작하면 사방으로 튐(나와 남 모두)
+  function wetFx(av, x, y, z, wet, shake, gy, dt) {
+    if (av._shake !== shake) { if (av._shake != null) water.spray(x, y, z, 36, gy); av._shake = shake; }
+    if (wet > 0.15 && Math.random() < dt * 9 * wet) water.drip(x, y + 0.4 + Math.random() * 1.1, z, gy);
+  }
+
   // ── 이름표 위치 ──
   const v3 = new THREE.Vector3();
   function placeTag(av, x, y, z, show) {
@@ -204,8 +252,9 @@ export function start(store) {
     const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs; t += dt;
     const inp = controls.read();
     const act = active();
+    const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
     camYaw += inp.yaw;
-    camPitch = view === 'first' ? Math.max(-1.25, Math.min(1.25, camPitch + inp.pitch)) : Math.max(-0.75, Math.min(0.45, camPitch + inp.pitch));
+    camPitch = view === 'first' ? Math.max(-1.5, Math.min(1.5, camPitch + inp.pitch)) : Math.max(-1.2, Math.min(1.2, camPitch + inp.pitch));
 
     // 이동(카메라 방향 기준)
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -214,23 +263,31 @@ export function start(store) {
     if (mv && P.sit) standUp();
     P.moving = mv && !P.sit;
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1);
+      const s = SPEED * (act ? act.speed() : 1) * (P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
-      if (view === 'third') P.ry += wrap(Math.atan2(vx, vz) - P.ry) * Math.min(1, dt * 12);
     }
-    if (view === 'first' && !P.sit) P.ry = camYaw;
+    // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
     const face = act && act.face();
-    if (face != null && view === 'third') P.ry += wrap(face - P.ry) * Math.min(1, dt * 14);
-    if (!P.sit) collide(act);
+    if (!P.sit) {
+      if (face != null && view !== 'first') P.ry += wrap(face - P.ry) * Math.min(1, dt * 14);
+      else P.ry += wrap(camYaw - P.ry) * Math.min(1, dt * (view === 'first' ? 60 : 18));
+    }
+    const g0 = fountainGround(prevX, prevZ), feet = g0 + P.y;
+    if (!P.sit) { collide(act); fountainEdge(feet); }
+    const g1 = fountainGround(P.x, P.z);
+    P.y = Math.max(0, feet - g1);
     P.vy -= GRAV * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
     P.hitT = Math.max(0, P.hitT - dt);
-    if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; cat.feed(P.x, P.z, P.ry); } }
-    const gy = ringGround(P.x, P.z);
+    if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; cat.feed(P.x, P.z, Math.atan2(cat.pos.x - P.x, cat.pos.z - P.z)); } }
+    const gy = groundAt(P.x, P.z);
+    wetStep(dt, gy);
 
     // 내 캐릭터
     mine.g.position.set(P.x, P.y + gy, P.z); mine.g.rotation.y = P.ry;
-    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: act ? act.pose() : P.feedT > 0 ? 'feed' : null, hand: act ? act.hand() : 1, swing: act ? act.swing() : 0 });
-    mine.g.visible = view === 'third';
+    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: act ? act.pose() : P.feedT > 0 ? 'feed' : null, hand: act ? act.hand() : 1, swing: act ? act.swing() : 0, pitch: camPitch, wet: P.wet, shake: P.shake });
+    mine.g.visible = view !== 'first';
+    hands.setGear(mine.gearKind || null, mine.gearColor || null);
+    hands.update(dt, { visible: view === 'first', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit });
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
@@ -249,28 +306,33 @@ export function start(store) {
       if (r.hit !== o.hitSeen) { o.hitSeen = r.hit; o.hitT = HIT_S; }
       o.hitT = Math.max(0, o.hitT - dt);
       const moving = r.p2p ? r.moving : Math.hypot(r.x - o.x, r.z - o.z) > 0.15;
-      o.av.g.position.set(o.x, o.y + ringGround(o.x, o.z), o.z); o.av.g.rotation.y = o.ry;
-      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: r.lvl || 0, pose: r.pose, hand: r.hand, swing: r.swing });
+      const og = groundAt(o.x, o.z);
+      o.av.g.position.set(o.x, o.y + og, o.z); o.av.g.rotation.y = o.ry;
+      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: r.lvl || 0, pose: r.pose, hand: r.hand, swing: r.swing, pitch: r.pitch || 0, wet: r.wet || 0, shake: r.shake || 0 });
+      wetFx(o.av, o.x, o.y + og, o.z, r.wet || 0, r.shake || 0, og, dt);
     }
     for (const [uid, o] of others) if (!net.remote.has(uid)) { o.av.dispose(); others.delete(uid); }
 
     // 카메라
-    if (view === 'third') {
-      let elev = Math.max(-0.1, Math.min(1.1, 0.22 - camPitch));
+    const camView = act && view === 'front' ? 'back' : view;
+    if (camView === 'back' || camView === 'front') {
+      const sgn = camView === 'front' ? -1 : 1;
+      let elev = Math.max(-0.35, Math.min(1.25, 0.22 - camPitch * sgn));
       if (act) elev = Math.max(elev, 0.45); // 경기 중에는 머리 너머로 상대가 보이게
       const tx = P.x, ty = 1.4 + gy + P.y * 0.6 + (P.sit ? 0.25 : 0), tz = P.z;
-      let want = 5.6;
-      if (!act) while (want > 1.8 && inLeaves(tx - fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - fz * Math.cos(elev) * want)) want -= 0.4;
+      let want = camView === 'front' ? 4.5 : 5.6;
+      if (!act) while (want > 1.8 && inLeaves(tx - sgn * fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - sgn * fz * Math.cos(elev) * want)) want -= 0.4;
       camDist = want < camDist ? want : camDist + (want - camDist) * Math.min(1, dt * 3);
       const dist = camDist;
-      camera.position.set(tx - fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - fz * Math.cos(elev) * dist);
+      camera.position.set(tx - sgn * fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - sgn * fz * Math.cos(elev) * dist);
       if (camera.position.y < 0.4) camera.position.y = 0.4;
       if (act && act.cam) { // 경기 중에는 카메라도 코트 안에
         const F = act.cam, m = 0.35;
         camera.position.x = Math.max(F.x0 + m, Math.min(F.x1 - m, camera.position.x));
         camera.position.z = Math.max(F.z0 + m, Math.min(F.z1 - m, camera.position.z));
       }
-      camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
+      if (camView === 'front') camera.lookAt(tx, ty + 0.3, tz);
+      else camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
     } else {
       const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
       camera.position.set(P.x + fx * 0.25, ey, P.z + fz * 0.25);
@@ -280,6 +342,7 @@ export function start(store) {
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
     cat.update(t, dt, P.x, P.z);
+    water.update(dt);
     city.update(t, dt);
     net.mixAudio(P.x, P.z);
     look.follow(P.x + fx * 6, P.z + fz * 6);
@@ -297,8 +360,8 @@ export function start(store) {
     }
 
     scene.updateMatrixWorld();
-    placeTag(mine, P.x, P.y + gy + (P.sit ? 0.25 : 0), P.z, view === 'third' && !now2);
-    for (const [uid, o] of others) placeTag(o.av, o.x, o.y + ringGround(o.x, o.z) + (net.remote.get(uid)?.sit ? 0.25 : 0), o.z, true);
+    placeTag(mine, P.x, P.y + gy + (P.sit ? 0.25 : 0), P.z, view !== 'first' && !now2);
+    for (const [uid, o] of others) placeTag(o.av, o.x, o.y + groundAt(o.x, o.z) + (net.remote.get(uid)?.sit ? 0.25 : 0), o.z, true);
 
     // 안내: 경기 > 발판 > 벤치. 모바일은 버튼 글자가 바뀐다
     const seat = !P.sit && !now2 && nearSeat();

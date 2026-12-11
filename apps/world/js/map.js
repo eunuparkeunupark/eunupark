@@ -96,18 +96,32 @@ export function buildMap(scene) {
 
   // ── 분수(Brewer Fountain 풍: 넓은 수반, 기둥, 접시 두 단) ──
   const stone = lit('#d9d2c3', { flat: false, rough: 0.7 }), stone2 = lit('#bfb6a4', { flat: false, rough: 0.7 });
-  const water = new THREE.MeshStandardMaterial({ color: '#4f93c4', roughness: 0.08, metalness: 0.15, transparent: true, opacity: 0.9 });
+  const waterNormal = canvasTex(256, 256, (x, w, h) => { // 잔물결 노멀맵(파란 바탕에 둥근 물결)
+    x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, w, h); const r = rng(31);
+    for (let i = 0; i < 90; i++) { const cx = r() * w, cy = r() * h, rr = 6 + r() * 26; const g = x.createRadialGradient(cx - rr * 0.3, cy - rr * 0.3, 1, cx, cy, rr); g.addColorStop(0, 'rgba(160,160,255,.55)'); g.addColorStop(1, 'rgba(96,96,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill(); }
+  }, { repeat: [3, 3] });
+  waterNormal.colorSpace = THREE.NoColorSpace;
+  const water = new THREE.MeshStandardMaterial({ color: '#2f7fb8', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.82, normalMap: waterNormal, normalScale: new THREE.Vector2(0.6, 0.6), depthWrite: false });
+  water.name = 'water';
   {
     const f = new THREE.Group(); f.position.set(PLAZA.x, 0, PLAZA.z);
-    f.add(at(mk(new THREE.CylinderGeometry(4.2, 4.4, 0.6, 64), stone), 0, 0.3, 0));
-    f.add(at(mk(new THREE.TorusGeometry(4.2, 0.18, 8, 64).rotateX(Math.PI / 2), stone2), 0, 0.62, 0));
-    f.add(floor(new THREE.CircleGeometry(4.0, 64), water, 0.55));
+    // 수반: 테두리 벽(바깥·안쪽) + 바닥(0.12), 물은 0.5 높이까지 고여 있다
+    const ring = new THREE.Shape(); ring.absarc(0, 0, 4.4, 0, Math.PI * 2, false); const hole = new THREE.Path(); hole.absarc(0, 0, 4.0, 0, Math.PI * 2, true); ring.holes.push(hole);
+    const rimGeo = new THREE.ExtrudeGeometry(ring, { depth: 0.6, bevelEnabled: false, curveSegments: 64 }).rotateX(-Math.PI / 2);
+    f.add(mk(rimGeo, stone));
+    f.add(at(mk(new THREE.TorusGeometry(4.2, 0.2, 8, 64).rotateX(Math.PI / 2), stone2), 0, 0.62, 0));
+    f.add(floor(new THREE.CircleGeometry(4.0, 64), lit('#7f8c8a', { rough: 0.9 }), 0.12));
+    const pool = floor(new THREE.CircleGeometry(4.0, 64), water, 0.5); pool.name = 'live-water'; live(pool); pool.position.x = PLAZA.x; pool.position.z = PLAZA.z;
     f.add(at(mk(new THREE.CylinderGeometry(0.55, 0.85, 1.6, 24), stone2), 0, 1.3, 0));
     f.add(at(mk(new THREE.CylinderGeometry(1.9, 0.5, 0.45, 40), stone), 0, 2.25, 0));
     f.add(at(mk(new THREE.CylinderGeometry(0.28, 0.4, 1.2, 16), stone2), 0, 3.0, 0));
     f.add(at(mk(new THREE.CylinderGeometry(1.0, 0.3, 0.3, 32), stone), 0, 3.65, 0));
     f.add(at(mk(new THREE.SphereGeometry(0.3, 16, 12), stone2), 0, 4.0, 0));
-    for (const [y, r] of [[2.46, 1.75], [3.8, 0.9]]) f.add(floor(new THREE.CircleGeometry(r, 40), water, y));
+    for (const [y, r] of [[2.46, 1.75], [3.8, 0.9]]) { const w = floor(new THREE.CircleGeometry(r, 40), water, y); w.position.x = PLAZA.x; w.position.z = PLAZA.z; live(w); }
+    // 접시 가장자리에서 떨어지는 물줄기(반투명 원뿔 띠)
+    const sheetMat = new THREE.MeshStandardMaterial({ color: '#cfe8f7', roughness: 0.05, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, normalMap: waterNormal });
+    for (const [y, r0, r1, h] of [[3.78, 0.95, 1.2, 1.3], [2.44, 1.8, 2.2, 1.9]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 40, 1, true), sheetMat); c.position.set(PLAZA.x, y - h / 2, PLAZA.z); live(c); }
+    updaters.push((t) => { waterNormal.offset.set(t * 0.03, t * 0.02); });
     add(f);
     const drops = [], dg = new THREE.SphereGeometry(0.06, 6, 5), dm = new THREE.MeshStandardMaterial({ color: '#d6ecfa', roughness: 0.1, transparent: true, opacity: 0.8 });
     const dropsG = live(new THREE.Group()); dropsG.position.set(PLAZA.x, 0, PLAZA.z);
@@ -119,7 +133,6 @@ export function buildMap(scene) {
         else { const rr = 1.75 + u * 1.9; d.position.set(Math.cos(d.userData.a) * rr, 2.45 + u * 0.4 - u * u * 2.2, Math.sin(d.userData.a) * rr); }
       }
     });
-    colliders.push({ x: PLAZA.x, z: PLAZA.z, r: 4.7 });
   }
 
   // ── 연못(Frog Pond 풍) ──
@@ -177,9 +190,12 @@ export function buildMap(scene) {
     return dl < 2 + m;
   }
 
-  // ── 벤치(보스턴식: 초록 나무살 + 검은 철 다리), 3자리 ──
+  // ── 벤치(갈색 나무살 + 검은 철 다리), 3자리 ──
   const benches = [];
-  const slat = lit('#3d6b45', { rough: 0.7 }), ironM = lit(C.iron, { flat: false, rough: 0.45 });
+  const slat = new THREE.MeshStandardMaterial({ roughness: 0.75, map: canvasTex(256, 32, (x, w, h) => {
+    x.fillStyle = '#8a5a32'; x.fillRect(0, 0, w, h); const r = rng(17);
+    for (let i = 0; i < 40; i++) { x.strokeStyle = r() > 0.5 ? 'rgba(60,32,14,.35)' : 'rgba(200,150,100,.25)'; x.lineWidth = 1 + r(); x.beginPath(); const y = r() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 6, w * 0.7, y + (r() - 0.5) * 6, w, y + (r() - 0.5) * 4); x.stroke(); }
+  }) }), ironM = lit(C.iron, { flat: false, rough: 0.45 });
   const slatGeo = new THREE.BoxGeometry(2.6, 0.05, 0.11), backGeo = new THREE.BoxGeometry(2.66, 0.05, 0.11);
   const up = new THREE.Vector3(0, 1, 0);
   function bench(x, z, ry) {
@@ -295,37 +311,118 @@ export function buildMap(scene) {
     }
   }
 
-  // ── 나무(큰 느릅나무 + 둥근 나무 + 소나무) ──
+  // ── 나무: 9가지(느릅·참나무·둥근·소나무·자작·포플러·단풍·벚꽃·버드나무). 크기는 예전의 0.7배 ──
   const trees = [];
-  const bark = lit('#6b4a2b', { rough: 0.9 }), leaves = ['#3e8e3e', '#4c9f45', '#5aae4c', '#367f3b', '#2f7a3e'].map((c) => lit(c));
-  function tree(x, z, k, kind) {
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = R() * 6;
-    g.userData = kind === 'pine' ? { r: 2.0 * k, bot: 1.1 * k, top: 6.5 * k } : kind === 'elm' ? { r: 3.4 * k, bot: 4.2 * k, top: 8 * k } : { r: 2.3 * k, bot: 2.0 * k, top: 5.3 * k };
-    if (kind === 'pine') {
-      g.add(at(mk(new THREE.CylinderGeometry(0.18, 0.28, 1.6, 7), bark), 0, 0.8, 0));
-      for (let i = 0; i < 4; i++) { const c = mk(new THREE.ConeGeometry(2.0 - i * 0.42, 2.2, 8), leaves[i % 2 ? 4 : 3]); c.rotation.y = R() * 3; g.add(at(c, 0, 2.2 + i * 1.15, 0)); }
-    } else if (kind === 'elm') {
-      g.add(at(mk(new THREE.CylinderGeometry(0.32, 0.5, 3.2, 9), bark), 0, 1.6, 0));
-      for (let i = 0; i < 3; i++) { const b = mk(new THREE.CylinderGeometry(0.12, 0.24, 2.6, 7), bark); const a = (i / 3) * Math.PI * 2; b.rotation.set(Math.sin(a) * 0.55, 0, Math.cos(a) * 0.55); g.add(at(b, Math.cos(a) * 0.55, 4.0, -Math.sin(a) * 0.55)); }
-      const col = leaves[Math.floor(R() * 3)];
-      for (let i = 0; i < 7; i++) { const a = R() * 6.28, d = i ? 1.6 + R() * 1.2 : 0; const b = mk(new THREE.IcosahedronGeometry(1.6 + R() * 0.9, 1), i % 3 ? col : leaves[(leaves.indexOf(col) + 1) % 5]); b.scale.y = 0.8; g.add(at(b, Math.cos(a) * d, 5.6 + R() * 1.2 + (i ? 0 : 0.6), Math.sin(a) * d)); }
-    } else {
-      g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.36, 2.6, 8), bark), 0, 1.3, 0));
-      const col = leaves[Math.floor(R() * leaves.length)];
-      for (let i = 0; i < 4 + Math.floor(R() * 2); i++) { const a = R() * 6.28, d = i ? 0.9 + R() * 0.6 : 0; const b = mk(new THREE.IcosahedronGeometry(1.25 + R() * 0.6, 1), i ? col : leaves[(leaves.indexOf(col) + 1) % 5]); b.scale.y = 0.9; g.add(at(b, Math.cos(a) * d, 3.4 + R() * 0.9 + (i ? 0 : 0.5), Math.sin(a) * d)); }
-    }
-    add(g); trees.push(g); colliders.push({ x, z, r: (kind === 'elm' ? 0.55 : 0.4) * k });
+  const TREE_K = 0.7;
+  const bark = lit('#6b4a2b', { rough: 0.9 }), barkDark = lit('#4f3620', { rough: 0.9 });
+  const birchBark = new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(64, 256, (x, w, h) => {
+    x.fillStyle = '#efece4'; x.fillRect(0, 0, w, h); const r = rng(21);
+    for (let i = 0; i < 26; i++) { x.fillStyle = r() > 0.3 ? '#2b2b2b' : '#8a8478'; x.fillRect(r() * w * 0.7, r() * h, 6 + r() * 22, 2 + r() * 4); }
+  }) });
+  const leafHex = ['#3e8e3e', '#4c9f45', '#5aae4c', '#367f3b', '#2f7a3e', '#6dbb55', '#2d6e35', '#7fbf5a', '#45953f'];
+  const leaves = leafHex.map((c) => lit(c));
+  const autumn = ['#e07b28', '#d0452b', '#f0b43c', '#c9622a'].map((c) => lit(c));
+  const blossom = ['#f7b7cc', '#f49ab6', '#fbd3e0', '#ffffff'].map((c) => lit(c));
+  const willowLeaf = lit('#86b85a'), willowLeaf2 = lit('#6fa448');
+  const UPV = new THREE.Vector3(0, 1, 0), tmpQ = new THREE.Quaternion();
+  const pick = (arr) => arr[Math.floor(R() * arr.length)];
+  // 줄기 꼭대기(y0)에서 바깥으로 비스듬히 뻗는 가지. 끝 좌표를 돌려준다
+  function branch(g, y0, a, len, tilt, r0, r1, m = bark) {
+    const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
+    const b = mk(new THREE.CylinderGeometry(r1, r0, len, 6), m);
+    b.quaternion.copy(tmpQ.setFromUnitVectors(UPV, dir));
+    b.position.set(dir.x * len / 2, y0 + dir.y * len / 2, dir.z * len / 2);
+    g.add(b);
+    return new THREE.Vector3(dir.x * len, y0 + dir.y * len, dir.z * len);
   }
+  const blob = (g, r, m, x, y, z, sy = 0.85, detail = 1) => { const b = mk(new THREE.IcosahedronGeometry(r, detail), m); b.scale.set(1, sy, 1); b.rotation.y = R() * 6; g.add(at(b, x, y, z)); return b; };
+  const TOPS = { // 3인칭 카메라가 잎 속에 들어가지 않게 쓰는 잎 범위(k=1 기준)
+    pine: { r: 2.0, bot: 1.1, top: 6.5 }, elm: { r: 3.4, bot: 4.0, top: 8 }, oak: { r: 3.6, bot: 3.0, top: 6.6 }, round: { r: 2.3, bot: 2.0, top: 5.3 },
+    birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 }, willow: { r: 3.4, bot: 1.2, top: 6.4 },
+  };
+  function tree(x, z, k0, kind) {
+    const k = k0 * TREE_K;
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); g.rotation.y = R() * 6;
+    const T = TOPS[kind]; g.userData = { r: T.r * k, bot: T.bot * k, top: T.top * k, kind };
+    if (kind === 'pine') {
+      g.add(at(mk(new THREE.CylinderGeometry(0.16, 0.28, 1.8, 7), barkDark), 0, 0.9, 0));
+      const c1 = pick([leaves[3], leaves[4], leaves[6]]), c2 = pick([leaves[4], leaves[6]]);
+      const n = 4 + Math.floor(R() * 2);
+      for (let i = 0; i < n; i++) { const c = mk(new THREE.ConeGeometry(2.0 - i * (1.6 / n), 2.0, 8), i % 2 ? c2 : c1); c.rotation.y = R() * 3; c.rotation.z = (R() - 0.5) * 0.08; g.add(at(c, 0, 2.0 + i * (4.4 / n), 0)); }
+    } else if (kind === 'elm') { // 꽃병 모양: 굵은 줄기 위로 가지 3~4개가 바깥으로 벌어지고 그 끝에 잎
+      g.add(at(mk(new THREE.CylinderGeometry(0.3, 0.5, 3.2, 9), bark), 0, 1.6, 0));
+      const col = pick(leaves), n = 3 + Math.floor(R() * 2);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + R() * 0.5, e = branch(g, 3.0, a, 2.4 + R() * 0.6, 0.55 + R() * 0.2, 0.22, 0.1);
+        blob(g, 1.6 + R() * 0.5, R() > 0.3 ? col : pick(leaves), e.x * 1.15, e.y + 0.6, e.z * 1.15, 0.75);
+      }
+      blob(g, 2.0, col, 0, 6.2, 0, 0.7);
+    } else if (kind === 'oak') { // 짧고 굵은 줄기, 옆으로 길게 갈라진 가지, 넓고 납작한 잎
+      g.add(at(mk(new THREE.CylinderGeometry(0.42, 0.62, 2.4, 9), barkDark), 0, 1.2, 0));
+      const col = pick([leaves[0], leaves[3], leaves[6], leaves[8]]);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + R() * 0.6, e = branch(g, 2.2, a, 2.0 + R() * 0.8, 0.95 + R() * 0.25, 0.24, 0.1, barkDark);
+        blob(g, 1.5 + R() * 0.5, R() > 0.25 ? col : pick(leaves), e.x * 1.1, e.y + 0.7, e.z * 1.1, 0.6);
+      }
+      blob(g, 2.1, col, 0, 4.8, 0, 0.6); blob(g, 1.4, pick(leaves), (R() - 0.5) * 1.5, 5.6, (R() - 0.5) * 1.5, 0.7);
+    } else if (kind === 'birch') { // 흰 줄기 두세 개, 좁은 잎
+      const n = 1 + Math.floor(R() * 3), col = pick([leaves[5], leaves[7], leaves[2]]);
+      for (let i = 0; i < n; i++) {
+        const a = R() * 6.28, lean = n > 1 ? 0.12 + R() * 0.1 : 0.03, h = 5.0 + R() * 1.2;
+        const e = branch(g, 0, a, h, lean, 0.15, 0.08, birchBark);
+        for (let j = 0; j < 3; j++) blob(g, 0.9 + R() * 0.35, col, e.x * (0.6 + j * 0.2) + (R() - 0.5) * 0.6, e.y - 1.6 + j * 0.9, e.z * (0.6 + j * 0.2) + (R() - 0.5) * 0.6, 1.25);
+      }
+    } else if (kind === 'poplar') { // 기둥처럼 길쭉
+      g.add(at(mk(new THREE.CylinderGeometry(0.14, 0.24, 1.6, 7), bark), 0, 0.8, 0));
+      const col = pick([leaves[4], leaves[6], leaves[1]]);
+      for (let i = 0; i < 4; i++) blob(g, 1.15 - i * 0.18, i % 2 ? col : pick(leaves), (R() - 0.5) * 0.25, 2.2 + i * 1.45, (R() - 0.5) * 0.25, 1.7);
+    } else if (kind === 'maple') { // 단풍이 섞인 둥근 나무
+      g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.34, 2.2, 8), bark), 0, 1.1, 0));
+      const autumnal = R() < 0.55;
+      for (let i = 0; i < 3; i++) { const e = branch(g, 1.9, (i / 3) * 6.28 + R(), 1.3, 0.6, 0.14, 0.07); blob(g, 1.2 + R() * 0.4, autumnal ? pick(autumn) : pick(leaves), e.x * 1.2, e.y + 0.7, e.z * 1.2, 0.85); }
+      blob(g, 1.6, autumnal ? pick(autumn) : pick(leaves), 0, 4.4, 0, 0.85);
+      if (autumnal) blob(g, 0.9, pick(leaves), (R() - 0.5) * 1.2, 3.6, (R() - 0.5) * 1.2, 0.85);
+    } else if (kind === 'cherry') { // 낮게 퍼진 분홍 꽃
+      g.add(at(mk(new THREE.CylinderGeometry(0.18, 0.3, 1.6, 8), barkDark), 0, 0.8, 0));
+      for (let i = 0; i < 4; i++) {
+        const e = branch(g, 1.5, (i / 4) * 6.28 + R() * 0.6, 1.6 + R() * 0.5, 0.9 + R() * 0.3, 0.13, 0.06, barkDark);
+        blob(g, 1.0 + R() * 0.4, pick(blossom), e.x * 1.1, e.y + 0.45, e.z * 1.1, 0.7);
+      }
+      blob(g, 1.4, pick(blossom), 0, 3.6, 0, 0.7);
+    } else if (kind === 'willow') { // 늘어진 가지(가는 띠를 둥글게 늘어뜨림)
+      g.add(at(mk(new THREE.CylinderGeometry(0.3, 0.5, 2.8, 9), barkDark), 0, 1.4, 0));
+      for (let i = 0; i < 4; i++) branch(g, 2.6, (i / 4) * 6.28 + R(), 1.8, 0.8, 0.16, 0.08, barkDark);
+      blob(g, 2.3, willowLeaf, 0, 4.9, 0, 0.55);
+      const strand = new THREE.BoxGeometry(0.16, 1, 0.05); strand.translate(0, -0.5, 0);
+      const N = 70, im = new THREE.InstancedMesh(strand, R() > 0.5 ? willowLeaf : willowLeaf2, N), Mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 + R() * 0.1, rr = 1.6 + R() * 1.4, L = 2.4 + R() * 1.6;
+        q.setFromEuler(e.set(Math.sin(a) * 0.08, -a, -Math.cos(a) * 0.08));
+        Mx.compose(new THREE.Vector3(Math.cos(a) * rr, 5.0 - rr * 0.25, Math.sin(a) * rr), q, new THREE.Vector3(1, L, 1));
+        im.setMatrixAt(i, Mx);
+      }
+      im.castShadow = true; im.receiveShadow = true; g.add(im);
+    } else { // round
+      g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.36, 2.6, 8), bark), 0, 1.3, 0));
+      const col = pick(leaves);
+      for (let i = 0; i < 4 + Math.floor(R() * 2); i++) { const a = R() * 6.28, d = i ? 0.9 + R() * 0.6 : 0; blob(g, 1.25 + R() * 0.6, i ? col : pick(leaves), Math.cos(a) * d, 3.4 + R() * 0.9 + (i ? 0 : 0.5), Math.sin(a) * d, 0.9); }
+    }
+    add(g); trees.push(g); colliders.push({ x, z, r: (kind === 'elm' || kind === 'oak' || kind === 'willow' ? 0.55 : 0.4) * k });
+  }
+  const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
+  const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
+  const randomKind = () => { let v = R() * KSUM; for (const [n, w] of KINDS) { if ((v -= w) < 0) return n; } return 'round'; };
   const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 31) && !busy(x, z, 1.6) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
-  for (let x = -70; x <= 38; x += 9) for (const z of [-57.3, 57.3]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 72) > 3) tree(x, z, 0.85 + R() * 0.25, 'elm');
-  for (let z = -48; z <= 48; z += 9) if (Math.abs(z) > 3) tree(-77.3, z, 0.85 + R() * 0.25, 'elm');
+  for (let x = -70; x <= 38; x += 9) for (const z of [-57.3, 57.3]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 72) > 3) tree(x, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
+  for (let z = -48; z <= 48; z += 9) if (Math.abs(z) > 3) tree(-77.3, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   let tries = 0;
   while (trees.length < 150 && tries++ < 6000) {
     const x = PARK.x0 + 4 + R() * (40 - PARK.x0 - 4), z = PARK.z0 + 4 + R() * (PARK.z1 - PARK.z0 - 8);
     const clump = Math.sin(x * 0.11) * Math.cos(z * 0.13) + Math.sin((x - z) * 0.05) * 0.6;
     if (clump < 0.1 && R() > 0.15) continue;
-    if (!treeOk(x, z, 5.5)) continue;
-    const r = R(); tree(x, z, 0.8 + R() * 0.45, r < 0.45 ? 'elm' : r < 0.8 ? 'round' : 'pine');
+    if (!treeOk(x, z, 4.4)) continue;
+    const pd = Math.hypot((x - POND.x) / (POND.rx + 5), (z - POND.z) / (POND.rz + 5));
+    tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? 'willow' : randomKind());
   }
   for (const [x, z] of [[47, -47], [47, 4], [47, 27.5], [74, 4], [74, 28]]) tree(x, z, 0.72, 'round');
   // 꽃 화단(분수 광장 둘레)
@@ -414,6 +511,7 @@ export function buildMap(scene) {
 
   return {
     benches, colliders, rects, trees, court, statics, busy, signs,
+    fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },
   };
