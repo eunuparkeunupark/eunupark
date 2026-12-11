@@ -24,6 +24,7 @@ const APPS = {
   fitness: { port: 8778, dir: 'apps/fitness' },
   group: { port: 8779, dir: 'apps/group' },
   services: { port: 8780, dir: 'apps/services' },
+  world: { port: 8782, dir: 'apps/world' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 

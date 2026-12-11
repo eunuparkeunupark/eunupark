@@ -440,3 +440,44 @@ test('group: 플랜은 멤버가, 통화 신호는 받는 사람만 읽는다', 
   await assertFails(getDocs(query(collection(user('mem'), 'group_groups/g1/call_signals'), where('to', '==', 'own'))), '남의 신호')
   await assertSucceeds(deleteDoc(doc(user('own'), 'group_groups/g1/call_signals/s1')))
 })
+
+/* ───────────── world (world_*) ───────────── */
+const wp = (over = {}) => ({ sess: 's1', name: 'Eunu Park', handle: 'eunupark', photo: '', x: 1.5, z: -2, ry: 0.3, sit: null, ts: 1, ...over })
+
+test('world: 접속자 표시는 본인 문서만 쓰고 로그인한 누구나 읽는다', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_players/u1'), wp()))
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_players/u1'), wp({ sit: '1:2', x: 3 })))
+  await assertSucceeds(getDoc(doc(user('u2'), 'world_players/u1')))
+  await assertSucceeds(getDocs(query(collection(user('u2'), 'world_players'), where('ts', '>', 0))))
+  await assertFails(getDoc(doc(anon(), 'world_players/u1')), '로그인 안 함')
+  await assertFails(setDoc(doc(user('u2'), 'world_players/u1'), wp()), '남의 문서')
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ admin: true })), '모르는 필드')
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ x: 'far' })), '위치가 숫자가 아님')
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ name: 'x'.repeat(81) })), '이름이 너무 김')
+  await assertFails(deleteDoc(doc(user('u2'), 'world_players/u1')), '남의 문서 지우기')
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'world_players/u1')))
+})
+
+test('world: P2P 신호는 보낸 사람 = 나, 받는 사람만 읽고 지운다', async () => {
+  await assertSucceeds(setDoc(doc(user('a'), 'world_signals/s1'), { from: 'a', to: 'b', data: '{}', ts: 1 }))
+  await assertFails(setDoc(doc(user('a'), 'world_signals/s2'), { from: 'b', to: 'a', data: '{}', ts: 1 }), '남인 척')
+  await assertFails(setDoc(doc(user('a'), 'world_signals/s3'), { from: 'a', to: 'b', data: 'x'.repeat(20000), ts: 1 }), '너무 큼')
+  await assertSucceeds(getDocs(query(collection(user('b'), 'world_signals'), where('to', '==', 'b'))))
+  await assertFails(getDocs(query(collection(user('c'), 'world_signals'), where('to', '==', 'b'))), '남의 신호')
+  await assertFails(getDoc(doc(user('c'), 'world_signals/s1')), '제3자')
+  await assertFails(deleteDoc(doc(user('c'), 'world_signals/s1')), '제3자가 지움')
+  await assertFails(updateDoc(doc(user('b'), 'world_signals/s1'), { data: '{"x":1}' }), '고치기 없음')
+  await assertSucceeds(deleteDoc(doc(user('b'), 'world_signals/s1')))
+})
+
+test('world: 채팅은 본인 uid 로 1~300자, 고치기 없음', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat/m1'), { uid: 'u1', name: 'James', text: '안녕', ts: 1 }))
+  await assertSucceeds(getDocs(query(collection(user('u2'), 'world_chat'))))
+  await assertFails(getDocs(query(collection(anon(), 'world_chat'))), '로그인 안 함')
+  await assertFails(setDoc(doc(user('u1'), 'world_chat/m2'), { uid: 'u2', name: 'x', text: 'hi', ts: 1 }), '남인 척')
+  await assertFails(setDoc(doc(user('u1'), 'world_chat/m3'), { uid: 'u1', name: 'x', text: '', ts: 1 }), '빈 글')
+  await assertFails(setDoc(doc(user('u1'), 'world_chat/m4'), { uid: 'u1', name: 'x', text: 'y'.repeat(301), ts: 1 }), '너무 김')
+  await assertFails(updateDoc(doc(user('u1'), 'world_chat/m1'), { text: 'edit' }), '고치기 없음')
+  await assertFails(deleteDoc(doc(user('u2'), 'world_chat/m1')), '남의 글 지우기')
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'world_chat/m1')))
+})

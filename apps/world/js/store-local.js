@@ -1,0 +1,37 @@
+// 로컬 데모 저장소: *.eunupark.com 밖(개발)이나 설정을 못 받았을 때. 같은 브라우저의 탭끼리 BroadcastChannel 로
+// 접속자·신호·채팅을 주고받으므로, 탭 두 개를 열면 멀티플레이(WebRTC 포함)를 그대로 시험할 수 있다.
+export function localStore(me) {
+  const bc = new BroadcastChannel('epworld-demo');
+  const players = new Map();
+  const PL = new Set(), SL = new Set(), CL = new Set();
+  const CHAT_KEY = 'epworld:chat';
+  let chat = (() => { try { return JSON.parse(localStorage.getItem(CHAT_KEY) || '[]'); } catch { return []; } })();
+  const rows = () => [...players.entries()].map(([id, r]) => ({ id, ...r }));
+  const emitP = () => PL.forEach((cb) => cb(rows()));
+  const emitC = () => CL.forEach((cb) => cb(chat.slice(-50)));
+  let n = 0;
+  bc.onmessage = ({ data: m }) => {
+    if (m.k === 'player') { m.row ? players.set(m.id, m.row) : players.delete(m.id); emitP(); }
+    else if (m.k === 'hello') { const mine = players.get(me.uid); if (mine) bc.postMessage({ k: 'player', id: me.uid, row: mine }); }
+    else if (m.k === 'signal') { if (m.to === me.uid) SL.forEach((cb) => cb({ id: 's' + ++n, from: m.from, to: m.to, data: m.data })); }
+    else if (m.k === 'chat') { chat.push(m.msg); emitC(); }
+  };
+  bc.postMessage({ k: 'hello' });
+  return {
+    me,
+    local: true,
+    players: (cb) => { PL.add(cb); setTimeout(() => cb(rows()), 0); return () => PL.delete(cb); },
+    setPlayer: async (row) => { const r = { ...row, ts: Date.now() }; players.set(me.uid, r); bc.postMessage({ k: 'player', id: me.uid, row: r }); emitP(); },
+    removePlayer: async () => { players.delete(me.uid); bc.postMessage({ k: 'player', id: me.uid, row: null }); },
+    signals: (cb) => { SL.add(cb); return () => SL.delete(cb); },
+    sendSignal: async (to, data) => { bc.postMessage({ k: 'signal', from: me.uid, to, data: JSON.stringify(data) }); },
+    dropSignal: () => {},
+    chat: (cb) => { CL.add(cb); setTimeout(() => cb(chat.slice(-50)), 0); return () => CL.delete(cb); },
+    say: async (text) => {
+      const msg = { id: 'm' + Date.now() + Math.random().toString(36).slice(2, 5), uid: me.uid, name: me.name, text, ts: Date.now() };
+      chat.push(msg); chat = chat.slice(-50);
+      try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); } catch {}
+      bc.postMessage({ k: 'chat', msg }); emitC();
+    },
+  };
+}

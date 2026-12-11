@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*)
 rules_version = '2';
 
 service cloud.firestore {
@@ -592,6 +592,43 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberIds'])
       );
       allow delete: if request.auth != null && resource.data.hostUid == request.auth.uid;
+    }
+
+    // ===== world (EP World: world_players/{uid}, world_signals/{id}, world_chat/{id}) =====
+    // 접속한 모두가 같은 공원. 접속자 표시(위치 포함)는 로그인한 누구나 읽고, 본인 문서만 쓴다.
+    // P2P 신호는 보낸 사람 = 나 로만 만들고, 받는 사람(또는 보낸 사람)만 읽고 지운다. 채팅은 본인 uid 로만, 수정 없음.
+    function worldPlayerOk(d) {
+      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'sit', 'ts'])
+        && d.name is string && d.name.size() <= 80
+        && (!('handle' in d) || (d.handle is string && d.handle.size() <= 40))
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 1000))
+        && (!('sess' in d) || (d.sess is string && d.sess.size() <= 40))
+        && (!('sit' in d) || d.sit == null || (d.sit is string && d.sit.size() <= 10))
+        && d.x is number && d.z is number && d.ts is number;
+    }
+    match /world_players/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && worldPlayerOk(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /world_signals/{id} {
+      allow read, delete: if request.auth != null
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.data is string && request.resource.data.data.size() < 20000;
+    }
+    match /world_chat/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
 
     // ===== WAE 가입자 목록 (wae_members/{uid}) =====

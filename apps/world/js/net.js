@@ -1,0 +1,183 @@
+// 접속한 모두가 같은 공원에 있다.
+//  · 접속자 목록: world_players/{uid} (10초마다 갱신, 35초 지나면 나간 것으로 본다). 위치도 함께 적지만 자주 쓰지 않는다.
+//  · 실시간 위치·동작·목소리 크기: WebRTC mesh P2P 데이터 채널(초당 10번). 신호는 world_signals(받는 사람만 읽고 지운다).
+//  · 음성: 같은 연결의 오디오 트랙. 마이크를 켜면 replaceTrack 으로 보낸다(재협상 없음). 멀수록 작게 들린다.
+// 협상은 "perfect negotiation"(apps/group/js/call.js 와 같은 방식). TURN 이 없어 일부 네트워크에서는 P2P 가 안 된다
+// (그때는 Firestore 위치로 10초마다만 움직인다). mesh 라서 동시 접속 ~10명 정도가 적당하다.
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+export const FRESH_MS = 35000;
+const sid = () => Math.random().toString(36).slice(2, 10);
+
+export function createNet({ store, getState, onChange }) {
+  const me = store.me;
+  const sess = sid();
+  const peers = new Map(); // uid → peer
+  const tries = new Map(); // uid → 다시 만든 횟수(실패가 이어지면 점점 늦게 다시 한다)
+  const remote = new Map(); // uid → {name, handle, x, y, z, ry, sit, hit, lvl, at(받은 시각), p2p}
+  let rows = [], mic = null, micOn = false, actx = null, meter = null, level = 0, closed = false;
+  const changed = () => onChange && onChange();
+
+  // ── 신호 ──
+  const send = (p, data) => store.sendSignal(p.uid, { ...data, sess, to: p.sess }).catch((e) => console.warn('world signal', e));
+
+  function makePeer(uid, remoteSess) {
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
+    p.tx = pc.addTransceiver('audio', { direction: 'sendrecv' });
+    if (mic && micOn) p.tx.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {});
+    p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
+    p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
+    p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
+    pc.onnegotiationneeded = async () => {
+      try { p.makingOffer = true; await pc.setLocalDescription(); send(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
+      catch (e) { console.warn('world offer', e); } finally { p.makingOffer = false; }
+    };
+    pc.onicecandidate = ({ candidate }) => { if (candidate) send(p, { type: 'ice', candidate: candidate.toJSON() }); };
+    pc.ontrack = ({ track }) => {
+      if (track.kind !== 'audio') return;
+      const el = new Audio(); el.autoplay = true; el.srcObject = new MediaStream([track]); el.volume = 0;
+      el.play().catch(() => {}); p.els.push(el);
+    };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.restartIce?.(); changed(); };
+    peers.set(uid, p);
+    return p;
+  }
+  function closePeer(uid) {
+    const p = peers.get(uid); if (!p) return;
+    try { p.dc && p.dc.close(); } catch {}
+    try { p.pc.close(); } catch {}
+    for (const el of p.els) el.srcObject = null;
+    peers.delete(uid); changed();
+  }
+  function onSignal(sig) {
+    store.dropSignal(sig.id);
+    if (closed) return;
+    let d; try { d = JSON.parse(sig.data); } catch { return; }
+    if (d.to !== sess) return; // 지난 접속의 신호
+    let p = peers.get(sig.from);
+    if (!p || p.sess !== d.sess) { if (p) closePeer(sig.from); p = makePeer(sig.from, d.sess); }
+    p.chain = p.chain.then(() => handle(p, d)).catch((e) => console.warn('world signal handle', e));
+  }
+  async function handle(p, d) {
+    const pc = p.pc;
+    if (d.type === 'sdp') {
+      const desc = d.desc;
+      const collision = desc.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
+      p.ignoreOffer = !p.polite && collision;
+      if (p.ignoreOffer) return;
+      await pc.setRemoteDescription(desc);
+      if (desc.type === 'offer') { await pc.setLocalDescription(); send(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
+    } else if (d.type === 'ice') {
+      try { await pc.addIceCandidate(d.candidate); } catch (e) { if (!p.ignoreOffer) console.warn('world ice', e); }
+    }
+  }
+
+  // ── 상태 ──
+  function onState(uid, m, p2p) {
+    const r = remote.get(uid) || { x: 0, y: 0, z: 0, ry: 0 };
+    if (!p2p && r.p2p && Date.now() - r.at < 3000) { // P2P 로 받고 있으면 Firestore 위치는 이름만 쓴다
+      Object.assign(r, { name: m.name ?? r.name, handle: m.handle ?? r.handle });
+      remote.set(uid, r); return;
+    }
+    Object.assign(r, {
+      name: m.name ?? r.name, handle: m.handle ?? r.handle,
+      x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
+      hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, at: Date.now(), p2p,
+    });
+    remote.set(uid, r);
+  }
+  function setRows(list) {
+    rows = list;
+    const now = Date.now();
+    const fresh = list.filter((r) => r.id !== me.uid && now - (r.ts || 0) < FRESH_MS);
+    for (const r of fresh) {
+      onState(r.id, r, false);
+      const p = peers.get(r.id);
+      if (p && p.sess !== r.sess) closePeer(r.id);
+      if (r.sess && !peers.get(r.id)) makePeer(r.id, r.sess);
+      // 협상이 멈춘 연결은 버리고 다시 만든다(양쪽이 같은 순간에 다시 하지 않게 기다리는 시간은 제각각)
+      const q = peers.get(r.id);
+      if (q && !(q.dc && q.dc.readyState === 'open') && now - q.born > q.patience) { tries.set(r.id, (tries.get(r.id) || 0) + 1); closePeer(r.id); makePeer(r.id, r.sess); }
+    }
+    for (const uid of [...remote.keys()]) if (!fresh.find((r) => r.id === uid)) { remote.delete(uid); closePeer(uid); }
+    changed();
+  }
+
+  const presence = (extra) => {
+    if (closed) return Promise.resolve();
+    const s = getState();
+    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
+    return store.setPlayer(row).catch((e) => console.warn('world presence', e));
+  };
+  const round = (v) => Math.round((+v || 0) * 100) / 100;
+
+  // 데이터 채널로 내 상태를 초당 10번(가만히 있으면 1초에 한 번)
+  let lastSent = '', lastAt = 0;
+  const tx = setInterval(() => {
+    const s = getState();
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20 };
+    const j = JSON.stringify(m), now = Date.now();
+    if (j === lastSent && now - lastAt < 1000) return;
+    lastSent = j; lastAt = now;
+    for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') { try { p.dc.send(j); } catch {} }
+  }, 100);
+
+  // ── 마이크 + 내 목소리 크기 ──
+  async function setMic(on) {
+    if (on && !mic) {
+      try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+      catch { mic = null; return false; }
+      try {
+        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+        const an = actx.createAnalyser(); an.fftSize = 512; actx.createMediaStreamSource(mic).connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        meter = setInterval(() => {
+          if (!micOn) { level = 0; return; }
+          an.getByteTimeDomainData(buf);
+          let s = 0; for (const v of buf) { const x = (v - 128) / 128; s += x * x; }
+          const rms = Math.sqrt(s / buf.length);
+          level = Math.max(0, Math.min(1, (rms - 0.02) * 9));
+        }, 60);
+      } catch {}
+    }
+    micOn = !!on && !!mic;
+    const track = mic && mic.getAudioTracks()[0];
+    if (track) track.enabled = micOn;
+    for (const p of peers.values()) p.tx.sender.replaceTrack(micOn ? track : null).catch(() => {});
+    if (!micOn) level = 0;
+    changed();
+    return micOn;
+  }
+  // 거리 따라 들리는 크기(0~28m), 브라우저가 자동 재생을 막았으면 첫 터치 때 다시 튼다
+  function mixAudio(meX, meZ) {
+    for (const [uid, p] of peers) {
+      const r = remote.get(uid); if (!r) continue;
+      const d = Math.hypot(r.x - meX, r.z - meZ), v = Math.max(0, Math.min(1, 1.15 - d / 24));
+      for (const el of p.els) el.volume = v;
+    }
+  }
+  const unlock = () => { for (const p of peers.values()) for (const el of p.els) el.paused && el.play().catch(() => {}); };
+  addEventListener('pointerdown', unlock);
+
+  // ── 시작 ──
+  const unsigs = store.signals(onSignal);
+  const unplayers = store.players(setRows);
+  presence();
+  const hb = setInterval(() => presence(), 10000);
+  const recheck = setInterval(() => setRows(rows), 5000);
+  const leave = () => {
+    if (closed) return; closed = true;
+    clearInterval(hb); clearInterval(tx); clearInterval(recheck); clearInterval(meter);
+    unsigs && unsigs(); unplayers && unplayers();
+    for (const uid of [...peers.keys()]) closePeer(uid);
+    store.removePlayer();
+  };
+  addEventListener('pagehide', leave);
+
+  return {
+    remote, peers,
+    get level() { return level; },
+    get micOn() { return micOn; },
+    setMic, presence, mixAudio, leave,
+  };
+}

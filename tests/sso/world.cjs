@@ -1,0 +1,138 @@
+// World(EP World) SSO + Firestore(world_players·world_signals·world_chat) + 공통 셸 브라우저 테스트
+// Firestore 는 페이지 안의 작은 메모리 가짜(group.cjs 와 같은 것)로 바꾼다. 3D 는 SwiftShader(WebGL)로 그린다.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const base = 'http://world.eunupark.com:8782';
+const FAKE = {
+  'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
+  'firebase-auth.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
+    const auth={currentUser:saved, authStateReady: async()=>{}};
+    const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
+    export const getAuth=()=>auth;
+    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser={uid:'u1',displayName:null,email:null,photoURL:null};persist();return{}};
+    export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist()};`,
+  'firebase-firestore.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    const D=window.__fdb=window.__fdb||{docs:JSON.parse(JSON.stringify(window.__seed||{})),subs:new Set(),n:0};
+    const id=()=>'id'+(++D.n)+Math.random().toString(36).slice(2,6);
+    const SENT=k=>v=>({__op:k,v});
+    export const arrayUnion=(...v)=>({__op:'union',v}), arrayRemove=(...v)=>({__op:'remove',v}), deleteField=()=>({__op:'del'});
+    export const getFirestore=()=>({});
+    export const collection=(d,...p)=>({kind:'col',path:(d&&d.path?[d.path,...p]:p).join('/')});
+    export const doc=(d,...p)=>{const parts=d&&d.kind==='col'?[d.path,...p]:p; if(d&&d.kind==='col'&&!p.length)parts.push(id()); const path=parts.join('/'); return{kind:'doc',path,id:path.split('/').pop()}};
+    export const where=(f,op,v)=>({t:'where',f,op,v}), orderBy=(f,dir)=>({t:'order',f,dir}), limit=n=>({t:'limit',n}), limitToLast=n=>({t:'last',n});
+    export const query=(c,...q)=>({kind:'q',path:c.path,q});
+    const get=(o,f)=>f.split('.').reduce((a,k)=>a==null?a:a[k],o);
+    const apply=(cur,data)=>{const o=JSON.parse(JSON.stringify(cur||{}));for(const[k,v]of Object.entries(data)){const ks=k.split('.');let t=o;for(const x of ks.slice(0,-1))t=t[x]=t[x]||{};const last=ks[ks.length-1];
+      if(v&&v.__op==='del')delete t[last];else if(v&&v.__op==='union')t[last]=[...new Set([...(t[last]||[]),...v.v])];else if(v&&v.__op==='remove')t[last]=(t[last]||[]).filter(x=>!v.v.includes(x));else t[last]=v;}return o;};
+    const snapDoc=(path)=>({id:path.split('/').pop(),exists:()=>path in D.docs,data:()=>D.docs[path]&&JSON.parse(JSON.stringify(D.docs[path]))});
+    const run=(r)=>{if(r.kind==='doc')return snapDoc(r.path);
+      const pre=r.path+'/';let rows=Object.keys(D.docs).filter(p=>p.startsWith(pre)&&!p.slice(pre.length).includes('/'));
+      for(const c of r.q||[]){if(c.t==='where')rows=rows.filter(p=>{const v=get(D.docs[p],c.f);return c.op==='array-contains'?(v||[]).includes(c.v):c.op==='=='?v===c.v:c.op==='>'?v>c.v:c.op==='>='?v>=c.v:true});}
+      const o=(r.q||[]).find(c=>c.t==='order');if(o)rows.sort((a,b)=>((get(D.docs[a],o.f)>get(D.docs[b],o.f))-(get(D.docs[a],o.f)<get(D.docs[b],o.f)))*(o.dir==='desc'?-1:1));
+      const l=(r.q||[]).find(c=>c.t==='limit');if(l)rows=rows.slice(0,l.n);const ll=(r.q||[]).find(c=>c.t==='last');if(ll)rows=rows.slice(-ll.n);
+      const docs=rows.map(snapDoc);return{docs,docChanges:()=>docs.map(d=>({type:'added',doc:d})),empty:!docs.length,size:docs.length};};
+    const key=x=>JSON.stringify(x.docs?x.docs.map(d=>[d.id,d.data()]):[x.exists(),x.data()]);
+    const fire=s=>{if(!D.subs.has(s))return;const x=run(s.r),k=key(x);if(k===s.k)return;s.k=k;s.cb(x)};
+    const notify=()=>{for(const s of [...D.subs])setTimeout(()=>fire(s),0)};
+    const w=(op,path,data)=>{st().writes.push(op+':'+path+(data?'|'+Object.keys(data).sort().join(','):''));
+      if(op==='del')delete D.docs[path];else if(op==='set')D.docs[path]=apply({},data);else{if(!(path in D.docs))throw new Error('not-found');D.docs[path]=apply(D.docs[path],data);}};
+    export const getDoc=async r=>{st().reads.push(r.path);return snapDoc(r.path)};
+    export const getDocs=async r=>run(r);
+    export const setDoc=async(r,d,o)=>{w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d);notify()};
+    export const updateDoc=async(r,d)=>{w('upd',r.path,d);notify()};
+    export const deleteDoc=async r=>{w('del',r.path);notify()};
+    export const writeBatch=()=>{const ops=[];const b={set:(r,d,o)=>(ops.push(()=>w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d)),b),update:(r,d)=>(ops.push(()=>w('upd',r.path,d)),b),delete:r=>(ops.push(()=>w('del',r.path)),b),commit:async()=>{ops.forEach(f=>f());notify()}};return b};
+    export const onSnapshot=(r,cb,err)=>{const s={r,cb,k:null};D.subs.add(s);setTimeout(()=>fire(s),0);return()=>D.subs.delete(s)};
+    export const serverTimestamp=()=>Date.now();`,
+};
+async function setup(ctx, { session, authDown, seed }) {
+  const page = await ctx.newPage(); const errors = [], reqs = [];
+  page.on('pageerror', e => errors.push(e.message));
+  if (seed) await page.addInitScript(seed);
+  await page.route('**/*', r => {
+    const u = new URL(r.request().url());
+    if (['world.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
+    if (u.hostname === 'auth.eunupark.com') {
+      reqs.push(r.request().method() + ' ' + u.pathname);
+      if (authDown && u.pathname !== '/client.js') return r.abort();
+      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+      if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
+      if (u.pathname === '/api/session') return J(session.value);
+      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
+      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
+    }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return r.continue();
+    return r.abort();
+  });
+  return { page, errors, reqs };
+}
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+// 다른 접속자 한 명(방금 갱신)과 지난 채팅 하나
+const SEED = () => { const now = Date.now(); window.__seed = {
+  'world_players/u2': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now },
+  'world_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 0, z: 5, ry: 0, sit: null, ts: now - 50000 },
+  'world_chat/m1': { uid: 'u2', name: 'James', text: '안녕', ts: now - 1000 },
+}; };
+const writes = (page) => page.evaluate(() => window.__fb.writes);
+(async () => {
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: SEED });
+    await page.goto(base + '/'); await page.waitForTimeout(3500);
+    const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
+    const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
+    rec('W1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 World, 3D 공원 시작',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'World' && /World/.test(logo || '') && await page.evaluate(() => !!window.__world) && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+    const me = await page.evaluate(() => window.__fdb.docs['world_players/u1']);
+    rec('W2 접속 표시 → world_players/u1 에 이름(세션)·핸들(이메일 앞)·세션 id·위치·ts',
+      me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
+    const others = await page.evaluate(() => ({ remote: [...window.__world.net.remote.keys()], tags: [...document.querySelectorAll('#tags .tag')].map((t) => t.textContent) }));
+    rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표 James @james), 35초 넘은 사람은 안 보임, 나에게 P2P 연결 시도(신호 보냄)',
+      JSON.stringify(others.remote) === '["u2"]' && others.tags.some((t) => /James@james/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
+      && (await writes(page)).some((w) => /^set:world_signals\/[^|]+\|data,from,to,ts$/.test(w)), { others, w: await writes(page) });
+    const log0 = await page.evaluate(() => document.querySelector('.chat-log').textContent);
+    await page.keyboard.press('Tab'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    const chat = await page.evaluate(() => Object.entries(window.__fdb.docs).filter(([k]) => /^world_chat\//.test(k)).map(([, v]) => v));
+    const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);
+    rec('W4 채팅: 지난 메시지 보임, Tab → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
+      /James: 안녕/.test(log0) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
+    const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
+    await page.keyboard.down('w'); await page.waitForTimeout(700); await page.keyboard.up('w');
+    await page.keyboard.press('Control'); await page.waitForTimeout(200);
+    const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
+    rec('W5 W 로 걷고 Ctrl 로 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && p1.view === 'first', { p0, p1 });
+    await signOut(page); await page.waitForTimeout(1500);
+    rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
+    await page.goto(base + '/'); await page.waitForTimeout(2500);
+    const gated = await gateShown(page);
+    const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
+    await clickGateLogin(page); await nav;
+    rec('W7 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), gated, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const session = { value: U };
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
+    session.value = { user: null };
+    s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
+    const fb = await s.page.evaluate(() => window.__fb);
+    rec('W8 다른 곳에서 로그아웃 → 새로고침하면 Firebase 로그아웃 + 로그인 화면', fb.calls.includes('signOut') && await gateShown(s.page), { calls: fb.calls }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const session = { value: U };
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
+    s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
+    rec('W9 인증 서버 장애 → 로그아웃으로 보지 않음(로그인 게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8782/?name=Tester'); await page.waitForTimeout(3000);
+    const tag = await page.evaluate(() => document.querySelector('#tags .tag.me')?.textContent);
+    rec('W10 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 같은 브라우저 탭끼리 공유하는 데모',
+      reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester@tester', { reqs, errors, tag }); await ctx.close(); }
+  await browser.close();
+  for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
+})();

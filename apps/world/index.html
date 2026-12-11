@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>World</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<style>
+/* 화면 전체가 3D 공원. 위: 로고(왼쪽)·아바타(오른쪽), 로고 아래 마이크, 왼쪽 아래 채팅, 모바일은 조이스틱·버튼. */
+:root{ --w-app:#3b7a3a; --sh:0 1px 2px rgba(0,0,0,.12),0 4px 14px rgba(0,0,0,.16); }
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fc5e8;font-family:var(--w-font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#c{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none;outline:none}
+.top{position:fixed;left:0;right:0;top:0;height:var(--w-header-h);padding:calc(env(safe-area-inset-top,0px)) 20px 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
+.top>*{pointer-events:auto}
+.top .w-logo{filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
+.hbtn{position:fixed;left:20px;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 4px);width:52px;height:52px;border-radius:16px;border:0;background:#fff;box-shadow:var(--sh);display:flex;align-items:center;justify-content:center;color:#16181d;z-index:5;transition:transform .1s}
+.hbtn:active{transform:scale(.95)}
+.hbtn svg{width:24px;height:24px}
+#mic .on-i{display:none}
+#mic.on{background:#16181d;color:#fff}
+#mic.on .on-i{display:block}
+#mic.on .off-i{display:none}
+
+/* 이름표 */
+#tags{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:15px;line-height:1.2;color:#111;text-align:center;white-space:nowrap;text-shadow:0 0 6px rgba(255,255,255,.7);will-change:transform}
+.tag span{font-size:13px}
+
+/* 채팅 */
+#chat{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 40px));border-radius:22px;background:rgba(0,0,0,.3);color:#fff;padding:12px 16px;z-index:4;transition:opacity .4s,background .2s;opacity:.55;cursor:text}
+#chat.lively,#chat.open{opacity:1}
+#chat.open{background:rgba(0,0,0,.42)}
+.chat-log{max-height:126px;overflow-y:auto;font-size:14px;line-height:1.45;scrollbar-width:none}
+.chat-log::-webkit-scrollbar{display:none}
+#chat.open .chat-log{max-height:220px}
+.chat-log:empty::before{content:"Tab to chat";color:rgba(255,255,255,.7)}
+.touch .chat-log:empty::before{content:"Chat"}
+.msg{overflow-wrap:anywhere}
+#chat form{display:none;margin-top:8px}
+#chat.open form{display:block}
+#chat input{width:100%;border:0;border-radius:12px;padding:9px 12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:14px;outline:none;-webkit-user-select:text;user-select:text}
+#chat input::placeholder{color:rgba(255,255,255,.65)}
+
+#nogl{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:16px;font-weight:600;color:#16181d;z-index:3}
+#hint{position:fixed;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#fff;border-radius:12px;padding:8px 14px;font-size:13px;font-weight:600;box-shadow:var(--sh);pointer-events:none;z-index:3;white-space:pre}
+
+/* 모바일 조작(사진 3 + 앉기·시점) */
+#touch{display:none}
+.touch #touch{display:block}
+.joy{position:fixed;left:calc(28px + env(safe-area-inset-left,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px));width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:var(--sh);touch-action:none;z-index:4}
+.knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.22);pointer-events:none}
+.tb{position:fixed;border:0;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:var(--sh);font-weight:700;color:#111;touch-action:none;z-index:4;display:flex;align-items:center;justify-content:center}
+.tb:active{transform:scale(.94);background:#fff}
+.tb.hit{right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(118px + env(safe-area-inset-bottom,0px));width:92px;height:92px;font-size:22px}
+.tb.jump{right:calc(118px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:92px;height:92px;font-size:20px}
+.tb.sit{right:calc(150px + env(safe-area-inset-right,0px));bottom:calc(140px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:14px;opacity:.55}
+.tb.sit.ready{opacity:1;background:#fff;box-shadow:0 0 0 3px var(--w-app),var(--sh)}
+.tb.view{right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px));width:62px;height:62px;font-size:13px}
+.touch #chat{left:calc(196px + env(safe-area-inset-left,0px));width:min(300px,calc(100vw - 440px));min-width:180px}
+@media (max-width:640px){
+  .touch #chat{left:20px;right:auto;bottom:auto;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 4px);margin-left:64px;width:calc(100vw - 104px);min-width:0}
+}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="tags"></div>
+<header class="top">
+  <span class="w-logo" aria-label="World"><span class="w-logo-name">World</span></span>
+  <div id="account"></div>
+</header>
+<button type="button" class="hbtn" id="mic" aria-pressed="false" title="Mic off" aria-label="Microphone">
+  <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.3 5.5M12 19v3M3 3l18 18"/></svg>
+  <svg class="on-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+</button>
+<div id="chat">
+  <div class="chat-log"></div>
+  <form autocomplete="off"><input maxlength="300" placeholder="Message" enterkeyhint="send"></form>
+</div>
+<div id="hint" hidden></div>
+<div id="nogl" hidden>This browser can't show 3D. Turn on hardware acceleration or try another browser.</div>
+<div id="touch">
+  <div class="joy"><div class="knob"></div></div>
+  <button type="button" class="tb hit" data-act="hit">Hit</button>
+  <button type="button" class="tb jump" data-act="jump">Jump</button>
+  <button type="button" class="tb sit" data-act="sit">Sit</button>
+  <button type="button" class="tb view" data-act="view">View</button>
+</div>
+
+<script type="module">
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 world_* 컬렉션(firebase/firestore.rules 의 world 구역).
+// *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 같은 브라우저 탭끼리만 공유하는 데모로 동작한다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+let sso = null;
+const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function startLocal() {
+  const [{ start }, { localStore }] = await Promise.all([import('./js/main.js'), import('./js/store-local.js')]);
+  const q = new URLSearchParams(location.search);
+  let uid = sessionStorage.getItem('epworld:uid');
+  if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
+  const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
+  mountProfile(document.getElementById('account'), { user: { name }, onSignOut: () => location.reload() });
+  start(localStore({ uid, name, handle: handleOf(null, name), photo: '' }));
+}
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
+  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '' };
+  mountProfile(document.getElementById('account'), {
+    user: { name: me.name, picture: me.photo },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const [{ start }, { fireStore }] = await Promise.all([import('./js/main.js'), import('./js/store-fire.js')]);
+  start(fireStore(F, db, me));
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); startLocal(); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); startLocal(); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+</body>
+</html>

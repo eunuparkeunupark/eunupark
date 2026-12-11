@@ -12,6 +12,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | imageedit | `apps/imageedit` | static (single HTML) | Image Edit — Lightroom-style photo editor (WebGL develop, presets, history, export) — SSO + Firestore `imageedit_users/{uid}/projects`·`presets`, originals in IndexedDB |
 | fitness | `apps/fitness` | static (single HTML) + `api/plan` | Fitness — AI weekly workout split from goal + daily time (Claude, env `ANTHROPIC_API_KEY`) — SSO + Firestore `fitness_users/{uid}/plans/main` |
 | group | `apps/group` | static (HTML + ES modules) | Group — groups with chat channels, WebRTC voice/video calls (Firestore signaling, STUN only) and a plan calendar; join by invite link/code — SSO + Firestore `group_groups/{gid}/…`, `group_invites/{code}` |
+| world | `apps/world` | static (HTML + ES modules, three.js) | EP World — a 3D park where everyone online walks around together (meant to replace the Games lobby): third/first person (Ctrl), benches (Shift), chat (Tab), mic (head grows while you talk), mobile joystick/buttons. Presence + chat in Firestore `world_players`/`world_chat`, movement and voice over WebRTC mesh P2P (signals in `world_signals`, STUN only). Courts are decoration for now |
 | video | `apps/video` | static (single HTML) | EPVIDEO video editor — SSO + Firestore `video_users/{uid}/projects`, media in IndexedDB, MP4 export (WebCodecs) |
 | games | `apps/games` | static | no Firebase |
 | connect | `apps/connect` | static + Firebase rules | whyconnect.eunupark.com |
