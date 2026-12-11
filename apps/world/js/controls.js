@@ -1,8 +1,12 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 드래그 시점, 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Ctrl(또는 V) 시점 전환, Tab·Enter 채팅.
+// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Ctrl(또는 V) 시점 전환(뒤 → 앞 → 1인칭), Tab·Enter 채팅.
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
-  const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false };
+  const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false, locked: false };
+  const SENS = 0.0024;
+  const lockable = !!canvas.requestPointerLock;
+  document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; document.documentElement.classList.toggle('locked', I.locked); });
+  document.addEventListener('mousemove', (e) => { if (!I.locked) return; I.yaw -= (e.movementX || 0) * SENS; I.pitch -= (e.movementY || 0) * SENS; });
   const fire = (name) => on[name] && on[name]();
   let ctrlAlone = false;
 
@@ -42,10 +46,15 @@ export function createControls({ canvas, touchRoot, on }) {
     drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: e.pointerType });
     canvas.setPointerCapture?.(e.pointerId);
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    if (e.pointerType === 'mouse' && !I.locked && lockable && !I.touch) { // 첫 클릭은 마우스 잠금만(Hit 아님)
+      drags.get(e.pointerId).lockClick = true;
+      try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch {}
+      return;
+    }
     if (e.pointerType === 'mouse' && e.button === 0) on.press && on.press('mouse');
   });
   canvas.addEventListener('pointermove', (e) => {
-    const d = drags.get(e.pointerId); if (!d) return;
+    const d = drags.get(e.pointerId); if (!d || I.locked) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.moved = true; if (d.type === 'mouse' && d.btn === 0) on.cancel && on.cancel('mouse'); }
     if (!d.moved) return;
@@ -55,6 +64,7 @@ export function createControls({ canvas, touchRoot, on }) {
   const end = (e) => {
     const d = drags.get(e.pointerId); if (!d) return;
     drags.delete(e.pointerId);
+    if (d.lockClick) return;
     if (d.type === 'mouse' && d.btn === 0) on.release && on.release('mouse', d.moved);
   };
   canvas.addEventListener('pointerup', end);
@@ -93,6 +103,7 @@ export function createControls({ canvas, touchRoot, on }) {
 
   return {
     I,
+    unlock() { if (I.locked) document.exitPointerLock(); },
     // 이동 입력(-1..1): mx 오른쪽, mz 앞
     read() {
       let mx = 0, mz = 0;

@@ -110,8 +110,10 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 15000, polling: 200 }).catch(() => {});
     await page.keyboard.up('w');
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
+    const vFront = await page.evaluate(() => window.__world.view);
+    await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
-    rec('W5 W 로 걷고 Ctrl 로 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && p1.view === 'first', { p0, p1 });
+    rec('W5 W 로 걷고 Ctrl 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
     await signOut(page); await page.waitForTimeout(1500);
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
