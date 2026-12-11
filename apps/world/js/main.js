@@ -7,7 +7,7 @@ import { buildMap, WALK } from './map.js';
 import { buildCity } from './city.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
-import { makeAvatar } from './avatar.js';
+import { makeAvatar, lookOf } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
@@ -188,6 +188,20 @@ export function start(store) {
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
   const chat = createChat({ root: $('chat'), store });
 
+  // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
+  const people = { el: $('people'), list: $('people').querySelector('.list'), more: $('people').querySelector('.more'), key: '' };
+  const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function paintPeople() {
+    const all = [{ uid: me.uid, name: me.name || 'Me', me: true }, ...[...net.remote].map(([uid, r]) => ({ uid, name: r.name || 'Guest' })).sort((a, b) => a.name.localeCompare(b.name))];
+    const open = chat.open, shown = open ? all : all.slice(0, 5), extra = all.length - shown.length;
+    people.el.classList.toggle('open', open);
+    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name).join('|') + extra;
+    if (key === people.key) return; people.key = key;
+    people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><i class="face" style="--c:${lookOf(p.uid).torso}"></i><span>${escH(p.name)}</span></div>`).join('');
+    people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
+  }
+  paintPeople(); setInterval(paintPeople, 400);
+
   // 서버(Firestore)에 막히면 Offline. ?debug 면 오른쪽 아래에 접속자 수·연결 수·마지막 오류
   let lastErr = null;
   const offline = $('offline'), dbg = $('dbg'), debug = /[?&]debug\b/.test(location.search);
@@ -282,13 +296,19 @@ export function start(store) {
 
   // ── 루프 ──
   let last = performance.now(), t = 0, paintT = 0;
+  const ovCam = { on: false, p: new THREE.Vector3(), l: new THREE.Vector3() };
   function frame(nowMs) {
     const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs; t += dt;
     const inp = controls.read();
     const act = active();
     const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
-    camYaw += inp.yaw;
-    camPitch = view === 'first' ? Math.max(-1.5, Math.min(1.5, camPitch + inp.pitch)) : Math.max(-1.2, Math.min(1.2, camPitch + inp.pitch));
+    // 경기가 고정 카메라(배드민턴 코트 시점)를 쓰면 마우스는 조준점으로 가고, 이동 기준은 그 카메라 방향
+    let ov = act && view === 'back' && act.overhead ? act.overhead() : null;
+    if (ov) { act.aim(inp.yaw, inp.pitch); camYaw = ov.yaw; }
+    else {
+      camYaw += inp.yaw;
+      camPitch = view === 'first' ? Math.max(-1.5, Math.min(1.5, camPitch + inp.pitch)) : Math.max(-1.2, Math.min(1.2, camPitch + inp.pitch));
+    }
 
     // 이동(카메라 방향 기준)
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
@@ -312,7 +332,7 @@ export function start(store) {
     if (!P.sit) { collide(act); fountainEdge(feet); }
     const g1 = fountainGround(P.x, P.z);
     P.y = Math.max(0, feet - g1);
-    P.vy -= GRAV * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
+    P.vy -= GRAV * (act && act.grav ? act.grav() : 1) * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
     P.hitT = Math.max(0, P.hitT - dt);
     if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; const c = P.feedCat || cat.nearest(P.x, P.z); c.feed(P.x, P.z, Math.atan2(c.pos.x - P.x, c.pos.z - P.z)); } }
     P.petT = Math.max(0, P.petT - dt);
@@ -347,14 +367,22 @@ export function start(store) {
       const moving = r.p2p ? r.moving : Math.hypot(r.x - o.x, r.z - o.z) > 0.15;
       const og = groundAt(o.x, o.z);
       o.av.g.position.set(o.x, o.y + og, o.z); o.av.g.rotation.y = o.ry;
-      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: r.lvl || 0, pose: r.pose, hand: r.hand, swing: r.swing, pitch: r.pitch || 0, wet: r.wet || 0, shake: r.shake || 0 });
+      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: Math.max(r.lvl || 0, r.heard || 0), pose: r.pose, hand: r.hand, swing: r.swing, pitch: r.pitch || 0, wet: r.wet || 0, shake: r.shake || 0 });
       wetFx(o.av, o.x, o.y + og, o.z, r.wet || 0, r.shake || 0, og, dt);
     }
     for (const [uid, o] of others) if (!net.remote.has(uid)) { o.av.dispose(); others.delete(uid); }
 
     // 카메라
     const camView = act && view === 'front' ? 'back' : view;
-    if (camView === 'back' || camView === 'front') {
+    ov = ov && act.overhead();
+    if (ov) { // 고정 카메라: 부드럽게 따라간다(원작 k = 1 - e^-6dt)
+      const k = ovCam.on ? 1 - Math.exp(-6 * dt) : 1; ovCam.on = true;
+      ovCam.p.lerp(v3.set(...ov.pos), k); ovCam.l.lerp(v3.set(...ov.look), k);
+      camera.position.copy(ovCam.p); camera.lookAt(ovCam.l);
+      if (camera.fov !== ov.fov) { camera.fov = ov.fov; camera.updateProjectionMatrix(); }
+    } else if (ovCam.on) { ovCam.on = false; resize(); }
+    if (ov) { /* 위에서 정함 */ }
+    else if (camView === 'back' || camView === 'front') {
       const sgn = camView === 'front' ? -1 : 1;
       let elev = Math.max(-0.35, Math.min(1.25, 0.22 - camPitch * sgn));
       if (act) elev = Math.max(elev, 0.45); // 경기 중에는 머리 너머로 상대가 보이게
@@ -394,6 +422,7 @@ export function start(store) {
     city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera);
     net.mixAudio(P.x, P.z);
     look.follow(P.x + fx * 6, P.z + fz * 6);
+    look.sky(camera);
 
     // 미니게임
     let padHint = null;

@@ -13,7 +13,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const sess = sid();
   const peers = new Map(); // uid → peer
   const tries = new Map(); // uid → 다시 만든 횟수(실패가 이어지면 점점 늦게 다시 한다)
-  const remote = new Map(); // uid → {name, handle, x, y, z, ry, sit, hit, lvl, at(받은 시각), p2p}
+  const remote = new Map(); // uid → {name, handle, x, y, z, ry, sit, hit, lvl(보낸 쪽이 잰 목소리), heard(내가 받은 소리로 잰 목소리), at(받은 시각), p2p}
   let rows = [], mic = null, micOn = false, actx = null, meter = null, level = 0, closed = false;
   const changed = () => onChange && onChange();
 
@@ -41,8 +41,11 @@ export function createNet({ store, getState, onChange, onMessage }) {
     pc.onicecandidate = ({ candidate }) => { if (candidate) send(p, { type: 'ice', candidate: candidate.toJSON() }); };
     pc.ontrack = ({ track }) => {
       if (track.kind !== 'audio') return;
-      const el = new Audio(); el.autoplay = true; el.srcObject = new MediaStream([track]); el.volume = 0;
+      const ms = new MediaStream([track]);
+      const el = new Audio(); el.autoplay = true; el.srcObject = ms; el.volume = 0;
       el.play().catch(() => {}); p.els.push(el);
+      // 받은 목소리 크기를 내 쪽에서도 잰다(데이터 채널로 오는 lvl 이 끊기거나 상대 쪽 측정이 멈춰도 머리가 움직이게)
+      try { const c = ctx(); p.src = c.createMediaStreamSource(ms); p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.an); } catch {}
     };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.restartIce?.(); changed(); };
     peers.set(uid, p);
@@ -53,6 +56,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
     try { p.dc && p.dc.close(); p.rc && p.rc.close(); } catch {}
     try { p.pc.close(); } catch {}
     for (const el of p.els) el.srcObject = null;
+    try { p.src && p.src.disconnect(); } catch {}
+    const r = remote.get(uid); if (r) r.heard = 0;
     peers.delete(uid); changed();
   }
   function onSignal(sig) {
@@ -131,23 +136,31 @@ export function createNet({ store, getState, onChange, onMessage }) {
     for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') { try { p.dc.send(j); } catch {} }
   }, 50);
 
-  // ── 마이크 + 내 목소리 크기 ──
+  // ── 마이크 + 목소리 크기(내 것, 그리고 받은 다른 사람들 것) ──
+  // AudioContext 는 사용자 동작 안에서 만들고 깨워야 한다(Safari·iOS 는 await 뒤에 만들면 멈춘 채라 크기가 늘 0)
+  function ctx() {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  }
+  const buf = new Uint8Array(512);
+  const loud = (an) => {
+    an.getByteTimeDomainData(buf);
+    let s = 0; for (const v of buf) { const x = (v - 128) / 128; s += x * x; }
+    return Math.max(0, Math.min(1, (Math.sqrt(s / buf.length) - 0.02) * 9));
+  };
+  let micAn = null;
+  meter = setInterval(() => {
+    if (actx && actx.state === 'suspended') return;
+    level = micOn && micAn ? loud(micAn) : 0;
+    for (const [uid, p] of peers) { const r = remote.get(uid); if (r && p.an) r.heard = loud(p.an); }
+  }, 60);
   async function setMic(on) {
+    if (on) { try { ctx(); } catch {} }
     if (on && !mic) {
       try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
       catch { mic = null; return false; }
-      try {
-        actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-        const an = actx.createAnalyser(); an.fftSize = 512; actx.createMediaStreamSource(mic).connect(an);
-        const buf = new Uint8Array(an.fftSize);
-        meter = setInterval(() => {
-          if (!micOn) { level = 0; return; }
-          an.getByteTimeDomainData(buf);
-          let s = 0; for (const v of buf) { const x = (v - 128) / 128; s += x * x; }
-          const rms = Math.sqrt(s / buf.length);
-          level = Math.max(0, Math.min(1, (rms - 0.02) * 9));
-        }, 60);
-      } catch {}
+      try { const c = ctx(); micAn = c.createAnalyser(); micAn.fftSize = 512; c.createMediaStreamSource(mic).connect(micAn); } catch {}
     }
     micOn = !!on && !!mic;
     const track = mic && mic.getAudioTracks()[0];
@@ -165,7 +178,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       for (const el of p.els) el.volume = v;
     }
   }
-  const unlock = () => { for (const p of peers.values()) for (const el of p.els) el.paused && el.play().catch(() => {}); };
+  const unlock = () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) for (const el of p.els) el.paused && el.play().catch(() => {}); };
   addEventListener('pointerdown', unlock);
 
   // ── 시작 ──

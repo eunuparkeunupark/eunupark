@@ -113,23 +113,36 @@ export function setupLook(renderer, scene) {
   }, { aniso: 1 });
   scene.fog = new THREE.Fog(C.haze, 70, 260);
   scene.add(new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95));
-  const sun = new THREE.DirectionalLight('#ffe6be', 3.2);
-  const DIR = new THREE.Vector3(-0.55, 1, 0.62).normalize();
+  // 해는 하늘에 보이는 높이(약 34°)에 둔다. 빛과 하늘의 해가 같은 방향이라 그림자는 해 반대쪽으로 진다
+  const sun = new THREE.DirectionalLight('#ffe6be', 3.9);
+  const DIR = new THREE.Vector3(-0.55, 0.56, 0.62).normalize();
   sun.castShadow = true;
   const mobile = navigator.maxTouchPoints > 0;
   const sm = mobile ? 2048 : 4096; sun.shadow.mapSize.set(sm, sm);
   const S = mobile ? 26 : 34, c = sun.shadow.camera;
-  c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 160;
+  c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 260;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
   scene.add(sun); scene.add(sun.target);
   const texel = (2 * S) / sm;
+  // 하늘의 해: 빛나는 원반 + 둘레의 빛무리. 안개·톤매핑을 받지 않고 늘 카메라에서 같은 거리(하늘 끝)에 그린다
+  const sunTex = canvasTex(256, 256, (x) => {
+    const g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+    g.addColorStop(0, 'rgba(255,255,250,1)'); g.addColorStop(0.16, 'rgba(255,252,236,1)'); g.addColorStop(0.2, 'rgba(255,240,200,0.75)');
+    g.addColorStop(0.4, 'rgba(255,228,170,0.28)'); g.addColorStop(0.7, 'rgba(255,220,160,0.08)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  }, { aniso: 1 });
+  const disc = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, fog: false, toneMapped: false, depthWrite: false, transparent: true }));
+  disc.scale.setScalar(150); disc.renderOrder = -1; disc.frustumCulled = false;
+  scene.add(disc);
   return {
-    sun,
+    sun, disc,
+    // 해 원반을 카메라 기준 하늘 끝(600m)에. 건물·나무 뒤로는 가려진다
+    sky(camera) { disc.position.copy(camera.position).addScaledVector(DIR, 600); },
     // 그림자 상자를 (x,z) 중심으로. 텍셀 단위로 맞춰서 움직일 때 그림자 가장자리가 떨리지 않게
     follow(x, z) {
       const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel;
       sun.target.position.set(sx, 0, sz);
-      sun.position.set(sx + DIR.x * 70, DIR.y * 70, sz + DIR.z * 70);
+      sun.position.set(sx + DIR.x * 120, DIR.y * 120, sz + DIR.z * 120);
     },
   };
 }
