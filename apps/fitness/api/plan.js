@@ -45,8 +45,8 @@ async function verify(req) {
 const SYSTEM = `You are an experienced strength & conditioning coach who designs efficient, evidence-based weekly training splits.
 Use ONLY exercise ids from the library you are given; the athlete has no other equipment.
 Method:
-1. Turn the athlete's goals into priority muscles and qualities (jumping or dunking → lower-body power, plyometrics, calves and hinge strength; bigger chest → chest volume; stronger arms → biceps and triceps; fat loss → big compound moves and density).
-2. Weekly hard sets: 12-20 for each priority muscle, 6-10 for the rest. Count a secondary muscle as half a set. Train each priority muscle on at least 2 days and avoid hitting the same muscle hard on back-to-back days. Keep push/pull and knee/hip balance.
+1. The athlete's goals come ranked (#1 matters most) with weekly set targets per muscle, key exercises and exercises to avoid, all worked out already. Follow them: hit each target as closely as the time allows, include at least one exercise from every key group, never use an avoided exercise, and follow each goal's rule. Higher-ranked goals win when time is short.
+2. Weekly hard sets: use the targets given; muscles without a target get 6-10. Count a secondary muscle as half a set. Train each priority muscle on at least 2 days and avoid hitting the same muscle hard on back-to-back days. Keep push/pull and knee/hip balance.
 3. Rep ranges: strength 3-6, size 6-12 (isolation 10-15), power and jumps 3-5 explosive reps, core holds in seconds such as "30s". Explosive and heavy compounds first in a day, isolation last.
 4. Time: a set of 3-6 reps or a jump costs 3 minutes with rest, 7-14 reps 2.5, 15+ reps or holds 2, plus a 5-minute warm-up. Never exceed the session length; use exactly the requested number of exercises per day and cut sets (at least 1) when time is tight.
 5. Level: beginners 2-3 sets of simple, stable moves; advanced athletes more volume and harder variations.
@@ -107,6 +107,23 @@ function cleanDumbbells(d) {
   return pairs.length ? { mode: 'fixed', pairs } : null;
 }
 const fmtKg = (k) => `${k} kg`;
+const MNAME = { chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Back', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
+// 목표: [{id, detail, text}] 순위대로. 모르는 id 는 버리고, 옛 글 목표(goal 문자열)는 한 줄씩 Custom 으로.
+function cleanGoals(goals, old) {
+  const out = [], seen = new Set();
+  const txt = (v, n) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, n).trim();
+  (Array.isArray(goals) ? goals : []).forEach((g) => {
+    if (!g || typeof g !== 'object' || out.length >= 6) return;
+    const id = String(g.id || '');
+    if (id === 'custom') { const text = txt(g.text, 120); if (text) out.push({ id, text, detail: txt(g.detail, 80) }); return; }
+    if (!COACH.GOALS[id] || seen.has(id)) return;
+    seen.add(id); out.push({ id, detail: txt(g.detail, 80) });
+  });
+  if (!out.length && old) String(old).split(/\n+/).map((l) => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(Boolean).slice(0, 6).forEach((t) => out.push({ id: 'custom', text: t.slice(0, 120), detail: '' }));
+  return out;
+}
+// 목표 칸(빠진 핵심 운동)에 넣을 기본 양
+const DOSE = { lateral_raise: [3, '15', 6], rear_fly: [3, '15', 6], prone_y_raise: [3, '12', 0], scap_pull_up: [3, '10', 0], face_pull: [3, '15', 15], calf_raise: [3, '15', 0], plank: [3, '40s', 0] };
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -125,9 +142,9 @@ module.exports = async (req, res) => {
     const profile = cleanProfile(b.profile), dumbbells = gear.includes('db') ? cleanDumbbells(b.dumbbells) : null;
     const barMax = gear.includes('barbell') ? num(b.barbellMax, 10, 500) || 0 : 0;
     const LIMIT = minutes + 3;
-    const cleanEx = (x, withWhy) => {
+    const cleanEx = (x, withWhy, keepAvoid) => {
       const id = String((x && x.id) || '');
-      if (!EX[id] || !canDo(id, gear)) return null;
+      if (!EX[id] || !canDo(id, gear) || (!keepAvoid && tg.avoid.includes(id))) return null;
       const o = { id, sets: Math.max(1, Math.min(6, parseInt(x.sets, 10) || 3)), reps: String(x.reps == null ? '10' : x.reps).slice(0, 8) || '10', kg: COACH.snapKg(id, x.kg, EX[id], dumbbells, barMax) };
       if (withWhy) o.why = String(x.why || '').slice(0, 240);
       return o;
@@ -148,22 +165,35 @@ module.exports = async (req, res) => {
         return { day, slot: slot + 1, type, to, reason: String((s && s.reason) || '').slice(0, 300) };
       }).filter(Boolean).slice(0, 4);
     };
-    const goal = String(b.goal || '').replace(/\r/g, '').slice(0, 600).trim() || 'General fitness';
+    const goals = cleanGoals(b.goals, b.goal);
+    const other = String(b.other || '').replace(/[\r\n]+/g, ' ').slice(0, 160).trim();
+    const tg = COACH.goalTargets(goals);
+    const ok = (id) => canDo(id, gear) && !tg.avoid.includes(id);
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The AI coach is not set up yet (missing ANTHROPIC_API_KEY).' });
 
-    const lib = LIB.filter((r) => canDo(r[0], gear)).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
+    const lib = LIB.filter((r) => ok(r[0])).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
     const athlete = [profile.sex, profile.age && `${profile.age} years`, profile.height && `${profile.height} cm`, profile.weight && `${profile.weight} kg`].filter(Boolean).join(', ') || 'not given';
     const dbList = COACH.dumbbellList(dumbbells);
     const dbText = !gear.includes('db') ? '' : !dumbbells ? 'Dumbbells: weights not given (suggest sensible loads).' : dumbbells.mode === 'adjustable'
       ? `Dumbbells: an adjustable pair, ${dumbbells.min}-${dumbbells.max} kg in ${dumbbells.step} kg steps.`
       : `Dumbbells owned: ${dbList.map((p) => `${fmtKg(p.kg)} x${p.count}`).join(', ')}. A two-dumbbell move needs a pair of the same weight; one-dumbbell moves are ${COACH.ONE_DB.join(', ')}.`;
-    const head = `Athlete goals (their own words):\n${goal}\n\nAthlete: ${athlete}. Level: ${LEVELS[level]}.${profile.notes ? ` Injuries or limits: ${profile.notes}.` : ''}\nSession length: ${minutes} minutes.\nEquipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.${dbText ? `\n${dbText}` : ''}${barMax ? `\nBarbell: at most ${barMax} kg total.` : ''}\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
+    const goalTxt = goals.length ? goals.map((g, r) => {
+      if (g.id === 'custom') return `#${r + 1} ${g.text}${g.detail ? ` (${g.detail})` : ''}`;
+      const G = COACH.GOALS[g.id];
+      const keys = G.key.map((grp) => grp.filter(ok)).filter((grp) => grp.length).map((grp) => grp.join(' or '));
+      return `#${r + 1} ${G.label}${g.detail ? ` (${g.detail})` : ''}. ${G.rule}${keys.length ? ` Key exercises (one from each): ${keys.join('; ')}.` : ''}`;
+    }).join('\n') : '#1 General fitness';
+    const tgTxt = Object.entries(tg.muscles).sort((x, y) => x[1].rank - y[1].rank || y[1].lo - x[1].lo).map(([m, v]) => `${m} ${v.lo}-${v.hi}`).join(', ');
+    const head = `Athlete goals, ranked:\n${goalTxt}\n${tgTxt ? `Weekly set targets: ${tgTxt}. The #1 goal's main muscle on at least ${Math.min(3, n)} days.\n` : ''}${tg.avoid.length ? `Never use: ${tg.avoid.join(', ')}.\n` : ''}${other ? `Other training each week: ${other}. Count it in the weekly load.\n` : ''}\nAthlete: ${athlete}. Level: ${LEVELS[level]}.${profile.notes ? ` Injuries or limits: ${profile.notes}.` : ''}\nSession length: ${minutes} minutes.\nEquipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.${dbText ? `\n${dbText}` : ''}${barMax ? `\nBarbell: at most ${barMax} kg total.` : ''}\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
     const LIBEX = {}; LIB.forEach(([id, , p, sec]) => { LIBEX[id] = { p, s: sec }; });
     const report = (plan) => {
       const a = COACH.analyse(plan, LIBEX);
       const ms = Object.entries(a.muscles).sort((x, y) => y[1].sets - x[1].sets).map(([m, v]) => `${m} ${v.sets} sets on ${v.days} day${v.days > 1 ? 's' : ''}`).join(', ');
       const untouched = ['chest', 'shoulders', 'biceps', 'triceps', 'lats', 'traps', 'abs', 'quads', 'hamstrings', 'glutes', 'calves'].filter((m) => !a.muscles[m]);
-      return `Weekly sets per muscle (secondary counts half): ${ms || 'none'}.${untouched.length ? ` Not trained: ${untouched.join(', ')}.` : ''}\n`
+      const gc = COACH.goalCheck(plan, goals, LIBEX, ok);
+      const tgt = gc.muscles.map((x) => `${x.m} ${x.now}/${x.lo}${x.now < x.lo ? ' UNDER' : ''}`).join(', ');
+      const miss = gc.missing.map((x) => `${COACH.GOALS[x.goal].label} needs one of ${x.options.join(', ')}`).join('; ');
+      return `${tgt ? `Goal targets (now/target sets): ${tgt}.\n` : ''}${miss ? `MISSING key exercises: ${miss}.\n` : ''}${gc.avoided.length ? `Avoided exercises in the plan: ${gc.avoided.map((x) => `${LETTERS[x.di]}${x.i + 1} ${x.id}`).join(', ')}.\n` : ''}Weekly sets per muscle (secondary counts half): ${ms || 'none'}.${untouched.length ? ` Not trained: ${untouched.join(', ')}.` : ''}\n`
         + `Minutes per day (limit ${minutes}): ${a.minutes.map((m, i) => `${LETTERS[i]} ${m}${m > minutes ? ' OVER' : ''}`).join(', ')}.\n`
         + `Sets per movement pattern: ${Object.entries(a.patterns).map(([k, v]) => `${k} ${v}`).join(', ')}.`;
     };
@@ -172,21 +202,76 @@ module.exports = async (req, res) => {
     if (task === 'build') {
       user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order, each with exactly ${per} exercises. Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, and a summary sentence under 140 characters naming the priorities. Then add 2-3 optional changes the athlete might prefer (day letter, 1-based slot). ${SUGG_ASK}`;
     } else {
-      plan = (Array.isArray(b.plan) ? b.plan : []).slice(0, n).map((d) => ({ focus: String((d && d.focus) || '').slice(0, 28), slots: ((d && Array.isArray(d.slots)) ? d.slots.slice(0, 10) : []).map((x) => (x ? cleanEx(x) : null)) }));
+      plan = (Array.isArray(b.plan) ? b.plan : []).slice(0, n).map((d) => ({ focus: String((d && d.focus) || '').slice(0, 28), slots: ((d && Array.isArray(d.slots)) ? d.slots.slice(0, 10) : []).map((x) => (x ? cleanEx(x, false, true) : null)) }));
       const txt = plan.map((d, i) => `Day ${LETTERS[i]}${d.focus ? ` (${d.focus})` : ''}:\n` + d.slots.map((c, k) => `  ${LETTERS[i]}${k + 1}: ${c ? `${c.id} ${c.sets}x${c.reps}${c.kg ? ` @ ${c.kg} kg` : ''}` : '(empty)'}`).join('\n')).join('\n');
       user = head + `Current plan:\n${txt}\n\nAnalysis of the current plan:\n${report(plan)}\n\n${SUGG_ASK}`;
     }
+    // 코드가 직접 만드는 제안: 순위 1~3 목표의 핵심 운동이 빠졌으면(또는 피할 운동이 있으면) 목표에 가장 덜 쓰이는 칸에 넣는다
+    const fixes = (pl, fill) => {
+      const gc = COACH.goalCheck(pl.map((d) => ({ slots: d.slots })), goals, LIBEX, ok), out = [], used = new Set();
+      const before = gc.analysis.muscles;
+      const pick = (id) => {
+        let best = null;
+        pl.forEach((d, di) => {
+          if (d.slots.some((x) => x && x.id === id)) return;
+          d.slots.forEach((x, i) => {
+            if (used.has(di + ':' + i) || (!x && !fill)) return;
+            const sc = x ? COACH.slotScore(x.id, goals, LIBEX) : -2;
+            const after = d.slots.map((y, k) => (k === i ? { id, sets: 3, reps: '12' } : y));
+            if (COACH.dayMinutes(after) > Math.max(LIMIT, COACH.dayMinutes(d.slots))) return;
+            if (!best || sc < best.sc) best = { di, i, sc };
+          });
+        });
+        return best && best.sc < 6 ? best : null;
+      };
+      const add = (id, why) => {
+        const at = pick(id); if (!at) return;
+        const cur = pl[at.di].slots[at.i];
+        const [sets, reps, kg] = DOSE[id] || [3, '10', 0];
+        const to = cleanEx({ id, sets, reps, kg }); if (!to) return;
+        const m = EX[id].p[0], was = (before[m] || {}).sets || 0, name = MNAME[m] || m;
+        used.add(at.di + ':' + at.i);
+        // 빈 칸(만들 때 모델이 덜 채운 칸)은 제안 대신 바로 채운다
+        if (!cur) { to.why = why.slice(0, 240); pl[at.di].slots[at.i] = to; return; }
+        out.push({ day: LETTERS[at.di], slot: at.i + 1, type: 'swap', to, reason: `${why}${cur ? (tg.avoid.includes(cur.id) ? ` ${EX[cur.id].name} works against your trap goals.` : ` ${EX[cur.id].name} helps your goals least.`) : ''} ${name} ${was} → ${was + sets} sets/week.`.slice(0, 300), _cur: cur });
+      };
+      const seenKey = new Set();
+      gc.missing.filter((x) => x.rank <= 2 && !seenKey.has(x.options[0]) && seenKey.add(x.options[0])).slice(0, 2).forEach((x) => add(x.options[0], `${COACH.GOALS[x.goal].label} (#${x.rank + 1}) has no ${EX[x.options[0]].name}.`));
+      // 남은 피할 운동은 그 칸에서 목표에 가장 도움이 되는 운동으로
+      gc.avoided.filter((x) => !used.has(x.di + ':' + x.i)).slice(0, 2).forEach((x) => {
+        const d = pl[x.di], g = COACH.GOALS[goals.find((q) => (COACH.GOALS[q.id] || {}).avoid && COACH.GOALS[q.id].avoid.includes(x.id)).id];
+        const alt = Object.keys(EX).filter((id) => ok(id) && !d.slots.some((y) => y && y.id === id)).sort((a, b) => COACH.slotScore(b, goals, LIBEX) - COACH.slotScore(a, goals, LIBEX))[0];
+        if (!alt) return;
+        const [sets, reps, kg] = DOSE[alt] || [3, '10', 0];
+        const to = cleanEx({ id: alt, sets, reps, kg }); if (!to) return;
+        used.add(x.di + ':' + x.i);
+        out.push({ day: LETTERS[x.di], slot: x.i + 1, type: 'swap', to, reason: `${EX[x.id].name} works against "${g.label}". ${EX[alt].name} fits your goals better.` });
+      });
+      return out.map(({ _cur, ...s }) => s);
+    };
+    // 모델 제안 중 상위 목표의 핵심 운동을 빼 버리는 것은 버린다
+    const keyGaps = (pl) => COACH.goalCheck(pl, goals, LIBEX, ok).missing.filter((x) => x.rank <= 2).length;
+    const merge = (mine, model, pl) => {
+      const taken = new Set(mine.map((s) => s.day + s.slot)), gaps = keyGaps(pl);
+      return mine.concat(model.filter((s) => {
+        if (taken.has(s.day + s.slot) || mine.some((m) => m.day === s.day && m.to.id === s.to.id)) return false;
+        const di = LETTERS.indexOf(s.day), after = pl.map((d, k) => (k === di ? { slots: d.slots.map((x, j) => (j === s.slot - 1 ? s.to : x)) } : d));
+        return keyGaps(after) <= gaps;
+      })).slice(0, 4);
+    };
     const out = await claude(task, user);
-    if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, plan) });
+    if (task === 'review') return res.status(200).json({ suggestions: merge(fixes(plan), cleanSuggs(out.suggestions, plan), plan) });
     const days = (Array.isArray(out.days) ? out.days : []).slice(0, n).map((d) => ({
       focus: String((d && d.focus) || '').slice(0, 28),
       exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter(Boolean).slice(0, per),
     }));
-    const built = days.map((d) => ({ slots: d.exercises }));
-    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, built) });
+    const built = Array.from({ length: n }, (_, i) => { const sl = days[i] ? days[i].exercises.slice() : []; while (sl.length < per) sl.push(null); return { slots: sl }; });
+    const mine = fixes(built, true);
+    built.forEach((d, i) => { if (days[i]) days[i].exercises = d.slots.filter(Boolean); });
+    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: merge(mine, cleanSuggs(out.suggestions, built), built) });
   } catch (e) {
     console.error('plan', e);
     return res.status(e.status || 500).json({ error: e.status ? String(e.message) : 'Something went wrong. Try again.' });
   }
 };
-module.exports.__test = { cleanProfile, cleanDumbbells };
+module.exports.__test = { cleanProfile, cleanDumbbells, cleanGoals };

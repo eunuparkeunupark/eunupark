@@ -47,5 +47,7 @@
 ["hanging_leg_raise", "Hanging Leg Raise", ["abs"], ["obliques", "forearms"], ["pullup"]],
 ["russian_twist", "Russian Twist", ["obliques"], ["abs"], []],
 ["farmer_carry", "Farmer Carry", ["forearms", "traps"], ["abs"], ["db"]],
-["shrug", "Dumbbell Shrug", ["traps"], ["forearms"], ["db"]]
+["shrug", "Dumbbell Shrug", ["traps"], ["forearms"], ["db"]],
+["prone_y_raise", "Prone Y Raise", ["shoulders", "traps"], [], []],
+["scap_pull_up", "Scapular Pull Up", ["traps", "lats"], ["forearms"], ["pullup"]]
 ]
