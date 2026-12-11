@@ -2,9 +2,28 @@
 //  · 코트 앞 발판 2개. 한 명이 올라서면 1초 뒤 코트 안에서 혼자 연습(발판은 그 사람 자리로 맡아 둠, 초록)
 //  · 다른 사람이 반대쪽 발판에 올라서면 바로 1v1 시작(연습하던 사람도 제자리로)
 //  · 판정은 두 사람 중 uid 가 작은 쪽(호스트). 상태를 연결된 모두에게 보낸다 → 밖에서 구경하는 사람도 보인다
-//  · 끝나거나 Leave → 각자 발판으로. 다시 하려면 발판에서 한 번 내려왔다 올라선다
+//  · 끝나면 각자 발판으로. 그만하려면 펜스 문(복싱은 링 계단) 앞 출구 원에 1.5초 서 있으면 문이 열리고 밖으로 나간다
+//    다시 하려면 발판에서 한 번 내려왔다 올라선다
 // 게임별 규칙은 cfg.game 훅으로 받는다(아래 createArena 주석 참고).
+import * as THREE from 'three';
 const now = () => performance.now() / 1000;
+
+// 출구 표시: 바닥의 흰 점선 원 + 채워지는 초록 호(경기 중인 사람에게만 보인다)
+function exitMark(scene, e) {
+  const g = new THREE.Group(); g.position.set(e.x, (e.y || 0) + 0.03, e.z); g.visible = false; scene.add(g);
+  const base = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.72, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85 }));
+  base.rotation.x = -Math.PI / 2; g.add(base);
+  const fillM = new THREE.MeshBasicMaterial({ color: '#6aa84f' });
+  let fill = null, shown = -1;
+  return {
+    set(on, v) {
+      g.visible = on; if (!on) return;
+      const q = Math.round(Math.min(1, v) * 24) / 24; if (q === shown) return; shown = q;
+      if (fill) { g.remove(fill); fill.geometry.dispose(); fill = null; }
+      if (q > 0) { fill = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.74, 40, 1, Math.PI / 2, -q * Math.PI * 2), fillM); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.005; g.add(fill); }
+    },
+  };
+}
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // cfg: { key, title, net, me, P, posOf, avatarOf, nameOf, teleport, pads(좌표+색), padObjs(set), padR, area, center, game, ui }
@@ -13,7 +32,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&am
 //         score(G) 점수판 html, hint(G,A) 조작 안내, pose(G,A)/hand/swing, speed(G,A) }
 export function createArena(cfg) {
   const { key, net, me, P, game, ui } = cfg;
-  let G = null, lastAt = 0, armed = true, since = 0, seenCheck = 0, seenMsg = 0, myPad = -1, gone = null;
+  let G = null, lastAt = 0, armed = true, since = 0, seenCheck = 0, seenMsg = 0, myPad = -1, gone = null, exitT = 0, exitAt = null;
+  const EXIT_S = 1.5, EXIT_R = 0.75;
+  const marks = (cfg.exits || []).map((e) => exitMark(cfg.scene, e));
   const acc = { t: 0 };
   const soloSeen = new Map(); // 다른 사람이 혼자 연습 중: uid → {pad, at}
 
@@ -51,7 +72,6 @@ export function createArena(cfg) {
     if (mine() && G.check !== seenCheck) {
       seenCheck = G.check;
       const s = game.spot(G, me.uid); if (s) cfg.teleport(s.x, s.z, s.ry);
-      ui.leave.hidden = false;
     }
     if (G.msg && G.msg.id !== seenMsg) { seenMsg = G.msg.id; if (mine() || near()) say(G.msg.t); }
     game.state && game.state(G, prev, A, from);
@@ -63,8 +83,9 @@ export function createArena(cfg) {
     const was = G; game.dress(was, false);
     if (was.red === me.uid || was.blue === me.uid) {
       const i = was.red === me.uid ? 0 : 1, p = cfg.pads[i];
-      cfg.teleport(p.x, p.z, Math.atan2(cfg.center.x - p.x, cfg.center.z - p.z));
-      armed = false; ui.leave.hidden = true; ui.gauge.hidden = true;
+      if (exitAt) cfg.teleport(exitAt.out.x, exitAt.out.z, exitAt.out.ry);
+      else cfg.teleport(p.x, p.z, Math.atan2(cfg.center.x - p.x, cfg.center.z - p.z));
+      armed = false; ui.gauge.hidden = true;
     }
     gone = was.id; G = null; game.ended && game.ended(was, A);
   }
@@ -150,12 +171,26 @@ export function createArena(cfg) {
     acc.t += dt; if (acc.t > (G.solo ? 0.25 : 0.12)) push();
   }
 
+  // 출구: 문 앞 원에 서 있으면 게이지가 차고 문이 열리다가, 다 차면 밖으로
+  function exits(dt) {
+    let here = null;
+    if (mine()) for (const e of cfg.exits || []) if (Math.hypot(P.x - e.x, P.z - e.z) < EXIT_R) here = e;
+    exitT = here ? exitT + dt : Math.max(0, exitT - dt * 3);
+    (cfg.exits || []).forEach((e, i) => {
+      const v = here === e ? exitT / EXIT_S : 0; marks[i].set(mine(), v);
+      if (e.door) { const want = Math.min(1, v * 1.4); e.dv = want > (e.dv || 0) ? want : Math.max(0, (e.dv || 0) - dt * 1.5); e.door.open(e.dv); }
+    });
+    if (here && exitT >= EXIT_S) { exitAt = here; leave(); exitAt = null; exitT = 0; }
+    return here ? 'Leaving…' : null;
+  }
+
   function update(dt) {
     if (G && isHost()) hostTick(dt);
     if (G && !isHost() && now() - lastAt > 5) finish();
     const hint = pads(dt);
+    const xh = exits(dt);
     if (G) { game.dress(G, true); game.frame(dt, G, A); }
-    return hint;
+    return xh || hint;
   }
 
   return {
@@ -167,7 +202,7 @@ export function createArena(cfg) {
     hand() { return game.hand ? game.hand(G, A) : 1; },
     swing() { return game.swing ? game.swing(G, A) : 0; },
     speed() { return mine() && game.speed ? game.speed(G, A) : 1; },
-    hint() { return mine() && game.hint ? game.hint(G, A) : ''; },
+    hint() { if (!mine()) return ''; if (exitT > 0) return 'Leaving…'; return game.hint ? game.hint(G, A) : ''; },
     area: cfg.area, cam: cfg.cam, bounds: () => (G && game.area ? game.area(G, A) : cfg.area), face: () => (mine() && game.face ? game.face(G, A) : null),
     scoreHtml() {
       if (!G || G.phase === 'gone' || !(mine() || near())) return null;

@@ -252,6 +252,7 @@ export function createBasketball(ctx) {
   const arena = createArena({
     key: 'bb', title: 'Basketball', ...ctx,
     pads: COURT.pads, padObjs: ctx.padObjs, padR: COURT.padR,
+    exits: [{ x: COURT.exit.x, z: COURT.exit.z, door: ctx.doors && ctx.doors[0], out: { x: COURT.fence.x0 - 1.3, z: COURT.exit.z, ry: -Math.PI / 2 } }],
     area: { ...COURT.half }, cam: COURT.fence, center: { x: COURT.x, z: COURT.z }, game,
   });
   A = arena.A;

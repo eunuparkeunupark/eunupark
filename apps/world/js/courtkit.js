@@ -11,18 +11,45 @@ function chainTex() {
   linkTex = new THREE.CanvasTexture(c); linkTex.wrapS = linkTex.wrapT = THREE.RepeatWrapping; linkTex.colorSpace = THREE.SRGBColorSpace; linkTex.anisotropy = 4;
   return linkTex;
 }
-// add: 정적 그룹에 넣는 함수. f: {x0,x1,z0,z1}. gaps: [[side, from, to]] 은 지금 안 씀
-export function chainFence(add, f, H = 3.2, color = '#3a3d42') {
+// add: 정적 그룹에 넣는 함수. f: {x0,x1,z0,z1}. gates: [{side:'w'|'e'|'n'|'s', at(그 변의 좌표), w}] 자리에 여닫는 문.
+// 돌려주는 doors[i].open(0..1) 로 문을 연다(바깥쪽으로).
+export function chainFence(add, f, H = 3.2, color = '#3a3d42', gates = []) {
   const post = lit(color, { flat: false, rough: 0.4 });
-  const side = (x0, z0, x1, z1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), t = chainTex().clone(); t.needsUpdate = true; t.repeat.set(len / 0.3, H / 0.3);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.6 }));
+  const mesh = (len, h) => { const t = chainTex().clone(); t.needsUpdate = true; t.repeat.set(len / 0.3, h / 0.3); return new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.6 }); };
+  const doors = [];
+  const seg = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.05) return;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mesh(len, H));
     m.position.set((x0 + x1) / 2, H / 2, (z0 + z1) / 2); m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); m.castShadow = true; m.name = 'live-fence'; add(m);
     const rail = mk(new THREE.CylinderGeometry(0.045, 0.045, len, 8), post); rail.rotation.z = Math.PI / 2; rail.rotation.y = m.rotation.y; rail.position.set(m.position.x, H, m.position.z); add(rail);
     const n = Math.ceil(len / 2.8);
     for (let i = 0; i <= n; i++) { const u = i / n; add(at(mk(new THREE.CylinderGeometry(0.06, 0.07, H, 8), post), x0 + (x1 - x0) * u, H / 2, z0 + (z1 - z0) * u)); }
   };
-  side(f.x0, f.z0, f.x1, f.z0); side(f.x1, f.z0, f.x1, f.z1); side(f.x1, f.z1, f.x0, f.z1); side(f.x0, f.z1, f.x0, f.z0);
+  // 문: 경첩 기둥 + 문짝(틀 + 철망). 문짝은 live(합치지 않음)
+  const door = (hx, hz, ux, uz, w, outx, outz) => {
+    const DH = Math.min(2.2, H - 0.1), piv = new THREE.Group(); piv.name = 'live-door'; piv.position.set(hx, 0, hz);
+    const ry = Math.atan2(-uz, ux); piv.rotation.y = ry;
+    const leaf = new THREE.Group(); piv.add(leaf);
+    const pm = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, DH - 0.1), mesh(w, DH)); pm.position.set(w / 2, DH / 2 + 0.05, 0); pm.castShadow = true; leaf.add(pm);
+    for (const [px, py, sx, sy] of [[0.02, DH / 2, 0.05, DH], [w - 0.03, DH / 2, 0.05, DH], [w / 2, DH, w, 0.05], [w / 2, 0.06, w, 0.05], [w / 2, DH / 2, w, 0.04]]) leaf.add(at(mk(new THREE.BoxGeometry(sx, sy, 0.04), post), px, py, 0));
+    leaf.add(at(mk(new THREE.BoxGeometry(0.04, 0.16, 0.08), '#c9a227', { flat: false }), w - 0.12, 1.05, 0)); // 손잡이
+    add(piv);
+    // 바깥쪽이 local +z 인지 -z 인지
+    const nz = Math.sin(ry) * outx + Math.cos(ry) * outz, sgn = nz > 0 ? 1 : -1;
+    let cur = 0;
+    doors.push({ x: hx + ux * w / 2, z: hz + uz * w / 2, out: { x: outx, z: outz }, open(v) { v = Math.max(0, Math.min(1, v)); if (v === cur) return; cur = v; leaf.rotation.y = -sgn * v * 1.7; } });
+    // 문틀 위 가로대
+    const top = mk(new THREE.CylinderGeometry(0.045, 0.045, w, 8), post); top.rotation.z = Math.PI / 2; top.rotation.y = ry; top.position.set(hx + ux * w / 2, DH + 0.1, hz + uz * w / 2); add(top);
+  };
+  const side = (x0, z0, x1, z1, key, outx, outz) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
+    const gs = gates.filter((g) => g.side === key).map((g) => { const c = ux ? (g.at - x0) / ux : (g.at - z0) / uz; return [c - g.w / 2, c + g.w / 2]; }).sort((a, b) => a[0] - b[0]);
+    let t = 0;
+    for (const [a, b] of gs) { seg(x0 + ux * t, z0 + uz * t, x0 + ux * a, z0 + uz * a); door(x0 + ux * a, z0 + uz * a, ux, uz, b - a, outx, outz); t = b; }
+    seg(x0 + ux * t, z0 + uz * t, x1, z1);
+  };
+  side(f.x0, f.z0, f.x1, f.z0, 'n', 0, -1); side(f.x1, f.z0, f.x1, f.z1, 'e', 1, 0); side(f.x1, f.z1, f.x0, f.z1, 's', 0, 1); side(f.x0, f.z1, f.x0, f.z0, 'w', -1, 0);
+  return doors;
 }
 // 발판: 흰 둥근 사각형 + 테두리. set(on) 이면 초록(#6aa84f)
 export function makePads(scene, list) {

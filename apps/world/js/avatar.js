@@ -116,6 +116,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       if (A.guardK > 0.01) { const u = A.guardK * (st.pose === 'guard' ? 1 : 0.6); lx += (-1.9 - lx) * u; rx += (-1.9 - rx) * u; lz += (0.55 - lz) * u; rz += (-0.55 - rz) * u; }
       if (A.hookK > 0.01) { const u = A.hookK; lx += (-1.5 - lx) * u; lz += (-1.1 - lz) * u; }
       if (st.pose === 'racket') { rx = Math.min(rx, -0.9); rz = 0.4; }
+      if (st.pose === 'racketUp') { rx = -2.75; rz = 0.55; lx = -1.2; lz = -0.2; } // 차징: 라켓을 뒤로 젖힌다
       // 배드민턴 스윙(카운터가 바뀌면 0.32초)
       if (st.swing && st.swing !== A.swingSeen) { A.swingSeen = st.swing; A.swingT = 0.32; }
       if (A.swingT > 0) { A.swingT -= dt; const u = 1 - A.swingT / 0.32; rx = -2.9 + u * 2.4; rz = 0.3 - u * 0.6; }
@@ -129,6 +130,17 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
         rx = -1.15 + down * 0.5; rz = 0.15; lx = -1.0 + down * 0.4; lz = -0.25;
         body.rotation.x = -down * 0.25;
       } else { feedT = 0; if (can) can.visible = false; }
+      // 복싱 동작: 차징(오른팔을 뒤로), 어퍼컷, 킥, 수그리기, 제끼기, 다운
+      const ps = st.pose || '';
+      const ease = (k, on, sp) => k + ((on ? 1 : 0) - k) * Math.min(1, dt * sp);
+      A.duckK = ease(A.duckK || 0, ps === 'duck', 14); A.downK = ease(A.downK || 0, ps === 'down', 6); A.kickK = ease(A.kickK || 0, ps === 'kick', 18);
+      A.slipK = (A.slipK || 0) + ((ps === 'slipL' ? 1 : ps === 'slipR' ? -1 : 0) - (A.slipK || 0)) * Math.min(1, dt * 16);
+      if (ps === 'charge') { rx = -1.3; rz = 0.95; lx = -1.9; lz = -0.55; body.rotation.y = 0.45; } else body.rotation.y = 0;
+      if (ps === 'upper') { rx = -2.6; rz = -0.15; lx = -1.9; lz = -0.55; }
+      if (A.duckK > 0.01) { body.position.y -= 0.13 * A.duckK; body.rotation.x += 0.4 * A.duckK; f.footL.position.z += 0.06 * A.duckK; }
+      if (A.kickK > 0.01) { f.footR.position.set(0.09, 0.035 + 0.3 * A.kickK, 0.03 + 0.28 * A.kickK); body.rotation.x -= 0.25 * A.kickK; }
+      root.rotation.set(-1.45 * A.downK, 0, 0.32 * A.slipK);
+      if (A.downK > 0.01) root.position.y = Math.max(root.position.y, 0.06 * A.downK);
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;

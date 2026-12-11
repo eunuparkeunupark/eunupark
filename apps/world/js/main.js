@@ -96,7 +96,7 @@ export function start(store) {
 
   // ── 미니게임 화면 ──
   const $ = (id) => document.getElementById(id);
-  const ui = { score: $('bbScore'), gauge: $('bbGauge'), fill: $('bbFill'), msg: $('bbMsg'), leave: $('bbLeave') };
+  const ui = { score: $('bbScore'), gauge: $('bbGauge'), fill: $('bbFill'), msg: $('bbMsg') };
   let msgT = 0;
   ui.say = (t) => { ui.msg.textContent = t; ui.msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => (ui.msg.hidden = true), 1800); };
 
@@ -146,11 +146,10 @@ export function start(store) {
     teleport: (x, z, ry) => { if (P.sit) standUp(); P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.05; },
   };
   arenas = [
-    createBasketball({ ...ctx, padObjs: map.court.pads }),
+    createBasketball({ ...ctx, padObjs: map.court.pads, doors: map.court.doors }),
     createBadminton({ ...ctx, built: bdBuilt }),
     createBoxing({ ...ctx, built: bxBuilt }),
   ];
-  ui.leave.addEventListener('click', () => active()?.leave());
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
   const chat = createChat({ root: $('chat'), store });
 
@@ -323,7 +322,14 @@ export function start(store) {
       let want = camView === 'front' ? 4.5 : 5.6;
       if (!act) while (want > 1.8 && inLeaves(tx - sgn * fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - sgn * fz * Math.cos(elev) * want)) want -= 0.4;
       camDist = want < camDist ? want : camDist + (want - camDist) * Math.min(1, dt * 3);
-      const dist = camDist;
+      let dist = camDist;
+      if (act && act.cam) { // 경기 중에는 카메라도 코트 안에: 거리만 줄이고 내려다보는 각도는 그대로(뒤로 가도 시점이 기울지 않게)
+        const F = act.cam, m = 0.35, dx = -sgn * fx, dz = -sgn * fz;
+        let h = 99;
+        if (dx < -1e-4) h = Math.min(h, (tx - (F.x0 + m)) / -dx); else if (dx > 1e-4) h = Math.min(h, (F.x1 - m - tx) / dx);
+        if (dz < -1e-4) h = Math.min(h, (tz - (F.z0 + m)) / -dz); else if (dz > 1e-4) h = Math.min(h, (F.z1 - m - tz) / dz);
+        dist = Math.min(dist, Math.max(0.9, h / Math.max(0.2, Math.cos(elev))));
+      }
       camera.position.set(tx - sgn * fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - sgn * fz * Math.cos(elev) * dist);
       if (camera.position.y < 0.4) camera.position.y = 0.4;
       if (act && act.cam) { // 경기 중에는 카메라도 코트 안에

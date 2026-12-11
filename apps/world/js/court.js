@@ -16,6 +16,7 @@ export const COURT = {
   padR: 0.8,
   check: { off: { x: CX, z: CZ - 0.7, ry: Math.PI }, def: { x: CX, z: CZ - 3.1, ry: 0 } },
   practice: { x: CX, z: CZ - 1.6, ry: Math.PI },
+  exit: { x: CX - 4.05, z: CZ - 3.7 }, // 서쪽 펜스 문 앞(경기 중 설 수 있는 곳 안)
 };
 
 export function buildCourt(statics) {
@@ -50,11 +51,11 @@ export function buildCourt(statics) {
     const net = new THREE.Mesh(new THREE.CylinderGeometry(C.rimR, C.rimR * 0.62, 0.42, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 }));
     net.name = 'live-net'; grp.add(at(net, 0, C.rimY - 0.22, 0)); rims.push({ net, s });
   }
-  chainFence(add, F, 3.2);
+  const doors = chainFence(add, F, 3.2, undefined, [{ side: 'w', at: C.exit.z, w: 1.3 }]);
   const pads = makePads(statics.parent, C.pads);
   const colliders = [];
   courtSign(add, C.pads[0].x - 1.7, F.z0 + 0.6, 'Basketball', '1v1', colliders);
-  return { pads, rims, colliders };
+  return { pads, rims, colliders, doors };
 }
 
 export const insideFence = (x, z, m = 0) => x > COURT.fence.x0 - m && x < COURT.fence.x1 + m && z > COURT.fence.z0 - m && z < COURT.fence.z1 + m;
