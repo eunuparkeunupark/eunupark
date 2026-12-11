@@ -369,6 +369,7 @@ export function start(store) {
     city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera);
     net.mixAudio(P.x, P.z);
     look.follow(P.x + fx * 6, P.z + fz * 6);
+    look.sky(camera);
 
     // 미니게임
     let padHint = null;
