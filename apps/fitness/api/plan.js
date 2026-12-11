@@ -8,6 +8,7 @@
 // 로그인한 허용 계정만 부를 수 있다(Firebase ID 토큰 확인, SSO 커스텀 토큰은 sso_email 클레임).
 
 const LIB = require('../exercises.json');
+const COACH = require('../coach.js');
 
 const FB_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0';
 const ALLOWED = (process.env.ALLOWED_EMAILS || 'tcoaep@gmail.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
@@ -41,14 +42,22 @@ async function verify(req) {
   return { email };
 }
 
-const SYSTEM = `You are an experienced strength & conditioning coach who designs weekly training splits.
-Use ONLY exercise ids from the library you are given. Budget every set at 2.5 minutes including rest, plus a 5-minute warm-up per session, and never exceed the athlete's session length.
-Prioritise the athlete's goals (jumping or dunking → plyometrics, lower-body power and calves; bigger chest → chest volume; stronger arms → biceps and triceps), keep weekly push/pull/legs balance, put heavy or explosive moves first in a day, use exactly the number of exercises per day the athlete asks for (lower sets, never drop exercises, when time is tight) and never repeat an exercise within a day.
-Reps is a short string such as "8", "12", "30s" or "5/leg". Keep every reason short and concrete, in English.
+const SYSTEM = `You are an experienced strength & conditioning coach who designs efficient, evidence-based weekly training splits.
+Use ONLY exercise ids from the library you are given; the athlete has no other equipment.
+Method:
+1. Turn the athlete's goals into priority muscles and qualities (jumping or dunking → lower-body power, plyometrics, calves and hinge strength; bigger chest → chest volume; stronger arms → biceps and triceps; fat loss → big compound moves and density).
+2. Weekly hard sets: 12-20 for each priority muscle, 6-10 for the rest. Count a secondary muscle as half a set. Train each priority muscle on at least 2 days and avoid hitting the same muscle hard on back-to-back days. Keep push/pull and knee/hip balance.
+3. Rep ranges: strength 3-6, size 6-12 (isolation 10-15), power and jumps 3-5 explosive reps, core holds in seconds such as "30s". Explosive and heavy compounds first in a day, isolation last.
+4. Time: a set of 3-6 reps or a jump costs 3 minutes with rest, 7-14 reps 2.5, 15+ reps or holds 2, plus a 5-minute warm-up. Never exceed the session length; use exactly the requested number of exercises per day and cut sets (at least 1) when time is tight.
+5. Level: beginners 2-3 sets of simple, stable moves; advanced athletes more volume and harder variations.
+6. Use the athlete profile: pick starting loads for their sex, age, height and body weight and level (about 2 reps in reserve), and avoid moves that conflict with their injuries or limits.
+7. kg is the load: per dumbbell for dumbbell moves (must be one of the dumbbells they own), total bar weight for barbell moves (never above their maximum), machine stack weight for machines, 0 for bodyweight.
+Before answering, check your plan against steps 2-4 and fix it.
+Reps is a short string such as "8", "12", "30s" or "5/leg". Keep every reason short, concrete and in English; when it helps, give numbers such as "Chest 8 → 14 sets/week".
 Answer only with the JSON object.`;
 
-const EXI = { type: 'object', additionalProperties: false, required: ['id', 'sets', 'reps'], properties: { id: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'string' } } };
-const SUGG = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'slot', 'to', 'reason'], properties: { day: { type: 'string' }, slot: { type: 'integer' }, to: EXI, reason: { type: 'string' } } } };
+const EXI = { type: 'object', additionalProperties: false, required: ['id', 'sets', 'reps', 'kg'], properties: { id: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'string' }, kg: { type: 'number' } } };
+const SUGG = { type: 'array', items: { type: 'object', additionalProperties: false, required: ['day', 'slot', 'type', 'to', 'reason'], properties: { day: { type: 'string' }, slot: { type: 'integer' }, type: { type: 'string', enum: ['swap', 'dose'] }, to: EXI, reason: { type: 'string' } } } };
 const SCHEMA = {
   build: {
     type: 'object', additionalProperties: false, required: ['summary', 'days', 'suggestions'],
@@ -56,7 +65,7 @@ const SCHEMA = {
       summary: { type: 'string' },
       days: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['focus', 'exercises'], properties: {
         focus: { type: 'string' },
-        exercises: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'sets', 'reps', 'why'], properties: { id: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'string' }, why: { type: 'string' } } } },
+        exercises: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'sets', 'reps', 'kg', 'why'], properties: { id: { type: 'string' }, sets: { type: 'integer' }, reps: { type: 'string' }, kg: { type: 'number' }, why: { type: 'string' } } } },
       } } },
       suggestions: SUGG,
     },
@@ -82,16 +91,22 @@ async function claude(task, user) {
   try { return JSON.parse(text); } catch { throw Object.assign(new Error("The coach's answer came back malformed. Try again."), { status: 502 }); }
 }
 
-const cleanEx = (x, withWhy) => {
-  const id = String((x && x.id) || '');
-  if (!EX[id]) return null;
-  const o = { id, sets: Math.max(1, Math.min(6, parseInt(x.sets, 10) || 3)), reps: String(x.reps == null ? '10' : x.reps).slice(0, 8) || '10' };
-  if (withWhy) o.why = String(x.why || '').slice(0, 240);
-  return o;
-};
-const cleanSuggs = (arr, n, gear) => (Array.isArray(arr) ? arr : []).slice(0, 4).map((s) => ({
-  day: String(s.day || '').toUpperCase().slice(0, 1), slot: parseInt(s.slot, 10) || 1, to: cleanEx(s.to), reason: String(s.reason || '').slice(0, 300),
-})).filter((s) => s.to && canDo(s.to.id, gear) && LETTERS.slice(0, n).includes(s.day));
+const num = (v, lo, hi) => { const x = parseFloat(v); return Number.isFinite(x) && x >= lo && x <= hi ? Math.round(x * 4) / 4 : null; };
+// 프로필·기구 정보(화면에서 온 값)를 범위 안으로
+function cleanProfile(p) {
+  p = p && typeof p === 'object' ? p : {};
+  return {
+    sex: ['male', 'female'].includes(p.sex) ? p.sex : '', age: num(p.age, 10, 90), height: num(p.height, 120, 230), weight: num(p.weight, 30, 250),
+    notes: String(p.notes || '').replace(/[\r\n]+/g, ' ').slice(0, 200).trim(),
+  };
+}
+function cleanDumbbells(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (d.mode === 'adjustable') { const min = num(d.min, 0.5, 100), max = num(d.max, 0.5, 100), step = num(d.step, 0.5, 20) || 2; return min && max && max >= min ? { mode: 'adjustable', min, max, step } : null; }
+  const pairs = (Array.isArray(d.pairs) ? d.pairs : []).slice(0, 20).map((x) => ({ kg: num(x && x.kg, 0.5, 100), count: Math.max(0, Math.min(20, parseInt(x && x.count, 10) || 0)) })).filter((x) => x.kg && x.count);
+  return pairs.length ? { mode: 'fixed', pairs } : null;
+}
+const fmtKg = (k) => `${k} kg`;
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -107,28 +122,71 @@ module.exports = async (req, res) => {
     const minutes = Math.max(20, Math.min(150, parseInt(b.minutes, 10) || 60));
     const level = LEVELS[b.level] ? b.level : 'intermediate';
     const gear = Array.isArray(b.gear) ? [...new Set(b.gear.map(String).filter((g) => GEAR[g]))] : (OLD_EQUIP[b.equip] || OLD_EQUIP.gym);
+    const profile = cleanProfile(b.profile), dumbbells = gear.includes('db') ? cleanDumbbells(b.dumbbells) : null;
+    const barMax = gear.includes('barbell') ? num(b.barbellMax, 10, 500) || 0 : 0;
+    const LIMIT = minutes + 3;
+    const cleanEx = (x, withWhy) => {
+      const id = String((x && x.id) || '');
+      if (!EX[id] || !canDo(id, gear)) return null;
+      const o = { id, sets: Math.max(1, Math.min(6, parseInt(x.sets, 10) || 3)), reps: String(x.reps == null ? '10' : x.reps).slice(0, 8) || '10', kg: COACH.snapKg(id, x.kg, EX[id], dumbbells, barMax) };
+      if (withWhy) o.why = String(x.why || '').slice(0, 240);
+      return o;
+    };
+    // 제안 검사: 칸이 있고 채워져 있음, 교체면 다른 운동이고 그날 중복 없음, 양 조절이면 실제로 달라짐, 시간 안 넘음. 같은 칸은 한 번만.
+    const cleanSuggs = (arr, plan) => {
+      const seen = new Set();
+      return (Array.isArray(arr) ? arr : []).map((s) => {
+        const day = String((s && s.day) || '').toUpperCase().slice(0, 1), di = LETTERS.slice(0, n).indexOf(day), slot = (parseInt(s && s.slot, 10) || 1) - 1;
+        const d = plan[di], cur = d && d.slots[slot], to = cleanEx(s && s.to);
+        if (!cur || !to || seen.has(day + slot)) return null;
+        const type = to.id === cur.id ? 'dose' : 'swap';
+        if (type === 'swap' && d.slots.some((x) => x && x.id === to.id)) return null;
+        if (type === 'dose' && to.sets === cur.sets && to.reps === cur.reps && to.kg === (cur.kg || 0)) return null;
+        const after = d.slots.map((x, k) => (k === slot ? to : x));
+        if (COACH.dayMinutes(after) > Math.max(LIMIT, COACH.dayMinutes(d.slots))) return null;
+        seen.add(day + slot);
+        return { day, slot: slot + 1, type, to, reason: String((s && s.reason) || '').slice(0, 300) };
+      }).filter(Boolean).slice(0, 4);
+    };
     const goal = String(b.goal || '').replace(/\r/g, '').slice(0, 600).trim() || 'General fitness';
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The AI coach is not set up yet (missing ANTHROPIC_API_KEY).' });
 
     const lib = LIB.filter((r) => canDo(r[0], gear)).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
-    const head = `Athlete goals (their own words):\n${goal}\n\nSession length: ${minutes} minutes (at most ${Math.floor((minutes - 5) / 2.5)} total sets per day). Level: ${LEVELS[level]}. Equipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
-    let user;
+    const athlete = [profile.sex, profile.age && `${profile.age} years`, profile.height && `${profile.height} cm`, profile.weight && `${profile.weight} kg`].filter(Boolean).join(', ') || 'not given';
+    const dbList = COACH.dumbbellList(dumbbells);
+    const dbText = !gear.includes('db') ? '' : !dumbbells ? 'Dumbbells: weights not given (suggest sensible loads).' : dumbbells.mode === 'adjustable'
+      ? `Dumbbells: an adjustable pair, ${dumbbells.min}-${dumbbells.max} kg in ${dumbbells.step} kg steps.`
+      : `Dumbbells owned: ${dbList.map((p) => `${fmtKg(p.kg)} x${p.count}`).join(', ')}. A two-dumbbell move needs a pair of the same weight; one-dumbbell moves are ${COACH.ONE_DB.join(', ')}.`;
+    const head = `Athlete goals (their own words):\n${goal}\n\nAthlete: ${athlete}. Level: ${LEVELS[level]}.${profile.notes ? ` Injuries or limits: ${profile.notes}.` : ''}\nSession length: ${minutes} minutes.\nEquipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.${dbText ? `\n${dbText}` : ''}${barMax ? `\nBarbell: at most ${barMax} kg total.` : ''}\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
+    const LIBEX = {}; LIB.forEach(([id, , p, sec]) => { LIBEX[id] = { p, s: sec }; });
+    const report = (plan) => {
+      const a = COACH.analyse(plan, LIBEX);
+      const ms = Object.entries(a.muscles).sort((x, y) => y[1].sets - x[1].sets).map(([m, v]) => `${m} ${v.sets} sets on ${v.days} day${v.days > 1 ? 's' : ''}`).join(', ');
+      const untouched = ['chest', 'shoulders', 'biceps', 'triceps', 'lats', 'traps', 'abs', 'quads', 'hamstrings', 'glutes', 'calves'].filter((m) => !a.muscles[m]);
+      return `Weekly sets per muscle (secondary counts half): ${ms || 'none'}.${untouched.length ? ` Not trained: ${untouched.join(', ')}.` : ''}\n`
+        + `Minutes per day (limit ${minutes}): ${a.minutes.map((m, i) => `${LETTERS[i]} ${m}${m > minutes ? ' OVER' : ''}`).join(', ')}.\n`
+        + `Sets per movement pattern: ${Object.entries(a.patterns).map(([k, v]) => `${k} ${v}`).join(', ')}.`;
+    };
+    const SUGG_ASK = `Rank up to 4 single-slot changes by how much they move the athlete toward the goal: "swap" (a different exercise in that slot) or "dose" (same exercise, new sets, reps or kg). Fix the biggest gaps first: priority muscles under target, days over the time limit, missing patterns, poor exercise order or loads that don't fit the athlete. Never repeat an exercise within a day. Each reason under 120 characters, with numbers.`;
+    let user, plan = null;
     if (task === 'build') {
-      user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order, each with exactly ${per} exercises (fit the session length by choosing the sets, at least 1 set each). Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, a summary sentence under 140 characters, and 2-3 optional single-slot swaps the athlete might prefer (day letter, 1-based slot).`;
+      user = head + `Design ${n} training days labelled ${LETTERS.slice(0, n).split('').join(', ')}, in that order, each with exactly ${per} exercises. Give each day a short focus label (e.g. "Pull & Arms"), each exercise a reason under 90 characters, and a summary sentence under 140 characters naming the priorities. Then add 2-3 optional changes the athlete might prefer (day letter, 1-based slot). ${SUGG_ASK}`;
     } else {
-      const plan = (Array.isArray(b.plan) ? b.plan : []).slice(0, n).map((d, i) => `Day ${LETTERS[i]}${d && d.focus ? ` (${String(d.focus).slice(0, 28)})` : ''}:\n` +
-        ((d && Array.isArray(d.slots)) ? d.slots.slice(0, 10) : []).map((x, k) => { const c = cleanEx(x); return `  ${LETTERS[i]}${k + 1}: ${c ? `${c.id} ${c.sets}x${c.reps}` : '(empty)'}`; }).join('\n')).join('\n');
-      user = head + `Current plan:\n${plan}\n\nSuggest up to 3 single-slot swaps (day letter, 1-based slot of a filled slot) that would best move the athlete toward their goals or fix imbalance or time overruns. Each reason under 120 characters.`;
+      plan = (Array.isArray(b.plan) ? b.plan : []).slice(0, n).map((d) => ({ focus: String((d && d.focus) || '').slice(0, 28), slots: ((d && Array.isArray(d.slots)) ? d.slots.slice(0, 10) : []).map((x) => (x ? cleanEx(x) : null)) }));
+      const txt = plan.map((d, i) => `Day ${LETTERS[i]}${d.focus ? ` (${d.focus})` : ''}:\n` + d.slots.map((c, k) => `  ${LETTERS[i]}${k + 1}: ${c ? `${c.id} ${c.sets}x${c.reps}${c.kg ? ` @ ${c.kg} kg` : ''}` : '(empty)'}`).join('\n')).join('\n');
+      user = head + `Current plan:\n${txt}\n\nAnalysis of the current plan:\n${report(plan)}\n\n${SUGG_ASK}`;
     }
     const out = await claude(task, user);
-    if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, n, gear) });
+    if (task === 'review') return res.status(200).json({ suggestions: cleanSuggs(out.suggestions, plan) });
     const days = (Array.isArray(out.days) ? out.days : []).slice(0, n).map((d) => ({
       focus: String((d && d.focus) || '').slice(0, 28),
-      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter((x) => x && canDo(x.id, gear)).slice(0, per),
+      exercises: ((d && Array.isArray(d.exercises)) ? d.exercises : []).map((x) => cleanEx(x, true)).filter(Boolean).slice(0, per),
     }));
-    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, n, gear) });
+    const built = days.map((d) => ({ slots: d.exercises }));
+    return res.status(200).json({ summary: String(out.summary || '').slice(0, 200), days, suggestions: cleanSuggs(out.suggestions, built) });
   } catch (e) {
     console.error('plan', e);
     return res.status(e.status || 500).json({ error: e.status ? String(e.message) : 'Something went wrong. Try again.' });
   }
 };
+module.exports.__test = { cleanProfile, cleanDumbbells };

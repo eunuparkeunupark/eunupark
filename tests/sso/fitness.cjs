@@ -23,10 +23,10 @@ const FAKE = {
     export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};`,
 };
 const PLAN = { summary: 'Test split', days: [
-  { focus: 'Pull', exercises: [{ id: 'pull_up', sets: 3, reps: '10', why: 'back' }, { id: 'nope', sets: 3, reps: '8', why: '' }] },
+  { focus: 'Pull', exercises: [{ id: 'pull_up', sets: 3, reps: '10', why: 'back' }, { id: 'nope', sets: 3, reps: '8', why: '' }, { id: 'db_curl', sets: 3, reps: '10', kg: 12.5, why: 'arms' }] },
   { focus: 'Legs', exercises: [{ id: 'box_jump', sets: 4, reps: '5', why: 'dunk' }] },
   { focus: 'Push', exercises: [{ id: 'push_up', sets: 3, reps: '20', why: 'chest' }] },
-], suggestions: [{ day: 'C', slot: 1, to: { id: 'dips', sets: 3, reps: '10' }, reason: 'chest' }] };
+], suggestions: [{ day: 'C', slot: 1, to: { id: 'dips', sets: 3, reps: '10', kg: 0 }, type: 'swap', reason: 'chest' }] };
 async function setup(ctx, { session, authDown }) {
   const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -70,19 +70,29 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const grid = await page.evaluate(() => $('gdVal').textContent + 'x' + $('geVal').textContent);
     rec('F1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 Fitness, 처음엔 빈칸 12개(칸 수 3x4), 플랜은 fitness_users/u1/plans/main 에서 읽음',
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Fitness' && logo === 'Fitness' && empty === 12 && grid === '3x4' && fb.reads.includes('fitness_users/u1/plans/main') && !errors.length, { calls: fb.calls, reads: fb.reads, ini, title, logo, empty, grid, errors });
-    await page.click('#genBtn'); await page.waitForTimeout(2500);
+    await page.click('#genBtn'); await page.waitForTimeout(200);
+    const asked = await page.evaluate(() => !document.getElementById('pfOverlay').hidden);
+    await page.click('#pfSex [data-v="male"]'); await page.fill('#pfAge', '25'); await page.fill('#pfHeight', '180'); await page.fill('#pfWeight', '75');
+    await page.fill('#pfRows [data-f="kg"]', '12.5'); await page.click('#pfSave'); await page.waitForTimeout(2500);
     const c = await cards(page); const fb2 = await page.evaluate(() => window.__fb);
     const sugg = await page.evaluate(() => !!document.querySelector('#sYes'));
     const figs = await page.evaluate(() => [...document.querySelectorAll('.slot:not(.empty) .fig svg path')].length > 20);
     const slots = await page.evaluate(() => document.querySelectorAll('.slot').length);
-    rec('F2 Build my plan → /api/plan 에 ID 토큰·목표·시간·요일 수·칸 수 전송, 목록에 없는 운동은 버리고 카드 채움(운동 그림, 칸 수 유지), 제안 카드, 계정에 저장(data,updated)',
-      api.length === 1 && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
-      && c.join('|') === 'Pull Up|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { api, c, figs, slots, sugg, writes: fb2.writes });
+    const kg = await page.evaluate(() => [...document.querySelectorAll('.slot .kg')].map((e) => e.textContent).join('|'));
+    const me = await page.evaluate(() => document.getElementById('meSum').textContent);
+    rec('F2 Build my plan → 처음엔 About you 질문(성별·나이·키·몸무게·덤벨) → 저장하고 짜기, /api/plan 에 프로필·덤벨· ID 토큰·목표·시간·요일 수·칸 수 전송, 목록에 없는 운동은 버리고 카드 채움(운동 그림, 칸 수 유지), 제안 카드, 계정에 저장(data,updated)',
+      asked && api.length === 1 && api[0].body.profile.sex === 'male' && api[0].body.profile.height === 180 && JSON.stringify(api[0].body.dumbbells) === '{"mode":"fixed","pairs":[{"kg":12.5,"count":2}]}' && kg === '12.5 kg' && /Male · 25 y · 180 cm · 75 kg/.test(me) && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
+      && c.join('|') === 'Pull Up|Dumbbell Curl|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { asked, api, c, kg, me, figs, slots, sugg, writes: fb2.writes });
+    await page.hover('#suggCard'); await page.waitForTimeout(100);
+    const hl = await page.evaluate(() => ({ hot: document.getElementById('suggCard').classList.contains('hot'), slots: [...document.querySelectorAll('.slot.hl')].map((e) => e.dataset.d + ':' + e.dataset.i) }));
+    await page.mouse.move(5, 5); await page.waitForTimeout(100);
+    const off = await page.evaluate(() => document.querySelectorAll('.slot.hl').length + document.querySelectorAll('#suggCard.hot').length);
+    rec('F11 제안 카드에 마우스 → 카드 주황 테두리, 바꿀 칸(C1)만 강조, 벗어나면 꺼짐', hl.hot && hl.slots.join() === '2:0' && off === 0, { hl, off });
     await page.click('#sYes'); await page.waitForTimeout(300);
-    rec('F3 제안 수락 → C1 이 Parallel Bar Dip 으로 바뀜', (await cards(page))[2] === 'Parallel Bar Dip', { c: await cards(page) });
+    rec('F3 제안 수락 → C1 이 Parallel Bar Dip 으로 바뀜', (await cards(page))[3] === 'Parallel Bar Dip', { c: await cards(page) });
     await page.click('#gdPlus'); await page.click('#gePlus'); await page.waitForTimeout(200);
     const g = await page.evaluate(() => ({ n: document.querySelectorAll('.slot').length, d: document.querySelectorAll('.day').length, grid: $('gdVal').textContent + 'x' + $('geVal').textContent, keep: [...document.querySelectorAll('.slot:not(.empty) .name')].length }));
-    rec('F9 칸 수 4x5 로 바꿈 → 20칸, 채운 운동은 그대로', g.n === 20 && g.grid === '4x5' && g.keep === 3, g);
+    rec('F9 칸 수 4x5 로 바꿈 → 20칸, 채운 운동은 그대로', g.n === 20 && g.grid === '4x5' && g.keep === 4, g);
     await page.click('[data-g="cable"]'); await page.click('[data-g="barbell"]'); await page.click('#genBtn'); await page.waitForTimeout(1500);
     const gear = (api[1] && api[1].body.gear) || [];
     await page.click('.slot.empty'); await page.fill('#edSearch', 'Lat Pull'); await page.waitForTimeout(100);
@@ -111,7 +121,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     await page.goto('http://127.0.0.1:8778/'); await page.waitForTimeout(2500);
     await page.click('#exampleBtn'); await page.waitForTimeout(300);
     const local = await page.evaluate(() => (JSON.parse(localStorage.getItem('wae-fitness') || '{}').days || []).length);
-    await page.click('#genBtn'); await page.waitForTimeout(500);
+    await page.click('#genBtn'); await page.click('#pfSkip'); await page.waitForTimeout(500);
     const st = await page.evaluate(() => document.getElementById('status').textContent);
     rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st), { reqs, errors, local, st }); await ctx.close(); }
   await browser.close();

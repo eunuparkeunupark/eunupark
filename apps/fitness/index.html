@@ -169,6 +169,26 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .gear button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
 .gear button[aria-pressed="true"]::before{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat;border-color:var(--ink)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.me{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.me .sum{font-weight:600;font-size:14px;min-width:0}
+.me .sum small{display:block;font-weight:500;font-size:12px;color:var(--ink-3);margin-top:2px}
+.me .sum.unset{color:var(--ink-3);font-weight:500}
+.pf-sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.pf-q{font-size:14px;font-weight:600;margin:0}
+.dbrows{display:grid;gap:6px}
+.dbrow{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center}
+.dbrow span{color:var(--ink-3);font-size:13px}
+.dbrow .round{width:30px;height:30px;box-shadow:none;font-size:15px}
+.unit-inp{position:relative}
+.unit-inp .inp{padding-right:34px}
+.unit-inp::after{content:attr(data-u);position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink-3);pointer-events:none}
+.slot .dose .kg{color:var(--w-app,#f5921e);font-weight:700}
+.sugg-type{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--w-app,#f5921e);margin-left:6px}
+#suggCard{transition:border-color .15s,box-shadow .15s}
+#suggCard.hot{border-color:var(--w-app,#f5921e);box-shadow:0 0 0 3px color-mix(in srgb,var(--w-app,#f5921e) 22%,transparent)}
+.slot.hl{background:color-mix(in srgb,var(--w-app,#f5921e) 9%,transparent);box-shadow:inset 0 0 0 2px var(--w-app,#f5921e);border-radius:12px}
+.slot.hl .fig{background:color-mix(in srgb,var(--w-app,#f5921e) 10%,#f1f1f3)}
 .why{font-size:13px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:10px 12px}
 .stepper{display:flex;align-items:center;gap:8px}
 .stepper .round{box-shadow:none;width:34px;height:34px}
@@ -205,6 +225,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
       <h3 class="card-h">Goal</h3>
       <textarea id="goal" rows="3" placeholder="- Bigger chest&#10;- Stronger arms&#10;- Dunk"></textarea>
     </div>
+    <div class="card me">
+      <div class="sum" id="meSum"></div>
+      <button class="ghost" id="meEdit" style="width:auto">Edit</button>
+    </div>
     <div class="card" style="padding:6px 8px">
       <div class="time">
         <button class="round" id="tMinus" aria-label="Less time">−</button>
@@ -238,6 +262,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
         <div class="field"><label>Sets</label><div class="stepper"><button class="round" id="edSm">−</button><span class="v" id="edSets">3</span><button class="round" id="edSp">+</button></div></div>
         <div class="field"><label for="edReps">Reps / time</label><input class="inp" id="edReps" value="10"></div>
       </div>
+      <div class="field"><label for="edKg">Weight (per dumbbell, or total bar)</label><div class="unit-inp" data-u="kg"><input class="inp" id="edKg" inputmode="decimal" placeholder="0 = bodyweight"></div></div>
     </div>
     <div class="sheet-f">
       <button class="btn danger" id="edRemove">Clear slot</button>
@@ -247,6 +272,44 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   </div>
 </div>
 
+<div class="overlay" id="pfOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
+    <div class="sheet-h"><h2 id="pfTitle">About you</h2><button class="round" id="pfClose" aria-label="Close" style="box-shadow:none">×</button></div>
+    <div class="sheet-b">
+      <p class="pf-q" id="pfLead">A few questions so the coach can fit the plan and the weights to you.</p>
+      <div class="field"><label>Sex</label><div class="seg" id="pfSex"><button data-v="male">Male</button><button data-v="female">Female</button><button data-v="">Prefer not to say</button></div></div>
+      <div class="row3">
+        <div class="field"><label for="pfAge">Age</label><div class="unit-inp" data-u="y"><input class="inp" id="pfAge" inputmode="numeric" placeholder="25"></div></div>
+        <div class="field"><label for="pfHeight">Height</label><div class="unit-inp" data-u="cm"><input class="inp" id="pfHeight" inputmode="decimal" placeholder="175"></div></div>
+        <div class="field"><label for="pfWeight">Weight</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfWeight" inputmode="decimal" placeholder="70"></div></div>
+      </div>
+      <div class="field"><label for="pfNotes">Injuries or limits</label><input class="inp" id="pfNotes" maxlength="200" placeholder="e.g. sore left knee, no overhead pressing"></div>
+      <div id="pfDb">
+        <div class="pf-sec">Dumbbells</div>
+        <div class="field" style="margin-top:8px"><div class="seg" id="pfDbMode"><button data-v="fixed">Fixed weights</button><button data-v="adjustable">Adjustable</button></div></div>
+        <div id="pfFixed" style="margin-top:8px">
+          <div class="dbrows" id="pfRows"></div>
+          <button class="ghost" id="pfAddRow" style="margin-top:8px">Add a weight</button>
+        </div>
+        <div class="row3" id="pfAdj" style="margin-top:8px">
+          <div class="field"><label for="pfMin">From</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfMin" inputmode="decimal" placeholder="2"></div></div>
+          <div class="field"><label for="pfMax">To</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfMax" inputmode="decimal" placeholder="24"></div></div>
+          <div class="field"><label for="pfStep">Step</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfStep" inputmode="decimal" placeholder="2"></div></div>
+        </div>
+      </div>
+      <div id="pfBar">
+        <div class="pf-sec">Barbell</div>
+        <div class="field" style="margin-top:8px"><label for="pfBarMax">Heaviest load you can set up (bar + plates)</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfBarMax" inputmode="decimal" placeholder="100"></div></div>
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn" id="pfSkip">Skip</button>
+      <button class="btn dark" id="pfSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="coach.js"></script>
 <script src="figures.js"></script>
 <script>
 /* ---------- exercise library ---------- */
@@ -263,7 +326,7 @@ const LETTERS = "ABCDEF";
 
 /* ---------- state ---------- */
 const blankDay = (n=4) => ({focus:"",slots:Array(n).fill(null)});
-const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",gear:Object.keys(GEAR),
+const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",gear:Object.keys(GEAR),profile:{},dumbbells:null,barbellMax:0,asked:false,
   perDay:4,days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
 let S = load() || structuredClone(DEFAULT);
 fixPerDay(); fixGear();
@@ -293,7 +356,8 @@ function save(){
 const $ = id => document.getElementById(id);
 const esc = t => String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtTime = m => { const h=Math.floor(m/60), r=m%60; return (h?`${h} hour${h>1?"s":""}`:"")+(h&&r?" ":"")+(r?`${r} min`:"")+" / day"; };
-const dayMin = d => Math.round(5 + d.slots.reduce((a,x)=>a+(x?x.sets*2.5:0),0));
+const dayMin = d => COACH.dayMinutes(d.slots);
+const kgTxt = k => k>0 ? `${k} kg` : "";
 const filled = () => S.days.some(d=>d.slots.some(Boolean));
 let loading = false;
 
@@ -306,9 +370,11 @@ function render(){
   $("gdMinus").disabled = loading||S.days.length<=1; $("gdPlus").disabled = loading||S.days.length>=6;
   $("geMinus").disabled = loading||S.perDay<=1; $("gePlus").disabled = loading||S.perDay>=10;
   segs();
+  meCard();
   banner();
   board();
   sugg();
+  suggHL($("suggCard").matches(":hover")||$("suggCard").contains(document.activeElement));
   save();
 }
 function segs(){
@@ -341,7 +407,7 @@ function slotHTML(x,code,di,i){
   const e = EX[x.id];
   const tags = e.p.map(k=>`<span class="tag p">${MUSCLE[k]}</span>`).join("")+e.s.slice(0,2).map(k=>`<span class="tag">${MUSCLE[k]}</span>`).join("");
   return `<button class="slot${x.flash?" flash":""}" data-act="edit" data-d="${di}" data-i="${i}" title="${esc(x.why||"")}">
-    <div class="slot-top"><span class="code">${code}</span><span class="name">${esc(e.name)}</span><span class="dose">${esc(x.reps)} <small>×</small> ${x.sets} <small>sets</small></span></div>
+    <div class="slot-top"><span class="code">${code}</span><span class="name">${esc(e.name)}</span><span class="dose">${esc(x.reps)} <small>×</small> ${x.sets} <small>sets</small>${x.kg>0?` <small>·</small> <span class="kg">${x.kg} kg</span>`:""}</span></div>
     <div class="fig">${exerciseSVG(e.id)}</div><div class="tags">${tags}</div></button>`;
 }
 function sugg(){
@@ -354,17 +420,20 @@ function sugg(){
     return;
   }
   const di=LETTERS.indexOf(s.day), cur=S.days[di].slots[s.slot], from=EX[cur.id], to=EX[s.to.id];
-  c.innerHTML=`<h3 class="card-h">Suggestion <span class="count">${S.sIdx+1} of ${list.length}</span></h3>
-   <div class="sugg-ex">${exerciseSVG(from.id)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets</span></div></div>
+  c.innerHTML=`<h3 class="card-h"><span>Suggestion<span class="sugg-type">${s.to.id===cur.id?"Adjust":"Swap"}</span></span> <span class="count">${S.sIdx+1} of ${list.length}</span></h3>
+   <div class="sugg-ex">${exerciseSVG(from.id)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets${cur.kg>0?` · ${cur.kg} kg`:""}</span></div></div>
    <div class="arrow"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><path d="M7 0h8v14h7L11 26 0 14h7z"/></svg></div>
-   <div class="sugg-ex">${exerciseSVG(to.id)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets</span></div></div>
+   <div class="sugg-ex">${exerciseSVG(to.id)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets${s.to.kg>0?` · ${s.to.kg} kg`:""}</span></div></div>
    ${s.reason?`<p class="reason">${esc(s.reason)}</p>`:""}
    <div class="yn"><button class="yes" id="sYes" aria-label="Accept suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
    <button class="no" id="sNo" aria-label="Dismiss suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 }
 function validSugg(s){
   const di=LETTERS.indexOf(s?.day); const d=S.days[di];
-  return d && d.slots[s.slot] && EX[d.slots[s.slot].id] && s.to && EX[s.to.id] && s.to.id!==d.slots[s.slot].id;
+  const c=d&&d.slots[s.slot];
+  if(!c||!EX[c.id]||!s.to||!EX[s.to.id]) return false;
+  if(s.to.id===c.id) return s.to.sets!==c.sets||s.to.reps!==c.reps||(s.to.kg||0)!==(c.kg||0);
+  return !d.slots.some(x=>x&&x.id===s.to.id);
 }
 
 /* ---------- AI (서버 /api/plan 이 Claude 를 부른다) ---------- */
@@ -372,8 +441,8 @@ function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="s
 async function callCoach(task){
   if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
   const token=await STORE.getToken();
-  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,gear:S.gear,days:S.days.length,perDay:S.perDay,
-    plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps}:null)}))};
+  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay,
+    plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps,kg:x.kg||0}:null)}))};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(j.error||"Couldn't reach the coach. Try again.");
@@ -383,7 +452,8 @@ function cleanEx(x){
   const id=String(x?.id||""); if(!EX[id]) return null;
   const sets=Math.max(1,Math.min(6,parseInt(x.sets)||3));
   const reps=String(x.reps??"10").slice(0,8)||"10";
-  return {id,sets,reps,why:String(x.why||"").slice(0,240)};
+  const kg=Math.max(0,Math.min(500,Math.round((parseFloat(x.kg)||0)*4)/4));
+  return {id,sets,reps,kg,why:String(x.why||"").slice(0,240)};
 }
 function cleanSuggs(arr){
   return (Array.isArray(arr)?arr:[]).map(s=>({day:String(s.day||"").toUpperCase().slice(0,1),slot:(parseInt(s.slot)||1)-1,to:cleanEx(s.to),reason:String(s.reason||"").slice(0,300)})).filter(s=>s.to);
@@ -421,15 +491,15 @@ function setBusy(b){ const g=$("genBtn"); g.disabled=b; g.classList.toggle("busy
 
 /* ---------- example ---------- */
 function loadExample(){
-  const mk=(id,sets,reps,why="")=>({id,sets,reps,why});
+  const mk=(id,sets,reps,kg=0,why="")=>({id,sets,reps,kg,why});
   S.days=[
-    {focus:"Pull & Arms",slots:[mk("pull_up",3,"10"),mk("db_row",3,"12"),mk("rear_fly",3,"15"),mk("hammer_curl",3,"12")]},
-    {focus:"Legs & Power",slots:[mk("box_jump",4,"5"),mk("goblet_squat",3,"10"),mk("bulgarian_split",3,"8/leg"),mk("calf_raise",3,"15")]},
-    {focus:"Push",slots:[mk("db_shoulder_press",2,"10"),mk("incline_db_press",3,"10"),mk("push_up",3,"20"),mk("oh_tri_ext",3,"12")]},
+    {focus:"Pull & Arms",slots:[mk("pull_up",3,"10"),mk("db_row",3,"12",16),mk("rear_fly",3,"15",5),mk("hammer_curl",3,"12",10)]},
+    {focus:"Legs & Power",slots:[mk("box_jump",4,"5"),mk("goblet_squat",3,"10",20),mk("bulgarian_split",3,"8/leg",10),mk("calf_raise",3,"15")]},
+    {focus:"Push",slots:[mk("db_shoulder_press",2,"10",12),mk("incline_db_press",3,"10",16),mk("push_up",3,"20"),mk("oh_tri_ext",3,"12",12)]},
   ];
   S.perDay=4;
   S.summary="Example: a pull / legs / push split. Build your own plan to tailor it.";
-  S.suggestions=[{day:"C",slot:0,to:{id:"push_up",sets:3,reps:"25"},reason:"Shoulders already get work from incline press. More push-up volume targets your chest goal directly."}];
+  S.suggestions=[{day:"C",slot:0,to:{id:"dips",sets:3,reps:"10",kg:0},reason:"Chest 9 → 12 sets/week: dips hit chest and triceps, while incline press already covers shoulders."},{day:"A",slot:3,to:{id:"hammer_curl",sets:4,reps:"10",kg:12},reason:"Arms are a priority: one more, heavier set takes biceps from 6 to 8 sets/week."}];
   S.sIdx=0; setStatus(""); render(); }
 
 /* ---------- editor ---------- */
@@ -437,6 +507,7 @@ let ed=null;
 function openEditor(di,i){
   const x=S.days[di].slots[i];
   ed={di,i,id:x?.id||null,sets:x?.sets||3,reps:x?.reps||"10"};
+  $("edKg").value=x?.kg>0?x.kg:"";
   $("edTitle").textContent=`${LETTERS[di]}${i+1} · ${x?"Edit exercise":"Add exercise"}`;
   $("edWhy").hidden=!x?.why; $("edWhy").textContent=x?.why||"";
   $("edSearch").value=""; $("edReps").value=ed.reps; $("edSets").textContent=ed.sets;
@@ -460,7 +531,7 @@ document.addEventListener("click",e=>{
     setTimeout(()=>{S.days.forEach(d=>d.slots.forEach(x=>{if(x)delete x.flash}));save()},1300); return; }
   if(t.id==="sNo"){ S.suggestions.splice(S.sIdx,1); return render(); }
   if(t.closest("#segLevel")){S.level=t.dataset.k;return render()}
-  if(t.dataset.g){const g=t.dataset.g;S.gear=S.gear.includes(g)?S.gear.filter(x=>x!==g):[...S.gear,g];return render()}
+  if(t.dataset.g){const g=t.dataset.g, on=!S.gear.includes(g);S.gear=on?[...S.gear,g]:S.gear.filter(x=>x!==g);render();if(on&&g==="db"&&!S.dumbbells)openProfile(false,true);return}
   if(t.id==="gearAll"){S.gear=Object.keys(GEAR);return render()}
   if(t.id==="gearNone"){S.gear=[];return render()}
   if(t.closest("#edList")){ed.id=t.dataset.id;return edList()}
@@ -480,18 +551,78 @@ $("gdPlus").onclick=()=>{setGrid(S.days.length+1,S.perDay);render()};
 $("geMinus").onclick=()=>{setGrid(S.days.length,S.perDay-1);render()};
 $("gePlus").onclick=()=>{setGrid(S.days.length,S.perDay+1);render()};
 $("goal").oninput=e=>{S.goal=e.target.value;save()};
-$("genBtn").onclick=generate;
+$("genBtn").onclick=()=>{ if(!S.asked&&!loading) openProfile(true); else generate(); };
+
+/* ---------- about you ---------- */
+let pf=null;
+function meCard(){
+  const p=S.profile||{}, bits=[p.sex==="male"?"Male":p.sex==="female"?"Female":"",p.age?`${p.age} y`:"",p.height?`${p.height} cm`:"",p.weight?`${p.weight} kg`:""].filter(Boolean);
+  const list=COACH.dumbbellList(S.dumbbells), db=!S.gear.includes("db")?"":!S.dumbbells?"Dumbbells: weights not set":S.dumbbells.mode==="adjustable"?`Dumbbells ${S.dumbbells.min}–${S.dumbbells.max} kg adjustable`:`Dumbbells ${list.map(x=>x.kg+(x.count!==2?"×"+x.count:"")).join(", ")} kg`;
+  $("meSum").className="sum"+(bits.length?"":" unset");
+  $("meSum").innerHTML=`${bits.length?esc(bits.join(" · ")):"About you: not set"}${db?`<small>${esc(db)}</small>`:""}`;
+}
+function openProfile(thenBuild,focusDb){
+  const p=S.profile||{}, d=S.dumbbells;
+  pf={thenBuild,sex:p.sex||"",mode:d?.mode||"fixed",rows:d?.mode==="fixed"?d.pairs.map(x=>({...x})):[{kg:"",count:2}]};
+  $("pfLead").hidden=!thenBuild;
+  $("pfAge").value=p.age||""; $("pfHeight").value=p.height||""; $("pfWeight").value=p.weight||""; $("pfNotes").value=p.notes||"";
+  $("pfMin").value=d?.mode==="adjustable"?d.min:""; $("pfMax").value=d?.mode==="adjustable"?d.max:""; $("pfStep").value=d?.mode==="adjustable"?d.step:"";
+  $("pfBarMax").value=S.barbellMax||"";
+  $("pfDb").hidden=!S.gear.includes("db"); $("pfBar").hidden=!S.gear.includes("barbell");
+  $("pfSkip").textContent=thenBuild?"Skip and build":"Cancel"; $("pfSave").textContent=thenBuild?"Save and build":"Save";
+  pfDraw(); $("pfOverlay").hidden=false;
+  setTimeout(()=>{ if(focusDb) $("pfDb").scrollIntoView({block:"start"}); },30);
+}
+function pfDraw(){
+  [...$("pfSex").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===pf.sex));
+  [...$("pfDbMode").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===pf.mode));
+  $("pfFixed").hidden=pf.mode!=="fixed"; $("pfAdj").hidden=pf.mode!=="adjustable";
+  $("pfRows").innerHTML=pf.rows.map((r,i)=>`<div class="dbrow"><div class="unit-inp" data-u="kg"><input class="inp" data-r="${i}" data-f="kg" inputmode="decimal" placeholder="10" value="${esc(r.kg)}" aria-label="Dumbbell weight"></div><span>×</span><div class="unit-inp" data-u="pcs"><input class="inp" data-r="${i}" data-f="count" inputmode="numeric" value="${esc(r.count)}" aria-label="How many"></div><button class="round" data-del="${i}" aria-label="Remove weight">−</button></div>`).join("");
+}
+const numIn = (v,lo,hi) => { const x=parseFloat(v); return x>=lo&&x<=hi?Math.round(x*4)/4:null; };
+function pfSave(){
+  const sex=pf.sex, age=numIn($("pfAge").value,10,90), height=numIn($("pfHeight").value,120,230), weight=numIn($("pfWeight").value,30,250);
+  S.profile={sex,age,height,weight,notes:$("pfNotes").value.trim().slice(0,200)};
+  if(S.gear.includes("db")){
+    if(pf.mode==="adjustable"){ const min=numIn($("pfMin").value,0.5,100), max=numIn($("pfMax").value,0.5,100), step=numIn($("pfStep").value,0.5,20)||2; S.dumbbells=min&&max&&max>=min?{mode:"adjustable",min,max,step}:null; }
+    else { const pairs=pf.rows.map(r=>({kg:numIn(r.kg,0.5,100),count:Math.max(0,Math.min(20,parseInt(r.count)||0))})).filter(r=>r.kg&&r.count).slice(0,20); S.dumbbells=pairs.length?{mode:"fixed",pairs}:null; }
+  }
+  if(S.gear.includes("barbell")) S.barbellMax=numIn($("pfBarMax").value,10,500)||0;
+}
+function pfClose(build){ S.asked=true; $("pfOverlay").hidden=true; const go=pf&&pf.thenBuild&&build; pf=null; render(); if(go) generate(); }
+$("meEdit").onclick=()=>openProfile(false);
+$("pfClose").onclick=()=>pfClose(false);
+$("pfSkip").onclick=()=>pfClose(true);
+$("pfSave").onclick=()=>{ pfSave(); pfClose(true); };
+$("pfAddRow").onclick=()=>{ if(pf.rows.length<20){ pf.rows.push({kg:"",count:2}); pfDraw(); $("pfRows").lastElementChild.querySelector("input").focus(); } };
+$("pfSex").onclick=e=>{ const b=e.target.closest("button"); if(b){ pf.sex=b.dataset.v; pfDraw(); } };
+$("pfDbMode").onclick=e=>{ const b=e.target.closest("button"); if(b){ pf.mode=b.dataset.v; pfDraw(); } };
+$("pfRows").oninput=e=>{ const t=e.target; if(t.dataset.r!=null) pf.rows[+t.dataset.r][t.dataset.f]=t.value; };
+$("pfRows").onclick=e=>{ const b=e.target.closest("[data-del]"); if(b){ pf.rows.splice(+b.dataset.del,1); if(!pf.rows.length) pf.rows.push({kg:"",count:2}); pfDraw(); } };
+
+/* ---------- suggestion highlight ---------- */
+// 제안 카드에 마우스(또는 포커스)가 있으면 카드 테두리와 바꿀 칸을 주황색으로
+function suggHL(on){
+  const c=$("suggCard"), s=S.suggestions[S.sIdx];
+  document.querySelectorAll(".slot.hl").forEach(x=>x.classList.remove("hl"));
+  c.classList.toggle("hot",!!(on&&s));
+  if(on&&s){ const el=document.querySelector(`.slot[data-d="${LETTERS.indexOf(s.day)}"][data-i="${s.slot}"]`); if(el) el.classList.add("hl"); }
+}
+$("suggCard").addEventListener("mouseenter",()=>suggHL(true));
+$("suggCard").addEventListener("mouseleave",()=>suggHL($("suggCard").contains(document.activeElement)));
+$("suggCard").addEventListener("focusin",()=>suggHL(true));
+$("suggCard").addEventListener("focusout",e=>{ if(!$("suggCard").contains(e.relatedTarget)) suggHL($("suggCard").matches(":hover")); });
 $("edSearch").oninput=edList;
 $("edSm").onclick=()=>{ed.sets=Math.max(1,ed.sets-1);$("edSets").textContent=ed.sets};
 $("edSp").onclick=()=>{ed.sets=Math.min(6,ed.sets+1);$("edSets").textContent=ed.sets};
 $("edClose").onclick=$("edCancel").onclick=closeEditor;
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEditor()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&ed)closeEditor()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(ed)closeEditor(); else if(pf)pfClose(false);});
 $("edRemove").onclick=()=>{S.days[ed.di].slots[ed.i]=null;closeEditor();render()};
 $("edSave").onclick=()=>{
   if(!ed.id){$("edSearch").focus();return}
   const old=S.days[ed.di].slots[ed.i];
-  S.days[ed.di].slots[ed.i]={id:ed.id,sets:ed.sets,reps:($("edReps").value.trim()||"10").slice(0,8),why:old&&old.id===ed.id?old.why:""};
+  S.days[ed.di].slots[ed.i]={id:ed.id,sets:ed.sets,reps:($("edReps").value.trim()||"10").slice(0,8),kg:Math.max(0,Math.min(500,Math.round((parseFloat($("edKg").value)||0)*4)/4)),why:old&&old.id===ed.id?old.why:""};
   closeEditor();render();
 };
 

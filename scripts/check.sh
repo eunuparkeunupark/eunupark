@@ -25,7 +25,7 @@ for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js 
 done
 for f in apps/video/js/*.js apps/music/js/*.js apps/imageedit/js/*.js apps/group/js/*.js apps/world/js/*.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
-for f in apps/invest/lib/*.js apps/invest/api/*.js apps/fitness/api/*.js apps/fitness/figures.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
+for f in apps/invest/lib/*.js apps/invest/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"
 
 # firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다.
