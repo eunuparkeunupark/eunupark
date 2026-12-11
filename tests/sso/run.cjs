@@ -45,13 +45,16 @@ function serve(dir, port) {
   return new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(server)));
 }
 
+// world 는 3D 장면(잔디 수십만 개)이 무거워 CI 러너에서 3분을 넘긴다
+const LIMIT = { world: 420000 };
+
 function run(file) {
   return new Promise((ok) => {
     const child = spawn(process.execPath, [path.join(__dirname, file)], { cwd: __dirname });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
-    const timer = setTimeout(() => child.kill('SIGKILL'), 180000);
+    const timer = setTimeout(() => child.kill('SIGKILL'), LIMIT[path.basename(file, '.cjs')] || 180000);
     child.on('close', (code) => { clearTimeout(timer); ok({ code, out }); });
   });
 }
