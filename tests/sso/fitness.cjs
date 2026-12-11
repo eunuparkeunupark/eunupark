@@ -71,7 +71,12 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     rec('F1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 Fitness, 처음엔 빈칸 12개(칸 수 3x4), 플랜은 fitness_users/u1/plans/main 에서 읽음',
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Fitness' && logo === 'Fitness' && empty === 12 && grid === '3x4' && fb.reads.includes('fitness_users/u1/plans/main') && !errors.length, { calls: fb.calls, reads: fb.reads, ini, title, logo, empty, grid, errors });
     await page.click('#genBtn'); await page.waitForTimeout(200);
+    const goSheet = await page.evaluate(() => !document.getElementById('goOverlay').hidden);
+    await page.click('[data-goal="shoulders"]'); await page.click('[data-goal="flat_traps"]'); await page.fill('#goCustom', 'Dunk'); await page.press('#goCustom', 'Enter');
+    const chipN = await page.evaluate(() => document.querySelector('[data-goal="flat_traps"] .n')?.textContent);
+    await page.click('#goDone'); await page.waitForTimeout(200);
     const asked = await page.evaluate(() => !document.getElementById('pfOverlay').hidden);
+    await page.fill('#pfOther', 'basketball 2x a week');
     await page.click('#pfSex [data-v="male"]'); await page.fill('#pfAge', '25'); await page.fill('#pfHeight', '180'); await page.fill('#pfWeight', '75');
     await page.fill('#pfRows [data-f="kg"]', '12.5'); await page.click('#pfSave'); await page.waitForTimeout(2500);
     const c = await cards(page); const fb2 = await page.evaluate(() => window.__fb);
@@ -81,8 +86,8 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const kg = await page.evaluate(() => [...document.querySelectorAll('.slot .kg')].map((e) => e.textContent).join('|'));
     const me = await page.evaluate(() => document.getElementById('meSum').textContent);
     rec('F2 Build my plan → 처음엔 About you 질문(성별·나이·키·몸무게·덤벨) → 저장하고 짜기, /api/plan 에 프로필·덤벨· ID 토큰·목표·시간·요일 수·칸 수 전송, 목록에 없는 운동은 버리고 카드 채움(운동 그림, 칸 수 유지), 제안 카드, 계정에 저장(data,updated)',
-      asked && api.length === 1 && api[0].body.profile.sex === 'male' && api[0].body.profile.height === 180 && JSON.stringify(api[0].body.dumbbells) === '{"mode":"fixed","pairs":[{"kg":12.5,"count":2}]}' && kg === '12.5 kg' && /Male · 25 y · 180 cm · 75 kg/.test(me) && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && /Dunk/.test(api[0].body.goal)
-      && c.join('|') === 'Pull Up|Dumbbell Curl|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { asked, api, c, kg, me, figs, slots, sugg, writes: fb2.writes });
+      asked && api.length === 1 && api[0].body.profile.sex === 'male' && api[0].body.profile.height === 180 && JSON.stringify(api[0].body.dumbbells) === '{"mode":"fixed","pairs":[{"kg":12.5,"count":2}]}' && kg === '12.5 kg' && /Male · 25 y · 180 cm · 75 kg/.test(me) && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && goSheet && chipN === '2' && JSON.stringify(api[0].body.goals.map((g) => g.id + (g.text || ''))) === '["shoulders","flat_traps","customDunk"]' && api[0].body.other === 'basketball 2x a week'
+      && c.join('|') === 'Pull Up|Dumbbell Curl|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { goSheet, chipN, asked, api, c, kg, me, figs, slots, sugg, writes: fb2.writes });
     await page.hover('#suggCard'); await page.waitForTimeout(100);
     const hl = await page.evaluate(() => ({ hot: document.getElementById('suggCard').classList.contains('hot'), slots: [...document.querySelectorAll('.slot.hl')].map((e) => e.dataset.d + ':' + e.dataset.i) }));
     await page.mouse.move(5, 5); await page.waitForTimeout(100);
@@ -93,12 +98,15 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     await page.click('#gdPlus'); await page.click('#gePlus'); await page.waitForTimeout(200);
     const g = await page.evaluate(() => ({ n: document.querySelectorAll('.slot').length, d: document.querySelectorAll('.day').length, grid: $('gdVal').textContent + 'x' + $('geVal').textContent, keep: [...document.querySelectorAll('.slot:not(.empty) .name')].length }));
     rec('F9 칸 수 4x5 로 바꿈 → 20칸, 채운 운동은 그대로', g.n === 20 && g.grid === '4x5' && g.keep === 4, g);
+    await page.click('[data-down="0"]'); await page.fill('[data-detail="2"]', 'army');
+    const gl = await page.evaluate(() => [...document.querySelectorAll('.goal b')].map((e) => e.textContent).join('|'));
+    rec('F12 목표 순위 ↓ 로 바꿈 + 설명 입력 → 목록 순서·저장', gl === 'Flatter traps|Wider shoulders|Dunk', { gl });
     await page.click('[data-g="cable"]'); await page.click('[data-g="barbell"]'); await page.click('#genBtn'); await page.waitForTimeout(1500);
     const gear = (api[1] && api[1].body.gear) || [];
     await page.click('.slot.empty'); await page.fill('#edSearch', 'Lat Pull'); await page.waitForTimeout(100);
     const need = await page.evaluate(() => document.querySelector('#edList .need')?.textContent || '');
     await page.click('#edClose');
-    rec('F10 기구 체크 해제(케이블·바벨) → /api/plan 의 gear 에서 빠짐, 편집기에서 Lat Pulldown 에 "Needs: Cable machine"', gear.length === 7 && !gear.includes('cable') && !gear.includes('barbell') && need === 'Needs: Cable machine', { gear, need });
+    rec('F10 기구 체크 해제(케이블·바벨) → /api/plan 의 gear 에서 빠짐, 편집기에서 Lat Pulldown 에 "Needs: Cable machine"', gear.length === 7 && !gear.includes('cable') && !gear.includes('barbell') && need === 'Needs: Cable machine' && api[1].body.goals[0].id === 'flat_traps' && api[1].body.goals[2].detail === 'army', { gear, need, goals: api[1] && api[1].body.goals });
     await signOut(page); await page.waitForTimeout(1500);
     rec('F4 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
@@ -118,12 +126,14 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('F7 인증 서버 장애 → 로그아웃으로 보지 않음(게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors, api } = await setup(ctx, { session: { value: U } });
+    await page.addInitScript(() => { if (!localStorage.getItem('wae-fitness')) localStorage.setItem('wae-fitness', JSON.stringify({ goal: '- Bigger traps\n- Run 5k', minutes: 60, days: [{ focus: '', slots: [null] }] })); });
     await page.goto('http://127.0.0.1:8778/'); await page.waitForTimeout(2500);
+    const mig = await page.evaluate(() => [...document.querySelectorAll('.goal b')].map((e) => e.textContent).join('|'));
     await page.click('#exampleBtn'); await page.waitForTimeout(300);
     const local = await page.evaluate(() => (JSON.parse(localStorage.getItem('wae-fitness') || '{}').days || []).length);
     await page.click('#genBtn'); await page.click('#pfSkip'); await page.waitForTimeout(500);
     const st = await page.evaluate(() => document.getElementById('status').textContent);
-    rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st), { reqs, errors, local, st }); await ctx.close(); }
+    rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 옛 글 목표는 목록으로, 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st) && mig === 'Bigger traps|Run 5k', { reqs, errors, local, st, mig }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

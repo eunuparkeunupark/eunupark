@@ -301,6 +301,10 @@
       b: { L: -2, ua: [4, -4], fa: [6, -2], th: [-16, 24], sh: [-32, 2], ft: [55, 85], hand: 'db2' },
     },
     shrug: { a: S({ ua: 0, fa: 0, hand: 'db' }), b: S({ ua: 0, fa: 0, hand: 'db', shrug: 50, tilt: 0 }) },
+    // 엎드려 팔을 Y 로 뻗고 들어 올림(아래 승모·뒤 어깨)
+    prone_y_raise: { a: { L: 90, ua: 92, fa: 92, th: -90, sh: -90, ft: 0 }, b: { L: 86, ua: 122, fa: 124, th: -90, sh: -90, ft: 0 } },
+    // 팔을 편 채 매달려 어깨를 끌어내려 몸을 살짝 올림
+    scap_pull_up: { a: { ...hang, props: pullbar }, b: { ...hang, shrug: -60, props: pullbar } },
   };
 
   // ---------- 움직임 화살표 ----------
@@ -328,6 +332,7 @@
     broad_jump: { key: 'hip', vec: [-480, 200], bend: 0.35 }, jump_squat: { key: 'hip', vec: [0, 260], bend: 0 }, pogo_hops: { key: 'hip', vec: [0, 200], bend: 0 },
     plank: { hold: [-60, 160] },
     hanging_leg_raise: { key: 'foot', anchor: 'hand', bend: 0.3 }, russian_twist: { ...H_, bend: 0.4 },
+    prone_y_raise: { ...F_, bend: -0.3 }, scap_pull_up: { key: 'shoulder', vec: [-120, 200], bend: 0 },
     farmer_carry: { from: [120, 120], to: [440, 120], bend: 0 }, shrug: { from: [-160, 120], to: [-160, 340], bend: 0 },
   };
 

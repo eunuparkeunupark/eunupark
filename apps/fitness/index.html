@@ -95,8 +95,28 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
 .card-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
 .card-h .count{font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
-#goal{width:100%;border:0;background:transparent;resize:vertical;min-height:84px;font:500 16px/1.45 var(--f-body);color:var(--ink);padding:0}
-#goal::placeholder{color:var(--ink-3)}
+/* ranked goals */
+.goals{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.goal{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line-soft);border-radius:12px;padding:6px 6px 6px 8px;background:var(--surface)}
+.goal.drag{opacity:.4}
+.goal.over{border-color:var(--w-app,#f5921e)}
+.goal .rk{width:24px;height:24px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;font-weight:800;font-size:12px;font-variant-numeric:tabular-nums;cursor:grab}
+.goal:first-child .rk{background:var(--w-app,#f5921e);color:#fff}
+.goal .gl{min-width:0}
+.goal .gl b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal .gl input{border:0;background:transparent;padding:0;font:500 12px/1.3 var(--f-body);color:var(--ink-2);width:100%}
+.goal .gl input::placeholder{color:var(--ink-3)}
+.goal .gb{display:flex;gap:2px}
+.goal .gb button{width:26px;height:26px;border:0;background:transparent;border-radius:7px;color:var(--ink-3);display:grid;place-items:center;font-size:14px}
+.goal .gb button:hover:not(:disabled){background:var(--surface-2);color:var(--ink)}
+.goal .gb button:disabled{opacity:.3}
+.goals-empty{color:var(--ink-3);font-size:13px;padding:2px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500;color:var(--ink-2)}
+.chips button[aria-pressed="true"]{border-color:var(--w-app,#f5921e);background:color-mix(in srgb,var(--w-app,#f5921e) 12%,transparent);color:var(--ink);font-weight:600}
+.chips button:disabled{opacity:.45}
+.chips button .n{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--w-app,#f5921e);color:#fff;font-size:10.5px;font-weight:800;margin-right:5px}
+.custom-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .time{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px;border-radius:999px}
 .time .val{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
 .time .round{width:32px;height:32px;box-shadow:none}
@@ -222,8 +242,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 
   <aside class="panel">
     <div class="card">
-      <h3 class="card-h">Goal</h3>
-      <textarea id="goal" rows="3" placeholder="- Bigger chest&#10;- Stronger arms&#10;- Dunk"></textarea>
+      <h3 class="card-h"><span>Goals</span><span class="count">#1 matters most</span></h3>
+      <ol class="goals" id="goals"></ol>
+      <button class="ghost" id="goalAdd">Add goal</button>
     </div>
     <div class="card me">
       <div class="sum" id="meSum"></div>
@@ -272,6 +293,18 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   </div>
 </div>
 
+<div class="overlay" id="goOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+    <div class="sheet-h"><h2 id="goTitle">Goals</h2><button class="round" id="goClose" aria-label="Close" style="box-shadow:none">×</button></div>
+    <div class="sheet-b">
+      <p class="pf-q" id="goLead">Pick what you want, in order of importance. You can reorder them later.</p>
+      <div id="goGroups"></div>
+      <div class="field"><label for="goCustom">Something else</label><div class="custom-row"><input class="inp" id="goCustom" maxlength="120" placeholder="e.g. Pass the army fitness test"><button class="btn" id="goCustomAdd">Add</button></div></div>
+    </div>
+    <div class="sheet-f"><span class="status" id="goNote" style="margin-right:auto;align-self:center"></span><button class="btn dark" id="goDone">Done</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="pfOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
     <div class="sheet-h"><h2 id="pfTitle">About you</h2><button class="round" id="pfClose" aria-label="Close" style="box-shadow:none">×</button></div>
@@ -284,6 +317,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
         <div class="field"><label for="pfWeight">Weight</label><div class="unit-inp" data-u="kg"><input class="inp" id="pfWeight" inputmode="decimal" placeholder="70"></div></div>
       </div>
       <div class="field"><label for="pfNotes">Injuries or limits</label><input class="inp" id="pfNotes" maxlength="200" placeholder="e.g. sore left knee, no overhead pressing"></div>
+      <div class="field"><label for="pfOther">Sports or other training</label><input class="inp" id="pfOther" maxlength="160" placeholder="e.g. basketball 2× a week, 2 hours"></div>
       <div id="pfDb">
         <div class="pf-sec">Dumbbells</div>
         <div class="field" style="margin-top:8px"><div class="seg" id="pfDbMode"><button data-v="fixed">Fixed weights</button><button data-v="adjustable">Adjustable</button></div></div>
@@ -326,10 +360,18 @@ const LETTERS = "ABCDEF";
 
 /* ---------- state ---------- */
 const blankDay = (n=4) => ({focus:"",slots:Array(n).fill(null)});
-const DEFAULT = {goal:"- Bigger chest\n- Stronger arms\n- Dunk",minutes:60,level:"intermediate",gear:Object.keys(GEAR),profile:{},dumbbells:null,barbellMax:0,asked:false,
+const OLD_DEFAULT_GOAL = "- Bigger chest\n- Stronger arms\n- Dunk";
+const DEFAULT = {goals:[],minutes:60,level:"intermediate",gear:Object.keys(GEAR),profile:{},dumbbells:null,barbellMax:0,asked:false,
   perDay:4,days:[blankDay(),blankDay(),blankDay()],summary:"",suggestions:[],sIdx:0,edit:false};
-let S = load() || structuredClone(DEFAULT);
-fixPerDay(); fixGear();
+const L0 = load();
+let S = {...structuredClone(DEFAULT), ...(L0||{})};
+if(L0){ if(!Array.isArray(L0.goals)) delete S.goals; if(!Array.isArray(L0.gear)) delete S.gear; if(!(L0.perDay>=1)) delete S.perDay; }
+fixPerDay(); fixGear(); fixGoals();
+// 옛 글 목표 → 한 줄씩 Custom 목표(기본 예시 글이면 비움)
+function fixGoals(){
+  if(!Array.isArray(S.goals)){ const t=String(S.goal||""); S.goals=t===OLD_DEFAULT_GOAL?[]:t.split(/\n+/).map(l=>l.replace(/^[-*•\d.\s]+/,"").trim()).filter(Boolean).slice(0,6).map(text=>({id:"custom",text:text.slice(0,120),detail:""})); }
+  S.goals=S.goals.filter(g=>g&&(g.id==="custom"?g.text:COACH.GOALS[g.id])).slice(0,6); delete S.goal;
+}
 // 칸 수: 옛 플랜은 가장 긴 날 기준
 // 옛 플랜의 equip(gym/home/bw) → 기구 목록
 function fixGear(){ if(!Array.isArray(S.gear)) S.gear=(OLD_EQUIP[S.equip]||OLD_EQUIP.gym).slice(); S.gear=S.gear.filter(g=>GEAR[g]); delete S.equip; }
@@ -370,6 +412,7 @@ function render(){
   $("gdMinus").disabled = loading||S.days.length<=1; $("gdPlus").disabled = loading||S.days.length>=6;
   $("geMinus").disabled = loading||S.perDay<=1; $("gePlus").disabled = loading||S.perDay>=10;
   segs();
+  goalsCard();
   meCard();
   banner();
   board();
@@ -386,7 +429,7 @@ function banner(){
   if(loading){b.innerHTML=`<span class="dot"></span><span>Building a ${S.days.length}-day split for <b>${esc(S.minutes)} min</b> sessions…</span>`;return}
   if(filled()&&S.summary){b.innerHTML=`<span class="dot"></span><span>${esc(S.summary)}</span>`;return}
   if(filled()){b.innerHTML=`<span class="dot"></span><span>Tap any card to change the exercise, sets or reps.</span>`;return}
-  b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Set your goal and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
+  b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Pick your goals and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
 }
 function board(){
   const html = S.days.map((d,di)=>{
@@ -441,7 +484,7 @@ function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="s
 async function callCoach(task){
   if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
   const token=await STORE.getToken();
-  const body={task,goal:S.goal,minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay,
+  const body={task,goals:S.goals,other:(S.profile||{}).other||"",minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay,
     plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps,kg:x.kg||0}:null)}))};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
@@ -550,8 +593,49 @@ $("gdMinus").onclick=()=>{setGrid(S.days.length-1,S.perDay);render()};
 $("gdPlus").onclick=()=>{setGrid(S.days.length+1,S.perDay);render()};
 $("geMinus").onclick=()=>{setGrid(S.days.length,S.perDay-1);render()};
 $("gePlus").onclick=()=>{setGrid(S.days.length,S.perDay+1);render()};
-$("goal").oninput=e=>{S.goal=e.target.value;save()};
-$("genBtn").onclick=()=>{ if(!S.asked&&!loading) openProfile(true); else generate(); };
+$("genBtn").onclick=startBuild;
+function startBuild(){ if(loading) return; if(!S.goals.length) openGoals(true); else if(!S.asked) openProfile(true); else generate(); }
+
+/* ---------- goals (골라서 순위) ---------- */
+const MAX_GOALS = 6;
+const goalLabel = g => g.id==="custom" ? g.text : COACH.GOALS[g.id].label;
+function goalsCard(){
+  const n=S.goals.length;
+  $("goals").innerHTML = n ? S.goals.map((g,i)=>`<li class="goal" data-i="${i}"><span class="rk" draggable="true" title="Drag to reorder">${i+1}</span>
+    <span class="gl"><b>${esc(goalLabel(g))}</b><input data-detail="${i}" maxlength="80" value="${esc(g.detail||"")}" placeholder="Add detail (optional)" aria-label="Detail for ${esc(goalLabel(g))}"></span>
+    <span class="gb"><button data-up="${i}" aria-label="Move up" ${i?"":"disabled"}>↑</button><button data-down="${i}" aria-label="Move down" ${i<n-1?"":"disabled"}>↓</button><button data-rm="${i}" aria-label="Remove">×</button></span></li>`).join("")
+    : `<li class="goals-empty">No goals yet.</li>`;
+  $("goalAdd").disabled = n>=MAX_GOALS;
+}
+const moveGoal=(from,to)=>{ if(to<0||to>=S.goals.length||from===to) return; const [g]=S.goals.splice(from,1); S.goals.splice(to,0,g); S.suggestions=[]; render(); };
+$("goals").onclick=e=>{ const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.up!=null) moveGoal(+b.dataset.up,+b.dataset.up-1);
+  else if(b.dataset.down!=null) moveGoal(+b.dataset.down,+b.dataset.down+1);
+  else if(b.dataset.rm!=null){ S.goals.splice(+b.dataset.rm,1); render(); } };
+$("goals").oninput=e=>{ const t=e.target; if(t.dataset.detail!=null){ S.goals[+t.dataset.detail].detail=t.value.slice(0,80); save(); } };
+let dragI=-1;
+$("goals").addEventListener("dragstart",e=>{ const li=e.target.closest(".goal"); if(!li) return; dragI=+li.dataset.i; li.classList.add("drag"); e.dataTransfer.effectAllowed="move"; });
+$("goals").addEventListener("dragover",e=>{ const li=e.target.closest(".goal"); if(dragI<0||!li) return; e.preventDefault(); document.querySelectorAll(".goal.over").forEach(x=>x.classList.remove("over")); li.classList.add("over"); });
+$("goals").addEventListener("drop",e=>{ const li=e.target.closest(".goal"); if(dragI<0||!li) return; e.preventDefault(); const to=+li.dataset.i, from=dragI; dragI=-1; moveGoal(from,to); });
+$("goals").addEventListener("dragend",()=>{ dragI=-1; document.querySelectorAll(".goal.drag,.goal.over").forEach(x=>x.classList.remove("drag","over")); });
+let go=null;
+function openGoals(thenBuild){ go={thenBuild}; $("goLead").hidden=!thenBuild; $("goDone").textContent=thenBuild?"Next":"Done"; $("goCustom").value=""; goDraw(); $("goOverlay").hidden=false; }
+function goDraw(){
+  const groups={Body:"Body",Aim:"Aim",Fix:"Fix"}, full=S.goals.length>=MAX_GOALS;
+  $("goGroups").innerHTML=Object.keys(groups).map(gr=>`<div class="field"><label>${groups[gr]}</label><div class="chips">${Object.entries(COACH.GOALS).filter(([,G])=>G.g===gr).map(([id,G])=>{ const k=S.goals.findIndex(g=>g.id===id); return `<button data-goal="${id}" aria-pressed="${k>=0}" ${k<0&&full?"disabled":""}>${k>=0?`<span class="n">${k+1}</span>`:""}${esc(G.label)}</button>`; }).join("")}</div></div>`).join("");
+  $("goNote").textContent=S.goals.length?`${S.goals.length} of ${MAX_GOALS}`:"";
+  $("goCustomAdd").disabled=full;
+}
+$("goGroups").onclick=e=>{ const b=e.target.closest("[data-goal]"); if(!b) return; const id=b.dataset.goal, k=S.goals.findIndex(g=>g.id===id);
+  if(k>=0) S.goals.splice(k,1); else if(S.goals.length<MAX_GOALS) S.goals.push({id,detail:""});
+  S.suggestions=[]; goDraw(); render(); };
+function addCustom(){ const t=$("goCustom").value.trim().slice(0,120); if(!t||S.goals.length>=MAX_GOALS) return; S.goals.push({id:"custom",text:t,detail:""}); $("goCustom").value=""; goDraw(); render(); }
+$("goCustomAdd").onclick=addCustom;
+$("goCustom").onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); addCustom(); } };
+function goClose(next){ $("goOverlay").hidden=true; const build=go&&go.thenBuild&&next&&S.goals.length; go=null; render(); if(build) startBuild(); }
+$("goDone").onclick=()=>goClose(true);
+$("goClose").onclick=()=>goClose(false);
+$("goalAdd").onclick=()=>openGoals(false);
 
 /* ---------- about you ---------- */
 let pf=null;
@@ -565,7 +649,7 @@ function openProfile(thenBuild,focusDb){
   const p=S.profile||{}, d=S.dumbbells;
   pf={thenBuild,sex:p.sex||"",mode:d?.mode||"fixed",rows:d?.mode==="fixed"?d.pairs.map(x=>({...x})):[{kg:"",count:2}]};
   $("pfLead").hidden=!thenBuild;
-  $("pfAge").value=p.age||""; $("pfHeight").value=p.height||""; $("pfWeight").value=p.weight||""; $("pfNotes").value=p.notes||"";
+  $("pfAge").value=p.age||""; $("pfHeight").value=p.height||""; $("pfWeight").value=p.weight||""; $("pfNotes").value=p.notes||""; $("pfOther").value=p.other||"";
   $("pfMin").value=d?.mode==="adjustable"?d.min:""; $("pfMax").value=d?.mode==="adjustable"?d.max:""; $("pfStep").value=d?.mode==="adjustable"?d.step:"";
   $("pfBarMax").value=S.barbellMax||"";
   $("pfDb").hidden=!S.gear.includes("db"); $("pfBar").hidden=!S.gear.includes("barbell");
@@ -582,7 +666,7 @@ function pfDraw(){
 const numIn = (v,lo,hi) => { const x=parseFloat(v); return x>=lo&&x<=hi?Math.round(x*4)/4:null; };
 function pfSave(){
   const sex=pf.sex, age=numIn($("pfAge").value,10,90), height=numIn($("pfHeight").value,120,230), weight=numIn($("pfWeight").value,30,250);
-  S.profile={sex,age,height,weight,notes:$("pfNotes").value.trim().slice(0,200)};
+  S.profile={sex,age,height,weight,notes:$("pfNotes").value.trim().slice(0,200),other:$("pfOther").value.trim().slice(0,160)};
   if(S.gear.includes("db")){
     if(pf.mode==="adjustable"){ const min=numIn($("pfMin").value,0.5,100), max=numIn($("pfMax").value,0.5,100), step=numIn($("pfStep").value,0.5,20)||2; S.dumbbells=min&&max&&max>=min?{mode:"adjustable",min,max,step}:null; }
     else { const pairs=pf.rows.map(r=>({kg:numIn(r.kg,0.5,100),count:Math.max(0,Math.min(20,parseInt(r.count)||0))})).filter(r=>r.kg&&r.count).slice(0,20); S.dumbbells=pairs.length?{mode:"fixed",pairs}:null; }
@@ -617,7 +701,7 @@ $("edSm").onclick=()=>{ed.sets=Math.max(1,ed.sets-1);$("edSets").textContent=ed.
 $("edSp").onclick=()=>{ed.sets=Math.min(6,ed.sets+1);$("edSets").textContent=ed.sets};
 $("edClose").onclick=$("edCancel").onclick=closeEditor;
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEditor()});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(ed)closeEditor(); else if(pf)pfClose(false);});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(ed)closeEditor(); else if(pf)pfClose(false); else if(go)goClose(false);});
 $("edRemove").onclick=()=>{S.days[ed.di].slots[ed.i]=null;closeEditor();render()};
 $("edSave").onclick=()=>{
   if(!ed.id){$("edSearch").focus();return}
@@ -630,12 +714,12 @@ $("edSave").onclick=()=>{
 (async()=>{
   try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
   RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
-  $("goal").value=S.goal; setBusy(false); render();
+  setBusy(false); render();
   STORE = await window.__fitAuth;
   if(STORE){
     try{
       const remote = await STORE.load();
-      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; if(!Array.isArray(v.gear)) delete S.gear; fixPerDay(); fixGear(); $("goal").value=S.goal; } }
+      if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; if(!Array.isArray(v.gear)) delete S.gear; if(!Array.isArray(v.goals)) delete S.goals; fixPerDay(); fixGear(); fixGoals(); } }
       else if(filled()) save();
     }catch(e){ console.error("load failed",e); }
     setBusy(false); render();
