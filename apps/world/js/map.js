@@ -4,14 +4,14 @@
 import * as THREE from 'three';
 import { C, mk, lit, at, rng, textTexture, canvasTex, floor } from './gfx.js';
 import { tmat } from './v/tex.js';
-import { grassField } from './v/grass.js';
+import { meadow as meadowGrass } from './meadow.js';
 import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
 
 export const PARK = { x0: -80, x1: 80, z0: -60, z1: 60 };
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
 export const PLAZA = { x: 0, z: 0, r: 12 };
-export const DESKS = { x: 0, z: 34, r: 9 };
+export const DESKS = { x: 0, z: 34, r: 11.5 };
 export const POND = { x: -42, z: -30, rx: 15, rz: 9 };
 export const SPORTS = { x0: 40, x1: 76, z0: -50, z1: 52 };
 export const FUTSAL = { x: 55, z: 40, w: 12, l: 20 };
@@ -20,8 +20,8 @@ const LOOP = { x: 73, z: 53, r: 8 }; // 울타리 안 둘레길(둥근 직사각
 // 길(중심선). 폭은 w
 const PATHS = [
   { w: 2.6, pts: [[0, -12], [0, -36], [0, -60]] },                                      // 북문
-  { w: 2.6, pts: [[0, 12], [0, 25]] },                                                    // 남 → 책상 광장
-  { w: 2.6, pts: [[0, 43], [0, 60]] },                                                    // 책상 광장 → 남문
+  { w: 2.6, pts: [[0, 12], [0, 22.5]] },                                                    // 남 → 책상 광장
+  { w: 2.6, pts: [[0, 45.5], [0, 60]] },                                                    // 책상 광장 → 남문
   { w: 2.6, pts: [[-12, 0], [-40, 0], [-80, 0]] },                                        // 서문
   { w: 3.0, pts: [[12, 0], [30, 0], [44, 0], [80, 0]] },                                  // 동문(스포츠 구역 가운데로)
   { w: 2.2, pts: [[-8.5, -8.5], [-20, -15], [-36, -17.5], [-52, -19], [-64, -32], [-72, -52]] }, // 북서(연못 남쪽으로)
@@ -145,14 +145,18 @@ export function buildMap(scene) {
     updaters.push((t) => { for (const d of ducks) { const u = d.userData, a = u.a + t * u.sp; d.position.set(POND.x + Math.cos(a) * POND.rx * u.r, 0.05 + Math.sin(t * 2 + u.a) * 0.02, POND.z + Math.sin(a) * POND.rz * u.r); d.rotation.y = -a; } });
   }
 
-  // ── 책상 광장: 둥근 책상 3개 ──
+  // ── 책상 광장: 둥근 책상 7개(가운데 + 둘레 6), 책상마다 의자 4개(앉을 수 있다. 자리는 벤치 쪽에서 만든다) ──
   const wood = tmat('wood', 1, 1);
-  for (const [dx, dz] of [[-4.6, 2.2], [4.6, 2.2], [0, -3.4]]) {
+  const deskSpots = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return [Math.cos(a) * 5.6, Math.sin(a) * 5.6]; })];
+  const chairSpots = [];
+  for (const [dx, dz] of deskSpots) {
     const x = DESKS.x + dx, z = DESKS.z + dz, g = new THREE.Group(); g.position.set(x, 0, z);
-    g.add(at(mk(new THREE.CylinderGeometry(1.2, 1.2, 0.1, 40), wood), 0, 0.78, 0));
-    g.add(at(mk(new THREE.CylinderGeometry(0.1, 0.14, 0.74, 12), C.iron, { flat: false }), 0, 0.37, 0));
-    g.add(at(mk(new THREE.CylinderGeometry(0.5, 0.55, 0.06, 20), C.iron, { flat: false }), 0, 0.03, 0));
-    add(g); colliders.push({ x, z, r: 1.35 });
+    g.add(at(mk(new THREE.CylinderGeometry(1.0, 1.0, 0.08, 36), wood), 0, 0.76, 0));
+    g.add(at(mk(new THREE.CylinderGeometry(0.09, 0.12, 0.72, 12), C.iron, { flat: false }), 0, 0.36, 0));
+    g.add(at(mk(new THREE.CylinderGeometry(0.45, 0.5, 0.06, 20), C.iron, { flat: false }), 0, 0.03, 0));
+    add(g); colliders.push({ x, z, r: 1.1 });
+    const a0 = Math.atan2(dz, dx) + Math.PI / 4;
+    for (let k = 0; k < 4; k++) { const a = a0 + (k * Math.PI) / 2; chairSpots.push({ x: x + Math.cos(a) * 1.55, z: z + Math.sin(a) * 1.55, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) }); }
   }
 
   // ── 농구장(court.js). 배드민턴·복싱은 main 이 각 게임 모듈로 짓는다 ──
@@ -176,17 +180,19 @@ export function buildMap(scene) {
   // ── 벤치(보스턴식: 초록 나무살 + 검은 철 다리), 3자리 ──
   const benches = [];
   const slat = lit('#3d6b45', { rough: 0.7 }), ironM = lit(C.iron, { flat: false, rough: 0.45 });
-  const slatGeo = new THREE.BoxGeometry(2.6, 0.05, 0.11);
+  const slatGeo = new THREE.BoxGeometry(2.6, 0.05, 0.11), backGeo = new THREE.BoxGeometry(2.66, 0.05, 0.11);
   const up = new THREE.Vector3(0, 1, 0);
   function bench(x, z, ry) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; // local +z 가 앉은 사람이 보는 쪽
     for (let i = 0; i < 4; i++) g.add(at(mk(slatGeo, slat), 0, 0.46, -0.2 + i * 0.13));
-    for (let i = 0; i < 3; i++) { const s = mk(slatGeo, slat); s.rotation.x = -0.25; g.add(at(s, 0, 0.66 + i * 0.15, -0.33 - i * 0.04)); }
-    for (const lx of [-1.15, 1.15]) {
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.46, 0.06), ironM), lx, 0.23, 0.15));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.95, 0.06), ironM), lx, 0.47, -0.3));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.05, 0.55), ironM), lx, 0.43, -0.05));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.05, 0.45), ironM), lx, 0.68, 0.0));
+    for (let i = 0; i < 3; i++) { const s = mk(backGeo, slat); s.rotation.x = -0.25; g.add(at(s, 0, 0.66 + i * 0.15, -0.34 - i * 0.04)); }
+    // 옆 프레임: 앞다리가 팔걸이까지 올라와 받치고, 팔걸이는 뒷기둥에서 앞다리까지
+    for (const lx of [-1.33, 1.33]) {
+      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.72, 0.06), ironM), lx, 0.36, 0.15));
+      g.add(at(mk(new THREE.BoxGeometry(0.06, 1.02, 0.06), ironM), lx, 0.51, -0.36));
+      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.05, 0.6), ironM), lx, 0.43, -0.1));
+      g.add(at(mk(new THREE.BoxGeometry(0.09, 0.045, 0.62), ironM), lx, 0.73, -0.09));
+      g.add(at(mk(new THREE.SphereGeometry(0.05, 10, 8), ironM), lx, 0.73, 0.21));
     }
     add(g);
     const bi = benches.length;
@@ -194,9 +200,26 @@ export function buildMap(scene) {
     benches.push({ x, z, ry, seats });
     for (const lx of [-0.9, 0, 0.9]) { const v = new THREE.Vector3(lx, 0, -0.1).applyAxisAngle(up, ry).add(g.position); colliders.push({ x: v.x, z: v.z, r: 0.5, bench: true }); }
   }
+  // 의자: 1인석. 일어나면 책상 반대쪽(뒤)으로
+  function chair({ x, z, ry }) {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+    for (let i = 0; i < 3; i++) g.add(at(mk(chairSeat, slat), 0, 0.46, -0.16 + i * 0.13));
+    for (let i = 0; i < 2; i++) { const s = mk(chairSeat, slat); s.rotation.x = -0.18; g.add(at(s, 0, 0.7 + i * 0.16, -0.28 - i * 0.03)); }
+    for (const lx of [-0.24, 0.24]) {
+      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.44, 0.045), ironM), lx, 0.22, 0.17));
+      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.94, 0.045), ironM), lx, 0.47, -0.26));
+      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.04, 0.46), ironM), lx, 0.43, -0.05));
+    }
+    add(g);
+    const bi = benches.length;
+    benches.push({ x, z, ry, seats: [{ id: `${bi}:0`, x, z, ry, out: -0.85 }], chair: true });
+    const v = new THREE.Vector3(0, 0, -0.08).applyAxisAngle(up, ry).add(g.position); colliders.push({ x: v.x, z: v.z, r: 0.33, bench: true });
+  }
+  const chairSeat = new THREE.BoxGeometry(0.54, 0.045, 0.11);
+  chairSpots.forEach(chair);
   const benchOk = (x, z) => !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 5) && !colliders.some((c) => !c.bench && Math.hypot(c.x - x, c.z - z) < c.r + 1.6);
   [45, 135, 225, 315].forEach((deg) => { const a = (deg * Math.PI) / 180, r = 8.6; bench(PLAZA.x + Math.cos(a) * r, PLAZA.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); });
-  for (const s of [-1, 1]) bench(DESKS.x + s * 7, DESKS.z + 4.2, Math.atan2(-s * 7, -4.2));
+  for (const deg of [15, 165, 195, 345]) { const a = (deg * Math.PI) / 180, r = DESKS.r - 1.3; bench(DESKS.x + Math.cos(a) * r, DESKS.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); }
   // 길가: 일정 간격으로, 양쪽 번갈아, 길을 바라보게
   for (const { curve, p } of curves) {
     if (p.sports) continue;
@@ -318,11 +341,10 @@ export function buildMap(scene) {
     }
   }
 
-  // ── 풀잎(Village grass: 바람에 흔들리는 휘어진 잎) ──
-  {
+  // ── 잔디(내 주변만 빽빽하고 낮게, meadow.js) ──
+  if (!/[?&]lite\b/.test(location.search)) {
     const mobile = navigator.maxTouchPoints > 0;
-    const field = grassField(PARK.x1 - PARK.x0, PARK.z1 - PARK.z0, /[?&]lite\b/.test(location.search) ? 0 : mobile ? 36000 : 90000, 5, 0.32, (x, z) => !busy(x, z, -0.6) && (Math.sin(x * 0.3) * Math.cos(z * 0.27) > -0.55 || R() > 0.6));
-    field.castShadow = false; field.receiveShadow = true; field.frustumCulled = false; live(field);
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6), count: mobile ? 45000 : 120000, tile: mobile ? 44 : 64 }));
   }
 
   // ── 구름 ──
@@ -333,26 +355,6 @@ export function buildMap(scene) {
     for (let k = 0; k < 5; k++) g.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(7 + R() * 5, 1), cloudMat), (k - 2) * 7, R() * 3, R() * 4));
     g.scale.y = 0.55; live(g);
   }
-
-  // ── 고양이 ──
-  const cat = makeCat(); live(cat.g);
-  const CAT = { x: -14, z: 22, h: 0, tx: -14, tz: 22, wait: 2, phase: 0 };
-  updaters.push((t, dt, people) => {
-    const dx = CAT.tx - CAT.x, dz = CAT.tz - CAT.z, d = Math.hypot(dx, dz);
-    let moving = false;
-    if (CAT.wait > 0) CAT.wait -= dt;
-    else if (d < 0.3) { CAT.wait = 1.5 + R() * 4; let x, z, k = 0; do { x = -30 + R() * 28; z = 6 + R() * 24; } while (busy(x, z, 0.3) && k++ < 20); CAT.tx = x; CAT.tz = z; }
-    else {
-      moving = true; const sp = 1.1 * dt; CAT.x += (dx / d) * sp; CAT.z += (dz / d) * sp;
-      const want = Math.atan2(dx, dz); let dh = want - CAT.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); CAT.h += dh * Math.min(1, dt * 5);
-    }
-    CAT.phase += dt * (moving ? 9 : 2);
-    let look = 0, best = 9;
-    for (const p of people) { const dd = Math.hypot(p.x - CAT.x, p.z - CAT.z); if (dd < best) { best = dd; let a = Math.atan2(p.x - CAT.x, p.z - CAT.z) - CAT.h; a = Math.atan2(Math.sin(a), Math.cos(a)); look = Math.max(-1.1, Math.min(1.1, a)); } }
-    cat.g.position.set(CAT.x, moving ? Math.abs(Math.sin(CAT.phase)) * 0.05 : 0, CAT.z); cat.g.rotation.y = CAT.h;
-    cat.head.rotation.y += (look - cat.head.rotation.y) * Math.min(1, dt * 4);
-    cat.tail.rotation.x = -0.9 + Math.sin(t * 2.2) * 0.25; cat.tail.rotation.z = Math.sin(t * 1.7) * 0.4;
-  });
 
   // ── 나비 ──
   const flies = [];
@@ -415,19 +417,4 @@ export function buildMap(scene) {
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },
   };
-}
-
-function makeCat() {
-  const g = new THREE.Group();
-  const orange = lit(C.cat, { flat: false, rough: 0.7 }), dark = lit(C.catDark, { flat: false });
-  const body = mk(new THREE.SphereGeometry(1, 20, 14), orange); body.scale.set(0.42, 0.34, 0.62); g.add(at(body, 0, 0.42, 0));
-  const head = new THREE.Group(); head.position.set(0, 0.78, 0.5); g.add(head);
-  const hm = mk(new THREE.SphereGeometry(0.36, 20, 14), orange); hm.scale.set(1.15, 0.92, 0.95); head.add(hm);
-  for (const s of [-1, 1]) { const ear = mk(new THREE.ConeGeometry(0.12, 0.22, 4), dark); ear.rotation.z = -s * 0.25; head.add(at(ear, s * 0.22, 0.35, -0.02)); }
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), new THREE.MeshStandardMaterial({ map: textTexture([{ t: '^ ^', size: 110, font: 700 }], { w: 256, h: 160, color: '#3a2412' }), transparent: true, roughness: 0.8 }));
-  head.add(at(face, 0, 0.0, 0.345));
-  for (const s of [-1, 1]) { const paw = mk(new THREE.SphereGeometry(0.11, 10, 8), orange); g.add(at(paw, s * 0.22, 0.09, 0.32)); g.add(at(paw.clone(), s * 0.22, 0.09, -0.32)); }
-  const tail = new THREE.Group(); tail.position.set(0, 0.5, -0.55); g.add(tail);
-  tail.add(at(mk(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 8), orange), 0, 0.35, 0));
-  return { g, head, tail };
 }

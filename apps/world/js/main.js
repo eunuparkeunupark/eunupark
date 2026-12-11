@@ -9,6 +9,7 @@ import { makeAvatar } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
+import { createCat, CAT_FEED_R } from './cat.js';
 import { createBasketball } from './games/basketball.js';
 import { buildBadminton, createBadminton } from './games/badminton.js';
 import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
@@ -52,7 +53,7 @@ export function start(store) {
   let camDist = 5.6;
   const tags = document.getElementById('tags');
   const sp = map.spawn();
-  const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false };
+  const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false };
   let camYaw = sp.ry, camPitch = -0.05, view = 'third';
 
   const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
@@ -71,7 +72,7 @@ export function start(store) {
     if (!P.sit) return;
     const s = allSeats.find((q) => q.id === P.sit);
     P.sit = null;
-    if (s) { P.x = s.x + Math.sin(s.ry) * 0.95; P.z = s.z + Math.cos(s.ry) * 0.95; }
+    if (s) { const k = s.out ?? 0.95; P.x = s.x + Math.sin(s.ry) * k; P.z = s.z + Math.cos(s.ry) * k; }
     net.presence();
   }
   function toggleSit() {
@@ -94,7 +95,10 @@ export function start(store) {
   // ── 입력 ──
   const hint = $('hint');
   const touchRoot = $('touch');
-  function punch() { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } }
+  function punch() { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; if (P.feedT <= 0) setTimeout(() => cat.tryHit(P.x, P.z, P.ry), 120); } }
+  // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
+  const canFeed = () => !P.sit && P.feedT <= 0 && !cat.busy && cat.dist(P.x, P.z) < CAT_FEED_R && (() => { const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > cat.dist(P.x, P.z); })();
+  function feed() { P.ry = Math.atan2(cat.pos.x - P.x, cat.pos.z - P.z); if (view === 'first') camYaw = P.ry; P.feedT = 1.1; P.fed = false; }
   const controls = createControls({
     canvas, touchRoot,
     on: {
@@ -104,7 +108,7 @@ export function start(store) {
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
       crossR: () => active()?.cross(1),
-      sit: () => { const a = active(); if (a) a.sit(); else toggleSit(); },
+      sit: () => { const a = active(); if (a) a.sit(); else if (canFeed()) feed(); else toggleSit(); },
       sitUp: () => active()?.sitUp(),
       view: () => { view = view === 'third' ? 'first' : 'third'; if (view === 'first') { camYaw = P.ry; camPitch = 0; } else camPitch = -0.05; document.documentElement.dataset.view = view; },
       chat: () => chat.toggle(),
@@ -116,10 +120,12 @@ export function start(store) {
     store, onChange: () => {},
     getState: () => {
       const a = active();
-      return { x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: a ? a.pose() : null, hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
+      return { x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: a ? a.pose() : P.feedT > 0 ? 'feed' : null, hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
     },
-    onMessage: (uid, m) => { for (const a of arenas) a.onMessage(uid, m); },
+    onMessage: (uid, m) => { if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
+
+  const cat = createCat({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
 
   const ctx = {
     scene, net, me, P, ui, punch,
@@ -218,11 +224,12 @@ export function start(store) {
     if (!P.sit) collide(act);
     P.vy -= GRAV * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
     P.hitT = Math.max(0, P.hitT - dt);
+    if (P.feedT > 0) { P.feedT = Math.max(0, P.feedT - dt); if (!P.fed && P.feedT < 0.35) { P.fed = true; cat.feed(P.x, P.z, P.ry); } }
     const gy = ringGround(P.x, P.z);
 
     // 내 캐릭터
     mine.g.position.set(P.x, P.y + gy, P.z); mine.g.rotation.y = P.ry;
-    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: act ? act.pose() : null, hand: act ? act.hand() : 1, swing: act ? act.swing() : 0 });
+    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: act ? act.pose() : P.feedT > 0 ? 'feed' : null, hand: act ? act.hand() : 1, swing: act ? act.swing() : 0 });
     mine.g.visible = view === 'third';
 
     // 다른 사람들
@@ -272,6 +279,7 @@ export function start(store) {
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
+    cat.update(t, dt, P.x, P.z);
     city.update(t, dt);
     net.mixAudio(P.x, P.z);
     look.follow(P.x + fx * 6, P.z + fz * 6);
@@ -297,9 +305,11 @@ export function start(store) {
     let tip = '';
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (padHint) tip = padHint;
+    else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (seat || P.sit) tip = controls.I.touch ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
-    const lb = now2 ? now2.labels() : { hit: 'Hit', sit: 'Sit', jump: 'Jump', ready: !!(seat || P.sit) };
+    const feedOk = !now2 && canFeed();
+    const lb = now2 ? now2.labels() : { hit: 'Hit', sit: feedOk ? 'Feed' : 'Sit', jump: 'Jump', ready: !!(seat || P.sit || feedOk) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
     if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit;
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
@@ -314,6 +324,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, get hoops() { return arenas[0]; }, mine,
+    toggleSit, controls, cat, get hoops() { return arenas[0]; }, mine,
   };
 }

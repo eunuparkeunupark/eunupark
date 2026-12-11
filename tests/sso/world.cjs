@@ -112,6 +112,14 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
     rec('W5 W 로 걷고 Ctrl 로 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && p1.view === 'first', { p0, p1 });
+    // 책상 광장 의자: Shift 로 앉고(presence 에 의자 자리), 다시 Shift 로 책상 반대쪽으로 일어남
+    const sit = await page.evaluate(async () => {
+      const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];
+      W.P.x = s.x - Math.sin(s.ry) * 0.6; W.P.z = s.z - Math.cos(s.ry) * 0.6; W.toggleSit();
+      const a = W.P.sit; W.toggleSit();
+      return { want: s.id, a, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
+    });
+    rec('W13 책상 의자에 Shift 로 앉고 일어나면 책상 반대쪽으로 나옴', sit.a === sit.want && sit.after === null && sit.back > 0.6 && (sit.x - sit.sx) * Math.sin(sit.ry) + (sit.z - sit.sz) * Math.cos(sit.ry) < 0, sit);
     await signOut(page); await page.waitForTimeout(1500);
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
+import { makeCan } from './cat.js';
 
 const S = 2.0; // Folk 는 키 0.9
 const TORSO = ['#4a7fc1', '#e87373', '#6aa84f', '#f2c94c', '#8e6cc9', '#e69138', '#3c9d9b', '#d65c8f', '#5b6770', '#ffffff'];
@@ -19,7 +20,13 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const head = f.head, body = f.body;
   const handL = f.armL.children[0], handR = f.armR.children[0];
+  // 머리를 몸통에 겹치게 내리고(떨어져 보이지 않게), 손은 몸통 가까이·조금 앞으로
+  head.position.y = 0.62;
   const head0 = head.position.y;
+  for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
+  const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
+  const blink = { next: 1 + Math.random() * 4, t: 0 };
+  let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
 
   const label = document.createElement('div');
   label.className = 'tag';
@@ -108,12 +115,28 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       // 배드민턴 스윙(카운터가 바뀌면 0.32초)
       if (st.swing && st.swing !== A.swingSeen) { A.swingSeen = st.swing; A.swingT = 0.32; }
       if (A.swingT > 0) { A.swingT -= dt; const u = 1 - A.swingT / 0.32; rx = -2.9 + u * 2.4; rz = 0.3 - u * 0.6; }
+      // 참치캔 주기: 두 손을 앞으로, 캔 뚜껑을 딴다
+      if (st.pose === 'feed') {
+        feedT += dt;
+        if (!can) { can = makeCan(); can.scale.setScalar(0.5); can.rotation.x = 0.4; can.position.set(-0.03, -0.035, 0.03); handR.add(can); }
+        can.visible = feedT < 0.75;
+        can.userData.lid.rotation.x = -Math.min(1, Math.max(0, (feedT - 0.15) / 0.35)) * 2.2;
+        const down = Math.min(1, Math.max(0, (feedT - 0.55) / 0.2));
+        rx = -1.15 + down * 0.5; rz = 0.15; lx = -1.0 + down * 0.4; lz = -0.25;
+        body.rotation.x = -down * 0.25;
+      } else { feedT = 0; if (can) can.visible = false; }
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;
       head.scale.setScalar(k);
       head.position.y = head0 + (k - 1) * 0.12;
       head.rotation.z = (1 - A.moveK) * Math.sin(A.t * 1.3) * 0.04;
+      // 눈 깜빡임(사람마다 제각각, 가끔 두 번)
+      blink.next -= dt;
+      if (blink.next <= 0) { blink.t = 0.13; blink.next = Math.random() < 0.2 ? 0.25 : 2.5 + Math.random() * 3; }
+      if (blink.t > 0) blink.t = Math.max(0, blink.t - dt);
+      const ey = blink.t > 0 ? 0.12 : 1.1;
+      for (const e of eyes) e.scale.y = ey;
     },
     dispose() { label.remove(); g.parent && g.parent.remove(g); },
   };
