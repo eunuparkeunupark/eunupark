@@ -33,6 +33,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
     p.rc = pc.createDataChannel('r', { negotiated: true, id: 1 });
     p.rc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMessage && onMessage(uid, m); };
     pc.onnegotiationneeded = async () => {
+      // 처음 제안은 uid 큰 쪽만 한다(양쪽이 동시에 제안하면 한쪽을 버리고 다시 하느라 Firestore 왕복만큼 늦어진다)
+      if (p.polite && !pc.remoteDescription) return;
       try { p.makingOffer = true; await pc.setLocalDescription(); send(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
       catch (e) { console.warn('world offer', e); } finally { p.makingOffer = false; }
     };

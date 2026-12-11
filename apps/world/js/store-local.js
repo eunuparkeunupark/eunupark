@@ -20,7 +20,9 @@ export function localStore(me) {
   };
   // ?jitter: Firestore 처럼 신호를 묶어서 섞어 준다(순서 문제 시험용)
   const jitter = /[?&]jitter\b/.test(location.search); let batch = [], bt = 0;
+  const early = []; // 듣기 전에 온 신호는 Firestore 처럼 남겨 둔다
   function deliver(sig) {
+    if (!SL.size) { early.push(sig); return; }
     if (!jitter) { SL.forEach((cb) => cb(sig)); return; }
     batch.push(sig); clearTimeout(bt);
     bt = setTimeout(() => { const b = batch.sort(() => Math.random() - 0.5); batch = []; for (const x of sortSignals(b)) SL.forEach((cb) => cb(x)); }, 350);
@@ -32,7 +34,7 @@ export function localStore(me) {
     players: (cb) => { PL.add(cb); setTimeout(() => cb(rows()), 0); return () => PL.delete(cb); },
     setPlayer: async (row) => { const r = { ...row, ts: Date.now() }; players.set(me.uid, r); bc.postMessage({ k: 'player', id: me.uid, row: r }); emitP(); },
     removePlayer: async () => { players.delete(me.uid); bc.postMessage({ k: 'player', id: me.uid, row: null }); },
-    signals: (cb) => { SL.add(cb); return () => SL.delete(cb); },
+    signals: (cb) => { SL.add(cb); setTimeout(() => early.splice(0).forEach(deliver), 0); return () => SL.delete(cb); },
     sendSignal: async (to, data) => { bc.postMessage({ k: 'signal', from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }); },
     dropSignal: () => {},
     chat: (cb) => { CL.add(cb); setTimeout(() => cb(chat.slice(-50)), 0); return () => CL.delete(cb); },
