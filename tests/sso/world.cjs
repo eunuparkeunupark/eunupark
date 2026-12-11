@@ -135,7 +135,9 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const gs = [];
     for (const k of ['Shift', 'Shift', 'Space']) { await page.keyboard.press(k); await page.waitForTimeout(250); gs.push(await page.evaluate(() => ({ g: window.__world.P.ground, y: window.__world.P.y }))); }
     rec('W14 잔디에서 Shift 앉기 → Shift 눕기 → Space 일어나기', gs[0].g === 1 && gs[1].g === 2 && gs[2].g === 0 && gs[2].y < 0.05, gs);
-    await signOut(page); await page.waitForFunction(() => { const g = document.querySelector('.w-gate'); return g && !g.hidden && getComputedStyle(g).display !== 'none'; }, null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);
+    await signOut(page);
+    // 로그아웃 뒤 새로고침된다: 새로고침 중에는 evaluate 가 실패하니 게이트가 보일 때까지 다시 본다(느린 CI 는 오래 걸림)
+    for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) break; await page.waitForTimeout(500); }
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
