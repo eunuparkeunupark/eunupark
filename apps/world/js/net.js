@@ -85,7 +85,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     Object.assign(r, {
       name: m.name ?? r.name, handle: m.handle ?? r.handle,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
-      hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, at: Date.now(), p2p,
+      hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, swing: +m.sw || 0, at: Date.now(), p2p,
     });
     remote.set(uid, r);
   }
@@ -119,7 +119,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1 };
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0 };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

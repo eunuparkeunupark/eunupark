@@ -1,60 +1,26 @@
-// 평면 동화책 그림체 도우미 (apps/games/tribe 와 같은 방식).
-// 조명 없는 단색 + 그림자 대신 살짝 밀어 둔 반투명 검정 복사본(종이를 오려 붙인 느낌).
+// 그림체 도우미: Village(apps/games/village)와 같은 빛 받는 저폴리 + 실제 그림자.
+// 해(DirectionalLight) 그림자는 내 캐릭터를 따라다니고, 멀리는 안개로 흐려진다.
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
+import { mat } from './v/kit.js';
 
+export { mat };
 export const C = {
-  sky: 0x9fc5e8, grass: 0x3b7a3a, patch: 0x356f34, blade: 0x2f6a2e, bush: 0x2c6330,
-  path: 0xece5d6, plaza: 0xfaf5ef, wood: 0x603f24, woodDark: 0x4e321c, court: 0xcc0000,
-  body: 0xffffff, hand: 0xffffff, black: 0x111111, cat: 0xe69138, catDark: 0xc97a26,
-  stone: 0xeeeeee, water: 0x8fbfe6, waterDeep: 0x6fa8dc, trunk: 0x603f24, crown: 0x166f3c, crown2: 0x1d7d45,
+  sky: '#9cc8ea', haze: '#c9dce8', grass: '#4d8c3a', path: '#d9cbb3', brick: '#a65a3e', plaza: '#e7dcc8',
+  wood: '#7a5230', woodDark: '#4e321c', iron: '#24272b', bench: '#2f5d3a', court: '#cc0000',
+  body: '#ffffff', black: '#111111', cat: '#e69138', catDark: '#c97a26', stone: '#d8d2c6', water: '#5b9fd0',
 };
 
-export const flat = (c, extra) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, extra || {}));
-
-// 오려 붙인 그림자: 카메라 기준 오른쪽·아래·뒤로 조금(매 프레임 updateShadows 가 다시 맞춘다)
-const SHADOW_OFF = new THREE.Vector3(0.04, -0.06, -0.1);
-const shadowList = [];
-export function mk(geo, color, shadow = true) {
-  const m = new THREE.Mesh(geo, flat(color));
-  if (shadow) {
-    const sm = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
-    const o = new THREE.Mesh(geo, sm);
-    o.position.copy(SHADOW_OFF); o.userData.shadow = true; shadowList.push(o); m.add(o);
-  }
+// 색 하나짜리 재질(캐시). smooth 는 매끈한 음영, 아니면 Village 처럼 각진 음영
+export const lit = (color, o = {}) => mat(color, { flat: o.flat ?? true, rough: o.rough ?? 0.85, emissive: o.emissive });
+export function mk(geo, color, o = {}) {
+  const m = new THREE.Mesh(geo, typeof color === 'object' && color && color.isMaterial ? color : lit(color, o));
+  m.castShadow = o.cast ?? true; m.receiveShadow = o.receive ?? true;
   return m;
 }
-export function dropShadows(root) {
-  root.traverse((o) => { if (o.userData.shadow) { const i = shadowList.indexOf(o); if (i >= 0) shadowList.splice(i, 1); } });
-}
-
-const camR = new THREE.Vector3(), camU = new THREE.Vector3(), inv = new THREE.Matrix4(), pw = new THREE.Vector3(), vw = new THREE.Vector3(), z0 = new THREE.Vector3();
-export function updateShadows(camera) {
-  camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
-  for (const o of shadowList) {
-    if (!o.parent || !o.parent.visible) continue;
-    pw.setFromMatrixPosition(o.parent.matrixWorld);
-    if (pw.distanceToSquared(camera.position) > 3600) continue; // 멀리 있는 것은 그대로 둔다
-    pw.sub(camera.position).normalize();
-    vw.copy(camR).multiplyScalar(SHADOW_OFF.x).addScaledVector(camU, SHADOW_OFF.y).addScaledVector(pw, -SHADOW_OFF.z);
-    inv.copy(o.parent.matrixWorld).invert();
-    o.position.copy(vw).applyMatrix4(inv).sub(z0.set(0, 0, 0).applyMatrix4(inv));
-  }
-}
-
-// 바닥의 부드러운 둥근 그림자
-const blobTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(0,0,0,.32)'); g.addColorStop(0.6, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-})();
-const blobGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-export function makeBlob(rx, rz) {
-  const m = new THREE.Mesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
-  m.scale.set(rx * 2, 1, rz * 2); m.position.y = 0.03; m.renderOrder = -4; m.userData.rx = rx; m.userData.rz = rz;
-  return m;
-}
+export const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+export function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
 export function roundedBox(w, h, d, r) {
   const x = -w / 2, y = -h / 2, s = new THREE.Shape();
@@ -64,13 +30,6 @@ export function roundedBox(w, h, d, r) {
   s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
   const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 6 });
   g.center(); return g;
-}
-
-// 바닥에 눕힌 평면 도형(깊이를 쓰지 않고 renderOrder 로 겹침 순서를 정한다)
-export function groundMesh(geo, color, order, y = 0.01) {
-  const m = new THREE.Mesh(geo, flat(color, { depthWrite: false, depthTest: false }));
-  m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = order;
-  return m;
 }
 
 // 글자를 그린 캔버스 텍스처
@@ -90,5 +49,87 @@ export function textTexture(lines, { w = 512, h = 256, bg = null, color = '#fff'
   return t;
 }
 
-export const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
-export function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+// 캔버스로 그린 바닥 텍스처(평면 메시용)
+export function canvasTex(w, h, draw, { repeat = null, aniso = 8 } = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+
+// 바닥에 눕힌 평면(살짝 띄우고 polygonOffset 으로 겹침을 정리)
+export function floor(geo, material, y = 0.01, layer = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true;
+  if (layer) { material.polygonOffset = true; material.polygonOffsetFactor = -layer; material.polygonOffsetUnits = -layer * 4; }
+  return m;
+}
+
+// 움직이지 않는 물체를 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다(그림자 패스도 같이 줄어든다).
+// name 이 'live' 로 시작하는 것(움직이는 부품)은 그대로 둔다.
+export function bake(root, scene) {
+  root.updateMatrixWorld(true);
+  const groups = new Map(); const keep = [];
+  root.traverse((o) => {
+    if (o === root) return;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (p.name && p.name.startsWith('live') || keep.includes(p)) return;
+    if (o.name && o.name.startsWith('live')) { keep.push(o); return; }
+    if (o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite || (o.isMesh && Array.isArray(o.material))) { keep.push(o); return; }
+    if (!o.isMesh) return;
+    const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '');
+    let g = groups.get(key); if (!g) groups.set(key, (g = { m: o.material, cast: o.castShadow, list: [] }));
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    geo.morphAttributes = {};
+    geo.applyMatrix4(o.matrixWorld);
+    g.list.push(geo);
+  });
+  const out = new THREE.Group(); out.name = 'baked';
+  for (const g of groups.values()) {
+    const merged = mergeGeometries(g.list, false); if (!merged) continue;
+    const m = new THREE.Mesh(merged, g.m); m.castShadow = g.cast; m.receiveShadow = true; m.matrixAutoUpdate = false;
+    out.add(m);
+    for (const x of g.list) x.dispose();
+  }
+  for (const o of keep) { const wp = new THREE.Matrix4().copy(o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
+  scene.add(out);
+  return out;
+}
+
+// 하늘·빛·안개 (Village world.ts 와 같은 값에서 출발, 공원이 넓어서 그림자 범위만 다르다)
+export function setupLook(renderer, scene) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
+  scene.background = canvasTex(4, 256, (x) => {
+    const g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#4f8fd0'); g.addColorStop(0.5, '#9cc8ea'); g.addColorStop(1, '#dcebf2');
+    x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  }, { aniso: 1 });
+  scene.fog = new THREE.Fog(C.haze, 70, 260);
+  scene.add(new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95));
+  const sun = new THREE.DirectionalLight('#ffe6be', 3.2);
+  const DIR = new THREE.Vector3(-0.55, 1, 0.62).normalize();
+  sun.castShadow = true;
+  const mobile = navigator.maxTouchPoints > 0;
+  const sm = mobile ? 2048 : 4096; sun.shadow.mapSize.set(sm, sm);
+  const S = mobile ? 26 : 34, c = sun.shadow.camera;
+  c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 160;
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+  scene.add(sun); scene.add(sun.target);
+  const texel = (2 * S) / sm;
+  return {
+    sun,
+    // 그림자 상자를 (x,z) 중심으로. 텍셀 단위로 맞춰서 움직일 때 그림자 가장자리가 떨리지 않게
+    follow(x, z) {
+      const sx = Math.round(x / texel) * texel, sz = Math.round(z / texel) * texel;
+      sun.target.position.set(sx, 0, sz);
+      sun.position.set(sx + DIR.x * 70, DIR.y * 70, sz + DIR.z * 70);
+    },
+  };
+}

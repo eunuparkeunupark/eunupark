@@ -106,7 +106,9 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W4 채팅: 지난 메시지 보임, Tab → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
       /James: 안녕/.test(log0) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
-    await page.keyboard.down('w'); await page.waitForTimeout(700); await page.keyboard.up('w');
+    await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
+    await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 15000, polling: 200 }).catch(() => {});
+    await page.keyboard.up('w');
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
     rec('W5 W 로 걷고 Ctrl 로 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && p1.view === 'first', { p0, p1 });

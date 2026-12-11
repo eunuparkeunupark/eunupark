@@ -1,45 +1,62 @@
-// EP World: 공원을 걸어 다니며 친구들과 이야기하는 곳(Games 로비를 대신할 메타버스).
+// EP World: 보스턴 공원 같은 곳을 걸어 다니며 친구들과 노는 메타버스(Games 로비를 대신한다).
 // 3인칭(기본) ↔ 1인칭(Ctrl), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Tab).
+// 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import * as THREE from 'three';
-import { C, updateShadows } from './gfx.js';
-import { buildMap, BOUND } from './map.js';
+import { setupLook, bake } from './gfx.js';
+import { buildMap, WALK } from './map.js';
+import { buildCity } from './city.js';
 import { makeAvatar } from './avatar.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
-import { createHoops } from './hoops.js';
-import { COURT, insideFence } from './court.js';
+import { createBasketball } from './games/basketball.js';
+import { buildBadminton, createBadminton } from './games/badminton.js';
+import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
 
-const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4;
+const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4, R = 0.42;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
 
 export function start(store) {
   const me = store.me;
   const canvas = document.getElementById('c');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
   catch (e) {
     console.warn('world: no WebGL', e);
     const m = document.getElementById('nogl'); if (m) m.hidden = false;
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(C.sky);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 600);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
+  const scene = new THREE.Scene();
+  const look = setupLook(renderer, scene);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 700);
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 82 : 68; camera.updateProjectionMatrix();
+    camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 80 : 66; camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
 
+  // ── 맵 ──
   const map = buildMap(scene);
+  const bdBuilt = buildBadminton(scene, map.statics);
+  const bxBuilt = buildBoxing(scene, map.statics);
+  const city = buildCity(scene, map.statics);
+  map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
+  map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
+  bake(map.statics, scene); scene.remove(map.statics);
+
+  // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
+  const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
+  const inLeaves = (x, y, z) => canopies.some((c) => y > c.bot - 0.4 && y < c.top && (x - c.x) ** 2 + (z - c.z) ** 2 < c.r2);
+  let camDist = 5.6;
   const tags = document.getElementById('tags');
   const sp = map.spawn();
   const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false };
   let camYaw = sp.ry, camPitch = -0.05, view = 'third';
 
-  const mine = makeAvatar({ name: me.name, handle: me.handle });
-  scene.add(mine.g); scene.add(mine.blob); tags.appendChild(mine.label); mine.label.classList.add('me');
+  const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
+  scene.add(mine.g); tags.appendChild(mine.label); mine.label.classList.add('me');
   const others = new Map(); // uid → {av, x, z, y, ry, hitSeen, hitT}
 
   // ── 벤치 ──
@@ -65,48 +82,63 @@ export function start(store) {
     net.presence();
   }
 
+  // ── 미니게임 화면 ──
+  const $ = (id) => document.getElementById(id);
+  const ui = { score: $('bbScore'), gauge: $('bbGauge'), fill: $('bbFill'), msg: $('bbMsg'), leave: $('bbLeave') };
+  let msgT = 0;
+  ui.say = (t) => { ui.msg.textContent = t; ui.msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => (ui.msg.hidden = true), 1800); };
+
+  let arenas = [];
+  const active = () => arenas.find((a) => a.playing) || null;
+
   // ── 입력 ──
-  const hint = document.getElementById('hint');
-  const touchRoot = document.getElementById('touch');
+  const hint = $('hint');
+  const touchRoot = $('touch');
+  function punch() { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } }
   const controls = createControls({
     canvas, touchRoot,
     on: {
-      jump: () => { if (P.sit) { standUp(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src) => { if (hoops.playing) hoops.hitDown(); else if (src !== 'mouse') punch(); },
-      release: (src, moved) => { if (hoops.playing) hoops.hitUp(); else if (src === 'mouse' && !moved) punch(); },
-      cancel: () => hoops.hitCancel(),
-      crossL: () => hoops.cross(-1),
-      crossR: () => hoops.cross(1),
-      sit: () => { if (hoops.playing) hoops.cross(); else toggleSit(); },
+      jump: (src) => { const a = active(); if (a && a.jump(src)) return; if (P.sit) { standUp(); return; } if (P.y <= 0.001) P.vy = JUMP; },
+      press: (src) => { const a = active(); if (a) a.press(src); else if (src !== 'mouse') punch(); },
+      release: (src, moved) => { const a = active(); if (a) a.release(src); else if (src === 'mouse' && !moved) punch(); },
+      cancel: () => active()?.cancel(),
+      crossL: () => active()?.cross(-1),
+      crossR: () => active()?.cross(1),
+      sit: () => { const a = active(); if (a) a.sit(); else toggleSit(); },
+      sitUp: () => active()?.sitUp(),
       view: () => { view = view === 'third' ? 'first' : 'third'; if (view === 'first') { camYaw = P.ry; camPitch = 0; } else camPitch = -0.05; document.documentElement.dataset.view = view; },
       chat: () => chat.toggle(),
     },
   });
   document.documentElement.dataset.view = view;
 
-  const near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r;
-  let hoops = null; // 아래에서 만든다(net 이 먼저 필요)
-  function punch() { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } }
   const net = createNet({
     store, onChange: () => {},
-    getState: () => ({ x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: hoops?.pose, hand: hoops?.hand, fast: !!hoops?.playing || near(COURT.x, COURT.z, 20) }),
-    onMessage: (uid, m) => hoops?.onMessage(uid, m),
+    getState: () => {
+      const a = active();
+      return { x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: a ? a.pose() : null, hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) };
+    },
+    onMessage: (uid, m) => { for (const a of arenas) a.onMessage(uid, m); },
   });
 
-  // ── 농구 1v1 ──
-  hoops = createHoops({
-    scene, net, me, P,
+  const ctx = {
+    scene, net, me, P, ui, punch,
     posOf: (uid) => (uid === me.uid ? P : net.remote.get(uid) || null),
     avatarOf: (uid) => (uid === me.uid ? mine : others.get(uid)?.av || null),
     nameOf: (uid) => (uid === me.uid ? me.name : net.remote.get(uid)?.name || 'Player'),
     teleport: (x, z, ry) => { if (P.sit) standUp(); P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.05; },
-    courtPads: map.court.pads, rims: map.court.rims,
-  });
-  const crossBtn = touchRoot.querySelector('[data-act=sit]');
-  const chat = createChat({ root: document.getElementById('chat'), store });
+  };
+  arenas = [
+    createBasketball({ ...ctx, padObjs: map.court.pads }),
+    createBadminton({ ...ctx, built: bdBuilt }),
+    createBoxing({ ...ctx, built: bxBuilt }),
+  ];
+  ui.leave.addEventListener('click', () => active()?.leave());
+  const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
+  const chat = createChat({ root: $('chat'), store });
 
   // ── 마이크 ──
-  const micBtn = document.getElementById('mic');
+  const micBtn = $('mic');
   micBtn.addEventListener('click', async () => {
     micBtn.disabled = true;
     const on = await net.setMic(!net.micOn);
@@ -116,29 +148,30 @@ export function start(store) {
     micBtn.title = on ? 'Mic on' : 'Mic off';
   });
 
-  // ── 충돌 ──
-  function collide() {
+  // ── 충돌: 나무·벤치 등 원, 코트 펜스 등 상자, 공원 울타리 ──
+  function collide(a) {
     for (const c of map.colliders) {
-      const dx = P.x - c.x, dz = P.z - c.z, rr = c.r + 0.42, d = Math.hypot(dx, dz);
+      const dx = P.x - c.x, dz = P.z - c.z, rr = c.r + R, d = Math.hypot(dx, dz);
       if (d < rr && d > 1e-4) { P.x = c.x + (dx / d) * rr; P.z = c.z + (dz / d) * rr; }
     }
-    const d = Math.hypot(P.x, P.z); if (d > BOUND) { P.x *= BOUND / d; P.z *= BOUND / d; }
-    if (hoops.playing) {
-      const h = COURT.half; P.x = Math.max(h.x0, Math.min(h.x1, P.x)); P.z = Math.max(h.z0, Math.min(h.z1, P.z));
-    } else if (insideFence(P.x, P.z, 0.42)) {
-      // 철조망은 벽: 가장 가까운 면 밖으로
-      const F = COURT.fence, m = 0.42;
-      const opts = [[F.x0 - m - P.x, 0], [F.x1 + m - P.x, 0], [0, F.z0 - m - P.z], [0, F.z1 + m - P.z]];
-      opts.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+    if (a) {
+      const b = a.bounds(); P.x = Math.max(b.x0, Math.min(b.x1, P.x)); P.z = Math.max(b.z0, Math.min(b.z1, P.z));
+      return;
+    }
+    for (const f of map.rects) {
+      if (!(P.x > f.x0 - R && P.x < f.x1 + R && P.z > f.z0 - R && P.z < f.z1 + R)) continue;
+      const opts = [[f.x0 - R - P.x, 0], [f.x1 + R - P.x, 0], [0, f.z0 - R - P.z], [0, f.z1 + R - P.z]];
+      opts.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]));
       P.x += opts[0][0]; P.z += opts[0][1];
     }
+    P.x = Math.max(WALK.x0, Math.min(WALK.x1, P.x)); P.z = Math.max(WALK.z0, Math.min(WALK.z1, P.z));
   }
 
   // ── 이름표 위치 ──
   const v3 = new THREE.Vector3();
   function placeTag(av, x, y, z, show) {
     if (!show) { av.label.style.display = 'none'; return; }
-    v3.set(x, y + 2.18 + (av.head.scale.x - 1) * 0.6, z);
+    v3.set(x, y + 2.02 + (av.head.scale.x - 1) * 0.5, z);
     const dist = v3.distanceTo(camera.position);
     v3.project(camera);
     if (v3.z > 1 || dist > 40 || Math.abs(v3.x) > 1.2 || Math.abs(v3.y) > 1.2) { av.label.style.display = 'none'; return; }
@@ -148,42 +181,45 @@ export function start(store) {
   }
 
   // ── 루프 ──
-  let last = performance.now(), t = 0;
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  let last = performance.now(), t = 0, paintT = 0;
+  function frame(nowMs) {
+    const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs; t += dt;
     const inp = controls.read();
+    const act = active();
     camYaw += inp.yaw;
     camPitch = view === 'first' ? Math.max(-1.25, Math.min(1.25, camPitch + inp.pitch)) : Math.max(-0.75, Math.min(0.45, camPitch + inp.pitch));
 
     // 이동(카메라 방향 기준)
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
-    let vx = fx * inp.mz + rx * inp.mx, vz = fz * inp.mz + rz * inp.mx;
+    const vx = fx * inp.mz + rx * inp.mx, vz = fz * inp.mz + rz * inp.mx;
     const mv = Math.hypot(vx, vz) > 0.05;
     if (mv && P.sit) standUp();
     P.moving = mv && !P.sit;
     if (P.moving) {
-      const sp = SPEED * hoops.speed();
-      P.x += vx * sp * dt; P.z += vz * sp * dt;
+      const s = SPEED * (act ? act.speed() : 1);
+      P.x += vx * s * dt; P.z += vz * s * dt;
       if (view === 'third') P.ry += wrap(Math.atan2(vx, vz) - P.ry) * Math.min(1, dt * 12);
     }
     if (view === 'first' && !P.sit) P.ry = camYaw;
-    if (!P.sit) collide();
+    const face = act && act.face();
+    if (face != null && view === 'third') P.ry += wrap(face - P.ry) * Math.min(1, dt * 14);
+    if (!P.sit) collide(act);
     P.vy -= GRAV * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
     P.hitT = Math.max(0, P.hitT - dt);
+    const gy = ringGround(P.x, P.z);
 
     // 내 캐릭터
-    mine.g.position.set(P.x, P.y, P.z); mine.g.rotation.y = P.ry;
-    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: hoops.pose, hand: hoops.hand });
+    mine.g.position.set(P.x, P.y + gy, P.z); mine.g.rotation.y = P.ry;
+    mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: act ? act.pose() : null, hand: act ? act.hand() : 1, swing: act ? act.swing() : 0 });
     mine.g.visible = view === 'third';
-    mine.blob.position.set(P.x + 0.3, 0.03, P.z + 0.22); mine.blob.visible = view === 'third';
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
       let o = others.get(uid);
       if (!o) {
-        const av = makeAvatar({ name: r.name, handle: r.handle });
-        scene.add(av.g); scene.add(av.blob); tags.appendChild(av.label);
-        o = { av, x: r.x, z: r.z, y: r.y, ry: r.ry, hitSeen: r.hit, hitT: 0, name: r.name };
+        const av = makeAvatar({ name: r.name, handle: r.handle, seed: uid });
+        scene.add(av.g); tags.appendChild(av.label);
+        o = { av, x: r.x, z: r.z, y: r.y || 0, ry: r.ry, hitSeen: r.hit, hitT: 0, name: r.name };
         others.set(uid, o);
       }
       if (o.name !== r.name) { o.av.setName(r.name, r.handle); o.name = r.name; }
@@ -194,49 +230,68 @@ export function start(store) {
       if (r.hit !== o.hitSeen) { o.hitSeen = r.hit; o.hitT = HIT_S; }
       o.hitT = Math.max(0, o.hitT - dt);
       const moving = r.p2p ? r.moving : Math.hypot(r.x - o.x, r.z - o.z) > 0.15;
-      o.av.g.position.set(o.x, o.y, o.z); o.av.g.rotation.y = o.ry;
-      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: r.lvl || 0, pose: r.pose, hand: r.hand });
-      o.av.blob.position.set(o.x + 0.3, 0.03, o.z + 0.22);
+      o.av.g.position.set(o.x, o.y + ringGround(o.x, o.z), o.z); o.av.g.rotation.y = o.ry;
+      o.av.update(dt, { moving, sit: !!r.sit, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: r.lvl || 0, pose: r.pose, hand: r.hand, swing: r.swing });
     }
     for (const [uid, o] of others) if (!net.remote.has(uid)) { o.av.dispose(); others.delete(uid); }
 
     // 카메라
     if (view === 'third') {
-      const dist = 5.6, elev = Math.max(-0.1, Math.min(1.1, 0.22 - camPitch));
-      const tx = P.x, ty = 1.45 + P.y * 0.6 + (P.sit ? 0.3 : 0), tz = P.z;
+      let elev = Math.max(-0.1, Math.min(1.1, 0.22 - camPitch));
+      if (act) elev = Math.max(elev, 0.45); // 경기 중에는 머리 너머로 상대가 보이게
+      const tx = P.x, ty = 1.4 + gy + P.y * 0.6 + (P.sit ? 0.25 : 0), tz = P.z;
+      let want = 5.6;
+      if (!act) while (want > 1.8 && inLeaves(tx - fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - fz * Math.cos(elev) * want)) want -= 0.4;
+      camDist = want < camDist ? want : camDist + (want - camDist) * Math.min(1, dt * 3);
+      const dist = camDist;
       camera.position.set(tx - fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - fz * Math.cos(elev) * dist);
       if (camera.position.y < 0.4) camera.position.y = 0.4;
-      if (hoops.playing) { // 경기 중에는 카메라도 철조망 안에
-        const F = COURT.fence, m = 0.35;
+      if (act && act.cam) { // 경기 중에는 카메라도 코트 안에
+        const F = act.cam, m = 0.35;
         camera.position.x = Math.max(F.x0 + m, Math.min(F.x1 - m, camera.position.x));
         camera.position.z = Math.max(F.z0 + m, Math.min(F.z1 - m, camera.position.z));
       }
       camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
     } else {
-      const ey = 1.62 + P.y + (P.sit ? 0.33 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
+      const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
       camera.position.set(P.x + fx * 0.25, ey, P.z + fz * 0.25);
       camera.lookAt(camera.position.x + Math.sin(camYaw) * Math.cos(camPitch), ey + Math.sin(camPitch), camera.position.z + Math.cos(camYaw) * Math.cos(camPitch));
     }
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
+    city.update(t, dt);
     net.mixAudio(P.x, P.z);
+    look.follow(P.x + fx * 6, P.z + fz * 6);
+
+    // 미니게임
+    let padHint = null;
+    for (const a of arenas) { const h = a.update(dt); if (h && !padHint) padHint = h; }
+    const now2 = active();
+    paintT -= dt;
+    if (paintT <= 0) {
+      paintT = 0.2;
+      let html = now2 ? now2.scoreHtml() : null;
+      if (!html) for (const a of arenas) { html = a.scoreHtml(); if (html) break; }
+      ui.score.hidden = !html; if (html && ui.score.innerHTML !== html) ui.score.innerHTML = html;
+    }
 
     scene.updateMatrixWorld();
-    updateShadows(camera);
-    placeTag(mine, P.x, P.y + (P.sit ? 0.33 : 0), P.z, view === 'third');
-    for (const [uid, o] of others) placeTag(o.av, o.x, o.y + (net.remote.get(uid)?.sit ? 0.33 : 0), o.z, true);
+    placeTag(mine, P.x, P.y + gy + (P.sit ? 0.25 : 0), P.z, view === 'third' && !now2);
+    for (const [uid, o] of others) placeTag(o.av, o.x, o.y + ringGround(o.x, o.z) + (net.remote.get(uid)?.sit ? 0.25 : 0), o.z, true);
 
-    // 안내: 농구(발판·경기) > 벤치. 모바일은 Sit 버튼이 켜진다(경기 중에는 Cross)
-    const bb = hoops.update(dt);
-    const seat = !P.sit && !hoops.playing && nearSeat();
+    // 안내: 경기 > 발판 > 벤치. 모바일은 버튼 글자가 바뀐다
+    const seat = !P.sit && !now2 && nearSeat();
     let tip = '';
-    if (hoops.playing) tip = controls.I.touch ? '' : hoops.holding ? 'Hold F  Shoot     Q / E  Crossover' : 'F  Steal     Space  Block';
-    else if (bb) tip = bb;
+    if (now2) tip = controls.I.touch ? '' : now2.hint();
+    else if (padHint) tip = padHint;
     else if (seat || P.sit) tip = controls.I.touch ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
-    hint.hidden = !tip; if (tip) hint.textContent = tip;
-    crossBtn.textContent = hoops.playing ? 'Cross' : 'Sit';
-    crossBtn.classList.toggle('ready', hoops.playing ? hoops.holding : !!(seat || P.sit));
+    hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
+    const lb = now2 ? now2.labels() : { hit: 'Hit', sit: 'Sit', jump: 'Jump', ready: !!(seat || P.sit) };
+    if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
+    if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit;
+    const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
+    btn.sit.classList.toggle('ready', !!lb.ready);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
@@ -244,8 +299,9 @@ export function start(store) {
   requestAnimationFrame(frame);
 
   window.__world = {
-    P, net, map, others, camera,
+    P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
-    toggleSit, controls, hoops,
+    get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
+    toggleSit, controls, get hoops() { return arenas[0]; }, mine,
   };
 }

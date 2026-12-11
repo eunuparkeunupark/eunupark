@@ -1,5 +1,5 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 드래그 시점, 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버, Space 점프, Shift 앉기, Ctrl(또는 V) 시점 전환, Tab·Enter 채팅.
+// PC: WASD/화살표 이동, 마우스 드래그 시점, 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Ctrl(또는 V) 시점 전환, Tab·Enter 채팅.
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
   const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false };
@@ -16,7 +16,7 @@ export function createControls({ canvas, touchRoot, on }) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (e.repeat) { keys.add(k); return; }
     keys.add(k);
-    if (k === ' ') { e.preventDefault(); fire('jump'); }
+    if (k === ' ') { e.preventDefault(); on.jump && on.jump('key'); }
     else if (k === 'f') on.press && on.press('key');
     else if (k === 'q') fire('crossL');
     else if (k === 'e') fire('crossR');
@@ -29,6 +29,7 @@ export function createControls({ canvas, touchRoot, on }) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     keys.delete(k);
     if (k === 'f') on.release && on.release('key', false);
+    if (k === 'Shift') fire('sitUp');
     if (e.key === 'Control' && ctrlAlone && !isTyping()) fire('view');
     ctrlAlone = false;
   });
@@ -79,9 +80,10 @@ export function createControls({ canvas, touchRoot, on }) {
   joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
   for (const b of touchRoot.querySelectorAll('[data-act]')) {
     const act = b.dataset.act;
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (act === 'hit') on.press && on.press('touch'); else fire(act); });
-    if (act === 'hit') {
-      const up = (e) => { e.preventDefault(); on.release && on.release('touch', false); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (act === 'hit') on.press && on.press('touch'); else if (act === 'jump') on.jump && on.jump('touch'); else fire(act); });
+    if (act === 'hit' || act === 'sit') {
+      let down = false; b.addEventListener('pointerdown', () => (down = true));
+      const up = (e) => { e.preventDefault(); if (!down) return; down = false; if (act === 'hit') on.release && on.release('touch', false); else fire('sitUp'); };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
     }
   }
