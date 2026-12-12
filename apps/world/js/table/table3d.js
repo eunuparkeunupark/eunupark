@@ -30,8 +30,8 @@ function cardBase(fill) {
   return [c, x];
 }
 const LAB = { S: '⦸', R: '⇄', D: '+2' };
-function ccFace(code) {
-  return cached('cc:' + code, () => {
+function ccFace(code, red = false) {
+  return cached('cc:' + code + (red ? ':r' : ''), () => {
     const wild = code[0] === 'W';
     const [c, x] = cardBase(wild ? '#1d1d1d' : COL[code[0]]);
     if (wild) { // 네 색 조각 원
@@ -42,6 +42,10 @@ function ccFace(code) {
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
     font(x, lab.length > 1 ? 120 : 170); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 6; x.fillText(lab, 128, 200);
     x.shadowColor = 'transparent'; font(x, 44); x.fillText(lab, 48, 52); x.save(); x.translate(208, 332); x.rotate(Math.PI); x.fillText(lab, 0, 0); x.restore();
+    if (red) { // 내 차례: 빨간 테두리(빨간 카드는 안쪽 흰 줄로 구분)
+      rr(x, 10, 10, 236, 364, 36); x.lineWidth = 16; x.strokeStyle = '#CC0000'; x.stroke();
+      if (code[0] === 'r') { rr(x, 21, 21, 214, 342, 28); x.lineWidth = 5; x.strokeStyle = '#ffffff'; x.stroke(); }
+    }
     return c;
   });
 }
@@ -202,7 +206,7 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
         let c;
         if (mineHand) {
           const code = priv.hand[i], ok = s.cur === me && !p.over && fits(code, s.disc[s.disc.length - 1], s.color) && (!s.drew || i === n - 1);
-          c = makeCard(ccFace(code), backFace(), !ok);
+          c = makeCard(ccFace(code, s.cur === me && !p.over), backFace(), !ok);
           if (ok) pickable(v, c, code[0] === 'W' ? { ui: 'wild', v: i } : { a: 'play', v: i });
           c.userData.hand = true;
         } else c = makeCard(backFace(), backFace());
@@ -251,7 +255,12 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
       const out = s.outs.includes(u);
       // 뒤집힌 더미(그 사람 앞, 오른쪽으로 조금) + 앞면 카드(책상 가운데 쪽)
       const dn = pile(s.n[u] || 0); dn.scale.set(BK, 1, BK); dn.position.copy(F.at(0.95, 0.32, TOP)); dn.rotation.y = F.ry; dn.visible = (s.n[u] || 0) > 0; v.g.add(dn);
-      if (u === me && s.cur === me && !out) pickable(v, dn, { a: 'flip' });
+      if (u === me && s.cur === me && !out) {
+        pickable(v, dn, { a: 'flip' });
+        // 내 차례: 내 더미 윗면 둘레 빨간 테두리
+        const fm = new THREE.MeshBasicMaterial({ color: 0xcc0000 }), h = dn.userData.h + 0.002, w = CW * 0.98 + 0.012, l = CH * 0.98 + 0.012;
+        for (const [a, b2, x, z] of [[w, 0.008, 0, l / 2], [w, 0.008, 0, -l / 2], [0.008, l, w / 2, 0], [0.008, l, -w / 2, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(a, 0.003, b2), fm); e.position.set(x, h, z); dn.add(e); }
+      }
       const top = s.top[u];
       if (top) {
         const c = flatCard(bellFace(top[0], top[1])); c.scale.setScalar(BK); c.position.copy(F.at(1.12, 0, TOP + 0.003)); c.rotation.set(-Math.PI / 2, F.ry + Math.PI, 0, 'YXZ'); v.g.add(c);
@@ -274,8 +283,8 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
   const BS = 1.06, BM = BS * (92 / 1024), STEP = (BS - 2 * BM) / (ON - 1);
   function buildOmok(d, v, p, priv, seatOf, fresh) {
     const s = p.s, C = desks[d], b = s.b;
-    const F0 = frame(d, desks[d].seats[0]);
-    const board = new THREE.Group(); board.position.set(C.x, TOP, C.z); board.rotation.y = F0.ry; v.g.add(board); v.board = board;
+    const ms = seatOf(me), F0 = frame(d, desks[d].seats.includes(ms) ? ms : desks[d].seats[0]); // 판 글자가 내 자리에서 바로 보이게
+    const board = new THREE.Group(); board.position.set(C.x, TOP, C.z); board.rotation.y = F0.ry + Math.PI; v.g.add(board); v.board = board;
     const wood = new THREE.Mesh(new THREE.BoxGeometry(BS, 0.035, BS), [0, 0, new THREE.MeshStandardMaterial({ map: boardTex(), roughness: 0.7 }), 0, 0, 0].map((m) => m || new THREE.MeshStandardMaterial({ color: 0xa8692e, roughness: 0.8 })));
     wood.position.y = 0.0175; wood.castShadow = wood.receiveShadow = true; board.add(wood);
     const top = 0.036, cell = (i) => [-BS / 2 + BM + (i % ON) * STEP, -BS / 2 + BM + Math.floor(i / ON) * STEP];
@@ -381,5 +390,7 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
   }
   // 테스트용: 책상 d 의 고를 수 있는 물건과 그 입력
   const targets = (d) => (V.get(d)?.picks || []).map((o) => ({ o, act: o.userData.act || (o.traverse((m) => { if (m.userData.act && !o.userData.act) o.userData.act = m.userData.act; }), o.userData.act) }));
-  return { sync, update, hover, pick, targets, has: (d) => V.has(d), get wild() { return ui.wild; } };
+  // 카드 게임(Color Cards·Fruit Bell)에서 지금 내 차례인가: main 이 1인칭 손에 빨간 테두리를 켠다
+  const myTurn = (p) => !!(p && p.phase === 'play' && p.s && (p.game === 'cards' || p.game === 'bell') && p.s.cur === me && p.s.order.includes(me));
+  return { sync, update, hover, pick, targets, myTurn, has: (d) => V.has(d), get wild() { return ui.wild; } };
 }

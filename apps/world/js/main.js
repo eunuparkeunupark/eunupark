@@ -534,7 +534,7 @@ export async function start(store) {
       if (P.petT <= 0 || !P.petCat.petting) { P.petCat = null; P.petT = 0; }
     }
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1.5) * (P.swim ? 0.55 : P.inWater ? 0.6 : 1);
+      const s = SPEED * (act ? act.speed() : 1.2) * (P.swim ? 0.55 : P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
     }
     // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
@@ -563,9 +563,10 @@ export async function start(store) {
     map.swimmers.length = 0; if (P.swim) map.swimmers.push({ x: P.x, z: P.z });
     for (const [uid, o] of others) if (net.remote.get(uid)?.pose === 'swim') map.swimmers.push({ x: o.x, z: o.z });
     mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: myPose(act), hand: act ? act.hand() : 1, swing: act ? act.swing() : 0, pitch: camPitch, wet: P.wet, shake: P.shake });
-    mine.g.visible = view !== 'first';
+    mine.g.visible = view !== 'first' || ovCam.on;
     hands.setGear(mine.gearKind || null, mine.gearColor || null);
-    hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0, recoil: juice.recoil });
+    hands.setTurn(table.myTurn3d());
+    hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first' && !ovCam.on, pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0, recoil: juice.recoil });
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
@@ -595,13 +596,16 @@ export async function start(store) {
 
     // 카메라
     const camView = view; // 경기 중에도 앞면 가능(천장 카메라는 back 일 때만)
-    ov = ov && act.overhead();
+    ov = (ov && act.overhead()) || (!act && table.overhead()); // 오목은 책상 위 윗뷰
     if (ov) { // 고정 카메라: 부드럽게 따라간다(원작 k = 1 - e^-6dt)
       const k = ovCam.on ? 1 - Math.exp(-6 * dt) : 1; ovCam.on = true;
       ovCam.p.lerp(v3.set(...ov.pos), k); ovCam.l.lerp(v3.set(...ov.look), k);
-      camera.position.copy(ovCam.p); camera.lookAt(ovCam.l);
+      camera.position.copy(ovCam.p);
+      if (ov.up) camera.up.set(...ov.up); else camera.up.set(0, 1, 0);
+      camera.lookAt(ovCam.l);
       if (camera.fov !== ov.fov) { camera.fov = ov.fov; camera.updateProjectionMatrix(); }
-    } else if (ovCam.on) { ovCam.on = false; resize(); }
+    } else if (ovCam.on) { ovCam.on = false; camera.up.set(0, 1, 0); resize(); }
+    if (ov && !act && controls.I.locked) controls.unlock(); // 오목 윗뷰는 마우스 자리로 조준
     if (ov) { /* 위에서 정함 */ }
     else if (camView === 'back' || camView === 'front') {
       const sgn = camView === 'front' ? -1 : 1;
@@ -642,7 +646,7 @@ export async function start(store) {
     map.update(t, dt, people);
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
     const t3on = in3d();
-    if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = -0.55; document.documentElement.dataset.view = view; }
+    if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = table.pitch3d(); document.documentElement.dataset.view = view; }
     else if (!t3on && t3view) { view = t3view.view; t3view = null; document.documentElement.dataset.view = view; }
     document.documentElement.classList.toggle('aim3d', t3on && controls.I.locked);
     if (P.dealT > 0) { P.dealT -= dt; if (P.dealT <= 0) net.presence(); }

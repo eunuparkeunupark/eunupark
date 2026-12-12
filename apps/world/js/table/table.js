@@ -13,6 +13,7 @@ import mafia from './mafia.js';
 import liar from './liar.js';
 import omok from './omok.js';
 import { createTable3D } from './table3d.js';
+import { createWcCard } from './wccard.js';
 
 export const GAMES = { wordchain, cards, bell, mafia, liar, omok };
 const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar'];
@@ -99,6 +100,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     const st = D[d];
     if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
     if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
+    if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
     st.pub = g; st.pubAt = now(); if (d === myDesk()) render();
   }
   function recvPriv(d, p) { D[d].priv = p; if (d === myDesk()) render(); }
@@ -107,17 +109,19 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     if (m.t === 'tbl') { if (uid === hostOf(d) || !seatedAt(d).length) recvPub(d, m.g); else if (!D[d].pub || now() - D[d].pubAt > 3000) recvPub(d, m.g); }
     else if (m.t === 'tblp') { if (uid === hostOf(d)) recvPriv(d, m.p); }
     else if (m.t === 'tbli') { if (hostOf(d) === me.uid) hostInput(d, uid, m); }
+    else if (m.t === 'tbld') { if (seatedAt(d).includes(uid)) wc.onTyping(uid, m); }
   }
 
   // ── 책상 위 3D(Color Cards·Fruit Bell·오목) ──
   const seatInfo = new Map(); for (const b of map.benches || []) for (const q of b.seats) seatInfo.set(q.id, q);
   const seatOfUid = (u) => (u === me.uid ? P.sit : isBot(u) ? bots?.seated().find((b) => b.uid === u)?.seat : net.remote.get(u)?.sit) || null;
   const t3 = createTable3D({ scene, camera, me: me.uid, desks, seatPos: (id) => seatInfo.get(id) });
+  const wc = createWcCard({ camera, me: me.uid, net, seatPos: (u) => seatInfo.get(seatOfUid(u)) });
   const fresh = (d) => { const p = D[d].pub; return p && now() - D[d].pubAt < 6000 ? p : null; };
   const is3d = (p) => !!(p && (p.phase === 'play' || p.phase === 'over') && p.s && GAMES[p.game]?.three);
   const stat = document.createElement('div'); stat.id = 'tblStat'; stat.hidden = true; document.body.appendChild(stat);
   function status(d) {
-    const p = d >= 0 ? fresh(d) : null, on = !!(p && p.phase === 'play' && is3d(p));
+    const p = d >= 0 ? fresh(d) : null, on = !!(p && p.phase === 'play' && is3d(p) && !GAMES[p.game].card);
     stat.hidden = !on; if (!on) return;
     const g = GAMES[p.game], nm = (u) => p.names[u] || nameOf(u), s = p.s;
     const left = s.until ? Math.max(0, Math.ceil((s.until - now()) / 1000)) : null;
@@ -157,6 +161,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     }
     const d = myDesk(), mp = d >= 0 ? fresh(d) : null;
     t3.update(dt, d, mp); status(d);
+    if (d >= 0) wc.update(d, mp, seatedAt(d).filter((u) => !isBot(u)), (m) => send(d, m)); else wc.hide();
     root.hidden = d < 0 || !!(mp && mp.phase === 'play' && is3d(mp)); // 3D 게임 중에는 큰 패널 대신 위 상태 줄
     if (d >= 0 && now() - lastRender > 250) render(true);
   }
@@ -261,6 +266,8 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     state: (d) => D[d],
     // 내 책상이 3D 게임 중인지(시점 자동 전환·클릭 가로채기)
     in3d() { const d = myDesk(); return d >= 0 && is3d(fresh(d)); },
+    // 3D 게임을 시작할 때 고개 각도: 끝말잇기는 건너편 사람 머리 위 카드가 보이게 거의 앞을, 나머지는 책상을 내려다본다
+    pitch3d() { const d = myDesk(), p = d >= 0 ? fresh(d) : null; return p && GAMES[p.game]?.card ? -0.1 : -0.55; },
     // 조준(ndc: -1..1)한 물건 강조. 무언가 조준하고 있으면 true
     hover(ndc) { const d = myDesk(); return t3.hover(d >= 0 && is3d(fresh(d)) ? d : -1, ndc); },
     // 클릭: 조준한 물건이 있으면 그 입력을 보내고 true(Hit·던지기는 하지 않는다)
@@ -269,6 +276,14 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
       const r = t3.pick(d, ndc, p); if (!r) return false;
       if (!r.local) { send(d, r); onAct && onAct(r); }
       return true;
+    },
+    // 카드 게임에서 지금 내 차례인가(1인칭 손 빨간 테두리)
+    myTurn3d() { const d = myDesk(); return d >= 0 && t3.myTurn(fresh(d)); },
+    // 오목: 책상 바로 위에서 판을 내려다보는 카메라(내 의자가 화면 아래)
+    overhead() {
+      const d = myDesk(), p = d >= 0 ? fresh(d) : null; if (!(p && p.game === 'omok' && is3d(p))) return null;
+      const q = seatInfo.get(P.sit), C = desks[d]; if (!q) return null;
+      return { pos: [C.x, 0.8 + 2.35, C.z], look: [C.x, 0.8, C.z], up: [Math.sin(q.ry), 0, Math.cos(q.ry)], fov: 50 };
     },
     host: hostOf,
     t3,

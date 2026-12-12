@@ -271,19 +271,23 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         for (const ft of [f.footL, f.footR]) { ft.position.z += 0.08 * sq + 0.13 * sg; ft.position.y += 0.06 * sq + 0.075 * sg; }
         lx += (0.45 - lx) * sg; lz += (-0.2 - lz) * sg; // 왼손은 뒤로 짚는다
       }
-      // 수영(자유형): 몸을 앞으로 눕히고 두 팔을 번갈아 앞으로 크게 돌린다
+      // 수영(자유형): 몸 전체를 물 위에 엎드려 눕히고(아래 root 회전), 두 팔을 머리 위로 번갈아 크게 돌리며 발을 찬다
       A.swimK = ease(A.swimK || 0, ps === 'swim', 6);
+      let swimPh = 0;
       if (A.swimK > 0.01) {
-        const u = A.swimK, ph = A.t * (A.moveK > 0.3 ? 5 : 2.4), al = Math.sin(ph), ar = Math.sin(ph + Math.PI);
-        lx += (-1.6 - al * 1.3 - lx) * u; rx += (-1.6 - ar * 1.3 - rx) * u; lz += (0.15 - lz) * u; rz += (-0.15 - rz) * u;
-        body.rotation.x += 0.45 * u * A.moveK + 0.1 * u; twist += Math.sin(ph) * 0.18 * u * A.moveK;
+        const u = A.swimK; swimPh = A.t * (A.moveK > 0.3 ? 5 : 2.4);
+        const al = Math.sin(swimPh), ar = Math.sin(swimPh + Math.PI);
+        lx += (-2.6 - al * 0.9 - lx) * u; rx += (-2.6 - ar * 0.9 - rx) * u; lz += (0.12 - lz) * u; rz += (-0.12 - rz) * u;
+        twist += Math.sin(swimPh) * 0.22 * u;
+        f.footL.position.y += Math.max(0, Math.sin(swimPh * 2)) * 0.06 * u; f.footR.position.y += Math.max(0, Math.sin(swimPh * 2 + Math.PI)) * 0.06 * u;
       }
       // 땅에 앉기(다리를 앞으로 뻗고 손은 뒤로 짚음)·눕기(등을 대고 두 손은 머리 뒤)
       A.gK = ease(A.gK || 0, ps === 'sitG', 8); A.lieK = ease(A.lieK || 0, ps === 'lie', 6);
       if (A.gK > 0.01) { const u = A.gK; root.position.y -= 0.16 * u; for (const ft of [f.footL, f.footR]) { ft.position.z += 0.16 * u; ft.position.y += 0.075 * u; } lx += (0.45 - lx) * u; rx += (0.45 - rx) * u; lz += (-0.2 - lz) * u; rz += (0.2 - rz) * u; }
       if (A.lieK > 0.01) { const u = A.lieK; lx += (-2.85 - lx) * u; rx += (-2.85 - rx) * u; lz += (0.35 - lz) * u; rz += (-0.35 - rz) * u; }
       const lay = Math.max(A.downK, A.lieK);
-      root.rotation.set(-1.45 * lay, 0, 0.32 * A.slipK);
+      root.rotation.set(-1.45 * lay + 1.35 * A.swimK, 0, 0.32 * A.slipK);
+      if (A.swimK > 0.01) { root.position.y += 0.95 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 물 위(0.05m)로 띄운다
       if (lay > 0.01) root.position.y = Math.max(root.position.y, 0.06 * lay);
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
@@ -298,7 +302,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const ey = blink.t > 0 ? 0.12 : 1.1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
-      head.rotation.x += (-(st.pitch || 0) * 0.55 - head.rotation.x) * Math.min(1, dt * 12);
+      head.rotation.x += (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - head.rotation.x) * Math.min(1, dt * 12); // 수영 중에는 고개를 들어 얼굴을 물 위로
       if (A.hurtT > 0 && A.hurtZ !== 'body') { const q = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5) * (A.hurtP || 1); head.rotation.x -= 0.5 * q; head.rotation.z += (A.hurtS || 0) * 0.3 * q; }
       if (A.dizK > 0.02) { head.rotation.z += Math.sin(A.t * 3.2) * 0.18 * A.dizK; head.rotation.x += Math.cos(A.t * 3.2) * 0.1 * A.dizK; }
       // 맞은 순간 붉게(젖음과 같은 재질 목록)

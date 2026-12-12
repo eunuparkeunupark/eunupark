@@ -2,7 +2,7 @@
 // 로비 동안에는 네트워크를 열지 않는다(main.js 가 입장한 뒤에 net 을 만든다). 캐릭터 수정은 lookui.js.
 // 이름·꾸미기는 이 브라우저에 남긴다(localStorage epw.name / epw.look).
 import * as THREE from 'three';
-import { setHour, tick as dayTick } from './daytime.js';
+import { tick as dayTick } from './daytime.js';
 import { envScale } from './gfx.js';
 import { windowsLit } from './facade.js';
 import { encode, decode } from './look.js';
@@ -18,9 +18,8 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
   de.classList.add('lobby'); root.hidden = false;
-  setHour(21);
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
-  nameIn.value = me.name || '';
+  nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
   let look = { ...mine.look };
   const ui = createLookUI({ root: root.querySelector('.lk-panel'), get: () => look, set: (l) => { look = l; mine.setLook(l); ls.set(KL, encode(l)); } });
   let editing = false;
@@ -58,7 +57,7 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
       if (done) {
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
-        root.hidden = true; de.classList.remove('lobby'); setHour(null); camera.clearViewOffset(); resize(); mine.label.style.display = '';
+        root.hidden = true; de.classList.remove('lobby'); camera.clearViewOffset(); resize(); mine.label.style.display = '';
         resolve(); return;
       }
       const sway = Math.sin(t * 0.18) * 0.22;

@@ -42,8 +42,12 @@ export function createHands(camera, torso) {
       L.add(w); lookParts.push(w);
     }
   }
+  // 책상 카드 게임에서 내 차례: 두 손에 빨간 테두리(뒷면만 그린 조금 큰 껍데기)
+  const turnM = new THREE.MeshBasicMaterial({ color: 0xcc0000, side: THREE.BackSide });
+  const shells = [L, R].map((a) => { const h = a.userData.hand, o = new THREE.Mesh(h.geometry, turnM); o.scale.setScalar(1.09); o.renderOrder = 9; o.visible = false; h.add(o); return o; });
+  function setTurn(on) { for (const o of shells) o.visible = !!on; }
   return {
-    group: g, setLook,
+    group: g, setLook, setTurn,
     setGear(kind, color) {
       const key = kind ? kind + '|' + color : '';
       if (key === gearKey) return; gearKey = key;

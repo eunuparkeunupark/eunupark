@@ -13,7 +13,7 @@ const rootGain = () => (document.hidden ? 0 : VOL * LV.master);
 export function setVolumes(v) {
   Object.assign(LV, v);
   if (!AC) return;
-  const t = AC.currentTime; master.gain.setTargetAtTime(LV.sfx, t, 0.05); root.gain.setTargetAtTime(rootGain(), t, 0.05); bgmBus.gain.setTargetAtTime(LV.bgm * 0.6, t, 0.05);
+  const t = AC.currentTime; master.gain.setTargetAtTime(LV.sfx, t, 0.05); root.gain.setTargetAtTime(rootGain(), t, 0.05); bgmBus.gain.setTargetAtTime(LV.bgm * 0.3, t, 0.05);
 }
 export function ac() {
   try {
@@ -21,7 +21,7 @@ export function ac() {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       root = AC.createGain(); root.gain.value = rootGain(); root.connect(AC.destination);
       master = AC.createGain(); master.gain.value = LV.sfx; master.connect(root);
-      bgmBus = AC.createGain(); bgmBus.gain.value = LV.bgm * 0.6; bgmBus.connect(root);
+      bgmBus = AC.createGain(); bgmBus.gain.value = LV.bgm * 0.3; bgmBus.connect(root);
     }
     if (AC.state === 'suspended') AC.resume();
   } catch { AC = null; }
@@ -37,7 +37,7 @@ let bgmEl = null;
 export function startBgm() {
   if (bgmEl || !ac()) return;
   bgmEl = new Audio(new URL('../data/bgm.mp3', import.meta.url).href); bgmEl.loop = true; bgmEl.crossOrigin = 'anonymous';
-  try { AC.createMediaElementSource(bgmEl).connect(bgmBus); } catch { bgmEl.volume = LV.bgm * 0.6; }
+  try { AC.createMediaElementSource(bgmEl).connect(bgmBus); } catch { bgmEl.volume = LV.bgm * 0.3; }
   bgmEl.play().catch(() => { bgmEl = null; });
 }
 
@@ -160,6 +160,26 @@ export function bell(x, y, z) {
     o.connect(g).connect(p); o.start(t); o.stop(t + d + 0.05);
   }
 }
+// 끝말잇기 실패: 화면 소리(위치 없음) 사각파 '삐-삐'
+// 끝말잇기 성공: 짧은 두 음 '띵동'
+export function ding() {
+  if (!live()) return;
+  const t = AC.currentTime;
+  [[880, 0], [1320, 0.09]].forEach(([f, k]) => {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + k); g.gain.exponentialRampToValueAtTime(0.09, t + k + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.3);
+    o.connect(g).connect(master); o.start(t + k); o.stop(t + k + 0.32);
+  });
+}
+export function beep() {
+  if (!live()) return;
+  const t = AC.currentTime;
+  for (const k of [0, 0.22]) {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = 1180;
+    g.gain.setValueAtTime(0.0001, t + k); g.gain.exponentialRampToValueAtTime(0.12, t + k + 0.01); g.gain.setValueAtTime(0.12, t + k + 0.14); g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.17);
+    o.connect(g).connect(master); o.start(t + k); o.stop(t + k + 0.2);
+  }
+}
 export function card(x, y, z, vol = 1) {
   if (!live()) return;
   const p = panner(x, y, z, 1, 20, 1.5), t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
@@ -277,7 +297,7 @@ function startAmbient() {
   amb = {};
   amb.wind = loopNoise('lowpass', 420, 0.5, 0.05, master); // 바람(방향 없음, 천천히 출렁)
   amb.city = loopNoise('lowpass', 160, 0.7, 0.04, master); // 먼 도시 웅웅
-  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 3, 60, 1.2); amb.fount = loopNoise('bandpass', 1400, 0.5, 0.35, p); }
+  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 2, 16, 1); p.distanceModel = 'linear'; amb.fount = loopNoise('bandpass', 1400, 0.5, 0.175, p); } // 분수 광장 안에서만 들림
 }
 function ambientAt(x, z) {
   if (!amb) return;

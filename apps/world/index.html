@@ -187,6 +187,18 @@ html.aim3d #aim{display:block}
 #tblStat b{font-weight:800}#tblStat em{font-style:normal;font-weight:700;color:#CC0000}#tblStat i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;color:#CC0000;min-width:18px;text-align:right}
 .tb-mine{position:fixed;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:64px;height:86px;border-radius:10px;background:#fff;box-shadow:5px -4px 0 -1px #fff,5px -4px 0 0 #ccc,10px -8px 0 -1px #fff,10px -8px 0 0 #ccc,0 6px 14px rgba(0,0,0,.35);border:1px solid #ccc;display:flex;align-items:center;justify-content:center;font:900 30px Montserrat,Inter,sans-serif;color:#000;z-index:5;pointer-events:none}
 .tb-mine[hidden]{display:none}
+#wcCard{--k:1;--s:calc(var(--k) * .72);position:fixed;width:calc(512px * var(--s));height:calc(276px * var(--s));transform:translate(-50%,-100%);background:#fff;color:#000;border-radius:calc(44px * var(--s));box-shadow:2px 4px 4px rgba(0,0,0,.35);font-family:Inter,'Asta Sans',sans-serif;font-weight:700;display:flex;flex-direction:column;align-items:center;z-index:6;pointer-events:none;text-shadow:none;overflow:hidden;transition:background .15s,color .15s}
+#wcCard[hidden]{display:none}
+#wcCard.mine{--s:var(--k);left:50%;top:calc(24px + env(safe-area-inset-top,0px));transform:translateX(-50%);pointer-events:auto;cursor:text}
+#wcCard .wc-t{font-style:normal;font-size:calc(32px * var(--s));line-height:1;margin-top:calc(22px * var(--s));min-height:1em;font-variant-numeric:tabular-nums}
+#wcCard.low .wc-t{color:#CC0000}
+#wcCard .wc-p{font-size:calc(32px * var(--s));line-height:1.1;margin-top:calc(6px * var(--s))}
+#wcCard .wc-w{flex:1;display:flex;align-items:center;font-size:calc(120px * var(--s) * var(--wl,1));line-height:1;white-space:nowrap;padding-bottom:calc(14px * var(--s))}
+#wcCard.ok{background:#6AA84F;color:#fff}
+#wcCard.fail{background:#CC0000;color:#fff}
+#wcCard.ok .wc-t,#wcCard.fail .wc-t{visibility:hidden}
+#wcCard .wc-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;cursor:text;pointer-events:none}
+#wcCard.mine .wc-in{pointer-events:auto}
 html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 #hitFlash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 40%,rgba(255,255,255,.9) 100%)}
 #stingFx.on{animation:stingFx .9s ease-out}
@@ -198,10 +210,13 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 html.lobby #people,html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mic,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair{display:none!important}
 .hl{display:inline-block;padding:.02em .16em .06em;font-family:Outfit,Montserrat,Inter,sans-serif;font-weight:700;line-height:1;color:#fff}
 .hl.k{background:#000}.hl.g{background:#6AA84F}
-.lb-title{position:absolute;left:0;right:0;top:12vh;text-align:center;font-size:clamp(40px,8.1vh,88px);letter-spacing:.01em;pointer-events:none}
-.lb-title .hl{margin:0 .08em}
+.lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.lb-title span{display:inline-flex;align-items:center;height:1.5em}
+.lb-title .lt-ep{background:#000;padding:0 .5em 0 calc(var(--tip) + .28em);clip-path:polygon(var(--tip) 0,100% 0,100% 100%,var(--tip) 100%,0 50%)}
+.lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:-.06em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
 .lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
 .lb-name b{font-weight:800;white-space:nowrap}
+.lb-name input::placeholder{color:#a8a8a8;font-weight:600}
 .lb-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-weight:600;color:#000;-webkit-user-select:text;user-select:text}
 .lb-acts{position:absolute;left:0;right:0;bottom:8vh;display:flex;justify-content:center;gap:22px}
 .lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:4px 4px 4px #000;transition:transform .08s}
@@ -226,8 +241,8 @@ html.lobby #people,html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobb
 .lk-chip{width:clamp(44px,6vh,64px);aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:3px 3px 3px #000}
 .lk-chip.on{outline:4px solid #000;outline-offset:2px}
 @media (orientation:portrait){
-  .lb-title{top:calc(var(--w-header-h) + 4vh);font-size:clamp(30px,9vw,60px)}
-  .lb-name{top:calc(var(--w-header-h) + 4vh + clamp(30px,9vw,60px) + 26px)}
+  .lb-title{top:calc(var(--w-header-h) + 3vh);font-size:clamp(24px,7vw,44px)}
+  .lb-name{top:calc(var(--w-header-h) + 3vh + 3.1 * clamp(24px,7vw,44px) + 18px)}
   .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
   .lk-sec h3{font-size:28px}
@@ -300,8 +315,8 @@ html.notags #tags{display:none}
 </div>
 
 <div id="lobby" hidden>
-  <div class="lb-title"><span class="hl k">EUNUPARK</span><span class="hl g">WORLD</span></div>
-  <label class="lb-name"><b>이름:</b><input id="lbName" maxlength="16" autocomplete="off" spellcheck="false"></label>
+  <div class="lb-title"><span class="lt-ep">EUNUPARK</span><span class="lt-w">WORLD</span></div>
+  <label class="lb-name"><b>이름:</b><input id="lbName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="이름 입력"></label>
   <div class="lb-acts"><button type="button" class="lb-btn" id="lbEdit">캐릭터 수정</button><button type="button" class="lb-btn go" id="lbGo">입장</button></div>
   <div id="lbEditor" hidden><button type="button" id="lbBack" aria-label="Back">←</button><div class="lk-panel"></div></div>
 </div>
