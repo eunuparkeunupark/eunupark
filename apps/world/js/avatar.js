@@ -25,7 +25,7 @@ const SWELL = {
 const swellGeo = new THREE.SphereGeometry(1, 18, 14);
 const swellMat = new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 });
 export const SWELL_PARTS = Object.keys(SWELL);
-// look: 꾸미기(look.js, 객체나 7자리 문자열). 없으면 seed 로 정해지는 기본 모양
+// look: 꾸미기(look.js, 객체나 9자리 문자열(옛 7자리도)). 없으면 seed 로 정해지는 기본 모양
 const toLook = (l, seed) => (typeof l === 'string' ? decode(l) : l ? normLook(l) : null) || defaultLook(seed);
 export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = null } = {}) {
   let look = toLook(look0, seed || handle || name);

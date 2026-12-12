@@ -1,13 +1,16 @@
 // 캐릭터 꾸미기: 머리 모양·머리 색·상의·하의·장신구를 진짜 3D 메시로 Folk(js/v/folk.js) 위에 입힌다.
 // look = {hs 머리 모양, hc 머리 색, top 상의, tc 상의 색, bot 하의, bc 하의 색, acc 장신구 비트(1 선글라스·2 금목걸이·4 시계)}
-// 문자열로는 숫자 7자리(encode/decode). presence 행 `look`·P2P `lk` 로 남에게 보낸다.
+// bd 수염. 문자열로는 숫자 9자리(머리 모양 2자리 + 나머지 한 자리씩, encode/decode, 옛 7자리도 읽음). presence 행 `look`·P2P `lk` 로 남에게 보낸다.
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
-import { hairMeshes } from './hair.js';
+import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
+export { BEARDS };
 
 export const HAIRS = [
   { k: 'curly', n: '뽀글머리' }, { k: 'buzz', n: 'Buzz cut' }, { k: 'braid', n: '머리 땋아서 묶기' }, { k: 'long', n: '긴 머리' },
   { k: 'bangs', n: '덮머리' }, { k: 'part', n: '가르마' }, { k: 'slick', n: '올빽' }, { k: 'bald', n: '빡빡이' },
+  { k: 'shag', n: '레이어드 컷' }, { k: 'wolf', n: '웨이브 울프컷' }, { k: 'perm', n: '곱슬 펌' },
+  { k: 'bob', n: '단발 앞머리' }, { k: 'pony', n: '하이 포니테일' },
 ];
 export const HAIR_COLORS = ['#F7DDB1', '#F1C232', '#452A0D', '#AB7C49', '#000000'];
 export const TOPS = [{ k: 'tee', n: '티셔츠' }, { k: 'tank', n: '난닝' }, { k: 'hoodie', n: '후드티' }, { k: 'shirt', n: '셔츠' }];
@@ -18,19 +21,20 @@ export const ACCS = [{ k: 'shades', n: '선글라스', bit: 1 }, { k: 'chain', n
 const clampI = (v, n) => { v = Math.floor(+v || 0); return v >= 0 && v < n ? v : 0; };
 export function normLook(o) {
   o = o || {};
-  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), acc: clampI(o.acc, 8) };
+  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), acc: clampI(o.acc, 8), bd: clampI(o.bd, BEARDS.length) };
 }
-export const encode = (l) => { l = normLook(l); return `${l.hs}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.acc}`; };
+export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.acc}${l.bd}`; };
 export function decode(s) {
-  if (typeof s !== 'string' || !/^[0-9]{7}$/.test(s)) return null;
+  if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9})$/.test(s)) return null;
   const d = [...s].map(Number);
-  return normLook({ hs: d[0], hc: d[1], top: d[2], tc: d[3], bot: d[4], bc: d[5], acc: d[6] });
+  if (s.length === 7) return normLook({ hs: d[0], hc: d[1], top: d[2], tc: d[3], bot: d[4], bc: d[5], acc: d[6], bd: 0 });
+  return normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8] });
 }
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 // 꾸민 적 없는 사람·로봇: uid 로 정해지는 기본 모양
 export function defaultLook(seed) {
   const h = hash(seed);
-  return normLook({ hs: h % 7, hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0 });
+  return normLook({ hs: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12][h % 12], hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 5) : 0 });
 }
 export const topColor = (l) => CLOTH[normLook(l).tc];
 
@@ -145,6 +149,7 @@ function accParts(acc, f, handL) {
 export function dress(f, look) {
   const L = normLook(look), all = [];
   for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc])) all.push([f.head, o]);
+  for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
   all.push(...topParts(TOPS[L.top].k, CLOTH[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, CLOTH[L.bc], f), ...accParts(L.acc, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {

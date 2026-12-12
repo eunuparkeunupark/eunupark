@@ -1,11 +1,11 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, ACCS, normLook } from './look.js';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, ACCS, BEARDS, normLook } from './look.js';
 import { makeAvatar } from './avatar.js';
 
 const TABS = [
-  { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['머리', '색'], kind: 'hc' }] },
+  { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['머리', '색'], kind: 'hc' }, { t: ['수', '염'], kind: 'bd' }] },
   { k: 'top', n: '상의', secs: [{ t: ['상', '의'], kind: 'top' }, { t: ['색', '상'], kind: 'tc' }] },
   { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['색', '상'], kind: 'bc' }] },
   { k: 'acc', n: '장신구', secs: [{ t: ['장신', '구'], kind: 'acc' }] },
@@ -40,6 +40,7 @@ function makeThumbs() {
     sc.remove(av.g); av.g.traverse((o) => { if (o.isMesh) o.material.dispose(); }); av.label.remove();
   };
   HAIRS.forEach((h, i) => shot('hs' + i, { hs: i, hc: 2 }, [0, 1.3, 0], 2.15, 0.65, 0.18));
+  BEARDS.forEach((h, i) => shot('bd' + i, { bd: i, hc: 2 }, [0, 1.12, 0], 1.8, 0.55, 0.02));
   TOPS.forEach((h, i) => shot('top' + i, { top: i, tc: 0 }, [0, 0.72, 0], 2.3, 0.4, 0.12));
   BOTTOMS.forEach((h, i) => shot('bot' + i, { bot: i, bc: 1, top: 1, tc: 5 }, [0, 0.34, 0], 2.0, 0.35, 0.2));
   shot('acc0', { acc: 1 }, [0, 1.26, 0], 2.5, 0.45, 0.05);
@@ -62,6 +63,7 @@ export function createLookUI({ root, get, set }) {
     for (const s of tb.secs) {
       html += `<div class="lk-sec"><h3><span class="hl k">${s.t[0]}</span><span class="hl g">${s.t[1]}</span></h3>`;
       if (s.kind === 'hs') html += `<div class="lk-grid g4">${HAIRS.map((h, i) => card('hs', i, h, L.hs === i)).join('')}</div>`;
+      else if (s.kind === 'bd') html += `<div class="lk-grid g3">${BEARDS.map((h, i) => card('bd', i, h, L.bd === i)).join('')}</div>`;
       else if (s.kind === 'top') html += `<div class="lk-grid g4">${TOPS.map((h, i) => card('top', i, h, L.top === i)).join('')}</div>`;
       else if (s.kind === 'bot') html += `<div class="lk-grid g2">${BOTTOMS.map((h, i) => card('bot', i, h, L.bot === i)).join('')}</div>`;
       else if (s.kind === 'acc') html += `<div class="lk-grid g3">${ACCS.map((h, i) => card('acc', i, h, !!(L.acc & h.bit))).join('')}</div>`;
