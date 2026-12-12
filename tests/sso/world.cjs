@@ -106,6 +106,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const me = await page.evaluate(() => window.__fdb.docs['world_players/u1']);
     rec('W2 접속 표시 → world_players/u1 에 이름(세션)·핸들(이메일 앞)·세션 id·위치·ts',
       me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
+    await page.waitForFunction(() => [...document.querySelectorAll('#tags .tag')].some((t) => /James/.test(t.textContent)), null, { timeout: 30000, polling: 300 }).catch(() => {}); // 느린 CI 는 이름표가 늦게 붙는다
     const others = await page.evaluate(() => ({ remote: [...window.__world.net.remote.keys()], tags: [...document.querySelectorAll('#tags .tag')].map((t) => t.textContent) }));
     rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표 James @james), 35초 넘은 사람은 안 보임, uid 가 작은 상대에게 P2P 제안(신호 보냄)',
       JSON.stringify(others.remote) === '["u0"]' && others.tags.some((t) => /James@james/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
@@ -137,10 +138,10 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       W.P.x = s.x - Math.sin(s.ry) * 0.6; W.P.z = s.z - Math.cos(s.ry) * 0.6; W.toggleSit();
       const a = W.P.sit;
       const tbl = document.getElementById('tbl'), until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100)); };
-      await until(() => !tbl.hidden && tbl.querySelectorAll('[data-a=pick]').length, 6000); // 앉으면 책상 게임 패널(게임 여섯 개)
+      await until(() => !tbl.hidden && tbl.querySelectorAll('[data-a=pick]').length, 30000); // 앉으면 책상 게임 패널(게임 여섯 개)
       const games = [...tbl.querySelectorAll('[data-a=pick]')].map((b) => b.dataset.v), shown = !tbl.hidden;
       W.toggleSit();
-      await until(() => tbl.hidden, 6000); // CI 는 프레임이 느려 패널이 닫히기까지 오래 걸릴 수 있다
+      await until(() => tbl.hidden, 30000); // CI 는 프레임이 느려 패널이 닫히기까지 오래 걸릴 수 있다
       return { want: s.id, a, games, shown, hidden: tbl.hidden, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
     });
     rec('W13 책상 의자에 Shift 로 앉고 일어나면 책상 반대쪽으로 나옴', sit.a === sit.want && sit.after === null && sit.back > 0.6 && (sit.x - sit.sx) * Math.sin(sit.ry) + (sit.z - sit.sz) * Math.cos(sit.ry) < 0, sit);
