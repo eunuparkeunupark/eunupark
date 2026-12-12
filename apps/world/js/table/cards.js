@@ -14,7 +14,7 @@ function deck(rnd) {
 }
 const col = (c) => (c[0] === 'W' ? null : c[0]);
 const val = (c) => (c[0] === 'W' ? c : c.slice(1));
-const fits = (c, top, color) => c[0] === 'W' || col(c) === color || val(c) === val(top);
+export const fits = (c, top, color) => c[0] === 'W' || col(c) === color || val(c) === val(top);
 function draw(S, uid, n, ctx) {
   for (let i = 0; i < n; i++) {
     if (!S.pile.length) { const top = S.disc.pop(); S.pile = S.disc; S.disc = [top]; for (let k = S.pile.length - 1; k > 0; k--) { const j = Math.floor(ctx.rnd() * (k + 1)); [S.pile[k], S.pile[j]] = [S.pile[j], S.pile[k]]; } }
@@ -27,8 +27,8 @@ function next(S, k = 1) { const L = S.order.length; let i = S.turn; for (let n =
 function advance(S, ctx, k = 1) { S.turn = next(S, k); S.drew = false; S.until = ctx.now() + TURN; }
 
 export default {
-  key: 'cards', title: 'Color Cards', sub: 'UNO-style card game', min: 2, max: 4,
-  rules: 'Match the color or the number. Skip, Reverse, +2, Wild and Wild +4. Press Last when one card is left.',
+  key: 'cards', title: 'Color Cards', sub: 'UNO-style card game', min: 2, max: 4, three: true, keys: { KeyL: 'last' },
+  rules: 'Match the color or the number. Skip, Reverse, +2, Wild and Wild +4. Look at a card and click to play it, click the deck to draw. Press L (or LAST) when one card is left.',
   init(S, players, ctx) {
     const pile = deck(ctx.rnd), hands = {};
     for (const u of players) hands[u] = pile.splice(-7);
@@ -41,7 +41,7 @@ export default {
     if (S.order[S.turn] !== uid) return;
     const h = S.hands[uid];
     if (m.a === 'draw' && !S.drew) {
-      draw(S, uid, 1, ctx); S.msg = ''; const c = h[h.length - 1];
+      draw(S, uid, 1, ctx); S.msg = ''; const c = h[h.length - 1]; S.act = { u: uid, a: 'draw', k: (S.k = (S.k || 0) + 1) };
       if (c && fits(c, S.disc[S.disc.length - 1], S.color)) { S.drew = true; S.until = ctx.now() + TURN; } else advance(S, ctx);
       return;
     }
@@ -51,14 +51,14 @@ export default {
     if (S.drew && i !== h.length - 1) return;
     if (!fits(c, S.disc[S.disc.length - 1], S.color)) return;
     if (c[0] === 'W' && !COLS.includes(m.c)) return;
-    h.splice(i, 1); S.disc.push(c); S.color = c[0] === 'W' ? m.c : c[0]; S.msg = ''; S.msgU = uid;
+    h.splice(i, 1); S.disc.push(c); S.color = c[0] === 'W' ? m.c : c[0]; S.msg = ''; S.msgU = uid; S.act = { u: uid, a: 'play', k: (S.k = (S.k || 0) + 1) };
     if (S.last && S.last.u !== uid) S.last = null;
     if (!h.length) { S.over = { win: [uid] }; return; }
     if (h.length === 1) S.last = { u: uid, until: ctx.now() + 3000 };
     const v = val(c), two = live(S).length === 2;
     if (v === 'S' || (v === 'R' && two)) { S.msg = 'Skip'; advance(S, ctx, 2); }
     else if (v === 'R') { S.dir = -S.dir; S.msg = 'Reverse'; advance(S, ctx); }
-    else if (v === 'D' || v === 'W4') { const t = S.order[next(S)]; draw(S, t, v === 'D' ? 2 : 4, ctx); S.msg = `${v === 'D' ? '+2' : '+4'}`; S.msgU = t; advance(S, ctx, 2); }
+    else if (v === 'D' || v === 'W4') { const t = S.order[next(S)]; draw(S, t, v === 'D' ? 2 : 4, ctx); S.act2 = { u: t, n: v === 'D' ? 2 : 4, k: S.act.k }; S.msg = `${v === 'D' ? '+2' : '+4'}`; S.msgU = t; advance(S, ctx, 2); }
     else advance(S, ctx);
   },
   tick(S, ctx) {
@@ -73,7 +73,8 @@ export default {
     const l = live(S); if (l.length <= 1) { S.over = { win: l }; return; }
     if (S.order[S.turn] === uid) advance(S, ctx);
   },
-  pub(S, ctx) { return { order: S.order, gone: S.gone, n: Object.fromEntries(S.order.map((u) => [u, S.hands[u].length])), top: S.disc[S.disc.length - 1], color: S.color, cur: S.order[S.turn], dir: S.dir, drew: S.drew, last: S.last && S.last.u, left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, pile: S.pile.length }; },
+  pub(S, ctx) { return { order: S.order, gone: S.gone, n: Object.fromEntries(S.order.map((u) => [u, S.hands[u].length])), top: S.disc[S.disc.length - 1], color: S.color, cur: S.order[S.turn], dir: S.dir, drew: S.drew, last: S.last && S.last.u, left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, pile: S.pile.length, disc: S.disc.slice(-8), dn: S.disc.length, act: S.act || null, act2: S.act2 || null }; },
+  status(s, me, nm) { return s.cur === me ? (s.drew ? 'Play the card you drew, or pass' : 'Your turn') : `${nm(s.cur)}'s turn`; },
   priv(S, uid) { return { hand: S.hands[uid] || [] }; },
   view(s, priv, me, nm, ui, over) {
     const hand = (priv && priv.hand) || [], my = !over && s.cur === me;

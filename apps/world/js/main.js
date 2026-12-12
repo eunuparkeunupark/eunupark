@@ -115,7 +115,7 @@ export function start(store) {
   const tags = document.getElementById('tags');
   const sp = map.spawn();
   const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false, petT: 0, eatT: 0, ground: 0 };
-  let camYaw = sp.ry, camPitch = -0.05, view = 'back';
+  let camYaw = sp.ry, camPitch = -0.05, view = 'back', t3view = null;
   const VIEWS = ['back', 'front', 'first'];
 
   const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
@@ -216,13 +216,18 @@ export function start(store) {
   function feed() { P.feedT = 1.1; P.fed = false; P.feedCat = cat.nearest(P.x, P.z); P.ground = 0; }
   // 땅에 앉기·눕기: Shift 한 번 앉기, 한 번 더 눕기(누운 채 Shift 는 일어나기), Space·걷기로 일어난다
   function groundSit() { if (P.y > 0.02 || P.inWater) return; P.ground = (P.ground + 1) % 3; net.presence(); }
-  const myPose = (a) => a ? a.pose() : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  const myPose = (a) => a ? a.pose() : P.dealT > 0 ? 'deal' : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  // 책상 3D 게임: 조준 위치(포인터 락이면 화면 가운데, 아니면 마우스 자리) → -1..1
+  const aimNdc = () => { const I = controls.I; if (I.locked || I.px < 0) return { x: 0, y: 0 }; const r = canvas.getBoundingClientRect(); return { x: ((I.px - r.left) / r.width) * 2 - 1, y: -((I.py - r.top) / r.height) * 2 + 1 }; };
+  const in3d = () => !!(table && table.in3d());
   const controls = createControls({
     canvas, touchRoot,
     on: {
+      noLock: in3d, // 책상 게임 중 첫 클릭은 잠그지 않고 바로 고르기(끌면 둘러보기)
+      tap: (x, y) => { if (!in3d()) return; const r = canvas.getBoundingClientRect(); table.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); },
       jump: (src) => { const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src, alt) => { const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
-      release: (src, moved) => { const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
+      press: (src, alt) => { if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
+      release: (src, moved) => { if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
       crossR: () => active()?.cross(1),
@@ -253,7 +258,7 @@ export function start(store) {
     nameOf: (uid) => (uid === me.uid ? me.name : net.remote.get(uid)?.name || 'Player'),
     teleport: (x, z, ry) => { if (P.sit) standUp(); P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.05; },
   };
-  table = createTable({ net, me, P, map, scene, nameOf: ctx.nameOf, root: $('tbl') });
+  table = createTable({ net, me, P, map, scene, camera, nameOf: ctx.nameOf, root: $('tbl'), onAct: () => { P.dealT = 0.45; net.presence(); } });
   arenas = [
     createBasketball({ ...ctx, padObjs: map.court.pads, doors: map.court.doors }),
     createBadminton({ ...ctx, built: bdBuilt }),
@@ -591,7 +596,14 @@ export function start(store) {
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
-    table.update();
+    // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
+    const t3on = in3d();
+    if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = -0.55; document.documentElement.dataset.view = view; }
+    else if (!t3on && t3view) { view = t3view.view; t3view = null; document.documentElement.dataset.view = view; }
+    document.documentElement.classList.toggle('aim3d', t3on && controls.I.locked);
+    if (P.dealT > 0) { P.dealT -= dt; if (P.dealT <= 0) net.presence(); }
+    table.update(dt);
+    const t3hv = table.hover(t3on && !controls.I.touch ? aimNdc() : null); canvas.style.cursor = t3hv && !controls.I.locked ? 'pointer' : '';
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
@@ -638,7 +650,7 @@ export function start(store) {
     else if (!now2 && !P.sit && fruitNear) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && P.ground) tip = controls.I.touch ? '' : P.ground === 1 ? 'Shift  Lie down   Space  Stand up' : 'Space  Stand up';
-    else if (seat || P.sit) tip = controls.I.touch ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
+    else if (seat || P.sit) tip = controls.I.touch || in3d() ? '' : P.sit ? 'Shift  Stand up' : 'Shift  Sit';
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);

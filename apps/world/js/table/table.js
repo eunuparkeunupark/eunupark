@@ -11,12 +11,14 @@ import cards from './cards.js';
 import bell from './bell.js';
 import mafia from './mafia.js';
 import liar from './liar.js';
+import omok from './omok.js';
+import { createTable3D } from './table3d.js';
 
-export const GAMES = { wordchain, cards, bell, mafia, liar };
-const ORDER = ['wordchain', 'cards', 'bell', 'mafia', 'liar'];
+export const GAMES = { wordchain, cards, bell, mafia, liar, omok };
+const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function createTable({ net, me, P, map, scene, nameOf, root }) {
+export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAct }) {
   const desks = map.desks || [];
   const seatDesk = new Map(); desks.forEach((d, i) => d.seats.forEach((s) => seatDesk.set(s, i)));
   // 책상마다: 호스트가 가진 전체 상태 G(호스트일 때만), 받은 공개 상태 pub, 내 숨긴 정보 priv, 화면 쪽 임시값 ui
@@ -30,6 +32,9 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
   };
   const hostOf = (d) => seatedAt(d)[0] || null;
   const myDesk = () => (P.sit && seatDesk.has(P.sit) ? seatDesk.get(P.sit) : -1);
+  // 게임에 낄 사람: 게임이 pickPlayers 를 주면(오목 2명) 앉은 사람 중 그만큼만, 나머지는 구경
+  const playersOf = (g, who) => (g.pickPlayers ? g.pickPlayers(who) : who);
+  const canStart = (g, who) => { const n = playersOf(g, who).length; return n >= g.min && n <= g.max; };
   const names = (uids) => Object.fromEntries(uids.map((u) => [u, nameOf(u)]));
 
   // ── 호스트: 상태 만들기·보내기 ──
@@ -54,8 +59,9 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
   }
   const ctx = { now, rnd: Math.random };
   function start(d) {
-    const st = D[d], G = st.G, game = GAMES[G.game], who = seatedAt(d);
-    if (!game || who.length < game.min || who.length > game.max) return;
+    const st = D[d], G = st.G, game = GAMES[G.game];
+    if (!game || !canStart(game, seatedAt(d))) return;
+    const who = playersOf(game, seatedAt(d));
     if (game.ready && !game.ready()) return;
     G.players = who.slice().sort(() => Math.random() - 0.5); G.s = {}; G.over = null; st.sentPriv = {};
     game.init(G.s, G.players, ctx); G.phase = 'play';
@@ -100,13 +106,30 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
     else if (m.t === 'tbli') { if (hostOf(d) === me.uid) hostInput(d, uid, m); }
   }
 
+  // ── 책상 위 3D(Color Cards·Fruit Bell·오목) ──
+  const seatInfo = new Map(); for (const b of map.benches || []) for (const q of b.seats) seatInfo.set(q.id, q);
+  const seatOfUid = (u) => (u === me.uid ? P.sit : net.remote.get(u)?.sit) || null;
+  const t3 = createTable3D({ scene, camera, me: me.uid, desks, seatPos: (id) => seatInfo.get(id) });
+  const fresh = (d) => { const p = D[d].pub; return p && now() - D[d].pubAt < 6000 ? p : null; };
+  const is3d = (p) => !!(p && (p.phase === 'play' || p.phase === 'over') && p.s && GAMES[p.game]?.three);
+  const stat = document.createElement('div'); stat.id = 'tblStat'; stat.hidden = true; document.body.appendChild(stat);
+  function status(d) {
+    const p = d >= 0 ? fresh(d) : null, on = !!(p && p.phase === 'play' && is3d(p));
+    stat.hidden = !on; if (!on) return;
+    const g = GAMES[p.game], nm = (u) => p.names[u] || nameOf(u), s = p.s;
+    const left = s.until ? Math.max(0, Math.ceil((s.until - now()) / 1000)) : null;
+    const msg = s.msg ? `${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}` : '';
+    const html = `<b>${esc(g.title)}</b><span>${esc(g.status(s, me.uid, nm))}</span>${msg ? `<em>${esc(msg)}</em>` : ''}${left != null ? `<i>${left}</i>` : ''}`;
+    if (stat.innerHTML !== html) stat.innerHTML = html;
+  }
+
   // 잠긴 책상(게임 중): 그 책상 의자에는 아무도 새로 앉지 못한다
   function locked(d) { const p = D[d].pub; return !!(p && p.phase === 'play' && now() - D[d].pubAt < 6000 && seatedAt(d).length); }
   function lockedSeats() { const s = new Set(); desks.forEach((dk, d) => { if (locked(d)) dk.seats.forEach((x) => s.add(x)); }); return s; }
 
   // ── 매 프레임: 호스트 일·잠금 확인·표지·남은 시간 ──
   let lastRender = 0;
-  function update() {
+  function update(dt = 0) {
     if (outbox.length) flush();
     for (let d = 0; d < desks.length; d++) {
       const st = D[d], who = seatedAt(d), host = who[0];
@@ -126,16 +149,18 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
         if (now() - st.pushAt > 2000) push(d);
       }
       sign(d);
+      const p = fresh(d); t3.sync(d, is3d(p) ? p : null, d === myDesk() ? D[d].priv : null, seatOfUid);
     }
-    const d = myDesk();
-    root.hidden = d < 0;
+    const d = myDesk(), mp = d >= 0 ? fresh(d) : null;
+    t3.update(dt, d, mp); status(d);
+    root.hidden = d < 0 || !!(mp && mp.phase === 'play' && is3d(mp)); // 3D 게임 중에는 큰 패널 대신 위 상태 줄
     if (d >= 0 && now() - lastRender > 250) render(true);
   }
 
   // 책상 위 표지(구경꾼용): 하고 있는 게임 이름
   function sign(d) {
     const st = D[d], p = st.pub && now() - st.pubAt < 6000 ? st.pub : null;
-    const key = p && (p.phase === 'play' || p.phase === 'lobby') && GAMES[p.game] ? GAMES[p.game].title + (p.phase === 'play' ? '' : ' · waiting') : '';
+    const key = p && (p.phase === 'play' || p.phase === 'lobby') && GAMES[p.game] && !(d === myDesk() && is3d(p)) ? GAMES[p.game].title + (p.phase === 'play' ? '' : ' · waiting') : '';
     if (key === st.signKey) return; st.signKey = key;
     if (st.sign) { scene.remove(st.sign); st.sign.material.map.dispose(); st.sign.material.dispose(); st.sign = null; }
     if (!key) return;
@@ -158,14 +183,14 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') {
         if (g.prepare && g.ready && !g.ready()) g.prepare().then(() => { shownKey = ''; render(); });
-        const ok = who.length >= g.min && who.length <= g.max && (!g.ready || g.ready());
+        const ok = canStart(g, who) && (!g.ready || g.ready());
         html = `<div class="tb-h">${esc(g.title)}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div>
           <div class="tb-who">${who.map((u) => `<span>${esc(p.names[u] || nameOf(u))}</span>`).join('')}</div>
           <button class="tb-btn" data-a="start" ${ok ? '' : 'disabled'}>${ok ? 'Start' : g.ready && !g.ready() ? 'Loading…' : `Need ${g.min}${g.max > g.min ? `-${g.max}` : ''} players`}</button>`;
       } else {
         const nm = (u) => esc(p.names[u] || nameOf(u));
         const body = p.s ? g.view(p.s, st.priv, me.uid, nm, st.ui, p.phase === 'over') : '';
-        const over = p.phase !== 'over' ? '' : `<div class="tb-over">${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `Winner: ${p.over.win.map(nm).join(', ')}` : 'Game over'}<button class="tb-btn sm" data-a="start" ${who.length >= g.min && who.length <= g.max ? '' : 'disabled'}>Again</button></div>`;
+        const over = p.phase !== 'over' ? '' : `<div class="tb-over">${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `Winner: ${p.over.win.map(nm).join(', ')}` : 'Game over'}<button class="tb-btn sm" data-a="start" ${canStart(g, who) ? '' : 'disabled'}>Again</button></div>`;
         html = `<div class="tb-h">${esc(g.title)}${p.phase === 'over' ? '<button class="tb-x" data-a="back">Games</button>' : ''}</div>${over}${body}`;
       }
     }
@@ -212,6 +237,18 @@ export function createTable({ net, me, P, map, scene, nameOf, root }) {
     // 게임 중인 책상에 앉아 있으면 Space(일어나기)를 막는다(Shift 로는 일어날 수 있다 = 기권)
     blocksSpace() { const d = myDesk(); return d >= 0 && D[d].pub?.phase === 'play'; },
     state: (d) => D[d],
+    // 내 책상이 3D 게임 중인지(시점 자동 전환·클릭 가로채기)
+    in3d() { const d = myDesk(); return d >= 0 && is3d(fresh(d)); },
+    // 조준(ndc: -1..1)한 물건 강조. 무언가 조준하고 있으면 true
+    hover(ndc) { const d = myDesk(); return t3.hover(d >= 0 && is3d(fresh(d)) ? d : -1, ndc); },
+    // 클릭: 조준한 물건이 있으면 그 입력을 보내고 true(Hit·던지기는 하지 않는다)
+    click(ndc) {
+      const d = myDesk(), p = d >= 0 ? fresh(d) : null; if (!is3d(p) || p.phase !== 'play') return false;
+      const r = t3.pick(d, ndc, p); if (!r) return false;
+      if (!r.local) { send(d, r); onAct && onAct(r); }
+      return true;
+    },
     host: hostOf,
+    t3,
   };
 }

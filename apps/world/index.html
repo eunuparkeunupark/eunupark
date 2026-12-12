@@ -180,6 +180,14 @@ html[data-view=first] #xhair{display:block}
 #tbl .lr-hints{max-height:140px;overflow:auto;font-size:13px;display:flex;flex-direction:column;gap:3px;margin:6px 0}#tbl .lr-hints b{margin-right:6px}
 .touch #tbl{bottom:calc(150px + env(safe-area-inset-bottom,0px));max-height:42vh;font-size:13px}
 #stingFx{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(220,20,10,0) 55%,rgba(220,20,10,.55) 100%)}
+#aim{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(0,0,0,.55);pointer-events:none;z-index:5;display:none}
+html.aim3d #aim{display:block}
+#tblStat{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#fff;color:#111;border-radius:999px;padding:7px 16px;box-shadow:var(--sh);z-index:5;font-size:13px;white-space:nowrap;text-shadow:none;pointer-events:none}
+#tblStat[hidden]{display:none}
+#tblStat b{font-weight:800}#tblStat em{font-style:normal;font-weight:700;color:#CC0000}#tblStat i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;color:#CC0000;min-width:18px;text-align:right}
+.tb-mine{position:fixed;left:calc(22px + env(safe-area-inset-left,0px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:64px;height:86px;border-radius:10px;background:#fff;box-shadow:5px -4px 0 -1px #fff,5px -4px 0 0 #ccc,10px -8px 0 -1px #fff,10px -8px 0 0 #ccc,0 6px 14px rgba(0,0,0,.35);border:1px solid #ccc;display:flex;align-items:center;justify-content:center;font:900 30px Montserrat,Inter,sans-serif;color:#000;z-index:5;pointer-events:none}
+.tb-mine[hidden]{display:none}
+html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 #hitFlash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 40%,rgba(255,255,255,.9) 100%)}
 #stingFx.on{animation:stingFx .9s ease-out}
 @keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
@@ -219,6 +227,7 @@ html[data-view=first] #xhair{display:block}
 <div id="hint" hidden></div>
 <div id="stingFx"></div>
 <div id="tbl" hidden></div>
+<div id="aim"></div>
 <div id="hitFlash"></div>
 <div id="xhair"></div>
 <div id="nogl" hidden>This browser can't show 3D. Turn on hardware acceleration or try another browser.</div>

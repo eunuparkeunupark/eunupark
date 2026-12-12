@@ -1,0 +1,41 @@
+// 오목(2명): 15×15 판, 흑 먼저, 가로·세로·대각으로 5개 이상 이으면 승(자유 룰). 한 수 30초, 넘기면 패. 판이 차면 무승부.
+// 책상에는 4명까지 앉을 수 있어서, 앉은 순서(uid 정렬)로 앞 두 명만 두고 나머지는 구경한다(pickPlayers).
+// 판은 책상 위 3D(table3d.js)로 그리고, 교차점을 조준해 클릭하면 {a:'put', v: i(0..224)} 가 온다.
+export const N = 15;
+const TURN = 30000;
+function five(b, i) {
+  const c = b[i], x0 = i % N, y0 = Math.floor(i / N);
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    let n = 1;
+    for (const s of [1, -1]) { let x = x0 + dx * s, y = y0 + dy * s; while (x >= 0 && x < N && y >= 0 && y < N && b[y * N + x] === c) { n++; x += dx * s; y += dy * s; } }
+    if (n >= 5) return true;
+  }
+  return false;
+}
+
+export default {
+  key: 'omok', title: '오목', sub: 'Gomoku · 2 players', min: 2, max: 2, three: true,
+  rules: '흑이 먼저 둬요. 가로·세로·대각선으로 다섯 개를 먼저 이으면 이겨요. 판에 놓을 자리를 보고 클릭.',
+  pickPlayers: (who) => who.slice(0, 2), // 앉은 사람이 셋 이상이면 앞 두 명만(나머지는 구경)
+  init(S, players, ctx) {
+    Object.assign(S, { order: players, b: new Array(N * N).fill(0), turn: 0, last: -1, n: 0, until: ctx.now() + TURN, act: null });
+  },
+  input(S, uid, m, ctx) {
+    if (S.over || m.a !== 'put' || S.order[S.turn] !== uid) return;
+    const i = +m.v; if (!(i >= 0 && i < N * N) || S.b[i]) return;
+    S.b[i] = S.turn + 1; S.last = i; S.n++; S.act = { u: uid, a: 'put', k: S.n };
+    if (five(S.b, i)) { S.over = { win: [uid] }; return; }
+    if (S.n >= N * N) { S.over = { text: 'Draw' }; return; }
+    S.turn = 1 - S.turn; S.until = ctx.now() + TURN;
+  },
+  tick(S, ctx) {
+    if (S.over || ctx.now() < S.until) return false;
+    S.over = { text: 'Time out', win: [S.order[1 - S.turn]] }; return true;
+  },
+  leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: 'A player left', win: [S.order[1 - i]] }; },
+  pub(S, ctx) { return { order: S.order, b: S.b.join(''), cur: S.order[S.turn], last: S.last, n: S.n, left: S.until - ctx.now(), act: S.act }; },
+  status(s, me, nm) { return s.cur === me ? 'Your turn' : `${nm(s.cur)}'s turn`; },
+  view(s, priv, me, nm, ui, over) {
+    return `<div class="tb-row">${s.order.map((u, i) => `<span class="tb-p${u === s.cur && !over ? ' on' : ''}">${i ? 'White' : 'Black'} · ${nm(u)}</span>`).join('')}</div>`;
+  },
+};

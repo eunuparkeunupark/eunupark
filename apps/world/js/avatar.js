@@ -163,6 +163,8 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
         rx = -1.15 + down * 0.5; rz = 0.15; lx = -1.0 + down * 0.4; lz = -0.25;
         body.rotation.x = -down * 0.25;
       } else { feedT = 0; if (can) can.visible = false; }
+      // 책상 게임: 카드 내기·알 두기 — 오른팔을 책상 쪽으로 뻗는다
+      if (st.pose === 'deal') { rx = -1.3; rz = 0.1; }
       // 과일 먹기: 오른손을 입으로 가져가 세 번 베어 문다
       if (st.pose === 'eat') { A.eatT = (A.eatT || 0) + dt; const b = Math.max(0, Math.sin(A.eatT * Math.PI * 2 / 0.5)); rx = -2.5 + b * 0.25; rz = -0.55; }
       else A.eatT = 0;

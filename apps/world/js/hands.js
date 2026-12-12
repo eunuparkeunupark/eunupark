@@ -22,7 +22,7 @@ export function createHands(camera, torso) {
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
-  let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0;
+  let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0;
   return {
     group: g,
     setGear(kind, color) {
@@ -71,6 +71,9 @@ export function createHands(camera, torso) {
         const cm = /^chg(-?1)$/.exec(ps);
         if (cm) { const a = +cm[1] > 0 ? R : L, sd = +cm[1]; a.position.x += sd * 0.16; a.position.y -= 0.1; a.position.z += 0.2; a.position.x += Math.sin(t * 60) * 0.008; a.position.y += Math.cos(t * 53) * 0.008; }
       }
+      // 책상 게임: 카드를 내거나 알을 둘 때 오른손을 앞 아래(책상 쪽)로 뻗는다
+      dealK += ((ps === 'deal' ? 1 : 0) - dealK) * Math.min(1, dt * 14);
+      if (dealK > 0.01) { R.position.z -= dealK * 0.3; R.position.y -= dealK * 0.06; R.position.x -= dealK * 0.06; R.rotation.x -= dealK * 0.5; }
       // 쓰다듬기: 오른손이 아래 고양이 머리에 닿아 앞(등) 쪽으로 쓸고, 들어서 돌아온다
       petT = ps === 'pet' || ps === 'petC' ? petT + dt : 0;
       if (petT > 0) {

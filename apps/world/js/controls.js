@@ -2,7 +2,7 @@
 // PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Ctrl(또는 V) 시점 전환(뒤 → 앞 → 1인칭), Tab·Enter 채팅.
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
-  const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false, locked: false };
+  const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false, locked: false, px: -1, py: -1 }; // px·py: 마지막 포인터 자리(책상 게임 조준)
   const SENS = 0.0024;
   const lockable = !!canvas.requestPointerLock;
   document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; document.documentElement.classList.toggle('locked', I.locked); });
@@ -42,11 +42,12 @@ export function createControls({ canvas, touchRoot, on }) {
   // 마우스/손가락 드래그로 시점. 거의 안 움직인 클릭은 Hit(마우스만).
   const drags = new Map();
   canvas.addEventListener('pointerdown', (e) => {
+    I.px = e.clientX; I.py = e.clientY;
     if (e.pointerType === 'touch' && I.touch && e.clientX < innerWidth * 0.4) return; // 왼쪽은 조이스틱 자리
     drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: e.pointerType });
     try { canvas.setPointerCapture?.(e.pointerId); } catch {}
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    if (e.pointerType === 'mouse' && !I.locked && lockable && !I.touch) { // 첫 클릭은 마우스 잠금만(Hit 아님)
+    if (e.pointerType === 'mouse' && !I.locked && lockable && !I.touch && !(on.noLock && on.noLock())) { // 책상 게임 중에는 잠그지 않고 누른 자리를 조준(끌면 둘러보기) // 첫 클릭은 마우스 잠금만(Hit 아님)
       drags.get(e.pointerId).lockClick = true;
       try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch {}
       return;
@@ -54,6 +55,7 @@ export function createControls({ canvas, touchRoot, on }) {
     if (e.pointerType === 'mouse' && e.button === 0) on.press && on.press('mouse', e.altKey);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (!I.locked) { I.px = e.clientX; I.py = e.clientY; }
     const d = drags.get(e.pointerId); if (!d || I.locked) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
     if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.moved = true; if (d.type === 'mouse' && d.btn === 0) on.cancel && on.cancel('mouse'); }
@@ -65,6 +67,7 @@ export function createControls({ canvas, touchRoot, on }) {
     const d = drags.get(e.pointerId); if (!d) return;
     drags.delete(e.pointerId);
     if (d.lockClick) return;
+    if (d.type === 'touch' && !d.moved && on.tap) on.tap(d.sx, d.sy); // 손가락으로 톡: 책상 게임 물건 고르기
     if (d.type === 'mouse' && d.btn === 0) on.release && on.release('mouse', d.moved);
   };
   canvas.addEventListener('pointerup', end);

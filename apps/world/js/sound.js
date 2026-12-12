@@ -129,6 +129,31 @@ export function tap(x, y, z, vol = 1) {
   o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
 }
 
+// 책상 게임: 탁상 종(맑은 '띵', 배음 몇 개가 길게 사라짐)·카드 놓는 소리(짧은 종이 스침)·오목알 딱
+export function bell(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 40, 1.2), t = AC.currentTime;
+  for (const [f, v, d] of [[2093, 0.22, 1.4], [4186 * 1.19, 0.08, 0.7], [2093 * 2.76, 0.06, 0.5], [1046, 0.05, 0.9]]) {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(p); o.start(t); o.stop(t + d + 0.05);
+  }
+}
+export function card(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 20, 1.5), t = AC.currentTime, n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  n.buffer = noise(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  n.connect(f).connect(g).connect(p); n.start(t, Math.random()); n.stop(t + 0.1);
+}
+export function stone(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 20, 1.5), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.04);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.1);
+}
+
 // 주먹·발차기 맞는 소리: 낮은 쿵(사인 스윕) + 짧은 짝(노이즈 크랙). power 0..1, 막히면 둔탁하게
 export function punch(x, y, z, power = 0.5, blocked = false) {
   if (!live()) return;
