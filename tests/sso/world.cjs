@@ -121,11 +121,11 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 40000, polling: 200 }).catch(() => {});
     await page.keyboard.up('w');
-    await page.keyboard.press('Control'); await page.waitForTimeout(200);
+    await page.keyboard.press('Alt'); await page.waitForTimeout(200);
     const vFront = await page.evaluate(() => window.__world.view);
-    await page.keyboard.press('Control'); await page.waitForTimeout(200);
+    await page.keyboard.press('Alt'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
-    rec('W5 W 로 걷고 Ctrl 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
+    rec('W5 W 로 걷고 Alt 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
     // Esc 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 Esc 로 닫힘
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     const set1 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); const open = !r.hidden; f.value = 110; f.dispatchEvent(new Event('input', { bubbles: true })); return { open, txt: r.querySelector('[data-v=fov]').textContent, fov: window.__world.camera.fov, n: r.querySelectorAll('[data-k]').length }; });
