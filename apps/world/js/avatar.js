@@ -289,6 +289,10 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       root.rotation.set(-1.45 * lay + 1.35 * A.swimK, 0, 0.32 * A.slipK);
       if (A.swimK > 0.01) { root.position.y += 0.95 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 물 위(0.05m)로 띄운다
       if (lay > 0.01) root.position.y = Math.max(root.position.y, 0.06 * lay);
+      // 콘서트: 박수(두 손을 앞에서 모았다 벌렸다), 노래(두 손을 마이크 쪽으로)
+      if (ps === 'clap') { A.clapT = (A.clapT || 0) + dt; const b = Math.abs(Math.sin(A.clapT * Math.PI / 0.26)); lx = -1.45; rx = -1.45; lz = -0.2 + b * 0.75; rz = 0.2 - b * 0.75; }
+      else A.clapT = 0;
+      if (ps === 'sing') { rx = -2.0; rz = -0.45; lx = Math.min(lx, -1.2); lz = 0.3; }
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;

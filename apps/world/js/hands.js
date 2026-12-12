@@ -23,7 +23,7 @@ export function createHands(camera, torso) {
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
-  let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0;
+  let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0, clapT = 0;
   // 꾸미기: 긴소매(후드티·셔츠)면 손목에 소매, 시계를 차면 왼손목에 시계
   let lookParts = [];
   function setLook(look) {
@@ -110,6 +110,9 @@ export function createHands(camera, torso) {
       }
       // 과일 먹기: 오른손이 입 앞으로 올라와 세 번 들썩인다
       if (ps === 'eat') { const b = Math.max(0, Math.sin(t * Math.PI * 4)); R.position.x += (0.03 - R.position.x) * 0.3; R.position.y += (-0.12 - b * 0.03 - R.position.y) * 0.3; R.position.z += (-0.3 + b * 0.05 - R.position.z) * 0.3; }
+      // 콘서트 박수: 두 손이 가운데에서 맞부딪친다
+      if (ps === 'clap') { clapT += dt; const b = Math.abs(Math.sin(clapT * Math.PI / 0.26)); L.position.set(-0.04 - (1 - b) * 0.16, -0.2, -0.42); R.position.set(0.04 + (1 - b) * 0.16, -0.2, -0.42); L.rotation.set(0.1, -0.9, 0); R.rotation.set(0.1, 0.9, 0); }
+      else clapT = 0;
       foot.visible = false;
       if (act) {
         act.t += dt; const k = act.t;

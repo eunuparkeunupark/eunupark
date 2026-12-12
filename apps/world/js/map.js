@@ -10,6 +10,7 @@ import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
 import { addFace } from './cat.js';
 import { K, SDX } from './layout.js';
+import { concertClear, onStage } from './concert.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
@@ -221,6 +222,7 @@ export function buildMap(scene) {
     for (const p of [PLAZA, DESKS]) if (Math.hypot(x - p.x, z - p.z) < p.r + 0.8 + m) return true;
     if (((x - POND.x) / (POND.rx + 1.5 + m)) ** 2 + ((z - POND.z) / (POND.rz + 1.5 + m)) ** 2 < 1) return true;
     if (x > 82.4 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
+    if (onStage(x, z, m)) return true; // 콘서트 무대(concert.js)
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
     const ax = Math.abs(x), az = Math.abs(z); // 둘레길
     let dl;
@@ -315,7 +317,7 @@ export function buildMap(scene) {
       const x = PARK.x0 + 8 + Rb() * (SPORTS.x0 - PARK.x0 - 14), z = PARK.z0 + 8 + Rb() * (PARK.z1 - PARK.z0 - 16), ry = Rb() * Math.PI * 2;
       const pair = Rb() < 0.5, dx = Math.sin(ry) * 3.4, dz = Math.cos(ry) * 3.4;
       const spots = pair ? [[x, z, ry], [x + dx, z + dz, ry + Math.PI]] : [[x, z, ry]];
-      if (spots.some(([bx, bz]) => busy(bx, bz, 2.2) || !benchOk(bx, bz) || Math.hypot(bx - PLAZA.x, bz - PLAZA.z) < PLAZA.r + 4 || Math.hypot(bx - DESKS.x, bz - DESKS.z) < DESKS.r + 4 || ((bx - POND.x) / (POND.rx + 4)) ** 2 + ((bz - POND.z) / (POND.rz + 4)) ** 2 < 1)) continue;
+      if (spots.some(([bx, bz]) => busy(bx, bz, 2.2) || concertClear(bx, bz, 2) || !benchOk(bx, bz) || Math.hypot(bx - PLAZA.x, bz - PLAZA.z) < PLAZA.r + 4 || Math.hypot(bx - DESKS.x, bz - DESKS.z) < DESKS.r + 4 || ((bx - POND.x) / (POND.rx + 4)) ** 2 + ((bz - POND.z) / (POND.rz + 4)) ** 2 < 1)) continue;
       if (benches.some((b) => Math.hypot(b.x - x, b.z - z) < 14)) continue;
       spots.forEach(([bx, bz, r]) => bench(bx, bz, r)); made++;
     }
@@ -494,7 +496,7 @@ export function buildMap(scene) {
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
   const randomKind = () => { let v = R() * KSUM; for (const [n, w] of KINDS) { if ((v -= w) < 0) return n; } return 'round'; };
-  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 40) && !busy(x, z, 1.6) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
+  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 40) && !busy(x, z, 1.6) && !concertClear(x, z, 1) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
   for (let x = -105; x <= 78; x += 9) for (const z of [PARK.z0 + 2.7, PARK.z1 - 2.7]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 108) > 3) tree(x, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   for (let z = -78; z <= 78; z += 9) if (Math.abs(z) > 3) tree(PARK.x0 + 2.7, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   let tries = 0;
@@ -533,7 +535,7 @@ export function buildMap(scene) {
       const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
       if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz });
     };
-    const spotOk = (x, z, m) => !busy(x, z, m) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 40);
+    const spotOk = (x, z, m) => !busy(x, z, m) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 40);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
     // 무더기: 작은 덩이 2~4개가 촘촘히 붙은 꽃밭(12~24송이, 한두세 가지 색). 한 송이짜리는 두지 않는다
     let tries = 0; const NB = navigator.maxTouchPoints > 0 ? 70 : 150;

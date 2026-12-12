@@ -9,11 +9,13 @@ window.__sound = STATS;
 let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null;
 // 소리 크기(설정 창 settings.js): 전체·효과음·BGM. 효과음은 모두 master(=효과음 버스)를 지나고, BGM 은 따로
 const LV = { master: 1, sfx: 1, bgm: 0.5 };
+let bgmNear = 0; // 콘서트장 가까이: 1 이면 BGM 이 완전히 꺼진다
+const bgmGain = () => LV.bgm * 0.3 * (1 - bgmNear);
 const rootGain = () => (document.hidden ? 0 : VOL * LV.master);
 export function setVolumes(v) {
   Object.assign(LV, v);
   if (!AC) return;
-  const t = AC.currentTime; master.gain.setTargetAtTime(LV.sfx, t, 0.05); root.gain.setTargetAtTime(rootGain(), t, 0.05); bgmBus.gain.setTargetAtTime(LV.bgm * 0.3, t, 0.05);
+  const t = AC.currentTime; master.gain.setTargetAtTime(LV.sfx, t, 0.05); root.gain.setTargetAtTime(rootGain(), t, 0.05); bgmBus.gain.setTargetAtTime(bgmGain(), t, 0.05);
 }
 export function ac() {
   try {
@@ -21,7 +23,7 @@ export function ac() {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       root = AC.createGain(); root.gain.value = rootGain(); root.connect(AC.destination);
       master = AC.createGain(); master.gain.value = LV.sfx; master.connect(root);
-      bgmBus = AC.createGain(); bgmBus.gain.value = LV.bgm * 0.3; bgmBus.connect(root);
+      bgmBus = AC.createGain(); bgmBus.gain.value = bgmGain(); bgmBus.connect(root);
     }
     if (AC.state === 'suspended') AC.resume();
   } catch { AC = null; }
@@ -37,9 +39,17 @@ let bgmEl = null;
 export function startBgm() {
   if (bgmEl || !ac()) return;
   bgmEl = new Audio(new URL('../data/bgm.mp3', import.meta.url).href); bgmEl.loop = true; bgmEl.crossOrigin = 'anonymous';
-  try { AC.createMediaElementSource(bgmEl).connect(bgmBus); } catch { bgmEl.volume = LV.bgm * 0.3; }
+  try { AC.createMediaElementSource(bgmEl).connect(bgmBus); } catch { bgmEl.volume = bgmGain(); }
   bgmEl.play().catch(() => { bgmEl = null; });
 }
+
+// 콘서트장과의 거리로 main 이 매 프레임 준다(0 = 평소, 1 = 꺼짐)
+export function setBgmNear(k) {
+  k = Math.max(0, Math.min(1, k)); if (Math.abs(k - bgmNear) < 0.005) return; bgmNear = k;
+  if (AC && bgmBus) bgmBus.gain.setTargetAtTime(bgmGain(), AC.currentTime, 0.15);
+  else if (bgmEl) bgmEl.volume = bgmGain();
+}
+export const bgmLevel = () => bgmGain(); // 테스트용
 
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -131,6 +141,18 @@ export function honk(x, z, long = false) {
 }
 
 // ── 짧은 소리들 ──
+// 박수: 짧은 잡음 두세 겹(손바닥이 맞는 소리), 위치 소리
+export function clap(x, y, z, vol = 1) {
+  if (!live()) return;
+  STATS.claps = (STATS.claps || 0) + 1;
+  const p = panner(x, y, z, 2.5, 60, 1), t0 = AC.currentTime;
+  for (const d of [0, 0.011, 0.024]) {
+    const t = t0 + d + Math.random() * 0.004, s = AC.createBufferSource(); s.buffer = noise();
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100 + Math.random() * 500; f.Q.value = 1.1;
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55 * vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 1.5); s.stop(t + 0.1);
+  }
+}
 export function quack(x, y, z) {
   if (!live()) return;
   const p = panner(x, y, z, 2, 50), t = AC.currentTime;
@@ -297,7 +319,7 @@ function startAmbient() {
   amb = {};
   amb.wind = loopNoise('lowpass', 420, 0.5, 0.05, master); // 바람(방향 없음, 천천히 출렁)
   amb.city = loopNoise('lowpass', 160, 0.7, 0.04, master); // 먼 도시 웅웅
-  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 2, 16, 1); p.distanceModel = 'linear'; amb.fount = loopNoise('bandpass', 1400, 0.5, 0.175, p); } // 분수 광장 안에서만 들림
+  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 2, 16, 1); p.distanceModel = 'linear'; amb.fount = loopNoise('bandpass', 1400, 0.5, 0.0875, p); } // 분수 광장 안에서만 들림
 }
 function ambientAt(x, z) {
   if (!amb) return;

@@ -26,7 +26,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
     const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), iceWait: [], els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
     p.tx = pc.addTransceiver('audio', { direction: 'sendrecv' });
-    if (mic && micOn) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
+    if (sending()) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
+    if (stageOn) bitrate(p, true);
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
@@ -97,6 +98,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       name: m.name ?? r.name, handle: m.handle ?? r.handle, look: lookStr(m.look ?? m.lk) ?? r.look,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
       hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, swing: +m.sw || 0, pitch: +m.pt || 0, wet: Math.max(0, Math.min(1, +m.wt || 0)), shake: +m.sk || 0, at: Date.now(), p2p,
+      cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
     });
     remote.set(uid, r);
   }
@@ -135,7 +137,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null };
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
@@ -161,44 +163,91 @@ export function createNet({ store, getState, onChange, onMessage }) {
     level = micOn && micAn ? loud(micAn) : 0;
     for (const [uid, p] of peers) { const r = remote.get(uid); if (r && p.an) r.heard = loud(p.an); }
   }, 60);
-  // 내 목소리: 마이크 → 크기(GainNode) → 보내는 트랙. 장치는 설정에서 고른다
-  let micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1;
+  // 내 목소리: 마이크 → 크기(GainNode) → [공연 중이면 오토튠] → 보내는 트랙. 장치는 설정에서 고른다
+  // 콘서트(js/concert.js): 공연 중에는 비트도 같은 트랙에 섞어 보낸다(듣는 사람에게 목소리와 비트가 늘 맞는다)
+  let micSrc = null, micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1;
+  let stageOn = false, stFx = null, stBeat = null;
+  const sending = () => micOn || stageOn;
   const outTrack = () => (micDest && micDest.stream.getAudioTracks()[0]) || (mic && mic.getAudioTracks()[0]) || null;
+  function ensureDest() {
+    const c = ctx();
+    if (!micDest) micDest = c.createMediaStreamDestination();
+    if (!micGain) { micGain = c.createGain(); micGain.gain.value = micVol; }
+  }
+  // 목소리 길: micGain → (오토튠) → micDest
+  function wire() {
+    if (!micGain || !micDest) return;
+    try { micGain.disconnect(); } catch {}
+    if (stageOn && stFx) micGain.connect(stFx); else micGain.connect(micDest);
+  }
   function dropMic() {
     if (!mic) return;
     for (const t of mic.getTracks()) t.stop();
-    mic = null; micAn = null; micGain = null; micDest = null;
+    try { micSrc && micSrc.disconnect(); } catch {}
+    mic = null; micAn = null; micSrc = null;
+  }
+  function updateSend() {
+    const raw = mic && mic.getAudioTracks()[0], track = outTrack(), on = sending();
+    if (raw) raw.enabled = micOn;
+    if (track) track.enabled = on;
+    for (const p of peers.values()) p.tx.sender.replaceTrack(on ? track : null).catch(() => {});
+    if (!micOn) level = 0;
+    changed();
   }
   async function setMic(on) {
     if (on) { try { ctx(); } catch {} }
     if (on && !mic) {
-      const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(micId ? { deviceId: { exact: micId } } : {}) };
+      // 공연 중에는 노래가 뭉개지지 않게 잡음 억제·자동 크기를 끈다(울림 제거는 그대로)
+      const base = { echoCancellation: true, noiseSuppression: !stageOn, autoGainControl: !stageOn };
+      const audio = { ...base, ...(micId ? { deviceId: { exact: micId } } : {}) };
       try { mic = await navigator.mediaDevices.getUserMedia({ audio }); }
       catch {
         if (!micId) { mic = null; return false; }
-        try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { mic = null; return false; }
+        try { mic = await navigator.mediaDevices.getUserMedia({ audio: base }); } catch { mic = null; return false; }
       }
       try {
-        const c = ctx(), src = c.createMediaStreamSource(mic);
-        micAn = c.createAnalyser(); micAn.fftSize = 512; src.connect(micAn);
-        micGain = c.createGain(); micGain.gain.value = micVol; micDest = c.createMediaStreamDestination();
-        src.connect(micGain); micGain.connect(micDest);
+        const c = ctx(); ensureDest(); micSrc = c.createMediaStreamSource(mic);
+        micAn = c.createAnalyser(); micAn.fftSize = 512; micSrc.connect(micAn);
+        micSrc.connect(micGain); wire();
       } catch { micGain = null; micDest = null; }
     }
     micOn = !!on && !!mic;
-    const raw = mic && mic.getAudioTracks()[0], track = outTrack();
-    if (raw) raw.enabled = micOn;
-    if (track) track.enabled = micOn;
-    for (const p of peers.values()) p.tx.sender.replaceTrack(micOn ? track : null).catch(() => {});
-    if (!micOn) level = 0;
-    changed();
+    updateSend();
+    return micOn;
+  }
+  // 보내는 음질: 공연 중에는 128kbps 까지(평소 목소리는 브라우저 기본)
+  function bitrate(p, hi) {
+    try {
+      const prm = p.tx.sender.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+      if (hi) prm.encodings[0].maxBitrate = 128000; else delete prm.encodings[0].maxBitrate;
+      p.tx.sender.setParameters(prm).catch(() => {});
+    } catch {}
+  }
+  // 공연 시작·끝: fx = 오토튠 노드(입력→출력), beat = 비트 버스(이 함수가 보내는 트랙에 잇는다)
+  async function stage(on, { fx = null, beat = null } = {}) {
+    on = !!on;
+    if (on === stageOn && fx === stFx && beat === stBeat) return micOn;
+    ensureDest();
+    if (stFx) { try { stFx.disconnect(micDest); } catch {} }
+    if (stBeat) { try { stBeat.disconnect(micDest); } catch {} }
+    const modeChanged = on !== stageOn;
+    stageOn = on; stFx = on ? fx : null; stBeat = on ? beat : null;
+    if (stFx) stFx.connect(micDest);
+    if (stBeat) stBeat.connect(micDest);
+    wire();
+    for (const p of peers.values()) bitrate(p, stageOn);
+    let want = on && !mic;
+    if (modeChanged && mic) { want = micOn || on; dropMic(); micOn = false; } // 마이크 설정(잡음 억제)이 바뀌어 다시 연다
+    if (want) { const ok = await setMic(true); if (!ok) updateSend(); return ok; }
+    updateSend();
     return micOn;
   }
   // 거리 따라 들리는 크기(0~28m), 브라우저가 자동 재생을 막았으면 첫 터치 때 다시 튼다
-  function mixAudio(meX, meZ) {
+  // far(uid, r): 콘서트 공연자처럼 따로 정한 크기(없으면 null)
+  function mixAudio(meX, meZ, far) {
     for (const [uid, p] of peers) {
       const r = remote.get(uid); if (!r) continue;
-      const d = Math.hypot(r.x - meX, r.z - meZ), v = Math.max(0, Math.min(1, 1.15 - d / 24));
+      const d = Math.hypot(r.x - meX, r.z - meZ), f = far ? far(uid, r) : null, v = f != null ? f : Math.max(0, Math.min(1, 1.15 - d / 24));
       for (const el of p.els) el.volume = Math.max(0, Math.min(1, v * voiceVol));
     }
   }
@@ -225,14 +274,15 @@ export function createNet({ store, getState, onChange, onMessage }) {
     get rows() { return rows.length; },
     get level() { return level; },
     get micOn() { return micOn; },
-    setMic, presence, mixAudio, leave,
+    setMic, stage, presence, mixAudio, leave, ctx,
+    get staging() { return stageOn; },
     // 설정: 사람들 목소리 크기, 내 목소리 크기, 마이크 장치(바뀌면 켜져 있던 마이크를 다시 연다)
     async setAudio({ voice, micVol: mv, micId: id }) {
       if (voice != null) voiceVol = voice;
       if (mv != null) { micVol = mv; if (micGain) micGain.gain.value = mv; }
       if (id != null && id !== micId) {
         micId = id;
-        if (mic) { const was = micOn; dropMic(); if (was) await setMic(true); }
+        if (mic) { const was = micOn; dropMic(); micOn = false; if (was || stageOn) await setMic(true); }
       }
     },
     // 믿을 수 있는 채널로 한 사람에게 / 연결된 모두에게
