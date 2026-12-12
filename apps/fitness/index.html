@@ -42,6 +42,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 
 /* app grid */
 .app{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;max-width:1440px;margin-inline:auto;align-items:start}
+/* Edit workout 이 닫혀 있으면 오른쪽 메뉴(Goals·Level·Build·Suggestion)를 숨기고 보드를 넓게 */
+.app.closed{grid-template-columns:minmax(0,1fr)}
+.app.closed .panel{display:none}
 @media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.panel{order:-1}}
 
 /* banner */
@@ -97,14 +100,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .card-h .count{font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
 /* goals: body figure + ranked rows */
 .bfig{position:relative;display:flex;justify-content:center;padding:4px 0 10px}
-.bfig #bodyFig{width:min(180px,60%)}
+.bfig #bodyFig{width:min(200px,64%)}
 .bfig svg{width:100%;height:auto;display:block}
-.bfig .rg{fill:#2a3760;stroke:#40507f;stroke-width:1;cursor:pointer;transition:fill .12s}
-.bfig .rg.on{stroke:rgba(0,0,0,.18);cursor:default}
+.bfig .bd path{fill:#17213d;stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+.bfig .rg{fill:#1d2a50;stroke:#fff;stroke-width:1.2;stroke-linejoin:round;cursor:pointer;transition:fill .12s}
+.bfig .rg.on{cursor:default}
+.bfig .ln{fill:none;stroke:#fff;stroke-width:1.1;opacity:.85;pointer-events:none}
 .bfig .rg.full{cursor:not-allowed}
 .bfig .rg.hov{fill:rgba(255,255,255,.55)}
-.bfig text{font:800 17px/1 Inter,system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.bfig .bp{font-size:22px;opacity:0;transition:opacity .12s}
+.bfig text{font:800 12px/1 Inter,system-ui,sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.bfig .bp{font-size:15px;opacity:0;transition:opacity .12s}
 .bfig .bp.hov{opacity:1}
 .bflip{position:absolute;right:0;bottom:10px;display:flex;flex-direction:column;gap:4px}
 .bflip button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:600;color:var(--ink-3)}
@@ -254,7 +259,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   </div>
 </header>
 
-<div class="wrap"><main class="app">
+<div class="wrap"><main class="app closed" id="app">
   <section style="min-width:0">
     <div class="bar"><div class="banner" id="banner"></div>
       <button class="ghost wkbtn" id="wkBtn" aria-expanded="false" aria-controls="wk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h10M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Edit workout</button></div>
@@ -360,6 +365,8 @@ const GEAR = {db:"Dumbbells",barbell:"Barbell + rack",bench:"Bench",pullup:"Pull
 const OLD_EQUIP = {gym:Object.keys(GEAR),home:["db","pullup"],bw:["pullup"]};
 const missing = id => (EX[id]?.eq||[]).filter(n=>!n.split("|").some(g=>S.gear.includes(g)));
 const needText = id => missing(id).map(n=>n.split("|").map(g=>GEAR[g]).join(" or ")).join(", ");
+// 편집기 검색에서 이름 말고도 찾히는 말
+const ALIAS = {lateral_raise:"side delt shoulder raise",cable_lateral_raise:"side delt shoulder raise",front_raise:"front delt",shrug:"trap",upright_row:"trap",plank:"core",side_plank:"core",wrist_curl:"grip",reverse_wrist_curl:"grip",farmer_carry:"grip",nordic_curl:"leg curl",bench_dip:"tricep dip",kickback:"tricep",db_pullover:"lat"};
 const LEVELS = {beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
 const LETTERS = "ABCDEF";
 
@@ -371,10 +378,10 @@ const L0 = load();
 let S = {...structuredClone(DEFAULT), ...(L0||{})};
 if(L0){ if(!Array.isArray(L0.goals)) delete S.goals; if(!Array.isArray(L0.gear)) delete S.gear; if(!(L0.perDay>=1)) delete S.perDay; }
 fixPerDay(); fixGear(); fixGoals();
-// 목표는 사람 그림의 부위만(COACH.GOALS). 옛 글 목표·Aim·Fix·Custom 목표는 버린다.
+// 목표는 사람 그림의 근육만(COACH.GOALS). 옛 arms·legs 는 근육으로 풀고, 옛 글 목표·Aim·Fix·Custom 목표는 버린다.
 function fixGoals(){
   if(!Array.isArray(S.goals)) S.goals=[];
-  const seen=new Set(); S.goals=S.goals.filter(g=>g&&COACH.GOALS[g.id]&&!seen.has(g.id)&&seen.add(g.id)).slice(0,6); delete S.goal;
+  S.goals=COACH.upgradeGoals(S.goals); delete S.goal;
 }
 // 칸 수: 옛 플랜은 가장 긴 날 기준
 // 옛 플랜의 equip(gym/home/bw) → 기구 목록
@@ -389,7 +396,7 @@ function setGrid(days,per){
   S.suggestions=S.suggestions.filter(validSugg);
 }
 S.edit = false;
-let wkOpen = false, bodyView = "front";
+let wkOpen = false, wkTouched = false, bodyView = "front";
 let STORE = null, saveTimer = 0;
 const persistable = () => { const {edit, ...rest} = S; return rest; };
 function load(){try{const v=JSON.parse(localStorage.getItem("wae-fitness"));return v&&v.days?v:null}catch(e){return null}}
@@ -411,7 +418,7 @@ let loading = false;
 /* ---------- render ---------- */
 function render(){
   $("editBtn").setAttribute("aria-pressed",S.edit);
-  $("wkBtn").setAttribute("aria-expanded",wkOpen); $("wk").hidden=!wkOpen;
+  $("wkBtn").setAttribute("aria-expanded",wkOpen); $("wk").hidden=!wkOpen; $("app").classList.toggle("closed",!wkOpen);
   $("tVal").textContent = fmtTime(S.minutes);
   $("tMinus").disabled = S.minutes<=20; $("tPlus").disabled = S.minutes>=150;
   $("gdVal").textContent = S.days.length; $("geVal").textContent = S.perDay;
@@ -565,7 +572,7 @@ function openEditor(di,i){
 }
 function edList(){
   const q=$("edSearch").value.trim().toLowerCase();
-  const ids=RAW.map(r=>r[0]).filter(id=>{const e=EX[id];return !q||e.name.toLowerCase().includes(q)||e.p.concat(e.s).some(k=>MUSCLE[k].toLowerCase().includes(q))});
+  const ids=RAW.map(r=>r[0]).filter(id=>{const e=EX[id];return !q||e.name.toLowerCase().includes(q)||(ALIAS[id]||"").includes(q)||e.p.concat(e.s).some(k=>MUSCLE[k].toLowerCase().includes(q))});
   $("edList").innerHTML=ids.map(id=>{const e=EX[id], need=needText(id);return `<button role="option" data-id="${id}" aria-selected="${ed.id===id}"${need?' class="na"':""}><span>${esc(e.name)}${need?`<span class="need">Needs: ${esc(need)}</span>`:""}</span><span class="mu">${e.p.map(k=>MUSCLE[k]).join(", ")}</span></button>`}).join("")||`<div class="sugg-empty">No match</div>`;
 }
 function closeEditor(){ $("overlay").hidden=true; ed=null; }
@@ -593,7 +600,7 @@ document.addEventListener("click",e=>{
   if(a==="delday"){S.days.pop();render()}
 });
 $("editBtn").onclick=()=>{S.edit=!S.edit;render()};
-$("wkBtn").onclick=()=>{wkOpen=!wkOpen;render()};
+$("wkBtn").onclick=()=>{wkOpen=!wkOpen;wkTouched=true;render()};
 $("tMinus").onclick=()=>{S.minutes=Math.max(20,S.minutes-15);render()};
 $("tPlus").onclick=()=>{S.minutes=Math.min(150,S.minutes+15);render()};
 $("gdMinus").onclick=()=>{setGrid(S.days.length-1,S.perDay);render()};
@@ -739,7 +746,7 @@ $("edSave").onclick=()=>{
 (async()=>{
   try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
   RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
-  setBusy(false); render();
+  wkOpen=!filled(); setBusy(false); render();
   STORE = await window.__fitAuth;
   if(STORE){
     try{
@@ -747,6 +754,7 @@ $("edSave").onclick=()=>{
       if(remote){ const v=JSON.parse(remote); if(v&&v.days){ S={...structuredClone(DEFAULT),...v,edit:S.edit}; if(!(v.perDay>=1)) delete S.perDay; if(!Array.isArray(v.gear)) delete S.gear; if(!Array.isArray(v.goals)) delete S.goals; fixPerDay(); fixGear(); fixGoals(); } }
       else if(filled()) save();
     }catch(e){ console.error("load failed",e); }
+    if(!wkTouched) wkOpen=!filled();
     setBusy(false); render();
   }
 })();

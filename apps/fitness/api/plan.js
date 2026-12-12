@@ -108,20 +108,10 @@ function cleanDumbbells(d) {
 }
 const fmtKg = (k) => `${k} kg`;
 const MNAME = { chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Back', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
-// 목표: [{id, detail}] 순위대로(사람 그림에서 고른 부위). 모르는 id(옛 Aim·Fix·Custom 목표)는 버린다.
-function cleanGoals(goals) {
-  const out = [], seen = new Set();
-  const txt = (v, n) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, n).trim();
-  (Array.isArray(goals) ? goals : []).forEach((g) => {
-    if (!g || typeof g !== 'object' || out.length >= 6) return;
-    const id = String(g.id || '');
-    if (!COACH.GOALS[id] || seen.has(id)) return;
-    seen.add(id); out.push({ id, detail: txt(g.detail, 80) });
-  });
-  return out;
-}
+// 목표: [{id, detail}] 순위대로(사람 그림에서 고른 근육). 옛 arms·legs 는 풀어서, 모르는 id 는 버린다(coach.js upgradeGoals).
+const cleanGoals = (goals) => COACH.upgradeGoals(goals).map((g) => ({ id: g.id, detail: g.detail.replace(/[\r\n]+/g, ' ').trim() }));
 // 목표 칸(빠진 핵심 운동)에 넣을 기본 양
-const DOSE = { lateral_raise: [3, '15', 6], rear_fly: [3, '15', 6], prone_y_raise: [3, '12', 0], scap_pull_up: [3, '10', 0], face_pull: [3, '15', 15], calf_raise: [3, '15', 0], plank: [3, '40s', 0] };
+const DOSE = { lateral_raise: [3, '15', 6], rear_fly: [3, '15', 6], prone_y_raise: [3, '12', 0], scap_pull_up: [3, '10', 0], face_pull: [3, '15', 15], calf_raise: [3, '15', 0], plank: [3, '40s', 0], side_plank: [3, '30s', 0], wall_sit: [3, '45s', 0], cable_lateral_raise: [3, '15', 5], single_leg_calf_raise: [3, '12', 0], seated_calf_raise: [3, '15', 0], wrist_curl: [3, '15', 6], reverse_wrist_curl: [3, '15', 4], nordic_curl: [3, '5', 0], crunch: [3, '15', 0], lying_leg_raise: [3, '12', 0], dead_bug: [3, '10', 0], bicycle_crunch: [3, '20', 0] };
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });

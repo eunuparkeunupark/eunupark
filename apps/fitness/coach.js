@@ -6,16 +6,16 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const PATTERN = {
-    push: ['push_up', 'diamond_push_up', 'decline_push_up', 'deep_push_up', 'bench_press', 'incline_db_press', 'db_bench', 'db_fly', 'cable_cross', 'dips', 'db_shoulder_press', 'ohp', 'lateral_raise'],
-    pull: ['pull_up', 'chin_up', 'inverted_row', 'db_row', 'bb_row', 'lat_pulldown', 'face_pull', 'rear_fly', 'prone_y_raise', 'scap_pull_up'],
-    squat: ['goblet_squat', 'back_squat', 'bulgarian_split', 'split_squat_bw', 'walking_lunge', 'leg_press'],
-    hinge: ['rdl', 'db_rdl', 'deadlift', 'hip_thrust', 'glute_bridge'],
-    jump: ['box_jump', 'depth_jump', 'broad_jump', 'jump_squat', 'pogo_hops'],
-    core: ['plank', 'hanging_leg_raise', 'russian_twist', 'farmer_carry'],
+    push: ['wide_push_up', 'incline_push_up', 'close_grip_push_up', 'pike_push_up', 'close_grip_bench', 'arnold_press', 'front_raise', 'cable_lateral_raise', 'bench_dip', 'push_up', 'diamond_push_up', 'decline_push_up', 'deep_push_up', 'bench_press', 'incline_db_press', 'db_bench', 'db_fly', 'cable_cross', 'dips', 'db_shoulder_press', 'ohp', 'lateral_raise'],
+    pull: ['seated_cable_row', 'upright_row', 'db_pullover', 'pull_up', 'chin_up', 'inverted_row', 'db_row', 'bb_row', 'lat_pulldown', 'face_pull', 'rear_fly', 'prone_y_raise', 'scap_pull_up'],
+    squat: ['front_squat', 'sumo_squat', 'step_up', 'lateral_lunge', 'reverse_lunge', 'wall_sit', 'goblet_squat', 'back_squat', 'bulgarian_split', 'split_squat_bw', 'walking_lunge', 'leg_press'],
+    hinge: ['good_morning', 'back_extension', 'nordic_curl', 'rdl', 'db_rdl', 'deadlift', 'hip_thrust', 'glute_bridge'],
+    jump: ['burpee', 'box_jump', 'depth_jump', 'broad_jump', 'jump_squat', 'pogo_hops'],
+    core: ['crunch', 'bicycle_crunch', 'lying_leg_raise', 'side_plank', 'dead_bug', 'mountain_climber', 'plank', 'hanging_leg_raise', 'russian_twist', 'farmer_carry'],
   };
-  const HEAVY = ['back_squat', 'deadlift', 'bench_press', 'ohp', 'bb_row', 'rdl', 'hip_thrust', 'pull_up', 'chin_up', 'dips'];
+  const HEAVY = ['back_squat', 'deadlift', 'bench_press', 'ohp', 'bb_row', 'rdl', 'hip_thrust', 'pull_up', 'chin_up', 'dips', 'front_squat', 'close_grip_bench', 'good_morning'];
   // 덤벨 하나만 드는 운동(나머지 덤벨 운동은 한 쌍이 필요)
-  const ONE_DB = ['db_row', 'goblet_squat', 'oh_tri_ext', 'db_rdl'];
+  const ONE_DB = ['db_row', 'goblet_squat', 'oh_tri_ext', 'db_rdl', 'concentration_curl', 'kickback', 'sumo_squat', 'db_pullover'];
 
   // 세트 하나에 드는 분(휴식 포함): 폭발·고중량 3, 근비대 2.5, 고반복·버티기 2
   function setMinutes(id, reps) {
@@ -80,22 +80,48 @@
      avoid: 빼야 할 운동, aim: 반복 범위 성격, rule: 모델에게 주는 한 줄 */
   const VPULL = ['pull_up', 'chin_up', 'lat_pulldown', 'inverted_row'];
   const ROW = ['db_row', 'bb_row', 'inverted_row'];
+  const CURL = ['db_curl', 'bb_curl', 'hammer_curl', 'concentration_curl', 'preacher_curl', 'cable_curl', 'chin_up'];
+  const TRI = ['oh_tri_ext', 'skull_crusher', 'tri_pushdown', 'close_grip_bench', 'kickback', 'diamond_push_up', 'close_grip_push_up', 'dips', 'bench_dip'];
+  const SQUAT = ['back_squat', 'front_squat', 'goblet_squat', 'bulgarian_split', 'leg_press', 'walking_lunge', 'reverse_lunge', 'step_up', 'sumo_squat'];
+  const HINGE = ['rdl', 'db_rdl', 'deadlift', 'good_morning'];
+  // 사람 그림(body.js)의 근육 하나 = 목표 하나
   const GOALS = {
-    shoulders: { label: 'Wider shoulders', aim: 'size', m: { shoulders: 1, lats: 0.5 }, key: [['lateral_raise'], VPULL.concat(ROW)],
-      rule: 'Side delts make the shoulders look wider: lateral raises on 2-3 days, 12-20 controlled reps, plus vertical pulls for back width.' },
-    back: { label: 'Wider back', aim: 'size', m: { lats: 1, shoulders: 0.3 }, key: [VPULL, ROW],
-      rule: 'Back width comes from the lats: vertical pulls and rows on at least 2 days.' },
-    chest: { label: 'Bigger chest', aim: 'size', m: { chest: 1, triceps: 0.3 }, key: [['bench_press', 'db_bench', 'incline_db_press', 'dips', 'deep_push_up', 'push_up', 'decline_push_up']],
+    shoulders: { label: 'Wider shoulders', aim: 'size', m: { shoulders: 1, lats: 0.3 }, key: [['lateral_raise', 'cable_lateral_raise'], ['db_shoulder_press', 'ohp', 'arnold_press', 'pike_push_up']],
+      rule: 'Side delts make the shoulders look wider: lateral raises on 2-3 days, 12-20 controlled reps, plus one overhead press.' },
+    traps: { label: 'Bigger traps', aim: 'size', m: { traps: 1, shoulders: 0.3 }, key: [['shrug', 'farmer_carry', 'upright_row'], ['face_pull', 'rear_fly', 'prone_y_raise', 'seated_cable_row', 'bb_row']],
+      rule: 'Heavy shrugs or carries for the upper traps, rows and face pulls for the middle traps.' },
+    chest: { label: 'Bigger chest', aim: 'size', m: { chest: 1, triceps: 0.3 }, key: [['bench_press', 'db_bench', 'incline_db_press', 'dips', 'deep_push_up', 'push_up', 'wide_push_up', 'decline_push_up', 'incline_push_up']],
       rule: 'A heavy press and a stretch-focused move (fly, deep push-up or dip) for the chest.' },
-    arms: { label: 'Bigger arms', aim: 'size', m: { biceps: 1, triceps: 1, forearms: 0.3 }, key: [['db_curl', 'bb_curl', 'hammer_curl'], ['oh_tri_ext', 'skull_crusher', 'tri_pushdown', 'diamond_push_up', 'dips']],
-      rule: 'Direct curls and triceps extensions; overhead extensions grow the long head of the triceps.' },
-    core: { label: 'Abs and core', aim: 'size', m: { abs: 1, obliques: 0.6 }, key: [['hanging_leg_raise', 'plank', 'russian_twist']],
-      rule: 'Weighted or hard core moves 2-3 times a week; visible abs also need low body fat.' },
-    legs: { label: 'Bigger legs', aim: 'size', m: { quads: 1, hamstrings: 0.8, glutes: 0.6, calves: 0.3 }, key: [['back_squat', 'goblet_squat', 'bulgarian_split', 'leg_press', 'walking_lunge'], ['rdl', 'db_rdl', 'deadlift']],
-      rule: 'A squat pattern and a hinge pattern every week, both taken close to failure.' },
-    glutes: { label: 'Glutes', aim: 'size', m: { glutes: 1, hamstrings: 0.4 }, key: [['hip_thrust', 'glute_bridge'], ['rdl', 'db_rdl', 'bulgarian_split']], rule: 'Hip thrusts or bridges plus a deep lunge or hinge.' },
-    calves: { label: 'Calves', aim: 'size', m: { calves: 1 }, key: [['calf_raise']], rule: 'Slow calf raises with a full stretch, on 2-3 days.' },
+    back: { label: 'Wider back', aim: 'size', m: { lats: 1, traps: 0.3 }, key: [VPULL, ROW.concat(['seated_cable_row'])],
+      rule: 'Back width comes from the lats: vertical pulls and rows on at least 2 days.' },
+    biceps: { label: 'Bigger biceps', aim: 'size', m: { biceps: 1, forearms: 0.3 }, key: [CURL],
+      rule: 'Direct curls on 2-3 days, full stretch at the bottom, 8-15 reps.' },
+    triceps: { label: 'Bigger triceps', aim: 'size', m: { triceps: 1 }, key: [TRI],
+      rule: 'Triceps are most of the upper arm: a heavy press-down or close-grip press plus an overhead extension for the long head.' },
+    forearms: { label: 'Stronger forearms', aim: 'size', m: { forearms: 1, biceps: 0.3 }, key: [['wrist_curl', 'reverse_wrist_curl', 'reverse_curl', 'hammer_curl', 'farmer_carry']],
+      rule: 'Wrist curls, reverse curls or hammer curls, plus heavy grip work like carries or hangs.' },
+    core: { label: 'Abs', aim: 'size', m: { abs: 1, obliques: 0.4 }, key: [['hanging_leg_raise', 'lying_leg_raise', 'crunch', 'dead_bug', 'plank', 'mountain_climber']],
+      rule: 'Hard ab moves 2-3 times a week, harder over time; visible abs also need low body fat.' },
+    obliques: { label: 'Obliques', aim: 'size', m: { obliques: 1, abs: 0.4 }, key: [['russian_twist', 'side_plank', 'bicycle_crunch']],
+      rule: 'Rotation and anti-side-bend work (twists, side planks) 2-3 times a week.' },
+    glutes: { label: 'Glutes', aim: 'size', m: { glutes: 1, hamstrings: 0.4 }, key: [['hip_thrust', 'glute_bridge'], ['rdl', 'db_rdl', 'bulgarian_split', 'step_up', 'sumo_squat']], rule: 'Hip thrusts or bridges plus a deep lunge or hinge.' },
+    quads: { label: 'Bigger thighs', aim: 'size', m: { quads: 1, glutes: 0.4 }, key: [SQUAT],
+      rule: 'A squat pattern on 2 days taken close to failure, plus lunges or step-ups.' },
+    hamstrings: { label: 'Hamstrings', aim: 'size', m: { hamstrings: 1, glutes: 0.4 }, key: [HINGE.concat(['nordic_curl'])],
+      rule: 'A hip hinge (RDL) every week plus a knee-bending move like Nordic curls.' },
+    calves: { label: 'Calves', aim: 'size', m: { calves: 1 }, key: [['calf_raise', 'single_leg_calf_raise', 'seated_calf_raise']], rule: 'Slow calf raises with a full stretch, on 2-3 days.' },
   };
+  // 옛 목표 id → 새 근육 목표
+  const OLD_GOALS = { arms: ['biceps', 'triceps'], legs: ['quads', 'hamstrings'] };
+  // [{id, detail}] → 아는 근육 목표만, 옛 id 는 풀어서, 중복 없이 최대 6개
+  function upgradeGoals(goals) {
+    const out = [], seen = new Set();
+    (Array.isArray(goals) ? goals : []).forEach((g) => {
+      if (!g || typeof g !== 'object') return;
+      (OLD_GOALS[g.id] || [g.id]).forEach((id) => { if (GOALS[id] && !seen.has(id) && out.length < 6) { seen.add(id); out.push({ id, detail: String(g.detail || '').slice(0, 80) }); } });
+    });
+    return out;
+  }
   // 순위별 주간 세트 목표(그 목표의 주 부위 기준)
   const RANK_SETS = [[16, 20], [12, 16], [10, 12]];
   const MAJOR = ['chest', 'shoulders', 'lats', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'abs'];
@@ -142,5 +168,5 @@
     (goals || []).forEach((g, r) => { const G = GOALS[g.id]; if (G) G.key.forEach((grp) => { if (grp.includes(id)) s += 6 - Math.min(r, 3); }); });
     return s;
   }
-  return { PATTERN, ONE_DB, GOALS, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore };
+  return { PATTERN, ONE_DB, GOALS, upgradeGoals, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore };
 });
