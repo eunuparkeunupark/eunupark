@@ -117,11 +117,16 @@ export function createNet({ store, getState, onChange, onMessage }) {
     changed();
   }
 
+  let noLook = false;
   const presence = (extra) => {
     if (closed) return Promise.resolve();
     const s = getState();
-    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look ? { look: me.look } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
-    return store.setPlayer(row).catch((e) => console.warn('world presence', e));
+    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look && !noLook ? { look: me.look } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
+    // 게시된 규칙이 아직 look 을 모르면 거부된다: look 없이 다시 쓰고(꾸미기는 P2P lk 로만), 이후로도 빼고 쓴다
+    return store.setPlayer(row).catch((e) => {
+      if ('look' in row && /permission/i.test(String(e?.code || e?.message || e))) { noLook = true; delete row.look; return store.setPlayer(row).catch((e2) => console.warn('world presence', e2)); }
+      console.warn('world presence', e);
+    });
   };
   const round = (v) => Math.round((+v || 0) * 100) / 100;
 
