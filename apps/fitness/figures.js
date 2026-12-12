@@ -180,6 +180,10 @@
     }
     return { back: out, g: Math.max(g, h[1] + 20) };
   }
+  // 등받이 없는 의자(앉은 자세)
+  function stool(c) { const y = c.bodyG - 236 - 40, x = c.H[0]; return { back: [box(x - 30, y + 40, x + 6, c.g, 4), box(x - 150, y + 6, x + 110, y + 50, 12)] }; }
+  // 프리처 패드: 팔꿈치 밑 경사 패드 + 기둥
+  function preacher(c) { const e = c.arms[0].e; return { back: [box(e[0] - 40, e[1] + 40, e[0] - 10, c.g, 4), poly([[e[0] - 150, e[1] - 70], [e[0] + 40, e[1] + 36], [e[0] + 40, e[1] + 76], [e[0] - 150, e[1] - 30]])] }; }
   const cable = (c, to, k = 0) => ({ back: [line(c.hand(k), to), disc(to, 22, IRON), box(to[0] - 20, to[1] - 40, to[0] + 20, c.g, 4)] });
 
   // ---------- 자세 ----------
@@ -305,6 +309,86 @@
     prone_y_raise: { a: { L: 90, ua: 92, fa: 92, th: -90, sh: -90, ft: 0 }, b: { L: 86, ua: 122, fa: 124, th: -90, sh: -90, ft: 0 } },
     // 팔을 편 채 매달려 어깨를 끌어내려 몸을 살짝 올림
     scap_pull_up: { a: { ...hang, props: pullbar }, b: { ...hang, shrug: -60, props: pullbar } },
+    // ---------- 추가 운동 ----------
+    cable_lateral_raise: {
+      a: S({ ua: 8, fa: 12, hand: ['bar', null], props: (c) => cable(c, [c.H[0] - 260, c.g - 60]) }),
+      b: S({ ua: 88, fa: 94, hand: ['bar', null], props: (c) => cable(c, [c.H[0] - 260, c.g - 60]) }),
+    },
+    front_raise: { a: S({ ua: 4, fa: 4, hand: 'db' }), b: S({ ua: 92, fa: 92, hand: 'db' }) },
+    arnold_press: { a: { L: -3, ua: 8, fa: 168, ...SEAT, hand: 'db', props: seatBack }, b: { L: -3, ua: 178, fa: 178, ...SEAT, hand: 'db', props: seatBack } },
+    upright_row: { a: S({ ua: 0, fa: 0, hand: 'bb' }), b: S({ ua: -96, fa: 24, hand: 'bb' }) },
+    pike_push_up: {
+      a: { L: 118, ua: 22, fa: 22, th: -36, sh: -36, ft: 30 },
+      b: { L: 128, ua: -36, fa: 40, th: -36, sh: -36, ft: 30 },
+    },
+    wide_push_up: { a: pushA, b: { ...pushB, ua: -36, fa: 30 } },
+    incline_push_up: {
+      a: { L: 52, ua: -2, fa: -2, th: -52, sh: -52, ft: 30, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 150, h[0] + 150, h[1] + 22, c.g) }; } },
+      b: { L: 62, ua: -62, fa: 14, th: -62, sh: -62, ft: 24, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 150, h[0] + 150, h[1] + 22, c.g) }; } },
+    },
+    close_grip_push_up: { a: { ...pushA, ua: 4, fa: 4 }, b: { ...pushB, ua: -60, fa: 50 } },
+    db_pullover: { a: { ...LIE, ua: 176, fa: 176, hand: ['db', null], props: benchUnderBack }, b: { ...LIE, ua: -104, fa: -100, hand: ['db', null], props: benchUnderBack } },
+    close_grip_bench: { a: { ...LIE, ua: 180, fa: 180, hand: 'bb', props: benchUnderBack }, b: { ...LIE, ua: 30, fa: 178, hand: 'bb', props: benchUnderBack } },
+    seated_cable_row: {
+      a: { L: 14, ua: 92, fa: 92, th: 90, sh: 90, ft: 175, hand: ['bar', null], props: (c) => cable(c, [c.legs[0].an[0] + 180, c.hand(0)[1]]) },
+      b: { L: -6, ua: -40, fa: 88, th: 90, sh: 90, ft: 175, hand: ['bar', null], props: (c) => cable(c, [c.legs[0].an[0] + 180, c.hand(0)[1] + 60]) },
+    },
+    good_morning: {
+      a: S({ ua: -40, fa: 160, props: (c) => ({ front: barbellEnd(c.T(-50, 286)) }) }),
+      b: { L: 72, ua: 32, fa: -128, th: -10, sh: 6, ft: 85, props: (c) => ({ front: barbellEnd(c.T(-50, 286)) }) },
+    },
+    back_extension: {
+      a: { L: 150, ua: -150, fa: -150, th: -55, sh: -55, ft: 30, props: (c) => { const k = c.legs[0].kn; return { back: [box(k[0] - 70, k[1] - 10, k[0] + 50, c.g, 10)] }; } },
+      b: { L: 56, ua: -56, fa: -56, th: -55, sh: -55, ft: 30, props: (c) => { const k = c.legs[0].kn; return { back: [box(k[0] - 70, k[1] - 10, k[0] + 50, c.g, 10)] }; } },
+    },
+    concentration_curl: { a: { L: 34, ua: 16, fa: 16, ...SEAT, hand: ['db', null], props: stool }, b: { L: 34, ua: 16, fa: 150, ...SEAT, hand: ['db', null], props: stool } },
+    preacher_curl: { a: { ...S({ L: 12, ua: 38, fa: 70, hand: 'db' }), props: preacher }, b: { ...S({ L: 12, ua: 38, fa: 168, hand: 'db' }), props: preacher } },
+    cable_curl: {
+      a: S({ ua: 5, fa: 51, hand: ['bar', null], props: (c) => cable(c, [c.H[0] + 330, c.g - 50]) }),
+      b: S({ ua: 5, fa: 123, hand: ['bar', null], props: (c) => cable(c, [c.H[0] + 330, c.g - 50]) }),
+    },
+    reverse_curl: curl('bb'),
+    wrist_curl: { a: { L: 24, ua: 30, fa: 70, ...SEAT, hand: 'db', props: stool }, b: { L: 24, ua: 30, fa: 104, ...SEAT, hand: 'db', props: stool } },
+    reverse_wrist_curl: { a: { L: 24, ua: 30, fa: 104, ...SEAT, hand: 'db', props: stool }, b: { L: 24, ua: 30, fa: 74, ...SEAT, hand: 'db', props: stool } },
+    bench_dip: {
+      a: { L: 2, ua: -12, fa: -6, th: 84, sh: 20, ft: 85, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 300, h[0] + 30, h[1] + 18, c.g) }; } },
+      b: { L: 6, ua: -96, fa: -4, th: 70, sh: 30, ft: 85, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 300, h[0] + 30, h[1] + 18, c.g) }; } },
+    },
+    kickback: {
+      a: { L: 72, ua: [-72, 0], fa: [2, 0], th: [-6, 12], sh: [-4, 2], hand: ['db', null], props: (c) => { const h = c.hand(1); return { back: bench(h[0] - 140, h[0] + 220, h[1], c.g) }; } },
+      b: { L: 72, ua: [-72, 0], fa: [-72, 0], th: [-6, 12], sh: [-4, 2], hand: ['db', null], props: (c) => { const h = c.hand(1); return { back: bench(h[0] - 140, h[0] + 220, h[1], c.g) }; } },
+    },
+    front_squat: {
+      a: S({ ua: 96, fa: -126, props: (c) => ({ front: barbellEnd(c.T(96, 300)) }) }),
+      b: { L: 22, ua: 100, fa: -120, ...squatB, props: (c) => ({ front: barbellEnd(c.T(96, 300)) }) },
+    },
+    sumo_squat: { a: S({ ua: 0, fa: 0, hand: ['db', null] }), b: { L: 10, ua: 6, fa: 6, ...squatB, hand: ['db', null] } },
+    step_up: {
+      a: { L: 6, ua: 0, fa: 0, th: [84, 4], sh: [-4, -3], ft: 85, props: (c) => { const a = c.legs[0].an; return { back: [box(a[0] - 80, c.footLow(0), a[0] + 200, c.g, 12)] }; } },
+      b: { L: 0, ua: 0, fa: 0, th: [2, 70], sh: [-2, -40], ft: 85, props: (c) => { const a = c.legs[0].an, y = c.footLow(0); return { g: y + 190, back: [box(a[0] - 80, y, a[0] + 200, y + 190, 12)] }; } },
+    },
+    lateral_lunge: { a: S({ ua: 30, fa: 60 }), b: { L: 24, ua: 40, fa: 70, th: [92, -34], sh: [-22, -34], ft: 85 } },
+    reverse_lunge: { a: S({}), b: S({ ...splitB, L: 4 }) },
+    nordic_curl: {
+      a: { L: 0, ua: 0, fa: 0, th: 0, sh: -90, ft: -4 },
+      b: { L: 64, ua: 80, fa: 90, th: 64, sh: -90, ft: -4 },
+    },
+    wall_sit: { a: { L: 0, ua: 0, fa: 0, th: 90, sh: 0, ft: 85, props: (c) => { const x = c.T(-74, 100)[0]; return { back: [box(x - 60, c.g - 1100, x, c.g, 4)] }; } }, b: null },
+    single_leg_calf_raise: { a: S({ th: [4, -8], sh: [-3, -86], ft: [88, 85] }), b: S({ th: [4, -8], sh: [-3, -86], ft: [32, 85] }) },
+    seated_calf_raise: { a: { L: 0, ua: 40, fa: 80, ...SEAT, hand: 'db', props: stool }, b: { L: 0, ua: 40, fa: 80, ...SEAT, ft: 40, hand: 'db', props: stool } },
+    crunch: { a: { L: -92, ua: 120, fa: 120, th: 132, sh: 22, ft: 85 }, b: { L: -50, ua: 112, fa: 112, th: 132, sh: 22, ft: 85 } },
+    bicycle_crunch: {
+      a: { L: -70, ua: -150, fa: 60, th: [150, 104], sh: [70, 104], ft: 150 },
+      b: { L: -70, ua: -150, fa: 60, th: [104, 150], sh: [104, 70], ft: 150 },
+    },
+    lying_leg_raise: { a: { L: -90, ua: 90, fa: 90, th: 96, sh: 96, ft: 170 }, b: { L: -90, ua: 90, fa: 90, th: 178, sh: 178, ft: -92 } },
+    side_plank: { a: { L: 72, ua: [0, 178], fa: [90, 178], th: -72, sh: -72, ft: 0 }, b: null },
+    dead_bug: {
+      a: { L: -90, ua: 180, fa: 180, th: 180, sh: 90, ft: 175 },
+      b: { L: -90, ua: [-100, 180], fa: [-100, 180], th: [100, 180], sh: [100, 90], ft: 175 },
+    },
+    mountain_climber: { a: pushA, b: { ...pushA, th: [40, -70], sh: [-40, -70], ft: [20, 10] } },
+    burpee: { a: { L: 50, ua: 10, fa: 10, ...squatB, th: 100 }, b: S({ ua: 172, fa: 176, th: -2, sh: -2, ft: 22, air: 170 }) },
   };
 
   // ---------- 움직임 화살표 ----------
@@ -334,6 +418,18 @@
     hanging_leg_raise: { key: 'foot', anchor: 'hand', bend: 0.3 }, russian_twist: { ...H_, bend: 0.4 },
     prone_y_raise: { ...F_, bend: -0.3 }, scap_pull_up: { key: 'shoulder', vec: [-120, 200], bend: 0 },
     farmer_carry: { from: [120, 120], to: [440, 120], bend: 0 }, shrug: { from: [-160, 120], to: [-160, 340], bend: 0 },
+    cable_lateral_raise: { ...F_, bend: -0.35 }, front_raise: { ...F_, bend: -0.35 }, arnold_press: { ...H_, bend: 0 }, upright_row: { ...F_, bend: 0 },
+    pike_push_up: { key: 'head', anchor: 'foot', bend: 0 }, wide_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, incline_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, close_grip_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 },
+    db_pullover: { ...H_, bend: 0.4 }, close_grip_bench: { ...H_, bend: 0 }, seated_cable_row: { ...H_, bend: 0 },
+    good_morning: { key: 'head', anchor: 'foot', bend: -0.3 }, back_extension: { key: 'head', anchor: 'foot', bend: 0.3 },
+    concentration_curl: { ...H_, bend: -0.4 }, preacher_curl: { ...F_, bend: -0.4 }, cable_curl: { ...F_, bend: -0.4 }, reverse_curl: { ...F_, bend: -0.4 },
+    wrist_curl: { ...H_, bend: -0.3 }, reverse_wrist_curl: { ...H_, bend: 0.3 }, bench_dip: { key: 'shoulder', anchor: 'foot', bend: 0 }, kickback: { ...F_, bend: 0.4 },
+    front_squat: { key: 'hip', anchor: 'foot', bend: 0.15 }, sumo_squat: { key: 'hip', anchor: 'foot', bend: 0 }, step_up: { key: 'hip', vec: [-160, 240], bend: 0.2 },
+    lateral_lunge: { key: 'hip', anchor: 'foot', bend: 0 }, reverse_lunge: { key: 'hip', anchor: 'foot', bend: 0 }, nordic_curl: { key: 'head', anchor: 'knee', bend: 0.3 },
+    wall_sit: { hold: [-60, 160] }, side_plank: { hold: [-60, 160] },
+    single_leg_calf_raise: { from: [-160, -400], to: [-160, -200], bend: 0 }, seated_calf_raise: { key: 'knee', vec: [0, 140], bend: 0 },
+    crunch: { key: 'head', anchor: 'foot', bend: 0.3 }, bicycle_crunch: { key: 'knee', anchor: 'hip', bend: 0.3 }, lying_leg_raise: { key: 'foot', anchor: 'hip', bend: 0.35 },
+    dead_bug: { ...H_, bend: 0.3 }, mountain_climber: { key: 'knee', anchor: 'hand', bend: 0 }, burpee: { key: 'hip', vec: [0, 300], bend: 0 },
   };
 
   function arrowSVG(p0, p1, bend, s) {

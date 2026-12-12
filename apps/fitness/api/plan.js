@@ -108,22 +108,10 @@ function cleanDumbbells(d) {
 }
 const fmtKg = (k) => `${k} kg`;
 const MNAME = { chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', abs: 'Abs', obliques: 'Obliques', traps: 'Traps', lats: 'Back', lowerback: 'Lower back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves' };
-// 목표: [{id, detail, text}] 순위대로. 모르는 id 는 버리고, 옛 글 목표(goal 문자열)는 한 줄씩 Custom 으로.
-function cleanGoals(goals, old) {
-  const out = [], seen = new Set();
-  const txt = (v, n) => String(v || '').replace(/[\r\n]+/g, ' ').slice(0, n).trim();
-  (Array.isArray(goals) ? goals : []).forEach((g) => {
-    if (!g || typeof g !== 'object' || out.length >= 6) return;
-    const id = String(g.id || '');
-    if (id === 'custom') { const text = txt(g.text, 120); if (text) out.push({ id, text, detail: txt(g.detail, 80) }); return; }
-    if (!COACH.GOALS[id] || seen.has(id)) return;
-    seen.add(id); out.push({ id, detail: txt(g.detail, 80) });
-  });
-  if (!out.length && old) String(old).split(/\n+/).map((l) => l.replace(/^[-*•\d.\s]+/, '').trim()).filter(Boolean).slice(0, 6).forEach((t) => out.push({ id: 'custom', text: t.slice(0, 120), detail: '' }));
-  return out;
-}
+// 목표: [{id, detail}] 순위대로(사람 그림에서 고른 근육). 옛 arms·legs 는 풀어서, 모르는 id 는 버린다(coach.js upgradeGoals).
+const cleanGoals = (goals) => COACH.upgradeGoals(goals).map((g) => ({ id: g.id, detail: g.detail.replace(/[\r\n]+/g, ' ').trim() }));
 // 목표 칸(빠진 핵심 운동)에 넣을 기본 양
-const DOSE = { lateral_raise: [3, '15', 6], rear_fly: [3, '15', 6], prone_y_raise: [3, '12', 0], scap_pull_up: [3, '10', 0], face_pull: [3, '15', 15], calf_raise: [3, '15', 0], plank: [3, '40s', 0] };
+const DOSE = { lateral_raise: [3, '15', 6], rear_fly: [3, '15', 6], prone_y_raise: [3, '12', 0], scap_pull_up: [3, '10', 0], face_pull: [3, '15', 15], calf_raise: [3, '15', 0], plank: [3, '40s', 0], side_plank: [3, '30s', 0], wall_sit: [3, '45s', 0], cable_lateral_raise: [3, '15', 5], single_leg_calf_raise: [3, '12', 0], seated_calf_raise: [3, '15', 0], wrist_curl: [3, '15', 6], reverse_wrist_curl: [3, '15', 4], nordic_curl: [3, '5', 0], crunch: [3, '15', 0], lying_leg_raise: [3, '12', 0], dead_bug: [3, '10', 0], bicycle_crunch: [3, '20', 0] };
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
@@ -165,7 +153,7 @@ module.exports = async (req, res) => {
         return { day, slot: slot + 1, type, to, reason: String((s && s.reason) || '').slice(0, 300) };
       }).filter(Boolean).slice(0, 4);
     };
-    const goals = cleanGoals(b.goals, b.goal);
+    const goals = cleanGoals(b.goals);
     const other = String(b.other || '').replace(/[\r\n]+/g, ' ').slice(0, 160).trim();
     const tg = COACH.goalTargets(goals);
     const ok = (id) => canDo(id, gear) && !tg.avoid.includes(id);
@@ -178,7 +166,6 @@ module.exports = async (req, res) => {
       ? `Dumbbells: an adjustable pair, ${dumbbells.min}-${dumbbells.max} kg in ${dumbbells.step} kg steps.`
       : `Dumbbells owned: ${dbList.map((p) => `${fmtKg(p.kg)} x${p.count}`).join(', ')}. A two-dumbbell move needs a pair of the same weight; one-dumbbell moves are ${COACH.ONE_DB.join(', ')}.`;
     const goalTxt = goals.length ? goals.map((g, r) => {
-      if (g.id === 'custom') return `#${r + 1} ${g.text}${g.detail ? ` (${g.detail})` : ''}`;
       const G = COACH.GOALS[g.id];
       const keys = G.key.map((grp) => grp.filter(ok)).filter((grp) => grp.length).map((grp) => grp.join(' or '));
       return `#${r + 1} ${G.label}${g.detail ? ` (${g.detail})` : ''}. ${G.rule}${keys.length ? ` Key exercises (one from each): ${keys.join('; ')}.` : ''}`;
@@ -233,7 +220,7 @@ module.exports = async (req, res) => {
         used.add(at.di + ':' + at.i);
         // 빈 칸(만들 때 모델이 덜 채운 칸)은 제안 대신 바로 채운다
         if (!cur) { to.why = why.slice(0, 240); pl[at.di].slots[at.i] = to; return; }
-        out.push({ day: LETTERS[at.di], slot: at.i + 1, type: 'swap', to, reason: `${why}${cur ? (tg.avoid.includes(cur.id) ? ` ${EX[cur.id].name} works against your trap goals.` : ` ${EX[cur.id].name} helps your goals least.`) : ''} ${name} ${was} → ${was + sets} sets/week.`.slice(0, 300), _cur: cur });
+        out.push({ day: LETTERS[at.di], slot: at.i + 1, type: 'swap', to, reason: `${why}${cur ? (tg.avoid.includes(cur.id) ? ` ${EX[cur.id].name} works against your goals.` : ` ${EX[cur.id].name} helps your goals least.`) : ''} ${name} ${was} → ${was + sets} sets/week.`.slice(0, 300), _cur: cur });
       };
       const seenKey = new Set();
       gc.missing.filter((x) => x.rank <= 2 && !seenKey.has(x.options[0]) && seenKey.add(x.options[0])).slice(0, 2).forEach((x) => add(x.options[0], `${COACH.GOALS[x.goal].label} (#${x.rank + 1}) has no ${EX[x.options[0]].name}.`));
