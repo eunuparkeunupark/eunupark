@@ -75,40 +75,26 @@
     return kg;
   }
 
-  /* ---------- 목표(골라서 순위를 매김) ----------
+  /* ---------- 목표(사람 그림에서 부위를 골라 순위를 매김, body.js) ----------
      m: 목표 부위와 비중(1 = 그 목표의 주 부위), key: 운동 묶음 목록 — 묶음마다 하나는 플랜에 있어야 함(기구가 되면),
      avoid: 빼야 할 운동, aim: 반복 범위 성격, rule: 모델에게 주는 한 줄 */
   const VPULL = ['pull_up', 'chin_up', 'lat_pulldown', 'inverted_row'];
   const ROW = ['db_row', 'bb_row', 'inverted_row'];
-  const LOWTRAP = ['prone_y_raise', 'face_pull', 'rear_fly', 'scap_pull_up'];
   const GOALS = {
-    shoulders: { g: 'Body', label: 'Wider shoulders', aim: 'size', m: { shoulders: 1, lats: 0.5 }, key: [['lateral_raise'], VPULL.concat(ROW)],
+    shoulders: { label: 'Wider shoulders', aim: 'size', m: { shoulders: 1, lats: 0.5 }, key: [['lateral_raise'], VPULL.concat(ROW)],
       rule: 'Side delts make the shoulders look wider: lateral raises on 2-3 days, 12-20 controlled reps, plus vertical pulls for back width.' },
-    back: { g: 'Body', label: 'Wider back', aim: 'size', m: { lats: 1, shoulders: 0.3 }, key: [VPULL, ROW],
+    back: { label: 'Wider back', aim: 'size', m: { lats: 1, shoulders: 0.3 }, key: [VPULL, ROW],
       rule: 'Back width comes from the lats: vertical pulls and rows on at least 2 days.' },
-    chest: { g: 'Body', label: 'Bigger chest', aim: 'size', m: { chest: 1, triceps: 0.3 }, key: [['bench_press', 'db_bench', 'incline_db_press', 'dips', 'deep_push_up', 'push_up', 'decline_push_up']],
+    chest: { label: 'Bigger chest', aim: 'size', m: { chest: 1, triceps: 0.3 }, key: [['bench_press', 'db_bench', 'incline_db_press', 'dips', 'deep_push_up', 'push_up', 'decline_push_up']],
       rule: 'A heavy press and a stretch-focused move (fly, deep push-up or dip) for the chest.' },
-    arms: { g: 'Body', label: 'Bigger arms', aim: 'size', m: { biceps: 1, triceps: 1, forearms: 0.3 }, key: [['db_curl', 'bb_curl', 'hammer_curl'], ['oh_tri_ext', 'skull_crusher', 'tri_pushdown', 'diamond_push_up', 'dips']],
+    arms: { label: 'Bigger arms', aim: 'size', m: { biceps: 1, triceps: 1, forearms: 0.3 }, key: [['db_curl', 'bb_curl', 'hammer_curl'], ['oh_tri_ext', 'skull_crusher', 'tri_pushdown', 'diamond_push_up', 'dips']],
       rule: 'Direct curls and triceps extensions; overhead extensions grow the long head of the triceps.' },
-    core: { g: 'Body', label: 'Abs and core', aim: 'size', m: { abs: 1, obliques: 0.6 }, key: [['hanging_leg_raise', 'plank', 'russian_twist']],
+    core: { label: 'Abs and core', aim: 'size', m: { abs: 1, obliques: 0.6 }, key: [['hanging_leg_raise', 'plank', 'russian_twist']],
       rule: 'Weighted or hard core moves 2-3 times a week; visible abs also need low body fat.' },
-    legs: { g: 'Body', label: 'Bigger legs', aim: 'size', m: { quads: 1, hamstrings: 0.8, glutes: 0.6, calves: 0.3 }, key: [['back_squat', 'goblet_squat', 'bulgarian_split', 'leg_press', 'walking_lunge'], ['rdl', 'db_rdl', 'deadlift']],
+    legs: { label: 'Bigger legs', aim: 'size', m: { quads: 1, hamstrings: 0.8, glutes: 0.6, calves: 0.3 }, key: [['back_squat', 'goblet_squat', 'bulgarian_split', 'leg_press', 'walking_lunge'], ['rdl', 'db_rdl', 'deadlift']],
       rule: 'A squat pattern and a hinge pattern every week, both taken close to failure.' },
-    glutes: { g: 'Body', label: 'Glutes', aim: 'size', m: { glutes: 1, hamstrings: 0.4 }, key: [['hip_thrust', 'glute_bridge'], ['rdl', 'db_rdl', 'bulgarian_split']], rule: 'Hip thrusts or bridges plus a deep lunge or hinge.' },
-    calves: { g: 'Body', label: 'Calves', aim: 'size', m: { calves: 1 }, key: [['calf_raise']], rule: 'Slow calf raises with a full stretch, on 2-3 days.' },
-    jump: { g: 'Aim', label: 'Jump higher', aim: 'power', m: { quads: 0.7, glutes: 0.7, calves: 0.7, hamstrings: 0.5 }, key: [['box_jump', 'depth_jump', 'broad_jump', 'jump_squat'], ['back_squat', 'bulgarian_split', 'goblet_squat', 'rdl', 'db_rdl'], ['pogo_hops', 'calf_raise']],
-      rule: 'Jumps first in the session while fresh (3-5 reps, full rest), then heavy squats or hinges and calf/ankle work.' },
-    stamina: { g: 'Aim', label: 'Stamina', aim: 'endurance', m: {}, key: [['jump_squat', 'pogo_hops', 'broad_jump', 'walking_lunge', 'split_squat_bw']],
-      rule: 'Short rests (60-90 s), some 15-20 rep sets of big moves, and one conditioning finisher per day. Count any sports listed as conditioning and leg load.' },
-    strength: { g: 'Aim', label: 'Strength', aim: 'strength', m: {}, key: [], rule: 'The first move each day is a heavy compound for 3-6 reps with long rests.' },
-    lean: { g: 'Aim', label: 'Lean muscle', aim: 'size', all: 10, m: {}, key: [], rule: 'Gain muscle without fat: every major muscle at least 10 sets a week, 6-12 reps near failure, add load or reps weekly.' },
-    toned: { g: 'Aim', label: 'Toned all over', aim: 'lean', all: 8, m: {}, key: [], rule: 'Whole-body coverage each week with compound moves, 8-15 reps.' },
-    fatloss: { g: 'Aim', label: 'Lose fat', aim: 'lean', all: 6, m: {}, key: [], rule: 'Keep the heavy compounds to hold muscle, train with short rests; diet does most of the fat loss.' },
-    flat_traps: { g: 'Fix', label: 'Flatter traps', aim: 'posture', m: { shoulders: 0.3 }, key: [LOWTRAP], avoid: ['shrug', 'farmer_carry', 'deadlift'],
-      rule: 'Upper traps look big when they take over. No shrugs or heavy carries; build side and rear delts and lower traps. Lateral raises stay in: shoulders down, lead with the elbows, stop at shoulder height.' },
-    trap_pain: { g: 'Fix', label: 'Trap or neck pain', aim: 'pain', m: {}, key: [LOWTRAP], avoid: ['shrug', 'farmer_carry', 'deadlift'],
-      rule: 'Light lower-trap and shoulder-blade control work on most days (2-3 sets of 10-15 slow reps), no shrugging, overhead pressing moderate and pain-free.' },
-    posture: { g: 'Fix', label: 'Better posture', aim: 'posture', m: { lats: 0.4, shoulders: 0.3 }, key: [LOWTRAP, ROW], rule: 'About 1.5 pulling sets for every pushing set; rear delts and lower traps every week.' },
+    glutes: { label: 'Glutes', aim: 'size', m: { glutes: 1, hamstrings: 0.4 }, key: [['hip_thrust', 'glute_bridge'], ['rdl', 'db_rdl', 'bulgarian_split']], rule: 'Hip thrusts or bridges plus a deep lunge or hinge.' },
+    calves: { label: 'Calves', aim: 'size', m: { calves: 1 }, key: [['calf_raise']], rule: 'Slow calf raises with a full stretch, on 2-3 days.' },
   };
   // 순위별 주간 세트 목표(그 목표의 주 부위 기준)
   const RANK_SETS = [[16, 20], [12, 16], [10, 12]];
