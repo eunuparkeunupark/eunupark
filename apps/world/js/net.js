@@ -98,6 +98,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       name: m.name ?? r.name, handle: m.handle ?? r.handle, look: lookStr(m.look ?? m.lk) ?? r.look,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
       hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, swing: +m.sw || 0, pitch: +m.pt || 0, wet: Math.max(0, Math.min(1, +m.wt || 0)), shake: +m.sk || 0, at: Date.now(), p2p,
+      sa: p2p && m.sa != null ? +m.sa || 0 : null, sv: p2p ? +m.sv || 0 : 0, // 그네 각·각속도(날 때는 도는 각)
       cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
     });
     remote.set(uid, r);
@@ -137,7 +138,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null };
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}) };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

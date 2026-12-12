@@ -2,7 +2,7 @@
 // 비트를 고르면 공연이 시작된다. 공연자는 1인칭으로 서고, 공중에 뜬 패널(재생바·시간·톱니)과 End 를 가운데 + 로 조준해 누른다.
 // 소리: 비트 + 오토튠한 목소리를 공연자 쪽에서 섞어 음성 트랙으로 보낸다(net.stage). 관객은 가까이 오면 BGM 이 꺼지고 C 로 박수.
 import * as THREE from 'three';
-import { mk, lit, at, textTexture } from './gfx.js';
+import { mk, lit, at, textTexture, canvasTex, rng } from './gfx.js';
 import { BEATS, beatById, loadBeat, scaleOf } from './beats.js';
 
 // 무대: 가운데 (x, z), 폭 w(x), 깊이 d(z), 높이 h. 앞(관객 쪽)은 +z
@@ -37,61 +37,162 @@ export const onStage = (x, z, m = 0) => Math.abs(x - S.x) < S.w / 2 + STEP_W * S
 export function buildConcert(statics, scene) {
   const colliders = [], rects = [];
   const add = (o) => (statics.add(o), o);
-  const wood = lit('#b98d62', { rough: 0.8 }), woodDark = lit('#9a724c', { rough: 0.85 });
-  const red = lit('#d40d0d', { rough: 0.9 }), deep = lit('#360303', { rough: 0.95 }), black = lit('#151515', { rough: 0.6 }), grey = lit('#3a3a3a', { rough: 0.5 });
-  // 무대 바닥과 계단
-  add(at(mk(new THREE.BoxGeometry(S.w, S.h, S.d), wood), S.x, S.h / 2, S.z));
+  const std = (o) => new THREE.MeshStandardMaterial(o);
+  // ── 재질: 무대 판자, 검은 스커트 천, 은색 트러스, 벨벳 커튼, 스피커 그릴 ──
+  const plank = std({ roughness: 0.7, map: canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = '#7a5a3c'; x.fillRect(0, 0, w, h); const r = rng(41), bh = h / 8;
+    for (let i = 0; i < 8; i++) for (let xx = -(i % 2) * 96; xx < w; xx += 192) {
+      x.fillStyle = `hsl(${26 + r() * 6},${34 + r() * 10}%,${30 + r() * 9}%)`; x.fillRect(xx + 2, i * bh + 2, 188, bh - 4);
+      for (let k = 0; k < 10; k++) { x.strokeStyle = `rgba(40,22,10,${0.08 + r() * 0.12})`; x.lineWidth = 1; const yy = i * bh + 4 + r() * (bh - 8); x.beginPath(); x.moveTo(xx + 4, yy); x.bezierCurveTo(xx + 60, yy + (r() - 0.5) * 6, xx + 130, yy + (r() - 0.5) * 6, xx + 186, yy); x.stroke(); }
+    }
+  }, { repeat: [3, 1.5] }) });
+  const skirt = std({ roughness: 1, color: '#ffffff', map: canvasTex(256, 64, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, i % 2 ? '#0c0c0c' : '#222222'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  }, { repeat: [10, 1] }) });
+  const deckMats = [skirt, skirt, plank, skirt, skirt, skirt];
+  const deck = (g) => { const m = new THREE.Mesh(g, deckMats); m.castShadow = m.receiveShadow = true; return m; };
+  const silver = std({ color: '#c7cace', metalness: 0.85, roughness: 0.32 });
+  const black = std({ color: '#131313', roughness: 0.55 }), dark = std({ color: '#262626', roughness: 0.5, metalness: 0.3 });
+  const grill = std({ roughness: 0.8, map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#1b1b1b'; x.fillRect(0, 0, w, h); x.fillStyle = '#070707'; for (let yy = 2; yy < h; yy += 6) for (let xx = (yy / 6) % 2 ? 3 : 0; xx < w; xx += 6) { x.beginPath(); x.arc(xx, yy, 1.6, 0, 7); x.fill(); } }, { repeat: [2, 2] }) });
+  const velvet = std({ color: '#b30b12', roughness: 0.95, side: THREE.DoubleSide });
+  // ── 무대 바닥(판자 위·검은 천 옆)과 계단, 앞 가장자리 흰 띠 ──
+  add(at(deck(new THREE.BoxGeometry(S.w, S.h, S.d)), S.x, S.h / 2, S.z));
+  add(at(mk(new THREE.BoxGeometry(S.w + 0.02, 0.035, 0.06), lit('#d8d8d8')), S.x, S.h - 0.017, FRONT + 0.005));
   for (const sd of [-1, 1]) for (let i = 0; i < STEPS; i++) {
     const hh = (S.h * (STEPS - i)) / (STEPS + 1);
-    add(at(mk(new THREE.BoxGeometry(STEP_W, hh, S.d), i % 2 ? wood : woodDark), S.x + sd * (S.w / 2 + STEP_W * (i + 0.5)), hh / 2, S.z));
+    add(at(deck(new THREE.BoxGeometry(STEP_W, hh, S.d)), S.x + sd * (S.w / 2 + STEP_W * (i + 0.5)), hh / 2, S.z));
+    add(at(mk(new THREE.BoxGeometry(0.035, 0.03, S.d), lit('#e0c341')), S.x + sd * (S.w / 2 + STEP_W * (i + 1) - 0.02), hh - 0.012, S.z)); // 계단 끝 노란 띠
   }
-  // 뒤판: 가운데 진한 빨강, 양옆 빨간 커튼(주름)
-  const BH = 4.6, BW = 9.2, top = S.h + BH;
-  add(at(mk(new THREE.BoxGeometry(BW, BH, 0.25), deep), S.x, S.h + BH / 2, BACK + 0.15));
-  for (const sd of [-1, 1]) {
-    for (let i = 0; i < 9; i++) {
-      const c = mk(new THREE.CylinderGeometry(0.17, 0.17, BH, 10), red);
-      add(at(c, S.x + sd * (BW / 2 - 0.15 - i * 0.27), S.h + BH / 2, BACK + 0.4 + (i % 2) * 0.08));
+  // ── 트러스(은색 사각 격자): 무대 네 귀퉁이 기둥 + 위 사각 틀 ──
+  const TT = S.h + 6.2, TS = 0.32, chord = new THREE.CylinderGeometry(0.028, 0.028, 1, 6), lace = new THREE.CylinderGeometry(0.013, 0.013, 1, 5);
+  const rod = (g, a, b, geo) => { const m = new THREE.Mesh(geo, silver); const d = b.clone().sub(a); m.scale.y = d.length(); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; g.add(m); };
+  function truss(a, b) { // a→b 를 따라가는 사각 트러스
+    const g = new THREE.Group(), dir = b.clone().sub(a), len = dir.length(); dir.normalize();
+    const u = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), v = new THREE.Vector3().crossVectors(dir, u).normalize(); u.crossVectors(v, dir).normalize();
+    const cs = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([p, q]) => u.clone().multiplyScalar(p * TS / 2).add(v.clone().multiplyScalar(q * TS / 2)));
+    for (const c of cs) rod(g, a.clone().add(c), b.clone().add(c), chord);
+    const n = Math.max(1, Math.round(len / 0.45));
+    for (let i = 0; i < n; i++) for (let f = 0; f < 4; f++) {
+      const c0 = cs[f], c1 = cs[(f + 1) % 4], t0 = (i / n) * len, t1 = ((i + 1) / n) * len;
+      const p0 = a.clone().addScaledVector(dir, t0).add(i % 2 ? c0 : c1), p1 = a.clone().addScaledVector(dir, t1).add(i % 2 ? c1 : c0);
+      rod(g, p0, p1, lace);
     }
+    return add(g);
   }
-  // 간판: 흰 판 + 빨간 글씨
-  const signT = textTexture([{ t: 'EUNUPARK', font: 500, size: 92 }, { t: 'CONCERT', font: 800, size: 104 }], { w: 1024, h: 300, bg: '#ffffff', color: '#d40d0d' });
-  const signM = new THREE.MeshStandardMaterial({ map: signT, roughness: 0.8 });
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.4, 1.9, 0.3), [lit('#f2f2f2'), lit('#f2f2f2'), lit('#f2f2f2'), lit('#f2f2f2'), signM, lit('#f2f2f2')]);
-  sign.castShadow = sign.receiveShadow = true; add(at(sign, S.x, top + 0.95, BACK + 0.2));
-  // 스피커(검은 상자 + 콘 두 개). 위 둘은 커튼에 비스듬히, 아래 둘은 무대 앞 양쪽
-  const cone = new THREE.CylinderGeometry(0.22, 0.26, 0.06, 24).rotateX(Math.PI / 2), cap = new THREE.CylinderGeometry(0.08, 0.08, 0.08, 16).rotateX(Math.PI / 2);
-  const ring = lit('#bdbdbd', { flat: false, rough: 0.4 });
-  function speaker(w, h, dd) {
-    const g = new THREE.Group();
-    g.add(mk(new THREE.BoxGeometry(w, h, dd), black));
-    for (const yy of [h * 0.22, -h * 0.22]) {
-      g.add(at(mk(new THREE.TorusGeometry(0.25, 0.035, 8, 24), ring), 0, yy, dd / 2 + 0.01));
-      g.add(at(mk(cone, grey), 0, yy, dd / 2 - 0.01));
-      g.add(at(mk(cap, ring), 0, yy, dd / 2 + 0.02));
-    }
-    return g;
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const TX = S.w / 2 - 0.3, TZ0 = BACK + 0.25, TZ1 = FRONT - 0.3;
+  for (const sx of [-1, 1]) for (const tz of [TZ0, TZ1]) {
+    truss(V(S.x + sx * TX, S.h, tz), V(S.x + sx * TX, TT + TS / 2, tz));
+    add(at(mk(new THREE.BoxGeometry(0.6, 0.03, 0.6), dark), S.x + sx * TX, S.h + 0.015, tz)); // 받침판
+    colliders.push({ x: S.x + sx * TX, z: tz, r: 0.28 });
   }
+  for (const tz of [TZ0, TZ1]) truss(V(S.x - TX - TS / 2, TT, tz), V(S.x + TX + TS / 2, TT, tz));
+  for (const sx of [-1, 1]) truss(V(S.x + sx * TX, TT, TZ0 + TS / 2), V(S.x + sx * TX, TT, TZ1 - TS / 2));
+  // ── 뒤: 검은 벽, 가운데 LED 화면(살아 있음), 양옆 주름진 벨벳 커튼과 위 가림막 ──
+  const BW = 10.4, BH = 5.2, top = S.h + BH;
+  add(at(mk(new THREE.BoxGeometry(BW, BH, 0.2), black), S.x, S.h + BH / 2, BACK + 0.12));
+  const SW = 6.0, SH = 3.4, SY = S.h + 0.45 + SH / 2;
+  add(at(mk(new THREE.BoxGeometry(SW + 0.24, SH + 0.24, 0.12), dark), S.x, SY, BACK + 0.25));
+  const scv = document.createElement('canvas'); scv.width = 640; scv.height = 360;
+  const stex = new THREE.CanvasTexture(scv); stex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
+  screen.position.set(S.x, SY, BACK + 0.32); scene.add(screen);
+  function curtain(w, h, folds, amp) {
+    const g = new THREE.PlaneGeometry(w, h, folds * 8, 1), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), k = (x / w + 0.5) * folds * Math.PI * 2; p.setZ(i, Math.sin(k) * amp + (p.getY(i) < 0 ? Math.sin(k * 0.5) * amp * 0.4 : 0)); }
+    g.computeVertexNormals(); return g;
+  }
+  for (const sd of [-1, 1]) { const c = mk(curtain(2.1, BH, 6, 0.09), velvet); c.position.set(S.x + sd * (BW / 2 - 1.05), S.h + BH / 2, BACK + 0.42); add(c); }
+  { const c = mk(curtain(BW, 0.85, 22, 0.07), velvet); c.position.set(S.x, top - 0.42, BACK + 0.5); add(c); }
+  add(at(mk(new THREE.BoxGeometry(BW, 0.08, 0.12), lit('#d4af37', { flat: false, rough: 0.35 })), S.x, top - 0.02, BACK + 0.55)); // 금색 봉
+  rects.push({ x0: S.x - BW / 2 - 0.2, x1: S.x + BW / 2 + 0.2, z0: BACK - 0.2, z1: BACK + 0.62 });
+  // ── 간판: 위 트러스 앞에 매단 흰 판 + 빨간 글씨 + 둘레 전구 ──
+  const signT = textTexture([{ t: 'EUNUPARK', font: 500, size: 92 }, { t: 'CONCERT', font: 900, size: 112 }], { w: 1024, h: 300, bg: '#ffffff', color: '#d40d0d' });
+  const signM = std({ map: signT, roughness: 0.6 }), white = lit('#f4f4f4');
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.0, 0.22), [white, white, white, white, signM, white]); sign.castShadow = true;
+  sign.position.set(S.x, TT - 0.35 + 1.25, TZ1 + 0.05); add(sign);
+  const bulbM = std({ color: '#fff1c8', emissive: '#ffcf6a', emissiveIntensity: 1.6, roughness: 0.3 }), bulbG = new THREE.SphereGeometry(0.045, 8, 6);
+  for (let i = 0; i <= 30; i++) for (const yy of [-1.07, 1.07]) add(at(mk(bulbG, bulbM, { cast: false }), S.x - 3.85 + (7.7 * i) / 30, sign.position.y + yy, TZ1 + 0.18));
+  for (let i = 1; i < 9; i++) for (const xx of [-3.92, 3.92]) add(at(mk(bulbG, bulbM, { cast: false }), S.x + xx, sign.position.y - 1.07 + (2.14 * i) / 9, TZ1 + 0.18));
+  // ── 스피커: 앞 트러스에 매단 라인 어레이(J 모양) + 무대 앞 양쪽 스택 + 공연자 앞 모니터 ──
+  const cab = (w, h, d) => { const g = new THREE.Group(); g.add(mk(new THREE.BoxGeometry(w, h, d), black)); const f = mk(new THREE.PlaneGeometry(w - 0.05, h - 0.05), grill); f.position.z = d / 2 + 0.003; g.add(f); return g; };
   for (const sd of [-1, 1]) {
-    const up = speaker(0.8, 1.25, 0.55); up.position.set(S.x + sd * (BW / 2 - 0.7), S.h + BH - 0.95, BACK + 0.85); up.rotation.set(0.12, -sd * 0.25, sd * 0.32); add(up);
-    const lo = speaker(0.95, 1.35, 0.6); lo.position.set(S.x + sd * (S.w / 2 - 0.75), S.h + 0.675, FRONT - 0.55); add(lo);
-    rects.push({ x0: lo.position.x - 0.5, x1: lo.position.x + 0.5, z0: lo.position.z - 0.32, z1: lo.position.z + 0.32 });
+    const arr = new THREE.Group(); arr.position.set(S.x + sd * (TX + 0.85), TT - 0.2, TZ1 + 0.1); add(arr);
+    rod(arr, V(0, 0, 0), V(0, 0.22, 0), chord); // 매다는 쇠
+    let y = -0.05, a = 0;
+    for (let i = 0; i < 7; i++) { const c = cab(1.0, 0.28, 0.6); a += i < 3 ? 0.02 : 0.07; y -= 0.29; c.position.set(0, y, Math.sin(a) * 0.3); c.rotation.x = a; c.rotation.y = -sd * 0.18; arr.add(c); }
+    // 무대 위 앞 양쪽: 서브 + 위 스피커(콘 둘)
+    const st = new THREE.Group(); st.position.set(S.x + sd * (S.w / 2 - 0.75), S.h, FRONT - 0.55); add(st);
+    const sub = cab(0.95, 0.75, 0.62); sub.position.y = 0.375; st.add(sub);
+    const hi = cab(0.75, 0.95, 0.5); hi.position.y = 0.75 + 0.475; hi.rotation.y = -sd * 0.12; st.add(hi);
+    for (const yy of [0.2, -0.22]) { const c = mk(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 24).rotateX(Math.PI / 2), dark); c.position.set(0, yy, 0.27); hi.add(c); }
+    rects.push({ x0: st.position.x - 0.5, x1: st.position.x + 0.5, z0: st.position.z - 0.32, z1: st.position.z + 0.32 });
+    // 바닥 모니터(공연자를 향해 비스듬히)
+    const mon = cab(0.6, 0.32, 0.42); mon.position.set(S.x + sd * 0.95, S.h + 0.18, FRONT - 0.35); mon.rotation.set(-0.55, Math.PI + sd * 0.25, 0); add(mon);
   }
-  rects.push({ x0: S.x - BW / 2 - 0.3, x1: S.x + BW / 2 + 0.3, z0: BACK - 0.2, z1: BACK + 0.62 }); // 뒤판·커튼
-  // 마이크 스탠드(받침·대·마이크)
+  // ── 마이크 스탠드(받침·대·붐·마이크) ──
   const stand = new THREE.Group(); stand.position.set(MIC.x, S.h, MIC.z);
-  stand.add(at(mk(new THREE.BoxGeometry(0.42, 0.05, 0.28), black), 0, 0.025, 0));
-  stand.add(at(mk(new THREE.CylinderGeometry(0.018, 0.018, 1.2, 8), grey), 0, 0.62, 0));
-  const head = new THREE.Group(); head.position.set(0, 1.22, 0.02); head.rotation.x = -0.55; stand.add(head);
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; const leg = mk(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), dark); leg.position.set(Math.sin(a) * 0.12, 0.06, Math.cos(a) * 0.12); leg.rotation.set(Math.cos(a) * 1.15, 0, -Math.sin(a) * 1.15); stand.add(leg); }
+  stand.add(at(mk(new THREE.CylinderGeometry(0.016, 0.016, 1.2, 8), dark), 0, 0.68, 0));
+  const head = new THREE.Group(); head.position.set(0, 1.26, 0.03); head.rotation.x = -0.55; stand.add(head);
   head.add(mk(new THREE.CylinderGeometry(0.026, 0.02, 0.17, 12), black));
-  head.add(at(mk(new THREE.SphereGeometry(0.04, 14, 10), lit('#8a8a8a', { flat: false, rough: 0.35 })), 0, 0.12, 0));
+  head.add(at(mk(new THREE.SphereGeometry(0.042, 14, 10), std({ color: '#9a9a9a', metalness: 0.8, roughness: 0.35 })), 0, 0.12, 0));
   add(stand);
   colliders.push({ x: MIC.x, z: MIC.z, r: 0.08 });
-  // 무대 위 조명 막대(공연 중이면 빛난다)
-  const glow = new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffcc55', emissiveIntensity: 0.05, roughness: 0.4 });
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(BW - 1, 0.12, 0.12), glow); bar.position.set(S.x, top - 0.15, BACK + 0.7); scene.add(bar);
-  for (const sd of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, S.d - 1.5), glow); l.position.set(S.x + sd * (S.w / 2 - 0.1), S.h + 0.06, S.z); scene.add(l); }
-  return { colliders, rects, glow, micHead: head };
+  // ── 조명: 앞 트러스에 매단 PAR 등 6개(공연 중이면 색 빛줄기가 무대를 훑는다) + 무대 앞 띠 ──
+  const glow = std({ color: '#fff3c4', emissive: '#ffcc55', emissiveIntensity: 0.05, roughness: 0.4 });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(S.w - 0.4, 0.05, 0.05), glow); strip.position.set(S.x, S.h - 0.06, FRONT + 0.03); scene.add(strip);
+  const lights = [];
+  const coneG = new THREE.CylinderGeometry(0.08, 1.25, 1, 24, 1, true).translate(0, -0.5, 0);
+  for (let i = 0; i < 6; i++) {
+    const lx = S.x - 4.5 + i * 1.8;
+    const can = new THREE.Group(); can.position.set(lx, TT - TS / 2 - 0.18, TZ1); scene.add(can);
+    const body = mk(new THREE.CylinderGeometry(0.13, 0.1, 0.34, 14), black); body.rotation.x = Math.PI / 2; can.add(body);
+    const yoke = mk(new THREE.TorusGeometry(0.17, 0.015, 6, 16, Math.PI), dark); yoke.rotation.z = Math.PI; can.add(yoke);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), new THREE.MeshBasicMaterial({ color: '#333333', toneMapped: false })); lens.position.z = 0.175; can.add(lens);
+    const beam = new THREE.Mesh(coneG, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    beam.scale.y = 6.2; beam.rotation.x = Math.PI / 2; beam.position.z = 0.18; beam.visible = false; can.add(beam);
+    lights.push({ can, lens, beam, ph: i * 1.1, hue: i / 6 });
+  }
+  // LED 화면 그리기: 평소에는 로고, 공연 중에는 색이 흐르고 막대가 소리에 맞춰 뛴다
+  let drawAt = 0, lvl = 0;
+  function paintScreen(t, live, level, title) {
+    const x = scv.getContext('2d'), w = 640, h = 360;
+    if (!live) {
+      const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#16030a'); g.addColorStop(1, '#2a0610'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < w; i += 4) x.fillRect(i, 0, 1, h);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.font = '900 64px Inter, system-ui, sans-serif'; x.fillText('EUNUPARK', w / 2, h / 2 - 34);
+      x.fillStyle = '#ff2d3a'; x.font = '900 72px Inter, system-ui, sans-serif'; x.fillText('CONCERT', w / 2, h / 2 + 40);
+    } else {
+      const hu = (t * 25) % 360, g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, `hsl(${hu},80%,22%)`); g.addColorStop(1, `hsl(${(hu + 90) % 360},80%,12%)`); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      const n = 24, bw = w / n;
+      for (let i = 0; i < n; i++) {
+        const v = Math.max(0.05, Math.min(1, level * (0.55 + 0.45 * Math.sin(t * 7 + i * 0.9) * Math.sin(t * 3.1 + i * 0.37)) + 0.06 * Math.sin(t * 5 + i)));
+        x.fillStyle = `hsl(${(hu + i * 8) % 360},90%,60%)`; x.fillRect(i * bw + 3, h - v * h * 0.8, bw - 6, v * h * 0.8);
+      }
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,.92)'; x.font = '900 46px Inter, system-ui, sans-serif'; x.fillText(title || 'LIVE', w / 2, 52);
+    }
+    stex.needsUpdate = true;
+  }
+  paintScreen(0, false, 0);
+  let wasLive = false;
+  return {
+    colliders, rects, glow, micHead: head,
+    // 매 프레임: live = 누군가 공연 중, level = 소리 크기(0..1)
+    animate(dt, t, live, level, title) {
+      glow.emissiveIntensity += ((live ? 2.2 : 0.05) - glow.emissiveIntensity) * Math.min(1, dt * 4);
+      lvl += (level - lvl) * Math.min(1, dt * 12);
+      if (live || wasLive) { drawAt -= dt; if (drawAt <= 0 || live !== wasLive) { drawAt = 1 / 15; paintScreen(t, live, lvl, title); } }
+      wasLive = live;
+      for (const L of lights) {
+        L.beam.visible = live;
+        const k = live ? 1 : 0;
+        L.can.rotation.set(-0.55 + Math.sin(t * 0.9 + L.ph) * 0.25 * k, Math.sin(t * 0.6 + L.ph * 1.7) * 0.45 * k, 0);
+        if (live) { const c = new THREE.Color().setHSL((L.hue + t * 0.05) % 1, 0.9, 0.55); L.beam.material.color.copy(c); L.beam.material.opacity = 0.07 + lvl * 0.12; L.lens.material.color.copy(c); }
+        else L.lens.material.color.set('#333333');
+      }
+    },
+  };
 }
 
 // ── 공연 ──
@@ -135,6 +236,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
       st.bus = c.createGain(); st.bus.gain.value = 0.6;     // 보내는 비트
       st.mon = c.createGain(); st.mon.gain.value = 0.8;      // 내 스피커로 듣는 비트
       st.bus.connect(st.mon).connect(c.destination);
+      st.an = c.createAnalyser(); st.an.fftSize = 512; st.bus.connect(st.an);
     }
     if (st.workletOk == null) {
       try { await c.audioWorklet.addModule(new URL('./autotune-worklet.js', import.meta.url).href); st.workletOk = true; } catch (e) { console.warn('autotune', e); st.workletOk = false; }
@@ -235,7 +337,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     e.fillStyle = '#fff'; e.font = '800 70px Inter, system-ui, sans-serif'; e.textAlign = 'center'; e.textBaseline = 'middle'; e.fillText('End', 192, 86);
     etex.needsUpdate = true;
   }
-  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), abuf = new Uint8Array(512); let tt = 0;
   function aimAt(ndc) {
     if (!st.me || !ndc) return '';
     v2.set(ndc.x, ndc.y); ray.setFromCamera(v2, camera);
@@ -277,7 +379,12 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
       // 둘이 동시에 시작하면 uid 작은 쪽만 남는다
       if (st.me && performerUid() !== me.uid) { say && say('Someone else is performing'); end(); }
       const live = st.me || taken();
-      built.glow.emissiveIntensity += ((live ? 2.2 : 0.05) - built.glow.emissiveIntensity) * Math.min(1, dt * 4);
+      const pu = performerUid(), pr = pu && pu !== me.uid ? net.remote.get(pu) : null;
+      let level = 0;
+      if (st.me && st.an) { st.an.getByteTimeDomainData(abuf); let q = 0; for (const v of abuf) { const z = (v - 128) / 128; q += z * z; } level = Math.min(1, Math.sqrt(q / abuf.length) * 4); }
+      else if (pr) level = Math.min(1, (pr.heard || pr.lvl || 0) * 1.4 + (pr.cc && pr.cc.on ? 0.25 : 0));
+      const bt = st.me ? st.beat : pr && pr.cc ? beatById(pr.cc.b) : null;
+      tt += dt; built.animate(dt, tt, live, level, bt ? bt.name.toUpperCase() : 'LIVE');
       panel.visible = endP.visible = st.me;
       if (!st.me) return;
       hov = aimAt(ndc).split(':')[0];

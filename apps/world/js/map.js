@@ -11,6 +11,7 @@ import { buildCourt, COURT } from './court.js';
 import { addFace } from './cat.js';
 import { K, SDX } from './layout.js';
 import { concertClear, onStage } from './concert.js';
+import { onPlay } from './swings.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
@@ -223,6 +224,7 @@ export function buildMap(scene) {
     if (((x - POND.x) / (POND.rx + 1.5 + m)) ** 2 + ((z - POND.z) / (POND.rz + 1.5 + m)) ** 2 < 1) return true;
     if (x > 82.4 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
     if (onStage(x, z, m)) return true; // 콘서트 무대(concert.js)
+    if (onPlay(x, z, m + 1)) return true; // 놀이터(swings.js)
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
     const ax = Math.abs(x), az = Math.abs(z); // 둘레길
     let dl;

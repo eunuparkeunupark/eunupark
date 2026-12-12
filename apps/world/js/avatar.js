@@ -293,6 +293,9 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       if (ps === 'clap') { A.clapT = (A.clapT || 0) + dt; const b = Math.abs(Math.sin(A.clapT * Math.PI / 0.26)); lx = -1.45; rx = -1.45; lz = -0.2 + b * 0.75; rz = 0.2 - b * 0.75; }
       else A.clapT = 0;
       if (ps === 'sing') { rx = -2.0; rz = -0.45; lx = Math.min(lx, -1.2); lz = 0.3; }
+      // 그네: 두 손으로 줄을 잡는다 / 날아갈 때: 팔다리를 허우적
+      if (ps === 'swingH') { lx = rx = -2.55; lz = 0.08; rz = -0.08; }
+      if (ps === 'fly') { const q = Math.sin(A.t * 18); lx = -2.7 + q * 0.5; rx = -2.7 - q * 0.5; lz = 0.7; rz = -0.7; f.footL.position.z += q * 0.12; f.footR.position.z -= q * 0.12; }
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;
