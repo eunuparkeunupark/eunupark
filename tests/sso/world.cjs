@@ -119,10 +119,15 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const sit = await page.evaluate(async () => {
       const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];
       W.P.x = s.x - Math.sin(s.ry) * 0.6; W.P.z = s.z - Math.cos(s.ry) * 0.6; W.toggleSit();
-      const a = W.P.sit; W.toggleSit();
-      return { want: s.id, a, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
+      const a = W.P.sit;
+      await new Promise((r) => setTimeout(r, 1500)); // 앉으면 책상 게임 패널(게임 다섯 개)
+      const tbl = document.getElementById('tbl'), games = [...tbl.querySelectorAll('[data-a=pick]')].map((b) => b.dataset.v), shown = !tbl.hidden;
+      W.toggleSit();
+      await new Promise((r) => setTimeout(r, 600));
+      return { want: s.id, a, games, shown, hidden: tbl.hidden, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
     });
     rec('W13 책상 의자에 Shift 로 앉고 일어나면 책상 반대쪽으로 나옴', sit.a === sit.want && sit.after === null && sit.back > 0.6 && (sit.x - sit.sx) * Math.sin(sit.ry) + (sit.z - sit.sz) * Math.cos(sit.ry) < 0, sit);
+    rec('W13b 책상 의자에 앉으면 게임 고르기 패널(5개), 일어나면 닫힘', sit.shown && sit.games.join() === 'wordchain,cards,bell,mafia,liar' && sit.hidden, sit);
     // 잔디 한가운데: Shift 한 번 땅에 앉기, 한 번 더 눕기, Space 로 일어나기(점프하지 않음)
     await page.evaluate(() => {
       const W = window.__world, seats = W.map.benches.flatMap((b) => b.seats), cats = W.cat.cats;

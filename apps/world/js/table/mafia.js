@@ -1,0 +1,85 @@
+// 마피아(4명): 마피아 1·의사 1·시민 2. 역할은 각자에게만.
+// 밤(20초): 마피아는 죽일 사람, 의사는 살릴 사람(자기도 됨)을 고른다 → 아침 발표(4초) → 토론(60초, 음성·채팅. 모두 Ready 면 바로) →
+// 투표(20초, 과반이면 처형하고 역할 공개, 동점·과반 미달이면 없음) → 결과(4초) → 다시 밤.
+// 마피아가 죽으면 시민 승, 살아 있는 마피아 수가 나머지 이상이면 마피아 승. 죽은 사람은 구경만.
+const T = { night: 20000, day: 4000, talk: 60000, vote: 20000, result: 4000 };
+const ROLE = { mafia: 'Mafia', doctor: 'Doctor', citizen: 'Citizen' };
+const alive = (S) => S.order.filter((u) => !S.dead.includes(u));
+function phase(S, p, ctx) { S.ph = p; S.until = ctx.now() + T[p]; S.pick = {}; }
+function win(S) {
+  const a = alive(S), m = a.filter((u) => S.role[u] === 'mafia').length;
+  if (!m) S.over = { text: 'Citizens win', win: S.order.filter((u) => S.role[u] !== 'mafia') };
+  else if (m >= a.length - m) S.over = { text: 'Mafia wins', win: S.order.filter((u) => S.role[u] === 'mafia') };
+  if (S.over) S.reveal = true;
+  return !!S.over;
+}
+function endNight(S, ctx) {
+  const maf = S.order.find((u) => S.role[u] === 'mafia' && !S.dead.includes(u)), doc = S.order.find((u) => S.role[u] === 'doctor' && !S.dead.includes(u));
+  const t = maf && S.pick[maf], save = doc && S.pick[doc];
+  if (t && t !== save) { S.dead.push(t); S.news = { k: 'killed', u: t }; } else S.news = { k: t ? 'saved' : 'quiet' };
+  S.day++; if (!win(S)) phase(S, 'day', ctx);
+}
+function endVote(S, ctx) {
+  const a = alive(S), tally = {};
+  for (const u of a) { const v = S.pick[u]; if (v && v !== 'skip') tally[v] = (tally[v] || 0) + 1; }
+  const top = Object.entries(tally).sort((x, y) => y[1] - x[1])[0];
+  if (top && top[1] > a.length / 2) { S.dead.push(top[0]); S.news = { k: 'voted', u: top[0], role: S.role[top[0]] }; } else S.news = { k: 'novote' };
+  S.tally = tally; if (!win(S)) phase(S, 'result', ctx);
+}
+
+export default {
+  key: 'mafia', title: '마피아', sub: 'Mafia · 4 players', min: 4, max: 4,
+  rules: '마피아 1·의사 1·시민 2. 밤에는 마피아가 한 명을 노리고 의사가 한 명을 지켜요. 낮에는 이야기하고 투표로 한 명을 내보내요.',
+  init(S, players, ctx) {
+    const roles = ['mafia', 'doctor', 'citizen', 'citizen'].sort(() => ctx.rnd() - 0.5);
+    Object.assign(S, { order: players, role: Object.fromEntries(players.map((u, i) => [u, roles[i]])), dead: [], day: 1, news: null, tally: null, reveal: false });
+    phase(S, 'night', ctx);
+  },
+  input(S, uid, m, ctx) {
+    if (S.over || S.dead.includes(uid)) return;
+    const a = alive(S);
+    if (S.ph === 'night' && m.a === 'pick') {
+      const r = S.role[uid]; if (r === 'citizen' || !a.includes(m.v)) return;
+      if (r === 'mafia' && m.v === uid) return;
+      S.pick[uid] = m.v;
+      const need = a.filter((u) => S.role[u] !== 'citizen'); if (need.every((u) => S.pick[u])) endNight(S, ctx);
+    } else if (S.ph === 'talk' && m.a === 'ready') { S.pick[uid] = 1; if (a.every((u) => S.pick[u])) phase(S, 'vote', ctx); }
+    else if (S.ph === 'vote' && m.a === 'vote') {
+      if (m.v !== 'skip' && !a.includes(m.v)) return;
+      S.pick[uid] = m.v; if (a.every((u) => S.pick[u])) endVote(S, ctx);
+    }
+  },
+  tick(S, ctx) {
+    if (S.over || ctx.now() < S.until) return false;
+    if (S.ph === 'night') endNight(S, ctx);
+    else if (S.ph === 'day') phase(S, 'talk', ctx);
+    else if (S.ph === 'talk') phase(S, 'vote', ctx);
+    else if (S.ph === 'vote') endVote(S, ctx);
+    else if (S.ph === 'result') phase(S, 'night', ctx);
+    return true;
+  },
+  leave(S, uid) { if (!S.dead.includes(uid)) S.dead.push(uid); win(S); },
+  pub(S, ctx) {
+    const a = alive(S);
+    return { order: S.order, dead: S.dead, ph: S.ph, day: S.day, news: S.news, left: S.until - ctx.now(),
+      done: S.ph === 'talk' || S.ph === 'vote' ? a.filter((u) => S.pick[u]) : [], votes: S.ph === 'result' ? S.tally : null,
+      roles: S.reveal ? S.role : Object.fromEntries(S.dead.map((u) => [u, S.role[u]])) };
+  },
+  priv(S, uid) { const r = S.role[uid]; return { role: r, pick: S.pick[uid] || null, mate: null }; },
+  view(s, priv, me, nm, ui, over) {
+    priv = priv || {}; const role = priv.role, dead = s.dead.includes(me), a = s.order.filter((u) => !s.dead.includes(u));
+    const news = !s.news ? '' : s.news.k === 'killed' ? `${nm(s.news.u)} was killed last night.` : s.news.k === 'saved' ? 'The doctor saved someone last night.' : s.news.k === 'quiet' ? 'Nobody was attacked.' : s.news.k === 'voted' ? `${nm(s.news.u)} was voted out (${ROLE[s.news.role]}).` : 'No one was voted out.';
+    const PH = { night: 'Night', day: 'Morning', talk: 'Talk', vote: 'Vote', result: 'Result' };
+    let acts = '';
+    if (!over && !dead) {
+      if (s.ph === 'night' && (role === 'mafia' || role === 'doctor')) acts = `<div class="tb-sub">${role === 'mafia' ? 'Choose who to attack' : 'Choose who to protect'}</div><div class="tb-acts">${a.filter((u) => role === 'doctor' || u !== me).map((u) => `<button class="tb-btn sm${priv.pick === u ? ' sel' : ''}" data-a="pick" data-v="${u}">${nm(u)}</button>`).join('')}</div>`;
+      else if (s.ph === 'night') acts = '<div class="tb-sub">Close your eyes and wait.</div>';
+      else if (s.ph === 'talk') acts = `<div class="tb-acts"><button class="tb-btn sm${priv.pick ? ' sel' : ''}" data-a="ready">Ready to vote</button></div>`;
+      else if (s.ph === 'vote') acts = `<div class="tb-acts">${a.map((u) => `<button class="tb-btn sm${priv.pick === u ? ' sel' : ''}" data-a="vote" data-v="${u}">${nm(u)}</button>`).join('')}<button class="tb-btn sm${priv.pick === 'skip' ? ' sel' : ''}" data-a="vote" data-v="skip">Skip</button></div>`;
+    }
+    return `<div class="tb-row"><span class="mf-ph">${PH[s.ph] || ''} ${s.day}</span>${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}</div>
+      ${role ? `<div class="mf-role mf-${role}">You are <b>${ROLE[role]}</b>${dead ? ' · dead' : ''}</div>` : ''}
+      <div class="tb-row">${s.order.map((u) => `<span class="tb-p${s.dead.includes(u) ? ' out' : ''}${s.done.includes(u) ? ' on' : ''}">${nm(u)}${s.roles[u] ? ` <em>${ROLE[s.roles[u]]}</em>` : ''}</span>`).join('')}</div>
+      ${news ? `<div class="tb-msg">${news}</div>` : ''}${acts}`;
+  },
+};

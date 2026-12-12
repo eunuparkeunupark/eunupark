@@ -111,16 +111,16 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   const R = rng(4242);
   // 나비·벌이 모이는 무더기: 5송이 넘는 것 중 고루(PC 10곳, 모바일 4곳)
   const big = (map.beds || []).filter((b) => b.flowers.length >= 5), beds = [];
-  for (let i = 0, n = Math.min(big.length, mobile ? 6 : 16); i < n; i++) beds.push(big[Math.floor((i * big.length) / n)]);
+  for (let i = 0, n = Math.min(big.length, mobile ? 10 : 34); i < n; i++) beds.push(big[Math.floor((i * big.length) / n)]);
   const flies = [], bees = [], crawlers = [];
   beds.forEach((bed, bi) => {
-    const nb = mobile ? 1 : 2 + (bi % 2), nf = mobile ? 1 : 1 + ((bi + 1) % 2);
+    const nb = mobile ? 1 + (bi % 2) : 2 + (bi % 2), nf = mobile ? 1 : 1 + ((bi + 1) % 2);
     for (let i = 0; i < nb; i++) { const m = makeBee(); scene.add(m.g); bees.push({ ...m, bed, off: R() * 100, sp: 0.8 + R() * 0.5, prev: null }); }
     for (let i = 0; i < nf; i++) { const m = makeButterfly(WING[Math.floor(R() * WING.length)]); scene.add(m.g); flies.push({ ...m, bed, off: R() * 100, a: 0.23 + R() * 0.1, b: 0.31 + R() * 0.1, prev: null }); }
   });
   // 꽃밭과 상관없이 공원 위를 자유롭게 나는 나비: 넓은 Lissajous 경로
   const free = [];
-  for (let i = 0; i < (mobile ? 4 : 12); i++) {
+  for (let i = 0; i < (mobile ? 3 : 8); i++) {
     const m = makeButterfly(WING[i % WING.length]); scene.add(m.g);
     const ax = 8 + R() * 10, az = 6 + R() * 8;
     free.push({ ...m, cx: -90 + ax + R() * (165 - 2 * ax), cz: -75 + az + R() * (150 - 2 * az), ax, az, fa: 0.035 + R() * 0.03, fb: 0.045 + R() * 0.03, off: R() * 1000, prev: null });
@@ -307,17 +307,17 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
       const day = NOW.night < 0.55;
       if (!day) { for (const f of flies) f.g.visible = false; for (const f of free) { f.g.visible = false; f.prev = null; } bees.forEach((b, k) => { if (b.angry) calm(k); b.g.visible = false; }); }
       else {
-      // 나비: 12초마다 3초는 꽃에 앉아 날개를 천천히 접었다 편다
+      // 나비: 12초마다 7초는 꽃에 앉아 날개를 천천히 접었다 편다
       for (const f of flies) {
         const vis = near(cam, f.bed.x, f.bed.z); f.g.visible = vis; if (!vis) continue;
         const T = now + f.off, cyc = Math.floor(T / 12), u = T - cyc * 12;
         const fl = f.bed.flowers[(cyc * 7 + Math.floor(f.off)) % f.bed.flowers.length];
-        const fly = (tt) => [f.bed.x + Math.sin(tt * f.a * 2.1 + f.off) * 2.4, 0.95 + Math.sin(tt * 1.3 + f.off) * 0.35, f.bed.z + Math.sin(tt * f.b * 2.4 + f.off * 0.7) * 2.0];
+        const fly = (tt) => [f.bed.x + Math.sin(tt * f.a * 2.1 + f.off) * 1.4, 0.7 + Math.sin(tt * 1.3 + f.off) * 0.2, f.bed.z + Math.sin(tt * f.b * 2.4 + f.off * 0.7) * 1.2];
         let x, y, z, flap;
-        if (u < 3) { x = fl.x; y = fl.y + 0.02; z = fl.z; flap = 0.25 + Math.sin(T * 2.5) * 0.25; }
+        if (u < 7) { x = fl.x; y = fl.y + 0.02; z = fl.z; flap = 0.25 + Math.sin(T * 2.5) * 0.25; }
         else {
           [x, y, z] = fly(T);
-          const k = u < 4 ? ease(u - 3) : u > 11 ? ease(12 - u) : 1;
+          const k = u < 8 ? ease(u - 7) : u > 11 ? ease(12 - u) : 1;
           if (k < 1) { x = fl.x + (x - fl.x) * k; y = fl.y + 0.02 + (y - fl.y - 0.02) * k; z = fl.z + (z - fl.z) * k; }
           flap = 0.15 + (0.5 + 0.5 * Math.sin(T * 19)) * 1.1;
         }
@@ -343,8 +343,10 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
         const vis = near(cam, b.bed.x, b.bed.z); b.g.visible = vis; if (!vis) continue;
         const T = now * b.sp + b.off, cyc = Math.floor(T / 6), u = T - cyc * 6, fs = b.bed.flowers;
         const A = fs[(cyc * 5 + Math.floor(b.off)) % fs.length], B = fs[((cyc + 1) * 5 + Math.floor(b.off)) % fs.length];
-        const eight = (c, tt) => [c.x + Math.sin(tt * 2.2) * 0.28, c.y + 0.16 + Math.sin(tt * 3.1) * 0.05, c.z + Math.sin(tt * 4.4) * 0.14];
+        const eight = (c, tt) => [c.x + Math.sin(tt * 2.2) * 0.16, c.y + 0.09 + Math.sin(tt * 3.1) * 0.03, c.z + Math.sin(tt * 4.4) * 0.08];
         let [x, y, z] = eight(A, T);
+        // 주기 1~2.8초는 꽃 위에 내려앉아 머문다
+        if (u > 1 && u < 2.8) { const k = Math.min(1, (u - 1) * 4, (2.8 - u) * 4); x += (A.x - x) * k; y += (A.y + 0.035 - y) * k; z += (A.z - z) * k; }
         if (u > 5) { const [x2, y2, z2] = eight(B, T), k = ease(u - 5); x += (x2 - x) * k; y += (y2 - y) * k + Math.sin(k * Math.PI) * 0.25; z += (z2 - z) * k; }
         if (b.back) { const u = (pn - b.back.t0) / 1.5; if (u >= 1) b.back = null; else { const e = ease(u); x = b.back.x + (x - b.back.x) * e; y = b.back.y + (y - b.back.y) * e; z = b.back.z + (z - b.back.z) * e; } }
         b.g.position.set(x, y, z); face(b, x, y, z);

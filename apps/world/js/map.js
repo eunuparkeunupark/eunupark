@@ -264,7 +264,7 @@ export function buildMap(scene) {
     for (const lx of [-0.9, 0, 0.9]) { const v = new THREE.Vector3(lx, 0, -0.1).applyAxisAngle(up, ry).add(g.position); colliders.push({ x: v.x, z: v.z, r: 0.5, bench: true }); }
   }
   // 의자: 1인석. 일어나면 책상 반대쪽(뒤)으로
-  function chair({ x, z, ry }) {
+  function chair({ x, z, ry }, ci) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     for (let i = 0; i < 3; i++) g.add(at(mk(chairSeat, slat), 0, 0.46, -0.16 + i * 0.13));
     for (let i = 0; i < 2; i++) { const s = mk(chairSeat, slat); s.rotation.x = -0.18; g.add(at(s, 0, 0.7 + i * 0.16, -0.28 - i * 0.03)); }
@@ -275,11 +275,13 @@ export function buildMap(scene) {
     }
     add(g);
     const bi = benches.length;
-    benches.push({ x, z, ry, seats: [{ id: `${bi}:0`, x, z, ry, out: -0.85 }], chair: true });
+    benches.push({ x, z, ry, seats: [{ id: `${bi}:0`, x, z, ry, out: -0.85 }], chair: true, desk: Math.floor(ci / 4) });
     const v = new THREE.Vector3(0, 0, -0.08).applyAxisAngle(up, ry).add(g.position); colliders.push({ x: v.x, z: v.z, r: 0.33, bench: true });
   }
   const chairSeat = new THREE.BoxGeometry(0.54, 0.045, 0.11);
   chairSpots.forEach(chair);
+  // 책상 게임(js/table): 책상마다 자리 4개
+  const desks = deskSpots.map(([dx, dz], i) => ({ x: DESKS.x + dx, z: DESKS.z + dz, seats: benches.filter((b) => b.desk === i).map((b) => b.seats[0].id) }));
   const benchOk = (x, z) => !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 5) && !colliders.some((c) => !c.bench && Math.hypot(c.x - x, c.z - z) < c.r + 1.6);
   [45, 135, 225, 315].forEach((deg) => { const a = (deg * Math.PI) / 180, r = 8.6; bench(PLAZA.x + Math.cos(a) * r, PLAZA.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); });
   for (const deg of [15, 165, 195, 345]) { const a = (deg * Math.PI) / 180, r = DESKS.r - 1.3; bench(DESKS.x + Math.cos(a) * r, DESKS.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))); }
@@ -522,7 +524,7 @@ export function buildMap(scene) {
   {
     const cols = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d', '#6fa8ff'].map((c) => lit(c, { flat: false, rough: 0.6 }));
     const stemM = lit('#3f8a35', { flat: false }), mid = lit('#f6c431', { flat: false }), leafM = lit('#357a30');
-    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 8, 6), midG = new THREE.SphereGeometry(0.035, 8, 6), leafG = new THREE.IcosahedronGeometry(0.16, 0);
+    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 6, 4), midG = new THREE.SphereGeometry(0.035, 6, 4), leafG = new THREE.IcosahedronGeometry(0.16, 0);
     // 한 송이: 줄기 + 꽃잎 5장 + 가운데
     const flower = (g, fx, fz, c, h, out) => {
       const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
@@ -533,31 +535,23 @@ export function buildMap(scene) {
     };
     const spotOk = (x, z, m) => !busy(x, z, m) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 40);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
-    // 작은 무더기: 공원 곳곳에 듬성듬성(3~9송이, 무더기마다 한두 가지 색)
-    let tries = 0;
-    while (beds.length < 80 && tries++ < 12000) {
+    // 무더기: 작은 덩이 2~4개가 촘촘히 붙은 꽃밭(12~24송이, 한두세 가지 색). 한 송이짜리는 두지 않는다
+    let tries = 0; const NB = navigator.maxTouchPoints > 0 ? 70 : 150;
+    while (beds.length < NB && tries++ < 20000) {
       const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
-      if (!spotOk(x, z, 1.2) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 7)) continue;
-      const n = 3 + Math.floor(R() * 7), rad = 0.4 + R() * 0.5;
-      const c1 = cols[Math.floor(R() * cols.length)], c2 = R() < 0.5 ? c1 : cols[Math.floor(R() * cols.length)];
-      const bed = { x, z, r: rad + 0.25, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
+      if (!spotOk(x, z, 1.6) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 4.5)) continue;
+      const n = 12 + Math.floor(R() * 13), rad = 0.6 + R() * 0.7, nc = 1 + Math.floor(R() * 3);
+      const pal = Array.from({ length: nc }, () => cols[Math.floor(R() * cols.length)]);
+      const subs = Array.from({ length: 2 + Math.floor(R() * 3) }, () => { const a = R() * Math.PI * 2, d = R() * rad * 0.55; return [Math.cos(a) * d, Math.sin(a) * d, 0.16 + R() * 0.18]; });
+      const bed = { x, z, r: rad + 0.35, flowers: [] }, g = new THREE.Group(); g.position.set(x, 0, z);
       for (let i = 0; i < n; i++) {
-        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * rad;
-        flower(g, Math.cos(a) * d, Math.sin(a) * d * 0.85, R() < 0.75 ? c1 : c2, 0.22 + R() * 0.3, bed.flowers);
-        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(0.8, 0.4, 0.8); l.position.set(Math.cos(a) * d + 0.07, 0.05, Math.sin(a) * d * 0.85); l.castShadow = false; g.add(l); }
+        const [sx, sz, sr] = subs[i % subs.length], a = R() * Math.PI * 2, d = Math.sqrt(R()) * sr;
+        const fx = sx + Math.cos(a) * d, fz = sz + Math.sin(a) * d;
+        flower(g, fx, fz, pal[i % 5 === 0 ? Math.floor(R() * nc) : 0], 0.16 + R() * 0.24, bed.flowers);
+        if (i % 3 === 0) { const l = mk(leafG, leafM); l.scale.set(0.8, 0.4, 0.8); l.position.set(fx + 0.07, 0.05, fz); l.castShadow = false; g.add(l); }
       }
       add(g); beds.push(bed);
     }
-    // 떨어져 핀 한 송이들
-    const singles = new THREE.Group(); let ns = 0; tries = 0;
-    while (ns < 120 && tries++ < 6000) {
-      const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
-      if (!spotOk(x, z, 0.5) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 2)) continue;
-      const g = new THREE.Group(); g.position.set(x, 0, z); singles.add(g);
-      flower(g, 0, 0, cols[Math.floor(R() * cols.length)], 0.16 + R() * 0.22); ns++;
-      beds.push({ x, z, r: 0.25, flowers: [], single: true });
-    }
-    add(singles);
   }
 
   // ── 잔디(내 주변만, 듬성듬성 자연스럽게, meadow.js) ──
@@ -648,7 +642,7 @@ export function buildMap(scene) {
 
   return {
     night, surface,
-    benches, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
+    benches, desks, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
     swimmers,
     pond: { ...POND, water: 0.05, depth: -1.0, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },

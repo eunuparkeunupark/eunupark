@@ -1,0 +1,217 @@
+// 책상 게임: 책상 광장의 둥근 책상(의자 4개)마다 앉은 사람끼리 게임을 골라 함께 한다.
+// 판정은 그 책상에 앉은 사람 중 uid 가 가장 작은 사람(호스트)이 한다(arena.js 와 같은 방식).
+//  · 공개 상태: 호스트 → 모두 {t:'tbl', d, g}(바뀔 때 + 2초마다. 구경꾼·늦게 온 사람도 잠금을 안다)
+//  · 숨긴 정보(손패·역할·제시어): 호스트 → 그 사람만 {t:'tblp', d, p}
+//  · 입력: 누구든 → 호스트 {t:'tbli', d, ...}(호스트 자신은 바로 처리)
+// 흐름: pick(게임 고르기) → lobby(인원이 차면 Start) → play(빈 의자 잠김) → over(결과, Again·다른 게임)
+import * as THREE from 'three';
+import { textTexture } from '../gfx.js';
+import wordchain from './wordchain.js';
+import cards from './cards.js';
+import bell from './bell.js';
+import mafia from './mafia.js';
+import liar from './liar.js';
+
+export const GAMES = { wordchain, cards, bell, mafia, liar };
+const ORDER = ['wordchain', 'cards', 'bell', 'mafia', 'liar'];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function createTable({ net, me, P, map, scene, nameOf, root }) {
+  const desks = map.desks || [];
+  const seatDesk = new Map(); desks.forEach((d, i) => d.seats.forEach((s) => seatDesk.set(s, i)));
+  // 책상마다: 호스트가 가진 전체 상태 G(호스트일 때만), 받은 공개 상태 pub, 내 숨긴 정보 priv, 화면 쪽 임시값 ui
+  const D = desks.map(() => ({ G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, sign: null, signKey: '' }));
+  const now = () => Date.now();
+
+  const seatedAt = (d) => {
+    const out = []; if (P.sit && seatDesk.get(P.sit) === d) out.push(me.uid);
+    for (const [uid, r] of net.remote) if (r.sit && seatDesk.get(r.sit) === d) out.push(uid);
+    return out.sort();
+  };
+  const hostOf = (d) => seatedAt(d)[0] || null;
+  const myDesk = () => (P.sit && seatDesk.has(P.sit) ? seatDesk.get(P.sit) : -1);
+  const names = (uids) => Object.fromEntries(uids.map((u) => [u, nameOf(u)]));
+
+  // ── 호스트: 상태 만들기·보내기 ──
+  function pubOf(d) {
+    const G = D[d].G; if (!G) return null;
+    const g = GAMES[G.game];
+    const o = { phase: G.phase, game: G.game, players: G.players || [], names: names([...new Set([...(G.players || []), ...seatedAt(d)])]), over: G.over || null, seq: G.seq };
+    if (G.phase === 'play' && g) o.s = g.pub(G.s, ctx);
+    if (G.phase === 'over' && g && G.s) o.s = g.pub(G.s, ctx);
+    return o;
+  }
+  function push(d) {
+    const st = D[d], G = st.G; if (!G) return;
+    G.seq = (G.seq || 0) + 1; st.pushAt = now();
+    const g = pubOf(d); net.broadcast({ t: 'tbl', d, g }); recvPub(d, g);
+    const game = GAMES[G.game];
+    if (G.s && game && game.priv) for (const u of G.players || []) {
+      const p = game.priv(G.s, u, ctx), j = JSON.stringify(p);
+      if (st.sentPriv[u] === j) continue;
+      if (u === me.uid) { recvPriv(d, p); st.sentPriv[u] = j; } else if (net.send(u, { t: 'tblp', d, p })) st.sentPriv[u] = j; // 못 보냈으면 다음 push 때 다시
+    }
+  }
+  const ctx = { now, rnd: Math.random };
+  function start(d) {
+    const st = D[d], G = st.G, game = GAMES[G.game], who = seatedAt(d);
+    if (!game || who.length < game.min || who.length > game.max) return;
+    if (game.ready && !game.ready()) return;
+    G.players = who.slice().sort(() => Math.random() - 0.5); G.s = {}; G.over = null; st.sentPriv = {};
+    game.init(G.s, G.players, ctx); G.phase = 'play';
+  }
+  function hostInput(d, uid, m) {
+    const st = D[d], G = st.G; if (!G) return;
+    const seated = seatedAt(d).includes(uid);
+    if (m.a === 'pick' && seated && (G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over') && GAMES[m.v]) { G.game = m.v; G.phase = 'lobby'; G.s = null; G.over = null; const g = GAMES[m.v]; if (g.prepare) g.prepare().then(() => push(d)); }
+    else if (m.a === 'back' && seated && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; }
+    else if (m.a === 'start' && seated && (G.phase === 'lobby' || G.phase === 'over') && G.game) start(d);
+    else if (G.phase === 'play' && G.players.includes(uid)) { const g = GAMES[G.game]; g.input(G.s, uid, m, ctx); checkOver(d); }
+    else return;
+    push(d);
+  }
+  function checkOver(d) { const G = D[d].G; if (G.phase === 'play' && G.s.over) { G.phase = 'over'; G.over = G.s.over; } }
+  function send(d, m) {
+    const h = hostOf(d); if (!h) return;
+    if (h === me.uid) hostInput(d, me.uid, m); else if (!net.send(h, { t: 'tbli', d, ...m })) outbox.push({ d, m, at: now() });
+  }
+  const outbox = []; // 연결이 아직 안 열려 못 보낸 입력: 5초 동안 다시 시도
+  function flush() {
+    for (let i = outbox.length - 1; i >= 0; i--) {
+      const o = outbox[i], h = hostOf(o.d);
+      if (now() - o.at > 5000 || !h) { outbox.splice(i, 1); continue; }
+      if (h === me.uid) { hostInput(o.d, me.uid, o.m); outbox.splice(i, 1); }
+      else if (net.send(h, { t: 'tbli', d: o.d, ...o.m })) outbox.splice(i, 1);
+    }
+  }
+
+  // ── 받기 ──
+  function recvPub(d, g) {
+    const st = D[d];
+    if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
+    if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
+    st.pub = g; st.pubAt = now(); if (d === myDesk()) render();
+  }
+  function recvPriv(d, p) { D[d].priv = p; if (d === myDesk()) render(); }
+  function onMessage(uid, m) {
+    const d = m.d; if (!(d >= 0 && d < desks.length)) return;
+    if (m.t === 'tbl') { if (uid === hostOf(d) || !seatedAt(d).length) recvPub(d, m.g); else if (!D[d].pub || now() - D[d].pubAt > 3000) recvPub(d, m.g); }
+    else if (m.t === 'tblp') { if (uid === hostOf(d)) recvPriv(d, m.p); }
+    else if (m.t === 'tbli') { if (hostOf(d) === me.uid) hostInput(d, uid, m); }
+  }
+
+  // 잠긴 책상(게임 중): 그 책상 의자에는 아무도 새로 앉지 못한다
+  function locked(d) { const p = D[d].pub; return !!(p && p.phase === 'play' && now() - D[d].pubAt < 6000 && seatedAt(d).length); }
+  function lockedSeats() { const s = new Set(); desks.forEach((dk, d) => { if (locked(d)) dk.seats.forEach((x) => s.add(x)); }); return s; }
+
+  // ── 매 프레임: 호스트 일·잠금 확인·표지·남은 시간 ──
+  let lastRender = 0;
+  function update() {
+    if (outbox.length) flush();
+    for (let d = 0; d < desks.length; d++) {
+      const st = D[d], who = seatedAt(d), host = who[0];
+      if (host !== me.uid) { if (st.G) st.G = null; }
+      else {
+        if (!st.G) { // 내가 새 호스트: 받은 공개 상태를 잇는다(게임 중이던 판은 숨긴 정보가 없어 끝낸다)
+          const p = st.pub && now() - st.pubAt < 8000 ? st.pub : null;
+          st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, over: p.phase === 'play' ? { text: 'A player left' } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1 };
+          st.sentPriv = {}; push(d);
+        }
+        const G = st.G, game = GAMES[G.game];
+        if (G.phase === 'play' && game) {
+          // 게임 중에 일어난 사람은 기권
+          for (const u of G.players) if (!who.includes(u) && !(G.gone || []).includes(u)) { (G.gone ||= []).push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: `${nameOf(u)} left` }; checkOver(d); push(d); }
+          if (G.phase === 'play' && game.tick(G.s, ctx)) { checkOver(d); push(d); }
+        }
+        if (now() - st.pushAt > 2000) push(d);
+      }
+      sign(d);
+    }
+    const d = myDesk();
+    root.hidden = d < 0;
+    if (d >= 0 && now() - lastRender > 250) render(true);
+  }
+
+  // 책상 위 표지(구경꾼용): 하고 있는 게임 이름
+  function sign(d) {
+    const st = D[d], p = st.pub && now() - st.pubAt < 6000 ? st.pub : null;
+    const key = p && (p.phase === 'play' || p.phase === 'lobby') && GAMES[p.game] ? GAMES[p.game].title + (p.phase === 'play' ? '' : ' · waiting') : '';
+    if (key === st.signKey) return; st.signKey = key;
+    if (st.sign) { scene.remove(st.sign); st.sign.material.map.dispose(); st.sign.material.dispose(); st.sign = null; }
+    if (!key) return;
+    const tex = textTexture([key], { w: 512, h: 96, size: 48, bg: 'rgba(255,255,255,.92)', color: '#222' });
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    s.scale.set(1.9, 0.36, 1); s.position.set(desks[d].x, 2.05, desks[d].z); scene.add(s); st.sign = s;
+  }
+
+  // ── 패널 ──
+  let shownKey = '';
+  function render(timerOnly) {
+    lastRender = now();
+    const d = myDesk(); if (d < 0) return;
+    const st = D[d], p = st.pub, who = seatedAt(d);
+    if (timerOnly) { for (const el of root.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - now()) / 1000)); return; }
+    let html = '';
+    if (!p || p.phase === 'pick') {
+      html = `<div class="tb-h">Table games</div><div class="tb-games">${ORDER.map((k) => { const g = GAMES[k]; return `<button class="tb-g" data-a="pick" data-v="${k}"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span><i>${g.min === g.max ? g.min : `${g.min}-${g.max}`} players</i></button>`; }).join('')}</div>`;
+    } else {
+      const g = GAMES[p.game];
+      if (p.phase === 'lobby') {
+        if (g.prepare && g.ready && !g.ready()) g.prepare().then(() => { shownKey = ''; render(); });
+        const ok = who.length >= g.min && who.length <= g.max && (!g.ready || g.ready());
+        html = `<div class="tb-h">${esc(g.title)}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div>
+          <div class="tb-who">${who.map((u) => `<span>${esc(p.names[u] || nameOf(u))}</span>`).join('')}</div>
+          <button class="tb-btn" data-a="start" ${ok ? '' : 'disabled'}>${ok ? 'Start' : g.ready && !g.ready() ? 'Loading…' : `Need ${g.min}${g.max > g.min ? `-${g.max}` : ''} players`}</button>`;
+      } else {
+        const nm = (u) => esc(p.names[u] || nameOf(u));
+        const body = p.s ? g.view(p.s, st.priv, me.uid, nm, st.ui, p.phase === 'over') : '';
+        const over = p.phase !== 'over' ? '' : `<div class="tb-over">${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `Winner: ${p.over.win.map(nm).join(', ')}` : 'Game over'}<button class="tb-btn sm" data-a="start" ${who.length >= g.min && who.length <= g.max ? '' : 'disabled'}>Again</button></div>`;
+        html = `<div class="tb-h">${esc(g.title)}${p.phase === 'over' ? '<button class="tb-x" data-a="back">Games</button>' : ''}</div>${over}${body}`;
+      }
+    }
+    if (html === shownKey) { render(true); return; }
+    shownKey = html;
+    // 입력칸에 쓰던 글·포커스는 다시 그려도 그대로
+    const keep = {}; let focus = null;
+    for (const el of root.querySelectorAll('input[name]')) { keep[el.name] = el.value; if (el === document.activeElement) focus = el.name; }
+    root.innerHTML = html;
+    for (const el of root.querySelectorAll('input[name]')) if (keep[el.name] != null && !el.dataset.clear) el.value = keep[el.name];
+    if (focus) { const el = root.querySelector(`input[name="${focus}"]`); if (el && !el.disabled) el.focus(); }
+    else { const el = root.querySelector('input[autofocus]'); if (el && !el.disabled && !('ontouchstart' in window)) el.focus(); }
+    render(true);
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    e.preventDefault(); e.stopPropagation();
+    const d = myDesk(); if (d < 0) return;
+    if (b.dataset.a === 'ui') { D[d].ui[b.dataset.k] = b.dataset.v === '' ? null : b.dataset.v; shownKey = ''; render(); return; }
+    const m = { a: b.dataset.a }; if (b.dataset.v != null) m.v = isNaN(+b.dataset.v) || b.dataset.v === '' ? b.dataset.v : +b.dataset.v;
+    if (b.dataset.c) m.c = b.dataset.c;
+    D[d].ui = {}; send(d, m);
+  });
+  root.addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target, d = myDesk(); if (d < 0) return;
+    const inp = f.querySelector('input[name]'); const v = (inp?.value || '').trim(); if (!v) return;
+    send(d, { a: f.dataset.a, v }); inp.value = ''; inp.dataset.clear = '1';
+  });
+  root.addEventListener('pointerdown', (e) => e.stopPropagation());
+  root.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // 게임 중 키: 게임이 keys 를 주면(예: Fruit Bell 의 Space 뒤집기·B 종) 그 키는 게임으로
+  addEventListener('keydown', (e) => {
+    const d = myDesk(); if (d < 0 || e.repeat) return;
+    const p = D[d].pub; if (!p || p.phase !== 'play') return;
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
+    const g = GAMES[p.game], k = g.keys && g.keys[e.code]; if (!k) return;
+    e.preventDefault(); e.stopImmediatePropagation(); send(d, { a: k });
+  }, true);
+
+  return {
+    update, onMessage, lockedSeats, send, render,
+    get desk() { return myDesk(); },
+    // 게임 중인 책상에 앉아 있으면 Space(일어나기)를 막는다(Shift 로는 일어날 수 있다 = 기권)
+    blocksSpace() { const d = myDesk(); return d >= 0 && D[d].pub?.phase === 'play'; },
+    state: (d) => D[d],
+    host: hostOf,
+  };
+}
