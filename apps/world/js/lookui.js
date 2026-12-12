@@ -1,0 +1,85 @@
+// 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
+// 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
+import * as THREE from 'three';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, ACCS, normLook } from './look.js';
+import { makeAvatar } from './avatar.js';
+
+const TABS = [
+  { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['머리', '색'], kind: 'hc' }] },
+  { k: 'top', n: '상의', secs: [{ t: ['상', '의'], kind: 'top' }, { t: ['색', '상'], kind: 'tc' }] },
+  { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['색', '상'], kind: 'bc' }] },
+  { k: 'acc', n: '장신구', secs: [{ t: ['장신', '구'], kind: 'acc' }] },
+];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ── 썸네일 ──
+let thumbs = null;
+function makeThumbs() {
+  if (thumbs) return thumbs;
+  thumbs = {};
+  let r;
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 192;
+    r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  } catch { return thumbs; }
+  r.setSize(192, 192, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight('#ffffff', '#c9c2b8', 1.6));
+  const dl = new THREE.DirectionalLight('#ffffff', 2.2); dl.position.set(2, 4, 3); sc.add(dl);
+  const fl = new THREE.DirectionalLight('#ffffff', 0.7); fl.position.set(-3, 1, -2); sc.add(fl);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
+  const base = { hs: 7, hc: 2, top: 1, tc: 5, bot: 0, bc: 5, acc: 0 };
+  const shot = (key, look, tgt, dist, yaw, el = 0.12) => {
+    const av = makeAvatar({ seed: 'thumb', look: { ...base, ...look } });
+    av.update(0.016, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
+    av.update(0.5, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
+    sc.add(av.g); av.g.updateMatrixWorld(true);
+    const t = new THREE.Vector3(...tgt);
+    cam.position.set(t.x + Math.sin(yaw) * Math.cos(el) * dist, t.y + Math.sin(el) * dist, t.z + Math.cos(yaw) * Math.cos(el) * dist); cam.lookAt(t);
+    r.render(sc, cam); thumbs[key] = r.domElement.toDataURL('image/png');
+    sc.remove(av.g); av.g.traverse((o) => { if (o.isMesh) o.material.dispose(); }); av.label.remove();
+  };
+  HAIRS.forEach((h, i) => shot('hs' + i, { hs: i, hc: 2 }, [0, 1.3, 0], 2.15, 0.65, 0.18));
+  TOPS.forEach((h, i) => shot('top' + i, { top: i, tc: 0 }, [0, 0.72, 0], 2.3, 0.4, 0.12));
+  BOTTOMS.forEach((h, i) => shot('bot' + i, { bot: i, bc: 1, top: 1, tc: 5 }, [0, 0.34, 0], 2.0, 0.35, 0.2));
+  shot('acc0', { acc: 1 }, [0, 1.26, 0], 2.5, 0.45, 0.05);
+  shot('acc1', { acc: 2 }, [0, 0.9, 0], 2.3, 0.2, 0.2);
+  shot('acc2', { acc: 4 }, [-0.29, 0.5, 0.12], 1.5, -0.8, 0.3);
+  r.dispose(); r.forceContextLoss?.();
+  return thumbs;
+}
+
+export function createLookUI({ root, get, set }) {
+  let tab = 'hair';
+  const T = makeThumbs();
+  function card(kind, i, item, on) {
+    const img = T[kind + i] ? `<img src="${T[kind + i]}" alt="">` : '<i></i>';
+    return `<button class="lk-card${on ? ' on' : ''}" data-k="${kind}" data-v="${i}">${img}<span>${esc(item.n)}</span></button>`;
+  }
+  function render() {
+    const L = normLook(get()), tb = TABS.find((x) => x.k === tab);
+    let html = `<div class="lk-tabs">${TABS.map((x) => `<button class="lk-tab${x.k === tab ? ' on' : ''}" data-tab="${x.k}">${x.n}</button>`).join('')}</div><div class="lk-body">`;
+    for (const s of tb.secs) {
+      html += `<div class="lk-sec"><h3><span class="hl k">${s.t[0]}</span><span class="hl g">${s.t[1]}</span></h3>`;
+      if (s.kind === 'hs') html += `<div class="lk-grid g4">${HAIRS.map((h, i) => card('hs', i, h, L.hs === i)).join('')}</div>`;
+      else if (s.kind === 'top') html += `<div class="lk-grid g4">${TOPS.map((h, i) => card('top', i, h, L.top === i)).join('')}</div>`;
+      else if (s.kind === 'bot') html += `<div class="lk-grid g2">${BOTTOMS.map((h, i) => card('bot', i, h, L.bot === i)).join('')}</div>`;
+      else if (s.kind === 'acc') html += `<div class="lk-grid g3">${ACCS.map((h, i) => card('acc', i, h, !!(L.acc & h.bit))).join('')}</div>`;
+      else {
+        const cols = s.kind === 'hc' ? HAIR_COLORS : CLOTH;
+        html += `<div class="lk-chips">${cols.map((c, i) => `<button class="lk-chip${L[s.kind] === i ? ' on' : ''}" data-k="${s.kind}" data-v="${i}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>`;
+      }
+      html += '</div>';
+    }
+    root.innerHTML = html + '</div>';
+  }
+  root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; render(); return; }
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const L = normLook(get()), k = b.dataset.k, v = +b.dataset.v;
+    if (k === 'acc') L.acc ^= ACCS[v].bit; else L[k] = v;
+    set(L); render();
+  });
+  render();
+  return { render };
+}

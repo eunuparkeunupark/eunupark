@@ -11,7 +11,9 @@ import { buildCity } from './city.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
-import { makeAvatar, lookOf, SWELL_PARTS } from './avatar.js';
+import { makeAvatar, SWELL_PARTS } from './avatar.js';
+import { encode, decode, defaultLook, topColor } from './look.js';
+import { runLobby, savedLook, savedName } from './lobby.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
@@ -20,6 +22,7 @@ import { createCats, CAT_FEED_R, PET_S } from './cat.js';
 import { createHands } from './hands.js';
 import { createWater } from './water.js';
 import { createJuice } from './juice.js';
+import { prefs, onPrefs, createSettings } from './settings.js';
 import { createTable } from './table/table.js';
 import { createBasketball } from './games/basketball.js';
 import { buildBadminton, createBadminton } from './games/badminton.js';
@@ -29,7 +32,7 @@ const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4, R = 0.4
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
 
-export function start(store) {
+export async function start(store) {
   const me = store.me;
   const canvas = document.getElementById('c');
   let renderer;
@@ -45,7 +48,7 @@ export function start(store) {
   const camera = new THREE.PerspectiveCamera(70, 1, 0.15, 700);
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 80 : 66; camera.updateProjectionMatrix();
+    camera.aspect = innerWidth / innerHeight; camera.fov = prefs.fov + (camera.aspect < 1 ? 14 : 0); camera.updateProjectionMatrix();
   };
   addEventListener('resize', resize); resize();
 
@@ -118,9 +121,12 @@ export function start(store) {
   let camYaw = sp.ry, camPitch = -0.05, view = 'back', t3view = null;
   const VIEWS = ['back', 'front', 'first'];
 
-  const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid });
+  const sn = savedName(); if (sn) me.name = sn;
+  const mine = makeAvatar({ name: me.name, handle: me.handle, seed: me.uid, look: savedLook() });
+  me.look = encode(mine.look);
   scene.add(camera);
-  const hands = createHands(camera, mine.look.torso);
+  const hands = createHands(camera);
+  hands.setLook(mine.look);
   const water = createWater(scene, { fountain: map.fountain });
   const juice = createJuice({ scene, flashEl: document.getElementById('hitFlash'), water });
   // 분수: 테두리를 점프로 넘어 들어가고 나온다. 안은 얕은 물(젖음), 나와서 땅에 닿으면 몸을 턴다
@@ -134,10 +140,14 @@ export function start(store) {
   P.wet = 0; P.shake = 0; P.shakeT = 0; P.inWater = false; P.wasIn = false; P.swim = false;
   scene.add(mine.g); tags.appendChild(mine.label); mine.label.classList.add('me');
   const others = new Map(); // uid → {av, x, z, y, ry, hitSeen, hitT}
+  // 입장 로비(이름·캐릭터 수정). 입장하면 그때부터 네트워크·조작을 연다
+  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, city, street, me, resize, hands });
+  me.look = encode(mine.look); hands.setLook(mine.look);
 
   // ── 벤치 ──
   const allSeats = map.benches.flatMap((b) => b.seats);
-  const taken = () => { const s = table ? table.lockedSeats() : new Set(); for (const r of net.remote.values()) if (r.sit) s.add(r.sit); if (P.sit) s.delete(P.sit); return s; };
+  const taken = () => { const s = table ? table.lockedSeats() : new Set(); for (const r of net.remote.values()) if (r.sit) s.add(r.sit); if (bots) for (const b of bots.seated()) s.add(b.seat); if (P.sit) s.delete(P.sit); return s; };
+  const deskOfSeat = new Map(); (map.desks || []).forEach((d, i) => d.seats.forEach((id) => deskOfSeat.set(id, i)));
   function nearSeat() {
     const used = taken(); let best = null, bd = SIT_RANGE;
     for (const s of allSeats) { if (used.has(s.id)) continue; const d = Math.hypot(s.x - P.x, s.z - P.z); if (d < bd) { bd = d; best = s; } }
@@ -248,38 +258,71 @@ export function start(store) {
     onMessage: (uid, m) => { if (typeof m.t === 'string' && m.t.startsWith('tbl')) { if (table) table.onMessage(uid, m); return; } if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { if (m.a === 'sting') { critters.calm(m.k); const o = others.get(uid); if (o && SWELL_PARTS.includes(m.part)) { o.av.swell(m.part, m.side === -1 ? -1 : 1); sound.sting(o.x, (o.y || 0) + 1.4, o.z); } } else critters.onMessage(uid, m); return; } if (m.t === 'fruit') { if (m.a === 'bonk') { if (m.uid === me.uid) bonked(); } else fruit.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } for (const a of arenas) a.onMessage(uid, m); },
   });
 
+  let bots = null; // 관리자 로봇(js/bots.js)
   let table = null; // 책상 게임(js/table), 아래 ctx 다음에 만든다
-  const cat = createCats({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
+  // 고양이가 사람을 따라갈 때 못 지나가는 곳: 나무·벤치·펜스·울타리·분수·연못
+  const solid = (x, z, m = 0.2) => {
+    if (x < WALK.x0 + m || x > WALK.x1 - m || z < WALK.z0 + m || z > WALK.z1 - m) return true;
+    if (Math.hypot(x - FT.x, z - FT.z) < FT.rim + m) return true;
+    if (PD.dist(x, z).e < PD.rim + m) return true;
+    for (const c of map.colliders) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + m) ** 2) return true;
+    for (const f of map.rects) if (x > f.x0 - m && x < f.x1 + m && z > f.z0 - m && z < f.z1 + m) return true;
+    return false;
+  };
+  const cat = createCats({ scene, busy: map.busy, solid, me, net, remoteIds: () => net.remote.keys() });
 
   const ctx = {
     scene, net, me, P, ui, punch, juice,
     posOf: (uid) => (uid === me.uid ? P : net.remote.get(uid) || null),
     avatarOf: (uid) => (uid === me.uid ? mine : others.get(uid)?.av || null),
-    nameOf: (uid) => (uid === me.uid ? me.name : net.remote.get(uid)?.name || 'Player'),
+    nameOf: (uid) => (uid === me.uid ? me.name : String(uid).startsWith('bot:') ? bots?.nameOf(uid) || 'Bot' : net.remote.get(uid)?.name || 'Player'),
     teleport: (x, z, ry) => { if (P.sit) standUp(); P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.05; },
   };
-  table = createTable({ net, me, P, map, scene, camera, nameOf: ctx.nameOf, root: $('tbl'), onAct: () => { P.dealT = 0.45; net.presence(); } });
+  table = createTable({ net, me, P, map, scene, camera, nameOf: ctx.nameOf, root: $('tbl'), onAct: () => { P.dealT = 0.45; net.presence(); }, bots: { seated: () => (bots ? bots.seated() : []), deal: (u) => bots && bots.deal(u) } });
   arenas = [
     createBasketball({ ...ctx, padObjs: map.court.pads, doors: map.court.doors }),
     createBadminton({ ...ctx, built: bdBuilt }),
     createBoxing({ ...ctx, built: bxBuilt }),
   ];
   const btn = { hit: touchRoot.querySelector('[data-act=hit]'), sit: touchRoot.querySelector('[data-act=sit]'), jump: touchRoot.querySelector('[data-act=jump]') };
-  const bots = createBots({ scene, tags, net, me, map, walk: WALK, groundAt, placeTag: (...a) => placeTag(...a), getMe: () => P });
+  bots = createBots({ scene, tags, net, me, map, walk: WALK, groundAt, placeTag: (...a) => placeTag(...a), getMe: () => P,
+    takenSeats: () => taken(), deskOf: (id) => deskOfSeat.get(id) ?? -1, say: (t) => ui.say(t),
+    humansAtDesk: (d) => (P.sit && deskOfSeat.get(P.sit) === d ? 1 : 0) + [...net.remote.values()].filter((r) => r.sit && deskOfSeat.get(r.sit) === d).length });
   const chat = createChat({ root: $('chat'), store, onCommand: (t) => bots.command(t) });
   $('chatBtn').addEventListener('click', (e) => { e.preventDefault(); chat.toggle(); });
+
+  // ── Esc 설정 창(js/settings.js) ──
+  const settings = createSettings({
+    root: $('settings'), controls, net,
+    canOpen: () => !document.documentElement.classList.contains('lobby'),
+    onLobby: () => { try { net.leave(); } catch {} const u = new URL(location.href); u.searchParams.delete('enter'); location.replace(u.href); },
+  });
+  $('setBtn')?.addEventListener('click', (e) => { e.preventDefault(); settings.show(); });
+  const shake0 = juice.shake.bind(juice);
+  juice.shake = (a) => shake0(prefs.shake ? a : 0);
+  const kick0 = juice.kick.bind(juice);
+  juice.kick = (y, p) => { if (prefs.shake) kick0(y, p); };
+  const baseDpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+  let lastFov = prefs.fov, lastRes = -1;
+  onPrefs((p) => {
+    sound.setVolumes({ master: p.master, bgm: p.bgm, sfx: p.sfx });
+    net.setAudio({ voice: p.voice, micVol: p.micVol, micId: p.micId });
+    document.documentElement.classList.toggle('notags', !p.tags);
+    if (p.res !== lastRes) { lastRes = p.res; renderer.setPixelRatio(Math.max(0.5, baseDpr * p.res)); resize(); }
+    if (p.fov !== lastFov) { lastFov = p.fov; resize(); }
+  });
   if (mobile) for (const a of hands.group.children) if (a.userData.hand) a.userData.hand.scale.multiplyScalar(0.8);
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   const people = { el: $('people'), list: $('people').querySelector('.list'), more: $('people').querySelector('.more'), key: '' };
   const escH = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function paintPeople() {
-    const all = [{ uid: me.uid, name: me.name || 'Me', me: true }, ...[...net.remote].map(([uid, r]) => ({ uid, name: r.name || 'Guest' })).sort((a, b) => a.name.localeCompare(b.name))];
+    const all = [{ uid: me.uid, name: me.name || 'Me', me: true, look: me.look }, ...[...net.remote].map(([uid, r]) => ({ uid, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name))];
     const open = chat.open, shown = open ? all : all.slice(0, 5), extra = all.length - shown.length;
     people.el.classList.toggle('open', open);
-    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name).join('|') + extra;
+    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name + p.look).join('|') + extra;
     if (key === people.key) return; people.key = key;
-    people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><i class="face" style="--c:${lookOf(p.uid).torso}"></i><span>${escH(p.name)}</span></div>`).join('');
+    people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><i class="face" style="--c:${topColor(decode(p.look) || defaultLook(p.uid))}"></i><span>${escH(p.name)}</span></div>`).join('');
     people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
   }
   paintPeople(); setInterval(paintPeople, 400);
@@ -491,7 +534,7 @@ export function start(store) {
       if (P.petT <= 0 || !P.petCat.petting) { P.petCat = null; P.petT = 0; }
     }
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1) * (P.swim ? 0.55 : P.inWater ? 0.6 : 1);
+      const s = SPEED * (act ? act.speed() : 1.5) * (P.swim ? 0.55 : P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
     }
     // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
@@ -528,12 +571,13 @@ export function start(store) {
     for (const [uid, r] of net.remote) {
       let o = others.get(uid);
       if (!o) {
-        const av = makeAvatar({ name: r.name, handle: r.handle, seed: uid });
+        const av = makeAvatar({ name: r.name, handle: r.handle, seed: uid, look: r.look });
         scene.add(av.g); tags.appendChild(av.label);
-        o = { av, x: r.x, z: r.z, y: r.y || 0, ry: r.ry, hitSeen: r.hit, hitT: 0, name: r.name };
+        o = { av, x: r.x, z: r.z, y: r.y || 0, ry: r.ry, hitSeen: r.hit, hitT: 0, name: r.name, look: r.look };
         others.set(uid, o);
       }
       if (o.name !== r.name) { o.av.setName(r.name, r.handle); o.name = r.name; }
+      if (o.look !== r.look) { o.look = r.look; o.av.setLook(r.look); }
       if (Math.hypot(r.x - o.x, r.z - o.z) > 8) { o.x = r.x; o.z = r.z; }
       const k = Math.min(1, dt * (r.p2p ? 12 : 3));
       o.x += (r.x - o.x) * k; o.z += (r.z - o.z) * k; o.y += ((r.y || 0) - o.y) * Math.min(1, dt * 15);
@@ -669,6 +713,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, get table() { return table; },
+    toggleSit, controls, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; },
   };
 }

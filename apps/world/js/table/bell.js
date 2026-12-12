@@ -66,6 +66,19 @@ export default {
     if (ctx.now() < S.until) return false;
     const u = S.order[S.turn], c = S.down[u].pop(); if (c) S.up[u].push(c); S.act = { u, a: 'flip', k: (S.k = (S.k || 0) + 1) }; nextTurn(S, ctx); return true;
   },
+  // 로봇: 차례면 뒤집고, 한 색이 5마리면 조금 늦게(0.6~1.4초) 종. 아주 가끔 잘못 친다
+  bot(S, uid, ctx, mem) {
+    if (S.over || S.outs.includes(uid)) return null;
+    const now = ctx.now();
+    if (five(S) && now >= S.quiet) { if (!mem.ringAt) mem.ringAt = now + 600 + ctx.rnd() * 800; if (now > mem.ringAt) { mem.ringAt = 0; return { a: 'ring' }; } }
+    else mem.ringAt = 0;
+    if (!five(S) && now >= S.quiet && ctx.rnd() < 0.002) return { a: 'ring' };
+    if (S.order[S.turn] === uid) {
+      const key = S.k || 0; if (mem.key !== key) { mem.key = key; mem.at = now + 700 + ctx.rnd() * 900; }
+      if (now > mem.at && !mem.ringAt) { mem.at = Infinity; return { a: 'flip' }; }
+    }
+    return null;
+  },
   leave(S, uid, ctx) { if (S.outs.includes(uid)) return; S.outs.push(uid); S.mid.push(...S.down[uid], ...S.up[uid]); S.down[uid] = []; S.up[uid] = []; if (S.order[S.turn] === uid) nextTurn(S, ctx); end(S, ctx); },
   pub(S, ctx) { return { order: S.order, outs: S.outs, top: Object.fromEntries(S.order.map((u) => [u, S.up[u][S.up[u].length - 1] || null])), n: Object.fromEntries(S.order.map((u) => [u, S.down[u].length])), cur: S.order[S.turn], left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, ring: S.ring || 0, ringU: S.ringU || null, mid: S.mid.length, upn: Object.fromEntries(S.order.map((u) => [u, S.up[u].length])), act: S.act || null }; },
   status(s, me, nm) { return s.outs.includes(me) ? 'You are out' : s.cur === me ? 'Your turn: flip' : `${nm(s.cur)} flips`; },

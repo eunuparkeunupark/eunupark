@@ -49,6 +49,17 @@ export default {
     if (S.alive.length <= 1) { S.over = { win: S.alive.slice() }; S.overU = S.alive[0] || null; return true; }
     S.turn %= S.alive.length; S.until = ctx.now() + limit(S.n); return true;
   },
+  // 로봇: 이을 수 있는 사전 단어(두음 포함, 안 쓴 것, 한방 아님)를 2~4초 뒤에. 열 번에 한 번은 못 찾는다(시간 초과)
+  bot(S, uid, ctx, mem) {
+    if (S.over || S.alive[S.turn] !== uid) return null;
+    if (mem.n !== S.n) { mem.n = S.n; mem.at = ctx.now() + 2000 + ctx.rnd() * 2000; mem.give = ctx.rnd() < 0.1; return null; }
+    if (ctx.now() < mem.at || mem.give) return null;
+    mem.at = Infinity;
+    const L = S.word[S.word.length - 1], c = [];
+    for (const st of starts(L)) for (const w of BY.get(st) || []) if (w.length <= 5 && !S.used.includes(w)) c.push(w);
+    for (let k = 0; k < 40 && c.length; k++) { const i = Math.floor(ctx.rnd() * c.length), w = c[i]; if (follow(w, [...S.used, w])) return { a: 'word', v: w }; c.splice(i, 1); }
+    return null;
+  },
   leave(S, uid) {
     const i = S.alive.indexOf(uid); if (i < 0) return;
     S.alive.splice(i, 1); if (i < S.turn) S.turn--; S.turn = Math.max(0, S.turn % Math.max(1, S.alive.length));

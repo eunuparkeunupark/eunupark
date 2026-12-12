@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { makeCan } from './cat.js';
+import { dress, defaultLook, decode, normLook, encode } from './look.js';
 
 const S = 2.0; // Folk 는 키 0.9
 const TORSO = ['#4a7fc1', '#e87373', '#6aa84f', '#f2c94c', '#8e6cc9', '#e69138', '#3c9d9b', '#d65c8f', '#5b6770', '#ffffff'];
@@ -24,9 +25,11 @@ const SWELL = {
 const swellGeo = new THREE.SphereGeometry(1, 18, 14);
 const swellMat = new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 });
 export const SWELL_PARTS = Object.keys(SWELL);
-export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
-  const look = lookOf(seed || handle || name);
-  const f = makeFolk({ torso: look.torso, hair: look.hair, glasses: look.glasses });
+// look: 꾸미기(look.js, 객체나 7자리 문자열). 없으면 seed 로 정해지는 기본 모양
+const toLook = (l, seed) => (typeof l === 'string' ? decode(l) : l ? normLook(l) : null) || defaultLook(seed);
+export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = null } = {}) {
+  let look = toLook(look0, seed || handle || name);
+  const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   const g = new THREE.Group();
   const root = f.root; root.scale.setScalar(S); g.add(root);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -36,13 +39,29 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
   head.position.y = 0.62;
   const head0 = head.position.y;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
+  let undress = dress(f, look), lookKey = encode(look);
   const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
   const blink = { next: 1 + Math.random() * 4, t: 0 };
   let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
   // 젖음 표현을 위해 재질은 사람마다 따로(색·거칠기를 바꿔도 남에게 번지지 않게)
+  // 몸(Folk)과 옷(look.js)만. 옷을 갈아입으면 다시 모은다
   const wetMats = [];
-  root.traverse((o) => { if (o.isMesh && o.material && o.material.color) { o.material = o.material.clone(); wetMats.push({ m: o.material, c: o.material.color.clone(), r: o.material.roughness ?? 0.8 }); } });
+  root.traverse((o) => { if (o.isMesh) o.userData.skin = !o.userData.outfit; });
   let wetShown = -1, redShown = 0, stars = null;
+  const regMats = () => {
+    wetMats.length = 0;
+    root.traverse((o) => {
+      if (!o.isMesh || !o.material || !o.material.color || !(o.userData.skin || o.userData.outfit)) return;
+      if (!o.userData.wm) { if (o.userData.skin) o.material = o.material.clone(); o.userData.wm = { m: o.material, c: o.material.color.clone(), r: o.material.roughness ?? 0.8 }; }
+      wetMats.push(o.userData.wm);
+    });
+    wetShown = -1; redShown = -1;
+  };
+  regMats();
+  function setLook(l) {
+    const L = toLook(l, seed || handle || name), k = encode(L);
+    if (k === lookKey) return; lookKey = k; undress(); undress = dress(f, L); look = L; api.look = L; regMats();
+  }
 
   const label = document.createElement('div');
   label.className = 'tag';
@@ -103,7 +122,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       A.hurtT = 0.35; A.hurtZ = part === 'hand' || part === 'body' ? 'body' : 'head'; A.hurtS = side;
     },
     get swollenHand() { return swells.some((m) => m.parent === handR); },
-    g, root, head, label, setName, setJersey, setGear, handL, handR, look,
+    g, root, head, label, setName, setJersey, setGear, setLook, handL, handR, look, folk: f,
     blob: new THREE.Object3D(),
     get drib() { return A.drib; },
     // st: {moving, sit, y, hit(0..1), level, pose, hand, swing(카운터)}

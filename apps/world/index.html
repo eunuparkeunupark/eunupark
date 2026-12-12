@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>World</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Outfit:wght@700;800&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
 <style>
@@ -191,6 +191,63 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 #hitFlash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 40%,rgba(255,255,255,.9) 100%)}
 #stingFx.on{animation:stingFx .9s ease-out}
 @keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+
+/* 입장 로비(js/lobby.js) + 캐릭터 수정(js/lookui.js): 밤 분수 광장 위에 제목·이름 칸·버튼, 진한 그림자 */
+#lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
+#lobby>*{pointer-events:auto}
+html.lobby #people,html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mic,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair{display:none!important}
+.hl{display:inline-block;padding:.02em .16em .06em;font-family:Outfit,Montserrat,Inter,sans-serif;font-weight:700;line-height:1;color:#fff}
+.hl.k{background:#000}.hl.g{background:#6AA84F}
+.lb-title{position:absolute;left:0;right:0;top:12vh;text-align:center;font-size:clamp(40px,8.1vh,88px);letter-spacing:.01em;pointer-events:none}
+.lb-title .hl{margin:0 .08em}
+.lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
+.lb-name b{font-weight:800;white-space:nowrap}
+.lb-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-weight:600;color:#000;-webkit-user-select:text;user-select:text}
+.lb-acts{position:absolute;left:0;right:0;bottom:8vh;display:flex;justify-content:center;gap:22px}
+.lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:4px 4px 4px #000;transition:transform .08s}
+.lb-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 2px #000}
+.lb-btn.go{background:#6AA84F;color:#fff}
+#lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-acts{display:none}
+#lbEditor{position:absolute;inset:0;pointer-events:none}
+#lbEditor>*{pointer-events:auto}
+#lbBack{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + 18px);width:56px;height:56px;border-radius:16px;border:0;background:#fff;box-shadow:4px 4px 4px #000;font:800 26px Inter,sans-serif}
+.lk-panel{position:absolute;right:4vw;top:calc(var(--w-header-h) + 12px);bottom:5vh;width:min(46vw,760px);overflow:auto;padding:6px 10px 20px 6px}
+.lk-tabs{display:flex;gap:10px;margin-bottom:18px}
+.lk-tab{border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000}
+.lk-tab.on{background:#000;color:#fff}
+.lk-sec{margin-bottom:22px}
+.lk-sec h3{margin:0 0 14px;font-size:clamp(28px,5vh,52px)}
+.lk-grid{display:grid;gap:14px}.lk-grid.g4{grid-template-columns:repeat(4,1fr)}.lk-grid.g3{grid-template-columns:repeat(3,1fr)}.lk-grid.g2{grid-template-columns:repeat(2,minmax(0,200px))}
+.lk-card{border:3px solid transparent;background:#fff;border-radius:18px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:4px 4px 4px #000;font-weight:800;font-size:14px;min-width:0}
+.lk-card img,.lk-card i{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.lk-card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lk-card.on{border-color:#6AA84F;transform:translate(2px,2px);box-shadow:2px 2px 3px #000}
+.lk-chips{display:flex;flex-wrap:wrap;gap:16px}
+.lk-chip{width:clamp(44px,6vh,64px);aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:3px 3px 3px #000}
+.lk-chip.on{outline:4px solid #000;outline-offset:2px}
+@media (orientation:portrait){
+  .lb-title{top:calc(var(--w-header-h) + 4vh);font-size:clamp(30px,9vw,60px)}
+  .lb-name{top:calc(var(--w-header-h) + 4vh + clamp(30px,9vw,60px) + 26px)}
+  .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
+  .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
+  .lk-sec h3{font-size:28px}
+}
+/* ESC 설정 창 */
+html.notags #tags{display:none}
+#settings[hidden]{display:none}
+#settings{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Inter,"Asta Sans",system-ui,sans-serif}
+#settings .sp{width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:22px;box-shadow:6px 6px 0 #000;padding:22px 26px 20px;color:#111}
+#settings h2{margin:0 0 14px;font-size:30px}
+#settings h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#777}
+#settings .row{display:flex;align-items:center;gap:12px;min-height:38px;font-size:15px;font-weight:600}
+#settings .row>span:first-child{width:150px;flex:none}
+#settings input[type=range]{flex:1;accent-color:#6AA84F}
+#settings .row em{width:72px;text-align:right;font-style:normal;font-variant-numeric:tabular-nums;color:#555;font-weight:700;font-size:13px}
+#settings select{flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid #ccc;padding:0 8px;font:inherit;font-size:14px}
+#settings input[type=checkbox]{width:20px;height:20px;accent-color:#6AA84F}
+#settings .btns{display:flex;gap:12px;margin-top:20px}
+#settings .btns button{flex:1;height:48px;border-radius:14px;border:0;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000;background:#f1f1f1}
+#settings .btns .go{background:#6AA84F;color:#fff}
 </style>
 </head>
 <body>
@@ -208,6 +265,9 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   <button type="button" class="tbtn" id="mic" aria-pressed="false" title="Mic off" aria-label="Microphone">
     <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.3 5.5M12 19v3M3 3l18 18"/></svg>
     <svg class="on-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+  </button>
+  <button type="button" class="tbtn" id="setBtn" title="Settings (Esc)" aria-label="Settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
   </button>
   <button type="button" class="tbtn" id="fs" title="Full screen" aria-label="Full screen" hidden>
     <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
@@ -239,6 +299,13 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
   <button type="button" class="tb view" data-act="view">View</button>
 </div>
 
+<div id="lobby" hidden>
+  <div class="lb-title"><span class="hl k">EUNUPARK</span><span class="hl g">WORLD</span></div>
+  <label class="lb-name"><b>이름:</b><input id="lbName" maxlength="16" autocomplete="off" spellcheck="false"></label>
+  <div class="lb-acts"><button type="button" class="lb-btn" id="lbEdit">캐릭터 수정</button><button type="button" class="lb-btn go" id="lbGo">입장</button></div>
+  <div id="lbEditor" hidden><button type="button" id="lbBack" aria-label="Back">←</button><div class="lk-panel"></div></div>
+</div>
+<div id="settings" hidden></div>
 <script type="module">
 // WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 world_* 컬렉션(firebase/firestore.rules 의 world 구역).
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 같은 브라우저 탭끼리만 공유하는 데모로 동작한다.

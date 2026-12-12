@@ -40,6 +40,19 @@ export default {
     else if (S.ph === 'guess') this.endGuess(S);
     return true;
   },
+  // 로봇: 설명은 같은 주제의 다른 단어 하나(라이어면 주제 이름), 투표는 아무나, 라이어로 들키면 주제 단어 하나를 찍는다
+  bot(S, uid, ctx, mem) {
+    if (S.over) return null;
+    const key = S.ph + S.turn + S.round + S.hints.length;
+    if (mem.key !== key) { mem.key = key; mem.at = ctx.now() + 2500 + ctx.rnd() * 3000; return null; }
+    if (ctx.now() < mem.at) return null;
+    mem.at = Infinity;
+    const tp = LIAR_TOPICS.find((t) => t.name === S.topic), any = (xs) => xs[Math.floor(ctx.rnd() * xs.length)];
+    if (S.ph === 'hint' && S.order[S.turn] === uid) return { a: 'hint', v: uid === S.liar ? S.topic : any(tp.words.filter((w) => w !== S.word)) };
+    if (S.ph === 'vote' && !S.votes[uid]) return { a: 'vote', v: any(S.order.filter((u) => u !== uid && !(S.gone || []).includes(u))) };
+    if (S.ph === 'guess' && uid === S.liar) return { a: 'guess', v: any(tp.words) };
+    return null;
+  },
   leave(S, uid) { (S.gone ||= []).push(uid); if (uid === S.liar) S.over = { text: 'The liar left', win: S.order.filter((u) => u !== uid) }; else if (S.order.length - S.gone.length < 3) S.over = { text: 'Not enough players' }; },
   pub(S, ctx) {
     const end = S.ph === 'end';

@@ -6,6 +6,7 @@
 // (그때는 Firestore 위치로 10초마다만 움직인다). mesh 라서 동시 접속 ~10명 정도가 적당하다.
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
+const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,12}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
 const sid = () => Math.random().toString(36).slice(2, 10);
 
 export function createNet({ store, getState, onChange, onMessage }) {
@@ -25,7 +26,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
     const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), iceWait: [], els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
     p.tx = pc.addTransceiver('audio', { direction: 'sendrecv' });
-    if (mic && micOn) p.tx.sender.replaceTrack(mic.getAudioTracks()[0]).catch(() => {});
+    if (mic && micOn) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
@@ -89,11 +90,11 @@ export function createNet({ store, getState, onChange, onMessage }) {
   function onState(uid, m, p2p) {
     const r = remote.get(uid) || { x: 0, y: 0, z: 0, ry: 0 };
     if (!p2p && r.p2p && Date.now() - r.at < 3000) { // P2P 로 받고 있으면 Firestore 위치는 이름만 쓴다
-      Object.assign(r, { name: m.name ?? r.name, handle: m.handle ?? r.handle });
+      Object.assign(r, { name: m.name ?? r.name, handle: m.handle ?? r.handle, look: lookStr(m.look ?? m.lk) ?? r.look });
       remote.set(uid, r); return;
     }
     Object.assign(r, {
-      name: m.name ?? r.name, handle: m.handle ?? r.handle,
+      name: m.name ?? r.name, handle: m.handle ?? r.handle, look: lookStr(m.look ?? m.lk) ?? r.look,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
       hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, swing: +m.sw || 0, pitch: +m.pt || 0, wet: Math.max(0, Math.min(1, +m.wt || 0)), shake: +m.sk || 0, at: Date.now(), p2p,
     });
@@ -119,7 +120,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const presence = (extra) => {
     if (closed) return Promise.resolve();
     const s = getState();
-    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
+    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look ? { look: me.look } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
     return store.setPlayer(row).catch((e) => console.warn('world presence', e));
   };
   const round = (v) => Math.round((+v || 0) * 100) / 100;
@@ -129,7 +130,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0 };
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
@@ -155,15 +156,33 @@ export function createNet({ store, getState, onChange, onMessage }) {
     level = micOn && micAn ? loud(micAn) : 0;
     for (const [uid, p] of peers) { const r = remote.get(uid); if (r && p.an) r.heard = loud(p.an); }
   }, 60);
+  // 내 목소리: 마이크 → 크기(GainNode) → 보내는 트랙. 장치는 설정에서 고른다
+  let micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1;
+  const outTrack = () => (micDest && micDest.stream.getAudioTracks()[0]) || (mic && mic.getAudioTracks()[0]) || null;
+  function dropMic() {
+    if (!mic) return;
+    for (const t of mic.getTracks()) t.stop();
+    mic = null; micAn = null; micGain = null; micDest = null;
+  }
   async function setMic(on) {
     if (on) { try { ctx(); } catch {} }
     if (on && !mic) {
-      try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-      catch { mic = null; return false; }
-      try { const c = ctx(); micAn = c.createAnalyser(); micAn.fftSize = 512; c.createMediaStreamSource(mic).connect(micAn); } catch {}
+      const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(micId ? { deviceId: { exact: micId } } : {}) };
+      try { mic = await navigator.mediaDevices.getUserMedia({ audio }); }
+      catch {
+        if (!micId) { mic = null; return false; }
+        try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch { mic = null; return false; }
+      }
+      try {
+        const c = ctx(), src = c.createMediaStreamSource(mic);
+        micAn = c.createAnalyser(); micAn.fftSize = 512; src.connect(micAn);
+        micGain = c.createGain(); micGain.gain.value = micVol; micDest = c.createMediaStreamDestination();
+        src.connect(micGain); micGain.connect(micDest);
+      } catch { micGain = null; micDest = null; }
     }
     micOn = !!on && !!mic;
-    const track = mic && mic.getAudioTracks()[0];
+    const raw = mic && mic.getAudioTracks()[0], track = outTrack();
+    if (raw) raw.enabled = micOn;
     if (track) track.enabled = micOn;
     for (const p of peers.values()) p.tx.sender.replaceTrack(micOn ? track : null).catch(() => {});
     if (!micOn) level = 0;
@@ -175,7 +194,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     for (const [uid, p] of peers) {
       const r = remote.get(uid); if (!r) continue;
       const d = Math.hypot(r.x - meX, r.z - meZ), v = Math.max(0, Math.min(1, 1.15 - d / 24));
-      for (const el of p.els) el.volume = v;
+      for (const el of p.els) el.volume = Math.max(0, Math.min(1, v * voiceVol));
     }
   }
   const unlock = () => { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) for (const el of p.els) el.paused && el.play().catch(() => {}); };
@@ -202,6 +221,15 @@ export function createNet({ store, getState, onChange, onMessage }) {
     get level() { return level; },
     get micOn() { return micOn; },
     setMic, presence, mixAudio, leave,
+    // 설정: 사람들 목소리 크기, 내 목소리 크기, 마이크 장치(바뀌면 켜져 있던 마이크를 다시 연다)
+    async setAudio({ voice, micVol: mv, micId: id }) {
+      if (voice != null) voiceVol = voice;
+      if (mv != null) { micVol = mv; if (micGain) micGain.gain.value = mv; }
+      if (id != null && id !== micId) {
+        micId = id;
+        if (mic) { const was = micOn; dropMic(); if (was) await setMic(true); }
+      }
+    },
     // 믿을 수 있는 채널로 한 사람에게 / 연결된 모두에게
     send(uid, msg) { const p = peers.get(uid); if (!p || !p.rc || p.rc.readyState !== 'open') return false; try { p.rc.send(JSON.stringify(msg)); return true; } catch { return false; } },
     broadcast(msg) { const j = JSON.stringify(msg); for (const p of peers.values()) if (p.rc && p.rc.readyState === 'open') { try { p.rc.send(j); } catch {} } },

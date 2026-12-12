@@ -76,6 +76,25 @@ export default {
   pub(S, ctx) { return { order: S.order, gone: S.gone, n: Object.fromEntries(S.order.map((u) => [u, S.hands[u].length])), top: S.disc[S.disc.length - 1], color: S.color, cur: S.order[S.turn], dir: S.dir, drew: S.drew, last: S.last && S.last.u, left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, pile: S.pile.length, disc: S.disc.slice(-8), dn: S.disc.length, act: S.act || null, act2: S.act2 || null }; },
   status(s, me, nm) { return s.cur === me ? (s.drew ? 'Play the card you drew, or pass' : 'Your turn') : `${nm(s.cur)}'s turn`; },
   priv(S, uid) { return { hand: S.hands[uid] || [] }; },
+  // 로봇: 낼 수 있으면 숫자 → 기능 → Wild 순, 없으면 뽑고(맞으면 내고 아니면 Pass). Wild 색은 손에 가장 많은 색. 한 장 남으면 Last
+  bot(S, uid, ctx, mem) {
+    if (S.over) return null;
+    const now = ctx.now();
+    if (S.last && S.last.u === uid) { if (!mem.lastAt) mem.lastAt = now + 700 + ctx.rnd() * 1200; if (now > mem.lastAt) { mem.lastAt = 0; return { a: 'last' }; } return null; }
+    if (S.order[S.turn] !== uid) { mem.key = null; return null; }
+    const key = S.turn + ':' + S.disc.length + ':' + S.drew + ':' + S.hands[uid].length;
+    if (mem.key !== key) { mem.key = key; mem.at = now + 900 + ctx.rnd() * 1100; return null; }
+    if (now < mem.at) return null;
+    const h = S.hands[uid], top = S.disc[S.disc.length - 1];
+    const colorFor = () => { const n = { r: 0, y: 0, g: 0, b: 0 }; for (const c of h) if (c[0] !== 'W') n[c[0]]++; return Object.entries(n).sort((a, b) => b[1] - a[1] || ctx.rnd() - 0.5)[0][0]; };
+    const playIdx = (i) => (h[i][0] === 'W' ? { a: 'play', v: i, c: colorFor() } : { a: 'play', v: i });
+    if (S.drew) { const i = h.length - 1; return fits(h[i], top, S.color) ? playIdx(i) : { a: 'pass' }; }
+    const ok = h.map((c, i) => i).filter((i) => fits(h[i], top, S.color));
+    if (!ok.length) return { a: 'draw' };
+    const rank = (c) => (c[0] === 'W' ? (c === 'W4' ? 3 : 2) : /[0-9]/.test(c[1]) ? 0 : 1);
+    ok.sort((a, b) => rank(h[a]) - rank(h[b]) || ctx.rnd() - 0.5);
+    return playIdx(ok[0]);
+  },
   view(s, priv, me, nm, ui, over) {
     const hand = (priv && priv.hand) || [], my = !over && s.cur === me;
     const card = (c, attrs = '', small = false) => { const w = c[0] === 'W'; const lab = w ? (c === 'W4' ? '+4' : 'W') : { S: '⦸', R: '⇄', D: '+2' }[c.slice(1)] || c.slice(1); return `<button class="cc ${w ? 'cc-w' : 'cc-' + c[0]}${small ? ' sm' : ''}" ${attrs}><span>${lab}</span></button>`; };

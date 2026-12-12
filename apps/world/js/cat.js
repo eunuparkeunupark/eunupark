@@ -164,7 +164,8 @@ function makeCatMesh(coat) {
   return { g, lift, neck, head, tail, eyes, body };
 }
 
-function createCat({ k, scene, busy, me, net, remoteIds }) {
+function createCat({ k, scene, busy, solid, me, net, remoteIds }) {
+  const hard = solid || ((x, z) => busy(x, z, 0)); // 따라갈 때는 길·광장도 걷고, 진짜 장애물만 피한다
   const coat = COATS[k % COATS.length], home = HOMES[k % HOMES.length];
   const m = makeCatMesh(coat); scene.add(m.g);
   const can = makeCan(); can.visible = false; scene.add(can);
@@ -172,7 +173,7 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
   function spot(rand) { for (let i = 0; i < 30; i++) { const a = rand() * Math.PI * 2, d = Math.sqrt(rand()) * home.r, x = home.x + Math.cos(a) * d, z = home.z + Math.sin(a) * d; if (!busy(x, z, 0.3)) return { x, z }; } return { x: home.x, z: home.z }; }
   const p0 = spot(rr);
   // S: 시뮬레이션 상태(호스트이거나 혼자일 때 움직임), V: 그려지는 위치(받은 상태로 보간)
-  const S = { x: p0.x, z: p0.z, h: 0, tx: p0.x, tz: p0.z, wait: 2, mode: 'idle', modeT: 0, can: null, pet: null };
+  const S = { x: p0.x, z: p0.z, h: 0, tx: p0.x, tz: p0.z, wait: 2, mode: 'idle', modeT: 0, can: null, pet: null, fu: null, v: 0 };
   const V = { x: S.x, z: S.z, h: 0 };
   let lastRx = -1e9, sendT = k * 0.12, phase = 0, prevMode = 'idle', meowT = 6 + Math.random() * 10, myX = 0, myZ = 0;
   const blink = { next: 1 + Math.random() * 3, t: 0 };
@@ -181,15 +182,81 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
   const following = () => !isHost() && performance.now() - lastRx < 3000;
   function pickWander() { const p = spot(Math.random); S.tx = p.x; S.tz = p.z; }
   function setMode(mode, t = 0) { S.mode = mode; S.modeT = t; }
+  // 쓰다듬어 준 사람을 한동안(25~40초) 따라다닌다
+  function startFollow() { if (S.fu) setMode('follow', 25 + Math.random() * 15); else setMode('happy', 1.2); }
+  const posOf = (u) => { if (u === me.uid) return { x: myX, z: myZ }; const r = net.remote.get?.(u); return r && Date.now() - (r.at || 0) < 8000 ? r : null; };
+  // 부드럽게 가속·감속하며 목표로 걷는다. 돌 때는 속도를 줄인다
+  // 길이 막히면 길찾기: 고양이 둘레 ±20m 를 0.5m 칸으로 나눠 A*(막힌 칸은 map.busy), 경로의 점을 차례로 따라간다
+  const clear = (x0, z0, x1, z1) => { const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.3)); for (let i = 1; i <= n; i++) { const f = i / n; if (hard(x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, 0.22)) return false; } return true; };
+  function findPath(tx, tz) {
+    const C = 0.5, R = 40, N = R * 2 + 1, ox = Math.round(S.x / C) - R, oz = Math.round(S.z / C) - R;
+    const gx = Math.round(tx / C) - ox, gz = Math.round(tz / C) - oz;
+    if (gx < 0 || gz < 0 || gx >= N || gz >= N) return null;
+    const blocked = new Int8Array(N * N).fill(-1), g = new Float32Array(N * N).fill(Infinity), from = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N);
+    const isB = (i) => { if (blocked[i] < 0) blocked[i] = hard((ox + (i % N)) * C, (oz + ((i / N) | 0)) * C, 0.22) ? 1 : 0; return blocked[i] === 1; };
+    const start = R * N + R, goal = gz * N + gx, h = (i) => Math.hypot((i % N) - gx, ((i / N) | 0) - gz);
+    const open = [start]; g[start] = 0;
+    for (let it = 0; open.length && it < 5000; it++) {
+      let bi = 0; for (let j = 1; j < open.length; j++) if (g[open[j]] + h(open[j]) < g[open[bi]] + h(open[bi])) bi = j;
+      const cur = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+      if (done[cur]) continue; done[cur] = 1;
+      if (cur === goal || h(cur) < 2) {
+        const pts = []; for (let i = cur; i >= 0 && i !== start; i = from[i]) pts.push({ x: (ox + (i % N)) * C, z: (oz + ((i / N) | 0)) * C });
+        pts.reverse();
+        // 곧게 갈 수 있는 점은 건너뛴다
+        const out = []; let px = S.x, pz = S.z;
+        for (let i = 0; i < pts.length; i++) { const nx = pts[i + 1]; if (nx && clear(px, pz, nx.x, nx.z)) continue; out.push(pts[i]); px = pts[i].x; pz = pts[i].z; }
+        return out.length ? out : null;
+      }
+      const cx = cur % N, cz = (cur / N) | 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue; const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= N || z >= N) continue;
+        const i = z * N + x; if (done[i] || isB(i)) continue;
+        const ng = g[cur] + (dx && dz ? 1.414 : 1); if (ng < g[i]) { g[i] = ng; from[i] = cur; open.push(i); }
+      }
+    }
+    return null;
+  }
+  function walkTo(tx, tz, stop, want, dt) {
+    if (S.path) {
+      S.pathT -= dt;
+      while (S.path.length && Math.hypot(S.path[0].x - S.x, S.path[0].z - S.z) < 0.45) S.path.shift();
+      if (!S.path.length || S.pathT <= 0 || Math.hypot(S.pathGoal.x - tx, S.pathGoal.z - tz) > 3) S.path = null;
+    }
+    if (!S.path && (S.blk || 0) > 0.4 && !clear(S.x, S.z, tx, tz)) {
+      S.path = findPath(tx, tz); S.pathT = 8; S.pathGoal = { x: tx, z: tz }; S.blk = 0;
+      if (!S.path) S.lost = (S.lost || 0) + 1;
+    }
+    const wp = S.path && S.path[0], gx = wp ? wp.x : tx, gz = wp ? wp.z : tz, dx = gx - S.x, dz = gz - S.z, d = Math.hypot(dx, dz);
+    const ox = S.x, oz = S.z, v = walk(dx, dz, Math.max(0, wp ? d : d - stop), want, dt);
+    const moved = Math.hypot(S.x - ox, S.z - oz), dirOk = moved > 0 && ((S.x - ox) * dx + (S.z - oz) * dz) / (moved * (d || 1)) > 0.6;
+    S.blk = dirOk || (!wp && d <= stop + 0.05) ? 0 : (S.blk || 0) + dt;
+    return v;
+  }
+  function walk(dx, dz, d, want, dt) {
+    const hw = Math.atan2(dx, dz); let dh = hw - S.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    S.h += dh * Math.min(1, dt * 5);
+    const turn = Math.max(0.25, Math.cos(Math.min(Math.PI / 2, Math.abs(dh))));
+    S.v += (want * turn - S.v) * Math.min(1, dt * (want > S.v ? 2.5 : 4));
+    const st = Math.min(d, S.v * dt);
+    // 막히면(벤치·나무…) 옆으로 비켜 돌아간다
+    for (const o of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) {
+      const a = S.h + o * (S.side || 1), nx = S.x + Math.sin(a) * st, nz = S.z + Math.cos(a) * st;
+      if (!hard(nx, nz, 0.22)) { S.x = nx; S.z = nz; if (o) { S.h += o * (S.side || 1) * Math.min(1, dt * 3); } return S.v; }
+    }
+    S.side = -(S.side || 1); S.v *= 0.5;
+    return S.v;
+  }
+  function brake(dt) { S.v += (0 - S.v) * Math.min(1, dt * 5); if (S.v > 0.05) { S.x += Math.sin(S.h) * S.v * dt; S.z += Math.cos(S.h) * S.v * dt; } return S.v; }
 
   // 이벤트(누가 했든 모두에게 같은 효과)
   function applyEvent(e) {
     if (e.a === 'pet') {
       meow(vol(V.x, V.z), 1.05 + Math.random() * 0.15);
       if (S.mode === 'eat' || S.mode === 'toCan') return; // 먹는 중이면 냐옹만
-      S.pet = { x: e.x, z: e.z }; setMode('pet', PET_S); purr(V.x, 0.3, V.z, PET_S);
+      S.pet = { x: e.x, z: e.z }; S.fu = e.u || null; setMode('pet', PET_S); purr(V.x, 0.3, V.z, PET_S);
     } else if (e.a === 'unpet') {
-      if (S.mode === 'pet') { S.pet = null; setMode('happy', 1); }
+      if (S.mode === 'pet') { S.pet = null; startFollow(); }
     } else if (e.a === 'feed') {
       S.can = { x: e.x, z: e.z }; setMode('toCan', 6);
     }
@@ -201,7 +268,15 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
     let sp = 0;
     if (S.mode === 'pet') {
       if (S.pet) S.h += Math.atan2(Math.sin(Math.atan2(S.pet.x - S.x, S.pet.z - S.z) - S.h), Math.cos(Math.atan2(S.pet.x - S.x, S.pet.z - S.z) - S.h)) * Math.min(1, dt * 4);
-      if (S.modeT <= 0) { S.pet = null; setMode('happy', 1.2); }
+      if (S.modeT <= 0) { S.pet = null; startFollow(); }
+    } else if (S.mode === 'follow') {
+      const p = posOf(S.fu);
+      if (!p || S.modeT <= 0 || (S.lost || 0) > 6 || Math.hypot(p.x - S.x, p.z - S.z) > 30) { S.fu = null; S.lost = 0; S.path = null; setMode('idle'); S.wait = 1; pickWander(); return brake(dt); }
+      // 사람 옆 조금 뒤(고양이마다 자리가 다름)로. 멀면 뛰고, 가까우면 멈춰 앉아 올려다본다
+      const side = k % 2 ? 1 : -1, ox = p.x + Math.cos(S.h) * 0.6 * side, oz = p.z - Math.sin(S.h) * 0.6 * side;
+      const dx = ox - S.x, dz = oz - S.z, d = Math.hypot(dx, dz);
+      if (d > 1.2) sp = walkTo(ox, oz, 0.9, Math.min(4.2, 0.9 + d * 0.55), dt);
+      else { sp = brake(dt); const a = Math.atan2(p.x - S.x, p.z - S.z) - S.h; S.h += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); }
     } else if (S.mode === 'toCan' && S.can) {
       const dx = S.can.x - S.x, dz = S.can.z - S.z, d = Math.hypot(dx, dz);
       if (d > 0.55) { sp = 1.6; S.x += (dx / d) * sp * dt; S.z += (dz / d) * sp * dt; S.h = Math.atan2(dx, dz); }
@@ -213,12 +288,9 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       if (S.modeT <= 0) { setMode('idle'); S.wait = 2; }
     } else {
       const dx = S.tx - S.x, dz = S.tz - S.z, d = Math.hypot(dx, dz);
-      if (S.wait > 0) S.wait -= dt;
-      else if (d < 0.3) { S.wait = 1.5 + Math.random() * 4; pickWander(); }
-      else {
-        sp = 1.1; S.x += (dx / d) * sp * dt; S.z += (dz / d) * sp * dt;
-        const want = Math.atan2(dx, dz); let dh = want - S.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); S.h += dh * Math.min(1, dt * 5);
-      }
+      if (S.wait > 0) { S.wait -= dt; sp = brake(dt); }
+      else if (d < 0.3) { S.wait = 1.5 + Math.random() * 4; pickWander(); sp = brake(dt); }
+      else sp = walk(dx, dz, d, d < 1.2 ? 0.6 : 1.1, dt); // 다 와 가면 천천히
     }
     return sp;
   }
@@ -236,7 +308,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       let a = Math.atan2(dx, dz) - ry; a = Math.atan2(Math.sin(a), Math.cos(a));
       return Math.abs(a) < 1.25 || d < 0.8;
     },
-    pet(x, z) { sendEvent({ a: 'pet', x, z }); },
+    pet(x, z) { sendEvent({ a: 'pet', x, z, u: me.uid }); },
+    get followU() { return S.mode === 'follow' ? S.fu : null; },
     unpet() { if (S.mode === 'pet') sendEvent({ a: 'unpet' }); },
     get petting() { return S.mode === 'pet'; },
     // 캔을 놓는다(내 앞 0.6m)
@@ -245,7 +318,7 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       if (msg.t === 'catE') applyEvent(msg);
       else if (msg.t === 'catS' && uid < me.uid) {
         lastRx = performance.now();
-        Object.assign(S, { x: msg.x, z: msg.z, h: msg.h, mode: msg.mode, modeT: msg.mt, can: msg.can || null });
+        Object.assign(S, { x: msg.x, z: msg.z, h: msg.h, mode: msg.mode, modeT: msg.mt, can: msg.can || null, fu: msg.fu || null });
       }
     },
     update(t, dt, px, pz) {
@@ -253,8 +326,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       const follow = following();
       let sp = 0;
       if (!follow) sp = sim(dt);
-      else sp = S.mode === 'toCan' || (S.mode === 'idle' && Math.hypot(V.x - S.x, V.z - S.z) > 0.1) ? 1.4 : 0;
-      if (!follow && isHost() && (sendT -= dt) <= 0) { sendT = 0.5; net.broadcast({ t: 'catS', k, x: +S.x.toFixed(2), z: +S.z.toFixed(2), h: +S.h.toFixed(2), mode: S.mode, mt: +S.modeT.toFixed(2), can: S.can }); }
+      else { const gap = Math.hypot(V.x - S.x, V.z - S.z); sp = S.mode === 'toCan' || ((S.mode === 'idle' || S.mode === 'follow') && gap > 0.1) ? Math.min(4, 1 + gap * 2) : 0; }
+      if (!follow && isHost() && (sendT -= dt) <= 0) { sendT = S.mode === 'follow' ? 0.25 : 0.5; net.broadcast({ t: 'catS', k, x: +S.x.toFixed(2), z: +S.z.toFixed(2), h: +S.h.toFixed(2), mode: S.mode, mt: +S.modeT.toFixed(2), can: S.can, fu: S.fu }); }
       // 그리기(보간)
       const kk = follow ? Math.min(1, dt * 4) : 1;
       V.x += (S.x - V.x) * kk; V.z += (S.z - V.z) * kk;
@@ -291,7 +364,7 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       const ey = petting ? (pu < 0.22 ? 0.35 : blink.t > 0 ? 0.12 : 1) : happy ? 0.14 : blink.t > 0 ? 0.12 : 1;
       for (const e of m.eyes) e.scale.y += (ey - e.scale.y) * Math.min(1, dt * 18);
       // 꼬리: 좋아하면 곧게 세우고 끝을 흔든다
-      m.tail.rotation.x += ((happy ? 0.25 : S.mode === 'toCan' ? 0.15 : -0.1 + Math.sin(t * 1.6) * 0.12) - m.tail.rotation.x) * Math.min(1, dt * 5);
+      m.tail.rotation.x += ((happy || S.mode === 'follow' ? 0.25 : S.mode === 'toCan' ? 0.15 : -0.1 + Math.sin(t * 1.6) * 0.12) - m.tail.rotation.x) * Math.min(1, dt * 5);
       m.tail.rotation.z = Math.sin(t * (happy ? 6 : 1.7)) * (happy ? 0.35 : 0.25);
       // 소리: 쓰다듬으면 냐옹(applyEvent), 다 먹으면 냐옹, 가끔 혼자 냐옹
       if (prevMode === 'eat' && S.mode !== 'eat') meow(vol(V.x, V.z), 1.1);

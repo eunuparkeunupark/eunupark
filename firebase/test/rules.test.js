@@ -455,6 +455,9 @@ test('world: 접속자 표시는 본인 문서만 쓰고 로그인한 누구나 
   await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ x: 'far' })), '위치가 숫자가 아님')
   await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ name: 'x'.repeat(81) })), '이름이 너무 김')
   await assertFails(deleteDoc(doc(user('u2'), 'world_players/u1')), '남의 문서 지우기')
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_players/u1'), wp({ look: '1203154' })))
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ look: 'x'.repeat(49) })), '꾸미기 값이 너무 김')
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ look: 7 })), '꾸미기 값이 문자열이 아님')
   await assertSucceeds(deleteDoc(doc(user('u1'), 'world_players/u1')))
 })
 

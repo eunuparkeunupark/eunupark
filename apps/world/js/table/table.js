@@ -18,7 +18,8 @@ export const GAMES = { wordchain, cards, bell, mafia, liar, omok };
 const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAct }) {
+export const isBot = (u) => String(u).startsWith('bot:');
+export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAct, bots }) {
   const desks = map.desks || [];
   const seatDesk = new Map(); desks.forEach((d, i) => d.seats.forEach((s) => seatDesk.set(s, i)));
   // 책상마다: 호스트가 가진 전체 상태 G(호스트일 때만), 받은 공개 상태 pub, 내 숨긴 정보 priv, 화면 쪽 임시값 ui
@@ -28,12 +29,14 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
   const seatedAt = (d) => {
     const out = []; if (P.sit && seatDesk.get(P.sit) === d) out.push(me.uid);
     for (const [uid, r] of net.remote) if (r.sit && seatDesk.get(r.sit) === d) out.push(uid);
+    if (bots) for (const b of bots.seated()) if (seatDesk.get(b.seat) === d) out.push(b.uid);
     return out.sort();
   };
-  const hostOf = (d) => seatedAt(d)[0] || null;
+  // 호스트는 사람만(로봇의 수는 호스트가 대신 둔다)
+  const hostOf = (d) => seatedAt(d).find((u) => !isBot(u)) || null;
   const myDesk = () => (P.sit && seatDesk.has(P.sit) ? seatDesk.get(P.sit) : -1);
   // 게임에 낄 사람: 게임이 pickPlayers 를 주면(오목 2명) 앉은 사람 중 그만큼만, 나머지는 구경
-  const playersOf = (g, who) => (g.pickPlayers ? g.pickPlayers(who) : who);
+  const playersOf = (g, who) => { const w = who.slice().sort((a, b) => isBot(a) - isBot(b)); return g.pickPlayers ? g.pickPlayers(w) : who; }; // 사람이 먼저 뽑힌다
   const canStart = (g, who) => { const n = playersOf(g, who).length; return n >= g.min && n <= g.max; };
   const names = (uids) => Object.fromEntries(uids.map((u) => [u, nameOf(u)]));
 
@@ -51,7 +54,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     G.seq = (G.seq || 0) + 1; st.pushAt = now();
     const g = pubOf(d); net.broadcast({ t: 'tbl', d, g }); recvPub(d, g);
     const game = GAMES[G.game];
-    if (G.s && game && game.priv) for (const u of G.players || []) {
+    if (G.s && game && game.priv) for (const u of (G.players || []).filter((x) => !isBot(x))) {
       const p = game.priv(G.s, u, ctx), j = JSON.stringify(p);
       if (st.sentPriv[u] === j) continue;
       if (u === me.uid) { recvPriv(d, p); st.sentPriv[u] = j; } else if (net.send(u, { t: 'tblp', d, p })) st.sentPriv[u] = j; // 못 보냈으면 다음 push 때 다시
@@ -63,7 +66,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     if (!game || !canStart(game, seatedAt(d))) return;
     const who = playersOf(game, seatedAt(d));
     if (game.ready && !game.ready()) return;
-    G.players = who.slice().sort(() => Math.random() - 0.5); G.s = {}; G.over = null; st.sentPriv = {};
+    G.players = who.slice().sort(() => Math.random() - 0.5); G.s = {}; G.over = null; st.sentPriv = {}; st.bm = {};
     game.init(G.s, G.players, ctx); G.phase = 'play';
   }
   function hostInput(d, uid, m) {
@@ -108,7 +111,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
 
   // ── 책상 위 3D(Color Cards·Fruit Bell·오목) ──
   const seatInfo = new Map(); for (const b of map.benches || []) for (const q of b.seats) seatInfo.set(q.id, q);
-  const seatOfUid = (u) => (u === me.uid ? P.sit : net.remote.get(u)?.sit) || null;
+  const seatOfUid = (u) => (u === me.uid ? P.sit : isBot(u) ? bots?.seated().find((b) => b.uid === u)?.seat : net.remote.get(u)?.sit) || null;
   const t3 = createTable3D({ scene, camera, me: me.uid, desks, seatPos: (id) => seatInfo.get(id) });
   const fresh = (d) => { const p = D[d].pub; return p && now() - D[d].pubAt < 6000 ? p : null; };
   const is3d = (p) => !!(p && (p.phase === 'play' || p.phase === 'over') && p.s && GAMES[p.game]?.three);
@@ -132,7 +135,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
   function update(dt = 0) {
     if (outbox.length) flush();
     for (let d = 0; d < desks.length; d++) {
-      const st = D[d], who = seatedAt(d), host = who[0];
+      const st = D[d], who = seatedAt(d), host = who.find((u) => !isBot(u));
       if (host !== me.uid) { if (st.G) st.G = null; }
       else {
         if (!st.G) { // 내가 새 호스트: 받은 공개 상태를 잇는다(게임 중이던 판은 숨긴 정보가 없어 끝낸다)
@@ -145,16 +148,35 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
           // 게임 중에 일어난 사람은 기권
           for (const u of G.players) if (!who.includes(u) && !(G.gone || []).includes(u)) { (G.gone ||= []).push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: `${nameOf(u)} left` }; checkOver(d); push(d); }
           if (G.phase === 'play' && game.tick(G.s, ctx)) { checkOver(d); push(d); }
+          if (G.phase === 'play' && game.bot) botTurns(d, G, game);
         }
         if (now() - st.pushAt > 2000) push(d);
       }
-      sign(d);
+      sign(d); botAct(d);
       const p = fresh(d); t3.sync(d, is3d(p) ? p : null, d === myDesk() ? D[d].priv : null, seatOfUid);
     }
     const d = myDesk(), mp = d >= 0 ? fresh(d) : null;
     t3.update(dt, d, mp); status(d);
     root.hidden = d < 0 || !!(mp && mp.phase === 'play' && is3d(mp)); // 3D 게임 중에는 큰 패널 대신 위 상태 줄
     if (d >= 0 && now() - lastRender > 250) render(true);
+  }
+
+  // 로봇의 수: 호스트가 전체 상태를 보고 대신 둔다. 0.3초마다 물어보고, 게임의 bot() 이 입력을 주면 그대로 넣는다
+  function botTurns(d, G, game) {
+    const st = D[d]; st.bm ||= {};
+    if (now() < (st.botAt || 0)) return; st.botAt = now() + 300;
+    for (const u of G.players) {
+      if (!isBot(u) || (G.gone || []).includes(u)) continue;
+      const mem = (st.bm[u] ||= {});
+      let m = null; try { m = game.bot(G.s, u, ctx, mem); } catch (e) { console.warn('bot', e); }
+      if (m && G.phase === 'play') { hostInput(d, u, m); if (G.phase !== 'play') break; }
+    }
+  }
+  // 로봇이 카드를 내거나 알을 두면 그 로봇 아바타가 손을 뻗는다
+  function botAct(d) {
+    const p = fresh(d), a = p && p.s && p.s.act; if (!a) return;
+    const k = a.u + ':' + a.k; if (D[d].actSeen === k) return; D[d].actSeen = k;
+    if (isBot(a.u) && bots) bots.deal(a.u);
   }
 
   // 책상 위 표지(구경꾼용): 하고 있는 게임 이름

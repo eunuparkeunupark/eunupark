@@ -598,12 +598,13 @@ service cloud.firestore {
     // 접속한 모두가 같은 공원. 접속자 표시(위치 포함)는 로그인한 누구나 읽고, 본인 문서만 쓴다.
     // P2P 신호는 보낸 사람 = 나 로만 만들고, 받는 사람(또는 보낸 사람)만 읽고 지운다. 채팅은 본인 uid 로만, 수정 없음.
     function worldPlayerOk(d) {
-      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'sit', 'ts'])
+      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'sit', 'look', 'ts'])
         && d.name is string && d.name.size() <= 80
         && (!('handle' in d) || (d.handle is string && d.handle.size() <= 40))
         && (!('photo' in d) || (d.photo is string && d.photo.size() <= 1000))
         && (!('sess' in d) || (d.sess is string && d.sess.size() <= 40))
         && (!('sit' in d) || d.sit == null || (d.sit is string && d.sit.size() <= 10))
+        && (!('look' in d) || (d.look is string && d.look.size() <= 48))
         && d.x is number && d.z is number && d.ts is number;
     }
     match /world_players/{uid} {

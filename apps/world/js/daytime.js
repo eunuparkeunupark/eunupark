@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 
 const FIXED = (() => { const m = /[?&]t=([\d.]+)/.exec(location.search); return m ? +m[1] % 24 : null; })();
-export const hourAt = (ms = Date.now()) => (FIXED ?? (ms / 60000) % 24);
+let OVERRIDE = null; // 로비 동안 밤으로 고정(lobby.js)
+export const setHour = (h) => { OVERRIDE = h; };
+export const hourAt = (ms = Date.now()) => (OVERRIDE ?? FIXED ?? (ms / 60000) % 24);
 
 // 지금 상태: h 시각, night 0(낮)~1(밤), lamp 0~1(불 켜짐), sunUp 해가 떠 있는지
 export const NOW = { h: 12, night: 0, lamp: 0, sunUp: true };

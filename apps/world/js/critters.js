@@ -120,7 +120,7 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   });
   // 꽃밭과 상관없이 공원 위를 자유롭게 나는 나비: 넓은 Lissajous 경로
   const free = [];
-  for (let i = 0; i < (mobile ? 3 : 8); i++) {
+  for (let i = 0; i < (mobile ? 9 : 24); i++) {
     const m = makeButterfly(WING[i % WING.length]); scene.add(m.g);
     const ax = 8 + R() * 10, az = 6 + R() * 8;
     free.push({ ...m, cx: -90 + ax + R() * (165 - 2 * ax), cz: -75 + az + R() * (150 - 2 * az), ax, az, fa: 0.035 + R() * 0.03, fb: 0.045 + R() * 0.03, off: R() * 1000, prev: null });

@@ -78,7 +78,7 @@ async function setup(ctx, { session, authDown, seed }) {
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 // 다른 접속자 한 명(방금 갱신)과 지난 채팅 하나
 const SEED = () => { const now = Date.now(); window.__seed = {
-  'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now },
+  'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now + 120000 },
   'world_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 0, z: 5, ry: 0, sit: null, ts: now - 50000 },
   'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now - 1000 },
 }; };
@@ -89,6 +89,16 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: SEED });
     await page.goto(base + '/'); await page.waitForTimeout(3500);
+    // 입장 로비: 공원 대신 로비(이름 칸 = 세션 이름, 캐릭터 수정 → 꾸미기 탭), 들어가기 전에는 접속 표시 없음
+    await page.waitForSelector('#lbGo', { state: 'visible', timeout: 60000 }).catch(() => {});
+    const lb = await page.evaluate(() => ({ shown: document.documentElement.classList.contains('lobby') && !document.getElementById('lobby').hidden, name: document.getElementById('lbName')?.value, pre: !!window.__fdb.docs['world_players/u1'] }));
+    await page.click('#lbEdit').catch(() => {}); await page.waitForTimeout(800);
+    const ed = await page.evaluate(() => ({ editor: !document.getElementById('lbEditor').hidden, tabs: document.querySelectorAll('.lk-tabs button').length, cards: document.querySelectorAll('.lk-card').length }));
+    await page.click('#lbBack').catch(() => {}); await page.waitForTimeout(300);
+    await page.click('#lbGo').catch(() => {});
+    await page.waitForFunction(() => !!window.__world, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(1500);
+    rec('W15 처음엔 입장 로비(이름 칸 = 세션 이름, 접속 표시 없음), 캐릭터 수정 → 탭 4개·카드, 입장하면 공원',
+      lb.shown && lb.name === '박은우' && !lb.pre && ed.editor && ed.tabs === 4 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     rec('W1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 World, 3D 공원 시작',
@@ -115,6 +125,12 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.press('Control'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
     rec('W5 W 로 걷고 Ctrl 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
+    // Esc 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 Esc 로 닫힘
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    const set1 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); const open = !r.hidden; f.value = 110; f.dispatchEvent(new Event('input', { bubbles: true })); return { open, txt: r.querySelector('[data-v=fov]').textContent, fov: window.__world.camera.fov, n: r.querySelectorAll('[data-k]').length }; });
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    const set2 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); f.value = 70; f.dispatchEvent(new Event('input', { bubbles: true })); return { closed: r.hidden, saved: JSON.parse(localStorage.getItem('epw.set') || '{}').fov }; });
+    rec('W16 Esc → 설정 창(소리·마이크·감도·FOV…), FOV 110 = Quake Pro 가 카메라에 반영, Esc 로 닫힘', set1.open && set1.txt === 'Quake Pro' && set1.fov === 110 && set1.n >= 10 && set2.closed && set2.saved === 70, { set1, set2 });
     // 책상 광장 의자: Shift 로 앉고(presence 에 의자 자리), 다시 Shift 로 책상 반대쪽으로 일어남
     const sit = await page.evaluate(async () => {
       const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];
@@ -162,19 +178,19 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('W9 인증 서버 장애 → 로그아웃으로 보지 않음(로그인 게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8782/?name=Tester'); await page.waitForTimeout(3000);
+    await page.goto('http://127.0.0.1:8782/?enter&name=Tester'); await page.waitForTimeout(3000);
     const tag = await page.evaluate(() => document.querySelector('#tags .tag.me')?.textContent);
     rec('W10 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 같은 브라우저 탭끼리 공유하는 데모',
       reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester@tester', { reqs, errors, tag }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: () => { window.__deny = /^world_/; } });
-    await page.goto(base + '/?debug'); await page.waitForTimeout(3500);
+    await page.goto(base + '/?debug&enter'); await page.waitForTimeout(3500);
     const st = await page.evaluate(() => ({ off: !document.getElementById('offline').hidden, dbg: document.getElementById('dbg').textContent }));
     rec('W11 Firestore 가 막히면(규칙 미게시 등) 화면에 Offline, ?debug 에 막힌 곳·오류 코드',
       st.off && /permission-denied/.test(st.dbg) && !errors.length && await page.evaluate(() => !!window.__world), { st, errors }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page } = await setup(ctx, { session: { value: U }, seed: SEED });
-    await page.goto(base + '/'); await page.waitForTimeout(3500);
+    await page.goto(base + '/?enter'); await page.waitForTimeout(3500);
     rec('W12 Firestore 정상이면 Offline 없음', await page.evaluate(() => document.getElementById('offline').hidden), {}); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));

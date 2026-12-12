@@ -1,7 +1,9 @@
 // 관리자 채팅 명령으로 부르는 로봇 사람: /bot stop(가만히), /bot move(돌아다님), /bot remove(전부 없앰).
+// 책상 의자에 앉은 채로 /bot(또는 /bot sit)을 치면 그 책상 빈 의자에 앉는 로봇: 책상 게임에 같이 낀다(수는 그 책상 호스트가 둔다, table.js).
 // 로봇은 부른 관리자 브라우저가 움직이고 위치를 P2P({t:'bots'})로 모두에게 보낸다. 6초 동안 소식이 없으면 사라진다.
 import * as THREE from 'three';
 import { makeAvatar } from './avatar.js';
+import { normLook } from './look.js';
 
 const SEND_MS = 120, GONE_MS = 6000, SPEED = 1.5, R = 0.42;
 const isAdmin = () => !!(window.__waeUser && window.__waeUser.admin) || !/(^|\.)eunupark\.com$/.test(location.hostname);
@@ -22,7 +24,8 @@ function robotize(av) {
   for (const o of [stick, ball]) o.castShadow = true;
 }
 
-export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag, getMe }) {
+export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag, getMe, takenSeats, deskOf, humansAtDesk, say }) {
+  const seatInfo = new Map(); for (const bn of map.benches) for (const q of bn.seats) seatInfo.set(q.id, q);
   const mine = []; // 내가 부른 로봇: {id, n, x, z, ry, move, tx, tz, wait, mv}
   const shown = new Map(); // key → {av, x, z, ry, tx, tz, tr, mv, owner, at}
   const heard = new Map(); // owner uid → 마지막 받은 시각
@@ -55,12 +58,27 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
     mine.push(b); sendT = 0;
   }
 
+  // 내가 앉은 책상의 빈 의자에 앉힌다
+  function spawnSeated() {
+    const P = getMe(), d = P.sit != null ? deskOf(P.sit) : -1;
+    if (d < 0) return false;
+    const used = takenSeats(); used.add(P.sit);
+    for (const s of shown.values()) if (s.seat) used.add(s.seat);
+    for (const b of mine) if (b.seat) used.add(b.seat);
+    const free = map.desks[d].seats.find((id) => !used.has(id));
+    if (!free) { say && say('No free chair at this desk'); return true; }
+    const q = seatInfo.get(free), n = mine.length;
+    mine.push({ id: (++seq).toString(36) + Math.random().toString(36).slice(2, 5), n: 'Bot ' + (n + 1), x: q.x, z: q.z, ry: q.ry, move: false, mv: false, wait: 0, seat: free });
+    sendT = 0; return true;
+  }
+
   function command(text) {
-    const m = /^\/bot\s+(\w+)/i.exec(text.trim());
+    const m = /^\/bot(?:\s+(\w+))?\s*$/i.exec(text.trim());
     if (!m) return false;
     if (!isAdmin()) return false;
-    const c = m[1].toLowerCase();
-    if (c === 'stop') spawn(false);
+    const c = (m[1] || 'sit').toLowerCase(), P = getMe();
+    if (c === 'sit' || (c === 'stop' && P.sit != null && deskOf(P.sit) >= 0)) { if (!spawnSeated()) spawn(false); }
+    else if (c === 'stop') spawn(false);
     else if (c === 'move') spawn(true);
     else if (c === 'remove') { mine.length = 0; sendT = 0; lastJ = ''; }
     else return false;
@@ -70,12 +88,13 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
   function show(key, owner, d) {
     let s = shown.get(key);
     if (!s) {
-      const av = makeAvatar({ name: d.n, seed: 'bot' + key });
+      const av = makeAvatar({ name: d.n, seed: 'bot' + key, look: normLook({ hs: 7, top: 0, tc: 6, bot: 0, bc: 6 }) });
       robotize(av); scene.add(av.g); tags.appendChild(av.label);
       s = { av, x: d.x, z: d.z, ry: d.ry, owner };
       shown.set(key, s);
     }
-    Object.assign(s, { tx: d.x, tz: d.z, tr: d.ry, mv: d.mv, at: Date.now() });
+    const q = d.seat ? seatInfo.get(d.seat) : null;
+    Object.assign(s, { tx: q ? q.x : d.x, tz: q ? q.z : d.z, tr: q ? q.ry : d.ry, mv: !q && d.mv, seat: q ? d.seat : null, name: d.n, at: Date.now() });
   }
 
   function onMessage(uid, m) {
@@ -86,13 +105,20 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
       if (!Array.isArray(r)) continue;
       const key = uid + ':' + String(r[0]).slice(0, 12);
       keep.add(key);
-      show(key, uid, { n: String(r[1] || 'Bot').slice(0, 20), x: +r[2] || 0, z: +r[3] || 0, ry: +r[4] || 0, mv: !!r[5] });
+      show(key, uid, { n: String(r[1] || 'Bot').slice(0, 20), x: +r[2] || 0, z: +r[3] || 0, ry: +r[4] || 0, mv: !!r[5], seat: typeof r[6] === 'string' && seatInfo.has(r[6]) ? r[6] : null });
     }
     for (const [k, s] of shown) if (s.owner === uid && !keep.has(k)) drop(k);
   }
   function drop(k) { const s = shown.get(k); if (!s) return; s.av.dispose(); shown.delete(k); }
 
+  let emptyT = 0;
   function update(dt) {
+    // 앉은 로봇: 그 책상에 사람이 아무도 없으면 5초 뒤 치운다
+    emptyT += dt;
+    if (emptyT > 1) {
+      for (let i = mine.length - 1; i >= 0; i--) { const b = mine[i]; if (!b.seat) continue; if (humansAtDesk(deskOf(b.seat)) > 0) b.empty = 0; else if ((b.empty = (b.empty || 0) + emptyT) > 5) { mine.splice(i, 1); sendT = 0; } }
+      emptyT = 0;
+    }
     // 내 로봇 움직이기
     for (const b of mine) {
       b.mv = false;
@@ -112,7 +138,7 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
     // 보내기(바뀌었으면 0.12초마다, 아니어도 2초마다)
     sendT -= dt * 1000;
     if (sendT <= 0) {
-      const msg = { t: 'bots', b: mine.map((b) => [b.id, b.n, Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100, Math.round(b.ry * 100) / 100, b.mv ? 1 : 0]) };
+      const msg = { t: 'bots', b: mine.map((b) => [b.id, b.n, Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100, Math.round(b.ry * 100) / 100, b.mv ? 1 : 0, b.seat || 0]) };
       const j = JSON.stringify(msg.b);
       if (j !== lastJ || sendT < -2000) { if (mine.length || lastJ !== '[]') net.broadcast(msg); lastJ = j; sendT = SEND_MS; }
     }
@@ -124,10 +150,18 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
       s.x += (s.tx - s.x) * kk; s.z += (s.tz - s.z) * kk; s.ry += wrap(s.tr - s.ry) * kk;
       const gy = groundAt(s.x, s.z);
       s.av.g.position.set(s.x, gy, s.z); s.av.g.rotation.y = s.ry;
-      s.av.update(dt, { moving: s.mv, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
-      placeTag(s.av, s.x, gy, s.z, true);
+      if (s.dealT > 0) s.dealT -= dt;
+      s.av.update(dt, { moving: s.mv, sit: !!s.seat, y: 0, hit: 0, level: 0, pose: s.dealT > 0 ? 'deal' : null, pitch: s.seat ? 0.45 : 0 });
+      placeTag(s.av, s.x, gy + (s.seat ? 0.25 : 0), s.z, true);
     }
   }
 
-  return { command, onMessage, update, get list() { return [...shown.values()]; } };
+  // 책상에 앉은 로봇(uid 'bot:<주인>:<id>'): table.js 가 앉은 사람으로 센다
+  const seated = () => [...shown].filter(([, s]) => s.seat).map(([k, s]) => ({ uid: 'bot:' + k, seat: s.seat, name: s.name }));
+  return {
+    command, onMessage, update, seated,
+    nameOf: (uid) => shown.get(String(uid).slice(4))?.name || null,
+    deal: (uid) => { const s = shown.get(String(uid).slice(4)); if (s) s.dealT = 0.45; },
+    get list() { return [...shown.values()]; },
+  };
 }

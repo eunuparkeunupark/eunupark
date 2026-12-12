@@ -1,6 +1,7 @@
 // 1인칭 손: 카메라에 붙은 흰 손 두 개(팔 없음, 캐릭터와 같이). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
 import * as THREE from 'three';
 import { mat } from './v/kit.js';
+import { normLook, CLOTH, TOPS } from './look.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
@@ -23,8 +24,26 @@ export function createHands(camera, torso) {
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
   let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0;
+  // 꾸미기: 긴소매(후드티·셔츠)면 손목에 소매, 시계를 차면 왼손목에 시계
+  let lookParts = [];
+  function setLook(look) {
+    const K = normLook(look);
+    for (const o of lookParts) { o.parent.remove(o); o.traverse((q) => { if (q.isMesh) { q.geometry.dispose(); q.material.dispose(); } }); }
+    lookParts = [];
+    const long = ['hoodie', 'shirt'].includes(TOPS[K.top].k);
+    for (const a of [L, R]) {
+      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 18), new THREE.MeshStandardMaterial({ color: CLOTH[K.tc], roughness: 0.8 })); c.rotation.x = Math.PI / 2 - 0.25; c.position.set(0, -0.035, 0.14); c.renderOrder = 10; a.add(c); lookParts.push(c); }
+    }
+    if (K.acc & 4) {
+      const w = new THREE.Group(); w.position.set(0, -0.02, 0.075); w.rotation.x = Math.PI / 2 - 0.25;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(long ? 0.1 : 0.088, long ? 0.1 : 0.088, 0.035, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#2a2a2e', roughness: 0.6 })); band.material.side = THREE.DoubleSide; w.add(band);
+      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 18), new THREE.MeshStandardMaterial({ color: '#b8bcc4', roughness: 0.25, metalness: 0.85 })); face.position.set(0, 0, long ? -0.105 : -0.093); face.rotation.x = Math.PI / 2; w.add(face);
+      w.traverse((q) => { if (q.isMesh) q.renderOrder = 10; });
+      L.add(w); lookParts.push(w);
+    }
+  }
   return {
-    group: g,
+    group: g, setLook,
     setGear(kind, color) {
       const key = kind ? kind + '|' + color : '';
       if (key === gearKey) return; gearKey = key;

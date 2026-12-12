@@ -151,7 +151,8 @@ export function createBoxing(ctx) {
     const blocked = e.k === 'block', pow = e.pow ?? (e.big ? 0.6 : 0.3), mine = e.by === me.uid, vict = e.to === me.uid;
     const nearK = Math.max(0, 1 - Math.hypot(P.x - e.x, P.z - e.z) / 14);
     if (!mine && !vict && nearK <= 0) return;
-    sound.punch(e.x, e.y, e.z, pow, blocked);
+    sound.punch(e.x, e.y, e.z, pow, blocked, e.zone !== 'body');
+    if (e.ko) sound.koThump(e.x, e.y - 1, e.z);
     J.impact(e.x, e.y, e.z, pow, blocked);
     const stop = blocked ? 45 : e.hard ? 160 : pow > 0.45 ? 110 : 50;
     J.hitstop(mine || vict ? stop : stop * 0.6);
@@ -294,6 +295,7 @@ export function createBoxing(ctx) {
     L.cd[key] = now() + A_.cd;
     const w = pw > 0 ? 0.06 : A_.w, spec = type === 'hook' && (G.sp?.[me.uid] || 0) >= 100;
     L.act = { pose: type === 'kick' ? 'kick' : type + side, until: now() + (spec ? 0.24 : w) + A_.a + A_.r * (spec ? 1.4 : 0.7) };
+    sound.whoosh(P.x, P.y + 1.3, P.z, type !== 'jab');
     A.send({ a: 'atk', type, side, zone: L.zone, power: Math.round(pw * 100) / 100, ct: Math.round(ct * 100) / 100 });
     return true;
   }

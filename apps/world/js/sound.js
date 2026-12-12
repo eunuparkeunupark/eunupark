@@ -6,21 +6,40 @@ import { NOW } from './daytime.js';
 const VOL = 0.55;
 export const STATS = { steps: 0, honks: 0, chirps: 0, crickets: 0 }; // 테스트용 셈
 window.__sound = STATS;
-let AC = null, master = null, noiseBuf = null;
+let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null;
+// 소리 크기(설정 창 settings.js): 전체·효과음·BGM. 효과음은 모두 master(=효과음 버스)를 지나고, BGM 은 따로
+const LV = { master: 1, sfx: 1, bgm: 0.5 };
+const rootGain = () => (document.hidden ? 0 : VOL * LV.master);
+export function setVolumes(v) {
+  Object.assign(LV, v);
+  if (!AC) return;
+  const t = AC.currentTime; master.gain.setTargetAtTime(LV.sfx, t, 0.05); root.gain.setTargetAtTime(rootGain(), t, 0.05); bgmBus.gain.setTargetAtTime(LV.bgm * 0.6, t, 0.05);
+}
 export function ac() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = document.hidden ? 0 : VOL; master.connect(AC.destination);
+      root = AC.createGain(); root.gain.value = rootGain(); root.connect(AC.destination);
+      master = AC.createGain(); master.gain.value = LV.sfx; master.connect(root);
+      bgmBus = AC.createGain(); bgmBus.gain.value = LV.bgm * 0.6; bgmBus.connect(root);
     }
     if (AC.state === 'suspended') AC.resume();
   } catch { AC = null; }
   return AC;
 }
 export const out = () => (ac() ? master : null);
-const wake = () => { ac(); startAmbient(); };
+const wake = () => { ac(); startAmbient(); startBgm(); };
 addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
-document.addEventListener('visibilitychange', () => { if (master) master.gain.setTargetAtTime(document.hidden ? 0 : VOL, AC.currentTime, 0.1); });
+document.addEventListener('visibilitychange', () => { if (root) root.gain.setTargetAtTime(rootGain(), AC.currentTime, 0.1); });
+
+// ── BGM(data/bgm.mp3, 반복). 첫 클릭·키 뒤에 시작한다 ──
+let bgmEl = null;
+export function startBgm() {
+  if (bgmEl || !ac()) return;
+  bgmEl = new Audio(new URL('../data/bgm.mp3', import.meta.url).href); bgmEl.loop = true; bgmEl.crossOrigin = 'anonymous';
+  try { AC.createMediaElementSource(bgmEl).connect(bgmBus); } catch { bgmEl.volume = LV.bgm * 0.6; }
+  bgmEl.play().catch(() => { bgmEl = null; });
+}
 
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -52,9 +71,9 @@ export function listen(cam) {
 
 // ── 발소리: kind = grass | stone | wood | water ──
 const STEP = {
-  grass: { type: 'lowpass', f: 900, q: 0.7, len: 0.07, g: 0.22 },
-  stone: { type: 'highpass', f: 1600, q: 0.8, len: 0.045, g: 0.3, thump: 120 },
-  wood: { type: 'bandpass', f: 380, q: 3, len: 0.06, g: 0.5, thump: 170 },
+  grass: { type: 'lowpass', f: 700, q: 0.7, len: 0.09, g: 0.3, thump: 78 },
+  stone: { type: 'bandpass', f: 1100, q: 0.8, len: 0.06, g: 0.32, thump: 105 },
+  wood: { type: 'bandpass', f: 380, q: 3, len: 0.07, g: 0.5, thump: 150 },
   water: { type: 'bandpass', f: 1300, q: 1.2, len: 0.14, g: 0.3 },
 };
 export function step(x, y, z, kind = 'grass', vol = 1) {
@@ -65,10 +84,12 @@ export function step(x, y, z, kind = 'grass', vol = 1) {
   const f = AC.createBiquadFilter(); f.type = k.type; f.frequency.value = k.f * (0.85 + Math.random() * 0.3); f.Q.value = k.q;
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k.g * vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + k.len);
   s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 1.5); s.stop(t + k.len + 0.02);
-  if (k.thump) { // 딱딱한 바닥은 뒤꿈치 쿵
-    const o = AC.createOscillator(), og = AC.createGain(); o.frequency.setValueAtTime(k.thump, t); o.frequency.exponentialRampToValueAtTime(k.thump * 0.5, t + 0.05);
-    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-    o.connect(og).connect(p); o.start(t); o.stop(t + 0.07);
+  if (k.thump) { // 터벅: 뒤꿈치 쿵(낮게 떨어지는 음) + 앞꿈치 툭(조금 뒤)
+    for (const [dt, f, gv] of [[0, k.thump, 0.5], [0.055, k.thump * 1.35, 0.22]]) {
+      const o = AC.createOscillator(), og = AC.createGain(), tt = t + dt; o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.45, tt + 0.08);
+      og.gain.setValueAtTime(0.0001, tt); og.gain.exponentialRampToValueAtTime(gv * vol, tt + 0.005); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.1);
+      o.connect(og).connect(p); o.start(tt); o.stop(tt + 0.12);
+    }
   }
 }
 
@@ -155,17 +176,32 @@ export function stone(x, y, z) {
 }
 
 // 주먹·발차기 맞는 소리: 낮은 쿵(사인 스윕) + 짧은 짝(노이즈 크랙). power 0..1, 막히면 둔탁하게
-export function punch(x, y, z, power = 0.5, blocked = false) {
+// 펀치(Games 복싱 sfx.hit·block 과 같은 합성): 얼굴은 퍽(밝은 노이즈 + 230→70Hz), 몸은 퍼억(낮은 노이즈 + 120→38Hz), 막으면 탁
+function nz(p, t, dur, type, freq, gain, q = 1, sweep) {
+  const s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q; if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+function tn(p, t, f0, f1, dur, gain, type = 'sine') {
+  const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = AC.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(p); o.start(t); o.stop(t + dur + 0.02);
+}
+export function punch(x, y, z, power = 0.5, blocked = false, head = false) {
   if (!live()) return;
-  const p = panner(x, y, z, 2.5, 50, 1.2), t = AC.currentTime, v = 0.45 + power * 0.75;
-  const o = AC.createOscillator(), g = AC.createGain();
-  o.frequency.setValueAtTime(blocked ? 210 : 150 - power * 60, t); o.frequency.exponentialRampToValueAtTime(blocked ? 90 : 38, t + 0.16 + power * 0.1);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2 + power * 0.15);
-  o.connect(g).connect(p); o.start(t); o.stop(t + 0.4);
-  const s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter();
-  f.type = blocked ? 'lowpass' : 'bandpass'; f.frequency.value = blocked ? 900 : 1800 + power * 900; f.Q.value = 0.8;
-  const g2 = AC.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime((blocked ? 0.5 : 0.8) * v, t + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, t + (blocked ? 0.09 : 0.05 + power * 0.05));
-  s.connect(f).connect(g2).connect(p); s.start(t, Math.random()); s.stop(t + 0.15);
+  const p = panner(x, y, z, 3, 60, 1.1), t = AC.currentTime, big = power > 0.4, k = 1.4;
+  if (blocked) { nz(p, t, 0.06, 'bandpass', 2200, 0.35 * k, 2); tn(p, t, 420, 260, 0.05, 0.12 * k, 'triangle'); return; }
+  if (head) { nz(p, t, big ? 0.16 : 0.1, 'bandpass', 1900, (big ? 0.8 : 0.55) * k, 1.2); tn(p, t, big ? 170 : 230, 70, big ? 0.14 : 0.08, (big ? 0.55 : 0.4) * k); }
+  else { nz(p, t, big ? 0.24 : 0.15, 'lowpass', 700, (big ? 1 : 0.7) * k); tn(p, t, big ? 95 : 120, 38, big ? 0.22 : 0.14, (big ? 0.85 : 0.6) * k); }
+}
+// 휘두르는 바람 소리(Games sfx.whoosh)
+export function whoosh(x, y, z, heavy = false) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 30, 1.3); nz(p, AC.currentTime, heavy ? 0.2 : 0.13, 'bandpass', 500, 0.16, 1.2, heavy ? 1400 : 1800);
+}
+// 다운(Games sfx.thump)
+export function koThump(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 3, 60, 1), t = AC.currentTime; tn(p, t, 90, 40, 0.35, 1.0); nz(p, t, 0.3, 'lowpass', 300, 0.8);
 }
 // 고양이 골골: 낮은 노이즈를 초당 24번 떨게 한다(dur 초)
 export function purr(x, y, z, dur = 3) {

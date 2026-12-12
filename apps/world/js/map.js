@@ -569,26 +569,9 @@ export function buildMap(scene) {
     g.scale.y = 0.55; live(g);
   }
 
-  // ── 나비 ──
-  const flies = [];
-  ['#ffffff', '#f2c232', '#ffffff', '#e69138', '#f2c232', '#ffffff', '#fde3d8', '#ffffff'].forEach((col) => {
-    const g = new THREE.Group(), wingGeo = new THREE.CircleGeometry(0.16, 12);
-    const wm = new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.6 });
-    const wings = [-1, 1].map((s) => { const w = new THREE.Group(); const m = new THREE.Mesh(wingGeo, wm); m.scale.set(1, 0.75, 1); m.rotation.x = -Math.PI / 2; m.position.x = s * 0.15; m.castShadow = true; w.add(m); g.add(w); return w; });
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2, 5).rotateX(Math.PI / 2), lit('#222222')));
-    const home = { x: -20 + R() * 30, z: -10 + R() * 30 };
-    live(g); flies.push({ g, wings, home, x: home.x, z: home.z, y: 1, tx: home.x, tz: home.z, ph: R() * 10, sp: 1.3 + R() * 0.8 });
-  });
+  // 나비는 critters.js(디자인한 나비 하나로 통일)
   updaters.push((t, dt) => {
     wind.value = t;
-    for (const f of flies) {
-      const dx = f.tx - f.x, dz = f.tz - f.z, d = Math.hypot(dx, dz);
-      if (d < 0.5) { f.tx = f.home.x + (R() - 0.5) * 16; f.tz = f.home.z + (R() - 0.5) * 16; }
-      else { f.x += (dx / d) * f.sp * dt; f.z += (dz / d) * f.sp * dt; }
-      f.y = 0.9 + Math.sin(t * 1.3 + f.ph) * 0.45 + Math.sin(t * 3.7 + f.ph) * 0.12;
-      f.g.position.set(f.x, f.y, f.z); f.g.rotation.y = Math.atan2(dx, dz);
-      const flap = Math.sin(t * 16 + f.ph) * 0.9; f.wings[0].rotation.z = flap; f.wings[1].rotation.z = -flap;
-    }
   });
 
   // ── 안내 표지판(코트 입구) ──

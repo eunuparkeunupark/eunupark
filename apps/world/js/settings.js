@@ -1,0 +1,95 @@
+// Esc 설정 창: 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
+// 값은 이 브라우저(localStorage epw.set)에 남는다.
+const KEY = 'epw.set';
+const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true };
+export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
+const subs = new Set();
+export const onPrefs = (f) => { subs.add(f); f(prefs); return () => subs.delete(f); };
+function save(patch) {
+  Object.assign(prefs, patch);
+  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {}
+  for (const f of subs) f(prefs);
+}
+
+const pct = (v) => Math.round(v * 100) + '%';
+const fovTxt = (v) => (v >= 110 ? 'Quake Pro' : v === 70 ? 'Normal' : String(v));
+
+export function createSettings({ root, controls, net, onLobby, canOpen }) {
+  root.innerHTML = `<div class="sp" role="dialog" aria-label="설정">
+    <h2><span class="hl k">설</span><span class="hl g">정</span></h2>
+    <h4>소리</h4>
+    ${slider('master', '전체 소리', 0, 1, 0.01)}
+    ${slider('bgm', '배경 음악', 0, 1, 0.01)}
+    ${slider('sfx', '효과음', 0, 1, 0.01)}
+    ${slider('voice', '사람들 목소리', 0, 1, 0.01)}
+    ${slider('micVol', '내 목소리', 0, 2, 0.01)}
+    <label class="row"><span>마이크</span><select data-k="micId"><option value="">기본 마이크</option></select></label>
+    <h4>조작</h4>
+    ${slider('sens', '마우스 감도', 0.2, 3, 0.05)}
+    <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
+    <h4>화면</h4>
+    ${slider('fov', '시야각 (FOV)', 50, 110, 1)}
+    ${slider('res', '해상도', 0.5, 1, 0.05)}
+    <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>
+    <label class="row"><span>화면 흔들림</span><input type="checkbox" data-k="shake"></label>
+    <div class="btns"><button type="button" data-b="lobby">로비로 나가기</button><button type="button" class="go" data-b="back">게임으로</button></div>
+  </div>`;
+  function slider(k, label, min, max, step) {
+    return `<label class="row"><span>${label}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}"><em data-v="${k}"></em></label>`;
+  }
+  const fmt = { fov: fovTxt, sens: (v) => v.toFixed(2) + 'x' };
+  const paint = () => {
+    for (const el of root.querySelectorAll('[data-k]')) {
+      const k = el.dataset.k;
+      if (el.type === 'checkbox') el.checked = !!prefs[k];
+      else if (el.tagName !== 'SELECT') el.value = prefs[k];
+      const em = root.querySelector(`[data-v="${k}"]`); if (em) em.textContent = (fmt[k] || pct)(+prefs[k]);
+    }
+  };
+  root.addEventListener('input', (e) => {
+    const el = e.target, k = el.dataset.k; if (!k) return;
+    save({ [k]: el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : +el.value });
+    paint();
+  });
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-b]'); if (e.target === root) return close();
+    if (!b) return;
+    if (b.dataset.b === 'back') close();
+    else if (b.dataset.b === 'lobby') onLobby();
+  });
+
+  const sel = root.querySelector('select');
+  async function listMics() {
+    try {
+      const ds = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
+      sel.innerHTML = '<option value="">기본 마이크</option>' + ds.filter((d) => d.deviceId && d.deviceId !== 'default')
+        .map((d, i) => `<option value="${d.deviceId.replace(/"/g, '')}">${(d.label || '마이크 ' + (i + 1)).replace(/[<>&]/g, '')}</option>`).join('');
+      sel.value = ds.some((d) => d.deviceId === prefs.micId) ? prefs.micId : '';
+    } catch {}
+  }
+
+  let open = false, wasLocked = false, lockAt = 0;
+  function show() {
+    if (open || (canOpen && !canOpen())) return;
+    open = true; root.hidden = false; paint(); listMics();
+    controls.unlock();
+  }
+  function close() {
+    if (!open) return;
+    open = false; root.hidden = true;
+  }
+  // 포인터 락 중에 Esc 를 누르면 브라우저가 락만 풀고 키는 안 준다: 락이 풀리는 순간 연다
+  document.addEventListener('pointerlockchange', () => {
+    const locked = !!document.pointerLockElement;
+    if (wasLocked && !locked && !controls.unlocking && Date.now() - lockAt > 300) show();
+    if (locked) lockAt = Date.now();
+    wasLocked = locked;
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && !root.contains(document.activeElement)) return;
+    e.preventDefault();
+    open ? close() : show();
+  });
+  return { show, close, get open() { return open; } };
+}

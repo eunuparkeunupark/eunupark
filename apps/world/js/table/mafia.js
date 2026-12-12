@@ -58,6 +58,18 @@ export default {
     else if (S.ph === 'result') phase(S, 'night', ctx);
     return true;
   },
+  // 로봇: 밤에는 아무나(마피아는 자기 빼고), 토론은 몇 초 뒤 Ready, 투표는 아무나(가끔 Skip)
+  bot(S, uid, ctx, mem) {
+    if (S.over || S.dead.includes(uid) || S.pick[uid]) return null;
+    const key = S.ph + S.day; if (mem.key !== key) { mem.key = key; mem.at = ctx.now() + (S.ph === 'talk' ? 4000 + ctx.rnd() * 6000 : 1500 + ctx.rnd() * 3000); return null; }
+    if (ctx.now() < mem.at) return null;
+    const a = alive(S), any = (xs) => xs[Math.floor(ctx.rnd() * xs.length)];
+    const r = S.role[uid];
+    if (S.ph === 'night' && r !== 'citizen') return { a: 'pick', v: any(r === 'mafia' ? a.filter((u) => u !== uid && S.role[u] !== 'mafia') : a) };
+    if (S.ph === 'talk') return { a: 'ready' };
+    if (S.ph === 'vote') return { a: 'vote', v: ctx.rnd() < 0.2 ? 'skip' : any(a.filter((u) => u !== uid && !(r === 'mafia' && S.role[u] === 'mafia'))) };
+    return null;
+  },
   leave(S, uid) { if (!S.dead.includes(uid)) S.dead.push(uid); win(S); },
   pub(S, ctx) {
     const a = alive(S);
