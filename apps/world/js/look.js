@@ -1,17 +1,19 @@
 // 캐릭터 꾸미기: 머리 모양·머리 색·상의·하의·장신구를 진짜 3D 메시로 Folk(js/v/folk.js) 위에 입힌다.
 // look = {hs 머리 모양, hc 머리 색, top 상의, tc 상의 색, bot 하의, bc 하의 색, acc 장신구 비트(1 선글라스·2 금목걸이·4 시계)}
-// bd 수염. 문자열로는 숫자 10자리(머리 모양 2자리 + 나머지 한 자리씩 + 끝 1 = 새 머리 목록, encode/decode, 옛 7·9자리는 OLD_HS 로 바꿔 읽음). presence 행 `look`·P2P `lk` 로 남에게 보낸다.
+// bd 수염. 문자열로는 숫자 10자리(머리 모양 2자리 + 나머지 한 자리씩 + 끝 = 머리 목록 판: 2 지금, 1 은 Long Buzz Cut 이 있던 목록 → V1, 옛 7·9자리는 OLD_HS → V1). presence 행 `look`·P2P `lk` 로 남에게 보낸다.
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
 export { BEARDS };
 
 export const HAIRS = [
-  { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'lbuzz', n: 'Long Buzz Cut' }, { k: 'curly', n: '뽀글머리' },
-  { k: 'slick', n: '올빽' }, { k: 'part', n: '가르마' }, { k: 'spiky', n: '뾰족머리' }, { k: 'bun', n: '똥머리' },
-  { k: 'bunL', n: '긴 똥머리' }, { k: 'bob', n: '단발 앞머리' }, { k: 'bobL', n: '긴 단발 앞머리' }, { k: 'pony', n: '포니테일' },
+  { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'curly', n: '뽀글머리' }, { k: 'slick', n: '올빽' },
+  { k: 'part', n: '가르마' }, { k: 'spiky', n: '뾰족머리' }, { k: 'bun', n: '똥머리' }, { k: 'bunL', n: '긴 똥머리' },
+  { k: 'bob', n: '단발 앞머리' }, { k: 'bobL', n: '긴 단발 앞머리' }, { k: 'pony', n: '포니테일' },
 ];
-// 옛 목록(7·9자리 look) 번호 → 새 번호. 없어진 머리(땋은·긴·덮머리·레이어드·울프·펌)는 빡빡이
+// 판 1 목록(Long Buzz Cut 포함) 번호 → 지금 번호. Long Buzz Cut 은 Buzz Cut
+const V1 = [0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+// 옛 목록(7·9자리 look) 번호 → 판 1 번호. 없어진 머리(땋은·긴·덮머리·레이어드·울프·펌)는 빡빡이
 const OLD_HS = [3, 1, 0, 0, 0, 5, 4, 0, 0, 0, 0, 9, 11];
 export const HAIR_COLORS = ['#F7DDB1', '#F1C232', '#452A0D', '#AB7C49', '#000000'];
 export const TOPS = [{ k: 'tee', n: '티셔츠' }, { k: 'tank', n: '난닝' }, { k: 'hoodie', n: '후드티' }, { k: 'shirt', n: '셔츠' }];
@@ -24,19 +26,19 @@ export function normLook(o) {
   o = o || {};
   return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), acc: clampI(o.acc, 8), bd: clampI(o.bd, BEARDS.length) };
 }
-export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.acc}${l.bd}1`; }; // 끝 1 = 새 머리 목록
+export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.acc}${l.bd}2`; }; // 끝 2 = 지금 머리 목록
 export function decode(s) {
   if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9}|[0-9]{10})$/.test(s)) return null;
   const d = [...s].map(Number);
-  if (s.length === 7) return normLook({ hs: OLD_HS[d[0]] ?? 0, hc: d[1], top: d[2], tc: d[3], bot: d[4], bc: d[5], acc: d[6], bd: 0 });
+  if (s.length === 7) return normLook({ hs: V1[OLD_HS[d[0]] ?? 0], hc: d[1], top: d[2], tc: d[3], bot: d[4], bc: d[5], acc: d[6], bd: 0 });
   const hs = d[0] * 10 + d[1];
-  return normLook({ hs: s.length === 10 ? hs : OLD_HS[hs] ?? 0, hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8] });
+  return normLook({ hs: s.length === 10 && d[9] === 2 ? hs : V1[s.length === 10 ? hs : OLD_HS[hs] ?? 0] ?? 0, hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8] });
 }
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 // 꾸민 적 없는 사람·로봇: uid 로 정해지는 기본 모양
 export function defaultLook(seed) {
   const h = hash(seed);
-  return normLook({ hs: (h % 12), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0 });
+  return normLook({ hs: (h % HAIRS.length), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0 });
 }
 export const topColor = (l) => CLOTH[normLook(l).tc];
 
