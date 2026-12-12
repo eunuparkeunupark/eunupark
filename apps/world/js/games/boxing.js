@@ -14,8 +14,10 @@ import { mk, lit, at } from '../gfx.js';
 import { makePads, courtSign } from '../courtkit.js';
 import { tmat } from '../v/tex.js';
 import { createArena, esc } from './arena.js';
+import { SDX } from '../layout.js';
+import * as sound from '../sound.js';
 
-const CX = 55, CZ = 16;
+const CX = 55 + SDX, CZ = 16;
 export const RING = {
   x: CX, z: CZ, half: 3.5, rope: 3.2, h: 0.45,
   rect: { x0: CX - 3.75, x1: CX + 3.75, z0: CZ - 3.75, z1: CZ + 3.75 },
@@ -125,6 +127,40 @@ export function createBoxing(ctx) {
     let n = big ? 14 : 8;
     for (const s of sparks) { if (n <= 0) break; if (s.life > 0) continue; n--; s.life = rnd(0.18, 0.35); s.m.visible = true; s.m.position.set(x, y, z); s.v.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(1.4, big ? 4 : 2.8)); s.m.material.color.set(blocked ? '#9fdcff' : Math.random() < 0.5 ? '#ffe08a' : '#ffffff'); s.m.scale.setScalar(big ? 1.5 : 1); }
   }
+  // 받은(또는 호스트인 내가 만든) 샌드백 흔들림·타격 효과를 한 번씩만
+  function seen(G) {
+    if (G.bag && G.bag.id !== BG.seen) { BG.seen = G.bag.id; BG.vx += G.bag.x * 9; BG.vz += G.bag.z * 9; }
+    if (G.fx && G.fx.id !== L.seenFx) {
+      L.seenFx = G.fx.id; const e = G.fx;
+      if (e.x != null && (A.mine || A.near())) burst(e.x, e.y, e.z, !!e.big || e.k === 'block' && false, e.k === 'block');
+      if (e.to && e.to !== 'bag') { const av = avatarOf(e.to); if (av) { if (e.k === 'hit') av.hurt(e.zone, e.side, e.pow ?? 0.5); else if (e.k === 'block') av.flinch = 0.12; } }
+      if ((e.k === 'hit' || e.k === 'block') && e.x != null) hitJuice(e);
+      if (e.by === me.uid && e.txtA) A.say(e.txtA);
+      if (e.to === me.uid) {
+        if (e.txtD) A.say(e.txtD);
+        if (e.stun) { L.stunUntil = now() + e.stun; if (e.stun >= 0.4) L.dizzyUntil = now() + e.stun + 0.3; cancelCharge(0.5); L.act = null; }
+        if (e.gb) L.guard = false;
+        if (e.exh) { L.exhaustUntil = now() + 2; cancelCharge(0.5); }
+        if (e.kb) { const b = posOf(e.by); if (b) { const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz) || 1; L.kbx += (dx / d) * e.kb; L.kbz += (dz / d) * e.kb; } }
+      }
+    }
+  }
+  // 타격감(juice.js): 맞은 사람이 가장 크게, 때린 사람은 작게, 구경꾼은 거리 따라
+  function hitJuice(e) {
+    const J = ctx.juice; if (!J) return;
+    const blocked = e.k === 'block', pow = e.pow ?? (e.big ? 0.6 : 0.3), mine = e.by === me.uid, vict = e.to === me.uid;
+    const nearK = Math.max(0, 1 - Math.hypot(P.x - e.x, P.z - e.z) / 14);
+    if (!mine && !vict && nearK <= 0) return;
+    sound.punch(e.x, e.y, e.z, pow, blocked);
+    J.impact(e.x, e.y, e.z, pow, blocked);
+    const stop = blocked ? 45 : e.hard ? 160 : pow > 0.45 ? 110 : 50;
+    J.hitstop(mine || vict ? stop : stop * 0.6);
+    if (vict) { J.shake(0.3 + pow * 0.6); J.kick((e.side || 1) * 0.1 * (0.5 + pow), 0.08 * (0.4 + pow)); J.vibrate(Math.round(30 + pow * 90)); }
+    else if (mine) { J.shake(0.1 + pow * 0.25); J.punchBack(0.04 + pow * 0.08); J.vibrate(Math.round(15 + pow * 40)); }
+    else J.shake((0.05 + pow * 0.15) * nearK);
+    if (e.hard && (mine || vict || nearK > 0.5)) J.flash(0.45 + pow * 0.35);
+    if (e.ko) { J.slowmo(0.6, 0.25); J.flash(0.9); }
+  }
   function sparkStep(dt) { for (const s of sparks) { if (s.life <= 0) continue; s.life -= dt; s.v.y -= 7 * dt; s.m.position.addScaledVector(s.v, dt); s.m.material.opacity = clamp(s.life * 4, 0, 1); if (s.life <= 0) s.m.visible = false; } }
 
   // ── 스킬 버튼(원작 skL/skR/skT): 흰 동그라미, 빨간 부채꼴이 남은 쿨타임, 가운데 숫자는 남은 초 ──
@@ -189,8 +225,8 @@ export function createBoxing(ctx) {
       G.sp[uid] = Math.min(100, (G.sp[uid] || 0) + dmg * SP_HIT * 0.5);
       const k = dmg * 0.012 * (1 + pw);
       G.bag = { id: Date.now() + Math.random(), x: (dx / d) * k, z: (dz / d) * k };
-      const big = act.type !== 'jab';
-      fx(G, { by: uid, to: 'bag', k: 'hit', big, x: b.x - (dx / d) * 0.28, y: RING.h + (head ? 1.75 : 1.25), z: b.z - (dz / d) * 0.28,
+      const big = act.type !== 'jab', pow = Math.min(1, (big ? 0.55 : 0.25) + pw * 0.35 + (spec ? 0.3 : 0));
+      fx(G, { by: uid, to: 'bag', k: 'hit', big, pow, hard: spec || pw >= 0.95, x: b.x - (dx / d) * 0.28, y: RING.h + (head ? 1.75 : 1.25), z: b.z - (dz / d) * 0.28,
         txtA: spec ? 'SPECIAL HIT!' : pw >= 0.95 ? 'FULL HOOK!' : pw > 0.4 ? 'POWER HOOK' : nCombo >= 3 ? `${nCombo} HIT COMBO` : act.type === 'kick' ? `KICK ${Math.round(dmg)}` : '' });
       A.push(); return;
     }
@@ -206,7 +242,7 @@ export function createBoxing(ctx) {
       G.st[o] = Math.max(0, (G.st[o] ?? 0) - A_.dmg * 1.3); g.spendAt = now(); G.hp[o] -= dmg;
       G.sp[uid] = Math.min(100, (G.sp[uid] || 0) + dmg * 0.3); G.sp[o] = Math.min(100, (G.sp[o] || 0) + dmg * 0.8);
       const gb = G.st[o] <= 0; if (gb) { g.guard = false; g.gbUntil = now() + 0.7; g.stunUntil = now() + 0.7; }
-      fx(G, { by: uid, to: o, k: 'block', zone: act.zone, kb: 0.7, stun: gb ? 0.7 : 0, gb, ...at, txtA: gb ? 'GUARD BREAK!' : 'BLOCKED', txtD: gb ? 'GUARD BROKEN' : '' });
+      fx(G, { by: uid, to: o, k: 'block', zone: act.zone, kb: 0.9, pow: Math.min(1, (act.type === 'jab' ? 0.2 : 0.4) + pw * 0.3), hard: gb, stun: gb ? 0.7 : 0, gb, ...at, txtA: gb ? 'GUARD BREAK!' : 'BLOCKED', txtD: gb ? 'GUARD BROKEN' : '' });
     } else {
       let counter = false;
       if (g.act && now() < g.act.hitAt + ATK[g.act.type].a) { counter = true; dmg *= 1.35; g.act = null; }
@@ -216,13 +252,14 @@ export function createBoxing(ctx) {
       const low = G.hp[o] <= 40 ? 1.5 : 1;
       G.sp[uid] = Math.min(100, (G.sp[uid] || 0) + dmg * SP_HIT); G.sp[o] = Math.min(100, (G.sp[o] || 0) + dmg * SP_TAKEN * low);
       const big = act.type !== 'jab' || counter;
-      const kb = (big ? 2.8 : 1.5) * (head ? 1 : 0.75) * (1 + 1.5 * pw) + (spec ? 3.2 : 0);
+      const kb = ((big ? 2.8 : 1.5) * (head ? 1 : 0.75) * (1 + 1.5 * pw) + (spec ? 3.2 : 0)) * 1.3;
+      const pow = Math.min(1, (act.type === 'jab' ? 0.25 : 0.55) + pw * 0.35 + (counter || ctr2 || spec ? 0.3 : 0)), hard = counter || ctr2 || spec || pw >= 0.95;
       const txtA = spec ? 'SPECIAL HIT!' : ctr2 ? 'PERFECT COUNTER!' : pw >= 0.95 ? 'FULL HOOK!' : counter ? 'COUNTER!' : pw > 0.4 ? 'POWER HOOK' : !head ? 'BODY SHOT' : nCombo >= 3 ? `${nCombo} HIT COMBO` : '';
-      fx(G, { by: uid, to: o, k: 'hit', zone: act.zone, side: -act.side, big, kb, stun, ...at, txtA, txtD: !head ? 'BODY HIT' : '' });
+      fx(G, { by: uid, to: o, k: 'hit', zone: act.zone, side: -act.side, big, pow, hard, kb, stun, ...at, txtA, txtD: !head ? 'BODY HIT' : '' });
     }
     G.dmg[uid] = (G.dmg[uid] || 0) + Math.max(0, dmg);
     G.hp[o] = Math.max(0, G.hp[o]);
-    if (G.hp[o] <= 0) knockdown(G, uid, o);
+    if (G.hp[o] <= 0) { if (G.fx && G.fx.to === o) G.fx.ko = 1; knockdown(G, uid, o); }
     A.push();
   }
   // 다운: 카운트 1~10, 쓰러진 사람이 Space 연타로 일어난다. 한 라운드 세 번이면 TKO
@@ -344,20 +381,7 @@ export function createBoxing(ctx) {
       return uid === G.red ? { x: CX, z: CZ - 1.6, ry: 0 } : { x: CX, z: CZ + 1.6, ry: Math.PI };
     },
     state(G, prev) {
-      if (G.bag && G.bag.id !== BG.seen) { BG.seen = G.bag.id; BG.vx += G.bag.x * 9; BG.vz += G.bag.z * 9; }
-      if (G.fx && G.fx.id !== L.seenFx) {
-        L.seenFx = G.fx.id; const e = G.fx;
-        if (e.x != null && (A.mine || A.near())) burst(e.x, e.y, e.z, !!e.big || e.k === 'block' && false, e.k === 'block');
-        if (e.to && e.to !== 'bag') { const av = avatarOf(e.to); if (av) { if (e.k === 'hit') av.hurt(e.zone, e.side); else if (e.k === 'block') av.flinch = 0.12; } }
-        if (e.by === me.uid && e.txtA) A.say(e.txtA);
-        if (e.to === me.uid) {
-          if (e.txtD) A.say(e.txtD);
-          if (e.stun) { L.stunUntil = now() + e.stun; if (e.stun >= 0.4) L.dizzyUntil = now() + e.stun + 0.3; cancelCharge(0.5); L.act = null; }
-          if (e.gb) L.guard = false;
-          if (e.exh) { L.exhaustUntil = now() + 2; cancelCharge(0.5); }
-          if (e.kb) { const b = posOf(e.by); if (b) { const dx = P.x - b.x, dz = P.z - b.z, d = Math.hypot(dx, dz) || 1; L.kbx += (dx / d) * e.kb; L.kbz += (dz / d) * e.kb; } }
-        }
-      }
+      seen(G);
       if (prev && prev.check !== G.check) { L.guard = false; L.act = null; L.kbx = L.kbz = 0; L.dashT = 0; cancelCharge(0); }
     },
     input(uid, m, G) {
@@ -407,6 +431,7 @@ export function createBoxing(ctx) {
       }
     },
     frame(dt, G) {
+      seen(G);
       if (A.mine) myFrame(dt, G); else skBar.hidden = true;
       sparkStep(dt);
       // 샌드백: 감쇠 진자

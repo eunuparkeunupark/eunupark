@@ -129,6 +129,19 @@ export function tap(x, y, z, vol = 1) {
   o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
 }
 
+// 주먹·발차기 맞는 소리: 낮은 쿵(사인 스윕) + 짧은 짝(노이즈 크랙). power 0..1, 막히면 둔탁하게
+export function punch(x, y, z, power = 0.5, blocked = false) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2.5, 50, 1.2), t = AC.currentTime, v = 0.45 + power * 0.75;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.frequency.setValueAtTime(blocked ? 210 : 150 - power * 60, t); o.frequency.exponentialRampToValueAtTime(blocked ? 90 : 38, t + 0.16 + power * 0.1);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2 + power * 0.15);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.4);
+  const s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter();
+  f.type = blocked ? 'lowpass' : 'bandpass'; f.frequency.value = blocked ? 900 : 1800 + power * 900; f.Q.value = 0.8;
+  const g2 = AC.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime((blocked ? 0.5 : 0.8) * v, t + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, t + (blocked ? 0.09 : 0.05 + power * 0.05));
+  s.connect(f).connect(g2).connect(p); s.start(t, Math.random()); s.stop(t + 0.15);
+}
 // 고양이 골골: 낮은 노이즈를 초당 24번 떨게 한다(dur 초)
 export function purr(x, y, z, dur = 3) {
   if (!live()) return;

@@ -19,6 +19,7 @@ import { createBots } from './bots.js';
 import { createCats, CAT_FEED_R, PET_S } from './cat.js';
 import { createHands } from './hands.js';
 import { createWater } from './water.js';
+import { createJuice } from './juice.js';
 import { createBasketball } from './games/basketball.js';
 import { buildBadminton, createBadminton } from './games/badminton.js';
 import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
@@ -120,6 +121,7 @@ export function start(store) {
   scene.add(camera);
   const hands = createHands(camera, mine.look.torso);
   const water = createWater(scene, { fountain: map.fountain });
+  const juice = createJuice({ scene, flashEl: document.getElementById('hitFlash'), water });
   // 분수: 테두리를 점프로 넘어 들어가고 나온다. 안은 얕은 물(젖음), 나와서 땅에 닿으면 몸을 턴다
   const FT = map.fountain;
   const fountainGround = (x, z) => { const d = Math.hypot(x - FT.x, z - FT.z); return d < FT.rIn ? FT.floor : d < FT.rim ? FT.top : 0; };
@@ -209,11 +211,11 @@ export function start(store) {
   const EAT_S = 1.8;
   function eat() { const f = fruit.heldBy(me.uid); if (!fruit.edible(f) || P.eatT > 0) return false; P.eatT = EAT_S; P.eatN = 0; P.eatId = f.id; return true; }
   // 고양이가 가깝고 벤치보다 가까우면 Shift 는 참치캔 주기
-  const canFeed = () => { if (P.sit || P.feedT > 0) return false; const c = cat.nearest(P.x, P.z), d = c.dist(P.x, P.z); if (c.busy || d >= CAT_FEED_R) return false; const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > d; };
+  const canFeed = () => { if (P.sit || P.feedT > 0 || fruit.heldBy(me.uid)) return false; const c = cat.nearest(P.x, P.z), d = c.dist(P.x, P.z); if (c.busy || d >= CAT_FEED_R) return false; const s = nearSeat(); return !s || Math.hypot(s.x - P.x, s.z - P.z) > d; };
   function feed() { P.feedT = 1.1; P.fed = false; P.feedCat = cat.nearest(P.x, P.z); P.ground = 0; }
   // 땅에 앉기·눕기: Shift 한 번 앉기, 한 번 더 눕기(누운 채 Shift 는 일어나기), Space·걷기로 일어난다
   function groundSit() { if (P.y > 0.02 || P.inWater) return; P.ground = (P.ground + 1) % 3; net.presence(); }
-  const myPose = (a) => a ? a.pose() : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? 'pet' : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  const myPose = (a) => a ? a.pose() : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
   const controls = createControls({
     canvas, touchRoot,
     on: {
@@ -222,8 +224,8 @@ export function start(store) {
       release: (src, moved) => { const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
-      crossR: () => { const a = active(); if (a) a.cross(1); else eat(); },
-      sit: () => { const a = active(); if (a) a.sit(); else if (fruit.edible(fruit.heldBy(me.uid))) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
+      crossR: () => active()?.cross(1),
+      sit: () => { const a = active(); if (a) a.sit(); else if (fruit.heldBy(me.uid)) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
       sitUp: () => active()?.sitUp(),
       view: () => { view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
       chat: () => { controls.unlock(); chat.toggle(); },
@@ -243,7 +245,7 @@ export function start(store) {
   const cat = createCats({ scene, busy: map.busy, me, net, remoteIds: () => net.remote.keys() });
 
   const ctx = {
-    scene, net, me, P, ui, punch,
+    scene, net, me, P, ui, punch, juice,
     posOf: (uid) => (uid === me.uid ? P : net.remote.get(uid) || null),
     avatarOf: (uid) => (uid === me.uid ? mine : others.get(uid)?.av || null),
     nameOf: (uid) => (uid === me.uid ? me.name : net.remote.get(uid)?.name || 'Player'),
@@ -328,8 +330,11 @@ export function start(store) {
   }
 
   // ── 분수 테두리: 발이 테두리보다 낮으면 못 넘는다 ──
-  function fountainEdge(feet) {
+  // 물마다 자기 바닥만 비교한다(연못 바닥 높이가 분수 판정에 섞이면 분수 테두리로 끌려간다)
+  function fountainEdge() {
     const dx = P.x - FT.x, dz = P.z - FT.z, d = Math.hypot(dx, dz) || 1e-4;
+    if (d > FT.rim + 1 && Math.hypot(prevPos.x - FT.x, prevPos.z - FT.z) > FT.rim + 1) return;
+    const feet = fountainGround(prevPos.x, prevPos.z) + P.y;
     const want = fountainGround(P.x, P.z);
     if (want <= feet + 0.06) { // 기둥
       if (d < FT.pillar + R) { P.x = FT.x + (dx / d) * (FT.pillar + R); P.z = FT.z + (dz / d) * (FT.pillar + R); }
@@ -339,7 +344,9 @@ export function start(store) {
     const lim = pd >= FT.rim ? FT.rim + 0.02 : FT.rIn - 0.02; // 밖에서 오면 테두리 밖, 물속에서 오면 물속에 남는다
     P.x = FT.x + (dx / d) * lim; P.z = FT.z + (dz / d) * lim;
   }
-  function pondEdge(feet) {
+  function pondEdge() {
+    if (PD.dist(P.x, P.z).e > PD.rim + 1 && PD.dist(prevPos.x, prevPos.z).e > PD.rim + 1) return;
+    const feet = pondGround(prevPos.x, prevPos.z) + P.y;
     const want = pondGround(P.x, P.z);
     if (want <= feet + 0.06) return;
     const q = PD.dist(P.x, P.z), pq = PD.dist(prevPos.x, prevPos.z);
@@ -447,7 +454,8 @@ export function start(store) {
     }
   }
   function frame(nowMs) {
-    const dt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs; t += dt;
+    const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
+    const dt = juice.time(rdt); t += dt;
     const inp = controls.read();
     const act = active();
     const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
@@ -485,7 +493,7 @@ export function start(store) {
       else P.ry += wrap(camYaw - P.ry) * Math.min(1, dt * (view === 'first' ? 60 : 18));
     }
     const g0 = waterGround(prevX, prevZ), feet = g0 + P.y;
-    if (!P.sit) { collide(act); fountainEdge(feet); pondEdge(feet); }
+    if (!P.sit) { collide(act); fountainEdge(); pondEdge(); }
     const g1 = waterGround(P.x, P.z);
     P.y = Math.max(0, feet - g1);
     P.vy -= GRAV * (act && act.grav ? act.grav() : 1) * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = Math.max(0, P.vy);
@@ -506,7 +514,7 @@ export function start(store) {
     mine.update(dt, { moving: P.moving, sit: !!P.sit, y: P.y, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, level: net.level, pose: myPose(act), hand: act ? act.hand() : 1, swing: act ? act.swing() : 0, pitch: camPitch, wet: P.wet, shake: P.shake });
     mine.g.visible = view !== 'first';
     hands.setGear(mine.gearKind || null, mine.gearColor || null);
-    hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0 });
+    hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first', pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0, recoil: juice.recoil });
 
     // 다른 사람들
     for (const [uid, r] of net.remote) {
@@ -547,7 +555,7 @@ export function start(store) {
       const sgn = camView === 'front' ? -1 : 1;
       let elev = Math.max(-0.35, Math.min(1.25, 0.22 - camPitch * sgn));
       if (act) elev = Math.max(elev, 0.45); // 경기 중에는 머리 너머로 상대가 보이게
-      const gOff = P.ground === 1 ? -0.6 : P.ground === 2 ? -1.0 : 0;
+      const gOff = P.petCat ? -0.5 : P.ground === 1 ? -0.6 : P.ground === 2 ? -1.0 : 0;
       const tx = P.x, ty = 1.4 + gy + P.y * 0.6 + (P.sit ? 0.25 : 0) + gOff, tz = P.z;
       let want = camView === 'front' ? 4.5 : 5.6;
       if (!act) while (want > 1.8 && inLeaves(tx - sgn * fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - sgn * fz * Math.cos(elev) * want)) want -= 0.4;
@@ -570,12 +578,13 @@ export function start(store) {
       if (camView === 'front') camera.lookAt(tx, ty + 0.3, tz);
       else camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
     } else {
-      const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : 0) + (P.ground === 1 ? -0.7 : P.ground === 2 ? -1.3 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
+      const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : 0) + (P.petCat ? -0.62 : P.ground === 1 ? -0.7 : P.ground === 2 ? -1.3 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
       const back = P.ground === 2 ? -1.25 : 0.25; // 누우면 눈은 머리(몸 뒤쪽)에
       camera.position.set(P.x + Math.sin(P.ground === 2 ? P.ry : camYaw) * back, ey, P.z + Math.cos(P.ground === 2 ? P.ry : camYaw) * back);
       camera.lookAt(camera.position.x + Math.sin(camYaw) * Math.cos(camPitch), ey + Math.sin(camPitch), camera.position.z + Math.cos(camYaw) * Math.cos(camPitch));
     }
     if (bonkT > 0) { bonkT = Math.max(0, bonkT - dt); camera.rotateZ(Math.sin(bonkT * 70) * 0.05 * bonkT / 0.35); }
+    juice.apply(camera, rdt);
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
@@ -621,7 +630,7 @@ export function start(store) {
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
     else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';
-    else if (!now2 && heldFruit) tip = controls.I.touch ? '' : fruit.edible(heldFruit) ? 'E  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
+    else if (!now2 && heldFruit) tip = controls.I.touch ? '' : fruit.edible(heldFruit) ? 'Shift  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
     else if (!now2 && !P.sit && fruitNear) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && P.ground) tip = controls.I.touch ? '' : P.ground === 1 ? 'Shift  Lie down   Space  Stand up' : 'Space  Stand up';
@@ -644,6 +653,6 @@ export function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots,
+    toggleSit, controls, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice,
   };
 }

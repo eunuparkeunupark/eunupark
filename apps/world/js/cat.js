@@ -276,8 +276,9 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       // 고개: 먹을 때 까딱, 쓰다듬을 때 위로 들고 기울임, 아니면 가까운 사람 쪽
       if (S.mode === 'eat') { m.neck.rotation.x = 0.55 + Math.abs(Math.sin(t * 7)) * 0.25; m.head.rotation.y = 0; m.head.rotation.z = 0; }
       else {
-        m.neck.rotation.x += ((petting ? -0.3 : 0) - m.neck.rotation.x) * Math.min(1, dt * 6);
-        m.head.rotation.z += ((petting ? Math.sin(t * 3.2) * 0.25 : 0) - m.head.rotation.z) * Math.min(1, dt * 6);
+        // 쓰다듬으면 고개를 한껏 들어 쓰다듬는 사람 얼굴을 올려다본다
+        m.neck.rotation.x += ((petting ? -0.75 : 0) - m.neck.rotation.x) * Math.min(1, dt * 6);
+        m.head.rotation.z += ((petting ? Math.sin(t * 2.4) * 0.12 : 0) - m.head.rotation.z) * Math.min(1, dt * 6);
         let a = Math.atan2(px - V.x, pz - V.z) - V.h; a = Math.atan2(Math.sin(a), Math.cos(a));
         const want = !petting && Math.hypot(px - V.x, pz - V.z) < 9 ? Math.max(-1.1, Math.min(1.1, a)) : 0;
         m.head.rotation.y += (want - m.head.rotation.y) * Math.min(1, dt * 4);
@@ -286,7 +287,8 @@ function createCat({ k, scene, busy, me, net, remoteIds }) {
       const happy = petting || S.mode === 'eat' || S.mode === 'happy';
       blink.next -= dt; if (blink.next <= 0) { blink.t = 0.14; blink.next = 2.5 + Math.random() * 3.5; }
       if (blink.t > 0) blink.t = Math.max(0, blink.t - dt);
-      const ey = happy ? 0.14 : blink.t > 0 ? 0.12 : 1;
+      // 쓰다듬는 동안은 눈을 뜨고 바라보다가 손이 머리에 닿는 순간만 가늘게
+      const ey = petting ? (pu < 0.22 ? 0.35 : blink.t > 0 ? 0.12 : 1) : happy ? 0.14 : blink.t > 0 ? 0.12 : 1;
       for (const e of m.eyes) e.scale.y += (ey - e.scale.y) * Math.min(1, dt * 18);
       // 꼬리: 좋아하면 곧게 세우고 끝을 흔든다
       m.tail.rotation.x += ((happy ? 0.25 : S.mode === 'toCan' ? 0.15 : -0.1 + Math.sin(t * 1.6) * 0.12) - m.tail.rotation.x) * Math.min(1, dt * 5);

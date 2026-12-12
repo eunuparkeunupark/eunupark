@@ -72,7 +72,7 @@ export function createHands(camera, torso) {
         if (cm) { const a = +cm[1] > 0 ? R : L, sd = +cm[1]; a.position.x += sd * 0.16; a.position.y -= 0.1; a.position.z += 0.2; a.position.x += Math.sin(t * 60) * 0.008; a.position.y += Math.cos(t * 53) * 0.008; }
       }
       // 쓰다듬기: 오른손이 아래 고양이 머리에 닿아 앞(등) 쪽으로 쓸고, 들어서 돌아온다
-      petT = ps === 'pet' ? petT + dt : 0;
+      petT = ps === 'pet' || ps === 'petC' ? petT + dt : 0;
       if (petT > 0) {
         const c = (petT % 2) / 2, u = Math.min(1, petT * 4);
         let ext, low;
@@ -110,6 +110,7 @@ export function createHands(camera, torso) {
           }
         }
       } else g.position.y = 0;
+      if (st.recoil) { L.position.z += st.recoil; R.position.z += st.recoil; L.position.y += st.recoil * 0.4; R.position.y += st.recoil * 0.4; } // 맞힌 반동
       if (!act) { L.scale.setScalar(1); R.scale.setScalar(1); L.rotation.z = 0; R.rotation.z = 0; }
     },
   };

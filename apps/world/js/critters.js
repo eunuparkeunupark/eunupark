@@ -111,7 +111,7 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   const R = rng(4242);
   // 나비·벌이 모이는 무더기: 5송이 넘는 것 중 고루(PC 10곳, 모바일 4곳)
   const big = (map.beds || []).filter((b) => b.flowers.length >= 5), beds = [];
-  for (let i = 0, n = Math.min(big.length, mobile ? 4 : 10); i < n; i++) beds.push(big[Math.floor((i * big.length) / n)]);
+  for (let i = 0, n = Math.min(big.length, mobile ? 6 : 16); i < n; i++) beds.push(big[Math.floor((i * big.length) / n)]);
   const flies = [], bees = [], crawlers = [];
   beds.forEach((bed, bi) => {
     const nb = mobile ? 1 : 2 + (bi % 2), nf = mobile ? 1 : 1 + ((bi + 1) % 2);
@@ -120,16 +120,16 @@ export function createCritters({ scene, map, mobile, handPos = () => null, hitTe
   });
   // 꽃밭과 상관없이 공원 위를 자유롭게 나는 나비: 넓은 Lissajous 경로
   const free = [];
-  for (let i = 0; i < (mobile ? 3 : 8); i++) {
+  for (let i = 0; i < (mobile ? 4 : 12); i++) {
     const m = makeButterfly(WING[i % WING.length]); scene.add(m.g);
     const ax = 8 + R() * 10, az = 6 + R() * 8;
-    free.push({ ...m, cx: -60 + ax + R() * (90 - 2 * ax), cz: -50 + az + R() * (100 - 2 * az), ax, az, fa: 0.035 + R() * 0.03, fb: 0.045 + R() * 0.03, off: R() * 1000, prev: null });
+    free.push({ ...m, cx: -90 + ax + R() * (165 - 2 * ax), cz: -75 + az + R() * (150 - 2 * az), ax, az, fa: 0.035 + R() * 0.03, fb: 0.045 + R() * 0.03, off: R() * 1000, prev: null });
   }
   // 기어다니는 것: 잔디 위 원 궤도(궤도 전체가 빈 곳인지 확인)
   const P = map.park || { x0: -80, x1: 40, z0: -60, z1: 60 };
   let tries = 0;
-  while (crawlers.length < (mobile ? 5 : 8) && tries++ < 3000) {
-    const cx = P.x0 + 6 + R() * (Math.min(40, P.x1) - P.x0 - 12), cz = P.z0 + 6 + R() * (P.z1 - P.z0 - 12), rad = 1.6 + R() * 1.6;
+  while (crawlers.length < (mobile ? 6 : 12) && tries++ < 3000) {
+    const cx = P.x0 + 6 + R() * (Math.min(80, P.x1) - P.x0 - 12), cz = P.z0 + 6 + R() * (P.z1 - P.z0 - 12), rad = 1.6 + R() * 1.6;
     let ok = true;
     for (let k = 0; k < 16 && ok; k++) { const a = (k / 16) * Math.PI * 2; if (map.busy(cx + Math.cos(a) * rad, cz + Math.sin(a) * rad, 0.2)) ok = false; }
     if (!ok) continue;

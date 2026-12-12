@@ -9,32 +9,33 @@ import { quack } from './sound.js';
 import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
 import { addFace } from './cat.js';
+import { K, SDX } from './layout.js';
 
-export const PARK = { x0: -80, x1: 80, z0: -60, z1: 60 };
+export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
 export const PLAZA = { x: 0, z: 0, r: 12 };
-export const DESKS = { x: 0, z: 34, r: 11.5 };
-export const POND = { x: -42, z: -30, rx: 15, rz: 9 };
+export const DESKS = { x: 0, z: 51, r: 11.5 };
+export const POND = { x: -63, z: -45, rx: 19, rz: 11 };
 // 연못 가장자리까지 거리: 방향 (c, s) 의 타원 반지름, 그리고 점에서 가장자리까지(안쪽이면 음수)
 const pondR = (c, s) => 1 / Math.sqrt((c / POND.rx) ** 2 + (s / POND.rz) ** 2);
 export function pondDist(x, z) { const dx = x - POND.x, dz = z - POND.z, d = Math.hypot(dx, dz) || 1e-4; const r = pondR(dx / d, dz / d); return { e: d - r, r, d, nx: dx / d, nz: dz / d }; }
 const swimmers = []; // main 이 매 프레임 채움(오리가 피함)
-export const SPORTS = { x0: 40, x1: 76, z0: -50, z1: 52 };
-export const FUTSAL = { x: 55, z: 40, w: 12, l: 20 };
-const LOOP = { x: 73, z: 53, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
+export const SPORTS = { x0: 40 + SDX, x1: 76 + SDX, z0: -50, z1: 52 };
+export const FUTSAL = { x: 55 + SDX, z: 40, w: 12, l: 20 };
+const LOOP = { x: 73 + SDX, z: 83, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
 
 // 길(중심선). 폭은 w
 const PATHS = [
-  { w: 2.6, pts: [[0, -12], [0, -36], [0, -60]] },                                      // 북문
-  { w: 2.6, pts: [[0, 12], [0, 22.5]] },                                                    // 남 → 책상 광장
-  { w: 2.6, pts: [[0, 45.5], [0, 60]] },                                                    // 책상 광장 → 남문
-  { w: 2.6, pts: [[-12, 0], [-40, 0], [-80, 0]] },                                        // 서문
-  { w: 3.0, pts: [[12, 0], [30, 0], [44, 0], [80, 0]] },                                  // 동문(스포츠 구역 가운데로)
-  { w: 2.2, pts: [[-8.5, -8.5], [-20, -15], [-36, -17.5], [-52, -19], [-64, -32], [-72, -52]] }, // 북서(연못 남쪽으로)
-  { w: 2.2, pts: [[-8.5, 8.5], [-24, 20], [-44, 32], [-60, 44], [-72, 53]] },            // 남서
-  { w: 2.2, pts: [[8.5, -8.5], [20, -18], [32, -26], [44, -32]] },                        // 북동 → 농구장
-  { w: 2.2, pts: [[8.5, 8.5], [20, 18], [32, 24], [44, 26]] },                            // 남동 → 복싱
-  { w: 2.4, pts: [[44, -48], [44, -24], [44, 0], [44, 24], [44, 50]], sports: true },    // 스포츠 구역 길(발판 앞)
+  { w: 2.6, pts: [[0, -12], [0, -54], [0, -90]] },                                      // 북문
+  { w: 2.6, pts: [[0, 12], [0, 39.5]] },                                                    // 남 → 책상 광장
+  { w: 2.6, pts: [[0, 62.5], [0, 90]] },                                                    // 책상 광장 → 남문
+  { w: 2.6, pts: [[-12, 0], [-60, 0], [-120, 0]] },                                       // 서문
+  { w: 3.0, pts: [[12, 0], [45, 0], [84, 0], [120, 0]] },                                 // 동문(스포츠 구역 가운데로)
+  { w: 2.2, pts: [[-8.5, -8.5], [-30, -22], [-52, -29], [-78, -30], [-96, -48], [-108, -78], [-108, -90]] }, // 북서(연못 남쪽으로)
+  { w: 2.2, pts: [[-8.5, 8.5], [-36, 30], [-66, 48], [-90, 66], [-108, 80], [-108, 90]] }, // 남서
+  { w: 2.2, pts: [[8.5, -8.5], [30, -27], [52, -38], [82.8, -32]] },                      // 북동 → 농구장
+  { w: 2.2, pts: [[8.5, 8.5], [30, 27], [52, 34], [82.8, 26]] },                          // 남동 → 복싱
+  { w: 2.4, pts: [[84, -48], [84, -24], [84, 0], [84, 24], [84, 50]], sports: true },    // 스포츠 구역 길(발판 앞)
 ];
 
 export function buildMap(scene) {
@@ -110,7 +111,7 @@ export function buildMap(scene) {
     add(at(mk(new THREE.TorusGeometry(p.r, 0.12, 6, 72).rotateX(Math.PI / 2), C.stone, { flat: false }), p.x, 0.03, p.z));
   }
   // 스포츠 구역 바닥(밝은 콘크리트)
-  { const m = floor(new THREE.PlaneGeometry(SPORTS.x1 - 45.5, SPORTS.z1 - SPORTS.z0), lit('#c9c4b8', { rough: 0.95 }), 0.008); m.position.x = (SPORTS.x1 + 45.5) / 2; m.position.z = (SPORTS.z0 + SPORTS.z1) / 2; add(m); }
+  { const X0 = 82.4; const m = floor(new THREE.PlaneGeometry(SPORTS.x1 - X0, SPORTS.z1 - SPORTS.z0), lit('#c9c4b8', { rough: 0.95 }), 0.008); m.position.x = (SPORTS.x1 + X0) / 2; m.position.z = (SPORTS.z0 + SPORTS.z1) / 2; add(m); }
 
   // ── 분수(Brewer Fountain 풍: 넓은 수반, 기둥, 접시 두 단) ──
   const stone = lit('#d9d2c3', { flat: false, rough: 0.7 }), stone2 = lit('#bfb6a4', { flat: false, rough: 0.7 });
@@ -219,7 +220,7 @@ export function buildMap(scene) {
     if (x < PARK.x0 + 2 + m || x > PARK.x1 - 2 - m || z < PARK.z0 + 2 + m || z > PARK.z1 - 2 - m) return true;
     for (const p of [PLAZA, DESKS]) if (Math.hypot(x - p.x, z - p.z) < p.r + 0.8 + m) return true;
     if (((x - POND.x) / (POND.rx + 1.5 + m)) ** 2 + ((z - POND.z) / (POND.rz + 1.5 + m)) ** 2 < 1) return true;
-    if (x > 42.5 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
+    if (x > 82.4 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
     const ax = Math.abs(x), az = Math.abs(z); // 둘레길
     let dl;
@@ -286,11 +287,11 @@ export function buildMap(scene) {
   for (const { curve, p } of curves) {
     if (p.sports) continue;
     const len = curve.getLength(); let side = 1;
-    for (let d = 7; d < len - 4; d += 13) {
+    for (let d = 5; d < len - 3; d += 8) {
       const u = d / len, pt = curve.getPointAt(u), t = curve.getTangentAt(u), n = new THREE.Vector3(-t.z, 0, t.x);
       const s = side; side = -side;
       const off = p.w / 2 + 1.05, x = pt.x + n.x * off * s, z = pt.z + n.z * off * s;
-      if (x > 41 && z > SPORTS.z0 - 2 && z < SPORTS.z1 + 2) continue;
+      if (x > 81 && z > SPORTS.z0 - 2 && z < SPORTS.z1 + 2) continue;
       if (!benchOk(x, z) || Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 2 || Math.hypot(x - DESKS.x, z - DESKS.z) < DESKS.r + 1.5) continue;
       if (((x - POND.x) / (POND.rx + 1.5)) ** 2 + ((z - POND.z) / (POND.rz + 1.5)) ** 2 < 1) continue;
       if (Math.abs(x) > PARK.x1 - 3 || Math.abs(z) > PARK.z1 - 3) continue;
@@ -298,9 +299,25 @@ export function buildMap(scene) {
     }
   }
   // 스포츠 구역 관람 벤치(길 서쪽, 코트를 바라보게)
-  for (const z of [-44, -30, -18, -6, 8, 22, 34, 46]) if (benchOk(41.3, z)) bench(41.3, z, Math.PI / 2);
-  // 연못 남쪽 물가
-  for (const x of [-49, -35]) if (benchOk(x, POND.z + POND.rz + 4.3)) bench(x, POND.z + POND.rz + 4.3, Math.PI);
+  for (const z of [-44, -30, -18, -6, 8, 22, 34, 46]) if (benchOk(81.3, z)) bench(81.3, z, Math.PI / 2);
+  // 연못 둘레: 물을 바라보게
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.3, c = Math.cos(a), s = Math.sin(a), r = pondR(c, s);
+    const x = POND.x + c * (r + 4.2), z = POND.z + s * (r + 4.2);
+    if (!benchOk(x, z) || busy(x, z, 1.4) || Math.abs(x) > PARK.x1 - 3 || Math.abs(z) > PARK.z1 - 3) continue;
+    bench(x, z, Math.atan2(POND.x - x, POND.z - z));
+  }
+  // 잔디밭 곳곳: 한두 개씩 마주 보거나 나란히
+  { const Rb = rng(29); let made = 0;
+    for (let t = 0; t < 900 && made < 18; t++) {
+      const x = PARK.x0 + 8 + Rb() * (SPORTS.x0 - PARK.x0 - 14), z = PARK.z0 + 8 + Rb() * (PARK.z1 - PARK.z0 - 16), ry = Rb() * Math.PI * 2;
+      const pair = Rb() < 0.5, dx = Math.sin(ry) * 3.4, dz = Math.cos(ry) * 3.4;
+      const spots = pair ? [[x, z, ry], [x + dx, z + dz, ry + Math.PI]] : [[x, z, ry]];
+      if (spots.some(([bx, bz]) => busy(bx, bz, 2.2) || !benchOk(bx, bz) || Math.hypot(bx - PLAZA.x, bz - PLAZA.z) < PLAZA.r + 4 || Math.hypot(bx - DESKS.x, bz - DESKS.z) < DESKS.r + 4 || ((bx - POND.x) / (POND.rx + 4)) ** 2 + ((bz - POND.z) / (POND.rz + 4)) ** 2 < 1)) continue;
+      if (benches.some((b) => Math.hypot(b.x - x, b.z - z) < 14)) continue;
+      spots.forEach(([bx, bz, r]) => bench(bx, bz, r)); made++;
+    }
+  }
 
   // ── 가로등(가스등 모양) ──
   const lampPost = lit('#1d2024', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffe1a0', emissiveIntensity: 0.6, roughness: 0.2 });
@@ -321,7 +338,7 @@ export function buildMap(scene) {
       const x = pt.x + n.x * (p.w / 2 + 0.5) * s, z = pt.z + n.z * (p.w / 2 + 0.5) * s;
       if (lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 8) || benches.some((b) => Math.hypot(b.x - x, b.z - z) < 2.4)) continue;
       if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 0.5 || Math.abs(x) > PARK.x1 - 2 || Math.abs(z) > PARK.z1 - 2) continue;
-      if (x > 44.8 && z > SPORTS.z0 && z < SPORTS.z1) continue;
+      if (x > 84.8 && z > SPORTS.z0 && z < SPORTS.z1) continue;
       lamp(x, z);
     }
   }
@@ -330,7 +347,7 @@ export function buildMap(scene) {
   // ── 울타리(검은 철 창살) + 문 기둥 ──
   {
     const bar = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5), tip = new THREE.ConeGeometry(0.05, 0.14, 5), rail = lit(C.iron, { flat: false, rough: 0.4 });
-    const gates = [[0, PARK.z0], [0, PARK.z1], [PARK.x0, 0], [PARK.x1, 0], [-72, PARK.z0], [-72, PARK.z1]];
+    const gates = [[0, PARK.z0], [0, PARK.z1], [PARK.x0, 0], [PARK.x1, 0], [-108, PARK.z0], [-108, PARK.z1]];
     const isGate = (x, z) => gates.some(([gx, gz]) => Math.abs(x - gx) + Math.abs(z - gz) < 2.2);
     const side = (x0, z0, x1, z1) => {
       const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.16), pts = [];
@@ -475,19 +492,18 @@ export function buildMap(scene) {
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
   const randomKind = () => { let v = R() * KSUM; for (const [n, w] of KINDS) { if ((v -= w) < 0) return n; } return 'round'; };
-  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 31) && !busy(x, z, 1.6) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
-  for (let x = -70; x <= 38; x += 9) for (const z of [-57.3, 57.3]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 72) > 3) tree(x, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
-  for (let z = -48; z <= 48; z += 9) if (Math.abs(z) > 3) tree(-77.3, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
+  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 40) && !busy(x, z, 1.6) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
+  for (let x = -105; x <= 78; x += 9) for (const z of [PARK.z0 + 2.7, PARK.z1 - 2.7]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 108) > 3) tree(x, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
+  for (let z = -78; z <= 78; z += 9) if (Math.abs(z) > 3) tree(PARK.x0 + 2.7, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   let tries = 0;
-  while (trees.length < 150 && tries++ < 6000) {
-    const x = PARK.x0 + 4 + R() * (40 - PARK.x0 - 4), z = PARK.z0 + 4 + R() * (PARK.z1 - PARK.z0 - 8);
-    const clump = Math.sin(x * 0.11) * Math.cos(z * 0.13) + Math.sin((x - z) * 0.05) * 0.6;
+  while (trees.length < 330 && tries++ < 12000) {
+    const x = PARK.x0 + 4 + R() * (SPORTS.x0 - PARK.x0 - 4), z = PARK.z0 + 4 + R() * (PARK.z1 - PARK.z0 - 8);
+    const clump = Math.sin(x / K * 0.11) * Math.cos(z / K * 0.13) + Math.sin((x - z) / K * 0.05) * 0.6;
     if (clump < 0.1 && R() > 0.15) continue;
     if (!treeOk(x, z, 4.4)) continue;
     const pd = Math.hypot((x - POND.x) / (POND.rx + 5), (z - POND.z) / (POND.rz + 5));
     tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? (R() < 0.5 ? 'round' : 'maple') : randomKind());
   }
-  for (const [x, z] of [[47, -47], [47, 4], [47, 27.5], [74, 4], [74, 28]]) tree(x, z, 0.72, 'round');
   // 꽃 화단(분수 광장 둘레)
   {
     const petals = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6'].map((c) => lit(c)), leaf = lit('#3a7d3a');
@@ -515,11 +531,11 @@ export function buildMap(scene) {
       const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
       if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz });
     };
-    const spotOk = (x, z, m) => !busy(x, z, m) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 31);
-    const X0 = PARK.x0 + 4, X1 = Math.min(44, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
+    const spotOk = (x, z, m) => !busy(x, z, m) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 40);
+    const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
     // 작은 무더기: 공원 곳곳에 듬성듬성(3~9송이, 무더기마다 한두 가지 색)
     let tries = 0;
-    while (beds.length < 36 && tries++ < 6000) {
+    while (beds.length < 80 && tries++ < 12000) {
       const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
       if (!spotOk(x, z, 1.2) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 7)) continue;
       const n = 3 + Math.floor(R() * 7), rad = 0.4 + R() * 0.5;
@@ -592,7 +608,7 @@ export function buildMap(scene) {
     add(g); colliders.push({ x, z, r: 0.25 });
   }
   const signs = { sign };
-  sign(46.2, FUTSAL.z - FUTSAL.l / 2 - 0.4, 'Futsal', 'Coming soon');
+  sign(46.2 + SDX, FUTSAL.z - FUTSAL.l / 2 - 0.4, 'Futsal', 'Coming soon');
 
   // ── 풋살장(아직 장식) ──
   {
@@ -636,7 +652,7 @@ export function buildMap(scene) {
     swimmers,
     pond: { ...POND, water: 0.05, depth: -1.0, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
-    spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 17 + Math.random() * 3, ry: Math.PI }),
+    spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 22 + Math.random() * 4, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },
   };
 }

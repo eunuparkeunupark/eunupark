@@ -93,7 +93,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
     flinch: 0,
     dribOff: 0, cross: -1, // 농구: 드리블 위상 보정, 크로스오버 중 손 높이(0..1, 아니면 -1)
     // 복싱에서 맞음: zone 'head'|'body', side 맞은 쪽(-1|1)
-    hurt(zone, side) { A.hurtT = 0.35; A.hurtZ = zone; A.hurtS = side || 0; },
+    hurt(zone, side, power = 0.5) { A.hurtT = 0.35; A.hurtZ = zone; A.hurtS = side || 0; A.hurtP = 0.6 + power * 1.4; },
     // 벌에 쏘임: 부위가 0.4초 동안 빨갛게 부어오르고 20초 뒤 4초에 걸쳐 가라앉는다
     swell(part, side = 1) {
       const P = SWELL[part]; if (!P) return;
@@ -225,16 +225,16 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       // 맞음: 머리는 뒤로 젖히고 몸통은 앞으로 꺾인다 + 잠깐 붉게
       if (A.hurtT > 0) {
         A.hurtT = Math.max(0, A.hurtT - dt); const k = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5);
-        if (A.hurtZ === 'body') { body.rotation.x += 0.35 * k; body.position.y -= 0.04 * k; } else { body.rotation.x -= 0.22 * k; twist += A.hurtS * 0.25 * k; }
+        const hp = A.hurtP || 1; if (A.hurtZ === 'body') { body.rotation.x += 0.35 * k * hp; body.position.y -= 0.04 * k * hp; } else { body.rotation.x -= 0.22 * k * hp; twist += A.hurtS * 0.35 * k * hp; }
       }
       // 기절(어지러움): 머리 위로 별이 돈다
       A.dizK = ease(A.dizK || 0, ps === 'dizzy' || ps === 'down', 8);
       if (A.dizK > 0.02 && !stars) { stars = new THREE.Group(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: '#f1c232' })); stars.add(m); } stars.position.y = 0.36; head.add(stars); }
       if (stars) { stars.visible = A.dizK > 0.02; if (stars.visible) { stars.children.forEach((m, i) => { const a = A.t * 4 + (i * Math.PI * 2) / 3; m.position.set(Math.cos(a) * 0.17, Math.sin(A.t * 6 + i) * 0.02, Math.sin(a) * 0.17); m.rotation.y = A.t * 5; }); stars.scale.setScalar(A.dizK); } }
       // 고양이 쓰다듬기: 몸을 숙이고 오른손을 앞 아래로 뻗어 문지른다
-      A.petK = ease(A.petK || 0, ps === 'pet', 10);
+      A.petK = ease(A.petK || 0, ps === 'pet' || ps === 'petC', 10); A.petCK = ease(A.petCK || 0, ps === 'petC', 8);
       // 쓰다듬기: 쪼그려 앉아 오른손을 고양이 머리에 얹고 등 쪽으로 쓸어내린 뒤 들어서 돌아온다(2초마다)
-      A.petT = ps === 'pet' ? (A.petT || 0) + dt : 0;
+      A.petT = ps === 'pet' || ps === 'petC' ? (A.petT || 0) + dt : 0;
       if (A.petK > 0.01) {
         const u = A.petK, c = (A.petT % 2) / 2;
         let ext, low;
@@ -244,8 +244,11 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
         rx += (-1.25 + low * 0.35 + ext * 0.1 - rx) * u; rz += (0.08 - rz) * u;
         lx += (-0.5 - lx) * u; lz += (-0.15 - lz) * u; // 왼손은 무릎 위
         handR.position.set(0.035, -0.15 - (0.06 + ext * 0.16) * u, 0.07);
-        root.position.y -= 0.13 * u; body.rotation.x -= 0.42 * u;
-        for (const ft of [f.footL, f.footR]) { ft.position.z += 0.08 * u; ft.position.y += 0.06 * u; }
+        // 고양이는 땅에 앉아서(다리를 앞으로 조금 뻗고) 쓰다듬고, 줍기는 쪼그려 앉는다
+        const sg = Math.min(u, A.petCK), sq = u - sg;
+        root.position.y -= 0.13 * sq + 0.16 * sg; body.rotation.x -= 0.42 * sq + 0.3 * sg;
+        for (const ft of [f.footL, f.footR]) { ft.position.z += 0.08 * sq + 0.13 * sg; ft.position.y += 0.06 * sq + 0.075 * sg; }
+        lx += (0.45 - lx) * sg; lz += (-0.2 - lz) * sg; // 왼손은 뒤로 짚는다
       }
       // 수영(자유형): 몸을 앞으로 눕히고 두 팔을 번갈아 앞으로 크게 돌린다
       A.swimK = ease(A.swimK || 0, ps === 'swim', 6);
@@ -275,7 +278,7 @@ export function makeAvatar({ name = '', handle = '', seed = '' } = {}) {
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
       head.rotation.x += (-(st.pitch || 0) * 0.55 - head.rotation.x) * Math.min(1, dt * 12);
-      if (A.hurtT > 0 && A.hurtZ !== 'body') head.rotation.x -= 0.5 * Math.sin((A.hurtT / 0.35) * Math.PI * 0.5);
+      if (A.hurtT > 0 && A.hurtZ !== 'body') { const q = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5) * (A.hurtP || 1); head.rotation.x -= 0.5 * q; head.rotation.z += (A.hurtS || 0) * 0.3 * q; }
       if (A.dizK > 0.02) { head.rotation.z += Math.sin(A.t * 3.2) * 0.18 * A.dizK; head.rotation.x += Math.cos(A.t * 3.2) * 0.1 * A.dizK; }
       // 맞은 순간 붉게(젖음과 같은 재질 목록)
       const red = A.hurtT > 0 ? Math.min(1, A.hurtT / 0.2) * 0.55 : 0;

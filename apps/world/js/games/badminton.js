@@ -12,8 +12,9 @@ import * as THREE from 'three';
 import { mk, lit, at } from '../gfx.js';
 import { chainFence, makePads, courtSign, courtFloor } from '../courtkit.js';
 import { createArena, esc } from './arena.js';
+import { SDX } from '../layout.js';
 
-const CX = 55, CZ = -14;
+const CX = 55 + SDX, CZ = -14;
 export const BD = {
   x: CX, z: CZ, w: 6.1, l: 13.4, sw: 5.18, netH: 1.55,
   fence: { x0: CX - 4.5, x1: CX + 4.5, z0: CZ - 8, z1: CZ + 8 },

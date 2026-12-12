@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { mk, lit, at } from './gfx.js';
 import { chainFence, makePads, courtSign, courtFloor } from './courtkit.js';
+import { SDX } from './layout.js';
 
-const CX = 55, CZ = -34;
+const CX = 55 + SDX, CZ = -34;
 export const COURT = {
   x: CX, z: CZ, w: 9.5, l: 15,                       // 라인 안쪽 코트
   fence: { x0: CX - 5.4, x1: CX + 5.4, z0: CZ - 8.3, z1: CZ + 8.3 },

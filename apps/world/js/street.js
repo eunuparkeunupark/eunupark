@@ -121,7 +121,7 @@ export function createStreet({ scene, city, mobile }) {
     return { segs, P };
   }
 
-  const N = mobile ? 12 : 28, people = [];
+  const N = mobile ? 14 : 36, people = [];
   for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
   // 점원(PC): 카운터 뒤를 천천히 오간다
   const clerks = mobile ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
