@@ -3,7 +3,7 @@
 // 문자열로는 숫자 7자리(encode/decode). presence 행 `look`·P2P `lk` 로 남에게 보낸다.
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
+import { hairMeshes } from './hair.js';
 
 export const HAIRS = [
   { k: 'curly', n: '뽀글머리' }, { k: 'buzz', n: 'Buzz cut' }, { k: 'braid', n: '머리 땋아서 묶기' }, { k: 'long', n: '긴 머리' },
@@ -47,70 +47,7 @@ const GEO = new Map();
 const geo = (key, make) => { let g = GEO.get(key); if (!g) { g = make(); g.userData.shared = true; GEO.set(key, g); } return g; };
 const sph = (r, ws = 18, hs = 12, ...a) => new THREE.SphereGeometry(r, ws, hs, ...a);
 
-// 머리 덮개(앞이마는 드러나고 뒤로 기운 반구) + 뒤통수
-const capG = (tilt, cover = 0.42, r = 0.226) => geo(`cap${tilt}|${cover}|${r}`, () => { const g = sph(r, 30, 14, 0, Math.PI * 2, 0, Math.PI * cover); g.rotateX(tilt); g.translate(0, 0.012, 0); return g; });
-const backG = (len, r = 0.232) => geo(`back${len}|${r}`, () => { const g = sph(r, 30, 16, Math.PI / 2 + 1.05, Math.PI * 2 - 2.1, 0, Math.PI * len); g.translate(0, 0.004, 0); return g; });
-
-function curlyG() {
-  return geo('curly', () => {
-    const parts = [], N = 96, ga = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < N; i++) {
-      const y = 1 - (i / (N - 1)) * 2, rr = Math.sqrt(1 - y * y), a = i * ga, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      if (y < -0.28) continue; // 목 아래
-      if (z > 0.2 && y < 0.5) continue; // 얼굴
-      if (Math.abs(x) > 0.8 && y < 0.05 && z > -0.2) continue; // 귀 옆은 짧게
-      const r = 0.062 + ((i * 37) % 7) * 0.003, d = 0.205 + ((i * 13) % 5) * 0.004;
-      const g = sph(r, 9, 7); g.translate(x * d, y * d + 0.03, z * d); parts.push(g);
-    }
-    return mergeGeometries(parts);
-  });
-}
-function braidG() {
-  return geo('braid', () => {
-    const parts = [];
-    for (let i = 0; i < 7; i++) {
-      const r = 0.048 - i * 0.0035, g = sph(r, 12, 9);
-      g.scale(1, 0.85, 0.9); g.translate((i % 2 ? 1 : -1) * 0.012, -0.03 - i * 0.052, -0.245 + i * 0.006); parts.push(g);
-    }
-    const tip = new THREE.ConeGeometry(0.03, 0.07, 10); tip.rotateX(Math.PI); tip.translate(0, -0.42, -0.2); parts.push(tip);
-    return mergeGeometries(parts.map((p) => p.toNonIndexed()));
-  });
-}
-
 // ── 부품 만들기 ──
-// 머리(머리 그룹에 붙는다)
-function hairParts(k, color) {
-  const hm = M(color, { r: k === 'slick' ? 0.32 : k === 'buzz' ? 0.95 : 0.68, side: THREE.DoubleSide });
-  const dark = M(shade(color, 0.55), { r: 0.8 });
-  const out = [];
-  const add = (g, m = hm, p, s, r) => { const o = new THREE.Mesh(g, m); if (p) o.position.set(...p); if (s) o.scale.set(...s); if (r) o.rotation.set(...r); out.push(o); return o; };
-  if (k === 'curly') add(curlyG(), M(color, { r: 0.8 }));
-  else if (k === 'buzz') { add(capG(-0.28, 0.46, 0.214)); add(backG(0.6, 0.215)); }
-  else if (k === 'braid') {
-    add(capG(-0.32)); add(backG(0.7));
-    add(geo('bun', () => sph(0.082, 16, 12)), M(color, { r: 0.7 }), [0, 0.14, -0.2]);
-    add(geo('tie', () => new THREE.TorusGeometry(0.05, 0.014, 8, 18)), M('#d33b3b', { r: 0.5 }), [0, 0.1, -0.19], null, [1.1, 0, 0]);
-    add(braidG(), M(color, { r: 0.7 }));
-    add(geo('tie2', () => new THREE.TorusGeometry(0.028, 0.009, 6, 14)), M('#d33b3b', { r: 0.5 }), [0, -0.37, -0.208], null, [Math.PI / 2, 0, 0]);
-  } else if (k === 'long') {
-    add(capG(-0.32)); add(backG(0.88));
-    add(geo('longSheet', () => new THREE.CylinderGeometry(0.222, 0.245, 0.36, 28, 1, true, 0.85, Math.PI * 2 - 1.7)), hm, [0, -0.17, -0.005]);
-    for (const x of [-1, 1]) add(geo('lock', () => sph(0.06, 12, 10)), M(color, { r: 0.68 }), [x * 0.19, -0.13, 0.06], [0.55, 1.9, 0.75]);
-  } else if (k === 'bangs') {
-    add(capG(-0.2)); add(backG(0.64));
-    add(geo('fringe', () => sph(0.232, 30, 10, Math.PI / 2 - 1.15, 2.3, Math.PI * 0.08, Math.PI * 0.32)));
-  } else if (k === 'part') {
-    add(capG(-0.32)); add(backG(0.62));
-    add(geo('swoop', () => sph(0.12, 16, 10)), M(color, { r: 0.68 }), [0.06, 0.19, 0.1], [1.35, 0.45, 0.9], [0, 0, -0.3]);
-    add(geo('partLine', () => new THREE.TorusGeometry(0.226, 0.005, 4, 32, 1.0)), dark, [-0.05, 0.012, 0], null, [0, Math.PI / 2, 0.55]);
-  } else if (k === 'slick') {
-    add(capG(-0.5, 0.46, 0.224)); add(backG(0.68, 0.23));
-    add(geo('pomp', () => sph(0.1, 18, 10)), M(color, { r: 0.32 }), [0, 0.2, 0.03], [1.55, 0.5, 1.15], [-0.25, 0, 0]);
-    for (const x of [-0.07, 0, 0.07]) add(geo('comb', () => new THREE.TorusGeometry(0.229, 0.004, 4, 30, 1.5)), dark, [x, 0.01, 0], null, [0, Math.PI / 2, 0.2]);
-  }
-  return out;
-}
-
 // 소매: 어깨(팔 회전축)에서 손 쪽으로 frac 만큼(팔 그룹에 붙는다)
 function sleeve(arm, hand, frac, color) {
   const v = hand.position.clone(), L = v.length() * frac, dir = v.clone().normalize();
@@ -207,7 +144,7 @@ function accParts(acc, f, handL) {
 // Folk(f)에 look 을 입힌다. 돌려준 함수로 벗긴다(기하는 공용이라 재질만 지운다)
 export function dress(f, look) {
   const L = normLook(look), all = [];
-  for (const o of hairParts(HAIRS[L.hs].k, HAIR_COLORS[L.hc])) all.push([f.head, o]);
+  for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc])) all.push([f.head, o]);
   all.push(...topParts(TOPS[L.top].k, CLOTH[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, CLOTH[L.bc], f), ...accParts(L.acc, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {

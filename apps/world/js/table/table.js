@@ -205,7 +205,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     if (timerOnly) { for (const el of root.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - now()) / 1000)); return; }
     let html = '';
     if (!p || p.phase === 'pick') {
-      html = `<div class="tb-h">Table games</div><div class="tb-games">${ORDER.map((k) => { const g = GAMES[k]; return `<button class="tb-g" data-a="pick" data-v="${k}"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span><i>${g.min === g.max ? g.min : `${g.min}-${g.max}`} players</i></button>`; }).join('')}</div>`;
+      html = `<div class="tb-h">Table games</div><div class="tb-games">${ORDER.map((k, i) => { const g = GAMES[k]; return `<button class="tb-g" data-a="pick" data-v="${k}"><b><kbd>${i + 1}</kbd>${esc(g.title)}</b><span>${esc(g.sub)}</span><i>${g.min === g.max ? g.min : `${g.min}-${g.max}`} players</i></button>`; }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') {
@@ -213,11 +213,11 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
         const ok = canStart(g, who) && (!g.ready || g.ready());
         html = `<div class="tb-h">${esc(g.title)}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div>
           <div class="tb-who">${who.map((u) => `<span>${esc(p.names[u] || nameOf(u))}</span>`).join('')}</div>
-          <button class="tb-btn" data-a="start" ${ok ? '' : 'disabled'}>${ok ? 'Start' : g.ready && !g.ready() ? 'Loading…' : `Need ${g.min}${g.max > g.min ? `-${g.max}` : ''} players`}</button>`;
+          <button class="tb-btn" data-a="start" ${ok ? '' : 'disabled'}>${ok ? 'Start <kbd>Enter</kbd>' : g.ready && !g.ready() ? 'Loading…' : `Need ${g.min}${g.max > g.min ? `-${g.max}` : ''} players`}</button>`;
       } else {
         const nm = (u) => esc(p.names[u] || nameOf(u));
         const body = p.s ? g.view(p.s, st.priv, me.uid, nm, st.ui, p.phase === 'over') : '';
-        const over = p.phase !== 'over' ? '' : `<div class="tb-over">${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `Winner: ${p.over.win.map(nm).join(', ')}` : 'Game over'}<button class="tb-btn sm" data-a="start" ${canStart(g, who) ? '' : 'disabled'}>Again</button></div>`;
+        const over = p.phase !== 'over' ? '' : `<div class="tb-over">${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `Winner: ${p.over.win.map(nm).join(', ')}` : 'Game over'}<button class="tb-btn sm" data-a="start" ${canStart(g, who) ? '' : 'disabled'}>Again <kbd>Enter</kbd></button></div>`;
         html = `<div class="tb-h">${esc(g.title)}${p.phase === 'over' ? '<button class="tb-x" data-a="back">Games</button>' : ''}</div>${over}${body}`;
       }
     }
@@ -248,6 +248,20 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
   });
   root.addEventListener('pointerdown', (e) => e.stopPropagation());
   root.addEventListener('keydown', (e) => e.stopPropagation());
+
+  // 게임 고르기는 숫자 키(1~6), 시작·다시는 Enter, Games 로 돌아가기는 Backspace(포인터 락을 풀지 않고 고른다)
+  addEventListener('keydown', (e) => {
+    const d = myDesk(); if (d < 0 || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
+    const p = D[d].pub, ph = p ? p.phase : 'pick';
+    let m = null;
+    const n = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
+    if (n && ph === 'pick' && ORDER[+n[1] - 1]) m = { a: 'pick', v: ORDER[+n[1] - 1] };
+    else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && (ph === 'lobby' || ph === 'over')) { const b = root.querySelector('[data-a=start]'); if (b && !b.disabled) m = { a: 'start' }; }
+    else if (e.code === 'Backspace' && (ph === 'lobby' || ph === 'over')) m = { a: 'back' };
+    if (!m) return;
+    e.preventDefault(); e.stopImmediatePropagation(); D[d].ui = {}; send(d, m);
+  }, true);
 
   // 게임 중 키: 게임이 keys 를 주면(예: Fruit Bell 의 Space 뒤집기·B 종) 그 키는 게임으로
   addEventListener('keydown', (e) => {
