@@ -34,7 +34,7 @@ const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.ch
 // 꾸민 적 없는 사람·로봇: uid 로 정해지는 기본 모양
 export function defaultLook(seed) {
   const h = hash(seed);
-  return normLook({ hs: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12][h % 12], hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 5) : 0 });
+  return normLook({ hs: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12][h % 12], hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % TOPS.length, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0 });
 }
 export const topColor = (l) => CLOTH[normLook(l).tc];
 

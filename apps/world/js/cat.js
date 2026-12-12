@@ -86,7 +86,7 @@ const eyeMat = lit('#151515', { flat: false, rough: 0.95 }); eyeMat.envMapIntens
 // 수염 윤곽(가로 반폭 1 기준): 코 밑 가운데가 두껍고 위아래가 두 갈래로 볼록, 양끝은 가늘어지며 아래로 처진다
 // 오른쪽 반과 왼쪽 반을 따로 그린 뒤 합친다(한 경로로 그리면 가운데에서 꼬인다)
 // surf(x, y) → 그 자리 얼굴 앞면의 z(머리 좌표). 수염을 얼굴 곡면에 얹는다(가운데·끝 모두 묻히지 않게)
-function mustacheGeo(w, depth, y0, surf) {
+export function mustacheGeo(w, depth, y0, surf) {
   const parts = [];
   for (const sx of [1, -1]) {
     const sh = new THREE.Shape(); sh.moveTo(0, 0.26);
