@@ -1,7 +1,9 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 world_*). 규칙: firebase/firestore.rules 의 "world" 구역.
 import { sortSignals } from './signals.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
+export const CHAT_TTL = 60000; // 채팅 한 줄이 서버에 남는 시간(규칙과 같은 값)
 export function fireStore(F, db, me) {
+  const sweeping = new Set();
   const col = (n) => F.collection(db, n);
   const list = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
   // 막힌 곳(규칙 미게시 → permission-denied 등). 하나라도 있으면 화면에 Offline
@@ -23,7 +25,21 @@ export function fireStore(F, db, me) {
     }),
     sendSignal: (to, data) => F.setDoc(F.doc(col('world_signals')), { from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }).then(ok('signal'), fail('signal')),
     dropSignal: (id) => F.deleteDoc(F.doc(db, 'world_signals', id)).catch(() => {}),
-    chat: (cb) => listen('chat', F.query(col('world_chat'), F.orderBy('ts'), F.limitToLast(50)), (s) => cb(list(s)), () => cb([])),
-    say: (text) => F.setDoc(F.doc(col('world_chat')), { uid: me.uid, name: me.name || '', text, ts: Date.now() }).then(ok('say'), fail('say')),
+    // 채팅은 1분만 산다: 보낸 사람이 60초 뒤 지우고, 남은 사람도 1분 넘은 줄을 보면 지운다(규칙이 1분 넘은 줄은 누구나 지우게 허락)
+    chat: (cb) => {
+      // 들어올 때 한 번: 아무도 안 지운 1분 지난 줄(마지막 50줄 밖 포함)을 치운다
+      F.getDocs(F.query(col('world_chat'), F.where('ts', '<', Date.now() - CHAT_TTL - 2000), F.limit(100)))
+        .then((s) => s.docs.forEach((d) => F.deleteDoc(d.ref).catch(() => {}))).catch(() => {});
+      return listen('chat', F.query(col('world_chat'), F.orderBy('ts'), F.limitToLast(50)), (s) => {
+      const L = list(s), now = Date.now();
+      for (const m of L) if (m.ts < now - CHAT_TTL - 2000 && !sweeping.has(m.id)) { sweeping.add(m.id); F.deleteDoc(F.doc(db, 'world_chat', m.id)).catch(() => {}); }
+      cb(L);
+    }, () => cb([]));
+    },
+    say: (text) => {
+      const ref = F.doc(col('world_chat'));
+      return F.setDoc(ref, { uid: me.uid, name: me.name || '', text, ts: Date.now() }).then(ok('say'), fail('say'))
+        .then((v) => { setTimeout(() => F.deleteDoc(ref).catch(() => {}), CHAT_TTL); return v; });
+    },
   };
 }

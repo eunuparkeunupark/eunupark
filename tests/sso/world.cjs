@@ -80,7 +80,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
 const SEED = () => { const now = Date.now(); window.__seed = {
   'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now + 120000 },
   'world_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 0, z: 5, ry: 0, sit: null, ts: now - 50000 },
-  'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now - 1000 },
+  'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now + 120000 }, // 테스트가 길어도 1분 안 지나게(접속자 행처럼)
+  'world_chat/m0': { uid: 'u0', name: 'James', text: '옛날 글', ts: now - 600000 }, // 1분 지난 줄은 안 보임
 }; };
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
@@ -115,8 +116,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.press('Enter'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
     const chat = await page.evaluate(() => Object.entries(window.__fdb.docs).filter(([k]) => /^world_chat\//.test(k)).map(([, v]) => v));
     const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);
-    rec('W4 채팅: 지난 메시지 보임, Enter → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
-      /James: 안녕/.test(log0) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
+    rec('W4 채팅: 1분 안 지난 메시지만 보임, Enter → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
+      /James: 안녕/.test(log0) && !/옛날 글/.test(log0 + log) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 40000, polling: 200 }).catch(() => {});

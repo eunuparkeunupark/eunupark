@@ -596,7 +596,7 @@ service cloud.firestore {
 
     // ===== world (EP World: world_players/{uid}, world_signals/{id}, world_chat/{id}) =====
     // 접속한 모두가 같은 공원. 접속자 표시(위치 포함)는 로그인한 누구나 읽고, 본인 문서만 쓴다.
-    // P2P 신호는 보낸 사람 = 나 로만 만들고, 받는 사람(또는 보낸 사람)만 읽고 지운다. 채팅은 본인 uid 로만, 수정 없음.
+    // P2P 신호는 보낸 사람 = 나 로만 만들고, 받는 사람(또는 보낸 사람)만 읽고 지운다. 채팅은 본인 uid 로만, 수정 없음, 1분 지난 줄은 누구나 지움.
     function worldPlayerOk(d) {
       return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'sit', 'look', 'iv', 'ts'])
         && d.name is string && d.name.size() <= 80
@@ -630,7 +630,9 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
         && request.resource.data.ts is number;
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      // 본인 줄, 또는 1분이 지난 줄은 로그인한 누구나 지운다(채팅은 1분만 남는다, apps/world/js/store-fire.js)
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
     }
 
     // ===== WAE 가입자 목록 (wae_members/{uid}) =====

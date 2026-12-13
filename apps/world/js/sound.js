@@ -173,6 +173,27 @@ export function tap(x, y, z, vol = 1) {
   o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
 }
 
+// 자전거: 프리휠 '틱'(짧은 금속 딸깍), 브레이크 '끽'(좁은 대역 소음 + 떨리는 높은 음)
+export function chain(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1, 18, 1.6), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'square'; o.frequency.setValueAtTime(2600 + Math.random() * 500, t);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035 * vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 0.03);
+}
+export function squeal(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 40, 1.2), t = AC.currentTime, d = 0.35 + vol * 0.4;
+  const o = AC.createOscillator(), lfo = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(2300, t); o.frequency.linearRampToValueAtTime(2050, t + d);
+  lfo.frequency.value = 38; lg.gain.value = 60; lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06 * vol, t + 0.04); g.gain.setValueAtTime(0.06 * vol, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  const n = AC.createBufferSource(), f = AC.createBiquadFilter(), ng = AC.createGain(); n.buffer = noise(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 6;
+  ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.05 * vol, t + 0.03); ng.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(p); n.connect(f).connect(ng).connect(p);
+  o.start(t); lfo.start(t); n.start(t); o.stop(t + d + 0.05); lfo.stop(t + d + 0.05); n.stop(t + d + 0.05);
+}
+
 // 책상 게임: 탁상 종(맑은 '띵', 배음 몇 개가 길게 사라짐)·카드 놓는 소리(짧은 종이 스침)·오목알 딱
 export function bell(x, y, z) {
   if (!live()) return;

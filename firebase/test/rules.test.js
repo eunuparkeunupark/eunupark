@@ -476,7 +476,7 @@ test('world: P2P 신호는 보낸 사람 = 나, 받는 사람만 읽고 지운�
 })
 
 test('world: 채팅은 본인 uid 로 1~300자, 고치기 없음', async () => {
-  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat/m1'), { uid: 'u1', name: 'James', text: '안녕', ts: 1 }))
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat/m1'), { uid: 'u1', name: 'James', text: '안녕', ts: Date.now() }))
   await assertSucceeds(getDocs(query(collection(user('u2'), 'world_chat'))))
   await assertFails(getDocs(query(collection(anon(), 'world_chat'))), '로그인 안 함')
   await assertFails(setDoc(doc(user('u1'), 'world_chat/m2'), { uid: 'u2', name: 'x', text: 'hi', ts: 1 }), '남인 척')
@@ -485,4 +485,12 @@ test('world: 채팅은 본인 uid 로 1~300자, 고치기 없음', async () => {
   await assertFails(updateDoc(doc(user('u1'), 'world_chat/m1'), { text: 'edit' }), '고치기 없음')
   await assertFails(deleteDoc(doc(user('u2'), 'world_chat/m1')), '남의 글 지우기')
   await assertSucceeds(deleteDoc(doc(user('u1'), 'world_chat/m1')))
+  // 1분 지난 줄은 로그인한 누구나 지운다(채팅은 1분만 남음), 새 줄은 본인만
+  const now = Date.now()
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat/old'), { uid: 'u1', name: 'J', text: '옛 글', ts: now - 120000 }))
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat/new'), { uid: 'u1', name: 'J', text: '새 글', ts: now }))
+  await assertFails(deleteDoc(doc(user('u2'), 'world_chat/new')), '1분 안 된 남의 글')
+  await assertFails(deleteDoc(doc(anon(), 'world_chat/old')), '로그인 안 함')
+  await assertSucceeds(deleteDoc(doc(user('u2'), 'world_chat/old')))
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'world_chat/new')))
 })

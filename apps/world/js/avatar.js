@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { makeCan } from './cat.js';
+import { BB, SEAT_Y, RIDER_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
 
 const S = 2.0; // Folk 는 키 0.9
@@ -295,6 +296,13 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       if (ps === 'sing') { rx = -2.0; rz = -0.45; lx = Math.min(lx, -1.2); lz = 0.3; }
       // 그네: 두 손으로 줄을 잡는다 / 날아갈 때: 팔다리를 허우적
       if (ps === 'swingH') { lx = rx = -2.55; lz = 0.08; rz = -0.08; }
+      // 자전거: 두 발은 페달(크랭크 각 st.crank), 두 손은 핸들, 몸은 살짝 앞으로(몸 기울기는 main.js 가 g 를 돌림)
+      if (ps === 'bike') {
+        const c = st.crank || 0, ry0 = SEAT_Y + root.position.y, r = BB.r;
+        f.footL.position.set(-0.1, (BB.y - r * Math.cos(c) - ry0) / S + 0.02, (BB.z - r * Math.sin(c) - RIDER_Z) / S);
+        f.footR.position.set(0.1, (BB.y + r * Math.cos(c) - ry0) / S + 0.02, (BB.z + r * Math.sin(c) - RIDER_Z) / S);
+        lx = rx = -1.2; lz = 0.28; rz = -0.28; body.rotation.x += 0.12;
+      }
       if (ps === 'fly') { const q = Math.sin(A.t * 18); lx = -2.7 + q * 0.5; rx = -2.7 - q * 0.5; lz = 0.7; rz = -0.7; f.footL.position.z += q * 0.12; f.footR.position.z -= q * 0.12; }
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리

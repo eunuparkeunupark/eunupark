@@ -12,12 +12,14 @@ import { addFace } from './cat.js';
 import { K, SDX } from './layout.js';
 import { concertClear, onStage } from './concert.js';
 import { nearPlay, SPOTS } from './swings.js';
+import { buildPond } from './pond.js';
 import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
 export const PLAZA = { x: 0, z: 0, r: 12 };
-export const DESKS = { x: 0, z: 51, r: 11.5 };
+export const DESKS = { x: 0, z: 51, r: 17.25 };
+const DESK_RING = 8.6; // 둘레 책상 6개가 놓이는 반지름
 export const POND = { x: -63, z: -45, rx: 19, rz: 11 };
 const PD_DEPTH = -1.0; // 연못 바닥 높이(수영)
 // 연못 가장자리까지 거리: 방향 (c, s) 의 타원 반지름, 그리고 점에서 가장자리까지(안쪽이면 음수)
@@ -26,13 +28,13 @@ export function pondDist(x, z) { const dx = x - POND.x, dz = z - POND.z, d = Mat
 const swimmers = []; // main 이 매 프레임 채움(오리가 피함)
 export const SPORTS = { x0: 40 + SDX, x1: 76 + SDX, z0: -50, z1: 52 };
 export const FUTSAL = { x: 55 + SDX, z: 40, w: 12, l: 20 };
-const LOOP = { x: 73 + SDX, z: 83, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
+export const LOOP = { x: 73 + SDX, z: 83, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
 
 // 길(중심선). 폭은 w
 const PATHS = [
   { w: 2.6, pts: [[0, -12], [0, -54], [0, -90]] },                                      // 북문
-  { w: 2.6, pts: [[0, 12], [0, 39.5]] },                                                    // 남 → 책상 광장
-  { w: 2.6, pts: [[0, 62.5], [0, 90]] },                                                    // 책상 광장 → 남문
+  { w: 2.6, pts: [[0, 12], [0, DESKS.z - DESKS.r + 0.5]] },                                                    // 남 → 책상 광장
+  { w: 2.6, pts: [[0, DESKS.z + DESKS.r - 0.5], [0, 90]] },                                                    // 책상 광장 → 남문
   { w: 2.6, pts: [[-12, 0], [-60, 0], [-120, 0]] },                                       // 서문
   { w: 3.0, pts: [[12, 0], [45, 0], [84, 0], [120, 0]] },                                 // 동문(스포츠 구역 가운데로)
   { w: 2.2, pts: [[-8.5, -8.5], [-30, -22], [-52, -29], [-78, -30], [-96, -48], [-108, -78], [-108, -90]] }, // 북서(연못 남쪽으로)
@@ -80,7 +82,7 @@ export function buildMap(scene) {
 
   // 길: 판석 포장 곡선 띠(uv 는 길이 방향으로 반복) + 양옆 경계석
   const flags = new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.9 }), curbM = lit('#b8b1a4', { flat: false, rough: 0.8 });
-  const pathPts = [], curves = [];
+  const pathPts = [], curves = [], curbRuns = [];
   for (const p of PATHS) {
     const curve = new THREE.CatmullRomCurve3(p.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     curves.push({ curve, p });
@@ -98,17 +100,31 @@ export function buildMap(scene) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
     const m = new THREE.Mesh(g, flags); m.position.y = 0.012; m.receiveShadow = true; add(m);
-    for (const e of [P[0], P[N]]) { const cap = floor(new THREE.CircleGeometry(p.w / 2, 18), gravel, 0.012); cap.position.x = e.x; cap.position.z = e.z; add(cap); }
-    // 양옆 경계석(낮은 화강암 띠)
-    for (const sd of [1, -1]) {
-      const cp = [], ci = [];
+    curbRuns.push({ P, N, p, pi: curves.length - 1 });
+  }
+  // 양옆 경계석(낮은 화강암 띠): 광장·둘레길·다른 길·스포츠 바닥 안으로 들어가는 칸은 끊는다(이음새가 겹쳐 보이지 않게)
+  {
+    const own = (x, z, pi) => { // 다른 무언가의 바닥 위인가
+      for (const q of [PLAZA, DESKS]) if (Math.hypot(x - q.x, z - q.z) < q.r + 0.3) return true;
+      if (x > 82 && z > SPORTS.z0 && z < SPORTS.z1) return true;
+      const ax = Math.abs(x), az = Math.abs(z); let dl;
+      if (ax > LOOP.x - LOOP.r && az > LOOP.z - LOOP.r) dl = Math.abs(Math.hypot(ax - (LOOP.x - LOOP.r), az - (LOOP.z - LOOP.r)) - LOOP.r);
+      else dl = Math.min(ax > LOOP.x - LOOP.r - 1 ? Math.abs(ax - LOOP.x) : 99, az > LOOP.z - LOOP.r - 1 ? Math.abs(az - LOOP.z) : 99);
+      if (dl < 1.4) return true;
+      for (const r of curbRuns) if (r.pi !== pi) for (const v of r.P) if ((v.x - x) ** 2 + (v.z - z) ** 2 < (r.p.w / 2 + 0.35) ** 2) return true;
+      return false;
+    };
+    for (const { P, N, p, pi } of curbRuns) for (const sd of [1, -1]) {
+      const cp = [], ci = [], ok = [];
       for (let i = 0; i <= N; i++) {
         const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], t = b.clone().sub(a).normalize(), nx = -t.z * sd, nz = t.x * sd, h = p.w / 2;
         cp.push(P[i].x + nx * h, 0.04, P[i].z + nz * h, P[i].x + nx * (h + 0.14), 0.04, P[i].z + nz * (h + 0.14), P[i].x + nx * (h + 0.16), 0, P[i].z + nz * (h + 0.16));
-        if (i < N) { const k = i * 3; ci.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); }
+        ok.push(!own(P[i].x + nx * (h + 0.08), P[i].z + nz * (h + 0.08), pi));
       }
+      for (let i = 0; i < N; i++) if (ok[i] && ok[i + 1]) { const k = i * 3; ci.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); }
+      if (!ci.length) continue;
       const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setIndex(ci); cg.computeVertexNormals();
-      if (cg.attributes.normal.getY(0) < 0) { cg.setIndex(ci.map((v, i) => ci[i - (i % 3) + [0, 2, 1][i % 3]])); cg.computeVertexNormals(); }
+      if (cg.attributes.normal.getY(ci[0]) < 0) { cg.setIndex(ci.map((v, i) => ci[i - (i % 3) + [0, 2, 1][i % 3]])); cg.computeVertexNormals(); }
       add(mk(cg, curbM, { cast: false }));
     }
   }
@@ -121,10 +137,10 @@ export function buildMap(scene) {
     add(floor(g, gravel, 0.011));
   }
   // 광장: 벽돌 포장 + 돌 테두리
-  // 분수 광장은 동심원 화강암 + 나침반 띠, 책상 광장은 헤링본 벽돌 + 책상 밑 원판(mapdeco.js)
-  const deskSpots = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return [Math.cos(a) * 5.6, Math.sin(a) * 5.6]; })];
+  // 분수 광장은 동심원 화강암, 책상 광장은 헤링본 벽돌 + 책상 밑 원판(mapdeco.js)
+  const deskSpots = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return [Math.cos(a) * DESK_RING, Math.sin(a) * DESK_RING]; })];
   for (const [p, tex] of [[PLAZA, plazaTexture(PLAZA.r)], [DESKS, deskPlazaTexture(DESKS.r, deskSpots)]]) {
-    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 }), 0.02); m.position.x = p.x; m.position.z = p.z; add(m);
+    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 }), 0.026, 1); m.position.x = p.x; m.position.z = p.z; add(m);
     add(at(mk(lathe([[p.r + 0.2, 0], [p.r + 0.2, 0.05], [p.r + 0.15, 0.07], [p.r - 0.02, 0.07], [p.r - 0.04, 0.02]], 128), C.stone, { flat: false }), p.x, 0, p.z));
   }
   // 스포츠 구역 바닥(밝은 콘크리트)
@@ -161,24 +177,10 @@ export function buildMap(scene) {
   }
 
   // ── 연못(Frog Pond 풍) ──
+  let pondK = null;
   {
-    const shape = new THREE.Shape(); shape.absellipse(0, 0, POND.rx, POND.rz, 0, Math.PI * 2);
-    const pond = floor(new THREE.ShapeGeometry(shape, 64), water, 0.05); pond.position.x = POND.x; pond.position.z = POND.z; live(pond);
-    // 물 아래: 진흙 바닥(-1m) + 둘레 벽(잔디 구멍 가장자리에서 바닥까지)
-    const mud = lit('#3f4a3a', { rough: 1 });
-    const bed = floor(new THREE.ShapeGeometry(shape, 64), mud, PD_DEPTH); bed.position.x = POND.x; bed.position.z = POND.z; add(bed);
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, -PD_DEPTH, 96, 1, true), new THREE.MeshStandardMaterial({ color: '#4a5340', roughness: 1, side: THREE.BackSide }));
-    wall.scale.set(POND.rx, 1, POND.rz); wall.position.set(POND.x, PD_DEPTH / 2, POND.z); add(wall);
-    // 테두리 돌: 둘레를 따라 0.42m 마다 두 줄로 서로 겹치게(빈틈 없이). 돌 꼭대기 ≈ 0.3m
-    const per = 2 * Math.PI * Math.sqrt((POND.rx ** 2 + POND.rz ** 2) / 2);
-    for (const [off, gap, sz] of [[0.18, 0.42, 0.3], [0.5, 0.5, 0.34]]) {
-      const n = Math.round(per / gap);
-      for (let i = 0; i < n; i++) {
-        const a = ((i + (off > 0.3 ? 0.5 : 0)) / n) * Math.PI * 2, rr = pondR(Math.cos(a), Math.sin(a)) + off;
-        const s = mk(new THREE.DodecahedronGeometry(sz + R() * 0.12, 0), R() < 0.6 ? stone : stone2); s.scale.set(1, 0.6 + R() * 0.25, 1); s.rotation.set(R() * 0.4, R() * 3, R() * 0.4);
-        add(at(s, POND.x + Math.cos(a) * rr, 0.1, POND.z + Math.sin(a) * rr));
-      }
-    }
+    // 물·진흙 바닥·회색 돌·연잎·갈대는 pond.js
+    pondK = buildPond({ POND, pondR, depth: PD_DEPTH, add, live, updaters });
     // 오리(생물 그림체): 둥근 흰 몸·큰 둥근 머리·주황 부리·동그란 검은 눈과 팔자 수염, 물에서 까딱이다 가끔 머리를 숙인다
     const ducks = [], duckW = lit('#ffffff', { flat: false, rough: 0.6 }), beakM = lit('#f2a33a', { flat: false, rough: 0.5 });
     const duckBody = new THREE.SphereGeometry(0.26, 16, 12), duckHead = new THREE.SphereGeometry(0.17, 16, 12);
@@ -360,7 +362,7 @@ export function buildMap(scene) {
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39; lamp(PLAZA.x + Math.cos(a) * (PLAZA.r - 0.6), PLAZA.z + Math.sin(a) * (PLAZA.r - 0.6)); }
   // 책상 광장: 가장자리 10개(남북 길 입구 빼고) + 책상 사이 6개
   for (let i = 0; i < 12; i++) { if (i === 3 || i === 9) continue; const a = (i / 12) * Math.PI * 2; lamp(DESKS.x + Math.cos(a) * (DESKS.r - 0.5), DESKS.z + Math.sin(a) * (DESKS.r - 0.5)); }
-  for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; lamp(DESKS.x + Math.cos(a) * 8.2, DESKS.z + Math.sin(a) * 8.2); }
+  for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; lamp(DESKS.x + Math.cos(a) * 12.8, DESKS.z + Math.sin(a) * 12.8); }
   // 벤치 옆: 가까이(4m)에 가스등이 없으면 벤치 한쪽 끝 뒤에 하나
   { const v = new THREE.Vector3();
     benches.forEach((b, i) => {
@@ -384,7 +386,7 @@ export function buildMap(scene) {
   {
     const cand = [];
     for (let x = PARK.x0 + 6; x <= PARK.x1 - 6; x += 4) for (let z = PARK.z0 + 6; z <= PARK.z1 - 6; z += 4) {
-      if (busy(x, z, 0.8) || concertClear(x, z, 1) || (Math.abs(x) < 10 && z > 12 && z < 40) || benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3)) continue;
+      if (busy(x, z, 0.8) || concertClear(x, z, 1) || (Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r) || benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3)) continue;
       if (colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1)) continue;
       cand.push({ x, z, d: Math.min(...lamps.map((l) => Math.hypot(l.position.x - x, l.position.z - z))) });
     }
@@ -545,7 +547,7 @@ export function buildMap(scene) {
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
   const randomKind = () => { let v = R() * KSUM; for (const [n, w] of KINDS) { if ((v -= w) < 0) return n; } return 'round'; };
-  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < 40) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 2.2) && !busy(x, z, 1.6) && !concertClear(x, z, 1) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
+  const treeOk = (x, z, gap) => !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 2.2) && !busy(x, z, 1.6) && !concertClear(x, z, 1) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < gap) && !benches.some((b) => Math.hypot(b.x - x, b.z - z) < 3.5);
   for (let x = -105; x <= 78; x += 9) for (const z of [PARK.z0 + 2.7, PARK.z1 - 2.7]) if (!trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 6) && Math.abs(x) > 3 && Math.abs(x + 108) > 3) tree(x, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   for (let z = -78; z <= 78; z += 9) if (Math.abs(z) > 3) tree(PARK.x0 + 2.7, z, 0.85 + R() * 0.25, ['elm', 'oak', 'poplar'][Math.floor(R() * 3)]);
   let tries = 0;
@@ -584,7 +586,7 @@ export function buildMap(scene) {
       const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
       if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz });
     };
-    const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < 40);
+    const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
     // 무더기: 작은 덩이 2~4개가 촘촘히 붙은 꽃밭(12~24송이, 한두세 가지 색). 한 송이짜리는 두지 않는다
     let tries = 0; const NB = navigator.maxTouchPoints > 0 ? 70 : 150;
@@ -624,7 +626,7 @@ export function buildMap(scene) {
       }
     }
     // 돌 화분: 책상 광장 가장자리 6, 분수 광장 8
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 12, x = DESKS.x + Math.cos(a) * 10, z = DESKS.z + Math.sin(a) * 10; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55 }]); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 12, x = DESKS.x + Math.cos(a) * 15, z = DESKS.z + Math.sin(a) * 15; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55 }]); }
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = PLAZA.x + Math.cos(a) * 8.6, z = PLAZA.z + Math.sin(a) * 8.6; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55 }]); }
     // 볼라드: 분수 광장으로 들어오는 길 8개 입구 양옆
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, tx = -Math.sin(a), tz = Math.cos(a);
@@ -653,7 +655,7 @@ export function buildMap(scene) {
     let ns = 0, nr = 0, tries = 0; const NS = MOB ? 35 : 80, NR = MOB ? 18 : 40;
     while ((ns < NS || nr < NR) && tries++ < 6000) {
       const x = PARK.x0 + 6 + R() * (PARK.x1 - PARK.x0 - 12), z = PARK.z0 + 6 + R() * (PARK.z1 - PARK.z0 - 12);
-      if (busy(x, z, 1.2) || concertClear(x, z, 1) || (Math.abs(x) < 10 && z > 12 && z < 40) || x > SPORTS.x0 + 4 || !clear(x, z, 1.3)) continue;
+      if (busy(x, z, 1.2) || concertClear(x, z, 1) || (Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r) || x > SPORTS.x0 + 4 || !clear(x, z, 1.3)) continue;
       const g = new THREE.Group();
       if (ns < NS && (nr >= NR || R() < 0.65)) {
         const n = 3 + Math.floor(R() * 4), m = shrubM[Math.floor(R() * 3)];
@@ -738,6 +740,7 @@ export function buildMap(scene) {
   const lampPos = lamps.map((l) => l.position);
   let lampAt = -9, cloudK = -1;
   function night(N, x, z, t) {
+    pondK.night(N);
     lampGlass.emissiveIntensity = 0.6 + N.lamp * 4.5;
     pools.visible = halos.visible = N.lamp > 0.01; poolMat.opacity = N.lamp * 0.55; haloMat.opacity = N.lamp * 0.9;
     if (Math.abs(cloudK - N.night) > 0.01) { cloudK = N.night; cloudMat.emissiveIntensity = 0.35 * (1 - N.night * 0.85); cloudMat.color.setScalar(1 - N.night * 0.75); }

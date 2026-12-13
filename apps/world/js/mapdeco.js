@@ -13,7 +13,7 @@ function sett(x, c, s, r0, r1, a0, a1, g) {
   x.beginPath(); x.arc(c, c, r1 * s - g / 2, a0 + ga, a1 - ga); x.arc(c, c, r0 * s + g / 2, a1 - ga, a0 + ga, true); x.closePath(); x.fill();
 }
 
-// 분수 광장(반지름 R): 화강암 사각 돌을 동심원으로, 길 방향 8줄은 밝은 돌 띠(나침반), 2m 마다 짙은 띠, 바깥 테 짙은 화강암
+// 분수 광장(반지름 R): 화강암 사각 돌을 동심원으로, 2m 마다 짙은 띠, 바깥 테 짙은 화강암
 export function plazaTexture(R, r0 = 4.6) {
   const W = MOBILE ? 1024 : 2048;
   return canvasTex(W, W, (x, w) => {
@@ -28,14 +28,6 @@ export function plazaTexture(R, r0 = 4.6) {
         sett(x, c, s, rr, rr + 0.3, a0, a1, 2);
       }
     }
-    // 나침반 띠: 길 8방향(0·45·…도), 밝은 석회암
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      for (let rr = r0 + 0.6; rr < R - 0.7; rr += 0.6) {
-        const da = 0.32 / rr; x.fillStyle = hsl(38, 22, 80 + r() * 6);
-        sett(x, c, s, rr, rr + 0.6, a - da, a + da, 2);
-      }
-    }
     // 분수 둘레 띠 + 바깥 테두리(짙은 화강암 두 줄)
     for (const [a, b, l] of [[r0, r0 + 0.35, 34], [R - 0.6, R - 0.3, 30], [R - 0.3, R, 40]]) {
       const n = Math.round((2 * Math.PI * b) / 0.6);
@@ -46,7 +38,7 @@ export function plazaTexture(R, r0 = 4.6) {
   });
 }
 
-// 책상 광장(반지름 R): 붉은 벽돌 헤링본 + 책상 밑 화강암 원판(테두리 두 줄) + 가운데로 모이는 화강암 띠 + 바깥 세운 벽돌 테
+// 책상 광장(반지름 R): 붉은 벽돌 헤링본 + 책상 밑 화강암 원판(테두리 두 줄) + 바깥 세운 벽돌 테
 export function deskPlazaTexture(R, desks) {
   const W = MOBILE ? 1024 : 2048;
   return canvasTex(W, W, (x, w) => {
@@ -63,9 +55,6 @@ export function deskPlazaTexture(R, desks) {
     }
     x.restore();
     const ring = (cx, cy, rr, wdt, col) => { x.strokeStyle = col; x.lineWidth = wdt * s; x.beginPath(); x.arc(cx, cy, rr * s, 0, Math.PI * 2); x.stroke(); };
-    // 가운데에서 둘레 책상으로 가는 띠
-    x.lineCap = 'butt';
-    for (const [dx, dz] of desks) if (dx || dz) { x.strokeStyle = '#b8b0a2'; x.lineWidth = 0.5 * s; x.beginPath(); x.moveTo(c, c); x.lineTo(c + dx * s, c + dz * s); x.stroke(); }
     for (const [dx, dz] of desks) {
       const cx = c + dx * s, cy = c + dz * s;
       x.fillStyle = '#c9c1b2'; x.beginPath(); x.arc(cx, cy, 2.15 * s, 0, Math.PI * 2); x.fill();

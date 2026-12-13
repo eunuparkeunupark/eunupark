@@ -10,7 +10,8 @@ export function localStore(me) {
   let chat = (() => { try { return JSON.parse(localStorage.getItem(CHAT_KEY) || '[]'); } catch { return []; } })();
   const rows = () => [...players.entries()].map(([id, r]) => ({ id, ...r }));
   const emitP = () => PL.forEach((cb) => cb(rows()));
-  const emitC = () => CL.forEach((cb) => cb(chat.slice(-50)));
+  const fresh = () => (chat = chat.filter((m) => m.ts > Date.now() - 60000)).slice(-50); // 1분 지난 줄은 버린다(서버 쪽과 같게)
+  const emitC = () => CL.forEach((cb) => cb(fresh()));
   let n = 0;
   bc.onmessage = ({ data: m }) => {
     if (m.k === 'player') { m.row ? players.set(m.id, m.row) : players.delete(m.id); emitP(); }
@@ -37,7 +38,7 @@ export function localStore(me) {
     signals: (cb) => { SL.add(cb); setTimeout(() => early.splice(0).forEach(deliver), 0); return () => SL.delete(cb); },
     sendSignal: async (to, data) => { bc.postMessage({ k: 'signal', from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }); },
     dropSignal: () => {},
-    chat: (cb) => { CL.add(cb); setTimeout(() => cb(chat.slice(-50)), 0); return () => CL.delete(cb); },
+    chat: (cb) => { CL.add(cb); setTimeout(() => cb(fresh()), 0); return () => CL.delete(cb); },
     say: async (text) => {
       const msg = { id: 'm' + Date.now() + Math.random().toString(36).slice(2, 5), uid: me.uid, name: me.name, text, ts: Date.now() };
       chat.push(msg); chat = chat.slice(-50);

@@ -1,15 +1,16 @@
 // 왼쪽 아래 채팅창(검정 30% 투명). Enter(모바일은 창을 탭)로 입력을 열고, Enter 로 보내고 Esc 로 닫는다.
-// 닫혀 있을 때는 줄마다 도착한 뒤 12초만 보이고 그 줄만 흐려져 사라진다. 열면 지난 기록이 전부 보인다.
+// 닫혀 있을 때는 줄마다 도착한 뒤 12초만 보이고 그 줄만 흐려져 사라진다. 열면 최근 1분 기록이 보인다(1분 지나면 서버에서도 지워진다, store-fire.js).
 // 줄 오른쪽에는 쓴 시각(HH:MM, 내 시계).
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LIVE = 12000, FADE = 1000;
+const LIVE = 12000, FADE = 1000, TTL = 60000;
 const hhmm = (ts) => { const d = new Date(typeof ts === 'number' ? ts : ts && ts.toMillis ? ts.toMillis() : Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
 export function createChat({ root, store, onSay, onCommand, onClose }) {
   const log = root.querySelector('.chat-log'), form = root.querySelector('form'), input = root.querySelector('input');
   let open = false, rows = [], notes = [], first = true;
   const seen = new Map(); // id → 내가 처음 받은 시각(남의 시계가 틀려도 12초는 내 기준)
-  const all = () => [...rows, ...notes].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const gone = (m) => Date.now() - (seen.get(m.id) || m.ts || 0) > TTL;
+  const all = () => [...rows, ...notes].filter((m) => !gone(m)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
   const age = (m) => Date.now() - (seen.get(m.id) || 0);
   const cls = (m) => { const a = age(m); return a > LIVE ? ' old' : a > LIVE - FADE ? ' fading' : ''; };
   const paint = () => {
@@ -26,6 +27,7 @@ export function createChat({ root, store, onSay, onCommand, onClose }) {
       if (a <= LIVE) live = true;
     }
     root.classList.toggle('lively', live);
+    if ([...rows, ...notes].some((m) => gone(m) && log.querySelector(`[data-id="${CSS.escape(m.id)}"]`))) paint(); // 1분 지난 줄은 목록에서도 뺀다
   }
   setInterval(tick, 500);
   store.chat((list) => {
