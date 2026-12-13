@@ -8,14 +8,16 @@
 //  · 덩크: 공을 들고 골대 가까이에서 Space 두 번(점프 중에 한 번 더) → 림까지 날아올라 꽂는다. 붙은 수비가 점프 중이면 막힌다
 //  · 점프샷: 공중에서 슛을 누르고 있거나 쏘면 잠깐 떠 있다가(중력이 약해짐) 천천히 내려온다
 //  · 혼자 연습할 때는 코트 전체를 다니며 양쪽 골대 어디에나 쏠 수 있다
-//  · 굴러다니는 공은 누구나 줍는다. 1v1: 북쪽 하프코트, 11점 먼저, 아크 안 2점 / 밖 3점, 수비가 잡은 뒤에는 아크 밖으로 빼야 득점
+//  · 굴러다니는 공은 누구나 줍는다. 1v1 은 Games 농구(halfCourt) 규칙: 북쪽 하프코트, 11점 먼저, 아크 안 2점 / 밖 3점,
+//    득점하면 상대가 탑에서 체크볼, 공격권이 바뀌면(스틸·수비 리바운드·블록) 0.9초 멈추고 탑에서 다시, 24초 샷클락(넘기면 공격권 교체),
+//    경기 시간 3:00(끝났을 때 앞서면 승리, 같으면 다음 득점이 이김)
 //  · 혼자 발판에 서면 연습. 다른 사람이 반대 발판에 서면 바로 1v1
 import * as THREE from 'three';
 import { COURT } from '../court.js';
 import { mk } from '../gfx.js';
 import { createArena, esc } from './arena.js';
 
-const WIN = 11, G9 = 9.8, BALL_R = 0.13;
+const WIN = 11, G9 = 9.8, BALL_R = 0.26, SHOT_MS = 24000, GAME_MS = 180000, DEAD_S = 0.9;
 const HOOP = new THREE.Vector3(COURT.hoopN.x, COURT.rimY, COURT.hoopN.z);
 // 두 골대. s: 코트가 골대에서 어느 쪽(+z 면 1)에 있는지 — 북쪽 골대는 백보드가 북쪽 뒤에 있다
 const HOOPS = [{ x: COURT.hoopN.x, y: COURT.rimY, z: COURT.hoopN.z, s: 1 }, { x: COURT.hoopS.x, y: COURT.rimY, z: COURT.hoopS.z, s: -1 }];
@@ -65,6 +67,7 @@ export function createBasketball(ctx) {
   function release_(G, uid, p0, v0, pts, shot) {
     B.p.copy(p0); B.v.copy(v0); B.made = false;
     G.ball = { s: 'loose', by: uid, pts, shot: !!shot }; H.noPick[uid] = now() + 0.35;
+    if (shot && !G.solo) G.sc = Date.now() + SHOT_MS; // 슛을 쏘면 샷클락을 다시
   }
   // 슛: 보는 방향(yaw)으로 골대까지의 거리만큼, 초록이면 오차 0
   function hostShoot(G, uid, m) {
@@ -129,11 +132,11 @@ export function createBasketball(ctx) {
     else {
       const o = uid === G.red ? G.blue : G.red, op = posOf(o);
       if (op && d2(op.x, op.z, p.x, p.z) < 1.5 && (op.y || 0) > 0.3) {
-        release_(G, o, new THREE.Vector3(hp.x, hp.y + 0.1, hp.z + hp.s * 0.45), new THREE.Vector3(rnd(-2.5, 2.5), 2, hp.s * rnd(3.5, 5)), 0, false);
+        release_(G, o, new THREE.Vector3(hp.x, hp.y + 0.1, hp.z + hp.s * 0.7), new THREE.Vector3(rnd(-2.5, 2.5), 2, hp.s * rnd(3.5, 5)), 0, false);
         H.noPick[uid] = now() + 0.6; A.msg('Blocked!'); A.push(); return;
       }
     }
-    release_(G, uid, new THREE.Vector3(hp.x, hp.y + 0.32, hp.z), new THREE.Vector3(0, -3.2, 0), 2, true);
+    release_(G, uid, new THREE.Vector3(hp.x, hp.y + 0.45, hp.z), new THREE.Vector3(0, -3.2, 0), 2, true);
     G.ball.dunk = 1; H.noPick[uid] = now() + 0.9; A.push();
   }
   // 스틸: 공 가진 사람이 지금 쓰는 손과 같은 쪽 키여야 한다(이미 보낸 쪽에서 확인, 호스트가 다시 확인)
@@ -152,7 +155,7 @@ export function createBasketball(ctx) {
   }
 
   // ── 공 물리: 정확한 포물선 적분 + 바닥·펜스·백보드·림 ──
-  const F = COURT.fence, RIM = COURT.rimR, tv = new THREE.Vector3();
+  const F = COURT.fence, RIM = COURT.rimR, BBZ = COURT.bbZ, tv = new THREE.Vector3();
   function ballPhysics(dt) {
     const steps = Math.max(1, Math.ceil(dt / 0.008)), h = dt / steps;
     for (let i = 0; i < steps; i++) {
@@ -167,9 +170,9 @@ export function createBasketball(ctx) {
       for (const hp of HOOPS) {
         // 백보드(가로 1.8, 세로 1.1): 골대 쪽 좌표(lz = 코트 방향 +)로 바꿔서 같은 식
         let lz = (B.p.z - hp.z) * hp.s, lvz = B.v.z * hp.s;
-        if (Math.abs(B.p.x - hp.x) < 0.9 + BALL_R * 0.5 && B.p.y > hp.y - 0.1 && B.p.y < hp.y + 1.0) {
-          if (lvz < 0 && lz < -0.42 + BALL_R && lz > -0.57) { lz = -0.42 + BALL_R; lvz = -lvz * 0.6; }
-          else if (lvz > 0 && lz > -0.48 - BALL_R && lz < -0.42) { lz = -0.48 - BALL_R; lvz = -lvz * 0.6; }
+        if (Math.abs(B.p.x - hp.x) < 0.9 + BALL_R * 0.5 && B.p.y > hp.y - 0.1 - BALL_R * 0.5 && B.p.y < hp.y + 1.1 + BALL_R * 0.5) {
+          if (lvz < 0 && lz < BBZ + BALL_R && lz > BBZ - 0.15) { lz = BBZ + BALL_R; lvz = -lvz * 0.6; }
+          else if (lvz > 0 && lz > BBZ - 0.06 - BALL_R && lz < BBZ) { lz = BBZ - 0.06 - BALL_R; lvz = -lvz * 0.6; }
           B.p.z = hp.z + lz * hp.s; B.v.z = lvz * hp.s;
         }
         // 림(원 둘레의 가장 가까운 점과 부딪힘)
@@ -196,20 +199,20 @@ export function createBasketball(ctx) {
       const pose = mine ? myPose() : net.remote.get(b.h)?.pose;
       const hand = handOf(b.h);
       let c = CR.get(b.h);
-      if (!c) { c = { hand, t: 1, x0: 0, y0: 0, off: 0, x: hand * 0.5, y: 0.5 }; CR.set(b.h, c); }
+      if (!c) { c = { hand, t: 1, x0: 0, y0: 0, off: 0, x: hand * 0.55, y: 0.6 }; CR.set(b.h, c); }
       if (hand !== c.hand) { c.hand = hand; c.t = 0; c.x0 = c.x; c.y0 = c.y; } // 손이 바뀌면: 바닥에 한 번 튕겨 반대 손으로
-      if (pose === 'shoot') { tmpV.set(0, 2.18, 0.32); av.cross = -1; c.t = 1; }
+      if (pose === 'shoot') { tmpV.set(0, 2.25, 0.4); av.cross = -1; c.t = 1; }
       else if (c.t < 1) {
         c.t = Math.min(1, c.t + dt / 0.34); const u = c.t, sm = u * u * (3 - 2 * u);
-        c.x = c.x0 + (hand * 0.5 - c.x0) * sm;
-        c.y = u < 0.42 ? c.y0 + (BALL_R - c.y0) * (u / 0.42) ** 2 : BALL_R + 0.62 * (1 - (1 - (u - 0.42) / 0.58) ** 2);
-        av.cross = (c.y - BALL_R) / 0.62;
+        c.x = c.x0 + (hand * 0.55 - c.x0) * sm;
+        c.y = u < 0.42 ? c.y0 + (BALL_R - c.y0) * (u / 0.42) ** 2 : BALL_R + 0.5 * (1 - (1 - (u - 0.42) / 0.58) ** 2);
+        av.cross = (c.y - BALL_R) / 0.5;
         if (c.t >= 1) { c.off = Math.round(av.drib) - av.drib; av.cross = -1; } // 다음 드리블은 손 높이(맨 위)에서 이어진다
-        tmpV.set(c.x, c.y, 0.34);
+        tmpV.set(c.x, c.y, 0.42);
       } else {
         av.cross = -1; av.dribOff = c.off;
         const bb = Math.abs(Math.cos(Math.PI * (av.drib + c.off)));
-        c.x = hand * 0.5; c.y = BALL_R + bb * 0.62; tmpV.set(c.x, c.y, 0.34);
+        c.x = hand * 0.55; c.y = BALL_R + bb * 0.5; tmpV.set(c.x, c.y, 0.42);
       }
       av.g.updateMatrixWorld(); B.p.copy(av.g.localToWorld(tmpV)); B.v.set(0, 0, 0);
     } else { ballPhysics(dt); ball.rotation.x += B.v.z * dt * 4; ball.rotation.z -= B.v.x * dt * 4; for (const [u] of CR) { const av = avatarOf(u); if (av) av.cross = -1; } CR.clear(); }
@@ -227,12 +230,12 @@ export function createBasketball(ctx) {
   const game = {
     init(G) {
       const first = Math.random() < 0.5 ? G.red : G.blue;
-      Object.assign(G, { poss: first, clear: false, ball: { s: 'held', h: first } });
+      Object.assign(G, { poss: first, ball: { s: 'held', h: first }, end: Date.now() + GAME_MS + 1000, sc: Date.now() + SHOT_MS + 1000, sd: false });
       G.msg = { id: Date.now(), t: `${G.names[first]}'s ball` }; H.phaseAt = now();
     },
     initSolo(G) {
       const u = G.red || G.blue;
-      Object.assign(G, { poss: u, clear: false, ball: { s: 'held', h: u }, made: 0, tries: 0 });
+      Object.assign(G, { poss: u, ball: { s: 'held', h: u }, made: 0, tries: 0 });
       G.msg = { id: Date.now(), t: 'Practice' };
     },
     spot(G, uid) {
@@ -257,12 +260,20 @@ export function createBasketball(ctx) {
       else if (m.a === 'layup') hostLayup(G, uid, m);
     },
     hostStep(dt, G) {
-      if (G.phase === 'check' && now() - H.phaseAt > 1.0) { G.phase = 'play'; A.push(); }
+      if (G.phase === 'check' && now() - H.phaseAt > 1.0) { G.phase = 'play'; if (!G.solo) G.sc = Date.now() + SHOT_MS; A.push(); }
       const b = G.ball;
-      if (b.s === 'held') {
-        const h = posOf(b.h);
-        if (G.clear && h && d2(h.x, h.z, HOOP.x, HOOP.z) > COURT.arc + 0.15) { G.clear = false; A.msg('Cleared'); A.push(); }
-      } else if (b.s === 'loose') {
+      // 공격권을 넘긴다: 0.9초 멈췄다가 새 공격이 탑에서 체크볼
+      const turnover = (to, why) => { G.ball = { s: 'dead' }; H.after = { at: now() + DEAD_S, poss: to }; A.msg(why); A.push(); };
+      if (!G.solo && G.phase === 'play') {
+        const t = Date.now();
+        if (!G.sd && t > G.end && b.s !== 'loose') { // 경기 시간 끝: 앞서면 승리, 같으면 서든데스
+          const a = G.score[G.red], c = G.score[G.blue];
+          if (a !== c) { const w = a > c ? G.red : G.blue; A.over(w, `${G.names[w]} wins ${a} : ${c}`); return; }
+          G.sd = true; A.msg('Sudden death — next basket wins'); A.push();
+        }
+        if (b.s === 'held' && t > G.sc) { turnover(G.poss === G.red ? G.blue : G.red, 'Shot clock violation'); return; }
+      }
+      if (b.s === 'loose') {
         if (B.made) { // 들어갔다
           B.made = false;
           const by = b.by, pts = b.pts || 2;
@@ -271,23 +282,22 @@ export function createBasketball(ctx) {
           if (G.solo) { G.made = (G.made || 0) + 1; A.msg(word); H.after = { at: now() + 0.9, poss: G.poss }; A.push(); return; }
           if (!by || !G.score || G.score[by] === undefined) { H.after = { at: now() + 0.9, poss: G.poss }; A.push(); return; }
           const other = by === G.red ? G.blue : G.red;
-          if (G.clear) A.msg('Take it back first — no basket');
-          else { G.score[by] += pts; A.msg(`${word}  ${G.names[by]} ${G.score[by]}`); }
-          if (G.score[by] >= WIN) { A.over(by, `${G.names[by]} wins ${G.score[G.red]} : ${G.score[G.blue]}`); return; }
+          G.score[by] += pts; A.msg(`${word}  ${G.names[by]} ${G.score[by]}`);
+          if (G.score[by] >= WIN || G.sd) { A.over(by, `${G.names[by]} wins ${G.score[G.red]} : ${G.score[G.blue]}`); return; }
           H.after = { at: now() + 0.9, poss: other }; A.push(); return;
         }
         for (const uid of [G.red, G.blue]) {
           if (!uid) continue;
           const p = posOf(uid); if (!p || (H.noPick[uid] || 0) > now()) continue;
-          if (d2(p.x, p.z, B.p.x, B.p.z) < (G.solo ? 1.0 : 0.8) && B.p.y < 1.9 + (p.y || 0)) {
-            if (!G.solo && uid !== G.poss) { G.poss = uid; G.clear = true; A.msg(`${G.names[uid]} — take it back`); }
+          if (d2(p.x, p.z, B.p.x, B.p.z) < (G.solo ? 1.0 : 0.85) + BALL_R && B.p.y < 1.9 + (p.y || 0)) {
+            if (!G.solo && uid !== G.poss) { turnover(uid, `${G.names[uid]}'s ball — back to the top`); break; } // 스틸·수비 리바운드·블록
             G.ball = { s: 'held', h: uid }; A.push(); break;
           }
         }
         // 연습: 공이 멀리 굴러가 멈추면 손으로 돌아온다
-        if (G.solo && B.v.lengthSq() < 0.01 && B.p.y < 0.2) { H.idle = (H.idle || 0) + dt; if (H.idle > 1.5) { H.idle = 0; G.ball = { s: 'held', h: G.poss }; A.push(); } } else H.idle = 0;
+        if (G.solo && B.v.lengthSq() < 0.01 && B.p.y < 0.3) { H.idle = (H.idle || 0) + dt; if (H.idle > 1.5) { H.idle = 0; G.ball = { s: 'held', h: G.poss }; A.push(); } } else H.idle = 0;
       } else if (b.s === 'dead' && H.after && now() >= H.after.at) {
-        G.poss = H.after.poss; H.after = null; G.clear = false;
+        G.poss = H.after.poss; H.after = null;
         if (!G.solo) { G.phase = 'check'; G.check++; H.phaseAt = now(); }
         G.ball = { s: 'held', h: G.poss }; A.push();
       }
@@ -299,7 +309,7 @@ export function createBasketball(ctx) {
       if (P.y <= 0.001 && P.vy <= 0) L.airJump = false;
       if (L.dunk) { // 골대 바로 앞으로 날아간다(0.42초), 꼭대기 즈음 꽂기를 보낸다
         const D = L.dunk; D.t += dt;
-        const u = Math.min(1, D.t / 0.42), sm = u * u * (3 - 2 * u), tx = D.hp.x, tz = D.hp.z + D.hp.s * 0.5;
+        const u = Math.min(1, D.t / 0.42), sm = u * u * (3 - 2 * u), tx = D.hp.x, tz = D.hp.z + D.hp.s * 0.75;
         P.x = D.x0 + (tx - D.x0) * sm; P.z = D.z0 + (tz - D.z0) * sm;
         if (!D.sent && D.t >= 0.38) { D.sent = true; A.send({ a: 'dunk' }); }
         if ((D.t > 0.45 && P.y <= 0.001) || D.t > 2) L.dunk = null;
@@ -334,8 +344,10 @@ export function createBasketball(ctx) {
         return `<span class="bb-team" style="--c:${G.red ? RED : BLUE}">${esc(G.names[u])}</span><b>${G.made || 0}</b><span class="bb-sep">/</span><b>${G.tries || 0}</b><small>Practice · waiting for a player</small>`;
       }
       const dot = (u) => (G.poss === u && G.phase !== 'over' ? '<i class="bb-dot"></i>' : '');
-      return `<span class="bb-team" style="--c:${RED}">${dot(G.red)}${esc(G.names[G.red])}</span><b>${G.score[G.red]}</b><span class="bb-sep">:</span><b>${G.score[G.blue]}</b><span class="bb-team" style="--c:${BLUE}">${esc(G.names[G.blue])}${dot(G.blue)}</span>`
-        + `<small>${G.phase === 'over' ? 'Final' : G.clear ? 'Take it back' : 'First to ' + WIN}</small>`;
+      const t = Date.now(), gl = Math.max(0, (G.end || t) - t), sc = Math.max(0, (G.sc || t) - t), mm = Math.floor(gl / 60000), ss = Math.floor(gl / 1000) % 60;
+      const clock = G.phase === 'over' ? 'FINAL' : G.sd ? 'OT' : `${mm}:${String(ss).padStart(2, '0')}`;
+      return `<span class="bb-team" style="--c:${RED}">${dot(G.red)}${esc(G.names[G.red])}</span><b>${G.score[G.red]}</b><span class="bb-sep">${clock}</span><b>${G.score[G.blue]}</b><span class="bb-team" style="--c:${BLUE}">${esc(G.names[G.blue])}${dot(G.blue)}</span>`
+        + `<small>${G.phase === 'over' ? 'Final' : G.sd ? 'Sudden death' : 'First to ' + WIN}${G.phase !== 'over' && !G.sd ? '' : ''}<i class="bb-sc${sc < 5000 && G.ball.s === 'held' ? ' low' : ''}">${G.phase === 'over' ? '' : Math.ceil(sc / 1000)}</i></small>`;
     },
     hint() { return iHold() ? 'Hold Shoot · tap Throw     Jump+Click near the hoop  Layup     Space×2 under the hoop  Dunk     Q / E  Crossover' : A.G.solo ? 'Grab the ball' : holder() ? 'Q / E  Steal (their dribble hand)     Space  Block' : 'Grab the ball'; },
     pose() { return myPose(); },

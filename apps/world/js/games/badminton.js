@@ -51,7 +51,7 @@ function shotVel(type, cx, cy, cz, az, p, side, jump) {
   const mkv = (ang, sp) => { const a = (ang * Math.PI) / 180, h = sp * Math.cos(a); return { vx: h * Math.sin(az), vy: sp * Math.sin(a), vz: h * Math.cos(az) * dirz, ang, sp, type }; };
   const clears = (v) => { const r = simulate(cx, cy, cz, v.vx, v.vy, v.vz); return r.netY !== null && r.netY >= NET_H + 0.22; };
   const raise = (ang, sp, max, step) => { const base = mkv(ang, sp); for (let a = ang; a <= max; a += step) { const v = mkv(a, sp); if (clears(v)) return v; } return base; };
-  if ((type === 'smash' || type === 'kill') && cy >= (type === 'kill' ? 1.55 : 1.7)) {
+  if ((type === 'smash' || type === 'kill') && cy >= (jump ? 1.15 : type === 'kill' ? 1.55 : 1.7)) {
     const kill = type === 'kill', sp = ((kill ? 24 : 22) + (kill ? 30 : 36) * p) * (jump ? 1.12 : 1);
     for (let a = kill ? -52 : -38; a <= 14; a += 1.5) { const v = mkv(a, sp); if (clears(v)) return v; }
   }
@@ -66,7 +66,7 @@ function shotVel(type, cx, cy, cz, az, p, side, jump) {
 const ANG_LISTS = { normal: [20, 28, 36, 14, 44, 52], under: [58, 66, 50, 74, 42], serve: [42, 34, 50, 58], smash: [-10, -16, -22, -28, -34, -4, 4], kill: [-18, -26, -34, -10, -44, -4, 4], clear: [36, 44, 30, 52, 24], drop: [18, 10, 26, 34, 44, 56, 4], drive: [6, 12, 2, 18, 26, 36, -4] };
 function velFrom(type, ang, sp, az, side) { const a = (ang * Math.PI) / 180, h = sp * Math.cos(a); return { vx: h * Math.sin(az), vy: sp * Math.sin(a), vz: h * Math.cos(az) * -side, ang, sp, type }; }
 function solveTo(type, s, side, az, D) {
-  if (type === 'smash' && s.y < 1.7) type = 'normal';
+  if (type === 'smash' && s.y < 1.15) type = 'normal';
   if (type === 'kill' && s.y < 1.55) type = 'normal';
   const list = ANG_LISTS[type] || ANG_LISTS.normal;
   const dist = (ang, sp) => { const v = velFrom(type, ang, sp, az, side), r = simulate(s.x, s.y, s.z, v.vx, v.vy, v.vz); return { d: Math.hypot(r.x - s.x, r.z - s.z), r }; };
@@ -169,13 +169,8 @@ export function createBadminton(ctx) {
   shuttle.scale.setScalar(1.6); shuttle.visible = false; scene.add(shuttle);
   const S = { fl: null, fid: 0, ft: 0 };
   // L: 내 입력 상태(차징·스윙 창·런지·스프린트·스태미나)
-  const L = { chg: null, sw: 0, win: null, lastJump: 0, lunge: 0, lungeHold: 0, lungeCd: 0, ldx: 0, ldz: 0, sprint: 0, sprintCd: 0, stam: 100 };
+  const L = { chg: null, sw: 0, win: null };
   const H = { at: 0 };
-  const keys = new Set();
-  addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'KeyR' && A && A.mine) sprint(); }, true);
-  addEventListener('keyup', (e) => keys.delete(e.code), true);
-  addEventListener('blur', () => keys.clear());
-  let liftNext = false; // 모바일 Lift 버튼
   // 조준점(상대 코트, 코트 좌표: x 화면 오른쪽, d 네트에서 깊이) — 원작 reticle/aimPt
   const AIM = { x: 0, d: 4.2 }; let ovSeen = false, ovNow = false; // 이번 프레임에 코트 시점 카메라를 썼는지
   const ovOn = () => ovNow;
@@ -196,7 +191,6 @@ export function createBadminton(ctx) {
   const homeOf = (G, uid, serve) => { const s = sideZ(G, uid); const x = serve ? (G.score && G.score[uid] % 2 ? -s * 0.9 : s * 0.9) : 0; return { x: CX + x, z: CZ + s * (serve ? 3.0 : 4.0), ry: s < 0 ? 0 : Math.PI }; };
   const machineSide = (G) => (G.red ? 1 : -1);
   const machinePos = (G) => new THREE.Vector3(MACHINE.x, MACHINE.y, CZ + machineSide(G) * 6.3);
-  const fatigue = (st) => (st >= 30 ? 1 : lerp(0.62, 1, st / 30));
   const local = (v) => ({ x: v.x - CX, y: v.y, z: v.z - CZ });
 
   function launch(G, from, v, by, extra) {
@@ -209,7 +203,7 @@ export function createBadminton(ctx) {
     if (m.a === 'serve') {
       if (G.phase !== 'serve' || G.server !== uid) return;
       const o = posOf(uid) || P, from = { x: o.x - CX + 0.34 * side, y: 1.0, z: o.z - CZ - side * 0.4 };
-      const v = humanShot(from, side, 'serve', clamp(+m.p || 0, 0, 1), clamp(+m.az || 0, -1.1, 1.1), 'GOOD', fatigue(+m.st || 100), false, from.x);
+      const v = humanShot(from, side, 'serve', clamp(+m.p || 0, 0, 1), clamp(+m.az || 0, -1.1, 1.1), 'GOOD', 1, false, from.x);
       G.phase = 'play'; G.rally = 0;
       launch(G, { x: from.x + CX, y: from.y, z: from.z + CZ }, v, uid, { serve: Math.sign(from.x) || 1 });
       G.q = { id: Date.now(), uid, t: `SERVE · ${Math.round(v.sp * 3.6)} km/h` };
@@ -221,9 +215,9 @@ export function createBadminton(ctx) {
     const o = posOf(uid) || { x: +m.x, z: +m.z };
     if (Math.hypot(sp.x - o.x, sp.z - o.z) > REACH + 1.4) return; // 너무 멀면 무시(지연 여유 포함)
     const s = local(sp);
-    const type = ['smash', 'under', 'drop', 'auto'].includes(m.k) ? m.k : 'auto';
+    const type = ['smash', 'clear', 'drop', 'auto'].includes(m.k) ? m.k : 'auto';
     const used0 = type === 'auto' ? autoType(s) : type;
-    const v = humanShot(s, side, used0, clamp(+m.p || 0, 0, 1), clamp(+m.az || 0, -1.1, 1.1), m.q, fatigue(+m.st || 100), !!m.j, 1);
+    const v = humanShot(s, side, used0, clamp(+m.p || 0, 0, 1), clamp(+m.az || 0, -1.1, 1.1), m.q, 1, !!m.j, 1);
     launch(G, sp, v, uid);
     const used = v.type || used0;
     G.rally = (G.rally || 0) + 1;
@@ -273,38 +267,23 @@ export function createBadminton(ctx) {
     if (ovOn()) { const a = aimWorld(G); return clamp(Math.atan2(clamp(a.x - CX, -3.6, 3.6) + CX - P.x, Math.max(0.6, (a.z - P.z) * -s)), -1.1, 1.1); } // 원작 aimAzFor
     return clamp(Math.atan2(Math.sin(P.ry), Math.cos(P.ry) * -s), -1.1, 1.1);
   };
-  const modType = () => (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 'smash' : keys.has('KeyQ') || keys.has('KeyZ') || liftNext ? 'under' : keys.has('KeyX') ? 'drop' : 'auto');
+  // 샷은 두 가지만: 땅에서 치면 차징이 많을수록 세고 높게(만땅 = 깊숙한 클리어, 조금 = 짧은 드롭), 점프 중에 치면 스매시(차징이 많을수록 더 빠르게)
+  const shotKind = (p) => (P.y > 0.15 ? 'smash' : p >= 0.8 ? 'clear' : p < 0.25 ? 'drop' : 'auto');
   function press() {
     const G = A && A.G; if (!A || !A.mine || !G) return false;
     if (G.phase === 'serve' && G.server !== me.uid) return true;
-    L.chg = { t: 0, k: modType() };
+    L.chg = { t: 0 };
     return true;
   }
   function release() {
     const G = A && A.G; if (!A || !A.mine || !G) return false;
     if (!L.chg) return true;
-    const p = clamp(L.chg.t / CHARGE_T, 0, 1), k = L.chg.k === 'auto' ? modType() : L.chg.k;
-    L.chg = null; hideRing(); liftNext = false;
+    const p = clamp(L.chg.t / CHARGE_T, 0, 1);
+    L.chg = null; hideRing();
     L.sw++;
-    if (G.phase === 'serve') { if (G.server === me.uid) A.send({ a: 'serve', p: r3(p), az: r3(myAz(G)), st: Math.round(L.stam) }); return true; }
-    L.win = { t: 0, p, k };
+    if (G.phase === 'serve') { if (G.server === me.uid) A.send({ a: 'serve', p: r3(p), az: r3(myAz(G)) }); return true; }
+    L.win = { t: 0, p };
     return true;
-  }
-  function sprint() { if (L.sprintCd > 0 || L.stam < 10) return; L.sprint = 1.2; L.sprintCd = 3; L.stam -= 8; }
-  function jump(src) {
-    if (!A || !A.mine) return false;
-    const t = now();
-    if (t - L.lastJump < 0.32 && L.lungeCd <= 0 && L.stam >= 8) { // 두 번: 런지
-      L.lastJump = 0;
-      const G = A.G, s = sideZ(G, me.uid);
-      let dx = 0, dz = 0;
-      if (S.fl) { const sp = at_(S.fl, now() - S.ft); if (s * (sp.z - CZ) > 0) { dx = sp.x - P.x; dz = sp.z - P.z; } }
-      if (!dx && !dz) { dx = Math.sin(P.ry); dz = Math.cos(P.ry); }
-      const m = Math.hypot(dx, dz) || 1; L.ldx = dx / m; L.ldz = dz / m; L.lunge = 0.24; L.lungeHold = 0.5; L.lungeCd = 1.2; L.stam -= 12;
-      return true; // 점프 대신 런지
-    }
-    L.lastJump = t;
-    return false; // 보통 점프는 공원 점프 그대로
   }
   function hideRing() { ring.hidden = ringLb.hidden = true; pred.visible = false; }
   const scr = new THREE.Vector3();
@@ -315,7 +294,7 @@ export function createBadminton(ctx) {
     let s = null;
     if (serve) s = { x: P.x - CX + 0.34 * side, y: 1.0, z: P.z - CZ - side * 0.4 };
     else if (S.fl && G.f && G.f.by !== me.uid) { const w = at_(S.fl, now() - S.ft), sh = shoulder(); if (Math.hypot(w.x - sh.x, w.y - sh.y, w.z - sh.z) <= 3.2) s = local(w); }
-    const type = serve ? 'serve' : L.chg.k === 'auto' ? (s ? autoType(s) : 'normal') : L.chg.k;
+    const k0 = shotKind(p), type = serve ? 'serve' : k0 === 'auto' ? (s ? autoType(s) : 'normal') : k0;
     let q = '';
     if (s && !serve) { const w = at_(S.fl, now() - S.ft), sh = shoulder(), d = Math.hypot(w.x - sh.x, w.y - sh.y, w.z - sh.z), f = -side * (w.z - P.z); q = f < -0.05 ? 'LATE' : d > 1.75 ? 'STRETCH' : d <= 1.25 ? 'PERFECT' : 'GOOD'; }
     // 링은 조준점(코트 시점) 또는 화면 가운데
@@ -325,28 +304,23 @@ export function createBadminton(ctx) {
     ring.style.left = ringLb.style.left = sx + 'px'; ring.style.top = ringLb.style.top = sy + 'px'; ring.style.setProperty('--p', p);
     ringLb.textContent = `${TYPE_LABEL[type] || 'HIT'} ${Math.round(p * 100)}%${q ? ' · ' + q : ''}`;
     if (!s) { pred.visible = false; return; }
-    const v = humanShot(s, side, type, p, myAz(G), 'GOOD', fatigue(L.stam), P.y > 0.15, s.x), r = simulate(s.x, s.y, s.z, v.vx, v.vy, v.vz), d = side * r.z;
+    const v = humanShot(s, side, type, p, myAz(G), 'GOOD', 1, P.y > 0.15, s.x), r = simulate(s.x, s.y, s.z, v.vx, v.vy, v.vz), d = side * r.z;
     const ok = r.netY !== null && r.netY >= NET_H && Math.abs(r.x) <= HALF_W && Math.abs(r.z) <= HALF_L && d < 0 && (!serve || d < -SSL);
     pred.visible = true; pred.position.set(r.x + CX, 0.06, r.z + CZ); pred.material.color.set(ok ? '#2bd35f' : '#ff4a4a');
   }
   // 매 프레임: 스윙 창 안에서 셔틀이 리치에 들어오면 친다
   function myFrame(dt, G) {
-    if (L.chg) { L.chg.t += dt; const k = modType(); if (k !== 'auto') L.chg.k = k; } // 누르는 중에 Shift·Q·X 를 바꿔도 된다(원작)
+    if (L.chg) L.chg.t += dt;
     chargeUi(G);
-    L.lungeCd -= dt; L.lungeHold -= dt; L.sprintCd -= dt; L.sprint -= dt;
-    if (L.lunge > 0) { L.lunge -= dt; P.x += L.ldx * 9.2 * dt; P.z += L.ldz * 9.2 * dt; }
-    const spNow = P.moving ? (L.sprint > 0 ? 1.35 : 1) : 0;
-    L.stam = clamp(L.stam + (spNow ? -spNow * 3 * dt : 7 * dt), 0, 100);
     if (!L.win) return;
     L.win.t += dt;
     if (G.phase === 'play' && S.fl && G.f && G.f.by !== me.uid && L.win.t >= 0.025) {
       const t = now() - S.ft, s = at_(S.fl, t), sh = shoulder(), side = sideZ(G, me.uid);
-      const R = REACH + (L.lungeHold > 0 ? 0.35 : 0), d = Math.hypot(s.x - sh.x, s.y - sh.y, s.z - sh.z);
+      const R = REACH + (P.y > 0.15 ? 0.25 : 0), d = Math.hypot(s.x - sh.x, s.y - sh.y, s.z - sh.z);
       if (d <= R && side * (s.z - CZ) > -0.1 && s.y > 0.05 && t < S.fl.T) {
         const f = -side * (s.z - P.z), q = f < -0.05 ? 'LATE' : d > 1.75 ? 'STRETCH' : d <= 1.25 ? 'PERFECT' : 'GOOD';
-        const p = L.win.p, k = L.win.k; L.win = null;
-        L.stam = Math.max(0, L.stam - (k === 'smash' ? 7 : 2.5));
-        A.send({ a: 'hit', fid: S.fid, ts: r3(t), p: r3(p), k, q, az: r3(myAz(G)), j: P.y > 0.15 ? 1 : 0, st: Math.round(L.stam), x: r3(P.x), z: r3(P.z) });
+        const p = L.win.p, k = shotKind(p); L.win = null;
+        A.send({ a: 'hit', fid: S.fid, ts: r3(t), p: r3(p), k, q, az: r3(myAz(G)), j: P.y > 0.15 ? 1 : 0, x: r3(P.x), z: r3(P.z) });
         return;
       }
     }
@@ -400,10 +374,10 @@ export function createBadminton(ctx) {
       return `<span class="bb-team" style="--c:${RED}">${dot(G.red)}${esc(G.names[G.red])}</span><b>${G.score[G.red]}</b><span class="bb-sep">:</span><b>${G.score[G.blue]}</b><span class="bb-team" style="--c:${BLUE}">${esc(G.names[G.blue])}${dot(G.blue)}</span><small>${G.phase === 'over' ? 'Final' : 'First to 11'}</small>`;
     },
     face(G) { if (!ovOn()) return null; const a = aimWorld(G); return Math.atan2(a.x - P.x, a.z - P.z); },
-    hint(G) { return G.phase === 'serve' && G.server === me.uid ? 'Hold F  Charge, release to serve' : 'Hold F Charge · release Swing   +Shift Spike   +Q Lift   +X Drop   Space×2 Lunge   R Sprint'; },
+    hint(G) { return G.phase === 'serve' && G.server === me.uid ? 'Hold click  Charge · release  Serve' : 'Hold click  Charge · release  Swing (full = high & deep)    Jump + swing  Smash'; },
     pose() { return L.chg ? 'racketUp' : 'racket'; },
     swing() { return L.sw; },
-    speed() { return 1.12 * (L.sprint > 0 ? 1.35 : 1) * fatigue(L.stam); },
+    speed() { return 1.12; },
   };
   const arena = createArena({
     key: 'bd', title: 'Badminton', ...ctx,
@@ -423,8 +397,8 @@ export function createBadminton(ctx) {
       return { yaw: s > 0 ? Math.PI : 0, fov: 42, pos: [CX + dx * 0.25, 8 * f, CZ + s * 12.2 * f], look: [CX + dx * 0.08, 0, CZ - s * 0.4] };
     },
     aim(dyaw, dpitch) { AIM.x = clamp(AIM.x - dyaw * 5, -3.4, 3.4); AIM.d = clamp(AIM.d + dpitch * 5, 0.3, 7.2); },
-    sit() { if (!A.mine) return false; if (!keys.has('ShiftLeft') && !keys.has('ShiftRight')) liftNext = !liftNext; return true; }, sitUp: () => !!A.mine, jump,
+    sit() { return !!A.mine; }, sitUp: () => !!A.mine, jump: () => false,
     shuttle: () => (S.fl ? { p: at_(S.fl, now() - S.ft), q: at_(S.fl, now() - S.ft + 0.05), land: S.fl.land, left: S.fl.T - (now() - S.ft) } : null),
-    labels: () => ({ hit: A.G && A.G.phase === 'serve' && A.G.server === me.uid ? 'Serve' : 'Swing', sit: liftNext ? 'Lift on' : 'Lift', ready: !!S.fl && A.G && A.G.f && A.G.f.by !== me.uid }),
+    labels: () => ({ hit: A.G && A.G.phase === 'serve' && A.G.server === me.uid ? 'Serve' : 'Swing', sit: '', ready: !!S.fl && A.G && A.G.f && A.G.f.by !== me.uid }),
   });
 }

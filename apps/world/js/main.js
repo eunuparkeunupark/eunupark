@@ -899,7 +899,7 @@ export async function start(store) {
       paintT = 0.2;
       let html = now2 ? now2.scoreHtml() : null;
       if (!html) for (const a of arenas) { html = a.scoreHtml(); if (html) break; }
-      ui.score.hidden = !html; if (html && ui.score.innerHTML !== html) ui.score.innerHTML = html;
+      ui.score.hidden = !html; if (html && ui.score.innerHTML !== html) { const nb = (html.match(/<b>[^<]*<\/b>/g) || []).join(); if (ui.score.dataset.nb && ui.score.dataset.nb !== nb) { ui.score.classList.remove('pop'); void ui.score.offsetWidth; ui.score.classList.add('pop'); } ui.score.dataset.nb = nb; ui.score.innerHTML = html; } // 숫자가 바뀌면(득점) 번쩍
     }
 
     scene.updateMatrixWorld();
@@ -947,7 +947,7 @@ export async function start(store) {
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);
     const lb = now2 ? now2.labels() : { hit: micOk ? 'Mic' : perf ? 'Tap' : ntK || pjK >= 0 ? 'Open' : boards.held >= 0 ? 'Draw' : petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : clapOk && !seat && !P.sit ? 'Clap' : P.bike != null || P.back != null ? 'Off' : bikeNear() || backNear() ? 'Ride' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(P.bike != null || P.back != null || bikeNear() || backNear() || seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
-    if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit;
+    if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit; btn.sit.hidden = lb.sit === "";
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
     btn.sit.classList.toggle('ready', !!lb.ready);
 

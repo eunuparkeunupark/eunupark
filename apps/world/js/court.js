@@ -9,7 +9,7 @@ const CX = 55 + SDX, CZ = -34;
 export const COURT = {
   x: CX, z: CZ, w: 9.5, l: 15,                       // 라인 안쪽 코트
   fence: { x0: CX - 5.4, x1: CX + 5.4, z0: CZ - 8.3, z1: CZ + 8.3 },
-  rimY: 2.9, rimR: 0.24,
+  rimY: 2.9, rimR: 0.42, bbZ: -0.62, // 림 반지름(공 지름 0.52m 가 들어가게), 백보드 앞면(골대 중심에서 뒤로)
   hoopN: { x: CX, z: CZ - 6 }, hoopS: { x: CX, z: CZ + 6 },
   arc: 4.6,                                         // 3점 라인 반지름(골대 중심에서)
   half: { x0: CX - 4.4, x1: CX + 4.4, z0: CZ - 7.2, z1: CZ - 0.2 }, // 1v1 에서 선수가 있을 수 있는 곳
@@ -44,16 +44,16 @@ export function buildCourt(statics) {
   const rims = [], white = lit('#f3f3f3', { flat: false, rough: 0.5 });
   for (const [h, s] of [[C.hoopN, 1], [C.hoopS, -1]]) {
     const grp = new THREE.Group(); grp.position.set(h.x, 0, h.z); grp.rotation.y = s > 0 ? 0 : Math.PI; add(grp);
-    grp.add(at(mk(new THREE.BoxGeometry(0.22, C.rimY + 0.9, 0.22), white), 0, (C.rimY + 0.9) / 2, -1.45));
-    grp.add(at(mk(new THREE.BoxGeometry(0.12, 0.12, 1.1), white), 0, C.rimY + 0.75, -0.95));
-    grp.add(at(mk(new THREE.BoxGeometry(1.8, 1.1, 0.06), white), 0, C.rimY + 0.45, -0.42));
+    grp.add(at(mk(new THREE.BoxGeometry(0.22, C.rimY + 0.9, 0.22), white), 0, (C.rimY + 0.9) / 2, C.bbZ - 1.03));
+    grp.add(at(mk(new THREE.BoxGeometry(0.12, 0.12, 1.1), white), 0, C.rimY + 0.75, C.bbZ - 0.53));
+    grp.add(at(mk(new THREE.BoxGeometry(1.8, 1.2, 0.06), white), 0, C.rimY + 0.5, C.bbZ - 0.03));
     // 슈팅 사각형(가로 59cm·세로 45cm, 아래 변이 림 15cm 위): 굵기 5cm 의 막대 4개
-    const blue = lit('#0b5394'), sqW = 0.59, sqH = 0.45, ln = 0.05, sqY = C.rimY + 0.15 + sqH / 2;
-    for (const [w, h, x, y] of [[sqW, ln, 0, sqY - sqH / 2 + ln / 2], [sqW, ln, 0, sqY + sqH / 2 - ln / 2], [ln, sqH, -sqW / 2 + ln / 2, sqY], [ln, sqH, sqW / 2 - ln / 2, sqY]]) grp.add(at(mk(new THREE.BoxGeometry(w, h, 0.012), blue), x, y, -0.385));
-    grp.add(at(mk(new THREE.BoxGeometry(0.1, 0.04, 0.2), '#0b5394'), 0, C.rimY - 0.01, -0.29)); // 림 받침(백보드와 림을 잇는다)
-    const rim = mk(new THREE.TorusGeometry(C.rimR, 0.025, 8, 28), '#0b5394', { flat: false }); rim.rotation.x = Math.PI / 2; grp.add(at(rim, 0, C.rimY, 0));
-    const net = new THREE.Mesh(new THREE.CylinderGeometry(C.rimR, C.rimR * 0.62, 0.42, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 }));
-    net.name = 'live-net'; grp.add(at(net, 0, C.rimY - 0.22, 0)); rims.push({ net, s });
+    const blue = lit('#0b5394'), sqW = 0.8, sqH = 0.55, ln = 0.05, sqY = C.rimY + 0.15 + sqH / 2;
+    for (const [w, h, x, y] of [[sqW, ln, 0, sqY - sqH / 2 + ln / 2], [sqW, ln, 0, sqY + sqH / 2 - ln / 2], [ln, sqH, -sqW / 2 + ln / 2, sqY], [ln, sqH, sqW / 2 - ln / 2, sqY]]) grp.add(at(mk(new THREE.BoxGeometry(w, h, 0.012), blue), x, y, C.bbZ + 0.006));
+    grp.add(at(mk(new THREE.BoxGeometry(0.12, 0.05, 0.24), '#0b5394'), 0, C.rimY - 0.01, C.bbZ + 0.1)); // 림 받침(백보드와 림을 잇는다)
+    const rim = mk(new THREE.TorusGeometry(C.rimR, 0.03, 8, 36), '#0b5394', { flat: false }); rim.rotation.x = Math.PI / 2; grp.add(at(rim, 0, C.rimY, 0));
+    const net = new THREE.Mesh(new THREE.CylinderGeometry(C.rimR, C.rimR * 0.66, 0.6, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 }));
+    net.name = 'live-net'; grp.add(at(net, 0, C.rimY - 0.31, 0)); rims.push({ net, s });
   }
   const doors = chainFence(add, F, 3.2, undefined, [{ side: 'w', at: C.exit.z, w: 1.3 }]);
   const pads = makePads(statics.parent, C.pads);
