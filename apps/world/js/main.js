@@ -1,6 +1,7 @@
 // EP World: 보스턴 공원 같은 곳을 걸어 다니며 친구들과 노는 메타버스(Games 로비를 대신한다).
 // 시점은 마인크래프트처럼 뒤(기본) → 앞 → 1인칭(Tab), 마우스로 바라보기(포인터 락), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Enter), 설정(Tab), 전체화면(F).
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
+import { Q } from './quality.js';
 import * as THREE from 'three';
 import { setupLook, bake, envScale } from './gfx.js';
 import { tick as dayTick } from './daytime.js';
@@ -46,21 +47,24 @@ import { buildPlayground, createSwings } from './swings.js';
 const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4, R = 0.42;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
+const lowFx = mobile || Q.tier === 'low'; // 생물·별 같은 장식은 하에서 모바일만큼
 
 export async function start(store) {
   const me = store.me;
   const canvas = document.getElementById('c');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' }); }
   catch (e) {
     console.warn('world: no WebGL', e);
     const m = document.getElementById('nogl'); if (m) m.hidden = false;
     return;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr));
   const scene = new THREE.Scene();
   const look = setupLook(renderer, scene);
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.15, 700);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.15, Q.far);
+  const post = Q.post ? await import('./post.js').then((m) => m.createPost(renderer, scene, camera)).catch((e) => (console.warn('world: post', e), null)) : null;
+  const draw = () => (post ? post.render() : renderer.render(scene, camera));
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.fov = prefs.fov + (camera.aspect < 1 ? 14 : 0); camera.updateProjectionMatrix();
@@ -137,7 +141,7 @@ export async function start(store) {
     if (stingFx) { stingFx.classList.remove('on'); void stingFx.offsetWidth; stingFx.classList.add('on'); }
     net.broadcast({ t: 'crit', a: 'sting', k, uid: me.uid, part, side });
   }
-  const critters = createCritters({ scene, map, mobile, handPos, hitTest, anchor, meUid: me.uid, camera, headOf, onSting: (k) => stung(k),
+  const critters = createCritters({ scene, map, mobile: lowFx, handPos, hitTest, anchor, meUid: me.uid, camera, headOf, onSting: (k) => stung(k),
     onStick: (k, st) => net.broadcast({ t: 'crit', k, a: 'stick', kind: st.kind, uid: st.uid, ci: st.ci, p: [st.x, st.y, st.z].map((v) => Math.round(v * 1000) / 1000), o: st.o && st.o.map((v) => Math.round(v * 1000) / 1000) }) });
   // 나무 흔들기·과일(net 은 아래에서 만들어지므로 늦게 부른다)
   const fruit = createFruit({ scene, map, handPos, hitTest, meUid: me.uid, mobile, net: { broadcast: (m) => net.broadcast(m) } });
@@ -425,7 +429,7 @@ export async function start(store) {
       }
       return best;
     } });
-  capture = createCapture({ renderer, controls, render: () => renderer.render(scene, camera), onShot: () => { sound.shutter(P.x, P.y + groundAt(P.x, P.z) + 1.4, P.z); net.broadcast({ t: 'snap' }); } });
+  capture = createCapture({ renderer, controls, render: draw, onShot: () => { sound.shutter(P.x, P.y + groundAt(P.x, P.z) + 1.4, P.z); net.broadcast({ t: 'snap' }); } });
   $('chatBtn').addEventListener('click', (e) => { e.preventDefault(); chat.toggle(); });
 
   // ── 설정 창(Tab, js/settings.js) ──
@@ -439,7 +443,7 @@ export async function start(store) {
   juice.shake = (a) => shake0(prefs.shake ? a : 0);
   const kick0 = juice.kick.bind(juice);
   juice.kick = (y, p) => { if (prefs.shake) kick0(y, p); };
-  const baseDpr = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+  const baseDpr = Math.min(devicePixelRatio || 1, Q.dpr);
   let lastFov = prefs.fov, lastRes = -1;
   onPrefs((p) => {
     sound.setVolumes({ master: p.master, bgm: p.bgm, sfx: p.sfx });
@@ -641,7 +645,7 @@ export async function start(store) {
     for (const u of stepS.keys()) if (u !== 'me' && !others.has(u)) stepS.delete(u);
   }
   // 차: 가까운 차 몇 대에만 엔진 소리, 가끔 경적(초록불로 바뀌었는데 멈춰 있던 차가 빵빵하기도)
-  const engines = [], NE = mobile ? 3 : 6;
+  const engines = [], NE = Q.engines;
   let engAt = 0, honkAt = 20 + Math.random() * 20, lastSig = 0;
   const carPrev = new Map();
   function carSounds(t, dt) {
@@ -896,7 +900,7 @@ export async function start(store) {
     // 시간·밤낮(daytime.js): 하늘·빛·가스등·창·차 불빛
     const N = dayTick();
     look.setTime(N.h);
-    if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); city.carNight(N.lamp); }
+    if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); post?.setNight(N.night); windowsLit(N.lamp); city.carNight(N.lamp); }
     map.night(N, P.x, P.z, t); flood.night(N, P.x, P.z, t);
     projectors.update(dt, P.x, P.z, N.night);
     look.follow(P.x + fx * 6, P.z + fz * 6);
@@ -970,7 +974,7 @@ export async function start(store) {
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
     btn.sit.classList.toggle('ready', !!lb.ready);
 
-    renderer.render(scene, camera);
+    draw();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

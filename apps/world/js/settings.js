@@ -1,5 +1,6 @@
 // 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
+import { TIER, setTier } from './quality.js';
 const KEY = 'epw.set';
 const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true };
 export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
@@ -28,6 +29,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     ${slider('sens', '마우스 감도', 0.2, 3, 0.05)}
     <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
     <h4>화면</h4>
+    <div class="row"><span>그래픽</span><div class="gfx">${[['low', '하'], ['mid', '중'], ['high', '상']].map(([k, l]) => `<button type="button" data-g="${k}"${k === TIER ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>
     ${slider('fov', '시야각 (FOV)', 50, 110, 1)}
     ${slider('res', '해상도', 0.5, 1, 0.05)}
     <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>
@@ -52,6 +54,13 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     paint();
   });
   root.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-g]');
+    if (g) { // 그래픽 단계는 다시 불러와야 적용된다(로비를 건너뛰고 바로 공원으로)
+      if (g.dataset.g === TIER) return;
+      setTier(g.dataset.g);
+      const u = new URL(location.href); u.searchParams.set('enter', ''); u.searchParams.delete('gfx'); location.replace(u.href);
+      return;
+    }
     const b = e.target.closest('[data-b]'); if (e.target === root) return close();
     if (!b) return;
     if (b.dataset.b === 'back') close();

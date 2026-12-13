@@ -4,6 +4,7 @@
 // 뒷자리: 누가 탄 자전거 옆에서 Shift → 짐받이 방석에 앉아(P2P 상태 bp = 자전거 번호, 포즈 'bike2') 그 자전거를 따라간다. 운전자가 내리면 같이 내린다.
 // 아무도 안 탄 채 2분이 지나면 제자리로 돌아간다(각자 계산).
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 export const SEAT_Y = 0.4;   // 탄 사람(앉은 포즈) 몸을 이만큼 올린다 → 안장 높이
@@ -114,7 +115,7 @@ export function createBikes({ scene, map, mobile, loop }) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
   const wheel = wheelGeo(), crank = crankGeo();
   const bodies = COLORS.map((c) => bodyGeo(c)), fronts = COLORS.map((c) => frontGeo(c));
-  const spots = spotsFor(map, loop, mobile ? 14 : 24);
+  const spots = spotsFor(map, loop, Q.bikes);
   const mesh = (g) => { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m; };
   const list = spots.map((s, id) => {
     const g = new THREE.Group(), lean = new THREE.Group(); g.add(lean);

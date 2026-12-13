@@ -1,6 +1,7 @@
 // 경기장·콘서트장 조명탑: 농구·배드민턴·복싱·풋살 코트마다 4개, 콘서트장 관객석에 2개.
 // 밤이면 등 판이 밝아지고(N.lamp), 코트 바닥에 부드러운 빛 판 + 등 머리 빛무리, 가까운 경기장 2곳(모바일 1곳)에만 실제 PointLight.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { mk, lit, at } from './gfx.js';
 
 const H = 8; // 탑 높이
@@ -52,7 +53,7 @@ export function buildFlood(scene, statics, venues, mobile) {
   const haloMat = new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const halos = heads.map((p) => { const s = new THREE.Sprite(haloMat); s.position.copy(p); s.scale.setScalar(3.2); s.visible = false; scene.add(s); return s; });
   const lights = [];
-  for (let i = 0; i < (mobile ? 1 : 2); i++) { const l = new THREE.PointLight('#fff0d4', 0, 34, 1.1); l.position.set(0, -50, 0); scene.add(l); lights.push(l); }
+  for (let i = 0; i < Q.flood; i++) { const l = new THREE.PointLight('#fff0d4', 0, 34, 1.1); l.position.set(0, -50, 0); scene.add(l); lights.push(l); }
   const centers = venues.map((v) => ({ x: (v.x0 + v.x1) / 2, z: (v.z0 + v.z1) / 2 }));
   let at0 = -9, was = -1;
   return {

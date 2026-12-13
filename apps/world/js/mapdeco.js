@@ -1,9 +1,10 @@
 // 맵 디테일 부품: 광장 바닥 무늬(분수 광장 동심원 화강암 포장·책상 광장 헤링본 벽돌), 판석 길, 몰딩 분수, 돌 상판 책상,
 // 길가 소품(쓰레기통·음수대·자전거 거치대·안내판·볼라드), 생울타리·관목·바위. 모두 정적이라 map 의 statics 에 넣어 bake 된다.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { mk, lit, at, rng, canvasTex } from './gfx.js';
 
-const MOBILE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+const MOBILE = Q.tex < 2048;
 export const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 const hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
 

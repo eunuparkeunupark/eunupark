@@ -2,6 +2,7 @@
 // 과일은 클릭으로 줍고, 다시 클릭(꾹 누르면 멀리)으로 던지고, E(모바일 Eat)로 먹는다. 솔방울은 던지기만.
 // P2P 이벤트 {t:'fruit', a:'shake'|'drop'|'pick'|'throw'|'eat'|'bonk'}. 확률은 친 사람이 정하고 결과를 보낸다.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { thud, crunch, tap } from './sound.js';
 
 const GRAV = 9.8;
@@ -56,7 +57,7 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
   const st = trees.map(() => ({ hits: 0, left: MAX_FRUIT, regrow: [] }));
   let slot = 0;
   // ── 잎: 인스턴스 하나로 최대 200장 ──
-  const LN = mobile ? 90 : 200;
+  const LN = Q.fruit;
   const leafGeo = new THREE.PlaneGeometry(0.07, 0.045); leafGeo.translate(0.02, 0, 0);
   const leafMesh = new THREE.InstancedMesh(leafGeo, new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide }), LN);
   leafMesh.name = 'live-leaves'; leafMesh.frustumCulled = false; leafMesh.castShadow = false; leafMesh.count = 0;

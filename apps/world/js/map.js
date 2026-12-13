@@ -2,6 +2,7 @@
 //  · 가운데 분수 광장(방사형 길), 북서 연못, 남쪽 책상 광장, 동쪽 스포츠 구역(농구·배드민턴·복싱·풋살)
 //  · 둘레는 검은 철 울타리(넘어갈 수 없음). 울타리 밖 인도·차도·빌딩은 city.js(보기만)
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { meadow as meadowGrass } from './meadow.js';
@@ -589,7 +590,7 @@ export function buildMap(scene) {
     const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
     // 무더기: 작은 덩이 2~4개가 촘촘히 붙은 꽃밭(12~24송이, 한두세 가지 색). 한 송이짜리는 두지 않는다
-    let tries = 0; const NB = navigator.maxTouchPoints > 0 ? 70 : 150;
+    let tries = 0; const NB = Q.tier === 'low' ? 50 : Q.touch ? 70 : 150;
     while (beds.length < NB && tries++ < 20000) {
       const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
       if (!spotOk(x, z, 1.6) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 4.5)) continue;
@@ -609,7 +610,7 @@ export function buildMap(scene) {
 
   // ── 디테일 소품(mapdeco.js): 책상 광장 생울타리·돌 화분, 분수 광장 볼라드·화분, 길가 쓰레기통·음수대·자전거 거치대·안내판, 잔디 관목·바위 ──
   {
-    const MOB = navigator.maxTouchPoints > 0, props = makeProps(ironM), flowerM = ['#e84a6b', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d'].map((c) => lit(c));
+    const MOB = Q.touch || Q.tier === 'low', props = makeProps(ironM), flowerM = ['#e84a6b', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d'].map((c) => lit(c));
     const clear = (x, z, r) => !colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + r) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < r + 0.4);
     const put = (o, x, z, ry, cs) => { o.position.set(x, 0, z); o.rotation.y = ry; add(o); for (const c of cs) colliders.push(c); };
     // 책상 광장 생울타리(회양목): 바깥 12.7m, 60도마다 틈(남북 길 쪽 포함)
@@ -673,7 +674,7 @@ export function buildMap(scene) {
   // ── 잔디(내 주변만, 듬성듬성 자연스럽게, meadow.js) ──
   if (!/[?&]lite\b/.test(location.search) && !window.__worldLite) {
     const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: mobile ? 50000 : 150000, tile: mobile ? 16 : 24, height: 0.045 }));
+    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: Q.grass, tile: Q.grassTile, height: 0.045 }));
   }
 
   // ── 구름 ──
@@ -736,7 +737,7 @@ export function buildMap(scene) {
   const haloMat = new THREE.PointsMaterial({ map: glowTex, color: '#ffd9a0', size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const halos = new THREE.Points(haloGeo, haloMat); halos.frustumCulled = false; halos.visible = false; scene.add(halos);
   const mobileL = navigator.maxTouchPoints > 0, lampLights = [];
-  for (let i = 0; i < (mobileL ? 3 : 6); i++) { const l = new THREE.PointLight('#ffcf8a', 0, 18, 1.3); l.position.set(0, -50, 0); scene.add(l); lampLights.push(l); }
+  for (let i = 0; i < Q.lamps; i++) { const l = new THREE.PointLight('#ffcf8a', 0, 18, 1.3); l.position.set(0, -50, 0); scene.add(l); lampLights.push(l); }
   const lampPos = lamps.map((l) => l.position);
   let lampAt = -9, cloudK = -1;
   function night(N, x, z, t) {

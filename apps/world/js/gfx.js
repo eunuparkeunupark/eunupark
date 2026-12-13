@@ -1,6 +1,7 @@
 // 그림체 도우미: Village(apps/games/village)와 같은 빛 받는 저폴리 + 실제 그림자.
 // 해(DirectionalLight) 그림자는 내 캐릭터를 따라다니고, 멀리는 안개로 흐려진다.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mat } from './v/kit.js';
@@ -69,6 +70,7 @@ export function floor(geo, material, y = 0.01, layer = 0) {
 
 // 움직이지 않는 물체를 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다(그림자 패스도 같이 줄어든다).
 // name 이 'live' 로 시작하는 것(움직이는 부품)은 그대로 둔다.
+const CELL = 80;
 export function bake(root, scene) {
   root.updateMatrixWorld(true);
   const groups = new Map(); const keep = [];
@@ -78,7 +80,10 @@ export function bake(root, scene) {
     if (o.name && o.name.startsWith('live')) { keep.push(o); return; }
     if (o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite || (o.isMesh && Array.isArray(o.material))) { keep.push(o); return; }
     if (!o.isMesh) return;
-    const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '');
+    // 공간 칸(CELL m)마다 따로 합쳐서 화면 밖·그림자 범위 밖 칸은 통째로 건너뛴다(프러스텀 컬링)
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+    const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: o.material, cast: o.castShadow, list: [] }));
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'aTree'].includes(n)) geo.deleteAttribute(n);
@@ -106,22 +111,22 @@ export function bake(root, scene) {
 export function setupLook(renderer, scene) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = Q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose();
   // 하늘: 세 가지 색 그라데이션 캔버스를 시간에 맞춰 다시 그린다(daytime.js)
   const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyX = skyC.getContext('2d');
   const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
   scene.background = skyT;
-  scene.fog = new THREE.Fog(C.haze, 70, 260);
+  scene.fog = new THREE.Fog(C.haze, Q.fogNear, Q.fogFar);
   const hemi = new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95); scene.add(hemi);
   // 해(낮)·달(밤)은 같은 DirectionalLight 하나. 그림자는 늘 빛 반대쪽으로 진다
   const sun = new THREE.DirectionalLight('#ffe6be', 3.9);
   const DIR = new THREE.Vector3(-0.55, 0.56, 0.62).normalize();
   sun.castShadow = true;
-  const mobile = navigator.maxTouchPoints > 0;
-  const sm = mobile ? 2048 : 4096; sun.shadow.mapSize.set(sm, sm);
-  const S = mobile ? 26 : 34, c = sun.shadow.camera;
+  const mobile = Q.touch;
+  const sm = Q.shadow; sun.shadow.mapSize.set(sm, sm);
+  const S = Q.shadowS, c = sun.shadow.camera;
   c.left = -S; c.right = S; c.top = S; c.bottom = -S; c.near = 1; c.far = 260;
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
   scene.add(sun); scene.add(sun.target);
@@ -138,7 +143,7 @@ export function setupLook(renderer, scene) {
   disc.scale.setScalar(150); disc.renderOrder = -1; disc.frustumCulled = false;
   scene.add(disc);
   // 별: 카메라를 둘러싼 큰 구 위의 점들, 밤에만 보인다
-  const NS = mobile ? 350 : 900, sp = new Float32Array(NS * 3);
+  const NS = Q.stars, sp = new Float32Array(NS * 3);
   let seed = 99; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < NS; i++) { const u = r() * 2 - 1, a = r() * Math.PI * 2, y = Math.abs(u) * 0.95 + 0.05, q = Math.sqrt(1 - y * y); sp.set([Math.cos(a) * q * 500, y * 500, Math.sin(a) * q * 500], i * 3); }
   const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3));

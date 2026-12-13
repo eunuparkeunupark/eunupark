@@ -2,6 +2,7 @@
 // 가게 문으로 들어가면 유리 너머 가게 안을 돌아다니다 나오고, 가게마다 점원이 카운터에서 움직인다(PC).
 // 움직임은 모두 Date.now() 의 함수(사람마다 시드로 정한 일정)라서 접속한 모두에게 같은 장면이 보인다. 네트워크는 쓰지 않는다.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 import { NOW } from './daytime.js';
 import { makeFolk, stride } from './v/folk.js';
 import { lookOf } from './avatar.js';
@@ -121,10 +122,10 @@ export function createStreet({ scene, city, mobile }) {
     return { segs, P };
   }
 
-  const N = mobile ? 14 : 36, people = [];
+  const N = Q.people, people = [];
   for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
   // 점원(PC): 카운터 뒤를 천천히 오간다
-  const clerks = mobile ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
+  const clerks = !Q.clerks ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return {
     update(t, dt, cam) {
