@@ -18,6 +18,7 @@ export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z
 export const PLAZA = { x: 0, z: 0, r: 12 };
 export const DESKS = { x: 0, z: 51, r: 11.5 };
 export const POND = { x: -63, z: -45, rx: 19, rz: 11 };
+const PD_DEPTH = -1.0; // 연못 바닥 높이(수영)
 // 연못 가장자리까지 거리: 방향 (c, s) 의 타원 반지름, 그리고 점에서 가장자리까지(안쪽이면 음수)
 const pondR = (c, s) => 1 / Math.sqrt((c / POND.rx) ** 2 + (s / POND.rz) ** 2);
 export function pondDist(x, z) { const dx = x - POND.x, dz = z - POND.z, d = Math.hypot(dx, dz) || 1e-4; const r = pondR(dx / d, dz / d); return { e: d - r, r, d, nx: dx / d, nz: dz / d }; }
@@ -63,7 +64,13 @@ export function buildMap(scene) {
       x.strokeStyle = v < 0.4 ? 'rgba(25,70,15,.45)' : v < 0.85 ? 'rgba(110,185,55,.45)' : 'rgba(170,220,90,.5)';
       x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
   }, { repeat: [(PARK.x1 - PARK.x0) / 3, (PARK.z1 - PARK.z0) / 3] }) });
-  live(floor(new THREE.PlaneGeometry(PARK.x1 - PARK.x0, PARK.z1 - PARK.z0), meadow, 0));
+  { // 잔디 바닥: 연못 자리는 구멍(수영하는 몸이 바닥 면에 가려 투명해 보이지 않게)
+    const s = new THREE.Shape(); s.moveTo(PARK.x0, PARK.z0); s.lineTo(PARK.x1, PARK.z0); s.lineTo(PARK.x1, PARK.z1); s.lineTo(PARK.x0, PARK.z1); s.closePath();
+    const h = new THREE.Path(); h.absellipse(POND.x, -POND.z, POND.rx, POND.rz, 0, Math.PI * 2, true); s.holes.push(h);
+    const g = new THREE.ShapeGeometry(s, 64), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - PARK.x0) / (PARK.x1 - PARK.x0), (p.getY(i) - PARK.z0) / (PARK.z1 - PARK.z0));
+    live(floor(g, meadow, 0));
+  }
   const gravel = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = C.path; x.fillRect(0, 0, w, h);
     const r = rng(3);
@@ -157,6 +164,11 @@ export function buildMap(scene) {
   {
     const shape = new THREE.Shape(); shape.absellipse(0, 0, POND.rx, POND.rz, 0, Math.PI * 2);
     const pond = floor(new THREE.ShapeGeometry(shape, 64), water, 0.05); pond.position.x = POND.x; pond.position.z = POND.z; live(pond);
+    // 물 아래: 진흙 바닥(-1m) + 둘레 벽(잔디 구멍 가장자리에서 바닥까지)
+    const mud = lit('#3f4a3a', { rough: 1 });
+    const bed = floor(new THREE.ShapeGeometry(shape, 64), mud, PD_DEPTH); bed.position.x = POND.x; bed.position.z = POND.z; add(bed);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, -PD_DEPTH, 96, 1, true), new THREE.MeshStandardMaterial({ color: '#4a5340', roughness: 1, side: THREE.BackSide }));
+    wall.scale.set(POND.rx, 1, POND.rz); wall.position.set(POND.x, PD_DEPTH / 2, POND.z); add(wall);
     // 테두리 돌: 둘레를 따라 0.42m 마다 두 줄로 서로 겹치게(빈틈 없이). 돌 꼭대기 ≈ 0.3m
     const per = 2 * Math.PI * Math.sqrt((POND.rx ** 2 + POND.rz ** 2) / 2);
     for (const [off, gap, sz] of [[0.18, 0.42, 0.3], [0.5, 0.5, 0.34]]) {
@@ -631,7 +643,7 @@ export function buildMap(scene) {
     night, surface,
     benches, desks, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
     swimmers,
-    pond: { ...POND, water: 0.05, depth: -1.0, rim: 0.75, top: 0.3, dist: pondDist },
+    pond: { ...POND, water: 0.05, depth: PD_DEPTH, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },
     spawn: () => ({ x: (Math.random() - 0.5) * 2, z: 22 + Math.random() * 4, ry: Math.PI }),
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },

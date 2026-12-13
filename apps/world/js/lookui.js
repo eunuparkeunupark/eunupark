@@ -1,11 +1,11 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, ACCS, BEARDS, normLook } from './look.js';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, ACCS, BEARDS, FRINGES, LENGTHS, normLook } from './look.js';
 import { makeAvatar } from './avatar.js';
 
 const TABS = [
-  { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['머리', '색'], kind: 'hc' }, { t: ['수', '염'], kind: 'bd' }] },
+  { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['앞', '머리'], kind: 'fr', opt: true }, { t: ['머리', '길이'], kind: 'ln', opt: true }, { t: ['머리', '색'], kind: 'hc' }, { t: ['수', '염'], kind: 'bd' }] },
   { k: 'top', n: '상의', secs: [{ t: ['상', '의'], kind: 'top' }, { t: ['색', '상'], kind: 'tc' }] },
   { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['색', '상'], kind: 'bc' }] },
   { k: 'acc', n: '장신구', secs: [{ t: ['장신', '구'], kind: 'acc' }] },
@@ -13,7 +13,7 @@ const TABS = [
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ── 썸네일 ──
-let thumbs = null;
+let thumbs = null, shot = null;
 function makeThumbs() {
   if (thumbs) return thumbs;
   thumbs = {};
@@ -28,8 +28,9 @@ function makeThumbs() {
   const dl = new THREE.DirectionalLight('#ffffff', 2.2); dl.position.set(2, 4, 3); sc.add(dl);
   const fl = new THREE.DirectionalLight('#ffffff', 0.7); fl.position.set(-3, 1, -2); sc.add(fl);
   const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20);
-  const base = { hs: 7, hc: 2, top: 1, tc: 5, bot: 0, bc: 5, acc: 0 };
-  const shot = (key, look, tgt, dist, yaw, el = 0.12) => {
+  const base = { hs: 0, hc: 2, top: 1, tc: 5, bot: 0, bc: 5, acc: 0 };
+  // 렌더러는 남겨 둔다: 앞머리·길이 썸네일은 고른 머리에 따라 그때그때 찍는다
+  shot = (key, look, tgt, dist, yaw, el = 0.12) => {
     const av = makeAvatar({ seed: 'thumb', look: { ...base, ...look } });
     av.update(0.016, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
     av.update(0.5, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
@@ -39,30 +40,41 @@ function makeThumbs() {
     r.render(sc, cam); thumbs[key] = r.domElement.toDataURL('image/png');
     sc.remove(av.g); av.g.traverse((o) => { if (o.isMesh) o.material.dispose(); }); av.label.remove();
   };
-  HAIRS.forEach((h, i) => shot('hs' + i, { hs: i, hc: 2 }, [0, 1.3, 0], 2.15, 0.65, 0.18));
+  HAIRS.forEach((h, i) => shot('hs' + i, { hs: i, hc: 2, fr: 0, ln: 0 }, [0, 1.3, 0], 2.15, 0.65, 0.18));
   BEARDS.forEach((h, i) => shot('bd' + i, { bd: i, hc: 2 }, [0, 1.12, 0], 1.8, 0.55, 0.02));
   TOPS.forEach((h, i) => shot('top' + i, { top: i, tc: 0 }, [0, 0.72, 0], 2.3, 0.4, 0.12));
   BOTTOMS.forEach((h, i) => shot('bot' + i, { bot: i, bc: 1, top: 1, tc: 5 }, [0, 0.34, 0], 2.0, 0.35, 0.2));
   shot('acc0', { acc: 1 }, [0, 1.26, 0], 2.5, 0.45, 0.05);
   shot('acc1', { acc: 2 }, [0, 0.9, 0], 2.3, 0.2, 0.2);
   shot('acc2', { acc: 4 }, [-0.29, 0.5, 0.12], 1.5, -0.8, 0.3);
-  r.dispose(); r.forceContextLoss?.();
   return thumbs;
+}
+// 앞머리(얼굴 정면 가까이)·길이(뒤 비스듬히 몸까지) 썸네일: 지금 머리 모양·다른 칸 값에 맞춰
+const optKey = (kind, L, i) => kind === 'fr' ? `fr${L.hs}.${i}.${L.ln}` : `ln${L.hs}.${L.fr}.${i}`;
+function optThumbs(L) {
+  if (!shot) return;
+  FRINGES.forEach((x, i) => { const k = optKey('fr', L, i); if (!thumbs[k]) shot(k, { hs: L.hs, hc: 2, fr: i, ln: L.ln }, [0, 1.3, 0], 1.45, 0.3, 0.08); });
+  LENGTHS.forEach((x, i) => { const k = optKey('ln', L, i); if (!thumbs[k]) shot(k, { hs: L.hs, hc: 2, fr: L.fr, ln: i }, [0, 1.05, 0], 2.9, 2.5, 0.1); });
 }
 
 export function createLookUI({ root, get, set }) {
   let tab = 'hair';
   const T = makeThumbs();
-  function card(kind, i, item, on) {
-    const img = T[kind + i] ? `<img src="${T[kind + i]}" alt="">` : '<i></i>';
+  function card(kind, i, item, on, key = kind + i) {
+    const img = T[key] ? `<img src="${T[key]}" alt="">` : '<i></i>';
     return `<button class="lk-card${on ? ' on' : ''}" data-k="${kind}" data-v="${i}">${img}<span>${esc(item.n)}</span></button>`;
   }
   function render() {
     const L = normLook(get()), tb = TABS.find((x) => x.k === tab);
     let html = `<div class="lk-tabs">${TABS.map((x) => `<button class="lk-tab${x.k === tab ? ' on' : ''}" data-tab="${x.k}">${x.n}</button>`).join('')}</div><div class="lk-body">`;
+    const opt = !!HAIRS[L.hs].opt;
+    if (opt && tab === 'hair') optThumbs(L);
     for (const s of tb.secs) {
+      if (s.opt && !opt) continue;
       html += `<div class="lk-sec"><h3><span class="hl k">${s.t[0]}</span><span class="hl g">${s.t[1]}</span></h3>`;
       if (s.kind === 'hs') html += `<div class="lk-grid g4">${HAIRS.map((h, i) => card('hs', i, h, L.hs === i)).join('')}</div>`;
+      else if (s.kind === 'fr') html += `<div class="lk-grid g3">${FRINGES.map((h, i) => card('fr', i, h, L.fr === i, optKey('fr', L, i))).join('')}</div>`;
+      else if (s.kind === 'ln') html += `<div class="lk-grid g2">${LENGTHS.map((h, i) => card('ln', i, h, L.ln === i, optKey('ln', L, i))).join('')}</div>`;
       else if (s.kind === 'bd') html += `<div class="lk-grid g3">${BEARDS.map((h, i) => card('bd', i, h, L.bd === i)).join('')}</div>`;
       else if (s.kind === 'top') html += `<div class="lk-grid g4">${TOPS.map((h, i) => card('top', i, h, L.top === i)).join('')}</div>`;
       else if (s.kind === 'bot') html += `<div class="lk-grid g2">${BOTTOMS.map((h, i) => card('bot', i, h, L.bot === i)).join('')}</div>`;

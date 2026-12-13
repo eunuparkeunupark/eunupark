@@ -143,7 +143,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       // 발·몸
       f.footL.position.set(-0.09, 0.035 + Math.max(0, -s) * 0.04, 0.03 + s * 0.09 + sit * 0.12);
       f.footR.position.set(0.09, 0.035 + Math.max(0, s) * 0.04, 0.03 - s * 0.09 + sit * 0.12);
-      root.position.y = sit * 0.33;
+      root.position.y = sit * 0.33; root.position.z = 0; // z 는 수영 포즈가 매 프레임 다시 정한다(안 되돌리면 몸이 미끄러져 사라짐)
       f.footL.position.y -= sit * 0.16; f.footR.position.y -= sit * 0.16;
       body.position.y = air ? 0 : Math.abs(Math.cos(A.phase)) * 0.045 * A.moveK + (1 - A.moveK) * Math.sin(A.t * 2.2) * 0.006;
       body.rotation.z = Math.sin(A.phase) * 0.05 * A.moveK;
@@ -287,7 +287,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       if (A.lieK > 0.01) { const u = A.lieK; lx += (-2.85 - lx) * u; rx += (-2.85 - rx) * u; lz += (0.35 - lz) * u; rz += (-0.35 - rz) * u; }
       const lay = Math.max(A.downK, A.lieK);
       root.rotation.set(-1.45 * lay + 1.35 * A.swimK, 0, 0.32 * A.slipK);
-      if (A.swimK > 0.01) { root.position.y += 0.95 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 물 위(0.05m)로 띄운다
+      if (A.swimK > 0.01) { root.position.y += 1.1 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 등·머리가 물 위(0.05m)로 나오게 띄운다
       if (lay > 0.01) root.position.y = Math.max(root.position.y, 0.06 * lay);
       // 콘서트: 박수(두 손을 앞에서 모았다 벌렸다), 노래(두 손을 마이크 쪽으로)
       if (ps === 'clap') { A.clapT = (A.clapT || 0) + dt; const b = Math.abs(Math.sin(A.clapT * Math.PI / 0.26)); lx = -1.45; rx = -1.45; lz = -0.2 + b * 0.75; rz = 0.2 - b * 0.75; }
