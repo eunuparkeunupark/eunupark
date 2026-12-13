@@ -17,6 +17,42 @@
   // 덤벨 하나만 드는 운동(나머지 덤벨 운동은 한 쌍이 필요)
   const ONE_DB = ['db_row', 'goblet_squat', 'oh_tri_ext', 'db_rdl', 'concentration_curl', 'kickback', 'sumo_squat', 'db_pullover'];
 
+  // 운동마다 알맞은 반복 범위 [lo, hi, 단위]. 단위 's' = 초 버티기. 작은 근육(옆 어깨·뒤 어깨·종아리·손목)은 가볍게 많이.
+  const REPS = {};
+  const R = (ids, lo, hi, unit = '') => ids.forEach((id) => { REPS[id] = { lo, hi, unit }; });
+  R(['box_jump', 'depth_jump', 'broad_jump', 'jump_squat'], 3, 8);
+  R(['pogo_hops'], 10, 30); R(['burpee'], 6, 15); R(['nordic_curl'], 3, 8);
+  R(['plank'], 20, 90, 's'); R(['side_plank'], 20, 60, 's'); R(['wall_sit'], 30, 90, 's'); R(['farmer_carry'], 20, 60, 's');
+  R(HEAVY.filter((id) => !['pull_up', 'chin_up', 'dips'].includes(id)), 5, 12);
+  R(['pull_up', 'chin_up', 'dips', 'inverted_row'], 5, 15);
+  R(['lateral_raise', 'cable_lateral_raise', 'rear_fly', 'face_pull', 'prone_y_raise', 'front_raise', 'wrist_curl', 'reverse_wrist_curl', 'calf_raise', 'single_leg_calf_raise', 'seated_calf_raise'], 12, 20);
+  R(['shrug', 'upright_row'], 10, 20);
+  R(['db_curl', 'concentration_curl', 'preacher_curl', 'cable_curl', 'reverse_curl', 'oh_tri_ext', 'tri_pushdown', 'kickback', 'db_fly', 'cable_cross', 'db_pullover'], 10, 15);
+  R(['bb_curl', 'hammer_curl', 'skull_crusher'], 8, 15);
+  R(['push_up', 'wide_push_up', 'incline_push_up', 'close_grip_push_up', 'diamond_push_up', 'decline_push_up', 'deep_push_up', 'bench_dip'], 8, 25);
+  R(['pike_push_up', 'hanging_leg_raise', 'scap_pull_up'], 6, 15);
+  R(['crunch', 'glute_bridge'], 12, 25); R(['bicycle_crunch', 'russian_twist'], 12, 30); R(['mountain_climber'], 12, 40);
+  R(['lying_leg_raise', 'back_extension', 'leg_press'], 10, 20); R(['dead_bug'], 8, 16);
+  const repRange = (id) => REPS[id] || { lo: 8, hi: 15, unit: '' };
+  // AI 가 준 반복을 범위 안으로. 반복이 바뀌면 같은 힘(Epley: kg·(1+r/30))이 되도록 무게도 바꾼다.
+  // "5/leg"·"10/side" 같은 꼬리는 그대로, 반복 운동의 "30s"(시간 세트)는 건드리지 않는다.
+  function fitDose(id, reps, kg) {
+    const r = String(reps == null ? '' : reps).trim(), k = +kg || 0, rg = repRange(id);
+    const m = /^(\d+)(?:\s*-\s*(\d+))?\s*(.*)$/.exec(r);
+    if (!m) return { reps: r || String(rg.lo), kg: k, changed: !r };
+    let tail = m[3];
+    if (rg.unit === 's') { if (tail && !/^s/i.test(tail)) return { reps: r, kg: k, changed: false }; tail = 's'; }
+    else if (/^s/i.test(tail)) return { reps: r, kg: k, changed: false };
+    // 너무 적으면 범위 아래쪽 1/3 지점으로(최솟값에 딱 붙이면 여전히 적게 느껴진다), 너무 많으면 최댓값
+    const clamp = (n) => (n < rg.lo ? Math.round((rg.lo + (rg.hi - rg.lo) / 3) / (rg.unit === 's' ? 5 : 1)) * (rg.unit === 's' ? 5 : 1) : Math.min(rg.hi, n));
+    const a = +m[1], b = m[2] != null ? +m[2] : null, a2 = clamp(a), b2 = b == null ? null : Math.max(a2, clamp(b));
+    const out = `${a2}${b2 != null && b2 !== a2 ? `-${b2}` : ''}${tail}`;
+    if (out === r) return { reps: r, kg: k, changed: false };
+    const mid = (x, y) => (y == null ? x : (x + y) / 2);
+    const k2 = k > 0 && rg.unit !== 's' ? Math.round((k * (1 + mid(a, b) / 30)) / (1 + mid(a2, b2) / 30) * 4) / 4 : k;
+    return { reps: out, kg: k2, changed: true };
+  }
+
   // 세트 하나에 드는 분(휴식 포함): 폭발·고중량 3, 근비대 2.5, 고반복·버티기 2
   function setMinutes(id, reps) {
     const r = String(reps || '');
@@ -168,5 +204,5 @@
     (goals || []).forEach((g, r) => { const G = GOALS[g.id]; if (G) G.key.forEach((grp) => { if (grp.includes(id)) s += 6 - Math.min(r, 3); }); });
     return s;
   }
-  return { PATTERN, ONE_DB, GOALS, upgradeGoals, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore };
+  return { PATTERN, ONE_DB, GOALS, upgradeGoals, repRange, fitDose, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore };
 });
