@@ -305,12 +305,13 @@ html.lobby #cc{display:none!important}
 #settings .btns .go{background:#6AA84F;color:#fff}
 /* 채팅 말풍선(js/bubbles.js): s0 머리 오른쪽 위, s1 왼쪽 아래, 꼬리는 머리 쪽 */
 #bubbles{position:fixed;left:0;top:0;pointer-events:none;z-index:2}
-.bub{position:absolute;left:0;top:0;width:max-content;max-width:220px;padding:8px 13px;border-radius:16px;background:#fff;color:#111;font:600 14px/1.3 Inter,"Asta Sans",system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:pre-wrap;word-break:break-word;text-shadow:none;will-change:transform}
-.bub.s0{transform-origin:0 100%;border-bottom-left-radius:4px}
-.bub.s1{transform-origin:100% 0;border-top-right-radius:4px}
-.bub::after{content:"";position:absolute;width:10px;height:10px;background:#fff}
-.bub.s0::after{left:-4px;bottom:-1px;clip-path:polygon(100% 0,0 100%,100% 100%)}
-.bub.s1::after{right:-4px;top:-1px;clip-path:polygon(0 0,100% 0,0 100%)}
+.bub{position:absolute;left:0;top:0;width:max-content;max-width:330px;padding:12px 20px;border-radius:24px;background:#fff;color:#111;font:600 21px/1.3 Inter,"Asta Sans",system-ui,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.25);white-space:pre-wrap;word-break:break-word;text-shadow:none;will-change:transform}
+.bub.s0{transform-origin:0 100%;border-bottom-left-radius:6px}
+.bub.s1{transform-origin:100% 0;border-top-right-radius:6px}
+.bub::after{content:"";position:absolute;width:15px;height:15px;background:#fff}
+.bub.s0::after{left:-6px;bottom:-1px;clip-path:polygon(100% 0,0 100%,100% 100%)}
+.bub.s1::after{right:-6px;top:-1px;clip-path:polygon(0 0,100% 0,0 100%)}
+.touch .bub{font-size:17px;padding:10px 16px}
 /* 클릭하는 창(js/panel.js): 공지판·건의함·프로젝터·이모트 */
 #wpanel{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#111}
 #wpanel[hidden]{display:none}
@@ -343,7 +344,7 @@ html.lobby #cc{display:none!important}
 .wp-sub{margin:-6px 0 14px;color:#777;font-size:13px}
 .wp-row{display:flex;gap:10px}.wp-row .wp-btn{flex:1}
 .wp-emote{width:min(560px,calc(100vw - 32px))}
-.wp-emos{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.wp-emos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .wp-emo{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;border-radius:16px;background:#f4f4f4;padding:14px 6px 10px;font:inherit;font-size:12px;font-weight:700;color:#111;cursor:pointer}
 .wp-emo:hover{background:#e9f3e4}
 .wp-emo svg{width:40px;height:40px}

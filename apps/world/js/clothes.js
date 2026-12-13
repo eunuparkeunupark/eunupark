@@ -129,15 +129,44 @@ const TOP = {
     const { f } = topBody(0.006, 0.19, 0.056);
     return mesh(f, BOX, H, { ring: 0, ao: 0.8 });
   },
+  // 맨투맨: 넉넉한 몸통, 도톰한 밑단 시보리, 둥근 목 시보리(목둘레 고리)
+  sweat: () => {
+    const hem = 0.165;
+    const extra = (d, x, y, z) => {
+      d = smin(d, Math.max(Math.abs(y - (hem + 0.017)) - 0.016, Math.hypot(x, z) - rAt(hem + 0.016) - 0.0125), 0.004);
+      return smin(d, Math.max(Math.abs(Math.hypot(x / 1.04, z) - 0.112) - 0.011, Math.abs(y - 0.438) - 0.017), 0.01);
+    };
+    const { f } = topBody(0.009, hem, 0.06, extra);
+    return mesh(f, BOX, H, { ring: 0, ao: 0.9, tint: (x, y, z) => (y < hem + 0.034 ? 0.87 : 1) * (y > 0.42 && Math.hypot(x, z) < 0.126 ? 0.87 : 1) });
+  },
+  // 니트 터틀넥: 목을 덮고 한 번 접힌 높은 목(접힌 끝이 도톰), 골지 결
+  turtle: () => {
+    const hem = 0.175;
+    const extra = (d, x, y, z) => {
+      const r = Math.hypot(x / 1.03, z);
+      const neck = Math.max(Math.abs(r - 0.112) - 0.016, Math.abs(y - 0.455) - 0.04);
+      const fold = Math.max(Math.abs(r - 0.13) - 0.009, Math.abs(y - 0.452) - 0.02);
+      d = smin(d, Math.max(Math.abs(y - (hem + 0.015)) - 0.014, Math.hypot(x, z) - rAt(hem + 0.014) - 0.011), 0.004);
+      return smin(smin(d, neck, 0.02), fold, 0.008);
+    };
+    const { f } = topBody(0.008, hem, 0.058, extra);
+    return mesh(f, BOX, H, { ring: 0, ao: 1, tint: (x, y, z) => (y < hem + 0.03 ? 0.88 : 1) * (y > 0.43 && y < 0.436 && Math.hypot(x, z) > 0.125 ? 0.78 : 1) });
+  },
+  // 폴로: 티셔츠 몸통 + 시보리 밑단(깃·단추 단은 look.js)
+  polo: () => {
+    const { f } = topBody(0.007, 0.185, 0.057);
+    return mesh(f, BOX, H, { ring: 0, ao: 0.8, tint: (x, y) => hemTint(0.185, 0.012, 0.88)(y) });
+  },
 };
 // 소매: [길이 비율, 굵기 어깨→끝, 시보리 길이]
-const SLEEVE = { tee: [0.42, 0.054, 0.05, 0.012], hoodie: [0.8, 0.057, 0.047, 0.022], shirt: [0.8, 0.053, 0.044, 0.014] };
+const SLEEVE = { tee: [0.42, 0.054, 0.05, 0.012], hoodie: [0.8, 0.057, 0.047, 0.022], shirt: [0.8, 0.053, 0.044, 0.014], sweat: [0.8, 0.058, 0.047, 0.022], turtle: [0.82, 0.056, 0.045, 0.026], polo: [0.4, 0.054, 0.049, 0.012] };
+export const LONG_TOPS = ['hoodie', 'shirt', 'sweat', 'turtle']; // 1인칭 손목에 소매
 
 // 상의 부품 [[부모, Mesh]] (부모: 'body' | 'armL' | 'armR')
 export function topMeshes(k, color) {
   const out = [];
   if (!TOP[k]) return out;
-  const knit = k === 'hoodie' ? { knit: 1, amt: 0.0008, r: 0.9 } : k === 'tank' ? { knit: 2, amt: 0.0006, r: 0.8 } : { r: 0.78 };
+  const knit = k === 'hoodie' || k === 'sweat' ? { knit: 1, amt: 0.0008, r: 0.9 } : k === 'tank' ? { knit: 2, amt: 0.0006, r: 0.8 } : k === 'turtle' ? { knit: 2, amt: 0.0012, r: 0.95 } : k === 'polo' ? { knit: 1, amt: 0.0004, r: 0.82 } : { r: 0.78 };
   out.push(['body', new THREE.Mesh(keep('top:' + k, TOP[k]), fabric(color, knit))]);
   const s = SLEEVE[k];
   if (s) for (const [side, p] of [[-1, 'armL'], [1, 'armR']]) {
@@ -148,7 +177,7 @@ export function topMeshes(k, color) {
 }
 
 // ── 외투 ── (상의 위·하의 위에 입는다. 여유를 더 두고 어깨 공·소매도 더 굵게)
-export const OUTER_DEF = { trench: 8, puffer: 0, cardigan: 6, jumper: 11 }; // 고를 때 처음 색(look.js COLORS 번호)
+export const OUTER_DEF = { trench: 8, puffer: 0, cardigan: 6, jumper: 11, blazer: 10, denim: 1, varsity: 0 }; // 고를 때 처음 색(look.js COLORS 번호)
 const OUT = {
   // 트렌치코트: 무릎까지 A 라인, 앞 V 로 열린 넓은 라펠, 더블 단추, 허리 벨트, 어깨 견장, 소맷부리 끈
   trench: () => {
@@ -205,10 +234,70 @@ const OUT = {
     const f = (x, y, z) => smin(smin(b(x, y, z), sh(x, y, z), 0.05) + fold(y, x) * 1.5, collar(x, y, z), 0.012);
     return mesh(f, [-0.27, 0.12, -0.27, 0.27, 0.56, 0.27], H, { ring: 0.08, ao: 1, tint: (x, y, z) => (z > 0 && Math.abs(x) < 0.004 ? 0.35 : 1) * (y < hem + 0.024 ? 0.8 : 1) * (y > 0.418 && Math.hypot(x, z) < 0.118 ? 0.8 : 1) * (slit(x, y, z) ? 0.6 : 1) });
   },
+  // 블레이저(정장 재킷): 엉덩이 길이, 각진 어깨, 앞 V 로 열린 노치드 라펠(깃과 라펠 사이 홈), 플랩 주머니 둘, 왼 가슴 웰트, 단추 둘(작은 부품)
+  blazer: () => {
+    const hem = 0.095, prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.01 * ss(0.2, 0.1, y);
+    const b = body(prof, hem), sh = shoulders(0.066);
+    const w = (y) => (y - 0.205) * 0.5;
+    const vOpen = (x, y, z) => Math.max(Math.abs(x) - w(y), 0.205 - y, -z);
+    const notch = (x, y) => Math.max(Math.abs(y - 0.392) - 0.006, w(y) + 0.016 - Math.abs(x));
+    const lapel = (x, y, z) => Math.max(Math.abs(x) - w(y) - 0.036 * ss(0.205, 0.34, y) - 0.006, w(y) - Math.abs(x) - 0.002, 0.205 - y, y - 0.44, -z, -notch(x, y));
+    const flap = (x, y, z) => Math.max(Math.abs(Math.abs(arcX(x, z)) - 0.085) - 0.03, Math.abs(y - 0.142) - 0.011, -z);
+    const f = (x, y, z) => {
+      let d = smin(b(x, y, z), sh(x, y, z), 0.035) + fold(y, x) * 0.8;
+      d = smax(d, -vOpen(x, y, z), 0.003);
+      d = smin(d, plate(prof, 0.003, 0.004, lapel)(x, y, z), 0.002);
+      d = smin(d, plate(prof, 0.003, 0.003, flap)(x, y, z), 0.002);
+      return d;
+    };
+    const welt = (x, y, z) => z > 0 && x > 0 && Math.abs(arcX(x, z) - 0.075) < 0.022 && Math.abs(y - 0.335 - (arcX(x, z) - 0.075) * 0.15) < 0.0045;
+    const front = (x, y, z) => z > 0 && Math.abs(x) < 0.0025 && y < 0.205; // 앞여밈 선
+    return mesh(f, [-0.27, 0.07, -0.27, 0.27, 0.56, 0.27], H, { ring: 0, ao: 0.9, tint: (x, y, z) => (lapel(x, y, z) < 0.002 ? 1.05 : 1) * (vOpen(x, y, z) < 0.005 && y > 0.205 ? 0.72 : 1) * (flap(x, y, z) < 0.003 && Math.abs(y - 0.131) < 0.002 ? 0.7 : 1) * (welt(x, y, z) ? 0.8 : 1) * (front(x, y, z) ? 0.6 : 1) * (z < 0 && Math.abs(x) < 0.002 ? 0.75 : 1) });
+  },
+  // 데님 재킷: 허리 밴드, 깃 받침, 가운데 단추 단, 가슴 플랩 주머니 둘, 주머니에서 내려가는 세로 솔기·가슴 요크, 능직 결(깃 날개·단추는 작은 부품)
+  denim: () => {
+    const hem = 0.16, prof = (y) => rAt(Math.max(0.06, y)) + 0.015 + 0.004 * ss(0.19, 0.22, y);
+    const b = body(prof, hem), sh = shoulders(0.066);
+    const collar = (x, y, z) => Math.max(Math.abs(Math.hypot(x / 1.04, z) - 0.104) - 0.011, Math.abs(y - 0.44) - 0.022);
+    const placket = (x, y, z) => Math.max(Math.abs(x) - 0.013, Math.abs(y - 0.295) - 0.13, -z);
+    const pocket = (x, y, z) => Math.max(Math.abs(Math.abs(arcX(x, z)) - 0.058) - 0.027, Math.abs(y - 0.325) - 0.024, -z);
+    const f = (x, y, z) => {
+      let d = smin(b(x, y, z), sh(x, y, z), 0.04) + fold(y, x);
+      d = smin(d, collar(x, y, z), 0.012);
+      d = smin(d, plate(prof, 0.002, 0.003, placket)(x, y, z), 0.002);
+      d = smin(d, plate(prof, 0.003, 0.003, pocket)(x, y, z), 0.002);
+      d = smin(d, Math.max(Math.abs(y - (hem + 0.014)) - 0.013, Math.hypot(x, z) - prof(hem + 0.014) - 0.003), 0.003);
+      return d;
+    };
+    const line = (v, wd) => Math.exp(-((v / wd) ** 2));
+    const tint = (x, y, z) => {
+      const ax = Math.abs(arcX(x, z));
+      let k = 1;
+      if (z > 0) {
+        k *= 1 - 0.3 * line(Math.abs(x) - 0.013, 0.0016) * (y > hem && y < 0.425 ? 1 : 0); // 단추 단 박음질
+        k *= 1 - 0.3 * line(ax - 0.058, 0.0018) * (y > hem + 0.028 && y < 0.3 ? 1 : 0); // 세로 솔기
+        if (Math.abs(ax - 0.058) < 0.03) k *= 1 - 0.35 * line(y - 0.338, 0.002); // 주머니 플랩 끝
+      }
+      k *= 1 - 0.28 * line(y - (0.37 + Math.abs(x) * 0.15), 0.0018); // 가슴·등 요크
+      if (y < hem + 0.028) k *= 0.86 + 0.1 * line(y - hem - 0.014, 0.004);
+      return k;
+    };
+    return mesh(f, [-0.27, 0.12, -0.27, 0.27, 0.56, 0.27], H, { ring: 0, ao: 0.9, tint });
+  },
+  // 야구점퍼(바시티): 울 몸통에 시보리 칼라·밑단(크림 줄무늬는 작은 부품), 가운데 똑딱단추, 소매는 크림 가죽
+  varsity: () => {
+    const hem = 0.165, prof = (y) => rAt(Math.max(0.06, y)) + 0.017 + 0.008 * ss(0.19, 0.25, y) * (1 - ss(0.34, 0.43, y)) - 0.005 * ss(0.2, 0.185, y);
+    const b = body(prof, hem), sh = shoulders(0.07);
+    const collar = (x, y, z) => Math.max(Math.abs(Math.hypot(x, z) - 0.102) - 0.012, Math.abs(y - 0.44) - 0.026);
+    const f = (x, y, z) => smin(smin(b(x, y, z), sh(x, y, z), 0.05) + fold(y, x) * 1.2, collar(x, y, z), 0.012);
+    return mesh(f, [-0.27, 0.12, -0.27, 0.27, 0.56, 0.27], H, { ring: 0.05, ao: 1, tint: (x, y, z) => (z > 0 && Math.abs(x) < 0.003 ? 0.55 : 1) * (y < hem + 0.026 ? 0.85 : 1) * (y > 0.416 && Math.hypot(x, z) < 0.12 ? 0.85 : 1) * (Math.abs(Math.hypot(x, z) - prof(y)) < 0.01 && Math.abs(Math.abs(x) - 0.118) < 0.002 && y > 0.3 ? 0.8 : 1) });
+  },
 };
+// 야구점퍼 소매·줄무늬 색: 크림(몸통이 밝으면 네이비)
+const VARSITY_ALT = (c) => (new THREE.Color(c).getHSL({}).l > 0.75 ? '#1F2A44' : '#EFE9DC');
 // 소매: [길이, 굵기 어깨→끝, 시보리 길이, 시보리 반지름, 패딩 부풂, 마디 수]
-const OSLEEVE = { trench: [0.86, 0.066, 0.056, 0.02, 0.058], puffer: [0.84, 0.07, 0.06, 0.018, 0.046, 0.012, 4], cardigan: [0.86, 0.062, 0.05, 0.026, 0.046], jumper: [0.84, 0.066, 0.058, 0.026, 0.045] };
-const OMAT = { trench: { r: 0.72 }, puffer: { r: 0.42 }, cardigan: { knit: 3, amt: 0.0011, r: 0.92 }, jumper: { r: 0.55 } };
+const OSLEEVE = { trench: [0.86, 0.066, 0.056, 0.02, 0.058], puffer: [0.84, 0.07, 0.06, 0.018, 0.046, 0.012, 4], cardigan: [0.86, 0.062, 0.05, 0.026, 0.046], jumper: [0.84, 0.066, 0.058, 0.026, 0.045], blazer: [0.88, 0.064, 0.053, 0, 0.05], denim: [0.86, 0.064, 0.055, 0.02, 0.05], varsity: [0.85, 0.067, 0.058, 0.026, 0.046] };
+const OMAT = { trench: { r: 0.72 }, puffer: { r: 0.42 }, cardigan: { knit: 3, amt: 0.0011, r: 0.92 }, jumper: { r: 0.55 }, blazer: { knit: 2, amt: 0.00015, r: 0.68 }, denim: { knit: 4, amt: 0.0005, r: 0.85 }, varsity: { r: 0.8 } };
 
 const sph = (r) => new THREE.SphereGeometry(r, 10, 8);
 // 외투 부품 [[부모, Mesh]]
@@ -222,7 +311,7 @@ export function outerMeshes(k, color) {
       const S = sleeveSDF(side, s[0], s[1] - 0.004, s[2], { cuff: s[3], cuffR: s[4], puffs: s[5], n: s[6] });
       return mesh(S.f, S.box, H * 0.8, { ring: k === 'puffer' ? 0.12 : 0, ao: k === 'puffer' ? 1.2 : 0.6, tint: (x, y, z) => 1 - (k === 'trench' ? 0.1 : 0.16) * S.cuffK(x, y, z) });
     });
-    out.push([p, new THREE.Mesh(g, fabric(color, OMAT[k]))]);
+    out.push([p, new THREE.Mesh(g, k === 'varsity' ? fabric(VARSITY_ALT(color), { r: 0.45 }) : fabric(color, OMAT[k]))]);
   }
   // 작은 부품(다른 색): 단추·지퍼 손잡이·벨트 고리
   const dark = new THREE.MeshStandardMaterial({ color: '#' + new THREE.Color(color).multiplyScalar(0.45).getHexString(), roughness: 0.5 });
@@ -239,6 +328,26 @@ export function outerMeshes(k, color) {
     const bm = new THREE.MeshStandardMaterial({ color: '#3b2f28', roughness: 0.35 });
     for (const y of [0.235, 0.2, 0.165, 0.13]) { const o = at(keep('cbtn', () => new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 12)), bm, 0.011, y, 0.006, prof); o.rotation.x = Math.PI / 2 - 0.16; }
   }
+  if (k === 'blazer') {
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.01 * ss(0.2, 0.1, y);
+    for (const y of [0.19, 0.15]) at(keep('bbtn', () => new THREE.CylinderGeometry(0.0085, 0.0085, 0.004, 14)), dark, 0, y, 0.003, prof).rotation.x = Math.PI / 2 - 0.15;
+  }
+  if (k === 'denim') {
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.015 + 0.004 * ss(0.19, 0.22, y) + 0.003;
+    const cu = new THREE.MeshStandardMaterial({ color: '#b07a45', roughness: 0.35, metalness: 0.7 });
+    for (const y of [0.405, 0.35, 0.295, 0.24, 0.182]) at(keep('dbtn', () => sph(0.0068)), cu, 0, y, 0.002, prof);
+    for (const x of [-0.057, 0.057]) at(keep('dbtn', () => sph(0.0068)), cu, x, 0.326, 0.003, prof);
+    const cm = fabric('#' + new THREE.Color(color).multiplyScalar(0.92).getHexString(), { r: 0.85 });
+    for (const sd of [-1, 1]) { const o = new THREE.Mesh(keep('dcollar', () => new THREE.BoxGeometry(0.075, 0.045, 0.01)), cm); o.position.set(sd * 0.05, 0.43, 0.092); o.rotation.set(-0.6, sd * 0.35, sd * 0.6); out.push(['body', o]); }
+  }
+  if (k === 'varsity') {
+    const alt = new THREE.MeshStandardMaterial({ color: VARSITY_ALT(color), roughness: 0.8 });
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.017 - 0.005 * ss(0.2, 0.185, y);
+    for (const y of [0.17, 0.181]) { const o = new THREE.Mesh(keep('vs' + y, () => new THREE.TorusGeometry(prof(y) + 0.0022, 0.0024, 6, 48)), alt); o.position.y = y; o.rotation.x = Math.PI / 2; out.push(['body', o]); }
+    for (const y of [0.428, 0.44]) { const o = new THREE.Mesh(keep('vc' + y, () => new THREE.TorusGeometry(0.1145, 0.0022, 6, 40)), alt); o.position.y = y; o.rotation.x = Math.PI / 2; out.push(['body', o]); }
+    const pr = (y) => prof(y) + 0.008 * ss(0.19, 0.25, y) * (1 - ss(0.34, 0.43, y));
+    for (const y of [0.395, 0.345, 0.295, 0.245, 0.195]) at(keep('snap', () => sph(0.0062)), metal, 0, y, 0.003, pr);
+  }
   if (k === 'puffer' || k === 'jumper') {
     const prof = k === 'puffer' ? (y) => rAt(y) + 0.02 + 0.013 : (y) => rAt(y) + 0.016 + 0.011;
     at(keep('zip', () => new THREE.BoxGeometry(0.009, 0.022, 0.004)), metal, 0, k === 'puffer' ? 0.42 : 0.405, 0.008, prof).rotation.x = -0.2;
@@ -249,9 +358,11 @@ export function outerMeshes(k, color) {
 // ── 바지 ── 허리 밴드(벨트 고리)·지퍼 덮개 박음질·앞 주머니 입구·뒤 덧댄 주머니·옆 솔기,
 // 가랑이 아래로는 두 다리 사이 골(앞뒤 가운데)이 밑단까지 이어지고 밑단 가운데가 살짝 갈라진다. 다리마다 조금 도톰하게.
 const YW = 0.2;
-const PANTS = () => {
-  const hem = 0.045, yc = 0.165; // 밑단·가랑이
-  const prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.004 * ss(0.12, 0.05, y);
+// o: hem 밑단 높이, wide 통(가랑이 아래로 넓어짐), taper 좁아짐, cuff 발목 시보리, press 앞 주름선, stripe 옆 줄
+const PANTS = (o = {}) => {
+  const hem = o.hem ?? 0.045, yc = 0.165; // 밑단·가랑이
+  const cuffY = hem + 0.022;
+  const prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.004 * ss(0.12, 0.05, y) + (o.wide || 0) * ss(yc + 0.02, 0.06, y) - (o.taper || 0) * ss(yc, 0.07, y) - (o.cuff ? 0.006 * ss(cuffY + 0.004, cuffY - 0.002, y) : 0);
   const crease = (x, y) => ss(yc + 0.01, yc - 0.03, y) * Math.exp(-((x / 0.009) ** 2)); // 다리 사이 골(0..1)
   const leg = (x, y) => ss(yc + 0.01, yc - 0.02, y) * 0.004 * (1 - Math.exp(-((x / 0.05) ** 2))); // 다리마다 둥글게
   const notch = (x) => hem + 0.015 * Math.exp(-((x / 0.012) ** 2)); // 밑단 가운데 갈라짐
@@ -262,7 +373,8 @@ const PANTS = () => {
     const rad = Math.hypot(x, z), top = YW + 0.013;
     let d = y > top ? Math.hypot(Math.max(0, rad - prof(top)), (y - top) * 3) - 0.0001 : rad - prof(y);
     d = Math.max(d, notch(x) - y);
-    d += 0.013 * crease(x, y) - leg(x, y) + bunch(x, y, z);
+    d += 0.013 * crease(x, y) - leg(x, y) + bunch(x, y, z) * (o.cuff ? 2.2 : 1);
+    if (o.press && z > 0) d -= 0.0016 * Math.exp(-(((Math.abs(x) - 0.072) / 0.004) ** 2)) * ss(yc + 0.01, yc - 0.02, y); // 앞 주름선
     d = smin(d, Math.max(bandIn(x, y), rad - prof(YW) - 0.004), 0.003); // 허리 밴드
     d = smin(d, Math.max(backPk(x, y, z), rad - prof(y) - 0.0035), 0.002); // 뒤 주머니
     return d;
@@ -282,14 +394,20 @@ const PANTS = () => {
       k *= 1 - 0.15 * line(Math.abs(y - (YW - 0.05) - Math.abs(ax) * 0.25), 0.002) * ss(0.13, 0.1, Math.abs(ax)); // 뒤 요크
     }
     k *= 1 - 0.25 * line(Math.abs(z) - 0, 0.0018) * (rad > 0.1 ? 1 : 0); // 옆 솔기
-    if (y < hem + 0.012) k *= 0.88; // 밑단 접은 단
+    if (o.cuff) { if (y < cuffY) k *= 0.84 + 0.08 * Math.abs(Math.sin(Math.atan2(x, z) * 30)); }
+    else if (y < hem + 0.012) k *= 0.88; // 밑단 접은 단
+    if (o.stripe && rad > 0.1 && Math.abs(z) < 0.007 && y < YW - 0.02) k *= 0.72; // 옆 줄
+    if (o.press && z > 0) k *= 1 - 0.18 * line(Math.abs(x) - 0.072, 0.002) * ss(yc + 0.01, yc - 0.02, y);
     return k;
   };
-  return mesh(f, [-0.24, -0.01, -0.24, 0.24, 0.26, 0.24], H * 0.85, { ring: 0, ao: 0.8, tint });
+  return mesh(f, [-0.26, -0.01, -0.26, 0.26, 0.26, 0.26], H * 0.85, { ring: 0, ao: 0.8, tint });
 };
+const PKIND = { pants: {}, slacks: { hem: 0.03, wide: 0.022, press: 1 }, jogger: { hem: 0.045, taper: 0.004, cuff: 1, stripe: 1 }, shorts: { hem: 0.115, wide: 0.006 } };
+const PMAT = { pants: { knit: 4, amt: 0.00045, r: 0.86 }, slacks: { knit: 2, amt: 0.00012, r: 0.7 }, jogger: { knit: 1, amt: 0.0005, r: 0.92 }, shorts: { knit: 4, amt: 0.00045, r: 0.86 } };
 // 바지 몸통 메시 + 벨트 고리 자리. covered 면 벨트 없음(look.js 가 벨트·버클을 붙임)
-export function pantsMeshes(color) {
-  const g = keep('pants', PANTS);
-  return [['body', new THREE.Mesh(g, fabric(color, { knit: 4, amt: 0.00045, r: 0.86 }))]];
+export const PANTS_KINDS = Object.keys(PKIND);
+export function pantsMeshes(color, k = 'pants') {
+  const g = keep('pants:' + k, () => PANTS(PKIND[k]));
+  return [['body', new THREE.Mesh(g, fabric(color, PMAT[k]))]];
 }
 export const pantsWaist = (y) => rAt(y) + 0.016;

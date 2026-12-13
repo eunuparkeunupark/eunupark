@@ -133,7 +133,7 @@ export function createBikes({ scene, map, mobile, loop }) {
   const api = {
     list,
     get riding() { return R.id >= 0 ? list[R.id] : null; },
-    get speed() { return R.v; },
+    get speed() { return R.v; }, set speed(v) { R.v = v; },
     get crank() { return R.crank; },
     get leanA() { return R.lean; },
     get braking() { return R.braking; },

@@ -8,7 +8,8 @@
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
-import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt } from './clothes.js';
+import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt, LONG_TOPS } from './clothes.js';
+export { LONG_TOPS };
 import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
 export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
 
@@ -31,10 +32,10 @@ const V1 = [0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const OLD_HS = [3, 1, 0, 0, 0, 5, 4, 0, 0, 0, 0, 9, 11];
 export const HAIR_COLORS = ['#F7DDB1', '#F1C232', '#452A0D', '#AB7C49', '#000000'];
 // 목록 번호는 저장된 look 과 맞아야 해서 새 것은 뒤에 붙이고, 화면 순서는 ORDER 로(없음이 맨 앞)
-export const TOPS = [{ k: 'tee', n: '티셔츠' }, { k: 'tank', n: '난닝' }, { k: 'hoodie', n: '후드티' }, { k: 'shirt', n: '셔츠' }, { k: 'none', n: '없음' }];
-export const BOTTOMS = [{ k: 'pants', n: '바지' }, { k: 'skirt', n: '치마' }, { k: 'none', n: '없음' }];
-export const OUTERS = [{ k: 'none', n: '없음' }, { k: 'trench', n: '트렌치코트' }, { k: 'puffer', n: '패딩' }, { k: 'cardigan', n: '가디건' }, { k: 'jumper', n: '점퍼' }];
-export const ORDER = { top: [4, 0, 1, 2, 3], bot: [2, 0, 1], ow: [0, 1, 2, 3, 4] };
+export const TOPS = [{ k: 'tee', n: '티셔츠' }, { k: 'tank', n: '난닝' }, { k: 'hoodie', n: '후드티' }, { k: 'shirt', n: '셔츠' }, { k: 'none', n: '없음' }, { k: 'sweat', n: '맨투맨' }, { k: 'turtle', n: '터틀넥' }, { k: 'polo', n: '폴로' }];
+export const BOTTOMS = [{ k: 'pants', n: '청바지' }, { k: 'skirt', n: '치마' }, { k: 'none', n: '없음' }, { k: 'slacks', n: '와이드 슬랙스' }, { k: 'jogger', n: '조거' }, { k: 'shorts', n: '반바지' }];
+export const OUTERS = [{ k: 'none', n: '없음' }, { k: 'trench', n: '트렌치코트' }, { k: 'puffer', n: '패딩' }, { k: 'cardigan', n: '가디건' }, { k: 'jumper', n: '점퍼' }, { k: 'blazer', n: '블레이저' }, { k: 'denim', n: '데님 재킷' }, { k: 'varsity', n: '야구점퍼' }];
+export const ORDER = { top: [4, 0, 1, 7, 3, 5, 2, 6], bot: [2, 0, 3, 4, 5, 1], ow: [0, 5, 1, 2, 3, 4, 6, 7] };
 // 상의·외투·하의가 같이 쓰는 색 13개: 옛 옷 색 8 + 옛 외투 색 중 겹치지 않는 5(커피·카멜·네이비·올리브·크림). 번호는 저장된 look 과 맞아야 해서 뒤에만 붙인다
 export const COLORS = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000', '#6F4E37', '#C8A97E', '#1F2A44', '#4B5320', '#EFE9DC'];
 export const CLOTH = COLORS;
@@ -104,6 +105,13 @@ function topParts(k, color, f) {
     const bt = M(color === '#FFFFFF' ? '#9a9a9a' : '#f6f6f6', { r: 0.4 });
     for (const y of [0.395, 0.345, 0.295, 0.245]) add(geo('button', () => sph(0.0075, 8, 6)), bt, [0, y, rAt(y) + 0.012]);
   }
+  if (k === 'polo') { // 깃 + 단추 둘 단
+    const col = M(shade(color, 0.95), { r: 0.75 });
+    for (const sd of [-1, 1]) add(geo('pflap', () => new THREE.BoxGeometry(0.068, 0.036, 0.01)), col, [sd * 0.036, 0.432, 0.09], [-0.65, 0, sd * 0.5]);
+    add(geo('pplacket', () => new THREE.BoxGeometry(0.018, 0.075, 0.005)), M(shade(color, 0.88), { r: 0.75 }), [0, 0.39, rAt(0.39) + 0.009], [-0.157, 0, 0]);
+    const bt = M(color === '#FFFFFF' ? '#9a9a9a' : '#f6f6f6', { r: 0.4 });
+    for (const y of [0.405, 0.37]) add(geo('button', () => sph(0.0075, 8, 6)), bt, [0, y, rAt(y) + 0.013]);
+  }
   return out;
 }
 const outerParts = (k, color, f) => { const P = { body: f.body, armL: f.armL, armR: f.armR }; return outerMeshes(k, color).map(([p, o]) => [P[p], o]); };
@@ -118,7 +126,12 @@ function bottomParts(k, color, f, covered) {
     if (!covered) add(geo('band', () => new THREE.TorusGeometry(rAt(YW) + 0.006, 0.01, 8, 28)), M(shade(color, 0.8), { r: 0.7 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
     return out;
   }
-  for (const [p, o] of pantsMeshes(color)) out.push([f[p], o]);
+  for (const [p, o] of pantsMeshes(color, k)) out.push([f[p], o]);
+  if (k === 'jogger') { // 벨트 대신 허리 끈
+    const cm = M('#f4f4f4', { r: 0.6 });
+    if (!covered) for (const x of [-0.018, 0.018]) add(geo('jcord', () => new THREE.CylinderGeometry(0.0035, 0.0035, 0.06, 6)), cm, [x, YW - 0.035, pantsWaist(YW - 0.035) + 0.006], [-0.15, 0, x * 4]);
+    return out;
+  }
   if (covered) return out;
   add(geo('belt', () => new THREE.TorusGeometry(pantsWaist(YW) + 0.006, 0.0105, 8, 36)), M(color === '#000000' ? '#6b4423' : '#262626', { r: 0.5 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
   add(geo('buckle', () => new THREE.BoxGeometry(0.03, 0.022, 0.01)), M('#cfc7b0', { r: 0.3, m: 0.8 }), [0, YW, pantsWaist(YW) + 0.016]);
@@ -126,7 +139,7 @@ function bottomParts(k, color, f, covered) {
 }
 
 // 장신구: 안경(머리), 목걸이(몸통, 입은 옷 두께만큼 바깥), 시계(왼손 손목). 모양은 acc.js
-const CHAIN_OFF = { none: 0.003, tank: 0.008, tee: 0.009, hoodie: 0.014, shirt: 0.02 }, OUTER_OFF = { trench: 0.024, puffer: 0.04, cardigan: 0.016, jumper: 0.022 };
+const CHAIN_OFF = { none: 0.003, tank: 0.008, tee: 0.009, hoodie: 0.014, shirt: 0.02, sweat: 0.013, turtle: 0.034, polo: 0.018 }, OUTER_OFF = { trench: 0.024, puffer: 0.04, cardigan: 0.016, jumper: 0.022, blazer: 0.022, denim: 0.022, varsity: 0.024 };
 function accParts(L, f, handL) {
   const out = [];
   for (const o of eyewearMeshes(L.ew, L.ec)) out.push([f.head, o]);
@@ -142,7 +155,7 @@ export function dress(f, look) {
   const L = normLook(look), all = [];
   for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
-  all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, TOPS[L.top].k === 'hoodie' || L.ow > 0), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
+  all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, ['hoodie', 'sweat', 'turtle'].includes(TOPS[L.top].k) || L.ow > 0), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {
     for (const [p, o] of all) {

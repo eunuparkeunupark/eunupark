@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { mk, lit, at } from './gfx.js';
 import { h, fmtDate } from './panel.js';
 
-export const BOARD = { x: -3.7, z: -20.4 }, BOX = { x: -2.7, z: -18.3 };
-const RY = Math.atan2(0 - BOARD.x, -14 - BOARD.z); // 길·광장 쪽을 본다
+export const BOARD = { x: -2.15, z: -9.7 }, BOX = { x: -0.75, z: -9.75 }, SPAWN = { x: 0, z: -6.6 }; // 스폰 3m 앞(광장 북쪽 끝, 길 입구 왼쪽)
+const RY = Math.atan2(SPAWN.x - BOARD.x, SPAWN.z - BOARD.z); // 스폰 쪽을 본다
 const FONT = 'Inter, "Asta Sans", system-ui, sans-serif';
 
 function faceCanvas() { const c = document.createElement('canvas'); c.width = 1024; c.height = 704; return c; }
@@ -49,7 +49,7 @@ export function buildNotice(statics, scene, colliders) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.11), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
   face.position.set(BOARD.x + Math.sin(RY) * 0.035, 1.45, BOARD.z + Math.cos(RY) * 0.035); face.rotation.y = RY; face.receiveShadow = true; scene.add(face);
   // 건의함
-  const ry2 = Math.atan2(0 - BOX.x, -14 - BOX.z), b = new THREE.Group(); b.position.set(BOX.x, 0, BOX.z); b.rotation.y = ry2;
+  const ry2 = Math.atan2(SPAWN.x - BOX.x, SPAWN.z - BOX.z), b = new THREE.Group(); b.position.set(BOX.x, 0, BOX.z); b.rotation.y = ry2;
   b.add(at(mk(new THREE.BoxGeometry(0.07, 1.12, 0.07), post), 0, 0.56, 0));
   b.add(at(mk(new THREE.BoxGeometry(0.4, 0.3, 0.3), red), 0, 1.27, 0));
   const roof2 = mk(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 24, 1, false, -Math.PI / 2, Math.PI), red); roof2.rotation.x = -Math.PI / 2; b.add(at(roof2, 0, 1.42, 0));

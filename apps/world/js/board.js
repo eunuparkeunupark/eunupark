@@ -1,5 +1,5 @@
 // 칠판 3개(잔디 빈 곳, 모두에게 같은 자리): 베이지 나무 틀 + 초록 판 + 아래 받침에 분필 3개(흰·분홍·노랑)와 지우개, 다리 두 개.
-// 3.2m 안에서 분필·지우개를 조준해(포인터 락이면 가운데 십자, 아니면 마우스 자리, 모바일은 화면 가운데) 클릭하면 손에 든다.
+// 3.2m 안에서 분필을 조준해(지우개는 누르면 판을 싹 지움)(포인터 락이면 가운데 십자, 아니면 마우스 자리, 모바일은 화면 가운데) 클릭하면 손에 든다.
 // 들고 판을 조준한 채 누르고 움직이면 그 자리에 선(분필 질감). Shift 로 내려놓고, 멀어지면 저절로 내려놓는다.
 // 동기화: 획 조각을 P2P 이벤트 chalk {b, c, pts}(60ms 묶음)로 보내고, 그리다 멈춘 2초 뒤 판 그림을 JPEG 로
 // world_boards/{b} 에 저장 → 늦게 온 사람은 저장된 그림부터. 관리자 /board clear 로 모두 지움(clear:1).
@@ -90,6 +90,11 @@ export function createBoards({ built, store, me, net, camera, isAdmin }) {
     s.ts = Date.now();
     store.put('world_boards', i, { uid: me.uid, img: d }).catch((e) => console.warn('world board', e?.code || e));
   }
+  function wipe(i) {
+    const s = S[i]; blank(s.cx); s.tex.needsUpdate = true; s.dirty = false; s.saveAt = 0; s.ts = Date.now();
+    net.broadcast({ t: 'chalk', b: i, clear: 1 });
+    store.put('world_boards', i, { uid: me.uid, img: '' }).catch((e) => console.warn('world board', e?.code || e));
+  }
   function load(s, doc) {
     if (!doc) { s.loaded = true; return; }
     if ((s.dirty || down) && s.loaded) return; // 그리는 중이면 내 그림이 이긴다
@@ -100,12 +105,13 @@ export function createBoards({ built, store, me, net, camera, isAdmin }) {
   }
   return {
     get held() { return held; },
-    get aim() { return aim; }, // 'board' | 'chalk' | null (십자 색 바꾸기용)
-    color: () => (held === ERASER ? '#bbbbbb' : CHALK[held] || '#fff'),
+    get aim() { return aim; }, // 'board' | 'chalk' | 'eraser' | null (십자 색 바꾸기용)
+    color: () => CHALK[held] || '#fff',
     // 누름: 분필·지우개를 들거나, 들고 판 위면 그리기 시작. 썼으면 true
     press(n, px, pz) {
       const h = hitAt(n); if (!h) return false;
       const s = S[h.b]; if (Math.hypot(s.B.x - px, s.B.z - pz) > REACH) return false;
+      if (h.kind === 'chalk' && h.c === ERASER) { wipe(h.b); return true; } // 지우개: 누르면 그 칠판을 싹 지운다
       if (h.kind === 'chalk') { held = h.c; heldB = h.b; return true; }
       if (h.kind === 'board' && held >= 0) { heldB = h.b; down = true; last = [h.uv.x, h.uv.y]; pend = [last]; flushAt = 0; return true; }
       return false;
@@ -126,7 +132,7 @@ export function createBoards({ built, store, me, net, camera, isAdmin }) {
       if (held >= 0 && (heldB < 0 || Math.hypot(S[heldB].B.x - px, S[heldB].B.z - pz) > REACH + 1)) this.drop();
       aim = null;
       if (!n || !this.near(px, pz)) return;
-      const h = hitAt(n); aim = h ? h.kind : null;
+      const h = hitAt(n); aim = h ? (h.kind === 'chalk' && h.c === ERASER ? 'eraser' : h.kind) : null;
       if (down) {
         if (h && h.kind === 'board' && h.b === heldB) {
           const p = [h.uv.x, h.uv.y];

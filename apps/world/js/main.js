@@ -229,7 +229,7 @@ export async function start(store) {
   // 그네에서 날아가기: 받은 속도로 포물선, 몸은 빙글빙글, 떨어지면 쿵 하고 눕는다
   function flyOff(v) {
     const gy = groundAt(P.x, P.z);
-    P.sit = null; P.ground = 0; P.vy = v.vy; P.fly = { vx: v.vx, vz: v.vz, spin: v.spin ?? -4, a: 0, t: 0 };
+    P.sit = null; P.ground = 0; P.vy = v.vy; P.fly = { vx: v.vx, vz: v.vz, spin: v.spin ?? -4, a: 0, t: 0, stun: v.stun || 3.5, bounce: 0 };
     sound.whoosh(P.x, P.y + gy + 1, P.z, true); setTimeout(() => sound.whoosh(P.x, P.y + 1, P.z, true), 160);
     net.presence();
   }
@@ -300,7 +300,7 @@ export async function start(store) {
   function feed() { P.feedT = 1.1; P.fed = false; P.feedCat = cat.nearest(P.x, P.z); P.ground = 0; }
   // 땅에 앉기·눕기: Shift 한 번 앉기, 한 번 더 눕기(누운 채 Shift 는 일어나기), Space·걷기로 일어난다
   function groundSit() { if (P.y > 0.02 || P.inWater) return; P.ground = (P.ground + 1) % 3; net.presence(); }
-  const myPose = (a) => a ? a.pose() : P.bike != null ? 'bike' : P.fly ? 'fly' : onSwing() && swings.rigOf(P.sit).kind === 'swing' ? 'swingH' : concert?.performing ? 'sing' : P.clapT > 0 ? 'clap' : P.dealT > 0 ? 'deal' : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : boards && boards.held >= 0 ? 'chalk' + boards.held + (boards.drawing ? 'd' : '') : emote?.pose ? emote.pose : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  const myPose = (a) => a ? a.pose() : P.bike != null ? 'bike' : P.fly ? 'fly' : P.stunT > 0 && P.ground === 2 ? 'down' : onSwing() && swings.rigOf(P.sit).kind === 'swing' ? 'swingH' : concert?.performing ? 'sing' : P.clapT > 0 ? 'clap' : P.dealT > 0 ? 'deal' : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : boards && boards.held >= 0 ? 'chalk' + boards.held + (boards.drawing ? 'd' : '') : emote?.pose ? emote.pose : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
   // 책상 3D 게임: 조준 위치(포인터 락이면 화면 가운데, 아니면 마우스 자리) → -1..1
   const aimNdc = () => { const I = controls.I; if (I.locked || I.px < 0) return { x: 0, y: 0 }; const r = canvas.getBoundingClientRect(); return { x: ((I.px - r.left) / r.width) * 2 - 1, y: -((I.py - r.top) / r.height) * 2 + 1 }; };
   const in3d = () => !!(table && table.in3d());
@@ -311,14 +311,14 @@ export async function start(store) {
     on: {
       noLock: in3d, // 책상 게임 중 첫 클릭은 잠그지 않고 바로 고르기(끌면 둘러보기)
       tap: (x, y) => { if (concert?.performing) { const r = canvas.getBoundingClientRect(); concert.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); return; } if (!in3d()) return; const r = canvas.getBoundingClientRect(); table.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); },
-      jump: (src) => { if (concert?.performing || P.flyMode || P.bike != null) return; const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
+      jump: (src) => { if (P.stunT > 0) return; if (concert?.performing || P.flyMode || P.bike != null) return; const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
       press: (src, alt) => { if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
       release: (src, moved) => { if (boardRel) { boardRel = false; boards.release(); return; } if (concert?.performing) return; if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
       crossR: () => { const a = active(); if (a) a.cross(1); else if (emote) emote.toggle(); }, /* 경기 밖에서 E 는 이모트 */
       clap: () => doClap(),
-      sit: () => { if (P.fly || P.flyMode) return; if (boards && boards.drop()) return; /* 분필 내려놓기 */ if (P.bike != null) { getOffBike(); return; } const a = active(); const bk = !a && !fruit.heldBy(me.uid) && !canFeed() ? bikeNear() : null; if (bk && (!nearSeat() || Math.hypot(bk.x - P.x, bk.z - P.z) < Math.hypot(nearSeat().x - P.x, nearSeat().z - P.z))) { getOnBike(bk); return; } if (!a && controls.I.touch && concert?.zone(P.x, P.z) && !P.sit && !nearSeat() && !concert.performing) { doClap(); return; } if (a) a.sit(); else if (fruit.heldBy(me.uid)) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
+      sit: () => { if (P.fly || P.flyMode || P.stunT > 0) return; if (boards && boards.drop()) return; /* 분필 내려놓기 */ if (P.bike != null) { getOffBike(); return; } const a = active(); const bk = !a && !fruit.heldBy(me.uid) && !canFeed() ? bikeNear() : null; if (bk && (!nearSeat() || Math.hypot(bk.x - P.x, bk.z - P.z) < Math.hypot(nearSeat().x - P.x, nearSeat().z - P.z))) { getOnBike(bk); return; } if (!a && controls.I.touch && concert?.zone(P.x, P.z) && !P.sit && !nearSeat() && !concert.performing) { doClap(); return; } if (a) a.sit(); else if (fruit.heldBy(me.uid)) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
       sitUp: () => active()?.sitUp(),
       view: () => { if (concert?.performing) return; view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
       chat: () => { if (!chat.open) controls.unlock(); chat.toggle(); }, // 열 때만 풀고(잠겨 있었는지 기록), 닫으면 relock
@@ -396,7 +396,7 @@ export async function start(store) {
   projectors = createProjectors({ built: pjBuilt, store, me, isAdmin, panel, controls, say: (t) => ui.say(t) });
   boards = createBoards({ built: brBuilt, store, me, net, camera, isAdmin });
   emote = createEmote({ panel, btn: $('emoBtn'), onPick: () => { P.ground = 0; net.presence(); },
-    canUse: () => !active() && !in3d() && P.bike == null && !onSwing() && !P.swim && !P.fly && !concert?.performing && !document.documentElement.classList.contains('lobby') });
+    canUse: () => !P.stunT && !active() && !in3d() && P.bike == null && !onSwing() && !P.swim && !P.fly && !concert?.performing && !document.documentElement.classList.contains('lobby') });
   bubbles = createBubbles({ root: $('bubbles'), camera });
   $('chatBtn').addEventListener('click', (e) => { e.preventDefault(); chat.toggle(); });
 
@@ -652,7 +652,8 @@ export async function start(store) {
     const perf = concert.performing;
     if (perf && !ccView) { ccView = { view }; if (P.sit) standUp(); P.ground = 0; view = 'first'; camYaw = 0; camPitch = -0.12; document.documentElement.dataset.view = view; }
     else if (!perf && ccView) { view = ccView.view; ccView = null; document.documentElement.dataset.view = view; }
-    if (perf || P.fly) { inp.mx = 0; inp.mz = 0; }
+    P.stunT = Math.max(0, (P.stunT || 0) - (P.fly ? 0 : dt));
+    if (perf || P.fly || P.stunT > 0) { inp.mx = 0; inp.mz = 0; }
     const swMz = onSwing() ? inp.mz : 0; if (onSwing()) { inp.mx = 0; inp.mz = 0; } // 그네에서는 W/S 가 구르기
     if (P.bike != null && (act || perf || P.fly)) getOffBike(); // 경기·공연이 시작되면 내린다
     const bkMz = inp.mz, bkMx = inp.mx; if (P.bike != null) { inp.mx = 0; inp.mz = 0; } // 자전거: W 페달·S 브레이크·A/D 핸들
@@ -674,6 +675,8 @@ export async function start(store) {
     P.moving = mv && !P.sit;
     if (emote.pose && (P.moving || P.y > 0.05 || P.sit || P.ground || act || P.bike != null || P.swim || P.fly || perf)) emote.stop(); // 이모트는 움직이면 멈춤
     emote.update(dt);
+    /* 박수 이모트: 손이 맞닿는 0.26초마다 짝(아바타 'clap' 동작과 같은 박자) */
+    if (emote.pose === 'emo:clap') { P.eClap = (P.eClap || 0) + dt; if (P.eClap >= 0.26) { P.eClap -= 0.26; sound.clap(P.x, P.y + groundAt(P.x, P.z) + 1.2, P.z); } } else P.eClap = 0;
     if (mv && P.petCat) stopPet();
     if (P.petCat) { // 쓰다듬기: 고양이 앞 0.75m 로 다가가 고양이를 본다
       const c = P.petCat.pos, dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, dt * 5);
@@ -699,7 +702,12 @@ export async function start(store) {
     else if (!P.sit) {
       const bx = P.x, bz = P.z;
       collide(act); fountainEdge(); pondEdge(); stageEdge(prevX, prevZ);
-      if (P.bike != null) { const hit = bikes.bump(Math.hypot(P.x - bx, P.z - bz)); if (hit > 3) { sound.thud(P.x, groundAt(P.x, P.z) + 0.5, P.z); juice.shake(Math.min(0.6, hit / 18)); } }
+      if (P.bike != null) { const hit = bikes.bump(Math.hypot(P.x - bx, P.z - bz)); if (hit > 3) { sound.thud(P.x, groundAt(P.x, P.z) + 0.5, P.z); juice.shake(Math.min(0.6, hit / 18)); }
+        if (hit > 5.5) { // 세게 박으면 자전거에서 튕겨 나가 빙글 돌다 떨어져 한동안 못 일어난다
+          const ry = P.ry, side = Math.random() < 0.5 ? -1 : 1; getOffBike(); P.y = 0.6;
+          flyOff({ vx: -Math.sin(ry) * hit * 0.32 + Math.cos(ry) * side * 1.6, vz: -Math.cos(ry) * hit * 0.32 - Math.sin(ry) * side * 1.6, vy: 4.2 + hit * 0.3, spin: 7 + hit * 0.4, stun: 3 + hit * 0.15 });
+          juice.shake(0.9);
+        } }
     }
     if (perf) { const k = Math.min(1, dt * 8); P.x += (SPOT.x - P.x) * k; P.z += (SPOT.z - P.z) * k; }
     const g1 = feetGround(P.x, P.z);
@@ -717,11 +725,15 @@ export async function start(store) {
     if (P.fly) { // 날아가는 중
       P.fly.t += dt; P.fly.a += P.fly.spin * dt; P.x += P.fly.vx * dt; P.z += P.fly.vz * dt;
       const k = Math.exp(-0.15 * dt); P.fly.vx *= k; P.fly.vz *= k;
-      if (P.fly.t > 0.2 && P.y <= 0.001) { sound.thud(P.x, groundAt(P.x, P.z), P.z); juice.shake(0.5); P.fly = null; P.ground = 2; P.vy = 0; net.presence(); }
+      if (P.fly.t > 0.2 && P.y <= 0.001) {
+        sound.thud(P.x, groundAt(P.x, P.z), P.z); juice.shake(0.7);
+        if (!P.fly.bounce && Math.hypot(P.fly.vx, P.fly.vz) > 2) { P.fly.bounce = 1; P.vy = 2.6; P.fly.vx *= 0.45; P.fly.vz *= 0.45; P.fly.t = 0.1; } // 한 번 튀었다가
+        else { P.stunT = P.fly.stun; P.fly = null; P.ground = 2; P.vy = 0; net.presence(); } // 쿵 하고 누워 한동안 못 일어남(머리 위 별)
+      }
     }
     const sw = swings.update(dt, swMz);
     if (onSwing()) { // 그네·흔들의자: 매단 자리에서 몸 위치를 정한다(중력·충돌 없이)
-      if (sw.launch) { const v = sw.launch; mountTmp.set(P.x, P.y, P.z); swings.leave(); flyOff(v); net.presence(); }
+      if (sw.launch) { const v = sw.launch; mountTmp.set(P.x, P.y, P.z); swings.leave(); flyOff({ vx: v.vx * 1.5, vz: v.vz * 1.5, vy: v.vy * 1.35, spin: (v.spin ?? -4) * 1.4, stun: 4.5 }); net.presence(); }
       else { swings.mountOf(P.sit, mountTmp); P.x = mountTmp.x; P.z = mountTmp.z; P.y = mountTmp.y - groundAt(P.x, P.z); P.vy = 0; }
     }
     const gy = groundAt(P.x, P.z);
@@ -764,6 +776,7 @@ export async function start(store) {
       if (r.bk != null) { o.av.g.position.x += Math.sin(o.ry) * RIDER_Z; o.av.g.position.z += Math.cos(o.ry) * RIDER_Z; o.av.g.position.y += SEAT_Y; o.av.g.rotation.z = r.ln || 0; bkRiders.set(r.bk, { x: o.x, z: o.z, ry: o.ry, crank: r.bc || 0, lean: r.ln || 0, uid }); } else if (o.av.g.rotation.z) o.av.g.rotation.z = 0;
       o.av.update(dt, { moving: moving && r.bk == null, sit: !!r.sit || r.bk != null, crank: r.bc || 0, y: o.y, hit: o.hitT > 0 ? 1 - o.hitT / HIT_S : 0, level: Math.max(r.lvl || 0, r.heard || 0), pose: r.pose, hand: r.hand, swing: r.swing, pitch: r.pitch || 0, wet: r.wet || 0, shake: r.shake || 0 });
       wetFx(o.av, o.x, o.y + og, o.z, r.wet || 0, r.shake || 0, og, dt);
+      if (r.pose === 'emo:clap' && !r.iv && Math.hypot(o.x - P.x, o.z - P.z) < 20) { o.eClap = (o.eClap || 0) + dt; if (o.eClap >= 0.26) { o.eClap -= 0.26; sound.clap(o.x, o.y + og + 1.2, o.z); } } else o.eClap = 0;
       o.av.g.visible = !r.iv; // 관리자 /invisible
     }
     for (const [uid, o] of others) if (!net.remote.has(uid)) { o.av.dispose(); others.delete(uid); }
@@ -889,13 +902,14 @@ export async function start(store) {
     const micOk = !now2 && concert.canMic(P.x, P.z, P.y), clapOk = !now2 && !perf && concert.zone(P.x, P.z);
     boards.update(dt, !now2 && !perf && !P.sit && !in3d() ? (controls.I.touch ? { x: 0, y: 0 } : aimNdc()) : null, P.x, P.z);
     const chalkAim = boards.held >= 0 && boards.aim === 'board';
-    de.classList.toggle('chalkaim', chalkAim || boards.aim === 'chalk'); if (chalkAim) de.style.setProperty('--xc', boards.color()); else de.style.removeProperty('--xc');
+    de.classList.toggle('chalkaim', chalkAim || boards.aim === 'chalk' || boards.aim === 'eraser'); if (chalkAim) de.style.setProperty('--xc', boards.color()); else de.style.removeProperty('--xc');
     const ntK = !now2 && !P.sit ? notice.target(P.x, P.z, P.ry) : null, pjK = !now2 && !P.sit && !ntK ? projectors.target(P.x, P.z, P.ry) : -1;
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (perf) tip = '';
     else if (padHint) tip = padHint;
     else if (micOk) tip = controls.I.touch ? '' : 'Click  Mic';
     else if (boards.held >= 0) tip = controls.I.touch ? '' : 'Hold click  Draw   Shift  Put down';
+    else if (boards.aim === 'eraser' && !P.sit) tip = controls.I.touch ? '' : 'Click  Erase all';
     else if (boards.aim === 'chalk' && !P.sit) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (ntK) tip = controls.I.touch ? '' : notice.hint(ntK);
     else if (pjK >= 0) tip = controls.I.touch ? '' : projectors.hint();
@@ -905,6 +919,7 @@ export async function start(store) {
     else if (!now2 && heldFruit) tip = controls.I.touch ? '' : fruit.edible(heldFruit) ? 'Shift  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
     else if (!now2 && !P.sit && fruitNear) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
+    else if (!now2 && P.stunT > 0) tip = '';
     else if (!now2 && P.ground) tip = controls.I.touch ? '' : P.ground === 1 ? 'Shift  Lie down   Space  Stand up' : 'Space  Stand up';
     else if (P.bike != null) tip = controls.I.touch ? '' : 'W  Pedal   S  Brake   A D  Steer   Shift  Get off';
     else if (bikeNear()) tip = controls.I.touch ? '' : 'Shift  Ride';

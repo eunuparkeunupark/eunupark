@@ -34,7 +34,7 @@ export function createBubbles({ root, camera }) {
         v.copy(w.head); const dist = v.distanceTo(camera.position);
         v.project(camera);
         if (v.z > 1 || dist > FAR || Math.abs(v.x) > 1.3 || Math.abs(v.y) > 1.3) ok = false;
-        else { x = (v.x * 0.5 + 0.5) * innerWidth; y = (-v.y * 0.5 + 0.5) * innerHeight; r = (0.3 * fh) / Math.max(0.5, dist); s = Math.max(0.55, Math.min(1, 7 / dist)); }
+        else { x = (v.x * 0.5 + 0.5) * innerWidth; y = (-v.y * 0.5 + 0.5) * innerHeight; r = (0.42 * fh) / Math.max(0.5, dist); s = Math.max(0.5, Math.min(1, 8 / dist)); } // r: 화면에서 머리 반지름(px)
       }
       for (const b of live) {
         if (!ok) { b.el.style.display = 'none'; continue; }
@@ -43,8 +43,8 @@ export function createBubbles({ root, camera }) {
         b.el.style.opacity = String(Math.max(0, op));
         // 0: 머리 오른쪽 위(왼쪽 아래 모서리가 머리 쪽), 1: 머리 왼쪽 아래(오른쪽 위 모서리가 머리 쪽)
         b.el.style.transform = b.slot === 0
-          ? `translate(${x + r * 0.7}px,${y - r * 0.55}px) translate(0,-100%) scale(${s})`
-          : `translate(${x - r * 0.8}px,${y + r * 0.05}px) translate(-100%,0) scale(${s})`;
+          ? `translate(${x + r * 1.05}px,${y - r * 0.6}px) translate(0,-100%) scale(${s})` // 머리 오른쪽 바깥 위(얼굴을 안 가림)
+          : `translate(${x - r * 1.1}px,${y + r * 0.35}px) translate(-100%,0) scale(${s})`; // 머리 왼쪽 바깥, 눈보다 아래
       }
     }
   }

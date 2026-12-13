@@ -1,8 +1,9 @@
 // 1인칭 손: 카메라에 붙은 흰 손 두 개(팔 없음, 캐릭터와 같이). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
 import * as THREE from 'three';
 import { mat } from './v/kit.js';
-import { normLook, TOPS, topColor } from './look.js';
+import { normLook, TOPS, topColor, LONG_TOPS } from './look.js';
 import { watchGroup } from './acc.js';
+import { fistGeo, ORIENT, gestureOf } from './fist.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
@@ -24,8 +25,7 @@ export function createHands(camera, torso) {
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   // 이모트 손가락(뻐큐·따봉·역따봉)과 칠판 분필: 손 위치를 따라가는 따로 된 메시(카메라 기준으로 위·아래를 가리킴)
-  const digitGeo = new THREE.CapsuleGeometry(0.032, 0.09, 4, 10); digitGeo.translate(0, 0.1, 0);
-  const digit = new THREE.Mesh(digitGeo, skin); digit.renderOrder = 10; digit.visible = false; g.add(digit);
+  const digit = new THREE.Mesh(fistGeo('middle', -1), skin); digit.renderOrder = 10; digit.visible = false; digit.scale.setScalar(1.6); g.add(digit);
   const chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), new THREE.MeshStandardMaterial({ roughness: 1 }));
   chalk.renderOrder = 10; chalk.visible = false; chalk.rotation.set(Math.PI / 2 - 0.3, 0, 0.3); chalk.position.set(-0.03, 0.05, -0.09); R.userData.hand.add(chalk);
   let emT = 0, emK = '';
@@ -37,7 +37,7 @@ export function createHands(camera, torso) {
     const K = normLook(look);
     for (const o of lookParts) { o.parent.remove(o); o.traverse((q) => { if (q.isMesh) { if (!q.geometry.userData.shared) q.geometry.dispose(); q.material.dispose(); } }); }
     lookParts = [];
-    const long = K.ow > 0 || ['hoodie', 'shirt'].includes(TOPS[K.top].k); // 외투는 모두 긴소매
+    const long = K.ow > 0 || LONG_TOPS.includes(TOPS[K.top].k); // 외투는 모두 긴소매
     for (const a of [L, R]) {
       if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 18), new THREE.MeshStandardMaterial({ color: topColor(K), roughness: 0.8 })); c.rotation.x = Math.PI / 2 - 0.25; c.position.set(0, -0.035, 0.14); c.renderOrder = 10; a.add(c); lookParts.push(c); }
     }
@@ -120,19 +120,24 @@ export function createHands(camera, torso) {
       // 과일 먹기: 오른손이 입 앞으로 올라와 세 번 들썩인다
       if (ps === 'eat') { const b = Math.max(0, Math.sin(t * Math.PI * 4)); R.position.x += (0.03 - R.position.x) * 0.3; R.position.y += (-0.12 - b * 0.03 - R.position.y) * 0.3; R.position.z += (-0.3 + b * 0.05 - R.position.z) * 0.3; }
       // 콘서트 박수: 두 손이 가운데에서 맞부딪친다
-      if (ps === 'clap') { clapT += dt; const b = Math.abs(Math.sin(clapT * Math.PI / 0.26)); L.position.set(-0.04 - (1 - b) * 0.16, -0.2, -0.42); R.position.set(0.04 + (1 - b) * 0.16, -0.2, -0.42); L.rotation.set(0.1, -0.9, 0); R.rotation.set(0.1, 0.9, 0); }
+      if (ps === 'clap' || ps === 'emo:clap') { clapT += dt; const b = Math.abs(Math.sin(clapT * Math.PI / 0.26)); L.position.set(-0.04 - (1 - b) * 0.16, -0.2, -0.42); R.position.set(0.04 + (1 - b) * 0.16, -0.2, -0.42); L.rotation.set(0.1, -0.9, 0); R.rotation.set(0.1, 0.9, 0); }
       else clapT = 0;
       // 이모트: 춤은 두 손이 번갈아 위아래, 나머지는 오른손을 화면 가운데 쪽으로 들어 손가락을 보인다, 목긋기는 아래에서 옆으로 긋는다
       const em = ps.startsWith('emo:') ? ps.slice(4) : '';
       if (em !== emK) { emK = em; emT = 0; } else emT += dt;
       const ein = Math.min(1, emT / 0.2);
-      digit.visible = false;
-      if (em === 'dance') { const b = Math.sin((emT * Math.PI) / 0.45); L.position.y += 0.16 * b; R.position.y -= 0.16 * b; L.position.x -= 0.06; R.position.x += 0.06; }
+      digit.visible = false; R.userData.hand.visible = true; g.position.x = 0;
+      if (em === 'dance') { // 박에 맞춰 내려앉고 걸음 반대로 느슨하게, 8박마다 두 손을 위로
+        const bt = emT / 0.545, ph = bt - Math.floor(bt), dip = 0.5 + 0.5 * Math.cos(2 * Math.PI * (ph - 0.18)), w = Math.tanh(2.4 * Math.sin(Math.PI * bt)) / Math.tanh(2.4);
+        const i = Math.floor(bt) % 8, raise = i >= 6 ? Math.sin(Math.min(1, (bt % 8 - 6) / 2) * Math.PI) : 0;
+        L.position.y += -0.05 * dip + 0.08 * w + raise * 0.3; R.position.y += -0.05 * dip - 0.08 * w + raise * 0.3;
+        L.position.x += -0.03 + 0.05 * w - raise * 0.08; R.position.x += 0.03 + 0.05 * w + raise * 0.08; L.position.z -= 0.05 * raise; R.position.z -= 0.05 * raise;
+        g.position.y = -0.02 * dip; g.position.x = -0.015 * w; }
       else if (em === 'middle' || em === 'up' || em === 'down') {
         const ty = em === 'down' ? -0.1 : -0.04, tz = -0.55;
         R.position.x += (0.1 - R.position.x) * ein; R.position.y += (ty - R.position.y) * ein; R.position.z += (tz - R.position.z) * ein;
-        digit.visible = true; digit.position.copy(R.position); digit.rotation.set(em === 'down' ? Math.PI : 0, 0, em === 'middle' ? 0 : 0.15);
-        if (em === 'middle') digit.position.y += 0.02;
+        digit.visible = true; R.userData.hand.visible = false; digit.geometry = fistGeo(gestureOf(em), -1);
+        digit.position.copy(R.position); digit.quaternion.copy(ORIENT.first[em]); digit.scale.setScalar(1.6 * (0.6 + 0.4 * ein));
       } else if (em === 'throat') { const u = Math.min(1, Math.max(0, (emT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); R.position.set(-0.22 + q * 0.5, -0.3, -0.42); R.rotation.set(0.1, 0, Math.PI / 2 * 0.6); }
       const ck = /^chalk(\d)(d?)$/.exec(ps);
       chalk.visible = !!ck;
@@ -162,7 +167,7 @@ export function createHands(camera, torso) {
             a.scale.setScalar(1 + e * 0.15);
           }
         }
-      } else g.position.y = 0;
+      } else if (em !== 'dance') g.position.y = 0;
       if (st.recoil) { L.position.z += st.recoil; R.position.z += st.recoil; L.position.y += st.recoil * 0.4; R.position.y += st.recoil * 0.4; } // 맞힌 반동
       if (!act) { L.scale.setScalar(1); R.scale.setScalar(1); L.rotation.z = 0; R.rotation.z = 0; }
     },

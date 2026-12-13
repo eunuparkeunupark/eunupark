@@ -761,7 +761,7 @@ export function buildMap(scene) {
     swimmers,
     pond: { ...POND, water: 0.05, depth: PD_DEPTH, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.655, floor: 0.12, water: 0.5, pillar: 0.9 },
-    spawn: () => ({ x: (Math.random() - 0.5) * 1.6, z: -(PLAZA.r - 1.2) - Math.random() * 0.6, ry: Math.PI }),
+    spawn: () => ({ x: 0.5 + (Math.random() - 0.5) * 1.2, z: -6.4 - Math.random() * 0.5, ry: Math.PI }), // 공지판·건의함(notice.js)이 바로 앞
     update(t, dt, people) { for (const u of updaters) u(t, dt, people || []); },
   };
 }
