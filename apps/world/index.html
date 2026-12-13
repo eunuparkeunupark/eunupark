@@ -236,7 +236,7 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 /* 입장 로비(js/lobby.js) + 캐릭터 수정(js/lookui.js): 밤 분수 광장 위에 제목·이름 칸·버튼, 진한 그림자 */
 #lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
 #lobby>*{pointer-events:auto}
-html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #danceBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
+html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #win,html.lobby #danceBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
 .hl{display:inline-block;padding:.02em .16em .06em;font-family:Outfit,Montserrat,Inter,sans-serif;font-weight:700;line-height:1;color:#fff}
 .hl.k{background:#000}.hl.g{background:#6AA84F}
 .lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -351,6 +351,16 @@ html.lobby #cc{display:none!important}
 .wp-small{width:min(320px,calc(100vw - 32px))}
 .wp-sub{margin:-6px 0 14px;color:#777;font-size:13px}
 .wp-row{display:flex;gap:10px}.wp-row .wp-btn{flex:1}
+/* 승리 빵빠레(js/win.js): EP 배너처럼 검정 이름 + 초록 리본 WIN! */
+#win{position:fixed;inset:0;z-index:8;pointer-events:none}
+#win[hidden]{display:none}
+#win canvas{position:absolute;inset:0;width:100%;height:100%}
+.wn-ban{position:absolute;left:50%;top:38%;display:flex;align-items:stretch;transform:translate(-50%,-50%);font:900 clamp(34px,7vw,92px)/1 Montserrat,Inter,"Asta Sans",sans-serif;letter-spacing:.01em;filter:drop-shadow(0 10px 22px rgba(0,0,0,.4));opacity:0}
+.wn-ban.go{animation:wnIn 4.2s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes wnIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}10%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(2deg)}16%{transform:translate(-50%,-50%) scale(1) rotate(-1deg)}86%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(.96)}}
+.wn-name{background:#111;color:#fff;padding:.16em .34em .14em .5em;clip-path:polygon(.35em 0,100% 0,100% 100%,.35em 100%,0 50%);max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wn-rib{background:#6AA84F;color:#fff;padding:.16em .7em .14em .4em;clip-path:polygon(0 0,100% 0,calc(100% - .4em) 50%,100% 100%,0 100%);text-shadow:0 2px 0 rgba(0,0,0,.18)}
+#win.draw .wn-rib{background:#666;font-size:.6em;padding:.2em .8em .2em .6em}
 /* 캡처(js/capture.js): 흰 테두리 폴라로이드 + 아래 비율 칩·다운로드 */
 #snap{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:Inter,"Asta Sans",system-ui,sans-serif}
 #snap[hidden]{display:none}

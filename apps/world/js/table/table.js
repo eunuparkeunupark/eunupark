@@ -20,7 +20,7 @@ const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const isBot = (u) => String(u).startsWith('bot:');
-export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAct, bots }) {
+export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAct, bots, win }) {
   const desks = map.desks || [];
   const seatDesk = new Map(); desks.forEach((d, i) => d.seats.forEach((s) => seatDesk.set(s, i)));
   // 책상마다: 호스트가 가진 전체 상태 G(호스트일 때만), 받은 공개 상태 pub, 내 숨긴 정보 priv, 화면 쪽 임시값 ui
@@ -101,7 +101,9 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
     if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
     if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
+    const was = st.pub && st.pub.phase;
     st.pub = g; st.pubAt = now(); if (d === myDesk()) render();
+    if (g && g.phase === 'over' && was && was !== 'over' && d === myDesk() && win) { const w = g.over?.win || []; win.show(w.length ? w.map((u) => g.names?.[u] || nameOf(u)).join(', ') : null, 'tbl:' + d + ':' + g.seq); } // 승리 빵빠레
   }
   function recvPriv(d, p) { D[d].priv = p; if (d === myDesk()) render(); }
   function onMessage(uid, m) {

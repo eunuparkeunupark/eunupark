@@ -54,7 +54,7 @@ export function createArena(cfg) {
     say,
     // 호스트에게 입력 보내기(내가 호스트면 바로 처리)
     send(m) { if (!G) return; if (isHost()) game.input(me.uid, m, G, A); else net.send(G.host, { t: key + 'i', id: G.id, ...m }); },
-    over(winner, text) { if (!G) return; G.phase = 'over'; G.win = winner; A.msg(text); push(); setTimeout(() => { if (G && G.phase === 'over') finish(); }, 3400); },
+    over(winner, text) { if (!G) return; G.phase = 'over'; G.win = winner; A.msg(text); push(); celebrate(); setTimeout(() => { if (G && G.phase === 'over') finish(); }, 3400); },
     finish() { finish(); },
   };
 
@@ -76,8 +76,11 @@ export function createArena(cfg) {
     if (G.msg && G.msg.id !== seenMsg) { seenMsg = G.msg.id; if (mine() || near()) say(G.msg.t); }
     game.state && game.state(G, prev, A, from);
     if (G.phase === 'gone') finish();
+    if (prev && prev.phase !== 'over' && G.phase === 'over') celebrate();
     else if (prev && prev.phase !== 'over' && G.phase === 'over' && mine() && !isHost()) setTimeout(() => { if (G && G.phase === 'over') finish(); }, 3400);
   }
+  // 승리 빵빠레(win.js): 참가자와 근처 구경꾼에게, 연습은 없음
+  function celebrate() { if (!G || G.solo || !cfg.win || !(mine() || near())) return; cfg.win.show(G.win && G.names ? G.names[G.win] : null, key + ':' + G.id); }
   function finish() {
     if (!G) return;
     const was = G; game.dress(was, false);

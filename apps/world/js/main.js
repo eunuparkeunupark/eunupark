@@ -29,6 +29,7 @@ import { buildProjectors, createProjectors, PROJ } from './projector.js';
 import { buildBoards, createBoards, BOARDS } from './board.js';
 import { createEmote } from './emote.js';
 import { createCapture } from './capture.js';
+import { createWin } from './win.js';
 import { createCats, CAT_FEED_R, PET_S } from './cat.js';
 import { createHands } from './hands.js';
 import { createWater } from './water.js';
@@ -359,14 +360,15 @@ export async function start(store) {
   };
   const cat = createCats({ scene, busy: map.busy, solid, me, net, remoteIds: () => net.remote.keys() });
 
-  const ctx = {
+  const win = createWin(); // 승리 빵빠레
+  const ctx = { win,
     scene, net, me, P, ui, punch, juice,
     posOf: (uid) => (uid === me.uid ? P : net.remote.get(uid) || null),
     avatarOf: (uid) => (uid === me.uid ? mine : others.get(uid)?.av || null),
     nameOf: (uid) => (uid === me.uid ? me.name : String(uid).startsWith('bot:') ? bots?.nameOf(uid) || 'Bot' : net.remote.get(uid)?.name || 'Player'),
     teleport: (x, z, ry) => { if (P.sit) standUp(); P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.05; },
   };
-  table = createTable({ net, me, P, map, scene, camera, nameOf: ctx.nameOf, root: $('tbl'), onAct: () => { P.dealT = 0.45; net.presence(); }, bots: { seated: () => (bots ? bots.seated() : []), deal: (u) => bots && bots.deal(u) } });
+  table = createTable({ net, me, P, map, scene, camera, nameOf: ctx.nameOf, root: $('tbl'), onAct: () => { P.dealT = 0.45; net.presence(); }, bots: { seated: () => (bots ? bots.seated() : []), deal: (u) => bots && bots.deal(u) }, win });
   arenas = [
     createBasketball({ ...ctx, padObjs: map.court.pads, doors: map.court.doors }),
     createBadminton({ ...ctx, built: bdBuilt }),

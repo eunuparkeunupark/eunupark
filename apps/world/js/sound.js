@@ -395,3 +395,26 @@ export function sob(x, y, z) {
   const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t + 0.2); g.gain.exponentialRampToValueAtTime(0.09, t + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
   o.connect(f).connect(g).connect(p); o.start(t + 0.2); v.start(t + 0.2); o.stop(t + 0.75); v.stop(t + 0.75);
 }
+// 승리 빵빠레(win.js): 금관 화음 "빠-바-밤 빠바밤~" (톱니파 + 저역 통과, 살짝 비브라토) + 팀파니 쿵 + 심벌 + 박수. draw 면 짧고 낮게
+export function fanfare(draw = false) {
+  if (!live()) return;
+  const t0 = AC.currentTime + 0.02, out = AC.createGain(); out.gain.value = 0.55; out.connect(master);
+  const brass = (f, t, d, g = 0.12) => {
+    for (const det of [-6, 0, 7]) {
+      const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
+      const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 5.5; vg.gain.value = f * 0.006; v.connect(vg).connect(o.frequency);
+      const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.linearRampToValueAtTime(2600, t + 0.06); lp.Q.value = 1.2;
+      const e = AC.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g / 3, t + 0.03); e.gain.setValueAtTime(g / 3, t + d - 0.06); e.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.12);
+      o.connect(lp).connect(e).connect(out); o.start(t); v.start(t); o.stop(t + d + 0.15); v.stop(t + d + 0.15);
+    }
+  };
+  const chord = (fs, t, d, g) => fs.forEach((f) => brass(f, t, d, g));
+  const timp = (t, f = 70) => tn(out, t, f * 1.6, f, 0.5, 0.5);
+  if (draw) { chord([392, 494, 587], t0, 0.25, 0.08); chord([349, 440, 523], t0 + 0.3, 0.5, 0.08); timp(t0); return; }
+  const C = [523, 659, 784], F = [698, 880, 1047], G = [784, 988, 1175], C2 = [1047, 1319, 1568];
+  chord(C, t0, 0.14, 0.1); chord(C, t0 + 0.17, 0.14, 0.1); chord(C, t0 + 0.34, 0.14, 0.1); chord(C, t0 + 0.51, 0.42, 0.11);
+  chord(F, t0 + 0.98, 0.32, 0.1); chord(G, t0 + 1.34, 0.32, 0.1); chord(C2, t0 + 1.7, 1.1, 0.12);
+  for (const t of [t0, t0 + 0.51, t0 + 1.7]) timp(t, t === t0 + 1.7 ? 55 : 70);
+  nz(out, t0 + 1.7, 1.4, 'highpass', 5200, 0.35, 0.6); // 심벌
+  for (let i = 0; i < 26; i++) { const t = t0 + 1.9 + Math.random() * 1.6, s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100 + Math.random() * 600; const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + 0.1); } // 박수
+}
