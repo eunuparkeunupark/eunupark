@@ -148,20 +148,22 @@ export function eyewearMeshes(ew, ci) {
   return out;
 }
 
-// ── 목걸이 ── 목 둘레만: 뒤·옆은 목덜미(머리 바로 아래 y 0.43)에 붙고 앞 가운데만 좁은 U 자로 가슴에 늘어진다. 사슬 고리를 하나하나
+// ── 목걸이 ── 목 둘레만: 머리 아래로는 앞 가운데 좁고 깊은 U 자만 보인다. 사슬 고리를 하나하나
 export const CHAINS = [{ k: 'none', n: '없음' }, { k: 'thin', n: '얇은 체인' }, { k: 'thick', n: '굵은 체인' }];
 // 고리 모양: 얇은 = 앵커 체인(고리가 90° 씩 엇갈림), 굵은 = 쿠반 체인(납작한 고리가 비스듬히 촘촘히 맞물림)
 function chainGeo(kind, off) {
   const thick = kind === 'thick';
-  // 둘레 각 th(0 = 앞) → 점. 목 둘레(y 0.43)를 돌다가 앞 가운데 ±TH0 안에서만 가슴으로 U 자로 내려온다(어깨 쪽으로 넓게 퍼지지 않음)
-  const TH0 = 0.8, DIP = thick ? 0.05 : 0.058, Y0 = 0.432, ex = thick ? 0.004 : 0.002;
+  // 둘레 각 th(0 = 앞) → 점. 목 둘레 고리는 머리 속(y 0.45, 머리 아랫면보다 위)에 숨기고, 앞 가운데 ±TH0 에서만
+  // 머리 아래로 좁고 깊은 U 자가 내려온다: 다리는 거의 세로, 바닥은 둥글게
+  const TH0 = 0.34, DIP = 0.088, Y0 = 0.452, ex = thick ? 0.004 : 0.002;
   const P = (th) => {
     th = Math.atan2(Math.sin(th), Math.cos(th));
-    const u = Math.abs(th) < TH0 ? th / TH0 : 1, y = Y0 - DIP * Math.pow(1 - u * u, 1.3);
-    const x = (rAt(Y0) + off + ex) * Math.sin(th), r = rAt(y) + off + ex;
-    return V(x, y, Math.sign(Math.cos(th)) * Math.sqrt(Math.max(0, r * r - x * x)));
+    const u = Math.abs(th) < TH0 ? th / TH0 : 1, y = Y0 - DIP * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 6)));
+    // 고리(머리 속)는 옷 두께와 상관없이 작게(r 0.088), 머리 아래로 내려오면 옷 겉면에 붙는다
+    const r = 0.088 + (rAt(Math.min(y, 0.44)) + off + ex - 0.088) * ss(Y0 - 0.002, Y0 - 0.022, y);
+    return V(r * Math.sin(th), y, r * Math.cos(th));
   };
-  const N = 400, pts = Array.from({ length: N }, (_, i) => P((i / N) * Math.PI * 2));
+  const N = 2400, pts = Array.from({ length: N }, (_, i) => P((i / N) * Math.PI * 2));
   let len = 0; const acc = [0];
   for (let i = 1; i <= N; i++) { len += pts[i % N].distanceTo(pts[i - 1]); acc.push(len); }
   const step = thick ? 0.0098 : 0.0062, n = Math.round(len / step), parts = [];
