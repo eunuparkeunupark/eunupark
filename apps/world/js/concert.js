@@ -356,7 +356,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
     zone: (x, z) => stageDist(x, z) < ZONE_R,
     // BGM 끄기: 무대 가까이(12m 안)만 완전히, 20m 까지 서서히
-    bgmK: (x, z) => Math.max(0, Math.min(1, (stageDist(x, z) - 12) / 8)),
+    bgmK: (x, z) => Math.max(0, Math.min(1, (ZONE_R - stageDist(x, z)) / 8)),
     // 공연자 목소리(+비트): 객석까지는 크게, 멀어지면 45m 에서 0
     farVol: (x, z) => Math.max(0, Math.min(1, (45 - stageDist(x, z)) / 10)),
     nearMic: (x, z, y = 0) => y < 0.3 && concertGround(x, z) >= S.h - 0.01 && Math.hypot(x - MIC.x, z - MIC.z) < 1.6,

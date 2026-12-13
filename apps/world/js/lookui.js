@@ -1,7 +1,7 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·외투·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, CLOTH, BEARDS, FRINGES, LENGTHS, OUTERS, OUTER_COLORS, ORDER, outerDefColor, normLook, PLENS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS } from './look.js';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS } from './look.js';
 import { makeAvatar } from './avatar.js';
 import { loadLib, libReady } from './hair.js';
 
@@ -9,7 +9,7 @@ const TABS = [
   { k: 'hair', n: '머리', secs: [{ t: ['머리', '스타일'], kind: 'hs' }, { t: ['앞', '머리'], kind: 'fr', opt: true }, { t: ['머리', '길이'], kind: 'ln', opt: true }, { t: ['머리', '색'], kind: 'hc' }, { t: ['수', '염'], kind: 'bd' }] },
   { k: 'top', n: '상의', secs: [{ t: ['상', '의'], kind: 'top' }, { t: ['색', '상'], kind: 'tc' }] },
   { k: 'outer', n: '외투', secs: [{ t: ['외', '투'], kind: 'ow' }, { t: ['색', '상'], kind: 'oc' }] },
-  { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['바지', '길이'], kind: 'pl', when: (L) => BOTTOMS[L.bot].k === 'pants' }, { t: ['색', '상'], kind: 'bc', when: (L) => BOTTOMS[L.bot].k !== 'none' }] },
+  { k: 'bot', n: '하의', secs: [{ t: ['하', '의'], kind: 'bot' }, { t: ['색', '상'], kind: 'bc', when: (L) => BOTTOMS[L.bot].k !== 'none' }] },
   { k: 'acc', n: '장신구', secs: [{ t: ['안', '경'], kind: 'ew' }, { t: ['테', '색'], kind: 'ec', when: (L) => L.ew > 0 }, { t: ['목걸', '이'], kind: 'ch' }, { t: ['시', '계'], kind: 'wt' }, { t: ['시계', '소재'], kind: 'wm', when: (L) => L.wt > 0 }, { t: ['시계', '줄'], kind: 'wb', when: (L) => L.wt > 0 }] },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -62,11 +62,10 @@ const TAB_SHOTS = {
 };
 // 앞머리(얼굴 정면 가까이)·길이(뒤 비스듬히 몸까지) 썸네일: 지금 머리 모양·다른 칸 값에 맞춰
 const WRIST = [-0.3, 0.5, 0.14];
-// 바지 길이·시계 소재·줄 썸네일은 지금 고른 값에 맞춰
-const subKey = (kind, L, i) => kind === 'pl' ? `pl${i}` : kind === 'wm' ? `wm${L.wt}.${i}.${L.wb}` : `wb${L.wt}.${L.wm}.${i}`;
+// 시계 소재·줄 썸네일은 지금 고른 값에 맞춰
+const subKey = (kind, L, i) => kind === 'wm' ? `wm${L.wt}.${i}.${L.wb}` : `wb${L.wt}.${L.wm}.${i}`;
 function subThumbs(L) {
   if (!shot) return;
-  if (BOTTOMS[L.bot].k === 'pants') PLENS.forEach((x, i) => { const k = subKey('pl', L, i); if (!thumbs[k]) shot(k, { bot: 0, bc: 1, pl: i, top: 1, tc: 5 }, [0, 0.22, 0], 1.6, 0.5, 0.15); });
   if (L.wt) {
     WMETALS.forEach((x, i) => { const k = subKey('wm', L, i); if (!thumbs[k]) shot(k, { wt: L.wt, wm: i, wb: L.wb }, WRIST, 0.75, -1.2, 0.25); });
     WBANDS.forEach((x, i) => { const k = subKey('wb', L, i); if (!thumbs[k]) shot(k, { wt: L.wt, wm: L.wm, wb: i }, WRIST, 0.75, -1.2, 0.25); });
@@ -111,14 +110,13 @@ export function createLookUI({ root, get, set }) {
       else if (s.kind === 'top') html += `<div class="lk-grid g3">${ORDER.top.map((i) => card('top', i, TOPS[i], L.top === i)).join('')}</div>`;
       else if (s.kind === 'bot') html += `<div class="lk-grid g3">${ORDER.bot.map((i) => card('bot', i, BOTTOMS[i], L.bot === i)).join('')}</div>`;
       else if (s.kind === 'ow') html += `<div class="lk-grid g3">${ORDER.ow.map((i) => card('ow', i, OUTERS[i], L.ow === i)).join('')}</div>`;
-      else if (s.kind === 'pl') html += `<div class="lk-grid g2">${PLENS.map((h, i) => card('pl', i, h, L.pl === i, subKey('pl', L, i))).join('')}</div>`;
       else if (s.kind === 'ew') html += `<div class="lk-grid g3">${EYEWEAR.map((h, i) => card('ew', i, h, L.ew === i)).join('')}</div>`;
       else if (s.kind === 'ch') html += `<div class="lk-grid g3">${CHAINS.map((h, i) => card('ch', i, h, L.ch === i)).join('')}</div>`;
       else if (s.kind === 'wt') html += `<div class="lk-grid g3">${WATCHES.map((h, i) => card('wt', i, h, L.wt === i)).join('')}</div>`;
       else if (s.kind === 'wm' || s.kind === 'wb') html += `<div class="lk-grid g2">${(s.kind === 'wm' ? WMETALS : WBANDS).map((h, i) => card(s.kind, i, h, L[s.kind] === i, subKey(s.kind, L, i))).join('')}</div>`;
       else {
         if (s.kind === 'oc' && !L.ow) { html += '</div>'; continue; }
-        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'oc' ? OUTER_COLORS : s.kind === 'ec' ? EYE_COLORS : CLOTH;
+        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'ec' ? EYE_COLORS : COLORS;
         html += `<div class="lk-chips">${cols.map((c, i) => `<button class="lk-chip${L[s.kind] === i ? ' on' : ''}" data-k="${s.kind}" data-v="${i}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>`;
       }
       html += '</div>';

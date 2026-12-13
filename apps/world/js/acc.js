@@ -155,10 +155,10 @@ function chainGeo(kind, off) {
   const thick = kind === 'thick';
   // 둘레 각 th(0 = 앞) → 점. 목 둘레 고리는 머리 속(y 0.45, 머리 아랫면보다 위)에 숨기고, 앞 가운데 ±TH0 에서만
   // 머리 아래로 좁고 깊은 U 자가 내려온다: 다리는 거의 세로, 바닥은 둥글게
-  const TH0 = 0.34, DIP = 0.088, Y0 = 0.452, ex = thick ? 0.004 : 0.002;
+  const TH0 = 0.66, DIP = 0.06, Y0 = 0.452, ex = thick ? 0.004 : 0.002;
   const P = (th) => {
     th = Math.atan2(Math.sin(th), Math.cos(th));
-    const u = Math.abs(th) < TH0 ? th / TH0 : 1, y = Y0 - DIP * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 6)));
+    const u = Math.abs(th) < TH0 ? th / TH0 : 1, y = Y0 - DIP * Math.sqrt(Math.max(0, 1 - u * u)); // 완만한 반원
     // 고리(머리 속)는 옷 두께와 상관없이 작게(r 0.088), 머리 아래로 내려오면 옷 겉면에 붙는다
     const r = 0.088 + (rAt(Math.min(y, 0.44)) + off + ex - 0.088) * ss(Y0 - 0.002, Y0 - 0.022, y);
     return V(r * Math.sin(th), y, r * Math.cos(th));

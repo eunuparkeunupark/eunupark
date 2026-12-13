@@ -249,7 +249,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   function mixAudio(meX, meZ, far) {
     for (const [uid, p] of peers) {
       const r = remote.get(uid); if (!r) continue;
-      const d = Math.hypot(r.x - meX, r.z - meZ), f = far ? far(uid, r) : null, v = f != null ? f : Math.max(0, Math.min(1, 1.15 - d / 24));
+      const d = Math.hypot(r.x - meX, r.z - meZ), f = far ? far(uid, r, d) : null, v = f != null ? f : Math.max(0, Math.min(1, 1.15 - d / 24));
       for (const el of p.els) el.volume = Math.max(0, Math.min(1, v * voiceVol));
     }
   }

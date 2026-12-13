@@ -1,7 +1,8 @@
 // 캐릭터 꾸미기: 머리 모양·머리 색·상의·하의·장신구를 진짜 3D 메시로 Folk(js/v/folk.js) 위에 입힌다.
 // look = {hs 머리 모양, hc 머리 색, top 상의, tc 상의 색, bot 하의, bc 하의 색, bd 수염, fr 앞머리·ln 길이(생머리·똥머리·포니테일만), ow 외투·oc 외투 색,
-//   pl 바지 길이(0 딱 맞게·1 길게 끌림), ew 안경(acc.js EYEWEAR)·ec 테 색, ch 목걸이(없음·얇은·굵은), wt 시계(없음·디지털·아날로그)·wm 철/금·wb 가죽/금속 줄}
-// 문자열로는 숫자 20자리(머리 모양 2자리 + 나머지 한 자리씩 + 끝 = 판 5). 옛 판의 장신구 비트 acc(1 선글라스·2 금목걸이·4 시계)는 ew 2·ch 1·wt 2 로 읽는다.
+//   ew 안경(acc.js EYEWEAR)·ec 테 색, ch 목걸이(없음·얇은·굵은), wt 시계(없음·디지털·아날로그)·wm 철/금·wb 가죽/금속 줄}
+// 문자열로는 숫자 22자리(머리 모양·상의 색·하의 색·외투 색 2자리 + 나머지 한 자리씩 + 끝 = 판 6). 색 셋은 같은 목록 COLORS 번호.
+// 판 5(20자리)는 바지 길이 pl 을 버리고 외투 색을 옛 OUTER_COLORS 번호 → COLORS 번호(OC_OLD)로 읽는다. 옛 판의 장신구 비트 acc(1 선글라스·2 금목걸이·4 시계)는 ew 2·ch 1·wt 2 로 읽는다.
 // 옛 판: 14자리 끝 4·12자리 끝 3(외투 없음), 10자리 끝 2 → V2, 끝 1(Long Buzz Cut 이 있던 목록) → V1 → V2, 옛 7·9자리는 OLD_HS → V1 → V2. presence 행 `look`·P2P `lk` 로 남에게 보낸다.
 // 상의·외투 몸통과 소매는 js/clothes.js(거리 함수로 만든 매끈한 메시, 어깨 공과 소매가 같은 회전축이라 이음새가 없다).
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
@@ -10,7 +11,6 @@ import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
 import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt } from './clothes.js';
 import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
 export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
-export const PLENS = [{ k: 'reg', n: '딱 맞게' }, { k: 'long', n: '길게 끌리게' }];
 
 export const HAIRS = [
   { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'curly', n: '뽀글머리' }, { k: 'slick', n: '올빽' },
@@ -35,23 +35,28 @@ export const TOPS = [{ k: 'tee', n: '티셔츠' }, { k: 'tank', n: '난닝' }, {
 export const BOTTOMS = [{ k: 'pants', n: '바지' }, { k: 'skirt', n: '치마' }, { k: 'none', n: '없음' }];
 export const OUTERS = [{ k: 'none', n: '없음' }, { k: 'trench', n: '트렌치코트' }, { k: 'puffer', n: '패딩' }, { k: 'cardigan', n: '가디건' }, { k: 'jumper', n: '점퍼' }];
 export const ORDER = { top: [4, 0, 1, 2, 3], bot: [2, 0, 1], ow: [0, 1, 2, 3, 4] };
-// 외투 색: 커피(트렌치)·베이지·빨강·네이비·카키·회색·검정·크림
-export const OUTER_COLORS = ['#6F4E37', '#C8A97E', '#C62828', '#1F2A44', '#4B5320', '#9A9A9A', '#1A1A1A', '#EFE9DC'];
-export const outerDefColor = (ow) => OUTER_DEF[OUTERS[ow]?.k] ?? 0;
-export const CLOTH = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000'];
+// 상의·외투·하의가 같이 쓰는 색 13개: 옛 옷 색 8 + 옛 외투 색 중 겹치지 않는 5(커피·카멜·네이비·올리브·크림). 번호는 저장된 look 과 맞아야 해서 뒤에만 붙인다
+export const COLORS = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000', '#6F4E37', '#C8A97E', '#1F2A44', '#4B5320', '#EFE9DC'];
+export const CLOTH = COLORS;
+// 판 5 이전 외투 색(커피·베이지·빨강·네이비·카키·회색·검정·크림) → COLORS 번호
+const OC_OLD = [8, 9, 0, 10, 11, 6, 7, 12];
+export const outerDefColor = (ow) => OUTER_DEF[OUTERS[ow]?.k] ?? 8;
 
 const clampI = (v, n) => { v = Math.floor(+v || 0); return v >= 0 && v < n ? v : 0; };
 export function normLook(o) {
   o = o || {};
   if (o.acc != null && o.ew == null) o = { ...o, ew: o.acc & 1 ? 2 : 0, ch: o.acc & 2 ? 1 : 0, wt: o.acc & 4 ? 2 : 0 }; // 옛 장신구 비트
-  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), bd: clampI(o.bd, BEARDS.length), fr: clampI(o.fr, FRINGES.length), ln: clampI(o.ln, LENGTHS.length), ow: clampI(o.ow, OUTERS.length), oc: clampI(o.oc, OUTER_COLORS.length), pl: clampI(o.pl, PLENS.length), ew: clampI(o.ew, EYEWEAR.length), ec: clampI(o.ec, EYE_COLORS.length), ch: clampI(o.ch, CHAINS.length), wt: clampI(o.wt, WATCHES.length), wm: clampI(o.wm, WMETALS.length), wb: clampI(o.wb, WBANDS.length) };
+  if (o.ocOld != null) o = { ...o, oc: OC_OLD[o.ocOld] ?? 8 }; // 옛 외투 색 번호
+  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, COLORS.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, COLORS.length), bd: clampI(o.bd, BEARDS.length), fr: clampI(o.fr, FRINGES.length), ln: clampI(o.ln, LENGTHS.length), ow: clampI(o.ow, OUTERS.length), oc: clampI(o.oc, COLORS.length), ew: clampI(o.ew, EYEWEAR.length), ec: clampI(o.ec, EYE_COLORS.length), ch: clampI(o.ch, CHAINS.length), wt: clampI(o.wt, WATCHES.length), wm: clampI(o.wm, WMETALS.length), wb: clampI(o.wb, WBANDS.length) };
 }
-export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.bd}${l.fr}${l.ln}${l.ow}${l.oc}${l.pl}${l.ew}${l.ec}${l.ch}${l.wt}${l.wm}${l.wb}5`; }; // 끝 5 = 지금 판
+const p2 = (v) => String(v).padStart(2, '0');
+export const encode = (l) => { l = normLook(l); return `${p2(l.hs)}${l.hc}${l.top}${p2(l.tc)}${l.bot}${p2(l.bc)}${l.bd}${l.fr}${l.ln}${l.ow}${p2(l.oc)}${l.ew}${l.ec}${l.ch}${l.wt}${l.wm}${l.wb}6`; }; // 끝 6 = 지금 판
 export function decode(s) {
-  if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9}|[0-9]{10}|[0-9]{12}|[0-9]{14}|[0-9]{20})$/.test(s)) return null;
+  if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9}|[0-9]{10}|[0-9]{12}|[0-9]{14}|[0-9]{20}|[0-9]{22})$/.test(s)) return null;
   const d = [...s].map(Number);
-  if (s.length === 20) return d[19] === 5 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], bd: d[7], fr: d[8], ln: d[9], ow: d[10], oc: d[11], pl: d[12], ew: d[13], ec: d[14], ch: d[15], wt: d[16], wm: d[17], wb: d[18] }) : null;
-  if (s.length === 14) return d[13] === 4 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8], fr: d[9], ln: d[10], ow: d[11], oc: d[12] }) : null;
+  if (s.length === 22) return d[21] === 6 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4] * 10 + d[5], bot: d[6], bc: d[7] * 10 + d[8], bd: d[9], fr: d[10], ln: d[11], ow: d[12], oc: d[13] * 10 + d[14], ew: d[15], ec: d[16], ch: d[17], wt: d[18], wm: d[19], wb: d[20] }) : null;
+  if (s.length === 20) return d[19] === 5 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], bd: d[7], fr: d[8], ln: d[9], ow: d[10], ocOld: d[11], ew: d[13], ec: d[14], ch: d[15], wt: d[16], wm: d[17], wb: d[18] }) : null;
+  if (s.length === 14) return d[13] === 4 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8], fr: d[9], ln: d[10], ow: d[11], ocOld: d[12] }) : null;
   if (s.length === 12 && d[11] === 3) return normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8], fr: d[9], ln: d[10] });
   if (s.length === 12) return null;
   // 판 2 번호로 맞춘 뒤 V2 로
@@ -64,10 +69,10 @@ const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.ch
 // 꾸민 적 없는 사람·로봇: uid 로 정해지는 기본 모양
 export function defaultLook(seed) {
   const h = hash(seed);
-  return normLook({ hs: (h % HAIRS.length), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % 4, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0, fr: (h >>> 28) % 3, ln: (h >>> 30) % 2, ow: (h >>> 5) % 6 === 0 ? 1 + ((h >>> 9) % 4) : 0, oc: (h >>> 13) % OUTER_COLORS.length });
+  return normLook({ hs: (h % HAIRS.length), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % 4, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0, fr: (h >>> 28) % 3, ln: (h >>> 30) % 2, ow: (h >>> 5) % 6 === 0 ? 1 + ((h >>> 9) % 4) : 0, ocOld: (h >>> 13) % 8 });
 }
 // 겉에 보이는 윗옷 색(외투 > 상의 > 맨몸 흰색): 사람 목록·미니맵 얼굴 테두리
-export const topColor = (l) => { l = normLook(l); return l.ow ? OUTER_COLORS[l.oc] : TOPS[l.top].k === 'none' ? '#FFFFFF' : CLOTH[l.tc]; };
+export const topColor = (l) => { l = normLook(l); return l.ow ? COLORS[l.oc] : TOPS[l.top].k === 'none' ? '#FFFFFF' : COLORS[l.tc]; };
 
 // ── 재질·도움 ──
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.62, metalness: o.m ?? 0, side: o.side ?? THREE.FrontSide });
@@ -104,7 +109,7 @@ function topParts(k, color, f) {
 const outerParts = (k, color, f) => { const P = { body: f.body, armL: f.armL, armR: f.armR }; return outerMeshes(k, color).map(([p, o]) => [P[p], o]); };
 
 // covered: 상의(후드티)·외투가 허리를 덮으면 벨트·치마 허리띠는 숨긴다
-function bottomParts(k, color, f, covered, long) {
+function bottomParts(k, color, f, covered) {
   const out = [], m = M(color, { r: 0.8 });
   if (k === 'none') return out;
   const add = (g, mm = m, p, r) => { const o = new THREE.Mesh(g, mm); if (p) o.position.set(...p); if (r) o.rotation.set(...r); out.push([f.body, o]); return o; };
@@ -113,7 +118,7 @@ function bottomParts(k, color, f, covered, long) {
     if (!covered) add(geo('band', () => new THREE.TorusGeometry(rAt(YW) + 0.006, 0.01, 8, 28)), M(shade(color, 0.8), { r: 0.7 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
     return out;
   }
-  for (const [p, o] of pantsMeshes(long, color)) out.push([f[p], o]);
+  for (const [p, o] of pantsMeshes(color)) out.push([f[p], o]);
   if (covered) return out;
   add(geo('belt', () => new THREE.TorusGeometry(pantsWaist(YW) + 0.006, 0.0105, 8, 36)), M(color === '#000000' ? '#6b4423' : '#262626', { r: 0.5 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
   add(geo('buckle', () => new THREE.BoxGeometry(0.03, 0.022, 0.01)), M('#cfc7b0', { r: 0.3, m: 0.8 }), [0, YW, pantsWaist(YW) + 0.016]);
@@ -137,7 +142,7 @@ export function dress(f, look) {
   const L = normLook(look), all = [];
   for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
-  all.push(...topParts(TOPS[L.top].k, CLOTH[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, CLOTH[L.bc], f, TOPS[L.top].k === 'hoodie' || L.ow > 0, L.pl === 1), ...outerParts(OUTERS[L.ow].k, OUTER_COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
+  all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, TOPS[L.top].k === 'hoodie' || L.ow > 0), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {
     for (const [p, o] of all) {

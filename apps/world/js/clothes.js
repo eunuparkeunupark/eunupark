@@ -148,7 +148,7 @@ export function topMeshes(k, color) {
 }
 
 // ── 외투 ── (상의 위·하의 위에 입는다. 여유를 더 두고 어깨 공·소매도 더 굵게)
-export const OUTER_DEF = { trench: 0, puffer: 2, cardigan: 5, jumper: 4 }; // 고를 때 처음 색(OUTER_COLORS 번호)
+export const OUTER_DEF = { trench: 8, puffer: 0, cardigan: 6, jumper: 11 }; // 고를 때 처음 색(look.js COLORS 번호)
 const OUT = {
   // 트렌치코트: 무릎까지 A 라인, 앞 V 로 열린 넓은 라펠, 더블 단추, 허리 벨트, 어깨 견장, 소맷부리 끈
   trench: () => {
@@ -248,15 +248,14 @@ export function outerMeshes(k, color) {
 
 // ── 바지 ── 허리 밴드(벨트 고리)·지퍼 덮개 박음질·앞 주머니 입구·뒤 덧댄 주머니·옆 솔기,
 // 가랑이 아래로는 두 다리 사이 골(앞뒤 가운데)이 밑단까지 이어지고 밑단 가운데가 살짝 갈라진다. 다리마다 조금 도톰하게.
-// long = 길게: 밑단이 바닥까지 내려와 발등을 덮고 아래쪽에 주름이 겹겹이 쌓인다(질질 끌림)
 const YW = 0.2;
-const PANTS = (long) => () => {
-  const hem = long ? 0.004 : 0.045, yc = 0.165; // 밑단·가랑이
-  const prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + (long ? 0.036 * ss(0.15, 0.03, y) : 0.004 * ss(0.12, 0.05, y));
+const PANTS = () => {
+  const hem = 0.045, yc = 0.165; // 밑단·가랑이
+  const prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.004 * ss(0.12, 0.05, y);
   const crease = (x, y) => ss(yc + 0.01, yc - 0.03, y) * Math.exp(-((x / 0.009) ** 2)); // 다리 사이 골(0..1)
   const leg = (x, y) => ss(yc + 0.01, yc - 0.02, y) * 0.004 * (1 - Math.exp(-((x / 0.05) ** 2))); // 다리마다 둥글게
-  const notch = (x) => hem + (long ? 0.008 : 0.015) * Math.exp(-((x / 0.012) ** 2)); // 밑단 가운데 갈라짐
-  const bunch = (x, y, z) => (long ? 0.0036 * Math.sin(y * 210 + Math.sin(Math.atan2(x, z) * 3) * 1.5) * ss(0.12, 0.03, y) : 0.0009 * Math.sin(y * 170 + x * 20) * ss(0.15, 0.06, y));
+  const notch = (x) => hem + 0.015 * Math.exp(-((x / 0.012) ** 2)); // 밑단 가운데 갈라짐
+  const bunch = (x, y, z) => 0.0009 * Math.sin(y * 170 + x * 20) * ss(0.15, 0.06, y);
   const bandIn = (x, y) => Math.abs(y - (YW - 0.002)) - 0.014;
   const backPk = (x, y, z) => Math.max(Math.abs(Math.abs(arcX(x, -z)) - 0.062) - 0.03 + (0.16 - y) * 0.12, Math.abs(y - 0.13) - 0.032, z);
   const f = (x, y, z) => {
@@ -283,14 +282,14 @@ const PANTS = (long) => () => {
       k *= 1 - 0.15 * line(Math.abs(y - (YW - 0.05) - Math.abs(ax) * 0.25), 0.002) * ss(0.13, 0.1, Math.abs(ax)); // 뒤 요크
     }
     k *= 1 - 0.25 * line(Math.abs(z) - 0, 0.0018) * (rad > 0.1 ? 1 : 0); // 옆 솔기
-    if (y < hem + 0.012 + (long ? 0 : 0)) k *= 0.88; // 밑단 접은 단
+    if (y < hem + 0.012) k *= 0.88; // 밑단 접은 단
     return k;
   };
-  return mesh(f, [-0.24, -0.01, -0.24, 0.24, 0.26, 0.24], H * 0.85, { ring: 0, ao: long ? 1.1 : 0.8, tint });
+  return mesh(f, [-0.24, -0.01, -0.24, 0.24, 0.26, 0.24], H * 0.85, { ring: 0, ao: 0.8, tint });
 };
 // 바지 몸통 메시 + 벨트 고리 자리. covered 면 벨트 없음(look.js 가 벨트·버클을 붙임)
-export function pantsMeshes(long, color) {
-  const g = keep('pants:' + (long ? 1 : 0), PANTS(!!long));
+export function pantsMeshes(color) {
+  const g = keep('pants', PANTS);
   return [['body', new THREE.Mesh(g, fabric(color, { knit: 4, amt: 0.00045, r: 0.86 }))]];
 }
 export const pantsWaist = (y) => rAt(y) + 0.016;

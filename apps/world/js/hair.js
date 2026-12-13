@@ -512,8 +512,9 @@ export function loadLib(k) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals(); g.userData.shared = true;
     // 두피 덮개: 방위 칸의 머리선(앞 이마는 너무 내려오지 않게)
-    const hl = (phi) => { const f = ((phi + PI) / (2 * PI)) * nc - 0.5, i0 = Math.floor(f), t = f - i0, a = cap[((i0 % nc) + nc) % nc], b = cap[(((i0 + 1) % nc) + nc) % nc]; const h = a + (b - a) * t; return Math.abs(phi) < 1.0 ? Math.max(h, 0.5) : h; };
-    const c = shell({ hl: (p) => hl(p) + 0.04, thick: () => 0.0015, shade: 0.32 }, 64, 40); // 머리통 바로 위(머리카락은 위 변환으로 늘 이보다 바깥) if (c.attributes.uv) c.deleteAttribute('uv'); c.userData.shared = true;
+    const hl = (phi) => { const f = ((phi + PI) / (2 * PI)) * nc - 0.5, i0 = Math.floor(f), t = f - i0, a = cap[((i0 % nc) + nc) % nc], b = cap[(((i0 + 1) % nc) + nc) % nc]; const h = a + (b - a) * t; const w = ss(1.35, 0.75, Math.abs(phi)); return h + (Math.max(h, 0.75) - h) * w; }; // 앞(이마 쪽)은 껍질을 높이 올려 앞머리 사이로 어두운 띠가 안 보이게
+    const c = shell({ hl: (p) => hl(p) + 0.04, thick: () => 0.0015, shade: 0.55 }, 64, 40); // 머리통 바로 위(머리카락은 위 변환으로 늘 이보다 바깥)
+    if (c.attributes.uv) c.deleteAttribute('uv'); c.userData.shared = true;
     const G = { g, cap: c }; LIB.set(k, G); return G;
   });
   p.catch(() => LIB.delete(k));

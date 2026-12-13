@@ -419,7 +419,10 @@ export async function start(store) {
     paintMic();
   });
   // ── 미니맵(오른쪽 아래, N) ──
-  const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, extra: pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })) });
+  const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
+  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 },
+    ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
+  const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, extra: pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })) });
   const mmDir = new THREE.Vector3();
   // 로비에서 정한 대로(기본 켬) 시작한다
   if (micPref()) { micBtn.disabled = true; net.setMic(true).finally(() => { micBtn.disabled = false; paintMic(); }); }
@@ -757,7 +760,8 @@ export async function start(store) {
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
-    net.mixAudio(P.x, P.z, (uid, r) => (r.cc ? concert.farVol(P.x, P.z) : null));
+    { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
+      net.mixAudio(P.x, P.z, (uid, r, d) => (r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null)); }
     sound.setBgmNear(concert.bgmK(P.x, P.z));
     concert.update(dt, perf && !controls.I.touch ? aimNdc() : perf ? { x: 0, y: 0 } : null);
     // 소리: 듣는 위치, 발소리, 차
