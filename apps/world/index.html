@@ -228,7 +228,7 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 /* 입장 로비(js/lobby.js) + 캐릭터 수정(js/lookui.js): 밤 분수 광장 위에 제목·이름 칸·버튼, 진한 그림자 */
 #lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
 #lobby>*{pointer-events:auto}
-html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
+html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #danceBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
 .hl{display:inline-block;padding:.02em .16em .06em;font-family:Outfit,Montserrat,Inter,sans-serif;font-weight:700;line-height:1;color:#fff}
 .hl.k{background:#000}.hl.g{background:#6AA84F}
 .lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -343,14 +343,32 @@ html.lobby #cc{display:none!important}
 .wp-small{width:min(320px,calc(100vw - 32px))}
 .wp-sub{margin:-6px 0 14px;color:#777;font-size:13px}
 .wp-row{display:flex;gap:10px}.wp-row .wp-btn{flex:1}
-.wp-emote{width:min(560px,calc(100vw - 32px))}
-.wp-emos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.wp-emo{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;border-radius:16px;background:#f4f4f4;padding:14px 6px 10px;font:inherit;font-size:12px;font-weight:700;color:#111;cursor:pointer}
-.wp-emo:hover{background:#e9f3e4}
-.wp-emo svg{width:40px;height:40px}
-.wp-emo .key{position:absolute;left:8px;top:6px;font-style:normal;font-size:11px;color:#999}
-.touch .wp-emo .key{display:none}
-@media (max-width:520px){.wp-emos{grid-template-columns:repeat(3,1fr)}}
+/* 캡처(js/capture.js): 흰 테두리 폴라로이드 + 아래 비율 칩·다운로드 */
+#snap{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font-family:Inter,"Asta Sans",system-ui,sans-serif}
+#snap[hidden]{display:none}
+.sn-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.sn-flash.go{animation:snFlash .45s ease-out}
+@keyframes snFlash{0%{opacity:.95}100%{opacity:0}}
+.sn-photo{background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.35);transform:rotate(-2.2deg)}
+.sn-photo.in{animation:snIn .5s cubic-bezier(.2,1.3,.4,1)}
+@keyframes snIn{0%{transform:scale(1.25) rotate(0deg);opacity:0}100%{transform:rotate(-2.2deg);opacity:1}}
+.sn-photo canvas{display:block}
+.sn-bar{display:flex;flex-direction:column;align-items:center;gap:12px}
+.sn-rat{display:flex;gap:12px}
+.sn-rat button{height:36px;min-width:70px;padding:0 14px;border:0;border-radius:999px;background:#fff;color:#333;font:600 19px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.sn-rat button.on{font-weight:900;color:#000}
+.sn-dl{height:58px;padding:0 24px;border:0;border-radius:12px;background:#fff;color:#000;font:900 26px "Asta Sans",Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.sn-dl:active,.sn-rat button:active{transform:scale(.96)}
+.touch .sn-dl{height:50px;font-size:22px}
+/* 이모트·댄스 휠(js/emote.js): 흰 팔각형 8조각 */
+.wp-wheel{width:min(440px,calc(100vw - 24px),calc(100vh - 24px));aspect-ratio:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.28))}
+.wp-oct{width:100%;height:100%;display:block}
+.wp-wedge{fill:#fff;stroke:#ececec;stroke-width:1.2;cursor:pointer;transition:fill .08s}
+.wp-wg:hover .wp-wedge{fill:#eef6ea}
+.wp-wl{font:900 17px "Asta Sans",Inter,system-ui,sans-serif;text-anchor:middle;fill:#111;pointer-events:none}
+.wp-wk{font:800 10px Inter,system-ui,sans-serif;text-anchor:middle;fill:#b5b5b5;pointer-events:none}
+.touch .wp-wk{display:none}
+.wp-wc{font:900 15px Montserrat,Inter,sans-serif;text-anchor:middle;fill:#cfcfcf;pointer-events:none}
 </style>
 </head>
 <body>
@@ -366,9 +384,17 @@ html.lobby #cc{display:none!important}
   <button type="button" class="tbtn" id="chatBtn" title="Chat" aria-label="Chat">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
   </button>
+  <button type="button" class="tbtn kb" id="snapBtn" title="Capture (C)" aria-label="Capture">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+    <i class="key">C</i>
+  </button>
   <button type="button" class="tbtn kb" id="emoBtn" title="Emote (E)" aria-label="Emote">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14a4.5 4.5 0 0 0 8 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>
     <i class="key">E</i>
+  </button>
+  <button type="button" class="tbtn kb" id="danceBtn" title="Dance (R)" aria-label="Dance">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+    <i class="key">R</i>
   </button>
   <button type="button" class="tbtn kb" id="mic" aria-pressed="false" title="Mic off (M)" aria-label="Microphone">
     <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7"/><path d="M19 11a7 7 0 0 1-1.2 3.9M5 11a7 7 0 0 0 11.3 5.5M12 19v3M3 3l18 18"/></svg>
@@ -379,7 +405,7 @@ html.lobby #cc{display:none!important}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
     <i class="key">N</i>
   </button>
-  <button type="button" class="tbtn kb" id="setBtn" title="Settings (Tab)" aria-label="Settings">
+  <button type="button" class="tbtn kb" id="setBtn" title="Settings (I)" aria-label="Settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     <i class="key">I</i>
   </button>

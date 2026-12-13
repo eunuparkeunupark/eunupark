@@ -1,12 +1,14 @@
 // 공원 자전거: 둘레길 안쪽 가장자리와 길가에 세워 둔 자전거(PC 24·모바일 14대, 자리는 모두에게 같음).
 // Shift 로 타고 내린다. 타면 W 페달(가속)·S 브레이크·A/D 핸들, 놓으면 천천히 선다. 길 위 최고 11 m/s, 잔디 7 m/s.
 // 동기화: 타는 사람 P2P 상태의 bk(자전거 번호)·bc(크랭크 각)·ln(기울기), 내리면 P2P 이벤트 bike {id,x,z,ry}.
+// 뒷자리: 누가 탄 자전거 옆에서 Shift → 짐받이 방석에 앉아(P2P 상태 bp = 자전거 번호, 포즈 'bike2') 그 자전거를 따라간다. 운전자가 내리면 같이 내린다.
 // 아무도 안 탄 채 2분이 지나면 제자리로 돌아간다(각자 계산).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 export const SEAT_Y = 0.4;   // 탄 사람(앉은 포즈) 몸을 이만큼 올린다 → 안장 높이
 export const RIDER_Z = -0.14; // 탄 사람 자리(자전거 가운데 기준 뒤로)
+export const PASS_Y = 0.22, PASS_Z = -0.5; // 뒷자리(짐받이 방석)에 탄 사람 자리
 export const BB = { y: 0.3, z: -0.02, r: 0.17 }; // 페달 축(높이·앞뒤)·크랭크 길이
 const WR = 0.34, WB = 0.52; // 바퀴 반지름, 축 위치(±z)
 const PARK_LEAN = -0.12; // 세워 둔 자전거는 받침대 쪽(왼쪽)으로 살짝 기움
@@ -49,7 +51,7 @@ function bodyGeo(c) { // 프레임·안장·뒤 흙받기·체인
   ];
   const ring = new THREE.TorusGeometry(0.085, 0.012, 6, 20); ring.rotateY(Math.PI / 2); ring.translate(0.065, BB.y, BB.z); p.push(paint(ring, '#7d8288'));
   const fend = new THREE.TorusGeometry(WR + 0.03, 0.03, 4, 16, Math.PI * 0.55); fend.scale(1, 1, 1); fend.rotateY(Math.PI / 2); fend.rotateX(-Math.PI * 0.1); fend.translate(0, WR, -WB); p.push(paint(fend, c));
-  const rack = box(0.16, 0.015, 0.3, 0, WR + 0.34, -WB + 0.02, '#2a2a2a'); p.push(rack, tube([0.07, WR + 0.33, -WB + 0.15], [0.05, WR, -WB], 0.007, '#2a2a2a', 4), tube([-0.07, WR + 0.33, -WB + 0.15], [-0.05, WR, -WB], 0.007, '#2a2a2a', 4));
+  const rack = box(0.16, 0.015, 0.3, 0, WR + 0.34, -WB + 0.02, '#2a2a2a'); p.push(rack, box(0.2, 0.05, 0.3, 0, WR + 0.37, -WB + 0.02, '#1d1d1d'), tube([0.12, WR, -WB], [0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([-0.12, WR, -WB], [-0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([0.07, WR + 0.33, -WB + 0.15], [0.05, WR, -WB], 0.007, '#2a2a2a', 4), tube([-0.07, WR + 0.33, -WB + 0.15], [-0.05, WR, -WB], 0.007, '#2a2a2a', 4));
   return mergeGeometries(p);
 }
 function frontGeo(c) { // 포크·핸들(조향축 기준 원점, 자전거 z=0.38 에 둔다)
@@ -141,6 +143,12 @@ export function createBikes({ scene, map, mobile, loop }) {
     near(x, z, taken) {
       let best = null, bd = 1.6;
       for (const b of list) { if (b.rider || taken.has(b.id)) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }
+      return best;
+    },
+    // 누가 탄 자전거(뒷자리 빈 것) 1.6m 안
+    nearBack(x, z, me, takenBack) {
+      let best = null, bd = 1.6;
+      for (const b of list) { if (!b.rider || b.rider === me || takenBack.has(b.id)) continue; const d = Math.hypot(b.x - x, b.z - z); if (d < bd) { bd = d; best = b; } }
       return best;
     },
     mount(b, uid) { R.id = b.id; R.v = 0; R.steer = 0; R.crank = b.crank; R.lean = 0; b.rider = uid; return { x: b.x, z: b.z, ry: b.ry }; },

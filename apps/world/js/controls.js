@@ -24,7 +24,8 @@ export function createControls({ canvas, touchRoot, on }) {
     else if (k === 'q') fire('crossL');
     else if (k === 'e') fire('crossR');
     else if (k === 'Shift') fire('sit');
-    else if (k === 'c') fire('clap');
+    else if (k === 'c') fire('snap');
+    else if (k === 'r') fire('dance');
     else if (k === 'm') fire('mic');
     else if (k === 'n') fire('map');
     else if (k === 'Enter') { e.preventDefault(); fire('chat'); }

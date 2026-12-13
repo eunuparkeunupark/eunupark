@@ -377,3 +377,21 @@ function cricket(x, z) {
   const mix = AC.createGain(); mix.gain.value = 0.5; am.connect(amg).connect(mix.gain);
   o.connect(mix).connect(g).connect(p); o.start(t0); am.start(t0); o.stop(t0 + 0.36); am.stop(t0 + 0.36);
 }
+// 카메라 셔터 찰칵: 짧은 기계음 두 번(앞 막·뒤 막) + 작은 금속 울림
+export function shutter(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2.5, 30, 1.2), t = AC.currentTime;
+  nz(p, t, 0.035, 'highpass', 2600, 0.7 * vol, 0.8); tn(p, t, 1800, 900, 0.03, 0.12 * vol, 'square');
+  nz(p, t + 0.075, 0.05, 'bandpass', 1500, 0.55 * vol, 1.4); tn(p, t + 0.075, 1100, 600, 0.04, 0.1 * vol, 'square');
+}
+// 흐느낌(우는 이모트): 숨을 들이켜는 짧은 노이즈 + 떨리는 낮은 목소리
+export function sob(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 25, 1.2), t = AC.currentTime;
+  nz(p, t, 0.18, 'bandpass', 1200, 0.18, 1.5, 2200);
+  const o = AC.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(330, t + 0.2); o.frequency.exponentialRampToValueAtTime(240, t + 0.65);
+  const v = AC.createOscillator(), vg = AC.createGain(); v.frequency.value = 9; vg.gain.value = 18; v.connect(vg).connect(o.frequency);
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t + 0.2); g.gain.exponentialRampToValueAtTime(0.09, t + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+  o.connect(f).connect(g).connect(p); o.start(t + 0.2); v.start(t + 0.2); o.stop(t + 0.75); v.stop(t + 0.75);
+}

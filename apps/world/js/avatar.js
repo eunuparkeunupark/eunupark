@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { makeCan } from './cat.js';
-import { BB, SEAT_Y, RIDER_Z } from './bikes.js';
+import { BB, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
 import { fistGeo, ORIENT, gestureOf } from './fist.js';
 
 const S = 2.0; // Folk 는 키 0.9
+const DANCE_K = new Set(['dumchit', 'robot', 'shuffle', 'floss', 'disco', 'wave', 'hiproll']);
+const tearGeo = new THREE.SphereGeometry(0.022, 8, 6), tearMat = new THREE.MeshStandardMaterial({ color: '#7fc4ff', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.85 });
 const TORSO = ['#4a7fc1', '#e87373', '#6aa84f', '#f2c94c', '#8e6cc9', '#e69138', '#3c9d9b', '#d65c8f', '#5b6770', '#ffffff'];
 const HAIR = ['none', 'side', 'bob', 'curly', 'beret', 'bandana', 'none', 'side'];
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -52,6 +54,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const browBar = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.017, 0.02), black); m.position.set(sd * 0.075, 0.088, 0.178); m.visible = false; head.add(m); m.userData.sd = sd; return m; });
   const browArc = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14, Math.PI), black); m.position.set(sd * 0.075, 0.075, 0.18); m.rotation.x = -0.35; m.visible = false; head.add(m); return m; });
   let chalk = null;
+  const tears = [], tearPool = [], tv = new THREE.Vector3();
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   // 젖음 표현을 위해 재질은 사람마다 따로(색·거칠기를 바꿔도 남에게 번지지 않게)
   // 몸(Folk)과 옷(look.js)만. 옷을 갈아입으면 다시 모은다
@@ -155,7 +158,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       f.footR.position.set(0.09, 0.035 + Math.max(0, s) * 0.04, 0.03 - s * 0.09 + sit * 0.12);
       root.position.y = sit * 0.33; root.position.z = 0; root.position.x = 0; // z 는 수영 포즈가 매 프레임 다시 정한다(안 되돌리면 몸이 미끄러져 사라짐)
       // 앉으면 발을 몸 앞 아래에 붙여 세우고(발끝이 위), 좌우를 번갈아 페달 밟듯 천천히 올렸다 내렸다(여유 있게 까딱)
-      const sf = st.pose === 'bike' ? 0 : sit;
+      const sf = st.pose === 'bike' || st.pose === 'bike2' ? 0 : sit;
       f.footL.rotation.x = 0; A.ftRx = 0;
       if (sf > 0.01) {
         const w = A.t * 2.4;
@@ -325,6 +328,11 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         f.footR.position.set(0.1, (BB.y + r * Math.cos(c) - ry0) / S + 0.02, (BB.z + r * Math.sin(c) - RIDER_Z) / S);
         lx = rx = -1.2; lz = 0.28; rz = -0.28; body.rotation.x += 0.12;
       }
+      if (ps === 'bike2') { // 뒷자리: 두 발은 뒷바퀴 축 발판, 두 손은 앞 사람 허리를 잡는다
+        const ry0 = PASS_Y + root.position.y, fy = (0.34 - ry0) / S + 0.02, fz = (-0.52 - PASS_Z) / S + 0.03;
+        f.footL.position.set(-0.1, fy, fz); f.footR.position.set(0.1, fy, fz); f.footL.rotation.x = 0; A.ftRx = 0;
+        lx = rx = -1.25; lz = 0.3; rz = -0.3; body.rotation.x += 0.1;
+      }
       if (ps === 'fly') { const q = Math.sin(A.t * 18); lx = -2.7 + q * 0.5; rx = -2.7 - q * 0.5; lz = 0.7; rz = -0.7; f.footL.position.z += q * 0.12; f.footR.position.z -= q * 0.12; }
       // 이모트: 춤(손 위아래 번갈아 + 골반 좌우), 뻐큐·따봉·역따봉(오른팔 앞으로 + 손가락), 목긋기(손을 목 앞에서 옆으로 긋기)
       const em = ps.startsWith('emo:') ? ps.slice(4) : '';
@@ -348,11 +356,59 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         let tlx = ax + sw, trx = ax - sw, tlz = -0.28 - 0.08 * dip, trz = 0.28 + 0.08 * dip;
         tlx += (-2.65 + 0.2 * Math.sin(Math.PI * 2 * bt) - tlx) * raise; trx += (-2.65 - 0.2 * Math.sin(Math.PI * 2 * bt) - trx) * raise; tlz += (-0.45 - tlz) * raise; trz += (0.45 - trz) * raise;
         lx += (tlx - lx) * u; rx += (trx - rx) * u; lz += (tlz - lz) * u; rz += (trz - rz) * u;
-        A.nod = (0.13 * dip - 0.04) * u; A.nodZ = 0.06 * w * u;
+        A.nod = (0.3 * dip - 0.08) * u; A.nodZ = 0.08 * w * u;
       } else if (em === 'middle') { rx += (-1.5 - rx) * ein; rz += (0.42 - rz) * ein; fing = 1; brow = 'angry'; body.rotation.x += 0.09 * ein; twist -= 0.18 * ein; } // 팔을 앞으로 쭉 내밀어 손이 턱 앞·보는 사람 쪽
       else if (em === 'up') { const b = Math.sin(eT * 9) * 0.05 * ein; rx += (-1.1 + b - rx) * ein; rz += (0.9 - rz) * ein; fing = 1; brow = 'raise'; }
       else if (em === 'down') { rx += (-0.8 - rx) * ein; rz += (0.75 - rz) * ein; fing = -1; brow = 'sad'; }
       else if (em === 'throat') { const u = Math.min(1, Math.max(0, (eT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); rx += (-0.95 - rx) * ein; rz += (-1.0 + q * 1.7 - rz) * ein; brow = 'angry'; } // 턱 아래에서 옆으로 긋기
+      else if (em === 'cry') { // 고개 숙이고 두 손으로 눈을 가리고 어깨를 들썩이며 엉엉(눈물 방울은 아래)
+        const sob = Math.abs(Math.sin(eT * 9)), u = ein;
+        rx += (-2.25 + sob * 0.06 - rx) * u; lx += (-2.25 + sob * 0.06 - lx) * u; rz += (-0.95 - rz) * u; lz += (0.95 - lz) * u;
+        body.rotation.x += (0.2 + sob * 0.05) * u; body.position.y += sob * 0.012 * u; A.nod = (0.42 + sob * 0.05) * u; A.nodZ = Math.sin(eT * 2.2) * 0.06 * u; brow = 'sad';
+      } else if (em === 'hello') { const w = Math.sin(eT * 11); rx += (-2.55 - rx) * ein; rz += (0.55 + w * 0.35 - rz) * ein; brow = 'raise'; A.nodZ = w * 0.05 * ein; }
+      else if (em === 'laugh') { // 배를 잡고 뒤로 젖혔다 앞으로 꺾이며 깔깔
+        const b = Math.abs(Math.sin(eT * 13)), lean = Math.sin(Math.min(1, eT / 1.2) * Math.PI);
+        lx += (-0.55 - lx) * ein; rx += (-0.55 - rx) * ein; lz += (0.75 - lz) * ein; rz += (-0.75 - rz) * ein;
+        body.rotation.x += (-0.18 * (1 - lean) + 0.3 * lean + b * 0.05) * ein; body.position.y += b * 0.015 * ein; A.nod = (-0.3 * (1 - lean) + 0.2 * lean - b * 0.08) * ein; brow = 'raise';
+      } else if (DANCE_K.has(em)) {
+        const bt = eT / 0.545, u = Math.min(1, eT / 0.4), sp = Math.PI * bt, fl = f.footL.position, fr = f.footR.position;
+        let tlx = lx, tlz = lz, trx = rx, trz = rz;
+        if (em === 'dumchit') { // 둠칫둠칫: 박마다 '둠'(크게 내려앉고) '칫'(작게) 어깨 들썩, 주먹 쥔 팔을 앞에서 펌프, 고개 끄덕
+          const ph = (bt * 2) % 1, big = Math.floor(bt * 2) % 2 === 0, dip = Math.exp(-ph * 7) * (big ? 1 : 0.55), side = Math.floor(bt / 2) % 2 ? 1 : -1;
+          body.position.y -= 0.05 * dip * u; body.rotation.z += 0.07 * side * u; twist += 0.18 * side * u; body.position.x = 0.025 * side * u;
+          tlx = -0.95 + dip * 0.35; trx = -0.95 + dip * 0.35; tlz = 0.3; trz = -0.3; A.nod = (0.2 * dip - 0.03) * u; A.nodZ = -0.06 * side * u;
+          (side > 0 ? fr : fl).y += dip * 0.03 * u;
+        } else if (em === 'robot') { // 로봇: 반 박마다 딱딱 끊기는 자세(직각 팔·고개 꺾기)
+          const P8 = [[-1.57, 0, 0, 0, 0, 0], [-1.57, 0, -1.57, 0, 0.35, 0.1], [0, 0, -1.57, 0, -0.35, -0.1], [-3.1, -0.1, 0, 0, 0, 0.2], [-1.57, 1.2, -1.57, -1.2, 0, 0], [0, 0, -3.1, 0.1, 0.5, 0.15], [-0.8, -0.6, -2.3, 0.6, -0.5, -0.15], [-1.57, 0, -1.57, 0, 0, 0]];
+          const n = Math.floor(bt * 2), fr2 = bt * 2 - n, k = Math.min(1, fr2 / 0.1), a = P8[(n + 7) % 8], b = P8[n % 8], m = (i) => a[i] + (b[i] - a[i]) * k;
+          tlx = m(0); tlz = -0.08 - m(1) * 0.5; trx = m(2); trz = 0.08 + m(3) * 0.5; twist += m(4) * u; A.nod = m(5) * u; A.nodZ = (n % 3 - 1) * 0.12 * u;
+          body.position.y -= (1 - k) * 0.012 * u;
+        } else if (em === 'shuffle') { // 러닝맨: 한 발은 뒤로 미끄러지고 다른 발은 무릎을 들어 앞으로, 팔은 번갈아 펌프
+          const s1 = Math.sin(sp), c1 = Math.cos(sp);
+          fl.z += 0.13 * s1 * u; fr.z -= 0.13 * s1 * u; fl.y += Math.max(0, c1) * 0.09 * u; fr.y += Math.max(0, -c1) * 0.09 * u;
+          body.position.y -= Math.abs(s1) * 0.03 * u; body.rotation.x += 0.08 * u;
+          tlx = -0.7 - 0.55 * s1; trx = -0.7 + 0.55 * s1; tlz = -0.25; trz = 0.25; A.nod = 0.06 * Math.abs(c1) * u;
+        } else if (em === 'floss') { // 플로스: 두 팔을 옆으로 같이 흔들며 하나는 앞·하나는 뒤로 엇갈리고, 엉덩이는 반대로
+          const s1 = Math.sin(sp * 2), c1 = Math.cos(sp * 2), side = Math.sign(Math.sin(sp)) || 1;
+          tlz = 0.25 + 0.55 * s1; trz = -0.25 + 0.55 * s1; tlx = 0.45 * side; trx = -0.45 * side;
+          body.position.x = -0.05 * s1 * u; body.rotation.z += 0.08 * s1 * u; twist += 0.12 * c1 * u; body.position.y -= Math.abs(c1) * 0.015 * u;
+        } else if (em === 'disco') { // 디스코: 오른손 검지 대각선 위 ↗ 박, 아래 몸 앞으로 ↙ 박, 왼손은 허리, 골반 좌우
+          const up = Math.floor(bt) % 2 === 0, k = Math.min(1, (bt % 1) / 0.15), w = Math.sin(sp);
+          const a = up ? [-0.5, -0.65] : [-2.6, 0.6], b = up ? [-2.6, 0.6] : [-0.5, -0.65];
+          trx = a[0] + (b[0] - a[0]) * k; trz = a[1] + (b[1] - a[1]) * k; tlx = -0.25; tlz = -0.5;
+          body.position.x = 0.035 * w * u; body.rotation.z -= 0.07 * w * u; twist += (up ? -0.15 : 0.2) * u; body.position.y -= Math.abs(w) * 0.02 * u;
+          (w > 0 ? fl : fr).z += 0.04 * Math.abs(w) * u; A.nod = (up ? -0.1 : 0.12) * u;
+        } else if (em === 'wave') { // 바디 웨이브: 머리 위로 든 두 팔이 물결, 가슴·골반이 차례로 앞뒤
+          const w1 = Math.sin(sp), w2 = Math.sin(sp - 1.2);
+          tlx = -2.5 + 0.35 * w2; trx = -2.5 + 0.35 * w1; tlz = -0.35 - 0.2 * w1; trz = 0.35 + 0.2 * w2;
+          body.rotation.x += 0.14 * w1 * u; body.position.y -= (0.5 + 0.5 * w2) * 0.03 * u; A.nod = 0.16 * Math.sin(sp + 1.2) * u; body.rotation.z += 0.05 * w2 * u;
+        } else { // 실룩샐룩: 손은 허리 옆, 골반을 크게 원 그리며 돌리고 무릎을 굽혔다 폄
+          const a2 = sp, cx = Math.cos(a2), sx = Math.sin(a2);
+          tlx = -0.15; trx = -0.15; tlz = -0.45; trz = 0.45;
+          body.position.x = 0.05 * cx * u; body.rotation.z += -0.12 * cx * u; twist += 0.22 * sx * u; body.rotation.x += 0.06 * sx * u; body.position.y -= (0.5 + 0.5 * sx) * 0.03 * u; A.nod = 0.05 * sx * u; A.nodZ = 0.1 * cx * u;
+        }
+        lx += (tlx - lx) * u; rx += (trx - rx) * u; lz += (tlz - lz) * u; rz += (trz - rz) * u;
+      }
       // 칠판: 분필을 든 손을 판 쪽으로(그리는 중이면 손을 작게 돌린다)
       const ck = /^chalk(\d)(d?)$/.exec(ps);
       if (ck) { const w = ck[2] ? 1 : 0; rx = -1.75 + Math.sin(A.t * 14) * 0.12 * w; rz = -0.2 + Math.cos(A.t * 14) * 0.1 * w;
@@ -360,6 +416,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         chalk.material.color.set(['#f4f4ee', '#f59ab6', '#f3d36b', '#6d6d6d'][+ck[1]] || '#fff'); }
       if (chalk) chalk.visible = !!ck;
       A.fing = fing; A.brow = brow;
+      A.crying = em === 'cry' && eT > 0.35;
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;
@@ -373,7 +430,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const ey = blink.t > 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
-      head.rotation.x += (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - head.rotation.x) * Math.min(1, dt * 12); // 수영 중에는 고개를 들어 얼굴을 물 위로
+      A.hx = (A.hx || 0) + (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - (A.hx || 0)) * Math.min(1, dt * 12); head.rotation.x = A.hx; // 수영 중에는 고개를 들어 얼굴을 물 위로(끄덕임·맞음은 아래에서 매 프레임 더함)
       if (A.hurtT > 0 && A.hurtZ !== 'body') { const q = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5) * (A.hurtP || 1); head.rotation.x -= 0.5 * q; head.rotation.z += (A.hurtS || 0) * 0.3 * q; }
       if (A.nod) { head.rotation.x += A.nod; head.rotation.z += A.nodZ || 0; }
       if (A.dizK > 0.02) { head.rotation.z += Math.sin(A.t * 3.2) * 0.18 * A.dizK; head.rotation.x += Math.cos(A.t * 3.2) * 0.1 * A.dizK; }
@@ -395,6 +452,20 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       // 눈썹: 화남 \ /, 슬픔 / \, 놀람 ∩ ∩
       for (const m of browBar) { m.visible = A.brow === 'angry' || A.brow === 'sad'; m.rotation.z = (A.brow === 'angry' ? 0.42 : -0.32) * m.userData.sd; m.position.y = A.brow === 'angry' ? 0.08 : 0.09; }
       for (const m of browArc) m.visible = A.brow === 'raise';
+      // 눈물: 우는 동안 두 눈에서 번갈아 방울이 맺혀 떨어진다(g 기준 좌표, 중력)
+      if (A.crying || tears.length) {
+        A.tearT = (A.tearT || 0) - dt;
+        if (A.crying && A.tearT <= 0 && eyes.length) {
+          A.tearT = 0.11; const e = eyes[(A.tearI = (A.tearI || 0) + 1) % eyes.length];
+          g.updateMatrixWorld(true); const p = e.getWorldPosition(tv); g.worldToLocal(p);
+          const m = tearPool.pop() || new THREE.Mesh(tearGeo, tearMat); m.position.copy(p); m.scale.set(1, 1.5, 1); g.add(m);
+          tears.push({ m, vx: (p.x > 0 ? 1 : -1) * (0.15 + Math.random() * 0.2), vy: 0.35 + Math.random() * 0.3, vz: 0.35 + Math.random() * 0.25, t: 0 });
+        }
+        for (let i = tears.length - 1; i >= 0; i--) {
+          const q = tears[i]; q.t += dt; q.vy -= 4 * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt;
+          if (q.t > 0.9 || q.m.position.y < 0.02) { g.remove(q.m); tearPool.push(q.m); tears.splice(i, 1); }
+        }
+      }
       // 손가락: 몸(g) 기준 위(1)·아래(-1)를 가리키게 손 local 방향을 맞춘다
       const gs = A.fing ? gestureOf(A.emo) : '';
       fist.visible = !!gs; handR.visible = !gs;
