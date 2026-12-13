@@ -1,4 +1,4 @@
-// 설정 창(Tab 으로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
+// 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
 const KEY = 'epw.set';
 const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true };
@@ -79,10 +79,11 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     open = false; root.hidden = true;
     controls.relock && controls.relock(); // 닫는 클릭 안에서 바로 다시 잠근다(Esc 로 닫으면 브라우저가 막아서 다음 클릭에)
   }
-  // Tab 으로 열고 닫는다(잠겨 있었으면 닫을 때 다시 잠금). Esc 는 열려 있을 때 닫기만
+  // I 로 열고 닫는다(잠겨 있었으면 닫을 때 다시 잠금). Esc 는 열려 있을 때 닫기만
   addEventListener('keydown', (e) => {
-    if (e.key !== 'Tab' && !(e.key === 'Escape' && open)) return;
-    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && !root.contains(document.activeElement)) return;
+    const isI = (e.key === 'i' || e.key === 'I') && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (!isI && !(e.key === 'Escape' && open)) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
     e.preventDefault();
     if (e.repeat) return;
     open ? close() : show();

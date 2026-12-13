@@ -14,7 +14,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ── 도형 ──
 // 몸통 옷: 반지름 prof(y), 밑단 hem 에서 평평하게 끊고 top 위는 둥근 지붕(머리 속). zk < 1 이면 앞뒤로 조금 넓게
-function body(prof, hem, top = 0.43) {
+// 허리를 덮는 옷(밑단이 허리띠보다 아래)은 밑단 바로 위 고리만 바지·치마 바깥까지 살짝 벌려 바지가 뚫고 나오지 않게(덮인 바지는 그 위로 안쪽으로 줄어듦, PANTS 의 cover)
+export const PANTS_ENV = (y) => rAt(Math.max(0.06, y)) + 0.021 + 0.022 * ss(0.185, 0.06, y);
+const SKIRT_R = (y) => rAt(0.2) + 0.006 + (0.205 - rAt(0.2) - 0.006) * Math.min(1, Math.max(0, (0.2 - y) / 0.155));
+export const UNDER_ENV = (y) => Math.max(PANTS_ENV(y), SKIRT_R(y)) + 0.003;
+function body(prof0, hem, top = 0.43) {
+  const prof = hem < 0.18 ? (y) => { const p = prof0(y); const w = ss(hem + 0.014, hem + 0.004, y); return w > 0 ? Math.max(p, p + (UNDER_ENV(y) - p) * w) : p; } : prof0;
   const rTop = prof(top);
   return (x, y, z) => {
     const rad = Math.hypot(x, z);
@@ -343,7 +348,7 @@ export function outerMeshes(k, color) {
   if (k === 'varsity') {
     const alt = new THREE.MeshStandardMaterial({ color: VARSITY_ALT(color), roughness: 0.8 });
     const prof = (y) => rAt(Math.max(0.06, y)) + 0.017 - 0.005 * ss(0.2, 0.185, y);
-    for (const y of [0.17, 0.181]) { const o = new THREE.Mesh(keep('vs' + y, () => new THREE.TorusGeometry(prof(y) + 0.0022, 0.0024, 6, 48)), alt); o.position.y = y; o.rotation.x = Math.PI / 2; out.push(['body', o]); }
+    for (const y of [0.17, 0.181]) { const o = new THREE.Mesh(keep('vs' + y, () => new THREE.TorusGeometry(Math.max(prof(y), y < 0.179 ? UNDER_ENV(y) : 0) + 0.0022, 0.0024, 6, 48)), alt); o.position.y = y; o.rotation.x = Math.PI / 2; out.push(['body', o]); }
     for (const y of [0.428, 0.44]) { const o = new THREE.Mesh(keep('vc' + y, () => new THREE.TorusGeometry(0.1145, 0.0022, 6, 40)), alt); o.position.y = y; o.rotation.x = Math.PI / 2; out.push(['body', o]); }
     const pr = (y) => prof(y) + 0.008 * ss(0.19, 0.25, y) * (1 - ss(0.34, 0.43, y));
     for (const y of [0.395, 0.345, 0.295, 0.245, 0.195]) at(keep('snap', () => sph(0.0062)), metal, 0, y, 0.003, pr);
@@ -369,7 +374,7 @@ const PANTS = (o = {}) => {
   const bunch = (x, y, z) => 0.0009 * Math.sin(y * 170 + x * 20) * ss(0.15, 0.06, y);
   const bandIn = (x, y) => Math.abs(y - (YW - 0.002)) - 0.014;
   const backPk = (x, y, z) => Math.max(Math.abs(Math.abs(arcX(x, -z)) - 0.062) - 0.03 + (0.16 - y) * 0.12, Math.abs(y - 0.13) - 0.032, z);
-  const f = (x, y, z) => {
+  const f0 = (x, y, z) => {
     const rad = Math.hypot(x, z), top = YW + 0.013;
     let d = y > top ? Math.hypot(Math.max(0, rad - prof(top)), (y - top) * 3) - 0.0001 : rad - prof(y);
     d = Math.max(d, notch(x) - y);
@@ -378,6 +383,13 @@ const PANTS = (o = {}) => {
     d = smin(d, Math.max(bandIn(x, y), rad - prof(YW) - 0.004), 0.003); // 허리 밴드
     d = smin(d, Math.max(backPk(x, y, z), rad - prof(y) - 0.0035), 0.002); // 뒤 주머니
     return d;
+  };
+  // cover: 위에 덮는 옷의 밑단 높이. 그 위로는 몸에 붙은 얇은 통으로 줄여 옷 안에 숨긴다
+  const f = o.cover == null ? f0 : (x, y, z) => {
+    const w = ss(o.cover - 0.002, o.cover + 0.004, y);
+    if (w <= 0) return f0(x, y, z);
+    const thin = Math.max(Math.hypot(x, z) - rAt(Math.max(0.06, y)) - 0.003, y - YW - 0.01, notch(x) - y);
+    return w >= 1 ? thin : f0(x, y, z) * (1 - w) + thin * w;
   };
   const line = (v, w) => Math.exp(-((v / w) ** 2));
   const tint = (x, y, z) => {
@@ -406,8 +418,9 @@ const PKIND = { pants: {}, slacks: { hem: 0.03, wide: 0.022, press: 1 }, jogger:
 const PMAT = { pants: { knit: 4, amt: 0.00045, r: 0.86 }, slacks: { knit: 2, amt: 0.00012, r: 0.7 }, jogger: { knit: 1, amt: 0.0005, r: 0.92 }, shorts: { knit: 4, amt: 0.00045, r: 0.86 } };
 // 바지 몸통 메시 + 벨트 고리 자리. covered 면 벨트 없음(look.js 가 벨트·버클을 붙임)
 export const PANTS_KINDS = Object.keys(PKIND);
-export function pantsMeshes(color, k = 'pants') {
-  const g = keep('pants:' + k, () => PANTS(PKIND[k]));
+export const COVER_HEM = { hoodie: 0.165, sweat: 0.165, turtle: 0.175, trench: 0.03, puffer: 0.15, cardigan: 0.115, jumper: 0.165, blazer: 0.095, denim: 0.16, varsity: 0.165 };
+export function pantsMeshes(color, k = 'pants', cover = null) {
+  const g = keep('pants:' + k + ':' + cover, () => PANTS({ ...PKIND[k], cover }));
   return [['body', new THREE.Mesh(g, fabric(color, PMAT[k]))]];
 }
 export const pantsWaist = (y) => rAt(y) + 0.016;

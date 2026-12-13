@@ -8,7 +8,7 @@
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
-import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt, LONG_TOPS } from './clothes.js';
+import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt, LONG_TOPS, COVER_HEM } from './clothes.js';
 export { LONG_TOPS };
 import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
 export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
@@ -117,16 +117,19 @@ function topParts(k, color, f) {
 const outerParts = (k, color, f) => { const P = { body: f.body, armL: f.armL, armR: f.armR }; return outerMeshes(k, color).map(([p, o]) => [P[p], o]); };
 
 // covered: 상의(후드티)·외투가 허리를 덮으면 벨트·치마 허리띠는 숨긴다
-function bottomParts(k, color, f, covered) {
+function bottomParts(k, color, f, coverHem) {
+  const covered = coverHem != null;
   const out = [], m = M(color, { r: 0.8 });
   if (k === 'none') return out;
   const add = (g, mm = m, p, r) => { const o = new THREE.Mesh(g, mm); if (p) o.position.set(...p); if (r) o.rotation.set(...r); out.push([f.body, o]); return o; };
   if (k === 'skirt') {
-    add(geo('skirt', () => new THREE.CylinderGeometry(rAt(YW) + 0.006, 0.205, 0.155, 30, 1, true)), M(color, { r: 0.8, side: THREE.DoubleSide }), [0, YW - 0.0775, 0]);
+    // 덮는 옷이 있으면 그 밑단 바로 위에서 잘라 옷 안에서 치마가 뚫고 나오지 않게
+    const top = covered ? Math.min(YW, coverHem + 0.006) : YW, rTop = rAt(YW) + 0.006 + (0.205 - rAt(YW) - 0.006) * (YW - top) / 0.155, hgt = top - 0.045;
+    if (hgt > 0.01) add(geo('skirt' + top, () => new THREE.CylinderGeometry(rTop, 0.205, hgt, 30, 1, true)), M(color, { r: 0.8, side: THREE.DoubleSide }), [0, top - hgt / 2, 0]);
     if (!covered) add(geo('band', () => new THREE.TorusGeometry(rAt(YW) + 0.006, 0.01, 8, 28)), M(shade(color, 0.8), { r: 0.7 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
     return out;
   }
-  for (const [p, o] of pantsMeshes(color, k)) out.push([f[p], o]);
+  for (const [p, o] of pantsMeshes(color, k, coverHem)) out.push([f[p], o]);
   if (k === 'jogger') { // 벨트 대신 허리 끈
     const cm = M('#f4f4f4', { r: 0.6 });
     if (!covered) for (const x of [-0.018, 0.018]) add(geo('jcord', () => new THREE.CylinderGeometry(0.0035, 0.0035, 0.06, 6)), cm, [x, YW - 0.035, pantsWaist(YW - 0.035) + 0.006], [-0.15, 0, x * 4]);
@@ -155,7 +158,7 @@ export function dress(f, look) {
   const L = normLook(look), all = [];
   for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
-  all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, ['hoodie', 'sweat', 'turtle'].includes(TOPS[L.top].k) || L.ow > 0), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
+  all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, L.ow > 0 ? COVER_HEM[OUTERS[L.ow].k] : COVER_HEM[TOPS[L.top].k] ?? null), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {
     for (const [p, o] of all) {

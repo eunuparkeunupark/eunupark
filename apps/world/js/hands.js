@@ -134,8 +134,8 @@ export function createHands(camera, torso) {
         L.position.x += -0.03 + 0.05 * w - raise * 0.08; R.position.x += 0.03 + 0.05 * w + raise * 0.08; L.position.z -= 0.05 * raise; R.position.z -= 0.05 * raise;
         g.position.y = -0.02 * dip; g.position.x = -0.015 * w; }
       else if (em === 'middle' || em === 'up' || em === 'down') {
-        const ty = em === 'down' ? -0.1 : -0.04, tz = -0.55;
-        R.position.x += (0.1 - R.position.x) * ein; R.position.y += (ty - R.position.y) * ein; R.position.z += (tz - R.position.z) * ein;
+        const ty = em === 'down' ? -0.1 : -0.04, tz = em === 'middle' ? -0.5 : -0.55;
+        R.position.x += ((em === 'middle' ? 0.05 : 0.1) - R.position.x) * ein; R.position.y += (ty - R.position.y) * ein; R.position.z += (tz - R.position.z) * ein;
         digit.visible = true; R.userData.hand.visible = false; digit.geometry = fistGeo(gestureOf(em), -1);
         digit.position.copy(R.position); digit.quaternion.copy(ORIENT.first[em]); digit.scale.setScalar(1.6 * (0.6 + 0.4 * ein));
       } else if (em === 'throat') { const u = Math.min(1, Math.max(0, (emT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); R.position.set(-0.22 + q * 0.5, -0.3, -0.42); R.rotation.set(0.1, 0, Math.PI / 2 * 0.6); }

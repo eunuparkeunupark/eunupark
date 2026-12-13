@@ -1,5 +1,5 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭 Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Alt(또는 V) 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, F 전체화면, Enter 채팅(Tab 은 설정 창, settings.js).
+// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭 Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Tab 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, F 전체화면, Enter 채팅(I 는 설정 창, settings.js).
 import { prefs } from './settings.js';
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
@@ -9,14 +9,12 @@ export function createControls({ canvas, touchRoot, on }) {
   document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; document.documentElement.classList.toggle('locked', I.locked); if (I.locked && api) api.wasLocked = false; });
   document.addEventListener('mousemove', (e) => { if (!I.locked) return; const k = SENS * prefs.sens; I.yaw -= (e.movementX || 0) * k; I.pitch -= (e.movementY || 0) * k * (prefs.invY ? -1 : 1); });
   const fire = (name) => on[name] && on[name]();
-  let altAlone = false;
 
   const isTyping = () => I.typing || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') { e.preventDefault(); return; } // 설정 창(settings.js 가 받음)
+    if (e.key === 'Tab') { e.preventDefault(); if (!e.repeat && !isTyping()) fire('view'); return; } // 시점 전환
     if (isTyping()) return;
-    if (e.key === 'Alt') { e.preventDefault(); if (!e.repeat) altAlone = true; return; }
-    altAlone = false;
+    if (e.key === 'Alt') { e.preventDefault(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (e.repeat) { keys.add(k); return; }
@@ -26,7 +24,6 @@ export function createControls({ canvas, touchRoot, on }) {
     else if (k === 'q') fire('crossL');
     else if (k === 'e') fire('crossR');
     else if (k === 'Shift') fire('sit');
-    else if (k === 'v') fire('view');
     else if (k === 'c') fire('clap');
     else if (k === 'm') fire('mic');
     else if (k === 'n') fire('map');
@@ -37,8 +34,7 @@ export function createControls({ canvas, touchRoot, on }) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     keys.delete(k);
     if (k === 'Shift') fire('sitUp');
-    if (e.key === 'Alt') { e.preventDefault(); if (altAlone && !isTyping()) fire('view'); }
-    altAlone = false;
+    if (e.key === 'Alt') e.preventDefault();
   });
   addEventListener('blur', () => keys.clear());
 
