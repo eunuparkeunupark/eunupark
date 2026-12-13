@@ -47,11 +47,11 @@ Use ONLY exercise ids from the library you are given; the athlete has no other e
 Method:
 1. The athlete's goals come ranked (#1 matters most) with weekly set targets per muscle, key exercises and exercises to avoid, all worked out already. Follow them: hit each target as closely as the time allows, include at least one exercise from every key group, never use an avoided exercise, and follow each goal's rule. Higher-ranked goals win when time is short.
 2. Weekly hard sets: use the targets given; muscles without a target get 6-10. Count a secondary muscle as half a set. Train each priority muscle on at least 2 days and avoid hitting the same muscle hard on back-to-back days. Keep push/pull and knee/hip balance.
-3. Rep ranges: strength 3-6, size 6-12 (isolation 10-15), power and jumps 3-5 explosive reps, core holds in seconds such as "30s". Explosive and heavy compounds first in a day, isolation last.
+3. Reps: use each exercise's rep range from the library. Small muscles (side and rear delts, calves, forearms) grow with light weight and 12-20 reps, never 6; heavy barbell lifts 5-12; jumps 3-8 explosive reps; holds in seconds such as "30s". Explosive and heavy compounds first in a day, isolation last.
 4. Time: a set of 3-6 reps or a jump costs 3 minutes with rest, 7-14 reps 2.5, 15+ reps or holds 2, plus a 5-minute warm-up. Never exceed the session length; use exactly the requested number of exercises per day and cut sets (at least 1) when time is tight.
 5. Level: beginners 2-3 sets of simple, stable moves; advanced athletes more volume and harder variations.
 6. Use the athlete profile: pick starting loads for their sex, age, height and body weight and level (about 2 reps in reserve), and avoid moves that conflict with their injuries or limits.
-7. kg is the load: per dumbbell for dumbbell moves (must be one of the dumbbells they own), total bar weight for barbell moves (never above their maximum), machine stack weight for machines, 0 for bodyweight.
+7. kg is the load: per dumbbell for dumbbell moves (must be one of the dumbbells they own), total bar weight for barbell moves (never above their maximum), machine stack weight for machines, 0 for bodyweight. Every dumbbell, barbell or cable exercise needs kg > 0: a weight this athlete can lift for the given reps with about 2 reps left (lighter for more reps).
 Before answering, check your plan against steps 2-4 and fix it.
 Reps is a short string such as "8", "12", "30s" or "5/leg". Keep every reason short, concrete and in English; when it helps, give numbers such as "Chest 8 → 14 sets/week".
 Answer only with the JSON object.`;
@@ -133,7 +133,10 @@ module.exports = async (req, res) => {
     const cleanEx = (x, withWhy, keepAvoid) => {
       const id = String((x && x.id) || '');
       if (!EX[id] || !canDo(id, gear) || (!keepAvoid && tg.avoid.includes(id))) return null;
-      const o = { id, sets: Math.max(1, Math.min(6, parseInt(x.sets, 10) || 3)), reps: String(x.reps == null ? '10' : x.reps).slice(0, 8) || '10', kg: COACH.snapKg(id, x.kg, EX[id], dumbbells, barMax) };
+      let reps = String(x.reps == null ? '10' : x.reps).slice(0, 8) || '10', kg = x.kg;
+      // 모델이 준 반복·무게는 운동별 범위로 맞춘다(사용자가 지금 가진 플랜은 그대로 두고 제안으로 고친다)
+      if (!keepAvoid) { const f = COACH.fitDose(id, reps, kg); reps = f.reps; kg = f.kg; }
+      const o = { id, sets: Math.max(1, Math.min(6, parseInt(x.sets, 10) || 3)), reps, kg: COACH.snapKg(id, kg, EX[id], dumbbells, barMax) };
       if (withWhy) o.why = String(x.why || '').slice(0, 240);
       return o;
     };
@@ -159,7 +162,8 @@ module.exports = async (req, res) => {
     const ok = (id) => canDo(id, gear) && !tg.avoid.includes(id);
     if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'The AI coach is not set up yet (missing ANTHROPIC_API_KEY).' });
 
-    const lib = LIB.filter((r) => ok(r[0])).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}`).join('\n');
+    const repTxt = (id) => { const r = COACH.repRange(id); return `${r.lo}-${r.hi}${r.unit}`; };
+    const lib = LIB.filter((r) => ok(r[0])).map(([id, name, p, s]) => `${id}: ${name} — primary ${p.join('/')}${s.length ? `, secondary ${s.join('/')}` : ''}; reps ${repTxt(id)}`).join('\n');
     const athlete = [profile.sex, profile.age && `${profile.age} years`, profile.height && `${profile.height} cm`, profile.weight && `${profile.weight} kg`].filter(Boolean).join(', ') || 'not given';
     const dbList = COACH.dumbbellList(dumbbells);
     const dbText = !gear.includes('db') ? '' : !dumbbells ? 'Dumbbells: weights not given (suggest sensible loads).' : dumbbells.mode === 'adjustable'
@@ -171,7 +175,7 @@ module.exports = async (req, res) => {
       return `#${r + 1} ${G.label}${g.detail ? ` (${g.detail})` : ''}. ${G.rule}${keys.length ? ` Key exercises (one from each): ${keys.join('; ')}.` : ''}`;
     }).join('\n') : '#1 General fitness';
     const tgTxt = Object.entries(tg.muscles).sort((x, y) => x[1].rank - y[1].rank || y[1].lo - x[1].lo).map(([m, v]) => `${m} ${v.lo}-${v.hi}`).join(', ');
-    const head = `Athlete goals, ranked:\n${goalTxt}\n${tgTxt ? `Weekly set targets: ${tgTxt}. The #1 goal's main muscle on at least ${Math.min(3, n)} days.\n` : ''}${tg.avoid.length ? `Never use: ${tg.avoid.join(', ')}.\n` : ''}${other ? `Other training each week: ${other}. Count it in the weekly load.\n` : ''}\nAthlete: ${athlete}. Level: ${LEVELS[level]}.${profile.notes ? ` Injuries or limits: ${profile.notes}.` : ''}\nSession length: ${minutes} minutes.\nEquipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.${dbText ? `\n${dbText}` : ''}${barMax ? `\nBarbell: at most ${barMax} kg total.` : ''}\n\nExercise library (id: name — muscles):\n${lib}\n\n`;
+    const head = `Athlete goals, ranked:\n${goalTxt}\n${tgTxt ? `Weekly set targets: ${tgTxt}. The #1 goal's main muscle on at least ${Math.min(3, n)} days.\n` : ''}${tg.avoid.length ? `Never use: ${tg.avoid.join(', ')}.\n` : ''}${other ? `Other training each week: ${other}. Count it in the weekly load.\n` : ''}\nAthlete: ${athlete}. Level: ${LEVELS[level]}.${profile.notes ? ` Injuries or limits: ${profile.notes}.` : ''}\nSession length: ${minutes} minutes.\nEquipment owned: ${gear.length ? gear.map((g) => GEAR[g]).join(', ') : 'none (bodyweight only)'}. Nothing else is available, so use only exercises from the library below.${dbText ? `\n${dbText}` : ''}${barMax ? `\nBarbell: at most ${barMax} kg total.` : ''}\n\nExercise library (id: name — muscles; rep range):\n${lib}\n\n`;
     const LIBEX = {}; LIB.forEach(([id, , p, sec]) => { LIBEX[id] = { p, s: sec }; });
     const report = (plan) => {
       const a = COACH.analyse(plan, LIBEX);
@@ -234,6 +238,17 @@ module.exports = async (req, res) => {
         used.add(x.di + ':' + x.i);
         out.push({ day: LETTERS[x.di], slot: x.i + 1, type: 'swap', to, reason: `${EX[x.id].name} works against "${g.label}". ${EX[alt].name} fits your goals better.` });
       });
+      // 반복이 그 운동 범위를 벗어난 칸(예: 사이드 레터럴 레이즈 6회) → 같은 운동, 반복·무게만 바꾸는 제안
+      let doses = 0;
+      pl.forEach((d, di) => d.slots.forEach((x, i) => {
+        if (!x || doses >= 2 || used.has(di + ':' + i)) return;
+        const f = COACH.fitDose(x.id, x.reps, x.kg); if (!f.changed) return;
+        const rg = COACH.repRange(x.id), was = parseInt(x.reps, 10) || 0, now = parseInt(f.reps, 10) || 0, unit = rg.unit === 's' ? ' seconds' : ' reps';
+        const to = { id: x.id, sets: x.sets, reps: f.reps, kg: COACH.snapKg(x.id, f.kg, EX[x.id], dumbbells, barMax) };
+        const load = x.kg > 0 && to.kg !== x.kg ? ` at ${to.kg} kg instead of ${x.kg} kg` : '';
+        used.add(di + ':' + i); doses++;
+        out.push({ day: LETTERS[di], slot: i + 1, type: 'dose', to, reason: `${was}${unit} is too ${now > was ? 'few' : 'many'} for ${EX[x.id].name}: ${f.reps}${rg.unit === 's' ? '' : ' reps'}${load} (best ${rg.lo}-${rg.hi}${unit}).` });
+      }));
       return out.map(({ _cur, ...s }) => s);
     };
     // 모델 제안 중 상위 목표의 핵심 운동을 빼 버리는 것은 버린다

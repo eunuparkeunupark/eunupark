@@ -143,6 +143,17 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const gl8 = await page.evaluate(() => [...document.querySelectorAll('.goal .gl')].map((e) => e.textContent).join('|'));
     await page.click('#genBtn'); await page.click('#pfSkip'); await page.waitForTimeout(500);
     const st = await page.evaluate(() => document.getElementById('status').textContent);
+    // 반복 범위·앞모습 그림·사람 윤곽
+    const dose = await page.evaluate(() => {
+      const a = COACH.fitDose('lateral_raise', '6', 10), b = COACH.fitDose('plank', '30s', 0), c = COACH.fitDose('bulgarian_split', '5/leg', 20);
+      const ids = Object.keys(EX), poses = new Set(window.exercisePoseIds);
+      return { a, b: b.reps, c: c.reps, missing: ids.filter((id) => !poses.has(id)), same: exerciseSVG('lateral_raise') === exerciseSVG('front_raise'),
+        sil: !!document.querySelector('#bodyFig .sil') && !!document.querySelector('#bodyFig clipPath') };
+    });
+    await page.click('.slot >> nth=0'); await page.fill('#edSearch', 'side'); await page.waitForTimeout(100);
+    await page.click('#edList [data-id="lateral_raise"]'); const best = await page.evaluate(() => document.getElementById('edBest').textContent); await page.click('#edClose');
+    rec('F13 반복 범위: 사이드 레터럴 레이즈 6회 → 15회·더 가벼운 무게, 버티기·"/leg" 는 그대로 형식 유지, 편집기에 "Best 12–20 reps", 모든 운동에 그림, 사이드 레터럴은 프런트 레이즈와 다른 앞모습, 목표 그림은 사람 윤곽(clipPath)',
+      dose.a.reps === '15' && dose.a.kg < 10 && dose.b === '30s' && dose.c === '10/leg' && !dose.missing.length && !dose.same && dose.sil && best === 'Best 12–20 reps', { dose, best });
     await page.reload(); await page.waitForTimeout(1500);
     const closed = await page.evaluate(() => document.getElementById('wk').hidden && getComputedStyle(document.querySelector('.panel')).display === 'none');
     rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 옛 글 목표는 버리고 옛 arms 는 이두·삼두로, 뒤 그림에서 엉덩이 고름, 플랜이 있으면 다시 열 때 메뉴는 닫힘, 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st) && mig === 'Bigger biceps|Bigger triceps' && gl8 === 'Bigger biceps|Bigger triceps|Glutes' && closed, { reqs, errors, local, st, mig, gl8, closed }); await ctx.close(); }
