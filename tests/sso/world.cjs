@@ -97,8 +97,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.click('#lbBack').catch(() => {}); await page.waitForTimeout(300);
     await page.click('#lbGo').catch(() => {});
     await page.waitForFunction(() => !!window.__world, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(1500);
-    rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음), 캐릭터 수정 → 탭 4개·카드, 입장하면 공원',
-      lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && ed.editor && ed.tabs === 4 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
+    rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음), 캐릭터 수정 → 탭 5개(머리·상의·외투·하의·장신구)·카드, 입장하면 공원',
+      lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && ed.editor && ed.tabs === 5 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     rec('W1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 World, 3D 공원 시작',
@@ -112,10 +112,10 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       JSON.stringify(others.remote) === '["u0"]' && others.tags.some((t) => t === 'James') && !others.tags.some((t) => /@/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
       && (await writes(page)).some((w) => /^set:world_signals\/[^|]+\|data,from,to,ts$/.test(w)), { others, w: await writes(page) });
     const log0 = await page.evaluate(() => document.querySelector('.chat-log').textContent);
-    await page.keyboard.press('Tab'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    await page.keyboard.press('Enter'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
     const chat = await page.evaluate(() => Object.entries(window.__fdb.docs).filter(([k]) => /^world_chat\//.test(k)).map(([, v]) => v));
     const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);
-    rec('W4 채팅: 지난 메시지 보임, Tab → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
+    rec('W4 채팅: 지난 메시지 보임, Enter → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
       /James: 안녕/.test(log0) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
@@ -126,12 +126,12 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.press('Alt'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
     rec('W5 W 로 걷고 Alt 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
-    // Esc 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 Esc 로 닫힘
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    // Tab 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 Tab 으로 닫힘
+    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
     const set1 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); const open = !r.hidden; f.value = 110; f.dispatchEvent(new Event('input', { bubbles: true })); return { open, txt: r.querySelector('[data-v=fov]').textContent, fov: window.__world.camera.fov, n: r.querySelectorAll('[data-k]').length }; });
-    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
     const set2 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); f.value = 70; f.dispatchEvent(new Event('input', { bubbles: true })); return { closed: r.hidden, saved: JSON.parse(localStorage.getItem('epw.set') || '{}').fov }; });
-    rec('W16 Esc → 설정 창(소리·마이크·감도·FOV…), FOV 110 = Quake Pro 가 카메라에 반영, Esc 로 닫힘', set1.open && set1.txt === 'Quake Pro' && set1.fov === 110 && set1.n >= 10 && set2.closed && set2.saved === 70, { set1, set2 });
+    rec('W16 Tab → 설정 창(소리·마이크·감도·FOV…), FOV 110 = Quake Pro 가 카메라에 반영, Tab 으로 닫힘', set1.open && set1.txt === 'Quake Pro' && set1.fov === 110 && set1.n >= 10 && set2.closed && set2.saved === 70, { set1, set2 });
     // 책상 광장 의자: Shift 로 앉고(presence 에 의자 자리), 다시 Shift 로 책상 반대쪽으로 일어남
     const sit = await page.evaluate(async () => {
       const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];

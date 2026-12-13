@@ -6,7 +6,7 @@
 // (그때는 Firestore 위치로 10초마다만 움직인다). mesh 라서 동시 접속 ~10명 정도가 적당하다.
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
-const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,12}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
+const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,16}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
 const sid = () => Math.random().toString(36).slice(2, 10);
 
 export function createNet({ store, getState, onChange, onMessage }) {

@@ -191,12 +191,13 @@ const STYLES = {
   // 올빽(Kabbit Slicked Back): 이마 위로 크게 부풀었다가 뒤로 넘어가는 다발이 빼곡하다. 귀는 드러남. 앞 이마 위는 큰 다발 두 줄로 풍성하게
   slick() {
     const hl = table([[0, 0.5], [0.5, 0.48], [0.9, 0.32], [1.25, 0.16], [1.5, 0.0], [1.9, -0.3], [2.5, -0.48], [PI, -0.55]]);
-    const vol = (u) => 0.012 + 0.034 * ss(0.2, 0.85, u.y) + 0.032 * ss(0.1, 0.7, u.z) * ss(0.3, 0.75, u.y);
+    const vol = (u) => 0.01 + 0.026 * ss(0.2, 0.85, u.y) + 0.016 * ss(0.1, 0.7, u.z) * ss(0.3, 0.75, u.y);
     const B = V(0, -0.45, -1).normalize(), down = V(0, -1, -0.25);
     const dir = (u) => { const k = ss(-0.1, -0.55, u.z); return B.clone().sub(u).multiplyScalar(1 - k).addScaledVector(down, k); };
-    const L = coat({ hl, vol, dir, len: (u) => 0.16 + 0.06 * ss(0.2, 0.8, u.z), N: 300, w: 0.042, th: 0.016, rise: (u) => 0.008 * ss(0, -0.6, u.z), out: 0.006, pow: 0.8, seed: 3, clamp: 0.015, under: { N: 220, w: 0.05, th: 0.014, lenK: 0.8 } });
-    spread(-0.8, 0.8, 9).forEach((p) => L.push(lock(flick(flow(U(hl(p) + 0.015, p), towards(B), 0.3, (t, u) => vol(u) * 0.8 + 0.012 + 0.014 * Math.sin(PI * t)), 0.02, -0.006), { w: 0.06, th: 0.028, pow: 0.8 })));
-    spread(-0.62, 0.62, 6).forEach((p) => L.push(lock(flick(flow(U(hl(p) + 0.1, p + 0.06), towards(B), 0.26, (t, u) => vol(u) + 0.02 + 0.014 * Math.sin(PI * t)), 0.02, -0.006), { w: 0.062, th: 0.03, pow: 0.8, dark: 1.06 })));
+    // 다발은 크게(폭·길이 약 2배)·드문드문, 그래도 비지 않게 아래 겹도 큰 다발로
+    const L = coat({ hl, vol, dir, len: (u) => 0.26 + 0.08 * ss(0.2, 0.8, u.z), N: 84, w: 0.084, th: 0.02, rise: (u) => 0.006 * ss(0, -0.6, u.z), out: 0.008, pow: 0.8, seed: 3, clamp: 0.03, under: { N: 70, w: 0.1, th: 0.014, lenK: 0.8 } });
+    // 앞 이마 위: 한 줄만, 얇게(두피에 붙어 뒤로 넘어감)
+    spread(-0.8, 0.8, 8).forEach((p) => L.push(lock(flick(flow(U(hl(p) + 0.015, p), towards(B), 0.3, (t, u) => vol(u) * 0.75 + 0.006 + 0.008 * Math.sin(PI * t)), 0.012, -0.004), { w: 0.07, th: 0.016, pow: 0.8 })));
     L.push(core(hl, vol));
     return { g: merge(L) };
   },
@@ -206,13 +207,13 @@ const STYLES = {
     const vol = (u) => 0.012 + 0.032 * ss(0.2, 0.85, u.y);
     const Bw = V(1, -0.9, 0.1).normalize(), Bn = V(-1, -0.9, 0.1).normalize(), Bb = V(0, -1, -0.5).normalize();
     const dir = (u) => { const p = Math.atan2(u.x, u.z), side = (Math.abs(p) < 1.6 ? p > PP : u.x > 0) ? Bw : Bn, k = ss(0.05, -0.45, u.z); return side.clone().sub(u).multiplyScalar(1 - k).add(Bb.clone().sub(u).multiplyScalar(k)); };
-    const L = coat({ hl, vol, dir, len: () => 0.15, N: 300, w: 0.04, th: 0.015, rise: (u) => 0.008 * ss(0, -0.6, u.z), out: 0.01, pow: 0.85, seed: 5, clamp: 0.022, under: { N: 220, w: 0.05, th: 0.014, lenK: 0.8 } });
+    const L = coat({ hl, vol, dir, len: () => 0.24, N: 86, w: 0.08, th: 0.02, rise: (u) => 0.006 * ss(0, -0.6, u.z), out: 0.01, pow: 0.85, seed: 5, clamp: 0.035, under: { N: 70, w: 0.1, th: 0.014, lenK: 0.8 } });
     [[0.72, 0.27, 0.07], [0.8, 0.27, 0.04], [0.87, 0.25, 0.02], [0.93, 0.24, 0.0], [0.97, 0.23, -0.02]].forEach(([y, len, dz], i) =>
       L.push(lock(flick(flow(U(y, PP + 0.05), V(1, -0.32 - i * 0.05, 0.35 + dz * 3), len, (t, u) => vol(u) + 0.012 + 0.022 * Math.sin(PI * t) * (1 - t * 0.5)), 0.012, 0.012), { w: 0.056, th: 0.02, pow: 1 })));
     for (const [y, len] of [[0.74, 0.12], [0.82, 0.13], [0.9, 0.12]]) L.push(lock(flick(flow(U(y, PP - 0.05), V(-1, -0.6, 0.15), len, (t, u) => vol(u) + 0.01 + 0.01 * Math.sin(PI * t)), 0.008, 0.01), { w: 0.042, th: 0.016 }));
     // 다발이 양쪽으로 갈라지는 선(정수리 꼭대기·뒤 가운데)을 덮는다: 꼭대기는 넓은 쪽으로, 뒤 가운데는 아래로
     for (const [y, p] of [[0.995, 0], [0.97, PP], [0.97, 1.2], [0.96, PI], [0.93, PI + 0.25], [0.93, PI - 0.25]]) L.push(lock(flick(flow(U(y, p), (u) => Bw.clone().sub(u), 0.14, (t, uu) => vol(uu) + 0.006 + 0.006 * t), 0.008), { w: 0.055, th: 0.016, seg: 8, rad: 6, pow: 0.85 }));
-    for (const y of [0.9, 0.78, 0.64, 0.48, 0.32]) for (const d of [-0.12, 0.12]) L.push(lock(flick(flow(U(y, PI + d), (u) => Bb.clone().sub(u), 0.13, (t, uu) => vol(uu) + 0.004 + 0.006 * t), 0.008), { w: 0.05, th: 0.016, seg: 8, rad: 6, pow: 0.85, dark: 0.95 }));
+    for (const y of [0.88, 0.6, 0.32]) L.push(lock(flick(flow(U(y, PI), (u) => Bb.clone().sub(u), 0.2, (t, uu) => vol(uu) + 0.004 + 0.006 * t), 0.008), { w: 0.09, th: 0.018, seg: 8, rad: 6, pow: 0.85, dark: 0.95 }));
     L.push(core(hl, vol));
     return { g: merge(L) };
   },
@@ -225,6 +226,9 @@ const STYLES = {
     // 앞(얼굴 쪽)은 짧게 앞으로 뻗쳐 눈을 가리지 않고, 뒤는 조금 짧게
     const len = (u) => (0.13 + 0.05 * ss(-0.2, 0.8, u.y)) * (1 - 0.5 * ss(0.15, 0.65, u.z)) * (1 - 0.2 * ss(0, -0.7, u.z));
     const L = coat({ hl, vol, dir, len, N: 140, w: 0.064, th: 0.026, rise: (u) => 0.018 + 0.03 * ss(0.2, 0.9, u.y) + 0.03 * ss(0.2, 0.7, u.z), out: 0.028, pow: 1.15, seed: 7, clamp: 0.06, under: { N: 200, w: 0.055, th: 0.016, lenK: 0.7 } });
+    // 뒤·옆은 가시 한 겹을 더(앞 겹 사이 틈에 엇갈려) 박고, 목덜미 머리선을 따라 아래로 뻗는 가시 줄로 끝을 채운다
+    L.push(...coat({ hl, vol: (u) => vol(u) * 0.75, dir, len: (u) => len(u) * 0.85, N: 120, skip: (u) => u.z > 0.05, w: 0.06, th: 0.022, rise: (u) => 0.012 + 0.02 * ss(0.2, 0.9, u.y), out: 0.02, pow: 1.15, seed: 23, clamp: 0.05, dark: 0.85 }));
+    for (const p of spread(1.2, 2 * PI - 1.2, 15)) { const u = U(hl(p) + 0.06, p); L.push(lock(flick(flow(u, V(Math.sin(p) * 0.3, -1, Math.cos(p) * 0.3), 0.09, (t, uu) => vol(uu) * 0.6 + 0.008 + 0.02 * t, 4), 0.02), { w: 0.056, th: 0.02, seg: 10, rad: 8, pow: 1.1, dark: 0.9 })); }
     const r = rng(11);
     for (let k = 0; k < 12; k++) { // 정수리에서 위로 솟은 가시
       const u = U(0.66 + r() * 0.3, (r() - 0.5) * 2 * PI), a = r() * PI * 2;
@@ -247,8 +251,7 @@ const STYLES = {
   },
 };
 
-// 한 덩어리 뒷머리: 머리 뒤를 U 자로 감싸는 두께 있는 시트. prof(yn) = 옆 폭(머리 반지름 배), bot 밑단, aE(yn) 앞쪽 끝 각,
-// curl 밑단 안으로 말림, waves 밑단 둥근 물결 수. 매끈한 면(긴 똥머리)
+// 풀은 머리 밑단: prof(yn) = 옆 폭(머리 반지름 배), bot 밑단, aE(yn) 앞쪽 끝 각, curl 밑단 안으로 말림, waves 밑단 둥근 물결 수
 const prof = (rows) => (y) => {
   if (y >= rows[0][0]) return rows[0][1];
   for (let i = 1; i < rows.length; i++) if (y >= rows[i][0]) { const [a, va] = rows[i - 1], [b, vb] = rows[i]; return va + (vb - va) * ss(0, 1, (a - y) / (a - b)); }
@@ -257,47 +260,6 @@ const prof = (rows) => (y) => {
 // 그림: 긴머리는 턱·목 높이에서 안으로 살짝 들어가는 커브 뒤 아래로 벌어지고, 단발은 그 짧은 버전(아래로 넓어짐)
 const LONG = { prof: prof([[0.6, 0.6], [0.3, 1.05], [0, 1.2], [-0.42, 1.23], [-0.62, 1.14], [-0.85, 1.19], [-1.4, 1.36], [-2.1, 1.42]]), bot: -2.05, aE: (y) => 1.52 - 0.12 * ss(0, -1, y), curl: 0.04, waves: 8 };
 const SHORT = { prof: prof([[0.6, 0.6], [0.3, 1.05], [0, 1.2], [-0.55, 1.32], [-1.0, 1.45], [-1.2, 1.48]]), bot: -1.15, aE: (y) => 1.5 - 0.16 * ss(0, -1, y), curl: 0.1, waves: 7 };
-// hug(y): 위쪽은 이 볼륨(앞머리 껍데기와 같은 두께)으로 머리를 감싸 정수리부터 이음매 없이 내려온다
-function backMass(S, top = 0.95, hug = (y) => 0.017 + 0.024 * ss(0.2, 0.95, y)) {
-  const NC = 64, NR = 40, TH = 0.03 / R, pos = [], col = [], idx = [];
-  const put = (x, y, z, c) => { pos.push(x * R, y * R, z * R); col.push(c, c, c); return pos.length / 3 - 1; };
-  const at = (i) => V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-  const tri = (a, b, c, hint) => { const n = at(b).sub(at(a)).cross(at(c).sub(at(a))); if (n.dot(hint) < 0) idx.push(a, c, b); else idx.push(a, b, c); };
-  const quad = (a, b, c, d, hint) => { tri(a, b, c, hint); tri(b, d, c, hint); };
-  const O = [], I = [];
-  for (let j = 0; j <= NR; j++) {
-    O.push([]); I.push([]);
-    const v = j / NR;
-    for (let i = 0; i <= NC; i++) {
-      const s = i / NC, aE = S.aE(top + (S.bot - top) * v), phi = aE + (2 * PI - 2 * aE) * s;
-      const yb = S.bot - 0.07 * Math.sqrt(Math.abs(Math.cos((S.waves / 2) * (phi - PI)))), y = top + (yb - top) * v;
-      const rho = 1 + hug(y) / R, hr = Math.sqrt(Math.max(0, rho * rho - y * y)) + 0.014 - 0.09 * (1 - ss(0, 0.07, v)); // 윗단은 껍데기 밑으로 숨긴다
-      const w = Math.max(S.prof(y), hr), rip = 1, cu = 1 - S.curl * ss(0.78, 1, v);
-      const D = Math.max(w * 0.92, hr, y < -0.5 ? 0.9 : 0);
-      const sx = Math.sin(phi), cz = Math.cos(phi), c = 0.62 + 0.34 * (1 - v);
-      O[j].push(put(sx * w * rip * cu, y, cz * D * rip * cu, c));
-      I[j].push(put(sx * (w * cu - TH), y + TH * 0.1, cz * (D * cu - TH), 0.36));
-    }
-  }
-  for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) {
-    const h = at(O[j][i]).setY(0);
-    quad(O[j][i], O[j][i + 1], O[j + 1][i], O[j + 1][i + 1], h);
-    quad(I[j][i], I[j][i + 1], I[j + 1][i], I[j + 1][i + 1], h.clone().negate());
-  }
-  // 밑단(둥글게)·윗단·옆 앞 가장자리를 닫는다
-  const mid = (a, b, off) => { const p = at(a).add(at(b)).multiplyScalar(0.5).add(off); pos.push(p.x, p.y, p.z); col.push(0.45, 0.45, 0.45); return pos.length / 3 - 1; };
-  const M = O[NR].map((o, i) => mid(o, I[NR][i], V(0, -TH * R * 0.5, 0)));
-  for (let i = 0; i < NC; i++) { quad(O[NR][i], O[NR][i + 1], M[i], M[i + 1], V(0, -1, 0)); quad(M[i], M[i + 1], I[NR][i], I[NR][i + 1], V(0, -1, 0)); quad(O[0][i], O[0][i + 1], I[0][i], I[0][i + 1], V(0, 1, 0)); }
-  for (const i of [0, NC]) {
-    const S2 = O.map((row, j) => mid(row[i], I[j][i], V(0, 0, TH * R * 0.4)));
-    for (let j = 0; j < NR; j++) { quad(O[j][i], O[j + 1][i], S2[j], S2[j + 1], V(0, 0, 1)); quad(S2[j], S2[j + 1], I[j][i], I[j + 1][i], V(0, 0, 1)); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
 // 앞머리 선(얼굴 쪽 머리 경계, a = 가르마에서 잰 |φ| → 정규화 높이). 꺾은선을 그대로 잇는다(꼭짓점이 뾰족하게)
 const lerpTab = (rows) => (a) => { a = Math.abs(a); for (let i = 1; i < rows.length; i++) if (a <= rows[i][0]) { const [x0, y0] = rows[i - 1], [x1, y1] = rows[i]; return y0 + ((y1 - y0) * (a - x0)) / (x1 - x0); } return rows[rows.length - 1][1]; };
 // 홍합(그림): 가운데 ^ 꼭짓점이 높고, 두 덩이가 둥글게 내려와 볼 옆까지 덮는다(눈썹은 드러남)
@@ -366,10 +328,12 @@ function hairMass(o) {
   return g;
 }
 const hugVol = (u) => 0.018 + 0.024 * ss(0.2, 0.95, u.y); // hairMass 겉면 높이(두피 위)
-// 앞머리 세 가닥(그림 /|\): 굵은 사각 다발이 이마 위 머리선에서 내려온다. 양옆은 바깥 아래로 기운다
-function strands(lift0 = 0.03) {
-  return [[-0.3, -0.55, 0.12], [0, 0, 0.13], [0.3, 0.55, 0.12]].map(([p, tilt, len]) =>
-    lock(flow(U(0.72, p), (u, t) => V(tilt * (0.3 + t), -1, 0.25 * (1 - t)), len, (t, u) => lift0 * (1 - t) + 0.014 + 0.018 * Math.sin(PI * Math.min(1, t * 1.6)) * (1 - t), 8), { box: true, w: 0.032, th: 0.02, seg: 16, rad: 12, dark: 1.05 }));
+// 앞머리 세 가닥(그림 /|\): 정수리 쪽 머리 속에서 뿌리가 시작해 겉면을 따라 나오며 굵어지고, 이마 위로 내려와 뭉툭하게 끝난다.
+// 잘라 붙인 것처럼 보이지 않게 뿌리는 머리 겉면(vol) 밑에 묻히고 폭도 뿌리에서 점점 넓어진다. 양옆은 바깥 아래로 기운다
+function strands(vol = hugVol) {
+  return [[-0.26, -0.6, 0.2], [0, 0, 0.21], [0.26, 0.6, 0.2]].map(([p, tilt, len]) =>
+    lock(flick(flow(U(0.93, p * 0.6), (u, t) => V(tilt * (0.15 + 0.85 * t), -1, 0.3 * (1 - t)), len, (t, u) => vol(u) - 0.013 * (1 - ss(0, 0.32, t)) + 0.005 * ss(0, 0.32, t) + 0.006 * ss(0.55, 1, t), 10), 0.006, 0.004),
+      { w: 0.042, th: 0.022, seg: 22, rad: 12, pow: 0.45, blunt: 0.55, dark: 1.04 }));
 }
 // 정수리 쪽 한 점(top, 단위 벡터)으로 모이는 깐머리 다발(바탕 없이: 위 겹 + 두피에 붙은 아래 겹)
 function sweptTo(top, hl, vol, n, stop = 0.92, wTop = 0.05) {
@@ -391,16 +355,17 @@ function straight(fr, ln) {
 function bun(fr, ln) {
   const top = U(0.97, PI), C = top.clone().multiplyScalar(R + 0.06), L = [];
   const vol = (u) => 0.01 + 0.022 * ss(0.3, 0.92, u.y);
-  if (fr === 0) L.push(hairMass({ front: MUSSEL, off: 0.06, lumps: true, up: BUN_UP }));
+  // 긴머리: 생머리처럼 한 덩어리로 등까지 풀고(반묶음) 정수리에 똥머리만 얹는다
+  if (ln) L.push(fr === 0 ? hairMass({ front: MUSSEL, off: 0.06, lumps: true, hem: LONG }) : hairMass({ front: SWEPT, hem: LONG }));
+  else if (fr === 0) L.push(hairMass({ front: MUSSEL, off: 0.06, lumps: true, up: BUN_UP }));
   else { const hl = (p) => { const a = Math.abs(p); return a < 1.3 ? SWEPT(a) * (1 - ss(1.0, 1.3, a)) + BUN_UP(p) * ss(1.0, 1.3, a) : BUN_UP(p); }; L.push(...sweptTo(top, hl, vol, 36)); }
-  if (fr === 1) L.push(...strands(0.024));
+  if (fr === 1) L.push(...strands(ln ? hugVol : vol));
   // 똥머리: 나선으로 감은 다발 + 속
   const ex = V(1, 0, 0), ez = top.clone().cross(ex).normalize(), coil = [];
   for (let i = 0; i <= 28; i++) { const a = i * 0.5, rr = 0.056 - i * 0.0011, h = 0.012 + i * 0.0019; coil.push(C.clone().addScaledVector(ex, Math.cos(a) * rr).addScaledVector(ez, Math.sin(a) * rr).addScaledVector(top, h - 0.02)); }
   L.push(lock(coil, { w: 0.032, th: 0.028, seg: 90, pow: 0.4 }));
   const core = new THREE.SphereGeometry(0.054, 20, 14); core.translate(C.x + top.x * 0.012, C.y + top.y * 0.012, C.z + top.z * 0.012);
   core.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(core.attributes.position.count * 3).fill(0.6), 3)); L.push(core);
-  if (ln) L.push(backMass(LONG, 0.5, (y) => vol({ y }) - 0.002)); // 위 다발 밑에서 시작(턱 없이)
   return { g: merge(L), parts: [['tie', new THREE.TorusGeometry(0.05, 0.012, 8, 22), C.clone().addScaledVector(top, -0.022), C.clone().addScaledVector(top, 1)]] };
 }
 // 포니테일: 뒤통수 높은 묶음 + 앞머리. 꼬리는 끝이 뾰족한 굵은 다발들이 휘어 내려온다(단발 = 짧게, 긴머리 = 길게)
@@ -409,7 +374,7 @@ function pony(fr, ln) {
   const vol = (u) => 0.01 + 0.022 * ss(0.3, 0.92, u.y);
   if (fr === 0) L.push(hairMass({ front: MUSSEL, off: 0.06, lumps: true, up: PONY_UP }));
   else { const hl = (p) => { const a = Math.abs(p); return a < 1.3 ? SWEPT(a) * (1 - ss(1.0, 1.3, a)) + PONY_UP(p) * ss(1.0, 1.3, a) : PONY_UP(p); }; L.push(...sweptTo(tu, hl, vol, 36, 0.97)); }
-  if (fr === 1) L.push(...strands(0.024));
+  if (fr === 1) L.push(...strands(vol));
   const rn = rng(5), k = ln ? 1 : 0.55;
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * PI * 2, ox = Math.cos(a) * 0.028, oy = Math.sin(a) * 0.024, len = (0.9 + rn() * 0.2) * k;
@@ -510,12 +475,47 @@ function stubble() { // 짧게 민 머리의 점점이 박힌 결
 }
 
 
+// ── 머리 라이브러리(data/hair/<key>.bin) ── 받은 머리 메시(DummyHair.fbx·nv+toufa.obj 에서 고른 것)를 그대로 쓴다.
+// 파일: 머리 반지름 1·중심 0·얼굴 +z 로 맞춘 Int16 좌표(÷8000) + 정점 밝기(바깥일수록 밝게) + 삼각형,
+// 그리고 방위 36칸의 두피 머리선(그 위를 어두운 얇은 껍데기로 덮어 다발 사이로 두피가 비치지 않게). 필요할 때 받아 한 번만 만든다
+const LIB = new Map(), EMPTY = new THREE.BufferGeometry(); EMPTY.userData.shared = true;
+const LIB_K = R * 1.035; // 정규화 → 머리 그룹(두피 바로 위에 얹힘)
+export function loadLib(k) {
+  let p = LIB.get(k); if (p) return p;
+  p = fetch(new URL(`../data/hair/${k}.bin`, import.meta.url)).then((r) => { if (!r.ok) throw new Error('hair ' + k); return r.arrayBuffer(); }).then((buf) => {
+    const [nv, ni, nc, big] = new Uint32Array(buf, 0, 4); let o = 16;
+    const cap = new Float32Array(buf.slice(o, o + nc * 4)); o += nc * 4;
+    const q = new Int16Array(buf.slice(o, o + nv * 6)); o += nv * 6;
+    const cb = new Uint8Array(buf, o, nv); o += nv + ((4 - (nv % 4)) % 4);
+    const idx = big ? new Uint32Array(buf.slice(o, o + ni * 4)) : new Uint16Array(buf.slice(o, o + ni * 2));
+    const pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+    for (let i = 0; i < nv * 3; i++) pos[i] = (q[i] / 8000) * LIB_K;
+    for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = cb[i] / 255;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeVertexNormals(); g.userData.shared = true;
+    // 두피 덮개: 방위 칸의 머리선(앞 이마는 너무 내려오지 않게)
+    const hl = (phi) => { const f = ((phi + PI) / (2 * PI)) * nc - 0.5, i0 = Math.floor(f), t = f - i0, a = cap[((i0 % nc) + nc) % nc], b = cap[(((i0 + 1) % nc) + nc) % nc]; const h = a + (b - a) * t; return Math.abs(phi) < 1.0 ? Math.max(h, 0.5) : h; };
+    const c = shell({ hl: (p) => hl(p) + 0.04, thick: () => 0.003, shade: 0.32 }, 64, 40); if (c.attributes.uv) c.deleteAttribute('uv'); c.userData.shared = true;
+    const G = { g, cap: c }; LIB.set(k, G); return G;
+  });
+  p.catch(() => LIB.delete(k));
+  LIB.set(k, p); return p;
+}
+export const libReady = (k) => { const v = LIB.get(k); return !!v && !(v instanceof Promise); };
+
 // 머리 부품 [Mesh…] (머리 그룹에 붙는다). 재질은 사람마다 새로
 export function hairMeshes(k, color, fr = 0, ln = 0) {
   const out = [];
   const mat = (o = {}) => new THREE.MeshStandardMaterial({ color: o.color ?? color, roughness: o.r ?? 0.5, metalness: 0, vertexColors: o.vc ?? true, ...(o.extra || {}) });
   const add = (g, m) => { const o = new THREE.Mesh(g, m); out.push(o); return o; };
   if (k === 'bald') return out; // 빡빡이: 아무것도 없다
+  if (k.startsWith('lib:')) {
+    const key = k.slice(4), hm = add(EMPTY, mat({ r: 0.55, extra: { side: THREE.DoubleSide } })), cm = add(EMPTY, mat({ r: 0.7 }));
+    const put = (G) => { hm.geometry = G.g; cm.geometry = G.cap; };
+    const v = LIB.get(key); if (v && !(v instanceof Promise)) put(v); else loadLib(key).then(put, () => {});
+    return out;
+  }
   if (k === 'buzz') { add(keepGeo('h:buzz', buzzShell), mat({ r: 0.95, extra: { map: stubble() } })); return out; }
   if (!STYLES[k]) return out;
   const opt = OPT.has(k), S = keepGeo('h:' + k + (opt ? fr + '' + ln : ''), () => STYLES[k](fr, ln));

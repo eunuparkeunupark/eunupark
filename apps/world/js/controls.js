@@ -1,5 +1,5 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Alt(또는 V) 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, Tab·Enter 채팅.
+// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭 Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Alt(또는 V) 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, F 전체화면, Enter 채팅(Tab 은 설정 창, settings.js).
 import { prefs } from './settings.js';
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
@@ -13,7 +13,7 @@ export function createControls({ canvas, touchRoot, on }) {
 
   const isTyping = () => I.typing || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') { e.preventDefault(); fire('chat'); return; }
+    if (e.key === 'Tab') { e.preventDefault(); return; } // 설정 창(settings.js 가 받음)
     if (isTyping()) return;
     if (e.key === 'Alt') { e.preventDefault(); if (!e.repeat) altAlone = true; return; }
     altAlone = false;
@@ -22,7 +22,7 @@ export function createControls({ canvas, touchRoot, on }) {
     if (e.repeat) { keys.add(k); return; }
     keys.add(k);
     if (k === ' ') { e.preventDefault(); on.jump && on.jump('key'); }
-    else if (k === 'f') on.press && on.press('key');
+    else if (k === 'f') fire('fullscreen');
     else if (k === 'q') fire('crossL');
     else if (k === 'e') fire('crossR');
     else if (k === 'Shift') fire('sit');
@@ -36,7 +36,6 @@ export function createControls({ canvas, touchRoot, on }) {
   addEventListener('keyup', (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     keys.delete(k);
-    if (k === 'f') on.release && on.release('key', false);
     if (k === 'Shift') fire('sitUp');
     if (e.key === 'Alt') { e.preventDefault(); if (altAlone && !isTyping()) fire('view'); }
     altAlone = false;

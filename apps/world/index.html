@@ -75,7 +75,7 @@ html.lobby #people::before{content:"Online " attr(data-n);display:block;font-siz
 .chat-log{max-height:126px;overflow-y:auto;font-size:14px;line-height:1.45;scrollbar-width:none}
 .chat-log::-webkit-scrollbar{display:none}
 #chat.open .chat-log{max-height:220px}
-.chat-log:empty::before{content:"Tab to chat";color:rgba(255,255,255,.7)}
+.chat-log:empty::before{content:"Enter to chat";color:rgba(255,255,255,.7)}
 
 .msg{display:flex;align-items:baseline;gap:8px;transition:opacity 1s}
 .msg .tx{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -267,7 +267,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
   .lk-sec h3{font-size:28px}
 }
-/* ESC 설정 창 */
+/* 설정 창(Tab) */
 html.notags #tags{display:none}
 #settings[hidden]{display:none}
 /* 콘서트 메뉴(무대 마이크): BEAT 카드 4개, AUTOTUNE Strength 1~10 */
@@ -322,13 +322,14 @@ html.lobby #cc{display:none!important}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
     <i class="key">N</i>
   </button>
-  <button type="button" class="tbtn kb" id="setBtn" title="Settings (Esc)" aria-label="Settings">
+  <button type="button" class="tbtn kb" id="setBtn" title="Settings (Tab)" aria-label="Settings">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-    <i class="key">ESC</i>
+    <i class="key">TAB</i>
   </button>
-  <button type="button" class="tbtn" id="fs" title="Full screen" aria-label="Full screen" hidden>
+  <button type="button" class="tbtn kb" id="fs" title="Full screen (F)" aria-label="Full screen" hidden>
     <svg class="off-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
     <svg class="on-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    <i class="key">F</i>
   </button>
   <div id="account"></div>
   </div>

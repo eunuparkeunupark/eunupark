@@ -1,0 +1,247 @@
+// 옷(상의·외투)을 거리 함수(js/sdf.js)로 짜서 매끈한 한 덩어리 메시로 만든다. look.js 의 dress 가 붙인다.
+// 어깨 이음새: 몸통 옷에는 팔 회전축(±0.11, 0.4)을 중심으로 한 어깨 공이 부드럽게 붙어 있고, 소매(팔 그룹)는 같은 회전축에서
+// 그 공 안쪽부터 시작하는 원뿔이라 팔을 어떻게 돌려도 소매가 어깨에서 끊기지 않고 자연스럽게 나온다.
+// 시보리(밑단·소맷부리·목둘레)·안감·주머니 테두리는 정점 색(tint)으로 어둡게, 니트는 재질 셰이더의 결(knit)로.
+// 좌표는 Folk 기준(avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·r 0.21, 손 = 팔 회전축 + (±0.035, -0.15, 0.07).
+import * as THREE from 'three';
+import { len3, smin, smax, ss, mesh } from './sdf.js';
+
+export const rAt = (y) => 0.16 - ((y - 0.06) / 0.38) * 0.06; // 몸통 반지름(높이 y)
+const PX = 0.11, PY = 0.4; // 팔 회전축
+const HAND = new THREE.Vector3(0.035, -0.15, 0.07); // 오른팔(왼팔은 x 반대)
+const H = 0.0065; // 메시 칸 크기
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ── 도형 ──
+// 몸통 옷: 반지름 prof(y), 밑단 hem 에서 평평하게 끊고 top 위는 둥근 지붕(머리 속). zk < 1 이면 앞뒤로 조금 넓게
+function body(prof, hem, top = 0.43) {
+  const rTop = prof(top);
+  return (x, y, z) => {
+    const rad = Math.hypot(x, z);
+    if (y > top) return Math.hypot(rad, (y - top) * 1.5) - rTop;
+    return Math.max(rad - prof(Math.max(y, hem)), hem - y);
+  };
+}
+const shoulders = (rs) => (x, y, z) => len3(Math.abs(x) - PX, y - PY, z) - rs;
+// 몸통 옷 겉면에 덧댄 것(주머니·라펠·앞섶): 범위 inside(x,y,z) ≤ 0 에서 겉면을 off + th 만큼 도톰하게(속은 꽉 차서 얇은 판처럼 구멍이 나지 않음)
+const plate = (prof, off, th, inside) => (x, y, z) => Math.max(Math.hypot(x, z) - prof(y) - off - th, inside(x, y, z));
+// 높이 y 의 앞(+z) 가운데에서 잰 몸통 둘레 거리(주머니 자리 정하기)
+const arcX = (x, z) => Math.atan2(x, z) * Math.hypot(x, z);
+
+// 소매(팔 그룹 기준, 원점 = 회전축): frac 만큼 손 쪽으로, 굵기 r0 → r1. puffs 있으면 마디마다 부풀어(패딩)
+function sleeveSDF(side, frac, r0, r1, o = {}) {
+  const d = HAND.clone().setX(HAND.x * side), L = d.length() * frac, u = d.clone().normalize();
+  const end = u.clone().multiplyScalar(L), cuffL = o.cuff ?? 0;
+  return {
+    L, u,
+    f: (x, y, z) => {
+      const t = clamp(x * u.x + y * u.y + z * u.z, 0, L), px = x - u.x * t, py = y - u.y * t, pz = z - u.z * t, k = t / L;
+      let r = r0 + (r1 - r0) * k;
+      if (o.puffs) r += o.puffs * Math.pow(Math.abs(Math.sin((k * o.n + 0.5) * Math.PI)), 0.7) - o.puffs * 0.5;
+      if (cuffL && t > L - cuffL) r = o.cuffR ?? r * 0.92; // 시보리는 조금 좁게
+      let dd = Math.hypot(px, py, pz) - r;
+      const e = (x - end.x) * u.x + (y - end.y) * u.y + (z - end.z) * u.z; // 끝 단면은 평평하게
+      dd = Math.max(dd, e);
+      return dd;
+    },
+    end,
+    box: [Math.min(0, end.x) - 0.09, Math.min(0, end.y) - 0.09, Math.min(0, end.z) - 0.09, Math.max(0, end.x) + 0.09, Math.max(0, end.y) + 0.09, Math.max(0, end.z) + 0.09],
+    // 손목 시보리 가까이(0..1)
+    cuffK: (x, y, z) => cuffL ? ss(L - cuffL - 0.004, L - cuffL + 0.002, x * u.x + y * u.y + z * u.z) : 0,
+  };
+}
+
+// ── 니트·립 결 셰이더(정점 위치로 만든 높이 → 화면 미분으로 법선을 흔듦) ──
+// knit 1 = 메리야스(V 코), 2 = 세로 립(골), 3 = 굵은 꽈배기 느낌(가디건)
+function fabric(color, o = {}) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: o.r ?? 0.8, metalness: 0, vertexColors: true });
+  if (!o.knit) return m;
+  const amt = o.amt ?? 0.0009, kind = o.knit;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKnitP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKnitP = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vKnitP;
+float knitH(vec3 p) {
+  float a = atan(p.x, p.z), cu = a * ${kind === 3 ? '20.0' : '34.0'} / 3.14159, fu = fract(cu), y = p.y * ${kind === 3 ? '150.0' : '210.0'};
+  ${kind === 2 ? 'return pow(abs(sin(cu * 3.14159)), 0.6);' : 'float v = fract(y + abs(fu - 0.5) * 1.2); return sin(fu * 3.14159) * (0.55 + 0.45 * sin(v * 3.14159));'}
+}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  float kh = knitH(vKnitP) * ${amt.toFixed(5)};
+  vec3 R1 = cross(sy, normal), R2 = cross(normal, sx);
+  float det = dot(sx, R1) * faceDirection;
+  vec3 gr = sign(det) * (dFdx(kh) * R1 + dFdy(kh) * R2);
+  normal = normalize(abs(det) * normal - gr);
+}`);
+  };
+  m.customProgramCacheKey = () => 'knit' + kind + amt;
+  return m;
+}
+
+// ── 만든 기하는 한 번만(사람이 많아도 같이 쓴다) ──
+const GEO = new Map();
+const keep = (k, make) => { let g = GEO.get(k); if (!g) { g = make(); g.userData.shared = true; GEO.set(k, g); } return g; };
+const BOX = [-0.25, 0.0, -0.24, 0.25, 0.56, 0.24];
+
+// ── 상의 ──
+// 공용 몸통: 여유 e, 밑단 hem, 어깨 공 rs. 허리 아래로 가며 아주 살짝 주름(옷감 느낌)
+const fold = (y, x) => 0.0011 * Math.sin(y * 150 + Math.sin(x * 30) * 2) * ss(0.36, 0.22, y);
+function topBody(e, hem, rs, extra) {
+  const prof = (y) => rAt(Math.max(0.06, y)) + e;
+  const b = body(prof, hem), sh = shoulders(rs);
+  return { prof, f: (x, y, z) => { let d = smin(b(x, y, z), sh(x, y, z), 0.045) + fold(y, x); if (extra) d = extra(d, x, y, z); return d; } };
+}
+// 밑단·목둘레 시보리 어둡게
+const hemTint = (hem, band, k = 0.84) => (y) => (y < hem + band ? k : 1);
+
+const TOP = {
+  tee: () => {
+    const { f } = topBody(0.006, 0.19, 0.057);
+    return mesh(f, BOX, H, { ring: 0, ao: 0.8, tint: (x, y) => hemTint(0.19, 0.014, 0.88)(y) });
+  },
+  // 난닝(민소매): 깊게 판 둥근 목·진동(팔 구멍), 둘레에 바이어스 테두리(조금 도톰하고 어둡게), 세로 골
+  tank: () => {
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.005;
+    const b = body(prof, 0.19);
+    const neckF = (x, y, z) => len3(x / 0.072, (y - 0.47) / 0.085, (z - 0.11) / 0.1) - 1; // 앞 목 파임
+    const neckB = (x, y, z) => len3(x / 0.068, (y - 0.475) / 0.06, (z + 0.11) / 0.1) - 1;
+    const arm = (x, y, z) => len3((Math.abs(x) - 0.128) / 0.05, (y - 0.445) / 0.085, z / 0.085) - 1;
+    const cut = (x, y, z) => Math.min(neckF(x, y, z) * 0.06, neckB(x, y, z) * 0.06, arm(x, y, z) * 0.05);
+    const f = (x, y, z) => { const d = smax(b(x, y, z) + fold(y, x), -cut(x, y, z), 0.006); return smin(d, Math.max(Math.abs(cut(x, y, z)) - 0.004, b(x, y, z) - 0.003), 0.003); };
+    return mesh(f, BOX, H * 0.9, { ring: 0, ao: 0.7, tint: (x, y, z) => (Math.abs(cut(x, y, z)) < 0.007 ? 0.86 : 1) * hemTint(0.19, 0.012, 0.9)(y) });
+  },
+  hoodie: () => {
+    const hem = 0.165;
+    const pocketIn = (x, y, z) => Math.max(Math.abs(arcX(x, z)) - (0.062 + (0.3 - y) * 0.25), Math.abs(y - 0.255) - 0.045, -z);
+    const extra = (d, x, y, z) => {
+      // 밑단 시보리(도톰), 캥거루 주머니, 등 뒤 모자(접혀 쌓인 두 겹 + 안쪽 오목)
+      d = smin(d, Math.max(Math.abs(y - (hem + 0.018)) - 0.016, Math.hypot(x, z) - rAt(hem + 0.016) - 0.0115), 0.004);
+      d = smin(d, plate((yy) => rAt(yy) + 0.008, 0.002, 0.005, pocketIn)(x, y, z), 0.003);
+      const hoodO = len3(x / 0.135, (y - 0.47) / 0.085, (z + 0.12) / 0.085) - 1, hoodI = len3(x / 0.1, (y - 0.5) / 0.07, (z + 0.095) / 0.07) - 1;
+      const roll = len3(x / 0.125, (y - 0.455) / 0.035, (z + 0.03) / 0.12) - 1; // 목 둘레 말린 모자 테두리
+      return smin(d, Math.min(smax(hoodO * 0.08, -hoodI * 0.07, 0.01), roll * 0.035), 0.02);
+    };
+    const { f } = topBody(0.008, hem, 0.06, extra);
+    const pocketEdge = (x, y, z) => { if (z <= 0) return 0; const p = pocketIn(x, y, z); return Math.exp(-(((p + 0.004) / 0.004) ** 2)); };
+    return mesh(f, BOX, H, { ring: 0, ao: 0.9, tint: (x, y, z) => (y < hem + 0.034 ? 0.86 : 1) * (1 - 0.14 * pocketEdge(x, y, z)) * (y > 0.43 && z < -0.05 ? 0.82 : 1) });
+  },
+  shirt: () => {
+    const { f } = topBody(0.006, 0.19, 0.056);
+    return mesh(f, BOX, H, { ring: 0, ao: 0.8 });
+  },
+};
+// 소매: [길이 비율, 굵기 어깨→끝, 시보리 길이]
+const SLEEVE = { tee: [0.42, 0.054, 0.05, 0.012], hoodie: [0.8, 0.057, 0.047, 0.022], shirt: [0.8, 0.053, 0.044, 0.014] };
+
+// 상의 부품 [[부모, Mesh]] (부모: 'body' | 'armL' | 'armR')
+export function topMeshes(k, color) {
+  const out = [];
+  if (!TOP[k]) return out;
+  const knit = k === 'hoodie' ? { knit: 1, amt: 0.0008, r: 0.9 } : k === 'tank' ? { knit: 2, amt: 0.0006, r: 0.8 } : { r: 0.78 };
+  out.push(['body', new THREE.Mesh(keep('top:' + k, TOP[k]), fabric(color, knit))]);
+  const s = SLEEVE[k];
+  if (s) for (const [side, p] of [[-1, 'armL'], [1, 'armR']]) {
+    const g = keep(`slv:${k}:${side}`, () => { const S = sleeveSDF(side, s[0], s[1] - 0.004, s[2], { cuff: s[3] }); return mesh(S.f, S.box, H * 0.8, { ring: 0, ao: 0.6, tint: (x, y, z) => 1 - 0.13 * S.cuffK(x, y, z) }); });
+    out.push([p, new THREE.Mesh(g, fabric(color, knit))]);
+  }
+  return out;
+}
+
+// ── 외투 ── (상의 위·하의 위에 입는다. 여유를 더 두고 어깨 공·소매도 더 굵게)
+export const OUTER_DEF = { trench: 0, puffer: 2, cardigan: 5, jumper: 4 }; // 고를 때 처음 색(OUTER_COLORS 번호)
+const OUT = {
+  // 트렌치코트: 무릎까지 A 라인, 앞 V 로 열린 넓은 라펠, 더블 단추, 허리 벨트, 어깨 견장, 소맷부리 끈
+  trench: () => {
+    const hem = 0.03, prof = (y) => rAt(Math.max(0.06, y)) + 0.02 + 0.028 * ss(0.2, 0.03, y);
+    const b = body(prof, hem), sh = shoulders(0.068);
+    const vOpen = (x, y, z) => Math.max(Math.abs(x) - (y - 0.3) * 0.62, 0.3 - y, -z); // 앞 V(안이 보임)
+    const lapel = (x, y, z) => { const w = (y - 0.3) * 0.62; return Math.max(Math.abs(x) - w - 0.04 * ss(0.3, 0.4, y) - 0.008, w + 0.004 - Math.abs(x) - 0.03, 0.3 - y, y - 0.445, -z); };
+    const belt = (x, y, z) => Math.max(Math.abs(y - 0.2) - 0.013, Math.hypot(x, z) - prof(0.2) - 0.007);
+    const ep = (x, y, z) => len3((Math.abs(x) - 0.12) / 0.05, (y - 0.462) / 0.009, z / 0.03) - 1;
+    const f = (x, y, z) => {
+      let d = smin(b(x, y, z), sh(x, y, z), 0.05) + fold(y, x) * 1.4;
+      d = smax(d, -vOpen(x, y, z), 0.004);
+      d = smin(d, plate(prof, 0.004, 0.0045, lapel)(x, y, z), 0.003);
+      d = smin(d, belt(x, y, z), 0.004);
+      d = Math.min(d, ep(x, y, z) * 0.009);
+      return d;
+    };
+    return mesh(f, [-0.27, -0.01, -0.27, 0.27, 0.56, 0.27], H, { ring: 0, ao: 0.9, tint: (x, y, z) => (Math.abs(y - 0.2) < 0.014 && Math.hypot(x, z) > prof(0.2) + 0.002 ? 0.82 : 1) * (lapel(x, y, z) < 0.002 && z > 0 ? 1.06 : 1) * (vOpen(x, y, z) < 0.006 && y > 0.3 ? 0.8 : 1) });
+  },
+  // 패딩: 가로 칸마다 빵빵하게 부푼 누빔, 높은 스탠드 칼라, 가운데 지퍼
+  puffer: () => {
+    const hem = 0.15, band = 0.056;
+    const puff = (y) => 0.013 * Math.pow(Math.abs(Math.sin(((y - hem) / band) * Math.PI)), 0.55);
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.02 + puff(y);
+    const b = body(prof, hem), sh = shoulders(0.075);
+    const collar = (x, y, z) => Math.max(Math.abs(Math.hypot(x / 1.05, z) - 0.1) - 0.016, Math.abs(y - 0.45) - 0.045);
+    const f = (x, y, z) => smin(smin(b(x, y, z), sh(x, y, z), 0.05), collar(x, y, z), 0.02);
+    return mesh(f, [-0.27, 0.1, -0.27, 0.27, 0.56, 0.27], H, { ring: 0.12, ao: 1.2, tint: (x, y, z) => (z > 0 && Math.abs(x) < 0.0045 ? 0.3 : 1) * (y < hem + 0.01 ? 0.85 : 1) });
+  },
+  // 가디건: 깊은 V 넥으로 열리고, 앞섶 시보리(단추 단)·단추 4개·덧댄 주머니 둘·밑단 시보리, 니트 결
+  cardigan: () => {
+    const hem = 0.115, prof = (y) => rAt(Math.max(0.06, y)) + 0.013;
+    const b = body(prof, hem), sh = shoulders(0.065);
+    const vw = (y) => Math.max(0, (y - 0.25) * 0.5);
+    const vOpen = (x, y, z) => Math.max(Math.abs(x) - vw(y), 0.25 - y, -z);
+    const band = (x, y, z) => Math.max(Math.abs(Math.abs(x) - vw(y) - 0.011) - 0.011, -z, 0.12 - y, y - 0.46);
+    const pocket = (x, y, z) => Math.max(Math.abs(Math.abs(arcX(x, z)) - 0.075) - 0.034, Math.abs(y - 0.165) - 0.036, -z);
+    const f = (x, y, z) => {
+      let d = smin(b(x, y, z), sh(x, y, z), 0.05) + fold(y, x);
+      d = smax(d, -vOpen(x, y, z), 0.003);
+      d = smin(d, plate(prof, 0.003, 0.0035, band)(x, y, z), 0.002);
+      d = smin(d, plate(prof, 0.004, 0.0035, pocket)(x, y, z), 0.002);
+      d = smin(d, Math.max(Math.abs(y - (hem + 0.014)) - 0.014, Math.hypot(x, z) - prof(hem) - 0.004), 0.003);
+      return d;
+    };
+    return mesh(f, [-0.27, 0.08, -0.27, 0.27, 0.56, 0.27], H, { ring: 0, ao: 0.9, tint: (x, y, z) => (band(x, y, z) < 0.001 ? 0.88 : 1) * (y < hem + 0.028 ? 0.88 : 1) * (pocket(x, y, z) < 0 && y > 0.188 ? 0.86 : 1) * (vOpen(x, y, z) < 0.005 && y > 0.25 ? 0.75 : 1) });
+  },
+  // 점퍼(항공 점퍼): 허리 시보리 위로 불룩, 시보리 칼라, 가운데 지퍼, 앞 사선 주머니
+  jumper: () => {
+    const hem = 0.165, prof = (y) => rAt(Math.max(0.06, y)) + 0.016 + 0.011 * ss(0.19, 0.25, y) * (1 - ss(0.32, 0.42, y)) - 0.006 * ss(0.2, 0.185, y);
+    const b = body(prof, hem), sh = shoulders(0.07);
+    const collar = (x, y, z) => Math.max(Math.abs(Math.hypot(x, z) - 0.1) - 0.012, Math.abs(y - 0.44) - 0.024);
+    const slit = (x, y, z) => z > 0 && Math.abs(Math.abs(x) - 0.075 + (y - 0.24) * 0.5) < 0.004 && Math.abs(y - 0.24) < 0.035;
+    const f = (x, y, z) => smin(smin(b(x, y, z), sh(x, y, z), 0.05) + fold(y, x) * 1.5, collar(x, y, z), 0.012);
+    return mesh(f, [-0.27, 0.12, -0.27, 0.27, 0.56, 0.27], H, { ring: 0.08, ao: 1, tint: (x, y, z) => (z > 0 && Math.abs(x) < 0.004 ? 0.35 : 1) * (y < hem + 0.024 ? 0.8 : 1) * (y > 0.418 && Math.hypot(x, z) < 0.118 ? 0.8 : 1) * (slit(x, y, z) ? 0.6 : 1) });
+  },
+};
+// 소매: [길이, 굵기 어깨→끝, 시보리 길이, 시보리 반지름, 패딩 부풂, 마디 수]
+const OSLEEVE = { trench: [0.86, 0.066, 0.056, 0.02, 0.058], puffer: [0.84, 0.07, 0.06, 0.018, 0.046, 0.012, 4], cardigan: [0.86, 0.062, 0.05, 0.026, 0.046], jumper: [0.84, 0.066, 0.058, 0.026, 0.045] };
+const OMAT = { trench: { r: 0.72 }, puffer: { r: 0.42 }, cardigan: { knit: 3, amt: 0.0011, r: 0.92 }, jumper: { r: 0.55 } };
+
+const sph = (r) => new THREE.SphereGeometry(r, 10, 8);
+// 외투 부품 [[부모, Mesh]]
+export function outerMeshes(k, color) {
+  const out = [];
+  if (!OUT[k]) return out;
+  out.push(['body', new THREE.Mesh(keep('out:' + k, OUT[k]), fabric(color, OMAT[k]))]);
+  const s = OSLEEVE[k];
+  for (const [side, p] of [[-1, 'armL'], [1, 'armR']]) {
+    const g = keep(`oslv:${k}:${side}`, () => {
+      const S = sleeveSDF(side, s[0], s[1] - 0.004, s[2], { cuff: s[3], cuffR: s[4], puffs: s[5], n: s[6] });
+      return mesh(S.f, S.box, H * 0.8, { ring: k === 'puffer' ? 0.12 : 0, ao: k === 'puffer' ? 1.2 : 0.6, tint: (x, y, z) => 1 - (k === 'trench' ? 0.1 : 0.16) * S.cuffK(x, y, z) });
+    });
+    out.push([p, new THREE.Mesh(g, fabric(color, OMAT[k]))]);
+  }
+  // 작은 부품(다른 색): 단추·지퍼 손잡이·벨트 고리
+  const dark = new THREE.MeshStandardMaterial({ color: '#' + new THREE.Color(color).multiplyScalar(0.45).getHexString(), roughness: 0.5 });
+  const metal = new THREE.MeshStandardMaterial({ color: '#c9c3b5', roughness: 0.3, metalness: 0.8 });
+  const at = (g, m, x, y, zOff, prof) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, Math.sqrt(Math.max(0, prof(y) ** 2 - x * x)) + zOff); out.push(['body', o]); return o; };
+  if (k === 'trench') {
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.02 + 0.028 * ss(0.2, 0.03, y);
+    for (const y of [0.27, 0.235]) for (const x of [-0.04, 0.04]) at(keep('btn', () => sph(0.0085)), dark, x, y, 0.004, prof);
+    for (const y of [0.15, 0.11]) for (const x of [-0.04, 0.04]) at(keep('btn', () => sph(0.0085)), dark, x, y, 0.004, prof);
+    const bk = at(keep('buckle', () => new THREE.TorusGeometry(0.014, 0.003, 6, 4)), dark, 0, 0.2, 0.01, prof); bk.rotation.z = Math.PI / 4;
+  }
+  if (k === 'cardigan') {
+    const prof = (y) => rAt(Math.max(0.06, y)) + 0.013;
+    const bm = new THREE.MeshStandardMaterial({ color: '#3b2f28', roughness: 0.35 });
+    for (const y of [0.235, 0.2, 0.165, 0.13]) { const o = at(keep('cbtn', () => new THREE.CylinderGeometry(0.0075, 0.0075, 0.004, 12)), bm, 0.011, y, 0.006, prof); o.rotation.x = Math.PI / 2 - 0.16; }
+  }
+  if (k === 'puffer' || k === 'jumper') {
+    const prof = k === 'puffer' ? (y) => rAt(y) + 0.02 + 0.013 : (y) => rAt(y) + 0.016 + 0.011;
+    at(keep('zip', () => new THREE.BoxGeometry(0.009, 0.022, 0.004)), metal, 0, k === 'puffer' ? 0.42 : 0.405, 0.008, prof).rotation.x = -0.2;
+  }
+  return out;
+}

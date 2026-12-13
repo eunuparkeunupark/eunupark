@@ -1,5 +1,5 @@
 // EP World: 보스턴 공원 같은 곳을 걸어 다니며 친구들과 노는 메타버스(Games 로비를 대신한다).
-// 시점은 마인크래프트처럼 뒤(기본) → 앞 → 1인칭(Alt), 마우스로 바라보기(포인터 락), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Tab).
+// 시점은 마인크래프트처럼 뒤(기본) → 앞 → 1인칭(Alt), 마우스로 바라보기(포인터 락), 벤치에 앉기(Shift), 마이크(말하면 머리가 커진다), 채팅(Enter), 설정(Tab), 전체화면(F).
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import * as THREE from 'three';
 import { setupLook, bake, envScale } from './gfx.js';
@@ -263,6 +263,7 @@ export async function start(store) {
   // 책상 3D 게임: 조준 위치(포인터 락이면 화면 가운데, 아니면 마우스 자리) → -1..1
   const aimNdc = () => { const I = controls.I; if (I.locked || I.px < 0) return { x: 0, y: 0 }; const r = canvas.getBoundingClientRect(); return { x: ((I.px - r.left) / r.width) * 2 - 1, y: -((I.py - r.top) / r.height) * 2 + 1 }; };
   const in3d = () => !!(table && table.in3d());
+  let toggleFs = () => {}; // F 전체화면(아래 전체화면 버튼이 채움)
   const controls = createControls({
     canvas, touchRoot,
     on: {
@@ -281,6 +282,7 @@ export async function start(store) {
       chat: () => { if (!chat.open) controls.unlock(); chat.toggle(); }, // 열 때만 풀고(잠겨 있었는지 기록), 닫으면 relock
       mic: () => micBtn.click(),
       map: () => minimap.toggle(),
+      fullscreen: () => toggleFs(),
     },
   });
   document.documentElement.dataset.view = view;
@@ -347,7 +349,7 @@ export async function start(store) {
   const chat = createChat({ root: $('chat'), store, onCommand: (t) => bots.command(t), onClose: () => controls.relock() });
   $('chatBtn').addEventListener('click', (e) => { e.preventDefault(); chat.toggle(); });
 
-  // ── Esc 설정 창(js/settings.js) ──
+  // ── 설정 창(Tab, js/settings.js) ──
   const settings = createSettings({
     root: $('settings'), controls, net,
     canOpen: () => !document.documentElement.classList.contains('lobby'),
@@ -394,8 +396,9 @@ export async function start(store) {
   if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
     fsBtn.hidden = false;
     const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-    fsBtn.addEventListener('click', () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else fsReq.call(de); });
-    const paintFs = () => { const on = !!fsEl(); fsBtn.classList.toggle('on', on); fsBtn.title = on ? 'Exit full screen' : 'Full screen'; };
+    toggleFs = () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } };
+    fsBtn.addEventListener('click', () => toggleFs());
+    const paintFs = () => { const on = !!fsEl(); fsBtn.classList.toggle('on', on); fsBtn.title = on ? 'Exit full screen (F)' : 'Full screen (F)'; };
     document.addEventListener('fullscreenchange', paintFs); document.addEventListener('webkitfullscreenchange', paintFs);
   }
 

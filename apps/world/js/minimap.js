@@ -1,7 +1,7 @@
 // 미니맵(오른쪽 아래, N 키·오른쪽 위 지도 버튼). 내가 가운데, 내가 보는 방향이 위(heading-up).
 // 바탕(공원·길·연못·광장·코트·무대·차도·건물·나무)은 처음 한 번 큰 캔버스에 그려 두고, 매번 돌려서 붙인다.
 // 사람은 얼굴(피부 + 머리색 + 옷색 테두리)로. invisible(iv) 인 사람은 그리지 않는다.
-import { decode, defaultLook, HAIR_COLORS, CLOTH } from './look.js';
+import { decode, defaultLook, HAIR_COLORS, topColor } from './look.js';
 import { CONCERT } from './concert.js';
 
 const PPM = 3;             // 바탕 캔버스: 1m = 3px
@@ -52,7 +52,7 @@ export function createMinimap({ root, btn, map, extra = [] }) {
 
   function face(x, y, r, lk, me, uid) {
     const L = decode(lk) || defaultLook(uid || '');
-    c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fillStyle = me ? '#fff' : CLOTH[L.tc] || '#fff'; c.fill();
+    c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fillStyle = me ? '#fff' : topColor(L); c.fill();
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = SKIN; c.fill();
     if (L.hs) { c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip(); c.fillStyle = HAIR_COLORS[L.hc] || '#452A0D'; c.fillRect(x - r, y - r, 2 * r, r * 0.75); c.restore(); }
     c.fillStyle = '#16181d'; c.fillRect(x - r * 0.42 - 1, y - r * 0.05, 2, 2.6); c.fillRect(x + r * 0.42 - 1, y - r * 0.05, 2, 2.6);
