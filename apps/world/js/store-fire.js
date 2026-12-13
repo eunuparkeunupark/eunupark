@@ -41,5 +41,15 @@ export function fireStore(F, db, me) {
       return F.setDoc(ref, { uid: me.uid, name: me.name || '', text, ts: Date.now() }).then(ok('say'), fail('say'))
         .then((v) => { setTimeout(() => F.deleteDoc(ref).catch(() => {}), CHAT_TTL); return v; });
     },
+    // 공지·건의·프로젝터·칠판(notice.js·projector.js·board.js): id 없으면 컬렉션(ts 순 최근 50), 있으면 문서 하나(없으면 null).
+    // 규칙을 아직 게시 안 했으면 조용히 빈 값(Offline 표시는 안 함)
+    watch: (name, id, cb) => {
+      const err = (e) => { console.warn('world', name, e?.code || e); cb(id ? null : []); };
+      return id
+        ? F.onSnapshot(F.doc(db, name, String(id)), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null), err)
+        : F.onSnapshot(F.query(col(name), F.orderBy('ts'), F.limitToLast(50)), (q) => cb(list(q)), err);
+    },
+    put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),
+    drop: (name, id) => F.deleteDoc(F.doc(db, name, String(id))),
   };
 }

@@ -6,7 +6,7 @@ import { makeAvatar } from './avatar.js';
 import { normLook } from './look.js';
 
 const SEND_MS = 120, GONE_MS = 6000, SPEED = 1.5, R = 0.42;
-const isAdmin = () => !!(window.__waeUser && window.__waeUser.admin) || !/(^|\.)eunupark\.com$/.test(location.hostname);
+export const isAdmin = () => !!(window.__waeUser && window.__waeUser.admin) || !/(^|\.)eunupark\.com$/.test(location.hostname);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function robotize(av) {

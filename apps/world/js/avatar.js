@@ -44,6 +44,14 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
   const blink = { next: 1 + Math.random() * 4, t: 0 };
   let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
+  // 이모트(emote.js): 손가락 하나(뻐큐·따봉 엄지, 손 local 에서 매 프레임 방향을 맞춤)와 눈썹(표정 동안만), 칠판 분필
+  const black = mat('#111111', { flat: false, rough: 0.5 });
+  const digitGeo = new THREE.CapsuleGeometry(0.02, 0.06, 4, 10); digitGeo.translate(0, 0.07, 0);
+  const digit = new THREE.Mesh(digitGeo, mat('#FFFFFF', { flat: false, rough: 0.55 })); digit.visible = false; digit.castShadow = true; handR.add(digit);
+  const browBar = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.017, 0.02), black); m.position.set(sd * 0.075, 0.088, 0.178); m.visible = false; head.add(m); m.userData.sd = sd; return m; });
+  const browArc = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14, Math.PI), black); m.position.set(sd * 0.075, 0.075, 0.18); m.rotation.x = -0.35; m.visible = false; head.add(m); return m; });
+  let chalk = null;
+  const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), qFlip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
   // 젖음 표현을 위해 재질은 사람마다 따로(색·거칠기를 바꿔도 남에게 번지지 않게)
   // 몸(Folk)과 옷(look.js)만. 옷을 갈아입으면 다시 모은다
   const wetMats = [];
@@ -144,7 +152,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       // 발·몸
       f.footL.position.set(-0.09, 0.035 + Math.max(0, -s) * 0.04, 0.03 + s * 0.09 + sit * 0.12);
       f.footR.position.set(0.09, 0.035 + Math.max(0, s) * 0.04, 0.03 - s * 0.09 + sit * 0.12);
-      root.position.y = sit * 0.33; root.position.z = 0; // z 는 수영 포즈가 매 프레임 다시 정한다(안 되돌리면 몸이 미끄러져 사라짐)
+      root.position.y = sit * 0.33; root.position.z = 0; root.position.x = 0; // z 는 수영 포즈가 매 프레임 다시 정한다(안 되돌리면 몸이 미끄러져 사라짐)
       f.footL.position.y -= sit * 0.16; f.footR.position.y -= sit * 0.16;
       body.position.y = air ? 0 : Math.abs(Math.cos(A.phase)) * 0.045 * A.moveK + (1 - A.moveK) * Math.sin(A.t * 2.2) * 0.006;
       body.rotation.z = Math.sin(A.phase) * 0.05 * A.moveK;
@@ -304,6 +312,27 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         lx = rx = -1.2; lz = 0.28; rz = -0.28; body.rotation.x += 0.12;
       }
       if (ps === 'fly') { const q = Math.sin(A.t * 18); lx = -2.7 + q * 0.5; rx = -2.7 - q * 0.5; lz = 0.7; rz = -0.7; f.footL.position.z += q * 0.12; f.footR.position.z -= q * 0.12; }
+      // 이모트: 춤(손 위아래 번갈아 + 골반 좌우), 뻐큐·따봉·역따봉(오른팔 앞으로 + 손가락), 목긋기(손을 목 앞에서 옆으로 긋기)
+      const em = ps.startsWith('emo:') ? ps.slice(4) : '';
+      if (em !== A.emo) { A.emo = em; A.emT = 0; } else A.emT = (A.emT || 0) + dt;
+      const eT = A.emT, ein = Math.min(1, eT / 0.25);
+      let fing = 0, brow = '';
+      if (em === 'dance') {
+        const b = Math.sin((eT * Math.PI) / 0.45);
+        lx = -1.75 - 0.95 * b; rx = -1.75 + 0.95 * b; lz = -0.6; rz = 0.6;
+        root.position.x = b * 0.06; body.rotation.z += b * 0.16; twist += Math.sin((eT * Math.PI) / 0.9) * 0.2;
+        f.footL.position.y += Math.max(0, b) * 0.04; f.footR.position.y += Math.max(0, -b) * 0.04; body.position.y += Math.abs(b) * 0.02;
+      } else if (em === 'middle') { rx += (-1.75 - rx) * ein; rz += (1.0 - rz) * ein; fing = 1; brow = 'angry'; body.rotation.x += 0.07 * ein; } // 머리가 커서 손은 얼굴 옆으로
+      else if (em === 'up') { const b = Math.sin(eT * 9) * 0.05 * ein; rx += (-1.1 + b - rx) * ein; rz += (0.9 - rz) * ein; fing = 1; brow = 'raise'; }
+      else if (em === 'down') { rx += (-0.8 - rx) * ein; rz += (0.75 - rz) * ein; fing = -1; brow = 'sad'; }
+      else if (em === 'throat') { const u = Math.min(1, Math.max(0, (eT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); rx += (-0.95 - rx) * ein; rz += (-1.0 + q * 1.7 - rz) * ein; brow = 'angry'; } // 턱 아래에서 옆으로 긋기
+      // 칠판: 분필을 든 손을 판 쪽으로(그리는 중이면 손을 작게 돌린다)
+      const ck = /^chalk(\d)(d?)$/.exec(ps);
+      if (ck) { const w = ck[2] ? 1 : 0; rx = -1.75 + Math.sin(A.t * 14) * 0.12 * w; rz = -0.2 + Math.cos(A.t * 14) * 0.1 * w;
+        if (!chalk) { chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 8), new THREE.MeshStandardMaterial({ roughness: 1 })); chalk.position.set(0, -0.03, 0.06); chalk.rotation.x = Math.PI / 2; handR.add(chalk); }
+        chalk.material.color.set(['#f4f4ee', '#f59ab6', '#f3d36b', '#6d6d6d'][+ck[1]] || '#fff'); }
+      if (chalk) chalk.visible = !!ck;
+      A.fing = fing; A.brow = brow;
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
       // 머리
       const k = 1 + A.lvl * 0.45;
@@ -335,6 +364,12 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         body.rotation.y = q * 0.45; head.rotation.y = -q * 0.6; head.rotation.z += q * 0.15;
         f.armL.rotation.z = -0.6 * env + q * 0.3; f.armR.rotation.z = 0.6 * env + q * 0.3;
       } else { body.rotation.y = twist; head.rotation.y = 0; }
+      // 눈썹: 화남 \ /, 슬픔 / \, 놀람 ∩ ∩
+      for (const m of browBar) { m.visible = A.brow === 'angry' || A.brow === 'sad'; m.rotation.z = (A.brow === 'angry' ? 0.42 : -0.32) * m.userData.sd; m.position.y = A.brow === 'angry' ? 0.08 : 0.09; }
+      for (const m of browArc) m.visible = A.brow === 'raise';
+      // 손가락: 몸(g) 기준 위(1)·아래(-1)를 가리키게 손 local 방향을 맞춘다
+      digit.visible = !!A.fing; digit.scale.y = A.emo === 'middle' ? 1.4 : 1;
+      if (A.fing) { g.updateMatrixWorld(true); handR.getWorldQuaternion(q1); g.getWorldQuaternion(q2); q1.invert().multiply(q2); if (A.fing < 0) q1.multiply(qFlip); digit.quaternion.copy(q1); }
     },
     // 관리자 /invisible: 나에게는 반투명으로 보인다(남에게는 main.js 가 아예 숨김)
     setGhost(on) {

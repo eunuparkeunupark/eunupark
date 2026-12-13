@@ -18,6 +18,7 @@ export function localStore(me) {
     else if (m.k === 'hello') { const mine = players.get(me.uid); if (mine) bc.postMessage({ k: 'player', id: me.uid, row: mine }); }
     else if (m.k === 'signal') { if (m.to === me.uid) deliver({ id: 's' + ++n, from: m.from, to: m.to, data: m.data, ts: m.ts }); }
     else if (m.k === 'chat') { chat.push(m.msg); emitC(); }
+    else if (m.k === 'kv') emitK(m.name);
   };
   // ?jitter: Firestore 처럼 신호를 묶어서 섞어 준다(순서 문제 시험용)
   const jitter = /[?&]jitter\b/.test(location.search); let batch = [], bt = 0;
@@ -28,6 +29,12 @@ export function localStore(me) {
     batch.push(sig); clearTimeout(bt);
     bt = setTimeout(() => { const b = batch.sort(() => Math.random() - 0.5); batch = []; for (const x of sortSignals(b)) SL.forEach((cb) => cb(x)); }, 350);
   }
+  // 공지·건의·프로젝터·칠판: localStorage 'epworld:kv:<컬렉션>' 에 {id: 문서}
+  const KW = new Set();
+  const kvGet = (name) => { try { return JSON.parse(localStorage.getItem('epworld:kv:' + name) || '{}'); } catch { return {}; } };
+  const kvSet = (name, o) => { try { localStorage.setItem('epworld:kv:' + name, JSON.stringify(o)); } catch (e) { console.warn('world demo kv', e); } bc.postMessage({ k: 'kv', name }); emitK(name); };
+  function emitK(name) { for (const w of KW) if (w.name === name) fireK(w); }
+  function fireK(w) { const o = kvGet(w.name); w.cb(w.id != null ? (o[w.id] ? { id: String(w.id), ...o[w.id] } : null) : Object.entries(o).map(([id, d]) => ({ id, ...d })).sort((a, b) => a.ts - b.ts).slice(-50)); }
   bc.postMessage({ k: 'hello' });
   return {
     me,
@@ -45,5 +52,8 @@ export function localStore(me) {
       try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); } catch {}
       bc.postMessage({ k: 'chat', msg }); emitC();
     },
+    watch: (name, id, cb) => { const w = { name, id, cb }; KW.add(w); setTimeout(() => fireK(w), 0); return () => KW.delete(w); },
+    put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
+    drop: async (name, id) => { const o = kvGet(name); delete o[String(id)]; kvSet(name, o); },
   };
 }

@@ -23,6 +23,12 @@ export function createHands(camera, torso) {
   // 벌에 쏘인 오른손: 손등이 빨갛게 부푼다(avatar.swollenHand)
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
+  // 이모트 손가락(뻐큐·따봉·역따봉)과 칠판 분필: 손 위치를 따라가는 따로 된 메시(카메라 기준으로 위·아래를 가리킴)
+  const digitGeo = new THREE.CapsuleGeometry(0.032, 0.09, 4, 10); digitGeo.translate(0, 0.1, 0);
+  const digit = new THREE.Mesh(digitGeo, skin); digit.renderOrder = 10; digit.visible = false; g.add(digit);
+  const chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), new THREE.MeshStandardMaterial({ roughness: 1 }));
+  chalk.renderOrder = 10; chalk.visible = false; chalk.rotation.set(Math.PI / 2 - 0.3, 0, 0.3); chalk.position.set(-0.03, 0.05, -0.09); R.userData.hand.add(chalk);
+  let emT = 0, emK = '';
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
   let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0, clapT = 0;
   // 꾸미기: 긴소매(후드티·셔츠·외투)면 손목에 소매, 시계를 차면 왼손목에 시계
@@ -116,6 +122,21 @@ export function createHands(camera, torso) {
       // 콘서트 박수: 두 손이 가운데에서 맞부딪친다
       if (ps === 'clap') { clapT += dt; const b = Math.abs(Math.sin(clapT * Math.PI / 0.26)); L.position.set(-0.04 - (1 - b) * 0.16, -0.2, -0.42); R.position.set(0.04 + (1 - b) * 0.16, -0.2, -0.42); L.rotation.set(0.1, -0.9, 0); R.rotation.set(0.1, 0.9, 0); }
       else clapT = 0;
+      // 이모트: 춤은 두 손이 번갈아 위아래, 나머지는 오른손을 화면 가운데 쪽으로 들어 손가락을 보인다, 목긋기는 아래에서 옆으로 긋는다
+      const em = ps.startsWith('emo:') ? ps.slice(4) : '';
+      if (em !== emK) { emK = em; emT = 0; } else emT += dt;
+      const ein = Math.min(1, emT / 0.2);
+      digit.visible = false;
+      if (em === 'dance') { const b = Math.sin((emT * Math.PI) / 0.45); L.position.y += 0.16 * b; R.position.y -= 0.16 * b; L.position.x -= 0.06; R.position.x += 0.06; }
+      else if (em === 'middle' || em === 'up' || em === 'down') {
+        const ty = em === 'down' ? -0.1 : -0.04, tz = -0.55;
+        R.position.x += (0.1 - R.position.x) * ein; R.position.y += (ty - R.position.y) * ein; R.position.z += (tz - R.position.z) * ein;
+        digit.visible = true; digit.position.copy(R.position); digit.rotation.set(em === 'down' ? Math.PI : 0, 0, em === 'middle' ? 0 : 0.15);
+        if (em === 'middle') digit.position.y += 0.02;
+      } else if (em === 'throat') { const u = Math.min(1, Math.max(0, (emT - 0.4) / 0.35)), q = u * u * (3 - 2 * u); R.position.set(-0.22 + q * 0.5, -0.3, -0.42); R.rotation.set(0.1, 0, Math.PI / 2 * 0.6); }
+      const ck = /^chalk(\d)(d?)$/.exec(ps);
+      chalk.visible = !!ck;
+      if (ck) { chalk.material.color.set(['#f4f4ee', '#f59ab6', '#f3d36b', '#6d6d6d'][+ck[1]] || '#fff'); chalk.scale.set(+ck[1] === 3 ? 3 : 1, 1, +ck[1] === 3 ? 0.6 : 1); if (ck[2]) { R.position.z -= 0.08; R.position.x += Math.sin(t * 14) * 0.02; R.position.y += Math.cos(t * 14) * 0.02; } }
       foot.visible = false;
       if (act) {
         act.t += dt; const k = act.t;

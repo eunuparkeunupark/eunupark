@@ -5,7 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const LIVE = 12000, FADE = 1000, TTL = 60000;
 const hhmm = (ts) => { const d = new Date(typeof ts === 'number' ? ts : ts && ts.toMillis ? ts.toMillis() : Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
-export function createChat({ root, store, onSay, onCommand, onClose }) {
+export function createChat({ root, store, onSay, onCommand, onClose, onNew }) {
   const log = root.querySelector('.chat-log'), form = root.querySelector('form'), input = root.querySelector('input');
   let open = false, rows = [], notes = [], first = true;
   const seen = new Map(); // id → 내가 처음 받은 시각(남의 시계가 틀려도 12초는 내 기준)
@@ -31,7 +31,7 @@ export function createChat({ root, store, onSay, onCommand, onClose }) {
   }
   setInterval(tick, 500);
   store.chat((list) => {
-    for (const m of list) if (!seen.has(m.id)) seen.set(m.id, first ? 0 : Date.now());
+    for (const m of list) if (!seen.has(m.id)) { seen.set(m.id, first ? 0 : Date.now()); if (!first && onNew) onNew(m); } // onNew: 말풍선(bubbles.js)
     rows = list; first = false; paint();
   });
   const setOpen = (v) => {

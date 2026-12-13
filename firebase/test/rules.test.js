@@ -494,3 +494,31 @@ test('world: 채팅은 본인 uid 로 1~300자, 고치기 없음', async () => {
   await assertSucceeds(deleteDoc(doc(user('u2'), 'world_chat/old')))
   await assertSucceeds(deleteDoc(doc(user('u1'), 'world_chat/new')))
 })
+
+test('world: 공지는 관리자만 쓰고 누구나 읽음, 건의는 누구나 넣고 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  await assertSucceeds(setDoc(doc(admin, 'world_notices/n1'), { title: '최종 결정', text: '내용', ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'world_notices/n2'), { title: 'x', text: '', ts: 1 }), '일반 사용자 공지')
+  await assertSucceeds(getDoc(doc(user('u1'), 'world_notices/n1')))
+  await assertFails(getDoc(doc(anon(), 'world_notices/n1')), '로그인 안 함')
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_suggestions/s1'), { uid: 'u1', name: 'J', text: '좋아요', ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'world_suggestions/s2'), { uid: 'u2', name: 'J', text: '남인 척', ts: 1 }), '남인 척')
+  await assertFails(setDoc(doc(user('u1'), 'world_suggestions/s3'), { uid: 'u1', name: 'J', text: '', ts: 1 }), '빈 글')
+  await assertFails(getDoc(doc(user('u1'), 'world_suggestions/s1')), '일반 사용자는 못 읽음')
+  await assertSucceeds(getDoc(doc(admin, 'world_suggestions/s1')))
+  await assertSucceeds(deleteDoc(doc(admin, 'world_suggestions/s1')))
+  await assertSucceeds(deleteDoc(doc(admin, 'world_notices/n1')))
+})
+
+test('world: 빔프로젝터 사진·칠판 그림은 0~2번만, JPEG 문자열, 지우기는 올린 사람·관리자', async () => {
+  const img = 'data:image/jpeg;base64,AAAA'
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_screens/0'), { uid: 'u1', name: 'J', img, ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'world_screens/9'), { uid: 'u1', name: 'J', img, ts: 1 }), '없는 번호')
+  await assertFails(setDoc(doc(user('u1'), 'world_screens/1'), { uid: 'u1', name: 'J', img: 'javascript:x', ts: 1 }), 'JPEG 아님')
+  await assertFails(setDoc(doc(user('u1'), 'world_screens/1'), { uid: 'u1', name: 'J', img: img + 'A'.repeat(200001), ts: 1 }), '너무 큼')
+  await assertFails(deleteDoc(doc(user('u2'), 'world_screens/0')), '남의 사진 끄기')
+  await assertSucceeds(deleteDoc(doc(ssoUser('a1', 'tcoaep@gmail.com'), 'world_screens/0')))
+  await assertSucceeds(setDoc(doc(user('u2'), 'world_boards/1'), { uid: 'u2', img, ts: 1 }))
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_boards/1'), { uid: 'u1', img: '', ts: 2 }))
+  await assertFails(deleteDoc(doc(user('u1'), 'world_boards/1')), '칠판 지우기는 관리자')
+})
