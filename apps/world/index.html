@@ -15,7 +15,7 @@
 :root{ --w-app:#3b7a3a; --sh:0 1px 2px rgba(0,0,0,.12),0 4px 14px rgba(0,0,0,.16); }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#9fc5e8;font-family:var(--w-font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;touch-action:manipulation;overflow:hidden;background:#9fc5e8;font-family:var(--w-font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;cursor:pointer}
 #c{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none;outline:none}
 .top{position:fixed;left:0;right:0;top:0;height:var(--w-header-h);padding:calc(env(safe-area-inset-top,0px)) 20px 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
@@ -259,7 +259,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 #lbReset:active{transform:translate(2px,2px);box-shadow:2px 2px 3px #000}
 .lk-panel{position:absolute;right:4vw;top:calc(var(--w-header-h) + 12px);bottom:5vh;width:min(46vw,760px);overflow:auto;padding:6px 10px 20px 6px}
 .lk-tabs{display:flex;gap:10px;margin-bottom:18px}
-.lk-tab{border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000}
+.lk-tab{white-space:nowrap;border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000}
 .lk-tab.on{background:#000;color:#fff}
 .lk-sec{margin-bottom:22px}
 .lk-sec h3{margin:0 0 14px;font-size:clamp(28px,5vh,52px)}
@@ -413,6 +413,56 @@ html.lobby #cc{display:none!important}
 .wp-wk{font:800 10px Inter,system-ui,sans-serif;text-anchor:middle;fill:#b5b5b5;pointer-events:none}
 .touch .wp-wk{display:none}
 .wp-wc{font:900 15px Montserrat,Inter,sans-serif;text-anchor:middle;fill:#cfcfcf;pointer-events:none}
+/* 휴대폰·아이패드(기기 흉내 스크린샷으로 맞춤) */
+html.lobby:has(#lobby.editing) #people{display:none}
+@media (max-width:560px){
+  .lk-tabs{gap:6px}
+  .lk-tab{padding:8px 10px;font-size:14px}
+  .touch .top{align-items:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 10px)}
+  .touch .tr{flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100vw - 150px)}
+  .touch .tbtn{width:34px;height:34px}
+  .touch #party{top:calc(98px + env(safe-area-inset-top,0px))}
+  #settings .sp{padding:18px 16px 16px}
+  #settings .row{gap:8px;font-size:14px}
+  #settings .row>span:first-child{width:86px}
+  #settings .row em{width:44px;font-size:12px}
+  #settings .gfx button{height:34px}
+}
+@media (max-height:500px){
+  .lk-panel{top:calc(var(--w-header-h) + 4px);bottom:2vh;width:min(56vw,640px)}
+  #lbBack{width:44px;height:44px;font-size:20px;top:calc(var(--w-header-h) + 4px)}
+  #lbReset{height:44px;font-size:15px;padding:0 14px;top:calc(var(--w-header-h) + 4px);right:calc(4vw + min(56vw,640px) + 12px)}
+  .lk-tabs{gap:6px;margin-bottom:8px}
+  .lk-tab{padding:6px 10px;font-size:13px;border-radius:10px}
+  .lk-sec{margin-bottom:12px}
+  .lk-sec h3{font-size:20px;margin-bottom:8px}
+  .lk-grid{gap:8px}.lk-grid.g4{grid-template-columns:repeat(6,1fr)}.lk-grid.g3{grid-template-columns:repeat(5,1fr)}
+  .lk-card{font-size:10px;border-radius:10px;padding:4px 3px 5px;box-shadow:2px 2px 3px #000}
+  .lk-chip{width:36px}
+  .lb-title{top:3vh;font-size:clamp(20px,8vh,44px)}
+  .lb-name{top:calc(3vh + 3.1 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
+  .lb-acts{bottom:5vh}
+  .lb-btn{height:46px;font-size:17px}
+  #settings .sp{max-height:94vh;padding:14px 20px}
+  #settings .row{min-height:32px}
+  #settings h2{font-size:22px;margin-bottom:6px}
+}
+/* 아이패드: 손가락 크기 버튼·조이스틱 */
+@media (pointer:coarse) and (min-width:760px) and (min-height:700px){
+  .touch .tbtn{width:46px;height:46px}
+  .touch .tbtn svg,.touch .tbtn.kb svg{width:22px;height:22px}
+  .touch .tr{gap:12px}
+  .joy{width:150px;height:150px;left:calc(36px + env(safe-area-inset-left,0px));bottom:calc(36px + env(safe-area-inset-bottom,0px))}
+  .knob{width:60px;height:60px;margin:-30px 0 0 -30px}
+  .tb.view{width:60px;height:60px;font-size:14px;right:calc(28px + env(safe-area-inset-right,0px));bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+  .tb.hit{width:86px;height:86px;font-size:21px;right:calc(26px + env(safe-area-inset-right,0px));bottom:calc(102px + env(safe-area-inset-bottom,0px))}
+  .tb.jump{width:86px;height:86px;font-size:20px;right:calc(102px + env(safe-area-inset-right,0px));bottom:calc(26px + env(safe-area-inset-bottom,0px))}
+  .tb.sit{width:60px;height:60px;font-size:14px;right:calc(124px + env(safe-area-inset-right,0px));bottom:calc(124px + env(safe-area-inset-bottom,0px))}
+  .touch #minimap{width:170px;height:170px;bottom:calc(232px + env(safe-area-inset-bottom,0px));right:calc(28px + env(safe-area-inset-right,0px))}
+  .touch #party{top:calc(74px + env(safe-area-inset-top,0px))}
+  .touch #chat{width:min(340px,40vw);font-size:14px}
+  .touch #chat .chat-log{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -494,6 +544,9 @@ html.lobby #cc{display:none!important}
 <div id="settings" hidden></div>
 <div id="cc" hidden></div>
 <script type="module">
+// iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+let lastTouch = 0; document.addEventListener('touchend', (e) => { const t = Date.now(); if (t - lastTouch < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); lastTouch = t; }, { passive: false });
 // WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 world_* 컬렉션(firebase/firestore.rules 의 world 구역).
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 같은 브라우저 탭끼리만 공유하는 데모로 동작한다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
