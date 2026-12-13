@@ -1,7 +1,8 @@
 // 1인칭 손: 카메라에 붙은 흰 손 두 개(팔 없음, 캐릭터와 같이). 걸으면 흔들리고, Hit 이면 오른손을 내지른다.
 import * as THREE from 'three';
 import { mat } from './v/kit.js';
-import { normLook, CLOTH, TOPS } from './look.js';
+import { normLook, TOPS, topColor } from './look.js';
+import { watchGroup } from './acc.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
@@ -24,22 +25,24 @@ export function createHands(camera, torso) {
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   let phase = 0, moveK = 0, t = 0, gearKey = '', gear = [];
   let lastPose = '', act = null, bxK = 0, gdK = 0, petT = 0, dealK = 0, clapT = 0;
-  // 꾸미기: 긴소매(후드티·셔츠)면 손목에 소매, 시계를 차면 왼손목에 시계
+  // 꾸미기: 긴소매(후드티·셔츠·외투)면 손목에 소매, 시계를 차면 왼손목에 시계
   let lookParts = [];
   function setLook(look) {
     const K = normLook(look);
-    for (const o of lookParts) { o.parent.remove(o); o.traverse((q) => { if (q.isMesh) { q.geometry.dispose(); q.material.dispose(); } }); }
+    for (const o of lookParts) { o.parent.remove(o); o.traverse((q) => { if (q.isMesh) { if (!q.geometry.userData.shared) q.geometry.dispose(); q.material.dispose(); } }); }
     lookParts = [];
-    const long = ['hoodie', 'shirt'].includes(TOPS[K.top].k);
+    const long = K.ow > 0 || ['hoodie', 'shirt'].includes(TOPS[K.top].k); // 외투는 모두 긴소매
     for (const a of [L, R]) {
-      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 18), new THREE.MeshStandardMaterial({ color: CLOTH[K.tc], roughness: 0.8 })); c.rotation.x = Math.PI / 2 - 0.25; c.position.set(0, -0.035, 0.14); c.renderOrder = 10; a.add(c); lookParts.push(c); }
+      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 18), new THREE.MeshStandardMaterial({ color: topColor(K), roughness: 0.8 })); c.rotation.x = Math.PI / 2 - 0.25; c.position.set(0, -0.035, 0.14); c.renderOrder = 10; a.add(c); lookParts.push(c); }
     }
-    if (K.acc & 4) {
-      const w = new THREE.Group(); w.position.set(0, -0.02, 0.075); w.rotation.x = Math.PI / 2 - 0.25;
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(long ? 0.1 : 0.088, long ? 0.1 : 0.088, 0.035, 20, 1, true), new THREE.MeshStandardMaterial({ color: '#2a2a2e', roughness: 0.6 })); band.material.side = THREE.DoubleSide; w.add(band);
-      const face = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 18), new THREE.MeshStandardMaterial({ color: '#b8bcc4', roughness: 0.25, metalness: 0.85 })); face.position.set(0, 0, long ? -0.105 : -0.093); face.rotation.x = Math.PI / 2; w.add(face);
-      w.traverse((q) => { if (q.isMesh) q.renderOrder = 10; });
-      L.add(w); lookParts.push(w);
+    const w = watchGroup(K.wt, K.wm, K.wb, long ? 0.066 : 0.058);
+    if (w) {
+      // 3인칭 시계(고리 축 z, 얼굴 -x)를 1인칭 손목(고리 축 = 묶음 y, 얼굴 = -z → 위)에 맞게 돌린다
+      const h = new THREE.Group(); h.position.set(0, -0.02, 0.075); h.rotation.x = Math.PI / 2 - 0.25;
+      w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
+      w.scale.setScalar(1.5); h.add(w);
+      h.traverse((q) => { if (q.isMesh) q.renderOrder = 10; });
+      L.add(h); lookParts.push(h);
     }
   }
   // 책상 카드 게임에서 내 차례: 두 손에 빨간 테두리(뒷면만 그린 조금 큰 껍데기)

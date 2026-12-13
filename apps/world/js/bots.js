@@ -24,7 +24,7 @@ function robotize(av) {
   for (const o of [stick, ball]) o.castShadow = true;
 }
 
-export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag, getMe, takenSeats, deskOf, humansAtDesk, say }) {
+export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag, getMe, takenSeats, deskOf, humansAtDesk, say, onAdmin }) {
   const seatInfo = new Map(); for (const bn of map.benches) for (const q of bn.seats) seatInfo.set(q.id, q);
   const mine = []; // 내가 부른 로봇: {id, n, x, z, ry, move, tx, tz, wait, mv}
   const shown = new Map(); // key → {av, x, z, ry, tx, tz, tr, mv, owner, at}
@@ -73,6 +73,9 @@ export function createBots({ scene, tags, net, me, map, walk, groundAt, placeTag
   }
 
   function command(text) {
+    // 관리자 /fly(날기)·/invisible(투명): 다시 치면 끈다. main.js 의 onAdmin 이 처리
+    const a = /^\/(fly|invisible)\s*$/i.exec(text.trim());
+    if (a) { if (!isAdmin() || !onAdmin) return false; onAdmin(a[1].toLowerCase()); return true; }
     const m = /^\/bot(?:\s+(\w+))?\s*$/i.exec(text.trim());
     if (!m) return false;
     if (!isAdmin()) return false;

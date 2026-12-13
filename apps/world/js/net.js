@@ -6,7 +6,7 @@
 // (그때는 Firestore 위치로 10초마다만 움직인다). mesh 라서 동시 접속 ~10명 정도가 적당하다.
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
-const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,12}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
+const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,24}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
 const sid = () => Math.random().toString(36).slice(2, 10);
 
 export function createNet({ store, getState, onChange, onMessage }) {
@@ -99,6 +99,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, ry: +m.ry || 0, sit: m.sit || null,
       hit: m.hit || 0, lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, pose: m.pz || null, hand: m.hd || 1, swing: +m.sw || 0, pitch: +m.pt || 0, wet: Math.max(0, Math.min(1, +m.wt || 0)), shake: +m.sk || 0, at: Date.now(), p2p,
       sa: p2p && m.sa != null ? +m.sa || 0 : null, sv: p2p ? +m.sv || 0 : 0, // 그네 각·각속도(날 때는 도는 각)
+      iv: !!m.iv, // 관리자 /invisible(P2P 상태와 접속 표시 행 둘 다)
       cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
     });
     remote.set(uid, r);
@@ -120,14 +121,14 @@ export function createNet({ store, getState, onChange, onMessage }) {
     changed();
   }
 
-  let noLook = false;
+  let noLook = false, noIv = false;
   const presence = (extra) => {
     if (closed) return Promise.resolve();
     const s = getState();
-    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look && !noLook ? { look: me.look } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
-    // 게시된 규칙이 아직 look 을 모르면 거부된다: look 없이 다시 쓰고(꾸미기는 P2P lk 로만), 이후로도 빼고 쓴다
+    const row = { sess, name: me.name || '', handle: me.handle || '', photo: me.photo || '', ...(me.look && !noLook ? { look: me.look } : {}), ...(s.iv && !noIv ? { iv: true } : {}), x: round(s.x), z: round(s.z), ry: round(s.ry), sit: s.sit || null, ...(extra || {}) };
+    // 게시된 규칙이 아직 look·iv 를 모르면 거부된다: 빼고 다시 쓰고(P2P 로만 알림), 이후로도 빼고 쓴다
     return store.setPlayer(row).catch((e) => {
-      if ('look' in row && /permission/i.test(String(e?.code || e?.message || e))) { noLook = true; delete row.look; return store.setPlayer(row).catch((e2) => console.warn('world presence', e2)); }
+      if (('look' in row || 'iv' in row) && /permission/i.test(String(e?.code || e?.message || e))) { if ('iv' in row) { noIv = true; delete row.iv; } else { noLook = true; delete row.look; } return presence(extra); }
       console.warn('world presence', e);
     });
   };
@@ -138,7 +139,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}) };
+    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}) };
     const j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
@@ -248,7 +249,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   function mixAudio(meX, meZ, far) {
     for (const [uid, p] of peers) {
       const r = remote.get(uid); if (!r) continue;
-      const d = Math.hypot(r.x - meX, r.z - meZ), f = far ? far(uid, r) : null, v = f != null ? f : Math.max(0, Math.min(1, 1.15 - d / 24));
+      const d = Math.hypot(r.x - meX, r.z - meZ), f = far ? far(uid, r, d) : null, v = f != null ? f : Math.max(0, Math.min(1, 1.15 - d / 24));
       for (const el of p.els) el.volume = Math.max(0, Math.min(1, v * voiceVol));
     }
   }

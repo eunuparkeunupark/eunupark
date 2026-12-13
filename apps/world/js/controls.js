@@ -1,19 +1,19 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
-// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭·F Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Alt(또는 V) 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), Tab·Enter 채팅.
+// PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭 Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Alt(또는 V) 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, F 전체화면, Enter 채팅(Tab 은 설정 창, settings.js).
 import { prefs } from './settings.js';
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
   const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false, locked: false, px: -1, py: -1 }; // px·py: 마지막 포인터 자리(책상 게임 조준)
   const SENS = 0.0024;
   const lockable = !!canvas.requestPointerLock;
-  document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; document.documentElement.classList.toggle('locked', I.locked); });
+  document.addEventListener('pointerlockchange', () => { I.locked = document.pointerLockElement === canvas; document.documentElement.classList.toggle('locked', I.locked); if (I.locked && api) api.wasLocked = false; });
   document.addEventListener('mousemove', (e) => { if (!I.locked) return; const k = SENS * prefs.sens; I.yaw -= (e.movementX || 0) * k; I.pitch -= (e.movementY || 0) * k * (prefs.invY ? -1 : 1); });
   const fire = (name) => on[name] && on[name]();
   let altAlone = false;
 
   const isTyping = () => I.typing || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
   addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') { e.preventDefault(); fire('chat'); return; }
+    if (e.key === 'Tab') { e.preventDefault(); return; } // 설정 창(settings.js 가 받음)
     if (isTyping()) return;
     if (e.key === 'Alt') { e.preventDefault(); if (!e.repeat) altAlone = true; return; }
     altAlone = false;
@@ -22,19 +22,20 @@ export function createControls({ canvas, touchRoot, on }) {
     if (e.repeat) { keys.add(k); return; }
     keys.add(k);
     if (k === ' ') { e.preventDefault(); on.jump && on.jump('key'); }
-    else if (k === 'f') on.press && on.press('key');
+    else if (k === 'f') fire('fullscreen');
     else if (k === 'q') fire('crossL');
     else if (k === 'e') fire('crossR');
     else if (k === 'Shift') fire('sit');
     else if (k === 'v') fire('view');
     else if (k === 'c') fire('clap');
+    else if (k === 'm') fire('mic');
+    else if (k === 'n') fire('map');
     else if (k === 'Enter') { e.preventDefault(); fire('chat'); }
     else if (k.startsWith('Arrow')) e.preventDefault();
   });
   addEventListener('keyup', (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     keys.delete(k);
-    if (k === 'f') on.release && on.release('key', false);
     if (k === 'Shift') fire('sitUp');
     if (e.key === 'Alt') { e.preventDefault(); if (altAlone && !isTyping()) fire('view'); }
     altAlone = false;
@@ -108,7 +109,11 @@ export function createControls({ canvas, touchRoot, on }) {
 
   const api = {
     I, unlocking: false,
-    unlock() { if (I.locked) { api.unlocking = true; document.exitPointerLock(); setTimeout(() => { api.unlocking = false; }, 400); } },
+    held: (k) => keys.has(k),
+    // 클릭 창(콘서트 메뉴·설정·채팅)을 닫을 때: 그 클릭·키 안에서 바로 다시 마우스를 잠근다(가운데 + 조준으로)
+    relock() { const was = api.wasLocked; api.wasLocked = false; if (!was || I.locked || !lockable || I.touch || (on.noLock && on.noLock())) return; try { const r = canvas.requestPointerLock(); r && r.catch && r.catch(() => {}); } catch {} },
+    wasLocked: false, // 창을 열 때 잠겨 있었나(닫을 때 다시 잠글지)
+    unlock() { api.wasLocked = I.locked; if (I.locked) { api.unlocking = true; document.exitPointerLock(); setTimeout(() => { api.unlocking = false; }, 400); } },
     // 이동 입력(-1..1): mx 오른쪽, mz 앞
     read() {
       let mx = 0, mz = 0;

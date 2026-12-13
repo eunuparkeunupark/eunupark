@@ -65,9 +65,9 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
 
   const label = document.createElement('div');
   label.className = 'tag';
-  label.innerHTML = '<b></b><span></span>';
-  const setName = (n, h) => { label.firstChild.textContent = n || ''; label.lastChild.textContent = h ? '@' + h : ''; };
-  setName(name, handle);
+  label.innerHTML = '<b></b>';
+  const setName = (n) => { label.firstChild.textContent = n || ''; };
+  setName(name);
 
   // 농구티: 몸통보다 살짝 큰 원통, 등(u=0.5)에 이름과 번호
   let jersey = null, jerseyKey = '';
@@ -132,8 +132,8 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         const m = swells[i], u = m.userData; u.t += dt;
         const k = u.t < 0.4 ? Math.sin((u.t / 0.4) * Math.PI / 2) * (1 + 0.15 * Math.sin(u.t * 20)) : u.t < 20 ? 1 + Math.sin(u.t * 1.3) * 0.03 : Math.max(0, 1 - (u.t - 20) / 4);
         m.scale.set(u.r * u.sc[0] * k, u.r * u.sc[1] * k, u.r * u.sc[2] * k);
-        if (u.eye) u.eye.scale.y = 1.1 * (1 - 0.7 * Math.min(1, k));
-        if (u.t > 24) { if (u.eye) u.eye.scale.y = 1.1; m.parent.remove(m); swells.splice(i, 1); }
+        if (u.eye) u.eye.scale.y = (1 - 0.7 * Math.min(1, k));
+        if (u.t > 24) { if (u.eye) u.eye.scale.y = 1; m.parent.remove(m); swells.splice(i, 1); }
       }
       A.moveK += ((st.moving ? 1 : 0) - A.moveK) * Math.min(1, dt * 10);
       A.sitK += ((st.sit ? 1 : 0) - A.sitK) * Math.min(1, dt * 8);
@@ -143,7 +143,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       // 발·몸
       f.footL.position.set(-0.09, 0.035 + Math.max(0, -s) * 0.04, 0.03 + s * 0.09 + sit * 0.12);
       f.footR.position.set(0.09, 0.035 + Math.max(0, s) * 0.04, 0.03 - s * 0.09 + sit * 0.12);
-      root.position.y = sit * 0.33;
+      root.position.y = sit * 0.33; root.position.z = 0; // z 는 수영 포즈가 매 프레임 다시 정한다(안 되돌리면 몸이 미끄러져 사라짐)
       f.footL.position.y -= sit * 0.16; f.footR.position.y -= sit * 0.16;
       body.position.y = air ? 0 : Math.abs(Math.cos(A.phase)) * 0.045 * A.moveK + (1 - A.moveK) * Math.sin(A.t * 2.2) * 0.006;
       body.rotation.z = Math.sin(A.phase) * 0.05 * A.moveK;
@@ -287,7 +287,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       if (A.lieK > 0.01) { const u = A.lieK; lx += (-2.85 - lx) * u; rx += (-2.85 - rx) * u; lz += (0.35 - lz) * u; rz += (-0.35 - rz) * u; }
       const lay = Math.max(A.downK, A.lieK);
       root.rotation.set(-1.45 * lay + 1.35 * A.swimK, 0, 0.32 * A.slipK);
-      if (A.swimK > 0.01) { root.position.y += 0.95 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 물 위(0.05m)로 띄운다
+      if (A.swimK > 0.01) { root.position.y += 1.1 * A.swimK; root.position.z -= 0.25 * A.swimK; } // 연못 바닥(-1m)에서 등·머리가 물 위(0.05m)로 나오게 띄운다
       if (lay > 0.01) root.position.y = Math.max(root.position.y, 0.06 * lay);
       // 콘서트: 박수(두 손을 앞에서 모았다 벌렸다), 노래(두 손을 마이크 쪽으로)
       if (ps === 'clap') { A.clapT = (A.clapT || 0) + dt; const b = Math.abs(Math.sin(A.clapT * Math.PI / 0.26)); lx = -1.45; rx = -1.45; lz = -0.2 + b * 0.75; rz = 0.2 - b * 0.75; }
@@ -306,7 +306,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       blink.next -= dt;
       if (blink.next <= 0) { blink.t = 0.13; blink.next = Math.random() < 0.2 ? 0.25 : 2.5 + Math.random() * 3; }
       if (blink.t > 0) blink.t = Math.max(0, blink.t - dt);
-      const ey = blink.t > 0 ? 0.12 : 1.1;
+      const ey = blink.t > 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
       head.rotation.x += (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - head.rotation.x) * Math.min(1, dt * 12); // 수영 중에는 고개를 들어 얼굴을 물 위로
@@ -327,6 +327,20 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         body.rotation.y = q * 0.45; head.rotation.y = -q * 0.6; head.rotation.z += q * 0.15;
         f.armL.rotation.z = -0.6 * env + q * 0.3; f.armR.rotation.z = 0.6 * env + q * 0.3;
       } else { body.rotation.y = twist; head.rotation.y = 0; }
+    },
+    // 관리자 /invisible: 나에게는 반투명으로 보인다(남에게는 main.js 가 아예 숨김)
+    setGhost(on) {
+      g.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        if (on && !o.userData.gm0) {
+          o.userData.gm0 = { m: o.material, cs: o.castShadow };
+          const cl = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.35 * (m.opacity ?? 1); c.depthWrite = false; return c; };
+          o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); o.castShadow = false;
+        } else if (!on && o.userData.gm0) {
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+          o.material = o.userData.gm0.m; o.castShadow = o.userData.gm0.cs; delete o.userData.gm0;
+        }
+      });
     },
     dispose() { label.remove(); g.parent && g.parent.remove(g); },
   };
