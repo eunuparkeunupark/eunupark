@@ -489,14 +489,31 @@ export function loadLib(k) {
     const cb = new Uint8Array(buf, o, nv); o += nv + ((4 - (nv % 4)) % 4);
     const idx = big ? new Uint32Array(buf.slice(o, o + ni * 4)) : new Uint16Array(buf.slice(o, o + ni * 2));
     const pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
-    for (let i = 0; i < nv * 3; i++) pos[i] = (q[i] / 8000) * LIB_K;
+    // 원본 머리는 우리 머리처럼 완전한 공이 아니라(옆이 좁고 앞뒤로 긺) 그대로 얹으면 옆·뒤에서 머리통·두피 덮개가 머리카락을 뚫고 나오고,
+    // 정수리는 납작해 보인다. 정점마다 중심에서 잰 거리를 바꾼다: 정수리 쪽은 바깥으로 밀어 볼륨을 살리고(층 간격은 그대로),
+    // 두피 덮개(정규화 ≈0.98)보다 안쪽은 1.01 바로 아래 얇은 층으로 모아 언제나 덮개·머리통 바깥에 있게 한다
+    for (let i = 0; i < nv; i++) {
+      let x = q[i * 3] / 8000, y = q[i * 3 + 1] / 8000, z = q[i * 3 + 2] / 8000;
+      const r = Math.hypot(x, y, z) || 1;
+      let ny = y / r;
+      // 얼굴 앞에서 눈썹(ny 0.36) 아래로 내려온 앞머리는 눈썹 위 짧은 띠로 모은다(눈을 가리지 않게)
+      const fw = ss(0.3, 0.55, z / r) * ss(0.85, 0.6, Math.abs(x) / r) * ss(-0.6, -0.4, ny);
+      if (fw > 0 && ny < 0.36) {
+        const ny2 = ny + (0.36 - (0.36 - ny) * 0.12 - ny) * fw, h = Math.sqrt(Math.max(1e-6, 1 - ny2 * ny2) / Math.max(1e-6, 1 - ny * ny));
+        x *= h; z *= h; y = ny2 * r; ny = ny2;
+      }
+      const face = ss(0.35, 0.8, z / r) * ss(0.5, 0.15, ny); // 얼굴 앞(눈 높이)은 밀지 않음
+      let r2 = r + (0.12 * ss(0.05, 0.85, ny) * ss(1.7, 1.15, r) + 0.03 * ss(-0.2, 0.3, ny) * ss(1.5, 1.1, r)) * (1 - face);
+      if (r2 < 1.01) r2 = Math.max(0.992, 1.01 - (1.01 - r2) * 0.15);
+      const k = (r2 / r) * LIB_K; pos[i * 3] = x * k; pos[i * 3 + 1] = y * k; pos[i * 3 + 2] = z * k;
+    }
     for (let i = 0; i < nv; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = cb[i] / 255;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeVertexNormals(); g.userData.shared = true;
     // 두피 덮개: 방위 칸의 머리선(앞 이마는 너무 내려오지 않게)
     const hl = (phi) => { const f = ((phi + PI) / (2 * PI)) * nc - 0.5, i0 = Math.floor(f), t = f - i0, a = cap[((i0 % nc) + nc) % nc], b = cap[(((i0 + 1) % nc) + nc) % nc]; const h = a + (b - a) * t; return Math.abs(phi) < 1.0 ? Math.max(h, 0.5) : h; };
-    const c = shell({ hl: (p) => hl(p) + 0.04, thick: () => 0.003, shade: 0.32 }, 64, 40); if (c.attributes.uv) c.deleteAttribute('uv'); c.userData.shared = true;
+    const c = shell({ hl: (p) => hl(p) + 0.04, thick: () => 0.0015, shade: 0.32 }, 64, 40); // 머리통 바로 위(머리카락은 위 변환으로 늘 이보다 바깥) if (c.attributes.uv) c.deleteAttribute('uv'); c.userData.shared = true;
     const G = { g, cap: c }; LIB.set(k, G); return G;
   });
   p.catch(() => LIB.delete(k));

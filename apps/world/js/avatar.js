@@ -132,8 +132,8 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         const m = swells[i], u = m.userData; u.t += dt;
         const k = u.t < 0.4 ? Math.sin((u.t / 0.4) * Math.PI / 2) * (1 + 0.15 * Math.sin(u.t * 20)) : u.t < 20 ? 1 + Math.sin(u.t * 1.3) * 0.03 : Math.max(0, 1 - (u.t - 20) / 4);
         m.scale.set(u.r * u.sc[0] * k, u.r * u.sc[1] * k, u.r * u.sc[2] * k);
-        if (u.eye) u.eye.scale.y = 1.1 * (1 - 0.7 * Math.min(1, k));
-        if (u.t > 24) { if (u.eye) u.eye.scale.y = 1.1; m.parent.remove(m); swells.splice(i, 1); }
+        if (u.eye) u.eye.scale.y = (1 - 0.7 * Math.min(1, k));
+        if (u.t > 24) { if (u.eye) u.eye.scale.y = 1; m.parent.remove(m); swells.splice(i, 1); }
       }
       A.moveK += ((st.moving ? 1 : 0) - A.moveK) * Math.min(1, dt * 10);
       A.sitK += ((st.sit ? 1 : 0) - A.sitK) * Math.min(1, dt * 8);
@@ -306,7 +306,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       blink.next -= dt;
       if (blink.next <= 0) { blink.t = 0.13; blink.next = Math.random() < 0.2 ? 0.25 : 2.5 + Math.random() * 3; }
       if (blink.t > 0) blink.t = Math.max(0, blink.t - dt);
-      const ey = blink.t > 0 ? 0.12 : 1.1;
+      const ey = blink.t > 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
       head.rotation.x += (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - head.rotation.x) * Math.min(1, dt * 12); // 수영 중에는 고개를 들어 얼굴을 물 위로

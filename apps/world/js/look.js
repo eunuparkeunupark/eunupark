@@ -1,13 +1,16 @@
 // 캐릭터 꾸미기: 머리 모양·머리 색·상의·하의·장신구를 진짜 3D 메시로 Folk(js/v/folk.js) 위에 입힌다.
-// look = {hs 머리 모양, hc 머리 색, top 상의, tc 상의 색, bot 하의, bc 하의 색, acc 장신구 비트(1 선글라스·2 금목걸이·4 시계)}
-// bd 수염, fr 앞머리·ln 길이(생머리·똥머리·포니테일만), ow 외투·oc 외투 색. 문자열로는 숫자 14자리(머리 모양 2자리 + 나머지 한 자리씩 + 끝 = 판 4).
-// 옛 판: 12자리 끝 3 은 외투 없음, 10자리 끝 2 → V2, 끝 1(Long Buzz Cut 이 있던 목록) → V1 → V2, 옛 7·9자리는 OLD_HS → V1 → V2. presence 행 `look`·P2P `lk` 로 남에게 보낸다.
+// look = {hs 머리 모양, hc 머리 색, top 상의, tc 상의 색, bot 하의, bc 하의 색, bd 수염, fr 앞머리·ln 길이(생머리·똥머리·포니테일만), ow 외투·oc 외투 색,
+//   pl 바지 길이(0 딱 맞게·1 길게 끌림), ew 안경(acc.js EYEWEAR)·ec 테 색, ch 목걸이(없음·얇은·굵은), wt 시계(없음·디지털·아날로그)·wm 철/금·wb 가죽/금속 줄}
+// 문자열로는 숫자 20자리(머리 모양 2자리 + 나머지 한 자리씩 + 끝 = 판 5). 옛 판의 장신구 비트 acc(1 선글라스·2 금목걸이·4 시계)는 ew 2·ch 1·wt 2 로 읽는다.
+// 옛 판: 14자리 끝 4·12자리 끝 3(외투 없음), 10자리 끝 2 → V2, 끝 1(Long Buzz Cut 이 있던 목록) → V1 → V2, 옛 7·9자리는 OLD_HS → V1 → V2. presence 행 `look`·P2P `lk` 로 남에게 보낸다.
 // 상의·외투 몸통과 소매는 js/clothes.js(거리 함수로 만든 매끈한 메시, 어깨 공과 소매가 같은 회전축이라 이음새가 없다).
 // 좌표는 Folk 기준(키 0.9, avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·두개골 r 0.21, 팔 회전축 (±0.11, 0.4).
 import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
-import { topMeshes, outerMeshes, OUTER_DEF, rAt } from './clothes.js';
-export { BEARDS };
+import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt } from './clothes.js';
+import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
+export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
+export const PLENS = [{ k: 'reg', n: '딱 맞게' }, { k: 'long', n: '길게 끌리게' }];
 
 export const HAIRS = [
   { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'curly', n: '뽀글머리' }, { k: 'slick', n: '올빽' },
@@ -36,17 +39,18 @@ export const ORDER = { top: [4, 0, 1, 2, 3], bot: [2, 0, 1], ow: [0, 1, 2, 3, 4]
 export const OUTER_COLORS = ['#6F4E37', '#C8A97E', '#C62828', '#1F2A44', '#4B5320', '#9A9A9A', '#1A1A1A', '#EFE9DC'];
 export const outerDefColor = (ow) => OUTER_DEF[OUTERS[ow]?.k] ?? 0;
 export const CLOTH = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000'];
-export const ACCS = [{ k: 'shades', n: '선글라스', bit: 1 }, { k: 'chain', n: '금목걸이', bit: 2 }, { k: 'watch', n: '시계', bit: 4 }];
 
 const clampI = (v, n) => { v = Math.floor(+v || 0); return v >= 0 && v < n ? v : 0; };
 export function normLook(o) {
   o = o || {};
-  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), acc: clampI(o.acc, 8), bd: clampI(o.bd, BEARDS.length), fr: clampI(o.fr, FRINGES.length), ln: clampI(o.ln, LENGTHS.length), ow: clampI(o.ow, OUTERS.length), oc: clampI(o.oc, OUTER_COLORS.length) };
+  if (o.acc != null && o.ew == null) o = { ...o, ew: o.acc & 1 ? 2 : 0, ch: o.acc & 2 ? 1 : 0, wt: o.acc & 4 ? 2 : 0 }; // 옛 장신구 비트
+  return { hs: clampI(o.hs, HAIRS.length), hc: clampI(o.hc, HAIR_COLORS.length), top: clampI(o.top, TOPS.length), tc: clampI(o.tc, CLOTH.length), bot: clampI(o.bot, BOTTOMS.length), bc: clampI(o.bc, CLOTH.length), bd: clampI(o.bd, BEARDS.length), fr: clampI(o.fr, FRINGES.length), ln: clampI(o.ln, LENGTHS.length), ow: clampI(o.ow, OUTERS.length), oc: clampI(o.oc, OUTER_COLORS.length), pl: clampI(o.pl, PLENS.length), ew: clampI(o.ew, EYEWEAR.length), ec: clampI(o.ec, EYE_COLORS.length), ch: clampI(o.ch, CHAINS.length), wt: clampI(o.wt, WATCHES.length), wm: clampI(o.wm, WMETALS.length), wb: clampI(o.wb, WBANDS.length) };
 }
-export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.acc}${l.bd}${l.fr}${l.ln}${l.ow}${l.oc}4`; }; // 끝 4 = 지금 판
+export const encode = (l) => { l = normLook(l); return `${String(l.hs).padStart(2, '0')}${l.hc}${l.top}${l.tc}${l.bot}${l.bc}${l.bd}${l.fr}${l.ln}${l.ow}${l.oc}${l.pl}${l.ew}${l.ec}${l.ch}${l.wt}${l.wm}${l.wb}5`; }; // 끝 5 = 지금 판
 export function decode(s) {
-  if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9}|[0-9]{10}|[0-9]{12}|[0-9]{14})$/.test(s)) return null;
+  if (typeof s !== 'string' || !/^([0-9]{7}|[0-9]{9}|[0-9]{10}|[0-9]{12}|[0-9]{14}|[0-9]{20})$/.test(s)) return null;
   const d = [...s].map(Number);
+  if (s.length === 20) return d[19] === 5 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], bd: d[7], fr: d[8], ln: d[9], ow: d[10], oc: d[11], pl: d[12], ew: d[13], ec: d[14], ch: d[15], wt: d[16], wm: d[17], wb: d[18] }) : null;
   if (s.length === 14) return d[13] === 4 ? normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8], fr: d[9], ln: d[10], ow: d[11], oc: d[12] }) : null;
   if (s.length === 12 && d[11] === 3) return normLook({ hs: d[0] * 10 + d[1], hc: d[2], top: d[3], tc: d[4], bot: d[5], bc: d[6], acc: d[7], bd: d[8], fr: d[9], ln: d[10] });
   if (s.length === 12) return null;
@@ -100,7 +104,7 @@ function topParts(k, color, f) {
 const outerParts = (k, color, f) => { const P = { body: f.body, armL: f.armL, armR: f.armR }; return outerMeshes(k, color).map(([p, o]) => [P[p], o]); };
 
 // covered: 상의(후드티)·외투가 허리를 덮으면 벨트·치마 허리띠는 숨긴다
-function bottomParts(k, color, f, covered) {
+function bottomParts(k, color, f, covered, long) {
   const out = [], m = M(color, { r: 0.8 });
   if (k === 'none') return out;
   const add = (g, mm = m, p, r) => { const o = new THREE.Mesh(g, mm); if (p) o.position.set(...p); if (r) o.rotation.set(...r); out.push([f.body, o]); return o; };
@@ -109,47 +113,22 @@ function bottomParts(k, color, f, covered) {
     if (!covered) add(geo('band', () => new THREE.TorusGeometry(rAt(YW) + 0.006, 0.01, 8, 28)), M(shade(color, 0.8), { r: 0.7 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
     return out;
   }
-  const y0 = 0.045;
-  add(geo('pants', () => new THREE.CylinderGeometry(rAt(YW) + 0.004, rAt(y0) + 0.004, YW - y0, 28)), m, [0, (YW + y0) / 2, 0]);
-  for (const z of [1, -1]) add(geo('seam', () => new THREE.BoxGeometry(0.007, 0.1, 0.005)), M(shade(color, 0.55), { r: 0.9 }), [0, 0.1, z * (rAt(0.1) + 0.005)], [z * 0.157, 0, 0]);
+  for (const [p, o] of pantsMeshes(long, color)) out.push([f[p], o]);
   if (covered) return out;
-  add(geo('belt', () => new THREE.TorusGeometry(rAt(YW) + 0.006, 0.011, 8, 28)), M(color === '#000000' ? '#6b4423' : '#262626', { r: 0.5 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
-  add(geo('buckle', () => new THREE.BoxGeometry(0.03, 0.022, 0.01)), M('#cfc7b0', { r: 0.3, m: 0.8 }), [0, YW, rAt(YW) + 0.016]);
+  add(geo('belt', () => new THREE.TorusGeometry(pantsWaist(YW) + 0.006, 0.0105, 8, 36)), M(color === '#000000' ? '#6b4423' : '#262626', { r: 0.5 }), [0, YW, 0], [Math.PI / 2, 0, 0]);
+  add(geo('buckle', () => new THREE.BoxGeometry(0.03, 0.022, 0.01)), M('#cfc7b0', { r: 0.3, m: 0.8 }), [0, YW, pantsWaist(YW) + 0.016]);
   return out;
 }
 
-function shadesG(side) {
-  return geo('lens' + side, () => {
-    const pts = [[-0.062, 0.032], [0.058, 0.036], [0.056, -0.012], [0.02, -0.04], [-0.05, -0.032]].map(([x, y]) => new THREE.Vector2(x * side, y));
-    if (side < 0) pts.reverse();
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.012, bevelEnabled: false });
-    g.translate(0, 0, -0.006); return g;
-  });
-}
-function accParts(acc, f, handL) {
+// 장신구: 안경(머리), 목걸이(몸통, 입은 옷 두께만큼 바깥), 시계(왼손 손목). 모양은 acc.js
+const CHAIN_OFF = { none: 0.003, tank: 0.008, tee: 0.009, hoodie: 0.014, shirt: 0.02 }, OUTER_OFF = { trench: 0.024, puffer: 0.04, cardigan: 0.016, jumper: 0.022 };
+function accParts(L, f, handL) {
   const out = [];
-  if (acc & 1) {
-    const lm = M('#0b0b0d', { r: 0.12, m: 0.45 }), fm = M('#161618', { r: 0.35, m: 0.3 });
-    for (const sd of [-1, 1]) {
-      const l = new THREE.Mesh(shadesG(-sd), lm); l.position.set(sd * 0.078, 0.028, 0.205); l.rotation.y = sd * 0.3; out.push([f.head, l]);
-      const t = new THREE.Mesh(geo('temple', () => new THREE.BoxGeometry(0.008, 0.009, 0.17)), fm); t.position.set(sd * 0.152, 0.045, 0.12); t.rotation.y = sd * -0.35; out.push([f.head, t]);
-    }
-    const b = new THREE.Mesh(geo('bridge', () => new THREE.BoxGeometry(0.045, 0.011, 0.01)), fm); b.position.set(0, 0.052, 0.222); out.push([f.head, b]);
-  }
-  if (acc & 2) {
-    const gm = M('#E2B13C', { r: 0.25, m: 0.9 });
-    const c = new THREE.Mesh(geo('chain', () => new THREE.TorusGeometry(0.118, 0.0065, 8, 40)), gm); c.position.set(0, 0.43, 0); c.rotation.x = Math.PI / 2 + 0.25; out.push([f.body, c]);
-    const p = new THREE.Mesh(geo('pendant', () => new THREE.CylinderGeometry(0.019, 0.019, 0.006, 16)), gm); p.position.set(0, 0.388, 0.12); p.rotation.x = Math.PI / 2 - 0.16; out.push([f.body, p]);
-  }
-  if (acc & 4) {
-    const w = new THREE.Group(); w.position.set(0, 0.045, -0.02); w.rotation.x = -2.0;
-    w.add(new THREE.Mesh(geo('wband', () => new THREE.TorusGeometry(0.058, 0.013, 8, 22)), M('#2a2a2e', { r: 0.6 })));
-    const face = new THREE.Mesh(geo('wface', () => new THREE.CylinderGeometry(0.03, 0.03, 0.016, 18)), M('#b8bcc4', { r: 0.25, m: 0.85 }));
-    face.position.set(-0.066, 0, 0); face.rotation.z = Math.PI / 2; w.add(face);
-    const dial = new THREE.Mesh(geo('dial', () => new THREE.CircleGeometry(0.023, 18)), M('#f8f8f8', { r: 0.3 }));
-    dial.position.set(-0.0745, 0, 0); dial.rotation.y = -Math.PI / 2; w.add(dial);
-    out.push([handL, w]);
-  }
+  for (const o of eyewearMeshes(L.ew, L.ec)) out.push([f.head, o]);
+  const off = L.ow ? OUTER_OFF[OUTERS[L.ow].k] : CHAIN_OFF[TOPS[L.top].k] ?? 0.008;
+  for (const o of chainMeshes(L.ch, off)) out.push([f.body, o]);
+  const w = watchGroup(L.wt, L.wm, L.wb);
+  if (w) { w.position.set(0, 0.045, -0.02); w.rotation.x = -2.0; out.push([handL, w]); }
   return out;
 }
 
@@ -158,7 +137,7 @@ export function dress(f, look) {
   const L = normLook(look), all = [];
   for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
-  all.push(...topParts(TOPS[L.top].k, CLOTH[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, CLOTH[L.bc], f, TOPS[L.top].k === 'hoodie' || L.ow > 0), ...outerParts(OUTERS[L.ow].k, OUTER_COLORS[L.oc], f), ...accParts(L.acc, f, f.armL.children[0]));
+  all.push(...topParts(TOPS[L.top].k, CLOTH[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, CLOTH[L.bc], f, TOPS[L.top].k === 'hoodie' || L.ow > 0, L.pl === 1), ...outerParts(OUTERS[L.ow].k, OUTER_COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }
   return () => {
     for (const [p, o] of all) {

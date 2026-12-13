@@ -39,7 +39,7 @@ function makeFolk(o = {}) {
   for (const x of [-0.075, 0.075]) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), mat("#111111", { flat: false, rough: 0.3 }));
     e.position.set(x, 0.02, 0.19);
-    e.scale.set(1, 1.1, 0.5);
+    e.scale.set(1, 1, 0.5); // 정면에서 완전한 원
     head.add(e);
   }
   if (o.glasses) {
