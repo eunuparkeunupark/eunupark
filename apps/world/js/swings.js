@@ -1,18 +1,25 @@
-// 놀이터(공원 남서쪽): 그네 두 대(빨강·파랑 / 노랑·초록)와 나무 흔들의자.
-// Shift 로 앉고 W 를 누르고 있으면 점점 크게, W 를 연타하면 더 세게 → 그네는 한 바퀴를 돌고,
-// 돌면서도 계속 연타하면 빠르게 돌다가 날아간다. 흔들의자는 세게 흔들려도 돌지도 날아가지도 않는다.
-// 진자: θ'' = -(g/L)·sinθ - 감쇠. θ>0 이 앞(앉은 사람이 보는 쪽). 매다는 축 그룹의 rotation.x = -θ.
+// 그네(2인용 틀 5곳)와 나무 흔들의자(4곳): 모래판 없이 공원 잔디 빈 곳에 흩어 둔다(SPOTS, 모두에게 같은 자리).
+// Shift 로 앉고 W 를 누르고 있으면 흔들릴수록 미는 힘이 커져(속도에 비례) 점점 빨라지고 → 꼭대기를 넘어 한 바퀴를 돌고,
+// 계속 누르면 더 빨리 돌다가 앞 위로 날아간다. W 연타는 덤. 흔들의자는 세게 흔들려도 돌지도 날아가지도 않는다.
+// 진자: θ'' = -(g/L)·sinθ - 감쇠. θ>0 이 앞(앉은 사람이 보는 쪽). 매다는 축 그룹은 rotation.y = ry, rotation.x = -θ(YXZ).
 import * as THREE from 'three';
 import { mk, at, canvasTex } from './gfx.js';
 
-export const PLAY = { x: -30, z: 62, w: 24, d: 13 }; // 놀이터(모래·나무 조각 바닥)
-export const onPlay = (x, z, m = 0) => Math.abs(x - PLAY.x) < PLAY.w / 2 + m && Math.abs(z - PLAY.z) < PLAY.d / 2 + m;
+// 자리: [x, z]. 방향은 공원 가운데를 보게. (빈 잔디를 스크립트로 골라 박은 값)
+const face = (x, z) => Math.atan2(-x, -z);
+export const SPOTS = [
+  ...[[-50, 16], [-14, -76], [42, 76], [-100, 50], [12, 30]].map(([x, z]) => ({ kind: 'swing', x, z, ry: face(x, z) })),
+  ...[[-94, -16], [-12, 76], [-56, -14], [76, -54]].map(([x, z]) => ({ kind: 'bench', x, z, ry: face(x, z) })),
+];
+// 나무·벤치·꽃이 피하는 곳(map.js busy)
+export const nearPlay = (x, z, m = 0) => SPOTS.some((s) => Math.hypot(x - s.x, z - s.z) < 3.2 + m);
 
 const G = 9.8;
 const SEAT_DROP = 0.46; // 앉은 아바타 원점은 앉는 면보다 0.46m 아래(벤치와 같은 값)
 const KINDS = {
   // hold: W 를 누르고 있을 때 미는 힘(그 진폭까지), imp: 연타 한 번, cap: 흔들의자 최대 진폭
-  swing: { L: 1.95, hold: 1.0, holdAmp: 1.35, imp: 0.34, damp: 0.05, drag: 0.004 },
+  // 그네: grow = 누르는 동안 속도에 비례해 더하는 힘(흔들릴수록 세게 → 점점 빨라짐), hold = 처음 밀어 주는 힘
+  swing: { L: 1.95, hold: 1.2, grow: 0.3, imp: 0.34, damp: 0.05, drag: 0.004 },
   bench: { L: 1.78, hold: 0.9, holdAmp: 0.55, imp: 0.2, damp: 0.12, drag: 0.02, cap: 0.9 },
 };
 
@@ -20,17 +27,6 @@ export function buildPlayground(statics, scene) {
   const colliders = [], seats = [], rigs = [];
   const add = (o) => (statics.add(o), o);
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  // 바닥: 나무 조각을 깐 놀이터 둘레를 나무 테두리로
-  const chips = std({ roughness: 1, map: canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = '#9a7552'; x.fillRect(0, 0, w, h);
-    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 2600; i++) { x.fillStyle = `hsl(${22 + r() * 14},${30 + r() * 25}%,${28 + r() * 30}%)`; x.save(); x.translate(r() * w, r() * h); x.rotate(r() * 7); x.fillRect(-3 - r() * 4, -1.2, 6 + r() * 8, 2.4); x.restore(); }
-  }, { repeat: [6, 3.3] }) });
-  const pad = mk(new THREE.PlaneGeometry(PLAY.w, PLAY.d), chips, { cast: false }); pad.rotation.x = -Math.PI / 2; pad.position.set(PLAY.x, 0.025, PLAY.z); add(pad);
-  const edge = std({ color: '#6b4a2e', roughness: 0.85 });
-  for (const [w, d, x, z] of [[PLAY.w + 0.3, 0.15, 0, -PLAY.d / 2], [PLAY.w + 0.3, 0.15, 0, PLAY.d / 2], [0.15, PLAY.d, -PLAY.w / 2, 0], [0.15, PLAY.d, PLAY.w / 2, 0]])
-    add(at(mk(new THREE.BoxGeometry(w, 0.12, d), edge), PLAY.x + x, 0.06, PLAY.z + z));
-
   const rod = (parent, a, b, r, m) => { const d = b.clone().sub(a), o = mk(new THREE.CylinderGeometry(r, r, d.length(), 10), m); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(o); return o; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -38,19 +34,22 @@ export function buildPlayground(statics, scene) {
   const metal = std({ color: '#a4a9ad', metalness: 0.7, roughness: 0.38 }), chainM = std({ color: '#8d9296', metalness: 0.9, roughness: 0.3 });
   const chainTex = canvasTex(16, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 3; for (let y = 0; y < h; y += 16) { x.beginPath(); x.ellipse(w / 2, y + 8, 4, 7, 0, 0, 7); x.stroke(); } }, { repeat: [1, 24] });
   const ropeR = std({ color: '#5a0c0c', roughness: 0.8 }), chainMat = std({ color: '#9aa0a4', metalness: 0.9, roughness: 0.35, alphaMap: chainTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
-  function swingSet(id, cx, cz, colors) {
+  // 틀 안 좌표(lx 옆, lz 앞) → 월드
+  const W = (cx, cz, ry, lx, lz) => ({ x: cx + lx * Math.cos(ry) + lz * Math.sin(ry), z: cz - lx * Math.sin(ry) + lz * Math.cos(ry) });
+  const pivot = (x, y, z, ry) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.order = 'YXZ'; p.rotation.y = ry; scene.add(p); return p; };
+  function swingSet(id, cx, cz, ry, colors) {
     const H = 2.5, X = 1.75, Z = 1.05, PY = H - 0.05;
-    const g = new THREE.Group(); g.position.set(cx, 0, cz); add(g);
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; add(g);
     rod(g, V(-X - 0.15, H, 0), V(X + 0.15, H, 0), 0.055, metal);
     for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) { rod(g, V(sx * X, 0, sz * Z), V(sx * X, H, 0), 0.045, metal); colliders.push({ x: cx + sx * X, z: cz + sz * Z * 0.9, r: 0.12 }); }
+      for (const sz of [-1, 1]) { rod(g, V(sx * X, 0, sz * Z), V(sx * X, H, 0), 0.045, metal); colliders.push({ ...W(cx, cz, ry, sx * X, sz * Z * 0.9), r: 0.12 }); }
       g.add(at(mk(new THREE.SphereGeometry(0.09, 12, 8), metal), sx * X, H, 0)); // 이음새
       rod(g, V(sx * X, 0.9, -Z * 0.64), V(sx * X, 0.9, Z * 0.64), 0.03, metal); // 아래 가로대
     }
     colors.forEach((col, i) => {
-      const sx = (i ? 1 : -1) * 0.72, L = KINDS.swing.L;
+      const sx = (i ? 1 : -1) * 0.72, L = KINDS.swing.L, c0 = W(cx, cz, ry, sx, 0);
       for (const hx of [-0.22, 0.22]) g.add(at(mk(new THREE.TorusGeometry(0.045, 0.012, 6, 12), chainM), sx + hx, PY + 0.02, 0)); // 걸이
-      const piv = new THREE.Group(); piv.position.set(cx + sx, PY, cz); scene.add(piv);
+      const piv = pivot(c0.x, PY, c0.z, ry);
       for (const hx of [-0.22, 0.22]) {
         const c = mk(new THREE.CylinderGeometry(0.011, 0.011, L, 8), ropeR); c.position.set(hx, -L / 2, 0); piv.add(c); // 그림처럼 검붉은 줄
       }
@@ -61,27 +60,26 @@ export function buildPlayground(statics, scene) {
       const seat = mk(sg, std({ color: col, roughness: 0.55 })); seat.position.y = -L; piv.add(seat);
       const mount = new THREE.Object3D(); mount.position.set(0, -L - SEAT_DROP + 0.02, 0); piv.add(mount);
       const sid = `${id}:${i}`;
-      const rig = { kind: 'swing', ...KINDS.swing, piv, cx: cx + sx, cz: cz, ry: 0, th: 0, w: 0, seats: [sid], mounts: { [sid]: mount } };
+      const rig = { kind: 'swing', ...KINDS.swing, piv, cx: c0.x, cz: c0.z, ry, th: 0, w: 0, seats: [sid], mounts: { [sid]: mount } };
       rigs.push(rig);
-      seats.push({ id: sid, x: cx + sx, z: cz + 0.02, ry: 0, out: 0.8, rig });
+      seats.push({ id: sid, ...W(cx, cz, ry, sx, 0.02), ry, out: 0.8, rig });
     });
   }
-  swingSet('sw0', PLAY.x - 7.4, PLAY.z, ['#d8262c', '#1f5fc4']);
-  swingSet('sw1', PLAY.x - 1.6, PLAY.z, ['#f2c31b', '#2e9d45']);
 
   // ── 흔들의자(갈색 나무 A자 틀에 매단 벤치) ──
-  {
-    const cx = PLAY.x + 6.4, cz = PLAY.z, H = 2.3, X = 1.45, Z = 0.95, L = KINDS.bench.L, PY = H - 0.06;
-    const wood = std({ color: '#6a3a14', roughness: 0.75, map: canvasTex(64, 256, (x, w, h) => { x.fillStyle = '#8a5530'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(50,25,10,${0.15 + Math.random() * 0.2})`; x.beginPath(); const xx = Math.random() * w; x.moveTo(xx, 0); x.bezierCurveTo(xx + 6, h / 3, xx - 6, (2 * h) / 3, xx + 2, h); x.stroke(); } }) });
-    const g = new THREE.Group(); g.position.set(cx, 0, cz); add(g);
+  let ws = 3; const wr = () => ((ws = (ws * 16807) % 2147483647) / 2147483647);
+  const wood = std({ color: '#6a3a14', roughness: 0.75, map: canvasTex(64, 256, (x, w, h) => { x.fillStyle = '#8a5530'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(50,25,10,${0.15 + wr() * 0.2})`; x.beginPath(); const xx = wr() * w; x.moveTo(xx, 0); x.bezierCurveTo(xx + 6, h / 3, xx - 6, (2 * h) / 3, xx + 2, h); x.stroke(); } }) });
+  function rocker(id, cx, cz, ry) {
+    const H = 2.3, X = 1.45, Z = 0.95, L = KINDS.bench.L, PY = H - 0.06;
+    const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; add(g);
     const beam = (a, b, s) => { const d = b.clone().sub(a), o = mk(new THREE.BoxGeometry(s, d.length(), s), wood); o.position.copy(a).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(o); };
     beam(V(-X - 0.25, H, 0), V(X + 0.25, H, 0), 0.16);
     for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) { beam(V(sx * X, 0, sz * Z), V(sx * X, H + 0.05, 0), 0.13); colliders.push({ x: cx + sx * X, z: cz + sz * Z * 0.9, r: 0.14 }); }
+      for (const sz of [-1, 1]) { beam(V(sx * X, 0, sz * Z), V(sx * X, H + 0.05, 0), 0.13); colliders.push({ ...W(cx, cz, ry, sx * X, sz * Z * 0.9), r: 0.14 }); }
       beam(V(sx * X, 0.85, -Z * 0.63), V(sx * X, 0.85, Z * 0.63), 0.1);
       beam(V(sx * X, H - 0.05, 0), V(sx * X * 0.78, H - 0.45, 0), 0.09); // 버팀대
     }
-    const piv = new THREE.Group(); piv.position.set(cx, PY, cz); scene.add(piv);
+    const piv = pivot(cx, PY, cz, ry);
     const bench = new THREE.Group(); bench.position.y = -L; piv.add(bench);
     const BW = 1.5;
     for (let i = 0; i < 4; i++) bench.add(at(mk(new THREE.BoxGeometry(BW, 0.04, 0.1), wood), 0, 0, -0.2 + i * 0.13)); // 앉는 판
@@ -92,13 +90,19 @@ export function buildPlayground(statics, scene) {
       bench.add(at(mk(new THREE.BoxGeometry(0.08, 0.04, 0.6), wood), sx * (BW / 2 + 0.02), 0.26, -0.04)); // 팔걸이
       bench.add(at(mk(new THREE.BoxGeometry(0.06, 0.06, 0.62), wood), sx * (BW / 2 + 0.02), -0.04, -0.05));
     }
-    const rope = ropeR;
-    for (const sx of [-1, 1]) for (const ez of [-0.33, 0.2]) rod(piv, V(sx * 0.62, 0, 0), V(sx * (BW / 2 + 0.02), -L + (ez < 0 ? 0.56 : 0.24), ez), 0.014, rope); // V 모양 줄
-    const sids = ['sb0:0', 'sb0:1'], mounts = {};
+    for (const sx of [-1, 1]) for (const ez of [-0.33, 0.2]) rod(piv, V(sx * 0.62, 0, 0), V(sx * (BW / 2 + 0.02), -L + (ez < 0 ? 0.56 : 0.24), ez), 0.014, ropeR); // V 모양 줄
+    const sids = [`${id}:0`, `${id}:1`], mounts = {};
     sids.forEach((sid, i) => { const m = new THREE.Object3D(); m.position.set((i ? 1 : -1) * 0.36, -L + 0.02 - SEAT_DROP, 0.02); piv.add(m); mounts[sid] = m; });
-    const rig = { kind: 'bench', ...KINDS.bench, piv, cx, cz, ry: 0, th: 0, w: 0, seats: sids, mounts };
+    const rig = { kind: 'bench', ...KINDS.bench, piv, cx, cz, ry, th: 0, w: 0, seats: sids, mounts };
     rigs.push(rig);
-    sids.forEach((sid, i) => seats.push({ id: sid, x: cx + (i ? 1 : -1) * 0.36, z: cz + 0.04, ry: 0, out: 0.85, rig }));
+    sids.forEach((sid, i) => seats.push({ id: sid, ...W(cx, cz, ry, (i ? 1 : -1) * 0.36, 0.04), ry, out: 0.85, rig }));
+  }
+
+  const COLORS = [['#d8262c', '#1f5fc4'], ['#f2c31b', '#2e9d45'], ['#ef7d1a', '#7b3fb5'], ['#1fa3a3', '#e0457b'], ['#1f5fc4', '#f2c31b']];
+  let si = 0, bi = 0;
+  for (const s of SPOTS) {
+    if (s.kind === 'swing') { swingSet('sw' + si, s.x, s.z, s.ry, COLORS[si % COLORS.length]); si++; }
+    else { rocker('sb' + bi, s.x, s.z, s.ry); bi++; }
   }
   return { colliders, seats, rigs };
 }
@@ -134,7 +138,8 @@ export function createSwings({ built, me, net, sound }) {
     const dir = Math.abs(r.w) < 0.05 ? (r.th > 0.02 ? -1 : 1) : Math.sign(r.w);
     let a = -(G / r.L) * Math.sin(r.th) - r.damp * r.w - r.drag * r.w * Math.abs(r.w);
     const A = amp(r);
-    if (hold) a += r.hold * dir * Math.max(0, Math.min(1, (r.holdAmp - A) / 0.25 + 0.15));
+    if (hold && r.grow) a += dir * (r.hold * (Math.abs(r.w) < 0.6 ? 1 : 0.4) + r.grow * Math.abs(r.w)); // 그네: 빠를수록 더 세게(약 2.3초마다 두 배)
+    else if (hold) a += r.hold * dir * Math.max(0, Math.min(1, (r.holdAmp - A) / 0.25 + 0.15));
     r.w += a * dt;
     if (mash) r.w += r.imp * (Math.abs(r.w) < 0.05 ? 1 : Math.sign(r.w)) * (r.cap ? Math.max(0, Math.min(1, (r.cap - A) / 0.15)) : 1);
     r.th += r.w * dt;
@@ -166,12 +171,13 @@ export function createSwings({ built, me, net, sound }) {
           if (mz < -0.5) r.w *= Math.exp(-2.2 * dt); // S: 발로 멈추기
           if (looped) { my.loops += looped; sound.whoosh(r.cx, 2.4, r.cz, true); }
           if (r.kind === 'swing' && amp(r) < Math.PI - 0.05 && Math.abs(r.w) < 0.3) my.loops = 0;
+          if (looped && Math.abs(r.w) > 7) sound.whoosh(r.cx, 2.4, r.cz, true); // 빨리 돌수록 휙 소리를 더
           // 아래를 지날 때 바람 소리
           if (Math.abs(r.w) > 2.6 && Math.sign(prevTh) !== Math.sign(r.th) && Math.abs(prevTh) < 1) sound.whoosh(r.cx, 0.6, r.cz, Math.abs(r.w) > 4.5);
-          // 날아가기: 세 바퀴 넘게 돌고, 계속 연타해서 빠르고, 앞쪽 위로 올라가는 순간
-          if (r.kind === 'swing' && my.loops >= 3 && Math.abs(r.w) > 6.8 && my.t - my.lastMash < 0.6) {
+          // 날아가기: 네 바퀴 넘게 돌고, 계속 누르거나 연타해서 아주 빠르고(약 11 rad/s), 앞쪽 위로 올라가는 순간
+          if (r.kind === 'swing' && my.loops >= 4 && Math.abs(r.w) > 11 && (down || my.t - my.lastMash < 0.6)) {
             const s = Math.sign(r.w), a0 = prevTh * s, a1 = r.th * s;
-            if (a0 < 0.8 && a1 >= 0.8) { launch = vel(r, 1.25); launch.vy += 1.5; launch.spin = -r.w * 0.8; }
+            if (a0 < 0.8 && a1 >= 0.8) { launch = vel(r, 0.8); launch.vy += 1.5; launch.spin = -r.w * 0.6; }
           }
           r.sent = { th: r.th, w: r.w };
         } else if (drv) { // 다른 사람이 움직인다: 받은 각·속도로 따라간다(사이는 진자로 이어 그림)

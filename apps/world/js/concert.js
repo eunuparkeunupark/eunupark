@@ -196,7 +196,7 @@ export function buildConcert(statics, scene) {
 }
 
 // ── 공연 ──
-export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, say }) {
+export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, say, unlock, relock }) {
   const st = {
     me: false,          // 내가 공연 중
     beat: null, buf: null, loading: false,
@@ -223,10 +223,10 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
   sl.addEventListener('pointerdown', (e) => { e.preventDefault(); sl.setPointerCapture(e.pointerId); slAt(e); sl.onpointermove = slAt; });
   sl.addEventListener('pointerup', () => { sl.onpointermove = null; });
   sl.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowUp') setStrength(st.strength + 1); else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') setStrength(st.strength - 1); });
-  for (const b of menuRoot.querySelectorAll('.cc-beat')) b.addEventListener('click', () => pick(b.dataset.id));
-  menuRoot.addEventListener('pointerdown', (e) => { if (e.target === menuRoot) closeMenu(); });
+  for (const b of menuRoot.querySelectorAll('.cc-beat')) b.addEventListener('click', () => { pick(b.dataset.id); relock && relock(); });
+  menuRoot.addEventListener('pointerdown', (e) => { if (e.target === menuRoot) { closeMenu(); relock && relock(); } });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuRoot.hidden) { e.stopImmediatePropagation(); e.preventDefault(); closeMenu(); } }, true);
-  const openMenu = () => { paintSl(); menuRoot.hidden = false; document.documentElement.classList.add('ccmenu'); };
+  const openMenu = () => { unlock && unlock(); paintSl(); menuRoot.hidden = false; document.documentElement.classList.add('ccmenu'); }; // 창이 뜨면 마우스를 푼다
   function closeMenu() { menuRoot.hidden = true; document.documentElement.classList.remove('ccmenu'); }
 
   // ── 소리(net 의 AudioContext 안에서 만든다: 보내는 트랙과 같은 그래프여야 한다) ──
@@ -355,8 +355,8 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     get playing() { return st.playing; },
     get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
     zone: (x, z) => stageDist(x, z) < ZONE_R,
-    // BGM 끄기: 32m 안이면 완전히, 42m 까지 서서히
-    bgmK: (x, z) => Math.max(0, Math.min(1, (ZONE_R + 10 - stageDist(x, z)) / 10)),
+    // BGM 끄기: 무대 가까이(12m 안)만 완전히, 20m 까지 서서히
+    bgmK: (x, z) => Math.max(0, Math.min(1, (stageDist(x, z) - 12) / 8)),
     // 공연자 목소리(+비트): 객석까지는 크게, 멀어지면 45m 에서 0
     farVol: (x, z) => Math.max(0, Math.min(1, (45 - stageDist(x, z)) / 10)),
     nearMic: (x, z, y = 0) => y < 0.3 && concertGround(x, z) >= S.h - 0.01 && Math.hypot(x - MIC.x, z - MIC.z) < 1.6,

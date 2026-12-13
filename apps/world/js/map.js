@@ -11,7 +11,7 @@ import { buildCourt, COURT } from './court.js';
 import { addFace } from './cat.js';
 import { K, SDX } from './layout.js';
 import { concertClear, onStage } from './concert.js';
-import { onPlay } from './swings.js';
+import { nearPlay } from './swings.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
@@ -236,7 +236,7 @@ export function buildMap(scene) {
     if (((x - POND.x) / (POND.rx + 1.5 + m)) ** 2 + ((z - POND.z) / (POND.rz + 1.5 + m)) ** 2 < 1) return true;
     if (x > 82.4 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
     if (onStage(x, z, m)) return true; // 콘서트 무대(concert.js)
-    if (onPlay(x, z, m + 1)) return true; // 놀이터(swings.js)
+    if (m >= 0 && nearPlay(x, z, m + 1)) return true; // 그네·흔들의자(swings.js). 풀은 그 아래에도 난다
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
     const ax = Math.abs(x), az = Math.abs(z); // 둘레길
     let dl;
@@ -351,16 +351,30 @@ export function buildMap(scene) {
   }
   for (const { curve, p } of curves) {
     const len = curve.getLength();
-    for (let d = 4, k = 0; d < len; d += 17, k++) {
+    for (let d = 4, k = 0; d < len; d += 13, k++) {
       const u = d / len, pt = curve.getPointAt(u), t = curve.getTangentAt(u), n = new THREE.Vector3(-t.z, 0, t.x), s = k % 2 ? 1 : -1;
       const x = pt.x + n.x * (p.w / 2 + 0.5) * s, z = pt.z + n.z * (p.w / 2 + 0.5) * s;
-      if (lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 8) || benches.some((b) => Math.hypot(b.x - x, b.z - z) < 2.4)) continue;
+      if (lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 6) || benches.some((b) => Math.hypot(b.x - x, b.z - z) < 2.4)) continue;
       if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 0.5 || Math.abs(x) > PARK.x1 - 2 || Math.abs(z) > PARK.z1 - 2) continue;
       if (x > 84.8 && z > SPORTS.z0 && z < SPORTS.z1) continue;
       lamp(x, z);
     }
   }
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39; lamp(PLAZA.x + Math.cos(a) * (PLAZA.r - 0.6), PLAZA.z + Math.sin(a) * (PLAZA.r - 0.6)); }
+  // 책상 광장: 가장자리 10개(남북 길 입구 빼고) + 책상 사이 6개
+  for (let i = 0; i < 12; i++) { if (i === 3 || i === 9) continue; const a = (i / 12) * Math.PI * 2; lamp(DESKS.x + Math.cos(a) * (DESKS.r - 0.5), DESKS.z + Math.sin(a) * (DESKS.r - 0.5)); }
+  for (let i = 0; i < 6; i++) { const a = ((i + 0.5) / 6) * Math.PI * 2; lamp(DESKS.x + Math.cos(a) * 8.2, DESKS.z + Math.sin(a) * 8.2); }
+  // 벤치 옆: 가까이(4m)에 가스등이 없으면 벤치 한쪽 끝 뒤에 하나
+  { const v = new THREE.Vector3();
+    benches.forEach((b, i) => {
+      if (b.desk != null || b.seats.length < 3) return;
+      v.set(i % 2 ? 1.75 : -1.75, 0, -0.25).applyAxisAngle(up, b.ry); const x = b.x + v.x, z = b.z + v.z;
+      if (lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 4)) return;
+      if (colliders.some((c) => !c.bench && Math.hypot(c.x - x, c.z - z) < c.r + 0.5) || Math.abs(x) > PARK.x1 - 1.5 || Math.abs(z) > PARK.z1 - 1.5) return;
+      lamp(x, z);
+    });
+  }
+
 
   // ── 울타리(검은 철 창살) + 문 기둥 ──
   {
@@ -625,12 +639,23 @@ export function buildMap(scene) {
   }
 
   // ── 밤: 가스등 유리가 밝아지고, 내 근처 가스등 몇 개에만 실제 불빛(PointLight)을 옮겨 단다 ──
+  // 밤에는 모든 가스등이 같은 밝기로 켜져 보이게: 바닥 불빛 웅덩이(가산 원판) + 등 둘레 빛무리(점 스프라이트).
+  // 실제 PointLight 는 성능 때문에 가까운 몇 개에만(몸·벤치를 비춘다)
+  const glowTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,220,160,1)'); g.addColorStop(0.35, 'rgba(255,200,130,.45)'); g.addColorStop(1, 'rgba(255,190,120,0)'); x.clearRect(0, 0, w, h); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: '#ffcf8a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const pools = new THREE.InstancedMesh(new THREE.CircleGeometry(4.2, 24).rotateX(-Math.PI / 2), poolMat, lamps.length);
+  { const m4 = new THREE.Matrix4(); lamps.forEach((l, i) => pools.setMatrixAt(i, m4.makeTranslation(l.position.x, 0.06, l.position.z))); }
+  pools.frustumCulled = false; pools.renderOrder = 1; pools.visible = false; scene.add(pools);
+  const haloGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap((l) => [l.position.x, 3.85, l.position.z]), 3));
+  const haloMat = new THREE.PointsMaterial({ map: glowTex, color: '#ffd9a0', size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const halos = new THREE.Points(haloGeo, haloMat); halos.frustumCulled = false; halos.visible = false; scene.add(halos);
   const mobileL = navigator.maxTouchPoints > 0, lampLights = [];
   for (let i = 0; i < (mobileL ? 3 : 6); i++) { const l = new THREE.PointLight('#ffcf8a', 0, 18, 1.3); l.position.set(0, -50, 0); scene.add(l); lampLights.push(l); }
   const lampPos = lamps.map((l) => l.position);
   let lampAt = -9, cloudK = -1;
   function night(N, x, z, t) {
     lampGlass.emissiveIntensity = 0.6 + N.lamp * 4.5;
+    pools.visible = halos.visible = N.lamp > 0.01; poolMat.opacity = N.lamp * 0.55; haloMat.opacity = N.lamp * 0.9;
     if (Math.abs(cloudK - N.night) > 0.01) { cloudK = N.night; cloudMat.emissiveIntensity = 0.35 * (1 - N.night * 0.85); cloudMat.color.setScalar(1 - N.night * 0.75); }
     if (t - lampAt > 0.5 || !N.lamp) {
       lampAt = t;
@@ -642,6 +667,10 @@ export function buildMap(scene) {
   return {
     night, surface,
     benches, desks, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
+    lamps: lamps.map((l) => ({ x: l.position.x, z: l.position.z })),
+    // 미니맵(js/minimap.js)용 길 중심선
+    paths: curves.map(({ curve, p }) => ({ w: p.w, pts: curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 3))).map((v) => [v.x, v.z]) })),
+    plaza: PLAZA, deskArea: DESKS,
     swimmers,
     pond: { ...POND, water: 0.05, depth: PD_DEPTH, rim: 0.75, top: 0.3, dist: pondDist },
     fountain: { x: PLAZA.x, z: PLAZA.z, rIn: 4.0, rim: 4.45, top: 0.62, floor: 0.12, water: 0.5, pillar: 0.9 },

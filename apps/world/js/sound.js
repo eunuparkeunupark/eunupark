@@ -50,6 +50,7 @@ export function setBgmNear(k) {
   else if (bgmEl) bgmEl.volume = bgmGain();
 }
 export const bgmLevel = () => bgmGain(); // 테스트용
+export const bgmOn = () => !!(bgmEl && !bgmEl.paused); // 테스트용
 
 function noise() {
   if (noiseBuf) return noiseBuf;

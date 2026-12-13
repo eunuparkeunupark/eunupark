@@ -65,9 +65,9 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
 
   const label = document.createElement('div');
   label.className = 'tag';
-  label.innerHTML = '<b></b><span></span>';
-  const setName = (n, h) => { label.firstChild.textContent = n || ''; label.lastChild.textContent = h ? '@' + h : ''; };
-  setName(name, handle);
+  label.innerHTML = '<b></b>';
+  const setName = (n) => { label.firstChild.textContent = n || ''; };
+  setName(name);
 
   // 농구티: 몸통보다 살짝 큰 원통, 등(u=0.5)에 이름과 번호
   let jersey = null, jerseyKey = '';
@@ -327,6 +327,20 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         body.rotation.y = q * 0.45; head.rotation.y = -q * 0.6; head.rotation.z += q * 0.15;
         f.armL.rotation.z = -0.6 * env + q * 0.3; f.armR.rotation.z = 0.6 * env + q * 0.3;
       } else { body.rotation.y = twist; head.rotation.y = 0; }
+    },
+    // 관리자 /invisible: 나에게는 반투명으로 보인다(남에게는 main.js 가 아예 숨김)
+    setGhost(on) {
+      g.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        if (on && !o.userData.gm0) {
+          o.userData.gm0 = { m: o.material, cs: o.castShadow };
+          const cl = (m) => { const c = m.clone(); c.transparent = true; c.opacity = 0.35 * (m.opacity ?? 1); c.depthWrite = false; return c; };
+          o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material); o.castShadow = false;
+        } else if (!on && o.userData.gm0) {
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+          o.material = o.userData.gm0.m; o.castShadow = o.userData.gm0.cs; delete o.userData.gm0;
+        }
+      });
     },
     dispose() { label.remove(); g.parent && g.parent.remove(g); },
   };

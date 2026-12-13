@@ -451,6 +451,8 @@ test('world: 접속자 표시는 본인 문서만 쓰고 로그인한 누구나 
   await assertSucceeds(getDocs(query(collection(user('u2'), 'world_players'), where('ts', '>', 0))))
   await assertFails(getDoc(doc(anon(), 'world_players/u1')), '로그인 안 함')
   await assertFails(setDoc(doc(user('u2'), 'world_players/u1'), wp()), '남의 문서')
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_players/u1'), wp({ iv: true })))
+  await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ iv: 'yes' })), '투명 표시가 bool 이 아님')
   await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ admin: true })), '모르는 필드')
   await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ x: 'far' })), '위치가 숫자가 아님')
   await assertFails(setDoc(doc(user('u1'), 'world_players/u1'), wp({ name: 'x'.repeat(81) })), '이름이 너무 김')

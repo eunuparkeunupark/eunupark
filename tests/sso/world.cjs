@@ -108,8 +108,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && typeof me.x === 'number' && typeof me.ts === 'number' && me.sit === null, { me });
     await page.waitForFunction(() => [...document.querySelectorAll('#tags .tag')].some((t) => /James/.test(t.textContent)), null, { timeout: 30000, polling: 300 }).catch(() => {}); // 느린 CI 는 이름표가 늦게 붙는다
     const others = await page.evaluate(() => ({ remote: [...window.__world.net.remote.keys()], tags: [...document.querySelectorAll('#tags .tag')].map((t) => t.textContent) }));
-    rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표 James @james), 35초 넘은 사람은 안 보임, uid 가 작은 상대에게 P2P 제안(신호 보냄)',
-      JSON.stringify(others.remote) === '["u0"]' && others.tags.some((t) => /James@james/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
+    rec('W3 최근에 갱신한 접속자만 공원에 보임(이름표는 이름만 James, @아이디 없음), 35초 넘은 사람은 안 보임, uid 가 작은 상대에게 P2P 제안(신호 보냄)',
+      JSON.stringify(others.remote) === '["u0"]' && others.tags.some((t) => t === 'James') && !others.tags.some((t) => /@/.test(t)) && !others.tags.some((t) => /Gone/.test(t))
       && (await writes(page)).some((w) => /^set:world_signals\/[^|]+\|data,from,to,ts$/.test(w)), { others, w: await writes(page) });
     const log0 = await page.evaluate(() => document.querySelector('.chat-log').textContent);
     await page.keyboard.press('Tab'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
@@ -182,7 +182,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.goto('http://127.0.0.1:8782/?enter&name=Tester'); await page.waitForTimeout(3000);
     const tag = await page.evaluate(() => document.querySelector('#tags .tag.me')?.textContent);
     rec('W10 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 같은 브라우저 탭끼리 공유하는 데모',
-      reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester@tester', { reqs, errors, tag }); await ctx.close(); }
+      reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester', { reqs, errors, tag }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: () => { window.__deny = /^world_/; } });
     await page.goto(base + '/?debug&enter'); await page.waitForTimeout(3500);

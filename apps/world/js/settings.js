@@ -77,11 +77,12 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
   function close() {
     if (!open) return;
     open = false; root.hidden = true;
+    controls.relock && controls.relock(); // 닫는 클릭 안에서 바로 다시 잠근다(Esc 로 닫으면 브라우저가 막아서 다음 클릭에)
   }
   // 포인터 락 중에 Esc 를 누르면 브라우저가 락만 풀고 키는 안 준다: 락이 풀리는 순간 연다
   document.addEventListener('pointerlockchange', () => {
     const locked = !!document.pointerLockElement;
-    if (wasLocked && !locked && !controls.unlocking && Date.now() - lockAt > 300) show();
+    if (wasLocked && !locked && !controls.unlocking && Date.now() - lockAt > 300) { show(); controls.wasLocked = true; } // Esc 로 락이 풀려 열렸다: 닫으면 다시 잠근다
     if (locked) lockAt = Date.now();
     wasLocked = locked;
   });

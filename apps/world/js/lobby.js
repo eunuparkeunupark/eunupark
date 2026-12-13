@@ -8,16 +8,40 @@ import { windowsLit } from './facade.js';
 import { encode, decode } from './look.js';
 import { createLookUI } from './lookui.js';
 
-const KN = 'epw.name', KL = 'epw.look';
+const KN = 'epw.name', KL = 'epw.look', KM = 'epw.mic';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 export const savedLook = () => decode(ls.get(KL));
+// 마이크: 처음부터 켠 상태(끈 적이 있으면 그대로 끔)
+export const micPref = () => ls.get(KM) !== '0';
+export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
-export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands }) {
+export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound }) {
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
   de.classList.add('lobby'); root.hidden = false;
+  // BGM 은 로비부터. 브라우저가 소리 자동 재생을 막으면 첫 클릭·키에서 시작한다(sound.js 의 wake)
+  try { sound && sound.startBgm(); } catch {}
+  // 왼쪽 위: 지금 공원에 있는 사람(presence 행, 35초 안에 갱신한 사람만)
+  const pEl = document.getElementById('people');
+  let unPlayers = null;
+  if (store && drawPeople) {
+    unPlayers = store.players((rows) => {
+      const now = Date.now();
+      const list = rows.filter((r) => r.id !== me.uid && !r.iv && (r.ts || 0) > now - 35000).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
+      pEl.dataset.n = String(list.length);
+      drawPeople(list, false);
+    });
+  }
+  // 마이크(기본 켬): 켜져 있으면 지금 권한을 받아 둔다. 입장하면 main.js 가 이 값대로 켠다
+  const micBtn = document.getElementById('mic');
+  const paintMic = () => { const on = micPref(); micBtn.classList.toggle('on', on); micBtn.setAttribute('aria-pressed', String(on)); micBtn.title = on ? 'Mic on (M)' : 'Mic off (M)'; };
+  const askMic = () => navigator.mediaDevices?.getUserMedia?.({ audio: true }).then((s) => { s.getTracks().forEach((t) => t.stop()); }).catch(() => { setMicPref(false); paintMic(); });
+  const toggleMic = () => { setMicPref(!micPref()); paintMic(); if (micPref()) askMic(); };
+  const onMicClick = (e) => { e.preventDefault(); toggleMic(); };
+  micBtn.addEventListener('click', onMicClick); paintMic();
+  if (micPref()) askMic();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
   nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
   let look = { ...mine.look };
@@ -43,20 +67,26 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
     function go() {
       if (done) return;
       const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
-      if (n) { me.name = n; ls.set(KN, n); mine.setName(n, me.handle); }
+      if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
       ls.set(KL, encode(look));
       done = true;
     }
     root.querySelector('#lbGo').addEventListener('click', go);
     nameIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
     root.addEventListener('pointerdown', (e) => e.stopPropagation());
-    const onKey = (e) => { if (e.key === 'Enter' && !editing && document.activeElement !== nameIn) go(); };
+    const onKey = (e) => {
+      if (document.activeElement === nameIn || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Enter' && !editing) go();
+      else if ((e.key === 'm' || e.key === 'M') && !e.repeat) toggleMic();
+    };
     addEventListener('keydown', onKey);
 
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
       if (done) {
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
+        micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
+        delete pEl.dataset.n;
         root.hidden = true; de.classList.remove('lobby'); camera.clearViewOffset(); resize(); mine.label.style.display = '';
         resolve(); return;
       }
