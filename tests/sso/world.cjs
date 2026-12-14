@@ -122,17 +122,17 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 40000, polling: 200 }).catch(() => {});
     await page.keyboard.up('w');
-    await page.keyboard.press('Alt'); await page.waitForTimeout(200);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(200);
     const vFront = await page.evaluate(() => window.__world.view);
-    await page.keyboard.press('Alt'); await page.waitForTimeout(200);
+    await page.keyboard.press('Tab'); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z, view: window.__world.view }));
-    rec('W5 W 로 걷고 Alt 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
-    // Tab 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 Tab 으로 닫힘
-    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    rec('W5 W 로 걷고 Tab 한 번에 앞, 두 번에 1인칭', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1.5 && vFront === 'front' && p1.view === 'first', { p0, p1, vFront });
+    // I 설정 창: 열리고, 시야각을 110(Quake Pro) 으로 바꾸면 카메라에 반영, 다시 I 로 닫힘
+    await page.keyboard.press('i'); await page.waitForTimeout(300);
     const set1 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); const open = !r.hidden; f.value = 110; f.dispatchEvent(new Event('input', { bubbles: true })); return { open, txt: r.querySelector('[data-v=fov]').textContent, fov: window.__world.camera.fov, n: r.querySelectorAll('[data-k]').length }; });
-    await page.keyboard.press('Tab'); await page.waitForTimeout(300);
+    await page.keyboard.press('i'); await page.waitForTimeout(300);
     const set2 = await page.evaluate(() => { const r = document.getElementById('settings'), f = r.querySelector('[data-k=fov]'); f.value = 70; f.dispatchEvent(new Event('input', { bubbles: true })); return { closed: r.hidden, saved: JSON.parse(localStorage.getItem('epw.set') || '{}').fov }; });
-    rec('W16 Tab → 설정 창(소리·마이크·감도·FOV…), FOV 110 = Quake Pro 가 카메라에 반영, Tab 으로 닫힘', set1.open && set1.txt === 'Quake Pro' && set1.fov === 110 && set1.n >= 10 && set2.closed && set2.saved === 70, { set1, set2 });
+    rec('W16 I → 설정 창(소리·마이크·감도·FOV…), FOV 110 = Quake Pro 가 카메라에 반영, I 로 닫힘', set1.open && set1.txt === 'Quake Pro' && set1.fov === 110 && set1.n >= 10 && set2.closed && set2.saved === 70, { set1, set2 });
     // 책상 광장 의자: Shift 로 앉고(presence 에 의자 자리), 다시 Shift 로 책상 반대쪽으로 일어남
     const sit = await page.evaluate(async () => {
       const W = window.__world, ch = W.map.benches.find((b) => b.chair), s = ch.seats[0];
