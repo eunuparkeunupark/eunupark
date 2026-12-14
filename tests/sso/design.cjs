@@ -100,6 +100,23 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const e2 = await els(); const b = e2.find(e => e.id === 'b'), c = e2.find(e => e.id === 'c');
     rec('E7 편집기: 왼쪽 정렬(Alt+A), 속성 패널 W 수식(*2), 투명도 키(5), 뒤집기(Shift+H), 잠금(잠긴 레이어는 클릭해도 선택 안 됨)',
       e1.every(e => e.x === 40) && b.w === 200 && c.op === 0.5 && c.flipX === true && c.lock === true && head === 'Page' && !errors.length, { xs: e1.map(e => e.x), b, c, head, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const R = (id, x, y) => ({ id, type: 'rect', x, y, w: 100, h: 80, rot: 0, fill: '#CC0000', stroke: 'none', sw: 0, dash: 'solid', shadow: false });
+    await ctx.addInitScript(els => { if (!localStorage.getItem('__seeded8')) { localStorage.setItem('__seeded8', '1'); localStorage.setItem('wae-projects', JSON.stringify([{ id: 'e8', name: 'Multi', w: 800, h: 600, updated: 1, pages: [{ id: 'p', bg: '#FFFFFF', els }] }])); } }, [R('a', 100, 100), R('b', 300, 200)]);
+    const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8774/#d-e8'); await page.waitForTimeout(2000);
+    await page.click('.el[data-id="a"]');
+    const quick = await page.$$eval('#toolbar button', bs => bs.map(b => b.title));
+    const r = await (await page.$('#page')).boundingBox(), sc = r.width / 800;
+    await page.keyboard.press('Escape');
+    await page.mouse.move(r.x + 50 * sc, r.y + 50 * sc); await page.mouse.down(); await page.mouse.move(r.x + 500 * sc, r.y + 400 * sc, { steps: 5 }); await page.mouse.up();
+    const se = await (await page.$('#overlay .h[data-h="se"]')).boundingBox();
+    await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2); await page.mouse.down(); await page.mouse.move(se.x + se.width / 2 + 300 * sc, se.y + se.height / 2 + 180 * sc, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(900);
+    const els = JSON.parse(await page.evaluate(() => localStorage.getItem('wae-projects'))).find(p => p.id === 'e8').pages[0].els;
+    const a = els.find(e => e.id === 'a'), b = els.find(e => e.id === 'b');
+    rec('E8 툴바에 채우기·테두리·그림자 버튼, 마키로 여러 개 고른 뒤 손잡이로 함께 크기 조절(그룹 없이)',
+      ['Fill color', 'Border color', 'Shadow settings'].every(t => quick.includes(t)) && Math.round(a.w) === 200 && Math.round(b.x) === 500 && Math.round(a.x) === 100 && !errors.length, { quick, a, b, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

@@ -4,6 +4,7 @@ A browser-based canvas design editor: size presets, a shape library (shapes, flo
 
 ## Pro tools (Figma / Adobe style)
 
+- **Toolbar** keeps the quick controls: fill (color or gradient), border color, weight and dash, arrowhead, shadow, image crop, and the page Background when nothing is selected. Several selected layers get the same buttons and one set of resize handles around all of them, so you can resize them together without merging. The right panel holds the details.
 - **Properties panel** (right side, toggle in the toolbar): X, Y, W, H and rotation fields. You can type a sum (`100+20`) or change the current value (`+10`, `*2`, `/2`), drag a field's label to scrub, and press ↑/↓ (Shift ×10). There is also an aspect-ratio lock. With nothing selected the panel shows the page: background, canvas size, layout grid, rulers and guides, document colors, and Export.
 - **Align and distribute**: Alt+A, D, H, W, S, V align. With one layer selected it aligns to the page. Alt+Shift+H and Alt+Shift+V distribute.
 - **Per layer**:

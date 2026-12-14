@@ -1453,7 +1453,7 @@ function shadowPop(anchor) {
       grp.shShare = share.checked;
       if (grp.shShare) { const src = allLeaves(grp.children).find(x => x.shadow); ['shx', 'shy', 'shb', 'shc', 'sha'].forEach(k => { if (src && src[k] !== undefined) grp[k] = src[k]; }); grp.shadow = true; }
       renderPageEls(); renderOverlay(); commit(); closePop();
-      const nb = document.querySelector('#insp [data-shadow]'); if (nb) shadowPop(nb);
+      const nb = document.querySelector('#toolbar [data-shadow]') || document.querySelector('#insp [data-shadow]'); if (nb) shadowPop(nb);
     });
     wrap.append(h('label', { class:'shshare', for:'shShare' }, [share, h('span', {}, [h('b', {}, 'One shadow for the whole group'), h('br'), 'Merged layers cast a single shadow, so they don’t shade each other.'])]));
   }
@@ -1481,6 +1481,33 @@ function multiText(t) {
     tb('strike', 'Strikethrough', () => setProp('strike', !allOn('strike')), { on: allOn('strike'), pressed: allOn('strike') }),
     colorBtn('tcolor', 'Text color', f.color, (c, l) => setProp('color', c, l), false), ab);
 }
+/* quick properties in the toolbar (fill, border, shadow, crop); the right panel has the details */
+function quickProps() {
+  const fit = k => propTargets(k).filter(x => { const g = PROP_GROUP[k]; return (g === 'shadow' && x.type === 'group' && x.shShare) || (PROP_OK[g] ? PROP_OK[g](x) : true); });
+  const out = [], e = selEl();
+  const fT = fit('fill');
+  if (fT.length) {
+    const f0 = fT[0], gr = f0.grad && SHAPE_T.has(f0.type) ? f0.grad : null, none = !gr && f0.fill === 'none';
+    const b = h('button', { class:'tb colbtn', title: gr ? 'Fill (gradient)' : 'Fill color', 'aria-label':'Fill color', 'data-pop':'1' });
+    b.append(iconEl('fill'), h('span', { class:'swatch-bar', style:`background:${gr ? gradCss({ ...gr, t:'linear', a:90 }) : none ? 'transparent' : f0.fill};border:${none ? '1px dashed var(--muted)' : '0'}` }));
+    b.onclick = () => paintPop(b); out.push(b);
+  }
+  const sT = fit('stroke');
+  if (sT.length) {
+    const s0 = sT[0], allLine = sT.every(isLineT);
+    out.push(colorBtn('pen', allLine ? 'Line color' : 'Border color', s0.stroke, (c, l) => { if (c !== 'none' && !(s0.sw > 0)) setProp('sw', Math.max(2, Math.round(S.proj.w / 480)), true); setProp('stroke', c, l); }, !allLine));
+    const wb = tb('weight', 'Border weight', null, { pop:true });
+    wb.onclick = () => menu(wb, [1, 2, 4, 8, 12, 16, 24].map(v => ({ label: v + ' px', value: v })), s0.sw, v => setProp('sw', v));
+    const db = tb('dash', 'Border dash', null, { pop:true });
+    db.onclick = () => menu(db, [{ label:'Solid', value:'solid' }, { label:'Dashed', value:'dash' }, { label:'Dotted', value:'dot' }], s0.dash, v => setProp('dash', v));
+    out.push(wb, db);
+    if (e && isLineT(e)) out.push(tb('arrow', 'Arrowhead', () => setProp('type', e.type === 'arrow' ? 'line' : 'arrow'), { on: e.type === 'arrow', pressed: e.type === 'arrow' }));
+  }
+  const shT = fit('shadow');
+  if (shT.length) { const on = shT.every(x => x.shadow), shb = tb('shadow', 'Shadow settings', null, { on, pop:true }); shb.dataset.shadow = '1'; shb.onclick = () => shadowPop(shb); out.push(shb); }
+  if (e && e.type === 'image') { const mb = tb(null, 'Crop to shape', null, { on: !!e.mask, caret:true, pop:true, label:'Crop' }); mb.prepend(shapeIcon(e.mask || 'ellipse')); mb.onclick = () => shapeMenu(mb, k => setMask(e, k), e.mask || null); out.push(mb); }
+  return out.length ? [h('span', { class:'sep' }), ...out] : [];
+}
 const MODK = /Mac|iP(hone|ad|od)/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
 function renderToolbar() {
   const t = $('#toolbar'); t.innerHTML = '';
@@ -1497,11 +1524,18 @@ function renderToolbar() {
   const lb = tb(S.lineKind, 'Line (L)', null, { on: S.tool === 'line', caret:true, pop:true });
   lb.onclick = () => menu(lb, [{ label:'Line', value:'line', icon:'line' }, { label:'Arrow', value:'arrow', icon:'arrow' }], S.lineKind, v => { S.lineKind = v; setTool('line'); });
   t.append(sb, lb, tb('image', 'Image (I)', pickImage));
+  if (!selIds().length) {
+    const bgb = h('button', { class:'tb txt', title:'Page background', 'data-pop':'1' }, [h('span', { class:'swatch-dot', style:`display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);margin-right:6px;background:${hexA(page().bg || '#FFFFFF', page().bga ?? 1)}` }), 'Background']);
+    bgb.onclick = () => colorPop(bgb, page().bg, false, (c, live) => { page().bg = c; renderPageEls(); if (!live) commit(); else renderInspector(); }, { value: page().bga ?? 1, onChange: (v, live) => { page().bga = v; renderPageEls(); if (!live) commit(); } });
+    t.append(h('span', { class:'sep' }), bgb);
+  }
   const arrange = () => [h('span', { class:'sep' }), tb('front', `Bring forward (${MODK}+])`, () => reorder(1)), tb('back', `Send backward (${MODK}+[)`, () => reorder(-1)), tb('copy', `Duplicate (${MODK}+D)`, duplicateSel), tb('trash', 'Delete (Del)', deleteSel)];
   if (e && e.type === 'group') {
+    t.append(...quickProps());
     multiText(t);
     t.append(h('span', { class:'sep' }), tb('ungroup', `Ungroup (${MODK}+Shift+G)`, ungroupSel, { label:'Ungroup' }), ...arrange());
   } else if (e) {
+    t.append(...quickProps());
     const isText = e.type === 'text' || (SHAPE_T.has(e.type) && (hasInnerText(e) || S.editing === e.id));
     if (isText) {
       t.append(h('span', { class:'sep' }));
@@ -1526,6 +1560,7 @@ function renderToolbar() {
     }
     t.append(...arrange());
   } else if (S.multi.length) {
+    t.append(...quickProps());
     multiText(t);
     t.append(h('span', { class:'sep' }), h('span', { style:'font-size:13px;color:var(--muted);padding:0 8px;white-space:nowrap' }, S.multi.length + ' selected'), tb('group', `Merge into a group (${MODK}+G)`, groupSel, { label:'Merge' }), tb('copy', `Duplicate (${MODK}+D)`, duplicateSel), tb('trash', 'Delete (Del)', deleteSel));
   }
@@ -1687,6 +1722,15 @@ function drawOverlay(draft) {
       const w = m.w * ms, hh = m.h * ms, cx = mox + (m.x + m.w / 2) * ms, cy = moy + (m.y + m.h / 2) * ms;
       ov.append(h('div', { class:'selbox m', style:`left:${cx - w / 2}px;top:${cy - hh / 2}px;width:${w}px;height:${hh}px;transform:rotate(${m.rot || 0}deg)` }));
     }
+    // one box with handles around all of them, so they can be resized together without merging
+    const ub = unionBox(S.multi.map(findEl).filter(Boolean)), uw = (ub.x1 - ub.x0) * ms, uh = (ub.y1 - ub.y0) * ms;
+    const ubox = h('div', { style:`position:absolute;left:${mox + (ub.x0 + ub.x1) / 2 * ms}px;top:${moy + (ub.y0 + ub.y1) / 2 * ms}px;width:0;height:0` });
+    ubox.append(h('div', { class:'selbox', style:`left:${-uw / 2 - 1}px;top:${-uh / 2 - 1}px;width:${uw + 2}px;height:${uh + 2}px` }));
+    for (const [k, dx, dy] of HANDLES) {
+      const corner = dx && dy, el = h('div', { class:'h ' + (corner ? 'c' : 's ' + (dy ? 'hz' : 'vt')), 'data-h': k, style:`left:${dx * uw / 2}px;top:${dy * uh / 2}px;cursor:${cursorFor(k, 0)}` });
+      el.addEventListener('pointerdown', ev => startResize(ev, dx, dy)); ubox.append(el);
+    }
+    ov.append(ubox);
     return;
   }
   const e = selEl(); if (!e || !S.proj) return;
@@ -1720,9 +1764,12 @@ function cursorFor(k, rot) {
 let drag = null;
 const rotV = (x, y, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { x: x * c - y * s, y: x * s + y * c }; };
 function capture(ev) { try { ev.target.setPointerCapture(ev.pointerId); } catch {} }
+/* several layers selected without merging: treat them as a temporary group for resizing */
+function multiGroup() { const items = S.multi.map(findEl).filter(Boolean), b = unionBox(items); return { type:'group', children: items, x: b.x0, y: b.y0, w: Math.max(1, b.x1 - b.x0), h: Math.max(1, b.y1 - b.y0), rot:0 }; }
 function startResize(ev, dx, dy) {
   ev.stopPropagation(); ev.preventDefault(); capture(ev);
-  const e = selEl(); drag = { kind:'resize', dx, dy, start: clone(e), moved:false, snapT: snapTargets([e.id]) };
+  const vg = S.multi.length ? multiGroup() : null, e = vg || selEl();
+  drag = { kind:'resize', dx, dy, start: clone(e), moved:false, snapT: snapTargets(vg ? S.multi : [e.id]), vg };
 }
 function startRotate(ev) {
   ev.stopPropagation(); ev.preventDefault(); capture(ev);
@@ -1799,7 +1846,8 @@ addEventListener('pointermove', ev => {
     const ix = dx - drag.adx, iy = dy - drag.ady; drag.adx = dx; drag.ady = dy;
     for (const id of drag.ids) { const x = findEl(id); if (x) { translateEl(x, ix, iy); moveNode(x); } }
     syncAll(); renderOverlay();
-  } else if (drag.kind === 'resize' && e) {
+  } else if (drag.kind === 'resize' && (drag.vg || e)) {
+    const e = drag.vg || selEl();
     drag.moved = true;
     const st = drag.start, rot = st.rot || 0, c0 = { x: st.x + st.w / 2, y: st.y + st.h / 2 };
     let pp = p; S.guides = null;
@@ -3052,6 +3100,11 @@ function setGeom(key, v, live) {
   if (items.length > 1) {
     const b = unionBox(items), d = key === 'x' ? v - b.x0 : key === 'y' ? v - b.y0 : 0;
     if (d) items.forEach(it => translateEl(it, key === 'x' ? d : 0, key === 'y' ? d : 0));
+    if (key === 'w' || key === 'h') {
+      const vg = multiGroup(), st = clone(vg);
+      if (key === 'w') { vg.w = Math.max(1, v); if (S.ratio) vg.h = Math.max(1, st.h * vg.w / st.w); } else { vg.h = Math.max(1, v); if (S.ratio) vg.w = Math.max(1, st.w * vg.h / st.h); }
+      scaleKids(vg, st, vg.w / st.w, vg.h / st.h, false);
+    }
   } else {
     const e = items[0];
     if (key === 'x') translateEl(e, v - e.x, 0);
@@ -3172,8 +3225,8 @@ function buildInspector(a) {
   const geo = h('div', { class:'igrid' }, [
     numField({ label:'X', title:'X position', f:'x', get: () => e ? e.x : ub().x0, set: (v, l) => setGeom('x', v, l), step: .01 }),
     numField({ label:'Y', title:'Y position', f:'y', get: () => e ? e.y : ub().y0, set: (v, l) => setGeom('y', v, l), step: .01 }),
-    numField({ label:'W', title: line ? 'Length' : 'Width', f:'w', min:1, get: () => e ? e.w : ub().x1 - ub().x0, set: (v, l) => setGeom('w', v, l), dis: !e, step: .01 }),
-    numField({ label:'H', title:'Height', f:'h', min:1, get: () => e ? e.h : ub().y1 - ub().y0, set: (v, l) => setGeom('h', v, l), dis: !e || line || (e.type === 'text' && !e.fixed && false), step: .01 }),
+    numField({ label:'W', title: line ? 'Length' : 'Width', f:'w', min:1, get: () => e ? e.w : ub().x1 - ub().x0, set: (v, l) => setGeom('w', v, l), step: .01 }),
+    numField({ label:'H', title:'Height', f:'h', min:1, get: () => e ? e.h : ub().y1 - ub().y0, set: (v, l) => setGeom('h', v, l), dis: !!line, step: .01 }),
   ]);
   const rotRow = e ? h('div', { class:'irow' }, [
     numField(grp ? { label:'rot', title:'Rotate the group by', f:'rot', unit:'°', min:-360, max:360, get: () => 0, set: (v, l) => { if (!l && v) setGeom('rot', v, false); }, noScrub:true } : { label:'rot', title:'Rotation', f:'rot', unit:'°', min:-3600, max:3600, step: .1, get: () => e.rot || 0, set: (v, l) => setGeom('rot', v, l) }),
