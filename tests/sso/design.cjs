@@ -83,6 +83,23 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8774/'); await page.waitForTimeout(2500);
     rec('E6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 이 브라우저 저장', reqs.length === 0 && !(await gateShown(page)) && !errors.length, { reqs, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const R = (id, x, y) => ({ id, type: 'rect', x, y, w: 100, h: 80, rot: 0, fill: '#CC0000', stroke: 'none', sw: 0, dash: 'solid', shadow: false });
+    await ctx.addInitScript(els => { if (!localStorage.getItem('__seeded7')) { localStorage.setItem('__seeded7', '1'); localStorage.setItem('wae-projects', JSON.stringify([{ id: 'e7', name: 'Pro', w: 800, h: 600, updated: 1, pages: [{ id: 'p', bg: '#FFFFFF', els }] }])); } }, [R('a', 40, 40), R('b', 300, 200), R('c', 500, 400)]);
+    const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8774/#d-e7'); await page.waitForTimeout(2000);
+    const els = async () => { await page.waitForTimeout(900); return JSON.parse(await page.evaluate(() => localStorage.getItem('wae-projects')))[0].pages[0].els; };
+    await page.keyboard.press('Control+a'); await page.keyboard.press('Alt+KeyA');
+    const e1 = await els();
+    await page.click('.el[data-id="b"]');
+    await page.fill('#insp [data-f="w"]', '*2'); await page.press('#insp [data-f="w"]', 'Enter');
+    await page.click('.el[data-id="c"]'); await page.keyboard.press('5'); await page.keyboard.press('Shift+KeyH');
+    await page.keyboard.press('Control+Shift+KeyL');
+    await page.mouse.click(5, 300); await page.click('.el[data-id="c"]', { force: true });
+    const head = await page.textContent('#insp .ihead .it');
+    const e2 = await els(); const b = e2.find(e => e.id === 'b'), c = e2.find(e => e.id === 'c');
+    rec('E7 편집기: 왼쪽 정렬(Alt+A), 속성 패널 W 수식(*2), 투명도 키(5), 뒤집기(Shift+H), 잠금(잠긴 레이어는 클릭해도 선택 안 됨)',
+      e1.every(e => e.x === 40) && b.w === 200 && c.op === 0.5 && c.flipX === true && c.lock === true && head === 'Page' && !errors.length, { xs: e1.map(e => e.x), b, c, head, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

@@ -1,3 +1,44 @@
 # Design
 
 A browser-based canvas design editor: size presets, a shape library (shapes, flowchart, arrows, callouts, equation), lines, rich text, images, a Layers panel (press-and-hold to reorder, Shift+click to select several, Merge to group), center snap guides, and Save as PNG or as a text design spec. Older multi-page designs open page 1; the other pages stay in the saved data. Single static `index.html`, no build step. Requires sign-in (WAE SSO). Designs are saved to the account in Firestore (`design_users/{uid}/projects|images`); large images (over ~900KB as data URL) stay in this browser only until Storage is enabled. Outside `*.eunupark.com` (local dev) it falls back to localStorage.
+
+## Pro tools (Figma / Adobe style)
+
+- **Properties panel** (right side, toggle in the toolbar): X, Y, W, H and rotation fields. You can type a sum (`100+20`) or change the current value (`+10`, `*2`, `/2`), drag a field's label to scrub, and press ↑/↓ (Shift ×10). There is also an aspect-ratio lock. With nothing selected the panel shows the page: background, canvas size, layout grid, rulers and guides, document colors, and Export.
+- **Align and distribute**: Alt+A, D, H, W, S, V align. With one layer selected it aligns to the page. Alt+Shift+H and Alt+Shift+V distribute.
+- **Per layer**:
+  - opacity (keys 1…0 set 10%…100%) and blend mode
+  - corner radius on rectangles and images
+  - flip with Shift+H and Shift+V
+  - lock with Ctrl/⌘+Shift+L or the lock icon in Layers (a locked layer can't be clicked on the canvas)
+  - hide with Ctrl/⌘+Shift+H
+- **Fill**: a solid color, or a linear or radial gradient. A gradient bar lets you add, move, or drag off stops, and each stop has its own opacity.
+- **Color picker**: an eyedropper, where the browser supports `EyeDropper`, plus document colors saved with the design (`colors`).
+- **Text**: letter spacing, case (UPPER, lower, Title), strikethrough, and Korean fonts (Asta Sans, Noto Sans KR, Noto Serif KR).
+- **Images**: brightness, contrast, saturation, grayscale and blur, plus crop to a shape.
+- **View**:
+  - Space+drag or the Hand tool (H) to pan, Shift+1 to fit, Shift+2 to zoom to the selection
+  - rulers (Shift+R), with guides dragged out of a ruler. Layers snap to guides. To delete a guide, drag it back onto the ruler or off the page.
+  - layout grid of columns (Ctrl/⌘+'), also snapped to
+- **Editing**:
+  - Alt+drag duplicates; hold Alt while resizing to resize from the center; hold Alt and hover to measure distances
+  - Ctrl/⌘ while dragging turns snapping off
+  - Ctrl/⌘+Alt+C and Ctrl/⌘+Alt+V copy and paste a style
+  - `?` or Ctrl/⌘+/ shows every shortcut
+- **Export**:
+  - PNG (optionally transparent), JPG, SVG (vector, text stays text) or PDF (one page per slide), at 1×, 2× or 3×
+  - the selection only, one slide, chosen slides, or all slides
+  - the text spec lists the new properties on an `Extras` line
+- **Layer search** at the top of the Layers panel.
+
+Data: these are optional fields on each layer, so older designs open unchanged:
+- `op`, `blend`, `r`, `flipX`/`flipY`, `lock`
+- `grad` `{t, a, stops:[{o,c,a}]}`, which wins over `fill`
+- `ls` (em), `caps`, `strike` (text runs: `st`)
+- `filt` `{br,ct,sat,gray,blur}`
+
+Pages can hold `guides` `{x:[],y:[]}` and `grid` `{on,cols,gutter,margin}`. The project can hold `colors`, which is only written when the list isn't empty. Every visual property is drawn in three places that must agree:
+- the DOM (`elNode`)
+- the canvas (`drawEl`/`drawEls`, used for thumbnails and PNG/JPG/PDF)
+- the SVG export (`svgEl`)
+
