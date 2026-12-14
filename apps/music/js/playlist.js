@@ -23,8 +23,8 @@ function patShapes(pt) {
   return out;
 }
 function clipSvg(c, pt, shapes) {
-  const L = patLen(pt); let r = '';
-  for (let o = 0; o < c.len; o += L) for (const [t, y, w, h, col] of shapes) { if (o + t >= c.len) continue; r += `<rect x="${o + t}" y="${y.toFixed(3)}" width="${Math.min(w, c.len - o - t)}" height="${h.toFixed(3)}" fill="${col}"/>`; }
+  const L = patLen(pt), off = c.off || 0; let r = '';
+  for (let o = -(off % L); o < c.len; o += L) for (const [t, y, w, h, col] of shapes) { const x = o + t; if (x < 0 || x >= c.len) continue; r += `<rect x="${x}" y="${y.toFixed(3)}" width="${Math.min(w, c.len - x)}" height="${h.toFixed(3)}" fill="${col}"/>`; }
   return `<svg viewBox="0 0 ${c.len} 1" preserveAspectRatio="none">${r}</svg>`;
 }
 
@@ -51,12 +51,13 @@ function peaksOf(key) {
 function audioSvg(c, ch) {
   const pk = ch && ch.sample && peaksOf(ch.sample.key);
   if (!pk) return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"><rect x="0" y="0.97" width="${c.len}" height="0.06" fill="${ch ? ch.color : '#999'}"/></svg>`;
-  const fileSteps = pk.dur / stepSec(), N = pk.pk.length, top = [], bot = [];
+  const fileSteps = pk.dur / stepSec(), N = pk.pk.length, top = [], bot = [], off = c.off || 0;
   for (let i = 0; i <= N; i++) {
-    const x = (i / N) * fileSteps; if (x > c.len) break;
+    const x = (i / N) * fileSteps - off; if (x < 0) continue; if (x > c.len) break;
     const v = Math.max(0.015, pk.pk[Math.min(N - 1, i)] * 0.92);
     top.push(`${x.toFixed(3)},${(1 - v).toFixed(3)}`); bot.unshift(`${x.toFixed(3)},${(1 + v).toFixed(3)}`);
   }
+  if (!top.length) return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"></svg>`;
   return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"><path d="M${top.join('L')}L${bot.join('L')}Z" fill="${ch.color}"/></svg>`;
 }
 const isAudioClip = (c) => !!c.audio;
@@ -79,32 +80,67 @@ async function dropAudioOnPlaylist(e) {
   IDX = null;
 }
 
+const plHW = () => $('#plHeads')?.offsetWidth || 0;
+function trackOn(t) { const solo = P.tracks.some((x) => x.solo); return !t.mute && (!solo || t.solo); }
 function renderPlaylist() {
   renderPatterns();
   const g = $('#plGrid'), ruler = $('#plRuler'), box = $('#plScroll');
   // the table always fills the panel: enough bars for the width and enough tracks for the height
-  const bars = Math.max(32, Math.ceil(songEnd() / 16) + 8, Math.ceil((box.clientWidth || 0) / (16 * PL.sw)) + 1), W = bars * 16 * PL.sw;
+  const bars = Math.max(32, Math.ceil(songEnd() / 16) + 8, P.loop ? Math.ceil(P.loop.b / 16) + 4 : 0, Math.ceil(((box.clientWidth || 0) - plHW()) / (16 * PL.sw)) + 1), W = bars * 16 * PL.sw;
   const need = Math.ceil(Math.max(0, (box.clientHeight || 0) - 20) / PL.th);
-  while (P.tracks.length < need) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}` });
+  while (P.tracks.length < need) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}`, mute: false, solo: false });
   g.style.setProperty('--sw', PL.sw + 'px'); g.style.setProperty('--th', PL.th + 'px');
   g.style.width = W + 'px'; ruler.style.width = W + 'px';
-  ruler.innerHTML = Array.from({ length: bars }, (_, i) => `<span style="left:${i * 16 * PL.sw}px">${i + 1}</span>`).join('');
+  const lp = P.loop, band = lp ? `<div class="loopband${lp.on ? ' on' : ''}" style="left:${lp.a * PL.sw}px;width:${(lp.b - lp.a) * PL.sw}px" title="Loop — drag the ruler to change, double-click to turn ${lp.on ? 'off' : 'on'}"></div>` : '';
+  ruler.innerHTML = band + Array.from({ length: bars }, (_, i) => `<span style="left:${i * 16 * PL.sw}px">${i + 1}</span>`).join('');
+  $('#plHeads').style.setProperty('--th', PL.th + 'px');
+  $('#plHeads').innerHTML = '<div class="corner"></div>' + P.tracks.map((t) => `<div class="th${trackOn(t) ? '' : ' off'}${PL.th < 40 ? ' thin' : ''}" data-th="${t.id}"><span class="tn" title="${esc(t.name)} — double-click to rename">${esc(t.name)}</span><span class="tms"><button data-tmute="${t.id}" class="${t.mute ? 'on' : ''}" aria-pressed="${t.mute}" title="Mute track">M</button><button data-tsolo="${t.id}" class="${t.solo ? 'on' : ''}" aria-pressed="${t.solo}" title="Solo track">S</button></span></div>`).join('');
   const shapes = new Map(P.patterns.map((pt) => [pt.id, patShapes(pt)]));
+  const on = new Set(P.tracks.filter(trackOn).map((t) => t.id));
   let h = P.tracks.map((t) => `<div class="lane" data-track="${t.id}"></div>`).join('');
   for (const c of P.clips) {
     const ti = P.tracks.findIndex((t) => t.id === c.track); if (ti < 0) continue;
+    const cls = `${S.clips.has(c.id) ? ' sel' : ''}${on.has(c.track) ? '' : ' muted'}`;
     if (c.audio) {
       const ch = chById(c.audio); if (!ch) continue;
       const nm = (ch.sample && ch.sample.name) || ch.name;
-      h += `<div class="clip au${S.clips.has(c.id) ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(nm)} — double-click for the channel, right-click to delete"><span class="cn" style="background:${ch.color}">${esc(nm)}</span>${audioSvg(c, ch)}<i class="rs"></i></div>`;
+      h += `<div class="clip au${cls}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(nm)} — double-click for the channel, Ctrl+E splits, right-click to delete"><span class="cn" style="background:${ch.color}">${esc(nm)}</span>${audioSvg(c, ch)}<i class="rs"></i></div>`;
       continue;
     }
     const pt = patById(c.pattern); if (!pt) continue;
-    h += `<div class="clip${S.clips.has(c.id) ? ' sel' : ''}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
+    h += `<div class="clip${cls}" data-clip="${c.id}" style="left:${c.start * PL.sw}px;top:${ti * PL.th + 1}px;width:${c.len * PL.sw}px;height:${PL.th - 2}px" title="${esc(pt.name)} — double-click to edit, Ctrl+E splits, right-click to delete"><span class="cn" style="background:${pt.color}">${esc(pt.name)}</span>${clipSvg(c, pt, shapes.get(pt.id))}<i class="rs"></i></div>`;
   }
+  if (lp && lp.on) h += `<div class="loopshade" style="left:${lp.a * PL.sw}px;width:${(lp.b - lp.a) * PL.sw}px"></div>`;
   h += '<div class="marq" id="plMarq" hidden></div><div class="ph" id="plPh" hidden></div>';
   g.innerHTML = h;
   drawPlayhead();
+}
+
+/* Ctrl+E (Ableton split): cut the selected clips (or the clip under the mouse) at the mouse, or at the play cursor. */
+function splitClips() {
+  const at = PL.mouse ? Math.round(PL.mouse.step / PL.snap) * PL.snap : PB.cursor;
+  let list = selClips();
+  if (!list.length && PL.mouse) list = P.clips.filter((c) => trackIdx(c) === PL.mouse.ti && c.start < at && at < c.start + c.len);
+  list = list.filter((c) => c.start < at && at < c.start + c.len);
+  if (!list.length) { toast('Point at a clip where it should be cut.'); return; }
+  edit(() => {
+    const ids = [];
+    for (const c of list) {
+      const d = at - c.start, b = { ...c, id: uid(), start: at, len: c.len - d, off: (c.off || 0) + d };
+      c.len = d; P.clips.push(b); ids.push(c.id, b.id);
+    }
+    S.clips = new Set(ids);
+  });
+}
+/* Rename a track in place. */
+function renameTrack(id) {
+  const t = P.tracks.find((x) => x.id === id), el = $(`#plHeads [data-th="${id}"] .tn`); if (!t || !el) return;
+  const inp = document.createElement('input'); inp.className = 'tn-in'; inp.value = t.name; inp.maxLength = 40;
+  el.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const fin = (ok) => { if (done) return; done = true; const v = inp.value.trim(); if (ok && v && v !== t.name) edit(() => { t.name = v; }); else renderPlaylist(); };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); });
+  inp.addEventListener('blur', () => fin(true));
 }
 
 function plPoint(e) {
@@ -114,7 +150,7 @@ function plPoint(e) {
 const snapDown = (s) => Math.floor(s / PL.snap) * PL.snap;
 const trackIdx = (c) => P.tracks.findIndex((t) => t.id === c.track);
 const selClips = () => P.clips.filter((c) => S.clips.has(c.id));
-function ensureTracks(n) { while (P.tracks.length < n) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}` }); }
+function ensureTracks(n) { while (P.tracks.length < n) P.tracks.push({ id: uid(), name: `Track ${P.tracks.length + 1}`, mute: false, solo: false }); }
 
 /* Row height: Alt+wheel or Alt+drag. */
 function setTrackH(th) {
@@ -156,6 +192,7 @@ function playlistKey(e) {
     return true;
   }
   if (mod && k === 'd') { if (copyClips()) pasteClips(after(), PLCLIP.ti0); return true; }
+  if (mod && k === 'e') { splitClips(); return true; }
   if (mod) return false;
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.clips.size) { deleteClips([...S.clips]); return true; }
   if (e.key === 'Escape' && S.clips.size) { S.clips = new Set(); renderPlaylist(); return true; }
@@ -247,9 +284,9 @@ function initPlaylist() {
   $('#plScroll').addEventListener('wheel', (e) => {
     if (e.altKey) { e.preventDefault(); setTrackH(PL.th * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15)); return; }
     if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
-    const box = $('#plScroll'), r = box.getBoundingClientRect(), step = (e.clientX - r.left + box.scrollLeft) / PL.sw;
+    const box = $('#plScroll'), r = box.getBoundingClientRect(), hw = plHW(), step = (e.clientX - r.left - hw + box.scrollLeft) / PL.sw;
     const sw = +clamp(PL.sw * ((e.deltaY || e.deltaX) < 0 ? 1.15 : 1 / 1.15), 2, 24).toFixed(2); if (sw === PL.sw) return;
-    PL.sw = sw; UI.zpl = sw; saveUI(); renderPlaylist(); box.scrollLeft = step * sw - (e.clientX - r.left);
+    PL.sw = sw; UI.zpl = sw; saveUI(); renderPlaylist(); box.scrollLeft = step * sw - (e.clientX - r.left - hw);
   }, { passive: false });
   // sound files dropped on the table become audio clips
   const sc = $('#plScroll'), accepts = (dt) => [...dt.types].some((t) => t === 'Files' || t === FP_MIME);
@@ -264,11 +301,28 @@ function initPlaylist() {
   let rq = 0;
   new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (P && UI.pl && !$('#editor').hidden) renderPlaylist(); }); }).observe($('#plScroll'));
   $('#plRuler').addEventListener('pointerdown', (e) => {
-    const r = $('#plRuler').getBoundingClientRect();
-    PB.cursor = Math.max(0, Math.floor((e.clientX - r.left) / PL.sw / 16) * 16);
-    if (PB.on) { stop(); setMode('song'); play(); } else drawPlayhead();
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const r = $('#plRuler').getBoundingClientRect(), bar = (x) => Math.max(0, Math.floor((x - r.left) / PL.sw / 16) * 16);
+    if (e.target.closest('.loopband') && dbl('loopband')) { edit(() => { P.loop.on = !P.loop.on; }); restartIfPlaying(); return; }
+    const a0 = bar(e.clientX), prev = P.loop ? { ...P.loop } : null;
+    drag(e, (dx, dy, ev) => {
+      const b0 = bar(ev.clientX), a = Math.min(a0, b0), b = Math.max(a0, b0) + 16;
+      P.loop = { a, b, on: true }; renderPlaylist(); renderTransport();
+    }, (moved) => {
+      if (moved) { const v = P.loop; P.loop = prev; edit(() => { P.loop = v; }); restartIfPlaying(); return; }
+      PB.cursor = a0;
+      if (PB.on) { stop(); setMode('song'); play(); } else drawPlayhead();
+    });
+  });
+  $('#plHeads').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-tmute]'), so = e.target.closest('[data-tsolo]');
+    if (m) { edit(() => { const t = P.tracks.find((x) => x.id === m.dataset.tmute); t.mute = !t.mute; }); return; }
+    if (so) { edit(() => { const t = P.tracks.find((x) => x.id === so.dataset.tsolo); t.solo = !t.solo; }); return; }
+    const th = e.target.closest('[data-th]'); if (th && e.target.closest('.tn') && dbl('th' + th.dataset.th)) renameTrack(th.dataset.th);
   });
 }
+function restartIfPlaying() { if (PB.on && PB.pm === 'song') { stop(); play(); } }
 
 function drawPlaylistHead() {
   const ph = $('#plPh'); if (!ph) return;

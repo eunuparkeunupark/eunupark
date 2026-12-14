@@ -47,6 +47,11 @@ const IC = {
   copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
+  metro: svg('<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-9"/><path d="M7.5 15h9"/>'),
+  loop: svg('<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>'),
+  tools: svg('<path d="M4 20l7-7M14.5 4.5a4 4 0 0 0 5 5l-2.5 2.5-5-5z"/><path d="M4 4l5 5M3 8l5-5"/>'),
+  grid: svg('<path d="M4 4h16v16H4zM4 12h16M12 4v16M8 4v16M16 4v16"/>'),
+  chord: svg('<rect x="4" y="4" width="9" height="4" rx="1"/><rect x="8" y="10" width="9" height="4" rx="1"/><rect x="11" y="16" width="9" height="4" rx="1"/>'),
 };
 
 const PALETTE = ['#cc0000', '#ffd966', '#93c47d', '#6fa8dc', '#8e7cc3', '#f6b26b', '#c27ba0', '#76a5af', '#e06666', '#45818e', '#999999', '#000000'];
@@ -86,7 +91,7 @@ const baseName = (n) => String(n).replace(/\.[^.]+$/, '');
 /* ================= projects store (account Firestore or this browser) ================= */
 const LKEY = 'epmusic-projects';
 const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
-const DATA_KEYS = ['channels', 'patterns', 'tracks', 'clips', 'master'];
+const DATA_KEYS = ['channels', 'patterns', 'tracks', 'clips', 'master', 'swing', 'loop'];
 const toDoc = (p) => ({ name: p.name, bpm: p.bpm, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, p[k]]))) });
 const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return normalize({ id, name: d.name || 'No name', bpm: d.bpm || 140, duration: d.duration || 0, updated: d.updated || 0, ...x }); };
 const store = {
@@ -127,7 +132,11 @@ function normalize(p) {
   p.patterns = Array.isArray(p.patterns) && p.patterns.length ? p.patterns : [{ id: uid(), name: 'Pattern 1', color: '#6fa8dc', notes: {} }];
   for (const pt of p.patterns) pt.notes = pt.notes && typeof pt.notes === 'object' ? pt.notes : {};
   p.tracks = Array.isArray(p.tracks) && p.tracks.length ? p.tracks : Array.from({ length: 8 }, (_, i) => ({ id: uid(), name: `Track ${i + 1}` }));
+  for (const t of p.tracks) { t.mute = !!t.mute; t.solo = !!t.solo; }
   p.clips = Array.isArray(p.clips) ? p.clips : [];
+  for (const c of p.clips) c.off = Math.max(0, Math.round(c.off || 0));
+  p.swing = clamp(Math.round(+p.swing || 0), 0, 100);
+  p.loop = p.loop && isFinite(p.loop.a) && isFinite(p.loop.b) && p.loop.b > p.loop.a ? { a: Math.max(0, Math.round(p.loop.a)), b: Math.round(p.loop.b), on: p.loop.on !== false } : null;
   return normMix(p);
 }
 /* A channel plays one sound file (sample) or an official plugin (plugins.js). Drum channels in presets start empty:
@@ -192,7 +201,7 @@ function newProject(kind) {
 
 /* ================= undo + save ================= */
 let undoS = [], redoS = [], pendingSnap = null, saveT = null;
-const snap = () => JSON.stringify({ bpm: P.bpm, channels: P.channels, patterns: P.patterns, tracks: P.tracks, clips: P.clips, master: P.master });
+const snap = () => JSON.stringify({ bpm: P.bpm, swing: P.swing, loop: P.loop, channels: P.channels, patterns: P.patterns, tracks: P.tracks, clips: P.clips, master: P.master });
 function pushUndo(s) { undoS.push(s); if (undoS.length > 120) undoS.shift(); redoS = []; }
 function edit(fn) { pushUndo(snap()); fn(); changed(); }
 function beginEdit() { if (!pendingSnap) pendingSnap = snap(); }

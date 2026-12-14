@@ -207,9 +207,10 @@ function melMenu(btn, act) {
   const pt = curPat(), ch = curCh();
   const items = [{ id: 'pattern', letter: 'P', name: 'Pattern', desc: `Every instrument in ${pt.name}` }];
   if (ch) items.push({ id: 'melody', letter: (ch.name[0] || 'M').toUpperCase(), name: `${ch.name} melody`, desc: 'Only this instrument' });
-  popMenu(btn, act === 'copy' ? 'Copy' : 'Download', items, (k) => (act === 'copy' ? melCopy(k) : melSave(k)));
+  if (act !== 'copy') items.push({ id: 'midi', letter: 'MI', name: 'Pattern as MIDI', desc: `${pt.name}.mid for other apps` });
+  popMenu(btn, act === 'copy' ? 'Copy' : 'Download', items, (k) => (act === 'copy' ? melCopy(k) : k === 'midi' ? exportMidi('pattern') : melSave(k)));
 }
-const isMelName = (n) => /\.epmn$/i.test(n || '');
+const isMelName = (n) => /\.(epmn|midi?)$/i.test(n || '');
 function dropHasMel(dt) {
   const ids = (dt.getData(FP_MIME) || '').split('\n').filter(Boolean);
   if (ids.some((id) => FP.byId.get(id)?.kind === 'mel')) return true;
@@ -222,7 +223,10 @@ async function melFromDrop(dt) {
   return files;
 }
 async function importMelFiles(files) {
-  for (const f of files) { const o = parseMel(await f.text()); if (o) importMel(o); else toast(`${f.name} isn’t an EP Music melody file.`); }
+  for (const f of files) {
+    if (isMidiName(f.name)) { await importMidiFile(f); continue; }
+    const o = parseMel(await f.text()); if (o) importMel(o); else toast(`${f.name} isn’t an EP Music melody file.`);
+  }
 }
 
 /* Keys: Delete on a selected channel/pattern, Ctrl+V of a copied melody. Returns true when handled. */
@@ -298,7 +302,8 @@ function keysMenu(btn) {
       + `<p class="km-hint">${c.mode === 'none' ? 'Z–/ and Q–P rows, starting at C4' : `Every key plays a note of ${NOTE_NAMES[c.root]} ${c.mode === 'major' ? 'Major' : 'Minor'}`}</p>`
       + `<h4>Scale</h4><div class="km-seg">${['none', 'major', 'minor'].map((x) => `<button data-mode="${x}" class="${c.mode === x ? 'on' : ''}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>`
       + `<h4>Key</h4><div class="km-roots">${NOTE_NAMES.map((n, i) => `<button data-root="${i}" class="${c.root === i && c.mode !== 'none' ? 'on' : ''}${n.includes('#') ? ' b' : ''}"${c.mode === 'none' ? ' disabled' : ''}>${n}</button>`).join('')}</div>`
-      + `<label class="km-row km-snap${c.mode === 'none' ? ' off' : ''}"><span>Snap notes to scale</span><button class="km-sw${c.snap && c.mode !== 'none' ? ' on' : ''}" data-km="snap" role="switch" aria-checked="${!!c.snap}"${c.mode === 'none' ? ' disabled' : ''}><i></i></button></label>`;
+      + `<label class="km-row km-snap${c.mode === 'none' ? ' off' : ''}"><span>Snap notes to scale</span><button class="km-sw${c.snap && c.mode !== 'none' ? ' on' : ''}" data-km="snap" role="switch" aria-checked="${!!c.snap}"${c.mode === 'none' ? ' disabled' : ''}><i></i></button></label>`
+      + (midiSupported() ? `<label class="km-row km-snap"><span>MIDI keyboard</span><button class="km-sw${UI.midi ? ' on' : ''}" data-km="midi" role="switch" aria-checked="${!!UI.midi}"><i></i></button></label><p class="km-hint">A connected MIDI keyboard plays the selected channel.</p>` : '');
   };
   draw(); document.body.appendChild(m);
   const r = btn.getBoundingClientRect();
@@ -308,6 +313,7 @@ function keysMenu(btn) {
     const c = keysCfg(), t = e.target.closest('[data-km], [data-mode], [data-root]'); if (!t) return;
     e.preventDefault();
     if (t.disabled) return;
+    if (t.dataset.km === 'midi') { setMidiInput(!UI.midi).then(draw); return; }
     if (t.dataset.km === 'on') c.on = !c.on;
     else if (t.dataset.km === 'snap') c.snap = !c.snap;
     else if (t.dataset.mode) c.mode = t.dataset.mode;
@@ -335,6 +341,7 @@ function initTools() {
   pats.addEventListener('contextmenu', (e) => { const b = e.target.closest('[data-pat]'); if (!b) return; e.preventDefault(); S.focus = 'pat'; S.pat = b.dataset.pat; renderPiano(); renderPlaylist(); patternMenu($(`#pats [data-pat="${b.dataset.pat}"]`) || b, b.dataset.pat); });
 
   $('#bKeys').innerHTML = IC.piano; renderKeysBtn();
+  if (UI.midi && midiSupported()) setMidiInput(true);
   $('#bKeys').addEventListener('click', (e) => keysMenu(e.currentTarget));
   $('#bCopyMel').innerHTML = IC.copy; $('#bSaveMel').innerHTML = IC.download;
   $('#bCopyMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'copy'));
@@ -352,6 +359,6 @@ function initTools() {
     if (dropHasMel(dt)) { await importMelFiles(await melFromDrop(dt)); return; }
     if (e.target.closest('#chs')) return; // the channel list handles sounds itself
     const samples = await samplesFromDrop(dt);
-    if (samples.length) dropSamples(samples, null); else toast('Drop sound files or .epmn melody files.');
+    if (samples.length) dropSamples(samples, null); else toast('Drop sound files, .epmn melody files or .mid files.');
   });
 }

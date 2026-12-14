@@ -8,6 +8,7 @@ function actx() {
     AU.master = AU.ctx.createGain(); AU.master.gain.value = 0.85;
     const comp = AU.ctx.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4;
     AU.master.connect(comp); comp.connect(AU.ctx.destination);
+    AU.an = AU.ctx.createAnalyser(); AU.an.fftSize = 512; comp.connect(AU.an);
   }
   if (AU.ctx.state === 'suspended') AU.ctx.resume();
   return AU.ctx;
@@ -53,6 +54,8 @@ function preview(ch, key, len = 2) { if (!ch) return; const ctx = actx(); if (ch
 
 /* ---------- scheduling ---------- */
 let IDX = null; // patternId -> { len, at: Map(localStep -> [[ch, note]]) }
+let TRK_ON = null; // track ids that play (mute / solo)
+let ONLY = null;   // channel id while rendering one stem
 function buildIndex() {
   IDX = new Map();
   for (const pt of P.patterns) {
@@ -60,39 +63,60 @@ function buildIndex() {
     for (const ch of P.channels) for (const n of pt.notes[ch.id] || []) { const a = at.get(n.t) || []; a.push([ch, n]); at.set(n.t, a); }
     IDX.set(pt.id, { len: patLen(pt), at });
   }
+  const solo = P.tracks.some((t) => t.solo);
+  TRK_ON = new Set(P.tracks.filter((t) => !t.mute && (!solo || t.solo)).map((t) => t.id));
 }
+/* Swing (FL / Ableton groove): every second 16th is pushed late, up to half a step. */
+const swingAt = (step, sd) => (step % 2 && P.swing ? sd * (P.swing / 100) * 0.5 : 0);
 /* Audio clip: the channel's whole sample from offset (seconds), cut at the clip end. */
 function playAudioClip(ctx, out, c, t, offset, sd) {
   const ch = chById(c.audio), buf = ch && ch.sample && AU.bufs.get(ch.sample.key); if (!buf || offset >= buf.duration) return;
+  if (ONLY && ch.id !== ONLY) return;
   const g = ctx.createGain(); g.gain.value = (100 / 127) * 1.2; g.connect(chanIn(ctx, out, ch));
   const s = ctx.createBufferSource(); s.buffer = buf; s.connect(g); s.start(t, offset);
-  const end = t + c.len * sd - offset; g.gain.setValueAtTime(g.gain.value, end - 0.01); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.01);
+  const end = t + c.len * sd - (offset - (c.off || 0) * sd); g.gain.setValueAtTime(g.gain.value, Math.max(t, end - 0.01)); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.01);
 }
-function fireStep(ctx, out, mode, step, t, sd) {
+function fireStep(ctx, out, mode, step, t, sd, first) {
   if (!IDX) buildIndex();
-  const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) voice(ctx, chanIn(ctx, out, ch), ch, n, t, n.len * sd); };
+  const sw = t + swingAt(step, sd);
+  const fire = (pid, local) => { const ix = IDX.get(pid); if (!ix) return; for (const [ch, n] of ix.at.get(local) || []) if (!ONLY || ch.id === ONLY) voice(ctx, chanIn(ctx, out, ch), ch, n, sw, n.len * sd); };
   if (mode === 'pattern') { fire(curPat().id, step); return; }
   for (const c of P.clips) {
-    if (step < c.start || step >= c.start + c.len) continue;
-    if (c.audio) { if (step === c.start || PB.first) playAudioClip(ctx, out, c, t, (step - c.start) * sd, sd); continue; }
+    if (step < c.start || step >= c.start + c.len || !TRK_ON.has(c.track)) continue;
+    const off = c.off || 0;
+    if (c.audio) { if (step === c.start || first) playAudioClip(ctx, out, c, t, (step - c.start + off) * sd, sd); continue; }
     const ix = IDX.get(c.pattern); if (!ix) continue;
-    fire(c.pattern, (step - c.start) % ix.len);
+    fire(c.pattern, (step - c.start + off) % ix.len);
   }
 }
 
 const PB = { on: false, mode: 'song', pm: 'song', step: 0, next: 0, timer: 0, raf: 0, bus: null, anchors: [], cursor: 0 };
+const loopOn = () => PB.pm === 'song' && P.loop && P.loop.on;
+function loopStart() { return loopOn() ? P.loop.a : 0; }
 function loopEnd() {
   if (PB.pm === 'pattern') return patLen(curPat());
+  if (loopOn()) return P.loop.b;
   return Math.max(16, Math.ceil(songEnd() / 16) * 16);
 }
-async function play() {
+/* Metronome click: higher on the first beat of a bar. Live only, never in the export. */
+function click(ctx, t, accent) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = accent ? 1760 : 1175; o.type = 'sine';
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.07);
+}
+/* countIn: one bar of clicks before the first step (used when recording with the metronome on). */
+async function play(opts = {}) {
   if (PB.on) return;
   const ctx = actx(); await ensureSamples(); buildIndex();
   if (!hasSound()) toast(NO_SOUND);
   PB.pm = PB.mode === 'song' && !songEnd() ? 'pattern' : PB.mode; // nothing in the playlist yet → loop the pattern
   PB.on = true; PB.bus = ctx.createGain(); PB.bus.connect(AU.master); syncMixer();
-  PB.step = PB.pm === 'song' ? Math.min(PB.cursor, loopEnd() - 1) : 0;
-  PB.next = ctx.currentTime + 0.06; PB.t0 = PB.next; PB.first = true; PB.anchors = [];
+  const a = loopStart(), b = loopEnd();
+  PB.step = PB.pm === 'song' ? (PB.cursor >= a && PB.cursor < b ? PB.cursor : a) : 0;
+  PB.next = ctx.currentTime + 0.06;
+  if (opts.countIn) { const sd = stepSec(); for (let i = 0; i < 4; i++) click(ctx, PB.next + i * 4 * sd, i === 0); PB.next += 16 * sd; }
+  PB.t0 = PB.next; PB.first = true; PB.anchors = [];
   tick(); PB.timer = setInterval(tick, 25);
   const frame = () => { if (!PB.on) return; drawPlayhead(); PB.raf = requestAnimationFrame(frame); };
   frame(); renderTransport();
@@ -100,8 +124,9 @@ async function play() {
 function tick() {
   const ctx = AU.ctx, sd = stepSec();
   while (PB.next < ctx.currentTime + 0.12) {
-    if (PB.step >= loopEnd()) PB.step = 0;
-    fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd); PB.first = false;
+    if (PB.step >= loopEnd() || PB.step < loopStart() && loopOn()) { PB.step = loopStart(); PB.first = true; }
+    fireStep(ctx, PB.bus, PB.pm, PB.step, PB.next, sd, PB.first); PB.first = false;
+    if (UI.metro && PB.step % 4 === 0) click(ctx, PB.next, PB.step % 16 === 0);
     PB.anchors.push({ step: PB.step, time: PB.next, sd }); if (PB.anchors.length > 48) PB.anchors.shift();
     PB.next += sd; PB.step++;
   }
@@ -118,36 +143,92 @@ function playPos() {
   if (!PB.on || !AU.ctx) return null;
   const now = AU.ctx.currentTime; let a = null;
   for (const x of PB.anchors) if (x.time <= now) a = x; else break;
-  if (!a) return PB.anchors[0] ? PB.anchors[0].step : null;
+  if (!a) return PB.anchors[0] && PB.anchors[0].time <= now + 0.2 ? PB.anchors[0].step : null;
   return a.step + clamp((now - a.time) / a.sd, 0, 1);
 }
 
 /* ---------- export ---------- */
-async function exportWav() {
+const fileSafe = (s) => String(s || 'music').replace(/[\\/:*?"<>|]+/g, '_');
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+/* Render the song offline (the same schedule as playback). only = one channel id for a stem. prog(0..1). */
+async function renderSong(only, prog) {
   const steps = songEnd();
-  if (!steps) { toast('Put a pattern in the playlist first.'); return; }
-  const btn = $('#bExport'); if (btn.classList.contains('prog')) return;
-  btnProg(btn, 0);
-  try {
-  await ensureSamples(); buildIndex();
-  if (!hasSound()) { toast(NO_SOUND); return; }
   const sd = stepSec(), sr = 44100, len = Math.ceil((steps * sd + 2) * sr);
   const off = new OfflineAudioContext(2, len, sr);
   const m = off.createGain(); m.gain.value = masterGain();
   const comp = off.createDynamicsCompressor(); comp.threshold.value = -6; comp.ratio.value = 4; m.connect(comp); comp.connect(off.destination);
-  for (let s = 0; s < steps; s++) fireStep(off, m, 'song', s, 0.02 + s * sd, sd);
-  // progress: pause the render at checkpoints and fill the button
-  const dur = len / sr, N = 40;
-  for (let i = 1; i < N; i++) { const t = Math.floor((dur * i / N) * sr / 128) * 128 / sr; off.suspend(t).then(() => { btnProg(btn, i / N); off.resume(); }).catch(() => {}); }
-  const buf = await off.startRendering();
-  btnProg(btn, 1);
-  const blob = wavBlob(buf);
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `${(P.name || 'music').replace(/[\\/:*?"<>|]+/g, '_')}.wav`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast('Downloaded WAV.');
-  return blob;
+  buildIndex(); ONLY = only || null;
+  try { for (let s = 0; s < steps; s++) fireStep(off, m, 'song', s, 0.02 + s * sd, sd, s === 0); } finally { ONLY = null; }
+  // progress: pause the render at checkpoints
+  const dur = len / sr, K = 40;
+  if (prog) for (let i = 1; i < K; i++) { const t = Math.floor((dur * i / K) * sr / 128) * 128 / sr; off.suspend(t).then(() => { prog(i / K); off.resume(); }).catch(() => {}); }
+  return off.startRendering();
+}
+async function exportWav() {
+  if (!songEnd()) { toast('Put a pattern in the playlist first.'); return; }
+  const btn = $('#bExport'); if (btn.classList.contains('prog')) return;
+  btnProg(btn, 0);
+  try {
+    await ensureSamples(); buildIndex();
+    if (!hasSound()) { toast(NO_SOUND); return; }
+    const buf = await renderSong(null, (f) => btnProg(btn, f));
+    btnProg(btn, 1);
+    const blob = wavBlob(buf);
+    download(blob, `${fileSafe(P.name)}.wav`);
+    toast('Downloaded WAV.');
+    return blob;
   } finally { setTimeout(() => btnProg(btn, null), 250); }
+}
+/* Stems: one WAV per channel that sounds in the song, together in a .zip. */
+async function exportStems() {
+  if (!songEnd()) { toast('Put a pattern in the playlist first.'); return; }
+  const btn = $('#bExport'); if (btn.classList.contains('prog')) return;
+  btnProg(btn, 0);
+  try {
+    await ensureSamples(); buildIndex();
+    const used = new Set();
+    for (const c of P.clips) {
+      if (!TRK_ON.has(c.track)) continue;
+      if (c.audio) used.add(c.audio);
+      else { const pt = patById(c.pattern); if (pt) for (const id in pt.notes) if (pt.notes[id].length) used.add(id); }
+    }
+    const chans = P.channels.filter((c) => used.has(c.id) && ((c.plugin && PLUGINS[c.plugin.id]) || (c.sample && AU.bufs.has(c.sample.key))));
+    if (!chans.length) { toast(NO_SOUND); return; }
+    const files = [], names = new Set();
+    for (let i = 0; i < chans.length; i++) {
+      const buf = await renderSong(chans[i].id, (f) => btnProg(btn, (i + f) / chans.length));
+      let nm = `${String(i + 1).padStart(2, '0')} ${fileSafe(chans[i].name)}.wav`; while (names.has(nm)) nm = nm.replace(/\.wav$/, '_.wav'); names.add(nm);
+      files.push({ name: nm, data: new Uint8Array(await wavBlob(buf).arrayBuffer()) });
+    }
+    btnProg(btn, 1);
+    const blob = zipStore(files);
+    download(blob, `${fileSafe(P.name)} stems.zip`);
+    toast(files.length > 1 ? `Downloaded ${files.length} stems.` : 'Downloaded 1 stem. Channels without a sound are left out.');
+    return blob;
+  } finally { setTimeout(() => btnProg(btn, null), 250); }
+}
+/* Minimal .zip (no compression) for the stems. */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c, nm);
+    off += 30 + nm.length + f.data.length;
+  }
+  const size = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: 'application/zip' });
 }
 function wavBlob(buf) {
   const ch = buf.numberOfChannels, n = buf.length, bytes = n * ch * 2;
