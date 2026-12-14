@@ -2,18 +2,14 @@
 // 받은 사람은 오른쪽 위 프로필 아래 초대 카드에서 Y 수락 / X 거절(20초 뒤 사라짐, 모바일은 버튼).
 // 같은 파티 id(P2P 상태 py)인 사람이 파티원(최대 6명): 프로필 아래 큰 얼굴 + 이름, 말하면 테두리 초록.
 // 파티원 목소리는 거리와 상관없이 크게(main.js 의 mixAudio 콜백이 isMember 로 1.0). 파티 칸의 × 또는 사람을 안 보고 P 꾹 = 나가기.
-import { decode, defaultLook, HAIR_COLORS, topColor } from './look.js';
+import { drawHead } from './faceicon.js';
 
-const HOLD = 0.6, MAX = 6, SKIN = '#f2c9a0';
+const HOLD = 0.6, MAX = 6;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// 얼굴은 미니맵·접속자 목록과 같은 아이콘(faceicon.js). 테두리는 CSS(--c = 겉옷 색, 말하면 초록)
 export function drawFace(cv, lk, uid) {
-  const c = cv.getContext('2d'), W = cv.width, r = W * 0.5, L = decode(lk) || defaultLook(uid || '');
-  c.clearRect(0, 0, W, W);
-  c.fillStyle = SKIN; c.beginPath(); c.arc(r, r, r, 0, Math.PI * 2); c.fill();
-  if (L.hs) { c.save(); c.beginPath(); c.arc(r, r, r, 0, Math.PI * 2); c.clip(); c.fillStyle = HAIR_COLORS[L.hc] || '#452A0D'; c.beginPath(); c.ellipse(r, r * 0.32, r * 1.15, r * 0.62, 0, 0, Math.PI * 2); c.fill(); c.restore(); }
-  c.fillStyle = '#16181d'; for (const sx of [-1, 1]) { c.beginPath(); c.arc(r + sx * r * 0.36, r * 1.08, r * 0.11, 0, Math.PI * 2); c.fill(); }
-  c.fillStyle = 'rgba(255,255,255,.85)'; for (const sx of [-1, 1]) { c.beginPath(); c.arc(r + sx * r * 0.36 + r * 0.03, r * 1.04, r * 0.035, 0, Math.PI * 2); c.fill(); }
-  return topColor(L);
+  const c = cv.getContext('2d'), W = cv.width; c.clearRect(0, 0, W, W);
+  return drawHead(c, W / 2, W / 2, W / 2, lk, uid, { ring: false });
 }
 
 export function createParty({ net, me, nameOf, lookOf, pickTarget, say, blocked, presence }) {

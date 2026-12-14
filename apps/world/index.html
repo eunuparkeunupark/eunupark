@@ -26,12 +26,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dbg{position:fixed;right:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font:11px/1.4 ui-monospace,monospace;z-index:6;pointer-events:none;white-space:pre}
 /* 접속한 사람(왼쪽 위, 투명): 5명까지, 나머지는 "+N more...". 채팅을 열면(Enter) 모두 보이고 스크롤 */
 #people{position:fixed;left:20px;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 6px);width:200px;z-index:4;pointer-events:none;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.55)}
-#people .pp{display:flex;align-items:center;gap:8px;height:28px;white-space:nowrap}
+#people .pp{display:flex;align-items:center;gap:7px;height:30px;white-space:nowrap}
 #people .pp span{overflow:hidden;text-overflow:ellipsis}
 #people .pp.me span::after{content:" (you)";font-weight:500;opacity:.8}
-#people .face{position:relative;flex:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--c),0 1px 4px rgba(0,0,0,.35)}
-#people .face::before,#people .face::after{content:"";position:absolute;top:8px;width:3px;height:4px;border-radius:2px;background:#16181d}
-#people .face::before{left:6px}#people .face::after{right:6px}
+#people .face{flex:none;width:26px;height:26px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 #people .more{padding-left:30px;font-size:12px;font-weight:600;opacity:.85;height:22px;line-height:22px}
 #people.open{pointer-events:auto}
 html.lobby #people::before{content:"Online " attr(data-n);display:block;font-size:12px;font-weight:600;opacity:.85;margin-bottom:2px}
