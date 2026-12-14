@@ -205,7 +205,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     fx: null, bus: null, mon: null, workletOk: null,
     listen: false, lis: null, // Listen: 오토튠한 내 목소리를 내 스피커로도
   };
-  // ── 메뉴(그림 그대로: BEAT 카드 5개, AUTOTUNE Strength 1~10) ──
+  // ── 메뉴(그림 그대로: BEAT 카드 10개(5칸 두 줄), AUTOTUNE Strength 1~10) ──
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   menuRoot.innerHTML = `<div class="cc-card" role="dialog" aria-label="Concert">
     <h2>BEAT</h2><div class="cc-beats">${BEATS.map((b) => `<button type="button" class="cc-beat" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(b.genre)}</span></button>`).join('')}</div>
