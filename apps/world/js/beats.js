@@ -1,10 +1,12 @@
 // 콘서트 비트 목록. 파일은 data/beats/<id>.mp3 로 넣는다(없으면 그 BPM 의 간단한 합성 드럼으로 대신).
 // key: 오토튠이 맞출 스케일(예: 'C minor', 'F# major'). null 이면 반음 전체.
+// bpm 은 화면에 보이지 않는다(파일을 못 받았을 때 쓰는 합성 드럼 빠르기)
 export const BEATS = [
-  { id: 'no-knife', name: 'No Knife', genre: 'RAGE', bpm: 140, key: null },
-  { id: 'crazy', name: 'CRAZY', genre: 'UK Drill', bpm: 140, key: null },
-  { id: 'hello', name: 'HELLO', genre: 'Trap', bpm: 140, key: null },
-  { id: 'the-usual', name: 'The Usual', genre: 'R&B', bpm: 40, key: null },
+  { id: 'someday', name: 'Someday', genre: 'R&B', bpm: 70, key: null },
+  { id: 'call-me', name: 'Call Me', genre: 'Trap', bpm: 140, key: null },
+  { id: 'shake', name: 'Shake your A55', genre: 'R&B', bpm: 70, key: null },
+  { id: 'story', name: 'Story', genre: 'Trap', bpm: 140, key: null },
+  { id: 'not-same', name: 'You will not be same', genre: 'Trap', bpm: 140, key: 'F major' },
 ];
 export const beatById = (id) => BEATS.find((b) => b.id === id) || null;
 

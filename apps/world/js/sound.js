@@ -4,7 +4,7 @@
 import { NOW } from './daytime.js';
 
 const VOL = 0.55;
-export const STATS = { steps: 0, honks: 0, chirps: 0, crickets: 0 }; // 테스트용 셈
+export const STATS = { steps: 0, chirps: 0, crickets: 0 }; // 테스트용 셈
 window.__sound = STATS;
 let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null;
 // 소리 크기(설정 창 settings.js): 전체·효과음·BGM. 효과음은 모두 master(=효과음 버스)를 지나고, BGM 은 따로
@@ -128,19 +128,6 @@ export function engine() {
     },
   };
 }
-export function honk(x, z, long = false) {
-  if (!live()) return;
-  STATS.honks++;
-  const p = panner(x, 1, z, 5, 160, 0.9), t0 = AC.currentTime;
-  const beeps = long ? [[0, 0.45]] : [[0, 0.16], [0.24, 0.22]];
-  for (const [d, len] of beeps) {
-    const t = t0 + d, g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32, t + 0.015); g.gain.setValueAtTime(0.32, t + len - 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    for (const hz of [392, 494]) { const o = AC.createOscillator(); o.type = 'square'; o.frequency.value = hz; o.connect(f); o.start(t); o.stop(t + len + 0.02); }
-    f.connect(g).connect(p);
-  }
-}
-
 // ── 짧은 소리들 ──
 // 박수: 짧은 잡음 두세 겹(손바닥이 맞는 소리), 위치 소리
 export function clap(x, y, z, vol = 1) {

@@ -2,7 +2,7 @@
 // 호스트 상태가 3초 넘게 안 오면(연결이 안 된 경우) 각자 움직인다.
 //  · 클릭·Hit(앞에 있을 때): 쓰다듬기 → 냐옹 하고 눈을 감고 꼬리를 세워 흔든다
 //  · Shift(가까울 때): 참치캔을 따서 바닥에 놓아 준다 → 고양이가 와서 먹고, 다 먹으면 "냐옹"
-// 생김새(WAE Design 그림): 둥근 큰 머리·뾰족한 세모 귀·큰 검은 눈·검은 콧수염·타원 몸·동그란 발 4개·굵게 휜 꼬리.
+// 생김새(WAE Design 그림): 둥근 큰 머리·뾰족한 세모 귀·큰 검은 눈·흰 팔자 수염·타원 몸·동그란 발 4개·굵게 휜 꼬리.
 // 무늬: 주황·고등어·젖소·흰 고양이. 소리는 파일 없이 Web Audio 로 만든다(거리 따라 작아진다).
 import * as THREE from 'three';
 import { ac, out, purr } from './sound.js';
@@ -105,7 +105,7 @@ export function mustacheGeo(w, depth, y0, surf) {
   return g;
 }
 // surf 를 안 주면 눈 자리를 지나는 구(머리 중심이 원점)로 본다
-export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1, surf = null } = {}) {
+export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1, surf = null, musMat = eyeMat } = {}) {
   const R = Math.hypot(gap, y, z);
   surf = surf || ((x, yy) => Math.sqrt(Math.max(0, R * R - x * x - yy * yy)));
   const eyes = [];
@@ -117,28 +117,17 @@ export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1,
   if (!mus) return eyes;
   const w = (gap + r) * 1.08 * mus;
   const my = y - r * 1.75 - w * 0.05;
-  const m = new THREE.Mesh(mustacheGeo(w, r * 0.35, my, surf), eyeMat);
+  const m = new THREE.Mesh(mustacheGeo(w, r * 0.35, my, surf), musMat);
   m.position.set(0, my, 0); head.add(m);
   return eyes;
 }
 
-// 고양이 얼굴: 동그란 검은 눈 + 흰 동그라미 두 개 주둥이(OO) + 양쪽 = = 털 수염
-const muzzleM = lit('#ffffff', { flat: false, rough: 0.6 }), whiskM = lit('#2b2b2b', { flat: false, rough: 0.5 });
+// 고양이 얼굴: 동그란 검은 눈 + 애벌레·나비와 같은 팔자 수염(흰색)
+const musW = lit('#ffffff', { flat: false, rough: 0.6 });
 const HEAD_R = 0.38;
 function catFace(head) {
   const R = HEAD_R, zAt = (x, y) => Math.sqrt(Math.max(0, R * R - x * x - y * y));
-  const eyes = addFace(head, { r: 0.085, gap: 0.14, y: 0.05, z: zAt(0.14, 0.05), mus: 0 });
-  for (const s of [-1, 1]) { // OO
-    const mz = mk(new THREE.SphereGeometry(0.085, 16, 12), muzzleM); mz.scale.set(1, 0.9, 0.55);
-    mz.position.set(s * 0.075, -0.11, zAt(0.075, -0.11) - 0.005); head.add(mz);
-    for (const k of [0, 1]) { // = 수염 두 가닥
-      const w = mk(new THREE.CylinderGeometry(0.008, 0.006, 0.22, 6), whiskM);
-      w.rotation.z = Math.PI / 2 + s * (k ? -0.12 : 0.04); w.rotation.y = -s * 0.35;
-      const x = s * 0.26, y = -0.09 - k * 0.05;
-      w.position.set(x, y, zAt(x * 0.85, y) + 0.01); head.add(w);
-    }
-  }
-  return eyes;
+  return addFace(head, { r: 0.085, gap: 0.14, y: 0.05, z: zAt(0.14, 0.05), mus: 0.82, musMat: musW });
 }
 function makeCatMesh(coat) {
   const g = new THREE.Group(), lift = new THREE.Group(); g.add(lift);

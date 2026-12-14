@@ -676,9 +676,9 @@ export async function start(store) {
     }
     for (const u of stepS.keys()) if (u !== 'me' && !others.has(u)) stepS.delete(u);
   }
-  // 차: 가까운 차 몇 대에만 엔진 소리, 가끔 경적(초록불로 바뀌었는데 멈춰 있던 차가 빵빵하기도)
+  // 차: 가까운 차 몇 대에만 엔진 소리(경적은 없앰: 저절로 울리는 '삐삐'가 거슬렸다)
   const engines = [], NE = Q.engines;
-  let engAt = 0, honkAt = 20 + Math.random() * 20, lastSig = 0;
+  let engAt = 0;
   const carPrev = new Map();
   function carSounds(t, dt) {
     if (!engines.length) { for (let i = 0; i < NE; i++) { const e = sound.engine(); if (!e) return; engines.push({ e, car: null }); } }
@@ -696,14 +696,6 @@ export async function start(store) {
       const vx = (p.x - q.x) / Math.max(dt, 1e-3), vz = (p.z - q.z) / Math.max(dt, 1e-3), dx = cx - p.x, dz = cz - p.z, dd = Math.hypot(dx, dz) || 1;
       carPrev.set(c, { x: p.x, z: p.z });
       sl.e.set(p.x, p.z, c.spd ?? 0, (vx * dx + vz * dz) / dd, true);
-    }
-    const ph = city.sig(), green = ph >= 18.5 && ph <= 48, turned = green && !lastSig; lastSig = green;
-    const stopped = city.cars.filter((c) => (c.spd ?? 1) < 0.4 && Math.hypot(c.g.position.x - cx, c.g.position.z - cz) < 60);
-    if (turned && stopped.length && Math.random() < 0.35) { const c = stopped[Math.floor(Math.random() * stopped.length)]; setTimeout(() => sound.honk(c.g.position.x, c.g.position.z), 1200 + Math.random() * 800); }
-    if (t > honkAt) {
-      honkAt = t + 25 + Math.random() * 40;
-      const near = city.cars.filter((c) => Math.hypot(c.g.position.x - cx, c.g.position.z - cz) < 80);
-      if (near.length) { const c = near[Math.floor(Math.random() * near.length)]; sound.honk(c.g.position.x, c.g.position.z, Math.random() < 0.3); }
     }
   }
   function frame(nowMs) {
@@ -1022,6 +1014,6 @@ export async function start(store) {
     P, net, map, others, camera, renderer, scene, arenas,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, bikes, get party() { return party; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, sound,
+    toggleSit, controls, bikes, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, sound,
   };
 }

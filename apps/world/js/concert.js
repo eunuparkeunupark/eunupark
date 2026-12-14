@@ -203,11 +203,12 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     playing: false, offset: 0, startAt: 0, src: null,
     strength: 5, wasMic: false,
     fx: null, bus: null, mon: null, workletOk: null,
+    listen: false, lis: null, // Listen: 오토튠한 내 목소리를 내 스피커로도
   };
-  // ── 메뉴(그림 그대로: BEAT 카드 4개, AUTOTUNE Strength 1~10) ──
+  // ── 메뉴(그림 그대로: BEAT 카드 5개, AUTOTUNE Strength 1~10) ──
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   menuRoot.innerHTML = `<div class="cc-card" role="dialog" aria-label="Concert">
-    <h2>BEAT</h2><div class="cc-beats">${BEATS.map((b) => `<button type="button" class="cc-beat" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(b.genre)} ${b.bpm}BPM</span></button>`).join('')}</div>
+    <h2>BEAT</h2><div class="cc-beats">${BEATS.map((b) => `<button type="button" class="cc-beat" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(b.genre)}</span></button>`).join('')}</div>
     <h2>AUTOTUNE</h2><div class="cc-lb">Strength</div>
     <div class="cc-sl" role="slider" aria-valuemin="1" aria-valuemax="10" tabindex="0"><i class="cc-fill"></i><b class="cc-knob"></b></div>
   </div>`;
@@ -244,6 +245,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     if (st.workletOk && !st.fx) {
       st.fx = new AudioWorkletNode(c, 'ep-autotune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       st.fx.port.onmessage = (e) => { st.pitch = e.data; };
+      st.lis = c.createGain(); st.lis.gain.value = 0; st.fx.connect(st.lis).connect(c.destination);
     }
     if (st.fx) st.fx.port.postMessage({ strength: st.strength, scale: scaleOf(st.beat && st.beat.key) });
     return c;
@@ -275,8 +277,13 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     if (first) { await net.stage(true, { fx: st.fx, beat: st.bus }); onMic && onMic(); }
     play(0); net.presence();
   }
+  function setListen(on) {
+    st.listen = !!on && !!st.lis;
+    if (st.lis) st.lis.gain.setTargetAtTime(st.listen ? 1 : 0, net.ctx().currentTime, 0.03);
+  }
   async function end() {
     if (!st.me) return;
+    setListen(false);
     st.me = false; stopSrc(); st.playing = false; st.offset = 0; st.loading = false; st.beat = null; st.buf = null;
     closeMenu();
     await net.stage(false);
@@ -297,17 +304,22 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
   const ecv = document.createElement('canvas'); ecv.width = 384; ecv.height = 168;
   const etex = new THREE.CanvasTexture(ecv); etex.colorSpace = THREE.SRGBColorSpace;
   const endP = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.2), new THREE.MeshBasicMaterial({ map: etex, transparent: true, depthTest: false, toneMapped: false })); endP.renderOrder = 20;
+  // Listen: 재생 바 위 작은 버튼(켜면 오토튠한 내 목소리가 내 스피커에서도 들림)
+  const lcv = document.createElement('canvas'); lcv.width = 384; lcv.height = 120;
+  const ltex = new THREE.CanvasTexture(lcv); ltex.colorSpace = THREE.SRGBColorSpace;
+  const lisP = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.125), new THREE.MeshBasicMaterial({ map: ltex, transparent: true, depthTest: false, toneMapped: false })); lisP.renderOrder = 20;
   // 마이크 앞에 서서 관객 쪽(+z)을 볼 때 아래 왼쪽·오른쪽(카메라 오른쪽 = -x)
   const look = new THREE.Vector3(SPOT.x, S.h + 1.55, SPOT.z);
   panel.position.set(S.x + 0.85, S.h + 1.05, FRONT + 0.6); endP.position.set(S.x - 0.95, S.h + 1.05, FRONT + 0.6);
-  for (const p of [panel, endP]) { p.lookAt(look); p.visible = false; scene.add(p); }
+  lisP.position.set(S.x + 0.85, S.h + 1.05 + PH / 2 + 0.095, FRONT + 0.6);
+  for (const p of [panel, endP, lisP]) { p.lookAt(look); p.visible = false; scene.add(p); }
   const fmt = (s) => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   // 패널 안 버튼 자리(uv, 0..1)
   const HIT = { play: [0.215, 0.33], bar: [0.33, 0.76], gear: [0.87, 1] };
   let hov = '', drawn = '';
   function rr(x, X, Y, W, H, R) { x.beginPath(); x.roundRect ? x.roundRect(X, Y, W, H, R) : x.rect(X, Y, W, H); }
   function drawPanel() {
-    const t = pos(), d = dur(), key = [Math.floor(t), Math.round(d), st.playing, st.loading, hov].join('|');
+    const t = pos(), d = dur(), key = [Math.floor(t), Math.round(d), st.playing, st.loading, hov, st.listen].join('|');
     if (key === drawn) return; drawn = key;
     const x = cvs.getContext('2d'); x.clearRect(0, 0, CW, CH);
     rr(x, 0, 0, CW, CH, 34); x.fillStyle = 'rgba(0,0,0,.78)'; x.fill();
@@ -336,14 +348,23 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     rr(e, 0, 0, 384, 168, 40); e.fillStyle = hov === 'end' ? '#e11d1d' : 'rgba(200,16,16,.88)'; e.fill();
     e.fillStyle = '#fff'; e.font = '800 70px Inter, system-ui, sans-serif'; e.textAlign = 'center'; e.textBaseline = 'middle'; e.fillText('End', 192, 86);
     etex.needsUpdate = true;
+    const l = lcv.getContext('2d'); l.clearRect(0, 0, 384, 120);
+    rr(l, 4, 4, 376, 112, 56); l.fillStyle = st.listen ? (hov === 'listen' ? '#1aa34a' : '#169443') : hov === 'listen' ? 'rgba(40,40,40,.9)' : 'rgba(0,0,0,.78)'; l.fill();
+    // 헤드폰
+    const hx = 78, hy = 62; l.strokeStyle = '#fff'; l.lineWidth = 8; l.lineCap = 'round';
+    l.beginPath(); l.arc(hx, hy + 6, 26, Math.PI, 0); l.stroke();
+    l.fillStyle = '#fff'; rr(l, hx - 32, hy + 2, 14, 26, 6); l.fill(); rr(l, hx + 18, hy + 2, 14, 26, 6); l.fill();
+    l.font = '800 54px Inter, system-ui, sans-serif'; l.textAlign = 'left'; l.textBaseline = 'middle'; l.fillText('Listen', 126, 64);
+    ltex.needsUpdate = true;
   }
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), abuf = new Uint8Array(512); let tt = 0;
   function aimAt(ndc) {
     if (!st.me || !ndc) return '';
     v2.set(ndc.x, ndc.y); ray.setFromCamera(v2, camera);
-    const h = ray.intersectObjects([panel, endP], false)[0];
+    const h = ray.intersectObjects(lisP.visible ? [panel, endP, lisP] : [panel, endP], false)[0];
     if (!h) return '';
     if (h.object === endP) return 'end';
+    if (h.object === lisP) return 'listen';
     const u = h.uv.x;
     for (const [k, [a, b]] of Object.entries(HIT)) if (u >= a && u <= b) return k === 'bar' ? `bar:${(u - 0.345) / 0.4}` : k;
     return 'panel';
@@ -353,7 +374,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     get performing() { return st.me; },
     get menuOpen() { return !menuRoot.hidden; },
     get playing() { return st.playing; },
-    get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
+    get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, listen: st.listen, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
     zone: (x, z) => stageDist(x, z) < ZONE_R,
     // BGM 끄기: 무대 가까이(12m 안)만 완전히, 20m 까지 서서히
     bgmK: (x, z) => Math.max(0, Math.min(1, (ZONE_R - stageDist(x, z)) / 8)),
@@ -371,6 +392,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
       else if (a.startsWith('bar:')) seek(+a.slice(4));
       else if (a === 'gear') openMenu();
       else if (a === 'end') end();
+      else if (a === 'listen') setListen(!st.listen);
       drawn = '';
       return true;
     },
@@ -385,7 +407,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
       else if (pr) level = Math.min(1, (pr.heard || pr.lvl || 0) * 1.4 + (pr.cc && pr.cc.on ? 0.25 : 0));
       const bt = st.me ? st.beat : pr && pr.cc ? beatById(pr.cc.b) : null;
       tt += dt; built.animate(dt, tt, live, level, bt ? bt.name.toUpperCase() : 'LIVE');
-      panel.visible = endP.visible = st.me;
+      panel.visible = endP.visible = st.me; lisP.visible = st.me && !!st.lis;
       if (!st.me) return;
       hov = aimAt(ndc).split(':')[0];
       drawPanel();
