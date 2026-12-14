@@ -32,7 +32,7 @@ async function toggleRec() {
   REC.on = true; REC.busy = false;
   // level on the button
   REC.src = ctx.createMediaStreamSource(REC.stream); REC.an = ctx.createAnalyser(); REC.an.fftSize = 512; REC.src.connect(REC.an);
-  await play();
+  await play({ countIn: !!UI.metro });
   REC.first = PB.t0 || REC.t0; // when the first step sounds
   renderRec(); recLevel();
 }

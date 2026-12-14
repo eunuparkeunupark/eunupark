@@ -23,6 +23,7 @@ function renderPiano() {
     ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a plugin with + or drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
   $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; $('#prTools').hidden = UI.tab === 'mixer';
+  $$('#prTools .pr-only').forEach((b) => { b.hidden = UI.tab !== 'piano'; });
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
   else if (UI.tab === 'each') renderEach(); else renderRoll();
 }
@@ -47,22 +48,23 @@ function renderRoll() {
       whites += `<div class="wk${k === 60 ? ' c4' : ''}" data-key="${k}" style="top:${top}px;height:${bot - top}px">${k % 12 === 0 ? `<span>${noteName(k)}</span>` : ''}</div>`;
     }
     box.innerHTML = `<div class="pr-wrap" style="--kh:${PR.kh}px">
-      <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div></div>
-      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="ph" id="prPh" hidden></div></div></div></div>`;
+      <div class="keys"><div style="height:20px;position:sticky;top:0;background:#fff;z-index:4;border-bottom:1px solid #cfcfcf;cursor:default"></div><div class="kbd" style="height:${H}px">${whites}${blacks}</div><div class="vel-l">Vel</div></div>
+      <div><div id="prRuler"></div><div class="pr-grid gridbg" id="prGrid" style="--sw:${PR.sw}px;--kh:${PR.kh}px">${rows}<div id="prNotes"></div><div class="marq" id="prMarq" hidden></div><div class="ph" id="prPh" hidden></div></div><div class="pr-vel gridbg" id="prVel" style="--sw:${PR.sw}px" title="Velocity — drag to draw"></div></div></div>`;
     if (!PR.scrolled) { PR.scrolled = true; requestAnimationFrame(() => { box.scrollTop = Math.max(0, keyY(60) + 20 - box.clientHeight / 2); }); }
   }
   $('#prRuler').innerHTML = rulerHTML(W, steps);
-  $('#prGrid').style.width = W + 'px';
+  $('#prGrid').style.width = W + 'px'; $('#prVel').style.width = W + 'px'; $('#prVel').style.setProperty('--sw', PR.sw + 'px');
   renderNotes();
 }
 function renderNotes() {
   const el = $('#prNotes'); if (!el) return;
   const ch = curCh(), pt = curPat(); IDX = null;
+  const vl = $('#prVel'); if (vl) vl.innerHTML = velLaneHTML(ch);
   if (!ch) { el.innerHTML = ''; return; }
   // other pitched channels' notes in this pattern, faint and not clickable, so chords line up
   const ghosts = P.channels.filter((c) => c.id !== ch.id && c.tonal).flatMap((c) => (pt.notes[c.id] || []).map((n) =>
     `<div class="note ghost" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${c.color}"></div>`)).join('');
-  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.sel.has(i) ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color}" title="${noteName(n.key)}"><i class="rs"></i></div>`).join('');
+  el.innerHTML = ghosts + (pt.notes[ch.id] || []).map((n, i) => `<div class="note${S.sel.has(i) ? ' sel' : ''}" data-n="${i}" style="left:${n.t * PR.sw + 1}px;top:${keyY(n.key) + 1}px;width:${n.len * PR.sw - 2}px;background:${ch.color};opacity:${(0.4 + 0.6 * (n.vel ?? 100) / 127).toFixed(2)}" title="${noteName(n.key)} · velocity ${n.vel ?? 100}"><i class="rs"></i></div>`).join('');
   drawPlayhead();
 }
 function notesOf(ch) { const pt = curPat(); return pt.notes[ch.id] || (pt.notes[ch.id] = []); }
@@ -84,13 +86,13 @@ function rollDown(e) {
   const group = [...S.sel].map((j) => ns[j]).filter(Boolean), orig = group.map((x) => ({ t: x.t, key: x.key, len: x.len }));
   beginEdit(); preview(ch, n.key, n.len); renderNotes();
   if (e.target.classList.contains('rs')) {
-    drag(e, (dx) => { const d = Math.round(dx / PR.sw); group.forEach((x, j) => { x.len = Math.max(1, orig[j].len + d); }); PR.lastLen[ch.id] = n.len; renderNotes(); }, () => { endEdit(); renderAll(); });
+    drag(e, (dx) => { const g = prSnap(), d = Math.round(dx / PR.sw / g) * g; group.forEach((x, j) => { x.len = Math.max(1, orig[j].len + d); }); PR.lastLen[ch.id] = n.len; renderNotes(); }, () => { endEdit(); renderAll(); });
     return;
   }
   const minT = Math.min(...orig.map((o) => o.t)), minK = Math.min(...orig.map((o) => o.key)), maxK = Math.max(...orig.map((o) => o.key));
   let lastK = n.key;
   drag(e, (dx, dy) => {
-    const dt = Math.max(-minT, Math.round(dx / PR.sw)), dk = clamp(-Math.round(dy / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
+    const g = prSnap(), dt = Math.max(-minT, Math.round(dx / PR.sw / g) * g), dk = clamp(-Math.round(dy / PR.kh), PR.lo - minK, PR.hi - 1 - maxK);
     group.forEach((x, j) => { x.t = orig[j].t + dt; x.key = snapActive() ? toScale(orig[j].key + dk) : orig[j].key + dk; });
     if (n.key !== lastK) { lastK = n.key; preview(ch, n.key, n.len); }
     renderNotes();
@@ -109,8 +111,14 @@ function marquee(e, ch, ns) {
   }, (moved) => {
     box.hidden = true;
     if (moved) return;
-    const { step } = rollPoint(e), key = snapActive() ? toScale(rollPoint(e).key) : rollPoint(e).key;
-    edit(() => { const n = N(step, PR.lastLen[ch.id] || (ch.tonal ? 2 : 1), key); ns.push(n); S.sel = new Set([ns.length - 1]); S.clip = null; preview(ch, n.key, n.len); });
+    const pt = rollPoint(e), step = snapStep(pt.step), key = snapActive() ? toScale(pt.key) : pt.key;
+    const len = PR.lastLen[ch.id] || (ch.tonal ? Math.max(2, prSnap()) : 1), keys = ch.tonal ? stampKeys(key) : [key];
+    edit(() => {
+      const from = ns.length;
+      for (const k of keys) ns.push(N(step, len, k));
+      S.sel = new Set(keys.map((_, j) => from + j)); S.clip = null;
+      for (const k of keys) preview(ch, k, len);
+    });
   });
 }
 function deleteNotes(idx) {
@@ -151,7 +159,9 @@ function pianoKey(e) {
     pasteAt(at); return true;
   }
   if (mod && k === 'd') { if (copySel()) pasteAt(CLIP.from + Math.ceil(CLIP.span / 4) * 4); return true; }
+  if (mod && k === 'l') { noteTool('legato'); return true; }
   if (mod) return false;
+  if (k === 'q' && !e.shiftKey && !e.altKey) { noteTool('quantize'); return true; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel.size) { deleteNotes([...S.sel]); return true; }
   if (e.key === 'Escape' && S.sel.size) { S.sel.clear(); renderNotes(); return true; }
   const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];

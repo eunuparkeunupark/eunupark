@@ -1,15 +1,14 @@
 // 미니맵(오른쪽 아래, N 키·오른쪽 위 지도 버튼). 내가 가운데, 내가 보는 방향이 위(heading-up).
 // 바탕은 실제 3D 공원(합친 정적 물체·물·바닥)을 바로 위에서 정사영으로 한 번 찍어(낮 조명 고정, 사람·차·구름 빼고) 큰 캔버스에 두고,
 // 매번 돌려서 붙인다(찍기 전에는 단순 도형 바탕). 그 위에 울타리 선, 장소 이름(늘 똑바로), 내 시야 부채꼴.
-// 사람은 얼굴(피부 + 머리색 + 옷색 테두리)로. invisible(iv) 인 사람은 그리지 않는다.
-import { decode, defaultLook, HAIR_COLORS, topColor } from './look.js';
+// 사람은 faceicon.js 얼굴(머리 모양·머리색 + 겉옷 색 테두리, 파티원 초록) + 위에 이름(겹치면 생략). invisible(iv) 인 사람은 그리지 않는다.
+import { drawHead, PARTY_RING } from './faceicon.js';
 import * as THREE from 'three';
 import { CONCERT } from './concert.js';
 
 const MOB = navigator.maxTouchPoints > 0;
 const PPM = MOB ? 3 : 6;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
-const SKIN = '#f2c9a0';
 const KEY = 'epw.map';
 
 export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null }) {
@@ -54,6 +53,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   function snapshot() {
     if (!renderer || !scene) return;
     const W = bg.width, H = bg.height, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
+    rt.texture.colorSpace = THREE.SRGBColorSpace; // 이게 없으면 선형 값을 그대로 읽어 지도 전체가 어둡게 나온다
     const cam = new THREE.OrthographicCamera(-EX, EX, EZ, -EZ, 1, 400); cam.position.set(0, 200, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     const saved = [];
     streamer?.all(true); // 칸 스트리밍으로 꺼 둔 먼 칸도 사진에는 다 나오게
@@ -65,7 +65,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     const hemi = new THREE.HemisphereLight('#ffffff', '#b9c4a8', 1.15), sun = new THREE.DirectionalLight('#fff6e8', 1.15); sun.position.set(-40, 120, -60);
     scene.add(hemi, sun);
     const fog = scene.fog, back = scene.background; scene.fog = null; scene.background = new THREE.Color('#c9bfb2');
-    const prevRT = renderer.getRenderTarget(), prevSh = renderer.shadowMap.enabled; renderer.shadowMap.enabled = false;
+    const prevRT = renderer.getRenderTarget(), prevSh = renderer.shadowMap.enabled, prevExp = renderer.toneMappingExposure; renderer.shadowMap.enabled = false; renderer.toneMappingExposure = 1;
     try {
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
       const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
@@ -81,7 +81,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
       b.beginPath(); b.arc(X(ft.x), Z(ft.z), 0.4 * PPM, 0, Math.PI * 2); b.fillStyle = '#bfb6a4'; b.fill();
       fence();
     } catch { /* 읽기 실패면 도형 바탕 그대로 */ }
-    renderer.setRenderTarget(prevRT); renderer.shadowMap.enabled = prevSh;
+    renderer.setRenderTarget(prevRT); renderer.shadowMap.enabled = prevSh; renderer.toneMappingExposure = prevExp;
     scene.fog = fog; scene.background = back; scene.remove(hemi, sun); hemi.dispose(); sun.dispose(); rt.dispose();
     for (const [o, v] of saved) o.visible = v;
     streamer?.all(false);
@@ -92,14 +92,6 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   const paint = () => { root.hidden = !on; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); };
   paint();
   btn.addEventListener('click', (e) => { e.preventDefault(); api.toggle(); });
-
-  function face(x, y, r, lk, me, uid) {
-    const L = decode(lk) || defaultLook(uid || '');
-    c.beginPath(); c.arc(x, y, r + 2, 0, Math.PI * 2); c.fillStyle = me ? '#fff' : topColor(L); c.fill();
-    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = SKIN; c.fill();
-    if (L.hs) { c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.clip(); c.fillStyle = HAIR_COLORS[L.hc] || '#452A0D'; c.fillRect(x - r, y - r, 2 * r, r * 0.75); c.restore(); }
-    c.fillStyle = '#16181d'; c.fillRect(x - r * 0.42 - 1, y - r * 0.05, 2, 2.6); c.fillRect(x + r * 0.42 - 1, y - r * 0.05, 2, 2.6);
-  }
 
   const api = {
     get on() { return on; },
@@ -123,7 +115,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
       { const g = c.createRadialGradient(R, R, 0, R, R, R * 0.75); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)');
         c.beginPath(); c.moveTo(R, R); c.arc(R, R, R * 0.75, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fillStyle = g; c.fill(); }
       // 사람(얼굴은 돌리지 않는다). 범위 밖이면 가장자리에 작게
-      const cs = Math.cos(rot), sn = Math.sin(rot), k = R / VIEW_M, fr = Math.max(6 * dpr, R * 0.075);
+      const cs = Math.cos(rot), sn = Math.sin(rot), k = R / VIEW_M, fr = Math.max(7 * dpr, R * 0.085);
       // 장소 이름(지도와 같이 돌지만 글자는 늘 똑바로)
       c.font = `700 ${Math.max(9, R * 0.085)}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       for (const l of labels) {
@@ -131,15 +123,31 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
         if (Math.hypot(x, y) > R * 0.82) continue;
         c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(255,255,255,.9)'; c.strokeText(l.n, R + x, R + y); c.fillStyle = '#1d2024'; c.fillText(l.n, R + x, R + y);
       }
-      for (const p of people) {
+      // 가까운 사람부터: 얼굴을 놓고, 이름표는 다른 이름표·얼굴과 겹치지 않을 때만(뭉쳐 있으면 생략)
+      const pts = people.map((p) => {
         const dx = p.x - me.x, dz = p.z - me.z;
-        let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr - 3;
-        let r = fr; if (d > lim) { x *= lim / d; y *= lim / d; r = fr * 0.7; }
-        face(R + x, R + y, r, p.look, false, p.uid);
-      }
+        let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr - 3, out = d > lim;
+        if (out) { x *= lim / d; y *= lim / d; }
+        return { p, x: R + x, y: R + y, d, r: out ? fr * 0.7 : fr, out };
+      }).sort((a, b) => b.d - a.d);
+      for (const q of pts) drawHead(c, q.x, q.y, q.r, q.p.look, q.p.uid, q.p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, q.r * 0.24) } : {});
       // 나: 가운데, 위쪽 삼각형이 보는 방향
       c.beginPath(); c.moveTo(R, R - fr * 2.1); c.lineTo(R - fr * 0.7, R - fr * 1.2); c.lineTo(R + fr * 0.7, R - fr * 1.2); c.closePath(); c.fillStyle = '#fff'; c.fill();
-      face(R, R, fr * 1.1, me.look, true, me.uid);
+      drawHead(c, R, R, fr * 1.1, me.look, me.uid, { ring: '#ffffff' });
+      const fs = Math.max(9, Math.round(R * 0.072)), boxes = [{ x0: R - fr * 1.2, y0: R - fr * 2.2, x1: R + fr * 1.2, y1: R + fr * 1.2 }];
+      for (const q of pts) boxes.push({ x0: q.x - q.r, y0: q.y - q.r, x1: q.x + q.r, y1: q.y + q.r });
+      c.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+      const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+      for (const q of [...pts].reverse()) { // 가까운 사람이 먼저 자리를 잡는다
+        const n = q.p.name; if (q.out || !n) continue;
+        const t = n.length > 12 ? n.slice(0, 11) + '…' : n, w = c.measureText(t).width + 4, yb = q.y - q.r * 1.15;
+        const box = { x0: q.x - w / 2, y0: yb - fs, x1: q.x + w / 2, y1: yb };
+        if (box.y0 < 2 || Math.hypot(q.x - R, yb - fs / 2 - R) > R - 4) continue;
+        if (boxes.some((b, i) => i !== pts.indexOf(q) + 1 && hit(box, b))) continue;
+        boxes.push(box);
+        c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(16,18,22,.85)'; c.lineJoin = 'round'; c.strokeText(t, q.x, yb);
+        c.fillStyle = q.p.party ? '#9ff0c0' : '#fff'; c.fillText(t, q.x, yb);
+      }
       // 북쪽 N(가장자리를 따라 돈다)
       const na = rot - Math.PI / 2, nx = R + Math.cos(na) * (R - 10 * dpr), ny = R + Math.sin(na) * (R - 10 * dpr);
       // 테두리: 안쪽 그늘 + 눈금

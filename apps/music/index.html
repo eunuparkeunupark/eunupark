@@ -287,6 +287,45 @@ dialog.pw{font-family:var(--w-font)}
 .marq{position:absolute;z-index:5;border:1px solid var(--w-app);background:rgba(91,63,214,.12);pointer-events:none}
 #editor{user-select:none;-webkit-user-select:none;caret-color:transparent}
 #editor input,#editor select,#editor textarea{user-select:text;-webkit-user-select:text;caret-color:auto}
+/* pro tools: track heads, loop, velocity lane, tool buttons, help */
+.pl-wrap{display:flex;position:relative;min-width:max-content;min-height:100%}
+.pl-main{flex:none}
+.pl-heads{position:sticky;left:0;z-index:7;width:96px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
+.pl-heads .corner{position:sticky;top:0;z-index:2;height:20px;background:#fff;border-bottom:1px solid #cfcfcf;box-sizing:border-box}
+.pl-heads .th{height:var(--th);box-sizing:border-box;border-bottom:1px solid #c9c9c9;padding:4px 6px;display:flex;flex-direction:column;justify-content:space-between;gap:2px;font-size:11px;font-weight:600;color:#444}
+.pl-heads .th.thin{flex-direction:row;align-items:center;padding:0 4px}
+.pl-heads .th.off .tn{color:#b5b5ba}
+.pl-heads .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.pl-heads .tn-in{width:100%;font:inherit;border:1px solid var(--w-app);border-radius:4px;padding:0 3px;height:18px;box-sizing:border-box}
+.pl-heads .tms{display:flex;gap:3px;flex:none}
+.pl-heads .tms button{width:20px;height:16px;border-radius:4px;background:#fff;border:1px solid #d6d6db;color:#777;font-size:9px;font-weight:800;line-height:14px}
+.pl-heads .tms button[data-tmute].on{background:#f59e0b;border-color:#f59e0b;color:#fff}
+.pl-heads .tms button[data-tsolo].on{background:#22a35a;border-color:#22a35a;color:#fff}
+.clip.muted{opacity:.35}
+.loopband{position:absolute;top:0;height:100%;background:rgba(150,150,160,.28);border-left:2px solid #9a9aa2;border-right:2px solid #9a9aa2;box-sizing:border-box;z-index:0;cursor:pointer}
+.loopband.on{background:rgba(91,63,214,.22);border-color:var(--w-app)}
+.loopshade{position:absolute;top:0;bottom:0;background:rgba(91,63,214,.06);border-left:1px solid rgba(91,63,214,.45);border-right:1px solid rgba(91,63,214,.45);pointer-events:none;z-index:0}
+.keys .vel-l{position:sticky;bottom:0;height:64px;background:#fff;border-top:1px solid #cfcfcf;font-size:10px;color:#999;display:grid;place-items:center;z-index:5}
+.pr-vel{position:sticky;bottom:0;z-index:5;height:64px;background-color:#fbfbfc;border-top:1px solid #cfcfcf;box-sizing:border-box;cursor:crosshair;touch-action:none;--sw:20px}
+.pr-vel .vb{position:absolute;bottom:6px;width:3px;margin-left:1px;background:var(--vc);border-radius:1px;pointer-events:none}
+.pr-vel .vb::before{content:'';position:absolute;top:-3px;left:-2px;width:7px;height:7px;border-radius:50%;background:var(--vc);box-shadow:0 0 0 1px #fff}
+.pr-vel .vb.sel::before{box-shadow:0 0 0 2px #111}
+.tb.sm.wide{width:auto;padding:0 8px;gap:5px;display:flex;font-size:11px;font-weight:700;color:#55555c}
+.tb.sm.wide.on{color:#fff}
+.pt-sep{width:1px;height:18px;background:#d9d9de;margin:0 2px}
+.tour-link.k2{right:calc(max(22px,env(safe-area-inset-right)) + 58px)}
+.sw-v{flex:0 0 38px!important;text-align:right;font-variant-numeric:tabular-nums}
+#dlgSettings input[type=range]{height:auto;padding:0;border:0;accent-color:var(--w-app)}
+dialog.help{width:min(460px,calc(100vw - 32px))}
+.kh{max-height:60vh;overflow:auto}
+.kh h4{margin:12px 0 6px;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.kh h4:first-child{margin-top:0}
+.kh p{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:13px;color:#333}
+.kh p span{margin-left:auto;color:#666;text-align:right}
+kbd{font:600 11px Inter,sans-serif;background:#f3f3f5;border:1px solid #dcdce1;border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:#333;white-space:nowrap}
+.mx-pk{grid-column:1/-1;height:41px;font-size:10px;font-weight:700;color:#555;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px}
+.mx-pk i{width:7px;height:7px;border-radius:50%;background:#d6d6db}
+.mx-pk.clip{color:#e5534b}.mx-pk.clip i{background:#e5534b}
 /* mixer */
 .mx{display:flex;align-items:flex-start;gap:6px;padding:10px;min-height:100%;box-sizing:border-box;width:max-content;min-width:100%}
 .mx-strip{width:88px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;background:#f4f4f5;border:1px solid #e2e2e5;border-radius:8px;padding:0 0 6px;color:#333}
@@ -385,6 +424,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 
 
 @media (max-width:760px){
+  .pl-heads{width:62px}
+  .tour-link.k2{display:none}
   #editor{padding:10px;gap:10px}
   .ed-top{height:44px;grid-template-columns:auto 1fr auto;padding:0;gap:4px}
   .ed-top .c{justify-content:flex-start;gap:3px;overflow-x:auto;scrollbar-width:none}
@@ -434,11 +475,12 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 </section>
 
 <section id="editor" class="view" hidden>
+  <button class="tour-link k2" id="bHelp" title="Keyboard shortcuts (?)">Shortcuts</button>
   <button class="tour-link" id="bTour">Tutorial</button>
   <div class="ed-top">
     <div class="l">
       <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
-      <button class="tb" id="bExport" title="Download WAV" aria-label="Download WAV"></button>
+      <button class="tb" id="bExport" title="Download: WAV, stems or MIDI" aria-label="Download" aria-haspopup="menu"></button>
       <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
     </div>
     <div class="c">
@@ -447,6 +489,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
       <button class="tb rec" id="bRec" title="Record from the microphone" aria-label="Record" aria-pressed="false"></button>
       <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
       <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
+      <button class="tb" id="bMetro" title="Metronome (with a one-bar count-in when recording)" aria-label="Metronome" aria-pressed="false"></button>
+      <button class="tb" id="bLoop" title="Loop: drag the playlist ruler to set the range" aria-label="Loop" aria-pressed="false"></button>
       <span class="tb-gap"></span>
       <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
       <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
@@ -462,8 +506,10 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
     <div class="ed-col">
     <section class="panel" id="pl">
       <div class="scroll" id="plScroll">
-        <div class="ruler" id="plRuler"></div>
-        <div class="pl-grid gridbg" id="plGrid"></div>
+        <div class="pl-wrap">
+          <div class="pl-heads" id="plHeads" aria-label="Tracks"></div>
+          <div class="pl-main"><div class="ruler" id="plRuler"></div><div class="pl-grid gridbg" id="plGrid"></div></div>
+        </div>
       </div>
     </section>
     <section class="panel" id="pr">
@@ -476,7 +522,11 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
       <div class="pr-tools" id="prTools">
         <button class="tb sm" id="bCopyMel" title="Copy the pattern or this instrument’s melody" aria-label="Copy" aria-haspopup="menu"></button>
         <button class="tb sm" id="bSaveMel" title="Download the pattern or this instrument’s melody (.epmn)" aria-label="Download melody" aria-haspopup="menu"></button>
-        <button class="tb sm" id="bKeys" title="Play with the computer keyboard · scale" aria-label="Keyboard and scale" aria-haspopup="dialog" aria-pressed="false"></button>
+        <button class="tb sm" id="bKeys" title="Play with the computer keyboard · scale · MIDI keyboard" aria-label="Keyboard and scale" aria-haspopup="dialog" aria-pressed="false"></button>
+        <span class="pt-sep pr-only"></span>
+        <button class="tb sm wide pr-only" id="bSnap" title="Snap grid for new, moved and resized notes" aria-label="Snap" aria-haspopup="menu"></button>
+        <button class="tb sm wide pr-only" id="bStamp" title="Chord stamp: one click adds a whole chord" aria-label="Chord stamp" aria-haspopup="menu"></button>
+        <button class="tb sm pr-only" id="bNoteTools" title="Note tools: quantize, legato, humanize…" aria-label="Note tools" aria-haspopup="menu"></button>
       </div>
       <div class="pr-body">
         <nav class="pats" id="pats" aria-label="Patterns"></nav>
@@ -526,11 +576,37 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
   <h3>Project</h3>
   <div class="dl-row"><label for="sName">Name</label><input id="sName" maxlength="80"></div>
   <div class="dl-row"><label for="sBpm">BPM</label><input id="sBpm" type="number" min="40" max="300"></div>
+  <div class="dl-row"><label for="sSwing">Swing</label><input id="sSwing" type="range" min="0" max="100"><span class="val sw-v" id="sSwingV"></span></div>
   <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
 </dialog>
 
+<dialog id="dlgHelp" class="help">
+  <h3>Keyboard shortcuts</h3>
+  <div class="kh">
+    <h4>Transport</h4>
+    <p><kbd>Space</kbd><span>Play / stop</span></p>
+    <p><kbd>Ctrl Z</kbd> <kbd>Ctrl Y</kbd><span>Undo / redo</span></p>
+    <p><kbd>?</kbd><span>This list</span></p>
+    <h4>Playlist</h4>
+    <p><kbd>Drag ruler</kbd><span>Set the loop range</span></p>
+    <p><kbd>Ctrl E</kbd><span>Split clips at the mouse</span></p>
+    <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
+    <p><kbd>Alt wheel</kbd><span>Track height</span></p>
+    <p><kbd>Ctrl wheel</kbd><span>Zoom</span></p>
+    <h4>Piano roll</h4>
+    <p><kbd>Q</kbd><span>Quantize to the snap grid</span></p>
+    <p><kbd>Ctrl L</kbd><span>Legato</span></p>
+    <p><kbd>↑ ↓</kbd><span>Semitone (Shift: octave)</span></p>
+    <p><kbd>← →</kbd><span>One step</span></p>
+    <p><kbd>Ctrl A C X V D</kbd><span>Select all, copy, cut, paste, duplicate</span></p>
+    <p><kbd>Delete</kbd><span>Delete notes</span></p>
+    <p><kbd>Ctrl Shift wheel</kbd><span>Key height</span></p>
+  </div>
+  <div class="dl-btns"><button class="w-btn w-primary" data-close>Close</button></div>
+</dialog>
+
 <input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn" hidden>
-<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" multiple hidden>
+<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn,.mid,.midi" multiple hidden>
 <div id="toast" role="status"></div>
 
 <script defer src="js/core.js"></script>
@@ -540,6 +616,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/audio.js"></script>
 <script defer src="js/playlist.js"></script>
 <script defer src="js/piano.js"></script>
+<script defer src="js/notetools.js"></script>
+<script defer src="js/midi.js"></script>
 <script defer src="js/files.js"></script>
 <script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>

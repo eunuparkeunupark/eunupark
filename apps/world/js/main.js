@@ -16,12 +16,13 @@ import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
 import { makeAvatar, SWELL_PARTS } from './avatar.js';
-import { encode, decode, defaultLook, topColor } from './look.js';
+import { encode } from './look.js';
 import { runLobby, savedLook, savedName, micPref, setMicPref } from './lobby.js';
 import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { createMinimap } from './minimap.js';
+import { paintHead, PARTY_RING, faceicon } from './faceicon.js';
 import { createBots, isAdmin } from './bots.js';
 import { createPanel } from './panel.js';
 import { buildNotice, createNotice, BOARD as NOTICE_AT } from './notice.js';
@@ -204,9 +205,11 @@ export async function start(store) {
   function drawPeople(all, open) {
     const shown = open ? all : all.slice(0, 5), extra = all.length - shown.length;
     people.el.classList.toggle('open', open);
-    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name + p.look).join('|') + extra;
+    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name + p.look + (p.party ? 'P' : '')).join('|') + extra + 'v' + faceicon.version;
     if (key === people.key) return; people.key = key;
-    people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><i class="face" style="--c:${topColor(decode(p.look) || defaultLook(p.uid))}"></i><span>${escH(p.name)}</span></div>`).join('');
+    people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}</span></div>`).join('');
+    // 얼굴은 미니맵과 같은 아이콘(faceicon.js): 머리 모양·머리색, 테두리 = 겉옷 색(나는 흰색, 파티원 초록)
+    people.list.querySelectorAll('canvas.face').forEach((cv, i) => { const p = shown[i]; paintHead(cv, p.look, p.uid, { css: 26, ring: p.party ? PARTY_RING : p.me ? '#ffffff' : undefined }); });
     people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
   }
   // 입장 로비(이름·캐릭터 수정). 입장하면 그때부터 네트워크·조작을 연다
@@ -488,7 +491,7 @@ export async function start(store) {
 
   // ── 접속한 사람(왼쪽 위): 얼굴 + 이름, 5명까지(나머지는 +N more...). 채팅을 열면 전부, 스크롤 ──
   function paintPeople() {
-    const all = [{ uid: me.uid, name: me.name || 'Me', me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name))];
+    const all = [{ uid: me.uid, name: me.name || 'Me', me: true, look: me.look }, ...[...net.remote].filter(([, r]) => !r.iv).map(([uid, r]) => ({ uid, name: r.name || 'Guest', look: r.look, party: !!party?.isMember(uid) })).sort((a, b) => a.name.localeCompare(b.name))];
     drawPeople(all, chat.open);
   }
   paintPeople(); setInterval(paintPeople, 400);
@@ -948,8 +951,8 @@ export async function start(store) {
     if (minimap.on) {
       camera.getWorldDirection(mmDir);
       const ppl = [];
-      for (const [uid, o] of others) { const r = net.remote.get(uid); if (r && !r.iv) ppl.push({ uid, x: o.x, z: o.z, look: r.look }); }
-      for (const b of bots.list) ppl.push({ uid: 'bot', x: b.x, z: b.z, look: null });
+      for (const [uid, o] of others) { const r = net.remote.get(uid); if (r && !r.iv) ppl.push({ uid, x: o.x, z: o.z, look: r.look, name: r.name || 'Guest', party: !!party?.isMember(uid) }); }
+      for (const b of bots.list) ppl.push({ uid: 'bot', x: b.x, z: b.z, look: null, name: b.name || '' });
       minimap.update(performance.now(), { uid: me.uid, x: P.x, z: P.z, look: me.look }, mmDir.x, mmDir.z, ppl);
     }
 

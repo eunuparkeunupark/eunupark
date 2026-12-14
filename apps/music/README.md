@@ -26,4 +26,14 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 - 재생: Web Audio 미리 예약 스케줄러(25ms마다 120ms 앞까지). SONG = 플레이리스트, PAT = 선택한 패턴 반복.
 - 내보내기: 같은 스케줄을 `OfflineAudioContext` 로 렌더링해 16-bit WAV.
 - 아직 없음(2단계): 녹음, PC 폴더 브라우저, `.EPMS` 업로드/내보내기.
+- 프로 기능(FL·Ableton 참고):
+  - 툴바 메트로놈(`UI.metro`, 박마다 클릭·마디 첫 박 높게, 켜져 있으면 녹음 전 1마디 카운트인, 내보내기에는 안 들어감)·루프 버튼(`P.loop = {a,b,on}` 스텝, PlayTable 눈금자를 끌면 마디 단위로 구간 설정, 띠 더블클릭 = 끔/켬, 클릭만 하면 예전처럼 재생 커서).
+  - 스윙: Settings 의 Swing 0~100%(`P.swing`), 홀수 16분음을 최대 반 스텝 늦게(재생·WAV 공용 `swingAt`).
+  - PlayTable 트랙 헤더(`#plHeads`, 이름 더블클릭 이름 바꾸기·M 뮤트·S 솔로, 트랙 `mute/solo`, 꺼진 트랙 클립은 흐리게). `Ctrl+E` 는 선택 클립(없으면 마우스 아래 클립)을 마우스 자리(없으면 재생 커서)에서 둘로 자름 — 뒤 클립은 `off`(패턴 안 시작 스텝, 오디오 클립은 파일 안 시작) 만큼 밀려 재생·그림.
+  - 피아노롤 도구(`js/notetools.js`): Snap(Bar·Beat·1/8·Step, `UI.prSnap`, 찍기·옮기기·길이), Chord 도장(Major·Minor·7·Maj7·m7·Sus2·Sus4·Dim·Power, `UI.prStamp`, 스케일 스냅이면 스케일 음으로), Tools(Quantize `Q`·Legato `Ctrl+L`·Humanize·Reverse·Double·Half·Louder·Softer, 선택 없으면 채널 전체). 노트 밝기 = 벨로시티, 아래 벨로시티 레인(`#prVel`, 끌어 그리기, 선택이 있으면 선택만, undo 한 번).
+  - Download 버튼 메뉴: WAV · Stems(채널마다 WAV, 무압축 .zip `zipStore`) · MIDI. 렌더는 `renderSong(only)` 공용.
+  - MIDI(`js/midi.js`): `.mid` 내보내기(SMF 1, PPQ 96, 채널마다 트랙, 드럼 샘플 채널은 MIDI 채널 10, 노래는 클립을 펼침·Piano 칸 Download 메뉴의 Pattern as MIDI 는 지금 패턴), `.mid` 불러오기(Files 패널·Piano 칸 드롭·더블클릭, 트랙×채널마다 GM 프로그램에 맞는 공식 플러그인 채널 + 새 패턴), MIDI 키보드(키보드 버튼 창의 MIDI keyboard 스위치, Web MIDI, `UI.midi`, 지금 채널 연주).
+  - 믹서 Master 피크 dB(1.5초 유지, 0 dB 에 닿으면 빨강, 클릭 초기화, 실제 출력 `AU.an`).
+  - `?` 또는 오른쪽 위 Shortcuts = 단축키 창 `#dlgHelp`.
+- 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.

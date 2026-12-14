@@ -146,7 +146,7 @@ const dbText = (vol) => (vol <= 0 ? '−∞' : `${(20 * Math.log10(vol / 100)).t
 function renderMixer() {
   const box = $('#prScroll'); box.dataset.view = 'mixer';
   const m = P.master;
-  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}<i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp" data-mk="pan"></i></div><div class="mx-ms"><button class="ph" tabindex="-1" aria-hidden="true">M</button><button class="ph" tabindex="-1" aria-hidden="true">S</button></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
+  let h = `<div class="mx"><div class="mx-strip master"><div class="mx-name">Master</div><div class="mx-knobs">${mixKnob('revSize', m.revSize, 'master')}<i class="mx-kn sp"></i><i class="mx-kn sp"></i><i class="mx-kn sp"></i><div class="mx-pk" id="mxPeak" title="Peak level of the master output — click to reset"><i></i><span>−∞</span></div></div><div class="mx-ms"><button class="ph" tabindex="-1" aria-hidden="true">M</button><button class="ph" tabindex="-1" aria-hidden="true">S</button></div>${faderHTML('master', m.vol)}${fxSlots('master', m.fx)}</div>`;
   for (const c of P.channels) {
     h += `<div class="mx-strip${c.id === S.ch ? ' sel' : ''}" data-strip="${c.id}" style="--cc:${c.color}"><div class="mx-name" title="${esc(c.name)}">${esc(c.name)}</div>`
       + `<div class="mx-knobs">${mixKnob('hi', c.eq.hi, c.id)}${mixKnob('mid', c.eq.mid, c.id)}${mixKnob('lo', c.eq.lo, c.id)}${mixKnob('rev', c.rev, c.id)}${mixKnob('pan', c.pan, c.id)}</div>`
@@ -184,10 +184,24 @@ function meterLoop() {
       const prev = MXS.peaks.get(c.id) || 0, v = Math.max(pk, prev * 0.9); MXS.peaks.set(c.id, v); mpk = Math.max(mpk, v);
       const el = $(`#prScroll [data-meter="${c.id}"]`); if (el) { el.style.height = Math.min(100, v * 100) + '%'; el.classList.toggle('clip', v > 0.98); }
     }
-    const me = $('#prScroll [data-meter="master"]'); if (me) me.style.height = Math.min(100, mpk * masterGain() * 100) + '%';
+    let mo = mpk * masterGain();
+    if (AU.an && PB.on) { AU.an.getFloatTimeDomainData(buf); let pk = 0; for (let i = 0; i < buf.length; i++) pk = Math.max(pk, Math.abs(buf[i])); mo = Math.max(pk, (MXS.mo || 0) * 0.9); }
+    MXS.mo = mo;
+    const me = $('#prScroll [data-meter="master"]'); if (me) { me.style.height = Math.min(100, mo * 100) + '%'; me.classList.toggle('clip', mo > 0.98); }
+    peakText(mo);
     MXS.raf = requestAnimationFrame(step);
   };
   step();
+}
+/* Master peak hold: the loudest level of the last 1.5 s in dB, red once the output reached 0 dB (click resets). */
+function peakText(v) {
+  const el = $('#mxPeak'); if (!el) return;
+  const now = performance.now();
+  if (v >= (MXS.pk || 0) || now - (MXS.pkT || 0) > 1500) { MXS.pk = v; MXS.pkT = now; }
+  if (v >= 0.999) MXS.clip = true;
+  const t = MXS.pk > 0.00001 ? `${(20 * Math.log10(MXS.pk)).toFixed(1)} dB` : '−∞';
+  const sp = el.querySelector('span'); if (sp.textContent !== t) sp.textContent = t;
+  el.classList.toggle('clip', !!MXS.clip);
 }
 /* Click opens the slot; dragging it up or down moves it in the chain. */
 function fxSlotDown(e, slot) {
@@ -227,6 +241,7 @@ function initMixer() {
   });
   box.addEventListener('click', (e) => {
     if (UI.tab !== 'mixer') return;
+    if (e.target.closest('#mxPeak')) { MXS.clip = false; MXS.pk = 0; peakText(0); return; }
     const fo = e.target.closest('[data-fxo]');
     if (fo) {
       const id = fo.dataset.fxo, add = e.target.closest('[data-fxadd]'), sl = e.target.closest('[data-fxi]');
