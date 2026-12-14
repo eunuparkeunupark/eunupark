@@ -171,7 +171,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   // 내 목소리: 마이크 → 크기(GainNode) → [공연 중이면 오토튠] → 보내는 트랙. 장치는 설정에서 고른다
   // 콘서트(js/concert.js): 공연 중에는 비트도 같은 트랙에 섞어 보낸다(듣는 사람에게 목소리와 비트가 늘 맞는다)
   let micSrc = null, micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1;
-  let stageOn = false, stFx = null, stBeat = null;
+  let stageOn = false, stFx = null, stOut = null, stBeat = null, stageEC = true;
   const sending = () => micOn || stageOn;
   const outTrack = () => (micDest && micDest.stream.getAudioTracks()[0]) || (mic && mic.getAudioTracks()[0]) || null;
   function ensureDest() {
@@ -203,7 +203,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (on) { try { ctx(); } catch {} }
     if (on && !mic) {
       // 공연 중에는 노래가 뭉개지지 않게 잡음 억제·자동 크기를 끈다(울림 제거는 그대로)
-      const base = { echoCancellation: true, noiseSuppression: !stageOn, autoGainControl: !stageOn };
+      // Listen(내 목소리를 내 스피커로 들음) 중에는 울림 제거도 끈다: 켜 두면 들리는 내 목소리를 지우려다 끊긴다
+      const base = { echoCancellation: stageOn ? stageEC : true, noiseSuppression: !stageOn, autoGainControl: !stageOn };
       const audio = { ...base, ...(micId ? { deviceId: { exact: micId } } : {}) };
       try { mic = await navigator.mediaDevices.getUserMedia({ audio }); }
       catch {
@@ -228,16 +229,17 @@ export function createNet({ store, getState, onChange, onMessage }) {
       p.tx.sender.setParameters(prm).catch(() => {});
     } catch {}
   }
-  // 공연 시작·끝: fx = 오토튠 노드(입력→출력), beat = 비트 버스(이 함수가 보내는 트랙에 잇는다)
-  async function stage(on, { fx = null, beat = null } = {}) {
+  // 공연 시작·끝: fxIn → (오토튠·보컬 이펙트·비트 섞기·리미터) → fxOut 을 보내는 트랙으로. beat 는 따로 섞을 때만
+  async function stage(on, { fxIn = null, fxOut = null, beat = null } = {}) {
     on = !!on;
-    if (on === stageOn && fx === stFx && beat === stBeat) return micOn;
+    if (on === stageOn && fxIn === stFx && fxOut === stOut && beat === stBeat) return micOn;
     ensureDest();
-    if (stFx) { try { stFx.disconnect(micDest); } catch {} }
+    if (stOut) { try { stOut.disconnect(micDest); } catch {} }
     if (stBeat) { try { stBeat.disconnect(micDest); } catch {} }
     const modeChanged = on !== stageOn;
-    stageOn = on; stFx = on ? fx : null; stBeat = on ? beat : null;
-    if (stFx) stFx.connect(micDest);
+    stageOn = on; stFx = on ? fxIn : null; stOut = on ? fxOut || fxIn : null; stBeat = on ? beat : null;
+    if (!on) stageEC = true;
+    if (stOut) stOut.connect(micDest);
     if (stBeat) stBeat.connect(micDest);
     wire();
     for (const p of peers.values()) bitrate(p, stageOn);
@@ -246,6 +248,13 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (want) { const ok = await setMic(true); if (!ok) updateSend(); return ok; }
     updateSend();
     return micOn;
+  }
+  // 공연 중 울림 제거 켜고 끄기(마이크를 다시 연다)
+  async function setStageEC(on) {
+    on = !!on; if (!stageOn || on === stageEC) { stageEC = on; return micOn; }
+    stageEC = on;
+    if (mic) { dropMic(); micOn = false; }
+    const ok = await setMic(true); if (!ok) updateSend(); return ok;
   }
   // 거리 따라 들리는 크기(0~28m), 브라우저가 자동 재생을 막았으면 첫 터치 때 다시 튼다
   // far(uid, r): 콘서트 공연자처럼 따로 정한 크기(없으면 null)
@@ -279,7 +288,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     get rows() { return rows.length; },
     get level() { return level; },
     get micOn() { return micOn; },
-    setMic, stage, presence, mixAudio, leave, ctx,
+    setMic, stage, setStageEC, presence, mixAudio, leave, ctx,
     get staging() { return stageOn; },
     // 설정: 사람들 목소리 크기, 내 목소리 크기, 마이크 장치(바뀌면 켜져 있던 마이크를 다시 연다)
     async setAudio({ voice, micVol: mv, micId: id }) {

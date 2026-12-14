@@ -30,6 +30,14 @@ export function scaleOf(key) {
   return (minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map((v) => (v + root) % 12);
 }
 
+// 'F major' → { root: 5, minor: false }, 모르면 null(Chromatic)
+export const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export function parseKey(key) {
+  const m = /^\s*([a-g](?:#|b)?)\s*(major|minor|maj|min|m)?\s*$/i.exec(key || '');
+  return m ? { root: NOTES[m[1].toLowerCase()], minor: /^(minor|min|m)$/i.test(m[2] || '') } : null;
+}
+export const keyName = (k) => (k ? `${NOTE_NAMES[k.root]} ${k.minor ? 'minor' : 'major'}` : null);
+
 const cache = new Map(); // id → Promise<AudioBuffer>
 export function loadBeat(ctx, beat) {
   if (!cache.has(beat.id)) {

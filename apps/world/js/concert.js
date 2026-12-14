@@ -1,9 +1,9 @@
 // 콘서트장(공원 북동쪽 잔디). 무대에 올라가 마이크 앞에서 Hit 를 누르면 메뉴(비트·오토튠 세기)가 뜨고,
 // 비트를 고르면 공연이 시작된다. 공연자는 1인칭으로 서고, 공중에 뜬 패널(재생바·시간·톱니)과 End 를 가운데 + 로 조준해 누른다.
-// 소리: 비트 + 오토튠한 목소리를 공연자 쪽에서 섞어 음성 트랙으로 보낸다(net.stage). 관객은 가까이 오면 BGM 이 꺼지고 C 로 박수.
+// 소리: 비트 + 오토튠·보컬 이펙트(chain)한 목소리를 공연자 쪽에서 섞어 리미터를 거쳐 음성 트랙으로 보낸다(net.stage). 관객은 가까이 오면 BGM 이 꺼지고 C 로 박수.
 import * as THREE from 'three';
 import { mk, lit, at, textTexture, canvasTex, rng } from './gfx.js';
-import { BEATS, beatById, loadBeat, scaleOf } from './beats.js';
+import { BEATS, beatById, loadBeat, scaleOf, parseKey, keyName, NOTE_NAMES } from './beats.js';
 
 // 무대: 가운데 (x, z), 폭 w(x), 깊이 d(z), 높이 h. 앞(관객 쪽)은 +z
 export const CONCERT = { x: 40, z: -73, w: 12, d: 6, h: 0.9 };
@@ -203,7 +203,9 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     playing: false, offset: 0, startAt: 0, src: null,
     strength: 5, wasMic: false,
     fx: null, bus: null, mon: null, workletOk: null,
-    listen: false, lis: null, // Listen: 오토튠한 내 목소리를 내 스피커로도
+    listen: false, lis: null, // Listen: 오토튠·이펙트한 내 목소리를 내 스피커로도
+    key: null,                // 오토튠 스케일 { root, minor } | null(Chromatic). 곡을 고르면 그 곡의 key 로
+    ch: null,                 // 보컬 체인 노드들
   };
   // ── 메뉴(그림 그대로: BEAT 카드 16개(5칸씩), AUTOTUNE Strength 1~10) ──
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -211,6 +213,9 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     <h2>BEAT</h2><div class="cc-beats">${BEATS.map((b) => `<button type="button" class="cc-beat" data-id="${b.id}"><b>${esc(b.name)}</b><span>${esc(b.genre)}</span></button>`).join('')}</div>
     <h2>AUTOTUNE</h2><div class="cc-lb">Strength</div>
     <div class="cc-sl" role="slider" aria-valuemin="1" aria-valuemax="10" tabindex="0"><i class="cc-fill"></i><b class="cc-knob"></b></div>
+    <div class="cc-lb cc-klb">Key</div>
+    <div class="cc-keys"><button type="button" class="cc-k cc-chr" data-k="chr">Chromatic</button>${NOTE_NAMES.map((n, i) => `<button type="button" class="cc-k" data-k="${i}">${n}</button>`).join('')}</div>
+    <div class="cc-mm"><button type="button" class="cc-k" data-m="0">Major</button><button type="button" class="cc-k" data-m="1">Minor</button></div>
   </div>`;
   const sl = menuRoot.querySelector('.cc-sl'), fill = sl.querySelector('.cc-fill'), knob = sl.querySelector('.cc-knob');
   const paintSl = () => {
@@ -218,7 +223,13 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     fill.style.width = `calc(${u * 100}% - ${u * 34}px + 34px)`; knob.style.left = `calc(${u * 100}% - ${u * 68}px)`;
     knob.textContent = String(st.strength); sl.setAttribute('aria-valuenow', String(st.strength));
     for (const b of menuRoot.querySelectorAll('.cc-beat')) b.classList.toggle('on', !!st.beat && b.dataset.id === st.beat.id);
+    for (const b of menuRoot.querySelectorAll('[data-k]')) b.classList.toggle('on', b.dataset.k === 'chr' ? !st.key : !!st.key && +b.dataset.k === st.key.root);
+    for (const b of menuRoot.querySelectorAll('[data-m]')) { b.classList.toggle('on', !!st.key && +b.dataset.m === (st.key.minor ? 1 : 0)); b.disabled = !st.key; }
   };
+  const sendScale = () => { if (st.fx) st.fx.port.postMessage({ scale: scaleOf(keyName(st.key)) }); };
+  const setKey = (k) => { st.key = k; st.kt = true; paintSl(); sendScale(); };
+  for (const b of menuRoot.querySelectorAll('[data-k]')) b.addEventListener('click', () => setKey(b.dataset.k === 'chr' ? null : { root: +b.dataset.k, minor: st.key ? st.key.minor : false }));
+  for (const b of menuRoot.querySelectorAll('[data-m]')) b.addEventListener('click', () => { if (st.key) setKey({ root: st.key.root, minor: b.dataset.m === '1' }); });
   const setStrength = (v) => { st.strength = Math.max(1, Math.min(10, Math.round(v))); paintSl(); if (st.fx) st.fx.port.postMessage({ strength: st.strength }); };
   const slAt = (e) => { const r = sl.getBoundingClientRect(); setStrength(1 + 9 * Math.max(0, Math.min(1, (e.clientX - r.left - 34) / Math.max(1, r.width - 68)))); };
   sl.addEventListener('pointerdown', (e) => { e.preventDefault(); sl.setPointerCapture(e.pointerId); slAt(e); sl.onpointermove = slAt; });
@@ -227,14 +238,54 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
   for (const b of menuRoot.querySelectorAll('.cc-beat')) b.addEventListener('click', () => { pick(b.dataset.id); relock && relock(); });
   menuRoot.addEventListener('pointerdown', (e) => { if (e.target === menuRoot) { closeMenu(); relock && relock(); } });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menuRoot.hidden) { e.stopImmediatePropagation(); e.preventDefault(); closeMenu(); } }, true);
-  const openMenu = () => { unlock && unlock(); paintSl(); menuRoot.hidden = false; document.documentElement.classList.add('ccmenu'); }; // 창이 뜨면 마우스를 푼다
+  const openMenu = () => { unlock && unlock(); st.kt = false; paintSl(); menuRoot.hidden = false; document.documentElement.classList.add('ccmenu'); }; // 창이 뜨면 마우스를 푼다
   function closeMenu() { menuRoot.hidden = true; document.documentElement.classList.remove('ccmenu'); }
 
   // ── 소리(net 의 AudioContext 안에서 만든다: 보내는 트랙과 같은 그래프여야 한다) ──
+  // 보컬 체인: 하이패스 → 오토튠 → 컴프 → EQ(먹먹함 컷·존재감·공기) → 치찰음 살짝 컷 → 메이크업
+  //   → 드라이 + 플레이트 리버브(프리딜레이) + 슬랩백 딜레이 = voxMix → [믹스 버스(비트 섞기) → 리미터 → 보내는 트랙], [Listen → 내 스피커]
+  function plateIR(c, sec = 1.8) {
+    const sr = c.sampleRate, n = Math.floor(sr * sec), b = c.createBuffer(2, n, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, k = 0.35 + 0.6 * (t / sec);            // 꼬리로 갈수록 어둡게
+        lp += (Math.random() * 2 - 1 - lp) * (1 - k * 0.9);
+        d[i] = lp * Math.exp(-6.9 * t / sec) * Math.min(1, i / (sr * 0.004));
+      }
+    }
+    return b;
+  }
+  function chain(c) {
+    const biq = (type, f, g = 0, q = 0.707) => { const x = c.createBiquadFilter(); x.type = type; x.frequency.value = f; x.gain.value = g; x.Q.value = q; return x; };
+    const gain = (v) => { const x = c.createGain(); x.gain.value = v; return x; };
+    const hp = biq('highpass', 90, 0, 0.7);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -22; comp.ratio.value = 4; comp.knee.value = 6; comp.attack.value = 0.004; comp.release.value = 0.14;
+    const mud = biq('peaking', 250, -2.5, 1.0), pres = biq('peaking', 3000, 3, 0.9), air = biq('highshelf', 10000, 2.5), ess = biq('peaking', 7000, -2, 2);
+    const makeup = gain(1.7), voxMix = gain(1);
+    // 리버브: 센드 → 프리딜레이 25ms → 저역 컷 → 플레이트
+    const rSend = gain(0.22), pre = c.createDelay(0.1), rHp = biq('highpass', 220), conv = c.createConvolver();
+    pre.delayTime.value = 0.025; conv.buffer = plateIR(c);
+    // 슬랩백 딜레이 120ms, 피드백 0.22, 4kHz 위는 깎음
+    const dSend = gain(0.1), dly = c.createDelay(1), fb = gain(0.22), dLp = biq('lowpass', 4000);
+    dly.delayTime.value = 0.12;
+    const pre0 = st.fx || null;
+    if (pre0) hp.connect(pre0).connect(comp); else hp.connect(comp);
+    comp.connect(mud).connect(pres).connect(air).connect(ess).connect(makeup);
+    makeup.connect(voxMix);
+    makeup.connect(rSend).connect(pre).connect(rHp).connect(conv).connect(voxMix);
+    makeup.connect(dSend).connect(dly).connect(dLp).connect(voxMix); dLp.connect(fb).connect(dly);
+    // 믹스 버스: 보컬 + 비트 → 리미터
+    const mix = gain(1), lim = c.createDynamicsCompressor();
+    lim.threshold.value = -2; lim.ratio.value = 20; lim.knee.value = 0; lim.attack.value = 0.001; lim.release.value = 0.08;
+    voxMix.connect(mix); st.bus.connect(mix); mix.connect(lim);
+    st.lis = gain(0); voxMix.connect(st.lis).connect(c.destination);
+    return { hp, comp, conv, dly, voxMix, mix, out: lim };
+  }
   async function audio() {
     const c = net.ctx();
     if (!st.bus) {
-      st.bus = c.createGain(); st.bus.gain.value = 0.6;     // 보내는 비트
+      st.bus = c.createGain(); st.bus.gain.value = 0.55;    // 보내는 비트
       st.mon = c.createGain(); st.mon.gain.value = 0.8;      // 내 스피커로 듣는 비트
       st.bus.connect(st.mon).connect(c.destination);
       st.an = c.createAnalyser(); st.an.fftSize = 512; st.bus.connect(st.an);
@@ -245,9 +296,9 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     if (st.workletOk && !st.fx) {
       st.fx = new AudioWorkletNode(c, 'ep-autotune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
       st.fx.port.onmessage = (e) => { st.pitch = e.data; };
-      st.lis = c.createGain(); st.lis.gain.value = 0; st.fx.connect(st.lis).connect(c.destination);
     }
-    if (st.fx) st.fx.port.postMessage({ strength: st.strength, scale: scaleOf(st.beat && st.beat.key) });
+    if (!st.ch) st.ch = chain(c);
+    if (st.fx) st.fx.port.postMessage({ strength: st.strength, scale: scaleOf(keyName(st.key)) });
     return c;
   }
   const dur = () => (st.buf ? st.buf.duration : 0);
@@ -269,21 +320,22 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     closeMenu();
     const first = !st.me;
     if (first) { if (taken()) { say && say('Someone is performing'); return; } st.wasMic = net.micOn; st.me = true; }
-    st.beat = beat; st.loading = true; stopSrc(); st.playing = false; st.offset = 0;
+    if (!st.kt) st.key = parseKey(beat.key); /* 메뉴에서 키를 먼저 골랐으면 그대로 */ st.beat = beat; st.loading = true; stopSrc(); st.playing = false; st.offset = 0;
     const c = await audio();
     const buf = await loadBeat(c, beat);
     if (!st.me || st.beat !== beat) return; // 그 사이에 끝냈거나 다른 비트를 골랐다
     st.buf = buf; st.loading = false;
-    if (first) { await net.stage(true, { fx: st.fx, beat: st.bus }); onMic && onMic(); }
+    if (first) { await net.stage(true, { fxIn: st.ch.hp, fxOut: st.ch.out }); onMic && onMic(); }
     play(0); net.presence();
   }
   function setListen(on) {
     st.listen = !!on && !!st.lis;
     if (st.lis) st.lis.gain.setTargetAtTime(st.listen ? 1 : 0, net.ctx().currentTime, 0.03);
+    if (st.me) net.setStageEC(!st.listen); // 들으면서 울림 제거가 켜져 있으면 내 목소리를 깎아 끊긴다
   }
   async function end() {
     if (!st.me) return;
-    setListen(false);
+    st.listen = false; if (st.lis) st.lis.gain.setTargetAtTime(0, net.ctx().currentTime, 0.03);
     st.me = false; stopSrc(); st.playing = false; st.offset = 0; st.loading = false; st.beat = null; st.buf = null;
     closeMenu();
     await net.stage(false);
@@ -374,7 +426,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     get performing() { return st.me; },
     get menuOpen() { return !menuRoot.hidden; },
     get playing() { return st.playing; },
-    get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, listen: st.listen, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
+    get debug() { return { pos: pos(), dur: dur(), beat: st.beat && st.beat.id, strength: st.strength, key: keyName(st.key), chain: !!st.ch, listen: st.listen, pitch: st.pitch, loading: st.loading, worklet: st.workletOk }; },
     zone: (x, z) => stageDist(x, z) < ZONE_R,
     // BGM 끄기: 무대 가까이(12m 안)만 완전히, 20m 까지 서서히
     bgmK: (x, z) => Math.max(0, Math.min(1, (ZONE_R - stageDist(x, z)) / 8)),
@@ -385,8 +437,10 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
     taken,
     openMenu, closeMenu, pick, end,
     // 공연 중 클릭(가운데 + 로 조준). 쓰였으면 true
+    stageView: false, // main.js: Tab 정면 뷰(패널을 숨기고 클릭은 무시)
     click(ndc) {
       if (!st.me) return false;
+      if (this.stageView) return true;
       const a = aimAt(ndc);
       if (a === 'play') { if (st.playing) pause(); else play(); net.presence(); }
       else if (a.startsWith('bar:')) seek(+a.slice(4));
@@ -407,7 +461,7 @@ export function createConcert({ scene, camera, net, me, built, menuRoot, onMic, 
       else if (pr) level = Math.min(1, (pr.heard || pr.lvl || 0) * 1.4 + (pr.cc && pr.cc.on ? 0.25 : 0));
       const bt = st.me ? st.beat : pr && pr.cc ? beatById(pr.cc.b) : null;
       tt += dt; built.animate(dt, tt, live, level, bt ? bt.name.toUpperCase() : 'LIVE');
-      panel.visible = endP.visible = st.me; lisP.visible = st.me && !!st.lis;
+      const showP = st.me && !this.stageView; panel.visible = endP.visible = showP; lisP.visible = showP && !!st.lis;
       if (!st.me) return;
       hov = aimAt(ndc).split(':')[0];
       drawPanel();

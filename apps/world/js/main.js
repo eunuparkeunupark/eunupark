@@ -354,7 +354,7 @@ export async function start(store) {
     on: {
       noLock: in3d, // 책상 게임 중 첫 클릭은 잠그지 않고 바로 고르기(끌면 둘러보기)
       tap: (x, y) => { if (concert?.performing) { const r = canvas.getBoundingClientRect(); concert.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); return; } if (!in3d()) return; const r = canvas.getBoundingClientRect(); table.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); },
-      jump: (src) => { if (P.stunT > 0) return; if (concert?.performing || P.flyMode || P.bike != null) return; if (P.back != null) { getOffBack(); return; } const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
+      jump: (src) => { if (P.stunT > 0) return; if (P.flyMode || P.bike != null) return; if (P.back != null) { getOffBack(); return; } const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
       press: (src, alt) => { if (golf && !active() && !P.sit && golf.startClick()) { golfRel = true; return; } if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
       release: (src, moved) => { if (golfRel) { golfRel = false; return; } if (boardRel) { boardRel = false; boards.release(); return; } if (concert?.performing) return; if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
@@ -365,7 +365,7 @@ export async function start(store) {
       snap: () => capture && capture.shoot(),
       sit: () => { if (P.fly || P.flyMode || P.stunT > 0) return; if (boards && boards.drop()) return; /* 분필 내려놓기 */ if (P.bike != null) { getOffBike(); return; } if (P.back != null) { getOffBack(); return; } const a = active(); { const bb = !a && !fruit.heldBy(me.uid) ? backNear() : null; if (bb && !bikeNear()) { getOnBack(bb); return; } } const bk = !a && !fruit.heldBy(me.uid) && !canFeed() ? bikeNear() : null; if (bk && (!nearSeat() || Math.hypot(bk.x - P.x, bk.z - P.z) < Math.hypot(nearSeat().x - P.x, nearSeat().z - P.z))) { getOnBike(bk); return; } if (!a && controls.I.touch && concert?.zone(P.x, P.z) && !P.sit && !nearSeat() && !concert.performing) { doClap(); return; } if (a) a.sit(); else if (fruit.heldBy(me.uid)) eat(); else if (canFeed()) feed(); else if (P.sit || (!P.ground && nearSeat())) toggleSit(); else groundSit(); },
       sitUp: () => active()?.sitUp(),
-      view: () => { if (concert?.performing) return; view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
+      view: () => { if (concert?.performing) { view = view === 'stage' ? 'first' : 'stage'; document.documentElement.dataset.view = view; return; } /* 공연 중 Tab = 1인칭 ↔ 객석 정면 뷰 */ view = VIEWS[(VIEWS.indexOf(view) + 1) % 3]; if (view === 'first') camPitch = Math.max(-1, Math.min(1, camPitch)); document.documentElement.dataset.view = view; },
       chat: () => { if (!chat.open) controls.unlock(); chat.toggle(); }, // 열 때만 풀고(잠겨 있었는지 기록), 닫으면 relock
       mic: () => micBtn.click(),
       map: () => minimap.toggle(),
@@ -645,7 +645,7 @@ export async function start(store) {
   }
 
   // ── 루프 ──
-  let last = performance.now(), t = 0, paintT = 0, ccView = null;
+  let last = performance.now(), t = 0, paintT = 0, ccView = null; const stCam = { x: 0, on: false };
   const ovCam = { on: false, p: new THREE.Vector3(), l: new THREE.Vector3() };
   let envK = null, streamT = 0, lambT = 0;
   // ── 소리(sound.js) ──
@@ -704,12 +704,12 @@ export async function start(store) {
     const inp = controls.read();
     const act = active();
     const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
-    // 콘서트 공연 중: 마이크 앞에 1인칭으로 서서 관객 쪽(+z)을 본다. 걷기·시점 바꾸기는 막는다
+    // 콘서트 공연 중: 마이크 앞에 1인칭으로 서서 관객 쪽(+z)을 보고 시작. 무대 위에서 걷고 뛸 수 있고 Tab 은 1인칭 ↔ 객석 정면 뷰
     const perf = concert.performing;
     if (perf && !ccView) { ccView = { view }; if (P.sit) standUp(); P.ground = 0; view = 'first'; camYaw = 0; camPitch = -0.12; document.documentElement.dataset.view = view; }
     else if (!perf && ccView) { view = ccView.view; ccView = null; document.documentElement.dataset.view = view; }
     P.stunT = Math.max(0, (P.stunT || 0) - (P.fly ? 0 : dt));
-    if (perf || P.fly || P.stunT > 0) { inp.mx = 0; inp.mz = 0; }
+    if (P.fly || P.stunT > 0) { inp.mx = 0; inp.mz = 0; }
     const swMz = onSwing() ? inp.mz : 0; if (onSwing()) { inp.mx = 0; inp.mz = 0; } // 그네에서는 W/S 가 구르기
     if (P.bike != null && (act || perf || P.fly)) getOffBike(); // 경기·공연이 시작되면 내린다
     if (P.back != null) { const rd = bikes.list[P.back]?.rider; P.backLost = rd && rd !== me.uid ? 0 : (P.backLost || 0) + dt; if (act || perf || P.fly || P.backLost > 0.6) getOffBack(); } // 운전자가 내리면(잠깐 끊긴 건 봐줌) 같이 내린다
@@ -724,7 +724,9 @@ export async function start(store) {
 
     // 이동(카메라 방향 기준)
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
-    const vx = fx * inp.mz + rx * inp.mx, vz = fz * inp.mz + rz * inp.mx;
+    // 공연 정면 뷰는 카메라가 객석에서 무대(-z)를 보니 이동은 화면 기준(W = 무대 안쪽, D = 화면 오른쪽 +x)
+    const stv = perf && view === 'stage';
+    const vx = stv ? inp.mx : fx * inp.mz + rx * inp.mx, vz = stv ? -inp.mz : fz * inp.mz + rz * inp.mx;
     const mv = Math.hypot(vx, vz) > 0.05;
     if (mv && P.sit) standUp();
     if (mv && P.ground) P.ground = 0;
@@ -769,7 +771,7 @@ export async function start(store) {
           juice.shake(0.9);
         } }
     }
-    if (perf) { const k = Math.min(1, dt * 8); P.x += (SPOT.x - P.x) * k; P.z += (SPOT.z - P.z) * k; }
+    if (perf) { const hw = CONCERT.w / 2 - 0.45, zb = CONCERT.z - CONCERT.d / 2 + 0.6, zf = CONCERT.z + CONCERT.d / 2 - 0.4; P.x = Math.max(CONCERT.x - hw, Math.min(CONCERT.x + hw, P.x)); P.z = Math.max(zb, Math.min(zf, P.z)); } // 무대 밖으로는 못 나감
     const g1 = feetGround(P.x, P.z);
     P.y = Math.max(0, feet - g1);
     if (P.flyMode) { P.vy = ((controls.held(' ') ? 1 : 0) - (controls.held('Shift') ? 1 : 0)) * 7; P.y = Math.min(80, Math.max(0, P.y + P.vy * dt)); } // 관리자 /fly: Space 위로, Shift 아래로
@@ -859,6 +861,12 @@ export async function start(store) {
     } else if (ovCam.on) { ovCam.on = false; camera.up.set(0, 1, 0); resize(); }
     if (ov && !act && controls.I.locked) controls.unlock(); // 오목 윗뷰는 마우스 자리로 조준
     if (ov) { /* 위에서 정함 */ }
+    else if (camView === 'stage') { // 공연 정면 뷰: 객석 쪽 멀리(평소 앞 시점의 두 배쯤)에서 나를 정면으로
+      const hy = feetGround(P.x, P.z) + P.y * 0.5 + 1.35, k = Math.min(1, dt * 3);
+      stCam.x += (CONCERT.x + (P.x - CONCERT.x) * 0.6 - stCam.x) * (stCam.on ? k : 1); stCam.on = true;
+      camera.position.set(stCam.x, CONCERT.h + 2.05, SPOT.z + 8.5);
+      camera.lookAt(P.x, hy, P.z);
+    }
     else if (camView === 'back' || camView === 'front') {
       const sgn = camView === 'front' ? -1 : 1;
       let elev = Math.max(-0.35, Math.min(1.25, 0.22 - camPitch * sgn));
@@ -922,6 +930,7 @@ export async function start(store) {
     { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
       net.mixAudio(P.x, P.z, (uid, r, d) => (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null)); }
     sound.setBgmNear(concert.bgmK(P.x, P.z));
+    concert.stageView = perf && view === 'stage'; if (!concert.stageView) stCam.on = false;
     concert.update(dt, perf && !controls.I.touch ? aimNdc() : perf ? { x: 0, y: 0 } : null);
     // 소리: 듣는 위치, 발소리, 차
     sound.listen(camera);
