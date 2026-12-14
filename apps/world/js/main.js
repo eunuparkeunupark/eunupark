@@ -22,7 +22,7 @@ import { createControls } from './controls.js';
 import { createNet } from './net.js';
 import { createChat } from './chat.js';
 import { createMinimap } from './minimap.js';
-import { paintHead, PARTY_RING } from './faceicon.js';
+import { paintHead, PARTY_RING, faceicon } from './faceicon.js';
 import { createBots, isAdmin } from './bots.js';
 import { createPanel } from './panel.js';
 import { buildNotice, createNotice, BOARD as NOTICE_AT } from './notice.js';
@@ -205,7 +205,7 @@ export async function start(store) {
   function drawPeople(all, open) {
     const shown = open ? all : all.slice(0, 5), extra = all.length - shown.length;
     people.el.classList.toggle('open', open);
-    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name + p.look + (p.party ? 'P' : '')).join('|') + extra;
+    const key = (open ? 'o' : 'c') + shown.map((p) => p.uid + p.name + p.look + (p.party ? 'P' : '')).join('|') + extra + 'v' + faceicon.version;
     if (key === people.key) return; people.key = key;
     people.list.innerHTML = shown.map((p) => `<div class="pp${p.me ? ' me' : ''}"><canvas class="face"></canvas><span>${escH(p.name)}</span></div>`).join('');
     // 얼굴은 미니맵과 같은 아이콘(faceicon.js): 머리 모양·머리색, 테두리 = 겉옷 색(나는 흰색, 파티원 초록)
