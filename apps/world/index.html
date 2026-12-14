@@ -661,7 +661,7 @@ async function boot(cfg) {
   if (!u) { gate.login(); return; }
   const p = profile && profile.uid === u.uid ? profile : {};
   const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '' };
+  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   mountProfile(document.getElementById('account'), {
     user: { name: me.name, picture: me.photo },
     onSignOut: async () => {

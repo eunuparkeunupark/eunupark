@@ -181,6 +181,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W9 인증 서버 장애 → 로그아웃으로 보지 않음(로그인 게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8782/?enter&name=Tester'); await page.waitForTimeout(3000);
+    await page.waitForFunction(() => document.querySelector('#tags .tag.me'), null, { timeout: 20000 }).catch(() => {}); // 로딩 화면 단계 양보로 시작이 조금 늦다
     const tag = await page.evaluate(() => document.querySelector('#tags .tag.me')?.textContent);
     rec('W10 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 같은 브라우저 탭끼리 공유하는 데모',
       reqs.length === 0 && !(await gateShown(page)) && !errors.length && tag === 'Tester', { reqs, errors, tag }); await ctx.close(); }

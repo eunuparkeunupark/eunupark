@@ -215,6 +215,13 @@ export async function start(store) {
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => window.__load?.(1))));
   await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound });
   me.look = encode(mine.look); hands.setLook(mine.look);
+  // 방문 기록(관리자 화면 admin.eunupark.com/world): 들어온 시각·이름, 1분마다·탭을 숨길 때 마지막 시각
+  if (store.visitStart) {
+    store.visitStart(me.name);
+    setInterval(() => store.visitTouch(), 60000);
+    addEventListener('pagehide', () => store.visitTouch());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) store.visitTouch(); });
+  }
 
   // ── 벤치 ──
   const allSeats = map.benches.flatMap((b) => b.seats).concat(pgBuilt.seats);

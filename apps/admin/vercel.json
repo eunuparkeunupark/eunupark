@@ -6,7 +6,8 @@
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
     { "source": "/manage", "destination": "/index.html" },
-    { "source": "/plan", "destination": "/index.html" }
+    { "source": "/plan", "destination": "/index.html" },
+    { "source": "/world", "destination": "/index.html" }
   ],
   "headers": [
     {

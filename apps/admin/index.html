@@ -19,6 +19,7 @@
   <nav class="tabs w-header-center" aria-label="메뉴">
     <a href="/manage" data-v="manage">Manage</a>
     <a href="/plan" data-v="plan">Plan</a>
+    <a href="/world" data-v="world">World</a>
   </nav>
   <div class="w-header-right"><div id="me"></div></div>
 </header>
@@ -37,6 +38,21 @@
       <table class="tbl">
         <thead><tr><th class="num">#</th><th>이름</th><th>이메일</th><th>가입</th><th>마지막 로그인</th><th class="num">로그인</th><th>서비스</th><th>상태</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+  <section id="v-world" class="view" hidden>
+    <div class="bar">
+      <span id="vsum" class="count"></span>
+      <span class="sp"></span>
+      <span id="vcount" class="count"></span>
+      <button id="vreload" class="w-btn w-sm w-in" type="button">새로고침</button>
+    </div>
+    <div id="vmsg" class="msg" hidden></div>
+    <div class="tablewrap" id="vwrap" hidden>
+      <table class="tbl">
+        <thead><tr><th>들어온 시각</th><th>공원 이름</th><th>계정</th><th class="num">머문 시간</th></tr></thead>
+        <tbody id="vrows"></tbody>
       </table>
     </div>
   </section>

@@ -30,6 +30,13 @@ const swimmers = []; // main 이 매 프레임 채움(오리가 피함)
 export const SPORTS = { x0: 40 + SDX, x1: 76 + SDX, z0: -50, z1: 52 };
 export const FUTSAL = { x: 55 + SDX, z: 40, w: 12, l: 20 };
 export const LOOP = { x: 73 + SDX, z: 83, r: 8 }; // 울타리 안 둘레길(둥근 직사각형)
+export const LOOP_W = 2.4; // 둘레길 폭
+// 둘레길 가운데 선까지의 거리(둥근 직사각형)
+export function loopDist(x, z) {
+  const ax = Math.abs(x), az = Math.abs(z);
+  if (ax > LOOP.x - LOOP.r && az > LOOP.z - LOOP.r) return Math.abs(Math.hypot(ax - (LOOP.x - LOOP.r), az - (LOOP.z - LOOP.r)) - LOOP.r);
+  return Math.min(ax > LOOP.x - LOOP.r - 1 ? Math.abs(ax - LOOP.x) : 99, az > LOOP.z - LOOP.r - 1 ? Math.abs(az - LOOP.z) : 99);
+}
 
 // 길(중심선). 폭은 w
 const PATHS = [
@@ -115,10 +122,7 @@ export function buildMap(scene) {
     const own = (x, z, pi) => { // 다른 무언가의 바닥 위인가
       for (const q of [PLAZA, DESKS]) if (Math.hypot(x - q.x, z - q.z) < q.r + 0.3) return true;
       if (x > 82 && z > SPORTS.z0 && z < SPORTS.z1) return true;
-      const ax = Math.abs(x), az = Math.abs(z); let dl;
-      if (ax > LOOP.x - LOOP.r && az > LOOP.z - LOOP.r) dl = Math.abs(Math.hypot(ax - (LOOP.x - LOOP.r), az - (LOOP.z - LOOP.r)) - LOOP.r);
-      else dl = Math.min(ax > LOOP.x - LOOP.r - 1 ? Math.abs(ax - LOOP.x) : 99, az > LOOP.z - LOOP.r - 1 ? Math.abs(az - LOOP.z) : 99);
-      if (dl < 1.4) return true;
+      if (loopDist(x, z) < 1.4) return true;
       for (const r of curbRuns) if (r.pi !== pi) for (const v of r.P) if ((v.x - x) ** 2 + (v.z - z) ** 2 < (r.p.w / 2 + 0.35) ** 2) return true;
       return false;
     };
@@ -138,7 +142,7 @@ export function buildMap(scene) {
   }
   // 둘레길(둥근 직사각형 띠)
   {
-    const s = new THREE.Shape(), h = new THREE.Path(), W = 2.4;
+    const s = new THREE.Shape(), h = new THREE.Path(), W = LOOP_W;
     const rr = (sh, X, Z, r) => { sh.moveTo(-X + r, -Z); sh.lineTo(X - r, -Z); sh.quadraticCurveTo(X, -Z, X, -Z + r); sh.lineTo(X, Z - r); sh.quadraticCurveTo(X, Z, X - r, Z); sh.lineTo(-X + r, Z); sh.quadraticCurveTo(-X, Z, -X, Z - r); sh.lineTo(-X, -Z + r); sh.quadraticCurveTo(-X, -Z, -X + r, -Z); };
     rr(s, LOOP.x + W / 2, LOOP.z + W / 2, LOOP.r + W / 2); rr(h, LOOP.x - W / 2, LOOP.z - W / 2, LOOP.r - W / 2); s.holes.push(h);
     const g = new THREE.ShapeGeometry(s, 8); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
@@ -246,11 +250,7 @@ export function buildMap(scene) {
     if (onGolf(x, z, Math.max(0, m))) return true; // 미니골프(golf.js)
     if (m >= 0 && nearPlay(x, z, m + 1)) return true; // 그네·흔들의자(swings.js). 풀은 그 아래에도 난다
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
-    const ax = Math.abs(x), az = Math.abs(z); // 둘레길
-    let dl;
-    if (ax > LOOP.x - LOOP.r && az > LOOP.z - LOOP.r) dl = Math.abs(Math.hypot(ax - (LOOP.x - LOOP.r), az - (LOOP.z - LOOP.r)) - LOOP.r);
-    else dl = Math.min(ax > LOOP.x - LOOP.r - 1 ? Math.abs(ax - LOOP.x) : 99, az > LOOP.z - LOOP.r - 1 ? Math.abs(az - LOOP.z) : 99);
-    return dl < 2 + m;
+    return loopDist(x, z) < 2 + m; // 둘레길
   }
 
   // 발밑 바닥 종류(발소리): 공원 밖 인도·길·광장은 돌, 분수 안은 물, 나머지는 잔디
@@ -270,6 +270,7 @@ export function buildMap(scene) {
   const slatGeo = new THREE.BoxGeometry(2.6, 0.05, 0.11), backGeo = new THREE.BoxGeometry(2.66, 0.05, 0.11);
   const up = new THREE.Vector3(0, 1, 0);
   function bench(x, z, ry) {
+    if (loopDist(x, z) < LOOP_W / 2 + 1.4) return; // 둘레길(자전거 길) 위에는 두지 않는다
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; // local +z 가 앉은 사람이 보는 쪽
     for (let i = 0; i < 4; i++) g.add(at(mk(slatGeo, slat), 0, 0.46, -0.2 + i * 0.13));
     for (let i = 0; i < 3; i++) { const s = mk(backGeo, slat); s.rotation.x = -0.25; g.add(at(s, 0, 0.66 + i * 0.15, -0.34 - i * 0.04)); }
@@ -349,6 +350,7 @@ export function buildMap(scene) {
   const lampPost = lit('#1d2024', { flat: false, rough: 0.4 }), lampGlass = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffe1a0', emissiveIntensity: 0.6, roughness: 0.2 });
   const lamps = [];
   function lamp(x, z) {
+    if (loopDist(x, z) < LOOP_W / 2 + 0.5) return; // 둘레길 위에는 두지 않는다
     const g = new THREE.Group(); g.position.set(x, 0, z);
     g.add(at(mk(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 10), lampPost), 0, 0.25, 0));
     g.add(at(mk(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 10), lampPost), 0, 2.0, 0));
@@ -653,6 +655,7 @@ export function buildMap(scene) {
           const kind = kinds[ki % kinds.length], off = p.w / 2 + (kind === 'rack' ? 1.0 : kind === 'board' ? 1.1 : 0.75);
           const nx = -t.z * sd, nz = t.x * sd, x = pt.x + nx * off, z = pt.z + nz * off;
           if (Math.abs(x) > PARK.x1 - 3 || Math.abs(z) > PARK.z1 - 3 || Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + 2 || Math.hypot(x - DESKS.x, z - DESKS.z) < DESKS.r + 2 || concertClear(x, z, 1)) continue;
+          if (loopDist(x, z) < LOOP_W / 2 + (kind === 'rack' ? 1.4 : 0.8)) continue; // 둘레길 위는 비운다
           if (!clear(x, z, kind === 'rack' ? 1.4 : 0.8) || trees.some((tr) => Math.hypot(tr.position.x - x, tr.position.z - z) < 1.6)) continue;
           const ry = Math.atan2(-nx, -nz); // 길 쪽을 본다
           if (kind === 'rack') { const ax = Math.cos(ry), az = -Math.sin(ry); put(props.rack(), x, z, ry, [-1, 0, 1].map((k) => ({ x: x + ax * k * 0.9, z: z + az * k * 0.9, r: 0.4 }))); }

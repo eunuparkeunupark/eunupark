@@ -510,6 +510,22 @@ test('world: 공지는 관리자만 쓰고 누구나 읽음, 건의는 누구나
   await assertSucceeds(deleteDoc(doc(admin, 'world_notices/n1')))
 })
 
+test('world: 방문 기록은 본인 줄만 만들고 last 만 늘림, 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  const v = { uid: 'u1', email: 'u1@x.com', handle: 'u1', name: 'J', at: 100, last: 100 }
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_visits/v1'), v))
+  await assertFails(setDoc(doc(user('u1'), 'world_visits/v2'), { ...v, uid: 'u2' }), '남인 척')
+  await assertFails(setDoc(doc(user('u1'), 'world_visits/v3'), { ...v, extra: 1 }), '다른 필드')
+  await assertSucceeds(updateDoc(doc(user('u1'), 'world_visits/v1'), { last: 200 }))
+  await assertFails(updateDoc(doc(user('u1'), 'world_visits/v1'), { last: 150 }), 'last 줄이기')
+  await assertFails(updateDoc(doc(user('u1'), 'world_visits/v1'), { name: 'K' }), '이름 바꾸기')
+  await assertFails(updateDoc(doc(user('u1'), 'world_visits/v1'), { at: 1 }), '들어온 시각 바꾸기')
+  await assertFails(updateDoc(doc(user('u2'), 'world_visits/v1'), { last: 300 }), '남의 기록')
+  await assertFails(getDoc(doc(user('u1'), 'world_visits/v1')), '일반 사용자는 못 읽음')
+  await assertSucceeds(getDoc(doc(admin, 'world_visits/v1')))
+  await assertSucceeds(deleteDoc(doc(admin, 'world_visits/v1')))
+})
+
 test('world: 빔프로젝터 사진·칠판 그림은 0~2번만, JPEG 문자열, 지우기는 올린 사람·관리자', async () => {
   const img = 'data:image/jpeg;base64,AAAA'
   await assertSucceeds(setDoc(doc(user('u1'), 'world_screens/0'), { uid: 'u1', name: 'J', img, ts: 1 }))

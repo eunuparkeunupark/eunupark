@@ -1,9 +1,9 @@
-// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표).
+// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World 방문 기록).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const AUTH = 'https://auth.eunupark.com';
 const $ = (id) => document.getElementById(id);
@@ -35,13 +35,15 @@ async function boot() {
 
 // ---- 화면 전환 (Manage / Plan)
 function route() {
-  const v = /^\/plan/.test(location.pathname) ? 'plan' : 'manage';
-  if (!/^\/(manage|plan)/.test(location.pathname)) history.replaceState(null, '', '/manage');
+  const v = /^\/plan/.test(location.pathname) ? 'plan' : /^\/world/.test(location.pathname) ? 'world' : 'manage';
+  if (!/^\/(manage|plan|world)/.test(location.pathname)) history.replaceState(null, '', '/manage');
   document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
+  $('v-world').hidden = v !== 'world';
   document.body.classList.toggle('plan-on', v === 'plan');
   if (v === 'manage') loadMembers();
+  else if (v === 'world') loadVisits();
   else openPlan();
 }
 function start() {
@@ -219,5 +221,40 @@ async function save() {
   } catch { /* 다음 변경 때 다시 시도 */ }
 }
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
+
+// ================= World =================
+// EP World 방문 기록(world_visits): 들어올 때 한 줄(at, 공원 이름), 1분마다 last 를 늘린다. 머문 시간 = last - at.
+let visits = [], vUser = '';
+const dur = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? '<1분' : m < 60 ? m + '분' : `${Math.floor(m / 60)}시간 ${m % 60}분`; };
+async function loadVisits() {
+  const msg = $('vmsg'), wrap = $('vwrap');
+  msg.hidden = true; $('vcount').textContent = '불러오는 중…';
+  try {
+    const { db } = await fbInit();
+    const snap = await getDocs(query(collection(db, 'world_visits'), orderBy('at', 'desc'), limit(500)));
+    visits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    console.warn('visits', e);
+    wrap.hidden = true; msg.hidden = false; $('vcount').textContent = ''; $('vsum').textContent = '';
+    msg.textContent = '기록을 불러오지 못했어요. Firestore 규칙(world_visits)이 게시됐는지 확인해 주세요.';
+    return;
+  }
+  wrap.hidden = false;
+  renderVisits();
+}
+function renderVisits() {
+  const now = Date.now(), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const today = visits.filter((v) => v.at >= d0.getTime());
+  $('vsum').textContent = `오늘 방문 ${today.length}번 · ${new Set(today.map((v) => v.uid)).size}명 · 총 ${dur(today.reduce((a, v) => a + Math.max(0, (v.last || v.at) - v.at), 0))}`;
+  const list = vUser ? visits.filter((v) => v.uid === vUser) : visits;
+  $('vcount').textContent = vUser ? `${list.length}번 (이 사람만, 다시 누르면 전체)` : `최근 ${visits.length}번`;
+  $('vrows').innerHTML = list.map((v) => {
+    const on = now - (v.last || 0) < 120000;
+    const acct = v.email || (v.handle ? '@' + v.handle : v.uid);
+    return `<tr><td>${esc(fmt(new Date(v.at).toISOString(), true))}</td><td>${on ? '<span class="dot" title="지금 접속 중"></span>' : ''}${esc(v.name || '')}</td><td><button class="link" data-u="${esc(v.uid)}">${esc(acct)}</button></td><td class="num">${esc(dur(Math.max(0, (v.last || v.at) - v.at)))}</td></tr>`;
+  }).join('');
+}
+$('vrows').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; vUser = vUser === b.dataset.u ? '' : b.dataset.u; renderVisits(); });
+$('vreload').addEventListener('click', loadVisits);
 
 boot();

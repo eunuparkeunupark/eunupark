@@ -69,3 +69,8 @@ body.plan-on main { padding: 0; }
 .state { min-height: 60vh; display: grid; place-items: center; text-align: center; color: #666; padding: 24px; }
 .state:empty { display: none; }
 .state b { display: block; color: #111; font-size: 18px; margin-bottom: 6px; }
+
+/* World 방문 기록 */
+.tbl .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fb36b;margin-right:7px;vertical-align:middle}
+.tbl button.link{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ccc;text-underline-offset:3px}
+.tbl button.link:hover{text-decoration-color:currentColor}

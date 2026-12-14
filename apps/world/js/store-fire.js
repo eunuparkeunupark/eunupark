@@ -20,6 +20,12 @@ export function fireStore(F, db, me) {
     players: (cb) => listen('players', F.query(col('world_players'), F.where('ts', '>', Date.now() - 60000)), (s) => cb(list(s)), () => cb([])),
     setPlayer: (row) => F.setDoc(F.doc(db, 'world_players', me.uid), { ...row, ts: Date.now() }).then(ok('presence'), fail('presence')),
     removePlayer: () => F.deleteDoc(F.doc(db, 'world_players', me.uid)).catch(() => {}),
+    // 방문 기록(world_visits, 관리자만 읽음): 입장할 때 한 줄 만들고 이후 last 만 늘린다. 규칙 미게시면 조용히 넘김
+    visitStart(name) {
+      const now = Date.now(), ref = F.doc(col('world_visits')); this._visit = ref;
+      return F.setDoc(ref, { uid: me.uid, email: String(me.email || '').slice(0, 200), handle: String(me.handle || '').slice(0, 40), name: String(name || '').slice(0, 80), at: now, last: now }).catch((e) => { console.warn('world: visit', e?.code || e); this._visit = null; });
+    },
+    visitTouch() { if (this._visit) F.updateDoc(this._visit, { last: Date.now() }).catch(() => {}); },
     signals: (cb) => listen('signals', F.query(col('world_signals'), F.where('to', '==', me.uid)), (s) => {
       for (const sig of sortSignals(s.docChanges().filter((ch) => ch.type === 'added').map((ch) => ({ id: ch.doc.id, ...ch.doc.data() })))) cb(sig);
     }),

@@ -645,6 +645,21 @@ service cloud.firestore {
         && request.resource.data.ts is number;
       allow delete: if waeAdmin();
     }
+    // 방문 기록: 본인 줄만 만들고(들어온 시각·이름), 이후엔 last(마지막 시각)만 늘린다. 관리자만 읽고 지움(admin.eunupark.com/world)
+    match /world_visits/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'at', 'last'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.at is number && request.resource.data.last is number
+        && request.resource.data.last >= request.resource.data.at;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
+    }
     match /world_suggestions/{id} {
       allow read, delete: if waeAdmin();
       allow create: if request.auth != null
