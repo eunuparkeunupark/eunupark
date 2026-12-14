@@ -43,6 +43,7 @@ import { buildBadminton, createBadminton } from './games/badminton.js';
 import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
 import { buildConcert, createConcert, concertGround, camLimit, SPOT, CONCERT } from './concert.js';
 import { buildPlayground, createSwings } from './swings.js';
+import { buildGolf, createGolf } from './golf.js';
 
 const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4, R = 0.42;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -77,6 +78,7 @@ export async function start(store) {
   const bxBuilt = buildBoxing(scene, map.statics);
   const ccBuilt = buildConcert(map.statics, scene);
   const pgBuilt = buildPlayground(map.statics, scene); // 그네·흔들의자(swings.js)
+  const gfBuilt = buildGolf(scene, map.statics); // 미니골프 9홀(golf.js)
   const city = buildCity(scene, map.statics);
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
@@ -252,7 +254,7 @@ export async function start(store) {
   let msgT = 0;
   ui.say = (t) => { ui.msg.textContent = t; ui.msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => (ui.msg.hidden = true), 1800); };
 
-  let arenas = [];
+  let arenas = [], golf = null, golfRel = false;
   let concert = null; // 콘서트장(js/concert.js), 아래에서 만든다
   let party = null, capture = null, panel = null, notice = null, projectors = null, boards = null, emote = null, bubbles = null; // 아래에서 만든다
   const active = () => arenas.find((a) => a.playing) || null;
@@ -324,8 +326,8 @@ export async function start(store) {
       noLock: in3d, // 책상 게임 중 첫 클릭은 잠그지 않고 바로 고르기(끌면 둘러보기)
       tap: (x, y) => { if (concert?.performing) { const r = canvas.getBoundingClientRect(); concert.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); return; } if (!in3d()) return; const r = canvas.getBoundingClientRect(); table.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); },
       jump: (src) => { if (P.stunT > 0) return; if (concert?.performing || P.flyMode || P.bike != null) return; if (P.back != null) { getOffBack(); return; } const a = active(); if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src, alt) => { if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
-      release: (src, moved) => { if (boardRel) { boardRel = false; boards.release(); return; } if (concert?.performing) return; if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
+      press: (src, alt) => { if (golf && !active() && !P.sit && golf.startClick()) { golfRel = true; return; } if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
+      release: (src, moved) => { if (golfRel) { golfRel = false; return; } if (boardRel) { boardRel = false; boards.release(); return; } if (concert?.performing) return; if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
       crossR: () => { const a = active(); if (a) a.cross(1); else if (emote) emote.toggle(); }, /* 경기 밖에서 E 는 이모트 */
@@ -378,6 +380,7 @@ export async function start(store) {
     createBasketball({ ...ctx, padObjs: map.court.pads, doors: map.court.doors }),
     createBadminton({ ...ctx, built: bdBuilt }),
     createBoxing({ ...ctx, built: bxBuilt }),
+    (golf = createGolf({ ...ctx, built: gfBuilt, win, sound })),
   ];
   swings = createSwings({ built: pgBuilt, me, net, sound });
   concert = createConcert({ scene, camera, net, me, built: ccBuilt, menuRoot: $('cc'), onMic: () => paintMic(), say: (t) => ui.say(t), unlock: () => controls.unlock(), relock: () => controls.relock() });

@@ -14,6 +14,7 @@ import { K, SDX } from './layout.js';
 import { concertClear, onStage } from './concert.js';
 import { nearPlay, SPOTS } from './swings.js';
 import { buildPond } from './pond.js';
+import { onGolf } from './golf.js';
 import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
@@ -236,6 +237,7 @@ export function buildMap(scene) {
     if (((x - POND.x) / (POND.rx + 1.5 + m)) ** 2 + ((z - POND.z) / (POND.rz + 1.5 + m)) ** 2 < 1) return true;
     if (x > 82.4 - m && z > SPORTS.z0 - m && z < SPORTS.z1 + m) return true;
     if (onStage(x, z, m)) return true; // 콘서트 무대(concert.js)
+    if (onGolf(x, z, Math.max(0, m))) return true; // 미니골프(golf.js)
     if (m >= 0 && nearPlay(x, z, m + 1)) return true; // 그네·흔들의자(swings.js). 풀은 그 아래에도 난다
     for (const [px, pz, w] of pathPts) if ((x - px) ** 2 + (z - pz) ** 2 < (w + 0.8 + m) ** 2) return true;
     const ax = Math.abs(x), az = Math.abs(z); // 둘레길

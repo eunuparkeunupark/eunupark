@@ -116,6 +116,14 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const str = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, side: THREE.DoubleSide })); str.position.y = 0.36; r.add(str);
       r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       handR.add(r); gear.push(r);
+    } else if (kind === 'putter') { // 미니골프 퍼터: 손에서 아래로 긴 막대 + 헤드(색 = 내 공 색 띠)
+      const r = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.72, 6), mat('#9aa3ad', { flat: false, rough: 0.3 })); shaft.position.y = -0.36; r.add(shaft);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 8), mat('#222222', { flat: false })); grip.position.y = -0.04; r.add(grip);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.035, 0.04), mat('#c9ced4', { flat: false, rough: 0.25 })); head.position.set(0.03, -0.73, 0); r.add(head);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.037, 0.042), mat(color, { flat: false })); band.position.set(0.0, -0.73, 0); r.add(band);
+      r.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      handR.add(r); gear.push(r);
     }
   }
 
@@ -210,6 +218,12 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       } else { feedT = 0; if (can) can.visible = false; }
       // 책상 게임: 카드 내기·알 두기 — 오른팔을 책상 쪽으로 뻗는다
       if (st.pose === 'deal') { rx = -1.3; rz = 0.1; }
+      // 미니골프 퍼팅: 두 손을 모아 아래 앞으로, 스윙 카운터가 바뀌면 뒤로 뺐다가 앞으로 민다
+      if (st.pose === 'putt') {
+        let off = 0; if (A.swingT > 0) { const u = 1 - A.swingT / 0.32; off = u < 0.45 ? (u / 0.45) * 0.45 : 0.45 - ((u - 0.45) / 0.55) * 0.8; }
+        rx = -0.42 + off; rz = -0.32; lx = -0.42 + off; lz = 0.32;
+        body.rotation.x = 0.22;
+      }
       // 과일 먹기: 오른손을 입으로 가져가 세 번 베어 문다
       if (st.pose === 'eat') { A.eatT = (A.eatT || 0) + dt; const b = Math.max(0, Math.sin(A.eatT * Math.PI * 2 / 0.5)); rx = -2.5 + b * 0.25; rz = -0.55; }
       else A.eatT = 0;

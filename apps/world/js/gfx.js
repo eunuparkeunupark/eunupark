@@ -86,6 +86,9 @@ export function bake(root, scene) {
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: o.material, cast: o.castShadow, list: [] }));
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (o.matrixWorld.determinant() < 0) { // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
+      for (const n of Object.keys(geo.attributes)) { const at = geo.attributes[n], k = at.itemSize, arr = at.array; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const i1 = (t + 1) * k + c, i2 = (t + 2) * k + c, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v; } }
+    }
     for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'aTree'].includes(n)) geo.deleteAttribute(n);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
