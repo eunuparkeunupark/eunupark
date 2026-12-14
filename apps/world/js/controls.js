@@ -43,8 +43,9 @@ export function createControls({ canvas, touchRoot, on }) {
   const drags = new Map();
   canvas.addEventListener('pointerdown', (e) => {
     I.px = e.clientX; I.py = e.clientY;
-    if (e.pointerType === 'touch' && I.touch && e.clientX < innerWidth * 0.4) return; // 왼쪽은 조이스틱 자리
-    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: e.pointerType });
+    const tch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    if (tch && I.touch && e.clientX < innerWidth * 0.4 && !(on.noJoy && on.noJoy())) return; // 왼쪽은 조이스틱 자리(책상 게임 중엔 판을 톡 할 수 있게 비움)
+    drags.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button, type: tch ? 'touch' : e.pointerType });
     try { canvas.setPointerCapture?.(e.pointerId); } catch {}
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     if (e.pointerType === 'mouse' && !I.locked && lockable && !I.touch && !(on.noLock && on.noLock())) { // 책상 게임 중에는 잠그지 않고 누른 자리를 조준(끌면 둘러보기) // 첫 클릭은 마우스 잠금만(Hit 아님)
@@ -58,7 +59,7 @@ export function createControls({ canvas, touchRoot, on }) {
     if (!I.locked) { I.px = e.clientX; I.py = e.clientY; }
     const d = drags.get(e.pointerId); if (!d || I.locked) return;
     const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
-    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) { d.moved = true; if (d.type === 'mouse' && d.btn === 0) on.cancel && on.cancel('mouse'); }
+    if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > (d.type === 'touch' ? 12 : 6)) { d.moved = true; if (d.type === 'mouse' && d.btn === 0) on.cancel && on.cancel('mouse'); }
     if (!d.moved) return;
     const k = d.type === 'touch' ? 0.006 : 0.0045;
     I.yaw -= dx * k * prefs.sens; I.pitch -= dy * k * prefs.sens * (prefs.invY ? -1 : 1);

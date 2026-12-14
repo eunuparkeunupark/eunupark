@@ -3,7 +3,6 @@
 // 꼬리·지느러미는 JS 로 돌리고, 휘는 몸(돌고래·상어·곰치)·흔들리는 해초·촉수·가오리 날개는 정점 셰이더(uT)로.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { mustacheGeo } from './cat.js';
 import { rng } from './gfx.js';
 
 // 셰이더 시간: 628.3초(=2π·100)마다 되돌아가며, 셰이더 주파수는 0.01 의 배수만 써서 끊기지 않는다
@@ -140,14 +139,22 @@ export function makeFish(spec) {
   // 눈(+ 흰 눈테), 수염
   const ey = H * 0.1, ez = L * 0.28, ex = (T / 2) * Math.sqrt(Math.max(0.05, 1 - (ey / (H / 2)) ** 2 - (ez / (L / 2)) ** 2));
   eyes(g, ex, ey, ez, (spec.eye || 0.075) * L, spec.ring ? 1.75 : 0);
-  if (spec.mus) g.add(mesh(merge([-1, 1].map((s) => {
-    const w = L * 0.13, my = -H * 0.14, mz = L * 0.34, mx = (T / 2) * Math.sqrt(Math.max(0.05, 1 - (my / (H / 2)) ** 2 - (mz / (L / 2)) ** 2));
-    return mustacheGeo(w, w * 0.25, 0, () => 0).rotateY(s * Math.PI / 2 - s * 0.45).translate(s * mx, my, mz);
-  })), BLACK));
+  if (spec.mus) { // 콧수염: 주둥이 앞을 가로지르는 카이저(핸들바) 수염 하나. 가운데 살짝 처지고 양끝이 위로 말림, 얼굴 면에 붙음
+    const on = (n, m, out = 0.014) => new THREE.Vector3(n * T / 2, m * H / 2, (L / 2) * Math.sqrt(Math.max(0.02, 1 - n * n - m * m)) + L * out);
+    const half = [[0.0, -0.3], [0.22, -0.34], [0.45, -0.31], [0.64, -0.2], [0.74, -0.05], [0.68, 0.06], [0.58, 0.02]];
+    const pts = [...half.slice(1).reverse().map(([n, m]) => on(-n, m)), ...half.map(([n, m]) => on(n, m))];
+    const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, L * 0.022, 7, false);
+    // 끝으로 갈수록 가늘게(가운데 굵게): 관 정점을 곡선 쪽으로 당긴다
+    { const p = tg.attributes.position, seg = 48, ring = 8, c = new THREE.Vector3(), v = new THREE.Vector3(), cv = new THREE.CatmullRomCurve3(pts);
+      for (let i = 0; i <= seg; i++) { const u = i / seg, k = 0.35 + 0.65 * Math.sin(Math.PI * u) ** 0.7; cv.getPointAt(u, c);
+        for (let j = 0; j < ring; j++) { const q = i * ring + j; v.fromBufferAttribute(p, q).sub(c).multiplyScalar(k).add(c); p.setXYZ(q, v.x, v.y, v.z); } }
+      tg.computeVertexNormals(); }
+    g.add(mesh(tg, BLACK));
+  }
   g.userData.anim = (t, spd) => { // 빠를수록 꼬리를 빨리, 크게
-    const f = 7 + Math.min(10, spd * 9), a = 0.28 + Math.min(0.3, spd * 0.25);
+    const f = 2.6 + Math.min(3, spd * 2.5), a = 0.32 + Math.min(0.3, spd * 0.25); // 천천히 크게
     tail.rotation.y = Math.sin(t * f + (spec.ph || 0)) * a; body.rotation.y = -Math.sin(t * f + (spec.ph || 0)) * 0.06;
-    for (const fn of fins) fn.rotation.y = fn.userData.s * (0.45 + Math.sin(t * 6 + fn.userData.s) * 0.35);
+    for (const fn of fins) fn.rotation.y = fn.userData.s * (0.45 + Math.sin(t * 2.5 + fn.userData.s) * 0.35);
   };
   return g;
 }
@@ -186,7 +193,7 @@ export function makeDolphin() { // 그림의 회색 웃는 돌고래(벨루가�
   const eye = [-1, 1].map((s) => new THREE.SphereGeometry(0.045, 12, 10).scale(0.5, 1, 1).translate(s * R * 0.66, R * 0.12, L * 0.33));
   const smile = [-1, 1].map((s) => smileGeo([[s * R * 0.5, -R * 0.12, L * 0.47], [s * R * 0.7, -R * 0.3, L * 0.39], [s * R * 0.78, -R * 0.2, L * 0.33]], 0.017));
   const g = bentBody([[body, gray], [beak, gray], [fluke, dark], [dorsal, dark], ...pec.map((p) => [p, dark]), ...eye.map((e) => [e, black]), ...smile.map((s) => [s, black])], L, 'y', u);
-  g.userData.anim = (t, spd) => { u.uW.value = 2.2 + Math.min(2.5, spd * 1.4); u.uA.value = 0.08 + Math.min(0.1, spd * 0.06); };
+  g.userData.anim = (t, spd) => { u.uW.value = 1.3 + Math.min(1.5, spd * 0.85); u.uA.value = 0.08 + Math.min(0.1, spd * 0.06); };
   return g;
 }
 export function makeShark() {
@@ -201,7 +208,7 @@ export function makeShark() {
   const eye = [-1, 1].map((s) => new THREE.SphereGeometry(0.035, 12, 10).scale(0.5, 1, 1).translate(s * R * 0.55, R * 0.18, L * 0.34));
   const smile = [-1, 1].map((s) => smileGeo([[s * R * 0.25, -R * 0.42, L * 0.44], [s * R * 0.5, -R * 0.5, L * 0.38], [s * R * 0.62, -R * 0.38, L * 0.34]], 0.012));
   const g = bentBody([[body, skin], [dorsal, fin], [tailF, fin], ...pec.map((p) => [p, fin]), ...eye.map((e) => [e, black]), ...smile.map((s) => [s, black])], L, 'x', u);
-  g.userData.anim = (t, spd) => { u.uW.value = 2.4 + Math.min(2, spd * 1.2); };
+  g.userData.anim = (t, spd) => { u.uW.value = 1.4 + Math.min(1.2, spd * 0.7); };
   return g;
 }
 export function makeTurtle() {
@@ -262,7 +269,7 @@ export function makeSchool(n, color, size, box, seed) {
       if (scareT > 0) { const d = p0.distanceTo(scared); if (d < 2.5) { const k = (2.5 - d) * scareT; p1.sub(p0).multiplyScalar(1); p0.addScaledVector(p0.clone().sub(scared).normalize(), k); p1.add(p0); } }
       clampB(p0);
       const dx = p1.x - p0.x, dy = p1.y - p0.y, dz = p1.z - p0.z;
-      e.set(Math.atan2(-dy, Math.hypot(dx, dz)) * 0.6, Math.atan2(dx, dz) + Math.sin(t * 14 + f.p) * 0.12, 0, 'YXZ'); q.setFromEuler(e);
+      e.set(Math.atan2(-dy, Math.hypot(dx, dz)) * 0.6, Math.atan2(dx, dz) + Math.sin(t * 6 + f.p) * 0.12, 0, 'YXZ'); q.setFromEuler(e);
       M.compose(p0, q, s1); im.setMatrixAt(i, M); ie.setMatrixAt(i, M);
     }
     im.instanceMatrix.needsUpdate = ie.instanceMatrix.needsUpdate = true;

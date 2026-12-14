@@ -284,7 +284,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     // 내 책상이 3D 게임 중인지(시점 자동 전환·클릭 가로채기)
     in3d() { const d = myDesk(); return d >= 0 && is3d(fresh(d)); },
     // 3D 게임을 시작할 때 고개 각도: 끝말잇기는 건너편 사람 머리 위 카드가 보이게 거의 앞을, 나머지는 책상을 내려다본다
-    pitch3d() { const d = myDesk(), p = d >= 0 ? fresh(d) : null; return p && GAMES[p.game]?.card ? -0.1 : -0.55; },
+    pitch3d() { const d = myDesk(), p = d >= 0 ? fresh(d) : null; return p && GAMES[p.game]?.card ? -0.1 : p && (p.game === 'chess' || p.game === 'omok') ? -0.8 : -0.55; },
     // 조준(ndc: -1..1)한 물건 강조. 무언가 조준하고 있으면 true
     hover(ndc) { const d = myDesk(); return t3.hover(d >= 0 && is3d(fresh(d)) ? d : -1, ndc); },
     // 클릭: 조준한 물건이 있으면 그 입력을 보내고 true(Hit·던지기는 하지 않는다)
@@ -297,13 +297,7 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     // 카드 게임에서 지금 내 차례인가(1인칭 손 빨간 테두리)
     myTurn3d() { const d = myDesk(); return d >= 0 && t3.myTurn(fresh(d)); },
     // 오목: 책상 바로 위에서 판을 내려다보는 카메라(내 의자가 화면 아래)
-    overhead() {
-      const d = myDesk(), p = d >= 0 ? fresh(d) : null; if (!(p && (p.game === 'omok' || p.game === 'chess') && is3d(p))) return null;
-      const q = seatInfo.get(P.sit), C = desks[d]; if (!q) return null;
-      // 체스는 기물 모양이 보이게 내 의자 쪽에서 비스듬히(약 30도) 더 가까이
-      if (p.game === 'chess') return { pos: [C.x - Math.sin(q.ry) * 0.8, 0.8 + 1.35, C.z - Math.cos(q.ry) * 0.8], look: [C.x, 0.8, C.z + 0], up: [Math.sin(q.ry), 0, Math.cos(q.ry)], fov: 50 };
-      return { pos: [C.x, 0.8 + 2.35, C.z], look: [C.x, 0.8, C.z], up: [Math.sin(q.ry), 0, Math.cos(q.ry)], fov: 50 };
-    },
+    overhead() { return null; }, // 체스·오목도 1인칭(책상을 내려다보는 시점)
     host: hostOf,
     t3,
   };

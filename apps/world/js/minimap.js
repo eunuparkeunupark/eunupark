@@ -1,4 +1,5 @@
-// 미니맵(오른쪽 아래, N 키·오른쪽 위 지도 버튼). 내가 가운데, 내가 보는 방향이 위(heading-up).
+// 미니맵(오른쪽 아래, N 키·오른쪽 위 지도 버튼). 누를 때마다 끔 → 작은 미니맵 → 화면 가득 전체 지도(북쪽 위) → 끔.
+// 작은 미니맵은 내가 가운데, 내가 보는 방향이 위(heading-up).
 // 바탕은 실제 3D 공원(합친 정적 물체·물·바닥)을 바로 위에서 정사영으로 한 번 찍어(낮 조명 고정, 사람·차·구름 빼고) 큰 캔버스에 두고,
 // 매번 돌려서 붙인다(찍기 전에는 단순 도형 바탕). 그 위에 울타리 선, 장소 이름(늘 똑바로), 내 시야 부채꼴.
 // 사람은 faceicon.js 얼굴(머리 모양·머리색 + 겉옷 색 테두리, 파티원 초록) + 위에 이름(겹치면 생략). invisible(iv) 인 사람은 그리지 않는다.
@@ -11,8 +12,8 @@ const PPM = MOB ? 3 : 6;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
 const KEY = 'epw.map';
 
-export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null }) {
-  const park = map.park, EX = 172, EZ = 150; // 그릴 범위(울타리 밖 건물까지)
+export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, onBig = null }) {
+  const park = map.park, EX = 196, EZ = 150; // 그릴 범위(울타리 밖 건물까지)
   const bg = document.createElement('canvas'); bg.width = EX * 2 * PPM; bg.height = EZ * 2 * PPM;
   const b = bg.getContext('2d');
   const X = (x) => (x + EX) * PPM, Z = (z) => (z + EZ) * PPM;
@@ -88,19 +89,68 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   }
 
   const cv = root.querySelector('canvas'), c = cv.getContext('2d');
-  let on = (() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } })(), last = 0;
-  const paint = () => { root.hidden = !on; btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on)); };
+  // 전체 지도(화면 가득): 어두운 바탕 위에 북쪽이 위인 지도 한 장
+  const big = document.createElement('div'); big.id = 'bigmap'; big.hidden = true;
+  big.innerHTML = '<canvas></canvas><button type="button" class="bm-x" aria-label="Close map">×</button>';
+  document.body.appendChild(big);
+  const bcv = big.querySelector('canvas'), bc = bcv.getContext('2d');
+  big.querySelector('.bm-x').addEventListener('click', (e) => { e.preventDefault(); api.setMode(0); });
+  big.addEventListener('click', (e) => { if (e.target === big) api.setMode(0); });
+  let mode = (() => { try { return localStorage.getItem(KEY) === '1' ? 1 : 0; } catch { return 0; } })(), last = 0, lastBig = 0;
+  const paint = () => { root.hidden = mode !== 1; big.hidden = mode !== 2; btn.classList.toggle('on', mode > 0); btn.setAttribute('aria-pressed', String(mode > 0)); };
   paint();
   btn.addEventListener('click', (e) => { e.preventDefault(); api.toggle(); });
+  addEventListener('keydown', (e) => { if (mode === 2 && e.key === 'Escape') api.setMode(0); });
+
+  function drawBig(me, fx, fz, people) {
+    const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(bcv.clientWidth * dpr), H = Math.round(bcv.clientHeight * dpr);
+    if (!W || !H) return;
+    if (bcv.width !== W || bcv.height !== H) { bcv.width = W; bcv.height = H; }
+    const s = Math.min(W / bg.width, H / bg.height), ox = (W - bg.width * s) / 2, oy = (H - bg.height * s) / 2;
+    const P = (x, z) => [ox + X(x) * s, oy + Z(z) * s], k = PPM * s;
+    bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, W, H);
+    bc.save(); bc.beginPath(); bc.roundRect(ox, oy, bg.width * s, bg.height * s, 14 * dpr); bc.clip();
+    bc.drawImage(bg, ox, oy, bg.width * s, bg.height * s); bc.restore();
+    bc.lineWidth = 2 * dpr; bc.strokeStyle = 'rgba(255,255,255,.85)'; bc.beginPath(); bc.roundRect(ox, oy, bg.width * s, bg.height * s, 14 * dpr); bc.stroke();
+    // 장소 이름
+    bc.font = `700 ${Math.round(Math.max(11, 13 * dpr))}px Inter,'Asta Sans',system-ui,sans-serif`; bc.textAlign = 'center'; bc.textBaseline = 'middle'; bc.lineJoin = 'round';
+    for (const l of labels) { const [x, y] = P(l.x, l.z); bc.lineWidth = 3.5 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; bc.strokeText(l.n, x, y); bc.fillStyle = '#1d2024'; bc.fillText(l.n, x, y); }
+    // 사람
+    const fr = Math.max(8 * dpr, k * 1.6), fs = Math.round(Math.max(10, 11 * dpr));
+    bc.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; bc.textBaseline = 'bottom';
+    for (const p of people) {
+      const [x, y] = P(p.x, p.z);
+      drawHead(bc, x, y, fr, p.look, p.uid, p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, fr * 0.24) } : {});
+      if (p.name) { const t = p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name; bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(16,18,22,.85)'; bc.strokeText(t, x, y - fr * 1.15); bc.fillStyle = p.party ? '#9ff0c0' : '#fff'; bc.fillText(t, x, y - fr * 1.15); }
+    }
+    // 나: 흰 테두리 얼굴 + 보는 방향 화살표
+    const [mx, my] = P(me.x, me.z), a = Math.atan2(fz, fx), r = fr * 1.25;
+    bc.save(); bc.translate(mx, my); bc.rotate(a);
+    bc.beginPath(); bc.moveTo(r * 2.1, 0); bc.lineTo(r * 1.2, -r * 0.7); bc.lineTo(r * 1.2, r * 0.7); bc.closePath(); bc.fillStyle = '#fff'; bc.fill(); bc.lineWidth = 1.5 * dpr; bc.strokeStyle = 'rgba(0,0,0,.35)'; bc.stroke();
+    bc.restore();
+    drawHead(bc, mx, my, r, me.look, me.uid, { ring: '#ffffff' });
+    bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(16,18,22,.85)'; bc.strokeText(me.name || 'Me', mx, my - r * 1.2); bc.fillStyle = '#fff'; bc.fillText(me.name || 'Me', mx, my - r * 1.2);
+    // 북쪽
+    bc.textBaseline = 'middle'; const nx = ox + bg.width * s - 26 * dpr, ny = oy + 26 * dpr;
+    bc.beginPath(); bc.arc(nx, ny, 14 * dpr, 0, Math.PI * 2); bc.fillStyle = 'rgba(22,24,29,.85)'; bc.fill();
+    bc.fillStyle = '#fff'; bc.font = `800 ${13 * dpr}px Inter,system-ui,sans-serif`; bc.fillText('N', nx, ny + 0.5);
+  }
 
   const api = {
-    get on() { return on; },
-    toggle() { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch {} paint(); last = 0; },
+    get on() { return mode > 0; },
+    get mode() { return mode; },
+    setMode(m) {
+      const was = mode; mode = m; if (m < 2) try { localStorage.setItem(KEY, m === 1 ? '1' : '0'); } catch {}
+      paint(); last = 0; lastBig = 0;
+      if ((was === 2) !== (m === 2)) onBig && onBig(m === 2);
+    },
+    toggle() { api.setMode((mode + 1) % 3); },
     // me: {x, z, look}, fx·fz: 내가 보는 방향(카메라), people: [{x, z, look}]
     update(now, me, fx, fz, people) {
-      if (!on || now - last < 100) return; last = now;
+      if (!mode || now - last < 100) return; last = now;
       // 3D 가 다 들어선 뒤 한 번, 늦게 읽힌 텍스처를 위해 한 번 더
-      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; snapshot(); }
+      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; snapshot(); lastBig = 0; }
+      if (mode === 2) { if (now - lastBig > 190) { lastBig = now; drawBig(me, fx, fz, people); } return; }
       const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr);
       if (!W) return;
       if (cv.width !== W) { cv.width = W; cv.height = W; }

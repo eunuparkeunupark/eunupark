@@ -5,34 +5,62 @@ import * as THREE from 'three';
 import { Q } from './quality.js';
 import { NOW } from './daytime.js';
 import { makeFolk, stride } from './v/folk.js';
-import { lookOf } from './avatar.js';
+import { dress } from './look.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { rng } from './gfx.js';
 import { STREET, SIG_T } from './city.js';
 
 const S = 2.0;
 const npcMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
-// Folk 를 부위별(몸·팔·발)로 합친 가벼운 사람: 메시 5개
+// 행인 옷차림: 손으로 맞춘 코디(look.js 필드). 받는 머리(lib:)는 쓰지 않고 직접 만든 머리만 → 스타일·색마다 캐시를 같이 쓴다
+// hs 1 버즈·2 뽀글·3 올빽·4 가르마·5 뾰족·6 생머리·7 똥머리·8 포니 / top 0 티·2 후드·3 셔츠·5 맨투맨·6 터틀넥·7 폴로
+// bot 0 청바지·1 치마·3 슬랙스·4 조거·5 반바지 / ow 1 트렌치·2 패딩·3 가디건·4 점퍼·5 블레이저·6 데님·7 야구점퍼
+// 색: 0 빨강 1 파랑 2 보라 3 노랑 4 초록 5 흰 6 회 7 검정 8 커피 9 카멜 10 네이비 11 올리브 12 크림
+const NPC_LOOKS = [
+  { hs: 4, hc: 2, top: 3, tc: 5, bot: 3, bc: 10, ow: 5, oc: 9 },
+  { hs: 6, hc: 4, fr: 1, ln: 1, top: 6, tc: 12, bot: 1, bc: 7, ow: 1, oc: 9 },
+  { hs: 1, hc: 4, top: 2, tc: 6, bot: 4, bc: 7 },
+  { hs: 7, hc: 3, fr: 2, top: 0, tc: 5, bot: 0, bc: 1, ow: 3, oc: 12, ew: 3, ec: 1 },
+  { hs: 2, hc: 4, top: 7, tc: 4, bot: 5, bc: 9 },
+  { hs: 3, hc: 2, top: 6, tc: 7, bot: 3, bc: 6, ow: 5, oc: 6, bd: 1 },
+  { hs: 8, hc: 1, fr: 0, ln: 1, top: 5, tc: 12, bot: 0, bc: 1, ow: 4, oc: 11 },
+  { hs: 5, hc: 1, top: 0, tc: 7, bot: 0, bc: 1, ow: 7, oc: 0, ew: 1 },
+  { hs: 6, hc: 2, fr: 0, ln: 0, top: 3, tc: 5, bot: 1, bc: 10, ow: 3, oc: 9 },
+  { hs: 4, hc: 4, top: 5, tc: 10, bot: 3, bc: 9, ew: 4 },
+  { hs: 7, hc: 4, fr: 1, ln: 1, top: 0, tc: 5, bot: 1, bc: 0 },
+  { hs: 3, hc: 0, top: 3, tc: 5, bot: 3, bc: 7, ow: 1, oc: 7, ew: 2 },
+  { hs: 8, hc: 2, fr: 2, ln: 0, top: 2, tc: 12, bot: 4, bc: 6 },
+  { hs: 2, hc: 2, top: 0, tc: 3, bot: 0, bc: 1, ow: 6, oc: 10, bd: 3 },
+  { hs: 1, hc: 2, top: 7, tc: 5, bot: 3, bc: 10, ow: 2, oc: 11 },
+  { hs: 6, hc: 3, fr: 2, ln: 1, top: 5, tc: 6, bot: 0, bc: 1, ow: 4, oc: 7 },
+  { hs: 4, hc: 3, top: 6, tc: 8, bot: 3, bc: 12, ow: 1, oc: 12, ew: 3, ec: 0 },
+  { hs: 8, hc: 4, fr: 1, ln: 1, top: 7, tc: 2, bot: 1, bc: 6 },
+];
+// Folk 에 옷을 입히고 부위별(몸·팔·발)로 합친 가벼운 사람: 메시 5개(색은 정점 색으로, 머리 명암 같은 원래 정점 색은 곱함)
 function makeNPC(seed) {
-  const look = lookOf('npc' + seed);
-  const f = makeFolk({ torso: look.torso, hair: look.hair, glasses: look.glasses });
+  const h = Math.imul(seed + 7, 2654435761) >>> 0, look = NPC_LOOKS[h % NPC_LOOKS.length];
+  const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   f.head.position.y = 0.62;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
+  dress(f, look);
   f.root.updateMatrixWorld(true);
   const bake = (part, skip) => {
     const inv = new THREE.Matrix4().copy(part.matrixWorld).invert(), list = [], drop = [];
     part.traverse((o) => {
-      if (!o.isMesh) return;
-      for (let p = o; p && p !== part; p = p.parent) if (skip.includes(p)) return;
+      if (!o.isMesh || o.isInstancedMesh) return;
+      for (let p = o; p && p !== part; p = p.parent) if (skip.includes(p) || !p.visible) return;
+      if (!o.visible) { drop.push(o); return; }
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      const vc = o.material.vertexColors && g.attributes.color ? g.attributes.color : null;
       for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+      if (!g.attributes.normal) g.computeVertexNormals();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-      const c = (o.material.color || new THREE.Color('#ffffff')), arr = new Float32Array(g.attributes.position.count * 3);
-      for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
+      const c = (o.material.color || new THREE.Color('#ffffff')), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const k = vc ? [vc.getX(i), vc.getY(i), vc.getZ(i)] : null; arr[i * 3] = c.r * (k ? k[0] : 1); arr[i * 3 + 1] = c.g * (k ? k[1] : 1); arr[i * 3 + 2] = c.b * (k ? k[2] : 1); }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); list.push(g); drop.push(o);
     });
     for (const o of drop) o.parent.remove(o);
-    const m = new THREE.Mesh(mergeGeometries(list), npcMat); m.castShadow = true; part.add(m);
+    if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), npcMat); m.castShadow = true; part.add(m); }
   };
   bake(f.body, [f.armL, f.armR]); bake(f.armL, []); bake(f.armR, []);
   for (const ft of [f.footL, f.footR]) { // 발은 메시 하나라 색만 입혀 공용 재질로
@@ -127,7 +155,7 @@ export function createStreet({ scene, city, mobile }) {
   // 점원(PC): 카운터 뒤를 천천히 오간다
   const clerks = !Q.clerks ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-  return {
+  return { people,
     update(t, dt, cam) {
       const now = Date.now() / 1000;
       for (const d of doors) d.want = 0;

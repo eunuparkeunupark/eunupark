@@ -1,10 +1,11 @@
-// 파티: 사람을 바라보고 P 를 0.6초 꾹(모바일은 그 사람을 길게 누르기) → 초대(P2P 'pty' {a:'inv', pid}).
+// 파티: 오른쪽 위 파티 버튼 또는 P → 왼쪽 위 접속자 목록 이름 옆에 + 가 뜨고, 누르면 초대(P2P 'pty' {a:'inv', pid}).
+// 다시 P·Esc·버튼으로 닫음(picking). 목록은 main.js 의 drawPeople 이 state(uid) 로 + / ✓ / … 를 그림.
 // 받은 사람은 오른쪽 위 프로필 아래 초대 카드에서 Y 수락 / X 거절(20초 뒤 사라짐, 모바일은 버튼).
 // 같은 파티 id(P2P 상태 py)인 사람이 파티원(최대 6명): 프로필 아래 큰 얼굴 + 이름, 말하면 테두리 초록.
-// 파티원 목소리는 거리와 상관없이 크게(main.js 의 mixAudio 콜백이 isMember 로 1.0). 파티 칸의 × 또는 사람을 안 보고 P 꾹 = 나가기.
+// 파티원 목소리는 거리와 상관없이 크게(main.js 의 mixAudio 콜백이 isMember 로 1.0). 파티 칸의 × = 나가기.
 import { drawHead, faceicon } from './faceicon.js';
 
-const HOLD = 0.6, MAX = 6;
+const MAX = 6;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 얼굴은 미니맵·접속자 목록과 같은 아이콘(faceicon.js). 테두리는 CSS(--c = 겉옷 색, 말하면 초록)
 export function drawFace(cv, lk, uid) {
@@ -12,13 +13,12 @@ export function drawFace(cv, lk, uid) {
   return drawHead(c, W / 2, W / 2, W / 2, lk, uid, { ring: false });
 }
 
-export function createParty({ net, me, nameOf, lookOf, pickTarget, say, blocked, presence }) {
-  let pid = null, alone = 0, holdT = 0, holdTo = null, pending = new Map(); // pending: 내가 보낸 초대 uid → pid
+export function createParty({ net, me, nameOf, lookOf, say, blocked, presence, btn, onPick }) {
+  let pid = null, alone = 0, picking = false; const pending = new Map(); // pending: 내가 보낸 초대 uid → {id, at}
   const invites = new Map(); // 받은 초대 uid → {pid, at, el}
   const box = document.createElement('div'); box.id = 'party'; document.body.appendChild(box);
   const list = document.createElement('div'); list.className = 'pt-list'; box.appendChild(list);
   const inv = document.createElement('div'); inv.className = 'pt-inv'; box.appendChild(inv);
-  const ring = document.createElement('div'); ring.id = 'ptHold'; ring.hidden = true; document.body.appendChild(ring);
   const rows = new Map(); // uid → {el, cv, look}
 
   const members = () => { if (!pid) return []; const a = []; for (const [uid, r] of net.remote) if (r.py === pid && !r.iv) a.push(uid); return a; };
@@ -30,7 +30,7 @@ export function createParty({ net, me, nameOf, lookOf, pickTarget, say, blocked,
     if (!uid || isMember(uid)) return;
     if (members().length + 1 >= MAX) { say('Party is full'); return; }
     const id = pid || me.uid + '-' + Date.now().toString(36);
-    pending.set(uid, id); net.send(uid, { t: 'pty', a: 'inv', pid: id });
+    pending.set(uid, { id, at: performance.now() }); net.send(uid, { t: 'pty', a: 'inv', pid: id });
     say(`Invited ${nameOf(uid)}`);
   }
   function answer(uid, yes) {
@@ -53,30 +53,34 @@ export function createParty({ net, me, nameOf, lookOf, pickTarget, say, blocked,
     if (m.t !== 'pty' || typeof m.pid !== 'string') return;
     const id = m.pid.slice(0, 64);
     if (m.a === 'inv') { if (pid && pid === id) return; showInvite(uid, id); }
-    else if (m.a === 'yes' && pending.get(uid) === id) { pending.delete(uid); if (pid !== id) setPid(id); say(`${nameOf(uid)} joined the party`); }
-    else if (m.a === 'no' && pending.get(uid) === id) { pending.delete(uid); say(`${nameOf(uid)} declined`); }
+    else if (m.a === 'yes' && pending.get(uid)?.id === id) { pending.delete(uid); if (pid !== id) setPid(id); say(`${nameOf(uid)} joined the party`); }
+    else if (m.a === 'no' && pending.get(uid)?.id === id) { pending.delete(uid); say(`${nameOf(uid)} declined`); }
   }
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   addEventListener('keydown', (e) => {
     if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (invites.size && (k === 'y' || k === 'x')) { const uid = [...invites.keys()].pop(); answer(uid, k === 'y'); e.preventDefault(); return; }
-    if (k === 'p' && !e.repeat && !blocked()) { holdT = 0.0001; holdTo = pickTarget(null); }
+    if (k === 'escape' && picking) { setPicking(false); return; }
+    if (k === 'p' && !e.repeat && (picking || !blocked())) { e.preventDefault(); setPicking(!picking); }
   });
-  addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'p') { holdT = 0; ring.hidden = true; } });
-  // 모바일: 사람을 길게 누르기
-  let touch = null;
-  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' || e.target.tagName !== 'CANVAS' || blocked()) return; const u = pickTarget({ x: e.clientX, y: e.clientY }); if (u) touch = { id: e.pointerId, x: e.clientX, y: e.clientY, uid: u, t: performance.now() }; });
-  addEventListener('pointermove', (e) => { if (touch && e.pointerId === touch.id && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 14) touch = null; });
-  addEventListener('pointerup', (e) => { if (touch && e.pointerId === touch.id) touch = null; });
+  function setPicking(v) {
+    if (picking === v) return; picking = v;
+    btn && (btn.classList.toggle('on', v), btn.setAttribute('aria-pressed', String(v)));
+    onPick && onPick(v);
+  }
+  btn && btn.addEventListener('click', (e) => { e.preventDefault(); if (picking || !blocked()) setPicking(!picking); });
+  // 목록의 한 줄 상태: 'mem' 파티원 · 'wait' 초대 보냄 · 'add' 초대 가능
+  function state(uid) {
+    if (!uid || uid === me.uid || String(uid).startsWith('bot:')) return null;
+    if (isMember(uid)) return 'mem';
+    if (pending.has(uid)) return 'wait';
+    return 'add';
+  }
 
   function update(dt) {
-    // P 꾹 누르기
-    if (holdT > 0) {
-      holdT += dt; const u = holdTo; ring.hidden = false; ring.style.setProperty('--p', Math.min(1, holdT / HOLD)); ring.classList.toggle('leave', !u && !!pid);
-      if (holdT >= HOLD) { holdT = 0; ring.hidden = true; if (u) invite(u); else if (pid) leave(); else say('Look at someone and hold P'); }
-    }
-    if (touch && performance.now() - touch.t > HOLD * 1000) { const u = touch.uid; touch = null; invite(u); }
+    for (const [uid, v] of pending) if (performance.now() - v.at > 20000) pending.delete(uid); // 답이 없는 초대
+    if (picking && blocked()) setPicking(false);
     // 초대 카드 20초
     for (const [uid, v] of invites) { v.miss = net.remote.has(uid) ? 0 : (v.miss || 0) + dt; if (performance.now() - v.at > 20000 || v.miss > 3) { v.el.remove(); invites.delete(uid); } } // 나간 사람(잠깐 끊긴 건 봐줌)
     // 혼자 남으면(모두 나감) 8초 뒤 파티 끝
@@ -100,5 +104,5 @@ export function createParty({ net, me, nameOf, lookOf, pickTarget, say, blocked,
     if (!pid) list.querySelector('.pt-leave')?.remove();
     box.classList.toggle('on', !!pid || invites.size > 0);
   }
-  return { update, onMessage, isMember, get pid() { return pid; }, get members() { return members(); }, invite, leave };
+  return { update, onMessage, isMember, get pid() { return pid; }, get members() { return members(); }, get picking() { return picking; }, setPicking, state, invite, leave };
 }

@@ -180,6 +180,19 @@ export function createBikes({ scene, map, mobile, loop }) {
     bump(d) { if (d > 0.02 && R.v > 1.5) { const v = R.v; R.v *= 0.2; return v; } if (d > 0.02) R.v *= 0.5; return 0; },
     // 남이 내린 자리
     placed(id, x, z, ry, uid) { const b = list[id]; if (!b) return; b.x = x; b.z = z; b.ry = ry; b.rider = null; b.idleAt = Date.now(); b.ln = PARK_LEAN; b.lockUid = uid; b.lockUntil = Date.now() + 1500; }, // 늦게 온 '타는 중' 상태는 잠깐 무시
+    // 호스트가 보내는 세워 둔 자전거 상태(제자리가 아닌 것만): 늦게 들어온 사람도 같은 자리에서 본다
+    parkState() { return list.filter((b) => !b.rider && (b.x !== b.home.x || b.z !== b.home.z)).map((b) => [b.id, Math.round(b.x * 100) / 100, Math.round(b.z * 100) / 100, Math.round(b.ry * 100) / 100, b.idleAt]); },
+    syncPark(arr) {
+      if (!Array.isArray(arr)) return;
+      const now = Date.now(), moved = new Set();
+      for (const e of arr) {
+        if (!Array.isArray(e)) continue; const b = list[e[0]]; if (!b) continue; moved.add(b.id);
+        if (b.rider || b.id === R.id || now < (b.lockUntil || 0)) continue;
+        b.x = +e[1] || b.x; b.z = +e[2] || b.z; b.ry = +e[3] || 0; b.idleAt = Math.min(now, +e[4] || now); b.ln = PARK_LEAN;
+      }
+      // 호스트가 제자리로 돌려놓은(목록에 없는) 자전거는 나도 제자리로
+      for (const b of list) if (!moved.has(b.id) && !b.rider && b.id !== R.id && now >= (b.lockUntil || 0) && now - b.idleAt > 5000 && (b.x !== b.home.x || b.z !== b.home.z)) { b.x = b.home.x; b.z = b.home.z; b.ry = b.home.ry; b.ln = PARK_LEAN; }
+    },
     // 매 프레임: riders = Map(id → {x,z,ry,crank,lean,uid}), 내가 타는 건 me 로
     update(dt, riders, me, cx, cz) {
       const now = Date.now();

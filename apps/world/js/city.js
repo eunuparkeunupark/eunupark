@@ -90,7 +90,7 @@ export function buildCity(scene, statics) {
       // 차 방향은 시계 반대(둘레 s 증가)가 dir 1: 바깥 반쪽(off>7)이 dir 1. 위쪽 길(z<0)에서 dir 1 차는 +x 로 간다
       const outerSide = alongX ? Math.sign(cz) : Math.sign(cx); // 바깥 반쪽이 길 가운데에서 어느 쪽인지
       const flowOuter = alongX ? (cz < 0 ? 1 : -1) : (cx > 0 ? 1 : -1); // 바깥 반쪽 차가 가는 방향(+x / +z)
-      const half = sg === -flowOuter ? outerSide : -outerSide; // sg 쪽에서 다가오는 차선 반쪽
+      const half = sg === -flowOuter ? -outerSide : outerSide; // sg 쪽에서 다가오는 차선 반쪽(우측통행이라 바깥 반쪽은 flowOuter 반대로 감)
       const g = floor(new THREE.PlaneGeometry(alongX ? 0.4 : ROAD / 2 - 0.4, alongX ? ROAD / 2 - 0.4 : 0.4), stopM, 0.04, 2);
       if (alongX) { g.position.x = cx + sg * 3.9; g.position.z = cz + half * ROAD / 4; } else { g.position.z = cz + sg * 3.9; g.position.x = cx + half * ROAD / 4; }
       add(g);
@@ -299,7 +299,7 @@ export function buildCity(scene, statics) {
     const beam = new THREE.Mesh(beamG, beamM); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.03, g.userData.front + 3.2); beam.renderOrder = 1; g.add(beam);
     return g;
   }
-  const lanes = [{ off: 1.9, dir: -1 }, { off: 5.2, dir: -1 }, { off: 8.8, dir: 1 }, { off: 12.1, dir: 1 }];
+  const lanes = [{ off: 1.9, dir: 1 }, { off: 5.2, dir: 1 }, { off: 8.8, dir: -1 }, { off: 12.1, dir: -1 }]; // 우측통행: 공원 쪽 차선이 시계 반대(dir 1)
   lanes.forEach((ln, li) => {
     const X = RX + ln.off, Z = RZ + ln.off, r = 8 + ln.off, P = per(X, Z, r), n = 4;
     for (let i = 0; i < n; i++) {
@@ -311,7 +311,6 @@ export function buildCity(scene, statics) {
   const crossS = (c) => { const L1 = 2 * (c.X - c.r), L2 = 2 * (c.Z - c.r), q = (Math.PI / 2) * c.r; return [c.X - c.r, L1 + q + c.Z - c.r, L1 + q + L2 + q + c.X - c.r, 2 * L1 + 2 * q + L2 + q + c.Z - c.r]; };
   for (const c of cars) c.cs = crossS(c);
   const ahead = (c, s2) => { const d = c.v > 0 ? s2 - c.s : c.s - s2; return ((d % c.P) + c.P) % c.P; };
-  let people = [];
   updaters.push((t, dt) => {
     const ph = sigPhase(), red = ph < 18.5 || ph > 48;
     for (const c of cars) {
@@ -319,16 +318,12 @@ export function buildCity(scene, statics) {
       let room = Infinity;
       if (red) for (const sc of c.cs) { const d = ahead(c, sc); if (d > 5.9 && d < 30) room = Math.min(room, d - 6.5); }
       for (const o of cars) if (o !== c && o.X === c.X) { const d = ahead(c, o.s); if (d > 0 && d < 30) room = Math.min(room, d - 6.5); }
-      // 차도에 사람이 있으면 그 앞에서 선다(모퉁이도 되게 차가 갈 길 위 점들로 본다)
-      for (const p of people) {
-        if (Math.abs(p.x - c.g.position.x) > 15 || Math.abs(p.z - c.g.position.z) > 15) continue;
-        for (let d = 2.5; d <= 14; d += 1) { const q = rr(c.X, c.Z, c.r, c.s + Math.sign(c.v) * d); if (Math.hypot(p.x - q[0], p.z - q[1]) < 1.7) { room = Math.min(room, d - 3.4); break; } }
-      }
       room = Math.max(0, room);
       const x0 = c.g.position.x, z0 = c.g.position.z;
       const want = Math.min(Math.abs(c.v), room * 1.6);
       c.spd = (c.spd ?? Math.abs(c.v)) + (want - (c.spd ?? Math.abs(c.v))) * Math.min(1, dt * 3);
       c.s += Math.sign(c.v) * Math.min(c.spd * dt, room);
+      if (c.fix) { const k = c.fix * Math.min(1, dt * 1.5); c.s += k; c.fix -= k; if (Math.abs(c.fix) < 0.01) c.fix = 0; }
       const [x, z, a] = rr(c.X, c.Z, c.r, c.s);
       c.g.position.set(x, 0.04, z);
       c.g.rotation.y = Math.PI / 2 - a + (c.v < 0 ? Math.PI : 0);
@@ -342,7 +337,18 @@ export function buildCity(scene, statics) {
       if (al > -2.3 && al < 2.6 && Math.abs(lat) < 1.15) return { vx: c.fx * c.mv * 0.9 + c.fz * Math.sign(lat || 1) * 2.5, vz: c.fz * c.mv * 0.9 - c.fx * Math.sign(lat || 1) * 2.5 }; }
     return null;
   };
-  return { doors, shops, cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt, ppl) { people = ppl || []; for (const u of updaters) u(t, dt); } };
+  return { doors, shops, cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); },
+    // 호스트(uid 가 가장 작은 사람)가 보내는 차 상태: 모두가 같은 자리에 차를 본다
+    carState() { return { at: Date.now(), s: cars.map((c) => Math.round(c.s * 10) / 10), v: cars.map((c) => Math.round((c.spd ?? Math.abs(c.v)) * 10) / 10) }; },
+    syncCars(m) {
+      if (!Array.isArray(m.s) || m.s.length !== cars.length) return;
+      const lag = Math.max(0, Math.min(1.5, (Date.now() - (+m.at || Date.now())) / 1000));
+      cars.forEach((c, i) => {
+        const v = +m.v[i] || 0, want = (+m.s[i] || 0) + Math.sign(c.v) * v * lag;
+        let d = want - c.s; d = ((d % c.P) + c.P * 1.5) % c.P - c.P / 2; // 둘레를 감아 가장 가까운 차이
+        if (Math.abs(d) > 25 || !c.synced) { c.s += d; c.spd = v; c.synced = true; } else c.fix = d; // 크게 어긋나면 바로, 아니면 1초에 걸쳐
+      });
+    } };
 }
 
 // 금색 돔 건물(State House 풍): 붉은 벽돌 본관 + 양 날개, 흰 석재 모서리(퀸)·화강암 밑단·치형 코니스·난간,

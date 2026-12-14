@@ -358,6 +358,8 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const eT = A.emT, ein = Math.min(1, eT / 0.25);
       let fing = 0, brow = '';
       body.position.x = 0; A.nod = 0;
+      // 앉아서 추는 춤: 발·골반은 앉은 자리 그대로 두고 상체(팔·어깨·고개)만 움직인다(아래에서 되돌림)
+      const seatDance = sit > 0.5 && !!em, ftL0 = seatDance && f.footL.position.clone(), ftR0 = seatDance && f.footR.position.clone(), bY0 = body.position.y;
       if (em === 'dance') {
         // 그루브 투스텝(약 110BPM): 박마다 무릎을 굽혀 내려앉고, 무게를 한쪽 발로 옮기며 다른 발이 끌려와 붙는다.
         // 골반은 디딘 발 위로, 어깨·상체는 반대로 살짝, 팔은 느슨하게 걸음 반대로, 8박마다 두 손을 위로
@@ -427,6 +429,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         }
         lx += (tlx - lx) * u; rx += (trx - rx) * u; lz += (tlz - lz) * u; rz += (trz - rz) * u;
       }
+      if (seatDance) { f.footL.position.copy(ftL0); f.footR.position.copy(ftR0); body.position.x *= 0.3; body.position.y = bY0 + (body.position.y - bY0) * 0.3; }
       // 칠판: 분필을 든 손을 판 쪽으로(그리는 중이면 손을 작게 돌린다)
       const ck = /^chalk(\d)(d?)$/.exec(ps);
       if (ck) { const w = ck[2] ? 1 : 0; rx = -1.75 + Math.sin(A.t * 14) * 0.12 * w; rz = -0.2 + Math.cos(A.t * 14) * 0.1 * w;
