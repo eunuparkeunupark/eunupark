@@ -168,6 +168,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .el{position:absolute;box-sizing:border-box}
 .el svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .el .txt{white-space:pre-wrap;word-break:break-word;outline:none;min-height:1em;cursor:default}
+.tstk{display:grid}.tstk>*{grid-area:1/1;min-width:0}
+.txo{pointer-events:none;user-select:none;white-space:pre-wrap;word-break:break-word;min-height:1em}
 .el .txt[contenteditable="true"]{cursor:text;user-select:text;-webkit-user-select:text;caret-color:auto}
 .stage-inner,.page{user-select:none;-webkit-user-select:none;caret-color:transparent}
 .el .txt span.hl{box-decoration-break:clone;-webkit-box-decoration-break:clone}
@@ -291,6 +293,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .gstop{position:absolute;top:50%;width:14px;height:28px;margin:-14px 0 0 -7px;border-radius:4px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);cursor:ew-resize;box-sizing:border-box;touch-action:none}
 .gstop.on{box-shadow:0 0 0 2px var(--sel)}
 .gpop{width:240px;display:flex;flex-direction:column;gap:8px}
+.gtype{margin-bottom:6px}
+.gdirs{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-bottom:4px}
+.gdirs button{height:26px;border-radius:5px;display:grid;place-items:center;color:var(--muted)}
+.gdirs button:hover{background:var(--hover);color:var(--fg)}
+.gdirs button.on{background:var(--sel);color:#fff}
+.gdirs .i{width:16px;height:16px}
 .gpop .pop-row{margin-top:0}
 .lsearch{flex:none;padding:0 8px 6px}
 .lsearch input{width:100%;box-sizing:border-box;height:28px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-size:12.5px;background:var(--surface)}
@@ -416,6 +424,7 @@ const P = {
   italic:'<path d="M10 5h8M6 19h8M14 5l-4 14"/>',
   underline:'<path d="M7 4v7a5 5 0 0010 0V4M5 20h14"/>',
   tcolor:'<path d="M6 17L12 4l6 13M8.3 12.5h7.4"/>',
+  toutline:'<path d="M4 20L10.5 4h3L20 20h-3.2l-1.5-4H8.7l-1.5 4z"/><path d="M9.8 13h4.4L12 7.3z"/>',
   hl:'<path d="M15 4l5 5-8 8H7v-5z"/><path d="M4 20h7"/>',
   left:'<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
   center:'<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
@@ -433,6 +442,7 @@ const P = {
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24">${P[n]}</svg>`;
 const iconEl = n => { const t = document.createElement('template'); t.innerHTML = icon(n); return t.content.firstChild; };
+const svgIcon = d => { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24">${d}</svg>`; return t.content.firstChild; };
 
 /* ---------- constants ---------- */
 const PRESETS = [
@@ -573,11 +583,15 @@ Object.assign(P, {
   opacity:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 4a8 8 0 010 16" fill="currentColor" stroke-width="0" opacity=".5"/>',
   blend:'<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
 });
-/* ----- rich text: a text box holds runs [{t, b, i, u, st, f, c, hl}]; missing keys inherit the box defaults ----- */
-const RUNKEY = { bold:'b', italic:'i', underline:'u', strike:'st', font:'f', color:'c', hl:'hl' };
+/* ----- rich text: a text box holds runs [{t, b, i, u, st, f, c, hl, z, g, o, ow}]; missing keys inherit the box defaults.
+   z = font size, g = gradient text color (over the run), o / ow = outline color / width.
+   Box defaults: size, color or tgrad (gradient over the whole text block), tsc / tsw (outline). ----- */
+const RUNKEY = { bold:'b', italic:'i', underline:'u', strike:'st', font:'f', color:'c', hl:'hl', size:'z', tgrad:'g', tsc:'o', tsw:'ow' };
+const FMT_KEYS = ['b', 'i', 'u', 'st', 'f', 'c', 'hl', 'z', 'g', 'o', 'ow'];
 const runsOf = e => e.runs ? e.runs : (e.text ? [{ t: e.text }] : []);
 const textOf = runs => runs.map(r => r.t).join('');
-const sameFmt = (a, b) => ['b', 'i', 'u', 'st', 'f', 'c', 'hl'].every(k => a[k] === b[k]);
+const sameV = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b));
+const sameFmt = (a, b) => FMT_KEYS.every(k => sameV(a[k], b[k]));
 function normRuns(runs) { const out = []; for (const r of runs) { if (!r.t) continue; const l = out[out.length - 1]; if (l && sameFmt(l, r)) l.t += r.t; else out.push({ ...r }); } return out; }
 function fmtRuns(runs, s, en, patch) {
   const out = []; let pos = 0;
@@ -587,36 +601,74 @@ function fmtRuns(runs, s, en, patch) {
     const i0 = Math.max(s, a) - a, i1 = Math.min(en, b) - a;
     if (i0 > 0) out.push({ ...r, t: r.t.slice(0, i0) });
     const mid = { ...r, t: r.t.slice(i0, i1) };
-    for (const [k, v] of Object.entries(patch)) { if (v === null) delete mid[k]; else mid[k] = v; }
+    for (const [k, v] of Object.entries(patch)) { if (v === null) delete mid[k]; else mid[k] = v && typeof v === 'object' ? clone(v) : v; }
     out.push(mid);
     if (i1 < r.t.length) out.push({ ...r, t: r.t.slice(i1) });
   }
   return normRuns(out);
 }
-const effStyle = (e, r) => ({ b: r.b ?? e.bold, i: r.i ?? e.italic, u: r.u ?? e.underline, st: r.st ?? !!e.strike, f: r.f ?? e.font, c: r.c ?? e.color, hl: r.hl ?? e.hl });
+/* paint: g = the run's own gradient, bg = the box gradient showing through (only when the run sets no color of its own) */
+const effStyle = (e, r) => ({ b: r.b ?? e.bold, i: r.i ?? e.italic, u: r.u ?? e.underline, st: r.st ?? !!e.strike, f: r.f ?? e.font, c: r.c ?? e.color, hl: r.hl ?? e.hl,
+  z: r.z ?? e.size, g: r.g || null, bg: !r.g && r.c === undefined && e.tgrad ? e.tgrad : null, o: r.o ?? (e.tsc || 'none'), ow: r.ow ?? (e.tsw || 0) });
+const hasOutline = st => st.o && st.o !== 'none' && st.ow > 0;
 function rangeState(e, s, en) {
   const st = {}; let pos = 0, first = true;
   for (const r of runsOf(e)) {
     const a = pos, b = pos + r.t.length; pos = b;
     if (b <= s || a >= en) continue;
     const v = effStyle(e, r);
-    if (first) { Object.assign(st, v); first = false; } else for (const k in v) if (st[k] !== v[k]) st[k] = null;
+    if (first) { Object.assign(st, v); first = false; } else for (const k in v) if (!sameV(st[k], v[k])) st[k] = null;
   }
   return first ? effStyle(e, {}) : st;
 }
 const tSel = () => (S.editing && S.sel === S.editing && S.tsel && S.tsel.e > S.tsel.s) ? S.tsel : null;
+/* gradient text in the DOM: the gradient is a background clipped to the glyphs */
+function clipGrad(n, g) { n.style.backgroundImage = gradCss(g); n.style.webkitBackgroundClip = 'text'; n.style.backgroundClip = 'text'; n.style.webkitTextFillColor = 'transparent'; n.style.color = 'transparent'; }
+const outlineCss = (o, ow) => o && o !== 'none' && ow > 0 ? `${ow * 2}px ${o}` : '0 transparent';
+/* the text block itself: box-wide gradient */
+function textBoxCss(tx, e) { if (e.tgrad) clipGrad(tx, e.tgrad); }
+const anyOutline = e => runsOf(e).some(r => hasOutline(effStyle(e, r))) || (!runsOf(e).length && hasOutline(effStyle(e, {})));
+/* outlined text is two stacked copies: underneath, highlights and the outline (stroke only); on top, the letters.
+   A gradient fill is a clipped background, which the browser always paints below its own stroke, hence the copy. */
+function outlineRuns(c, e) {
+  c.textContent = '';
+  for (const r of runsOf(e)) {
+    const es = effStyle(e, r), sp = h('span');
+    if (es.b !== e.bold) sp.style.fontWeight = es.b ? 700 : 400;
+    if (es.i !== e.italic) sp.style.fontStyle = es.i ? 'italic' : 'normal';
+    if (r.f) sp.style.fontFamily = fontStack(r.f);
+    if (r.z) sp.style.fontSize = r.z + 'px';
+    if (es.hl && es.hl !== 'none') sp.style.background = es.hl;
+    sp.style.webkitTextStroke = outlineCss(es.o, es.ow);
+    sp.textContent = r.t; c.append(sp);
+  }
+}
+function paintText(tx, e) {
+  renderRuns(tx, e);
+  let c = tx.previousElementSibling; if (c && !c.classList.contains('txo')) c = null;
+  if (!anyOutline(e)) { if (c) c.remove(); return; }
+  if (!c) { c = h('div', { class:'txo', 'aria-hidden':'true' }); tx.before(c); }
+  c.style.cssText = tx.style.cssText; c.style.backgroundImage = 'none'; c.style.color = 'transparent'; c.style.webkitTextFillColor = 'transparent';
+  outlineRuns(c, e);
+}
 function renderRuns(tx, e) {
   tx.textContent = '';
+  const layered = anyOutline(e); // highlights move to the copy underneath
   for (const r of runsOf(e)) {
-    const { t, ...ov } = r;
+    const { t, ...ov } = r, es = effStyle(e, r);
     const sp = h('span', { 'data-r': JSON.stringify(ov) });
     if (ov.b !== undefined) sp.style.fontWeight = ov.b ? 700 : 400;
     if (ov.i !== undefined) sp.style.fontStyle = ov.i ? 'italic' : 'normal';
     if (ov.f) sp.style.fontFamily = fontStack(ov.f);
-    if (ov.c) sp.style.color = ov.c;
+    if (ov.z) sp.style.fontSize = ov.z + 'px';
     { const u = r.u ?? e.underline, st = r.st ?? e.strike; if (u || st) sp.style.textDecoration = [u ? 'underline' : '', st ? 'line-through' : ''].join(' ').trim(); }
-    const hl = r.hl ?? e.hl; if (hl && hl !== 'none') sp.style.background = hl;
-    sp.textContent = t; tx.append(sp);
+    const hl0 = es.hl && es.hl !== 'none' ? es.hl : null, hl = layered ? null : hl0;
+    // a highlighted run can't show the box gradient through its own background, so it carries the gradient itself
+    const g = es.g || (hl0 && es.bg) || null;
+    let inner = sp;
+    if (g) { if (hl) { sp.style.background = hl; inner = h('span'); sp.append(inner); } clipGrad(inner, g); }
+    else { if (hl) sp.style.background = hl; if (ov.c || e.tgrad) { sp.style.color = es.c; sp.style.webkitTextFillColor = es.bg ? 'transparent' : es.c; if (es.bg) sp.style.color = 'transparent'; } }
+    inner.textContent = t; tx.append(sp);
   }
 }
 function readRuns(tx) {
@@ -645,7 +697,7 @@ function domPoint(tx, off) {
 }
 function refreshEdit(e, live) {
   const n = $('#page').querySelector(`[data-id="${e.id}"] .txt`); if (!n) return;
-  renderRuns(n, e); syncTextHeights(); renderOverlay();
+  paintText(n, e); syncTextHeights(); renderOverlay();
   if (!live && S.tsel) { const a = domPoint(n, S.tsel.s), b = domPoint(n, S.tsel.e), r = document.createRange(); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); }
 }
 /* apply a text format to the selected characters, or to the whole box when nothing is selected */
@@ -664,7 +716,7 @@ function setValign(v) {
   if (e.type === 'text' && v !== 'top' && !e.fixed) { e.fixed = true; e.h = Math.max(e.h * 3, 140); }
   setProp('valign', v);
 }
-const fontOf = (e, st) => `${st.i ? 'italic ' : ''}${st.b ? 700 : 400} ${e.size}px ${fontStack(st.f)}`;
+const fontOf = (e, st) => `${st.i ? 'italic ' : ''}${st.b ? 700 : 400} ${st.z ?? e.size}px ${fontStack(st.f)}`;
 /* letter case (Figma "Case"): upper / lower / title; the same rule as CSS text-transform */
 const CASE_CSS = { upper:'uppercase', lower:'lowercase', title:'capitalize' };
 function caseText(t, caps, prev) {
@@ -679,7 +731,7 @@ function layoutText(ctx, e) {
   const lines = []; let cur = { toks: [], w: 0, para: true }, prevCh = '';
   try { ctx.letterSpacing = lsPx(e) + 'px'; } catch {}
   const flush = para => { while (cur.toks.length && cur.toks[cur.toks.length - 1].sp) cur.w -= cur.toks.pop().w; lines.push(cur); cur = { toks: [], w: 0, para }; };
-  for (const r of runsOf(e)) {
+  runsOf(e).forEach((r, ri) => {
     const st = effStyle(e, r); ctx.font = fontOf(e, st);
     const rt = caseText(r.t, e.caps, prevCh); prevCh = r.t.slice(-1);
     for (const part of rt.match(/\n|[^\S\n]+|\S+/g) || []) {
@@ -691,29 +743,61 @@ function layoutText(ctx, e) {
         const w = ctx.measureText(pc).width;
         if (!sp && cur.toks.length && cur.w + w > e.w) { flush(false); }
         if (sp && !cur.toks.length && !cur.para) continue;
-        cur.toks.push({ t: pc, st, w, sp }); cur.w += w;
+        cur.toks.push({ t: pc, st, w, sp, ri }); cur.w += w;
       }
     }
-  }
+  });
   while (cur.toks.length && cur.toks[cur.toks.length - 1].sp) cur.w -= cur.toks.pop().w;
   lines.push(cur); return lines;
 }
-function drawText(ctx, e, x, y) {
-  ctx.textBaseline = 'middle';
-  const lh = e.size * (e.lh || 1.2), lines = layoutText(ctx, e), th = lines.length * lh;
+/* lay the text out like CSS does: every line box holds the box font's strut and each run's own
+   line-height box (size × line height, split around the font's ascent/descent), lines share a baseline */
+function placeText(ctx, e, x, y) {
+  ctx.textBaseline = 'alphabetic';
+  const L = e.lh || 1.2, lines = layoutText(ctx, e);
+  const met = st => { ctx.font = fontOf(e, st); const m = ctx.measureText('Hg'), z = st.z ?? e.size; const a = m.fontBoundingBoxAscent ?? z * .92, d = m.fontBoundingBoxDescent ?? z * .24; return { a, d, lead: (L * z - a - d) / 2, z }; };
+  const strut = met(effStyle(e, {}));
+  let th = 0;
+  for (const ln of lines) {
+    let A = strut.a + strut.lead, D = L * strut.z - A;
+    for (const tk of ln.toks) { const m = tk.m = met(tk.st); A = Math.max(A, m.a + m.lead); D = Math.max(D, L * m.z - m.a - m.lead); }
+    ln.A = A; ln.h = A + D; th += ln.h;
+  }
   const y0 = y + (e.valign === 'middle' ? (e.h - th) / 2 : e.valign === 'bottom' ? e.h - th : 0);
-  lines.forEach((ln, i) => {
+  let cy = y0; const acc = [];
+  for (const ln of lines) {
+    ln.by = cy + ln.A; cy += ln.h;
     let lx = e.align === 'center' ? x + (e.w - ln.w) / 2 : e.align === 'right' ? x + e.w - ln.w : x;
-    const ly = y0 + lh * i + lh / 2;
+    for (const tk of ln.toks) { tk.x = lx; lx += tk.w; tk.ro = acc[tk.ri] || 0; acc[tk.ri] = tk.ro + tk.w; }
+  }
+  for (const ln of lines) for (const tk of ln.toks) tk.rw = acc[tk.ri];
+  return { lines, y0, th, x, w: e.w };
+}
+/* the paint of one piece of text: its run's own gradient (laid along the run like a CSS inline background),
+   the box gradient over the whole text block, or a plain color */
+function tokPaint(tk, ln, P) {
+  const st = tk.st, hl = st.hl && st.hl !== 'none', g = st.g || (hl && st.bg) || null;
+  if (g) return { g, x: tk.x - tk.ro, y: ln.by - tk.m.a, w: Math.max(1, tk.rw), h: tk.m.a + tk.m.d };
+  if (st.bg) return { g: st.bg, x: P.x, y: P.y0, w: P.w, h: Math.max(1, P.th) };
+  return { c: st.c };
+}
+const decoT = z => Math.max(1, z / 16);
+function drawText(ctx, e, x, y) {
+  const P = placeText(ctx, e, x, y);
+  ctx.lineJoin = 'round'; ctx.setLineDash([]);
+  for (const ln of P.lines) {
+    for (const tk of ln.toks) if (tk.st.hl && tk.st.hl !== 'none') { ctx.fillStyle = tk.st.hl; ctx.fillRect(tk.x, ln.by - tk.m.a, tk.w, tk.m.a + tk.m.d); }
+    // outlines first, then the fills on top: the outline grows outward only
+    for (const tk of ln.toks) if (!tk.sp && hasOutline(tk.st)) { ctx.font = fontOf(e, tk.st); ctx.strokeStyle = tk.st.o; ctx.lineWidth = tk.st.ow * 2; ctx.strokeText(tk.t, tk.x, ln.by); }
     for (const tk of ln.toks) {
+      const pt = tokPaint(tk, ln, P), z = tk.st.z, t = decoT(z);
       ctx.font = fontOf(e, tk.st);
-      if (tk.st.hl && tk.st.hl !== 'none') { ctx.fillStyle = tk.st.hl; ctx.fillRect(lx, ly - e.size * .62, tk.w, e.size * 1.24); }
-      ctx.fillStyle = tk.st.c; ctx.fillText(tk.t, lx, ly);
-      if (tk.st.u) ctx.fillRect(lx, ly + e.size * .42, tk.w, Math.max(1, e.size / 16));
-      if (tk.st.st) ctx.fillRect(lx, ly + e.size * .04 - Math.max(1, e.size / 16) / 2, tk.w, Math.max(1, e.size / 16));
-      lx += tk.w;
+      ctx.fillStyle = pt.g ? gradCanvas(ctx, pt.g, pt.x, pt.y, pt.w, pt.h) : pt.c;
+      if (!tk.sp) ctx.fillText(tk.t, tk.x, ln.by);
+      if (tk.st.u) ctx.fillRect(tk.x, ln.by + z * .1, tk.w, t);
+      if (tk.st.st) ctx.fillRect(tk.x, ln.by - z * .3 - t / 2, tk.w, t);
     }
-  });
+  }
 }
 const shOf = e => ({ x: e.shx ?? 2, y: e.shy ?? 4, b: e.shb ?? 4, c: e.shc ?? '#000000', a: e.sha ?? .35 });
 const shCss = e => { const s = shOf(e); return `drop-shadow(${s.x}px ${s.y}px ${s.b}px ${hexA(s.c, s.a)})`; };
@@ -738,7 +822,7 @@ function shapeTextNode(e) {
   wrap.style.cssText = `position:absolute;inset:0;padding:${innerPad(e)}px;display:flex;flex-direction:column;justify-content:${e.valign === 'top' ? 'flex-start' : e.valign === 'bottom' ? 'flex-end' : 'center'};box-sizing:border-box;overflow:hidden`;
   const tx = h('div', { class:'txt' });
   tx.style.cssText = `font-family:${fontStack(e.font)};font-size:${e.size}px;line-height:${e.lh || 1.2};font-weight:${e.bold ? 700 : 400};font-style:${e.italic ? 'italic' : 'normal'};color:${e.color};text-align:${e.align || 'center'};${textCss(e)}`;
-  renderRuns(tx, e); wrap.append(tx); return wrap;
+  textBoxCss(tx, e); const stk = h('div', { class:'tstk' }, [tx]); paintText(tx, e); wrap.append(stk); return wrap;
 }
 const PEN_TOOLS = [['pencil', 'Pencil'], ['pen', 'Pen'], ['fountain', 'Fountain pen'], ['eraser', 'Eraser'], ['bucket', 'Paint bucket']];
 const TOOL_LABEL = Object.fromEntries(PEN_TOOLS);
@@ -1047,12 +1131,18 @@ function pickId(id) {
   if (cur && cur.length > 1) { const parent = cur[cur.length - 2], i = path.indexOf(parent); if (i >= 0 && path[i + 1]) return path[i + 1].id; }
   return path[0].id;
 }
+/* scale a text layer's type: the box size and every run's own size and outline */
+function scaleType(c, s0, k) {
+  c.size = Math.max(6, Math.round(s0.size * k));
+  if (s0.tsw) c.tsw = Math.round(s0.tsw * k * 10) / 10;
+  if (s0.runs) c.runs = s0.runs.map(r => { const n = { ...r }; if (r.z) n.z = Math.max(6, Math.round(r.z * k)); if (r.ow) n.ow = Math.round(r.ow * k * 10) / 10; return n; });
+}
 function scaleKids(g, sg, sx, sy, txt) {
   g.children.forEach((c, i) => {
     const s0 = sg.children[i], line = c.type === 'line' || c.type === 'arrow';
     const cx = g.x + (s0.x + s0.w / 2 - sg.x) * sx, cy = g.y + (s0.y + s0.h / 2 - sg.y) * sy;
     c.w = Math.max(1, s0.w * sx); c.h = line ? s0.h : Math.max(1, s0.h * sy); c.x = cx - c.w / 2; c.y = cy - c.h / 2;
-    if (c.type === 'text' && txt) c.size = Math.max(6, Math.round(s0.size * sx));
+    if (c.type === 'text' && txt) scaleType(c, s0, sx);
     if (c.type === 'draw') scaleDraw(c, s0, c.w / s0.w, c.h / s0.h);
     if (c.type === 'group') { scaleKids(c, s0, sx, sy, txt); syncGroup(c); }
   });
@@ -1140,9 +1230,18 @@ function drawEl(ctx, e, noShadow) {
       ctx.setLineDash(dashFor(e.dash, e.sw * 2)); ctx.stroke(p2); ctx.restore();
     }
   } else if (e.type === 'text') {
-    if (hasFill) { ctx.fillStyle = e.fill; ctx.fillRect(x, y, e.w, e.h); }
-    ctx.shadowColor = 'transparent';
-    drawText(ctx, e, x, y);
+    if (e.shadow && !noShadow) {
+      // draw the box and letters once on a scratch canvas, then cast one shadow from that picture
+      const c2 = document.createElement('canvas'); c2.width = ctx.canvas.width; c2.height = ctx.canvas.height;
+      const o = c2.getContext('2d'); o.setTransform(ctx.getTransform());
+      if (hasFill) { o.fillStyle = e.fill; o.fillRect(x, y, e.w, e.h); }
+      drawText(o, e, x, y);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c2, 0, 0); ctx.restore();
+    } else {
+      if (hasFill) { ctx.fillStyle = e.fill; ctx.fillRect(x, y, e.w, e.h); }
+      ctx.shadowColor = 'transparent';
+      drawText(ctx, e, x, y);
+    }
   }
   if (e.type !== 'text' && hasInnerText(e)) { ctx.shadowColor = 'transparent'; ctx.setLineDash([]); const pd = innerPad(e); drawText(ctx, { ...e, w: Math.max(1, e.w - 2 * pd), h: Math.max(1, e.h - 2 * pd), valign: e.valign || 'middle' }, x + pd, y + pd); }
   ctx.restore();
@@ -1403,12 +1502,12 @@ const PROP_OK = {
   fill: e => SHAPE_T.has(e.type) || e.type === 'text',
   grad: e => SHAPE_T.has(e.type),
   stroke: e => SHAPE_T.has(e.type) || e.type === 'line' || e.type === 'arrow' || e.type === 'image',
-  shadow: e => SHAPE_T.has(e.type) || e.type === 'image' || e.type === 'draw',
+  shadow: e => SHAPE_T.has(e.type) || e.type === 'image' || e.type === 'draw' || e.type === 'text',
   text: e => e.type === 'text' || hasInnerText(e),
   corner: e => cornerOK(e),
   image: e => e.type === 'image',
 };
-const PROP_GROUP = { fill:'fill', grad:'grad', stroke:'stroke', sw:'stroke', dash:'stroke', shadow:'shadow', shx:'shadow', shy:'shadow', shb:'shadow', shc:'shadow', sha:'shadow', font:'text', size:'text', bold:'text', italic:'text', underline:'text', strike:'text', color:'text', hl:'text', align:'text', lh:'text', valign:'text', ls:'text', caps:'text', r:'corner', filt:'image', op:'any', blend:'any' };
+const PROP_GROUP = { fill:'fill', grad:'grad', stroke:'stroke', sw:'stroke', dash:'stroke', shadow:'shadow', shx:'shadow', shy:'shadow', shb:'shadow', shc:'shadow', sha:'shadow', font:'text', size:'text', tgrad:'text', tsc:'text', tsw:'text', bold:'text', italic:'text', underline:'text', strike:'text', color:'text', hl:'text', align:'text', lh:'text', valign:'text', ls:'text', caps:'text', r:'corner', filt:'image', op:'any', blend:'any' };
 const isMultiSel = () => S.multi.length > 0 || (!!selEl() && selEl().type === 'group');
 /* the layers a property change applies to: the one selected layer, or every fitting layer inside a multi-selection / group */
 const propTargetsAll = key => propTargets(key);
@@ -1428,6 +1527,10 @@ function setProp(key, val, live) {
     if (val === null || (key === 'blend' && val === 'normal') || (key === 'op' && val >= 1)) delete e[key];
     else e[key] = val && typeof val === 'object' ? clone(val) : val;
     if (key === 'fill') delete e.grad;
+    // a solid text color replaces the box gradient and every colored run; a box gradient clears the runs' colors
+    if (key === 'color') { delete e.tgrad; if (e.runs) e.runs.forEach(r => delete r.g); }
+    if (key === 'tgrad' && e.runs) e.runs.forEach(r => delete r.c);
+    if (key === 'size' && e.runs) e.runs.forEach(r => delete r.z);
     if (key === 'stroke' && val !== 'none' && e.type === 'image' && !(e.sw > 0)) e.sw = 4;
     const rk = RUNKEY[key]; if (rk && e.runs) { e.runs.forEach(r => delete r[rk]); e.runs = normRuns(e.runs); }
     if (key === 'sw' && (e.type === 'line' || e.type === 'arrow')) { const cy = e.y + e.h / 2; e.h = Math.max(24, val * 3); e.y = cy - e.h / 2; }
@@ -1480,17 +1583,50 @@ function multiText(t) {
   fb.onclick = () => menu(fb, FONTS.map(x => ({ label:x, value:x, style:`font-family:${fontStack(x)}` })), sf ? f.font : null, v => setProp('font', v));
   const sizeIn = h('input', { id:'fontSize', type:'text', inputmode:'numeric', value: same(txT, 'size') ? f.size : '', placeholder:'Mixed', 'aria-label':'Font size' });
   sizeIn.addEventListener('change', () => { const v = clamp(Math.round(+sizeIn.value) || f.size, 6, 800); setProp('size', v); });
-  sizeIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') sizeIn.blur(); ev.stopPropagation(); });
-  const step = d => { for (const x of txT) x.size = Math.max(6, Math.round(x.size * (d > 0 ? 1.15 : 1 / 1.15))); renderPageEls(); renderOverlay(); commit(); };
+  sizeIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); sizeIn.blur(); } ev.stopPropagation(); });
+  const step = d => { for (const x of txT) scaleType(x, clone(x), d > 0 ? 1.15 : 1 / 1.15); renderPageEls(); renderOverlay(); commit(); };
   const ab = tb(same(txT, 'align') ? (f.align || 'left') : 'left', 'Align', null, { caret:true, pop:true });
   ab.onclick = () => menu(ab, [{ label:'Left', value:'left', icon:'left' }, { label:'Center', value:'center', icon:'center' }, { label:'Right', value:'right', icon:'right' }], same(txT, 'align') ? f.align : null, v => setProp('align', v));
   t.append(h('span', { class:'sep' }), fb, h('span', { class:'sep' }), h('span', { class:'size-box' }, [tb(null, 'Decrease font size', () => step(-1), { label:'−' }), sizeIn, tb(null, 'Increase font size', () => step(1), { label:'+' })]), h('span', { class:'sep' }),
     tb('bold', 'Bold', () => setProp('bold', !allOn('bold')), { on: allOn('bold'), pressed: allOn('bold') }), tb('italic', 'Italic', () => setProp('italic', !allOn('italic')), { on: allOn('italic'), pressed: allOn('italic') }),
     tb('underline', 'Underline', () => setProp('underline', !allOn('underline')), { on: allOn('underline'), pressed: allOn('underline') }),
     tb('strike', 'Strikethrough', () => setProp('strike', !allOn('strike')), { on: allOn('strike'), pressed: allOn('strike') }),
-    colorBtn('tcolor', 'Text color', f.color, (c, l) => setProp('color', c, l), false), ab);
+    textColorBtn(f.tgrad || null, f.color), outlineBtn(outlineState()), ab);
 }
 /* quick properties in the toolbar (fill, border, shadow, crop); the right panel has the details */
+/* text color (solid or gradient) and text outline: the selected characters, or the whole box */
+function textColorBtn(g, c) {
+  const b = h('button', { class:'tb colbtn', title: g ? 'Text color (gradient)' : 'Text color', 'aria-label':'Text color', 'data-pop':'1' });
+  b.append(iconEl('tcolor'), h('span', { class:'swatch-bar', style:`background:${g ? gradCss({ ...g, t:'linear', a:90 }) : c || 'transparent'}` }));
+  b.onclick = () => paintPop(b, textTarget()); return b;
+}
+function outlineState() {
+  const e = selEl(), ts = tSel();
+  if (e && ts) { const st = rangeState(e, ts.s, ts.e); return { o: st.o, ow: st.ow, size: st.z || e.size }; }
+  const T = propTargets('tsc'), t0 = T[0] || {};
+  return { o: T.every(x => (x.tsc || 'none') === (t0.tsc || 'none')) ? t0.tsc || 'none' : null, ow: T.every(x => (x.tsw || 0) === (t0.tsw || 0)) ? t0.tsw || 0 : null, size: t0.size || 40 };
+}
+function setOutline(o, ow, live) {
+  const e = selEl(), ts = tSel();
+  if (e && ts) { const p = {}; if (o !== undefined) p.o = o; if (ow !== undefined) p.ow = ow; fmtP(p, live); return; }
+  if (o !== undefined && ow !== undefined) { setProp('tsw', ow, true); setProp('tsc', o, live); return; }
+  if (o !== undefined) setProp('tsc', o, live); else setProp('tsw', ow, live);
+}
+function outlinePop(anchor) {
+  const s0 = outlineState(), wrap = h('div', { class:'gpop' });
+  const wf = numField({ label:'weight', title:'Outline weight', f:'tsw', min:0, max:200, step:.5, get: () => outlineState().ow, set: (v, l) => setOutline(undefined, v, l) });
+  wrap.append(h('div', { class:'irow' }, [h('div', { style:'flex:1' }, wf)]), colorPicker(s0.o || 'none', true, (c, live) => {
+    const cur = outlineState();
+    if (c !== 'none' && !(cur.ow > 0)) setOutline(c, Math.max(1, Math.round(cur.size / 24)), live); else setOutline(c, undefined, live);
+  }));
+  popover(anchor, wrap);
+}
+function outlineBtn(st) {
+  const on = st.o && st.o !== 'none' && st.ow > 0;
+  const b = h('button', { class:'tb colbtn', title:'Text outline', 'aria-label':'Text outline', 'data-pop':'1' });
+  b.append(iconEl('toutline'), h('span', { class:'swatch-bar', style:`background:${on ? st.o : 'transparent'};border:${on ? '0' : '1px dashed var(--muted)'}` }));
+  b.onclick = () => outlinePop(b); return b;
+}
 function quickProps() {
   const fit = k => propTargets(k).filter(x => { const g = PROP_GROUP[k]; return (g === 'shadow' && x.type === 'group' && x.shShare) || (PROP_OK[g] ? PROP_OK[g](x) : true); });
   const out = [], e = selEl();
@@ -1548,17 +1684,18 @@ function renderToolbar() {
     const isText = e.type === 'text' || (SHAPE_T.has(e.type) && (hasInnerText(e) || S.editing === e.id));
     if (isText) {
       t.append(h('span', { class:'sep' }));
-      const ts = tSel(), st = ts ? rangeState(e, ts.s, ts.e) : { b: e.bold, i: e.italic, u: e.underline, st: !!e.strike, f: e.font, c: e.color, hl: e.hl };
+      const ts = tSel(), st = ts ? rangeState(e, ts.s, ts.e) : effStyle(e, {});
       const fb = h('button', { class:'tb txt', title:'Font', 'data-pop':'1', style:`font-family:${fontStack(st.f || e.font)};min-width:110px;justify-content:space-between` }, [st.f || 'Mixed', h('span', { class:'caret' })]);
       fb.onclick = () => menu(fb, FONTS.map(f => ({ label:f, value:f, style:`font-family:${fontStack(f)}` })), st.f, v => fmt('f', 'font', v));
-      const sizeIn = h('input', { id:'fontSize', type:'text', inputmode:'numeric', value: e.size, 'aria-label':'Font size' });
-      sizeIn.addEventListener('change', () => { const v = clamp(Math.round(+sizeIn.value) || e.size, 6, 800); setProp('size', v); });
-      sizeIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') sizeIn.blur(); ev.stopPropagation(); });
-      const step = d => { const sizes = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 64, 72, 96, 120, 144, 180, 240, 320]; const cur = e.size; const nx = d > 0 ? sizes.find(s => s > cur) || cur + 40 : [...sizes].reverse().find(s => s < cur) || Math.max(6, cur - 2); setProp('size', nx); };
+      // with characters selected the size applies to just them
+      const sizeIn = h('input', { id:'fontSize', type:'text', inputmode:'numeric', value: st.z ?? '', placeholder:'Mixed', 'aria-label':'Font size' });
+      sizeIn.addEventListener('change', () => { const v = clamp(Math.round(+sizeIn.value) || st.z || e.size, 6, 800); fmt('z', 'size', v); });
+      sizeIn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); sizeIn.blur(); } ev.stopPropagation(); });
+      const step = d => { const sizes = [8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56, 64, 72, 96, 120, 144, 180, 240, 320]; const cur = st.z || e.size; const nx = d > 0 ? sizes.find(s => s > cur) || cur + 40 : [...sizes].reverse().find(s => s < cur) || Math.max(6, cur - 2); fmt('z', 'size', nx); };
       t.append(fb, h('span', { class:'sep' }), h('span', { class:'size-box' }, [tb(null, 'Decrease font size', () => step(-1), { label:'−' }), sizeIn, tb(null, 'Increase font size', () => step(1), { label:'+' })]), h('span', { class:'sep' }));
       t.append(tb('bold', `Bold (${MODK}+B)`, () => fmt('b', 'bold', !st.b), { on: !!st.b, pressed: !!st.b }), tb('italic', `Italic (${MODK}+I)`, () => fmt('i', 'italic', !st.i), { on: !!st.i, pressed: !!st.i }),
         tb('underline', `Underline (${MODK}+U)`, () => fmt('u', 'underline', !st.u), { on: !!st.u, pressed: !!st.u }), tb('strike', 'Strikethrough', () => fmt('st', 'strike', !st.st), { on: !!st.st, pressed: !!st.st }));
-      t.append(colorBtn('tcolor', 'Text color', st.c || e.color, (c, l) => fmt('c', 'color', c, l), false), colorBtn('hl', 'Highlight color', st.hl || e.hl, (c, l) => fmt('hl', 'hl', c, l), true), h('span', { class:'sep' }));
+      t.append(textColorBtn(st.g || st.bg || null, st.c || e.color), outlineBtn(st), colorBtn('hl', 'Highlight color', st.hl || e.hl, (c, l) => fmt('hl', 'hl', c, l), true), h('span', { class:'sep' }));
       const ab = tb(e.align, 'Align', null, { caret:true, pop:true });
       ab.onclick = () => menu(ab, [{ label:'Left', value:'left', icon:'left' }, { label:'Center', value:'center', icon:'center' }, { label:'Right', value:'right', icon:'right' }], e.align, v => setProp('align', v));
       const lsb = tb('spacing', 'Line spacing', null, { pop:true });
@@ -1654,8 +1791,9 @@ function elNode(e) {
     if (e.fill !== 'none') d.style.background = e.fill;
     const tx = h('div', { class:'txt' });
     tx.style.cssText = `font-family:${fontStack(e.font)};font-size:${e.size}px;line-height:${e.lh || 1.2};font-weight:${e.bold ? 700 : 400};font-style:${e.italic ? 'italic' : 'normal'};color:${e.color};text-align:${e.align};${textCss(e)}`;
-    renderRuns(tx, e);
-    d.append(tx);
+    textBoxCss(tx, e); const stk = h('div', { class:'tstk' }, [tx]); paintText(tx, e);
+    d.append(stk);
+    if (sh) d.style.filter = sh;
   }
   if (SHAPE_T.has(e.type) && (hasInnerText(e) || S.editing === e.id)) d.append(shapeTextNode(e));
   return d;
@@ -1880,7 +2018,7 @@ addEventListener('pointermove', ev => {
     e.w = w; e.h = hh; e.x = c0.x + nc.x - w / 2; e.y = c0.y + nc.y - hh / 2;
     if (e.type === 'group') { scaleKids(e, st, w / st.w, hh / st.h, !!(drag.dx && drag.dy)); syncAll(); renderPageEls(); renderOverlay(); return; }
     if (e.type === 'draw') scaleDraw(e, st, w / st.w, hh / st.h);
-    if (e.type === 'text' && drag.dx && drag.dy) e.size = Math.max(6, Math.round(st.size * w / st.w));
+    if (e.type === 'text' && drag.dx && drag.dy) scaleType(e, st, w / st.w);
     if (e.type === 'text' && drag.dy && !drag.dx) e.fixed = true;
     const n = $('#page').querySelector(`[data-id="${e.id}"]`); if (n) n.replaceWith(elNode(e));
     if (e.type === 'text') syncTextHeights();
@@ -1974,14 +2112,14 @@ function startTextEdit(e) {
 }
 function beginEditNode(tx, selectAll) {
   const e = findEl(S.editing); if (!e) return;
-  renderRuns(tx, e);
+  paintText(tx, e);
   tx.contentEditable = 'true'; tx.spellcheck = true; tx.focus();
   if (selectAll) S.tsel = null;
   const r = document.createRange();
   if (!selectAll && S.tsel) { const a = domPoint(tx, S.tsel.s), b = domPoint(tx, S.tsel.e); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); }
   else { r.selectNodeContents(tx); if (!selectAll) r.collapse(false); }
   const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-  tx.oninput = () => { e.runs = normRuns(readRuns(tx)); e.text = textOf(e.runs); syncTextHeights(); renderOverlay(); };
+  tx.oninput = () => { e.runs = normRuns(readRuns(tx)); e.text = textOf(e.runs); const c = tx.previousElementSibling; if (c && c.classList.contains('txo')) outlineRuns(c, e); syncTextHeights(); renderOverlay(); };
   tx.onpaste = ev => { ev.preventDefault(); const t = (ev.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, t); };
   tx.onkeydown = ev => {
     ev.stopPropagation();
@@ -2599,22 +2737,29 @@ function makePDF(pages) {
 const xesc = v => String(v).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
 function svgShadow(e, defs) { const s = shOf(e), id = 'sh-' + e.id; defs.push(`<filter id="${id}" x="-1" y="-1" width="3" height="3" color-interpolation-filters="sRGB"><feDropShadow dx="${f2(s.x)}" dy="${f2(s.y)}" stdDeviation="${f2(s.b / 2)}" flood-color="${s.c}" flood-opacity="${f2(s.a)}"/></filter>`); return ` filter="url(#${id})"`; }
 const svgFx = e => ((e.op ?? 1) < 1 ? ` opacity="${f2(e.op)}"` : '') + (blendOf(e) ? ` style="mix-blend-mode:${e.blend}"` : '');
-function svgText(e, x, y, ctx) {
-  const lh = e.size * (e.lh || 1.2), lines = layoutText(ctx, e), th = lines.length * lh, ls = lsPx(e), t = Math.max(1, e.size / 16);
-  const y0 = y + (e.valign === 'middle' ? (e.h - th) / 2 : e.valign === 'bottom' ? e.h - th : 0);
+let svgTextN = 0;
+function svgText(e, x, y, ctx, defs) {
+  const P = placeText(ctx, e, x, y), ls = lsPx(e);
+  const font = s => `font-family="${xesc(fontStack(s.f))}" font-size="${f2(s.z)}" font-weight="${s.b ? 700 : 400}"${s.i ? ' font-style="italic"' : ''}${ls ? ` letter-spacing="${f2(ls)}"` : ''}`;
   let out = '';
-  lines.forEach((ln, i) => {
-    let lx = e.align === 'center' ? x + (e.w - ln.w) / 2 : e.align === 'right' ? x + e.w - ln.w : x;
-    const ly = y0 + lh * i + lh / 2;
+  for (const ln of P.lines) {
+    for (const tk of ln.toks) if (tk.st.hl && tk.st.hl !== 'none') out += `<rect x="${f2(tk.x)}" y="${f2(ln.by - tk.m.a)}" width="${f2(tk.w)}" height="${f2(tk.m.a + tk.m.d)}" fill="${tk.st.hl}"/>`;
+    for (const tk of ln.toks) if (!tk.sp && hasOutline(tk.st)) out += `<text x="${f2(tk.x)}" y="${f2(ln.by)}" ${font(tk.st)} fill="none" stroke="${tk.st.o}" stroke-width="${f2(tk.st.ow * 2)}" stroke-linejoin="round">${xesc(tk.t)}</text>`;
     for (const tk of ln.toks) {
-      const s = tk.st;
-      if (s.hl && s.hl !== 'none') out += `<rect x="${f2(lx)}" y="${f2(ly - e.size * .62)}" width="${f2(tk.w)}" height="${f2(e.size * 1.24)}" fill="${s.hl}"/>`;
-      if (!tk.sp) out += `<text x="${f2(lx)}" y="${f2(ly)}" dominant-baseline="central" font-family="${xesc(fontStack(s.f))}" font-size="${f2(e.size)}" font-weight="${s.b ? 700 : 400}"${s.i ? ' font-style="italic"' : ''}${ls ? ` letter-spacing="${f2(ls)}"` : ''} fill="${s.c}">${xesc(tk.t)}</text>`;
-      if (s.u) out += `<rect x="${f2(lx)}" y="${f2(ly + e.size * .42)}" width="${f2(tk.w)}" height="${f2(t)}" fill="${s.c}"/>`;
-      if (s.st) out += `<rect x="${f2(lx)}" y="${f2(ly + e.size * .04 - t / 2)}" width="${f2(tk.w)}" height="${f2(t)}" fill="${s.c}"/>`;
-      lx += tk.w;
+      const s = tk.st, pt = tokPaint(tk, ln, P), t = decoT(s.z);
+      let fill = pt.c;
+      if (pt.g) {
+        const id = `tg-${e.id}-${++svgTextN}`;
+        // the gradient box is placed in user space, like the canvas and the page draw it
+        const gs = gradSvg(pt.g, id, pt.w, pt.h, pt.x, pt.y);
+        if (defs) defs.push(gs); else out += `<defs>${gs}</defs>`;
+        fill = `url(#${id})`;
+      }
+      if (!tk.sp) out += `<text x="${f2(tk.x)}" y="${f2(ln.by)}" ${font(s)} fill="${fill}">${xesc(tk.t)}</text>`;
+      if (s.u) out += `<rect x="${f2(tk.x)}" y="${f2(ln.by + s.z * .1)}" width="${f2(tk.w)}" height="${f2(t)}" fill="${fill}"/>`;
+      if (s.st) out += `<rect x="${f2(tk.x)}" y="${f2(ln.by - s.z * .3 - t / 2)}" width="${f2(tk.w)}" height="${f2(t)}" fill="${fill}"/>`;
     }
-  });
+  }
   return out;
 }
 function svgEl(e, defs, off, ctx) {
@@ -2634,7 +2779,7 @@ function svgEl(e, defs, off, ctx) {
     else if (e.type === 'triangle') d = `M${f2(w / 2)} 0L${f2(w)} ${f2(hh)}H0Z`;
     else d = shapePath(e);
     body = `<path${tf} d="${d}" fill="${fill}"${strokeA} stroke-linejoin="${e.type === 'shape' ? 'round' : 'miter'}"/>`;
-    if (hasInnerText(e)) { const pd = innerPad(e); text = svgText({ ...e, w: Math.max(1, w - 2 * pd), h: Math.max(1, hh - 2 * pd), valign: e.valign || 'middle' }, pd, pd, ctx); }
+    if (hasInnerText(e)) { const pd = innerPad(e); text = svgText({ ...e, w: Math.max(1, w - 2 * pd), h: Math.max(1, hh - 2 * pd), valign: e.valign || 'middle' }, pd, pd, ctx, defs); }
   } else if (e.type === 'line' || e.type === 'arrow') {
     const sw = e.sw || 4, head = e.type === 'arrow' ? sw * 3.2 + 6 : 0, m = hh / 2;
     body = `<line x1="0" y1="${f2(m)}" x2="${f2(w - head * .8)}" y2="${f2(m)}" stroke="${e.stroke}" stroke-width="${f2(sw)}"${dashA} stroke-linecap="${cap}"/>` + (head ? `<path d="M${f2(w)} ${f2(m)}L${f2(w - head)} ${f2(m - head * .55)}V${f2(m + head * .55)}Z" fill="${e.stroke}"/>` : '');
@@ -2653,9 +2798,11 @@ function svgEl(e, defs, off, ctx) {
     }
   } else if (e.type === 'text') {
     if (e.fill && e.fill !== 'none') body = `<rect width="${f2(w)}" height="${f2(hh)}" fill="${e.fill}"/>`;
-    text = svgText(e, 0, 0, ctx);
+    text = svgText(e, 0, 0, ctx, defs);
+    // a text layer's shadow falls from the letters (and its box fill), like the page's drop-shadow
+    if (e.shadow && !off) { body = `<g${svgShadow(e, defs)}>${body}${text}</g>`; text = ''; }
   }
-  const shd = e.shadow && !off && PROP_OK.shadow(e) && body ? svgShadow(e, defs) : '';
+  const shd = e.shadow && !off && PROP_OK.shadow(e) && body && e.type !== 'text' ? svgShadow(e, defs) : '';
   return `<g transform="${tr}"${svgFx(e)}>${shd ? `<g${shd}>${body}</g>` : body}${text}</g>`;
 }
 function svgEls(els, defs, off, ctx) {
@@ -2717,7 +2864,8 @@ function specEl(out, e, num, depth, zline, mctx) {
     L(`Text:     ${JSON.stringify(text)}`);
     L(`          ${text.length} characters · ${text.split('\n').length} paragraph(s) · about ${lines} line(s) at this width`);
     L(`Font:     ${e.font} · ${f2(e.size)}px · weight ${weightLabel(e.bold)} · ${e.italic ? 'italic' : 'normal'} · ${e.underline ? 'underlined' : 'no underline'}`);
-    L(`Color:    ${colorStr(e.color)} · highlight ${e.hl && e.hl !== 'none' ? colorStr(e.hl) : 'none'}`);
+    L(`Color:    ${e.tgrad ? `${e.tgrad.t === 'radial' ? 'radial' : 'linear ' + f2(e.tgrad.a || 0) + '°'} gradient over the text block: ${gStops(e.tgrad).map(x => `${HEX(x.c)} ${f2(x.o * 100)}%`).join(', ')}` : colorStr(e.color)} · highlight ${e.hl && e.hl !== 'none' ? colorStr(e.hl) : 'none'}`);
+    L(`Outline:  ${e.tsc && e.tsc !== 'none' && e.tsw > 0 ? `${HEX(e.tsc)} · ${f2(e.tsw)}px outside the letters` : 'none'}`);
     L(`Spacing:  line height ${lh} × ${f2(e.size)}px = ${f2(e.size * lh)}px`);
     L(`Align:    horizontal ${e.align || 'left'} · vertical ${e.valign || 'top'} · box height ${e.fixed ? 'fixed at ' + f2(e.h) + 'px' : 'auto (hugs the text)'}`);
     L(`Box fill: ${colorStr(e.fill)}`);
@@ -2730,6 +2878,9 @@ function specEl(out, e, num, depth, zline, mctx) {
       if (r.f && r.f !== e.font) diffs.push('font ' + r.f);
       if (r.c && HEX(r.c) !== HEX(e.color)) diffs.push('color ' + HEX(r.c));
       if (r.hl && r.hl !== e.hl) diffs.push('highlight ' + (r.hl === 'none' ? 'none' : HEX(r.hl)));
+      if (r.z && r.z !== e.size) diffs.push('size ' + f2(r.z) + 'px');
+      if (r.g) diffs.push(`${r.g.t === 'radial' ? 'radial' : 'linear ' + f2(r.g.a || 0) + '°'} gradient ${gStops(r.g).map(x => HEX(x.c)).join(' → ')} (along this range)`);
+      if (r.o !== undefined || r.ow !== undefined) { const o = r.o ?? e.tsc, ow = r.ow ?? e.tsw; diffs.push(o && o !== 'none' && ow > 0 ? `outline ${HEX(o)} ${f2(ow)}px` : 'no outline'); }
       if (diffs.length) rows.push(`[${p0}–${p0 + r.t.length}) ${JSON.stringify(r.t)}: ${diffs.join(' · ')}`);
       p0 += r.t.length;
     }
@@ -2874,11 +3025,11 @@ function gradCss(g) {
   const st = gStops(g).map(s => `${hexA(s.c, s.a ?? 1)} ${f2(s.o * 100)}%`).join(', ');
   return g.t === 'radial' ? `radial-gradient(closest-side, ${st})` : `linear-gradient(${f2(g.a || 0)}deg, ${st})`;
 }
-function gradSvg(g, id, w, h) {
+function gradSvg(g, id, w, h, ox = 0, oy = 0) {
   const st = gStops(g).map(s => `<stop offset="${f2(s.o)}" stop-color="${s.c}" stop-opacity="${f2(s.a ?? 1)}"/>`).join('');
-  if (g.t === 'radial') return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${f2(w / 2)} ${f2(h / 2)}) scale(${f2(Math.max(.01, w / 2))} ${f2(Math.max(.01, h / 2))})">${st}</radialGradient>`;
+  if (g.t === 'radial') return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${f2(ox + w / 2)} ${f2(oy + h / 2)}) scale(${f2(Math.max(.01, w / 2))} ${f2(Math.max(.01, h / 2))})">${st}</radialGradient>`;
   const l = gradLine(g.a, w, h);
-  return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f2(l.x1)}" y1="${f2(l.y1)}" x2="${f2(l.x2)}" y2="${f2(l.y2)}">${st}</linearGradient>`;
+  return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${f2(ox + l.x1)}" y1="${f2(oy + l.y1)}" x2="${f2(ox + l.x2)}" y2="${f2(oy + l.y2)}">${st}</linearGradient>`;
 }
 /* a canvas fill style for the box at (px, py, w, h) in the current transform */
 function gradCanvas(ctx, g, px, py, w, h) {
@@ -3056,8 +3207,8 @@ function toggleHide() {
   if (hide) { endEdit(); setSelection([]); }
   renderPageEls(); renderOverlay(); commit();
 }
-const STYLE_KEYS = ['fill', 'grad', 'stroke', 'sw', 'dash', 'shadow', 'shx', 'shy', 'shb', 'shc', 'sha', 'op', 'blend', 'r', 'filt', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'hl', 'align', 'lh', 'ls', 'caps'];
-const TEXT_KEYS = new Set(['font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'hl', 'align', 'lh', 'ls', 'caps']);
+const STYLE_KEYS = ['fill', 'grad', 'stroke', 'sw', 'dash', 'shadow', 'shx', 'shy', 'shb', 'shc', 'sha', 'op', 'blend', 'r', 'filt', 'font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'tgrad', 'tsc', 'tsw', 'hl', 'align', 'lh', 'ls', 'caps'];
+const TEXT_KEYS = new Set(['font', 'size', 'bold', 'italic', 'underline', 'strike', 'color', 'tgrad', 'tsc', 'tsw', 'hl', 'align', 'lh', 'ls', 'caps']);
 function styleFits(e, k) {
   if (TEXT_KEYS.has(k)) return e.type === 'text' || hasInnerText(e);
   if (k === 'fill') return SHAPE_T.has(e.type) || e.type === 'text';
@@ -3170,25 +3321,52 @@ function setFilt(k, v, live) {
 }
 
 /* ---------- fill popover: solid color, or a linear / radial gradient ---------- */
-function paintPop(anchor) {
-  const ts = propTargets('fill'); if (!ts.length) return;
-  const gOK = ts.every(x => PROP_OK.grad(x)), e0 = ts[0];
-  let mode = gOK && e0.grad ? e0.grad.t || 'linear' : 'solid', si = 0;
+/* what a paint popover edits: a shape's fill, or a text color (the selected characters or the whole box) */
+function fillTarget() {
+  const ts = propTargets('fill'); if (!ts.length) return null;
+  const e0 = ts[0];
+  return { gOK: ts.every(x => PROP_OK.grad(x)), none: true, get: () => ({ c: e0.fill, g: PROP_OK.grad(e0) ? e0.grad || null : null }), solid: (c, l) => setProp('fill', c, l), grad: (g, l) => setProp('grad', g, l) };
+}
+function textTarget() {
+  const e = selEl(), ts = tSel();
+  if (e && ts) return { gOK: true, g0: TEXT_G0, get: () => { const t2 = tSel() || ts, st = rangeState(e, t2.s, t2.e), hl = st.hl && st.hl !== 'none'; return { c: st.c || e.color, g: st.g || st.bg || (hl ? null : null) }; }, solid: (c, l) => fmtP({ c, g: null }, l), grad: (g, l) => fmtP({ g, c: null }, l) };
+  const T = propTargets('color'); if (!T.length) return null;
+  const t0 = T[0];
+  return { gOK: true, g0: TEXT_G0, get: () => ({ c: t0.color, g: t0.tgrad || null }), solid: (c, l) => setProp('color', c, l), grad: (g, l) => setProp('tgrad', g, l) };
+}
+/* a first gradient for text that reads on a white page */
+const TEXT_G0 = () => ({ t:'linear', a:90, stops:[{ o:0, c:'#FF3D7F', a:1 }, { o:1, c:'#5B5CFF', a:1 }] });
+/* format the selected characters with several keys at once (null removes a key) */
+function fmtP(patch, live) {
+  const e = selEl(), ts = tSel(); if (!e || !ts) return;
+  e.runs = fmtRuns(runsOf(e), ts.s, ts.e, patch); e.text = textOf(e.runs);
+  refreshEdit(e, live); if (!live) commit();
+}
+const GDIRS = [315, 0, 45, 270, 90, 225, 180, 135];
+function paintPop(anchor, tgt) {
+  tgt = tgt || fillTarget(); if (!tgt) return;
+  const gOK = tgt.gOK, cur = () => tgt.get();
+  let mode = gOK && cur().g ? 'grad' : 'solid', si = 0;
   const wrap = h('div', { class:'gpop' }), tabs = h('div', { class:'ptabs', role:'tablist' }), body = h('div');
-  const curG = () => clone(e0.grad || GRAD0(e0.fill));
+  const curG = () => { const v = cur(); return clone(v.g || (tgt.g0 ? tgt.g0() : GRAD0(v.c))); };
   const draw = () => {
     tabs.innerHTML = '';
-    for (const [v, l] of [['solid', 'Solid'], ['linear', 'Linear'], ['radial', 'Radial']]) tabs.append(h('button', { type:'button', role:'tab', 'aria-selected': String(mode === v), class: mode === v ? 'on' : '', onclick: () => {
+    for (const [v, l] of [['solid', 'Solid'], ['grad', 'Gradient']]) tabs.append(h('button', { type:'button', role:'tab', 'aria-selected': String(mode === v), class: mode === v ? 'on' : '', onclick: () => {
       if (mode === v) return;
-      if (v === 'solid') setProp('fill', (e0.grad && gStops(e0.grad)[0].c) || (e0.fill !== 'none' ? e0.fill : '#CC0000'));
-      else { const g = curG(); g.t = v; setProp('grad', g); }
+      const now = cur();
+      if (v === 'solid') tgt.solid((now.g && gStops(now.g)[0].c) || (now.c && now.c !== 'none' ? now.c : '#CC0000'));
+      else tgt.grad(curG());
       mode = v; si = 0; draw();
     } }, l));
     body.innerHTML = '';
-    if (mode === 'solid') { body.append(colorPicker(e0.fill, true, (c, live) => setProp('fill', c, live))); return; }
+    if (mode === 'solid') { body.append(colorPicker(cur().c, !!tgt.none, (c, live) => tgt.solid(c, live))); return; }
     const g = curG(), stops = g.stops;
     si = clamp(si, 0, stops.length - 1);
-    const save = live => setProp('grad', g, live);
+    const save = live => tgt.grad(g, live);
+    // type and direction
+    const typeRow = h('div', { class:'ptabs gtype' }, [['linear', 'Linear'], ['radial', 'Radial']].map(([v, l]) => h('button', { type:'button', class: (g.t || 'linear') === v ? 'on' : '', 'aria-pressed': String((g.t || 'linear') === v), onclick: () => { if ((g.t || 'linear') === v) return; g.t = v; save(false); draw(); } }, l)));
+    const dirs = (g.t || 'linear') === 'linear' ? h('div', { class:'gdirs', role:'group', 'aria-label':'Direction' }, GDIRS.map(a => h('button', { type:'button', class: ((g.a || 0) % 360) === a ? 'on' : '', title: `${a}°`, 'aria-label': `Direction ${a} degrees`, onclick: () => { g.a = a; save(false); draw(); } }, [svgIcon(`<path d="M12 19V5M6 11l6-6 6 6" transform="rotate(${a} 12 12)"/>`)]))) : null;
+    body.append(typeRow, dirs || h('span'));
     const bar = h('div', { class:'gbar', title:'Click to add a color stop · drag a stop to move it · drag it away to remove it' });
     const paintBar = () => { bar.style.background = gradCss({ ...g, t:'linear', a:90 }); };
     const knobs = () => {
@@ -3215,7 +3393,7 @@ function paintPop(anchor) {
     const s = stops[si];
     const row = h('div', { class:'irow' }, [
       numField({ label:'%', title:'Stop position', f:'gpos', min:0, max:100, get: () => Math.round(s.o * 100), set: (v, live) => { s.o = v / 100; save(live); if (!live) draw(); } }),
-      g.t === 'linear' ? numField({ label:'rot', title:'Angle', f:'gang', min:-3600, max:3600, unit:'°', get: () => g.a || 0, set: (v, live) => { g.a = ((v % 360) + 360) % 360; save(live); paintBar(); } }) : null,
+      (g.t || 'linear') === 'linear' ? numField({ label:'rot', title:'Angle', f:'gang', min:-3600, max:3600, unit:'°', get: () => g.a || 0, set: (v, live) => { g.a = ((v % 360) + 360) % 360; save(live); paintBar(); if (!live) draw(); } }) : null,
       h('button', { type:'button', class:'ib', title:'Swap colors', 'aria-label':'Reverse the gradient', onclick: () => { stops.forEach(x => { x.o = Math.round((1 - x.o) * 1000) / 1000; }); save(false); draw(); } }, iconEl('flipH')),
     ]);
     body.append(bar, row, colorPicker(s.c, false, (c, live) => { if (c === 'none') return; s.c = c.toUpperCase(); save(live); if (!live) draw(); else { paintBar(); knobs(); } }, { value: s.a ?? 1, label:'Stop opacity', onChange: (v, live) => { s.a = v; save(live); paintBar(); knobs(); } }));
@@ -3326,7 +3504,17 @@ function buildInspector(a) {
     a.append(sec('Text', [h('div', { class:'igrid' }, [
       numField({ label:'A|A', title:'Letter spacing (%)', f:'ls', min:-50, max:200, step: .5, unit:'%', get: () => txT.every(x => (x.ls || 0) === (t0.ls || 0)) ? (t0.ls || 0) * 100 : null, set: (v, l) => setProp('ls', v ? v / 100 : null, l) }),
       numField({ label:'↕', title:'Line height (× font size)', f:'lh', min:.5, max:5, step: .05, get: () => txT.every(x => (x.lh || 1.2) === (t0.lh || 1.2)) ? t0.lh || 1.2 : null, set: (v, l) => setProp('lh', v, l) }),
-    ]), h('div', { class:'irow' }, [h('span', { class:'ilab' }, 'Case'), h('span', { class:'ibtns' }, [capB('', '—', 'As typed'), capB('upper', 'AG', 'UPPERCASE'), capB('lower', 'ag', 'lowercase'), capB('title', 'Ag', 'Title Case')])])]));
+    ]), (() => {
+      // text color and outline: the selected characters while typing, otherwise the whole box
+      const ed = selEl(), ts = ed && tSel(), st = ts ? rangeState(ed, ts.s, ts.e) : effStyle(t0, {}), g = st.g || st.bg, ol = outlineState();
+      const cb = h('button', { type:'button', class:'ipaint', 'data-pop':'1', 'aria-label':'Text color' }, [h('span', { class:'chip', style:`background:${g ? gradCss(g) : st.c || 'transparent'}` }), h('span', {}, g ? (g.t === 'radial' ? 'Radial' : 'Linear') + ' gradient' : st.c ? st.c.toUpperCase() : 'Mixed')]);
+      cb.onclick = () => paintPop(cb, textTarget());
+      const on = ol.o && ol.o !== 'none' && ol.ow > 0;
+      const obtn = h('button', { type:'button', class:'ipaint', 'data-pop':'1', 'aria-label':'Text outline' }, [h('span', { class:'chip', style: on ? `background:${ol.o}` : 'background:transparent;border-style:dashed' }), h('span', {}, on ? `Outline ${ol.o.toUpperCase()}` : 'No outline')]);
+      obtn.onclick = () => outlinePop(obtn);
+      return h('div', {}, [h('div', { class:'irow' }, [h('span', { class:'ilab' }, 'Color'), cb]), h('div', { class:'irow' }, [h('span', { class:'ilab' }, 'Outline'), obtn,
+        h('div', { style:'flex:none;width:78px' }, numField({ label:'w', title:'Outline weight', f:'tswi', min:0, max:200, step:.5, get: () => outlineState().ow, set: (v, l) => setOutline(undefined, v, l) }))])]);
+    })(), h('div', { class:'irow' }, [h('span', { class:'ilab' }, 'Case'), h('span', { class:'ibtns' }, [capB('', '—', 'As typed'), capB('upper', 'AG', 'UPPERCASE'), capB('lower', 'ag', 'lowercase'), capB('title', 'Ag', 'Title Case')])])]));
     void caps;
   }
 
@@ -3577,6 +3765,7 @@ for (const [q, axis] of [['#rulerX', 'y'], ['#rulerY', 'x']]) $(q).addEventListe
 $('#layerSearch').addEventListener('input', ev => { S.layerQ = ev.target.value; renderLayers(); });
 $('#layerSearch').addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape') { ev.target.value = ''; S.layerQ = ''; renderLayers(); ev.target.blur(); } });
 $('#toolbar').addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });
+$('#insp').addEventListener('mousedown', ev => { if (S.editing && ev.target.closest('button')) ev.preventDefault(); }); // keep the text selection while styling it
 document.addEventListener('selectionchange', () => {
   if (!S.editing || !S.proj) return;
   const tx = $('#page').querySelector(`[data-id="${S.editing}"] .txt`); if (!tx) return;

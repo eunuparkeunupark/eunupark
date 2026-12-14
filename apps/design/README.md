@@ -13,9 +13,16 @@ A browser-based canvas design editor: size presets, a shape library (shapes, flo
   - flip with Shift+H and Shift+V
   - lock with Ctrl/⌘+Shift+L or the lock icon in Layers (a locked layer can't be clicked on the canvas)
   - hide with Ctrl/⌘+Shift+H
-- **Fill**: a solid color, or a linear or radial gradient. A gradient bar lets you add, move, or drag off stops, and each stop has its own opacity.
+- **Fill**: the color popover has Solid and Gradient tabs. Gradient has Linear or Radial, eight direction buttons plus an exact angle, and a bar where you add, move, or drag off color stops. Each stop has its own color and opacity.
 - **Color picker**: an eyedropper, where the browser supports `EyeDropper`, plus document colors saved with the design (`colors`).
 - **Text**: letter spacing, case (UPPER, lower, Title), strikethrough, and Korean fonts (Asta Sans, Noto Sans KR, Noto Serif KR).
+  - Drag over characters while typing to style just them: size, font, bold, color, highlight, outline. With nothing selected, the change applies to the whole box.
+  - Text color can be a gradient (the same Solid/Gradient popover). A box gradient spans the whole text block. A gradient on selected characters runs along those characters.
+  - Text outline (color and weight) grows outward from the letters.
+  - Text layers can cast a drop shadow.
+  - Runs store `z` (size), `g` (gradient), `o`/`ow` (outline); the box stores `size`, `color` or `tgrad`, `tsc`/`tsw`.
+  - Layout follows CSS line boxes (each line fits its largest run), so the page, PNG/JPG/PDF and SVG line up.
+  - On the page, outlined text is drawn as two stacked copies (outline underneath, letters on top), because a gradient fill is a clipped background that the browser paints below its own stroke.
 - **Images**: brightness, contrast, saturation, grayscale and blur, plus crop to a shape. Images can take a border too: it runs inside the edge along the crop outline (circle, rounded corners, any shape), solid, dashed or dotted.
 - **View**:
   - Space+drag or the Hand tool (H) to pan, Shift+1 to fit, Shift+2 to zoom to the selection
