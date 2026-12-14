@@ -12,6 +12,11 @@ export const BEATS = [
   { id: 'sacry', name: 'SacryShit', genre: 'Dark Trap', bpm: 140, key: null },
   { id: 'ten-dollars', name: '10$', genre: 'Trap', bpm: 140, key: null },
   { id: '4bass', name: '4Bass', genre: 'Trap', bpm: 140, key: null },
+  { id: 'drrdrr', name: 'DRRDRR', genre: 'Rage', bpm: 140, key: null },
+  { id: 'ower', name: 'Ower', genre: 'Trap', bpm: 140, key: null },
+  { id: 'icannottalknomore', name: 'Icannottalknomore', genre: 'Trap', bpm: 140, key: null },
+  { id: 'omfg', name: 'OMFG', genre: 'Trap, Jerk', bpm: 140, key: null },
+  { id: 'cold-dream', name: 'Cold Dream', genre: 'Trap', bpm: 140, key: null },
 ];
 export const beatById = (id) => BEATS.find((b) => b.id === id) || null;
 
