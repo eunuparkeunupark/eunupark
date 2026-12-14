@@ -4,7 +4,7 @@ A browser-based canvas design editor: size presets, a shape library (shapes, flo
 
 ## Pro tools (Figma / Adobe style)
 
-- **Toolbar** keeps the quick controls: fill (color or gradient), border color, weight and dash, arrowhead, shadow, image crop, and the page Background when nothing is selected. Several selected layers get the same buttons and one set of resize handles around all of them, so you can resize them together without merging. The right panel holds the details.
+- **Toolbar** keeps the quick controls: fill (color or gradient), border color, weight and dash, arrowhead, shadow, image crop, and the page Background when nothing is selected. Several selected layers get the same buttons and one set of resize handles around all of them, so you can resize them together without merging. The right panel holds the details. The "Saved" status sits at the top right. A blinking text caret appears only while you are typing in a text box or shape; clicking anywhere else (layers, slides, empty canvas) ends the edit.
 - **Properties panel** (right side, toggle in the toolbar): X, Y, W, H and rotation fields. You can type a sum (`100+20`) or change the current value (`+10`, `*2`, `/2`), drag a field's label to scrub, and press ↑/↓ (Shift ×10). There is also an aspect-ratio lock. With nothing selected the panel shows the page: background, canvas size, layout grid, rulers and guides, document colors, and Export.
 - **Align and distribute**: Alt+A, D, H, W, S, V align. With one layer selected it aligns to the page. Alt+Shift+H and Alt+Shift+V distribute.
 - **Per layer**:
@@ -16,7 +16,7 @@ A browser-based canvas design editor: size presets, a shape library (shapes, flo
 - **Fill**: a solid color, or a linear or radial gradient. A gradient bar lets you add, move, or drag off stops, and each stop has its own opacity.
 - **Color picker**: an eyedropper, where the browser supports `EyeDropper`, plus document colors saved with the design (`colors`).
 - **Text**: letter spacing, case (UPPER, lower, Title), strikethrough, and Korean fonts (Asta Sans, Noto Sans KR, Noto Serif KR).
-- **Images**: brightness, contrast, saturation, grayscale and blur, plus crop to a shape.
+- **Images**: brightness, contrast, saturation, grayscale and blur, plus crop to a shape. Images can take a border too: it runs inside the edge along the crop outline (circle, rounded corners, any shape), solid, dashed or dotted.
 - **View**:
   - Space+drag or the Hand tool (H) to pan, Shift+1 to fit, Shift+2 to zoom to the selection
   - rulers (Shift+R), with guides dragged out of a ruler. Layers snap to guides. To delete a guide, drag it back onto the ruler or off the page.

@@ -60,7 +60,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .title-row{display:flex;align-items:center;gap:6px;padding-top:6px}
 .title-row input{font-size:22px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:2px 6px;background:transparent;min-width:0;width:min(520px,60vw)}
 .title-row input:hover{border-color:var(--line)}
-.save-state{font-size:12px;color:var(--muted);white-space:nowrap}
+.save-state{font-size:12px;color:var(--muted);white-space:nowrap;margin-left:auto;padding-right:6px}
 .toolbar{display:flex;align-items:center;gap:2px;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .tb{height:32px;min-width:32px;padding:0 6px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:2px;color:var(--muted);flex:none}
 .tb:hover{background:var(--hover)}
@@ -168,7 +168,8 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .el{position:absolute;box-sizing:border-box}
 .el svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .el .txt{white-space:pre-wrap;word-break:break-word;outline:none;min-height:1em;cursor:default}
-.el .txt[contenteditable="true"]{cursor:text}
+.el .txt[contenteditable="true"]{cursor:text;user-select:text;-webkit-user-select:text;caret-color:auto}
+.stage-inner,.page{user-select:none;-webkit-user-select:none;caret-color:transparent}
 .el .txt span.hl{box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .tool-draw .page{cursor:crosshair}
 .tool-text .page{cursor:text}
@@ -1131,6 +1132,13 @@ function drawEl(ctx, e, noShadow) {
       if (im && im.ok) o.drawImage(im.el, 0, 0, e.w, e.h); else { o.fillStyle = 'rgba(128,128,128,.3)'; o.fillRect(0, 0, e.w, e.h); }
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c2, 0, 0); ctx.restore();
     } else if (im && im.ok) ctx.drawImage(im.el, x, y, e.w, e.h); else { ctx.fillStyle = 'rgba(128,128,128,.3)'; ctx.fillRect(x, y, e.w, e.h); }
+    if (hasStroke) {
+      // inside border along the crop outline: clip to it and stroke twice as wide
+      ctx.save(); ctx.shadowColor = 'transparent'; ctx.translate(x, y);
+      const p2 = new Path2D(shapePath(e)); ctx.clip(p2);
+      ctx.strokeStyle = e.stroke; ctx.lineWidth = e.sw * 2; ctx.lineCap = e.dash === 'dot' ? 'round' : 'butt'; ctx.lineJoin = 'round';
+      ctx.setLineDash(dashFor(e.dash, e.sw * 2)); ctx.stroke(p2); ctx.restore();
+    }
   } else if (e.type === 'text') {
     if (hasFill) { ctx.fillStyle = e.fill; ctx.fillRect(x, y, e.w, e.h); }
     ctx.shadowColor = 'transparent';
@@ -1394,7 +1402,7 @@ function colorBtn(iconName, title, value, onPick, allowNone) {
 const PROP_OK = {
   fill: e => SHAPE_T.has(e.type) || e.type === 'text',
   grad: e => SHAPE_T.has(e.type),
-  stroke: e => SHAPE_T.has(e.type) || e.type === 'line' || e.type === 'arrow',
+  stroke: e => SHAPE_T.has(e.type) || e.type === 'line' || e.type === 'arrow' || e.type === 'image',
   shadow: e => SHAPE_T.has(e.type) || e.type === 'image' || e.type === 'draw',
   text: e => e.type === 'text' || hasInnerText(e),
   corner: e => cornerOK(e),
@@ -1420,6 +1428,7 @@ function setProp(key, val, live) {
     if (val === null || (key === 'blend' && val === 'normal') || (key === 'op' && val >= 1)) delete e[key];
     else e[key] = val && typeof val === 'object' ? clone(val) : val;
     if (key === 'fill') delete e.grad;
+    if (key === 'stroke' && val !== 'none' && e.type === 'image' && !(e.sw > 0)) e.sw = 4;
     const rk = RUNKEY[key]; if (rk && e.runs) { e.runs.forEach(r => delete r[rk]); e.runs = normRuns(e.runs); }
     if (key === 'sw' && (e.type === 'line' || e.type === 'arrow')) { const cy = e.y + e.h / 2; e.h = Math.max(24, val * 3); e.y = cy - e.h / 2; }
   }
@@ -1632,6 +1641,11 @@ function elNode(e) {
     { const f = [sh, filtCss(e.filt)].filter(Boolean).join(' '); if (f) d.style.filter = f; }
     const clip = (e.mask && SHAPES[e.mask]) || e.r > 0 ? `path('${shapePath(e)}')` : '';
     if (im && im.ok) { const g = im.el.cloneNode(); g.className = 'pic'; g.alt = ''; g.draggable = false; if (clip) g.style.clipPath = clip; d.append(g); } else { d.style.background = 'rgba(128,128,128,.25)'; if (clip) d.style.clipPath = clip; }
+    if (hasStroke) {
+      const p = shapePath(e), cid = 'ib-' + e.id, w2 = e.sw * 2;
+      const da = e.dash === 'dash' ? `${w2 * 3} ${w2 * 2}` : e.dash === 'dot' ? `0.01 ${w2 * 2}` : '';
+      d.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${e.w} ${e.h}" preserveAspectRatio="none" style="pointer-events:none"><defs><clipPath id="${cid}"><path d="${p}"/></clipPath></defs><path d="${p}" fill="none" clip-path="url(#${cid})" stroke="${e.stroke}" stroke-width="${w2}" stroke-dasharray="${da}" stroke-linecap="${e.dash === 'dot' ? 'round' : 'butt'}" stroke-linejoin="round"/></svg>`);
+    }
   } else if (e.type === 'text') {
     d.style.minHeight = e.size * (e.lh || 1.2) + 'px';
     if (e.fixed) d.style.height = e.h + 'px';
@@ -1666,6 +1680,8 @@ function renderPageEls() {
   pg.innerHTML = '';
   SHADOW_OFF = new Set(); appendEls(pg, page().els, false);
   syncTextHeights();
+  // only the selected layer may keep a live caret; anything else drops the edit
+  if (S.editing && S.sel !== S.editing) S.editing = null, S.tsel = null;
   if (S.editing) { const n = pg.querySelector(`[data-id="${S.editing}"] .txt`); if (n) beginEditNode(n, false); }
 }
 function syncTextHeights() {
@@ -1779,6 +1795,7 @@ function startRotate(ev) {
 $('#stage').addEventListener('pointerdown', ev => {
   if (!S.proj) return;
   { const a = document.activeElement; if (a && a.closest && a.closest('#insp, .pop, #layerSearch')) a.blur(); }
+  if (!S.editing) { const s = getSelection(); if (s && s.rangeCount) s.removeAllRanges(); }
   if (ev.button === 1 || (ev.button === 0 && (S.tool === 'hand' || S.space))) {
     ev.preventDefault(); closePop(); capture(ev);
     const st = $('#stage'); drag = { kind:'pan', x0: ev.clientX, y0: ev.clientY, sl: st.scrollLeft, stp: st.scrollTop }; st.classList.add('panning');
@@ -1993,6 +2010,14 @@ function endEdit() {
 }
 
 /* ---------- element ops ---------- */
+/* clicking anywhere outside the text being typed (layers, pages, rails…) finishes the edit,
+   so no caret is left blinking; formatting controls keep it */
+document.addEventListener('pointerdown', ev => {
+  if (!S.editing) return;
+  const t = ev.target;
+  if (!t || !t.closest || t.closest('#stage, #toolbar, .pop, #insp')) return;
+  endEdit();
+}, true);
 function setSelection(ids) { S.sel = ids.length === 1 ? ids[0] : null; S.multi = ids.length > 1 ? ids : []; }
 function selectAll() { endEdit(); setSelection(page().els.filter(e => !e.hidden && !e.lock).map(e => e.id)); renderOverlay(); renderToolbar(); }
 /* Alt+drag: copies stay in place above the originals, and the copies move */
@@ -2620,6 +2645,12 @@ function svgEl(e, defs, off, ctx) {
     if ((e.mask && SHAPES[e.mask]) || e.r > 0) { const id = 'cl-' + e.id; defs.push(`<clipPath id="${id}"><path d="${shapePath(e)}"/></clipPath>`); clip = ` clip-path="url(#${id})"`; }
     const f = filtCss(e.filt);
     body = im && im.ok && im.url ? `<image href="${xesc(im.url)}" width="${f2(w)}" height="${f2(hh)}" preserveAspectRatio="none"${clip}${f ? ` style="filter:${f}"` : ''}/>` : `<rect width="${f2(w)}" height="${f2(hh)}" fill="#808080" fill-opacity=".3"${clip}/>`;
+    if (hasStroke) {
+      const p = shapePath(e), id = 'ib-' + e.id, w2 = e.sw * 2;
+      const da = e.dash === 'dash' ? ` stroke-dasharray="${f2(w2 * 3)} ${f2(w2 * 2)}"` : e.dash === 'dot' ? ` stroke-dasharray="0.01 ${f2(w2 * 2)}"` : '';
+      defs.push(`<clipPath id="${id}"><path d="${p}"/></clipPath>`);
+      text = `<path d="${p}" fill="none" clip-path="url(#${id})" stroke="${e.stroke}" stroke-width="${f2(w2)}"${da} stroke-linecap="${cap}" stroke-linejoin="round"/>`;
+    }
   } else if (e.type === 'text') {
     if (e.fill && e.fill !== 'none') body = `<rect width="${f2(w)}" height="${f2(hh)}" fill="${e.fill}"/>`;
     text = svgText(e, 0, 0, ctx);
@@ -2722,6 +2753,7 @@ function specEl(out, e, num, depth, zline, mctx) {
     L(`Image:    shown at ${f2(e.w)} × ${f2(e.h)}px` + (nw ? ` · stored file ${nw} × ${nh}px · aspect ${f2(nw / nh)} : 1` : ' · image data not loaded'));
     const mk = e.mask && SHAPES[e.mask] ? shapePath(e) : '';
     if (mk) L(`Crop:     cropped to the ${SHAPES[e.mask].label.toLowerCase()} outline; clip path in layer px (0,0 = layer top-left, before rotation):`), L(`          ${mk}`);
+    L(`Border:   ${hasStroke ? `${colorStr(e.stroke)} · ${f2(e.sw)}px · ${dashDesc({ dash: e.dash, sw: e.sw * 2 })} · inside the ${mk ? 'crop outline' : 'edge'}` : 'none'}`);
     L(`Shadow:   ${shadowDesc(e)}`);
     L(`CSS:      ${pos}${tf} object-fit:fill;${mk ? ` clip-path:path("${mk}");` : ''}${filt}`);
     return;
