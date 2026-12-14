@@ -39,12 +39,12 @@ export function createHands(camera, torso) {
     lookParts = [];
     const long = K.ow > 0 || LONG_TOPS.includes(TOPS[K.top].k); // 외투는 모두 긴소매
     for (const a of [L, R]) {
-      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.2, 18), new THREE.MeshStandardMaterial({ color: topColor(K), roughness: 0.8 })); c.rotation.x = Math.PI / 2 - 0.25; c.position.set(0, -0.035, 0.14); c.renderOrder = 10; a.add(c); lookParts.push(c); }
+      if (long) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.1, 0.22, 18), new THREE.MeshStandardMaterial({ color: topColor(K), roughness: 0.8 })); c.rotation.x = Math.PI / 2 + 0.25; c.position.set(0, -0.03, 0.15); /* 소매는 손 중심에서 카메라 쪽 아래로: 손이 소매 끝에서 나온다(예전엔 소매가 손보다 아래라 손이 떠 보임) */ c.renderOrder = 10; a.add(c); lookParts.push(c); }
     }
     const w = watchGroup(K.wt, K.wm, K.wb, long ? 0.066 : 0.058);
     if (w) {
       // 3인칭 시계(고리 축 z, 얼굴 -x)를 1인칭 손목(고리 축 = 묶음 y, 얼굴 = -z → 위)에 맞게 돌린다
-      const h = new THREE.Group(); h.position.set(0, -0.02, 0.075); h.rotation.x = Math.PI / 2 - 0.25;
+      const h = new THREE.Group(); h.position.set(0, -0.025, 0.08); h.rotation.x = Math.PI / 2 + 0.25;
       w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)));
       w.scale.setScalar(1.5); h.add(w);
       h.traverse((q) => { if (q.isMesh) q.renderOrder = 10; });

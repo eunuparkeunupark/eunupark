@@ -139,14 +139,14 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
       W.P.x = s.x - Math.sin(s.ry) * 0.6; W.P.z = s.z - Math.cos(s.ry) * 0.6; W.toggleSit();
       const a = W.P.sit;
       const tbl = document.getElementById('tbl'), until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100)); };
-      await until(() => !tbl.hidden && tbl.querySelectorAll('[data-a=pick]').length, 30000); // 앉으면 책상 게임 패널(게임 여섯 개)
+      await until(() => !tbl.hidden && tbl.querySelectorAll('[data-a=pick]').length, 30000); // 앉으면 책상 게임 패널(게임 일곱 개)
       const games = [...tbl.querySelectorAll('[data-a=pick]')].map((b) => b.dataset.v), shown = !tbl.hidden;
       W.toggleSit();
       await until(() => tbl.hidden, 30000); // CI 는 프레임이 느려 패널이 닫히기까지 오래 걸릴 수 있다
       return { want: s.id, a, games, shown, hidden: tbl.hidden, after: W.P.sit, back: Math.hypot(W.P.x - s.x, W.P.z - s.z), sx: s.x, sz: s.z, ry: s.ry, x: W.P.x, z: W.P.z };
     });
     rec('W13 책상 의자에 Shift 로 앉고 일어나면 책상 반대쪽으로 나옴', sit.a === sit.want && sit.after === null && sit.back > 0.6 && (sit.x - sit.sx) * Math.sin(sit.ry) + (sit.z - sit.sz) * Math.cos(sit.ry) < 0, sit);
-    rec('W13b 책상 의자에 앉으면 게임 고르기 패널(6개), 일어나면 닫힘', sit.shown && sit.games.join() === 'wordchain,cards,bell,omok,mafia,liar' && sit.hidden, sit);
+    rec('W13b 책상 의자에 앉으면 게임 고르기 패널(7개), 일어나면 닫힘', sit.shown && sit.games.join() === 'wordchain,cards,bell,omok,mafia,liar,chess' && sit.hidden, sit);
     // 잔디 한가운데: Shift 한 번 땅에 앉기, 한 번 더 눕기, Space 로 일어나기(점프하지 않음)
     await page.evaluate(() => {
       const W = window.__world, seats = W.map.benches.flatMap((b) => b.seats), cats = W.cat.cats;
@@ -187,6 +187,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: () => { window.__deny = /^world_/; } });
     await page.goto(base + '/?debug&enter'); await page.waitForTimeout(3500);
+    await page.waitForFunction(() => document.getElementById('dbg')?.textContent, null, { timeout: 20000 }).catch(() => {}); // 로딩 화면 단계 양보로 시작이 조금 늦다
     const st = await page.evaluate(() => ({ off: !document.getElementById('offline').hidden, dbg: document.getElementById('dbg').textContent }));
     rec('W11 Firestore 가 막히면(규칙 미게시 등) 화면에 Offline, ?debug 에 막힌 곳·오류 코드',
       st.off && /permission-denied/.test(st.dbg) && !errors.length && await page.evaluate(() => !!window.__world), { st, errors }); await ctx.close(); }

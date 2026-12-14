@@ -59,6 +59,9 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     if (g) { // 그래픽 단계는 다시 불러와야 적용된다(로비를 건너뛰고 바로 공원으로)
       if (g.dataset.g === TIER) return;
       setTier(g.dataset.g);
+      // 다시 불러와도 지금 자리·시점 그대로 시작하게(main.js 가 읽고 지움)
+      const W = window.__world;
+      if (W) try { sessionStorage.setItem('epw.resume', JSON.stringify({ x: W.P.x, z: W.P.z, ry: W.P.ry, yaw: W.camYaw, pitch: W.camPitch, view: W.view, t: Date.now() })); } catch {}
       const u = new URL(location.href); u.searchParams.set('enter', ''); u.searchParams.delete('gfx'); location.replace(u.href);
       return;
     }

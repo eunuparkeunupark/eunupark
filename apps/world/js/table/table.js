@@ -12,11 +12,12 @@ import bell from './bell.js';
 import mafia from './mafia.js';
 import liar from './liar.js';
 import omok from './omok.js';
+import chess from './chess.js';
 import { createTable3D } from './table3d.js';
 import { createWcCard } from './wccard.js';
 
-export const GAMES = { wordchain, cards, bell, mafia, liar, omok };
-const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar'];
+export const GAMES = { wordchain, cards, bell, mafia, liar, omok, chess };
+const ORDER = ['wordchain', 'cards', 'bell', 'omok', 'mafia', 'liar', 'chess'];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const isBot = (u) => String(u).startsWith('bot:');
@@ -297,8 +298,10 @@ export function createTable({ net, me, P, map, scene, camera, nameOf, root, onAc
     myTurn3d() { const d = myDesk(); return d >= 0 && t3.myTurn(fresh(d)); },
     // 오목: 책상 바로 위에서 판을 내려다보는 카메라(내 의자가 화면 아래)
     overhead() {
-      const d = myDesk(), p = d >= 0 ? fresh(d) : null; if (!(p && p.game === 'omok' && is3d(p))) return null;
+      const d = myDesk(), p = d >= 0 ? fresh(d) : null; if (!(p && (p.game === 'omok' || p.game === 'chess') && is3d(p))) return null;
       const q = seatInfo.get(P.sit), C = desks[d]; if (!q) return null;
+      // 체스는 기물 모양이 보이게 내 의자 쪽에서 비스듬히(약 30도) 더 가까이
+      if (p.game === 'chess') return { pos: [C.x - Math.sin(q.ry) * 0.8, 0.8 + 1.35, C.z - Math.cos(q.ry) * 0.8], look: [C.x, 0.8, C.z + 0], up: [Math.sin(q.ry), 0, Math.cos(q.ry)], fov: 50 };
       return { pos: [C.x, 0.8 + 2.35, C.z], look: [C.x, 0.8, C.z], up: [Math.sin(q.ry), 0, Math.cos(q.ry)], fov: 50 };
     },
     host: hostOf,

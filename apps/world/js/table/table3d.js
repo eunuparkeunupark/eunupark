@@ -4,12 +4,15 @@
 //  · Color Cards: 내 손패(내 자리 앞에 들린 부채) → play, 뽑는 더미 → draw, Wild 색 칩, LAST·PASS 판
 //  · Fruit Bell: 내 뒤집힌 더미 → flip, 가운데 종 → ring
 //  · 오목: 판의 교차점 → put
+//  · 체스: 내 기물 클릭 → 고르기(ui.sel, 로컬), 점 찍힌 칸 클릭 → move
 // 카드·판 그림은 캔버스로 그리고 코드마다 텍스처를 캐시한다(디자인: 파랑 #0B5394·빨강 #CC0000·노랑 #FFC929·초록 #6AA84F, 흰 굵은 숫자).
 import * as THREE from 'three';
 import * as sound from '../sound.js';
 import { CATS } from './bell.js';
 import { fits } from './cards.js';
 import { N as ON } from './omok.js';
+import chess, { legal as legalChess } from './chess.js';
+import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 const TOP = 0.80; // 책상 상판 높이
 const COL = { r: '#CC0000', y: '#FFC929', g: '#6AA84F', b: '#0B5394' };
@@ -146,7 +149,7 @@ const spriteOf = (t, w, h) => { const s = new THREE.Sprite(new THREE.SpriteMater
 export function createTable3D({ scene, camera, me, desks, seatPos }) {
   const V = new Map(); // 책상 d → { game, g(Group), key, anims, ... }
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
-  const ui = { wild: null }; // 내 Wild 색 고르기(로컬)
+  const ui = { wild: null, sel: null }; // 내 Wild 색 고르기(로컬)
   let hoverObj = null;
   const mine = document.createElement('div'); mine.className = 'tb-mine'; mine.hidden = true; document.body.appendChild(mine);
 
@@ -315,6 +318,138 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
     });
     v.omokCell = cell; v.omokTop = top; v.b = b;
   }
+  // ── 체스 ──
+  const CBS = 0.92, CBM = CBS * (64 / 1024), CSQ = (CBS - 2 * CBM) / 8;
+  const flatSq = new THREE.PlaneGeometry(CSQ, CSQ); flatSq.rotateX(-Math.PI / 2); flatSq.userData = {};
+  const dotG = new THREE.CircleGeometry(CSQ * 0.16, 20); dotG.rotateX(-Math.PI / 2);
+  const capG = new THREE.RingGeometry(CSQ * 0.38, CSQ * 0.47, 32); capG.rotateX(-Math.PI / 2);
+  const hlM = (c, o) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }); m.userData.keep = true; return m; };
+  const M_LAST = hlM(0xf6e27a, 0.45), M_SEL = hlM(0xf2c200, 0.6), M_CHK = hlM(0xe03030, 0.6), M_DOT = hlM(0x1a1a1a, 0.32), M_HOV = hlM(0xffffff, 0.28);
+  const hoverSq = new THREE.Mesh(flatSq, M_HOV); hoverSq.visible = false; hoverSq.userData.keepGeo = true;
+  function chessBoardTex(flip) {
+    return cached('chess:' + (flip ? 'b' : 'w'), () => {
+      const S = 1024, c = canvas(S, S), x = c.getContext('2d'), m = 64, q = (S - 2 * m) / 8;
+      x.fillStyle = '#5a3618'; x.fillRect(0, 0, S, S);
+      for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { x.fillStyle = (r + k) % 2 ? '#a8703f' : '#efdcb4'; x.fillRect(m + k * q, m + r * q, q, q); }
+      for (let i = 0; i < 40; i++) { x.strokeStyle = `rgba(90,50,15,${0.03 + Math.random() * 0.04})`; x.lineWidth = 1 + Math.random() * 4; x.beginPath(); const y = Math.random() * S; x.moveTo(0, y); x.bezierCurveTo(S / 3, y + Math.random() * 30 - 15, (2 * S) / 3, y + Math.random() * 30 - 15, S, y + Math.random() * 20 - 10); x.stroke(); }
+      x.strokeStyle = '#2b180a'; x.lineWidth = 4; x.strokeRect(m, m, S - 2 * m, S - 2 * m);
+      x.fillStyle = '#f3e6c8'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 30px Inter, Arial, sans-serif';
+      for (let i = 0; i < 8; i++) {
+        x.fillText('abcdefgh'[flip ? 7 - i : i], m + (i + 0.5) * q, S - m * 0.5);
+        x.fillText(String(flip ? i + 1 : 8 - i), m * 0.5, m + (i + 0.5) * q);
+      }
+      return c;
+    });
+  }
+  // 기물 모양(Staunton 풍): 회전체 프로필(곡선 구간은 2차 베지어로 매끈하게) + 룩 성벽·퀸 왕관 구슬·킹 십자·나이트 말머리(둥근 모서리 압출).
+  // 바닥엔 초록 펠트. 종류마다 한 번만 만든다
+  const PIECE = {};
+  const qb = (a, c, b, n = 8) => Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, u = 1 - t; return [u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], u * u * a[1] + 2 * u * t * c[1] + t * t * b[1]]; });
+  const arcP = (cy, r, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  const FOOT = [[0, 0], [0.036, 0], ...qb([0.036, 0], [0.0395, 0.001], [0.0392, 0.0055], 5), ...qb([0.0392, 0.0055], [0.039, 0.009], [0.035, 0.0095], 4),
+    ...qb([0.035, 0.0095], [0.03, 0.01], [0.03, 0.0145], 5), [0.0315, 0.0155], ...qb([0.0315, 0.0155], [0.0322, 0.018], [0.028, 0.019], 4)];
+  function pieceGeo(k) {
+    if (PIECE[k]) return PIECE[k];
+    const L = (pts, seg = 44, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg, p0, pl);
+    const ball = (y, r) => { const s = new THREE.SphereGeometry(r, 24, 16); s.translate(0, y, 0); return s; };
+    const parts = [];
+    if (k === 'p') parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.0125, 0.023], [0.0115, 0.04], 10), [0.0195, 0.0415], ...qb([0.0195, 0.0415], [0.0215, 0.0435], [0.0195, 0.0455], 4), [0.011, 0.047], ...arcP(0.0605, 0.0148, -1.2, Math.PI / 2, 14)]));
+    if (k === 'r') {
+      parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.021, 0.03], [0.0195, 0.052], 10), [0.026, 0.0545], ...qb([0.026, 0.0545], [0.028, 0.0565], [0.026, 0.0585], 4), [0.0225, 0.06],
+        ...qb([0.0225, 0.06], [0.0255, 0.062], [0.0262, 0.068], 6), [0.0262, 0.079], [0.0175, 0.079], [0.0175, 0.074], [0, 0.074]]));
+      for (let i = 0; i < 5; i++) parts.push(L([[0.0175, 0.0788], [0.0262, 0.0788], [0.0262, 0.0875], [0.0175, 0.0875], [0.0175, 0.0788]], 6, (i * Math.PI * 2) / 5, 0.78));
+    }
+    if (k === 'b') {
+      parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.0135, 0.025], [0.0105, 0.052], 12), [0.0205, 0.0535], ...qb([0.0205, 0.0535], [0.0225, 0.0555], [0.0205, 0.0575], 4), [0.012, 0.059],
+        [0.014, 0.061], ...qb([0.014, 0.061], [0.026, 0.074], [0.0045, 0.0975], 14), [0.0035, 0.099], ...arcP(0.1035, 0.0055, -1.1, Math.PI / 2, 8)]));
+    }
+    if (k === 'q') {
+      parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.0165, 0.026], [0.0115, 0.066], 12), [0.0225, 0.0675], ...qb([0.0225, 0.0675], [0.0245, 0.0695], [0.0225, 0.0715], 4), [0.0135, 0.0735],
+        ...qb([0.0135, 0.0735], [0.0135, 0.088], [0.0245, 0.0955], 10), [0.0228, 0.0975], ...qb([0.0228, 0.0975], [0.012, 0.096], [0.0, 0.101], 8)]));
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; const s = new THREE.SphereGeometry(0.0042, 12, 8); s.translate(Math.cos(a) * 0.0232, 0.0985, Math.sin(a) * 0.0232); parts.push(s); }
+      parts.push(ball(0.1075, 0.0068));
+    }
+    if (k === 'k') {
+      parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.0175, 0.026], [0.0125, 0.07], 12), [0.0235, 0.0715], ...qb([0.0235, 0.0715], [0.0255, 0.0735], [0.0235, 0.0755], 4), [0.0145, 0.0775],
+        ...qb([0.0145, 0.0775], [0.0145, 0.091], [0.0232, 0.0975], 10), [0.021, 0.0995], ...qb([0.021, 0.0995], [0.014, 0.1055], [0.0, 0.1065], 8)]));
+      parts.push(ball(0.1085, 0.0055));
+      const v = new THREE.BoxGeometry(0.0075, 0.03, 0.0075); v.translate(0, 0.124, 0); parts.push(v);
+      const h = new THREE.BoxGeometry(0.023, 0.0075, 0.0075); h.translate(0, 0.127, 0); parts.push(h);
+    }
+    if (k === 'n') { // 받침 + 말머리(+x 가 코)
+      parts.push(L([...FOOT, ...qb([0.028, 0.019], [0.027, 0.023], [0.024, 0.0245], 4), [0, 0.0245]]));
+      const s = new THREE.Shape(), Q = (c, b) => s.quadraticCurveTo(c[0], c[1], b[0], b[1]);
+      s.moveTo(-0.021, 0); s.lineTo(0.019, 0); Q([0.022, 0.012], [0.0135, 0.021]); Q([0.012, 0.029], [0.029, 0.034]); Q([0.04, 0.038], [0.035, 0.047]);
+      Q([0.031, 0.054], [0.02, 0.0545]); Q([0.014, 0.058], [0.0105, 0.068]); s.lineTo(0.0075, 0.081); Q([0.003, 0.076], [0.0005, 0.0705]);
+      Q([-0.012, 0.068], [-0.0175, 0.054]); Q([-0.03, 0.027], [-0.021, 0]);
+      const e = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.0055, bevelSize: 0.0045, bevelSegments: 5, curveSegments: 18 });
+      e.translate(0, 0.023, -0.006); parts.push(e);
+      // 갈기: 목 뒤를 따라 얇은 능선
+      const m = new THREE.Shape(); m.moveTo(-0.019, 0.004); m.quadraticCurveTo(-0.027, 0.03, -0.015, 0.056); m.lineTo(-0.011, 0.054); m.quadraticCurveTo(-0.02, 0.03, -0.014, 0.004);
+      const me = new THREE.ExtrudeGeometry(m, { depth: 0.006, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.0015, bevelSegments: 2, curveSegments: 10 });
+      me.translate(-0.002, 0.023, -0.003); parts.push(me);
+      for (const z of [-0.0115, 0.0115]) { const eye = new THREE.SphereGeometry(0.0028, 10, 8); eye.scale(1, 1, 0.5); eye.translate(0.016, 0.0745, z); parts.push(eye); } // 눈 볼록
+    }
+    const g = mergeGeometries(parts.map((x) => { const n = x.index ? x.toNonIndexed() : x; n.deleteAttribute('uv'); return n; }), false);
+    g.computeVertexNormals(); g.userData = {};
+    return (PIECE[k] = g);
+  }
+  const feltG = new THREE.CylinderGeometry(0.0355, 0.0355, 0.0016, 36); feltG.translate(0, 0.0006, 0); feltG.userData = {};
+  const pieceM = [new THREE.MeshStandardMaterial({ color: 0xf4ecdc, roughness: 0.24, envMapIntensity: 1.1 }), new THREE.MeshStandardMaterial({ color: 0x1d1a18, roughness: 0.2, envMapIntensity: 1.2 }), new THREE.MeshStandardMaterial({ color: 0x1f5a34, roughness: 1 })];
+  for (const m of pieceM) m.userData.keep = true;
+  function pieceMesh(p, faceZ) {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(pieceGeo(p.toLowerCase()), pieceM[p === p.toUpperCase() ? 0 : 1]); m.userData.keepGeo = true; m.castShadow = true; g.add(m);
+    const f = new THREE.Mesh(feltG, pieceM[2]); f.userData.keepGeo = true; g.add(f);
+    if (p.toLowerCase() === 'n') m.rotation.y = faceZ < 0 ? Math.PI / 2 : -Math.PI / 2; // 코가 상대 쪽
+    return g;
+  }
+  function buildChess(d, v, p, priv, seatOf, fresh) {
+    const s = p.s, C = desks[d];
+    const ms = seatOf(me), F0 = frame(d, desks[d].seats.includes(ms) ? ms : desks[d].seats[0]);
+    const flip = s.order[1] === me; // 흑이면 판을 뒤집어 내 기물이 앞에 오게
+    const board = new THREE.Group(); board.position.set(C.x, TOP, C.z); board.rotation.y = F0.ry + Math.PI; v.g.add(board); v.board = board;
+    const wood = new THREE.Mesh(new THREE.BoxGeometry(CBS, 0.03, CBS), [0, 0, new THREE.MeshStandardMaterial({ map: chessBoardTex(flip), roughness: 0.55 }), 0, 0, 0].map((m) => m || new THREE.MeshStandardMaterial({ color: 0x4a2c12, roughness: 0.7 })));
+    wood.position.y = 0.015; wood.castShadow = wood.receiveShadow = true; board.add(wood);
+    const top = 0.0302;
+    const xz = (i) => { let r = i >> 3, c = i & 7; if (flip) { r = 7 - r; c = 7 - c; } return [-CBS / 2 + CBM + (c + 0.5) * CSQ, -CBS / 2 + CBM + (r + 0.5) * CSQ]; };
+    const mark = (i, m, g = flatSq, dy = 0.0008) => { const o = new THREE.Mesh(g, m); o.userData.keepGeo = true; const [x, z] = xz(i); o.position.set(x, top + dy, z); board.add(o); return o; };
+    const my = s.order.includes(me), myTurn = my && s.cur === me && !p.over;
+    if (myTurn) {
+      const fm = new THREE.MeshBasicMaterial({ color: 0xcc0000 });
+      for (const [w, dd, x, z] of [[CBS + 0.03, 0.022, 0, CBS / 2 + 0.004], [CBS + 0.03, 0.022, 0, -CBS / 2 - 0.004], [0.022, CBS, CBS / 2 + 0.004, 0], [0.022, CBS, -CBS / 2 - 0.004, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.004, dd), fm); e.position.set(x, top + 0.002, z); board.add(e); }
+    }
+    if (my && !p.over) pickable(v, wood, { chess: true });
+    if (s.last) for (const i of s.last) mark(i, M_LAST);
+    if (s.check && !p.over) { const k = s.b.indexOf(s.turn === 0 ? 'K' : 'k'); if (k >= 0) mark(k, M_CHK, flatSq, 0.0012); }
+    // 고른 기물과 갈 수 있는 칸
+    if (!myTurn) ui.sel = null;
+    if (myTurn && ui.sel != null) {
+      const mv = legalChess(chess.pos(s)).filter(([f]) => f === ui.sel);
+      if (!mv.length && !s.b[ui.sel]) ui.sel = null;
+      else { mark(ui.sel, M_SEL, flatSq, 0.0012); for (const [, t] of mv) mark(t, M_DOT, s.b[t] !== '.' || (s.b[ui.sel].toLowerCase() === 'p' && t === s.ep) ? capG : dotG, 0.0016); }
+    }
+    const act = s.act && s.act.k !== v.lastK ? s.act : null; v.lastK = s.act ? s.act.k : null;
+    const dirW = flip ? 1 : -1; // 백 기물이 보는 방향(판 로컬 z)
+    for (let i = 0; i < 64; i++) {
+      const c = s.b[i]; if (c === '.') continue;
+      const m = pieceMesh(c, c === c.toUpperCase() ? dirW : -dirW); const [x, z] = xz(i); m.position.set(x, top, z); board.add(m);
+      if (act && !fresh && i === act.t) { const [fx, fz] = xz(act.f); anim(v, m, new THREE.Vector3(fx, top, fz), 0.45, 0.07, 0, () => sound.stone(C.x, TOP, C.z)); }
+    }
+    // 잡힌 기물: 잡은 쪽 오른손 옆에 줄지어
+    const caps = s.caps || '';
+    const side = (w) => [...caps].filter((ch) => (ch === ch.toUpperCase()) !== w); // w=true: 백이 잡은 흑 기물
+    for (const w of [true, false]) {
+      const list = side(w), near = w !== flip; // 내 쪽(앞)이면 +z
+      list.forEach((ch, j) => {
+        const m = pieceMesh(ch, near ? -1 : 1); m.scale.setScalar(0.62);
+        const x = (near ? 1 : -1) * (CBS / 2 + 0.045 + (j >> 3) * 0.045), z = (near ? 1 : -1) * (CBS / 2 - 0.04 - (j & 7) * 0.05);
+        m.position.set(x, 0, z); board.add(m);
+      });
+    }
+    v.chessIndex = (point) => { const l = board.worldToLocal(point.clone()); let c = Math.floor((l.x + CBS / 2 - CBM) / CSQ), r = Math.floor((l.z + CBS / 2 - CBM) / CSQ); if (c < 0 || c > 7 || r < 0 || r > 7) return -1; if (flip) { r = 7 - r; c = 7 - c; } return r * 8 + c; };
+    v.chessXZ = xz; v.chessTop = top;
+  }
   // 오목 교차점 고르기: 판 윗면에 맞은 점 → 가장 가까운 칸
   function omokIndex(v, point) {
     const l = v.board.worldToLocal(point.clone()), x = Math.round((l.x + BS / 2 - BM) / STEP), z = Math.round((l.z + BS / 2 - BM) / STEP);
@@ -326,9 +461,9 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
   // ── 매 상태: 책상 하나를 다시 짓는다(바뀐 경우만) ──
   function sync(d, p, priv, seatOf) {
     let v = V.get(d);
-    const show = p && (p.phase === 'play' || p.phase === 'over') && p.s && ['cards', 'bell', 'omok'].includes(p.game);
-    if (!show) { if (v) { clear(v); scene.remove(v.g); V.delete(d); if (v.board === hoverRing.parent) hoverRing.removeFromParent(); } return; }
-    const key = JSON.stringify([p.game, p.phase, { ...p.s, left: 0, until: 0 }, priv, ui.wild, p.players]);
+    const show = p && (p.phase === 'play' || p.phase === 'over') && p.s && ['cards', 'bell', 'omok', 'chess'].includes(p.game);
+    if (!show) { if (v) { clear(v); scene.remove(v.g); V.delete(d); if (v.board === hoverRing.parent) hoverRing.removeFromParent(); } if (d === ui.selD) ui.sel = null; return; }
+    const key = JSON.stringify([p.game, p.phase, { ...p.s, left: 0, until: 0 }, priv, ui.wild, ui.sel, p.players]);
     const fresh = !v || v.game !== p.game || v.players !== JSON.stringify(p.players);
     if (!v) { v = { g: new THREE.Group(), picks: [], anims: [], lastK: null }; scene.add(v.g); V.set(d, v); }
     if (v.key === key) return;
@@ -339,6 +474,7 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
     clear(v); hoverObj = null;
     if (p.game === 'cards') buildCards(d, v, p, priv, seatOf, fresh);
     else if (p.game === 'bell') buildBell(d, v, p, priv, seatOf, fresh);
+    else if (p.game === 'chess') buildChess(d, v, p, priv, seatOf, fresh);
     else buildOmok(d, v, p, priv, seatOf, fresh);
   }
 
@@ -373,7 +509,12 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
     if (h && h.act.omok) {
       const i = omokIndex(h.v, h.point);
       if (i >= 0 && !+(h.v.b || '')[i]) { const [x, z] = h.v.omokCell(i); if (hoverRing.parent !== h.v.board) h.v.board.add(hoverRing); hoverRing.position.set(x, h.v.omokTop + 0.003, z); hoverRing.visible = true; } else hoverRing.visible = false;
+    } else if (h && h.act.chess) {
+      hoverRing.visible = false;
+      const i = h.v.chessIndex(h.point);
+      if (i >= 0) { const [x, z] = h.v.chessXZ(i); if (hoverSq.parent !== h.v.board) h.v.board.add(hoverSq); hoverSq.position.set(x, h.v.chessTop + 0.002, z); hoverSq.visible = true; } else hoverSq.visible = false;
     } else { hoverRing.visible = false; if (h) target = h.obj; }
+    if (!(h && h.act.chess)) hoverSq.visible = false;
     if (hoverObj && hoverObj !== target) { if (hoverObj.userData.base) hoverObj.position.copy(hoverObj.userData.base); if (hoverObj.userData.sc) hoverObj.scale.copy(hoverObj.userData.sc); }
     if (target && target !== hoverObj) { target.userData.sc = target.scale.clone(); if (target.userData.base) target.position.set(target.userData.base.x, target.userData.base.y + 0.035, target.userData.base.z + 0.01); target.scale.copy(target.userData.sc).multiplyScalar(1.07); }
     hoverObj = target;
@@ -384,6 +525,13 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
     const h = cast(d, ndc); if (!h) return null;
     const a = h.act;
     if (a.ui === 'wild') { ui.wild = a.v; if (p) V.get(d).key = ''; return { local: true }; }
+    if (a.chess) {
+      const i = h.v.chessIndex(h.point), s = p.s; if (i < 0 || s.cur !== me) return { local: true };
+      const mine = s.b[i] !== '.' && (s.b[i] === s.b[i].toUpperCase()) === (s.turn === 0);
+      if (ui.sel != null && legalChess(chess.pos(s)).some(([f, t]) => f === ui.sel && t === i)) { const f = ui.sel; ui.sel = null; return { a: 'move', f, t: i }; }
+      ui.sel = mine && ui.sel !== i ? i : null; ui.selD = d;
+      return { local: true };
+    }
     if (a.omok) { const i = omokIndex(h.v, h.point); if (i < 0 || +p.s.b[i]) return { local: true }; return { a: 'put', v: i }; }
     if (a.a === 'play') ui.wild = null;
     return { ...a };
@@ -392,5 +540,7 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
   const targets = (d) => (V.get(d)?.picks || []).map((o) => ({ o, act: o.userData.act || (o.traverse((m) => { if (m.userData.act && !o.userData.act) o.userData.act = m.userData.act; }), o.userData.act) }));
   // 카드 게임(Color Cards·Fruit Bell)에서 지금 내 차례인가: main 이 1인칭 손에 빨간 테두리를 켠다
   const myTurn = (p) => !!(p && p.phase === 'play' && p.s && (p.game === 'cards' || p.game === 'bell') && p.s.cur === me && p.s.order.includes(me));
-  return { sync, update, hover, pick, targets, myTurn, has: (d) => V.has(d), get wild() { return ui.wild; } };
+  // 테스트용: 책상 d 체스판 칸 i 의 월드 위치
+  const chessAt = (d, i) => { const v = V.get(d); if (!v || !v.chessXZ) return null; const [x, z] = v.chessXZ(i); return v.board.localToWorld(new THREE.Vector3(x, v.chessTop, z)); };
+  return { sync, update, hover, pick, targets, myTurn, chessAt, has: (d) => V.has(d), get wild() { return ui.wild; } };
 }

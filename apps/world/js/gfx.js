@@ -225,7 +225,7 @@ export function setupLook(renderer, scene) {
       const rt = pmrem.fromScene(es, 0.02); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
     };
   }
-  let lastH = -1, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#2a4a22');
+  let lastH = -1, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#56683a'), LOW_WARM = new THREE.Color('#ffd9a8');
   const setTime = (h) => {
     if (Math.abs(h - lastH) < 0.004) return; lastH = h;
     const k = skyAt(h);
@@ -234,9 +234,14 @@ export function setupLook(renderer, scene) {
     skyX.fillStyle = g; skyX.fillRect(0, 0, 4, 256); skyT.needsUpdate = true;
     scene.fog.color.copy(k.fog);
     hemi.color.copy(k.hSky); hemi.groundColor.copy(k.hGnd); hemi.intensity = k.hI;
-    if (Q.lambert) { hemi.intensity += k.night * 1.4; hemi.groundColor.lerp(LOW_GND, k.night * 0.8); sun.intensity += k.night * 0.5; } // 하: 환경맵·가스등 빛이 없는 만큼 밤 반구광을 더, 땅빛은 잔디 초록 쪽으로
     sun.color.copy(k.lCol); sun.intensity = k.lI; DIR.copy(k.dir);
     renderer.toneMappingExposure = k.exp;
+    // 하: 환경맵·가스등 실제 빛이 없는 만큼 밤에 '상'처럼 따뜻하게 밝힌다(반구광을 가스등 빛 색으로 세게, 땅빛은 잔디 초록, 노출 조금 더)
+    if (Q.lambert && k.night > 0) {
+      const n = k.night;
+      hemi.color.lerp(LOW_WARM, n * 0.55); hemi.intensity += n * 2.9; hemi.groundColor.lerp(LOW_GND, n * 0.75);
+      sun.intensity += n * 0.6; renderer.toneMappingExposure += n * 0.3;
+    }
     if (skyEnv && Math.abs(h - envH) > 0.25 && Math.abs(h - envH) < 23.75) { envH = h; skyEnv(k); }
     disc.material.map = k.moon ? moonTex : sunTex; disc.scale.setScalar(k.moon ? 70 : 150);
     disc.material.opacity = k.moon ? 0.95 : Math.min(1, 0.35 + k.lI / 3);

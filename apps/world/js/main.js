@@ -50,14 +50,18 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mobile = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
 const lowFx = mobile || Q.tier === 'low'; // 생물·별 같은 장식은 하에서 모바일만큼
 
+// 로딩 화면(index.html #loadUI) 진행률. 맵 짓기는 한 번에 막히므로 단계 사이에 한 프레임 양보해 막대가 그려지게 한다
+const loadStep = (p) => { window.__load?.(p); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+
 export async function start(store) {
   const me = store.me;
+  await loadStep(0.2);
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' }); }
   catch (e) {
     console.warn('world: no WebGL', e);
-    const m = document.getElementById('nogl'); if (m) m.hidden = false;
+    const m = document.getElementById('nogl'); if (m) m.hidden = false; window.__load?.hide();
     return;
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr));
@@ -73,12 +77,15 @@ export async function start(store) {
   addEventListener('resize', resize); resize();
 
   // ── 맵 ──
+  await loadStep(0.3);
   const map = buildMap(scene);
+  await loadStep(0.5);
   const bdBuilt = buildBadminton(scene, map.statics);
   const bxBuilt = buildBoxing(scene, map.statics);
   const ccBuilt = buildConcert(map.statics, scene);
   const pgBuilt = buildPlayground(map.statics, scene); // 그네·흔들의자(swings.js)
   const gfBuilt = buildGolf(scene, map.statics); // 미니골프 9홀(golf.js)
+  await loadStep(0.6);
   const city = buildCity(scene, map.statics);
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
@@ -96,9 +103,11 @@ export async function start(store) {
   const ntBuilt = buildNotice(map.statics, scene, map.colliders); // 공지판·건의함(notice.js)
   const pjBuilt = buildProjectors(map.statics, scene, map.colliders); // 빔프로젝터(projector.js)
   const brBuilt = buildBoards(map.statics, scene, map.colliders); // 칠판(board.js)
+  await loadStep(0.72);
   const baked = bake(map.statics, scene); scene.remove(map.statics);
   const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
   if (Q.lambert) lambertize(scene); // 하: Lambert 재질
+  await loadStep(0.84);
   const street = createStreet({ scene, city, mobile });
   // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
   const handPos = (uid, out) => {
@@ -158,6 +167,14 @@ export async function start(store) {
   const sp = map.spawn();
   const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, bike: null, back: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false, petT: 0, eatT: 0, ground: 0 };
   let camYaw = sp.ry, camPitch = -0.05, view = 'back', t3view = null;
+  // 그래픽 단계를 바꿔 다시 불러온 경우(settings.js 가 남긴 epw.resume): 그 자리·그 시점에서 이어서(서 있는 상태로)
+  try {
+    const r = JSON.parse(sessionStorage.getItem('epw.resume') || 'null'); sessionStorage.removeItem('epw.resume');
+    if (r && Date.now() - r.t < 60000 && Number.isFinite(r.x) && Number.isFinite(r.z)) {
+      P.x = r.x; P.z = r.z; P.ry = r.ry || 0; camYaw = r.yaw ?? P.ry; camPitch = r.pitch ?? camPitch;
+      if (['back', 'front', 'first'].includes(r.view)) view = r.view;
+    }
+  } catch {}
   const VIEWS = ['back', 'front', 'first'];
 
   const sn = savedName(); if (sn) me.name = sn;
@@ -193,6 +210,9 @@ export async function start(store) {
     people.more.hidden = extra <= 0; people.more.textContent = `+${extra} more...`;
   }
   // 입장 로비(이름·캐릭터 수정). 입장하면 그때부터 네트워크·조작을 연다
+  // 로딩 화면은 로비(또는 ?enter 면 공원)의 첫 그림이 그려진 다음 프레임에 걷어 낸다
+  window.__load?.(0.94);
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => window.__load?.(1))));
   await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound });
   me.look = encode(mine.look); hands.setLook(mine.look);
 
