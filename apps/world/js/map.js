@@ -431,6 +431,18 @@ export function buildMap(scene) {
       }
     };
     side(PARK.x0, PARK.z0, PARK.x1, PARK.z0); side(PARK.x0, PARK.z1, PARK.x1, PARK.z1); side(PARK.x0, PARK.z0, PARK.x0, PARK.z1); side(PARK.x1, PARK.z0, PARK.x1, PARK.z1);
+    // 걸어서 못 넘는 울타리: 문(기둥 사이 틈)만 비우고 얇은 상자로 막는다(밖 인도·차도·건물 앞까지 걸어 나갈 수 있음)
+    const fenceRun = (alongX, c, lo, hi) => {
+      const gs = gates.filter(([gx, gz]) => (alongX ? gz === c : gx === c)).map(([gx, gz]) => (alongX ? gx : gz)).sort((a, b) => a - b);
+      let s = lo; const T = 0.15;
+      for (const g of [...gs, Infinity]) {
+        const e = g === Infinity ? hi : g - 1.85;
+        if (e > s) rects.push(alongX ? { x0: s, x1: e, z0: c - T, z1: c + T, tag: 'fence' } : { x0: c - T, x1: c + T, z0: s, z1: e, tag: 'fence' });
+        s = g + 1.85;
+      }
+    };
+    fenceRun(true, PARK.z0, PARK.x0 - 0.2, PARK.x1 + 0.2); fenceRun(true, PARK.z1, PARK.x0 - 0.2, PARK.x1 + 0.2);
+    fenceRun(false, PARK.x0, PARK.z0, PARK.z1); fenceRun(false, PARK.x1, PARK.z0, PARK.z1);
     const brick = tmat('brick', 1, 2);
     for (const [gx, gz] of gates) for (const s of [-1, 1]) {
       const alongX = gz === PARK.z0 || gz === PARK.z1, x = gx + (alongX ? s * 2.2 : 0), z = gz + (alongX ? 0 : s * 2.2);

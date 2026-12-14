@@ -12,6 +12,7 @@ import { createBikes, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { buildFlood } from './flood.js';
 import { COURT } from './court.js';
 import { buildCity } from './city.js';
+import { buildAquarium, CITY_WALK } from './aquarium.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
@@ -88,6 +89,8 @@ export async function start(store) {
   const gfBuilt = buildGolf(scene, map.statics); // 미니골프 9홀(golf.js)
   await loadStep(0.6);
   const city = buildCity(scene, map.statics);
+  const aq = buildAquarium(map.statics, scene); // 서문 건너편 아쿠아리움(aquarium.js + sealife.js)
+  map.colliders.push(...city.colliders); map.rects.push(...aq.rects);
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
   map.colliders.push(...ccBuilt.colliders, ...pgBuilt.colliders); map.rects.push(...ccBuilt.rects);
@@ -131,8 +134,8 @@ export async function start(store) {
       const opts = [[f.x0 - 0.03, z], [f.x1 + 0.03, z], [x, f.z0 - 0.03], [x, f.z1 + 0.03]].sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z));
       return { kind: 'wall', x: opts[0][0], y, z: opts[0][1] };
     }
-    const PK = map.park, m = 0.5;
-    if (y < 1.7 && (x < PK.x0 + m || x > PK.x1 - m || z < PK.z0 + m || z > PK.z1 - m)) return { kind: 'wall', x: Math.max(PK.x0 + 0.35, Math.min(PK.x1 - 0.35, x)), y, z: Math.max(PK.z0 + 0.35, Math.min(PK.z1 - 0.35, z)) };
+    const PK = CITY_WALK, m = 0.1; // 건물 앞면
+    if (y < 6 && (x < PK.x0 - m || x > PK.x1 + m || z < PK.z0 - m || z > PK.z1 + m)) return { kind: 'wall', x: Math.max(PK.x0, Math.min(PK.x1, x)), y, z: Math.max(PK.z0, Math.min(PK.z1, z)) };
     return null;
   };
   // 붙은 대상의 지금 위치(+오프셋)
@@ -298,6 +301,7 @@ export async function start(store) {
   function punch() {
     if (P.bike != null) { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } // 자전거 위에서는 손만 휘두른다
     if (concert && concert.canMic(P.x, P.z, P.y)) { controls.unlock(); concert.openMenu(); return; } // 무대 마이크: 비트·오토튠 메뉴
+    if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!P.sit && !active() && notice) { // 공지판·건의함·빔프로젝터
       const nk = notice.target(P.x, P.z, P.ry); if (nk) { notice.open(nk); return; }
       const pj = projectors.target(P.x, P.z, P.ry); if (pj >= 0) { projectors.open(pj); return; }
@@ -448,6 +452,7 @@ export async function start(store) {
   emote = createEmote({ panel, btn: $('emoBtn'), danceBtn: $('danceBtn'), onPick: () => { P.ground = 0; net.presence(); },
     canUse: () => !P.stunT && !active() && !in3d() && P.bike == null && P.back == null && !onSwing() && !P.swim && !P.fly && !concert?.performing && !document.documentElement.classList.contains('lobby') });
   bubbles = createBubbles({ root: $('bubbles'), camera });
+  aq.onSay = (uid, text) => bubbles.say(uid, text);
   // 파티(party.js): 바라보는 사람(화면 가운데·마우스 자리, 모바일은 누른 자리 근처) 12m 안
   const ptV = new THREE.Vector3();
   party = createParty({ net, me, nameOf: ctx.nameOf, lookOf: (u) => net.remote.get(u)?.look || null, say: (t) => ui.say(t), presence: () => net.presence(),
@@ -538,7 +543,7 @@ export async function start(store) {
   });
   // ── 미니맵(오른쪽 아래, N) ──
   const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
-  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 },
+  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 }, aq.label,
     ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
   const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, streamer, extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
     { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, ...PROJ.map((p) => ({ x: p.sx, z: p.sz, r: 1.1, c: '#f4f4f4' })), ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
@@ -562,7 +567,8 @@ export async function start(store) {
       opts.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]));
       P.x += opts[0][0]; P.z += opts[0][1];
     }
-    P.x = Math.max(WALK.x0, Math.min(WALK.x1, P.x)); P.z = Math.max(WALK.z0, Math.min(WALK.z1, P.z));
+    // 공원 밖(울타리 문으로)도 건물 앞면까지 걸을 수 있다. 아쿠아리움 앞·안은 aquarium.js 가 잡는다
+    if (!aq.clampWalk(P)) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); }
   }
 
   // ── 분수 테두리: 발이 테두리보다 낮으면 못 넘는다 ──
@@ -763,7 +769,7 @@ export async function start(store) {
       else P.ry += wrap(camYaw - P.ry) * Math.min(1, dt * (view === 'first' ? 60 : 18));
     }
     const g0 = feetGround(prevX, prevZ), feet = g0 + P.y;
-    if (P.flyMode && P.y > 2.5) { P.x = Math.max(WALK.x0, Math.min(WALK.x1, P.x)); P.z = Math.max(WALK.z0, Math.min(WALK.z1, P.z)); } // 높이 날면 부딪히지 않는다
+    if (P.flyMode && P.y > 2.5) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); } // 높이 날면 부딪히지 않는다
     else if (!P.sit && P.back == null) {
       const bx = P.x, bz = P.z;
       collide(act); fountainEdge(); pondEdge(); stageEdge(prevX, prevZ);
@@ -773,6 +779,10 @@ export async function start(store) {
           flyOff({ vx: -Math.sin(ry) * hit * 0.32 + Math.cos(ry) * side * 1.6, vz: -Math.cos(ry) * hit * 0.32 - Math.sin(ry) * side * 1.6, vy: 4.2 + hit * 0.3, spin: 7 + hit * 0.4, stun: 3 + hit * 0.15 });
           juice.shake(0.9);
         } }
+    }
+    if (!P.fly && !P.flyMode && P.back == null && !onSwing() && P.y < 1.2) { // 달리는 차에 치이면 날아간다
+      const hv = city.hitBy(P.x, P.z);
+      if (hv) { if (P.bike != null) getOffBike(); P.sit = null; P.y = Math.max(P.y, 0.3); flyOff({ vx: hv.vx, vz: hv.vz, vy: 5.2, spin: 8, stun: 3 }); sound.thud(P.x, 1, P.z); juice.shake(0.9); }
     }
     if (perf) { const hw = CONCERT.w / 2 - 0.45, zb = CONCERT.z - CONCERT.d / 2 + 0.6, zf = CONCERT.z + CONCERT.d / 2 - 0.4; P.x = Math.max(CONCERT.x - hw, Math.min(CONCERT.x + hw, P.x)); P.z = Math.max(zb, Math.min(zf, P.z)); } // 무대 밖으로는 못 나감
     const g1 = feetGround(P.x, P.z);
@@ -888,6 +898,14 @@ export async function start(store) {
         dist = Math.min(dist, Math.max(0.9, h / Math.max(0.2, Math.cos(elev))));
       }
       dist = Math.min(dist, camLimit(tx, tz, -sgn * fx, -sgn * fz) / Math.max(0.2, Math.cos(elev)));
+      const AB = aq.camBox(tx, tz);
+      if (AB) { // 아쿠아리움 안: 카메라가 벽·수조·천장을 뚫지 않게
+        const dx = -sgn * fx, dz = -sgn * fz; let h = 99;
+        if (dx < -1e-4) h = Math.min(h, (tx - AB.x0) / -dx); else if (dx > 1e-4) h = Math.min(h, (AB.x1 - tx) / dx);
+        if (dz < -1e-4) h = Math.min(h, (tz - AB.z0) / -dz); else if (dz > 1e-4) h = Math.min(h, (AB.z1 - tz) / dz);
+        dist = Math.min(dist, Math.max(0.6, h / Math.max(0.2, Math.cos(elev))));
+        if (elev > 0.05) dist = Math.min(dist, Math.max(0.6, (aq.ceil - ty) / Math.sin(elev)));
+      }
       camera.position.set(tx - sgn * fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - sgn * fz * Math.cos(elev) * dist);
       if (camera.position.y < 0.4) camera.position.y = 0.4;
       if (act && act.cam) { // 경기 중에는 카메라도 코트 안에
@@ -895,6 +913,7 @@ export async function start(store) {
         camera.position.x = Math.max(F.x0 + m, Math.min(F.x1 - m, camera.position.x));
         camera.position.z = Math.max(F.z0 + m, Math.min(F.z1 - m, camera.position.z));
       }
+      if (AB) { camera.position.x = Math.max(AB.x0, Math.min(AB.x1, camera.position.x)); camera.position.z = Math.max(AB.z0, Math.min(AB.z1, camera.position.z)); camera.position.y = Math.min(aq.ceil, camera.position.y); }
       if (camView === 'front') camera.lookAt(tx, ty + 0.3, tz);
       else camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
     } else {
@@ -922,7 +941,8 @@ export async function start(store) {
     const t3hv = table.hover(t3on && !controls.I.touch ? aimNdc() : null); canvas.style.cursor = t3hv && !controls.I.locked ? 'pointer' : '';
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
-    city.update(t, dt); street.update(t, dt, camera);
+    city.update(t, dt, people); street.update(t, dt, camera);
+    aq.update(t, dt, people, camera.position, P); sound.setAquarium(aq.zoneK());
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -932,7 +952,7 @@ export async function start(store) {
     } critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
     { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
       net.mixAudio(P.x, P.z, (uid, r, d) => (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null)); }
-    sound.setBgmNear(concert.bgmK(P.x, P.z));
+    sound.setBgmNear(Math.max(concert.bgmK(P.x, P.z), aq.zoneK() * 0.6));
     concert.stageView = perf && view === 'stage'; if (!concert.stageView) stCam.on = false;
     concert.update(dt, perf && !controls.I.touch ? aimNdc() : perf ? { x: 0, y: 0 } : null);
     // 소리: 듣는 위치, 발소리, 차
@@ -973,6 +993,7 @@ export async function start(store) {
     for (const [uid, o] of others) placeTag(o.av, o.x, o.y + groundAt(o.x, o.z) + (net.remote.get(uid)?.sit ? 0.25 : net.remote.get(uid)?.bk != null ? 0.65 : net.remote.get(uid)?.bp != null ? 0.47 : 0), o.z, !net.remote.get(uid)?.iv);
     bubbles.update((uid) => { // 말풍선: 머리 가운데
       if (uid === me.uid) return { head: mine.head.getWorldPosition(bubV), show: view !== 'first' };
+      if (uid === 'aq-staff') return { head: aq.staffHead(bubV), show: aq.room.visible };
       const o = others.get(uid); return o && !net.remote.get(uid)?.iv ? { head: o.av.head.getWorldPosition(bubV), show: o.av.g.visible } : null;
     });
 
@@ -985,6 +1006,7 @@ export async function start(store) {
     const chalkAim = boards.held >= 0 && boards.aim === 'board';
     de.classList.toggle('chalkaim', chalkAim || boards.aim === 'chalk' || boards.aim === 'eraser'); if (chalkAim) de.style.setProperty('--xc', boards.color()); else de.style.removeProperty('--xc');
     const ntK = !now2 && !P.sit ? notice.target(P.x, P.z, P.ry) : null, pjK = !now2 && !P.sit && !ntK ? projectors.target(P.x, P.z, P.ry) : -1;
+    const aqT = !now2 && !P.sit && !perf ? aq.target(P.x, P.z, P.ry) : null;
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (perf) tip = '';
     else if (padHint) tip = padHint;
@@ -994,6 +1016,7 @@ export async function start(store) {
     else if (boards.aim === 'chalk' && !P.sit) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (ntK) tip = controls.I.touch ? '' : notice.hint(ntK);
     else if (pjK >= 0) tip = controls.I.touch ? '' : projectors.hint();
+    else if (aqT) tip = controls.I.touch ? '' : aq.hint(aqT);
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
     else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';
@@ -1011,7 +1034,7 @@ export async function start(store) {
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
     const petOk = !now2 && !P.sit && cat.canPet(P.x, P.z, P.ry);
-    const lb = now2 ? now2.labels() : { hit: micOk ? 'Mic' : perf ? 'Tap' : ntK || pjK >= 0 ? 'Open' : boards.held >= 0 ? 'Draw' : petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : clapOk && !seat && !P.sit ? 'Clap' : P.bike != null || P.back != null ? 'Off' : bikeNear() || backNear() ? 'Ride' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(P.bike != null || P.back != null || bikeNear() || backNear() || seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
+    const lb = now2 ? now2.labels() : { hit: micOk ? 'Mic' : perf ? 'Tap' : ntK || pjK >= 0 ? 'Open' : aqT ? (aqT.kind === 'staff' ? 'Talk' : 'Tap') : boards.held >= 0 ? 'Draw' : petOk ? 'Pet' : carrying() >= 0 || heldFruit ? 'Throw' : fruitNear ? 'Pick' : !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0 ? 'Pick' : 'Hit', sit: fruit.edible(heldFruit) ? 'Eat' : feedOk ? 'Feed' : clapOk && !seat && !P.sit ? 'Clap' : P.bike != null || P.back != null ? 'Off' : bikeNear() || backNear() ? 'Ride' : P.ground === 1 ? 'Lie' : P.ground === 2 ? 'Up' : 'Sit', jump: 'Jump', ready: !!(P.bike != null || P.back != null || bikeNear() || backNear() || seat || P.sit || feedOk || P.ground || fruit.edible(heldFruit)) };
     if (btn.hit.textContent !== lb.hit) btn.hit.textContent = lb.hit;
     if (btn.sit.textContent !== lb.sit) btn.sit.textContent = lb.sit; btn.sit.hidden = lb.sit === "";
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
@@ -1023,7 +1046,7 @@ export async function start(store) {
   requestAnimationFrame(frame);
 
   window.__world = {
-    P, net, map, others, camera, renderer, scene, arenas,
+    P, net, map, others, camera, renderer, scene, arenas, aq,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
     toggleSit, controls, bikes, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, sound,

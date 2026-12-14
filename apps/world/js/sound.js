@@ -316,6 +316,13 @@ export function splash(x, y, z, vol = 1) {
 // ── 배경: 바람·새(낮)·귀뚜라미(밤)·분수·먼 도시 ──
 let amb = null, birdsAt = 0, crickAt = 0;
 const AMB = { trees: [], fountain: null, park: null };
+let AQK = 0, bloopAt = 0;
+// 아쿠아리움 안(0..1, main 이 매 프레임)
+export function setAquarium(k) { AQK = Math.max(0, Math.min(1, k)); }
+function bloop(x, y, z, k) { // 기포 터지는 '뽁': 아래에서 위로 휘는 짧은 사인
+  const p = panner(x, y, z, 2, 25, 1.2), t = AC.currentTime, f = 380 + Math.random() * 700;
+  tn(p, t, f, f * (1.8 + Math.random()), 0.05 + Math.random() * 0.05, 0.05 * k);
+}
 export function setScene({ trees, fountain, park }) { AMB.trees = trees || []; AMB.fountain = fountain; AMB.park = park; startAmbient(); }
 function loopNoise(type, f, q, gain, dest) {
   const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; s.playbackRate.value = 0.5 + Math.random() * 0.2;
@@ -333,9 +340,15 @@ function startAmbient() {
 function ambientAt(x, z) {
   if (!amb) return;
   const t = AC.currentTime, n = NOW.night, P = AMB.park;
-  amb.wind.gain.setTargetAtTime(0.035 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.13)), t, 0.6);
   const edge = P ? Math.min(x - P.x0, P.x1 - x, z - P.z0, P.z1 - z) : 30;
-  amb.city.gain.setTargetAtTime(0.03 + 0.09 * Math.max(0, 1 - edge / 30) * (1 - n * 0.5), t, 0.8);
+  const aq = AQK; // 아쿠아리움 안: 바깥 소리는 줄고 물속 웅웅 + 보글보글
+  amb.wind.gain.setTargetAtTime((0.035 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.13))) * (1 - aq * 0.85), t, 0.6);
+  amb.city.gain.setTargetAtTime((0.03 + 0.09 * Math.max(0, Math.min(1, 1 - edge / 30)) * (1 - n * 0.5)) * (1 - aq * 0.8), t, 0.8);
+  if (aq > 0.01 || amb.aq) {
+    amb.aq ||= loopNoise('lowpass', 260, 0.8, 0, master);
+    amb.aq.gain.setTargetAtTime(0.11 * aq, t, 0.5);
+    if (aq > 0.3 && t > bloopAt) { bloopAt = t + 0.15 + Math.random() * 0.7; bloop(x + (Math.random() - 0.5) * 14, 1 + Math.random() * 3, z + (Math.random() - 0.5) * 14, aq); }
+  }
   // 새: 낮에 가까운 나무에서 몇 초마다 짹짹
   if (n < 0.5 && t > birdsAt && AMB.trees.length) {
     birdsAt = t + 1.5 + Math.random() * 4;
