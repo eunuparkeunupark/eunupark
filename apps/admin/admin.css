@@ -74,3 +74,10 @@ body.plan-on main { padding: 0; }
 .tbl .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2fb36b;margin-right:7px;vertical-align:middle}
 .tbl button.link{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ccc;text-underline-offset:3px}
 .tbl button.link:hover{text-decoration-color:currentColor}
+
+/* world 하위 탭 */
+nav.sub { display: inline-flex; gap: 4px; padding: 4px; background: #fff; border: 1px solid var(--w-border); border-radius: 999px; margin-bottom: 14px; }
+nav.sub button { height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; font: 600 13px/32px var(--w-font); color: #777; cursor: pointer; }
+nav.sub button.on { background: #111; color: #fff; }
+.tbl td.txt { white-space: pre-wrap; word-break: break-word; min-width: 240px; max-width: 640px; }
+.tbl td.dim { color: #999; }

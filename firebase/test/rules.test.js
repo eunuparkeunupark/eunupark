@@ -526,6 +526,20 @@ test('world: 방문 기록은 본인 줄만 만들고 last 만 늘림, 관리자
   await assertSucceeds(deleteDoc(doc(admin, 'world_visits/v1')))
 })
 
+test('world: 채팅 전체 기록은 본인 줄만 만들고 수정 없음, 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  const c = { uid: 'u1', email: 'u1@x.com', handle: 'u1', name: 'J', text: '안녕', ts: 100 }
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_chat_log/c1'), c))
+  await assertFails(setDoc(doc(user('u1'), 'world_chat_log/c2'), { ...c, uid: 'u2' }), '남인 척')
+  await assertFails(setDoc(doc(user('u1'), 'world_chat_log/c3'), { ...c, text: '' }), '빈 글')
+  await assertFails(setDoc(doc(user('u1'), 'world_chat_log/c4'), { ...c, extra: 1 }), '다른 필드')
+  await assertFails(updateDoc(doc(user('u1'), 'world_chat_log/c1'), { text: '고침' }), '수정')
+  await assertFails(deleteDoc(doc(user('u1'), 'world_chat_log/c1')), '본인도 못 지움')
+  await assertFails(getDoc(doc(user('u1'), 'world_chat_log/c1')), '일반 사용자는 못 읽음')
+  await assertSucceeds(getDoc(doc(admin, 'world_chat_log/c1')))
+  await assertSucceeds(deleteDoc(doc(admin, 'world_chat_log/c1')))
+})
+
 test('world: 빔프로젝터 사진·칠판 그림은 0~2번만, JPEG 문자열, 지우기는 올린 사람·관리자', async () => {
   const img = 'data:image/jpeg;base64,AAAA'
   await assertSucceeds(setDoc(doc(user('u1'), 'world_screens/0'), { uid: 'u1', name: 'J', img, ts: 1 }))

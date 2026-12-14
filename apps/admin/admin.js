@@ -1,9 +1,9 @@
-// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World 방문 기록).
+// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World: 현재 온라인 · 접속 기록 · 채팅 기록).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const AUTH = 'https://auth.eunupark.com';
 const $ = (id) => document.getElementById(id);
@@ -41,9 +41,10 @@ function route() {
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
   $('v-world').hidden = v !== 'world';
+  if (v !== 'world') stopOnline();
   document.body.classList.toggle('plan-on', v === 'plan');
   if (v === 'manage') loadMembers();
-  else if (v === 'world') loadVisits();
+  else if (v === 'world') showW(wTab);
   else openPlan();
 }
 function start() {
@@ -223,23 +224,58 @@ async function save() {
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
 
 // ================= World =================
-// EP World 방문 기록(world_visits): 들어올 때 한 줄(at, 공원 이름), 1분마다 last 를 늘린다. 머문 시간 = last - at.
-let visits = [], vUser = '';
+// 하위 탭: 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log)
+let wTab = 'online', oTimer = null;
+function showW(t) {
+  wTab = t;
+  document.querySelectorAll('#wsub button').forEach((b) => b.classList.toggle('on', b.dataset.w === t));
+  document.querySelectorAll('#v-world .wpane').forEach((p) => { p.hidden = p.dataset.w !== t; });
+  stopOnline();
+  if (t === 'online') { loadOnline(); oTimer = setInterval(loadOnline, 10000); }
+  else if (t === 'visits') loadVisits();
+  else loadChat();
+}
+function stopOnline() { if (oTimer) { clearInterval(oTimer); oTimer = null; } }
+$('wsub').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) showW(b.dataset.w); });
+
 const dur = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? '<1분' : m < 60 ? m + '분' : `${Math.floor(m / 60)}시간 ${m % 60}분`; };
+const tm = (ms) => fmt(new Date(ms).toISOString(), true);
+const acctOf = (v) => v.email || (v.handle ? '@' + v.handle : v.uid);
+const fail = (msgId, wrapId, countIds, col) => { $(wrapId).hidden = true; const m = $(msgId); m.hidden = false; m.textContent = `기록을 불러오지 못했어요. Firestore 규칙(${col})이 게시됐는지 확인해 주세요.`; countIds.forEach((i) => { $(i).textContent = ''; }); };
+
+// ---- 현재 온라인
+async function loadOnline() {
+  $('omsg').hidden = true;
+  try {
+    const { db } = await fbInit(), now = Date.now();
+    const [ps, vs] = await Promise.all([
+      getDocs(query(collection(db, 'world_players'), where('ts', '>', now - 35000))),
+      getDocs(query(collection(db, 'world_visits'), where('last', '>', now - 3 * 3600000))).catch(() => null),
+    ]);
+    const visit = new Map(); // uid → 가장 최근 방문 줄(계정·들어온 시각)
+    if (vs) for (const d of vs.docs) { const v = d.data(); const o = visit.get(v.uid); if (!o || v.at > o.at) visit.set(v.uid, v); }
+    const rows = ps.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    $('osum').textContent = `지금 ${rows.length}명 · ${new Date().toLocaleTimeString()} 기준`;
+    $('owrap').hidden = false;
+    $('orows').innerHTML = rows.length ? rows.map((p) => {
+      const v = visit.get(p.uid), at = v?.at;
+      const state = p.iv ? '숨김(/invisible)' : p.sit ? '앉음' : '';
+      return `<tr><td><span class="dot" title="접속 중"></span>${esc(p.name || 'Guest')}</td><td>${esc(v ? acctOf(v) : (p.handle ? '@' + p.handle : p.uid))}</td><td>${at ? esc(tm(at)) : ''}</td><td class="num">${at ? esc(dur(now - at)) : ''}</td><td class="dim">${Math.round(p.x)}, ${Math.round(p.z)}</td><td class="dim">${esc(state)}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="dim">지금 공원에 아무도 없어요</td></tr>';
+  } catch (e) { console.warn('online', e); fail('omsg', 'owrap', ['osum'], 'world_players'); }
+}
+$('oreload').addEventListener('click', loadOnline);
+
+// ---- 접속 기록(world_visits): 들어올 때 한 줄(at, 공원 이름), 1분마다 last 를 늘린다. 머문 시간 = last - at.
+let visits = [], vUser = '';
 async function loadVisits() {
-  const msg = $('vmsg'), wrap = $('vwrap');
-  msg.hidden = true; $('vcount').textContent = '불러오는 중…';
+  $('vmsg').hidden = true; $('vcount').textContent = '불러오는 중…';
   try {
     const { db } = await fbInit();
     const snap = await getDocs(query(collection(db, 'world_visits'), orderBy('at', 'desc'), limit(500)));
     visits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch (e) {
-    console.warn('visits', e);
-    wrap.hidden = true; msg.hidden = false; $('vcount').textContent = ''; $('vsum').textContent = '';
-    msg.textContent = '기록을 불러오지 못했어요. Firestore 규칙(world_visits)이 게시됐는지 확인해 주세요.';
-    return;
-  }
-  wrap.hidden = false;
+  } catch (e) { console.warn('visits', e); return fail('vmsg', 'vwrap', ['vcount', 'vsum'], 'world_visits'); }
+  $('vwrap').hidden = false;
   renderVisits();
 }
 function renderVisits() {
@@ -250,11 +286,32 @@ function renderVisits() {
   $('vcount').textContent = vUser ? `${list.length}번 (이 사람만, 다시 누르면 전체)` : `최근 ${visits.length}번`;
   $('vrows').innerHTML = list.map((v) => {
     const on = now - (v.last || 0) < 120000;
-    const acct = v.email || (v.handle ? '@' + v.handle : v.uid);
-    return `<tr><td>${esc(fmt(new Date(v.at).toISOString(), true))}</td><td>${on ? '<span class="dot" title="지금 접속 중"></span>' : ''}${esc(v.name || '')}</td><td><button class="link" data-u="${esc(v.uid)}">${esc(acct)}</button></td><td class="num">${esc(dur(Math.max(0, (v.last || v.at) - v.at)))}</td></tr>`;
+    return `<tr><td>${esc(tm(v.at))}</td><td>${on ? '<span class="dot" title="지금 접속 중"></span>' : ''}${esc(v.name || '')}</td><td><button class="link" data-u="${esc(v.uid)}">${esc(acctOf(v))}</button></td><td class="num">${esc(dur(Math.max(0, (v.last || v.at) - v.at)))}</td></tr>`;
   }).join('');
 }
 $('vrows').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; vUser = vUser === b.dataset.u ? '' : b.dataset.u; renderVisits(); });
 $('vreload').addEventListener('click', loadVisits);
+
+// ---- 채팅 기록(world_chat_log): 보낼 때 한 줄씩, 지우지 않음. 최근 1000줄, 검색·계정 누르면 그 사람만
+let chats = [], cUser = '', cq = '';
+async function loadChat() {
+  $('cmsg').hidden = true; $('ccount').textContent = '불러오는 중…';
+  try {
+    const { db } = await fbInit();
+    const snap = await getDocs(query(collection(db, 'world_chat_log'), orderBy('ts', 'desc'), limit(1000)));
+    chats = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) { console.warn('chat log', e); return fail('cmsg', 'cwrap', ['ccount'], 'world_chat_log'); }
+  $('cwrap').hidden = false;
+  renderChat();
+}
+function renderChat() {
+  const q = cq.trim().toLowerCase();
+  const list = chats.filter((c) => (!cUser || c.uid === cUser) && (!q || [c.text, c.name, c.email, c.handle].some((v) => String(v || '').toLowerCase().includes(q))));
+  $('ccount').textContent = cUser ? `${list.length}줄 (이 사람만, 다시 누르면 전체)` : `${list.length}줄${q ? ` / 최근 ${chats.length}줄` : ''}`;
+  $('crows').innerHTML = list.length ? list.map((c) => `<tr><td>${esc(tm(c.ts))}</td><td>${esc(c.name || '')}</td><td><button class="link" data-u="${esc(c.uid)}">${esc(acctOf(c))}</button></td><td class="txt">${esc(c.text)}</td></tr>`).join('') : '<tr><td colspan="4" class="dim">채팅 기록이 없어요</td></tr>';
+}
+$('crows').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; cUser = cUser === b.dataset.u ? '' : b.dataset.u; renderChat(); });
+$('cq').addEventListener('input', (e) => { cq = e.target.value; renderChat(); });
+$('creload').addEventListener('click', loadChat);
 
 boot();

@@ -44,6 +44,8 @@ export function fireStore(F, db, me) {
     },
     say: (text) => {
       const ref = F.doc(col('world_chat'));
+      // 관리자 화면용 전체 기록(world_chat_log, 지우지 않음). 규칙 미게시면 조용히 넘김
+      F.setDoc(F.doc(col('world_chat_log')), { uid: me.uid, email: String(me.email || '').slice(0, 200), handle: String(me.handle || '').slice(0, 40), name: String(me.name || '').slice(0, 80), text: String(text).slice(0, 300), ts: Date.now() }).catch((e) => console.warn('world: chat log', e?.code || e));
       return F.setDoc(ref, { uid: me.uid, name: me.name || '', text, ts: Date.now() }).then(ok('say'), fail('say'))
         .then((v) => { setTimeout(() => F.deleteDoc(ref).catch(() => {}), CHAT_TTL); return v; });
     },

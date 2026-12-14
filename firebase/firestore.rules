@@ -660,6 +660,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
         && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
     }
+    // 채팅 전체 기록(world_chat 는 1분만 남으니 따로): 본인 줄만 만들고 수정 없음, 관리자만 읽고 지움(admin.eunupark.com/world)
+    match /world_chat_log/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+    }
     match /world_suggestions/{id} {
       allow read, delete: if waeAdmin();
       allow create: if request.auth != null
