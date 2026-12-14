@@ -3,9 +3,8 @@
 //  · 둘레는 검은 철 울타리(넘어갈 수 없음). 울타리 밖 인도·차도·빌딩은 city.js(보기만)
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox } from './gfx.js';
+import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox, blobTexture } from './gfx.js';
 import { tmat } from './v/tex.js';
-import { meadow as meadowGrass } from './meadow.js';
 import { quack } from './sound.js';
 import { wind } from './v/sway.js';
 import { buildCourt, COURT } from './court.js';
@@ -45,6 +44,13 @@ const PATHS = [
   { w: 2.2, pts: [[8.5, 8.5], [30, 27], [52, 34], [82.8, 26]] },                          // 남동 → 복싱
   { w: 2.4, pts: [[84, -48], [84, -24], [84, 0], [84, 24], [84, 50]], sports: true },    // 스포츠 구역 길(발판 앞)
 ];
+
+function blobs(list, op) {
+  const m = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m, list.length), M = new THREE.Matrix4();
+  list.forEach((b, i) => im.setMatrixAt(i, M.makeScale(b.r, 1, b.r).setPosition(b.x, 0.03, b.z)));
+  im.renderOrder = 1; im.name = 'liveBlobs'; return im;
+}
 
 export function buildMap(scene) {
   const colliders = []; // {x, z, r}
@@ -465,7 +471,7 @@ export function buildMap(scene) {
   const treeMats = new Map();
   const treeMat = (m) => {
     let c = treeMats.get(m); if (c) return c;
-    c = m.clone();
+    c = Q.lambert && m.isMeshStandardMaterial ? new THREE.MeshLambertMaterial({ color: m.color.clone(), map: m.map, vertexColors: m.vertexColors, flatShading: m.flatShading, side: m.side }) : m.clone(); // 하: Lambert
     c.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, shake);
       sh.vertexShader = 'attribute float aTree; uniform vec4 uTS[4]; uniform vec2 uTD[4]; uniform float uNow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -562,6 +568,8 @@ export function buildMap(scene) {
     const pd = Math.hypot((x - POND.x) / (POND.rx + 5), (z - POND.z) / (POND.rz + 5));
     tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? (R() < 0.5 ? 'round' : 'maple') : randomKind());
   }
+  // 하(실그림자 없음): 나무 밑에 동그란 그림자 판 한 장씩(인스턴스 하나)
+  if (!Q.shadow) live(blobs(trees.map((t) => ({ x: t.position.x, z: t.position.z, r: 1.6 + t.scale.x * 1.2 })), 0.45));
   // 꽃 화단(분수 광장 둘레)
   {
     const petals = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6'].map((c) => lit(c)), leaf = lit('#3a7d3a');
@@ -592,7 +600,7 @@ export function buildMap(scene) {
     const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
     // 무더기: 작은 덩이 2~4개가 촘촘히 붙은 꽃밭(12~24송이, 한두세 가지 색). 한 송이짜리는 두지 않는다
-    let tries = 0; const NB = Q.tier === 'low' ? 50 : Q.touch ? 70 : 150;
+    let tries = 0; const NB = Q.tier === 'low' ? 30 : Q.touch ? 70 : 150;
     while (beds.length < NB && tries++ < 20000) {
       const x = X0 + R() * (X1 - X0), z = Z0 + R() * (Z1 - Z0);
       if (!spotOk(x, z, 1.6) || beds.some((b) => Math.hypot(b.x - x, b.z - z) < 4.5)) continue;
@@ -673,16 +681,11 @@ export function buildMap(scene) {
     }
   }
 
-  // ── 잔디(내 주변만, 듬성듬성 자연스럽게, meadow.js) ──
-  if (!/[?&]lite\b/.test(location.search) && !window.__worldLite) {
-    const mobile = navigator.maxTouchPoints > 0;
-    live(meadowGrass({ park: PARK, keep: (x, z) => !busy(x, z, -0.6) && !beds.some((b) => Math.hypot(b.x - x, b.z - z) < b.r), count: Q.grass, tile: Q.grassTile, height: 0.045 }));
-  }
-
   // ── 구름 ──
   const cloudMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true, emissive: '#dde8f2', emissiveIntensity: 0.35, fog: false });
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + R(), rr = 210 + R() * 80;
+  const NCL = Q.tier === 'low' ? 4 : 12;
+  for (let i = 0; i < NCL; i++) {
+    const a = (i / NCL) * Math.PI * 2 + R(), rr = 210 + R() * 80;
     const g = new THREE.Group(); g.position.set(Math.cos(a) * rr, 60 + R() * 30, Math.sin(a) * rr);
     for (let k = 0; k < 5; k++) g.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(7 + R() * 5, 1), cloudMat), (k - 2) * 7, R() * 3, R() * 4));
     g.scale.y = 0.55; live(g);

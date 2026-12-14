@@ -3,6 +3,8 @@
 //    비스듬히 볼수록 지금 하늘색(uSky, daytime.skyAt)을 비추며(프레넬), 물가에 얇은 물결 띠
 //  · 돌: 노이즈로 울퉁불퉁하게 민 회색 돌(큰 판석 + 사이 작은 돌), 판정(pondDist, rim 0.75·top 0.3)은 그대로
 import * as THREE from 'three';
+import { Q } from './quality.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/BufferGeometryUtils.js';
 import { mk, lit, at, rng, floor } from './gfx.js';
 import { skyAt } from './daytime.js';
@@ -73,16 +75,18 @@ export function buildPond({ POND, pondR, depth, add, live, updaters }) {
   const R = rng(77);
   // ── 물 ──
   const n1 = rippleNormal(5, 14), n2 = rippleNormal(9, 9);
-  const U = { uT: { value: 0 }, uSky: { value: new THREE.Color('#bcd6ea') }, uN2: { value: n2 } };
+  const U = { uT: { value: 0 }, uSky: { value: new THREE.Color('#bcd6ea') }, uN2: { value: n2 }, uRefl: { value: null }, uRM: { value: new THREE.Matrix4() } };
+  const REFL = Q.reflect; // 상(PC): 수면 아래 Reflector 가 거꾸로 비친 장면을 그려 두고 물 셰이더가 물결로 흔들어 섞는다
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.08, metalness: 0, transparent: true, depthWrite: false, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), envMapIntensity: 0.22 });
   mat.name = 'pond-water';
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aEdge;\nvarying float vEdge;\nvarying vec2 vWuv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vWuv = uv;');
+      .replace('#include <common>', REFL ? '#include <common>\nvarying vec3 vWP;' : '#include <common>')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge; vWuv = uv;' + (REFL ? '\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uT; uniform vec3 uSky; uniform sampler2D uN2;\nvarying float vEdge;\nvarying vec2 vWuv;')
+      .replace('#include <common>', '#include <common>\nuniform float uT; uniform vec3 uSky; uniform sampler2D uN2;\nvarying float vEdge;\nvarying vec2 vWuv;' + (REFL ? '\nuniform sampler2D uRefl; uniform mat4 uRM; varying vec3 vWP;' : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dp = smoothstep(0.0, 0.4, vEdge);
         diffuseColor.rgb = mix(vec3(0.12, 0.16, 0.10), vec3(0.012, 0.06, 0.075), dp);
@@ -94,7 +98,9 @@ export function buildPond({ POND, pondR, depth, add, live, updaters }) {
         normal = normalize(tbn * mapN);`)
       .replace('#include <opaque_fragment>', `
         float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
-        outgoingLight = mix(outgoingLight, uSky, 0.12 + fr * 0.55);
+        ${REFL ? `vec4 rc = uRM * vec4(vWP, 1.0); rc.xy += mapN.xy * 0.025 * rc.w;
+        vec3 rf = texture2DProj(uRefl, rc).rgb;
+        outgoingLight = mix(outgoingLight, rf, 0.35 + fr * 0.55);` : 'outgoingLight = mix(outgoingLight, uSky, 0.12 + fr * 0.55);'}
         diffuseColor.a = mix(diffuseColor.a, 1.0, fr * 0.7);
         float rim = 1.0 - smoothstep(0.0, 0.045, vEdge);
         rim *= 0.55 + 0.45 * sin(uT * 1.7 + vWuv.x * 9.0 + vWuv.y * 7.0);
@@ -106,6 +112,20 @@ export function buildPond({ POND, pondR, depth, add, live, updaters }) {
   const w = new THREE.Mesh(disc, mat); w.position.set(POND.x, 0.05, POND.z); w.receiveShadow = true; w.name = 'live-pond'; w.renderOrder = 2;
   live(w);
   updaters.push((t) => { U.uT.value = t; });
+  if (REFL) {
+    const shape0 = new THREE.Shape(); shape0.absellipse(0, 0, POND.rx + 0.6, POND.rz + 0.6, 0, Math.PI * 2);
+    const rf = new Reflector(new THREE.ShapeGeometry(shape0, 48), { textureWidth: 512, textureHeight: 512, clipBias: 0.003, multisample: 0 });
+    rf.rotation.x = -Math.PI / 2; rf.position.set(POND.x, 0.045, POND.z); rf.name = 'live-pond-refl';
+    rf.material.colorWrite = false; rf.material.depthWrite = false; // 화면에는 안 그리고 반사 그림만 만든다
+    U.uRefl.value = rf.getRenderTarget().texture;
+    const inv = new THREE.Matrix4(), tm = rf.material.uniforms.textureMatrix.value, base = rf.onBeforeRender;
+    rf.onBeforeRender = (renderer, scene, camera, ...a) => {
+      if (scene.overrideMaterial) return; // AO 노멀 패스 같은 덧그리기에서는 다시 찍지 않는다
+      w.visible = false; base.call(rf, renderer, scene, camera, ...a); w.visible = true;
+      rf.updateMatrixWorld(); U.uRM.value.copy(tm).multiply(inv.copy(rf.matrixWorld).invert());
+    };
+    live(rf);
+  }
 
   // ── 물 아래: 진흙 바닥 + 둘레 벽 ──
   const shape = new THREE.Shape(); shape.absellipse(0, 0, POND.rx, POND.rz, 0, Math.PI * 2);

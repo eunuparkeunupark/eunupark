@@ -1,6 +1,7 @@
 // 물 효과: 물방울(풀 재사용, 날아가는 방향으로 길게 늘어난 투명한 방울 + 가장자리 반짝임), 수면에 퍼지는 고리,
 // 털 때 몸 둘레 물안개, 젖은 몸에서 떨어지는 물방울, 분수 접시에서 떨어져 수면에 튀는 물.
 import * as THREE from 'three';
+import { Q as GQ } from './quality.js';
 
 function dropMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: '#e4f4ff', roughness: 0.02, metalness: 0, transparent: true, opacity: 0.5, envMapIntensity: 2.6, depthWrite: false });
@@ -23,8 +24,8 @@ function mistTexture() {
 
 export function createWater(scene, { fountain = null } = {}) {
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
-  const N = lite ? 420 : 900, RINGS = 24, MISTS = 24;
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), dropMaterial(), N);
+  const N = GQ.tier === 'low' ? 220 : lite ? 420 : 900, RINGS = 24, MISTS = 24;
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, GQ.tier === 'low' ? 6 : 10, GQ.tier === 'low' ? 4 : 8), dropMaterial(), N);
   drops.frustumCulled = false; drops.count = N; drops.renderOrder = 2;
   const D = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, floorY: 0, s: 1, onHit: 0 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();

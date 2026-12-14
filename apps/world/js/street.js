@@ -122,7 +122,7 @@ export function createStreet({ scene, city, mobile }) {
     return { segs, P };
   }
 
-  const N = Q.people, people = [];
+  const N = Q.people, people = [], FAR = Q.view || 140;
   for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
   // 점원(PC): 카운터 뒤를 천천히 오간다
   const clerks = !Q.clerks ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
@@ -138,14 +138,15 @@ export function createStreet({ scene, city, mobile }) {
         let x, z, ry = p.g.rotation.y, moving = false;
         if (s.a) { const u = (lt - s.t0) / Math.max(1e-6, s.t1 - s.t0); x = s.a.x + (s.b.x - s.a.x) * u; z = s.a.z + (s.b.z - s.a.z) * u; ry = Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z); moving = true; if (s.door) s.door.want = 1; }
         else { x = s.at.x; z = s.at.z; if (s.face !== undefined) ry = s.face; }
-        p.g.visible = !s.hide && !(NOW.night > 0.6 && p.k % 2); // 밤에는 거리에 사람이 절반
-        p.g.position.set(x, 0, z); p.g.rotation.y = ry;
+        const far = cam && cam.position.distanceToSquared(tmpV.set(x, 1, z)) > FAR * FAR; // 그리는 반경(Q.view) 밖은 숨기고 걸음 계산도 건너뜀
+        p.g.visible = !far && !s.hide && !(NOW.night > 0.6 && p.k % 2); // 밤에는 거리에 사람이 절반
         if (!p.g.visible) continue;
-        if (cam && cam.position.distanceToSquared(tmpV.set(x, 1, z)) > 140 * 140) continue;
+        p.g.position.set(x, 0, z); p.g.rotation.y = ry;
         p.phase += dt * 7 * (moving ? 1 : 0);
         stride(p.f, p.phase, moving, t + p.P);
       }
       for (const c of clerks) {
+        if (cam && cam.position.distanceToSquared(tmpV.set(c.d.clerk.x, 1, c.d.clerk.z)) > FAR * FAR) { c.g.visible = false; continue; } c.g.visible = true;
         const u = Math.sin(now * 0.35 + c.k * 1.7), d = c.d, ax = Math.cos(d.ry), az = -Math.sin(d.ry);
         c.g.position.set(d.clerk.x + ax * u * 0.7, 0.1, d.clerk.z + az * u * 0.7);
         const mv = Math.abs(Math.cos(now * 0.35 + c.k * 1.7)) > 0.3;

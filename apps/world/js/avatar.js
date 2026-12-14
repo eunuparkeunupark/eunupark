@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
+import { Q } from './quality.js';
+import { blobMesh } from './gfx.js';
 import { makeCan } from './cat.js';
 import { BB, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
@@ -38,6 +40,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const root = f.root; root.scale.setScalar(S); g.add(root);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const head = f.head, body = f.body;
+  const blobM = Q.shadow ? null : blobMesh(0.42); if (blobM) g.add(blobM); // 하: 실그림자 대신 발밑 원판
   const handL = f.armL.children[0], handR = f.armR.children[0];
   // 머리를 몸통에 겹치게 내리고(떨어져 보이지 않게), 손은 몸통 가까이·조금 앞으로
   head.position.y = 0.62;
@@ -149,6 +152,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
     // st: {moving, sit, y, hit(0..1), level, pose, hand, swing(카운터)}
     update(dt, st) {
       A.t += dt;
+      if (blobM) blobM.position.y = 0.025 - (st.y || 0);
       for (let i = swells.length - 1; i >= 0; i--) {
         const m = swells[i], u = m.userData; u.t += dt;
         const k = u.t < 0.4 ? Math.sin((u.t / 0.4) * Math.PI / 2) * (1 + 0.15 * Math.sin(u.t * 20)) : u.t < 20 ? 1 + Math.sin(u.t * 1.3) * 0.03 : Math.max(0, 1 - (u.t - 20) / 4);

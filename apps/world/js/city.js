@@ -25,7 +25,11 @@ export function buildCity(scene, statics) {
   const R = rng(21), updaters = [];
 
   // ── 바닥: 도시 콘크리트, 인도(벽돌), 차도 ──
-  live(floor(new THREE.PlaneGeometry(900, 900), lit('#a9a49a', { rough: 0.95 }), -0.02));
+  { // 도시 바닥(공원 자리는 뚫음: 잔디 바닥 바로 아래에 큰 판이 겹치면 멀리서 깊이가 섞여 잔디가 회색으로 보인다)
+    const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(450, -450); s.lineTo(450, 450); s.lineTo(-450, 450); s.closePath();
+    const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); s.holes.push(h);
+    live(floor(new THREE.ShapeGeometry(s), lit('#a9a49a', { rough: 0.95 }), -0.02));
+  }
   const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = '#7d4a36'; x.fillRect(0, 0, w, h); const r = rng(5), bw = 32, bh = 16;
     for (let yy = 0; yy < h; yy += bh) for (let xx = -bw; xx < w; xx += bw) { const o = (yy / bh) % 2 ? bw / 2 : 0; x.fillStyle = `hsl(${10 + r() * 8},${38 + r() * 12}%,${36 + r() * 10}%)`; x.fillRect(xx + o + 1, yy + 1, bw - 2, bh - 2); }

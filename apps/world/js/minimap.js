@@ -12,7 +12,7 @@ const VIEW_M = 32;         // 미니맵 반지름(m)
 const SKIN = '#f2c9a0';
 const KEY = 'epw.map';
 
-export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [] }) {
+export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null }) {
   const park = map.park, EX = 172, EZ = 150; // 그릴 범위(울타리 밖 건물까지)
   const bg = document.createElement('canvas'); bg.width = EX * 2 * PPM; bg.height = EZ * 2 * PPM;
   const b = bg.getContext('2d');
@@ -56,6 +56,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     const W = bg.width, H = bg.height, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
     const cam = new THREE.OrthographicCamera(-EX, EX, EZ, -EZ, 1, 400); cam.position.set(0, 200, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     const saved = [];
+    streamer?.all(true); // 칸 스트리밍으로 꺼 둔 먼 칸도 사진에는 다 나오게
     for (const o of scene.children) {
       const keep = o.name === 'baked' || (o.isMesh && !o.isInstancedMesh && !(o.material && o.material.isShaderMaterial) && o.position.y < 10);
       saved.push([o, o.visible]); if (o.isLight) o.visible = false; else o.visible = keep;
@@ -83,6 +84,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     renderer.setRenderTarget(prevRT); renderer.shadowMap.enabled = prevSh;
     scene.fog = fog; scene.background = back; scene.remove(hemi, sun); hemi.dispose(); sun.dispose(); rt.dispose();
     for (const [o, v] of saved) o.visible = v;
+    streamer?.all(false);
   }
 
   const cv = root.querySelector('canvas'), c = cv.getContext('2d');

@@ -30,6 +30,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
     <h4>화면</h4>
     <div class="row"><span>그래픽</span><div class="gfx">${[['low', '하'], ['mid', '중'], ['high', '상']].map(([k, l]) => `<button type="button" data-g="${k}"${k === TIER ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>
+    <div class="gfx-note">${{ low: '그림자 없음 · 가까운 곳만 그림', mid: '기본', high: '반사 · AO · 색 보정, 고사양 PC 권장' }[TIER]}</div>
     ${slider('fov', '시야각 (FOV)', 50, 110, 1)}
     ${slider('res', '해상도', 0.5, 1, 0.05)}
     <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>

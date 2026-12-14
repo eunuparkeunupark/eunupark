@@ -3,7 +3,7 @@
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import { Q } from './quality.js';
 import * as THREE from 'three';
-import { setupLook, bake, envScale } from './gfx.js';
+import { setupLook, bake, envScale, stream, lambertize } from './gfx.js';
 import { tick as dayTick } from './daytime.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
@@ -96,7 +96,9 @@ export async function start(store) {
   const ntBuilt = buildNotice(map.statics, scene, map.colliders); // 공지판·건의함(notice.js)
   const pjBuilt = buildProjectors(map.statics, scene, map.colliders); // 빔프로젝터(projector.js)
   const brBuilt = buildBoards(map.statics, scene, map.colliders); // 칠판(board.js)
-  bake(map.statics, scene); scene.remove(map.statics);
+  const baked = bake(map.statics, scene); scene.remove(map.statics);
+  const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
+  if (Q.lambert) lambertize(scene); // 하: Lambert 재질
   const street = createStreet({ scene, city, mobile });
   // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
   const handPos = (uid, out) => {
@@ -508,7 +510,7 @@ export async function start(store) {
   const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
   const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 },
     ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
-  const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
+  const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, streamer, extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
     { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, ...PROJ.map((p) => ({ x: p.sx, z: p.sz, r: 1.1, c: '#f4f4f4' })), ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
   const mmDir = new THREE.Vector3();
   // 로비에서 정한 대로(기본 켬) 시작한다
@@ -618,7 +620,7 @@ export async function start(store) {
   // ── 루프 ──
   let last = performance.now(), t = 0, paintT = 0, ccView = null;
   const ovCam = { on: false, p: new THREE.Vector3(), l: new THREE.Vector3() };
-  let envK = null;
+  let envK = null, streamT = 0, lambT = 0;
   // ── 소리(sound.js) ──
   sound.setScene({ trees: map.trees, fountain: map.fountain, park: map.park });
   const floorOf = (x, z) => (ringGround(x, z) > 0 || concertGround(x, z) > 0 ? 'wood' : map.surface(x, z));
@@ -890,7 +892,14 @@ export async function start(store) {
     const t3hv = table.hover(t3on && !controls.I.touch ? aimNdc() : null); canvas.style.cursor = t3hv && !controls.I.locked ? 'pointer' : '';
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
-    city.update(t, dt); street.update(t, dt, camera); critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
+    city.update(t, dt); street.update(t, dt, camera);
+    streamT -= dt;
+    if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
+      streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
+      streamer.update(cx, cz);
+      if (Q.view) for (const c of city.cars) c.g.visible = Math.hypot(c.g.position.x - cx, c.g.position.z - cz) < Q.view + 6;
+      if (Q.lambert && (lambT += 0.25) >= 2) { lambT = 0; lambertize(scene); }
+    } critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
     { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
       net.mixAudio(P.x, P.z, (uid, r, d) => (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null)); }
     sound.setBgmNear(concert.bgmK(P.x, P.z));
@@ -903,7 +912,7 @@ export async function start(store) {
     // 시간·밤낮(daytime.js): 하늘·빛·가스등·창·차 불빛
     const N = dayTick();
     look.setTime(N.h);
-    if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); post?.setNight(N.night); windowsLit(N.lamp); city.carNight(N.lamp); }
+    if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, Q.skyEnv ? 1 : 1 - N.night * 0.8); post?.setNight(N.night); windowsLit(N.lamp); city.carNight(N.lamp); }
     map.night(N, P.x, P.z, t); flood.night(N, P.x, P.z, t);
     projectors.update(dt, P.x, P.z, N.night);
     look.follow(P.x + fx * 6, P.z + fz * 6);

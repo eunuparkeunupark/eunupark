@@ -53,7 +53,7 @@ const FAKE = {
 async function setup(ctx, { session, authDown, seed }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.__worldLite = true; }); // 소프트웨어 렌더링(CI)이 느려서 잔디는 빼고 띄운다
+  await page.addInitScript(() => { window.__worldLite = true; }); // (예전 잔디 끄기용, 지금은 효과 없음)
   if (seed) await page.addInitScript(seed);
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
