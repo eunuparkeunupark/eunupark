@@ -24,7 +24,7 @@ function mistTexture() {
 
 export function createWater(scene, { fountain = null } = {}) {
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
-  const N = GQ.tier === 'low' ? 220 : lite ? 420 : 900, RINGS = 24, MISTS = 24;
+  const N = GQ.tier === 'low' ? 300 : lite ? 420 : 900, RINGS = 24, MISTS = 24;
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, GQ.tier === 'low' ? 6 : 10, GQ.tier === 'low' ? 4 : 8), dropMaterial(), N);
   drops.frustumCulled = false; drops.count = N; drops.renderOrder = 2;
   const D = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, floorY: 0, s: 1, onHit: 0 }));

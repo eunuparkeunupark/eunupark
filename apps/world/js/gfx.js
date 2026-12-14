@@ -218,14 +218,14 @@ export function setupLook(renderer, scene) {
         void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = y > 0.0 ? mix(mid, top, pow(clamp(y,0.0,1.0), 0.6)) : mix(bot, gnd, smoothstep(0.0, 0.25, -y));
           c = mix(c, bot, (1.0 - smoothstep(0.0, 0.12, abs(y))) * 0.6);
           c += sc * (pow(max(dot(d, sd), 0.0), 48.0) * 6.0 + pow(max(dot(d, sd), 0.0), 4.0) * 0.35);
-          gl_FragColor = vec4(max(c, vec3(0.05, 0.06, 0.09)), 1.0); }` })));
+          gl_FragColor = vec4(max(c, vec3(0.1, 0.12, 0.16)), 1.0); }` })));
     skyEnv = (k) => {
       u.top.value.copy(k.top); u.mid.value.copy(k.mid); u.bot.value.copy(k.bot); u.gnd.value.copy(k.hGnd).multiplyScalar(0.6);
       u.sd.value.copy(k.dir); u.sc.value.copy(k.lCol).multiplyScalar(Math.min(1.5, k.lI / 3));
       const rt = pmrem.fromScene(es, 0.02); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
     };
   }
-  let lastH = -1, cx = 0, cz = 0;
+  let lastH = -1, cx = 0, cz = 0; const LOW_GND = new THREE.Color('#2a4a22');
   const setTime = (h) => {
     if (Math.abs(h - lastH) < 0.004) return; lastH = h;
     const k = skyAt(h);
@@ -234,6 +234,7 @@ export function setupLook(renderer, scene) {
     skyX.fillStyle = g; skyX.fillRect(0, 0, 4, 256); skyT.needsUpdate = true;
     scene.fog.color.copy(k.fog);
     hemi.color.copy(k.hSky); hemi.groundColor.copy(k.hGnd); hemi.intensity = k.hI;
+    if (Q.lambert) { hemi.intensity += k.night * 1.4; hemi.groundColor.lerp(LOW_GND, k.night * 0.8); sun.intensity += k.night * 0.5; } // 하: 환경맵·가스등 빛이 없는 만큼 밤 반구광을 더, 땅빛은 잔디 초록 쪽으로
     sun.color.copy(k.lCol); sun.intensity = k.lI; DIR.copy(k.dir);
     renderer.toneMappingExposure = k.exp;
     if (skyEnv && Math.abs(h - envH) > 0.25 && Math.abs(h - envH) < 23.75) { envH = h; skyEnv(k); }

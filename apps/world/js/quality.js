@@ -16,10 +16,10 @@ const pick = (d, m) => (touch ? m : d);
 const TABLE = {
   // 하: 픽셀 배율 낮게·AA 없음·실그림자 없음(발밑 원판만)·Lambert 재질·환경맵 없음·실제 빛 0·가까운 70m 만 그림
   low: {
-    dpr: pick(0.65, 0.55), aa: false, shadow: 0, shadowS: 0, soft: false, lambert: true, env: false,
-    lamps: 0, flood: 0, view: 70,
+    dpr: pick(0.75, 0.65), aa: false, shadow: 0, shadowS: 0, soft: false, lambert: true, env: false,
+    lamps: 0, flood: 0, view: 80,
     bikes: pick(8, 6), people: pick(6, 4), clerks: false, bugs: 0.2, fruit: pick(40, 30),
-    fogNear: 30, fogFar: 72, far: 130, stars: 0, tex: 512, aniso: 1, engines: 2, post: false,
+    fogNear: 35, fogFar: 82, far: 145, stars: 250, tex: 512, aniso: 1, engines: 2, post: false,
   },
   // 중: 그림자 2048·빛 4개·130m 까지 그림
   mid: {
