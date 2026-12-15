@@ -12,6 +12,7 @@ import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
 import { AQ_HALF } from './aquarium.js';
 import { STUDIO_SPAN } from './studio.js';
+import { REST_SPAN } from './restaurant.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -144,7 +145,7 @@ export function buildCity(scene, statics) {
   const streetLamp = (x, z) => { colliders.push({ x, z, r: 0.16 }); add(at(mk(new THREE.CylinderGeometry(0.07, 0.1, 5.5, 8), post), x, 2.75, z)); add(at(mk(new THREE.BoxGeometry(0.3, 0.2, 0.5), post), x, 5.5, z)); };
   for (let t = -150; t <= 150; t += 12) {
     for (const s of [-1, 1]) {
-      if (Math.abs(t) > 4) { streetTree(t, s * (BZ - 2.2)); if (Math.abs(t) < BX) streetTree(s * (BX - 2.2), t * 0.8); }
+      if (Math.abs(t) > 4) { if (!(s < 0 && t > REST_SPAN[0] - 1 && t < REST_SPAN[1] + 1)) streetTree(t, s * (BZ - 2.2)); if (Math.abs(t) < BX) streetTree(s * (BX - 2.2), t * 0.8); }
       if (t % 24 === 0) { streetLamp(t + 6, s * (RZ + ROAD + 0.8)); if (Math.abs(t) < 90) streetLamp(s * (RX + ROAD + 0.8), t * 0.6 + 3); }
     }
   }
@@ -262,8 +263,11 @@ export function buildCity(scene, statics) {
   const pickOf = (arr) => arr[Math.floor(R() * arr.length)];
   // 북쪽: Beacon Hill 타운하우스(망사드 지붕 섞임), State House 자리는 비움. 가운데 근처 두 채는 1층 가게
   row('x', -1, -170, 170, (t) => {
-    const w = 6 + Math.floor(R() * 3) * 1.4;
+    let w = 6 + Math.floor(R() * 3) * 1.4;
     if (Math.abs(t + w / 2) < 24) return { w, skip: true };
+    const [R0, R1] = REST_SPAN; // 레스토랑 자리(restaurant.js)
+    if (t >= R0 - 3 && t < R1) return { w: Math.max(0.5, R1 - t), skip: true };
+    if (t < R0 && t + w > R0) w = R0 - t;
     const shop = (Math.abs(t + 40) < 4 || Math.abs(t - 34) < 4) ? nextShop() : null;
     return { w: shop ? 8.4 : w, n: 3 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.beacon), shop, mansard: !shop && R() < 0.45 };
   });

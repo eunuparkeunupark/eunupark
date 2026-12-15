@@ -14,6 +14,7 @@ import { COURT } from './court.js';
 import { buildCity } from './city.js';
 import { buildAquarium, CITY_WALK } from './aquarium.js';
 import { buildStudios, createEasels } from './studio.js';
+import { buildRestaurant } from './restaurant.js';
 import { createCafe } from './cafe.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
@@ -94,7 +95,8 @@ export async function start(store) {
   const city = buildCity(scene, map.statics);
   const aq = buildAquarium(map.statics, scene); // 서문 건너편 아쿠아리움(aquarium.js + sealife.js)
   const studio = buildStudios(map.statics, scene); // 남서 문 건너편 마켓·공방(studio.js): 마주 보는 이젤 쌍
-  map.colliders.push(...city.colliders, ...studio.colliders); map.rects.push(...aq.rects, ...studio.rects);
+  const rest = buildRestaurant(map.statics, scene); // State House 오른쪽 고급 레스토랑(restaurant.js)
+  map.colliders.push(...city.colliders, ...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
   map.colliders.push(...ccBuilt.colliders, ...pgBuilt.colliders); map.rects.push(...ccBuilt.rects);
@@ -237,7 +239,7 @@ export async function start(store) {
   }
 
   // ── 벤치 ──
-  const allSeats = map.benches.flatMap((b) => b.seats).concat(pgBuilt.seats, studio.seats);
+  const allSeats = map.benches.flatMap((b) => b.seats).concat(pgBuilt.seats, studio.seats, rest.seats);
   let swings = null; // 아래에서 만든다
   const onSwing = () => !!(P.sit && swings && swings.isSwing(P.sit));
   const taken = () => { const s = table ? table.lockedSeats() : new Set(); for (const r of net.remote.values()) if (r.sit) s.add(r.sit); if (bots) for (const b of bots.seated()) s.add(b.seat); if (P.sit) s.delete(P.sit); return s; };
@@ -561,7 +563,7 @@ export async function start(store) {
   });
   // ── 미니맵(오른쪽 아래, N) ──
   const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
-  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 }, aq.label, ...studio.labels,
+  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 }, aq.label, ...studio.labels, ...rest.labels,
     ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
   const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, streamer, onBig: (v) => (v ? controls.unlock() : controls.relock()), extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
     { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, ...PROJ.map((p) => ({ x: p.sx, z: p.sz, r: 1.1, c: '#f4f4f4' })), ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
@@ -586,7 +588,7 @@ export async function start(store) {
       P.x += opts[0][0]; P.z += opts[0][1];
     }
     // 공원 밖(울타리 문으로)도 건물 앞면까지 걸을 수 있다. 아쿠아리움 앞·안은 aquarium.js 가 잡는다
-    if (!aq.clampWalk(P) && !studio.clampWalk(P)) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); }
+    if (!aq.clampWalk(P) && !studio.clampWalk(P) && !rest.clampWalk(P)) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); }
   }
 
   // ── 분수 테두리: 발이 테두리보다 낮으면 못 넘는다 ──
@@ -916,7 +918,7 @@ export async function start(store) {
         dist = Math.min(dist, Math.max(0.9, h / Math.max(0.2, Math.cos(elev))));
       }
       dist = Math.min(dist, camLimit(tx, tz, -sgn * fx, -sgn * fz) / Math.max(0.2, Math.cos(elev)));
-      const AB = aq.camBox(tx, tz) || studio.camBox(tx, tz), ABc = AB?.ceil ?? aq.ceil;
+      const AB = aq.camBox(tx, tz) || studio.camBox(tx, tz) || rest.camBox(tx, tz), ABc = AB?.ceil ?? aq.ceil;
       if (AB) { // 아쿠아리움 안: 카메라가 벽·수조·천장을 뚫지 않게
         const dx = -sgn * fx, dz = -sgn * fz; let h = 99;
         if (dx < -1e-4) h = Math.min(h, (tx - AB.x0) / -dx); else if (dx > 1e-4) h = Math.min(h, (AB.x1 - tx) / dx);
@@ -960,7 +962,7 @@ export async function start(store) {
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera);
-    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); easels?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK());
+    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); rest.update(dt); easels?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK());
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
