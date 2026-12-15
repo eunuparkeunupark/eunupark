@@ -13,6 +13,7 @@ import { buildFlood } from './flood.js';
 import { COURT } from './court.js';
 import { buildCity } from './city.js';
 import { buildAquarium, CITY_WALK } from './aquarium.js';
+import { buildStudios, createEasels } from './studio.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
@@ -91,7 +92,8 @@ export async function start(store) {
   await loadStep(0.6);
   const city = buildCity(scene, map.statics);
   const aq = buildAquarium(map.statics, scene); // 서문 건너편 아쿠아리움(aquarium.js + sealife.js)
-  map.colliders.push(...city.colliders); map.rects.push(...aq.rects);
+  const studio = buildStudios(map.statics, scene); // 남서 문 건너편 마켓·공방(studio.js): 마주 보는 이젤 쌍
+  map.colliders.push(...city.colliders, ...studio.colliders); map.rects.push(...aq.rects, ...studio.rects);
   map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
   map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
   map.colliders.push(...ccBuilt.colliders, ...pgBuilt.colliders); map.rects.push(...ccBuilt.rects);
@@ -234,7 +236,7 @@ export async function start(store) {
   }
 
   // ── 벤치 ──
-  const allSeats = map.benches.flatMap((b) => b.seats).concat(pgBuilt.seats);
+  const allSeats = map.benches.flatMap((b) => b.seats).concat(pgBuilt.seats, studio.seats);
   let swings = null; // 아래에서 만든다
   const onSwing = () => !!(P.sit && swings && swings.isSwing(P.sit));
   const taken = () => { const s = table ? table.lockedSeats() : new Set(); for (const r of net.remote.values()) if (r.sit) s.add(r.sit); if (bots) for (const b of bots.seated()) s.add(b.seat); if (P.sit) s.delete(P.sit); return s; };
@@ -295,7 +297,7 @@ export async function start(store) {
 
   let arenas = [], golf = null, golfRel = false;
   let concert = null; // 콘서트장(js/concert.js), 아래에서 만든다
-  let radios = null; // 라디오(radio.js)
+  let radios = null, easels = null; // 라디오(radio.js)·이젤 그리기(studio.js)
   let party = null, capture = null, panel = null, notice = null, projectors = null, boards = null, emote = null, bubbles = null; // 아래에서 만든다
   const active = () => arenas.find((a) => a.playing) || null;
 
@@ -394,7 +396,7 @@ export async function start(store) {
       const a = active();
       return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) || !!concert?.performing || onSwing() || !!P.fly || P.bike != null, cc: concert ? concert.state() : null, iv: !!P.inv, ...(onSwing() ? swings.state() : P.fly ? { sa: Math.round(P.fly.a * 100) / 100, sv: 0 } : {}), ...(party?.pid ? { py: party.pid } : {}), ...(P.back != null ? { bp: P.back, ln: Math.round((bikes.list[P.back]?.ln || 0) * 100) / 100 } : {}), ...(P.bike != null ? { bk: P.bike, bc: Math.round(bikes.crank * 100) / 100, ln: Math.round(bikes.leanA * 100) / 100 } : {}) };
     },
-    onMessage: (uid, m) => { if (m.t === 'pty') { party && party.onMessage(uid, m); return; } if (m.t === 'snap') { const o = others.get(uid); if (o && !net.remote.get(uid)?.iv && Math.hypot(o.x - P.x, o.z - P.z) < 20) sound.shutter(o.x, (o.y || 0) + groundAt(o.x, o.z) + 1.4, o.z); return; } if (m.t === 'clap') { const o = others.get(uid); if (o && concert?.zone(P.x, P.z)) sound.clap(o.x, o.y + groundAt(o.x, o.z) + 1.2, o.z); return; } if (typeof m.t === 'string' && m.t.startsWith('tbl')) { if (table) table.onMessage(uid, m); return; } if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { if (m.a === 'sting') { critters.calm(m.k); const o = others.get(uid); if (o && SWELL_PARTS.includes(m.part)) { o.av.swell(m.part, m.side === -1 ? -1 : 1); sound.sting(o.x, (o.y || 0) + 1.4, o.z); } } else critters.onMessage(uid, m); return; } if (m.t === 'fruit') { if (m.a === 'bonk') { if (m.uid === me.uid) bonked(); } else fruit.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } if (m.t === 'chalk') { boards && boards.onMessage(uid, m); return; } if (m.t === 'bike') { if (Number.isInteger(m.id)) bikes.placed(m.id, +m.x || 0, +m.z || 0, +m.ry || 0, uid); return; } if (m.t === 'radio') { radios && radios.onMessage(uid, m); return; } if (m.t === 'radios') { if (radios && uid === syncHost()) radios.syncAll(m.r); return; } if (m.t === 'cars' || m.t === 'bikes') { if (uid === syncHost()) { if (m.t === 'cars') city.syncCars(m); else bikes.syncPark(m.b); } return; } for (const a of arenas) a.onMessage(uid, m); },
+    onMessage: (uid, m) => { if (m.t === 'pty') { party && party.onMessage(uid, m); return; } if (m.t === 'snap') { const o = others.get(uid); if (o && !net.remote.get(uid)?.iv && Math.hypot(o.x - P.x, o.z - P.z) < 20) sound.shutter(o.x, (o.y || 0) + groundAt(o.x, o.z) + 1.4, o.z); return; } if (m.t === 'clap') { const o = others.get(uid); if (o && concert?.zone(P.x, P.z)) sound.clap(o.x, o.y + groundAt(o.x, o.z) + 1.2, o.z); return; } if (typeof m.t === 'string' && m.t.startsWith('tbl')) { if (table) table.onMessage(uid, m); return; } if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { if (m.a === 'sting') { critters.calm(m.k); const o = others.get(uid); if (o && SWELL_PARTS.includes(m.part)) { o.av.swell(m.part, m.side === -1 ? -1 : 1); sound.sting(o.x, (o.y || 0) + 1.4, o.z); } } else critters.onMessage(uid, m); return; } if (m.t === 'fruit') { if (m.a === 'bonk') { if (m.uid === me.uid) bonked(); } else fruit.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } if (m.t === 'chalk') { boards && boards.onMessage(uid, m); return; } if (m.t === 'bike') { if (Number.isInteger(m.id)) bikes.placed(m.id, +m.x || 0, +m.z || 0, +m.ry || 0, uid); return; } if (m.t === 'radio') { radios && radios.onMessage(uid, m); return; } if (m.t === 'stk' || m.t === 'stx') { easels && easels.onMessage(uid, m); return; } if (m.t === 'radios') { if (radios && uid === syncHost()) radios.syncAll(m.r); return; } if (m.t === 'cars' || m.t === 'bikes') { if (uid === syncHost()) { if (m.t === 'cars') city.syncCars(m); else bikes.syncPark(m.b); } return; } for (const a of arenas) a.onMessage(uid, m); },
   });
 
   // 차·세워 둔 자전거는 uid 가 가장 작은 사람(호스트)의 것을 모두가 따른다(허공에서 치이는 일이 없게)
@@ -462,6 +464,7 @@ export async function start(store) {
   // ── 공지판·건의함, 빔프로젝터, 칠판, 이모트, 말풍선 ──
   panel = createPanel({ controls });
   radios = createRadios({ scene, map, net, me, panel, controls, handPos, mobile });
+  easels = createEasels({ studio, net, me, P, controls, sound, nameOf: (u) => net.remote.get(u)?.name || 'Guest' });
   notice = createNotice({ built: ntBuilt, store, me, isAdmin, panel });
   projectors = createProjectors({ built: pjBuilt, store, me, isAdmin, panel, controls, say: (t) => ui.say(t) });
   boards = createBoards({ built: brBuilt, store, me, net, camera, isAdmin });
@@ -548,7 +551,7 @@ export async function start(store) {
   });
   // ── 미니맵(오른쪽 아래, N) ──
   const mid = (r) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }), fenceOf = (t) => map.rects.find((r) => r.tag === t);
-  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 }, aq.label,
+  const mmLabels = [{ n: '분수', ...map.fountain, z: map.fountain.z + 7 }, { n: '연못', x: map.pond.x, z: map.pond.z }, { n: '책상 광장', x: map.deskArea.x, z: map.deskArea.z + 9.5 }, { n: '공연장', x: 40, z: -65 }, aq.label, ...studio.labels,
     ...[['bb', '농구'], ['bd', '배드민턴'], ['bx', '복싱']].filter(([t]) => fenceOf(t)).map(([t, n]) => ({ n, ...mid(fenceOf(t)) }))];
   const minimap = createMinimap({ root: $('minimap'), btn: $('mapBtn'), map, renderer, scene, labels: mmLabels, streamer, onBig: (v) => (v ? controls.unlock() : controls.relock()), extra: [...pgBuilt.rigs.map((r) => ({ x: r.cx, z: r.cz, r: 1.3, c: r.kind === 'swing' ? '#c0392b' : '#8a5a32' })),
     { x: NOTICE_AT.x, z: NOTICE_AT.z, r: 0.9, c: '#6b5236' }, ...PROJ.map((p) => ({ x: p.sx, z: p.sz, r: 1.1, c: '#f4f4f4' })), ...BOARDS.map((b) => ({ x: b.x, z: b.z, r: 1, c: '#2f5a3e' }))] });
@@ -573,7 +576,7 @@ export async function start(store) {
       P.x += opts[0][0]; P.z += opts[0][1];
     }
     // 공원 밖(울타리 문으로)도 건물 앞면까지 걸을 수 있다. 아쿠아리움 앞·안은 aquarium.js 가 잡는다
-    if (!aq.clampWalk(P)) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); }
+    if (!aq.clampWalk(P) && !studio.clampWalk(P)) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); }
   }
 
   // ── 분수 테두리: 발이 테두리보다 낮으면 못 넘는다 ──
@@ -903,13 +906,13 @@ export async function start(store) {
         dist = Math.min(dist, Math.max(0.9, h / Math.max(0.2, Math.cos(elev))));
       }
       dist = Math.min(dist, camLimit(tx, tz, -sgn * fx, -sgn * fz) / Math.max(0.2, Math.cos(elev)));
-      const AB = aq.camBox(tx, tz);
+      const AB = aq.camBox(tx, tz) || studio.camBox(tx, tz), ABc = AB?.ceil ?? aq.ceil;
       if (AB) { // 아쿠아리움 안: 카메라가 벽·수조·천장을 뚫지 않게
         const dx = -sgn * fx, dz = -sgn * fz; let h = 99;
         if (dx < -1e-4) h = Math.min(h, (tx - AB.x0) / -dx); else if (dx > 1e-4) h = Math.min(h, (AB.x1 - tx) / dx);
         if (dz < -1e-4) h = Math.min(h, (tz - AB.z0) / -dz); else if (dz > 1e-4) h = Math.min(h, (AB.z1 - tz) / dz);
         dist = Math.min(dist, Math.max(0.6, h / Math.max(0.2, Math.cos(elev))));
-        if (elev > 0.05) dist = Math.min(dist, Math.max(0.6, (aq.ceil - ty) / Math.sin(elev)));
+        if (elev > 0.05) dist = Math.min(dist, Math.max(0.6, (ABc - ty) / Math.sin(elev)));
       }
       camera.position.set(tx - sgn * fx * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz - sgn * fz * Math.cos(elev) * dist);
       if (camera.position.y < 0.4) camera.position.y = 0.4;
@@ -918,7 +921,7 @@ export async function start(store) {
         camera.position.x = Math.max(F.x0 + m, Math.min(F.x1 - m, camera.position.x));
         camera.position.z = Math.max(F.z0 + m, Math.min(F.z1 - m, camera.position.z));
       }
-      if (AB) { camera.position.x = Math.max(AB.x0, Math.min(AB.x1, camera.position.x)); camera.position.z = Math.max(AB.z0, Math.min(AB.z1, camera.position.z)); camera.position.y = Math.min(aq.ceil, camera.position.y); }
+      if (AB) { camera.position.x = Math.max(AB.x0, Math.min(AB.x1, camera.position.x)); camera.position.z = Math.max(AB.z0, Math.min(AB.z1, camera.position.z)); camera.position.y = Math.min(ABc, camera.position.y); }
       if (camView === 'front') camera.lookAt(tx, ty + 0.3, tz);
       else camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
     } else {
@@ -937,8 +940,8 @@ export async function start(store) {
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     map.update(t, dt, people);
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
-    const t3on = in3d();
-    if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = table.pitch3d(); document.documentElement.dataset.view = view; }
+    const t3on = in3d() || !!easels?.drawing();
+    if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = in3d() ? table.pitch3d() : -0.04; document.documentElement.dataset.view = view; }
     else if (!t3on && t3view) { view = t3view.view; t3view = null; document.documentElement.dataset.view = view; }
     document.documentElement.classList.toggle('aim3d', t3on && controls.I.locked);
     if (P.dealT > 0) { P.dealT -= dt; if (P.dealT <= 0) net.presence(); }
@@ -947,7 +950,7 @@ export async function start(store) {
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera);
-    aq.update(t, dt, people, camera.position, P); sound.setAquarium(aq.zoneK());
+    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); easels?.update(dt); sound.setAquarium(aq.zoneK());
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;

@@ -365,6 +365,36 @@ html.lobby #cc{display:none!important}
 .wp-row{display:flex;gap:10px}.wp-row .wp-btn{flex:1}
 .rd-card{border-top:10px solid #cc0000}
 .rd-card h2{letter-spacing:.06em}
+/* 마켓·공방 이젤 그리기 패널(studio.js) + 교환 결과 */
+#easel{position:fixed;right:16px;top:calc(var(--w-header-h,56px) + 20px);z-index:30;background:#fff;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.25);padding:12px;display:flex;flex-direction:column;gap:8px;align-items:stretch;font:600 13px Inter,'Asta Sans',system-ui,sans-serif;color:#222;touch-action:none;user-select:none}
+#easel.hide,#easelGift.hide{display:none}
+#easel .es-who{font-weight:800;font-size:14px;text-align:center}
+#easel .es-cv{height:min(56vh,520px);aspect-ratio:4/5;width:auto;border-radius:6px;background:#fbf8f1;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);cursor:crosshair;touch-action:none;align-self:center}
+#easel .es-tools{display:flex;flex-direction:column;gap:6px}
+#easel .es-cols{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+#easel button{border:0;background:#f1f1f1;border-radius:9px;cursor:pointer;color:#222;font:inherit;display:flex;align-items:center;justify-content:center}
+#easel .es-c{aspect-ratio:1;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);min-width:20px}
+#easel .es-c.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #222}
+#easel .es-row{display:flex;gap:6px}
+#easel .es-row button{flex:1;height:34px}
+#easel .es-row button.on{background:#222;color:#fff}
+#easel .es-s i{display:block;width:var(--d);height:var(--d);border-radius:50%;background:currentColor}
+#easel .es-swap{height:44px;background:#2e7d32;color:#fff;font-size:15px;font-weight:800;border-radius:12px}
+#easel .es-swap.on{background:#fff;color:#2e7d32;box-shadow:inset 0 0 0 2px #2e7d32}
+#easel .es-swap:disabled{background:#cfcfcf;color:#fff;cursor:default}
+#easel .es-st{min-height:16px;text-align:center;color:#2e7d32;font-size:12px}
+#easelGift{position:fixed;inset:0;z-index:60;background:rgba(10,14,20,.62);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+#easelGift .eg-wrap{display:flex;align-items:flex-end;gap:22px}
+#easelGift .eg-pol{background:#fff;padding:12px 12px 0;box-shadow:0 14px 40px rgba(0,0,0,.4);text-align:center}
+#easelGift .eg-big{transform:rotate(-2deg)}
+#easelGift .eg-small{transform:rotate(3deg)}
+#easelGift .eg-big img{display:block;height:min(58vh,520px);aspect-ratio:4/5}
+#easelGift .eg-small img{display:block;height:min(30vh,240px);aspect-ratio:4/5}
+#easelGift .eg-cap{font:italic 700 18px Georgia,serif;padding:10px 0 14px;color:#222}
+#easelGift .eg-row{display:flex;gap:10px}
+#easelGift .eg-row button{border:0;border-radius:12px;padding:12px 22px;font:800 15px Inter,system-ui,sans-serif;cursor:pointer;background:#fff;color:#222}
+#easelGift .eg-row .eg-dl{background:#2e7d32;color:#fff}
+@media (pointer:coarse){ #easel{right:8px;top:8px;padding:8px;gap:6px} #easel .es-cv{height:min(52vh,420px)} #easel .es-row button{height:30px} #easel .es-swap{height:38px} #easelGift .eg-wrap{gap:12px} #easelGift .eg-big img{height:min(52vh,420px)} #easelGift .eg-small img{height:min(26vh,200px)} }
 .rd-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
 .rd-song{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid #e3e3e3;border-radius:12px;background:#fafafa;font:inherit;text-align:left;cursor:pointer}
 .rd-song b{font-size:14px;font-weight:800}.rd-song span{font-size:12px;color:#888}

@@ -11,6 +11,7 @@ import { brick, stone as stoneM, plain as plainM, box, windowUnit, doorway, stor
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
 import { AQ_HALF } from './aquarium.js';
+import { STUDIO_SPAN } from './studio.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -235,7 +236,10 @@ export function buildCity(scene, statics) {
   // 남쪽: 석조 중층. 가운데에는 가게가 줄지어 있는 상가 블록(2층), 군데군데 1층 가게
   row('x', 1, -170, 170, (t) => {
     if (t >= -42 && t < 6) return { w: 8, n: 2, st: STYLES.mixed[(Math.floor((t + 42) / 8)) % 4], shop: nextShop(), liveDoor: true };
-    const w = 9 + Math.floor(R() * 3) * 2, shop = Math.abs(t) < 110 && R() < 0.25 ? nextShop() : null;
+    const [S0, S1] = STUDIO_SPAN; // 마켓·공방 자리(studio.js)
+    if (t >= S0 - 3 && t < S1) return { w: Math.max(0.5, S1 - t), skip: true };
+    let w = 9 + Math.floor(R() * 3) * 2; if (t < S0 && t + w > S0) w = S0 - t;
+    const shop = Math.abs(t) < 110 && R() < 0.25 ? nextShop() : null;
     return { w, n: 4 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.stoneMid), shop };
   });
   // 서쪽: 브라운스톤 줄(베이 창·높은 계단)
