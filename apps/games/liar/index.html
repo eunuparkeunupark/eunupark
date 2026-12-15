@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <title>Liar</title>
-<meta name="description" content="Liar - 한 대의 폰으로 즐기는 라이어게임">
+<meta name="description" content="Liar - 한 대의 폰으로 즐기는 라이어게임 (3~10명)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&display=swap">
@@ -23,8 +23,8 @@ button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--w-app);outline-offset:2px}
 
 /* 위에 뜨는 이름 줄 */
-#names{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 20px;padding:0;list-style:none}
-#names li{position:relative;background:#fff;color:var(--w-text);border-radius:999px;padding:9px 0 10px;text-align:center;font-weight:700;font-size:clamp(14px,4vw,17px);box-shadow:var(--w-sh-1);transition:background .15s,color .15s,transform .15s}
+#names{display:grid;grid-template-columns:repeat(var(--n,5),1fr);gap:8px;margin:0 0 20px;padding:0;list-style:none}
+#names li{position:relative;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px!important;padding-right:4px!important;background:#fff;color:var(--w-text);border-radius:999px;padding:9px 0 10px;text-align:center;font-weight:700;font-size:clamp(14px,4vw,17px);box-shadow:var(--w-sh-1);transition:background .15s,color .15s,transform .15s}
 #names li.cur{background:var(--w-primary);color:#fff;transform:translateY(-2px);box-shadow:var(--card-sh)}
 #names li.done{color:var(--w-text-3)}
 #names li.done::after{content:"";position:absolute;top:6px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--ok)}
@@ -32,6 +32,17 @@ button{font:inherit;color:inherit}
 
 .box{background:#fff;border-radius:30px;padding:22px 20px;box-shadow:var(--card-sh)}
 .box h2{margin:0 0 14px;font-size:20px;font-weight:700}
+
+/* 플레이어 */
+.count{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.count .lbl{font-size:14px;font-weight:600;color:var(--w-text-2);margin-right:auto}
+.count button{width:36px;height:36px;border:0;border-radius:50%;background:var(--w-surface-2);font-size:20px;font-weight:700;cursor:pointer}
+.count button:hover{background:var(--w-surface-3)}
+.count button:disabled{opacity:.35;cursor:default}
+.count output{min-width:28px;text-align:center;font-size:18px;font-weight:800}
+#pnames{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px}
+#pnames input{width:100%;height:40px;border:1px solid var(--w-border-strong);border-radius:12px;padding:0 12px;font:inherit;font-size:16px;color:var(--w-text);background:#fff;-webkit-user-select:text;user-select:text}
+#pnames input:focus{outline:none;border-color:var(--w-app)}
 
 /* 주제 */
 #cats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
@@ -83,6 +94,14 @@ button{font:inherit;color:inherit}
 
   <!-- 1. 주제 선택 -->
   <section id="setup" class="box">
+    <h2>플레이어</h2>
+    <div class="count">
+      <span class="lbl">인원</span>
+      <button type="button" id="minus" aria-label="한 명 빼기">−</button>
+      <output id="pcount" aria-live="polite"></output>
+      <button type="button" id="plus" aria-label="한 명 더하기">+</button>
+    </div>
+    <div id="pnames"></div>
     <h2>주제</h2>
     <div id="cats" role="radiogroup" aria-label="주제"></div>
     <div id="custom" hidden>
@@ -123,7 +142,14 @@ button{font:inherit;color:inherit}
 (function(){
 'use strict';
 
-var PLAYERS = ['소원','해민','유나','서준','은우'];
+var MIN_P = 3, MAX_P = 10;
+var DEFAULT_NAMES = ['소원','해민','유나','서준','은우'];
+var names = DEFAULT_NAMES.slice();      // 입력 칸의 값 (빈칸 허용)
+var PLAYERS = [];                       // 게임에 쓰는 이름 (시작할 때 정함)
+try{
+  var sv = JSON.parse(localStorage.getItem('liar.players') || 'null');
+  if(Array.isArray(sv) && sv.length>=MIN_P && sv.length<=MAX_P) names = sv.map(function(n){return String(n||'').slice(0,12)});
+}catch(e){}
 
 // 영화 제목처럼 띄어쓰기가 있는 목록은 '|' 로, 나머지는 공백으로 구분한다.
 var CATEGORIES = [
@@ -152,11 +178,54 @@ var state = {catId:'food', phase:'setup', idx:0, shown:false, liar:-1, cat:'', w
 try{var saved = localStorage.getItem('liar.cat'); if(saved && CATEGORIES.some(function(c){return c.id===saved})) state.catId = saved;}catch(e){}
 try{els.customWords.value = localStorage.getItem('liar.custom') || '';}catch(e){}
 
+function saveNames(){ try{localStorage.setItem('liar.players', JSON.stringify(names))}catch(e){} }
+
+/* 빈칸은 'P3' 처럼, 같은 이름은 뒤에 숫자를 붙인다 */
+function finalNames(){
+  var used = {};
+  return names.map(function(n,i){
+    n = n.trim() || ('P'+(i+1));
+    var base = n, k = 2;
+    while(used[n]) n = base + k++;
+    used[n] = 1; return n;
+  });
+}
+
+function renderPlayers(){
+  $('pcount').textContent = names.length;
+  $('minus').disabled = names.length<=MIN_P;
+  $('plus').disabled = names.length>=MAX_P;
+  var box = $('pnames');
+  // 개수가 같으면 칸을 다시 만들지 않는다 (입력 중 포커스 유지)
+  if(box.children.length!==names.length){
+    box.textContent = '';
+    names.forEach(function(n,i){
+      var inp = document.createElement('input');
+      inp.type='text'; inp.maxLength=12; inp.value=n;
+      inp.placeholder='P'+(i+1); inp.setAttribute('aria-label', (i+1)+'번 이름');
+      inp.addEventListener('input', function(){ names[i]=inp.value; saveNames() });
+      inp.addEventListener('keydown', function(e){
+        if(e.key==='Enter'){ var nx = box.children[i+1]; if(nx) nx.focus(); else inp.blur(); }
+      });
+      box.appendChild(inp);
+    });
+  }
+  if(state.phase==='setup'){ PLAYERS = finalNames(); renderNames(); }
+}
+
+function setCount(n){
+  n = Math.max(MIN_P, Math.min(MAX_P, n));
+  while(names.length<n) names.push(DEFAULT_NAMES[names.length] || '');
+  names.length = n;
+  saveNames(); renderPlayers();
+}
+
 function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
 
 /* ---------- 이름 줄 ---------- */
 function renderNames(){
   els.names.textContent = '';
+  els.names.style.setProperty('--n', Math.min(PLAYERS.length, 5));
   PLAYERS.forEach(function(n,i){
     var li = document.createElement('li');
     li.textContent = n;
@@ -275,6 +344,7 @@ function showLiar(){
 }
 
 function begin(){
+  if(state.phase==='setup') PLAYERS = finalNames();
   if(!deal()) return;
   els.err.textContent='';
   renderCard(); show('reveal');
@@ -287,7 +357,12 @@ els.showLiar.addEventListener('click', showLiar);
 $('again').addEventListener('click', begin);
 $('change').addEventListener('click', function(){ show('setup'); window.scrollTo(0,0) });
 
-renderCats(); show('setup');
+$('minus').addEventListener('click', function(){ setCount(names.length-1) });
+$('plus').addEventListener('click', function(){ setCount(names.length+1) });
+$('pnames').addEventListener('input', function(){ PLAYERS = finalNames(); renderNames() });
+$('change').addEventListener('click', renderPlayers);
+
+renderCats(); renderPlayers(); show('setup');
 })();
 </script>
 </body>

@@ -184,12 +184,12 @@ npm run build   # rebuilds ../../servicewar
 Characters: the four `Male_*.fbx` models (with animations) in `dev/servicewar/public/models/`. Balance numbers are in `src/heroes/whyStudy.ts` and `src/config.ts`.
 
 ### Liar (`liar/`) — Party
-라이어게임. One phone passed around five fixed players in order: 소원, 해민, 유나, 서준, 은우 (the names stay on top). Single HTML file, no login, no Firebase.
+라이어게임. One phone passed around 3–10 players in order. Set the number of players (− / +) and type their names on the setup screen (blank = P1, P2 …; saved in `localStorage` `liar.players`, default 소원, 해민, 유나, 서준, 은우). The names stay on top. Single HTML file, no login, no Firebase.
 
 1. Pick a topic: 음식, 동물, 물건, 장소, 직업, 스포츠, 영화/애니, 나라, 과일, 탈것, 전체 랜덤, or 직접 입력 (your own word list).
 2. Tap the card to see your word, tap again to hide it and pass the phone on.
-3. One random player is the liar and gets a different word from the same topic. The other four get the same word.
-4. After all five have looked, explain the word in order, then **라이어 공개** shows the liar and both words.
+3. One random player is the liar and gets a different word from the same topic. The others get the same word.
+4. After everyone has looked, explain the word in order, then **라이어 공개** shows the liar and both words.
 
 It has no trophies (`solo: true` in the hub's `GAMES` list), so it is left out of the Character ranks and does not touch the party.
 
