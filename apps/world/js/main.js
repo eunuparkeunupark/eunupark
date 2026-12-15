@@ -319,7 +319,7 @@ export async function start(store) {
     }
     if (P.petCat) { stopPet(); return; } // 쓰다듬는 중 다시 클릭하면 멈춘다
     if (P.petT > 0 || P.feedT > 0) return;
-    if (!P.sit && cat.tryPet(P.x, P.z, P.ry)) { P.petT = PET_S; P.petCat = cat.nearest(P.x, P.z); P.ground = 0; return; }
+    if (!P.sit && cat.tryPet(P.x, P.z, P.ry)) { P.petT = PET_S; P.petCat = cat.nearest(P.x, P.z); P.ground = 0; if (view === 'first') camPitch = Math.min(camPitch, -0.3); return; }
     if (!P.sit && critters.heldBy(me.uid) < 0 && !fruit.heldBy(me.uid)) {
       const k = critters.tryPick(P.x, P.z, P.ry); if (k >= 0) { critters.pick(k, me.uid); net.broadcast({ t: 'crit', k, a: 'pick' }); P.petT = 0.6; P.ground = 0; return; }
       if (fruit.tryPick(P.x, P.z, P.ry)) { P.petT = 0.6; P.ground = 0; return; }
@@ -937,9 +937,9 @@ export async function start(store) {
     } else {
       if (onSwing()) { swings.eyeOf(P.sit, mountTmp); camera.position.copy(mountTmp); camera.lookAt(mountTmp.x + Math.sin(camYaw) * Math.cos(camPitch), mountTmp.y + Math.sin(camPitch), mountTmp.z + Math.cos(camYaw) * Math.cos(camPitch)); }
       else {
-      const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : P.bike != null ? 0.62 : P.back != null ? 0.44 : 0) + (P.petCat ? -0.62 : P.ground === 1 ? -0.7 : P.ground === 2 ? -1.3 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
-      const back = P.ground === 2 ? -1.25 : P.bike != null ? RIDER_Z + 0.2 : P.back != null ? PASS_Z + 0.2 : 0.25; // 누우면 눈은 머리(몸 뒤쪽)에, 자전거면 안장 위
-      const by = P.ground === 2 || P.bike != null || P.back != null ? P.ry : camYaw;
+      const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : P.bike != null ? 0.62 : P.back != null ? 0.44 : 0) + (P.petCat ? -0.4 : P.ground === 1 ? -0.7 : P.ground === 2 ? -1.3 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
+      const back = P.ground === 2 ? -1.25 : P.petCat ? -0.55 : P.bike != null ? RIDER_Z + 0.2 : P.back != null ? PASS_Z + 0.2 : 0.25; // 누우면 눈은 머리(몸 뒤쪽)에, 자전거면 안장 위
+      const by = P.ground === 2 || P.bike != null || P.back != null || P.petCat ? P.ry : camYaw; // 쓰다듬을 땐 고양이 반대쪽으로 물러남
       camera.position.set(P.x + Math.sin(by) * back, ey, P.z + Math.cos(by) * back);
       camera.lookAt(camera.position.x + Math.sin(camYaw) * Math.cos(camPitch), ey + Math.sin(camPitch), camera.position.z + Math.cos(camYaw) * Math.cos(camPitch));
       }

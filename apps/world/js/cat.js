@@ -83,6 +83,7 @@ function coatMats(coat) {
 
 // 큰 동그란 검은 눈(반짝임 없음)과 굵은 검은 팔자 수염. 나비·애벌레·벌·오리도 같이 쓴다(critters.js, map.js)
 const eyeMat = lit('#151515', { flat: false, rough: 0.95 }); eyeMat.envMapIntensity = 0.1;
+const HL_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.38, depthWrite: false });
 // 수염 윤곽(가로 반폭 1 기준): 코 밑 가운데가 두껍고 위아래가 두 갈래로 볼록, 양끝은 가늘어지며 아래로 처진다
 // 오른쪽 반과 왼쪽 반을 따로 그린 뒤 합친다(한 경로로 그리면 가운데에서 꼬인다)
 // surf(x, y) → 그 자리 얼굴 앞면의 z(머리 좌표). 수염을 얼굴 곡면에 얹는다(가운데·끝 모두 묻히지 않게)
@@ -112,6 +113,7 @@ export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1,
   for (const s of [-1, 1]) {
     const e = new THREE.Group(); e.position.set(s * gap, y, z); head.add(e);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), eyeMat); ball.scale.set(1, 1, 0.45); e.add(ball);
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(r * 0.28, 10, 8), HL_MAT); hl.position.set(-r * 0.36, r * 0.36, r * 0.37); hl.scale.set(1, 1, 0.4); e.add(hl); // 보는 사람 기준 왼쪽 위의 희미한 하이라이트
     eyes.push(e);
   }
   if (!mus) return eyes;

@@ -1,5 +1,6 @@
 // Village(apps/games/village/source/src/three/folk.ts)에서 타입만 벗겨 옮긴 것. 그림체를 맞추려면 Village 쪽과 같이 고친다.
 import * as THREE from "three";
+const HL_GEO = new THREE.SphereGeometry(0.0105, 10, 8), HL_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.38, depthWrite: false });
 import { ball, box, checkTexture, mat, shadowy, toon } from "./kit.js";
 const smooth = (c) => mat(c, { flat: false, rough: 0.55 });
 function makeFolk(o = {}) {
@@ -40,6 +41,8 @@ function makeFolk(o = {}) {
     const e = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), mat("#111111", { flat: false, rough: 0.3 }));
     e.position.set(x, 0.02, 0.19);
     e.scale.set(1, 1, 0.5); // 정면에서 완전한 원
+    // 보는 사람 기준 왼쪽 위의 희미한 하이라이트(눈 자식이라 깜빡임을 같이 따름)
+    const hl = new THREE.Mesh(HL_GEO, HL_MAT); hl.position.set(-0.014, 0.014, 0.035); hl.scale.set(1, 1, 0.4); hl.castShadow = false; e.add(hl);
     head.add(e);
   }
   if (o.glasses) {

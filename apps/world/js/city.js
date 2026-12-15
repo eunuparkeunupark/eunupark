@@ -16,6 +16,7 @@ import { STUDIO_SPAN } from './studio.js';
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
 const BX = RX + ROAD + SW2, BZ = RZ + ROAD + SW2;   // 빌딩 앞면
+const CR = 8;                                       // 모퉁이 안쪽 반지름(차가 도는 길 rr 과 같음: 차선 반지름 = CR + off)
 // 신호 주기 50초(모두 같은 시계): 0~18 사람 건넘·차 빨강, 18~48 차 초록, 48~50 노랑
 export const SIG_T = 50;
 export const sigPhase = (now = Date.now() / 1000) => ((now % SIG_T) + SIG_T) % SIG_T;
@@ -36,14 +37,26 @@ export function buildCity(scene, statics) {
     x.fillStyle = '#7d4a36'; x.fillRect(0, 0, w, h); const r = rng(5), bw = 32, bh = 16;
     for (let yy = 0; yy < h; yy += bh) for (let xx = -bw; xx < w; xx += bw) { const o = (yy / bh) % 2 ? bw / 2 : 0; x.fillStyle = `hsl(${10 + r() * 8},${38 + r() * 12}%,${36 + r() * 10}%)`; x.fillRect(xx + o + 1, yy + 1, bw - 2, bh - 2); }
   }, { repeat: [60, 60] }), roughness: 0.9 });
-  const ring = (x0, z0, x1, z1, m, y) => { // 직사각형 띠(바깥 x1,z1 / 안쪽 x0,z0)
-    add(at(floor(new THREE.PlaneGeometry(2 * x1, z1 - z0), m, y), 0, y, -(z0 + z1) / 2));
-    add(at(floor(new THREE.PlaneGeometry(2 * x1, z1 - z0), m, y), 0, y, (z0 + z1) / 2));
-    add(at(floor(new THREE.PlaneGeometry(x1 - x0, 2 * z0), m, y), -(x0 + x1) / 2, y, 0));
-    add(at(floor(new THREE.PlaneGeometry(x1 - x0, 2 * z0), m, y), (x0 + x1) / 2, y, 0));
+  // 길 모퉁이는 둥글게: 차가 도는 길(rr)과 같은 중심(±(RX-CR), ±(RZ-CR))에서 반지름 CR(안쪽 가장자리)~CR+ROAD(바깥)
+  //  안쪽 인도는 바깥 모서리를, 건너편 인도는 안쪽 모서리를 같은 원으로 깎는다(모양 UV 는 미터라 벽돌 텍스처를 따로)
+  const roundRect = (p, X, Z, r) => {
+    p.moveTo(-X + r, -Z); p.lineTo(X - r, -Z); p.absarc(X - r, -Z + r, r, -Math.PI / 2, 0, false);
+    p.lineTo(X, Z - r); p.absarc(X - r, Z - r, r, 0, Math.PI / 2, false);
+    p.lineTo(-X + r, Z); p.absarc(-X + r, Z - r, r, Math.PI / 2, Math.PI, false);
+    p.lineTo(-X, -Z + r); p.absarc(-X + r, -Z + r, r, Math.PI, Math.PI * 1.5, false); p.closePath();
   };
-  ring(PARK.x1, PARK.z1, RX, RZ, brickWalk, 0.04);
-  ring(RX + ROAD, RZ + ROAD, BX + 1, BZ + 1, brickWalk, 0.04);
+  const walkMap = brickWalk.map.clone(); walkMap.repeat.set(1 / 4.2, 1 / 4.2); walkMap.needsUpdate = true;
+  const walkM = new THREE.MeshStandardMaterial({ map: walkMap, roughness: 0.9 });
+  { // 안쪽 인도: 둥근 바깥 - 공원
+    const sh = new THREE.Shape(); roundRect(sh, RX, RZ, CR);
+    const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); sh.holes.push(h);
+    add(floor(new THREE.ShapeGeometry(sh, 24), walkM, 0.04));
+  }
+  { // 건너편 인도: 바깥 사각형 - 둥근 안쪽
+    const sh = new THREE.Shape(); sh.moveTo(-(BX + 1), -(BZ + 1)); sh.lineTo(BX + 1, -(BZ + 1)); sh.lineTo(BX + 1, BZ + 1); sh.lineTo(-(BX + 1), BZ + 1); sh.closePath();
+    const h = new THREE.Path(); roundRect(h, RX + ROAD, RZ + ROAD, CR + ROAD); sh.holes.push(h);
+    add(floor(new THREE.ShapeGeometry(sh, 24), walkM, 0.04));
+  }
   // 차도: 아스팔트 + 차선(가로 방향 텍스처, 길이 방향 반복)
   const roadTex = (len) => canvasTex(512, 512, (x, w, h) => {
     x.fillStyle = '#3b3d40'; x.fillRect(0, 0, w, h);
@@ -57,14 +70,36 @@ export function buildCity(scene, statics) {
     const m = floor(new THREE.PlaneGeometry(len, ROAD), new THREE.MeshStandardMaterial({ map: roadTex(len), roughness: 0.8 }), 0.03);
     m.position.x = cx; m.position.z = cz; if (!alongX) m.rotation.z = Math.PI / 2; add(m);
   };
-  roadStrip(0, -(RZ + ROAD / 2), 2 * (RX + ROAD), true); roadStrip(0, RZ + ROAD / 2, 2 * (RX + ROAD), true);
-  roadStrip(-(RX + ROAD / 2), 0, 2 * RZ, false); roadStrip(RX + ROAD / 2, 0, 2 * RZ, false);
-  // 연석
+  roadStrip(0, -(RZ + ROAD / 2), 2 * (RX - CR), true); roadStrip(0, RZ + ROAD / 2, 2 * (RX - CR), true);
+  roadStrip(-(RX + ROAD / 2), 0, 2 * (RZ - CR), false); roadStrip(RX + ROAD / 2, 0, 2 * (RZ - CR), false);
+  { // 모퉁이: 4분의 1 고리(차선이 원을 따라 이어짐). 텍스처 세로 = 도로 폭, 가로 = 가운데 반지름 기준 길이/14m
+    const N = 32, pos = [], uv = [], idx = [], rm = CR + ROAD / 2;
+    const tex = roadTex(14); tex.repeat.set(1, 1);
+    for (const [cx, cz, a0] of [[RX - CR, -(RZ - CR), -Math.PI / 2], [RX - CR, RZ - CR, 0], [-(RX - CR), RZ - CR, Math.PI / 2], [-(RX - CR), -(RZ - CR), Math.PI]]) {
+      const b = pos.length / 3;
+      for (let i = 0; i <= N; i++) {
+        const a = a0 + (i / N) * Math.PI / 2, u = (i / N) * (Math.PI / 2) * rm / 14;
+        for (const [r, v] of [[CR, 0], [CR + ROAD, 1]]) { pos.push(cx + Math.cos(a) * r, -(cz + Math.sin(a) * r), 0); uv.push(u, v); }
+      }
+      for (let i = 0; i < N; i++) { const k = b + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    if (g.attributes.normal.getZ(0) < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]]; g.setIndex(idx); g.computeVertexNormals(); }
+    add(floor(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), 0.03));
+  }
+  // 연석: 곧은 부분 + 모퉁이 원(짧은 토막을 이어 붙임)
   const curb = lit('#c9c4ba', { rough: 0.8 });
-  for (const e of [0, ROAD]) for (const sg of [-1, 1]) {
-    const X = RX + e, Z = RZ + e;
-    add(at(mk(new THREE.BoxGeometry(0.25, 0.16, 2 * Z), curb), sg * X, 0.08, 0));
-    add(at(mk(new THREE.BoxGeometry(2 * X, 0.16, 0.25), curb), 0, 0.08, sg * Z));
+  for (const e of [0, ROAD]) {
+    const X = RX + e, Z = RZ + e, r = CR + e;
+    for (const sg of [-1, 1]) {
+      add(at(mk(new THREE.BoxGeometry(0.25, 0.16, 2 * (Z - r)), curb), sg * X, 0.08, 0));
+      add(at(mk(new THREE.BoxGeometry(2 * (X - r), 0.16, 0.25), curb), 0, 0.08, sg * Z));
+    }
+    const n = Math.ceil(r / 1.2), seg = (Math.PI / 2) * r / n + 0.06;
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * Math.PI / 2, x = sx * (X - r + Math.cos(a) * r), z = sz * (Z - r + Math.sin(a) * r);
+      const m = at(mk(new THREE.BoxGeometry(0.25, 0.16, seg), curb), x, 0.08, z); m.rotation.y = Math.atan2(-sx * Math.sin(a), sz * Math.cos(a)); add(m); // 긴 쪽(z)을 원의 접선으로
+    }
   }
   // 횡단보도(문 앞): 걷는 방향과 수직인 흰 띠를 길 폭 전체에 0.5m 간격으로(차선 위를 아스팔트로 덮고 그 위에 그림, 살짝 닳음)
   const CW = 4.2; // 건너는 폭
