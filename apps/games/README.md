@@ -2,6 +2,8 @@
 
 A collection of small browser games. Open `index.html` (or the GitHub Pages site) to pick a game.
 
+The hub (`index.html`, `GAMES` list) shows only Swarm, Village, Liar and World (a link to world.eunupark.com, thumbnail `assets/world.jpg`). The other games have `hidden: true`: they are left out of the list and the Character ranks, but their folders still open by URL. Category pills with no visible game are hidden.
+
 ## Games
 
 ### Badminton (`badminton/`)
