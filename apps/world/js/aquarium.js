@@ -177,93 +177,126 @@ function fishHat() {
   return g;
 }
 
+// 지붕 위 큰 물고기: 매끈한 회전체 몸(등 진파랑 → 배 하양 정점 색) + 갈라진 꼬리·등/뒷/가슴지느러미 + 눈·아가미·입
+function roofFish() {
+  const g = new THREE.Group(); g.name = 'liveRoofFish';
+  const L = 5.0, R = 1.15, prof = (t) => Math.max(0.12, R * 1.9 * Math.pow(t, 0.62) * Math.pow(1 - t, 0.42)); // t: 0 꼬리 → 1 코
+  const pts = []; for (let i = 0; i <= 48; i++) { const t = i / 48; pts.push(new THREE.Vector2(t >= 1 ? 0 : prof(t), (t - 0.5) * L)); }
+  pts[0].x = 0.12; pts.unshift(new THREE.Vector2(0, -L / 2));
+  const body = new THREE.LatheGeometry(pts, 56).rotateZ(-Math.PI / 2); // 축 y → x(코가 +x)
+  body.scale(1, 1, 0.68);
+  const pos = body.attributes.position, col = new Float32Array(pos.count * 3);
+  const back = new THREE.Color('#0f4fa8'), mid = new THREE.Color('#1e8cff'), belly = new THREE.Color('#d6eeff'), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, pos.getX(i) / L + 0.5)), r = prof(t) || 1, v = Math.max(-1, Math.min(1, pos.getY(i) / r));
+    if (v > 0.1) c.copy(mid).lerp(back, Math.min(1, (v - 0.1) / 0.8)); else c.copy(mid).lerp(belly, Math.min(1, (0.1 - v) / 0.75));
+    c.toArray(col, i * 3);
+  }
+  body.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); body.computeVertexNormals();
+  const bm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 });
+  const finM = new THREE.MeshStandardMaterial({ color: '#1670d6', roughness: 0.45, side: THREE.DoubleSide });
+  const dark = new THREE.MeshStandardMaterial({ color: '#0b3f86', roughness: 0.5 });
+  const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25 }), black = new THREE.MeshStandardMaterial({ color: '#0d0f14', roughness: 0.15 });
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  add(body, bm);
+  const ext = (sh, d) => new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: d * 0.45, bevelThickness: d * 0.45, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, -d / 2);
+  // 꼬리(위아래로 갈라진 V)
+  { const s = new THREE.Shape(); s.moveTo(0.15, 0.12); s.quadraticCurveTo(-0.7, 0.5, -1.45, 1.35); s.quadraticCurveTo(-1.2, 0.55, -0.85, 0); s.quadraticCurveTo(-1.2, -0.5, -1.45, -1.25); s.quadraticCurveTo(-0.7, -0.45, 0.15, -0.12); s.lineTo(0.15, 0.12);
+    add(ext(s, 0.09), finM, -L / 2 + 0.05, 0, 0); }
+  // 등지느러미(뒤로 휜 돛)
+  { const s = new THREE.Shape(); s.moveTo(0.9, 0); s.quadraticCurveTo(0.3, 0.95, -0.55, 0.85); s.quadraticCurveTo(-0.7, 0.4, -1.0, 0); s.lineTo(0.9, 0);
+    add(ext(s, 0.07), finM, -0.1, prof(0.48) * 0.9, 0); }
+  // 뒷지느러미(배 아래 꼬리 쪽)
+  { const s = new THREE.Shape(); s.moveTo(0.35, 0); s.quadraticCurveTo(-0.1, -0.5, -0.6, -0.45); s.quadraticCurveTo(-0.55, -0.15, -0.7, 0); s.lineTo(0.35, 0);
+    add(ext(s, 0.06), finM, -0.9, -prof(0.32) * 0.82, 0); }
+  // 가슴지느러미(아가미 뒤, 뒤로 눕힘)
+  for (const sd of [-1, 1]) { const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(-0.35, 0.32, -0.85, 0.12); s.quadraticCurveTo(-0.55, -0.12, 0, 0);
+    const o = add(ext(s, 0.05), finM, 0.75, -0.3, sd * prof(0.65) * 0.66); o.rotation.set(0, sd * 0.35, -0.35); }
+  // 눈(흰자·눈동자·반짝임·눈꺼풀 테)
+  { const t = 0.84, x = (t - 0.5) * L, r = prof(t);
+    for (const sd of [-1, 1]) {
+      const z = sd * r * 0.68 * 0.86, y = r * 0.36;
+      add(new THREE.SphereGeometry(0.3, 22, 16), white, x, y, z).scale.set(1, 1, 0.55);
+      add(new THREE.SphereGeometry(0.17, 18, 12), black, x + 0.05, y + 0.01, z + sd * 0.12).scale.set(1, 1, 0.6);
+      add(new THREE.SphereGeometry(0.055, 10, 8), white, x + 0.1, y + 0.08, z + sd * 0.2);
+      const lid = add(new THREE.TorusGeometry(0.3, 0.035, 8, 28), dark, x, y, z + sd * 0.02); lid.rotation.y = sd > 0 ? 0 : Math.PI;
+    } }
+  // 아가미 선(몸 옆 호)
+  { const t = 0.7, r = prof(t) * 1.01;
+    for (const sd of [-1, 1]) { const tg = new THREE.TorusGeometry(r, 0.035, 6, 24, 1.7).rotateZ(-0.85).rotateY(sd > 0 ? -Math.PI / 2 : Math.PI / 2); const o = add(tg, dark, (t - 0.5) * L, 0, 0); o.scale.z = 0.68; } }
+  // 입(코끝 아래로 웃는 호)
+  { const m = add(new THREE.TorusGeometry(0.2, 0.04, 6, 16, Math.PI).rotateZ(Math.PI).rotateY(Math.PI / 2), dark, L / 2 - 0.12, -0.08, 0); m.scale.z = 0.9; }
+  return g;
+}
+
 export function buildAquarium(statics, scene) {
   const few = Q.tier === 'low' || Q.touch;
   // ── 겉(정적, bake) ──
   const ext = new THREE.Group(); ext.position.set(AQ.x, 0, AQ.z); ext.rotation.y = AQ.ry; statics.add(ext);
-  const W = AQ.W, D = AQ.D, H = AQ.H, AT = 5.0, ATH = 7.0; // 가운데 유리 아트리움 반폭·높이
+  const W = AQ.W, D = AQ.D, H = AQ.H;
   const wallM = lit('#0b5394', { rough: 0.7 }), darkM = lit('#083a69', { rough: 0.8 }), whiteM = lit('#f4f7fb', { rough: 0.5 });
   const granT = tex(256, 256, (x, w, h) => { x.fillStyle = '#8d9299'; x.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 2600; i++) { const v = 90 + r() * 110 | 0; x.fillStyle = `rgba(${v},${v},${v + 6},.55)`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } });
   granT.wrapS = granT.wrapT = THREE.RepeatWrapping; granT.repeat.set(8, 1);
   const granM = new THREE.MeshStandardMaterial({ map: granT, roughness: 0.55 });
   const brassM = new THREE.MeshStandardMaterial({ color: '#c99a3c', metalness: 0.85, roughness: 0.3 });
-  // 벽: 앞벽은 아트리움 자리를 비우고, 옆·뒤·지붕
-  for (const s of [-1, 1]) ext.add(box(W - AT, H, 0.4, wallM, s * (W + AT) / 2, H / 2, -0.2));
-  ext.add(box(2 * AT, H - ATH, 0.4, wallM, 0, ATH + (H - ATH) / 2, -0.2));
+  // 벽: 앞벽은 문 자리만 비우고, 옆·뒤·지붕
+  for (const s of [-1, 1]) ext.add(box(W - DOOR, H, 0.4, wallM, s * (W + DOOR) / 2, H / 2, -0.2));
+  ext.add(box(2 * DOOR, H - 3.4, 0.4, wallM, 0, 3.4 + (H - 3.4) / 2, -0.2));
   ext.add(box(0.4, H, D, wallM, -W + 0.2, H / 2, -D / 2), box(0.4, H, D, wallM, W - 0.2, H / 2, -D / 2), box(2 * W, H, 0.4, wallM, 0, H / 2, -D + 0.2));
   ext.add(box(2 * W + 0.3, 0.4, D + 0.3, darkM, 0, H + 0.2, -D / 2)); // 지붕
-  // 앞면 패널: 세로 물결 부조 무늬(#0B5394 위 밝은 물결 줄)
-  const reliefT = tex(512, 512, (x, w, h) => {
-    x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 8; i++) { const cx = (i + 0.5) * w / 8; const g = x.createLinearGradient(cx - 24, 0, cx + 24, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.45, 'rgba(160,210,255,.28)'); g.addColorStop(0.55, 'rgba(0,20,60,.25)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      x.strokeStyle = g; x.lineWidth = 34; x.beginPath(); for (let y = 0; y <= h; y += 8) { const xx = cx + Math.sin(y / 46 + i) * 12; y ? x.lineTo(xx, y) : x.moveTo(xx, y); } x.stroke(); }
-  }); reliefT.wrapS = reliefT.wrapT = THREE.RepeatWrapping; reliefT.repeat.set(3, 2);
-  const reliefM = new THREE.MeshStandardMaterial({ map: reliefT, roughness: 0.6 });
-  for (const s of [-1, 1]) { const p = plane(W - AT, H - 0.6, reliefM); p.position.set(s * (W + AT) / 2, 0.6 + (H - 0.6) / 2, 0.01); ext.add(p); }
-  // 아트리움: 안에서 빛나는 푸른 유리(가는 멀리언 + 물고기 그림자)
-  const atT = tex(512, 512, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#bfe9ff'); g.addColorStop(0.55, '#5fb4ea'); g.addColorStop(1, '#2b78bf'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const r = rng(21); x.fillStyle = 'rgba(10,50,100,.35)';
-    for (let i = 0; i < 9; i++) { const fx = 40 + r() * 430, fy = 40 + r() * 300, sz = 10 + r() * 18, d = r() < 0.5 ? 1 : -1; x.beginPath(); x.ellipse(fx, fy, sz * 1.5, sz, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(fx - d * sz, fy); x.lineTo(fx - d * sz * 2.4, fy - sz); x.lineTo(fx - d * sz * 2.4, fy + sz); x.fill(); }
-    x.strokeStyle = 'rgba(230,245,255,.85)'; x.lineWidth = 6; for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(i * w / 5, 0); x.lineTo(i * w / 5, h); x.stroke(); } for (let j = 1; j < 4; j++) { x.beginPath(); x.moveTo(0, j * h / 4); x.lineTo(w, j * h / 4); x.stroke(); }
+  // 앞면: 위 하늘색 → 아래 남색 그라데이션 한 장(문 자리만 파냄) + 맨 위 물결 수면선 + 바닥 해초
+  const frontT = tex(2048, 544, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fdcf7'); g.addColorStop(0.45, '#3f8fd0'); g.addColorStop(1, '#0a2552'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const r = rng(77);
+    // 위에서 비치는 빛줄기
+    for (let i = 0; i < 9; i++) { const cx = r() * w, sp = 40 + r() * 70, lg = x.createLinearGradient(0, 0, 0, h * 0.8); lg.addColorStop(0, 'rgba(255,255,255,.16)'); lg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = lg; x.beginPath(); x.moveTo(cx - sp * 0.3, 0); x.lineTo(cx + sp * 0.3, 0); x.lineTo(cx + sp + 60, h * 0.8); x.lineTo(cx - sp + 60, h * 0.8); x.fill(); }
+    // 수면 물결선(맨 위)
+    x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = 7; x.beginPath(); for (let i = 0; i <= w; i += 4) { const y = 22 + Math.sin(i / 38) * 7; i ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke();
+    x.strokeStyle = 'rgba(255,255,255,.3)'; x.lineWidth = 4; x.beginPath(); for (let i = 0; i <= w; i += 4) { const y = 44 + Math.sin(i / 38 + 1.7) * 5; i ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke();
+    // 기포
+    for (let i = 0; i < 46; i++) { const bx = r() * w, by = 70 + r() * h * 0.55, br = 2 + r() * 7; x.strokeStyle = 'rgba(220,245,255,.5)'; x.lineWidth = 2; x.beginPath(); x.arc(bx, by, br, 0, 7); x.stroke(); }
+    // 해초(문 자리 u 0.41~0.59 는 비움)
+    const cols = ['#1f7a4d', '#2f9a5a', '#17806e', '#4fae5c', '#0f5f4a'];
+    const weed = (bx, hh, wd, c) => {
+      const pts = []; const ph = r() * 6, amp = 10 + r() * 14;
+      for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([bx + Math.sin(t * 5 + ph) * amp * t, h - t * hh]); }
+      x.fillStyle = c; x.beginPath();
+      pts.forEach(([px, py], k) => { const ww = wd * (1 - k / 17); k ? x.lineTo(px + ww, py) : x.moveTo(px + ww, py); });
+      for (let k = pts.length - 1; k >= 0; k--) { const ww = wd * (1 - k / 17); x.lineTo(pts[k][0] - ww, pts[k][1]); }
+      x.closePath(); x.fill();
+      for (let k = 3; k < 15; k += 3) { const [px, py] = pts[k], s = k % 2 ? 1 : -1; x.beginPath(); x.ellipse(px + s * wd * 1.6, py, wd * 1.5, wd * 0.55, s * -0.5, 0, 7); x.fill(); }
+    };
+    for (let i = 0; i < 70; i++) {
+      const u = r(); if (u > 0.4 && u < 0.6) continue;
+      weed(u * w, h * (0.14 + r() * 0.22), 5 + r() * 6, cols[(r() * cols.length) | 0]);
+    }
+    // 바닥 모래 띠
+    const sg = x.createLinearGradient(0, h - 26, 0, h); sg.addColorStop(0, 'rgba(10,37,82,0)'); sg.addColorStop(1, 'rgba(6,20,48,.85)'); x.fillStyle = sg; x.fillRect(0, h - 26, w, 26);
   });
-  const atM = new THREE.MeshStandardMaterial({ map: atT, emissive: '#ffffff', emissiveMap: atT, emissiveIntensity: 0.55, roughness: 0.1, metalness: 0.2 });
-  for (const s of [-1, 1]) { const p = plane(AT - DOOR, ATH, atM); p.position.set(s * (AT + DOOR) / 2, ATH / 2, -0.15); ext.add(p); }
-  { const p = plane(2 * DOOR, ATH - 3.4, atM); p.position.set(0, 3.4 + (ATH - 3.4) / 2, -0.15); ext.add(p); }
-  for (const x of [-AT, -DOOR, DOOR, AT]) ext.add(box(0.22, ATH, 0.3, whiteM, x, ATH / 2, -0.05));
-  ext.add(box(2 * AT + 0.2, 0.22, 0.32, whiteM, 0, ATH, -0.05), box(2 * DOOR, 0.16, 0.3, whiteM, 0, 3.42, -0.05));
-  // 화강암 밑단·입구 계단(아주 낮게)
-  ext.add(box(2 * W + 0.2, 0.6, 0.5, granM, 0, 0.3, 0.05));
-  ext.add(box(2 * AT + 1.6, 0.06, 2.0, granM, 0, 0.03, 1.0), box(2 * AT - 0.4, 0.11, 1.0, granM, 0, 0.055, 0.5));
-  // 물결 차양(앞 가장자리가 물결)
-  { const sh = new THREE.Shape(), x0 = -AT - 0.6, x1 = AT + 0.6; sh.moveTo(x0, 0); for (let i = 0; i <= 40; i++) { const x = x0 + (x1 - x0) * i / 40; sh.lineTo(x, 2.3 + Math.sin(x * 1.15) * 0.32); } sh.lineTo(x1, 0); sh.lineTo(x0, 0);
-    const c = mk(new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 4 }).rotateX(Math.PI / 2), whiteM); c.position.set(0, 4.05, 0); ext.add(c);
-    const led = new THREE.MeshBasicMaterial({ color: '#7fd0ff' });
-    for (let i = 0; i < 7; i++) { const x = -AT + 0.4 + i * (2 * AT - 0.8) / 6, d = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12), led); d.rotation.x = Math.PI / 2; d.position.set(x, 3.84, 1.1); ext.add(d); } }
-  // 둥근 창(놋쇠 테) — 양쪽 패널에 셋씩
-  const portT = tex(256, 256, (x, w, h) => {
-    const g = x.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, '#8fd3f5'); g.addColorStop(1, '#2b78bf'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const r = rng(12); x.fillStyle = 'rgba(11,40,80,.55)';
-    for (let i = 0; i < 5; i++) { const fx = 40 + r() * 170, fy = 50 + r() * 150, s = 14 + r() * 16, d = r() < 0.5 ? 1 : -1; x.beginPath(); x.ellipse(fx, fy, s * 1.4, s, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(fx - d * s, fy); x.lineTo(fx - d * s * 2.3, fy - s * 0.9); x.lineTo(fx - d * s * 2.3, fy + s * 0.9); x.fill(); }
-    const hl = x.createLinearGradient(0, 0, w, h); hl.addColorStop(0.2, 'rgba(255,255,255,.35)'); hl.addColorStop(0.35, 'rgba(255,255,255,0)'); x.fillStyle = hl; x.fillRect(0, 0, w, h);
+  { const sh = new THREE.Shape(); sh.moveTo(-W, 0); sh.lineTo(-DOOR, 0); sh.lineTo(-DOOR, 3.4); sh.lineTo(DOOR, 3.4); sh.lineTo(DOOR, 0); sh.lineTo(W, 0); sh.lineTo(W, H); sh.lineTo(-W, H); sh.lineTo(-W, 0);
+    const g = new THREE.ShapeGeometry(sh), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + W) / (2 * W), p.getY(i) / H);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: frontT, roughness: 0.6, emissive: '#ffffff', emissiveMap: frontT, emissiveIntensity: 0.22 }));
+    m.position.z = 0.02; m.castShadow = false; m.receiveShadow = true; ext.add(m); }
+  // 문틀(흰 기둥·윗틀 + 파란 바깥 테)
+  for (const x of [-DOOR, DOOR]) ext.add(box(0.22, 3.5, 0.3, whiteM, x, 1.75, -0.05));
+  ext.add(box(2 * DOOR + 0.22, 0.2, 0.3, whiteM, 0, 3.45, -0.05));
+  const trimM = lit('#2b78bf', { flat: false, rough: 0.35 });
+  for (const s of [-1, 1]) ext.add(box(0.12, 3.68, 0.12, trimM, s * (DOOR + 0.17), 1.84, 0.06));
+  ext.add(box(2 * DOOR + 0.46, 0.12, 0.12, trimM, 0, 3.62, 0.06));
+  // 네온 간판: 배경 없이 흰 글자 + 번지는 빛
+  const neon = (glow) => tex(2048, 320, (x, w, h) => {
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 220px Montserrat, Inter, system-ui, sans-serif';
+    if (glow) { x.fillStyle = 'rgba(190,235,255,1)'; for (const [b, a] of [[70, 0.5], [40, 0.6], [18, 0.8]]) { x.shadowColor = `rgba(150,220,255,${a})`; x.shadowBlur = b; x.globalAlpha = a; x.fillText('AQUARIUM', w / 2, h / 2 + 8); } }
+    else { x.fillStyle = '#ffffff'; x.fillText('AQUARIUM', w / 2, h / 2 + 8); }
   });
-  const portM = new THREE.MeshStandardMaterial({ map: portT, emissive: '#ffffff', emissiveMap: portT, emissiveIntensity: 0.55, roughness: 0.15 });
-  for (const s of [-1, 1]) for (const px of [8.9, 12.1, 15.2]) {
-    const x = s * px, p = new THREE.Mesh(new THREE.CircleGeometry(1.0, 36), portM); p.position.set(x, 2.5, 0.05); ext.add(p);
-    const rr = mk(new THREE.TorusGeometry(1.06, 0.13, 10, 40), brassM); rr.position.set(x, 2.5, 0.07); ext.add(rr);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, b = mk(new THREE.SphereGeometry(0.045, 8, 6), brassM); b.position.set(x + Math.cos(a) * 1.06, 2.5 + Math.sin(a) * 1.06, 0.19); ext.add(b); }
-  }
-  // 세로 배너(돌고래·해파리)
-  const banner = (kind) => tex(256, 640, (x, w, h) => {
-    x.fillStyle = kind === 'dol' ? '#2b78bf' : '#3b2a7a'; x.fillRect(0, 0, w, h);
-    x.fillStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(40 + (i * 53) % 200, 80 + i * 90, 10 + (i % 3) * 6, 0, 7); x.fill(); }
-    x.fillStyle = '#fff';
-    if (kind === 'dol') { x.save(); x.translate(w / 2, 280); x.rotate(-0.6); x.beginPath(); x.ellipse(0, 0, 95, 36, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(-80, 0); x.lineTo(-140, -40); x.lineTo(-130, 0); x.lineTo(-140, 40); x.fill(); x.beginPath(); x.moveTo(-10, -30); x.lineTo(10, -80); x.lineTo(35, -30); x.fill(); x.beginPath(); x.ellipse(98, 6, 26, 12, 0, 0, 7); x.fill(); x.fillStyle = '#2b78bf'; x.beginPath(); x.arc(62, -8, 7, 0, 7); x.fill(); x.restore(); }
-    else { x.beginPath(); x.arc(w / 2, 250, 84, Math.PI, 0); x.quadraticCurveTo(w / 2, 280, w / 2 - 84, 250); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 8; x.lineCap = 'round'; for (let i = -3; i <= 3; i++) { x.beginPath(); x.moveTo(w / 2 + i * 22, 262); x.bezierCurveTo(w / 2 + i * 22 + 26, 330, w / 2 + i * 22 - 26, 390, w / 2 + i * 26, 450); x.stroke(); } }
-    x.font = '900 40px Montserrat, Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(kind === 'dol' ? 'DOLPHIN' : 'JELLYFISH', w / 2, 560);
-    x.font = '700 22px Inter, system-ui, sans-serif'; x.fillText('EP AQUARIUM', w / 2, 600);
-  });
-  for (const [s, kind] of [[-1, 'dol'], [1, 'jel']]) {
-    const p = plane(1.4, 3.5, new THREE.MeshStandardMaterial({ map: banner(kind), roughness: 0.7, side: THREE.DoubleSide })); p.position.set(s * 6.35, 4.6, 0.32); ext.add(p);
-    ext.add(box(1.7, 0.07, 0.07, brassM, s * 6.35, 6.38, 0.32), box(1.7, 0.07, 0.07, brassM, s * 6.35, 2.83, 0.32));
-    for (const dx of [-0.8, 0.8]) ext.add(box(0.06, 0.06, 0.34, brassM, s * 6.35 + dx, 6.38, 0.14));
-  }
-  // 빛나는 간판 상자(아트리움 위) + 물결 띠 + 난간 조명
-  const signT = tex(2048, 320, (x, w, h) => {
-    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0e5fae'); g.addColorStop(1, '#083f7a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#ffffff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '900 210px Montserrat, Inter, system-ui, sans-serif';
-    const tw = x.measureText('AQUARIUM').width, x0 = (w - tw) / 2 + 150; x.fillText('AQUARIUM', x0, h / 2 + 10);
-    const fx = x0 - 230, fy = h / 2; x.beginPath(); x.ellipse(fx, fy, 100, 70, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(fx + 66, fy); x.lineTo(fx + 168, fy - 72); x.lineTo(fx + 168, fy + 72); x.fill();
-    x.fillStyle = '#0b5394'; x.beginPath(); x.arc(fx - 48, fy - 14, 15, 0, 7); x.fill();
-  });
-  const signM = new THREE.MeshStandardMaterial({ map: signT, roughness: 0.4, emissive: '#ffffff', emissiveMap: signT, emissiveIntensity: 0.7 });
-  ext.add(box(16.6, 1.95, 0.5, darkM, 0, 7.95, 0.2));
-  { const p = plane(16.2, 1.6, signM); p.position.set(0, 7.95, 0.46); ext.add(p); }
-  const waveTx = tex(1024, 64, (x, w, h) => { x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(0, h); for (let i = 0; i <= w; i += 4) x.lineTo(i, h * 0.45 + Math.sin(i / 40) * h * 0.25); x.lineTo(w, h); x.fill(); });
-  const waveM = new THREE.MeshStandardMaterial({ map: waveTx, transparent: true, alphaTest: 0.5, roughness: 0.6 });
-  for (const s of [-1, 1]) { const p = plane(W - 8.3, 0.8, waveM); p.position.set(s * (W + 8.3) / 2, H - 0.62, 0.03); ext.add(p); }
-  ext.add(box(2 * W + 0.3, 0.55, 0.35, darkM, 0, H + 0.27, 0.0));
-  ext.add(mk(new THREE.BoxGeometry(2 * W + 0.2, 0.07, 0.06), new THREE.MeshBasicMaterial({ color: '#8fd8ff' })).translateY(H + 0.05).translateZ(0.2));
+  { const sw = 15, sh = sw * 320 / 2048, y = 7.55;
+    const gm = new THREE.MeshBasicMaterial({ map: neon(true), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0.85 });
+    const g = plane(sw * 1.04, sh * 1.25, gm); g.position.set(0, y, 0.06); ext.add(g);
+    const cm = new THREE.MeshBasicMaterial({ map: neon(false), transparent: true, alphaTest: 0.5, toneMapped: false }); cm.color.setScalar(1.6);
+    const c = plane(sw, sh, cm); c.position.set(0, y, 0.09); ext.add(c);
+    }
+  ext.add(box(2 * W + 0.3, 0.55, 0.35, darkM, 0, H + 0.27, 0.0)); // 난간
   // 화분·볼라드
   const bushM = lit('#4f8a3a', { flat: false, rough: 0.9 });
   for (const s of [-1, 1]) {
@@ -271,9 +304,9 @@ export function buildAquarium(statics, scene) {
     for (let i = 0; i < 4; i++) { const b = mk(new THREE.SphereGeometry(0.38, 12, 8), bushM); b.position.set(s * 7.2 + (i - 1.5) * 0.48, 0.85, 1.35 + (i % 2 ? 0.1 : -0.1)); b.scale.y = 0.85; ext.add(b); }
     for (const bx of [3.1, 4.5]) { const b = mk(new THREE.CylinderGeometry(0.11, 0.13, 0.8, 12), lit('#1d2733', { flat: false })); b.position.set(s * bx, 0.4, 3.4); ext.add(b); const c = mk(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), brassM); c.position.set(s * bx, 0.8, 3.4); ext.add(c); }
   }
-  // 지붕 위 큰 파란 물고기(직원 모자와 같은 물고기)
-  { const f = S.makeFish({ c: '#1e8cff', s: '#ffffff', n: 0, L: 4.6, H: 0.62, T: 0.36, tail: '#1e8cff', eye: 0.06, ei: 0.15, dorsal: 0.3, fin: '#1670d6' }); f.position.set(0, H + 2.2, -2.5); f.rotation.y = Math.PI / 2; f.traverse((o) => { if (o.isMesh) o.castShadow = true; }); ext.add(f);
-    ext.add(box(0.12, 1.6, 0.12, brassM, -0.6, H + 1.0, -2.5), box(0.12, 1.6, 0.12, brassM, 0.6, H + 1.0, -2.5)); }
+  // 지붕 위 큰 파란 물고기(옆모습이 길 쪽)
+  { const f = roofFish(); f.position.set(0, H + 2.3, -2.5); ext.add(f);
+    ext.add(box(0.14, 1.7, 0.14, brassM, -0.7, H + 1.05, -2.5), box(0.14, 1.7, 0.14, brassM, 0.7, H + 1.05, -2.5)); }
 
   // ── 안(움직이는 쪽 그룹: 직접 그림, 멀면 숨김) ──
   const room = new THREE.Group(); room.position.set(AQ.x, 0, AQ.z); room.rotation.y = AQ.ry; room.name = 'aquarium'; scene.add(room);
