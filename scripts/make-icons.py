@@ -41,6 +41,7 @@ APPS = {
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
     'world': ('apps/world', 'W', '#3b7a3a'),
+    'wars': ('apps/wars', 'W', '#D75696'),
     'home': ('apps/home/public', 'H', '#ef7b45'),
 }
 

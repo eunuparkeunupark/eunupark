@@ -20,6 +20,7 @@ TARGETS=(
   "apps/fitness/wae:wae.css wae-shell.js wae-lang.js"
   "apps/group/wae:wae.css wae-shell.js wae-lang.js"
   "apps/world/wae:wae.css wae-shell.js wae-lang.js"
+  "apps/wars/wae:wae.css"
   "apps/games/wae:wae.css wae-shell.js wae-lang.js"
   "apps/connect/public/wae:wae.css wae-shell.js wae-lang.js"
   "apps/diary/public/wae:wae.css wae-shell.js wae-lang.js"
