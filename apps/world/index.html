@@ -394,6 +394,18 @@ html.lobby #cc{display:none!important}
 #easelGift .eg-row{display:flex;gap:10px}
 #easelGift .eg-row button{border:0;border-radius:12px;padding:12px 22px;font:800 15px Inter,system-ui,sans-serif;cursor:pointer;background:#fff;color:#222}
 #easelGift .eg-row .eg-dl{background:#2e7d32;color:#fff}
+#cafeCart{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;background:#fffaf2;border-radius:14px;box-shadow:0 10px 30px rgba(59,38,24,.28);padding:10px 12px;min-width:240px;font:600 13px Inter,'Asta Sans',system-ui,sans-serif;color:#3b2618;border:2px solid #8a5a36}
+#cafeCart.hide{display:none}
+#cafeCart .cf-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#cafeCart .cf-h b{font-size:14px;letter-spacing:.02em}
+#cafeCart button{border:0;cursor:pointer;font:inherit}
+#cafeCart .cf-x{background:none;font-size:18px;line-height:1;color:#8a5a36;padding:0 4px}
+#cafeCart .cf-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:3px 0;border-top:1px dashed rgba(138,90,54,.3)}
+#cafeCart .cf-q{display:flex;align-items:center;gap:6px}
+#cafeCart .cf-q button{width:22px;height:22px;border-radius:6px;background:#efe2cc;color:#3b2618}
+#cafeCart .cf-q i{font-style:normal;min-width:14px;text-align:center}
+#cafeCart .cf-tot{display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:2px solid #8a5a36}
+#cafeCart .cf-hint{margin-top:6px;font-size:11px;color:#8a5a36;text-align:center}
 @media (pointer:coarse){ #easel{right:8px;top:8px;padding:8px;gap:6px} #easel .es-cv{height:min(52vh,420px)} #easel .es-row button{height:30px} #easel .es-swap{height:38px} #easelGift .eg-wrap{gap:12px} #easelGift .eg-big img{height:min(52vh,420px)} #easelGift .eg-small img{height:min(26vh,200px)} }
 .rd-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
 .rd-song{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid #e3e3e3;border-radius:12px;background:#fafafa;font:inherit;text-align:left;cursor:pointer}

@@ -1,6 +1,6 @@
-// 마켓·공방(Village 의 Market·WorkShop 을 크게 다시 지음): 남서쪽 울타리 문(x=-108) 건너편 남쪽 건물 줄, 앞면이 공원(북쪽).
-// 안은 Village 실내 그대로(마켓: 크림 회벽·나무 징두리·빨강/크림 타일·들보·초록 펜던트 / 공방: 황토 회벽·어두운 마루·물감 튄 벽·WorkShop 간판·벽 팔레트),
-// 물건은 없애고 서로 마주 보는 이젤 쌍(의자 + 이젤 + 옆 탁자의 물감 팔레트)을 건물마다 4쌍 둔다.
+// 카페·공방(Village 의 Market·WorkShop 을 크게 다시 지음): 남서쪽 울타리 문(x=-108) 건너편 남쪽 건물 줄, 앞면이 공원(북쪽).
+// 카페(옛 마켓): 갈색 톤(라떼 회벽·호두나무 징두리·오크 마루), 테이블·진열장·카운터·직원·주문은 cafe.js.
+// 공방: 황토 회벽·어두운 마루·물감 튄 벽·WorkShop 간판·벽 팔레트, 서로 마주 보는 이젤 쌍(의자 + 이젤 + 옆 탁자의 물감 팔레트) 6쌍.
 // 의자에 Shift 로 앉으면 1인칭으로 마주 앉은 사람을 보고, 오른쪽 그리기 패널(#easel)에서 상대를 그린다(색 10·굵기 3·지우개·전체 지우기).
 // 획은 P2P stk {s, c, w, p}(70ms 묶음)로 모두에게 → 3D 이젤 캔버스에도 그려짐. 아래 교환 버튼: 둘 다 누르면 서로의 그림(JPEG)을
 // P2P stx 로 주고받아 '상대가 그려 준 나'를 폴라로이드로 보여 주고 PNG 로 받을 수 있다. 서버에 남기지 않는다.
@@ -10,10 +10,12 @@ import { PARK } from './map.js';
 import { mk, rng } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { flatten } from './aquarium.js';
+import { makeAvatar } from './avatar.js';
+import { cafeInside, CAFE } from './cafe.js';
 
 const BZ = PARK.z1 + 24, Z0 = BZ + 0.5;
 const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
-export const STUDIOS = [{ kind: 'market', x: -120, open: false }, { kind: 'workshop', x: -96, open: true }]; // 마켓은 문을 닫아 둠(들어갈 수 없음)
+export const STUDIOS = [{ kind: 'cafe', x: -120, open: true }, { kind: 'workshop', x: -96, open: true }]; // 카페(cafe.js)·공방
 export const STUDIO_SPAN = [-131, -85]; // city.js 가 남쪽 줄에서 비우는 x 범위
 const PAIRS = [[-6.3, -6.0], [0, -6.0], [6.3, -6.0], [-6.3, -12.8], [0, -12.8], [6.3, -12.8]]; // 공방 이젤 쌍 6개
 const COLORS = ['#1a1a1a', '#ffffff', '#e0301e', '#f28c28', '#f2c230', '#3fae4a', '#2f7fd0', '#8e3fc0', '#f2c9a5', '#8a5634'];
@@ -128,9 +130,9 @@ function fakeWindow(p, lx, y, lz, ry, w, h, frameM, skyM) {
 }
 
 // ── 겉모습 ──
-function marketExterior(ext, b) {
+function cafeExterior(ext, b) {
   const H = 7.4;
-  const brick = tmat('brick', 0.42, 0.42), trim = M('#ede6d6', { rough: 0.6 }), stone = tmat('stone', 0.5, 0.5), wood = M('#3e2a1a', { rough: 0.6 });
+  const brick = tmat('brick', 0.42, 0.42), trim = M('#e9dcc4', { rough: 0.6 }), stone = tmat('stone', 0.5, 0.5), wood = M('#3b2618', { rough: 0.6 });
   const wins = [{ x0: -8.0, x1: -2.6, y0: 0.75, y1: 3.15 }, { x0: 2.6, x1: 8.0, y0: 0.75, y1: 3.15 }];
   const door = { x0: -DW, x1: DW, y1: DH };
   const sh = wallShape(-W, W, H, [door], wins);
@@ -151,13 +153,13 @@ function marketExterior(ext, b) {
     const r = rng(q.x0 * 10 | 0); for (let i = 0; i < 14; i++) { const fl = mk(new THREE.SphereGeometry(0.11, 8, 6), M(['#e0301e', '#f2c230', '#ffffff', '#e86ea0'][i % 4], { rough: 0.6 })); fl.position.set(q.x0 + 0.35 + r() * (q.x1 - q.x0 - 0.7), 0.64 + r() * 0.1, 0.25 + r() * 0.15); ext.add(fl); }
     for (let i = 0; i < 9; i++) { const l = mk(new THREE.SphereGeometry(0.16, 8, 6), M('#3f7a34', { rough: 0.8 })); l.scale.y = 0.6; l.position.set(q.x0 + 0.35 + i * (q.x1 - q.x0 - 0.7) / 8, 0.58, 0.32); ext.add(l); }
   }
-  // MARKET 간판(초록 판 + 금 테두리, 나무 틀) + 위 조명 셋
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.75), M('#ffffff', { map: signTex('MARKET', { bg: ['#3f6b34', '#2c4c24'], fg: '#fff6dc', border: '#d9b45a', size: 160 }), rough: 0.5 }));
+  // CAFÉ 간판(호두나무 판 + 놋쇠 테두리, 나무 틀) + 위 조명 셋
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.75), M('#ffffff', { map: signTex('CAFÉ', { bg: ['#5a3a22', '#3b2618'], fg: '#f3e2c4', border: '#c9a45a', size: 170 }), rough: 0.5 }));
   sg.position.set(0, 4.75, 0.17); ext.add(sg); ext.add(bx(8.9, 2.0, 0.22, wood, 0, 4.75, 0.05));
-  const lampM = M('#2e4d3a', { rough: 0.4, metal: 0.5 }), bulb = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
+  const lampM = M('#3b2618', { rough: 0.4, metal: 0.5 }), bulb = new THREE.MeshBasicMaterial({ color: '#ffd38a' });
   for (const x of [-3, 0, 3]) { ext.add(bx(0.06, 0.06, 0.7, lampM, x, 5.95, 0.4)); const s = mk(new THREE.ConeGeometry(0.22, 0.24, 14, 1, true), lampM); s.position.set(x, 5.86, 0.75); ext.add(s); const bb = mk(new THREE.SphereGeometry(0.07, 8, 6), bulb); bb.position.set(x, 5.76, 0.75); ext.add(bb); }
-  // 빨강·크림 줄무늬 차양(창 위 비스듬히) + 물결 가장자리
-  const STR = 24, AW = 2 * W - 0.6, red = M('#c8241c', { rough: 0.7, side: THREE.DoubleSide }), cream = M('#fff8ec', { rough: 0.7, side: THREE.DoubleSide });
+  // 갈색·크림 줄무늬 차양(창 위 비스듬히) + 물결 가장자리
+  const STR = 24, AW = 2 * W - 0.6, red = M('#6e4a2d', { rough: 0.7, side: THREE.DoubleSide }), cream = M('#f1e4cc', { rough: 0.7, side: THREE.DoubleSide });
   for (let i = 0; i < STR; i++) {
     const x = -AW / 2 + (i + 0.5) * AW / STR, m = i % 2 ? cream : red;
     const s = mk(new THREE.PlaneGeometry(AW / STR, 1.7), m); s.position.set(x, 3.25, 0.72); s.rotation.x = -Math.PI / 2 + 0.55; ext.add(s);
@@ -167,8 +169,12 @@ function marketExterior(ext, b) {
   for (const s of [-1, 1]) { const a = bx(0.04, 0.04, 1.65, M('#2a2a2a', { metal: 0.6, rough: 0.4 }), s * (AW / 2), 3.25, 0.72); a.rotation.x = 0.55; ext.add(a); }
   // 문 옆 칠판 입간판
   const ab = new THREE.Group(); ab.position.set(3.3, 0, 1.8); ab.rotation.y = -0.3; ext.add(ab);
-  const chalkT = tex(256, 320, (x, w, h) => { x.fillStyle = '#2f3b33'; x.fillRect(0, 0, w, h); x.fillStyle = '#f3f0e6'; x.textAlign = 'center'; x.font = "italic 700 46px Georgia, serif"; x.fillText('Portrait', w / 2, 90); x.fillText('Day', w / 2, 145); x.strokeStyle = '#f2c230'; x.lineWidth = 5; x.beginPath(); x.arc(w / 2, 225, 42, 0, 7); x.stroke(); x.fillStyle = '#f2c230'; x.beginPath(); x.arc(w / 2 - 14, 215, 5, 0, 7); x.arc(w / 2 + 14, 215, 5, 0, 7); x.fill(); x.beginPath(); x.arc(w / 2, 228, 20, 0.3, Math.PI - 0.3); x.stroke(); });
+  const chalkT = tex(256, 320, (x, w, h) => { x.fillStyle = '#2f3b33'; x.fillRect(0, 0, w, h); x.fillStyle = '#f3f0e6'; x.textAlign = 'center'; x.font = "italic 700 46px Georgia, serif"; x.fillText('Bread', w / 2, 90); x.fillText('& Coffee', w / 2, 145); x.strokeStyle = '#f2c9a5'; x.lineWidth = 5; x.beginPath(); x.moveTo(w / 2 - 40, 195); x.lineTo(w / 2 - 32, 262); x.lineTo(w / 2 + 32, 262); x.lineTo(w / 2 + 40, 195); x.closePath(); x.stroke(); x.beginPath(); x.arc(w / 2 + 46, 225, 14, -1.4, 1.4); x.stroke(); for (const dx of [-14, 4]) { x.beginPath(); x.moveTo(w / 2 + dx, 185); x.bezierCurveTo(w / 2 + dx - 10, 170, w / 2 + dx + 10, 160, w / 2 + dx, 145 + 25); x.stroke(); } });
   for (const s of [-1, 1]) { const pnl = bx(0.62, 0.95, 0.04, M('#ffffff', { map: chalkT, rough: 0.9 }), 0, 0.55, s * 0.17, ab); pnl.rotation.x = s * 0.18; pnl.rotation.y = s > 0 ? 0 : Math.PI; }
+  // 가게 앞 작은 비스트로 테이블 둘(의자 둘씩, 장식)
+  const iron = M('#2a211b', { rough: 0.5, metal: 0.5 }), tw = M('#8a5a36', { rough: 0.55 });
+  for (const tx of [-6.2, 6.2]) { cyl(0.36, 0.36, 0.04, tw, tx, 0.74, 2.1, ext, 24); cyl(0.03, 0.03, 0.72, iron, tx, 0.37, 2.1, ext, 8); cyl(0.2, 0.22, 0.03, iron, tx, 0.015, 2.1, ext, 16);
+    for (const s of [-1, 1]) chair(ext, tx + s * 0.75, 2.1, -s * Math.PI / 2, tw, iron); }
 }
 function workshopExterior(ext, b) {
   const H = 5.4;
@@ -226,8 +232,8 @@ function workshopExterior(ext, b) {
 // ── 실내 ──
 function interior(inner, kind) {
   const wd = 0.42, IW = W - 0.42, ID = D - 0.42; // 구조 벽(두께 0.35) 안쪽 면과 겹치지 않게 띄움
-  const mats = kind === 'market'
-    ? { wall: M('#ffffff', { map: plaster('#f4ecdc', [5, 2], 3), rough: 0.9 }), floor: M('#ffffff', { map: tiles('#f1e6cf', '#b5553a', [7, 6]), rough: 0.55 }), ceil: M('#ffffff', { map: planks('#c79a6b', [3, 4], 4), rough: 0.85 }), wain: M('#ffffff', { map: planks('#8a5a36', [5, 0.5], 6, true), rough: 0.7 }), beam: M('#6e4a2d', { rough: 0.8 }), wainH: 1.2 }
+  const mats = kind === 'cafe'
+    ? { wall: M('#ffffff', { map: plaster('#d9bd98', [5, 2], 3), rough: 0.9 }), floor: M('#ffffff', { map: planks('#8a5a36', [5, 6], 4), rough: 0.5 }), ceil: M('#ffffff', { map: planks('#5e3b22', [3, 4], 6), rough: 0.85 }), wain: M('#ffffff', { map: planks('#4a2f1c', [5, 0.5], 7, true), rough: 0.6 }), beam: M('#4a2f1c', { rough: 0.8 }), wainH: 1.1 }
     : { wall: M('#ffffff', { map: plaster('#c6a153', [5, 2], 5), rough: 0.9 }), floor: M('#ffffff', { map: planks('#5a5550', [5, 6], 41), rough: 0.6 }), ceil: M('#ffffff', { map: planks('#6e5236', [3, 4], 42), rough: 0.85 }), wain: M('#ffffff', { map: planks('#5e3b22', [5, 0.5], 43, true), rough: 0.7 }), beam: M('#5a3a22', { rough: 0.8 }), wainH: 0.9 };
   for (const m of Object.values(mats)) if (m.isMaterial) { m.emissive = new THREE.Color(m.map ? '#ffffff' : m.color); m.emissiveMap = m.map || null; m.emissiveIntensity = 0.12; }
   // 바닥·천장·벽(앞벽 안쪽은 문·창 구멍 그대로)
@@ -235,7 +241,7 @@ function interior(inner, kind) {
   const ce = new THREE.Mesh(new THREE.PlaneGeometry(2 * IW, ID), mats.ceil); ce.rotation.x = Math.PI / 2; ce.position.set(0, CEIL, -D / 2); inner.add(ce);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * IW, CEIL), mats.wall); back.position.set(0, CEIL / 2, -D + wd); inner.add(back);
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(ID, CEIL), mats.wall); p.rotation.y = -s * Math.PI / 2; p.position.set(s * IW, CEIL / 2, -D / 2); inner.add(p); }
-  const wins = kind === 'market' ? [{ x0: -8.0, x1: -2.6, y0: 0.75, y1: 3.15 }, { x0: 2.6, x1: 8.0, y0: 0.75, y1: 3.15 }] : [{ x0: -7.4, x1: -4.0, y0: 1.2, y1: 3.1 }, { x0: 4.0, x1: 7.4, y0: 1.2, y1: 3.1 }];
+  const wins = kind === 'cafe' ? [{ x0: -8.0, x1: -2.6, y0: 0.75, y1: 3.15 }, { x0: 2.6, x1: 8.0, y0: 0.75, y1: 3.15 }] : [{ x0: -7.4, x1: -4.0, y0: 1.2, y1: 3.1 }, { x0: 4.0, x1: 7.4, y0: 1.2, y1: 3.1 }];
   { const sh = wallShape(-IW, IW, CEIL, [{ x0: -DW, x1: DW, y1: DH }], wins); const fw = new THREE.Mesh(new THREE.ShapeGeometry(sh), mats.wall.clone()); fw.material.side = THREE.BackSide; const uv = fw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25, uv.getY(i) * 0.25); fw.material.map = fw.material.map.clone(); fw.material.map.repeat.set(1, 1); fw.material.emissiveMap = fw.material.map; fw.position.z = -wd; inner.add(fw); }
   // 징두리 판 + 몰딩(뒤·옆), 걸레받이
   const wh = mats.wainH;
@@ -246,19 +252,19 @@ function interior(inner, kind) {
   for (const s of [-1, 1]) bx(0.3, CEIL, 0.3, mats.beam, s * (IW - 0.15), CEIL / 2, -D / 2, inner);
   // 옆벽 장식 창(빛나는 하늘)
   const skyM = new THREE.MeshBasicMaterial({ map: tex(64, 128, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#a9dcff'); g.addColorStop(1, '#e8f6ff'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(20, 40, 18, 7, 0, 0, 7); x.fill(); }) });
-  for (const s of [-1, 1]) for (const lz of [-5, -12.5]) fakeWindow(inner, s * (IW - 0.02), 2.6, lz, -s * Math.PI / 2, 2.4, 1.9, mats.beam, skyM);
+  for (const s of kind === 'cafe' ? [-1] : [-1, 1]) for (const lz of [-5, -12.5]) fakeWindow(inner, s * (IW - 0.02), 2.6, lz, -s * Math.PI / 2, 2.4, 1.9, mats.beam, skyM);
   // 펜던트(이젤 쌍마다)
-  const shadeM = M(kind === 'market' ? '#2e4d3a' : '#7a3b1e', { rough: 0.45, metal: 0.3, side: THREE.DoubleSide }), bulbM = new THREE.MeshBasicMaterial({ color: '#fff1c4' }), cordM = M('#222222');
-  if (kind !== 'market') for (const [cx, cz] of PAIRS) { pendant(inner, cx - 0.9, cz, shadeM, bulbM, cordM); pendant(inner, cx + 0.9, cz, shadeM, bulbM, cordM); }
+  const shadeM = M('#7a3b1e', { rough: 0.45, metal: 0.3, side: THREE.DoubleSide }), bulbM = new THREE.MeshBasicMaterial({ color: '#fff1c4' }), cordM = M('#222222');
+  if (kind === 'workshop') for (const [cx, cz] of PAIRS) { pendant(inner, cx - 0.9, cz, shadeM, bulbM, cordM); pendant(inner, cx + 0.9, cz, shadeM, bulbM, cordM); }
   // 액자 + 화분
   const frameM = M('#6b4a2b', { rough: 0.6 });
-  [-6.5, -2.2, 2.2, 6.5].forEach((x, i) => frameArt(inner, x, 2.75, -D + wd + 0.05, 0, 1.3, 1.6, 11 + i + (kind === 'market' ? 0 : 20), frameM));
+  [-6.5, -2.2, 2.2, 6.5].forEach((x, i) => frameArt(inner, x, 2.75, -D + wd + 0.05, 0, 1.3, 1.6, 11 + i + (kind === 'cafe' ? 0 : 20), frameM));
   const potM = M('#b5643c', { rough: 0.8 }), leafM = M('#3f8a3a', { rough: 0.8 });
   plant(inner, -IW + 0.6, -D + wd + 0.6, 1.4, potM, leafM, 3); plant(inner, IW - 0.6, -D + wd + 0.6, 1.4, potM, leafM, 4); plant(inner, -IW + 0.6, -1.0, 1.1, potM, leafM, 5); plant(inner, IW - 0.6, -1.0, 1.1, potM, leafM, 6);
-  if (kind === 'market') {
-    // 뒤벽 가운데 칠판 간판
-    const cb = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6), M('#ffffff', { map: tex(512, 320, (x, w, h) => { x.fillStyle = '#2f3b33'; x.fillRect(0, 0, w, h); x.fillStyle = '#f3f0e6'; x.textAlign = 'center'; x.font = "italic 700 58px Georgia, serif"; x.fillText('Draw', w / 2, 120); x.fillText('each other', w / 2, 196); x.strokeStyle = 'rgba(243,240,230,.5)'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); }), rough: 0.9 }));
-    cb.position.set(0, 2.9, -D + wd + 0.08); inner.add(cb); bx(2.8, 1.8, 0.06, frameM, 0, 2.9, -D + wd + 0.03, inner);
+  if (kind === 'cafe') {
+    // 뒤벽 가운데 나무 간판
+    const cb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.05), M('#ffffff', { map: signTex('Café', { bg: ['#5a3a22', '#3b2618'], fg: '#f3e2c4', border: '#c9a45a', font: "italic 900 {px}px Georgia, serif", size: 150 }), rough: 0.6 }));
+    cb.position.set(0, 4.05, -D + wd + 0.08); inner.add(cb); bx(3.55, 1.2, 0.06, frameM, 0, 4.05, -D + wd + 0.03, inner);
   } else {
     // 물감 튄 벽 + WorkShop 간판 + 벽 팔레트(붓)
     const spl = tex(1024, 256, (x, w, h) => { const r = rng(77); for (let i = 0; i < 90; i++) { x.fillStyle = ['rgba(224,48,30,.5)', 'rgba(47,127,208,.5)', 'rgba(242,194,48,.55)', 'rgba(63,174,74,.5)'][i % 4]; x.beginPath(); x.arc(r() * w, r() * h, 1 + r() * 6, 0, 7); x.fill(); } });
@@ -290,20 +296,27 @@ export function buildStudios(statics, scene) {
   const rooms = [];
   for (const [bi, b] of STUDIOS.entries()) {
     const ext = new THREE.Group(); ext.position.set(b.x, 0, Z0); ext.rotation.y = Math.PI; statics.add(ext);
-    if (b.kind === 'market') marketExterior(ext, b); else workshopExterior(ext, b);
+    if (b.kind === 'cafe') cafeExterior(ext, b); else workshopExterior(ext, b);
     // 안: 직접 만든 덩어리(그림자 받지 않음), 멀면 숨김
     const room = new THREE.Group(); room.position.set(b.x, 0, Z0); room.rotation.y = Math.PI; room.name = 'studio-' + b.kind; scene.add(room);
     const inner = new THREE.Group(); room.add(inner);
     interior(inner, b.kind);
-    // 공방: 열린 문짝(안쪽으로 젖혀 벽에 붙음) / 마켓: 닫힌 유리문 + CLOSED 팻말
-    const doorM = b.kind === 'market' ? M('#3e2a1a', { rough: 0.6 }) : M('#7a5030', { rough: 0.75 });
+    // 열린 문짝(안쪽으로 젖혀 벽에 붙음), 카페는 유리 달린 호두나무 문
+    const doorM = b.kind === 'cafe' ? M('#3e2a1a', { rough: 0.6 }) : M('#7a5030', { rough: 0.75 });
     for (const s of [-1, 1]) { const d = new THREE.Group(); d.position.set(s * DW, 0, b.open ? -0.38 : -0.2); d.rotation.y = b.open ? s * 1.45 : 0; inner.add(d); bx(DW - 0.05, DH - 0.05, 0.07, doorM, -s * (DW - 0.05) / 2, (DH - 0.05) / 2, 0, d);
-      if (b.kind === 'market') { const g = new THREE.Mesh(new THREE.PlaneGeometry(DW - 0.4, 1.6), M('#bcd8e8', { rough: 0.05, transparent: true, opacity: 0.35 })); g.position.set(-s * (DW - 0.05) / 2, 2.0, 0.04); d.add(g); } }
+      if (b.kind === 'cafe') { const g = new THREE.Mesh(new THREE.PlaneGeometry(DW - 0.4, 1.6), M('#bcd8e8', { rough: 0.05, transparent: true, opacity: 0.35 })); g.position.set(-s * (DW - 0.05) / 2, 2.0, 0.04); d.add(g); } }
     if (!b.open) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.34), M('#ffffff', { map: signTex('CLOSED', { w: 512, h: 192, bg: ['#7a4e2e', '#5e3b22'], fg: '#fff6dc', size: 110 }), rough: 0.6 })); t.position.set(0, 1.75, -0.12); inner.add(t); }
-    const wood = M(b.kind === 'market' ? '#9a6a42' : '#8a6a44', { rough: 0.7 }), dark = M(b.kind === 'market' ? '#5e3b22' : '#3a2716', { rough: 0.7 }), easW = M('#b08155', { rough: 0.7 });
-    if (b.open) PAIRS.forEach(([cx, cz], pi) => {
+    const wood = M('#8a6a44', { rough: 0.7 }), dark = M('#3a2716', { rough: 0.7 }), easW = M('#b08155', { rough: 0.7 });
+    let cafe = null;
+    if (b.kind === 'cafe') {
+      cafe = cafeInside(inner, { W, IW: W - 0.42, bx, cyl, M, tex, toW: (lx, lz) => toW(b, lx, lz), mkAvatar: makeAvatar });
+      out.seats.push(...cafe.seats); out.colliders.push(...cafe.colliders);
+      const c = toW(b, 0, -D / 2); cafe.near = (x, z) => Math.hypot(x - c.x, z - c.z) < 30;
+      out.cafe = cafe;
+    }
+    if (b.kind === 'workshop') PAIRS.forEach(([cx, cz], pi) => {
       // 바닥 러그
-      const rug = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), M('#ffffff', { map: tex(256, 128, (x, w, h) => { x.fillStyle = b.kind === 'market' ? '#7a2e2a' : '#2f4f6a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#e8d2a8'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20); x.lineWidth = 2; x.strokeRect(22, 22, w - 44, h - 44); x.fillStyle = '#e8d2a8'; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(60 + i * 34, 64); x.lineTo(77 + i * 34, 44); x.lineTo(94 + i * 34, 64); x.lineTo(77 + i * 34, 84); x.fill(); } }), rough: 0.95 }));
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 2.6), M('#ffffff', { map: tex(256, 128, (x, w, h) => { x.fillStyle = '#2f4f6a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#e8d2a8'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20); x.lineWidth = 2; x.strokeRect(22, 22, w - 44, h - 44); x.fillStyle = '#e8d2a8'; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(60 + i * 34, 64); x.lineTo(77 + i * 34, 44); x.lineTo(94 + i * 34, 64); x.lineTo(77 + i * 34, 84); x.fill(); } }), rough: 0.95 }));
       rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0.03, cz); inner.add(rug);
       for (let si = 0; si < 2; si++) {
         const sd = si ? 1 : -1, lx = cx + sd * 1.8, lz = cz, ry = si ? -Math.PI / 2 : Math.PI / 2; // 서로 마주 봄
@@ -328,10 +341,12 @@ export function buildStudios(statics, scene) {
       }
     });
     const flat = flatten(inner); room.remove(inner); room.add(flat);
+    if (cafe) room.add(cafe.staff.g); // 직원은 합치지 않음(움직임)
     rooms.push(room);
     // 벽(문 자리 비움)
     out.rects.push(...(b.open ? [rectW(b, -W - 0.1, -DW, -0.42, 0.06), rectW(b, DW, W + 0.1, -0.42, 0.06)] : [rectW(b, -W - 0.1, W + 0.1, -0.42, 0.06)]), rectW(b, -W - 0.1, -W + 0.4, -D - 0.1, 0), rectW(b, W - 0.4, W + 0.1, -D - 0.1, 0), rectW(b, -W, W, -D - 0.1, -D + 0.4));
-    const mid = toW(b, 0, -D / 2 - 2); out.labels.push({ n: b.kind === 'market' ? '마켓' : '공방', x: mid.x, z: mid.z });
+    if (cafe) out.rects.push(rectW(b, CAFE.CX - 0.05, W, CAFE.cas[1] - 0.15, -0.4)); // 카운터·진열장 뒤(직원 칸)는 못 들어감
+    const mid = toW(b, 0, -D / 2 - 2); out.labels.push({ n: b.kind === 'cafe' ? '카페' : '공방', x: mid.x, z: mid.z });
   }
   out.rooms = rooms;
   // 걷기: 문으로만 드나듦(밖은 CITY_WALK 가 잡는다)
