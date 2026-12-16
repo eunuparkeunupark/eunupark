@@ -41,6 +41,12 @@ export function createSplash(scene, low) {
     small(x, y, z, dx, dz) { api.big(x, y, z, dx, dz, 0.35, y); },
     // 배 옆 잔물보라(달리는 동안)
     spray(x, y, z, n = 3) { for (let i = 0; i < n; i++) drop(x + (Math.random() - 0.5), y + 0.1, z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.03 + Math.random() * 0.05, y); },
+    // 뱃머리 물보라(달리는 내내): 속도 v 에 비례해 양옆으로 V 자로 튐, 굽은 곳은 바깥(sideK)으로 더
+    bow(x, y, z, dx, dz, v, sideK = 0) {
+      const lx = -dz, lz = dx, n = Math.min(10, Math.round(v * 0.6));
+      for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, w = 1 + side * sideK, out = (0.8 + Math.random() * 1.6) * v * 0.22 * w;
+        drop(x + dx * 1.9 + lx * side * 0.6, y + 0.15, z + dz * 1.9 + lz * side * 0.6, lx * side * out + dx * v * 0.5, 1.2 + Math.random() * v * 0.32 * w, lz * side * out + dz * v * 0.5, 0.035 + Math.random() * 0.06, y - 0.2); }
+    },
     update(dt) {
       let k = 0;
       for (const d of D) {

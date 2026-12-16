@@ -509,3 +509,51 @@ export function screams(x, y, z, n = 4, vol = 1) {
     o.connect(f).connect(g).connect(p); o.start(t0); v.start(t0); o.stop(t0 + d + 0.05); v.stop(t0 + d + 0.05);
   }
 }
+// 범퍼카 쿵: 고무 퉁 + 천장 그물 불꽃 지직
+export function bump(x, y, z, k = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 2, 50, 1.2), t = AC.currentTime; tn(p, t, 160, 55, 0.22, 0.7 * k, 'triangle'); nz(p, t, 0.12, 'lowpass', 600, 0.5 * k);
+  nz(p, t + 0.02, 0.09, 'highpass', 5000, 0.18 * k, 0.7);
+}
+// 폭죽: 펑(낮은 쿵, 거리만큼 늦게 오는 건 부르는 쪽이 정함) + 지지직 꼬리
+export function boom(x, y, z, big = 1, crackle = false) {
+  if (!live()) return;
+  const p = panner(x, y, z, 30, 900, 0.6), t = AC.currentTime;
+  tn(p, t, 110, 32, 0.9, 0.9 * big); nz(p, t, 0.7, 'lowpass', 420, 0.8 * big);
+  if (crackle) for (let i = 0; i < 14; i++) nz(p, t + 0.25 + Math.random() * 1.2, 0.03, 'highpass', 3000 + Math.random() * 3000, 0.12 * big, 1);
+}
+// 폭죽 쏘아 올림: 휘이익
+export function whistle(x, y, z) {
+  if (!live()) return;
+  const p = panner(x, y, z, 20, 600, 0.7), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(700, t + 1.4);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+  o.connect(g).connect(p); o.start(t); o.stop(t + 1.45); nz(p, t, 1.3, 'bandpass', 2500, 0.05, 2);
+}
+// 귀신의 집: kind = 'scream' 귀신 비명 | 'slam' 문 쾅 | 'creak' 삐걱 | 'heart' 심장 | 'laugh' 낮은 웃음 | 'sting' 깜짝 화음
+export function scare(x, y, z, kind = 'sting', vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 1.5, 40, 1.2), t = AC.currentTime;
+  if (kind === 'slam') { tn(p, t, 90, 35, 0.5, 1.0 * vol); nz(p, t, 0.4, 'lowpass', 900, 1.0 * vol); nz(p, t + 0.02, 0.6, 'bandpass', 300, 0.4 * vol, 3); return; }
+  if (kind === 'heart') { for (const d of [0, 0.28, 0.9, 1.18]) tn(p, t + d, 70, 38, 0.18, 0.9 * vol); return; }
+  if (kind === 'creak') { const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.linearRampToValueAtTime(260, t + 0.6); o.frequency.linearRampToValueAtTime(90, t + 1.3); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 6; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3); o.connect(f).connect(g).connect(p); o.start(t); o.stop(t + 1.35); return; }
+  if (kind === 'laugh') { for (let i = 0; i < 6; i++) { const t0 = t + i * 0.22; const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140 - i * 6, t0); o.frequency.exponentialRampToValueAtTime(90, t0 + 0.18); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.2 * vol, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.19); const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; o.connect(f).connect(g).connect(p); o.start(t0); o.stop(t0 + 0.2); } return; }
+  if (kind === 'scream') { const o = AC.createOscillator(), v = AC.createOscillator(), vg = AC.createGain(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(900, t); o.frequency.linearRampToValueAtTime(1500, t + 0.15); o.frequency.exponentialRampToValueAtTime(500, t + 1.1); v.frequency.value = 9; vg.gain.value = 60; v.connect(vg).connect(o.frequency); f.type = 'bandpass'; f.frequency.value = 1600; f.Q.value = 1.5; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35 * vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); o.connect(f).connect(g).connect(p); o.start(t); v.start(t); o.stop(t + 1.15); v.stop(t + 1.15); nz(p, t, 0.9, 'bandpass', 2500, 0.25 * vol, 0.8); return; }
+  // sting: 날카로운 불협 화음 + 쿵
+  for (const f0 of [311, 330, 466, 622]) { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = f0; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09 * vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); o.connect(g).connect(p); o.start(t); o.stop(t + 1.25); }
+  tn(p, t, 80, 30, 0.5, 0.9 * vol);
+}
+// 귀신의 집 안 웅웅(낮은 드론): set(k) 0..1 로 크기, 계속 켜 둠
+let droneN = null;
+export function drone(k) {
+  if (!AC || !master) return;
+  if (!droneN) { if (k <= 0.001) return; const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = 55; o2.frequency.value = 55.7; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); droneN = g; }
+  droneN.gain.setTargetAtTime(0.09 * k, AC.currentTime, 0.4);
+}
+// 바람 쌩(드롭·바이킹 탄 사람): set(k) 0..1
+let windN = null;
+export function rush(k) {
+  if (!AC || !master) return;
+  if (!windN) { if (k <= 0.001) return; const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); windN = { g, f }; }
+  windN.g.gain.setTargetAtTime(0.35 * k, AC.currentTime, 0.08); windN.f.frequency.setTargetAtTime(500 + 1500 * k, AC.currentTime, 0.1);
+}
