@@ -1,0 +1,60 @@
+// 새 건물(의회 내부·도서관·꽃집·볼링장)이 같이 쓰는 도구: 텍스처·상자·재질, 건물 local ↔ 세계 좌표, 걷기 제한·카메라 상자.
+// 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄).
+import * as THREE from 'three';
+import { mk } from './gfx.js';
+
+export const tex = (w, h, draw, rep) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+};
+export const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, ...(o.map ? { map: o.map } : {}),
+  ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.side ? { side: o.side } : {}),
+  ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: false } : {}), ...(o.tm === false ? { toneMapped: false } : {}) });
+export const box = (p, w, h, d, m, x, y, z) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
+export const cyl = (p, rt, rb, h, m, x, y, z, seg = 16) => { const o = mk(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); p.add(o); return o; };
+export const plane = (p, w, h, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; p.add(o); return o; };
+export const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+// 글자 텍스처(가운데 정렬). font 예: '700 120px "Space Grotesk", Inter, sans-serif'
+export const textTex = (t, { w = 1024, h = 192, font, color = '#fff', bg = null, stroke = null, sw = 0, italic = false, align = 'center', x0 = null } = {}) => tex(w, h, (x) => {
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, w, h); }
+  x.font = font; x.textAlign = align; x.textBaseline = 'middle';
+  const px = x0 ?? (align === 'center' ? w / 2 : 24);
+  if (stroke) { x.lineJoin = 'round'; x.strokeStyle = stroke; x.lineWidth = sw; x.strokeText(t, px, h / 2 + 4); }
+  x.fillStyle = color; x.fillText(t, px, h / 2 + 4);
+});
+// 빛나는 점(촛불·전구) 텍스처
+export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+
+// 건물 하나의 좌표계 + 걷기·카메라
+export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
+  const sx = rot ? -1 : 1;
+  const toW = (lx, lz) => ({ x: x + sx * lx, z: Z0 + sx * lz });
+  const toL = (wx, wz) => ({ lx: sx * (wx - x), lz: sx * (wz - Z0) });
+  const rectW = (lx0, lx1, lz0, lz1) => { const a = toW(lx0, lz0), b = toW(lx1, lz1); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; };
+  const ryW = (lry) => lry + (rot ? Math.PI : 0); // local 방향 → 세계 방향(rotation.y)
+  const F = { toW, toL, rectW, ryW, W, D, x, Z0, rot };
+  // 벽: 앞(문 자리 비움)·옆·뒤
+  F.wallRects = () => {
+    const out = [], ds = [...doors].sort((a, b) => a.lx - b.lx); let a = -W - 0.1;
+    for (const d of ds) { out.push(rectW(a, d.lx - d.hw, -0.42, 0.25)); a = d.lx + d.hw; }
+    out.push(rectW(a, W + 0.1, -0.42, 0.25), rectW(-W - 0.1, -W + 0.4, -D - 0.1, 0), rectW(W - 0.4, W + 0.1, -D - 0.1, 0), rectW(-W, W, -D - 0.1, -D + 0.4));
+    return out;
+  };
+  F.inDoor = (lx) => doors.some((d) => Math.abs(lx - d.lx) < d.hw - 0.3);
+  // 앞 인도(lz 0.3..1.6)와 안쪽만 걷게: 문으로만 드나듦. 이 건물 일이면 true
+  F.clampWalk = (P) => {
+    const L = toL(P.x, P.z);
+    if (L.lz >= 1.6 || Math.abs(L.lx) > W + 0.6 || L.lz < -D - 1) return false;
+    let { lx, lz } = L; const inD = F.inDoor(lx);
+    if (lz < 0.3) {
+      if (inD || lz < -0.6) { lx = Math.max(-(W - 0.75), Math.min(W - 0.75, lx)); lz = Math.max(-(D - 0.8), Math.min(lz, inD ? 0.3 : -0.9)); }
+      else lz = 0.3;
+    }
+    const w = toW(lx, lz); P.x = w.x; P.z = w.z; return true;
+  };
+  F.inside = (wx, wz) => { const L = toL(wx, wz); return L.lz < -0.6 && L.lz > -D && Math.abs(L.lx) < W; };
+  F.camBox = (wx, wz) => F.inside(wx, wz) ? { ...rectW(-(W - 0.55), W - 0.55, -(D - 0.6), -0.8), ceil } : null;
+  return F;
+}

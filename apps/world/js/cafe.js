@@ -1,4 +1,4 @@
-// 카페(옛 마켓 자리, studio.js 의 STUDIOS[0]): 갈색 톤 실내, 왼쪽·가운데 둥근 테이블 6개(등 없는 의자 둘씩),
+// 카페(옛 마켓 자리, studio.js 의 STUDIOS[0]): 갈색 톤 실내, 왼쪽·가운데 둥근 테이블 12개(등 없는 의자 둘씩),
 // 오른쪽에 유리 진열장(빵·디저트 두 칸) + 초록 카운터 + 초록 멜빵 직원.
 // 진열장·카운터 위 음료를 클릭하면 아래 장보기 목록(#cafeCart)에 담기고, 카운터 앞에서 Shift = 주문하기 → 바로 트레이가 손에.
 // 트레이를 든 채 테이블 의자에 앉으면 트레이가 테이블에 놓이고, 앉은 채 Shift 로 하나씩 세 입에 먹는다(음료는 세 모금).
@@ -13,7 +13,7 @@ export const MENU = [
   { k: 'americano', n: '아메리카노', p: 4000, drink: true }, { k: 'latte', n: '카페 라떼', p: 4500, drink: true }, { k: 'cocoa', n: '핫초코', p: 4500, drink: true },
 ];
 const byK = new Map(MENU.map((m) => [m.k, m]));
-const MAXN = 6;
+const MAXN = 6, BITES = 5; // 한 번에 한 입, 다섯 입(음료는 다섯 모금)
 
 // ── 음식 모델(실제 크기, m). userData.bite(n): n 입(0..3) 먹은 모양 ──
 const mats = new Map();
@@ -59,9 +59,16 @@ function food(k) {
     top = 0.084;
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  // 한 입마다 끝에서부터 베어 낸다: 몸통을 x 로 줄이고(왼쪽 끝 고정) 베인 자리에 속살 색 둥근 자국 셋
+  const bb = new THREE.Box3().setFromObject(body), x0 = bb.min.x, x1 = bb.max.x, hy = Math.max(0.01, bb.max.y - bb.min.y), hz = Math.max(0.02, bb.max.z - bb.min.z);
+  const crumb = { croissant: '#f3d79c', baguette: '#f1d7a2', loaf: '#f3e2bd', muffin: '#e2bd88', glazed: '#efd4a0', choco: '#efd4a0', cake: '#f3dfb4', cookie: '#d9a868' }[k] || '#f0dcb0';
+  const notch = new THREE.Group(); g.add(notch); notch.visible = false;
+  if (!liquid && !bb.isEmpty()) for (let i = 0; i < 3; i++) { const r = Math.min(hy, hz) * 0.42; const c = mk(new THREE.SphereGeometry(r, 10, 8), S(crumb, 0.95)); c.scale.set(0.35, 1, 1); c.position.set(0, bb.min.y + hy * (0.45 + (i % 2) * 0.1), (i - 1) * hz * 0.28); notch.add(c); }
   g.userData.bite = (n) => {
-    if (liquid) { liquid.position.y = top - Math.min(3, n) * 0.022; liquid.visible = n < 3; return; }
-    const s = n >= 3 ? 0 : 1 - n * 0.28; body.scale.setScalar(Math.max(0.001, s)); body.visible = n < 3;
+    if (liquid) { liquid.position.y = top - Math.min(BITES, n) / BITES * 0.066; liquid.visible = n < BITES; return; }
+    const f = Math.max(0.001, 1 - n / BITES); body.visible = n < BITES;
+    body.scale.x = f; body.position.x = x0 * (1 - f);
+    notch.visible = n > 0 && n < BITES; notch.position.x = x0 + (x1 - x0) * f - 0.002;
   };
   return g;
 }
@@ -87,7 +94,7 @@ function makeTray(items) {
 }
 
 // ── 실내(studio.js 가 부름): 테이블·의자·진열장·카운터·뒤 선반. 좌석·충돌·진열 위치를 돌려준다 ──
-export const CAFE = { tables: [[-7.2, -5.6], [-3.2, -5.6], [0.8, -5.6], [-7.2, -11.4], [-3.2, -11.4], [0.8, -11.4]], CX: 6.2, counter: [-5.6, -8.0], cas: [-8.2, -12.8] };
+export const CAFE = { tables: [-4.4, -8.8, -13.2].flatMap((z) => [-7.9, -4.75, -1.6, 1.55].map((x) => [x, z])), CX: 6.2, counter: [-5.6, -8.0], cas: [-8.2, -12.8] };
 const TAB_R = 0.56, STOOL = 0.95, TOP = 0.76;
 export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, mkAvatar }) {
   const out = { seats: [], colliders: [], rects: [], picks: [], trayAt: new Map(), staff: null, counter: null };
@@ -157,7 +164,7 @@ export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, mkAvatar }) {
   { const m = new THREE.Group(); m.position.set(IW - 0.35, 1.0, -8.2); inner.add(m); bx(0.42, 0.42, 0.6, steel, 0, 0.21, 0, m); bx(0.44, 0.06, 0.62, M('#2a2a2a', { rough: 0.4 }), 0, 0.44, 0, m); bx(0.06, 0.1, 0.5, M('#3b2618'), -0.24, 0.3, 0, m);
     for (const z of [-0.15, 0.15]) { cyl(0.03, 0.03, 0.06, M('#2a2a2a', { metal: 0.6, rough: 0.3 }), -0.25, 0.18, z, m, 10); } cyl(0.05, 0.05, 0.12, M('#fbf8f1', { rough: 0.4 }), -0.18, 0.06, 0, m, 12); }
   for (let i = 0; i < 10; i++) { const y = i < 5 ? 1.72 : 2.22, z = -7.2 - (i % 5) * 1.1; cyl(0.07, 0.07, 0.22, new THREE.MeshStandardMaterial({ color: '#d8ecf2', roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false }), IW - 0.16, y + 0.11, z, inner, 12); cyl(0.06, 0.06, 0.16, M(i % 2 ? '#4a2a14' : '#6e4024', { rough: 0.9 }), IW - 0.16, y + 0.09, z, inner, 10); cyl(0.072, 0.072, 0.03, M('#c9a45a', { metal: 0.6, rough: 0.35 }), IW - 0.16, y + 0.235, z, inner, 12); }
-  for (let i = 0; i < 6; i++) { const f = food(['americano', 'latte', 'cocoa'][i % 3]); f.userData.bite(3); f.position.set(IW - 0.2, 1.0, -10.6 - i * 0.32); inner.add(f); }
+  for (let i = 0; i < 6; i++) { const f = food(['americano', 'latte', 'cocoa'][i % 3]); f.userData.bite(BITES); f.position.set(IW - 0.2, 1.0, -10.6 - i * 0.32); inner.add(f); }
   { const mb = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.6), M('#ffffff', { map: menuTex(tex), rough: 0.9 })); mb.rotation.y = -Math.PI / 2; mb.position.set(IW - 0.04, 3.3, -9.0); inner.add(mb); bx(0.05, 1.75, 3.55, dark, IW - 0.02, 3.3, -9.0, inner); }
   // 직원(초록 멜빵): 카운터 뒤, 손님 쪽(-lx)을 봄
   const staff = mkAvatar({ seed: 'cf-staff', look: { hs: 0, hc: 2, top: 1, tc: 5, bot: 2, bc: 4, bd: 0, ow: 0, ew: 0 } });
@@ -237,18 +244,18 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
   function onSit(id) {
     if (!tray) return;
     if (id && inside.trayAt.has(id)) { tray.s = id; send(); return; }
-    if (!id && tray.s) { tray.s = null; tray.e = -1; if (tray.b.every((n) => n >= 3)) setTray(null); else send(); }
+    if (!id && tray.s) { tray.s = null; tray.e = -1; if (tray.b.every((n) => n >= BITES)) setTray(null); else send(); }
   }
-  const nextMeal = () => (tray && tray.s ? tray.b.findIndex((n) => n < 3) : -1);
+  const nextMeal = () => (tray && tray.s ? tray.b.findIndex((n) => n < BITES) : -1);
   const canEat = () => !!(tray && tray.s && P.sit === tray.s && nextMeal() >= 0);
   function eatStart() { const i = nextMeal(); if (i < 0) return false; tray.e = i; send(); return true; }
   function bite() { // 한 입(트레이 먹기 중 main 이 부름). 다 먹으면 false
     if (!tray || tray.e < 0) return false;
-    const i = tray.e; tray.b[i] = Math.min(3, tray.b[i] + 1);
+    const i = tray.e; tray.b[i] = Math.min(BITES, tray.b[i] + 1);
     const m = tray.g.userData.meals[i]; m.f.userData.bite(tray.b[i]);
     m.f.getWorldPosition(v); (byK.get(tray.it[i])?.drink ? sound.splash : sound.crunch)?.(v.x, v.y, v.z, 0.18);
-    if (tray.b[i] >= 3) tray.e = -1;
-    send(); return tray.b[i] < 3;
+    if (tray.b[i] >= BITES) tray.e = -1;
+    send(); return tray.b[i] < BITES;
   }
   function eatEnd() { if (tray && tray.e >= 0) { tray.e = -1; send(); } }
 
@@ -256,7 +263,7 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
     if (m.t !== 'cafe') return;
     const r = remote.get(uid);
     if (!Array.isArray(m.it) || !m.it.length) { if (r) { drop(r); remote.delete(uid); } return; }
-    const it = m.it.slice(0, MAXN).filter((k) => byK.has(k)), b = it.map((_, i) => Math.max(0, Math.min(3, (m.b || [])[i] | 0))), key = it.join(',');
+    const it = m.it.slice(0, MAXN).filter((k) => byK.has(k)), b = it.map((_, i) => Math.max(0, Math.min(BITES, (m.b || [])[i] | 0))), key = it.join(',');
     const s = typeof m.s === 'string' && inside.trayAt.has(m.s) ? m.s : null, e = Number.isInteger(m.e) && m.e < it.length ? m.e : -1;
     let t = r; if (!t || t.key !== key) { drop(r); t = build({ it, b, s, e }); t.key = key; remote.set(uid, t); }
     for (let i = 0; i < it.length; i++) if (t.b[i] !== b[i]) { if (b[i] > t.b[i]) { t.g.userData.meals[i].f.getWorldPosition(v); (byK.get(it[i]).drink ? sound.splash : sound.crunch)?.(v.x, v.y, v.z, 0.18); } t.b[i] = b[i]; t.g.userData.meals[i].f.userData.bite(b[i]); }

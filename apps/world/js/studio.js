@@ -12,10 +12,11 @@ import { tmat } from './v/tex.js';
 import { flatten } from './aquarium.js';
 import { makeAvatar } from './avatar.js';
 import { cafeInside, CAFE } from './cafe.js';
+import { lotMid } from './lots.js';
 
 const BZ = PARK.z1 + 24, Z0 = BZ + 0.5;
 const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
-export const STUDIOS = [{ kind: 'cafe', x: -120, open: true }, { kind: 'workshop', x: -96, open: true }]; // 카페(cafe.js)·공방
+export const STUDIOS = [{ kind: 'cafe', x: lotMid('cafe'), open: true }, { kind: 'workshop', x: lotMid('workshop'), open: true }]; // 카페(cafe.js)·공방
 export const STUDIO_SPAN = [-131, -85]; // city.js 가 남쪽 줄에서 비우는 x 범위
 const PAIRS = [[-6.3, -6.0], [0, -6.0], [6.3, -6.0], [-6.3, -12.8], [0, -12.8], [6.3, -12.8]]; // 공방 이젤 쌍 6개
 const COLORS = ['#1a1a1a', '#ffffff', '#e0301e', '#f28c28', '#f2c230', '#3fae4a', '#2f7fd0', '#8e3fc0', '#f2c9a5', '#8a5634'];
@@ -187,7 +188,8 @@ function workshopExterior(ext, b) {
   // 반목조: 세로 기둥·가로 들보·창 사이 X 가새
   const fz = 0.05;
   for (const x of [-W + 0.15, -7.65, -3.75, -DW - 0.12, DW + 0.12, 3.75, 7.65, W - 0.15]) ext.add(bx(0.26, H - 0.6, 0.12, beam, x, 0.6 + (H - 0.6) / 2, fz));
-  ext.add(bx(2 * W, 0.26, 0.14, beam, 0, 0.66, fz), bx(2 * W, 0.24, 0.14, beam, 0, 3.4, fz), bx(2 * W, 0.28, 0.14, beam, 0, H - 0.14, fz));
+  for (const s of [-1, 1]) ext.add(bx(W - DW - 0.12, 0.26, 0.14, beam, s * (W + DW + 0.12) / 2, 0.66, fz)); // 아래 들보는 문 자리를 비움(문 앞 턱 없음)
+  ext.add(bx(2 * W, 0.24, 0.14, beam, 0, 3.4, fz), bx(2 * W, 0.28, 0.14, beam, 0, H - 0.14, fz));
   for (const [x0, x1] of [[-W + 0.15, -7.65], [-3.75, -DW - 0.12], [DW + 0.12, 3.75], [7.65, W - 0.15]]) for (const [y0, y1] of [[0.78, 3.28], [3.52, H - 0.28]]) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
     for (const s of [-1, 1]) { const o = bx(L, 0.16, 0.1, beam, cx, cy, fz - 0.01); o.rotation.z = s * a; ext.add(o); }

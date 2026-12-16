@@ -12,7 +12,7 @@ import { makeAvatar } from './avatar.js';
 import * as S from './sealife.js';
 
 const BX = PARK.x1 + 24; // city.js 의 빌딩 앞면(인도 5 + 차도 14 + 인도 5)
-export const AQ = { x: -(BX + 0.5), z: 0, ry: Math.PI / 2, W: 17, D: 40, H: 9 };
+export const AQ = { x: -(BX + 0.5), z: 0, ry: Math.PI / 2, W: 17, D: 52, H: 13.5 };
 export const aqLocal = (x, z) => ({ lx: AQ.z - z, lz: x - AQ.x });
 export const aqWorld = (lx, lz) => ({ x: AQ.x + lz, z: AQ.z - lx });
 const L2W = (x0, x1, z0, z1) => ({ x0: AQ.x + z0, x1: AQ.x + z1, z0: AQ.z - x1, z1: AQ.z - x0 });
@@ -21,10 +21,10 @@ const BZ = PARK.z1 + 24;
 // 공원 밖에서 걸을 수 있는 곳: 건물 앞면까지(울타리는 map.js 의 문 틈 있는 rects)
 export const CITY_WALK = { x0: -(BX - 0.6), x1: BX - 0.6, z0: -(BZ - 0.6), z1: BZ - 0.6 }; // 세계 z 로 이 안이면 건물 자리(city.js 가 이 줄을 비운다)
 
-const Y0 = 0.5, YT = 5.6, YW = 5.2, CEIL = 6.2, DOOR = 2.2;
+const Y0 = 0.5, YT = 8.4, YW = 7.8, CEIL = 9.3, DOOR = 2.2; // 층고 1.5배
 // 물은 ㄷ자 한 덩어리: 왼쪽 팔(바다)·안쪽(산호초)·오른쪽 팔(해파리)이 이어진다. 유리는 모서리를 둥글린 통유리 한 줄
 // 구역(동물이 머무는 상자 x0..z1, 유리 위치 gx 와 유리 범위 g)
-const HX = 9, BACK = -31, OUTX = 16.4, OUTZ = -39.4, NOOK = -4.2, LEFT_END = -1;
+const HX = 9, BACK = -43, OUTX = 16.4, OUTZ = -51.4, NOOK = -4.2, LEFT_END = -1;
 const TANKS = {
   ocean: { x0: -OUTX, x1: -HX, z0: BACK, z1: LEFT_END, gx: 'x1', g: [BACK, LEFT_END], name: 'OCEAN' },
   reef: { x0: -OUTX, x1: OUTX, z0: OUTZ, z1: BACK, gx: 'z1', g: [-HX, HX], name: 'CORAL REEF' },
@@ -92,7 +92,7 @@ function flatStrip(pts, y, d0, d1, col) {
 // ㄷ자 물 바닥·수면 모양(위에서 본 다각형): 바깥 벽 선 + 유리 선(거꾸로)
 const OUT_LINE = roundLine([[-OUTX, LEFT_END], [-OUTX, OUTZ], [OUTX, OUTZ], [OUTX, NOOK]], 3.0);
 const GLASS_LINE = roundLine([[-HX, LEFT_END], [-HX, BACK], [HX, BACK], [HX, NOOK]], 1.6);
-const MID_LINE = roundLine([[-12.7, -2.6], [-12.7, -35.2], [12.7, -35.2], [12.7, -6.2]], 3.4, 0.5);
+const MID_LINE = roundLine([[-12.7, -2.6], [-12.7, -47.2], [12.7, -47.2], [12.7, -6.2]], 3.4, 0.5);
 function uShape() {
   const sh = new THREE.Shape(), poly = [...OUT_LINE, ...[...GLASS_LINE].reverse()];
   poly.forEach(([x, z], i) => (i ? sh.lineTo(x, -z) : sh.moveTo(x, -z)));
@@ -103,7 +103,7 @@ const ZC = { ocean: ['#8fd0f2', '#164f8c'], reef: ['#86dcea', '#1f7aa6'], jelly:
 const ZCc = Object.fromEntries(Object.entries(ZC).map(([k, [a, b]]) => [k, [new THREE.Color(a), new THREE.Color(b)]]));
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function zoneColor(x, z, v) { // v: 0 아래, 1 위
-  const side = x < 0 ? ZCc.ocean : ZCc.jelly, k = smooth(-27, -35, z), c = new THREE.Color();
+  const side = x < 0 ? ZCc.ocean : ZCc.jelly, k = smooth(-39, -47, z), c = new THREE.Color();
   const top = side[0].clone().lerp(ZCc.reef[0], k), bot = side[1].clone().lerp(ZCc.reef[1], k);
   return c.copy(bot).lerp(top, v * v * 0.85);
 }
@@ -320,7 +320,7 @@ export function buildAquarium(statics, scene) {
   const coveT = tex(64, 512, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.strokeStyle = '#9fdcff'; x.lineWidth = 10; x.beginPath(); for (let y = 0; y <= h; y += 4) { const xx = w / 2 + Math.sin(y / 34) * w * 0.28; y ? x.lineTo(xx, y) : x.moveTo(xx, y); } x.stroke(); });
   coveT.wrapT = THREE.RepeatWrapping; coveT.repeat.set(1, 5);
   const coveM = new THREE.MeshBasicMaterial({ map: coveT, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 });
-  for (const x of [-4.5, 0, 4.5]) { const c = plane(0.9, 28, coveM); c.rotation.x = Math.PI / 2; c.position.set(x, CEIL - 0.02, -16.5); inner.add(c); }
+  for (const x of [-4.5, 0, 4.5]) { const c = plane(0.9, 40, coveM); c.rotation.x = Math.PI / 2; c.position.set(x, CEIL - 0.02, -22.5); inner.add(c); }
   const liningM = new THREE.MeshStandardMaterial({ color: '#142a45', roughness: 0.85 });
   for (const s of [-1, 1]) { const p = plane(W - DOOR - 0.4, CEIL, liningM); p.rotation.y = Math.PI; p.position.set(s * (W + DOOR - 0.4) / 2, CEIL / 2, -0.41); inner.add(p); }
   { const p = plane(DOOR * 2, CEIL - 3.4, liningM); p.rotation.y = Math.PI; p.position.set(0, 3.4 + (CEIL - 3.4) / 2, -0.41); inner.add(p); }
@@ -354,7 +354,7 @@ export function buildAquarium(statics, scene) {
   const sandT = tex(128, 128, (x, w, h) => { x.fillStyle = '#e9d9a8'; x.fillRect(0, 0, w, h); const r = rng(8); for (let i = 0; i < 900; i++) { x.fillStyle = r() < 0.5 ? 'rgba(160,130,80,.25)' : 'rgba(255,255,255,.3)'; x.fillRect(r() * w, r() * h, 2, 2); } }); sandT.wrapS = sandT.wrapT = THREE.RepeatWrapping; sandT.repeat.set(0.4, 0.4);
   { // 모래: 해파리 팔 쪽은 어둡게(정점 색)
     const g = uGeo.clone(), p = g.attributes.position, c = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = x > 0 ? (1 - smooth(-27, -35, z)) * smooth(2, 9, x) : 0, v = 1 - k * 0.62; c[i * 3] = v * (1 - k * 0.1); c[i * 3 + 1] = v; c[i * 3 + 2] = v + k * 0.1; }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = x > 0 ? (1 - smooth(-39, -47, z)) * smooth(2, 9, x) : 0, v = 1 - k * 0.62; c[i * 3] = v * (1 - k * 0.1); c[i * 3 + 1] = v; c[i * 3 + 2] = v + k * 0.1; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const sand = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: sandT, roughness: 1, vertexColors: true, emissive: '#ffffff', emissiveMap: sandT, emissiveIntensity: 0.22 })); sand.position.y = Y0 + 0.05; inner.add(sand);
   }
@@ -516,7 +516,7 @@ export function buildAquarium(statics, scene) {
 
   // ── 충돌(세계 좌표 상자) ──
   const rects = [
-    L2W(-16.8, -HX + 0.12, -40.2, -0.3), L2W(-16.8, 16.8, -40.2, BACK + 0.12), L2W(HX - 0.12, 16.8, -40.2, NOOK + 0.12), // 물·유리
+    L2W(-16.8, -HX + 0.12, -52.2, -0.3), L2W(-16.8, 16.8, -52.2, BACK + 0.12), L2W(HX - 0.12, 16.8, -52.2, NOOK + 0.12), // 물·유리
     L2W(16.4, 17.6, NOOK, -0.3), L2W(-17.6, -DOOR, -0.45, 0.3), L2W(DOOR, 17.6, -0.45, 0.3), // 직원 칸 벽·앞벽
     L2W(10.15, 16.8, NOOK, -0.45), // 카운터 + 직원 칸(손님은 못 들어감)
     ...BENCH.map(([x, z, a]) => (a === 'x' ? L2W(x - 1.7, x + 1.7, z - 0.35, z + 0.35) : L2W(x - 0.35, x + 0.35, z - 1.7, z + 1.7))),
@@ -524,7 +524,7 @@ export function buildAquarium(statics, scene) {
     ...[-1, 1].map((sd) => L2W(sd * 7.2 - 1.1, sd * 7.2 + 1.1, 0.9, 1.8)), // 바깥 화분
   ];
   const hallBox = L2W(-HX + 0.3, HX - 0.3, BACK + 0.3, -0.6), nookBox = L2W(-HX + 0.3, 16.1, NOOK + 0.2, -0.6);
-  const insideL = (lx, lz) => lz < -0.3 && lz > -40.2 && Math.abs(lx) < 16.8;
+  const insideL = (lx, lz) => lz < -0.3 && lz > -52.2 && Math.abs(lx) < 16.8;
 
   // ── 상태 ──
   let greetAt = 0, waveT = 0, k = 0, shown = true, lastSay = -1;
@@ -554,7 +554,7 @@ export function buildAquarium(statics, scene) {
       const L = aqLocal(P.x, P.z);
       if (!(L.lz < 1.6 && Math.abs(L.lx) < 17.6)) return false;
       let { lx, lz } = L;
-      if (lz < 0.2) { lx = Math.max(-16.4, Math.min(16.4, lx)); lz = Math.max(-39.6, lz); }
+      if (lz < 0.2) { lx = Math.max(-16.4, Math.min(16.4, lx)); lz = Math.max(-51.6, lz); }
       const w = aqWorld(lx, lz); P.x = w.x; P.z = w.z; return true;
     },
     inside: (x, z) => { const L = aqLocal(x, z); return insideL(L.lx, L.lz); },

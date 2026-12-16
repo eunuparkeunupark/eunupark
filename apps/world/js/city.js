@@ -10,9 +10,8 @@ import { tmat, glass } from './v/tex.js';
 import { brick, stone as stoneM, plain as plainM, box, windowUnit, doorway, storefront, SHOP_KINDS } from './facade.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
-import { AQ_HALF } from './aquarium.js';
-import { STUDIO_SPAN } from './studio.js';
-import { REST_SPAN } from './restaurant.js';
+import { NOW } from './daytime.js';
+import { freeSegs, fillSeg, lotMid, nearLot } from './lots.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -21,6 +20,7 @@ const CR = 8;                                       // 모퉁이 안쪽 반지�
 // 신호 주기 50초(모두 같은 시계): 0~18 사람 건넘·차 빨강, 18~48 차 초록, 48~50 노랑
 export const SIG_T = 50;
 export const sigPhase = (now = Date.now() / 1000) => ((now % SIG_T) + SIG_T) % SIG_T;
+export const carLight = (ph = sigPhase()) => (ph < 18 ? 'R' : ph >= 48 ? 'Y' : 'G'); // 차량 신호(보행 빨강은 차가 R 이 아닐 때)
 // 행인이 걷는 줄: 바깥 인도(빌딩 앞)·안쪽 인도(울타리 밖)
 export const STREET = { OX: BX - 1.0, OZ: BZ - 1.0, IX: PARK.x1 + 2.2, IZ: PARK.z1 + 2.2 };
 
@@ -145,19 +145,55 @@ export function buildCity(scene, statics) {
   const streetLamp = (x, z) => { colliders.push({ x, z, r: 0.16 }); add(at(mk(new THREE.CylinderGeometry(0.07, 0.1, 5.5, 8), post), x, 2.75, z)); add(at(mk(new THREE.BoxGeometry(0.3, 0.2, 0.5), post), x, 5.5, z)); };
   for (let t = -150; t <= 150; t += 12) {
     for (const s of [-1, 1]) {
-      if (Math.abs(t) > 4) { if (!(s < 0 && t > REST_SPAN[0] - 1 && t < REST_SPAN[1] + 1)) streetTree(t, s * (BZ - 2.2)); if (Math.abs(t) < BX) streetTree(s * (BX - 2.2), t * 0.8); }
+      if (Math.abs(t) > 4) { if (!nearLot(s < 0 ? 'N' : 'S', t, 3)) streetTree(t, s * (BZ - 2.2)); if (Math.abs(t) < BX && !nearLot(s < 0 ? 'W' : 'E', t * 0.8, 3)) streetTree(s * (BX - 2.2), t * 0.8); }
       if (t % 24 === 0) { streetLamp(t + 6, s * (RZ + ROAD + 0.8)); if (Math.abs(t) < 90) streetLamp(s * (RX + ROAD + 0.8), t * 0.6 + 3); }
     }
   }
-  // 신호등(횡단보도 옆): 램프 재질 셋을 모두가 같이 써서 한 번에 바꾼다(sigPhase 참고)
-  const lamp = ['#d23b2c', '#e8b830', '#3faa4f'].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.15 }));
-  for (const [x, z] of [[-6, -(RZ - 0.5)], [6, RZ - 0.5], [-(RX - 0.5), 6], [RX - 0.5, -6], [6, -(RZ + ROAD + 0.5)], [-6, RZ + ROAD + 0.5], [RX + ROAD + 0.5, 6], [-(RX + ROAD + 0.5), -6]]) {
-    colliders.push({ x, z, r: 0.14 });
-    add(at(mk(new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8), post), x, 1.7, z));
-    add(at(mk(new THREE.BoxGeometry(0.32, 0.9, 0.3), '#2b2d30'), x, 3.6, z));
-    for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), lamp[i]); add(at(l, x + 0.16 * Math.sign(-x || 1), 3.9 - i * 0.28, z)); }
+  // 신호등: 횡단보도 양쪽 끝 기둥마다 차량 신호 둘(도로 양방향에서 오는 차를 봄, 빨강·노랑·초록) + 보행 신호(빨강 하나, 건너편을 봄).
+  // 검은 상자(위가 둥긂) + 차양 + 렌즈(가운데가 밝은 방사형) + 빛무리 스프라이트. 램프·차 정지 모두 carLight() 하나를 따른다.
+  const lensTex = (c) => canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const haloTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+  const LC = { R: '#ff3b2a', Y: '#ffb31f', G: '#2bff7a' };
+  const lens = {}, halo = {};
+  for (const k of ['R', 'Y', 'G', 'P']) {
+    const c = LC[k === 'P' ? 'R' : k];
+    lens[k] = new THREE.MeshStandardMaterial({ map: lensTex(c), color: '#ffffff', emissive: c, emissiveMap: lensTex(c), emissiveIntensity: 0.05, roughness: 0.15, toneMapped: false });
+    halo[k] = new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   }
-  updaters.push((t) => { const ph = sigPhase(), car = ph < 18 ? 0 : ph >= 48 ? 1 : 2; lamp.forEach((m, i) => { m.emissiveIntensity = i === car ? 1.6 : 0.08; }); });
+  const sigM = lit('#121314', { flat: false, rough: 0.45 });
+  const capsule = (h) => { const s = new THREE.Shape(), r = 0.17; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h - r); s.absarc(0, h - r, r, 0, Math.PI, false); s.lineTo(-r, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 12 }); };
+  const capG = { 3: capsule(0.98), 1: capsule(0.42) }, lensG = new THREE.SphereGeometry(0.105, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), hoodG = new THREE.CylinderGeometry(0.135, 0.135, 0.16, 14, 1, true, -Math.PI / 2, Math.PI);
+  // 신호 머리 하나: (x, y, z) 에 놓고 ry 방향(+z local)을 본다. ks = 위에서부터 램프 종류
+  const head = (x, y, z, ry, ks) => {
+    const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
+    const n = ks.length, body = mk(capG[n], sigM); body.position.z = -0.1; g.add(body);
+    ks.forEach((k, i) => {
+      const ly = (n === 1 ? 0.2 : 0.79 - i * 0.29);
+      const l = new THREE.Mesh(lensG, lens[k]); l.rotation.x = Math.PI / 2; l.position.set(0, ly, 0.06); l.scale.set(1, 1, 0.5); g.add(l);
+      const hd = mk(hoodG, sigM); hd.rotation.x = Math.PI / 2; hd.rotation.y = 0; hd.position.set(0, ly + 0.02, 0.17); hd.rotation.z = 0; g.add(hd);
+      const sp = new THREE.Sprite(halo[k]); sp.position.set(0, ly, 0.2); sp.scale.setScalar(0.6); sp.renderOrder = 3; g.add(sp); glowSp.push(sp);
+    });
+    add(g);
+  };
+  const glowSp = [];
+  // 횡단보도 4곳 × 양쪽 끝: [기둥 x, z, 도로 방향 각(차가 오는 두 방향), 건너편을 보는 각]
+  const poles = [];
+  for (const s of [-1, 1]) {
+    poles.push([-6 * s, s * (RZ - 0.6), Math.PI / 2, s > 0 ? 0 : Math.PI], [6 * s, s * (RZ + ROAD + 0.6), Math.PI / 2, s > 0 ? Math.PI : 0]); // 북·남 도로(x 방향)
+    poles.push([s * (RX - 0.6), 6 * s, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2], [s * (RX + ROAD + 0.6), -6 * s, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2]); // 서·동 도로(z 방향)
+  }
+  for (const [x, z, ra, xa] of poles) {
+    colliders.push({ x, z, r: 0.14 });
+    add(at(mk(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 10), sigM), x, 2.3, z));
+    add(at(mk(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), sigM), x, 0.15, z));
+    for (const d of [0, Math.PI]) { const a = ra + d; head(x + Math.sin(a) * 0.16, 3.1, z + Math.cos(a) * 0.16, a, ['R', 'Y', 'G']); }
+    head(x + Math.sin(xa) * 0.14, 2.35, z + Math.cos(xa) * 0.14, xa, ['P']);
+  }
+  updaters.push(() => {
+    const L = carLight(), n = NOW.night || 0, on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R' };
+    for (const k in lens) { lens[k].emissiveIntensity = on[k] ? 2.4 : 0.04; halo[k].opacity = on[k] ? 0.75 + 0.25 * n : 0; }
+    const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc);
+  });
 
   // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). 상점은 큰 건물 1층에 ──
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
@@ -247,53 +283,34 @@ export function buildCity(scene, statics) {
   }
   let shopI = 0;
   const nextShop = () => SHOP_KINDS[shopI++ % SHOP_KINDS.length];
-  // 한 줄(앞면이 공원을 향함). from..to 를 따라 폭을 섞어 채운다
-  function row(axis, sgn, from, to, pick) {
-    let t = from;
-    while (t < to) {
-      const o = pick(t); if (!o) { t += 6; continue; }
-      if (o.skip) { t += o.w; continue; }
-      const c = t + o.w / 2;
+  // 한 줄(앞면이 공원을 향함): lots.js 의 특수 건물 구간을 뺀 빈 구간을 폭을 섞어 빈틈없이 채운다
+  function row(side, wOf, pick) {
+    const axis = side === 'N' || side === 'S' ? 'x' : 'z', sgn = side === 'N' || side === 'W' ? -1 : 1;
+    for (const [a, b] of freeSegs(side)) for (const [t0, t1] of fillSeg(a, b, wOf)) {
+      const w = t1 - t0, c = (t0 + t1) / 2, o = { w, ...pick(c, w) };
       if (o.liveDoor === undefined) o.liveDoor = !!o.shop || (Math.abs(c) < 110 && R() < 0.35);
       if (axis === 'x') building(c, sgn * (BZ + 0.5), sgn > 0 ? Math.PI : 0, o);
       else building(sgn * (BX + 0.5), c, sgn > 0 ? -Math.PI / 2 : Math.PI / 2, o);
-      t += o.w;
     }
   }
   const pickOf = (arr) => arr[Math.floor(R() * arr.length)];
-  // 북쪽: Beacon Hill 타운하우스(망사드 지붕 섞임), State House 자리는 비움. 가운데 근처 두 채는 1층 가게
-  row('x', -1, -170, 170, (t) => {
-    let w = 6 + Math.floor(R() * 3) * 1.4;
-    if (Math.abs(t + w / 2) < 24) return { w, skip: true };
-    const [R0, R1] = REST_SPAN; // 레스토랑 자리(restaurant.js)
-    if (t >= R0 - 3 && t < R1) return { w: Math.max(0.5, R1 - t), skip: true };
-    if (t < R0 && t + w > R0) w = R0 - t;
-    const shop = (Math.abs(t + 40) < 4 || Math.abs(t - 34) < 4) ? nextShop() : null;
-    return { w: shop ? 8.4 : w, n: 3 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.beacon), shop, mansard: !shop && R() < 0.45 };
+  // 북쪽: Beacon Hill 타운하우스(망사드 지붕 섞임). State House·레스토랑·꽃집·볼링장 자리는 lots.js. 가운데 근처 두 채는 1층 가게
+  row('N', (t) => (Math.abs(t + 40) < 4 || Math.abs(t - 70) < 4 ? 8.4 : 6 + Math.floor(R() * 3) * 1.4), (c, w) => {
+    const shop = w > 8 && w < 8.8 && (Math.abs(c + 36) < 4 || Math.abs(c - 74) < 4) ? nextShop() : null;
+    return { n: 3 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.beacon), shop, mansard: !shop && R() < 0.45 };
   });
   stateHouse(add, 0, -(BZ + 0.5));
-  // 남쪽: 석조 중층. 가운데에는 가게가 줄지어 있는 상가 블록(2층), 군데군데 1층 가게
-  row('x', 1, -170, 170, (t) => {
-    if (t >= -42 && t < 6) return { w: 8, n: 2, st: STYLES.mixed[(Math.floor((t + 42) / 8)) % 4], shop: nextShop(), liveDoor: true };
-    const [S0, S1] = STUDIO_SPAN; // 마켓·공방 자리(studio.js)
-    if (t >= S0 - 3 && t < S1) return { w: Math.max(0.5, S1 - t), skip: true };
-    let w = 9 + Math.floor(R() * 3) * 2; if (t < S0 && t + w > S0) w = S0 - t;
-    const shop = Math.abs(t) < 110 && R() < 0.25 ? nextShop() : null;
-    return { w, n: 4 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.stoneMid), shop };
+  // 남쪽: 석조 중층. 가운데에는 가게가 줄지어 있는 상가 블록(2층), 군데군데 1층 가게. 카페·공방·도서관 자리는 lots.js
+  row('S', (t) => (t >= -42 && t < 6 ? 8 : 9 + Math.floor(R() * 3) * 2), (c, w) => {
+    if (c > -42 && c < 6 && w <= 8.5) return { n: 2, st: STYLES.mixed[(Math.floor((c + 42) / 8)) % 4], shop: nextShop(), liveDoor: true };
+    const shop = Math.abs(c) < 110 && w > 8 && R() < 0.25 ? nextShop() : null;
+    return { n: 4 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.stoneMid), shop };
   });
-  // 서쪽: 브라운스톤 줄(베이 창·높은 계단)
-  // 가운데(서문 건너편)는 아쿠아리움 자리(aquarium.js)로 비움
-  row('z', -1, -BZ + 2, BZ - 2, (t) => {
-    const w = 7.6 + Math.floor(R() * 2) * 1.2;
-    if (t + w > -AQ_HALF && t < AQ_HALF && (t > -AQ_HALF - 5)) return { w: Math.max(0.5, AQ_HALF - t), skip: true };
-    return { w: t < -AQ_HALF && t + w > -AQ_HALF ? -AQ_HALF - t : w, n: 4, st: pickOf(R() < 0.75 ? STYLES.brown : STYLES.beacon) };
-  });
+  // 서쪽: 브라운스톤 줄(베이 창·높은 계단). 가운데(서문 건너편)는 아쿠아리움
+  row('W', () => 7.6 + Math.floor(R() * 2) * 1.2, () => ({ n: 4, st: pickOf(R() < 0.75 ? STYLES.brown : STYLES.beacon) }));
   // 동쪽: 4~6층 상가 건물(1층마다 가게) + 흰 교회 첨탑
-  row('z', 1, -BZ + 4, BZ - 4, (t) => {
-    if (Math.abs(t + 46) < 9) { church(add, BX + 6, -46); return { w: 18, skip: true }; }
-    const w = 9 + Math.floor(R() * 3) * 1.5;
-    return { w, n: 4 + Math.floor(R() * 3), st: pickOf(STYLES.mixed), shop: nextShop(), mansard: R() < 0.2 };
-  });
+  church(add, BX + 0.5, lotMid('church'));
+  row('E', () => 9 + Math.floor(R() * 3) * 1.5, (c, w) => ({ n: 4 + Math.floor(R() * 3), st: pickOf(STYLES.mixed), shop: w > 8 ? nextShop() : null, mansard: R() < 0.2 }));
   // 멀리 스카이라인(유리 고층)
   const towerTex = (c1, c2) => canvasTex(128, 256, (x, w, h) => {
     x.fillStyle = c1; x.fillRect(0, 0, w, h);
@@ -355,11 +372,11 @@ export function buildCity(scene, statics) {
   for (const c of cars) c.cs = crossS(c);
   const ahead = (c, s2) => { const d = c.v > 0 ? s2 - c.s : c.s - s2; return ((d % c.P) + c.P) % c.P; };
   updaters.push((t, dt) => {
-    const ph = sigPhase(), red = ph < 18.5 || ph > 48;
+    const L = carLight(), red = L !== 'G';
     for (const c of cars) {
       // 빨간불: 정지선(횡단보도 가운데 3.9m 앞, 차 가운데는 6.5m)까지 남은 거리만큼만 간다(프레임이 느려도 넘지 않게)
       let room = Infinity;
-      if (red) for (const sc of c.cs) { const d = ahead(c, sc); if (d > 5.9 && d < 30) room = Math.min(room, d - 6.5); }
+      if (red) for (const sc of c.cs) { const d = ahead(c, sc); if (d > 5.9 && d < 30 && (L === 'R' || d - 6.5 > 6)) room = Math.min(room, d - 6.5); } // 노랑은 정지선까지 6m 넘게 남은 차만
       for (const o of cars) if (o !== c && o.X === c.X) { const d = ahead(c, o.s); if (d > 0 && d < 30) room = Math.min(room, d - 6.5); }
       room = Math.max(0, room);
       const x0 = c.g.position.x, z0 = c.g.position.z;
@@ -404,7 +421,10 @@ function stateHouse(add, x, z) {
   const wst = { trim: '#f4f1ea', sill: '#efeae0', muntin: true };
   // 몸체: 본관(26×13) + 날개(9×11, 1m 뒤로)
   box(g, 46, B, 25, granite, 0, B / 2, -12, true);
-  box(g, 26, 13, 24, bm, 0, B + 6.5, -12, true);
+  // 본관은 속이 빈 껍데기(안은 statehouse.js): 앞벽(가운데 문 2.4×3.6)·옆·뒤·지붕
+  box(g, 26, 13, 0.4, bm, 0, B + 6.5, -23.8, true); for (const s of [-1, 1]) box(g, 0.4, 13, 24, bm, s * 12.8, B + 6.5, -12, true);
+  box(g, 26, 0.5, 24, bm, 0, B + 12.75, -12, true); box(g, 26, 9.4, 0.4, bm, 0, B + 3.6 + 4.7, -0.2, true);
+  for (const s of [-1, 1]) box(g, 11.8, 3.6, 0.4, bm, s * 7.1, B + 1.8, -0.2, true);
   for (const s of [-1, 1]) box(g, 9, 11, 22, bm, s * 17.5, B + 5.5, -12.5, true);
   // 모서리 퀸: 크고 작은 흰 돌을 번갈아(앞면에서 살짝 나옴)
   const quoins = (cx, y0, y1, zf, dir) => { for (let y = y0, i = 0; y + 0.45 <= y1; y += 0.5, i++) { const w = i % 2 ? 0.55 : 0.85; box(g, w, 0.44, 0.1, white, cx - dir * w / 2, y + 0.22, zf + 0.05); } };
@@ -436,7 +456,8 @@ function stateHouse(add, x, z) {
   // 1층 아치 회랑(7칸): 기둥 + 아치 위 벽(아치 모양 구멍), 안쪽은 어두운 그늘
   const AW = 20, n = 7, bw = AW / n, pier = 0.7, ar = (bw - pier) / 2, h0 = B + 3.0;
   box(g, AW + 0.7, B, 2.5, granite, 0, B / 2, 1.75, true); // 회랑 바닥
-  box(g, AW, 4.4, 0.1, dark, 0, B + 2.2, 0.05);
+  for (const s of [-1, 1]) box(g, AW / 2 - 1.2, 4.4, 0.1, dark, s * (AW / 4 + 0.6), B + 2.2, 0.05); box(g, 2.4, 0.8, 0.1, dark, 0, B + 4.0, 0.05);
+  for (const s of [-1, 1]) box(g, 0.25, 3.8, 0.3, white, s * 1.32, B + 1.9, 0.1); box(g, 2.9, 0.3, 0.3, white, 0, B + 3.75, 0.1); // 문틀
   for (let i = 0; i <= n; i++) box(g, pier, 3.0, 3, white, -AW / 2 + i * bw, B + 1.5, 1.5, true);
   const sp = new THREE.Shape(); sp.moveTo(-bw / 2, 0); sp.lineTo(-ar, 0); sp.absarc(0, 0, ar, Math.PI, 0, true); sp.lineTo(bw / 2, 0); sp.lineTo(bw / 2, 1.5); sp.lineTo(-bw / 2, 1.5); sp.closePath();
   const spG = new THREE.ExtrudeGeometry(sp, { depth: 3, bevelEnabled: false, curveSegments: 10 });

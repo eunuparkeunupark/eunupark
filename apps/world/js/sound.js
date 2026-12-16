@@ -418,3 +418,25 @@ export function fanfare(draw = false) {
   nz(out, t0 + 1.7, 1.4, 'highpass', 5200, 0.35, 0.6); // 심벌
   for (let i = 0; i < 26; i++) { const t = t0 + 1.9 + Math.random() * 1.6, s = AC.createBufferSource(); s.buffer = noise(); const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100 + Math.random() * 600; const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + 0.1); } // 박수
 }
+// 볼링: 레인을 굴러가는 낮은 우르릉(dur 초), 핀이 쓰러지는 나무 딸그락 다발(k 0..1 = 쓰러진 핀 비율)
+export function bowlRoll(x, y, z, dur = 2.5) {
+  if (!live()) return;
+  const p = panner(x, y, z, 3, 40, 1), t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180; f.Q.value = 2; const g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.15); g.gain.setValueAtTime(0.9, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(p); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+export function pins(x, y, z, k = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 3, 45, 1), t = AC.currentTime, n = 3 + Math.round(k * 14);
+  for (let i = 0; i < n; i++) {
+    const d = (i / n) * (0.25 + k * 0.45) + Math.random() * 0.06, o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(700 + Math.random() * 900, t + d); o.frequency.exponentialRampToValueAtTime(260 + Math.random() * 120, t + d + 0.07);
+    f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.2;
+    g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.32 * (0.5 + Math.random() * 0.5), t + d + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.11);
+    o.connect(f).connect(g).connect(p); o.start(t + d); o.stop(t + d + 0.12);
+  }
+  const s = AC.createBufferSource(); s.buffer = noise(); const hf = AC.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 900; const g2 = AC.createGain();
+  g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.5 * k + 0.1, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.5 + k * 0.4);
+  s.connect(hf).connect(g2).connect(p); s.start(t, Math.random()); s.stop(t + 1);
+}

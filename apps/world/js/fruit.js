@@ -1,9 +1,11 @@
 // 나무 Hit: 흔들림(map.treeShake 셰이더) + 떨어지는 잎 + 세 번째부터 가끔 과일.
 // 과일은 클릭으로 줍고, 다시 클릭(꾹 누르면 멀리)으로 던지고, E(모바일 Eat)로 먹는다. 솔방울은 던지기만.
 // P2P 이벤트 {t:'fruit', a:'shake'|'drop'|'pick'|'throw'|'eat'|'bonk'}. 확률은 친 사람이 정하고 결과를 보낸다.
+const BITES = 5; // 한 입씩 다섯 번(Shift 한 번 = 한 입)
 import * as THREE from 'three';
 import { Q } from './quality.js';
 import { thud, crunch, tap } from './sound.js';
+import { makeBouquet } from './florist.js';
 
 const GRAV = 9.8;
 const KIND_OF = { round: 'apple', maple: 'apple', elm: 'pear', birch: 'pear', oak: 'orange', poplar: 'orange', cherry: 'cherry', pine: 'cone' };
@@ -20,6 +22,7 @@ function stemLeaf(g, y) {
   const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), M.leaf); lf.scale.set(1, 0.25, 0.5); lf.position.set(0.016, y + 0.008, 0); lf.rotation.z = -0.4; g.add(lf);
 }
 function makeFruit(kind) {
+  if (kind.startsWith('bq:')) { const g = makeBouquet(kind.slice(3)); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.userData.body = g; return g; }
   const g = new THREE.Group(); let body;
   if (kind === 'apple') {
     const pts = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; pts.push(new THREE.Vector2(Math.sin(a) * 0.045 * (1 + 0.08 * Math.sin(a * 2)), -Math.cos(a) * 0.04 + (i === 0 || i === 12 ? 0.006 : 0))); }
@@ -114,7 +117,14 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
   }
 
   return {
-    fruits,
+    fruits, me: meUid,
+    // 가게에서 받은 물건(꽃다발)을 내 손에 만든다
+    give(kind, p) {
+      const id = `${meUid}-${Date.now().toString(36)}-${seq++}`, f = add(id, kind, p);
+      f.hold = meUid; f.fly = false; f.g.rotation.set(0, 0, 0);
+      net.broadcast({ t: 'fruit', a: 'spawn', id, kind, p: p.map(R) });
+      return id;
+    },
     // 앞 1.6m 안의 나무 줄기 → 번호
     treeAhead(x, z, ry) {
       let best = -1, bd = 1e9;
@@ -151,19 +161,20 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
     },
     // 한 입(3 입이면 끝). 솔방울은 못 먹는다
     bite(id) {
-      const f = fruits.get(id); if (!f || f.kind === 'cone') return false;
+      const f = fruits.get(id); if (!f || f.kind === 'cone' || f.kind.startsWith('bq:')) return false;
       f.bites++; crunch(f.g.position.x, f.g.position.y, f.g.position.z);
       net.broadcast({ t: 'fruit', a: 'eat', id, n: f.bites });
-      if (f.bites >= 3) remove(id);
+      if (f.bites >= BITES) remove(id);
       return true;
     },
-    edible(f) { return f && f.kind !== 'cone'; },
+    edible(f) { return f && f.kind !== 'cone' && !f.kind.startsWith('bq:'); },
     onMessage(uid, m) {
       if (m.a === 'shake' && trees[m.i]) shake(m.i, m.d?.[0] || 1, m.d?.[1] || 0);
       else if (m.a === 'drop' && trees[m.i] && typeof m.id === 'string' && KIND_OF[trees[m.i].userData.kind]) { const f = drop(m.i, m.id, KIND_OF[trees[m.i].userData.kind]); if (Array.isArray(m.p)) [f.x, f.y, f.z] = m.p; }
+      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && /^bq:[a-z]+$/.test(m.kind) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
       else if (m.a === 'pick') { const f = fruits.get(m.id); if (f) { f.hold = uid; f.fly = false; } }
       else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) { const f = fruits.get(m.id); if (f) { f.hold = null; f.fly = true; f.mine = false; f.age = 0; f.b = 0; [f.x, f.y, f.z] = m.p; [f.vx, f.vy, f.vz] = m.v; } }
-      else if (m.a === 'eat') { const f = fruits.get(m.id); if (f) { f.bites = m.n | 0; crunch(f.g.position.x, f.g.position.y, f.g.position.z); if (f.bites >= 3) remove(m.id); } }
+      else if (m.a === 'eat') { const f = fruits.get(m.id); if (f) { f.bites = m.n | 0; crunch(f.g.position.x, f.g.position.y, f.g.position.z); if (f.bites >= BITES) remove(m.id); } }
     },
     update(dt, now) {
       S.uNow.value = now;
@@ -194,7 +205,8 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
         } else if (Date.now() - f.t > GROUND_MS) { remove(f.id); continue; }
         f.g.position.set(f.x, f.y, f.z);
         // 한 입씩 작아진다
-        const sc = 1 - f.bites * 0.22; f.g.scale.setScalar(sc);
+        const sc = 1 - f.bites * 0.14; f.g.scale.setScalar(sc);
+        if (f.hold && f.kind.startsWith('bq:')) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
         if (!f.fly && !f.hold) { f.g.rotation.x *= 0.9; f.g.rotation.z *= 0.9; }
       }
     },
