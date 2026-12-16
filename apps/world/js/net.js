@@ -152,6 +152,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       bk: p2p && Number.isInteger(m.bk) && m.bk >= 0 && m.bk < 64 ? m.bk : null, bc: +m.bc || 0, ln: Math.max(-0.6, Math.min(0.6, +m.ln || 0)), // 자전거(bikes.js): 번호·크랭크 각·기울기
       bp: p2p && Number.isInteger(m.bp) && m.bp >= 0 && m.bp < 64 ? m.bp : null, // 자전거 뒷자리
       py: p2p && typeof m.py === 'string' ? m.py.slice(0, 64) : null, // 파티 id(party.js)
+      ra: +m.ra || 0, // 놀이기구 탄 시각(amuse.js 세션)
       cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
       via: p2p ? via || 'p2p' : 'presence',
     });
@@ -210,7 +211,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}) };
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}), ...(s.ra ? { ra: s.ra } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

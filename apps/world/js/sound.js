@@ -477,3 +477,35 @@ export function musicBox(x, y, z, beat) {
   note(WALTZ[beat % WALTZ.length], 0.07, 0.6);
   if (beat % 3 === 0) note(BASS[Math.floor(beat / 3) % BASS.length], 0.09, 0.9, 'sine');
 }
+// 롤러코스터 LSM 발사: 위로 치솟는 전기 위잉 + 쿵
+export function launch(x, y, z, dur = 2.6) {
+  if (!live()) return;
+  const p = panner(x, y, z, 6, 120, 1), t = AC.currentTime, o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(900, t + dur); o2.frequency.setValueAtTime(140, t); o2.frequency.exponentialRampToValueAtTime(1800, t + dur);
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(3000, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.15); g.gain.setValueAtTime(0.25, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
+  o.connect(f); o2.connect(f); f.connect(g).connect(p); o.start(t); o2.start(t); o.stop(t + dur + 0.5); o2.stop(t + dur + 0.5);
+  tn(p, t, 70, 30, 0.4, 0.9); nz(p, t, 0.5, 'lowpass', 500, 0.6);
+}
+// 후룹라이드 큰 물보라: 낮은 쿵 + 길게 쏟아지는 물소리
+export function bigSplash(x, y, z, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 5, 90, 1), t = AC.currentTime; tn(p, t, 80, 35, 0.5, 0.8 * vol);
+  const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(2200, t + 0.4); f.frequency.linearRampToValueAtTime(1200, t + 2.2); f.Q.value = 0.6;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+  s.connect(f).connect(g).connect(p); s.start(t, Math.random()); s.stop(t + 2.7);
+}
+// 사람들 비명(멀리서 들리는 "꺄아"): 높은 톤 여러 개가 흔들림
+export function screams(x, y, z, n = 4, vol = 1) {
+  if (!live()) return;
+  const p = panner(x, y, z, 6, 120, 1), t = AC.currentTime;
+  for (let i = 0; i < n; i++) {
+    const o = AC.createOscillator(), g = AC.createGain(), v = AC.createOscillator(), vg = AC.createGain(), f0 = 700 + Math.random() * 600, d = 1.2 + Math.random() * 1.2, t0 = t + Math.random() * 0.4;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t0); o.frequency.linearRampToValueAtTime(f0 * 1.25, t0 + 0.2); o.frequency.linearRampToValueAtTime(f0 * 0.9, t0 + d);
+    v.frequency.value = 6 + Math.random() * 3; vg.gain.value = 25; v.connect(vg).connect(o.frequency);
+    const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 2;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.05 * vol, t0 + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(f).connect(g).connect(p); o.start(t0); v.start(t0); o.stop(t0 + d + 0.05); v.stop(t0 + d + 0.05);
+  }
+}

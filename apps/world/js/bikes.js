@@ -94,6 +94,7 @@ function spotsFor(map, loop, n) {
   for (let z = -loop.z + 14; z <= loop.z - 14; z += 26) { loopC.push({ x: -loop.x + off, z, ry: 0 }); }
   // 길가: 길 중심선에서 폭/2 + 0.7, 길과 나란히
   for (const p of map.paths) {
+    if (p.am) continue; // 놀이공원 길에는 자전거를 두지 않는다
     let acc = 9;
     for (let i = 1; i < p.pts.length; i++) {
       const [x0, z0] = p.pts[i - 1], [x1, z1] = p.pts[i], d = Math.hypot(x1 - x0, z1 - z0); acc += d;

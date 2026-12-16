@@ -118,6 +118,10 @@ export async function start(store) {
     side(COURT.fence), side(bdBuilt.rect), corner(bxBuilt.rect),
     side({ x0: FUTSAL.x - FUTSAL.w / 2, x1: FUTSAL.x + FUTSAL.w / 2, z0: FUTSAL.z - FUTSAL.l / 2, z1: FUTSAL.z + FUTSAL.l / 2 }, 1.4, 1),
     { x0: CONCERT.x - 8, x1: CONCERT.x + 8, z0: CONCERT.z + CONCERT.d / 2 + 1, z1: CONCERT.z + CONCERT.d / 2 + 13, towers: [[CONCERT.x - 10.5, CONCERT.z + CONCERT.d / 2 + 4], [CONCERT.x + 10.5, CONCERT.z + CONCERT.d / 2 + 4]] },
+    // 놀이공원(amlayout POS): 바이킹·대관람차·자이로드롭 양옆
+    { x0: 228, x1: 252, z0: -72, z1: -56, towers: [[225, -57], [255, -57]] },
+    { x0: 326, x1: 350, z0: -16, z1: 16, towers: [[324, -19], [324, 19]] },
+    { x0: 312, x1: 332, z0: 56, z1: 76, towers: [[309, 58], [335, 58]] },
   ], mobile);
   map.colliders.push(...flood.colliders);
   const bikes = createBikes({ scene, map, mobile, loop: LOOP }); // 길가·둘레길 자전거
@@ -214,6 +218,7 @@ export async function start(store) {
   const water = createWater(scene, { fountain: map.fountain });
   const juice = createJuice({ scene, flashEl: document.getElementById('hitFlash'), water });
   amuse.setFx({ water, sound }); // 후룹라이드 물보라·기구 소리
+  amuse.onWet = (b, x, z) => { if (amuse.boatOf(P.sit) === b || (!P.sit && Math.hypot(P.x - x, P.z - z) < 10)) P.wet = 1; }; // 후룹라이드 큰 물보라: 탄 배·10m 안이면 젖음
   // 분수: 테두리를 점프로 넘어 들어가고 나온다. 안은 얕은 물(젖음), 나와서 땅에 닿으면 몸을 턴다
   const FT = map.fountain;
   const fountainGround = (x, z) => { const d = Math.hypot(x - FT.x, z - FT.z); return d < FT.rIn ? FT.floor : d < FT.rim ? FT.top : 0; };
@@ -271,16 +276,18 @@ export async function start(store) {
   // 놀이기구(amuse.js): 탑승 원에서 Shift → 빈 자리, 운행 중엔 못 내림, 끝나면 내려 줌
   const onRide = () => !!(P.sit && amuse.isRide(P.sit));
   const rPos = new THREE.Vector3(), rQuat = new THREE.Quaternion(), rEye = new THREE.Vector3(), rq2 = new THREE.Quaternion(), rEul = new THREE.Euler(0, 0, 0, 'YXZ');
-  let rideMsgAt = 0;
+  let rideMsgAt = 0, rideView = null;
   function boardRide() {
     const now = Date.now(), r = amuse.board(P.x, P.z, now, taken()); if (!r) return false;
     if (r.msg) { if (now - rideMsgAt > 1500) { ui.say(r.msg); rideMsgAt = now; } return true; }
     P.sit = r.id; P.rideAt = now; P.ground = 0; P.fly = null; P.vy = 0;
+    if (r.id.startsWith('am:dt:') && view !== 'first') { rideView = view; view = 'first'; document.documentElement.dataset.view = view; } // 자이로드롭은 탑 쪽을 등지고 앉아 1인칭으로
     amuse.mountOf(P.sit, now, rPos, rQuat); rEul.setFromQuaternion(rQuat); camYaw = P.ry = rEul.y; P.rideYaw = camYaw; camPitch = -0.08;
     net.presence(); return true;
   }
   function rideExit() {
     const e = amuse.exit(P.sit); P.sit = null; P.rideAt = 0; P.y = 0; P.vy = 0;
+    if (rideView) { view = rideView; rideView = null; document.documentElement.dataset.view = view; }
     if (e) { P.x = e.x; P.z = e.z; P.ry = e.ry; camYaw = e.ry; }
     mine.g.rotation.set(0, P.ry, 0); net.presence();
   }
@@ -441,7 +448,7 @@ export async function start(store) {
     store, onChange: () => {},
     getState: () => {
       const a = active();
-      return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) || !!concert?.performing || onSwing() || !!P.fly || P.bike != null, cc: concert ? concert.state() : null, iv: !!P.inv, ...(onSwing() ? swings.state() : P.fly ? { sa: Math.round(P.fly.a * 100) / 100, sv: 0 } : {}), ...(party?.pid ? { py: party.pid } : {}), ...(P.back != null ? { bp: P.back, ln: Math.round((bikes.list[P.back]?.ln || 0) * 100) / 100 } : {}), ...(P.bike != null ? { bk: P.bike, bc: Math.round(bikes.crank * 100) / 100, ln: Math.round(bikes.leanA * 100) / 100 } : {}) };
+      return { pitch: camPitch, wet: P.wet, shake: P.shake, x: P.x, y: P.y, z: P.z, ry: P.ry, sit: P.sit, hit: P.hit, moving: P.moving, pose: myPose(a), hand: a ? a.hand() : 1, swing: a ? a.swing() : 0, fast: !!a || arenas.some((x) => x.near(20)) || !!concert?.performing || onSwing() || !!P.fly || P.bike != null, cc: concert ? concert.state() : null, iv: !!P.inv, ...(onSwing() ? swings.state() : P.fly ? { sa: Math.round(P.fly.a * 100) / 100, sv: 0 } : {}), ...(party?.pid ? { py: party.pid } : {}), ...(P.back != null ? { bp: P.back, ln: Math.round((bikes.list[P.back]?.ln || 0) * 100) / 100 } : {}), ...(P.bike != null ? { bk: P.bike, bc: Math.round(bikes.crank * 100) / 100, ln: Math.round(bikes.leanA * 100) / 100 } : {}), ...(P.rideAt && onRide() ? { ra: P.rideAt } : {}) };
     },
     onMessage: (uid, m) => { if (m.t === 'rsv') { rest.onMessage(uid, m); return; } if (m.t === 'pty') { party && party.onMessage(uid, m); return; } if (m.t === 'snap') { const o = others.get(uid); if (o && !net.remote.get(uid)?.iv && Math.hypot(o.x - P.x, o.z - P.z) < 20) sound.shutter(o.x, (o.y || 0) + groundAt(o.x, o.z) + 1.4, o.z); return; } if (m.t === 'clap') { const o = others.get(uid); if (o && concert?.zone(P.x, P.z)) sound.clap(o.x, o.y + groundAt(o.x, o.z) + 1.2, o.z); return; } if (typeof m.t === 'string' && m.t.startsWith('tbl')) { if (table) table.onMessage(uid, m); return; } if (m.t === 'catE' || m.t === 'catS') { cat.onMessage(uid, m); return; } if (m.t === 'crit') { if (m.a === 'sting') { critters.calm(m.k); const o = others.get(uid); if (o && SWELL_PARTS.includes(m.part)) { o.av.swell(m.part, m.side === -1 ? -1 : 1); sound.sting(o.x, (o.y || 0) + 1.4, o.z); } } else critters.onMessage(uid, m); return; } if (m.t === 'fruit') { if (m.a === 'bonk') { if (m.uid === me.uid) bonked(); } else fruit.onMessage(uid, m); return; } if (m.t === 'bots') { bots.onMessage(uid, m); return; } if (m.t === 'chalk') { boards && boards.onMessage(uid, m); return; } if (m.t === 'bike') { if (Number.isInteger(m.id)) bikes.placed(m.id, +m.x || 0, +m.z || 0, +m.ry || 0, uid); return; } if (m.t === 'radio') { radios && radios.onMessage(uid, m); return; } if (m.t === 'stk' || m.t === 'stx') { easels && easels.onMessage(uid, m); return; } if (m.t === 'cafe') { cafe && cafe.onMessage(uid, m); return; } if (m.t === 'bowl') { bowl && bowl.onMessage(uid, m); return; } if (m.t === 'radios') { if (radios && uid === syncHost()) radios.syncAll(m.r); return; } if (m.t === 'cars' || m.t === 'bikes') { if (uid === syncHost()) { if (m.t === 'cars') city.syncCars(m); else bikes.syncPark(m.b); } return; } for (const a of arenas) a.onMessage(uid, m); },
   });
@@ -894,6 +901,7 @@ export async function start(store) {
       if (sw.launch) { const v = sw.launch; mountTmp.set(P.x, P.y, P.z); swings.leave(); flyOff({ vx: v.vx * 1.5, vz: v.vz * 1.5, vy: v.vy * 1.35, spin: (v.spin ?? -4) * 1.4, stun: 4.5 }); net.presence(); }
       else { swings.mountOf(P.sit, mountTmp); P.x = mountTmp.x; P.z = mountTmp.z; P.y = mountTmp.y - groundAt(P.x, P.z); P.vy = 0; }
     }
+    { const now = Date.now(), rl = onRide() ? [{ sit: P.sit, ra: P.rideAt }] : []; for (const r of net.remote.values()) if (r.ra && r.sit) rl.push({ sit: r.sit, ra: r.ra }); amuse.setRiders(rl, now); } // 놀이기구 세션(탄 사람들 중 가장 먼저 탄 시각)
     if (onRide()) { // 놀이기구: 자리 위치·방향을 그대로 따른다. 운행이 끝나면 내려 준다. 같은 자리를 먼저(uid 작은 쪽) 잡은 사람이 있으면 다른 자리로
       const now = Date.now();
       if (amuse.done(P.sit, now, P.rideAt)) rideExit();
@@ -1143,7 +1151,7 @@ export async function start(store) {
     else if (ntK) tip = controls.I.touch ? '' : notice.hint(ntK);
     else if (pjK >= 0) tip = controls.I.touch ? '' : projectors.hint();
     else if (aqT) tip = controls.I.touch ? '' : aq.hint(aqT);
-    else if (!now2 && !perf && (onRide() || amuse.hint(P, fruit.heldBy(me.uid)))) tip = controls.I.touch ? '' : onRide() ? (amuse.canLeave(P.sit, Date.now(), P.rideAt) ? 'Shift  Get off' : '') : amuse.hint(P, fruit.heldBy(me.uid));
+    else if (!now2 && !perf && (onRide() || amuse.hint(P, fruit.heldBy(me.uid)))) tip = controls.I.touch ? '' : onRide() ? (amuse.canLeave(P.sit, Date.now(), P.rideAt) ? 'Shift  Get off' + (amuse.status(P.sit, Date.now()) ? '   ·   ' + amuse.status(P.sit, Date.now()) : '') : '') : amuse.hint(P, fruit.heldBy(me.uid));
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
     else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';

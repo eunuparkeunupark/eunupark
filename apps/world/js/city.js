@@ -12,6 +12,7 @@ import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
 import { NOW } from './daytime.js';
 import { freeSegs, fillSeg, lotMid, nearLot } from './lots.js';
+import { AM, rrPath } from './amlayout.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -32,7 +33,8 @@ export function buildCity(scene, statics) {
   { // 도시 바닥(공원 자리는 뚫음: 잔디 바닥 바로 아래에 큰 판이 겹치면 멀리서 깊이가 섞여 잔디가 회색으로 보인다)
     const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(450, -450); s.lineTo(450, 450); s.lineTo(-450, 450); s.closePath();
     const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); s.holes.push(h);
-    live(floor(new THREE.ShapeGeometry(s), lit('#a9a49a', { rough: 0.95 }), -0.02));
+    const ha = new THREE.Path(); rrPath(ha, AM.x0, AM.z0, AM.x1, AM.z1, AM.r); s.holes.push(ha); // 놀이공원 잔디 자리도
+    live(floor(new THREE.ShapeGeometry(s, 12), lit('#a9a49a', { rough: 0.95 }), -0.02));
   }
   const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
     x.fillStyle = '#7d4a36'; x.fillRect(0, 0, w, h); const r = rng(5), bw = 32, bh = 16;
@@ -149,31 +151,33 @@ export function buildCity(scene, statics) {
       if (t % 24 === 0) { streetLamp(t + 6, s * (RZ + ROAD + 0.8)); if (Math.abs(t) < 90) streetLamp(s * (RX + ROAD + 0.8), t * 0.6 + 3); }
     }
   }
-  // 신호등: 횡단보도 양쪽 끝 기둥마다 차량 신호 둘(도로 양방향에서 오는 차를 봄, 빨강·노랑·초록) + 보행 신호(빨강 하나, 건너편을 봄).
+  // 신호등: 횡단보도 양쪽 끝 기둥마다
+  //  - 보행 신호(빨강·초록 2구, 기둥 2.6m): 건너려고 서 있는 사람 쪽과 건너편 쪽을 둘 다 봄. 차가 빨강(서는 동안)이면 초록, 끝 4초는 깜빡임.
+  //  - 차량 전용 신호(빨강·노랑·초록 3구): 기둥 꼭대기에서 차도 위로 뻗은 팔(하늘)에 매달려 차선 위에서 오가는 차를 봄.
   // 검은 상자(위가 둥긂) + 차양 + 렌즈(가운데가 밝은 방사형) + 빛무리 스프라이트. 램프·차 정지 모두 carLight() 하나를 따른다.
   const lensTex = (c) => canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, c); x.fillStyle = g; x.fillRect(0, 0, w, h); });
   const haloTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
-  const LC = { R: '#ff3b2a', Y: '#ffb31f', G: '#2bff7a' };
+  const LC = { R: '#ff3b2a', Y: '#ffb31f', G: '#2bff7a', W: '#2bff7a' };
   const lens = {}, halo = {};
-  for (const k of ['R', 'Y', 'G', 'P']) {
+  for (const k of ['R', 'Y', 'G', 'P', 'W']) {
     const c = LC[k === 'P' ? 'R' : k];
     lens[k] = new THREE.MeshStandardMaterial({ map: lensTex(c), color: '#ffffff', emissive: c, emissiveMap: lensTex(c), emissiveIntensity: 0.05, roughness: 0.15, toneMapped: false });
     halo[k] = new THREE.SpriteMaterial({ map: haloTex, color: c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   }
   const sigM = lit('#121314', { flat: false, rough: 0.45 });
   const capsule = (h) => { const s = new THREE.Shape(), r = 0.17; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h - r); s.absarc(0, h - r, r, 0, Math.PI, false); s.lineTo(-r, 0); return new THREE.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 12 }); };
-  const capG = { 3: capsule(0.98), 1: capsule(0.42) }, lensG = new THREE.SphereGeometry(0.105, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), hoodG = new THREE.CylinderGeometry(0.135, 0.135, 0.16, 14, 1, true, -Math.PI / 2, Math.PI);
+  const capG = { 3: capsule(0.98), 2: capsule(0.7), 1: capsule(0.42) }, lensG = new THREE.SphereGeometry(0.105, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.32), hoodG = new THREE.CylinderGeometry(0.135, 0.135, 0.16, 14, 1, true, -Math.PI / 2, Math.PI);
   // 신호 머리 하나: (x, y, z) 에 놓고 ry 방향(+z local)을 본다. ks = 위에서부터 램프 종류
-  const head = (x, y, z, ry, ks) => {
+  const head = (x, y, z, ry, ks, big = 1) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
     const n = ks.length, body = mk(capG[n], sigM); body.position.z = -0.1; g.add(body);
     ks.forEach((k, i) => {
-      const ly = (n === 1 ? 0.2 : 0.79 - i * 0.29);
+      const ly = n === 1 ? 0.2 : n === 2 ? 0.5 - i * 0.29 : 0.79 - i * 0.29;
       const l = new THREE.Mesh(lensG, lens[k]); l.rotation.x = Math.PI / 2; l.position.set(0, ly, 0.06); l.scale.set(1, 1, 0.5); g.add(l);
       const hd = mk(hoodG, sigM); hd.rotation.x = Math.PI / 2; hd.rotation.y = 0; hd.position.set(0, ly + 0.02, 0.17); hd.rotation.z = 0; g.add(hd);
-      const sp = new THREE.Sprite(halo[k]); sp.position.set(0, ly, 0.2); sp.scale.setScalar(0.6); sp.renderOrder = 3; g.add(sp); glowSp.push(sp);
+      const sp = new THREE.Sprite(halo[k]); sp.position.set(0, ly, 0.2); sp.scale.setScalar(0.6); sp.renderOrder = 3; sp.userData.k = big; g.add(sp); glowSp.push(sp);
     });
-    add(g);
+    g.scale.setScalar(big); add(g);
   };
   const glowSp = [];
   // 횡단보도 4곳 × 양쪽 끝: [기둥 x, z, 도로 방향 각(차가 오는 두 방향), 건너편을 보는 각]
@@ -182,17 +186,30 @@ export function buildCity(scene, statics) {
     poles.push([-6 * s, s * (RZ - 0.6), Math.PI / 2, s > 0 ? 0 : Math.PI], [6 * s, s * (RZ + ROAD + 0.6), Math.PI / 2, s > 0 ? Math.PI : 0]); // 북·남 도로(x 방향)
     poles.push([s * (RX - 0.6), 6 * s, 0, s > 0 ? Math.PI / 2 : -Math.PI / 2], [s * (RX + ROAD + 0.6), -6 * s, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2]); // 서·동 도로(z 방향)
   }
+  const H = 6.6, ARM = 5.2; // 기둥 높이, 팔 길이(차선 가운데를 지나 조금 더)
   for (const [x, z, ra, xa] of poles) {
     colliders.push({ x, z, r: 0.14 });
-    add(at(mk(new THREE.CylinderGeometry(0.08, 0.1, 4.6, 10), sigM), x, 2.3, z));
+    add(at(mk(new THREE.CylinderGeometry(0.09, 0.12, H, 10), sigM), x, H / 2, z));
     add(at(mk(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), sigM), x, 0.15, z));
-    for (const d of [0, Math.PI]) { const a = ra + d; head(x + Math.sin(a) * 0.16, 3.1, z + Math.cos(a) * 0.16, a, ['R', 'Y', 'G']); }
-    head(x + Math.sin(xa) * 0.14, 2.35, z + Math.cos(xa) * 0.14, xa, ['P']);
+    add(at(mk(new THREE.SphereGeometry(0.13, 10, 8), sigM), x, H, z));
+    // 보행 신호: 사람 쪽(차도 반대)과 건너편 쪽
+    for (const d of [0, Math.PI]) { const a = xa + d; head(x + Math.sin(a) * 0.15, 2.3, z + Math.cos(a) * 0.15, a, ['P', 'W']); }
+    // 차도 쪽(xa)으로 뻗은 팔 + 비스듬한 받침 + 팔 끝 가까이 매단 차량 신호 둘(차선 앞뒤 방향)
+    const dx = Math.sin(xa), dz = Math.cos(xa), ay = H - 0.25;
+    const arm = mk(new THREE.CylinderGeometry(0.07, 0.09, ARM, 8), sigM); arm.rotation.set(Math.PI / 2, xa, 0, 'YXZ'); arm.position.set(x + dx * ARM / 2, ay, z + dz * ARM / 2); add(arm);
+    const br = new THREE.Vector3(dx * 1.6, 1.2, dz * 1.6), brL = br.length(), brace = mk(new THREE.CylinderGeometry(0.035, 0.035, brL, 6), sigM);
+    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), br.clone().normalize()); brace.position.set(x + dx * 0.8, ay - 0.6, z + dz * 0.8); add(brace);
+    add(at(mk(new THREE.SphereGeometry(0.1, 8, 6), sigM), x + dx * ARM, ay, z + dz * ARM));
+    for (const f of [0.62, 0.9]) { // 차선 둘 위(가까운 차선·건너편 차선 쪽)
+      const hx = x + dx * ARM * f, hz = z + dz * ARM * f;
+      add(at(mk(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 6), sigM), hx, ay - 0.18, hz));
+      for (const d of [0, Math.PI]) { const a = ra + d; head(hx + Math.sin(a) * 0.19, ay - 1.62, hz + Math.cos(a) * 0.19, a, ['R', 'Y', 'G'], 1.25); }
+    }
   }
   updaters.push(() => {
-    const L = carLight(), n = NOW.night || 0, on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R' };
+    const ph = sigPhase(), L = carLight(ph), n = NOW.night || 0, walk = L === 'R' && (ph < 14 || Math.floor(ph * 2.5) % 2 === 0), on = { R: L === 'R', Y: L === 'Y', G: L === 'G', P: L !== 'R', W: walk };
     for (const k in lens) { lens[k].emissiveIntensity = on[k] ? 2.4 : 0.04; halo[k].opacity = on[k] ? 0.75 + 0.25 * n : 0; }
-    const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc);
+    const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc * (sp.userData.k > 1 ? 1.5 : 1));
   });
 
   // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). 상점은 큰 건물 1층에 ──
@@ -324,8 +341,8 @@ export function buildCity(scene, statics) {
     { x: -95, z: 180, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍
     { x: 40, z: 210, w: 22, d: 22, h: 80, c: ['#8fb3cf', '#6c90ad'] },
     { x: 120, z: 160, w: 24, d: 20, h: 70, c: ['#b8b2a6', '#958f83'] },
-    { x: 312, z: -95, w: 22, d: 22, h: 95, c: ['#86a8c4', '#6587a3'] }, // 놀이공원(x 158~274) 바깥
-    { x: 318, z: 70, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
+    { x: 440, z: -160, w: 22, d: 22, h: 95, c: ['#86a8c4', '#6587a3'] }, // 놀이공원(x 158~390) 바깥
+    { x: 450, z: 130, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
     { x: -170, z: 60, w: 22, d: 22, h: 60, c: ['#a9a59a', '#86827a'] },
     { x: 100, z: -170, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
   ];

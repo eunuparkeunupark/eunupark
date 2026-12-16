@@ -14,6 +14,7 @@ import { concertClear, onStage } from './concert.js';
 import { nearPlay, SPOTS } from './swings.js';
 import { buildPond } from './pond.js';
 import { onGolf } from './golf.js';
+import { amuseDeco, amSurface, PATHS as AM_PATHS, PLAZAS as AM_PLAZAS } from './amlayout.js';
 import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
@@ -66,7 +67,7 @@ export function buildMap(scene) {
   const statics = new THREE.Group(); statics.name = 'statics'; scene.add(statics); // main 이 bake 한다
   const add = (o) => (statics.add(o), o);
   const live = (o) => (scene.add(o), o);
-  const R = rng(11);
+  let R = rng(11);
 
   // ── 바닥 ──
   // 풀뿌리 바닥: 옅은 얼룩 + 짧은 풀결 + 군데군데 흙(대비는 낮게, 풀잎이 위를 덮는다)
@@ -257,7 +258,7 @@ export function buildMap(scene) {
 
   // 발밑 바닥 종류(발소리): 공원 밖 인도·길·광장은 돌, 분수 안은 물, 나머지는 잔디
   function surface(x, z) {
-    if (x < PARK.x0 || x > PARK.x1 || z < PARK.z0 || z > PARK.z1) return 'stone';
+    if (x < PARK.x0 || x > PARK.x1 || z < PARK.z0 || z > PARK.z1) return amSurface(x, z) || 'stone';
     if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < 4.0) return 'water';
     if (((x - POND.x) / (POND.rx + 1.5)) ** 2 + ((z - POND.z) / (POND.rz + 1.5)) ** 2 < 1) return 'grass';
     return busy(x, z, -0.8) ? 'stone' : 'grass';
@@ -584,6 +585,52 @@ export function buildMap(scene) {
     const pd = Math.hypot((x - POND.x) / (POND.rx + 5), (z - POND.z) / (POND.rz + 5));
     tree(x, z, 0.8 + R() * 0.45, pd < 1.15 && R() < 0.7 ? (R() < 0.5 ? 'round' : 'maple') : randomKind());
   }
+  // ── 놀이공원(amlayout.js): 공원과 똑같은 잔디·판석 길·광장·벤치·가스등·나무를 깐다(공원 쪽 배치가 바뀌지 않게 난수만 따로) ──
+  {
+    let amLay = 40;
+    const amPath = (pts, w) => {
+      const pm = flags.clone(), lay = amLay++; pm.polygonOffset = true; pm.polygonOffsetFactor = -lay * 0.25; pm.polygonOffsetUnits = -lay;
+      const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.2);
+      const len = curve.getLength(), N = Math.max(8, Math.round(len / 1.5)), P = curve.getSpacedPoints(N);
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], t = b.clone().sub(a).normalize(), n = new THREE.Vector3(-t.z, 0, t.x).multiplyScalar(w / 2);
+        pos.push(P[i].x + n.x, 0, P[i].z + n.z, P[i].x - n.x, 0, P[i].z - n.z); uv.push(0, (i * len) / N / 3, w / 2.6, (i * len) / N / 3);
+        if (i < N) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
+      const m = new THREE.Mesh(g, pm); m.position.y = 0.014; m.receiveShadow = true; add(m);
+      curves.push({ curve, p: { w, pts, am: true } });
+      // 경계석: 광장·다른 길 위로 들어가는 칸은 끊는다
+      const inside = (x, z) => AM_PLAZAS.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.3) || AM_PATHS.some((q) => q.pts !== pts && q.pts.some(([qx, qz], j) => { const r = q.pts[j + 1]; if (!r) return false; const dx = r[0] - qx, dz = r[1] - qz, l2 = dx * dx + dz * dz, u = Math.max(0, Math.min(1, ((x - qx) * dx + (z - qz) * dz) / l2)); return Math.hypot(x - qx - dx * u, z - qz - dz * u) < q.w / 2 + 0.35; }));
+      for (const sd of [1, -1]) {
+        const cp = [], ci = [], ok = [];
+        for (let i = 0; i <= N; i++) {
+          const a = P[Math.max(0, i - 1)], b = P[Math.min(N, i + 1)], t = b.clone().sub(a).normalize(), nx = -t.z * sd, nz = t.x * sd, h = w / 2;
+          cp.push(P[i].x + nx * h, 0.04, P[i].z + nz * h, P[i].x + nx * (h + 0.14), 0.04, P[i].z + nz * (h + 0.14), P[i].x + nx * (h + 0.16), 0, P[i].z + nz * (h + 0.16));
+          ok.push(!inside(P[i].x + nx * (h + 0.08), P[i].z + nz * (h + 0.08)));
+        }
+        for (let i = 0; i < N; i++) if (ok[i] && ok[i + 1]) { const k = i * 3; ci.push(k, k + 3, k + 1, k + 1, k + 3, k + 4, k + 1, k + 4, k + 2, k + 2, k + 4, k + 5); }
+        if (!ci.length) continue;
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setIndex(ci); cg.computeVertexNormals();
+        if (cg.attributes.normal.getY(ci[0]) < 0) { cg.setIndex(ci.map((v, i) => ci[i - (i % 3) + [0, 2, 1][i % 3]])); cg.computeVertexNormals(); }
+        add(mk(cg, curbM, { cast: false }));
+      }
+    };
+    const amPlaza = (x, z, r) => {
+      const m = floor(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ map: plazaTexture(r), roughness: 0.88 }), 0.03, 16); m.position.x = x; m.position.z = z; add(m);
+      add(at(mk(lathe([[r + 0.2, 0], [r + 0.2, 0.05], [r + 0.15, 0.07], [r - 0.02, 0.07], [r - 0.04, 0.02]], 128), C.stone, { flat: false }), x, 0, z));
+    };
+    const amGround = (fn) => {
+      const g = new THREE.ShapeGeometry(fn(THREE), 24), p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - PARK.x0) / (PARK.x1 - PARK.x0), (p.getY(i) - PARK.z0) / (PARK.z1 - PARK.z0));
+      live(floor(g, meadow, 0));
+    };
+    const R0 = R; R = rng(77);
+    amuseDeco({ rng: () => R(), bench, lamp, tree, path: amPath, plaza: amPlaza, ground: amGround });
+    R = R0;
+  }
   // 하(실그림자 없음): 나무 밑에 동그란 그림자 판 한 장씩(인스턴스 하나)
   if (!Q.shadow) live(blobs(trees.map((t) => ({ x: t.position.x, z: t.position.z, r: 1.6 + t.scale.x * 1.2 })), 0.45));
   // 꽃 화단(분수 광장 둘레)
@@ -779,7 +826,7 @@ export function buildMap(scene) {
     benches, desks, colliders, rects, trees, treeShake: shake, court, statics, busy, signs, beds, park: PARK,
     lamps: lamps.map((l) => ({ x: l.position.x, z: l.position.z })),
     // 미니맵(js/minimap.js)용 길 중심선
-    paths: curves.map(({ curve, p }) => ({ w: p.w, pts: curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 3))).map((v) => [v.x, v.z]) })),
+    paths: curves.map(({ curve, p }) => ({ w: p.w, am: !!p.am, pts: curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 3))).map((v) => [v.x, v.z]) })),
     plaza: PLAZA, deskArea: DESKS,
     swimmers,
     pond: { ...POND, water: 0.05, depth: PD_DEPTH, rim: 0.75, top: 0.3, dist: pondDist },

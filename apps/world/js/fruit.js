@@ -22,7 +22,7 @@ function stemLeaf(g, y) {
   const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), M.leaf); lf.scale.set(1, 0.25, 0.5); lf.position.set(0.016, y + 0.008, 0); lf.rotation.z = -0.4; g.add(lf);
 }
 // 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만
-export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'balloon'];
+export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'icecream', 'balloon'];
 const NOT_EDIBLE = (k) => k === 'cone' || k === 'balloon' || k.startsWith('bq:');
 function makeShopItem(kind) {
   const g = new THREE.Group(); let body;
@@ -42,6 +42,12 @@ function makeShopItem(kind) {
     const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 6), std('#e8d6b0')); stick.position.y = -0.08; g.add(stick);
     body = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.13, 6, 12), std('#d9993f', { rough: 0.8 })); body.position.y = 0.06; g.add(body);
     const k = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 4, 14, Math.PI * 1.2), std('#cc0000')); k.position.y = 0.08; k.rotation.x = Math.PI / 2; g.add(k);
+  } else if (kind === 'icecream') { // 와플 콘 + 딸기·바닐라 두 덩이
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 14), std('#d8a45c', { rough: 0.8 })); cone.rotation.x = Math.PI; cone.position.y = -0.02; g.add(cone);
+    body = new THREE.Group(); body.position.y = 0.06; g.add(body);
+    const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), std('#fff3d6', { rough: 0.6 })); body.add(s1);
+    const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), std('#ffb3c6', { rough: 0.6 })); s2.position.y = 0.05; body.add(s2);
+    const ch = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), std('#c00018', { rough: 0.3 })); ch.position.y = 0.088; body.add(ch);
   } else { // 풍선: 손 위로 줄을 달고 떠 있음
     const cols = ['#cc0000', '#e69138', '#f1c232', '#6aa84f', '#1474c8', '#674ea7', '#ff6fa3'];
     body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), std(cols[Math.floor(Math.random() * cols.length)], { rough: 0.2 })); body.scale.set(1, 1.18, 1); body.position.y = 0.95; g.add(body);
