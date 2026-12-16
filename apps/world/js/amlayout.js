@@ -1,8 +1,9 @@
 // 놀이공원 배치(THREE 없음): 땅 모양, 기구·가게 자리, 길·광장, 그리고 공원 부품(벤치·가스등·나무·판석 길·잔디)을 까는 amuseDeco.
 // map.js 가 공원 나무를 다 심은 뒤 자기 부품 함수(kit)를 넘겨 부른다 → 공원과 똑같은 벤치·가스등(밤 불빛 웅덩이 포함)·나무(흔들기·과일)·길.
-import { redPath, bluePath, flumePath3 } from './coasterpath.js';
+import { redPath, bluePath, flumePath3, LANE, FLUME } from './coasterpath.js';
 
-export const AM = { x0: 158, x1: 540, z0: -112, z1: 112, r: 32 };
+// 땅: 입구(x 158)에서 회전목마·대관람차가 한눈에 보이게 다시 줄인 둥근 사각형(242×224m)
+export const AM = { x0: 158, x1: 400, z0: -112, z1: 112, r: 32 };
 export const PASS = 7.5; // 건물 틈 통로 반폭(lots.js 'amuse' z ±11)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 둥근 사각형 밖이면 가장 가까운 안쪽 점, 안이면 null (여백 m)
@@ -13,52 +14,73 @@ export function inRR(x, z, m = 0) {
   const k = r / d; return { x: cx + dx * k, z: cz + dz * k };
 }
 export const rrPath = (p, x0, z0, x1, z1, r) => { p.moveTo(x0 + r, z0); p.lineTo(x1 - r, z0); p.quadraticCurveTo(x1, z0, x1, z0 + r); p.lineTo(x1, z1 - r); p.quadraticCurveTo(x1, z1, x1 - r, z1); p.lineTo(x0 + r, z1); p.quadraticCurveTo(x0, z1, x0, z1 - r); p.lineTo(x0, z0 + r); p.quadraticCurveTo(x0, z0, x0 + r, z0); };
-// 기구 자리. 서쪽 입구 양옆에 코스터 역 둘(빨강 남·파랑 북), 두 코스터가 남쪽·북쪽 띠(|z| 18~95, x 174~430)를 다 쓰고
-// 가운데 큰길(z 0)을 따라 회전목마·포차·푸드코트·식당/굿즈·자이로드롭, 동쪽 새 땅(x 440~540)에 관람차·바이킹·범퍼카·귀신의 집·후룹라이드.
+// 기구 자리. 두 코스터는 울타리를 따라 한 바퀴(빨강 바깥·파랑 안쪽, 역은 입구 남쪽 한 건물), 가운데 큰길(z 0)을 따라
+// 입구 → 회전목마 → 대관람차(바퀴 면이 입구 쪽) → 푸드코트 → 자이로드롭. 북쪽 줄에 바이킹·범퍼카·귀신의 집, 남쪽 줄에 후룹라이드.
 export const POS = {
-  ca: { x: 232, z: 0 },          // 회전목마(가운데 광장, 걸어 들어가 말 골라 타기)
-  dt: { x: 410, z: 0 },          // 자이로드롭(큰길 위 광장 가운데)
-  fw: { x: 482, z: 0 },          // 대관람차(큰길 동쪽 끝, 바퀴 면이 서쪽)
-  vk: { x: 470, z: -52 },        // 바이킹(북동, 동서로 흔들림)
-  bc: { x: 514, z: -58 },        // 범퍼카(북동 끝)
-  gh: { x: 470, z: -95 },        // 귀신의 집 미로(36×28m, 남쪽 가운데 입구 z -81, 동쪽 출구)
-  co: { x: 174, z: 42 },         // 빨간 코스터 역
-  cb: { x: 174, z: -42 },        // 파란 코스터 역
-  lf: { x: 463, z: 35 },         // 후룹라이드 역(남동 물길 북쪽 끝)
+  ca: { x: 206, z: 0 },          // 회전목마(입구 바로 앞 광장, 걸어 들어가 말 골라 타기)
+  fw: { x: 270, z: 0 },          // 대관람차(큰길 가운데, 바퀴 면이 서쪽 입구를 봄)
+  dt: { x: 348, z: 0 },          // 자이로드롭(큰길 끝 광장)
+  vk: { x: 234, z: -52 },        // 바이킹(북쪽, 동서로 흔들림·돎)
+  bc: { x: 292, z: -50 },        // 범퍼카(서쪽 입구)
+  gh: { x: 336, z: -50 },        // 귀신의 집 미로(36×28m, 남쪽 가운데 입구, 동쪽 출구)
+  co: { x: LANE.redX, z: 42 },   // 코스터 역(빨강 x 167·파랑 x 176, 가운데 섬 승강장)
+  cb: { x: LANE.blueX, z: 42 },
+  lf: { x: FLUME.x - 8, z: FLUME.z }, // 후룹라이드 역(물길 북쪽 데크)
 };
-// 탑승 원(초록): 이 안에서 Shift
-export const STATIONS = { co: { x: 185, z: 28 }, cb: { x: 185, z: -28 }, vk: { x: 470, z: -36 }, fw: { x: 472.4, z: 0 }, dt: { x: 410, z: -8.6 }, lf: { x: 463, z: 30.6 } };
+// 걸어 올라가는 승강장(높이 y, 계단은 { x0,x1,z0,z1, y0→y1 을 축 ax 따라 }): amuse.ground 가 높이로 씀
+export const DECKS = [
+  { id: 'coaster', x0: LANE.redX + 1.25, x1: LANE.blueX - 1.25, z0: 13, z1: 62, y: 1.0 },   // 코스터 가운데 섬
+  { id: 'coaster-st', x0: LANE.redX + 1.6, x1: LANE.blueX - 1.6, z0: 8, z1: 13, y0: 0, y1: 1.0, ax: 'z' }, // 북쪽 끝 계단
+];
 // 가게: 카운터 앞에서 클릭
 export const SHOPS = [
-  { id: 'churro', x: 204, z: -7.4, item: 'churro', name: 'Churros', msg: '츄러스 나왔어요. Shift 로 한 입씩' },
-  { id: 'cotton', x: 268, z: -7.4, item: 'cotton', name: 'Cotton Candy', msg: '솜사탕 나왔어요. Shift 로 한 입씩' },
-  { id: 'icecream', x: 268, z: 7.4, item: 'icecream', name: 'Ice Cream', msg: '아이스크림 나왔어요. Shift 로 한 입씩' },
-  { id: 'diner', x: 352, z: 5.0, item: 'corndog', name: 'Corn Dog', msg: '핫도그 나왔어요. Shift 로 한 입씩' },
-  { id: 'goods', x: 352, z: -5.4, item: 'balloon', name: 'Balloon', msg: '풍선이에요. 꾹 눌러 던질 수 있어요' },
+  { id: 'churro', x: 300, z: -10.2, item: 'churro', name: 'Churros', msg: '츄러스 나왔어요. Shift 로 한 입씩' },
+  { id: 'cotton', x: 312, z: -10.2, item: 'cotton', name: 'Cotton Candy', msg: '솜사탕 나왔어요. Shift 로 한 입씩' },
+  { id: 'icecream', x: 306, z: 10.2, item: 'icecream', name: 'Ice Cream', msg: '아이스크림 나왔어요. Shift 로 한 입씩' },
+  { id: 'diner', x: 238, z: 10.6, item: 'corndog', name: 'Corn Dog', msg: '핫도그 나왔어요. Shift 로 한 입씩' },
+  { id: 'goods', x: 238, z: -10.8, item: 'balloon', name: 'Balloon', msg: '풍선이에요. 꾹 눌러 던질 수 있어요' },
 ];
 // 건물·포차 자리(앞면 방향 ry: 0 = 앞이 +z(남), π = 앞이 -z(북))
 export const BUILD = {
-  diner: { x: 352, z: 11.4, w: 16, d: 11, ry: Math.PI },  // 앞(카운터)이 북쪽 큰길
-  goods: { x: 352, z: -11.6, w: 14, d: 10, ry: 0 },       // 앞이 남쪽 큰길
-  churro: { x: 204, z: -10.6, ry: 0 }, cotton: { x: 268, z: -10.6, ry: 0 }, icecream: { x: 268, z: 10.6, ry: Math.PI },
-  court: { x: 300, z: 0, r: 12 },                         // 푸드코트 광장(큰길이 가운데로 지남)
+  diner: { x: 238, z: 17, w: 16, d: 11 },  // 앞(카운터)이 북쪽 큰길
+  goods: { x: 238, z: -17, w: 14, d: 10 },  // 앞이 남쪽 큰길
+  churro: { x: 300, z: -13.4, ry: 0 }, cotton: { x: 312, z: -13.4, ry: 0 }, icecream: { x: 306, z: 13.4, ry: Math.PI },
+  court: { x: 306, z: 0, r: 12 },           // 푸드코트 광장(큰길이 가운데로 지남)
 };
 // 판석 길(중심선, 폭)
 export const PATHS = [
-  { w: 10, pts: [[150, 0], [184, 0], [216, 0]] },              // 입구 → 회전목마 광장
-  { w: 10, pts: [[248, 0], [288, 0]] },                         // → 푸드코트
-  { w: 10, pts: [[312, 0], [397, 0]] },                         // → 자이로드롭 광장
-  { w: 10, pts: [[423, 0], [451, 0]] },                         // → 관람차 광장
-  { w: 4, pts: [[195, 5], [195, 22], [186, 27]] },              // → 빨간 코스터 역(리프트 밑)
-  { w: 4, pts: [[195, -5], [195, -22], [186, -27]] },           // → 파란 코스터 역(뒤집힌 발사 구간 밑)
-  { w: 5, pts: [[455, -9], [445, -24], [445, -70], [458, -76], [470, -78]] }, // → 바이킹·귀신의 집 입구
-  { w: 4, pts: [[489.5, -88], [494, -80], [494, -62], [499, -58]] }, // 귀신의 집 출구 → 범퍼카 입구
-  { w: 4, pts: [[445, -36], [462, -36]] },                      // → 바이킹 탑승
-  { w: 5, pts: [[470, -9], [492, -28], [494, -50], [494, -62]] }, // → 범퍼카
-  { w: 5, pts: [[455, 9], [458, 24], [463, 28]] },              // → 후룹라이드
+  { w: 10, pts: [[150, 0], [190, 0]] },                         // 입구 → 회전목마 광장
+  { w: 10, pts: [[222, 0], [258, 0]] },                         // → 대관람차 광장
+  { w: 10, pts: [[282, 0], [294, 0]] },                         // → 푸드코트
+  { w: 10, pts: [[318, 0], [336, 0]] },                         // → 자이로드롭 광장
+  { w: 4, pts: [[171.5, 4.5], [171.5, 8.5]] },                  // → 코스터 승강장 계단
+  { w: 5, pts: [[214, -12], [220, -30], [234, -36]] },          // 회전목마 → 바이킹 계단
+  { w: 5, pts: [[262, -11], [268, -40], [276, -46]] },          // 대관람차 → 범퍼카 입구(서쪽)
+  { w: 5, pts: [[316, -11], [330, -26], [336, -34]] },          // 푸드코트 → 귀신의 집 입구(남쪽)
+  { w: 4, pts: [[356, -46], [362, -30], [356, -12]] },          // 귀신의 집 출구(동쪽) → 드롭 광장
+  { w: 5, pts: [[300, 12], [296, 22], [292, 27]] },             // 푸드코트 → 후룹라이드 데크
 ];
 // 화강암 원 광장
-export const PLAZAS = [{ x: 232, z: 0, r: 16 }, { x: 300, z: 0, r: 12 }, { x: 410, z: 0, r: 13 }, { x: 462, z: 0, r: 11.5 }, { x: 171, z: 0, r: 10 }];
+export const PLAZAS = [{ x: 206, z: 0, r: 16 }, { x: 270, z: 0, r: 12 }, { x: 306, z: 0, r: 12 }, { x: 348, z: 0, r: 12 }, { x: 171, z: 0, r: 8 }];
+// 바이킹 승강장(배 양옆이 아니라 남쪽 한쪽, 높이 VK_DECK) + 남쪽으로 내려가는 계단
+export const VK_DECK = 3.6;
+DECKS.push(
+  { id: 'viking', x0: POS.vk.x - 11, x1: POS.vk.x + 11, z0: POS.vk.z + 7.0, z1: POS.vk.z + 9.6, y: VK_DECK },
+  { id: 'viking-st', x0: POS.vk.x - 2, x1: POS.vk.x + 2, z0: POS.vk.z + 9.6, z1: POS.vk.z + 16, y0: VK_DECK, y1: 0, ax: 'z' },
+  { id: 'ferris', x0: POS.fw.x - 5.8, x1: POS.fw.x + 2.2, z0: POS.fw.z - 3.5, z1: POS.fw.z + 3.5, y: 0.6 },
+  { id: 'ferris-st', x0: POS.fw.x - 7.2, x1: POS.fw.x - 5.8, z0: POS.fw.z - 2.2, z1: POS.fw.z + 2.2, y0: 0, y1: 0.6, ax: 'x' },
+  { id: 'flume', x0: FLUME.x - 19, x1: FLUME.x - 1, z0: FLUME.z - 4.6, z1: FLUME.z - 2.1, y: 0.14 },
+);
+// 바닥 높이(승강장·계단), 아니면 null
+export function deckAt(x, z) {
+  for (const d of DECKS) {
+    if (x < d.x0 || x > d.x1 || z < d.z0 || z > d.z1) continue;
+    if (d.y != null) return d.y;
+    const f = d.ax === 'x' ? (x - d.x0) / (d.x1 - d.x0) : (z - d.z0) / (d.z1 - d.z0);
+    return d.y0 + (d.y1 - d.y0) * f;
+  }
+  return null;
+}
 
 let RP = null, BP = null, FL = null;
 export const redPts = () => (RP ||= redPath().pts);
@@ -67,11 +89,11 @@ export const flumePts = () => (FL ||= { pts: flumePath3().pts, W: 0.6 });
 
 // 나무·벤치·가스등을 놓으면 안 되는 곳(여백 m)
 const BUSY = [
-  { x: POS.ca.x, z: POS.ca.z, r: 17 }, { rect: [474, 492, -28, 28] }, { x: POS.dt.x, z: POS.dt.z, r: 9 },
-  { rect: [430, 510, -66, -38] }, { rect: [449, 491, -111, -74] }, { rect: [497, 531, -71, -45] },
-  { rect: [163, 186, 20, 64] }, { rect: [163, 186, -64, -20] }, { rect: [342, 362, 5, 18] }, { rect: [343, 361, -18, -5] }, { rect: [197, 211, -13, -7] }, { rect: [261, 275, -13, -7] }, { rect: [261, 275, 7, 13] },
+  { x: POS.ca.x, z: POS.ca.z, r: 17 }, { rect: [262, 278, -16, 16] }, { x: POS.dt.x, z: POS.dt.z, r: 9 },
+  { rect: [214, 254, -66, -34] }, { rect: [274, 310, -64, -36] }, { rect: [316, 356, -66, -34] },
+  { rect: [162, 182, 6, 64] }, { rect: [228, 248, 10, 24] }, { rect: [229, 247, -24, -10] }, { rect: [295, 317, -16, -11] }, { rect: [301, 311, 11, 16] },
   { rect: [154, 186, -14, 14] }, // 입구 게이트·매표소
-  { rect: [440, 532, 26, 110] }, // 후룹라이드 물길 전체
+  { rect: [214, 352, 24, 84] }, // 후룹라이드 물길 전체
 ];
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 let GRID = null; // 코스터·물길 발자국(2m 칸)

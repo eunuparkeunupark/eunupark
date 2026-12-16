@@ -31,7 +31,7 @@ export function buildCity(scene, statics) {
 
   // ── 바닥: 도시 콘크리트, 인도(벽돌), 차도 ──
   { // 도시 바닥(공원 자리는 뚫음: 잔디 바닥 바로 아래에 큰 판이 겹치면 멀리서 깊이가 섞여 잔디가 회색으로 보인다)
-    const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(620, -450); s.lineTo(620, 450); s.lineTo(-450, 450); s.closePath(); // 동쪽은 놀이공원(x ~540)까지 덮음
+    const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(470, -450); s.lineTo(470, 450); s.lineTo(-450, 450); s.closePath(); // 동쪽은 놀이공원(x ~400) 너머까지
     const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); s.holes.push(h);
     const ha = new THREE.Path(); rrPath(ha, AM.x0, AM.z0, AM.x1, AM.z1, AM.r); s.holes.push(ha); // 놀이공원 잔디 자리도
     live(floor(new THREE.ShapeGeometry(s, 12), lit('#a9a49a', { rough: 0.95 }), -0.02));
@@ -341,8 +341,8 @@ export function buildCity(scene, statics) {
     { x: -95, z: 180, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍
     { x: 40, z: 210, w: 22, d: 22, h: 80, c: ['#8fb3cf', '#6c90ad'] },
     { x: 120, z: 160, w: 24, d: 20, h: 70, c: ['#b8b2a6', '#958f83'] },
-    { x: 596, z: -190, w: 22, d: 22, h: 95, c: ['#86a8c4', '#6587a3'] }, // 놀이공원(x 158~540) 바깥
-    { x: 604, z: 160, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
+    { x: 440, z: -160, w: 22, d: 22, h: 95, c: ["#86a8c4", "#6587a3"] }, // 놀이공원(x 158~400) 바깥
+    { x: 450, z: 130, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
     { x: -170, z: 60, w: 22, d: 22, h: 60, c: ['#a9a59a', '#86827a'] },
     { x: 100, z: -170, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
   ];

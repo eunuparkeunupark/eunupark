@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { mk } from './gfx.js';
 import { NOW } from './daytime.js';
 import { M, tex } from './bkit.js';
-import { flumeSpeeds3, rideSpeeds } from './coasterpath.js';
-import { flumePts, redPts, bluePts, amSurface, STATIONS } from './amlayout.js';
+import { flumeSpeeds3, rideSpeeds, LANE, FLUME } from './coasterpath.js';
+import { flumePts, redPts, bluePts, amSurface, POS } from './amlayout.js';
 import { put, mats, rod, seatAnchor, bulbs, fontTex, LOW, Rods, mergeGroup, bucketSeat, harnessK, OPEN, runU, elapsed, timeTable } from './rides.js';
 import { createSplash } from './splash.js';
 import { trackFrames } from './trackframe.js';
@@ -68,15 +68,20 @@ const instBoxes = (scene, geo, mat, list, name) => { // list: [{p, q}]
 };
 
 // ──────────────── 롤러코스터 둘(같은 빌더) ────────────────
-// 빨강(co): 역 x 174·z 22..62(입구 남쪽) → 약 2.3km, 수직 리프트 → 87° 낙하 → 루프·낙타등 → LSM 45 m/s → 130m 톱햇 → 이멀만·뒤집힌 헬릭스 → 제로G·코르크스크루 2·헬릭스·코브라·스톨
-// 파랑(cb): 역 z -22..-62(입구 북쪽, 빨강의 거울) → 역을 나서자마자 반 바퀴 돌아 머리가 땅으로 → 뒤집힌 채 LSM 34 m/s → 오름·다이브 루프
-//   → 와인더 3·뒤집힌 플랫 스핀·코르크스크루 2·루프·더블 롤·제로G·헬릭스·매달린 구간·코브라·트리플 롤
-export const coaster = (add, scene) => makeCoaster(add, scene, { id: 'co', name: '롤러코스터', path: redPts, lsm: 45, zs: 1, rail: '#e00000', spine: '#b80000', body: '#d40000', trim: '#f1c232', glow: '#ff2a2a', title: 'EP COASTER', NC: 7, B: 20 });
-export const coasterBlue = (add, scene) => makeCoaster(add, scene, { id: 'cb', name: '파란 코스터', path: bluePts, lsm: 34, zs: -1, rail: '#1f5fd6', spine: '#163f94', body: '#1f5fd6', trim: '#ffffff', glow: '#4f8dff', title: 'EP INVERT', NC: 5, B: 20 });
+// 두 코스터는 입구 남쪽 한 역(x 163~181·z 20~62)에서 한 레일 차이로 나란히 출발(빨강 x 167 바깥·파랑 x 176 안쪽, 가운데 섬 승강장)해
+// 울타리를 따라 놀이공원을 한 바퀴 돈다(빨강이 바깥 테두리, 파랑이 그 안쪽 테두리, 모서리는 같은 중심의 헬릭스).
+// 빨강(co) 약 2.3km: 곡선 LSM 56 m/s → 톱햇 138m → 루프 둘 → 남동 헬릭스 → 낙하·두 번째 LSM·스파이크·루프 둘 → 북동 헬릭스 → 코르크스크루 둘·낙타등 → 북서 헬릭스
+// 파랑(cb) 약 1.35km: 나서자마자 반 바퀴 돌아 머리가 땅으로 → 뒤집힌 채 LSM 34 m/s → 오름·스톨·롤 → 내려가는 헬릭스 → 롤·코브라·루프 → 헬릭스 → 매달린 구간·트리플 롤·코르크스크루
+export const coaster = (add, scene) => makeCoaster(add, scene, { id: 'co', name: '롤러코스터', path: redPts, other: bluePts, lsm: { lsm: 56, lsm2: 40 }, x: LANE.redX, rail: '#e00000', spine: '#b80000', body: '#d40000', trim: '#f1c232', glow: '#ff2a2a', title: 'EP COASTER', NC: 7, B: 20, station: true });
+export const coasterBlue = (add, scene) => makeCoaster(add, scene, { id: 'cb', name: '파란 코스터', path: bluePts, other: redPts, lsm: { lsm: 34 }, x: LANE.blueX, rail: '#1f5fd6', spine: '#163f94', body: '#1f5fd6', trim: '#ffffff', glow: '#4f8dff', title: 'EP INVERT', NC: 5, B: 20 });
+const ISL = { x0: LANE.redX + 1.25, x1: LANE.blueX - 1.25, xc: (LANE.redX + LANE.blueX) / 2 }; // 가운데 섬 승강장
 const BIG = /^(drop|loop|tophat|cork|zerog|helix|cobra|flip|dive|spin|immel|stall|roll|inv|camel)/;
 function makeCoaster(add, scene, o) {
-  const m = mats(), raw = o.path(), zs = o.zs, Z = (z) => z * zs;
-  const K = track(raw, (P, ds) => rideSpeeds(P, ds, { lsm: { lsm: o.lsm } }), true);
+  const m = mats(), raw = o.path();
+  const K = track(raw, (P, ds) => rideSpeeds(P, ds, { lsm: o.lsm }), true);
+  // 다른 코스터 길(2m 칸): 받침 기둥이 그 레일을 뚫지 않게
+  const OG = new Map(); for (const p of o.other()) { const k = `${Math.round(p.x / 2)},${Math.round(p.z / 2)}`; OG.set(k, Math.min(OG.get(k) ?? 1e9, p.y)); }
+  const clash = (x, z, top) => { const kx = Math.round(x / 2), kz = Math.round(z / 2); for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const y = OG.get(`${kx + dx},${kz + dz}`); if (y != null && y < top + 1.5) return true; } return false; };
   const { n, P, U, R } = K;
   // 역: 앞 차가 출발점에서 32m 에 선다. 역 안 속도는 서서히(들어오며 멈추고, 나가며 출발)
   let iRest = 0; while (K.s[iRest] < 32) iRest++;
@@ -85,7 +90,7 @@ function makeCoaster(add, scene, o) {
   const tab = timeTable(K.s, K.v); K.tab = tab;
   const T0 = tab.timeAt(S0);
   const C = P.map((p, i) => p.clone().addScaledVector(U[i], -1.1)); // 레일 가운데(심장선 1.1m 아래)
-  const inStation = (p) => p.x > 163 && p.x < 185 && p.z * zs > 19 && p.z * zs < 64;
+  const inStation = (p) => p.x > 163 && p.x < 182 && p.z > 19 && p.z < 64;
   // ── 트랙: 레일 둘·상자 등뼈·침목·받침살 ──
   const railM = M(o.rail, { rough: 0.3, metal: 0.55, side: THREE.DoubleSide }), spineM = M(o.spine, { rough: 0.4, metal: 0.4, side: THREE.DoubleSide });
   const Rn = R.map((r) => r.clone().negate());
@@ -130,6 +135,7 @@ function makeCoaster(add, scene, o) {
     const c0 = sp[i0].clone().setY(0).addScaledVector(u, -1.6);
     const cs = [[-1.6, 0], [1.6, 0], [-1.6, 3.2], [1.6, 3.2]].map(([a, b]) => c0.clone().addScaledVector(rh, a).addScaledVector(u, -b));
     const H = top - 1.2;
+    if (cs.some((c) => clash(c.x, c.z, H))) continue;
     for (const c of cs) { sup.add(c, c.clone().setY(H), 0.3); foot(c.x, c.z, 0.5); }
     for (let y = 4; y < H; y += 6) { for (let k = 0; k < 4; k++) { const a = cs[k], b = cs[[1, 3, 0, 2][k]]; lat.add(a.clone().setY(y), b.clone().setY(y), 0.1); lat.add(a.clone().setY(y), b.clone().setY(Math.min(H, y + 6)), 0.07); } }
     for (const i of r.ix) if (i % 6 === 0) lat.add(sp[i], c0.clone().setY(Math.min(H, sp[i].y)).addScaledVector(u, 0.2), 0.1);
@@ -140,12 +146,12 @@ function makeCoaster(add, scene, o) {
     if (u.y > 0.55) {
       if (bot.y < 0.9) continue;
       const h = bot.y;
-      if (onPath(bot.x, bot.z)) continue;
+      if (onPath(bot.x, bot.z) || clash(bot.x, bot.z, h)) continue;
       if (h < 16) { sup.add(V(bot.x, 0, bot.z), bot, 0.3); foot(bot.x, bot.z, 0.45); continue; }
       if (i % 10) continue; // 높은 격자 탑은 10m 마다
       const rh = V(R[i].x, 0, R[i].z).normalize(), spr = 1.6 + h * 0.07;
       const a = V(bot.x, 0, bot.z).addScaledVector(rh, -spr), b = V(bot.x, 0, bot.z).addScaledVector(rh, spr);
-      if (onPath(a.x, a.z) || onPath(b.x, b.z)) continue;
+      if (onPath(a.x, a.z) || onPath(b.x, b.z) || clash(a.x, a.z, h * 0.3) || clash(b.x, b.z, h * 0.3) || clash((a.x + bot.x) / 2, (a.z + bot.z) / 2, h * 0.6) || clash((b.x + bot.x) / 2, (b.z + bot.z) / 2, h * 0.6)) continue;
       const ta = bot.clone().addScaledVector(rh, -0.45), tb = bot.clone().addScaledVector(rh, 0.45);
       sup.add(a, ta, 0.34); sup.add(b, tb, 0.34); foot(a.x, a.z, 0.5); foot(b.x, b.z, 0.5);
       let prevL = null, prevR = null;
@@ -153,13 +159,13 @@ function makeCoaster(add, scene, o) {
     } else if (u.y > -0.25) { // 옆으로 누운 곳(루프 옆면·롤): 바깥(-위) 쪽 땅에서
       const out = V(-u.x, 0, -u.z); if (out.lengthSq() < 0.05) continue; out.normalize();
       const g = V(bot.x, 0, bot.z).addScaledVector(out, Math.min(7, Math.max(0, bot.y) * 0.35));
-      if (onPath(g.x, g.z) || bot.y < 0.6) continue;
+      if (onPath(g.x, g.z) || bot.y < 0.6 || clash(g.x, g.z, bot.y) || clash((g.x + bot.x) / 2, (g.z + bot.z) / 2, bot.y)) continue;
       sup.add(g, bot, 0.3); foot(g.x, g.z, 0.45);
     } else { // 뒤집힌 곳: 등뼈가 위 → 양옆 기둥 + 가로대에서 매단다(밑으로 열차가 지나감)
       if (i % 10 && bot.y > 14) continue;
       const rh = V(R[i].x, 0, R[i].z).normalize(), y = bot.y + 0.7, spr = 2.3;
       const a = V(bot.x, 0, bot.z).addScaledVector(rh, -spr), b = V(bot.x, 0, bot.z).addScaledVector(rh, spr);
-      if (onPath(a.x, a.z) || onPath(b.x, b.z)) continue;
+      if (onPath(a.x, a.z) || onPath(b.x, b.z) || clash(a.x, a.z, y) || clash(b.x, b.z, y)) continue;
       sup.add(a, a.clone().setY(y), 0.28); sup.add(b, b.clone().setY(y), 0.28); sup.add(a.clone().setY(y), b.clone().setY(y), 0.24);
       lat.add(V(bot.x, y, bot.z), bot, 0.14); foot(a.x, a.z, 0.45); foot(b.x, b.z, 0.45);
     }
@@ -168,28 +174,12 @@ function makeCoaster(add, scene, o) {
   const footG = new THREE.CylinderGeometry(0.55, 0.65, 0.3, 10); instBoxes(scene, footG, m.conc, feet.map((p) => ({ p: p.clone().setY(0.15), q: new THREE.Quaternion() })), 'live-footings');
   // 낮은 트랙은 걸어서 못 지나간다(뒤집혀 매달린 열차 밑도)
   for (let i = 0; i < n; i += 2) { const c = C[i], low = U[i].y < -0.3 ? P[i].y - 1.6 : c.y; if (low < 2.4 && !inStation(c)) colliders.push({ x: c.x, z: c.z, r: 1.1 }); }
-  // ── 역(검은 건물, 트랙 x=174 를 따라 |z| 22..62) ──
-  const st = new THREE.Group(); add(st);
-  const blk = M('#141518', { rough: 0.6 }), red = M(o.body, { rough: 0.4 }), floorM = M('#5b5f66', { rough: 0.7 });
-  st.add(put(mk(new THREE.BoxGeometry(0.4, 7, 41), blk), { position: V(164.8, 3.5, Z(42)) }));
-  st.add(put(mk(new THREE.BoxGeometry(18.6, 0.45, 41.4), blk), { position: V(173.6, 7.0, Z(42)) }));
-  st.add(put(mk(new THREE.BoxGeometry(18.7, 0.9, 41.5), red), { position: V(173.6, 6.4, Z(42)) }));
-  for (const z of [22, 62]) st.add(put(mk(new THREE.BoxGeometry(18.6, 1.6, 0.4), blk), { position: V(173.6, 5.4, Z(z)) }));
-  for (const z of [22.4, 30.3, 38.2, 46.1, 54, 61.6]) { st.add(put(mk(new THREE.BoxGeometry(0.35, 6.8, 0.35), blk), { position: V(182.6, 3.4, Z(z)) })); colliders.push({ x: 182.6, z: Z(z), r: 0.3 }); }
-  st.add(put(mk(new THREE.BoxGeometry(4.4, 1.0, 39), floorM), { position: V(177.4, 0.5, Z(42.5)) })); // 플랫폼
-  st.add(put(mk(new THREE.BoxGeometry(4.6, 0.04, 39.2), M('#71767d', { rough: 0.8 })), { position: V(177.4, 1.02, Z(42.5)) }));
-  st.add(put(mk(new THREE.BoxGeometry(0.14, 0.03, 39), M('#f1c232', { rough: 0.5 })), { position: V(175.45, 1.05, Z(42.5)) })); // 노란 안전선
-  for (let k = 0; k < 4; k++) st.add(put(mk(new THREE.BoxGeometry(0.42, 0.25 * (k + 1), 39), m.conc), { position: V(181.4 - k * 0.42, 0.125 * (k + 1), Z(42.5)) })); // 계단
-  for (let z = 25; z <= 60; z += 1.35) st.add(put(mk(new THREE.BoxGeometry(0.05, 1.0, 1.0), M('#9aa1a7', { metal: 0.8, rough: 0.3 })), { position: V(175.8, 1.55, Z(z)) })); // 출발 게이트
-  st.add(put(mk(new THREE.BoxGeometry(2.2, 2.6, 2.6), M('#222', { rough: 0.4 })), { position: V(178.2, 2.3, Z(61)) })); // 조작 부스
-  st.add(put(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.0), m.glass), { position: V(178.2, 2.8, Z(59.68)), rotation: new THREE.Euler(0, zs > 0 ? Math.PI : 0, 0) }));
+  // ── 역: 두 코스터가 함께 쓰는 검은 건물 하나(빨강이 지을 때만), 이름 간판은 각자 ──
+  if (o.station) dualStation(add, scene, colliders, rects, m);
   const sign = fontTex(1024, 192, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = '800 150px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = o.glow; x.shadowBlur = 24; x.fillText(o.title, w / 2, h / 2 + 8); x.fillText(o.title, w / 2, h / 2 + 8); });
   const sgM = new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false, depthWrite: false });
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), sgM); sg.position.set(182.95, 8.9, Z(42)); sg.rotation.y = Math.PI / 2; sg.name = 'live-cosign'; scene.add(sg);
-  st.add(put(mk(new THREE.BoxGeometry(0.3, 2.9, 14.6), blk), { position: V(182.7, 8.9, Z(42)) }));
-  rects.push({ x0: 164.6, x1: 179.6, z0: Math.min(Z(22.2), Z(61.8)), z1: Math.max(Z(22.2), Z(61.8)) });
-  const stl = []; for (let z = 22.5; z <= 61.5; z += 1.2) stl.push(V(182.9, 5.95, Z(z))); for (let x = 165; x <= 182.5; x += 1.2) stl.push(V(x, 5.95, Z(21.75)), V(x, 5.95, Z(62.25)));
-  const stLights = bulbs(stl, 0.5, '#ffe2a0'); scene.add(stLights);
+  const SZ = o.station ? 32 : 52; // 동쪽 면(놀이공원 안쪽)에 둘을 나란히
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.2), sgM); sg.position.set(182.95, 8.9, SZ); sg.rotation.y = Math.PI / 2; sg.name = 'live-cosign'; scene.add(sg);
   // ── 열차: NC 량 × 4자리(버킷 의자·머리 받침·어깨 하네스) ──
   const NC = o.NC, CAR = 2.7, bodyM = M(o.body, { rough: 0.28, metal: 0.45 }), trimM = M(o.trim, { rough: 0.3, metal: 0.7 }), wheelM = M('#2a2a2a', { metal: 0.6, rough: 0.4 }), chas = M('#3a3d42', { metal: 0.6, rough: 0.4 });
   const SEATS = [[0.4, 0.5], [-0.4, 0.5], [0.4, -0.6], [-0.4, -0.6]];
@@ -219,7 +209,7 @@ function makeCoaster(add, scene, o) {
     cars.push(g);
   }
   const fP = V(0, 0, 0), fU = V(0, 0, 0);
-  const out = { id: o.id, name: o.name, seats, center: { x: 174, z: Z(42) }, B: o.B, RUN: tab.total, colliders, rects, K, TOP: Math.max(...P.map((p) => p.y)), VMAX: Math.max(...K.v) };
+  const out = { id: o.id, name: o.name, seats, center: { x: o.x, z: 42 }, B: o.B, RUN: tab.total, colliders, rects, K, TOP: Math.max(...P.map((p) => p.y)), VMAX: Math.max(...K.v) };
   const front = (now, t0) => { const u = runU(out, now, t0); return u == null ? S0 : tab.sAt(T0 + u); };
   out.front = front;
   let lastTag = '', chainAcc = 0, rumble = null, chainOff = 0;
@@ -230,7 +220,7 @@ function makeCoaster(add, scene, o) {
       const k = harnessK(out, now, t0); for (const h of harness) h.rotation.x = OPEN * (1 - k);
     },
     update(now, dt, cam, snd, riding, t0) {
-      stLights.material.opacity = 0.35 + 0.65 * NOW.lamp; sgM.opacity = 0.55 + 0.45 * NOW.lamp;
+      sgM.opacity = 0.55 + 0.45 * NOW.lamp;
       const run = runU(out, now, t0) != null, f = front(now, t0), tag = K.tagAt(f) || '', v = run ? tab.vAt(f) : 0;
       K.frameAt(f, fP); const d = cam.distanceTo(fP);
       if (run && tag === 'lift') { chainOff -= dt * 2; chainT.offset.y = chainOff; }
@@ -245,10 +235,43 @@ function makeCoaster(add, scene, o) {
       lastTag = run ? tag : '';
     },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },
-    exit(i) { const c = i >> 2; K.frameAt(S0 - 1.35 - c * CAR, fP); return { x: 181.6, z: fP.z, ry: Math.PI / 2 }; },
+    exit(i) { const c = i >> 2; K.frameAt(S0 - 1.35 - c * CAR, fP); return { x: ISL.xc + (o.x < ISL.xc ? -1.4 : 1.4), z: fP.z, ry: o.x < ISL.xc ? Math.PI / 2 : -Math.PI / 2 }; },
     arms(i, now, t0) { const f = front(now, t0), tag = K.tagAt(f) || ''; if (runU(out, now, t0) == null) return 'ride'; return tab.vAt(f) > 22 || /^(drop|tophat|flip|inv|spin)/.test(tag) ? 'rideUp' : 'ride'; },
   });
   return out;
+}
+
+// 두 코스터 역(입구 남쪽 z 20~62): 서쪽 벽·지붕·동쪽 기둥과 간판 띠, 빨강(x 167)·파랑(x 176) 레일 사이 가운데 섬 승강장(높이 1m),
+// 북쪽 끝 계단으로 올라가 자기 열차 옆에서 Shift. 레일 칸은 걸어 들어갈 수 없다(rects).
+function dualStation(add, scene, colliders, rects, m) {
+  const st = new THREE.Group(); add(st);
+  const blk = M('#141518', { rough: 0.6 }), floorM = M('#5b5f66', { rough: 0.7 }), redM = M('#d40000', { rough: 0.4 }), bluM = M('#1f5fd6', { rough: 0.4 });
+  const Z0 = 20, Z1 = 63, ZC = (Z0 + Z1) / 2, ZL = Z1 - Z0;
+  st.add(put(mk(new THREE.BoxGeometry(0.4, 7, ZL), blk), { position: V(163.2, 3.5, ZC) }));
+  st.add(put(mk(new THREE.BoxGeometry(19.6, 0.45, ZL + 0.4), blk), { position: V(172.6, 7.0, ZC) }));
+  st.add(put(mk(new THREE.BoxGeometry(19.7, 0.9, ZL / 2 + 0.05), redM), { position: V(172.6, 6.4, Z0 + ZL / 4) }));
+  st.add(put(mk(new THREE.BoxGeometry(19.7, 0.9, ZL / 2 + 0.05), bluM), { position: V(172.6, 6.4, Z1 - ZL / 4) }));
+  for (const z of [Z0, Z1]) st.add(put(mk(new THREE.BoxGeometry(19.6, 1.6, 0.4), blk), { position: V(172.6, 5.4, z) }));
+  for (let z = Z0 + 0.4; z <= Z1; z += 7.1) { st.add(put(mk(new THREE.BoxGeometry(0.35, 6.8, 0.35), blk), { position: V(182.2, 3.4, z) })); colliders.push({ x: 182.2, z, r: 0.3 }); }
+  st.add(put(mk(new THREE.BoxGeometry(0.3, 2.9, ZL), blk), { position: V(182.7, 8.9, ZC) }));
+  // 가운데 섬 승강장 + 노란 안전선 + 출발 게이트(양쪽) + 북쪽 계단
+  const w = ISL.x1 - ISL.x0;
+  st.add(put(mk(new THREE.BoxGeometry(w, 1.0, 62 - 13), floorM), { position: V(ISL.xc, 0.5, (13 + 62) / 2) }));
+  st.add(put(mk(new THREE.BoxGeometry(w + 0.1, 0.04, 62 - 13), M('#71767d', { rough: 0.8 })), { position: V(ISL.xc, 1.02, (13 + 62) / 2) }));
+  const yel = M('#f1c232', { rough: 0.5 }), gateM = M('#9aa1a7', { metal: 0.8, rough: 0.3 });
+  for (const sx of [ISL.x0 + 0.25, ISL.x1 - 0.25]) {
+    st.add(put(mk(new THREE.BoxGeometry(0.14, 0.03, 62 - 13), yel), { position: V(sx, 1.05, (13 + 62) / 2) }));
+    for (let z = 25; z <= 60; z += 1.35) st.add(put(mk(new THREE.BoxGeometry(0.05, 1.0, 1.0), gateM), { position: V(sx + (sx < ISL.xc ? -0.2 : 0.2), 1.55, z) }));
+  }
+  for (let k = 0; k < 4; k++) st.add(put(mk(new THREE.BoxGeometry(w - 0.7, 0.25 * (k + 1), 1.25), m.conc), { position: V(ISL.xc, 0.125 * (k + 1), 8.6 + k * 1.25) }));
+  for (const sx of [ISL.x0 + 0.4, ISL.x1 - 0.4]) { rod(st, V(sx, 0.9, 8.2), V(sx, 1.9, 13), 0.035, m.steel, 6); rod(st, V(sx, 0, 8.2), V(sx, 0.9, 8.2), 0.035, m.steel, 6); }
+  st.add(put(mk(new THREE.BoxGeometry(2.2, 2.6, 2.4), M('#222', { rough: 0.4 })), { position: V(ISL.xc, 2.3, 61) })); // 조작 부스
+  st.add(put(new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.0), m.glass), { position: V(ISL.xc, 2.8, 59.78), rotation: new THREE.Euler(0, Math.PI, 0) }));
+  colliders.push({ x: ISL.xc, z: 61, r: 1.3 });
+  // 레일 칸(서쪽 벽~섬, 섬~동쪽 기둥)은 못 들어감
+  rects.push({ x0: 163, x1: ISL.x0 - 0.02, z0: Z0 - 1, z1: Z1 + 0.5 }, { x0: ISL.x1 + 0.02, x1: 182.4, z0: Z0 - 1, z1: Z1 + 0.5 });
+  const stl = []; for (let z = Z0 + 0.5; z <= Z1 - 0.5; z += 1.2) stl.push(V(182.9, 5.95, z)); for (let x = 164; x <= 182; x += 1.2) stl.push(V(x, 5.95, Z0 - 0.25), V(x, 5.95, Z1 + 0.25));
+  const stLights = bulbs(stl, 0.5, '#ffe2a0'); stLights.name = 'live-stlights'; scene.add(stLights);
 }
 
 // ──────────────── 후룹라이드 ────────────────
@@ -310,15 +333,16 @@ export function flume(add, scene) {
     const rk = (x, y, z, s, mm) => { const geo = new THREE.IcosahedronGeometry(s, 1), pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const f = 1 + Math.sin(pp.getX(i) * 3.1 + x) * 0.12 + Math.cos(pp.getZ(i) * 2.7 + z) * 0.12; pp.setXYZ(i, pp.getX(i) * f, pp.getY(i) * f * 0.8, pp.getZ(i) * f); } geo.computeVertexNormals(); g.add(put(mk(geo, mm), { position: V(x, y, z) })); };
     for (let q = 0; q < tun.length; q += 6) { const p = P[tun[q]]; for (let k = 0; k < 3; k++) { const a = k * 2.1 + q; rk(p.x + Math.cos(a) * 1.2, 3.0 + (k % 2) * 0.6, p.z + Math.sin(a) * 1.2, 1.3 + (k % 3) * 0.4, k % 2 ? rockM : rockM2); } }
   }
-  // 타는 곳: 나무 데크(물길 북쪽) + 지붕 + 간판, 역은 x 455~471·z 35(서쪽으로 흐름)
+  // 타는 곳: 나무 데크(물길 북쪽) + 지붕 + 간판, 역은 x FLUME.x-16 ~ FLUME.x·z FLUME.z(서쪽으로 흐름)
   const wood = M('#6b4d24', { rough: 0.75 }), deck = M('#9a7448', { rough: 0.8 });
-  g.add(put(mk(new THREE.BoxGeometry(22, 0.14, 2.6), deck), { position: V(463, 0.07, 32.2) }));
-  for (const x of [453, 459.5, 466, 472.5]) for (const z of [31.2, 38.8]) { g.add(put(mk(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 8), wood), { position: V(x, 2.2, z) })); colliders.push({ x, z, r: 0.25 }); }
+  const FX = FLUME.x - 10, FZ = FLUME.z;
+  g.add(put(mk(new THREE.BoxGeometry(18, 0.14, 2.5), deck), { position: V(FX, 0.07, FZ - 3.35) }));
+  for (const x of [FX - 8.5, FX - 2.8, FX + 2.8, FX + 8.5]) for (const z of [FZ - 4.4, FZ + 3.8]) { g.add(put(mk(new THREE.CylinderGeometry(0.16, 0.18, 4.4, 8), wood), { position: V(x, 2.2, z) })); colliders.push({ x, z, r: 0.25 }); }
   const roofT = tex(256, 128, (x, w, h) => { x.fillStyle = '#5a3d1a'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 12) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, y, w, 2); } }, [6, 2]);
-  const roof = mk(new THREE.CylinderGeometry(4.6, 4.6, 22.6, 3, 1, false), M('#fff', { map: roofT, rough: 0.8 })); roof.geometry.rotateZ(Math.PI / 2); roof.scale.set(1, 0.55, 1); roof.position.set(463, 5.4, 35); g.add(roof);
+  const roof = mk(new THREE.CylinderGeometry(4.6, 4.6, 19.6, 3, 1, false), M('#fff', { map: roofT, rough: 0.8 })); roof.geometry.rotateZ(Math.PI / 2); roof.scale.set(1, 0.55, 1); roof.position.set(FX, 5.4, FZ); g.add(roof);
   const sign = fontTex(1024, 192, (x, w, h) => { x.fillStyle = '#0b5394'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#fff'; x.font = '800 118px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('LOG FLUME', w / 2, h / 2 + 6); });
-  const sgm = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.2 })); sgm.position.set(463, 4.1, 30.9); sgm.rotation.y = Math.PI; g.add(sgm);
-  const dl = []; for (let x = 452.5; x <= 473.5; x += 1.1) dl.push(V(x, 4.0, 31.1)); const dLights = bulbs(dl, 0.5, '#ffe2a0'); scene.add(dLights);
+  const sgm = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.2 })); sgm.position.set(FX, 4.1, FZ - 4.1); sgm.rotation.y = Math.PI; g.add(sgm);
+  const dl = []; for (let x = FX - 9; x <= FX + 9; x += 1.1) dl.push(V(x, 4.0, FZ - 3.9)); const dLights = bulbs(dl, 0.5, '#ffe2a0'); scene.add(dLights);
   // 배 8척
   const NB = 8, BL = 4.8, S0 = 10, B = 8;
   const bark = tex(256, 128, (x, w, h) => { x.fillStyle = '#6e4a28'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '40,25,10' : '150,110,70'},.35)`; x.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3); } }, [2, 1]);
@@ -345,7 +369,7 @@ export function flume(add, scene) {
   const drops = [];
   for (let i = 0; i < n; i++) { const t = raw[i].tag, nt = raw[(i + 1) % n].tag; if (/^drop/.test(t) && nt !== t) { let j = i; while (raw[(j - 1 + n) % n].tag === t) j = (j - 1 + n) % n; const h = P[j].y - P[i].y; drops.push({ s: K.s[(i + 1) % n], i: (i + 1) % n, k: Math.min(1, Math.max(0.3, h / 33)) }); } }
   const T0 = tab.timeAt(S0), RUN = tab.total;
-  const out = { id: 'lf', name: '후룹라이드', seats, center: { x: 463, z: 35 }, B, RUN, multi: true, colliders, rects, K, TOP: Math.max(...P.map((p) => p.y)) - WY };
+  const out = { id: 'lf', name: '후룹라이드', seats, center: { x: POS.lf.x, z: POS.lf.z }, B, RUN, multi: true, colliders, rects, K, TOP: Math.max(...P.map((p) => p.y)) - WY };
   out.groupOf = (i) => i >> 2;
   // 배 b 의 거리: 세션(ss[b] = 탄 시각) 없으면 null(쉬는 배), 타는 중이면 S0, 운행 중이면 물길 위
   const dRun = (b, now, ss) => { const t0 = ss && ss[b]; if (t0 == null) return null; const u = (now - t0) / 1000 - B; if (u < 0 || u >= RUN) return S0; return tab.sAt(T0 + u); };
@@ -392,7 +416,7 @@ export function flume(add, scene) {
       return { msg: '배가 다 나갔어요, 잠깐만요' };
     },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },
-    exit(i) { K.frameAt(S0, tp); return { x: tp.x + ((i & 3) - 1.5) * 0.7, z: 32.2, ry: Math.PI }; },
+    exit(i) { K.frameAt(S0, tp); return { x: tp.x + ((i & 3) - 1.5) * 0.7, z: FLUME.z - 3.4, ry: Math.PI }; },
     arms(i, now, ss) { const d = dRun(i >> 2, now, ss); if (d == null) return 'ride'; const tag = K.tagAt(d) || ''; return /^drop|splash/.test(tag) ? 'rideUp' : 'ride'; },
   });
   return out;
@@ -409,4 +433,3 @@ function sweepVar(C, Rr, profs, closed, vScale = 1) {
   for (let i = 0; i < iN; i++) for (let j = 0; j < m - 1; j++) { const i2 = (i + 1) % n, a = i * m + j, b = i2 * m + j, c = i2 * m + j + 1, d = i * m + j + 1; idx.push(a, b, d, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-export { STATIONS };

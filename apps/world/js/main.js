@@ -299,6 +299,50 @@ export async function start(store) {
     if (e) { P.x = e.x; P.z = e.z; P.ry = e.ry; camYaw = e.ry; }
     mine.g.rotation.set(0, P.ry, 0); net.presence();
   }
+  // ── 놀이기구 실감: 내 자리의 실제 움직임(위치를 프레임마다 미분)으로 속도·가속도를 재서 몸이 느끼는 힘(g)을 자리 기준으로 나눔
+  //  위(gy: 1 = 평소, 3 넘으면 눌림, 0 아래면 붕 뜸)·옆(gx)·앞(gz). 그걸로
+  //  바람 소리(속도² + 펄럭임) · 덜컹 흔들림(속도·옆 g·눌림) · 머리 쏠림(힘 반대쪽으로 고개가 밀림, 옆 g 면 기울어짐)
+  //  · 시야(FOV) 넓어짐(빠를수록) · 눌림 g 가 크면 눈앞이 어두워짐(그레이아웃), 크게 뜨면 위로 붕 + 비명·휙 · 순간 큰 g 면 쿵·진동
+  const RF = { p: new THREE.Vector3(), v: new THREE.Vector3(), a: new THREE.Vector3(), head: new THREE.Vector3(), roll: 0, fov: 0, on: false, sp: 0, gy: 1, gx: 0, gz: 0, airT: 0, airCD: 0, thumpCD: 0, vig: null };
+  const rfT = new THREE.Vector3(), rfU = new THREE.Vector3(), rfR = new THREE.Vector3(), rfF = new THREE.Vector3();
+  function rideFeel(dt) {
+    const riding = onRide() && dt > 0;
+    if (!RF.vig) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 32%, rgba(0,0,0,.92) 100%);transition:none'; document.body.appendChild(d); RF.vig = d; }
+    let windK = 0, rate = 0, vig = 0;
+    if (riding) {
+      const nowW = performance.now(), wdt = Math.max(0.004, Math.min(0.25, (nowW - (RF.w || nowW)) / 1000)); RF.w = nowW; // 기구는 Date.now 로 움직이니 실제 경과 시간으로 미분
+      if (!RF.on) { RF.p.copy(rPos); RF.v.set(0, 0, 0); RF.a.set(0, 0, 0); RF.on = true; }
+      else {
+        rfT.subVectors(rPos, RF.p).divideScalar(wdt); if (rfT.length() > 160) rfT.copy(RF.v); // 순간이동(자리 바뀜)은 무시
+        const k1 = 1 - Math.exp(-wdt * 14), k2 = 1 - Math.exp(-wdt * 7);
+        const ax = (rfT.x - RF.v.x) / wdt, ay = (rfT.y - RF.v.y) / wdt, az = (rfT.z - RF.v.z) / wdt;
+        RF.v.lerp(rfT, k1); RF.a.lerp(rfF.set(ax, ay, az).clampLength(0, 120), k2); RF.p.copy(rPos);
+      }
+      rfU.set(0, 1, 0).applyQuaternion(rQuat); rfR.set(1, 0, 0).applyQuaternion(rQuat); rfF.set(0, 0, 1).applyQuaternion(rQuat);
+      rfT.copy(RF.a); rfT.y += 9.8; // 몸이 받는 힘 = 가속도 - 중력
+      RF.gy = rfT.dot(rfU) / 9.8; RF.gx = rfT.dot(rfR) / 9.8; RF.gz = rfT.dot(rfF) / 9.8; RF.sp = RF.v.length();
+      windK = Math.min(1, Math.max(0, (RF.sp - 4) / 38));
+      const rk = amuse.rushK || 0; // 기구가 직접 주는 세기(드롭 낙하·바이킹 각속도)
+      windK = Math.max(windK, rk * 0.9);
+      rate = 1.1 * windK * windK + 0.9 * Math.min(1, Math.abs(RF.gx) / 2.5) + 1.2 * Math.min(1, Math.max(0, RF.gy - 2.2) / 3) + (RF.gy < 0.3 ? 0.5 : 0) + rk * 0.8;
+      if (rate > 0.02) juice.shake(rate * dt);
+      vig = Math.min(0.8, Math.max(0, (RF.gy - 3.6) / 2.4)) + Math.min(0.5, Math.max(0, (-RF.gy - 0.8) / 2));
+      // 머리: 힘 반대쪽으로 밀림(1인칭), 옆 g 면 고개가 기울어짐
+      const hy = -Math.max(-0.1, Math.min(0.16, (RF.gy - 1) * 0.04)), hx = -Math.max(-0.14, Math.min(0.14, RF.gx * 0.05)), hz = -Math.max(-0.12, Math.min(0.12, RF.gz * 0.04));
+      rfT.set(0, 0, 0).addScaledVector(rfU, hy).addScaledVector(rfR, hx).addScaledVector(rfF, hz); RF.head.lerp(rfT, 1 - Math.exp(-dt * 10));
+      RF.roll += (Math.max(-0.12, Math.min(0.12, -RF.gx * 0.035)) - RF.roll) * (1 - Math.exp(-dt * 6));
+      // 붕 뜨는 순간: 휙 + 비명(2.5초에 한 번), 큰 g 가 갑자기 오면 쿵 + 진동
+      RF.airT = RF.gy < 0.25 ? RF.airT + dt : 0; RF.airCD -= dt; RF.thumpCD -= dt;
+      if (RF.airT > 0.12 && RF.airCD <= 0) { RF.airCD = 2.5; sound.whoosh?.(rEye.x, rEye.y, rEye.z, true); sound.screams?.(rEye.x, rEye.y, rEye.z, 3, 1.1); juice.vibrate(40); }
+      if (RF.gy > 3.4 && RF.thumpCD <= 0) { RF.thumpCD = 3; sound.koThump?.(rEye.x, rEye.y - 1, rEye.z); juice.shake(0.25); juice.vibrate(60); }
+    } else { RF.on = false; RF.head.multiplyScalar(Math.exp(-dt * 8)); RF.roll *= Math.exp(-dt * 8); RF.sp = 0; RF.gy = 1; RF.gx = RF.gz = 0; }
+    sound.rush?.(riding ? windK : 0, riding ? Math.min(1, RF.sp / 45) : 0);
+    // 시야: 빠를수록 넓게(최고 +16°), 붕 뜨면 조금 더
+    const fT = riding && view === 'first' ? Math.min(16, RF.sp * 0.3) + (RF.gy < 0.3 ? 4 : 0) : 0;
+    const nf = RF.fov + (fT - RF.fov) * (1 - Math.exp(-dt * 3));
+    if (Math.abs(nf - RF.fov) > 0.02 || (fT === 0 && RF.fov > 0 && nf < 0.05)) { RF.fov = nf < 0.05 && fT === 0 ? 0 : nf; camera.fov = prefs.fov + (camera.aspect < 1 ? 14 : 0) + RF.fov; camera.updateProjectionMatrix(); }
+    const vo = riding && view === 'first' ? vig : 0; if (Math.abs((+RF.vig.style.opacity || 0) - vo) > 0.01) RF.vig.style.opacity = vo.toFixed(2);
+  }
   function standUp() {
     if (!P.sit) return;
     if (onRide()) { const now = Date.now(); if (amuse.canLeave(P.sit, now, P.rideAt)) rideExit(); else if (now - rideMsgAt > 2500) { ui.say('운행 중에는 내릴 수 없어요'); rideMsgAt = now; } return; }
@@ -916,7 +960,7 @@ export async function start(store) {
       const now = Date.now();
       if (amuse.done(P.sit, now, P.rideAt)) rideExit();
       else {
-        for (const [u, r] of net.remote) if (r.sit === P.sit && u < me.uid) { const s0 = P.sit; P.sit = null; if (!(amuse.station(P.x, P.z) && boardRide() && P.sit)) { P.sit = s0; rideExit(); } break; }
+        for (const [u, r] of net.remote) if (r.sit === P.sit && u < me.uid) { const s0 = P.sit, e0 = amuse.exit(s0); P.sit = null; if (e0) { P.x = e0.x; P.z = e0.z; } if (!(amuse.station(P.x, P.z) && boardRide() && P.sit)) { P.sit = s0; rideExit(); } break; }
         if (P.sit) { amuse.mountOf(P.sit, now, rPos, rQuat, rEye); P.x = rPos.x; P.z = rPos.z; P.y = rPos.y - groundAt(P.x, P.z); P.vy = 0; rEul.setFromQuaternion(rQuat); P.ry = rEul.y; }
       }
     }
@@ -926,7 +970,7 @@ export async function start(store) {
     // 내 캐릭터
     mine.g.position.set(P.x, P.y + gy + (P.swim ? Math.sin(t * 2.2) * 0.04 : 0), P.z); mine.g.rotation.y = P.ry;
     tilt(mine.g, onSwing() ? swings.rigOf(P.sit).th : P.fly ? P.fly.a : 0, !!P.fly, P.ry);
-    if (onRide()) { const rk = amuse.rushK || 0; if (rk > 0.05) juice.shake(rk * rk * dt * 1.6); } // 낙하·급강하: 화면 흔들림
+    rideFeel(dt); // 놀이기구 실감: 속도·g 로 바람 소리·흔들림·머리 쏠림·FOV·블랙아웃
     if (onRide()) { mine.g.position.copy(rPos); mine.g.quaternion.copy(rQuat); } else if (P.bike == null && P.back == null && mine.g.rotation.z) mine.g.rotation.z = 0;
     if (P.bump != null) { mine.g.position.y += 0.38; mine.g.position.x -= Math.sin(P.ry) * 0.35; mine.g.position.z -= Math.cos(P.ry) * 0.35; }
     if (P.bike != null) { mine.g.position.x += Math.sin(P.ry) * RIDER_Z; mine.g.position.z += Math.cos(P.ry) * RIDER_Z; mine.g.position.y += SEAT_Y; mine.g.rotation.z = bikes.leanA; }
@@ -1041,8 +1085,8 @@ export async function start(store) {
     } else {
       if (onSwing()) { swings.eyeOf(P.sit, mountTmp); camera.position.copy(mountTmp); camera.lookAt(mountTmp.x + Math.sin(camYaw) * Math.cos(camPitch), mountTmp.y + Math.sin(camPitch), mountTmp.z + Math.cos(camYaw) * Math.cos(camPitch)); }
       else if (onRide()) { // 놀이기구 1인칭: 자리 방향(뒤집혀도) 기준으로 둘러본다
-        camera.position.copy(rEye); rEul.set(camPitch, camYaw - (P.rideYaw ?? camYaw) + Math.PI, 0, 'YXZ');
-        camera.quaternion.copy(rQuat).multiply(rq2.setFromEuler(rEul)); rEul.set(0, 0, 0, 'YXZ');
+        camera.position.copy(rEye).add(RF.head); rEul.set(camPitch, camYaw - (P.rideYaw ?? camYaw) + Math.PI, 0, 'YXZ');
+        camera.quaternion.copy(rQuat).multiply(rq2.setFromEuler(rEul)); rEul.set(0, 0, 0, 'YXZ'); camera.rotateZ(RF.roll);
       }
       else {
       const ey = 1.55 + gy + P.y + (P.sit ? 0.25 : P.bump != null ? 0.45 : P.bike != null ? 0.62 : P.back != null ? 0.44 : 0) + (P.petCat ? -0.4 : P.ground === 1 ? -0.7 : P.ground === 2 ? -1.3 : 0) + (P.moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0);
@@ -1200,6 +1244,6 @@ export async function start(store) {
     P, net, map, others, camera, renderer, scene, arenas, aq,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    toggleSit, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, get cafe() { return cafe; }, houses, minimap, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound,
+    toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, get cafe() { return cafe; }, houses, minimap, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound,
   };
 }

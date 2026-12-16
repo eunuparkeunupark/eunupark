@@ -550,10 +550,20 @@ export function drone(k) {
   if (!droneN) { if (k <= 0.001) return; const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = 55; o2.frequency.value = 55.7; f.type = 'lowpass'; f.frequency.value = 220; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(master); o.start(); o2.start(); droneN = g; }
   droneN.gain.setTargetAtTime(0.09 * k, AC.currentTime, 0.4);
 }
-// 바람 쌩(드롭·바이킹 탄 사람): set(k) 0..1
+// 바람(놀이기구 탄 사람, main.js rideFeel 이 매 프레임): k 0..1 = 바람 세기(속도²), fl 0..1 = 펄럭임(속도)
+//  높은 쉬익(대역 노이즈, 빠를수록 높고 크게) + 귀를 때리는 낮은 웅웅(저역 노이즈) + 옷·머리카락 펄럭임(저역을 빠른 LFO 로 떨게)
 let windN = null;
-export function rush(k) {
+export function rush(k, fl = k) {
   if (!AC || !master) return;
-  if (!windN) { if (k <= 0.001) return; const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); windN = { g, f }; }
-  windN.g.gain.setTargetAtTime(0.35 * k, AC.currentTime, 0.08); windN.f.frequency.setTargetAtTime(500 + 1500 * k, AC.currentTime, 0.1);
+  if (!windN) {
+    if (k <= 0.001) return;
+    const mk = (type, f, q) => { const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = AC.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(master); s.start(0, Math.random()); return { g, f: b }; };
+    const hi = mk('bandpass', 700, 0.5), lo = mk('lowpass', 160, 0.9), fla = mk('bandpass', 260, 1.2);
+    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.type = 'triangle'; lfo.frequency.value = 9; lg.gain.value = 0; lfo.connect(lg).connect(fla.g.gain); lfo.start();
+    windN = { hi, lo, fla, lfo, lg };
+  }
+  const t = AC.currentTime, W = windN;
+  W.hi.g.gain.setTargetAtTime(0.32 * k, t, 0.08); W.hi.f.frequency.setTargetAtTime(500 + 1700 * k, t, 0.1);
+  W.lo.g.gain.setTargetAtTime(0.5 * k * k, t, 0.1);
+  const f2 = fl * fl; W.fla.g.gain.setTargetAtTime(0.12 * f2, t, 0.1); W.lg.gain.setTargetAtTime(0.1 * f2, t, 0.1); W.lfo.frequency.setTargetAtTime(6 + 22 * fl, t, 0.2);
 }
