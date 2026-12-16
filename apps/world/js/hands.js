@@ -118,6 +118,7 @@ export function createHands(camera, torso) {
         R.rotation.x = 0.1 + low * 0.5 * u; L.position.y -= 0.1 * u;
       }
       // 과일 먹기: 오른손이 입 앞으로 올라와 세 번 들썩인다
+      if (ps === 'hold') { R.position.x += (0.12 - R.position.x) * 0.2; R.position.y += (-0.2 - R.position.y) * 0.2; R.position.z += (-0.45 - R.position.z) * 0.2; }
       if (ps === 'eat') { const b = Math.max(0, Math.sin(t * Math.PI * 4)); R.position.x += (0.03 - R.position.x) * 0.3; R.position.y += (-0.12 - b * 0.03 - R.position.y) * 0.3; R.position.z += (-0.3 + b * 0.05 - R.position.z) * 0.3; }
       // 콘서트 박수: 두 손이 가운데에서 맞부딪친다
       if (ps === 'clap' || ps === 'emo:clap') { clapT += dt; const b = Math.abs(Math.sin(clapT * Math.PI / 0.26)); L.position.set(-0.04 - (1 - b) * 0.16, -0.2, -0.42); R.position.set(0.04 + (1 - b) * 0.16, -0.2, -0.42); L.rotation.set(0.1, -0.9, 0); R.rotation.set(0.1, 0.9, 0); }

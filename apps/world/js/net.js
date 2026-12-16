@@ -73,7 +73,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
     const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), iceWait: [], els: [], dc: null, born: Date.now(), patience: Math.min(120000, (9000 + Math.random() * 6000) * 2 ** (tries.get(uid) || 0)) };
     p.tx = pc.addTransceiver('audio', { direction: 'sendrecv' });
     if (sending()) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
-    if (stageOn) bitrate(p, true);
+    bitrate(p, stageOn);
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
     p.dc.onmessage = (e) => { if (NOP2P) return; let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
@@ -87,15 +87,17 @@ export function createNet({ store, getState, onChange, onMessage }) {
       catch (e) { console.warn('world offer', e); } finally { p.makingOffer = false; }
     };
     pc.onicecandidate = ({ candidate }) => { if (candidate) send(p, { type: 'ice', candidate: candidate.toJSON() }); };
-    pc.ontrack = ({ track }) => {
+    pc.ontrack = ({ track, receiver }) => {
       if (track.kind !== 'audio') return;
+      // 받는 쪽 지터 버퍼를 조금 넉넉히(80ms): 네트워크가 잠깐 출렁여도 소리가 뚝뚝 끊기거나 깨지지 않게
+      try { if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 80; else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.08; } catch {}
       const ms = new MediaStream([track]);
       const el = new Audio(); el.autoplay = true; el.srcObject = ms; el.volume = 0;
       el.play().catch(() => {}); p.els.push(el);
       // 받은 목소리 크기를 내 쪽에서도 잰다(데이터 채널로 오는 lvl 이 끊기거나 상대 쪽 측정이 멈춰도 머리가 움직이게)
       try { const c = ctx(); p.src = c.createMediaStreamSource(ms); p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.an); } catch {}
     };
-    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.restartIce?.(); changed(); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') pc.restartIce?.(); if (pc.connectionState === 'connected') bitrate(p, stageOn); changed(); };
     peers.set(uid, p);
     return p;
   }
@@ -238,7 +240,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   }, 60);
   // 내 목소리: 마이크 → 크기(GainNode) → [공연 중이면 오토튠] → 보내는 트랙. 장치는 설정에서 고른다
   // 콘서트(js/concert.js): 공연 중에는 비트도 같은 트랙에 섞어 보낸다(듣는 사람에게 목소리와 비트가 늘 맞는다)
-  let micSrc = null, micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1;
+  let micSrc = null, micGain = null, micDest = null, micVol = 1, micId = '', voiceVol = 1, nr = 1;
   let stageOn = false, stFx = null, stOut = null, stBeat = null, stageEC = true;
   const sending = () => micOn || stageOn;
   const outTrack = () => (micDest && micDest.stream.getAudioTracks()[0]) || (mic && mic.getAudioTracks()[0]) || null;
@@ -253,8 +255,30 @@ export function createNet({ store, getState, onChange, onMessage }) {
     try { micGain.disconnect(); } catch {}
     if (stageOn && stFx) micGain.connect(stFx); else micGain.connect(micDest);
   }
+  // 보내는 목소리 처리(공연 중이 아닐 때): 고역 통과 90Hz(웅웅·책상 울림) → 부드러운 게이트(voice-worklet.js, 잡음 줄이기 단계)
+  //   → 컴프레서(작은 말·큰 말 크기 맞춤) → 보정 → 리미터(찢어짐 방지). 단계 nr: 0 끄기(게이트 없음) · 1 보통(-10dB) · 2 강하게(-20dB)
+  let wkLoaded = null, vc = null;
+  const NR = [null, { floorDb: -9, openDb: 4, closeDb: 2.5, holdS: 0.45, loud: -36 }, { floorDb: -18, openDb: 6, closeDb: 3.5, holdS: 0.35, loud: -32 }];
+  async function voiceChain(c, src) {
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = 0.7;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
+    const mk = c.createGain(); mk.gain.value = 1.5;
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    let gate = null;
+    if (NR[nr] && c.audioWorklet) {
+      try { wkLoaded ||= c.audioWorklet.addModule(new URL('./voice-worklet.js', import.meta.url).href); await wkLoaded;
+        gate = new AudioWorkletNode(c, 'voice-gate', { processorOptions: NR[nr], channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
+        gate.port.onmessage = (e) => { if (vc) vc.st = e.data; };
+      } catch (e) { console.warn('voice gate', e); wkLoaded = null; gate = null; }
+    }
+    src.connect(hp); let t = hp; if (gate) { hp.connect(gate); t = gate; }
+    t.connect(comp); comp.connect(mk); mk.connect(lim);
+    vc = { hp, gate, comp, mk, lim, st: null };
+    return lim;
+  }
   function dropMic() {
     if (!mic) return;
+    if (vc) { for (const k of ['hp', 'gate', 'comp', 'mk', 'lim']) try { vc[k] && vc[k].disconnect(); } catch {} vc = null; }
     for (const t of mic.getTracks()) t.stop();
     try { micSrc && micSrc.disconnect(); } catch {}
     mic = null; micAn = null; micSrc = null;
@@ -272,7 +296,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (on && !mic) {
       // 공연 중에는 노래가 뭉개지지 않게 잡음 억제·자동 크기를 끈다(울림 제거는 그대로)
       // Listen(내 목소리를 내 스피커로 들음) 중에는 울림 제거도 끈다: 켜 두면 들리는 내 목소리를 지우려다 끊긴다
-      const base = { echoCancellation: stageOn ? stageEC : true, noiseSuppression: !stageOn, autoGainControl: !stageOn };
+      // 평소: 브라우저 울림 제거 + 자동 크기 + (잡음 줄이기 '끄기'가 아니면) 브라우저 잡음 억제, 모노 48kHz
+      const base = { echoCancellation: stageOn ? stageEC : true, noiseSuppression: !stageOn && nr > 0, autoGainControl: !stageOn, channelCount: 1, sampleRate: 48000 };
       const audio = { ...base, ...(micId ? { deviceId: { exact: micId } } : {}) };
       try { mic = await navigator.mediaDevices.getUserMedia({ audio }); }
       catch {
@@ -281,19 +306,20 @@ export function createNet({ store, getState, onChange, onMessage }) {
       }
       try {
         const c = ctx(); ensureDest(); micSrc = c.createMediaStreamSource(mic);
-        micAn = c.createAnalyser(); micAn.fftSize = 512; micSrc.connect(micAn);
-        micSrc.connect(micGain); wire();
+        micAn = c.createAnalyser(); micAn.fftSize = 512;
+        const tail = stageOn ? micSrc : await voiceChain(c, micSrc);
+        tail.connect(micAn); tail.connect(micGain); wire();
       } catch { micGain = null; micDest = null; }
     }
     micOn = !!on && !!mic;
     updateSend();
     return micOn;
   }
-  // 보내는 음질: 공연 중에는 128kbps 까지(평소 목소리는 브라우저 기본)
+  // 보내는 음질: 평소 목소리 64kbps(브라우저 기본 약 32kbps 보다 또렷하게), 공연 중 128kbps, 소리 패킷은 네트워크에서 먼저(priority high)
   function bitrate(p, hi) {
     try {
       const prm = p.tx.sender.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
-      if (hi) prm.encodings[0].maxBitrate = 128000; else delete prm.encodings[0].maxBitrate;
+      prm.encodings[0].maxBitrate = hi ? 128000 : 64000; prm.encodings[0].priority = 'high'; prm.encodings[0].networkPriority = 'high';
       p.tx.sender.setParameters(prm).catch(() => {});
     } catch {}
   }
@@ -362,8 +388,10 @@ export function createNet({ store, getState, onChange, onMessage }) {
     setMic, stage, setStageEC, presence, mixAudio, leave, ctx,
     get staging() { return stageOn; },
     // 설정: 사람들 목소리 크기, 내 목소리 크기, 마이크 장치(바뀌면 켜져 있던 마이크를 다시 연다)
-    async setAudio({ voice, micVol: mv, micId: id }) {
+    get voice() { return vc ? { gate: !!vc.gate, nr, st: vc.st } : null; }, // 테스트·성능 표시용
+    async setAudio({ voice, micVol: mv, micId: id, nr: n }) {
       if (voice != null) voiceVol = voice;
+      if (n != null && n !== nr) { nr = n; if (mic && !stageOn) { const was = micOn; dropMic(); micOn = false; if (was) await setMic(true); } }
       if (mv != null) { micVol = mv; if (micGain) micGain.gain.value = mv; }
       if (id != null && id !== micId) {
         micId = id;

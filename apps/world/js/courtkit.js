@@ -93,7 +93,7 @@ export function courtSign(add, x, z, title, sub, colliders) {
   }
   g.add(at(mk(new THREE.BoxGeometry(1.94, 0.92, 0.08), '#6a4322'), 0, 2.15, 0));
   const fm = new THREE.MeshStandardMaterial({ map: woodSignTex(title, sub), roughness: 0.8 });
-  for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.89), fm); face.position.set(0, 2.15, s * 0.042); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
+  for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.89), fm); face.position.set(0, 2.15, s * 0.05); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
   add(g);
   if (colliders) for (const s of [-1, 1]) colliders.push({ x: x, z: z - s * 1.02, r: 0.12 });
 }

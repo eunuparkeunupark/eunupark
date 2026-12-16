@@ -242,8 +242,9 @@ export function buildAquarium(statics, scene) {
   // 벽: 앞벽은 문 자리만 비우고, 옆·뒤·지붕
   for (const s of [-1, 1]) ext.add(box(W - DOOR, H, 0.4, wallM, s * (W + DOOR) / 2, H / 2, -0.2));
   ext.add(box(2 * DOOR, H - 3.4, 0.4, wallM, 0, 3.4 + (H - 3.4) / 2, -0.2));
-  ext.add(box(0.4, H, D, wallM, -W + 0.2, H / 2, -D / 2), box(0.4, H, D, wallM, W - 0.2, H / 2, -D / 2), box(2 * W, H, 0.4, wallM, 0, H / 2, -D + 0.2));
-  ext.add(box(2 * W + 0.3, 0.4, D + 0.3, darkM, 0, H + 0.2, -D / 2)); // 지붕
+  // 옆벽은 앞벽 뒤에서 시작, 뒷벽은 옆벽 사이(모서리 끝면이 앞면과 같은 평면에서 겹치지 않게). 지붕은 구획 밖으로 안 나감(옆 건물 지붕과 겹침)
+  ext.add(box(0.4, H, D - 0.4, wallM, -W + 0.2, H / 2, -D / 2 - 0.2), box(0.4, H, D - 0.4, wallM, W - 0.2, H / 2, -D / 2 - 0.2), box(2 * W - 0.8, H, 0.4, wallM, 0, H / 2, -D + 0.2));
+  ext.add(box(2 * W - 0.06, 0.4, D + 0.3, darkM, 0, H + 0.2, -D / 2)); // 지붕
   // 앞면: 위 하늘색 → 아래 남색 그라데이션 한 장(문 자리만 파냄) + 맨 위 물결 수면선 + 바닥 해초
   const frontT = tex(2048, 544, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fdcf7'); g.addColorStop(0.45, '#3f8fd0'); g.addColorStop(1, '#0a2552'); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -296,7 +297,7 @@ export function buildAquarium(statics, scene) {
     const cm = new THREE.MeshBasicMaterial({ map: neon(false), transparent: true, alphaTest: 0.5, toneMapped: false }); cm.color.setScalar(1.6);
     const c = plane(sw, sh, cm); c.position.set(0, y, 0.09); ext.add(c);
     }
-  ext.add(box(2 * W + 0.3, 0.55, 0.35, darkM, 0, H + 0.27, 0.0)); // 난간
+  ext.add(box(2 * W - 0.06, 0.55, 0.35, darkM, 0, H + 0.27, 0.0)); // 난간
   // 화분·볼라드
   const bushM = lit('#4f8a3a', { flat: false, rough: 0.9 });
   for (const s of [-1, 1]) {

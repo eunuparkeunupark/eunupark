@@ -67,9 +67,9 @@ function interior(g, T) {
         for (const s of [-1, 1]) box(g, ry % Math.PI ? 0.05 : (w / np) * 0.7, 0.05, ry % Math.PI ? (w / np) * 0.7 : 0.05, T.white, px + n.x * 0.04, yy + s * hh / 2, pz + n.z * 0.04); }
     }
   };
-  wall(IW * 2, 0, -0.42, Math.PI); wall(-CROSS - 0.4, -IW, CROSS / 2, Math.PI / 2); wall(-CROSS - 0.4, IW, CROSS / 2, -Math.PI / 2);
+  wall(IW * 2, 0, -0.44, Math.PI); wall(-CROSS - 0.4, -IW + 0.02, CROSS / 2, Math.PI / 2); wall(-CROSS - 0.4, IW - 0.02, CROSS / 2, -Math.PI / 2); // 바깥 벽 안쪽 면에서 2cm 띄움(겹쳐 깜빡이지 않게)
   // 홀 뒤 가로벽(가운데 문) — 앞면(홀 쪽)
-  for (const s of [-1, 1]) { const w = IW - DOOR; plane(g, w, CEIL - y0, T.cream, s * (DOOR + w / 2), y0 + (CEIL - y0) / 2, CROSS + 0.21, 0); box(g, w, 1.0, 0.06, T.white, s * (DOOR + w / 2), y0 + 0.5, CROSS + 0.17); }
+  for (const s of [-1, 1]) { const w = IW - DOOR; plane(g, w, CEIL - y0, T.cream, s * (DOOR + w / 2), y0 + (CEIL - y0) / 2, CROSS + 0.21, 0); box(g, w, 1.0, 0.06, T.white, s * (DOOR + w / 2), y0 + 0.5, CROSS + 0.245); }
   box(g, IW * 2, CEIL - y0 - 3.8, 0.4, T.creamS, 0, y0 + 3.8 + (CEIL - y0 - 3.8) / 2, CROSS);
   for (const s of [-1, 1]) box(g, IW - DOOR, CEIL - y0, 0.4, T.creamS, s * (DOOR + (IW - DOOR) / 2), y0 + (CEIL - y0) / 2, CROSS);
   // 안쪽 문틀(흰 기둥 + 박공)

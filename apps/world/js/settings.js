@@ -1,8 +1,8 @@
-// 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
+// 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 잡음 줄이기(끄기·보통·강하게), 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
 import { TIER, setTier } from './quality.js';
 const KEY = 'epw.set';
-const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false };
+const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', nr: 1, sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false };
 export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
 const subs = new Set();
 export const onPrefs = (f) => { subs.add(f); f(prefs); return () => subs.delete(f); };
@@ -25,6 +25,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     ${slider('voice', '사람들 목소리', 0, 1, 0.01)}
     ${slider('micVol', '내 목소리', 0, 2, 0.01)}
     <label class="row"><span>마이크</span><select data-k="micId"><option value="">기본 마이크</option></select></label>
+    <label class="row"><span>잡음 줄이기</span><select data-k="nr" data-num="1"><option value="0">끄기</option><option value="1">보통</option><option value="2">강하게</option></select></label>
     <h4>조작</h4>
     ${slider('sens', '마우스 감도', 0.2, 3, 0.05)}
     <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
@@ -46,13 +47,13 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     for (const el of root.querySelectorAll('[data-k]')) {
       const k = el.dataset.k;
       if (el.type === 'checkbox') el.checked = !!prefs[k];
-      else if (el.tagName !== 'SELECT') el.value = prefs[k];
+      else if (el.tagName !== 'SELECT' || el.dataset.num) el.value = prefs[k];
       const em = root.querySelector(`[data-v="${k}"]`); if (em) em.textContent = (fmt[k] || pct)(+prefs[k]);
     }
   };
   root.addEventListener('input', (e) => {
     const el = e.target, k = el.dataset.k; if (!k) return;
-    save({ [k]: el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? el.value : +el.value });
+    save({ [k]: el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' ? (el.dataset.num ? +el.value : el.value) : +el.value });
     paint();
   });
   root.addEventListener('click', (e) => {

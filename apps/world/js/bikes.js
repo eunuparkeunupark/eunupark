@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 
 export const SEAT_Y = 0.4;   // 탄 사람(앉은 포즈) 몸을 이만큼 올린다 → 안장 높이
 export const RIDER_Z = -0.14; // 탄 사람 자리(자전거 가운데 기준 뒤로)
-export const PASS_Y = 0.22, PASS_Z = -0.5; // 뒷자리(짐받이 방석)에 탄 사람 자리
+export const PASS_Y = 0.22, PASS_Z = -0.74; // 뒷자리(짐받이 방석)에 탄 사람 자리
 export const BB = { y: 0.3, z: -0.02, r: 0.17 }; // 페달 축(높이·앞뒤)·크랭크 길이
 const WR = 0.34, WB = 0.52; // 바퀴 반지름, 축 위치(±z)
 const PARK_LEAN = -0.12; // 세워 둔 자전거는 받침대 쪽(왼쪽)으로 살짝 기움
@@ -52,7 +52,7 @@ function bodyGeo(c) { // 프레임·안장·뒤 흙받기·체인
   ];
   const ring = new THREE.TorusGeometry(0.085, 0.012, 6, 20); ring.rotateY(Math.PI / 2); ring.translate(0.065, BB.y, BB.z); p.push(paint(ring, '#7d8288'));
   const fend = new THREE.TorusGeometry(WR + 0.03, 0.03, 4, 16, Math.PI * 0.55); fend.scale(1, 1, 1); fend.rotateY(Math.PI / 2); fend.rotateX(-Math.PI * 0.1); fend.translate(0, WR, -WB); p.push(paint(fend, c));
-  const rack = box(0.16, 0.015, 0.3, 0, WR + 0.34, -WB + 0.02, '#2a2a2a'); p.push(rack, box(0.2, 0.05, 0.3, 0, WR + 0.37, -WB + 0.02, '#1d1d1d'), tube([0.12, WR, -WB], [0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([-0.12, WR, -WB], [-0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([0.07, WR + 0.33, -WB + 0.15], [0.05, WR, -WB], 0.007, '#2a2a2a', 4), tube([-0.07, WR + 0.33, -WB + 0.15], [-0.05, WR, -WB], 0.007, '#2a2a2a', 4));
+  const rack = box(0.16, 0.015, 0.56, 0, WR + 0.34, -WB - 0.12, '#2a2a2a'); p.push(rack, box(0.2, 0.05, 0.5, 0, WR + 0.37, -WB - 0.14, '#1d1d1d'), tube([0.07, WR + 0.33, -WB - 0.38], [0.05, WR + 0.08, -WB - 0.1], 0.007, '#2a2a2a', 4), tube([-0.07, WR + 0.33, -WB - 0.38], [-0.05, WR + 0.08, -WB - 0.1], 0.007, '#2a2a2a', 4), tube([0.12, WR, -WB], [0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([-0.12, WR, -WB], [-0.17, WR, -WB], 0.012, '#9aa0a6', 6), tube([0.07, WR + 0.33, -WB + 0.15], [0.05, WR, -WB], 0.007, '#2a2a2a', 4), tube([-0.07, WR + 0.33, -WB + 0.15], [-0.05, WR, -WB], 0.007, '#2a2a2a', 4));
   return mergeGeometries(p);
 }
 function frontGeo(c) { // 포크·핸들(조향축 기준 원점, 자전거 z=0.38 에 둔다)

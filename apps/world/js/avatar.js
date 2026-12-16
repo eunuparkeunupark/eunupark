@@ -233,6 +233,11 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       // 과일 먹기: 오른손을 입으로 가져가 세 번 베어 문다
       if (st.pose === 'eat') { A.eatT = (A.eatT || 0) + dt; const b = Math.max(0, Math.sin(A.eatT * Math.PI * 2 / 0.5)); rx = -2.5 + b * 0.25; rz = -0.55; }
       else A.eatT = 0;
+      // 음식을 든 채 다음 한 입을 기다림(카페·레스토랑): 오른손을 가슴 앞으로
+      if (st.pose === 'hold') { rx = -1.55; rz = -0.42; }
+      // 요리사: 냄비 젓기(오른손이 둥글게)·도마 썰기(오른손 위아래)
+      if (st.pose === 'cook') { A.ck = (A.ck || 0) + dt; rx = -1.15 + Math.sin(A.ck * 5) * 0.16; rz = -0.3 + Math.cos(A.ck * 5) * 0.16; lx = -0.85; lz = 0.2; }
+      if (st.pose === 'chop') { A.ck = (A.ck || 0) + dt; rx = -0.95 - Math.max(0, Math.sin(A.ck * 13)) * 0.4; rz = -0.15; lx = -0.95; lz = 0.25; }
       // 복싱(Games 원작 동작을 단순한 팔로): 기본 자세 fight/guard, 손마다 jab·hook·upper·chg(뒤로 당긴 차징)
       // 손 이름의 1 = 몸 local +x 팔(armR 메시), -1 = local -x 팔(armL). 안쪽(가로지르기)은 -s 쪽
       const ps = st.pose || '';
@@ -351,7 +356,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       if (ps === 'bike2') { // 뒷자리: 두 발은 뒷바퀴 축 발판, 두 손은 앞 사람 허리를 잡는다
         const ry0 = PASS_Y + root.position.y, fy = (0.34 - ry0) / S + 0.02, fz = (-0.52 - PASS_Z) / S + 0.03;
         f.footL.position.set(-0.1, fy, fz); f.footR.position.set(0.1, fy, fz); f.footL.rotation.x = 0; A.ftRx = 0;
-        lx = rx = -1.25; lz = 0.3; rz = -0.3; body.rotation.x += 0.1;
+        lx = rx = -1.4; lz = 0.26; rz = -0.26; body.rotation.x += 0.16;
       }
       if (ps === 'fly') { const q = Math.sin(A.t * 18); lx = -2.7 + q * 0.5; rx = -2.7 - q * 0.5; lz = 0.7; rz = -0.7; f.footL.position.z += q * 0.12; f.footR.position.z -= q * 0.12; }
       // 이모트: 춤(손 위아래 번갈아 + 골반 좌우), 뻐큐·따봉·역따봉(오른팔 앞으로 + 손가락), 목긋기(손을 목 앞에서 옆으로 긋기)

@@ -16,6 +16,9 @@ import { lotMid } from './lots.js';
 
 const BZ = PARK.z1 + 24, Z0 = BZ + 0.5;
 const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
+// 겉벽은 구획 경계에서 LI 만큼 안쪽(옆 건물 벽과 같은 평면에서 겹치지 않게). 옆벽은 앞벽 뒤에서 시작하고 뒷벽은 옆벽 사이에 끼워 모서리 끝면이 앞면과 겹치지 않게
+const LI = 0.03;
+const shellWalls = (m, H) => [bx(0.35, H, D - 0.35, m, -W + LI + 0.175, H / 2, -(D + 0.35) / 2), bx(0.35, H, D - 0.35, m, W - LI - 0.175, H / 2, -(D + 0.35) / 2), bx(2 * (W - LI) - 0.7, H, 0.35, m, 0, H / 2, -D + 0.175)];
 export const STUDIOS = [{ kind: 'cafe', x: lotMid('cafe'), open: true }, { kind: 'workshop', x: lotMid('workshop'), open: true }]; // 카페(cafe.js)·공방
 export const STUDIO_SPAN = [-131, -85]; // city.js 가 남쪽 줄에서 비우는 x 범위
 const PAIRS = [[-6.3, -6.0], [0, -6.0], [6.3, -6.0], [-6.3, -12.8], [0, -12.8], [6.3, -12.8]]; // 공방 이젤 쌍 6개
@@ -136,10 +139,10 @@ function cafeExterior(ext, b) {
   const brick = tmat('brick', 0.42, 0.42), trim = M('#e9dcc4', { rough: 0.6 }), stone = tmat('stone', 0.5, 0.5), wood = M('#3b2618', { rough: 0.6 });
   const wins = [{ x0: -8.0, x1: -2.6, y0: 0.75, y1: 3.15 }, { x0: 2.6, x1: 8.0, y0: 0.75, y1: 3.15 }];
   const door = { x0: -DW, x1: DW, y1: DH };
-  const sh = wallShape(-W, W, H, [door], wins);
+  const sh = wallShape(-W + LI, W - LI, H, [door], wins);
   const f = wallMesh(sh, 0.35, brick); f.position.z = -0.35; ext.add(f);
-  ext.add(bx(0.35, H, D, brick, -W + 0.175, H / 2, -D / 2), bx(0.35, H, D, brick, W - 0.175, H / 2, -D / 2), bx(2 * W, H, 0.35, brick, 0, H / 2, -D + 0.175));
-  const roof = bx(2 * W, 0.3, D, M('#4b4f55', { rough: 0.9 }), 0, CEIL + 0.3, -D / 2); roof.castShadow = false; ext.add(roof);
+  ext.add(...shellWalls(brick, H));
+  const roof = bx(2 * W - 0.1, 0.3, D - 0.06, M('#4b4f55', { rough: 0.9 }), 0, CEIL + 0.3, -D / 2); roof.castShadow = false; ext.add(roof);
   // 돌 밑단(문 자리 비움) · 코니스 · 난간 갓돌
   for (const s of [-1, 1]) ext.add(bx(W - DW - 0.1, 0.55, 0.12, stone, s * (W + DW + 0.1) / 2, 0.275, 0.05));
   ext.add(bx(2 * W + 0.3, 0.22, 0.4, trim, 0, 6.55, 0.08), bx(2 * W + 0.2, 0.1, 0.3, trim, 0, 6.38, 0.05), bx(2 * W + 0.4, 0.16, 0.5, trim, 0, H + 0.08, -0.05));
@@ -181,9 +184,9 @@ function workshopExterior(ext, b) {
   const H = 5.4;
   const stucco = tmat('stucco', 0.35, 0.35), beam = M('#3a2716', { rough: 0.75 }), stone = tmat('stone', 0.5, 0.5), roofM = tmat('roofRed', 0.35, 0.35);
   const wins = [{ x0: -7.4, x1: -4.0, y0: 1.2, y1: 3.1 }, { x0: 4.0, x1: 7.4, y0: 1.2, y1: 3.1 }];
-  const sh = wallShape(-W, W, H, [{ x0: -DW, x1: DW, y1: DH }], wins);
+  const sh = wallShape(-W + LI, W - LI, H, [{ x0: -DW, x1: DW, y1: DH }], wins);
   const f = wallMesh(sh, 0.35, stucco); f.position.z = -0.35; ext.add(f);
-  ext.add(bx(0.35, H, D, stucco, -W + 0.175, H / 2, -D / 2), bx(0.35, H, D, stucco, W - 0.175, H / 2, -D / 2), bx(2 * W, H, 0.35, stucco, 0, H / 2, -D + 0.175));
+  ext.add(...shellWalls(stucco, H));
   for (const s of [-1, 1]) ext.add(bx(W - DW - 0.1, 0.6, 0.14, stone, s * (W + DW + 0.1) / 2, 0.3, 0.05));
   // 반목조: 세로 기둥·가로 들보·창 사이 X 가새
   const fz = 0.05;
@@ -216,7 +219,7 @@ function workshopExterior(ext, b) {
     ext.add(bx(0.06, 0.06, 1.5, lampM, W - 1.2, 4.95, 0.7)); ps.add(bx(0.02, 0.2, 0.02, lampM, 0, 0.62, -0.3), bx(0.02, 0.2, 0.02, lampM, 0, 0.62, 0.3)); }
   // 박공 지붕(용마루가 앞면과 나란히) + 박공 벽 + 굴뚝
   { const rise = 3.2, half = D / 2 + 0.6, L = Math.hypot(half, rise) + 0.2, a = Math.atan2(rise, half);
-    for (const s of [-1, 1]) { const sl = bx(2 * W + 0.8, 0.26, L, roofM, 0, H + rise / 2 + 0.1, -D / 2 + s * half / 2); sl.rotation.x = s * a; sl.castShadow = false; ext.add(sl); }
+    for (const s of [-1, 1]) { const sl = bx(2 * W - 0.08, 0.26, L, roofM, 0, H + rise / 2 + 0.1, -D / 2 + s * half / 2); sl.rotation.x = s * a; sl.castShadow = false; ext.add(sl); }
     ext.add(bx(2 * W + 0.9, 0.22, 0.36, beam, 0, H + rise + 0.15, -D / 2));
     const tri = new THREE.Shape(); tri.moveTo(-D / 2, 0); tri.lineTo(D / 2, 0); tri.lineTo(0, rise); tri.lineTo(-D / 2, 0);
     for (const s of [-1, 1]) { const t = mk(new THREE.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false }), stucco); t.rotation.y = Math.PI / 2; t.position.set(s * (W - 0.17) - 0.15, H, -D / 2); ext.add(t); }

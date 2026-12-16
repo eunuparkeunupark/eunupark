@@ -229,10 +229,10 @@ const shelfTex = (kind) => once('sh' + kind, () => {
 export function storefront(g, w, kind, { H = 4.2, D = 5.2, live = false, frame = '#1d2b24' } = {}) {
   const S = SHOPS[kind], fm = plain(S.color, 0.5), dark = plain(frame, 0.5);
   // 가게 안(벽·바닥·천장)
-  box(g, w - 0.3, 0.1, D, plain(S.floor, 0.7), 0, 0.05, -D / 2);
-  box(g, w - 0.3, H - 0.4, 0.1, plain(S.wall, 0.9), 0, (H - 0.4) / 2, -D + 0.05);
+  box(g, w - 0.34, 0.1, D, plain(S.floor, 0.7), 0, 0.05, -D / 2);
+  box(g, w - 0.34, H - 0.4, 0.1, plain(S.wall, 0.9), 0, (H - 0.4) / 2, -D + 0.05);
   for (const s of [-1, 1]) box(g, 0.1, H - 0.4, D, plain(S.wall, 0.9), s * (w / 2 - 0.2), (H - 0.4) / 2, -D / 2);
-  box(g, w - 0.3, 0.1, D, plain('#f2efe8', 0.9), 0, H - 0.4, -D / 2);
+  box(g, w - 0.34, 0.1, D - 0.02, plain('#f2efe8', 0.9), 0, H - 0.36, -D / 2);
   for (let i = 0; i < Math.max(2, Math.floor(w / 2.4)); i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 6), glow('#fff2cf', 1.2)); l.position.set(-w / 2 + 1.2 + i * ((w - 2.4) / Math.max(1, Math.floor(w / 2.4) - 1)), H - 0.75, -D * 0.45); g.add(l); box(g, 0.02, 0.3, 0.02, dark, l.position.x, H - 0.55, l.position.z); }
   // 카운터(뒤쪽 왼편) + 진열대(뒷벽) + 테이블
   const counterX = -w / 2 + 1.6;
@@ -249,8 +249,8 @@ export function storefront(g, w, kind, { H = 4.2, D = 5.2, live = false, frame =
   }
   // 앞면: 아래 판(굽도리) + 쇼윈도 + 문 + 기둥 + 간판 + 차양
   const doorX = w / 2 - 1.0, dw = 1.1;
-  box(g, w, 0.55, 0.16, fm, 0, 0.3, 0.06);
-  for (const s of [-1, 1]) box(g, 0.32, H, 0.26, fm, s * (w / 2 - 0.16), H / 2, 0.1, true);
+  box(g, w - 0.02, 0.55, 0.16, fm, 0, 0.3, 0.06);
+  for (const s of [-1, 1]) box(g, 0.3, H, 0.26, fm, s * (w / 2 - 0.16), H / 2, 0.1, true);
   box(g, 0.12, H - 1.0, 0.16, fm, doorX - dw / 2 - 0.1, (H - 1.0) / 2 + 0.05, 0.08);
   box(g, w, 0.16, 0.2, fm, 0, H - 1.05, 0.08);
   const gw = doorX - dw / 2 - 0.16 - (-w / 2 + 0.32);

@@ -12,7 +12,7 @@ const PPM = MOB ? 3 : 6;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
 const KEY = 'epw.map';
 
-export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, onBig = null }) {
+export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, onBig = null, isAdmin = null, onTeleport = null }) {
   const park = map.park, EX = 196, EZ = 150; // 그릴 범위(울타리 밖 건물까지)
   const bg = document.createElement('canvas'); bg.width = EX * 2 * PPM; bg.height = EZ * 2 * PPM;
   const b = bg.getContext('2d');
@@ -95,7 +95,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   const shoot = () => { if (snapBusy) return; snapBusy = true; snapshot(true).then(() => { snapBusy = false; snapshot(false); lastBig = 0; }); };
 
   const cv = root.querySelector('canvas'), c = cv.getContext('2d');
-  // 전체 지도(화면 가득): 어두운 바탕 위에 북쪽이 위인 지도 한 장
+  // 전체 지도: 어두운 바탕 위 가운데 큰 원(미니맵과 같은 방향·같은 그림, 반지름만 크게). 원 밖을 누르면 닫음
   const big = document.createElement('div'); big.id = 'bigmap'; big.hidden = true;
   big.innerHTML = '<canvas></canvas><button type="button" class="bm-x" aria-label="Close map">×</button>';
   document.body.appendChild(big);
@@ -108,39 +108,75 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
   btn.addEventListener('click', (e) => { e.preventDefault(); api.toggle(); });
   addEventListener('keydown', (e) => { if (mode === 2 && e.key === 'Escape') api.setMode(0); });
 
+  // 둥근 지도 한 장: 내가 가운데, 보는 방향이 위(미니맵과 전체 지도가 같은 그림, 전체 지도는 반지름만 크게)
+  // c 의 원점이 원의 왼쪽 위, R = 반지름(px), viewM = 반지름(m). 더블클릭 → 세계 좌표 역변환용으로 xf 에 남긴다
+  function drawRound(c, R, me, fx, fz, people, viewM, dpr, xf) {
+    const s = R / (viewM * PPM), rot = -Math.PI / 2 - Math.atan2(fz, fx), U = Math.min(R, 110 * dpr); // U: 글자·얼굴 크기 기준(큰 지도에서 너무 커지지 않게)
+    c.save(); c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.clip();
+    c.fillStyle = '#c9bfb2'; c.fillRect(0, 0, 2 * R, 2 * R);
+    c.translate(R, R); c.rotate(rot); c.scale(s, s); c.translate(-X(me.x), -Z(me.z));
+    c.drawImage(bg, 0, 0);
+    c.restore();
+    { const g = c.createRadialGradient(R, R, 0, R, R, R * 0.75); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      const fr0 = Math.min(R * 0.75, U * 1.6); c.beginPath(); c.moveTo(R, R); c.arc(R, R, fr0, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fillStyle = g; c.fill(); }
+    const cs = Math.cos(rot), sn = Math.sin(rot), k = R / viewM, fr = Math.max(7 * dpr, U * 0.085);
+    if (xf) Object.assign(xf, { R, k, cs, sn, mx: me.x, mz: me.z });
+    c.font = `700 ${Math.max(9, U * 0.085)}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const l of labels) {
+      const dx = l.x - me.x, dz = l.z - me.z, x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k;
+      if (Math.hypot(x, y) > R * 0.86) continue;
+      c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(255,255,255,.9)'; c.strokeText(l.n, R + x, R + y); c.fillStyle = '#1d2024'; c.fillText(l.n, R + x, R + y);
+    }
+    const pts = people.map((p) => {
+      const dx = p.x - me.x, dz = p.z - me.z;
+      let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr - 3, out = d > lim;
+      if (out) { x *= lim / d; y *= lim / d; }
+      return { p, x: R + x, y: R + y, d, r: out ? fr * 0.7 : fr, out };
+    }).sort((a, b) => b.d - a.d);
+    for (const q of pts) drawHead(c, q.x, q.y, q.r, q.p.look, q.p.uid, q.p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, q.r * 0.24) } : {});
+    c.beginPath(); c.moveTo(R, R - fr * 2.1); c.lineTo(R - fr * 0.7, R - fr * 1.2); c.lineTo(R + fr * 0.7, R - fr * 1.2); c.closePath(); c.fillStyle = '#fff'; c.fill();
+    drawHead(c, R, R, fr * 1.1, me.look, me.uid, { ring: '#ffffff' });
+    const fs = Math.max(9, Math.round(U * 0.072)), boxes = [{ x0: R - fr * 1.2, y0: R - fr * 2.2, x1: R + fr * 1.2, y1: R + fr * 1.2 }];
+    for (const q of pts) boxes.push({ x0: q.x - q.r, y0: q.y - q.r, x1: q.x + q.r, y1: q.y + q.r });
+    c.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    for (const q of [...pts].reverse()) { // 가까운 사람이 먼저 자리를 잡는다
+      const n = q.p.name; if (q.out || !n) continue;
+      const t = n.length > 12 ? n.slice(0, 11) + '…' : n, w = c.measureText(t).width + 4, yb = q.y - q.r * 1.15;
+      const box = { x0: q.x - w / 2, y0: yb - fs, x1: q.x + w / 2, y1: yb };
+      if (box.y0 < 2 || Math.hypot(q.x - R, yb - fs / 2 - R) > R - 4) continue;
+      if (boxes.some((b, i) => i !== pts.indexOf(q) + 1 && hit(box, b))) continue;
+      boxes.push(box);
+      c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(16,18,22,.85)'; c.lineJoin = 'round'; c.strokeText(t, q.x, yb);
+      c.fillStyle = q.p.party ? '#9ff0c0' : '#fff'; c.fillText(t, q.x, yb);
+    }
+    const na = rot - Math.PI / 2, nr = Math.min(10 * dpr, R * 0.05) + 2 * dpr, nx = R + Math.cos(na) * (R - nr - 2 * dpr), ny = R + Math.sin(na) * (R - nr - 2 * dpr);
+    { const g = c.createRadialGradient(R, R, R * 0.8, R, R, R); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g; c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5 * dpr; const n = R > 200 ? 64 : 16;
+      for (let i = 0; i < n; i++) { const a = rot + (i / n) * Math.PI * 2, l = i % (n / 4) === 0 ? 10 : i % (n / 16) ? 3 : 6; c.beginPath(); c.moveTo(R + Math.cos(a) * (R - 1), R + Math.sin(a) * (R - 1)); c.lineTo(R + Math.cos(a) * (R - l * dpr), R + Math.sin(a) * (R - l * dpr)); c.stroke(); } }
+    c.beginPath(); c.arc(nx, ny, nr, 0, Math.PI * 2); c.fillStyle = 'rgba(22,24,29,.8)'; c.fill();
+    c.fillStyle = '#fff'; c.font = `800 ${Math.round(nr * 1.2)}px Inter,system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 0.5);
+  }
+  // 전체 지도: 화면 가운데 큰 원, 반지름 bigM(m)(휠로 60~200)
+  let bigM = 120;
+  const bigXf = {}, smallXf = {};
   function drawBig(me, fx, fz, people) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(bcv.clientWidth * dpr), H = Math.round(bcv.clientHeight * dpr);
     if (!W || !H) return;
     if (bcv.width !== W || bcv.height !== H) { bcv.width = W; bcv.height = H; }
-    const s = Math.min(W / bg.width, H / bg.height), ox = (W - bg.width * s) / 2, oy = (H - bg.height * s) / 2;
-    const P = (x, z) => [ox + X(x) * s, oy + Z(z) * s], k = PPM * s;
+    const R = Math.floor(Math.min(W, H) / 2) - 4 * dpr;
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, W, H);
-    bc.save(); bc.beginPath(); bc.roundRect(ox, oy, bg.width * s, bg.height * s, 14 * dpr); bc.clip();
-    bc.drawImage(bg, ox, oy, bg.width * s, bg.height * s); bc.restore();
-    bc.lineWidth = 2 * dpr; bc.strokeStyle = 'rgba(255,255,255,.85)'; bc.beginPath(); bc.roundRect(ox, oy, bg.width * s, bg.height * s, 14 * dpr); bc.stroke();
-    // 장소 이름
-    bc.font = `700 ${Math.round(Math.max(11, 13 * dpr))}px Inter,'Asta Sans',system-ui,sans-serif`; bc.textAlign = 'center'; bc.textBaseline = 'middle'; bc.lineJoin = 'round';
-    for (const l of labels) { const [x, y] = P(l.x, l.z); bc.lineWidth = 3.5 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; bc.strokeText(l.n, x, y); bc.fillStyle = '#1d2024'; bc.fillText(l.n, x, y); }
-    // 사람
-    const fr = Math.max(8 * dpr, k * 1.6), fs = Math.round(Math.max(10, 11 * dpr));
-    bc.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; bc.textBaseline = 'bottom';
-    for (const p of people) {
-      const [x, y] = P(p.x, p.z);
-      drawHead(bc, x, y, fr, p.look, p.uid, p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, fr * 0.24) } : {});
-      if (p.name) { const t = p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name; bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(16,18,22,.85)'; bc.strokeText(t, x, y - fr * 1.15); bc.fillStyle = p.party ? '#9ff0c0' : '#fff'; bc.fillText(t, x, y - fr * 1.15); }
-    }
-    // 나: 흰 테두리 얼굴 + 보는 방향 화살표
-    const [mx, my] = P(me.x, me.z), a = Math.atan2(fz, fx), r = fr * 1.25;
-    bc.save(); bc.translate(mx, my); bc.rotate(a);
-    bc.beginPath(); bc.moveTo(r * 2.1, 0); bc.lineTo(r * 1.2, -r * 0.7); bc.lineTo(r * 1.2, r * 0.7); bc.closePath(); bc.fillStyle = '#fff'; bc.fill(); bc.lineWidth = 1.5 * dpr; bc.strokeStyle = 'rgba(0,0,0,.35)'; bc.stroke();
-    bc.restore();
-    drawHead(bc, mx, my, r, me.look, me.uid, { ring: '#ffffff' });
-    bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(16,18,22,.85)'; bc.strokeText(me.name || 'Me', mx, my - r * 1.2); bc.fillStyle = '#fff'; bc.fillText(me.name || 'Me', mx, my - r * 1.2);
-    // 북쪽
-    bc.textBaseline = 'middle'; const nx = ox + bg.width * s - 26 * dpr, ny = oy + 26 * dpr;
-    bc.beginPath(); bc.arc(nx, ny, 14 * dpr, 0, Math.PI * 2); bc.fillStyle = 'rgba(22,24,29,.85)'; bc.fill();
-    bc.fillStyle = '#fff'; bc.font = `800 ${13 * dpr}px Inter,system-ui,sans-serif`; bc.fillText('N', nx, ny + 0.5);
+    bc.translate(W / 2 - R, H / 2 - R);
+    drawRound(bc, R, me, fx, fz, people, bigM, dpr, bigXf); bigXf.ox = (W / 2 - R) / dpr; bigXf.oy = (H / 2 - R) / dpr; bigXf.dpr = dpr;
+    bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; bc.beginPath(); bc.arc(R, R, R, 0, Math.PI * 2); bc.stroke();
   }
+  bcv.addEventListener('wheel', (e) => { e.preventDefault(); bigM = Math.max(60, Math.min(200, bigM * Math.exp(e.deltaY * 0.0012))); lastBig = 0; }, { passive: false });
+  // 관리자: 지도 더블클릭 = 그 자리로 순간이동
+  const toWorld = (xf, px, py) => { if (!xf.k) return null; const x = px - xf.R, y = py - xf.R; if (Math.hypot(x, y) > xf.R) return null; return { x: xf.mx + (x * xf.cs + y * xf.sn) / xf.k, z: xf.mz + (-x * xf.sn + y * xf.cs) / xf.k }; };
+  bcv.addEventListener('dblclick', (e) => { if (!isAdmin?.() || !onTeleport) return; const r = bcv.getBoundingClientRect(), d = bigXf.dpr || 1; const w = toWorld(bigXf, (e.clientX - r.left - bigXf.ox) * d, (e.clientY - r.top - bigXf.oy) * d); if (w) { e.preventDefault(); onTeleport(w.x, w.z); lastBig = 0; } });
+  root.addEventListener('dblclick', (e) => { if (!isAdmin?.() || !onTeleport) return; const r = cv.getBoundingClientRect(), d = cv.width / r.width; const w = toWorld(smallXf, (e.clientX - r.left) * d, (e.clientY - r.top) * d); if (w) { e.preventDefault(); onTeleport(w.x, w.z); } });
+  bcv.addEventListener('click', (e) => { if (!bigXf.k) return; const r = bcv.getBoundingClientRect(), d = bigXf.dpr || 1, x = (e.clientX - r.left - bigXf.ox) * d - bigXf.R, y = (e.clientY - r.top - bigXf.oy) * d - bigXf.R; if (Math.hypot(x, y) > bigXf.R) api.setMode(0); });
+  const adminPtr = () => { root.style.pointerEvents = isAdmin?.() && onTeleport ? 'auto' : ''; };
 
   const api = {
     get on() { return mode > 0; },
@@ -160,58 +196,8 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
       const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr);
       if (!W) return;
       if (cv.width !== W) { cv.width = W; cv.height = W; }
-      const R = W / 2, s = R / (VIEW_M * PPM), rot = -Math.PI / 2 - Math.atan2(fz, fx);
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W);
-      c.save(); c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.clip();
-      c.fillStyle = '#c9bfb2'; c.fillRect(0, 0, W, W);
-      c.translate(R, R); c.rotate(rot); c.scale(s, s); c.translate(-X(me.x), -Z(me.z));
-      c.drawImage(bg, 0, 0);
-      c.restore();
-      // 내 시야 부채꼴(위쪽)
-      { const g = c.createRadialGradient(R, R, 0, R, R, R * 0.75); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-        c.beginPath(); c.moveTo(R, R); c.arc(R, R, R * 0.75, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fillStyle = g; c.fill(); }
-      // 사람(얼굴은 돌리지 않는다). 범위 밖이면 가장자리에 작게
-      const cs = Math.cos(rot), sn = Math.sin(rot), k = R / VIEW_M, fr = Math.max(7 * dpr, R * 0.085);
-      // 장소 이름(지도와 같이 돌지만 글자는 늘 똑바로)
-      c.font = `700 ${Math.max(9, R * 0.085)}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      for (const l of labels) {
-        const dx = l.x - me.x, dz = l.z - me.z, x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k;
-        if (Math.hypot(x, y) > R * 0.82) continue;
-        c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(255,255,255,.9)'; c.strokeText(l.n, R + x, R + y); c.fillStyle = '#1d2024'; c.fillText(l.n, R + x, R + y);
-      }
-      // 가까운 사람부터: 얼굴을 놓고, 이름표는 다른 이름표·얼굴과 겹치지 않을 때만(뭉쳐 있으면 생략)
-      const pts = people.map((p) => {
-        const dx = p.x - me.x, dz = p.z - me.z;
-        let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr - 3, out = d > lim;
-        if (out) { x *= lim / d; y *= lim / d; }
-        return { p, x: R + x, y: R + y, d, r: out ? fr * 0.7 : fr, out };
-      }).sort((a, b) => b.d - a.d);
-      for (const q of pts) drawHead(c, q.x, q.y, q.r, q.p.look, q.p.uid, q.p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, q.r * 0.24) } : {});
-      // 나: 가운데, 위쪽 삼각형이 보는 방향
-      c.beginPath(); c.moveTo(R, R - fr * 2.1); c.lineTo(R - fr * 0.7, R - fr * 1.2); c.lineTo(R + fr * 0.7, R - fr * 1.2); c.closePath(); c.fillStyle = '#fff'; c.fill();
-      drawHead(c, R, R, fr * 1.1, me.look, me.uid, { ring: '#ffffff' });
-      const fs = Math.max(9, Math.round(R * 0.072)), boxes = [{ x0: R - fr * 1.2, y0: R - fr * 2.2, x1: R + fr * 1.2, y1: R + fr * 1.2 }];
-      for (const q of pts) boxes.push({ x0: q.x - q.r, y0: q.y - q.r, x1: q.x + q.r, y1: q.y + q.r });
-      c.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
-      const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-      for (const q of [...pts].reverse()) { // 가까운 사람이 먼저 자리를 잡는다
-        const n = q.p.name; if (q.out || !n) continue;
-        const t = n.length > 12 ? n.slice(0, 11) + '…' : n, w = c.measureText(t).width + 4, yb = q.y - q.r * 1.15;
-        const box = { x0: q.x - w / 2, y0: yb - fs, x1: q.x + w / 2, y1: yb };
-        if (box.y0 < 2 || Math.hypot(q.x - R, yb - fs / 2 - R) > R - 4) continue;
-        if (boxes.some((b, i) => i !== pts.indexOf(q) + 1 && hit(box, b))) continue;
-        boxes.push(box);
-        c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(16,18,22,.85)'; c.lineJoin = 'round'; c.strokeText(t, q.x, yb);
-        c.fillStyle = q.p.party ? '#9ff0c0' : '#fff'; c.fillText(t, q.x, yb);
-      }
-      // 북쪽 N(가장자리를 따라 돈다)
-      const na = rot - Math.PI / 2, nx = R + Math.cos(na) * (R - 10 * dpr), ny = R + Math.sin(na) * (R - 10 * dpr);
-      // 테두리: 안쪽 그늘 + 눈금
-      { const g = c.createRadialGradient(R, R, R * 0.8, R, R, R); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g; c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5 * dpr;
-        for (let i = 0; i < 16; i++) { const a = rot + (i / 16) * Math.PI * 2, l = i % 4 ? 4 : 8; c.beginPath(); c.moveTo(R + Math.cos(a) * (R - 1), R + Math.sin(a) * (R - 1)); c.lineTo(R + Math.cos(a) * (R - l * dpr), R + Math.sin(a) * (R - l * dpr)); c.stroke(); } }
-      c.beginPath(); c.arc(nx, ny, 8 * dpr, 0, Math.PI * 2); c.fillStyle = 'rgba(22,24,29,.8)'; c.fill();
-      c.fillStyle = '#fff'; c.font = `800 ${10 * dpr}px Inter,system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 0.5);
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W); adminPtr();
+      drawRound(c, W / 2, me, fx, fz, people, VIEW_M, dpr, smallXf);
     },
   };
   return api;

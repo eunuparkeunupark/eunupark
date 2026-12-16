@@ -1,7 +1,7 @@
 // 카페(옛 마켓 자리, studio.js 의 STUDIOS[0]): 갈색 톤 실내, 왼쪽·가운데 둥근 테이블 12개(등 없는 의자 둘씩),
 // 오른쪽에 유리 진열장(빵·디저트 두 칸) + 초록 카운터 + 초록 멜빵 직원.
 // 진열장·카운터 위 음료를 클릭하면 아래 장보기 목록(#cafeCart)에 담기고, 카운터 앞에서 Shift = 주문하기 → 바로 트레이가 손에.
-// 트레이를 든 채 테이블 의자에 앉으면 트레이가 테이블에 놓이고, 앉은 채 Shift 로 하나씩 세 입에 먹는다(음료는 세 모금).
+// 트레이를 든 채 테이블 의자에 앉으면 트레이가 테이블에 놓이고, 앉은 채 Shift 로 음식을 집어 들고 Shift 마다 든 채로 한 입(다 먹을 때까지 손에).
 // P2P {t:'cafe', it:[키…], b:[입수…], s:의자 id|null, e:먹는 칸|-1} — 바뀔 때 + 3초마다(늦게 온 사람도 보이게). 서버에 남기지 않는다.
 // 좌표: 건물 local(lx 오른쪽(들어가며 볼 때)·lz 안쪽이 -), 세계 = toW(lx, lz). room 그룹이 이미 π 돌아 있어 local 그대로 붙인다.
 import * as THREE from 'three';
@@ -248,7 +248,12 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
   }
   const nextMeal = () => (tray && tray.s ? tray.b.findIndex((n) => n < BITES) : -1);
   const canEat = () => !!(tray && tray.s && P.sit === tray.s && nextMeal() >= 0);
-  function eatStart() { const i = nextMeal(); if (i < 0) return false; tray.e = i; send(); return true; }
+  // 들고 먹기: 첫 Shift 는 다음 음식을 집어 손에 든다('pick'), 그 뒤 Shift 마다 든 채로 한 입('bite'). 다 먹어야 내려놓는다
+  function eatStart() {
+    if (!tray || !tray.s) return false;
+    if (tray.e >= 0 && tray.b[tray.e] < BITES) return 'bite';
+    const i = nextMeal(); if (i < 0) return false; tray.e = i; send(); return 'pick';
+  }
   function bite() { // 한 입(트레이 먹기 중 main 이 부름). 다 먹으면 false
     if (!tray || tray.e < 0) return false;
     const i = tray.e; tray.b[i] = Math.min(BITES, tray.b[i] + 1);
@@ -257,7 +262,7 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
     if (tray.b[i] >= BITES) tray.e = -1;
     send(); return tray.b[i] < BITES;
   }
-  function eatEnd() { if (tray && tray.e >= 0) { tray.e = -1; send(); } }
+  function eatEnd() {} // 한 입 뒤에도 내려놓지 않음(다 먹으면 bite 가 e = -1)
 
   function onMessage(uid, m) {
     if (m.t !== 'cafe') return;
@@ -309,5 +314,5 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
     for (const [uid, t] of remote) { t.seen += dt; if (t.seen > 9 || !net.remote.has(uid)) { drop(t); remote.delete(uid); continue; } place(t, uid, false); }
   }
   const hint = (tg) => (tg ? `Click  Add ${byK.get(tg.k).n}` : '');
-  return { target, add: (tg) => add(tg.k), canOrder, order, onSit, canEat, eatStart, bite, eatEnd, onMessage, update, hint, staffHead: (o) => staff.head.getWorldPosition(o), staffShown: () => !!staff.g.parent?.visible, holding: () => !!(tray && !tray.s), hasTray: () => !!tray, seatHasFood: () => canEat(), resend: send };
+  return { target, add: (tg) => add(tg.k), canOrder, order, onSit, canEat, eatStart, bite, eatEnd, onMessage, update, hint, staffHead: (o) => staff.head.getWorldPosition(o), staffShown: () => !!staff.g.parent?.visible, holding: () => !!(tray && !tray.s), eating: () => !!(tray && tray.s && tray.e >= 0), hasTray: () => !!tray, seatHasFood: () => canEat(), resend: send };
 }

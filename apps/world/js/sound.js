@@ -6,7 +6,7 @@ import { NOW } from './daytime.js';
 const VOL = 0.55;
 export const STATS = { steps: 0, chirps: 0, crickets: 0 }; // 테스트용 셈
 window.__sound = STATS;
-let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null;
+let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null, duckG = null, duckV = 1;
 // 소리 크기(설정 창 settings.js): 전체·효과음·BGM. 효과음은 모두 master(=효과음 버스)를 지나고, BGM 은 따로
 const LV = { master: 1, sfx: 1, bgm: 0.5 };
 let bgmNear = 0; // 콘서트장 가까이: 1 이면 BGM 이 완전히 꺼진다
@@ -20,8 +20,10 @@ export function setVolumes(v) {
 export function ac() {
   try {
     if (!AC) {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-      root = AC.createGain(); root.gain.value = rootGain(); root.connect(AC.destination);
+      // 'balanced': 버퍼를 조금 크게 잡아 화면이 무거울 때(도로·건물 많은 곳) 효과음이 지직거리지 않게
+      try { AC = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' }); } catch { AC = new (window.AudioContext || window.webkitAudioContext)(); }
+      duckG = AC.createGain(); duckG.connect(AC.destination);
+      root = AC.createGain(); root.gain.value = rootGain(); root.connect(duckG);
       master = AC.createGain(); master.gain.value = LV.sfx; master.connect(root);
       bgmBus = AC.createGain(); bgmBus.gain.value = bgmGain(); bgmBus.connect(root);
     }
@@ -30,6 +32,15 @@ export function ac() {
   return AC;
 }
 export const out = () => (ac() ? master : null);
+// 목소리 우선(덕킹): 누가 말하면 효과음·BGM 을 잠깐 줄인다. k 0~1 = 말소리 크기, self = 내가 말하는 중
+// 내가 말할 때 더 많이 줄인다: 스피커로 나간 차 소리·BGM 이 내 마이크로 다시 들어가 상대에게 내 목소리가 뭉개지는 것을 막는다
+export function duck(k, self = false) {
+  if (!AC || !duckG) return;
+  const v = 1 - Math.max(0, Math.min(1, k)) * (self ? 0.7 : 0.5);
+  if (Math.abs(v - duckV) < 0.01) return;
+  const t = AC.currentTime; duckG.gain.cancelScheduledValues(t); duckG.gain.setTargetAtTime(v, t, v < duckV ? 0.04 : 0.45); duckV = v;
+}
+export const duckLevel = () => duckV; // 테스트용
 const wake = () => { ac(); startAmbient(); startBgm(); };
 addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
 document.addEventListener('visibilitychange', () => { if (root) root.gain.setTargetAtTime(rootGain(), AC.currentTime, 0.1); });
@@ -122,8 +133,8 @@ export function engine() {
       if (!live()) return;
       const t = AC.currentTime, hz = 38 + speed * 5.5, dop = 1 + Math.max(-0.12, Math.min(0.12, toward / 340 * 2.5));
       o.frequency.setTargetAtTime(hz * dop, t, 0.15); o2.frequency.setTargetAtTime(hz * 0.51 * dop, t, 0.15);
-      f.frequency.setTargetAtTime(260 + speed * 40, t, 0.2);
-      g.gain.setTargetAtTime(on ? 0.12 + speed * 0.012 : 0, t, 0.25);
+      f.frequency.setTargetAtTime(220 + speed * 30, t, 0.2);
+      g.gain.setTargetAtTime(on ? 0.08 + speed * 0.008 : 0, t, 0.25);
       if (!last || Math.abs(last.x - x) + Math.abs(last.z - z) > 0.05) { setPos(p, x, 0.6, z); last = { x, z }; }
     },
   };

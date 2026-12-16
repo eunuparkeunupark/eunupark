@@ -223,9 +223,11 @@ export function buildCity(scene, statics) {
   };
   const wallOf = (st) => (st.stone ? stoneM(st.stone, 4) : st.paint ? plainM(st.wall, 0.85) : brick(st.wall));
   // 한 채: 앞면 local +z. o = { w, n, st, kind, shop, liveDoor }
+  let bIdx = 0;
   function building(x, z, ry, o) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     const { w, n, st } = o, D = 12, fh = 3.25;
+    g.translateZ(((bIdx++ % 3) - 1) * 0.012); // 이웃끼리 앞면 깊이를 1.2cm 씩 엇갈림(같은 평면 겹침 방지)
     const gh = o.shop ? 4.2 : 0.6 + fh, H = gh + fh * (n - 1) + 0.3, wm = wallOf(st), trim = plainM(st.trim, 0.55), sillM = plainM(st.sill || '#b9b2a4', 0.8);
     // 몸통: 상점이면 1층 앞 5.2m 를 비운다(가게 안)
     if (o.shop) { box(g, w, H - gh, D, wm, 0, gh + (H - gh) / 2, -D / 2, true); box(g, w, gh, D - 5.2, wm, 0, gh / 2, -5.2 - (D - 5.2) / 2, true); for (const s of [-1, 1]) box(g, 0.12, gh, 5.2, wm, s * (w / 2 - 0.06), gh / 2, -2.6); }
@@ -237,10 +239,10 @@ export function buildCity(scene, statics) {
     if (o.shop) {
       const sf = storefront(g, w, o.shop, { live: o.liveDoor });
       doorInfo = { lx: sf.door.x, lz: 0, leaf: sf.door.pivot, shop: o.shop, spots: sf.spots, seats: sf.seats, clerk: sf.clerk, out: 1.4 };
-      box(g, w + 0.1, 0.3, 0.3, sillM, 0, gh + 0.05, 0.15); // 1층 위 띠
+      box(g, w - 0.02, 0.3, 0.3, sillM, 0, gh + 0.05, 0.15); // 1층 위 띠 (옆집과 같은 면에서 겹치지 않게 폭 안쪽으로)
     } else {
       const di = st.bay ? bays - 1 : (r() < 0.5 ? 0 : bays - 1), steps = st.bay ? 6 : 3, base = st.bay ? 1.3 : 0.6;
-      box(g, w + 0.06, base, 0.32, plainM(st.stone ? '#5d4434' : '#8a847a', 0.85), 0, base / 2, 0.12); // 기초
+      box(g, w - 0.02, base, 0.32, plainM(st.stone ? '#5d4434' : '#8a847a', 0.85), 0, base / 2, 0.12); // 기초
       const dx = -w / 2 + bw * (di + 0.5);
       const dr = doorway(g, dx, { ...st, step: st.stone ? '#6a5040' : '#a39c90' }, { steps, live: o.liveDoor, base });
       doorInfo = { lx: dx, lz: 0, leaf: dr.pivot, out: 0.36 * steps + 0.8 };
@@ -250,7 +252,7 @@ export function buildCity(scene, statics) {
     for (let f = 1; f < n; f++) {
       const y = gh + fh * (f - 1) + 1.55, tall = f === 1 && !o.shop ? 2.25 : 1.95;
       for (let b = 0; b < bays; b++) { if (st.bay && b < 2 && bays > 2) continue; windowUnit(g, -w / 2 + bw * (b + 0.5), y, ww, tall, wst, r, lite); }
-      if (st.belt) box(g, w + 0.08, 0.16, 0.16, sillM, 0, gh + fh * (f - 1) - 0.05, 0.08);
+      if (st.belt) box(g, w - 0.02, 0.16, 0.16, sillM, 0, gh + fh * (f - 1) - 0.05, 0.08);
     }
     if (st.bay && bays > 2) { // 돌출 베이: 1층~꼭대기 아래까지, 앞면 창 2개 + 옆면 창
       const bx = -w / 2 + bw, bwid = bw * 2 - 0.3, top = H - fh * 0.6, y0 = 1.3, dep = 1.0;
@@ -261,10 +263,10 @@ export function buildCity(scene, statics) {
       for (let f = 0; f < n; f++) { const y = (f === 0 ? 1.3 + 1.5 : gh + fh * (f - 1) + 1.55); if (y + 1.1 > top) break; for (const s of [-1, 1]) windowUnit(face, s * bwid * 0.25, y, Math.min(1.0, bwid * 0.36), 1.95, wst, r, lite); }
     }
     // 처마 장식 + 까치발 + 굴뚝·지붕
-    box(g, w + 0.4, 0.38, 0.65, trim, 0, H + 0.1, 0.2, true);
-    box(g, w + 0.15, 0.2, 0.32, sillM, 0, H - 0.22, 0.12);
+    box(g, w - 0.02, 0.38, 0.65, trim, 0, H + 0.1, 0.2, true);
+    box(g, w - 0.02, 0.2, 0.32, sillM, 0, H - 0.22, 0.12);
     if (!lite) for (let i = 0; i <= Math.floor(w / 1.3); i++) box(g, 0.14, 0.32, 0.36, sillM, -w / 2 + 0.25 + i * ((w - 0.5) / Math.floor(w / 1.3)), H - 0.45, 0.18);
-    if (o.mansard) { const roof = box(g, w, 1.7, 3.6, plainM('#4f555c', 0.6), 0, H + 0.95, -1.9, true); roof.rotation.x = -0.32; for (let b = 0; b < bays; b++) { const dg = new THREE.Group(); dg.position.set(-w / 2 + bw * (b + 0.5), H + 0.95, -0.95); g.add(dg); box(dg, 0.9, 1.0, 0.6, plainM('#4f555c', 0.6), 0, 0, 0); windowUnit(dg, 0, 0, 0.55, 0.7, { ...wst, shutter: null, lintel: 'flat' }, r, true); } }
+    if (o.mansard) { const roof = box(g, w - 0.02, 1.7, 3.6, plainM('#4f555c', 0.6), 0, H + 0.95, -1.9, true); roof.rotation.x = -0.32; for (let b = 0; b < bays; b++) { const dg = new THREE.Group(); dg.position.set(-w / 2 + bw * (b + 0.5), H + 0.95, -0.95); g.add(dg); box(dg, 0.9, 1.0, 0.6, plainM('#4f555c', 0.6), 0, 0, 0); windowUnit(dg, 0, 0, 0.55, 0.7, { ...wst, shutter: null, lintel: 'flat' }, r, true); } }
     for (const sx of [-1, 1]) if (r() < 0.8) box(g, 0.8, 1.5, 0.8, wm, sx * (w / 2 - 0.7), H + 0.75, -D * 0.6, true);
     if (!lite && r() < 0.4) box(g, 1.6, 1.0, 1.6, plainM('#8f9499', 0.5, 0.4), (r() - 0.5) * w * 0.4, H + 0.5, -D * 0.5, true); // 옥상 설비
     add(g);
@@ -422,9 +424,9 @@ function stateHouse(add, x, z) {
   // 몸체: 본관(26×13) + 날개(9×11, 1m 뒤로)
   box(g, 46, B, 25, granite, 0, B / 2, -12, true);
   // 본관은 속이 빈 껍데기(안은 statehouse.js): 앞벽(가운데 문 2.4×3.6)·옆·뒤·지붕
-  box(g, 26, 13, 0.4, bm, 0, B + 6.5, -23.8, true); for (const s of [-1, 1]) box(g, 0.4, 13, 24, bm, s * 12.8, B + 6.5, -12, true);
-  box(g, 26, 0.5, 24, bm, 0, B + 12.75, -12, true); box(g, 26, 9.4, 0.4, bm, 0, B + 3.6 + 4.7, -0.2, true);
-  for (const s of [-1, 1]) box(g, 11.8, 3.6, 0.4, bm, s * 7.1, B + 1.8, -0.2, true);
+  box(g, 25.18, 13, 0.4, bm, 0, B + 6.5, -23.8, true); for (const s of [-1, 1]) box(g, 0.4, 13, 23.98, bm, s * 12.8, B + 6.5, -12.01, true); // 모서리 끝면이 앞면과 같은 평면에 겹치지 않게
+  box(g, 25.96, 0.52, 23.96, bm, 0, B + 12.76, -12.02, true); box(g, 25.96, 9.4, 0.4, bm, 0, B + 3.6 + 4.7, -0.2, true);
+  for (const s of [-1, 1]) box(g, 11.78, 3.6, 0.4, bm, s * 7.09, B + 1.8, -0.2, true);
   for (const s of [-1, 1]) box(g, 9, 11, 22, bm, s * 17.5, B + 5.5, -12.5, true);
   // 모서리 퀸: 크고 작은 흰 돌을 번갈아(앞면에서 살짝 나옴)
   const quoins = (cx, y0, y1, zf, dir) => { for (let y = y0, i = 0; y + 0.45 <= y1; y += 0.5, i++) { const w = i % 2 ? 0.55 : 0.85; box(g, w, 0.44, 0.1, white, cx - dir * w / 2, y + 0.22, zf + 0.05); } };

@@ -99,6 +99,8 @@ export function buildMap(scene) {
   const flags = new THREE.MeshStandardMaterial({ map: flagTexture(), roughness: 0.9 }), curbM = lit('#b8b1a4', { flat: false, rough: 0.8 });
   const pathPts = [], curves = [], curbRuns = [];
   for (const p of PATHS) {
+    // 길끼리 겹치는 갈림목·둘레길·스포츠 바닥과 깊이가 섞이지 않게 길마다 polygonOffset 층을 따로(재질 복제, 텍스처는 공유)
+    const pm = flags.clone(), lay = 3 + curves.length; pm.polygonOffset = true; pm.polygonOffsetFactor = -lay; pm.polygonOffsetUnits = -lay * 4;
     const curve = new THREE.CatmullRomCurve3(p.pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     curves.push({ curve, p });
     const len = curve.getLength(), N = Math.max(8, Math.round(len / 1.5)), P = curve.getSpacedPoints(N);
@@ -114,7 +116,7 @@ export function buildMap(scene) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((v, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
-    const m = new THREE.Mesh(g, flags); m.position.y = 0.012; m.receiveShadow = true; add(m);
+    const m = new THREE.Mesh(g, pm); m.position.y = 0.014; m.receiveShadow = true; add(m);
     curbRuns.push({ P, N, p, pi: curves.length - 1 });
   }
   // 양옆 경계석(낮은 화강암 띠): 광장·둘레길·다른 길·스포츠 바닥 안으로 들어가는 칸은 끊는다(이음새가 겹쳐 보이지 않게)
@@ -146,17 +148,17 @@ export function buildMap(scene) {
     const rr = (sh, X, Z, r) => { sh.moveTo(-X + r, -Z); sh.lineTo(X - r, -Z); sh.quadraticCurveTo(X, -Z, X, -Z + r); sh.lineTo(X, Z - r); sh.quadraticCurveTo(X, Z, X - r, Z); sh.lineTo(-X + r, Z); sh.quadraticCurveTo(-X, Z, -X, Z - r); sh.lineTo(-X, -Z + r); sh.quadraticCurveTo(-X, -Z, -X + r, -Z); };
     rr(s, LOOP.x + W / 2, LOOP.z + W / 2, LOOP.r + W / 2); rr(h, LOOP.x - W / 2, LOOP.z - W / 2, LOOP.r - W / 2); s.holes.push(h);
     const g = new THREE.ShapeGeometry(s, 8); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 3);
-    add(floor(g, gravel, 0.011));
+    add(floor(g, gravel, 0.01, 2));
   }
   // 광장: 벽돌 포장 + 돌 테두리
   // 분수 광장은 동심원 화강암, 책상 광장은 헤링본 벽돌 + 책상 밑 원판(mapdeco.js)
   const deskSpots = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = (i / 6) * Math.PI * 2; return [Math.cos(a) * DESK_RING, Math.sin(a) * DESK_RING]; })];
   for (const [p, tex] of [[PLAZA, plazaTexture(PLAZA.r)], [DESKS, deskPlazaTexture(DESKS.r, deskSpots)]]) {
-    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 }), 0.026, 1); m.position.x = p.x; m.position.z = p.z; add(m);
+    const m = floor(new THREE.CircleGeometry(p.r, 96), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 }), 0.026, 14); m.position.x = p.x; m.position.z = p.z; add(m);
     add(at(mk(lathe([[p.r + 0.2, 0], [p.r + 0.2, 0.05], [p.r + 0.15, 0.07], [p.r - 0.02, 0.07], [p.r - 0.04, 0.02]], 128), C.stone, { flat: false }), p.x, 0, p.z));
   }
   // 스포츠 구역 바닥(밝은 콘크리트)
-  { const X0 = 82.4; const m = floor(new THREE.PlaneGeometry(SPORTS.x1 - X0, SPORTS.z1 - SPORTS.z0), lit('#c9c4b8', { rough: 0.95 }), 0.008); m.position.x = (SPORTS.x1 + X0) / 2; m.position.z = (SPORTS.z0 + SPORTS.z1) / 2; add(m); }
+  { const X0 = 82.4; const m = floor(new THREE.PlaneGeometry(SPORTS.x1 - X0, SPORTS.z1 - SPORTS.z0), lit('#c9c4b8', { rough: 0.95 }).clone(), 0.005, 1); m.position.x = (SPORTS.x1 + X0) / 2; m.position.z = (SPORTS.z0 + SPORTS.z1) / 2; add(m); }
 
   // ── 분수(Brewer Fountain 풍: 넓은 수반, 기둥, 접시 두 단) ──
   const stone = lit('#d9d2c3', { flat: false, rough: 0.7 }), stone2 = lit('#bfb6a4', { flat: false, rough: 0.7 });
