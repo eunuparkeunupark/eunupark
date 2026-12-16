@@ -451,3 +451,29 @@ export function pins(x, y, z, k = 1) {
   g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.5 * k + 0.1, t + 0.01); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.5 + k * 0.4);
   s.connect(hf).connect(g2).connect(p); s.start(t, Math.random()); s.stop(t + 1);
 }
+
+// ── 놀이공원 ──
+// 롤러코스터 덜컹·바람: 낮은 노이즈 + 바퀴 덜컹 떨림. set(x,y,z,k) k 0..1 = 세기(속도)
+export function rumble() {
+  if (!ac()) return null;
+  const p = panner(0, 1, 0, 4, 90, 1), s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; f.Q.value = 1.5;
+  const w = AC.createBufferSource(); w.buffer = noise(); w.loop = true; const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 900; wf.Q.value = 0.6; const wg = AC.createGain(); wg.gain.value = 0;
+  const g = AC.createGain(), am = AC.createGain(), lfo = AC.createOscillator(), lg = AC.createGain(); g.gain.value = 0;
+  lfo.type = 'square'; lfo.frequency.value = 9; lg.gain.value = 0.35; am.gain.value = 0.65; lfo.connect(lg).connect(am.gain);
+  s.connect(f).connect(am).connect(g).connect(p); w.connect(wf).connect(wg).connect(p); s.start(0, Math.random()); w.start(0, Math.random()); lfo.start();
+  return {
+    set(x, y, z, k) { if (!live()) return; const t = AC.currentTime; setPos(p, x, y, z); g.gain.setTargetAtTime(k * 0.9, t, 0.15); wg.gain.setTargetAtTime(k * k * 0.35, t, 0.2); lfo.frequency.setTargetAtTime(5 + k * 14, t, 0.2); },
+    stop() { try { s.stop(); w.stop(); lfo.stop(); p.disconnect(); } catch {} },
+  };
+}
+// 회전목마 오르골: 3박자 왈츠 한 음씩(beat = 몇 번째 박)
+const WALTZ = [72, 76, 79, 84, 79, 76, 74, 77, 81, 86, 81, 77, 72, 76, 79, 84, 83, 81, 79, 77, 76, 74, 71, 72];
+const BASS = [48, 43, 41, 43, 48, 43, 41, 43];
+export function musicBox(x, y, z, beat) {
+  if (!live()) return;
+  const p = panner(x, y, z, 6, 45, 1.2), t = AC.currentTime, hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  const note = (n, v, d, type = 'triangle') => { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = hz(n); o2.type = 'sine'; o2.frequency.value = hz(n) * 2.01; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); o2.connect(g); g.connect(p); o.start(t); o2.start(t); o.stop(t + d + 0.02); o2.stop(t + d + 0.02); };
+  note(WALTZ[beat % WALTZ.length], 0.07, 0.6);
+  if (beat % 3 === 0) note(BASS[Math.floor(beat / 3) % BASS.length], 0.09, 0.9, 'sine');
+}

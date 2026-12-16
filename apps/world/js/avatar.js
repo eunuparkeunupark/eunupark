@@ -222,6 +222,8 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       } else { feedT = 0; if (can) can.visible = false; }
       // 책상 게임: 카드 내기·알 두기 — 오른팔을 책상 쪽으로 뻗는다
       if (st.pose === 'deal') { rx = -1.3; rz = 0.1; }
+      if (st.pose === 'ride') { rx = -1.05; lx = -1.05; rz = 0.25; lz = -0.25; } // 놀이기구: 안전바를 잡음
+      if (st.pose === 'rideUp') { rx = -2.95; lx = -2.95; rz = 0.45; lz = -0.45; } // 놀이기구: 두 팔 번쩍
       // 카페 트레이 들기: 두 손을 앞으로(쟁반 양쪽)
       if (st.pose === 'tray') { rx = -1.25; lx = -1.25; rz = 0.18; lz = -0.18; }
       // 미니골프 퍼팅: 두 손을 모아 아래 앞으로, 스윙 카운터가 바뀌면 뒤로 뺐다가 앞으로 민다

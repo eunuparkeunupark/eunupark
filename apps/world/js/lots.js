@@ -14,6 +14,7 @@ export const LOTS = [
   { side: 'S', id: 'library', a: 12, b: 54 },
   { side: 'W', id: 'aquarium', a: -17, b: 17 },
   { side: 'E', id: 'church', a: -53, b: -39 },
+  { side: 'E', id: 'amuse', a: -11, b: 11 }, // 놀이공원 통로(amuse.js): 건물 없이 뚫린 길
 ];
 export const lot = (id) => LOTS.find((l) => l.id === id);
 export const lotMid = (id) => { const l = lot(id); return (l.a + l.b) / 2; };

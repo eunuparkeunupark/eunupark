@@ -21,7 +21,38 @@ function stemLeaf(g, y) {
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.035, 5), M.stem); st.position.y = y; st.rotation.z = 0.25; g.add(st);
   const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), M.leaf); lf.scale.set(1, 0.25, 0.5); lf.position.set(0.016, y + 0.008, 0); lf.rotation.z = -0.4; g.add(lf);
 }
+// 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만
+export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'balloon'];
+const NOT_EDIBLE = (k) => k === 'cone' || k === 'balloon' || k.startsWith('bq:');
+function makeShopItem(kind) {
+  const g = new THREE.Group(); let body;
+  if (kind === 'churro') {
+    body = new THREE.Group(); g.add(body);
+    const sh = new THREE.Shape(); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 2 ? 0.014 : 0.019; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.24, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.006, bevelSegments: 2 }); geo.rotateX(-Math.PI / 2); geo.translate(0, -0.06, 0);
+    body.add(new THREE.Mesh(geo, std('#c98a3a', { rough: 0.8 })));
+    const sug = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.2, 12), std('#f6ead2', { rough: 1, extra: { transparent: true, opacity: 0.35 } })); sug.position.y = 0.06; body.add(sug);
+    const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, 0.07, 14, 1, true), std('#cc0000', { rough: 0.7, extra: { side: THREE.DoubleSide } })); wrap.position.y = -0.04; g.add(wrap);
+  } else if (kind === 'cotton') {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.26, 6), std('#f4ecd8')); stick.position.y = -0.02; g.add(stick);
+    body = new THREE.Group(); body.position.y = 0.17; g.add(body);
+    const pink = std('#ffb3d1', { rough: 1 });
+    for (let i = 0; i < 9; i++) { const a = i * 2.4, b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.06, 1), pink); b.position.set(Math.cos(a) * 0.045, Math.sin(i * 1.3) * 0.04, Math.sin(a) * 0.045); body.add(b); }
+  } else if (kind === 'corndog') {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 6), std('#e8d6b0')); stick.position.y = -0.08; g.add(stick);
+    body = new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.13, 6, 12), std('#d9993f', { rough: 0.8 })); body.position.y = 0.06; g.add(body);
+    const k = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.004, 4, 14, Math.PI * 1.2), std('#cc0000')); k.position.y = 0.08; k.rotation.x = Math.PI / 2; g.add(k);
+  } else { // 풍선: 손 위로 줄을 달고 떠 있음
+    const cols = ['#cc0000', '#e69138', '#f1c232', '#6aa84f', '#1474c8', '#674ea7', '#ff6fa3'];
+    body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), std(cols[Math.floor(Math.random() * cols.length)], { rough: 0.2 })); body.scale.set(1, 1.18, 1); body.position.y = 0.95; g.add(body);
+    const knot = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 6), body.material); knot.position.y = 0.7; knot.rotation.x = Math.PI; g.add(knot);
+    const str = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.7, 4), std('#ffffff')); str.position.y = 0.35; g.add(str);
+  }
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData.body = body; return g;
+}
 function makeFruit(kind) {
+  if (SHOP_ITEMS.includes(kind)) return makeShopItem(kind);
   if (kind.startsWith('bq:')) { const g = makeBouquet(kind.slice(3)); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.userData.body = g; return g; }
   const g = new THREE.Group(); let body;
   if (kind === 'apple') {
@@ -161,17 +192,17 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
     },
     // 한 입(3 입이면 끝). 솔방울은 못 먹는다
     bite(id) {
-      const f = fruits.get(id); if (!f || f.kind === 'cone' || f.kind.startsWith('bq:')) return false;
+      const f = fruits.get(id); if (!f || NOT_EDIBLE(f.kind)) return false;
       f.bites++; crunch(f.g.position.x, f.g.position.y, f.g.position.z);
       net.broadcast({ t: 'fruit', a: 'eat', id, n: f.bites });
       if (f.bites >= BITES) remove(id);
       return true;
     },
-    edible(f) { return f && f.kind !== 'cone' && !f.kind.startsWith('bq:'); },
+    edible(f) { return f && !NOT_EDIBLE(f.kind); },
     onMessage(uid, m) {
       if (m.a === 'shake' && trees[m.i]) shake(m.i, m.d?.[0] || 1, m.d?.[1] || 0);
       else if (m.a === 'drop' && trees[m.i] && typeof m.id === 'string' && KIND_OF[trees[m.i].userData.kind]) { const f = drop(m.i, m.id, KIND_OF[trees[m.i].userData.kind]); if (Array.isArray(m.p)) [f.x, f.y, f.z] = m.p; }
-      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && /^bq:[a-z]+$/.test(m.kind) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
+      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && (/^bq:[a-z]+$/.test(m.kind) || SHOP_ITEMS.includes(m.kind)) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
       else if (m.a === 'pick') { const f = fruits.get(m.id); if (f) { f.hold = uid; f.fly = false; } }
       else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) { const f = fruits.get(m.id); if (f) { f.hold = null; f.fly = true; f.mine = false; f.age = 0; f.b = 0; [f.x, f.y, f.z] = m.p; [f.vx, f.vy, f.vz] = m.v; } }
       else if (m.a === 'eat') { const f = fruits.get(m.id); if (f) { f.bites = m.n | 0; crunch(f.g.position.x, f.g.position.y, f.g.position.z); if (f.bites >= BITES) remove(m.id); } }
@@ -206,7 +237,7 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
         f.g.position.set(f.x, f.y, f.z);
         // 한 입씩 작아진다
         const sc = 1 - f.bites * 0.14; f.g.scale.setScalar(sc);
-        if (f.hold && f.kind.startsWith('bq:')) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
+        if (f.hold && (f.kind.startsWith('bq:') || SHOP_ITEMS.includes(f.kind))) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
         if (!f.fly && !f.hold) { f.g.rotation.x *= 0.9; f.g.rotation.z *= 0.9; }
       }
     },
