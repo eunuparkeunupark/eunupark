@@ -396,7 +396,8 @@ export function buildRestaurant(statics, scene) {
   const outGlow = glowPoints(ex.glows, 1.4, 0.6); room.add(outGlow); outGlow.position.set(0, 0, 0);
   // 실제 빛(가까울 때만, 품질 예산 안에서): 주황 점광 둘
   const lights = [];
-  if (Q.lamps > 0) for (const [x, z] of [[-1.5, -9], [8, -14]]) { const l = new THREE.PointLight('#ff9c4a', 0, 18, 1.6); l.position.set(x, 4.2, z); room.add(l); lights.push(l); }
+  if (Q.lamps > 0) for (const [x, z] of [[-1.5, -9], [8, -14]]) { const l = new THREE.PointLight('#ff9c4a', 0, 18, 1.6); l.position.set(RS.x + x, 4.2, RS.Z0 + z); scene.add(l); lights.push(l); }
+  // 빛은 방(숨겨짐)이 아니라 장면에 두고 켜고 끄지 않는다: 빛 개수가 바뀌면 모든 재질 셰이더를 다시 컴파일해 몇 초씩 멈춘다
   const out = { seats: inn.seats, colliders: [...inn.colliders, ...ex.posts.map((p) => { const w = toW(p.x, p.z); return { x: w.x, z: w.z, r: p.r ?? 0.12 }; })], rects: [], labels: [], rooms: [room] };
   // 벽: 앞(문 자리 비움)·옆·뒤
   out.rects.push(rectW(-W - 0.1, DX - DWH, -0.42, 0.25), rectW(DX + DWH, W + 0.1, -0.42, 0.25), rectW(-W - 0.1, -W + 0.4, -D - 0.1, 0), rectW(W - 0.4, W + 0.1, -D - 0.1, 0), rectW(-W, W, -D - 0.1, -D + 1.9));
@@ -420,7 +421,7 @@ export function buildRestaurant(statics, scene) {
     ft += dt; const n = NOW.night;
     ex.halo.material.opacity = 0.35 + 0.45 * n;
     outGlow.material.opacity = 0.25 + 0.6 * n; glow.material.opacity = 0.55 + 0.35 * n + Math.sin(ft * 9) * 0.03 + Math.sin(ft * 23) * 0.02;
-    for (const l of lights) { l.visible = near; l.intensity = near ? (14 + 10 * n) * (1 + Math.sin(ft * 7 + l.position.x) * 0.03) : 0; }
+    for (const l of lights) { l.intensity = near ? (14 + 10 * n) * (1 + Math.sin(ft * 7 + l.position.x) * 0.03) : 0; }
   };
   return out;
 }

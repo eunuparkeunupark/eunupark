@@ -2,7 +2,7 @@
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
 import { TIER, setTier } from './quality.js';
 const KEY = 'epw.set';
-const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true };
+const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false };
 export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
 const subs = new Set();
 export const onPrefs = (f) => { subs.add(f); f(prefs); return () => subs.delete(f); };
@@ -35,6 +35,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     ${slider('res', '해상도', 0.5, 1, 0.05)}
     <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>
     <label class="row"><span>화면 흔들림</span><input type="checkbox" data-k="shake"></label>
+    <label class="row"><span>성능 표시</span><input type="checkbox" data-k="perf"></label>
     <div class="btns"><button type="button" data-b="lobby">로비로 나가기</button><button type="button" class="go" data-b="back">게임으로</button></div>
   </div>`;
   function slider(k, label, min, max, step) {

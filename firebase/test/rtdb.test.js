@@ -1,0 +1,47 @@
+// Realtime Database 규칙 테스트 (에뮬레이터). EP World 릴레이(world_rt): firebase/database.rules.json
+import test, { after, before, beforeEach } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
+import { ref, set, get, push, remove } from 'firebase/database'
+
+let env
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-wae',
+    database: { rules: readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'), host: '127.0.0.1', port: 9000 },
+  })
+})
+after(async () => { await env?.cleanup() })
+beforeEach(async () => { await env.clearDatabase() })
+
+const anon = () => env.unauthenticatedContext().database()
+const user = (uid) => env.authenticatedContext(uid).database()
+
+test('world relay: 상태는 본인 칸에만 쓰고, 로그인한 누구나 읽는다', async () => {
+  await assertSucceeds(set(ref(user('u1'), 'world_rt/s/u1'), { j: '{"x":1}', t: 1 }))
+  await assertFails(set(ref(user('u2'), 'world_rt/s/u1'), { j: '{}', t: 1 }))
+  await assertFails(set(ref(user('u1'), 'world_rt/s/u1'), { j: '{}', t: 1, extra: 1 }))
+  await assertFails(set(ref(user('u1'), 'world_rt/s/u1'), { j: 'x'.repeat(4001), t: 1 }))
+  await assertSucceeds(get(ref(user('u2'), 'world_rt/s')))
+  await assertFails(get(ref(anon(), 'world_rt/s')))
+  await assertFails(set(ref(anon(), 'world_rt/s/u1'), { j: '{}', t: 1 }))
+  await assertSucceeds(remove(ref(user('u1'), 'world_rt/s/u1')))
+})
+
+test('world relay: 메시지는 보낸 사람 이름으로 새로 넣기만, 받는 사람만 읽고 지운다', async () => {
+  const r = push(ref(user('u2'), 'world_rt/m/u1'))
+  await assertSucceeds(set(r, { f: 'u2', j: '{"t":"bowl"}', t: 1 }))
+  await assertFails(set(push(ref(user('u2'), 'world_rt/m/u1')), { f: 'u3', j: '{}', t: 1 })) // 다른 사람인 척
+  await assertFails(set(ref(user('u2'), 'world_rt/m/u1/' + r.key), { f: 'u2', j: '{"x":2}', t: 1 })) // 덮어쓰기
+  await assertFails(set(push(ref(anon(), 'world_rt/m/u1')), { f: 'x', j: '{}', t: 1 }))
+  await assertSucceeds(get(ref(user('u1'), 'world_rt/m/u1')))
+  await assertFails(get(ref(user('u2'), 'world_rt/m/u1')))
+  await assertFails(remove(ref(user('u2'), 'world_rt/m/u1/' + r.key)))
+  await assertSucceeds(remove(ref(user('u1'), 'world_rt/m/u1/' + r.key)))
+  await assertSucceeds(remove(ref(user('u1'), 'world_rt/m/u1')))
+})
+
+test('world relay: 그 밖의 경로는 막힘', async () => {
+  await assertFails(set(ref(user('u1'), 'other/x'), 1))
+  await assertFails(get(ref(user('u1'), 'other')))
+})

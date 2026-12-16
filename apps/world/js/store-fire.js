@@ -2,7 +2,7 @@
 import { sortSignals } from './signals.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
 export const CHAT_TTL = 60000; // 채팅 한 줄이 서버에 남는 시간(규칙과 같은 값)
-export function fireStore(F, db, me) {
+export function fireStore(F, db, me, rt) {
   const sweeping = new Set();
   const col = (n) => F.collection(db, n);
   const list = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -57,7 +57,50 @@ export function fireStore(F, db, me) {
         ? F.onSnapshot(F.doc(db, name, String(id)), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null), err)
         : F.onSnapshot(F.query(col(name), F.orderBy('ts'), F.limitToLast(50)), (q) => cb(list(q)), err);
     },
+    // 릴레이(net.js): P2P 가 안 열린 사람과 위치·메시지를 Realtime Database(world_rt)로. 규칙: firebase/database.rules.json
+    relay: rt ? rtRelay(rt, me) : null,
     put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),
     drop: (name, id) => F.deleteDoc(F.doc(db, name, String(id))),
+  };
+}
+
+// Realtime Database 릴레이. rt = { app, base(SDK 주소), url(DB 주소) }. DB 가 없거나 규칙이 막으면 start() 가 false
+function rtRelay(rt, me) {
+  let D = null, rdb = null, myS = null, inboxRef = null, off = 0, unsubs = [], lastPut = 0;
+  const log = (w, e) => console.warn('world relay', w, e?.code || e?.message || e);
+  return {
+    async start() {
+      try {
+        D = await import(`${rt.base}/firebase-database.js`);
+        rdb = D.getDatabase(rt.app, rt.url); D.goOnline(rdb);
+        // 10초 안에 연결이 안 되면(DB 를 아직 안 만들었으면) 포기
+        const okConn = await new Promise((res) => {
+          let done = false, u = null;
+          const fin = (v) => { if (done) return; done = true; clearTimeout(t); setTimeout(() => u && u(), 0); res(v); };
+          const t = setTimeout(() => fin(false), 10000);
+          u = D.onValue(D.ref(rdb, '.info/connected'), (s) => { if (s.val() === true) fin(true); });
+        });
+        if (!okConn) { D.goOffline(rdb); return false; }
+        D.onValue(D.ref(rdb, '.info/serverTimeOffset'), (s) => { off = +s.val() || 0; });
+        myS = D.ref(rdb, `world_rt/s/${me.uid}`); inboxRef = D.ref(rdb, `world_rt/m/${me.uid}`);
+        await D.onDisconnect(myS).remove(); await D.onDisconnect(inboxRef).remove();
+        await D.set(myS, { j: '{}', t: D.serverTimestamp() }); // 쓰기 권한 확인(규칙 미게시면 여기서 막힘)
+        return true;
+      } catch (e) { log('start', e); try { rdb && D.goOffline(rdb); } catch {} return false; }
+    },
+    put(j) {
+      const now = Date.now(); if (now - lastPut < 90) return; lastPut = now; // 초당 최대 ~10번
+      D.set(myS, { j, t: D.serverTimestamp() }).catch((e) => log('put', e));
+    },
+    states(cb) {
+      const all = D.ref(rdb, 'world_rt/s');
+      const f = (s) => { const v = s.val(); if (!v || typeof v.j !== 'string') return; if (Date.now() + off - (+v.t || 0) > 8000) return; cb(s.key, v.j); };
+      unsubs.push(D.onChildAdded(all, f), D.onChildChanged(all, f));
+    },
+    inbox(cb) {
+      unsubs.push(D.onChildAdded(inboxRef, (s) => { const v = s.val(); D.remove(s.ref).catch(() => {}); if (v && typeof v.f === 'string' && typeof v.j === 'string') cb(v.f, v.j); }));
+    },
+    send(to, j) { D.push(D.ref(rdb, `world_rt/m/${to}`), { f: me.uid, j, t: D.serverTimestamp() }).catch((e) => log('send', e)); },
+    stop() { for (const u of unsubs) try { u(); } catch {} unsubs = []; try { D.remove(myS); D.goOffline(rdb); } catch {} },
   };
 }

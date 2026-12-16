@@ -47,6 +47,7 @@ import { createHands } from './hands.js';
 import { createWater } from './water.js';
 import { createJuice } from './juice.js';
 import { prefs, onPrefs, createSettings } from './settings.js';
+import { createPerf } from './perf.js';
 import { createTable } from './table/table.js';
 import { createBasketball } from './games/basketball.js';
 import { buildBadminton, createBadminton } from './games/badminton.js';
@@ -127,6 +128,13 @@ export async function start(store) {
   if (Q.lambert) lambertize(scene); // 하: Lambert 재질
   await loadStep(0.84);
   const street = createStreet({ scene, city, mobile });
+  // 셰이더 미리 컴파일: 숨긴 칸·먼 건물 안까지 잠깐 다 보이게 하고 compileAsync(브라우저가 따로 컴파일). 걷다가 처음 보는 곳에서 멈추지 않게
+  if (renderer.compileAsync) {
+    const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    let pr = null; try { pr = renderer.compileAsync(scene, camera); } catch (e) { console.warn('world precompile', e); }
+    for (const o of hid) o.visible = false;
+    if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+  }
   // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
   const handPos = (uid, out) => {
     if (uid === me.uid && view === 'first') { camera.updateMatrixWorld(); return (P.eatT > 0 ? out.set(0.03, -0.1, -0.3) : out.set(0.28, -0.2, -0.6)).applyMatrix4(camera.matrixWorld); }
@@ -517,12 +525,18 @@ export async function start(store) {
   const kick0 = juice.kick.bind(juice);
   juice.kick = (y, p) => { if (prefs.shake) kick0(y, p); };
   const baseDpr = Math.min(devicePixelRatio || 1, Q.dpr);
-  let lastFov = prefs.fov, lastRes = -1;
+  let lastFov = prefs.fov, lastRes = -1, autoK = 1;
+  const applyDpr = () => { renderer.setPixelRatio(Math.max(0.5, baseDpr * prefs.res * autoK)); resize(); };
+  // 성능 표(설정 '성능 표시' 또는 ?perf)·끊김 기록·느리면 픽셀 배율 자동 낮춤(js/perf.js)
+  const pf = createPerf({ renderer, net, Q, say: (t) => ui.say(t), lower: (n) => { autoK = n === 1 ? 0.85 : 0.7; if (baseDpr * prefs.res * autoK >= 0.6) applyDpr(); } });
+  window.__perf = pf;
+  const perfUrl = /[?&]perf\b/.test(location.search);
   onPrefs((p) => {
+    pf.on = perfUrl || !!p.perf;
     sound.setVolumes({ master: p.master, bgm: p.bgm, sfx: p.sfx });
     net.setAudio({ voice: p.voice, micVol: p.micVol, micId: p.micId });
     document.documentElement.classList.toggle('notags', !p.tags);
-    if (p.res !== lastRes) { lastRes = p.res; renderer.setPixelRatio(Math.max(0.5, baseDpr * p.res)); resize(); }
+    if (p.res !== lastRes) { lastRes = p.res; applyDpr(); }
     if (p.fov !== lastFov) { lastFov = p.fov; resize(); }
   });
   if (mobile) for (const a of hands.group.children) if (a.userData.hand) a.userData.hand.scale.multiplyScalar(0.8);
@@ -742,7 +756,9 @@ export async function start(store) {
       sl.e.set(p.x, p.z, c.spd ?? 0, (vx * dx + vz * dz) / dd, true);
     }
   }
+  const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
   function frame(nowMs) {
+    pf.begin(nowMs);
     const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
     const dt = juice.time(rdt); t += dt;
     const inp = controls.read();
@@ -862,6 +878,7 @@ export async function start(store) {
     hands.setTurn(table.myTurn3d());
     hands.update(dt, { swollen: mine.swollenHand, visible: view === 'first' && !ovCam.on, pose: myPose(act) || '', moving: P.moving, air: P.y > 0.02, hit: P.hitT > 0 ? 1 - P.hitT / HIT_S : 0, sit: !!P.sit || P.ground > 0, recoil: juice.recoil });
 
+    pf.mark('me');
     // 다른 사람들
     for (const [uid, r] of net.remote) {
       let o = others.get(uid);
@@ -873,10 +890,14 @@ export async function start(store) {
       }
       if (o.name !== r.name) { o.av.setName(r.name, r.handle); o.name = r.name; }
       if (o.look !== r.look) { o.look = r.look; o.av.setLook(r.look); }
-      if (Math.hypot(r.x - o.x, r.z - o.z) > 8) { o.x = r.x; o.z = r.z; }
-      const k = Math.min(1, dt * (r.p2p ? 12 : 3));
-      o.x += (r.x - o.x) * k; o.z += (r.z - o.z) * k; o.y += ((r.y || 0) - o.y) * Math.min(1, dt * 15);
-      o.ry += wrap(r.ry - o.ry) * Math.min(1, dt * 12);
+      // P2P·릴레이로 받는 사람은 받은 샘플 사이를 조금 늦게 이어 그리고(net.sample), 접속 표시로만 받는 사람은 걷듯이 따라간다
+      const smp = r.p2p ? net.sample(r, Date.now(), smpTmp) : null;
+      const tx = smp ? smp.x : r.x, tz = smp ? smp.z : r.z, gap = Math.hypot(tx - o.x, tz - o.z);
+      if (gap > 30) { o.x = tx; o.z = tz; }
+      else if (smp) { const k = gap > 3 ? Math.min(1, dt * 8) : 1; o.x += (tx - o.x) * k; o.z += (tz - o.z) * k; }
+      else if (gap > 0.01) { const st = Math.min(gap, Math.max(4, gap * 1.5) * dt); o.x += ((tx - o.x) / gap) * st; o.z += ((tz - o.z) / gap) * st; }
+      o.y += ((smp ? smp.y : r.y || 0) - o.y) * Math.min(1, dt * (smp ? 30 : 15));
+      o.ry += wrap((smp ? smp.ry : r.ry) - o.ry) * Math.min(1, dt * (smp ? 25 : 12));
       if (r.hit !== o.hitSeen) { o.hitSeen = r.hit; o.hitT = HIT_S; }
       o.hitT = Math.max(0, o.hitT - dt);
       const moving = r.p2p ? r.moving : Math.hypot(r.x - o.x, r.z - o.z) > 0.15;
@@ -895,6 +916,7 @@ export async function start(store) {
     bikes.update(dt, bkRiders, P.bike != null ? { x: P.x, z: P.z, ry: P.ry, crank: bikes.crank, lean: bikes.leanA, steer: bikes.steerOf(), uid: me.uid } : null, camera.position.x, camera.position.z); bkRiders.clear();
     bikeSound(dt);
     bots.update(dt);
+    pf.mark('people');
 
     // 카메라
     const camView = view; // 경기 중에도 앞면 가능(천장 카메라는 back 일 때만)
@@ -965,6 +987,7 @@ export async function start(store) {
     juice.apply(camera, rdt);
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
+    pf.mark('cam');
     map.update(t, dt, people);
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
     const t3on = in3d() || !!easels?.drawing();
@@ -977,7 +1000,7 @@ export async function start(store) {
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera);
-    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK());
+    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('houses');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1014,6 +1037,7 @@ export async function start(store) {
 
     // 미니게임
     let padHint = null;
+    pf.mark('world');
     for (const a of arenas) { const h = a.update(dt); if (h && !padHint) padHint = h; }
     const now2 = active();
     paintT -= dt;
@@ -1088,7 +1112,9 @@ export async function start(store) {
     const jl = lb.jump || 'Jump'; if (btn.jump.textContent !== jl) btn.jump.textContent = jl;
     btn.sit.classList.toggle('ready', !!lb.ready);
 
+    pf.mark('ui');
     draw();
+    pf.mark('render'); pf.end();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

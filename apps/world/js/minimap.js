@@ -51,8 +51,10 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
 
   // 위에서 찍기: 'baked'(합친 정적 물체)와 맨 위 단일 메시(바닥·물)만 보이게, 빛은 잠깐 낮 빛으로 바꾼다
   let shots = 0; const born = performance.now();
-  function snapshot() {
-    if (!renderer || !scene) return;
+  // pre: 그리지 않고 이 상태의 셰이더만 미리 컴파일(compileAsync: 브라우저가 따로 컴파일해 화면이 멈추지 않음)
+  function snapshot(pre) {
+    if (!renderer || !scene) return Promise.resolve();
+    let pr = null;
     const W = bg.width, H = bg.height, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
     rt.texture.colorSpace = THREE.SRGBColorSpace; // 이게 없으면 선형 값을 그대로 읽어 지도 전체가 어둡게 나온다
     const cam = new THREE.OrthographicCamera(-EX, EX, EZ, -EZ, 1, 400); cam.position.set(0, 200, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
@@ -67,7 +69,8 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     scene.add(hemi, sun);
     const fog = scene.fog, back = scene.background; scene.fog = null; scene.background = new THREE.Color('#c9bfb2');
     const prevRT = renderer.getRenderTarget(), prevSh = renderer.shadowMap.enabled, prevExp = renderer.toneMappingExposure; renderer.shadowMap.enabled = false; renderer.toneMappingExposure = 1;
-    try {
+    if (pre) { try { renderer.setRenderTarget(rt); pr = renderer.compileAsync ? renderer.compileAsync(scene, cam) : null; } catch {} }
+    else try {
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
       const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
       const img = b.createImageData(W, H);
@@ -86,7 +89,10 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     scene.fog = fog; scene.background = back; scene.remove(hemi, sun); hemi.dispose(); sun.dispose(); rt.dispose();
     for (const [o, v] of saved) o.visible = v;
     streamer?.all(false);
+    return pr ? pr.catch(() => {}) : Promise.resolve();
   }
+  let snapBusy = false;
+  const shoot = () => { if (snapBusy) return; snapBusy = true; snapshot(true).then(() => { snapBusy = false; snapshot(false); lastBig = 0; }); };
 
   const cv = root.querySelector('canvas'), c = cv.getContext('2d');
   // 전체 지도(화면 가득): 어두운 바탕 위에 북쪽이 위인 지도 한 장
@@ -149,7 +155,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     update(now, me, fx, fz, people) {
       if (!mode || now - last < 100) return; last = now;
       // 3D 가 다 들어선 뒤 한 번, 늦게 읽힌 텍스처를 위해 한 번 더
-      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; snapshot(); lastBig = 0; }
+      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; shoot(); }
       if (mode === 2) { if (now - lastBig > 190) { lastBig = now; drawBig(me, fx, fz, people); } return; }
       const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr);
       if (!W) return;

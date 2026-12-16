@@ -3,11 +3,53 @@
 //  · 실시간 위치·동작·목소리 크기: WebRTC mesh P2P 데이터 채널(초당 10번). 신호는 world_signals(받는 사람만 읽고 지운다).
 //  · 음성: 같은 연결의 오디오 트랙. 마이크를 켜면 replaceTrack 으로 보낸다(재협상 없음). 멀수록 작게 들린다.
 // 협상은 "perfect negotiation"(apps/group/js/call.js 와 같은 방식). TURN 이 없어 일부 네트워크에서는 P2P 가 안 된다
-// (그때는 Firestore 위치로 10초마다만 움직인다). mesh 라서 동시 접속 ~10명 정도가 적당하다.
+// mesh 라서 동시 접속 ~10명 정도가 적당하다.
+//  · 릴레이: P2P 가 6초 넘게 안 열린 사람이 있으면(모바일 통신사 NAT 등) store.relay(Firebase Realtime Database
+//    world_rt)를 켜고, 그 사람과는 상태(초당 10번)·메시지를 릴레이로 주고받는다. 목소리는 P2P 로만.
+//  · 보간: 받은 상태는 시각과 함께 쌓아 두고(buf), 조금 늦은 시점을 두 샘플 사이로 이어 그린다(sample).
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
 const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,24}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
+const NOP2P = typeof location !== 'undefined' && /[?&]nop2p\b/.test(location.search); // 시험용: P2P 데이터 채널을 안 쓴 것처럼(릴레이 시험)
 const sid = () => Math.random().toString(36).slice(2, 10);
+
+// ── 보간 버퍼: 받은 위치를 보낸 시각(ts, 보낸 쪽 시계)과 함께 쌓는다. 시계 차이 + 가장 빠른 도착을 off 로 맞춰
+// 내 시계로 옮기고, 그릴 때는 (최근 샘플 간격 최대 + 가장 늦게 온 정도)만큼 늦춘 시점을 두 샘플 사이로 잇는다.
+export function addSample(r, now, ts) {
+  const b = r.buf || (r.buf = []);
+  if (!Number.isFinite(ts)) ts = now;
+  const lag = now - ts, L = r.lags || (r.lags = []);
+  L.push(lag); if (L.length > 30) L.shift();
+  r.off = Math.min(...L); // 보낸 시각 + off = 가장 빨리 왔을 때의 도착 시각
+  const t = ts + r.off, last = b[b.length - 1];
+  if (last && t <= last.t) { if (t < last.t - 1000) b.length = 0; else return; } // 순서가 뒤바뀐 것은 버림(시계가 크게 바뀌면 새로)
+  if (last) { const G = r.gaps || (r.gaps = []); const g = t - last.t; if (g < 700) { G.push(g); if (G.length > 12) G.shift(); } }
+  b.push({ t, x: r.x, y: r.y, z: r.z, ry: r.ry });
+  if (b.length > 40) b.splice(0, b.length - 40);
+  const late = Math.max(...L) - r.off, gmax = r.gaps && r.gaps.length ? Math.max(...r.gaps) : 100;
+  r.dl = Math.max(60, Math.min(500, gmax + late + 15));
+}
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// now(ms) 에 그릴 자리. 버퍼가 없으면(접속 표시로만 받는 사람) null
+export function sample(r, now, out) {
+  const b = r.buf; if (!b || !b.length) return null;
+  const T = now - (r.dl || 150); // 늦춰 그리는 시간 = 최근 받은 간격 중 가장 긴 것 + 30ms
+  const n = b.length; let a = b[n - 1];
+  if (T >= a.t) { // 다음 샘플이 늦음: 마지막 속도로 0.25초까지만 앞으로
+    const q = b[n - 2], e = Math.min(0.25, (T - a.t) / 1000), d = q ? (a.t - q.t) / 1000 : 0;
+    out.x = a.x; out.y = a.y; out.z = a.z; out.ry = a.ry;
+    if (q && d > 0.02 && d < 0.5) { out.x += ((a.x - q.x) / d) * e; out.z += ((a.z - q.z) / d) * e; }
+    return out;
+  }
+  if (n < 2) { out.x = a.x; out.y = a.y; out.z = a.z; out.ry = a.ry; return out; }
+  let i = n - 2; while (i > 0 && b[i].t > T) i--;
+  a = b[i]; const c = b[i + 1];
+  if (T <= a.t) { out.x = a.x; out.y = a.y; out.z = a.z; out.ry = a.ry; return out; }
+  const k = (T - a.t) / Math.max(1, c.t - a.t);
+  out.x = a.x + (c.x - a.x) * k; out.y = a.y + (c.y - a.y) * k; out.z = a.z + (c.z - a.z) * k; out.ry = a.ry + wrapA(c.ry - a.ry) * k;
+  if (i > 2) b.splice(0, i - 2);
+  return out;
+}
 
 export function createNet({ store, getState, onChange, onMessage }) {
   const me = store.me;
@@ -15,6 +57,10 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const peers = new Map(); // uid → peer
   const tries = new Map(); // uid → 다시 만든 횟수(실패가 이어지면 점점 늦게 다시 한다)
   const remote = new Map(); // uid → {name, handle, x, y, z, ry, sit, hit, lvl(보낸 쪽이 잰 목소리), heard(내가 받은 소리로 잰 목소리), at(받은 시각), p2p}
+  const relay = store.relay || null; let rtOn = false; // 릴레이(store.relay)가 켜졌는지
+  const p2pOpen = (uid) => { const p = peers.get(uid); return !NOP2P && !!(p && p.dc && p.dc.readyState === 'open'); };
+  const rcOpen = (p) => !NOP2P && !!(p && p.rc && p.rc.readyState === 'open');
+  const viaRelay = (uid) => rtOn && !p2pOpen(uid) && Date.now() - (remote.get(uid)?.rt || 0) < 4000; // 상대도 릴레이에 상태를 쓰고 있다
   let rows = [], mic = null, micOn = false, actx = null, meter = null, level = 0, closed = false;
   const changed = () => onChange && onChange();
 
@@ -29,11 +75,11 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (sending()) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
     if (stageOn) bitrate(p, true);
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
-    p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
+    p.dc.onmessage = (e) => { if (NOP2P) return; let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
     // 놓치면 안 되는 메시지(농구 시작·슛·점수 등)는 순서 있고 다시 보내 주는 채널로
     p.rc = pc.createDataChannel('r', { negotiated: true, id: 1 });
-    p.rc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onMessage && onMessage(uid, m); };
+    p.rc.onmessage = (e) => { if (NOP2P) return; let m; try { m = JSON.parse(e.data); } catch { return; } onMessage && onMessage(uid, m); };
     pc.onnegotiationneeded = async () => {
       // 처음 제안은 uid 큰 쪽만 한다(양쪽이 동시에 제안하면 한쪽을 버리고 다시 하느라 Firestore 왕복만큼 늦어진다)
       if (p.polite && !pc.remoteDescription) return;
@@ -88,8 +134,9 @@ export function createNet({ store, getState, onChange, onMessage }) {
   }
 
   // ── 상태 ──
-  function onState(uid, m, p2p) {
+  function onState(uid, m, p2p, via) {
     const r = remote.get(uid) || { x: 0, y: 0, z: 0, ry: 0 };
+    if (via === 'relay') { if (p2pOpen(uid)) return; r.rt = Date.now(); } // P2P 가 열려 있으면 릴레이로 온 것은 버린다
     if (!p2p && r.p2p && Date.now() - r.at < 3000) { // P2P 로 받고 있으면 Firestore 위치는 이름만 쓴다
       Object.assign(r, { name: m.name ?? r.name, handle: m.handle ?? r.handle, look: lookStr(m.look ?? m.lk) ?? r.look });
       remote.set(uid, r); return;
@@ -104,7 +151,9 @@ export function createNet({ store, getState, onChange, onMessage }) {
       bp: p2p && Number.isInteger(m.bp) && m.bp >= 0 && m.bp < 64 ? m.bp : null, // 자전거 뒷자리
       py: p2p && typeof m.py === 'string' ? m.py.slice(0, 64) : null, // 파티 id(party.js)
       cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
+      via: p2p ? via || 'p2p' : 'presence',
     });
+    if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
     remote.set(uid, r);
   }
   function setRows(list) {
@@ -121,6 +170,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
       if (q && !(q.dc && q.dc.readyState === 'open') && now - q.born > q.patience) { tries.set(r.id, (tries.get(r.id) || 0) + 1); closePeer(r.id); makePeer(r.id, r.sess); }
     }
     for (const uid of [...remote.keys()]) if (!fresh.find((r) => r.id === uid)) { remote.delete(uid); closePeer(uid); }
+    // P2P 가 6초 넘게 안 열린 사람이 있으면 릴레이를 켠다(한 번 켜면 계속)
+    if (relay && !rtOn && !closed && fresh.some((r) => { const q = peers.get(r.id); return !p2pOpen(r.id) && (!q || now - q.born > 6000); })) startRelay();
     changed();
   }
 
@@ -137,16 +188,33 @@ export function createNet({ store, getState, onChange, onMessage }) {
   };
   const round = (v) => Math.round((+v || 0) * 100) / 100;
 
+  // ── 릴레이(Realtime Database): 상태·메시지 ──
+  let rtStarting = false, rtRetry = 0;
+  function startRelay() {
+    if (rtOn || rtStarting || Date.now() < rtRetry) return; rtStarting = true;
+    relay.start().then((ok) => {
+      rtStarting = false; if (!ok) rtRetry = Date.now() + 120000; // DB 가 없거나 막히면 2분 뒤에 다시
+      if (!ok || closed) return;
+      rtOn = true;
+      relay.states((uid, j) => { if (uid === me.uid) return; let m; try { m = JSON.parse(j); } catch { return; } if (remote.has(uid)) onState(uid, m, true, 'relay'); });
+      relay.inbox((uid, j) => { let m; try { m = JSON.parse(j); } catch { return; } onMessage && onMessage(uid, m); });
+      changed();
+    }).catch(() => { rtStarting = false; });
+  }
+  const needRelay = () => { if (!rtOn) return false; for (const uid of remote.keys()) if (!p2pOpen(uid)) return true; return false; };
+
   // 데이터 채널로 내 상태를 초당 10번(농구 중에는 20번, 가만히 있으면 1초에 한 번)
   let lastSent = '', lastAt = 0, tick = 0;
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}) };
-    const j = JSON.stringify(m), now = Date.now();
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}) };
+    let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
-    for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') { try { p.dc.send(j); } catch {} }
+    m.ts = now; j = JSON.stringify(m); // 보낸 시각(받는 쪽 보간용). 같은지 비교는 ts 0 으로
+    for (const p of peers.values()) if (!NOP2P && p.dc && p.dc.readyState === 'open') { try { p.dc.send(j); } catch {} }
+    if (needRelay()) relay.put(j);
   }, 50);
 
   // ── 마이크 + 목소리 크기(내 것, 그리고 받은 다른 사람들 것) ──
@@ -277,6 +345,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const leave = () => {
     if (closed) return; closed = true;
     clearInterval(hb); clearInterval(tx); clearInterval(recheck); clearInterval(meter);
+    if (rtOn) relay.stop();
     unsigs && unsigs(); unplayers && unplayers();
     for (const uid of [...peers.keys()]) closePeer(uid);
     store.removePlayer();
@@ -284,7 +353,9 @@ export function createNet({ store, getState, onChange, onMessage }) {
   addEventListener('pagehide', leave);
 
   return {
-    remote, peers,
+    remote, peers, sample,
+    get relayOn() { return rtOn; },
+    via(uid) { return p2pOpen(uid) ? 'p2p' : viaRelay(uid) ? 'relay' : 'presence'; },
     get rows() { return rows.length; },
     get level() { return level; },
     get micOn() { return micOn; },
@@ -300,8 +371,18 @@ export function createNet({ store, getState, onChange, onMessage }) {
       }
     },
     // 믿을 수 있는 채널로 한 사람에게 / 연결된 모두에게
-    send(uid, msg) { const p = peers.get(uid); if (!p || !p.rc || p.rc.readyState !== 'open') return false; try { p.rc.send(JSON.stringify(msg)); return true; } catch { return false; } },
-    broadcast(msg) { const j = JSON.stringify(msg); for (const p of peers.values()) if (p.rc && p.rc.readyState === 'open') { try { p.rc.send(j); } catch {} } },
-    ready(uid) { const p = peers.get(uid); return !!(p && p.rc && p.rc.readyState === 'open'); },
+    // P2P 가 안 열린 사람에게는 릴레이로(상대도 릴레이를 쓰고 있을 때)
+    send(uid, msg) {
+      const p = peers.get(uid);
+      if (rcOpen(p)) { try { p.rc.send(JSON.stringify(msg)); return true; } catch { return false; } }
+      if (viaRelay(uid)) { relay.send(uid, JSON.stringify(msg)); return true; }
+      return false;
+    },
+    broadcast(msg) {
+      const j = JSON.stringify(msg);
+      for (const p of peers.values()) if (rcOpen(p)) { try { p.rc.send(j); } catch {} }
+      if (rtOn) for (const uid of remote.keys()) if (viaRelay(uid)) relay.send(uid, j);
+    },
+    ready(uid) { return rcOpen(peers.get(uid)) || viaRelay(uid); },
   };
 }

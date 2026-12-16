@@ -740,7 +740,9 @@ async function boot(cfg) {
   });
   gate.hide();
   const [{ start }, { fireStore }] = await Promise.all([import('./js/main.js'), import('./js/store-fire.js')]);
-  start(fireStore(F, db, me));
+  // 릴레이 DB 주소: 설정에 databaseURL 이 없으면 기본 인스턴스(us-central1)
+  const rt = { app, base, url: cfg.databaseURL || `https://${cfg.projectId}-default-rtdb.firebaseio.com` };
+  start(fireStore(F, db, me, rt));
   // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;

@@ -28,14 +28,14 @@ node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: ap
 for f in apps/invest/lib/*.js apps/invest/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"
 
-# firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다.
+# firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다. 에뮬레이터는 로컬이라 HTTPS 프록시를 끄고 돌린다(Database 에뮬레이터 규칙 올리기가 프록시로 새면 막힘).
 base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD~1)
 changed=$(git diff --name-only "$base" HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null)
 if [ $FULL -eq 1 ] || echo "$changed" | grep -q '^firebase/'; then
   step "Firestore 규칙 테스트 (에뮬레이터)"
   if ! command -v java >/dev/null; then bad "java 가 없어 규칙 테스트를 못 돌림"; else
     deps firebase/test
-    if out=$(cd firebase/test && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "규칙 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)|Error' | head -20; fi
+    if out=$(cd firebase/test && env -u https_proxy -u HTTPS_PROXY -u GLOBAL_AGENT_HTTPS_PROXY npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "규칙 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)|Error' | head -20; fi
   fi
 fi
 

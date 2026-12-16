@@ -19,6 +19,8 @@ export function localStore(me) {
     else if (m.k === 'signal') { if (m.to === me.uid) deliver({ id: 's' + ++n, from: m.from, to: m.to, data: m.data, ts: m.ts }); }
     else if (m.k === 'chat') { chat.push(m.msg); emitC(); }
     else if (m.k === 'kv') emitK(m.name);
+    else if (m.k === 'rt') { if (rtOn) RS.forEach((cb) => cb(m.from, m.j)); }
+    else if (m.k === 'rtm') { if (rtOn && m.to === me.uid) RI.forEach((cb) => cb(m.from, m.j)); }
   };
   // ?jitter: Firestore 처럼 신호를 묶어서 섞어 준다(순서 문제 시험용)
   const jitter = /[?&]jitter\b/.test(location.search); let batch = [], bt = 0;
@@ -35,6 +37,8 @@ export function localStore(me) {
   const kvSet = (name, o) => { try { localStorage.setItem('epworld:kv:' + name, JSON.stringify(o)); } catch (e) { console.warn('world demo kv', e); } bc.postMessage({ k: 'kv', name }); emitK(name); };
   function emitK(name) { for (const w of KW) if (w.name === name) fireK(w); }
   function fireK(w) { const o = kvGet(w.name); w.cb(w.id != null ? (o[w.id] ? { id: String(w.id), ...o[w.id] } : null) : Object.entries(o).map(([id, d]) => ({ id, ...d })).sort((a, b) => a.ts - b.ts).slice(-50)); }
+  // 릴레이(Realtime Database 대신 BroadcastChannel, ?nop2p 시험용)
+  const RS = new Set(), RI = new Set(); let rtOn = false;
   bc.postMessage({ k: 'hello' });
   return {
     me,
@@ -52,6 +56,13 @@ export function localStore(me) {
       chat.push(msg); chat = chat.slice(-50);
       try { localStorage.setItem(CHAT_KEY, JSON.stringify(chat)); } catch {}
       bc.postMessage({ k: 'chat', msg }); emitC();
+    },
+    relay: {
+      start: async () => (rtOn = true),
+      put: (j) => bc.postMessage({ k: 'rt', from: me.uid, j }),
+      states: (cb) => RS.add(cb), inbox: (cb) => RI.add(cb),
+      send: (to, j) => bc.postMessage({ k: 'rtm', from: me.uid, to, j }),
+      stop: () => { rtOn = false; },
     },
     watch: (name, id, cb) => { const w = { name, id, cb }; KW.add(w); setTimeout(() => fireK(w), 0); return () => KW.delete(w); },
     put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
