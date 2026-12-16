@@ -11,7 +11,7 @@ export const LOTS = [
   { side: 'N', id: 'bowling', a: -100, b: -72 },
   { side: 'S', id: 'cafe', a: -130, b: -110 },
   { side: 'S', id: 'workshop', a: -110, b: -90 },
-  { side: 'S', id: 'library', a: 20, b: 46 },
+  { side: 'S', id: 'library', a: 12, b: 54 },
   { side: 'W', id: 'aquarium', a: -17, b: 17 },
   { side: 'E', id: 'church', a: -53, b: -39 },
 ];

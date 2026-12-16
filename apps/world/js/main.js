@@ -397,7 +397,7 @@ export async function start(store) {
       noLock: in3d, // 책상 게임 중 첫 클릭은 잠그지 않고 바로 고르기(끌면 둘러보기)
       tap: (x, y) => { if (concert?.performing) { const r = canvas.getBoundingClientRect(); concert.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); return; } if (!in3d()) return; const r = canvas.getBoundingClientRect(); table.click({ x: ((x - r.left) / r.width) * 2 - 1, y: -((y - r.top) / r.height) * 2 + 1 }); },
       jump: (src) => { if (P.stunT > 0) return; if (P.flyMode || P.bike != null) return; if (P.back != null) { getOffBack(); return; } const a = active(); if (!a && radios) { if (radios.held()) { radios.shift(P); return; } const rn = !P.sit && !fruit.heldBy(me.uid) ? radios.near(P) : null, ns = rn && nearSeat(); if (rn && (!ns || Math.hypot(rn.x - P.x, rn.z - P.z) < Math.hypot(ns.x - P.x, ns.z - P.z))) { radios.shift(P); return; } } if (a && a.jump(src)) return; if (P.sit && table && table.blocksSpace()) return; if (P.sit) { standUp(); return; } if (P.ground) { P.ground = 0; net.presence(); return; } if (P.swim) { swimJump(); return; } if (P.y <= 0.001) P.vy = JUMP; },
-      press: (src, alt) => { if (bowl && !active() && !P.sit && !fruit.heldBy(me.uid) && bowl.canBowl()) { bowl.press(); bowlRel = true; return; } if (golf && !active() && !P.sit && golf.startClick()) { golfRel = true; return; } if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
+      press: (src, alt) => { if (bowl && !active() && !P.sit && !fruit.heldBy(me.uid) && bowl.wants()) { bowl.press(); bowlRel = true; return; } if (golf && !active() && !P.sit && golf.startClick()) { golfRel = true; return; } if (boards && !active() && !in3d() && !concert?.performing && !P.sit && boards.press(src === 'touch' ? { x: 0, y: 0 } : aimNdc(), P.x, P.z)) { boardRel = true; return; } if (concert?.performing) { if (src !== 'touch') concert.click(src === 'mouse' ? aimNdc() : { x: 0, y: 0 }); else concert.click({ x: 0, y: 0 }); return; } if (in3d() && !active()) { if (src !== 'touch') table.click(aimNdc()); return; } const a = active(); if (a) a.press(src, alt); else if (carrying() >= 0 || fruit.heldBy(me.uid)) tossStart(); else if (src !== 'mouse') punch(); },
       release: (src, moved) => { if (bowlRel) { bowlRel = false; bowl.release(); return; } if (golfRel) { golfRel = false; return; } if (boardRel) { boardRel = false; boards.release(); return; } if (concert?.performing) return; if (in3d() && !active() && P.chg == null) return; const a = active(); if (a) a.release(src); else if (P.chg != null) tossEnd(); else if (src === 'mouse' && !moved) punch(); },
       cancel: () => active()?.cancel(),
       crossL: () => active()?.cross(-1),
@@ -498,7 +498,7 @@ export async function start(store) {
       people: () => [P, ...[...others.entries()].filter(([u]) => !net.remote.get(u)?.iv).map(([, o]) => o)] });
     rest.start({ net, me, P, sound, panel, controls, mobile, handPos, toast: (t) => ui.say(t), bubble: (uid, t) => bubbles && bubbles.say(uid, t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } });
     bowl = createBowling({ shop: bwShop, P, me, net, sound, controls, handPos, toast: (t) => ui.say(t), nameOf: (u) => (u === me.uid ? me.name || 'Me' : net.remote.get(u)?.name || 'Guest'),
-      aimDir: () => { camera.getWorldDirection(_bwD); return { x: _bwD.x, z: _bwD.z }; } });
+      aimDir: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray.direction; }, aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } });
     flor = createFlorist({ shop: flShop, P, fruit, toast: (t) => ui.say(t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } }); }
   notice = createNotice({ built: ntBuilt, store, me, isAdmin, panel });
   projectors = createProjectors({ built: pjBuilt, store, me, isAdmin, panel, controls, say: (t) => ui.say(t) });
@@ -608,6 +608,7 @@ export async function start(store) {
     P.x = x; P.z = z; P.y = 0; P.vy = 0; P.swim = false; for (let i = 0; i < 4; i++) collide(null);
     net.presence?.(); sound.tap?.(P.x, 1, P.z, 0.4);
   }
+  let curFeet = null; // 이번 프레임 움직이기 전 발 높이(층 구분 벽 판정)
   function collide(a) {
     for (const c of map.colliders) {
       const dx = P.x - c.x, dz = P.z - c.z, rr = c.r + R, d = Math.hypot(dx, dz);
@@ -617,9 +618,10 @@ export async function start(store) {
       const b = a.bounds(); P.x = Math.max(b.x0, Math.min(b.x1, P.x)); P.z = Math.max(b.z0, Math.min(b.z1, P.z));
       return;
     }
-    const feetY = feetGround(P.x, P.z) + P.y;
+    const feetY = curFeet ?? feetGround(P.x, P.z) + P.y; curFeet = null;
     for (const f of map.rects) {
       if (f.yMin != null && feetY < f.yMin) continue; // 2층 난간 같은 높은 벽
+      if (f.yMax != null && feetY > f.yMax) continue; // 아래층에서만 막는 벽(2층 바닥 덩어리 옆면)
       if (!(P.x > f.x0 - R && P.x < f.x1 + R && P.z > f.z0 - R && P.z < f.z1 + R)) continue;
       const opts = [[f.x0 - R - P.x, 0], [f.x1 + R - P.x, 0], [0, f.z0 - R - P.z], [0, f.z1 + R - P.z]];
       opts.sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]));
@@ -828,7 +830,7 @@ export async function start(store) {
       if (face != null && view !== 'first') P.ry += wrap(face - P.ry) * Math.min(1, dt * 14);
       else P.ry += wrap(camYaw - P.ry) * Math.min(1, dt * (view === 'first' ? 60 : 18));
     }
-    const g0 = feetGround(prevX, prevZ), feet = g0 + P.y;
+    const g0 = feetGround(prevX, prevZ), feet = g0 + P.y; curFeet = feet;
     if (P.flyMode && P.y > 2.5) { P.x = Math.max(CITY_WALK.x0, Math.min(CITY_WALK.x1, P.x)); P.z = Math.max(CITY_WALK.z0, Math.min(CITY_WALK.z1, P.z)); } // 높이 날면 부딪히지 않는다
     else if (!P.sit && P.back == null) {
       const bx = P.x, bz = P.z;

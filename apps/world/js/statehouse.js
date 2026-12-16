@@ -67,7 +67,10 @@ function interior(g, T) {
         for (const s of [-1, 1]) box(g, ry % Math.PI ? 0.05 : (w / np) * 0.7, 0.05, ry % Math.PI ? (w / np) * 0.7 : 0.05, T.white, px + n.x * 0.04, yy + s * hh / 2, pz + n.z * 0.04); }
     }
   };
-  wall(IW * 2, 0, -0.44, Math.PI); wall(-CROSS - 0.4, -IW + 0.02, CROSS / 2, Math.PI / 2); wall(-CROSS - 0.4, IW - 0.02, CROSS / 2, -Math.PI / 2); // 바깥 벽 안쪽 면에서 2cm 띄움(겹쳐 깜빡이지 않게)
+  { const OD = 1.2, OH = 3.6, ww = IW - OD; for (const sx of [-1, 1]) wall(ww, sx * (OD + ww / 2), -0.44, Math.PI); // 앞벽 안쪽 면: 문 자리(2.4×3.6)는 비움
+    plane(g, 2 * OD, CEIL - y0 - OH, T.cream, 0, y0 + OH + (CEIL - y0 - OH) / 2, -0.44, Math.PI);
+    for (const sx of [-1, 1]) box(g, 0.22, OH + 0.2, 0.12, T.white, sx * (OD + 0.11), y0 + (OH + 0.2) / 2, -0.47); box(g, 2 * OD + 0.44, 0.24, 0.12, T.white, 0, y0 + OH + 0.12, -0.47); }
+  wall(-CROSS - 0.4, -IW + 0.02, CROSS / 2, Math.PI / 2); wall(-CROSS - 0.4, IW - 0.02, CROSS / 2, -Math.PI / 2); // 바깥 벽 안쪽 면에서 2cm 띄움(겹쳐 깜빡이지 않게)
   // 홀 뒤 가로벽(가운데 문) — 앞면(홀 쪽)
   for (const s of [-1, 1]) { const w = IW - DOOR; plane(g, w, CEIL - y0, T.cream, s * (DOOR + w / 2), y0 + (CEIL - y0) / 2, CROSS + 0.21, 0); box(g, w, 1.0, 0.06, T.white, s * (DOOR + w / 2), y0 + 0.5, CROSS + 0.245); }
   box(g, IW * 2, CEIL - y0 - 3.8, 0.4, T.creamS, 0, y0 + 3.8 + (CEIL - y0 - 3.8) / 2, CROSS);

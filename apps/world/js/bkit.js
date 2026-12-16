@@ -58,3 +58,15 @@ export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
   F.camBox = (wx, wz) => F.inside(wx, wz) ? { ...rectW(-(W - 0.55), W - 0.55, -(D - 0.6), -0.8), ceil } : null;
   return F;
 }
+// 모서리 둥근 상자(쿠션·소파): 상자 정점을 안쪽 상자에 붙인 뒤 반지름 r 만큼 바깥으로
+export function rboxGeo(w, h, d, r = 0.05, seg = 3) {
+  r = Math.min(r, w / 2, h / 2, d / 2);
+  const g = new THREE.BoxGeometry(w, h, d, seg * 2, seg * 2, seg * 2), p = g.attributes.position, n = g.attributes.normal;
+  const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i); c.set(Math.max(-hx, Math.min(hx, v.x)), Math.max(-hy, Math.min(hy, v.y)), Math.max(-hz, Math.min(hz, v.z)));
+    v.sub(c); if (v.lengthSq() < 1e-12) continue; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); v.multiplyScalar(r).add(c); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+export const rbox = (p, w, h, d, r, m, x, y, z) => { const o = mk(rboxGeo(w, h, d, r), m); o.position.set(x, y, z); p.add(o); return o; };
