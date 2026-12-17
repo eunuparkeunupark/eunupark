@@ -23,7 +23,7 @@ export function worldUV(geo, tu, tv) {
   return geo;
 }
 
-function texMat(key, w, h, draw, { tu = 1, tv = 1, rough = 0.9, bump = 1 } = {}) {
+export function texMat(key, w, h, draw, { tu = 1, tv = 1, rough = 0.9, bump = 1 } = {}) {
   return once(key, () => {
     const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
@@ -65,7 +65,7 @@ export function stone(color, rows = 4) {
   }, { tu: 2.4, tv: rows * 0.45, rough: 0.85, bump: 0.5 });
 }
 export const plain = (c, rough = 0.7, metal = 0) => once('p' + c + rough + metal, () => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal }));
-const glassDark = (k) => once('gl' + k, () => new THREE.MeshStandardMaterial({ color: ['#26323d', '#2e3a44', '#1f2a33'][k], roughness: 0.18, metalness: 0.15, envMapIntensity: 1.0 }));
+export const glassDark = (k) => once('gl' + k, () => new THREE.MeshStandardMaterial({ color: ['#26323d', '#2e3a44', '#1f2a33'][k], roughness: 0.18, metalness: 0.15, envMapIntensity: 1.0 }));
 // 창 유리 아틀라스: 4×2 칸(맨유리 2·양쪽 커튼 3·블라인드 2·얇은 커튼 1). 유리와 커튼을 평면 하나로 그려 겹치는 면이 없고 재질도 하나
 const WIN_N = 8;
 const winGlass = () => once('winAtlas', () => {
@@ -101,9 +101,9 @@ const winGlass = () => once('winAtlas', () => {
 });
 // 밤에 창 불 켜기(0~1)
 export function windowsLit(k) { winGlass().emissiveIntensity = k * 2.6; }
-function shade(hex, d) { const o = hsl(hex); return col(o.h, o.s, Math.max(0, o.l + d)); }
+export function shade(hex, d) { const o = hsl(hex); return col(o.h, o.s, Math.max(0, o.l + d)); }
 // 아틀라스의 i 번째 칸을 쓰는 유리 평면(칸 가장자리 4px 안쪽만 써서 밉맵 번짐을 막는다)
-function glassPane(g, w, h, i, x, y, z) {
+export function glassPane(g, w, h, i, x, y, z) {
   const geo = new THREE.PlaneGeometry(w, h), uv = geo.attributes.uv, cx = i % 4, cy = Math.floor(i / 4), iu = 4 / 512, iv = 4 / 512;
   for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + (uv.getX(k) ? 1 : 0)) / 4 + (uv.getX(k) ? -iu : iu), 1 - (cy + (uv.getY(k) ? 0 : 1)) / 2 + (uv.getY(k) ? -iv : iv));
   const o = new THREE.Mesh(geo, winGlass()); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o;

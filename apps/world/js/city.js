@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { mk, lit, at, rng, canvasTex, floor } from './gfx.js';
 import { tmat, glass } from './v/tex.js';
-import { brick, stone as stoneM, plain as plainM, box, windowUnit, doorway, storefront, SHOP_KINDS } from './facade.js';
+import { brick, stone as stoneM, plain as plainM, box, windowUnit, SHOP_KINDS } from './facade.js';
+import { townhouse, pickBoston, bostonChurch } from './boston.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
 import { NOW } from './daytime.js';
@@ -216,87 +217,21 @@ export function buildCity(scene, statics) {
   // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). 상점은 큰 건물 1층에 ──
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   const doors = [], shops = [];
-  const STYLES = {
-    beacon: [ // Beacon Hill 붉은 벽돌 + 검은 덧창 + 흰 창틀
-      { wall: '#a4553a', trim: '#f4f1ea', shutter: '#1d2a24', door: '#1d2a24', lintel: 'flat', muntin: true },
-      { wall: '#8e4630', trim: '#f4f1ea', shutter: '#1d2a24', door: '#5a1d1d', lintel: 'key', muntin: true },
-      { wall: '#b5654a', trim: '#ffffff', shutter: '#253a5c', door: '#253a5c', lintel: 'flat', muntin: true, pediment: true },
-      { wall: '#9a4b35', trim: '#efe9dc', shutter: null, door: '#2e3b2f', lintel: 'arch' },
-    ],
-    brown: [ // 브라운스톤: 석재 벽 + 돌출 창(베이) + 높은 계단
-      { stone: '#6f4e3a', trim: '#3b2a20', door: '#2a1c14', lintel: 'hood', sill: '#7d5c47', bay: true },
-      { stone: '#7a5a44', trim: '#efe7d8', door: '#3a2416', lintel: 'hood', sill: '#8a6a53', bay: true },
-    ],
-    stoneMid: [ // 석회암·크림 석조 중층
-      { stone: '#d8ccb2', trim: '#f6f2ea', door: '#2e3b2f', lintel: 'key', sill: '#c8bb9f', belt: true },
-      { stone: '#c9c1b2', trim: '#ffffff', door: '#1d2430', lintel: 'flat', sill: '#b8b0a1', belt: true },
-      { wall: '#b06a4c', trim: '#efe9dc', door: '#3a2e25', lintel: 'key', sill: '#cfc6b4', belt: true },
-    ],
-    mixed: [ // 상가 건물 위층
-      { wall: '#a4553a', trim: '#efe9dc', door: '#1d2a24', lintel: 'key', sill: '#cfc6b4' },
-      { wall: '#7d8a8f', trim: '#ffffff', door: '#1d2430', lintel: 'flat', sill: '#d8d8d2', paint: true },
-      { stone: '#d3c6aa', trim: '#ffffff', door: '#2e3b2f', lintel: 'hood', sill: '#bdb196' },
-      { wall: '#8e4630', trim: '#f4f1ea', door: '#5a1d1d', lintel: 'arch', sill: '#cfc6b4' },
-    ],
-  };
-  const wallOf = (st) => (st.stone ? stoneM(st.stone, 4) : st.paint ? plainM(st.wall, 0.85) : brick(st.wall));
-  // 한 채: 앞면 local +z. o = { w, n, st, kind, shop, liveDoor }
+  // 한 채: 앞면 local +z. o = { w, n, side, shop, liveDoor } → js/boston.js 의 Back Bay·Beacon Hill 타운하우스
   let bIdx = 0;
   function building(x, z, ry, o) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
-    const { w, n, st } = o, D = 12, fh = 3.25;
     g.translateZ(((bIdx++ % 3) - 1) * 0.012); // 이웃끼리 앞면 깊이를 1.2cm 씩 엇갈림(같은 평면 겹침 방지)
-    const gh = o.shop ? 4.2 : 0.6 + fh, H = gh + fh * (n - 1) + 0.3, wm = wallOf(st), trim = plainM(st.trim, 0.55), sillM = plainM(st.sill || '#b9b2a4', 0.8);
-    // 몸통: 상점이면 1층 앞 5.2m 를 비운다(가게 안)
-    if (o.shop) { box(g, w, H - gh, D, wm, 0, gh + (H - gh) / 2, -D / 2, true); box(g, w, gh, D - 5.2, wm, 0, gh / 2, -5.2 - (D - 5.2) / 2, true); for (const s of [-1, 1]) box(g, 0.12, gh, 5.2, wm, s * (w / 2 - 0.06), gh / 2, -2.6); }
-    else box(g, w, H, D, wm, 0, H / 2, -D / 2, true);
-    const bays = Math.max(2, Math.round(w / 2.7)), bw = w / bays, r = R;
-    const ww = Math.min(1.25, bw * 0.48), wst = { trim: st.trim, sill: st.sill, shutter: st.shutter, lintel: st.lintel, muntin: st.muntin };
-    // 1층
-    let doorInfo = null;
-    if (o.shop) {
-      const sf = storefront(g, w, o.shop, { live: o.liveDoor });
-      doorInfo = { lx: sf.door.x, lz: 0, leaf: sf.door.pivot, shop: o.shop, spots: sf.spots, seats: sf.seats, clerk: sf.clerk, out: 1.4 };
-      box(g, w - 0.02, 0.3, 0.3, sillM, 0, gh + 0.05, 0.15); // 1층 위 띠 (옆집과 같은 면에서 겹치지 않게 폭 안쪽으로)
-    } else {
-      const di = st.bay ? bays - 1 : (r() < 0.5 ? 0 : bays - 1), steps = st.bay ? 6 : 3, base = st.bay ? 1.3 : 0.6;
-      box(g, w - 0.02, base, 0.32, plainM(st.stone ? '#5d4434' : '#8a847a', 0.85), 0, base / 2, 0.12); // 기초
-      const dx = -w / 2 + bw * (di + 0.5);
-      const dr = doorway(g, dx, { ...st, step: st.stone ? '#6a5040' : '#a39c90' }, { steps, live: o.liveDoor, base });
-      doorInfo = { lx: dx, lz: 0, leaf: dr.pivot, out: 0.36 * steps + 0.8 };
-      for (let b = 0; b < bays; b++) if (b !== di && !(st.bay && b < 2 && bays > 2)) windowUnit(g, -w / 2 + bw * (b + 0.5), base + 1.5, ww, 2.1, wst, r, lite);
-    }
-    // 위층 창문(브라운스톤은 돌출 베이 창)
-    for (let f = 1; f < n; f++) {
-      const y = gh + fh * (f - 1) + 1.55, tall = f === 1 && !o.shop ? 2.25 : 1.95;
-      for (let b = 0; b < bays; b++) { if (st.bay && b < 2 && bays > 2) continue; windowUnit(g, -w / 2 + bw * (b + 0.5), y, ww, tall, wst, r, lite); }
-      if (st.belt) box(g, w - 0.02, 0.16, 0.16, sillM, 0, gh + fh * (f - 1) - 0.05, 0.08);
-    }
-    if (st.bay && bays > 2) { // 돌출 베이: 1층~꼭대기 아래까지, 앞면 창 2개 + 옆면 창
-      const bx = -w / 2 + bw, bwid = bw * 2 - 0.3, top = H - fh * 0.6, y0 = 1.3, dep = 1.0;
-      const bay = new THREE.Group(); bay.position.set(bx, 0, 0); g.add(bay);
-      box(bay, bwid, top - y0, dep, wm, 0, y0 + (top - y0) / 2, dep / 2, true);
-      box(bay, bwid + 0.2, 0.3, dep + 0.2, sillM, 0, top + 0.15, dep / 2);
-      const face = new THREE.Group(); face.position.z = dep; bay.add(face);
-      for (let f = 0; f < n; f++) { const y = (f === 0 ? 1.3 + 1.5 : gh + fh * (f - 1) + 1.55); if (y + 1.1 > top) break; for (const s of [-1, 1]) windowUnit(face, s * bwid * 0.25, y, Math.min(1.0, bwid * 0.36), 1.95, wst, r, lite); }
-    }
-    // 처마 장식 + 까치발 + 굴뚝·지붕
-    box(g, w - 0.02, 0.38, 0.65, trim, 0, H + 0.1, 0.2, true);
-    box(g, w - 0.02, 0.2, 0.32, sillM, 0, H - 0.22, 0.12);
-    if (!lite) for (let i = 0; i <= Math.floor(w / 1.3); i++) box(g, 0.14, 0.32, 0.36, sillM, -w / 2 + 0.25 + i * ((w - 0.5) / Math.floor(w / 1.3)), H - 0.45, 0.18);
-    if (o.mansard) { const roof = box(g, w - 0.02, 1.7, 3.6, plainM('#4f555c', 0.6), 0, H + 0.95, -1.9, true); roof.rotation.x = -0.32; for (let b = 0; b < bays; b++) { const dg = new THREE.Group(); dg.position.set(-w / 2 + bw * (b + 0.5), H + 0.95, -0.95); g.add(dg); box(dg, 0.9, 1.0, 0.6, plainM('#4f555c', 0.6), 0, 0, 0); windowUnit(dg, 0, 0, 0.55, 0.7, { ...wst, shutter: null, lintel: 'flat' }, r, true); } }
-    for (const sx of [-1, 1]) if (r() < 0.8) box(g, 0.8, 1.5, 0.8, wm, sx * (w / 2 - 0.7), H + 0.75, -D * 0.6, true);
-    if (!lite && r() < 0.4) box(g, 1.6, 1.0, 1.6, plainM('#8f9499', 0.5, 0.4), (r() - 0.5) * w * 0.4, H + 0.5, -D * 0.5, true); // 옥상 설비
+    const st = pickBoston(R, o.side, o.w, o.shop);
+    const { door, solids } = townhouse(g, { ...o, st }, R, lite);
     add(g);
     g.updateMatrixWorld(true);
-    if (doorInfo && o.liveDoor) {
-      const p = new THREE.Vector3(doorInfo.lx, 0, 0.05).applyMatrix4(g.matrixWorld), nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
-      const d = { x: p.x, z: p.z, nx: nrm.x, nz: nrm.z, out: doorInfo.out, leaf: doorInfo.leaf, open: 0, want: 0, shop: doorInfo.shop || null, ry };
-      if (doorInfo.shop) {
-        const toW = (q) => { const v = new THREE.Vector3(q.x, 0, q.z).applyMatrix4(g.matrixWorld); return { x: v.x, z: v.z }; };
-        d.spots = doorInfo.spots.map(toW); d.seats = doorInfo.seats.map((q) => ({ ...toW(q), ry: q.ry + ry })); d.clerk = toW(doorInfo.clerk); d.ry = ry;
-        shops.push(d);
-      }
+    const toW = (q) => { const v = new THREE.Vector3(q.x, 0, q.z).applyMatrix4(g.matrixWorld); return { x: v.x, z: v.z }; };
+    for (const c of solids) colliders.push({ ...toW(c), r: c.r });
+    if (door && o.liveDoor) {
+      const p = toW({ x: door.lx, z: 0.05 }), nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
+      const d = { x: p.x, z: p.z, nx: nrm.x, nz: nrm.z, out: door.out, rise: door.rise || null, leaf: door.pivot, open: 0, want: 0, shop: door.shop || null, ry };
+      if (door.shop) { d.spots = door.spots.map(toW); d.seats = door.seats.map((q) => ({ ...toW(q), ry: q.ry + ry })); d.clerk = toW(door.clerk); shops.push(d); }
       doors.push(d);
     }
     return g;
@@ -307,30 +242,25 @@ export function buildCity(scene, statics) {
   function row(side, wOf, pick) {
     const axis = side === 'N' || side === 'S' ? 'x' : 'z', sgn = side === 'N' || side === 'W' ? -1 : 1;
     for (const [a, b] of freeSegs(side)) for (const [t0, t1] of fillSeg(a, b, wOf)) {
-      const w = t1 - t0, c = (t0 + t1) / 2, o = { w, ...pick(c, w) };
+      const w = t1 - t0, c = (t0 + t1) / 2, o = { w, side, ...pick(c, w) };
       if (o.liveDoor === undefined) o.liveDoor = !!o.shop || (Math.abs(c) < 110 && R() < 0.35);
       if (axis === 'x') building(c, sgn * (BZ + 0.5), sgn > 0 ? Math.PI : 0, o);
       else building(sgn * (BX + 0.5), c, sgn > 0 ? -Math.PI / 2 : Math.PI / 2, o);
     }
   }
-  const pickOf = (arr) => arr[Math.floor(R() * arr.length)];
-  // 북쪽: Beacon Hill 타운하우스(망사드 지붕 섞임). State House·레스토랑·꽃집·볼링장 자리는 lots.js. 가운데 근처 두 채는 1층 가게
-  row('N', (t) => (Math.abs(t + 40) < 4 || Math.abs(t - 70) < 4 ? 8.4 : 6 + Math.floor(R() * 3) * 1.4), (c, w) => {
-    const shop = w > 8 && w < 8.8 && (Math.abs(c + 36) < 4 || Math.abs(c - 74) < 4) ? nextShop() : null;
-    return { n: 3 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.beacon), shop, mansard: !shop && R() < 0.45 };
-  });
+  // 북쪽: 직접 만든 건물 사이 자투리(lots.js)는 Beacon Hill 벽돌·보우프런트
+  row('N', () => 6 + Math.floor(R() * 3) * 1.2, () => ({ n: 3 + Math.floor(R() * 2) }));
   stateHouse(add, 0, -(BZ + 0.5));
-  // 남쪽: 석조 중층. 가운데에는 가게가 줄지어 있는 상가 블록(2층), 군데군데 1층 가게. 카페·공방·도서관 자리는 lots.js
-  row('S', (t) => (t >= -42 && t < 6 ? 8 : 9 + Math.floor(R() * 3) * 2), (c, w) => {
-    if (c > -42 && c < 6 && w <= 8.5) return { n: 2, st: STYLES.mixed[(Math.floor((c + 42) / 8)) % 4], shop: nextShop(), liveDoor: true };
-    const shop = Math.abs(c) < 110 && w > 8 && R() < 0.25 ? nextShop() : null;
-    return { n: 4 + Math.floor(R() * 3), st: pickOf(shop ? STYLES.mixed : STYLES.stoneMid), shop };
+  // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임, 가운데 가까이 1층 가게
+  row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), (c, w) => {
+    const shop = Math.abs(c) < 60 && w > 8 ? nextShop() : null;
+    return { n: 4 + Math.floor(R() * 2), shop, liveDoor: shop ? true : undefined };
   });
-  // 서쪽: 브라운스톤 줄(베이 창·높은 계단). 가운데(서문 건너편)는 아쿠아리움
-  row('W', () => 7.6 + Math.floor(R() * 2) * 1.2, () => ({ n: 4, st: pickOf(R() < 0.75 ? STYLES.brown : STYLES.beacon) }));
-  // 동쪽: 4~6층 상가 건물(1층마다 가게) + 흰 교회 첨탑
+  // 서쪽: Back Bay 브라운스톤(베이 창)·붉은 벽돌 보우프런트 줄
+  row('W', () => 6.4 + Math.floor(R() * 3) * 1.2, () => ({ n: 4 }));
+  // 동쪽: 석회암 보자르 + 보우프런트, 군데군데 1층 가게 + 흰 교회 첨탑
   church(add, BX + 0.5, lotMid('church'));
-  row('E', () => 9 + Math.floor(R() * 3) * 1.5, (c, w) => ({ n: 4 + Math.floor(R() * 3), st: pickOf(STYLES.mixed), shop: w > 8 ? nextShop() : null, mansard: R() < 0.2 }));
+  row('E', () => 7 + Math.floor(R() * 3) * 1.4, (c, w) => ({ n: 4 + Math.floor(R() * 2), shop: w > 9 && R() < 0.5 ? nextShop() : null }));
   // 멀리 스카이라인(유리 고층)
   const towerTex = (c1, c2) => canvasTex(128, 256, (x, w, h) => {
     x.fillStyle = c1; x.fillRect(0, 0, w, h);
@@ -532,16 +462,6 @@ function stateHouse(add, x, z) {
 // 흰 교회 첨탑(Park Street Church 풍)
 function church(add, x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
-  const brick = lit('#9e4a33', { rough: 0.85 }), white = lit('#f6f3ec', { flat: false, rough: 0.6 });
-  g.add(at(mk(new THREE.BoxGeometry(14, 12, 20), brick), 0, 6, -10));
-  const roof = new THREE.Shape(); roof.moveTo(-7.4, 0); roof.lineTo(7.4, 0); roof.lineTo(0, 4); roof.closePath();
-  g.add(at(mk(new THREE.ExtrudeGeometry(roof, { depth: 20, bevelEnabled: false }), tmat('roofSlate', 3, 2)), 0, 12, -20));
-  g.add(at(mk(new THREE.BoxGeometry(6, 16, 6), brick), 0, 8, 1));
-  g.add(at(mk(new THREE.BoxGeometry(5, 4, 5), white), 0, 18, 1));
-  g.add(at(mk(new THREE.CylinderGeometry(2, 2.3, 4, 8), white), 0, 22, 1));
-  g.add(at(mk(new THREE.CylinderGeometry(1.4, 1.6, 3, 8), white), 0, 25.5, 1));
-  g.add(at(mk(new THREE.ConeGeometry(1.4, 9, 8), white), 0, 31.5, 1));
-  const door = lit('#2a2420'); g.add(at(mk(new THREE.BoxGeometry(2, 3.4, 0.1), door), 0, 1.7, 4.02));
-  for (const y of [7, 11]) g.add(at(mk(new THREE.BoxGeometry(1.2, 2.2, 0.1), lit('#2c3e50', { rough: 0.3 })), 0, y, 4.02));
+  bostonChurch(g, rng(5), navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
   add(g);
 }

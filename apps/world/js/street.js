@@ -104,6 +104,7 @@ function rectRoute(X, Z, s1, s2, dir) {
 export function createStreet({ scene, city, mobile }) {
   const { OX, OZ, IX, IZ } = STREET;
   const doors = city.doors, shops = city.shops;
+  for (const d of doors) if (d.rise) { d.rise.x0 = d.x; d.rise.z0 = d.z; }
   if (!doors.length) return { update() {} };
   // 횡단보도 4곳: 바깥 끝·안쪽 끝
   const CROSS = [
@@ -178,7 +179,9 @@ export function createStreet({ scene, city, mobile }) {
         const far = cam && cam.position.distanceToSquared(tmpV.set(x, 1, z)) > FAR * FAR; // 그리는 반경(Q.view) 밖은 숨기고 걸음 계산도 건너뜀
         p.g.visible = !far && !s.hide && !(NOW.night > 0.6 && p.k % 2); // 밤에는 거리에 사람이 절반
         if (!p.g.visible) continue;
-        p.g.position.set(x, 0, z); p.g.rotation.y = ry;
+        let y = 0; const dr = s.door && s.door.rise; // 스툽(현관 계단)을 오르내림
+        if (dr) { const k = (x - dr.x0) * s.door.nx + (z - dr.z0) * s.door.nz; y = k <= dr.land ? dr.y : k >= dr.len ? 0 : dr.y * (1 - (k - dr.land) / (dr.len - dr.land)); }
+        p.g.position.set(x, y, z); p.g.rotation.y = ry;
         p.phase += dt * 7 * (moving ? 1 : 0);
         stride(p.f, p.phase, moving, t + p.P);
       }
