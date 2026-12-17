@@ -34,7 +34,8 @@ import { createChat } from './chat.js';
 import { createMinimap } from './minimap.js';
 import { paintHead, PARTY_RING, faceicon } from './faceicon.js';
 import { createBots, isAdmin } from './bots.js';
-import { createPanel } from './panel.js';
+import { createPanel, h as hEl } from './panel.js';
+import { createBooks } from './books.js';
 import { createRadios } from './radio.js';
 import { buildNotice, createNotice, BOARD as NOTICE_AT } from './notice.js';
 import { createBubbles } from './bubbles.js';
@@ -400,7 +401,7 @@ export async function start(store) {
   let concert = null; // 콘서트장(js/concert.js), 아래에서 만든다
   let cafeSit = null, restSit = null;
   let radios = null, easels = null, cafe = null, flor = null, bowl = null, bowlRel = false; // 라디오(radio.js)·이젤 그리기(studio.js)
-  let party = null, capture = null, panel = null, notice = null, projectors = null, boards = null, emote = null, bubbles = null; // 아래에서 만든다
+  let books = null, party = null, capture = null, panel = null, notice = null, projectors = null, boards = null, emote = null, bubbles = null; // 아래에서 만든다
   const active = () => arenas.find((a) => a.playing) || null;
 
   // ── 입력 ──
@@ -423,6 +424,7 @@ export async function start(store) {
     if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!active() && cafe && P.bike == null) { const ct = cafe.target(); if (ct) { cafe.add(ct); return; } }
     if (!active() && flor && P.bike == null && !fruit.heldBy(me.uid)) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
+    if (!active() && P.bike == null && !fruit.heldBy(me.uid) && books && houses[1].shelf(spaRay(), P)) { books.openPicker((b) => { fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }); return; } // 책방 책장: 책 고르기
     if (!active() && P.bike == null) { const st = spa.target(spaRay(), P); if (st) { spaClick(st); return; } } // 사우나 옷걸이·드라이기
     if (!active() && radios && P.bike == null) { const rd = radios.target(P); if (rd) { radios.openMenu(rd); return; } } // 라디오: 곡 고르기
     if (!active() && !P.sit && P.bike == null && !fruit.heldBy(me.uid)) { const sh = amuse.shopAt(P.x, P.z); if (sh) { fruit.give(sh.item, [P.x, 1.2, P.z]); ui.say(sh.msg); sound.tap?.(P.x, 1, P.z, 0.6); return; } } // 놀이공원 가게
@@ -456,6 +458,7 @@ export async function start(store) {
     const k = carrying(), c = P.chg, fr = fruit.heldBy(me.uid); P.chg = null; ui.gauge.hidden = true; ui.gauge.classList.remove('plain');
     if (k < 0 && !fr) return;
     if (fr && P.eatT > 0) return;
+    if (fr && !drop && fr.kind.startsWith('bk:') && (c || 0) < TOSS_TAP && books) { books.read(fr.kind.slice(3)); return; } // 든 책: 짧게 클릭 = 펼쳐 읽기
     const p = (fr ? [fr.x, fr.y, fr.z] : critters.handOf(k)).map((v) => Math.round(v * 1000) / 1000);
     let v = [0, 0, 0];
     if (!drop) {
@@ -582,6 +585,7 @@ export async function start(store) {
     onCommand: (t) => { if (/^\/board\s+clear\b/i.test(t.trim())) { chat.note(boards.clearAll() ? 'Boards cleared' : 'Admins only'); return true; } return bots.command(t); } });
   // ── 공지판·건의함, 빔프로젝터, 칠판, 이모트, 말풍선 ──
   panel = createPanel({ controls });
+  books = createBooks({ controls, panel, h: hEl });
   radios = createRadios({ scene, map, net, me, panel, controls, handPos, mobile });
   easels = createEasels({ studio, net, me, P, controls, sound, nameOf: (u) => net.remote.get(u)?.name || 'Guest' });
   { const rc = new THREE.Raycaster(), _bwD = new THREE.Vector3();
@@ -1209,6 +1213,7 @@ export async function start(store) {
     const cfT = !now2 && !perf && cafe && P.bike == null ? cafe.target() : null;
     const flT = !now2 && !perf && flor && P.bike == null && !fruit.heldBy(me.uid) ? flor.target() : null;
     const spT = !now2 && !perf && P.bike == null ? spa.target(spaRay(), P) : null;
+    const bkT = !now2 && !perf && P.bike == null && !fruit.heldBy(me.uid) && houses[1].shelf(spaRay(), P);
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (perf) tip = '';
     else if (padHint) tip = padHint;
@@ -1220,6 +1225,7 @@ export async function start(store) {
     else if (bowl && bowl.hint() != null) tip = controls.I.touch ? '' : bowl.hint();
     else if (flT) tip = flor.hint(flT);
     else if (spT) tip = controls.I.touch ? '' : spa.hint(spT);
+    else if (bkT) tip = controls.I.touch ? '' : 'Click  책 고르기';
     else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order bouquet';
     else if (!now2 && cafe && cafe.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order';
     else if (!now2 && cafe && cafe.canEat()) tip = controls.I.touch ? '' : cafe.eating() ? 'Shift  Bite   Space  Stand up' : 'Shift  Eat   Space  Stand up';
@@ -1233,7 +1239,7 @@ export async function start(store) {
     else if (!now2 && canFeed()) tip = controls.I.touch ? '' : 'Shift  Feed';
     else if (!now2 && !P.sit && cat.canPet(P.x, P.z, P.ry)) tip = controls.I.touch ? '' : 'Click  Pet';
     else if (!now2 && carrying() >= 0) tip = controls.I.touch ? '' : 'Click  Throw   Hold  Throw far';
-    else if (!now2 && heldFruit) tip = controls.I.touch ? '' : fruit.edible(heldFruit) ? 'Shift  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
+    else if (!now2 && heldFruit) tip = controls.I.touch ? '' : heldFruit.kind.startsWith('bk:') ? 'Click  Read   Hold  Throw' : fruit.edible(heldFruit) ? 'Shift  Eat   Click  Throw' : 'Click  Throw   Hold  Throw far';
     else if (!now2 && !P.sit && fruitNear) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && !P.sit && critters.tryPick(P.x, P.z, P.ry) >= 0) tip = controls.I.touch ? '' : 'Click  Pick up';
     else if (!now2 && P.stunT > 0) tip = '';

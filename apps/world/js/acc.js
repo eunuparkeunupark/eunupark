@@ -269,11 +269,19 @@ function terry() {
 }
 function sheepTowel() {
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', map: terry(), roughness: 1 }), out = [];
-  const band = mesh(keep('sh:band', () => new THREE.TorusGeometry(0.212, 0.05, 10, 30)), m); band.rotation.x = Math.PI / 2 - 0.22; band.position.set(0, 0.075, -0.01); out.push(band);
-  const cap = mesh(keep('sh:cap', () => new THREE.SphereGeometry(0.222, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.4)), m); cap.position.set(0, 0.035, -0.012); cap.scale.set(1, 0.95, 1.02); out.push(cap);
+  // 이마·뒤통수를 감싸는 접힌 띠(두 겹) + 정수리를 덮는 수건
+  const band = mesh(keep('sh:band', () => new THREE.TorusGeometry(0.214, 0.042, 10, 36)), m); band.rotation.x = Math.PI / 2 - 0.2; band.position.set(0, 0.085, -0.012); band.scale.set(1, 1, 1.35); out.push(band);
+  const band2 = mesh(keep('sh:band2', () => new THREE.TorusGeometry(0.205, 0.03, 8, 36)), m); band2.rotation.x = Math.PI / 2 - 0.2; band2.position.set(0, 0.13, -0.02); out.push(band2);
+  const cap = mesh(keep('sh:cap', () => new THREE.SphereGeometry(0.226, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.42)), m); cap.position.set(0, 0.03, -0.014); cap.scale.set(1.02, 0.97, 1.04); out.push(cap);
+  // 양옆 돌돌 만 수건 끝(양 뿔처럼 옆을 보는 소용돌이): 나선 관을 옆으로 납작하게 + 가운데 심
+  const spiral = () => {
+    const pts = [], T = 2.6 * Math.PI * 2, N = 90;
+    for (let i = 0; i <= N; i++) { const t = i / N, a = t * T, r = 0.02 + t * 0.072; pts.push(new THREE.Vector3(0, Math.sin(a) * r, Math.cos(a) * r)); }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.026, 10, false); g.scale(2.1, 1, 1); return g;
+  };
   for (const sd of [-1, 1]) {
-    const roll = mesh(keep('sh:roll', () => new THREE.TorusGeometry(0.068, 0.05, 10, 20)), m); roll.position.set(sd * 0.165, 0.2, -0.015); roll.rotation.set(0, Math.PI / 2, 0); roll.rotation.z = sd * 0.5; out.push(roll);
-    const core = mesh(keep('sh:core', () => new THREE.CylinderGeometry(0.03, 0.03, 0.1, 12)), m); core.position.copy(roll.position); core.rotation.set(0, 0, Math.PI / 2 - sd * 0.5); out.push(core);
+    const roll = mesh(keep('sh:spiral', spiral), m); roll.position.set(sd * 0.262, 0.125, -0.02); roll.rotation.set(0, 0, sd * 0.32); out.push(roll);
+    const core = mesh(keep('sh:core2', () => new THREE.CylinderGeometry(0.03, 0.03, 0.1, 14)), m); core.position.copy(roll.position); core.rotation.set(0, 0, Math.PI / 2 + sd * 0.32); out.push(core);
   }
   for (const o of out) o.geometry.userData.shared = true;
   return out;
