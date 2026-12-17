@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
 import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt, LONG_TOPS, COVER_HEM } from './clothes.js';
 export { LONG_TOPS };
-import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
-export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
+import { EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
+export { BEARDS, EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
 
 export const HAIRS = [
   { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'curly', n: '뽀글머리' }, { k: 'slick', n: '올빽' },
@@ -157,7 +157,7 @@ function accParts(L, f, handL) {
 // Folk(f)에 look 을 입힌다. 돌려준 함수로 벗긴다(기하는 공용이라 재질만 지운다)
 export function dress(f, look) {
   const L = normLook(look), all = [];
-  for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
+  if (EYEWEAR[L.ew]?.k !== 'sheep') for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]); // 양머리 수건이면 머리카락은 수건 속
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
   all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, L.ow > 0 ? COVER_HEM[OUTERS[L.ow].k] : COVER_HEM[TOPS[L.top].k] ?? null), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }

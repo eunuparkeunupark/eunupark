@@ -1,7 +1,7 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·외투·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, PICK_COLORS } from './look.js';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, PICK_COLORS } from './look.js';
 import { makeAvatar } from './avatar.js';
 import { loadLib, libReady } from './hair.js';
 
@@ -55,7 +55,7 @@ const TAB_SHOTS = {
   outer: () => OUTERS.forEach((h, i) => once('ow' + i, { ow: i, oc: outerDefColor(i), top: 0, tc: 5 }, [0, 0.62, 0], 2.7, 0.45, 0.12)),
   bot: () => BOTTOMS.forEach((h, i) => once('bot' + i, { bot: i, bc: 1, top: 1, tc: 5 }, [0, 0.34, 0], 2.0, 0.35, 0.2)),
   acc: () => {
-    EYEWEAR.forEach((h, i) => once('ew' + i, { ew: i, ec: EYE_DEF[i] }, [0, 1.27, 0], 1.25, 0.35, 0.05));
+    EYEWEAR.slice(0, PICK_EYEWEAR).forEach((h, i) => once('ew' + i, { ew: i, ec: EYE_DEF[i] }, [0, 1.27, 0], 1.25, 0.35, 0.05));
     CHAINS.forEach((h, i) => once('ch' + i, { ch: i, top: 4 }, [0, 0.84, 0.1], 1.0, 0.25, 0.25));
     WATCHES.forEach((h, i) => once('wt' + i, { wt: i }, WRIST, 0.75, -1.2, 0.25));
   },
@@ -110,7 +110,7 @@ export function createLookUI({ root, get, set }) {
       else if (s.kind === 'top') html += `<div class="lk-grid g3">${ORDER.top.map((i) => card('top', i, TOPS[i], L.top === i)).join('')}</div>`;
       else if (s.kind === 'bot') html += `<div class="lk-grid g3">${ORDER.bot.map((i) => card('bot', i, BOTTOMS[i], L.bot === i)).join('')}</div>`;
       else if (s.kind === 'ow') html += `<div class="lk-grid g3">${ORDER.ow.map((i) => card('ow', i, OUTERS[i], L.ow === i)).join('')}</div>`;
-      else if (s.kind === 'ew') html += `<div class="lk-grid g3">${EYEWEAR.map((h, i) => card('ew', i, h, L.ew === i)).join('')}</div>`;
+      else if (s.kind === 'ew') html += `<div class="lk-grid g3">${EYEWEAR.slice(0, PICK_EYEWEAR).map((h, i) => card('ew', i, h, L.ew === i)).join('')}</div>`;
       else if (s.kind === 'ch') html += `<div class="lk-grid g3">${CHAINS.map((h, i) => card('ch', i, h, L.ch === i)).join('')}</div>`;
       else if (s.kind === 'wt') html += `<div class="lk-grid g3">${WATCHES.map((h, i) => card('wt', i, h, L.wt === i)).join('')}</div>`;
       else if (s.kind === 'wm' || s.kind === 'wb') html += `<div class="lk-grid g2">${(s.kind === 'wm' ? WMETALS : WBANDS).map((h, i) => card(s.kind, i, h, L[s.kind] === i, subKey(s.kind, L, i))).join('')}</div>`;

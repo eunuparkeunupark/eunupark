@@ -344,7 +344,7 @@ export function buildCity(scene, statics) {
     { x: 440, z: -160, w: 22, d: 22, h: 95, c: ["#86a8c4", "#6587a3"] }, // 놀이공원(x 158~400) 바깥
     { x: 450, z: 130, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
     { x: -170, z: 60, w: 22, d: 22, h: 60, c: ['#a9a59a', '#86827a'] },
-    { x: 100, z: -170, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
+    { x: 130, z: -210, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
   ];
   for (const t of towers) {
     const mat = new THREE.MeshStandardMaterial({ map: towerTex(...t.c), roughness: 0.25, metalness: 0.4 });

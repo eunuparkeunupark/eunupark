@@ -12,11 +12,12 @@ const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const mesh = (g, m) => new THREE.Mesh(g, m);
 
 // ── 안경·선글라스 ──
-export const EYEWEAR = [{ k: 'none', n: '없음' }, { k: 'aviator', n: '보잉 선글라스' }, { k: 'wayfarer', n: '뿔테 선글라스' }, { k: 'round', n: '동그란 안경' }, { k: 'square', n: '네모 안경' }];
+export const EYEWEAR = [{ k: 'none', n: '없음' }, { k: 'aviator', n: '보잉 선글라스' }, { k: 'wayfarer', n: '뿔테 선글라스' }, { k: 'round', n: '동그란 안경' }, { k: 'square', n: '네모 안경' }, { k: 'sheep', n: '양머리 수건' }]; // 마지막(양머리)은 사우나(spa.js) 전용, 꾸미기에는 PICK_EYEWEAR 개만
+export const PICK_EYEWEAR = 5;
 // 테 색: 검정·호피(대모)·금·은·빨강·남색·흰색·분홍
 export const EYE_COLORS = ['#151515', '#6B3E1E', '#C9A646', '#B9BEC6', '#A3262A', '#1F3A68', '#EDEDED', '#D98CA8'];
 const EYE_METAL = [false, false, true, true, false, false, false, false];
-export const EYE_DEF = [0, 2, 0, 1, 0]; // 고를 때 처음 테 색
+export const EYE_DEF = [0, 2, 0, 1, 0, 0]; // 고를 때 처음 테 색
 
 // 렌즈 모양(렌즈 중심 기준, x 바깥(관자놀이 쪽)+, y 위+): 닫힌 곡선 점들
 const OUTLINE = {
@@ -90,6 +91,7 @@ function frameMat(ci, metalLook) {
 export function eyewearMeshes(ew, ci) {
   const k = EYEWEAR[ew]?.k, out = [];
   if (!k || k === 'none') return out;
+  if (k === 'sheep') return sheepTowel();
   const sun = k === 'aviator' || k === 'wayfarer', metalRim = k === 'aviator';
   const fm = frameMat(ci, metalRim);
   const lm = sun
@@ -253,4 +255,26 @@ export function watchGroup(wt, wm, wb, r = 0.056) {
     for (const [x, z] of [[-0.012, 1], [0.012, 1], [-0.012, -1], [0.012, -1]]) { const b = mesh(keep('dbtn', () => new THREE.CylinderGeometry(0.0028, 0.0028, 0.005, 8)), metal); b.rotation.x = Math.PI / 2; b.position.set(x, 0.004, z * 0.0275); face.add(b); }
   }
   return w;
+}
+
+// 양머리 수건(찜질방): 머리를 감싼 수건 띠 + 정수리 덮개 + 양옆에 돌돌 만 수건 두 개(양 귀)
+let terryTex = null;
+function terry() {
+  if (terryTex) return terryTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#f7f5ee'; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) { const v = 205 + Math.random() * 50 | 0; x.fillStyle = `rgb(${v},${v},${v - 6})`; x.fillRect(Math.random() * 128, Math.random() * 128, 1.4, 1.4); }
+  for (let y = 0; y < 128; y += 16) { x.fillStyle = 'rgba(170,160,140,.35)'; x.fillRect(0, y, 128, 1.5); }
+  terryTex = new THREE.CanvasTexture(c); terryTex.wrapS = terryTex.wrapT = THREE.RepeatWrapping; terryTex.repeat.set(3, 3); terryTex.colorSpace = THREE.SRGBColorSpace; return terryTex;
+}
+function sheepTowel() {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', map: terry(), roughness: 1 }), out = [];
+  const band = mesh(keep('sh:band', () => new THREE.TorusGeometry(0.212, 0.05, 10, 30)), m); band.rotation.x = Math.PI / 2 - 0.22; band.position.set(0, 0.075, -0.01); out.push(band);
+  const cap = mesh(keep('sh:cap', () => new THREE.SphereGeometry(0.222, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.4)), m); cap.position.set(0, 0.035, -0.012); cap.scale.set(1, 0.95, 1.02); out.push(cap);
+  for (const sd of [-1, 1]) {
+    const roll = mesh(keep('sh:roll', () => new THREE.TorusGeometry(0.068, 0.05, 10, 20)), m); roll.position.set(sd * 0.165, 0.2, -0.015); roll.rotation.set(0, Math.PI / 2, 0); roll.rotation.z = sd * 0.5; out.push(roll);
+    const core = mesh(keep('sh:core', () => new THREE.CylinderGeometry(0.03, 0.03, 0.1, 12)), m); core.position.copy(roll.position); core.rotation.set(0, 0, Math.PI / 2 - sd * 0.5); out.push(core);
+  }
+  for (const o of out) o.geometry.userData.shared = true;
+  return out;
 }
