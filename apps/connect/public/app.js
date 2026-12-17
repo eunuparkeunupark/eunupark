@@ -1,10 +1,10 @@
 // Connect front-end (옛 Diary + 옛 Connect 통합): tiny hash router + vanilla DOM (no build step).
-//   그리드 카드(그라데이션·마우스를 올리면 제목·숫자)는 옛 Connect, 프로필·팔로우·알림·달력·글 카드·댓글은 옛 Diary.
+//   그리드 카드(1:1 정사각, 마우스를 올리면 제목·숫자)는 옛 Connect, 프로필·팔로우·알림·달력·글 카드·댓글은 옛 Diary. 위 검색창 → #/search?q=
 import * as data from './data.js';
 import { renderComposer, TYPE_LABEL } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
-import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, localDate, MOOD_COLORS } from './ui.js';
+import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate } from './ui.js';
 import { createGate, mountProfile } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -195,20 +195,27 @@ function openSettings() {
   h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
 }
 
-/* ---------- photo viewer ---------- */
+/* ---------- photo viewer (Mixed 는 사진 항목만 넘겨 본다, 사진마다 캡션) ---------- */
 async function openViewer(entry, start) {
   let i = start;
   let photos = entry.thumbs.slice();
+  const order = entry.thumbs.map((_, k) => k).filter((k) => entry.type !== 'mixed' || entry.items[k]?.k === 'p');
   const img = h('img', { alt: '' });
   const counter = h('span', { class: 'viewer-count' });
-  const show = () => { img.src = safeImg(photos[i]) || ''; counter.textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : ''; };
-  const step = (d) => { i = (i + d + photos.length) % photos.length; show(); };
+  const caption = h('p', { class: 'viewer-cap' });
+  const show = () => {
+    img.src = safeImg(photos[i]) || '';
+    counter.textContent = order.length > 1 ? `${order.indexOf(i) + 1} / ${order.length}` : '';
+    caption.textContent = entry.caps?.[i] || '';
+  };
+  const step = (d) => { i = order[(order.indexOf(i) + d + order.length) % order.length]; show(); };
   const ov = openModal(h('div', { class: 'viewer' },
     img,
-    photos.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
-    photos.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
+    order.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
+    order.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
     counter,
-    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕')), { cls: 'viewer-modal' });
+    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕'),
+    caption), { cls: 'viewer-modal' });
   show();
   const onKey = (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
   document.addEventListener('keydown', onKey);
@@ -234,7 +241,7 @@ async function openPeople(entry, kind) {
     : [h('p', { class: 'people-empty' }, kind === 'likes' ? 'No likes yet.' : 'No one has read this yet.')]));
 }
 
-/* ---------- 글 종류별 본문: 사진 / 영상 / 음악 / Article 줄 ---------- */
+/* ---------- 글 종류별 본문: 사진 / 영상 / 음악 / 파일 / Mixed / Article 줄 ---------- */
 function photoGrid(entry) {
   const thumbs = entry.thumbs.map(safeImg).filter(Boolean);
   if (!thumbs.length) return null;
@@ -244,27 +251,30 @@ function photoGrid(entry) {
   }, h('img', { src: t, alt: '', loading: 'lazy' }))));
 }
 
-/** 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대). */
-function playerEl(entry, countView) {
-  const isVideo = entry.type === 'video';
-  const cover = safeImg(entry.thumbs[0]);
+/**
+ * 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대).
+ * m = 받을 파일(entry.media 또는 Mixed 항목), kind = 'video'|'music'
+ */
+function playerEl(entry, countView, { m = entry.media, kind = entry.type === 'video' ? 'video' : 'music', cover = entry.thumbs[0], name = entry.title } = {}) {
+  const isVideo = kind === 'video';
+  cover = safeImg(cover);
   const bar = h('i');
   const prog = h('div', { class: 'progress', hidden: true }, bar);
   const play = h('button', { type: 'button', class: 'e-play', 'aria-label': 'Play' }, h('span', { class: 'play-ico', html: ICONS.play }));
   const box = isVideo
-    ? h('div', { class: 'e-video', style: entry.w && entry.h ? { aspectRatio: `${entry.w} / ${entry.h}` } : null },
+    ? h('div', { class: 'e-video', style: m?.w && m?.h ? { aspectRatio: `${m.w} / ${m.h}` } : entry.w && entry.h && m === entry.media ? { aspectRatio: `${entry.w} / ${entry.h}` } : null },
       cover && h('img', { src: cover, alt: '' }), play, prog)
     : h('div', { class: 'e-music' },
       h('div', { class: `e-cover${cover ? '' : ' empty'}` }, cover ? h('img', { src: cover, alt: '' }) : h('span', { class: 'vinyl' }), play),
       h('div', { class: 'e-track' },
-        h('b', {}, entry.title),
-        h('small', {}, [entry.author.name, fmtDur(entry.media?.dur)].filter(Boolean).join(' · ')),
+        h('b', {}, name || m?.name || 'Untitled track'),
+        h('small', {}, [entry.author.name, fmtDur(m?.dur)].filter(Boolean).join(' · ')),
         h('div', { class: 'e-audio' }), prog));
   play.addEventListener('click', async () => {
-    if (!entry.media) return toast('No file');
+    if (!m) return toast('No file');
     play.disabled = true; prog.hidden = false; bar.style.width = '0';
     let url;
-    try { url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; }); } catch (e) {
+    try { url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; }, m); } catch (e) {
       play.disabled = false; prog.hidden = true; return toast(errText(e));
     }
     prog.hidden = true;
@@ -277,9 +287,54 @@ function playerEl(entry, countView) {
   return box;
 }
 
+/** Post 에 붙은 파일: 영상·음악이면 플레이어, 그 밖은 이름·크기 + 받기 */
+function fileEl(entry, countView) {
+  const m = entry.media;
+  if (/^video\/(mp4|webm|quicktime)$/.test(m.mime)) return playerEl(entry, countView, { kind: 'video', name: m.name });
+  if (/^audio\//.test(m.mime)) return playerEl(entry, countView, { kind: 'music', name: m.name || entry.title });
+  const bar = h('i');
+  const prog = h('div', { class: 'progress', hidden: true }, bar);
+  const btn = h('button', { type: 'button', class: 'btn sm secondary' }, icon('download'), 'Download');
+  btn.addEventListener('click', async () => {
+    if (!me) { loginPrompt('Sign in to download'); return; }
+    btn.disabled = true; prog.hidden = false;
+    try {
+      const url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; });
+      const a = h('a', { href: url, download: m.name || 'file' });
+      document.body.append(a); a.click(); a.remove();
+      countView();
+    } catch (e) { toast(errText(e)); }
+    btn.disabled = false; prog.hidden = true;
+  });
+  return h('div', { class: 'e-file' },
+    h('span', { class: 'e-file-ico' }, icon('file')),
+    h('div', { class: 'e-file-info' }, h('b', {}, m.name || 'File'), h('small', {}, fmtSize(m.size)), prog),
+    btn);
+}
+
+/** 사진마다 캡션(Photo) / Mixed: 항목을 차례로, 아래에 각자의 캡션 */
+function itemList(entry, countView) {
+  const caps = entry.caps || [];
+  const kinds = entry.type === 'mixed' ? entry.items.map((m) => m.k) : entry.thumbs.map(() => 'p');
+  return h('div', { class: 'e-items' }, kinds.map((k, i) => {
+    let el;
+    if (k === 'p') {
+      const src = safeImg(entry.thumbs[i]);
+      el = src && h('button', { type: 'button', class: 'e-photo e-item-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i) },
+        h('img', { src, alt: '', loading: 'lazy' }));
+    } else {
+      const m = entry.items[i];
+      el = playerEl(entry, countView, { m, kind: k === 'v' ? 'video' : 'music', cover: entry.thumbs[i], name: m.name ? m.name.replace(/\.[^.]+$/, '') : '' });
+    }
+    return h('figure', { class: 'e-item' }, el, caps[i] && h('figcaption', {}, caps[i]));
+  }));
+}
+
 function entryMedia(entry, countView) {
   if (entry.type === 'video' || entry.type === 'music') return playerEl(entry, countView);
   if (entry.type === 'article') return null; // 사진은 각 줄 안에
+  if (entry.type === 'mixed' || (entry.type === 'photo' && entry.caps)) return itemList(entry, countView);
+  if (entry.type === 'post' && entry.media) return fileEl(entry, countView);
   return photoGrid(entry);
 }
 
@@ -328,7 +383,7 @@ function entryCard(entry) {
   };
   const bodyEl = entry.type === 'article'
     ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
-    : entry.body ? h('p', { class: 'e-body clamp' }, entry.body) : null;
+    : entry.body && !entry.caps ? h('p', { class: 'e-body clamp' }, entry.body) : null; // 사진마다 캡션이면 각 사진 아래에
   const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
   readMore.addEventListener('click', async () => {
     if (!me) { loginPrompt('Sign in to keep reading'); return; }
@@ -440,10 +495,8 @@ function entryCard(entry) {
     h('div', { class: 'e-head' },
       h('div', { class: 'e-headtext' },
         h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
-        h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
-      entry.type === 'post'
-        ? h('span', { class: 'e-mood', title: `Mood ${entry.mood}/5` }, moodFace(entry.mood, true))
-        : h('span', { class: `badge t-${entry.type}` }, icon(entry.type), TYPE_LABEL[entry.type])),
+        entry.title && h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
+      h('span', { class: `badge t-${entry.type}` }, icon(entry.type), TYPE_LABEL[entry.type])),
     entryMedia(entry, countView),
     bodyEl,
     bodyEl && readMore,
@@ -456,77 +509,64 @@ function entryCard(entry) {
     more);
 }
 
-/* ---------- 그리드 카드 (옛 Connect): 사진·영상은 그림, 글은 그라데이션 카드. 마우스를 올리면 제목·숫자 ---------- */
-const tint = (e) => (e.type === 'post' ? `mood-${e.mood}` : `t-${e.type}`);
-const ratioOf = (e) => {
-  if (e.w > 0 && e.h > 0 && safeImg(e.thumbs[0])) return Math.min(1.9, Math.max(0.56, e.w / e.h));
-  return e.type === 'music' ? 1 : safeImg(e.thumbs[0]) ? 1 : 0.86;
-};
+/* ---------- 그리드 카드 (옛 Connect): 모두 1:1 정사각. 사진·영상은 그림, 글은 흰 카드. 마우스를 올리면 제목·숫자 ---------- */
+const tint = (e) => `t-${e.type}`;
+const coverOf = (e) => (e.type === 'mixed' ? safeImg(e.thumbs.find((t) => safeImg(t))) : safeImg(e.thumbs[0]));
 function postCard(e, { showAuthor } = {}) {
-  const t = e.type === 'article' ? safeImg(e.thumbs[0]) : safeImg(e.thumbs[0]);
+  const t = coverOf(e);
   const stats = h('div', { class: 'stats' },
     h('span', { class: 'stat' }, icon('heart'), e.likes), h('span', { class: 'stat' }, icon('eye'), e.views), h('span', { class: 'stat' }, icon('chat'), e.comments));
   const over = h('div', { class: 'over' },
     h('div', { class: 'over-top' }, h('span', { class: 'over-seq' }, seqLabel(e)), h('span', { class: 'over-date' }, fmtDate(e.date))),
     h('div', { class: 't' }, e.title),
     h('div', { class: 'over-bottom' }, showAuthor && h('span', { class: 'over-author' }, avatarEl(e.author, 22), e.author.name), stats));
-  const tag = h('span', { class: `tc-tag t-${e.type}` }, icon(e.type === 'post' ? 'article' : e.type), TYPE_LABEL[e.type]);
-  const label = `${seqLabel(e)}: ${e.title}`;
-  const style = { aspectRatio: String(ratioOf(e)) };
-  if (e.type === 'music') {
-    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+  const tag = h('span', { class: `tc-tag t-${e.type}` }, icon(e.type), TYPE_LABEL[e.type]);
+  const label = e.title ? `${seqLabel(e)}: ${e.title}` : seqLabel(e);
+  const href = `#/e/${e.id}`;
+  if (e.type === 'music' || (e.type === 'mixed' && !t)) {
+    const n = e.type === 'mixed' ? e.items.length : 0;
+    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, href, 'aria-label': label },
       t && h('img', { class: 'mc-bg', src: t, alt: '', loading: 'lazy', draggable: 'false' }),
       h('div', { class: 'mc' },
         h('div', { class: 'mc-disc' }, t ? h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }) : h('span', { class: 'vinyl' })),
-        h('div', { class: 'mc-title' }, e.title),
-        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur(e.media?.dur)].filter(Boolean).join(' · '))),
-      tag, over);
+        h('div', { class: 'mc-title' }, e.title || (e.items[0]?.name || '').replace(/\.[^.]+$/, '')),
+        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur((e.media || e.items[0])?.dur)].filter(Boolean).join(' · '))),
+      tag, n > 1 && h('span', { class: 'multi' }, icon('mixed'), n), over);
   }
-  if (!t) { // 글만 있는 Post / Article: 그라데이션 카드에 제목과 글 앞부분
-    return h('a', { class: `card text-card ${tint(e)}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+  if (!t) { // 글·파일만 있는 Post / Article: 흰 카드에 제목과 글 앞부분
+    const file = e.type === 'post' && e.media;
+    return h('a', { class: `card text-card ${tint(e)}`, href, 'aria-label': label },
       h('div', { class: 'tc' },
-        h('div', { class: 'tc-head' }, tag, e.type === 'post' && h('span', { class: 'tc-mood' }, moodFace(e.mood, true))),
-        h('div', { class: 'tc-title' }, e.title),
+        h('div', { class: 'tc-head' }, tag),
+        e.title && h('div', { class: 'tc-title' }, e.title),
         e.body && h('div', { class: 'tc-text' }, e.body),
+        file && h('div', { class: 'tc-file' }, icon(/^audio\//.test(file.mime) ? 'music' : /^video\//.test(file.mime) ? 'video' : 'file'), h('span', {}, file.name || 'File')),
         showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
       over);
   }
-  const n = e.type === 'photo' || e.type === 'post' ? e.thumbs.length : 0;
-  return h('a', { class: `card media-card ${tint(e)}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+  const n = e.type === 'photo' || e.type === 'post' || e.type === 'mixed' ? e.thumbs.length : 0;
+  const video = e.type === 'video' || (e.type === 'post' && /^video\//.test(e.media?.mime || '')) || (e.type === 'mixed' && e.items[e.thumbs.indexOf(e.thumbs.find((x) => safeImg(x)))]?.k === 'v');
+  const dur = e.type === 'video' || e.type === 'post' ? e.media?.dur : 0;
+  return h('a', { class: `card media-card ${tint(e)}`, href, 'aria-label': label },
     h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }),
-    e.type === 'video' && h('span', { class: 'play', html: ICONS.play }),
-    e.type === 'video' && e.media?.dur ? h('span', { class: 'dur' }, fmtDur(e.media.dur)) : null,
-    n > 1 && h('span', { class: 'multi' }, icon('photo'), n),
-    (e.type === 'article' || e.type === 'post') && tag,
+    video && h('span', { class: 'play', html: ICONS.play }),
+    dur ? h('span', { class: 'dur' }, fmtDur(dur)) : null,
+    n > 1 && h('span', { class: 'multi' }, icon(e.type === 'mixed' ? 'mixed' : 'photo'), n),
+    tag,
     over);
 }
 
+/** 정사각 카드 격자: 4·3·2칸(최신이 왼쪽 위부터) */
 function masonry(entries, opts) {
-  const grid = h('div', { class: 'grid' });
-  let cols = 0;
-  const layout = () => {
-    const w = grid.clientWidth || window.innerWidth;
-    const n = w >= 900 ? 4 : w >= 560 ? 3 : 2;
-    if (n === cols) return;
-    cols = n;
-    const columns = Array.from({ length: n }, () => ({ el: h('div', { class: 'col' }), height: 0 }));
-    for (const e of entries) { // 가장 짧은 칸부터: 최신 글이 위쪽에 남는다
-      const col = columns.reduce((x, y) => (y.height < x.height ? y : x));
-      col.el.append(postCard(e, opts));
-      col.height += 1 / ratioOf(e) + 0.04;
-    }
-    grid.replaceChildren(...columns.map((c) => c.el));
-  };
-  const ro = new ResizeObserver(() => layout());
-  ro.observe(grid);
-  queueMicrotask(layout);
-  return { grid, stop: () => ro.disconnect() };
+  const grid = h('div', { class: 'grid' }, entries.map((e) => postCard(e, opts)));
+  return { grid, stop: () => {} };
 }
 
-const FILTERS = [['', 'ALL'], ['photo', 'Photo'], ['video', 'Video'], ['music', 'Music'], ['article', 'Article'], ['post', 'Post']];
+const FILTERS = [['', 'ALL'], ['mixed', 'Mixed'], ['photo', 'Photo'], ['video', 'Video'], ['music', 'Music'], ['post', 'Post']];
 let filter = '';
 try { filter = sessionStorage.getItem('wc-filter') || ''; } catch { /* noop */ }
-/** ALL / Photo / Video / Music / Article / Post 칩 + 그리드. 비어 있으면 empty 문구. */
+if (!FILTERS.some(([k]) => k === filter)) filter = '';
+/** ALL / Mixed / Photo / Video / Music / Post 칩 + 그리드(옛 Article 글은 ALL 에만). 비어 있으면 empty 문구. */
 function filteredGrid(entries, { empty = 'No posts yet', showAuthor = false } = {}) {
   const box = h('div', { class: 'grid-box' });
   let m = null;
@@ -579,13 +619,13 @@ function calendar(entries) {
     for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal-cell blank' }));
     for (let d = 1; d <= days; d++) {
       const list = (byDay.get(`${y}-${m}-${d}`) || []).slice().sort((a, b) => a.seq - b.seq);
-      const cover = list.find((x) => safeImg(x.thumbs[0]));
-      const t = cover && safeImg(cover.thumbs[0]);
+      const cover = list.find((x) => coverOf(x));
+      const t = cover && coverOf(cover);
       const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
       cells.push(list.length
         ? h('div', { class: `cal-cell has ${tint(list[0])}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
           t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d),
-          h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: `${seqLabel(x)}: ${x.title}` }, x.seq))))
+          h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: x.title ? `${seqLabel(x)}: ${x.title}` : seqLabel(x) }, x.seq))))
         : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
     }
     box.replaceChildren(
@@ -630,9 +670,9 @@ async function viewProfile(username) {
   const body = h('div', { class: 'profile-body' });
   const chipsSlot = h('div');
   const tabs = [['grid', 'Posts'], ['calendar', 'Calendar']].map(([k, label]) => h('button', {
-    type: 'button', 'aria-pressed': String(k === tab), 'data-k': k,
+    type: 'button', class: 'view-btn', 'aria-pressed': String(k === tab), 'data-k': k, 'aria-label': label, title: label,
     onClick: () => { tab = k; try { sessionStorage.setItem('wc-tab', k); } catch { /* noop */ } tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paintBody(); },
-  }, label));
+  }, icon(k)));
   function paintBody() {
     cleanup(); cleanup = () => {};
     chipsSlot.replaceChildren();
@@ -679,7 +719,7 @@ async function viewProfile(username) {
         h('button', { type: 'button', class: 'count-btn', onClick: () => openFollows(profile, 'followers') }, followersN, ' followers'),
         h('button', { type: 'button', class: 'count-btn', onClick: () => openFollows(profile, 'following') }, followingN, ' following')),
       followBtn),
-    h('div', { class: 'tabs-row' }, h('div', { class: 'seg tabs', role: 'group', 'aria-label': 'View' }, tabs)),
+    h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,
     body);
   paintBody();
@@ -692,9 +732,9 @@ async function viewEntry(id) {
     return status('error-box', e.code === 'permission-denied' ? 'You can’t see this post.' : errText(e));
   }
   if (!entry) return status('error-box', 'Post not found');
-  document.title = `${entry.title} · Connect`;
+  document.title = `${entry.title || `${entry.author.name} ${seqLabel(entry)}`} · Connect`;
   const rest = h('div', { class: 'more-from' });
-  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || entry.type === 'video' ? ' wide' : ''}` },
+  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || entry.type === 'video' || entry.type === 'mixed' ? ' wide' : ''}` },
     h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
     entryCard(entry)), rest);
 
@@ -706,6 +746,58 @@ async function viewEntry(id) {
     cleanup = () => { prev(); m.stop(); };
     rest.replaceChildren(h('h3', { class: 'more-title' }, `More from ${entry.author.name}`), m.grid);
   } catch (e) { console.warn(e); }
+}
+
+/* ---------- 검색: 전체 / 사용자 / 제목 / 내용 ---------- */
+const SEARCH_TABS = [['all', 'All'], ['users', 'Users'], ['title', 'Title'], ['content', 'Content']];
+let searchTab = 'all';
+const searchInput = $('#search-q');
+$('#search').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = searchInput.value.trim();
+  if (!q) return;
+  searchInput.blur();
+  const to = `#/search?q=${encodeURIComponent(q)}`;
+  if (location.hash === to) route(); else location.hash = to;
+});
+
+function peopleList(users) {
+  return h('div', { class: 'people search-people' }, users.map((u) => h('a', { class: 'person', href: `#/u/${u.username}` },
+    avatarEl(u, 40), h('span', { class: 'person-name' }, u.name, h('small', {}, `@${u.username}`)))));
+}
+
+async function viewSearch(q) {
+  searchInput.value = q;
+  document.title = `${q} · Search · Connect`;
+  app.replaceChildren(h('div', { class: 'empty' }, 'Searching…'));
+  let res;
+  try { res = await data.search(q); } catch (e) { return status('error-box', errText(e)); }
+  const body = h('div', { class: 'search-body' });
+  const both = [...new Map([...res.titles, ...res.contents].map((e) => [e.id, e])).values()].sort((a, b) => b.createdAt - a.createdAt);
+  const count = { all: res.users.length + both.length, users: res.users.length, title: res.titles.length, content: res.contents.length };
+  const tabs = SEARCH_TABS.map(([k, label]) => h('button', {
+    class: 'chip', type: 'button', 'aria-pressed': String(k === searchTab), 'data-k': k,
+    onClick: () => { searchTab = k; tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paint(); },
+  }, label, h('span', { class: 'chip-n' }, count[k])));
+  function grid(list) {
+    const m = masonry(list, { showAuthor: true });
+    return m.grid;
+  }
+  function paint() {
+    const none = (what) => h('div', { class: 'empty' }, `No ${what} for “${q}”`);
+    if (searchTab === 'users') return body.replaceChildren(res.users.length ? peopleList(res.users) : none('people'));
+    if (searchTab === 'title') return body.replaceChildren(res.titles.length ? grid(res.titles) : none('titles'));
+    if (searchTab === 'content') return body.replaceChildren(res.contents.length ? grid(res.contents) : none('posts'));
+    if (!count.all) return body.replaceChildren(none('results'));
+    body.replaceChildren(
+      res.users.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Users'), peopleList(res.users.slice(0, 6)),
+        res.users.length > 6 && h('button', { class: 'see-more center', type: 'button', onClick: () => tabs[1].click() }, `See all ${res.users.length}`)) : null,
+      both.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Posts'), grid(both)) : null);
+  }
+  paint();
+  app.replaceChildren(h('div', { class: 'home' },
+    h('div', { class: 'feed-label' }, `Results for “${q}”`),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Search in' }, tabs), body));
 }
 
 /* ---------- router ---------- */
@@ -736,8 +828,11 @@ async function route() {
     cleanup = renderComposer({ app, me, entry, next, data, go, pageOf });
     return;
   }
+  const sq = hash.match(/^#\/search\?q=([^&#]*)/);
+  if (!sq) searchInput.value = '';
   const [, kind, arg] = hash.match(/^#\/(u|e)\/([^/?#]+)/) || [];
-  if (kind === 'e') await viewEntry(decodeURIComponent(arg));
+  if (sq) { let q = sq[1]; try { q = decodeURIComponent(q); } catch { /* 그대로 */ } await viewSearch(q.trim()); }
+  else if (kind === 'e') await viewEntry(decodeURIComponent(arg));
   else if (kind === 'u') await viewProfile(decodeURIComponent(arg));
   else await viewHome();
 }
