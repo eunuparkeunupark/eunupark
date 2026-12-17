@@ -11,7 +11,7 @@ import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { M, tex } from './bkit.js';
 import { CITY_WALK } from './aquarium.js';
-import { AM, PASS, inRR, rrPath, POS, SHOPS, BUILD, DECKS, deckAt } from './amlayout.js';
+import { AM, PASS, inRR, rrPath, POS, SHOPS, BUILD, DECKS, deckAt, amW, amL, amLV, amRectW, amPlace, AMX } from './amlayout.js';
 import { put, mats, rod, bulbs, fontTex, carousel, viking, ferris, dropTower } from './rides.js';
 import { coaster, coasterBlue, flume } from './coaster.js';
 import { buildBumper } from './bumper.js';
@@ -23,10 +23,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
 const NAMES = { co: 'Roller coaster', cb: 'Blue coaster', ca: 'Carousel', vk: 'Viking', fw: 'Ferris wheel', dt: 'Gyro drop', lf: 'Log flume' };
 
-export function buildAmuse(statics, scene) {
-  const before = new Set(scene.children);
+export function buildAmuse(statics, scene0) {
+  // 놀이공원 local 좌표로 만들고 두 뿌리 그룹(장면·정적)을 돌려 공원 남쪽에 놓는다(amlayout AMX). 폭죽만 세계 좌표
+  const scene = amPlace(new THREE.Group()); scene.name = 'amuse-root'; scene0.add(scene);
   const m = mats(), colliders = [], rects = [], seats = [], labels = [];
-  const st = new THREE.Group(); statics.add(st);
+  const st = amPlace(new THREE.Group()); statics.add(st);
   const add = (o) => (st.add(o), o);
   const glowList = []; // 밤에 밝아지는 전구 묶음
 
@@ -247,7 +248,7 @@ export function buildAmuse(statics, scene) {
   // ── 귀신의 집 미로(scary.js)·범퍼카(bumper.js)·밤 폭죽(fireworks.js) ──
   const scary = buildScary(add, scene, POS.gh.x, POS.gh.z);
   const bumper = buildBumper(add, scene, POS.bc.x, POS.bc.z);
-  const fireworks = buildFireworks(scene);
+  const fireworks = buildFireworks(scene0);
   colliders.push(...scary.colliders, ...bumper.colliders); rects.push(...scary.rects, ...bumper.rects);
 
   // ── 대기줄 차단봉: 탑승 원(입구) 앞에 지그재그 줄. (tx,tz) 입구, (dx,dz) 사람이 오는 쪽 ──
@@ -329,7 +330,7 @@ export function buildAmuse(statics, scene) {
   const onDeck = (id, x, z) => DECKS.some((d) => d.id === id && x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1);
   const nearSeatOf = (rid, x, z, taken) => {
     const r = rides[rid]; let bi = -1, bd = REACH[rid];
-    r.seats.forEach((a, k) => { if (taken && taken(k)) return; a.getWorldPosition(tmpP); const d = Math.hypot(tmpP.x - x, tmpP.z - z); if (d < bd) { bd = d; bi = k; } });
+    r.seats.forEach((a, k) => { if (taken && taken(k)) return; amLV(a.getWorldPosition(tmpP)); const d = Math.hypot(tmpP.x - x, tmpP.z - z); if (d < bd) { bd = d; bi = k; } });
     return bi < 0 ? null : { i: bi, d: bd };
   };
   const zoneRides = (x, z) => {
@@ -387,15 +388,15 @@ export function buildAmuse(statics, scene) {
     return true;
   };
   out.camBox = (x, z) => scary.camBox(x, z);
-  let fxSnd = null, farT = 0, signT = 0;
-  out.setFx = (o) => { fxSnd = o.sound; };
+  let fxSndW = null, farT = 0, signT = 0;
+  out.setFx = (o) => { fxSndW = o.sound; };
   // 거리 숨기기: 놀이공원이 장면에 바로 올린 움직이는 물체(기구·차·전구…)는 bake·칸 스트리밍 밖이라 어디서나 그려졌다.
   // 물체마다 감싸는 그룹을 두고, 카메라가 (보는 거리 + 물체 반지름) 밖이면 그룹째 숨긴다. 빛·폭죽·선로처럼 큰 것은 그대로
   const culls = [];
   {
     const bx = new THREE.Box3(), wp = V(0, 0, 0), bs = new THREE.Sphere(), VIEW = Q.view || 300;
     for (const o of [...scene.children]) {
-      if (before.has(o) || o.isLight || o.name === 'live-fireworks') continue;
+      if (o.isLight) continue;
       let light = false; o.traverse((q) => { if (q.isLight) light = true; }); if (light) continue;
       o.updateMatrixWorld(true); bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getBoundingSphere(bs);
       if (bs.radius > 70) continue; // 선로·울타리 같은 큰 것
@@ -410,13 +411,24 @@ export function buildAmuse(statics, scene) {
     for (const c of culls) { c.o.getWorldPosition(wp).add(c.off); const v = wp.distanceTo(cam) < c.lim; if (c.w.visible !== v) c.w.visible = v; }
   };
   out.showNear = () => {};
-  out.tick = (t, dt, P, cam, riderSit, camera) => {
-    cullTick(cam, dt);
+  // 효과음: 기구들이 local 좌표로 부르니 위치 인자(x, y, z)를 세계로 바꿔 넘긴다
+  let sndL = null, sndSrc = null;
+  const wrapSnd = (snd) => {
+    if (!snd) return null; if (snd === sndSrc) return sndL; sndSrc = snd;
+    const cv = (a) => { if (a.length >= 3 && typeof a[0] === 'number' && typeof a[2] === 'number') { const q = amW(a[0], a[2]); a[0] = q.x; a[2] = q.z; } return a; };
+    sndL = new Proxy(snd, { get(o, k) { const f = o[k]; if (typeof f !== 'function') return f; if (k === 'rumble') return (...a) => { const r = f.apply(o, a); return r && { ...r, set: (...b) => r.set(...cv(b)) }; }; return (...a) => f.apply(o, cv(a)); } });
+    return sndL;
+  };
+  const camL = V(0, 0, 0), PL = { x: 0, z: 0 };
+  out.tick = (t, dt, P, camW, riderSit, camera) => {
+    cullTick(camW, dt);
+    const cam = amLV(camL.copy(camW)); if (P) { Object.assign(PL, P); const q = amL(P.x, P.z); PL.x = q.x; PL.z = q.z; }
+    const fxSnd = wrapSnd(fxSndW);
     const now = Date.now(), far = cam.x < 60;
     const inside = cam.x > AM.x0 - 20 && cam.x < AM.x1 + 20 && cam.z > AM.z0 - 20 && cam.z < AM.z1 + 20;
-    if (camera) fireworks.update(now, camera, fxSnd);
+    if (camera) fireworks.update(now, camera, fxSndW);
     warm.intensity = (inside ? NOW.lamp * 1.1 : 0) + fireworks.flash * 0.6;
-    bumper.update(dt, cam, now); scary.update(dt, P, cam, far ? null : fxSnd, now);
+    bumper.update(dt, cam, now); scary.update(dt, P && PL, cam, far ? null : fxSnd, now);
     out.rushK = out.rush(riderSit, now); // 바람 소리·흔들림은 main.js rideFeel 이 속도·g 와 합쳐서
     farT += dt; if (far && farT < 0.25) return; farT = 0;
     poseAll(now);
@@ -433,6 +445,28 @@ export function buildAmuse(statics, scene) {
     if (!P.sit && P.bump == null && bumper.near(P.x, P.z, new Set()) != null) return 'Shift  Drive bumper car';
     return null;
   };
-  return out;
+  // ── main.js 쪽 API(세계 좌표). 안쪽 함수끼리는 out.*(local)을 그대로 부르니 api 는 out 을 상속해 덮어쓴다 ──
+  const Wp = (o) => o && { ...o, ...amW(o.x, o.z), ...(o.ry != null ? { ry: o.ry + AMX.ry } : {}) };
+  const Lq = (x, z) => amL(x, z);
+  const api = Object.create(out);
+  Object.assign(api, { colliders: colliders.map(Wp), rects: rects.map(amRectW), seats: seats.map(Wp), labels: labels.map(Wp) });
+  api.station = (x, z, taken) => { const q = Lq(x, z); return out.station(q.x, q.z, taken); };
+  api.board = (x, z, now, taken) => { const q = Lq(x, z); return out.board(q.x, q.z, now, taken); };
+  api.ground = (x, z) => { const q = Lq(x, z); return out.ground(q.x, q.z); };
+  api.shopAt = (x, z) => { const q = Lq(x, z); return out.shopAt(q.x, q.z); };
+  api.inWalk = (x, z) => { const q = Lq(x, z); return out.inWalk(q.x, q.z); };
+  api.clampWalk = (P) => { const q = Lq(P.x, P.z), o = { x: q.x, z: q.z, sit: P.sit }; const r = out.clampWalk(o); if (r && (o.x !== q.x || o.z !== q.z)) { const w = amW(o.x, o.z); P.x = w.x; P.z = w.z; } return r; };
+  api.camBox = (x, z) => { const q = Lq(x, z), b = out.camBox(q.x, q.z); return b && amRectW(b); };
+  api.exit = (sit) => Wp(out.exit(sit));
+  api.hint = (P, holding) => out.hint({ ...P, ...Lq(P.x, P.z) }, holding);
+  Object.defineProperty(api, 'onWet', { get: () => out.onWet, set: (f) => { out.onWet = f && ((b, x, z, k) => { const q = amW(x, z); f(b, q.x, q.z, k); }); } });
+  const bw = Object.create(bumper);
+  bw.near = (x, z, taken) => { const q = Lq(x, z); return bumper.near(q.x, q.z, taken); };
+  bw.enter = (i, uid) => Wp(bumper.enter(i, uid));
+  bw.leave = () => Wp(bumper.leave());
+  bw.carPos = (i) => Wp(bumper.carPos(i));
+  bw.drive = (dt, thr, steer, snd) => Wp(bumper.drive(dt, thr, steer, wrapSnd(snd)));
+  api.bumper = bw;
+  return api;
 }
 const amuse = {}; // 모듈 안 공유(간판 재질)

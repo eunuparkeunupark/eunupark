@@ -8,6 +8,7 @@ import { tick as dayTick } from './daytime.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
+import { amW, amRectW } from './amlayout.js';
 import { buildMap, WALK, FUTSAL, LOOP } from './map.js';
 import { createBikes, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { buildFlood } from './flood.js';
@@ -121,10 +122,9 @@ export async function start(store) {
     side(COURT.fence), side(bdBuilt.rect), corner(bxBuilt.rect),
     side({ x0: FUTSAL.x - FUTSAL.w / 2, x1: FUTSAL.x + FUTSAL.w / 2, z0: FUTSAL.z - FUTSAL.l / 2, z1: FUTSAL.z + FUTSAL.l / 2 }, 1.4, 1),
     { x0: CONCERT.x - 8, x1: CONCERT.x + 8, z0: CONCERT.z + CONCERT.d / 2 + 1, z1: CONCERT.z + CONCERT.d / 2 + 13, towers: [[CONCERT.x - 10.5, CONCERT.z + CONCERT.d / 2 + 4], [CONCERT.x + 10.5, CONCERT.z + CONCERT.d / 2 + 4]] },
-    // 놀이공원(amlayout POS): 바이킹·대관람차·자이로드롭 양옆
-    { x0: 228, x1: 252, z0: -72, z1: -56, towers: [[225, -57], [255, -57]] },
-    { x0: 326, x1: 350, z0: -16, z1: 16, towers: [[324, -19], [324, 19]] },
-    { x0: 312, x1: 332, z0: 56, z1: 76, towers: [[309, 58], [335, 58]] },
+    // 놀이공원(amlayout POS, local → 세계 amRectW/amW): 바이킹·대관람차·자이로드롭 양옆
+    ...[{ x0: 228, x1: 252, z0: -72, z1: -56, towers: [[225, -57], [255, -57]] }, { x0: 326, x1: 350, z0: -16, z1: 16, towers: [[324, -19], [324, 19]] }, { x0: 312, x1: 332, z0: 56, z1: 76, towers: [[309, 58], [335, 58]] }]
+      .map((r) => ({ ...amRectW(r), towers: r.towers.map(([x, z]) => { const q = amW(x, z); return [q.x, q.z]; }) })),
   ], mobile);
   map.colliders.push(...flood.colliders);
   const bikes = createBikes({ scene, map, mobile, loop: LOOP }); // 길가·둘레길 자전거

@@ -1,4 +1,4 @@
-// 밤 폭죽(놀이공원 동쪽 끝 발사대 셋): 공원 밤(NOW.lamp > 0.6)에만, Date.now() 로만 정해져 모두가 같은 폭죽을 본다.
+// 밤 폭죽(남쪽 놀이공원 맨 끝 울타리 밖 발사대 셋, 세계 좌표): 공원 밤(NOW.lamp > 0.6)에만, Date.now() 로만 정해져 모두가 같은 폭죽을 본다.
 // 0.7초 칸마다 해시로 쏠지·어떤 모양인지 정함(국화·링·하트·야자·버드나무·크로세트·스트로브), 21시·0시 첫 30초는 피날레.
 // 그리기: THREE.Points 하나(PC 6000·모바일 2000점, 가산, 정점 색). 터진 뒤 입자 위치는 시간식(공기 저항 + 중력)이라 상태가 없다.
 // 카메라 far 밖이어도 보이게, 폭죽 구역이 멀면 점들을 카메라 쪽으로 같은 비율로 당기고(보이는 각은 그대로) 점 크기를 그만큼 줄인다.
@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { NOW } from './daytime.js';
 import { LOW } from './rides.js';
 
-const PADS = [[410, -40], [412, 0], [410, 40]]; // 동쪽 울타리 바로 밖
+const PADS = [[-40, 380], [0, 382], [40, 380]]; // 놀이공원 남쪽 울타리(z 370) 바로 밖
 const SLOT = 700, RISE = 1.7, WIN = 8000;
 const hash = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
 const PAL = [['#ff3b3b', '#ffd23b'], ['#3bb8ff', '#ffffff'], ['#b06bff', '#ff6bd6'], ['#5dff7a', '#fff36b'], ['#ffffff', '#ffd27a'], ['#ff8a3b', '#ff3b8a'], ['#6bf0ff', '#6b7bff']].map((p) => p.map((c) => new THREE.Color(c)));
@@ -18,7 +18,7 @@ function shellAt(k, finale) {
   const r = hash(k, 1); if (r > (finale ? 0.92 : 0.33)) return null;
   const tL = k * SLOT + hash(k, 2) * SLOT, pad = PADS[Math.floor(hash(k, 3) * 3)], type = TYPES[Math.floor(hash(k, 4) * TYPES.length)];
   const big = finale ? 1.15 : 1;
-  return { k, tL, tB: tL + RISE * 1000, type, x: pad[0] + (hash(k, 5) - 0.5) * 24, z: pad[1] + (hash(k, 6) - 0.5) * 30, y: 80 + hash(k, 7) * 55, pal: PAL[Math.floor(hash(k, 8) * PAL.length)], v: (18 + hash(k, 9) * 10) * big, n: Math.floor((type === 'palm' ? 84 : type === 'crossette' ? 40 : type === 'heart' ? 90 : 140) * (LOW ? 0.5 : 1) * big), life: type === 'willow' ? 4.8 : type === 'palm' ? 3.4 : 2.6 };
+  return { k, tL, tB: tL + RISE * 1000, type, x: pad[0] + (hash(k, 5) - 0.5) * 30, z: pad[1] + (hash(k, 6) - 0.5) * 24, y: 80 + hash(k, 7) * 55, pal: PAL[Math.floor(hash(k, 8) * PAL.length)], v: (18 + hash(k, 9) * 10) * big, n: Math.floor((type === 'palm' ? 84 : type === 'crossette' ? 40 : type === 'heart' ? 90 : 140) * (LOW ? 0.5 : 1) * big), life: type === 'willow' ? 4.8 : type === 'palm' ? 3.4 : 2.6 };
 }
 
 export function buildFireworks(scene) {

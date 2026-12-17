@@ -14,7 +14,7 @@ import { concertClear, onStage } from './concert.js';
 import { nearPlay, SPOTS } from './swings.js';
 import { buildPond } from './pond.js';
 import { onGolf } from './golf.js';
-import { amuseDeco, amSurface, PATHS as AM_PATHS, PLAZAS as AM_PLAZAS } from './amlayout.js';
+import { amuseDeco, amSurface, PATHS as AM_PATHS_L, PATHS_W as AM_PATHS, PLAZAS_W as AM_PLAZAS, amW, AMX } from './amlayout.js';
 import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
@@ -628,7 +628,18 @@ export function buildMap(scene) {
       live(floor(g, meadow, 0));
     };
     const R0 = R; R = rng(77);
-    amuseDeco({ rng: () => R(), bench, lamp, tree, path: amPath, plaza: amPlaza, ground: amGround });
+    // amlayout 은 놀이공원 local 좌표 → 세계(공원 남쪽)로 돌려서 깐다
+    const W2 = (x, z) => amW(x, z);
+    amuseDeco({
+      rng: () => R(),
+      bench: (x, z, ry) => { const q = W2(x, z); return bench(q.x, q.z, ry + AMX.ry); },
+      lamp: (x, z) => { const q = W2(x, z); return lamp(q.x, q.z); },
+      tree: (x, z, k, kind) => { const q = W2(x, z); return tree(q.x, q.z, k, kind); },
+      path: (pts, w) => { const i = AM_PATHS_L.findIndex((p) => p.pts === pts); return amPath(i >= 0 ? AM_PATHS[i].pts : pts.map(([x, z]) => { const q = W2(x, z); return [q.x, q.z]; }), w); },
+      plaza: (x, z, r) => { const q = W2(x, z); return amPlaza(q.x, q.z, r); },
+      // 모양 좌표는 (x, -z): local (xs, ys) = (lx, -lz) → 세계 (-lz, lx + oz) → 모양 (ys, -(xs + oz))
+      ground: (fn) => amGround((S) => { const sh = fn(S), pts = sh.getPoints(24).map((p) => new S.Vector2(p.y, -(p.x + AMX.oz))); return new S.Shape(pts); }),
+    });
     R = R0;
   }
   // 하(실그림자 없음): 나무 밑에 동그란 그림자 판 한 장씩(인스턴스 하나)

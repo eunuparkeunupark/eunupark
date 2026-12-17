@@ -6,16 +6,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
+import { lotMid } from './lots.js';
 import { Q } from './quality.js';
 import { mk, lit, rng } from './gfx.js';
 import { makeAvatar } from './avatar.js';
 import * as S from './sealife.js';
 
 const BX = PARK.x1 + 24; // city.js 의 빌딩 앞면(인도 5 + 차도 14 + 인도 5)
-export const AQ = { x: -(BX + 0.5), z: 0, ry: Math.PI / 2, W: 17, D: 52, H: 13.5 };
-export const aqLocal = (x, z) => ({ lx: AQ.z - z, lz: x - AQ.x });
-export const aqWorld = (lx, lz) => ({ x: AQ.x + lz, z: AQ.z - lx });
-const L2W = (x0, x1, z0, z1) => ({ x0: AQ.x + z0, x1: AQ.x + z1, z0: AQ.z - x1, z1: AQ.z - x0 });
+export const AQ = { x: lotMid('aquarium'), z: -(PARK.z1 + 24.5), ry: 0, W: 17, D: 52, H: 13.5 }; // 북쪽 줄(앞면이 공원 +z), lots.js
+export const aqLocal = (x, z) => ({ lx: x - AQ.x, lz: z - AQ.z });
+export const aqWorld = (lx, lz) => ({ x: AQ.x + lx, z: AQ.z + lz });
+const L2W = (x0, x1, z0, z1) => ({ x0: AQ.x + x0, x1: AQ.x + x1, z0: AQ.z + z0, z1: AQ.z + z1 });
 export const AQ_HALF = 17.5;
 const BZ = PARK.z1 + 24;
 // 공원 밖에서 걸을 수 있는 곳: 건물 앞면까지(울타리는 map.js 의 문 틈 있는 rects)

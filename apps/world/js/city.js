@@ -12,7 +12,7 @@ import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
 import { NOW } from './daytime.js';
 import { freeSegs, fillSeg, lotMid, nearLot } from './lots.js';
-import { AM, rrPath } from './amlayout.js';
+import { AM, rrPath, AMX } from './amlayout.js';
 
 const SW = 5, ROAD = 14, SW2 = 5;                  // 인도, 차도, 건너편 인도 폭
 const RX = PARK.x1 + SW, RZ = PARK.z1 + SW;        // 차도 안쪽 가장자리(반폭)
@@ -31,9 +31,10 @@ export function buildCity(scene, statics) {
 
   // ── 바닥: 도시 콘크리트, 인도(벽돌), 차도 ──
   { // 도시 바닥(공원 자리는 뚫음: 잔디 바닥 바로 아래에 큰 판이 겹치면 멀리서 깊이가 섞여 잔디가 회색으로 보인다)
-    const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(470, -450); s.lineTo(470, 450); s.lineTo(-450, 450); s.closePath(); // 동쪽은 놀이공원(x ~400) 너머까지
+    const s = new THREE.Shape(); s.moveTo(-450, -450); s.lineTo(450, -450); s.lineTo(450, 450); s.lineTo(-450, 450); s.closePath(); // 남쪽 놀이공원(z ~370) 너머까지
     const h = new THREE.Path(); h.moveTo(PARK.x0, PARK.z0); h.lineTo(PARK.x0, PARK.z1); h.lineTo(PARK.x1, PARK.z1); h.lineTo(PARK.x1, PARK.z0); h.closePath(); s.holes.push(h);
-    const ha = new THREE.Path(); rrPath(ha, AM.x0, AM.z0, AM.x1, AM.z1, AM.r); s.holes.push(ha); // 놀이공원 잔디 자리도
+    // 놀이공원 잔디 자리도(공원 남쪽: 세계 x ±(AM.z), z = local x + oz → 모양 y = -z)
+    const ha = new THREE.Path(); rrPath(ha, AM.z0, -(AM.x1 + AMX.oz), AM.z1, -(AM.x0 + AMX.oz), AM.r); s.holes.push(ha);
     live(floor(new THREE.ShapeGeometry(s, 12), lit('#a9a49a', { rough: 0.95 }), -0.02));
   }
   const brickWalk = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (x, w, h) => {
@@ -337,12 +338,12 @@ export function buildCity(scene, statics) {
     for (let xx = 0; xx < w; xx += 16) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(xx, 0, 2, h); }
   }, { aniso: 2 });
   const towers = [
-    { x: -40, z: 200, w: 30, d: 14, h: 120, c: ['#7fa6c9', '#5d82a6'], ry: 0.5 },   // Hancock 풍
-    { x: -95, z: 180, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍
-    { x: 40, z: 210, w: 22, d: 22, h: 80, c: ['#8fb3cf', '#6c90ad'] },
-    { x: 120, z: 160, w: 24, d: 20, h: 70, c: ['#b8b2a6', '#958f83'] },
-    { x: 440, z: -160, w: 22, d: 22, h: 95, c: ["#86a8c4", "#6587a3"] }, // 놀이공원(x 158~400) 바깥
-    { x: 450, z: 130, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
+    { x: 245, z: 40, w: 30, d: 14, h: 120, c: ['#7fa6c9', '#5d82a6'], ry: 0.5 },   // Hancock 풍(놀이공원은 남쪽 z 128~370, x ±112)
+    { x: -240, z: -50, w: 26, d: 26, h: 105, c: ['#a6a59c', '#7f7e76'], top: true },  // Prudential 풍
+    { x: -150, z: 200, w: 22, d: 22, h: 80, c: ['#8fb3cf', '#6c90ad'] },
+    { x: 160, z: 210, w: 24, d: 20, h: 70, c: ['#b8b2a6', '#958f83'] },
+    { x: 260, z: -170, w: 22, d: 22, h: 95, c: ["#86a8c4", "#6587a3"] },
+    { x: 270, z: 150, w: 26, d: 18, h: 75, c: ['#9db7cc', '#7895ad'] },
     { x: -170, z: 60, w: 22, d: 22, h: 60, c: ['#a9a59a', '#86827a'] },
     { x: 130, z: -210, w: 20, d: 20, h: 55, c: ['#b5ae9f', '#928b7d'] },
   ];

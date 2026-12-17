@@ -4,18 +4,18 @@ import { PARK } from './map.js';
 
 export const FRONT_X = PARK.x1 + 24.5, FRONT_Z = PARK.z1 + 24.5; // 빌딩 앞면(인도 5 + 차도 14 + 인도 5 + 0.5)
 export const ROW = { N: [-170, 170], S: [-170, 170], W: [-FRONT_Z, FRONT_Z], E: [-FRONT_Z, FRONT_Z] };
-export const LOTS = [
+export const LOTS = [ // 직접 만든 건물은 모두 북쪽 줄(의회 State House 를 가운데로), 서·동은 기본 건물, 남쪽은 놀이공원 통로
+  { side: 'N', id: 'library', a: -142, b: -100 }, // 도서관 42m
+  { side: 'N', id: 'bowling', a: -100, b: -72 },
+  { side: 'N', id: 'florist', a: -64, b: -52 },
+  { side: 'N', id: 'cafe', a: -52, b: -32 },
   { side: 'N', id: 'state', a: -23, b: 23 },
   { side: 'N', id: 'restaurant', a: 30, b: 60 },
-  { side: 'N', id: 'florist', a: -64, b: -52 },
-  { side: 'N', id: 'bowling', a: -100, b: -72 },
   { side: 'N', id: 'spa', a: 64, b: 100 }, // KOREAN SPA(spa.js), 36m
-  { side: 'S', id: 'cafe', a: -130, b: -110 },
-  { side: 'S', id: 'workshop', a: -110, b: -90 },
-  { side: 'S', id: 'library', a: 12, b: 54 },
-  { side: 'W', id: 'aquarium', a: -17, b: 17 },
+  { side: 'N', id: 'aquarium', a: 100, b: 135 }, // 아쿠아리움 35m
+  { side: 'N', id: 'workshop', a: 135, b: 155 },
   { side: 'E', id: 'church', a: -53, b: -39 },
-  { side: 'E', id: 'amuse', a: -11, b: 11 }, // 놀이공원 통로(amuse.js): 건물 없이 뚫린 길
+  { side: 'S', id: 'amuse', a: -11, b: 11 }, // 놀이공원 통로(amuse.js, 공원 남쪽): 건물 없이 뚫린 길
 ];
 export const lot = (id) => LOTS.find((l) => l.id === id);
 export const lotMid = (id) => { const l = lot(id); return (l.a + l.b) / 2; };

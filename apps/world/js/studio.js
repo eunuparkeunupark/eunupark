@@ -14,7 +14,7 @@ import { makeAvatar } from './avatar.js';
 import { cafeInside, CAFE } from './cafe.js';
 import { lotMid } from './lots.js';
 
-const BZ = PARK.z1 + 24, Z0 = BZ + 0.5;
+const BZ = PARK.z1 + 24, Z0 = -(BZ + 0.5), SG = 1, RY = 0; // 북쪽 줄(앞면이 +z 공원): SG 1·RY 0 (남쪽 줄이면 Z0 = BZ + 0.5, SG -1, RY π)
 const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
 // 겉벽은 구획 경계에서 LI 만큼 안쪽(옆 건물 벽과 같은 평면에서 겹치지 않게). 옆벽은 앞벽 뒤에서 시작하고 뒷벽은 옆벽 사이에 끼워 모서리 끝면이 앞면과 겹치지 않게
 const LI = 0.03;
@@ -26,9 +26,9 @@ const COLORS = ['#1a1a1a', '#ffffff', '#e0301e', '#f28c28', '#f2c230', '#3fae4a'
 const SIZES = [0.008, 0.02, 0.045], ERASE = -1, PAPER = '#fbf8f1';
 const CW3 = 288, CH3 = 360, CWD = 600, CHD = 750; // 3D 캔버스 / 패널 캔버스
 
-const toW = (b, lx, lz) => ({ x: b.x - lx, z: Z0 - lz });
-const toL = (b, x, z) => ({ lx: b.x - x, lz: Z0 - z });
-const rectW = (b, lx0, lx1, lz0, lz1) => ({ x0: b.x - lx1, x1: b.x - lx0, z0: Z0 - lz1, z1: Z0 - lz0 });
+const toW = (b, lx, lz) => ({ x: b.x + SG * lx, z: Z0 + SG * lz });
+const toL = (b, x, z) => ({ lx: SG * (x - b.x), lz: SG * (z - Z0) });
+const rectW = (b, lx0, lx1, lz0, lz1) => { const a = toW(b, lx0, lz0), c = toW(b, lx1, lz1); return { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) }; };
 
 const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
@@ -300,10 +300,10 @@ export function buildStudios(statics, scene) {
   const out = { seats: [], rects: [], colliders: [], labels: [], easels: new Map() };
   const rooms = [];
   for (const [bi, b] of STUDIOS.entries()) {
-    const ext = new THREE.Group(); ext.position.set(b.x, 0, Z0); ext.rotation.y = Math.PI; statics.add(ext);
+    const ext = new THREE.Group(); ext.position.set(b.x, 0, Z0); ext.rotation.y = RY; statics.add(ext);
     if (b.kind === 'cafe') cafeExterior(ext, b); else workshopExterior(ext, b);
     // 안: 직접 만든 덩어리(그림자 받지 않음), 멀면 숨김
-    const room = new THREE.Group(); room.position.set(b.x, 0, Z0); room.rotation.y = Math.PI; room.name = 'studio-' + b.kind; scene.add(room);
+    const room = new THREE.Group(); room.position.set(b.x, 0, Z0); room.rotation.y = RY; room.name = 'studio-' + b.kind; scene.add(room);
     const inner = new THREE.Group(); room.add(inner);
     interior(inner, b.kind);
     // 열린 문짝(안쪽으로 젖혀 벽에 붙음), 카페는 유리 달린 호두나무 문
@@ -314,7 +314,7 @@ export function buildStudios(statics, scene) {
     const wood = M('#8a6a44', { rough: 0.7 }), dark = M('#3a2716', { rough: 0.7 }), easW = M('#b08155', { rough: 0.7 });
     let cafe = null;
     if (b.kind === 'cafe') {
-      cafe = cafeInside(inner, { W, IW: W - 0.42, bx, cyl, M, tex, toW: (lx, lz) => toW(b, lx, lz), mkAvatar: makeAvatar });
+      cafe = cafeInside(inner, { W, IW: W - 0.42, bx, cyl, M, tex, toW: (lx, lz) => toW(b, lx, lz), RY, mkAvatar: makeAvatar });
       out.seats.push(...cafe.seats); out.colliders.push(...cafe.colliders);
       const c = toW(b, 0, -D / 2); cafe.near = (x, z) => Math.hypot(x - c.x, z - c.z) < 30;
       out.cafe = cafe;
@@ -338,7 +338,7 @@ export function buildStudios(statics, scene) {
         const holder = new THREE.Group(); holder.position.set(ex, 0, ez); holder.rotation.y = ery; room.add(holder);
         plane.position.set(0, 1.17, 0.016); plane.rotation.x = -0.06; holder.add(plane);
         const id = `st:${bi}:${pi}:${si}`, w = toW(b, lx, lz);
-        out.seats.push({ id, x: w.x, z: w.z, ry: ry + Math.PI, out: -0.8, studio: true });
+        out.seats.push({ id, x: w.x, z: w.z, ry: ry + RY, out: -0.8, studio: true });
         out.easels.set(id, { id, cv, x: cx2, tex: ct, partner: `st:${bi}:${pi}:${1 - si}`, b: bi, occ: null, wx: toW(b, ex, ez) });
         const cw = toW(b, lx - f[0] * 0.08, lz - f[1] * 0.08); out.colliders.push({ x: cw.x, z: cw.z, r: 0.3, bench: true });
         const ew = toW(b, ex, ez); out.colliders.push({ x: ew.x, z: ew.z, r: 0.32 });
@@ -373,7 +373,7 @@ export function buildStudios(statics, scene) {
     for (const b of STUDIOS) { const L = toL(b, x, z); if (b.open && L.lz < -0.45 && L.lz > -D && Math.abs(L.lx) < W) { const r = rectW(b, -(W - 0.55), W - 0.55, -(D - 0.6), -0.6); return { ...r, ceil: CEIL - 0.2 }; } }
     return null;
   };
-  out.showNear = (cx, cz) => { for (const [i, r] of rooms.entries()) r.visible = Math.hypot(cx - STUDIOS[i].x, cz - (Z0 + D / 2)) < 80; };
+  out.showNear = (cx, cz) => { for (const [i, r] of rooms.entries()) r.visible = Math.hypot(cx - STUDIOS[i].x, cz - (Z0 - SG * D / 2)) < 80; };
   return out;
 }
 

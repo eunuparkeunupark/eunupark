@@ -10,6 +10,7 @@ import { mk } from './gfx.js';
 import { Q } from './quality.js';
 import { NOW } from './daytime.js';
 import { M, tex, glowTex } from './bkit.js';
+import { amLV } from './amlayout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -128,7 +129,7 @@ export const OPEN = -2.1;
 
 function nearest(seats, taken, px, pz) {
   let best = null, bd = 1e9; const p = new THREE.Vector3();
-  seats.forEach((s, i) => { if (taken(i)) return; s.getWorldPosition(p); const d = Math.hypot(p.x - px, p.z - pz); if (d < bd) { bd = d; best = i; } });
+  seats.forEach((s, i) => { if (taken(i)) return; amLV(s.getWorldPosition(p)); const d = Math.hypot(p.x - px, p.z - pz); if (d < bd) { bd = d; best = i; } });
   return best;
 }
 
@@ -238,7 +239,7 @@ export function carousel(add, scene, cx, cz) {
       if (u != null && d < 45 && snd?.musicBox) { const beat = Math.floor(now / 1000 / 0.42); if (beat !== lastBeat) { lastBeat = beat; snd.musicBox(cx, 3, cz, beat); } }
     },
     pick: (taken, px, pz) => nearest(seats, taken, px, pz),
-    exit(i) { const p = new THREE.Vector3(); seats[i].getWorldPosition(p); const a = Math.atan2(p.x - cx, p.z - cz); return { x: cx + Math.sin(a) * (R + 2.6), z: cz + Math.cos(a) * (R + 2.6), ry: a }; },
+    exit(i) { const p = new THREE.Vector3(); amLV(seats[i].getWorldPosition(p)); const a = Math.atan2(p.x - cx, p.z - cz); return { x: cx + Math.sin(a) * (R + 2.6), z: cz + Math.cos(a) * (R + 2.6), ry: a }; },
     arms: () => 'ride',
   };
   return out;
@@ -588,7 +589,7 @@ export function dropTower(add, scene, cx, cz) {
       lastU = s.u;
     },
     pick: (taken, px, pz) => nearest(seats, taken, px, pz),
-    exit(i) { const p = new THREE.Vector3(); seats[i].getWorldPosition(p); const a = Math.atan2(p.x - cx, p.z - cz); return { x: cx + Math.sin(a) * 4.8, z: cz + Math.cos(a) * 4.8, ry: a }; },
+    exit(i) { const p = new THREE.Vector3(); amLV(seats[i].getWorldPosition(p)); const a = Math.atan2(p.x - cx, p.z - cz); return { x: cx + Math.sin(a) * 4.8, z: cz + Math.cos(a) * 4.8, ry: a }; },
     arms(i, now, t0) { const s = state(now, t0); return s.fall || s.top ? 'rideUp' : 'ride'; },
     // 탄 사람 화면 흔들림·바람(0..1): 낙하 속도에 비례, 브레이크 순간 가장 셈
     rush(now, t0) { const s = state(now, t0); if (!s.fall) return 0; return Math.min(1, (s.v || 0) / VF) * (s.u >= T3 ? 1.3 : 1); },

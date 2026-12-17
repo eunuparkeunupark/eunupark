@@ -5,7 +5,7 @@
 //     1층 앞은 열람실(긴 열람 탁자·초록 갓 스탠드·의자, 사서 데스크, 라운지 암체어), 가운데는 뒤로 오르는 책장계단 4단(#AE9765, 앞면은 책장,
 //     단마다 둥근 쿠션 소파 열: 노랑·초록·주황·파랑·검정·분홍), 가운데 통로 계단으로 올라 2층 뒤 복도로 이어짐.
 //     2층: 흰 ㄷ자 복도(양옆·뒤) + 흰 난간, 벽 책장 위까지 + 바퀴 달린 사다리. 높은 천장 들보 + 큰 펜던트.
-// 좌표: bkit frame(rot 1): local 앞면 z=0, 안쪽 -z, 세계 = (x - lx, Z0 - lz).
+// 좌표: bkit frame(rot 0, 북쪽 줄): local 앞면 z=0, 안쪽 -z, 세계 = (x + lx, Z0 + lz).
 import * as THREE from 'three';
 import { PARK } from './map.js';
 import { flatten } from './aquarium.js';
@@ -21,8 +21,9 @@ const TIERS = Array.from({ length: NT }, (_, i) => [T0 - i * TD, T0 - (i + 1) * 
 const TEND = T0 - NT * TD;
 const AIS = 1.1, STEP_N = 20, STEP_R = F2 / STEP_N, STEP_RUN = (T0 - TEND) / STEP_N; // 가운데 통로 계단
 const DOOR = 1.5, DH = 3.6;
-const LIB = { x: lotMid('library'), Z0: PARK.z1 + 24.5 };
-const Fm = frame({ x: LIB.x, Z0: LIB.Z0, rot: 1, W, D, doors: [{ lx: 0, hw: DOOR }], ceil: CE - 0.2 });
+const LIB = { x: lotMid('library'), Z0: -(PARK.z1 + 24.5) }; // 북쪽 줄(앞면이 공원 +z)
+const Fm = frame({ x: LIB.x, Z0: LIB.Z0, rot: 0, W, D, doors: [{ lx: 0, hw: DOOR }], ceil: CE - 0.2 });
+const LIBC = Fm.toW(0, -D / 2);
 const BOOK = ['#CC0000', '#0B5394', '#F1C232', '#F3F3F3', '#6AA84F', '#999999', '#E69138', '#3a2a1a'];
 const LITE = Q.touch || Q.tier === 'low';
 
@@ -369,10 +370,10 @@ function fillBooks(room, shelves) {
 }
 
 export function buildLibrary(statics, scene) {
-  const ext = new THREE.Group(); ext.position.set(LIB.x, 0, LIB.Z0); ext.rotation.y = Math.PI; statics.add(ext);
-  const dyn = new THREE.Group(); dyn.position.copy(ext.position); dyn.rotation.y = Math.PI; scene.add(dyn);
+  const ext = new THREE.Group(); ext.position.set(LIB.x, 0, LIB.Z0); ext.rotation.y = Fm.ryW(0); statics.add(ext);
+  const dyn = new THREE.Group(); dyn.position.copy(ext.position); dyn.rotation.y = Fm.ryW(0); scene.add(dyn);
   const ex = exterior(ext, dyn);
-  const room = new THREE.Group(); room.position.copy(ext.position); room.rotation.y = Math.PI; room.name = 'library'; scene.add(room);
+  const room = new THREE.Group(); room.position.copy(ext.position); room.rotation.y = Fm.ryW(0); room.name = 'library'; scene.add(room);
   const inner = new THREE.Group(); room.add(inner);
   const inn = interior(inner);
   const flat = flatten(inner); room.remove(inner); room.add(flat);
@@ -396,13 +397,13 @@ export function buildLibrary(statics, scene) {
   const lights = [];
   if (Q.lamps > 0) for (const [lx, y, lz] of [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]]) { const l = new THREE.PointLight('#ffa654', 0, 22, 1.5); const w = Fm.toW(lx, lz); l.position.set(w.x, y, w.z); scene.add(l); lights.push(l); }
   let open = 0;
-  out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - LIB.x, cz - (LIB.Z0 + D / 2)) < 100; };
+  out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - LIB.x, cz - LIBC.z) < 100; };
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.8 && Math.abs(L.lz) < 2.8 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 5);
     for (const { L: lf, s } of ex.leaves) lf.position.x = s * (DOOR / 2 + open * (DOOR - 0.15));
     gm.opacity = 0.7 + 0.3 * (NOW.night || 0);
-    const near = room.visible && P && Math.hypot(P.x - LIB.x, P.z - (LIB.Z0 + D / 2)) < 30; for (const l of lights) l.intensity = near ? 16 : 0;
+    const near = room.visible && P && Math.hypot(P.x - LIB.x, P.z - LIBC.z) < 30; for (const l of lights) l.intensity = near ? 16 : 0;
   };
   return out;
 }
