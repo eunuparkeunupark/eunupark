@@ -8,7 +8,7 @@
   var tools = document.getElementById('ttools'), back = document.getElementById('tback');
   // every box on the same row (depth) has the same size; boxes get narrower further down
   var ROW_W = [380, 300, 210, 168, 138, 118], ROW_H = [80, 84, 88, 76, 62, 54], ROW_GAP = [60, 56, 60, 56, 50, 50];
-  var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 420, MINI_H = 350, SEL_MIN_W = 240;
+  var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 780, MINI_COLS = 6, SEL_MIN_W = 240;
   var FS_MIN = 0.7, FS_MAX = 1.6;
   var MEMO_H = 56;   // three small lines under the title when the memo switch is on
   var TOP = 64, LEFT = 24, FLOOR_GAP = 90;
@@ -70,7 +70,7 @@
     return sw;
   }
   function place(n, d, left) {
-    if (n.v === 'mini') { pos[n.id] = { x: left, y: rowY(d), w: MINI_W, h: MINI_H, d: d, mini: 1 }; return MINI_W; }
+    if (n.v === 'mini') { var mh = miniH(); pos[n.id] = { x: left, y: rowY(d), w: MINI_W, h: mh, d: d, mini: 1 }; return MINI_W; }
     var own = clamp(ROW_W, d), ks = kids(n), cx = left;
     ks.forEach(function (c, i) {
       if (i) {
@@ -93,19 +93,28 @@
     return '<div class="tt"' + (s ? ' contenteditable="true" data-f="t"' : '') + '>' + esc(t) + '</div>';
   }
 
+  // Platform preview: one card per service (no genre groups), coloured header + memo lines
+  function services() {
+    var out = [];
+    (APP.table ? APP.table() : []).forEach(function (g) { g.items.forEach(function (it) { out.push(it); }); });
+    return out;
+  }
+  function memoLines(m) {
+    return String(m || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+  }
+  function miniH() {
+    var sv = services(), rows = Math.max(1, Math.ceil(sv.length / MINI_COLS)), most = 0;
+    sv.forEach(function (it) { most = Math.max(most, Math.min(6, memoLines(it.m).length)); });
+    return 62 + rows * (34 + Math.max(2, most) * 15 + 12) + (rows - 1) * 10;
+  }
   function miniHTML() {
-    var tab = APP.table ? APP.table() : [];
-    var cells = tab.map(function (g) {
-      var live = g.items.filter(function (it) { return it.u && (it.c || it.q); });
-      var dots = g.items.map(function (it) { return '<i style="background:' + esc(it.u && (it.c || it.q) ? (it.c || it.q) : '#d4d4d4') + '"></i>'; }).join('');
-      var names = live.slice(0, 2).map(function (it) {
-        var m = /^(Why)(.+)$/.exec(it.n);
-        return '<span class="ln">' + (m ? esc(m[1]) + '<b style="color:' + esc(it.c || it.q) + '">' + esc(m[2]) + '</b>' : esc(it.n)) + '</span>';
-      }).join('');
-      return '<div class="mc" style="--sc:' + esc(g.color || '#eee') + '"><div class="mn">' + esc(g.name) + '<em>' + g.items.length + '</em></div>' +
-        '<div class="md">' + dots + '</div>' + names + '</div>';
+    var cards = services().map(function (it) {
+      var col = it.c || it.q || it.p || '#9e9e9e', priv = !it.c && !!it.q;
+      var lines = memoLines(it.m).slice(0, 6).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+      return '<div class="mc' + (it.u ? ' live' : '') + (priv ? ' priv' : '') + '" style="--sc:' + esc(col) + '">' +
+        '<div class="mn">' + esc(it.n) + '</div><div class="mb">' + lines + '</div></div>';
     }).join('');
-    return '<div class="mh"><span class="ml"><b>Platform</b></span></div><div class="mg">' + cells + '</div>';
+    return '<div class="mh"><span class="ml"><b>Platform</b></span></div><div class="mg">' + cards + '</div>';
   }
 
   function headHTML(id) {

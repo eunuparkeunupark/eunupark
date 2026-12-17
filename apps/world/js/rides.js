@@ -252,21 +252,51 @@ function taper(curve, seg, rad, rf) {
   for (let i = 0; i <= seg; i++) { curve.getPointAt(i / seg, c); const r = rf(i / seg); for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;
 }
-export function viking(add, scene, cx, cz) {
-  // 2배 크기 용 배: 팔 22.8m, ±110° 까지 흔들림(9초 주기), 60초 운행
-  const m = mats(), K = 2.0, PY = 14.4 * K, L = 11.4 * K, PER = 9.0, AMP = 1.92;
-  const fr = new THREE.Group(); fr.position.set(cx, 0, cz); fr.scale.setScalar(K); add(fr);
-  for (const sz of [-2.7, 2.7]) {
-    for (const sx of [-7.2, 7.2]) { rod(fr, V(sx, 0, sz * 1.5), V(0, 14.4, sz), 0.32, m.black, 12); fr.add(put(mk(new THREE.BoxGeometry(1.4, 0.4, 1.4), m.conc), { position: V(sx, 0.2, sz * 1.5) })); }
-    for (const f of [0.3, 0.6]) { const y = 14.4 * f, w = 7.2 * (1 - f); rod(fr, V(-w, y, sz * (1.5 - 0.5 * f)), V(w, y, sz * (1.5 - 0.5 * f)), 0.14, m.black); }
-    fr.add(put(mk(new THREE.CylinderGeometry(0.75, 0.75, 0.9, 16), m.black), { position: V(0, 14.4, sz), rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
+// 바이킹 흔들기 프로그램(운행 u초 → 각도, 펼친 각이라 360° 를 넘어도 이어짐): 점점 크게 흔들다(149°) → 꼭대기를 넘어 한 바퀴
+// → 크게 한 번 되돌아 → 두 바퀴 연속 → 잦아들며 제자리(6π). 꼭짓점 사이 각속도 = √(sin 포락선) × (2.4 + cos θ)/3.4
+// (끝에서 멈추고, 바닥에서 가장 빠르고, 꼭대기에서 살짝 느려져 매달리는 느낌), 최고 1.45 rad/s(바닥에서 자리 약 34 m/s).
+const VK_SEG = [0.9, -1.6, 2.2, -2.6, 2 * Math.PI + 2.4, 2 * Math.PI - 2.2, 6 * Math.PI + 2.2, 6 * Math.PI - 1.6, 6 * Math.PI + 0.8, 6 * Math.PI];
+const VK = (() => {
+  const segs = []; let t = 0.6, a0 = 0; const N = 240;
+  for (const a1 of VK_SEG) {
+    const d = a1 - a0, ws = [];
+    for (let i = 0; i <= N; i++) { const f = i / N; ws.push(Math.sqrt(Math.max(1e-6, Math.sin(Math.PI * f))) * (2.4 + Math.cos(a0 + d * f)) / 3.4); }
+    const k = Math.min(1.45, 0.6 + 0.4 * Math.abs(d)) / Math.max(...ws), tt = new Float32Array(N + 1);
+    for (let i = 1; i <= N; i++) tt[i] = tt[i - 1] + Math.abs(d) / N / (k * Math.max(0.02, (ws[i] + ws[i - 1]) / 2));
+    segs.push({ t0: t, a0, d, tt }); t += tt[N]; a0 = a1;
   }
-  rod(fr, V(0, 14.4, -3.2), V(0, 14.4, 3.2), 0.28, m.steel, 14);
-  for (const sz of [-1, 1]) {
-    fr.add(put(mk(new THREE.BoxGeometry(10, 1.1, 1.7), m.deck), { position: V(0, 0.55, sz * 3.4) }));
-    for (let k = 0; k < 4; k++) fr.add(put(mk(new THREE.BoxGeometry(1.4, 0.275 * (k + 1), 0.4), m.conc), { position: V(-5.7, 0.1375 * (k + 1), sz * (4.05 - k * 0.4)) }));
-    for (let k = -4.5; k <= 4.5; k += 0.5) fr.add(put(mk(new THREE.CylinderGeometry(0.03, 0.03, 1, 6), m.gold), { position: V(k, 1.6, sz * 4.2) }));
-    fr.add(put(mk(new THREE.BoxGeometry(9.2, 0.06, 0.06), m.gold), { position: V(0, 2.1, sz * 4.2) }));
+  return { segs, end: t };
+})();
+export const VK_RUN = VK.end + 0.8;
+export function vikingAngle(u) {
+  if (u == null || u <= 0.6) return 0;
+  for (const g of VK.segs) {
+    const tt = g.tt, N = tt.length - 1, e = u - g.t0; if (e > tt[N]) continue;
+    let lo = 0, hi = N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tt[mid] <= e) lo = mid; else hi = mid; }
+    const f = (lo + (e - tt[lo]) / Math.max(1e-6, tt[hi] - tt[lo])) / N; return g.a0 + g.d * f;
+  }
+  return VK_SEG[VK_SEG.length - 1];
+}
+export function viking(add, scene, cx, cz) {
+  // 2.3배 크기 용 배: 축 27.6m, 배 바닥이 땅 바로 위, 남쪽 승강장(높이 3.6m)에 계단으로 올라가 배 옆에서 Shift.
+  // 흔들기는 vikingAngle: 149°까지 → 한 바퀴 → 두 바퀴. 다리는 배 날개 밖(축에서 z ±4, 땅에서 ±5.2)으로 벌려 돌아도 안 닿음.
+  const m = mats(), K = 2.3, PYu = 12, PY = PYu * K;
+  const fr = new THREE.Group(); fr.position.set(cx, 0, cz); fr.scale.setScalar(K); add(fr);
+  for (const sz of [-4, 4]) {
+    for (const sx of [-7.2, 7.2]) { rod(fr, V(sx, 0, sz * 1.3), V(0, PYu, sz), 0.32, m.black, 12); fr.add(put(mk(new THREE.BoxGeometry(1.4, 0.4, 1.4), m.conc), { position: V(sx, 0.2, sz * 1.3) })); }
+    for (const f of [0.3, 0.6]) { const y = PYu * f, w = 7.2 * (1 - f); rod(fr, V(-w, y, sz * (1.3 - 0.3 * f)), V(w, y, sz * (1.3 - 0.3 * f)), 0.14, m.black); }
+    fr.add(put(mk(new THREE.CylinderGeometry(0.75, 0.75, 0.9, 16), m.black), { position: V(0, PYu, sz), rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
+  }
+  rod(fr, V(0, PYu, -4.5), V(0, PYu, 4.5), 0.28, m.steel, 14);
+  // 승강장(세계 크기): 배 남쪽 z +7.0~9.6, 높이 3.6 + 남쪽 계단 + 바깥 난간(계단 자리만 비움) + 안쪽 낮은 난간
+  { const dg = new THREE.Group(); dg.position.set(cx, 0, cz); add(dg); const DY = 3.6;
+    dg.add(put(mk(new THREE.BoxGeometry(22, 0.3, 2.6), m.deck), { position: V(0, DY - 0.15, 8.3) }));
+    for (const x of [-10.5, -5, 5, 10.5]) for (const z of [7.2, 9.4]) dg.add(put(mk(new THREE.BoxGeometry(0.3, DY - 0.3, 0.3), m.black), { position: V(x, (DY - 0.3) / 2, z) }));
+    for (let k = 0; k < 12; k++) { const h = DY * (1 - (k + 0.5) / 12); dg.add(put(mk(new THREE.BoxGeometry(4, 0.12, 0.55), m.conc), { position: V(0, h - 0.06, 9.6 + (k + 0.5) * (6.4 / 12)) })); dg.add(put(mk(new THREE.BoxGeometry(4, h - 0.12, 0.1), m.black), { position: V(0, (h - 0.12) / 2, 9.6 + (k + 1) * (6.4 / 12)) })); }
+    for (const sx of [-2.05, 2.05]) rod(dg, V(sx, DY + 1.0, 9.6), V(sx, 1.0, 16), 0.04, m.steel, 6);
+    for (const [x0, x1] of [[-11, -2.05], [2.05, 11]]) { rod(dg, V(x0, DY + 1.0, 9.6), V(x1, DY + 1.0, 9.6), 0.04, m.gold, 6); for (let x = x0; x <= x1 + 0.01; x += 1.5) rod(dg, V(x, DY, 9.6), V(x, DY + 1.0, 9.6), 0.025, m.gold, 5); }
+    rod(dg, V(-11, DY + 0.75, 7.05), V(11, DY + 0.75, 7.05), 0.045, m.gold, 6); for (let x = -11; x <= 11.01; x += 2.2) rod(dg, V(x, DY, 7.05), V(x, DY + 0.75, 7.05), 0.03, m.gold, 5);
+    for (const sx of [-11, 11]) rod(dg, V(sx, DY + 1.0, 7.05), V(sx, DY + 1.0, 9.6), 0.04, m.gold, 6);
   }
   const ship = new THREE.Group(); const hullY = -11.4;
   const plank = tex(512, 256, (x, w, h) => { x.fillStyle = '#5e2f22'; x.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 21) { x.fillStyle = `rgba(0,0,0,${0.2 + (y % 42 ? 0.05 : 0)})`; x.fillRect(0, y, w, 2); for (let k = 0; k < 6; k++) { x.fillStyle = 'rgba(255,200,150,.06)'; x.fillRect((k * 97 + y * 3) % w, y + 4, 60, 3); } } for (let i = 0; i < 20; i++) { x.fillStyle = 'rgba(30,10,5,.5)'; x.beginPath(); x.arc((i * 61) % w, 10 + (i * 37) % h, 2, 0, TAU); x.fill(); } }, [2, 1]);
@@ -293,7 +323,7 @@ export function viking(add, scene, cx, cz) {
     }
     ship.add(put(mk(new THREE.BoxGeometry(14, 0.07, 0.04), trim), { position: V(0, hullY - 0.05, sz * 2.08) }));
     // 날개: 손가락 뼈 셋 + 붉은 막, 배 옆구리에서 위·뒤로 펼침
-    const wg = new THREE.Group(); wg.position.set(-0.6, hullY + 1.3, sz * 2.15); wg.rotation.set(sz * -0.55, 0, 0); ship.add(wg);
+    const wg = new THREE.Group(); wg.position.set(-0.6, hullY + 1.3, sz * 2.15); wg.rotation.set(sz * -0.25, 0, 0); ship.add(wg);
     const tips = [V(-1.6, 2.9, 0), V(-3.4, 2.3, 0), V(-4.6, 1.1, 0), V(-4.9, 0, 0)];
     const ws = new THREE.Shape(); ws.moveTo(1.2, 0); ws.lineTo(0.6, 2.2); ws.lineTo(tips[0].x, tips[0].y); ws.quadraticCurveTo(-2.2, 2.0, tips[1].x, tips[1].y); ws.quadraticCurveTo(-3.6, 1.3, tips[2].x, tips[2].y); ws.quadraticCurveTo(-4.2, 0.4, tips[3].x, tips[3].y); ws.closePath();
     wg.add(put(mk(new THREE.ShapeGeometry(ws, 10), memb), { scale: V(1, 1, sz) }));
@@ -355,14 +385,11 @@ export function viking(add, scene, cx, cz) {
   live.add(mergeGroup(ship, 'live-viking-ship'));
   const bl = []; for (let i = 0; i < 22; i++) { const f = i / 21; for (const z of [2.15, -2.15]) bl.push(V(-7 + f * 14, hullY + 1.32 + Math.pow(Math.abs(f - 0.5) * 2, 2.2) * 1.5, z)); }
   const lights = bulbs(bl, 0.45, '#ffe7a8'); live.add(lights);
-  const out = { id: 'vk', name: '바이킹', seats, center: { x: cx, z: cz }, B: 15, RUN: 60, K };
-  const th = (now, t0) => {
-    const u = runU(out, now, t0); if (u == null) return 0;
-    const env = sm(0, 20, u) * (1 - sm(out.RUN - 15, out.RUN, u));
-    return AMP * env * Math.sin((u / PER) * TAU);
-  };
+  const out = { id: 'vk', name: '바이킹', seats, center: { x: cx, z: cz }, B: 15, RUN: VK_RUN, K };
+  const th = (now, t0) => vikingAngle(runU(out, now, t0));
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   out.angle = th;
-  let prevSide = 0;
+  let prevSide = 0, prevTop = false;
   Object.assign(out, {
     pose(now, t0) {
       live.rotation.z = th(now, t0);
@@ -370,14 +397,18 @@ export function viking(add, scene, cx, cz) {
     },
     update(now, dt, cam, snd, riding, t0) {
       lights.material.opacity = 0.35 + 0.65 * NOW.lamp;
-      const a = th(now, t0), side = Math.sign(a) * (Math.abs(a) > 1.0 ? 1 : 0);
-      if (side && side !== prevSide && snd && Math.hypot(cam.x - cx, cam.z - cz) < 80) { snd.whoosh?.(cx + side * 20, 10, cz, true); if (Math.abs(a) > 1.2) snd.screams?.(cx + side * 20, 24, cz, 4, riding ? 1.3 : 0.8); }
-      prevSide = side;
+      const a = wrap(th(now, t0)), side = Math.sign(a) * (Math.abs(a) > 1.0 ? 1 : 0), top = Math.abs(a) > 2.7;
+      if (snd && Math.hypot(cam.x - cx, cam.z - cz) < 90) {
+        if (side && side !== prevSide) { snd.whoosh?.(cx + side * 22, 12, cz, true); if (Math.abs(a) > 1.2) snd.screams?.(cx + side * 22, 28, cz, 5, riding ? 1.4 : 0.9); }
+        if (top && !prevTop) { snd.whoosh?.(cx, PY + 22, cz, true); snd.screams?.(cx, PY + 24, cz, 6, riding ? 1.5 : 1); }
+      }
+      prevSide = side; prevTop = top;
     },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },
-    exit(i) { const s = i % 4, side = s < 2 ? -1 : 1; return { x: cx + (Math.floor(i / 4) - 2.5) * 3.2, z: cz + side * 9.6, ry: side > 0 ? 0 : Math.PI }; },
-    arms(i, now, t0) { return Math.abs(th(now, t0)) > 0.8 ? 'rideUp' : 'ride'; },
-    rush(now, t0) { const a = th(now, t0); return Math.max(0, Math.abs(a) - 1.2) * 0.4; },
+    // 승강장으로 내림(자리 x 그대로, 배 남쪽)
+    exit(i) { const rx = rowX[Math.floor(i / 4)] * K; return { x: cx + Math.max(-9.5, Math.min(9.5, rx)), z: cz + 8.3, ry: 0 }; },
+    arms(i, now, t0) { const a = wrap(th(now, t0)); return Math.abs(a) > 0.8 ? 'rideUp' : 'ride'; },
+    rush(now, t0) { const u = runU(out, now, t0); if (u == null) return 0; const w = Math.abs(vikingAngle(u + 0.05) - vikingAngle(u - 0.05)) / 0.1; return Math.min(1, w / 3.2); },
   });
   return out;
 }
@@ -485,7 +516,7 @@ export function ferris(add, scene, cx, cz) {
     },
     update() { lights.material.opacity = 0.3 + 0.7 * NOW.lamp; lamp.material.opacity = 0.2 + 0.8 * NOW.lamp; },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },
-    exit() { return { x: cx - 8.6, z: cz + (Math.random() - 0.5) * 3, ry: -Math.PI / 2 }; },
+    exit(i) { return { x: cx - 3.6, z: cz + ((i & 1) ? 1.6 : -1.6), ry: -Math.PI / 2 }; }, // 승강장 위
     arms: () => null,
   });
   return out;

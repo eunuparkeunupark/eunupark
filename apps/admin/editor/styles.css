@@ -296,14 +296,13 @@ body.tdrag, body.tdrag * { cursor: grabbing !important; user-select: none; }
 .mh { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
 .ml { font-family: 'Outfit', system-ui, sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.02em; color: #000; }
 .ml b { color: color-mix(in srgb, var(--cat), #000 40%); font-weight: 700; }
-.mg { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 6px; }
-.mc { background: color-mix(in srgb, var(--sc) 55%, #fff); border-radius: 9px; padding: 7px 7px 6px; overflow: hidden; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.mn { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 700; color: #222; white-space: nowrap; }
-.mn em { font-style: normal; font-weight: 600; font-size: 11px; color: rgba(0,0,0,.4); }
-.md { display: flex; flex-wrap: wrap; gap: 3px; }
-.md i { width: 7px; height: 7px; border-radius: 50%; }
-.ln { font-family: 'Outfit', system-ui, sans-serif; font-size: 13px; font-weight: 700; color: #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ln b { font-weight: 700; }
+.mg { flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px; align-content: start; }
+.mc { background: #fff; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 3px 10px rgba(0,0,0,.06); border: 1px solid #ececec; }
+.mn { background: var(--sc); color: #fff; font-family: 'Montserrat', 'Outfit', system-ui, sans-serif; font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; text-align: center; padding: 8px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc:not(.live) .mn { opacity: .75; }
+.mc.priv .mn { background: repeating-linear-gradient(135deg, var(--sc) 0 7px, color-mix(in srgb, var(--sc), #fff 22%) 7px 14px); }
+.mb { padding: 7px 9px 8px; font-size: 11.5px; line-height: 15px; color: #333; overflow: hidden; }
+.mb div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* back to the tree from the table */
 .tblback { position: fixed; top: 8px; left: 120px; z-index: 20; height: 30px; padding: 0 12px; border: 1px solid #e3e3e3; border-radius: 8px; background: #fff; font: 500 13px 'Inter', system-ui, sans-serif; cursor: pointer; }

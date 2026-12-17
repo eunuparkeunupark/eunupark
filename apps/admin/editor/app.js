@@ -39,7 +39,7 @@
         var lk = g.id + ':label', items = [];
         for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
           var n = get(g.id, i, 'n');
-          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') || get(g.id, i, 'q') ? svcUrl(n) : '', c: get(g.id, i, 'c'), q: get(g.id, i, 'q') });
+          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') || get(g.id, i, 'q') ? svcUrl(n) : '', c: get(g.id, i, 'c'), q: get(g.id, i, 'q'), p: get(g.id, i, 'p') });
         }
         out.push({ gid: g.id, name: st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, color: st.v[lk + '|color'] || g.color, items: items });
       });

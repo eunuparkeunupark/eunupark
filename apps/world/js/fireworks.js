@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { NOW } from './daytime.js';
 import { LOW } from './rides.js';
 
-const PADS = [[531, -38], [533, 0], [531, 38]];
+const PADS = [[410, -40], [412, 0], [410, 40]]; // 동쪽 울타리 바로 밖
 const SLOT = 700, RISE = 1.7, WIN = 8000;
 const hash = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; };
 const PAL = [['#ff3b3b', '#ffd23b'], ['#3bb8ff', '#ffffff'], ['#b06bff', '#ff6bd6'], ['#5dff7a', '#fff36b'], ['#ffffff', '#ffd27a'], ['#ff8a3b', '#ff3b8a'], ['#6bf0ff', '#6b7bff']].map((p) => p.map((c) => new THREE.Color(c)));
@@ -43,7 +43,7 @@ export function buildFireworks(scene) {
     pts.visible = true;
     const hf = NOW.h % 24, finale = (hf >= 21 && hf < 21.5) || hf < 0.5;
     // 폭죽 구역이 멀면 카메라 쪽으로 당김
-    cam0.copy(cam); const D = Math.hypot(532 - cam.x, 110 - cam.y, 0 - cam.z), far = camera.far || 200;
+    cam0.copy(cam); const D = Math.hypot(411 - cam.x, 110 - cam.y, 0 - cam.z), far = camera.far || 200;
     sc = Math.min(1, (far * 0.8) / Math.max(1, D + 60)); mat.size = 1.7 * sc * (LOW ? 1.3 : 1);
     for (let k = Math.floor((now - WIN) / SLOT); k <= Math.floor(now / SLOT); k++) {
       const s = shellAt(k, finale); if (!s || s.tL > now) continue;
