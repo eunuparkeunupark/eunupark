@@ -405,7 +405,7 @@ export async function start(store) {
   let arenas = [], golf = null, golfRel = false;
   let concert = null; // 콘서트장(js/concert.js), 아래에서 만든다
   let cafeSit = null, restSit = null;
-  let radios = null, easels = null, cafe = null, flor = null, bowl = null, bowlRel = false; // 라디오(radio.js)·이젤 그리기(studio.js)
+  let radios = null, easels = null, cafe = null, flor = null, bowl = null, bowlRel = false, bwView = null; // 라디오(radio.js)·이젤 그리기(studio.js)
   let books = null, party = null, capture = null, panel = null, notice = null, projectors = null, boards = null, emote = null, bubbles = null; // 아래에서 만든다
   const active = () => arenas.find((a) => a.playing) || null;
 
@@ -644,8 +644,10 @@ export async function start(store) {
       bodyOf: (uid) => { if (uid === me.uid) return { x: P.x, y: P.y, z: P.z, ry: P.ry }; const o = others.get(uid); return o ? { x: o.x, y: o.y || 0, z: o.z, ry: o.ry || 0 } : null; },
       people: () => [P, ...[...others.entries()].filter(([u]) => !net.remote.get(u)?.iv).map(([, o]) => o)] });
     rest.start({ net, me, P, sound, panel, controls, mobile, handPos, toast: (t) => ui.say(t), bubble: (uid, t) => bubbles && bubbles.say(uid, t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } });
-    bowl = createBowling({ shop: bwShop, P, me, net, sound, controls, handPos, toast: (t) => ui.say(t), nameOf: (u) => (u === me.uid ? me.name || 'Me' : net.remote.get(u)?.name || 'Guest'),
-      aimDir: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray.direction; }, aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } });
+    bowl = createBowling({ shop: bwShop, P, me, net, sound, controls, handPos, win, toast: (t) => ui.say(t), nameOf: (u) => (u === me.uid ? me.name || 'Me' : net.remote.get(u)?.name || 'Guest'),
+      people: () => [{ uid: me.uid, x: P.x, z: P.z }, ...[...others.entries()].filter(([u]) => !net.remote.get(u)?.iv).map(([u, o]) => ({ uid: u, x: o.x, z: o.z }))],
+      sit: (id) => { const s = allSeats.find((q) => q.id === id); if (!s) return; if (P.sit && P.sit !== id) standUp(); P.sit = s.id; P.x = s.x; P.z = s.z; P.ry = s.ry; P.y = 0; P.vy = 0; P.fly = null; P.ground = 0; camYaw = s.ry; net.presence(); },
+      place: (x, z, ry) => { if (P.sit) standUp(); P.sit = null; P.ground = 0; P.x = x; P.z = z; P.ry = ry; P.y = 0; P.vy = 0; camYaw = ry; camPitch = -0.12; net.presence(); } });
     flor = createFlorist({ shop: flShop, P, fruit, toast: (t) => ui.say(t), aimRay: () => { rc.setFromCamera(aimNdc(), camera); return rc.ray; } }); }
   notice = createNotice({ built: ntBuilt, store, me, isAdmin, panel });
   projectors = createProjectors({ built: pjBuilt, store, me, isAdmin, panel, controls, say: (t) => ui.say(t) });
@@ -932,7 +934,8 @@ export async function start(store) {
     if (perf && !ccView) { ccView = { view }; if (P.sit) standUp(); P.ground = 0; view = 'first'; camYaw = 0; camPitch = -0.12; document.documentElement.dataset.view = view; }
     else if (!perf && ccView) { view = ccView.view; ccView = null; document.documentElement.dataset.view = view; }
     P.stunT = Math.max(0, (P.stunT || 0) - (P.fly ? 0 : dt));
-    if (P.fly || P.stunT > 0 || P.frozenT > 0) { inp.mx = 0; inp.mz = 0; }
+    if (P.fly || P.stunT > 0 || P.frozenT > 0 || (bowl && bowl.lock())) { inp.mx = 0; inp.mz = 0; }
+    if (bowl) { const bA = bowl.aiming(); if (bA && !bwView && view !== 'first') { bwView = view; view = 'first'; document.documentElement.dataset.view = view; } else if (!bA && bwView) { view = bwView; bwView = null; document.documentElement.dataset.view = view; } } // 볼링 내 차례는 1인칭
     const swMz = onSwing() ? inp.mz : 0; if (onSwing()) { inp.mx = 0; inp.mz = 0; } // 그네에서는 W/S 가 구르기
     if (P.bike != null && (act || perf || P.fly)) getOffBike(); // 경기·공연이 시작되면 내린다
     if (P.back != null) { const rd = bikes.list[P.back]?.rider; P.backLost = rd && rd !== me.uid ? 0 : (P.backLost || 0) + dt; if (act || perf || P.fly || P.backLost > 0.6) getOffBack(); } // 운전자가 내리면(잠깐 끊긴 건 봐줌) 같이 내린다
