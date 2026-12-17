@@ -655,6 +655,7 @@ export async function start(store) {
   // 파티(party.js): 파티 버튼·P → 접속자 목록에 + (누르면 초대)
   party = createParty({ net, me, nameOf: ctx.nameOf, lookOf: (u) => net.remote.get(u)?.look || null, say: (t) => ui.say(t), presence: () => net.presence(), btn: $('partyBtn'),
     blocked: () => chat.open || (panel && panel.isOpen) || (capture && capture.isOpen) || document.documentElement.classList.contains('lobby'),
+    nearest: () => { let best = null, bd = 4; for (const [uid, r] of net.remote) { if (r.iv || String(uid).startsWith('bot:') || !Number.isFinite(r.x)) continue; const d = Math.hypot(r.x - P.x, r.z - P.z); if (d < bd) { bd = d; best = uid; } } return best; },
     onPick: (v) => { if (v) controls.unlock(); else controls.relock(); paintPeople(); } });
   people.list.addEventListener('click', (e) => { const b = e.target.closest('.pp-add'); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.s === 'add') { party.invite(b.dataset.uid); paintPeople(); } });
   capture = createCapture({ renderer, controls, render: draw, onShot: () => { sound.shutter(P.x, P.y + groundAt(P.x, P.z) + 1.4, P.z); net.broadcast({ t: 'snap' }); } });
@@ -1190,7 +1191,8 @@ export async function start(store) {
     } critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
     { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
       const myZ = spa.zone(P.x, P.z);
-      net.mixAudio(P.x, P.z, (uid, r, d) => { const oz = myZ && Number.isFinite(r.x) ? spa.zone(r.x, r.z) : null; if (myZ && oz && myZ !== oz) return 0; /* 남탕·여탕: 서로 목소리 안 들림 */ return (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null); });
+      const lib = houses[1], myLib = lib.inside(P.x, P.z);
+      net.mixAudio(P.x, P.z, (uid, r, d) => { const oz = myZ && Number.isFinite(r.x) ? spa.zone(r.x, r.z) : null; if (myZ && oz && myZ !== oz) return 0; /* 남탕·여탕: 서로 목소리 안 들림 */ if (party && party.isMember(uid)) return 1; if (myLib || (Number.isFinite(r.x) && lib.inside(r.x, r.z))) return Math.max(0, Math.min(1, 1.25 - d / 2.8)); /* 도서관: 아주 가까이(약 3m)서만 들림, 파티원은 예외 */ return (r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null); });
       // 목소리 우선: 가까이서 누가 말하거나 내가 말하면 효과음·BGM 을 잠깐 줄인다(sound.duck)
       let talk = 0; for (const [uid, r] of net.remote) { if (!r.heard) continue; if (myZ) { const oz = spa.zone(r.x, r.z); if (oz && oz !== myZ) continue; } const d = Math.hypot(r.x - P.x, r.z - P.z), v = party && party.isMember(uid) ? 1 : Math.max(0, Math.min(1, 1.15 - d / 24)); talk = Math.max(talk, r.heard * v); }
       const self = net.micOn && !concert.performing ? net.level : 0, dk = (x) => Math.max(0, Math.min(1, (x - 0.06) * 2.2));

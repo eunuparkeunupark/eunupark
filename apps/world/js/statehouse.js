@@ -170,13 +170,12 @@ const tympTex = () => tex(1024, 200, (x, w, h) => { // 박공 부조: 가운데 
     x.beginPath(); x.moveTo(0, -60); x.quadraticCurveTo(70, -110, 130, -40); x.quadraticCurveTo(60, -50, 10, -20); x.closePath(); x.fill();
     x.beginPath(); x.ellipse(0, -40, 18, 34, 0, 0, 7); x.fill(); x.beginPath(); x.arc(0, -80, 12, 0, 7); x.fill(); x.fillRect(-30, -10, 60, 18); x.restore(); }
 });
-const domeTex = () => tex(1024, 1024, (x, w, h) => { // 바깥 돔: 흰 바탕 + 띠 + 작은 창 세 줄(uv.y 1 = 꼭대기)
-  x.fillStyle = '#f4f2ec'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '150,145,135'},.05)`; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+const domeTex = () => tex(1024, 1024, (x, w, h) => { // 바깥 돔: 금박(가로 금박 장 줄눈 + 결 + 띠 둘)
+  x.fillStyle = '#e9bb4a'; x.fillRect(0, 0, w, h);
+  for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const t = Math.random(); x.fillStyle = `rgba(${t < 0.5 ? '255,236,170' : '150,100,20'},${0.04 + Math.random() * 0.08})`; x.fillRect(i * 16, j * 16, 16, 16); }
+  x.strokeStyle = 'rgba(140,95,20,.25)'; x.lineWidth = 1; for (let j = 0; j <= 64; j++) { x.beginPath(); x.moveTo(0, j * 16); x.lineTo(w, j * 16); x.stroke(); }
   const Y = (v) => h * (1 - v);
-  for (const v of [0.04, 0.33, 0.6, 0.83]) { x.fillStyle = '#dcd7cc'; x.fillRect(0, Y(v) - 4, w, 8); x.fillStyle = '#ffffff'; x.fillRect(0, Y(v) - 8, w, 4); }
-  for (const [v, n, hh] of [[0.16, 48, 60], [0.45, 48, 46], [0.7, 24, 34]]) for (let i = 0; i < n; i++) { const xx = (i + 0.5) * w / n, ww = w / n * 0.32;
-    x.fillStyle = '#c9c3b6'; x.fillRect(xx - ww / 2 - 4, Y(v) - hh / 2 - 4, ww + 8, hh + 8); x.fillStyle = '#2d3640'; x.fillRect(xx - ww / 2, Y(v) - hh / 2, ww, hh); }
+  for (const v of [0.04, 0.5]) { x.fillStyle = '#b8862a'; x.fillRect(0, Y(v) - 6, w, 12); x.fillStyle = '#ffe9a6'; x.fillRect(0, Y(v) - 8, w, 3); }
 });
 const ceilTex = () => tex(256, 256, (x, w, h) => { // 평천장 격자(2m 칸)
   x.fillStyle = '#f6f1e4'; x.fillRect(0, 0, w, h);
@@ -231,13 +230,14 @@ function column(p, x, y0, z, H, r, shaftM, capM, o = {}) {
   lathe(p, [[0, 0.3 * r], [1.3 * r, 0.3 * r], [1.3 * r, 0.36 * r], [1.18 * r, 0.42 * r], [1.08 * r, 0.47 * r], [1.12 * r, 0.51 * r], [1.0 * r, bh]], capM, x, y0, z, 18);
   const s = new THREE.Mesh(new THREE.CylinderGeometry(0.86 * r, r, sh, o.seg || 20, 1, true), shaftM); s.position.set(x, y0 + bh + sh / 2, z); s.castShadow = true; s.receiveShadow = true; p.add(s);
   const y1 = y0 + bh + sh;
+  const topM = o.gold || capM;
   lathe(p, [[0, 0], [0.9 * r, 0], [0.94 * r, 0.06 * r], [0.9 * r, 0.12 * r], [0.92 * r, 0.5 * ch], [1.12 * r, 0.86 * ch], [0, 0.86 * ch]], capM, x, y1, z, 16);
   if (!o.simple) {
     for (let t = 0; t < 2; t++) for (let i = 0; i < 8; i++) {
-      const a = (i + t * 0.5) / 8 * Math.PI * 2, rr = 0.92 * r, lf = new THREE.Mesh(LEAF, capM);
+      const a = (i + t * 0.5) / 8 * Math.PI * 2, rr = 0.92 * r, lf = new THREE.Mesh(LEAF, topM);
       lf.position.set(x + Math.sin(a) * rr, y1 + (t ? 0.62 : 0.34) * ch, z + Math.cos(a) * rr); lf.rotation.set(0, a, 0); lf.rotateX(-0.38); lf.scale.set(0.55 * r, (t ? 0.42 : 0.36) * ch, 0.5 * r); p.add(lf);
     }
-    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, v = new THREE.Mesh(new THREE.TorusGeometry(0.16 * r, 0.07 * r, 6, 10), capM); v.position.set(x + Math.sin(a) * 1.15 * r, y1 + 0.78 * ch, z + Math.cos(a) * 1.15 * r); v.rotation.y = a + Math.PI / 2; p.add(v); }
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, v = new THREE.Mesh(new THREE.TorusGeometry(0.16 * r, 0.07 * r, 6, 10), topM); v.position.set(x + Math.sin(a) * 1.15 * r, y1 + 0.78 * ch, z + Math.cos(a) * 1.15 * r); v.rotation.y = a + Math.PI / 2; p.add(v); }
   }
   box(p, 2.55 * r, 0.16 * ch, 2.55 * r, capM, x, y0 + H - 0.08 * ch, z);
 }
@@ -300,7 +300,7 @@ function statue(p, x, y, z, ry, kind, m, pedM, gold) {
   return g;
 }
 // 크리스털 샹들리에(층 둘 + 팔 + 초 + 크리스털 방울). 초 자리는 glows 로
-function chandelier(p, x, top, z, s, T, glows) {
+export function chandelier(p, x, top, z, s, T, glows) {
   const cy = top - 1.9 * s;
   cyl(p, 0.025 * s, 0.025 * s, top - cy - 0.9 * s, T.gold, x, (top + cy + 0.9 * s) / 2, z, 6);
   lathe(p, [[0, -0.55], [0.12, -0.5], [0.2, -0.3], [0.1, 0], [0.16, 0.3], [0.08, 0.55], [0.05, 0.9], [0, 0.9]].map(([a, b]) => [a * s, b * s]), T.gold, x, cy, z, 12);
@@ -375,7 +375,7 @@ function exterior(g, T, R) {
   // 날개 앞면: 기둥 사이 5칸(가운데 4칸 붙은 기둥 + 박공), 창 두 층
   for (const s of [-1, 1]) {
     const x0 = s > 0 ? MW + 0.6 : -W + 0.6, bw = (W - MW - 1.2) / 5;
-    for (let k = 0; k <= 5; k++) { const px = x0 + k * bw; if (k >= 1 && k <= 4) { column(g, px, B, 0.5, HW - B - 1.6, 0.42, T.flute, T.trim, { noPlinth: false }); box(g, 0.5, HW - B - 1.6, 0.4, T.wall, px, B + (HW - B - 1.6) / 2, 0.15); } else pilaster(g, px, B, 0.0, HW - B - 1.6, 0.6, T.wall, T.trim); }
+    for (let k = 0; k <= 5; k++) { const px = x0 + k * bw; if (k >= 1 && k <= 4) { column(g, px, B, 0.5, HW - B - 1.6, 0.42, T.flute, T.trim, { noPlinth: false, gold: T.goldE }); box(g, 0.5, HW - B - 1.6, 0.4, T.wall, px, B + (HW - B - 1.6) / 2, 0.15); } else pilaster(g, px, B, 0.0, HW - B - 1.6, 0.6, T.wall, T.trim); }
     for (let k = 0; k < 5; k++) { const cx = x0 + (k + 0.5) * bw; windowUnit(g, cx, B + 3.0, 0.02, 1.45, 3.0, k % 2 ? 'seg' : 'tri', T); windowUnit(g, cx, B + 8.0, 0.02, 1.4, 2.6, 'flat', T); }
     const pc = x0 + 2.5 * bw, ph = 4.1 * bw / 2;
     entab(g, pc - ph, pc + ph, 0.95, HW + 0.05, T, 1.1);
@@ -383,6 +383,9 @@ function exterior(g, T, R) {
     tympanum(g, pc, ph - 0.5, 1.8, HW + 0.3, 0.97, T);
     for (let k = 1; k <= 4; k++) { const px = x0 + k * bw; R.push([px - 0.6, px + 0.6, -0.1, 1.1]); }
     const ang = Math.atan2(2.2, ph + 0.3), rk = Math.hypot(2.2, ph + 0.3); for (const q of [-1, 1]) { const o = box(g, rk + 0.3, 0.24, 1.3, T.trim, pc + q * (ph + 0.3) / 2, HW + 0.1 + 1.1, 0.42); o.rotation.z = -q * ang; }
+    lathe(g, [[0, 0], [0.3, 0], [0.22, 0.1], [0.32, 0.35], [0.26, 0.62], [0.1, 0.72], [0.14, 0.82], [0, 1.0]], T.goldE, pc, HW + 2.3, 0.4, 12); // 박공 꼭대기 금 항아리
+    for (const q of [-1, 1]) lathe(g, [[0, 0], [0.22, 0], [0.16, 0.08], [0.24, 0.26], [0.18, 0.46], [0.07, 0.54], [0, 0.72]], T.goldE, pc + q * (ph + 0.1), HW + 0.35, 0.4, 10);
+    box(g, 2 * ph, 0.05, 0.03, T.goldE, pc, HW - 0.42, 1.12); // 처마 금줄
     flag(g, s * (MW + (W - MW) / 2), HW, -D / 2, T);
   }
   // 본관 앞 양끝(현관 밖) 창
@@ -395,10 +398,10 @@ function tympanum(g, x, hw, rise, y, z, T) { // 박공 안 부조(삼각형 판,
   const uv = tp.geometry.attributes.uv, pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / (2 * hw) + 0.5, pa.getY(i) / rise);
 }
 function lamp(g, x, y, z, T) { // 계단 볼 벽 위 청동 등
-  lathe(g, [[0, 0], [0.32, 0], [0.26, 0.12], [0.12, 0.3], [0.1, 1.4], [0.16, 1.5], [0, 1.5]], T.bronze, x, y, z, 12);
-  box(g, 0.5, 0.06, 0.5, T.bronze, x, y + 1.53, z); box(g, 0.4, 0.6, 0.4, T.lampG, x, y + 1.86, z);
+  lathe(g, [[0, 0], [0.32, 0], [0.26, 0.12], [0.12, 0.3], [0.1, 1.4], [0.16, 1.5], [0, 1.5]], T.goldE, x, y, z, 12);
+  box(g, 0.5, 0.06, 0.5, T.goldE, x, y + 1.53, z); box(g, 0.4, 0.6, 0.4, T.lampG, x, y + 1.86, z);
   for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.04, 0.64, 0.04, T.bronze, x + a * 0.2, y + 1.86, z + b * 0.2);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.32, 4), T.bronze); cap.position.set(x, y + 2.32, z); cap.rotation.y = Math.PI / 4; g.add(cap);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.32, 4), T.goldE); cap.position.set(x, y + 2.32, z); cap.rotation.y = Math.PI / 4; g.add(cap);
 }
 function flag(g, x, y, z, T) {
   cyl(g, 0.06, 0.09, 9, T.trim, x, y + 4.5, z, 8); const k = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), T.goldE); k.position.set(x, y + 9.1, z); g.add(k);
@@ -407,8 +410,8 @@ function flag(g, x, y, z, T) {
 }
 function portico(g, T) {
   const H = HM - B - 1.6 - 0.1; // 기둥 높이(처마 아래)
-  for (let i = 0; i < 8; i++) column(g, -9.45 + i * 2.7, B, PZ, H, 0.62, T.flute, T.trim);
-  for (const s of [-1, 1]) column(g, s * 9.45, B, PZ - 2.4, H, 0.62, T.flute, T.trim); // 모서리 뒤 기둥
+  for (let i = 0; i < 8; i++) column(g, -9.45 + i * 2.7, B, PZ, H, 0.62, T.flute, T.trim, { gold: T.goldE });
+  for (const s of [-1, 1]) column(g, s * 9.45, B, PZ - 2.4, H, 0.62, T.flute, T.trim, { gold: T.goldE }); // 모서리 뒤 기둥
   for (let i = 0; i < 8; i++) if (i !== 3 && i !== 4) pilaster(g, -9.45 + i * 2.7, B, 0, H, 0.9, T.wall, T.trim);
   const ey = HM - 0.1;
   entab(g, -PW - 0.2, PW + 0.2, PZ + 0.85, ey, T, PZ + 1.2);
@@ -421,7 +424,8 @@ function portico(g, T) {
   const ang = Math.atan2(rise, ph), rk = Math.hypot(rise, ph);
   for (const q of [-1, 1]) { const o = box(g, rk + 0.6, 0.34, PZ + 1.7, T.trim, q * ph / 2, ey + rise / 2 + 0.12, PZ / 2 + 0.4); o.rotation.z = -q * ang; }
   box(g, 2 * ph + 0.6, 0.3, PZ + 1.7, T.trim, 0, ey + 0.1, PZ / 2 + 0.4);
-  statue(g, 0, ey + rise - 0.3, PZ + 0.3, 0, 1, T.stoneS, T.trim); for (const q of [-1, 1]) statue(g, q * (ph - 0.3), ey + 0.25, PZ + 0.3, 0, 3, T.stoneS, T.trim);
+  statue(g, 0, ey + rise - 0.3, PZ + 0.3, 0, 1, T.goldE, T.trim); for (const q of [-1, 1]) statue(g, q * (ph - 0.3), ey + 0.25, PZ + 0.3, 0, 3, T.goldE, T.trim);
+  for (const yy of [ey - 0.47, ey - 1.13]) box(g, 2 * PW - 1.3, 0.05, 0.03, T.goldE, 0, yy, PZ + 0.88); // 프리즈 위아래 금줄
   // 현관 천장(격자) + 바닥 줄눈
   const ce = plane(g, 2 * PW, PZ + 0.6, T.ceil, 0, ey - 1.75, PZ / 2 + 0.1); ce.rotation.x = Math.PI / 2; fit(ce, 2);
   // 문: 청동 두 짝(안으로 열림) + 대리석 문틀 + 위 반원 창
@@ -436,33 +440,34 @@ function dome(g, T) {
   lathe(g, [[9.6, 0], [11.4, 0], [11.4, 1.4], [11.6, 1.5], [11.6, 1.85], [9.6, 1.85]], T.trim, 0, y0, z, 48); // 받침 고리
   const yc = y0 + 1.85, CH = 8.0;
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 9.6, CH, 48, 1, true), T.drum); drum.position.set(0, yc + CH / 2, z); g.add(drum);
-  for (let i = 0; i < 28; i++) { const a = (i + 0.5) / 28 * Math.PI * 2; column(g, Math.sin(a) * 10.8, yc, z + Math.cos(a) * 10.8, CH, 0.4, T.flute, T.trim, { simple, seg: 14 }); }
+  for (let i = 0; i < 28; i++) { const a = (i + 0.5) / 28 * Math.PI * 2; column(g, Math.sin(a) * 10.8, yc, z + Math.cos(a) * 10.8, CH, 0.4, T.flute, T.trim, { simple, seg: 14, gold: T.goldE }); }
   lathe(g, [[9.5, 0], [11.4, 0], [11.4, 0.6], [11.7, 0.75], [11.7, 1.1], [9.5, 1.1]], T.trim, 0, yc + CH, z, 48);
   const by = yc + CH + 1.1;
   { const list = [], n = 200; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, gg = BALU.clone(); gg.translate(Math.sin(a) * 11.4, by + 0.14, z + Math.cos(a) * 11.4); list.push(gg); } g.add(mk(mergeGeometries(list, false), T.trim));
     lathe(g, [[11.2, 0], [11.6, 0], [11.6, 0.14], [11.2, 0.14], [11.2, 0]], T.trim, 0, by, z, 48); lathe(g, [[11.15, 0.8], [11.65, 0.8], [11.65, 0.96], [11.15, 0.96], [11.15, 0.8]], T.trim, 0, by, z, 48); }
+  lathe(g, [[11.72, 0], [11.78, 0], [11.78, 0.12], [11.72, 0.12]], T.goldE, 0, yc + CH + 0.82, z, 48); // 드럼 처마 금줄
   // 아틱(작은 창·붙은 기둥) → 돔
   const ay = yc + CH + 1.1;
   const att = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.3, 2.8, 48, 1, true), T.wall); att.position.set(0, ay + 1.4, z); g.add(att); fit(att, 4);
   for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, w = box(g, 0.9, 1.1, 0.12, T.glass, Math.sin(a) * 9.28, ay + 1.4, z + Math.cos(a) * 9.28); w.rotation.y = a; const p2 = box(g, 0.4, 2.6, 0.2, T.trim, Math.sin(a + Math.PI / 24) * 9.3, ay + 1.4, z + Math.cos(a + Math.PI / 24) * 9.3); p2.rotation.y = a; }
-  lathe(g, [[9.0, 0], [9.6, 0], [9.6, 0.4], [9.0, 0.4], [9.0, 0]], T.trim, 0, ay + 2.8, z, 48);
+  lathe(g, [[9.0, 0], [9.6, 0], [9.6, 0.4], [9.0, 0.4], [9.0, 0]], T.goldE, 0, ay + 2.8, z, 48);
   const dy = ay + 3.2, DR = 9.0, SY = 1.25;
-  const dm = new THREE.Mesh(new THREE.SphereGeometry(DR, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), T.dome); dm.scale.y = SY; dm.position.set(0, dy, z); dm.castShadow = true; dm.receiveShadow = true; g.add(dm);
-  for (let i = 0; i < 18; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(DR + 0.05, 0.13, 5, 40, Math.PI), T.trim); rb.position.set(0, dy, z); rb.rotation.y = i / 18 * Math.PI; rb.scale.set(1, SY, 1); g.add(rb); }
+  const dm = new THREE.Mesh(new THREE.SphereGeometry(DR, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), T.dome); dm.scale.y = SY; dm.position.set(0, dy, z); dm.castShadow = true; T.dome.map.colorSpace = THREE.SRGBColorSpace; dm.receiveShadow = true; g.add(dm);
+  for (let i = 0; i < 18; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(DR + 0.05, 0.13, 5, 40, Math.PI), T.goldE); rb.position.set(0, dy, z); rb.rotation.y = i / 18 * Math.PI; rb.scale.set(1, SY, 1); g.add(rb); }
   // 랜턴: 기둥 12개·작은 돔·꼭대기 동상
   const ly = dy + DR * SY - 0.5;
   lathe(g, [[0, 0], [2.6, 0], [2.6, 0.5], [2.3, 0.6], [0, 0.6]], T.trim, 0, ly, z, 24);
   const lc = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 3.4, 24, 1, true), T.drum); lc.position.set(0, ly + 0.6 + 1.7, z); g.add(lc);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; column(g, Math.sin(a) * 2.1, ly + 0.6, z + Math.cos(a) * 2.1, 3.4, 0.16, T.trim, T.trim, { simple: true, noPlinth: true, seg: 8 }); }
-  lathe(g, [[0, 0], [2.5, 0], [2.5, 0.4], [0, 0.4]], T.trim, 0, ly + 4.0, z, 24);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; column(g, Math.sin(a) * 2.1, ly + 0.6, z + Math.cos(a) * 2.1, 3.4, 0.16, T.trim, T.goldE, { simple: true, noPlinth: true, seg: 8 }); }
+  lathe(g, [[0, 0], [2.5, 0], [2.5, 0.4], [0, 0.4]], T.goldE, 0, ly + 4.0, z, 24);
   const ld = new THREE.Mesh(new THREE.SphereGeometry(2.1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), T.dome); ld.scale.y = 1.2; ld.position.set(0, ly + 4.4, z); g.add(ld);
   const sy = ly + 4.4 + 2.5;
-  cyl(g, 0.5, 0.7, 1.0, T.trim, 0, sy + 0.5, z, 12);
+  cyl(g, 0.5, 0.7, 1.0, T.goldE, 0, sy + 0.5, z, 12);
   const fg = new THREE.Group(); fg.position.set(0, sy + 1.0, z); fg.scale.setScalar(1.8); g.add(fg);
-  lathe(fg, [[0, 0], [0.42, 0], [0.32, 0.6], [0.26, 1.0], [0.28, 1.35], [0.12, 1.55], [0, 1.58]], T.bronzeS, 0, 0, 0, 12);
-  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), T.bronzeS); hd.position.set(0, 1.72, 0); fg.add(hd);
-  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 6), T.bronzeS); crest.position.set(0, 1.98, 0); fg.add(crest);
-  cyl(fg, 0.025, 0.025, 1.6, T.bronzeS, 0.35, 1.0, 0.1, 6); const sh = box(fg, 0.05, 0.4, 0.3, T.bronzeS, -0.33, 1.0, 0.05); sh.rotation.z = 0.2;
+  lathe(fg, [[0, 0], [0.42, 0], [0.32, 0.6], [0.26, 1.0], [0.28, 1.35], [0.12, 1.55], [0, 1.58]], T.goldE, 0, 0, 0, 12);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), T.goldE); hd.position.set(0, 1.72, 0); fg.add(hd);
+  const crest = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 6), T.goldE); crest.position.set(0, 1.98, 0); fg.add(crest);
+  cyl(fg, 0.025, 0.025, 1.6, T.goldE, 0.35, 1.0, 0.1, 6); const sh = box(fg, 0.05, 0.4, 0.3, T.goldE, -0.33, 1.0, 0.05); sh.rotation.z = 0.2;
 }
 
 // ── 안 ──
@@ -683,10 +688,10 @@ export function buildStateHouse(statics, scene) {
     trim: M('#f8f6f0', { rough: 0.55 }), flute: M('#ffffff', { map: fluteTex(), rough: 0.5 }),
     glass: keep(M('#26303a', { rough: 0.12, metal: 0.35, emissive: '#ffc884', ei: 0 })),
     roof: M('#7b8187', { rough: 0.85 }), bronze: M('#5a4528', { rough: 0.45, metal: 0.6 }), bronzeS: M('#4f3d25', { rough: 0.5, metal: 0.55 }),
-    lampG: keep(M('#fff1cf', { emissive: '#ffd58a', ei: 0.2, rough: 0.3 })), goldE: M('#d4a62a', { rough: 0.3, metal: 0.85 }),
+    lampG: keep(M('#fff1cf', { emissive: '#ffd58a', ei: 0.2, rough: 0.3 })), goldE: M('#e4b23a', { rough: 0.3, metal: 0.7, emissive: '#6b4a10', ei: 0.35 }),
     stoneS: M('#efece5', { rough: 0.5 }), drum: M('#ffffff', { map: (() => { const t = winBandTex(); t.wrapS = THREE.RepeatWrapping; t.repeat.set(10, 1); return t; })(), rough: 0.6 }),
-    dome: keep(M('#ffffff', { map: domeTex(), rough: 0.55, emissive: '#fff1da', ei: 0 })),
-    tymp: M('#ffffff', { map: tympTex(), rough: 0.6 }), frieze: M('#ffffff', { map: textTex('STATE HOUSE', { w: 1024, h: 64, font: '600 46px "Cormorant Garamond", Georgia, serif', color: '#8f887a', bg: '#f6f3ec' }), rough: 0.6 }),
+    dome: keep(M('#ffffff', { map: domeTex(), rough: 0.3, metal: 0.65, emissive: '#7a5612', emissiveMap: null, ei: 0.35 })),
+    tymp: M('#ffffff', { map: tympTex(), rough: 0.6 }), frieze: M('#ffffff', { map: textTex('STATE HOUSE', { w: 1024, h: 64, font: '600 46px "Cormorant Garamond", Georgia, serif', color: '#b8862a', bg: '#f6f3ec' }), rough: 0.45, metal: 0.3 }),
     door: M('#ffffff', { map: bronzeDoorTex(), rough: 0.45, metal: 0.5, side: THREE.DoubleSide }), flag: new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 0.9 }),
     ceil: M('#ffffff', { map: ceilTex(), rough: 0.85 }),
     // 안
@@ -752,7 +757,7 @@ export function buildStateHouse(statics, scene) {
   out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - SH.x, cz - (SH.Z0 - 20)) < 110; inNow = out.inside(cx, cz); };
   out.update = () => {
     gm.opacity = 0.6 + 0.35 * (NOW.night || 0); gb.opacity = 0.25 + 0.2 * (NOW.night || 0);
-    T.glass.emissiveIntensity = NOW.lamp * 0.85; T.lampG.emissiveIntensity = 0.2 + NOW.lamp * 1.6; T.dome.emissiveIntensity = NOW.lamp * 0.28;
+    T.glass.emissiveIntensity = NOW.lamp * 0.85; T.lampG.emissiveIntensity = 0.2 + NOW.lamp * 1.6; T.dome.emissiveIntensity = 0.35 + NOW.lamp * 0.45;
     fill.intensity = inNow ? 0.55 + NOW.lamp * 1.3 : 0;
   };
   out.ground = stateGround;

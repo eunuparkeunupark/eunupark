@@ -1,4 +1,4 @@
-// 파티: 오른쪽 위 파티 버튼 또는 P → 왼쪽 위 접속자 목록 이름 옆에 + 가 뜨고, 누르면 초대(P2P 'pty' {a:'inv', pid}).
+// 파티: P = 4m 안 가장 가까운 사람을 바로 초대(없으면 목록), 오른쪽 위 파티 버튼 또는 P → 왼쪽 위 접속자 목록 이름 옆에 + 가 뜨고, 누르면 초대(P2P 'pty' {a:'inv', pid}).
 // 다시 P·Esc·버튼으로 닫음(picking). 목록은 main.js 의 drawPeople 이 state(uid) 로 + / ✓ / … 를 그림.
 // 받은 사람은 오른쪽 위 프로필 아래 초대 카드에서 Y 수락 / X 거절(20초 뒤 사라짐, 모바일은 버튼).
 // 같은 파티 id(P2P 상태 py)인 사람이 파티원(최대 6명): 프로필 아래 큰 얼굴 + 이름, 말하면 테두리 초록.
@@ -13,7 +13,7 @@ export function drawFace(cv, lk, uid) {
   return drawHead(c, W / 2, W / 2, W / 2, lk, uid, { ring: false });
 }
 
-export function createParty({ net, me, nameOf, lookOf, say, blocked, presence, btn, onPick }) {
+export function createParty({ net, me, nameOf, lookOf, say, blocked, presence, btn, onPick, nearest }) {
   let pid = null, alone = 0, picking = false; const pending = new Map(); // pending: 내가 보낸 초대 uid → {id, at}
   const invites = new Map(); // 받은 초대 uid → {pid, at, el}
   const box = document.createElement('div'); box.id = 'party'; document.body.appendChild(box);
@@ -62,7 +62,11 @@ export function createParty({ net, me, nameOf, lookOf, say, blocked, presence, b
     const k = e.key.toLowerCase();
     if (invites.size && (k === 'y' || k === 'x')) { const uid = [...invites.keys()].pop(); answer(uid, k === 'y'); e.preventDefault(); return; }
     if (k === 'escape' && picking) { setPicking(false); return; }
-    if (k === 'p' && !e.repeat && (picking || !blocked())) { e.preventDefault(); setPicking(!picking); }
+    if (k === 'p' && !e.repeat && (picking || !blocked())) {
+      e.preventDefault();
+      if (!picking) { const u = nearest && nearest(); if (u && state(u) === 'add') { invite(u); return; } } // 4m 안에 사람이 있으면 바로 그 사람 초대
+      setPicking(!picking);
+    }
   });
   function setPicking(v) {
     if (picking === v) return; picking = v;

@@ -15,6 +15,7 @@ import { lotMid } from './lots.js';
 import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox } from './bkit.js';
 import { mesh as sdfMesh, smin, ss, ellipsoid } from './sdf.js';
 import { offer, withdraw } from './lightpool.js';
+import { chandelier } from './statehouse.js';
 
 const W = 21, D = 25, H = 14, F2 = 5.0, IW = W - 0.46, IB = -D + 0.46, SW = 3.0, SIDE_Z = -4, CE = H - 1.4;
 const TR = 1.25, TD = 2.6, T0 = -11, NT = 4; // 책장계단: 단 높이·깊이·첫 단 앞, 단 수(맨 위 = 2층 높이)
@@ -200,13 +201,26 @@ function exterior(g, dyn) {
 function interior(g) {
   const seats = [], glows = [], rects = [], shelves = [];
   const warmLED = M('#ff9a48', { emissive: '#ff8a30', ei: 1.1 });
-  const wood = M('#7a4e2c', { rough: 0.55, emissive: '#3a1c08', ei: 0.35 }), woodD = M('#4a2e19', { rough: 0.75, emissive: '#26120a', ei: 0.3 }), tan = M('#AE9765', { rough: 0.7 }), white = M('#ffffff', { rough: 0.55 });
+  const warmGold = M('#c9a23a', { rough: 0.3, metal: 0.8 }), wood = M('#7a4e2c', { rough: 0.55, emissive: '#3a1c08', ei: 0.35 }), woodD = M('#4a2e19', { rough: 0.75, emissive: '#26120a', ei: 0.3 }), tan = M('#AE9765', { rough: 0.7 }), white = M('#ffffff', { rough: 0.55 });
   const floorM = new THREE.MeshStandardMaterial({ map: plankTex(), roughness: 0.55 });
   // 바닥·천장(들보)·벽 바탕
   const fl = plane(g, 2 * IW, D - 0.9, floorM, 0, 0.02, -D / 2); fl.rotation.x = -Math.PI / 2;
-  const ce = plane(g, 2 * IW, D - 0.9, M('#f6e6cc', { rough: 0.9, emissive: '#d9a868', ei: 0.55 }), 0, CE, -D / 2); ce.rotation.x = Math.PI / 2;
-  for (let z = -2.5; z > -D + 1; z -= 3.4) box(g, 2 * IW, 0.45, 0.3, wood, 0, CE - 0.22, z);
-  for (const s of [-1, 1]) box(g, 0.3, 0.45, D - 0.9, wood, s * (IW - 0.15), CE - 0.22, -D / 2);
+  // 천장: 호두나무 격자 들보(가로·세로) 사이 우물 반자(크림 판 + 몰딩 + 금 로제트), 샹들리에 자리엔 둥근 메달리온
+  const NCX = 12, NCZ = 7, cwx = 2 * IW / NCX, cwz = (D - 0.9) / NCZ;
+  const cofT = tex(256, 256, (x, w, h) => {
+    x.fillStyle = '#6a4226'; x.fillRect(0, 0, w, h);
+    const fr = (i, c) => { x.fillStyle = c; x.fillRect(i, i, w - 2 * i, h - 2 * i); };
+    fr(10, '#c9a46a'); fr(16, '#8a5a32'); fr(22, '#f1e2c4'); fr(30, '#e6d2ac'); fr(36, '#f6ead2');
+    x.strokeStyle = '#c9a23a'; x.lineWidth = 3; x.strokeRect(46, 46, w - 92, h - 92); x.lineWidth = 1; x.strokeRect(54, 54, w - 108, h - 108);
+    x.fillStyle = '#c9a23a'; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 9 : 20; x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.fill();
+    x.fillStyle = '#f6ead2'; x.beginPath(); x.arc(128, 128, 6, 0, Math.PI * 2); x.fill();
+  });
+  cofT.wrapS = cofT.wrapT = THREE.RepeatWrapping; cofT.repeat.set(NCX, NCZ);
+  const ceM = new THREE.MeshStandardMaterial({ map: cofT, roughness: 0.85, emissive: '#ffe2b0', emissiveMap: cofT, emissiveIntensity: 0.5 });
+  const ce = plane(g, 2 * IW, D - 0.9, ceM, 0, CE, -D / 2); ce.rotation.x = Math.PI / 2;
+  for (let k = 0; k <= NCZ; k++) box(g, 2 * IW, 0.42, 0.34, wood, 0, CE - 0.21, -0.45 - k * cwz);
+  for (let k = 0; k <= NCX; k++) box(g, 0.34, 0.42, D - 0.9, wood, -IW + k * cwx, CE - 0.21, -D / 2);
+  for (let k = 0; k <= NCZ; k++) box(g, 2 * IW, 0.06, 0.4, warmGold, 0, CE - 0.43, -0.45 - k * cwz); // 들보 밑 금줄
   // 앞벽 안쪽 면: 문 자리(문 + 문틀)는 비우고, 위에 그림 책장 대신 진갈색 판
   for (const s of [-1, 1]) { const w = IW - DOOR - 0.3; plane(g, w, CE, woodD, s * (DOOR + 0.3 + w / 2), CE / 2, -0.42, Math.PI); }
   plane(g, 2 * DOOR + 0.6, CE - DH - 0.3, woodD, 0, DH + 0.3 + (CE - DH - 0.3) / 2, -0.42, Math.PI);
@@ -240,13 +254,13 @@ function interior(g) {
   for (const s of [-1, 1]) {
     const cx = s * (IW - SW / 2), len = SIDE_Z - IB;
     box(g, SW, F2, len, woodD, cx, F2 / 2, (SIDE_Z + IB) / 2);
-    box(g, SW + 0.04, 0.16, len + 0.04, white, cx, F2 - 0.06, (SIDE_Z + IB) / 2);
+    box(g, SW + 0.04, 0.16, len + 0.04, tan, cx, F2 - 0.06, (SIDE_Z + IB) / 2);
     box(g, SW, F2 - 0.2, 0.06, wood, cx, F2 / 2 - 0.1, SIDE_Z + 0.03);
     // 난간: 안쪽 가장자리(맨 위 단 앞까지) + 앞 끝
     const rx = s * (IW - SW), rz0 = SIDE_Z, rz1 = TIERS[NT - 1][0];
-    box(g, 0.07, 0.07, rz0 - rz1, white, rx, F2 + 1.0, (rz0 + rz1) / 2); box(g, 0.08, 0.1, rz0 - rz1, white, rx, F2 + 0.05, (rz0 + rz1) / 2);
-    for (let z = rz0; z >= rz1; z -= 0.45) box(g, 0.04, 1.0, 0.04, white, rx, F2 + 0.5, z);
-    box(g, SW, 0.07, 0.07, white, cx, F2 + 1.0, SIDE_Z); for (let k = 0; k <= 6; k++) box(g, 0.04, 1.0, 0.04, white, s * (IW - SW + k * SW / 6), F2 + 0.5, SIDE_Z);
+    box(g, 0.09, 0.08, rz0 - rz1, wood, rx, F2 + 1.0, (rz0 + rz1) / 2); box(g, 0.08, 0.1, rz0 - rz1, wood, rx, F2 + 0.05, (rz0 + rz1) / 2);
+    for (let z = rz0; z >= rz1; z -= 0.45) box(g, 0.04, 1.0, 0.04, warmGold, rx, F2 + 0.5, z);
+    box(g, SW, 0.08, 0.09, wood, cx, F2 + 1.0, SIDE_Z); for (let k = 0; k <= 6; k++) box(g, 0.04, 1.0, 0.04, warmGold, s * (IW - SW + k * SW / 6), F2 + 0.5, SIDE_Z);
     rects.push({ ...Fm.rectW(rx - 0.12, rx + 0.12, rz1, rz0), yMin: F2 - 0.4 }, { ...Fm.rectW(Math.min(s * IW, s * (IW - SW)), Math.max(s * IW, s * (IW - SW)), SIDE_Z - 0.12, SIDE_Z + 0.12), yMin: F2 - 0.4 });
     // 아래층에서는 2층 덩어리가 벽(위로 튀어 오르지 않게)
     rects.push({ ...Fm.rectW(Math.min(s * IW, rx), Math.max(s * IW, rx), IB, SIDE_Z), yMax: F2 - 0.5 });
@@ -254,7 +268,7 @@ function interior(g) {
     for (const lz of [-9, -20]) { const lg = new THREE.Group(); lg.position.set(s * (IW - 0.75), F2, lz); lg.rotation.z = -s * 0.22; g.add(lg); for (const k of [-0.25, 0.25]) box(lg, 0.06, 4.6, 0.06, wood, 0, 2.3, k); for (let i = 1; i < 12; i++) box(lg, 0.04, 0.04, 0.5, wood, 0, i * 0.38, 0); }
   }
   // 2층 뒤 복도(나무 덩어리 + 흰 판)
-  box(g, 2 * (IW - SW), F2, TEND - IB, woodD, 0, F2 / 2, (TEND + IB) / 2); box(g, 2 * IW, 0.16, TEND - IB + 0.02, white, 0, F2 - 0.06, (TEND + IB) / 2);
+  box(g, 2 * (IW - SW), F2, TEND - IB, woodD, 0, F2 / 2, (TEND + IB) / 2); box(g, 2 * IW, 0.16, TEND - IB + 0.02, tan, 0, F2 - 0.06, (TEND + IB) / 2);
   // 책장계단: 윗면(나무) + 앞면(책장) + 소파
   const SOF = ['#D9692B', '#C08A4E', '#E6D7BC', '#8C8A45', '#B5523B', '#D4A23A', '#7A4A2E', '#9CAF88'];
   const nSofa = Math.floor((IW - SW - AIS - 0.6) / 3.1), sofaX = (s, k) => s * (AIS + 1.5 + k * ((IW - SW - AIS - 3.0) / Math.max(1, nSofa - 1)));
@@ -263,6 +277,8 @@ function interior(g) {
     for (const s of [-1, 1]) {
       const x0 = s * AIS, x1 = s * (IW - SW), cx = (x0 + x1) / 2, w = Math.abs(x1 - x0);
       box(g, w, h, z0 - z1, tan, cx, h / 2, (z0 + z1) / 2);
+      // 단 앞 책장·옆은 벽: 그 단 윗면보다 발이 낮으면 막는다(점프하면 0.97m 까지 올라감, 통로 계단에서 옆으로는 올라섬)
+      rects.push({ ...Fm.rectW(Math.min(x0, x1), Math.max(x0, x1), z1, z0), yMax: h - 0.35 });
       // 윗판 하나: 소파 아래 판이 앞 책장 위까지 그대로 이어져 책장 윗면이 평평한 한 판(같은 색·같은 길이)
       const CAP = 0.105, zf = z0 + 0.36;
       box(g, w + 0.02, CAP, zf - z1, tan, cx, h + 0.035 - CAP / 2, (zf + z1) / 2);
@@ -276,32 +292,55 @@ function interior(g) {
   // 맨 위(2층 뒤 복도 앞쪽)도 소파 한 줄
   for (const s of [-1, 1]) for (let k = 0; k < nSofa; k++) { const sx = sofaX(s, k), sz = TEND - 0.85; for (const b of [-1, 1]) { beanbag(g, SOF[(si++) % SOF.length], sx + b * 0.6, F2 + 0.03, sz, b * 0.12); seats.push({ id: `lib:${NT}:${s}:${k}:${b}`, ...Fm.toW(sx + b * 0.6, sz + 0.08), ry: Fm.ryW(b * 0.12), out: -0.7 }); } }
   // 가운데 통로 계단(흰 디딤판)
-  for (let i = 0; i < STEP_N; i++) { const zf = T0 - i * STEP_RUN, h = (i + 1) * STEP_R; box(g, 2 * AIS - 0.06, h, STEP_RUN, wood, 0, h / 2, zf - STEP_RUN / 2); box(g, 2 * AIS - 0.08, 0.04, STEP_RUN + 0.03, white, 0, h + 0.012, zf - STEP_RUN / 2 + 0.015); }
-  // 1층 열람실: 긴 열람 탁자 둘(초록 갓 스탠드·의자 여섯씩) + 사서 데스크 + 라운지 암체어
-  const green = M('#1f5a3a', { rough: 0.3, metal: 0.2 }), brass = M('#c9a23a', { rough: 0.3, metal: 0.8 }), chairM = M('#5a3b22', { rough: 0.6 });
+  for (let i = 0; i < STEP_N; i++) { const zf = T0 - i * STEP_RUN, h = (i + 1) * STEP_R; box(g, 2 * AIS - 0.06, h, STEP_RUN, wood, 0, h / 2, zf - STEP_RUN / 2); box(g, 2 * AIS - 0.08, 0.04, STEP_RUN + 0.03, tan, 0, h + 0.012, zf - STEP_RUN / 2 + 0.015); }
+  const rugT = (seed, c1, c2) => tex(256, 256, (x, w, h) => { const r = rng(seed); x.fillStyle = c1; x.fillRect(0, 0, w, h); x.strokeStyle = c2; x.lineWidth = 6; x.strokeRect(12, 12, w - 24, h - 24); x.lineWidth = 2; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(40, 40 + i * 30); for (let k = 0; k <= 8; k++) x.lineTo(40 + k * 22, 40 + i * 30 + (k % 2 ? 10 : -10)); x.stroke(); } for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.06})`; x.fillRect(r() * w, r() * h, 2, 2); } });
+  const rug = (x, y, z, w, d, t) => { const p = plane(g, w, d, M('#ffffff', { map: t, rough: 1 }), x, y + 0.025, z); p.rotation.x = -Math.PI / 2; };
+  const rt1 = rugT(3, '#7d4f30', '#e2c690'), rt2 = rugT(9, '#9a5a3a', '#e8d3a8');
+  const stackAt = [];
+  // 1층 열람 구역(양옆 큰 러그 존): 호두나무 탁자 넷씩(2×2), 탁자마다 마주 보는 가죽 2인 소파 둘 + 초록 갓 뱅커 램프
+  const green = M('#1f5a3a', { rough: 0.3, metal: 0.2 }), brass = M('#c9a23a', { rough: 0.3, metal: 0.8 });
+  const LEATH = ['#6b3a22', '#3f5a3a', '#7a2a2a', '#5a4030', '#2f4a5e', '#8a5a2a'];
+  const sofa2 = (c, x, z, ry) => { // 2인 체스터필드 소파(앞이 +z 로 놓고 ry 로 돌림)
+    const m = M(c, { rough: 0.55 }), dk = M(new THREE.Color(c).multiplyScalar(0.72), { rough: 0.6 }), leg = M('#2a1a10', { rough: 0.4 });
+    const sg = new THREE.Group(); sg.position.set(x, 0, z); sg.rotation.y = ry; g.add(sg);
+    rbox(sg, 1.9, 0.26, 0.82, 0.06, dk, 0, 0.27, 0);
+    for (const k of [-0.42, 0.42]) rbox(sg, 0.82, 0.14, 0.66, 0.07, m, k, 0.47, 0.06);
+    const bk = rbox(sg, 1.86, 0.5, 0.2, 0.09, m, 0, 0.72, -0.32); bk.rotation.x = -0.1;
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 2; j++) cyl(sg, 0.018, 0.018, 0.02, brass, -0.72 + i * 0.24, 0.63 + j * 0.16, -0.21 + j * 0.015, 6).rotation.x = Math.PI / 2;
+    for (const k of [-1, 1]) { rbox(sg, 0.18, 0.46, 0.84, 0.08, m, k * 0.97, 0.52, 0); const ar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.84, 14), m); ar.rotation.x = Math.PI / 2; ar.position.set(k * 0.99, 0.76, 0); sg.add(ar); }
+    for (const a of [-0.85, 0.85]) for (const b of [-0.33, 0.33]) cyl(sg, 0.03, 0.022, 0.14, leg, a, 0.07, b, 8);
+  };
+  let li = 0;
   for (const s of [-1, 1]) {
-    const tx = s * 8.5, tz = -6.6, tl = 5.2;
-    rbox(g, tl, 0.07, 1.3, 0.02, wood, tx, 0.77, tz); for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.08, 0.74, 0.08, wood, tx + a * (tl / 2 - 0.2), 0.37, tz + b * 0.5);
-    for (const lx of [-1.3, 1.3]) { cyl(g, 0.09, 0.11, 0.03, brass, tx + lx, 0.82, tz, 12); cyl(g, 0.015, 0.015, 0.36, brass, tx + lx, 0.99, tz, 6); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.16, 0.12, 16, 1, false, 0, Math.PI), green); sh.rotation.z = Math.PI / 2; sh.position.set(tx + lx, 1.17, tz); g.add(sh); glows.push({ x: tx + lx, y: 1.1, z: tz, c: 1 }); }
-    rects.push(Fm.rectW(tx - tl / 2, tx + tl / 2, tz - 0.65, tz + 0.65));
-    for (const side of [-1, 1]) for (const k of [-1, 0, 1]) {
-      const cx = tx + k * 1.6, cz = tz + side * 1.0;
-      const cg = new THREE.Group(); cg.position.set(cx, 0, cz); cg.rotation.y = side > 0 ? 0 : Math.PI; g.add(cg);
-      rbox(cg, 0.48, 0.06, 0.46, 0.02, chairM, 0, 0.46, 0); rbox(cg, 0.46, 0.5, 0.05, 0.02, chairM, 0, 0.75, 0.21); for (const a of [-1, 1]) for (const b of [-1, 1]) box(cg, 0.04, 0.45, 0.04, chairM, a * 0.2, 0.22, b * 0.19);
-      seats.push({ id: `lib:t:${s}:${side}:${k}`, ...Fm.toW(cx, cz), ry: Fm.ryW(side > 0 ? Math.PI : 0), out: -0.6 });
+    const zx = s * 9.4, zz = -5.85;
+    rug(zx, 0, zz, 12.2, 9.2, rt1);
+    for (const tx of [s * 6.0, s * 12.4]) for (const tz of [-3.35, -8.35]) {
+      const tl = 2.4;
+      rbox(g, tl, 0.07, 1.05, 0.03, wood, tx, 0.74, tz); rbox(g, tl - 0.14, 0.62, 0.9, 0.02, woodD, tx, 0.4, tz);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.08, 0.7, 0.08, wood, tx + a * (tl / 2 - 0.12), 0.35, tz + b * 0.42);
+      cyl(g, 0.08, 0.1, 0.03, brass, tx, 0.79, tz, 12); cyl(g, 0.015, 0.015, 0.34, brass, tx, 0.95, tz, 6);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.17, 0.12, 16, 1, false, 0, Math.PI), green); sh.rotation.z = Math.PI / 2; sh.position.set(tx, 1.12, tz); g.add(sh); glows.push({ x: tx, y: 1.05, z: tz, c: 1 });
+      stackAt.push([tx + 0.7, 0.775, tz + 0.1]);
+      rects.push(Fm.rectW(tx - tl / 2, tx + tl / 2, tz - 0.53, tz + 0.53));
+      for (const side of [-1, 1]) {
+        const sz = tz + side * 1.12, ry = side > 0 ? Math.PI : 0;
+        sofa2(LEATH[(li++) % LEATH.length], tx, sz, ry);
+        rects.push(Fm.rectW(tx - 1.05, tx + 1.05, sz - 0.12 + side * 0.28, sz + 0.12 + side * 0.28));
+        for (const k of [-0.42, 0.42]) seats.push({ id: `lib:t:${Math.round(tx)}:${Math.round(-tz)}:${side}:${k > 0 ? 1 : 0}`, ...Fm.toW(tx + k, sz - side * 0.06), ry: Fm.ryW(side > 0 ? Math.PI : 0), out: -1.0 });
+      }
     }
   }
-  // 사서 데스크(왼쪽 앞, 호두나무 + 흰 상판 + 초록 스탠드)
-  rbox(g, 4.0, 1.05, 0.95, 0.03, wood, -14, 0.52, -3.2); rbox(g, 4.1, 0.06, 1.05, 0.02, M('#f3efe6'), -14, 1.08, -3.2); rects.push(Fm.rectW(-16.1, -11.9, -3.75, -2.65));
-  for (let i = 0; i < 4; i++) box(g, 0.22 + i * 0.02, 0.06, 0.3, M(PAL[i * 3], { rough: 0.6 }), -15.2, 1.14 + i * 0.06, -3.1);
-  // 라운지(오른쪽 앞): 암체어 넷 + 둥근 탁자 + 러그
-  { const rx = 14, rz = -3.4; const rug = plane(g, 5.2, 3.4, M('#7a2a2a', { map: tex(256, 160, (x, w, h) => { x.fillStyle = '#6e2427'; x.fillRect(0, 0, w, h); x.strokeStyle = '#c9a23a'; x.lineWidth = 4; x.strokeRect(10, 10, w - 20, h - 20); x.strokeStyle = 'rgba(233,226,208,.6)'; x.lineWidth = 2; x.strokeRect(20, 20, w - 40, h - 40); }), rough: 0.95 }), rx, 0.03, rz); rug.rotation.x = -Math.PI / 2;
-    cyl(g, 0.5, 0.5, 0.05, wood, rx, 0.48, rz, 28); cyl(g, 0.06, 0.12, 0.46, wood, rx, 0.23, rz, 12); rects.push(Fm.rectW(rx - 0.5, rx + 0.5, rz - 0.5, rz + 0.5));
-    [[-1.3, 0, Math.PI / 2], [1.3, 0, -Math.PI / 2], [0, -1.15, 0], [0, 1.15, Math.PI]].forEach(([dx, dz, ry], k) => { armchair(g, ['#2F5C9E', '#3F7F6F', '#C9737A', '#E0A82E'][k], rx + dx, rz + dz, ry); seats.push({ id: `lib:a:${k}`, ...Fm.toW(rx + dx, rz + dz), ry: Fm.ryW(ry), out: -0.6 }); }); }
   // 천장 펜던트(놋쇠 갓 + 주황 전구) — 1층 위·계단 위·2층 위, 많이
   const shadeM = M('#8a5a2a', { side: THREE.DoubleSide, rough: 0.35, metal: 0.6 }), bulbM = M('#ffd7a0', { emissive: '#ffb060', ei: 2.6, tm: false }), cordM = M('#222');
-  const PEND = [[-8.5, -6.6, CE - 4.5], [8.5, -6.6, CE - 4.5], [-5, -6.6, CE - 4.2], [5, -6.6, CE - 4.2], [-12, -6.6, CE - 4.5], [12, -6.6, CE - 4.5], [0, -6, CE - 3.5], [-14, -3.4, CE - 4.8], [14, -3.4, CE - 4.8],
-    [-9, -13, CE - 3.0], [9, -13, CE - 3.0], [-5, -15.5, CE - 2.8], [5, -15.5, CE - 2.8], [-9, -18, CE - 2.6], [9, -18, CE - 2.6], [0, -12, CE - 3.2], [0, -18, CE - 2.6],
+  // 샹들리에(놋쇠 고리 두 겹 + 촛불 + 크리스털 방울, 위에 금 메달리온): 열람 구역 위 큰 것 셋 + 책장계단 위 둘
+  const medM = M('#ecd9a4', { rough: 0.5, emissive: '#c99a3a', ei: 0.35 });
+  const chT = { gold: M('#d9ad38', { rough: 0.28, metal: 0.9 }), candle: M('#fffaf0', { rough: 0.6, emissive: '#fff3d6', ei: 0.6 }), crystal: M('#ffffff', { rough: 0.05, metal: 0.2, emissive: '#ffe9c0', ei: 0.7 }) };
+  for (const [x, z, sc] of [[-9.4, -5.85, 1.7], [9.4, -5.85, 1.7], [0, -5.3, 1.35], [-8.4, -16.5, 1.35], [8.4, -16.5, 1.35]]) {
+    chandelier(g, x, CE - 0.45, z, sc, chT, glows);
+    const md = new THREE.Mesh(new THREE.CylinderGeometry(0.9 * sc, 0.75 * sc, 0.08, 40), medM); md.position.set(x, CE - 0.47, z); g.add(md);
+  }
+  const PEND = [
+    [-5, -15.5, CE - 2.8], [5, -15.5, CE - 2.8], [0, -12, CE - 3.2], [0, -18, CE - 2.6],
     [0, -23, CE - 2.4], [-7, -23, CE - 2.4], [7, -23, CE - 2.4], [-14, -23, CE - 2.4], [14, -23, CE - 2.4], [-IW + SW / 2, -9, CE - 2.4], [IW - SW / 2, -9, CE - 2.4], [-IW + SW / 2, -17, CE - 2.4], [IW - SW / 2, -17, CE - 2.4]];
   for (const [x, z, y] of PEND) {
     box(g, 0.015, CE - y, 0.015, cordM, x, (CE + y) / 2, z);
@@ -313,17 +352,14 @@ function interior(g) {
   const floorLamp = (x, y, z) => { cyl(g, 0.16, 0.18, 0.03, stand, x, y + 0.015, z, 16); cyl(g, 0.015, 0.015, 1.45, stand, x, y + 0.75, z, 6); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, 0.3, 20, 1, true), lampShade); sh.position.set(x, y + 1.5, z); g.add(sh); glows.push({ x, y: y + 1.45, z }); };
   TIERS.forEach(([z0, , h]) => { for (const s of [-1, 1]) floorLamp(s * (IW - SW - 0.35), h, z0 - 0.5); });
   for (const s of [-1, 1]) floorLamp(s * (IW - SW - 0.35), F2, TEND - 0.5);
-  const rugT = (seed, c1, c2) => tex(256, 256, (x, w, h) => { const r = rng(seed); x.fillStyle = c1; x.fillRect(0, 0, w, h); x.strokeStyle = c2; x.lineWidth = 6; x.strokeRect(12, 12, w - 24, h - 24); x.lineWidth = 2; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(40, 40 + i * 30); for (let k = 0; k <= 8; k++) x.lineTo(40 + k * 22, 40 + i * 30 + (k % 2 ? 10 : -10)); x.stroke(); } for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(0,0,0,${r() * 0.06})`; x.fillRect(r() * w, r() * h, 2, 2); } });
-  const rug = (x, y, z, w, d, t) => { const p = plane(g, w, d, M('#ffffff', { map: t, rough: 1 }), x, y + 0.025, z); p.rotation.x = -Math.PI / 2; };
-  const rt1 = rugT(3, '#c9b38f', '#8a4a2a'), rt2 = rugT(9, '#9a5a3a', '#e8d3a8');
-  rug(-8.5, 0, -6.6, 7, 3.6, rt1); rug(8.5, 0, -6.6, 7, 3.6, rt1); rug(0, 0, -4.2, 3.2, 5, rt2);
+  rug(0, 0, -5.4, 3.4, 8.2, rt2);
   const potM = M('#b8643a', { rough: 0.8 }), leafM = M('#4f7a3a', { rough: 0.7 }), leafM2 = M('#6a9a48', { rough: 0.7 });
   const plant = (x, y, z, k = 1) => { cyl(g, 0.22 * k, 0.17 * k, 0.4 * k, potM, x, y + 0.2 * k, z, 14); for (let i = 0; i < 9; i++) { const a = i * 2.4, l = new THREE.Mesh(new THREE.SphereGeometry(0.2 * k, 8, 6), i % 2 ? leafM : leafM2); l.scale.set(0.6, 1.5, 0.35); l.position.set(x + Math.cos(a) * 0.14 * k, y + (0.62 + (i % 3) * 0.16) * k, z + Math.sin(a) * 0.14 * k); l.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5); g.add(l); } };
-  for (const [x, z] of [[-3.2, -1.2], [3.2, -1.2], [-17.8, -7.8], [17.8, -7.8], [-6, -10.2], [6, -10.2]]) plant(x, 0, z, 1.2);
+  for (const [x, z] of [[-3.2, -1.2], [3.2, -1.2], [-17.0, -1.6], [17.0, -1.6], [-2.6, -10.3], [2.6, -10.3]]) plant(x, 0, z, 1.2);
   for (const s of [-1, 1]) plant(s * (AIS + 0.35), F2, TEND - 0.4, 0.9);
   // 바닥에 쌓은 책 무더기
   const stack = (x, y, z, n, seed) => { const r = rng(seed); let yy = y; for (let i = 0; i < n; i++) { const t = 0.04 + r() * 0.03; const b = box(g, 0.3 + r() * 0.1, t, 0.22 + r() * 0.06, M(PAL[Math.floor(r() * PAL.length)], { rough: 0.7 }), x + (r() - 0.5) * 0.05, yy + t / 2, z + (r() - 0.5) * 0.05); b.rotation.y = (r() - 0.5) * 0.5; yy += t; } };
-  stack(-10.5, 0, -4.6, 6, 1); stack(10.8, 0, -8.8, 5, 2); stack(-2.2, 0, -9.6, 7, 3); stack(2.4, 0, -9.7, 4, 4);
+  stackAt.forEach(([x, y, z], i) => stack(x, y, z, 2 + (i % 4), 11 + i));
   return { seats, glows, rects, shelves };
 }
 
