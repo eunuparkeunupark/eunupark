@@ -411,13 +411,14 @@ export async function start(store) {
   const touchRoot = $('touch');
   // 앞에 고양이가 있으면 Hit·클릭은 쓰다듬기
   // 사우나: 옷걸이 클릭 = 사우나복(저장 안 함, 다시 클릭·건물을 나가면 원래 옷), 드라이기 = 말리기
-  let spaLook = null; const spaRc = new THREE.Raycaster();
+  let spaLook = null, spaSide = 0; const spaRc = new THREE.Raycaster();
   const spaRay = () => { spaRc.setFromCamera(aimNdc(), camera); return spaRc.ray; };
   function applyLook(L) { mine.setLook(L); me.look = encode(mine.look); hands.setLook(mine.look); net.presence?.(); }
   function spaClick(t) {
     if (t.kind === 'dryer') { P.wet = 0; P.shakeT = 0; spa.dry(t); sound.dryer(2); ui.say('뽀송뽀송 말랐어요'); return; }
-    if (spaLook) { applyLook(spaLook); spaLook = null; ui.say('원래 옷으로 갈아입었어요'); return; }
-    spaLook = { ...mine.look }; const c = t.side < 0 ? 13 : 14; applyLook({ ...mine.look, top: 0, tc: c, bot: 5, bc: c, ow: 0, ew: 5 }); ui.say('사우나복 입고 양머리 완성!');
+    if (t.kind === 'buy') { if (fruit.heldBy(me.uid)) { ui.say('손에 든 걸 먼저 먹거나 내려놓아 주세요'); return; } fruit.give(t.item, [P.x, 1.2, P.z]); sound.tap?.(P.x, 1, P.z, 0.6); ui.say(`${t.name} 나왔어요! Shift 로 한 입씩`); return; } // 찜질방 매점
+    if (spaLook) { applyLook(spaLook); spaLook = null; spaSide = 0; ui.say('원래 옷으로 갈아입었어요'); return; }
+    spaSide = t.side; spaLook = { ...mine.look }; const c = t.side < 0 ? 13 : 14; applyLook({ ...mine.look, top: 0, tc: c, bot: 5, bc: c, ow: 0, ew: 5 }); ui.say('사우나복 입고 양머리 완성!');
   }
   function punch() {
     if (P.bike != null) { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } // 자전거 위에서는 손만 휘두른다
@@ -608,6 +609,9 @@ export async function start(store) {
   aq.onSay = (uid, text) => bubbles.say(uid, text);
   flShop.say = (uid, text) => bubbles.say(uid, text);
   spa.say = (uid, text) => bubbles.say(uid, text);
+  // 찜질방 홀 문: 맨몸으로 홀에 가려 하면·홀에서 거꾸로 가려 하면 안내, 초록 원에 서 있으면 자기 쪽 목욕탕으로
+  spa.onGate = (k) => ui.say({ naked: '발가벗고는 홀에 못 들어가요! 오른쪽 행거에서 사우나복을 골라 입어 주세요', back: '홀에서는 문으로 못 돌아가요. 문 앞 초록 원에 3초 서 있으면 나가요', wrongM: '여기는 남탕 쪽 출구예요', wrongF: '여기는 여탕 쪽 출구예요' }[k]);
+  spa.onPass = (x, z, ry) => { P.x = x; P.z = z; P.ry = ry; camYaw = ry; P.vy = 0; net.presence?.(); sound.tap?.(x, 1, z, 0.5); };
   // 파티(party.js): 파티 버튼·P → 접속자 목록에 + (누르면 초대)
   party = createParty({ net, me, nameOf: ctx.nameOf, lookOf: (u) => net.remote.get(u)?.look || null, say: (t) => ui.say(t), presence: () => net.presence(), btn: $('partyBtn'),
     blocked: () => chat.open || (panel && panel.isOpen) || (capture && capture.isOpen) || document.documentElement.classList.contains('lobby'),
@@ -919,7 +923,7 @@ export async function start(store) {
       if (P.petT <= 0 || !P.petCat.petting) { P.petCat = null; P.petT = 0; }
     }
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1.2) * (P.flyMode ? 2 : P.swim ? 0.55 : P.inWater ? 0.6 : 1);
+      const s = SPEED * (act ? act.speed() : 1.56) * (P.flyMode ? 2 : P.swim ? 0.55 : P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
     }
     // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
@@ -1136,7 +1140,7 @@ export async function start(store) {
     pf.mark('table'); cat.update(t, dt, P.x, P.z);
     water.update(dt, camera); pf.mark('cat');
     city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
-    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); if (spaLook && !spa.inside(P.x, P.z)) { applyLook(spaLook); spaLook = null; } /* 사우나: 물소리, 나가면 원래 옷 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
+    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); if (spaLook && !spa.inside(P.x, P.z)) { applyLook(spaLook); spaLook = null; spaSide = 0; } spa.dressed = spaLook ? spaSide : 0; /* 사우나: 물소리, 나가면 원래 옷 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1199,6 +1203,7 @@ export async function start(store) {
       if (uid === 'cf-staff') return { head: cafe.staffHead(bubV), show: cafe.staffShown() };
       if (uid === 'fl-staff') return { head: flShop.staffHead(bubV), show: flShop.staffShown() };
       if (uid === 'sp-staff') return { head: spa.staffHead(bubV), show: spa.staffShown() };
+      if (uid === 'sn-staff') return { head: spa.clerkHead(bubV), show: spa.staffShown() };
       const o = others.get(uid); return o && !net.remote.get(uid)?.iv ? { head: o.av.head.getWorldPosition(bubV), show: o.av.g.visible } : null;
     });
 

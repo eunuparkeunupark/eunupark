@@ -22,8 +22,8 @@ function stemLeaf(g, y) {
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.035, 5), M.stem); st.position.y = y; st.rotation.z = 0.25; g.add(st);
   const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), M.leaf); lf.scale.set(1, 0.25, 0.5); lf.position.set(0.016, y + 0.008, 0); lf.rotation.z = -0.4; g.add(lf);
 }
-// 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만
-export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'icecream', 'balloon'];
+// 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만. 찜질방 매점(spa.js): 식혜·컵라면·맥반석 계란
+export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'icecream', 'balloon', 'sikhye', 'ramen', 'egg'];
 const NOT_EDIBLE = (k) => k === 'cone' || k === 'balloon' || k.startsWith('bq:') || k.startsWith('bk:');
 function makeShopItem(kind) {
   const g = new THREE.Group(); let body;
@@ -49,6 +49,30 @@ function makeShopItem(kind) {
     const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), std('#fff3d6', { rough: 0.6 })); body.add(s1);
     const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), std('#ffb3c6', { rough: 0.6 })); s2.position.y = 0.05; body.add(s2);
     const ch = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), std('#c00018', { rough: 0.3 })); ch.position.y = 0.088; body.add(ch);
+  } else if (kind === 'sikhye') { // 투명 컵 식혜: 살얼음 낀 연갈색 물 + 위에 뜬 밥알 + 빨대
+    body = new THREE.Group(); g.add(body);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.12, 18, 1, true), std('#ffffff', { rough: 0.05, extra: { transparent: true, opacity: 0.28, side: THREE.DoubleSide } })); cup.position.y = 0.02; body.add(cup);
+    const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.031, 0.1, 18), std('#e6cf98', { rough: 0.2, extra: { transparent: true, opacity: 0.85 } })); liq.position.y = 0.01; body.add(liq);
+    const rice = std('#fffdf4', { rough: 0.6 });
+    for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 5, 4), rice); const a = i * 2.4, d = 0.006 + (i % 5) * 0.006; r.scale.set(1, 0.6, 1.6); r.position.set(Math.cos(a) * d, 0.061, Math.sin(a) * d); body.add(r); }
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.17, 6), std('#e04848')); straw.position.set(0.012, 0.08, 0); straw.rotation.z = -0.25; body.add(straw);
+  } else if (kind === 'ramen') { // 컵라면: 흰 종이컵에 빨간 띠, 꼬불꼬불 면 + 파·계란, 위에 나무젓가락
+    body = new THREE.Group(); g.add(body);
+    const cupG = new THREE.CylinderGeometry(0.055, 0.04, 0.09, 20, 1, true);
+    const cup = new THREE.Mesh(cupG, std('#f7f4ee', { rough: 0.7, extra: { side: THREE.DoubleSide } })); body.add(cup);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0552, 0.0505, 0.03, 20, 1, true), std('#d42a1e', { rough: 0.6 })); band.position.y = 0.012; body.add(band);
+    const bot = new THREE.Mesh(new THREE.CircleGeometry(0.04, 16), std('#efe9df')); bot.rotation.x = -Math.PI / 2; bot.position.y = -0.044; body.add(bot);
+    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.052, 18), std('#c2501e', { rough: 0.25 })); soup.rotation.x = -Math.PI / 2; soup.position.y = 0.036; body.add(soup);
+    const noodle = std('#f1d27a', { rough: 0.5 });
+    for (let i = 0; i < 7; i++) { const n = new THREE.Mesh(new THREE.TorusGeometry(0.012 + (i % 3) * 0.004, 0.0028, 4, 12), noodle); n.position.set(Math.cos(i * 2.1) * 0.022, 0.039, Math.sin(i * 2.1) * 0.022); n.rotation.set(Math.PI / 2 + (i % 2) * 0.4, i, 0); body.add(n); }
+    for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 6), std('#4f9a3a')); p.position.set(Math.cos(i * 1.7) * 0.03, 0.041, Math.sin(i * 1.7) * 0.03); body.add(p); }
+    for (const e of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, 0.16), std('#e8cf9a', { rough: 0.8 })); c.position.set(e * 0.006, 0.05, 0.02); c.rotation.x = 0.35; body.add(c); }
+  } else if (kind === 'egg') { // 맥반석 계란 두 알: 갈색으로 구운 껍질, 하나는 반쯤 깐 흰자
+    body = new THREE.Group(); g.add(body);
+    const shell = std('#8a5a32', { rough: 0.55 }), white = std('#f6efe2', { rough: 0.35 });
+    const eg = (m, x, z, ry) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), m); e.scale.set(1, 1.3, 1); e.position.set(x, 0.0, z); e.rotation.z = ry; body.add(e); return e; };
+    eg(shell, -0.02, 0, 0.3); eg(white, 0.024, 0.004, -0.2);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0265, 14, 8, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), shell); cap.scale.set(1, 1.3, 1); cap.position.set(0.024, 0, 0.004); cap.rotation.z = -0.2; body.add(cap);
   } else { // 풍선: 손 위로 줄을 달고 떠 있음
     const cols = ['#cc0000', '#e69138', '#f1c232', '#6aa84f', '#1474c8', '#674ea7', '#ff6fa3'];
     body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), std(cols[Math.floor(Math.random() * cols.length)], { rough: 0.2 })); body.scale.set(1, 1.18, 1); body.position.y = 0.95; g.add(body);

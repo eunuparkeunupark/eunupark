@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mk, lit, at, rng, canvasTex, floor } from './gfx.js';
 import { tmat, glass } from './v/tex.js';
-import { brick, stone as stoneM, plain as plainM, box, windowUnit, SHOP_KINDS } from './facade.js';
+import { brick, stone as stoneM, plain as plainM, box, windowUnit } from './facade.js';
 import { townhouse, pickBoston, bostonChurch } from './boston.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
@@ -236,8 +236,6 @@ export function buildCity(scene, statics) {
     }
     return g;
   }
-  let shopI = 0;
-  const nextShop = () => SHOP_KINDS[shopI++ % SHOP_KINDS.length];
   // 한 줄(앞면이 공원을 향함): lots.js 의 특수 건물 구간을 뺀 빈 구간을 폭을 섞어 빈틈없이 채운다
   function row(side, wOf, pick) {
     const axis = side === 'N' || side === 'S' ? 'x' : 'z', sgn = side === 'N' || side === 'W' ? -1 : 1;
@@ -253,14 +251,13 @@ export function buildCity(scene, statics) {
   stateHouse(add, 0, -(BZ + 0.5));
   // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임, 가운데 가까이 1층 가게
   row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), (c, w) => {
-    const shop = Math.abs(c) < 60 && w > 8 ? nextShop() : null;
-    return { n: 4 + Math.floor(R() * 2), shop, liveDoor: shop ? true : undefined };
+    return { n: 4 + Math.floor(R() * 2) }; // 예전 1층 임시 가게(Pharmacy·Florist…)는 없앰: 모두 일반 집
   });
   // 서쪽: Back Bay 브라운스톤(베이 창)·붉은 벽돌 보우프런트 줄
   row('W', () => 6.4 + Math.floor(R() * 3) * 1.2, () => ({ n: 4 }));
   // 동쪽: 석회암 보자르 + 보우프런트, 군데군데 1층 가게 + 흰 교회 첨탑
   church(add, BX + 0.5, lotMid('church'));
-  row('E', () => 7 + Math.floor(R() * 3) * 1.4, (c, w) => ({ n: 4 + Math.floor(R() * 2), shop: w > 9 && R() < 0.5 ? nextShop() : null }));
+  row('E', () => 7 + Math.floor(R() * 3) * 1.4, () => ({ n: 4 + Math.floor(R() * 2) }));
   // 멀리 스카이라인(유리 고층)
   const towerTex = (c1, c2) => canvasTex(128, 256, (x, w, h) => {
     x.fillStyle = c1; x.fillRect(0, 0, w, h);
