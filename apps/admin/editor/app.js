@@ -94,54 +94,66 @@
   function svcUrl(n) { var h = String(n || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return h ? 'https://' + h + '.eunupark.com' : ''; }
   var LINK_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg>';
 
-  function cell(g, i) {
-    var gid = g.id, key = gid + ':' + i;
-    var n = get(gid, i, 'n'), pc = get(gid, i, 'c'), q = get(gid, i, 'q'), p = get(gid, i, 'p');
-    var c = pc || q, priv = !pc && !!q, u = c ? svcUrl(n) : '';   // Private = only the admin sees it on eunupark.com
-    var linked = !!(u && c), wip = !linked && !!p;
-    var name = linked
-      ? '<span class="nm logo">' + logoHTML(n || 'Name', u, c, true) + '</span>'
-      : '<span class="ed nm" style="' + (wip ? 'color:' + esc(p) : '') + '" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>';
-    var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
-    return '<div class="col' + (selKey === key ? ' sel' : '') + (linked ? ' live' : '') + (linked && priv ? ' priv' : '') + '" data-g="' + gid + '" data-i="' + i + '"' + (linked ? ' style="--sc:' + esc(c) + '"' : '') + '>' + hds +
-      '<div class="r1">' + name +
-      '<div class="btns">' +
-      '<button type="button" class="lk' + (pc ? ' on' : '') + '" style="' + (pc ? 'background:' + esc(pc) : '') + '" data-link="' + key + '" data-mode="link" aria-label="Public" title="Public — everyone">' + LINK_SVG + '</button>' +
-      '<button type="button" class="lk del" data-del="' + key + '" aria-label="Delete">' + DEL_SVG + '</button>' +
-      '</div>' +
-      '<button type="button" class="lk pv' + (priv ? ' on' : '') + '" style="' + (priv ? 'background:' + esc(q) : '') + '" data-link="' + key + '" data-mode="priv" aria-label="Private" title="Private — only you">' + LOCK_SVG + '</button>' +
-      '</div>' +
-      '<div class="r2"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
-      '<div class="r3"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
+  // ---- the Platform page: one card per service (genre groups are only storage slots now)
+  function services() {
+    var out = [];
+    ['left', 'right'].forEach(function (sd) {
+      groupsFor(sd).forEach(function (g) {
+        for (var i = 0, nc = ncols(g, sd); i < nc; i++) if (get(g.id, i, 'n')) out.push([g.id, i]);
+      });
+    });
+    return out;
   }
-
-  function group(g, n) {
-    var lk = g.id + ':label';
-    var label = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name;
-    var lab = '<span class="ed" data-k="' + lk + '" data-f="n" contenteditable="true">' + esc(label) + '</span>';
-    var gc = st.v[lk + '|color'] || g.color;
-    var dot = '<input type="color" class="gdot" value="' + esc(/^#[0-9a-f]{6}$/i.test(gc) ? gc : '#e9e9e9') + '" data-gc="' + g.id + '" style="background:' + esc(gc) + '" aria-label="Section color" />';
-    var h = '<div class="grp" data-g="' + g.id + '" style="--c:' + gc + ';--n:' + n + '"><div class="label" data-g="' + g.id + '">' + lab + dot + '<span class="rowctl"><button type="button" data-row="' + g.id + '" data-d="-1" aria-label="Remove a cell">&minus;</button><button type="button" data-row="' + g.id + '" data-d="1" aria-label="Add a cell">+</button></span>' + '</div><div class="cols">';
-    for (var i = 0; i < n; i++) h += cell(g, i);
-    return h + '</div></div>';
+  function card(gid, i) {
+    var key = gid + ':' + i, n = get(gid, i, 'n'), pc = get(gid, i, 'c'), q = get(gid, i, 'q'), p = get(gid, i, 'p');
+    var c = pc || q, priv = !pc && !!q, col = c || p || '#a8a8a8';
+    var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
+    return '<div class="col card' + (selKey === key ? ' sel' : '') + (c ? ' live' : '') + (priv ? ' priv' : '') + '" data-g="' + gid + '" data-i="' + i + '" style="--sc:' + esc(col) + '">' + hds +
+      '<div class="ch">' +
+      '<button type="button" class="lk pv' + (priv ? ' on' : '') + '" data-link="' + key + '" data-mode="priv" aria-label="Private" title="Private \u2014 only you">' + LOCK_SVG + '</button>' +
+      '<span class="ed nm" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>' +
+      '<span class="cb">' +
+      '<button type="button" class="lk' + (pc ? ' on' : '') + '" data-link="' + key + '" data-mode="link" aria-label="Public" title="Public \u2014 everyone">' + LINK_SVG + '</button>' +
+      '<button type="button" class="lk del" data-del="' + key + '" aria-label="Delete">' + DEL_SVG + '</button>' +
+      '</span></div>' +
+      '<div class="cs"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
+      '<div class="cm"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
+  }
+  // + card: the first free slot, or one more slot in a category row
+  function addService() {
+    var slot = null;
+    ['left', 'right'].forEach(function (sd) {
+      groupsFor(sd).forEach(function (g) {
+        for (var i = 0, nc = ncols(g, sd); i < nc && !slot; i++) if (!get(g.id, i, 'n')) slot = [g.id, i];
+      });
+    });
+    if (!slot) ['left', 'right'].forEach(function (sd) {
+      groupsFor(sd).forEach(function (g) {
+        var nc = ncols(g, sd);
+        if (!slot && nc < MAXC) { (st.cfg.n || (st.cfg.n = {}))[g.id] = nc + 1; slot = [g.id, nc]; }
+      });
+    });
+    if (!slot) return;
+    FIELDS.forEach(function (f) { set(slot[0], slot[1], f, ''); });
+    set(slot[0], slot[1], 'n', 'New');
+    selKey = slot[0] + ':' + slot[1];
+    persist(); render();
+    var nm = document.querySelector('#board .col.sel .nm');
+    if (nm) { nm.focus(); var r = document.createRange(); r.selectNodeContents(nm); var w = getSelection(); w.removeAllRanges(); w.addRange(r); }
   }
 
   function render() {
-    var rows = st.cfg.rows, h = '';
-    [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (s) {
-      h += '<div class="side" style="grid-template-rows:repeat(' + rows + ',auto)">';
-      groupsFor(s[0]).forEach(function (g) { h += group(g, ncols(g, s[0])); });
-      h += '</div>';
-    });
+    var h = services().map(function (k) { return card(k[0], k[1]); }).join('') +
+      '<button type="button" class="addcard" id="addCard" aria-label="Add a service">+</button>';
     var b = document.getElementById('board');
-    b.className = 'board editing';
-    b.style.gridTemplateColumns = 'minmax(0,' + (st.cfg.lc + 1) + 'fr) minmax(0,' + (st.cfg.rc + 1) + 'fr)';
+    b.className = 'board editing cards';
+    b.style.gridTemplateColumns = '';
     document.body.classList.toggle('tableview', edit);
     var p0 = edit && page === 1, p1 = edit && page === 2;
     document.body.classList.toggle('treepage', p0);
     document.getElementById('treepg').hidden = !p0;
     document.getElementById('stage').hidden = !p1;
-    ['adders', 'ctlL', 'ctlR'].forEach(function (id) { document.getElementById(id).hidden = !p1; });
+    document.getElementById('adders').hidden = !p1;
     document.body.classList.toggle('tablepage', p1);
     document.getElementById('undoBar').hidden = !edit;
     document.getElementById('tblBack').hidden = !p1;
@@ -156,31 +168,22 @@
     var fs = parseFloat(getComputedStyle(el).fontSize);
     while (box.scrollWidth > box.clientWidth + 0.5 && fs > 7) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
   }
-  // Size the table text to the screen (width and height both have to fit).
-  // --fs is the memo font size; everything else in the table is a multiple of it.
+  // Fit every card on the screen: more columns first, then smaller text (never runs off the bottom)
   function sizeBoard() {
-    var b = document.getElementById('board'), c = b.querySelector('.col');
-    if (!c) return;
-    // a section row = name (2.6) + subtitle (1.8) + five memo lines (~7.05) in fs units; leave room for the buttons below
-    var avail = window.innerHeight - b.getBoundingClientRect().top - 70;
-    var fs = Math.max(4, Math.min(24, avail / (st.cfg.rows * 11.7), c.offsetWidth / 7.4));
-    b.style.setProperty('--fs', fs.toFixed(2) + 'px');
-    // many rows: shrink until the whole table fits on the screen (never runs off the bottom)
-    for (var n = 0; n < 6; n++) {
-      var h = b.scrollHeight;
-      if (h <= avail + 1 || fs <= 4) break;
-      fs = Math.max(4, fs * avail / h);
-      b.style.setProperty('--fs', fs.toFixed(2) + 'px');
+    var b = document.getElementById('board');
+    if (!b.querySelector('.col')) return;
+    var avail = window.innerHeight - b.getBoundingClientRect().top - 64;
+    var cols = 6, fs = 13;
+    function apply() { b.style.setProperty('--cols', cols); b.style.setProperty('--fs', fs + 'px'); }
+    apply();
+    for (var n = 0; n < 40 && b.scrollHeight > avail + 1; n++) {
+      if (cols < 10) cols++; else if (fs > 7) fs -= 0.5; else break;
+      apply();
     }
   }
   function fitNames() {
     sizeBoard();
-    document.querySelectorAll('#board .r1 .nm').forEach(function (nm) {
-      var inner = nm.querySelector('.wl');
-      fitOne(nm, inner || nm);
-    });
-    document.querySelectorAll('#board .r2 .ed').forEach(function (s) { fitOne(s.parentNode, s); });
-    document.querySelectorAll('#board .label .ed').forEach(function (s) { fitOne(s.parentNode, s); });
+    document.querySelectorAll('#board .ch .nm').forEach(function (nm) { fitOne(nm, nm); });
   }
   window.addEventListener('resize', function () { if (edit) { fitNames(); drawLinks(); } });
 
@@ -307,6 +310,7 @@
     persist();
     if (t.classList.contains('nm')) fitOne(t, t);
   });
+  document.getElementById('board').addEventListener('click', function (e) { if (e.target.closest('#addCard')) addService(); });
 
   // ---- add / remove rows and columns
   function bump(key, d, min, max) {
@@ -455,7 +459,7 @@
     var ghost = col.cloneNode(true);
     ghost.classList.add(group ? 'gghost' : 'ghost');
     ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
-    ghost.style.setProperty('--c', getComputedStyle(col.closest('.grp')).getPropertyValue('--c'));
+    var grp = col.closest('.grp'); if (grp) ghost.style.setProperty('--c', getComputedStyle(grp).getPropertyValue('--c'));
     document.body.appendChild(ghost);
     col.classList.add('lifted');
     document.body.classList.add('dragging');
