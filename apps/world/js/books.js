@@ -65,7 +65,8 @@ function parse(txt, ko) {
       else if (!l.trim()) out.push({ k: 'gap' });
       else out.push({ k: 'line', s: l });
     }
-    if (out[1] && out[1].k === 'line') out[1].k = 'by';
+    if (out[1] && out[1].k === 'line') out.splice(1, 1); // 지은이 줄은 표지에 이미 있음
+    if (out[1] && out[1].k === 'h') out[1].br = false; // 표지 다음 쪽에서 바로 첫 시
     return out;
   }
   const head = /^(CHAPTER|Chapter|STAVE|Stave|BOOK|PART|ADVENTURE|Letter|LETTER|[IVXLC]+\.?(\s|$))/;
