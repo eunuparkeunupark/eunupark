@@ -256,6 +256,9 @@ function interior(g) {
     box(g, SW, F2, len, woodD, cx, F2 / 2, (SIDE_Z + IB) / 2);
     box(g, SW + 0.04, 0.16, len + 0.04, tan, cx, F2 - 0.06, (SIDE_Z + IB) / 2);
     box(g, SW, F2 - 0.2, 0.06, wood, cx, F2 / 2 - 0.1, SIDE_Z + 0.03);
+    // 언어 표지판: 왼쪽 벽 책장 = 한국 책, 오른쪽 = 영어 책(책장을 누르면 그 탭부터)
+    { const sg = plane(g, 2.4, 0.62, new THREE.MeshStandardMaterial({ map: textTex(s < 0 ? 'KOREAN · 한국' : 'ENGLISH', { w: 768, h: 200, font: '700 92px "Cormorant Garamond", Georgia, "Gowun Batang", serif', color: '#f3dc9a', bg: '#2a1a0e' }), roughness: 0.5, emissive: '#3a2410', emissiveIntensity: 0.3 }), cx, 2.9, SIDE_Z + 0.075); sg.renderOrder = 1;
+      box(g, 2.56, 0.78, 0.04, warmGold, cx, 2.9, SIDE_Z + 0.05); }
     // 난간: 안쪽 가장자리(맨 위 단 앞까지) + 앞 끝
     const rx = s * (IW - SW), rz0 = SIDE_Z, rz1 = TIERS[NT - 1][0];
     box(g, 0.09, 0.08, rz0 - rz1, wood, rx, F2 + 1.0, (rz0 + rz1) / 2); box(g, 0.08, 0.1, rz0 - rz1, wood, rx, F2 + 0.05, (rz0 + rz1) / 2);
@@ -426,7 +429,7 @@ export function buildLibrary(statics, scene) {
   out.shelf = (ray, P) => {
     if (!room.visible || !Fm.inside(P.x, P.z)) return null;
     let best = null, bd = 2.6;
-    for (const bx of shelfBoxes) { if (!ray.intersectBox(bx, _h)) continue; const d = _h.distanceTo(ray.origin); if (d < bd + 2.5 && Math.hypot(_h.x - P.x, _h.z - P.z) < bd) { bd = Math.hypot(_h.x - P.x, _h.z - P.z); best = { kind: 'shelf' }; } }
+    for (const bx of shelfBoxes) { if (!ray.intersectBox(bx, _h)) continue; const d = _h.distanceTo(ray.origin); if (d < bd + 2.5 && Math.hypot(_h.x - P.x, _h.z - P.z) < bd) { bd = Math.hypot(_h.x - P.x, _h.z - P.z); best = { kind: 'shelf', side: Fm.toL(_h.x, _h.z).lx < 0 ? 'ko' : 'en' }; } }
     return best;
   };
   out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.ground = libGround;

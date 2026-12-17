@@ -111,6 +111,7 @@ export async function start(store) {
   const amuse = buildAmuse(map.statics, scene); // 동문 건너편 놀이공원(amuse.js + rides.js + coaster.js): 걷기·충돌·자리는 houses 와 같이
   const spa = buildSpa(map.statics, scene); // KOREAN SPA(spa.js): 목욕탕·탈의실·찜질방 홀
   const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa]; // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
+  let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
   for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
   const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
   map.colliders.push(...city.colliders, ...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
@@ -470,7 +471,7 @@ export async function start(store) {
     if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!active() && cafe && P.bike == null) { const ct = cafe.target(); if (ct) { cafe.add(ct); return; } }
     if (!active() && flor && P.bike == null && !fruit.heldBy(me.uid)) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
-    if (!active() && P.bike == null && !fruit.heldBy(me.uid) && books && houses[1].shelf(spaRay(), P)) { books.openPicker((b) => { fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }); return; } // 책방 책장: 책 고르기
+    if (!active() && P.bike == null && !fruit.heldBy(me.uid) && books && (libHit = houses[1].shelf(spaRay(), P))) { books.openPicker((b) => { fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }, libHit.side); return; } // 책방 책장: 책 고르기
     if (!active() && P.bike == null) { const st = spa.target(spaRay(), P); if (st) { spaClick(st); return; } } // 사우나 옷걸이·드라이기
     if (!active() && radios && P.bike == null) { const rd = radios.target(P); if (rd) { radios.openMenu(rd); return; } } // 라디오: 곡 고르기
     if (!active() && !P.sit && P.bike == null && !fruit.heldBy(me.uid)) { const sh = amuse.shopAt(P.x, P.z); if (sh) { fruit.give(sh.item, [P.x, 1.2, P.z]); ui.say(sh.msg); sound.tap?.(P.x, 1, P.z, 0.6); return; } } // 놀이공원 가게
@@ -1322,7 +1323,7 @@ export async function start(store) {
     P, net, map, others, camera, renderer, scene, arenas, aq,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
-    spa, spaClick, get spaT() { return spa.target(spaRay(), P); },
+    spa, spaClick, get spaT() { return spa.target(spaRay(), P); }, get books() { return books; },
     toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, get cafe() { return cafe; }, houses, minimap, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound,
   };
 }
