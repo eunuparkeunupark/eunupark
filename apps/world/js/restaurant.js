@@ -19,9 +19,10 @@ import { Q } from './quality.js';
 import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
 import { offer, withdraw } from './lightpool.js';
+import { lotMid } from './lots.js';
 
-export const RS = { x: 45, Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
-export const REST_SPAN = [RS.x - 16, RS.x + 16]; // city.js 가 북쪽 줄에서 비우는 x 범위
+export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
+export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
 const { W, D, H, CEIL } = RS;
 const LI = 0.03; // 겉벽을 구획 경계에서 안쪽으로(옆 건물과 같은 평면 겹침 방지)
 const DX = -11.25, DWH = 1.2, DH = 3.6; // 문 가운데·반폭·높이

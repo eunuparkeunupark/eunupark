@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mk, lit, at, rng, canvasTex, floor } from './gfx.js';
 import { tmat, glass } from './v/tex.js';
-import { brick, stone as stoneM, plain as plainM, box, windowUnit, SHOP_KINDS } from './facade.js';
+import { box, SHOP_KINDS } from './facade.js';
 import { townhouse, pickBoston, bostonChurch } from './boston.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
@@ -250,7 +250,7 @@ export function buildCity(scene, statics) {
   }
   // 북쪽: 직접 만든 건물 사이 자투리(lots.js)는 Beacon Hill 벽돌·보우프런트
   row('N', () => 6 + Math.floor(R() * 3) * 1.2, () => ({ n: 3 + Math.floor(R() * 2) }));
-  stateHouse(add, 0, -(BZ + 0.5));
+  // 가운데(lots 'state')는 statehouse.js 의 흰 의사당이 바깥·안을 모두 짓는다
   // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임, 가운데 가까이 1층 가게
   row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), (c, w) => {
     const shop = Math.abs(c) < 60 && w > 8 ? nextShop() : null;
@@ -359,104 +359,6 @@ export function buildCity(scene, statics) {
         if (Math.abs(d) > 25 || !c.synced) { c.s += d; c.spd = v; c.synced = true; } else c.fix = d; // 크게 어긋나면 바로, 아니면 1초에 걸쳐
       });
     } };
-}
-
-// 금색 돔 건물(State House 풍): 붉은 벽돌 본관 + 양 날개, 흰 석재 모서리(퀸)·화강암 밑단·치형 코니스·난간,
-// 1층 아치 회랑 위에 기둥 8개 현관·박공, 흰 드럼(창·기둥) 위 갈빗대 금색 돔과 랜턴. 모두 정적이라 bake 가 재질별로 합친다
-function stateHouse(add, x, z) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); // 앞면 +z, 본관 앞면 z=0
-  const bm = brick('#a5482f', '#d9cdbd'), granite = stoneM('#8f8b84', 2), white = plainM('#f4f1ea', 0.6), cream = plainM('#ebe5d8', 0.7), dark = plainM('#2b2623', 0.9);
-  const gold = new THREE.MeshStandardMaterial({ color: '#d4a62a', metalness: 0.85, roughness: 0.28 }), gold2 = new THREE.MeshStandardMaterial({ color: '#e7bf4d', metalness: 0.85, roughness: 0.22 });
-  const r = rng(1795), B = 1.2; // B: 화강암 밑단 높이
-  const wst = { trim: '#f4f1ea', sill: '#efeae0', muntin: true };
-  // 몸체: 본관(26×13) + 날개(9×11, 1m 뒤로)
-  box(g, 46, B, 25, granite, 0, B / 2, -12, true);
-  // 본관은 속이 빈 껍데기(안은 statehouse.js): 앞벽(가운데 문 2.4×3.6)·옆·뒤·지붕
-  box(g, 25.18, 13, 0.4, bm, 0, B + 6.5, -23.8, true); for (const s of [-1, 1]) box(g, 0.4, 13, 23.98, bm, s * 12.8, B + 6.5, -12.01, true); // 모서리 끝면이 앞면과 같은 평면에 겹치지 않게
-  box(g, 25.96, 0.52, 23.96, bm, 0, B + 12.76, -12.02, true); box(g, 25.96, 9.4, 0.4, bm, 0, B + 3.6 + 4.7, -0.2, true);
-  for (const s of [-1, 1]) box(g, 11.78, 3.6, 0.4, bm, s * 7.09, B + 1.8, -0.2, true);
-  for (const s of [-1, 1]) box(g, 9, 11, 22, bm, s * 17.5, B + 5.5, -12.5, true);
-  // 모서리 퀸: 크고 작은 흰 돌을 번갈아(앞면에서 살짝 나옴)
-  const quoins = (cx, y0, y1, zf, dir) => { for (let y = y0, i = 0; y + 0.45 <= y1; y += 0.5, i++) { const w = i % 2 ? 0.55 : 0.85; box(g, w, 0.44, 0.1, white, cx - dir * w / 2, y + 0.22, zf + 0.05); } };
-  for (const s of [-1, 1]) { quoins(s * 13, B, B + 13, 0, s); quoins(s * 22, B, B + 11, -1.5, s); quoins(s * 13.05, B, B + 11, -1.5, -s); }
-  // 코니스 + 치형(dentil)
-  const cornice = (cx, w, y, zf, d) => {
-    box(g, w + 0.6, 0.35, d + 0.6, white, cx, y + 0.5, zf - d / 2 + 0.3, true);
-    box(g, w + 0.3, 0.25, d + 0.3, cream, cx, y + 0.2, zf - d / 2 + 0.15);
-    for (let xx = cx - w / 2 + 0.2; xx <= cx + w / 2 - 0.1; xx += 0.42) box(g, 0.2, 0.2, 0.16, white, xx, y - 0.02, zf + 0.08);
-  };
-  cornice(0, 26, B + 13, 0, 24);
-  for (const s of [-1, 1]) cornice(s * 17.5, 9, B + 11, -1.5, 22);
-  // 난간(날개 지붕 앞)
-  const balus = (cx, w, y, zf) => {
-    box(g, w, 0.18, 0.4, white, cx, y + 0.09, zf); box(g, w, 0.16, 0.42, white, cx, y + 0.95, zf);
-    for (let xx = cx - w / 2 + 0.2; xx <= cx + w / 2 - 0.1; xx += 0.32) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.7, 8), white); b.position.set(xx, y + 0.53, zf); g.add(b); }
-    for (const s of [-1, 1]) box(g, 0.4, 1.1, 0.46, white, cx + s * (w / 2 - 0.2), y + 0.55, zf);
-  };
-  for (const s of [-1, 1]) balus(s * 17.5, 9, B + 11.85, -1.2);
-  // 날개 창: 1층 키스톤, 2층 아치, 창 사이 띠
-  for (const s of [-1, 1]) {
-    const wf = new THREE.Group(); wf.position.set(s * 17.5, 0, -1.5); g.add(wf);
-    for (const bx of [-2.4, 2.4]) { windowUnit(wf, bx, B + 2.4, 1.3, 2.4, { ...wst, lintel: 'key' }, r); windowUnit(wf, bx, B + 7.4, 1.3, 2.6, { ...wst, lintel: 'arch' }, r); }
-    box(wf, 9, 0.3, 0.14, white, 0, B + 5.0, 0.07);
-  }
-  // 본관 앞면 회랑 양옆 창
-  const cf = new THREE.Group(); g.add(cf);
-  for (const s of [-1, 1]) { windowUnit(cf, s * 11.4, B + 2.6, 1.1, 2.4, { ...wst, lintel: 'key' }, r); windowUnit(cf, s * 11.4, B + 8.2, 1.1, 2.8, { ...wst, lintel: 'arch' }, r); }
-  // 1층 아치 회랑(7칸): 기둥 + 아치 위 벽(아치 모양 구멍), 안쪽은 어두운 그늘
-  const AW = 20, n = 7, bw = AW / n, pier = 0.7, ar = (bw - pier) / 2, h0 = B + 3.0;
-  box(g, AW + 0.7, B, 2.5, granite, 0, B / 2, 1.75, true); // 회랑 바닥
-  for (const s of [-1, 1]) box(g, AW / 2 - 1.2, 4.4, 0.1, dark, s * (AW / 4 + 0.6), B + 2.2, 0.05); box(g, 2.4, 0.8, 0.1, dark, 0, B + 4.0, 0.05);
-  for (const s of [-1, 1]) box(g, 0.25, 3.8, 0.3, white, s * 1.32, B + 1.9, 0.1); box(g, 2.9, 0.3, 0.3, white, 0, B + 3.75, 0.1); // 문틀
-  for (let i = 0; i <= n; i++) box(g, pier, 3.0, 3, white, -AW / 2 + i * bw, B + 1.5, 1.5, true);
-  const sp = new THREE.Shape(); sp.moveTo(-bw / 2, 0); sp.lineTo(-ar, 0); sp.absarc(0, 0, ar, Math.PI, 0, true); sp.lineTo(bw / 2, 0); sp.lineTo(bw / 2, 1.5); sp.lineTo(-bw / 2, 1.5); sp.closePath();
-  const spG = new THREE.ExtrudeGeometry(sp, { depth: 3, bevelEnabled: false, curveSegments: 10 });
-  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(spG, white); m.position.set(-AW / 2 + (i + 0.5) * bw, h0, 0); m.castShadow = true; m.receiveShadow = true; g.add(m); }
-  for (let i = 0; i < n; i++) box(g, 0.32, 0.5, 0.1, cream, -AW / 2 + (i + 0.5) * bw, h0 + ar - 0.1, 3.05); // 키스톤
-  // 2층 현관: 바닥판, 기둥 8개(받침·주두), 엔타블러처 + 치형, 박공
-  box(g, AW + 0.8, 0.5, 3.6, white, 0, h0 + 1.75, 1.6, true);
-  const y1 = h0 + 2.0, CH = 6.2;
-  for (let i = 0; i < 8; i++) {
-    const cx = -8.75 + i * 2.5;
-    box(g, 0.95, 0.35, 0.95, white, cx, y1 + 0.17, 2.4);
-    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, CH, 16), white); sh.position.set(cx, y1 + 0.35 + CH / 2, 2.4); sh.castShadow = true; g.add(sh);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.38, 0.55, 16), white); cap.position.set(cx, y1 + 0.35 + CH + 0.27, 2.4); g.add(cap);
-    box(g, 1.15, 0.2, 1.15, white, cx, y1 + 0.35 + CH + 0.65, 2.4);
-  }
-  for (const xx of [-5, 0, 5]) windowUnit(cf, xx, y1 + 3.0, 1.4, 3.0, { ...wst, lintel: 'arch' }, r);
-  const ey = y1 + 0.35 + CH + 0.75;
-  box(g, AW + 1, 0.6, 3.8, white, 0, ey + 0.3, 1.7, true); box(g, AW + 1.3, 0.3, 4.0, cream, 0, ey + 0.75, 1.75);
-  for (let xx = -AW / 2; xx <= AW / 2; xx += 0.42) box(g, 0.2, 0.2, 0.16, white, xx, ey + 0.5, 3.68);
-  const ped = new THREE.Shape(); ped.moveTo(-(AW + 1.3) / 2, 0); ped.lineTo((AW + 1.3) / 2, 0); ped.lineTo(0, 3.0); ped.closePath();
-  const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 3.9, bevelEnabled: false }), white); pm.position.set(0, ey + 0.9, -0.2); pm.castShadow = true; g.add(pm);
-  const ang = Math.atan2(3.0, (AW + 1.3) / 2), rake = Math.hypot(3.0, (AW + 1.3) / 2);
-  for (const s of [-1, 1]) { const rk = box(g, rake + 0.3, 0.25, 0.3, cream, s * (AW + 1.3) / 4, ey + 0.9 + 1.5, 3.85); rk.rotation.z = -s * ang; }
-  const ocu = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 24), dark); ocu.rotation.x = Math.PI / 2; ocu.position.set(0, ey + 1.9, 3.72); g.add(ocu);
-  const ocr = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.12, 8, 24), white); ocr.position.set(0, ey + 1.9, 3.76); g.add(ocr);
-  // 돔: 흰 드럼(기둥·창) + 금색 반구와 갈빗대 + 랜턴(작은 기둥·작은 돔·솔방울)
-  const DZ = -11, dy = B + 13.85;
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(7.3, 7.5, 3.4, 40), white); drum.position.set(0, dy + 1.7, DZ); drum.castShadow = true; g.add(drum);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2, pil = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.0, 0.25), cream);
-    pil.position.set(Math.sin(a) * 7.45, dy + 1.7, DZ + Math.cos(a) * 7.45); pil.rotation.y = a; g.add(pil);
-    const wa = a + Math.PI / 16, wn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.1), dark);
-    wn.position.set(Math.sin(wa) * 7.42, dy + 1.6, DZ + Math.cos(wa) * 7.42); wn.rotation.y = wa; g.add(wn);
-  }
-  const ring = new THREE.Mesh(new THREE.CylinderGeometry(7.75, 7.75, 0.45, 40), white); ring.position.set(0, dy + 3.6, DZ); g.add(ring);
-  const domeY = dy + 3.8;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(7, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), gold); dome.position.set(0, domeY, DZ); dome.castShadow = true; g.add(dome);
-  for (let i = 0; i < 8; i++) { const rb = new THREE.Mesh(new THREE.TorusGeometry(7.04, 0.09, 6, 32, Math.PI), gold2); rb.position.set(0, domeY, DZ); rb.rotation.y = (i / 8) * Math.PI; g.add(rb); }
-  const ly = domeY + 6.9;
-  const lb = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.6, 20), white); lb.position.set(0, ly + 0.3, DZ); g.add(lb);
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.8, 8), white); c.position.set(Math.sin(a) * 1.25, ly + 1.5, DZ + Math.cos(a) * 1.25); g.add(c); }
-  const lr = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.3, 20), white); lr.position.set(0, ly + 2.55, DZ); g.add(lr);
-  const ld = new THREE.Mesh(new THREE.SphereGeometry(1.35, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gold); ld.position.set(0, ly + 2.7, DZ); g.add(ld);
-  const pc = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 10), gold2); pc.scale.y = 1.5; pc.position.set(0, ly + 4.4, DZ); g.add(pc);
-  const pcs = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.5, 8), gold2); pcs.position.set(0, ly + 3.95, DZ); g.add(pcs);
-  // 앞 계단(화강암)
-  for (let i = 0; i < 3; i++) { const d = (3 - i) * 0.8 + 0.1; box(g, 22, 0.3, d, granite, 0, 0.15 + i * 0.3, 2.95 + d / 2); }
-  g.traverse((o) => { if (o.isMesh) o.receiveShadow = true; });
-  add(g);
 }
 
 // 흰 교회 첨탑(Park Street Church 풍)
