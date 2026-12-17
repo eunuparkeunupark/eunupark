@@ -11,12 +11,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800;900&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&family=Playfair+Display:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wae/wae.css?v=3">
-  <link rel="stylesheet" href="/styles.css?v=3">
+  <link rel="stylesheet" href="/styles.css?v=4">
 </head>
 <body>
   <header class="topbar w-header">
     <div class="w-header-left"><a class="w-logo" href="#/" aria-label="Connect"><span class="w-logo-name">Connect</span></a></div>
-    <div class="w-header-center"></div>
+    <div class="w-header-center">
+      <form id="search" class="search" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search-q" type="search" placeholder="Search" aria-label="Search people and posts" autocomplete="off" maxlength="80">
+      </form>
+    </div>
     <div class="w-header-right">
       <div class="bell-wrap">
         <button id="bell" class="w-icon-btn bell" aria-label="Notifications" title="Notifications" hidden>

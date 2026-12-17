@@ -238,10 +238,23 @@ service cloud.firestore {
         && d.accountType in ['anyone', 'friends', 'only']
         && d.commentPolicy in ['allowed', 'friends', 'banned'];
     }
-    // 종류: post(옛 일기, 기분 1-5·사진 ≤3) / photo(사진 1-10) / video·music(파일 조각 media) / article(옛 Connect 글: 줄 blocks, 사진 ≤6)
+    // 종류: post(글 + 파일 하나: 사진은 photos·thumbs ≤1, 다른 파일은 media(아무 형식), 제목 없어도 됨. 옛 일기는 기분 1-5·사진 ≤3)
+    //       photo(사진 1-10, 사진마다 캡션 caps) / video·music(파일 조각 media) / mixed(사진·영상·음악 섞어 1-10개 items, 캡션 caps, 제목 없어도 됨)
+    //       article(옛 Connect 글: 줄 blocks, 사진 ≤6. 새로 쓰지는 않고 고치기만)
     function diaryType(d) { return d.get('type', 'post'); }
+    function diaryMedia(m, maxSize, mimeRe) {
+      return m is map && m.keys().hasOnly(['mime', 'size', 'parts', 'dur', 'name'])
+        && m.mime is string && m.mime.matches(mimeRe)
+        && m.size is int && m.size > 0 && m.size <= maxSize
+        && m.parts is int && m.parts >= 1 && m.parts <= 45
+        && m.dur is int && m.dur >= 0
+        && (!m.keys().hasAny(['name']) || (m.name is string && m.name.size() <= 200));
+    }
+    function diaryCaps(d, n) {
+      return !d.keys().hasAny(['caps']) || (d.caps is list && d.caps.size() <= n);
+    }
     function diaryValidEntry(d) {
-      return d.title is string && d.title.size() >= 1 && d.title.size() <= 100
+      return d.title is string && d.title.size() >= (diaryType(d) in ['post', 'mixed'] ? 0 : 1) && d.title.size() <= 100
         && d.body is string && d.body.size() <= 5000
         && d.mood is int
         && d.thumbs is list
@@ -249,16 +262,17 @@ service cloud.firestore {
         && (!d.keys().hasAny(['w']) || (d.w is int && d.w > 0 && d.w <= 20000))
         && (!d.keys().hasAny(['h']) || (d.h is int && d.h > 0 && d.h <= 20000))
         && (
-          (diaryType(d) == 'post' && d.mood >= 1 && d.mood <= 5 && d.thumbs.size() <= 3 && !d.keys().hasAny(['blocks', 'media']))
-          || (diaryType(d) == 'photo' && d.mood == 0 && d.thumbs.size() >= 1 && d.thumbs.size() <= 10 && !d.keys().hasAny(['blocks', 'media']))
-          || (diaryType(d) == 'article' && d.mood == 0 && d.thumbs.size() <= 6 && !d.keys().hasAny(['media'])
+          (diaryType(d) == 'post' && d.mood >= 0 && d.mood <= 5 && d.thumbs.size() <= 3 && !d.keys().hasAny(['blocks', 'items', 'caps'])
+            && (!d.keys().hasAny(['media']) || diaryMedia(d.media, 31457280, '^[a-z]+/[a-z0-9.+-]+$')))
+          || (diaryType(d) == 'photo' && d.mood == 0 && d.thumbs.size() >= 1 && d.thumbs.size() <= 10 && !d.keys().hasAny(['blocks', 'media', 'items'])
+            && diaryCaps(d, 10))
+          || (diaryType(d) == 'mixed' && d.mood == 0 && !d.keys().hasAny(['blocks', 'media'])
+            && d.items is list && d.items.size() >= 1 && d.items.size() <= 10 && d.thumbs.size() == d.items.size()
+            && diaryCaps(d, 10))
+          || (diaryType(d) == 'article' && d.mood == 0 && d.thumbs.size() <= 6 && !d.keys().hasAny(['media', 'items', 'caps'])
             && d.blocks is list && d.blocks.size() >= 1 && d.blocks.size() <= 20)
-          || (diaryType(d) in ['video', 'music'] && d.mood == 0 && d.thumbs.size() <= 1 && !d.keys().hasAny(['blocks'])
-            && d.media is map && d.media.keys().hasOnly(['mime', 'size', 'parts', 'dur'])
-            && d.media.mime is string && d.media.mime.matches(diaryType(d) == 'video' ? '^video/[a-z0-9.+-]+$' : '^audio/[a-z0-9.+-]+$')
-            && d.media.size is int && d.media.size > 0 && d.media.size <= (diaryType(d) == 'video' ? 31457280 : 15728640)
-            && d.media.parts is int && d.media.parts >= 1 && d.media.parts <= 45
-            && d.media.dur is int && d.media.dur >= 0)
+          || (diaryType(d) in ['video', 'music'] && d.mood == 0 && d.thumbs.size() <= 1 && !d.keys().hasAny(['blocks', 'items', 'caps'])
+            && diaryMedia(d.media, diaryType(d) == 'video' ? 31457280 : 15728640, diaryType(d) == 'video' ? '^video/[a-z0-9.+-]+$' : '^audio/[a-z0-9.+-]+$'))
         );
     }
 
@@ -316,8 +330,8 @@ service cloud.firestore {
     match /diary_entries/{entryId} {
       allow read: if diaryCanSee(resource.data.uid, resource.data.visibility);
       allow create: if isUser(request.resource.data.uid)
-        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media'])
-        && (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['post', 'photo', 'video', 'music', 'article'])
+        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
+        && (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['post', 'photo', 'video', 'music', 'article', 'mixed'])
         && diaryValidEntry(request.resource.data)
         && request.resource.data.likes == 0 && request.resource.data.views == 0 && request.resource.data.comments == 0
         && request.resource.data.createdAt == request.time
@@ -330,7 +344,7 @@ service cloud.firestore {
       allow update: if
         // 작성자 수정 (종류 type 은 바꿀 수 없다)
         (isUser(resource.data.uid)
-          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media'])
+          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && diaryValidEntry(request.resource.data))
         // 조회수: 끝까지 읽은(Read more) 다른 사람이 views/{uid} 문서와 함께 +1, 한 사람당 한 번
@@ -370,12 +384,12 @@ service cloud.firestore {
         allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
       }
 
-      // 영상·음악 파일 조각 (0 … 44). 글을 먼저 만든 뒤 작성자가 올린다. 한 조각 = 원본 700KB 의 base64
+      // 영상·음악·파일 조각 (0 … 99, mixed 는 여러 파일을 이어서). 글을 먼저 만든 뒤 작성자가 올린다. 한 조각 = 원본 700KB 의 base64
       match /media/{partId} {
         allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
         allow create, update: if signedIn()
           && diaryEntry(entryId).uid == request.auth.uid
-          && diaryType(diaryEntry(entryId)) in ['video', 'music']
+          && diaryType(diaryEntry(entryId)) in ['video', 'music', 'post', 'mixed']
           && partId.matches('^[0-9]{1,2}$')
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string

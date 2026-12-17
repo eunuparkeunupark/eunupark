@@ -363,7 +363,17 @@ test('connect: 종류별 새 글 (post·photo·article·video·music) 과 잘못
   const cases = [
     ['post', { mood: 3 }, true],
     ['post(옛 일기: type 없음)', { type: undefined, mood: 4 }, true],
-    ['post 기분 없음', { type: 'post', mood: 0 }, false],
+    ['post 기분 없음(이제 기분 안 고름)', { type: 'post', mood: 0 }, true],
+    ['post 제목 없음', { type: 'post', title: '', body: 'hi' }, true],
+    ['post 파일 하나(아무 형식)', { type: 'post', title: '', media: { mime: 'application/pdf', size: 1000, parts: 1, dur: 0, name: 'a.pdf' } }, true],
+    ['post 파일 30MB 넘음', { type: 'post', media: { mime: 'application/zip', size: 40 * 1024 * 1024, parts: 1, dur: 0 } }, false],
+    ['post 에 items', { type: 'post', items: [{ k: 'p' }] }, false],
+    ['photo 제목 없음', { type: 'photo', title: '', thumbs: ['a'] }, false],
+    ['photo 사진마다 캡션', { type: 'photo', thumbs: ['a', 'b'], caps: ['x', 'y'] }, true],
+    ['mixed', { type: 'mixed', title: '', thumbs: ['a', '', 'p'], items: [{ k: 'p' }, { k: 'a', mime: 'audio/mpeg', size: 10, p0: 0, parts: 1 }, { k: 'v', mime: 'video/mp4', size: 10, p0: 1, parts: 1 }], caps: ['', '', 'c'] }, true],
+    ['mixed 항목 없음', { type: 'mixed', thumbs: [], items: [] }, false],
+    ['mixed 썸네일 수가 다름', { type: 'mixed', thumbs: [], items: [{ k: 'p' }] }, false],
+    ['mixed 에 media', { type: 'mixed', thumbs: ['a'], items: [{ k: 'p' }], media: { mime: 'video/mp4', size: 10, parts: 1, dur: 0 } }, false],
     ['photo', { type: 'photo', thumbs: ['a', 'b', 'c', 'd'], w: 4000, h: 3000 }, true],
     ['photo 사진 없음', { type: 'photo', thumbs: [] }, false],
     ['photo 11장', { type: 'photo', thumbs: Array(11).fill('a') }, false],
@@ -399,6 +409,9 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   await seed((db) => setDoc(doc(db, 'diary_entries/p1'), diaryEntry({ type: 'photo', mood: 0, thumbs: ['a'] })))
   await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/media/0'), { data: 'x' }))
   await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/photos/9'), { data: 'x' }))
+  // Post 의 파일·Mixed 의 영상/음악 조각
+  await seed((db) => setDoc(doc(db, 'diary_entries/m1'), diaryEntry({ type: 'mixed', mood: 0, thumbs: [''], items: [{ k: 'a' }] })))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/m1/media/12'), { data: 'x' }))
   await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/photos/10'), { data: 'x' }))
   // 친구 공개 영상은 친구가 아니면 조각도 못 읽는다
   await seed(async (db) => {

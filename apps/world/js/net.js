@@ -314,6 +314,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
         tail.connect(micAn); tail.connect(micGain); wire();
       } catch { micGain = null; micDest = null; }
     }
+    // 끌 때는 마이크 캡처를 아예 닫는다: 열어 두면(트랙만 끈 채) 휴대폰이 '통화 중' 소리 모드로 남아 볼륨 버튼이 통화 볼륨이 된다
+    if (!on && mic) dropMic();
     micOn = !!on && !!mic;
     updateSend();
     return micOn;

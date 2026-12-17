@@ -396,7 +396,7 @@ export function buildAmuse(statics, scene0) {
   {
     const bx = new THREE.Box3(), wp = V(0, 0, 0), bs = new THREE.Sphere(), VIEW = Q.view || 300;
     for (const o of [...scene.children]) {
-      if (o.isLight) continue;
+      if (o.isLight || o.userData.noCull) continue; // 인스턴스(열차·곤돌라·배)는 자리 물체가 숨으면 알아서 0 크기
       let light = false; o.traverse((q) => { if (q.isLight) light = true; }); if (light) continue;
       o.updateMatrixWorld(true); bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getBoundingSphere(bs);
       if (bs.radius > 70) continue; // 선로·울타리 같은 큰 것

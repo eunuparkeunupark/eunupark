@@ -16,6 +16,7 @@ import { buildPond } from './pond.js';
 import { onGolf } from './golf.js';
 import { amuseDeco, amSurface, PATHS as AM_PATHS_L, PATHS_W as AM_PATHS, PLAZAS_W as AM_PLAZAS, amW, AMX } from './amlayout.js';
 import { plazaTexture, deskPlazaTexture, flagTexture, basinTexture, deskTopTexture, fountainParts, deskParts, makeProps, mapBoardTexture, lathe } from './mapdeco.js';
+import { offer, withdraw } from './lightpool.js';
 
 export const PARK = { x0: -80 * K, x1: 80 * K, z0: -60 * K, z1: 60 * K }; // 1.5배(240×180m)
 export const WALK = { x0: PARK.x0 + 1.2, x1: PARK.x1 - 1.2, z0: PARK.z0 + 1.2, z1: PARK.z1 - 1.2 }; // 걸을 수 있는 곳
@@ -816,8 +817,7 @@ export function buildMap(scene) {
   const haloGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap((l) => [l.position.x, 3.85, l.position.z]), 3));
   const haloMat = new THREE.PointsMaterial({ map: glowTex, color: '#ffd9a0', size: 2.6, sizeAttenuation: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
   const halos = new THREE.Points(haloGeo, haloMat); halos.frustumCulled = false; halos.visible = false; scene.add(halos);
-  const mobileL = navigator.maxTouchPoints > 0, lampLights = [];
-  for (let i = 0; i < Q.lamps; i++) { const l = new THREE.PointLight('#ffcf8a', 0, 18, 1.3); l.position.set(0, -50, 0); scene.add(l); lampLights.push(l); }
+  // 실제 빛은 lightpool.js 가 나눠 씀: 가까운 가스등 Q.lamps 개를 후보로 낸다
   const lampPos = lamps.map((l) => l.position);
   let lampAt = -9, cloudK = -1;
   function night(N, x, z, t) {
@@ -828,7 +828,7 @@ export function buildMap(scene) {
     if (t - lampAt > 0.5 || !N.lamp) {
       lampAt = t;
       const near = N.lamp ? [...lampPos].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : [];
-      lampLights.forEach((l, i) => { const p = near[i]; if (p) l.position.set(p.x, 3.7, p.z); l.intensity = p ? N.lamp * 30 : 0; });
+      withdraw('lamp:'); for (let i = 0; i < Q.lamps && i < near.length; i++) offer('lamp:' + i, near[i].x, 3.7, near[i].z, '#ffcf8a', N.lamp * 30, 18, 1.3);
     }
   }
 

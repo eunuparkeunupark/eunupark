@@ -32,10 +32,12 @@ const FAKE = {
     export const getDocs=async(q)=>{st().reads.push('list:'+(q.path||''));return{docs:[],forEach(){},empty:true,size:0}};
     export const query=(c)=>c; export const where=()=>({}); export const orderBy=()=>({}); export const limit=()=>({});
     export const writeBatch=()=>{const ops=[];return{set:(r,d)=>ops.push(['set',r,d]),update:(r,d)=>ops.push(['update',r,d]),delete:(r)=>ops.push(['delete',r]),commit:async()=>{ops.forEach(([k,r,d])=>{st().writes.push(k+':'+r.path);if(k==='set')mem[r.path]={...d};if(k==='update')mem[r.path]={...(mem[r.path]||{}),...d};if(k==='delete')delete mem[r.path]});save()}}};
-    export const increment=(n)=>n; export const serverTimestamp=()=>0;`,
+    export const increment=(n)=>n; export const serverTimestamp=()=>0; export const deleteField=()=>null;`,
 };
 async function setup(ctx, { session, authDown }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
+  // 테스트 서버는 http 라 crypto.randomUUID 가 없다(실제는 https)
+  await page.addInitScript(() => { if (!crypto.randomUUID) crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16 >> c / 4)).toString(16)); });
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
@@ -95,28 +97,47 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     await page.goto(base + '/#/new'); await page.waitForTimeout(2000);
     const types = await page.locator('.c-types button').allInnerTexts();
-    const diaryForm = (await page.locator('.c-moods').count()) === 1 && (await page.locator('.c-slot').count()) === 3 && (await page.locator('.c-body').count()) === 1;
+    const mixedForm = (await page.locator('.c-media.big').count()) === 1 && (await page.locator('.c-capseg').count()) === 1 && (await page.locator('.c-moods, .c-mood').count()) === 0;
     await require('./ui.cjs').shot(page, 'connect-new');
-    rec('C7 + 작성기 = 옛 Diary 폼(제목·기분·사진 3칸·본문) + 종류 Post/Photo/Video/Music/Article', types.join(',') === 'Post,Photo,Video,Music,Article' && diaryForm, { types, diaryForm });
-    await page.locator('.c-types button', { hasText: 'Article' }).click(); await page.waitForTimeout(300);
-    const article = (await page.locator('.title-big').count()) === 1 && (await page.locator('.toolbar').count()) === 1 && (await page.locator('.row-edit').count()) === 1 && (await page.locator('.mediabox').isVisible());
-    await page.locator('.add-row').click(); const rows = await page.locator('.row-edit').count();
-    await require('./ui.cjs').shot(page, 'connect-article');
-    rec('C8 Article = 옛 Connect 작성기(큰 제목·서식 막대·사진+글 줄, + 로 줄 추가)', article && rows === 2, { article, rows });
+    rec('C7 + 작성기 = 종류 Mixed/Photo/Video/Music/Post(Article 없음), 첫 칸 Mixed(큰 칸 + 캡션 All/Each), 기분 없음', types.join(',') === 'Mixed,Photo,Video,Music,Post' && mixedForm, { types, mixedForm });
+    await page.locator('.c-types button', { hasText: 'Post' }).click(); await page.waitForTimeout(200);
+    const post = (await page.locator('.c-fileadd').count()) === 1 && (await page.locator('.c-slot').count()) === 0 && (await page.locator('.c-fileadd', { hasText: 'Add file' }).count()) === 1;
+    const border = await page.evaluate(() => getComputedStyle(document.querySelector('.c-fileadd')).boxShadow);
+    await require('./ui.cjs').shot(page, 'connect-post');
+    rec('C8 Post = Add file 칸 하나(테두리 선 없음)', post && border === 'none', { post, border });
     await page.locator('.c-types button', { hasText: 'Video' }).click(); await page.waitForTimeout(200);
-    const video = (await page.locator('.c-media.video').count()) === 1;
+    const video = (await page.locator('.c-media.video').count()) === 1 && (await page.locator('.c-caption').count()) === 1;
     await page.locator('.c-types button', { hasText: 'Music' }).click(); await page.waitForTimeout(200);
     const music = (await page.locator('.c-media.audio').count()) === 1 && (await page.locator('.c-coverslot').count()) === 1;
     await page.locator('.c-types button', { hasText: 'Photo' }).click(); await page.waitForTimeout(200);
-    const photo = (await page.locator('.c-slots.many').count()) === 1 && (await page.locator('.c-moods').count()) === 0;
-    rec('C9 Video·Music·Photo 칸', video && music && photo && !errors.length, { video, music, photo, errors }); await ctx.close(); }
+    const photo = (await page.locator('.c-media.big').count()) === 1;
+    await page.locator('.c-capseg button', { hasText: 'Each' }).click(); await page.waitForTimeout(100);
+    const each = (await page.locator('.c-caption').count()) === 0 && (await page.locator('.c-caphint').count()) === 1;
+    rec('C9 Video·Music·Photo 칸, 작은 캡션, 캡션 Each', video && music && photo && each && !errors.length, { video, music, photo, each, errors });
+    // 제목 없는 Post 가 그대로 올라간다
+    await page.locator('.c-types button', { hasText: 'Post' }).click(); await page.waitForTimeout(200);
+    await page.locator('textarea.c-body').fill('제목 없는 글');
+    await page.locator('.composer button[type=submit]').click(); await page.waitForTimeout(1500);
+    const saved = await page.evaluate(() => { const db = JSON.parse(localStorage.getItem('__fakedb') || '{}'); const k = Object.keys(db).find((x) => /^diary_entries\/[^/]+$/.test(x)); return k && db[k]; });
+    const formErr = await page.locator('.form-error').first().textContent().catch(() => null);
+    rec('C9b 제목 없는 Post 저장(제목 빈 값, 기분 0)', !!saved && saved.title === '' && saved.type === 'post' && saved.mood === 0 && saved.body === '제목 없는 글' && !errors.length, { saved, errors, formErr, url: page.url() });
+    await ctx.close(); }
   { const ctx = await browser.newContext(); const { page } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/#/'); await page.waitForTimeout(2500);
     const chips = await page.locator('.chips .chip').allInnerTexts();
-    rec('C10 홈 = 필터 칩 ALL/Photo/Video/Music/Article/Post', chips.join(',') === 'ALL,Photo,Video,Music,Article,Post', { chips });
+    rec('C10 홈 = 필터 칩 ALL/Mixed/Photo/Video/Music/Post', chips.join(',') === 'ALL,Mixed,Photo,Video,Music,Post', { chips });
+    await page.locator('#search-q').fill('park'); await page.locator('#search-q').press('Enter'); await page.waitForTimeout(800);
+    const stabs = await page.locator('.chips .chip').evaluateAll((els) => els.map((e) => e.firstChild.textContent));
+    rec('C10b 위 검색창 → #/search, 탭 All/Users/Title/Content', /#\/search\?q=park$/.test(page.url()) && stabs.join(',') === 'All,Users,Title,Content', { url: page.url(), stabs });
     await page.locator('.w-avatar').click(); await page.getByRole('menuitem', { name: 'Edit profile' }).first().click(); await page.waitForTimeout(400);
     const settings = (await page.locator('.settings h2', { hasText: 'Edit profile' }).count()) === 1 && (await page.getByRole('button', { name: 'Change photo' }).count()) === 1;
     rec('C11 프로필 수정(사진·이름·소개·공개범위·댓글 설정)', settings, {}); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/#/'); await page.waitForTimeout(2500);
+    const uname = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb') || '{}')['diary_users/u1']?.username);
+    await page.goto(base + '/#/u/' + uname); await page.waitForTimeout(1200);
+    const view = await page.evaluate(() => [...document.querySelectorAll('.view-tabs .view-btn')].map((b) => ({ text: b.textContent.trim(), svg: !!b.querySelector('svg'), bg: getComputedStyle(b).backgroundColor })));
+    rec('C12 프로필 보기 전환 = 배경 없는 아이콘 둘(글자 없음)', view.length === 2 && view.every((v) => !v.text && v.svg && v.bg === 'rgba(0, 0, 0, 0)') && !errors.length, { view, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

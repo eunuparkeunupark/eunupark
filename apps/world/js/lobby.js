@@ -12,7 +12,9 @@ const KN = 'epw.name', KL = 'epw.look', KM = 'epw.mic';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 export const savedLook = () => decode(ls.get(KL));
 // 마이크: 처음부터 켠 상태(끈 적이 있으면 그대로 끔)
-export const micPref = () => ls.get(KM) !== '0';
+// 처음엔 PC 는 마이크 켬, 휴대폰·태블릿은 끔(마이크를 열면 OS 가 통화 소리 모드로 바꿔 볼륨이 통화 볼륨이 됨). 한 번 고르면 그 값
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const micPref = () => { const v = ls.get(KM); return v == null || v === '' ? !TOUCH : v !== '0'; };
 export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
@@ -42,6 +44,15 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const onMicClick = (e) => { e.preventDefault(); toggleMic(); };
   micBtn.addEventListener('click', onMicClick); paintMic();
   if (micPref()) askMic();
+  // 전체화면: 로비가 뜨자마자 시도하고(브라우저가 사용자 입력 없이는 막으므로) 로비의 첫 클릭·터치·키에서 한 번 더
+  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
+  const goFs = () => {
+    if (!fsReq || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } catch {}
+  };
+  const onFirst = () => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); goFs(); };
+  addEventListener('pointerdown', onFirst, true); addEventListener('keydown', onFirst, true);
+  goFs();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
   nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
   let look = { ...mine.look };
@@ -72,6 +83,8 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
     function go() {
       if (done) return;
       const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
+      // 손님(로그인 안 함)은 이름을 써야 들어감
+      if (!n && me.guest) { nameIn.focus(); nameIn.classList.remove('need'); void nameIn.offsetWidth; nameIn.classList.add('need'); return; }
       if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
       ls.set(KL, encode(look));
       done = true;
@@ -92,6 +105,7 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
         micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
         delete pEl.dataset.n;
+        removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true);
         root.hidden = true; de.classList.remove('lobby'); camera.clearViewOffset(); resize(); mine.label.style.display = '';
         resolve(); return;
       }

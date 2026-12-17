@@ -59,6 +59,7 @@ import { buildBoxing, createBoxing, ringGround } from './games/boxing.js';
 import { buildConcert, createConcert, concertGround, camLimit, SPOT, CONCERT } from './concert.js';
 import { buildPlayground, createSwings } from './swings.js';
 import { buildGolf, createGolf } from './golf.js';
+import { initLights, updateLights } from './lightpool.js';
 
 const SPEED = 5.2, GRAV = 15, JUMP = 5.4, HIT_S = 0.38, SIT_RANGE = 2.4, R = 0.42;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -82,6 +83,7 @@ export async function start(store) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr));
   const scene = new THREE.Scene();
   const look = setupLook(renderer, scene);
+  initLights(scene); // 실제 PointLight 는 정해진 개수만(lightpool.js)
   const camera = new THREE.PerspectiveCamera(70, 1, 0.15, Q.far);
   const post = Q.post ? await import('./post.js').then((m) => m.createPost(renderer, scene, camera)).catch((e) => (console.warn('world: post', e), null)) : null;
   const draw = () => (post ? post.render() : renderer.render(scene, camera));
@@ -912,6 +914,7 @@ export async function start(store) {
     }
   }
   const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
+  let shFrame = 0;
   function frame(nowMs) {
     pf.begin(nowMs);
     const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
@@ -1165,7 +1168,7 @@ export async function start(store) {
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
     avatarLOD(scene, camera); pf.mark('cam');
-    map.update(t, dt, people);
+    map.update(t, dt, people); pf.mark('map');
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
     const t3on = in3d() || !!easels?.drawing();
     if (t3on && !t3view) { t3view = { view }; view = 'first'; camYaw = P.ry; camPitch = in3d() ? table.pitch3d() : -0.04; document.documentElement.dataset.view = view; }
@@ -1174,10 +1177,10 @@ export async function start(store) {
     if (P.dealT > 0) { P.dealT -= dt; if (P.dealT <= 0) net.presence(); }
     table.update(dt);
     const t3hv = table.hover(t3on && !controls.I.touch ? aimNdc() : null); canvas.style.cursor = t3hv && !controls.I.locked ? 'pointer' : '';
-    cat.update(t, dt, P.x, P.z);
-    water.update(dt, camera);
-    city.update(t, dt); street.update(t, dt, camera);
-    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ amuse.tick(t, dt, P, camera.position, P.sit, camera); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('houses');
+    pf.mark('table'); cat.update(t, dt, P.x, P.z);
+    water.update(dt, camera); pf.mark('cat');
+    city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
+    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1304,6 +1307,9 @@ export async function start(store) {
     btn.sit.classList.toggle('ready', !!lb.ready);
 
     pf.mark('ui');
+    updateLights(camera.position);
+    // 휴대폰: 그림자 지도는 두 프레임에 한 번만 다시 그린다(그림자 패스가 그리기 호출의 절반쯤)
+    if (Q.touch && Q.shadow) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shFrame++ & 1) === 0; }
     draw();
     pf.mark('render'); pf.end();
     requestAnimationFrame(frame);
