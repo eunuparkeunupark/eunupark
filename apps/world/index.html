@@ -582,26 +582,8 @@ html.lobby:has(#lobby.editing) #people{display:none}
 #loadUI{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#8fbde6,#bcd9f0 60%,#d6e8f3);transition:opacity .35s}
 #loadUI.out{opacity:0;pointer-events:none}
 .ld-walk{position:relative;width:200px;height:170px;overflow:hidden}
-.ld-man{position:absolute;left:58px;top:6px;width:90px;height:150px;animation:ldBob .5s ease-in-out infinite}
-.ld-man i,.ld-man b{position:absolute;display:block}
-.ld-head{left:12px;top:0;width:62px;height:62px;border-radius:50%;background:#f3cba4;box-shadow:inset -5px -6px 0 rgba(0,0,0,.06);z-index:3}
-.ld-hair{left:-2px;top:-3px;width:62px;height:34px;border-radius:34px 34px 8px 30px;background:#3a2a20;transform:rotate(-8deg)}
-.ld-eye{left:46px;top:24px;width:8px;height:10px;border-radius:50%;background:#16181d}
-.ld-cheek{left:38px;top:38px;width:11px;height:6px;border-radius:50%;background:rgba(232,120,110,.35)}
-.ld-body{left:24px;top:58px;width:38px;height:46px;border-radius:14px 16px 8px 8px;background:#5b8fd8;z-index:2;box-shadow:inset -5px 0 0 rgba(0,0,0,.08)}
-.ld-arm{left:36px;top:62px;width:13px;height:40px;border-radius:7px;transform-origin:50% 6px}
-.ld-arm::after{content:"";position:absolute;left:0;bottom:-4px;width:13px;height:13px;border-radius:50%;background:#f3cba4}
-.ld-arm.f{background:#4f84cf;z-index:4;animation:ldSwing .5s ease-in-out infinite alternate}
-.ld-arm.b{background:#3f6fb3;z-index:1;animation:ldSwing .5s ease-in-out infinite alternate-reverse}
-.ld-leg{left:35px;top:98px;width:15px;height:42px;border-radius:7px 7px 4px 4px;transform-origin:50% 4px}
-.ld-leg::after{content:"";position:absolute;left:-1px;bottom:-3px;width:24px;height:10px;border-radius:5px 8px 3px 3px;background:#1f2125}
-.ld-leg.f{background:#34405a;z-index:2;animation:ldSwing .5s ease-in-out infinite alternate-reverse}
-.ld-leg.b{background:#283246;z-index:0;animation:ldSwing .5s ease-in-out infinite alternate}
 .ld-ground{position:absolute;left:0;right:0;bottom:12px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.95) 0 22px,transparent 22px 40px);animation:ldGround .5s linear infinite;-webkit-mask:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
-#loadUI .ld-3don .ld-man{display:none}
 .ld-3d{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
-@keyframes ldSwing{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
-@keyframes ldBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes ldGround{from{background-position:0 0}to{background-position:-40px 0}}
 .ld-bar{width:min(280px,70vw);height:14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.35);overflow:hidden;box-shadow:0 2px 10px rgba(20,40,70,.12)}
 .ld-bar i{display:block;height:100%;width:0;border-radius:8px;background:#2fb36b}
@@ -616,10 +598,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 <!-- 로딩 화면: 페이지가 뜨자마자 보인다. 걷는 캐릭터는 CSS transform 애니메이션이라 맵을 짓느라 JS 가 막혀도 움직인다.
      진행률은 window.__load(0..1), 1 이면 사라진다. __load.hide() 는 바로 숨김(로그인 게이트) -->
 <div id="loadUI">
-  <div class="ld-walk"><div class="ld-man">
-    <i class="ld-leg b"></i><i class="ld-arm b"></i><i class="ld-body"></i><i class="ld-leg f"></i>
-    <i class="ld-head"><b class="ld-hair"></b><b class="ld-eye"></b><b class="ld-cheek"></b></i><i class="ld-arm f"></i>
-  </div><div class="ld-ground"></div></div>
+  <div class="ld-walk"><div class="ld-ground"></div></div>
   <div class="ld-bar"><i></i></div>
   <div class="ld-txt">LOADING<span>.</span><span>.</span><span>.</span></div>
 </div>
@@ -729,7 +708,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 <div id="settings" hidden></div>
 <div id="cc" hidden></div>
 <script type="module">
-// 로딩 화면의 걷는 캐릭터를 게임의 3D 아바타로(준비되면 CSS 그림을 대신)
+// 로딩 화면의 걷는 캐릭터: 게임의 3D 아바타만(옛 2D CSS 그림은 없앰)
 import('./js/loadchar.js').then((m) => m.startLoadChar()).catch((e) => console.warn('world: loadchar', e));
 // iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -739,6 +718,10 @@ let lastTouch = 0; document.addEventListener('touchend', (e) => { const t = Date
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';
 const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+// 게임 코드(모듈 100여 개)는 로그인 확인을 기다리지 않고 바로 받기 시작한다(예전엔 로그인이 끝난 뒤에야 받았다)
+const mainMod = window.__iab ? null : import('./js/main.js');
+const getMain = () => mainMod || import('./js/main.js');
+mainMod?.catch(() => {}); // 실패는 아래에서 다시 받아 처리
 const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
@@ -757,7 +740,7 @@ const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(l
 { const L = gate.login; gate.login = () => { window.__load?.hide(); L(); }; }
 
 async function startLocal() {
-  const [{ start }, { localStore }] = await Promise.all([import('./js/main.js'), import('./js/store-local.js')]);
+  const [{ start }, { localStore }] = await Promise.all([getMain(), import('./js/store-local.js')]);
   const q = new URLSearchParams(location.search);
   let uid = sessionStorage.getItem('epworld:uid');
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
@@ -804,7 +787,7 @@ async function boot(cfg) {
     },
   });
   gate.hide();
-  const [{ start }, { fireStore }] = await Promise.all([import('./js/main.js'), import('./js/store-fire.js')]);
+  const [{ start }, { fireStore }] = await Promise.all([getMain(), import('./js/store-fire.js')]);
   // 릴레이 DB 주소: 설정에 databaseURL 이 없으면 기본 인스턴스(us-central1)
   const rt = { app, base, url: cfg.databaseURL || `https://${cfg.projectId}-default-rtdb.firebaseio.com` };
   start(fireStore(F, db, me, rt));

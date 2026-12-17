@@ -10,7 +10,7 @@ let AC = null, master = null, root = null, bgmBus = null, noiseBuf = null, duckG
 // 소리 크기(설정 창 settings.js): 전체·효과음·BGM. 효과음은 모두 master(=효과음 버스)를 지나고, BGM 은 따로
 const LV = { master: 1, sfx: 1, bgm: 0.5 };
 let bgmNear = 0; // 콘서트장 가까이: 1 이면 BGM 이 완전히 꺼진다
-const bgmGain = () => LV.bgm * 0.3 * (1 - bgmNear);
+const bgmGain = () => LV.bgm * 0.15 * (1 - bgmNear); // 예전 0.3 의 절반
 const rootGain = () => (document.hidden ? 0 : VOL * LV.master);
 export function setVolumes(v) {
   Object.assign(LV, v);
@@ -324,7 +324,7 @@ export function splash(x, y, z, vol = 1) {
   s.connect(f).connect(g).connect(p); s.start(t, Math.random()); s.stop(t + 0.55);
 }
 
-// ── 배경: 바람·새(낮)·귀뚜라미(밤)·분수·먼 도시 ──
+// ── 배경: 새(낮)·귀뚜라미(밤)만 가끔, 작게. 바람·먼 도시·분수 같은 계속 나는 쉬익(백색 소음)은 없앴다(BGM 과 겹쳐 시끄러움) ──
 let amb = null, birdsAt = 0, crickAt = 0;
 const AMB = { trees: [], fountain: null, park: null };
 let AQK = 0, bloopAt = 0;
@@ -344,39 +344,33 @@ function loopNoise(type, f, q, gain, dest) {
 function startAmbient() {
   if (amb || !live() || !AMB.park) return;
   amb = {};
-  amb.wind = loopNoise('lowpass', 420, 0.5, 0.05, master); // 바람(방향 없음, 천천히 출렁)
-  amb.city = loopNoise('lowpass', 160, 0.7, 0.04, master); // 먼 도시 웅웅
-  if (AMB.fountain) { const p = panner(AMB.fountain.x, 1, AMB.fountain.z, 2, 16, 1); p.distanceModel = 'linear'; amb.fount = loopNoise('bandpass', 1400, 0.5, 0.0875, p); } // 분수 광장 안에서만 들림
 }
 function ambientAt(x, z) {
   if (!amb) return;
   const t = AC.currentTime, n = NOW.night, P = AMB.park;
-  const edge = P ? Math.min(x - P.x0, P.x1 - x, z - P.z0, P.z1 - z) : 30;
   const aq = AQK; // 아쿠아리움 안: 바깥 소리는 줄고 물속 웅웅 + 보글보글
-  amb.wind.gain.setTargetAtTime((0.035 + 0.03 * (0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.13))) * (1 - aq * 0.85), t, 0.6);
-  amb.city.gain.setTargetAtTime((0.03 + 0.09 * Math.max(0, Math.min(1, 1 - edge / 30)) * (1 - n * 0.5)) * (1 - aq * 0.8), t, 0.8);
   if (aq > 0.01 || amb.aq) {
     amb.aq ||= loopNoise('lowpass', 260, 0.8, 0, master);
     amb.aq.gain.setTargetAtTime(0.11 * aq, t, 0.5);
     if (aq > 0.3 && t > bloopAt) { bloopAt = t + 0.15 + Math.random() * 0.7; bloop(x + (Math.random() - 0.5) * 14, 1 + Math.random() * 3, z + (Math.random() - 0.5) * 14, aq); }
   }
-  // 새: 낮에 가까운 나무에서 몇 초마다 짹짹
-  if (n < 0.5 && t > birdsAt && AMB.trees.length) {
-    birdsAt = t + 1.5 + Math.random() * 4;
+  // 새: 낮에 가까운 나무에서 가끔(10~22초마다) 작게 짹짹. 아쿠아리움 안에서는 없음
+  if (n < 0.5 && aq < 0.3 && t > birdsAt && AMB.trees.length) {
+    birdsAt = t + 10 + Math.random() * 12;
     let best = null, bd = 1e9;
     for (let i = 0; i < 6; i++) { const tr = AMB.trees[Math.floor(Math.random() * AMB.trees.length)], p = tr.position || tr, d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
     if (best && bd < 40) chirp(best.x, 3 + Math.random() * 2, best.z);
   }
-  // 귀뚜라미: 밤에 내 주변 풀밭 여기저기
-  if (n > 0.6 && t > crickAt) { crickAt = t + 0.4 + Math.random() * 1.2; cricket(x + (Math.random() - 0.5) * 16, z + (Math.random() - 0.5) * 16); }
+  // 귀뚜라미: 밤에 내 주변 풀밭에서 가끔
+  if (n > 0.6 && aq < 0.3 && t > crickAt) { crickAt = t + 3 + Math.random() * 5; cricket(x + (Math.random() - 0.5) * 16, z + (Math.random() - 0.5) * 16); }
 }
 function chirp(x, y, z) {
   STATS.chirps++;
-  const p = panner(x, y, z, 4, 60, 1), t0 = AC.currentTime, n = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 1800;
+  const p = panner(x, y, z, 4, 60, 1), t0 = AC.currentTime, n = 2 + Math.floor(Math.random() * 2), base = 2600 + Math.random() * 1800;
   for (let i = 0; i < n; i++) {
     const t = t0 + i * (0.09 + Math.random() * 0.05), o = AC.createOscillator(), g = AC.createGain();
     o.frequency.setValueAtTime(base * (1 + Math.random() * 0.2), t); o.frequency.exponentialRampToValueAtTime(base * (1.3 + Math.random() * 0.4), t + 0.05);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     o.connect(g).connect(p); o.start(t); o.stop(t + 0.08);
   }
 }
@@ -384,7 +378,7 @@ function cricket(x, z) {
   STATS.crickets++;
   const p = panner(x, 0.2, z, 3, 40, 1.2), t0 = AC.currentTime, o = AC.createOscillator(), am = AC.createOscillator(), amg = AC.createGain(), g = AC.createGain();
   o.frequency.value = 4300 + Math.random() * 600; am.frequency.value = 28 + Math.random() * 8; amg.gain.value = 0.5;
-  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.03); g.gain.setValueAtTime(0.035, t0 + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.018, t0 + 0.03); g.gain.setValueAtTime(0.018, t0 + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
   const mix = AC.createGain(); mix.gain.value = 0.5; am.connect(amg).connect(mix.gain);
   o.connect(mix).connect(g).connect(p); o.start(t0); am.start(t0); o.stop(t0 + 0.36); am.stop(t0 + 0.36);
 }
