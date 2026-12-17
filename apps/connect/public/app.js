@@ -1,326 +1,359 @@
-// Connect front-end: tiny hash router + vanilla DOM (no build step).
+// Connect front-end (옛 Diary + 옛 Connect 통합): tiny hash router + vanilla DOM (no build step).
+//   그리드 카드(그라데이션·마우스를 올리면 제목·숫자)는 옛 Connect, 프로필·팔로우·알림·달력·글 카드·댓글은 옛 Diary.
 import * as data from './data.js';
-import { storageEnabled } from './firebase-config.js';
-import { renderComposer } from './composer.js';
+import { renderComposer, TYPE_LABEL } from './composer.js';
+import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
+import { h, icon, ICONS, moodFace, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, localDate, MOOD_COLORS } from './ui.js';
 import { createGate, mountProfile } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
-/* ---------- helpers ---------- */
-function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v == null || v === false) continue;
-    if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v);
-    else if (k === 'class') node.className = v;
-    else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
-    else if (k === 'html') node.innerHTML = v; // only ever used with constant strings
-    else node.setAttribute(k, v === true ? '' : v);
-  }
-  const add = (c) => {
-    if (c == null || c === false) return;
-    if (Array.isArray(c)) c.forEach(add);
-    else node.append(c instanceof Node ? c : document.createTextNode(String(c)));
-  };
-  children.forEach(add);
-  return node;
-}
-
-const ICONS = {
-  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',
-  eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
-  chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
-  play: '<svg viewBox="0 0 64 64"><path fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round" d="M16 10l36 22-36 22Z"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>',
-};
-const icon = (name, cls) => h('span', { class: cls, html: ICONS[name], style: { display: 'contents' } });
-const statEl = (name, n) => h('span', { class: 'stat' }, icon(name), n);
-
-function timeAgo(ms) {
-  const s = Math.max(1, Math.round((Date.now() - ms) / 1000));
-  const units = [['y', 31536000], ['mo', 2592000], ['w', 604800], ['d', 86400], ['h', 3600], ['m', 60]];
-  for (const [u, n] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
-  return 'just now';
-}
-
-function toast(msg) {
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
-}
-
-function avatarEl(user, size) {
-  const px = { width: `${size}px`, height: `${size}px` };
-  if (user?.avatar) return h('img', { class: 'avatar', src: user.avatar, alt: '', referrerpolicy: 'no-referrer', style: px });
-  const name = user?.name || '?';
-  let hue = 0;
-  for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
-  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  return h('span', { class: 'avatar', style: { ...px, background: `hsl(${hue} 45% 45%)` } }, initials);
-}
-
 /* ---------- state ---------- */
 let me = null;
 let cleanup = () => {};
+const app = $('#app');
+const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
+const pageOf = (user) => (me?.id === user.id ? 'your page' : `${user.name}'s page`);
 
-/* ---------- account area (공통 프로필: 오른쪽 위 아바타 → 메뉴) ---------- */
+/* ---------- account area (공통 프로필) + notifications ---------- */
 let profileUi = null;
 function renderAccount() {
   profileUi?.destroy(); profileUi = null;
   const box = $('#account');
   box.replaceChildren();
-  if (!me) return;
+  $('#bell').hidden = !me;
+  if (!me) { box.append(h('button', { class: 'w-btn w-sm w-primary', type: 'button', onClick: startLogin }, 'Sign in')); return; }
   profileUi = mountProfile(box, {
     user: { name: me.name, picture: me.avatar },
     items: [
       { label: 'My page', onClick: () => { location.hash = `#/u/${me.username}`; } },
-      { label: 'Edit profile', onClick: openEditProfile },
+      { label: 'Edit profile', onClick: openSettings },
     ],
     onSignOut: logout,
   });
+  refreshBell();
 }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-/* ---------- login gate: 로그인 전에는 서비스를 쓸 수 없다 ---------- */
-const gate = createGate({
-  name: 'Connect',
-  onLogin: async () => {
-    try {
-      me = await data.loginWithGoogle();
-      gate.hide(); renderAccount(); route();
-    } catch (ex) {
-      if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(AUTH_ERRORS[ex.code] || ex.message);
-    }
-  },
-});
+/* ---------- 로그인: 로그인 전에도 피드는 볼 수 있고, 더 읽기·좋아요·댓글·쓰기는 로그인 필요 ---------- */
+async function startLogin() {
+  try {
+    me = await data.loginWithGoogle();
+    closeModal(); gate.hide(); renderAccount(); route();
+  } catch (ex) {
+    if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(ex.code)) toast(errText(ex));
+  }
+}
+const gate = createGate({ name: 'Connect', onLogin: startLogin });
 gate.loading();
+
+/** 로그인 안내 창(닫을 수 있음) */
+function loginPrompt(title = 'Sign in to continue') {
+  openModal(h('div', { class: 'login-prompt' },
+    h('h2', {}, title),
+    h('p', { class: 'muted' }, 'Sign in with Google to read whole posts, like, comment and follow.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Not now'),
+      h('button', { class: 'btn', type: 'button', onClick: startLogin }, 'Sign in with Google'))));
+}
+
+function closePanels(except) {
+  document.querySelectorAll('.menu, .notif-panel').forEach((m) => { if (m !== except) m.hidden = true; });
+}
+document.addEventListener('click', (e) => {
+  document.querySelectorAll('.menu, .notif-panel').forEach((m) => { if (!m.contains(e.target)) m.hidden = true; });
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeModal(); closePanels(); }
+});
+
+async function refreshBell() {
+  if (!me) return;
+  try {
+    const list = await data.listNotifs();
+    $('#bell').classList.toggle('unread', list.some((n) => n.createdAt > me.notifSeenAt));
+  } catch (e) { console.warn('notifications', e); }
+}
+
+const NOTIF_TEXT = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you' };
+$('#bell').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  const panel = $('#notif-panel');
+  closePanels(panel);
+  if (!panel.hidden) { panel.hidden = true; return; }
+  panel.hidden = false;
+  panel.replaceChildren(h('div', { class: 'notif-empty' }, 'Loading…'));
+  let list;
+  try { list = await data.listNotifs(); } catch (ex) { panel.replaceChildren(h('div', { class: 'notif-empty' }, ex.message)); return; }
+  const seen = me.notifSeenAt;
+  panel.replaceChildren(
+    h('div', { class: 'notif-title' }, 'Notifications'),
+    ...(list.length ? list.map((n) => h('a', {
+      class: `notif${n.createdAt > seen ? ' new' : ''}`,
+      href: n.entryId ? `#/e/${n.entryId}` : `#/u/${n.from.username}`,
+      onClick: () => { panel.hidden = true; },
+    }, avatarEl(n.from, 34), h('span', {}, h('b', {}, n.from.name), ` ${NOTIF_TEXT[n.kind] || ''}`, h('small', {}, timeAgo(n.createdAt)))))
+      : [h('div', { class: 'notif-empty' }, 'No notifications yet.')]));
+  $('#bell').classList.remove('unread');
+  data.markNotifsSeen().then(async () => { me = await data.refreshMe(); }).catch(() => {});
+});
 
 async function logout() {
   await data.logout();
   me = null;
   renderAccount();
-  gate.login();
+  route();
 }
 
 /* ---------- modals ---------- */
 let lastFocus = null;
-function openModal(content, { onClose } = {}) {
+function openModal(content, { cls = '' } = {}) {
   closeModal();
   lastFocus = document.activeElement;
   const overlay = h('div', { class: 'overlay', onMousedown: (e) => { if (e.target === overlay) closeModal(); } },
-    h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, content));
-  overlay._onClose = onClose;
+    h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' }, content));
   $('#modal-root').append(overlay);
-  (overlay.querySelector('input, textarea, button.drop') || overlay.querySelector('button'))?.focus();
+  (overlay.querySelector('input, textarea') || overlay.querySelector('button'))?.focus();
   return overlay;
 }
 function closeModal() {
   const o = $('#modal-root .overlay');
   if (!o) return;
-  o._onClose?.();
   o.remove();
   lastFocus?.focus?.();
 }
 
-const AUTH_ERRORS = {
+const ERRORS = {
   'auth/popup-blocked': 'Please allow pop-ups for this site and try again.',
   'auth/unauthorized-domain': 'This domain is not authorized in Firebase yet (Authentication → Settings → Authorized domains).',
-  'auth/operation-not-allowed': 'Google sign-in is not enabled in Firebase.',
   'auth/network-request-failed': 'Network error. Check your connection and try again.',
-  'permission-denied': 'Firestore rules rejected this request. Make sure the security rules are published.',
+  'permission-denied': 'Not allowed. (If you are the site owner: make sure the Firestore rules are published.)',
 };
+const errText = (ex) => ERRORS[ex.code] || ex.message;
 
 function requireLogin() {
   if (me) return true;
-  gate.login();
+  loginPrompt();
   return false;
 }
 
-function openEditProfile() {
-  const name = h('input', { value: me.name, maxlength: 40, required: true });
-  const bio = h('textarea', { rows: 3, maxlength: 200 }, me.bio || '');
-  const file = h('input', { type: 'file', class: 'sr', accept: 'image/jpeg,image/png,image/webp' });
-  const preview = h('div', {}, avatarEl(me, 64));
-  file.addEventListener('change', () => {
-    if (!file.files[0]) return;
-    preview.replaceChildren(h('img', { class: 'avatar', style: { width: '64px', height: '64px' }, src: URL.createObjectURL(file.files[0]), alt: '' }));
+/* ---------- settings (PDF p.4) ---------- */
+function segmented(options, value) {
+  let current = value;
+  const wrap = h('div', { class: 'seg', role: 'radiogroup' });
+  const btns = options.map(([v, label]) => h('button', {
+    type: 'button', role: 'radio', 'aria-checked': String(v === current),
+    onClick: () => { current = v; btns.forEach((b, i) => b.setAttribute('aria-checked', String(options[i][0] === v))); },
+  }, label));
+  wrap.append(...btns);
+  return { el: wrap, get value() { return current; } };
+}
+
+function openSettings() {
+  let avatar; // undefined = 그대로
+  const preview = h('div', { class: 'set-avatar' }, avatarEl(me, 72));
+  const file = h('input', { type: 'file', class: 'sr', accept: 'image/*' });
+  file.addEventListener('change', async () => {
+    const f = file.files[0];
+    if (!f) return;
+    try {
+      avatar = await compressAvatar(f);
+      preview.replaceChildren(avatarEl({ name: me.name, avatar }, 72));
+    } catch (ex) { toast(ex.message); }
   });
+  const name = h('input', { value: me.name, maxlength: 40, required: true });
+  const bio = h('textarea', { rows: 2, maxlength: 200 }, me.bio || '');
+  const account = segmented([['anyone', 'Anyone'], ['friends', 'Friends'], ['only', 'Only Me']], me.accountType);
+  const comment = segmented([['allowed', 'Allowed'], ['friends', 'Friends'], ['banned', 'Banned']], me.commentPolicy);
   const err = h('p', { class: 'form-error' });
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Save');
   openModal(h('form', {
+    class: 'settings',
     onSubmit: async (e) => {
       e.preventDefault(); submit.disabled = true; err.textContent = '';
       try {
-        me = await data.updateProfile({ name: name.value.trim(), bio: bio.value, avatarFile: file.files[0] });
-        closeModal(); renderAccount(); toast('Profile updated'); route();
-      } catch (ex) { err.textContent = AUTH_ERRORS[ex.code] || ex.message; submit.disabled = false; }
+        me = await data.updateProfile({
+          name: name.value.trim(), bio: bio.value, avatar, accountType: account.value, commentPolicy: comment.value,
+        });
+        closeModal(); renderAccount(); toast('Saved'); route();
+      } catch (ex) { err.textContent = errText(ex); submit.disabled = false; }
     },
   },
   h('h2', {}, 'Edit profile'),
-  h('div', { class: 'avatar-pick' }, preview, file, ...(storageEnabled ? [h('button', { class: 'btn ghost', type: 'button', onClick: () => file.click() }, 'Change photo')] : [])),
+  h('h3', {}, 'Profile Picture'),
+  h('div', { class: 'set-row' }, preview, file,
+    h('div', { class: 'set-actions' },
+      h('button', { class: 'btn sm secondary', type: 'button', onClick: () => file.click() }, 'Change photo'),
+      me.avatar && h('button', { class: 'btn sm text', type: 'button', onClick: () => { avatar = null; preview.replaceChildren(avatarEl({ name: me.name }, 72)); } }, 'Remove'))),
   h('label', { class: 'field' }, h('span', {}, 'Name'), name),
   h('label', { class: 'field' }, h('span', {}, 'Bio'), bio),
+  h('h3', {}, 'Account Type'),
+  account.el,
+  h('h3', {}, 'Comment'),
+  comment.el,
   err,
-  h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onClick: closeModal }, 'Cancel'), submit)));
+  h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
 }
 
-/* ---------- masonry grid ---------- */
-function postCard(p) {
-  const ratio = Math.min(2.2, Math.max(0.45, p.width / p.height));
-  const overlay = h('div', { class: 'over' },
-    h('div', { class: 't' }, p.title),
-    h('div', { class: 'stats' }, statEl('heart', p.likes), statEl('eye', p.views), statEl('chat', p.comments)));
-  if (p.type === 'post' && !p.thumb) { // text-only article: show the title + start of the text
-    return h('a', { class: 'card text-card', href: `#/p/${p.id}`, style: { aspectRatio: '1' }, 'aria-label': p.title },
-      h('div', { class: 'tc' }, h('div', { class: 'tc-tag' }, 'Post'), h('div', { class: 'tc-title' }, p.title), h('div', { class: 'tc-text' }, p.excerpt)),
-      overlay);
+/* ---------- photo viewer ---------- */
+async function openViewer(entry, start) {
+  let i = start;
+  let photos = entry.thumbs.slice();
+  const img = h('img', { alt: '' });
+  const counter = h('span', { class: 'viewer-count' });
+  const show = () => { img.src = safeImg(photos[i]) || ''; counter.textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : ''; };
+  const step = (d) => { i = (i + d + photos.length) % photos.length; show(); };
+  const ov = openModal(h('div', { class: 'viewer' },
+    img,
+    photos.length > 1 && h('button', { class: 'viewer-nav prev', 'aria-label': 'Previous', onClick: () => step(-1) }, '‹'),
+    photos.length > 1 && h('button', { class: 'viewer-nav next', 'aria-label': 'Next', onClick: () => step(1) }, '›'),
+    counter,
+    h('button', { class: 'viewer-close', 'aria-label': 'Close', onClick: closeModal }, '✕')), { cls: 'viewer-modal' });
+  show();
+  const onKey = (e) => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); };
+  document.addEventListener('keydown', onKey);
+  new MutationObserver((_, obs) => { if (!ov.isConnected) { document.removeEventListener('keydown', onKey); obs.disconnect(); } })
+    .observe($('#modal-root'), { childList: true });
+  try { photos = await data.getPhotos(entry); if (ov.isConnected) show(); } catch (e) { console.warn(e); }
+}
+
+/* ---------- who liked / who read (작성자만) ---------- */
+async function openPeople(entry, kind) {
+  const list = h('div', { class: 'people' }, h('p', { class: 'people-empty' }, 'Loading…'));
+  openModal(h('div', {},
+    h('h2', {}, kind === 'likes' ? 'Liked by' : 'Read by'),
+    list,
+    h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Close'))));
+  let people;
+  try { people = kind === 'likes' ? await data.listLikers(entry) : await data.listViewers(entry); } catch (e) {
+    list.replaceChildren(h('p', { class: 'people-empty' }, errText(e))); return;
   }
-  const media = p.thumb || p.type === 'photo'
-    ? h('img', { src: p.thumb || p.media, alt: p.title, loading: 'lazy', draggable: 'false' })
-    : h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true });
-  return h('a', { class: 'card', href: `#/p/${p.id}`, style: { aspectRatio: String(ratio) }, 'aria-label': p.title },
-    media,
-    p.type === 'video' && h('span', { class: 'play', html: ICONS.play }),
-    overlay);
+  list.replaceChildren(...(people.length ? people.map((p) => h('a', {
+    class: 'person', href: `#/u/${p.user.username}`, onClick: closeModal,
+  }, avatarEl(p.user, 36), h('span', { class: 'person-name' }, p.user.name), h('small', {}, timeAgo(p.at))))
+    : [h('p', { class: 'people-empty' }, kind === 'likes' ? 'No likes yet.' : 'No one has read this yet.')]));
 }
 
-function masonry(posts) {
-  const grid = h('div', { class: 'grid' });
-  let cols = 0;
-  const layout = () => {
-    const w = grid.clientWidth || window.innerWidth;
-    const n = w >= 900 ? 4 : w >= 560 ? 3 : 2;
-    if (n === cols) return;
-    cols = n;
-    const columns = Array.from({ length: n }, () => ({ el: h('div', { class: 'col' }), height: 0 }));
-    for (const p of posts) { // shortest column first, so newest posts stay near the top
-      const col = columns.reduce((a, b) => (b.height < a.height ? b : a));
-      col.el.append(postCard(p));
-      col.height += 1 / Math.min(2.2, Math.max(0.45, p.width / p.height)) + 0.04;
+/* ---------- 글 종류별 본문: 사진 / 영상 / 음악 / Article 줄 ---------- */
+function photoGrid(entry) {
+  const thumbs = entry.thumbs.map(safeImg).filter(Boolean);
+  if (!thumbs.length) return null;
+  const n = thumbs.length > 3 ? 'many' : thumbs.length;
+  return h('div', { class: `e-photos n-${n}` }, thumbs.map((t, i) => h('button', {
+    type: 'button', class: 'e-photo', 'aria-label': `Photo ${i + 1}`, onClick: () => openViewer(entry, i),
+  }, h('img', { src: t, alt: '', loading: 'lazy' }))));
+}
+
+/** 영상·음악: 처음엔 포스터/커버 + 재생 버튼. 누르면 파일 조각을 받아 재생한다(받는 동안 진행 막대). */
+function playerEl(entry, countView) {
+  const isVideo = entry.type === 'video';
+  const cover = safeImg(entry.thumbs[0]);
+  const bar = h('i');
+  const prog = h('div', { class: 'progress', hidden: true }, bar);
+  const play = h('button', { type: 'button', class: 'e-play', 'aria-label': 'Play' }, h('span', { class: 'play-ico', html: ICONS.play }));
+  const box = isVideo
+    ? h('div', { class: 'e-video', style: entry.w && entry.h ? { aspectRatio: `${entry.w} / ${entry.h}` } : null },
+      cover && h('img', { src: cover, alt: '' }), play, prog)
+    : h('div', { class: 'e-music' },
+      h('div', { class: `e-cover${cover ? '' : ' empty'}` }, cover ? h('img', { src: cover, alt: '' }) : h('span', { class: 'vinyl' }), play),
+      h('div', { class: 'e-track' },
+        h('b', {}, entry.title),
+        h('small', {}, [entry.author.name, fmtDur(entry.media?.dur)].filter(Boolean).join(' · ')),
+        h('div', { class: 'e-audio' }), prog));
+  play.addEventListener('click', async () => {
+    if (!entry.media) return toast('No file');
+    play.disabled = true; prog.hidden = false; bar.style.width = '0';
+    let url;
+    try { url = await data.loadMedia(entry, (f) => { bar.style.width = `${Math.round(f * 100)}%`; }); } catch (e) {
+      play.disabled = false; prog.hidden = true; return toast(errText(e));
     }
-    grid.replaceChildren(...columns.map((c) => c.el));
-  };
-  window.addEventListener('resize', layout);
-  const stop = () => window.removeEventListener('resize', layout);
-  queueMicrotask(layout);
-  return { grid, layout, stop };
+    prog.hidden = true;
+    const el = h(isVideo ? 'video' : 'audio', { src: url, controls: true, playsinline: true, autoplay: true, poster: isVideo ? cover : null });
+    if (isVideo) box.replaceChildren(el);
+    else { play.remove(); box.querySelector('.e-audio').replaceChildren(el); box.classList.add('playing'); }
+    el.play().catch(() => {});
+    if (me) countView();
+  });
+  return box;
 }
 
-/* ---------- views ---------- */
-const app = $('#app');
-const status = (cls, msg) => app.replaceChildren(h('div', { class: cls }, msg));
-
-async function viewFeed({ username, home } = {}) {
-  let type = '';
-  let profile = null;
-  if (username) {
-    try { profile = await data.getUserByUsername(username); } catch (e) { return status('error-box', e.message); }
-    if (!profile) return status('error-box', 'User not found');
-  }
-  const gridBox = h('div');
-  const TYPES = ['', 'photo', 'video', 'post'];
-  const LABELS = { '': 'ALL', photo: 'Photo', video: 'Video', post: 'Post' };
-  const chips = TYPES.map((t) => h('button', {
-    class: 'chip', 'aria-pressed': String(t === type),
-    onClick: () => { type = t; chips.forEach((c, i) => c.setAttribute('aria-pressed', String(TYPES[i] === t))); load(); },
-  }, LABELS[t]));
-
-  // replaceChildren 은 null 을 "null" 글자로 넣는다(홈 화면 왼쪽 위의 null) — 프로필이 없으면 아예 넘기지 않는다
-  app.replaceChildren(...[
-    profile && h('section', { class: 'profile' },
-      avatarEl(profile, 132),
-      h('h1', {}, profile.name),
-      profile.bio && h('p', { class: 'bio' }, profile.bio),
-      me?.id === profile.id && h('button', { class: 'edit', onClick: openEditProfile }, 'Edit profile')),
-    h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, chips),
-    gridBox].filter(Boolean));
-
-  let m = null;
-  async function load() {
-    m?.stop();
-    let posts;
-    try { posts = await data.listPosts({ type, uid: profile?.id }); } catch (e) { return gridBox.replaceChildren(h('div', { class: 'error-box' }, e.message)); }
-    if (!posts.length) {
-      m = null;
-      return gridBox.replaceChildren(h('div', { class: 'empty' },
-        'No posts yet'));
-    }
-    m = masonry(posts);
-    gridBox.replaceChildren(m.grid);
-    m.layout();
-  }
-  cleanup = () => m?.stop();
-  await load();
+function entryMedia(entry, countView) {
+  if (entry.type === 'video' || entry.type === 'music') return playerEl(entry, countView);
+  if (entry.type === 'article') return null; // 사진은 각 줄 안에
+  return photoGrid(entry);
 }
 
-const MEDIA_HOSTS = ['firebasestorage.googleapis.com', 'storage.googleapis.com', 'localhost', '127.0.0.1'];
-function safeMediaUrl(u) {
-  try { const x = new URL(u); return ['http:', 'https:'].includes(x.protocol) && (MEDIA_HOSTS.includes(x.hostname) || x.hostname.endsWith('.firebasestorage.app')); } catch { return false; }
-}
-
-function blockEl(b) {
-  const ok = b.media && safeMediaUrl(b.media);
-  const media = !ok ? null : b.mediaType === 'video'
-    ? h('video', { src: b.media, poster: b.thumb && safeMediaUrl(b.thumb) ? b.thumb : null, controls: true, playsinline: true, preload: 'metadata' })
-    : h('img', { src: b.media, alt: '', loading: 'lazy' });
+/** Article 한 줄(옛 Connect): 사진(왼쪽/오른쪽) + 서식 있는 글. 저장된 HTML 은 늘 다시 거른다. */
+function blockEl(entry, b) {
+  const i = Number.isInteger(b.photo) ? b.photo : -1;
+  const src = i >= 0 ? safeImg(entry.thumbs[i]) : null;
   const text = h('div', { class: 'block-text' });
-  text.append(sanitizeToFragment(b.html)); // never trust stored HTML
-  return h('section', { class: `block${b.side === 'right' ? ' right' : ''}${media ? '' : ' no-media'}` },
-    media && h('div', { class: 'block-media' }, media), text);
+  text.append(sanitizeToFragment(b.html));
+  return h('section', { class: `block${b.side === 'right' ? ' right' : ''}${src ? '' : ' no-media'}` },
+    src && h('button', { type: 'button', class: 'block-media', 'aria-label': 'Open photo', onClick: () => openViewer(entry, i) }, h('img', { src, alt: '', loading: 'lazy' })),
+    text);
 }
 
-async function viewPost(id) {
-  let res;
-  try { res = await data.getPost(id); } catch (e) { return status('error-box', e.message); }
-  if (!res) return status('error-box', 'Post not found');
-  const { post, comments } = res;
+/* ---------- entry card (PDF p.1, p.5) ---------- */
+function entryCard(entry) {
+  const { author } = entry;
+  let comments = null;
+  let expanded = false;
   let replyTo = null;
-  const list = h('div', { class: 'comments', 'aria-label': 'Comments' });
-  const input = h('input', { type: 'text', maxlength: 500, placeholder: 'Type what you think...', 'aria-label': 'Add a comment', autocomplete: 'off' });
-  const replying = h('div', { class: 'replying', hidden: true });
-  const heartLabel = h('span', {}, post.likes);
-  const commentCount = h('span', {}, comments.length);
-  const viewsEl = h('span', {}, post.views);
+  const commentsBox = h('div', { class: 'e-comments' });
+  const more = h('button', { class: 'see-more', type: 'button' });
+  const heartN = h('span', {}, entry.likes);
+  const commentN = h('span', {}, entry.comments);
+  const viewsN = h('span', {}, entry.views);
 
+  const isAuthor = me?.id === author.id;
+  const like = h('button', { class: 'like-btn', 'aria-pressed': 'false', 'aria-label': 'Like', onClick: async () => {
+    if (!requireLogin()) return;
+    try {
+      const r = await data.toggleLike(entry);
+      like.setAttribute('aria-pressed', String(r.liked)); heartN.textContent = r.likes; entry.likes = r.likes;
+    } catch (e) { toast(errText(e)); }
+  } }, icon('heart'), isAuthor ? null : heartN);
+  // 작성자만: 숫자를 누르면 누가 좋아요/조회했는지 본다
+  const likesStat = isAuthor
+    ? h('span', { class: 'stat' }, like, h('button', { class: 'stat-btn', type: 'button', 'aria-label': 'Who liked this', onClick: () => openPeople(entry, 'likes') }, heartN))
+    : like;
+  const viewsStat = isAuthor
+    ? h('button', { class: 'stat stat-btn', type: 'button', 'aria-label': 'Who read this', onClick: () => openPeople(entry, 'views') }, icon('eye'), viewsN)
+    : h('span', { class: 'stat' }, icon('eye'), viewsN);
+
+  // 긴 글은 몇 줄만 보여주고 Read more 로 펼친다. 조회는 Read more 를 눌렀을 때(영상·음악은 재생했을 때)만 기록한다.
+  const countView = async () => {
+    try { if (await data.addView(entry)) { entry.views += 1; viewsN.textContent = entry.views; } } catch (e) { console.warn('view', e); }
+  };
+  const bodyEl = entry.type === 'article'
+    ? h('div', { class: 'blocks clamp' }, entry.blocks.map((b) => blockEl(entry, b)))
+    : entry.body ? h('p', { class: 'e-body clamp' }, entry.body) : null;
+  const readMore = h('button', { class: 'read-more', type: 'button', hidden: true }, 'Read more');
+  readMore.addEventListener('click', async () => {
+    if (!me) { loginPrompt('Sign in to keep reading'); return; }
+    bodyEl.classList.remove('clamp');
+    readMore.hidden = true;
+    countView();
+  });
+  if (bodyEl) {
+    requestAnimationFrame(() => {
+      if (bodyEl.isConnected && bodyEl.scrollHeight > bodyEl.clientHeight + 2) readMore.hidden = false;
+      else bodyEl.classList.remove('clamp');
+    });
+  }
+  if (me) data.isLiked(entry.id).then((v) => like.setAttribute('aria-pressed', String(v))).catch(() => {});
+
+  const canComment = !me ? true : me.id === author.id || author.commentPolicy !== 'banned';
+  const input = h('input', { type: 'text', maxlength: 500, placeholder: 'Write a comment…', 'aria-label': 'Add a comment', autocomplete: 'off' });
+  const replying = h('div', { class: 'replying', hidden: true });
   const setReply = (c) => {
     replyTo = c;
     replying.hidden = !c;
-    replying.replaceChildren(h('span', {}, c ? `Replying to ${c.author.name}` : ''),
-      h('button', { type: 'button', onClick: () => setReply(null) }, '✕'));
+    replying.replaceChildren(h('span', {}, c ? `Replying to ${c.author.name}` : ''), h('button', { type: 'button', onClick: () => setReply(null) }, '✕'));
     if (c) input.focus();
   };
-
-  const commentEl = (c, isReply) => h('div', { class: `comment${isReply ? ' reply' : ''}`, 'data-id': c.id },
-    h('a', { href: `#/u/${c.author.username}` }, avatarEl(c.author, 28)),
-    h('div', {},
-      h('div', { class: 'meta' }, h('b', {}, c.author.name), h('span', {}, timeAgo(c.createdAt))),
-      h('div', { class: 'body' }, c.body),
-      h('div', { class: 'actions' },
-        h('button', { onClick: () => { if (requireLogin()) setReply(c); } }, 'Reply'),
-        (me?.id === c.author.id || me?.id === post.author.id) && h('button', {
-          onClick: async () => {
-            const gone = comments.filter((x) => x.id === c.id || x.parentId === c.id).map((x) => x.id);
-            try { await data.deleteComments(post.id, gone); } catch (e) { return toast(e.message); }
-            comments.splice(0, comments.length, ...comments.filter((x) => !gone.includes(x.id)));
-            commentCount.textContent = comments.length;
-            paintComments();
-          },
-        }, 'Delete'))));
-
-  function paintComments() {
-    list.replaceChildren();
-    const tops = comments.filter((c) => !c.parentId);
-    if (!tops.length) list.append(h('p', { class: 'no-comments' }, 'No comments yet'));
-    for (const t of tops) {
-      list.append(commentEl(t, false));
-      comments.filter((c) => c.parentId === t.id).forEach((r) => list.append(commentEl(r, true)));
-    }
-  }
-  paintComments();
-
+  input.addEventListener('focus', () => { if (!me) { input.blur(); requireLogin(); } });
   const compose = h('form', {
     class: 'compose',
     onSubmit: async (e) => {
@@ -329,69 +362,350 @@ async function viewPost(id) {
       if (!body || !requireLogin()) return;
       input.disabled = true;
       try {
-        const comment = await data.addComment(post.id, body, replyTo);
-        comments.push(comment);
-        commentCount.textContent = comments.length;
-        input.value = ''; setReply(null); paintComments();
-        list.scrollTop = list.scrollHeight;
-      } catch (ex) { toast(ex.message); } finally { input.disabled = false; input.focus(); }
+        comments.push(await data.addComment(entry, body, replyTo));
+        input.value = ''; setReply(null); paint();
+      } catch (ex) {
+        toast(ex.code === 'permission-denied' && author.commentPolicy === 'friends' ? 'Only friends can comment on this post.' : errText(ex));
+      } finally { input.disabled = false; input.focus(); }
     },
   }, replying, input);
-  input.addEventListener('focus', () => { if (!me) { input.blur(); requireLogin(); } });
 
-  const like = h('button', { class: 'like-btn', 'aria-pressed': String(post.liked), 'aria-label': 'Like', onClick: async () => {
-    if (!requireLogin()) return;
-    try {
-      const r = await data.toggleLike(post.id);
-      like.setAttribute('aria-pressed', String(r.liked)); heartLabel.textContent = r.likes;
-    } catch (e) { toast(e.message); }
-  } }, icon('heart'), heartLabel);
+  const commentEl = (c, isReply) => h('div', { class: `comment${isReply ? ' reply' : ''}` },
+    h('a', { href: `#/u/${c.author.username}`, class: 'c-avatar' }, avatarEl(c.author, 28)),
+    h('div', {},
+      h('div', { class: 'c-name' }, c.author.name, h('small', {}, timeAgo(c.createdAt))),
+      h('div', { class: 'c-text' }, c.body),
+      expanded && h('div', { class: 'c-actions' },
+        canComment && h('button', { type: 'button', onClick: () => { if (requireLogin()) setReply(c); } }, 'Reply'),
+        (me?.id === c.author.id || me?.id === author.id) && h('button', {
+          type: 'button',
+          onClick: async () => {
+            const gone = comments.filter((x) => x.id === c.id || x.parentId === c.id).map((x) => x.id);
+            try { await data.deleteComments(entry, gone); } catch (ex) { return toast(errText(ex)); }
+            comments = comments.filter((x) => !gone.includes(x.id));
+            paint();
+          },
+        }, 'Delete'))));
 
-  const statsRow = h('div', { class: 'post-stats' },
-    like,
-    h('span', { class: 'stat' }, icon('eye'), viewsEl),
-    h('span', { class: 'stat' }, icon('chat'), commentCount),
-    me?.id === post.author.id && h('button', {
-      class: 'del-post',
-      onClick: async () => {
-        if (!confirm('Delete this post?')) return;
-        try { await data.deletePost(post); } catch (e) { return toast(e.message); }
-        toast('Post deleted'); location.hash = `#/u/${me.username}`;
-      },
-    }, 'Delete'));
-  const authorEl = h('a', { class: 'author', href: `#/u/${post.author.username}` }, avatarEl(post.author, 44), post.author.name);
-  const back = () => h('a', { class: 'back', href: `#/u/${post.author.username}` }, icon('back'), 'Back');
+  function paint() {
+    commentN.textContent = comments.length;
+    const tops = comments.filter((c) => !c.parentId);
+    if (!expanded) {
+      commentsBox.replaceChildren(...tops.slice(0, 1).map((c) => commentEl(c, false)));
+      more.hidden = !(comments.length > 1 || canComment);
+      more.textContent = comments.length > 1 ? `View all ${comments.length} comments` : (comments.length ? 'Reply' : 'Add a comment');
+      return;
+    }
+    const rows = [];
+    for (const t of tops) {
+      rows.push(commentEl(t, false));
+      comments.filter((c) => c.parentId === t.id).forEach((r) => rows.push(commentEl(r, true)));
+    }
+    if (!rows.length) rows.push(h('p', { class: 'no-comments' }, canComment ? 'No comments yet.' : 'Comments are turned off.'));
+    commentsBox.replaceChildren(...rows, canComment ? compose : '');
+    more.textContent = 'Hide comments';
+    more.hidden = false;
+  }
+  more.addEventListener('click', async () => {
+    expanded = !expanded;
+    if (!comments) comments = await data.getComments(entry.id).catch(() => []);
+    paint();
+  });
+  if (entry.comments > 0) data.getComments(entry.id).then((c) => { comments = c; paint(); }).catch(() => { comments = []; paint(); });
+  else { comments = []; paint(); }
 
-  if (post.type === 'post') {
-    app.replaceChildren(h('div', { class: 'post-wrap wide' },
-      back(),
-      h('article', { class: 'post-card article' },
-        authorEl,
-        h('div', { class: 'article-titlebar' }, h('h1', { class: 'post-title' }, post.title), h('span', { class: 'badge' }, 'Post')),
-        statsRow,
-        h('div', { class: 'blocks' }, post.blocks.map(blockEl)),
-        h('hr', { class: 'article-rule' }),
-        list, compose),
-      back()));
+  const owner = me?.id === author.id;
+  let ownerMenu = null;
+  if (owner) {
+    const menu = h('div', { class: 'menu e-menu', hidden: true },
+      h('a', { href: `#/e/${entry.id}/edit` }, 'Edit'),
+      h('button', {
+        class: 'danger', type: 'button',
+        onClick: async () => {
+          menu.hidden = true;
+          if (!confirm('Delete this post?')) return;
+          try { await data.deleteEntry(entry); } catch (e) { return toast(errText(e)); }
+          toast('Deleted'); location.hash = `#/u/${me.username}`;
+        },
+      }, 'Delete'));
+    ownerMenu = h('div', { class: 'e-more' },
+      h('button', {
+        class: 'icon-btn sm', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu',
+        onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; },
+      }, icon('more')),
+      menu);
+  }
+  return h('article', { class: `entry t-${entry.type}` },
+    h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
+    h('div', { class: 'e-head' },
+      h('div', { class: 'e-headtext' },
+        h('a', { class: 'e-day', href: `#/e/${entry.id}` }, h('b', {}, seqLabel(entry)), h('span', { class: 'e-date' }, fmtDate(entry.date))),
+        h('h2', { class: 'e-title' }, h('a', { href: `#/e/${entry.id}` }, entry.title))),
+      entry.type === 'post'
+        ? h('span', { class: 'e-mood', title: `Mood ${entry.mood}/5` }, moodFace(entry.mood, true))
+        : h('span', { class: `badge t-${entry.type}` }, icon(entry.type), TYPE_LABEL[entry.type])),
+    entryMedia(entry, countView),
+    bodyEl,
+    bodyEl && readMore,
+    h('div', { class: 'e-stats' },
+      likesStat,
+      viewsStat,
+      h('span', { class: 'stat' }, icon('chat'), commentN),
+      ownerMenu),
+    commentsBox,
+    more);
+}
+
+/* ---------- 그리드 카드 (옛 Connect): 사진·영상은 그림, 글은 그라데이션 카드. 마우스를 올리면 제목·숫자 ---------- */
+const tint = (e) => (e.type === 'post' ? `mood-${e.mood}` : `t-${e.type}`);
+const ratioOf = (e) => {
+  if (e.w > 0 && e.h > 0 && safeImg(e.thumbs[0])) return Math.min(1.9, Math.max(0.56, e.w / e.h));
+  return e.type === 'music' ? 1 : safeImg(e.thumbs[0]) ? 1 : 0.86;
+};
+function postCard(e, { showAuthor } = {}) {
+  const t = e.type === 'article' ? safeImg(e.thumbs[0]) : safeImg(e.thumbs[0]);
+  const stats = h('div', { class: 'stats' },
+    h('span', { class: 'stat' }, icon('heart'), e.likes), h('span', { class: 'stat' }, icon('eye'), e.views), h('span', { class: 'stat' }, icon('chat'), e.comments));
+  const over = h('div', { class: 'over' },
+    h('div', { class: 'over-top' }, h('span', { class: 'over-seq' }, seqLabel(e)), h('span', { class: 'over-date' }, fmtDate(e.date))),
+    h('div', { class: 't' }, e.title),
+    h('div', { class: 'over-bottom' }, showAuthor && h('span', { class: 'over-author' }, avatarEl(e.author, 22), e.author.name), stats));
+  const tag = h('span', { class: `tc-tag t-${e.type}` }, icon(e.type === 'post' ? 'article' : e.type), TYPE_LABEL[e.type]);
+  const label = `${seqLabel(e)}: ${e.title}`;
+  const style = { aspectRatio: String(ratioOf(e)) };
+  if (e.type === 'music') {
+    return h('a', { class: `card music-card${t ? ' has-cover' : ''}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+      t && h('img', { class: 'mc-bg', src: t, alt: '', loading: 'lazy', draggable: 'false' }),
+      h('div', { class: 'mc' },
+        h('div', { class: 'mc-disc' }, t ? h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }) : h('span', { class: 'vinyl' })),
+        h('div', { class: 'mc-title' }, e.title),
+        h('div', { class: 'mc-sub' }, [e.author.name, fmtDur(e.media?.dur)].filter(Boolean).join(' · '))),
+      tag, over);
+  }
+  if (!t) { // 글만 있는 Post / Article: 그라데이션 카드에 제목과 글 앞부분
+    return h('a', { class: `card text-card ${tint(e)}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+      h('div', { class: 'tc' },
+        h('div', { class: 'tc-head' }, tag, e.type === 'post' && h('span', { class: 'tc-mood' }, moodFace(e.mood, true))),
+        h('div', { class: 'tc-title' }, e.title),
+        e.body && h('div', { class: 'tc-text' }, e.body),
+        showAuthor && h('div', { class: 'tc-author' }, avatarEl(e.author, 22), e.author.name)),
+      over);
+  }
+  const n = e.type === 'photo' || e.type === 'post' ? e.thumbs.length : 0;
+  return h('a', { class: `card media-card ${tint(e)}`, href: `#/e/${e.id}`, style, 'aria-label': label },
+    h('img', { src: t, alt: '', loading: 'lazy', draggable: 'false' }),
+    e.type === 'video' && h('span', { class: 'play', html: ICONS.play }),
+    e.type === 'video' && e.media?.dur ? h('span', { class: 'dur' }, fmtDur(e.media.dur)) : null,
+    n > 1 && h('span', { class: 'multi' }, icon('photo'), n),
+    (e.type === 'article' || e.type === 'post') && tag,
+    over);
+}
+
+function masonry(entries, opts) {
+  const grid = h('div', { class: 'grid' });
+  let cols = 0;
+  const layout = () => {
+    const w = grid.clientWidth || window.innerWidth;
+    const n = w >= 900 ? 4 : w >= 560 ? 3 : 2;
+    if (n === cols) return;
+    cols = n;
+    const columns = Array.from({ length: n }, () => ({ el: h('div', { class: 'col' }), height: 0 }));
+    for (const e of entries) { // 가장 짧은 칸부터: 최신 글이 위쪽에 남는다
+      const col = columns.reduce((x, y) => (y.height < x.height ? y : x));
+      col.el.append(postCard(e, opts));
+      col.height += 1 / ratioOf(e) + 0.04;
+    }
+    grid.replaceChildren(...columns.map((c) => c.el));
+  };
+  const ro = new ResizeObserver(() => layout());
+  ro.observe(grid);
+  queueMicrotask(layout);
+  return { grid, stop: () => ro.disconnect() };
+}
+
+const FILTERS = [['', 'ALL'], ['photo', 'Photo'], ['video', 'Video'], ['music', 'Music'], ['article', 'Article'], ['post', 'Post']];
+let filter = '';
+try { filter = sessionStorage.getItem('wc-filter') || ''; } catch { /* noop */ }
+/** ALL / Photo / Video / Music / Article / Post 칩 + 그리드. 비어 있으면 empty 문구. */
+function filteredGrid(entries, { empty = 'No posts yet', showAuthor = false } = {}) {
+  const box = h('div', { class: 'grid-box' });
+  let m = null;
+  const chips = FILTERS.map(([k, label]) => h('button', {
+    class: 'chip', type: 'button', 'aria-pressed': String(k === filter), 'data-k': k,
+    onClick: () => { filter = k; try { sessionStorage.setItem('wc-filter', k); } catch { /* noop */ } chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k))); paint(); },
+  }, label));
+  function paint() {
+    m?.stop(); m = null;
+    const list = filter ? entries.filter((e) => e.type === filter) : entries;
+    if (!list.length) return box.replaceChildren(h('div', { class: 'empty' }, filter ? `No ${FILTERS.find((f) => f[0] === filter)[1].toLowerCase()} posts yet` : empty));
+    m = masonry(list, { showAuthor });
+    box.replaceChildren(m.grid);
+  }
+  paint();
+  const prev = cleanup;
+  cleanup = () => { prev(); m?.stop(); };
+  return { chips: h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter' }, chips), box };
+}
+
+/* ---------- home: 팔로우한 사람들 + 내 글, 비어 있으면 둘러보기 ---------- */
+async function viewHome() {
+  let res;
+  try { res = await data.listHome(); } catch (e) { return status('error-box', errText(e)); }
+  const { kind, entries } = res;
+  const g = filteredGrid(entries, { empty: 'No posts yet', showAuthor: true });
+  app.replaceChildren(h('div', { class: 'home' },
+    h('div', { class: 'feed-label' }, kind === 'discover' ? 'Discover' : 'Following'),
+    g.chips, g.box));
+}
+
+/* ---------- profile (옛 Diary): 팔로워·팔로잉, Follow, 그리드 / 달력 ---------- */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function calendar(entries) {
+  const latest = entries[0] ? new Date(entries[0].createdAt) : new Date();
+  let y = latest.getFullYear(); let m = latest.getMonth();
+  const byDay = new Map();
+  for (const e of entries) { // 최신순이라 날짜별 첫 항목이 그날의 마지막 일기
+    const [ey, em, ed] = e.date.split('-').map(Number);
+    const k = `${ey}-${em - 1}-${ed}`;
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(e);
+  }
+  const box = h('div', { class: 'cal' });
+  const paint = () => {
+    const first = new Date(y, m, 1).getDay();
+    const days = new Date(y, m + 1, 0).getDate();
+    const today = new Date();
+    const cells = [];
+    for (let i = 0; i < first; i++) cells.push(h('div', { class: 'cal-cell blank' }));
+    for (let d = 1; d <= days; d++) {
+      const list = (byDay.get(`${y}-${m}-${d}`) || []).slice().sort((a, b) => a.seq - b.seq);
+      const cover = list.find((x) => safeImg(x.thumbs[0]));
+      const t = cover && safeImg(cover.thumbs[0]);
+      const isToday = today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
+      cells.push(list.length
+        ? h('div', { class: `cal-cell has ${tint(list[0])}${t ? '' : ' no-photo'}${isToday ? ' today' : ''}${list.length > 2 ? ' many' : ''}` },
+          t && h('img', { src: t, alt: '' }), h('span', { class: 'cal-d' }, d),
+          h('span', { class: 'cal-n' }, list.map((x) => h('a', { href: `#/e/${x.id}`, title: `${seqLabel(x)}: ${x.title}` }, x.seq))))
+        : h('div', { class: `cal-cell${isToday ? ' today' : ''}` }, h('span', { class: 'cal-d' }, d)));
+    }
+    box.replaceChildren(
+      h('div', { class: 'cal-head' },
+        h('button', { type: 'button', 'aria-label': 'Previous month', onClick: () => { m -= 1; if (m < 0) { m = 11; y -= 1; } paint(); } }, '‹'),
+        h('span', {}, `${MONTHS[m]} ${y}`),
+        h('button', { type: 'button', 'aria-label': 'Next month', onClick: () => { m += 1; if (m > 11) { m = 0; y += 1; } paint(); } }, '›')),
+      h('div', { class: 'cal-grid' }, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => h('div', { class: 'cal-wd' }, d)), cells));
+  };
+  paint();
+  return box;
+}
+
+
+async function openFollows(profile, kind) {
+  const list = h('div', { class: 'people' }, h('p', { class: 'people-empty' }, 'Loading…'));
+  openModal(h('div', {},
+    h('h2', {}, kind === 'followers' ? 'Followers' : 'Following'),
+    list,
+    h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Close'))));
+  let people;
+  try { people = await data.followList(profile.id, kind); } catch (e) { list.replaceChildren(h('p', { class: 'people-empty' }, errText(e))); return; }
+  list.replaceChildren(...(people.length ? people.map((p) => h('a', {
+    class: 'person', href: `#/u/${p.user.username}`, onClick: closeModal,
+  }, avatarEl(p.user, 36), h('span', { class: 'person-name' }, p.user.name), h('small', {}, `@${p.user.username}`)))
+    : [h('p', { class: 'people-empty' }, kind === 'followers' ? 'No followers yet.' : 'Not following anyone yet.')]));
+}
+
+async function viewProfile(username) {
+  let profile; let rel; let entries; let counts;
+  try {
+    profile = await data.getUserByUsername(username);
+    if (!profile) return status('error-box', 'User not found');
+    [rel, counts] = await Promise.all([data.relation(profile.id), data.followCounts(profile.id)]);
+    entries = await data.listUserEntries(profile.id, rel);
+  } catch (e) { return status('error-box', errText(e)); }
+  document.title = `${profile.name} · Connect`;
+
+  let tab = 'grid';
+  try { tab = sessionStorage.getItem('wc-tab') || 'grid'; } catch { /* noop */ }
+  if (!['grid', 'calendar'].includes(tab)) tab = 'grid';
+  const body = h('div', { class: 'profile-body' });
+  const chipsSlot = h('div');
+  const tabs = [['grid', 'Posts'], ['calendar', 'Calendar']].map(([k, label]) => h('button', {
+    type: 'button', 'aria-pressed': String(k === tab), 'data-k': k,
+    onClick: () => { tab = k; try { sessionStorage.setItem('wc-tab', k); } catch { /* noop */ } tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); paintBody(); },
+  }, label));
+  function paintBody() {
+    cleanup(); cleanup = () => {};
+    chipsSlot.replaceChildren();
+    if (!entries.length) {
+      let msg = 'No posts yet';
+      if (!rel.self && profile.accountType === 'only') msg = 'This account is private.';
+      if (!rel.self && profile.accountType === 'friends' && !rel.friends) msg = 'Friends only';
+      return body.replaceChildren(h('div', { class: 'empty' }, msg));
+    }
+    if (tab === 'calendar') return body.replaceChildren(calendar(entries));
+    const g = filteredGrid(entries);
+    chipsSlot.replaceChildren(g.chips);
+    body.replaceChildren(g.box);
+  }
+
+  const followersN = h('b', {}, counts.followers);
+  const followingN = h('b', {}, counts.following);
+  let followBtn = null;
+  if (rel.self) {
+    followBtn = h('button', { class: 'btn secondary follow-btn', onClick: openSettings }, 'Edit profile');
   } else {
-    const media = post.type === 'video'
-      ? h('video', { src: post.media, poster: post.thumb || null, controls: true, playsinline: true, preload: 'metadata' })
-      : h('img', { src: post.media, alt: post.title });
-    app.replaceChildren(h('div', { class: 'post-wrap' },
-      back(),
-      h('article', { class: 'post-card' },
-        h('div', { class: 'media' }, media),
-        h('div', { class: 'side' }, authorEl, h('h1', { class: 'post-title' }, post.title), statsRow, list, compose))));
+    const label = () => (rel.following ? (rel.followedBy ? 'Friends' : 'Following') : (rel.followedBy ? 'Follow back' : 'Follow'));
+    followBtn = h('button', { class: 'btn follow-btn', 'aria-pressed': String(rel.following) }, label());
+    followBtn.addEventListener('click', async () => {
+      if (!requireLogin()) return;
+      followBtn.disabled = true;
+      try {
+        if (rel.following) { await data.unfollow(profile.id); counts.followers -= 1; } else { await data.follow(profile.id); counts.followers += 1; }
+        rel.following = !rel.following; rel.friends = rel.following && rel.followedBy;
+        followBtn.textContent = label(); followBtn.setAttribute('aria-pressed', String(rel.following)); followersN.textContent = counts.followers;
+        entries = await data.listUserEntries(profile.id, rel); paintBody();
+      } catch (e) { toast(errText(e)); } finally { followBtn.disabled = false; }
+    });
   }
-  document.title = `${post.title} · Connect`;
 
-  const seenKey = `wc-viewed-${post.id}`;
-  let seen = false;
-  try { seen = !!sessionStorage.getItem(seenKey); sessionStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ }
-  if (!seen) {
-    data.addView(post.id)
-      .then(() => { post.views += 1; viewsEl.textContent = post.views; }).catch(() => {});
+  app.replaceChildren(
+    h('section', { class: 'profile' },
+      h('div', { class: 'p-avatar' }, avatarEl(profile, 104)),
+      h('h1', {}, profile.name),
+      h('p', { class: 'p-handle' }, `@${profile.username}`),
+      profile.bio && h('p', { class: 'bio' }, profile.bio),
+      h('p', { class: 'p-counts' },
+        h('span', {}, h('b', {}, entries.length), ' posts'),
+        h('button', { type: 'button', class: 'count-btn', onClick: () => openFollows(profile, 'followers') }, followersN, ' followers'),
+        h('button', { type: 'button', class: 'count-btn', onClick: () => openFollows(profile, 'following') }, followingN, ' following')),
+      followBtn),
+    h('div', { class: 'tabs-row' }, h('div', { class: 'seg tabs', role: 'group', 'aria-label': 'View' }, tabs)),
+    chipsSlot,
+    body);
+  paintBody();
+}
+
+/* ---------- 글 하나(옛 Diary 글 카드) + 같은 사람의 다른 글(그리드) ---------- */
+async function viewEntry(id) {
+  let entry;
+  try { entry = await data.getEntry(id); } catch (e) {
+    return status('error-box', e.code === 'permission-denied' ? 'You can’t see this post.' : errText(e));
   }
+  if (!entry) return status('error-box', 'Post not found');
+  document.title = `${entry.title} · Connect`;
+  const rest = h('div', { class: 'more-from' });
+  app.replaceChildren(h('div', { class: `feed${entry.type === 'article' || entry.type === 'video' ? ' wide' : ''}` },
+    h('a', { class: 'back', href: `#/u/${entry.author.username}` }, icon('back'), `Go back to ${pageOf(entry.author)}`),
+    entryCard(entry)), rest);
+
+  try {
+    const others = (await data.listUserEntries(entry.uid)).filter((e) => e.id !== entry.id).slice(0, 24);
+    if (!others.length) return;
+    const m = masonry(others);
+    const prev = cleanup;
+    cleanup = () => { prev(); m.stop(); };
+    rest.replaceChildren(h('h3', { class: 'more-title' }, `More from ${entry.author.name}`), m.grid);
+  } catch (e) { console.warn(e); }
 }
 
 /* ---------- router ---------- */
@@ -399,39 +713,62 @@ let routeToken = 0;
 async function route() {
   const token = ++routeToken;
   cleanup(); cleanup = () => {};
-  closeModal();
+  closeModal(); closePanels();
   document.title = 'Connect';
-  const [, kind, arg] = location.hash.match(/^#\/(u|p)\/([^/?#]+)/) || [];
   window.scrollTo(0, 0);
-  $('#new-post').hidden = location.hash === '#/new';
-  if (location.hash === '#/new') {
-    if (!me) { location.hash = '#/'; gate.login(); return; }
-    cleanup = renderComposer({ app, me, h, avatarEl, toast, data, go: (hash) => { location.hash = hash; } });
+  refreshBell();
+  const hash = location.hash;
+  const go = (to) => { location.hash = to; };
+  const compose = hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash);
+  $('#new-post').hidden = compose;
+  if (compose) {
+    if (!me) { history.replaceState(null, '', '#/'); await route(); loginPrompt('Sign in to post'); return; }
+    me = await data.refreshMe();
+    let entry = null;
+    const editId = hash.match(/^#\/e\/([^/]+)\/edit$/)?.[1];
+    if (editId) {
+      try { entry = await data.getEntry(decodeURIComponent(editId)); } catch { entry = null; }
+      if (!entry || entry.uid !== me.id) return status('error-box', 'You can only edit your own posts.');
+      try { entry.photos = await data.getPhotos(entry); } catch { entry.photos = entry.thumbs.slice(); }
+    }
+    const next = entry ? null : await data.nextSeq(me).catch(() => ({ seq: (me.postCount || 0) + 1, date: localDate() }));
+    if (token !== routeToken) return;
+    cleanup = renderComposer({ app, me, entry, next, data, go, pageOf });
     return;
   }
-  if (kind === 'p') await viewPost(decodeURIComponent(arg));
-  else if (kind === 'u') { await viewFeed({ username: decodeURIComponent(arg) }); }
-  else await viewFeed({ home: true });
-  if (token !== routeToken) return;
-  if (kind === 'u') document.title = `${$('.profile h1')?.textContent || 'Profile'} · Connect`;
+  const [, kind, arg] = hash.match(/^#\/(u|e)\/([^/?#]+)/) || [];
+  if (kind === 'e') await viewEntry(decodeURIComponent(arg));
+  else if (kind === 'u') await viewProfile(decodeURIComponent(arg));
+  else await viewHome();
 }
 
 window.addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
 $('#new-post').addEventListener('click', () => {
   if (requireLogin()) location.hash = '#/new';
 });
+const topbar = $('.topbar');
+const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 4);
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
 
 (async () => {
   me = await data.initAuth();
   if (!me && data.authError) {
-    // 로그인은 됐는데 프로필을 못 불러온 경우를 "로그아웃된 것처럼" 조용히 넘기지 않는다
     const code = data.authError.code || '';
     toast(code === 'permission-denied'
       ? 'Signed in, but your profile could not be loaded: Firestore rules are not published yet (permission-denied).'
       : `Signed in, but your profile could not be loaded${code ? ` (${code})` : ''}. Please reload.`);
   }
   renderAccount();
-  if (!me) { gate.login(); return; }
   gate.hide();
   route();
+  if (!me) return;
+  // 임시: Daily 시절 일기와 통합 전 Connect 글 가져오기(한 번만 들어온다, 차례로)
+  (async () => {
+    let n = 0;
+    try { n += await data.importFromDaily(); } catch (e) { console.warn('import from Daily', e); }
+    try { n += await data.importFromConnect(); } catch (e) { console.warn('import from Connect', e); }
+    if (n) { toast(`Brought over ${n} earlier ${n === 1 ? 'post' : 'posts'}`); route(); }
+  })();
 })();

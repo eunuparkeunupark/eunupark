@@ -1,5 +1,6 @@
 // 사진 압축: Storage 없이 Firestore 문서에 넣을 수 있게 브라우저에서 JPEG data URL 로 줄인다.
-// 원본(photo): 긴 변 1600px, ≤ 600KB / 썸네일(thumb): 가운데 정사각 480px, ≤ 60KB / 프로필(avatar): 정사각 256px, ≤ 60KB
+// 원본(photo): 긴 변 1600px, ≤ 600KB / 썸네일(thumb): 비율 그대로 긴 변 520px, ≤ 60KB(그리드 카드가 비율대로 보인다)
+// 프로필(avatar)·음악 커버(cover): 정사각 256/480px, ≤ 60KB / 영상 포스터(poster): 영상 첫 장면, 긴 변 520px, ≤ 60KB
 
 async function loadBitmap(file) {
   if (!file.type.startsWith('image/')) throw new Error('Please choose an image file.');
@@ -39,9 +40,9 @@ function draw(src, sx, sy, sw, sh, w, h) {
 }
 
 /** 전체 사진을 비율 유지로 줄인다. 너무 크면 해상도를 더 낮춰 다시 시도. */
-function fit(src, maxSide, maxChars) {
-  const sw = src.width; const sh = src.height;
-  for (let side = maxSide; side >= 400; side = Math.round(side * 0.8)) {
+function fit(src, maxSide, maxChars, minSide = 400) {
+  const sw = src.width || src.videoWidth; const sh = src.height || src.videoHeight;
+  for (let side = maxSide; side >= minSide; side = Math.round(side * 0.8)) {
     const k = Math.min(1, side / Math.max(sw, sh));
     const url = encode(draw(src, 0, 0, sw, sh, Math.round(sw * k), Math.round(sh * k)), maxChars);
     if (url) return url;
@@ -59,10 +60,48 @@ function square(src, side, maxChars) {
   throw new Error('This photo is too large to save.');
 }
 
-/** 일기 사진 1장 → { photo, thumb } (둘 다 data URL) */
+/** 사진 1장 → { photo, thumb, w, h } (photo·thumb 는 data URL, w·h 는 원본 비율) */
 export async function compressPhoto(file) {
   const src = await loadBitmap(file);
-  return { photo: fit(src, 1600, 600_000), thumb: square(src, 480, 60_000) };
+  return { photo: fit(src, 1600, 600_000), thumb: fit(src, 520, 60_000, 120), w: src.width, h: src.height };
+}
+
+/** 음악 커버: 가운데 정사각 */
+export async function compressCover(file) {
+  return square(await loadBitmap(file), 480, 60_000);
+}
+
+/** 영상 파일 → { poster(data URL), w, h, dur(초) }. 1초(짧으면 중간) 장면을 포스터로. */
+export function videoPoster(file) {
+  const url = URL.createObjectURL(file);
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.preload = 'auto'; v.muted = true; v.playsInline = true;
+    const fail = () => { URL.revokeObjectURL(url); reject(new Error("Can't read this video. Try an MP4 or WebM file.")); };
+    v.onerror = fail;
+    v.onloadeddata = () => {
+      v.onseeked = () => {
+        try {
+          const out = { poster: fit(v, 520, 60_000, 120), w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration || 0) };
+          URL.revokeObjectURL(url); resolve(out);
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      v.currentTime = Math.min(1, (v.duration || 2) / 2);
+    };
+    v.src = url;
+  });
+}
+
+/** 오디오 길이(초) */
+export function audioDuration(file) {
+  const url = URL.createObjectURL(file);
+  return new Promise((resolve) => {
+    const a = document.createElement('audio');
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(Number.isFinite(a.duration) ? Math.round(a.duration) : 0); };
+    a.onerror = () => { URL.revokeObjectURL(url); resolve(0); };
+    a.src = url;
+  });
 }
 
 /** 프로필 사진 → data URL */

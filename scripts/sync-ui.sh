@@ -22,7 +22,6 @@ TARGETS=(
   "apps/world/wae:wae.css wae-shell.js wae-lang.js"
   "apps/games/wae:wae.css wae-shell.js wae-lang.js"
   "apps/connect/public/wae:wae.css wae-shell.js wae-lang.js"
-  "apps/diary/public/wae:wae.css wae-shell.js wae-lang.js"
   "apps/invest/public/wae:wae.css wae-shell.js wae-lang.js"
   "apps/hot/src/wae:wae.css wae-lang.js"
   "apps/study/src/wae:wae.css wae-lang.js wae-lang.d.ts"
