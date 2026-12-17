@@ -21,6 +21,7 @@ import { buildLibrary } from './library.js';
 import { createCafe } from './cafe.js';
 import { buildFlorist, createFlorist } from './florist.js';
 import { buildBowling, createBowling } from './bowling.js';
+import { buildSpa } from './spa.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
@@ -104,7 +105,8 @@ export async function start(store) {
   const rest = buildRestaurant(map.statics, scene); // State House 오른쪽 고급 레스토랑(restaurant.js)
   const flShop = buildFlorist(map.statics, scene), bwShop = buildBowling(map.statics, scene);
   const amuse = buildAmuse(map.statics, scene); // 동문 건너편 놀이공원(amuse.js + rides.js + coaster.js): 걷기·충돌·자리는 houses 와 같이
-  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse]; // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
+  const spa = buildSpa(map.statics, scene); // KOREAN SPA(spa.js): 목욕탕·탈의실·찜질방 홀
+  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa]; // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
   for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
   const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
   map.colliders.push(...city.colliders, ...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
@@ -237,6 +239,7 @@ export async function start(store) {
   P.wet = 0; P.shake = 0; P.shakeT = 0; P.inWater = false; P.wasIn = false; P.swim = false; P.bump = null;
   scene.add(mine.g); tags.appendChild(mine.label); mine.label.classList.add('me');
   const others = new Map(); // uid → {av, x, z, y, ry, hitSeen, hitT}
+  spa.people = others; // 샤워·커튼·미닫이·회전문은 근처 사람 모두를 본다
   const bkRiders = new Map(); // 자전거 번호 → 남이 타고 있는 자리(매 프레임)
   // 접속한 사람 목록(왼쪽 위). 로비에서도 쓴다
   const pEl = document.getElementById('people'), people = { el: pEl, list: pEl.querySelector('.list'), more: pEl.querySelector('.more'), key: '' };
@@ -360,6 +363,15 @@ export async function start(store) {
   const hint = $('hint');
   const touchRoot = $('touch');
   // 앞에 고양이가 있으면 Hit·클릭은 쓰다듬기
+  // 사우나: 옷걸이 클릭 = 사우나복(저장 안 함, 다시 클릭·건물을 나가면 원래 옷), 드라이기 = 말리기
+  let spaLook = null; const spaRc = new THREE.Raycaster();
+  const spaRay = () => { spaRc.setFromCamera(aimNdc(), camera); return spaRc.ray; };
+  function applyLook(L) { mine.setLook(L); me.look = encode(mine.look); hands.setLook(mine.look); net.presence?.(); }
+  function spaClick(t) {
+    if (t.kind === 'dryer') { P.wet = 0; P.shakeT = 0; spa.dry(t); sound.dryer(2); ui.say('뽀송뽀송 말랐어요'); return; }
+    if (spaLook) { applyLook(spaLook); spaLook = null; ui.say('원래 옷으로 갈아입었어요'); return; }
+    spaLook = { ...mine.look }; const c = t.side < 0 ? 13 : 14; applyLook({ ...mine.look, top: 0, tc: c, bot: 5, bc: c, ow: 0 }); ui.say('사우나복으로 갈아입었어요');
+  }
   function punch() {
     if (P.bike != null) { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } // 자전거 위에서는 손만 휘두른다
     if (concert && concert.canMic(P.x, P.z, P.y)) { controls.unlock(); concert.openMenu(); return; } // 무대 마이크: 비트·오토튠 메뉴
@@ -367,6 +379,7 @@ export async function start(store) {
     if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!active() && cafe && P.bike == null) { const ct = cafe.target(); if (ct) { cafe.add(ct); return; } }
     if (!active() && flor && P.bike == null && !fruit.heldBy(me.uid)) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
+    if (!active() && P.bike == null) { const st = spa.target(spaRay(), P); if (st) { spaClick(st); return; } } // 사우나 옷걸이·드라이기
     if (!active() && radios && P.bike == null) { const rd = radios.target(P); if (rd) { radios.openMenu(rd); return; } } // 라디오: 곡 고르기
     if (!active() && !P.sit && P.bike == null && !fruit.heldBy(me.uid)) { const sh = amuse.shopAt(P.x, P.z); if (sh) { fruit.give(sh.item, [P.x, 1.2, P.z]); ui.say(sh.msg); sound.tap?.(P.x, 1, P.z, 0.6); return; } } // 놀이공원 가게
     if (!P.sit && !active() && notice) { // 공지판·건의함·빔프로젝터
@@ -544,6 +557,7 @@ export async function start(store) {
   bubbles = createBubbles({ root: $('bubbles'), camera });
   aq.onSay = (uid, text) => bubbles.say(uid, text);
   flShop.say = (uid, text) => bubbles.say(uid, text);
+  spa.say = (uid, text) => bubbles.say(uid, text);
   // 파티(party.js): 파티 버튼·P → 접속자 목록에 + (누르면 초대)
   party = createParty({ net, me, nameOf: ctx.nameOf, lookOf: (u) => net.remote.get(u)?.look || null, say: (t) => ui.say(t), presence: () => net.presence(), btn: $('partyBtn'),
     blocked: () => chat.open || (panel && panel.isOpen) || (capture && capture.isOpen) || document.documentElement.classList.contains('lobby'),
@@ -710,19 +724,21 @@ export async function start(store) {
     const d = Math.hypot(P.x - FT.x, P.z - FT.z), inPond = PD.dist(P.x, P.z).e < 0;
     const was = P.inWater;
     P.swim = inPond && P.y < 0.6;
-    P.inWater = (d < FT.rIn && P.y < FT.water - FT.floor) || P.swim;
-    const lvl = inPond ? PD.water : FT.water;
+    const tubW = spa.waterAt(P.x, P.z), inTub = tubW != null && P.y < 0.5, shw = !P.inWater && spa.showerAt(P.x, P.z); // 사우나 탕·샤워
+    P.inWater = (d < FT.rIn && P.y < FT.water - FT.floor) || P.swim || inTub;
+    const lvl = inTub ? tubW : inPond ? PD.water : FT.water;
+    if (shw) { P.wet = 1; P.wasIn = true; }
     if (P.inWater) {
       if (!was) { water.burst(P.x, lvl, P.z, inPond ? 40 : 26, inPond ? 4 : 3.4, lvl - 0.05); water.ring(P.x, lvl, P.z, inPond ? 2.2 : 1.6); sound.splash(P.x, lvl, P.z, inPond ? 1 : 0.6); }
       P.wet = 1; P.wasIn = true;
       rippleT -= dt;
       if (P.moving && rippleT <= 0) { rippleT = inPond ? 0.45 : 0.28; water.ring(P.x, lvl, P.z, inPond ? 1.1 : 0.8); water.burst(P.x, lvl, P.z, 4, 1.4, lvl - 0.05); }
       else if (inPond && rippleT <= -1.2) { rippleT = 0; water.ring(P.x, lvl, P.z, 0.7); }
-    } else if (P.wasIn && P.y <= 0.001) {
+    } else if (P.wasIn && !shw && P.y <= 0.001) {
       P.wasIn = false; P.shake++; P.shakeT = 1.2;
     }
     if (P.shakeT > 0) P.shakeT -= dt;
-    else if (!P.inWater && P.wet > 0) P.wet = Math.max(0, P.wet - dt / 8);
+    else if (!P.inWater && !shw && P.wet > 0) P.wet = Math.max(0, P.wet - dt / 8);
     wetFx(mine, P.x, P.y + gy, P.z, P.wet, P.shake, gy, dt);
   }
   // 젖은 몸에서 물방울, 털기 시작하면 사방으로 튐(나와 남 모두)
@@ -1069,7 +1085,7 @@ export async function start(store) {
     cat.update(t, dt, P.x, P.z);
     water.update(dt, camera);
     city.update(t, dt); street.update(t, dt, camera);
-    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } amuse.tick(t, dt, P, camera.position, P.sit, camera); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('houses');
+    aq.update(t, dt, people, camera.position, P); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); if (spaLook && !spa.inside(P.x, P.z)) { applyLook(spaLook); spaLook = null; } /* 사우나: 물소리, 나가면 원래 옷 */ amuse.tick(t, dt, P, camera.position, P.sit, camera); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('houses');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1078,9 +1094,10 @@ export async function start(store) {
       if (Q.lambert && (lambT += 0.25) >= 2) { lambT = 0; lambertize(scene); }
     } critters.update(t, dt, camera, view === 'first'); fruit.update(dt, t);
     { const inZ = concert.zone(P.x, P.z), fv = concert.farVol(P.x, P.z);
-      net.mixAudio(P.x, P.z, (uid, r, d) => (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null));
+      const myZ = spa.zone(P.x, P.z);
+      net.mixAudio(P.x, P.z, (uid, r, d) => { const oz = myZ && Number.isFinite(r.x) ? spa.zone(r.x, r.z) : null; if (myZ && oz && myZ !== oz) return 0; /* 남탕·여탕: 서로 목소리 안 들림 */ return (party && party.isMember(uid) ? 1 : r.cc ? fv : inZ ? Math.max(0, Math.min(1, 1.15 - d / 24)) * 0.3 : null); });
       // 목소리 우선: 가까이서 누가 말하거나 내가 말하면 효과음·BGM 을 잠깐 줄인다(sound.duck)
-      let talk = 0; for (const [uid, r] of net.remote) { if (!r.heard) continue; const d = Math.hypot(r.x - P.x, r.z - P.z), v = party && party.isMember(uid) ? 1 : Math.max(0, Math.min(1, 1.15 - d / 24)); talk = Math.max(talk, r.heard * v); }
+      let talk = 0; for (const [uid, r] of net.remote) { if (!r.heard) continue; if (myZ) { const oz = spa.zone(r.x, r.z); if (oz && oz !== myZ) continue; } const d = Math.hypot(r.x - P.x, r.z - P.z), v = party && party.isMember(uid) ? 1 : Math.max(0, Math.min(1, 1.15 - d / 24)); talk = Math.max(talk, r.heard * v); }
       const self = net.micOn && !concert.performing ? net.level : 0, dk = (x) => Math.max(0, Math.min(1, (x - 0.06) * 2.2));
       sound.duck(Math.max(dk(talk), dk(self)), dk(self) > dk(talk)); }
     if (radios) radios.update(dt, P, camera.position);
@@ -1130,6 +1147,7 @@ export async function start(store) {
       if (uid === 'rs-waiter') return { head: rest.waiterHead(bubV), show: rest.waiterShown() };
       if (uid === 'cf-staff') return { head: cafe.staffHead(bubV), show: cafe.staffShown() };
       if (uid === 'fl-staff') return { head: flShop.staffHead(bubV), show: flShop.staffShown() };
+      if (uid === 'sp-staff') return { head: spa.staffHead(bubV), show: spa.staffShown() };
       const o = others.get(uid); return o && !net.remote.get(uid)?.iv ? { head: o.av.head.getWorldPosition(bubV), show: o.av.g.visible } : null;
     });
 
@@ -1146,6 +1164,7 @@ export async function start(store) {
     const rdT = !now2 && !perf && radios ? radios.target(P) : null;
     const cfT = !now2 && !perf && cafe && P.bike == null ? cafe.target() : null;
     const flT = !now2 && !perf && flor && P.bike == null && !fruit.heldBy(me.uid) ? flor.target() : null;
+    const spT = !now2 && !perf && P.bike == null ? spa.target(spaRay(), P) : null;
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (perf) tip = '';
     else if (padHint) tip = padHint;
@@ -1156,6 +1175,7 @@ export async function start(store) {
     else if (cfT) tip = controls.I.touch ? '' : cafe.hint(cfT);
     else if (bowl && bowl.hint() != null) tip = controls.I.touch ? '' : bowl.hint();
     else if (flT) tip = flor.hint(flT);
+    else if (spT) tip = controls.I.touch ? '' : spa.hint(spT);
     else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order bouquet';
     else if (!now2 && cafe && cafe.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order';
     else if (!now2 && cafe && cafe.canEat()) tip = controls.I.touch ? '' : cafe.eating() ? 'Shift  Bite   Space  Stand up' : 'Shift  Eat   Space  Stand up';
@@ -1200,6 +1220,7 @@ export async function start(store) {
     P, net, map, others, camera, renderer, scene, arenas, aq,
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
+    spa, spaClick, get spaT() { return spa.target(spaRay(), P); },
     toggleSit, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, get cafe() { return cafe; }, houses, minimap, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound,
   };
 }

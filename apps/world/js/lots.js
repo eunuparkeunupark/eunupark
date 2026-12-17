@@ -9,6 +9,7 @@ export const LOTS = [
   { side: 'N', id: 'restaurant', a: 30, b: 60 },
   { side: 'N', id: 'florist', a: -64, b: -52 },
   { side: 'N', id: 'bowling', a: -100, b: -72 },
+  { side: 'N', id: 'spa', a: 64, b: 88 }, // KOREAN SPA(spa.js)
   { side: 'S', id: 'cafe', a: -130, b: -110 },
   { side: 'S', id: 'workshop', a: -110, b: -90 },
   { side: 'S', id: 'library', a: 12, b: 54 },

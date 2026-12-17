@@ -1,7 +1,7 @@
 // 캐릭터 수정 화면의 오른쪽: 탭(머리·상의·외투·하의·장신구)마다 형광펜 제목 + 3D 썸네일 카드 + 색 칩.
 // 썸네일은 작은 렌더러(따로 만든 캔버스)로 부품마다 한 번 찍어 이미지로 캐시한다(본 렌더러의 크기·톤매핑을 건드리지 않게).
 import * as THREE from 'three';
-import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS } from './look.js';
+import { HAIRS, HAIR_COLORS, TOPS, BOTTOMS, COLORS, BEARDS, FRINGES, LENGTHS, OUTERS, ORDER, outerDefColor, normLook, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, PICK_COLORS } from './look.js';
 import { makeAvatar } from './avatar.js';
 import { loadLib, libReady } from './hair.js';
 
@@ -116,7 +116,7 @@ export function createLookUI({ root, get, set }) {
       else if (s.kind === 'wm' || s.kind === 'wb') html += `<div class="lk-grid g2">${(s.kind === 'wm' ? WMETALS : WBANDS).map((h, i) => card(s.kind, i, h, L[s.kind] === i, subKey(s.kind, L, i))).join('')}</div>`;
       else {
         if (s.kind === 'oc' && !L.ow) { html += '</div>'; continue; }
-        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'ec' ? EYE_COLORS : COLORS;
+        const cols = s.kind === 'hc' ? HAIR_COLORS : s.kind === 'ec' ? EYE_COLORS : COLORS.slice(0, PICK_COLORS);
         html += `<div class="lk-chips">${cols.map((c, i) => `<button class="lk-chip${L[s.kind] === i ? ' on' : ''}" data-k="${s.kind}" data-v="${i}" style="--c:${c}" aria-label="${c}"></button>`).join('')}</div>`;
       }
       html += '</div>';

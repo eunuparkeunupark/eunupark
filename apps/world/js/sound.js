@@ -557,3 +557,18 @@ export function rush(k) {
   if (!windN) { if (k <= 0.001) return; const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(); windN = { g, f }; }
   windN.g.gain.setTargetAtTime(0.35 * k, AC.currentTime, 0.08); windN.f.frequency.setTargetAtTime(500 + 1500 * k, AC.currentTime, 0.1);
 }
+// 사우나(spa.js): 샤워 물소리 set(k) 0..1(가까운 켜진 샤워), 드라이기 윙(2초)
+let showerN = null;
+export function shower(k) {
+  if (!AC || !master) return;
+  if (!showerN) { if (k <= 0.001) return; const s = AC.createBufferSource(); s.buffer = noise(); s.loop = true; const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800; const f2 = AC.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 4200; f2.gain.value = 6; const g = AC.createGain(); g.gain.value = 0; s.connect(f).connect(f2).connect(g).connect(master); s.start(0, Math.random()); showerN = g; }
+  showerN.gain.setTargetAtTime(0.16 * k, AC.currentTime, 0.12);
+}
+export function dryer(dur = 2) {
+  if (!ac()) return;
+  const t = AC.currentTime, s = AC.createBufferSource(); s.buffer = noise(); s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.7;
+  const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); o.frequency.linearRampToValueAtTime(240, t + 0.3); const og = AC.createGain(); og.gain.value = 0.04;
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.2); g.gain.setValueAtTime(0.22, t + dur - 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g); o.connect(og).connect(g); g.connect(master); s.start(t, Math.random()); o.start(t); s.stop(t + dur + 0.05); o.stop(t + dur + 0.05);
+}
