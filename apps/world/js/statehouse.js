@@ -38,7 +38,7 @@ export function stateGround(x, z) {
 }
 
 // ── 텍스처 ──
-const ashlarTex = (base, joint, seed) => tex(512, 512, (x, w, h) => { // 4m × 4m: 1m × 0.5m 돌
+export const ashlarTex = (base, joint, seed) => tex(512, 512, (x, w, h) => { // 4m × 4m: 1m × 0.5m 돌
   const r = rng(seed); x.fillStyle = base; x.fillRect(0, 0, w, h);
   for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) { const off = j % 2 ? 64 : 0; x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '120,110,95'},${0.03 + r() * 0.05})`; x.fillRect(i * 128 + off, j * 64, 128, 64); x.fillRect(i * 128 + off - w, j * 64, 128, 64); }
   for (let k = 0; k < 2500; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '90,80,70'},${r() * 0.06})`; x.fillRect(r() * w, r() * h, 2, 2); }
@@ -207,7 +207,7 @@ const bronzeDoorTex = () => tex(256, 512, (x, w, h) => { // 청동 문(부조 �
 const flagTex = () => tex(256, 160, (x, w, h) => { for (let i = 0; i < 13; i++) { x.fillStyle = i % 2 ? '#f4f1ea' : '#b8322c'; x.fillRect(0, i * h / 13, w, h / 13 + 1); } x.fillStyle = '#1c3165'; x.fillRect(0, 0, w * 0.42, h * 7 / 13); x.fillStyle = '#fff'; for (let i = 0; i < 30; i++) x.fillRect(8 + (i % 6) * 17, 6 + Math.floor(i / 6) * 16, 5, 5); });
 
 // 메시 UV 를 건물 local m 단위로(면 방향에 따라): 이음새 없이 이어지는 바닥·벽
-function fit(o, s = 1) {
+export function fit(o, s = 1) {
   o.updateMatrix(); const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   const v = new THREE.Vector3(), nn = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrix);
   for (let i = 0; i < p.count; i++) {
@@ -217,14 +217,14 @@ function fit(o, s = 1) {
   }
   uv.needsUpdate = true; return o;
 }
-const lathe = (p, pts, m, x, y, z, seg = 16) => { const o = mk(new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg), m); o.position.set(x, y, z); p.add(o); return o; };
-const ext = (p, shape, depth, m, x, y, z) => { const o = mk(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 12 }), m); o.position.set(x, y, z); p.add(o); return o; };
+export const lathe = (p, pts, m, x, y, z, seg = 16) => { const o = mk(new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg), m); o.position.set(x, y, z); p.add(o); return o; };
+export const ext = (p, shape, depth, m, x, y, z) => { const o = mk(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 12 }), m); o.position.set(x, y, z); p.add(o); return o; };
 const triShape = (hw, hh) => { const s = new THREE.Shape(); s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(0, hh); s.closePath(); return s; };
 
 // ── 부품 ──
 // 코린트 기둥: 받침 → (홈) 기둥 몸 → 종 모양 주두 + 아칸서스 잎 두 줄 + 소용돌이 + 정판. H = 받침 아래 ~ 정판 위
 const LEAF = (() => { const g = new THREE.SphereGeometry(1, 6, 5, 0, Math.PI, 0, Math.PI * 0.62); g.scale(0.5, 1, 0.42); g.translate(0, -0.1, 0); return g; })();
-function column(p, x, y0, z, H, r, shaftM, capM, o = {}) {
+export function column(p, x, y0, z, H, r, shaftM, capM, o = {}) {
   const bh = 0.55 * r, ch = (o.simple ? 1.5 : 2.3) * r, sh = H - bh - ch;
   if (!o.noPlinth) box(p, 2.7 * r, 0.3 * r, 2.7 * r, capM, x, y0 + 0.15 * r, z);
   lathe(p, [[0, 0.3 * r], [1.3 * r, 0.3 * r], [1.3 * r, 0.36 * r], [1.18 * r, 0.42 * r], [1.08 * r, 0.47 * r], [1.12 * r, 0.51 * r], [1.0 * r, bh]], capM, x, y0, z, 18);
@@ -242,13 +242,13 @@ function column(p, x, y0, z, H, r, shaftM, capM, o = {}) {
   box(p, 2.55 * r, 0.16 * ch, 2.55 * r, capM, x, y0 + H - 0.08 * ch, z);
 }
 // 붙은 기둥(벽에 반쯤 묻힌 기둥): 앞 반쪽만
-function pilaster(p, x, y0, z, H, w, m, capM) {
+export function pilaster(p, x, y0, z, H, w, m, capM) {
   box(p, w + 0.16, 0.4, 0.3, capM, x, y0 + 0.2, z + 0.1); box(p, w, H - 0.95, 0.18, m, x, y0 + 0.4 + (H - 0.95) / 2, z + 0.09);
   box(p, w + 0.14, 0.4, 0.26, capM, x, y0 + H - 0.35, z + 0.12); box(p, w + 0.3, 0.15, 0.34, capM, x, y0 + H - 0.075, z + 0.16);
 }
 // 난간: 직선 a→b, 위 높이 y. 동자는 한 줄을 한 메시로 합침
 const BALU = new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.09, 0.06], [0.06, 0.12], [0.1, 0.3], [0.05, 0.5], [0.06, 0.56], [0.09, 0.6], [0, 0.6]].map(([a, b]) => new THREE.Vector2(a, b)), 7);
-function balustrade(p, ax, az, bx, bz, y, m, posts = 3.2) {
+export function balustrade(p, ax, az, bx, bz, y, m, posts = 3.2) {
   const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
   const rail = (h, yy, t) => { const o = box(p, t, h, L, m, cx, yy, cz); o.rotation.y = ry; };
   rail(0.14, y + 0.07, 0.36); rail(0.14, y + 0.86, 0.4);
@@ -272,7 +272,7 @@ function windowUnit(p, x, y, z, w, h, cap, T) {
   return g;
 }
 // 처마(아키트레이브·프리즈·코니스 + 치형·모딜리온): 앞면 z, 너비 x0..x1, 위 y
-function entab(p, x0, x1, z, y, T, deep = 0.5) {
+export function entab(p, x0, x1, z, y, T, deep = 0.5) {
   const w = x1 - x0, cx = (x0 + x1) / 2;
   box(p, w, 0.55, deep, T.trim, cx, y - 1.45, z - deep / 2 + 0.05); box(p, w + 0.06, 0.08, deep + 0.06, T.trim, cx, y - 1.15, z - deep / 2 + 0.08);
   box(p, w, 0.6, deep - 0.06, T.trim, cx, y - 0.8, z - deep / 2 + 0.02);
@@ -375,7 +375,7 @@ function exterior(g, T, R) {
   // 날개 앞면: 기둥 사이 5칸(가운데 4칸 붙은 기둥 + 박공), 창 두 층
   for (const s of [-1, 1]) {
     const x0 = s > 0 ? MW + 0.6 : -W + 0.6, bw = (W - MW - 1.2) / 5;
-    for (let k = 0; k <= 5; k++) { const px = x0 + k * bw; if (k >= 1 && k <= 4) { column(g, px, B, 0.5, HW - B - 1.6, 0.42, T.flute, T.trim, { noPlinth: false, gold: T.goldE }); box(g, 0.5, HW - B - 1.6, 0.4, T.wall, px, B + (HW - B - 1.6) / 2, 0.15); } else pilaster(g, px, B, 0.0, HW - B - 1.6, 0.6, T.wall, T.trim); }
+    for (let k = 0; k <= 5; k++) { const px = x0 + k * bw; if (k >= 1 && k <= 4) { fit(box(g, 1.3, B, 1.2, T.base, px, B / 2, 0.5), 4); box(g, 1.38, 0.14, 1.28, T.trim, px, B - 0.05, 0.5); column(g, px, B, 0.5, HW - B - 1.6, 0.42, T.flute, T.trim, { noPlinth: false, gold: T.goldE }); box(g, 0.5, HW - B - 1.6, 0.4, T.wall, px, B + (HW - B - 1.6) / 2, 0.15); } else pilaster(g, px, B, 0.0, HW - B - 1.6, 0.6, T.wall, T.trim); }
     for (let k = 0; k < 5; k++) { const cx = x0 + (k + 0.5) * bw; windowUnit(g, cx, B + 3.0, 0.02, 1.45, 3.0, k % 2 ? 'seg' : 'tri', T); windowUnit(g, cx, B + 8.0, 0.02, 1.4, 2.6, 'flat', T); }
     const pc = x0 + 2.5 * bw, ph = 4.1 * bw / 2;
     entab(g, pc - ph, pc + ph, 0.95, HW + 0.05, T, 1.1);
@@ -397,7 +397,7 @@ function tympanum(g, x, hw, rise, y, z, T) { // 박공 안 부조(삼각형 판,
   const tp = new THREE.Mesh(new THREE.ShapeGeometry(triShape(hw, rise)), T.tymp); tp.position.set(x, y, z); g.add(tp);
   const uv = tp.geometry.attributes.uv, pa = tp.geometry.attributes.position; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / (2 * hw) + 0.5, pa.getY(i) / rise);
 }
-function lamp(g, x, y, z, T) { // 계단 볼 벽 위 청동 등
+export function lamp(g, x, y, z, T) { // 계단 볼 벽 위 청동 등
   lathe(g, [[0, 0], [0.32, 0], [0.26, 0.12], [0.12, 0.3], [0.1, 1.4], [0.16, 1.5], [0, 1.5]], T.goldE, x, y, z, 12);
   box(g, 0.5, 0.06, 0.5, T.goldE, x, y + 1.53, z); box(g, 0.4, 0.6, 0.4, T.lampG, x, y + 1.86, z);
   for (const a of [-1, 1]) for (const b of [-1, 1]) box(g, 0.04, 0.64, 0.04, T.bronze, x + a * 0.2, y + 1.86, z + b * 0.2);

@@ -15,7 +15,8 @@ import { lotMid } from './lots.js';
 import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox } from './bkit.js';
 import { mesh as sdfMesh, smin, ss, ellipsoid } from './sdf.js';
 import { offer, withdraw } from './lightpool.js';
-import { chandelier } from './statehouse.js';
+import { chandelier, ashlarTex, fit, lathe, ext, column, pilaster, balustrade, entab, lamp } from './statehouse.js';
+import { fiddlePlant } from './plant.js';
 
 const W = 21, D = 25, H = 14, F2 = 5.0, IW = W - 0.46, IB = -D + 0.46, SW = 3.0, SIDE_Z = -4, CE = H - 1.4;
 const TR = 1.25, TD = 2.6, T0 = -11, NT = 4; // 책장계단: 단 높이·깊이·첫 단 앞, 단 수(맨 위 = 2층 높이)
@@ -149,54 +150,109 @@ function armchair(p, c, x, z, ry) {
   for (const sx of [-0.36, 0.36]) for (const sz of [-0.32, 0.32]) cyl(g, 0.025, 0.018, 0.14, leg, sx, 0.07, sz, 8);
 }
 
-function exterior(g, dyn) {
-  const white = M('#ffffff', { rough: 0.6 }), band = M('#51320D', { rough: 0.7 }), fr = M('#392413', { rough: 0.6 }), dfr = M('#A2C4C9', { rough: 0.35, metal: 0.3 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#bcd6e6', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
-  const winGlass = M('#9ec1d6', { rough: 0.1, metal: 0.4 });
-  const E = W - 0.03; // 겉벽을 구획 경계 안쪽으로
-  // 벽(앞벽은 문 자리만 비움) + 지붕
-  const sh = new THREE.Shape(); sh.moveTo(-E, 0); sh.lineTo(-DOOR - 0.15, 0); sh.lineTo(-DOOR - 0.15, DH + 0.15); sh.lineTo(DOOR + 0.15, DH + 0.15); sh.lineTo(DOOR + 0.15, 0); sh.lineTo(E, 0); sh.lineTo(E, H); sh.lineTo(-E, H); sh.closePath();
-  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.4, bevelEnabled: false }), white); front.position.z = -0.4; front.castShadow = front.receiveShadow = true; g.add(front);
-  box(g, 0.4, H, D - 0.4, white, -E + 0.2, H / 2, -D / 2 - 0.2); box(g, 0.4, H, D - 0.4, white, E - 0.2, H / 2, -D / 2 - 0.2); box(g, 2 * E - 0.8, H, 0.4, white, 0, H / 2, -D + 0.2);
-  box(g, 2 * E - 0.02, 0.4, D - 0.42, M('#e9e6e1'), 0, H + 0.2, -D / 2 - 0.21);
-  box(g, 2 * E + 0.02, 0.35, 0.5, white, 0, 0.17, 0.1); // 밑단
-  // 위 진갈색 띠 + LIBRARY + 책등 묶음
-  const BY = H - 1.6, BH = 2.6;
-  box(g, 2 * E + 0.02, BH, 0.3, band, 0, BY, 0.12);
-  const lt = textTex('LIBRARY', { w: 1024, h: 192, font: '700 150px "Space Grotesk", Inter, system-ui, sans-serif', color: '#ffffff' });
-  plane(g, 11.6, 2.16, new THREE.MeshBasicMaterial({ map: lt, transparent: true, toneMapped: false }), 0, BY, 0.28);
-  const r = rng(29);
-  for (const side of [-1, 1]) for (const gi of [0, 1, 2]) {
-    let bx = side * (8.0 + gi * 4.0); const n = 8;
-    for (let i = 0; i < n; i++) {
-      const bw = 0.26 + r() * 0.16, bh = 1.3 + r() * 0.7, c = BOOK[i % 7], tilt = i === n - 1 ? side * 0.22 : 0;
-      const b = box(g, bw, bh, 0.16, M(c, { rough: 0.6 }), bx, BY - BH / 2 + 0.3 + bh / 2, 0.33); b.rotation.z = -tilt;
-      box(g, bw * 0.8, 0.05, 0.02, M('#ffffff', { rough: 0.5, transparent: true, opacity: 0.6 }), bx, BY - BH / 2 + 0.3 + bh * 0.8, 0.42).rotation.z = -tilt;
-      bx += side * (bw + 0.04);
-    }
+// 바깥: 보자르 양식 석조 도서관 — 화강암 밑단, 1층은 가로 홈 러스티케이션 + 아치 창(쐐기돌), 2층은 매끈한 석회암 + 붙은 기둥 사이 큰 아치 창(작은 난간),
+// 처마(치형) 위 다락 벽에 호두나무 간판(금 테·금 LIBRARY) + 양옆 빼곡한 책꽂이(거대한 입체 책), 꼭대기 코니스 + 지붕 난간·항아리.
+// 가운데는 코린트 기둥 넷 현관(받침대, 위 처마·난간) + 아치 청동 유리문(부채꼴 채광창), 양옆 청동 등.
+const rustTex = () => tex(512, 512, (x, w, h) => { // 4m × 4m: 0.5m 줄마다 깊은 가로 홈
+  const r = rng(5); x.fillStyle = '#ddd2bc'; x.fillRect(0, 0, w, h);
+  for (let j = 0; j < 8; j++) {
+    for (let i = 0; i < 3; i++) { const off = j % 2 ? 85 : 0; x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '110,95,75'},${0.04 + r() * 0.06})`; x.fillRect(i * 171 + off, j * 64, 171, 64); x.fillRect(i * 171 + off - w, j * 64, 171, 64); }
+    const g = x.createLinearGradient(0, j * 64, 0, j * 64 + 12); g.addColorStop(0, 'rgba(60,50,38,.75)'); g.addColorStop(1, 'rgba(60,50,38,0)'); x.fillStyle = g; x.fillRect(0, j * 64, w, 12);
+    x.fillStyle = 'rgba(255,250,240,.35)'; x.fillRect(0, j * 64 + 60, w, 4);
+    x.fillStyle = 'rgba(90,75,55,.25)'; for (let i = 0; i < 3; i++) x.fillRect((i * 171 + (j % 2 ? 85 : 0)) % w, j * 64, 2, 64);
   }
-  // 2중 창(짙은 틀) 두 줄
-  const win = (cx, cy) => {
-    for (const s of [-1, 1]) {
-      const px = cx + s * 0.95;
-      box(g, 1.8, 2.9, 0.12, fr, px, cy, 0.06); box(g, 1.5, 2.6, 0.05, winGlass, px, cy, 0.1);
-      box(g, 0.08, 2.6, 0.08, fr, px, cy, 0.13); box(g, 1.5, 0.08, 0.08, fr, px, cy, 0.13);
-    }
-    box(g, 4.0, 0.16, 0.32, fr, cx, cy - 1.55, 0.16);
+  for (let k = 0; k < 3000; k++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '80,70,55'},${r() * 0.07})`; x.fillRect(r() * w, r() * h, 2, 2); }
+}, [1, 1]);
+const signTex = () => tex(1024, 192, (x, w, h) => { // 호두나무 판 + 금 글자
+  const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a2414'); g.addColorStop(0.5, '#4d311b'); g.addColorStop(1, '#2e1c0f'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  const r = rng(3); for (let i = 0; i < 90; i++) { x.strokeStyle = `rgba(${r() < 0.5 ? '20,10,4' : '120,80,45'},${0.15 + r() * 0.2})`; x.lineWidth = 1 + r() * 2; x.beginPath(); const y = r() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 30, w * 0.7, y + (r() - 0.5) * 30, w, y + (r() - 0.5) * 20); x.stroke(); }
+  x.font = '600 132px "Cormorant Garamond", Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.fillText('L I B R A R Y', w / 2 + 4, h / 2 + 10);
+  const gg = x.createLinearGradient(0, 40, 0, 150); gg.addColorStop(0, '#fff0b8'); gg.addColorStop(0.45, '#e4b23a'); gg.addColorStop(1, '#9a6a14'); x.fillStyle = gg; x.fillText('L I B R A R Y', w / 2, h / 2 + 6);
+});
+const archShape = (w, h) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.absarc(0, h, w / 2, 0, Math.PI, false); s.closePath(); return s; };
+const archRing = (w, h, t) => { const s = archShape(w + 2 * t, h); const hole = new THREE.Path(); hole.moveTo(-w / 2, 0); hole.lineTo(-w / 2, h); hole.absarc(0, h, w / 2, Math.PI, 0, true); hole.lineTo(w / 2, 0); hole.closePath(); s.holes.push(hole); return s; };
+// 아치 창(앞면 +z, 벽 면 z): 유리 + 청동 살(세로·가로·부채꼴) + 돌 테 + 쐐기돌 + 창턱
+function archWin(g, cx, yb, w, h, T, z = 0) {
+  ext(g, archShape(w, h), 0.04, T.glass, cx, yb, z);
+  const bar = (bw, bh, x, y, rz = 0) => { const o = box(g, bw, bh, 0.05, T.bronze, x, y, z + 0.06); o.rotation.z = rz; };
+  bar(0.06, h + w / 2, cx, yb + (h + w / 2) / 2);
+  for (let k = 1; k <= 3; k++) bar(w, 0.05, cx, yb + k * h / 3);
+  for (const a of [Math.PI / 4, 3 * Math.PI / 4]) bar(0.05, w / 2, cx + Math.cos(a) * w / 4, yb + h + Math.sin(a) * w / 4, a - Math.PI / 2);
+  ext(g, archRing(w, h, 0.26), 0.2, T.trim, cx, yb, z);
+  box(g, 0.42, 0.62, 0.34, T.trim, cx, yb + h + w / 2 + 0.16, z + 0.08); // 쐐기돌
+  box(g, w + 0.74, 0.16, 0.34, T.trim, cx, yb - 0.08, z + 0.1); for (const s of [-1, 1]) box(g, 0.16, 0.26, 0.26, T.trim, cx + s * (w / 2 + 0.2), yb - 0.28, z + 0.08);
+}
+function urn(g, x, y, z, m) { lathe(g, [[0, 0], [0.26, 0], [0.26, 0.08], [0.12, 0.16], [0.1, 0.24], [0.3, 0.42], [0.34, 0.6], [0.24, 0.8], [0.14, 0.86], [0.2, 0.92], [0, 0.98]], m, x, y, z, 14); }
+
+function exterior(g, dyn) {
+  const T = {
+    wall: M('#ffffff', { map: ashlarTex('#ece2cd', 'rgba(150,130,105,.4)', 11), rough: 0.75 }),
+    rust: M('#ffffff', { map: rustTex(), rough: 0.85 }),
+    gran: M('#ffffff', { map: ashlarTex('#9d978d', 'rgba(50,45,40,.5)', 13), rough: 0.8 }),
+    trim: M('#f1e9d8', { rough: 0.6 }), bronze: M('#4a3820', { rough: 0.4, metal: 0.65 }), goldE: M('#e4b23a', { rough: 0.3, metal: 0.7, emissive: '#6b4a10', ei: 0.35 }),
+    glass: M('#26303a', { rough: 0.1, metal: 0.4, emissive: '#ffbf73', ei: 0 }), lampG: M('#fff1cf', { emissive: '#ffd58a', ei: 0.3, rough: 0.3 }),
+    walnut: M('#3b2412', { rough: 0.55 }), walnutD: M('#1e120a', { rough: 0.8 }),
   };
-  for (const s of [-1, 1]) for (const x of [6.2, 11.4, 16.6]) { win(s * x, 2.9); win(s * x, 8.4); }
-  win(0, 8.4);
-  // 유리문 2짝(틀 #A2C4C9) — 짝은 움직인다, 안팎 모두 보이게
-  box(g, 2 * DOOR + 0.3, 0.15, 0.3, dfr, 0, DH + 0.07, 0.05); for (const s of [-1, 1]) box(g, 0.15, DH, 0.3, dfr, s * (DOOR + 0.07), DH / 2, 0.05);
+  T.glass.userData.keep = true; T.lampG.userData.keep = true;
+  const glass = new THREE.MeshStandardMaterial({ color: '#bcd6e6', roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+  const E = W - 0.03, G1 = 5.2, AR = 3.3; // 1층 높이, 문 아치 시작
+  // 앞벽: 1층(러스티케이션, 아치 문 자리 비움) + 위층(석회암)
+  const sh = new THREE.Shape(); sh.moveTo(-E, 0); sh.lineTo(-DOOR - 0.15, 0); sh.lineTo(-DOOR - 0.15, AR); sh.absarc(0, AR, DOOR + 0.15, Math.PI, 0, true); sh.lineTo(DOOR + 0.15, 0); sh.lineTo(E, 0); sh.lineTo(E, G1); sh.lineTo(-E, G1); sh.closePath();
+  fit(ext(g, sh, 0.4, T.rust, 0, 0, -0.4), 4);
+  fit(box(g, 2 * E, H - G1, 0.4, T.wall, 0, G1 + (H - G1) / 2, -0.2), 4);
+  for (const s of [-1, 1]) fit(box(g, 0.4, H, D - 0.4, T.wall, s * (E - 0.2), H / 2, -D / 2 - 0.2), 4);
+  fit(box(g, 2 * E - 0.8, H, 0.4, T.wall, 0, H / 2, -D + 0.2), 4);
+  box(g, 2 * E - 0.02, 0.4, D - 0.42, M('#6f747a', { rough: 0.85 }), 0, H + 0.2, -D / 2 - 0.21);
+  fit(box(g, 2 * E + 0.3, 0.7, 0.6, T.gran, 0, 0.35, 0.1), 4); // 화강암 밑단
+  fit(box(g, 0.6, 0.7, D - 0.2, T.gran, -E - 0.1, 0.35, -D / 2), 4); fit(box(g, 0.6, 0.7, D - 0.2, T.gran, E + 0.1, 0.35, -D / 2), 4);
+  // 1층 위 띠(벨트 코스)
+  box(g, 2 * E + 0.3, 0.34, 0.5, T.trim, 0, G1 + 0.17, 0.05); box(g, 2 * E + 0.4, 0.1, 0.58, T.trim, 0, G1 + 0.37, 0.07);
+  // 1층 아치 창 + 2층 큰 아치 창(작은 난간) + 붙은 기둥
+  const BAYS = [6.2, 11.4, 16.6];
+  for (const s of [-1, 1]) for (const x of BAYS) { archWin(g, s * x, 1.35, 1.8, 2.1, T); archWin(g, s * x, 6.2, 2.1, 2.2, T); balustrade(g, s * x - 1.25, 0.32, s * x + 1.25, 0.32, 5.6, T.trim, 2.5); }
+  archWin(g, 0, 6.2, 2.1, 2.2, T); balustrade(g, -1.25, 0.32, 1.25, 0.32, 5.6, T.trim, 2.5);
+  for (const s of [-1, 1]) for (const x of [3.6, 8.8, 14.0, 19.3]) pilaster(g, s * x, G1 + 0.45, 0, 4.0, 0.7, T.trim, T.trim);
+  entab(g, -E - 0.1, E + 0.1, 0.1, 11.25, T, 0.6); // 처마(치형·모딜리온)
+  // 다락: 간판(호두나무 판 + 금 테 + 금 LIBRARY) + 양옆 책꽂이
+  const SY = 12.5, SH2 = 1.9;
+  box(g, 12.6, SH2 + 0.3, 0.2, T.goldE, 0, SY, 0.1); box(g, 12.2, SH2, 0.12, T.walnut, 0, SY, 0.24);
+  plane(g, 12.0, 2.25, new THREE.MeshBasicMaterial({ map: signTex(), toneMapped: false, color: '#e8e0d6' }), 0, SY, 0.305);
+  for (const s of [-1, 1]) for (const [a, b] of [[6.9, 12.9], [13.5, 19.6]]) {
+    const cx = s * (a + b) / 2, w = b - a;
+    box(g, w + 0.3, SH2 + 0.3, 0.1, T.goldE, cx, SY, 0.03); // 금 테
+    box(g, w, SH2, 0.06, T.walnutD, cx, SY, 0.1); // 뒤판
+    for (const e of [-1, 1]) box(g, 0.16, SH2, 0.62, T.walnut, cx + e * (w / 2 - 0.08), SY, 0.4);
+    box(g, w, 0.16, 0.62, T.walnut, cx, SY + SH2 / 2 - 0.08, 0.4); box(g, w, 0.18, 0.66, T.walnut, cx, SY - SH2 / 2 + 0.09, 0.42); box(g, w, 0.04, 0.02, T.goldE, cx, SY - SH2 / 2 + 0.1, 0.76);
+    const rh = (SH2 - 0.34 - 0.1) / 2; // 두 칸
+    box(g, w, 0.1, 0.62, T.walnut, cx, SY - SH2 / 2 + 0.18 + rh + 0.05, 0.4); box(g, w, 0.03, 0.02, T.goldE, cx, SY - SH2 / 2 + 0.18 + rh + 0.05, 0.72);
+    for (const j of [0, 1]) { const d = (s > 0) === (j === 0) ? 1 : -1; SIGN_SHELVES.push({ x0: cx - d * (w / 2 - 0.16), dir: d, len: w - 0.32, y0: SY - SH2 / 2 + 0.18 + j * (rh + 0.1), hgt: rh }); }
+  }
+  // 꼭대기 코니스 + 지붕 난간 + 항아리
+  box(g, 2 * E + 0.5, 0.26, 0.9, T.trim, 0, H - 0.13, 0.2); box(g, 2 * E + 0.3, 0.14, 0.7, T.trim, 0, H - 0.33, 0.1);
+  balustrade(g, -E + 0.2, -0.05, E - 0.2, -0.05, H, T.trim, 4.2);
+  for (const x of [-E + 0.2, -12.9, -6.9, 6.9, 12.9, E - 0.2]) urn(g, x, H + 1.0, -0.05, T.trim);
+  for (const s of [-1, 1]) { fit(box(g, 0.8, 1.3, 0.8, T.gran, s * 7.9, 0.65, 1.4), 4); lamp(g, s * 7.9, 1.3, 1.4, T); }
+  // 문: 돌 테(아치) + 쐐기돌 + 부채꼴 채광창 + 청동 유리문 2짝(움직임)
+  ext(g, archRing(2 * DOOR + 0.3, AR, 0.3), 0.22, T.trim, 0, 0, 0);
+  box(g, 0.5, 0.7, 0.4, T.trim, 0, AR + DOOR + 0.15 + 0.4, 0.12);
+  const fan = new THREE.Shape(); fan.moveTo(-DOOR - 0.15, 0); fan.lineTo(DOOR + 0.15, 0); fan.absarc(0, 0, DOOR + 0.15, 0, Math.PI, false); fan.closePath();
+  ext(g, fan, 0.03, T.glass, 0, AR, -0.25);
+  box(g, 2 * DOOR + 0.3, 0.14, 0.2, T.bronze, 0, AR + 0.02, -0.2);
+  for (let k = 1; k < 6; k++) { const a = k * Math.PI / 6, o = box(g, 0.05, DOOR + 0.1, 0.06, T.bronze, Math.cos(a) * (DOOR + 0.1) / 2, AR + Math.sin(a) * (DOOR + 0.1) / 2, -0.2); o.rotation.z = a - Math.PI / 2; }
+  for (const s of [-1, 1]) box(g, 0.15, AR, 0.3, T.bronze, s * (DOOR + 0.07), AR / 2, -0.2);
   const leaves = [-1, 1].map((s) => {
-    const L = new THREE.Group(); L.position.set(s * DOOR / 2, 0, -0.2); dyn.add(L);
-    box(L, DOOR, 0.1, 0.07, dfr, 0, 0.05, 0); box(L, DOOR, 0.1, 0.07, dfr, 0, DH - 0.05, 0); box(L, 0.08, DH, 0.07, dfr, -DOOR / 2 + 0.04, DH / 2, 0); box(L, 0.08, DH, 0.07, dfr, DOOR / 2 - 0.04, DH / 2, 0);
-    plane(L, DOOR - 0.16, DH - 0.2, glass, 0, DH / 2, 0).renderOrder = 4;
-    for (const z of [0.05, -0.05]) box(L, 0.04, 1.0, 0.05, M('#d8dde0', { metal: 0.8, rough: 0.3 }), -s * (DOOR / 2 - 0.2), 1.1, z);
+    const L = new THREE.Group(); L.position.set(s * DOOR / 2, 0, -0.25); dyn.add(L);
+    box(L, DOOR, 0.14, 0.07, T.bronze, 0, 0.07, 0); box(L, DOOR, 0.1, 0.07, T.bronze, 0, AR - 0.05, 0); box(L, 0.1, AR, 0.07, T.bronze, -DOOR / 2 + 0.05, AR / 2, 0); box(L, 0.1, AR, 0.07, T.bronze, DOOR / 2 - 0.05, AR / 2, 0);
+    box(L, DOOR, 0.06, 0.06, T.bronze, 0, 0.95, 0); box(L, DOOR, 0.06, 0.06, T.bronze, 0, 2.3, 0);
+    plane(L, DOOR - 0.2, AR - 0.2, glass, 0, AR / 2, 0).renderOrder = 4;
+    for (const z of [0.06, -0.06]) box(L, 0.05, 1.1, 0.05, T.goldE, -s * (DOOR / 2 - 0.22), 1.15, z);
     return { L, s };
   });
-  return { leaves };
+  const cols = [-1, 1].map((s) => ({ ...Fm.toW(s * 7.9, 1.4), r: 0.55 }));
+  return { leaves, glassM: T.glass, cols };
 }
+const SIGN_SHELVES = []; // 간판 책꽂이(바깥 local): 거대한 입체 책을 빼곡히
 
 function interior(g) {
   const seats = [], glows = [], rects = [], shelves = [];
@@ -356,8 +412,7 @@ function interior(g) {
   TIERS.forEach(([z0, , h]) => { for (const s of [-1, 1]) floorLamp(s * (IW - SW - 0.35), h, z0 - 0.5); });
   for (const s of [-1, 1]) floorLamp(s * (IW - SW - 0.35), F2, TEND - 0.5);
   rug(0, 0, -5.4, 3.4, 8.2, rt2);
-  const potM = M('#b8643a', { rough: 0.8 }), leafM = M('#4f7a3a', { rough: 0.7 }), leafM2 = M('#6a9a48', { rough: 0.7 });
-  const plant = (x, y, z, k = 1) => { cyl(g, 0.22 * k, 0.17 * k, 0.4 * k, potM, x, y + 0.2 * k, z, 14); for (let i = 0; i < 9; i++) { const a = i * 2.4, l = new THREE.Mesh(new THREE.SphereGeometry(0.2 * k, 8, 6), i % 2 ? leafM : leafM2); l.scale.set(0.6, 1.5, 0.35); l.position.set(x + Math.cos(a) * 0.14 * k, y + (0.62 + (i % 3) * 0.16) * k, z + Math.sin(a) * 0.14 * k); l.rotation.set(Math.sin(a) * 0.5, a, Math.cos(a) * 0.5); g.add(l); } };
+  let pSeed = 0; const plant = (x, y, z, k = 1) => { const p = fiddlePlant(pSeed++, k * 1.05); p.position.set(x, y, z); g.add(p); }; // 떡갈고무나무 화분(plant.js)
   for (const [x, z] of [[-3.2, -1.2], [3.2, -1.2], [-17.0, -1.6], [17.0, -1.6], [-2.6, -10.3], [2.6, -10.3]]) plant(x, 0, z, 1.2);
   for (const s of [-1, 1]) plant(s * (AIS + 0.35), F2, TEND - 0.4, 0.9);
   // 바닥에 쌓은 책 무더기
@@ -366,6 +421,35 @@ function interior(g) {
   return { seats, glows, rects, shelves };
 }
 
+// 간판 책꽂이의 거대한 책(바깥): 틈 없이 빼곡히, 높이·두께·깊이·색이 다르고 가끔 눕혀 쌓고 끝은 기댐
+function signBooks(g) {
+  const r = rng(404), geo = bookGeo(), per = [[], [], [], []], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  const put = (x, y, w, h, d, lean, lying) => {
+    v.set(x, y, 0.14); if (lying) { e.set(0, 0, 0); sc.set(h, w, d); } else { e.set(0, 0, lean); sc.set(w, h, d); }
+    q.setFromEuler(e); m4.compose(v, q, sc); col.set(PAL[Math.floor(r() * PAL.length)]); col.offsetHSL((r() - 0.5) * 0.03, (r() - 0.5) * 0.1, (r() - 0.5) * 0.08);
+    per[Math.floor(r() * 4)].push(m4.clone(), col.clone());
+  };
+  for (const S of SIGN_SHELVES) {
+    let a = 0; const L = S.len, at = (t) => S.x0 + S.dir * t;
+    while (a < L - 0.1) {
+      if (r() < 0.035 && L - a > 1.2) { // 눕혀 쌓은 책 더미
+        const n = 4 + Math.floor(r() * 3), hh = 0.55 + r() * 0.15; let y = S.y0;
+        for (let i = 0; i < n; i++) { const t = Math.min(0.12, (S.hgt - 0.04) / n) * (0.7 + r() * 0.3); put(at(a + hh / 2 + (r() - 0.5) * 0.06), y, t, hh, 0.42 + r() * 0.1, 0, true); y += t; }
+        a += hh + 0.02; continue;
+      }
+      const w = 0.06 + r() * 0.1 + (r() < 0.1 ? 0.07 : 0), h = S.hgt * (0.8 + r() * 0.19), d = 0.4 + r() * 0.14;
+      const last = a + w > L - 0.25, lean = last ? -S.dir * (0.18 + r() * 0.12) : 0;
+      put(at(a + w / 2) + (last ? S.dir * h * Math.sin(Math.abs(lean)) * 0.5 : 0), S.y0, w, h, d, lean, false);
+      a += w + 0.002 + r() * 0.005; if (last) break;
+    }
+  }
+  per.forEach((list, k) => {
+    const n = list.length / 2; if (!n) return;
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: SPINES[k], roughness: 0.7 }), n);
+    for (let i = 0; i < n; i++) { im.setMatrixAt(i, list[i * 2]); im.setColorAt(i, list[i * 2 + 1]); }
+    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); g.add(im);
+  });
+}
 // 책장 칸마다 책을 채운다: 두께·높이·깊이·색·무늬가 다르고, 끝은 기울고, 가끔 눕혀 쌓고, 가끔 빈 칸
 function fillBooks(room, shelves) {
   const r = rng(77), geo = bookGeo(), per = [[], [], [], []], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
@@ -412,7 +496,7 @@ function fillBooks(room, shelves) {
 export function buildLibrary(statics, scene) {
   const ext = new THREE.Group(); ext.position.set(LIB.x, 0, LIB.Z0); ext.rotation.y = Fm.ryW(0); statics.add(ext);
   const dyn = new THREE.Group(); dyn.position.copy(ext.position); dyn.rotation.y = Fm.ryW(0); scene.add(dyn);
-  const ex = exterior(ext, dyn);
+  const ex = exterior(ext, dyn); signBooks(dyn);
   const room = new THREE.Group(); room.position.copy(ext.position); room.rotation.y = Fm.ryW(0); room.name = 'library'; scene.add(room);
   const inner = new THREE.Group(); room.add(inner);
   const inn = interior(inner);
@@ -421,14 +505,14 @@ export function buildLibrary(statics, scene) {
   if (BAGS.length) room.add(bagMesh());
   const gm = new THREE.PointsMaterial({ map: glowTex(), size: 1.3, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#ffe3a8' });
   room.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(inn.glows.map((q) => new THREE.Vector3(q.x, q.y, q.z))), gm));
-  const out = { seats: inn.seats, colliders: [], rects: [...Fm.wallRects(), ...inn.rects], labels: [{ n: '도서관', ...Fm.toW(0, -D / 2) }], rooms: [room], books: nBooks };
+  const out = { seats: inn.seats, colliders: ex.cols, rects: [...Fm.wallRects(), ...inn.rects], labels: [{ n: '도서관', ...Fm.toW(0, -D / 2) }], rooms: [room], books: nBooks };
   // 책장 조준(책 고르기): 실제 책이 꽂힌 책장 면마다 세계 상자
   const shelfBoxes = inn.shelves.map((S) => { const len = S.bayN * S.bay, bx = new THREE.Box3(), v = new THREE.Vector3();
     for (const al of [0, len]) for (const dp of [0, 0.36]) for (const y of [S.y0, S.y0 + S.nRow * S.rowH + 0.1]) { const w = Fm.toW(S.ox + S.ux * al + S.nx * dp, S.oz + S.uz * al + S.nz * dp); bx.expandByPoint(v.set(w.x, y, w.z)); } return bx; });
   const _h = new THREE.Vector3();
   out.shelf = (ray, P) => {
     if (!room.visible || !Fm.inside(P.x, P.z)) return null;
-    let best = null, bd = 2.6;
+    let best = null, bd = P.sit ? 7 : 2.6; // 앉아 있으면(소파·빈백) 좀 멀어도 조준한 책장을 고를 수 있다
     for (const bx of shelfBoxes) { if (!ray.intersectBox(bx, _h)) continue; const d = _h.distanceTo(ray.origin); if (d < bd + 2.5 && Math.hypot(_h.x - P.x, _h.z - P.z) < bd) { bd = Math.hypot(_h.x - P.x, _h.z - P.z); best = { kind: 'shelf', side: Fm.toL(_h.x, _h.z).lx < 0 ? 'ko' : 'en' }; } }
     return best;
   };
@@ -441,7 +525,7 @@ export function buildLibrary(statics, scene) {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.8 && Math.abs(L.lz) < 2.8 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 5);
     for (const { L: lf, s } of ex.leaves) lf.position.x = s * (DOOR / 2 + open * (DOOR - 0.15));
-    gm.opacity = 0.7 + 0.3 * (NOW.night || 0);
+    gm.opacity = 0.7 + 0.3 * (NOW.night || 0); ex.glassM.emissiveIntensity = 0.05 + 0.75 * (NOW.lamp ?? NOW.night ?? 0);
     const near = room.visible && P && Math.hypot(P.x - LIB.x, P.z - LIBC.z) < 30; lights.forEach((l, i) => offer('lib:' + i, l.x, l.y, l.z, '#ffa654', near ? 16 : 0, 22, 1.5, 3));
   };
   return out;

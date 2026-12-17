@@ -1,0 +1,45 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/13" title="칠칠단의 비밀/13">13</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">14. 맞닥뜨린 불행</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/15" title="칠칠단의 비밀/15">15</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72337</span><span id="ws-title">칠칠단의 비밀 — 14. 맞닥뜨린 불행</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>14. 맞닥뜨린 불행
+</p><p>중학동 354번지 외삼촌 댁 안방에서, 지옥에서 극락으로 나온 것같이 마음을 놓고 있는 순자와 상호는, 외삼촌댁 아주머니가(서로 말도 못 통하니까 역시 한기호라는 학생이 통역을 하는 것은 물론입니다) 장 속에서 내어준 사진을 보고 있었습니다.
+</p><p>사진은 상호와 순자가 아버지와 어머니의 무릎 위에 앉아서 박힌 상호의 집 가족사진이었습니다. 상호는 그래도 아버지의 무릎 위에 앉아서, 의젓하게 박혔는데 순자는 걸상에 앉으신 어머니 무릎 위에서 네 활개를 내뻗치고 입을 벌리고, 울면서 박혀 있었습니다.
+</p><p>기억도 없는 부모의 얼굴을 열여섯, 열네 살에 처음 보는 설움! 불쌍한 오누이의 눈에서는 굵다란 눈물이 낙숫물같이 뚝뚝 사진 위에 떨어졌습니다.
+</p><p>그 모양을 보는 외삼촌과 아주머니도 늙으신 눈에 눈물이 고여 넘었습니다.
+</p><p>“원수를 갚아야 한다! 원수를 갚아야 한다. 너의 어머니의 원수를 갚아야 한다. 그러나 너희 아버지를 찾아가야 한다. 중국으로 가셨는지, 미국으로 가셨는지, 도무지 소식을 모르는 외롭게 헤매는 너의 아버지를 찾아야 한다! 너희 아버지도 지금쯤은 차차 늙기를 시작할 텐데……. 너희들 생사도 모르고, 지금 어디서 편히나 계신지. 하루 바삐 너의 아버지를 찾아야 한다.”
+</p><p>말씀하는 외삼촌 노인도 울음에 떨리는 소리거니와, 듣고 있는 두 오뉘의 눈에서는 그대로 눈물이 비 오듯 하였습니다.
+</p><p>“오냐. 이 원수는 죽어도 갚고야 죽는다.”
+</p><p>하고, 상호가 속으로 맹세하느라고, 비 오듯 하는 눈물에 젖은 입술을 단단히 깨물고 있었습니다.
+</p><p>그때, 아아, 바로 그때에 대문을 박차는 소리가 나더니 내다 볼 사이도 없이 마당 앞에 우뚝우뚝 양복 입은 험상궂은 사람이 세 사람이나 들어섰습니다.
+</p><p>《어린이》 4권 9호 (1926년 10월호).
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐web.eqiad.main‐98f8d59dd‐mjbpl
+Cached time: 20261130195600
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.074 seconds
+Real time usage: 0.107 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 2294/2097152 bytes
+Post‐expand include size: 2648/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.052/10.000 seconds
+Lua memory usage: 949241/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   98.421      1 틀:머리말
+100.00%   98.421      1 -total
+-->
+
+<!-- Render ID 109d9498-ecf8-11f1-a391-3ba9f8f4b067 -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72337:|#|:idhash:canonical and timestamp 20261130195600 and revision id 340836. Rendering was triggered because: page_view
+ -->
+</div>

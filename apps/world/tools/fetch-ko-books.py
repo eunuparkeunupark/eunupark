@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""도서관 한국 책 만들기: 위키문헌(ko.wikisource.org)에서 지은이가 세상을 떠난 지 70년이 넘은 작품을 받아
+"""도서관 한국 책 만들기: 위키문헌(ko.wikisource.org)에서 저작권 보호가 끝난 작품을 받아
 data/books/ko_<id>.txt 로 쓴다(책 목록·색은 js/books.js 의 BOOKS). 받은 원본은 tools/.kocache/ 에 캐시.
 산문: 첫 줄 제목, '# ' 장 제목, 줄마다 문단 / 시집: '# 시집 제목', 지은이, '# 시 제목', 빈 줄 = 연 사이.
 쓰기: python3 tools/fetch-ko-books.py [id ...]   (이미 있는 파일은 id 를 주어야 다시 만듦)
 지은이 사망 연도: 현진건 1943·김유정 1937·이효석 1942·나도향 1926·김동인 1951·최서해 1932·이상 1937·채만식 1950·
-이광수 1950·심훈 1936·이육사 1944·정지용 1950·김영랑 1950·이상화 1943. 새 책도 1955년 이전에 세상을 떠난 지은이만.
+이광수 1950·심훈 1936·이육사 1944·정지용 1950·김영랑 1950·이상화 1943. 방정환 1931·나혜석 1948·김내성 1957·계용묵 1961.
+새 책도 한국 저작권법으로 보호가 끝난 것만: 1962년 이전에 세상을 떠난 지은이(옛 법 사후 50년이 2013년 연장 전에 끝남).
 """
-import subprocess,urllib.parse,sys,time,os,re,html
+import subprocess,urllib.parse,sys,time,os,re,html,json
 from html.parser import HTMLParser
 UA="LibraryTextFetcher/1.0 (one-off public-domain text download)"
 CACHE=os.path.join(os.path.dirname(os.path.abspath(__file__)),'.kocache')
@@ -27,7 +28,7 @@ SKIP={'style','script','sup','table'}
 class P(HTMLParser):
     def __init__(s): super().__init__(); s.out=[]; s.cur=''; s.skip=0; s.hd=False; s.cls=[]
     def flush(s,k='p'):
-        t=re.sub(r'[ \t\u00a0]+',' ',s.cur).strip()
+        t=re.sub(r'[ \t\u00a0\n]+',' ',s.cur).replace('\u2028','\n').strip()  # 위키 줄바꿈(문단 안)은 띄어쓰기, <br> 만 줄바꿈
         if t: s.out.append((k,t))
         s.cur=''
     def handle_starttag(s,tag,a):
@@ -37,7 +38,7 @@ class P(HTMLParser):
         if s.skip: s.cls.append(None); return
         s.cls.append(None)
         if tag in ('p','div','li','center','dd','blockquote'): s.flush()
-        elif tag=='br': s.cur+='\n'
+        elif tag=='br': s.cur+='\u2028'
         elif tag in ('h2','h3','h4'): s.flush(); s.hd=True
     def handle_endtag(s,tag):
         x=s.cls.pop() if s.cls else None
@@ -52,10 +53,26 @@ def text(h):
     h=re.sub(r'<(br|img|hr|wbr)([^>]*)/?>',lambda m:'<br>' if m.group(1)=='br' else '',h)
     p=P()
     # treat void tags: remove them from stack handling by converting <br> to newline token
-    h=h.replace('<br>','\n')
+    h=h.replace('<br>','\u2028')
     p.feed(h); p.flush(); return p.out
 
 SPEC_JSON = r'''[
+{"id":"ko_chilchil","k":"n","t":"칠칠단의 비밀","a":"방정환","y":1927,"p":"칠칠단의 비밀"},
+{"id":"ko_dongsaeng","k":"s","t":"동생을 찾으러","a":"방정환","y":1925,"p":"동생을 찾으러"},
+{"id":"ko_main","k":"n","t":"마인","a":"김내성","y":1939,"p":"마인"},
+{"id":"ko_baekgamyeon","k":"s","t":"백가면","a":"김내성","y":1938,"p":"백가면"},
+{"id":"ko_adada","k":"s","t":"백치 아다다","a":"계용묵","y":1935,"p":"백치 아다다"},
+{"id":"ko_jeolmeun","k":"s","t":"젊은 그들","a":"김동인","y":1930,"p":"젊은 그들"},
+{"id":"ko_jeokdo","k":"s","t":"적도","a":"현진건","y":1934,"p":"적도"},
+{"id":"ko_muyeong","k":"n","t":"무영탑","a":"현진건","y":1939,"p":"무영탑"},
+{"id":"ko_gohyang","k":"s","t":"고향","a":"현진건","y":1926,"p":"고향 (현진건)"},
+{"id":"ko_takryu","k":"n","t":"탁류","a":"채만식","y":1938,"p":"탁류"},
+{"id":"ko_misterbang","k":"s","t":"미스터 방","a":"채만식","y":1946,"p":"미스터 방"},
+{"id":"ko_jongsaeng","k":"s","t":"종생기","a":"이상","y":1937,"p":"종생기"},
+{"id":"ko_sangol","k":"s","t":"산골 나그네","a":"김유정","y":1933,"p":"산골 나그네"},
+{"id":"ko_ttaraji","k":"s","t":"따라지","a":"김유정","y":1937,"p":"따라지"},
+{"id":"ko_dukkeobi","k":"s","t":"두꺼비","a":"김유정","y":1936,"p":"두꺼비 (김유정)"},
+{"id":"ko_gyeonghui","k":"s","t":"경희","a":"나혜석","y":1918,"p":"경희"},
 {"id":"ko_unsu","k":"s","t":"운수 좋은 날","a":"현진건","y":1924,"p":"운수 좋은 날"},
 {"id":"ko_binche","k":"s","t":"빈처","a":"현진건","y":1921,"p":"빈처"},
 {"id":"ko_sul","k":"s","t":"술 권하는 사회","a":"현진건","y":1921,"p":"술 권하는 사회"},

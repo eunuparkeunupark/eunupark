@@ -1,11 +1,27 @@
 // 책방 책: 저작권이 끝난(퍼블릭 도메인) 고전만 본문을 담는다(data/books/<id>.txt, Gutenberg 머리말·꼬리말은 뺐음).
-// 한국 책(ko)은 지은이가 세상을 떠난 지 70년이 넘은 작품만(위키문헌 ko.wikisource.org 판, tools/fetch-ko-books.py). pr = 산문(첫 줄 제목, '# ' 장 제목, 줄마다 문단), 아니면 시집.
+// 한국 책(ko)은 한국 저작권법으로 보호가 끝난 작품만(1962년 이전에 세상을 떠난 지은이)(위키문헌 ko.wikisource.org 판, tools/fetch-ko-books.py). pr = 산문(첫 줄 제목, '# ' 장 제목, 줄마다 문단), 아니면 시집.
 // 책장 클릭 → 고르기 창(openPicker) → fruit.js 의 물건 kind 'bk:<id>' 로 손에 → 들고 클릭(짧게) = 읽기(read), 꾹 = 던지기.
 // 읽기 창: 1인칭으로 펼친 책 두 쪽(좁은 화면은 한 쪽), 오른쪽/왼쪽 누르기·←→·Space 로 종이가 넘어감(CSS 3D), Esc·× 로 닫음.
 // 읽던 자리는 이 브라우저 localStorage `epw.bk.<id>` (문단 번호).
 import * as THREE from 'three';
 
 export const BOOKS = [
+  { id: 'ko_main', t: '마인(魔人)', a: '김내성', y: 1939, c: '#1b1b1b', ko: 1, pr: 1 },
+  { id: 'ko_baekgamyeon', t: '백가면', a: '김내성', y: 1937, c: '#3a3f4a', ko: 1, pr: 1 },
+  { id: 'ko_chilchil', t: '칠칠단의 비밀', a: '방정환', y: 1927, c: '#8a2a2a', ko: 1, pr: 1 },
+  { id: 'ko_dongsaeng', t: '동생을 찾으러', a: '방정환', y: 1925, c: '#2e5a8a', ko: 1, pr: 1 },
+  { id: 'ko_misterbang', t: '미스터 방', a: '채만식', y: 1946, c: '#6a5a2a', ko: 1, pr: 1 },
+  { id: 'ko_muyeong', t: '무영탑', a: '현진건', y: 1939, c: '#4a5a3a', ko: 1, pr: 1 },
+  { id: 'ko_jeokdo', t: '적도', a: '현진건', y: 1934, c: '#9a3a1a', ko: 1, pr: 1 },
+  { id: 'ko_jeolmeun', t: '젊은 그들', a: '김동인', y: 1931, c: '#2a4a6a', ko: 1, pr: 1 },
+  { id: 'ko_takryu', t: '탁류', a: '채만식', y: 1937, c: '#4a4a3a', ko: 1, pr: 1 },
+  { id: 'ko_adada', t: '백치 아다다', a: '계용묵', y: 1935, c: '#7a6a8a', ko: 1, pr: 1 },
+  { id: 'ko_gyeonghui', t: '경희', a: '나혜석', y: 1918, c: '#a0506a', ko: 1, pr: 1 },
+  { id: 'ko_dukkeobi', t: '두꺼비', a: '김유정', y: 1936, c: '#5a6a2a', ko: 1, pr: 1 },
+  { id: 'ko_ttaraji', t: '따라지', a: '김유정', y: 1937, c: '#6a4a2a', ko: 1, pr: 1 },
+  { id: 'ko_sangol', t: '산골', a: '김유정', y: 1935, c: '#3a6a4a', ko: 1, pr: 1 },
+  { id: 'ko_jongsaeng', t: '종생기', a: '이상', y: 1937, c: '#2a2a4a', ko: 1, pr: 1 },
+  { id: 'ko_gohyang', t: '고향', a: '현진건', y: 1926, c: '#6a3a2a', ko: 1, pr: 1 },
   { id: 'sowol', t: '진달래꽃', a: '김소월', y: 1925, c: '#b8434f', ko: 1 },
   { id: 'dongju', t: '하늘과 바람과 별과 시', a: '윤동주', y: 1948, c: '#1f3a66', ko: 1 },
   { id: 'yongun', t: '님의 침묵', a: '한용운', y: 1926, c: '#5a3b22', ko: 1 },

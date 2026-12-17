@@ -1,0 +1,59 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/8" title="칠칠단의 비밀/8">8</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">9. 힘으로보다 꾀로</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/10" title="칠칠단의 비밀/10">10</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72332</span><span id="ws-title">칠칠단의 비밀 — 9. 힘으로보다 꾀로</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>9. 힘으로보다 꾀로
+</p><p>명동 어귀 곡마단 포막집 헌 터의 뒷모퉁이에서 변복한 상호와 외삼촌과 통역 학생 세 사람이 순자를 구하러 가려는 의논을 하고 섰다가 상호의,
+</p><p>“쉿!”
+</p><p>하는 소리에 말을 그치고,
+</p><p>“저기, 저기!”
+</p><p>하는 곳을 바라본즉, 과연 거기에 순자가 지옥에 갔었던 듯싶은 순자가 걸어오는 중이었습니다.
+</p><p>그러나 혼자서 걸어오는 것이 아니고, 그 무서운 마귀 같은 단장과 독사같은 마누라와 그리고 그 부하들과 함께 가운데 서서 걸어오는 것이었습니다.
+</p><p>아아, 그 파리하고 생기 없는 얼굴, 물에 젖은 솜같이 축 늘어진 두 어깨, 죽지 못해 끌려오는 걸음걸이, 얼마나 두들겨 맞았으면 저렇게 되었을까 싶어서 벌써 상호의 가슴은 뻐개지는 것 같았습니다.
+</p><p>‘어떻게 해야, 저놈들의 손에서 순자를 구해 내 올까?’
+</p><p>아픈 가슴이 새삼스레 뛰놀기 시작하는데, 그들 일행은 어느덧 곡마단 터까지 이르렀습니다. 거기서 짐을 묶고 있던 놈들이 일일이 단장에게 인사를 하고는, 다시 부지런히 묶고 있고, 단장은 묶어놓은 짐의 수효를 헤이고 있었습니다.
+</p><p>“이놈들아, 얼른 묶어야 오늘 밤차에 늦지 않지…….”
+</p><p>다 헤이고 나서, 단장은 호령했습니다.
+</p><p>“염려 마셔요. 짐은 시간 안에 넉넉히 다 묶어 놓을 테니요. 달아난 놈을 찾기나 했나요?”
+</p><p>“고놈의 새끼 어디를 갔는지 영영 알 수 없는걸. 그래도 경찰의 손에는 저녁 안으로 잡히겠지…….”
+</p><p>“찾지 못하면 그냥 내버려두고 가나요?”
+</p><p>“어떻게든지 찾아 가지고 가야지. 고놈이 없으면 당장에 못하게 될 것이 많으니까.”
+</p><p>그놈 그놈 하고 찾지 못해 하는 말은, 지금 여기 변복하고 섰는 상호를 가리켜 하는 말이었습니다.
+</p><p>이야기 눈치로 보면, 분명히 오늘 밤차로 중국으로 갈 모양인데, 상호를 찾지 못해서 안타깝게 구는 모양이었습니다.
+</p><p>“아저씨, 저놈들이 오늘 밤차로 중국으로 갈 모양입니다.”
+</p><p>“으응, 오늘 밤차로? 그럼 어서 순자를 놓치지 말고 구해 내야지.”
+</p><p>“글쎄올시다. 어떻게든지 오늘 저녁 안으로 빼앗아 와야 할 텐데요.”
+</p><p>몸이 달 듯하여 손에 땀을 흘리면서, 상호와 외삼촌은 안타까워하나, 그러나 순자가 지금 자기들 눈앞에 섰건마는 구하기는커녕 인사도 못하고 있지 않습니까!
+</p><p>아아, 저편은 수십 명이나 되는 떼를 가졌는데, 이 편이라고는 말도 못 통하는 육십 노인 한 분과 십육 세의 상호 한 사람뿐이니, 너무도 나무도 야속한 대적이었습니다.
+</p><p>“암만해도 힘으로는 당할 수 없으니까 꾀로 구해야 한다. 꾀로 해야지 별 수가 없다.”
+</p><p>상호는 급히 수첩을 꺼내서 종이 한 장을 떼어 연필로 무언지 급급히 써서 꼭꼭 조그맣게 접더니 외삼촌이 데리고 온 통역 학생 기호의 귀에 대고 소근소근 하였습니다.
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐web.eqiad.main‐98f8d59dd‐grm5v
+Cached time: 20261130195551
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.035 seconds
+Real time usage: 0.060 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 3368/2097152 bytes
+Post‐expand include size: 2652/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.022/10.000 seconds
+Lua memory usage: 949237/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   54.878      1 틀:머리말
+100.00%   54.878      1 -total
+-->
+
+<!-- Render ID 0b404e05-ecf8-11f1-b2fe-3566833ab4b7 -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72332:|#|:idhash:canonical and timestamp 20261130195551 and revision id 340831. Rendering was triggered because: page_view
+ -->
+</div>

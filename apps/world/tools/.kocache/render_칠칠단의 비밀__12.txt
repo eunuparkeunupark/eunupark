@@ -1,0 +1,55 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/11" title="칠칠단의 비밀/11">11</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">12. 계교! 계교!</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/13" title="칠칠단의 비밀/13">13</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72335</span><span id="ws-title">칠칠단의 비밀 — 12. 계교! 계교!</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>12. 계교! 계교!
+</p><p>불쌍한 순자가 간신히 눈을 뜨고 다시 숨을 쉬기는 그 후 한참이나 지난 때였습니다. 우선 죽지 않고 살아난 것만 다행하여 연놈들은 기뻐하면서 그 피 흐르는 몸에 옷을 입혀서 자리 위에 뉘었습니다. 좀 쉬게 해 놓고 기운을 차리게 한 후에 또 물어 볼 작정이었습니다.
+</p><p>그런데 그때 여관 문으로 급한 일이나 생긴 것처럼 쿵쿵거리고 뛰어 들어와서 단장의 방으로 들어온 사람이 있었습니다. 그는 곡마단에 데리고 다니는 키 작은 난쟁이였습니다.
+</p><p>“저 단장님. 얼른 쫓아오세요. 지금 고놈 달아난 놈. 고놈이 곡마단 지었던 터 뒤에 이층집 여관이 있지요? 그리로 웬 조선 영감쟁이하고 들어가는 것을 보고 왔어요.”
+</p><p>“응? 정말이냐?”
+</p><p>단장과 일동은 벌떡 일어섰습니다.
+</p><p>“정말이어요. 지금 막 들어갔습니다.”
+</p><p>“자, 그럼 다 가자. 여럿이 가서 도망 못 가게 그 여관을 뺑 둘러싸라!”
+</p><p>비밀히 숨은 집을 알고 그를 잡으려고 단장과 그 여관에 있던 부하들은 우르르 따라서 나갔습니다.
+</p><p>별안간에 빈 집같이 조용해진 여관 안에는 단장 마누라 하나만이 남아 있어서 순자를 지키고 있었습니다.
+</p><p>“이이고, 고놈의 자식을 이제야 잡게 되어서 시원하다. 잡혀 오거든 내가 먼저 그때 그 원수 먼저 갚아야지…….”
+</p><p>혼자 중얼거리고 있을 때, 그때 어디서 어떻게 들어왔는지, 새까만 양복을 입은 남자 한 사람이 자기 앞에 나타났습니다.
+</p><p>“어머나, 이게 누구야?”
+</p><p>하고 쳐다보니까, 이런, 그것이 거기 서있는 코에 수염은 붙였을 망정, 분명히 분명히 상호였습니다.
+</p><p>“사람 살리우!”
+</p><p>소리를 지르려고 하였으나, 틀렸습니다. 어느 틈에 상호는 그의 입을 수건으로 막아 뒤로 매놓고 미리 준비해 가졌던 끈으로 두 팔까지 뒤로 젖혀서, 결박을 하여 놓았습니다. 그리고는, 천천히 순자를 일으켰습니다.
+</p><p>“나다. 나야. 상호다!”
+</p><p>하는 소리에 순자는 벌떡 뛰어 일어났습니다.
+</p><p>“어서 가자! 그놈들이 오기 전에.”
+</p><p>상호가 순자를 데리고 여관 문 밖을 나아가서 골목을 돌아서니까 거기에는 벌써 아까 자전거 타고 종이를 전하던 학생이 인력거 두 채를 준비해 놓고, 기다리고 있었습니다. 순자와 상호가 인력거에 올라타자 학생은 자전거를 타고 앞에 서서 인력거를 안내하면서 북쪽으로 몰아갔습니다.
+</p><p>《어린이》 4권 8호 (1926년 8·9월호).
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐api‐ext.eqiad.main‐7c7847bfd4‐9lzsc
+Cached time: 20261125051912
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.039 seconds
+Real time usage: 0.052 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 2905/2097152 bytes
+Post‐expand include size: 2632/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.026/10.000 seconds
+Lua memory usage: 983224/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   46.742      1 틀:머리말
+100.00%   46.742      1 -total
+-->
+
+<!-- Render ID bfbd1106-e88f-11f1-9171-1306ee37958d -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72335:|#|:idhash:canonical and timestamp 20261125051912 and revision id 340834. Rendering was triggered because: api-parse
+ -->
+</div>

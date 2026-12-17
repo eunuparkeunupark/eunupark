@@ -1,0 +1,65 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/30" title="칠칠단의 비밀/30">30</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">31. 땅속의 비밀 길로</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/32" title="칠칠단의 비밀/32">32</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72354</span><span id="ws-title">칠칠단의 비밀 — 31. 땅속의 비밀 길로</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>31. 땅속의 비밀 길로
+</p><p>교묘한 계책으로 바깥을 수라장으로 만들어 놓고 그 틈을 타서 대담하게 마굴 속에 뛰어 들어간 상호는 들어서기는 하였으나, 갑자기 가슴이 울렁거리고 다리가 떨리는 것을 금하지 못하였습니다. 이 안에 아직도 몇 놈이나 있는지 모르겠고, 바깥에서 또 어느 때 우르르 쫓아 들어 올지도 모르는 노릇이 되어서 더욱 가슴이 울렁거렸습니다.
+</p><p>그러나 기왕 들어선 걸음이라 잡히면 잡히는 그때까지 해 보는 수밖에 없다고, 상호는 층계 아래로 허둥허둥 내려가면서 이 방 저 방 미친 사람같이 후딱후딱 들여다보면서 급한 소리로,
+</p><p>“순자야, 순자야!”
+</p><p>하고, 불러 보았습니다. 마음은 조 비비듯 하면서 급급히 부르건마는 아무데서도 대답이 들리지 않았습니다.
+</p><p>상호는 점점 마음이 조 비비듯 하였습니다. 삼층 밑바닥에까지 내려가면서,
+</p><p>“순자야, 순자야!”
+</p><p>불렀습니다.
+</p><p>삼층 밑 방 그 옆방으로 가면, 저편 동네 창고 집으로 도망해 가는 땅 속 길이 있는 방인데, 거기서 한 번 더,
+</p><p>“순자야, 순자야!”
+</p><p>하고 불렀습니다.
+</p><p>“앗!”
+</p><p>그때에 상호의 귀에 들린 것! 그것이 분명히,
+</p><p>“예, 예.”
+</p><p>하는 소리였습니다.
+</p><p>순자 역시 아까 뜻밖에 주정꾼이 손에 쥐어 주는 종이를 받아 두었다가 방에 들어와서 펴 보니, 반가운 오빠의 소식이라 오빠가 자기를 구하러 중국까지 쫓아와 준 것이 고맙기도 하였거니와, 오늘밤에 기호와 함께 구원하러 오겠다는 소리에 이때껏 잠을 안 자고 바깥 동정에 귀를 밝히고 있었던 것입니다. 어떻게도 반가운지 앞뒤 무서운 것 다 잊어버리고, 상호는 와락 그 방문으로 달려들었으나, 큰일이 났습니다. 방문은 꼭 잠겨 있습니다.
+</p><p>“방문이 잠겼다, 방문이 잠겼다!”
+</p><p>하고, 상호는 울상이 되어서 소리쳤습니다. 어디선지 사람 오는 발소리가 나는 듯 나는 듯하고, 가슴에서는 불덩이들이 춤을 추는 것 같은데, 원수의 문이 꼭 잠겨 있어서 까딱을 아니 하니 어찌합니까?
+</p><p>상호는 하도 급하여 발을 동동 구르면서 어디서 누가 쫓아오지나 않는가 귀를 밝히는데, 바로 그때 안으로부터 방문이 덜컥 열리었습니다. 그리고 그리로 순자가,
+</p><p>“오빠!”
+</p><p>하고, 뛰어나왔습니다. 들여다보니 그 방 속에서 털보 주인의 중국 마누라가 방문을 안으로 잠그고 순자를 지키고 있었는데, 밤이 깊으니까 세상을 모르고 깊이 잠이 들어 있었으므로, 순자가 그의 주머니에서 열쇠를 꺼내어 열고 나온 것이었습니다.
+</p><p>상호와 순자는 인사고 무어고 여부가 없었습니다. 상호는 순자의 손을 잡고,
+</p><p>“자, 어서 어서!”
+</p><p>하고, 잡아당기면서 그 방의 저 편 방으로 데리고 갔습니다. 거기는 땅 속 길에 구멍이 뚫려 있으므로 상호는,
+</p><p>“아무 염려 말고 내 뒤만 따라 오너라.”
+</p><p>하고, 자기가 앞에서 휘장을 헤치고 좁다란 구멍으로 머리와 허리를 굽히고, 기어가기 시작하였습니다. 순자도 오빠를 따라가는 기쁨에 무서운 것도 괴로운 것도 다 모르고, 오빠의 뒤를 따라 부지런히 기어갔습니다.
+</p><p>퍽 어두운 캄캄한 구멍 길을 기어가면서, 상호의 가슴은 몹시도 두근거렸습니다.
+</p><p>‘지금쯤 일이 발각되어 뒤에서 쫓아오지나 않을까……. 혹시 기호더러 저쪽 창고 집 문 앞에 가서 기다리고 있으라고는 하였으나, 그 안에 창고집 속에 그놈의 패들이 모여 있다가 우리를 발견하면 어쩌나…….’
+</p><p>겁은 자꾸 뒤를 이어 생겨서 가슴에 두방망이질은 그칠 줄을 모르는데 큰 일 났습니다. 이 좁다란 땅속 길로 자기 남매가 기어 나가는 저편 안쪽에서 누구지 이리로 향하고 기어오는 소리가 들렸습니다.
+</p><p>멈칫 나가던 것을 중지하고 몸을 웅크린 상호는, 어두운 속에서도 머리가 아찔하고 온몸에 얼음물을 끼얹은 것같이 저리었습니다. 공교롭기도 하지요, 이 땅 속 길에서 머리를 맞부딪히게 되니, 이 노릇을 어찌 하겠습니까?
+</p><p>《어린이》 5권 7호 (1927년 9·10월 합호).
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐web.codfw.main‐55bb7d894f‐6dk4c
+Cached time: 20261125072450
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.071 seconds
+Real time usage: 0.093 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 4667/2097152 bytes
+Post‐expand include size: 2664/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.047/10.000 seconds
+Lua memory usage: 983118/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   83.163      1 틀:머리말
+100.00%   83.163      1 -total
+-->
+
+<!-- Render ID 4cbca061-e8a1-11f1-9e13-477c509c06e1 -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72354:|#|:idhash:canonical and timestamp 20261125072450 and revision id 340854. Rendering was triggered because: page_view
+ -->
+</div>

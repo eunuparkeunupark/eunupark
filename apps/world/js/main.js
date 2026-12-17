@@ -505,7 +505,10 @@ export async function start(store) {
     const k = carrying(), c = P.chg, fr = fruit.heldBy(me.uid); P.chg = null; ui.gauge.hidden = true; ui.gauge.classList.remove('plain');
     if (k < 0 && !fr) return;
     if (fr && P.eatT > 0) return;
-    if (fr && !drop && fr.kind.startsWith('bk:') && (c || 0) < TOSS_TAP && books) { books.read(fr.kind.slice(3)); return; } // 든 책: 짧게 클릭 = 펼쳐 읽기
+    if (fr && !drop && fr.kind.startsWith('bk:') && (c || 0) < TOSS_TAP && books) { // 든 책: 책장을 조준했으면 다른 책 고르기(바꾸기), 아니면 펼쳐 읽기
+      const sh = houses[1].shelf(spaRay(), P);
+      if (sh) { const old = fr.id; books.openPicker((b) => { fruit.discard(old); fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }, sh.side); return; }
+      books.read(fr.kind.slice(3)); return; }
     const p = (fr ? [fr.x, fr.y, fr.z] : critters.handOf(k)).map((v) => Math.round(v * 1000) / 1000);
     let v = [0, 0, 0];
     if (!drop) {
@@ -1263,7 +1266,7 @@ export async function start(store) {
     const cfT = !now2 && !perf && cafe && P.bike == null ? cafe.target() : null;
     const flT = !now2 && !perf && flor && P.bike == null && !fruit.heldBy(me.uid) ? flor.target() : null;
     const spT = !now2 && !perf && P.bike == null ? spa.target(spaRay(), P) : null;
-    const bkT = !now2 && !perf && P.bike == null && !fruit.heldBy(me.uid) && houses[1].shelf(spaRay(), P);
+    const bkT = !now2 && !perf && P.bike == null && (!fruit.heldBy(me.uid) || fruit.heldBy(me.uid).kind.startsWith('bk:')) && houses[1].shelf(spaRay(), P);
     if (now2) tip = controls.I.touch ? '' : now2.hint();
     else if (perf) tip = '';
     else if (padHint) tip = padHint;
