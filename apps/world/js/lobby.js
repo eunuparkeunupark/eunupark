@@ -42,6 +42,15 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const onMicClick = (e) => { e.preventDefault(); toggleMic(); };
   micBtn.addEventListener('click', onMicClick); paintMic();
   if (micPref()) askMic();
+  // 전체화면: 로비가 뜨자마자 시도하고(브라우저가 사용자 입력 없이는 막으므로) 로비의 첫 클릭·터치·키에서 한 번 더
+  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
+  const goFs = () => {
+    if (!fsReq || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } catch {}
+  };
+  const onFirst = () => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); goFs(); };
+  addEventListener('pointerdown', onFirst, true); addEventListener('keydown', onFirst, true);
+  goFs();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
   nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
   let look = { ...mine.look };
@@ -72,6 +81,8 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
     function go() {
       if (done) return;
       const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
+      // 손님(로그인 안 함)은 이름을 써야 들어감
+      if (!n && me.guest) { nameIn.focus(); nameIn.classList.remove('need'); void nameIn.offsetWidth; nameIn.classList.add('need'); return; }
       if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
       ls.set(KL, encode(look));
       done = true;
@@ -92,6 +103,7 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
         micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
         delete pEl.dataset.n;
+        removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true);
         root.hidden = true; de.classList.remove('lobby'); camera.clearViewOffset(); resize(); mine.label.style.display = '';
         resolve(); return;
       }

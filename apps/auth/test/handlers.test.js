@@ -5,6 +5,7 @@ import sessionLogin from '../api/sessionLogin.js'
 import session from '../api/session.js'
 import logout from '../api/logout.js'
 import config from '../api/config.js'
+import guest from '../api/guest.js'
 import { readCookie, sessionCookie, clearCookie, applyCors } from '../lib/http.js'
 
 function mock({ method = 'GET', headers = {}, body, query } = {}) {
@@ -127,4 +128,19 @@ test('config: 허용 Origin 에만 CORS 헤더, 설정이 없으면 500', () => 
     if (prev === undefined) delete process.env.FIREBASE_WEB_CONFIG
     else process.env.FIREBASE_WEB_CONFIG = prev
   }
+})
+
+test('guest: world.eunupark.com 이 아닌 Origin 은 403(다른 서비스는 손님을 받지 않음)', async () => {
+  for (const origin of [undefined, 'https://evil.com', 'https://memo.eunupark.com', 'https://world.eunupark.com.evil.com']) {
+    const { req, res } = mock({ method: 'POST', headers: origin ? { origin } : {} })
+    await guest(req, res)
+    assert.equal(res.code, 403, String(origin))
+    assert.equal(res.body?.customToken, undefined)
+  }
+})
+
+test('guest: POST 가 아니면 405', async () => {
+  const { req, res } = mock({ method: 'GET', headers: { origin: 'https://world.eunupark.com' } })
+  await guest(req, res)
+  assert.equal(res.code, 405)
 })
