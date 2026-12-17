@@ -18,6 +18,7 @@ import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
+import { offer, withdraw } from './lightpool.js';
 
 export const RS = { x: 45, Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
 export const REST_SPAN = [RS.x - 16, RS.x + 16]; // city.js 가 북쪽 줄에서 비우는 x 범위
@@ -675,8 +676,7 @@ export function buildRestaurant(statics, scene) {
   const glow = glowPoints(inn.glows, 0.5, 0.75); room.add(glow);
   const outGlow = glowPoints(ex.glows, 1.4, 0.6); room.add(outGlow);
   // 실제 빛(가까울 때만, 품질 예산 안에서): 홀 주황 둘 + 키친 흰 빛 하나. 장면에 두고 세기만 바꾼다(개수가 바뀌면 셰이더 재컴파일)
-  const lights = [];
-  if (Q.lamps > 0) for (const [x, z, c] of [[-1.5, -6.5, '#ff9c4a'], [8, -11, '#ff9c4a'], [0, -18.6, '#fff1dc']]) { const l = new THREE.PointLight(c, 0, 18, 1.6); l.position.set(RS.x + x, 4.2, RS.Z0 + z); scene.add(l); lights.push(l); }
+  const lights = [[-1.5, -6.5, '#ff9c4a'], [8, -11, '#ff9c4a'], [0, -18.6, '#fff1dc']].map(([x, z, c]) => ({ x: RS.x + x, y: 4.2, z: RS.Z0 + z, c })); // lightpool.js 후보
   // 요리사 3 + 웨이터
   const chefs = [0, 1, 2].map((i) => { const a = makeAvatar({ seed: 'rs-chef' + i, look: { hs: i === 1 ? 1 : 0, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: i === 2 ? 2 : 0, ow: 0, ew: 0 } }); dressChef(a, T); room.add(a.g); return a; });
   const waiter = makeAvatar({ seed: 'rs-waiter', look: { hs: 3, hc: 4, top: 3, tc: 5, bot: 3, bc: 7, bd: 0, ow: 5, oc: 7, ew: 0 } });
@@ -720,7 +720,7 @@ export function buildRestaurant(statics, scene) {
     ft += dt; const n = NOW.night;
     ex.halo.material.opacity = 0.35 + 0.45 * n;
     outGlow.material.opacity = 0.25 + 0.6 * n; glow.material.opacity = 0.55 + 0.35 * n + Math.sin(ft * 9) * 0.03 + Math.sin(ft * 23) * 0.02;
-    for (const l of lights) { l.intensity = near ? (14 + 10 * n) * (1 + Math.sin(ft * 7 + l.position.x) * 0.03) : 0; }
+    lights.forEach((l, i) => offer('rs:' + i, l.x, l.y, l.z, l.c, near ? (14 + 10 * n) * (1 + Math.sin(ft * 7 + l.x) * 0.03) : 0, 18, 1.6, 3));
     const now = Date.now();
     if (near) chefTick(dt, now);
     if (live) live(dt, now, near); else if (near) waiter.update(dt, { moving: false, pose: null });

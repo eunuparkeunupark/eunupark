@@ -27,7 +27,7 @@ export function createPerf({ renderer, net, Q, lower, say }) {
   const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] || 0; };
 
   const api = {
-    spikes, gpu, soft,
+    spikes, gpu, soft, seg,
     set on(v) { on = !!v; el.hidden = !on; },
     get on() { return on; },
     begin(now) {

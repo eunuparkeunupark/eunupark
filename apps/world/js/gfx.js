@@ -81,7 +81,8 @@ export function floor(geo, material, y = 0.01, layer = 0) {
 
 // 움직이지 않는 물체를 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다(그림자 패스도 같이 줄어든다).
 // name 이 'live' 로 시작하는 것(움직이는 부품)은 그대로 둔다.
-const CELL = 40;
+// 휴대폰은 칸을 크게(그리기 호출이 GPU 보다 먼저 막힌다)
+const CELL = Q.touch ? 64 : 40;
 // 무늬 없는 단색 MeshStandard 재질은 색을 정점 색으로 옮기고 거칠기·금속감·면 음영·면 방향이 같은 것끼리 한 재질로 합친다
 // (재질 수백 개 × 칸 → 그리기 호출이 크게 준다). 나중에 색을 바꾸는 재질은 userData.keep = true 로 빼 둔다
 const PLAIN = new Map();
@@ -107,14 +108,20 @@ export function bake(root, scene) {
     const pk = plainKey(o.material);
     const key = (pk || o.material.uuid) + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk }));
-    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    if (o.matrixWorld.determinant() < 0) { // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
-      for (const n of Object.keys(geo.attributes)) { const at = geo.attributes[n], k = at.itemSize, arr = at.array; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const i1 = (t + 1) * k + c, i2 = (t + 2) * k + c, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v; } }
+    // 인덱스는 살려 둔다(정점 수·합치는 시간이 준다). 인덱스가 없으면 0..n-1 을 붙여 모두 같은 형식으로
+    // 필요한 속성만 옮긴다: 위치·법선은 바뀌니 복사, uv·aTree·인덱스는 합칠 때 어차피 복사되니 그대로 참조
+    const src = o.geometry, sa = src.attributes, geo = new THREE.BufferGeometry(), mirror = o.matrixWorld.determinant() < 0;
+    geo.setAttribute('position', sa.position.clone());
+    if (sa.normal) geo.setAttribute('normal', sa.normal.clone());
+    if (sa.uv) geo.setAttribute('uv', sa.uv);
+    if (sa.aTree) geo.setAttribute('aTree', sa.aTree);
+    if (src.index) geo.setIndex(mirror ? src.index.clone() : src.index);
+    else { const n = sa.position.count, ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; geo.setIndex(new THREE.BufferAttribute(ix, 1)); }
+    if (mirror) { // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
+      const ix = geo.index.array; for (let t = 0; t + 2 < ix.length; t += 3) { const v = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = v; }
     }
-    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'aTree'].includes(n)) geo.deleteAttribute(n);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-    geo.morphAttributes = {};
     geo.applyMatrix4(o.matrixWorld);
     if (g.plain) { const cl = o.material.color, n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     g.list.push(geo);

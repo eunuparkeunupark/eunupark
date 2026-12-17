@@ -82,6 +82,42 @@ export function mergeGroup(g, name) {
   for (const o of multi) { const c = o.clone(); c.matrix.multiplyMatrices(inv, o.matrixWorld); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
   return out;
 }
+// 같은 모양(mergeGroup 결과 proto)을 여러 '자리 물체'(holder)에 InstancedMesh 로 그린다: 재질마다 그리기 호출 1번
+// (열차 칸·하네스·곤돌라·통나무 배가 칸마다 메시 열몇 개였다). holder 는 예전처럼 움직이고(탄 사람 자리 앵커도 붙음)
+// sync() 가 holder 의 자리를 인스턴스 행렬로 옮긴다. holder 나 그 위 그룹이 숨겨지면(놀이공원 거리 숨기기) 0 크기로
+const _z0 = new THREE.Vector3(0, 0, 0), _im = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+const shown = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+export class Instancer {
+  constructor(name) { this.name = name; this.sets = new Map(); this.meshes = []; this.parent = null; }
+  add(proto, holder) { if (!this.sets.has(proto)) this.sets.set(proto, []); this.sets.get(proto).push(holder); return holder; }
+  build(parent) {
+    this.parent = parent;
+    for (const [proto, hs] of this.sets) {
+      proto.updateMatrixWorld(true);
+      proto.traverse((o) => {
+        if (!o.isMesh) return;
+        const im = new THREE.InstancedMesh(o.geometry, o.material, hs.length);
+        im.castShadow = o.castShadow; im.receiveShadow = o.receiveShadow; im.name = this.name; im.userData.noCull = true;
+        im.userData.local = o.matrixWorld.clone(); im.userData.hs = hs; this.meshes.push(im); parent.add(im);
+      });
+    }
+    this.sync(); return this;
+  }
+  sync() {
+    const P = this.parent; if (!P) return;
+    P.updateWorldMatrix(true, false); _inv.copy(P.matrixWorld).invert();
+    for (const im of this.meshes) {
+      const hs = im.userData.hs, L = im.userData.local;
+      for (let i = 0; i < hs.length; i++) {
+        const h = hs[i];
+        h.updateWorldMatrix(true, false); _im.multiplyMatrices(_inv, h.matrixWorld).multiply(L);
+        if (!shown(h)) _im.scale(_z0); // 숨김: 자리는 두고 0 크기(경계 구가 원점까지 커지지 않게)
+        im.setMatrixAt(i, _im);
+      }
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere();
+    }
+  }
+}
 // 막대 여러 개를 인스턴스 하나로(받침 기둥·격자)
 export class Rods {
   constructor(mat, seg = 8) { this.mat = mat; this.seg = seg; this.list = []; }
@@ -466,7 +502,7 @@ export function ferris(add, scene, cx, cz) {
   // 곤돌라 번호판(1..16): 숫자 칸 4×4 아틀라스 한 장
   const numT = fontTex(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const cx2 = (i % 4) * 128, cy = Math.floor(i / 4) * 128; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(cx2 + 10, cy + 22, 108, 84, 16); x.fill(); x.strokeStyle = '#1b1c1f'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#1b1c1f'; x.font = '700 64px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx2 + 64, cy + 66); } });
   const numM = new THREE.MeshStandardMaterial({ map: numT, transparent: true, alphaTest: 0.5, roughness: 0.5 });
-  const gond = [], seats = [], proto = {};
+  const gond = [], seats = [], proto = {}, gInst = new Instancer('live-gondolas'), glassP = new THREE.Group(); glassP.add(new THREE.Mesh(glassG, m.glass));
   for (let i = 0; i < N; i++) {
     const ci = i % cols.length;
     if (!proto[ci]) {
@@ -500,11 +536,12 @@ export function ferris(add, scene, cx, cz) {
       proto[ci] = mergeGroup(g, 'gondola');
     }
     const g = new THREE.Group(); g.name = 'live-gondola'; scene.add(g);
-    g.add(proto[ci].clone()); g.add(new THREE.Mesh(glassG, m.glass));
+    gInst.add(proto[ci], g); gInst.add(glassP, g);
     if (!LOW) { const pg = new THREE.PlaneGeometry(0.42, 0.3), uv = pg.attributes.uv, u0 = (i % 4) / 4, v0 = 1 - (Math.floor(i / 4) + 1) / 4; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / 4, v0 + uv.getY(k) / 4); for (const sx of [-1, 1]) g.add(put(new THREE.Mesh(pg, numM), { position: V(sx * (DX + 0.1), -0.4, 0), rotation: new THREE.Euler(0, sx * Math.PI / 2, 0) })); }
     if (i === 0) for (const [sx, sz, yaw] of [[-0.45, 0.66, Math.PI], [0.45, 0.66, Math.PI], [-0.45, -0.66, 0], [0.45, -0.66, 0]]) seats.push(seatAnchor(g, sx, -s3 * HR + 0.56, sz, yaw));
     gond.push(g);
   }
+  gInst.build(scene);
   const lamp = bulbs(Array.from({ length: N }, () => V(0, 0, 0)), 1.0, '#fff3c8'); lamp.name = 'live-gondola-lamps'; scene.add(lamp);
   const out = { id: 'fw', name: '대관람차', seats, center: { x: cx, z: cz }, B: 12, RUN: 150 };
   const ang = (now, t0) => spinAngle(runU(out, now, t0), out.RUN, 5, 1);
@@ -513,7 +550,7 @@ export function ferris(add, scene, cx, cz) {
     pose(now, t0) {
       const a = ang(now, t0); wheel.rotation.x = a;
       for (let i = 0; i < N; i++) { const b = (i / N) * TAU - a; gond[i].position.set(cx, HY - Math.cos(b) * R - 1.62, cz + Math.sin(b) * R); gond[i].rotation.x = Math.sin(now / 1000 * 0.8 + i) * 0.02; lp.setXYZ(i, cx, gond[i].position.y + s3 * HR + 0.5, gond[i].position.z); }
-      lp.needsUpdate = true;
+      lp.needsUpdate = true; gInst.sync();
     },
     update() { lights.material.opacity = 0.3 + 0.7 * NOW.lamp; lamp.material.opacity = 0.2 + 0.8 * NOW.lamp; },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },

@@ -12,7 +12,9 @@ const KN = 'epw.name', KL = 'epw.look', KM = 'epw.mic';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 export const savedLook = () => decode(ls.get(KL));
 // 마이크: 처음부터 켠 상태(끈 적이 있으면 그대로 끔)
-export const micPref = () => ls.get(KM) !== '0';
+// 처음엔 PC 는 마이크 켬, 휴대폰·태블릿은 끔(마이크를 열면 OS 가 통화 소리 모드로 바꿔 볼륨이 통화 볼륨이 됨). 한 번 고르면 그 값
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const micPref = () => { const v = ls.get(KM); return v == null || v === '' ? !TOUCH : v !== '0'; };
 export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 

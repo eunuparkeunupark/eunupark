@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Q } from './quality.js';
 import { mk, lit, at } from './gfx.js';
+import { offer, withdraw } from './lightpool.js';
 
 const H = 8; // 탑 높이
 
@@ -52,8 +53,6 @@ export function buildFlood(scene, statics, venues, mobile) {
   });
   const haloMat = new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const halos = heads.map((p) => { const s = new THREE.Sprite(haloMat); s.position.copy(p); s.scale.setScalar(3.2); s.visible = false; scene.add(s); return s; });
-  const lights = [];
-  for (let i = 0; i < Q.flood; i++) { const l = new THREE.PointLight('#fff0d4', 0, 34, 1.1); l.position.set(0, -50, 0); scene.add(l); lights.push(l); }
   const centers = venues.map((v) => ({ x: (v.x0 + v.x1) / 2, z: (v.z0 + v.z1) / 2 }));
   let at0 = -9, was = -1;
   return {
@@ -68,7 +67,7 @@ export function buildFlood(scene, statics, venues, mobile) {
       if (t - at0 > 0.5 || !k) {
         at0 = t;
         const near = k ? [...centers].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : [];
-        lights.forEach((l, i) => { const c = near[i]; if (c) l.position.set(c.x, 7, c.z); l.intensity = c ? k * 90 : 0; });
+        withdraw('flood:'); for (let i = 0; i < Q.flood && i < near.length; i++) offer('flood:' + i, near[i].x, 7, near[i].z, '#fff0d4', k * 90, 34, 1.1, 1.5);
       }
     },
   };

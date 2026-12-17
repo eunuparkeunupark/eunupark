@@ -14,6 +14,7 @@ import { Q } from './quality.js';
 import { lotMid } from './lots.js';
 import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox } from './bkit.js';
 import { mesh as sdfMesh, smin, ss, ellipsoid } from './sdf.js';
+import { offer, withdraw } from './lightpool.js';
 
 const W = 21, D = 25, H = 14, F2 = 5.0, IW = W - 0.46, IB = -D + 0.46, SW = 3.0, SIDE_Z = -4, CE = H - 1.4;
 const TR = 1.25, TD = 2.6, T0 = -11, NT = 4; // 책장계단: 단 높이·깊이·첫 단 앞, 단 수(맨 위 = 2층 높이)
@@ -394,8 +395,7 @@ export function buildLibrary(statics, scene) {
   };
   out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.ground = libGround;
   // 가까울 때만 켜는 주황 실제 빛(개수는 늘 같게, 세기만)
-  const lights = [];
-  if (Q.lamps > 0) for (const [lx, y, lz] of [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]]) { const l = new THREE.PointLight('#ffa654', 0, 22, 1.5); const w = Fm.toW(lx, lz); l.position.set(w.x, y, w.z); scene.add(l); lights.push(l); }
+  const lights = [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]].map(([lx, y, lz]) => { const w = Fm.toW(lx, lz); return { x: w.x, y, z: w.z }; }); // lightpool.js 후보
   let open = 0;
   out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - LIB.x, cz - LIBC.z) < 100; };
   out.update = (t, dt, P) => {
@@ -403,7 +403,7 @@ export function buildLibrary(statics, scene) {
     open += (want - open) * Math.min(1, dt * 5);
     for (const { L: lf, s } of ex.leaves) lf.position.x = s * (DOOR / 2 + open * (DOOR - 0.15));
     gm.opacity = 0.7 + 0.3 * (NOW.night || 0);
-    const near = room.visible && P && Math.hypot(P.x - LIB.x, P.z - LIBC.z) < 30; for (const l of lights) l.intensity = near ? 16 : 0;
+    const near = room.visible && P && Math.hypot(P.x - LIB.x, P.z - LIBC.z) < 30; lights.forEach((l, i) => offer('lib:' + i, l.x, l.y, l.z, '#ffa654', near ? 16 : 0, 22, 1.5, 3));
   };
   return out;
 }

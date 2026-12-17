@@ -39,8 +39,10 @@ const NPC_LOOKS = [
 // Folk 에 옷을 입히고 부위별(몸·팔·발)로 합친 가벼운 사람: 메시 5개(색은 정점 색으로, 머리 명암 같은 원래 정점 색은 곱함)
 // 행인은 멀리서 보는 사람이라 합친 메시를 칸 묶기로 줄인다(약 1/8). 같은 코디끼리는 줄인 메시를 같이 쓴다
 const NPC_GEO = new Map(), NPC_CELL = 0.014;
+// 코디 하나를 처음 만들 때 옷 SDF 메시를 짓느라 수십~수백 ms 멈춘다: 휴대폰은 코디 8가지만 돌려 쓴다
+const NPC_KINDS = Q.touch ? 8 : NPC_LOOKS.length;
 function makeNPC(seed) {
-  const h = Math.imul(seed + 7, 2654435761) >>> 0, li = h % NPC_LOOKS.length, look = NPC_LOOKS[li];
+  const h = Math.imul(seed + 7, 2654435761) >>> 0, li = h % NPC_KINDS, look = NPC_LOOKS[li];
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   f.head.position.y = 0.62;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
@@ -162,7 +164,9 @@ export function createStreet({ scene, city, mobile }) {
   for (let i = 0; i < N; i++) todo.push(() => addPerson(i));
   // 점원(PC): 카운터 뒤를 천천히 오간다
   if (Q.clerks) shops.forEach((d, k) => todo.push(() => { const n = makeNPC(500 + k); scene.add(n.g); clerks.push({ ...n, d, k }); }));
-  if (todo.length) todo.shift()();
+  // 첫 행인을 바로 만들던 것(약 1초, 옷 SDF)은 없앴다: 재질만 미리 컴파일되도록 보이지 않는 삼각형 하나를 둔다
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -60, 0, 0.01, -60, 0, 0, -60, 0.01], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    const m = new THREE.Mesh(g, npcMat); m.castShadow = true; m.frustumCulled = false; scene.add(m); }
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return { people,
     update(t, dt, cam) {

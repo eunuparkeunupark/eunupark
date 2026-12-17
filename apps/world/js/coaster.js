@@ -7,7 +7,7 @@ import { NOW } from './daytime.js';
 import { M, tex } from './bkit.js';
 import { flumeSpeeds3, rideSpeeds, LANE, FLUME } from './coasterpath.js';
 import { flumePts, redPts, bluePts, amSurface, POS } from './amlayout.js';
-import { put, mats, rod, seatAnchor, bulbs, fontTex, LOW, Rods, mergeGroup, bucketSeat, harnessK, OPEN, runU, elapsed, timeTable } from './rides.js';
+import { put, mats, rod, seatAnchor, bulbs, fontTex, LOW, Rods, mergeGroup, Instancer, bucketSeat, harnessK, OPEN, runU, elapsed, timeTable } from './rides.js';
 import { createSplash } from './splash.js';
 import { trackFrames } from './trackframe.js';
 
@@ -199,15 +199,16 @@ function makeCoaster(add, scene, o) {
   };
   const harnessProto = (() => { const tmpG = new THREE.Group(); const s = bucketSeat(tmpG, m, { foot: false }); const h = s.harness; s.g.remove(h); h.position.set(0, 0, 0); const wrap = new THREE.Group(); wrap.add(h); return mergeGroup(wrap, 'harness'); })();
   const protoF = carProto(true), protoC = carProto(false);
-  const cars = [], seats = [], harness = [];
+  const cars = [], seats = [], harness = [], inst = new Instancer('live-cars');
   for (let c = 0; c < NC; c++) {
-    const g = new THREE.Group(); g.name = 'live-car'; scene.add(g); g.add((c ? protoC : protoF).clone());
+    const g = new THREE.Group(); g.name = 'live-car'; scene.add(g); inst.add(c ? protoC : protoF, g);
     for (const [sx, sz] of SEATS) {
-      const h = harnessProto.clone(); h.position.set(sx, 0.75 + 0.96, sz - 0.2); g.add(h); harness.push(h);
+      const h = new THREE.Object3D(); h.position.set(sx, 0.75 + 0.96, sz - 0.2); g.add(h); harness.push(h); inst.add(harnessProto, h);
       seats.push(seatAnchor(g, sx, 0.75, sz + 0.02, 0));
     }
     cars.push(g);
   }
+  inst.build(scene);
   const fP = V(0, 0, 0), fU = V(0, 0, 0);
   const out = { id: o.id, name: o.name, seats, center: { x: o.x, z: 42 }, B: o.B, RUN: tab.total, colliders, rects, K, TOP: Math.max(...P.map((p) => p.y)), VMAX: Math.max(...K.v) };
   const front = (now, t0) => { const u = runU(out, now, t0); return u == null ? S0 : tab.sAt(T0 + u); };
@@ -218,6 +219,7 @@ function makeCoaster(add, scene, o) {
       const f = front(now, t0);
       cars.forEach((g, c) => { K.frameAt(f - 1.35 - c * CAR, g.position, g.quaternion, fU); g.position.addScaledVector(fU, -1.1); });
       const k = harnessK(out, now, t0); for (const h of harness) h.rotation.x = OPEN * (1 - k);
+      inst.sync();
     },
     update(now, dt, cam, snd, riding, t0) {
       sgM.opacity = 0.55 + 0.45 * NOW.lamp;
@@ -358,12 +360,13 @@ export function flume(add, scene) {
     for (const z of [1.1, 0.4, -0.3, -1.0]) { bg.add(put(mk(new THREE.BoxGeometry(1.2, 0.1, 0.36), inM), { position: V(0, -0.05, z) })); bg.add(put(mk(new THREE.BoxGeometry(1.2, 0.4, 0.07), inM), { position: V(0, 0.15, z - 0.22) })); rod(bg, V(-0.5, 0.35, z + 0.3), V(0.5, 0.35, z + 0.3), 0.03, m.steel, 6); }
     return mergeGroup(root, 'boat');
   })();
-  const boats = [], seats = [];
+  const boats = [], seats = [], bInst = new Instancer('live-boats');
   for (let b = 0; b < NB; b++) {
-    const bg = new THREE.Group(); bg.name = 'live-boat'; scene.add(bg); bg.add(boatProto.clone());
+    const bg = new THREE.Group(); bg.name = 'live-boat'; scene.add(bg); bInst.add(boatProto, bg);
     for (const z of [1.1, 0.4, -0.3, -1.0]) seats.push(seatAnchor(bg, 0, 0.34, z - 0.02, 0));
     boats.push({ g: bg, last: S0, sprayT: 0 });
   }
+  bInst.build(scene);
   const splash = createSplash(scene, LOW);
   // 낙하 끝(물보라 자리)과 세기: 낙하 높이 / 33
   const drops = [];
@@ -387,6 +390,7 @@ export function flume(add, scene) {
         B2.g.visible = true;
         const dd = d ?? S0; K.frameAt(dd, B2.g.position, B2.g.quaternion); if (low(tab.idx(dd))) B2.g.position.y += Math.sin(now / 500 + b) * 0.03 - 0.04;
       }
+      bInst.sync();
     },
     update(now, dt, cam, snd, riding, ss) {
       waterT.offset.y -= dt * 1.4; dLights.material.opacity = 0.35 + 0.65 * NOW.lamp;
