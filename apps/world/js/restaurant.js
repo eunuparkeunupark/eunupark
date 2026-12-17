@@ -19,9 +19,10 @@ import { Q } from './quality.js';
 import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
 import { offer, withdraw } from './lightpool.js';
+import { lotMid } from './lots.js';
 
-export const RS = { x: 45, Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
-export const REST_SPAN = [RS.x - 16, RS.x + 16]; // city.js 가 북쪽 줄에서 비우는 x 범위
+export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
+export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
 const { W, D, H, CEIL } = RS;
 const LI = 0.03; // 겉벽을 구획 경계에서 안쪽으로(옆 건물과 같은 평면 겹침 방지)
 const DX = -11.25, DWH = 1.2, DH = 3.6; // 문 가운데·반폭·높이
@@ -646,7 +647,7 @@ function glowPoints(list, size, opacity) {
 
 // ── 웨이터 길: 대기 자리 → 뒤 통로 → 테이블 사이 세로 통로 → 테이블 대각선 자리 ──
 const STATION = { x: 13.3, z: -15.2 }, LANE = -13.9, WSPD = 1.3;
-const COOK = (typeof location !== 'undefined' && /[?&]rsfast/.test(location.search)) ? 10000 : 5 * 60000;
+const COOK = 0; // 주문하면 바로: 웨이터가 주문을 받고 돌아가자마자 패스에서 요리를 들고 옴
 function wRoute(ti) {
   const [cx, cz] = TABLES[ti], sx = cx < 10 ? 1 : -1, ax = cx + sx * 4.125, stand = { x: cx + sx * 1.15, z: cz - 1.15 };
   const pts = [STATION, { x: STATION.x, z: LANE }, { x: ax, z: LANE }, { x: ax, z: stand.z }, stand];

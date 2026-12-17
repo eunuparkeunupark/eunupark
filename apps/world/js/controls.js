@@ -1,6 +1,13 @@
 // 입력: 키보드·마우스(PC)와 조이스틱·버튼·드래그(모바일)를 한 모양으로 모은다.
 // PC: WASD/화살표 이동, 마우스 시점(클릭하면 포인터 락, 마인크래프트처럼 마우스만 움직여도 돈다. Esc 로 풀림), 클릭 Hit(농구에서는 누르고 있다가 놓으면 슛), Q/E 크로스오버·훅, Space 점프, Shift 앉기(복싱에서는 누르고 있으면 가드), Tab 시점 전환(뒤 → 앞 → 1인칭), C 박수(콘서트장), M 마이크, N 지도, F 전체화면, Enter 채팅(I 는 설정 창, settings.js).
 import { prefs } from './settings.js';
+// 한글 입력 상태에서는 e.key 가 'ㅔ'·'Process' 로 와서 단축키(P·WASD·E…)가 안 먹는다: 입력칸이 아니면 물리 키(e.code) 글자로 바꿔 둔다(모든 keydown/keyup 처리기가 같은 이벤트 객체를 봄)
+const fixKey = (e) => {
+  const m = /^Key([A-Z])$/.exec(e.code || ''); if (!m || /^[a-z]$/i.test(e.key)) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '') || e.target?.isContentEditable) return;
+  try { Object.defineProperty(e, 'key', { value: e.shiftKey ? m[1] : m[1].toLowerCase() }); } catch { /* */ }
+};
+addEventListener('keydown', fixKey, true); addEventListener('keyup', fixKey, true);
 export function createControls({ canvas, touchRoot, on }) {
   const keys = new Set();
   const I = { mx: 0, mz: 0, yaw: 0, pitch: 0, typing: false, touch: false, locked: false, px: -1, py: -1 }; // px·py: 마지막 포인터 자리(책상 게임 조준)

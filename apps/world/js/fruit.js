@@ -230,11 +230,14 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
       if (f.bites >= BITES) remove(id);
       return true;
     },
+    // 든 물건을 없앤다(도서관에서 다른 책으로 바꿀 때)
+    discard(id) { if (!fruits.has(id)) return; remove(id); net.broadcast({ t: 'fruit', a: 'rm', id }); },
     edible(f) { return f && !NOT_EDIBLE(f.kind); },
     onMessage(uid, m) {
       if (m.a === 'shake' && trees[m.i]) shake(m.i, m.d?.[0] || 1, m.d?.[1] || 0);
       else if (m.a === 'drop' && trees[m.i] && typeof m.id === 'string' && KIND_OF[trees[m.i].userData.kind]) { const f = drop(m.i, m.id, KIND_OF[trees[m.i].userData.kind]); if (Array.isArray(m.p)) [f.x, f.y, f.z] = m.p; }
-      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && (/^b[qk]:[a-z]+$/.test(m.kind) || SHOP_ITEMS.includes(m.kind)) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
+      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && (/^b[qk]:[a-z_]+$/.test(m.kind) || SHOP_ITEMS.includes(m.kind)) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
+      else if (m.a === 'rm') { const f = fruits.get(m.id); if (f && f.hold === uid) remove(m.id); }
       else if (m.a === 'pick') { const f = fruits.get(m.id); if (f) { f.hold = uid; f.fly = false; } }
       else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) { const f = fruits.get(m.id); if (f) { f.hold = null; f.fly = true; f.mine = false; f.age = 0; f.b = 0; [f.x, f.y, f.z] = m.p; [f.vx, f.vy, f.vz] = m.v; } }
       else if (m.a === 'eat') { const f = fruits.get(m.id); if (f) { f.bites = m.n | 0; crunch(f.g.position.x, f.g.position.y, f.g.position.z); if (f.bites >= BITES) remove(m.id); } }

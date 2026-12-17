@@ -134,7 +134,7 @@ export function flatten(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map();
   group.traverse((o) => {
-    if (!o.isMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    if (!o.isMesh || o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) g.deleteAttribute(n);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -145,8 +145,8 @@ export function flatten(group) {
   });
   const out = new THREE.Group();
   for (const [m, list] of by) { const me = new THREE.Mesh(mergeGeometries(list, false), m); me.castShadow = false; me.receiveShadow = false; me.renderOrder = list[0].userData?.ro || 0; out.add(me); }
-  // 셰이더가 붙은 것은 그대로 옮긴다
-  const keep = []; group.traverse((o) => { if (o.isMesh && o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) keep.push(o); });
+  // 셰이더가 붙은 것·인스턴스 메시(합치면 하나만 남음)는 그대로 옮긴다
+  const keep = []; group.traverse((o) => { if (o.isMesh && (o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) keep.push(o); });
   for (const o of keep) { const wp = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
   return out;
 }

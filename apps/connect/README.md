@@ -1,21 +1,23 @@
 # Connect
 
-사진·영상·음악·아티클·일기(Post)를 올리는 SNS. 옛 **Diary** 를 합쳐서 만들었다(diary.eunupark.com 은 여기로 넘어온다).
+사진·영상·음악·섞어 올리기(Mixed)·글(Post)을 올리는 SNS. 옛 **Diary** 를 합쳐서 만들었다(diary.eunupark.com 은 여기로 넘어온다).
 **서버 없음**: Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore. Cloud Storage(Blaze 요금제 필요)는 쓰지 않는다.
 
 - 데이터·규칙은 Diary 쪽(`diary_*` 컬렉션)을 그대로 쓴다. 공개범위·팔로우·알림·카운터 검사가 이미 규칙에 있고, Storage 없이 사진이 돌아가서다.
-- 화면은 Connect 쪽: 둥근 masonry 그리드, 글 카드 그라데이션, 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
+- 화면은 Connect 쪽: 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
 
 ## 화면
-- **홈** `#/` – Following(팔로우한 사람 + 나) / Discover(공개 글) 그리드. 위 칩 `ALL · Photo · Video · Music · Article · Post` 로 거름.
-- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts·followers·following(누르면 목록), Follow / Edit profile, `Posts`(그리드) / `Calendar`(월 달력) 탭.
+- **홈** `#/` – Following(팔로우한 사람 + 나) / Discover(공개 글) 그리드. 위 칩 `ALL · Mixed · Photo · Video · Music · Post` 로 거름(옛 Article 은 ALL 에만).
+- **검색** `#/search?q=` – 위 가운데 검색창. 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
+- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts·followers·following(누르면 목록), Follow / Edit profile, 그리드 / 달력 아이콘 두 개(배경 없음).
 - **글** `#/e/:id` – #N · 날짜 · 제목 · 종류 배지 · 내용 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
-- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. Diary 의 쓰기 카드에 종류 버튼 `Post · Photo · Video · Music · Article`(고친 뒤엔 종류를 못 바꿈).
-  - Post: 제목·기분(5단계)·사진 3칸·본문(옛 Diary 일기)
-  - Photo: 사진 1~10장(첫 장이 커버), 끌어 놓기 가능
-  - Video: 영상 1개(≤30MB), 포스터는 브라우저에서 첫 장면으로
-  - Music: 음원 1개(≤15MB) + 커버(선택)
-  - Article: Connect 의 편집기(큰 제목, 글꼴·크기·굵게·색 툴바, 줄마다 사진 왼쪽/오른쪽, `+` 줄 추가)
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류 버튼 `Mixed · Photo · Video · Music · Post`(고친 뒤엔 종류를 못 바꿈). 기분 고르기는 없앴다.
+  - Mixed: 사진·영상·음악을 섞어 1~10개(영상·음악 합계 ≤30MB), 끌어 놓기·‹ › 순서 바꾸기, 제목 선택
+  - Photo: 사진 1~10장(첫 장이 커버). 비어 있으면 영상 칸 같은 큰 칸 하나
+  - Photo·Mixed 캡션: `All`(모두 같은 캡션 = body) / `Each`(사진·항목마다 `caps`)
+  - Video: 영상 1개(≤30MB), 포스터는 브라우저에서 첫 장면으로 / Music: 음원 1개(≤15MB) + 커버(선택). 캡션 칸은 작게
+  - Post: 제목(없어도 됨, 트위터처럼 제목 없이 올라감)·파일 하나(Add file, 아무 형식 ≤30MB: 사진이면 사진, 그 밖은 `media` 조각 + 받기 버튼)·본문
+  - 옛 Article(옛 Connect 편집기)은 새로 못 쓰고, 예전 글을 고칠 때만 그 편집기가 열린다
 - **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned). Friends = 서로 팔로우.
 - **알림** – 좋아요·댓글·팔로우(오른쪽 위 종).
 
@@ -29,11 +31,12 @@ public/   index.html, styles.css, app.js(라우터·화면·그리드), composer
 diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
 diary_usernames/{username}   { uid }
 diary_follows/{a_b}          follower, followee, createdAt
-diary_entries/{id}           uid, seq, date, type(post|photo|video|music|article, 없으면 post), title, mood(post 만 1~5),
-                             thumbs[], w, h, body, blocks(article), media(video/music: mime,size,parts,dur),
+diary_entries/{id}           uid, seq, date, type(mixed|photo|video|music|post|article, 없으면 post), title(post·mixed 는 빈 값 가능), mood(옛 일기만 1~5, 새 글 0),
+                             thumbs[], w, h, body, caps(photo·mixed 항목별 캡션), blocks(article),
+                             media(video/music/post 파일: mime,size,parts,dur,name), items(mixed: [{k:'p'}|{k:'v'|'a',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
                              visibility, likes, views, comments, createdAt
   /photos/{0..9}             { data }   원본(압축) 사진
-  /media/{0..44}             { data }   영상·음원 base64 조각(조각당 원본 700KB)
+  /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
   /likes/{uid}  /comments/{id}  /views/{uid}
 diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 ```

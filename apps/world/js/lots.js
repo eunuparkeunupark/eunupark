@@ -5,15 +5,16 @@ import { PARK } from './map.js';
 export const FRONT_X = PARK.x1 + 24.5, FRONT_Z = PARK.z1 + 24.5; // 빌딩 앞면(인도 5 + 차도 14 + 인도 5 + 0.5)
 export const ROW = { N: [-170, 170], S: [-170, 170], W: [-FRONT_Z, FRONT_Z], E: [-FRONT_Z, FRONT_Z] };
 export const LOTS = [ // 직접 만든 건물은 모두 북쪽 줄(의회 State House 를 가운데로), 서·동은 기본 건물, 남쪽은 놀이공원 통로
-  { side: 'N', id: 'library', a: -142, b: -100 }, // 도서관 42m
-  { side: 'N', id: 'bowling', a: -100, b: -72 },
-  { side: 'N', id: 'florist', a: -64, b: -52 },
-  { side: 'N', id: 'cafe', a: -52, b: -32 },
-  { side: 'N', id: 'state', a: -23, b: 23 },
-  { side: 'N', id: 'restaurant', a: 30, b: 60 },
-  { side: 'N', id: 'spa', a: 64, b: 100 }, // KOREAN SPA(spa.js), 36m
-  { side: 'N', id: 'aquarium', a: 100, b: 135 }, // 아쿠아리움 35m
-  { side: 'N', id: 'workshop', a: 135, b: 155 },
+  // 북쪽 줄 -141.5..144.5 는 직접 만든 건물만 틈 없이(일반 건물 없음): 서 → 동
+  { side: 'N', id: 'library', a: -141.5, b: -99.5 }, // 도서관 42m
+  { side: 'N', id: 'bowling', a: -99.5, b: -71.5 }, // 28m
+  { side: 'N', id: 'workshop', a: -71.5, b: -51.5 }, // 공방 20m
+  { side: 'N', id: 'cafe', a: -51.5, b: -31.5 }, // 카페 20m
+  { side: 'N', id: 'state', a: -31.5, b: 31.5 }, // State House 63m(가운데 x 0)
+  { side: 'N', id: 'restaurant', a: 31.5, b: 61.5 }, // 30m
+  { side: 'N', id: 'spa', a: 61.5, b: 97.5 }, // KOREAN SPA(spa.js), 36m
+  { side: 'N', id: 'aquarium', a: 97.5, b: 132.5 }, // 아쿠아리움 35m
+  { side: 'N', id: 'florist', a: 132.5, b: 144.5 }, // 꽃집 12m
   { side: 'E', id: 'church', a: -53, b: -39 },
   { side: 'S', id: 'amuse', a: -11, b: 11 }, // 놀이공원 통로(amuse.js, 공원 남쪽): 건물 없이 뚫린 길
 ];
