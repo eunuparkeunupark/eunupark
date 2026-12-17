@@ -699,7 +699,7 @@ export function buildRestaurant(statics, scene) {
   out.inside = (x, z) => { const L = toL(x, z); return L.lz < -0.6 && L.lz > -D && Math.abs(L.lx) < W; };
   out.camBox = (x, z) => out.inside(x, z) ? { ...rectW(-(W - 0.65), W - 0.65, -(D - 0.6), -0.8), ceil: CEIL - 0.5 } : null;
   let near = true, ft = 0;
-  out.showNear = (cx, cz) => { const d = Math.hypot(cx - RS.x, cz - (RS.Z0 - D / 2)); near = d < 45; room.visible = d < 160; };
+  out.showNear = (cx, cz) => { const d = Math.hypot(cx - RS.x, cz - (RS.Z0 - D / 2)); near = d < 45; room.visible = d < (Q.view ? Math.min(Q.view, 100) : 160); };
   // 요리사: Date.now() 9초 걸음마다 다음 자리로(걸어가서 젓기·썰기·접시 올리기)
   const SPOT = CHEF_SPOTS;
   function chefTick(dt, now) {

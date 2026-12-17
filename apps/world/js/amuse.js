@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries as mergeGeos } from 'three/addons/BufferGeometryUtils.js';
 import { mk } from './gfx.js';
 import { NOW } from './daytime.js';
+import { Q } from './quality.js';
 import { M, tex } from './bkit.js';
 import { CITY_WALK } from './aquarium.js';
 import { AM, PASS, inRR, rrPath, POS, SHOPS, BUILD, DECKS, deckAt } from './amlayout.js';
@@ -23,6 +24,7 @@ const TAU = Math.PI * 2;
 const NAMES = { co: 'Roller coaster', cb: 'Blue coaster', ca: 'Carousel', vk: 'Viking', fw: 'Ferris wheel', dt: 'Gyro drop', lf: 'Log flume' };
 
 export function buildAmuse(statics, scene) {
+  const before = new Set(scene.children);
   const m = mats(), colliders = [], rects = [], seats = [], labels = [];
   const st = new THREE.Group(); statics.add(st);
   const add = (o) => (st.add(o), o);
@@ -387,8 +389,29 @@ export function buildAmuse(statics, scene) {
   out.camBox = (x, z) => scary.camBox(x, z);
   let fxSnd = null, farT = 0, signT = 0;
   out.setFx = (o) => { fxSnd = o.sound; };
+  // 거리 숨기기: 놀이공원이 장면에 바로 올린 움직이는 물체(기구·차·전구…)는 bake·칸 스트리밍 밖이라 어디서나 그려졌다.
+  // 물체마다 감싸는 그룹을 두고, 카메라가 (보는 거리 + 물체 반지름) 밖이면 그룹째 숨긴다. 빛·폭죽·선로처럼 큰 것은 그대로
+  const culls = [];
+  {
+    const bx = new THREE.Box3(), wp = V(0, 0, 0), bs = new THREE.Sphere(), VIEW = Q.view || 300;
+    for (const o of [...scene.children]) {
+      if (before.has(o) || o.isLight || o.name === 'live-fireworks') continue;
+      let light = false; o.traverse((q) => { if (q.isLight) light = true; }); if (light) continue;
+      o.updateMatrixWorld(true); bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getBoundingSphere(bs);
+      if (bs.radius > 70) continue; // 선로·울타리 같은 큰 것
+      const w = new THREE.Group(); w.name = 'cull-' + (o.name || 'am'); scene.remove(o); w.add(o); scene.add(w);
+      culls.push({ w, o, off: bs.center.clone().sub(o.getWorldPosition(wp)), r: bs.radius, lim: VIEW + bs.radius + (bs.radius > 20 ? 120 : 0) });
+    }
+  }
+  let cullT = 1;
+  const cullTick = (cam, dt) => {
+    if ((cullT += dt) < 0.3) return; cullT = 0;
+    const wp = V(0, 0, 0);
+    for (const c of culls) { c.o.getWorldPosition(wp).add(c.off); const v = wp.distanceTo(cam) < c.lim; if (c.w.visible !== v) c.w.visible = v; }
+  };
   out.showNear = () => {};
   out.tick = (t, dt, P, cam, riderSit, camera) => {
+    cullTick(cam, dt);
     const now = Date.now(), far = cam.x < 60;
     const inside = cam.x > AM.x0 - 20 && cam.x < AM.x1 + 20 && cam.z > AM.z0 - 20 && cam.z < AM.z1 + 20;
     if (camera) fireworks.update(now, camera, fxSnd);

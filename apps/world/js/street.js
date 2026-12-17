@@ -7,7 +7,7 @@ import { NOW } from './daytime.js';
 import { makeFolk, stride } from './v/folk.js';
 import { dress } from './look.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { rng } from './gfx.js';
+import { rng, simplify } from './gfx.js';
 import { STREET, SIG_T } from './city.js';
 
 const S = 2.0;
@@ -37,19 +37,22 @@ const NPC_LOOKS = [
   { hs: 8, hc: 4, fr: 1, ln: 1, top: 7, tc: 2, bot: 1, bc: 6 },
 ];
 // Folk 에 옷을 입히고 부위별(몸·팔·발)로 합친 가벼운 사람: 메시 5개(색은 정점 색으로, 머리 명암 같은 원래 정점 색은 곱함)
+// 행인은 멀리서 보는 사람이라 합친 메시를 칸 묶기로 줄인다(약 1/8). 같은 코디끼리는 줄인 메시를 같이 쓴다
+const NPC_GEO = new Map(), NPC_CELL = 0.014;
 function makeNPC(seed) {
-  const h = Math.imul(seed + 7, 2654435761) >>> 0, look = NPC_LOOKS[h % NPC_LOOKS.length];
+  const h = Math.imul(seed + 7, 2654435761) >>> 0, li = h % NPC_LOOKS.length, look = NPC_LOOKS[li];
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   f.head.position.y = 0.62;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
   dress(f, look);
   f.root.updateMatrixWorld(true);
-  const bake = (part, skip) => {
+  const bake = (part, skip, ck) => {
+    const cached = NPC_GEO.get(li + ':' + ck);
     const inv = new THREE.Matrix4().copy(part.matrixWorld).invert(), list = [], drop = [];
     part.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) return;
       for (let p = o; p && p !== part; p = p.parent) if (skip.includes(p) || !p.visible) return;
-      if (!o.visible) { drop.push(o); return; }
+      if (!o.visible || cached) { drop.push(o); return; }
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       const vc = o.material.vertexColors && g.attributes.color ? g.attributes.color : null;
       for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
@@ -60,9 +63,10 @@ function makeNPC(seed) {
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); list.push(g); drop.push(o);
     });
     for (const o of drop) o.parent.remove(o);
-    if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), npcMat); m.castShadow = true; part.add(m); }
+    const geo = cached || (list.length ? simplify(mergeGeometries(list), NPC_CELL) : null);
+    if (geo) { NPC_GEO.set(li + ':' + ck, geo); const m = new THREE.Mesh(geo, npcMat); m.castShadow = true; part.add(m); }
   };
-  bake(f.body, [f.armL, f.armR]); bake(f.armL, []); bake(f.armR, []);
+  bake(f.body, [f.armL, f.armR], 'b'); bake(f.armL, [], 'l'); bake(f.armR, [], 'r');
   for (const ft of [f.footL, f.footR]) { // 발은 메시 하나라 색만 입혀 공용 재질로
     const g = ft.geometry.clone(), c = ft.material.color, arr = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
@@ -151,12 +155,17 @@ export function createStreet({ scene, city, mobile }) {
   }
 
   const N = Q.people, people = [], FAR = Q.view || 140;
-  for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
+  // 행인·점원은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
+  const clerks = [], todo = [];
+  const addPerson = (i) => { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); };
+  for (let i = 0; i < N; i++) todo.push(() => addPerson(i));
   // 점원(PC): 카운터 뒤를 천천히 오간다
-  const clerks = !Q.clerks ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
+  if (Q.clerks) shops.forEach((d, k) => todo.push(() => { const n = makeNPC(500 + k); scene.add(n.g); clerks.push({ ...n, d, k }); }));
+  if (todo.length) todo.shift()();
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return { people,
     update(t, dt, cam) {
+      if (todo.length) todo.shift()();
       const now = Date.now() / 1000;
       for (const d of doors) d.want = 0;
       for (const p of people) {

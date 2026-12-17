@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { Q } from './quality.js';
-import { blobMesh } from './gfx.js';
+import { blobMesh, simplify } from './gfx.js';
 import { makeCan } from './cat.js';
 import { BB, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
@@ -33,11 +33,37 @@ const swellMat = new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#
 export const SWELL_PARTS = Object.keys(SWELL);
 // look: 꾸미기(look.js, 객체나 10자리 문자열(옛 7·9자리도)). 없으면 seed 로 정해지는 기본 모양
 const toLook = (l, seed) => (typeof l === 'string' ? decode(l) : l ? normLook(l) : null) || defaultLook(seed);
+// 멀리 있는 사람은 촘촘한 옷·머리 메시를 줄인 것으로 바꿔 그린다(main.js 가 매 프레임 avatarLOD). 줄인 메시는 원본마다 캐시
+const AVS = new Set(), LOD_FAR = 13, LOD_TRI = 1500;
+const lodTmp = new THREE.Vector3(), lodTmp2 = new THREE.Vector3();
+let lodAt = 0;
+export function avatarLOD(scene, cam, now = performance.now()) {
+  if (now - lodAt < 250) return; lodAt = now;
+  let budget = 2; // 한 번에 새로 줄이는 메시 수(끊김 방지)
+  for (const g of AVS) {
+    let top = g; while (top.parent) top = top.parent; if (top !== scene) continue;
+    const far = g.getWorldPosition(lodTmp).distanceTo(cam.getWorldPosition(lodTmp2)) > LOD_FAR;
+    g.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      const u = o.userData; let hi = u.lodHi;
+      if (!hi || (o.geometry !== hi && o.geometry !== u.lodLo)) { // 처음이거나 옷이 바뀜
+        const geo = o.geometry, n = geo.index ? geo.index.count / 3 : (geo.attributes.position?.count || 0) / 3;
+        if (n < LOD_TRI) { u.lodHi = null; return; }
+        hi = u.lodHi = geo; u.lodLo = null;
+      }
+      if (far) {
+        if (!u.lodLo) { if (budget <= 0) return; budget--; if (!hi.boundingSphere) hi.computeBoundingSphere(); u.lodLo = simplify(hi, Math.max(0.004, hi.boundingSphere.radius * 0.05)); }
+        if (o.geometry !== u.lodLo) o.geometry = u.lodLo;
+      } else if (o.geometry !== hi) o.geometry = hi;
+    });
+  }
+}
+
 export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = null } = {}) {
   let look = toLook(look0, seed || handle || name);
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   const g = new THREE.Group();
-  const root = f.root; root.scale.setScalar(S); g.add(root);
+  const root = f.root; root.scale.setScalar(S); g.add(root); AVS.add(g);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const head = f.head, body = f.body;
   const blobM = Q.shadow ? null : blobMesh(0.42); if (blobM) g.add(blobM); // 하: 실그림자 대신 발밑 원판
@@ -519,7 +545,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         }
       });
     },
-    dispose() { label.remove(); g.parent && g.parent.remove(g); },
+    dispose() { AVS.delete(g); label.remove(); g.parent && g.parent.remove(g); },
   };
   return api;
 }

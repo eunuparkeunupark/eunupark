@@ -38,7 +38,14 @@ const tileTex = (base, grout, n = 8, rep = [1, 1], jit = 0.04) => tex(256, 256, 
   for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const c = new THREE.Color(base); c.offsetHSL(0, 0, (r() - 0.5) * jit); x.fillStyle = '#' + c.getHexString(); x.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3); }
 }, rep);
 // 실제 원목: 판재마다 색·결이 다르고, 늦은재(어두운 결)·물관 점·가끔 옹이, 판 이음 홈
+// 그리기가 무거워(결 선 수천 줄) 512 캔버스에 한 번 그려 캐시하고, 쓰는 곳 크기로 늘려 붙인다
+const WOOD = new Map();
 function woodDraw(x, w, h, c0, plank, seed, grainK = 1) {
+  const key = `${c0}|${plank}|${seed}|${grainK}`; let cv = WOOD.get(key);
+  if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 512; woodPaint(cv.getContext('2d'), 512, 512, c0, plank, seed, grainK); WOOD.set(key, cv); }
+  x.drawImage(cv, 0, 0, w, h);
+}
+function woodPaint(x, w, h, c0, plank, seed, grainK = 1) {
   const r = rng(seed), ph = h / plank;
   for (let i = 0; i < plank; i++) {
     const y0 = i * ph, base = new THREE.Color(c0); base.offsetHSL((r() - 0.5) * 0.025, (r() - 0.5) * 0.1, (r() - 0.5) * 0.09);
@@ -52,7 +59,7 @@ function woodDraw(x, w, h, c0, plank, seed, grainK = 1) {
       const off = (k / nL - 0.5) * ph * 1.6, late = k % 3 === 0;
       x.strokeStyle = '#' + (late ? dark : light).getHexString(); x.globalAlpha = late ? 0.22 + r() * 0.2 : 0.08 + r() * 0.08; x.lineWidth = late ? 0.8 + r() * 1.8 : 0.6 + r();
       x.beginPath();
-      for (let xx = -8; xx <= w + 8; xx += 6) {
+      for (let xx = -8; xx <= w + 8; xx += 8) {
         const u = xx / w, archY = arch ? Math.pow(Math.abs(u - 0.5) * 2, 2) * ph * 0.5 * Math.sign(off || 1) : 0;
         const y = cy + off * (1 + (arch ? 0.6 * (1 - Math.abs(u - 0.5) * 2) : 0)) + archY * 0.4 + Math.sin(xx * f1 + ph1 + k * 0.15) * ph * 0.12 + Math.sin(xx * f2 + k) * 1.2;
         xx < 0 ? x.moveTo(xx, y) : x.lineTo(xx, y);
@@ -71,9 +78,9 @@ function woodDraw(x, w, h, c0, plank, seed, grainK = 1) {
     const cut = r() * w; x.fillStyle = 'rgba(30,16,4,.45)'; x.fillRect(cut, y0, 1.6, ph);
   }
   // 바니시 광택 얼룩
-  const r2 = rng(seed + 7); x.globalAlpha = 0.05; for (let k = 0; k < 40; k++) { const gx = r2() * w, gy = r2() * h, rr = 40 + r2() * 160, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, '#fff'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } x.globalAlpha = 1;
+  const r2 = rng(seed + 7); x.globalAlpha = 0.05; for (let k = 0; k < 24; k++) { const gx = r2() * w, gy = r2() * h, rr = 20 + r2() * 80, gg = x.createRadialGradient(gx, gy, 0, gx, gy, rr); gg.addColorStop(0, '#fff'); gg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gg; x.fillRect(gx - rr, gy - rr, rr * 2, rr * 2); } x.globalAlpha = 1;
 }
-const woodTex = (c0, rep, plank = 8, grainK = 1, seed = 3) => tex(1024, 1024, (x, w, h) => woodDraw(x, w, h, c0, plank, plank * 7 + seed, grainK), rep);
+const woodTex = (c0, rep, plank = 8, grainK = 1, seed = 3) => tex(512, 512, (x, w, h) => woodDraw(x, w, h, c0, plank, plank * 7 + seed, grainK), rep);
 // 대리석: 구름 같은 바탕 + 흐릿한 굵은 결 + 또렷한 가는 결(갈라지며 흐름), 판 이음(tiles 칸)
 function marbleTex(base, vein, { rep = [1, 1], tiles = 0, seed = 1, cloud = 0.12, veins = 14, gold = null } = {}) {
   return tex(1024, 1024, (x, w, h) => {

@@ -9,13 +9,13 @@
 // 꽃다발은 fruit.js 의 던지기 물건(kind 'bq:<꽃>')이라 꾹 눌러 던지고, 받은 사람이 클릭으로 주우면 꽃말 카드가 뜬다.
 // 좌표: bkit frame(rot 0): 세계 = (x + lx, Z0 + lz).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
 import { flatten } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
 import { tex, M, box, cyl, plane, textTex, frame, rng } from './bkit.js';
 import { makeAvatar } from './avatar.js';
+import { simplify } from './gfx.js';
 
 export const FLOWERS = {
   rose: { n: '장미', lang: '사랑해요', c: '#d81e3a', c2: '#a3122a' },
@@ -61,12 +61,19 @@ const UG = { s: strip(new THREE.SphereGeometry(1, 7, 5)), p: strip(new THREE.Sph
 const FMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _u = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
 function flora() {
-  const list = [], st = [new THREE.Matrix4()];
+  // 조각마다 geometry 를 복제·합치면 느려서(수만 조각) 위치·노멀·색·인덱스 배열에 바로 쓴다
+  let pos = [], nor = [], colA = [], idx = []; const st = [new THREE.Matrix4()], _n3 = new THREE.Matrix3();
   const put = (k, col, m) => {
-    const src = UG[k], g = src.clone(); g.applyMatrix4(m);
-    const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(col);
-    for (let i = 0; i < n; i++) { const sh = k === 'c' ? 1 : 0.72 + 0.28 * (src.attributes.position.getY(i) + 1) / 2; a[i * 3] = _c.r * sh; a[i * 3 + 1] = _c.g * sh; a[i * 3 + 2] = _c.b * sh; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); list.push(g);
+    const src = UG[k], sp = src.attributes.position.array, sn = src.attributes.normal.array, si = src.index.array, base = pos.length / 3, e = m.elements;
+    _n3.getNormalMatrix(m); const ne = _n3.elements; _c.set(col);
+    for (let i = 0; i < sp.length; i += 3) {
+      const x = sp[i], y = sp[i + 1], z = sp[i + 2];
+      pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      const a = sn[i], b = sn[i + 1], c = sn[i + 2], nx = ne[0] * a + ne[3] * b + ne[6] * c, ny = ne[1] * a + ne[4] * b + ne[7] * c, nz = ne[2] * a + ne[5] * b + ne[8] * c, l = Math.hypot(nx, ny, nz) || 1;
+      nor.push(nx / l, ny / l, nz / l);
+      const sh = k === 'c' ? 1 : 0.72 + 0.28 * (y + 1) / 2; colA.push(_c.r * sh, _c.g * sh, _c.b * sh);
+    }
+    for (let i = 0; i < si.length; i++) idx.push(base + si[i]);
   };
   return {
     push(x, y, z, rx = 0, ry = 0, rz = 0, sc = 1) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.setScalar(sc)); st.push(st.at(-1).clone().multiply(_m)); },
@@ -74,7 +81,12 @@ function flora() {
     pop() { st.pop(); },
     add(k, col, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) { _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(sx, sy, sz)); put(k, col, st.at(-1).clone().multiply(_m)); },
     seg(a, b, r, col) { _d.subVectors(b, a); const L = _d.length(); if (L < 1e-4) return; _q.setFromUnitVectors(_u, _d.normalize()); _m.compose(_p.addVectors(a, b).multiplyScalar(0.5), _q, _s.set(r, L, r)); put('c', col, st.at(-1).clone().multiply(_m)); },
-    geo() { if (!list.length) return null; const g = mergeGeometries(list, false); for (const x of list) x.dispose(); list.length = 0; g.computeBoundingSphere(); return g; },
+    geo() {
+      if (!pos.length) return null; const g = new THREE.BufferGeometry(), n = pos.length / 3;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3));
+      g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      pos = []; nor = []; colA = []; idx = []; g.computeBoundingSphere(); return g;
+    },
     mesh() { const g = this.geo(); if (!g) return new THREE.Group(); const o = new THREE.Mesh(g, FMAT); o.receiveShadow = true; o.matrixAutoUpdate = false; return o; },
   };
 }
@@ -430,7 +442,12 @@ export function buildFlorist(statics, scene) {
   out.inside = Fm.inside; out.camBox = Fm.camBox;
   out.counter = inn.counter; out.Fm = Fm;
   let open = 0;
-  out.showNear = (cx, cz) => { const v = Math.hypot(cx - FL.x, cz - (FL.Z0 - D / 2)) < 80; room.visible = v; if (staff) staff.g.visible = v; };
+  // 바깥 진열대 꽃(수십만 삼각형)은 35m 밖이면 칸 묶기로 줄인 것(꽃 무더기 색 덩어리)으로
+  const foHi = foM.geometry, foLo = foHi ? simplify(foHi, 0.035) : null;
+  out.showNear = (cx, cz) => {
+    const d = Math.hypot(cx - FL.x, cz - (FL.Z0 - D / 2)), v = d < 80; room.visible = v; if (staff) staff.g.visible = v;
+    if (foLo) foM.geometry = d > 35 ? foLo : foHi;
+  };
   let greetAt = 0, waveT = 0;
   out.say = null; // main 이 말풍선 함수를 넣는다
   out.staffHead = (o) => staff.head.getWorldPosition(o);

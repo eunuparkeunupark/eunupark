@@ -82,6 +82,16 @@ export function floor(geo, material, y = 0.01, layer = 0) {
 // 움직이지 않는 물체를 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다(그림자 패스도 같이 줄어든다).
 // name 이 'live' 로 시작하는 것(움직이는 부품)은 그대로 둔다.
 const CELL = 40;
+// 무늬 없는 단색 MeshStandard 재질은 색을 정점 색으로 옮기고 거칠기·금속감·면 음영·면 방향이 같은 것끼리 한 재질로 합친다
+// (재질 수백 개 × 칸 → 그리기 호출이 크게 준다). 나중에 색을 바꾸는 재질은 userData.keep = true 로 빼 둔다
+const PLAIN = new Map();
+const plainKey = (m) => {
+  if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.vertexColors || m.transparent || m.alphaTest || m.userData.keep || m.normalMap || m.roughnessMap || m.aoMap || m.lightMap || m.alphaMap) return null;
+  if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) return null;
+  if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.envMapIntensity !== 1 || !m.depthWrite || m.polygonOffset || !m.fog || !m.toneMapped) return null;
+  return `P${Math.round(m.roughness * 20)}|${Math.round(m.metalness * 20)}|${m.flatShading ? 1 : 0}|${m.side}`;
+};
+const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * 20) / 20, metalness: Math.round(m.metalness * 20) / 20, flatShading: m.flatShading, side: m.side }))); return p; };
 export function bake(root, scene) {
   root.updateMatrixWorld(true);
   const groups = new Map(); const keep = [];
@@ -94,8 +104,9 @@ export function bake(root, scene) {
     // 공간 칸(CELL m)마다 따로 합쳐서 화면 밖·그림자 범위 밖 칸은 통째로 건너뛴다(프러스텀 컬링)
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
-    const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
-    let g = groups.get(key); if (!g) groups.set(key, (g = { m: o.material, cast: o.castShadow, list: [] }));
+    const pk = plainKey(o.material);
+    const key = (pk || o.material.uuid) + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
+    let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk }));
     let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     if (o.matrixWorld.determinant() < 0) { // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
       for (const n of Object.keys(geo.attributes)) { const at = geo.attributes[n], k = at.itemSize, arr = at.array; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const i1 = (t + 1) * k + c, i2 = (t + 2) * k + c, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v; } }
@@ -105,6 +116,7 @@ export function bake(root, scene) {
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
     geo.morphAttributes = {};
     geo.applyMatrix4(o.matrixWorld);
+    if (g.plain) { const cl = o.material.color, n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
     g.list.push(geo);
   });
   const out = new THREE.Group(); out.name = 'baked';
@@ -273,4 +285,47 @@ export function envScale(scene, k) {
     const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
     for (const m of ms) { if (m.envMapIntensity === undefined) continue; if (!envBase.has(m)) envBase.set(m, m.envMapIntensity); m.envMapIntensity = envBase.get(m) * k; }
   });
+}
+
+// 메시 줄이기(정점 묶기): 칸 크기 cell 안의 정점을 하나로 모으고(위치·노멀·색 평균) 납작해진 삼각형을 버린다.
+// 멀리서 보는 사람·소품처럼 촘촘한 SDF 메시를 몇 분의 일로 줄일 때. 같은 원본·칸이면 캐시를 돌려준다.
+const SIMP = new WeakMap();
+export function simplify(g, cell) {
+  let byCell = SIMP.get(g); if (!byCell) SIMP.set(g, (byCell = new Map()));
+  if (byCell.has(cell)) return byCell.get(cell);
+  const P = g.attributes.position, N = g.attributes.normal, Cl = g.attributes.color, n = P.count;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const lo = g.boundingBox.min, nx = Math.ceil((g.boundingBox.max.x - lo.x) / cell) + 1, ny = Math.ceil((g.boundingBox.max.y - lo.y) / cell) + 1;
+  const key = new Map(), remap = new Int32Array(n), sum = [], cnt = [];
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    const k = Math.floor((x - lo.x) / cell) + nx * (Math.floor((y - lo.y) / cell) + ny * Math.floor((z - lo.z) / cell));
+    let j = key.get(k);
+    if (j === undefined) { j = cnt.length; key.set(k, j); cnt.push(0); sum.push(0, 0, 0, 0, 0, 0, 0, 0, 0); }
+    remap[i] = j; cnt[j]++; const s = j * 9;
+    sum[s] += x; sum[s + 1] += y; sum[s + 2] += z;
+    if (N) { sum[s + 3] += N.getX(i); sum[s + 4] += N.getY(i); sum[s + 5] += N.getZ(i); }
+    if (Cl) { sum[s + 6] += Cl.getX(i); sum[s + 7] += Cl.getY(i); sum[s + 8] += Cl.getZ(i); }
+  }
+  const m = cnt.length, pos = new Float32Array(m * 3), nor = new Float32Array(m * 3), col = Cl ? new Float32Array(m * 3) : null;
+  for (let j = 0; j < m; j++) {
+    const s = j * 9, c = cnt[j];
+    pos[j * 3] = sum[s] / c; pos[j * 3 + 1] = sum[s + 1] / c; pos[j * 3 + 2] = sum[s + 2] / c;
+    const l = Math.hypot(sum[s + 3], sum[s + 4], sum[s + 5]) || 1; nor[j * 3] = sum[s + 3] / l; nor[j * 3 + 1] = sum[s + 4] / l; nor[j * 3 + 2] = sum[s + 5] / l;
+    if (col) { col[j * 3] = sum[s + 6] / c; col[j * 3 + 1] = sum[s + 7] / c; col[j * 3 + 2] = sum[s + 8] / c; }
+  }
+  const src = g.index ? g.index.array : null, tn = src ? src.length : n, idx = [], seen = new Set();
+  for (let t = 0; t < tn; t += 3) {
+    const a = remap[src ? src[t] : t], b = remap[src ? src[t + 1] : t + 1], c = remap[src ? src[t + 2] : t + 2];
+    if (a === b || b === c || a === c) continue;
+    const r = a < b ? (a < c ? [a, b, c] : [c, a, b]) : (b < c ? [b, c, a] : [c, a, b]), k = (r[0] * m + r[1]) * m + r[2]; // 같은 삼각형(같은 방향)은 한 번만
+    if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(m > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  out.computeBoundingSphere(); byCell.set(cell, out);
+  return out;
 }

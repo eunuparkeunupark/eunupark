@@ -25,7 +25,7 @@ import { buildSpa } from './spa.js';
 import { createStreet } from './street.js';
 import { createCritters } from './critters.js';
 import { createFruit } from './fruit.js';
-import { makeAvatar, SWELL_PARTS } from './avatar.js';
+import { makeAvatar, SWELL_PARTS, avatarLOD } from './avatar.js';
 import { encode } from './look.js';
 import { runLobby, savedLook, savedName, micPref, setMicPref } from './lobby.js';
 import { createControls } from './controls.js';
@@ -1116,7 +1116,7 @@ export async function start(store) {
     juice.apply(camera, rdt);
 
     const people = [{ x: P.x, z: P.z }, ...[...others.values()].map((o) => ({ x: o.x, z: o.z }))];
-    pf.mark('cam');
+    avatarLOD(scene, camera); pf.mark('cam');
     map.update(t, dt, people);
     // 책상 3D 게임: 시작하면 1인칭으로 책상 가운데를 보고, 끝나면 이전 시점으로
     const t3on = in3d() || !!easels?.drawing();
