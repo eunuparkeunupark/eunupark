@@ -342,6 +342,85 @@ test('diary: 옛 Daily 글(daily_entries)은 본인만 읽고 아무도 못 쓴�
   await assertFails(setDoc(doc(user('me'), 'daily_entries/new1'), { uid: 'me', title: 'x' }))
 })
 
+/* ───────────── Connect (= 옛 Diary + 옛 Connect, diary_* 컬렉션) ───────────── */
+// 새 글: 프로필 postCount 와 같은 배치에서 +1
+const connectProfile = (extra = {}) => ({
+  username: 'author', name: 'A', bio: '', avatar: null, accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 0, ...extra,
+})
+const newPost = (db, id, data) => {
+  const b = writeBatch(db)
+  b.set(doc(db, `diary_entries/${id}`), {
+    uid: 'author', seq: 1, date: '2026-12-17', title: 't', mood: 0, thumbs: [], body: '', visibility: 'anyone',
+    likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(), ...data,
+  })
+  b.update(doc(db, 'diary_users/author'), { postCount: increment(1) })
+  return b.commit()
+}
+const seedAuthor = () => seed((db) => setDoc(doc(db, 'diary_users/author'), connectProfile()))
+
+test('connect: 종류별 새 글 (post·photo·article·video·music) 과 잘못된 모양', async () => {
+  const media = { mime: 'video/mp4', size: 1000, parts: 1, dur: 3 }
+  const cases = [
+    ['post', { mood: 3 }, true],
+    ['post(옛 일기: type 없음)', { type: undefined, mood: 4 }, true],
+    ['post 기분 없음', { type: 'post', mood: 0 }, false],
+    ['photo', { type: 'photo', thumbs: ['a', 'b', 'c', 'd'], w: 4000, h: 3000 }, true],
+    ['photo 사진 없음', { type: 'photo', thumbs: [] }, false],
+    ['photo 11장', { type: 'photo', thumbs: Array(11).fill('a') }, false],
+    ['article', { type: 'article', blocks: [{ side: 'left', html: '<b>hi</b>', photo: null }], body: 'hi' }, true],
+    ['article 줄 없음', { type: 'article', blocks: [] }, false],
+    ['video', { type: 'video', thumbs: ['poster'], media }, true],
+    ['video 30MB 넘음', { type: 'video', media: { ...media, size: 40 * 1024 * 1024 } }, false],
+    ['video 인데 오디오 형식', { type: 'video', media: { ...media, mime: 'audio/mpeg' } }, false],
+    ['music', { type: 'music', media: { mime: 'audio/mpeg', size: 5000, parts: 1, dur: 200 } }, true],
+    ['music 에 blocks', { type: 'music', media: { mime: 'audio/mpeg', size: 5000, parts: 1, dur: 200 }, blocks: [] }, false],
+    ['모르는 종류', { type: 'story' }, false],
+  ]
+  for (const [name, data, ok] of cases) {
+    await env.clearFirestore(); await seedAuthor()
+    const d = { ...data }; if (d.type === undefined) delete d.type
+    if (ok) await assertSucceeds(newPost(user('author'), 'e1', d), name)
+    else await assertFails(newPost(user('author'), 'e1', d), name)
+  }
+})
+
+test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공개범위대로 읽힌다', async () => {
+  await seedAuthor()
+  await assertSucceeds(newPost(user('author'), 'v1', { type: 'video', thumbs: ['p'], media: { mime: 'video/mp4', size: 10, parts: 2, dur: 1 } }))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/v1/media/0'), { data: 'AAAA' }))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/v1/media/1'), { data: 'BBBB' }))
+  await assertFails(setDoc(doc(user('other'), 'diary_entries/v1/media/2'), { data: 'x' }), '남의 글에 조각')
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/v1/media/2'), { data: 'x'.repeat(950000) }), '조각이 너무 큼')
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/v1/media/a'), { data: 'x' }), '번호가 아닌 조각')
+  await assertSucceeds(getDoc(doc(anon(), 'diary_entries/v1/media/0')), '공개 글은 누구나 재생')
+  await assertSucceeds(deleteDoc(doc(user('author'), 'diary_entries/v1/media/1')))
+  await assertFails(deleteDoc(doc(user('other'), 'diary_entries/v1/media/0')))
+  // 사진 글에는 조각을 못 붙인다
+  await seed((db) => setDoc(doc(db, 'diary_entries/p1'), diaryEntry({ type: 'photo', mood: 0, thumbs: ['a'] })))
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/media/0'), { data: 'x' }))
+  await assertSucceeds(setDoc(doc(user('author'), 'diary_entries/p1/photos/9'), { data: 'x' }))
+  await assertFails(setDoc(doc(user('author'), 'diary_entries/p1/photos/10'), { data: 'x' }))
+  // 친구 공개 영상은 친구가 아니면 조각도 못 읽는다
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_entries/v2'), diaryEntry({ type: 'video', mood: 0, thumbs: [], visibility: 'friends', media: { mime: 'video/mp4', size: 10, parts: 1, dur: 1 } }))
+    await setDoc(doc(db, 'diary_entries/v2/media/0'), { data: 'x' })
+  })
+  await assertFails(getDoc(doc(user('stranger'), 'diary_entries/v2/media/0')))
+  await assertSucceeds(getDoc(doc(user('author'), 'diary_entries/v2/media/0')))
+})
+
+test('connect: 작성자는 고칠 수 있지만 종류는 못 바꾼다', async () => {
+  await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'article', mood: 0, blocks: [{ side: 'left', html: 'x', photo: null }] })))
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_entries/a1'), { title: 'new', blocks: [{ side: 'right', html: 'y', photo: 0 }], thumbs: ['t'] }))
+  await assertFails(updateDoc(doc(user('author'), 'diary_entries/a1'), { type: 'post', mood: 3 }), '종류 바꾸기')
+  await assertFails(updateDoc(doc(user('other'), 'diary_entries/a1'), { title: 'hack' }), '남의 글')
+})
+
+test('connect: 통합 전 Connect 글(connect_posts)은 누구나 읽는다(본인 글 가져오기용)', async () => {
+  await seed((db) => setDoc(doc(db, 'connect_posts/old'), { uid: 'me', type: 'post', title: 'x', blocks: [] }))
+  await assertSucceeds(getDocs(query(collection(user('me'), 'connect_posts'), where('uid', '==', 'me'))))
+})
+
 /* ───────────── group (group_*) ───────────── */
 const grp = (over = {}) => ({
   name: 'Jensen Party', color: '#cc0000', ownerUid: 'own', inviteCode: 'CODE1', created: 1,

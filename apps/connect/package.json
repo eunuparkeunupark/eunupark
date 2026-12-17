@@ -1,12 +1,10 @@
 {
   "name": "whyconnect",
   "version": "0.1.0",
-  "description": "Connect - a photo & video SNS",
+  "description": "Connect - photos, videos, music, articles and diary posts",
   "scripts": {
     "start": "serve public -l 3000",
-    "dev": "serve public -l 3000",
-    "emulators": "npx firebase-tools emulators:start",
-    "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage"
+    "dev": "serve public -l 3000"
   },
   "repository": {
     "type": "git",

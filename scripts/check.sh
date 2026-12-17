@@ -20,7 +20,7 @@ step "공통 디자인 복사본 (packages/wae-ui → apps)"
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 
 step "정적 JS 문법 (빌드 없는 앱들)"
-for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/diary/public/*.js apps/video/grade.js apps/imageedit/grade.js packages/wae-ui/*.js; do
+for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/video/grade.js apps/imageedit/grade.js packages/wae-ui/*.js; do
   node --check --input-type=module < "$f" 2>/dev/null || { bad "문법 오류: $f"; continue; }
 done
 # ES 모듈은 --input-type=module 로(파일 경로로 주면 export 가 있는 파일의 문법 오류를 놓친다)

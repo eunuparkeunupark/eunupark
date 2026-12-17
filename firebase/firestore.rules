@@ -220,7 +220,8 @@ service cloud.firestore {
       }
     }
 
-    // ===== whydiary (컬렉션은 diary_* 접두사, Storage 안 씀: 사진은 압축한 data URL 로 문서에 저장) =====
+    // ===== Connect (= 옛 whydiary + 옛 whyconnect 통합, apps/connect). 컬렉션은 옛 Diary 의 diary_* 를 그대로 이어 쓴다.
+    // Storage 안 씀: 사진은 압축한 data URL, 영상·음악은 base64 조각(media/{n})으로 문서에 저장 =====
     function diaryFollows(a, b) { return exists(/databases/$(database)/documents/diary_follows/$(a + '_' + b)); }
     function diaryFriends(a, b) { return diaryFollows(a, b) && diaryFollows(b, a); }
     // 공개범위: anyone(모두) / friends(서로 팔로우) / only(나만)
@@ -237,12 +238,28 @@ service cloud.firestore {
         && d.accountType in ['anyone', 'friends', 'only']
         && d.commentPolicy in ['allowed', 'friends', 'banned'];
     }
+    // 종류: post(옛 일기, 기분 1-5·사진 ≤3) / photo(사진 1-10) / video·music(파일 조각 media) / article(옛 Connect 글: 줄 blocks, 사진 ≤6)
+    function diaryType(d) { return d.get('type', 'post'); }
     function diaryValidEntry(d) {
       return d.title is string && d.title.size() >= 1 && d.title.size() <= 100
         && d.body is string && d.body.size() <= 5000
-        && d.mood is int && d.mood >= 1 && d.mood <= 5
-        && d.thumbs is list && d.thumbs.size() <= 3
-        && d.visibility in ['anyone', 'friends', 'only'];
+        && d.mood is int
+        && d.thumbs is list
+        && d.visibility in ['anyone', 'friends', 'only']
+        && (!d.keys().hasAny(['w']) || (d.w is int && d.w > 0 && d.w <= 20000))
+        && (!d.keys().hasAny(['h']) || (d.h is int && d.h > 0 && d.h <= 20000))
+        && (
+          (diaryType(d) == 'post' && d.mood >= 1 && d.mood <= 5 && d.thumbs.size() <= 3 && !d.keys().hasAny(['blocks', 'media']))
+          || (diaryType(d) == 'photo' && d.mood == 0 && d.thumbs.size() >= 1 && d.thumbs.size() <= 10 && !d.keys().hasAny(['blocks', 'media']))
+          || (diaryType(d) == 'article' && d.mood == 0 && d.thumbs.size() <= 6 && !d.keys().hasAny(['media'])
+            && d.blocks is list && d.blocks.size() >= 1 && d.blocks.size() <= 20)
+          || (diaryType(d) in ['video', 'music'] && d.mood == 0 && d.thumbs.size() <= 1 && !d.keys().hasAny(['blocks'])
+            && d.media is map && d.media.keys().hasOnly(['mime', 'size', 'parts', 'dur'])
+            && d.media.mime is string && d.media.mime.matches(diaryType(d) == 'video' ? '^video/[a-z0-9.+-]+$' : '^audio/[a-z0-9.+-]+$')
+            && d.media.size is int && d.media.size > 0 && d.media.size <= (diaryType(d) == 'video' ? 31457280 : 15728640)
+            && d.media.parts is int && d.media.parts >= 1 && d.media.parts <= 45
+            && d.media.dur is int && d.media.dur >= 0)
+        );
     }
 
     // ---- profiles (공개). postCount = 지금까지 쓴 일기 수(다음 일기 번호 - 1). entryCount/lastDate/lastSub 는 예전 Day 번호용(더 안 씀) ----
@@ -299,7 +316,8 @@ service cloud.firestore {
     match /diary_entries/{entryId} {
       allow read: if diaryCanSee(resource.data.uid, resource.data.visibility);
       allow create: if isUser(request.resource.data.uid)
-        && request.resource.data.keys().hasOnly(['uid', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media'])
+        && (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['post', 'photo', 'video', 'music', 'article'])
         && diaryValidEntry(request.resource.data)
         && request.resource.data.likes == 0 && request.resource.data.views == 0 && request.resource.data.comments == 0
         && request.resource.data.createdAt == request.time
@@ -310,9 +328,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/diary_users/$(request.auth.uid)).data.postCount == request.resource.data.seq;
 
       allow update: if
-        // 작성자 수정
+        // 작성자 수정 (종류 type 은 바꿀 수 없다)
         (isUser(resource.data.uid)
-          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq'])
+          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && diaryValidEntry(request.resource.data))
         // 조회수: 끝까지 읽은(Read more) 다른 사람이 views/{uid} 문서와 함께 +1, 한 사람당 한 번
@@ -340,15 +358,28 @@ service cloud.firestore {
 
       allow delete: if isUser(resource.data.uid);
 
-      // 원본 사진 (0, 1, 2)
+      // 원본 사진 (0 … 9)
       match /photos/{photoId} {
         allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
         allow create, update: if signedIn()
           && getAfter(/databases/$(database)/documents/diary_entries/$(entryId)).data.uid == request.auth.uid
-          && photoId in ['0', '1', '2']
+          && photoId.matches('^[0-9]$')
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 800000;
+        allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
+      }
+
+      // 영상·음악 파일 조각 (0 … 44). 글을 먼저 만든 뒤 작성자가 올린다. 한 조각 = 원본 700KB 의 base64
+      match /media/{partId} {
+        allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
+        allow create, update: if signedIn()
+          && diaryEntry(entryId).uid == request.auth.uid
+          && diaryType(diaryEntry(entryId)) in ['video', 'music']
+          && partId.matches('^[0-9]{1,2}$')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 940000;
         allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
       }
 
