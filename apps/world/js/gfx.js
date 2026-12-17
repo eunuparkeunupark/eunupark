@@ -51,6 +51,19 @@ export function textTexture(lines, { w = 512, h = 256, bg = null, color = '#fff'
   return t;
 }
 
+// 늦게 그리는 캔버스 텍스처: 그리기(draw)는 처음 화면에 올릴 때(three 가 source.data 를 읽을 때) 하거나, 로딩이 끝난 뒤 남는 시간에
+// drainLazy 가 조금씩 한다. 건물 안 벽지·간판처럼 들어올 때 안 보이는 텍스처 수백 장을 로딩 중에 그리지 않으려고.
+const LAZY = [];
+export function lazyTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const t = new THREE.CanvasTexture(c); let todo = draw;
+  const run = () => { if (todo) { const d = todo; todo = null; d(c.getContext('2d'), w, h); } };
+  Object.defineProperty(t.source, 'data', { configurable: true, get() { run(); return c; }, set() {} });
+  LAZY.push(run); return t;
+}
+// 남은 늦은 텍스처를 ms 안에서 그린다(그린 것은 다음 업로드 때 그대로 쓰임: 아직 안 올린 텍스처라 needsUpdate 는 그대로)
+export function drainLazy(ms = 4) { const t0 = performance.now(); while (LAZY.length && performance.now() - t0 < ms) LAZY.pop()(); return LAZY.length; }
+
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
 export function canvasTex(w, h, draw, { repeat = null, aniso = 8 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;

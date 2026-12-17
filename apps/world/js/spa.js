@@ -31,6 +31,7 @@ const TUBS = [{ z: -27.7, hot: true }, { z: -36.9, hot: false }]; // 탕 가운�
 const TH = { x: 3.1, z: 3.4, rim: 0.38, rimH: 0.3, water: 0.12, floor: -0.6 };
 const SHOWER_R = 0.6;
 // 홀 정면(뒷벽) 방 넷(같은 폭): 불가마·황토방·얼음방·매점(작은 슈퍼)
+const RIN = 0.2, RBK = 0.12; // 방 안 옆벽은 칸막이 면에서 0.1, 뒷벽은 건물 뒷벽 안쪽 면에서 0.12 띄움(겹치는 면 없음)
 const ROOM = { hw: IW / 4, d: 6.2, t: 0.3, ch: 3.6, dw: 0.9, dh: 2.45 }; // 방 반폭(뒷벽 폭의 1/4 → 1:1:1:1)·깊이·앞벽 두께·천장·문 반폭·문 높이
 const HALL_ROOMS = [{ kind: 'kiln', name: '불가마', sub: '88°C' }, { kind: 'clay', name: '황토방', sub: '65°C' }, { kind: 'ice', name: '얼음방', sub: '-5°C' }, { kind: 'snack', name: '매점', sub: '식혜 · 라면 · 맥반석 계란' }].map((r, i) => ({ ...r, x: -IW + (2 * i + 1) * (IW / 4) }));
 const EXZ = -69.2; // 홀 오른쪽 벽 출구 lz
@@ -522,10 +523,10 @@ function interior(g, m) {
 
   // ── 공용 홀(나무 마룻바닥, 천장 높음): 정면(뒷벽)에 같은 폭 방 넷(불가마·황토방·얼음방·매점), 오른쪽 벽 출구(초록 원 3초) ──
   box(g, 2 * IN, HCEIL - CEIL, Z.wd1 - Z.hl0, m.hallW, 0, CEIL + (HCEIL - CEIL) / 2, (Z.wd1 + Z.hl0) / 2);
-  floor(-IW, IW, Z.hl0, Z.back, m.hallF); ceil(-IW, IW, Z.hl0, Z.back, m.cedarC, HCEIL);
+  floor(-IW, IW, Z.hl0, Z.back + ROOM.d - ROOM.t, m.hallF); ceil(-IW, IW, Z.hl0, Z.back + ROOM.d, m.cedarC, HCEIL); // 방 아래·위로는 깔지 않음(방 바닥·천장과 겹쳐 깜빡이지 않게)
   for (let i = 0; i < 7; i++) box(g, 2 * IW, 0.22, 0.16, m.woodD, 0, HCEIL - 0.11, Z.hl0 - 1.6 - i * 3.0);
   ceilLamps(-IW + 1, IW - 1, Z.hl0 - 1.2, Z.back + ROOM.d + 0.6, 8, 5, HCEIL - 0.24);
-  lining(IW, Z.hl0, Z.back, m.hallW, 1, HCEIL); lining(-IW, Z.hl0, Z.back, m.hallW, -1, HCEIL); liningZ(Z.hl0 - 0.006, -IW, IW, m.hallW, false, [[-DX, 1.1, 2.6], [DX, 1.1, 2.6]], HCEIL);
+  lining(IW, Z.hl0, Z.back + ROOM.d, m.hallW, 1, HCEIL); lining(-IW, Z.hl0, Z.back + ROOM.d, m.hallW, -1, HCEIL); liningZ(Z.hl0 - 0.006, -IW, IW, m.hallW, false, [[-DX, 1.1, 2.6], [DX, 1.1, 2.6]], HCEIL);
   for (const s of [-1, 1]) box(g, 0.05, 0.05, Z.hl0 - Z.back - ROOM.d, m.glow, s * (IW - 0.05), HCEIL - 0.3, (Z.hl0 + Z.back + ROOM.d) / 2);
   const r = rng(9);
   for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
@@ -550,8 +551,8 @@ function interior(g, m) {
   }
   // 정면 방 넷 + 방 사이 칸막이(뒷벽 폭을 똑같이 넷으로)
   const K = { R, seat, sign, U, picks, embers };
-  for (const rm of HALL_ROOMS) { hallRoom(g, m, rm, K); ROOMS_SIDE.push({ k: rm.kind, x0: rm.x - ROOM.hw + 0.12, x1: rm.x + ROOM.hw - 0.12, z0: Z.back + ROOM.d - ROOM.t, z1: Z.back + 0.03, ch: ROOM.ch }); }
-  for (let i = 1; i < 4; i++) { const bx = -IW + i * 2 * ROOM.hw; box(g, 0.24, HCEIL, ROOM.d, m.hallW, bx, HCEIL / 2, Z.back + ROOM.d / 2); R(bx - 0.12, bx + 0.12, Z.back, Z.back + ROOM.d); }
+  for (const rm of HALL_ROOMS) { hallRoom(g, m, rm, K); ROOMS_SIDE.push({ k: rm.kind, x0: rm.x - ROOM.hw + RIN, x1: rm.x + ROOM.hw - RIN, z0: Z.back + ROOM.d - ROOM.t, z1: Z.back + RBK, ch: ROOM.ch }); }
+  for (let i = 1; i < 4; i++) { const bx = -IW + i * 2 * ROOM.hw; box(g, 0.2, HCEIL, ROOM.d - ROOM.t, m.hallW, bx, HCEIL / 2, Z.back + (ROOM.d - ROOM.t) / 2); box(g, 0.2, HCEIL, ROOM.t + 0.01, m.walnut, bx, HCEIL / 2, Z.back + ROOM.d - ROOM.t / 2 + 0.005); R(bx - 0.1, bx + 0.1, Z.back, Z.back + ROOM.d); }
   const snk = HALL_ROOMS.find((q) => q.kind === 'snack');
   for (const o of g.children) if (o.isMesh) U(o); // m 단위 UV(대리석·화강암·황토·얼음)
   return { rects, seats, picks, showers, strips, doors, mats, embers, rooms: ROOMS_SIDE, clerk: snk.clerk };
@@ -641,7 +642,7 @@ function roomMats(kind) {
   const inT = kind === 'snack' ? null : caveTex(kind, kind === 'clay' ? [2, 1] : [3, 2]);
   const C = { kiln: ['#ff5a14', 0.55], clay: ['#b8743a', 0.1], ice: ['#a8dcff', 0.45], snack: ['#ffffff', 0] }[kind];
   const wall = kind === 'snack' ? M('#fbfbf8', { rough: 0.6 }) : Object.assign(M('#ffffff', { map: inT, rough: kind === 'ice' ? 0.15 : 0.9, emissive: C[0], ei: C[1] }), { emissiveMap: inT });
-  const floor = kind === 'kiln' ? M('#ffffff', { map: marbleTex('#3a302b', '#6a5040', { rep: [3, 3], tiles: 3, seed: 35, veins: 8 }), rough: 0.25, emissive: '#3a1606', ei: 0.3 })
+  const floor = kind === 'kiln' ? M('#ffffff', { map: marbleTex('#3a302b', '#6a5040', { rep: [3, 3], tiles: 3, seed: 35, veins: 8 }), rough: 0.5, emissive: '#3a1606', ei: 0.3 })
     : kind === 'clay' ? M('#ffffff', { map: tex(256, 256, (x, w, h) => { x.fillStyle = '#d9b46a'; x.fillRect(0, 0, w, h); for (let i = 0; i < h; i += 4) { x.fillStyle = i % 8 ? 'rgba(120,80,30,.22)' : 'rgba(255,240,200,.25)'; x.fillRect(0, i, w, 2); } x.fillStyle = 'rgba(110,60,20,.6)'; for (let i = 0; i < w; i += 64) x.fillRect(i, 0, 3, h); }, [4, 4]), rough: 0.85, emissive: '#5a3410', ei: 0.2 })
       : kind === 'ice' ? M('#ffffff', { map: marbleTex('#e3f2fb', '#9cc7e3', { rep: [3, 3], tiles: 3, seed: 36 }), rough: 0.06, emissive: '#9fd4f5', ei: 0.3 })
         : M('#ffffff', { map: tileTex('#f1f1ec', '#c9c9c2', 6, [4, 3], 0.03), rough: 0.3 });
@@ -701,11 +702,16 @@ function hallRoom(g, m, rm, K) {
   for (const e of [-1, 1]) if (rm.kind === 'kiln') { box(G, 0.14, 0.3, 0.14, m.brass, e * (ROOM.dw + 0.55), 2.2, ROOM.d + 0.1); box(G, 0.1, 0.18, 0.1, m.lamp, e * (ROOM.dw + 0.55), 2.0, ROOM.d + 0.12); } // 문 옆 벽등
   // 안: 바닥·천장·옆/뒤 마감
   const pl = (w, h, mat, x, y, z, rx, ry) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); G.add(p); U(p); return p; };
-  const IWr = hw - 0.12, d = ROOM.d - ROOM.t;
-  pl(2 * IWr, d, rmM.floor, 0, 0.015, d / 2, -Math.PI / 2, 0); pl(2 * IWr, d, rmM.ceil, 0, ROOM.ch, d / 2, Math.PI / 2, 0);
-  pl(2 * IWr, ROOM.ch, rmM.wall, 0, ROOM.ch / 2, 0.03, 0, 0);
-  pl(d, ROOM.ch, rmM.wall, -IWr, ROOM.ch / 2, d / 2, 0, Math.PI / 2); pl(d, ROOM.ch, rmM.wall, IWr, ROOM.ch / 2, d / 2, 0, -Math.PI / 2);
-  pl(2 * IWr, ROOM.ch, rmM.wall, 0, ROOM.ch / 2, d - 0.02, 0, Math.PI); // 앞벽 안쪽
+  const IWr = hw - RIN, d = ROOM.d - ROOM.t, dd = d - RBK, zc = (RBK + d) / 2;
+  pl(2 * IWr, dd, rmM.floor, 0, 0.015, zc, -Math.PI / 2, 0); pl(2 * IWr, dd, rmM.ceil, 0, ROOM.ch, zc, Math.PI / 2, 0);
+  pl(2 * IWr, ROOM.ch, rmM.wall, 0, ROOM.ch / 2, RBK, 0, 0);
+  pl(dd, ROOM.ch, rmM.wall, -IWr, ROOM.ch / 2, zc, 0, Math.PI / 2); pl(dd, ROOM.ch, rmM.wall, IWr, ROOM.ch / 2, zc, 0, -Math.PI / 2);
+  { // 앞벽 안쪽: 문(·매점 창) 자리를 뚫은 판 — 안에서도 입구가 보임
+    const sh = new THREE.Shape(); sh.moveTo(-IWr, 0); sh.lineTo(IWr, 0); sh.lineTo(IWr, ROOM.ch); sh.lineTo(-IWr, ROOM.ch); sh.lineTo(-IWr, 0);
+    for (const h of holes) sh.holes.push(h);
+    const fg = new THREE.ShapeGeometry(sh, 20), uv = fg.attributes.uv, ps = fg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + IWr) / (2 * IWr), ps.getY(i) / ROOM.ch); // 옆벽 판과 같은 0..1 UV
+    const fi = new THREE.Mesh(fg, rmM.wall); fi.position.set(0, 0, d - 0.03); fi.rotation.y = Math.PI; G.add(fi); U(fi);
+  }
   // 충돌: 앞벽(문 자리 비움)
   R(X - hw, X - ROOM.dw, zf - ROOM.t - 0.05, zf + 0.15); R(X + ROOM.dw, X + hw, zf - ROOM.t - 0.05, zf + 0.15);
   if (snack) return martInside(G, m, rm, K);
@@ -718,8 +724,8 @@ function hallRoom(g, m, rm, K) {
     for (const q of [-1, 0, 1]) seat(`spa:rm:${rm.kind}:${e}:${q}`, X + bx + q * 0.75, Z0 + 0.7, 0, 1, 0.65);
   }
   if (rm.kind === 'kiln') { // 아궁이(쇠창살 뒤 이글거리는 숯) + 달군 돌 + 마대 깔개
-    box(G, 1.0, 0.65, 0.06, K.embers, 0, 0.35, 0.06); box(G, 1.3, 0.12, 0.3, m.walnut, 0, 0.72, 0.15);
-    for (let q = 0; q < 7; q++) box(G, 0.03, 0.62, 0.03, m.iron, -0.45 + q * 0.15, 0.35, 0.12);
+    box(G, 1.0, 0.65, 0.06, K.embers, 0, 0.35, RBK + 0.04); box(G, 1.3, 0.12, 0.3, m.walnut, 0, 0.72, RBK + 0.15);
+    for (let q = 0; q < 7; q++) box(G, 0.03, 0.62, 0.03, m.iron, -0.45 + q * 0.15, 0.35, RBK + 0.1);
     for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12 + (i % 3) * 0.03), i % 2 ? K.embers : M('#3a2a24', { emissive: '#ff4a10', ei: 0.5, rough: 0.9 })); s.position.set((i % 3 - 1) * 0.22, 0.1 + Math.floor(i / 3) * 0.12, 0.38 + (i % 2) * 0.1); G.add(s); }
     for (const e of [-1, 1]) rbox(G, 0.8, 0.03, 1.8, 0.01, m.burlap, e * 1.4, 0.03, 2.9);
   } else { // 황토방: 통나무 들보·서까래, 가운데 황토볼 자리(나무 틀), 짚 갓등, 말린 약초, 옹기
@@ -735,7 +741,7 @@ function hallRoom(g, m, rm, K) {
     for (const e of [-1, 1]) for (let q = 0; q < 3; q++) { const hz = 1.6 + q * 1.3; for (let k2 = 0; k2 < 4; k2++) cyl(G, 0.02, 0.005, 0.35, M('#7a8a3a', { rough: 0.9 }), e * (IWr - 0.12), 2.4, hz + (k2 - 1.5) * 0.06, 5); box(G, 0.04, 0.04, 0.3, m.log, e * (IWr - 0.12), 2.6, hz); } // 말린 약초 다발
     const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.12 + Math.sin(t * Math.PI) * 0.22 - t * 0.04, t * 0.7)); }
     for (const e of [-1, 1]) { const jar = new THREE.Mesh(new THREE.LatheGeometry(pts, 16), M('#4a2c1a', { rough: 0.25 })); jar.position.set(e * (IWr - 0.45), 0, d - 0.6); G.add(jar); R(X + e * (IWr - 0.45) - 0.35, X + e * (IWr - 0.45) + 0.35, Z0 + d - 0.95, Z0 + d - 0.25); }
-    sign(['65°C'], 0.8, 0.36, { w: 300, h: 140, bg: '#5a3820', fg: '#f3dfb4', font: '800 70px "Asta Sans", Inter, sans-serif' }, X, 2.3, Z0 + 0.06, 0, 0.4);
+    sign(['65°C'], 0.8, 0.36, { w: 300, h: 140, bg: '#5a3820', fg: '#f3dfb4', font: '800 70px "Asta Sans", Inter, sans-serif' }, X, 2.3, Z0 + RBK + 0.03, 0, 0.4);
   }
 }
 // 얼음방(원래 디자인): 얼음 블록 벽·눈 바닥, 천장 고드름, 얼음 벤치, 얼음 결정 덩어리·얼음 곰, 천장 빛 판
@@ -754,24 +760,67 @@ function iceInside(G, m, rm, K, IWr, d) {
     sp(0.42, 0, 0.55, 0, 1, 1.1, 0.85); sp(0.27, 0, 1.15, 0.05); sp(0.1, -0.18, 1.36, 0.02); sp(0.1, 0.18, 1.36, 0.02); sp(0.11, 0, 1.08, 0.28, 1, 0.8, 1); for (const e of [-1, 1]) { sp(0.14, e * 0.32, 0.75, 0.2, 0.8, 1.3, 0.8); sp(0.16, e * 0.22, 0.15, 0.1, 1, 0.8, 1.2); }
     R(X + bxp - 0.5, X + bxp + 0.5, Z0 + bzp - 0.5, Z0 + bzp + 0.5); }
   for (const zz of [1.6, 4.0]) box(G, 1.2, 0.04, 1.2, M('#e6f6ff', { emissive: '#cdeeff', ei: 1.0 }), 0, RHi - 0.03, zz);
-  sign(['-5°C'], 0.8, 0.36, { w: 300, h: 140, bg: '#e8f6ff', fg: '#1d5f9a', font: '800 70px "Asta Sans", Inter, sans-serif' }, X, 2.2, Z0 + 0.06, 0, 0.4);
+  sign(['-5°C'], 0.8, 0.36, { w: 300, h: 140, bg: '#e8f6ff', fg: '#1d5f9a', font: '800 70px "Asta Sans", Inter, sans-serif' }, X, 2.2, Z0 + RBK + 0.03, 0, 0.4);
 }
 // 매점(작은 슈퍼): 흰 벽·밝은 천장 등, 뒤 벽 가득 냉장고, 가운데 양면 진열대, 왼쪽 계산대(직원) 위 식혜·컵라면·맥반석 계란(클릭해 사기)
 function martInside(G, m, rm, K) {
   const { R, picks, sign } = K;
   const hw = ROOM.hw, X = rm.x, Z0 = Z.back, d = ROOM.d - ROOM.t;
   for (let i = 0; i < 3; i++) box(G, 2 * hw - 1.4, 0.04, 0.35, M('#ffffff', { emissive: '#ffffff', ei: 1.0 }), 0, ROOM.ch - 0.03, 1.0 + i * 1.8);
-  const canT = tex(256, 512, (x, w, h) => { x.fillStyle = '#dfe9ee'; x.fillRect(0, 0, w, h); const cols = ['#f3e3b0', '#e2a33a', '#c9302c', '#4a8fd0', '#59a84f'];
-    for (let j = 0; j < 5; j++) { x.fillStyle = '#9aa6ad'; x.fillRect(0, j * 102 + 96, w, 6); for (let i = 0; i < 7; i++) { x.fillStyle = cols[(i + j) % 5]; x.fillRect(8 + i * 35, j * 102 + 30, 28, 66); x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(12 + i * 35, j * 102 + 34, 5, 58); } }
-    x.fillStyle = 'rgba(200,235,255,.25)'; x.fillRect(0, 0, w, h); }, [3, 1]);
-  const fridgeM = Object.assign(M('#ffffff', { map: canT, emissive: '#ffffff', ei: 0.35, rough: 0.1 }), { emissiveMap: canT });
-  box(G, 2 * hw - 0.4, 2.3, 0.7, m.steel, 0, 1.15, 0.4); plane(G, 2 * hw - 0.6, 2.0, fridgeM, 0, 1.2, 0.76); R(X - hw, X + hw, Z0, Z0 + 0.8);
-  for (let i = 1; i < 6; i++) box(G, 0.05, 2.0, 0.04, m.steel, -hw + 0.2 + i * ((2 * hw - 0.4) / 6), 1.2, 0.78);
-  const snT = tex(512, 256, (x, w, h) => { x.fillStyle = '#eeeeee'; x.fillRect(0, 0, w, h); const r = rng(44), cols = ['#e53935', '#fdd835', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#f5f5f5'];
-    for (let j = 0; j < 3; j++) { x.fillStyle = '#9e9e9e'; x.fillRect(0, j * 85 + 78, w, 7); let cx = 4; while (cx < w - 20) { const bw = 26 + r() * 20, bh = 40 + r() * 30; x.fillStyle = cols[Math.floor(r() * cols.length)]; x.fillRect(cx, j * 85 + 78 - bh, bw - 3, bh); x.fillStyle = 'rgba(255,255,255,.5)'; x.fillRect(cx + 4, j * 85 + 78 - bh + 6, bw - 11, 5); cx += bw; } } });
-  const snM = M('#ffffff', { map: snT, rough: 0.7 });
-  box(G, 0.7, 1.5, 3.2, snM, 1.7, 0.75, 2.6); box(G, 0.74, 0.05, 3.24, m.steel, 1.7, 1.52, 2.6); R(X + 1.35, X + 2.05, Z0 + 1.0, Z0 + 4.2);
-  box(G, 0.45, 1.8, 3.4, snM, hw - 0.35, 0.9, 2.7); R(X + hw - 0.6, X + hw, Z0 + 1.0, Z0 + 4.4);
+  // 상품은 InstancedMesh 몇 개로: 포장 상자·봉지·병·캔·컵(인스턴스 색 + 공용 라벨 텍스처 = 브랜드처럼 보이는 띠·글자 줄)
+  const lab = tex(128, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, h * 0.34, w, h * 0.3); x.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 3; i++) x.fillRect(w * 0.18, h * 0.4 + i * 9, w * (0.64 - i * 0.14), 5); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(w * 0.08, 0, w * 0.06, h); });
+  const PK = { box: [new THREE.BoxGeometry(1, 1, 1), 0.55], bag: [(() => { const gq = new THREE.BoxGeometry(1, 1, 0.3, 6, 8, 1), pp = gq.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), k = (1 - 4 * x * x * 0.6) * (1 - 4 * y * y); pp.setZ(i, pp.getZ(i) * (0.25 + 2.2 * Math.max(0, k))); } gq.computeVertexNormals(); return gq; })(), 0.35], bot: [(() => { const pts = [[0, 0], [0.5, 0], [0.5, 0.62], [0.38, 0.74], [0.18, 0.82], [0.18, 1], [0, 1]].map(([px, py]) => new THREE.Vector2(px, py)); return new THREE.LatheGeometry(pts, 12); })(), 0.15], can: [new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0), 0.25], cup: [new THREE.CylinderGeometry(0.5, 0.38, 1, 14).translate(0, 0.5, 0), 0.5] };
+  PK.box[0].translate(0, 0.5, 0); PK.bag[0].translate(0, 0.5, 0);
+  const inst = { box: [], bag: [], bot: [], can: [], cup: [] }, rr = rng(52);
+  const PAL = { snack: ['#e53935', '#fdd835', '#fb8c00', '#1e88e5', '#8e24aa', '#43a047', '#d81b60'], drink: ['#e53935', '#29b6f6', '#66bb6a', '#ffca28', '#ab47bc', '#ff7043', '#eceff1', '#26a69a'], ramen: ['#c62828', '#f57c00', '#2e7d32', '#ad1457'] };
+  // 한 칸 채우기: x0..x1(방 local x) 또는 z0..z1 따라 같은 상품을 줄줄이(앞에서 뒤로 2~3줄)
+  const fill = (kind, pal, along, a0, a1, y, c, depth, face, w, h, gap = 0.012) => {
+    let a = a0 + 0.02; let col = pal[Math.floor(rr() * pal.length)], run = 0;
+    while (a + w < a1 - 0.02) {
+      if (run-- <= 0) { col = pal[Math.floor(rr() * pal.length)]; run = 2 + Math.floor(rr() * 5); }
+      if (rr() < 0.06) { a += w + gap; continue; } // 군데군데 빈 자리(팔린 것)
+      const rows = Math.max(1, Math.floor(depth / (kind === 'bag' ? w * 0.6 : w)));
+      for (let k = 0; k < rows; k++) { const off = (k + 0.5) * depth / rows - depth / 2, hh = h * (0.95 + rr() * 0.08);
+        inst[kind].push({ x: along === 'x' ? a + w / 2 : c + off * face, z: along === 'x' ? c + off * face : a + w / 2, y, w, h: hh, dz: kind === 'box' ? depth / rows * 0.9 : w, ry: along === 'x' ? 0 : Math.PI / 2, col }); }
+      a += w + gap;
+    }
+  };
+  const shelfM = M('#e9ecef', { rough: 0.4, metal: 0.3 }), tagM = M('#ffe066', { rough: 0.5, emissive: '#ffe066', ei: 0.15 });
+  // 뒤 벽: 음료 냉장고(어두운 속 + 칸 선반 + 병·캔, 유리문 6짝 + 크롬 손잡이, 위 빛나는 머리판)
+  const fz = RBK + 0.35, fd = 0.6, fx0 = -hw + RIN + 0.15, fx1 = hw - RIN - 0.15;
+  { const fc = (fx0 + fx1) / 2, fw = fx1 - fx0; box(G, fw + 0.1, 2.45, 0.05, m.steel, fc, 1.225, fz - fd / 2 - 0.02); box(G, fw + 0.1, 0.25, fd + 0.1, m.steel, fc, 2.33, fz); box(G, fw + 0.1, 0.16, fd + 0.1, m.steel, fc, 0.08, fz); for (const e of [-1, 1]) box(G, 0.05, 2.45, fd + 0.1, m.steel, fc + e * (fw / 2 + 0.03), 1.225, fz); } // 속이 빈 냉장고 몸통
+  box(G, fx1 - fx0 - 0.1, 2.05, 0.02, M('#1d2730', { rough: 0.6, emissive: '#cfe8ff', ei: 0.12 }), (fx0 + fx1) / 2, 1.18, fz - fd / 2 + 0.07);
+  for (let j = 0; j < 5; j++) { const y = 0.2 + j * 0.42; box(G, fx1 - fx0 - 0.1, 0.02, fd - 0.08, M('#cfd8dc', { rough: 0.2, transparent: true, opacity: 0.7 }), (fx0 + fx1) / 2, y, fz);
+    const kind = j % 2 ? 'can' : 'bot', w = kind === 'bot' ? 0.075 : 0.065, h = kind === 'bot' ? 0.27 : 0.12; fill(kind, PAL.drink, 'x', fx0 + 0.05, fx1 - 0.05, y + 0.01, fz, fd - 0.16, 1, w, h, 0.01); }
+  const ND = 6, dw2 = (fx1 - fx0) / ND, glassM = M('#e8f6ff', { transparent: true, opacity: 0.16, rough: 0.02, metal: 0.1, side: THREE.DoubleSide });
+  for (let i = 0; i < ND; i++) { const x = fx0 + (i + 0.5) * dw2; plane(G, dw2 - 0.05, 2.08, glassM, x, 1.18, fz + fd / 2 + 0.02); box(G, 0.025, 0.7, 0.04, m.chrome, x + (i % 2 ? -1 : 1) * (dw2 / 2 - 0.1), 1.2, fz + fd / 2 + 0.06); }
+  for (let i = 0; i <= ND; i++) box(G, 0.05, 2.12, 0.05, m.steel, fx0 + i * dw2, 1.18, fz + fd / 2 + 0.02);
+  box(G, fx1 - fx0, 0.24, 0.04, M('#1565c0', { emissive: '#1e88e5', ei: 0.6 }), (fx0 + fx1) / 2, 2.34, fz + fd / 2 + 0.05);
+  sign(['시원한 음료  COLD DRINKS'], 3.2, 0.22, { w: 1280, h: 88, bg: '#1565c0', fg: '#ffffff', font: '800 58px "Asta Sans", Inter, sans-serif' }, X, 2.34, Z0 + fz + fd / 2 + 0.08, 0, 0.6);
+  R(X - hw, X + hw, Z0, Z0 + fz + fd / 2 + 0.1);
+  // 진열대(곤돌라): 받침·가운데 판·선반 4단 + 가격표 띠, 양면(가운데) / 한 면(오른쪽 벽)
+  const gondola = (gx, z0, z1, two, cats) => {
+    const gw = two ? 0.9 : 0.5, cxg = two ? gx : gx - 0.04, L = z1 - z0, zc = (z0 + z1) / 2;
+    box(G, gw, 0.12, L, M('#4a4f55', { rough: 0.6 }), cxg, 0.06, zc); box(G, 0.04, 1.62, L, shelfM, two ? gx : gx + gw / 2 - 0.04, 0.93, zc);
+    for (const e of two ? [-1, 1] : [-1]) for (let j = 0; j < 4; j++) {
+      const y = 0.14 + j * 0.4, sx = gx + e * (two ? gw / 4 : gw / 2 - 0.25) + (two ? 0 : 0), depth = two ? gw / 2 - 0.06 : gw - 0.1;
+      box(G, depth + 0.04, 0.025, L, shelfM, sx, y, zc); box(G, 0.01, 0.035, L, tagM, sx + e * (depth / 2 + 0.025), y + 0.005, zc);
+      const cat = cats[j], kind = cat === 'ramen' ? 'cup' : cat === 'drink' ? 'bot' : rr() < 0.5 ? 'box' : 'bag';
+      const w = kind === 'cup' ? 0.13 : kind === 'bot' ? 0.09 : kind === 'bag' ? 0.2 : 0.16, h = kind === 'cup' ? 0.11 : kind === 'bot' ? 0.3 : kind === 'bag' ? 0.27 : 0.24;
+      fill(kind, PAL[cat] || PAL.snack, 'z', z0, z1, y + 0.013, sx, depth, e, w, h);
+      if (kind === 'cup') fill('cup', PAL.ramen, 'z', z0, z1, y + 0.013 + h, sx, depth, e, w, h); // 컵라면은 두 층
+    }
+    box(G, gw, 0.3, 0.04, M('#ffffff', { emissive: '#ffffff', ei: 0.2 }), cxg, 1.88, z1 + 0.01);
+  };
+  gondola(1.55, 1.25, 4.15, true, ['snack', 'ramen', 'snack', 'snack']); R(X + 1.05, X + 2.05, Z0 + 1.2, Z0 + 4.2);
+  sign(['과자 · 라면'], 0.86, 0.26, { w: 400, h: 120, bg: '#ffffff', fg: '#c62828', font: '800 64px "Asta Sans", Inter, sans-serif' }, X + 1.55, 1.88, Z0 + 4.17, 0, 0.3);
+  gondola(hw - RIN - 0.27, 1.25, 4.6, false, ['drink', 'snack', 'ramen', 'snack']); R(X + hw - RIN - 0.55, X + hw, Z0 + 1.2, Z0 + 4.65);
+  // 인스턴스 만들기(종류마다 하나)
+  const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cl = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  for (const kind in inst) { const L = inst[kind]; if (!L.length) continue;
+    const im = new THREE.InstancedMesh(PK[kind][0], M('#ffffff', { map: lab, rough: PK[kind][1], metal: kind === 'can' ? 0.5 : 0 }), L.length);
+    L.forEach((o, i) => { q.setFromAxisAngle(up, o.ry + (rr() - 0.5) * 0.08); v.set(o.x, o.y, o.z); sc.set(o.w * 0.94, o.h, kind === 'box' ? o.dz : o.w * 0.94); mt.compose(v, q, sc); im.setMatrixAt(i, mt); im.setColorAt(i, cl.set(o.col)); });
+    G.add(im); }
   // 계산대(왼쪽, 문 쪽을 따라) + 위 진열
   const cx = -hw + 1.55, z0 = 1.3, z1 = 4.9;
   box(G, 0.7, 1.0, z1 - z0, m.walnut, cx, 0.5, (z0 + z1) / 2); box(G, 0.82, 0.06, z1 - z0 + 0.1, m.marbleW, cx, 1.03, (z0 + z1) / 2); box(G, 0.02, 0.03, z1 - z0 - 0.1, m.glow, cx + 0.36, 0.08, (z0 + z1) / 2);
@@ -790,8 +839,6 @@ function martInside(G, m, rm, K) {
     sign([nm, pr + '원'], 0.62, 0.3, { w: 320, h: 156, bg: '#fffbe9', fg: '#3b2a1a', border: '#1d7a48', font: '800 46px "Asta Sans", Inter, sans-serif' }, X + x + 0.42, y + 0.25, Z0 + z, Math.PI / 2, 0.15);
     picks.push({ kind: 'buy', item, name: nm, price: pr, box: new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(wpos.x, y + 0.25, wpos.z), new THREE.Vector3(1.0, 0.8, 1.0)) });
   }
-  // 라면 조리기(문 오른쪽 앞) — 즉석 라면
-  box(G, 0.6, 1.1, 0.5, M('#c62828', { rough: 0.35 }), 1.7, 0.55, 4.9); box(G, 0.5, 0.05, 0.4, m.steel, 1.7, 1.12, 4.9); R(X + 1.4, X + 2.0, Z0 + 4.65, Z0 + 5.15);
   rm.clerk = { x: X + cx - 0.85, z: Z0 + 2.8 };
 }
 // 유리 미닫이 두 짝(가운데 lx, lz, 반폭, 높이): open 0..1

@@ -12,7 +12,7 @@
 // 좌표: 건물 local(앞면 z=0, 안쪽 -z), 돌리지 않음: 세계 = (RS.x + lx, RS.Z0 + lz).
 import * as THREE from 'three';
 import { PARK } from './map.js';
-import { mk, rng } from './gfx.js';
+import { mk, rng, lazyTex } from './gfx.js';
 import { flatten } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
@@ -36,7 +36,7 @@ const toL = (x, z) => ({ lx: x - RS.x, lz: z - RS.Z0 });
 const rectW = (lx0, lx1, lz0, lz1) => ({ x0: RS.x + lx0, x1: RS.x + lx1, z0: RS.Z0 + lz0, z1: RS.Z0 + lz1 });
 
 // ── 텍스처 ──
-const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 function veins(x, w, h, r, col, n, wid) { // 대리석 결: 흔들리는 가는 선
   for (let i = 0; i < n; i++) {

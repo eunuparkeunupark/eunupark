@@ -3,8 +3,9 @@
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import { Q } from './quality.js';
 import * as THREE from 'three';
-import { setupLook, bake, envScale, stream, lambertize } from './gfx.js';
-import { tick as dayTick } from './daytime.js';
+import { setupLook, bake, envScale, stream, lambertize, drainLazy } from './gfx.js';
+import { tick as dayTick, NOW } from './daytime.js';
+import { geoReady } from './geocache.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
@@ -72,6 +73,7 @@ const loadStep = (p) => { window.__load?.(p); return new Promise((r) => requestA
 export async function start(store) {
   const me = store.me;
   await loadStep(0.2);
+  await Promise.race([geoReady, new Promise((r) => setTimeout(r, 1500))]); // 옷·머리 메시 저장본(geocache.js)을 먼저 읽어 둠
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' }); }
@@ -110,7 +112,10 @@ export async function start(store) {
   const flShop = buildFlorist(map.statics, scene), bwShop = buildBowling(map.statics, scene);
   const amuse = buildAmuse(map.statics, scene); // 동문 건너편 놀이공원(amuse.js + rides.js + coaster.js): 걷기·충돌·자리는 houses 와 같이
   const spa = buildSpa(map.statics, scene); // KOREAN SPA(spa.js): 목욕탕·탈의실·찜질방 홀
-  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa]; // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
+  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa];
+  // 실내 채움 빛: 꽃집·도서관·볼링장·카페/공방·레스토랑 안에 있으면 밤에도 낮처럼 환하게(State House·찜질방은 각자 빛이 있음)
+  const indoor = new THREE.HemisphereLight('#fff4e4', '#c8b8a0', 0); indoor.name = 'live-indoor'; scene.add(indoor);
+  const indoorAt = (x, z) => houses[1].inside(x, z) || flShop.inside(x, z) || bwShop.inside(x, z) || studio.inside(x, z) || rest.inside(x, z); // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
   let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
   for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
   const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
@@ -472,7 +477,7 @@ export async function start(store) {
     if (!active() && rest.click()) return; // 레스토랑 테이블 금 종: 웨이터 부르기
     if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!active() && cafe && P.bike == null) { const ct = cafe.target(); if (ct) { cafe.add(ct); return; } }
-    if (!active() && flor && P.bike == null && !fruit.heldBy(me.uid)) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
+    if (!active() && flor && P.bike == null && flor.canChoose()) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
     if (!active() && P.bike == null && !fruit.heldBy(me.uid) && books && (libHit = houses[1].shelf(spaRay(), P))) { books.openPicker((b) => { fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }, libHit.side); return; } // 책방 책장: 책 고르기
     if (!active() && P.bike == null) { const st = spa.target(spaRay(), P); if (st) { spaClick(st); return; } } // 사우나 옷걸이·드라이기
     if (!active() && radios && P.bike == null) { const rd = radios.target(P); if (rd) { radios.openMenu(rd); return; } } // 라디오: 곡 고르기
@@ -928,6 +933,7 @@ export async function start(store) {
     pf.begin(nowMs);
     const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
     const dt = juice.time(rdt); t += dt;
+    if (t > 3) drainLazy(rdt > 0.03 ? 1 : 3); // 로딩 뒤 남은 시간에 건물 안 텍스처를 조금씩 그림(gfx.js lazyTex)
     const inp = controls.read();
     const act = active();
     const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
@@ -1190,7 +1196,7 @@ export async function start(store) {
     pf.mark('table'); cat.update(t, dt, P.x, P.z);
     water.update(dt, camera); pf.mark('cat');
     city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
-    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
+    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } indoor.intensity = indoorAt(P.x, P.z) ? NOW.lamp * 1.6 : 0; sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1270,7 +1276,7 @@ export async function start(store) {
     const aqT = !now2 && !P.sit && !perf ? aq.target(P.x, P.z, P.ry) : null;
     const rdT = !now2 && !perf && radios ? radios.target(P) : null;
     const cfT = !now2 && !perf && cafe && P.bike == null ? cafe.target() : null;
-    const flT = !now2 && !perf && flor && P.bike == null && !fruit.heldBy(me.uid) ? flor.target() : null;
+    const flT = !now2 && !perf && flor && P.bike == null && flor.canChoose() ? flor.target() : null;
     const spT = !now2 && !perf && P.bike == null ? spa.target(spaRay(), P) : null;
     const bkT = !now2 && !perf && P.bike == null && (!fruit.heldBy(me.uid) || fruit.heldBy(me.uid).kind.startsWith('bk:')) && houses[1].shelf(spaRay(), P);
     if (now2) tip = controls.I.touch ? '' : now2.hint();
@@ -1285,7 +1291,7 @@ export async function start(store) {
     else if (flT) tip = flor.hint(flT);
     else if (spT) tip = controls.I.touch ? '' : spa.hint(spT);
     else if (bkT) tip = controls.I.touch ? '' : 'Click  책 고르기';
-    else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order bouquet';
+    else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  계산하기';
     else if (!now2 && cafe && cafe.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order';
     else if (!now2 && cafe && cafe.canEat()) tip = controls.I.touch ? '' : cafe.eating() ? 'Shift  Bite   Space  Stand up' : 'Shift  Eat   Space  Stand up';
     else if (!now2 && !perf && rest.hint()) tip = controls.I.touch ? '' : rest.hint();
