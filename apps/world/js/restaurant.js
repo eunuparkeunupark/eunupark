@@ -645,7 +645,7 @@ function glowPoints(list, size, opacity) {
 
 // ── 웨이터 길: 대기 자리 → 뒤 통로 → 테이블 사이 세로 통로 → 테이블 대각선 자리 ──
 const STATION = { x: 13.3, z: -15.2 }, LANE = -13.9, WSPD = 1.3;
-const COOK = (typeof location !== 'undefined' && /[?&]rsfast/.test(location.search)) ? 10000 : 5 * 60000;
+const COOK = 0; // 주문하면 바로: 웨이터가 주문을 받고 돌아가자마자 패스에서 요리를 들고 옴
 function wRoute(ti) {
   const [cx, cz] = TABLES[ti], sx = cx < 10 ? 1 : -1, ax = cx + sx * 4.125, stand = { x: cx + sx * 1.15, z: cz - 1.15 };
   const pts = [STATION, { x: STATION.x, z: LANE }, { x: ax, z: LANE }, { x: ax, z: stand.z }, stand];
