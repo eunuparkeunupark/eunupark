@@ -11,13 +11,28 @@ export function fireStore(F, db, me, rt) {
   const emit = () => HL.forEach((cb) => cb(bad.size ? [...bad.values()][0] : null));
   const fail = (where) => (e) => { console.warn('world:', where, e); bad.set(where, { where, code: e?.code || String(e?.message || e) }); emit(); throw e; };
   const ok = (where) => (v) => { if (bad.delete(where)) emit(); return v; };
-  const listen = (where, q, cb, onErr) => F.onSnapshot(q, (s) => { ok(where)(); cb(s); }, (e) => { try { fail(where)(e); } catch {} onErr && onErr(); });
+  // onSnapshot 은 에러가 한 번 나면 그걸로 끝이다(휴대폰 네트워크가 잠깐 끊기거나 토큰 갱신 중 permission-denied 등).
+  // 그러면 접속자·신호가 영영 안 와서 혼자 남으므로, 끊기면 2초→4초…최대 30초 뒤 다시 구독한다. q 는 함수면 다시 만든다.
+  const listen = (where, q, cb, onErr) => {
+    let un = null, dead = false, tries = 0, timer = 0;
+    const sub = () => {
+      if (dead) return;
+      un = F.onSnapshot(typeof q === 'function' ? q() : q, (s) => { tries = 0; ok(where)(); cb(s); }, (e) => {
+        try { fail(where)(e); } catch {}
+        onErr && onErr();
+        un = null; timer = setTimeout(sub, Math.min(30000, 2000 * 2 ** tries++));
+      });
+    };
+    sub();
+    return () => { dead = true; clearTimeout(timer); un && un(); };
+  };
   return {
     me,
     local: false,
     health: (cb) => { HL.add(cb); cb(bad.size ? [...bad.values()][0] : null); },
     // 접속자: 최근 1분 안에 갱신한 사람만 받는다(오래된 문서는 내려받지 않게)
-    players: (cb) => listen('players', F.query(col('world_players'), F.where('ts', '>', Date.now() - 60000)), (s) => cb(list(s)), () => cb([])),
+    // 창을 10분으로 넓게: 휴대폰 시계가 몇 분 늦어도 그 사람 문서가 빠지지 않게(누가 지금 있는지는 net.js 가 ts 가 바뀌는지로 본다)
+    players: (cb) => listen('players', () => F.query(col('world_players'), F.where('ts', '>', Date.now() - 600000)), (s) => cb(list(s))),
     setPlayer: (row) => F.setDoc(F.doc(db, 'world_players', me.uid), { ...row, ts: Date.now() }).then(ok('presence'), fail('presence')),
     removePlayer: () => F.deleteDoc(F.doc(db, 'world_players', me.uid)).catch(() => {}),
     // 방문 기록(world_visits, 관리자만 읽음): 입장할 때 한 줄 만들고 이후 last 만 늘린다. 규칙 미게시면 조용히 넘김

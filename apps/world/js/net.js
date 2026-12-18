@@ -9,6 +9,20 @@
 //  · 보간: 받은 상태는 시각과 함께 쌓아 두고(buf), 조금 늦은 시점을 두 샘플 사이로 이어 그린다(sample).
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
+// 접속 표시 행이 살아 있는지: 그 사람 ts 가 마지막으로 바뀐 때를 내 시계로 잰다(기기마다 시계가 달라도 같은 공원으로 보이게).
+// 처음 본 행만 ts 로 추정하고, 오래돼 보여도 다음 갱신(10초)에 ts 가 바뀌면 바로 살아 있음. live(rows, now) → (row) => bool
+export function liveTracker() {
+  const seen = new Map(); // uid → { ts, at }
+  return (list, now = Date.now()) => {
+    for (const r of list) {
+      const s = seen.get(r.id);
+      if (!s) seen.set(r.id, { ts: r.ts, at: now - Math.min(FRESH_MS, Math.max(0, now - (r.ts || 0))) });
+      else if (s.ts !== r.ts) { s.ts = r.ts; s.at = now; }
+    }
+    for (const id of [...seen.keys()]) if (!list.find((r) => r.id === id)) seen.delete(id);
+    return (r) => { const s = seen.get(r.id); return !!s && now - s.at < FRESH_MS; };
+  };
+}
 const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,24}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
 const NOP2P = typeof location !== 'undefined' && /[?&]nop2p\b/.test(location.search); // 시험용: P2P 데이터 채널을 안 쓴 것처럼(릴레이 시험)
 const sid = () => Math.random().toString(36).slice(2, 10);
@@ -173,10 +187,12 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
     remote.set(uid, r);
   }
+  const live = liveTracker();
   function setRows(list) {
     rows = list;
     const now = Date.now();
-    const fresh = list.filter((r) => r.id !== me.uid && now - (r.ts || 0) < FRESH_MS);
+    const alive = live(list, now);
+    const fresh = list.filter((r) => r.id !== me.uid && alive(r));
     for (const r of fresh) {
       onState(r.id, r, false);
       const p = peers.get(r.id);

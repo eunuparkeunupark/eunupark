@@ -7,6 +7,7 @@ import { envScale } from './gfx.js';
 import { windowsLit } from './facade.js';
 import { encode, decode, normLook } from './look.js';
 import { createLookUI } from './lookui.js';
+import { liveTracker } from './net.js';
 
 const KN = 'epw.name', KL = 'epw.look', KM = 'epw.mic';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -29,12 +30,17 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const pEl = document.getElementById('people');
   let unPlayers = null;
   if (store && drawPeople) {
-    unPlayers = store.players((rows) => {
-      const now = Date.now();
-      const list = rows.filter((r) => r.id !== me.uid && !r.iv && (r.ts || 0) > now - 35000).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
+    const live = liveTracker();
+    let last = [];
+    const paint = (rows) => {
+      last = rows;
+      const alive = live(rows);
+      const list = rows.filter((r) => r.id !== me.uid && !r.iv && alive(r)).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
       pEl.dataset.n = String(list.length);
       drawPeople(list, false);
-    });
+    };
+    const un = store.players(paint), tick = setInterval(() => paint(last), 5000);
+    unPlayers = () => { clearInterval(tick); un && un(); };
   }
   // 마이크(기본 켬): 켜져 있으면 지금 권한을 받아 둔다. 입장하면 main.js 가 이 값대로 켠다
   const micBtn = document.getElementById('mic');
