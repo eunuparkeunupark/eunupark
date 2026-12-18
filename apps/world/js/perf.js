@@ -62,13 +62,15 @@ export function createPerf({ renderer, net, Q, lower, say }) {
     const med = median(ft.slice(-120)), mx = Math.max(0, ...ft.slice(-120)), info = renderer.info;
     const open = [...net.peers.keys()].filter((u) => net.via(u) === 'p2p').length, rl = [...net.remote.keys()].filter((u) => net.via(u) === 'relay').length;
     const segs = [...seg].filter(([k]) => k !== 'total').sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v.toFixed(1)}`).join('  ');
+    // 로딩 단계별 시간(main.js loadMark): 큰 것만, 그리고 로비가 뜬 시각·입장 시각
+    const L = window.__loadTimes || [], lt = L.filter((x) => x.ms >= 300 || x.step === 'lobby' || x.step === 'enter').map((x) => x.step === 'lobby' || x.step === 'enter' ? `${x.step}@${(x.at / 1000).toFixed(1)}s` : `${x.step} ${(x.ms / 1000).toFixed(1)}`).map((t, i) => (i && i % 3 === 0 ? '\n     ' : '') + t).join('  '); // 좁은 화면에서 넘치지 않게 세 개씩
     const sp = spikes.slice(-3).map((s) => `${s.at}s ${s.gap}ms ${s.worst}${s.compiled ? ' +' + s.compiled + 'sh' : ''}`).join('\n');
     el.textContent =
       `${med ? Math.round(1000 / med) : 0} fps  ${med.toFixed(1)}ms  max ${Math.round(mx)}ms\n` +
       `JS ${(seg.get('total') || 0).toFixed(1)}ms  ${segs}\n` +
       `draw ${info.render.calls}  tri ${Math.round(info.render.triangles / 1000)}k  shaders ${info.programs ? info.programs.length : '?'}  px ${renderer.getPixelRatio().toFixed(2)} ${Q.tier}\n` +
       `${gpu.slice(0, 60)}${soft ? '  (SOFTWARE)' : ''}\n` +
-      `people ${net.remote.size}  p2p ${open}  relay ${rl}${net.relayOn ? ' on' : ''}` + (sp ? `\nspikes\n${sp}` : '');
+      `people ${net.remote.size}  p2p ${open}  relay ${rl}${net.relayOn ? ' on' : ''}` + (lt ? `\nload ${lt}` : '') + (sp ? `\nspikes\n${sp}` : '');
   }
   return api;
 }

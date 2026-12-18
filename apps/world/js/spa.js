@@ -926,7 +926,8 @@ export function buildSpa(statics, scene) {
   const padFill = (() => { const w = Fm.toW(PAD.x, EXZ), mm = new THREE.Mesh(new THREE.CircleGeometry(PAD.r - 0.1, 40), new THREE.MeshBasicMaterial({ color: '#2fd36b', transparent: true, opacity: 0.7, depthWrite: false })); mm.rotation.x = -Math.PI / 2; mm.position.set(w.x, 0.02, w.z); mm.visible = false; scene.add(mm); return mm; })();
 
   // 실내 채움 빛(밤에 얼굴이 새까매지지 않게): 처음부터 장면에 두고 세기만 바꿈(빛 개수가 바뀌면 재질이 다시 컴파일됨)
-  const fill = new THREE.HemisphereLight('#fff6e8', '#b8a890', 0); fill.name = 'live-spalight'; scene.add(fill);
+  // 빛 개수가 바뀌면 모든 재질 셰이더가 다시 컴파일되므로 main.js 가 처음부터 같은 이름으로 만들어 둔 것을 쓴다(건물은 로비 동안 나중에 지어짐)
+  const fill = scene.getObjectByName('live-spalight') || new THREE.HemisphereLight(); fill.color.set('#fff6e8'); fill.groundColor.set('#b8a890'); fill.intensity = 0; fill.name = 'live-spalight'; if (!fill.parent) scene.add(fill);
   const out = { seats: inn.seats, colliders: [], labels: [{ n: '사우나', ...Fm.toW(0, -D / 2) }], rooms: [room], Fm };
   out.rects = [...Fm.wallRects(), ...inn.rects];
   // 홀 문: 사우나복(dressed = 입은 쪽 -1/1, main 이 정함)이 없으면 원목방 → 홀 못 감, 홀 → 원목방(역주행)은 늘 막음

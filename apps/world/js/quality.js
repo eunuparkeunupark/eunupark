@@ -23,7 +23,7 @@ const TABLE = {
   },
   // 중: 그림자 2048·실제 빛 4개(모바일 2개, lightpool.js 가 가까운 것을 고름)·130m 까지 그림
   mid: {
-    dpr: pick(1.5, 1.25), aa: true, shadow: 2048, shadowS: pick(30, 26), soft: !touch, lambert: false, env: true,
+    dpr: pick(1.25, 1.25), aa: true, shadow: 2048, shadowS: pick(30, 26), soft: !touch, lambert: false, env: true,
     lamps: pick(4, 3), flood: pick(2, 1), lights: pick(4, 2), view: pick(130, 100),
     bikes: pick(24, 14), people: pick(36, 14), clerks: !touch, bugs: touch ? 0.35 : 1, fruit: pick(200, 90),
     fogNear: 60, fogFar: pick(140, 110), far: pick(240, 200), stars: pick(900, 350), tex: pick(2048, 1024), aniso: 8, engines: pick(6, 3), post: false,
