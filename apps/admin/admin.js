@@ -3,7 +3,7 @@
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const AUTH = 'https://auth.eunupark.com';
 const $ = (id) => document.getElementById(id);
@@ -224,7 +224,7 @@ async function save() {
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
 
 // ================= World =================
-// 하위 탭: 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log)
+// 하위 탭: 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log) · 신고(world_reports)
 let wTab = 'online', oTimer = null;
 function showW(t) {
   wTab = t;
@@ -233,6 +233,7 @@ function showW(t) {
   stopOnline();
   if (t === 'online') { loadOnline(); oTimer = setInterval(loadOnline, 10000); }
   else if (t === 'visits') loadVisits();
+  else if (t === 'reports') loadReports();
   else loadChat();
 }
 function stopOnline() { if (oTimer) { clearInterval(oTimer); oTimer = null; } }
@@ -313,5 +314,32 @@ function renderChat() {
 $('crows').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; cUser = cUser === b.dataset.u ? '' : b.dataset.u; renderChat(); });
 $('cq').addEventListener('input', (e) => { cq = e.target.value; renderChat(); });
 $('creload').addEventListener('click', loadChat);
+
+// ---- 신고(world_reports): 경찰청 안내 데스크에서 넣은 신고. 최근 300건, 신고된 사람을 누르면 채팅 기록에서 그 사람만, 처리하면 지움
+let reports = [];
+async function loadReports() {
+  $('rmsg').hidden = true; $('rcount').textContent = '불러오는 중…';
+  try {
+    const { db } = await fbInit();
+    const snap = await getDocs(query(collection(db, 'world_reports'), orderBy('ts', 'desc'), limit(300)));
+    reports = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) { console.warn('reports', e); return fail('rmsg', 'rwrap', ['rcount'], 'world_reports'); }
+  $('rwrap').hidden = false;
+  renderReports();
+}
+function renderReports() {
+  const n = new Map(); for (const r of reports) n.set(r.target, (n.get(r.target) || 0) + 1);
+  $('rcount').textContent = `${reports.length}건`;
+  $('rrows').innerHTML = reports.length ? reports.map((r) => {
+    const lines = (Array.isArray(r.lines) ? r.lines : []).map((l) => `<div class="dim">“${esc(l.t || '')}” <span>${l.at ? esc(tm(l.at)) : ''}</span></div>`).join('');
+    return `<tr><td>${esc(tm(r.ts))}</td><td>${esc(r.name || '')}<div class="dim">${esc(r.uid)}</div></td><td><button class="link" data-u="${esc(r.target)}">${esc(r.tname || 'Guest')}</button>${n.get(r.target) > 1 ? ` <b>×${n.get(r.target)}</b>` : ''}<div class="dim">${esc(r.target)}</div></td><td>${esc(r.cat || '')}</td><td class="txt">${esc(r.detail || '')}${lines}</td><td><button class="link" data-del="${esc(r.id)}">처리 완료</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="dim">신고가 없어요</td></tr>';
+}
+$('rrows').addEventListener('click', async (e) => {
+  const d = e.target.closest('button[data-del]');
+  if (d) { if (!confirm('이 신고를 처리 완료로 지울까요?')) return; try { const { db } = await fbInit(); await deleteDoc(doc(db, 'world_reports', d.dataset.del)); reports = reports.filter((r) => r.id !== d.dataset.del); renderReports(); } catch (err) { alert('지우지 못했어요'); } return; }
+  const b = e.target.closest('button[data-u]'); if (!b) return; cUser = b.dataset.u; cq = ''; $('cq').value = ''; showW('chat');
+});
+$('rreload').addEventListener('click', loadReports);
 
 boot();

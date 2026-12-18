@@ -417,7 +417,7 @@ export function buildMap(scene) {
   // ── 울타리(검은 철 창살) + 문 기둥 ──
   {
     const bar = new THREE.CylinderGeometry(0.025, 0.025, 1.5, 5), tip = new THREE.ConeGeometry(0.05, 0.14, 5), rail = lit(C.iron, { flat: false, rough: 0.4 });
-    const gates = [[0, PARK.z0], [0, PARK.z1], [PARK.x0, 0], [PARK.x1, 0], [-108, PARK.z0], [-108, PARK.z1]];
+    const gates = [[0, PARK.z0], [0, PARK.z1], [PARK.x0, 0], [PARK.x1, 0], [-108, PARK.z0], [-108, PARK.z1], [PARK.x0, -79]]; // 서문(-79): 오락실·경찰청 사이
     const isGate = (x, z) => gates.some(([gx, gz]) => Math.abs(x - gx) + Math.abs(z - gz) < 2.2);
     const side = (x0, z0, x1, z1) => {
       const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.16), pts = [];

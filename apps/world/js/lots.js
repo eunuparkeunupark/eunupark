@@ -15,6 +15,9 @@ export const LOTS = [ // 직접 만든 건물은 모두 북쪽 줄(의회 State 
   { side: 'N', id: 'spa', a: 61.5, b: 97.5 }, // KOREAN SPA(spa.js), 36m
   { side: 'N', id: 'aquarium', a: 97.5, b: 132.5 }, // 아쿠아리움 35m
   { side: 'N', id: 'florist', a: 132.5, b: 144.5 }, // 꽃집 12m
+  // 서쪽 줄 북쪽(도서관 옆 모퉁이, 모퉁이 6m 는 타운하우스): 오락실·경찰청(arcade.js·police.js, 앞면이 공원(동쪽))
+  { side: 'W', id: 'arcade', a: -108.5, b: -78.5 }, // ARCADE 30m
+  { side: 'W', id: 'police', a: -78.5, b: -52.5 }, // POLICE 26m
   { side: 'E', id: 'church', a: -53, b: -39 },
   { side: 'S', id: 'amuse', a: -11, b: 11 }, // 놀이공원 통로(amuse.js, 공원 남쪽): 건물 없이 뚫린 길
 ];

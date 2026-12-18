@@ -1,5 +1,5 @@
 // 새 건물(의회 내부·도서관·꽃집·볼링장)이 같이 쓰는 도구: 텍스처·상자·재질, 건물 local ↔ 세계 좌표, 걷기 제한·카메라 상자.
-// 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄).
+// 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
 import { mk } from './gfx.js';
 
@@ -29,12 +29,13 @@ export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadial
 
 // 건물 하나의 좌표계 + 걷기·카메라
 export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
-  const sx = rot ? -1 : 1;
-  const toW = (lx, lz) => ({ x: x + sx * lx, z: Z0 + sx * lz });
-  const toL = (wx, wz) => ({ lx: sx * (wx - x), lz: sx * (wz - Z0) });
+  // rot 0 북쪽 줄(앞이 +z)·1 남쪽 줄(앞이 -z)·2 서쪽 줄(앞이 +x)·3 동쪽 줄(앞이 -x). 세계 = 그룹 rotation.y = ANG[rot] 로 local 을 돌린 것
+  const ang = [0, Math.PI, Math.PI / 2, -Math.PI / 2][rot], ca = Math.round(Math.cos(ang)), sa = Math.round(Math.sin(ang));
+  const toW = (lx, lz) => ({ x: x + lx * ca + lz * sa, z: Z0 - lx * sa + lz * ca });
+  const toL = (wx, wz) => { const dx = wx - x, dz = wz - Z0; return { lx: dx * ca - dz * sa, lz: dx * sa + dz * ca }; };
   const rectW = (lx0, lx1, lz0, lz1) => { const a = toW(lx0, lz0), b = toW(lx1, lz1); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; };
-  const ryW = (lry) => lry + (rot ? Math.PI : 0); // local 방향 → 세계 방향(rotation.y)
-  const F = { toW, toL, rectW, ryW, W, D, x, Z0, rot };
+  const ryW = (lry) => lry + ang; // local 방향 → 세계 방향(rotation.y)
+  const F = { toW, toL, rectW, ryW, W, D, x, Z0, rot, ang };
   // 벽: 앞(문 자리 비움)·옆·뒤
   F.wallRects = () => {
     const out = [], ds = [...doors].sort((a, b) => a.lx - b.lx); let a = -W - 0.1;

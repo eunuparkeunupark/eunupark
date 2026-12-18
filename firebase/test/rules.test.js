@@ -587,6 +587,21 @@ test('world: 채팅은 본인 uid 로 1~300자, 고치기 없음', async () => {
   await assertSucceeds(deleteDoc(doc(user('u1'), 'world_chat/new')))
 })
 
+test('world: 경찰청 신고는 로그인한 누구나 넣고 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  const r = { uid: 'u1', name: 'J', target: 'u2', tname: 'K', cat: '욕설·비하', detail: '', lines: [{ t: '나쁜 말', at: 1 }], ts: 1 }
+  await assertSucceeds(setDoc(doc(user('u1'), 'world_reports/r1'), r))
+  await assertFails(setDoc(doc(user('u1'), 'world_reports/r2'), { ...r, uid: 'u3' }), '남인 척')
+  await assertFails(setDoc(doc(user('u1'), 'world_reports/r3'), { ...r, target: 'u1' }), '나를 신고')
+  await assertFails(setDoc(doc(user('u1'), 'world_reports/r4'), { ...r, lines: Array.from({ length: 16 }, () => ({ t: 'x', at: 1 })) }), '줄이 너무 많음')
+  await assertFails(setDoc(doc(user('u1'), 'world_reports/r5'), { ...r, extra: 1 }), '다른 필드')
+  await assertFails(setDoc(doc(anon(), 'world_reports/r6'), r), '로그인 안 함')
+  await assertFails(getDoc(doc(user('u1'), 'world_reports/r1')), '일반 사용자는 못 읽음')
+  await assertFails(deleteDoc(doc(user('u1'), 'world_reports/r1')), '일반 사용자는 못 지움')
+  await assertSucceeds(getDoc(doc(admin, 'world_reports/r1')))
+  await assertSucceeds(deleteDoc(doc(admin, 'world_reports/r1')))
+})
+
 test('world: 공지는 관리자만 쓰고 누구나 읽음, 건의는 누구나 넣고 관리자만 읽음', async () => {
   const admin = ssoUser('a1', 'tcoaep@gmail.com')
   await assertSucceeds(setDoc(doc(admin, 'world_notices/n1'), { title: '최종 결정', text: '내용', ts: 1 }))

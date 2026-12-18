@@ -717,6 +717,21 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
         && request.resource.data.ts is number;
     }
+    // 경찰청 신고(world 의 police.js): 로그인한 누구나 자기 이름으로 넣고, 관리자만 읽고 지움
+    match /world_reports/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'target', 'tname', 'cat', 'detail', 'lines', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.target is string && request.resource.data.target.size() >= 1 && request.resource.data.target.size() <= 128
+        && request.resource.data.target != request.auth.uid
+        && request.resource.data.tname is string && request.resource.data.tname.size() <= 80
+        && request.resource.data.cat is string && request.resource.data.cat.size() >= 1 && request.resource.data.cat.size() <= 40
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 500
+        && request.resource.data.lines is list && request.resource.data.lines.size() <= 15
+        && request.resource.data.ts is number;
+    }
     match /world_suggestions/{id} {
       allow read, delete: if waeAdmin();
       allow create: if request.auth != null
