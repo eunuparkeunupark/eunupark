@@ -414,7 +414,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .lb-title span{display:inline-flex;align-items:center;height:1.5em}
 .lb-title .lt-ep{background:#000;padding:0 calc(var(--tip) + .4em) 0 calc(var(--tip) + .28em);clip-path:polygon(var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%,0 50%)}
-.lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:-.06em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
+.lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:.12em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
 .lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
 .lb-name b{font-weight:800;white-space:nowrap}
 .lb-name input::placeholder{color:#a8a8a8;font-weight:600}
@@ -447,7 +447,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lk-chip.on{outline:4px solid #000;outline-offset:2px}
 @media (orientation:portrait){
   .lb-title{top:calc(var(--w-header-h) + 3vh);font-size:clamp(24px,7vw,44px)}
-  .lb-name{top:calc(var(--w-header-h) + 3vh + 3.1 * clamp(24px,7vw,44px) + 18px)}
+  .lb-name{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px)}
   .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
   #lbReset{right:calc(24px + env(safe-area-inset-right,0px))}
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
@@ -678,7 +678,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
   .lk-card{font-size:10px;border-radius:10px;padding:4px 3px 5px;box-shadow:2px 2px 3px #000}
   .lk-chip{width:36px}
   .lb-title{top:3vh;font-size:clamp(20px,8vh,44px)}
-  .lb-name{top:calc(3vh + 3.1 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
+  .lb-name{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
   .lb-acts{bottom:5vh}
   .lb-btn{height:46px;font-size:17px}
   #settings .sp{max-height:94vh;padding:14px 20px}
