@@ -727,7 +727,8 @@ export function buildStateHouse(statics, scene) {
   const gb = new THREE.PointsMaterial({ map: glowTex(), size: 2.6, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: '#fff3dc' });
   room.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(inn.glows.filter((q) => q.big).map((q) => new THREE.Vector3(q.x, q.y, q.z))), gb));
   // 실내 채움 빛(처음부터 장면에, 안에 있을 때만 세기 → 다시 컴파일 없음)
-  const fill = new THREE.HemisphereLight('#fff6e6', '#b9a888', 0); fill.name = 'live-shlight'; scene.add(fill);
+  // 빛 개수가 바뀌면 모든 재질 셰이더가 다시 컴파일되므로 main.js 가 처음부터 같은 이름으로 만들어 둔 것을 쓴다(건물은 로비 동안 나중에 지어짐)
+  const fill = scene.getObjectByName('live-shlight') || new THREE.HemisphereLight(); fill.color.set('#fff6e6'); fill.groundColor.set('#b9a888'); fill.intensity = 0; fill.name = 'live-shlight'; if (!fill.parent) scene.add(fill);
   const out = { seats: inn.seats, colliders: [], rects: [...inn.rects, ...xr.map(([a, b, c, d]) => F.rectW(a, b, c, d))], labels: [{ n: 'State House', x: SH.x, z: SH.Z0 - 14 }], rooms: [room] };
   // 현관 기둥·계단 볼 벽
   for (let i = 0; i < 8; i++) { const px = -9.45 + i * 2.7; out.rects.push(F.rectW(px - 0.65, px + 0.65, PZ - 0.65, PZ + 0.65)); }

@@ -278,7 +278,8 @@ export function buildAmuse(statics, scene0) {
   }
 
   // ── 밤: 놀이공원 안에서만 따뜻한 반구광(처음부터 장면에 있고 세기만 바꿈 → 다시 컴파일 없음) ──
-  const warm = new THREE.HemisphereLight('#ffd9a0', '#5a4a30', 0); warm.name = 'live-amwarm'; scene.add(warm);
+  // 빛 개수가 바뀌면 모든 재질 셰이더가 다시 컴파일되므로 main.js 가 처음부터 같은 이름으로 만들어 둔 것을 쓴다(건물은 로비 동안 나중에 지어짐)
+  const warm = scene0.getObjectByName('live-amwarm') || new THREE.HemisphereLight(); warm.color.set('#ffd9a0'); warm.groundColor.set('#5a4a30'); warm.intensity = 0; warm.name = 'live-amwarm'; if (!warm.parent) scene0.add(warm);
 
   // ── 라벨(미니맵) ──
   labels.push({ n: '놀이공원', x: 186, z: 0 }, { n: '회전목마', x: POS.ca.x, z: POS.ca.z }, { n: '바이킹', x: POS.vk.x, z: POS.vk.z }, { n: '대관람차', x: POS.fw.x, z: POS.fw.z }, { n: '자이로드롭', x: POS.dt.x, z: POS.dt.z }, { n: '후룹라이드', x: 284, z: 55 }, { n: '롤러코스터', x: 171.5, z: 40 }, ...scary.labels, ...bumper.labels, { n: '푸드코트', x: B.court.x, z: B.court.z });

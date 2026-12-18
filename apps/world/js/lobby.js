@@ -18,7 +18,7 @@ export const micPref = () => { const v = ls.get(KM); return v == null || v === '
 export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
-export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound }) {
+export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound, prep }) {
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
@@ -101,7 +101,10 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
 
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      if (done) {
+      // 입장을 눌렀는데 큰 건물을 아직 짓는 중(main.js housesP): 버튼에 진행률을 보이며 기다린다
+      if (done && prep && !prep.done) {
+        const b = root.querySelector('#lbGo'); b.disabled = true; b.textContent = `준비 중 ${Math.round(prep.p * 100)}%`;
+      } else if (done) {
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
         micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
         delete pEl.dataset.n;

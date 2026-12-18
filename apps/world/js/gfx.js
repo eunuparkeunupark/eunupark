@@ -59,10 +59,15 @@ export function lazyTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); let todo = draw;
   const run = () => { if (todo) { const d = todo; todo = null; d(c.getContext('2d'), w, h); } };
   Object.defineProperty(t.source, 'data', { configurable: true, get() { run(); return c; }, set() {} });
-  LAZY.push(run); return t;
+  LAZY.push([run, t]); return t;
 }
-// 남은 늦은 텍스처를 ms 안에서 그린다(그린 것은 다음 업로드 때 그대로 쓰임: 아직 안 올린 텍스처라 needsUpdate 는 그대로)
-export function drainLazy(ms = 4) { const t0 = performance.now(); while (LAZY.length && performance.now() - t0 < ms) LAZY.pop()(); return LAZY.length; }
+// 남은 늦은 텍스처를 ms 안에서 그린다. renderer 를 주면 그린 김에 GPU 로도 올린다(initTexture): 건물에 처음 들어갈 때
+// 수십 장이 한꺼번에 올라가며 멈추던 것을, 한가한 프레임에 한 장씩 나눠서
+export function drainLazy(ms = 4, renderer = null) {
+  const t0 = performance.now();
+  while (LAZY.length && performance.now() - t0 < ms) { const [run, t] = LAZY.pop(); run(); if (renderer) try { renderer.initTexture(t); } catch {} }
+  return LAZY.length;
+}
 
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
 export function canvasTex(w, h, draw, { repeat = null, aniso = 8 } = {}) {
@@ -103,9 +108,11 @@ const plainKey = (m) => {
   if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.vertexColors || m.transparent || m.alphaTest || m.userData.keep || m.normalMap || m.roughnessMap || m.aoMap || m.lightMap || m.alphaMap) return null;
   if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) return null;
   if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.envMapIntensity !== 1 || !m.depthWrite || m.polygonOffset || !m.fog || !m.toneMapped) return null;
-  return `P${Math.round(m.roughness * 20)}|${Math.round(m.metalness * 20)}|${m.flatShading ? 1 : 0}|${m.side}`;
+  // 거칠기 4단계·금속 3단계로 묶는다(예전 20단계씩 → 단색 묶음이 60여 종이라 칸마다 그리기 호출이 많았다)
+  return `P${Math.round(m.roughness * RQ)}|${Math.round(m.metalness * MQ)}|${m.flatShading ? 1 : 0}|${m.side}`;
 };
-const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * 20) / 20, metalness: Math.round(m.metalness * 20) / 20, flatShading: m.flatShading, side: m.side }))); return p; };
+const RQ = 4, MQ = 2;
+const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * RQ) / RQ, metalness: Math.round(m.metalness * MQ) / MQ, flatShading: m.flatShading, side: m.side }))); return p; };
 export function bake(root, scene) {
   root.updateMatrixWorld(true);
   const groups = new Map(); const keep = [];
@@ -158,10 +165,13 @@ export function bake(root, scene) {
 // 합친 정적 메시만 다룬다(따로 남긴 부품은 각자 visible 을 켜고 끄므로 건드리지 않는다). 반지름이 아주 큰 메시(바닥 판)는 늘 보인다. view 0 = 전부.
 export function stream(groups, view) {
   const list = [];
-  for (const g of groups) g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius }); });
+  const addG = (g) => g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius }); });
+  for (const g of groups) addG(g);
   let all = false, lx = 0, lz = 0;
   const api = {
     count: list.length, shown: list.length,
+    // 나중에 합친 묶음(로비 동안 지은 건물)을 더한다
+    add(g) { addG(g); api.count = list.length; api.update(lx, lz); },
     update(x, z) {
       lx = x; lz = z;
       if (!view || all) return;

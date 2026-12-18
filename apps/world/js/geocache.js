@@ -14,7 +14,7 @@ const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r
 export const geoReady = (async () => {
   try {
     if (!('indexedDB' in window)) return;
-    const src = await Promise.all(['./clothes.js', './hair.js', './sdf.js'].map((f) => fetch(new URL(f, import.meta.url)).then((r) => r.text())));
+    const src = await Promise.all(['./clothes.js', './hair.js', './sdf.js', './look.js', './v/folk.js'].map((f) => fetch(new URL(f, import.meta.url)).then((r) => r.text())));
     ver = hash(src.join('\n'));
     const open = indexedDB.open(DB, 1); open.onupgradeneeded = () => open.result.createObjectStore(ST);
     db = await req(open);

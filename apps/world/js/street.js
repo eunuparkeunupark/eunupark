@@ -8,6 +8,7 @@ import { makeFolk, stride } from './v/folk.js';
 import { dress } from './look.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { rng, simplify } from './gfx.js';
+import { cachedGeo } from './geocache.js';
 import { STREET, SIG_T } from './city.js';
 
 const S = 2.0;
@@ -40,7 +41,7 @@ const NPC_LOOKS = [
 // 행인은 멀리서 보는 사람이라 합친 메시를 칸 묶기로 줄인다(약 1/8). 같은 코디끼리는 줄인 메시를 같이 쓴다
 const NPC_GEO = new Map(), NPC_CELL = 0.014, NEAR_NPC = 16;
 // 코디 하나를 처음 만들 때 옷 SDF 메시를 짓느라 수십~수백 ms 멈춘다: 휴대폰은 코디 8가지만 돌려 쓴다
-const NPC_KINDS = Q.touch ? 8 : NPC_LOOKS.length;
+const NPC_KINDS = 8; // PC 도 8가지(예전 19): 첫 방문에 코디마다 옷 메시를 짓는 멈춤이 줄어든다
 function makeNPC(seed) {
   const h = Math.imul(seed + 7, 2654435761) >>> 0, li = h % NPC_KINDS, look = NPC_LOOKS[li];
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
@@ -66,7 +67,9 @@ function makeNPC(seed) {
     });
     for (const o of drop) o.parent.remove(o);
     // 가까이(NEAR_NPC m 안)는 줄이지 않은 메시, 멀리는 칸 묶기로 줄인 메시(얇은 옷 앞뒤 면이 한 점으로 모여 얼룩지던 것을 가까이서는 안 보이게)
-    const geo = cached || (list.length ? (() => { const full = mergeGeometries(list); return { full, lo: simplify(full, NPC_CELL) }; })() : null);
+    // 합친 메시·줄인 메시도 브라우저에 저장(geocache.js): 다음 방문엔 합치기·줄이기 없이(키에 코디를 넣어 NPC_LOOKS 가 바뀌어도 안전)
+    const gk = 'npc:' + JSON.stringify(look) + ':' + ck;
+    const geo = cached || (list.length ? (() => { const full = cachedGeo(gk, () => mergeGeometries(list)); return { full, lo: cachedGeo(gk + ':lo', () => simplify(full, NPC_CELL)) }; })() : null);
     if (geo) { NPC_GEO.set(li + ':' + ck, geo); const hi = new THREE.Mesh(geo.full, npcMat), lo = new THREE.Mesh(geo.lo, npcMat); hi.castShadow = lo.castShadow = true; hi.visible = false; part.add(hi, lo); lods.push([hi, lo]); }
   };
   const lods = [];
@@ -161,7 +164,7 @@ export function createStreet({ scene, city, mobile }) {
 
   const N = Q.people, people = [], FAR = Q.view || 140;
   // 행인·점원은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
-  const clerks = [], todo = []; const wait = performance.now() + 2500;
+  const clerks = [], todo = []; const wait = performance.now() + 2500; let slowN = 0;
   const addPerson = (i) => { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); };
   for (let i = 0; i < N; i++) todo.push(() => addPerson(i));
   // 점원(PC): 카운터 뒤를 천천히 오간다
@@ -172,7 +175,8 @@ export function createStreet({ scene, city, mobile }) {
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return { people,
     update(t, dt, cam) {
-      if (todo.length && performance.now() > wait) todo.shift()(); // 로딩 화면이 걷힌 뒤부터
+      // 로딩 화면이 걷힌 뒤부터, 직전 프레임이 빨랐을 때만 한 명(한 명 짓는 데 수십 ms). 계속 느린 기기는 20프레임마다 한 명
+      if (todo.length && performance.now() > wait && (dt < 0.025 || ++slowN > 20)) { slowN = 0; todo.shift()(); }
       const now = Date.now() / 1000;
       for (const d of doors) d.want = 0;
       for (const p of people) {
