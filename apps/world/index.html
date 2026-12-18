@@ -862,6 +862,18 @@ async function guestSignIn(A, auth) {
 const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 { const L = gate.login; gate.login = () => { window.__load?.hide(); L(); }; }
 
+// 서버에 못 붙었을 때: 혼자 하는 데모 대신 다시 시도 안내
+function offline() {
+  gate.hide(); window.__load?.hide?.();
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+  d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
+    <div style="font:900 22px Montserrat,Inter,sans-serif">EP WORLD</div>
+    <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+    <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button></div>`;
+  d.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(d);
+}
 async function startLocal() {
   const [{ start }, { localStore }] = await Promise.all([getMain(), import('./js/store-local.js')]);
   const q = new URLSearchParams(location.search);
@@ -927,9 +939,18 @@ if (window.__iab) { gate.hide(); } // 앱 안 브라우저: 위의 안내 카드
 else if (!ssoHost) { gate.hide(); startLocal(); }
 else {
   window.__load?.(0.08);
+  // 설정·client.js 를 못 받으면 몇 번 다시 시도한다. eunupark.com 에서는 혼자 하는 로컬 데모로 빠지지 않는다
+  // (예전엔 한 번 실패하면 조용히 로컬 데모로 들어가 휴대폰에서 다른 사람이 안 보이고 혼자 하게 됐다).
   let cfg = null;
-  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
-  if (!cfg) { gate.hide(); startLocal(); }
+  for (let i = 0; i < 5 && !cfg; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 700 * i));
+    try {
+      if (!sso) sso = await import(`${AUTH}/client.js${i ? '?r=' + i : ''}`);
+      const r = await fetch(`${AUTH}/api/config`, { cache: 'no-store' });
+      if (r.ok) cfg = await r.json();
+    } catch (e) { console.warn('world: config', i, e); }
+  }
+  if (!cfg) { offline(); }
   else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
 }
 </script>
