@@ -59,20 +59,25 @@ export function start(store) {
     const bob = o.moving ? Math.abs(Math.sin(o.walk * 9)) * 4 : 0;
     const headR = 19 * (1 + 0.38 * o.talk);
     const y = z - bob;
-    // 몸: 위 폭 26, 아래 폭 40, 높이 34
-    const bt = y - 34, tw = 13, bw = 20;
+    // 몸: 위에서 살짝 내려다본 원뿔대(윗면·밑면이 타원), 위 폭 26·아래 폭 40·높이 34
+    const bt = y - 34, tw = 13, bw = 20, tr = 4.5, br = 7;
+    const body = () => {
+      g.beginPath(); g.moveTo(x - tw, bt); g.lineTo(x - bw, y);
+      g.ellipse(x, y, bw, br, 0, Math.PI, 0, true); // 밑면 앞쪽 둥근 선
+      g.lineTo(x + tw, bt);
+      g.ellipse(x, bt, tw, tr, 0, 0, Math.PI, true); // 윗면 뒤쪽
+      g.closePath();
+    };
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.28)'; g.shadowBlur = 10; g.shadowOffsetY = 6;
-    g.beginPath(); g.moveTo(x - tw, bt); g.lineTo(x + tw, bt); g.lineTo(x + bw, y); g.lineTo(x - bw, y); g.closePath();
-    const side = g.createLinearGradient(x - bw, 0, x + bw, 0); // 원통처럼: 왼쪽 살짝 회색 → 가운데 왼쪽 흰색 → 오른쪽 회색
-    side.addColorStop(0, '#ececec'); side.addColorStop(0.35, '#ffffff'); side.addColorStop(0.65, '#f7f7f7'); side.addColorStop(1, '#e3e3e3');
-    g.fillStyle = side; g.fill();
+    g.shadowColor = 'rgba(0,0,0,0.22)'; g.shadowBlur = 10; g.shadowOffsetY = 5;
+    const down = g.createLinearGradient(0, bt, 0, y + br); // 위에서 아래로 단순히 어두워짐
+    down.addColorStop(0, '#ffffff'); down.addColorStop(1, '#dedede');
+    body(); g.fillStyle = down; g.fill();
     g.restore();
-    g.save(); g.beginPath(); g.moveTo(x - tw, bt); g.lineTo(x + tw, bt); g.lineTo(x + bw, y); g.lineTo(x - bw, y); g.closePath(); g.clip();
-    const down = g.createLinearGradient(0, bt, 0, y); // 위는 밝게, 아래로 조금 어둡게
-    down.addColorStop(0, 'rgba(255,255,255,0.5)'); down.addColorStop(0.5, 'rgba(255,255,255,0)'); down.addColorStop(1, 'rgba(0,0,0,0.05)');
-    g.fillStyle = down; g.fillRect(x - bw, bt, bw * 2, y - bt);
-    g.restore();
+    // 윗면: 밝은 타원 + 옅은 테두리
+    g.beginPath(); g.ellipse(x, bt, tw, tr, 0, 0, Math.PI * 2);
+    g.fillStyle = '#ffffff'; g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 1; g.stroke();
     // 머리: 흰 원, 아래로 아주 옅은 회색, 그림자
     const hy = bt - 3 - headR;
     g.save();
