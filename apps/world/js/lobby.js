@@ -19,7 +19,8 @@ export const micPref = () => { const v = ls.get(KM); return v == null || v === '
 export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
-export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound, prep }) {
+export function runLobby(A) {
+  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep } = A; // A.city·A.street 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
@@ -131,11 +132,11 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
       mine.update(dt, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
       const N = dayTick();
       gfx.setTime(N.h);
-      if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); city.carNight(N.lamp); }
+      if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); A.city?.carNight(N.lamp); }
       map.night(N, ax, az, t);
       map.update(t, dt, [{ x: ax, z: az }]);
       gfx.follow(ax, az - 4); gfx.sky(camera);
-      water.update(dt, camera); city.update(t, dt); street.update(t, dt, camera);
+      water.update(dt, camera); A.city?.update(t, dt); A.street?.update(t, dt, camera);
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
     }

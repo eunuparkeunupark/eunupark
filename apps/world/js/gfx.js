@@ -70,9 +70,13 @@ export function drainLazy(ms = 4, renderer = null) {
 }
 
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
+// 휴대폰: 큰 텍스처(256×256 이상)는 캔버스를 절반 크기로 만들고 좌표계만 0.5배로 줄여 같은 그림을 그린다(그리기·GPU 업로드 1/4).
+// 그리는 함수는 원래 w·h 를 그대로 받으므로 고칠 필요 없음(픽셀 데이터 getImageData 를 쓰는 그림은 여기로 넘기지 말 것)
 export function canvasTex(w, h, draw, { repeat = null, aniso = 8 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
+  const k = Q.touch && w * h >= 65536 ? 0.5 : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k);
+  draw(ctx, w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(aniso, Q.aniso);
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;

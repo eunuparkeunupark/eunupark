@@ -74,12 +74,14 @@ const lowFx = mobile || Q.tier === 'low'; // 생물·별 같은 장식은 하에
 const LOAD_T0 = performance.now(); let loadLast = LOAD_T0;
 const loadTimes = (window.__loadTimes = []);
 const loadMark = (name) => { const n = performance.now(); loadTimes.push({ step: name, ms: Math.round(n - loadLast), at: Math.round(n - LOAD_T0) }); loadLast = n; };
-const LOAD_NAMES = { 0.2: 'boot', 0.3: 'renderer', 0.5: 'map', 0.6: 'courts', 0.72: 'city', 0.84: 'bake' };
+const LOAD_NAMES = { 0.2: 'boot', 0.3: 'renderer', 0.5: 'map', 0.72: 'props', 0.84: 'bake' };
 const reportLoad = () => { if (/[?&]perf\b/.test(location.search)) console.table(loadTimes); };
 const loadStep = (p) => { if (LOAD_NAMES[p]) loadMark(LOAD_NAMES[p]); window.__load?.(p); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 
-export async function start(store) {
-  const me = store.me;
+// 공원 짓기(렌더러 ~ 로비 동안 짓는 건물 큐). 로그인(index.html)을 기다리는 동안 미리 시작한다(prewarm): 네트워크를 기다리며 CPU 가 놀지 않게
+let PRE = null;
+export function prewarm() { return (PRE ||= buildWorld()); }
+async function buildWorld() {
   await loadStep(0.2);
   await Promise.race([geoReady, new Promise((r) => setTimeout(r, 1500))]); // 옷·머리 메시 저장본(geocache.js)을 먼저 읽어 둠
   const canvas = document.getElementById('c');
@@ -88,7 +90,7 @@ export async function start(store) {
   catch (e) {
     console.warn('world: no WebGL', e);
     const m = document.getElementById('nogl'); if (m) m.hidden = false; window.__load?.hide();
-    return;
+    return null;
   }
   // 휴대폰은 합친 정적 메시의 JS 사본을 버리므로(gfx.js dropCpu) WebGL 이 끊기면 다시 올릴 수 없다 → 그 자리에서 다시 불러온다(그래픽 바꿀 때와 같은 이어하기)
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -118,41 +120,15 @@ export async function start(store) {
   await loadStep(0.3);
   const map = buildMap(scene);
   await loadStep(0.5);
-  const bdBuilt = buildBadminton(scene, map.statics);
-  const bxBuilt = buildBoxing(scene, map.statics);
-  const ccBuilt = buildConcert(map.statics, scene);
-  const pgBuilt = buildPlayground(map.statics, scene); // 그네·흔들의자(swings.js)
-  const gfBuilt = buildGolf(scene, map.statics); // 미니골프 9홀(golf.js)
-  await loadStep(0.6);
-  const city = buildCity(scene, map.statics);
   // 걸어 들어가는 큰 건물(아쿠아리움·카페/공방·레스토랑·꽃집·볼링장·놀이공원·찜질방·오락실·경찰청·State House·도서관)은
   // 로딩 막대 단계에서 짓지 않고 로비가 떠 있는 동안 한 채씩 짓는다(아래 buildHouses). 로비 동안엔 frame 이 돌지 않으므로
   // 이 변수들은 입장(await housesP) 뒤에야 쓰인다. 로딩 막대 때 쓰는 클로저(hitTest·groundAt …)도 입장 뒤에만 불린다
   let aq, studio, rest, flShop, bwShop, amuse, spa, arShop, poShop, houses;
+  const B = {}; // 로비 동안 짓는 경기장·도시·조명탑·자전거 …(아래 jobs)
   const indoor = new THREE.HemisphereLight('#fff4e4', '#c8b8a0', 0); indoor.name = 'live-indoor'; scene.add(indoor);
   for (const n of ['live-amwarm', 'live-spalight', 'live-shlight']) { const l = new THREE.HemisphereLight('#ffffff', '#ffffff', 0); l.name = n; scene.add(l); } // 건물 빛 자리(amuse·spa·statehouse 가 받아 씀): 빛 개수를 처음부터 같게
-  // 실내 채움 빛: 꽃집·도서관·볼링장·카페/공방·레스토랑 안에 있으면 밤에도 낮처럼 환하게(State House·찜질방은 각자 빛이 있음)
-  const indoorAt = (x, z) => houses[1].inside(x, z) || flShop.inside(x, z) || bwShop.inside(x, z) || studio.inside(x, z) || rest.inside(x, z) || poShop.inside(x, z); // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
-  let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
-  const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
-  map.colliders.push(...city.colliders);
-  map.colliders.push(...map.court.colliders, ...bdBuilt.colliders, ...bxBuilt.colliders);
-  map.rects.push({ ...bdBuilt.rect, tag: 'bd' }, { ...bxBuilt.rect, tag: 'bx' });
-  map.colliders.push(...ccBuilt.colliders, ...pgBuilt.colliders); map.rects.push(...ccBuilt.rects);
-  // 경기장·콘서트장 조명탑(flood.js): 코트 긴 변 모서리 바깥 4개(문·발판이 있는 쪽을 피해), 콘서트는 관객석 양옆 2개
-  const side = (r, m = 1.1, e = 0.6) => ({ ...r, towers: [[r.x0 - m, r.z0 + e], [r.x0 - m, r.z1 - e], [r.x1 + m, r.z0 + e], [r.x1 + m, r.z1 - e]] });
-  const corner = (r, m = 1.3) => ({ ...r, towers: [[r.x0 - m, r.z0 - m], [r.x0 - m, r.z1 + m], [r.x1 + m, r.z0 - m], [r.x1 + m, r.z1 + m]] });
-  const flood = buildFlood(scene, map.statics, [
-    side(COURT.fence), side(bdBuilt.rect), corner(bxBuilt.rect),
-    side({ x0: FUTSAL.x - FUTSAL.w / 2, x1: FUTSAL.x + FUTSAL.w / 2, z0: FUTSAL.z - FUTSAL.l / 2, z1: FUTSAL.z + FUTSAL.l / 2 }, 1.4, 1),
-    { x0: CONCERT.x - 8, x1: CONCERT.x + 8, z0: CONCERT.z + CONCERT.d / 2 + 1, z1: CONCERT.z + CONCERT.d / 2 + 13, towers: [[CONCERT.x - 10.5, CONCERT.z + CONCERT.d / 2 + 4], [CONCERT.x + 10.5, CONCERT.z + CONCERT.d / 2 + 4]] },
-    // 놀이공원(amlayout POS, local → 세계 amRectW/amW): 바이킹·대관람차·자이로드롭 양옆
-    ...[{ x0: 228, x1: 252, z0: -72, z1: -56, towers: [[225, -57], [255, -57]] }, { x0: 326, x1: 350, z0: -16, z1: 16, towers: [[324, -19], [324, 19]] }, { x0: 312, x1: 332, z0: 56, z1: 76, towers: [[309, 58], [335, 58]] }]
-      .map((r) => ({ ...amRectW(r), towers: r.towers.map(([x, z]) => { const q = amW(x, z); return [q.x, q.z]; }) })),
-  ], mobile);
-  map.colliders.push(...flood.colliders);
-  const bikes = createBikes({ scene, map, mobile, loop: LOOP }); // 길가·둘레길 자전거
-  const ntBuilt = buildNotice(map.statics, scene, map.colliders); // 공지판·건의함(notice.js)
+  map.colliders.push(...map.court.colliders);
+  const ntBuilt = buildNotice(map.statics, scene, map.colliders); // 공지판·건의함(notice.js) — 스폰 바로 앞이라 로비 전에
   const pjBuilt = buildProjectors(map.statics, scene, map.colliders); // 빔프로젝터(projector.js)
   const brBuilt = buildBoards(map.statics, scene, map.colliders); // 칠판(board.js)
   await loadStep(0.72);
@@ -160,7 +136,6 @@ export async function start(store) {
   const streamer = stream([baked], Q.view); // 칸 스트리밍: 내 주변 Q.view m 안의 칸만 그린다
   if (Q.lambert) lambertize(scene); // 하: Lambert 재질
   await loadStep(0.84);
-  const street = createStreet({ scene, city, mobile });
   // 셰이더 미리 컴파일(1): 지금 보이는 것만(로비 첫 그림). 숨긴 칸·건물 안은 건물을 다 지은 뒤 로비 동안 compileAsync(아래)
   if (renderer.compileAsync) {
     let pr = null; try { pr = renderer.compileAsync(scene, camera); } catch (e) { console.warn('world precompile', e); }
@@ -169,10 +144,38 @@ export async function start(store) {
   loadMark('compile');
   // 큰 건물: 로비 동안 한 채씩(한 채 짓고 다음 프레임까지 쉼). 다 지으면 한 번에 bake → 칸 스트리밍에 추가 → 전체 셰이더 미리 컴파일
   const prep = { p: 0, done: false };
+  // start() 가 로비를 준비하는 동안은 큐를 멈춘다(로그인 기다리는 동안만 미리 짓고, 로비가 뜨면 다시)
+  const gate = { hold: null, open: () => {} };
   const housesP = (async () => {
     const hst = new THREE.Group(); hst.name = 'house-statics'; // 장면 밖에서 짓는다(다 짓기 전엔 그리지 않음)
     const rest1 = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    // 경기장·도시처럼 바로 보여도 되는 묶음은 지은 즉시 따로 합쳐(bake) 칸 스트리밍에 넣는다 → 로비 배경에 짓는 대로 나타남
+    const place = (g) => { const b = bake(g, scene); streamer.add(b); if (Q.lambert) lambertize(b); };
+    const side = (r, m = 1.1, e = 0.6) => ({ ...r, towers: [[r.x0 - m, r.z0 + e], [r.x0 - m, r.z1 - e], [r.x1 + m, r.z0 + e], [r.x1 + m, r.z1 - e]] });
+    const corner = (r, m = 1.3) => ({ ...r, towers: [[r.x0 - m, r.z0 - m], [r.x0 - m, r.z1 + m], [r.x1 + m, r.z0 - m], [r.x1 + m, r.z1 + m]] });
     const jobs = [
+      () => { // 경기장·콘서트·그네·골프
+        const g = new THREE.Group();
+        B.bd = buildBadminton(scene, g); B.bx = buildBoxing(scene, g); B.cc = buildConcert(g, scene); B.pg = buildPlayground(g, scene); B.gf = buildGolf(scene, g);
+        map.colliders.push(...B.bd.colliders, ...B.bx.colliders, ...B.cc.colliders, ...B.pg.colliders);
+        map.rects.push({ ...B.bd.rect, tag: 'bd' }, { ...B.bx.rect, tag: 'bx' }, ...B.cc.rects);
+        place(g);
+      },
+      () => { const g = new THREE.Group(); B.city = buildCity(scene, g); map.colliders.push(...B.city.colliders); place(g); }, // 도시(차도·건물 줄·차)
+      () => { B.street = createStreet({ scene, city: B.city, mobile }); }, // 행인·점원
+      () => { // 경기장·콘서트장 조명탑(flood.js): 코트 긴 변 모서리 바깥 4개(문·발판이 있는 쪽을 피해), 콘서트는 관객석 양옆 2개
+        const g = new THREE.Group();
+        B.flood = buildFlood(scene, g, [
+          side(COURT.fence), side(B.bd.rect), corner(B.bx.rect),
+          side({ x0: FUTSAL.x - FUTSAL.w / 2, x1: FUTSAL.x + FUTSAL.w / 2, z0: FUTSAL.z - FUTSAL.l / 2, z1: FUTSAL.z + FUTSAL.l / 2 }, 1.4, 1),
+          { x0: CONCERT.x - 8, x1: CONCERT.x + 8, z0: CONCERT.z + CONCERT.d / 2 + 1, z1: CONCERT.z + CONCERT.d / 2 + 13, towers: [[CONCERT.x - 10.5, CONCERT.z + CONCERT.d / 2 + 4], [CONCERT.x + 10.5, CONCERT.z + CONCERT.d / 2 + 4]] },
+          // 놀이공원(amlayout POS, local → 세계 amRectW/amW): 바이킹·대관람차·자이로드롭 양옆
+          ...[{ x0: 228, x1: 252, z0: -72, z1: -56, towers: [[225, -57], [255, -57]] }, { x0: 326, x1: 350, z0: -16, z1: 16, towers: [[324, -19], [324, 19]] }, { x0: 312, x1: 332, z0: 56, z1: 76, towers: [[309, 58], [335, 58]] }]
+            .map((r) => ({ ...amRectW(r), towers: r.towers.map(([x, z]) => { const q = amW(x, z); return [q.x, q.z]; }) })),
+        ], mobile);
+        map.colliders.push(...B.flood.colliders); place(g);
+        B.bikes = createBikes({ scene, map, mobile, loop: LOOP }); // 길가·둘레길 자전거
+      },
       () => { houses = [buildStateHouse(hst, scene)]; }, // 스폰 정면
       () => { rest = buildRestaurant(hst, scene); },
       () => { flShop = buildFlorist(hst, scene); },
@@ -185,7 +188,7 @@ export async function start(store) {
       () => { amuse = buildAmuse(hst, scene); },
     ];
     let cpu = 0;
-    for (let i = 0; i < jobs.length; i++) { await rest1(); const t0 = performance.now(); jobs[i](); cpu += performance.now() - t0; prep.p = (i + 1) / (jobs.length + 2); }
+    for (let i = 0; i < jobs.length; i++) { await rest1(); if (gate.hold) await gate.hold; const t0 = performance.now(); jobs[i](); cpu += performance.now() - t0; prep.p = (i + 1) / (jobs.length + 2); }
     houses.push(flShop, bwShop, amuse, spa, arShop, poShop); // 순서: [State House, 도서관, 꽃집, 볼링장, 놀이공원, 찜질방, 오락실, 경찰청]
     for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
     map.colliders.push(...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
@@ -203,8 +206,24 @@ export async function start(store) {
     }
     if (Q.touch) { await rest1(); uploadDropped(renderer, camera); } // 휴대폰: 합친 정적 메시를 모두 GPU 에 올리고 JS 사본을 놓는다(gfx.js dropCpu)
     loadMark('compile-all');
+    Object.assign(B, { aq, studio, rest, flShop, bwShop, amuse, spa, arShop, poShop, houses });
     prep.p = 1; prep.done = true;
   })();
+  return { renderer, scene, camera, look, post, draw, resize, map, streamer, indoor, ntBuilt, pjBuilt, brBuilt, prep, gate, housesP, B };
+}
+
+export async function start(store) {
+  const me = store.me;
+  const canvas = document.getElementById('c');
+  const W0 = await prewarm(); if (!W0) return;
+  const { renderer, scene, camera, look, post, draw, resize, map, streamer, indoor, ntBuilt, pjBuilt, brBuilt, prep, gate, housesP, B } = W0;
+  gate.hold = new Promise((r) => { gate.open = () => { gate.hold = null; r(); }; });
+  // 로비 동안 짓는 것들: 입장(await housesP) 뒤에 채운다
+  let aq, studio, rest, flShop, bwShop, amuse, spa, arShop, poShop, houses, city, street, flood, bikes, bdBuilt, bxBuilt, ccBuilt, pgBuilt, gfBuilt;
+  // 실내 채움 빛: 꽃집·도서관·볼링장·카페/공방·레스토랑 안에 있으면 밤에도 낮처럼 환하게(State House·찜질방은 각자 빛이 있음)
+  const indoorAt = (x, z) => houses[1].inside(x, z) || flShop.inside(x, z) || bwShop.inside(x, z) || studio.inside(x, z) || rest.inside(x, z) || poShop.inside(x, z); // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
+  let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
+  const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
   // 애벌레를 든 손: 1인칭이면 화면의 오른손, 아니면 아바타 오른손
   const handPos = (uid, out) => {
     if (uid === me.uid && view === 'first') { camera.updateMatrixWorld(); return (P.eatT > 0 ? out.set(0.03, -0.1, -0.3) : holdFood() ? out.set(0.12, -0.2, -0.45) : out.set(0.28, -0.2, -0.6)).applyMatrix4(camera.matrixWorld); }
@@ -314,11 +333,13 @@ export async function start(store) {
   // 입장 로비(이름·캐릭터 수정). 입장하면 그때부터 네트워크·조작을 연다
   // 로딩 화면은 로비(또는 ?enter 면 공원)의 첫 그림이 그려진 다음 프레임에 걷어 낸다
   // ?enter(그래픽 바꿈 재시작)는 로비가 없으니 건물을 다 지을 때까지 로딩 화면을 둔다
-  if (/[?&]enter\b/.test(location.search)) { while (!prep.done) { window.__load?.(0.84 + prep.p * 0.1); await new Promise((r) => setTimeout(r, 100)); } }
+  if (/[?&]enter\b/.test(location.search)) { gate.open(); while (!prep.done) { window.__load?.(0.84 + prep.p * 0.1); await new Promise((r) => setTimeout(r, 100)); } }
   window.__load?.(0.94);
-  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__load?.(1); loadMark('lobby'); })));
-  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound, prep });
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__load?.(1); loadMark('lobby'); gate.open(); })));
+  await runLobby({ renderer, scene, camera, gfx: look, mine, map, water, get city() { return B.city; }, get street() { return B.street; }, me, resize, hands, store, drawPeople, sound, prep });
   await housesP; loadMark('enter'); reportLoad();
+  ({ aq, studio, rest, flShop, bwShop, amuse, spa, arShop, poShop, houses, city, street, flood, bikes } = B);
+  ({ bd: bdBuilt, bx: bxBuilt, cc: ccBuilt, pg: pgBuilt, gf: gfBuilt } = B);
   scene.updateMatrixWorld(true); // 처음부터 숨어 있던 것도 행렬을 한 번은 갖게(frame 은 숨긴 맨 위 묶음의 갱신을 건너뛴다)
   amuse.setFx({ water, sound }); // 후룹라이드 물보라·기구 소리
   amuse.onWet = (b, x, z, k = 1) => { if (amuse.boatOf(P.sit) === b || (!P.sit && Math.hypot(P.x - x, P.z - z) < 10 * k)) P.wet = 1; }; // 후룹라이드 물보라(낙하마다): 탄 배·(10m × 세기) 안이면 젖음

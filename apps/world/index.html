@@ -845,6 +845,8 @@ const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
 const mainMod = window.__iab ? null : import('./js/main.js');
 const getMain = () => mainMod || import('./js/main.js');
 mainMod?.catch(() => {}); // 실패는 아래에서 다시 받아 처리
+// 받자마자 공원을 짓기 시작한다(main.js prewarm): 로그인(세션 확인·토큰·firebase)이 네트워크를 기다리는 동안 CPU 가 놀지 않게. start() 는 지어 둔 걸 이어 받는다
+mainMod?.then((m) => setTimeout(() => m.prewarm?.(), 0)).catch(() => {});
 const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
