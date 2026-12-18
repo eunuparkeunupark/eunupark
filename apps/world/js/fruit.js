@@ -120,7 +120,7 @@ function makeFruit(kind) {
   return g;
 }
 
-export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }) {
+export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile, yawOf = () => null, hideHeld = () => false }) {
   const S = map.treeShake, trees = map.trees;
   const st = trees.map(() => ({ hits: 0, left: MAX_FRUIT, regrow: [] }));
   let slot = 0;
@@ -273,7 +273,10 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
         } else if (Date.now() - f.t > (f.thrown ? THROWN_MS : GROUND_MS)) { remove(f.id); continue; }
         f.g.position.set(f.x, f.y, f.z);
         // 한 입씩 작아진다
-        const sc = 1 - f.bites * 0.14; f.g.scale.setScalar(sc);
+        // 손에 든 물건은 크게(멀리서도 든 티가 나게): 책 2.2배, 그 밖 1.35배. 든 사람이 보는 쪽을 따라 돈다
+        const big = !f.hold ? 1 : f.kind.startsWith('bk:') ? 2.2 : 1.35, sc = (1 - f.bites * 0.14) * big; f.g.scale.setScalar(sc);
+        f.g.visible = !(f.hold && f.kind.startsWith('bk:') && hideHeld(f.hold)); // 펼쳐 읽는 동안은 아바타의 펼친 책만
+        if (f.hold) { const yw = yawOf(f.hold); if (yw != null) f.g.rotation.y = yw; }
         if (f.hold && (f.kind.startsWith('bq:') || f.kind.startsWith('fs:') || f.kind.startsWith('bk:') || isPrize(f.kind) || SHOP_ITEMS.includes(f.kind))) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
         if (!f.fly && !f.hold) { f.g.rotation.x *= 0.9; f.g.rotation.z *= 0.9; }
       }

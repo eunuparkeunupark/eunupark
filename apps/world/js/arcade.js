@@ -263,7 +263,7 @@ function exterior(g, dyn) {
   box(g, 2 * DOOR + 0.2, H - 3.2, 0.4, wallM, 0, 3.2 + (H - 3.2) / 2, -0.2);
   box(g, 0.4, H, D - 0.4, wallM, -E + 0.2, H / 2, -D / 2 - 0.2); box(g, 0.4, H, D - 0.4, wallM, E - 0.2, H / 2, -D / 2 - 0.2); box(g, 2 * E - 0.8, H, 0.4, wallM, 0, H / 2, -D + 0.2);
   box(g, 2 * E - 0.02, 0.3, D - 0.42, M('#2a1d48'), 0, H + 0.15, -D / 2 - 0.21);
-  box(g, 2 * E + 0.04, 0.5, 0.5, deep, 0, H + 0.0, 0.05); box(g, 2 * E + 0.04, 0.45, 0.46, deep, 0, 0.225, 0.03); // 위 처마·아래 밑단
+  box(g, 2 * E + 0.04, 0.5, 0.5, deep, 0, H + 0.0, 0.05); for (const sd of [-1, 1]) { const a = DOOR + 0.14, b = E + 0.02; box(g, b - a, 0.45, 0.46, deep, sd * (a + b) / 2, 0.225, 0.03); } // 위 처마·아래 밑단(문 자리는 비움: 턱 없음)
   // 전구 띠(위) + 양옆 세로 네온 관(분홍·하늘)
   const bulbs = [], bm = new THREE.MeshBasicMaterial({ color: '#fff1b0', toneMapped: false }), bm2 = new THREE.MeshBasicMaterial({ color: '#6b5a30', toneMapped: false }), bg = new THREE.SphereGeometry(0.07, 8, 6);
   for (let i = 0; i < 48; i++) { const b = new THREE.Mesh(bg, i % 2 ? bm : bm2); b.position.set(-E + 0.3 + i * (2 * E - 0.6) / 47, H - 0.32, 0.32); dyn.add(b); bulbs.push(b); }

@@ -203,7 +203,7 @@ export async function start(store) {
   const critters = createCritters({ scene, map, mobile: lowFx, handPos, hitTest, anchor, meUid: me.uid, camera, headOf, onSting: (k) => stung(k),
     onStick: (k, st) => net.broadcast({ t: 'crit', k, a: 'stick', kind: st.kind, uid: st.uid, ci: st.ci, p: [st.x, st.y, st.z].map((v) => Math.round(v * 1000) / 1000), o: st.o && st.o.map((v) => Math.round(v * 1000) / 1000) }) });
   // 나무 흔들기·과일(net 은 아래에서 만들어지므로 늦게 부른다)
-  const fruit = createFruit({ scene, map, handPos, hitTest, meUid: me.uid, mobile, net: { broadcast: (m) => net.broadcast(m) } });
+  const fruit = createFruit({ scene, map, handPos, hitTest, meUid: me.uid, yawOf: (uid) => uid === me.uid ? (view === 'first' ? camYaw + Math.PI : P.ry) : others.get(uid)?.ry ?? null, hideHeld: (uid) => !!(uid === me.uid ? mine : others.get(uid)?.av)?.reading, mobile, net: { broadcast: (m) => net.broadcast(m) } });
 
   // 3인칭 카메라가 나뭇잎 속으로 들어가지 않게(가까이 당긴다)
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
@@ -542,7 +542,7 @@ export async function start(store) {
   function feed() { P.feedT = 1.1; P.fed = false; P.feedCat = cat.nearest(P.x, P.z); P.ground = 0; }
   // 땅에 앉기·눕기: Shift 한 번 앉기, 한 번 더 눕기(누운 채 Shift 는 일어나기), Space·걷기로 일어난다
   function groundSit() { if (P.y > 0.02 || P.inWater) return; P.ground = (P.ground + 1) % 3; net.presence(); }
-  const myPose = (a) => a ? a.pose() : arcade?.pose() ? arcade.pose() : onRide() ? amuse.arms(P.sit, Date.now()) : P.bump != null ? 'ride' : P.bike != null ? 'bike' : P.back != null ? 'bike2' : P.fly ? 'fly' : P.stunT > 0 && P.ground === 2 ? 'down' : onSwing() && swings.rigOf(P.sit).kind === 'swing' ? 'swingH' : concert?.performing ? 'sing' : P.clapT > 0 ? 'clap' : P.dealT > 0 ? 'deal' : P.swim ? 'swim' : P.eatT > 0 ? 'eat' : holdFood() ? 'hold' : cafe?.holding() ? 'tray' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : boards && boards.held >= 0 ? 'chalk' + boards.held + (boards.drawing ? 'd' : '') : emote?.pose ? emote.pose : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : null;
+  const myPose = (a) => a ? a.pose() : arcade?.pose() ? arcade.pose() : onRide() ? amuse.arms(P.sit, Date.now()) : P.bump != null ? 'ride' : P.bike != null ? 'bike' : P.back != null ? 'bike2' : P.fly ? 'fly' : P.stunT > 0 && P.ground === 2 ? 'down' : onSwing() && swings.rigOf(P.sit).kind === 'swing' ? 'swingH' : concert?.performing ? 'sing' : P.clapT > 0 ? 'clap' : P.dealT > 0 ? 'deal' : P.swim ? 'swim' : books?.isOpen && fruit.heldBy(me.uid) ? 'read' : P.eatT > 0 ? 'eat' : holdFood() ? 'hold' : cafe?.holding() ? 'tray' : P.feedT > 0 ? 'feed' : P.petT > 0 ? (P.petCat ? 'petC' : 'pet') : boards && boards.held >= 0 ? 'chalk' + boards.held + (boards.drawing ? 'd' : '') : emote?.pose ? emote.pose : P.ground === 1 ? 'sitG' : P.ground === 2 ? 'lie' : (fruit.heldBy(me.uid) || carrying() >= 0) ? 'carry' : null; // 물건을 들고 있으면 손을 앞으로 내밀어 든 티가 나게
   // 책상 3D 게임: 조준 위치(포인터 락이면 화면 가운데, 아니면 마우스 자리) → -1..1
   const aimNdc = () => { const I = controls.I; if (I.locked || I.px < 0) return { x: 0, y: 0 }; const r = canvas.getBoundingClientRect(); return { x: ((I.px - r.left) / r.width) * 2 - 1, y: -((I.py - r.top) / r.height) * 2 + 1 }; };
   const in3d = () => !!(table && table.in3d());

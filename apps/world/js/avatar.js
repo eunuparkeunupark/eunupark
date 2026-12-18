@@ -64,6 +64,30 @@ export function avatarLOD(scene, cam, now = performance.now()) {
   }
 }
 
+const _hA = new THREE.Vector3(), _hB = new THREE.Vector3();
+let pageTexC = null;
+// 펼친 책: 두 쪽(글줄 무늬) + 단단한 표지, 가운데가 살짝 접힌 V. 읽는 사람 쪽(-z)으로 기울임
+function makeOpenBook() {
+  if (!pageTexC) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 176; const x = c.getContext('2d');
+    x.fillStyle = '#f6eedb'; x.fillRect(0, 0, 128, 176); x.fillStyle = 'rgba(60,50,40,.55)';
+    for (let i = 0; i < 17; i++) { const w = i === 16 ? 50 : 96 - (i * 37 % 13); x.fillRect(16, 18 + i * 8.6, w, 2.4); }
+    pageTexC = new THREE.CanvasTexture(c); pageTexC.colorSpace = THREE.SRGBColorSpace;
+  }
+  const b = new THREE.Group(), tilt = new THREE.Group(); b.add(tilt); tilt.rotation.x = -1.15; // 거의 세워서 읽는 사람 얼굴 쪽으로
+  const cover = new THREE.MeshStandardMaterial({ color: '#1f4d3a', roughness: 0.55 }), edge = new THREE.MeshStandardMaterial({ color: '#efe5cc', roughness: 0.9 });
+  const page = new THREE.MeshStandardMaterial({ map: pageTexC, roughness: 0.9 });
+  const PW = 0.23, PH = 0.32;
+  for (const sd of [-1, 1]) {
+    const half = new THREE.Group(); half.rotation.z = -sd * 0.26; tilt.add(half);
+    const cv = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.012, 0.008, PH + 0.014), cover); cv.position.set(sd * (PW / 2 + 0.004), -0.012, 0); half.add(cv);
+    const pg = new THREE.Mesh(new THREE.BoxGeometry(PW, 0.018, PH), [edge, edge, page, edge, edge, edge]); pg.position.set(sd * (PW / 2 + 0.002), 0.002, 0); half.add(pg);
+  }
+  const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, PH + 0.014, 8), cover); sp.rotation.x = Math.PI / 2; sp.position.y = -0.014; tilt.add(sp);
+  b.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return b;
+}
+
 export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = null } = {}) {
   let look = toLook(look0, seed || handle || name);
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
@@ -82,6 +106,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
   const blink = { next: 1 + Math.random() * 4, t: 0 };
   let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
+  let openBk = null; // 펼친 책(읽기 포즈 'read' 동안만)
   // 이모트(emote.js): 손가락 하나(뻐큐·따봉 엄지, 손 local 에서 매 프레임 방향을 맞춤)와 눈썹(표정 동안만), 칠판 분필
   const black = mat('#111111', { flat: false, rough: 0.5 });
   // 손가락 이모트 동안 손 공 대신 보이는 진짜 손(fist.js). 손 공과 같은 재질(젖음·반투명이 같이)
@@ -177,6 +202,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       (part === 'hand' ? handR : part === 'body' ? body : head).add(m); swells.push(m);
       A.hurtT = 0.35; A.hurtZ = part === 'hand' || part === 'body' ? 'body' : 'head'; A.hurtS = side;
     },
+    get reading() { return !!(openBk && openBk.visible); },
     get swollenHand() { return swells.some((m) => m.parent === handR); },
     g, root, head, label, setName, setJersey, setGear, setLook, handL, handR, look, folk: f,
     blob: new THREE.Object3D(),
@@ -477,9 +503,18 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         if (!chalk) { chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 8), new THREE.MeshStandardMaterial({ roughness: 1 })); chalk.position.set(0, -0.03, 0.06); chalk.rotation.x = Math.PI / 2; handR.add(chalk); }
         chalk.material.color.set(['#f4f4ee', '#f59ab6', '#f3d36b', '#6d6d6d'][+ck[1]] || '#fff'); }
       if (chalk) chalk.visible = !!ck;
+      // 책 읽기: 두 손으로 펼친 책을 가슴 앞에 들고 내려다본다
+      if (ps === 'read') { rx = -1.38; rz = -0.22; lx = -1.38; lz = 0.22; }
+      // 물건 들기: 오른손을 몸 앞 오른쪽으로 쭉 내밀어 든 것이 몸에 가리지 않게
+      if (ps === 'carry') { rx = -1.3; rz = -0.12; }
       A.fing = fing; A.brow = brow;
       A.crying = em === 'cry' && eT > 0.35;
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
+      if (ps === 'read') {
+        if (!openBk) { openBk = makeOpenBook(); g.add(openBk); }
+        g.updateMatrixWorld(true); handL.getWorldPosition(_hA); handR.getWorldPosition(_hB);
+        g.worldToLocal(_hA.add(_hB).multiplyScalar(0.5)); openBk.position.set(0, _hA.y + 0.1, _hA.z + 0.03); openBk.visible = true;
+      } else if (openBk && openBk.visible) openBk.visible = false;
       // 머리
       const k = 1 + A.lvl * 0.45;
       head.scale.setScalar(k);
@@ -492,7 +527,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const ey = blink.t > 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
-      A.hx = (A.hx || 0) + (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - (A.hx || 0)) * Math.min(1, dt * 12); head.rotation.x = A.hx; // 수영 중에는 고개를 들어 얼굴을 물 위로(끄덕임·맞음은 아래에서 매 프레임 더함)
+      A.hx = (A.hx || 0) + (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - (A.hx || 0)) * Math.min(1, dt * 12); head.rotation.x = A.hx + (ps === 'read' ? 0.3 : 0); // 읽기는 고개를 숙임. 수영 중에는 고개를 들어 얼굴을 물 위로(끄덕임·맞음은 아래에서 매 프레임 더함)
       if (A.hurtT > 0 && A.hurtZ !== 'body') { const q = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5) * (A.hurtP || 1); head.rotation.x -= 0.5 * q; head.rotation.z += (A.hurtS || 0) * 0.3 * q; }
       if (A.nod) { head.rotation.x += A.nod; head.rotation.z += A.nodZ || 0; }
       if (A.dizK > 0.02) { head.rotation.z += Math.sin(A.t * 3.2) * 0.18 * A.dizK; head.rotation.x += Math.cos(A.t * 3.2) * 0.1 * A.dizK; }

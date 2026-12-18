@@ -21,7 +21,7 @@ import { fiddlePlant } from './plant.js';
 const W = 21, D = 25, H = 14, F2 = 5.0, IW = W - 0.46, IB = -D + 0.46, SW = 3.0, SIDE_Z = -4, CE = H - 1.4;
 const TR = 1.25, TD = 2.6, T0 = -11, NT = 4; // 책장계단: 단 높이·깊이·첫 단 앞, 단 수(맨 위 = 2층 높이)
 const TIERS = Array.from({ length: NT }, (_, i) => [T0 - i * TD, T0 - (i + 1) * TD, (i + 1) * TR]); // [앞 z, 뒤 z, 윗면 높이]
-const TEND = T0 - NT * TD;
+const TEND = T0 - NT * TD, CAPF = 0.36; // 단 앞 책장이 단 앞 z 보다 튀어나온 만큼
 const AIS = 1.1, STEP_N = 20, STEP_R = F2 / STEP_N, STEP_RUN = (T0 - TEND) / STEP_N; // 가운데 통로 계단
 const DOOR = 1.5, DH = 3.6;
 const LIB = { x: lotMid('library'), Z0: -(PARK.z1 + 24.5) }; // 북쪽 줄(앞면이 공원 +z)
@@ -37,7 +37,7 @@ function groundL(lx, lz) {
   if (ax > IW - SW) return lz < SIDE_Z ? F2 : 0;
   if (lz < TEND) return F2;
   if (ax < AIS && lz < T0) return Math.min(F2, (Math.floor((T0 - lz) / STEP_RUN) + 1) * STEP_R);
-  for (const [z0, z1, h] of TIERS) if (lz <= z0 && lz > z1) return h;
+  for (let i = NT - 1; i >= 0; i--) { const [z0, z1, h] = TIERS[i]; if (lz <= z0 + CAPF && lz > z1) return h; } // 앞 책장 윗판(CAPF)까지 그 단
   return 0;
 }
 export const libGround = (x, z) => { const L = Fm.toL(x, z); return groundL(L.lx, L.lz); };
@@ -204,7 +204,7 @@ function exterior(g, dyn) {
   for (const s of [-1, 1]) fit(box(g, 0.4, H, D - 0.4, T.wall, s * (E - 0.2), H / 2, -D / 2 - 0.2), 4);
   fit(box(g, 2 * E - 0.8, H, 0.4, T.wall, 0, H / 2, -D + 0.2), 4);
   box(g, 2 * E - 0.02, 0.4, D - 0.42, M('#6f747a', { rough: 0.85 }), 0, H + 0.2, -D / 2 - 0.21);
-  fit(box(g, 2 * E + 0.3, 0.7, 0.6, T.gran, 0, 0.35, 0.1), 4); // 화강암 밑단
+  for (const sd of [-1, 1]) { const a = DOOR + 0.3, b = E + 0.15; fit(box(g, b - a, 0.7, 0.6, T.gran, sd * (a + b) / 2, 0.35, 0.1), 4); } // 화강암 밑단(문 자리는 비움: 턱 없음)
   fit(box(g, 0.6, 0.7, D - 0.2, T.gran, -E - 0.1, 0.35, -D / 2), 4); fit(box(g, 0.6, 0.7, D - 0.2, T.gran, E + 0.1, 0.35, -D / 2), 4);
   // 1층 위 띠(벨트 코스)
   box(g, 2 * E + 0.3, 0.34, 0.5, T.trim, 0, G1 + 0.17, 0.05); box(g, 2 * E + 0.4, 0.1, 0.58, T.trim, 0, G1 + 0.37, 0.07);
@@ -337,9 +337,9 @@ function interior(g) {
       const x0 = s * AIS, x1 = s * (IW - SW), cx = (x0 + x1) / 2, w = Math.abs(x1 - x0);
       box(g, w, h, z0 - z1, tan, cx, h / 2, (z0 + z1) / 2);
       // 단 앞 책장·옆은 벽: 그 단 윗면보다 발이 낮으면 막는다(점프하면 0.97m 까지 올라감, 통로 계단에서 옆으로는 올라섬)
-      rects.push({ ...Fm.rectW(Math.min(x0, x1), Math.max(x0, x1), z1, z0), yMax: h - 0.35 });
+      rects.push({ ...Fm.rectW(Math.min(x0, x1), Math.max(x0, x1), z1, z0 + CAPF), yMax: h - 0.35 }); // 튀어나온 앞 책장까지
       // 윗판 하나: 소파 아래 판이 앞 책장 위까지 그대로 이어져 책장 윗면이 평평한 한 판(같은 색·같은 길이)
-      const CAP = 0.105, zf = z0 + 0.36;
+      const CAP = 0.105, zf = z0 + CAPF;
       box(g, w + 0.02, CAP, zf - z1, tan, cx, h + 0.035 - CAP / 2, (zf + z1) / 2);
       if (s < 0) shelf(x1, z0, 1, 0, w, h - TR, h - 0.02, true, false); else shelf(x0, z0, 1, 0, w, h - TR, h - 0.02, true, false);
       for (let k = 0; k < nSofa; k++) {
@@ -516,7 +516,7 @@ export function buildLibrary(statics, scene) {
     for (const bx of shelfBoxes) { if (!ray.intersectBox(bx, _h)) continue; const d = _h.distanceTo(ray.origin); if (d < bd + 2.5 && Math.hypot(_h.x - P.x, _h.z - P.z) < bd) { bd = Math.hypot(_h.x - P.x, _h.z - P.z); best = { kind: 'shelf', side: Fm.toL(_h.x, _h.z).lx < 0 ? 'ko' : 'en' }; } }
     return best;
   };
-  out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.ground = libGround;
+  out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.ground = libGround; out.Fm = Fm;
   // 가까울 때만 켜는 주황 실제 빛(개수는 늘 같게, 세기만)
   const lights = [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]].map(([lx, y, lz]) => { const w = Fm.toW(lx, lz); return { x: w.x, y, z: w.z }; }); // lightpool.js 후보
   let open = 0;
