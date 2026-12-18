@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 const DB = 'epw-geo', ST = 'g', MAX_BYTES = 48e6;
 const mem = new Map(); let ver = null, db = null, used = 0;
-const pend = new Map(); let flushT = 0;
+const pend = new Map(), saved = new Set(); let flushT = 0;
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -40,6 +40,8 @@ function fromGeo(g) {
 function flush() {
   flushT = 0; if (!db || !pend.size) return;
   try { const tx = db.transaction(ST, 'readwrite'), os = tx.objectStore(ST); for (const [k, v] of pend) os.put(v, ver + '|' + k); } catch (e) { /* 가득 찼거나 막힘: 버림 */ }
+  // 이번에 새로 만든 메시의 사본은 저장했으니 메모리에서 놓는다(만든 쪽이 이미 자기 지오메트리를 들고 있고, 같은 키는 거의 다시 안 묻는다)
+  for (const k of pend.keys()) { mem.delete(k); saved.add(k); }
   pend.clear();
 }
 
@@ -47,7 +49,7 @@ export function cachedGeo(key, make) {
   const hit = ver && mem.get(key);
   if (hit) return toGeo(hit);
   const g = make();
-  if (ver && g && g.isBufferGeometry && !mem.has(key)) {
+  if (ver && g && g.isBufferGeometry && !mem.has(key) && !saved.has(key)) {
     const o = fromGeo(g);
     if (o && used + o.bytes < MAX_BYTES) { used += o.bytes; mem.set(key, o); pend.set(key, o); if (!flushT) flushT = setTimeout(() => (window.requestIdleCallback || setTimeout)(flush), 4000); }
   }

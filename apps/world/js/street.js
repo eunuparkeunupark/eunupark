@@ -69,7 +69,10 @@ function makeNPC(seed) {
     // 가까이(NEAR_NPC m 안)는 줄이지 않은 메시, 멀리는 칸 묶기로 줄인 메시(얇은 옷 앞뒤 면이 한 점으로 모여 얼룩지던 것을 가까이서는 안 보이게)
     // 합친 메시·줄인 메시도 브라우저에 저장(geocache.js): 다음 방문엔 합치기·줄이기 없이(키에 코디를 넣어 NPC_LOOKS 가 바뀌어도 안전)
     const gk = 'npc:' + JSON.stringify(look) + ':' + ck;
-    const geo = cached || (list.length ? (() => { const full = cachedGeo(gk, () => mergeGeometries(list)); return { full, lo: cachedGeo(gk + ':lo', () => simplify(full, NPC_CELL)) }; })() : null);
+    // 휴대폰은 원본 메시를 들고 있지 않는다(코디마다 수 MB): 줄인 메시만 만들어 가까이서도 그것을 쓴다
+    const geo = cached || (list.length ? (Q.touch
+      ? (() => { const lo = cachedGeo(gk + ':lo', () => { const f = mergeGeometries(list), l = simplify(f, NPC_CELL); f.dispose(); return l; }); return { full: lo, lo }; })()
+      : (() => { const full = cachedGeo(gk, () => mergeGeometries(list)); return { full, lo: cachedGeo(gk + ':lo', () => simplify(full, NPC_CELL)) }; })()) : null);
     if (geo) { NPC_GEO.set(li + ':' + ck, geo); const hi = new THREE.Mesh(geo.full, npcMat), lo = new THREE.Mesh(geo.lo, npcMat); hi.castShadow = lo.castShadow = true; hi.visible = false; part.add(hi, lo); lods.push([hi, lo]); }
   };
   const lods = [];

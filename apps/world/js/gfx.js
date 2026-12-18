@@ -113,9 +113,34 @@ const plainKey = (m) => {
 };
 const RQ = 4, MQ = 2;
 const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * RQ) / RQ, metalness: Math.round(m.metalness * MQ) / MQ, flatShading: m.flatShading, side: m.side }))); return p; };
+// 합치고 난 원본 메시가 들고 있을 빈 지오메트리(원본 정점 배열을 놓아 메모리를 비운다. 메시·변환은 그대로 남아 위치 계산은 그대로)
+export const EMPTY_GEO = new THREE.BufferGeometry();
+const IDENT = new THREE.Matrix4();
+EMPTY_GEO.boundingSphere = new THREE.Sphere(); EMPTY_GEO.boundingBox = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
+// 휴대폰: 합친 정적 메시는 GPU 에 올린 뒤 JS 쪽 정점 배열을 버린다(수백 MB). 컨텍스트가 끊기면 main.js 가 다시 불러온다.
+const DROP_CPU = Q.touch;
+export function dropCpu(geo) {
+  if (!DROP_CPU || !geo) return;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const free = function () { this.array = this.array instanceof Float32Array ? new Float32Array(this.itemSize) : new this.array.constructor(this.itemSize); };
+  for (const a of Object.values(geo.attributes)) if (!a.isInterleavedBufferAttribute) a.onUpload(free);
+  if (geo.index) geo.index.onUpload(free);
+  dropQ.add(geo);
+}
+// 아직 화면에 안 나온(먼 칸·숨긴 실내) 메시도 지금 GPU 에 올려 JS 배열을 바로 놓는다: 같은 지오메트리를 쓰는 대역 메시를 1×1 타깃에 한 번 그린다
+const dropQ = new Set();
+export function uploadDropped(renderer, camera) {
+  if (!dropQ.size) return;
+  const tmp = new THREE.Scene(), m = new THREE.MeshBasicMaterial(), rt = new THREE.WebGLRenderTarget(1, 1);
+  for (const g of dropQ) { if (g.attributes.position.array.length <= 3) continue; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; tmp.add(o); }
+  const prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  try { renderer.setRenderTarget(rt); renderer.render(tmp, camera); } catch (e) { console.warn('world upload', e); }
+  dropQ.clear(); renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sh; rt.dispose(); m.dispose();
+}
 export function bake(root, scene) {
   root.updateMatrixWorld(true);
-  const groups = new Map(); const keep = [];
+  const groups = new Map(); const keep = []; const used = [];
   root.traverse((o) => {
     if (o === root) return;
     for (let p = o.parent; p && p !== root; p = p.parent) if (p.name && p.name.startsWith('live') || keep.includes(p)) return;
@@ -144,7 +169,7 @@ export function bake(root, scene) {
     if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
     geo.applyMatrix4(o.matrixWorld);
     if (g.plain) { const cl = o.material.color, n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
-    g.list.push(geo);
+    g.list.push(geo); used.push(o);
   });
   const out = new THREE.Group(); out.name = 'baked';
   for (const g of groups.values()) {
@@ -153,10 +178,14 @@ export function bake(root, scene) {
     const merged = mergeGeometries(g.list, false); if (!merged) continue;
     const m = new THREE.Mesh(merged, g.m); m.castShadow = g.cast; m.receiveShadow = true; m.matrixAutoUpdate = false;
     merged.computeBoundingSphere(); m.userData.cell = merged.boundingSphere; // 칸 스트리밍(stream)용 중심·반지름
-    out.add(m);
+    out.add(m); dropCpu(merged);
     for (const x of g.list) x.dispose();
+    g.list.length = 0;
   }
+  for (const o of used) { dropQ.delete(o.geometry); o.geometry = EMPTY_GEO; } // 합쳐 사라진 것(예: flatten 결과)은 올리지 않는다
   for (const o of keep) { const wp = new THREE.Matrix4().copy(o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
+  // 원본 메시 수만 개를 루트에서 떼어 GC 가 치우게 한다(힙 객체 수가 줄어 GC 멈춤이 짧아짐). 루트는 원점이라 다른 코드가 붙잡고 있는 조각은 떼어 내도 월드 위치가 그대로다
+  if (root.matrixWorld.equals(IDENT)) for (const c of [...root.children]) root.remove(c);
   scene.add(out);
   return out;
 }

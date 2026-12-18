@@ -16,17 +16,18 @@ const pick = (d, m) => (touch ? m : d);
 const TABLE = {
   // 하: 픽셀 배율 낮게·AA 없음·실그림자 없음(발밑 원판만)·Lambert 재질·환경맵 없음·실제 빛 0·가까운 70m 만 그림
   low: {
-    dpr: pick(0.75, 0.65), aa: false, shadow: 0, shadowS: 0, soft: false, lambert: true, env: false,
-    lamps: 0, flood: 0, lights: 0, view: 80,
+    dpr: pick(0.75, 0.6), aa: false, shadow: 0, shadowS: 0, soft: false, lambert: true, env: false,
+    lamps: 0, flood: 0, lights: 0, view: pick(80, 60),
     bikes: pick(8, 6), people: pick(6, 4), clerks: false, bugs: 0.2, fruit: pick(40, 30),
     fogNear: 35, fogFar: 82, far: 145, stars: 250, tex: 512, aniso: 1, engines: 2, post: false,
   },
-  // 중: 그림자 2048·실제 빛 4개(모바일 2개, lightpool.js 가 가까운 것을 고름)·130m 까지 그림
+  // 중: 그림자 2048·실제 빛 4개(lightpool.js 가 가까운 것을 고름)·130m 까지 그림
+  // 휴대폰 '중'은 하와 중 사이: 실그림자 대신 발밑 원판·Lambert 재질·AA 없음·픽셀 배율 1·75m(휴대폰 GPU 가 버티게)
   mid: {
-    dpr: pick(1.25, 1.25), aa: true, shadow: 2048, shadowS: pick(30, 26), soft: !touch, lambert: false, env: true,
-    lamps: pick(4, 3), flood: pick(2, 1), lights: pick(4, 2), view: pick(130, 100),
-    bikes: pick(24, 14), people: pick(36, 14), clerks: !touch, bugs: touch ? 0.35 : 1, fruit: pick(200, 90),
-    fogNear: 60, fogFar: pick(140, 110), far: pick(240, 200), stars: pick(900, 350), tex: pick(2048, 1024), aniso: 8, engines: pick(6, 3), post: false,
+    dpr: pick(1.25, 1), aa: !touch, shadow: pick(2048, 0), shadowS: pick(30, 0), soft: !touch, lambert: touch, env: !touch,
+    lamps: pick(4, 3), flood: pick(2, 1), lights: 2 + (touch ? 0 : 2), view: pick(130, 75),
+    bikes: pick(24, 10), people: pick(36, 10), clerks: !touch, bugs: touch ? 0.3 : 1, fruit: pick(200, 60),
+    fogNear: 60, fogFar: pick(140, 95), far: pick(240, 170), stars: pick(900, 300), tex: pick(2048, 1024), aniso: pick(8, 4), engines: pick(6, 2), post: false,
   },
   // 상: 큰 부드러운 그림자·빛 8개·전부 그림 + 후처리(앰비언트 오클루전·블룸·색 보정·SMAA)·하늘 환경맵·물 반사
   high: {

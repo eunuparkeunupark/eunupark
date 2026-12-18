@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { mk, lit, rng, lazyTex } from './gfx.js';
+import { mk, lit, rng, lazyTex, dropCpu, EMPTY_GEO } from './gfx.js';
 import { makeAvatar } from './avatar.js';
 import * as S from './sealife.js';
 
@@ -132,11 +132,19 @@ function plaqueTex(kind, ko, en, color) {
 // 실내 정적 부품을 재질별로 한 덩어리로(그림자 받지 않음)
 export function flatten(group) {
   group.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map();
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map(), used = [];
   group.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) g.deleteAttribute(n);
+    // 인덱스는 살린다(정점 수가 준다). 위치·법선만 복사하고 uv·색·인덱스는 합칠 때 복사되니 그대로 참조
+    const src = o.geometry, sa = src.attributes, g = new THREE.BufferGeometry(); g.userData = src.userData;
+    g.setAttribute('position', sa.position.clone());
+    if (sa.normal) g.setAttribute('normal', sa.normal.clone());
+    if (sa.uv) g.setAttribute('uv', sa.uv);
+    if (sa.color) g.setAttribute('color', sa.color);
+    if (src.index) g.setIndex(src.index);
+    else { const n = sa.position.count, ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); }
+    if (!g.attributes.normal) g.computeVertexNormals();
+    used.push(o);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (o.material.vertexColors && !g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
     if (!o.material.vertexColors) g.deleteAttribute('color');
@@ -144,10 +152,12 @@ export function flatten(group) {
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(g);
   });
   const out = new THREE.Group();
-  for (const [m, list] of by) { const me = new THREE.Mesh(mergeGeometries(list, false), m); me.castShadow = false; me.receiveShadow = false; me.renderOrder = list[0].userData?.ro || 0; out.add(me); }
+  for (const [m, list] of by) { const mg = mergeGeometries(list, false); dropCpu(mg); const me = new THREE.Mesh(mg, m); me.castShadow = false; me.receiveShadow = false; me.renderOrder = list[0].userData?.ro || 0; out.add(me); for (const x of list) x.dispose(); }
+  for (const o of used) o.geometry = EMPTY_GEO; // 원본 정점 배열을 놓는다(메시·변환은 남김)
   // 셰이더가 붙은 것·인스턴스 메시(합치면 하나만 남음)는 그대로 옮긴다
   const keep = []; group.traverse((o) => { if (o.isMesh && (o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) keep.push(o); });
   for (const o of keep) { const wp = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
+  group.clear(); // 합친 원본 메시를 놓아 GC 가 치우게(대부분 장면 밖 그룹이라 월드 위치는 원래도 그룹 기준)
   return out;
 }
 

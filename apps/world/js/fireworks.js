@@ -2,7 +2,7 @@
 // 0.7초 칸마다 해시로 쏠지·어떤 모양인지 정함(국화·링·하트·야자·버드나무·크로세트·스트로브), 21시·0시 첫 30초는 피날레.
 // 그리기: THREE.Points 하나(PC 6000·모바일 2000점, 가산, 정점 색). 터진 뒤 입자 위치는 시간식(공기 저항 + 중력)이라 상태가 없다.
 // 카메라 far 밖이어도 보이게, 폭죽 구역이 멀면 점들을 카메라 쪽으로 같은 비율로 당기고(보이는 각은 그대로) 점 크기를 그만큼 줄인다.
-// 소리는 거리/340 초 늦게 '펑'(sound.boom). out.flash 는 터질 때 잠깐 하늘을 밝히는 값(반구광 세기에 더함).
+// 소리는 없음. out.flash 는 터질 때 잠깐 하늘을 밝히는 값(반구광 세기에 더함).
 import * as THREE from 'three';
 import { NOW } from './daytime.js';
 import { LOW } from './rides.js';
@@ -30,7 +30,7 @@ export function buildFireworks(scene) {
   const pts = new THREE.Points(g, mat); pts.name = 'live-fireworks'; pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
   const out = { flash: 0 };
   const dir = new THREE.Vector3(), tmpC = new THREE.Color(), cam0 = new THREE.Vector3();
-  let lastSnd = Date.now(), n = 0, sc = 1;
+  let n = 0, sc = 1;
   const put = (px, py, pz, color, b) => { if (n >= N) return; const i = n * 3; pos[i] = cam0.x + (px - cam0.x) * sc; pos[i + 1] = cam0.y + (py - cam0.y) * sc; pos[i + 2] = cam0.z + (pz - cam0.z) * sc; col[i] = color.r * b; col[i + 1] = color.g * b; col[i + 2] = color.b * b; n++; };
   // 입자 i 의 터진 뒤 t 초 위치(공기 저항 k, 중력 gs)
   const fly = (s, t, dx, dy, dz, v, k, gs) => { const f = (1 - Math.exp(-k * t)) / k; return [s.x + dx * v * f, s.y + dy * v * f - 0.5 * 9.8 * gs * t * t, s.z + dz * v * f]; };
@@ -39,7 +39,7 @@ export function buildFireworks(scene) {
     const cam = camera.position;
     n = 0; out.flash = 0;
     const night = NOW.lamp > 0.6;
-    if (!night) { g.setDrawRange(0, 0); pts.visible = false; lastSnd = now; return; }
+    if (!night) { g.setDrawRange(0, 0); pts.visible = false; return; }
     pts.visible = true;
     const hf = NOW.h % 24, finale = (hf >= 21 && hf < 21.5) || hf < 0.5;
     // 폭죽 구역이 멀면 카메라 쪽으로 당김
@@ -85,13 +85,7 @@ export function buildFireworks(scene) {
           for (let j = 0; j < 5; j++) { const a2 = a + (j / 5) * Math.PI * 2; const ex = Math.cos(a2) * 0.7 + dx * 0.5, ey = Math.sin(a2) * 0.7 + dy * 0.5, ez = Math.sin(a2 + 1) * 0.5 + dz * 0.5; const [px, py, pz] = fly(s2, t - T1, ex, ey, ez, s.v * 0.55, 1.4, 0.35); put(px, py, pz, j % 2 ? c1 : c0, b0 * 1.2); }
         }
       }
-      // 소리: 터진 뒤 거리/340 초
-      const at = s.tB + (Math.hypot(s.x - cam.x, s.y - cam.y, s.z - cam.z) / 340) * 1000;
-      if (snd && at > lastSnd && at <= now) snd.boom?.(s.x, s.y, s.z, s.type === 'willow' || s.type === 'palm' ? 1.2 : 1, s.type === 'strobe' || s.type === 'crossette' || s.type === 'willow');
     }
-    // 쏘아 올리는 휘파람(가까우면)
-    for (let k = Math.floor(lastSnd / SLOT); k <= Math.floor(now / SLOT); k++) { const s = shellAt(k, finale); if (s && s.tL > lastSnd && s.tL <= now && snd && Math.hypot(s.x - cam.x, s.z - cam.z) < 260) snd.whistle?.(s.x, 5, s.z); }
-    lastSnd = now;
     for (let i = n; i < Math.min(N, n + 64); i++) pos[i * 3 + 1] = -1e4;
     g.setDrawRange(0, n); g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
     out.flash = Math.min(1.2, out.flash);
