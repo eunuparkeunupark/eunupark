@@ -659,3 +659,45 @@ test('world: 빔프로젝터 사진·칠판 그림은 0~2번만, JPEG 문자열,
   await assertSucceeds(setDoc(doc(user('u1'), 'world_boards/1'), { uid: 'u1', img: '', ts: 2 }))
   await assertFails(deleteDoc(doc(user('u1'), 'world_boards/1')), '칠판 지우기는 관리자')
 })
+
+/* ───────────── lightworld (lightworld_*) ───────────── */
+const lp = (over = {}) => ({ sess: 's1', name: 'Eunu Park', handle: 'eunupark', photo: '', x: 1500, z: 1000, ry: 0, ts: 1, ...over })
+
+test('lightworld: 접속자 표시는 본인 문서만, 3D 필드는 거부', async () => {
+  await assertSucceeds(setDoc(doc(user('u1'), 'lightworld_players/u1'), lp()))
+  await assertSucceeds(getDoc(doc(user('u2'), 'lightworld_players/u1')))
+  await assertFails(getDoc(doc(anon(), 'lightworld_players/u1')), '로그인 안 함')
+  await assertFails(setDoc(doc(user('u2'), 'lightworld_players/u1'), lp()), '남의 문서')
+  await assertFails(setDoc(doc(user('u1'), 'lightworld_players/u1'), lp({ sit: '1:2' })), '모르는 필드')
+  await assertFails(setDoc(doc(user('u1'), 'lightworld_players/u1'), lp({ x: 'far' })), '위치가 숫자가 아님')
+  await assertSucceeds(deleteDoc(doc(user('u1'), 'lightworld_players/u1')))
+})
+
+test('lightworld: 신호·채팅은 world 와 같게', async () => {
+  await assertSucceeds(setDoc(doc(user('a'), 'lightworld_signals/s1'), { from: 'a', to: 'b', data: '{}', ts: 1 }))
+  await assertFails(setDoc(doc(user('a'), 'lightworld_signals/s2'), { from: 'b', to: 'a', data: '{}', ts: 1 }), '남인 척')
+  await assertFails(getDoc(doc(user('c'), 'lightworld_signals/s1')), '제3자')
+  await assertSucceeds(deleteDoc(doc(user('b'), 'lightworld_signals/s1')))
+  const now = Date.now()
+  await assertSucceeds(setDoc(doc(user('u1'), 'lightworld_chat/m1'), { uid: 'u1', name: 'J', text: 'Hello', ts: now }))
+  await assertFails(setDoc(doc(user('u1'), 'lightworld_chat/m2'), { uid: 'u2', name: 'J', text: 'hi', ts: now }), '남인 척')
+  await assertFails(deleteDoc(doc(user('u2'), 'lightworld_chat/m1')), '1분 안 된 남의 글')
+  await assertSucceeds(setDoc(doc(user('u1'), 'lightworld_chat/old'), { uid: 'u1', name: 'J', text: '옛 글', ts: now - 120000 }))
+  await assertSucceeds(deleteDoc(doc(user('u2'), 'lightworld_chat/old')))
+})
+
+test('lightworld: 채팅 기록·방문 기록은 본인 줄만 넣고 관리자만 읽음', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  await assertSucceeds(setDoc(doc(user('u1'), 'lightworld_chat_log/l1'), { uid: 'u1', email: '', handle: 'guest', name: 'J', text: 'Hello', ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'lightworld_chat_log/l2'), { uid: 'u2', email: '', handle: 'guest', name: 'J', text: 'x', ts: 1 }), '남인 척')
+  await assertFails(getDoc(doc(user('u1'), 'lightworld_chat_log/l1')), '일반 사용자는 못 읽음')
+  await assertFails(updateDoc(doc(user('u1'), 'lightworld_chat_log/l1'), { text: 'edit' }), '고치기 없음')
+  await assertSucceeds(getDoc(doc(admin, 'lightworld_chat_log/l1')))
+  await assertSucceeds(setDoc(doc(user('u1'), 'lightworld_visits/v1'), { uid: 'u1', email: '', handle: 'guest', name: 'J', at: 10, last: 10 }))
+  await assertSucceeds(updateDoc(doc(user('u1'), 'lightworld_visits/v1'), { last: 20 }))
+  await assertFails(updateDoc(doc(user('u1'), 'lightworld_visits/v1'), { last: 5 }), 'last 줄이기')
+  await assertFails(updateDoc(doc(user('u1'), 'lightworld_visits/v1'), { name: 'K' }), '이름 바꾸기')
+  await assertFails(updateDoc(doc(user('u2'), 'lightworld_visits/v1'), { last: 30 }), '남의 줄')
+  await assertFails(getDoc(doc(user('u1'), 'lightworld_visits/v1')), '일반 사용자는 못 읽음')
+  await assertSucceeds(getDoc(doc(admin, 'lightworld_visits/v1')))
+})

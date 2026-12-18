@@ -1,0 +1,154 @@
+// Light World SSO + 손님 입장 + Firestore(lightworld_players·signals·chat·chat_log·visits) 브라우저 테스트
+// Firestore 는 world.cjs 와 같은 페이지 안 메모리 가짜. 2D 캔버스라 가볍다.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
+const base = 'http://lightworld.eunupark.com:8783';
+const FAKE = {
+  'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
+  'firebase-auth.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
+    const auth={currentUser:saved, authStateReady: async()=>{}};
+    const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
+    export const getAuth=()=>auth;
+    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser={uid:t==='GT'?'guest_ab12cd':'u1',displayName:null,email:null,photoURL:null};persist();return{}};
+    export const signInAnonymously=async()=>{st().calls.push('anon');auth.currentUser={uid:'anon1',isAnonymous:true};persist();return{}};
+    export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist()};`,
+  'firebase-firestore.js': `
+    const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
+    const D=window.__fdb=window.__fdb||{docs:JSON.parse(JSON.stringify(window.__seed||{})),subs:new Set(),n:0};
+    const id=()=>'id'+(++D.n)+Math.random().toString(36).slice(2,6);
+    const SENT=k=>v=>({__op:k,v});
+    export const arrayUnion=(...v)=>({__op:'union',v}), arrayRemove=(...v)=>({__op:'remove',v}), deleteField=()=>({__op:'del'});
+    export const getFirestore=()=>({});
+    export const collection=(d,...p)=>({kind:'col',path:(d&&d.path?[d.path,...p]:p).join('/')});
+    export const doc=(d,...p)=>{const parts=d&&d.kind==='col'?[d.path,...p]:p; if(d&&d.kind==='col'&&!p.length)parts.push(id()); const path=parts.join('/'); return{kind:'doc',path,id:path.split('/').pop()}};
+    export const where=(f,op,v)=>({t:'where',f,op,v}), orderBy=(f,dir)=>({t:'order',f,dir}), limit=n=>({t:'limit',n}), limitToLast=n=>({t:'last',n});
+    export const query=(c,...q)=>({kind:'q',path:c.path,q});
+    const get=(o,f)=>f.split('.').reduce((a,k)=>a==null?a:a[k],o);
+    const apply=(cur,data)=>{const o=JSON.parse(JSON.stringify(cur||{}));for(const[k,v]of Object.entries(data)){const ks=k.split('.');let t=o;for(const x of ks.slice(0,-1))t=t[x]=t[x]||{};const last=ks[ks.length-1];
+      if(v&&v.__op==='del')delete t[last];else if(v&&v.__op==='union')t[last]=[...new Set([...(t[last]||[]),...v.v])];else if(v&&v.__op==='remove')t[last]=(t[last]||[]).filter(x=>!v.v.includes(x));else t[last]=v;}return o;};
+    const snapDoc=(path)=>({id:path.split('/').pop(),exists:()=>path in D.docs,data:()=>D.docs[path]&&JSON.parse(JSON.stringify(D.docs[path]))});
+    const run=(r)=>{if(r.kind==='doc')return snapDoc(r.path);
+      const pre=r.path+'/';let rows=Object.keys(D.docs).filter(p=>p.startsWith(pre)&&!p.slice(pre.length).includes('/'));
+      for(const c of r.q||[]){if(c.t==='where')rows=rows.filter(p=>{const v=get(D.docs[p],c.f);return c.op==='array-contains'?(v||[]).includes(c.v):c.op==='=='?v===c.v:c.op==='>'?v>c.v:c.op==='>='?v>=c.v:true});}
+      const o=(r.q||[]).find(c=>c.t==='order');if(o)rows.sort((a,b)=>((get(D.docs[a],o.f)>get(D.docs[b],o.f))-(get(D.docs[a],o.f)<get(D.docs[b],o.f)))*(o.dir==='desc'?-1:1));
+      const l=(r.q||[]).find(c=>c.t==='limit');if(l)rows=rows.slice(0,l.n);const ll=(r.q||[]).find(c=>c.t==='last');if(ll)rows=rows.slice(-ll.n);
+      const docs=rows.map(snapDoc);return{docs,docChanges:()=>docs.map(d=>({type:'added',doc:d})),empty:!docs.length,size:docs.length};};
+    const key=x=>JSON.stringify(x.docs?x.docs.map(d=>[d.id,d.data()]):[x.exists(),x.data()]);
+    const fire=s=>{if(!D.subs.has(s))return;const x=run(s.r),k=key(x);if(k===s.k)return;s.k=k;s.cb(x)};
+    const notify=()=>{for(const s of [...D.subs])setTimeout(()=>fire(s),0)};
+    const w=(op,path,data)=>{st().writes.push(op+':'+path+(data?'|'+Object.keys(data).sort().join(','):''));
+      if(op==='del')delete D.docs[path];else if(op==='set')D.docs[path]=apply({},data);else{if(!(path in D.docs))throw new Error('not-found');D.docs[path]=apply(D.docs[path],data);}};
+    export const getDoc=async r=>{st().reads.push(r.path);return snapDoc(r.path)};
+    export const getDocs=async r=>run(r);
+    export const setDoc=async(r,d,o)=>{if(window.__deny&&window.__deny.test(r.path))throw Object.assign(new Error('denied'),{code:'permission-denied'});w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d);notify()};
+    export const updateDoc=async(r,d)=>{w('upd',r.path,d);notify()};
+    export const deleteDoc=async r=>{w('del',r.path);notify()};
+    export const writeBatch=()=>{const ops=[];const b={set:(r,d,o)=>(ops.push(()=>w(o&&o.merge&&r.path in D.docs?'upd':'set',r.path,d)),b),update:(r,d)=>(ops.push(()=>w('upd',r.path,d)),b),delete:r=>(ops.push(()=>w('del',r.path)),b),commit:async()=>{ops.forEach(f=>f());notify()}};return b};
+    export const onSnapshot=(r,cb,err)=>{if(window.__deny&&window.__deny.test(r.path)){setTimeout(()=>err&&err(Object.assign(new Error('denied'),{code:'permission-denied'})),0);return()=>{}}const s={r,cb,k:null};D.subs.add(s);setTimeout(()=>fire(s),0);return()=>D.subs.delete(s)};
+    export const serverTimestamp=()=>Date.now();`,
+};
+async function setup(ctx, { session, authDown, seed, noGuest }) {
+  const page = await ctx.newPage(); const errors = [], reqs = [];
+  page.on('pageerror', e => errors.push(e.message));
+  if (seed) await page.addInitScript(seed);
+  await page.route('**/*', r => {
+    const u = new URL(r.request().url());
+    if (['lightworld.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
+    if (u.hostname === 'auth.eunupark.com') {
+      reqs.push(r.request().method() + ' ' + u.pathname);
+      if (authDown && u.pathname !== '/client.js') return r.abort();
+      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const J = (b, status = 200) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+      if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
+      if (u.pathname === '/api/session') return J(session.value);
+      if (u.pathname === '/api/guest') return noGuest ? J({ error: 'bad_origin' }, 403) : J({ uid: 'guest_ab12cd', customToken: 'GT' });
+      if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
+      if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
+    }
+    if (process.env.SHOT && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return r.continue();
+    return r.abort();
+  });
+  return { page, errors, reqs };
+}
+const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
+const SEED = () => { const now = Date.now(); window.__seed = {
+  'lightworld_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: 1400, z: 900, ry: 0, ts: now + 120000 },
+  'lightworld_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 1500, z: 950, ry: 0, ts: now - 50000 },
+  'lightworld_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now + 120000 },
+}; };
+const writes = (page) => page.evaluate(() => window.__fb.writes);
+const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.docs).filter(([k]) => new RegExp(re).test(k)).map(([, v]) => v), re);
+(async () => {
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP lightworld.eunupark.com 127.0.0.1'] });
+  const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: SEED });
+    await page.goto(base + '/');
+    await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
+    const lb = await page.evaluate(() => ({ shown: !document.getElementById('lobby').hidden, name: document.getElementById('lbName').value, pre: !!window.__fdb.docs['lightworld_players/u1'] }));
+    await page.click('#lbMic'); // 마이크 끄고 입장(테스트 브라우저에 마이크 없음)
+    await page.click('#lbGo');
+    await page.waitForFunction(() => window.__fdb.docs['lightworld_players/u1'], null, { timeout: 10000 }).catch(() => {});
+    const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
+    rec('L1 세션 있음 → 커스텀 토큰 로그인, 입장 카드(이름 = 세션 이름, 들어가기 전엔 접속 표시 없음), 입장, 탭 제목 Light World',
+      fb.calls.includes('customToken:CT') && lb.shown && lb.name === '박은우' && !lb.pre && ini === '박' && !(await gateShown(page)) && (await page.title()) === 'Light World' && !errors.length && !reqs.includes('POST /api/guest'), { lb, calls: fb.calls, ini, errors, reqs });
+    const me = await page.evaluate(() => window.__fdb.docs['lightworld_players/u1']);
+    const vis = await docs(page, '^lightworld_visits/');
+    rec('L2 접속 표시 lightworld_players/u1(이름·핸들·세션·위치, 3D 필드 없음) + 방문 기록 lightworld_visits',
+      me && me.name === '박은우' && me.handle === 'me' && typeof me.sess === 'string' && me.x > 0 && me.x < 3000 && me.z > 0 && me.z < 2000 && !('sit' in me) && !('look' in me)
+      && vis.length === 1 && vis[0].uid === 'u1' && vis[0].email === 'me@x.com' && vis[0].name === '박은우', { me, vis });
+    await page.waitForFunction(() => window.__lw && window.__lw.others.size > 0, null, { timeout: 10000 }).catch(() => {});
+    const oth = await page.evaluate(() => [...window.__lw.others.values()].map((o) => o.name));
+    rec('L3 최근에 갱신한 접속자만 보임(35초 넘은 사람 안 보임), P2P 신호를 lightworld_signals 로',
+      JSON.stringify(oth) === '["James"]' && (await writes(page)).some((w) => /^set:lightworld_signals\/[^|]+\|data,from,to,ts$/.test(w)), { oth, w: await writes(page) });
+    await page.keyboard.press('Enter'); await page.keyboard.type('하이용'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+    const chat = await docs(page, '^lightworld_chat/'), clog = await docs(page, '^lightworld_chat_log/');
+    const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);
+    const bub = await page.evaluate(() => window.__lw.bubbles.get('u1')?.text);
+    rec('L4 채팅: Enter → 입력 → Enter 면 lightworld_chat + 관리자용 lightworld_chat_log, 창에 표시, 머리 위 말풍선',
+      /James: 안녕/.test(log) && /박은우: 하이용/.test(log) && chat.some((m) => m.uid === 'u1' && m.text === '하이용') && clog.some((m) => m.uid === 'u1' && m.email === 'me@x.com' && m.text === '하이용') && bub === '하이용', { log, chat, clog, bub });
+    const p0 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
+    await page.keyboard.down('d'); await page.waitForTimeout(500); await page.keyboard.up('d');
+    await page.keyboard.down('w'); await page.waitForTimeout(400); await page.keyboard.up('w');
+    const p1 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
+    await page.evaluate(() => { window.__lw.P.x = 2990; window.__lw.P.z = 1990; });
+    await page.keyboard.down('d'); await page.keyboard.down('s'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.up('s');
+    const p2 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
+    rec('L5 D 로 오른쪽·W 로 위, 맵 끝(3000×2000)에서 멈춤', p1.x - p0.x > 60 && p0.z - p1.z > 40 && p2.x <= 3000 && p2.z <= 2000, { p0, p1, p2 });
+    await signOut(page);
+    for (const end = Date.now() + 20000; Date.now() < end;) { if (reqs.includes('POST /api/logout') && await page.evaluate(() => !!window.__lwReady).catch(() => false)) break; await page.waitForTimeout(400); }
+    await page.waitForTimeout(1500);
+    const after = await page.evaluate(() => window.__fb.calls);
+    rec('L6 로그아웃 → POST /api/logout, 새로고침 뒤 손님 토큰으로 다시 입장 카드', reqs.includes('POST /api/logout') && after.includes('customToken:GT'), { reqs, after }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { user: null } } });
+    await page.goto(base + '/');
+    await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
+    const st = await page.evaluate(() => ({ calls: window.__fb.calls, name: document.getElementById('lbName').value, guest: document.getElementById('account').classList.contains('guest') }));
+    await page.click('#lbMic'); await page.click('#lbGo'); await page.waitForTimeout(300);
+    const stay = await page.evaluate(() => !document.getElementById('lobby').hidden && !window.__lw);
+    await page.fill('#lbName', 'Savanah'); await page.click('#lbGo');
+    await page.waitForFunction(() => window.__fdb.docs['lightworld_players/guest_ab12cd'], null, { timeout: 10000 }).catch(() => {});
+    const row = await page.evaluate(() => window.__fdb.docs['lightworld_players/guest_ab12cd']);
+    rec('L7 세션 없음 → /api/guest 손님 토큰(게이트 없음), 이름 칸 비어 있으면 못 들어가고 이름을 쓰면 그 이름으로 입장(lw.name 기억)',
+      reqs.includes('POST /api/guest') && st.calls.includes('customToken:GT') && st.name === '' && st.guest && stay && !(await gateShown(page)) && row && row.name === 'Savanah'
+      && (await page.evaluate(() => localStorage.getItem('lw.name'))) === 'Savanah' && !errors.length, { st, stay, row, reqs, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const session = { value: U };
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(2500); await s.page.close();
+    s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
+    const calls = await s.page.evaluate(() => window.__fb?.calls || []);
+    rec('L8 인증 서버 장애 → 로그아웃으로 보지 않음(Firebase 로그아웃 없음, 게이트 없음)', !calls.includes('signOut') && !(await gateShown(s.page)), { calls }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8783/?name=Tester');
+    await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
+    await page.click('#lbMic'); await page.click('#lbGo'); await page.waitForTimeout(500);
+    rec('L9 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 로컬 데모로 입장',
+      reqs.length === 0 && !errors.length && await page.evaluate(() => !!window.__lw && window.__lw.P && document.getElementById('lobby').hidden), { reqs, errors }); await ctx.close(); }
+  await browser.close();
+  for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
+})();

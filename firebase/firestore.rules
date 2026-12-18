@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*)
 rules_version = '2';
 
 service cloud.firestore {
@@ -678,6 +678,68 @@ service cloud.firestore {
       // 본인 줄, 또는 1분이 지난 줄은 로그인한 누구나 지운다(채팅은 1분만 남는다, apps/world/js/store-fire.js)
       allow delete: if request.auth != null
         && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
+    }
+
+    // ===== lightworld (Light World: lightworld_players/{uid}·signals·chat·chat_log·visits) =====
+    // world 와 같은 방식(apps/lightworld/js/store-fire.js). 2D 맵이라 접속자 행은 이름·위치만.
+    function lightPlayerOk(d) {
+      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'ts'])
+        && d.name is string && d.name.size() <= 80
+        && (!('handle' in d) || (d.handle is string && d.handle.size() <= 40))
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 1000))
+        && (!('sess' in d) || (d.sess is string && d.sess.size() <= 40))
+        && (!('ry' in d) || d.ry is number)
+        && d.x is number && d.z is number && d.ts is number;
+    }
+    match /lightworld_players/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && lightPlayerOk(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /lightworld_signals/{id} {
+      allow read, delete: if request.auth != null
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.data is string && request.resource.data.data.size() < 20000;
+    }
+    match /lightworld_chat/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
+    }
+    match /lightworld_visits/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'at', 'last'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.at is number && request.resource.data.last is number
+        && request.resource.data.last >= request.resource.data.at;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
+    }
+    match /lightworld_chat_log/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
     }
 
     // 공지판(관리자만 씀)·건의함(누구나 넣고 관리자만 읽음)·빔프로젝터 사진(0~2번)·칠판 그림(0~2번). apps/world/js/notice.js·projector.js·board.js

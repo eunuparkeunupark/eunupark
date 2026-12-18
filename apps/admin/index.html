@@ -42,11 +42,15 @@
     </div>
   </section>
   <section id="v-world" class="view" hidden>
+    <nav class="sub" id="wsite" aria-label="World site">
+      <button type="button" data-s="world" class="on">EP World</button>
+      <button type="button" data-s="lightworld">Light World</button>
+    </nav>
     <nav class="sub" id="wsub" aria-label="World">
       <button type="button" data-w="online" class="on">현재 온라인</button>
       <button type="button" data-w="visits">접속 기록</button>
       <button type="button" data-w="chat">채팅 기록</button>
-      <button type="button" data-w="reports">신고</button>
+      <button type="button" data-w="reports" id="wrep">신고</button>
     </nav>
     <div class="wpane" data-w="online">
       <div class="bar">
