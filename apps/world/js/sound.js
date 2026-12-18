@@ -504,21 +504,6 @@ export function bump(x, y, z, k = 1) {
   const p = panner(x, y, z, 2, 50, 1.2), t = AC.currentTime; tn(p, t, 160, 55, 0.22, 0.7 * k, 'triangle'); nz(p, t, 0.12, 'lowpass', 600, 0.5 * k);
   nz(p, t + 0.02, 0.09, 'highpass', 5000, 0.18 * k, 0.7);
 }
-// 폭죽: 펑(낮은 쿵, 거리만큼 늦게 오는 건 부르는 쪽이 정함) + 지지직 꼬리
-export function boom(x, y, z, big = 1, crackle = false) {
-  if (!live()) return;
-  const p = panner(x, y, z, 30, 900, 0.6), t = AC.currentTime;
-  tn(p, t, 110, 32, 0.9, 0.9 * big); nz(p, t, 0.7, 'lowpass', 420, 0.8 * big);
-  if (crackle) for (let i = 0; i < 14; i++) nz(p, t + 0.25 + Math.random() * 1.2, 0.03, 'highpass', 3000 + Math.random() * 3000, 0.12 * big, 1);
-}
-// 폭죽 쏘아 올림: 휘이익
-export function whistle(x, y, z) {
-  if (!live()) return;
-  const p = panner(x, y, z, 20, 600, 0.7), t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
-  o.type = 'sine'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(700, t + 1.4);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
-  o.connect(g).connect(p); o.start(t); o.stop(t + 1.45); nz(p, t, 1.3, 'bandpass', 2500, 0.05, 2);
-}
 // 귀신의 집: kind = 'scream' 귀신 비명 | 'slam' 문 쾅 | 'creak' 삐걱 | 'heart' 심장 | 'laugh' 낮은 웃음 | 'sting' 깜짝 화음
 export function scare(x, y, z, kind = 'sting', vol = 1) {
   if (!live()) return;
