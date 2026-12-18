@@ -92,11 +92,12 @@ export function listen(cam) {
 }
 
 // ── 발소리: kind = grass | stone | wood | water ──
+// 짧은 잡음만(바닥 따라 필터만 다름). 예전 '쿵' 사인파(뒤꿈치·앞꿈치)는 드럼처럼 두둥 울려서 뺌
 const STEP = {
-  grass: { type: 'lowpass', f: 700, q: 0.7, len: 0.09, g: 0.3, thump: 78 },
-  stone: { type: 'bandpass', f: 1100, q: 0.8, len: 0.06, g: 0.32, thump: 105 },
-  wood: { type: 'bandpass', f: 380, q: 3, len: 0.07, g: 0.5, thump: 150 },
-  water: { type: 'bandpass', f: 1300, q: 1.2, len: 0.14, g: 0.3 },
+  grass: { type: 'lowpass', f: 900, q: 0.5, len: 0.07, g: 0.12 },
+  stone: { type: 'bandpass', f: 1500, q: 0.7, len: 0.05, g: 0.1 },
+  wood: { type: 'bandpass', f: 900, q: 0.9, len: 0.06, g: 0.12 },
+  water: { type: 'bandpass', f: 1300, q: 1.2, len: 0.12, g: 0.18 },
 };
 export function step(x, y, z, kind = 'grass', vol = 1) {
   if (!live()) return;
@@ -104,15 +105,9 @@ export function step(x, y, z, kind = 'grass', vol = 1) {
   const k = STEP[kind] || STEP.grass, t = AC.currentTime + Math.random() * 0.01, p = panner(x, y, z, 1.5, 30, 1.4);
   const s = AC.createBufferSource(); s.buffer = noise(); s.playbackRate.value = 0.8 + Math.random() * 0.4;
   const f = AC.createBiquadFilter(); f.type = k.type; f.frequency.value = k.f * (0.85 + Math.random() * 0.3); f.Q.value = k.q;
-  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k.g * vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + k.len);
-  s.connect(f).connect(g).connect(p); s.start(t, Math.random() * 1.5); s.stop(t + k.len + 0.02);
-  if (k.thump) { // 터벅: 뒤꿈치 쿵(낮게 떨어지는 음) + 앞꿈치 툭(조금 뒤)
-    for (const [dt, f, gv] of [[0, k.thump, 0.5], [0.055, k.thump * 1.35, 0.22]]) {
-      const o = AC.createOscillator(), og = AC.createGain(), tt = t + dt; o.frequency.setValueAtTime(f, tt); o.frequency.exponentialRampToValueAtTime(f * 0.45, tt + 0.08);
-      og.gain.setValueAtTime(0.0001, tt); og.gain.exponentialRampToValueAtTime(gv * vol, tt + 0.005); og.gain.exponentialRampToValueAtTime(0.0001, tt + 0.1);
-      o.connect(og).connect(p); o.start(tt); o.stop(tt + 0.12);
-    }
-  }
+  const hp = AC.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220; // 낮은 울림(쿵) 없애기
+  const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(k.g * vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + k.len);
+  s.connect(f).connect(hp).connect(g).connect(p); s.start(t, Math.random() * 1.5); s.stop(t + k.len + 0.02);
 }
 
 // ── 차: 가까운 몇 대에만 엔진 소리를 붙인다(slot 재사용) ──
