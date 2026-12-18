@@ -40,7 +40,7 @@ APPS = {
     'imageedit': ('apps/imageedit', 'I', '#7b52c4'),
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
-    'world': ('apps/world', 'W', '#3b7a3a'),
+    'world': ('apps/world', 'W', '#6AA84F'),
     'home': ('apps/home/public', 'H', '#ef7b45'),
 }
 
