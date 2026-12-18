@@ -7,7 +7,7 @@
 // 좌표: 건물 local(앞면 +z = 세계 -z(공원), 입구 z=0, 안쪽 -z), 건물은 y 축으로 π 돌아 있음: 세계 = (x0 - lx, Z0 - lz).
 import * as THREE from 'three';
 import { PARK } from './map.js';
-import { mk, rng } from './gfx.js';
+import { mk, rng, lazyTex } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { flatten } from './aquarium.js';
 import { makeAvatar } from './avatar.js';
@@ -30,7 +30,7 @@ const toW = (b, lx, lz) => ({ x: b.x + SG * lx, z: Z0 + SG * lz });
 const toL = (b, x, z) => ({ lx: SG * (x - b.x), lz: SG * (z - Z0) });
 const rectW = (b, lx0, lx1, lz0, lz1) => { const a = toW(b, lx0, lz0), c = toW(b, lx1, lz1); return { x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z) }; };
 
-const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
+const tex = (w, h, draw, rep) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };
 const noise = (x, w, h, n, a, r) => { for (let i = 0; i < n; i++) { x.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a * r()})` : `rgba(255,255,255,${a * r()})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } };
 const plaster = (c, rep, seed = 1) => tex(256, 256, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); const r = rng(seed); noise(x, w, h, 2600, 0.07, r); for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${0.03 * r()})`; x.beginPath(); x.ellipse(r() * w, r() * h, 20 + r() * 50, 8 + r() * 20, r() * 3, 0, 7); x.fill(); } }, rep);
 const planks = (c, rep, seed = 3, vert = false) => tex(512, 512, (x, w, h) => {

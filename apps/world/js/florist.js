@@ -201,7 +201,7 @@ function pot(g, F, k, x, y, z, r, sz = 1) {
 
 // 투명 비닐에 싼 꽃다발(손에 드는 크기). fruit.js 가 kind 'bq:<꽃>' 로 쓴다
 const BQ = new Map();
-export function makeBouquet(k) {
+export function makeBouquet(k, wrapped = true) { // wrapped false = 계산 전, 비닐·리본 없이 꽃만(kind 'fs:<꽃>')
   const kk = HEAD[k] && k !== 'cactus' && k !== 'fern' ? k : 'rose';
   if (!BQ.has(kk)) {
     const F = flora(), r = rng(kk.length * 31 + 7), col = FLOWERS[kk].c, from = v3(0, -0.15, 0);
@@ -213,6 +213,7 @@ export function makeBouquet(k) {
   }
   const g = new THREE.Group();
   g.add(new THREE.Mesh(BQ.get(kk), FMAT));
+  if (!wrapped) { g.position.y = -0.1; const o = new THREE.Group(); o.add(g); o.scale.setScalar(0.9); return o; }
   const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.025, 0.26, 14, 1, true), new THREE.MeshStandardMaterial({ color: '#eef6ff', roughness: 0.15, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }));
   wrap.position.y = 0.12; wrap.renderOrder = 4; g.add(wrap);
   const rib = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 6, 14), new THREE.MeshStandardMaterial({ color: FLOWERS[kk].c2 === '#ffffff' ? '#e04fb0' : FLOWERS[kk].c2, roughness: 0.5 })); rib.rotation.x = Math.PI / 2; rib.position.y = 0.05; g.add(rib);
@@ -467,10 +468,10 @@ export function buildFlorist(statics, scene) {
   return out;
 }
 
-// 상호작용: 조준한 화분(꽃말 안내) → 클릭으로 고르기 → 카운터 앞 Shift 주문 → 꽃다발이 손에(fruit.give)
+// 상호작용: 조준한 화분(꽃말 안내) → 클릭하면 그 꽃이 손에(계산 전 'fs:<꽃>') → 들고 카운터 앞에서 Shift = 계산 → 비닐에 싼 꽃다발('bq:<꽃>')
+// 계산 안 한 꽃을 들고 꽃집을 나가면 내려놓고 나옴
 export function createFlorist({ shop, P, aimRay, fruit, toast }) {
   const v = new THREE.Vector3();
-  let pick = null;
   const card = document.createElement('div');
   card.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);background:#fff;border-radius:14px;padding:16px 26px;box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 15px Inter,"Asta Sans",system-ui,sans-serif;color:#222;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:40';
   document.body.appendChild(card);
@@ -490,13 +491,21 @@ export function createFlorist({ shop, P, aimRay, fruit, toast }) {
     }
     return best;
   }
-  const hint = (t) => `${FLOWERS[t.k].n} · ${FLOWERS[t.k].lang}   Click 고르기`;
-  function choose(t) { pick = t.k; toast?.(`${FLOWERS[t.k].n} 꽃다발 — 카운터에서 Shift 로 주문`); }
-  const canOrder = () => !!pick && !P.sit && Math.hypot(P.x - shop.counter.x, P.z - shop.counter.z) < 1.6 && !fruit.heldBy(fruit.me);
-  function order() { if (!canOrder()) return false; fruit.give('bq:' + pick, [P.x, 1.2, P.z]); showCard(pick, '포장했어요. 꾹 눌러 던지면 선물할 수 있어요'); pick = null; return true; }
+  const hint = (t) => `${FLOWERS[t.k].n} · ${FLOWERS[t.k].lang}   Click 손에 들기`;
+  const held = () => fruit.heldBy(fruit.me);
+  const unpaid = () => { const f = held(); return f && f.kind.startsWith('fs:') ? f : null; };
+  // 고르기: 손이 비었거나 계산 전 꽃을 들고 있으면 바꿔 듦
+  const canChoose = () => !held() || !!unpaid();
+  function choose(t) {
+    if (!canChoose()) { toast?.('손에 든 걸 먼저 내려놓아 주세요'); return; }
+    const u = unpaid(); if (u) { if (u.kind === 'fs:' + t.k) return; fruit.discard(u.id); }
+    fruit.give('fs:' + t.k, [P.x, 1.2, P.z]); toast?.(`${FLOWERS[t.k].n} — 들고 카운터에서 Shift 로 계산`);
+  }
+  const canOrder = () => !!unpaid() && !P.sit && Math.hypot(P.x - shop.counter.x, P.z - shop.counter.z) < 1.6;
+  function order() { const u = unpaid(); if (!u || !canOrder()) return false; const k = u.kind.slice(3); fruit.discard(u.id); fruit.give('bq:' + k, [P.x, 1.2, P.z]); showCard(k, '계산하고 포장했어요. 꾹 눌러 던지면 선물할 수 있어요'); return true; }
   return {
-    target, hint, choose, canOrder, order, showCard,
-    update(dt) { if (cardT > 0) { cardT -= dt; if (cardT <= 0) card.style.opacity = '0'; } },
-    get pick() { return pick; },
+    target, hint, choose, canChoose, canOrder, order, showCard,
+    update(dt) { if (cardT > 0) { cardT -= dt; if (cardT <= 0) card.style.opacity = '0'; } const u = unpaid(); if (u && !shop.near(P.x, P.z)) { fruit.discard(u.id); toast?.('계산 안 한 꽃은 꽃집에 두고 나왔어요'); } },
+    get pick() { const u = unpaid(); return u ? u.kind.slice(3) : null; },
   };
 }

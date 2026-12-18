@@ -12,7 +12,7 @@ import { makePrize, isPrize } from './prizes.js';
 const GRAV = 9.8;
 const KIND_OF = { round: 'apple', maple: 'apple', elm: 'pear', birch: 'pear', oak: 'orange', poplar: 'orange', cherry: 'cherry', pine: 'cone' };
 const LEAF_COL = { cherry: ['#f7b7cc', '#f49ab6', '#fbd3e0'], maple: ['#e07b28', '#d0452b', '#f0b43c', '#5aae4c'], pine: ['#2d6e35', '#367f3b'] };
-const MAX_FRUIT = 3, REGROW_MS = 60000, GROUND_MS = 120000;
+const MAX_FRUIT = 3, REGROW_MS = 60000, GROUND_MS = 120000, THROWN_MS = 10000; // 던진 물건은 떨어지고 10초 동안 아무도 안 주우면 사라짐
 
 function std(color, o = {}) { return new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.45, metalness: 0, ...o.extra }); }
 const M = {
@@ -23,9 +23,9 @@ function stemLeaf(g, y) {
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.035, 5), M.stem); st.position.y = y; st.rotation.z = 0.25; g.add(st);
   const lf = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), M.leaf); lf.scale.set(1, 0.25, 0.5); lf.position.set(0.016, y + 0.008, 0); lf.rotation.z = -0.4; g.add(lf);
 }
-// 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만
-export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'icecream', 'balloon'];
-const NOT_EDIBLE = (k) => k === 'cone' || k === 'balloon' || k.startsWith('bq:') || k.startsWith('bk:') || k.startsWith('dl:') || k.startsWith('gc:');
+// 놀이공원 가게 물건(amuse.js): 츄러스·솜사탕·핫도그는 먹고, 풍선은 들고만. 찜질방 매점(spa.js): 식혜·컵라면·맥반석 계란
+export const SHOP_ITEMS = ['churro', 'cotton', 'corndog', 'icecream', 'balloon', 'sikhye', 'ramen', 'egg'];
+const NOT_EDIBLE = (k) => k === 'cone' || k === 'balloon' || k.startsWith('bq:') || k.startsWith('fs:') || k.startsWith('bk:') || k.startsWith('dl:') || k.startsWith('gc:');
 function makeShopItem(kind) {
   const g = new THREE.Group(); let body;
   if (kind === 'churro') {
@@ -50,6 +50,30 @@ function makeShopItem(kind) {
     const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 10), std('#fff3d6', { rough: 0.6 })); body.add(s1);
     const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), std('#ffb3c6', { rough: 0.6 })); s2.position.y = 0.05; body.add(s2);
     const ch = new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 6), std('#c00018', { rough: 0.3 })); ch.position.y = 0.088; body.add(ch);
+  } else if (kind === 'sikhye') { // 투명 컵 식혜: 살얼음 낀 연갈색 물 + 위에 뜬 밥알 + 빨대
+    body = new THREE.Group(); g.add(body);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.032, 0.12, 18, 1, true), std('#ffffff', { rough: 0.05, extra: { transparent: true, opacity: 0.28, side: THREE.DoubleSide } })); cup.position.y = 0.02; body.add(cup);
+    const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.031, 0.1, 18), std('#e6cf98', { rough: 0.2, extra: { transparent: true, opacity: 0.85 } })); liq.position.y = 0.01; body.add(liq);
+    const rice = std('#fffdf4', { rough: 0.6 });
+    for (let i = 0; i < 14; i++) { const r = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 5, 4), rice); const a = i * 2.4, d = 0.006 + (i % 5) * 0.006; r.scale.set(1, 0.6, 1.6); r.position.set(Math.cos(a) * d, 0.061, Math.sin(a) * d); body.add(r); }
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.17, 6), std('#e04848')); straw.position.set(0.012, 0.08, 0); straw.rotation.z = -0.25; body.add(straw);
+  } else if (kind === 'ramen') { // 컵라면: 흰 종이컵에 빨간 띠, 꼬불꼬불 면 + 파·계란, 위에 나무젓가락
+    body = new THREE.Group(); g.add(body);
+    const cupG = new THREE.CylinderGeometry(0.055, 0.04, 0.09, 20, 1, true);
+    const cup = new THREE.Mesh(cupG, std('#f7f4ee', { rough: 0.7, extra: { side: THREE.DoubleSide } })); body.add(cup);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.0552, 0.0505, 0.03, 20, 1, true), std('#d42a1e', { rough: 0.6 })); band.position.y = 0.012; body.add(band);
+    const bot = new THREE.Mesh(new THREE.CircleGeometry(0.04, 16), std('#efe9df')); bot.rotation.x = -Math.PI / 2; bot.position.y = -0.044; body.add(bot);
+    const soup = new THREE.Mesh(new THREE.CircleGeometry(0.052, 18), std('#c2501e', { rough: 0.25 })); soup.rotation.x = -Math.PI / 2; soup.position.y = 0.036; body.add(soup);
+    const noodle = std('#f1d27a', { rough: 0.5 });
+    for (let i = 0; i < 7; i++) { const n = new THREE.Mesh(new THREE.TorusGeometry(0.012 + (i % 3) * 0.004, 0.0028, 4, 12), noodle); n.position.set(Math.cos(i * 2.1) * 0.022, 0.039, Math.sin(i * 2.1) * 0.022); n.rotation.set(Math.PI / 2 + (i % 2) * 0.4, i, 0); body.add(n); }
+    for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.003, 6), std('#4f9a3a')); p.position.set(Math.cos(i * 1.7) * 0.03, 0.041, Math.sin(i * 1.7) * 0.03); body.add(p); }
+    for (const e of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.005, 0.16), std('#e8cf9a', { rough: 0.8 })); c.position.set(e * 0.006, 0.05, 0.02); c.rotation.x = 0.35; body.add(c); }
+  } else if (kind === 'egg') { // 맥반석 계란 두 알: 갈색으로 구운 껍질, 하나는 반쯤 깐 흰자
+    body = new THREE.Group(); g.add(body);
+    const shell = std('#8a5a32', { rough: 0.55 }), white = std('#f6efe2', { rough: 0.35 });
+    const eg = (m, x, z, ry) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), m); e.scale.set(1, 1.3, 1); e.position.set(x, 0.0, z); e.rotation.z = ry; body.add(e); return e; };
+    eg(shell, -0.02, 0, 0.3); eg(white, 0.024, 0.004, -0.2);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0265, 14, 8, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), shell); cap.scale.set(1, 1.3, 1); cap.position.set(0.024, 0, 0.004); cap.rotation.z = -0.2; body.add(cap);
   } else { // 풍선: 손 위로 줄을 달고 떠 있음
     const cols = ['#cc0000', '#e69138', '#f1c232', '#6aa84f', '#1474c8', '#674ea7', '#ff6fa3'];
     body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), std(cols[Math.floor(Math.random() * cols.length)], { rough: 0.2 })); body.scale.set(1, 1.18, 1); body.position.y = 0.95; g.add(body);
@@ -63,7 +87,7 @@ function makeFruit(kind) {
   if (SHOP_ITEMS.includes(kind)) return makeShopItem(kind);
   if (kind.startsWith('bk:')) return makeBookMesh(kind.slice(3));
   if (isPrize(kind)) return makePrize(kind); // 오락실 인형·가챠 피규어
-  if (kind.startsWith('bq:')) { const g = makeBouquet(kind.slice(3)); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.userData.body = g; return g; }
+  if (kind.startsWith('bq:') || kind.startsWith('fs:')) { const g = makeBouquet(kind.slice(3), kind[0] === 'b'); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.userData.body = g; return g; }
   const g = new THREE.Group(); let body;
   if (kind === 'apple') {
     const pts = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI; pts.push(new THREE.Vector2(Math.sin(a) * 0.045 * (1 + 0.08 * Math.sin(a * 2)), -Math.cos(a) * 0.04 + (i === 0 || i === 12 ? 0.006 : 0))); }
@@ -197,7 +221,7 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
     heldBy(uid) { for (const f of fruits.values()) if (f.hold === uid) return f; return null; },
     toss(id, p, v) {
       const f = fruits.get(id); if (!f) return;
-      f.hold = null; f.fly = true; f.mine = true; f.age = 0; [f.x, f.y, f.z] = p; [f.vx, f.vy, f.vz] = v; f.b = 0;
+      f.hold = null; f.fly = true; f.thrown = true; f.mine = true; f.age = 0; [f.x, f.y, f.z] = p; [f.vx, f.vy, f.vz] = v; f.b = 0;
       net.broadcast({ t: 'fruit', a: 'throw', id, p, v });
     },
     // 한 입(3 입이면 끝). 솔방울은 못 먹는다
@@ -214,10 +238,10 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
     onMessage(uid, m) {
       if (m.a === 'shake' && trees[m.i]) shake(m.i, m.d?.[0] || 1, m.d?.[1] || 0);
       else if (m.a === 'drop' && trees[m.i] && typeof m.id === 'string' && KIND_OF[trees[m.i].userData.kind]) { const f = drop(m.i, m.id, KIND_OF[trees[m.i].userData.kind]); if (Array.isArray(m.p)) [f.x, f.y, f.z] = m.p; }
-      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && (/^b[qk]:[a-z_]+$/.test(m.kind) || isPrize(m.kind) || SHOP_ITEMS.includes(m.kind)) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
+      else if (m.a === 'spawn' && typeof m.id === 'string' && typeof m.kind === 'string' && (/^(bq|bk|fs):[a-z_]+$/.test(m.kind) || isPrize(m.kind) || SHOP_ITEMS.includes(m.kind)) && Array.isArray(m.p)) { const f = add(m.id, m.kind, m.p); f.hold = uid; f.fly = false; f.g.rotation.set(0, 0, 0); }
       else if (m.a === 'rm') { const f = fruits.get(m.id); if (f && f.hold === uid) remove(m.id); }
       else if (m.a === 'pick') { const f = fruits.get(m.id); if (f) { f.hold = uid; f.fly = false; } }
-      else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) { const f = fruits.get(m.id); if (f) { f.hold = null; f.fly = true; f.mine = false; f.age = 0; f.b = 0; [f.x, f.y, f.z] = m.p; [f.vx, f.vy, f.vz] = m.v; } }
+      else if (m.a === 'throw' && Array.isArray(m.p) && Array.isArray(m.v)) { const f = fruits.get(m.id); if (f) { f.hold = null; f.fly = true; f.thrown = true; f.mine = false; f.age = 0; f.b = 0; [f.x, f.y, f.z] = m.p; [f.vx, f.vy, f.vz] = m.v; } }
       else if (m.a === 'eat') { const f = fruits.get(m.id); if (f) { f.bites = m.n | 0; crunch(f.g.position.x, f.g.position.y, f.g.position.z); if (f.bites >= BITES) remove(m.id); } }
     },
     update(dt, now) {
@@ -241,16 +265,16 @@ export function createFruit({ scene, map, handPos, hitTest, meUid, net, mobile }
       for (const f of [...fruits.values()]) {
         if (f.hold) {
           const h = handPos(f.hold, hv);
-          if (!h) { f.hold = null; f.fly = true; f.vx = f.vy = f.vz = 0; }
+          if (!h) { f.hold = null; f.fly = true; f.thrown = true; f.vx = f.vy = f.vz = 0; }
           else { f.x = h.x; f.y = h.y - 0.02; f.z = h.z; }
         } else if (f.fly) {
           for (let left = Math.min(dt, 0.25); left > 1e-6 && f.fly;) { const h = Math.min(left, 0.02); left -= h; flyStep(f, h); }
           f.g.rotation.x += f.vx * dt * 6; f.g.rotation.z -= f.vz * dt * 6;
-        } else if (Date.now() - f.t > GROUND_MS) { remove(f.id); continue; }
+        } else if (Date.now() - f.t > (f.thrown ? THROWN_MS : GROUND_MS)) { remove(f.id); continue; }
         f.g.position.set(f.x, f.y, f.z);
         // 한 입씩 작아진다
         const sc = 1 - f.bites * 0.14; f.g.scale.setScalar(sc);
-        if (f.hold && (f.kind.startsWith('bq:') || f.kind.startsWith('bk:') || isPrize(f.kind) || SHOP_ITEMS.includes(f.kind))) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
+        if (f.hold && (f.kind.startsWith('bq:') || f.kind.startsWith('fs:') || f.kind.startsWith('bk:') || isPrize(f.kind) || SHOP_ITEMS.includes(f.kind))) { f.g.rotation.x *= 0.8; f.g.rotation.z *= 0.8; }
         if (!f.fly && !f.hold) { f.g.rotation.x *= 0.9; f.g.rotation.z *= 0.9; }
       }
     },

@@ -1,0 +1,55 @@
+// 옷·머리 SDF 메시를 브라우저(IndexedDB)에 저장해 두고 다음 방문 때 다시 계산하지 않는다(로딩 몇 초 절약).
+// 판 키 = clothes.js·hair.js·sdf.js 내용의 해시: 코드가 바뀌면 옛 메시는 버리고 새로 계산한다.
+// 쓰는 법: cachedGeo(key, make) — 저장된 것이 있으면 그것으로 BufferGeometry 를 만들고, 없으면 make() 결과를 저장 예약.
+import * as THREE from 'three';
+
+const DB = 'epw-geo', ST = 'g', MAX_BYTES = 48e6;
+const mem = new Map(); let ver = null, db = null, used = 0;
+const pend = new Map(); let flushT = 0;
+
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+// 시작할 때 한 번: 판 키 계산 → DB 열기 → 이 판의 메시를 모두 읽어 둠(옛 판은 지움). 실패하면 조용히 캐시 없이
+export const geoReady = (async () => {
+  try {
+    if (!('indexedDB' in window)) return;
+    const src = await Promise.all(['./clothes.js', './hair.js', './sdf.js'].map((f) => fetch(new URL(f, import.meta.url)).then((r) => r.text())));
+    ver = hash(src.join('\n'));
+    const open = indexedDB.open(DB, 1); open.onupgradeneeded = () => open.result.createObjectStore(ST);
+    db = await req(open);
+    const tx = db.transaction(ST, 'readwrite'), os = tx.objectStore(ST);
+    const keys = await req(os.getAllKeys()), vals = await req(os.getAll());
+    keys.forEach((k, i) => { if (String(k).startsWith(ver + '|')) { mem.set(String(k).slice(ver.length + 1), vals[i]); used += vals[i].bytes || 0; } else os.delete(k); });
+  } catch (e) { db = null; ver = null; }
+})();
+
+function toGeo(o) {
+  const g = new THREE.BufferGeometry();
+  for (const [n, a] of Object.entries(o.attrs)) g.setAttribute(n, new THREE.BufferAttribute(a.array, a.size, a.norm));
+  if (o.index) g.setIndex(new THREE.BufferAttribute(o.index, 1));
+  for (const gr of o.groups || []) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
+}
+function fromGeo(g) {
+  const attrs = {}; let bytes = 0;
+  for (const [n, a] of Object.entries(g.attributes)) { if (a.isInterleavedBufferAttribute) return null; attrs[n] = { array: a.array.slice(), size: a.itemSize, norm: a.normalized }; bytes += a.array.byteLength; }
+  const index = g.index ? g.index.array.slice() : null; if (index) bytes += index.byteLength;
+  return { attrs, index, groups: g.groups.map((x) => ({ ...x })), bytes };
+}
+function flush() {
+  flushT = 0; if (!db || !pend.size) return;
+  try { const tx = db.transaction(ST, 'readwrite'), os = tx.objectStore(ST); for (const [k, v] of pend) os.put(v, ver + '|' + k); } catch (e) { /* 가득 찼거나 막힘: 버림 */ }
+  pend.clear();
+}
+
+export function cachedGeo(key, make) {
+  const hit = ver && mem.get(key);
+  if (hit) return toGeo(hit);
+  const g = make();
+  if (ver && g && g.isBufferGeometry && !mem.has(key)) {
+    const o = fromGeo(g);
+    if (o && used + o.bytes < MAX_BYTES) { used += o.bytes; mem.set(key, o); pend.set(key, o); if (!flushT) flushT = setTimeout(() => (window.requestIdleCallback || setTimeout)(flush), 4000); }
+  }
+  return g;
+}

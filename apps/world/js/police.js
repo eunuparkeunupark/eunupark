@@ -129,7 +129,7 @@ function interior(g) {
   box(g, 6.2, 1.1, 0.9, white, DX, 0.55, DZ); box(g, 6.24, 0.14, 0.92, navy, DX, 0.85, DZ + 0.01); box(g, 6.5, 0.06, 1.1, M('#e7ebf0', { rough: 0.2 }), DX, 1.13, DZ);
   for (const s of [-1, 1]) { box(g, 0.9, 1.1, 2.2, white, DX + s * 3.55, 0.55, DZ - 0.75); box(g, 1.1, 0.06, 2.3, M('#e7ebf0', { rough: 0.2 }), DX + s * 3.55, 1.13, DZ - 0.75); }
   box(g, 2.2, 0.06, 0.4, M('#20262e'), DX, 0.98, DZ - 0.15);
-  for (const s of [-1, 1]) { const mon = box(g, 0.6, 0.38, 0.04, M('#111'), DX + s * 1.4, 1.4, DZ - 0.15); mon.rotation.y = Math.PI; plane(g, 0.54, 0.32, M('#1a2a40', { emissive: '#3d78c8', ei: 0.7 }), DX + s * 1.4, 1.4, DZ - 0.13).rotation.y = 0; box(g, 0.06, 0.2, 0.06, M('#111'), DX + s * 1.4, 1.2, DZ - 0.2); }
+  for (const s of [-1, 1]) { const mon = box(g, 0.6, 0.38, 0.04, M('#111'), DX + s * 2.1, 1.4, DZ - 0.15); mon.rotation.y = Math.PI; plane(g, 0.54, 0.32, M('#1a2a40', { emissive: '#3d78c8', ei: 0.7 }), DX + s * 2.1, 1.4, DZ - 0.13).rotation.y = 0; box(g, 0.06, 0.2, 0.06, M('#111'), DX + s * 2.1, 1.2, DZ - 0.2); }
   plane(g, 2.6, 0.5, new THREE.MeshBasicMaterial({ map: textT('안내  INFORMATION', { w: 1024, h: 180, font: '800 96px Inter, "Asta Sans", sans-serif', fg: '#ffffff', bg: NAVY }) }), DX, 0.6, DZ + 0.46);
   // 데스크 위 매단 간판
   plane(g, 4.2, 0.7, new THREE.MeshBasicMaterial({ map: textT('신고 · 민원  REPORT', { w: 1024, h: 170, font: '800 92px Inter, "Asta Sans", sans-serif', bg: NAVY }), side: THREE.DoubleSide }), DX, 3.2, DZ + 0.2);
@@ -159,7 +159,7 @@ function interior(g) {
   for (let k = 0; k < 4; k++) { box(g, 0.5, 1.4, 0.6, M('#8f9aa6', { metal: 0.5, rough: 0.4 }), IW - 0.35, 0.7, -16.6 - k * 0.62); for (let d = 0; d < 3; d++) box(g, 0.02, 0.05, 0.2, M('#ddd', { metal: 0.6 }), IW - 0.62, 0.3 + d * 0.45, -16.6 - k * 0.62); }
   rects.push(Fm.rectW(IW - 0.7, IW, -19.2, -16.2));
   plane(g, 3.2, 1.3, new THREE.MeshStandardMaterial({ map: tex(512, 208, (x, w, h) => { x.fillStyle = '#fbfbfb'; x.fillRect(0, 0, w, h); x.strokeStyle = '#1f3a68'; x.lineWidth = 3; x.font = '700 28px Inter, "Asta Sans", sans-serif'; x.fillStyle = '#1f3a68'; x.fillText('이번 주 순찰', 20, 40); x.fillStyle = '#c00'; x.fillText('· 분수 광장 · 책상 광장 · 놀이공원', 20, 90); x.fillStyle = '#333'; x.fillText('· 고양이 참치캔 도난 수사 중', 20, 140); }), roughness: 0.4 }), 5.5, 1.8, -D + 0.5);
-  return { rects, seats, desk: { lx: DX, lz: DZ + 1.1 }, officers: [{ lx: DX - 1.4, lz: DZ - 0.9 }, { lx: DX + 1.4, lz: DZ - 0.9 }], guard: { lx: -6.5, lz: -10.5 }, cell: { x0: JX0 + 0.5, x1: JX1 - 0.5, z0: JZ0 + 0.5, z1: JZ1 - 0.5 } };
+  return { rects, seats, desk: { lx: DX, lz: DZ + 1.1 }, officers: [{ lx: DX - 0.75, lz: DZ - 0.9 }, { lx: DX + 0.75, lz: DZ - 0.9 }], guard: { lx: -6.5, lz: -10.5 }, cell: { x0: JX0 + 0.5, x1: JX1 - 0.5, z0: JZ0 + 0.5, z1: JZ1 - 0.5 } };
 }
 
 // 경찰 모자(머리 자식): 남색 원통 + 위 넓은 판 + 검은 챙 + 금 휘장

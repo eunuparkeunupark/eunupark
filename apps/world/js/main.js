@@ -3,8 +3,9 @@
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import { Q } from './quality.js';
 import * as THREE from 'three';
-import { setupLook, bake, envScale, stream, lambertize } from './gfx.js';
-import { tick as dayTick } from './daytime.js';
+import { setupLook, bake, envScale, stream, lambertize, drainLazy } from './gfx.js';
+import { tick as dayTick, NOW } from './daytime.js';
+import { geoReady } from './geocache.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
@@ -74,6 +75,7 @@ const loadStep = (p) => { window.__load?.(p); return new Promise((r) => requestA
 export async function start(store) {
   const me = store.me;
   await loadStep(0.2);
+  await Promise.race([geoReady, new Promise((r) => setTimeout(r, 1500))]); // 옷·머리 메시 저장본(geocache.js)을 먼저 읽어 둠
   const canvas = document.getElementById('c');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' }); }
@@ -113,7 +115,10 @@ export async function start(store) {
   const amuse = buildAmuse(map.statics, scene); // 동문 건너편 놀이공원(amuse.js + rides.js + coaster.js): 걷기·충돌·자리는 houses 와 같이
   const spa = buildSpa(map.statics, scene); // KOREAN SPA(spa.js): 목욕탕·탈의실·찜질방 홀
   const arShop = buildArcade(map.statics, scene), poShop = buildPolice(map.statics, scene); // 서쪽 줄 북쪽 끝 오락실·경찰청(arcade.js·police.js)
-  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa, arShop, poShop]; // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
+  const houses = [buildStateHouse(map.statics, scene), buildLibrary(map.statics, scene), flShop, bwShop, amuse, spa, arShop, poShop];
+  // 실내 채움 빛: 꽃집·도서관·볼링장·카페/공방·레스토랑 안에 있으면 밤에도 낮처럼 환하게(State House·찜질방은 각자 빛이 있음)
+  const indoor = new THREE.HemisphereLight('#fff4e4', '#c8b8a0', 0); indoor.name = 'live-indoor'; scene.add(indoor);
+  const indoorAt = (x, z) => houses[1].inside(x, z) || flShop.inside(x, z) || bwShop.inside(x, z) || studio.inside(x, z) || rest.inside(x, z) || poShop.inside(x, z); // 걸어 들어가는 건물(statehouse.js …): clampWalk·camBox·ground·seats
   let libHit = null; // 마지막으로 조준한 도서관 책장(side: ko|en)
   for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
   const houseGround = (x, z) => { let g = 0; for (const h of houses) if (h.ground) g += h.ground(x, z); return g; };
@@ -422,6 +427,7 @@ export async function start(store) {
   function applyLook(L) { mine.setLook(L); me.look = encode(mine.look); hands.setLook(mine.look); net.presence?.(); }
   function spaClick(t) {
     if (t.kind === 'dryer') { P.wet = 0; P.shakeT = 0; spa.dry(t); sound.dryer(2); ui.say('뽀송뽀송 말랐어요'); return; }
+    if (t.kind === 'buy') { if (fruit.heldBy(me.uid)) { ui.say('손에 든 걸 먼저 먹거나 내려놓아 주세요'); return; } fruit.give(t.item, [P.x, 1.2, P.z]); sound.tap?.(P.x, 1, P.z, 0.6); ui.say(`${t.name} 나왔어요! Shift 로 한 입씩`); return; } // 찜질방 매점
     if (t.kind === 'soap') { P.foam = 1; P.washed = false; P.showerT = 0; sound.tap?.(P.x, 1, P.z, 0.5); ui.say('보글보글 거품 가득! 샤워기를 눌러 씻어내세요'); return; }
     if (t.kind === 'shower') { if (!spa.showerSpot(P.x, P.z)) { ui.say('샤워 칸 의자 앞에서 눌러 주세요'); return; } P.showerT = 6; ui.say(P.foam > 0 ? '쏴아~ 거품을 씻어내는 중…' : '쏴아~'); return; }
     if (spaMode === 'sauna') { spaDress('naked'); ui.say('사우나복을 벗었어요'); return; }
@@ -437,6 +443,9 @@ export async function start(store) {
     const o = spaOrig, c = spa.sideAt(P.x, P.z) < 0 ? 13 : 14;
     applyLook(mode === 'naked' ? { ...o, top: 4, bot: 2, ow: 0, ew: 0, ch: 0, wt: 0 } : { ...o, top: 0, tc: c, bot: 5, bc: c, ow: 0, ew: 5, ch: 0, wt: 0 });
   }
+  // 홀 출구: 초록 원에 3초 서 있으면 회전문 앞으로(spa update 가 부름)
+  spa.onExit = () => { const e = spa.exitPos; P.x = e.x; P.z = e.z; P.y = 0; P.vy = 0; P.ry = e.ry; camYaw = e.ry; spaArea = null; spaDress(null); P.washed = false; P.foam = 0; P.heat = 0; P.cold = 0; net.presence?.(); ui.say('찜질방에서 나왔어요'); };
+  spa.onGate = (k) => ui.say(k === 'naked' ? '발가벗고는 홀에 못 들어가요! 오른쪽 행거에서 사우나복을 골라 입어 주세요' : '홀에서는 문으로 못 돌아가요. 오른쪽 벽 출구의 초록 원에 3초 서 있으면 나가요');
   spa.blockTub = () => P.foam > 0.02 || !P.washed;
   const tubMsg = () => (P.foam > 0.02 ? '샤워기를 눌러서 거품을 씻어내세요!' : '샤워 칸에서 비누를 눌러 씻고 오세요!');
   spa.onBlock = () => { const t = performance.now(); if (t > blockSayT) { blockSayT = t + 2200; ui.say(tubMsg()); } };
@@ -447,7 +456,6 @@ export async function start(store) {
       spaArea = area;
       if (!area) { spaDress(null); P.washed = false; P.foam = 0; for (const k in spaSaid) delete spaSaid[k]; }
       else if (area === 'lk' || area === 'bt') { if (spaMode !== 'naked') { spaDress('naked'); ui.say('탈의실: 옷과 장신구를 모두 벗었어요'); } }
-      else if (area === 'hall') { if (spaMode !== 'sauna') { spaDress('sauna'); ui.say('사우나복 입고 양머리 완성!'); } }
       else if (area === 'lob' || area === 'cor') spaDress(null);
     }
     // 샤워: 샤워기를 누르면 6초 동안 물, 그 칸을 떠나면 꺼짐. 비누 거품이 있으면 씻겨 나감
@@ -464,8 +472,7 @@ export async function start(store) {
     else if (P.frozenT <= 0) P.cold = Math.max(0, P.cold - dt / (rm === 'kiln' || rm === 'clay' ? 4 : 15));
     if (P.cold >= 1 && P.frozenT <= 0) { P.frozenT = 8; if (P.sit) standUp(); ui.say('꽁꽁 얼어붙었어요!'); }
     if (P.frozenT > 0) { P.frozenT -= dt; if (P.frozenT <= 0) { P.cold = 0.6; spaSaid.ice2 = 0; ui.say('얼음이 깨졌어요! 몸을 녹이세요'); sound.tap?.(P.x, 1, P.z, 1); } }
-    // 홀 출구: 앞에 서면 회전문 앞으로
-    if (!P.sit && spa.exitAt(P.x, P.z)) { const e = spa.exitPos; P.x = e.x; P.z = e.z; P.y = 0; P.vy = 0; P.ry = e.ry; camYaw = e.ry; spaArea = null; spaDress(null); P.washed = false; P.foam = 0; P.heat = 0; P.cold = 0; net.presence?.(); ui.say('찜질방에서 나왔어요'); }
+    spa.dressed = spaMode === 'sauna' ? spa.sideAt(P.x, P.z) : 0;
   }
   function punch() {
     if (P.bike != null) { if (P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } // 자전거 위에서는 손만 휘두른다
@@ -475,7 +482,7 @@ export async function start(store) {
     if (!active() && police && P.bike == null && police.target()) { police.open(); return; } // 경찰청 안내 데스크: 신고
     if (!P.sit && !active()) { const tg = aq.target(P.x, P.z, P.ry); if (tg) { aq.click(tg, sound); if (tg.kind === 'glass' && P.hitT <= 0) { P.hitT = HIT_S; P.hit++; } return; } } // 아쿠아리움 직원·유리
     if (!active() && cafe && P.bike == null) { const ct = cafe.target(); if (ct) { cafe.add(ct); return; } }
-    if (!active() && flor && P.bike == null && !fruit.heldBy(me.uid)) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
+    if (!active() && flor && P.bike == null && flor.canChoose()) { const ft = flor.target(); if (ft) { flor.choose(ft); return; } } // 꽃집 화분: 꽃 고르기 // 카페 진열장: 장보기에 담기
     if (!active() && P.bike == null && !fruit.heldBy(me.uid) && books && (libHit = houses[1].shelf(spaRay(), P))) { books.openPicker((b) => { fruit.give('bk:' + b.id, [P.x, 1.2, P.z]); ui.say(`『${b.t}』 — 클릭하면 펼쳐 읽어요`); }, libHit.side); return; } // 책방 책장: 책 고르기
     if (!active() && P.bike == null) { const st = spa.target(spaRay(), P); if (st) { spaClick(st); return; } } // 사우나 옷걸이·드라이기
     if (!active() && radios && P.bike == null) { const rd = radios.target(P); if (rd) { radios.openMenu(rd); return; } } // 라디오: 곡 고르기
@@ -944,6 +951,7 @@ export async function start(store) {
     pf.begin(nowMs);
     const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
     const dt = juice.time(rdt); t += dt;
+    if (t > 3) drainLazy(rdt > 0.03 ? 1 : 3); // 로딩 뒤 남은 시간에 건물 안 텍스처를 조금씩 그림(gfx.js lazyTex)
     const inp = controls.read();
     const act = active();
     const prevX = P.x, prevZ = P.z; prevPos.x = P.x; prevPos.z = P.z;
@@ -990,7 +998,7 @@ export async function start(store) {
       if (P.petT <= 0 || !P.petCat.petting) { P.petCat = null; P.petT = 0; }
     }
     if (P.moving) {
-      const s = SPEED * (act ? act.speed() : 1.2) * (P.flyMode ? 2 : P.swim ? 0.55 : P.inWater ? 0.6 : 1);
+      const s = SPEED * (act ? act.speed() : 1.56) * (P.flyMode ? 2 : P.swim ? 0.55 : P.inWater ? 0.6 : 1);
       P.x += vx * s * dt; P.z += vz * s * dt;
     }
     // 마인크래프트처럼 몸은 늘 마우스가 보는 쪽(경기가 정한 방향이 있으면 그쪽)
@@ -1207,7 +1215,7 @@ export async function start(store) {
     pf.mark('table'); cat.update(t, dt, P.x, P.z);
     water.update(dt, camera); pf.mark('cat');
     city.update(t, dt); pf.mark('city'); street.update(t, dt, camera); pf.mark('street');
-    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); arcade?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
+    aq.update(t, dt, people, camera.position, P); pf.mark('aq'); studio.showNear(camera.position.x, camera.position.z); rest.showNear(camera.position.x, camera.position.z); if (P.sit !== restSit) { restSit = P.sit; rest.onSit(P.sit); if (P.sit?.startsWith('rs:')) camPitch = Math.min(camPitch, -0.35); } rest.update(dt); for (const h of houses) { h.showNear(camera.position.x, camera.position.z); h.update?.(t, dt, P); } indoor.intensity = indoorAt(P.x, P.z) ? NOW.lamp * 1.6 : 0; sound.shower(spa.showerLevel); spaStep(dt); /* 사우나: 물소리·옷·샤워·방 열기/냉기·출구 */ pf.mark('houses'); amuse.tick(t, dt, P, camera.position, P.sit, camera); pf.mark('amuse'); easels?.update(dt); flor?.update(dt); arcade?.update(dt); if (cafe) { if (P.sit !== cafeSit) { cafeSit = P.sit; cafe.onSit(P.sit); if (cafe.hasTray() && P.sit?.startsWith('cf:')) camPitch = -0.6; } /* 카페 테이블에 앉으면 트레이 쪽으로 고개 */ cafe.update(dt, view === 'first'); } sound.setAquarium(aq.zoneK()); pf.mark('shops');
     streamT -= dt;
     if (streamT <= 0) { // 0.25초마다: 칸 스트리밍·먼 차 숨기기, 하 단계는 2초마다 새로 생긴 메시를 Lambert 로
       streamT = 0.25; const cx = camera.position.x, cz = camera.position.z;
@@ -1274,6 +1282,7 @@ export async function start(store) {
       if (uid === 'ar-staff') return { head: arShop.staffHead(bubV), show: arShop.staffShown() };
       if (uid === 'po-off') return { head: poShop.staffHead(bubV), show: poShop.staffShown() };
       if (uid === 'po-pris') return { head: poShop.prisHead(bubV), show: poShop.staffShown() };
+      if (uid === 'sn-staff') return { head: spa.clerkHead(bubV), show: spa.staffShown() };
       const o = others.get(uid); return o && !net.remote.get(uid)?.iv ? { head: o.av.head.getWorldPosition(bubV), show: o.av.g.visible } : null;
     });
 
@@ -1289,7 +1298,7 @@ export async function start(store) {
     const aqT = !now2 && !P.sit && !perf ? aq.target(P.x, P.z, P.ry) : null;
     const rdT = !now2 && !perf && radios ? radios.target(P) : null;
     const cfT = !now2 && !perf && cafe && P.bike == null ? cafe.target() : null;
-    const flT = !now2 && !perf && flor && P.bike == null && !fruit.heldBy(me.uid) ? flor.target() : null;
+    const flT = !now2 && !perf && flor && P.bike == null && flor.canChoose() ? flor.target() : null;
     const spT = !now2 && !perf && P.bike == null ? spa.target(spaRay(), P) : null;
     const arT = !now2 && !perf && arcade ? arcade.target() : null, poT = !now2 && !perf && police && !arT ? police.target() : null;
     const bkT = !now2 && !perf && P.bike == null && (!fruit.heldBy(me.uid) || fruit.heldBy(me.uid).kind.startsWith('bk:')) && houses[1].shelf(spaRay(), P);
@@ -1307,7 +1316,7 @@ export async function start(store) {
     else if (flT) tip = flor.hint(flT);
     else if (spT) tip = controls.I.touch ? '' : spa.hint(spT);
     else if (bkT) tip = controls.I.touch ? '' : 'Click  책 고르기';
-    else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order bouquet';
+    else if (flor && flor.canOrder()) tip = controls.I.touch ? '' : 'Shift  계산하기';
     else if (!now2 && cafe && cafe.canOrder()) tip = controls.I.touch ? '' : 'Shift  Order';
     else if (!now2 && cafe && cafe.canEat()) tip = controls.I.touch ? '' : cafe.eating() ? 'Shift  Bite   Space  Stand up' : 'Shift  Eat   Space  Stand up';
     else if (!now2 && !perf && rest.hint()) tip = controls.I.touch ? '' : rest.hint();

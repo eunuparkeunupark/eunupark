@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mustacheGeo } from './cat.js';
 import { len3, smax, ellipsoid, mesh } from './sdf.js';
+import { cachedGeo } from './geocache.js';
 
 const R = 0.21; // 두개골 반지름(머리 그룹 기준, 얼굴 +z, 눈 y 0.02, 눈썹 ≈ 0.075)
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -463,7 +464,8 @@ export function beardMeshes(i, color) {
 
 export const OPT = new Set(['straight', 'bun', 'pony']); // 앞머리·길이를 고르는 머리
 const GEO = new Map();
-const keepGeo = (k, make) => { let g = GEO.get(k); if (!g) { g = make(); const mark = (x) => { if (x && x.isBufferGeometry) x.userData.shared = true; else if (Array.isArray(x)) x.forEach(mark); else if (x && typeof x === 'object') Object.values(x).forEach(mark); }; mark(g); GEO.set(k, g); } return g; };
+const keepGeo = (k, make) => { let g = GEO.get(k); if (!g) { g = cachedGeo('h:' + k, make); // 메시 하나면 브라우저 저장본(geocache.js)
+ const mark = (x) => { if (x && x.isBufferGeometry) x.userData.shared = true; else if (Array.isArray(x)) x.forEach(mark); else if (x && typeof x === 'object') Object.values(x).forEach(mark); }; mark(g); GEO.set(k, g); } return g; };
 let stubTex = null;
 function stubble() { // 짧게 민 머리의 점점이 박힌 결
   if (stubTex) return stubTex;

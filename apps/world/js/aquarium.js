@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { mk, lit, rng } from './gfx.js';
+import { mk, lit, rng, lazyTex } from './gfx.js';
 import { makeAvatar } from './avatar.js';
 import * as S from './sealife.js';
 
@@ -34,7 +34,7 @@ const TANKS = {
 const STAFF = { lx: 13.6, lz: -2.3 };
 const LINES = ['어서 오세요! EP 아쿠아리움입니다.', '돌고래는 ㄷ자 수조를 한 바퀴씩 돌아요.', '복어는 가끔 빵빵하게 부풀어요.', '콧수염 난 물고기를 찾아보세요!', '해파리는 오른쪽 수조에 있어요.', '유리를 톡 치면 물고기가 놀라요.', '문어는 색이 천천히 바뀌어요.', '곰치가 바위 구멍에서 빼꼼 나와요.', '상어는 바닥 가까이 천천히 다녀요.'];
 
-const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const tex = (w, h, draw) => { const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const box = (w, h, d, m, x, y, z) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const plane = (w, h, m) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.castShadow = false; o.receiveShadow = false; return o; };
 const textTex = (t, { w = 1024, h = 160, size = 120, color = '#fff', bg = null, font = '900' } = {}) => tex(w, h, (x) => {
@@ -134,7 +134,7 @@ export function flatten(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map();
   group.traverse((o) => {
-    if (!o.isMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
+    if (!o.isMesh || o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) g.deleteAttribute(n);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -145,8 +145,8 @@ export function flatten(group) {
   });
   const out = new THREE.Group();
   for (const [m, list] of by) { const me = new THREE.Mesh(mergeGeometries(list, false), m); me.castShadow = false; me.receiveShadow = false; me.renderOrder = list[0].userData?.ro || 0; out.add(me); }
-  // 셰이더가 붙은 것은 그대로 옮긴다
-  const keep = []; group.traverse((o) => { if (o.isMesh && o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) keep.push(o); });
+  // 셰이더가 붙은 것·인스턴스 메시(합치면 하나만 남음)는 그대로 옮긴다
+  const keep = []; group.traverse((o) => { if (o.isMesh && (o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) keep.push(o); });
   for (const o of keep) { const wp = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
   return out;
 }
