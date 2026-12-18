@@ -237,7 +237,7 @@ function makeCoaster(add, scene, o) {
       lastTag = run ? tag : '';
     },
     pick(taken) { for (let i = 0; i < seats.length; i++) if (!taken(i)) return i; return null; },
-    exit(i) { const c = i >> 2; K.frameAt(S0 - 1.35 - c * CAR, fP); return { x: ISL.xc + (o.x < ISL.xc ? -1.4 : 1.4), z: fP.z, ry: o.x < ISL.xc ? Math.PI / 2 : -Math.PI / 2 }; },
+    exit(i) { const c = i >> 2; K.frameAt(S0 - 1.35 - c * CAR, fP); return { x: ISL.xc + (o.x < ISL.xc ? -0.9 : 0.9), z: Math.max(14.5, Math.min(58, fP.z)), ry: Math.PI }; }, // 섬 승강장 위, 나가는 계단(북쪽) 쪽을 보고
     arms(i, now, t0) { const f = front(now, t0), tag = K.tagAt(f) || ''; if (runU(out, now, t0) == null) return 'ride'; return tab.vAt(f) > 22 || /^(drop|tophat|flip|inv|spin)/.test(tag) ? 'rideUp' : 'ride'; },
   });
   return out;

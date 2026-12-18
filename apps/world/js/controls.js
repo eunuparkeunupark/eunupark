@@ -43,8 +43,9 @@ export function createControls({ canvas, touchRoot, on }) {
     keys.delete(k);
     if (k === 'Shift') fire('sitUp');
     if (e.key === 'Alt') e.preventDefault();
-  });
+  }, true); // 먼저(capture) 받는다: 창·책이 keyup 을 막아도 눌린 키가 남아 혼자 걷지 않게
   addEventListener('blur', () => keys.clear());
+  addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
 
   // 마우스/손가락 드래그로 시점. 거의 안 움직인 클릭은 Hit(마우스만).
   const drags = new Map();

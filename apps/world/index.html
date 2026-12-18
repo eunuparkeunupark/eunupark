@@ -392,6 +392,14 @@ html.aim3d #aim{display:block}
 #wcCard .wc-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;cursor:text;pointer-events:none}
 #wcCard.mine .wc-in{pointer-events:auto}
 html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+#rideCD{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:7;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:2px;font-family:Inter,'Asta Sans',sans-serif;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.6);text-align:center}
+#rideCD.on{display:flex}
+#rideCD span{font-size:17px;font-weight:700;letter-spacing:.02em;opacity:.95}
+#rideCD b{font-size:44px;font-weight:900;line-height:1.05}
+#rideCD i{font-style:normal;font-size:13px;font-weight:600;opacity:.8;margin-top:4px}
+#rideCD b.n{font-size:96px;line-height:1;animation:rcdPop 1s ease-out infinite}
+#rideCD b.go{font-size:64px;color:#ffe066;animation:rcdPop .6s ease-out}
+@keyframes rcdPop{0%{transform:scale(1.35);opacity:.4}25%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:1}}
 #hitFlash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 40%,rgba(255,255,255,.9) 100%)}
 #stingFx.on{animation:stingFx .9s ease-out}
 @keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}

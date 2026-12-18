@@ -302,10 +302,10 @@ export function createBooks({ controls, panel, h }) {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'd' || e.key === 'D' || e.key === 'PageDown') turn(1);
     else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'PageUp') turn(-1);
-    else return;
+    else { if (e.key !== 'Tab' && !e.ctrlKey && !e.metaKey) e.stopPropagation(); return; } // 읽는 동안 다른 키(WASD·Shift…)로 캐릭터가 움직이지 않게
     e.preventDefault(); e.stopPropagation();
   }, true);
-  addEventListener('keyup', (e) => { if (cur) e.stopPropagation(); }, true);
+  // 키를 뗀 것(keyup)은 막지 않는다: 막으면 읽기 전에 누르고 있던 W 등이 '눌린 채'로 남아 책을 닫은 뒤 캐릭터가 혼자 걸어간다
   addEventListener('resize', () => { if (!cur) return; const bi = (cur.pages[cur.at] || [0])[0]; layout(); cur.pages = [[0, 0]]; cur.end = 0; cur.at = 0; while (pageStart(cur.at + 1) && cur.pages[cur.at + 1][0] <= bi) cur.at++; if (step() === 2 && cur.at % 2 === 0) cur.at = Math.max(1, cur.at - 1); show(); });
 
   async function read(id) {

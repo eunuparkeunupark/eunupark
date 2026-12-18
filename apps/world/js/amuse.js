@@ -307,6 +307,7 @@ export function buildAmuse(statics, scene0) {
   // 상태: 'idle' | { wait: 남은 초 } | { run: 남은 초 }. 여러 배 기구는 타는 중인 배가 있으면 그 배, 아니면 idle(빈 배를 탈 수 있음)
   out.state = (rid, now) => { const r = rides[rid]; if (!r.multi) return stateT(r, sess[rid], now); for (const t0 of Object.values(sess[rid])) { const s = stateT(r, t0, now); if (s.wait) return s; } return 'idle'; };
   out.isRide = (sit) => !!parse(sit);
+  out.wait = (sit, now) => { const p = parse(sit); if (!p) return null; const s = stateT(p.r, t0Of(p), now); return s === 'idle' ? null : s; }; // { wait: 남은 초 } | { run: 남은 초 } | null
   out.mountOf = (sit, now, pos, quat, eye) => {
     const p = parse(sit); if (!p) return false; poseAll(now);
     const a = p.r.seats[p.i]; a.getWorldPosition(pos); a.getWorldQuaternion(quat);

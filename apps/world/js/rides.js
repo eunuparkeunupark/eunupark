@@ -454,7 +454,7 @@ export function viking(add, scene, cx, cz) {
 // 바퀴 면이 서쪽(큰길)을 본다. 반지름 22m, 곤돌라 16(안에 마주 보는 벤치 둘), 돌지 않는 WORLD 로고. 탑승 12초 → 150초 동안 한 바퀴.
 // 아래 곤돌라(0번) 하나만 탄다(4자리).
 export function ferris(add, scene, cx, cz) {
-  const m = mats(), R = 22, HY = R + 4.2, N = 16, PL = 1.6;
+  const m = mats(), R = 22, HY = R + 4.2, N = 16, PL = 2.0;
   const legs = new THREE.Group(); legs.position.set(cx, 0, cz); add(legs);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) { rod(legs, V(sx * 3.6, 0, sz * 14.5), V(sx * 2.6, HY, 0), 0.5, m.black, 12); legs.add(put(mk(new THREE.BoxGeometry(2, 0.6, 2), m.conc), { position: V(sx * 3.6, 0.3, sz * 14.5) })); }
@@ -475,7 +475,7 @@ export function ferris(add, scene, cx, cz) {
     for (let i = 0; i < N; i++) { const a = (i / N) * TAU, b = ((i + 0.5) / N) * TAU; rod(wg, V(sx, Math.cos(a) * R, Math.sin(a) * R), V(sx, Math.cos(b) * (R - 1.6), Math.sin(b) * (R - 1.6)), 0.08, m.black, 6); rod(wg, V(sx, Math.cos(b) * (R - 1.6), Math.sin(b) * (R - 1.6)), V(sx, Math.cos(a + TAU / N) * R, Math.sin(a + TAU / N) * R), 0.08, m.black, 6); }
   }
   for (let i = 0; i < N; i++) { const a = (i / N) * TAU; rod(wg, V(-PL - 0.1, -Math.cos(a) * R, Math.sin(a) * R), V(PL + 0.1, -Math.cos(a) * R, Math.sin(a) * R), 0.14, m.steel, 8); }
-  wg.add(put(mk(new THREE.CylinderGeometry(1.6, 1.6, 3.6, 24), m.black), { rotation: new THREE.Euler(0, 0, Math.PI / 2) }));
+  wg.add(put(mk(new THREE.CylinderGeometry(1.6, 1.6, 4.4, 24), m.black), { rotation: new THREE.Euler(0, 0, Math.PI / 2) }));
   const wheel = mergeGroup(wg, 'live-ferris'); wheel.position.set(cx, HY, cz); scene.add(wheel);
   const logoDraw = (x, w, h) => {
     x.clearRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.beginPath(); x.arc(w / 2, h / 2, w / 2 - 6, 0, TAU); x.fill();
@@ -493,63 +493,129 @@ export function ferris(add, scene, cx, cz) {
   for (const sx of [-PL - 0.3, PL + 0.3]) for (let i = 0; i < 32; i++) { const a = (i / 32) * TAU; for (const f of [0.45, 0.65, 0.85]) bl.push(V(sx, Math.cos(a) * R * f, Math.sin(a) * R * f)); }
   const lights = bulbs(bl, 1.4, '#fff0c0'); wheel.add(lights);
   const cols = ['#cc0000', '#e69138', '#f1c232', '#6aa84f', '#1474c8', '#674ea7', '#ff6fa3', '#0b5394'];
-  const HR = 1.25, s3 = Math.sqrt(3) / 2, DX = 1.0;
-  const lowShape = new THREE.Shape(); lowShape.moveTo(HR, 0); lowShape.lineTo(HR / 2, -s3 * HR); lowShape.lineTo(-HR / 2, -s3 * HR); lowShape.lineTo(-HR, 0); lowShape.closePath();
-  const upShape = new THREE.Shape(); upShape.moveTo(HR * 0.96, 0); upShape.lineTo(HR / 2 * 0.96, s3 * HR * 0.96); upShape.lineTo(-HR / 2 * 0.96, s3 * HR * 0.96); upShape.lineTo(-HR * 0.96, 0); upShape.closePath();
-  const ext = (sh, d) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); g.rotateY(Math.PI / 2); return g; };
-  const lowG = ext(lowShape, DX * 2), glassG = ext(upShape, DX * 2 - 0.08);
-  const GM = { cush: M('#8b1a1a', { rough: 0.75 }), wood: M('#6b4428', { rough: 0.5 }), mat: M('#2d3440', { rough: 0.9 }), flower: M('#ff6fa3', { rough: 0.6 }), lamp: M('#fff3c8', { emissive: '#ffe2a0', ei: 1.2 }) };
+  // 곤돌라: 육각 단면(축 x 방향 길이 2·DX, 단면 반폭 HR) 속이 빈 캐빈. 바깥 판(앞면이 밖)·안쪽 마감 판(앞면이 안, 5cm 안쪽)을 따로 두어
+  //  한 면만 보이므로 겹쳐 깜빡이지 않는다. 아래 절반은 색 판, 위 절반은 유리(위 경사면·양 끝 창). 안: 마주 보는 누빔 소파 둘·가운데 탁자·천장 등·놋쇠 손잡이·커튼·카펫
+  const HR = 1.75, s3 = Math.sqrt(3) / 2, DX = 1.4, HH = s3 * HR, HANG = HH + 0.35;
+  const zs = (y) => HR / 2 + (HR / 2) * (y + HH) / HH; // 아래 경사면의 z(높이 y, -HH..0)
+  const quad = (pts, want, mat) => { // pts: 4개 [x,y,z], want: 보이는 쪽 법선
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    const [p0, p1, p2] = pts.map((q) => V(...q)), n = p1.clone().sub(p0).cross(p2.clone().sub(p0));
+    g.setIndex(n.dot(want) >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); g.computeVertexNormals(); return mk(g, mat);
+  };
+  // 단면의 한 변(a→b, [z,y])을 x 방향으로 쓴 띠. inward 면 5cm 안쪽에서 안을 보는 판
+  const strip = (a, b, mat, inward = false, x0 = -DX, x1 = DX) => {
+    let nz = -(b[1] - a[1]), ny = b[0] - a[0]; const L = Math.hypot(nz, ny); nz /= L; ny /= L; if (nz * (a[0] + b[0]) + ny * (a[1] + b[1]) < 0) { nz = -nz; ny = -ny; }
+    const k = inward ? 0.05 : 0, A = [a[0] - nz * k, a[1] - ny * k], B = [b[0] - nz * k, b[1] - ny * k];
+    return quad([[x0, A[1], A[0]], [x1, A[1], A[0]], [x1, B[1], B[0]], [x0, B[1], B[0]]], V(0, ny, nz).multiplyScalar(inward ? -1 : 1), mat);
+  };
+  // 양 끝 육각 반쪽 판(x = sx·DX): up = 위 절반(유리) / 아래 절반
+  const cap = (sx, up, mat, inward = false) => {
+    const sh = new THREE.Shape(), k = inward ? 0.05 : 0, h = HH - k, r = HR - k * 1.15;
+    if (up) { sh.moveTo(r, 0); sh.lineTo(r / 2, h); sh.lineTo(-r / 2, h); sh.lineTo(-r, 0); } else { sh.moveTo(r, 0); sh.lineTo(r / 2, -h); sh.lineTo(-r / 2, -h); sh.lineTo(-r, 0); }
+    sh.closePath();
+    const g = new THREE.ShapeGeometry(sh); g.rotateY(-Math.PI / 2); // 앞면 -x
+    const out = sx < 0 ? !inward : inward; // 앞면이 -x 를 봐야 하면 그대로
+    if (!out) { g.scale(-1, 1, 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+    g.translate(sx * (DX - (inward ? 0.05 : 0)), 0, 0); return mk(g, mat);
+  };
+  const GM = { cush: M('#7a1f2b', { rough: 0.78 }), wood: M('#6b4428', { rough: 0.45 }), floor: M('#8a5a36', { rough: 0.55 }), lining: M('#efe6d6', { rough: 0.8 }), ceil: M('#fbf6ea', { rough: 0.7 }),
+    carpet: M('#2b3448', { rough: 0.95 }), flower: M('#ff6fa3', { rough: 0.6 }), leaf: M('#3f8a4a', { rough: 0.7 }), curtain: M('#c9a46a', { rough: 0.85 }), cup: M('#ffffff', { rough: 0.3 }),
+    lamp: M('#fff3c8', { emissive: '#ffe2a0', ei: 1.4 }), led: M('#ffd9a0', { emissive: '#ffc070', ei: 1.6 }), gold: m.gold };
+  const glassD = M('#cfe8ff', { rough: 0.05, metal: 0.1, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
   // 곤돌라 번호판(1..16): 숫자 칸 4×4 아틀라스 한 장
   const numT = fontTex(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); for (let i = 0; i < 16; i++) { const cx2 = (i % 4) * 128, cy = Math.floor(i / 4) * 128; x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(cx2 + 10, cy + 22, 108, 84, 16); x.fill(); x.strokeStyle = '#1b1c1f'; x.lineWidth = 6; x.stroke(); x.fillStyle = '#1b1c1f'; x.font = '700 64px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), cx2 + 64, cy + 66); } });
   const numM = new THREE.MeshStandardMaterial({ map: numT, transparent: true, alphaTest: 0.5, roughness: 0.5 });
-  const gond = [], seats = [], proto = {}, gInst = new Instancer('live-gondolas'), glassP = new THREE.Group(); glassP.add(new THREE.Mesh(glassG, m.glass));
+  const gond = [], seats = [], proto = {}, gInst = new Instancer('live-gondolas'), glassP = new THREE.Group();
+  { // 유리: 위 경사면 둘 + 양 끝 위 절반(양면 한 장씩)
+    glassP.add(strip([HR - 0.02, 0.02], [HR / 2, HH - 0.02], glassD), strip([-HR + 0.02, 0.02], [-HR / 2, HH - 0.02], glassD));
+    for (const sx of [-1, 1]) glassP.add(cap(sx, true, glassD));
+    const gp = mergeGroup(glassP, 'gondola-glass'); glassP.clear(); glassP.add(...gp.children);
+  }
+  // 안 가구(모든 곤돌라 공용 재질)
+  const furnish = (g) => {
+    const fy = -HH + 0.05, y0 = fy, y1 = -HH + 0.42;
+    // 바닥: 원목 판 + 가운데 카펫 + 바닥 가장자리 LED 줄
+    g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.12, 0.04, HR - 0.1), GM.floor), { position: V(0, fy - 0.0, 0) }));
+    g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.5, 0.015, 0.62), GM.carpet), { position: V(0, fy + 0.03, 0) }));
+    for (const sz of [-1, 1]) {
+      // 소파 받침(경사면을 따라 깎은 쐐기) + 방석 + 앞 말림
+      const sh = new THREE.Shape(); sh.moveTo(0.6, y0); sh.lineTo(zs(y0) - 0.09, y0); sh.lineTo(zs(y1) - 0.09, y1); sh.lineTo(0.6, y1); sh.closePath();
+      const base = new THREE.ExtrudeGeometry(sh, { depth: DX * 2 - 0.34, bevelEnabled: false }); base.translate(0, 0, -(DX * 2 - 0.34) / 2); base.rotateY(-sz * Math.PI / 2); // 단면 x → ±z
+      g.add(mk(base, GM.wood));
+      const cz0 = 0.56, cz1 = zs(y1) - 0.12;
+      g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.42, 0.11, cz1 - cz0), GM.cush), { position: V(0, y1 + 0.055, sz * (cz0 + cz1) / 2) }));
+      g.add(put(mk(new THREE.CylinderGeometry(0.06, 0.06, DX * 2 - 0.42, 10), GM.cush), { position: V(0, y1 + 0.05, sz * cz0), rotation: new THREE.Euler(0, 0, Math.PI / 2) }));
+      // 누빔 등받이(경사면과 나란히, 4×2 칸 + 금 단추)
+      const rx = sz * Math.PI / 6;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const bx = -0.84 + i * 0.56, t = 0.2 + j * 0.32, y = y1 + 0.12 + t * 0.866, z = zs(y) - 0.15;
+        g.add(put(mk(new THREE.BoxGeometry(0.52, 0.3, 0.1), GM.cush), { position: V(bx, y, sz * z), rotation: new THREE.Euler(rx, 0, 0) }));
+        if (j === 0 || i < 3) g.add(put(mk(new THREE.SphereGeometry(0.022, 6, 4), GM.gold), { position: V(bx + 0.28, y + 0.16, sz * (z - 0.06)) }));
+      }
+      // 팔걸이(양 끝)
+      for (const ax of [-DX + 0.2, DX - 0.2]) {
+        g.add(put(mk(new THREE.BoxGeometry(0.1, 0.26, cz1 - cz0 + 0.05), GM.wood), { position: V(ax, y1 + 0.13, sz * (cz0 + cz1) / 2) }));
+        g.add(put(mk(new THREE.BoxGeometry(0.14, 0.05, cz1 - cz0 + 0.1), GM.cush), { position: V(ax, y1 + 0.28, sz * (cz0 + cz1) / 2) }));
+      }
+      // 놋쇠 손잡이(창 아래 경사면 꼭대기 따라) + 창 옆 묶은 커튼
+      rod(g, V(-DX + 0.25, 0.05, sz * (HR - 0.17)), V(DX - 0.25, 0.05, sz * (HR - 0.17)), 0.025, GM.gold, 8);
+      for (const ax of [-DX + 0.16, DX - 0.16]) g.add(put(mk(new THREE.CylinderGeometry(0.07, 0.11, 0.85, 8), GM.curtain), { position: V(ax, HH * 0.42, sz * (HR * 0.73 - 0.12)), rotation: new THREE.Euler(-sz * Math.PI / 6, 0, 0) }));
+      // 천장 LED 줄
+      g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.3, 0.03, 0.05), GM.led), { position: V(0, HH - 0.09, sz * (HR / 2 - 0.12)) }));
+    }
+    // 탁자: 놋쇠 기둥 + 둥근 원목 판 + 꽃병·꽃·잔 둘
+    g.add(put(mk(new THREE.CylinderGeometry(0.18, 0.24, 0.04, 16), GM.gold), { position: V(0, fy + 0.05, 0) }));
+    g.add(put(mk(new THREE.CylinderGeometry(0.04, 0.05, 0.55, 10), GM.gold), { position: V(0, fy + 0.32, 0) }));
+    g.add(put(mk(new THREE.CylinderGeometry(0.36, 0.36, 0.045, 28), GM.wood), { position: V(0, fy + 0.6, 0), scale: V(1.35, 1, 0.8) }));
+    g.add(put(mk(new THREE.TorusGeometry(0.36, 0.012, 6, 28), GM.gold), { position: V(0, fy + 0.62, 0), rotation: new THREE.Euler(Math.PI / 2, 0, 0), scale: V(1.35, 0.8, 1) }));
+    g.add(put(mk(new THREE.CylinderGeometry(0.045, 0.06, 0.18, 12), glassD), { position: V(-0.15, fy + 0.71, 0) }));
+    for (const [dx, dy, dz] of [[0, 0.22, 0], [0.05, 0.19, 0.04], [-0.05, 0.2, -0.03]]) { rod(g, V(-0.15, fy + 0.7, 0), V(-0.15 + dx, fy + 0.6 + dy, dz), 0.006, GM.leaf, 4); g.add(put(mk(new THREE.SphereGeometry(0.04, 8, 6), GM.flower), { position: V(-0.15 + dx, fy + 0.6 + dy, dz) })); }
+    for (const sz of [-1, 1]) g.add(put(mk(new THREE.CylinderGeometry(0.035, 0.03, 0.08, 10), GM.cup), { position: V(0.22, fy + 0.66, sz * 0.13) }));
+    // 천장: 둥근 등 + 금 테
+    g.add(put(mk(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 20), GM.lamp), { position: V(0, HH - 0.1, 0) }));
+    g.add(put(mk(new THREE.TorusGeometry(0.25, 0.015, 6, 24), GM.gold), { position: V(0, HH - 0.1, 0), rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
+    // 문(-x 끝): 문틀·손잡이
+    for (const dz of [-0.45, 0.45]) rod(g, V(-DX - 0.02, -HH + 0.08, dz), V(-DX - 0.02, -0.05, dz), 0.03, m.steel, 6);
+    rod(g, V(-DX - 0.02, -0.05, -0.45), V(-DX - 0.02, -0.05, 0.45), 0.03, m.steel, 6);
+    rod(g, V(-DX - 0.07, -0.65, 0.3), V(-DX - 0.07, -0.3, 0.3), 0.02, GM.gold, 6);
+    rod(g, V(-DX + 0.08, -0.6, -0.34), V(-DX + 0.08, -0.15, -0.34), 0.02, GM.gold, 6);
+  };
   for (let i = 0; i < N; i++) {
     const ci = i % cols.length;
     if (!proto[ci]) {
       const g = new THREE.Group(), cm = M(cols[ci], { rough: 0.38, metal: 0.15 });
-      g.add(mk(lowG, cm));
-      g.add(put(mk(new THREE.BoxGeometry(DX * 2 + 0.16, 0.14, HR + 0.3), cm), { position: V(0, s3 * HR + 0.07, 0) }));
-      g.add(put(mk(new THREE.CylinderGeometry(0.22, 0.3, 0.2, 10), m.gold), { position: V(0, s3 * HR + 0.24, 0) }));
-      for (const sx of [-DX, DX]) for (const [a, b] of [[V(sx, 0, HR), V(sx, s3 * HR, HR / 2)], [V(sx, 0, -HR), V(sx, s3 * HR, -HR / 2)], [V(sx, 0, HR), V(sx, 0, -HR)], [V(sx, s3 * HR, HR / 2), V(sx, s3 * HR, -HR / 2)], [V(sx, 0, 0), V(sx, s3 * HR, 0)]]) rod(g, a, b, 0.05, cm, 6);
-      for (const sz of [HR / 2, -HR / 2]) rod(g, V(-DX, s3 * HR, sz), V(DX, s3 * HR, sz), 0.05, cm, 6);
-      rod(g, V(0, s3 * HR + 0.3, 0), V(0, 1.6, 0), 0.08, m.steel, 8);
-      g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.1, 0.06, HR * 1.0), M('#3a3a3a')), { position: V(0, -s3 * HR + 0.06, 0) }));
-      for (const sz of [-1, 1]) {
-        g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.2, 0.42, 0.4), M('#f4f2ec', { rough: 0.6 })), { position: V(0, -s3 * HR + 0.27, sz * 0.66) }));
-        g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.24, 0.08, 0.38), GM.cush), { position: V(0, -s3 * HR + 0.52, sz * 0.66) }));
-        // 등받이(누빈 쿠션 세 칸)·팔걸이
-        for (const bx of [-0.55, 0, 0.55]) g.add(put(mk(new THREE.BoxGeometry(0.5, 0.5, 0.1), GM.cush), { position: V(bx, -s3 * HR + 0.86, sz * 0.9), rotation: new THREE.Euler(sz * 0.12, 0, 0) }));
-        g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.2, 0.62, 0.06), GM.wood), { position: V(0, -s3 * HR + 0.82, sz * 0.97), rotation: new THREE.Euler(sz * 0.12, 0, 0) }));
-        for (const ax of [-DX + 0.12, DX - 0.12]) { g.add(put(mk(new THREE.BoxGeometry(0.08, 0.2, 0.42), GM.wood), { position: V(ax, -s3 * HR + 0.66, sz * 0.7) })); g.add(put(mk(new THREE.BoxGeometry(0.11, 0.05, 0.46), GM.cush), { position: V(ax, -s3 * HR + 0.77, sz * 0.7) })); }
-      }
-      // 바닥 매트·가운데 작은 탁자(꽃병)·천장 판과 등·문틀·손잡이
-      g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.3, 0.02, 0.5), GM.mat), { position: V(0, -s3 * HR + 0.1, 0) }));
-      g.add(put(mk(new THREE.CylinderGeometry(0.04, 0.07, 0.45, 8), m.steel), { position: V(0, -s3 * HR + 0.32, 0) }));
-      g.add(put(mk(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 20), GM.wood), { position: V(0, -s3 * HR + 0.56, 0), scale: V(1.5, 1, 0.75) }));
-      g.add(put(mk(new THREE.CylinderGeometry(0.035, 0.05, 0.14, 10), m.glass), { position: V(0.2, -s3 * HR + 0.65, 0) }));
-      g.add(put(mk(new THREE.SphereGeometry(0.06, 8, 6), GM.flower), { position: V(0.2, -s3 * HR + 0.75, 0) }));
-      g.add(put(mk(new THREE.BoxGeometry(DX * 2 - 0.1, 0.03, HR - 0.1), m.white), { position: V(0, s3 * HR - 0.03, 0) }));
-      g.add(put(mk(new THREE.CylinderGeometry(0.16, 0.2, 0.05, 16), GM.lamp), { position: V(0, s3 * HR - 0.07, 0) }));
-      for (const dz of [-0.42, 0.42]) rod(g, V(-DX - 0.02, -s3 * HR + 0.1, dz), V(-DX - 0.02, s3 * HR * 0.92, dz * 0.62), 0.035, m.steel, 6);
-      rod(g, V(-DX - 0.06, -0.1, 0.3), V(-DX - 0.06, 0.25, 0.27), 0.025, m.gold, 6);
-      g.add(put(mk(new THREE.BoxGeometry(0.02, 0.05, 0.84), m.steel), { position: V(-DX - 0.02, -s3 * HR + 0.12, 0) }));
+      // 바깥: 아래 세 면 + 지붕 + 양 끝 아래 절반 / 안: 마감 판
+      const lo = [[[HR, 0], [HR / 2, -HH]], [[HR / 2, -HH], [-HR / 2, -HH]], [[-HR / 2, -HH], [-HR, 0]]], roof = [[HR / 2, HH], [-HR / 2, HH]];
+      for (const [a, b] of lo) { g.add(strip(a, b, cm)); g.add(strip(a, b, GM.lining, true)); }
+      g.add(strip(...roof, cm)); g.add(strip(...roof, GM.ceil, true));
+      for (const sx of [-1, 1]) { g.add(cap(sx, false, cm)); g.add(cap(sx, false, GM.lining, true)); }
+      // 테두리: 양 끝 육각 + 길이 방향 모서리 6
+      const hv = [[HR, 0], [HR / 2, HH], [-HR / 2, HH], [-HR, 0], [-HR / 2, -HH], [HR / 2, -HH]];
+      for (const sx of [-DX, DX]) for (let k = 0; k < 6; k++) { const a = hv[k], b = hv[(k + 1) % 6]; rod(g, V(sx, a[1], a[0]), V(sx, b[1], b[0]), 0.045, cm, 6); }
+      for (const [z, y] of hv) rod(g, V(-DX, y, z), V(DX, y, z), 0.045, cm, 6);
+      for (const sx of [-DX, DX]) rod(g, V(sx, 0, HR), V(sx, 0, -HR), 0.03, cm, 6); // 창 가로 띠
+      // 지붕 위 금 모자·매다는 막대, 아래 용골
+      g.add(put(mk(new THREE.CylinderGeometry(0.28, 0.38, 0.22, 12), m.gold), { position: V(0, HH + 0.11, 0) }));
+      rod(g, V(0, HH + 0.2, 0), V(0, HANG, 0), 0.09, m.steel, 8);
+      g.add(put(mk(new THREE.BoxGeometry(DX * 2 + 0.1, 0.08, 0.3), m.gold), { position: V(0, -HH - 0.04, 0) }));
+      furnish(g);
       proto[ci] = mergeGroup(g, 'gondola');
     }
     const g = new THREE.Group(); g.name = 'live-gondola'; scene.add(g);
     gInst.add(proto[ci], g); gInst.add(glassP, g);
     if (!LOW) { const pg = new THREE.PlaneGeometry(0.42, 0.3), uv = pg.attributes.uv, u0 = (i % 4) / 4, v0 = 1 - (Math.floor(i / 4) + 1) / 4; for (let k = 0; k < uv.count; k++) uv.setXY(k, u0 + uv.getX(k) / 4, v0 + uv.getY(k) / 4); for (const sx of [-1, 1]) g.add(put(new THREE.Mesh(pg, numM), { position: V(sx * (DX + 0.1), -0.4, 0), rotation: new THREE.Euler(0, sx * Math.PI / 2, 0) })); }
-    if (i === 0) for (const [sx, sz, yaw] of [[-0.45, 0.66, Math.PI], [0.45, 0.66, Math.PI], [-0.45, -0.66, 0], [0.45, -0.66, 0]]) seats.push(seatAnchor(g, sx, -s3 * HR + 0.56, sz, yaw));
+    if (i === 0) for (const [sx, sz, yaw] of [[-0.55, 0.84, Math.PI], [0.55, 0.84, Math.PI], [-0.55, -0.84, 0], [0.55, -0.84, 0]]) seats.push(seatAnchor(g, sx, -HH + 0.53, sz, yaw));
     gond.push(g);
   }
   gInst.build(scene);
   const lamp = bulbs(Array.from({ length: N }, () => V(0, 0, 0)), 1.0, '#fff3c8'); lamp.name = 'live-gondola-lamps'; scene.add(lamp);
-  const out = { id: 'fw', name: '대관람차', seats, center: { x: cx, z: cz }, B: 12, RUN: 150 };
-  const ang = (now, t0) => spinAngle(runU(out, now, t0), out.RUN, 5, 1);
+  const out = { id: 'fw', name: '대관람차', seats, center: { x: cx, z: cz }, B: 12, RUN: 100 };
+  const ang = (now, t0) => spinAngle(runU(out, now, t0), out.RUN, 5, 2); // 100초에 두 바퀴(예전 150초 한 바퀴의 3배 빠르기)
   const lp = lamp.geometry.attributes.position;
   Object.assign(out, {
     pose(now, t0) {
       const a = ang(now, t0); wheel.rotation.x = a;
-      for (let i = 0; i < N; i++) { const b = (i / N) * TAU - a; gond[i].position.set(cx, HY - Math.cos(b) * R - 1.62, cz + Math.sin(b) * R); gond[i].rotation.x = Math.sin(now / 1000 * 0.8 + i) * 0.02; lp.setXYZ(i, cx, gond[i].position.y + s3 * HR + 0.5, gond[i].position.z); }
+      for (let i = 0; i < N; i++) { const b = (i / N) * TAU - a; gond[i].position.set(cx, HY - Math.cos(b) * R - HANG, cz + Math.sin(b) * R); gond[i].rotation.x = Math.sin(now / 1000 * 0.8 + i) * 0.02; lp.setXYZ(i, cx, gond[i].position.y + HH + 0.5, gond[i].position.z); }
       lp.needsUpdate = true; gInst.sync();
     },
     update() { lights.material.opacity = 0.3 + 0.7 * NOW.lamp; lamp.material.opacity = 0.2 + 0.8 * NOW.lamp; },

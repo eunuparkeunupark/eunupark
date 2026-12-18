@@ -247,6 +247,7 @@ export async function start(store) {
   const canopies = map.trees.map((g) => ({ x: g.position.x, z: g.position.z, r2: g.userData.r ** 2, bot: g.userData.bot, top: g.userData.top }));
   const inLeaves = (x, y, z) => canopies.some((c) => y > c.bot - 0.4 && y < c.top && (x - c.x) ** 2 + (z - c.z) ** 2 < c.r2);
   let camDist = 5.6;
+  const HEAD_Y = 1.24; // 서 있을 때 머리 가운데 높이(3인칭 카메라가 도는 중심)
   const tags = document.getElementById('tags');
   const sp = map.spawn();
   const P = { x: sp.x, z: sp.z, y: 0, vy: 0, ry: sp.ry, sit: null, bike: null, back: null, hit: 0, hitT: 0, moving: false, feedT: 0, fed: false, petT: 0, eatT: 0, ground: 0 };
@@ -339,18 +340,30 @@ export async function start(store) {
   // 놀이기구(amuse.js): 탑승 원에서 Shift → 빈 자리, 운행 중엔 못 내림, 끝나면 내려 줌
   const onRide = () => !!(P.sit && amuse.isRide(P.sit));
   const rPos = new THREE.Vector3(), rQuat = new THREE.Quaternion(), rEye = new THREE.Vector3(), rq2 = new THREE.Quaternion(), rEul = new THREE.Euler(0, 0, 0, 'YXZ');
-  let rideMsgAt = 0, rideView = null;
+  let rideMsgAt = 0, rideView = null, rideCool = 0;
   function boardRide() {
-    const now = Date.now(), r = amuse.board(P.x, P.z, now, taken()); if (!r) return false;
+    const now = Date.now(); if (now < rideCool && amuse.station(P.x, P.z)) return true; // 막 내린 뒤 3초는 다시 타지 않음(내리려고 누른 Shift 로 또 타서 갇히던 것)
+    const r = amuse.board(P.x, P.z, now, taken()); if (!r) return false;
     if (r.msg) { if (now - rideMsgAt > 1500) { ui.say(r.msg); rideMsgAt = now; } return true; }
     P.sit = r.id; P.rideAt = now; P.ground = 0; P.fly = null; P.vy = 0;
     if (r.id.startsWith('am:dt:') && view !== 'first') { rideView = view; view = 'first'; document.documentElement.dataset.view = view; } // 자이로드롭은 탑 쪽을 등지고 앉아 1인칭으로
     amuse.mountOf(P.sit, now, rPos, rQuat); rEul.setFromQuaternion(rQuat); camYaw = P.ry = rEul.y; P.rideYaw = camYaw; camPitch = -0.08;
     net.presence(); return true;
   }
+  // 탑승 대기: 화면 위 가운데 큰 카운트다운(출발까지 N초 → 3·2·1 → 출발!)
+  let rcdEl = null, rcdTxt = '', rcdGo = 0;
+  function rideCountdown() {
+    if (!rcdEl) { rcdEl = document.createElement('div'); rcdEl.id = 'rideCD'; document.body.appendChild(rcdEl); }
+    const now = Date.now(), w = onRide() ? amuse.wait(P.sit, now) : null;
+    let txt = '';
+    if (w && w.wait) { rcdGo = now + 1300; txt = w.wait <= 3 ? `<b class="n">${w.wait}</b><span>출발까지</span>` : `<span>출발까지</span><b>${w.wait}초</b><i>${amuse.canLeave(P.sit, now, P.rideAt) ? (controls.I.touch ? 'Sit 버튼으로 내리기' : 'Shift 로 내리기') : '곧 출발해요'}</i>`; }
+    else if (w && w.run != null && now < rcdGo) txt = '<b class="go">출발!</b>';
+    else rcdGo = 0;
+    if (txt !== rcdTxt) { rcdTxt = txt; rcdEl.innerHTML = txt; rcdEl.className = txt ? 'on' + (txt.includes('class="n"') ? ' big' : '') : ''; }
+  }
   function rideExit() {
     const flumeWet = amuse.isFlume(P.sit) && P.wet > 0; // 후룹라이드에서 젖은 채 내리면 몸을 턴다
-    const e = amuse.exit(P.sit); P.sit = null; P.rideAt = 0; P.y = 0; P.vy = 0;
+    const e = amuse.exit(P.sit); P.sit = null; P.rideAt = 0; P.y = 0; P.vy = 0; rideCool = Date.now() + 3000;
     if (flumeWet) { P.shake++; P.shakeT = 1.2; }
     if (rideView) { view = rideView; rideView = null; document.documentElement.dataset.view = view; }
     if (e) { P.x = e.x; P.z = e.z; P.ry = e.ry; camYaw = e.ry; }
@@ -1195,7 +1208,7 @@ export async function start(store) {
       let elev = Math.max(-0.35, Math.min(1.25, 0.22 - camPitch * sgn));
       if (act) elev = Math.max(elev, 0.45); // 경기 중에는 머리 너머로 상대가 보이게
       const gOff = P.petCat ? -0.5 : P.ground === 1 ? -0.6 : P.ground === 2 ? -1.0 : 0;
-      const tx = P.x, ty = 1.4 + gy + P.y * (P.fly ? 1 : 0.6) + (P.sit ? 0.25 : P.bump != null ? 0.45 : P.bike != null ? 0.55 : P.back != null ? 0.37 : 0) + gOff, tz = P.z;
+      const tx = P.x, ty = HEAD_Y + gy + P.y * (P.fly ? 1 : 0.6) + (P.sit ? 0.25 : P.bump != null ? 0.45 : P.bike != null ? 0.55 : P.back != null ? 0.37 : 0) + gOff, tz = P.z;
       let want = camView === 'front' ? 4.5 : 5.6;
       if (!act) while (want > 1.8 && inLeaves(tx - sgn * fx * Math.cos(elev) * want, ty + Math.sin(elev) * want, tz - sgn * fz * Math.cos(elev) * want)) want -= 0.4;
       camDist = want < camDist ? want : camDist + (want - camDist) * Math.min(1, dt * 3);
@@ -1224,8 +1237,7 @@ export async function start(store) {
         camera.position.z = Math.max(F.z0 + m, Math.min(F.z1 - m, camera.position.z));
       }
       if (AB) { camera.position.x = Math.max(AB.x0, Math.min(AB.x1, camera.position.x)); camera.position.z = Math.max(AB.z0, Math.min(AB.z1, camera.position.z)); camera.position.y = Math.min(ABc, camera.position.y); }
-      if (camView === 'front') camera.lookAt(tx, ty + 0.3, tz);
-      else camera.lookAt(tx + fx * 2.2, ty + 0.35, tz + fz * 2.2);
+      camera.lookAt(tx, ty, tz); // 3인칭(뒤·앞): 머리를 가운데 두고 머리 둘레로 돈다
     } else {
       if (onSwing()) { swings.eyeOf(P.sit, mountTmp); camera.position.copy(mountTmp); camera.lookAt(mountTmp.x + Math.sin(camYaw) * Math.cos(camPitch), mountTmp.y + Math.sin(camPitch), mountTmp.z + Math.cos(camYaw) * Math.cos(camPitch)); }
       else if (onRide()) { // 놀이기구 1인칭: 자리 방향(뒤집혀도) 기준으로 둘러본다
@@ -1381,6 +1393,7 @@ export async function start(store) {
     else if (backNear() && !bikeNear()) tip = controls.I.touch ? '' : 'Shift  Ride on back';
     else if (bikeNear()) tip = controls.I.touch ? '' : 'Shift  Ride';
     else if (seat || P.sit) tip = controls.I.touch || in3d() ? '' : P.sit ? (onSwing() ? 'W  Swing    Shift  Get off' : 'Shift  Stand up') : 'Shift  Sit';
+    rideCountdown();
     // 콘서트 박수는 이모트(E) 박수·모바일 Clap 버튼
     hint.hidden = !tip; if (tip && hint.textContent !== tip) hint.textContent = tip;
     const feedOk = !now2 && canFeed();
