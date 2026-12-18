@@ -66,7 +66,7 @@ function exterior(g, dyn) {
   box(g, 2 * E - 0.02, 0.3, D - 0.42, M('#cfcfcf'), 0, H + 0.15, -D / 2 - 0.21);
   // 위 파란 띠(7..9.6) + 흰 코니스 + 밑단
   box(g, 2 * E, H - 7, 0.4, navy, 0, 7 + (H - 7) / 2, -0.2);
-  box(g, 2 * E + 0.3, 0.22, 0.6, white, 0, 7.0, 0.1); box(g, 2 * E + 0.3, 0.3, 0.6, white, 0, H + 0.1, 0.1); box(g, 2 * E + 0.1, 0.5, 0.5, M('#d6d6d6', { rough: 0.7 }), 0, 0.25, 0.05);
+  box(g, 2 * E + 0.3, 0.22, 0.6, white, 0, 7.0, 0.1); box(g, 2 * E + 0.3, 0.3, 0.6, white, 0, H + 0.1, 0.1); for (const sd of [-1, 1]) { const a = DOOR + 0.14, b = E + 0.05; box(g, b - a, 0.5, 0.5, M('#d6d6d6', { rough: 0.7 }), sd * (a + b) / 2, 0.25, 0.05); } // 밑단(문 자리는 비움: 턱 없음)
   plane(g, 13, 2.4, new THREE.MeshBasicMaterial({ map: textT('POLICE', { font: '900 168px "Arial Black", Impact, sans-serif' }), transparent: true, toneMapped: false }), 1.6, 8.5, 0.02);
   catEmblem(g, -8.4, 8.45, 0.0, 0.85);
   // 그리스(코린트) 기둥 둘: 문 양옆, 바닥 ~ 띠 아래
@@ -85,13 +85,14 @@ function exterior(g, dyn) {
     cyl(g, 0.12, 0.18, 0.08, M('#1c1c22'), x, 3.24, 0.9, 12); }
   // 순찰차(인도 앞쪽, 길과 나란히)
   const lights = { headM: M('#fffbe8', { emissive: '#fff2c0', ei: 0.4 }), tailM: M('#a01010', { emissive: '#600', ei: 0.4 }) };
-  const car = makeCar('#f4f4f4', 'sedan', lights); car.position.set(6.6, 0, 3.4); car.rotation.y = HP; dyn.add(car);
+  const CZ = 4.0; // 연석 바로 앞(인도 폭 5m: 건물 쪽으로 3m 남김)
+  const car = makeCar('#f4f4f4', 'sedan', lights); car.position.set(6.6, 0, CZ); car.rotation.y = HP; dyn.add(car);
   const bb = new THREE.Box3().setFromObject(car), top = bb.max.y;
-  for (const s of [-1, 1]) { const st = box(dyn, 3.0, 0.22, 0.02, M(NAVY), 6.6, 0.75, 3.4 + s * ((bb.max.z - bb.min.z) / 2 + 0.005)); st.material = M(NAVY); }
-  const bar = new THREE.Group(); bar.position.set(6.6, top + 0.06, 3.4); dyn.add(bar); box(bar, 0.25, 0.08, 1.2, M('#222'), 0, 0, 0);
+  for (const s of [-1, 1]) { const st = box(dyn, 3.0, 0.22, 0.02, M(NAVY), 6.6, 0.75, CZ + s * ((bb.max.z - bb.min.z) / 2 + 0.005)); st.material = M(NAVY); }
+  const bar = new THREE.Group(); bar.position.set(6.6, top + 0.06, CZ); dyn.add(bar); box(bar, 0.25, 0.08, 1.2, M('#222'), 0, 0, 0);
   const red = new THREE.MeshBasicMaterial({ color: '#ff2020', toneMapped: false }), blue = new THREE.MeshBasicMaterial({ color: '#2060ff', toneMapped: false });
   const lr = box(bar, 0.22, 0.1, 0.5, red, 0, 0.08, -0.3), lb = box(bar, 0.22, 0.1, 0.5, blue, 0, 0.08, 0.3);
-  return { leaves, lamps, lr, lb, carRect: Fm.rectW(6.6 - 0.95, 6.6 + 0.95, 3.4 - 2.4, 3.4 + 2.4) };
+  return { leaves, lamps, lr, lb, carRect: Fm.rectW(6.6 - 2.2, 6.6 + 2.2, CZ - 0.85, CZ + 0.85) /* 차는 옆으로(길이가 x) 서 있음 */ };
 }
 
 function interior(g) {
