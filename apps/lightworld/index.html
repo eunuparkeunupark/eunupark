@@ -115,14 +115,15 @@ async function guestSignIn(A, auth) {
 }
 const gate = createGate({ name: 'Light World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
-function offline() {
+function offline(why) {
   gate.hide();
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
   d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
     <div style="font:900 22px Montserrat,Inter,sans-serif">LIGHT WORLD</div>
     <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
-    <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button></div>`;
+    <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button><p class="why" style="margin:12px 0 0;font-size:11px;line-height:1.4;color:#aaa;word-break:break-all"></p></div>`;
+  d.querySelector('.why').textContent = why || ''; // 무엇이 실패했는지(원인 찾기용)
   d.querySelector('button').onclick = () => location.reload();
   document.body.appendChild(d);
 }
@@ -185,16 +186,16 @@ async function boot(cfg) {
 
 if (!ssoHost) { gate.hide(); startLocal(); }
 else {
-  let cfg = null;
+  let cfg = null, why = '';
   for (let i = 0; i < 5 && !cfg; i++) {
     if (i) await new Promise((r) => setTimeout(r, 700 * i));
     try {
       if (!sso) sso = await import(`${AUTH}/client.js${i ? '?r=' + i : ''}`);
       const r = await fetch(`${AUTH}/api/config`, { cache: 'no-store' });
-      if (r.ok) cfg = await r.json();
-    } catch (e) { console.warn('lightworld: config', i, e); }
+      if (r.ok) cfg = await r.json(); else why = `config ${r.status}`;
+    } catch (e) { console.warn('lightworld: config', i, e); why = `${sso ? 'config' : 'client.js'}: ${e?.message || e}`; }
   }
-  if (!cfg) { offline(); }
+  if (!cfg) { offline(why); }
   else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
 }
 </script>
