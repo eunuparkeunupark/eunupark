@@ -13,19 +13,21 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5; font-family: Inter, "Asta Sans", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
   #stage { position: fixed; inset: 0; display: block; }
   /* 왼쪽 위 채팅창: 회색 반투명 */
-  #chat { position: fixed; left: 26px; top: 18px; width: 336px; max-height: 320px; box-sizing: border-box; padding: 18px 24px; border-radius: 26px; background: rgba(110,110,110,.36); box-shadow: 0 6px 18px rgba(0,0,0,.08); color: #fff; display: flex; flex-direction: column; z-index: 10; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); cursor: text; }
+  #chat { position: fixed; left: 26px; top: 18px; width: 336px; max-height: 320px; box-sizing: border-box; padding: 18px 24px; border-radius: 26px; background: transparent; color: #333; display: flex; flex-direction: column; z-index: 10; cursor: text; }
   #chat { transition: opacity .25s; }
   #chat.under:not(.open) { opacity: .28; }
   #chat.empty:not(.open) { display: none; } /* 채팅이 없으면 창도 없음 */
   #chat .chat-log { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 17px; line-height: 1.35; scrollbar-width: none; word-break: break-word; }
   #chat .chat-log::-webkit-scrollbar { display: none; }
-  #chat .msg { text-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  /* 배경 없이 글자만: 진한 회색 글자 + 흰 테두리 빛(점·점선 위에서도 읽히게) */
+  #chat .msg { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 1px 2px rgba(255,255,255,.9); }
+  #chat .msg b { color: #111; }
   #chat .msg b { font-weight: 500; }
-  #chat .msg.sys { color: rgba(255,255,255,.75); font-size: 14px; }
+  #chat .msg.sys { color: #888; font-size: 14px; }
   #chat form { display: none; margin: 12px 0 0; }
   #chat.empty form { margin: 0; }
   #chat.open form { display: block; }
-  #chat input { width: 100%; box-sizing: border-box; height: 38px; border: 0; border-radius: 19px; padding: 0 14px; background: rgba(255,255,255,.92); color: #111; font: 500 15px Inter, "Asta Sans", sans-serif; outline: none; -webkit-user-select: text; user-select: text; }
+  #chat input { width: 100%; box-sizing: border-box; height: 38px; border: 0; border-radius: 19px; padding: 0 14px; background: rgba(255,255,255,.95); box-shadow: 0 2px 10px rgba(0,0,0,.12); color: #111; font: 500 15px Inter, "Asta Sans", sans-serif; outline: none; -webkit-user-select: text; user-select: text; }
   /* 오른쪽 위 버튼 */
   #top { position: fixed; top: 6px; right: 8px; display: flex; gap: 10px; z-index: 10; align-items: center; }
   .rb { width: 50px; height: 50px; border-radius: 50%; border: 0; padding: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; color: #b5b5b5; }
