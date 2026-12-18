@@ -29,14 +29,12 @@ export function start(store) {
 
   // ── 그리기 ──
   function camClamp() {
-    // 맵 끝에서 카메라가 멈추되, 경계 밖을 PAD 만큼 보여 줘 끝이 보이고 캐릭터가 채팅창·버튼 밑에 숨지 않게
-    const PAD = W < 600 ? 90 : 160;
-    cam.x = W >= MAP_W + PAD * 2 ? MAP_W / 2 : clamp(P.x, W / 2 - PAD, MAP_W + PAD - W / 2);
-    cam.z = H >= MAP_H + PAD * 2 ? MAP_H / 2 : clamp(P.z, H / 2 - PAD, MAP_H + PAD - H / 2);
+    // 맵 끝에서 카메라가 멈춘다(맵 밖은 보이지 않음). 화면이 맵보다 큰 축만 가운데
+    cam.x = W >= MAP_W ? MAP_W / 2 : clamp(P.x, W / 2, MAP_W - W / 2);
+    cam.z = H >= MAP_H ? MAP_H / 2 : clamp(P.z, H / 2, MAP_H - H / 2);
   }
   function drawGrid(ox, oz) {
-    g.fillStyle = '#ebebeb'; g.fillRect(0, 0, W, H); // 맵 밖
-    g.fillStyle = '#f5f5f5'; g.fillRect(-ox, -oz, MAP_W, MAP_H);
+    g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, W, H);
     const x0 = Math.max(0, Math.floor(ox / CELL)), x1 = Math.min(MAP_W / CELL | 0, Math.ceil((ox + W) / CELL));
     const z0 = Math.max(0, Math.floor(oz / CELL)), z1 = Math.min(MAP_H / CELL | 0, Math.ceil((oz + H) / CELL));
     // 점선: 점과 점 사이
@@ -50,35 +48,44 @@ export function start(store) {
     g.beginPath();
     for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const x = i * CELL - ox, z = j * CELL - oz; g.moveTo(x + 2.6, z); g.arc(x, z, 2.6, 0, Math.PI * 2); }
     g.fill();
-    // 경계
-    g.strokeStyle = '#cfcfcf'; g.lineWidth = 2; g.strokeRect(-ox, -oz, MAP_W, MAP_H);
   }
   function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
-  // 캐릭터 한 명: (x, z) 가 발. talk 0..1 이면 머리가 커진다
+  // 캐릭터 한 명: (x, z) 가 발. 손 없이 흰 머리 + 몸, 왼쪽 위에서 빛이 오는 그라데이션으로 입체감. talk 0..1 이면 머리가 커진다
   function drawChar(x, z, o) {
     const bob = o.moving ? Math.abs(Math.sin(o.walk * 9)) * 4 : 0;
     const headR = 21 * (1 + 0.38 * o.talk);
-    // 발밑 그림자
-    g.fillStyle = 'rgba(0,0,0,0.09)'; g.beginPath(); g.ellipse(x, z + 4, 18 - bob, 4.5, 0, 0, Math.PI * 2); g.fill();
+    // 발밑 그림자(흐릿한 타원)
+    const sh = g.createRadialGradient(x, z + 3, 1, x, z + 3, 22 - bob);
+    sh.addColorStop(0, 'rgba(0,0,0,0.16)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sh; g.beginPath(); g.ellipse(x, z + 3, 22 - bob, 6, 0, 0, Math.PI * 2); g.fill();
     const y = z - bob;
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.22)'; g.shadowBlur = 6; g.shadowOffsetY = 2;
-    g.fillStyle = '#fff';
-    // 몸(사다리꼴)
-    g.beginPath(); g.moveTo(x - 13, y - 40); g.lineTo(x + 13, y - 40); g.lineTo(x + 19, y - 4); g.quadraticCurveTo(x + 19, y, x + 15, y); g.lineTo(x - 15, y); g.quadraticCurveTo(x - 19, y, x - 19, y - 4); g.closePath(); g.fill();
-    // 손
-    const sw = o.moving ? Math.sin(o.walk * 9) * 3 : 0;
-    g.beginPath(); g.arc(x - 26, y - 28 + sw, 5, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(x + 26, y - 28 - sw, 5, 0, Math.PI * 2); g.fill();
-    // 머리
+    g.shadowColor = 'rgba(0,0,0,0.18)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+    // 몸(사다리꼴): 가운데가 밝고 양옆·아래로 어두워지는 원통 느낌
+    const bt = y - 40, bw0 = 13, bw1 = 19;
+    const body = g.createLinearGradient(x - bw1, 0, x + bw1, 0);
+    body.addColorStop(0, '#dcdcdc'); body.addColorStop(0.3, '#ffffff'); body.addColorStop(0.55, '#fbfbfb'); body.addColorStop(1, '#cfcfcf');
+    g.fillStyle = body;
+    g.beginPath(); g.moveTo(x - bw0, bt); g.lineTo(x + bw0, bt); g.lineTo(x + bw1, y - 4); g.quadraticCurveTo(x + bw1, y, x + bw1 - 4, y); g.lineTo(x - bw1 + 4, y); g.quadraticCurveTo(x - bw1, y, x - bw1, y - 4); g.closePath(); g.fill();
+    g.shadowColor = 'transparent';
+    // 몸 아래쪽을 살짝 어둡게(바닥 쪽 그늘)
+    const shade = g.createLinearGradient(0, bt, 0, y);
+    shade.addColorStop(0, 'rgba(0,0,0,0.06)'); shade.addColorStop(0.35, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.08)');
+    g.fillStyle = shade; g.fill();
+    // 머리(공): 왼쪽 위 하이라이트 → 오른쪽 아래 회색
     const hy = y - 40 - headR + 4;
-    g.beginPath(); g.arc(x, hy, headR, 0, Math.PI * 2); g.fill();
+    g.shadowColor = 'rgba(0,0,0,0.2)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+    const head = g.createRadialGradient(x - headR * 0.35, hy - headR * 0.4, headR * 0.1, x, hy, headR);
+    head.addColorStop(0, '#ffffff'); head.addColorStop(0.55, '#f6f6f6'); head.addColorStop(0.85, '#e2e2e2'); head.addColorStop(1, '#cdcdcd');
+    g.fillStyle = head; g.beginPath(); g.arc(x, hy, headR, 0, Math.PI * 2); g.fill();
     g.restore();
-    g.strokeStyle = 'rgba(0,0,0,0.06)'; g.lineWidth = 1; g.beginPath(); g.arc(x, hy, headR, 0, Math.PI * 2); g.stroke();
-    // 눈: 바라보는 쪽으로 조금
+    // 눈: 바라보는 쪽으로 조금, 작은 흰 반사점
     const k = headR / 21, ex = Math.cos(o.ry) * 3 * k, ez = Math.sin(o.ry) * 2 * k;
-    g.fillStyle = '#111';
-    for (const s of [-1, 1]) { g.beginPath(); g.ellipse(x + s * 6.5 * k + ex, hy + ez, 3.6 * k, 5.6 * k, 0, 0, Math.PI * 2); g.fill(); }
+    for (const sd of [-1, 1]) {
+      const cx = x + sd * 6.5 * k + ex, cy = hy + ez;
+      g.fillStyle = '#111'; g.beginPath(); g.ellipse(cx, cy, 3.6 * k, 5.6 * k, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.arc(cx - 1.2 * k, cy - 2.2 * k, 1.1 * k, 0, Math.PI * 2); g.fill();
+    }
     // 이름 + 말풍선
     let top = hy - headR - 10;
     if (o.name) {
@@ -148,7 +155,7 @@ export function start(store) {
     P.moving = m > 0;
     if (!P.moving) return;
     dx /= m; dz /= m;
-    P.x = clamp(P.x + dx * SPEED * k * dt, 32, MAP_W - 32);
+    P.x = clamp(P.x + dx * SPEED * k * dt, 40, MAP_W - 40);
     P.z = clamp(P.z + dz * SPEED * k * dt, 100, MAP_H - 10);
     P.ry = Math.atan2(dz, dx); P.walk += dt;
   }
@@ -172,6 +179,7 @@ export function start(store) {
   }
   micBtn.addEventListener('click', toggleMic);
   fsBtn.addEventListener('click', toggleFull);
+  $('chatBtn').addEventListener('click', () => { if (entered) chat.toggle(); });
   document.addEventListener('fullscreenchange', () => fsBtn.classList.toggle('on', !!document.fullscreenElement));
 
   // ── 입장 카드 ──
