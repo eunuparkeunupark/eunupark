@@ -3,7 +3,7 @@
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import { Q } from './quality.js';
 import * as THREE from 'three';
-import { setupLook, bake, envScale, stream, lambertize, drainLazy } from './gfx.js';
+import { setupLook, bake, envScale, stream, lambertize, drainLazy, uploadDropped } from './gfx.js';
 import { tick as dayTick, NOW } from './daytime.js';
 import { geoReady } from './geocache.js';
 import { windowsLit } from './facade.js';
@@ -90,6 +90,17 @@ export async function start(store) {
     const m = document.getElementById('nogl'); if (m) m.hidden = false; window.__load?.hide();
     return;
   }
+  // 휴대폰은 합친 정적 메시의 JS 사본을 버리므로(gfx.js dropCpu) WebGL 이 끊기면 다시 올릴 수 없다 → 그 자리에서 다시 불러온다(그래픽 바꿀 때와 같은 이어하기)
+  canvas.addEventListener('webglcontextlost', (e) => {
+    if (!Q.touch) return;
+    e.preventDefault();
+    const go = () => {
+      const W = window.__world, u = new URL(location.href);
+      if (W) { try { sessionStorage.setItem('epw.resume', JSON.stringify({ x: W.P.x, z: W.P.z, ry: W.P.ry, yaw: W.camYaw, pitch: W.camPitch, view: W.view, t: Date.now() })); } catch {} u.searchParams.set('enter', ''); }
+      location.replace(u.href);
+    };
+    if (document.hidden) document.addEventListener('visibilitychange', () => { if (!document.hidden) go(); }); else go();
+  }, { once: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.dpr));
   const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; // 장면은 원점 그대로: 자식 갱신을 강제하지 않게(아래 frame 의 숨긴 묶음 건너뛰기)
   const look = setupLook(renderer, scene);
@@ -190,6 +201,7 @@ export async function start(store) {
       for (const o of hid) o.visible = false;
       if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
     }
+    if (Q.touch) { await rest1(); uploadDropped(renderer, camera); } // 휴대폰: 합친 정적 메시를 모두 GPU 에 올리고 JS 사본을 놓는다(gfx.js dropCpu)
     loadMark('compile-all');
     prep.p = 1; prep.done = true;
   })();
