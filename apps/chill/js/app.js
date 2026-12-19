@@ -7,6 +7,7 @@ import { createCall } from './call.js';
 import { createGames, GAMES, ORDER, LABEL, isBot } from './games.js';
 import { starts, stages } from './games/wordchain.js';
 import { sound } from './sound.js';
+import { fly, shake as wobble, drop } from './fly.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -101,7 +102,9 @@ function room(store, rid) {
   const onRoom = (d) => { if (!d) return; if (d.ts !== room.ts) roomSeen = Date.now(); room = d; paintRoom(); render(); };
   store.ensureRoom(rid).then((r) => { if (r && !room.created) onRoom(r); store.watchRoom(rid, onRoom); }).catch(() => store.watchRoom(rid, onRoom));
 
-  const ui = { tab: 'call', joined: false, speaking: new Set(), photo: null, sheet: false };
+  const anim = { k: null, ring: null }; // 마지막으로 본 게임 동작(카드 날아가기 애니메이션)
+  const actKey = (p) => (p && p.s && p.s.act ? `${p.game}:${p.s.act.k}` : '');
+  const ui = { tab: 'call', joined: false, speaking: new Set(), share: null, sheet: false };
   const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })();
   const call = createCall({
     store, rid, nr: [0, 1, 2].includes(pref.nr) ? pref.nr : 1,
@@ -123,9 +126,12 @@ function room(store, rid) {
     if (m.t === 'ph') {
       const P = parts.get(m.id) || { n: m.n, got: new Array(m.n), c: 0 };
       if (!P.got[m.i]) { P.got[m.i] = m.d; P.c++; } parts.set(m.id, P);
-      if (P.c === P.n) { parts.delete(m.id); showPhoto(P.got.join(''), uid); }
+      if (P.c === P.n) { parts.delete(m.id); gotShare({ id: m.id, by: uid, kind: 'photo', at: m.at || 0, url: P.got.join('') }); }
       return;
     }
+    if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
+    if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
+    if (m.t === 'open') resendShare(uid);
     games.onMessage(uid, m);
   }
 
@@ -162,6 +168,8 @@ function room(store, rid) {
   async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(); }
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
+  top.querySelector('#bScreen').innerHTML = icon('screen');
+  $('bScreen').hidden = !call.canScreen; // 휴대폰 브라우저는 화면 공유가 없음
   // 전체화면(사진 버튼 옆). API 가 없으면(아이폰 사파리) 숨김
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -182,6 +190,7 @@ function room(store, rid) {
   $('bSet').onclick = () => { ui.sheet = !ui.sheet; renderSheet(); };
   $('bPhoto').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
+  $('bScreen').onclick = () => (ui.share && ui.share.by === me.uid && ui.share.kind === 'screen' ? endShare(true) : shareScreen());
   const savePref = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
 
   async function invite() {
@@ -285,8 +294,13 @@ function room(store, rid) {
     document.body.classList.toggle('lvote', lv);
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
+    if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
+    const sv = sharing();
+    document.body.classList.toggle('sharing', sv);
+    $('bScreen').classList.toggle('on', !!(ui.share && ui.share.by === me.uid && ui.share.kind === 'screen'));
     grid.hidden = !ig && !gp && ui.tab !== 'call'; gview.hidden = ui.tab !== 'games';
     renderTiles();
+    renderShare();
     if (ui.tab === 'games') renderGames();
     renderCard();
     if (ui.sheet) renderSheet();
@@ -345,7 +359,7 @@ function room(store, rid) {
       be.hidden = !bd;
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
-    const rowMode = ig || (ui.tab === 'games' && ui.joined);
+    const rowMode = ig || (ui.tab === 'games' && ui.joined) || sharing();
     if (rowMode) fitRow(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else fitGrid(list.length);
     grid.classList.toggle('row', rowMode);
     paintSpeaking();
@@ -359,7 +373,8 @@ function room(store, rid) {
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = n <= 2 && !lv ? 1 : 1.5;
     const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess'); // 판 게임은 칸을 줄여 판을 크게
-    const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * (lv ? 0.42 : board ? 0.17 : n <= 2 ? 0.29 : 0.25)) / ar, lv ? 360 : 320));
+    const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board ? 0.17 : n <= 2 ? 0.29 : 0.25;
+    const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
   }
   const PADX = () => (innerWidth <= 560 ? 12 : 18); // 투표 패널 안쪽 여백(CSS 와 같게)
@@ -396,6 +411,7 @@ function room(store, rid) {
       if (p && p.phase === 'play' && !/:(play|over)$/.test(lastPhase)) ui.tab = 'games'; // 판이 시작되면 한 번 게임 탭으로
       lastPhase = ph;
     }
+    if (!onStage()) { anim.k = actKey(p); anim.ring = p && p.s ? p.s.ring || 0 : 0; }
     if (why === 'typing') { renderCard(); return; }
     render();
   }
@@ -425,7 +441,8 @@ function room(store, rid) {
       gStrip.innerHTML = !sk ? '' : people().map((r) => `<span data-u="${esc(r.id)}">${avatarHTML(r.id, 'md')}<i>${esc(nameOf(r.id))}</i></span>`).join('') + (p.bots || []).map((b) => `<span><span class="av md bot">B</span><i>${esc(p.names[b] || b)}</i></span>`).join('');
       paintSpeaking();
     }
-    if (html === shown) { timers(); return; }
+    const pre = preAnim(p);
+    if (html === shown) { timers(); postAnim(p, pre); return; }
     shown = html;
     const keep = {}; let focus = null;
     for (const el of gBody.querySelectorAll('input[name]')) { keep[el.name] = el.value; if (el === document.activeElement) focus = el.name; }
@@ -434,6 +451,61 @@ function room(store, rid) {
     if (focus) { const el = gBody.querySelector(`input[name="${focus}"]`); if (el && !el.disabled) el.focus(); }
     else { const el = gBody.querySelector('input[autofocus]'); if (el && !el.disabled && !matchMedia('(pointer:coarse)').matches) el.focus(); }
     timers();
+    postAnim(p, pre);
+  }
+
+  // ── 실제로 내는 것처럼: 카드가 그 사람 캠 칸에서 나와 더미로, 뽑은 카드는 더미에서 그 사람에게, Fruit Bell 종을 치면
+  // 펼쳐진 카드가 전부 그 사람 칸으로 슈슈슉, 오목 돌은 위에서 내려앉고 체스 기물은 미끄러져 감 ──
+  const tileRect = (u) => { const t = tiles.get(u); return t && t.el.isConnected ? t.el.getBoundingClientRect() : null; };
+  // 카드 크기 칸을 r 가운데에 둔다(칸 안으로 빨려 들어가는 도착점)
+  const centered = (r, w, h) => (r ? { left: r.left + r.width / 2 - w / 2, top: r.top + r.height / 2 - h / 2, width: w, height: h } : null);
+  function preAnim(p) {
+    if (!onStage() || !p || p.game !== 'bell' || actKey(p) === anim.k || p.s.act?.a !== 'take') return null;
+    return [...gBody.querySelectorAll('.g-under .fb-card:not(.empty)')].map((el) => ({ r: el.getBoundingClientRect(), h: el.outerHTML }));
+  }
+  function postAnim(p, pre) {
+    const k = actKey(p), ring = p && p.s ? p.s.ring || 0 : 0;
+    const fresh = onStage() && anim.k !== null && k && k !== anim.k;
+    const rang = onStage() && p && p.game === 'bell' && anim.ring !== null && ring && ring !== anim.ring;
+    anim.k = k; anim.ring = ring;
+    if (rang) { wobble(gBody.querySelector('.fb-five'), 1); sound.bell(); }
+    if (!fresh) return;
+    const A = p.s.act, s = p.s;
+    if (p.game === 'cards') {
+      const pile = gBody.querySelector('.cc-pile'), top = pile && pile.lastElementChild;
+      const pr = pile && pile.getBoundingClientRect();
+      if (A.a === 'play' && top) {
+        const from = A.u === me.uid ? (gBody.querySelector('.cc-fan')?.getBoundingClientRect() || tileRect(A.u)) : tileRect(A.u);
+        const r1 = parseFloat(top.style.getPropertyValue('--r')) || 0;
+        fly(top.outerHTML, from, pr, { s0: 0.5, r0: r1 - 70, r1, arc: 50, dur: 480, vars: { '--cw': `${pr.width}px` }, hide: top, start: () => sound.swish(), done: () => sound.slap() });
+      }
+      const draws = [];
+      if (A.a === 'draw') draws.push({ u: A.u, n: 1 });
+      if (s.act2 && s.act2.k === A.k) draws.push({ u: s.act2.u, n: s.act2.n, wait: 420 });
+      const deck = gBody.querySelector('.cc-deck')?.getBoundingClientRect();
+      for (const d of draws) {
+        const fan = d.u === me.uid ? gBody.querySelector('.cc-fan') : null;
+        const w = pr ? pr.width * 0.62 : 70, to = fan ? centered(fan.getBoundingClientRect(), w, w * 1.5) : centered(tileRect(d.u), w, w * 1.5);
+        for (let i = 0; i < d.n; i++) fly('<span class="cc-back"></span>', deck, to, { s0: 0.8, s1: fan ? 1 : 0.35, r0: 0, r1: (i - (d.n - 1) / 2) * 8, arc: 40, dur: 460, delay: (d.wait || 0) + i * 110, start: () => sound.swish() });
+      }
+    } else if (p.game === 'bell') {
+      if (A.a === 'flip') {
+        const card = gBody.querySelector(`.g-under [data-u="${CSS.escape(A.u)}"] .fb-card`);
+        if (card) { const r = card.getBoundingClientRect(); fly(card.outerHTML, tileRect(A.u), r, { s0: 0.4, r0: -25, r1: 0, arc: 30, dur: 420, vars: { '--fw': `${r.width}px` }, hide: card, start: () => sound.swish(), done: () => sound.slap() }); }
+      } else if (A.a === 'take' && pre && pre.length) {
+        const tr = tileRect(A.u);
+        pre.forEach((c, i) => fly(c.h, c.r, centered(tr, c.r.width, c.r.height), { s0: 1, s1: 0.25, r0: 0, r1: (i % 2 ? 1 : -1) * (20 + i * 9), arc: 70, dur: 430, delay: 120 + i * 90, vars: { '--fw': `${c.r.width}px` }, start: () => sound.swish() }));
+      }
+    } else if (p.game === 'omok' && A.a === 'put') {
+      drop(gBody.querySelector(`.omok [data-i="${s.last}"] b`)); sound.stone();
+    } else if (p.game === 'chess' && A.a === 'move') {
+      const f = gBody.querySelector(`.chess [data-i="${A.f}"]`), t = gBody.querySelector(`.chess [data-i="${A.t}"]`), pc = t && t.querySelector('svg');
+      if (f && pc) {
+        const a = f.getBoundingClientRect(), b = t.getBoundingClientRect();
+        try { pc.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(1.12)` }, { transform: 'translate(0,0) scale(1)' }], { duration: 300, easing: 'cubic-bezier(.3,.7,.3,1)' }); } catch {}
+        setTimeout(() => sound.slap(), 260);
+      }
+    }
   }
   function timers() { for (const el of stageEl.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - Date.now()) / 1000)); }
   // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(Fruit Bell 앞면 카드) / 게임
@@ -447,7 +519,7 @@ function room(store, rid) {
       : `<div class="g-end"><button class="g-btn again" data-a="start">Again</button><button class="g-btn other" data-a="back">Another Games</button><button class="g-btn stop" data-a="stop">Stop</button></div>${host ? `<div class="g-bots"><button data-a="addbot">+ Bot</button>${p.bots.length ? '<button data-a="rmbot">− Bot</button>' : ''}</div>` : ''}`;
     const lv = lvote(), order = [...grid.children].map((el) => el.dataset.u).filter((u) => !(lv && u === me.uid));
     const und = g.under ? order.map((u) => g.under(s, u, me.uid, priv, over)) : [];
-    const under = und.some(Boolean) ? `<div class="g-under">${und.map((h) => `<div>${h}</div>`).join('')}</div>` : '';
+    const under = und.some(Boolean) ? `<div class="g-under">${und.map((h, i) => `<div data-u="${esc(order[i])}">${h}</div>`).join('')}</div>` : '';
     const board = p.game === 'omok' ? omokBoard(p, over) : p.game === 'chess' ? chessBoard(p, over) : '';
     const body = g.view(s, priv, me.uid, nm, games.st.ui, over) || '';
     const main = board ? `<div class="g-panel g-p-${p.game}">${board}</div>` : body;
@@ -487,7 +559,7 @@ function room(store, rid) {
     let h = '';
     for (let i = 0; i < ON * ON; i++) {
       const c = b[i];
-      h += c !== '0' ? `<i class="st s${c}${i === s.last ? ' last' : ''}"><b></b></i>` : my ? `<button data-a="put" data-v="${i}"></button>` : '<i></i>';
+      h += c !== '0' ? `<i class="st s${c}${i === s.last ? ' last' : ''}" data-i="${i}"><b></b></i>` : my ? `<button data-a="put" data-v="${i}"></button>` : '<i></i>';
     }
     return `<div class="omok${my ? ' my' : ''}" style="--n:${ON}">${h}</div>`;
   }
@@ -517,7 +589,7 @@ function room(store, rid) {
       let act = '';
       if (my && to.has(i)) act = `data-a="move" data-f="${sel}" data-t="${i}"`;
       else if (my && own(pc) && moves.some(([f]) => f === i)) act = `data-a="ui" data-k="sel" data-v="${sel === i ? '' : i}"`;
-      h += act ? `<button class="${cls}" ${act}>${g}</button>` : `<i class="${cls}">${g}</i>`;
+      h += act ? `<button class="${cls}" data-i="${i}" ${act}>${g}</button>` : `<i class="${cls}" data-i="${i}">${g}</i>`;
     }
     return `<div class="chess">${h}</div>`;
   }
@@ -593,7 +665,38 @@ function room(store, rid) {
     snd.hi = !snd.hi; sound.tick(snd.hi, hurry);
   }, 40);
 
-  // ── 사진 공유 ──
+  // ── 공유(사진·화면): 통화 탭에서 캠 한 줄 아래 둥근 패널, 내용 비율 그대로(잘리지 않게 contain). X 는 누구나 → 모두 꺼짐 ──
+  // 새 공유가 오면 이전 것을 바꾼다(at 이 더 나중인 것). 새로 연결된 사람에게는 공유한 사람이 다시 보낸다(open).
+  const sharing = () => !!(ui.joined && ui.share && ui.tab === 'call');
+  const shareBox = $('sharebox'), sbIn = shareBox.querySelector('.sb-in'), sbImg = sbIn.querySelector('img'), sbVid = sbIn.querySelector('video');
+  sbIn.querySelector('.sb-x').innerHTML = icon('close');
+  sbIn.querySelector('.sb-dl').innerHTML = icon('down');
+  const newer = (a, b) => !b || a.at > b.at || (a.at === b.at && a.id > b.id);
+  function gotShare(sh) {
+    if (sh.kind === 'photo' && !/^data:image\/(jpeg|png|webp);base64,/.test(sh.url || '')) return;
+    if (!newer(sh, ui.share)) return;
+    setShare(sh);
+  }
+  function setShare(sh) {
+    const old = ui.share;
+    if (old && old.by === me.uid && old.kind === 'screen' && (!sh || sh.id !== old.id)) call.stopScreen(); // 내 화면 공유가 밀려남
+    ui.share = sh;
+    if (sh && !inGame() && ui.tab !== 'call') ui.tab = 'call'; // 게임 중이 아니면 바로 보이게
+    else if (sh && sh.by !== me.uid && ui.tab !== 'call') toast(`${nameOf(sh.by)} is sharing ${sh.kind === 'photo' ? 'a photo' : 'a screen'}`);
+    render();
+  }
+  function endShare(tell) {
+    const sh = ui.share; if (!sh) return;
+    if (tell) call.broadcast({ t: 'unshare', id: sh.id });
+    setShare(null);
+  }
+  function resendShare(uid) {
+    const sh = ui.share; if (!sh || sh.by !== me.uid) return;
+    if (sh.kind === 'screen') call.send(uid, { t: 'scr', id: sh.id, at: sh.at });
+    else sendPhoto(sh, (m) => call.send(uid, m));
+  }
+  function sendPhoto(sh, out) { const CH = 16000, n = Math.ceil(sh.url.length / CH); for (let i = 0; i < n; i++) out({ t: 'ph', id: sh.id, at: sh.at, i, n, d: sh.url.slice(i * CH, (i + 1) * CH) }); }
+  const shareId = () => Math.random().toString(36).slice(2);
   async function sharePhoto(file) {
     let url;
     try {
@@ -603,21 +706,50 @@ function room(store, rid) {
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       url = c.toDataURL('image/jpeg', 0.82);
     } catch { toast('Could not open that image'); return; }
-    const id = Math.random().toString(36).slice(2), CH = 16000, n = Math.ceil(url.length / CH);
-    for (let i = 0; i < n; i++) call.broadcast({ t: 'ph', id, i, n, d: url.slice(i * CH, (i + 1) * CH) });
-    showPhoto(url, me.uid);
+    const sh = { id: shareId(), by: me.uid, kind: 'photo', at: Date.now(), url };
+    sendPhoto(sh, (m) => call.broadcast(m));
+    setShare(sh);
   }
-  function showPhoto(url, from) {
-    if (!/^data:image\/(jpeg|png|webp);base64,/.test(url)) return;
-    const box = $('photo');
-    box.querySelector('img').src = url;
-    box.querySelector('.ph-from').textContent = from === me.uid ? 'You shared' : `${nameOf(from)} shared`;
-    box.querySelector('.ph-dl').href = url;
-    box.hidden = false;
+  async function shareScreen() {
+    const id = shareId();
+    const ok = await call.startScreen(() => { if (ui.share && ui.share.id === id) endShare(true); }); // 브라우저의 "공유 중지"
+    if (!ok) return;
+    const sh = { id, by: me.uid, kind: 'screen', at: Date.now() };
+    call.broadcast({ t: 'scr', id, at: sh.at });
+    setShare(sh);
   }
-  $('photo').addEventListener('click', (e) => { if (e.target.closest('.ph-x') || e.target === $('photo')) $('photo').hidden = true; });
-  $('photo').querySelector('.ph-x').innerHTML = icon('close');
-  $('photo').querySelector('.ph-dl').innerHTML = icon('down');
+  function screenOf(u) { return u === me.uid ? call.localScreen : call.peers.get(u)?.screen || null; }
+  function renderShare() {
+    const sh = sharing() ? ui.share : null;
+    shareBox.hidden = !sh;
+    if (!sh) { if (sbVid.srcObject) sbVid.srcObject = null; sbImg.removeAttribute('src'); return; }
+    const photo = sh.kind === 'photo';
+    sbIn.classList.toggle('photo', photo); sbIn.classList.toggle('screen', !photo);
+    sbImg.hidden = !photo; sbVid.hidden = photo;
+    if (photo) { if (sbImg.getAttribute('src') !== sh.url) sbImg.src = sh.url; if (sbVid.srcObject) sbVid.srcObject = null; }
+    else { const s = screenOf(sh.by); if (sbVid.srcObject !== s) { sbVid.srcObject = s; if (s) sbVid.play().catch(() => {}); } sbImg.removeAttribute('src'); }
+    const dl = sbIn.querySelector('.sb-dl'); dl.hidden = !photo; if (photo) dl.href = sh.url;
+    sbIn.querySelector('.sb-from').textContent = sh.by === me.uid ? 'You' : nameOf(sh.by);
+    fitShare();
+  }
+  // 패널 = 내용 비율 그대로 남은 자리에 가장 크게(가로 전체 화면·세로 휴대폰 화면 모두 잘리지 않게)
+  function fitShare() {
+    if (shareBox.hidden) return;
+    const photo = sbIn.classList.contains('photo');
+    const cw = photo ? sbImg.naturalWidth : sbVid.videoWidth, ch = photo ? sbImg.naturalHeight : sbVid.videoHeight;
+    const ar = cw && ch ? cw / ch : 16 / 9;
+    const W = shareBox.clientWidth, H = shareBox.clientHeight; if (W <= 0 || H <= 0) return;
+    const b = 8; // 테두리 4px × 2
+    let w = Math.min(W, (H - b) * ar + b); let h = (w - b) / ar + b;
+    if (h > H) { h = H; w = (h - b) * ar + b; }
+    sbIn.style.width = `${Math.floor(w)}px`; sbIn.style.height = `${Math.floor(h)}px`;
+    sbIn.style.borderRadius = `${Math.round(Math.min(62, Math.min(w, h) * 0.084))}px`;
+  }
+  sbImg.addEventListener('load', fitShare);
+  sbVid.addEventListener('loadedmetadata', fitShare);
+  sbVid.addEventListener('resize', fitShare);
+  sbIn.querySelector('.sb-x').onclick = () => endShare(true);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitShare()).observe(shareBox);
 
   // ── 설정 ──
   function renderSheet() {

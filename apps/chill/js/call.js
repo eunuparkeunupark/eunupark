@@ -42,15 +42,18 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1, nr: nr0 };
   const peers = new Map(); // uid → peer
   const vols = new Map(); // uid → 0..1
-  let sess = null, local = null, out = null, video = null, hb = null, unsigs = null, members = [];
+  let sess = null, local = null, out = null, video = null, screen = null, hb = null, unsigs = null, members = [];
   let actx = null, meter = null;
   const speaking = new Set(), levels = new Map();
   const changed = () => onChange && onChange();
   const live = liveTracker();
 
-  // AudioContext 는 사용자 동작 안에서 만든다(Safari·iOS). 48kHz: 마이크·Opus 와 같은 빠르기라 다시 샘플링하지 않음
+  // AudioContext 는 사용자 동작 안에서 만든다(Safari·iOS). PC 는 48kHz: 마이크·Opus 와 같은 빠르기라 다시 샘플링하지 않음.
+  // 휴대폰은 기기 기본 빠르기: 에어팟 같은 블루투스 이어폰은 통화 모드(HFP)에서 16·24kHz 라, 48kHz 를 강제하면
+  // iOS·안드로이드에서 마이크가 무음이 되거나 소리가 이어폰으로 안 갔다(그때는 RNNoise 없이 게이트만).
+  const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   function ctx() {
-    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; try { actx = new AC({ sampleRate: 48000, latencyHint: 'interactive' }); } catch { actx = new AC(); } }
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; try { actx = new AC(MOBILE ? { latencyHint: 'interactive' } : { sampleRate: 48000, latencyHint: 'interactive' }); } catch { actx = new AC(); } }
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     return actx;
   }
@@ -88,7 +91,9 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     const c = ctx();
     const rnBin = S.nr > 0 ? await prepRn(c) : null;
     // RNNoise 가 켜지면 브라우저 잡음 억제는 끈다(둘을 겹치면 목소리가 물먹은 듯 뭉개짐)
-    local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: S.nr > 0 && !rnBin, autoGainControl: true, channelCount: 1, sampleRate: 48000 } });
+    const a = { echoCancellation: true, noiseSuppression: S.nr > 0 && !rnBin, autoGainControl: true };
+    if (!MOBILE) Object.assign(a, { channelCount: 1, sampleRate: 48000 });
+    local = await navigator.mediaDevices.getUserMedia({ audio: a });
     try {
       const tail = await voiceChain(c, c.createMediaStreamSource(local), rnBin);
       const dest = c.createMediaStreamDestination(); tail.connect(dest); out = dest.stream;
@@ -138,10 +143,11 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 거는 쪽(uid 가 작은 쪽)이 소리·영상 자리와 DataChannel 을 만들고, 받는 쪽은 offer 를 받은 뒤 그 자리를 그대로 쓴다(adopt).
   function makePeer(uid, remoteSess) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, state: {}, dc: null, adopted: false };
+    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, screenSender: null, screen: null, state: {}, dc: null, adopted: false };
     if (me.uid < uid) {
       p.audioSender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       p.videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
+      p.screenSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender; // 화면 공유 자리
       attach(p); openDc(p); p.adopted = true;
     }
     pc.onnegotiationneeded = async () => {
@@ -149,7 +155,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       catch (e) { console.warn('offer', e); } finally { p.makingOffer = false; }
     };
     pc.onicecandidate = ({ candidate }) => { if (candidate) signal(p, { type: 'ice', candidate: candidate.toJSON() }); };
-    pc.ontrack = ({ track, receiver }) => {
+    pc.ontrack = ({ track, receiver, transceiver }) => {
       if (track.kind === 'audio') {
         // 받는 쪽 지터 버퍼를 조금 넉넉히(80ms): 네트워크가 잠깐 출렁여도 소리가 뚝뚝 끊기거나 깨지지 않게
         try { if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 80; else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.08; } catch {}
@@ -157,6 +163,9 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
         if (!p.el) { p.el = new Audio(); p.el.autoplay = true; }
         p.el.srcObject = p.audio; applyVolume(p); p.el.play().catch(() => {});
         unanalyse(uid); analyse(uid, p.audio);
+      } else if (videoSlot(p, transceiver) === 1) {
+        p.screen = new MediaStream([track]);
+        track.onunmute = changed; track.onmute = changed; track.onended = changed;
       } else {
         p.video = new MediaStream([track]);
         track.onunmute = changed; track.onmute = changed; track.onended = changed;
@@ -170,10 +179,21 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     peers.set(uid, p);
     return p;
   }
+  // 영상 자리 순서: 0 = 캠, 1 = 화면 공유
+  function videoSlot(p, tr) { return p.pc.getTransceivers().filter((t) => (t.receiver.track && t.receiver.track.kind) === 'video').indexOf(tr); }
   function attach(p) {
-    const at = out && out.getAudioTracks()[0], vt = video && video.getVideoTracks()[0];
+    const at = out && out.getAudioTracks()[0], vt = video && video.getVideoTracks()[0], st = screen && screen.getVideoTracks()[0];
     if (p.audioSender) { p.audioSender.replaceTrack(at || null).catch(() => {}); bitrate(p.audioSender); }
     if (p.videoSender) p.videoSender.replaceTrack(vt || null).catch(() => {});
+    if (p.screenSender) { p.screenSender.replaceTrack(st || null).catch(() => {}); if (st) screenRate(p.screenSender); }
+  }
+  // 화면 공유: 글자가 뭉개지지 않게 해상도 유지·넉넉한 비트레이트
+  function screenRate(sender) {
+    try {
+      const prm = sender.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+      prm.encodings[0].maxBitrate = 2500000; prm.degradationPreference = 'maintain-resolution';
+      sender.setParameters(prm).catch(() => {});
+    } catch {}
   }
   // 보내는 음질: 64kbps(브라우저 기본 약 32kbps 보다 또렷하게), 소리 패킷은 네트워크에서 먼저(priority high)
   function bitrate(sender) {
@@ -194,6 +214,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       const k = t.receiver.track && t.receiver.track.kind;
       if (k === 'audio' && !p.audioSender) { t.direction = 'sendrecv'; p.audioSender = t.sender; }
       if (k === 'video' && !p.videoSender) { t.direction = 'sendrecv'; p.videoSender = t.sender; }
+      else if (k === 'video' && !p.screenSender) { t.direction = 'sendrecv'; p.screenSender = t.sender; }
     }
     attach(p); openDc(p);
   }
@@ -262,6 +283,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     S.mic = !!mic;
     try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
     if (cam) await startCam();
+    devSig = await sigOf(); // 권한을 받은 뒤의 장치 목록이 기준
     // 첫 참가 표시가 거절되면(잠긴 방·비밀번호 틀림) 들어가지 않고 에러를 넘긴다
     try { await store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at }); }
     catch (e) { stopVideo(); closeMic(); throw e; }
@@ -278,7 +300,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     removeEventListener('pagehide', leave);
     if (unsigs) { unsigs(); unsigs = null; }
     for (const uid of [...peers.keys()]) closePeer(uid);
-    stopVideo();
+    stopVideo(); stopScreen();
     closeMic();
     await store.setCall(rid, null);
     changed();
@@ -299,6 +321,27 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       const v = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 960 }, facingMode: 'user' } });
       stopVideo(); setVideo(v); S.cam = true; return true;
     } catch { return false; }
+  }
+  // ── 화면 공유: 내가 보는 화면(탭·창·전체 화면). 브라우저가 "공유 중지"를 누르면 onEnd ──
+  async function startScreen(onEnd) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return false;
+    let s;
+    try { s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 }, width: { max: 1920 }, height: { max: 1920 } }, audio: false }); }
+    catch { return false; }
+    stopScreen();
+    screen = s;
+    const t = s.getVideoTracks()[0];
+    try { t.contentHint = 'detail'; } catch {}
+    t.onended = () => { if (screen === s) { stopScreen(); onEnd && onEnd(); } };
+    for (const p of peers.values()) attach(p);
+    changed(); return true;
+  }
+  function stopScreen() {
+    if (!screen) return;
+    const s = screen; screen = null;
+    s.getTracks().forEach((t) => t.stop());
+    for (const p of peers.values()) if (p.screenSender) p.screenSender.replaceTrack(null).catch(() => {});
+    changed();
   }
   async function toggleCam() {
     if (S.cam) stopVideo(); else if (!(await startCam())) return false;
@@ -322,6 +365,32 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     for (const p of peers.values()) attach(p);
     changed();
   }
+  // 이어폰·블루투스(에어팟)를 끼우거나 빼면 마이크를 다시 연다: 안 그러면 빠진 장치를 계속 잡고 있어 무음이 되거나
+  // 소리가 엉뚱한 곳으로 나갔다. 휴대폰은 AudioContext 도 새로(블루투스 통화 모드는 빠르기가 달라짐), 받는 소리도 다시 재생.
+  let devT = 0, reopening = false;
+  async function reopenMic() {
+    if (!S.joined || reopening) return;
+    reopening = true;
+    try {
+      closeMic();
+      if (MOBILE && actx) {
+        for (const k of [...levels.keys()]) unanalyse(k);
+        try { await actx.close(); } catch {}
+        actx = null; rnP = null; wkLoaded = null; ctx();
+        for (const p of peers.values()) if (p.audio) analyse(p.uid, p.audio);
+      }
+      try { await openMic(); S.noMic = false; } catch { S.noMic = true; S.mic = false; }
+      for (const p of peers.values()) { attach(p); if (p.el) { const so = p.el.srcObject; p.el.srcObject = null; p.el.srcObject = so; p.el.play().catch(() => {}); } }
+      if (S.joined) presence();
+      changed();
+    } finally { reopening = false; }
+  }
+  // 장치 목록이 정말 바뀐 때만(권한을 받을 때도 devicechange 가 와서 계속 다시 열던 것을 막음)
+  let devSig = null;
+  const sigOf = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind !== 'videoinput').map((d) => d.kind + d.deviceId + d.label).sort().join('|'); } catch { return ''; } };
+  sigOf().then((x) => { devSig ??= x; });
+  const onDevice = () => { clearTimeout(devT); devT = setTimeout(async () => { const x = await sigOf(); if (x === devSig) return; devSig = x; reopenMic(); }, 700); };
+  try { navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', onDevice); } catch {}
   function setMaster(v) { S.master = v; for (const p of peers.values()) applyVolume(p); changed(); }
   function setPeerVolume(uid, v) { vols.set(uid, v); const p = peers.get(uid); if (p) applyVolume(p); changed(); }
 
@@ -338,10 +407,12 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     S, peers, vols, speaking,
     get members() { return members; },
     get localVideo() { return video; },
+    get localScreen() { return screen; },
+    startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
     get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, ready,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
-    destroy() { leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
+    destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
   };
 }

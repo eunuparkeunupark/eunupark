@@ -153,14 +153,25 @@ button.sq:hover{filter:brightness(1.08)}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 
-/* 사진 */
-.photo{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
-.ph-card{position:relative;background:#fff;padding:14px 14px 18px;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:min(92vw,900px);transform:rotate(-1.2deg)}
-.ph-card img{display:block;max-width:100%;max-height:72dvh;object-fit:contain}
-.ph-foot{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:12px}
-.ph-from{color:#999;font-size:14px}
-.ph-dl,.ph-x{width:30px;height:30px;color:#999;display:block;border:0;background:none;padding:0}
-.ph-x{position:absolute;right:-14px;top:-14px;background:#fff;border-radius:50%;padding:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+/* 공유(사진·화면): 캠 한 줄 아래 둥근 패널, 내용 비율 그대로(사진 #999·화면 #ccc 4px) */
+body.sharing .stage{display:flex;flex-direction:column;padding-bottom:14px}
+body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-content:start;overflow-x:auto;overflow-y:hidden;padding:2px;margin-bottom:14px}
+#sharebox{flex:1 1 0;min-height:0;display:flex;align-items:flex-start;justify-content:center}
+.sb-in{position:relative;border:4px solid #ccc;background:#111;overflow:hidden;flex:none}
+.sb-in.photo{border-color:#999;background:#fff}
+.sb-in img,.sb-in video{display:block;width:100%;height:100%;object-fit:contain}
+.sb-acts{position:absolute;right:4.5%;top:4.5%;display:flex;gap:8px}
+.sb-x,.sb-dl{width:clamp(30px,4vw,40px);height:clamp(30px,4vw,40px);border-radius:50%;background:rgba(255,255,255,.92);color:#777;border:0;padding:6px;display:block;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.sb-x:hover,.sb-dl:hover{color:#111}
+.sb-from{position:absolute;left:5%;bottom:4%;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib.on{color:#c00}
+
+/* 날아가는 카드(js/fly.js) */
+#fly{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+.fly-card{position:fixed;will-change:transform;filter:drop-shadow(0 8px 10px rgba(0,0,0,.18))}
+.fly-card>.cc2,.fly-card>.fb-card{position:static!important;width:100%!important;height:100%;transform:none!important;margin:0!important;visibility:visible!important}
+.fly-card>.cc2 b{position:static;transform:none}
+.cc-back{display:block;width:100%;height:100%;border:2px solid #c8c8c8;border-radius:12%/8%;background:#444}
 
 /* 설정 */
 .sheet{position:fixed;z-index:45;top:calc(64px + env(safe-area-inset-top,0px));left:16px;width:min(360px,calc(100vw - 32px));background:#fff;border:4px solid var(--line);border-radius:24px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
@@ -367,6 +378,7 @@ body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 
       <button class="ib rm-only" id="bMic" title="Microphone" aria-label="Microphone"></button>
       <button class="ib rm-only" id="bCam" title="Camera" aria-label="Camera"></button>
       <button class="ib rm-only" id="bPhoto" title="Share a photo" aria-label="Share a photo"></button>
+      <button class="ib rm-only" id="bScreen" title="Share your screen" aria-label="Share your screen"></button>
       <button class="ib rm-only" id="bFull" title="Full screen" aria-label="Full screen"></button>
       <div id="account"></div>
     </div>
@@ -374,6 +386,7 @@ body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 
   <main class="stage">
     <div id="gtitle" hidden></div>
     <section id="grid"></section>
+    <section id="sharebox" hidden><div class="sb-in"><img alt=""><video autoplay playsinline muted></video><span class="sb-from"></span><div class="sb-acts"><a class="sb-dl" download="chill-photo.jpg" aria-label="Download" title="Download"></a><button class="sb-x" aria-label="Stop sharing" title="Stop sharing"></button></div></div></section>
     <section id="gview" hidden></section>
     <section id="lobby" hidden></section>
   </main>
@@ -395,7 +408,6 @@ body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 
   </form>
 </div>
 <div class="enter" id="pin" hidden></div>
-<div class="photo" id="photo" hidden><div class="ph-card"><button class="ph-x" aria-label="Close"></button><img alt=""><div class="ph-foot"><span class="ph-from"></span><a class="ph-dl" download="chill-photo.jpg" aria-label="Download"></a></div></div></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept="image/*" hidden>
