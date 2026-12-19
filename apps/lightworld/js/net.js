@@ -177,6 +177,10 @@ export function createNet({ store, getState, onChange, onMessage }) {
       bk: p2p && Number.isInteger(m.bk) && m.bk >= 0 && m.bk < 200 ? m.bk : null, // 탄 자전거 번호
       sr: p2p && Number.isFinite(+m.sr) ? Math.max(-1, Math.min(1, +m.sr)) : 0, // 자전거 핸들
       ah: p2p && Number.isFinite(+m.ah) ? Math.max(0, Math.min(20, +m.ah)) : 0, // 공중 높이(m)
+      wt: p2p ? Math.max(0, Math.min(2, m.wt | 0)) : 0, // 물 안: 1 연못 수영·2 분수
+      wet: p2p && m.wet ? 1 : 0, sh: p2p && m.sh ? 1 : 0, // 젖음·털기
+      em: p2p && typeof m.em === 'string' && /^[a-z]{2,10}$/.test(m.em) ? m.em : null, // 이모트·댄스·동작(emote.js)
+      hd: p2p && typeof m.hd === 'string' && /^[a-z]{2,8}\d?$/.test(m.hd) ? m.hd : null, // 든 과일(fruit.js) + 먹은 입
       via: p2p ? via || 'p2p' : 'presence',
     });
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
@@ -230,7 +234,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: 0, z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, ...(s.sit ? { st: String(s.sit).slice(0, 24) } : {}), ...(s.gp ? { gp: s.gp | 0 } : {}), ...(s.sa ? { sa: Math.round(s.sa * 100) / 100 } : {}), ...(s.ah ? { ah: Math.round(s.ah * 100) / 100 } : {}), ...(s.bike != null ? { bk: s.bike | 0, sr: Math.round((s.steer || 0) * 100) / 100 } : {}) };
+    const m = { ts: 0, x: round(s.x), y: 0, z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, ...(s.sit ? { st: String(s.sit).slice(0, 24) } : {}), ...(s.gp ? { gp: s.gp | 0 } : {}), ...(s.sa ? { sa: Math.round(s.sa * 100) / 100 } : {}), ...(s.ah ? { ah: Math.round(s.ah * 100) / 100 } : {}), ...(s.bike != null ? { bk: s.bike | 0, sr: Math.round((s.steer || 0) * 100) / 100 } : {}),
+      ...(s.water ? { wt: s.water === 'pond' ? 1 : 2 } : {}), ...(s.wet ? { wet: 1 } : {}), ...(s.shakeT > 0 ? { sh: 1 } : {}), ...(s.em ? { em: s.em } : {}), ...(s.hd ? { hd: s.hd + (s.bites || '') } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

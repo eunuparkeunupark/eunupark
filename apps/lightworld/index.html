@@ -12,8 +12,8 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5; font-family: Inter, "Asta Sans", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
   #stage { position: fixed; inset: 0; display: block; }
-  /* 왼쪽 위 채팅창: 회색 반투명 */
-  #chat { position: fixed; left: 26px; top: 18px; width: 336px; max-height: 320px; box-sizing: border-box; padding: 18px 24px; border-radius: 26px; background: transparent; color: #333; display: flex; flex-direction: column; z-index: 10; cursor: text; }
+  /* 왼쪽 아래 채팅창(배경 없음, 줄이 늘면 위로 자람) */
+  #chat { position: fixed; left: 26px; bottom: 18px; width: 336px; max-height: 300px; box-sizing: border-box; padding: 18px 24px; border-radius: 26px; background: transparent; color: #333; display: flex; flex-direction: column; z-index: 10; cursor: text; }
   #chat { transition: opacity .25s; }
   #chat.under:not(.open) { opacity: .28; }
   #chat.empty:not(.open) { display: none; } /* 채팅이 없으면 창도 없음 */
@@ -28,6 +28,30 @@
   #chat.empty form { margin: 0; }
   #chat.open form { display: block; }
   #chat input { width: 100%; box-sizing: border-box; height: 38px; border: 0; border-radius: 19px; padding: 0 14px; background: rgba(255,255,255,.95); box-shadow: 0 2px 10px rgba(0,0,0,.12); color: #111; font: 500 15px Inter, "Asta Sans", sans-serif; outline: none; -webkit-user-select: text; user-select: text; }
+  /* 왼쪽 위 접속자 목록 */
+  #people { position: fixed; left: 18px; top: 16px; z-index: 11; min-width: 150px; max-width: 230px; max-height: 46vh; overflow-y: auto; padding: 10px 14px 10px; border-radius: 18px; background: rgba(255,255,255,.82); box-shadow: 0 3px 14px rgba(0,0,0,.1); font: 500 14px Inter, "Asta Sans", sans-serif; color: #333; cursor: pointer; scrollbar-width: none; }
+  #people[hidden] { display: none; }
+  #people .pp-h { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; color: #111; margin-bottom: 6px; }
+  #people .pp-h i { width: 8px; height: 8px; border-radius: 50%; background: #2fbf5b; box-shadow: 0 0 0 3px rgba(47,191,91,.18); }
+  #people .pp-r { display: flex; align-items: center; gap: 8px; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #people .pp-r.me { font-weight: 700; color: #111; }
+  #people .pp-f { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 30%, #dcdcdc 100%); box-shadow: 0 1px 3px rgba(0,0,0,.25); position: relative; }
+  #people .pp-f::before, #people .pp-f::after { content: ''; position: absolute; top: 6px; width: 3px; height: 3px; border-radius: 50%; background: #111; }
+  #people .pp-f::before { left: 4px; } #people .pp-f::after { right: 4px; }
+  #people .pp-more { color: #999; font-size: 12px; padding-top: 2px; }
+  /* 이모트·댄스 휠: 흰 팔각형 */
+  #wheel { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; }
+  #wheel[hidden] { display: none; }
+  #wheel .wh-oct { position: relative; width: 330px; height: 330px; background: rgba(255,255,255,.94); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); display: grid; place-items: center; filter: drop-shadow(0 6px 18px rgba(0,0,0,.15)); }
+  #wheel .wh-t { font: 800 15px Montserrat, Inter, sans-serif; color: #111; }
+  #wheel button { position: absolute; left: 50%; top: 50%; width: 84px; height: 52px; margin: -26px 0 0 -42px; border: 0; border-radius: 14px; background: #f3f3f3; color: #222; font: 600 13px Inter, "Asta Sans", sans-serif; cursor: pointer; display: grid; place-items: center; line-height: 1.15; }
+  #wheel button:hover { background: #111; color: #fff; }
+  #wheel button b { font-size: 11px; color: #999; display: block; }
+  /* 지도: 작은 미니맵(오른쪽 아래) / 큰 지도(가운데) */
+  #mini { position: fixed; right: 18px; bottom: 96px; width: 180px; height: 180px; z-index: 9; border-radius: 50%; box-shadow: 0 4px 16px rgba(0,0,0,.18); cursor: pointer; }
+  #mini[hidden] { display: none; }
+  #mini.big { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(78vmin, 640px); height: min(78vmin, 640px); z-index: 25; }
+  @media (pointer: fine) { #mini:not(.big) { bottom: 22px; } }
   /* 오른쪽 위 버튼 */
   #top { position: fixed; top: 6px; right: 8px; display: flex; gap: 10px; z-index: 10; align-items: center; }
   .rb { width: 50px; height: 50px; border-radius: 50%; border: 0; padding: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; color: #b5b5b5; }
@@ -64,15 +88,21 @@
   #lobby .card.shake { animation: shake .35s; }
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   @media (max-width: 560px) {
-    #chat { left: 10px; top: 10px; width: calc(100vw - 196px); max-height: 170px; padding: 12px 16px; border-radius: 20px; }
+    #chat { left: 10px; bottom: 96px; width: calc(100vw - 120px); max-height: 150px; padding: 12px 16px; border-radius: 20px; }
+    #people { left: 10px; top: 10px; min-width: 0; max-width: 150px; padding: 8px 11px; font-size: 12px; }
+    #mini:not(.big) { width: 128px; height: 128px; bottom: 96px; right: 12px; }
+    #wheel .wh-oct { transform: scale(.86); }
     #chat .chat-log { font-size: 14px; gap: 6px; }
     .rb, #account { width: 40px; height: 40px; } #account .w-avatar { width: 32px; height: 32px; }
-    #top { gap: 6px; top: 10px; }
+    #top { gap: 6px; top: 10px; max-width: 200px; flex-wrap: wrap; justify-content: flex-end; }
   }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div id="people" hidden></div>
+<canvas id="mini" hidden></canvas>
+<div id="wheel" hidden></div>
 <div id="chat" class="empty">
   <div class="chat-log"></div>
   <form autocomplete="off"><input maxlength="300" placeholder="Message" enterkeyhint="send"></form>
@@ -85,6 +115,9 @@
   <button class="rb" id="chatBtn" title="Chat (Enter)" aria-label="Chat">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
   </button>
+  <button class="rb" id="emoBtn" title="Emote (E)" aria-label="Emote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.1 2 3.5 2s2.5-.7 3.5-2"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
+  <button class="rb" id="danceBtn" title="Dance (R)" aria-label="Dance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+  <button class="rb" id="mapBtn" title="Map (N)" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
   <button class="rb" id="fs" title="Fullscreen (F)" aria-label="Fullscreen">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
   </button>
@@ -97,7 +130,7 @@
     <div class="ttl">LIGHT<span>WORLD</span></div>
     <input id="lbName" maxlength="16" placeholder="이름 입력" autocomplete="off">
     <div class="row"><button id="lbMic" type="button">Mic on</button><button id="lbGo" type="button">Enter</button></div>
-    <div class="keys">WASD 이동 · Enter 채팅 · M 마이크 · F 전체화면</div>
+    <div class="keys">WASD 이동 · Space 점프 · Shift 앉기·타기·먹기 · 클릭 줍기·던지기·쓰다듬기·나무 치기<br>E 이모트 · R 댄스 · N 지도 · Enter 채팅 · M 마이크 · F 전체화면</div>
   </div>
 </div>
 <script type="module">

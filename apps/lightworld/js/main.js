@@ -7,6 +7,13 @@ import { createNet, sample } from './net.js';
 import { createChat } from './chat.js';
 import { createPark, S, K, HK } from './park.js';
 import { createPlay, BIKE_SEAT } from './play.js';
+import { createSound } from './sound.js';
+import { createFx } from './fx.js';
+import { createFruit, drawFruit, FRUIT_NAME } from './fruit.js';
+import { createCats, heart } from './cats.js';
+import { createSky } from './sky.js';
+import { createMinimap } from './minimap.js';
+import { pose, createWheel, emoteLen, isEmote, isAct } from './emote.js';
 
 const SPEED = 150; // px/s (7.5 m/s)
 const SIT_R = 1.6; // 이 거리(m) 안의 빈 자리에 앉는다
@@ -19,6 +26,12 @@ export async function start(store) {
   const me = store.me;
   const D = await (await fetch(new URL('../data/park.json', import.meta.url))).json();
   const park = createPark(D), play = createPlay(D, park);
+  let net = null;
+  const sound = createSound(() => net?.ctx()), fx = createFx(park);
+  const fruit = createFruit(D, park, { send: (m) => net?.broadcast(m), sound, fx });
+  const cats = createCats(D, park, { sound }), sky = createSky(D, park);
+  const mini = createMinimap(D, park, $('mini')), wheel = createWheel($('wheel'));
+  const fntItem = park.sprites(0, 0, park.MAP_W, park.MAP_H * K).find((it) => it.key === 'fountain');
   const { MAP_W, MAP_H } = park;
   const cv = $('stage'), g = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1;
@@ -33,9 +46,11 @@ export async function start(store) {
   // 처음 자리: EP World 와 같은 분수 북쪽(공지판 바로 뒤), State House 쪽(위)을 본다
   const sp = park.toPx(park.spawn.x + (Math.random() - 0.5) * 1.2, park.spawn.z - Math.random() * 0.5);
   // gp: 0 서기·1 땅에 앉기·2 눕기·3 날아감·4 쓰러짐, ah: 공중 높이(m)·vy, sa: 그네 각, bike: 탄 자전거 번호·v 속도·steer 핸들, fly: 날아가는 중
-  const P = { x: sp.x, z: sp.z, ry: -Math.PI / 2, moving: false, walk: 0, talk: 0, sit: null, gp: 0, ah: 0, vy: 0, sa: 0, bike: null, v: 0, steer: 0, fly: null, downT: 0, spin: 0 };
+  // water: 'pond' 수영·'fnt' 분수 안, wet: 젖음(나오면 털기 shakeT), em·emT: 이모트·짧은 동작과 시작부터 지난 초, hd·bites: 든 과일·먹은 입
+  const P = { x: sp.x, z: sp.z, ry: -Math.PI / 2, moving: false, walk: 0, talk: 0, sit: null, gp: 0, ah: 0, vy: 0, sa: 0, bike: null, v: 0, steer: 0, fly: null, downT: 0, spin: 0,
+    water: null, wet: 0, shakeT: 0, em: null, emT: 0, hd: null, bites: 0 };
   const cam = { x: P.x, z: P.z };
-  let net = null, chat = null, entered = false;
+  let chat = null, entered = false;
 
   // ── 그리기 ──
   // 카메라 확대: 화면 1px = 맵 1/ZOOM px. VW·VH = 화면에 보이는 맵 크기
@@ -55,6 +70,15 @@ export async function start(store) {
   const U = 56, TILT = 0.5; // TILT = 땅 위 앞뒤 거리가 화면 세로로 보이는 비율
   function drawChar(x, z, o) {
     const ah = o.ah || 0, sk = 1 / (1 + ah * 0.45);
+    if (o.sh) x += Math.sin(performance.now() / 18) * 3; // 물 털기
+    if (o.wt) { // 물 안: 물 위로 나온 부분만(수영 = 머리·어깨, 분수 = 발목 위)
+      const sink = (o.wt === 1 ? 0.36 : 0.1) * U, t = performance.now() / 1000;
+      g.save(); g.beginPath(); g.rect(x - 200, z - 400, 400, 400); g.clip();
+      const top = body(x, z + sink, o.wt === 1 && !o.em ? { ...o, em: 'swim', emT: t } : o); g.restore();
+      g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,255,255,.75)';
+      for (const k of [0, 0.5]) { const ph = (t * 0.8 + k) % 1, rr = (0.3 + ph * 0.25) * U; g.globalAlpha = 1 - ph; g.beginPath(); g.ellipse(x, z, rr, rr * 0.3, 0, 0, Math.PI * 2); g.stroke(); }
+      g.globalAlpha = 1; o._lx = x; o._top = top; return;
+    }
     if (!o.ride) { g.beginPath(); g.ellipse(x, z + 1, (o.gp === 2 || o.gp === 4 ? 0.5 : 0.24) * U * sk, 0.09 * U * sk, 0, 0, Math.PI * 2); g.fillStyle = `rgba(0,0,0,${0.16 * sk})`; g.fill(); }
     if (o.gp === 2 || o.gp === 4) { // 누움: 머리를 보는 쪽(좌우)으로 두고 몸을 눕힘. 쓰러짐(4)은 엎드려 눈이 안 보임
       const dir = Math.cos(o.ry) >= 0 ? 1 : -1, cy = z - 0.42 * U, gy = z - 0.16 * U;
@@ -73,9 +97,11 @@ export async function start(store) {
   // 몸 그리기. 반환 = 머리 위 끝 y(이름·말풍선 자리)
   function body(x, z, o) {
     const sitG = o.gp === 1, sitS = !!o.seatH, ride = !!o.ride;
+    const E = o.em ? pose(o.em, o.emT || 0) : null; // 이모트·댄스·동작 자세
+    if (E) x += E.sx * U;
     const ph = o.moving && !sitG && !sitS ? Math.sin(o.walk * 9) : 0;
-    const bob = o.moving && !sitG && !sitS ? Math.abs(ph) * 2.2 : 0;
-    const y = z - (o.seatH || 0) + (sitG ? 0.1 * U : 0); // 자리에 앉으면 그 높이만큼 위, 땅에 앉으면 몸을 낮춤
+    const bob = (o.moving && !sitG && !sitS ? Math.abs(ph) * 2.2 : 0) + (E ? E.bob * U : 0);
+    const y = z - (o.seatH || 0) + (sitG ? 0.1 * U : 0) - (E ? E.lift * U : 0); // 자리에 앉으면 그 높이만큼 위, 땅에 앉으면 몸을 낮춤
     const fx = Math.cos(o.ry), fz = Math.sin(o.ry), rx = -fz, rz = fx; // 앞·오른쪽(땅 위, +z = 화면 아래 = 카메라 쪽)
     const at = (f, r, up) => [x + (fx * f + rx * r) * U, y - bob * (up > 0.2 ? 1 : 0) - up * U + (fz * f + rz * r) * U * TILT];
     const depth = (f, r) => fz * f + rz * r; // 클수록 카메라 쪽(나중에 그림)
@@ -88,12 +114,22 @@ export async function start(store) {
     const feet = [-1, 1].map((sd) => {
       const f = ride ? 0.02 + Math.cos((o.crank || 0) + (sd > 0 ? Math.PI : 0)) * 0.07 : sitG ? 0.26 : sitS ? 0.18 : 0.03 + ph * sd * 0.09;
       const up = ride ? -0.27 + Math.sin((o.crank || 0) + (sd > 0 ? Math.PI : 0)) * 0.07 : sitG ? -0.07 : sitS ? -0.12 : 0.035 + Math.max(0, ph * sd) * 0.04;
+      const q = E?.feet?.[sd > 0 ? 1 : 0]; if (q && !sitS && !ride) return { d: depth(q.f, q.r), f: q.f, r: q.r, up: q.up };
       return { d: depth(f, sd * 0.09), f, r: sd * 0.09, up };
     });
     // 손: 몸 옆, 걸으면 발과 반대로 흔듦. 자전거는 핸들
-    const hands = [-1, 1].map((sd) => { const f = ride ? 0.2 : 0.01 - ph * sd * 0.08; return { d: depth(f, sd * (ride ? 0.17 : 0.2)), f, r: sd * (ride ? 0.17 : 0.2), up: ride ? 0.17 : 0.26 }; });
+    const hands = [-1, 1].map((sd) => {
+      const q = E?.hands?.[sd > 0 ? 1 : 0]; if (q) return { d: depth(q.f, q.r), f: q.f, r: q.r, up: q.up, sd };
+      const f = ride ? 0.2 : 0.01 - ph * sd * 0.08; return { d: depth(f, sd * (ride ? 0.17 : 0.2)), f, r: sd * (ride ? 0.17 : 0.2), up: ride ? 0.17 : 0.26, sd };
+    });
+    const hd = o.hdv ? /^([a-z]+)(\d?)$/.exec(o.hdv) : null; // 든 과일(오른손)
     const foot = (p) => { const [cx, cy] = at(p.f, p.r, p.up); white(cx, cy, 0.1 * U, 1.05, 0.5); };
-    const hand = (p) => { const [cx, cy] = at(p.f, p.r, p.up); g.save(); g.shadowColor = 'rgba(0,0,0,0.15)'; g.shadowBlur = 4; g.shadowOffsetY = 2; white(cx, cy, 0.06 * U); g.restore(); };
+    const hand = (p) => {
+      const [cx, cy] = at(p.f, p.r, p.up);
+      if (p.sd > 0 && E?.mark === 'thumb') { g.fillStyle = '#fff'; roundRect(cx - 0.022 * U, cy - 0.13 * U, 0.044 * U, 0.12 * U, 0.022 * U); g.fill(); g.lineWidth = 0.8; g.strokeStyle = '#cfcfcf'; g.stroke(); }
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.15)'; g.shadowBlur = 4; g.shadowOffsetY = 2; white(cx, cy, 0.06 * U); g.restore();
+      if (p.sd > 0 && hd && FRUIT_NAME[hd[1]]) drawFruit(g, cx + 0.02 * U, cy - 0.07 * U, hd[1], 0.085 * U, +hd[2] || 0);
+    };
     for (const p of feet) if (p.d <= 0) foot(p);
     for (const p of hands) if (p.d < 0) hand(p);
     for (const p of feet) if (p.d > 0) foot(p);
@@ -108,7 +144,10 @@ export async function start(store) {
     g.beginPath(); g.ellipse(x, bt, tw, tr, 0, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
     for (const p of hands) if (p.d >= 0) hand(p);
     // 머리: 흰 공(반지름 0.21, 가운데 높이 0.66)
-    const hr = 0.21 * U * (1 + 0.38 * (o.talk || 0)), hy = y - bob - 0.66 * U - (hr - 0.21 * U) * 0.6;
+    const hr = 0.21 * U * (1 + 0.38 * (o.talk || 0));
+    const hf = E?.head?.f || 0, hu = E?.head?.up || 0, bx = x;
+    x = bx + fx * hf * U; // 고개(꾸벅·울기): 머리만 앞으로·아래로
+    const hy = y - bob - 0.66 * U - (hr - 0.21 * U) * 0.6 - hu * U + fz * hf * U * TILT;
     g.save(); g.shadowColor = 'rgba(0,0,0,0.2)'; g.shadowBlur = 8; g.shadowOffsetY = 4; white(x, hy, hr); g.restore();
     // 눈: 머리 앞쪽 표면의 크고 동그란 검은 점(가로·세로 같은 원). 자리만 보는 방향 따라 옮기고, 옆으로 돌면 머리 테두리에서 잘림, 등을 보이면 안 보임
     const k = hr / 0.21, er = 0.058 * k;
@@ -120,11 +159,16 @@ export async function start(store) {
       if (c < -0.05) continue;
       const ex = x + nx * hr * 0.9, ey = hy - nu * hr + nz * hr * TILT * 0.5 - (1 - Math.max(0, c)) * hr * 0.12;
       g.globalAlpha = Math.max(0, Math.min(1, (c + 0.05) * 5));
-      g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
-      g.beginPath(); g.arc(ex - er * 0.36, ey - er * 0.38, er * 0.3, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
+      if (E?.mark === 'laugh') { g.beginPath(); g.arc(ex, ey + er * 0.4, er * 0.9, Math.PI * 1.1, Math.PI * 1.9); g.lineWidth = er * 0.55; g.lineCap = 'round'; g.strokeStyle = '#111'; g.stroke(); } // 웃는 눈 ^ ^
+      else {
+        g.beginPath(); g.arc(ex, ey, er, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
+        g.beginPath(); g.arc(ex - er * 0.36, ey - er * 0.38, er * 0.3, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fill();
+      }
+      if (E?.mark === 'tears') { const t = performance.now() / 1000; g.fillStyle = '#5fb8ff'; for (let i = 0; i < 3; i++) { const q = (t * 1.4 + i / 3 + (sd > 0 ? 0.17 : 0)) % 1; g.globalAlpha *= 1; g.beginPath(); g.ellipse(ex + sd * er * 0.4, ey + er + q * hr * 1.2, er * 0.35, er * 0.5, 0, 0, Math.PI * 2); g.fill(); } }
       g.globalAlpha = 1;
     }
     g.restore();
+    if (E?.mark === 'heart') { const k = 1 + Math.sin(performance.now() / 160) * 0.12; heart(g, x, hy - hr - 0.2 * U, 0.09 * U * k, '#ff5d8f'); }
     return hy - hr - 9;
   }
   // 이름·말풍선: 모든 그림 위에(나무 뒤에 있어도 보이게)
@@ -169,6 +213,9 @@ export async function start(store) {
       o.name = r.name || 'Guest';
       o.sit = r.sit || null;
       o.gp = r.gp || 0; o.ah = r.ah || 0; o.sa = r.sa || 0; o.bk = r.bk ?? null; o.sr = r.sr || 0;
+      const wt = r.wt || 0; if (wt && wt !== o.wt) { const m = park.toM(o.x, o.z); fx.splash(m.x, m.z, wt === 1 ? 1 : 0.6); sound.splash(m, wt === 1 ? 1 : 0.6); } o.wt = wt;
+      if (r.sh && !o.sh) { const m = park.toM(o.x, o.z); sound.shake(m); } o.sh = r.sh || 0; o.wet = r.wet || 0; o.hdv = r.hd || null;
+      if ((r.em || null) !== (o.em || null)) { o.em = r.em || null; o.emT = 0; o.clap = 0; } else if (o.em) o.emT += dt;
       if (o.gp === 3) o.spin = (o.spin || 0) + dt * 10;
       others.set(uid, o);
     }
@@ -180,8 +227,13 @@ export async function start(store) {
   const KEYMAP = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
   addEventListener('keydown', (e) => {
     if (!entered || e.target.closest?.('input,textarea')) return;
-    if (e.code === 'Enter') { e.preventDefault(); chat.toggle(); keys.clear(); return; }
+    if (e.code === 'Enter') { e.preventDefault(); wheel.close(); chat.toggle(); keys.clear(); return; }
     if (chat?.open) return;
+    if (wheel.key(e.code)) { e.preventDefault(); return; }
+    if (e.code === 'Escape' && mini.mode === 2) { mini.close(); return; }
+    if (e.code === 'KeyE' && !e.repeat) return openWheel('emote');
+    if (e.code === 'KeyR' && !e.repeat) return openWheel('dance');
+    if (e.code === 'KeyN' && !e.repeat) return mini.cycle();
     if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); }
     else if (e.code === 'KeyM' && !e.repeat) toggleMic();
     else if (e.code === 'KeyF' && !e.repeat) toggleFull();
@@ -191,11 +243,18 @@ export async function start(store) {
   addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
   addEventListener('blur', () => keys.clear());
   // 터치·마우스 끌기: 누른 자리에서 끈 방향으로 이동(간단한 조이스틱)
+  // 짧게 누르고 떼면(거의 안 끌었으면) 클릭 동작: 과일 줍기·던지기, 고양이 쓰다듬기, 나무 Hit
   let drag = null;
-  cv.addEventListener('pointerdown', (e) => { if (!entered) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; } });
-  const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
+  cv.addEventListener('pointerdown', (e) => { if (!entered) return; wheel.close(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, t: performance.now(), far: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => { if (drag && e.pointerId === drag.id) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; drag.far = Math.max(drag.far, Math.hypot(drag.dx, drag.dy)); } });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (e.type === 'pointerup' && d.far < 10) click(e.clientX, e.clientY, (performance.now() - d.t) / 1000);
+  };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  // 화면 점 → 땅 위 m
+  const screenM = (cx, cy) => park.toM(cam.x - VW / 2 + cx / ZOOM, (cam.z - VH / 2 + cy / ZOOM) / K);
 
   // ── 앉기·그네·자전거·땅에 앉기/눕기·점프 ──
   // Shift: 가까운(1.6m) 빈 벤치 자리·책상 의자·그네 자리·자전거 중 가장 가까운 것. 없으면 땅에 앉기 → 눕기 → 앉기. Space: 일어나기·점프
@@ -203,7 +262,8 @@ export async function start(store) {
   const mPos = () => park.toM(P.x, P.z);
   const setM = (x, z) => { const p = park.toPx(x, z); P.x = p.x; P.z = p.z; };
   function toggleSit() {
-    if (!entered || P.fly || P.gp === 4) return;
+    if (!entered || P.fly || P.gp === 4 || P.water) return;
+    if (P.hd && bite()) return; // 과일을 들고 있으면 먹기
     if (P.bike != null) return getOffBike();
     if (P.sit) return standUp();
     if (P.gp === 1) { P.gp = 2; return; }
@@ -240,8 +300,60 @@ export async function start(store) {
     const px = -Math.sin(b.h), pz = Math.cos(b.h);
     for (const k of [0.75, -0.75, 1.1, -1.1]) { const x = b.x + px * k, z = b.z + pz * k; if (!park.blocked(x, z)) return setM(x, z); }
   }
+  // ── 이모트·댄스·클릭 동작 ──
+  function openWheel(kind) {
+    if (!entered || P.fly || P.gp === 4 || P.bike != null || P.water || (P.sit && play.isSwingSeat(P.sit))) return;
+    wheel.open(kind, (k) => startEm(k, true));
+  }
+  function startEm(k, face) { P.em = k; P.emT = 0; P.clap = 0; if (face && !P.sit) P.ry = Math.PI / 2; } // 카메라 쪽을 보고
+  const faceTo = (x, z) => { const m = mPos(); if (Math.hypot(x - m.x, z - m.z) > 0.05) P.ry = Math.atan2(z - m.z, x - m.x); };
+  function click(cx, cy, held) {
+    if (!entered || P.fly || P.gp === 4 || P.bike != null || P.water) return;
+    const m = mPos(), c = screenM(cx, cy);
+    if (P.hd) { // 던지기: 누른 쪽으로, 오래 누를수록 멀리
+      let dx = c.x - m.x, dz = c.z - m.z, l = Math.hypot(dx, dz); if (l < 0.3) { dx = Math.cos(P.ry); dz = Math.sin(P.ry); l = 1; }
+      dx /= l; dz /= l; P.ry = Math.atan2(dz, dx);
+      fruit.throwIt(P.hd, m.x, m.z, dx, dz, Math.min(1, held / 0.9)); P.hd = null; P.bites = 0; startEm('throw'); return;
+    }
+    const f = fruit.nearFruit(m.x, m.z); if (f) { faceTo(f.x, f.z); P.hd = fruit.pick(f); P.bites = 0; startEm('hit'); return; }
+    const cat = cats.near(m.x, m.z);
+    if (cat) { const at = Date.now(); cats.pet(cat.i, me.uid, at); net?.broadcast({ t: 'cat', i: cat.i, at }); faceTo(cat.x, cat.z); if (!P.sit) P.gp = 1; startEm('pet'); return; }
+    const ti = fruit.nearTree(m.x, m.z);
+    if (ti >= 0) { const t = D.trees[ti]; faceTo(t.x, t.z); fruit.hitTree(ti, true); startEm('hit'); }
+  }
+  // 들고 있는 과일 한 입(Shift). 솔방울은 못 먹음
+  function bite() {
+    if (!P.hd || P.hd === 'cone') return false;
+    P.bites++; startEm('eat'); sound.crunch(mPos());
+    if (P.bites >= 3) { P.hd = null; P.bites = 0; }
+    return true;
+  }
+  // 물: 점프로 연못·분수에 들어가고(수영·분수 안), 물가에서 Space 로 나옴. 나오면 털기
+  function settle() {
+    const m = mPos();
+    if (park.inPond(m.x, m.z)) return enterWater('pond');
+    if (park.inFount(m.x, m.z)) return enterWater('fnt');
+    if (!park.blocked(m.x, m.z)) return;
+    const f = park.fountain, dF = Math.hypot(m.x - f.x, m.z - f.z);
+    if (dF < f.rim + 0.5) { if (dF < f.rIn) { const k = (f.rIn - 0.5) / (dF || 1); setM(f.x + (m.x - f.x) * k, f.z + (m.z - f.z) * k); return enterWater('fnt'); } const q = park.shoreOut(m.x, m.z, 'fnt'); return setM(q.x, q.z); }
+    const q = park.shoreOut(m.x, m.z, 'pond'); setM(q.x, q.z);
+  }
+  function enterWater(w) {
+    if (P.water === w) return;
+    P.water = w; P.wet = 1; P.em = null; P.gp = 0; const m = mPos();
+    fx.splash(m.x, m.z, w === 'pond' ? 1 : 0.6); sound.splash(m, w === 'pond' ? 1 : 0.6);
+    if (P.hd) { fruit.throwIt(P.hd, m.x, m.z, Math.cos(P.ry), Math.sin(P.ry), 0); P.hd = null; } // 물에 들어가면 놓침
+  }
+  function leaveWater() {
+    const m = mPos(), w = P.water;
+    if (w === 'pond' && park.shoreDist(m.x, m.z, w) > 1.6) return; // 연못은 물가에서만(분수는 어디서나)
+    const q = park.shoreOut(m.x, m.z, w), T = 0.75, vy = 4.2;
+    P.water = null; P.ry = Math.atan2(q.z - m.z, q.x - m.x);
+    startFly({ vx: (q.x - m.x) / T, vz: (q.z - m.z) / T, vy: vy - 0.2, h: 0.05, soft: true });
+  }
   function jump() {
     if (!entered || P.fly || P.gp === 4) return;
+    if (P.water) return leaveWater();
     if (P.sit) return standUp();
     if (P.gp === 1 || P.gp === 2) { P.gp = 0; return; }
     if (P.bike != null) return;
@@ -252,12 +364,12 @@ export async function start(store) {
   function flyStep(dt) {
     const f = P.fly;
     f.vy -= 9.8 * dt; f.y += f.vy * dt; P.spin += dt * (f.soft ? 0 : 10);
-    const a = mPos(), b = park.step(a.x, a.z, f.vx * dt, f.vz * dt);
+    const a = mPos(), b = park.step(a.x, a.z, f.vx * dt, f.vz * dt, 'air');
     if (Math.hypot(b.x - a.x, b.z - a.z) < Math.hypot(f.vx, f.vz) * dt * 0.5) { f.vx *= -0.3; f.vz *= -0.3; }
     setM(b.x, b.z); P.ah = Math.max(0, f.y); P.moving = false;
     if (f.y <= 0) {
       if (!f.soft && !f.b && f.vy < -3) { f.b = 1; f.vy = -f.vy * 0.35; f.y = 0.01; f.vx *= 0.5; f.vz *= 0.5; }
-      else { P.fly = null; P.ah = 0; P.spin = 0; if (f.soft) P.gp = 0; else { P.gp = 4; P.downT = 4.5; } }
+      else { P.fly = null; P.ah = 0; P.spin = 0; if (f.soft) P.gp = 0; else { P.gp = 4; P.downT = 4.5; } landed(); }
     }
   }
   // 입력: 키보드 + 끌기(조이스틱). {dx, dz, k}
@@ -281,23 +393,34 @@ export async function start(store) {
     setM(b.x, b.z); P.moving = P.v > 0.3;
   }
 
+  // 땅에 닿았을 때: 물에 떨어졌으면 들어가고, 젖은 채 땅이면 털기
+  function landed() {
+    settle();
+    if (!P.water && P.wet && P.shakeT <= 0) { P.shakeT = 1.2; sound.shake(mPos()); }
+  }
   function move(dt) {
     P.moving = false;
+    if (P.em) { P.emT += dt; if (P.emT > emoteLen(P.em)) { if (P.em === 'pet' && P.gp === 1) P.gp = 0; P.em = null; } }
     if (P.fly) return flyStep(dt);
     if (P.gp === 4) { P.downT -= dt; if (P.downT <= 0) P.gp = 0; return; }
     const inp = readInput();
     if (P.bike != null) return bikeStep(dt, inp);
     if (P.sit && play.isSwingSeat(P.sit)) { P.sa = play.myAngle(P.sit); return; } // W/S 는 그네(frame 의 updateSwings)
     const m = Math.hypot(inp.dx, inp.dz);
+    if (P.shakeT > 0) { P.shakeT -= dt; if (P.shakeT <= 0) { P.wet = 0; } else if (Math.random() < 0.5) { const q = mPos(); fx.drops(q.x, q.z, 1, 2, 2.4); } }
     if (m > 0) {
       if (P.sit) standUp(); // 움직이면 일어남
       P.gp = 0;
-      const dx = inp.dx / m, dz = inp.dz / m;
-      const a = mPos(), b = park.step(a.x, a.z, (dx * SPEED * inp.k * dt) / S, (dz * SPEED * inp.k * dt) / S);
+      if (P.em && !isAct(P.em)) P.em = null; // 이모트·댄스는 움직이면 끝
+      if (P.em === 'pet') P.em = null;
+      const dx = inp.dx / m, dz = inp.dz / m, sp = SPEED * inp.k * (P.water === 'pond' ? 0.55 : P.water === 'fnt' ? 0.6 : 1);
+      const mode = P.water || (P.ah > 0 ? 'air' : undefined);
+      const a = mPos(), b = park.step(a.x, a.z, (dx * sp * dt) / S, (dz * sp * dt) / S, mode);
       setM(b.x, b.z); P.moving = true;
       P.ry = Math.atan2(dz, dx); P.walk += dt;
+      if (P.water && Math.random() < dt * 4) fx.ring(b.x, b.z, 0.3, 0.9);
     }
-    if (P.ah > 0) { P.vy -= 14 * dt; P.ah = Math.max(0, P.ah + P.vy * dt); if (P.ah === 0) P.vy = 0; } // 점프
+    if (P.ah > 0) { P.vy -= 14 * dt; P.ah = Math.max(0, P.ah + P.vy * dt); if (P.ah === 0) { P.vy = 0; landed(); } } // 점프
   }
 
   // ── 버튼 ──
@@ -322,6 +445,9 @@ export async function start(store) {
   $('chatBtn').addEventListener('click', () => { if (entered) chat.toggle(); });
   $('sitBtn').addEventListener('click', () => toggleSit());
   $('jumpBtn').addEventListener('click', () => jump());
+  $('emoBtn').addEventListener('click', () => openWheel('emote'));
+  $('danceBtn').addEventListener('click', () => openWheel('dance'));
+  $('mapBtn').addEventListener('click', () => { if (entered) mini.cycle(); });
   document.addEventListener('fullscreenchange', () => fsBtn.classList.toggle('on', !!document.fullscreenElement));
 
   // ── 입장 카드 ──
@@ -342,7 +468,7 @@ export async function start(store) {
     if (!nm && me.guest) { lobby.querySelector('.card').classList.remove('shake'); void lobby.offsetWidth; lobby.querySelector('.card').classList.add('shake'); nameIn.focus(); return; }
     if (nm) { me.name = nm; try { localStorage.setItem('lw.name', nm); } catch {} }
     entered = true; lobby.hidden = true; nameIn.blur();
-    net = createNet({ store, getState: () => P });
+    net = createNet({ store, getState: () => P, onMessage });
     chat = createChat({
       root: $('chat'), store,
       onNew: (m) => { if (m.uid) bubbles.set(m.uid, { text: m.text, until: performance.now() + BUBBLE_MS }); },
@@ -355,7 +481,34 @@ export async function start(store) {
     store.visitStart(me.name);
     setInterval(() => store.visitTouch(), 60000);
     document.addEventListener('visibilitychange', () => { if (document.hidden) store.visitTouch(); });
-    window.__lw = { P, get net() { return net; }, others, bubbles, park, play, D, toggleSit, jump };
+    window.__lw = { P, get net() { return net; }, others, bubbles, park, play, D, toggleSit, jump, fruit, cats, mini };
+  }
+
+  // P2P 이벤트: 나무 흔들기·과일·고양이 쓰다듬기
+  function onMessage(uid, m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'tree' || m.t === 'fr') fruit.onMsg(m);
+    else if (m.t === 'cat') { const now = Date.now(); cats.pet(m.i | 0, uid, clamp(+m.at || now, now - 5000, now)); }
+  }
+  // 왼쪽 위 접속자 목록(나 + 지금 공원에 있는 사람, 6명 + "+N more", 누르면 다 펼침)
+  const peopleEl = $('people'); let peopleOpen = false, peopleKey = '';
+  peopleEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); peopleOpen = !peopleOpen; peopleKey = ''; paintPeople(); });
+  function paintPeople() {
+    if (!entered) return;
+    const names = [...others.values()].map((o) => o.name || 'Guest').sort((a, b) => a.localeCompare(b));
+    const all = [{ n: me.name, me: true }, ...names.map((n) => ({ n }))], max = peopleOpen ? 200 : 6;
+    const key = all.map((p) => p.n).join('|') + peopleOpen;
+    if (key === peopleKey) return; peopleKey = key;
+    const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    peopleEl.innerHTML = `<div class="pp-h"><i></i>Online ${all.length}</div>` + all.slice(0, max).map((p) => `<div class="pp-r${p.me ? ' me' : ''}"><span class="pp-f"></span>${esc(p.n)}</div>`).join('')
+      + (all.length > max ? `<div class="pp-more">+${all.length - max} more…</div>` : '');
+    peopleEl.hidden = false;
+  }
+  setInterval(paintPeople, 500);
+  // 이모트 소리(박수 짝·흐느낌): 나와 남 모두, 지난 박자를 세어 한 번씩
+  function emSound(o, m) {
+    if (o.em === 'clap') { const i = Math.floor((o.emT || 0) / 0.52); if (i > (o.clap || 0)) { o.clap = i; sound.clap(m); } }
+    else if (o.em === 'cry') { const i = Math.floor((o.emT || 0) / 1.6) + 1; if (i > (o.clap || 0)) { o.clap = i; sound.sob(m); } }
   }
 
   // ── 루프 ──
@@ -381,11 +534,20 @@ export async function start(store) {
       play.updateBikes(dt, riders, P.bike != null ? { id: P.bike, x: mm.x, z: mm.z, h: P.ry, steer: P.steer, uid: me.uid } : null);
     }
     if (net) net.mixAudio(P.x, P.z);
+    const myM = mPos(); sound.listen(myM.x, myM.z);
+    fruit.update(dt); fx.update(dt);
+    cats.update(dt, (uid) => (uid === me.uid ? (entered ? myM : null) : others.has(uid) ? park.toM(others.get(uid).x, others.get(uid).z) : null));
+    for (const o of [P, ...others.values()]) {
+      if (o.em) emSound(o, park.toM(o.x, o.z));
+      if (o === P && !entered) continue;
+      if ((o === P ? P.wet && !P.water && P.shakeT <= 0 : o.wet && !o.wt && !o.sh) && Math.random() < dt * 3) { const q = park.toM(o.x, o.z); fx.drip(q.x, q.z, 0.9 + Math.random() * 0.6); }
+    }
     const lvl = net ? net.level : 0;
     P.talk += (lvl - P.talk) * (lvl > P.talk ? 0.35 : 0.12);
     g.setTransform(dpr * ZOOM, 0, 0, dpr * ZOOM, 0, 0);
     const ox = cam.x - VW / 2, oz = cam.z - VH / 2;
     park.draw(g, ox, oz, VW, VH, ZOOM, dpr);
+    fx.drawGround(g, ox, oz);
     // 내가 채팅창 뒤에 있으면 창을 흐리게(맵 왼쪽 위 구석)
     if (entered && !chat.open) { const sx = (P.x - ox) * ZOOM, sz = (P.z * K - oz) * ZOOM, r = chatEl.getBoundingClientRect(); chatEl.classList.toggle('under', sx > r.left - 30 && sx < r.right + 30 && sz - 110 * ZOOM < r.bottom && sz > r.top); }
     // 사람과 세운 그림(나무·가스등·벤치…)을 앞뒤(z) 순서로: 아래(z 큰) 것이 앞에
@@ -398,6 +560,8 @@ export async function start(store) {
       const o = p.o;
       if (o.x < ox - 200 || o.x > ox + VW + 200 || o.z * K < oz - 100 || o.z * K > oz + VH + 250) continue;
       let X = o.x, Z = o.z, key = o.z + 0.01;
+      if (o === P) { o.wt = P.water === 'pond' ? 1 : P.water === 'fnt' ? 2 : 0; o.sh = P.shakeT > 0 ? 1 : 0; o.hdv = P.hd ? P.hd + (P.bites || '') : null; }
+      if (o.wt === 2 && fntItem) key = o.z >= fntItem.zp ? fntItem.zp + 0.5 + (o.z - fntItem.zp) * 0.001 : fntItem.zp - 0.5; // 분수 안: 앞쪽(남)이면 수반 위에, 뒤쪽이면 기둥 뒤에
       o.seatH = 0; o.ride = null;
       const bk = o === P ? P.bike : o.bk;
       if (o.sit && play.isSwingSeat(o.sit)) { // 그네: 지금 흔들리는 자리
@@ -408,6 +572,8 @@ export async function start(store) {
       list.push({ z: key, p, X, Z });
     }
     for (const it of play.items(ox, oz, VW, VH)) list.push({ z: it.zp, dyn: it });
+    for (const it of fruit.items(ox, oz, VW, VH)) list.push({ z: it.zp, dyn: it });
+    for (const it of cats.items(ox, oz, VW, VH)) list.push({ z: it.zp, dyn: it });
     const spr = park.sprites(ox, oz, VW, VH);
     const myHead = entered ? { x: P.x, y: P.z * K - 40 } : null;
     for (const it of spr) list.push({ z: it.zp, it });
@@ -415,7 +581,7 @@ export async function start(store) {
     const drawn = [];
     for (const e of list) {
       if (e.dyn) { e.dyn.draw(g); continue; }
-      if (e.it) { park.drawSprite(g, e.it, ox, oz, myHead && e.it.zp > P.z && park.covers(e.it, myHead.x, myHead.y) ? 0.35 : 1); continue; }
+      if (e.it) { park.drawSprite(g, e.it, ox, oz, myHead && e.it.zp > P.z && park.covers(e.it, myHead.x, myHead.y) ? 0.35 : 1, e.it.tree != null ? fruit.sway(e.it.tree) : 0); continue; }
       const { uid, o } = e.p;
       const b = bubbles.get(uid);
       o.bubble = b && b.until > pnow ? b.text : null;
@@ -423,7 +589,10 @@ export async function start(store) {
       drawChar(e.X - ox, e.Z * K - oz, o);
       drawn.push(o);
     }
+    fx.draw(g, ox, oz);
+    sky.draw(g, ox, oz, VW, VH);
     for (const o of drawn) drawLabel(o);
+    if (entered) mini.draw({ x: myM.x, z: myM.z, h: P.ry }, [...others.values()].map((o) => { const q = park.toM(o.x, o.z); return { x: q.x, z: q.z, name: o.name }; }));
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

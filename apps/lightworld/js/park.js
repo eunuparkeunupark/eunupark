@@ -523,10 +523,10 @@ export function createPark(D) {
   const items = [];
   const add = (x, z, key, box, paint, extra) => items.push({ x, z, zp: (z - P.z0 + PAD) * S, key, box, paint, ...extra });
   const tall = (h) => -h * HK - 0.3;
-  for (const t of D.trees) {
+  D.trees.forEach((t, ti) => {
     const T = TOPS[t.k] || TOPS.oak, k = Math.round((t.r / T.r) * 10) / 10, v = seedOf(t.x, t.z) % 3, r = T.r * k * (t.k === 'poplar' ? 1.1 : 1);
-    add(t.x, t.z, `t${t.k}${k}${v}`, [-r - 0.4, tall(T.top * k) - 0.4, r + 0.4, 0.5], (g) => paintTree(g, t.k, k, 99 + v * 17), { fade: [-r, tall(T.top * k), r, -T.bot * k * HK * 0.6] });
-  }
+    add(t.x, t.z, `t${t.k}${k}${v}`, [-r - 0.4, tall(T.top * k) - 0.4, r + 0.4, 0.5], (g) => paintTree(g, t.k, k, 99 + v * 17), { fade: [-r, tall(T.top * k), r, -T.bot * k * HK * 0.6], tree: ti, top: T.top * k });
+  });
   for (const l of D.lamps) add(l.x, l.z, 'lamp', [-1, tall(4.3), 1, 0.3], paintLamp);
   for (const b of D.benches) { const { q, ry } = qRy(b.ry); b.chair ? add(b.x, b.z, 'c' + q, [-0.5, tall(1) - 0.3, 0.5, 0.5], (g) => paintChair(g, ry)) : add(b.x, b.z, 'b' + q, [-1.6, tall(1) - 1.2, 1.6, 1.2], (g) => paintBench(g, ry)); }
   for (const d of D.desks) add(d.x, d.z, 'desk', [-1.2, tall(0.85) - 0.8, 1.2, 0.9], paintDesk);
@@ -588,10 +588,13 @@ export function createPark(D) {
     return out;
   }
   // 한 장 그리기(g 는 main 의 변환: 맵 px × ZOOM × dpr). alpha 는 뒤에 사람이 있으면 흐리게
-  function drawSprite(g, it, ox, oy, alpha = 1) {
+  // sway: 나무를 흔들 때 위쪽을 좌우로 미는 정도(m)
+  function drawSprite(g, it, ox, oy, alpha = 1, sway = 0) {
     const c = canvasOf(it), [l, t, r, b] = it.box, X = (it.x - P.x0 + PAD) * S - ox, Y = it.zp * K - oy;
     if (alpha < 1) g.globalAlpha = alpha;
-    g.drawImage(c, X + l * S, Y + t * S, (r - l) * S, (b - t) * S);
+    if (sway) { // 밑동은 그대로 두고 위로 갈수록 옆으로 기울임
+      g.save(); g.translate(X, Y); g.transform(1, 0, -sway / Math.max(1, -t), 1, 0, 0); g.drawImage(c, l * S, t * S, (r - l) * S, (b - t) * S); g.restore();
+    } else g.drawImage(c, X + l * S, Y + t * S, (r - l) * S, (b - t) * S);
     if (alpha < 1) g.globalAlpha = 1;
   }
   // 이 그림이 화면 점(맵 px: sx, 눌린 sy)을 가리나(잎 부분)
@@ -608,22 +611,33 @@ export function createPark(D) {
   const GRID = 8, grid = new Map(); // 원을 칸으로 묶어 가까운 것만 본다
   for (const c of solids) { const k = Math.floor(c.x / GRID) + ',' + Math.floor(c.z / GRID); (grid.get(k) || grid.set(k, []).get(k)).push(c); }
   const pond = D.pond, fnt = D.fountain;
-  function blocked(x, z) {
+  // 물: 연못 물 안(타원, 0 가운데 · 1 물가), 분수 수반 안
+  const pondE = (x, z, m = 0) => ((x - pond.x) / (pond.rx + m)) ** 2 + ((z - pond.z) / (pond.rz + m)) ** 2;
+  const inPond = (x, z) => pondE(x, z, -BODY_R) < 1;
+  const fntD = (x, z) => Math.hypot(x - fnt.x, z - fnt.z);
+  const inFount = (x, z) => { const d = fntD(x, z); return d < fnt.rIn - BODY_R && d > fnt.pillar + BODY_R; };
+  // mode: undefined 걷기 · 'cat' 고양이 · 'pond' 연못 안에서 수영(물 밖으로 못 나감) · 'fnt' 분수 안 · 'air' 점프 중(연못·분수 테두리를 넘을 수 있음)
+  function blocked(x, z, mode) {
+    if (mode === 'pond') return !inPond(x, z);
+    if (mode === 'fnt') return !inFount(x, z);
     if (x < P.x0 - PAD + BODY_R || x > P.x1 + PAD - BODY_R || z < P.z0 - PAD + BODY_R || z > P.z1 + PAD - BODY_R) return true;
-    if (Math.hypot(x - fnt.x, z - fnt.z) < fnt.rim + BODY_R) return true;
-    const ex = (x - pond.x) / (pond.rx + pond.rim * 0.5 + BODY_R), ez = (z - pond.z) / (pond.rz + pond.rim * 0.5 + BODY_R); if (ex * ex + ez * ez < 1) return true;
+    if (mode !== 'air') {
+      if (fntD(x, z) < fnt.rim + BODY_R) return true;
+      if (pondE(x, z, pond.rim * 0.5 + BODY_R) < 1) return true;
+    } else if (fntD(x, z) < fnt.pillar + BODY_R) return true;
     for (const r of rects) if (x > r.x0 - BODY_R && x < r.x1 + BODY_R && z > r.z0 - BODY_R && z < r.z1 + BODY_R) return true;
+    if (mode === 'cat') return false; // 고양이: 물·울타리만 막힘(벤치·나무 사이로 빠져나감)
     const gi = Math.floor(x / GRID), gj = Math.floor(z / GRID);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = grid.get(gi + a + ',' + (gj + b)); if (l) for (const c of l) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + BODY_R) ** 2) return true; }
     return false;
   }
   // (x, z) 에서 (dx, dz) 만큼 움직이기: 작게 나눠 축마다 막히면 그 축만 멈춤(벽을 따라 미끄러짐)
-  function step(x, z, dx, dz) {
+  function step(x, z, dx, dz, mode) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1));
     for (let i = 0; i < n; i++) {
       const sx = dx / n, sz = dz / n;
-      if (!blocked(x + sx, z + sz)) { x += sx; z += sz; continue; }
-      if (sx && !blocked(x + sx, z)) x += sx; else if (sz && !blocked(x, z + sz)) z += sz;
+      if (!blocked(x + sx, z + sz, mode)) { x += sx; z += sz; continue; }
+      if (sx && !blocked(x + sx, z, mode)) x += sx; else if (sz && !blocked(x, z + sz, mode)) z += sz;
     }
     return { x, z };
   }
@@ -632,5 +646,25 @@ export function createPark(D) {
   const seats = [], seatMap = new Map();
   for (const b of D.benches) for (const s of b.seats) { const o = { id: s.id, x: s.x, z: s.z, fx: Math.sin(b.ry), fz: Math.cos(b.ry), chair: b.chair, h: (b.chair ? 0.48 : 0.47) * HK * S }; seats.push(o); seatMap.set(o.id, o); }
 
-  return { MAP_W, MAP_H, toPx, toM, draw, sprites, drawSprite, covers, step, blocked, seats, seatMap, spawn: D.notice.spawn };
+  // 미니맵용: 공원 바닥 전체를 sc(1m 당 px) 로 그린 캔버스(세로는 게임과 같이 K 로 눌림) + 나무 수관
+  function miniMap(sc) {
+    const w = MAP_W / S, h = MAP_H / S, c = document.createElement('canvas'); c.width = Math.ceil(w * sc); c.height = Math.ceil(h * sc * K);
+    const x = c.getContext('2d'); x.setTransform(sc, 0, 0, sc * K, (PAD - P.x0) * sc, (PAD - P.z0) * sc * K);
+    pats = null; drawGround(x, P.x0 - PAD, P.z0 - PAD, P.x1 + PAD, P.z1 + PAD); pats = null; tiles.clear();
+    const TC = { oak: '#2f6a2c', elm: '#367530', poplar: '#4b8236', pine: '#1f5132', round: '#336f2e', birch: '#5d8f3a', maple: '#c4562a', cherry: '#e58fae' };
+    for (const t of D.trees) { circle(x, t.x + 0.4, t.z + 0.5, Math.max(1.2, t.r * 0.9), 'rgba(0,0,0,.18)'); circle(x, t.x, t.z, Math.max(1.2, t.r * 0.9), TC[t.k] || '#2f6a2c'); }
+    return c;
+  }
+  // 물가 가장 가까운 바깥 자리(연못·분수에서 나올 때 뛰어 갈 곳)
+  function shoreOut(x, z, which) {
+    if (which === 'fnt') { const d = fntD(x, z) || 1, k = (fnt.rim + BODY_R + 0.5) / d; return { x: fnt.x + (x - fnt.x) * k, z: fnt.z + (z - fnt.z) * k }; }
+    const a = Math.atan2((z - pond.z) / pond.rz, (x - pond.x) / pond.rx);
+    for (let m = 0.9; m < 4; m += 0.3) { const q = { x: pond.x + Math.cos(a) * (pond.rx + pond.rim + m), z: pond.z + Math.sin(a) * (pond.rz + pond.rim + m) }; if (!blocked(q.x, q.z)) return q; }
+    return { x: pond.x + Math.cos(a) * (pond.rx + pond.rim + 1.5), z: pond.z + Math.sin(a) * (pond.rz + pond.rim + 1.5) };
+  }
+  // 물가까지 거리(m, 물 안에서): 연못은 타원이라 대략
+  const shoreDist = (x, z, which) => which === 'fnt' ? fnt.rIn - fntD(x, z) : (1 - Math.sqrt(pondE(x, z))) * Math.min(pond.rx, pond.rz);
+  const treeItems = items.filter((it) => it.tree != null);
+
+  return { MAP_W, MAP_H, toPx, toM, draw, sprites, drawSprite, covers, step, blocked, seats, seatMap, spawn: D.notice.spawn, inPond, inFount, shoreOut, shoreDist, miniMap, treeItems, fountain: fnt };
 }

@@ -154,6 +154,20 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.keyboard.down('w'); await page.waitForTimeout(800); await page.keyboard.up('w'); const v = await page.evaluate(() => window.__lw.P.v);
     await page.keyboard.press('Shift'); await page.waitForTimeout(150); const off = await page.evaluate(() => window.__lw.P.bike);
     rec('L13 자전거 옆 Shift 면 타고, W 로 달리고, Shift 로 내림', bk === 3 && v > 1 && off == null, { bk, v, off });
+    // 왼쪽 위 접속자 목록·왼쪽 아래 채팅
+    const ui = await page.evaluate(() => { const p = document.getElementById('people'), c = document.getElementById('chat').getBoundingClientRect(); return { txt: p.hidden ? '' : p.textContent, top: p.getBoundingClientRect().top, chatBottom: innerHeight - c.bottom }; });
+    rec('L14 왼쪽 위에 Online 목록(내 이름), 채팅은 왼쪽 아래', /Online \d/.test(ui.txt) && ui.top < 40 && ui.chatBottom < 40, ui);
+    // 이모트: E → 1 = 손 인사, 움직이면 끝
+    await page.keyboard.press('e'); await page.keyboard.press('1'); await page.waitForTimeout(100); const em = await page.evaluate(() => window.__lw.P.em);
+    await page.keyboard.press('r'); await page.keyboard.press('3'); await page.waitForTimeout(100); const dn = await page.evaluate(() => window.__lw.P.em);
+    await page.keyboard.down('a'); await page.waitForTimeout(200); await page.keyboard.up('a'); const em2 = await page.evaluate(() => window.__lw.P.em);
+    rec('L15 E·숫자로 이모트, R·숫자로 댄스, 움직이면 끝', em === 'wave' && dn === 'robot' && em2 === null, { em, dn, em2 });
+    // 연못: 물가에서 물 쪽으로 점프하면 수영, Space 로 나오면 털기
+    await page.evaluate(() => { const q = window.__lw.D.pond, P = window.__lw.P; Object.assign(P, window.__lw.park.toPx(q.x, q.z + q.rz + q.rim + 0.9)); P.ry = -Math.PI / 2; });
+    await page.keyboard.down('w'); await page.keyboard.press(' '); await page.waitForTimeout(900); await page.keyboard.up('w'); const sw1 = await page.evaluate(() => window.__lw.P.water);
+    await page.keyboard.down('s'); await page.waitForTimeout(1500); await page.keyboard.up('s');
+    await page.keyboard.press(' '); await page.waitForTimeout(1000); const sw2 = await page.evaluate(() => [window.__lw.P.water, window.__lw.P.shakeT > 0]);
+    rec('L16 연못에 점프해 들어가 수영, 물가에서 Space 로 나와 털기', sw1 === 'pond' && sw2[0] === null && sw2[1], { sw1, sw2 });
     await signOut(page);
     for (const end = Date.now() + 20000; Date.now() < end;) { if (reqs.includes('POST /api/logout') && await page.evaluate(() => !!window.__lwReady).catch(() => false)) break; await page.waitForTimeout(400); }
     await page.waitForTimeout(1500);
