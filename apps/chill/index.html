@@ -44,6 +44,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .t-head{position:absolute;left:calc(var(--tw,240px) * .06);top:calc(var(--tw,240px) * .055);right:56px;display:flex;align-items:center;gap:6px;min-width:0}
 .t-head b{font-weight:400;font-size:clamp(12px,calc(var(--tw,240px) * .036),18px);color:#bbb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.vid .t-head b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.t-q{display:none;flex:none;width:clamp(8px,calc(var(--tw,240px) * .03),13px);aspect-ratio:1;border-radius:50%;margin-left:-1px}
+.t-q.q0,.t-q.q1,.t-q.q2{display:block}
+.t-q.q2{background:#22b14c}.t-q.q1{background:#f2c200}.t-q.q0{background:#e03131}
+.tile.vid .t-q{box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .crown{width:clamp(14px,calc(var(--tw,240px) * .045),22px);height:auto;fill:#bfbfbf;flex:none}
 .t-mute{position:absolute;right:calc(var(--tw,240px) * .065);top:calc(var(--tw,240px) * .055);width:clamp(18px,calc(var(--tw,240px) * .065),30px);color:#bfbfbf}
 .tile.vid .t-mute{color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
@@ -511,7 +515,7 @@ async function boot(cfg) {
   });
   gate.hide();
   const [{ start }, { fireStore }] = await Promise.all([appMod, import('./js/store-fire.js')]);
-  start(fireStore(F, db, me));
+  start(fireStore(F, db, me, () => auth.currentUser ? auth.currentUser.getIdToken() : ''));
   // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침(손님은 로그인했을 때만)
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;

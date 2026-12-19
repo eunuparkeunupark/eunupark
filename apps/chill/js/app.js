@@ -131,7 +131,7 @@ function room(store, rid) {
       if (P.c === P.n) { parts.delete(m.id); gotShare({ id: m.id, by: uid, kind: 'photo', at: m.at || 0, url: P.got.join('') }); }
       return;
     }
-    if (m.t === 'cdc') { onClipData(uid, m); return; }
+    if (m.t === 'cdc' || m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
     if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
     if (m.t === 'open') resendShare(uid);
@@ -341,7 +341,7 @@ function room(store, rid) {
       const key = [nameOf(u), photoOf(u), u === own, mic].join('|');
       if (t.key !== key) {
         t.key = key;
-        t.el.querySelector('.t-head').innerHTML = `${avatarHTML(u, 'sm')}<b>${esc(nameOf(u))}</b>${u === own ? icon('crown', 'crown') : ''}`;
+        t.el.querySelector('.t-head').innerHTML = `${avatarHTML(u, 'sm')}<b>${esc(nameOf(u))}</b><i class="t-q"></i>${u === own ? icon('crown', 'crown') : ''}`;
         t.el.querySelector('.t-mid').innerHTML = avatarHTML(u, 'lg');
         t.el.querySelector('.t-mute').innerHTML = mic ? '' : icon('micOff');
       }
@@ -358,6 +358,9 @@ function room(store, rid) {
       const out = !!gs && (gs.order || []).includes(u) && ((gs.alive && !gs.alive.includes(u)) || (gs.outs || gs.gone || []).includes(u));
       t.el.classList.toggle('out', out);
       t.el.classList.toggle('rec', !!gs && !!gg.tileCls && gg.tileCls(gs, u) === 'rec'); // 따라해보세요! 녹화 중
+      // 연결 상태 원: 초록 좋음·노랑 양호·빨강 나쁨(로봇·아직 못 잰 사람은 없음)
+      const q = r.bot ? null : call.quality(u), qe = t.el.querySelector('.t-q'), qc = q == null ? 't-q' : `t-q q${q}`;
+      if (qe && qe.className !== qc) qe.className = qc;
       const bd = gs && gg.badge ? gg.badge(gs, u) : '';
       const be = t.el.querySelector('.t-badge'); if (be.textContent !== bd) be.textContent = bd;
       be.hidden = !bd;

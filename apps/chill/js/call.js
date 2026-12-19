@@ -1,10 +1,20 @@
 // 방 통화: Firestore 로 신호를 주고받는 P2P(mesh) WebRTC. apps/group/js/call.js 를 옮겨 와 DataChannel 을 더했다.
 // 참가 표시는 chill_rooms/{rid}/call/{uid}(10초마다 갱신, 35초 지나면 나간 것으로 본다), 신호는 call_signals
-// (받는 사람만 읽고, 처리한 뒤 지운다). 협상은 "perfect negotiation" 패턴. STUN 만(TURN 없음).
+// (받는 사람만 읽고, 처리한 뒤 지운다). 협상은 "perfect negotiation" 패턴. STUN + TURN(store.ice() = api/turn.js, 없으면 STUN 만).
+// 캠 화질은 사람 수·연결 상태에 따라 단계(CAM)로 낮추고, 연결 상태는 2초마다 getStats 로 재서 quality(uid) 0 나쁨·1 양호·2 좋음.
 // DataChannel(양쪽이 미리 정한 id 0)로 게임 상태·끝말잇기 글자·사진을 주고받는다: send(uid, m)·broadcast(m)·onData(uid, m).
 // 목소리 처리는 EP World(apps/world/js/net.js)와 같다: 48kHz AudioContext, 고역 통과 → RNNoise(vendor/rnnoise) → 부드러운 게이트
 // (voice-worklet.js) → 살짝 컴프레서 → 리미터, Opus FEC·DTX 끔·64kbps·priority high, 받는 쪽 지터 버퍼 80ms.
-const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+// 캠 보내기 단계: 연결한 사람이 많을수록(mesh 라 사람마다 따로 올려 보냄) 낮게, 그 사람과 연결이 나쁘면 한 단계 더
+const CAM = [
+  { maxBitrate: 1200000, scaleResolutionDownBy: 1, maxFramerate: 30 },
+  { maxBitrate: 700000, scaleResolutionDownBy: 1.5, maxFramerate: 24 },
+  { maxBitrate: 400000, scaleResolutionDownBy: 2, maxFramerate: 20 },
+  { maxBitrate: 250000, scaleResolutionDownBy: 2.5, maxFramerate: 15 },
+  { maxBitrate: 150000, scaleResolutionDownBy: 3, maxFramerate: 12 },
+];
+const camTier = (n) => (n <= 1 ? 0 : n <= 3 ? 1 : n <= 5 ? 2 : 3);
 export const FRESH_MS = 35000;
 const sid = () => Math.random().toString(36).slice(2, 10);
 
@@ -43,6 +53,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   const peers = new Map(); // uid → peer
   const vols = new Map(); // uid → 0..1
   let sess = null, local = null, out = null, video = null, screen = null, hb = null, unsigs = null, members = [];
+  let ICE = STUN, iceAt = 0;
   let actx = null, meter = null;
   const speaking = new Set(), levels = new Map();
   const changed = () => onChange && onChange();
@@ -143,7 +154,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 거는 쪽(uid 가 작은 쪽)이 소리·영상 자리와 DataChannel 을 만들고, 받는 쪽은 offer 를 받은 뒤 그 자리를 그대로 쓴다(adopt).
   function makePeer(uid, remoteSess) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, screenSender: null, screen: null, state: {}, dc: null, adopted: false };
+    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, screenSender: null, screen: null, state: {}, dc: null, adopted: false, q: null, qs: null, tier: -1 };
     if (me.uid < uid) {
       p.audioSender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       p.videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
@@ -184,7 +195,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   function attach(p) {
     const at = out && out.getAudioTracks()[0], vt = video && video.getVideoTracks()[0], st = screen && screen.getVideoTracks()[0];
     if (p.audioSender) { p.audioSender.replaceTrack(at || null).catch(() => {}); bitrate(p.audioSender); }
-    if (p.videoSender) p.videoSender.replaceTrack(vt || null).catch(() => {});
+    if (p.videoSender) { p.videoSender.replaceTrack(vt || null).catch(() => {}); p.tier = -1; camRate(p); }
     if (p.screenSender) { p.screenSender.replaceTrack(st || null).catch(() => {}); if (st) screenRate(p.screenSender); }
   }
   // 화면 공유: 글자가 뭉개지지 않게 해상도 유지·넉넉한 비트레이트
@@ -193,6 +204,17 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       const prm = sender.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
       prm.encodings[0].maxBitrate = 2500000; prm.degradationPreference = 'maintain-resolution';
       sender.setParameters(prm).catch(() => {});
+    } catch {}
+  }
+  // 캠 화질 단계를 바꿈(같은 단계면 그대로)
+  function camRate(p) {
+    if (!p.videoSender || !video) return;
+    const t = Math.min(CAM.length - 1, camTier(peers.size) + (p.q === 0 ? 1 : 0));
+    if (t === p.tier) return;
+    try {
+      const prm = p.videoSender.getParameters(); if (!prm.encodings || !prm.encodings.length) return; // 협상 전: 다음 기회에
+      Object.assign(prm.encodings[0], CAM[t]); prm.degradationPreference = 'balanced';
+      p.tier = t; p.videoSender.setParameters(prm).catch(() => { p.tier = -1; });
     } catch {}
   }
   // 보내는 음질: 64kbps(브라우저 기본 약 32kbps 보다 또렷하게), 소리 패킷은 네트워크에서 먼저(priority high)
@@ -206,7 +228,11 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   function openDc(p) {
     p.dc = p.pc.createDataChannel('d', { negotiated: true, id: 0 });
     p.dc.onopen = () => { changed(); onData && onData(p.uid, { t: 'open' }); };
-    p.dc.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onData && onData(p.uid, m); };
+    p.dc.binaryType = 'arraybuffer';
+    p.dc.onmessage = (e) => {
+      if (typeof e.data !== 'string') { onData && onData(p.uid, { t: 'bin', b: e.data }); return; }
+      let m; try { m = JSON.parse(e.data); } catch { return; } onData && onData(p.uid, m);
+    };
   }
   function adopt(p) {
     if (p.adopted) return; p.adopted = true;
@@ -266,8 +292,42 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
         if (peers.get(r.id)) peers.get(r.id).state = r;
       }
       for (const uid of [...peers.keys()]) if (!others.find((r) => r.id === uid)) closePeer(uid);
+      for (const p of peers.values()) camRate(p);
     }
     changed();
+  }
+
+  // ── 연결 상태: 2초마다. 왕복 시간·소리 패킷 손실(양쪽에서 잰 것 중 큰 쪽)·지터 → 0 나쁨·1 양호·2 좋음 ──
+  async function measure(p) {
+    if (p.pc.connectionState !== 'connected') { p.q = ['failed', 'disconnected'].includes(p.pc.connectionState) ? 0 : null; return; }
+    let st; try { st = await p.pc.getStats(); } catch { return; }
+    let rtt = null, lost = 0, recv = 0, jit = 0, rloss = 0, pairId = null;
+    st.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
+    st.forEach((r) => {
+      if (r.type === 'candidate-pair' && (pairId ? r.id === pairId : r.nominated && r.state === 'succeeded') && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime;
+      else if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost = r.packetsLost || 0; recv = r.packetsReceived || 0; jit = r.jitter || 0; }
+      else if (r.type === 'remote-inbound-rtp' && r.kind === 'audio' && r.fractionLost != null) rloss = r.fractionLost;
+    });
+    const o = p.qs || { lost, recv, loss: 0, rtt: rtt || 0, jit };
+    const dl = lost - o.lost, dr = recv - o.recv;
+    const loss = Math.max(dl + dr > 0 ? Math.max(0, dl) / (dl + dr) : 0, rloss);
+    // 출렁임을 줄이려고 지난 값과 섞음
+    const n = { lost, recv, loss: o.loss * 0.5 + loss * 0.5, rtt: rtt == null ? o.rtt : o.rtt * 0.5 + rtt * 0.5, jit: o.jit * 0.5 + jit * 0.5 };
+    p.qs = n;
+    p.q = n.rtt > 0.4 || n.loss > 0.08 || n.jit > 0.08 ? 0 : n.rtt > 0.2 || n.loss > 0.02 || n.jit > 0.03 ? 1 : 2;
+  }
+  const qTimer = setInterval(async () => {
+    if (!S.joined) return;
+    const before = [...peers.values()].map((p) => p.q).join();
+    await Promise.all([...peers.values()].map(measure));
+    for (const p of peers.values()) camRate(p);
+    if ([...peers.values()].map((p) => p.q).join() !== before) changed();
+  }, 2000);
+  function quality(uid) {
+    if (uid !== me.uid) { const p = peers.get(uid); return p ? p.q : null; }
+    // 나: 내 연결들의 가운데 값(한 사람만 나쁘면 그 사람 쪽 문제로 봄)
+    const qs = [...peers.values()].map((p) => p.q).filter((q) => q != null).sort();
+    return qs.length ? qs[Math.floor((qs.length - 1) / 2)] : null;
   }
 
   let warned = false;
@@ -280,10 +340,12 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     if (S.joined) return;
     sess = sid(); S.at = Date.now();
     try { ctx(); } catch {}
+    const iceP = loadIce();
     S.mic = !!mic;
     try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
     if (cam) await startCam();
     devSig = await sigOf(); // 권한을 받은 뒤의 장치 목록이 기준
+    await iceP;
     // 첫 참가 표시가 거절되면(잠긴 방·비밀번호 틀림) 들어가지 않고 에러를 넘긴다
     try { await store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at }); }
     catch (e) { stopVideo(); closeMic(); throw e; }
@@ -292,6 +354,16 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     hb = setInterval(presence, 10000);
     addEventListener('pagehide', leave);
     setMembers(raw);
+  }
+  // TURN 인증 정보(하루짜리)는 12시간마다 새로. 3초 안에 못 받으면 STUN 만으로 시작
+  async function loadIce() {
+    if (!store.ice || Date.now() - iceAt < 12 * 3600e3) return;
+    try {
+      const x = await Promise.race([store.ice(), new Promise((r) => setTimeout(() => r(undefined), 3000))]);
+      if (x === undefined) return;
+      iceAt = Date.now();
+      if (x && x.length) ICE = [...STUN, ...x];
+    } catch (e) { console.warn('chill: turn', e); }
   }
   async function leave() {
     if (!S.joined) return;
@@ -391,6 +463,15 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   sigOf().then((x) => { devSig ??= x; });
   const onDevice = () => { clearTimeout(devT); devT = setTimeout(async () => { const x = await sigOf(); if (x === devSig) return; devSig = x; reopenMic(); }, 700); };
   try { navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', onDevice); } catch {}
+  // 휴대폰에서 다른 앱에 갔다 오면(특히 iOS) 마이크 트랙이 끝나 있거나 AudioContext 가 멈춰 있다: 돌아오면 되살림
+  const onVis = () => {
+    if (document.hidden || !S.joined) return;
+    if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+    for (const p of peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {});
+    const t = local && local.getAudioTracks()[0];
+    if (!S.noMic && (!t || t.readyState === 'ended' || (actx && actx.state === 'interrupted'))) reopenMic();
+  };
+  document.addEventListener('visibilitychange', onVis);
   function setMaster(v) { S.master = v; for (const p of peers.values()) applyVolume(p); changed(); }
   function setPeerVolume(uid, v) { vols.set(uid, v); const p = peers.get(uid); if (p) applyVolume(p); changed(); }
 
@@ -401,6 +482,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     try { p.dc.send(typeof m === 'string' ? m : JSON.stringify(m)); return true; } catch { return false; }
   }
   function broadcast(m) { const j = JSON.stringify(m); for (const uid of peers.keys()) send(uid, j); }
+  function broadcastBin(buf) { for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open') try { p.dc.send(buf); } catch {} }
   // 큰 데이터(영상 조각)를 보낼 때: DataChannel 보낼 줄이 max 바이트 아래로 줄 때까지 기다림
   async function drain(max = 262144) {
     for (let k = 0; k < 600; k++) {
@@ -417,9 +499,9 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
-    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, ready, drain,
+    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, broadcastBin, ready, drain, quality,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
-    destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
+    destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} document.removeEventListener('visibilitychange', onVis); clearInterval(qTimer); leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
   };
 }

@@ -23,17 +23,38 @@ const done = new Set(); // 이번 판에서 이미 한 일(`${id}:${i}:watching`
 export function initCopy(o) { A = o; }
 
 // ── 영상 주고받기 ──
-const CH = 16000;
+// 머리 'cdh' {k, id, n, ty}(JSON) 뒤에 바이너리 조각 n 개: 앞 4바이트 = id, 나머지 = 영상 바이트(16KB). 예전 글자 조각 'cdc' 도 받음.
+const CH = 16000, BIN = 16 * 1024;
 async function sendClip(key, blob) {
-  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
-  const n = Math.ceil(url.length / CH);
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const id = (Math.random() * 0xffffffff) >>> 0, n = Math.max(1, Math.ceil(buf.length / BIN));
+  A.call.broadcast({ t: 'cdh', k: key, id, n, ty: blob.type || 'video/webm' });
   for (let i = 0; i < n; i++) {
-    A.call.broadcast({ t: 'cdc', k: key, i, n, d: url.slice(i * CH, (i + 1) * CH) });
-    if (i % 8 === 7) await A.call.drain();
+    const part = buf.subarray(i * BIN, (i + 1) * BIN), msg = new Uint8Array(4 + part.length);
+    new DataView(msg.buffer).setUint32(0, id); msg.set(part, 4);
+    A.call.broadcastBin(msg.buffer);
+    if (i % 16 === 15) await A.call.drain();
   }
   await A.call.drain(0);
 }
+const bins = new Map(); // `${uid}:${id}` → { k, n, ty, got: [] }
 export function onClipData(uid, m) {
+  if (m.t === 'cdh') {
+    if (typeof m.k !== 'string' || clips.has(m.k) || !(m.n > 0 && m.n < 4000) || !/^video\/(webm|mp4|x-matroska)/.test(m.ty || '')) return;
+    bins.set(`${uid}:${m.id >>> 0}`, { k: m.k, n: m.n, ty: m.ty, got: [] });
+    return;
+  }
+  if (m.t === 'bin') {
+    if (!(m.b instanceof ArrayBuffer) || m.b.byteLength < 4) return;
+    const key = `${uid}:${new DataView(m.b).getUint32(0)}`, B = bins.get(key); if (!B) return;
+    B.got.push(new Uint8Array(m.b, 4)); // 한 사람이 보낸 조각은 순서대로 온다(ordered DataChannel)
+    if (B.got.length < B.n) return;
+    bins.delete(key);
+    if (clips.has(B.k)) return;
+    const b = new Blob(B.got, { type: B.ty });
+    clips.set(B.k, { blob: b, url: URL.createObjectURL(b) });
+    return;
+  }
   if (m.t !== 'cdc' || typeof m.k !== 'string' || clips.has(m.k)) return;
   const P = parts.get(m.k) || { n: m.n, got: new Array(m.n), c: 0 };
   if (!P.got[m.i]) { P.got[m.i] = m.d; P.c++; } parts.set(m.k, P);
@@ -208,6 +229,8 @@ function sync(s, isOver) {
       await sendClip(k, blob); A.games.send({ a: 'sent' });
     }).catch((e) => { console.warn('copy: record', e); A.games.send({ a: 'fail' }); });
   }
+  // 호스트: AI 채점 모델은 판이 시작되면 미리 받아 둔다(점수 화면에서 기다리지 않게)
+  if (A.games.amHost() && s.ph !== 'pick') landmarker().catch(() => {});
   // 호스트: 처음부터 다시 보기 동안 AI 점수
   if ((s.ph === 'reveal' || s.ph === 'score') && A.games.amHost() && scoring !== s.id) {
     scoring = s.id;
