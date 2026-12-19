@@ -62,6 +62,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wc-w{font-size:calc((51px * var(--s) + 14px) * var(--wl,1));font-weight:800;line-height:1.15;white-space:nowrap;color:#000}
 .wc.ok{border-color:#6aa84f}.wc.ok .wc-w{color:#38761d}.wc.ok .wc-pie,.wc.fail .wc-pie{visibility:hidden}
 .wc.fail{border-color:#c00}.wc.fail .wc-w{color:#c00;text-decoration:line-through}.wc.fail .wc-p{color:#c00}
+.wc.bad{border-color:#c00;animation:wcShake .3s}.wc.bad .wc-p{color:#c00;font-weight:700}
+@keyframes wcShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.tile.out{opacity:.45}
+.wc.badw .wc-w{color:#c00;text-decoration:line-through}
+body:has(#pin:not([hidden])) .w-fab{display:none}
 .wc.low .wc-pie{animation:blink .5s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 .wc-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;pointer-events:none}
@@ -176,15 +181,54 @@ button.sq:hover{filter:brightness(1.08)}
 .sh-row code{flex:1;color:#999;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .sh-b{border:0;background:#f1f1f1;border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px}
 .sh-b.red{color:#c00}
+.sh-b.on{background:#111;color:#fff}
+.sh-seg{display:flex;gap:6px;flex-wrap:wrap}
 .sh-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:#111;color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600}
 #account.guest .w-menu [data-signout]{display:none}
+
+/* 방 이름(위 가운데, 방장만 고침)·잠금 */
+.top{position:relative}
+.logo{cursor:pointer}
+.ib.lk{color:#777}
+.rname{position:absolute;left:50%;top:50%;transform:translate(-50%,-40%);width:min(32vw,380px);text-align:center;border:0;background:none;font:700 18px Inter,"Asta Sans",sans-serif;color:#9a9a9a;outline:none;padding:6px 10px;border-radius:12px;text-overflow:ellipsis}
+.rname::placeholder{color:#d6d6d6;font-weight:600}
+.rname.own:hover,.rname.own:focus{background:#f4f4f4;color:#555}
+.rname[readonly]{cursor:default}
+.in-lobby .rm-only{display:none!important}
+.in-lobby .tabs{display:none}
+
+/* 로비 */
+#lobby{height:100%;overflow-y:auto;padding:6px 0 96px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;max-width:1040px;margin:0 auto}
+.room{display:flex;flex-direction:column;gap:14px;text-align:left;border:4px solid var(--line);border-radius:28px;background:#fff;padding:20px 22px 18px;min-width:0}
+.room:hover{border-color:#b5b5b5}
+.rm-t{display:flex;align-items:center;gap:8px;min-width:0}
+.rm-t b{font-size:22px;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-t .ic{width:22px;height:22px;color:#999;flex:none}
+.rm-m{display:flex;flex-wrap:wrap;gap:6px 16px;color:#9a9a9a;font-size:14px;font-weight:600}
+.rm-m>span{display:flex;align-items:center;gap:5px;min-width:0}
+.rm-m .ic{width:17px;height:17px;flex:none;fill:#bfbfbf}
+.lb-empty{text-align:center;color:#c4c4c4;font-size:17px;font-weight:600;margin-top:24vh}
+
+/* 비밀번호 창·입장 카드 비밀번호 칸 */
+.pin-card .pin-ic{width:40px;height:40px;margin:0 auto;fill:#bfbfbf}
+.pin-card h2{margin:8px 0 18px;font-size:20px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.en-card input.pin-in{font-size:26px;letter-spacing:.45em;text-indent:.45em;font-variant-numeric:tabular-nums}
+.en-card input.pin-in::placeholder{letter-spacing:.1em;text-indent:0;font-size:17px;color:#ccc}
+.en-card input.en-pin{margin-top:10px}
+.pin-acts{display:flex;gap:8px;margin-top:16px}
+.en-go.ghost{background:#f1f1f1;color:#c00}
+.pin-x{border:0;background:none;color:#aaa;font-weight:600;margin-top:12px;padding:6px 12px}
 
 @media (min-width:900px){.gcards{grid-template-columns:repeat(4,minmax(0,1fr))}.gcard b{font-size:clamp(22px,2.9vw,40px)}.gcard span{font-size:clamp(16px,2vw,26px)}}
 @media (max-width:560px){
   .top{padding:10px 12px 6px}.logo{width:36px;height:36px}.ib{width:26px;height:26px}
   .stage{padding:2px 10px 0}.tabs{padding:8px 10px 10px}.tabs button{width:54px;height:54px}
   .tb{border-radius:22px}
+  .top{flex-wrap:wrap}
+  .rname{position:static;transform:none;order:3;width:100%;font-size:16px;padding:4px 10px 0}
+  .rooms{grid-template-columns:minmax(0,1fr)}
 }
 </style>
 </head>
@@ -192,37 +236,42 @@ button.sq:hover{filter:brightness(1.08)}
 <div class="app">
   <header class="top" id="top">
     <div class="l">
-      <img class="logo" src="favicon.svg" alt="EP Chill">
-      <button class="ib" id="bShare" title="Invite link" aria-label="Invite link"></button>
-      <button class="ib" id="bSet" title="Settings" aria-label="Settings"></button>
+      <img class="logo" src="favicon.svg" alt="EP Chill" title="Rooms">
+      <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room"></button>
+      <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link"></button>
+      <button class="ib rm-only" id="bSet" title="Settings" aria-label="Settings"></button>
     </div>
+    <input class="rname rm-only" id="rname" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Room name">
     <div class="r">
-      <button class="ib" id="bMic" title="Microphone" aria-label="Microphone"></button>
-      <button class="ib" id="bCam" title="Camera" aria-label="Camera"></button>
-      <button class="ib" id="bPhoto" title="Share a photo" aria-label="Share a photo"></button>
+      <button class="ib rm-only" id="bMic" title="Microphone" aria-label="Microphone"></button>
+      <button class="ib rm-only" id="bCam" title="Camera" aria-label="Camera"></button>
+      <button class="ib rm-only" id="bPhoto" title="Share a photo" aria-label="Share a photo"></button>
       <div id="account"></div>
     </div>
   </header>
   <main class="stage">
     <section id="grid"></section>
     <section id="gview" hidden></section>
+    <section id="lobby" hidden></section>
   </main>
-  <nav class="tabs" id="tabs">
+  <nav class="tabs rm-only" id="tabs">
     <button data-tab="call" class="on" aria-label="Call"></button>
     <button data-tab="games" aria-label="Games"></button>
   </nav>
 </div>
 
-<div class="enter" id="enter">
+<div class="enter rm-only" id="enter">
   <form class="en-card">
     <img src="favicon.svg" alt="">
     <h1>EP CHILL</h1>
     <span class="en-room"></span>
     <input name="name" maxlength="20" placeholder="Your name" autocomplete="nickname">
+    <input name="pin" class="en-pin pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Password" hidden>
     <div class="en-dev"><button type="button" data-k="mic" aria-label="Microphone"></button><button type="button" data-k="cam" aria-label="Camera"></button></div>
     <button class="en-go">Join</button>
   </form>
 </div>
+<div class="enter" id="pin" hidden></div>
 <div class="photo" id="photo" hidden><div class="ph-card"><button class="ph-x" aria-label="Close"></button><img alt=""><div class="ph-foot"><span class="ph-from"></span><a class="ph-dl" download="chill-photo.jpg" aria-label="Download"></a></div></div></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="toast" id="toast" hidden></div>

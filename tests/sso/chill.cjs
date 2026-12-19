@@ -83,6 +83,14 @@ const SEED = () => { const now = Date.now(); window.__seed = {
   'chill_rooms/abcd2345efgh/call/z9': { sess: 'zz', mic: false, cam: false, at: now - 50000, name: 'Jason', photo: '', ts: now + 120000 },
   'chill_rooms/abcd2345efgh/call/old': { sess: 'yy', mic: true, cam: false, at: now - 90000, name: 'Gone', photo: '', ts: now - 60000 },
 }; };
+const LOBBY = () => { const now = Date.now(); window.__seed = {
+  'chill_rooms/live2345aaaa': { owner: 'z1', created: now - 900000, name: 'Friday', locked: false, n: 3, since: now - 12 * 60000 - 5000, ts: now, hostName: 'Jason' },
+  'chill_rooms/lock2345bbbb': { owner: 'z2', created: now - 90000, name: '', locked: true, n: 2, since: now - 30000, ts: now, hostName: 'Mina' },
+  'chill_rooms/lock2345bbbb/secret/pin': { pin: '1234' },
+  'chill_rooms/dead2345cccc': { owner: 'z3', created: now - 900000, name: 'Old', locked: false, n: 2, since: now - 900000, ts: now - 300000, hostName: 'X' },
+  'chill_rooms/zero2345dddd': { owner: 'z4', created: now - 900000, name: 'Empty', locked: false, n: 0, since: 0, ts: now, hostName: 'Y' },
+}; };
+const cards = (page) => page.evaluate(() => [...document.querySelectorAll('#lobby .room')].map((b) => ({ r: b.dataset.r, t: b.innerText.replace(/\s+/g, ' ').trim(), lock: !!b.querySelector('.rm-t svg') })));
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 const tiles = (page) => page.evaluate(() => [...document.querySelectorAll('#grid .tile')].map((t) => ({ u: t.dataset.u, name: t.querySelector('.t-head b')?.textContent, crown: !!t.querySelector('.crown'), muted: !!t.querySelector('.t-mute svg') })));
 const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeout: 20000 }).catch(() => {});
@@ -90,18 +98,40 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP chill.eunupark.com 127.0.0.1', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 } });
-    const { page, errors, reqs } = await setup(ctx, { session: { value: U } });
+    const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: LOBBY });
     await page.goto(base + '/');
     await ready(page);
+    await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
+    const cs0 = await cards(page);
+    const ui0 = await page.evaluate(() => ({ enter: getComputedStyle(document.getElementById('enter')).display, mic: getComputedStyle(document.getElementById('bMic')).display, fab: !!document.getElementById('newRoom') }));
+    rec('C0 주소만 열면 로비: 통화 중인 방만(인원 0·2분 넘게 안 갱신된 방 빼고) 방 이름(없으면 "<방장>\'s room")·방장·인원·통화 시간·잠긴 방 자물쇠, 입장 카드·마이크 버튼 없음, + 새 방',
+      cs0.length === 2 && cs0[0].r === 'live2345aaaa' && /Friday/.test(cs0[0].t) && /Jason/.test(cs0[0].t) && /\b3\b/.test(cs0[0].t) && /12 min/.test(cs0[0].t) && !cs0[0].lock
+      && /Mina's room/.test(cs0[1].t) && cs0[1].lock && ui0.enter === 'none' && ui0.mic === 'none' && ui0.fab && !errors.length, { cs0, ui0, errors });
+    const calls0 = await page.evaluate(() => window.__fb.calls.slice());
+    await page.click('#newRoom');
+    await page.waitForURL(/\?r=/, { timeout: 5000 }).catch(() => {});
+    await ready(page); await page.waitForTimeout(400);
     const st = await page.evaluate(() => ({ calls: window.__fb.calls, rid: new URLSearchParams(location.search).get('r'), name: document.querySelector('#enter [name=name]').value, dis: document.querySelector('#enter [name=name]').disabled, shown: !document.getElementById('enter').hidden }));
     const room = await page.evaluate((r) => window.__fdb.docs['chill_rooms/' + r], st.rid);
     rec('C1 세션 있음 → 커스텀 토큰 로그인, 새 방(?r= 랜덤) chill_rooms/{rid} owner = 나, 입장 카드 이름 = 세션 이름(고칠 수 없음), 들어가기 전엔 참가 표시 없음',
-      st.calls.includes('customToken:CT') && /^[a-z0-9]{8,24}$/.test(st.rid || '') && room && room.owner === 'u1' && st.shown && st.name === '박은우' && st.dis
+      calls0.includes('customToken:CT') && /^[a-z0-9]{8,24}$/.test(st.rid || '') && room && room.owner === 'u1' && st.shown && st.name === '박은우' && st.dis
       && !(await page.evaluate((r) => !!window.__fdb.docs['chill_rooms/' + r + '/call/u1'], st.rid)) && !(await gateShown(page)) && (await page.title()) === 'EP Chill' && !errors.length && !reqs.includes('POST /api/guest'), { st, room, errors, reqs });
     await page.click('#enter .en-go');
     await page.waitForFunction((r) => window.__fdb.docs['chill_rooms/' + r + '/call/u1'], st.rid, { timeout: 10000 }).catch(() => {});
     const row = await page.evaluate((r) => window.__fdb.docs['chill_rooms/' + r + '/call/u1'], st.rid);
     const tl = await tiles(page);
+    await page.waitForTimeout(300);
+    const sum = await page.evaluate((r) => window.__fdb.docs['chill_rooms/' + r], st.rid);
+    rec('C2b 들어가면 방장이 로비 요약(n·since·ts·hostName)을 씀', sum && sum.n === 1 && sum.hostName === '박은우' && sum.since > 0 && sum.ts > 0, { sum });
+    // 방 이름·잠금(방장)
+    await page.fill('#rname', 'Chill night'); await page.press('#rname', 'Enter'); await page.waitForTimeout(300);
+    await page.click('#bLock'); await page.waitForSelector('#pin .pin-in', { timeout: 3000 }).catch(() => {});
+    await page.fill('#pin .pin-in', '12'); await page.click('#pin .en-go'); await page.waitForTimeout(200);
+    const short = await page.evaluate(() => !document.getElementById('pin').hidden);
+    await page.fill('#pin .pin-in', '4321'); await page.click('#pin .en-go'); await page.waitForTimeout(400);
+    const lk = await page.evaluate((r) => ({ room: window.__fdb.docs['chill_rooms/' + r], pin: window.__fdb.docs['chill_rooms/' + r + '/secret/pin'], closed: document.getElementById('pin').hidden, icon: document.getElementById('bLock').classList.contains('lk') }), st.rid);
+    rec('C8 방장이 위 가운데 방 이름을 고치고 잠금 버튼으로 4자리 비밀번호(4자리 아니면 안 닫힘) → secret/pin, locked',
+      lk.room && lk.room.name === 'Chill night' && lk.room.locked === true && lk.pin && lk.pin.pin === '4321' && short && lk.closed && lk.icon, { lk, short });
     rec('C2 Join → call/u1(sess·mic·cam·at·name·photo·ts만), 내 칸에 왕관, 아바타 이니셜',
       row && row.name === '박은우' && typeof row.sess === 'string' && Object.keys(row).sort().join(',') === 'at,cam,mic,name,photo,sess,ts'
       && tl.length === 1 && tl[0].u === 'u1' && tl[0].crown && (await avatarInitial(page)) === '박' && !errors.length, { row, tl, errors });
@@ -140,11 +170,33 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const calls = await s.page.evaluate(() => window.__fb?.calls || []);
     rec('C6 인증 서버 장애 → 로그아웃으로 보지 않음(Firebase 로그아웃 없음, 게이트 없음)', !calls.includes('signOut') && !(await gateShown(s.page)), { calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8784/?name=Tester');
+    await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester');
     await ready(page);
     await page.click('#enter .en-go'); await page.waitForTimeout(500);
     rec('C7 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 로컬 데모로 입장',
       reqs.length === 0 && !errors.length && await page.evaluate(() => document.getElementById('enter').hidden && document.querySelectorAll('#grid .tile').length === 1), { reqs, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 } });
+    const { page, errors } = await setup(ctx, { session: { value: U }, seed: LOBBY });
+    await page.addInitScript(() => { if (!sessionStorage.getItem('t.once')) { sessionStorage.setItem('t.once', '1'); window.__deny = /keys\/u1$/; } });
+    await page.goto(base + '/');
+    await ready(page);
+    await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
+    await page.click('#lobby .room[data-r=lock2345bbbb]');
+    await page.fill('#pin .pin-in', '0000'); await page.click('#pin .en-go'); await page.waitForTimeout(400);
+    const wrong = await page.evaluate(() => !document.getElementById('pin').hidden && /\?r=/.test(location.search) === false);
+    await page.evaluate(() => { window.__deny = null; });
+    await page.fill('#pin .pin-in', '1234');
+    const kw = page.waitForEvent('framenavigated').then(() => true);
+    await page.click('#pin .en-go');
+    await kw;
+    await page.waitForURL(/r=lock2345bbbb/, { timeout: 5000 }).catch(() => {});
+    await ready(page); await page.waitForTimeout(400);
+    const pinField = await page.evaluate(() => !document.querySelector('#enter [name=pin]').hidden);
+    await page.click('#enter .en-go');
+    await page.waitForFunction(() => window.__fdb.docs['chill_rooms/lock2345bbbb/call/u1'], null, { timeout: 8000 }).catch(() => {});
+    const key = await page.evaluate(() => ({ ok: sessionStorage.getItem('chill.ok.lock2345bbbb'), row: !!window.__fdb.docs['chill_rooms/lock2345bbbb/call/u1'] }));
+    rec('C9 로비에서 잠긴 방 → 비밀번호 창(틀리면 그대로) → 맞으면 keys/{uid} 쓰고 방으로, 입장 카드에 다시 묻지 않고 참가',
+      wrong && !pinField && key.ok === '1' && key.row && !errors.length, { wrong, pinField, key, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

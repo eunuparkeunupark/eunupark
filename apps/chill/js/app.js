@@ -1,28 +1,111 @@
-// EP Chill 화면. 방(?r=코드) 하나에 모여 캠·마이크로 이야기하고, 아래 게임 탭에서 같이 게임을 한다.
+// EP Chill 화면. 주소에 ?r= 이 없으면 로비(지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
 // 디자인: 위 줄(C 로고·초대 링크·설정 | 마이크·캠·사진), 가운데 캠 칸 격자(프사·이름·방장 왕관·음소거), 아래 통화/게임 탭.
 // 통화는 call.js(P2P), 게임은 games.js(호스트가 규칙을 돌림), 사진은 DataChannel 로 조각내 보낸다(서버에 안 남음).
 import { $, esc, icon, initial, roomId, validRoom } from './util.js';
+import { createFab } from '../wae/wae-shell.js';
 import { createCall } from './call.js';
 import { createGames, GAMES, ORDER, LABEL, isBot } from './games.js';
 import { starts, stages } from './games/wordchain.js';
+import { sound } from './sound.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
+const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
+const lobbyURL = () => location.pathname;
+const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
 export function start(store) {
+  const rid = new URLSearchParams(location.search).get('r');
+  if (validRoom(rid)) room(store, rid); else lobby(store);
+}
+
+// 통화 시간: 같은 문서 안의 ts·since 차이 + 그 ts 를 내가 본 뒤 지난 시간(기기 시계 차이 무시)
+const fmtMin = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
+// ── 로비: 지금 통화 중인 방(방 이름·방장·인원·통화 시간·잠금). 잠긴 방은 4자리 비밀번호 ──
+function lobby(store) {
+  document.body.classList.add('in-lobby');
+  const box = $('lobby'); box.hidden = false;
+  $('grid').hidden = true;
+  const seen = new Map(); // 방 id → { ts, at: 그 ts 를 내 시계로 본 때 }
+  let list = [];
+  const fresh = (r) => {
+    const now = Date.now(); let s = seen.get(r.id);
+    if (!s || s.ts !== r.ts) { s = { ts: r.ts, at: s ? now : now - Math.max(0, Math.min(60000, now - (r.ts || 0))) }; seen.set(r.id, s); }
+    return now - s.at < 40000;
+  };
+  function draw() {
+    const now = Date.now();
+    const rows = list.filter((r) => r.n > 0 && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
+    const html = rows.length ? `<div class="rooms">${rows.map((r) => {
+      const el = (r.ts || 0) - (r.since || r.ts || 0) + (now - seen.get(r.id).at);
+      const nm = r.name || `${r.hostName || 'Someone'}'s room`;
+      return `<button class="room" data-r="${esc(r.id)}" data-l="${r.locked ? 1 : 0}" data-n="${esc(nm)}">
+        <span class="rm-t"><b>${esc(nm)}</b>${r.locked ? icon('lock') : ''}</span>
+        <span class="rm-m"><span>${icon('crown')}${esc(r.hostName || '')}</span><span>${icon('person')}${r.n}</span><span>${icon('clock')}${fmtMin(el)}</span></span></button>`;
+    }).join('')}</div>` : '<p class="lb-empty">No rooms right now</p>';
+    if (box.dataset.k !== html) { box.dataset.k = html; box.innerHTML = html; }
+  }
+  store.rooms((rows) => { list = rows; draw(); });
+  setInterval(draw, 5000);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('.room'); if (!b) return;
+    const rid = b.dataset.r;
+    if (b.dataset.l !== '1') { location.href = roomURL(rid); return; }
+    pinBox({ title: b.dataset.n, acts: [{ label: 'Enter', go: async (v) => {
+      if (!(await store.tryPin(rid, v))) return false;
+      try { sessionStorage.setItem(OK_KEY(rid), '1'); } catch {}
+      location.href = roomURL(rid); return true;
+    } }] });
+  });
+  createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' });
+  window.__chill = { lobby: true, me: store.me };
+  draw();
+}
+
+// 4자리 비밀번호 창. acts: [{ label, cls, go(v) → true(닫기)·false(틀림, 흔들기), any: 비밀번호 없이도 }]
+function pinBox({ title, value = '', acts }) {
+  const box = $('pin');
+  box.innerHTML = `<form class="en-card pin-card">${icon('lock', 'pin-ic')}<h2>${esc(title)}</h2>
+    <input name="pin" class="pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" value="${esc(value)}">
+    <div class="pin-acts">${acts.map((a, i) => `<button class="en-go ${a.cls || ''}" data-i="${i}" ${i ? 'type="button"' : ''}>${esc(a.label)}</button>`).join('')}</div>
+    <button type="button" class="pin-x">Cancel</button></form>`;
+  box.hidden = false;
+  const form = box.querySelector('form'), inp = form.querySelector('input');
+  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); });
+  setTimeout(() => inp.focus(), 0);
+  const close = () => { box.hidden = true; box.innerHTML = ''; };
+  const run = async (a) => {
+    const v = inp.value;
+    if (!a.any && !/^\d{4}$/.test(v)) { shake(form); inp.focus(); return; }
+    for (const b of form.querySelectorAll('button')) b.disabled = true;
+    let ok = false; try { ok = await a.go(v); } catch (e) { console.warn('chill: pin', e); }
+    for (const b of form.querySelectorAll('button')) b.disabled = false;
+    if (ok) close(); else { shake(form); inp.select(); }
+  };
+  form.addEventListener('submit', (e) => { e.preventDefault(); run(acts[0]); });
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('.pin-x')) { close(); return; }
+    const b = e.target.closest('[data-i]'); if (b && b.type === 'button') run(acts[+b.dataset.i]);
+  });
+  box.onclick = (e) => { if (e.target === box) close(); };
+}
+function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+
+function room(store, rid) {
   const me = store.me;
-  // ── 방 ──
-  const q = new URLSearchParams(location.search);
-  let rid = q.get('r');
-  if (!validRoom(rid)) { rid = roomId(); q.set('r', rid); history.replaceState(null, '', `${location.pathname}?${q}`); }
-  const link = `${location.origin}${location.pathname}?r=${rid}`;
+  const link = `${location.origin}${roomURL(rid)}`;
   let room = { owner: null };
-  store.ensureRoom(rid).then((r) => { room = r || room; render(); }).catch(() => {});
+  let roomSeen = 0; // room.ts 가 바뀐 때(내 시계)
+  const onRoom = (d) => { if (!d) return; if (d.ts !== room.ts) roomSeen = Date.now(); room = d; paintRoom(); render(); };
+  store.ensureRoom(rid).then((r) => { if (r && !room.created) onRoom(r); store.watchRoom(rid, onRoom); }).catch(() => store.watchRoom(rid, onRoom));
 
   const ui = { tab: 'call', joined: false, speaking: new Set(), photo: null, sheet: false };
+  const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })();
   const call = createCall({
-    store, rid,
+    store, rid, nr: [0, 1, 2].includes(pref.nr) ? pref.nr : 1,
+    onError: () => toast("Couldn't reach the room server"),
     onChange: () => render(),
     onSpeaking: (s) => { ui.speaking = s; paintSpeaking(); },
     onData: (uid, m) => onData(uid, m),
@@ -49,6 +132,34 @@ export function start(store) {
   // ── 위 버튼 ──
   const top = $('top');
   top.querySelector('#bShare').innerHTML = icon('share');
+  top.querySelector('.logo').onclick = () => goLobby();
+  $('bLock').onclick = lockMenu;
+  const rname = $('rname');
+  rname.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rname.blur(); } if (e.key === 'Escape') { rname.value = room.name || ''; rname.blur(); } });
+  rname.addEventListener('change', async () => {
+    const v = rname.value.trim().slice(0, 30);
+    if (room.owner !== me.uid || v === (room.name || '')) return;
+    try { await store.updateRoom(rid, { name: v }); room = { ...room, name: v }; paintRoom(); } catch (e) { console.warn('chill: name', e); toast("Couldn't save the room name"); rname.value = room.name || ''; }
+  });
+  // 방 이름·잠금 표시(방장만 고침)
+  function paintRoom() {
+    const own = room.owner === me.uid;
+    rname.readOnly = !own; rname.classList.toggle('own', own);
+    rname.placeholder = own ? 'Room name' : '';
+    if (document.activeElement !== rname) rname.value = room.name || '';
+    $('bLock').innerHTML = icon(room.locked ? 'lock' : 'unlock');
+    $('bLock').classList.toggle('lk', !!room.locked);
+    $('bLock').title = room.locked ? 'Locked' : 'Lock room';
+    enter.querySelector('.en-room').textContent = room.name || rid;
+    if (!ui.joined && !needPin()) pinIn.hidden = true;
+  }
+  async function lockMenu() {
+    if (room.owner !== me.uid) { toast(room.locked ? 'Locked by the host' : 'Only the host can lock'); return; }
+    const set = async (v) => { await store.setPin(rid, v); room = { ...room, locked: !!v }; paintRoom(); toast(v ? 'Room locked' : 'Room unlocked'); return true; };
+    if (!room.locked) pinBox({ title: 'Lock room', acts: [{ label: 'Lock', go: set }] });
+    else pinBox({ title: 'Locked', value: await store.getPin(rid).catch(() => ''), acts: [{ label: 'Change', go: set }, { label: 'Unlock', cls: 'ghost', any: true, go: () => set(null) }] });
+  }
+  async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(); }
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
   const tabs = $('tabs');
@@ -61,8 +172,7 @@ export function start(store) {
   $('bSet').onclick = () => { ui.sheet = !ui.sheet; renderSheet(); };
   $('bPhoto').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
-  const savePref = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam })); } catch {} };
-  const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })();
+  const savePref = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
 
   async function invite() {
     try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'EP Chill', url: link }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -85,17 +195,33 @@ export function start(store) {
   };
   paintEnter();
   enter.querySelector('.en-dev').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; st0[b.dataset.k] = !st0[b.dataset.k]; paintEnter(); });
+  const pinIn = enter.querySelector('[name=pin]');
+  pinIn.addEventListener('input', () => { pinIn.value = pinIn.value.replace(/\D/g, '').slice(0, 4); });
+  const needPin = () => !!room.locked && room.owner !== me.uid && !sessionStorage.getItem(OK_KEY(rid));
   enter.querySelector('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nm = nameIn.value.trim().slice(0, 20);
     const card = enter.querySelector('.en-card');
-    if (me.guest && !nm) { card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); nameIn.focus(); return; }
+    if (me.guest && !nm) { shake(card); nameIn.focus(); return; }
+    const btn = enter.querySelector('.en-go');
+    const done = () => { btn.disabled = false; btn.textContent = 'Join'; };
+    btn.disabled = true; btn.textContent = 'Joining…';
+    if (!pinIn.hidden || needPin()) {
+      if (pinIn.hidden) { pinIn.hidden = false; pinIn.focus(); done(); return; }
+      if (!/^\d{4}$/.test(pinIn.value) || !(await store.tryPin(rid, pinIn.value))) { shake(card); pinIn.select(); done(); return; }
+      try { sessionStorage.setItem(OK_KEY(rid), '1'); } catch {}
+    }
     if (me.guest) { me.name = nm; try { localStorage.setItem(NAME_KEY, nm); } catch {} }
-    const btn = enter.querySelector('.en-go'); btn.disabled = true; btn.textContent = 'Joining…';
-    await call.join(st0);
-    ui.joined = true; enter.hidden = true; savePref(); render();
+    try { await call.join(st0); }
+    catch (err) {
+      // 잠긴 방(비밀번호가 바뀌었거나 아직 안 침)
+      console.warn('chill: join', err);
+      try { sessionStorage.removeItem(OK_KEY(rid)); } catch {}
+      if (room.locked) { pinIn.hidden = false; pinIn.value = ''; pinIn.focus(); } else toast("Couldn't reach the room server");
+      shake(card); done(); return;
+    }
+    ui.joined = true; enter.hidden = true; savePref(); render(); summary();
   });
-  enter.querySelector('.en-room').textContent = rid;
   addEventListener('pointerdown', () => call.resume(), { capture: true });
 
   // ── 탭 ──
@@ -110,6 +236,24 @@ export function start(store) {
     return rows.sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
   }
   function ownerOf(list) { return list.find((r) => r.id === room.owner)?.id || list[0]?.id || null; }
+  // 로비 요약: 왕관을 가진 사람이 10초마다(인원·통화 시작·방장 이름). 방장이 통화에 없으면 가장 먼저 온 사람이 방장이 된다.
+  async function summary(leaving = false) {
+    if (!ui.joined) return;
+    const list = people(), own = ownerOf(list);
+    if (own !== me.uid) return;
+    const now = Date.now(), n = Math.max(0, list.length - (leaving ? 1 : 0));
+    const live = room.n > 0 && room.ts && now - roomSeen < 40000;
+    const since = live && room.since ? roomSeen - (room.ts - room.since) : now;
+    const patch = { n, since: n ? Math.round(since) : 0, ts: now, hostName: String(nameOf(own) || '').slice(0, 40) };
+    if (room.owner && room.owner !== me.uid && !leaving) patch.owner = me.uid;
+    try { await store.updateRoom(rid, patch); room = { ...room, ...patch }; roomSeen = now; paintRoom(); }
+    catch (e) {
+      if (patch.owner) { delete patch.owner; try { await store.updateRoom(rid, patch); room = { ...room, ...patch }; roomSeen = now; } catch {} } // 아직 방장 자리가 안 비었다고 보면 요약만
+      else console.warn('chill: summary', e);
+    }
+  }
+  setInterval(() => summary(), 10000);
+  addEventListener('pagehide', () => { summary(true); });
   function render() {
     $('bMic').innerHTML = icon(call.S.mic && !call.S.noMic ? 'mic' : 'micOff');
     $('bMic').classList.toggle('off', !(call.S.mic && !call.S.noMic));
@@ -159,6 +303,8 @@ export function start(store) {
       t.video.classList.toggle('mirror', u === me.uid);
       const p = call.peers.get(u);
       t.el.classList.toggle('wait', u !== me.uid && !(p && p.pc.connectionState === 'connected'));
+      const wp = games.st.pub, ws = wp && wp.game === 'wordchain' && wp.phase === 'play' ? wp.s : null;
+      t.el.classList.toggle('out', !!ws && ws.order.includes(u) && !ws.alive.includes(u)); // 끝말잇기 탈락
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
     fitGrid(list.length);
@@ -323,7 +469,8 @@ export function start(store) {
       else if (s.ok && now - s.ok.at < 900) { who = s.ok.u; cls += ' ok'; prev = s.ok.p; word = s.ok.w; }
       else if (p.phase === 'play') {
         who = s.cur; prev = s.word;
-        const left = Math.max(0, s.until - now); frac = left / 15000;
+        const left = Math.max(0, s.until - now); frac = Math.min(1, left / (s.limit || 15000));
+        if (s.bad && s.bad.u === who && now - s.bad.at < 900) { cls += ' bad'; prev = s.bad.why; } // 틀림: 빨간 카드만, 계속 친다
         const turnKey = s.n + ':' + s.cur;
         if (who === me.uid) {
           cls += ' mine'; word = wcIn.value;
@@ -336,6 +483,7 @@ export function start(store) {
           const t = games.typing.get(who); word = t && now - t.at < 4000 && wcTurn === turnKey ? t.v : '';
           if (wcTurn !== turnKey) { wcTurn = turnKey; games.typing.delete(who); }
         }
+        if (cls.includes(' bad') && !word) { word = s.bad.w || ''; cls += ' badw'; } // 방금 틀린 단어를 빨갛게
         if (left < 5000) cls += ' low';
       }
     }
@@ -347,12 +495,33 @@ export function start(store) {
     wc.querySelector('.wc-pie').style.setProperty('--a', `${Math.round(frac * 360)}deg`);
     const pt = cls.includes('fail') ? prev : prev;
     if (wc.querySelector('.wc-p').textContent !== pt) wc.querySelector('.wc-p').textContent = pt;
-    const shownW = cls.includes('mine') || (!cls.includes('ok') && !cls.includes('fail') && who) ? word + '_' : word;
+    const shownW = !cls.includes('badw') && (cls.includes('mine') || (!cls.includes('ok') && !cls.includes('fail') && who)) ? word + '_' : word;
     const ww = shownW || (s ? `${starts(s.word[s.word.length - 1]).join('/')}…` : '');
     if (wc.querySelector('.wc-w').textContent !== ww) wc.querySelector('.wc-w').textContent = ww;
     wc.style.setProperty('--wl', Math.min(1, 5 / Math.max(1, [...ww].length)));
     if (cls.includes('mine') && document.activeElement !== wcIn && !matchMedia('(pointer:coarse)').matches) wcIn.focus();
   }
+
+  // 끝말잇기 소리: 똑딱(단어가 이어질수록 제한 시간이 줄어 박자도 빨라짐), 3초 남으면 빠르게 똑딱똑딱똑딱, 맞으면 딩·틀리면 삐·탈락 삐삐
+  const snd = { slot: null, hi: false, ok: null, bad: null, fail: null };
+  setInterval(() => {
+    const p = games.st.pub, s = p && p.game === 'wordchain' && (p.phase === 'play' || p.phase === 'over') ? p.s : null;
+    if (!s || !ui.joined) { snd.slot = null; return; }
+    const now = Date.now();
+    if (s.ok && s.ok.at !== snd.ok) { if (snd.ok !== null && now - s.ok.at < 1500) sound.ok(); snd.ok = s.ok.at; }
+    if (s.bad && s.bad.at !== snd.bad) { if (now - s.bad.at < 1500) sound.bad(); snd.bad = s.bad.at; }
+    if (s.fail && s.fail.at !== snd.fail) { if (now - s.fail.at < 1500) sound.out(); snd.fail = s.fail.at; }
+    if (p.phase !== 'play') { snd.slot = null; return; }
+    const limit = s.limit || 15000, left = s.until - now;
+    if (left <= 0 || left > limit) { snd.slot = null; return; } // 넘어가는 중(초록·빨간 카드)
+    const hurry = left <= 3000;
+    const step = hurry ? 200 : Math.max(450, Math.round((1000 * limit) / 15000));
+    const slot = (hurry ? 'h' : 'n') + Math.floor(left / step);
+    if (slot === snd.slot) return;
+    const first = snd.slot === null; snd.slot = slot;
+    if (first) return; // 차례가 막 시작된 순간은 건너뜀
+    snd.hi = !snd.hi; sound.tick(snd.hi, hurry);
+  }, 40);
 
   // ── 사진 공유 ──
   async function sharePhoto(file) {
@@ -389,7 +558,8 @@ export function start(store) {
     const html = `<div class="sh-h">Settings<button class="sh-x" data-s="close">${icon('close')}</button></div>
       <label class="sh-row"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${call.S.master}" data-s="master"></label>
       ${others.map((r) => `<label class="sh-row"><span>${esc(nameOf(r.id))}</span><input type="range" min="0" max="1" step="0.05" value="${call.vols.get(r.id) ?? 1}" data-s="vol" data-u="${esc(r.id)}"></label>`).join('')}
-      <div class="sh-row"><span>Room</span><code>${esc(rid)}</code><button class="sh-b" data-s="copy">Copy link</button></div>
+      <div class="sh-row"><span>Noise reduction</span><div class="sh-seg">${['Off', 'Normal', 'Strong'].map((t, i) => `<button class="sh-b${call.S.nr === i ? ' on' : ''}" data-s="nr" data-v="${i}">${t}</button>`).join('')}</div></div>
+      <div class="sh-row"><span>Room</span><code>${esc(room.name || rid)}</code><button class="sh-b" data-s="copy">Copy link</button></div>
       <div class="sh-acts"><button class="sh-b" data-s="new">New room</button><button class="sh-b red" data-s="leave">Leave</button></div>`;
     if (sh.dataset.k !== html) { sh.dataset.k = html; sh.innerHTML = html; }
   }
@@ -402,11 +572,12 @@ export function start(store) {
     const b = e.target.closest('[data-s]'); if (!b || b.tagName === 'INPUT') return;
     const s = b.dataset.s;
     if (s === 'close') { ui.sheet = false; renderSheet(); }
+    else if (s === 'nr') { await call.setNr(+b.dataset.v); savePref(); renderSheet(); }
     else if (s === 'copy') { try { await navigator.clipboard.writeText(link); toast('Invite link copied'); } catch { prompt('Invite link', link); } }
-    else if (s === 'new') { await call.leave(); location.href = `${location.pathname}?r=${roomId()}`; }
-    else if (s === 'leave') { await call.leave(); ui.joined = false; ui.sheet = false; renderSheet(); enter.hidden = false; const btn = enter.querySelector('.en-go'); btn.disabled = false; btn.textContent = 'Join'; render(); }
+    else if (s === 'new') { if (ui.joined) { await summary(true); await call.leave(); } location.href = roomURL(roomId()); }
+    else if (s === 'leave') goLobby();
   });
 
-  window.__chill = { call, games, rid, me }; // 테스트용
+  window.__chill = { call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
   render();
 }

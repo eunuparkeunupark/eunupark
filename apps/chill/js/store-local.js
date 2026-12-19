@@ -1,33 +1,74 @@
 // 로컬(데모) 저장소: *.eunupark.com 이 아닌 호스트(개발). 같은 브라우저의 탭끼리 BroadcastChannel 로
-// 참가 표시·신호를 주고받아 실제 WebRTC 통화·게임까지 해 볼 수 있다. 모양은 store-fire.js 와 같다.
+// 방·참가 표시·신호를 주고받아 실제 WebRTC 통화·게임까지 해 볼 수 있다. 모양은 store-fire.js 와 같다.
+// 규칙(방장만 이름·잠금, 잠긴 방은 비밀번호)도 흉내 낸다. 데모라 비밀번호는 탭끼리 그대로 오간다.
+const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' });
 export function localStore(me) {
   const bc = new BroadcastChannel('chill-demo');
-  const rooms = new Map(); // rid → { owner, created, call: Map(uid → row) }
-  const ls = new Set(); const sigs = new Set();
-  const R = (rid) => { if (!rooms.has(rid)) rooms.set(rid, { owner: null, created: 0, call: new Map() }); return rooms.get(rid); };
+  const rooms = new Map(); // rid → { doc, v, call: Map(uid → row) }
+  const pins = new Map(), keys = new Map(); // rid → pin, rid → 내가 맞힌 pin
+  const ls = new Set(), sigs = new Set(), rws = new Set(), lobbies = new Set();
+  const R = (rid) => { if (!rooms.has(rid)) rooms.set(rid, { doc: null, v: 0, call: new Map() }); return rooms.get(rid); };
   const emit = (rid) => { for (const l of ls) if (l.rid === rid) l.cb([...R(rid).call.values()]); };
+  const emitLobby = () => { const now = Date.now(); const l = [...rooms].filter(([, r]) => r.doc && r.doc.ts > now - 120000).map(([id, r]) => ({ id, ...r.doc })); for (const f of lobbies) f(l); };
+  const emitRoom = (rid) => { for (const w of rws) if (w.rid === rid) w.cb(R(rid).doc && { ...R(rid).doc }); emitLobby(); };
+  const putRoom = (rid, doc, v = Date.now() + Math.random()) => { const r = R(rid); if (v <= r.v) return; r.doc = doc; r.v = v; emitRoom(rid); };
+  const share = (rid) => { const r = R(rid); if (r.doc) bc.postMessage({ k: 'room', rid, doc: r.doc, v: r.v }); };
+  const present = (rid, uid) => R(rid).call.has(uid);
   bc.onmessage = ({ data: m }) => {
-    if (!m || !m.rid) return;
+    if (!m) return;
+    if (m.k === 'hello') {
+      for (const rid of rooms.keys()) {
+        share(rid);
+        const mine = R(rid).call.get(me.uid); if (mine) bc.postMessage({ k: 'call', rid, uid: me.uid, row: mine });
+        if (pins.get(rid)) bc.postMessage({ k: 'pin', rid, pin: pins.get(rid) });
+      }
+      return;
+    }
+    if (!m.rid) return;
     const r = R(m.rid);
-    if (m.k === 'room' && (!r.owner || m.created < r.created)) { r.owner = m.owner; r.created = m.created; }
-    else if (m.k === 'hello') { if (r.owner) bc.postMessage({ k: 'room', rid: m.rid, owner: r.owner, created: r.created }); const mine = r.call.get(me.uid); if (mine) bc.postMessage({ k: 'call', rid: m.rid, uid: me.uid, row: mine }); }
+    if (m.k === 'room') putRoom(m.rid, m.doc, m.v);
+    else if (m.k === 'pin') { if (m.pin) pins.set(m.rid, m.pin); else pins.delete(m.rid); }
     else if (m.k === 'call') { if (m.row) r.call.set(m.uid, m.row); else r.call.delete(m.uid); emit(m.rid); }
     else if (m.k === 'sig' && m.to === me.uid) for (const s of sigs) if (s.rid === m.rid) s.cb({ id: Math.random().toString(36).slice(2), from: m.from, to: m.to, data: m.data });
   };
+  bc.postMessage({ k: 'hello' });
+  const SUM = ['n', 'since', 'ts', 'hostName'];
   return {
     me,
     local: true,
     async ensureRoom(rid) {
-      bc.postMessage({ k: 'hello', rid });
+      bc.postMessage({ k: 'hello' });
       await new Promise((ok) => setTimeout(ok, 250));
       const r = R(rid);
-      if (!r.owner) { r.owner = me.uid; r.created = Date.now(); bc.postMessage({ k: 'room', rid, owner: r.owner, created: r.created }); }
-      return { owner: r.owner, created: r.created };
+      if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false }); share(rid); }
+      return { ...r.doc };
     },
+    watchRoom(rid, cb) { const w = { rid, cb }; rws.add(w); queueMicrotask(() => cb(R(rid).doc && { ...R(rid).doc })); return () => rws.delete(w); },
+    async updateRoom(rid, patch) {
+      const r = R(rid), d = r.doc; if (!d) throw denied();
+      const ks = Object.keys(patch), only = (a) => ks.every((k) => a.includes(k));
+      const ownerGone = !present(rid, d.owner) || Date.now() - (r.call.get(d.owner)?.ts || 0) > 60000;
+      const ok = (present(rid, me.uid) && only(SUM))
+        || (d.owner === me.uid && only([...SUM, 'name', 'locked']))
+        || (present(rid, me.uid) && ownerGone && patch.owner === me.uid && only([...SUM, 'owner']));
+      if (!ok) throw denied();
+      putRoom(rid, { ...d, ...patch }); share(rid);
+    },
+    rooms(cb) { lobbies.add(cb); bc.postMessage({ k: 'hello' }); queueMicrotask(emitLobby); const iv = setInterval(emitLobby, 5000); return () => { lobbies.delete(cb); clearInterval(iv); }; },
+    async setPin(rid, pin) {
+      const d = R(rid).doc; if (!d || d.owner !== me.uid) throw denied();
+      if (pin) pins.set(rid, pin); else pins.delete(rid);
+      bc.postMessage({ k: 'pin', rid, pin: pin || null });
+      putRoom(rid, { ...d, locked: !!pin }); share(rid);
+    },
+    async getPin(rid) { const d = R(rid).doc; return d && d.owner === me.uid ? pins.get(rid) || '' : ''; },
+    async tryPin(rid, pin) { if (pins.get(rid) && pins.get(rid) === pin) { keys.set(rid, pin); try { sessionStorage.setItem(`chill.key.${rid}`, pin); } catch {} return true; } return false; },
     callMembers(rid, cb) { const l = { rid, cb }; ls.add(l); queueMicrotask(() => emit(rid)); return () => ls.delete(l); },
     async setCall(rid, state) {
+      const r = R(rid);
+      if (state && !r.call.has(me.uid) && r.doc && r.doc.locked && r.doc.owner !== me.uid && (keys.get(rid) || sessionStorage.getItem(`chill.key.${rid}`)) !== pins.get(rid)) throw denied();
       const row = state ? { id: me.uid, ...state, name: me.name, photo: me.photo || '', ts: Date.now() } : null;
-      if (row) R(rid).call.set(me.uid, row); else R(rid).call.delete(me.uid);
+      if (row) r.call.set(me.uid, row); else r.call.delete(me.uid);
       bc.postMessage({ k: 'call', rid, uid: me.uid, row }); emit(rid);
     },
     signals(rid, cb) { const s = { rid, cb }; sigs.add(s); return () => sigs.delete(s); },

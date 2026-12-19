@@ -705,14 +705,17 @@ test('lightworld: 채팅 기록·방문 기록은 본인 줄만 넣고 관리자
 /* ───────────── chill (chill_*) ───────────── */
 const cs = (over = {}) => ({ sess: 's1', mic: true, cam: false, at: 1, name: 'Jason', photo: '', ts: 1, ...over })
 
-test('chill: 방은 링크 아는 사람만 get, 만든 사람이 owner', async () => {
+test('chill: 방은 로그인한 누구나 get·list(로비), 만든 사람이 owner', async () => {
   await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh'), { owner: 'a', created: 1 }))
   await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgi'), { owner: 'a', created: 1 }), '남을 owner 로')
   await assertFails(setDoc(doc(user('a'), 'chill_rooms/short'), { owner: 'a', created: 1 }), '짧은 id')
   await assertFails(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgj'), { owner: 'a', created: 1, x: 1 }), '다른 필드')
   await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh'), { owner: 'b', created: 2 }), '방 뺏기')
   await assertSucceeds(getDoc(doc(user('b'), 'chill_rooms/abcd2345efgh')))
-  await assertFails(getDocs(collection(user('b'), 'chill_rooms')), '목록')
+  await assertSucceeds(getDocs(query(collection(user('b'), 'chill_rooms'), where('ts', '>', 0))))
+  await assertFails(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgk'), { owner: 'a', created: 1, locked: true }), '잠긴 채 만들기')
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgk'), { owner: 'a', created: 1, name: '', locked: false }))
+  await assertFails(getDocs(collection(anon(), 'chill_rooms')), '로그인 안 하고 목록')
   await assertFails(getDoc(doc(anon(), 'chill_rooms/abcd2345efgh')), '로그인 안 함')
 })
 
@@ -731,4 +734,51 @@ test('chill: 참가 표시는 본인만, 신호는 참가한 사람이 보내고
   await assertFails(getDocs(query(collection(user('c'), 'chill_rooms/abcd2345efgh/call_signals'), where('to', '==', 'a'))), '남의 신호')
   await assertSucceeds(deleteDoc(doc(user('a'), 'chill_rooms/abcd2345efgh/call_signals/s1')))
   await assertSucceeds(deleteDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b')))
+})
+
+test('chill: 요약·이름·잠금·방장 넘김', async () => {
+  const R = 'chill_rooms/lock2345efgh'
+  await assertSucceeds(setDoc(doc(user('a'), R), { owner: 'a', created: 1, name: '', locked: false }))
+  await assertFails(updateDoc(doc(user('b'), R), { n: 2, ts: 5 }), '참가 안 한 사람의 요약')
+  await assertSucceeds(setDoc(doc(user('a'), R + '/call/a'), cs({ ts: Date.now() })))
+  await assertSucceeds(setDoc(doc(user('b'), R + '/call/b'), cs({ ts: Date.now() })))
+  await assertSucceeds(updateDoc(doc(user('b'), R), { n: 2, since: 1, ts: 5, hostName: 'Jason' }))
+  await assertFails(updateDoc(doc(user('b'), R), { n: 99 }), '이상한 인원')
+  await assertFails(updateDoc(doc(user('b'), R), { name: 'mine' }), '방장 아닌 사람이 이름')
+  await assertSucceeds(updateDoc(doc(user('a'), R), { name: 'Friday chill' }))
+  await assertFails(updateDoc(doc(user('a'), R), { name: 'x'.repeat(31) }), '긴 이름')
+  await assertFails(updateDoc(doc(user('b'), R), { owner: 'b' }), '방장이 있는데 뺏기')
+  // 잠금: 비밀번호 없이 잠그기 안 됨, 방장만 비밀번호
+  await assertFails(updateDoc(doc(user('a'), R), { locked: true }), '비밀번호 없이 잠그기')
+  await assertFails(setDoc(doc(user('b'), R + '/secret/pin'), { pin: '1234' }), '방장 아닌 사람이 비밀번호')
+  await assertFails(setDoc(doc(user('a'), R + '/secret/pin'), { pin: '12a4' }), '숫자 4자리 아님')
+  const A = user('a'), b = writeBatch(A)
+  b.set(doc(A, R + '/secret/pin'), { pin: '1234' }); b.update(doc(A, R), { locked: true })
+  await assertSucceeds(b.commit())
+  await assertSucceeds(getDoc(doc(user('a'), R + '/secret/pin')))
+  await assertFails(getDoc(doc(user('b'), R + '/secret/pin')), '방장 아닌 사람이 비밀번호 읽기')
+  // 이미 참가한 b 는 계속, 새로 오는 c 는 비밀번호가 맞아야
+  await assertSucceeds(setDoc(doc(user('b'), R + '/call/b'), cs({ ts: Date.now() })))
+  await assertSucceeds(getDocs(collection(user('b'), R + '/call')))
+  await assertFails(getDocs(collection(user('c'), R + '/call')), '잠긴 방 참가자 목록')
+  await assertFails(setDoc(doc(user('c'), R + '/call/c'), cs()), '비밀번호 없이 참가')
+  await assertFails(setDoc(doc(user('c'), R + '/keys/c'), { pin: '0000' }), '틀린 비밀번호')
+  await assertFails(setDoc(doc(user('c'), R + '/keys/d'), { pin: '1234' }), '남의 key')
+  await assertSucceeds(setDoc(doc(user('c'), R + '/keys/c'), { pin: '1234' }))
+  await assertSucceeds(setDoc(doc(user('c'), R + '/call/c'), cs()))
+  // 비밀번호를 바꾸면 옛 key 로는 새로 못 들어옴
+  await assertSucceeds(deleteDoc(doc(user('c'), R + '/call/c')))
+  await assertSucceeds(setDoc(doc(user('a'), R + '/secret/pin'), { pin: '5678' }))
+  await assertFails(setDoc(doc(user('c'), R + '/call/c'), cs()), '옛 비밀번호')
+  // 풀기
+  const u = writeBatch(A)
+  u.update(doc(A, R), { locked: false }); u.delete(doc(A, R + '/secret/pin'))
+  await assertSucceeds(u.commit())
+  await assertSucceeds(setDoc(doc(user('c'), R + '/call/c'), cs()))
+  // 방장이 나가면 참가자가 방장이 됨
+  await assertSucceeds(deleteDoc(doc(user('a'), R + '/call/a')))
+  await assertFails(updateDoc(doc(user('d'), R), { owner: 'd' }), '참가 안 한 사람')
+  await assertFails(updateDoc(doc(user('b'), R), { owner: 'c' }), '남을 방장으로')
+  await assertSucceeds(updateDoc(doc(user('b'), R), { owner: 'b', ts: 9 }))
+  await assertSucceeds(updateDoc(doc(user('b'), R), { name: 'B room' }))
 })

@@ -93,7 +93,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   function recvPub(g) {
     if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
     if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
-    if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
+    if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bad) s.bad.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
     if (g && g.phase !== 'play') st.priv = st.pub && st.pub.phase === 'play' ? st.priv : null;
     const was = st.pub && (st.pub.game + st.pub.phase);
     st.pub = g; st.pubAt = now();

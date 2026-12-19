@@ -2,28 +2,115 @@
 // 참가 표시는 chill_rooms/{rid}/call/{uid}(10초마다 갱신, 35초 지나면 나간 것으로 본다), 신호는 call_signals
 // (받는 사람만 읽고, 처리한 뒤 지운다). 협상은 "perfect negotiation" 패턴. STUN 만(TURN 없음).
 // DataChannel(양쪽이 미리 정한 id 0)로 게임 상태·끝말잇기 글자·사진을 주고받는다: send(uid, m)·broadcast(m)·onData(uid, m).
+// 목소리 처리는 EP World(apps/world/js/net.js)와 같다: 48kHz AudioContext, 고역 통과 → RNNoise(vendor/rnnoise) → 부드러운 게이트
+// (voice-worklet.js) → 살짝 컴프레서 → 리미터, Opus FEC·DTX 끔·64kbps·priority high, 받는 쪽 지터 버퍼 80ms.
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
 const sid = () => Math.random().toString(36).slice(2, 10);
 
-export function createCall({ store, rid, onChange, onSpeaking, onData }) {
+// 살아 있는 참가자: 그 사람 ts 가 바뀐 순간을 내 시계로 잰다(기기 시계가 서로 달라도 된다). apps/world/js/net.js 의 liveTracker
+export function liveTracker() {
+  const seen = new Map(); // id → { ts, at }
+  return (list, now = Date.now()) => {
+    for (const r of list) {
+      const s = seen.get(r.id);
+      if (!s) seen.set(r.id, { ts: r.ts, at: now - Math.min(FRESH_MS, Math.max(0, now - (r.ts || 0))) });
+      else if (s.ts !== r.ts) { s.ts = r.ts; s.at = now; }
+    }
+    for (const id of [...seen.keys()]) if (!list.find((r) => r.id === id)) seen.delete(id);
+    return (r) => { const s = seen.get(r.id); return !!s && now - s.at < FRESH_MS; };
+  };
+}
+
+// Opus: 패킷 손실 복구 FEC 켬, 묵음 끊기(DTX) 끔, 모노, 48kHz. 보내는 SDP 와 받은 SDP 둘 다 고친다(world 의 tuneOpus)
+export function tuneOpus(sdp) {
+  if (typeof sdp !== 'string') return sdp;
+  const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i); if (!m) return sdp;
+  const pt = m[1], want = { minptime: '10', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', maxaveragebitrate: '128000', maxplaybackrate: '48000', 'sprop-maxcapturerate': '48000', cbr: '0' };
+  const re = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
+  const line = (o) => `a=fmtp:${pt} ` + Object.entries(o).map(([k, v]) => `${k}=${v}`).join(';');
+  if (re.test(sdp)) return sdp.replace(re, (_, q) => { const o = {}; for (const kv of q.split(';')) { const [k, v] = kv.trim().split('='); if (k) o[k] = v; } return line(Object.assign(o, want)); });
+  return sdp.replace(m[0], `${m[0]}\r\n${line(want)}`);
+}
+const tuneDesc = (d) => (d && d.sdp ? { type: d.type, sdp: tuneOpus(d.sdp) } : d);
+// 잡음 줄이기 단계: 0 끄기(게이트 없음) · 1 보통(-12dB) · 2 강하게(-26dB)
+const NR = [null, { floorDb: -12, openDb: 4, closeDb: 2.5, holdS: 0.45, loud: -36 }, { floorDb: -26, openDb: 6, closeDb: 3.5, holdS: 0.35, loud: -32 }];
+const simdOK = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
+
+export function createCall({ store, rid, onChange, onSpeaking, onData, onError, nr: nr0 = 1 }) {
   const me = store.me;
-  const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1 };
+  const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1, nr: nr0 };
   const peers = new Map(); // uid → peer
   const vols = new Map(); // uid → 0..1
-  let sess = null, local = null, video = null, hb = null, unsigs = null, members = [];
+  let sess = null, local = null, out = null, video = null, hb = null, unsigs = null, members = [];
   let actx = null, meter = null;
   const speaking = new Set(), levels = new Map();
   const changed = () => onChange && onChange();
+  const live = liveTracker();
+
+  // AudioContext 는 사용자 동작 안에서 만든다(Safari·iOS). 48kHz: 마이크·Opus 와 같은 빠르기라 다시 샘플링하지 않음
+  function ctx() {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; try { actx = new AC({ sampleRate: 48000, latencyHint: 'interactive' }); } catch { actx = new AC(); } }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  }
+
+  // ── 보내는 목소리 처리 ──
+  let rnP = null, wkLoaded = null, vc = null;
+  function prepRn(c) {
+    if (!c || c.sampleRate !== 48000 || !c.audioWorklet || typeof WebAssembly === 'undefined') return Promise.resolve(null);
+    return (rnP ||= Promise.all([
+      fetch(new URL(`../vendor/rnnoise/${simdOK() ? 'rnnoise_simd' : 'rnnoise'}.wasm`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)),
+      c.audioWorklet.addModule(new URL('../vendor/rnnoise/workletProcessor.js', import.meta.url).href),
+    ]).then(([b]) => b).catch((e) => { console.warn('rnnoise', e); return null; }));
+  }
+  async function voiceChain(c, src, rnBin) {
+    const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = 0.7;
+    // 브라우저 자동 크기(AGC)가 이미 크기를 맞추므로 컴프레서는 살짝만(세게 누르면 숨소리·잡음까지 끌어올려 펌핑)
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 10; comp.ratio.value = 2.2; comp.attack.value = 0.005; comp.release.value = 0.25;
+    const mk = c.createGain(); mk.gain.value = 1.25;
+    let rn = null;
+    if (rnBin) { try { rn = new AudioWorkletNode(c, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 1, wasmBinary: rnBin.slice(0) }, channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] }); } catch (e) { console.warn('rnnoise node', e); rn = null; } }
+    // 리미터: 큰 소리·웃음이 찢어지지 않게
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    let gate = null;
+    if (NR[S.nr] && c.audioWorklet) {
+      try { wkLoaded ||= c.audioWorklet.addModule(new URL('./voice-worklet.js', import.meta.url).href); await wkLoaded;
+        gate = new AudioWorkletNode(c, 'voice-gate', { processorOptions: NR[S.nr], channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
+      } catch (e) { console.warn('voice gate', e); wkLoaded = null; gate = null; }
+    }
+    src.connect(hp); let t = hp; if (rn) { hp.connect(rn); t = rn; } if (gate) { t.connect(gate); t = gate; }
+    t.connect(comp); comp.connect(mk); mk.connect(lim);
+    vc = { src, hp, rn, gate, comp, mk, lim };
+    return lim;
+  }
+  async function openMic() {
+    const c = ctx();
+    const rnBin = S.nr > 0 ? await prepRn(c) : null;
+    // RNNoise 가 켜지면 브라우저 잡음 억제는 끈다(둘을 겹치면 목소리가 물먹은 듯 뭉개짐)
+    local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: S.nr > 0 && !rnBin, autoGainControl: true, channelCount: 1, sampleRate: 48000 } });
+    try {
+      const tail = await voiceChain(c, c.createMediaStreamSource(local), rnBin);
+      const dest = c.createMediaStreamDestination(); tail.connect(dest); out = dest.stream;
+    } catch (e) { console.warn('voice chain', e); out = local; }
+    const on = S.mic;
+    for (const t of [...local.getAudioTracks(), ...out.getAudioTracks()]) t.enabled = on;
+    analyse(me.uid, out);
+  }
+  function closeMic() {
+    if (vc) { for (const k of ['src', 'hp', 'rn', 'gate', 'comp', 'mk', 'lim']) try { vc[k] && vc[k].disconnect(); } catch {} try { vc.rn && vc.rn.port.postMessage('destroy'); } catch {} vc = null; }
+    if (local) local.getTracks().forEach((t) => t.stop());
+    if (out && out !== local) out.getTracks().forEach((t) => t.stop());
+    local = null; out = null; unanalyse(me.uid);
+  }
 
   // ── 말하는 사람 표시 (RMS) ──
   function analyse(key, stream) {
     if (!stream || !stream.getAudioTracks().length) return;
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume().catch(() => {});
-      const src = actx.createMediaStreamSource(stream);
-      const an = actx.createAnalyser(); an.fftSize = 512;
+      const c = ctx();
+      const src = c.createMediaStreamSource(stream);
+      const an = c.createAnalyser(); an.fftSize = 512;
       src.connect(an);
       levels.set(key, { an, buf: new Uint8Array(an.fftSize), hold: 0, src });
     } catch {}
@@ -46,7 +133,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
   function unanalyse(key) { const L = levels.get(key); if (L) { try { L.src.disconnect(); } catch {} levels.delete(key); speaking.delete(key); } }
 
   // ── 신호 ──
-  const signal = (p, data) => store.sendSignal(rid, p.uid, { ...data, sess, to: p.sess }).catch((e) => console.warn('signal', e));
+  const signal = (p, data) => store.sendSignal(rid, p.uid, { ...data, ...(data.desc ? { desc: tuneDesc(data.desc) } : {}), sess, to: p.sess }).catch((e) => console.warn('signal', e));
 
   // 거는 쪽(uid 가 작은 쪽)이 소리·영상 자리와 DataChannel 을 만들고, 받는 쪽은 offer 를 받은 뒤 그 자리를 그대로 쓴다(adopt).
   function makePeer(uid, remoteSess) {
@@ -62,8 +149,10 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
       catch (e) { console.warn('offer', e); } finally { p.makingOffer = false; }
     };
     pc.onicecandidate = ({ candidate }) => { if (candidate) signal(p, { type: 'ice', candidate: candidate.toJSON() }); };
-    pc.ontrack = ({ track }) => {
+    pc.ontrack = ({ track, receiver }) => {
       if (track.kind === 'audio') {
+        // 받는 쪽 지터 버퍼를 조금 넉넉히(80ms): 네트워크가 잠깐 출렁여도 소리가 뚝뚝 끊기거나 깨지지 않게
+        try { if ('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = 80; else if ('playoutDelayHint' in receiver) receiver.playoutDelayHint = 0.08; } catch {}
         p.audio = new MediaStream([track]);
         if (!p.el) { p.el = new Audio(); p.el.autoplay = true; }
         p.el.srcObject = p.audio; applyVolume(p); p.el.play().catch(() => {});
@@ -82,9 +171,17 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
     return p;
   }
   function attach(p) {
-    const at = local && local.getAudioTracks()[0], vt = video && video.getVideoTracks()[0];
-    if (p.audioSender) p.audioSender.replaceTrack(at || null).catch(() => {});
+    const at = out && out.getAudioTracks()[0], vt = video && video.getVideoTracks()[0];
+    if (p.audioSender) { p.audioSender.replaceTrack(at || null).catch(() => {}); bitrate(p.audioSender); }
     if (p.videoSender) p.videoSender.replaceTrack(vt || null).catch(() => {});
+  }
+  // 보내는 음질: 64kbps(브라우저 기본 약 32kbps 보다 또렷하게), 소리 패킷은 네트워크에서 먼저(priority high)
+  function bitrate(sender) {
+    try {
+      const prm = sender.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
+      prm.encodings[0].maxBitrate = 64000; prm.encodings[0].priority = 'high'; prm.encodings[0].networkPriority = 'high';
+      sender.setParameters(prm).catch(() => {});
+    } catch {}
   }
   function openDc(p) {
     p.dc = p.pc.createDataChannel('d', { negotiated: true, id: 0 });
@@ -123,7 +220,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
       const collision = desc.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
       p.ignoreOffer = !p.polite && collision;
       if (p.ignoreOffer) return;
-      await pc.setRemoteDescription(desc);
+      await pc.setRemoteDescription(tuneDesc(desc));
       if (desc.type === 'offer') adopt(p);
       if (desc.type === 'offer') { await pc.setLocalDescription(); signal(p, { type: 'sdp', desc: pc.localDescription.toJSON() }); }
     } else if (d.type === 'ice') {
@@ -136,8 +233,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
   const recheck = setInterval(() => setMembers(raw), 10000); // 갱신이 끊긴 참가자를 내보낸다
   function setMembers(rows) {
     raw = rows;
-    const now = Date.now();
-    members = rows.filter((r) => now - (r.ts || 0) < FRESH_MS);
+    const alive = live(rows);
+    members = rows.filter(alive);
     if (S.joined) {
       const others = members.filter((r) => r.id !== me.uid && r.sess);
       for (const r of others) {
@@ -152,20 +249,24 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
     changed();
   }
 
-  const presence = () => store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at }).catch(() => {});
+  let warned = false;
+  const presence = () => store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at })
+    .then(() => { warned = false; })
+    .catch((e) => { console.warn('chill: presence', e); if (!warned && onError) onError(e); warned = true; });
   function applyVolume(p) { if (p.el) p.el.volume = Math.max(0, Math.min(1, (vols.get(p.uid) ?? 1) * S.master)); }
 
   async function join({ mic = true, cam = false } = {}) {
     if (S.joined) return;
     sess = sid(); S.at = Date.now();
-    try {
-      local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      S.noMic = false; S.mic = !!mic; local.getAudioTracks().forEach((t) => { t.enabled = S.mic; }); analyse(me.uid, local);
-    } catch { local = null; S.noMic = true; S.mic = false; }
+    try { ctx(); } catch {}
+    S.mic = !!mic;
+    try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
     if (cam) await startCam();
+    // 첫 참가 표시가 거절되면(잠긴 방·비밀번호 틀림) 들어가지 않고 에러를 넘긴다
+    try { await store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at }); }
+    catch (e) { stopVideo(); closeMic(); throw e; }
     S.joined = true;
     unsigs = store.signals(rid, onSignal);
-    await presence();
     hb = setInterval(presence, 10000);
     addEventListener('pagehide', leave);
     setMembers(raw);
@@ -178,8 +279,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
     if (unsigs) { unsigs(); unsigs = null; }
     for (const uid of [...peers.keys()]) closePeer(uid);
     stopVideo();
-    if (local) { local.getTracks().forEach((t) => t.stop()); local = null; }
-    unanalyse(me.uid);
+    closeMic();
     await store.setCall(rid, null);
     changed();
   }
@@ -208,9 +308,19 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
   function toggleMic() {
     if (S.noMic || !local) return false;
     S.mic = !S.mic;
-    local.getAudioTracks().forEach((t) => { t.enabled = S.mic; });
+    for (const t of [...local.getAudioTracks(), ...(out ? out.getAudioTracks() : [])]) t.enabled = S.mic;
     if (S.joined) presence();
     changed(); return true;
+  }
+  // 잡음 줄이기 단계를 바꾸면 마이크를 다시 열어 새 체인으로 보낸다
+  async function setNr(n) {
+    if (n === S.nr) return;
+    S.nr = n;
+    if (!S.joined || S.noMic) return;
+    closeMic();
+    try { await openMic(); } catch { S.noMic = true; S.mic = false; }
+    for (const p of peers.values()) attach(p);
+    changed();
   }
   function setMaster(v) { S.master = v; for (const p of peers.values()) applyVolume(p); changed(); }
   function setPeerVolume(uid, v) { vols.set(uid, v); const p = peers.get(uid); if (p) applyVolume(p); changed(); }
@@ -228,7 +338,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData }) {
     S, peers, vols, speaking,
     get members() { return members; },
     get localVideo() { return video; },
-    setMembers, join, leave, toggleMic, toggleCam, setMaster, setPeerVolume, send, broadcast, ready,
+    setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
+    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, ready,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
     destroy() { leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },

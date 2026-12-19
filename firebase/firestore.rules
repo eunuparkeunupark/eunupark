@@ -611,23 +611,76 @@ service cloud.firestore {
       allow delete: if request.auth != null && get(grpPath(resource.data.gid)).data.ownerUid == request.auth.uid;
     }
 
-    // ===== chill (chill_rooms/{rid}/call·call_signals) =====
-    // 방 id = 초대 링크의 ?r= (추측하기 어려운 랜덤 8~24자). 링크를 아는 로그인 사용자(손님 포함)만 get, 목록은 안 됨.
+    // ===== chill (chill_rooms/{rid}: 방·call·call_signals·secret·keys) =====
+    // 방 id = 초대 링크의 ?r= (랜덤 8~24자). 로비가 최근 방 목록을 보여 주므로 로그인 사용자(손님 포함)는 get·list.
+    // 방 문서: owner(방장)·created·name(≤30)·locked + 로비 요약 n·since·ts·hostName(참가자가 10초마다).
+    // 이름·잠금은 방장만, 방장이 통화에 없으면(참가 표시가 없거나 60초 넘게 안 갱신) 참가자가 owner 를 자기로.
+    // 잠금 비밀번호 secret/pin {pin: 4자리} 은 방장만 읽고 씀. 들어오려는 사람은 keys/{uid} {pin} 을 쓰는데
+    // 비밀번호와 같을 때만 받아 주고, 잠긴 방의 통화 참가(call create)·참가자 목록 읽기는 방장·맞는 key·이미 참가한 사람만.
+    // 4자리라 계속 시도하면 뚫릴 수 있다(친구끼리 쓰는 가벼운 잠금).
     // 대화·게임·사진은 P2P 로만 오가서 서버에는 참가 표시와 WebRTC 신호뿐이다.
+    function chillRoom(rid) { return get(/databases/$(database)/documents/chill_rooms/$(rid)).data; }
+    function chillIn(rid) { return exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.auth.uid)); }
+    function chillPin(rid) { return get(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin).data.pin; }
+    function chillSummaryOk(d) {
+      return (!('n' in d) || (d.n is int && d.n >= 0 && d.n <= 50))
+        && (!('since' in d) || d.since is number) && (!('ts' in d) || d.ts is number)
+        && (!('hostName' in d) || (d.hostName is string && d.hostName.size() <= 40));
+    }
+    function chillOwnerGone(rid, owner) {
+      return !exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner))
+        || get(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner)).data.ts < request.time.toMillis() - 60000;
+    }
+    function chillCallOk(rid, uid) {
+      return request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/chill_rooms/$(rid))
+        && request.resource.data.keys().hasOnly(['sess', 'mic', 'cam', 'at', 'name', 'photo', 'ts'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 900;
+    }
     match /chill_rooms/{rid} {
-      allow get: if request.auth != null;
+      allow get, list: if request.auth != null;
       allow create: if request.auth != null && rid.matches('[a-z0-9]{8,24}')
-        && request.resource.data.keys().hasOnly(['owner', 'created'])
+        && request.resource.data.keys().hasOnly(['owner', 'created', 'name', 'locked'])
         && request.resource.data.owner == request.auth.uid
-        && request.resource.data.created is number;
-      match /call/{uid} {
-        allow read: if request.auth != null;
-        allow delete: if request.auth != null && request.auth.uid == uid;
+        && request.resource.data.created is number
+        && request.resource.data.get('locked', false) == false
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 30;
+      allow update: if request.auth != null && chillSummaryOk(request.resource.data) && (
+        // 참가자: 로비 요약만
+        (chillIn(rid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'since', 'ts', 'hostName']))
+        // 방장: + 이름·잠금(잠그려면 같은 쓰기에서 비밀번호가 있어야)
+        || (resource.data.owner == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'since', 'ts', 'hostName', 'name', 'locked'])
+          && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 30
+          && request.resource.data.get('locked', false) is bool
+          && (request.resource.data.get('locked', false) == false
+            || existsAfter(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin)))
+        // 방장이 떠났으면 참가자가 방장이 된다
+        || (chillIn(rid) && request.resource.data.owner == request.auth.uid && chillOwnerGone(rid, resource.data.owner)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner', 'n', 'since', 'ts', 'hostName']))
+      );
+      match /secret/{k} {
+        allow read, delete: if request.auth != null && k == 'pin' && chillRoom(rid).owner == request.auth.uid;
+        allow create, update: if request.auth != null && k == 'pin' && chillRoom(rid).owner == request.auth.uid
+          && request.resource.data.keys().hasOnly(['pin']) && request.resource.data.pin is string
+          && request.resource.data.pin.matches('[0-9]{4}');
+      }
+      match /keys/{uid} {
         allow create, update: if request.auth != null && request.auth.uid == uid
-          && exists(/databases/$(database)/documents/chill_rooms/$(rid))
-          && request.resource.data.keys().hasOnly(['sess', 'mic', 'cam', 'at', 'name', 'photo', 'ts'])
-          && request.resource.data.name is string && request.resource.data.name.size() <= 40
-          && request.resource.data.photo is string && request.resource.data.photo.size() <= 900;
+          && request.resource.data.keys().hasOnly(['pin']) && request.resource.data.pin is string
+          && exists(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin)
+          && request.resource.data.pin == chillPin(rid);
+      }
+      match /call/{uid} {
+        allow read: if request.auth != null && (chillRoom(rid).get('locked', false) == false || chillIn(rid));
+        allow delete: if request.auth != null && request.auth.uid == uid;
+        allow update: if chillCallOk(rid, uid);
+        // 잠긴 방에 새로 들어오기: 방장이거나 맞는 비밀번호를 친 사람(이미 들어와 있으면 갱신은 그대로)
+        allow create: if chillCallOk(rid, uid)
+          && (chillRoom(rid).get('locked', false) == false || chillRoom(rid).owner == uid
+            || (exists(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid))
+              && get(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid)).data.pin == chillPin(rid)));
       }
       match /call_signals/{sid} {
         allow read: if request.auth != null && resource.data.to == request.auth.uid;
