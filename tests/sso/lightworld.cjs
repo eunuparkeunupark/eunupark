@@ -133,6 +133,27 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.keyboard.down('s'); await page.waitForTimeout(300); await page.keyboard.up('s');
     const stood = await page.evaluate(() => window.__lw.P.sit);
     rec('L10 벤치 앞에서 Shift 면 앉고, 움직이면 일어남', sat === seat && stood === null, { seat, sat, stood });
+    // 땅에 앉기 → 눕기 → Space 일어나기 → 점프
+    await page.evaluate(() => { Object.assign(window.__lw.P, window.__lw.park.toPx(-30, -50)); });
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150); const g1 = await page.evaluate(() => window.__lw.P.gp);
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150); const g2 = await page.evaluate(() => window.__lw.P.gp);
+    await page.keyboard.press('Space'); await page.waitForTimeout(150); const g0 = await page.evaluate(() => window.__lw.P.gp);
+    await page.keyboard.press('Space'); await page.waitForTimeout(120); const ah = await page.evaluate(() => window.__lw.P.ah);
+    rec('L11 Shift 땅에 앉기 → 눕기, Space 로 일어나고 다시 Space 면 점프', g1 === 1 && g2 === 2 && g0 === 0 && ah > 0.2, { g1, g2, g0, ah });
+    await page.waitForTimeout(800);
+    // 그네: 앉아서 W 를 누르면 흔들림
+    const sw = await page.evaluate(() => { const s = window.__lw.D.swings.find((q) => q.kind === 'swing'); Object.assign(window.__lw.P, window.__lw.park.toPx(s.x + Math.sin(s.ry) * 1.2 - Math.cos(s.ry) * 0.72, s.z + Math.cos(s.ry) * 1.2 + Math.sin(s.ry) * 0.72)); return 1; });
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150); const ss = await page.evaluate(() => window.__lw.P.sit);
+    await page.keyboard.down('w'); await page.waitForTimeout(2000); await page.keyboard.up('w'); const sa = await page.evaluate(() => window.__lw.P.sa);
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150);
+    rec('L12 그네 앞 Shift 면 그네에 앉고 W 로 흔들림', sw && /^sw:/.test(ss || '') && Math.abs(sa) > 0.2, { ss, sa });
+    await page.evaluate(() => { const P = window.__lw.P; P.fly = null; P.gp = 0; P.downT = 0; P.sit = null; P.seat = null; P.ah = 0; P.vy = 0; });
+    // 자전거: 옆에서 Shift 로 타고 W 로 달리고 Shift 로 내림
+    await page.evaluate(() => { const b = window.__lw.play.bikes[3]; b.x = -26; b.z = -50; b.h = 0; Object.assign(window.__lw.P, window.__lw.park.toPx(-25.2, -50)); });
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150); const bk = await page.evaluate(() => window.__lw.P.bike);
+    await page.keyboard.down('w'); await page.waitForTimeout(800); await page.keyboard.up('w'); const v = await page.evaluate(() => window.__lw.P.v);
+    await page.keyboard.press('Shift'); await page.waitForTimeout(150); const off = await page.evaluate(() => window.__lw.P.bike);
+    rec('L13 자전거 옆 Shift 면 타고, W 로 달리고, Shift 로 내림', bk === 3 && v > 1 && off == null, { bk, v, off });
     await signOut(page);
     for (const end = Date.now() + 20000; Date.now() < end;) { if (reqs.includes('POST /api/logout') && await page.evaluate(() => !!window.__lwReady).catch(() => false)) break; await page.waitForTimeout(400); }
     await page.waitForTimeout(1500);

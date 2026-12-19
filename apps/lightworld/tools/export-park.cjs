@@ -20,6 +20,7 @@ const server = http.createServer((req, res) => {
   page.on('pageerror', (e) => console.error('page:', e.message));
   await page.goto(`http://127.0.0.1:${port}/?enter&lite&nop2p`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__world?.map?.benches?.length, null, { timeout: 600000, polling: 1000 });
+  await page.waitForFunction(() => window.__world?.bikes?.list?.length, null, { timeout: 600000, polling: 1000 }); // 자전거는 로비 뒤에 지어짐
   await page.waitForTimeout(3000);
   const data = await page.evaluate(async () => {
     const m = window.__world.map, P = m.park, r2 = (v) => Math.round(v * 100) / 100;
@@ -51,6 +52,7 @@ const server = http.createServer((req, res) => {
       boards: board.BOARDS.map((b) => ({ ...pt(b), ry: r2(b.ry) })),
       projectors: proj.PROJ.map((p) => ({ px: r2(p.px), pz: r2(p.pz), sx: r2(p.sx), sz: r2(p.sz), ry: r2(p.ry) })),
       notice: { board: notice.BOARD, box: notice.BOX, spawn: notice.SPAWN },
+      bikes: window.__world.bikes.list.map((b) => ({ x: r2(b.home.x), z: r2(b.home.z), ry: r2(b.home.ry) })), // EP World 3D 의 ry(local +z 가 앞)
       gates: [[0, P.z0], [0, P.z1], [P.x0, 0], [P.x1, 0], [-108, P.z0], [-108, P.z1], [P.x0, -79]],
     };
   });

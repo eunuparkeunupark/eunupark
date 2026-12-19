@@ -5,7 +5,7 @@
 // 좌표: 1m = S px, 공원 바깥으로 PAD m 만큼 인도. main.js 의 x·z(px) ↔ 공원 m 은 toM/toPx, 화면 y = z(px) × K.
 export const S = 20;      // 1m = 20px
 export const K = 0.72;    // 바닥 세로 눌림(비스듬히 내려다봄)
-const HK = 1.25;          // 높이 1m 가 화면에서 몇 m 로 보이나(캐릭터와 어울리게 조금 크게)
+export const HK = 1.25;          // 높이 1m 가 화면에서 몇 m 로 보이나(캐릭터와 어울리게 조금 크게)
 const PAD = 4;            // 울타리 밖 인도 폭(m)
 const BODY_R = 0.35;      // 사람 몸 반지름(m, 부딪힘)
 
@@ -247,32 +247,88 @@ export function createPark(D) {
   const IRON = '#2a2d31', WOOD = '#a9733f', STONE = '#d9d3c6';
 
   // 나무: 줄기 + 잎 덩이(종류별 모양)
+  // 울퉁불퉁한 덩이 테두리(작은 호를 이어 잎 덩이 가장자리처럼)
+  function lumpy(g, cx, cy, rx, ry, n, R) {
+    const pts = []; for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2 + (R() - 0.5) * 0.25, q = 1 + (R() - 0.5) * 0.14; pts.push([cx + Math.cos(t) * rx * q, cy + Math.sin(t) * ry * q, t]); }
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; let tm = (p[2] + q[2] + (i === n - 1 ? Math.PI * 2 : 0)) / 2; const bump = 1.16 + R() * 0.1;
+      g.quadraticCurveTo(cx + Math.cos(tm) * rx * bump, cy + Math.sin(tm) * ry * bump, q[0], q[1]); }
+    g.closePath();
+  }
+  // 잎 덩이 하나: 울퉁불퉁한 테두리 + 왼쪽 위 빛 → 오른쪽 아래 그늘 + 잎 결(작은 호) + 어두운 테두리
+  function clump(g, cx, cy, rx, ry, col, R, extra) {
+    const [base, hi, lo] = col;
+    lumpy(g, cx, cy, rx, ry, 9 + Math.floor(R() * 4), R);
+    const gr = g.createRadialGradient(cx - rx * 0.38, cy - ry * 0.45, Math.min(rx, ry) * 0.05, cx + rx * 0.1, cy + ry * 0.15, Math.max(rx, ry) * 1.25);
+    gr.addColorStop(0, hi); gr.addColorStop(0.5, base); gr.addColorStop(1, lo);
+    g.fillStyle = gr; g.fill();
+    g.save(); g.clip();
+    // 잎 결: 위쪽은 밝은 호, 아래쪽은 어두운 호
+    const n = Math.round(rx * ry * 14);
+    g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const a = R() * Math.PI * 2, d = Math.sqrt(R()), x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d, lr = 0.09 + R() * 0.08;
+      const lit = (x - cx) / rx * -0.5 + (y - cy) / ry * -0.7 + (R() - 0.5) * 0.6;
+      g.beginPath(); g.arc(x, y, lr, 0.15 * Math.PI, 0.85 * Math.PI); g.lineWidth = 0.035;
+      g.strokeStyle = lit > 0.15 ? 'rgba(255,255,230,.30)' : 'rgba(0,25,0,.22)'; g.stroke();
+    }
+    if (extra) extra(cx, cy, rx, ry);
+    g.restore();
+    lumpy(g, cx, cy, rx, ry, 11, rng(7)); // 가장자리 살짝 어둡게(덩이끼리 떨어져 보이게)
+    g.lineWidth = 0.035; g.strokeStyle = shade(lo.startsWith('#') ? lo : '#2b5a22', 0.8); g.globalAlpha = 0.55; g.stroke(); g.globalAlpha = 1;
+  }
+  // 줄기: 아래가 넓고 뿌리가 퍼진 기둥 + 가지 둘 + 잎 아래 그늘
+  function trunk(g, tr, h, col, R, birch) {
+    const [, yt] = pj(0, h, 0);
+    const bark = g.createLinearGradient(-tr * 1.4, 0, tr * 1.4, 0); bark.addColorStop(0, shade(col, 1.08)); bark.addColorStop(0.4, col); bark.addColorStop(1, shade(col, 0.62));
+    g.beginPath(); g.moveTo(-tr * 1.5, 0.02); g.quadraticCurveTo(-tr * 0.95, -0.12, -tr * 0.8, -0.35); g.lineTo(-tr * 0.55, yt); g.lineTo(tr * 0.55, yt); g.lineTo(tr * 0.8, -0.35); g.quadraticCurveTo(tr * 0.95, -0.12, tr * 1.5, 0.02);
+    g.quadraticCurveTo(0, tr * 0.5, -tr * 1.5, 0.02); g.closePath(); g.fillStyle = bark; g.fill();
+    for (const sd of [-1, 1]) { const y0 = yt * (0.55 + R() * 0.15); g.beginPath(); g.moveTo(sd * tr * 0.3, y0); g.quadraticCurveTo(sd * tr * 2.2, y0 - 0.5, sd * tr * (3 + R() * 1.5), yt - 0.2); g.lineWidth = tr * 0.55; g.lineCap = 'round'; g.strokeStyle = shade(col, sd < 0 ? 0.95 : 0.7); g.stroke(); }
+    if (birch) for (let i = 0; i < 7; i++) { const y = -0.25 + yt * R() * 0.95, w = tr * (0.4 + R() * 0.5); g.fillStyle = 'rgba(30,30,30,.75)'; g.beginPath(); g.ellipse(-tr * 0.4 + R() * tr * 0.8, y, w * 0.5, 0.035, 0, 0, Math.PI * 2); g.fill(); }
+    else { g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 0.025; for (let i = 0; i < 4; i++) { const x = -tr * 0.5 + R() * tr; g.beginPath(); g.moveTo(x, -0.2); g.lineTo(x * 0.8, yt * (0.5 + R() * 0.4)); g.stroke(); } }
+    const ao = g.createLinearGradient(0, yt, 0, yt * 0.45); ao.addColorStop(0, 'rgba(0,0,0,.45)'); ao.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = ao; g.fillRect(-tr * 3, yt, tr * 6, -yt * 0.55);
+  }
+  const MAPLE = [['#d0662f', '#f2a15c', '#9c3f1a'], ['#c4492a', '#e9784f', '#8a2c16'], ['#e3912f', '#f8c46a', '#a8621b']];
   function paintTree(g, kind, k, seed) {
     const T = TOPS[kind] || TOPS.oak, c = TREE[kind] || TREE.oak, R = rng(seed);
-    const r = T.r * k, bot = T.bot * k, top = T.top * k, tr = (kind === 'elm' || kind === 'oak' ? 0.3 : 0.22) * Math.max(0.7, k);
-    const trunkCol = kind === 'birch' ? '#e9e5dc' : kind === 'cherry' ? '#5a3a2c' : '#6b4a32';
-    cyl(g, 0, 0, tr, 0, bot + (top - bot) * 0.35, trunkCol, shade(trunkCol, 0.9));
-    if (kind === 'birch') for (let i = 0; i < 5; i++) { const h = 0.3 + R() * bot * 0.9, [, y] = pj(0, h, 0); g.fillStyle = '#2b2b2b'; g.fillRect(-tr * 0.6 + R() * tr * 0.4, y, tr * 0.7, 0.06); }
-    if (kind === 'pine') { // 쌓인 세모 잎
-      const n = 4; for (let i = 0; i < n; i++) {
-        const y0 = bot + (top - bot) * (i / n) * 0.85, y1 = y0 + (top - bot) * 0.42, w = r * (1 - i / (n + 0.6));
-        const [, b] = pj(0, y0, 0), [, t] = pj(0, y1, 0);
-        g.beginPath(); g.moveTo(-w, b); g.quadraticCurveTo(0, b + w * K * 0.6, w, b); g.lineTo(0, t); g.closePath();
-        const gr = g.createLinearGradient(-w, 0, w, 0); gr.addColorStop(0, c[1]); gr.addColorStop(0.45, c[0]); gr.addColorStop(1, c[2]); g.fillStyle = gr; g.fill();
+    const r = T.r * k, bot = T.bot * k, top = T.top * k, tr = (kind === 'elm' || kind === 'oak' ? 0.24 : 0.17) * Math.max(0.75, k);
+    const trunkCol = kind === 'birch' ? '#ece8df' : kind === 'cherry' ? '#5a3a2c' : kind === 'pine' ? '#5b3f2b' : '#6e4c33';
+    const [, yb] = pj(0, bot, 0), [, yTop] = pj(0, top, 0);
+    if (kind === 'pine') { // 층층이 쌓인 뾰족한 잎(아래층 먼저, 가장자리는 톱니)
+      trunk(g, tr, bot + (top - bot) * 0.3, trunkCol, R, false);
+      const n = 5;
+      for (let i = 0; i < n; i++) {
+        const f = i / n, w = r * (1.05 - f * 0.82), yB = yb + (yTop - yb) * f * 0.82 + 0.15, yT = yB + (yTop - yb) * 0.34 * (1 - f * 0.25);
+        const teeth = 7;
+        g.beginPath(); g.moveTo(0, yT);
+        g.quadraticCurveTo(-w * 0.35, (yT + yB) / 2, -w, yB);
+        for (let t = 0; t < teeth; t++) { const x0 = -w + (2 * w * t) / teeth, x1 = x0 + (2 * w) / teeth, sag = Math.sin(((t + 0.5) / teeth) * Math.PI) * w * K * 0.35; g.quadraticCurveTo((x0 + x1) / 2, yB + sag + 0.18, x1, yB + Math.sin(((t + 1) / teeth) * Math.PI) * w * K * 0.3); }
+        g.quadraticCurveTo(w * 0.35, (yT + yB) / 2, 0, yT); g.closePath();
+        const gr = g.createLinearGradient(-w, yT, w * 0.8, yB); gr.addColorStop(0, c[1]); gr.addColorStop(0.45, c[0]); gr.addColorStop(1, c[2]);
+        g.fillStyle = gr; g.fill();
+        g.save(); g.clip();
+        g.strokeStyle = 'rgba(0,20,0,.25)'; g.lineWidth = 0.03; for (let j = 0; j < 30 * w; j++) { const x = (R() - 0.5) * 2 * w, y = yT + (yB - yT) * (0.3 + R() * 0.8); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (x > 0 ? 0.12 : -0.12), y + 0.12); g.stroke(); }
+        const sh = g.createLinearGradient(0, yB - 0.5, 0, yB + 0.3); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,20,0,.35)'); g.fillStyle = sh; g.fillRect(-w, yB - 0.5, w * 2, 1);
+        g.restore();
       }
       return;
     }
-    const [, cy] = pj(0, (bot + top) / 2, 0), vh = ((top - bot) / 2) * HK, hr = kind === 'poplar' ? r * 1.05 : r;
-    // 바탕 덩이(어두운 쪽) → 중간 덩이 → 왼쪽 위 밝은 덩이
-    const blobs = [];
-    const N = kind === 'poplar' ? 7 : 9;
-    for (let i = 0; i < N; i++) { const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 0.55; blobs.push([Math.cos(a) * d * hr, cy + Math.sin(a) * d * vh, (0.42 + R() * 0.18) * Math.min(hr, vh) * (kind === 'poplar' ? 1.3 : 1.15)]); }
-    blobs.sort((p, q) => p[1] - q[1]);
-    g.beginPath(); g.ellipse(0, cy, hr, vh, 0, 0, Math.PI * 2); g.fillStyle = c[2]; g.fill();
-    for (const [x, y, br] of blobs) ball(g, x, y, br, c[0], 1.12, 0.82);
-    for (let i = 0; i < 4; i++) { const a = -2.2 + (R() - 0.5) * 0.9, d = 0.35 + R() * 0.3; ball(g, Math.cos(a) * d * hr, cy + Math.sin(a) * d * vh, Math.min(hr, vh) * (0.24 + R() * 0.1), c[1], 1.1, 0.95); }
-    if (kind === 'cherry') for (let i = 0; i < 16; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 0.85; g.beginPath(); g.arc(Math.cos(a) * d * hr, cy + Math.sin(a) * d * vh, 0.1, 0, 6.28); g.fillStyle = '#fff3f8'; g.fill(); }
-    if (kind === 'maple') for (let i = 0; i < 10; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 0.85; g.beginPath(); g.arc(Math.cos(a) * d * hr, cy + Math.sin(a) * d * vh, 0.12, 0, 6.28); g.fillStyle = '#f2b04c'; g.fill(); }
+    // 잎 아래 그늘에서 나오는 줄기
+    trunk(g, tr, bot + (top - bot) * 0.25, trunkCol, R, kind === 'birch');
+    const cy = (yb + yTop) / 2, vh = (yb - yTop) / 2, hr = kind === 'poplar' ? r * 1.15 : r;
+    // 바탕(전체 수관, 어두운 색) → 뒤 덩이 → 앞 덩이(아래가 앞)
+    g.save(); lumpy(g, 0, cy, hr * 0.98, vh * 0.98, 16, R); g.fillStyle = c[2]; g.fill(); g.restore();
+    const spots = kind === 'poplar'
+      ? [[0, -0.62, 0.55, 0.36], [-0.2, -0.25, 0.6, 0.34], [0.22, -0.02, 0.6, 0.34], [-0.12, 0.3, 0.68, 0.34], [0.15, 0.55, 0.6, 0.3]]
+      : kind === 'birch'
+        ? [[-0.38, -0.35, 0.45, 0.42], [0.35, -0.4, 0.45, 0.4], [0, -0.6, 0.42, 0.36], [-0.45, 0.2, 0.42, 0.4], [0.42, 0.18, 0.44, 0.4], [0, 0.05, 0.5, 0.45], [0.05, 0.5, 0.46, 0.38]]
+        : [[-0.42, -0.3, 0.5, 0.48], [0.4, -0.35, 0.52, 0.48], [0, -0.55, 0.5, 0.44], [-0.5, 0.22, 0.48, 0.45], [0.48, 0.2, 0.5, 0.46], [0, 0, 0.55, 0.5], [-0.18, 0.5, 0.52, 0.42], [0.25, 0.52, 0.5, 0.4]];
+    const L = spots.map(([x, y, sx, sy]) => [x + (R() - 0.5) * 0.12, y + (R() - 0.5) * 0.1, sx * (0.92 + R() * 0.16), sy * (0.92 + R() * 0.16)]);
+    L.sort((a, b) => a[1] - b[1]);
+    for (const [x, y, sx, sy] of L) {
+      const col = kind === 'maple' ? MAPLE[Math.floor(R() * 3)] : c;
+      clump(g, x * hr, cy + y * vh, sx * hr, sy * vh, col, R, kind === 'cherry' ? (cx, cyy, rx, ry) => { for (let i = 0; i < 18; i++) { const a = R() * 6.28, d = Math.sqrt(R()); g.beginPath(); g.arc(cx + Math.cos(a) * rx * d, cyy + Math.sin(a) * ry * d, 0.05 + R() * 0.05, 0, 6.28); g.fillStyle = R() < 0.5 ? '#fff6fa' : '#e889ad'; g.fill(); } } : null);
+    }
   }
   function paintLamp(g) {
     cyl(g, 0, 0, 0.17, 0, 0.45, '#2c3035'); cyl(g, 0, 0, 0.07, 0.45, 3.2, '#2c3035');
@@ -413,12 +469,19 @@ export function createPark(D) {
     const [cx, cy] = pj(0, 1.7, 0.47); for (const a of [0.4, 0.4 + Math.PI / 2, 0.4 + Math.PI, 0.4 + Math.PI * 1.5]) { g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#f5e6c8'; g.fillRect(-0.1, 0, 0.2, 1.3); g.restore(); }
     g.beginPath(); g.arc(cx, cy, 0.1, 0, 6.28); g.fillStyle = '#333'; g.fill();
   }
-  function paintSwing(g, ry) { // 2인용 그네 틀: A 자 다리 + 위 가로대 + 줄 + 자리
-    const leg = (x, z) => rotP(x, z, ry), C = '#c0392b';
+  function paintSwing(g, ry) { // 2인용 그네 틀(EP World swings.js: 높이 2.5·폭 1.75·다리 벌림 1.05): A 자 다리 + 위 가로대. 줄·자리는 play.js 가 매 프레임
+    const leg = (x, z) => rotP(x, z, ry), C = '#7d848c', H = 2.5, X = 1.75, Z = 1.05;
     const parts = [];
-    for (const x of [-1.75, 1.75]) for (const z of [-0.8, 0.8]) parts.push({ d: leg(x, z)[1], f: () => { const [a, b] = leg(x, z), [c, d] = leg(x, 0); line(g, pj(a, 0, b), pj(c, 2.3, d), 0.1, shade(C, z < 0 ? 0.8 : 1)); } });
-    parts.push({ d: 0, f: () => { const [a, b] = leg(-1.75, 0), [c, d] = leg(1.75, 0); line(g, pj(a, 2.3, b), pj(c, 2.3, d), 0.12, '#7a2a20'); } });
-    for (const x of [-0.75, 0.75]) parts.push({ d: leg(x, 0)[1] + 0.01, f: () => { for (const dx of [-0.25, 0.25]) { const [a, b] = leg(x + dx, 0); line(g, pj(a, 2.3, b), pj(a, 0.55, b), 0.025, '#666'); } prism(g, boxP(x - 0.28, x + 0.28, -0.12, 0.12), 0.5, 0.56, '#333', ry); } });
+    for (const x of [-X, X]) for (const z of [-Z, Z]) parts.push({ d: leg(x, z)[1], f: () => { const [a, b] = leg(x, z), [c, d] = leg(x, 0); line(g, pj(a, 0, b), pj(c, H, d), 0.09, shade(C, z * Math.cos(ry) < 0 ? 0.8 : 1.05)); } });
+    for (const x of [-X, X]) parts.push({ d: leg(x, 0)[1], f: () => { const [a, b] = leg(x, -Z * 0.64), [c, d] = leg(x, Z * 0.64); line(g, pj(a, 0.9, b), pj(c, 0.9, d), 0.05, C); } });
+    parts.push({ d: 0.01, f: () => { const [a, b] = leg(-X - 0.15, 0), [c, d] = leg(X + 0.15, 0); line(g, pj(a, H, b), pj(c, H, d), 0.11, '#5d646b'); for (const x of [-X, X]) { const [e, f] = leg(x, 0), [px, py] = pj(e, H, f); g.beginPath(); g.arc(px, py, 0.09, 0, 6.28); g.fillStyle = '#4d535a'; g.fill(); } } });
+    parts.sort((a, b) => a.d - b.d); for (const p of parts) p.f();
+  }
+  function paintRocker(g, ry) { // 매단 벤치 틀(나무 A 자, 높이 2.3·폭 1.45·벌림 0.95)
+    const leg = (x, z) => rotP(x, z, ry), C = '#8a5530', H = 2.3, X = 1.45, Z = 0.95;
+    const parts = [];
+    for (const x of [-X, X]) for (const z of [-Z, Z]) parts.push({ d: leg(x, z)[1], f: () => { const [a, b] = leg(x, z), [c, d] = leg(x, 0); line(g, pj(a, 0, b), pj(c, H, d), 0.12, shade(C, z * Math.cos(ry) < 0 ? 0.78 : 1.05)); } });
+    parts.push({ d: 0.01, f: () => { const [a, b] = leg(-X - 0.2, 0), [c, d] = leg(X + 0.2, 0); line(g, pj(a, H, b), pj(c, H, d), 0.14, '#6a3a14'); const [e, f] = leg(-X - 0.2, 0), [h, k] = leg(X + 0.2, 0), A = pj(e, H + 0.1, f), B = pj(h, H + 0.1, k); quad(g, [[A[0], A[1] - 0.05], [B[0], B[1] - 0.05], [B[0], B[1] - 0.25], [A[0], A[1] - 0.25]], '#7a4520'); } });
     parts.sort((a, b) => a.d - b.d); for (const p of parts) p.f();
   }
   function paintNotice(g) {
@@ -441,7 +504,6 @@ export function createPark(D) {
     prism(g, boxP(-1.45, 1.45, -0.02, 0.02), 0.7, 2.5, '#fafafa', ry, 0, 0, '#ddd');
   }
   function paintProj(g) { cyl(g, 0, 0, 0.05, 0, 0.75, '#333'); prism(g, boxP(-0.28, 0.28, -0.22, 0.22), 0.75, 1.0, '#2b2b2f'); const [x, y] = pj(0, 0.88, 0.22); g.beginPath(); g.arc(x, y, 0.07, 0, 6.28); g.fillStyle = '#9fd0ff'; g.fill(); }
-  function paintRocker(g, ry) { paintBench(g, ry, 0.75); }
   function paintFountain(g) {
     const f = D.fountain, rim = f.rim, h = 0.5;
     // 바깥 돌 테두리(옆면 띠 + 윗면 고리) → 물 → 가운데 단
@@ -496,7 +558,7 @@ export function createPark(D) {
     add(C.x, C.z - C.d / 2 - 0.2, 'screen', [-C.w / 2 - 1, tall(6.4), C.w / 2 + 1, 0.4], paintScreen); }
   for (const s of [-1, 1]) { const F = D.futsal; add(F.x, F.z + s * (F.l / 2 - 0.2), 'goal' + s, [-1.8, tall(2.1) - 0.8, 1.8, 1], (g) => paintGoal(g, s)); }
   for (const H of D.golfHoles) if (H.mill) { const cx = (H.poly[0][0] + H.poly[1][0]) / 2, cz = H.poly[0][1] + 0.75; add(cx, cz, 'mill', [-1.5, tall(3.4) - 0.6, 1.5, 0.6], paintMill); }
-  for (const s of D.swings) { const { q, ry } = qRy(s.ry); s.kind === 'swing' ? add(s.x, s.z, 'sw' + q, [-2.2, tall(2.4) - 1, 2.2, 1], (g) => paintSwing(g, ry)) : add(s.x, s.z, 'rk' + q, [-1, tall(1) - 0.8, 1, 0.8], (g) => paintRocker(g, ry)); }
+  for (const s of D.swings) { const { q, ry } = qRy(s.ry); s.kind === 'swing' ? add(s.x, s.z, 'sw' + q, [-2.3, tall(2.6) - 1.2, 2.3, 1.2], (g) => paintSwing(g, ry)) : add(s.x, s.z, 'rk' + q, [-2, tall(2.5) - 1.2, 2, 1.2], (g) => paintRocker(g, ry)); }
   add(D.notice.board.x, D.notice.board.z, 'notice', [-1, tall(2.2), 1, 0.3], paintNotice);
   add(D.notice.box.x, D.notice.box.z, 'nbox', [-0.5, tall(1.5) - 0.3, 0.5, 0.4], paintBox);
   for (const b of D.boards) { const { q, ry } = qRy(b.ry); add(b.x, b.z, 'cb' + q, [-1.4, tall(2) - 1, 1.4, 1], (g) => paintChalk(g, ry)); }
