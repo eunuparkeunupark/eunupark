@@ -10,11 +10,12 @@ import chess from './games/chess.js';
 import liar from './games/liar.js';
 import mafia from './games/mafia.js';
 import copy from './games/copy.js';
+import draw from './games/draw.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy };
-export const ORDER = ['wordchain', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw };
+export const ORDER = ['wordchain', 'draw', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?' };
 export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {

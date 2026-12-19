@@ -9,6 +9,7 @@ import { starts, stages } from './games/wordchain.js';
 import { sound } from './sound.js';
 import { fly, shake as wobble, drop } from './fly.js';
 import { initCopy, onClipData, mount as copyMount } from './copydance.js';
+import { initDraw, onDrawData, mount as drawMount } from './drawui.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -120,6 +121,7 @@ function room(store, rid) {
   const photoOf = (u) => (u === me.uid ? me.photo : rowOf(u)?.photo) || '';
   const games = createGames({ call, me, nameOf, onChange: (why) => onGames(why) });
   initCopy({ call, games, me, nameOf, toast: (t) => toast(t) });
+  initDraw({ call, games, me, nameOf });
 
   // ── 데이터(P2P) ──
   const parts = new Map(); // 사진 조각 id → { n, got: [], from }
@@ -132,9 +134,10 @@ function room(store, rid) {
       return;
     }
     if (m.t === 'cdc' || m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
+    if (m.t === 'cmk') { onDrawData(uid, m); return; }
     if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
     if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
-    if (m.t === 'open') resendShare(uid);
+    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); }
     games.onMessage(uid, m);
   }
 
@@ -379,7 +382,7 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = n <= 2 && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy'); // 판 게임은 칸을 줄여 판을 크게
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw'); // 판 게임은 칸을 줄여 판을 크게
     const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
@@ -449,7 +452,7 @@ function room(store, rid) {
       paintSpeaking();
     }
     const pre = preAnim(p);
-    if (html === shown) { timers(); postAnim(p, pre); copyMount(onStage() ? gBody : null, p); return; }
+    if (html === shown) { copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); timers(); postAnim(p, pre); return; }
     shown = html;
     const keep = {}; let focus = null;
     for (const el of gBody.querySelectorAll('input[name]')) { keep[el.name] = el.value; if (el === document.activeElement) focus = el.name; }
@@ -457,7 +460,7 @@ function room(store, rid) {
     for (const el of gBody.querySelectorAll('input[name]')) if (keep[el.name] != null) el.value = keep[el.name];
     if (focus) { const el = gBody.querySelector(`input[name="${focus}"]`); if (el && !el.disabled) el.focus(); }
     else { const el = gBody.querySelector('input[autofocus]'); if (el && !el.disabled && !matchMedia('(pointer:coarse)').matches) el.focus(); }
-    copyMount(onStage() ? gBody : null, p); // 따라해보세요! 영상(카운트다운 숫자도 그 안이라 timers 보다 먼저)
+    copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); // 따라해보세요! 영상(카운트다운 숫자도 그 안이라 timers 보다 먼저)
     timers();
     postAnim(p, pre);
   }
@@ -533,7 +536,7 @@ function room(store, rid) {
     const main = board ? `<div class="g-panel g-p-${p.game}">${board}</div>` : body;
     return `${under}${bar}<div class="g-main g-${p.game}">${main}</div>${ov}`;
   }
-  setInterval(() => { if (ui.tab === 'games') renderGames(); else copyMount(null, games.st.pub); renderCard(); }, 250);
+  setInterval(() => { if (ui.tab === 'games') renderGames(); else { copyMount(null, games.st.pub); drawMount(null, games.st.pub); } renderCard(); }, 250);
 
   gview.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { setTab(t.dataset.tab); return; }
