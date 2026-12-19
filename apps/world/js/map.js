@@ -235,7 +235,7 @@ export function buildMap(scene) {
   for (const [dx, dz] of deskSpots) {
     const x = DESKS.x + dx, z = DESKS.z + dz, g = new THREE.Group(); g.position.set(x, 0, z);
     deskParts(g, deskTop, deskStone, castIron);
-    add(g); colliders.push({ x, z, r: 1.1 });
+    add(g); colliders.push({ x, z, r: 1.1, k: 'desk' });
     const a0 = Math.atan2(dz, dx) + Math.PI / 4;
     for (let k = 0; k < 4; k++) { const a = a0 + (k * Math.PI) / 2; chairSpots.push({ x: x + Math.cos(a) * 1.55, z: z + Math.sin(a) * 1.55, ry: Math.atan2(-Math.cos(a), -Math.sin(a)) }); }
   }
@@ -361,7 +361,7 @@ export function buildMap(scene) {
     g.add(at(mk(new THREE.CylinderGeometry(0.22, 0.12, 0.55, 6), lampGlass, { cast: false }), 0, 3.85, 0));
     g.add(at(mk(new THREE.ConeGeometry(0.3, 0.3, 6), lampPost), 0, 4.27, 0));
     g.add(at(mk(new THREE.SphereGeometry(0.06, 8, 6), lampPost), 0, 4.47, 0));
-    add(g); lamps.push(g); colliders.push({ x, z, r: 0.28 });
+    add(g); lamps.push(g); colliders.push({ x, z, r: 0.28, k: 'lamp' });
   }
   for (const { curve, p } of curves) {
     const len = curve.getLength();
@@ -569,7 +569,7 @@ export function buildMap(scene) {
     const id = trees.length + 1;
     g.traverse((o) => { if (!o.isMesh) return; o.material = treeMat(o.material); o.geometry.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(o.geometry.attributes.position.count).fill(id), 1)); });
     g.userData.trunk = (kind === 'elm' || kind === 'oak' ? 0.55 : 0.4) * k;
-    add(g); trees.push(g); colliders.push({ x, z, r: g.userData.trunk });
+    add(g); trees.push(g); colliders.push({ x, z, r: g.userData.trunk, k: 'tree' });
   }
   const KINDS = [['elm', 16], ['oak', 14], ['round', 14], ['pine', 12], ['birch', 12], ['maple', 12], ['poplar', 8], ['cherry', 8]];
   const KSUM = KINDS.reduce((a, b) => a + b[1], 0);
@@ -670,7 +670,7 @@ export function buildMap(scene) {
       const hd = new THREE.Group(); hd.position.set(fx, h, fz); hd.rotation.set((R() - 0.5) * 0.5, R() * 6, (R() - 0.5) * 0.5); g.add(hd);
       for (let k = 0; k < 5; k++) { const pa = (k / 5) * Math.PI * 2, p = mk(petalG, c); p.scale.set(1, 0.4, 0.7); p.position.set(Math.cos(pa) * 0.055, 0, Math.sin(pa) * 0.055); p.rotation.y = -pa; p.castShadow = false; hd.add(p); }
       const m = mk(midG, mid); m.position.y = 0.012; m.castShadow = false; hd.add(m);
-      if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz });
+      if (out) out.push({ x: g.position.x + fx, y: h + 0.03, z: g.position.z + fz, c: '#' + c.color.getHexString() });
     };
     const spotOk = (x, z, m) => !busy(x, z, m) && !lamps.some((l) => Math.hypot(l.position.x - x, l.position.z - z) < 1.8) && !concertClear(x, z, 0.5) && !trees.some((t) => Math.hypot(t.position.x - x, t.position.z - z) < 2.2) && !(Math.abs(x) < 10 && z > 12 && z < DESKS.z - DESKS.r);
     const X0 = PARK.x0 + 4, X1 = Math.min(SPORTS.x0 + 4, PARK.x1 - 4), Z0 = PARK.z0 + 4, Z1 = PARK.z1 - 4;
@@ -708,15 +708,15 @@ export function buildMap(scene) {
         if (!clear(x, z, 0.4)) continue;
         const h = mk(hedgeG, hedgeM); h.position.y = 0.36; const g = new THREE.Group(); g.add(h);
         for (let k = 0; k < 3; k++) { const b = mk(new THREE.IcosahedronGeometry(0.24 + R() * 0.06, 1), hedgeM); b.position.set((R() - 0.5) * 0.2, 0.62, (R() - 0.5) * 0.9); b.scale.set(1.1, 0.45, 1.3); g.add(b); }
-        put(g, x, z, -a, [{ x, z, r: 0.42 }]);
+        put(g, x, z, -a, [{ x, z, r: 0.42, k: 'hedge', ry: -a }]);
       }
     }
     // 돌 화분: 책상 광장 가장자리 6, 분수 광장 8
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 12, x = DESKS.x + Math.cos(a) * 15, z = DESKS.z + Math.sin(a) * 15; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55 }]); }
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = PLAZA.x + Math.cos(a) * 8.6, z = PLAZA.z + Math.sin(a) * 8.6; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55 }]); }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 12, x = DESKS.x + Math.cos(a) * 15, z = DESKS.z + Math.sin(a) * 15; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55, k: 'urn' }]); }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = PLAZA.x + Math.cos(a) * 8.6, z = PLAZA.z + Math.sin(a) * 8.6; if (clear(x, z, 0.6)) put(props.urn(flowerM), x, z, 0, [{ x, z, r: 0.55, k: 'urn' }]); }
     // 볼라드: 분수 광장으로 들어오는 길 8개 입구 양옆
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, tx = -Math.sin(a), tz = Math.cos(a);
-      for (const sd of [-1, 1]) { const x = PLAZA.x + Math.cos(a) * 12.5 + tx * sd * 1.75, z = PLAZA.z + Math.sin(a) * 12.5 + tz * sd * 1.75; if (clear(x, z, 0.3)) put(props.bollard(), x, z, 0, [{ x, z, r: 0.18 }]); } }
+      for (const sd of [-1, 1]) { const x = PLAZA.x + Math.cos(a) * 12.5 + tx * sd * 1.75, z = PLAZA.z + Math.sin(a) * 12.5 + tz * sd * 1.75; if (clear(x, z, 0.3)) put(props.bollard(), x, z, 0, [{ x, z, r: 0.18, k: 'bollard' }]); } }
     // 길가: 30m 마다 쓰레기통·음수대·자전거 거치대·안내판을 돌아가며(길 바깥 0.9m)
     const kinds = ['trash', 'drink', 'trash', 'rack', 'trash', 'board'], boardTex = mapBoardTexture(); let ki = 0;
     for (const { curve, p } of curves) {
@@ -731,8 +731,8 @@ export function buildMap(scene) {
           if (loopDist(x, z) < LOOP_W / 2 + (kind === 'rack' ? 1.4 : 0.8)) continue; // 둘레길 위는 비운다
           if (!clear(x, z, kind === 'rack' ? 1.4 : 0.8) || trees.some((tr) => Math.hypot(tr.position.x - x, tr.position.z - z) < 1.6)) continue;
           const ry = Math.atan2(-nx, -nz); // 길 쪽을 본다
-          if (kind === 'rack') { const ax = Math.cos(ry), az = -Math.sin(ry); put(props.rack(), x, z, ry, [-1, 0, 1].map((k) => ({ x: x + ax * k * 0.9, z: z + az * k * 0.9, r: 0.4 }))); }
-          else put(kind === 'board' ? props.board(boardTex) : props[kind](), x, z, ry, [{ x, z, r: kind === 'board' ? 0.7 : 0.35 }]);
+          if (kind === 'rack') { const ax = Math.cos(ry), az = -Math.sin(ry); put(props.rack(), x, z, ry, [-1, 0, 1].map((k) => ({ x: x + ax * k * 0.9, z: z + az * k * 0.9, r: 0.4, k: 'rack', ry }))); }
+          else put(kind === 'board' ? props.board(boardTex) : props[kind](), x, z, ry, [{ x, z, r: kind === 'board' ? 0.7 : 0.35, k: kind, ry }]);
           ki++; break;
         }
       }
@@ -748,11 +748,11 @@ export function buildMap(scene) {
         const n = 3 + Math.floor(R() * 4), m = shrubM[Math.floor(R() * 3)];
         for (let k = 0; k < n; k++) { const b = mk(new THREE.IcosahedronGeometry(0.35 + R() * 0.3, 1), m); b.position.set((R() - 0.5) * 1.3, 0.25 + R() * 0.2, (R() - 0.5) * 1.3); b.scale.y = 0.7 + R() * 0.3; g.add(b); }
         if (R() < 0.5) for (let k = 0; k < 6; k++) { const f = mk(new THREE.IcosahedronGeometry(0.05, 0), flowerM[Math.floor(R() * flowerM.length)]); f.position.set((R() - 0.5) * 1.2, 0.55 + R() * 0.2, (R() - 0.5) * 1.2); g.add(f); }
-        put(g, x, z, R() * 6, [{ x, z, r: 0.75 }]); ns++;
+        put(g, x, z, R() * 6, [{ x, z, r: 0.75, k: 'shrub' }]); ns++;
       } else {
         const n = 1 + Math.floor(R() * 3);
         for (let k = 0; k < n; k++) { const b = mk(new THREE.DodecahedronGeometry(0.22 + R() * 0.35, 0), rockM[Math.floor(R() * 3)]); b.position.set((R() - 0.5) * 0.9, 0.05, (R() - 0.5) * 0.9); b.scale.set(1, 0.5 + R() * 0.3, 0.8 + R() * 0.4); b.rotation.set(R() * 0.4, R() * 6, R() * 0.3); g.add(b); }
-        put(g, x, z, 0, [{ x, z, r: 0.55 }]); nr++;
+        put(g, x, z, 0, [{ x, z, r: 0.55, k: 'rock' }]); nr++;
       }
     }
   }
@@ -780,7 +780,7 @@ export function buildMap(scene) {
     g.add(at(mk(new THREE.BoxGeometry(1.9, 0.95, 0.07), '#163a20'), 0, 2.15, 0));
     const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
     for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.85), fm); face.position.set(0, 2.15, s * 0.04); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
-    add(g); colliders.push({ x, z, r: 0.25 });
+    add(g); colliders.push({ x, z, r: 0.25, k: 'sign' });
   }
   const signs = { sign };
   sign(46.2 + SDX, FUTSAL.z - FUTSAL.l / 2 - 0.4, 'Futsal', 'Coming soon');

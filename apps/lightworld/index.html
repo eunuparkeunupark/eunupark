@@ -37,6 +37,9 @@
   #chatBtn { display: none; } /* 휴대폰: 채팅이 없으면 창이 없어서 여는 버튼 */
   @media (pointer: coarse) { #chatBtn { display: grid; } }
   #mic.busy { opacity: .6; }
+  /* 휴대폰: 오른쪽 아래 앉기 버튼(PC 는 Shift) */
+  #sitBtn { display: none; position: fixed; right: 18px; bottom: 22px; z-index: 10; width: 60px; height: 60px; color: #555; font: 700 13px Inter, sans-serif; }
+  @media (pointer: coarse) { #sitBtn { display: grid; } }
   #mic .off { display: block; } #mic .onI { display: none; }
   #mic.on .off { display: none; } #mic.on .onI { display: block; }
   #account { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); }
@@ -86,6 +89,7 @@
   </button>
   <div id="account"></div>
 </div>
+<button class="rb" id="sitBtn" title="Sit (Shift)" aria-label="Sit">Sit</button>
 <div id="lobby" hidden>
   <div class="card">
     <div class="ttl">LIGHT<span>WORLD</span></div>

@@ -113,14 +113,26 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     const bub = await page.evaluate(() => window.__lw.bubbles.get('u1')?.text);
     rec('L4 채팅: Enter → 입력 → Enter 면 lightworld_chat + 관리자용 lightworld_chat_log, 창에 표시, 머리 위 말풍선',
       /James: 안녕/.test(log) && /박은우: 하이용/.test(log) && chat.some((m) => m.uid === 'u1' && m.text === '하이용') && clog.some((m) => m.uid === 'u1' && m.email === 'me@x.com' && m.text === '하이용') && bub === '하이용', { log, chat, clog, bub });
-    const p0 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
+    const p0 = await page.evaluate(() => { // 둘레 6m 가 비어 있는 잔디로 옮겨 놓고 시작
+      const k = window.__lw.park; let at = null;
+      for (let x = -100; x < 60 && !at; x += 3) for (let z = -70; z < 70 && !at; z += 3) { let ok = true; for (let a = -6; a <= 6 && ok; a += 0.5) for (let b = -6; b <= 6 && ok; b += 0.5) if (k.blocked(x + a, z + b)) ok = false; if (ok) at = k.toPx(x, z); }
+      Object.assign(window.__lw.P, at); return { x: at.x, z: at.z };
+    });
     await page.keyboard.down('d'); await page.waitForTimeout(500); await page.keyboard.up('d');
     await page.keyboard.down('w'); await page.waitForTimeout(400); await page.keyboard.up('w');
     const p1 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
-    await page.evaluate(() => { window.__lw.P.x = 2990; window.__lw.P.z = 1990; });
-    await page.keyboard.down('d'); await page.keyboard.down('s'); await page.waitForTimeout(400); await page.keyboard.up('d'); await page.keyboard.up('s');
-    const p2 = await page.evaluate(() => ({ x: window.__lw.P.x, z: window.__lw.P.z }));
-    rec('L5 D 로 오른쪽·W 로 위, 맵 끝(3000×2000)에서 멈춤', p1.x - p0.x > 60 && p0.z - p1.z > 40 && p2.x <= 3000 && p2.z <= 2000, { p0, p1, p2 });
+    // 울타리: 북문 옆(문 틈이 아닌 곳)에서 위로 가면 울타리 앞에서 멈춤
+    await page.evaluate(() => { Object.assign(window.__lw.P, window.__lw.park.toPx(6, -87)); });
+    await page.keyboard.down('w'); await page.waitForTimeout(700); await page.keyboard.up('w');
+    const p2 = await page.evaluate(() => window.__lw.park.toM(window.__lw.P.x, window.__lw.P.z));
+    rec('L5 D 로 오른쪽·W 로 위, 공원 울타리(z -90m)에서 멈춤', p1.x - p0.x > 50 && p0.z - p1.z > 40 && p2.z > -90 && p2.z < -89, { p0, p1, p2 });
+    // 앉기: 벤치 앞에서 Shift → 그 자리에 앉음, 움직이면 일어남
+    const seat = await page.evaluate(() => { const k = window.__lw.park, s = k.seats.find((s) => !s.chair); Object.assign(window.__lw.P, k.toPx(s.x + s.fx * 0.8, s.z + s.fz * 0.8)); return s.id; });
+    await page.keyboard.press('Shift'); await page.waitForTimeout(200);
+    const sat = await page.evaluate(() => window.__lw.P.sit);
+    await page.keyboard.down('s'); await page.waitForTimeout(300); await page.keyboard.up('s');
+    const stood = await page.evaluate(() => window.__lw.P.sit);
+    rec('L10 벤치 앞에서 Shift 면 앉고, 움직이면 일어남', sat === seat && stood === null, { seat, sat, stood });
     await signOut(page);
     for (const end = Date.now() + 20000; Date.now() < end;) { if (reqs.includes('POST /api/logout') && await page.evaluate(() => !!window.__lwReady).catch(() => false)) break; await page.waitForTimeout(400); }
     await page.waitForTimeout(1500);

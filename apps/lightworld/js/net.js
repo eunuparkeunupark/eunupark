@@ -6,7 +6,7 @@
 //  · 좌표: x = 맵 가로(px), z = 맵 세로(px).
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
-export const NEAR = 120, FAR = 450; // 목소리가 들리는 거리(px)
+export const NEAR = 80, FAR = 540; // 목소리가 들리는 거리(px, 1m = 20px: 4m 까지 1, 27m 에서 0 — EP World 와 비슷)
 export const hearK = (d) => { const t = Math.max(0, Math.min(1, (d - NEAR) / (FAR - NEAR))); return (1 - t) * (1 - t) * (1 + 2 * t); }; // smoothstep 반대
 // 접속 표시 행이 살아 있는지: 그 사람 ts 가 마지막으로 바뀐 때를 내 시계로 잰다(기기마다 시계가 달라도 같은 공원으로 보이게).
 // 처음 본 행만 ts 로 추정하고, 오래돼 보여도 다음 갱신(10초)에 ts 가 바뀌면 바로 살아 있음. live(rows, now) → (row) => bool
@@ -171,6 +171,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       name: m.name ?? r.name, handle: m.handle ?? r.handle,
       x: +m.x || 0, y: 0, z: +m.z || 0, ry: +m.ry || 0,
       lvl: Math.max(0, Math.min(1, +m.lvl || 0)), moving: !!m.mv, at: Date.now(), p2p,
+      sit: p2p && typeof m.st === 'string' ? m.st.slice(0, 24) : null, // 앉은 자리(벤치·의자 id, P2P 로만)
       via: p2p ? via || 'p2p' : 'presence',
     });
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
@@ -224,7 +225,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: 0, z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20 };
+    const m = { ts: 0, x: round(s.x), y: 0, z: round(s.z), ry: round(s.ry), mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, ...(s.sit ? { st: String(s.sit).slice(0, 24) } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;

@@ -1,18 +1,22 @@
-// Light World: 흰 바탕에 회색 점·점선만 있는 2D 맵(MAP_W×MAP_H px, 끝에서 멈춤).
-// WASD/화살표로 움직이고, 가까운 사람 목소리가 들리고(net.js hearK), 채팅하면 머리 위 말풍선, 말하면 머리가 커진다.
+// Light World: EP World 가운데 공원(울타리 안)을 위에서 본 2D 컬러 지도(park.js, 1m = 20px, 끝에서 멈춤).
+// WASD/화살표로 움직이고(나무·가스등·울타리·물·코트 펜스에 막힘), Shift 로 벤치·의자에 앉고, 가까운 사람 목소리가 들리고(net.js hearK),
+// 채팅하면 머리 위 말풍선, 말하면 머리가 커진다.
 // start(store): index.html 이 로그인(또는 손님·로컬 데모) 뒤 부른다. store 는 store-fire.js / store-local.js.
 import { createNet, sample } from './net.js';
 import { createChat } from './chat.js';
+import { createPark, S, K } from './park.js';
 
-export const MAP_W = 3000, MAP_H = 2000, CELL = 75;
-const SPEED = 260; // px/s
+const SPEED = 150; // px/s (7.5 m/s)
+const SIT_R = 1.6; // 이 거리(m) 안의 빈 자리에 앉는다
 const BUBBLE_MS = 5000;
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const touch = matchMedia('(pointer: coarse)').matches;
 
-export function start(store) {
+export async function start(store) {
   const me = store.me;
+  const park = createPark(await (await fetch(new URL('../data/park.json', import.meta.url))).json());
+  const { MAP_W, MAP_H } = park;
   const cv = $('stage'), g = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1;
   const resize = () => {
@@ -23,7 +27,9 @@ export function start(store) {
   resize(); addEventListener('resize', resize);
 
   // 나
-  const P = { x: MAP_W / 2 + (Math.random() - 0.5) * 400, z: MAP_H / 2 + (Math.random() - 0.5) * 300, ry: Math.PI / 2, moving: false, walk: 0, talk: 0 };
+  // 처음 자리: EP World 와 같은 분수 북쪽(공지판 바로 뒤), State House 쪽(위)을 본다
+  const sp = park.toPx(park.spawn.x + (Math.random() - 0.5) * 1.2, park.spawn.z - Math.random() * 0.5);
+  const P = { x: sp.x, z: sp.z, ry: -Math.PI / 2, moving: false, walk: 0, talk: 0, sit: null };
   const cam = { x: P.x, z: P.z };
   let net = null, chat = null, entered = false;
 
@@ -34,64 +40,70 @@ export function start(store) {
   function camClamp() {
     // 맵 끝에서 카메라가 멈춘다(맵 밖은 보이지 않음). 화면이 맵보다 큰 축만 가운데
     cam.x = VW >= MAP_W ? MAP_W / 2 : clamp(P.x, VW / 2, MAP_W - VW / 2);
-    cam.z = VH >= MAP_H ? MAP_H / 2 : clamp(P.z, VH / 2, MAP_H - VH / 2);
-  }
-  function drawGrid(ox, oz) {
-    g.fillStyle = '#f5f5f5'; g.fillRect(0, 0, VW, VH);
-    const x0 = Math.max(0, Math.floor(ox / CELL)), x1 = Math.min(MAP_W / CELL | 0, Math.ceil((ox + VW) / CELL));
-    const z0 = Math.max(0, Math.floor(oz / CELL)), z1 = Math.min(MAP_H / CELL | 0, Math.ceil((oz + VH) / CELL));
-    // 점선: 점과 점 사이
-    g.strokeStyle = '#dedede'; g.lineWidth = 1; g.setLineDash([4, 6]); g.lineDashOffset = -12;
-    g.beginPath();
-    for (let i = x0; i <= x1; i++) { const x = Math.round(i * CELL - ox) + 0.5; g.moveTo(x, Math.max(0, -oz)); g.lineTo(x, Math.min(VH, MAP_H - oz)); }
-    for (let j = z0; j <= z1; j++) { const z = Math.round(j * CELL - oz) + 0.5; g.moveTo(Math.max(0, -ox), z); g.lineTo(Math.min(VW, MAP_W - ox), z); }
-    g.stroke(); g.setLineDash([]);
-    // 점: 교차점
-    g.fillStyle = '#c9c9c9';
-    g.beginPath();
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const x = i * CELL - ox, z = j * CELL - oz; g.moveTo(x + 2.6, z); g.arc(x, z, 2.6, 0, Math.PI * 2); }
-    g.fill();
+    const mh = MAP_H * K; // 세로는 눌린 화면 좌표(z × K)
+    cam.z = VH >= mh ? mh / 2 : clamp(P.z * K, VH / 2, mh - VH / 2);
   }
   function roundRect(x, y, w, h, r) { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); }
-  // 캐릭터 한 명: (x, z) 가 발. 첫 그림 그대로: 흰 원 머리(검은 세로 알약 눈) + 사이를 조금 띄운 흰 사다리꼴 몸, 아래로 흐린 그림자.
-  // 몸만 살짝 입체(가운데 밝고 양옆·아래가 옅은 회색). 위에서부터 이름 → 말풍선 → 머리. talk 0..1 이면 머리가 커진다
+  // 캐릭터 한 명: (x, z) 가 발. EP World 3D 캐릭터(v/folk.js)와 같은 몸: 납작한 흰 발 둘 + 흰 원뿔대 몸 + 공 손 둘 + 흰 공 머리(동그란 검은 눈,
+  // 왼쪽 위 흰 하이라이트). 보는 방향(ry)대로 몸이 돌아(눈·손·발 자리), 등을 보이면 눈이 안 보인다. talk 0..1 이면 머리가 커진다.
+  // 크기: EP World 1단위 = U px(머리 반지름 0.21, 키 약 0.87). 몸은 위에서 아래로 단순히 어두워지는 그라데이션
+  const U = 68, TILT = 0.5; // TILT = 땅 위 앞뒤 거리가 화면 세로로 보이는 비율
   function drawChar(x, z, o) {
-    const bob = o.moving ? Math.abs(Math.sin(o.walk * 9)) * 4 : 0;
-    const headR = 19 * (1 + 0.38 * o.talk);
-    const y = z - bob;
-    // 몸: 위에서 살짝 내려다본 원뿔대(윗면·밑면이 타원), 위 폭 26·아래 폭 40·높이 34
-    const bt = y - 34, tw = 13, bw = 20, tr = 4.5, br = 7;
-    const body = () => {
-      g.beginPath(); g.moveTo(x - tw, bt); g.lineTo(x - bw, y);
-      g.ellipse(x, y, bw, br, 0, Math.PI, 0, true); // 밑면 앞쪽 둥근 선
-      g.lineTo(x + tw, bt);
-      g.ellipse(x, bt, tw, tr, 0, 0, Math.PI, true); // 윗면 뒤쪽
-      g.closePath();
+    const sit = !!o.sit, ph = o.moving && !sit ? Math.sin(o.walk * 9) : 0;
+    const bob = o.moving && !sit ? Math.abs(ph) * 2.5 : 0;
+    const y = z - (o.seatH || 0); // 앉으면 자리 높이만큼 위
+    const fx = Math.cos(o.ry), fz = Math.sin(o.ry), rx = -fz, rz = fx; // 앞·오른쪽(땅 위, +z = 화면 아래 = 카메라 쪽)
+    const at = (f, r, up) => [x + (fx * f + rx * r) * U, y - bob * (up > 0.2 ? 1 : 0) - up * U + (fz * f + rz * r) * U * TILT];
+    const depth = (f, r) => fz * f + rz * r; // 클수록 카메라 쪽(나중에 그림)
+    // 땅 그림자
+    g.beginPath(); g.ellipse(x, z + 1, 0.24 * U, 0.09 * U, 0, 0, Math.PI * 2); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fill();
+    const white = (cx, cy, r, sx = 1, sy = 1) => { // 흰 공(왼쪽 위 밝고 오른쪽 아래 옅은 회색)
+      const gr = g.createRadialGradient(cx - r * 0.35 * sx, cy - r * 0.4 * sy, r * 0.1, cx, cy, r * Math.max(sx, sy));
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.65, '#f6f6f6'); gr.addColorStop(1, '#dcdcdc');
+      g.beginPath(); g.ellipse(cx, cy, r * sx, r * sy, 0, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
     };
+    // 발(납작한 흰 타원 둘): 걸으면 번갈아 앞뒤로, 앉으면 앞으로 내밂
+    const feet = [-1, 1].map((sd) => { const f = sit ? 0.2 : 0.03 + ph * sd * 0.09; return { d: depth(f, sd * 0.09), f, r: sd * 0.09, up: sit ? 0.04 : 0.035 + Math.max(0, ph * sd) * 0.04 }; });
+    // 손(공 둘): 어깨 아래 몸 옆, 걸으면 발과 반대로 흔듦
+    const hands = [-1, 1].map((sd) => { const f = 0.01 - ph * sd * 0.08; return { d: depth(f, sd * 0.2), f, r: sd * 0.2, up: 0.26 }; });
+    const foot = (p) => { const [cx, cy] = at(p.f, p.r, p.up); white(cx, cy, 0.1 * U, 1.05, 0.5); };
+    const hand = (p) => { const [cx, cy] = at(p.f, p.r, p.up); g.save(); g.shadowColor = 'rgba(0,0,0,0.15)'; g.shadowBlur = 4; g.shadowOffsetY = 2; white(cx, cy, 0.06 * U); g.restore(); };
+    for (const p of feet) if (p.d <= 0) foot(p);
+    for (const p of hands) if (p.d < 0) hand(p);
+    for (const p of feet) if (p.d > 0) foot(p);
+    // 몸: 원뿔대(윗면 반지름 0.1, 아래 0.16, 높이 0.38, 땅에서 0.06 위)
+    const by = y - bob - 0.06 * U, bt = y - bob - 0.44 * U, tw = 0.1 * U, bw = 0.16 * U, tr = tw * TILT * 0.7, br = bw * TILT * 0.7;
     g.save();
-    g.shadowColor = 'rgba(0,0,0,0.22)'; g.shadowBlur = 10; g.shadowOffsetY = 5;
-    const down = g.createLinearGradient(0, bt, 0, y + br); // 위에서 아래로 단순히 어두워짐
-    down.addColorStop(0, '#ffffff'); down.addColorStop(1, '#dedede');
-    body(); g.fillStyle = down; g.fill();
-    g.restore();
-    // 윗면: 밝은 타원 + 옅은 테두리
-    g.beginPath(); g.ellipse(x, bt, tw, tr, 0, 0, Math.PI * 2);
-    g.fillStyle = '#ffffff'; g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.07)'; g.lineWidth = 1; g.stroke();
-    // 머리: 흰 원, 아래로 아주 옅은 회색, 그림자
-    const hy = bt - 3 - headR;
-    g.save();
-    g.shadowColor = 'rgba(0,0,0,0.22)'; g.shadowBlur = 9; g.shadowOffsetY = 4;
-    const hg = g.createLinearGradient(0, hy - headR, 0, hy + headR);
-    hg.addColorStop(0, '#ffffff'); hg.addColorStop(1, '#f1f1f1');
-    g.fillStyle = hg; g.beginPath(); g.arc(x, hy, headR, 0, Math.PI * 2); g.fill();
-    g.restore();
-    // 눈: 검은 세로 알약, 바라보는 쪽으로 조금
-    const k = headR / 19, ex = Math.cos(o.ry) * 2.5 * k, ez = Math.sin(o.ry) * 1.5 * k;
-    g.fillStyle = '#000';
-    for (const sd of [-1, 1]) { const cx = x + sd * 5.6 * k + ex, cy = hy + 1 * k + ez; roundRect(cx - 2.8 * k, cy - 4.8 * k, 5.6 * k, 9.6 * k, 2.8 * k); g.fill(); }
-    // 위에서부터 이름 → 말풍선 → 머리
-    let top = hy - headR - 10;
+    g.shadowColor = 'rgba(0,0,0,0.2)'; g.shadowBlur = 8; g.shadowOffsetY = 4;
+    const down = g.createLinearGradient(0, bt, 0, by + br); // 위에서 아래로 단순히 어두워짐
+    down.addColorStop(0, '#ffffff'); down.addColorStop(1, '#dcdcdc');
+    g.beginPath(); g.moveTo(x - tw, bt); g.lineTo(x - bw, by); g.ellipse(x, by, bw, br, 0, Math.PI, 0, true); g.lineTo(x + tw, bt); g.ellipse(x, bt, tw, tr, 0, 0, Math.PI, true); g.closePath();
+    g.fillStyle = down; g.fill(); g.restore();
+    g.beginPath(); g.ellipse(x, bt, tw, tr, 0, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+    for (const p of hands) if (p.d >= 0) hand(p);
+    // 머리: 흰 공(반지름 0.21, 가운데 높이 0.66)
+    const hr = 0.21 * U * (1 + 0.38 * o.talk), hy = y - bob - 0.66 * U - (hr - 0.21 * U) * 0.6;
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.2)'; g.shadowBlur = 8; g.shadowOffsetY = 4; white(x, hy, hr); g.restore();
+    // 눈: 머리 앞쪽 표면의 동그란 검은 점. 카메라(남쪽·조금 위)에서 보이는 만큼만 납작하게, 등을 보이면 안 보임
+    const k = hr / 0.21;
+    for (const sd of [-1, 1]) {
+      const nf = 0.19 / 0.21, nr = (sd * 0.075) / 0.21, nu = 0.02 / 0.21; // 눈 자리 방향(머리 표면 법선)
+      const nx = fx * nf + rx * nr, nz = fz * nf + rz * nr;
+      const c = nz * 0.72 + nu * 0.7; // 카메라 쪽으로 향한 정도
+      if (c < 0.02) continue;
+      const ex = x + nx * hr, ey = hy - nu * hr + nz * hr * TILT * 0.9 + (1 - c) * hr * -0.12, er = 0.038 * k;
+      const sx = Math.max(0.25, Math.sqrt(Math.max(0, 1 - nx * nx))), sy = Math.max(0.45, c);
+      g.globalAlpha = Math.min(1, c * 5);
+      g.beginPath(); g.ellipse(ex, ey, er * sx, er * sy, 0, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
+      g.beginPath(); g.arc(ex - er * 0.35 * sx, ey - er * 0.38 * sy, er * 0.28, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fill();
+      g.globalAlpha = 1;
+    }
+    o._lx = x; o._top = hy - hr - 9;
+  }
+  // 이름·말풍선: 모든 그림 위에(나무 뒤에 있어도 보이게)
+  function drawLabel(o) {
+    const x = o._lx;
+    let top = o._top;
     if (o.bubble) {
       g.font = '500 14px Inter, "Asta Sans", sans-serif';
       const t = o.bubble.length > 60 ? o.bubble.slice(0, 59) + '…' : o.bubble;
@@ -128,6 +140,7 @@ export function start(store) {
       const t = Math.max(fresh ? r.lvl || 0 : 0, r.heard || 0);
       o.talk += (t - o.talk) * (t > o.talk ? 0.35 : 0.12);
       o.name = r.name || 'Guest';
+      o.sit = r.sit || null;
       others.set(uid, o);
     }
     for (const uid of [...others.keys()]) if (!net.remote.has(uid)) others.delete(uid);
@@ -143,6 +156,7 @@ export function start(store) {
     if (KEYMAP[e.code]) { keys.add(KEYMAP[e.code]); e.preventDefault(); }
     else if (e.code === 'KeyM' && !e.repeat) toggleMic();
     else if (e.code === 'KeyF' && !e.repeat) toggleFull();
+    else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) toggleSit();
   });
   addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
   addEventListener('blur', () => keys.clear());
@@ -153,6 +167,24 @@ export function start(store) {
   const endDrag = (e) => { if (drag && e.pointerId === drag.id) drag = null; };
   cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 
+  // ── 앉기: 가까운 빈 벤치 자리·책상 의자 ──
+  const taken = () => { const t = new Set(); for (const o of others.values()) if (o.sit) t.add(o.sit); return t; };
+  function toggleSit() {
+    if (!entered) return;
+    if (P.sit) return standUp();
+    const m = park.toM(P.x, P.z), busy = taken();
+    let best = null, bd = SIT_R;
+    for (const s of park.seats) { const d = Math.hypot(s.x - m.x, s.z - m.z); if (d < bd && !busy.has(s.id)) { bd = d; best = s; } }
+    if (!best) return;
+    P.sit = best.id; P.seat = best;
+    const p = park.toPx(best.x, best.z); P.x = p.x; P.z = p.z; P.ry = Math.atan2(best.fz, best.fx);
+  }
+  function standUp() {
+    const s = P.seat; P.sit = null; P.seat = null;
+    if (!s) return;
+    for (const k of [0.75, 1.1, 0.5]) { const x = s.x + s.fx * k, z = s.z + s.fz * k; if (!park.blocked(x, z)) { const p = park.toPx(x, z); P.x = p.x; P.z = p.z; return; } }
+  }
+
   function move(dt) {
     let dx = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), dz = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
     let k = 1;
@@ -160,9 +192,10 @@ export function start(store) {
     const m = Math.hypot(dx, dz);
     P.moving = m > 0;
     if (!P.moving) return;
+    if (P.sit) standUp(); // 움직이면 일어남
     dx /= m; dz /= m;
-    P.x = clamp(P.x + dx * SPEED * k * dt, 40, MAP_W - 40);
-    P.z = clamp(P.z + dz * SPEED * k * dt, 100, MAP_H - 10);
+    const a = park.toM(P.x, P.z), b = park.step(a.x, a.z, (dx * SPEED * k * dt) / S, (dz * SPEED * k * dt) / S), p = park.toPx(b.x, b.z);
+    P.x = p.x; P.z = p.z;
     P.ry = Math.atan2(dz, dx); P.walk += dt;
   }
 
@@ -186,6 +219,7 @@ export function start(store) {
   micBtn.addEventListener('click', toggleMic);
   fsBtn.addEventListener('click', toggleFull);
   $('chatBtn').addEventListener('click', () => { if (entered) chat.toggle(); });
+  $('sitBtn').addEventListener('click', () => toggleSit());
   document.addEventListener('fullscreenchange', () => fsBtn.classList.toggle('on', !!document.fullscreenElement));
 
   // ── 입장 카드 ──
@@ -219,7 +253,7 @@ export function start(store) {
     store.visitStart(me.name);
     setInterval(() => store.visitTouch(), 60000);
     document.addEventListener('visibilitychange', () => { if (document.hidden) store.visitTouch(); });
-    window.__lw = { P, get net() { return net; }, others, bubbles };
+    window.__lw = { P, get net() { return net; }, others, bubbles, park, toggleSit };
   }
 
   // ── 루프 ──
@@ -236,21 +270,37 @@ export function start(store) {
     P.talk += (lvl - P.talk) * (lvl > P.talk ? 0.35 : 0.12);
     g.setTransform(dpr * ZOOM, 0, 0, dpr * ZOOM, 0, 0);
     const ox = cam.x - VW / 2, oz = cam.z - VH / 2;
-    drawGrid(ox, oz);
+    park.draw(g, ox, oz, VW, VH, ZOOM, dpr);
     // 내가 채팅창 뒤에 있으면 창을 흐리게(맵 왼쪽 위 구석)
-    if (entered && !chat.open) { const sx = (P.x - ox) * ZOOM, sz = (P.z - oz) * ZOOM, r = chatEl.getBoundingClientRect(); chatEl.classList.toggle('under', sx > r.left - 30 && sx < r.right + 30 && sz - 110 * ZOOM < r.bottom && sz > r.top); }
-    // 아래(z 큰) 사람이 앞에
+    if (entered && !chat.open) { const sx = (P.x - ox) * ZOOM, sz = (P.z * K - oz) * ZOOM, r = chatEl.getBoundingClientRect(); chatEl.classList.toggle('under', sx > r.left - 30 && sx < r.right + 30 && sz - 110 * ZOOM < r.bottom && sz > r.top); }
+    // 사람과 세운 그림(나무·가스등·벤치…)을 앞뒤(z) 순서로: 아래(z 큰) 것이 앞에
     const list = [];
-    for (const [uid, o] of others) list.push({ uid, o });
-    if (entered) list.push({ uid: me.uid, o: Object.assign(P, { name: me.name }) });
-    list.sort((a, b) => a.o.z - b.o.z);
     const pnow = performance.now();
-    for (const { uid, o } of list) {
-      if (o.x < ox - 200 || o.x > ox + VW + 200 || o.z < oz - 100 || o.z > oz + VH + 250) continue;
+    const people = [];
+    for (const [uid, o] of others) people.push({ uid, o });
+    if (entered) people.push({ uid: me.uid, o: Object.assign(P, { name: me.name }) });
+    for (const p of people) {
+      const o = p.o;
+      if (o.x < ox - 200 || o.x > ox + VW + 200 || o.z * K < oz - 100 || o.z * K > oz + VH + 250) continue;
+      const st = o.sit && park.seatMap.get(o.sit);
+      o.seatH = st ? st.h : 0;
+      // 앉은 사람은 자리 앞쪽 값으로(등받이가 남쪽이면 등받이 뒤에, 북쪽이면 앞에)
+      list.push({ z: o.z + (st ? st.fz * 0.3 * S : 0) + 0.01, p });
+    }
+    const spr = park.sprites(ox, oz, VW, VH);
+    const myHead = entered ? { x: P.x, y: P.z * K - 40 } : null;
+    for (const it of spr) list.push({ z: it.zp, it });
+    list.sort((a, b) => a.z - b.z);
+    const drawn = [];
+    for (const e of list) {
+      if (e.it) { park.drawSprite(g, e.it, ox, oz, myHead && e.it.zp > P.z && park.covers(e.it, myHead.x, myHead.y) ? 0.35 : 1); continue; }
+      const { uid, o } = e.p;
       const b = bubbles.get(uid);
       o.bubble = b && b.until > pnow ? b.text : null;
-      drawChar(o.x - ox, o.z - oz, o);
+      drawChar(o.x - ox, o.z * K - oz, o);
+      drawn.push(o);
     }
+    for (const o of drawn) drawLabel(o);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
