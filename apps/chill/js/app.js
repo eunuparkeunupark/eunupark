@@ -238,7 +238,8 @@ function room(store, rid) {
   function setTab(t) { ui.tab = t; render(); }
 
   // ── 그리기 ──
-  const grid = $('grid'), gview = $('gview'), stageEl = grid.parentNode;
+  const grid = $('grid'), gview = $('gview'), stageEl = grid.parentNode, gTitle = $('gtitle');
+  const lvote = () => { const p = games.st.pub; return inGame() && p.game === 'liar' && p.phase === 'play' && p.s?.ph === 'vote'; };
   // 게임 무대: 진행 중이거나 막 끝난 판이 있으면 위에 캠 한 줄 + 아래 게임(받은 디자인)
   const inGame = () => { const p = games.st.pub; return !!(ui.joined && p && p.s && (p.phase === 'play' || p.phase === 'over')); };
   const tiles = new Map(); // uid → { el, video, key }
@@ -274,6 +275,11 @@ function room(store, rid) {
     for (const b of tabs.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === ui.tab);
     const ig = inGame();
     document.body.classList.toggle('ingame', ig);
+    // 라이어게임 투표: 캠 줄 자리가 '투표' 패널이 됨(내 칸은 숨김, 칸 아래 ✓)
+    const lv = lvote();
+    document.body.classList.toggle('lvote', lv);
+    gTitle.hidden = !lv;
+    if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
     grid.hidden = !ig && ui.tab !== 'call'; gview.hidden = !ig && ui.tab !== 'games';
     renderTiles();
     if (ig || ui.tab === 'games') renderGames();
@@ -323,6 +329,7 @@ function room(store, rid) {
       t.video.classList.toggle('mirror', u === me.uid);
       const p = call.peers.get(u);
       t.el.classList.toggle('bot', !!r.bot);
+      t.el.classList.toggle('me', u === me.uid);
       t.el.classList.toggle('wait', u !== me.uid && !r.bot && !(p && p.pc.connectionState === 'connected'));
       // 차례인 사람 = 빨간 테두리, 탈락(끝말잇기 alive·Fruit Bell outs·Color Cards gone)은 흐림
       t.el.classList.toggle('turn', !!gs && gp.phase === 'play' && gs.cur === u);
@@ -333,7 +340,7 @@ function room(store, rid) {
       be.hidden = !bd;
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
-    if (ig) fitRow(list.length); else fitGrid(list.length);
+    if (ig) fitRow(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else fitGrid(list.length);
     grid.classList.toggle('row', ig);
     paintSpeaking();
   }
@@ -342,12 +349,13 @@ function room(store, rid) {
   // 게임 중: 한 줄(5칸 넘으면 옆으로 넘김), 2명이면 정사각에 가까운 큰 칸
   function fitRow(n) {
     if (!n) return;
-    const W = grid.clientWidth - 2, H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
+    const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
-    const c = Math.min(n, 5), ar = n <= 2 ? 1 : 1.5;
-    const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * (n <= 2 ? 0.29 : 0.25)) / ar, 320));
+    const c = Math.min(n, 5), ar = n <= 2 && !lv ? 1 : 1.5;
+    const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * (lv ? 0.42 : n <= 2 ? 0.29 : 0.25)) / ar, lv ? 360 : 320));
     setVars({ '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
   }
+  const PADX = () => (innerWidth <= 560 ? 12 : 18); // 투표 패널 안쪽 여백(CSS 와 같게)
   function fitGrid(n) {
     if (!n) return;
     const W = grid.clientWidth - 2, H = grid.clientHeight - 2, gap = W < 600 ? 14 : 18;
@@ -419,7 +427,7 @@ function room(store, rid) {
     else { const el = gBody.querySelector('input[autofocus]'); if (el && !el.disabled && !matchMedia('(pointer:coarse)').matches) el.focus(); }
     timers();
   }
-  function timers() { for (const el of gview.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - Date.now()) / 1000)); }
+  function timers() { for (const el of stageEl.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - Date.now()) / 1000)); }
   // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(Fruit Bell 앞면 카드) / 게임
   function stageHTML(p, priv, nm) {
     const g = GAMES[p.game], s = p.s, over = p.phase === 'over', host = games.amHost();
@@ -427,11 +435,12 @@ function room(store, rid) {
     const bar = `<div class="g-bar"><b>${esc(LABEL[p.game])}</b><span>${status}</span>${over ? '' : `<button class="g-x" data-a="end" title="End game" aria-label="End game">${icon('close')}</button>`}</div>`;
     const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over';
     const ov = !over ? '' : `<div class="tb-over"><span>${res}</span><span><button class="tb-btn sm" data-a="start">Again</button> <button class="tb-btn sm ghost" data-a="back">Games</button>${host ? ` <button class="tb-btn sm ghost" data-a="addbot">+ Bot</button>${p.bots.length ? ' <button class="tb-btn sm ghost" data-a="rmbot">− Bot</button>' : ''}` : ''}</span></div>`;
-    const order = [...grid.children].map((el) => el.dataset.u);
-    const under = g.under ? `<div class="g-under">${order.map((u) => `<div>${g.under(s, u)}</div>`).join('')}</div>` : '';
+    const lv = lvote(), order = [...grid.children].map((el) => el.dataset.u).filter((u) => !(lv && u === me.uid));
+    const und = g.under ? order.map((u) => g.under(s, u, me.uid, priv, over)) : [];
+    const under = und.some(Boolean) ? `<div class="g-under">${und.map((h) => `<div>${h}</div>`).join('')}</div>` : '';
     const board = p.game === 'omok' ? omokBoard(p, over) : p.game === 'chess' ? chessBoard(p, over) : '';
     const body = g.view(s, priv, me.uid, nm, games.st.ui, over) || '';
-    const main = board ? `<div class="g-panel">${board}</div>` : /^(liar|mafia)$/.test(p.game) ? `<div class="tb">${body}</div>` : body;
+    const main = board ? `<div class="g-panel">${board}</div>` : p.game === 'mafia' ? `<div class="tb">${body}</div>` : body;
     return `${under}${bar}${ov}<div class="g-main g-${p.game}">${main}</div>`;
   }
   setInterval(() => { if (ui.tab === 'games' || inGame()) renderGames(); renderCard(); }, 250);
