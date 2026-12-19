@@ -1,7 +1,7 @@
 // 방 게임: apps/world/js/table/table.js 의 책상 호스트를 "방 하나"로 줄인 것. 규칙은 js/games/*.js(World 책상 게임 그대로).
 // 호스트 = 방에 있는 사람 중 uid 가 가장 작은 사람. 호스트만 전체 상태 G 를 갖고 공개 상태를 P2P 'tbl' 로 모두에게,
 // 숨긴 정보(손패·역할)는 'tblp' 로 그 사람에게만 보낸다. 입력은 'tbli' 로 호스트에게(연결 전이면 5초 다시 시도).
-// 로비에서 각자 Play / Watch 를 고르고(기본 Play), 호스트는 로봇을 넣을 수 있다(게임의 bot()).
+// 게임 카드를 누르면 바로 시작: 방 사람 모두 참가(정원을 넘으면 앞사람만), 모자라면 로봇(게임의 bot())을 최소 인원까지 채운다.
 import wordchain from './games/wordchain.js';
 import cards from './games/cards.js';
 import bell from './games/bell.js';
@@ -28,8 +28,24 @@ export function createGames({ call, me, nameOf, onChange }) {
   // 게임에 낄 사람: 방에 있는 사람 중 Watch 를 안 고른 사람 + 로봇(사람이 먼저)
   const playersOf = (G) => {
     const who = present().filter((u) => !(G.watch || []).includes(u)).concat(G.bots || []);
-    const g = GAMES[G.game]; return g && g.pickPlayers ? g.pickPlayers(who) : who;
+    const g = GAMES[G.game]; if (!g) return who;
+    return (g.pickPlayers ? g.pickPlayers(who) : who).slice(0, g.max);
   };
+  // 사람이 최소 인원보다 적으면 로봇으로 채움
+  function fill(G) {
+    const g = GAMES[G.game]; if (!g) return;
+    const humans = present().filter((u) => !(G.watch || []).includes(u)).length;
+    const bots = (G.bots || []).slice();
+    while (Math.min(humans, g.max) + bots.length < g.min) bots.push('bot:' + (bots.length + 1));
+    G.bots = bots;
+  }
+  // 바로 시작(사전을 받는 중이면 lobby 로 두고 호스트 루프가 준비되면 시작)
+  function begin(G) {
+    const g = GAMES[G.game]; if (!g) return;
+    fill(G);
+    if (g.ready && !g.ready()) { G.phase = 'lobby'; G.s = null; G.over = null; if (g.prepare) g.prepare().then(() => push()); return; }
+    start();
+  }
   const canStart = (G) => { const g = GAMES[G.game]; if (!g) return false; const n = playersOf(G).length; return n >= g.min && n <= g.max && (!g.ready || g.ready()); };
 
   function pubOf() {
@@ -63,9 +79,9 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.game = m.v; G.phase = 'lobby'; G.s = null; G.over = null; const g = GAMES[m.v]; if (g.prepare) g.prepare().then(() => push()); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; }
-    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) start();
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) begin(G);
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }
@@ -121,6 +137,7 @@ export function createGames({ call, me, nameOf, onChange }) {
       st.sentPriv = {}; push();
     }
     const G = st.G, game = GAMES[G.game];
+    if (G.phase === 'lobby' && game && (!game.ready || game.ready())) { begin(G); push(); } // 사전 준비가 끝나면 바로 시작
     if (G.phase === 'play' && game) {
       const who = present();
       for (const u of G.players) if (!isBot(u) && !who.includes(u) && !G.gone.includes(u)) { G.gone.push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: `${nm(u)} left` }; checkOver(); push(); }

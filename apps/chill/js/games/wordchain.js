@@ -102,13 +102,8 @@ export default {
     const t = ctx.now(), rel = (o, ...k) => o && Object.assign({ ...o }, ...k.map((x) => ({ [x]: o[x] - t }))); // 시각은 남은 ms 로(시계 차이 무시)
     return { order: S.order, alive: S.alive, cur: S.alive[S.turn], word: S.word, log: S.log, n: S.n, left: S.until - t, limit: limitOf(S.n), msg: S.msg, msgU: S.msgU, overU: S.overU, ok: rel(S.ok, 'at'), fail: rel(S.fail, 'at'), bad: rel(S.bad, 'at'), bt: rel(S.bt, 't0', 't1') };
   },
+  // 진행 중에는 app.js 의 큰 카드(앞 단어·치는 글자·파이 타이머), 끝나면 이어진 단어들
   view(s, priv, me, nm, ui, over) {
-    const L = s.word[s.word.length - 1], st = starts(L);
-    const mine = !over && s.cur === me;
-    return `<div class="tb-row">${s.order.map((u) => `<span class="tb-p${u === s.cur && !over ? ' on' : ''}${s.alive.includes(u) ? '' : ' out'}${over && u === s.overU ? ' win' : ''}">${nm(u)}</span>`).join('')}${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}</div>
-      <div class="wc-log">${s.log.map((x, i) => `<span class="${i === s.log.length - 1 ? 'last' : ''}">${x.w}</span>`).join('<i>→</i>')}</div>
-      ${over ? '' : `<div class="wc-next">다음 글자 <b>${st.join(' / ')}</b></div>`}
-      ${s.msg ? `<div class="tb-msg">${s.msgU ? nm(s.msgU) + ': ' : ''}${s.msg}</div>` : ''}
-      ${over ? '' : `<form class="tb-form" data-a="word"><input name="w" autocomplete="off" maxlength="12" placeholder="${mine ? `${st[0]}…` : `${nm(s.cur)} 차례`}" ${mine ? 'autofocus' : 'disabled'}><button class="tb-btn sm" ${mine ? '' : 'disabled'}>Enter</button></form>`}`;
+    return over ? `<div class="wc-log">${s.log.map((x, i) => `<span class="${i === s.log.length - 1 ? 'last' : ''}">${x.w}</span>`).join('<i>→</i>')}</div>` : '';
   },
 };

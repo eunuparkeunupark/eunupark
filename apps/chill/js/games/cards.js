@@ -95,14 +95,32 @@ export default {
     ok.sort((a, b) => rank(h[a]) - rank(h[b]) || ctx.rnd() - 0.5);
     return playIdx(ok[0]);
   },
+  // 캠 칸 구석: 손에 남은 장 수
+  badge(s, u) { return s.order.includes(u) ? String(s.n[u]) : ''; },
   view(s, priv, me, nm, ui, over) {
     const hand = (priv && priv.hand) || [], my = !over && s.cur === me;
-    const card = (c, attrs = '', small = false) => { const w = c[0] === 'W'; const lab = w ? (c === 'W4' ? '+4' : 'W') : { S: '⦸', R: '⇄', D: '+2' }[c.slice(1)] || c.slice(1); return `<button class="cc ${w ? 'cc-w' : 'cc-' + c[0]}${small ? ' sm' : ''}" ${attrs}><span>${lab}</span></button>`; };
+    const lab = (c) => (c[0] === 'W' ? (c === 'W4' ? '+4' : 'W') : { S: '⦸', R: '⇄', D: '+2' }[c.slice(1)] || c.slice(1));
+    const cls = (c) => `cc2 ${c[0] === 'W' ? 'cc-w' : 'cc-' + c[0]}`;
+    // 버린 더미: 마지막 몇 장을 돌려 겹쳐 쌓고 맨 위를 크게
+    const disc = (s.disc || [s.top]).slice(-5), base = (s.dn || disc.length) - disc.length;
+    const ang = (k) => ((k * 47) % 64) - 32;
+    const pile = disc.map((c, i) => `<span class="${cls(c)}" style="--r:${ang(base + i)}deg;z-index:${i}"><b>${lab(c)}</b></span>`).join('');
     const pick = ui.wild != null ? +ui.wild : null;
-    return `<div class="tb-row">${s.order.map((u) => `<span class="tb-p${u === s.cur && !over ? ' on' : ''}${s.gone.includes(u) ? ' out' : ''}">${nm(u)} <em>${s.n[u]}</em></span>`).join('')}${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}</div>
-      <div class="cc-mid">${card(s.top, 'disabled')}<div class="cc-col cc-${s.color}">${CNAME[s.color]}</div><span class="cc-dir">${s.dir > 0 ? '→' : '←'}</span>${s.msg ? `<span class="tb-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</span>` : ''}</div>
-      ${pick != null && my ? `<div class="cc-pick">${['r', 'y', 'g', 'b'].map((c) => `<button class="cc-c cc-${c}" data-a="play" data-v="${pick}" data-c="${c}">${CNAME[c]}</button>`).join('')}<button class="tb-x" data-a="ui" data-k="wild" data-v="">Cancel</button></div>` : ''}
-      <div class="cc-hand">${hand.map((c, i) => { const ok = my && fits(c, s.top, s.color) && (!s.drew || i === hand.length - 1); return card(c, ok ? (c[0] === 'W' ? `data-a="ui" data-k="wild" data-v="${i}"` : `data-a="play" data-v="${i}"`) : 'disabled', true); }).join('')}</div>
-      ${over ? '' : `<div class="tb-acts">${my && !s.drew ? '<button class="tb-btn sm" data-a="draw">Draw</button>' : ''}${my && s.drew ? '<button class="tb-btn sm" data-a="pass">Pass</button>' : ''}${s.last === me ? '<button class="tb-btn sm hot" data-a="last">Last!</button>' : ''}</div>`}`;
+    const n = hand.length, f = n > 1 ? Math.min(0.6, 2.5 / (n - 1)) : 0, step = n > 1 ? Math.min(9, 34 / (n - 1)) : 0;
+    const fan = hand.map((c, i) => {
+      const ok = my && fits(c, s.top, s.color) && (!s.drew || i === n - 1);
+      const d = i - (n - 1) / 2;
+      const act = ok ? (c[0] === 'W' ? `data-a="ui" data-k="wild" data-v="${i}"` : `data-a="play" data-v="${i}"`) : 'disabled';
+      return `<button class="${cls(c)}${ok ? ' ok' : ''}${pick === i ? ' up' : ''}" style="--r:${(d * step).toFixed(1)}deg;--y:${(Math.abs(d) * Math.abs(d) * step * 0.35).toFixed(1)}px" ${act}><b>${lab(c)}</b></button>`;
+    }).join('');
+    return `<div class="cc-table">
+        <button class="cc-deck" data-a="draw" ${my && !s.drew ? '' : 'disabled'} aria-label="Draw"><span>${s.pile}</span></button>
+        <div class="cc-pile">${pile}</div>
+        <div class="cc-side"><i class="cc-dot cc-${s.color}"></i><span class="cc-dir">${s.dir > 0 ? '↻' : '↺'}</span>${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}${my && s.drew ? '<button class="cc-pass" data-a="pass">Pass</button>' : ''}</div>
+      </div>
+      ${s.msg ? `<div class="g-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : '<div class="g-msg"></div>'}
+      ${pick != null && my ? `<div class="cc-pick">${['r', 'y', 'g', 'b'].map((c) => `<button class="cc-c cc-${c}" data-a="play" data-v="${pick}" data-c="${c}" aria-label="${CNAME[c]}"></button>`).join('')}</div>` : ''}
+      <div class="cc-fan" style="--f:${f.toFixed(3)}">${fan}</div>
+      ${s.order.includes(me) ? `<button class="cc-last${s.last === me ? ' hot' : ''}" data-a="last" ${s.last === me && !over ? '' : 'disabled'}>LAST<br>ONE!</button>` : ''}`;
   },
 };

@@ -72,7 +72,7 @@ export default {
   leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: 'A player left', win: [S.order[1 - i]] }; },
   pub(S, ctx) { return { order: S.order, b: S.b.join(''), cur: S.order[S.turn], last: S.last, n: S.n, left: S.until - ctx.now(), act: S.act }; },
   status(s, me, nm) { return s.cur === me ? 'Your turn' : `${nm(s.cur)}'s turn`; },
-  view(s, priv, me, nm, ui, over) {
-    return `<div class="tb-row">${s.order.map((u, i) => `<span class="tb-p${u === s.cur && !over ? ' on' : ''}">${i ? 'White' : 'Black'} · ${nm(u)}</span>`).join('')}</div>`;
-  },
+  // 캠 칸 구석: 돌/기물 색, 판은 app.js 가 그린다
+  badge(s, u) { const i = s.order.indexOf(u); return i < 0 ? '' : i ? 'White' : 'Black'; },
+  view() { return ''; },
 };

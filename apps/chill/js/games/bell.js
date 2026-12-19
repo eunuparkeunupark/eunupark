@@ -3,8 +3,16 @@
 // 차례에 Flip(Space)으로 맨 위를 앞면 더미에 놓는다(3초 지나면 저절로). 보이는 맨 위 카드들에서 한 색 고양이가 정확히 5마리면
 // Bell(B). 호스트에 먼저 닿은 사람이 맞으면 앞면 더미를 모두 가져가고, 틀리면 다른 사람에게 한 장씩 준다.
 // 뒤집을 카드가 없으면 탈락. 마지막 한 명, 또는 4분 뒤 카드가 가장 많은 사람이 이긴다.
-// 과일 대신 고양이 4색(주황·회색·검정·크림). 카드에는 같은 색 고양이 얼굴이 1~5개(그림은 table3d.js)
-export const CATS = [{ n: 'Orange', c: '#E69138' }, { n: 'Gray', c: '#999999' }, { n: 'Black', c: '#3a3a3a' }, { n: 'Cream', c: '#f1d9a8' }];
+// 과일 대신 EP 동전 4색(빨강·주황·초록·보라). 카드에는 같은 색 동전이 1~5개, 한 색이 정확히 5개면 FIVE!
+export const CATS = [{ n: 'Red', c: '#cc0000', t: '#ef6b6b' }, { n: 'Orange', c: '#e69138', t: '#f6c48c' }, { n: 'Green', c: '#6aa84f', t: '#a9d495' }, { n: 'Purple', c: '#674ea7', t: '#a593d6' }];
+// 동전 자리(3×3 칸 번호, 주사위처럼)
+const SPOTS = { 1: [4], 2: [0, 2], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8] };
+export function faceCard(c) {
+  if (!c) return '<div class="fb-card empty"></div>';
+  const f = CATS[c[0]], on = new Set(SPOTS[c[1]] || []);
+  let h = ''; for (let i = 0; i < 9; i++) h += on.has(i) ? `<i style="--c:${f.c};--t:${f.t}">EP</i>` : '<span></span>';
+  return `<div class="fb-card">${h}</div>`;
+}
 const FLIP = 3000, GAME = 240000;
 const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const total = (S, u) => S.down[u].length + S.up[u].length;
@@ -31,7 +39,7 @@ function end(S, ctx) {
 
 export default {
   key: 'bell', title: 'Fruit Bell', sub: 'Halli Galli-style bell game', min: 2, max: 5, three: true,
-  rules: 'Flip a card on your turn (click your deck or Space). When exactly five cats of one color are showing, hit the bell first (click it or B).',
+  rules: 'Flip a card on your turn (tap your deck or Space). When exactly five coins of one color are showing, hit FIVE! first (or B).',
   keys: { Space: 'flip', KeyB: 'ring' },
   init(S, players, ctx) {
     const d = [];
@@ -82,10 +90,11 @@ export default {
   leave(S, uid, ctx) { if (S.outs.includes(uid)) return; S.outs.push(uid); S.mid.push(...S.down[uid], ...S.up[uid]); S.down[uid] = []; S.up[uid] = []; if (S.order[S.turn] === uid) nextTurn(S, ctx); end(S, ctx); },
   pub(S, ctx) { return { order: S.order, outs: S.outs, top: Object.fromEntries(S.order.map((u) => [u, S.up[u][S.up[u].length - 1] || null])), n: Object.fromEntries(S.order.map((u) => [u, S.down[u].length])), cur: S.order[S.turn], left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, ring: S.ring || 0, ringU: S.ringU || null, mid: S.mid.length, upn: Object.fromEntries(S.order.map((u) => [u, S.up[u].length])), act: S.act || null }; },
   status(s, me, nm) { return s.outs.includes(me) ? 'You are out' : s.cur === me ? 'Your turn: flip' : `${nm(s.cur)} flips`; },
+  // 캠 칸 아래: 그 사람이 뒤집은 맨 위 카드
+  under(s, u) { return s.order.includes(u) ? faceCard(s.top[u]) : ''; },
   view(s, priv, me, nm, ui, over) {
-    const face = (c) => { if (!c) return '<div class="fb-card empty"></div>'; const f = CATS[c[0]]; return `<div class="fb-card"><div class="fb-f n${c[1]}">${'<i></i>'.repeat(c[1])}</div></div>`.replace(/<i><\/i>/g, `<i style="background:${f.c}"></i>`); };
-    return `<div class="fb-grid">${s.order.map((u) => `<div class="fb-seat${u === s.cur && !over ? ' on' : ''}${s.outs.includes(u) ? ' out' : ''}">${face(s.top[u])}<span>${nm(u)} <em>${s.n[u]}</em></span></div>`).join('')}</div>
-      ${s.msg ? `<div class="tb-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : ''}
-      ${over ? '' : `<div class="tb-acts"><button class="tb-btn sm" data-a="flip" ${s.cur === me ? '' : 'disabled'}>Flip <kbd>Space</kbd></button><button class="tb-btn bell" data-a="ring" ${s.outs.includes(me) ? 'disabled' : ''}>Bell <kbd>B</kbd></button><span class="tb-t" data-until="${s.until}"></span></div>`}`;
+    const mine = s.order.includes(me) && !s.outs.includes(me), my = !over && s.cur === me;
+    return `<div class="fb2">${mine ? `<button class="fb-deck" data-a="flip" ${my ? '' : 'disabled'}><small>Cards left</small><b>${s.n[me]}</b></button>` : ''}<button class="fb-five" data-a="ring" ${over || !mine ? 'disabled' : ''}>FIVE!</button></div>
+      ${s.msg ? `<div class="g-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : ''}`;
   },
 };

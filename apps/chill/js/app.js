@@ -162,6 +162,16 @@ function room(store, rid) {
   async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(); }
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
+  // 전체화면(사진 버튼 옆). API 가 없으면(아이폰 사파리) 숨김
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const paintFull = () => { $('bFull').innerHTML = icon(fsEl() ? 'fullExit' : 'full'); $('bFull').title = fsEl() ? 'Exit full screen' : 'Full screen'; };
+  $('bFull').hidden = !fsOk; paintFull();
+  $('bFull').onclick = async () => {
+    const d = document, el = d.documentElement;
+    try { if (fsEl()) await (d.exitFullscreen || d.webkitExitFullscreen).call(d); else await (el.requestFullscreen || el.webkitRequestFullscreen).call(el); } catch (e) { console.warn('chill: fullscreen', e); }
+  };
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { paintFull(); render(); });
   const tabs = $('tabs');
   tabs.querySelector('[data-tab=call]').innerHTML = icon('phone');
   tabs.querySelector('[data-tab=games]').innerHTML = icon('pad');
@@ -228,7 +238,9 @@ function room(store, rid) {
   function setTab(t) { ui.tab = t; render(); }
 
   // ── 그리기 ──
-  const grid = $('grid'), gview = $('gview');
+  const grid = $('grid'), gview = $('gview'), stageEl = grid.parentNode;
+  // 게임 무대: 진행 중이거나 막 끝난 판이 있으면 위에 캠 한 줄 + 아래 게임(받은 디자인)
+  const inGame = () => { const p = games.st.pub; return !!(ui.joined && p && p.s && (p.phase === 'play' || p.phase === 'over')); };
   const tiles = new Map(); // uid → { el, video, key }
   function people() {
     const rows = call.members.slice();
@@ -260,9 +272,11 @@ function room(store, rid) {
     $('bCam').innerHTML = icon(call.S.cam ? 'cam' : 'camOff');
     $('bCam').classList.toggle('off', !call.S.cam);
     for (const b of tabs.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === ui.tab);
-    grid.hidden = ui.tab !== 'call'; gview.hidden = ui.tab !== 'games';
+    const ig = inGame();
+    document.body.classList.toggle('ingame', ig);
+    grid.hidden = !ig && ui.tab !== 'call'; gview.hidden = !ig && ui.tab !== 'games';
     renderTiles();
-    if (ui.tab === 'games') renderGames();
+    if (ig || ui.tab === 'games') renderGames();
     renderCard();
     if (ui.sheet) renderSheet();
   }
@@ -276,15 +290,21 @@ function room(store, rid) {
     return `<span class="av ${cls}">${ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer">` : esc(initial(nameOf(u)))}</span>`;
   }
   function renderTiles() {
-    const list = ui.joined ? people() : [];
+    let list = ui.joined ? people() : [];
     const own = ownerOf(list);
+    const gp = games.st.pub, ig = inGame(), gs = ig ? gp.s : null, gg = ig ? GAMES[gp.game] : null;
+    if (gs && gs.order) { // 게임 순서대로(로봇 칸도), 구경하는 사람은 뒤에
+      for (const u of gs.order) if (isBot(u) && !list.find((r) => r.id === u)) list.push({ id: u, bot: true });
+      const ix = (u) => { const i = gs.order.indexOf(u); return i < 0 ? 999 : i; };
+      list = list.slice().sort((a, b) => ix(a.id) - ix(b.id));
+    }
     const seen = new Set();
     for (const r of list) {
       const u = r.id; seen.add(u);
       let t = tiles.get(u);
       if (!t) {
         const el = document.createElement('div'); el.className = 'tile'; el.dataset.u = u;
-        el.innerHTML = '<video autoplay playsinline muted></video><div class="t-mid"></div><div class="t-head"></div><div class="t-mute"></div><div class="t-slot"></div>';
+        el.innerHTML = '<video autoplay playsinline muted></video><div class="t-mid"></div><div class="t-head"></div><div class="t-mute"></div><div class="t-badge"></div>';
         t = { el, video: el.querySelector('video'), key: '', src: null };
         tiles.set(u, t);
       }
@@ -302,15 +322,32 @@ function room(store, rid) {
       t.el.classList.toggle('vid', !!s);
       t.video.classList.toggle('mirror', u === me.uid);
       const p = call.peers.get(u);
-      t.el.classList.toggle('wait', u !== me.uid && !(p && p.pc.connectionState === 'connected'));
-      const wp = games.st.pub, ws = wp && wp.game === 'wordchain' && wp.phase === 'play' ? wp.s : null;
-      t.el.classList.toggle('out', !!ws && ws.order.includes(u) && !ws.alive.includes(u)); // 끝말잇기 탈락
+      t.el.classList.toggle('bot', !!r.bot);
+      t.el.classList.toggle('wait', u !== me.uid && !r.bot && !(p && p.pc.connectionState === 'connected'));
+      // 차례인 사람 = 빨간 테두리, 탈락(끝말잇기 alive·Fruit Bell outs·Color Cards gone)은 흐림
+      t.el.classList.toggle('turn', !!gs && gp.phase === 'play' && gs.cur === u);
+      const out = !!gs && (gs.order || []).includes(u) && ((gs.alive && !gs.alive.includes(u)) || (gs.outs || gs.gone || []).includes(u));
+      t.el.classList.toggle('out', out);
+      const bd = gs && gg.badge ? gg.badge(gs, u) : '';
+      const be = t.el.querySelector('.t-badge'); if (be.textContent !== bd) be.textContent = bd;
+      be.hidden = !bd;
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
-    fitGrid(list.length);
+    if (ig) fitRow(list.length); else fitGrid(list.length);
+    grid.classList.toggle('row', ig);
     paintSpeaking();
   }
   // 칸(세로 2:3)을 화면에 가장 크게 들어가게: 열 수를 바꿔 보며 고른다
+  const setVars = (o) => { for (const k in o) stageEl.style.setProperty(k, o[k]); };
+  // 게임 중: 한 줄(5칸 넘으면 옆으로 넘김), 2명이면 정사각에 가까운 큰 칸
+  function fitRow(n) {
+    if (!n) return;
+    const W = grid.clientWidth - 2, H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
+    if (W <= 0) return;
+    const c = Math.min(n, 5), ar = n <= 2 ? 1 : 1.5;
+    const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * (n <= 2 ? 0.29 : 0.25)) / ar, 320));
+    setVars({ '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
+  }
   function fitGrid(n) {
     if (!n) return;
     const W = grid.clientWidth - 2, H = grid.clientHeight - 2, gap = W < 600 ? 14 : 18;
@@ -322,9 +359,7 @@ function room(store, rid) {
       if (w > best.w) best = { w, c };
     }
     if (best.w < 110) best = { w: (W - gap) / 2, c: Math.min(2, n) }; // 너무 많으면 2열로 두고 스크롤
-    grid.style.setProperty('--tw', `${Math.floor(best.w)}px`); grid.style.setProperty('--ts', (best.w / 500).toFixed(3));
-    grid.style.setProperty('--cols', best.c);
-    grid.style.setProperty('--gap', `${gap}px`);
+    setVars({ '--tw': `${Math.floor(best.w)}px`, '--ts': (best.w / 500).toFixed(3), '--cols': best.c, '--gap': `${gap}px`, '--ar': 1.5 });
     grid.classList.toggle('scroll', best.w * 1.5 * Math.ceil(n / best.c) > H + 4);
   }
   addEventListener('resize', () => render());
@@ -335,15 +370,14 @@ function room(store, rid) {
 
   // ── 게임 탭 ──
   let shown = '', lastPhase = '';
-  gview.innerHTML = '<div class="strip" hidden></div><div class="gbody"></div>';
-  const gStrip = gview.querySelector('.strip'), gBody = gview.querySelector('.gbody');
+  gview.innerHTML = '<div class="strip" hidden></div><div class="gbody"></div><div class="gwc"></div>';
+  const gStrip = gview.querySelector('.strip'), gBody = gview.querySelector('.gbody'), wcHost = gview.querySelector('.gwc');
   function onGames(why) {
     const p = games.st.pub;
     const ph = p ? p.game + ':' + p.phase : '';
     if (ph !== lastPhase) {
-      // 게임이 시작되면 그 게임을 하는 화면으로: 끝말잇기는 캠 칸 위 카드(통화 탭), 나머지는 게임 탭
-      if (p && p.phase === 'play' && !lastPhase.endsWith(':play')) setTab(p.game === 'wordchain' ? 'call' : 'games');
-      if (p && p.phase === 'over' && lastPhase.endsWith(':play') && p.game === 'wordchain') setTimeout(() => { if (games.st.pub?.phase === 'over') setTab('games'); }, 2700);
+      // 게임 중에는 무대(캠 줄 + 게임)가 탭을 대신한다. 게임 목록으로 돌아오면 게임 탭
+      if (p && (p.phase === 'pick' || p.phase === 'lobby') && /:(play|over)$/.test(lastPhase)) ui.tab = 'games';
       lastPhase = ph;
     }
     if (why === 'typing') { renderCard(); return; }
@@ -352,19 +386,13 @@ function room(store, rid) {
   function renderGames() {
     const p = games.st.pub, priv = games.st.priv, nm = (u) => esc(p?.names?.[u] || nameOf(u));
     let html = '';
-    if (!p || p.phase === 'pick') {
+    if (inGame()) html = stageHTML(p, priv, nm);
+    else if (!p || p.phase === 'pick') {
       html = `<div class="gcards">${ORDER.map((k) => { const g = GAMES[k]; return `<button class="gcard" data-a="pick" data-v="${k}"><b>${esc(LABEL[k])}</b><span>${g.min === g.max ? g.min : `${g.min}-${g.max}`}${icon('person')}</span></button>`; }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
-      if (p.phase === 'lobby') {
-        if (g.prepare && g.ready && !g.ready()) g.prepare().then(() => { shown = ''; render(); });
-        const watching = p.watch.includes(me.uid);
-        const host = games.amHost();
-        html = `<div class="tb"><div class="tb-h">${esc(LABEL[p.game])}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div>
-          <div class="tb-who">${p.next.map((u) => `<span>${nm(u)}</span>`).join('') || '<span class="none">No players</span>'}</div>
-          <div class="tb-acts"><button class="tb-btn sm ${watching ? '' : 'sel'}" data-a="watch" data-v="0">Play</button><button class="tb-btn sm ${watching ? 'sel' : ''}" data-a="watch" data-v="1">Watch</button>
-          ${host ? `<button class="tb-btn sm ghost" data-a="addbot">+ Bot</button>${p.bots.length ? '<button class="tb-btn sm ghost" data-a="rmbot">− Bot</button>' : ''}` : ''}</div>
-          <button class="tb-btn go" data-a="start" ${p.can ? '' : 'disabled'}>${p.can ? 'Start' : g.ready && !g.ready() ? 'Loading…' : `Need ${g.min}${g.max > g.min ? `-${g.max}` : ''} players`}</button></div>`;
+      if (p.phase === 'lobby') { // 게임을 눌렀고 준비(사전 받기) 중: 준비되면 호스트가 바로 시작
+        html = `<div class="tb"><div class="tb-h">${esc(LABEL[p.game])}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div><div class="g-load">Loading…</div></div>`;
       } else {
         const over = p.phase === 'over';
         const body = p.s ? g.view(p.s, priv, me.uid, nm, games.st.ui, over) : '';
@@ -375,7 +403,7 @@ function room(store, rid) {
       }
     }
     // 위 얼굴 줄(말하는 사람 테두리는 paintSpeaking 이 따로 바꾼다)
-    const sk = p && p.phase !== 'pick' ? people().map((r) => r.id + nameOf(r.id) + photoOf(r.id)).join() + (p.bots || []).join() : '';
+    const sk = p && p.phase !== 'pick' && !inGame() ? people().map((r) => r.id + nameOf(r.id) + photoOf(r.id)).join() + (p.bots || []).join() : '';
     if (gStrip.dataset.k !== sk) {
       gStrip.dataset.k = sk; gStrip.hidden = !sk;
       gStrip.innerHTML = !sk ? '' : people().map((r) => `<span data-u="${esc(r.id)}">${avatarHTML(r.id, 'md')}<i>${esc(nameOf(r.id))}</i></span>`).join('') + (p.bots || []).map((b) => `<span><span class="av md bot">B</span><i>${esc(p.names[b] || b)}</i></span>`).join('');
@@ -392,7 +420,21 @@ function room(store, rid) {
     timers();
   }
   function timers() { for (const el of gview.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - Date.now()) / 1000)); }
-  setInterval(() => { if (ui.tab === 'games') renderGames(); renderCard(); }, 250);
+  // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(Fruit Bell 앞면 카드) / 게임
+  function stageHTML(p, priv, nm) {
+    const g = GAMES[p.game], s = p.s, over = p.phase === 'over', host = games.amHost();
+    const status = !over && g.status ? g.status(s, me.uid, nm) : '';
+    const bar = `<div class="g-bar"><b>${esc(LABEL[p.game])}</b><span>${status}</span>${over ? '' : `<button class="g-x" data-a="end" title="End game" aria-label="End game">${icon('close')}</button>`}</div>`;
+    const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over';
+    const ov = !over ? '' : `<div class="tb-over"><span>${res}</span><span><button class="tb-btn sm" data-a="start">Again</button> <button class="tb-btn sm ghost" data-a="back">Games</button>${host ? ` <button class="tb-btn sm ghost" data-a="addbot">+ Bot</button>${p.bots.length ? ' <button class="tb-btn sm ghost" data-a="rmbot">− Bot</button>' : ''}` : ''}</span></div>`;
+    const order = [...grid.children].map((el) => el.dataset.u);
+    const under = g.under ? `<div class="g-under">${order.map((u) => `<div>${g.under(s, u)}</div>`).join('')}</div>` : '';
+    const board = p.game === 'omok' ? omokBoard(p, over) : p.game === 'chess' ? chessBoard(p, over) : '';
+    const body = g.view(s, priv, me.uid, nm, games.st.ui, over) || '';
+    const main = board ? `<div class="g-panel">${board}</div>` : /^(liar|mafia)$/.test(p.game) ? `<div class="tb">${body}</div>` : body;
+    return `${under}${bar}${ov}<div class="g-main g-${p.game}">${main}</div>`;
+  }
+  setInterval(() => { if (ui.tab === 'games' || inGame()) renderGames(); renderCard(); }, 250);
 
   gview.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { setTab(t.dataset.tab); return; }
@@ -487,9 +529,8 @@ function room(store, rid) {
         if (left < 5000) cls += ' low';
       }
     }
-    const tile = who && tiles.get(who);
-    if (!tile || ui.tab !== 'call') { if (!wc.hidden) { wc.hidden = true; wc.remove(); } return; }
-    if (wc.parentNode !== tile.el.querySelector('.t-slot')) tile.el.querySelector('.t-slot').appendChild(wc);
+    if (!who || !inGame()) { if (!wc.hidden) { wc.hidden = true; wc.remove(); } return; }
+    if (wc.parentNode !== wcHost) wcHost.appendChild(wc); // 캠 줄 아래 큰 카드
     wc.hidden = false;
     if (wc.className !== cls) wc.className = cls;
     wc.querySelector('.wc-pie').style.setProperty('--a', `${Math.round(frac * 360)}deg`);
