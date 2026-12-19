@@ -275,12 +275,15 @@ function room(store, rid) {
     for (const b of tabs.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === ui.tab);
     const ig = inGame();
     document.body.classList.toggle('ingame', ig);
+    // 게임 고르기(게임 탭, 게임 전): 위에 캠 한 줄 + 아래 게임 카드
+    const gp = !ig && ui.tab === 'games';
+    document.body.classList.toggle('gpick', gp);
     // 라이어게임 투표: 캠 줄 자리가 '투표' 패널이 됨(내 칸은 숨김, 칸 아래 ✓)
     const lv = lvote();
     document.body.classList.toggle('lvote', lv);
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
-    grid.hidden = !ig && ui.tab !== 'call'; gview.hidden = !ig && ui.tab !== 'games';
+    grid.hidden = !ig && !gp && ui.tab !== 'call'; gview.hidden = !ig && ui.tab !== 'games';
     renderTiles();
     if (ig || ui.tab === 'games') renderGames();
     renderCard();
@@ -340,8 +343,9 @@ function room(store, rid) {
       be.hidden = !bd;
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
-    if (ig) fitRow(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else fitGrid(list.length);
-    grid.classList.toggle('row', ig);
+    const rowMode = ig || (ui.tab === 'games' && ui.joined);
+    if (rowMode) fitRow(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else fitGrid(list.length);
+    grid.classList.toggle('row', rowMode);
     paintSpeaking();
   }
   // 칸(세로 2:3)을 화면에 가장 크게 들어가게: 열 수를 바꿔 보며 고른다
