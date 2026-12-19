@@ -114,22 +114,27 @@ body:has(#pin:not([hidden])) .w-fab{display:none}
 .tb-over .tb-btn{margin:0}
 .wc-log{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:16px;margin:8px 0}.wc-log i{font-style:normal;color:#aaa}.wc-log .last{font-weight:800;font-size:20px}
 .wc-next{font-size:14px;color:#555}.wc-next b{font-size:20px;color:#111;margin-left:4px}
-.mf-ph{font-weight:800}.mf-role{background:#f1f1f1;border-radius:10px;padding:9px 13px;margin:6px 0}.mf-mafia{background:#fde6e9}.mf-doctor{background:#e3f4e8}
 .omok{--n:15;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:repeat(var(--n),minmax(0,1fr));width:min(100%,560px);aspect-ratio:1;margin:10px auto 0;background:#e9c88f;border-radius:10px;padding:2.2%;position:relative}
 .omok>*{position:relative;min-width:0;min-height:0;border:0;background:none;padding:0;display:block}
 .omok>*::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #8a6a3a}
 .omok>*::after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px solid #8a6a3a}
 .omok.my button:hover{background:radial-gradient(circle closest-side,rgba(204,0,0,.45) 0 70%,transparent 74%)}
 .omok .st{z-index:1}
-.omok .st.s1{background:radial-gradient(circle closest-side at 50% 50%,#3a3a3a 0,#000 86%,transparent 90%)}
-.omok .st.s2{background:radial-gradient(circle closest-side at 50% 50%,#fff 0,#d8d8d8 86%,transparent 90%)}
-.omok .st.last{box-shadow:inset 0 0 0 2px #c00;border-radius:50%;transform:scale(.92)}
+/* 돌: 판 위에 올라앉은 원판(선이 비치지 않게 칸 위에 따로 그림 + 그림자) */
+.omok .st b{position:absolute;inset:3%;border-radius:50%;z-index:2;box-shadow:0 2px 3px rgba(0,0,0,.42)}
+.omok .st.s1 b{background:radial-gradient(circle at 34% 30%,#6a6a6a 0,#1c1c1c 42%,#000 78%)}
+.omok .st.s2 b{background:radial-gradient(circle at 34% 30%,#fff 0,#f4f4f4 38%,#cfcfcf 100%)}
+.omok .st.last b{box-shadow:0 0 0 2.5px #c00,0 2px 3px rgba(0,0,0,.42)}
 .omok.my{outline:3px solid #c00;outline-offset:2px}
 .chess{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:min(100%,520px);aspect-ratio:1;margin:10px auto 0;border-radius:8px;overflow:hidden;border:4px solid #ccc}
 .sq{position:relative;border:0;padding:0;min-width:0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:min(9vw,46px);line-height:1}
 .sq.lt{background:#f0e6d2}.sq.dk{background:#b58863}.sq.lm{box-shadow:inset 0 0 0 100px rgba(255,214,64,.35)}.sq.sel{box-shadow:inset 0 0 0 100px rgba(61,133,198,.45)}.sq.ck{box-shadow:inset 0 0 0 100px rgba(204,0,0,.5)}
 .sq.dot::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(0,0,0,.25)}.sq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:4px solid rgba(0,0,0,.25)}
-.pc{font-family:'Segoe UI Symbol','Noto Sans Symbols 2','DejaVu Sans',serif}.pc.w{color:#fff;-webkit-text-stroke:1.2px #222}.pc.b{color:#111}
+.sq .pc{width:88%;height:88%;display:block;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.32));pointer-events:none}
+.pc g{stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.pc.w g{fill:#fff;stroke:#222}.pc.b g{fill:#2a2a2a;stroke:#000}
+.pc .d{fill:none!important}.pc.w .d{stroke:#222}.pc.b .d{stroke:#e8e8e8}
+.pc .e{stroke:none}.pc.w .e{fill:#222}.pc.b .e{fill:#e8e8e8}
 button.sq:hover{filter:brightness(1.08)}
 
 /* 입장 카드 */
@@ -208,7 +213,6 @@ button.sq:hover{filter:brightness(1.08)}
 .pin-x{border:0;background:none;color:#aaa;font-weight:600;margin-top:12px;padding:6px 12px}
 
 /* 게임 무대(받은 디자인): 위 캠 한 줄(차례 = 빨간 테두리) + 아래 게임 */
-body.ingame .tabs{display:none}
 body.gpick .stage,body.ingame .stage{display:flex;flex-direction:column;overflow-y:auto;padding-bottom:18px}
 body.gpick #grid,body.ingame #grid{height:auto;flex:none;justify-content:safe center;align-content:start;overflow-x:auto;overflow-y:hidden;padding:2px}
 body.gpick #gview,body.ingame #gview{height:auto;flex:1 0 auto;overflow:visible;padding-bottom:0}
@@ -227,13 +231,33 @@ body.gpick #gview,body.ingame #gview{height:auto;flex:1 0 auto;overflow:visible;
 .g-main>.tb{width:100%}
 .g-msg{min-height:1.3em;font-weight:700;color:#999;text-align:center;font-size:15px;margin:4px 0}
 .g-load{color:#aaa;font-weight:700;margin-top:12px}
-.g-panel{width:min(100%,640px,calc(100dvh - var(--tw,200px) * var(--ar,1) - 190px));min-width:min(100%,300px);border:4px solid var(--line);border-radius:36px;padding:14px;background:#fff}
+.g-panel{width:min(100%,720px,calc(var(--sh,70dvh) - var(--tw,200px) * var(--ar,1) - 150px));min-width:min(100%,340px);border:4px solid var(--line);border-radius:36px;padding:14px;background:#fff}
 .g-panel .omok,.g-panel .chess{width:100%;margin:0}
+/* 오목·체스: 판이 흰 상자를 가득 채움 */
+.g-panel.g-p-omok,.g-panel.g-p-chess{padding:0;overflow:hidden;border-radius:30px}
+.g-p-omok{background:#e9c88f}.g-p-omok:has(.omok.my){border-color:#c00}
+.g-p-omok .omok{border-radius:0;outline:0}
+.g-p-chess .chess{border:0;border-radius:0}
+/* 아래 버튼: 게임 중 Stop / 끝나면 Again·Another Games·Stop */
+.g-end{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;width:100%;max-width:720px;margin:18px auto 0}
+.g-btn{flex:1 1 0;min-width:0;max-width:230px;height:58px;border-radius:999px;border:3px solid;color:#fff;font:700 20px Inter,"Asta Sans",sans-serif;padding:0 14px;white-space:nowrap}
+.g-btn.again{background:#434343;border-color:#000}
+.g-btn.other{background:#ccc;border-color:#b5b5b5}
+.g-btn.stop{background:#c00;border-color:#940000}
+.g-btn:active{transform:scale(.97)}
+.g-end:has(.g-btn:only-child) .g-btn{flex:0 1 230px}
+.g-bots{display:flex;justify-content:center;gap:14px;margin-top:8px}
+.g-bots button{border:0;background:none;color:#aaa;font-weight:700;font-size:14px;padding:4px 8px}
+/* 끝말잇기 카드(.gwc)는 게임과 아래 버튼 사이에 */
+body.ingame #gview{display:flex;flex-direction:column}
+body.ingame .gbody{display:contents}
+body.ingame .gwc{order:1}
+body.ingame .g-end,body.ingame .g-bots{order:2}
 body.gpick #grid{margin-bottom:14px}
 body.gpick .strip{display:none}
 body.gpick .gcard{aspect-ratio:3/2;border-radius:8%/12%}
 /* 라이어게임(받은 디자인): 주제 칩 + 바퀴 수 / 큰 제시어 카드 / 투표 패널(캠 칸 + ✓) */
-.lr-panel{width:100%;max-width:640px;margin:10px auto 0;border:4px solid var(--line);border-radius:52px;background:#fff;padding:26px 22px;display:flex;flex-direction:column;align-items:center;min-height:min(52vh,calc(100dvh - var(--tw,200px) * var(--ar,1.5) - 200px),520px)}
+.lr-panel{width:100%;max-width:640px;margin:10px auto 0;border:4px solid var(--line);border-radius:52px;background:#fff;padding:26px 22px;display:flex;flex-direction:column;align-items:center;min-height:min(52vh,calc(100dvh - var(--tw,200px) * var(--ar,1.5) - 330px),520px)}
 .lr-chips{display:flex;flex-wrap:wrap;gap:14px 12px;justify-content:center;width:100%}
 .lr-chip{height:52px;min-width:104px;padding:0 18px;border:3px solid var(--line);border-radius:999px;background:#efefef;color:#000;font-size:21px;font-weight:500}
 .lr-chip:hover{border-color:#bbb}.lr-chip:active{background:#434343;border-color:#000;color:#fff}
@@ -246,6 +270,8 @@ body.gpick .gcard{aspect-ratio:3/2;border-radius:8%/12%}
 .lr-tp{font-size:clamp(30px,6vh,58px);color:#ccc;font-weight:500}
 .lr-w{font-size:clamp(44px,10vh,96px);font-weight:800;line-height:1.15;text-align:center;word-break:keep-all;margin-bottom:auto;margin-top:0}
 .lr-word .lr-tp{margin-top:auto}
+.mf-news{color:#999;font-weight:600;font-size:clamp(15px,2.4vh,19px);text-align:center;margin-bottom:auto}
+.mf .lr-w{margin-bottom:10px}.mf-red{color:#c00}.mf-end .mf-news{margin:10px 0 0}
 .lr-foot{display:flex;align-items:center;gap:12px;color:#aaa;font-weight:700;margin-top:18px;min-height:34px}
 .lr-t::after{content:'s'}
 .lr-end{justify-content:center;gap:6px;min-height:0}
@@ -265,7 +291,7 @@ body.lvote #gtitle,body.lvote #grid,body.lvote .g-under{width:min(100%,860px);ma
 body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 48px 48px;margin:0 auto;padding:18px 18px 26px}
 /* 끝말잇기: 캠 줄 아래 큰 카드 */
 .gwc{display:flex;justify-content:center}
-.gwc .wc{--s:1.4;width:100%;max-width:640px;margin:10px auto 0;border-radius:64px;min-height:min(54vh,calc(100dvh - var(--tw,200px) * var(--ar,1) - 200px),520px);padding:30px 16px 26px;justify-content:flex-start}
+.gwc .wc{--s:1.4;width:100%;max-width:640px;margin:10px auto 0;border-radius:64px;min-height:min(54vh,calc(100dvh - var(--tw,200px) * var(--ar,1) - 330px),520px);padding:30px 16px 26px;justify-content:flex-start}
 .gwc .wc-p{margin-top:auto}
 .gwc .wc-w{margin-bottom:auto}
 /* Color Cards */
@@ -321,8 +347,9 @@ body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 
   .top{flex-wrap:wrap}
   .rname{position:static;transform:none;order:3;width:100%;font-size:16px;padding:4px 10px 0}
   .rooms{grid-template-columns:minmax(0,1fr)}
-  .gwc .wc{--s:1.1;border-radius:44px;min-height:46vh}
-  .g-panel{border-radius:26px;padding:10px}
+  .gwc .wc{--s:1.1;border-radius:44px;min-height:min(46vh,calc(100dvh - var(--tw,200px) * var(--ar,1) - 300px))}
+  .g-panel{border-radius:26px;padding:10px}.g-panel.g-p-omok,.g-panel.g-p-chess{border-radius:22px}
+  .g-end{gap:8px}.g-btn{height:50px;font-size:clamp(12px,3.4vw,16px);padding:0 4px;letter-spacing:-.01em}
 }
 </style>
 </head>

@@ -52,7 +52,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return null;
     const g = GAMES[G.game];
     const all = [...new Set([...(G.players || []), ...present(), ...(G.bots || [])])];
-    const o = { phase: G.phase, game: G.game, players: G.players || [], watch: G.watch || [], bots: G.bots || [], names: Object.fromEntries(all.map((u) => [u, nm(u)])), over: G.over || null, seq: G.seq, can: G.phase !== 'play' && G.game ? canStart(G) : false, next: G.game ? playersOf(G) : [] };
+    const o = { phase: G.phase, game: G.game, players: G.players || [], watch: G.watch || [], bots: G.bots || [], names: Object.fromEntries(all.map((u) => [u, nm(u)])), over: G.over || null, seq: G.seq, can: G.phase !== 'play' && G.game ? canStart(G) : false, next: G.game ? playersOf(G) : [], stop: !!G.stop };
     if ((G.phase === 'play' || G.phase === 'over') && g && G.s) o.s = g.pub(G.s, ctx);
     return o;
   }
@@ -79,8 +79,9 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; begin(G); }
-    else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; begin(G); }
+    else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
+    else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
     else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) begin(G);
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
