@@ -719,6 +719,19 @@ test('chill: 방은 로그인한 누구나 get·list(로비), 만든 사람이 o
   await assertFails(getDoc(doc(anon(), 'chill_rooms/abcd2345efgh')), '로그인 안 함')
 })
 
+test('chill: TURN 하루 발급 수는 1씩만 올리고 줄이거나 지울 수 없다', async () => {
+  await assertFails(setDoc(doc(anon(), 'chill_turn/2026-12-19'), { n: 1 }), '로그인 안 함')
+  await assertFails(setDoc(doc(user('a'), 'chill_turn/2026-12-19'), { n: 0 }), '0 으로 시작')
+  await assertFails(setDoc(doc(user('a'), 'chill_turn/today'), { n: 1 }), '날짜 아닌 id')
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_turn/2026-12-19'), { n: 1 }))
+  await assertSucceeds(updateDoc(doc(user('b'), 'chill_turn/2026-12-19'), { n: increment(1) }))
+  await assertSucceeds(getDoc(doc(user('b'), 'chill_turn/2026-12-19')))
+  await assertFails(updateDoc(doc(user('a'), 'chill_turn/2026-12-19'), { n: 0 }), '되돌리기')
+  await assertFails(updateDoc(doc(user('a'), 'chill_turn/2026-12-19'), { n: increment(5) }), '한 번에 여러 개')
+  await assertFails(updateDoc(doc(user('a'), 'chill_turn/2026-12-19'), { n: increment(1), x: 1 }), '다른 필드')
+  await assertFails(deleteDoc(doc(user('a'), 'chill_turn/2026-12-19')), '지우기')
+})
+
 test('chill: 참가 표시는 본인만, 신호는 참가한 사람이 보내고 받는 사람만 읽는다', async () => {
   await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh'), { owner: 'a', created: 1 }))
   await assertFails(setDoc(doc(user('a'), 'chill_rooms/nope2345efgh/call/a'), cs()), '없는 방')
