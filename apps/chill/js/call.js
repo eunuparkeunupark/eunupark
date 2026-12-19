@@ -401,6 +401,13 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     try { p.dc.send(typeof m === 'string' ? m : JSON.stringify(m)); return true; } catch { return false; }
   }
   function broadcast(m) { const j = JSON.stringify(m); for (const uid of peers.keys()) send(uid, j); }
+  // 큰 데이터(영상 조각)를 보낼 때: DataChannel 보낼 줄이 max 바이트 아래로 줄 때까지 기다림
+  async function drain(max = 262144) {
+    for (let k = 0; k < 600; k++) {
+      let hi = false; for (const p of peers.values()) if (p.dc && p.dc.readyState === 'open' && p.dc.bufferedAmount > max) hi = true;
+      if (!hi) return; await new Promise((r) => setTimeout(r, 40));
+    }
+  }
   const ready = (uid) => { const p = peers.get(uid); return !!(p && p.dc && p.dc.readyState === 'open'); };
 
   return {
@@ -410,7 +417,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
-    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, ready,
+    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, ready, drain,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
     destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
