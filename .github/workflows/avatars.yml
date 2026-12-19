@@ -16,7 +16,7 @@ jobs:
       VERCEL_ORG_ID: team_jOLBvcbC6bplmyhLOihfY2Tw
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Upload avatars
         run: |
           if [ -z "$VERCEL_TOKEN" ]; then echo "::error::Secret VERCEL_TOKEN 이 없다."; exit 1; fi

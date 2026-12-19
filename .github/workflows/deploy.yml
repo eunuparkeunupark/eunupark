@@ -25,7 +25,7 @@ jobs:
       VERCEL_ORG_ID: team_jOLBvcbC6bplmyhLOihfY2Tw
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Pick apps
