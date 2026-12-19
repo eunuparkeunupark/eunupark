@@ -1,0 +1,147 @@
+// 방 게임: apps/world/js/table/table.js 의 책상 호스트를 "방 하나"로 줄인 것. 규칙은 js/games/*.js(World 책상 게임 그대로).
+// 호스트 = 방에 있는 사람 중 uid 가 가장 작은 사람. 호스트만 전체 상태 G 를 갖고 공개 상태를 P2P 'tbl' 로 모두에게,
+// 숨긴 정보(손패·역할)는 'tblp' 로 그 사람에게만 보낸다. 입력은 'tbli' 로 호스트에게(연결 전이면 5초 다시 시도).
+// 로비에서 각자 Play / Watch 를 고르고(기본 Play), 호스트는 로봇을 넣을 수 있다(게임의 bot()).
+import wordchain from './games/wordchain.js';
+import cards from './games/cards.js';
+import bell from './games/bell.js';
+import omok from './games/omok.js';
+import chess from './games/chess.js';
+import liar from './games/liar.js';
+import mafia from './games/mafia.js';
+
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia };
+export const ORDER = ['wordchain', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia'];
+// 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아' };
+export const isBot = (u) => String(u).startsWith('bot:');
+
+export function createGames({ call, me, nameOf, onChange }) {
+  const now = () => Date.now();
+  const ctx = { now, rnd: Math.random };
+  const st = { G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, bm: {}, botAt: 0 };
+  const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
+  const hostOf = () => present()[0];
+  const amHost = () => hostOf() === me.uid;
+  const botName = (u) => 'Bot ' + u.slice(4);
+  const nm = (u) => (isBot(u) ? botName(u) : nameOf(u));
+  // 게임에 낄 사람: 방에 있는 사람 중 Watch 를 안 고른 사람 + 로봇(사람이 먼저)
+  const playersOf = (G) => {
+    const who = present().filter((u) => !(G.watch || []).includes(u)).concat(G.bots || []);
+    const g = GAMES[G.game]; return g && g.pickPlayers ? g.pickPlayers(who) : who;
+  };
+  const canStart = (G) => { const g = GAMES[G.game]; if (!g) return false; const n = playersOf(G).length; return n >= g.min && n <= g.max && (!g.ready || g.ready()); };
+
+  function pubOf() {
+    const G = st.G; if (!G) return null;
+    const g = GAMES[G.game];
+    const all = [...new Set([...(G.players || []), ...present(), ...(G.bots || [])])];
+    const o = { phase: G.phase, game: G.game, players: G.players || [], watch: G.watch || [], bots: G.bots || [], names: Object.fromEntries(all.map((u) => [u, nm(u)])), over: G.over || null, seq: G.seq, can: G.phase !== 'play' && G.game ? canStart(G) : false, next: G.game ? playersOf(G) : [] };
+    if ((G.phase === 'play' || G.phase === 'over') && g && G.s) o.s = g.pub(G.s, ctx);
+    return o;
+  }
+  function push() {
+    const G = st.G; if (!G) return;
+    G.seq = (G.seq || 0) + 1; st.pushAt = now();
+    const p = pubOf(); call.broadcast({ t: 'tbl', g: p }); recvPub(JSON.parse(JSON.stringify(p)));
+    const game = GAMES[G.game];
+    if (G.s && game && game.priv) for (const u of (G.players || []).filter((x) => !isBot(x))) {
+      const v = game.priv(G.s, u, ctx), j = JSON.stringify(v);
+      if (st.sentPriv[u] === j) continue;
+      if (u === me.uid) { recvPriv(v); st.sentPriv[u] = j; } else if (call.send(u, { t: 'tblp', p: v })) st.sentPriv[u] = j;
+    }
+  }
+  function start() {
+    const G = st.G, game = GAMES[G.game];
+    if (!game || !canStart(G)) return;
+    G.players = playersOf(G).slice().sort(() => Math.random() - 0.5);
+    if (game.pickPlayers) G.players = playersOf(G); // 오목·체스: 순서 = 흑/백
+    G.s = {}; G.over = null; G.gone = []; st.sentPriv = {}; st.bm = {};
+    game.init(G.s, G.players, ctx); G.phase = 'play';
+  }
+  function hostInput(uid, m) {
+    const G = st.G; if (!G) return;
+    const inRoom = present().includes(uid) || isBot(uid);
+    const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.game = m.v; G.phase = 'lobby'; G.s = null; G.over = null; const g = GAMES[m.v]; if (g.prepare) g.prepare().then(() => push()); }
+    else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; }
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) start();
+    else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
+    else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
+    else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }
+    else if (m.a === 'rmbot' && uid === me.uid && G.phase !== 'play') { G.bots = (G.bots || []).slice(0, -1); }
+    else if (G.phase === 'play' && G.players.includes(uid)) { GAMES[G.game].input(G.s, uid, m, ctx); checkOver(); }
+    else return;
+    push();
+  }
+  function checkOver() { const G = st.G; if (G.phase === 'play' && G.s.over) { G.phase = 'over'; G.over = G.s.over; } }
+  const outbox = [];
+  function send(m) {
+    const h = hostOf();
+    if (h === me.uid) hostInput(me.uid, m); else if (!call.send(h, { t: 'tbli', ...m })) outbox.push({ m, at: now() });
+  }
+  function flush() {
+    for (let i = outbox.length - 1; i >= 0; i--) {
+      const o = outbox[i], h = hostOf();
+      if (now() - o.at > 5000) { outbox.splice(i, 1); continue; }
+      if (h === me.uid) { hostInput(me.uid, o.m); outbox.splice(i, 1); }
+      else if (call.send(h, { t: 'tbli', ...o.m })) outbox.splice(i, 1);
+    }
+  }
+
+  // ── 받기 ──
+  function recvPub(g) {
+    if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
+    if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
+    if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
+    if (g && g.phase !== 'play') st.priv = st.pub && st.pub.phase === 'play' ? st.priv : null;
+    const was = st.pub && (st.pub.game + st.pub.phase);
+    st.pub = g; st.pubAt = now();
+    if (was !== (g && g.game + g.phase)) st.ui = {};
+    onChange && onChange('pub');
+  }
+  function recvPriv(p) { st.priv = p; onChange && onChange('priv'); }
+  const typing = new Map(); // 끝말잇기: 남이 치는 글자 uid → { v, at }
+  function onMessage(uid, m) {
+    if (m.t === 'tbl') { if (uid === hostOf() || !st.pub || now() - st.pubAt > 3000) recvPub(m.g); }
+    else if (m.t === 'tblp') { if (uid === hostOf()) recvPriv(m.p); }
+    else if (m.t === 'tbli') { if (amHost()) hostInput(uid, m); }
+    else if (m.t === 'tbld') { typing.set(uid, { v: String(m.v || '').slice(0, 12), at: now() }); onChange && onChange('typing'); }
+    else if (m.t === 'open' && amHost()) { st.sentPriv = {}; push(); } // 새로 연결된 사람에게 바로 상태를
+  }
+
+  // 0.2초마다: 호스트 일(시간·로봇·나간 사람), 2초마다 다시 보내기
+  setInterval(() => {
+    if (outbox.length) flush();
+    if (!amHost()) { if (st.G) st.G = null; return; }
+    if (!st.G) { // 내가 새 호스트: 받은 공개 상태를 잇는다(게임 중이던 판은 숨긴 정보가 없어 끝낸다)
+      const p = st.pub && now() - st.pubAt < 8000 ? st.pub : null;
+      st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, watch: p.watch, bots: p.bots, over: p.phase === 'play' ? { text: 'The host left' } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1, watch: [], bots: [] };
+      if (st.G.phase === 'over' && !st.G.s) st.G.phase = st.G.game ? 'lobby' : 'pick';
+      st.sentPriv = {}; push();
+    }
+    const G = st.G, game = GAMES[G.game];
+    if (G.phase === 'play' && game) {
+      const who = present();
+      for (const u of G.players) if (!isBot(u) && !who.includes(u) && !G.gone.includes(u)) { G.gone.push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: `${nm(u)} left` }; checkOver(); push(); }
+      if (G.phase === 'play' && game.tick(G.s, ctx)) { checkOver(); push(); }
+      if (G.phase === 'play' && game.bot && now() >= st.botAt) {
+        st.botAt = now() + 300;
+        for (const u of G.players) {
+          if (!isBot(u)) continue;
+          const mem = (st.bm[u] ||= {}); let m = null;
+          try { m = game.bot(G.s, u, ctx, mem); } catch (e) { console.warn('bot', e); }
+          if (m && G.phase === 'play') { hostInput(u, m); if (G.phase !== 'play') break; }
+        }
+      }
+    }
+    if (now() - st.pushAt > 2000) push();
+  }, 200);
+
+  return {
+    st, send, onMessage, typing, hostOf, amHost, nm,
+    get pub() { return st.pub && now() - st.pubAt < 8000 ? st.pub : st.pub; },
+    // 끝말잇기 글자(표시용)를 방 사람들에게
+    typed(v) { call.broadcast({ t: 'tbld', v }); },
+  };
+}

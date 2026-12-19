@@ -131,7 +131,7 @@ test('config: 허용 Origin 에만 CORS 헤더, 설정이 없으면 500', () => 
 })
 
 test('guest: world.eunupark.com 이 아닌 Origin 은 403(다른 서비스는 손님을 받지 않음)', async () => {
-  for (const origin of [undefined, 'https://evil.com', 'https://memo.eunupark.com', 'https://world.eunupark.com.evil.com', 'https://lightworld.eunupark.com.evil.com', 'https://xlightworld.eunupark.com']) {
+  for (const origin of [undefined, 'https://evil.com', 'https://memo.eunupark.com', 'https://world.eunupark.com.evil.com', 'https://lightworld.eunupark.com.evil.com', 'https://xlightworld.eunupark.com', 'https://chill.eunupark.com.evil.com', 'https://xchill.eunupark.com']) {
     const { req, res } = mock({ method: 'POST', headers: origin ? { origin } : {} })
     await guest(req, res)
     assert.equal(res.code, 403, String(origin))
@@ -139,8 +139,8 @@ test('guest: world.eunupark.com 이 아닌 Origin 은 403(다른 서비스는 �
   }
 })
 
-test('guest: world·lightworld Origin 은 CORS 허용', async () => {
-  for (const origin of ['https://world.eunupark.com', 'https://lightworld.eunupark.com']) {
+test('guest: world·lightworld·chill Origin 은 CORS 허용', async () => {
+  for (const origin of ['https://world.eunupark.com', 'https://lightworld.eunupark.com', 'https://chill.eunupark.com']) {
     const { req, res } = mock({ method: 'OPTIONS', headers: { origin } })
     await guest(req, res)
     assert.equal(res.code, 204, origin)

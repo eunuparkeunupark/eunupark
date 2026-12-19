@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { adminAuth } from '../lib/admin.js'
 import { applyCors, json } from '../lib/http.js'
 
-export const GUEST_ORIGINS = /^https:\/\/(light)?world\.eunupark\.com$/i
+export const GUEST_ORIGINS = /^https:\/\/((light)?world|chill)\.eunupark\.com$/i
 
 export default async function handler(req, res) {
   const origin = req.headers.origin

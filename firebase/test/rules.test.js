@@ -701,3 +701,34 @@ test('lightworld: 채팅 기록·방문 기록은 본인 줄만 넣고 관리자
   await assertFails(getDoc(doc(user('u1'), 'lightworld_visits/v1')), '일반 사용자는 못 읽음')
   await assertSucceeds(getDoc(doc(admin, 'lightworld_visits/v1')))
 })
+
+/* ───────────── chill (chill_*) ───────────── */
+const cs = (over = {}) => ({ sess: 's1', mic: true, cam: false, at: 1, name: 'Jason', photo: '', ts: 1, ...over })
+
+test('chill: 방은 링크 아는 사람만 get, 만든 사람이 owner', async () => {
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh'), { owner: 'a', created: 1 }))
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgi'), { owner: 'a', created: 1 }), '남을 owner 로')
+  await assertFails(setDoc(doc(user('a'), 'chill_rooms/short'), { owner: 'a', created: 1 }), '짧은 id')
+  await assertFails(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgj'), { owner: 'a', created: 1, x: 1 }), '다른 필드')
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh'), { owner: 'b', created: 2 }), '방 뺏기')
+  await assertSucceeds(getDoc(doc(user('b'), 'chill_rooms/abcd2345efgh')))
+  await assertFails(getDocs(collection(user('b'), 'chill_rooms')), '목록')
+  await assertFails(getDoc(doc(anon(), 'chill_rooms/abcd2345efgh')), '로그인 안 함')
+})
+
+test('chill: 참가 표시는 본인만, 신호는 참가한 사람이 보내고 받는 사람만 읽는다', async () => {
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh'), { owner: 'a', created: 1 }))
+  await assertFails(setDoc(doc(user('a'), 'chill_rooms/nope2345efgh/call/a'), cs()), '없는 방')
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh/call/a'), cs()))
+  await assertSucceeds(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b'), cs({ name: 'Mina' })))
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/a'), cs()), '남의 참가 표시')
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b'), cs({ name: 'x'.repeat(41) })), '긴 이름')
+  await assertSucceeds(getDocs(collection(user('b'), 'chill_rooms/abcd2345efgh/call')))
+  await assertSucceeds(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call_signals/s1'), { from: 'b', to: 'a', data: '{}', ts: 1 }))
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call_signals/s2'), { from: 'a', to: 'b', data: '{}', ts: 1 }), '남인 척')
+  await assertFails(setDoc(doc(user('c'), 'chill_rooms/abcd2345efgh/call_signals/s3'), { from: 'c', to: 'a', data: '{}', ts: 1 }), '참가 안 함')
+  await assertSucceeds(getDocs(query(collection(user('a'), 'chill_rooms/abcd2345efgh/call_signals'), where('to', '==', 'a'))))
+  await assertFails(getDocs(query(collection(user('c'), 'chill_rooms/abcd2345efgh/call_signals'), where('to', '==', 'a'))), '남의 신호')
+  await assertSucceeds(deleteDoc(doc(user('a'), 'chill_rooms/abcd2345efgh/call_signals/s1')))
+  await assertSucceeds(deleteDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b')))
+})

@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*)
 rules_version = '2';
 
 service cloud.firestore {
@@ -609,6 +609,34 @@ service cloud.firestore {
         && getAfter(grpPath(request.resource.data.gid)).data.ownerUid == request.auth.uid
         && getAfter(grpPath(request.resource.data.gid)).data.inviteCode == code;
       allow delete: if request.auth != null && get(grpPath(resource.data.gid)).data.ownerUid == request.auth.uid;
+    }
+
+    // ===== chill (chill_rooms/{rid}/call·call_signals) =====
+    // 방 id = 초대 링크의 ?r= (추측하기 어려운 랜덤 8~24자). 링크를 아는 로그인 사용자(손님 포함)만 get, 목록은 안 됨.
+    // 대화·게임·사진은 P2P 로만 오가서 서버에는 참가 표시와 WebRTC 신호뿐이다.
+    match /chill_rooms/{rid} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && rid.matches('[a-z0-9]{8,24}')
+        && request.resource.data.keys().hasOnly(['owner', 'created'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.created is number;
+      match /call/{uid} {
+        allow read: if request.auth != null;
+        allow delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/chill_rooms/$(rid))
+          && request.resource.data.keys().hasOnly(['sess', 'mic', 'cam', 'at', 'name', 'photo', 'ts'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.photo is string && request.resource.data.photo.size() <= 900;
+      }
+      match /call_signals/{sid} {
+        allow read: if request.auth != null && resource.data.to == request.auth.uid;
+        allow create: if request.auth != null && request.resource.data.from == request.auth.uid
+          && exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+          && request.resource.data.to is string && request.resource.data.data is string && request.resource.data.data.size() < 60000;
+        allow delete: if request.auth != null && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      }
     }
 
     // ===== fitness (fitness_users/{uid}/plans/main) =====
