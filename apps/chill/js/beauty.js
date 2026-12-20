@@ -9,6 +9,7 @@
 // 그리기는 작은 Worker 타이머(30Hz)로 돌려 다른 탭에 가 있어도 멈추지 않는다. 설정은 localStorage 'chill.fx'.
 import { UV, TRI } from './facemesh.js';
 
+const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const KEY = 'chill.fx';
 export const FILTERS = ['shades', 'swap', 'beard', 'mask', 'hair', 'none'];
 export const FX = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); return { skin: Math.max(0, Math.min(3, v.skin | 0)), f: FILTERS.includes(v.f) ? v.f : 'none', hc: Math.abs(v.hc | 0) % 5 }; } catch { return { skin: 0, f: 'none', hc: 0 }; } })();
@@ -329,9 +330,9 @@ function drawShades(c, P3) {
 // ── 타이머(Worker: 숨긴 탭에서도 30Hz) ──
 function ticker(fn) {
   try {
-    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' })));
+    const w = new Worker(URL.createObjectURL(new Blob([`setInterval(()=>postMessage(0),${MOBILE ? 42 : 33})`], { type: 'text/javascript' })));
     w.onmessage = fn; return () => w.terminate();
-  } catch { const id = setInterval(fn, 33); return () => clearInterval(id); }
+  } catch { const id = setInterval(fn, MOBILE ? 42 : 33); return () => clearInterval(id); }
 }
 // 얼굴 가운데(볼·코) 평균 색: 4×4 로 줄여 읽음
 const meanC = canvas(4), meanX = meanC.getContext('2d', { willReadFrequently: true });
@@ -363,12 +364,12 @@ export function wrap(raw) {
   // 머리 염색: 머리카락 확률 지도(부드럽게 이어 붙임)
   let hm = null, hmNew = false, hmW = 0, hmH = 0, hAt = 0, hBusy = false, hSeen = 0;
   const size = () => {
-    const vw = v.videoWidth || s0.width || 640, vh = v.videoHeight || s0.height || 480, k = Math.min(1, 640 / Math.max(vw, vh));
+    const vw = v.videoWidth || s0.width || 640, vh = v.videoHeight || s0.height || 480, k = Math.min(1, (MOBILE ? 480 : 640) / Math.max(vw, vh));
     const w = Math.round(vw * k), h = Math.round(vh * k);
     if (w !== W || h !== H) { W = out.width = glc.width = w; H = out.height = glc.height = h; }
   };
   size(); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-  const stream = out.captureStream(30);
+  const stream = out.captureStream(MOBILE ? 24 : 30);
   const detectMe = () => {
     // 얼굴 찾기는 한 번 걸린 시간만큼 쉬었다가(느린 기기에서도 화면 스레드를 절반 넘게 쓰지 않게)
     if (busy || performance.now() < meAt) return;

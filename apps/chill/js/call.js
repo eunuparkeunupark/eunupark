@@ -16,6 +16,10 @@ const CAM = [
 ];
 const camTier = (n) => (n <= 1 ? 0 : n <= 3 ? 1 : n <= 5 ? 2 : 3);
 export const FRESH_MS = 35000;
+// 직접 연결(DataChannel)로 받은 소식이 이만큼 안이면 서버 참가 표시가 늦어도 방에 있는 것으로 본다
+const P2P_FRESH = 45000;
+// 끊긴(failed) 연결은 ICE 재시작을 기다렸다가 이만큼 지나도 안 살아나면 새 연결로 다시 잇는다(거는 쪽 = uid 작은 쪽)
+const REBUILD_MS = 10000;
 const sid = () => Math.random().toString(36).slice(2, 10);
 
 // 살아 있는 참가자: 그 사람 ts 가 바뀐 순간을 내 시계로 잰다(기기 시계가 서로 달라도 된다). apps/world/js/net.js 의 liveTracker
@@ -149,12 +153,12 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   function unanalyse(key) { const L = levels.get(key); if (L) { try { L.src.disconnect(); } catch {} levels.delete(key); speaking.delete(key); } }
 
   // ── 신호 ──
-  const signal = (p, data) => store.sendSignal(rid, p.uid, { ...data, ...(data.desc ? { desc: tuneDesc(data.desc) } : {}), sess, to: p.sess }).catch((e) => console.warn('signal', e));
+  const signal = (p, data) => store.sendSignal(rid, p.uid, { ...data, ...(data.desc ? { desc: tuneDesc(data.desc) } : {}), sess, to: p.sess, g: p.gen }).catch((e) => console.warn('signal', e));
 
   // 거는 쪽(uid 가 작은 쪽)이 소리·영상 자리와 DataChannel 을 만들고, 받는 쪽은 offer 를 받은 뒤 그 자리를 그대로 쓴다(adopt).
-  function makePeer(uid, remoteSess) {
+  function makePeer(uid, remoteSess, gen) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, screenSender: null, screen: null, state: {}, dc: null, adopted: false, q: null, qs: null, tier: -1, relay: false };
+    const p = { uid, sess: remoteSess, pc, polite: me.uid < uid, makingOffer: false, ignoreOffer: false, chain: Promise.resolve(), audio: null, video: null, el: null, audioSender: null, videoSender: null, screenSender: null, screen: null, state: {}, dc: null, adopted: false, q: null, qs: null, tier: -1, relay: false, gen: gen || (me.uid < uid ? Date.now() : 0), seen: Date.now(), failAt: 0 };
     if (me.uid < uid) {
       p.audioSender = pc.addTransceiver('audio', { direction: 'sendrecv' }).sender;
       p.videoSender = pc.addTransceiver('video', { direction: 'sendrecv' }).sender;
@@ -184,7 +188,9 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       changed();
     };
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed') pc.restartIce?.();
+      const cs = pc.connectionState;
+      if (cs === 'connected') { p.seen = Date.now(); p.failAt = 0; }
+      if (cs === 'failed') { if (!p.failAt) p.failAt = Date.now(); try { pc.restartIce(); } catch {} }
       changed();
     };
     peers.set(uid, p);
@@ -210,7 +216,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   function camRate(p) {
     if (!p.videoSender || !video) return;
     // TURN 중계로 이어진 연결은 중계 요금이 드니 가장 낮은 단계(목소리는 그대로)
-    const t = p.relay ? CAM.length - 1 : Math.min(CAM.length - 1, camTier(peers.size) + (p.q === 0 ? 1 : 0));
+    // 휴대폰은 한 단계 낮게: 사람마다 따로 인코딩하는 mesh 라 휴대폰 CPU·발열로 화면·소리가 버벅였다
+    const t = p.relay ? CAM.length - 1 : Math.min(CAM.length - 1, camTier(peers.size) + (p.q === 0 ? 1 : 0) + (MOBILE ? 1 : 0));
     if (t === p.tier) return;
     try {
       const prm = p.videoSender.getParameters(); if (!prm.encodings || !prm.encodings.length) return; // 협상 전: 다음 기회에
@@ -228,11 +235,14 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   }
   function openDc(p) {
     p.dc = p.pc.createDataChannel('d', { negotiated: true, id: 0 });
-    p.dc.onopen = () => { changed(); onData && onData(p.uid, { t: 'open' }); };
+    p.dc.onopen = () => { p.seen = Date.now(); changed(); onData && onData(p.uid, { t: 'open' }); };
     p.dc.binaryType = 'arraybuffer';
     p.dc.onmessage = (e) => {
+      p.seen = Date.now();
       if (typeof e.data !== 'string') { onData && onData(p.uid, { t: 'bin', b: e.data }); return; }
-      let m; try { m = JSON.parse(e.data); } catch { return; } onData && onData(p.uid, m);
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m && m.t === 'hb') return; // 살아 있음 표시만
+      onData && onData(p.uid, m);
     };
   }
   function adopt(p) {
@@ -258,7 +268,9 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     let d; try { d = JSON.parse(sig.data); } catch { return; }
     if (d.to !== sess) return; // 지난 통화의 신호
     let p = peers.get(sig.from);
-    if (!p || p.sess !== d.sess) { if (p) closePeer(sig.from); p = makePeer(sig.from, d.sess); }
+    // 다시 이은 연결(gen 이 더 새것)이면 옛 연결을 버리고 새로 받는다. 더 옛것의 늦은 신호는 버림
+    if (p && p.sess === d.sess && d.g && p.gen && d.g < p.gen) return;
+    if (!p || p.sess !== d.sess || (d.g && d.g !== p.gen && sig.from < me.uid)) { if (p) closePeer(sig.from); p = makePeer(sig.from, d.sess, me.uid < sig.from ? 0 : d.g); }
     p.chain = p.chain.then(() => handle(p, d)).catch((e) => console.warn('signal handle', e));
   }
   async function handle(p, d) {
@@ -281,8 +293,10 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   const recheck = setInterval(() => setMembers(raw), 10000); // 갱신이 끊긴 참가자를 내보낸다
   function setMembers(rows) {
     raw = rows;
-    const alive = live(rows);
-    members = rows.filter(alive);
+    const alive = live(rows), now = Date.now();
+    // 서버 참가 표시가 늦어도(네트워크가 나쁠 때) 직접 연결이 살아 있으면 내보내지 않는다
+    const p2p = (r) => { const p = peers.get(r.id); return !!p && r.sess === p.sess && now - p.seen < P2P_FRESH; };
+    members = rows.filter((r) => alive(r) || p2p(r));
     if (S.joined) {
       const others = members.filter((r) => r.id !== me.uid && r.sess);
       for (const r of others) {
@@ -323,6 +337,16 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     if (!S.joined) return;
     const before = [...peers.values()].map((p) => p.q).join();
     await Promise.all([...peers.values()].map(measure));
+    const now = Date.now();
+    for (const p of [...peers.values()]) {
+      // 직접 연결로 살아 있음을 알림(4초마다): 서버가 늦어도 상대가 나를 내보내지 않게
+      if (p.dc && p.dc.readyState === 'open' && now - (p.hbAt || 0) > 4000) { p.hbAt = now; send(p.uid, '{"t":"hb"}'); }
+      // 끊긴 채 안 살아나면 내가 거는 쪽일 때 새 연결로 다시 잇는다(상대도 새 gen 을 보고 새로 받음)
+      if (p.failAt && now - p.failAt > REBUILD_MS && me.uid < p.uid && peers.get(p.uid) === p) {
+        const sessOf = p.sess, st = p.state; closePeer(p.uid);
+        const np = makePeer(p.uid, sessOf); np.state = st;
+      }
+    }
     for (const p of peers.values()) camRate(p);
     if ([...peers.values()].map((p) => p.q).join() !== before) changed();
   }, 2000);
@@ -333,10 +357,13 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     return qs.length ? qs[Math.floor((qs.length - 1) / 2)] : null;
   }
 
-  let warned = false;
-  const presence = () => store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at })
+  // 참가 표시: 실패하면 3초 뒤 다시(다음 10초를 기다리다 35초를 넘겨 남들에게서 사라지지 않게), 네트워크가 돌아오면 바로
+  let warned = false, retryT = 0;
+  const presence = () => { if (!S.joined) return Promise.resolve(); clearTimeout(retryT); return store.setCall(rid, { sess, mic: S.mic && !S.noMic, cam: S.cam, at: S.at })
     .then(() => { warned = false; })
-    .catch((e) => { console.warn('chill: presence', e); if (!warned && onError) onError(e); warned = true; });
+    .catch((e) => { console.warn('chill: presence', e); if (!warned && onError) onError(e); warned = true; retryT = setTimeout(presence, 3000); }); };
+  const onOnline = () => { if (S.joined) presence(); };
+  addEventListener('online', onOnline);
   function applyVolume(p) { if (p.el) p.el.volume = Math.max(0, Math.min(1, (vols.get(p.uid) ?? 1) * S.master)); }
 
   async function join({ mic = true, cam = false } = {}) {
@@ -381,7 +408,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   async function leave() {
     if (!S.joined) return;
     S.joined = false;
-    clearInterval(hb); hb = null;
+    clearInterval(hb); hb = null; clearTimeout(retryT);
     removeEventListener('pagehide', leave);
     if (unsigs) { unsigs(); unsigs = null; }
     for (const uid of [...peers.keys()]) closePeer(uid);
@@ -416,7 +443,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   }
   async function startCam() {
     try {
-      const v = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 960 }, facingMode: 'user' } });
+      const v = await navigator.mediaDevices.getUserMedia({ video: MOBILE ? { width: { ideal: 640 }, height: { ideal: 640 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' } : { width: { ideal: 960 }, height: { ideal: 960 }, facingMode: 'user' } });
       stopVideo(); camRaw = v; S.cam = true;
       proc = vfx && vfx.active() ? vfx.wrap(camRaw) : null;
       setVideo(proc ? proc.stream : camRaw); return true;
@@ -494,6 +521,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 휴대폰에서 다른 앱에 갔다 오면(특히 iOS) 마이크 트랙이 끝나 있거나 AudioContext 가 멈춰 있다: 돌아오면 되살림
   const onVis = () => {
     if (document.hidden || !S.joined) return;
+    presence(); // 돌아오면 바로 참가 표시(뒤에 있는 동안 타이머가 느려졌을 수 있음)
     if (actx && actx.state !== 'running') actx.resume().catch(() => {});
     for (const p of peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {});
     const t = local && local.getAudioTracks()[0];
@@ -532,6 +560,6 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, broadcastBin, ready, drain, quality,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
-    destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} document.removeEventListener('visibilitychange', onVis); clearInterval(qTimer); clearInterval(iceTimer); leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
+    destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} document.removeEventListener('visibilitychange', onVis); removeEventListener('online', onOnline); clearInterval(qTimer); clearInterval(iceTimer); leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },
   };
 }
