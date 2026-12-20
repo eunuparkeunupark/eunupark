@@ -276,6 +276,14 @@ body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-conte
 .sh-b.on{background:#111;color:#fff}
 .sh-seg{display:flex;gap:6px;flex-wrap:wrap}
 .sh-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+/* 들어오고 나가는 사람 알림 */
+.notes{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:55;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.note{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);font-size:14px;color:#555;white-space:nowrap;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s}
+.note.on{opacity:1;transform:none}
+.note b{color:#222;font-weight:700}
+.note .av{width:26px;height:26px;font-size:12px;flex:0 0 auto}
+.note.in .av{box-shadow:0 0 0 2px #22b14c}
+.note.out{color:#999}.note.out .av{filter:grayscale(1);opacity:.7}
 .toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:#111;color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600}
 #account.guest .w-menu [data-signout]{display:none}
 
@@ -499,6 +507,7 @@ body.lvote .g-under{border:4px solid var(--line);border-top:0;border-radius:0 0 
 </div>
 <div class="enter" id="pin" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
+<div class="notes" id="notes" aria-live="polite"></div>
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept="image/*" hidden>
 

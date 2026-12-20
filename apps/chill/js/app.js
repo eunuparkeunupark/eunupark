@@ -286,7 +286,42 @@ function room(store, rid) {
   }
   setInterval(() => summary(), 10000);
   addEventListener('pagehide', () => { summary(true); });
+  // ── 들어오고 나가는 사람 알림: 위 가운데 작은 알림(얼굴 + 이름) + 짧은 소리.
+  // 내가 들어온 직후 3초는 이미 있던 사람으로 보고 알리지 않는다. 나감은 5초 기다렸다가(잠깐 끊겼다 돌아오면 둘 다 안 알림).
+  const known = new Map(); // uid → { name, photo }
+  const goneT = new Map(); // uid → 나감 알림 타이머
+  let joinedAt = 0;
+  function watchPeople() {
+    if (!ui.joined) { known.clear(); for (const t of goneT.values()) clearTimeout(t); goneT.clear(); joinedAt = 0; return; }
+    if (!joinedAt) joinedAt = Date.now();
+    const quiet = Date.now() - joinedAt < 3000;
+    const now = new Map(call.members.filter((r) => r.id !== me.uid).map((r) => [r.id, r]));
+    for (const [u, r] of now) {
+      if (!known.has(u)) {
+        if (goneT.has(u)) { clearTimeout(goneT.get(u)); goneT.delete(u); }
+        else if (!quiet) note(u, r.name, r.photo, true);
+      }
+      known.set(u, { name: r.name, photo: r.photo });
+    }
+    for (const [u, k] of known) if (!now.has(u)) {
+      known.delete(u);
+      if (!goneT.has(u)) goneT.set(u, setTimeout(() => { goneT.delete(u); if (!known.has(u)) note(u, k.name, k.photo, false); }, 5000));
+    }
+  }
+  function note(u, name, photo, inn) {
+    const box = $('notes'); if (!box) return;
+    const el = document.createElement('div');
+    el.className = `note ${inn ? 'in' : 'out'}`;
+    el.innerHTML = `<span class="av sm">${photo ? `<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer">` : esc(initial(name || 'S'))}</span><span><b>${esc(name || 'Someone')}</b> 님이 ${inn ? '들어왔어요' : '나갔어요'}</span>`;
+    box.prepend(el);
+    while (box.children.length > 3) box.lastChild.remove();
+    requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 3200);
+    if (inn) sound.join(); else sound.leave();
+  }
+
   function render() {
+    watchPeople();
     $('bMic').innerHTML = icon(call.S.mic && !call.S.noMic ? 'mic' : 'micOff');
     $('bMic').classList.toggle('off', !(call.S.mic && !call.S.noMic));
     $('bCam').innerHTML = icon(call.S.cam ? 'cam' : 'camOff');

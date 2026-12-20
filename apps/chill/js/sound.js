@@ -55,6 +55,8 @@ export const sound = {
   setVolume(v) { vol = Math.max(0, Math.min(1, v)); },
   // 똑(tock)·딱(tick)을 번갈아. hurry 면 더 높고 크게
   tick(hi, hurry) { click(hurry ? (hi ? 2100 : 1700) : (hi ? 1500 : 1150), hurry ? 0.5 : 0.28); },
+  join() { tone(660, 0, 0.14, 0.12, 'sine'); tone(990, 0.1, 0.22, 0.12, 'sine'); },
+  leave() { tone(740, 0, 0.14, 0.1, 'sine'); tone(494, 0.1, 0.24, 0.1, 'sine'); },
   ok() { tone(880, 0, 0.12, 0.22, 'sine'); tone(1320, 0.08, 0.2, 0.2, 'sine'); },
   bad() { tone(220, 0, 0.16, 0.22, 'square'); },
   out() { tone(330, 0, 0.14, 0.24, 'square'); tone(220, 0.18, 0.3, 0.24, 'square'); },
