@@ -200,6 +200,8 @@ function room(store, rid) {
   const tabs = $('tabs');
   tabs.querySelector('[data-tab=call]').innerHTML = icon('phone');
   tabs.querySelector('[data-tab=games]').innerHTML = icon('pad');
+  // 가운데 빨간 X: 바로 통화를 끊고 로비로
+  const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; const go = () => { location.href = lobbyURL(); }; setTimeout(go, 1500); goLobby().catch(go); }; // 서버가 느려도 1.5초 안에 나감
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   $('bMic').onclick = () => { if (!call.toggleMic()) toast(call.S.noMic ? 'No microphone access' : ''); savePref(); };
   $('bCam').onclick = async () => { if (!(await call.toggleCam())) toast('No camera access'); savePref(); };
