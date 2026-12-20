@@ -170,6 +170,17 @@ body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-conte
 .sb-from{position:absolute;left:5%;bottom:4%;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib.on{color:#c00}
 
+/* 초성퀴즈(js/games/chosung.js) */
+.g-panel.cs-panel{width:min(100%,640px);padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}
+.cs-q{display:flex;flex-direction:column;align-items:center;gap:10px;padding:clamp(14px,4vh,40px) 8px;border-radius:20px;background:#fff;border:2px solid #e6e6e6}
+.cs-tp{color:#999;font-size:16px}
+.cs-l{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(6px,1.4vw,12px)}
+.cs-l i{font-style:normal;font-size:clamp(40px,9vw,76px);font-weight:800;color:#222;line-height:1.1;min-width:1em;text-align:center}
+.cs-l i.open{color:#c00}.cs-l i.sp{min-width:.4em}
+.cs-q.rev{border-color:#2f9e44}.cs-q.rev .cs-l i{color:#2f9e44}
+.cs-who{text-align:center;color:#666;font-size:16px;min-height:52px;display:flex;align-items:center;justify-content:center}
+.cs-rank{align-self:center}
+@media (max-width:560px){.g-panel.cs-panel{padding:10px 10px 12px}}
 /* 몸으로 말해요(js/actui.js): 뭘 그렸게?의 dr- 스타일 + 큰 캠 */
 .dr-cv.ac-cv{background:#2b2b2b;border-color:#2b2b2b}
 .ac-cv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}

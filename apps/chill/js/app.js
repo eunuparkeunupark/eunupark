@@ -591,7 +591,7 @@ function room(store, rid) {
   gview.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target;
     const inp = f.querySelector('input[name]'); const v = (inp?.value || '').trim(); if (!v) return;
-    games.send({ a: f.dataset.a, v }); inp.value = '';
+    inp.value = ''; games.send({ a: f.dataset.a, v });
   });
   // 게임 키(Fruit Bell 의 Space·B, Color Cards 의 L)
   addEventListener('keydown', (e) => {
