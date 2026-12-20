@@ -8,6 +8,7 @@
 //  - 얼굴 바꾸기는 통화 중 캠을 켠 친구 한 명(무작위)의 얼굴을 따로 찾아 그 얼굴 텍스처를 내 얼굴 메시에 입히고 색을 맞춘다.
 // 그리기는 작은 Worker 타이머(30Hz)로 돌려 다른 탭에 가 있어도 멈추지 않는다. 설정은 localStorage 'chill.fx'.
 import { UV, TRI } from './facemesh.js';
+import { offscreen } from './call.js';
 
 const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const KEY = 'chill.fx';
@@ -357,7 +358,7 @@ export function wrap(raw) {
   let W = 0, H = 0, lastT = -1, nextAt = 0, lm = null, lmAt = 0, busy = false, slow = 0, meAt = 0, n = 0, refL = 0.5, myMean = null;
   const pos = new Float32Array(NT * 2);
   // 얼굴 바꾸기 상대
-  const fv = document.createElement('video'); fv.muted = true; fv.playsInline = true; fv.autoplay = true;
+  const fv = document.createElement('video'); fv.muted = true; fv.playsInline = true; fv.autoplay = true; offscreen.add(fv); // 친구 영상을 받고 있다고 알림(call.js viewTick)
   const fc = canvas(1, 1), fx = fc.getContext('2d', { willReadFrequently: true });
   let fStream = null, flAt = 0, fAt = 0, fFace = 1, fBusy = false, fMean = null, fKey = 0;
   const fUV = new Float32Array(NT * 2), gain = [1, 1, 1];
@@ -445,7 +446,7 @@ export function wrap(raw) {
         const cost = performance.now() - t0; nextAt = t0 + Math.max(0, cost * 2.5 - 33);
   };
   const stopT = ticker(frame);
-  return { stream, stop() { stopT(); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null; fv.srcObject = null; } };
+  return { stream, stop() { stopT(); stream.getTracks().forEach((t) => t.stop()); v.srcObject = null; fv.srcObject = null; offscreen.delete(fv); } };
 }
 // 필터를 고르면 모델을 미리 받아 둔다(얼굴 바꾸기는 친구 얼굴용도 하나 더)
 export const preload = (f) => { if (f === 'hair') { segmenter().catch(() => {}); return; } landmarker(0).catch(() => {}); if (f === 'swap') landmarker(1).catch(() => {}); if (PAINT[f]) setTimeout(() => texOf(f), 0); };
