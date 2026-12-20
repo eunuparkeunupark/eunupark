@@ -1,6 +1,7 @@
 // EP Chill 화면. 주소에 ?r= 이 없으면 로비(지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
 // 디자인: 위 줄(C 로고·초대 링크·설정 | 마이크·캠·사진), 가운데 캠 칸 격자(프사·이름·방장 왕관·음소거), 아래 통화/게임 탭.
 // 통화는 call.js(P2P), 게임은 games.js(호스트가 규칙을 돌림), 사진은 DataChannel 로 조각내 보낸다(서버에 안 남음).
+import { initFx } from './fxui.js';
 import { $, esc, icon, initial, roomId, validRoom } from './util.js';
 import { createFab } from '../wae/wae-shell.js';
 import { createCall } from './call.js';
@@ -176,6 +177,8 @@ function room(store, rid) {
   async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(); }
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
+  top.querySelector('#bFx').innerHTML = icon('spark');
+  initFx({ call, btn: $('bFx'), box: $('fxbox') });
   top.querySelector('#bScreen').innerHTML = icon('screen');
   $('bScreen').hidden = !call.canScreen; // 휴대폰 브라우저는 화면 공유가 없음
   // 전체화면(사진 버튼 옆). API 가 없으면(아이폰 사파리) 숨김

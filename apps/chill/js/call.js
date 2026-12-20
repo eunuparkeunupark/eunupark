@@ -392,19 +392,34 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   }
 
   // ── 캠 ──
+  // camRaw = 원래 캠, proc = 보정·필터를 거친 영상(js/beauty.js). 보내는 것·내 칸은 video(= proc 가 있으면 proc)
+  let camRaw = null, proc = null, vfx = null;
   function setVideo(stream) {
     video = stream;
     const t = stream && stream.getVideoTracks()[0];
-    for (const p of peers.values()) if (p.videoSender) p.videoSender.replaceTrack(t || null).catch(() => {});
+    for (const p of peers.values()) if (p.videoSender) { p.videoSender.replaceTrack(t || null).catch(() => {}); p.tier = -1; camRate(p); }
+  }
+  function applyFx() {
+    if (!camRaw) return;
+    const old = proc, on = !!(vfx && vfx.active());
+    if (on && old) return; // 켜진 채 설정만 바뀜: 그리는 쪽이 바로 따름
+    proc = on ? vfx.wrap(camRaw) : null;
+    setVideo(proc ? proc.stream : camRaw);
+    if (old) old.stop();
+    changed();
   }
   function stopVideo() {
-    if (video) video.getTracks().forEach((t) => t.stop());
+    if (camRaw) camRaw.getTracks().forEach((t) => t.stop());
+    if (proc) proc.stop();
+    camRaw = proc = null;
     setVideo(null); S.cam = false;
   }
   async function startCam() {
     try {
       const v = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 960 }, facingMode: 'user' } });
-      stopVideo(); setVideo(v); S.cam = true; return true;
+      stopVideo(); camRaw = v; S.cam = true;
+      proc = vfx && vfx.active() ? vfx.wrap(camRaw) : null;
+      setVideo(proc ? proc.stream : camRaw); return true;
     } catch { return false; }
   }
   // ── 화면 공유: 내가 보는 화면(탭·창·전체 화면). 브라우저가 "공유 중지"를 누르면 onEnd ──
@@ -512,6 +527,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
+    setVideoFx(f) { vfx = f; applyFx(); }, applyFx,
     get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, broadcastBin, ready, drain, quality,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
