@@ -178,7 +178,7 @@ function room(store, rid) {
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
   top.querySelector('#bFx').innerHTML = icon('spark');
-  initFx({ call, btn: $('bFx'), box: $('fxbox') });
+  initFx({ call, btn: $('bFx'), box: $('fxbox'), friends: () => people().filter((r) => r.id !== me.uid).map((r) => ({ uid: r.id, name: nameOf(r.id), stream: streamOf(r.id) })).filter((f) => f.stream) });
   top.querySelector('#bScreen').innerHTML = icon('screen');
   $('bScreen').hidden = !call.canScreen; // 휴대폰 브라우저는 화면 공유가 없음
   // 전체화면(사진 버튼 옆). API 가 없으면(아이폰 사파리) 숨김
