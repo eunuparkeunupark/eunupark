@@ -170,6 +170,22 @@ body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-conte
 .sb-from{position:absolute;left:5%;bottom:4%;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib.on{color:#c00}
 
+/* 밸런스 게임(js/games/balance.js) */
+.g-panel.bl-panel{width:min(100%,760px);padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.bl-row{display:flex;align-items:stretch;gap:10px}
+.bl-vs{align-self:center;font-weight:900;color:#bbb;font-size:18px}
+.bl-opt{position:relative;flex:1;min-width:0;min-height:clamp(150px,26vh,240px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:18px 14px;border-radius:22px;border:3px solid #ddd;background:#fff;font:inherit;color:#222;text-align:center;overflow:hidden;cursor:pointer}
+@media (hover:hover){button.bl-opt:not(.sel):hover{border-color:#434343}}
+.bl-opt b{position:relative;z-index:1;font-size:clamp(19px,3vw,28px);font-weight:800;word-break:keep-all;line-height:1.3}
+.bl-opt.sel{border-color:#c00;background:#fff3f3}.bl-opt.sel b{color:#c00}
+.bl-opt.rev{cursor:default}
+.bl-bar{position:absolute;left:0;right:0;bottom:0;height:var(--p);background:#eee;transition:height .6s}
+.bl-opt.maj{border-color:#2f9e44}.bl-opt.maj .bl-bar{background:#e3f4e6}
+.bl-pct{position:relative;z-index:1;font-size:clamp(28px,5vw,44px);font-weight:900;color:#434343}.bl-opt.maj .bl-pct{color:#2f9e44}
+.bl-who{position:relative;z-index:1;font-size:13px;color:#666;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bl-foot{display:flex;justify-content:center}
+.bl-tag{display:inline-block;max-width:100%;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;border:2px solid #434343;color:#434343}
+@media (max-width:560px){.g-panel.bl-panel{padding:10px 10px 12px}.bl-row{flex-direction:column}.bl-vs{font-size:14px}.bl-opt{min-height:clamp(96px,15vh,150px);padding:12px}}
 /* 초성퀴즈(js/games/chosung.js) */
 .g-panel.cs-panel{width:min(100%,640px);padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}
 .cs-q{display:flex;flex-direction:column;align-items:center;gap:10px;padding:clamp(14px,4vh,40px) 8px;border-radius:20px;background:#fff;border:2px solid #e6e6e6}
