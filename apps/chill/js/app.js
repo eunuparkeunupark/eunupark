@@ -19,6 +19,7 @@ import chessRules, { legal as legalChess } from './games/chess.js';
 
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
+const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
 const lobbyURL = () => location.pathname;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
@@ -34,6 +35,7 @@ const fmtMin = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 mi
 function lobby(store) {
   document.body.classList.add('in-lobby');
   const box = $('lobby'); box.hidden = false;
+  if (sessionStorage.getItem(KICK_KEY)) { sessionStorage.removeItem(KICK_KEY); const t = $('toast'); t.textContent = 'The host removed you from the room'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 3500); }
   $('grid').hidden = true;
   const seen = new Map(); // 방 id → { ts, at: 그 ts 를 내 시계로 본 때 }
   let list = [];
@@ -105,7 +107,21 @@ function room(store, rid) {
   const link = `${location.origin}${roomURL(rid)}`;
   let room = { owner: null };
   let roomSeen = 0; // room.ts 가 바뀐 때(내 시계)
-  const onRoom = (d) => { if (!d) return; if (d.ts !== room.ts) roomSeen = Date.now(); room = d; paintRoom(); render(); };
+  const onRoom = (d) => { if (!d) return; if (d.ts !== room.ts) roomSeen = Date.now(); room = d; applyKick(); paintRoom(); render(); };
+  // 방장이 내보낸 사람(room.kick: uid → 다시 들어올 수 있는 시각): 남들은 목록·연결에서 빼고, 나면 로비로
+  let kicked = false;
+  function applyKick() {
+    const now = Date.now(), k = room.kick || {};
+    call.setBlocked(Object.keys(k).filter((u) => k[u] > now && u !== me.uid));
+    if ((k[me.uid] || 0) > now) kickedOut();
+  }
+  function kickedOut() {
+    if (kicked) return; kicked = true;
+    try { sessionStorage.setItem(KICK_KEY, '1'); } catch {}
+    const go = () => { location.href = lobbyURL(); };
+    if (!ui.joined) { go(); return; }
+    setTimeout(go, 1500); call.leave().then(go, go);
+  }
   store.ensureRoom(rid).then((r) => { if (r && !room.created) onRoom(r); store.watchRoom(rid, onRoom); }).catch(() => store.watchRoom(rid, onRoom));
 
   const anim = { k: null, ring: null }; // 마지막으로 본 게임 동작(카드 날아가기 애니메이션)
@@ -135,6 +151,7 @@ function room(store, rid) {
   const parts = new Map(); // 사진 조각 id → { n, got: [], from }
   function onData(uid, m) {
     if (!m || !m.t) return;
+    if (m.t === 'kick') { if (uid === room.owner) kickedOut(); return; } // 방장이 보낸 것만
     if (m.t === 'ph') {
       const P = parts.get(m.id) || { n: m.n, got: new Array(m.n), c: 0 };
       if (!P.got[m.i]) { P.got[m.i] = m.d; P.c++; } parts.set(m.id, P);
@@ -206,7 +223,9 @@ function room(store, rid) {
   $('bMic').onclick = () => { if (!call.toggleMic()) toast(call.S.noMic ? 'No microphone access' : ''); savePref(); };
   $('bCam').onclick = async () => { if (!(await call.toggleCam())) toast('No camera access'); savePref(); };
   $('bShare').onclick = invite;
-  $('bSet').onclick = () => { ui.sheet = !ui.sheet; renderSheet(); };
+  $('bSet').onclick = () => { ui.sheet = !ui.sheet; if (ui.sheet) { ui.mem = false; renderMem(); } renderSheet(); };
+  $('bMem').innerHTML = icon('menu');
+  $('bMem').onclick = () => { ui.mem = !ui.mem; ui.kickAsk = null; if (ui.mem) { ui.sheet = false; renderSheet(); } renderMem(); };
   $('bPhoto').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
   $('bScreen').onclick = () => (ui.share && ui.share.by === me.uid && ui.share.kind === 'screen' ? endShare(true) : shareScreen());
@@ -361,6 +380,7 @@ function room(store, rid) {
     if (ui.tab === 'games') renderGames();
     renderCard();
     if (ui.sheet) renderSheet();
+    if (ui.mem) renderMem();
   }
   function streamOf(u) {
     if (u === me.uid) return call.S.cam ? call.localVideo : null;
@@ -840,6 +860,35 @@ function room(store, rid) {
     else if (s === 'copy') { try { await navigator.clipboard.writeText(link); toast('Invite link copied'); } catch { prompt('Invite link', link); } }
     else if (s === 'new') { if (ui.joined) { await summary(true); await call.leave(); } location.href = roomURL(roomId()); }
     else if (s === 'leave') goLobby();
+  });
+
+  // ── 멤버 목록(위 줄 삼선 버튼): 방장은 다른 사람을 내보내거나(Kick, 한 번 더 눌러 확인) 왕관을 넘김(Host) ──
+  function renderMem() {
+    const el = $('mem');
+    el.hidden = !ui.mem;
+    if (!ui.mem) return;
+    const list = ui.joined ? people() : call.members.slice(), own = ownerOf(list), boss = ui.joined && room.owner === me.uid;
+    const html = `<div class="sh-h"><span>Members <span style="color:#aaa;font-weight:600;margin-left:4px">${list.length}</span></span><button class="sh-x" data-m="close">${icon('close')}</button></div>
+      ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${boss && r.id !== me.uid ? `<span class="mm-b"><button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button></span>` : ''}</div>`).join('')}`;
+    if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; }
+  }
+  $('mem').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    const m = b.dataset.m, u = b.dataset.u;
+    if (m === 'close') { ui.mem = false; renderMem(); return; }
+    if (room.owner !== me.uid || !u || u === me.uid) return;
+    if (m === 'host') {
+      try { await store.updateRoom(rid, { owner: u }); room = { ...room, owner: u }; toast(`${nameOf(u)} is now the host`); }
+      catch (err) { console.warn('chill: host', err); toast("Couldn't change the host"); }
+    } else if (m === 'kick') {
+      if (ui.kickAsk !== u) { ui.kickAsk = u; renderMem(); return; }
+      ui.kickAsk = null;
+      const nm = nameOf(u);
+      call.send(u, { t: 'kick' });
+      try { await store.kick(rid, u, room.kick); toast(`${nm} was removed`); }
+      catch (err) { console.warn('chill: kick', err); toast("Couldn't remove"); }
+    }
+    paintRoom(); render();
   });
 
   window.__chill = { call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용

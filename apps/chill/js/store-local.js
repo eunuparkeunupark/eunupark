@@ -49,10 +49,17 @@ export function localStore(me) {
       const ks = Object.keys(patch), only = (a) => ks.every((k) => a.includes(k));
       const ownerGone = !present(rid, d.owner) || Date.now() - (r.call.get(d.owner)?.ts || 0) > 60000;
       const ok = (present(rid, me.uid) && only(SUM))
-        || (d.owner === me.uid && only([...SUM, 'name', 'locked']))
+        || (d.owner === me.uid && only([...SUM, 'name', 'locked', 'owner', 'kick']) && (!('owner' in patch) || present(rid, patch.owner)))
         || (present(rid, me.uid) && ownerGone && patch.owner === me.uid && only([...SUM, 'owner']));
       if (!ok) throw denied();
       putRoom(rid, { ...d, ...patch }); share(rid);
+    },
+    async kick(rid, uid, kick) {
+      const now = Date.now(), k = {};
+      for (const [u, t] of Object.entries(kick || {})) if (t > now && u !== uid) k[u] = t;
+      k[uid] = now + 600000;
+      await this.updateRoom(rid, { kick: k });
+      const r = R(rid); r.call.delete(uid); bc.postMessage({ k: 'call', rid, uid, row: null }); emit(rid);
     },
     rooms(cb) { lobbies.add(cb); bc.postMessage({ k: 'hello' }); queueMicrotask(emitLobby); const iv = setInterval(emitLobby, 5000); return () => { lobbies.delete(cb); clearInterval(iv); }; },
     async setPin(rid, pin) {
@@ -66,6 +73,7 @@ export function localStore(me) {
     callMembers(rid, cb) { const l = { rid, cb }; ls.add(l); queueMicrotask(() => emit(rid)); return () => ls.delete(l); },
     async setCall(rid, state) {
       const r = R(rid);
+      if (state && !r.call.has(me.uid) && r.doc && ((r.doc.kick || {})[me.uid] || 0) > Date.now()) throw denied();
       if (state && !r.call.has(me.uid) && r.doc && r.doc.locked && r.doc.owner !== me.uid && (keys.get(rid) || sessionStorage.getItem(`chill.key.${rid}`)) !== pins.get(rid)) throw denied();
       const row = state ? { id: me.uid, ...state, name: me.name, photo: me.photo || '', ts: Date.now() } : null;
       if (row) r.call.set(me.uid, row); else r.call.delete(me.uid);

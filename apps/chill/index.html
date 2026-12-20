@@ -322,6 +322,10 @@ body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-conte
 .sh-b.on{background:#111;color:#fff}
 .sh-seg{display:flex;gap:6px;flex-wrap:wrap}
 .sh-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.mm-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f1f1f1}.mm-row:first-of-type{border-top:0}
+.mm-n{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px}.mm-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-n svg{width:18px;height:18px;flex:none;color:#e0a800}.mm-n i{font-style:normal;color:#aaa;font-weight:500;font-size:13px}
+.mm-b{display:flex;gap:6px;flex:none}.mm-b .sh-b{padding:7px 12px}.sh-b.kick{background:#c00;color:#fff}.sh-b.kick.ask{background:#940000}
 /* 들어오고 나가는 사람 알림 */
 .notes{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:55;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .note{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);font-size:14px;color:#555;white-space:nowrap;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s}
@@ -587,7 +591,7 @@ body.oxq #grid{display:none}
   .lr-panel{border-radius:40px;padding:20px 14px}.lr-chip{height:44px;min-width:86px;font-size:18px;padding:0 12px}
   #gtitle{border-radius:38px 38px 0 0;padding:24px 12px 12px}body.lvote #grid{padding:2px 12px}body.lvote .g-under{border-radius:0 0 38px 38px;padding:14px 12px 20px}
 
-  .top{padding:10px 12px 6px}.logo{width:36px;height:36px}.ib{width:26px;height:26px}
+  .top{padding:10px 12px 6px}.logo{width:36px;height:36px}.ib{width:24px;height:24px}.top .l,.top .r{gap:clamp(5px,1.7vw,12px)}
   .stage{padding:2px 10px 0}.tabs{padding:8px 10px 10px}.tabs button{width:54px;height:54px}.tabs .hang{width:48px;height:48px;padding:12px}
   .tb{border-radius:22px}
   .top{flex-wrap:wrap}
@@ -597,6 +601,8 @@ body.oxq #grid{display:none}
   .g-panel{border-radius:26px;padding:10px}.g-panel.g-p-omok,.g-panel.g-p-chess{border-radius:22px}
   .g-end{gap:8px}.g-btn{height:50px;font-size:clamp(12px,3.4vw,16px);padding:0 4px;letter-spacing:-.01em}
 }
+@media (max-width:380px){.top .logo{width:32px;height:32px}.top .ib{width:21px;height:21px}.top .l,.top .r{gap:5px}.top{padding:10px 8px 6px}}
+@media (max-width:340px){.top .l,.top .r{gap:3px}.top{padding:10px 5px 6px}}
 </style>
 </head>
 <body>
@@ -605,6 +611,7 @@ body.oxq #grid{display:none}
     <div class="l">
       <img class="logo" src="favicon.svg" alt="EP Chill" title="Rooms">
       <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room"></button>
+      <button class="ib rm-only" id="bMem" title="Members" aria-label="Members"></button>
       <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link"></button>
       <button class="ib rm-only" id="bSet" title="Settings" aria-label="Settings"></button>
     </div>
@@ -646,6 +653,7 @@ body.oxq #grid{display:none}
 </div>
 <div class="enter" id="pin" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
+<div class="sheet" id="mem" hidden></div>
 <div class="fxbox" id="fxbox" hidden></div>
 <div class="notes" id="notes" aria-live="polite"></div>
 <div class="toast" id="toast" hidden></div>

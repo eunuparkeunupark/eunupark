@@ -795,3 +795,26 @@ test('chill: 요약·이름·잠금·방장 넘김', async () => {
   await assertSucceeds(updateDoc(doc(user('b'), R), { owner: 'b', ts: 9 }))
   await assertSucceeds(updateDoc(doc(user('b'), R), { name: 'B room' }))
 })
+
+test('chill: 방장이 왕관 넘기기·내보내기(kick)', async () => {
+  const R = 'chill_rooms/kick2345efgh'
+  await assertSucceeds(setDoc(doc(user('a'), R), { owner: 'a', created: 1, name: '', locked: false }))
+  for (const u of ['a', 'b', 'c']) await assertSucceeds(setDoc(doc(user(u), R + '/call/' + u), cs({ ts: Date.now() })))
+  // 왕관: 방장만, 통화에 있는 사람에게만
+  await assertFails(updateDoc(doc(user('a'), R), { owner: 'z' }), '통화에 없는 사람에게 왕관')
+  await assertFails(updateDoc(doc(user('b'), R), { owner: 'c' }), '방장 아닌 사람이 왕관 넘기기')
+  await assertSucceeds(updateDoc(doc(user('a'), R), { owner: 'b' }))
+  await assertFails(updateDoc(doc(user('a'), R), { owner: 'a' }), '넘긴 뒤 다시 뺏기')
+  // 내보내기: 방장(b)만 kick·남의 참가 표시 지우기
+  const later = Date.now() + 600000
+  await assertFails(updateDoc(doc(user('c'), R), { kick: { a: later } }), '방장 아닌 사람이 kick')
+  await assertFails(deleteDoc(doc(user('c'), R + '/call/a')), '방장 아닌 사람이 남의 참가 표시 지우기')
+  await assertFails(updateDoc(doc(user('b'), R), { kick: { b: later } }), '방장이 자기를 kick')
+  await assertFails(updateDoc(doc(user('b'), R), { kick: 'c' }), 'kick 이 map 아님')
+  await assertSucceeds(updateDoc(doc(user('b'), R), { kick: { c: later } }))
+  await assertSucceeds(deleteDoc(doc(user('b'), R + '/call/c')))
+  await assertFails(setDoc(doc(user('c'), R + '/call/c'), cs({ ts: Date.now() })), '내보낸 사람이 다시 참가')
+  // 시각이 지나면 다시 들어올 수 있음
+  await assertSucceeds(updateDoc(doc(user('b'), R), { kick: { c: Date.now() - 1000 } }))
+  await assertSucceeds(setDoc(doc(user('c'), R + '/call/c'), cs({ ts: Date.now() })))
+})

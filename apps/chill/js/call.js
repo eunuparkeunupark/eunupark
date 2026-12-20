@@ -73,6 +73,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   const me = store.me;
   const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1, nr: nr0 };
   const peers = new Map(); // uid → peer
+  let blocked = new Set(); // 방장이 내보낸 사람: 목록에서 빼고 연결을 끊음
   const vols = new Map(); // uid → 0..1
   let sess = null, local = null, out = null, video = null, screen = null, hb = null, unsigs = null, members = [];
   let ICE = STUN, iceAt = 0;
@@ -294,6 +295,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     if (!S.joined) return;
     let d; try { d = JSON.parse(sig.data); } catch { return; }
     if (d.to !== sess) return; // 지난 통화의 신호
+    if (blocked.has(sig.from)) return;
     let p = peers.get(sig.from);
     // 다시 이은 연결(gen 이 더 새것)이면 옛 연결을 버리고 새로 받는다. 더 옛것의 늦은 신호는 버림
     if (p && p.sess === d.sess && d.g && p.gen && d.g < p.gen) return;
@@ -323,7 +325,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     const alive = live(rows), now = Date.now();
     // 서버 참가 표시가 늦어도(네트워크가 나쁠 때) 직접 연결이 살아 있으면 내보내지 않는다
     const p2p = (r) => { const p = peers.get(r.id); return !!p && r.sess === p.sess && now - p.seen < P2P_FRESH; };
-    members = rows.filter((r) => alive(r) || p2p(r));
+    members = rows.filter((r) => !blocked.has(r.id) && (alive(r) || p2p(r)));
     if (S.joined) {
       const others = members.filter((r) => r.id !== me.uid && r.sess);
       for (const r of others) {
@@ -575,6 +577,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     if (!S.noMic && (!t || t.readyState === 'ended' || (actx && actx.state === 'interrupted'))) reopenMic();
   };
   document.addEventListener('visibilitychange', onVis);
+  function setBlocked(ids) { const n = new Set(ids); if ([...n].join() === [...blocked].join()) return; blocked = n; for (const u of n) closePeer(u); setMembers(raw); }
   function setMaster(v) { S.master = v; for (const p of peers.values()) applyVolume(p); changed(); }
   function setPeerVolume(uid, v) { vols.set(uid, v); const p = peers.get(uid); if (p) applyVolume(p); changed(); }
 
@@ -604,7 +607,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,
     setVideoFx(f) { vfx = f; applyFx(); }, applyFx,
-    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, send, broadcast, broadcastBin, ready, drain, quality,
+    get voice() { return vc ? { rn: !!vc.rn, gate: !!vc.gate, rate: actx && actx.sampleRate } : null; }, setPeerVolume, setBlocked, send, broadcast, broadcastBin, ready, drain, quality,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
     resume() { if (actx && actx.state === 'suspended') actx.resume().catch(() => {}); for (const p of peers.values()) if (p.el) p.el.play().catch(() => {}); },
     destroy() { try { navigator.mediaDevices.removeEventListener('devicechange', onDevice); } catch {} document.removeEventListener('visibilitychange', onVis); removeEventListener('online', onOnline); clearInterval(qTimer); clearInterval(vwTimer); clearInterval(iceTimer); leave(); clearInterval(recheck); clearInterval(meter); meter = null; if (actx) actx.close().catch(() => {}); actx = null; },

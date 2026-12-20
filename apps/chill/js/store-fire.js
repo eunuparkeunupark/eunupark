@@ -35,6 +35,14 @@ export function fireStore(F, db, me, idToken) {
     },
     watchRoom: (rid, cb) => listen((err) => F.onSnapshot(R(rid), (s) => cb(s.exists() ? s.data() : null), err)),
     updateRoom: (rid, patch) => F.updateDoc(R(rid), patch),
+    // 방장: 내보내기(10분 동안 다시 못 들어옴, 지난 것은 지움) → 그 사람 참가 표시를 지움
+    async kick(rid, uid, kick) {
+      const now = Date.now(), k = {};
+      for (const [u, t] of Object.entries(kick || {})) if (t > now && u !== uid) k[u] = t;
+      k[uid] = now + 600000;
+      await F.updateDoc(R(rid), { kick: k });
+      await F.deleteDoc(R(rid, 'call', uid)).catch(() => {});
+    },
     // 로비: 최근 2분 안에 요약을 쓴 방(1분마다 기준 시각을 다시 잡음)
     rooms(cb) {
       let un = null, dead = false;
