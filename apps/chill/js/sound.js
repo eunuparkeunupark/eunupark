@@ -52,6 +52,12 @@ export const sound = {
   bell() { for (const [f, g, l] of [[2093, 0.2, 1.3], [2637, 0.09, 1.0], [4186, 0.05, 0.7], [5274, 0.03, 0.5]]) tone(f, 0, l, g, 'sine'); },
   stone() { click(1900, 0.32, 0.05); noise(0, 0.05, 3000, 1500, 0.18); },
 
+  // 불에 타는 소리: 낮은 화르륵 + 타닥타닥
+  fire() {
+    noise(0, 1.3, 500, 160, 0.3, 0.5); noise(0.05, 0.5, 1400, 600, 0.12, 0.7);
+    for (let i = 0; i < 12; i++) noise(0.05 + i * 0.09 + Math.random() * 0.05, 0.025, 3200, 2200, 0.16, 2);
+  },
+
   setVolume(v) { vol = Math.max(0, Math.min(1, v)); },
   // 똑(tock)·딱(tick)을 번갈아. hurry 면 더 높고 크게
   tick(hi, hurry) { click(hurry ? (hi ? 2100 : 1700) : (hi ? 1500 : 1150), hurry ? 0.5 : 0.28); },

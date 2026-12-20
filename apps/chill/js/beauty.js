@@ -40,6 +40,13 @@ const segmenter = () => (segP ||= (async () => {
   const make = (delegate) => V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetPath: M_HAIR, delegate }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true });
   try { return await make('GPU'); } catch { return await make('CPU'); }
 })().catch((e) => { segP = null; throw e; }));
+// 표정 따라하기: 표정 점수(blendshape 52개)를 내는 Landmarker(필터와 따로)
+let bsP = null;
+export const faceScorer = () => (bsP ||= (async () => {
+  const { V, fs } = await visP_();
+  const make = (delegate) => V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: M_FACE, delegate }, runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true, minFaceDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
+  try { return await make('GPU'); } catch { return await make('CPU'); }
+})().catch((e) => { bsP = null; throw e; }));
 const lms = [null, null]; // 0 = 내 얼굴, 1 = 친구 얼굴(따로 추적해야 VIDEO 모드가 안 섞임)
 const landmarker = (k = 0) => (lms[k] ||= makeLM().catch((e) => { lms[k] = null; throw e; }));
 

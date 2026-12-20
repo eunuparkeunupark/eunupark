@@ -524,6 +524,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     S, peers, vols, speaking,
     get members() { return members; },
     get localVideo() { return video; },
+    get rawCam() { return camRaw; }, // 보정·필터 전 원래 캠(표정 따라하기 채점)
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
     setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr,

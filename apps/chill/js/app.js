@@ -12,6 +12,8 @@ import { fly, shake as wobble, drop } from './fly.js';
 import { initCopy, onClipData, mount as copyMount } from './copydance.js';
 import { initDraw, onDrawData, mount as drawMount } from './drawui.js';
 import { initAct, mount as actMount } from './actui.js';
+import { initOx, mount as oxMount0 } from './oxui.js';
+import { initFace, onFaceData, mount as faceMount0 } from './faceui.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -125,6 +127,9 @@ function room(store, rid) {
   initCopy({ call, games, me, nameOf, toast: (t) => toast(t) });
   initDraw({ call, games, me, nameOf });
   initAct({ call, games, me, nameOf, streamOf, toast: (t) => toast(t) });
+  initOx({ call, games, me, nameOf, photoOf, streamOf });
+  initFace({ call, games, me, nameOf, photoOf, toast: (t) => toast(t) });
+  const actMount2 = (root, p) => { actMount(root, p); oxMount0(root, p); faceMount0(root, p); };
 
   // ── 데이터(P2P) ──
   const parts = new Map(); // 사진 조각 id → { n, got: [], from }
@@ -138,6 +143,7 @@ function room(store, rid) {
     }
     if (m.t === 'cdc' || m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'cmk') { onDrawData(uid, m); return; }
+    if (m.t === 'fxs') { onFaceData(uid, m); render(); return; }
     if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
     if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
     if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); }
@@ -338,6 +344,9 @@ function room(store, rid) {
     // 라이어게임 투표: 캠 줄 자리가 '투표' 패널이 됨(내 칸은 숨김, 칸 아래 ✓)
     const lv = lvote();
     document.body.classList.toggle('lvote', lv);
+    // OX 퀴즈: 캠 줄 대신 O·X 칸 안에 캠
+    const gpb = games.st.pub;
+    document.body.classList.toggle('oxq', ig && gpb.game === 'ox' && gpb.phase === 'play' && gpb.s?.ph !== 'end');
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
     if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
@@ -492,7 +501,7 @@ function room(store, rid) {
       paintSpeaking();
     }
     const pre = preAnim(p);
-    if (html === shown) { copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); actMount(onStage() ? gBody : null, p); timers(); postAnim(p, pre); return; }
+    if (html === shown) { copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); actMount2(onStage() ? gBody : null, p); timers(); postAnim(p, pre); return; }
     shown = html;
     const keep = {}; let focus = null;
     for (const el of gBody.querySelectorAll('input[name]')) { keep[el.name] = el.value; if (el === document.activeElement) focus = el.name; }
@@ -500,7 +509,7 @@ function room(store, rid) {
     for (const el of gBody.querySelectorAll('input[name]')) if (keep[el.name] != null) el.value = keep[el.name];
     if (focus) { const el = gBody.querySelector(`input[name="${focus}"]`); if (el && !el.disabled) el.focus(); }
     else { const el = gBody.querySelector('input[autofocus]'); if (el && !el.disabled && !matchMedia('(pointer:coarse)').matches) el.focus(); }
-    copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); actMount(onStage() ? gBody : null, p); // 따라해보세요! 영상(카운트다운 숫자도 그 안이라 timers 보다 먼저)
+    copyMount(onStage() ? gBody : null, p); drawMount(onStage() ? gBody : null, p); actMount2(onStage() ? gBody : null, p); // 따라해보세요! 영상(카운트다운 숫자도 그 안이라 timers 보다 먼저)
     timers();
     postAnim(p, pre);
   }
@@ -576,7 +585,7 @@ function room(store, rid) {
     const main = board ? `<div class="g-panel g-p-${p.game}">${board}</div>` : body;
     return `${under}${bar}<div class="g-main g-${p.game}">${main}</div>${ov}`;
   }
-  setInterval(() => { if (ui.tab === 'games') renderGames(); else { copyMount(null, games.st.pub); drawMount(null, games.st.pub); actMount(null, games.st.pub); } renderCard(); }, 250);
+  setInterval(() => { if (ui.tab === 'games') renderGames(); else { copyMount(null, games.st.pub); drawMount(null, games.st.pub); actMount2(null, games.st.pub); } renderCard(); }, 250);
 
   gview.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { setTab(t.dataset.tab); return; }
