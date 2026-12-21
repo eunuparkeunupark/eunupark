@@ -198,14 +198,14 @@ function vstHTML(c) {
       const st = AIX.state; if (st === 'loading' || st === 'idle') h += '<p class="pp-note">사람 인식 모델을 받는 중</p>'; else if (st === 'error') h += `<p class="pp-note err">사람 인식 모델을 불러오지 못했어 <button class="w-btn w-in sm" data-aiload>다시 시도</button></p>`;
     }
     for (const [k, l, mn, mx, def] of d.p) {
-      const modes = EFFECT_MODES[d.id];
-      if (modes && k === 'a') { const v = Math.round(getV(c, `fx.${i}.${k}`) ?? def); h += `<div class="pp-row"><label>${l}</label><select data-k="fx.${i}.${k}" data-num>${modes.map((m, j) => `<option value="${j}"${j === v ? ' selected' : ''}>${m}</option>`).join('')}</select><span></span><span></span></div>`; continue; }
+      const modes = modeOf(d.id, k);
+      if (modes) { const v = Math.round(getV(c, `fx.${i}.${k}`) ?? def); h += `<div class="pp-row"><label>${l}</label><select data-k="fx.${i}.${k}" data-num>${modes.map((m, j) => `<option value="${j}"${j === v ? ' selected' : ''}>${m}</option>`).join('')}</select><span></span><span></span></div>`; continue; }
       h += slider(`fx.${i}.${k}`, l, getV(c, `fx.${i}.${k}`) ?? def, mn, mx, def);
     }
     for (const [k, l, def] of d.colors || []) h += `<div class="pp-row"><label>${l}</label><input type="color" data-k="fx.${i}.${k}" value="${esc(f[k] || def)}" aria-label="${l}"><span></span></div>`;
     h += '</div>';
   });
-  return h + favWrap('fx', EFFECTS.map((d) => [d.id, thumbBtn(`data-fxadd="${d.id}"`, 'fx:' + d.id, d.label, (c.fx || []).some((f) => f.type === d.id))]), 'pp-looks');
+  return h + favWrap('fx', EFFECTS_UI.map((d) => [d.id, thumbBtn(`data-fxadd="${d.id}"`, 'fx:' + d.id, d.label, (c.fx || []).some((f) => f.type === d.id))]), 'pp-looks');
 }
 function transHTMLProps(tr) {
   const v = transValid(tr); const d = v ? v.d : tr.dur; const mx = v ? Math.max(0.2, +Math.min(3, v.a.dur, v.b.dur).toFixed(1)) : 3;

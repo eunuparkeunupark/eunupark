@@ -151,7 +151,7 @@ function renderAssets() {
   const card = (asset, id, label, th) => `<button class="ac" draggable="true" data-asset="${asset}" data-id="${esc(id)}" title="${esc(label)}"><canvas width="${TW}" height="${TH}" data-th="${th}"></canvas>${favStar(th)}<span>${esc(label)}</span></button>`;
   let h = '', hint = '';
   if (UI.rail === 'text') { h = favWrap('tx', TEXT_PRESETS.map((p) => [p.id, card('text', p.id, p.label, 'tx:' + p.id)]), 'ac-grid'); hint = '클릭하면 재생 위치에 추가 · 트랙으로 끌어 놓기'; }
-  else if (UI.rail === 'fx') { h = favWrap('fx', EFFECTS.map((d) => [d.id, card('fx', d.id, d.label, 'fx:' + d.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
+  else if (UI.rail === 'fx') { h = favWrap('fx', EFFECTS_UI.map((d) => [d.id, card('fx', d.id, d.label, 'fx:' + d.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
   else if (UI.rail === 'trans') { h = favWrap('tr', TRANSITIONS.map(([id, l]) => [id, card('trans', id, l, 'tr:' + id)]), 'ac-grid'); hint = '재생 위치에 가까운 컷에 적용 · 컷으로 끌어 놓기'; }
   else { h = favWrap('look', LOOKS.map((l) => [l.id, card('look', l.id, l.label, 'look:' + l.id)]), 'ac-grid'); hint = '선택한 클립에 적용 · 없으면 조정 레이어'; }
   box.innerHTML = (UI.rail === 'text' ? '<button class="fp-auto" data-autosub>자동 자막 (음성 인식)</button>' : '') + `<p class="fp-hint">${hint}</p><div class="ac-scroll">${h}</div>`;

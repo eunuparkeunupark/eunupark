@@ -47,6 +47,7 @@ export const LOOKS = [
   { id: 'moonlight', label: 'Moonlight', g: { temp: -16, tint: 22, sat: 118, vibrance: 22, contrast: 18, shC: '#1a2c8c', shA: 50, midC: '#3a8a7a', midA: 18, hiC: '#ffcfa0', hiA: 24, blacks: -10, fade: 6 } },
   { id: 'euphoria', label: 'Euphoria', g: { temp: -10, tint: 48, sat: 132, contrast: 20, shC: '#3a0a8c', shA: 55, midC: '#c040c0', midA: 22, hiC: '#ff8ad8', hiA: 34, highlights: -8, vignette: 26 }, fx: [['bloom', { amount: 40, a: 55, b: 26 }]] },
   { id: 'y2k', label: 'Y2K Digicam', g: { exposure: 14, contrast: 18, sat: 120, temp: -12, tint: 6, highlights: 22, whites: 18, sharpen: 35, hiC: '#d8f0ff', hiA: 20 }, fx: [['grain', { amount: 18, a: 1 }], ['chromab', { amount: 60, a: 4 }]] },
+  { id: 'camcorder', label: 'Camcorder', g: { contrast: 6, sat: 104, temp: 4, highlights: 8, whites: 6 }, fx: [['camcorder', { amount: 100, a: 1, b: 35, c: 45, d: 2 }]] },
   { id: 'super8', label: 'Super 8', g: { temp: 30, tint: 8, sat: 88, contrast: 16, fade: 26, highlights: -14, hiC: '#ffc070', hiA: 30, shC: '#5a3a2a', shA: 22, vignette: 45, vigSoft: 70 }, fx: [['film', { amount: 90, a: 60, b: 70, c: 55 }]] },
   { id: 'madmax', label: 'Mad Max Desert', g: { temp: 55, tint: 10, sat: 125, contrast: 38, exposure: 4, shC: '#0a5a6a', shA: 46, hiC: '#ff8a1a', hiA: 52, midC: '#e08a3a', midA: 24, blacks: -12, highlights: -10, sharpen: 25 } },
   { id: 'wongkarwai', label: 'Wong Kar-wai', g: { temp: 18, tint: -26, sat: 128, contrast: 26, exposure: -10, shC: '#0a5a3a', shA: 46, midC: '#c8a020', midA: 18, hiC: '#ff6040', hiA: 30, fade: 12, vignette: 30 }, fx: [['dirblur', { amount: 30, a: 14, b: 0 }]] },
@@ -119,10 +120,18 @@ export const EFFECTS = [
   { id: 'personglitch', label: 'Person Glitch', amount: 80, ai: true, p: [['a', '속도', 0, 100, 50, 100], ['b', 'RGB 분리', 0, 40, 10, 1]] },
   { id: 'negperson', label: 'Negative Person', amount: 100, ai: true, p: [] },
   { id: 'trail', label: 'Echo Trail', amount: 100, ai: true, sp: 'echo', p: [['a', '잔상', 0, 95, 82, 100]], colors: [['tc', '잔상 색', '#8a5cff']] },
+  // 옛 캠코더 (u_fx 번호가 셰이더에 박혀 있어서 새 효과는 늘 맨 끝에 붙인다. 보이는 순서는 EFFECTS_UI)
+  { id: 'camcorder', label: 'Camcorder', amount: 100, p: [['a', '포맷', 0, 2, 1, 1], ['b', '테이프 마모', 0, 100, 35, 100], ['c', '손떨림 · 자동', 0, 100, 45, 100],
+    ['d', '화면 표시', 0, 3, 2, 1], ['e', '연도', 1985, 2009, 1998, 1], ['f', '월', 1, 12, 12, 1], ['g', '일', 1, 31, 24, 1], ['h', '시', 0, 23, 16, 1], ['i', '화면비', 0, 1, 0, 1]] },
 ];
 // 모드 슬라이더의 이름 (값 → 표시)
-export const EFFECT_MODES = { mirror: ['좌우', '상하', '네 방향'], bgfx: ['흐림', '검정', '단색', '흑백'] };
+// 배열이면 첫 값(a), 객체면 키마다
+export const EFFECT_MODES = { mirror: ['좌우', '상하', '네 방향'], bgfx: ['흐림', '검정', '단색', '흑백'],
+  camcorder: { a: ['VHS-C', 'Hi8', 'MiniDV'], d: ['끔', '날짜', 'REC + 날짜', 'PLAY + 날짜'], i: ['원래 비율', '4:3'] } };
+export const modeOf = (id, k) => { const m = EFFECT_MODES[id]; return !m ? null : Array.isArray(m) ? (k === 'a' ? m : null) : m[k] || null; };
 export const EFFECT_INDEX = Object.fromEntries(EFFECTS.map((e, i) => [e.id, i]));
+// 목록에 보이는 순서 (Camcorder 는 VHS · CRT 옆)
+export const EFFECTS_UI = (() => { const l = EFFECTS.filter((e) => e.id !== 'camcorder'); l.splice(l.findIndex((e) => e.id === 'crt') + 1, 0, EFFECTS[EFFECT_INDEX.camcorder]); return l; })();
 export function newEffect(id) {
   const d = EFFECTS[EFFECT_INDEX[id]]; const fx = { type: id, amount: d.amount };
   for (const [k, , , , def] of d.p) fx[k] = def;
@@ -173,6 +182,30 @@ const GLYPHS = [
 ].map((rows) => rows.reduce((s, r, y) => s + [...r].reduce((a, b, x) => a + (b === '1' ? 2 ** (y * 4 + x) : 0), 0), 0));
 const glyphGLSL = GLYPHS.map((v, i) => `${i ? 'else ' : ''}if(gi<${i}.5) code=${v}.0;`).join(' ');
 
+// 캠코더 화면 표시(OSD) 글꼴 5x7. 위 4줄 = 20비트, 아래 3줄 = 15비트 (왼쪽 칸이 낮은 비트)
+const OSD_CH = '0123456789 :.>*ABCDEFGJLMNOPRSTUVY';
+const OSD_FONT = {
+  0: '01110 10001 10011 10101 11001 10001 01110', 1: '00100 01100 00100 00100 00100 00100 01110', 2: '01110 10001 00001 00010 00100 01000 11111',
+  3: '11111 00010 00100 00010 00001 10001 01110', 4: '00010 00110 01010 10010 11111 00010 00010', 5: '11111 10000 11110 00001 00001 10001 01110',
+  6: '00110 01000 10000 11110 10001 10001 01110', 7: '11111 00001 00010 00100 01000 01000 01000', 8: '01110 10001 10001 01110 10001 10001 01110',
+  9: '01110 10001 10001 01111 00001 00010 01100', ' ': '00000 00000 00000 00000 00000 00000 00000', ':': '00000 01100 01100 00000 01100 01100 00000',
+  '.': '00000 00000 00000 00000 00000 01100 01100', '>': '10000 11000 11100 11110 11100 11000 10000', '*': '00000 01110 11111 11111 11111 01110 00000',
+  A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110', C: '01110 10001 10000 10000 10000 10001 01110',
+  D: '11100 10010 10001 10001 10001 10010 11100', E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000',
+  G: '01110 10001 10000 10111 10001 10001 01111', J: '00111 00010 00010 00010 00010 10010 01100', L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 10001 11001 10101 10011 10001 10001', O: '01110 10001 10001 10001 10001 10001 01110',
+  P: '11110 10001 10001 11110 10000 10000 10000', R: '11110 10001 10001 11110 10100 10010 10001', S: '01111 10000 10000 01110 00001 00001 11110',
+  T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110', V: '10001 10001 10001 10001 10001 01010 00100',
+  Y: '10001 10001 01010 00100 00100 00100 00100',
+};
+const OID = (ch) => OSD_CH.indexOf(ch);
+const osdFontGLSL = [...OSD_CH].map((ch, i) => {
+  const rows = OSD_FONT[ch].split(' '); let hi = 0, lo = 0;
+  rows.forEach((r, y) => [...r].forEach((b, x) => { if (b === '1') { if (y < 4) hi += 2 ** (y * 5 + x); else lo += 2 ** ((y - 4) * 5 + x); } }));
+  return `if(id<${i}.5) return vec2(${hi}.0,${lo}.0);`;
+}).join(' ');
+const osdMonGLSL = [...'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'].map((ch, i) => `if(i<${i}.5) return ${OID(ch)}.0;`).join(' ');
+
 const VS = `attribute vec2 a_pos; varying vec2 v_uv;
 void main(){ v_uv = vec2((a_pos.x+1.0)*0.5, (1.0-a_pos.y)*0.5); gl_Position = vec4(a_pos,0.0,1.0); }`;
 const HEAD = `
@@ -195,7 +228,71 @@ uniform vec4 u_g0, u_g1, u_g2, u_g3, u_g4, u_g5;
 uniform vec3 u_shC, u_midC, u_hiC, u_c1, u_c2;
 uniform float u_pm, u_flip, u_hasMask;
 uniform vec4 u_fx[${EFFECTS.length}];
+uniform vec4 u_cam, u_cam2; // 캠코더: (표시, 연도, 월, 일), (시, 4:3)
 vec2 g_off;
+float luma6(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
+vec2 iq6(vec3 c){ return vec2(dot(c, vec3(0.596,-0.274,-0.322)), dot(c, vec3(0.211,-0.523,0.312))); }
+vec3 yiq2rgb(float y, vec2 q){ return vec3(y+0.956*q.x+0.621*q.y, y-0.272*q.x-0.647*q.y, y-1.106*q.x+1.703*q.y); }
+// ---- 캠코더 OSD ----
+vec2 glyph5(float id){ ${osdFontGLSL} return vec2(0.0); }
+float monCh(float m, float k){ float i=(m-1.0)*3.0+k; ${osdMonGLSL} return 10.0; }
+float gbit(float id, vec2 c){
+  if(c.x<0.0 || c.y<0.0 || c.x>=5.0 || c.y>=7.0) return 0.0;
+  vec2 g = glyph5(id); float r=floor(c.y), x=floor(c.x);
+  float v = r<4.0 ? g.x : g.y; float idx = (r<4.0 ? r : r-4.0)*5.0 + x;
+  return mod(floor(v/exp2(idx)+0.0001), 2.0); }
+float dg(float v, float p){ return mod(floor(v/p+0.0001), 10.0); }
+// 줄: 0 시각 "4:37:12 PM", 1 날짜 "DEC 24 1998", 2 "* REC" / "> PLAY", 3 "SP" / 테이프 카운터
+float osdCh(float line, float i){
+  if(line<0.5){
+    float S = u_cam2.x*3600.0 + 37.0*60.0 + 12.0 + floor(u_time);
+    float h24 = mod(floor(S/3600.0), 24.0), mi = mod(floor(S/60.0), 60.0), se = mod(floor(S), 60.0);
+    float h12 = mod(h24, 12.0); if(h12<0.5) h12 = 12.0;
+    if(i<0.5) return h12>=9.5 ? 1.0 : 10.0; if(i<1.5) return mod(h12, 10.0); if(i<2.5) return 11.0;
+    if(i<3.5) return floor(mi/10.0); if(i<4.5) return mod(mi, 10.0); if(i<5.5) return 11.0;
+    if(i<6.5) return floor(se/10.0); if(i<7.5) return mod(se, 10.0); if(i<8.5) return 10.0;
+    if(i<9.5) return h24<12.0 ? ${OID('A')}.0 : ${OID('P')}.0; return ${OID('M')}.0;
+  }
+  if(line<1.5){
+    if(i<2.5) return monCh(clamp(u_cam.z,1.0,12.0), i); if(i<3.5) return 10.0;
+    if(i<4.5) return u_cam.w>=9.5 ? floor(u_cam.w/10.0) : 10.0; if(i<5.5) return mod(u_cam.w, 10.0); if(i<6.5) return 10.0;
+    if(i<7.5) return dg(u_cam.y, 1000.0); if(i<8.5) return dg(u_cam.y, 100.0); if(i<9.5) return dg(u_cam.y, 10.0); return dg(u_cam.y, 1.0);
+  }
+  if(line<2.5){
+    if(u_cam.x<2.5){ if(i<0.5) return 14.0; if(i<1.5) return 10.0; if(i<2.5) return ${OID('R')}.0; if(i<3.5) return ${OID('E')}.0; return ${OID('C')}.0; }
+    if(i<0.5) return 13.0; if(i<1.5) return 10.0; if(i<2.5) return ${OID('P')}.0; if(i<3.5) return ${OID('L')}.0; if(i<4.5) return ${OID('A')}.0; return ${OID('Y')}.0;
+  }
+  if(u_cam.x<2.5){ if(i<0.5) return ${OID('S')}.0; return ${OID('P')}.0; }
+  float tc = floor(u_time); float th = mod(floor(tc/3600.0), 10.0), tm = mod(floor(tc/60.0), 60.0), ts = mod(tc, 60.0);
+  if(i<0.5) return th; if(i<1.5) return 11.0; if(i<2.5) return floor(tm/10.0); if(i<3.5) return mod(tm, 10.0); if(i<4.5) return 11.0; if(i<5.5) return floor(ts/10.0); return mod(ts, 10.0);
+}
+// 켜진 글자 칸이면 1, 빨간 점(●)이면 2
+float osdLine(vec2 fp, float line, float n){
+  if(fp.x<0.0 || fp.y<0.0 || fp.y>=7.0 || fp.x>=n*6.0) return 0.0;
+  float sl = floor(fp.x/6.0); float id = osdCh(line, sl);
+  return gbit(id, vec2(fp.x-sl*6.0, fp.y))*(abs(id-14.0)<0.5 ? 2.0 : 1.0); }
+void osdDraw(inout vec4 o, vec2 lp, vec2 org, float fpx, float line, float n){
+  vec2 fp = (lp-org)/fpx;
+  if(fp.x<-1.0 || fp.y<-1.0 || fp.x>n*6.0+1.0 || fp.y>8.0) return;
+  float a0 = osdLine(fp+vec2(-0.2,0.0), line, n), a1 = osdLine(fp+vec2(0.2,0.0), line, n);
+  float on = (min(a0,1.0)+min(a1,1.0))*0.5; bool red = max(a0,a1)>1.5;
+  float sh = max(max(osdLine(fp+vec2(-0.45,-0.45),line,n), osdLine(fp+vec2(0.45,-0.45),line,n)), max(osdLine(fp+vec2(-0.45,0.55),line,n), osdLine(fp+vec2(0.55,0.55),line,n)));
+  vec3 col = red ? vec3(0.93,0.1,0.08) : vec3(0.95,0.96,0.93);
+  float al = max(on, min(sh,1.0)*0.7);
+  if(al>0.0) o = vec4(mix(o.rgb*(1.0-al), col, on), max(o.a, al));
+}
+vec4 osdAll(vec2 lp, vec2 F){
+  vec4 o = vec4(0.0); float fpx = max(1.0, F.y*0.0075); vec2 mg = F*vec2(0.07, 0.075);
+  float rx = F.x - mg.x - 65.0*fpx;
+  osdDraw(o, lp, vec2(rx, F.y-mg.y-7.0*fpx), fpx, 1.0, 11.0);
+  osdDraw(o, lp, vec2(rx, F.y-mg.y-17.0*fpx), fpx, 0.0, 11.0);
+  if(u_cam.x>1.5){
+    osdDraw(o, lp, mg, fpx, 2.0, u_cam.x<2.5 ? 5.0 : 6.0);
+    float n3 = u_cam.x<2.5 ? 2.0 : 7.0;
+    osdDraw(o, lp, vec2(F.x-mg.x-(n3*6.0-1.0)*fpx, mg.y), fpx, 3.0, n3);
+  }
+  return o;
+}
 // 늘 premultiplied 로 돌려준다 (u_pm: 입력이 이미 premultiplied, u_flip: 프레임버퍼 입력)
 vec4 tex(vec2 uv){ if(!inb(uv)) return vec4(0.0); vec4 c = texture2D(u_tex, u_flip>0.5 ? vec2(uv.x, 1.0-uv.y) : uv); if(u_pm<0.5) c.rgb *= c.a; return c; }
 vec4 tap(vec2 uv){ vec4 c = tex(uv); if(g_off.x != 0.0 || g_off.y != 0.0){ c.r = tex(uv+g_off).r; c.b = tex(uv-g_off).b; } return c; }
@@ -225,6 +322,36 @@ void main(){
   // ---- 기하 ----
   f = u_fx[14]; if(f.x>0.0){ float tt=floor(t*(6.0+f.y*18.0)); vec2 o=vec2(hash(vec2(tt,1.3))-0.5, hash(vec2(tt,7.1))-0.5)*0.035*f.x; float z=1.0+0.06*f.x; uv=(uv-0.5)/z+0.5+o; }
   f = u_fx[${FX('film')}]; if(f.x>0.0){ uv += vec2(vnoise(vec2(t*4.0,1.0))-0.5, vnoise(vec2(t*3.0,7.0))-0.5)*0.006*f.w*f.x; float z=1.0+0.01*f.w*f.x; uv=(uv-0.5)/z+0.5; }
+  // ---- 옛 캠코더: 손떨림(손 + 광학 보정이 남긴 느린 흔들림) · 싸구려 줌렌즈 술통 왜곡 · 오버스캔 · 아날로그 시간축 흔들림 ----
+  vec4 cm = u_fx[${FX('camcorder')}]; float cmA = cm.x; vec4 cbox = vec4(0.0,0.0,1.0,1.0);
+  float cmAna = 1.0-step(1.5, cm.y); // VHS-C · Hi8 = 아날로그 테이프, MiniDV = 디지털
+  float cmFocus = 0.0;
+  if(cmA>0.0){
+    float ar = u_res.x/u_res.y;
+    if(u_cam2.y>0.5){ float fw=min(1.0,(4.0/3.0)/ar), fh=min(1.0,ar/(4.0/3.0)); cbox=vec4(0.5-fw*0.5, 0.5-fh*0.5, fw, fh); }
+    vec2 q0 = (v_uv-cbox.xy)/cbox.zw;
+    float hs = cm.w*cmA, wr = cm.z*cmA, fld = floor(t*59.94);
+    // 자동 초점이 가끔 헤맴 (약 9초마다 60% 확률로 0.9초)
+    float fph = t/9.0; float fk = fract(fph);
+    cmFocus = step(hash(vec2(floor(fph), 21.0)), 0.6)*smoothstep(0.0,0.04,fk)*(1.0-smoothstep(0.04,0.1,fk))*cm.w;
+    vec2 d = (uv-0.5)*vec2(ar,1.0);
+    float rot = (vnoise(vec2(t*0.37, 11.0))-0.5)*0.03*hs;
+    d = mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*d;
+    vec2 drift = (vec2(vnoise(vec2(t*0.53,3.1)), vnoise(vec2(t*0.47,8.7)))-0.5)*0.034
+               + (vec2(vnoise(vec2(t*2.7,1.7)), vnoise(vec2(t*2.3,5.2)))-0.5)*0.009
+               + (vec2(hash(vec2(fld,1.0)), hash(vec2(fld,2.0)))-0.5)*0.0012;
+    d += drift*hs;
+    d *= 1.0 + 0.05*cmA*(dot(d,d)-0.3);
+    d /= 1.0 + 0.03*cmA + 0.05*hs;
+    uv = d/vec2(ar,1.0)+0.5;
+    float ln = floor(q0.y*480.0);
+    uv.x += cmAna*((vnoise(vec2(ln*0.045, t*6.0))-0.5)*0.0022*(0.3*cmA+wr) + (hash(vec2(ln, fld))-0.5)*0.0006*wr);
+    uv.x += cmAna*wr*(1.0-smoothstep(0.0,0.05,q0.y))*(vnoise(vec2(t*3.0, 2.0))-0.3)*0.02;
+    float hsw = smoothstep(0.975, 0.995, q0.y);
+    uv.x += cmAna*cmA*hsw*(0.012 + 0.03*vnoise(vec2(q0.y*90.0, t*15.0)))*(0.4+cm.z);
+    float tbd = abs(q0.y - fract(t*0.045+0.3));
+    if(cmAna>0.5 && cm.z>0.35 && tbd<0.025) uv.x += (hash(vec2(ln, fld))-0.5)*0.03*(cm.z-0.35)*cmA*(1.0-tbd/0.025);
+  }
   f = u_fx[22]; if(f.x>0.0){ float ph=t*f.w*10.0; uv += vec2(sin(uv.y*f.z*6.2831853+ph), cos(uv.x*f.z*6.2831853+ph*0.8))*f.y*0.04*f.x; }
   f = u_fx[23]; if(f.x>0.0){ vec2 asp=vec2(u_res.x/u_res.y,1.0); vec2 d=(uv-0.5)*asp; float r=length(d); float R=max(0.01,f.z*0.7);
     if(r<R){ float k=1.0-r/R; float ang=radians(f.y)*k*k*f.x; float cs=cos(ang), sn=sin(ang); d=vec2(d.x*cs-d.y*sn, d.x*sn+d.y*cs); uv=d/asp+0.5; } }
@@ -264,6 +391,30 @@ void main(){
   f = u_fx[${FX('personglitch')}]; if(f.x>0.0 && PM(uv).r>0.3){ float tt=floor(t*(3.0+f.y*12.0)); g_off += vec2(f.z*u_ppu*(0.5+hash(vec2(tt,4.0))), (hash(vec2(tt,6.0))-0.5)*f.z*u_ppu)*f.x/u_res; }
   vec4 s; float br = u_g4.y*24.0*u_ppu;
   if(br > 0.5) s = blurTap(uv, br); else s = tap(uv);
+  // 캠코더 신호: 밝기 해상도(VHS 약 240 · Hi8 400 · DV 500 TV선), 훨씬 낮은 색 해상도(아날로그 컬러 언더 약 0.5MHz → 크게 번지고 오른쪽으로 밀림, DV 4:1:1 → 가로 4칸 덩어리),
+  // 윤곽 보정(디테일)이 만드는 흰·검은 테두리, 밝은 곳 번짐(블루밍), CCD 세로 번짐(강한 점 광원 위아래로 줄)
+  if(cmA>0.0){
+    float fwPx = cbox.z*u_res.x, fhPx = cbox.w*u_res.y;
+    float nat = cm.y<0.5 ? 320.0 : (cm.y<1.5 ? 530.0 : 680.0);
+    vec2 lst = vec2(fwPx/nat*0.5*(1.0+3.0*cmFocus)/u_res.x, 0.0);
+    float lh = fhPx/480.0/u_res.y;
+    float Y=0.0, Yw=0.0, wt=0.0;
+    for(int i=-3;i<=3;i++){ float x=float(i); float w=exp(-x*x/4.5); vec2 vy=vec2(0.0, (mod(x+4.0,2.0)-0.5)*0.8*lh*(1.0+2.0*cmFocus));
+      Y += luma6(unpm(tap(uv+lst*x+vy)).rgb)*w; Yw += luma6(unpm(tap(uv+lst*x*3.2-vy)).rgb)*w; wt += w; }
+    Y /= wt; Yw /= wt;
+    vec2 cc = uv + vec2(cmAna*fwPx/720.0*2.5/u_res.x, 0.0); float cw;
+    if(cmAna>0.5) cw = fwPx/60.0/u_res.x*0.3;
+    else { float bw = 4.0*fwPx/720.0/u_res.x; cc.x = (floor((cc.x-cbox.x)/bw)+0.5)*bw+cbox.x; cw = bw*0.2; }
+    vec2 IQ = vec2(0.0); float wc = 0.0;
+    for(int i=-4;i<=4;i++){ float x=float(i); float w=exp(-x*x/8.0); IQ += iq6(unpm(tap(cc+vec2(cw*x, (mod(x+4.0,2.0)-0.5)*2.0*lh*cmAna))).rgb)*w; wc += w; }
+    IQ /= wc;
+    float sk = (cm.y<0.5 ? 1.1 : (cm.y<1.5 ? 0.9 : 0.65))*(1.0-0.8*cmFocus);
+    float Ys = Y + (Y-Yw)*sk + max(Yw-0.8, 0.0)*0.9;
+    float sm = 0.0; for(int j=0;j<32;j++){ sm += smoothstep(0.93, 1.0, luma6(unpm(tex(vec2(uv.x, cbox.y+(float(j)+0.5)/32.0*cbox.w))).rgb)); }
+    sm /= 32.0; Ys += clamp(sm*(1.0-sm*9.0), 0.0, 1.0)*3.5;
+    float sa = s.a;
+    s = mix(s, vec4(yiq2rgb(Ys, IQ)*sa, sa), cmA);
+  }
   f = u_fx[2]; if(f.x>0.0){ vec3 cb=vec3(0.0); for(int i=-3;i<=3;i++) cb += tap(uv+vec2(float(i)*(1.0+f.y*4.0)*u_ppu/u_res.x, 0.0)).rgb; cb/=7.0;
     s.rgb = mix(s.rgb, luma(s.rgb) + (cb-luma(cb)), f.x); }
   f = u_fx[20]; if(f.x>0.0){ float an=radians(f.z); vec2 st=vec2(cos(an),sin(an))*f.y*u_ppu*f.x/u_res; vec4 acc=vec4(0.0); for(int i=0;i<16;i++) acc += tap(uv+st*(float(i)/15.0-0.5)); s = acc/16.0; }
@@ -364,6 +515,43 @@ void main(){
     vec3 q = c + hal + n*0.3*f.z*(0.3+2.4*L*(1.0-L));
     q = q/(1.0+q*0.12)*1.08; q *= 1.0 - 0.06*vnoise(vec2(t*9.0, 3.0))*f.x; q = q*0.94+0.03;
     c = mix(c, clamp(q,0.0,1.0), f.x); }
+  // 캠코더 색 · 잡음: 자동 노출 숨쉬기 · 자동 화이트밸런스 흔들림, 포맷 색, 높은 크로마 게인(빨강이 진하고 번짐), CCD 니 · 하이라이트 클립(흰색으로 날아가며 색이 빠짐),
+  // 7.5 IRE 셋업(우유 같은 검정), 게인 잡음(어두운 곳일수록, 아날로그는 가로로 긴 알갱이 + 색 얼룩), DV 8x8 블록 · 블록 깨짐, 테이프 드롭아웃 · 헤드 스위칭 · 트래킹 띠, 필드 줄, 렌즈 비네트
+  if(cmA>0.0){
+    vec2 q = (v_uv-cbox.xy)/cbox.zw; vec2 lp = q*vec2(cbox.z*u_res.x, cbox.w*u_res.y);
+    float wr = cm.z, hs = cm.w, fld = floor(t*59.94);
+    vec3 k = c;
+    k *= 1.0 + (vnoise(vec2(t*0.23, 4.0))-0.5)*0.14*hs;
+    float wb = (vnoise(vec2(t*0.071, 9.0))-0.5)*2.0*hs; k *= vec3(1.0+0.05*wb, 1.0, 1.0-0.06*wb);
+    k *= cm.y<0.5 ? vec3(1.045,0.99,0.93) : (cm.y<1.5 ? vec3(1.0,1.02,0.95) : vec3(0.97,1.0,1.04));
+    float Lk = luma6(k);
+    k = mix(vec3(Lk), k, cm.y<1.5 ? 1.22 : 1.1); k.r += max(k.r-max(k.g,k.b), 0.0)*0.15*cmAna;
+    k *= 1.06; k = mix(k, 0.86+(k-0.86)*0.45, step(0.86, k)); k = min(k, vec3(0.975));
+    Lk = luma6(k); k = mix(k, vec3(max(k.r,max(k.g,k.b))), smoothstep(0.84, 0.97, Lk)*0.6);
+    float ped = cmAna>0.5 ? 0.055 : 0.035; k = k*(1.0-ped)+ped;
+    float nat = cm.y<0.5 ? 320.0 : (cm.y<1.5 ? 530.0 : 680.0);
+    float shw = 1.3-clamp(Lk,0.0,1.0);
+    float gain = (0.022 + 0.05*wr)*(cmAna>0.5 ? 1.0 : 0.55);
+    vec2 nc = floor(vec2(q.x*nat*(cmAna>0.5 ? 0.45 : 1.0), q.y*480.0));
+    k += (hash(nc + fld*1.37)-0.5)*gain*shw*2.0;
+    vec2 cn = vec2(vnoise(vec2(q.x*38.0+fld*7.3, q.y*240.0)), vnoise(vec2(q.x*38.0-fld*5.1, q.y*240.0+31.0)))-0.5;
+    cn *= cmAna>0.5 ? 0.05+0.1*wr : 0.015+0.03*wr;
+    k += yiq2rgb(0.0, cn)*shw;
+    if(cmAna<0.5){ vec2 blk = floor(q*vec2(720.0,480.0)/8.0); k += (hash(blk+fld*0.31)-0.5)*0.016*(0.4+wr);
+      if(hash(blk*1.31+floor(t*29.97)) > 1.0-0.002*wr*wr) k = mix(k, vec3(Lk)*vec3(0.8,1.05,0.9), 0.9); }
+    else {
+      float fl = floor(q.y*240.0); float h = hash(vec2(fl, fld));
+      if(h < 0.0006+0.01*wr*wr){ float x0 = hash(vec2(fl*1.7, fld+3.0)); float len = 0.01+0.2*hash(vec2(fl, fld+9.0)); float dx = q.x-x0;
+        if(dx>0.0 && dx<len) k = mix(k, vec3(0.85+0.15*hash(lp+fld)), 0.9*(1.0-dx/len*0.7)); }
+      k = mix(k, vec3(hash(lp*0.5+fld))*0.6+k*0.4, smoothstep(0.975,0.99,q.y)*0.6);
+      float tbd = abs(q.y-fract(t*0.045+0.3));
+      if(wr>0.35 && tbd<0.025){ float nn = hash(vec2(floor(lp.x*0.3), floor(q.y*480.0))+fld);
+        k = mix(k, vec3(step(0.7, nn)), min(1.0,(wr-0.35)*1.2)*(1.0-tbd/0.025)*step(0.6, hash(vec2(floor(q.y*480.0), fld)))); }
+      k *= 1.0-0.035*mod(floor(q.y*480.0), 2.0);
+    }
+    k *= 1.0-0.28*smoothstep(0.35, 0.95, length((q-0.5)*vec2(1.0,0.85))*1.25);
+    c = mix(c, clamp(k,0.0,1.0), cmA);
+  }
   f = u_fx[15]; if(f.x>0.0){ float tt=t*(0.1+f.y*0.6); vec2 c1=vec2(0.5+0.45*sin(tt*1.3), 0.35+0.3*cos(tt)); float d=length((v_uv-c1)*vec2(1.0,0.7));
     vec3 lc=mix(vec3(1.0,0.45,0.1), vec3(1.0,0.15,0.35), 0.5+0.5*sin(tt*2.1)); c = 1.0-(1.0-c)*(1.0-lc*f.x*0.85*smoothstep(0.75,0.0,d)); }
   f = u_fx[26]; if(f.x>0.0){ c = mix(c, c*0.15 + eg*(orig*1.6+0.25), f.x); }
@@ -401,6 +589,9 @@ void main(){
   f = u_fx[17]; if(f.x>0.0) c = mix(c, 1.0-c, f.x);
   float a = s.a*ka;
   f = u_fx[16]; if(f.x>0.0){ float h = mix(1.0, min(1.0, (u_res.x/u_res.y)/2.39), f.x); if(abs(v_uv.y-0.5) > h*0.5){ c=vec3(0.0); a=1.0; } }
+  if(cmA>0.0){ vec2 q = (v_uv-cbox.xy)/cbox.zw;
+    if(!inb(q)){ c = mix(c, vec3(0.0), cmA); a = mix(a, 1.0, cmA); }
+    else if(u_cam.x>0.5){ vec2 F = cbox.zw*u_res; vec4 o = osdAll(q*F, F); c = mix(c, o.rgb, o.a*cmA); a = max(a, o.a*cmA); } }
   c = clamp(c, 0.0, 1.0);
   gl_FragColor = vec4(c*a, a);
 }`;
@@ -456,7 +647,7 @@ export function createGrader() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const uni = (pr, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(pr, n)]));
-  const U = uni(prog, ['u_tex', 'u_lut', 'u_pmask', 'u_res', 'u_ppu', 'u_time', 'u_g0', 'u_g1', 'u_g2', 'u_g3', 'u_g4', 'u_g5', 'u_shC', 'u_midC', 'u_hiC', 'u_c1', 'u_c2', 'u_pm', 'u_flip', 'u_hasMask', 'u_fx']);
+  const U = uni(prog, ['u_tex', 'u_lut', 'u_pmask', 'u_res', 'u_ppu', 'u_time', 'u_g0', 'u_g1', 'u_g2', 'u_g3', 'u_g4', 'u_g5', 'u_shC', 'u_midC', 'u_hiC', 'u_c1', 'u_c2', 'u_pm', 'u_flip', 'u_hasMask', 'u_fx', 'u_cam', 'u_cam2']);
   const V = uni(sprog, ['u_tex', 'u_tex2', 'u_pmask', 'u_res', 'u_dir', 'u_mode', 'u_rad', 'u_amt', 'u_th', 'u_time', 'u_hasMask', 'u_p1', 'u_col']);
   const mkTex = (unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -503,6 +694,9 @@ export function createGrader() {
     fxArr.fill(0); let cc = null;
     for (const f of list) { const v = pv(f); fxArr.set([f.amount / 100, v[0] ?? 0, v[1] ?? 0, v[2] ?? 0], EFFECT_INDEX[f.type] * 4); if (!cc && EFFECTS[EFFECT_INDEX[f.type]].colors) cc = cols(f); }
     gl.uniform4fv(U.u_fx, fxArr);
+    const cam = list.find((f) => f.type === 'camcorder'), cv2 = cam ? pv(cam) : null;
+    gl.uniform4f(U.u_cam, cv2 ? Math.round(cv2[3]) : 0, cv2 ? Math.round(cv2[4]) : 1998, cv2 ? Math.round(cv2[5]) : 12, cv2 ? Math.round(cv2[6]) : 24);
+    gl.uniform4f(U.u_cam2, cv2 ? Math.round(cv2[7]) : 16, cv2 ? Math.round(cv2[8]) : 0, 0, 0);
     gl.uniform3fv(U.u_c1, cc ? cc[0] : [0, 0, 0]); gl.uniform3fv(U.u_c2, cc && cc[1] ? cc[1] : [1, 1, 1]);
   }
   const bindIn = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
