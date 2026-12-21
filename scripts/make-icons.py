@@ -27,7 +27,6 @@ APPS = {
     'services': ('apps/services', 'E', '#000000'),
     'auth': ('apps/auth/public', 'E', '#000000'),
     'admin': ('apps/admin', 'A', '#000000'),
-    'diary': ('apps/diary/public', 'D', '#3f7f95'),
     'memo': ('apps/memo', 'M', '#679acc'),
     'hot': ('apps/hot/public', 'W', '#d9523b'),
     'study': ('apps/study/public', 'S', '#ffca18'),
