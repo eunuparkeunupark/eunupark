@@ -233,6 +233,20 @@ vec2 g_off;
 float luma6(vec3 c){ return dot(c, vec3(0.299,0.587,0.114)); }
 vec2 iq6(vec3 c){ return vec2(dot(c, vec3(0.596,-0.274,-0.322)), dot(c, vec3(0.211,-0.523,0.312))); }
 vec3 yiq2rgb(float y, vec2 q){ return vec3(y+0.956*q.x+0.621*q.y, y-0.272*q.x-0.647*q.y, y-1.106*q.x+1.703*q.y); }
+// ---- 캠코더 색 ----
+float band(float a, float c, float w){ float d = abs(mod(a-c+3.14159265, 6.2831853)-3.14159265); return exp(-d*d/(w*w)); }
+// YIQ 평면에서 색마다 돌리고(색조) 늘린다(채도). 각: 살색 0.05 · 빨강 0.34 · 자홍 1.09 · 파랑 2.37 · 청록 -2.8 · 초록 -2.05 · 노랑 -0.77
+// VHS-C: 빨강·살색이 뜨겁고 주황 쪽, 초록은 노랗게 · 탁하게, 파랑은 청록 쪽으로 빠지고 옅음
+// Hi8: 살색이 살짝 분홍(당시 CCD), 초록 약간 노랑, 하늘 청록, 전체 채도 높음 / MiniDV: 깨끗하고 진함, 하늘만 살짝 청록
+vec2 camHue(vec2 iq, float fmt){
+  float ch = length(iq); if(ch<1e-4) return iq; float an = atan(iq.y, iq.x);
+  float wS=band(an,0.05,0.35), wR=band(an,0.34,0.35), wM=band(an,1.09,0.4), wB=band(an,2.37,0.55), wG=band(an,-2.05,0.6), wY=band(an,-0.77,0.4);
+  float rot, sat;
+  if(fmt<0.5){ rot = wG*0.22 + wB*0.16 - wS*0.07 - wM*0.1; sat = 1.0 + wR*0.18 + wS*0.06 + wY*0.04 - wG*0.2 - wB*0.22; }
+  else if(fmt<1.5){ rot = wG*0.14 + wB*0.12 + wS*0.06; sat = 1.12 + wR*0.12 + wS*0.02 - wG*0.05 - wB*0.02; }
+  else { rot = wG*0.05 + wB*0.07 - wS*0.03; sat = 1.16 + wB*0.06 + wR*0.04; }
+  an += rot; return vec2(cos(an), sin(an))*ch*sat;
+}
 // ---- 캠코더 OSD ----
 vec2 glyph5(float id){ ${osdFontGLSL} return vec2(0.0); }
 float monCh(float m, float k){ float i=(m-1.0)*3.0+k; ${osdMonGLSL} return 10.0; }
@@ -282,7 +296,7 @@ void osdDraw(inout vec4 o, vec2 lp, vec2 org, float fpx, float line, float n){
   if(al>0.0) o = vec4(mix(o.rgb*(1.0-al), col, on), max(o.a, al));
 }
 vec4 osdAll(vec2 lp, vec2 F){
-  vec4 o = vec4(0.0); float fpx = max(1.0, F.y*0.0075); vec2 mg = F*vec2(0.07, 0.075);
+  vec4 o = vec4(0.0); float fpx = max(1.0, F.y*0.0066); vec2 mg = F*vec2(0.07, 0.075);
   float rx = F.x - mg.x - 65.0*fpx;
   osdDraw(o, lp, vec2(rx, F.y-mg.y-7.0*fpx), fpx, 1.0, 11.0);
   osdDraw(o, lp, vec2(rx, F.y-mg.y-17.0*fpx), fpx, 0.0, 11.0);
@@ -325,7 +339,7 @@ void main(){
   // ---- 옛 캠코더: 손떨림(손 + 광학 보정이 남긴 느린 흔들림) · 싸구려 줌렌즈 술통 왜곡 · 오버스캔 · 아날로그 시간축 흔들림 ----
   vec4 cm = u_fx[${FX('camcorder')}]; float cmA = cm.x; vec4 cbox = vec4(0.0,0.0,1.0,1.0);
   float cmAna = 1.0-step(1.5, cm.y); // VHS-C · Hi8 = 아날로그 테이프, MiniDV = 디지털
-  float cmFocus = 0.0;
+  float cmFocus = 0.0, cmMean = 0.4, cmEdge = 0.0, cmRs = 0.0;
   if(cmA>0.0){
     float ar = u_res.x/u_res.y;
     if(u_cam2.y>0.5){ float fw=min(1.0,(4.0/3.0)/ar), fh=min(1.0,ar/(4.0/3.0)); cbox=vec4(0.5-fw*0.5, 0.5-fh*0.5, fw, fh); }
@@ -351,6 +365,9 @@ void main(){
     uv.x += cmAna*cmA*hsw*(0.012 + 0.03*vnoise(vec2(q0.y*90.0, t*15.0)))*(0.4+cm.z);
     float tbd = abs(q0.y - fract(t*0.045+0.3));
     if(cmAna>0.5 && cm.z>0.35 && tbd<0.025) uv.x += (hash(vec2(ln, fld))-0.5)*0.03*(cm.z-0.35)*cmA*(1.0-tbd/0.025);
+    // 녹화 시작 지직 (클립 첫 0.45초: 아날로그는 화면이 위로 말려 올라가며 줄이 흔들림)
+    cmRs = (1.0-smoothstep(0.0, 0.45, t))*min(1.0, wr*1.3);
+    if(cmAna>0.5){ uv.y += cmRs*cmRs*0.12; uv.x += cmRs*(hash(vec2(ln*0.3, fld))-0.5)*0.04; }
   }
   f = u_fx[22]; if(f.x>0.0){ float ph=t*f.w*10.0; uv += vec2(sin(uv.y*f.z*6.2831853+ph), cos(uv.x*f.z*6.2831853+ph*0.8))*f.y*0.04*f.x; }
   f = u_fx[23]; if(f.x>0.0){ vec2 asp=vec2(u_res.x/u_res.y,1.0); vec2 d=(uv-0.5)*asp; float r=length(d); float R=max(0.01,f.z*0.7);
@@ -391,27 +408,59 @@ void main(){
   f = u_fx[${FX('personglitch')}]; if(f.x>0.0 && PM(uv).r>0.3){ float tt=floor(t*(3.0+f.y*12.0)); g_off += vec2(f.z*u_ppu*(0.5+hash(vec2(tt,4.0))), (hash(vec2(tt,6.0))-0.5)*f.z*u_ppu)*f.x/u_res; }
   vec4 s; float br = u_g4.y*24.0*u_ppu;
   if(br > 0.5) s = blurTap(uv, br); else s = tap(uv);
-  // 캠코더 신호: 밝기 해상도(VHS 약 240 · Hi8 400 · DV 500 TV선), 훨씬 낮은 색 해상도(아날로그 컬러 언더 약 0.5MHz → 크게 번지고 오른쪽으로 밀림, DV 4:1:1 → 가로 4칸 덩어리),
-  // 윤곽 보정(디테일)이 만드는 흰·검은 테두리, 밝은 곳 번짐(블루밍), CCD 세로 번짐(강한 점 광원 위아래로 줄)
+  // 캠코더 신호. 테이프·센서가 실제로 담을 수 있던 만큼만:
+  // 밝기 해상도 가로 VHS 약 240 · Hi8 400 · DV 500 TV선, 세로는 인터레이스 + 콤 필터로 줄 수보다 낮게, 모서리는 싸구려 줌렌즈라 더 흐림.
+  // 색 해상도는 훨씬 낮음: 아날로그 컬러 언더(약 0.5MHz) → 가로로 넓게 번지고 오른쪽으로 밀리며 두 줄씩 섞임, DV 4:1:1 → 가로 4칸 덩어리.
+  // 윤곽 보정(디테일): 1화소 남짓한 흰 테두리(검은 쪽은 셋업에 눌려 약함), 아주 작은 결은 코어링으로 지움.
+  // 아날로그 신호 반사의 옅은 고스트, 복합 영상의 크로스 컬러(촘촘한 무늬에 무지개 반짝임), 줄마다 색 진하기·색조 흔들림.
+  // 렌즈 베일링 글레어 + CCD 블루밍, 밝은 경계의 보라 프린지(Hi8·DV), CCD 세로 번짐(하얗게 날아간 작은 광원 위아래로만).
   if(cmA>0.0){
     float fwPx = cbox.z*u_res.x, fhPx = cbox.w*u_res.y;
-    float nat = cm.y<0.5 ? 320.0 : (cm.y<1.5 ? 530.0 : 680.0);
-    vec2 lst = vec2(fwPx/nat*0.5*(1.0+3.0*cmFocus)/u_res.x, 0.0);
-    float lh = fhPx/480.0/u_res.y;
-    float Y=0.0, Yw=0.0, wt=0.0;
-    for(int i=-3;i<=3;i++){ float x=float(i); float w=exp(-x*x/4.5); vec2 vy=vec2(0.0, (mod(x+4.0,2.0)-0.5)*0.8*lh*(1.0+2.0*cmFocus));
-      Y += luma6(unpm(tap(uv+lst*x+vy)).rgb)*w; Yw += luma6(unpm(tap(uv+lst*x*3.2-vy)).rgb)*w; wt += w; }
-    Y /= wt; Yw /= wt;
-    vec2 cc = uv + vec2(cmAna*fwPx/720.0*2.5/u_res.x, 0.0); float cw;
-    if(cmAna>0.5) cw = fwPx/60.0/u_res.x*0.3;
-    else { float bw = 4.0*fwPx/720.0/u_res.x; cc.x = (floor((cc.x-cbox.x)/bw)+0.5)*bw+cbox.x; cw = bw*0.2; }
+    float nat = cm.y<0.5 ? 300.0 : (cm.y<1.5 ? 500.0 : 660.0);
+    float vres = cm.y<0.5 ? 300.0 : (cm.y<1.5 ? 350.0 : 420.0);
+    vec2 qs = (uv-cbox.xy)/cbox.zw; float rc = length(qs-0.5)*1.41;
+    vec2 ph = vec2(fwPx/nat/u_res.x, fhPx/vres/u_res.y)*(1.0 + 1.1*rc*rc + 3.5*cmFocus);
+    float Y=0.0, wt=0.0;
+    for(int i=-2;i<=2;i++) for(int j=-1;j<=1;j++){ float x=float(i), y=float(j); float w=exp(-x*x/2.2-y*y/1.2);
+      Y += luma6(unpm(tap(uv+ph*vec2(x*0.62, y*0.6))).rgb)*w; wt += w; }
+    Y /= wt;
+    float Yw=0.0, ww=0.0;
+    for(int i=-3;i<=3;i++){ float x=float(i); float w=exp(-x*x/4.5); Yw += luma6(unpm(tap(uv+vec2(ph.x*x*1.05, 0.0))).rgb)*w; ww += w; }
+    Yw /= ww;
+    float Y0 = luma6(unpm(s).rgb);
+    float dd = Y-Yw; dd = sign(dd)*max(abs(dd)-0.012, 0.0); cmEdge = abs(dd);
+    float sk = (cm.y<0.5 ? 1.25 : (cm.y<1.5 ? 1.05 : 1.15))*(1.0-0.85*cmFocus);
+    float Ys = Y + dd*sk*(dd>0.0 ? 1.0 : 0.55);
+    Ys = mix(Ys, luma6(unpm(tap(uv+vec2(ph.x*3.5, 0.0))).rgb), 0.07*cmAna);
+    // 색
+    float lnI = floor(qs.y*480.0);
+    vec2 cc = uv + vec2(cmAna*fwPx/720.0*3.0/u_res.x, 0.0); float cw;
+    if(cmAna>0.5) cw = fwPx/(cm.y<0.5 ? 42.0 : 52.0)/u_res.x*0.3;
+    else { float bw = 4.0*fwPx/720.0/u_res.x; cc.x = (floor((cc.x-cbox.x)/bw)+0.5)*bw+cbox.x; cw = bw*0.18; }
     vec2 IQ = vec2(0.0); float wc = 0.0;
-    for(int i=-4;i<=4;i++){ float x=float(i); float w=exp(-x*x/8.0); IQ += iq6(unpm(tap(cc+vec2(cw*x, (mod(x+4.0,2.0)-0.5)*2.0*lh*cmAna))).rgb)*w; wc += w; }
+    for(int i=-4;i<=4;i++){ float x=float(i); float w=exp(-x*x/8.0); IQ += iq6(unpm(tap(cc+vec2(cw*x, (mod(x+4.0,2.0)-0.5)*1.6*ph.y*cmAna))).rgb)*w; wc += w; }
     IQ /= wc;
-    float sk = (cm.y<0.5 ? 1.1 : (cm.y<1.5 ? 0.9 : 0.65))*(1.0-0.8*cmFocus);
-    float Ys = Y + (Y-Yw)*sk + max(Yw-0.8, 0.0)*0.9;
-    float sm = 0.0; for(int j=0;j<32;j++){ sm += smoothstep(0.93, 1.0, luma6(unpm(tex(vec2(uv.x, cbox.y+(float(j)+0.5)/32.0*cbox.w))).rgb)); }
-    sm /= 32.0; Ys += clamp(sm*(1.0-sm*9.0), 0.0, 1.0)*3.5;
+    if(cmAna>0.5){
+      float fld = floor(t*59.94); float wr = cm.z;
+      IQ *= 1.0 + (vnoise(vec2(lnI*0.35, t*9.0))-0.5)*0.2*(0.4+wr);
+      float pe = (vnoise(vec2(lnI*0.08, t*4.0))-0.5)*0.14*(0.3+wr); IQ = vec2(IQ.x*cos(pe)-IQ.y*sin(pe), IQ.x*sin(pe)+IQ.y*cos(pe));
+      float hf = Y0-Y; float sc = qs.x*190.0*6.2831853 + lnI*3.14159265 + fld*3.14159265;
+      IQ += hf*0.55*vec2(cos(sc), sin(sc))*(0.6+wr);
+    }
+    // 글레어 · 블루밍 · 보라 프린지
+    float gl = 0.0;
+    for(int k=0;k<8;k++){ float a=float(k)*0.7853982+0.39; vec2 dv=vec2(cos(a),sin(a));
+      gl += max(luma6(unpm(tap(uv+dv*ph*3.0)).rgb)-0.78, 0.0) + max(luma6(unpm(tap(uv+dv*ph*8.5)).rgb)-0.78, 0.0)*0.6; }
+    gl /= 8.0;
+    Ys += gl*1.2;
+    float pf = clamp(gl*5.0 - max(Y-0.5, 0.0)*5.0, 0.0, 1.0)*(cm.y<0.5 ? 0.15 : (cm.y<1.5 ? 0.6 : 1.0));
+    IQ += vec2(0.02, 0.11)*pf;
+    // CCD 세로 번짐: 하얗게 클립된 작은 광원이 있는 세로줄만
+    float sm = 0.0; for(int j=0;j<24;j++){ vec3 cs = unpm(tex(vec2(uv.x, cbox.y+(float(j)+0.5)/24.0*cbox.w))).rgb; sm += smoothstep(0.988, 1.0, min(cs.r, min(cs.g, cs.b))); }
+    sm /= 24.0; Ys += sm*(1.0-smoothstep(0.004, 0.022, sm))*7.0;
+    // 장면 평균 밝기 (자동 노출 · 게인)
+    float mL = 0.0; for(int i=0;i<3;i++) for(int j=0;j<3;j++) mL += luma6(unpm(tex(cbox.xy + cbox.zw*vec2(0.2+0.3*float(i), 0.2+0.3*float(j)))).rgb);
+    cmMean = mL/9.0;
     float sa = s.a;
     s = mix(s, vec4(yiq2rgb(Ys, IQ)*sa, sa), cmA);
   }
@@ -515,41 +564,64 @@ void main(){
     vec3 q = c + hal + n*0.3*f.z*(0.3+2.4*L*(1.0-L));
     q = q/(1.0+q*0.12)*1.08; q *= 1.0 - 0.06*vnoise(vec2(t*9.0, 3.0))*f.x; q = q*0.94+0.03;
     c = mix(c, clamp(q,0.0,1.0), f.x); }
-  // 캠코더 색 · 잡음: 자동 노출 숨쉬기 · 자동 화이트밸런스 흔들림, 포맷 색, 높은 크로마 게인(빨강이 진하고 번짐), CCD 니 · 하이라이트 클립(흰색으로 날아가며 색이 빠짐),
-  // 7.5 IRE 셋업(우유 같은 검정), 게인 잡음(어두운 곳일수록, 아날로그는 가로로 긴 알갱이 + 색 얼룩), DV 8x8 블록 · 블록 깨짐, 테이프 드롭아웃 · 헤드 스위칭 · 트래킹 띠, 필드 줄, 렌즈 비네트
+  // 캠코더 색 · 톤 · 잡음:
+  // 자동 노출(장면 평균을 중간으로 끌어올림, 어두우면 게인 업 → 잡음이 크게 늘고 색이 빠지며 누래짐) · 숨쉬기, 자동 화이트밸런스 흔들림,
+  // 포맷 색(camHue), 비디오 감마의 S + CCD 니 + 클립(포맷마다 다른 색으로 하얗게 날아감), 7.5 IRE 셋업 + 어두운 곳 색 끼임,
+  // 잡음: 아날로그는 줄마다 가로로 길게 번진 밝기 잡음 + 굵은 색 얼룩 줄, DV 는 고운 잡음 + 경계 둘레 모스키토 + 8x8 블록,
+  // 테이프 드롭아웃 · 헤드 스위칭 · 트래킹 띠 · 좌우 블랭킹 가장자리, 녹화 시작 지직, 렌즈 비네트
   if(cmA>0.0){
     vec2 q = (v_uv-cbox.xy)/cbox.zw; vec2 lp = q*vec2(cbox.z*u_res.x, cbox.w*u_res.y);
-    float wr = cm.z, hs = cm.w, fld = floor(t*59.94);
+    float wr = cm.z, hs = cm.w, fld = floor(t*59.94), lnI = floor(q.y*480.0);
+    float nat = cm.y<0.5 ? 300.0 : (cm.y<1.5 ? 500.0 : 660.0);
     vec3 k = c;
+    float ae = clamp(pow(0.42/max(cmMean, 0.03), 0.45), 0.85, 2.1); float gu = smoothstep(1.3, 2.0, ae);
+    k *= mix(1.0, min(ae, 1.6), 0.55);
     k *= 1.0 + (vnoise(vec2(t*0.23, 4.0))-0.5)*0.14*hs;
     float wb = (vnoise(vec2(t*0.071, 9.0))-0.5)*2.0*hs; k *= vec3(1.0+0.05*wb, 1.0, 1.0-0.06*wb);
-    k *= cm.y<0.5 ? vec3(1.045,0.99,0.93) : (cm.y<1.5 ? vec3(1.0,1.02,0.95) : vec3(0.97,1.0,1.04));
-    float Lk = luma6(k);
-    k = mix(vec3(Lk), k, cm.y<1.5 ? 1.22 : 1.1); k.r += max(k.r-max(k.g,k.b), 0.0)*0.15*cmAna;
-    k *= 1.06; k = mix(k, 0.86+(k-0.86)*0.45, step(0.86, k)); k = min(k, vec3(0.975));
-    Lk = luma6(k); k = mix(k, vec3(max(k.r,max(k.g,k.b))), smoothstep(0.84, 0.97, Lk)*0.6);
+    k *= cm.y<0.5 ? vec3(1.04,1.0,0.93) : (cm.y<1.5 ? vec3(1.01,1.01,0.97) : vec3(0.98,1.0,1.03));
+    float Y = clamp(luma6(k), 0.0, 1.3); vec2 iq = camHue(iq6(k), cm.y)*(1.0-0.45*gu) + vec2(0.012,-0.018)*gu;
+    float Yc = clamp(Y, 0.0, 1.0); Y = mix(Y, Yc*Yc*(3.0-2.0*Yc), 0.2);
+    if(Y>0.78) Y = 0.78 + (Y-0.78)*0.42;
+    Y *= 1.08;
+    k = yiq2rgb(Y, iq);
+    vec3 ct = cm.y<0.5 ? vec3(1.0,0.97,0.86) : (cm.y<1.5 ? vec3(1.0,0.99,0.95) : vec3(0.93,1.0,1.0));
+    float hi = smoothstep(0.82, 0.98, Y); k = mix(k, vec3(max(k.r,max(k.g,k.b)))*ct, hi*0.6); k = min(k, vec3(0.975));
+    float shd = pow(1.0-clamp(Y,0.0,1.0), 3.0);
+    k += (cm.y<0.5 ? vec3(-0.004,0.012,0.03) : (cm.y<1.5 ? vec3(0.012,0.004,-0.004) : vec3(0.0,0.004,0.012)))*shd;
     float ped = cmAna>0.5 ? 0.055 : 0.035; k = k*(1.0-ped)+ped;
-    float nat = cm.y<0.5 ? 320.0 : (cm.y<1.5 ? 530.0 : 680.0);
-    float shw = 1.3-clamp(Lk,0.0,1.0);
-    float gain = (0.022 + 0.05*wr)*(cmAna>0.5 ? 1.0 : 0.55);
-    vec2 nc = floor(vec2(q.x*nat*(cmAna>0.5 ? 0.45 : 1.0), q.y*480.0));
-    k += (hash(nc + fld*1.37)-0.5)*gain*shw*2.0;
-    vec2 cn = vec2(vnoise(vec2(q.x*38.0+fld*7.3, q.y*240.0)), vnoise(vec2(q.x*38.0-fld*5.1, q.y*240.0+31.0)))-0.5;
-    cn *= cmAna>0.5 ? 0.05+0.1*wr : 0.015+0.03*wr;
-    k += yiq2rgb(0.0, cn)*shw;
-    if(cmAna<0.5){ vec2 blk = floor(q*vec2(720.0,480.0)/8.0); k += (hash(blk+fld*0.31)-0.5)*0.016*(0.4+wr);
-      if(hash(blk*1.31+floor(t*29.97)) > 1.0-0.002*wr*wr) k = mix(k, vec3(Lk)*vec3(0.8,1.05,0.9), 0.9); }
-    else {
+    float shw = 0.35 + 1.1*(1.0-Yc)*(0.5+Yc);
+    if(cmAna>0.5){
+      float n = (vnoise(vec2(q.x*nat*1.3+fld*37.0, lnI))-0.5)*1.4 + (vnoise(vec2(q.x*nat*3.1-fld*53.0, lnI+0.5))-0.5)*0.6;
+      k += n*(0.018+0.04*wr)*(1.0+2.8*gu)*shw;
+      float cl = floor(q.y*240.0);
+      vec2 cn = vec2(vnoise(vec2(q.x*30.0+fld*13.1, cl)), vnoise(vec2(q.x*30.0-fld*7.7, cl+57.0)))-0.5;
+      k += yiq2rgb(0.0, cn*(0.035+0.07*wr)*(1.0+2.0*gu)*shw);
+    } else {
+      vec2 pc = floor(lp/max(1.0, cbox.w*u_res.y/720.0));
+      k += (hash(pc+fld*0.71)-0.5)*1.4*(0.008+0.012*wr)*(1.0+3.0*gu)*shw;
+      vec2 cc2 = floor(q*vec2(180.0, 480.0));
+      k += yiq2rgb(0.0, (vec2(hash(cc2+fld*0.37), hash(cc2-fld*0.53))-0.5)*(0.012+0.016*wr)*(1.0+2.0*gu)*shw);
+      k += (hash(floor(lp/2.0)+fld*1.13)-0.5)*cmEdge*2.2;
+      vec2 blk = floor(q*vec2(720.0,480.0)/8.0); k += (hash(blk+fld*0.31)-0.5)*0.014*(0.4+wr);
+      if(hash(blk*1.31+floor(t*29.97)) > 1.0-0.002*wr*wr) k = mix(k, vec3(luma6(k))*vec3(0.8,1.05,0.9), 0.9);
+      if(cmRs>0.0){ vec2 bb = floor(q*vec2(720.0,480.0)/16.0); if(hash(bb+fld) < cmRs*0.6) k = mix(k, vec3(luma6(k))+vec3(0.0,0.05,0.0), 0.8); }
+    }
+    if(cmAna>0.5){
       float fl = floor(q.y*240.0); float h = hash(vec2(fl, fld));
       if(h < 0.0006+0.01*wr*wr){ float x0 = hash(vec2(fl*1.7, fld+3.0)); float len = 0.01+0.2*hash(vec2(fl, fld+9.0)); float dx = q.x-x0;
         if(dx>0.0 && dx<len) k = mix(k, vec3(0.85+0.15*hash(lp+fld)), 0.9*(1.0-dx/len*0.7)); }
       k = mix(k, vec3(hash(lp*0.5+fld))*0.6+k*0.4, smoothstep(0.975,0.99,q.y)*0.6);
       float tbd = abs(q.y-fract(t*0.045+0.3));
-      if(wr>0.35 && tbd<0.025){ float nn = hash(vec2(floor(lp.x*0.3), floor(q.y*480.0))+fld);
-        k = mix(k, vec3(step(0.7, nn)), min(1.0,(wr-0.35)*1.2)*(1.0-tbd/0.025)*step(0.6, hash(vec2(floor(q.y*480.0), fld)))); }
-      k *= 1.0-0.035*mod(floor(q.y*480.0), 2.0);
+      if(wr>0.35 && tbd<0.025){ float nn = hash(vec2(floor(lp.x*0.3), lnI)+fld);
+        k = mix(k, vec3(step(0.7, nn)), min(1.0,(wr-0.35)*1.2)*(1.0-tbd/0.025)*step(0.6, hash(vec2(lnI, fld)))); }
+      float ej = (vnoise(vec2(lnI*0.12, t*5.0))-0.5)*0.004;
+      float bl = 1.0 - smoothstep(0.009, 0.013, q.x+ej) + smoothstep(0.991, 0.995, q.x+ej);
+      k = mix(k, vec3(0.04+0.06*hash(lp+fld)), clamp(bl,0.0,1.0)*0.9);
+      if(cmRs>0.0){ float rb = smoothstep(0.12, 0.0, abs(q.y-fract(0.9-t*2.4)));
+        vec3 rn = vec3(hash(lp*0.3+fld), hash(lp*0.3+fld+5.0), hash(lp*0.3+fld+9.0));
+        k = mix(k, mix(vec3(luma6(rn)), rn, 0.6), clamp(cmRs*(0.25+rb), 0.0, 0.85)); }
     }
-    k *= 1.0-0.28*smoothstep(0.35, 0.95, length((q-0.5)*vec2(1.0,0.85))*1.25);
+    k *= 1.0-0.3*smoothstep(0.35, 0.95, length((q-0.5)*vec2(1.0,0.85))*1.25);
     c = mix(c, clamp(k,0.0,1.0), cmA);
   }
   f = u_fx[15]; if(f.x>0.0){ float tt=t*(0.1+f.y*0.6); vec2 c1=vec2(0.5+0.45*sin(tt*1.3), 0.35+0.3*cos(tt)); float d=length((v_uv-c1)*vec2(1.0,0.7));
