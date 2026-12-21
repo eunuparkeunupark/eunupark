@@ -7,7 +7,7 @@
 | auth (SSO 서버) | `apps/auth` | auth.eunupark.com | Vercel Functions + 정적 로그인 |
 | services (Vercel 프로젝트 `why`) | `apps/services` | eunupark.com (`/`, `/settings`; 옛 `/admin` 은 admin. 으로 리다이렉트) | 정적. 메인 + 설정 |
 | admin | `apps/admin` | admin.eunupark.com (`/manage`, `/plan`, `/world`) | 정적. 관리자 화면(Manage 가입자·정지/밴, Plan 서비스 구조 편집기 `editor/` iframe, World = EP World 방문 기록) |
-| memo | `apps/memo` | memo.eunupark.com (옛 whymemo. 도 연결됨) | 정적 단일 HTML |
+| memo | `apps/memo` | memo.eunupark.com (옛 whymemo. 도 연결됨) | 정적 단일 HTML. 구글 독스식 문서(`#doc` contenteditable, 글상자 없음), 왼쪽 아이콘 메뉴로 넣은 개체(사진·도형·다이어그램·그래프·영상·소리 = `.blk` `data-o` JSON, 표 = 진짜 `table.tbl`)는 한 줄을 통째로 차지. Firestore `doc`·`v:2`, 옛 자유 배치 `objs` 는 열 때 문서로 바꿈 |
 | hot | `apps/hot` | whyhot.eunupark.com (whyhot.net은 리다이렉트) | Vite + React + `/api` |
 | study | `apps/study` | study.eunupark.com (옛 whystudy. 도 연결됨) | Vite + React + TS + `/api`, Python `tools/` |
 | invest | `apps/invest` | invest.eunupark.com (옛 whyinvest. 도 연결됨) | Node `/api` + 정적 `public/` + 크론 |
