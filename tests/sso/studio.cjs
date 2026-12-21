@@ -1,4 +1,4 @@
-// EP Studio 홈: SSO + 네 도구(design·video·music·imageedit _users/{uid}/projects)의 최근 프로젝트 모음
+// EP Studio 홈: SSO + 도구들(design·video·music·imageedit·house _users/{uid}/projects)의 최근 프로젝트 모음, House 도구의 SSO 저장
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
@@ -21,6 +21,7 @@ const FAKE = {
       'video_users/u1/projects':[{id:'v1',data:{name:'Vlog',w:1920,h:1080,duration:83,updated:400,data:'{}'}}],
       'music_users/u1/projects':[{id:'m1',data:{name:'Beat',bpm:120,duration:62,updated:100,data:'{}'}}],
       'imageedit_users/u1/projects':[{id:'p1',data:{name:'Sunset',w:30,h:20,thumb:'data:image/jpeg;base64,AAAA',updated:200,data:'{}'}}],
+      'house_users/u1/projects':[{id:'h1',data:{name:'Flat',thumb:'data:image/jpeg;base64,AAAA',updated:250,data:'{"walls":[],"rooms":[],"opens":[],"items":[]}'}}],
     };
     export const getFirestore=()=>({});
     export const collection=(d,...p)=>({path:p.join('/')});
@@ -28,7 +29,9 @@ const FAKE = {
     export const limit=(n)=>({limit:n});
     export const query=(c,...m)=>({path:c.path,mods:m});
     export const getDocs=async(q)=>{st().reads.push('query:'+q.path+'|'+(q.mods||[]).map(m=>m.orderBy||('limit '+m.limit)).join(','));const ds=(DOCS[q.path]||[]).map(x=>({id:x.id,data:()=>x.data}));return{docs:ds,forEach:f=>ds.forEach(f)}};
-    export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path)};`,
+    export const doc=(c,id)=>({path:c.path+'/'+id});
+    export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path)};
+    export const deleteDoc=async(r)=>{st().writes.push('delete:'+r.path)};`,
 };
 async function setup(ctx, { session, authDown }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
@@ -61,10 +64,10 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await require('./ui.cjs').shot(page, 'studio');
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const cards = await page.$$eval('#recent a.sh-old', as => as.map(a => [a.dataset.tool, a.getAttribute('href'), a.querySelector('.sh-badge')?.getAttribute('src')]));
-    const want = ['video_users', 'design_users', 'imageedit_users', 'music_users'].every(c => fb.reads.includes('query:' + c + '/u1/projects|updated desc,limit 100'));
-    rec('S1 세션 있음 → 커스텀 토큰 로그인, 네 도구 프로젝트를 최근 순으로 모아 보여 줌(왼쪽 위 도구 로고, 링크는 그 도구의 프로젝트)',
+    const want = ['video_users', 'design_users', 'imageedit_users', 'music_users', 'house_users'].every(c => fb.reads.includes('query:' + c + '/u1/projects|updated desc,limit 100'));
+    rec('S1 세션 있음 → 커스텀 토큰 로그인, 도구들의 프로젝트를 최근 순으로 모아 보여 줌(왼쪽 위 도구 로고, 링크는 그 도구의 프로젝트)',
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && want && !fb.writes.length
-      && JSON.stringify(cards) === JSON.stringify([['video', 'video/#/p/v1', 'video/favicon.svg'], ['design', 'design/#d-d1', 'design/favicon.svg'], ['photo', 'photo/#/p/p1', 'photo/favicon.svg'], ['music', 'music/#/p/m1', 'music/favicon.svg']]) && !errors.length,
+      && JSON.stringify(cards) === JSON.stringify([['video', 'video/#/p/v1', 'video/favicon.svg'], ['design', 'design/#d-d1', 'design/favicon.svg'], ['house', 'house/#/p/h1', 'house/favicon.svg'], ['photo', 'photo/#/p/p1', 'photo/favicon.svg'], ['music', 'music/#/p/m1', 'music/favicon.svg']]) && !errors.length,
       { calls: fb.calls, reads: fb.reads, writes: fb.writes, cards, ini, errors });
     await signOut(page); await page.waitForTimeout(1500);
     rec('S2 로그아웃 → 로그인 화면', await gateShown(page), {}); await ctx.close(); }
@@ -76,6 +79,15 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto('http://127.0.0.1:8773/'); await page.waitForTimeout(2000);
     const cards = await page.$$eval('#recent a.sh-old', as => as.map(a => a.getAttribute('href')));
     rec('S4 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐, 이 브라우저에 저장된 프로젝트를 보여 줌', reqs.length === 0 && !(await gateShown(page)) && JSON.stringify(cards) === '["music/#/p/lm"]' && !errors.length, { reqs, cards, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/house/'); await page.waitForTimeout(3000);
+    const old = await page.$$eval('#recRow [data-open]', bs => bs.map(b => b.dataset.open));
+    const ok1 = !(await gateShown(page)) && (await avatarInitial(page)) === '박' && JSON.stringify(old) === '["h1"]';
+    await page.click('[data-new="room"]'); await page.waitForTimeout(3500);
+    const fb = await page.evaluate(() => window.__fb); const editor = await page.isVisible('#editor');
+    const sets = fb.writes.filter(w => /^set:house_users\/u1\/projects\/[\w-]+$/.test(w));
+    rec('S5 House: 세션 있음 → house_users/u1/projects 를 읽어 Old 에 보여 주고, 새 도면을 만들면 내 컬렉션에 저장(썸네일 포함 한 번 더)',
+      ok1 && fb.reads.includes('query:house_users/u1/projects|') && editor && sets.length >= 2 && !errors.length, { old, reads: fb.reads, writes: fb.writes, editor, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

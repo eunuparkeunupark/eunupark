@@ -22,7 +22,7 @@ body{margin:0;background:#fafafa;color:#16181d;font-family:Inter,"Asta Sans",sys
 </head>
 <body>
 <header class="w-header">
-  <div class="w-header-left"><a class="w-logo st-logo" href="./" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="design/">Design</a><a href="video/">Video</a><a href="music/">Music</a><a href="photo/">Photo</a></nav></div>
+  <div class="w-header-left"><a class="w-logo st-logo" href="./" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="design/">Design</a><a href="video/">Video</a><a href="music/">Music</a><a href="photo/">Photo</a><a href="house/">House</a></nav></div>
   <div class="w-header-center"></div>
   <div class="w-header-right"><div id="account"></div></div>
 </header>
@@ -33,6 +33,7 @@ body{margin:0;background:#fafafa;color:#16181d;font-family:Inter,"Asta Sans",sys
     <a class="sh-new tool" href="video/"><img src="video/favicon.svg" alt=""><b>Video</b><small>Timeline editing, subtitles, MP4 export</small></a>
     <a class="sh-new tool" href="music/"><img src="music/favicon.svg" alt=""><b>Music</b><small>Beats, piano roll, mixer, WAV export</small></a>
     <a class="sh-new tool" href="photo/"><img src="photo/favicon.svg" alt=""><b>Photo</b><small>Color and light adjustments, presets</small></a>
+    <a class="sh-new tool" href="house/"><img src="house/favicon.svg" alt=""><b>House</b><small>Floor plans, furniture and 3D</small></a>
   </div>
 </section>
 <section class="sh-shelf">
@@ -42,7 +43,7 @@ body{margin:0;background:#fafafa;color:#16181d;font-family:Inter,"Asta Sans",sys
 </section>
 
 <script type="module">
-// EP Studio 홈: 네 도구의 프로젝트를 한곳에 모아 최근 순으로 보여 준다.
+// EP Studio 홈: 도구들의 프로젝트를 한곳에 모아 최근 순으로 보여 준다.
 // 계정(Firestore <도구>_users/{uid}/projects)에서 읽고, *.eunupark.com 밖(개발)이나 설정을 못 받으면 이 브라우저 저장(localStorage)에서 읽는다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
 
@@ -51,6 +52,7 @@ const TOOLS = {
   video: { name: 'Video', col: 'video_users', local: 'epvideo-projects', c: '#7b52c4', href: (id) => `video/#/p/${id}` },
   music: { name: 'Music', col: 'music_users', local: 'epmusic-projects', c: '#5b3fd6', href: (id) => `music/#/p/${id}` },
   photo: { name: 'Photo', col: 'imageedit_users', local: 'epimage-projects', c: '#1f9e8a', href: (id) => `photo/#/p/${id}` },
+  house: { name: 'House', col: 'house_users', local: 'ephouse-projects', c: '#007AE6', href: (id) => `house/#/p/${id}` },
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
@@ -64,6 +66,7 @@ function card(tool, id, d) {
   if (okImg(d.thumb)) n.thumb = d.thumb;
   if (tool === 'video') { n.big = mmss(d.duration); n.small = n.w && n.h ? `${n.w}×${n.h}` : ''; }
   if (tool === 'music') { n.big = `${d.bpm || 140} BPM`; n.small = mmss(d.duration); }
+  if (tool === 'house') n.big = 'House';
   if (tool === 'photo' || tool === 'design') { n.big = n.w && n.h ? `${n.w}×${n.h}` : TOOLS[tool].name; }
   return n;
 }
@@ -76,7 +79,7 @@ function render(list, note) {
     const t = TOOLS[p.tool];
     let frame = '';
     if (p.tool === 'video' && p.w && p.h) { const k = Math.min(64 / p.w, 40 / p.h); frame = `<span class="fr" style="width:${Math.round(p.w * k)}px;height:${Math.round(p.h * k)}px"></span>`; }
-    const th = p.thumb ? `<img class="${p.tool === 'photo' ? 'cover' : ''}" src="${esc(p.thumb)}" alt="">`
+    const th = p.thumb ? `<img class="${p.tool === 'photo' || p.tool === 'house' ? 'cover' : ''}" src="${esc(p.thumb)}" alt="">`
       : `<span class="sh-ph" style="--c:${t.c}">${frame}<b>${esc(p.big)}</b>${p.small ? `<span>${esc(p.small)}</span>` : ''}</span>`;
     return `<a class="sh-old" href="${esc(t.href(encodeURIComponent(p.id)))}" data-tool="${p.tool}" title="${esc(t.name)} · ${esc(p.name)}"><span class="sh-th">${th}</span><img class="sh-badge" src="${p.tool}/favicon.svg" alt="${esc(t.name)}"><span class="sh-nm">${esc(p.name)}</span><span class="sh-dt">${ymd(p.updated)}</span></a>`;
   }).join('');

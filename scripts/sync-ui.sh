@@ -18,6 +18,7 @@ TARGETS=(
   "apps/studio/video/wae:wae.css wae-shell.js wae-lang.js"
   "apps/studio/music/wae:wae.css wae-shell.js wae-lang.js"
   "apps/studio/photo/wae:wae.css wae-shell.js wae-lang.js"
+  "apps/studio/house/wae:wae.css wae-shell.js wae-lang.js"
   "apps/fitness/wae:wae.css wae-shell.js wae-lang.js"
   "apps/group/wae:wae.css wae-shell.js wae-lang.js"
   "apps/chill/wae:wae.css wae-shell.js wae-lang.js"

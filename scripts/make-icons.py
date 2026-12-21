@@ -39,6 +39,7 @@ APPS = {
     'studio/video': ('apps/studio/video', 'V', '#7b52c4'),
     'studio/music': ('apps/studio/music', 'M', '#5b3fd6'),
     'studio/photo': ('apps/studio/photo', 'P', '#1f9e8a'),
+    'studio/house': ('apps/studio/house', 'H', '#007AE6'),
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
     'chill': ('apps/chill', 'C', '#3D85C6'),

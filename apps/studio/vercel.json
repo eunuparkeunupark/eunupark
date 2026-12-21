@@ -28,6 +28,11 @@
       "source": "/photo",
       "destination": "/photo/",
       "permanent": true
+    },
+    {
+      "source": "/house",
+      "destination": "/house/",
+      "permanent": true
     }
   ]
 }
