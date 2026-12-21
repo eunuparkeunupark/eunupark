@@ -315,13 +315,16 @@ $('#dlgExport').addEventListener('cancel', (e) => { if (exporting) { e.preventDe
 
 /* ================= home ================= */
 function renderHome() {
+  // EP Studio 공용 홈 모양(studio.css 의 sh-*): Design 과 같은 카드
   $('#newRow').innerHTML = PRESET_SIZES.map((s, i) => {
-    const w = Math.max(40, Math.round(76 * s.w / s.h * (s.w > s.h ? 0.92 : 1)));
-    const px = s.h > s.w ? `${s.w}<br>x<br>${s.h}` : `${s.w}×${s.h}`;
-    return `<button class="tile" data-new="${i}" style="width:${s.h > s.w ? 40 : w}px" aria-label="New ${s.ar} ${s.w} by ${s.h}"><span class="ar">${s.ar}</span><span class="px">${px}</span></button>`;
-  }).join('') + `<button class="tile" data-new="custom" style="width:74px"><span class="ar">Custom</span></button>`;
+    const w = Math.min(260, Math.max(86, Math.round(110 * s.w / s.h)));
+    return `<button class="sh-new${w < 120 ? ' narrow' : w < 160 ? ' mid' : ''}" data-new="${i}" style="width:${w}px" aria-label="New ${s.ar} ${s.w} by ${s.h}"><span class="px">${s.w} × ${s.h}</span><span class="ar">${s.ar}</span></button>`;
+  }).join('') + `<button class="sh-new" data-new="custom"><span class="px">Custom</span></button>`
+    + `<div class="sh-new" aria-disabled="true" title="Coming soon"><span class="sh-soon">Soon</span><span class="px">Upload</span><small>.EPVD</small></div>`;
   const list = [...store.list].sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="tile rec" role="button" tabindex="0" data-open="${esc(p.id)}" title="${esc(p.name)}"><span class="nm">${esc(p.name)}</span><span class="du">${fmt(p.duration)}</span><button class="x" data-del="${esc(p.id)}" aria-label="Delete ${esc(p.name)}">${IC.x}</button></div>`).join('') : '<div class="empty">No projects yet</div>';
+  const ymd = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
+  const frame = (p) => { const k = Math.min(64 / (p.w || 16), 40 / (p.h || 9)); return `<span class="fr" style="width:${Math.round((p.w || 16) * k)}px;height:${Math.round((p.h || 9) * k)}px"></span>`; };
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><span class="sh-ph" style="--c:#7b52c4">${frame(p)}<b>${fmt(p.duration)}</b><span>${p.w}×${p.h}</span></span></button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="Delete" aria-label="Delete ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">No projects yet</div>';
 }
 $('#newRow').addEventListener('click', (e) => {
   const b = e.target.closest('[data-new]'); if (!b) return;
@@ -333,7 +336,6 @@ $('#recRow').addEventListener('click', async (e) => {
   if (d) { e.stopPropagation(); const p = store.list.find((x) => x.id === d.dataset.del); if (p && confirm(`Delete “${p.name}”?`)) { await store.remove(p.id); renderHome(); } return; }
   const o = e.target.closest('[data-open]'); if (o) location.hash = '#/p/' + o.dataset.open;
 });
-$('#recRow').addEventListener('keydown', (e) => { const o = e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = '#/p/' + o.dataset.open; } });
 async function createProject(w, h) {
   const p = newProject(w, h); await store.save(p); location.hash = '#/p/' + p.id;
 }

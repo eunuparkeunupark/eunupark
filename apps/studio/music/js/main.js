@@ -197,11 +197,15 @@ addEventListener('keydown', (e) => {
 
 /* ---------- home ---------- */
 function renderHome() {
+  // EP Studio 공용 홈 모양(studio.css 의 sh-*): Design 과 같은 카드
   $('#newRow').innerHTML = [['nothing', 'Nothing'], ['preset1', 'Preset 1'], ['preset2', 'Preset 2']]
-    .map(([k, n]) => `<button class="tile" data-new="${k}"><span class="ar">${n}</span></button>`).join('');
+    .map(([k, n]) => `<button class="sh-new" data-new="${k}"><span class="px">${n}</span></button>`).join('')
+    + `<div class="sh-new" aria-disabled="true" title="Coming soon"><span class="sh-soon">Soon</span><span class="px">Upload</span><small>.EPMS</small></div>`;
   const list = [...store.list].sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="tile" role="button" tabindex="0" data-open="${p.id}"><span class="nm">${esc(p.name)}</span><span class="du">${p.bpm}bpm | ${fmtTime(p.duration || 0)}</span><button class="x" data-del="${p.id}" title="Delete" aria-label="Delete">${IC.x}</button></div>`).join('')
-    : '<div class="empty">Your projects show up here.</div>';
+  const p2 = (n) => String(n).padStart(2, '0');
+  const ymd = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}`; };
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><span class="sh-ph" style="--c:#5b3fd6"><b>${p.bpm} BPM</b><span>${fmtTime(p.duration || 0)}</span></span></button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="Delete" aria-label="Delete ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('')
+    : '<div class="sh-empty">Your projects show up here.</div>';
 }
 function initHome() {
   $('#newRow').addEventListener('click', async (e) => {
@@ -215,7 +219,6 @@ function initHome() {
     if (del) { e.stopPropagation(); const p = store.list.find((x) => x.id === del.dataset.del); if (p && confirm(`Delete “${p.name}”?`)) { await store.remove(p.id); renderHome(); } return; }
     const t = e.target.closest('[data-open]'); if (t) location.hash = `#/p/${t.dataset.open}`;
   });
-  $('#recRow').addEventListener('keydown', (e) => { const t = e.target.closest('[data-open]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.hash = `#/p/${t.dataset.open}`; } });
 }
 
 /* ---------- routing ---------- */

@@ -4,7 +4,8 @@
 /* ================= 홈 ================= */
 function renderHome() {
   const list = store.list.slice().sort((a, b) => b.updated - a.updated);
-  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="card"><button data-open="${p.id}" style="text-align:left;display:block"><div class="th">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : ''}</div><div class="nm">${esc(p.name)}</div><div class="dt">${ymd(p.updated)}</div></button><button class="x" data-del="${p.id}" title="삭제" aria-label="삭제">${IC.x}</button></div>`).join('') : '<div class="empty">아직 작업이 없어요.</div>';
+  // EP Studio 공용 홈 모양(studio.css 의 sh-*): Design 과 같은 카드
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}">${p.thumb ? `<img class="cover" src="${esc(p.thumb)}" alt="">` : `<span class="sh-ph" style="--c:#1f9e8a"><b>${p.w && p.h ? `${p.w}×${p.h}` : 'Photo'}</b></span>`}</button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="삭제" aria-label="삭제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">아직 작업이 없어요.</div>';
 }
 async function newFromFile(file) {
   if (!file || !/^image\//.test(file.type || '') && !/\.(png|jpe?g|webp|avif|bmp|gif)$/i.test(file.name)) { toast('PNG · JPG · WebP 이미지를 올려 주세요'); return; }
@@ -127,9 +128,10 @@ function panelSize(save) {
   $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) newFromFile(f); });
   $('#recRow').addEventListener('click', (e) => { const d = e.target.closest('[data-del]'); if (d) { deleteProject(d.dataset.del); return; } const o = e.target.closest('[data-open]'); if (o) location.hash = '#/p/' + o.dataset.open; });
   const hc = $('#homeCard');
-  hc.addEventListener('dragover', (e) => { e.preventDefault(); hc.classList.add('drop'); });
-  hc.addEventListener('dragleave', () => hc.classList.remove('drop'));
-  hc.addEventListener('drop', (e) => { e.preventDefault(); hc.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) newFromFile(f); });
+  const up = $('#bUpload');
+  hc.addEventListener('dragover', (e) => { e.preventDefault(); up.classList.add('drop'); });
+  hc.addEventListener('dragleave', (e) => { if (!hc.contains(e.relatedTarget)) up.classList.remove('drop'); });
+  hc.addEventListener('drop', (e) => { e.preventDefault(); up.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) newFromFile(f); });
   document.addEventListener('paste', (e) => { if (!$('#home').hidden) { const f = [...(e.clipboardData?.files || [])][0]; if (f) newFromFile(f); } });
 
   // 편집기

@@ -30,27 +30,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* ---------- Home ---------- */
 #home{overflow:auto;display:flex;flex-direction:column}
 #home .w-header{flex:none}
-.home-wrap{flex:1;display:flex;align-items:flex-start;justify-content:center;padding:12px 16px 48px}
-.home-card{width:min(770px,100%);min-height:420px;background:var(--surface);border-radius:40px;box-shadow:0 2px 6px rgba(0,0,0,.08),0 10px 30px rgba(0,0,0,.08);border:1px solid #e6e6e6;padding:26px 26px 34px;box-sizing:border-box}
-.home-card.drop{outline:3px dashed var(--w-app);outline-offset:-10px}
-.home-card h2{font-size:21px;font-weight:700;margin:0 0 14px;letter-spacing:-.01em}
-.home-card h2:not(:first-child){margin-top:28px}
-.hrow{display:flex;flex-wrap:wrap;gap:16px 22px}
-.tile{width:156px;height:96px;border-radius:9px;background:#efefef;color:#9a9a9a;border:1px solid #e0e0e0;box-shadow:0 1px 2px rgba(0,0,0,.1),0 3px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:16px;font-weight:500;line-height:1.3;position:relative;transition:transform .12s,box-shadow .12s}
-.tile:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.tile[aria-disabled=true]{cursor:default;opacity:.75}
-.tile[aria-disabled=true]:hover{transform:none}
 .soon{position:absolute;right:6px;top:6px;font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--w-app);color:#fff;border-radius:99px;padding:2px 6px}
-.card{width:118px;position:relative;text-align:left}
-.card .th{width:118px;height:118px;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 2px 4px rgba(0,0,0,.14),0 6px 14px rgba(0,0,0,.1);transition:transform .12s}
-.card .th img{width:100%;height:100%;object-fit:cover;display:block}
-.card:hover .th{transform:translateY(-2px)}
-.card .nm{font-size:16px;font-weight:700;margin:10px 0 0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .dt{font-size:13px;color:#aaa;margin:1px 0 0 12px;font-variant-numeric:tabular-nums}
-.card .x{position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;color:#888;opacity:0;transition:opacity .12s}
-.card .x:hover{color:var(--danger)}
-.card:hover .x,.card .x:focus-visible{opacity:1}
-@media (hover:none){.card .x{opacity:1}}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 
 /* ---------- Editor ---------- */
@@ -193,16 +173,18 @@ dialog h3{margin:0 0 14px;font-size:18px}
     <div class="w-header-center"></div>
     <div class="w-header-right"><div id="account"></div></div>
   </header>
-  <div class="home-wrap">
-    <div class="home-card" id="homeCard">
-      <h2>New</h2>
-      <div class="hrow" id="newRow">
-        <button class="tile" id="bUpload" data-new="upload">Upload File<br>.PNG · .JPG</button>
-        <div class="tile" aria-disabled="true" title="Coming soon"><span class="soon">Soon</span>Upload File<br>.EPIE</div>
-      </div>
-      <h2>Record</h2>
-      <div class="hrow" id="recRow"></div>
+  <div id="homeCard">
+  <section class="sh-shelf">
+    <h2>New</h2>
+    <div class="sh-row" id="newRow">
+      <button class="sh-new" id="bUpload" data-new="upload"><span class="px">Upload</span><small>.PNG · .JPG</small></button>
+      <div class="sh-new" aria-disabled="true" title="Coming soon"><span class="sh-soon">Soon</span><span class="px">Upload</span><small>.EPIE</small></div>
     </div>
+  </section>
+  <section class="sh-shelf">
+    <h2>Old</h2>
+    <div class="sh-row" id="recRow"></div>
+  </section>
   </div>
 </section>
 

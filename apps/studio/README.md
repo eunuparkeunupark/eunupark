@@ -4,7 +4,7 @@ studio.eunupark.com. Design, Video, Music and Photo (formerly Image Edit) in one
 
 | Path | Tool | Folder | Firestore |
 |---|---|---|---|
-| `/` | Home: one card per tool | `index.html` | none |
+| `/` | Home: tool cards + Recent (projects from all four tools, newest first, tool logo top left) | `index.html` | reads all four `…/projects` |
 | `/design/` | Design | `design/` | `design_users/{uid}` |
 | `/video/` | Video | `video/` | `video_users/{uid}/projects` |
 | `/music/` | Music | `music/` | `music_users/{uid}/projects` |
@@ -13,6 +13,10 @@ studio.eunupark.com. Design, Video, Music and Photo (formerly Image Edit) in one
 Each tool keeps its own `index.html`, its own `wae/` copy (`scripts/sync-ui.sh`) and its own README. Tools use relative paths only, so they work under any folder.
 
 The header in every tool is the Studio logo (links to `../`) and the tool tabs. `studio.css` styles them.
+
+Every home screen (Studio home and each tool's New/Old screen) uses the same look, taken from Design: the `sh-*` classes in `studio.css` (`sh-shelf`, `sh-row`, `sh-new`, `sh-old`, `sh-th`, `sh-del`…). The prefix keeps them apart from each tool's own classes.
+
+Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Design saves a small first-page JPEG `thumb` with each design (old designs get one the next time the Design home shows them); Photo already saves `thumb`; Video and Music cards show length and BPM. Cards open `design/#d-<id>` or `<tool>/#/p/<id>`.
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.
 

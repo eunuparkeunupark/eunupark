@@ -16,6 +16,7 @@ const APPS = {
   home: { port: 8770, dir: 'apps/home/dist', build: true },
   connect: { port: 8771, dir: 'apps/connect/public' },
   games: { port: 8772, dir: 'apps/games' },
+  studio: { port: 8773, dir: 'apps/studio' },
   design: { port: 8774, dir: 'apps/studio' },
   video: { port: 8775, dir: 'apps/studio' },
   music: { port: 8776, dir: 'apps/studio' },

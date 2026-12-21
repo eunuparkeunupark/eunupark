@@ -33,27 +33,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* ---------- Home ---------- */
 #home{overflow:auto}
-.shelf{max-width:1120px;width:100%;margin:0 auto;padding-block:40px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
-.shelf h2{font-size:20px;font-weight:700;margin:0 0 12px;display:flex;align-items:baseline;gap:10px}
-.shelf h2 small{font-size:12px;font-weight:500;color:var(--muted);text-shadow:none}
-.row{display:flex;flex-wrap:wrap;gap:22px}
-.newcard{height:122px;background:var(--surface);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-variant-numeric:tabular-nums;transition:transform .12s,box-shadow .12s;max-width:100%}
-.newcard:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
-.newcard .px{font-size:17px;white-space:nowrap}.newcard .ar{font-size:21px}
-.newcard.mid .px{font-size:15px}
-.newcard.narrow .px{font-size:12px}
-.oldcard{width:192px;display:flex;flex-direction:column;gap:2px;position:relative;text-align:left}
-.oldcard .thumb{width:192px;height:120px;border-radius:10px;box-shadow:var(--shadow);overflow:hidden;background:var(--hover);display:grid;place-items:center;transition:transform .12s,box-shadow .12s}
-.oldcard:hover .thumb{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
-.oldcard canvas{display:block;max-width:100%;max-height:100%}
-.oldcard .nm{font-size:13px;font-weight:600;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:192px}
-.oldcard .dt{font-size:10.5px;font-variant-numeric:tabular-nums;font-weight:500}
-.oldcard .tag{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;padding:2px 6px;border-radius:99px;letter-spacing:.04em;text-transform:uppercase}
-.oldcard .del{position:absolute;right:6px;top:6px;width:28px;height:28px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;opacity:0;transition:opacity .12s}
-.oldcard:hover .del,.oldcard .del:focus-visible{opacity:1}
-@media (hover:none){.oldcard .del{opacity:1}}
-.empty{color:var(--muted);font-size:14px}
-.storage-note{font-size:12px;color:var(--muted);margin-top:28px}
 
 /* ---------- Editor ---------- */
 #editor{background:var(--bg)}
@@ -351,14 +330,14 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
     <div class="w-header-center"></div>
     <div class="w-header-right"><div id="account"></div></div>
   </header>
-  <section class="shelf">
+  <section class="sh-shelf">
     <h2>New</h2>
-    <div class="row" id="newRow"></div>
+    <div class="sh-row" id="newRow"></div>
   </section>
-  <section class="shelf">
+  <section class="sh-shelf">
     <h2 id="oldHead">Old</h2>
-    <div class="row" id="oldRow"><div class="empty">Loading your designs…</div></div>
-    <div class="storage-note" id="storageNote"></div>
+    <div class="sh-row" id="oldRow"><div class="sh-empty">Loading your designs…</div></div>
+    <div class="sh-note" id="storageNote"></div>
   </section>
 </div>
 
@@ -494,8 +473,9 @@ const EXAMPLES = [
 // 디자인의 pages 는 중첩 배열이 있어 JSON 문자열(data)로 저장한다. 이미지는 문서 1MB 한도 때문에 큰 것은 이 기기에만 둔다.
 const IMG_MAX = 900000;
 // 문서 색상(colors)은 있을 때만 필드를 둔다
-const toCloud = r => ({ name:r.name, w:r.w, h:r.h, updated:r.updated, data: JSON.stringify(r.pages), ...(r.colors && r.colors.length ? { colors: r.colors.slice(0, 64) } : {}) });
-const fromCloud = (id, d) => { let pages = []; try { pages = JSON.parse(d.data || '[]'); } catch {} const o = { id, name:d.name, w:d.w, h:d.h, updated:d.updated || 0, pages }; if (Array.isArray(d.colors) && d.colors.length) o.colors = d.colors.filter(c => /^#[0-9a-f]{6}$/i.test(c)); return o; };
+// thumb: 첫 페이지 작은 JPEG(EP Studio 홈의 최근 프로젝트 카드)
+const toCloud = r => ({ name:r.name, w:r.w, h:r.h, updated:r.updated, data: JSON.stringify(r.pages), ...(r.colors && r.colors.length ? { colors: r.colors.slice(0, 64) } : {}), ...(r.thumb ? { thumb: r.thumb } : {}) });
+const fromCloud = (id, d) => { let pages = []; try { pages = JSON.parse(d.data || '[]'); } catch {} const o = { id, name:d.name, w:d.w, h:d.h, updated:d.updated || 0, pages }; if (typeof d.thumb === 'string' && d.thumb.startsWith('data:image/')) o.thumb = d.thumb; if (Array.isArray(d.colors) && d.colors.length) o.colors = d.colors.filter(c => /^#[0-9a-f]{6}$/i.test(c)); return o; };
 const localList = () => { try { return JSON.parse(localStorage.getItem('wae-projects') || '[]'); } catch { return []; } };
 const store = {
   mode:'local', col:null, list:[], chains:{},
@@ -510,7 +490,7 @@ const store = {
         this.mode = 'db';
         // 로그인 전에 이 브라우저에 만든 디자인은 계정으로 올린다
         const have = new Set(this.list.map(x => x.id));
-        for (const p of localList()) if (p && p.id && !have.has(p.id)) { this.list.push(p); this.write(p).catch(() => {}); }
+        for (const p of localList()) if (p && p.id && !have.has(p.id)) { if (!p.thumb) { const th = thumbOf(p); if (th) p.thumb = th; } this.list.push(p); this.write(p).catch(() => {}); }
         return;
       } catch (e) { console.warn('cloud load failed', e); this.col = null; }
     }
@@ -521,6 +501,7 @@ const store = {
     const i = this.list.findIndex(x => x.id === p.id);
     const rec = { id:p.id, name:p.name, w:p.w, h:p.h, pages:p.pages, updated:p.updated };
     if (p.colors && p.colors.length) rec.colors = p.colors.slice();
+    const th = thumbOf(rec); if (th) rec.thumb = th; else if (i >= 0 && this.list[i].thumb) rec.thumb = this.list[i].thumb;
     if (i >= 0) this.list[i] = rec; else this.list.push(rec);
     return this.write(rec);
   },
@@ -551,6 +532,27 @@ const store = {
   local() { try { localStorage.setItem('wae-projects', JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser. Storage may be blocked.'); } },
 };
 
+// 첫 페이지를 긴 변 384px JPEG 로(투명은 흰 바탕). 아직 안 받은 이미지가 있으면 null(나중에 다시).
+function thumbOf(p) {
+  try {
+    const pg = p.pages && p.pages[0]; if (!pg || !p.w || !p.h) return null;
+    if (allLeaves(pg.els).some(e => e.type === 'image' && !IMG.has(e.imgId))) return null;
+    const cv = document.createElement('canvas'); renderPage(cv, p, pg, Math.min(384 / p.w, 240 / p.h));
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+    const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(cv, 0, 0);
+    return out.toDataURL('image/jpeg', 0.72);
+  } catch { return null; }
+}
+// 썸네일이 없는 옛 디자인은 홈에서 이미지를 다 받은 뒤 한 번 만들어 계정에 올린다
+const thumbDone = new Set();
+function backfillThumbs(items) {
+  if (store.mode !== 'db') return;
+  for (const p of items) {
+    if (p.example || p.thumb || thumbDone.has(p.id)) continue;
+    const th = thumbOf(p); if (!th) continue;
+    thumbDone.add(p.id); p.thumb = th; store.write(p).catch(() => {});
+  }
+}
 const hexA = (hex, a) => { const m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex; const n = parseInt(m[1], 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 const IMG = new Map();
 Object.assign(P, {
@@ -1372,11 +1374,11 @@ function renderHome() {
   const nr = $('#newRow'); nr.innerHTML = '';
   for (const pr of PRESETS) {
     const ratio = pr.w / pr.h, w = clamp(Math.round(110 * ratio), 86, 260);
-    const b = h('button', { class:'newcard' + (w < 160 && pr.w >= 1000 && w < 120 ? ' narrow' : w < 160 ? ' mid' : ''), style:`width:${w}px`, onclick: () => newProject(pr.w, pr.h), 'aria-label':`New ${pr.ar} design, ${pr.w} by ${pr.h}` },
+    const b = h('button', { class:'sh-new' + (w < 160 && pr.w >= 1000 && w < 120 ? ' narrow' : w < 160 ? ' mid' : ''), style:`width:${w}px`, onclick: () => newProject(pr.w, pr.h), 'aria-label':`New ${pr.ar} design, ${pr.w} by ${pr.h}` },
       [h('span', { class:'px' }, `${pr.w} × ${pr.h}`), h('span', { class:'ar' }, pr.ar)]);
     nr.append(b);
   }
-  nr.append(h('button', { class:'newcard', style:'width:156px', onclick: customDialog }, h('span', { class:'px' }, 'Custom')));
+  nr.append(h('button', { class:'sh-new', style:'width:156px', onclick: customDialog }, h('span', { class:'px' }, 'Custom')));
   renderOld();
 }
 function renderOld() {
@@ -1389,17 +1391,18 @@ function renderOld() {
     const sc = Math.min(192 / p.w, 120 / p.h) * (devicePixelRatio || 1);
     renderPage(cv, p, p.pages[0], sc);
     cv.style.width = Math.round(cv.width / (devicePixelRatio || 1)) + 'px';
-    const card = h('div', { class:'oldcard' });
-    const open = h('button', { class:'thumb', onclick: () => openSaved(p), 'aria-label':'Open ' + p.name }, cv);
-    card.append(open, h('div', { class:'nm' }, p.name), h('div', { class:'dt' }, ymd(p.updated)));
-    if (p.example) card.append(h('span', { class:'tag' }, 'Example'));
+    const card = h('div', { class:'sh-old' });
+    const open = h('button', { class:'sh-th', onclick: () => openSaved(p), 'aria-label':'Open ' + p.name }, cv);
+    card.append(open, h('div', { class:'sh-nm' }, p.name), h('div', { class:'sh-dt' }, ymd(p.updated)));
+    if (p.example) card.append(h('span', { class:'sh-tag' }, 'Example'));
     else {
-      const del = h('button', { class:'del', title:'Delete design', onclick: () => confirmDelete(p) }); del.append(iconEl('trash')); card.append(del);
+      const del = h('button', { class:'sh-del', title:'Delete design', onclick: () => confirmDelete(p) }); del.append(iconEl('trash')); card.append(del);
     }
     or.append(card);
   }
   const pend = items.filter(p => p.pages.some(pg => allLeaves(pg.els).some(e => e.type === 'image' && !IMG.has(e.imgId))));
   if (pend.length) Promise.all(pend.map(ensureImages)).then(() => { if (!$('#home').hidden) renderOld(); });
+  backfillThumbs(items);
   $('#storageNote').textContent = store.mode === 'db' ? '' : 'Saved in this browser only.';
 }
 function openSaved(p) {
