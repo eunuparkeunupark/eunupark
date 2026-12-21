@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP Studio</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@900&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<style>
+:root{--w-app:#f2622e}
+body{margin:0;background:#fafafa;color:#111;font-family:Inter,"Asta Sans",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:56px 24px 64px}
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.tool{display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:14px;background:#fff;box-shadow:var(--w-sh-1,0 1px 3px rgba(0,0,0,.08));text-decoration:none;color:inherit;border-top:4px solid var(--c);transition:transform .12s,box-shadow .12s}
+.tool:hover{transform:translateY(-2px);box-shadow:var(--w-sh-2,0 6px 20px rgba(0,0,0,.12))}
+.tool img{width:44px;height:44px}
+.tool b{font-size:20px;font-weight:700}
+.tool span{font-size:13.5px;color:#666;line-height:1.45}
+</style>
+</head>
+<body>
+<header class="w-header">
+  <div class="w-header-left"><span class="w-logo" aria-label="EP Studio"><span class="w-logo-name">Studio</span></span></div>
+</header>
+<main>
+  <div class="tools">
+    <a class="tool" href="design/" style="--c:#e05a9c"><img src="design/favicon.svg" alt=""><b>Design</b><span>Posters, slides and graphics</span></a>
+    <a class="tool" href="video/" style="--c:#7b52c4"><img src="video/favicon.svg" alt=""><b>Video</b><span>Timeline editing, subtitles, MP4 export</span></a>
+    <a class="tool" href="music/" style="--c:#5b3fd6"><img src="music/favicon.svg" alt=""><b>Music</b><span>Beats, piano roll, mixer, WAV export</span></a>
+    <a class="tool" href="photo/" style="--c:#1f9e8a"><img src="photo/favicon.svg" alt=""><b>Photo</b><span>Color and light adjustments, presets</span></a>
+  </div>
+</main>
+</body>
+</html>

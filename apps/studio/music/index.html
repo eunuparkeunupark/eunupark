@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Music</title>
+<title>Music · EP Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
+<link rel="stylesheet" href="../studio.css">
 <script>window.__musicAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 :root{
@@ -456,7 +457,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 
 <section id="home" class="view" hidden>
   <header class="w-header">
-    <div class="w-header-left"><span class="w-logo" aria-label="EP Music"><span class="w-logo-name">Music</span></span></div>
+    <div class="w-header-left"><a class="w-logo st-logo" href="../" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="../design/">Design</a><a href="../video/">Video</a><a href="../music/" aria-current="page">Music</a><a href="../photo/">Photo</a></nav></div>
     <div class="w-header-center"></div>
     <div class="w-header-right"><div id="account"></div></div>
   </header>
@@ -637,7 +638,7 @@ const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
 let sso = null;
-const gate = createGate({ name: 'Music', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+const gate = createGate({ name: 'Studio', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
 async function boot(cfg) {
   const base = 'https://www.gstatic.com/firebasejs/10.14.1';

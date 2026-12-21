@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Image Edit</title>
+<title>Photo · EP Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
+<link rel="stylesheet" href="../studio.css">
 <script>window.__imgAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 :root{
   --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --w-app:#7b52c4;
+  --w-app:#1f9e8a;
   --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#e2e2e2;
   --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#555; --sel:#3d85c6; --danger:#c5221f;
 }
@@ -188,7 +189,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
 
 <section id="home" class="view" hidden>
   <header class="w-header">
-    <div class="w-header-left"><span class="w-logo" aria-label="EP Image Edit"><span class="w-logo-name">Image Edit</span></span></div>
+    <div class="w-header-left"><a class="w-logo st-logo" href="../" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="../design/">Design</a><a href="../video/">Video</a><a href="../music/">Music</a><a href="../photo/" aria-current="page">Photo</a></nav></div>
     <div class="w-header-center"></div>
     <div class="w-header-right"><div id="account"></div></div>
   </header>
@@ -285,7 +286,7 @@ const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
 let sso = null;
-const gate = createGate({ name: 'Image Edit', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+const gate = createGate({ name: 'Studio', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
 async function boot(cfg) {
   const base = 'https://www.gstatic.com/firebasejs/10.14.1';

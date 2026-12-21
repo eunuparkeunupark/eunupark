@@ -6,10 +6,11 @@
 <style>:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}</style>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Design</title>
+<title>Design · EP Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Outfit:wght@400;700;800&family=Asta+Sans:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Bebas+Neue&family=Space+Grotesk:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;700&family=Caveat:wght@400;700&display=swap">
 <link rel="stylesheet" href="wae/wae.css">
+<link rel="stylesheet" href="../studio.css">
 <script>window.__designAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 /* Layout: a light studio desk. Home = two shelves (New / Old). Editor = toolbar band, layers rail, centered artboard. */
@@ -346,7 +347,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <body>
 <div id="home" class="view">
   <header class="w-header">
-    <div class="w-header-left"><span class="w-logo" aria-label="Design"><span class="w-logo-name">Design</span></span></div>
+    <div class="w-header-left"><a class="w-logo st-logo" href="../" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="../design/" aria-current="page">Design</a><a href="../video/">Video</a><a href="../music/">Music</a><a href="../photo/">Photo</a></nav></div>
     <div class="w-header-center"></div>
     <div class="w-header-right"><div id="account"></div></div>
   </header>
@@ -3825,7 +3826,7 @@ const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
 let sso = null;
-const gate = createGate({ name: 'Design', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+const gate = createGate({ name: 'Studio', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
 async function boot(cfg) {
   const base = 'https://www.gstatic.com/firebasejs/10.14.1';

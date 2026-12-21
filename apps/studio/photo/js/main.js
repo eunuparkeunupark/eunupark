@@ -21,7 +21,7 @@ async function openProject(id) {
   const p = store.list.find((x) => x.id === id);
   if (!p) { location.hash = ''; return; }
   P = p; S = normalize(p.s); off.clear(); presetState = null; IMG = null; histInit();
-  $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} — Image Edit`;
+  $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
   updateButtons(); renderPanel();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}
@@ -40,7 +40,7 @@ async function loadBlob(blob) {
 }
 function closeEditor() {
   if (saveT) saveNow();
-  P = null; IMG = null; $('#editor').hidden = true; $('#home').hidden = false; document.title = 'Image Edit'; renderHome();
+  P = null; IMG = null; $('#editor').hidden = true; $('#home').hidden = false; document.title = 'Photo · EP Studio'; renderHome();
 }
 function afterEdit(rebuild) {
   draw(); updateButtons(); scheduleSave();
@@ -96,7 +96,7 @@ function openSettings() {
   $('#dlgSettings').showModal();
 }
 async function saveSettings() {
-  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); document.title = `${P.name} — Image Edit`; }
+  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); document.title = `${P.name} · Photo · EP Studio`; }
   const q = +$('#sQ').value; $('#dlgSettings').close();
   if (q !== previewMax) { previewMax = q; localStorage.setItem('epimage-pq', String(q)); if (IMG) await viewSetImage(); }
   saveNow();

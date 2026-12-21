@@ -96,7 +96,7 @@ $('#sOk').addEventListener('click', () => {
     pushUndo(snap());
     for (const c of P.clips) if (c.props && 'x' in c.props) { c.props.x = Math.round(c.props.x * kx); c.props.y = Math.round(c.props.y * ky); if (c.kind === 'text') c.props.size = Math.max(1, Math.round(c.props.size * ky)); }
   }
-  Object.assign(P, { name, w, h, fps, bg }); document.title = name + ' · Video Edit';
+  Object.assign(P, { name, w, h, fps, bg }); document.title = name + ' · Video · EP Studio';
   $('#dlgSettings').close(); fitPreview(); changed(); saveNow();
 });
 
@@ -342,7 +342,7 @@ async function createProject(w, h) {
 async function openEditor(p) {
   P = normalize(p); SEL = null; SELS = new Set(); TRSEL = null; T = 0; undoS = []; redoS = []; pending = null; playing = false; rate = 1; pps = 60;
   $('#xRange').dataset.touched = '';
-  $('#home').hidden = true; $('#editor').hidden = false; document.title = P.name + ' · Video Edit';
+  $('#home').hidden = true; $('#editor').hidden = false; document.title = P.name + ' · Video · EP Studio';
   $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear; setPlayIcon();
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; updUndo();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
@@ -360,7 +360,7 @@ function route() {
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
   if (p) { if (!P || P.id !== p.id) { closeEditor(); openEditor(p); } return; }
-  closeEditor(); document.title = 'Video Edit';
+  closeEditor(); document.title = 'Video · EP Studio';
   $('#editor').hidden = true; $('#home').hidden = false; renderHome();
   if (m) history.replaceState(null, '', location.pathname + location.search);
 }

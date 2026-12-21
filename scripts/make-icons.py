@@ -34,10 +34,12 @@ APPS = {
     'invest': ('apps/invest/public', 'I', '#6cc373'),
     'connect': ('apps/connect/public', 'C', '#79a6b0'),
     'games': ('apps/games', 'G', '#b451de'),
-    'design': ('apps/design', 'D', '#e05a9c'),
-    'video': ('apps/video', 'V', '#7b52c4'),
-    'music': ('apps/music', 'M', '#5b3fd6'),
-    'imageedit': ('apps/imageedit', 'I', '#7b52c4'),
+    'studio': ('apps/studio', 'S', '#f2622e'),
+    # EP Studio 안의 도구들: 탭 아이콘만(Vercel 프로젝트가 따로 없어 avatar 없음)
+    'studio/design': ('apps/studio/design', 'D', '#e05a9c'),
+    'studio/video': ('apps/studio/video', 'V', '#7b52c4'),
+    'studio/music': ('apps/studio/music', 'M', '#5b3fd6'),
+    'studio/photo': ('apps/studio/photo', 'P', '#1f9e8a'),
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
     'chill': ('apps/chill', 'C', '#3D85C6'),
@@ -109,7 +111,8 @@ for app, (folder, letter, color) in APPS.items():
     with open(os.path.join(d, 'favicon.svg'), 'w') as f:
         f.write(svg(letter, color))
     jobs.append({'svg': svg(letter, color, 180, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(d, 'apple-touch-icon.png'), 'px': 180})
-    jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
+    if '/' not in app:
+        jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
     print('favicon.svg', folder)
 
 # PNG(apple-touch-icon 180px, Vercel 프로젝트 아이콘 512px)는 Playwright 로 SVG 를 렌더해서 만든다

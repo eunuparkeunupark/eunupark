@@ -2,7 +2,7 @@
 /* Drag the gap between two side-by-side (or stacked) panels to resize them; double-click resets.
    gutter(box, onDrag(g, pos), onReset(g)): box's visible in-flow children are the panels; a gap is the empty
    space between two neighbours. g = { i, axis: 'x'|'y', a, b (DOMRects at drag start), its (elements) }.
-   Same file in apps/music, apps/video and apps/imageedit (each app deploys only its own folder). */
+   Same file in apps/studio/music, video and photo. */
 function gutter(box, onDrag, onReset) {
   let hint = document.getElementById('gutHint');
   if (!hint) { hint = document.createElement('div'); hint.id = 'gutHint'; hint.style.display = 'none'; document.body.appendChild(hint); }

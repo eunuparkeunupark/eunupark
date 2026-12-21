@@ -1,0 +1,7 @@
+/* EP Studio: the tool tabs beside the Studio logo, shared by design/ video/ music/ photo/ */
+.st-logo{--w-app:#f2622e;text-decoration:none}
+.st-tabs{display:flex;align-items:center;gap:2px;margin-left:14px;min-width:0}
+.st-tabs a{font:600 13px/1 Inter,"Asta Sans",system-ui,sans-serif;color:inherit;opacity:.62;text-decoration:none;padding:7px 10px;border-radius:7px;white-space:nowrap}
+.st-tabs a:hover{opacity:1;background:rgba(128,128,128,.14)}
+.st-tabs a[aria-current]{opacity:1;background:rgba(128,128,128,.2)}
+@media (max-width:560px){.st-tabs{margin-left:6px;gap:0}.st-tabs a{padding:6px 6px;font-size:12px}}
