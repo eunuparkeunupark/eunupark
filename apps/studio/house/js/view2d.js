@@ -42,7 +42,7 @@ export function createView2D(cv, app) {
 
   /* ---------- 그리기 ---------- */
   let raf = 0;
-  function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+  function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); app.zoomed?.(); }); }
   const pat = new Map();
   function floorPattern(id) {
     if (!pat.has(id)) pat.set(id, x.createPattern(floorCanvasOf(id), 'repeat'));
@@ -256,26 +256,39 @@ export function createView2D(cv, app) {
   /* ---------- 놓기 ---------- */
   function ghostItem() {
     const def = ITEMS[app.placing.type]; const q = cursor || [0, 0];
-    const it = { id: 'ghost', type: def.id, x: Math.round(q[0]), y: Math.round(q[1]), r: app.placing.r || 0, w: def.w, d: def.d, h: def.h, z: def.z, c: def.c };
+    const it = { id: 'ghost', type: def.id, x: Math.round(q[0] * 2) / 2, y: Math.round(q[1] * 2) / 2, r: app.placing.r || 0, w: def.w, d: def.d, h: def.h, z: def.z, c: def.c };
     hug(it); return it;
   }
-  // 벽에 붙이기: 가구 등이 벽에 가까우면 벽에 딱 붙이고 벽을 등지게 돌림
+  // 벽에 붙이기: 가구 둘레(돌린 모양 그대로)가 벽 면에서 18cm 안이면 그 면에 딱 붙인다.
+  // 처음 붙은 벽과 거의 수직인 벽 면도 가까우면 같이 붙여 방 모서리에 꼭 맞춘다.
+  const H5 = (v) => Math.round(v * 2) / 2;
+  function faceHits(it) {
+    const a = it.r * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)];
+    const ext = (u) => it.w / 2 * Math.abs(dot(u, ax)) + it.d / 2 * Math.abs(dot(u, ay));
+    const c = [it.x, it.y], out = [];
+    for (const [, g] of G) {
+      const side = Math.sign(cross(g.d, sub(c, g.w.a))) || 1;
+      const face = side > 0 ? g.hl : g.hr, nn = mul(g.n, side), rng = side > 0 ? g.left : g.right;
+      const along = dot(sub(c, g.w.a), g.d), ea = ext(g.d);
+      if (along + ea < Math.min(...rng) + 1 || along - ea > Math.max(...rng) - 1) continue; // 이 벽 면 앞에 있지 않음
+      const gap = dot(sub(c, g.w.a), nn) - face - ext(nn);
+      if (gap > -ext(nn) - face && gap < 18) out.push({ g, nn, gap }); // 벽을 파고든 것도 밀어냄
+    }
+    return out.sort((p, q) => Math.abs(p.gap) - Math.abs(q.gap));
+  }
   function hug(it, e) {
     if (e && e.altKey) return;
-    const back = Math.max(it.d, 1) / 2; let best = null;
-    for (const [, g] of G) {
-      const r = segDist([it.x, it.y], g.w.a, g.w.b); if (r.t <= 0.02 || r.t >= 0.98) continue;
-      const side = Math.sign(cross(g.d, sub([it.x, it.y], g.w.a))) || 1;
-      const face = side > 0 ? g.hl : g.hr; const gap = r.d - face - back;
-      if (Math.abs(gap) < 18 && (!best || Math.abs(gap) < Math.abs(best.gap))) best = { g, side, gap, face };
-    }
-    if (!best) return;
-    const { g, side, face } = best; const proj = add(g.w.a, mul(g.d, dot(sub([it.x, it.y], g.w.a), g.d)));
-    const nn = mul(g.n, side); const c = add(proj, mul(nn, face + back)); it.x = Math.round(c[0]); it.y = Math.round(c[1]);
-    // 앞(+y 로컬)이 벽 반대쪽(nn)을 보도록
-    const ang = Math.atan2(nn[1], nn[0]) * 180 / Math.PI - 90; const r = ((Math.round(ang) % 360) + 360) % 360;
+    let hits = faceHits(it); if (!hits.length) return;
+    const A = hits[0];
+    // 앞(+y 로컬)이 벽 반대쪽을 보도록(거의 그쪽일 때만, 놓을 때는 늘)
+    const ang = Math.atan2(A.nn[1], A.nn[0]) * 180 / Math.PI - 90; const r = ((Math.round(ang) % 360) + 360) % 360;
     const diff = Math.abs(((it.r - r) % 360 + 540) % 360 - 180);
-    if (diff < 50 || app.placing) it.r = r;
+    if (diff < 50 || app.placing) { it.r = r; hits = faceHits(it); if (!hits.length) return; }
+    const a = hits.find((h) => h.g === A.g) || hits[0];
+    it.x -= a.nn[0] * a.gap; it.y -= a.nn[1] * a.gap;
+    const B = faceHits(it).find((h) => h.g !== a.g && Math.abs(dot(h.nn, a.nn)) < 0.2);
+    if (B) { it.x -= B.nn[0] * B.gap; it.y -= B.nn[1] * B.gap; }
+    it.x = H5(it.x); it.y = H5(it.y);
   }
   function ghostOpen() {
     const def = OPENINGS[app.placing.type]; if (!cursor) return null;
@@ -350,11 +363,11 @@ export function createView2D(cv, app) {
     }
     if (drag.kind === 'pan') { V.ox = drag.ox + s[0] - drag.s[0]; V.oy = drag.oy + s[1] - drag.s[1]; render(); return; }
     drag.moving = drag.moving || dist(q, drag.q0) * V.s > 3; if (!drag.moving) return;
-    if (drag.kind === 'item') { const it = drag.it; const t = add(q, drag.off); const st = e.altKey || app.snap === false ? 1 : 5; it.x = Math.round(t[0] / st) * st; it.y = Math.round(t[1] / st) * st; hug(it, e); }
+    if (drag.kind === 'item') { const it = drag.it; const t = add(q, drag.off); it.x = H5(t[0]); it.y = H5(t[1]); hug(it, e); }
     if (drag.kind === 'rot') { const it = drag.it; let a = Math.atan2(q[1] - it.y, q[0] - it.x) * 180 / Math.PI + 90; a = e.shiftKey ? a : Math.round(a / 15) * 15; it.r = ((Math.round(a) % 360) + 360) % 360; }
     if (drag.kind === 'size') {
       const it = drag.it; const a = -it.r * Math.PI / 180, dd = sub(q, drag.fix); const l = [dd[0] * Math.cos(a) - dd[1] * Math.sin(a), dd[0] * Math.sin(a) + dd[1] * Math.cos(a)];
-      it.w = Math.max(10, Math.round(Math.abs(l[0]))); it.d = Math.max(10, Math.round(Math.abs(l[1])));
+      it.w = Math.max(10, H5(Math.abs(l[0]))); it.d = Math.max(10, H5(Math.abs(l[1])));
       const c = add(drag.fix, (() => { const ra = it.r * Math.PI / 180, lx = drag.sx * it.w / 2, ly = drag.sy * it.d / 2; return [lx * Math.cos(ra) - ly * Math.sin(ra), lx * Math.sin(ra) + ly * Math.cos(ra)]; })());
       it.x = Math.round(c[0]); it.y = Math.round(c[1]);
     }

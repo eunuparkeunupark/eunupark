@@ -10,8 +10,13 @@ export const IC = {
   wall: SVG('<path d="M5 19L19 5"/>'),
   door: SVG('<rect x="6" y="3.5" width="12" height="17" rx="1" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.1" fill="#fff" stroke="none"/>'),
   sofa: SVG('<path d="M5.5 10V8.5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2V10" fill="none"/><path d="M3.5 11.5a1.6 1.6 0 0 1 3.2 0V14h10.6v-2.5a1.6 1.6 0 0 1 3.2 0V17a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z" fill="currentColor"/><path d="M6 18v1.5M18 18v1.5"/>'),
-  undo: SVG('<path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13"/>'),
-  redo: SVG('<path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13"/>'),
+  home: SVG('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
+  zoom: SVG('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/>'),
+  image: SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8.5"/>'),
+  file: SVG('<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/>'),
+  open: SVG('<path d="M4 19.5V6a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V10"/><path d="M4 19.5l3-8h15l-3 8z"/>'),
+  undo: SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'),
+  redo: SVG('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>'),
   trash: SVG('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
   copy: SVG('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
   rot: SVG('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>'),
@@ -33,8 +38,7 @@ export function createPanels(app) {
   /* ---------- 왼쪽 ---------- */
   function renderLeft() {
     const t = app.tool;
-    const tools = [['room', 'Room', IC.room], ['wall', 'Wall', IC.wall], ['door', 'Doors & windows', IC.door], ['item', 'Furniture', IC.sofa]];
-    let html = `<div class="tools">${tools.map(([id, n, ic]) => `<button class="tool${t === id ? ' on' : ''}" data-tool="${id}" title="${n} (${{ room: 'R', wall: 'W', door: 'D', item: 'F' }[id]})" aria-label="${n}">${ic}</button>`).join('')}</div>`;
+    let html = '';
     if (t === 'item') {
       html += `<label class="pill"><select id="catSel" aria-label="Category">${CATS.map((c) => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`;
       html += `<div class="cards">${Object.values(ITEMS).filter((d) => d.cat === cat).map((d) => card(d.id, d.name, `${d.w}×${d.d}`)).join('')}</div>`;
@@ -43,10 +47,10 @@ export function createPanels(app) {
       html += `<div class="cards">${Object.values(OPENINGS).filter((d) => d.kind === opKind).map((d) => card(d.id, d.name, `${d.w}×${d.h}`)).join('')}</div>`;
       html += `<p class="hint">Pick one, then click a wall. Drag it along the wall to move it.</p>`;
     } else if (t === 'room') {
-      html += `<p class="hint"><b>Drag</b> on the plan to draw a room. Rooms next to each other share their walls.</p>`;
+      html += `<p class="hint" style="margin-top:0"><b>Drag</b> on the plan to draw a room. Rooms next to each other share their walls.</p>`;
       html += roomList();
     } else if (t === 'wall') {
-      html += `<p class="hint"><b>Click</b> to start a wall and click again for every corner. <b>Double-click</b> or <b>Esc</b> to finish.<br><br><b>Shift</b> 15° steps · <b>Alt</b> no snapping<br><b>Double-click a wall</b> to add a corner.</p>`;
+      html += `<p class="hint" style="margin-top:0"><b>Click</b> to start a wall and click again for every corner. <b>Double-click</b> or <b>Esc</b> to finish.<br><br><b>Shift</b> 15° steps · <b>Alt</b> no snapping<br><b>Double-click a wall</b> to add a corner.</p>`;
       html += roomList();
     }
     L.innerHTML = html;
@@ -66,7 +70,6 @@ export function createPanels(app) {
   function floorThumb(id) { if (!fthumbs.has(id)) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(floorCanvasOf(id), 0, 0, 256, 256, 0, 0, 64, 64); fthumbs.set(id, c.toDataURL()); } return fthumbs.get(id); }
 
   L.addEventListener('click', (e) => {
-    const tb = e.target.closest('[data-tool]'); if (tb) { app.setTool(tb.dataset.tool); return; }
     const pc = e.target.closest('[data-place]'); if (pc) { const id = pc.dataset.place; app.place(app.placing?.type === id ? null : { kind: ITEMS[id] ? 'item' : 'open', type: id, r: 0 }); return; }
     const rr = e.target.closest('[data-room]'); if (rr) { app.select({ kind: 'room', id: rr.dataset.room }); app.focus2d?.(); }
   });
@@ -86,7 +89,7 @@ export function createPanels(app) {
   function renderRight() {
     const p = app.plan, s = app.sel; for (const k of Object.keys(fields)) delete fields[k];
     let title = 'Plan', html = '';
-    const F = (id, label, unit, get, set, o = {}) => { fields[id] = { get, set, step: o.step || 1, min: o.min ?? 0, max: o.max ?? 99999 }; return stepper(id, label, get(), unit, o); };
+    const F = (id, label, unit, get, set, o = {}) => { fields[id] = { get, set, step: o.step || 1, min: o.min ?? 0, max: o.max ?? 99999, q: o.q || 1 }; return stepper(id, label, get(), unit, o); };
     if (s?.kind === 'wall') {
       const w = wallById(p, s.id); if (!w) { app.select(null); return; }
       title = 'Wall';
@@ -124,8 +127,10 @@ export function createPanels(app) {
       const def = ITEMS[it.type] || {};
       title = def.name || 'Item';
       html += `<div class="sec-t">Layout</div><div class="grid2">`
-        + F('w', 'Width', 'cm', () => it.w, (v) => { it.w = v; }, { min: 5, max: 1000 })
-        + F('d', 'Depth', 'cm', () => it.d, (v) => { it.d = v; }, { min: 5, max: 1000 })
+        + F('ix', 'X', 'cm', () => it.x, (v) => { it.x = v; }, { step: 0.5, q: 0.5, min: -99999 })
+        + F('iy', 'Y', 'cm', () => it.y, (v) => { it.y = v; }, { step: 0.5, q: 0.5, min: -99999 })
+        + F('w', 'Width', 'cm', () => it.w, (v) => { it.w = v; }, { min: 5, max: 1000, step: 0.5, q: 0.5 })
+        + F('d', 'Depth', 'cm', () => it.d, (v) => { it.d = v; }, { min: 5, max: 1000, step: 0.5, q: 0.5 })
         + F('ih', 'Height', 'cm', () => it.h, (v) => { it.h = v; }, { min: 1, max: 500 })
         + F('iz', 'Raise From Floor', 'cm', () => it.z || 0, (v) => { it.z = v; }, { max: 400 })
         + F('r', 'Rotation', '°', () => it.r, (v) => { it.r = ((v % 360) + 360) % 360; }, { step: 15, min: -360, max: 720 })
@@ -151,7 +156,7 @@ export function createPanels(app) {
 
   // 값 바꾸기: 입력·+/− (누르고 있으면 반복)
   function setField(id, v, label) {
-    const f = fields[id]; if (!f) return; v = clamp(Math.round(+v), f.min, f.max); if (!isFinite(v)) return;
+    const f = fields[id]; if (!f) return; v = clamp(Math.round(+v / f.q) * f.q, f.min, f.max); if (!isFinite(v)) return;
     f.set(v); app.commit(label || 'Edit', true); const inp = $(`#f-${id}`); if (inp && document.activeElement !== inp) inp.value = f.get();
   }
   let rep = null;
