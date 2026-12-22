@@ -34,12 +34,13 @@ export async function fireStore(handle) {
       if (!mine && !flagged()) return false; // 일반 방문자는 Firebase 로그인 모듈을 받지도 않는다
       const A = await import(`${FB}/firebase-auth.js`), auth = A.getAuth(app);
       await auth.authStateReady();
-      if (s.error) return !!auth.currentUser; // 서버 장애는 로그아웃이 아니다
+      if (s.error) return auth.currentUser ? { name: '' } : false; // 서버 장애는 로그아웃이 아니다
       if (!mine) { await A.signOut(auth); flag(false); return false; }
       if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
       flag(true);
-      return true;
+      return s.user;
     },
+    async logout() { await (await client()).logout({ authOrigin: AUTH }); },
     async login(to) { (await client()).goLogin(to, AUTH); },
   };
 }
@@ -53,11 +54,12 @@ export function localStore(handle) {
   return {
     watchPage: (cb) => sub(() => cb(get().page || null)),
     watchNotes: (n, cb) => sub(() => cb((get().notes || []).slice(0, n))),
-    add: (d) => put((s) => s.notes.unshift({ ...d, id: Math.random().toString(36).slice(2) })),
+    add: (d) => put((s) => s.notes.unshift({ ...d, createdAt: Date.now(), id: Math.random().toString(36).slice(2) })),
     savePage: (d) => put((s) => { s.page = d; }),
     reply: (id, reply) => put((s) => { s.notes.find((n) => n.id === id).reply = reply; }),
     remove: (id) => put((s) => { s.notes = s.notes.filter((n) => n.id !== id); }),
-    owner: async () => new URLSearchParams(location.search).has('owner'),
+    owner: async () => new URLSearchParams(location.search).has('owner') && { name: 'Eunu Park' },
+    logout: async () => { history.replaceState(null, '', location.pathname); },
     login: async (to) => { location.href = to + '?owner'; },
   };
 }

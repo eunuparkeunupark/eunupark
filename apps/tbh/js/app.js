@@ -1,10 +1,10 @@
 // TBH: tbh.eunupark.com/user/<handle>. 누구나 익명으로 의견 카드를 줄에 매달고, 주인만 프로필을 고치고 답글·지우기를 한다.
-import { createFab } from '/wae/wae-shell.js';
+import { createFab, mountProfile } from '/wae/wae-shell.js';
 import { fireStore, localStore } from './store.js';
 import { shrink, IMG_RE } from './image.js';
 
 const $ = (id) => document.getElementById(id);
-const PAGES = { eunupark: { name: 'Eunu Park', photo: '/me.jpg', bg: '/bg.jpg' } }; // 지금 열려 있는 페이지와 아직 안 고쳤을 때의 모습
+const PAGES = { eunupark: { name: 'Eunu Park', photo: '/img/me.jpg', bg: '/img/bg.jpg' } }; // 지금 열려 있는 페이지와 아직 안 고쳤을 때의 모습
 const COLORS = 6, STEP = 30;
 const handle = (/^\/user\/([^/]+)\/?$/.exec(location.pathname) || [, 'eunupark'])[1].toLowerCase();
 const live = /(^|\.)eunupark\.com$/i.test(location.hostname);
@@ -35,7 +35,9 @@ function paintPage() {
   document.title = `${p.name} · TBH`;
   const photo = editing && draftPhoto || p.photo, bg = editing && draftBg || p.bg;
   if ($('photo').getAttribute('src') !== photo) $('photo').src = photo;
-  $('photo').alt = p.name;
+  $('photo').alt = p.name; $('handle').textContent = '@' + handle;
+  for (const im of document.querySelectorAll('.stamp img')) if (im.getAttribute('src') !== p.photo) im.src = p.photo;
+  for (const t of document.querySelectorAll('.to')) t.textContent = 'To. ' + p.name;
   const el = $('bg');
   if (el.dataset.src !== bg.slice(-60) + bg.length) {
     el.dataset.src = bg.slice(-60) + bg.length;
@@ -50,7 +52,10 @@ function setEditing(on) {
   if (on) $('nameIn').value = page?.name || base.name;
   paintPage(); layout();
 }
-function setOwner(v) { owner = v; $('edit').hidden = !v; if (!v && editing) setEditing(false); if (viewId) paintView(); }
+function setOwner(v) {
+  if (v && !owner) mountProfile($('account'), { user: v, onSignOut: async () => { try { await store.logout(); } catch {} location.reload(); } });
+  owner = !!v; $('edit').hidden = $('account').hidden = !v; if (!v && editing) setEditing(false); if (viewId) paintView();
+}
 
 $('edit').onclick = () => setEditing(true);
 $('cancel').onclick = () => setEditing(false);
@@ -78,22 +83,37 @@ $('share').onclick = async () => {
 /* ───────── 줄과 카드 ───────── */
 const hash = (s) => { let h = 7; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; return Math.imul(h, 2246822519) >>> 8; };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const colorOf = (n) => 'c' + ((Number.isInteger(n.c) ? n.c : 0) % COLORS);
-const sizeOf = (t) => { const w = Math.max(...t.split('\n').map((l) => l.length)), n = t.length; return n <= 12 && w <= 9 ? 's0' : n <= 36 ? 's1' : n <= 90 ? 's2' : 's3'; };
-const els = new Map(); // id → 카드 노드(다시 배치해도 같은 노드)
+const colorOf = (n) => (Number.isInteger(n.c) ? n.c : 0) % COLORS;
+const kind = (id, c) => `c${c} f${hash(id) % 3}`; // 편지지 종류 6 + 접힌 자국 3
+const sticker = (img) => !/^data:image\/jpeg/.test(img); // 배경이 투명한 그림은 사진 틀 없이 스티커처럼
+const dateOf = (n) => { const t = n.createdAt, d = t?.toDate ? t.toDate() : new Date(typeof t === 'number' ? t : Date.now()); return `${d.getMonth() + 1}.${d.getDate()}`; };
+const photoSrc = () => safe(page?.photo, base.photo);
+// 우표(페이지 주인 사진) + 소인(날짜)
+function postage(el, date) {
+  el.innerHTML = `<span class="stamp"><img alt=""></span><svg class="mark" viewBox="0 0 120 64" aria-hidden="true"><use href="#mark"/><text x="32" y="35.500" text-anchor="middle">${date}</text></svg>`;
+  el.querySelector('img').src = photoSrc();
+}
+const els = new Map(); // id → 편지 노드(다시 배치해도 같은 노드)
 
 function cardEl(n) {
-  const key = JSON.stringify([n.text, n.c, n.reply, (n.img || '').length]);
+  const key = JSON.stringify([n.text, n.c, n.reply, (n.img || '').length, dateOf(n)]);
   const old = els.get(n.id);
   if (old && old.key === key) return old.el;
   const el = mk('button', 'hang'); el.type = 'button'; el.dataset.id = n.id;
-  el.style.setProperty('--r', ((hash(n.id) % 150) / 10 - 7.5).toFixed(1) + 'deg');
-  const card = mk('span', 'card ' + colorOf(n));
-  if (IMG_RE.test(n.img || '')) { const im = mk('img'); im.src = n.img; im.alt = n.text ? '' : '사진 의견'; card.append(im); }
-  if (n.text) card.append(mk('span', 'txt ' + sizeOf(n.text), n.text));
-  if (n.reply) card.append(mk('span', 'strip', n.reply));
+  el.style.setProperty('--r', ((hash(n.id) % 100) / 10 - 5).toFixed(1) + 'deg');
+  const card = mk('span', 'paper ' + kind(n.id, colorOf(n))), post = mk('span', 'post');
+  postage(post, dateOf(n));
+  card.append(post, mk('span', 'to', 'To. ' + (page?.name || base.name)));
+  const body = mk('span', 'body');
+  if (n.text) body.append(mk('span', 'txt' + (n.text.length <= 12 ? ' short' : ''), n.text));
+  if (IMG_RE.test(n.img || '')) {
+    const f = mk('span', 'photo' + (sticker(n.img) ? ' sticker' : '')), im = mk('img'); im.src = n.img; im.alt = n.text ? '' : '사진 의견'; f.append(im); body.append(f);
+    if (n.text) card.classList.add('both');
+  }
+  card.append(body, mk('span', 'from', 'From. 익명'));
+  if (n.reply) card.append(mk('span', 'slip', n.reply));
   el.append(card);
-  el.insertAdjacentHTML('beforeend', '<svg class="loop" viewBox="0 0 60 110" aria-hidden="true"><use href="#ringPath"/></svg>');
+  el.insertAdjacentHTML('beforeend', '<svg class="pin" aria-hidden="true"><use href="#pin"/></svg>');
   el.onclick = () => openView(n.id);
   if (seen && !old && !seen.has(n.id)) { el.classList.add('new'); el.addEventListener('animationend', () => el.classList.remove('new'), { once: true }); }
   els.set(n.id, { key, el });
@@ -103,8 +123,8 @@ function cardEl(n) {
 const TILT = [[0.052, 0], [0.01, 0.018], [0, 0.046], [0.02, 0.006]];
 function layout() {
   const board = $('board'), W = document.documentElement.clientWidth, small = W <= 560;
-  const pad = small ? 14 : Math.max(24, W * 0.022), gap = small ? 14 : 38;
-  const cw = small ? (W - pad * 2 - gap) / 2 : W < 1000 ? 210 : 236;
+  const pad = small ? 14 : Math.max(24, W * 0.022), gap = small ? 14 : 34;
+  const cw = small ? (W - pad * 2 - gap) / 2 : W < 1000 ? 220 : 244;
   const per = Math.max(2, Math.floor((W - pad * 2 + gap) / (cw + gap)));
   const slot = (W - pad * 2) / per;
   board.style.setProperty('--cw', cw + 'px');
@@ -116,12 +136,12 @@ function layout() {
   let total = 0; const room = Math.max(320, innerHeight - board.offsetTop - 60);
   for (let r = 0; r * per < notes.length || total < room; r++) {
     const list = notes.slice(r * per, r * per + per), row = mk('div', 'row'), [a, b] = TILT[r % TILT.length];
-    const y0 = 26 + a * amp, y1 = 26 + b * amp;
+    const y0 = 50 + a * amp, y1 = 50 + b * amp;
     const y = (x) => { const t = x / W; return y0 + (y1 - y0) * t + 4 * sag * t * (1 - t); };
     const d = `M-12 ${y(-12)} Q${W / 2} ${(y0 + y1) / 2 + 2 * sag} ${W + 12} ${y(W + 12)}`;
-    row.innerHTML = `<svg class="rope" height="10" aria-hidden="true"><path d="${d}" stroke="#2b1605" stroke-width="7.5"/><path d="${d}" stroke="#7a4d22" stroke-width="5"/><path d="${d}" stroke="#bd8f58" stroke-width="3.4" stroke-dasharray="2.5 6.5"/></svg>`;
+    row.innerHTML = `<svg class="rope" height="10" aria-hidden="true"><path d="${d}" stroke="#3a2512" stroke-width="5.6"/><path d="${d}" stroke="#9a7347" stroke-width="4"/><path d="${d}" stroke="#d9b886" stroke-width="2.6" stroke-dasharray="3 3.4" opacity=".75"/></svg>`;
     board.append(row);
-    let bottom = small ? 190 : 240;
+    let bottom = small ? 230 : 280;
     list.forEach((n, i) => {
       const el = cardEl(n), jig = small ? 0 : ((hash(n.id + 'x') % 100) / 100 - 0.5) * Math.min(26, slot - cw);
       const x = pad + slot * (i + 0.5) + jig, top = y(x);
@@ -135,6 +155,7 @@ function layout() {
 let lastW = 0;
 addEventListener('resize', () => { const w = document.documentElement.clientWidth; if (w !== lastW) { lastW = w; layout(); } });
 document.fonts?.ready.then(() => layout());
+document.fonts?.addEventListener?.('loadingdone', () => layout()); // 한글 글꼴은 처음 쓸 때 글자 묶음별로 받는다
 
 function watchNotes() {
   const old = unNotes;
@@ -156,12 +177,12 @@ for (const d of document.querySelectorAll('.dlg')) {
   d.addEventListener('pointerdown', (e) => { down = e.target === d; });
   d.addEventListener('click', (e) => { if ((e.target === d && down) || e.target.closest('[data-close]')) d.close(); });
 }
-const paper = (dlg, cls) => { dlg.querySelector('.big').className = 'big ' + cls; };
+const today = () => dateOf({});
 
 // 쓰기: 닫아도 쓰던 글은 남아 있다
 function fitText() { const t = $('wText'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
 function paintWrite() {
-  $('wPic').hidden = !wImg; if (wImg) $('wImg').src = wImg; else $('wImg').removeAttribute('src');
+  $('wPic').hidden = $('wPicX').hidden = !wImg; $('wPic').className = 'photo' + (wImg && sticker(wImg) ? ' sticker' : ''); if (wImg) $('wImg').src = wImg; else $('wImg').removeAttribute('src');
   const n = $('wText').value.length;
   $('wCnt').textContent = n ? `${n} / 300` : '';
   $('wGo').disabled = !store || (!$('wText').value.trim() && !wImg);
@@ -169,7 +190,7 @@ function paintWrite() {
 }
 function openWrite() {
   if (!$('wText').value && !wImg) { const last = notes[0]?.c; do wColor = Math.floor(Math.random() * COLORS); while (wColor === last); }
-  paper($('write'), 'c' + wColor);
+  $('wPaper').className = 'paper ' + kind('w' + wColor, wColor); postage($('wPaper').querySelector('.post'), today());
   $('write').showModal(); paintWrite(); $('wText').focus();
 }
 $('wText').oninput = paintWrite;
@@ -198,9 +219,9 @@ $('wForm').onsubmit = async (e) => {
 let delT = 0;
 function paintView() {
   const n = notes.find((x) => x.id === viewId); if (!n) return;
-  paper($('view'), colorOf(n));
+  $('vPaper').className = 'paper ' + kind(n.id, colorOf(n)); postage($('vPaper').querySelector('.post'), dateOf(n));
   const img = IMG_RE.test(n.img || '');
-  $('vPic').hidden = !img; if (img) $('vImg').src = n.img;
+  $('vPic').hidden = !img; $('vPic').className = 'photo' + (img && sticker(n.img) ? ' sticker' : ''); if (img) $('vImg').src = n.img;
   $('vText').textContent = n.text || '';
   $('vReply').textContent = n.reply || ''; $('vReply').hidden = !n.reply;
   $('vOwn').hidden = !owner;
@@ -209,7 +230,7 @@ const resetDel = () => { clearTimeout(delT); $('vDel').textContent = '지우기'
 function openView(id) {
   viewId = id; paintView(); resetDel();
   $('vIn').value = notes.find((x) => x.id === id)?.reply || '';
-  $('view').showModal(); $('view').querySelector('.x').focus({ focusVisible: false });
+  $('view').showModal(); $('vX').focus({ focusVisible: false });
 }
 $('view').addEventListener('close', () => { viewId = ''; });
 $('vOwn').onsubmit = async (e) => {
@@ -226,7 +247,7 @@ $('vDel').onclick = async () => {
 /* ───────── 시작 ───────── */
 async function boot() {
   if (!base) {
-    document.querySelector('.top').remove(); $('bg').style.backgroundImage = 'url("/bg.jpg")'; $('bg').classList.add('on');
+    document.querySelector('.who').remove(); $('bg').style.backgroundImage = 'url("/img/bg.jpg")'; $('bg').classList.add('on');
     const p = mk('p', 'lost', '아직 없는 페이지예요'); $('board').replaceWith(p); return;
   }
   if (location.pathname === '/login') {
@@ -234,7 +255,7 @@ async function boot() {
     const to = location.origin + '/user/eunupark';
     (live ? await import('https://auth.eunupark.com/client.js').then((m) => m.goLogin(to)) : (location.href = to + '?owner')); return;
   }
-  createFab(openWrite, { label: '의견 남기기', id: 'fab' }).classList.add('fab');
+  createFab(openWrite, { label: '의견 남기기', id: 'fab' });
   $('name').textContent = '\u00a0'; layout();
   // 프로필을 받기 전에는 기본 사진을 잠깐 보였다 바꾸지 않는다. 오래 걸리면 기본 모습으로.
   let got = false; const show = () => { got = true; paintPage(); };
