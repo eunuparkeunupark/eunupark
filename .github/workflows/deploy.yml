@@ -45,6 +45,14 @@ jobs:
           apps=$(echo $apps)
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
           echo "Apps to deploy: ${apps:-(none)}"
+      # EP World 는 모듈 100여 개를 묶어 올린다(apps/world/tools/build.mjs). 실패하면 원본으로 되돌려 묶지 않은 채 배포한다.
+      - name: Bundle world
+        if: contains(format(' {0} ', steps.pick.outputs.apps), ' world ')
+        run: |
+          if ! node apps/world/tools/build.mjs --inplace; then
+            echo "::warning::world 묶기 실패: 묶지 않은 채 배포"
+            git checkout -- apps/world && rm -rf apps/world/b
+          fi
       - name: Deploy
         if: steps.pick.outputs.apps != ''
         env:
