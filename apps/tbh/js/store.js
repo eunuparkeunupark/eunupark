@@ -27,18 +27,18 @@ export async function fireStore(handle) {
     savePage: (d) => F.setDoc(page, { name: d.name, photo: d.photo, bg: d.bg, updatedAt: F.serverTimestamp() }),
     reply: (id, reply) => F.updateDoc(note(id), { reply }),
     remove: (id) => F.deleteDoc(note(id)),
-    // 주인인지: 지금은 페이지가 관리자(eunupark) 것 하나뿐이라 SSO 세션의 admin 으로 본다. 규칙의 tbhOwner() 가 실제로 막는다.
-    async owner() {
+    // 지금 로그인한 사람 { user, mine } | null(로그아웃) | undefined(서버 장애라 모름). mine = 이 페이지 주인: 지금은 페이지가 관리자(eunupark) 것 하나뿐이라 SSO 세션의 admin 으로 본다. 규칙의 tbhOwner() 가 실제로 막는다.
+    async session() {
       const s = await (await client()).fetchSession(AUTH);
       const mine = !!(s.user && s.user.admin);
-      if (!mine && !flagged()) return false; // 일반 방문자는 Firebase 로그인 모듈을 받지도 않는다
+      if (!mine && !flagged()) return s.error ? undefined : s.user ? { user: s.user, mine } : null; // 일반 방문자는 Firebase 로그인 모듈을 받지도 않는다
       const A = await import(`${FB}/firebase-auth.js`), auth = A.getAuth(app);
       await auth.authStateReady();
-      if (s.error) return auth.currentUser ? { name: '' } : false; // 서버 장애는 로그아웃이 아니다
-      if (!mine) { await A.signOut(auth); flag(false); return false; }
+      if (s.error) return auth.currentUser ? { user: { name: '' }, mine: true } : undefined; // 서버 장애는 로그아웃이 아니다
+      if (!mine) { await A.signOut(auth); flag(false); return s.user ? { user: s.user, mine } : null; }
       if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
       flag(true);
-      return s.user;
+      return { user: s.user, mine };
     },
     async logout() { await (await client()).logout({ authOrigin: AUTH }); },
     async login(to) { (await client()).goLogin(to, AUTH); },
@@ -58,7 +58,7 @@ export function localStore(handle) {
     savePage: (d) => put((s) => { s.page = d; }),
     reply: (id, reply) => put((s) => { s.notes.find((n) => n.id === id).reply = reply; }),
     remove: (id) => put((s) => { s.notes = s.notes.filter((n) => n.id !== id); }),
-    owner: async () => new URLSearchParams(location.search).has('owner') && { name: 'Eunu Park' },
+    session: async () => (new URLSearchParams(location.search).has('owner') ? { user: { name: 'Eunu Park' }, mine: true } : null),
     logout: async () => { history.replaceState(null, '', location.pathname); },
     login: async (to) => { location.href = to + '?owner'; },
   };

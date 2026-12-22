@@ -50,10 +50,16 @@ function setEditing(on) {
   if (on) $('nameIn').value = page?.name || base.name;
   paintPage(); layout();
 }
-function setOwner(v) {
-  if (v && !owner) mountProfile($('account'), { user: v, onSignOut: async () => { try { await store.logout(); } catch {} location.reload(); } });
-  owner = !!v; $('edit').hidden = $('account').hidden = !v; if (!v && editing) setEditing(false); if (viewId) paintView();
+let who = null; // 아바타를 그려 둔 사람
+function setSession(v) {
+  if (v === undefined) return; // 인증 서버 장애: 지금 상태 그대로
+  const key = v ? v.user.uid || 'me' : '';
+  if (v && key !== who) mountProfile($('account'), { user: v.user, onSignOut: async () => { try { await store.logout(); } catch {} location.reload(); } });
+  who = key; owner = !!v?.mine;
+  $('login').hidden = !!v; $('account').hidden = !v; $('edit').hidden = !owner;
+  if (!owner && editing) setEditing(false); if (viewId) paintView();
 }
+$('login').onclick = () => store.login(location.origin + location.pathname);
 
 $('edit').onclick = () => setEditing(true);
 $('cancel').onclick = () => setEditing(false);
@@ -239,7 +245,7 @@ async function boot() {
     const p = mk('p', 'lost', '아직 없는 페이지예요'); $('board').replaceWith(p); return;
   }
   if (location.pathname === '/login') {
-    // 주인이 로그인하는 길(화면에는 버튼이 없다)
+    // 바로 로그인하러 가는 주소(화면의 로그인 버튼과 같다)
     const to = location.origin + '/user/eunupark';
     (live ? await import('https://auth.eunupark.com/client.js').then((m) => m.goLogin(to)) : (location.href = to + '?owner')); return;
   }
@@ -252,7 +258,7 @@ async function boot() {
   catch (e) { console.warn('tbh: store', e); show(); toast('연결하지 못했어요. 새로고침해 주세요'); return; }
   store.watchPage((p) => { page = p; show(); }, (e) => { console.warn('tbh: page', e); show(); });
   watchNotes();
-  const check = async () => { try { setOwner(await store.owner()); } catch (e) { console.warn('tbh: owner', e); } };
+  const check = async () => { try { setSession(await store.session()); } catch (e) { console.warn('tbh: session', e); } };
   await check();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !editing) check(); });
 }

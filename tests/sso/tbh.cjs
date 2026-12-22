@@ -85,7 +85,7 @@ const vis = (page, s) => page.locator(s).isVisible();
   { const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const { page, errors, libs } = await setup(ctx, { session: { value: { user: null } }, authDown: {} });
     await page.goto(base + '/user/eunupark'); await page.waitForTimeout(1500);
-    rec('T1 비로그인: 공유만 보이고 수정 없음, 의견 없으면 카드도 없음, Firebase 로그인 모듈을 안 받음', await vis(page, '#share') && !(await vis(page, '#account')) && !(await vis(page, '#edit')) && await page.locator('.hang').count() === 0 && await page.locator('.rope').count() > 0 && await page.textContent('#name') === 'Eunu Park' && !libs.includes('firebase-auth.js') && !errors.length, { libs, errors });
+    rec('T1 비로그인: 공유 + 로그인 버튼, 수정 없음, 의견 없으면 카드도 없음, Firebase 로그인 모듈을 안 받음', await vis(page, '#share') && await vis(page, '#login') && !(await vis(page, '#account')) && !(await vis(page, '#edit')) && await page.locator('.hang').count() === 0 && await page.locator('.rope').count() > 0 && await page.textContent('#name') === 'Eunu Park' && !libs.includes('firebase-auth.js') && !errors.length, { libs, errors });
     await shot(page, 'tbh-empty');
     await page.click('#fab'); await page.waitForTimeout(700); await shot(page, 'tbh-write');
     const dis = await page.isDisabled('#wGo');
@@ -104,7 +104,7 @@ const vis = (page, s) => page.locator(s).isVisible();
   { const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const session = { value: OWNER }, authDown = {};
     const { page, errors } = await setup(ctx, { session, authDown, seed });
     await page.goto(base + '/user/eunupark'); await page.waitForTimeout(1500);
-    rec('T6 주인: 커스텀 토큰 로그인, 공유 + 수정', await vis(page, '#edit') && await vis(page, '#share') && await avatarInitial(page) === '박' && (await page.evaluate(() => window.__fb.calls)).includes('customToken:CT'), errors);
+    rec('T6 주인: 커스텀 토큰 로그인, 공유 + 수정, 로그인 버튼 없음', !(await vis(page, '#login')) && await vis(page, '#edit') && await vis(page, '#share') && await avatarInitial(page) === '박' && (await page.evaluate(() => window.__fb.calls)).includes('customToken:CT'), errors);
     await shot(page, 'tbh-owner');
     await page.click('#edit'); await page.fill('#nameIn', '은우');
     for (const b of ['#face', '#bgBtn']) { const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(b)]); await fc.setFiles(await png(page, 900, 600)); await page.waitForTimeout(700); }
@@ -120,7 +120,9 @@ const vis = (page, s) => page.locator(s).isVisible();
     authDown.value = true; await page.reload(); await page.waitForTimeout(1500); const keep = await vis(page, '#edit');
     authDown.value = false; session.value = { user: null }; await page.reload(); await page.waitForTimeout(1500);
     rec('T9 인증 서버 장애면 주인 그대로, 로그아웃하면 수정 사라지고 signOut', keep && !(await vis(page, '#edit')) && (await page.evaluate(() => window.__fb.calls)).includes('signOut'), { keep });
-    session.value = OTHER; await page.reload(); await page.waitForTimeout(1200); rec('T10 다른 사람으로 로그인해도 수정 없음', !(await vis(page, '#edit')) && await vis(page, '#share'));
+    session.value = OTHER; await page.reload(); await page.waitForTimeout(1200); await page.locator('.hang').first().click(); rec('T10 다른 사람으로 로그인하면 아바타만, 수정·지우기 없음', !(await vis(page, '#edit')) && !(await vis(page, '#login')) && await avatarInitial(page) === '손' && await vis(page, '#view') && !(await vis(page, '#vDel')) && await vis(page, '#share'));
+    session.value = { user: null }; await page.reload(); await page.waitForTimeout(1200); await page.setViewportSize({ width: 375, height: 667 }); await shot(page, 'tbh-login-m'); await page.setViewportSize({ width: 1440, height: 900 }); await shot(page, 'tbh-login');
+    await page.click('#login'); await page.waitForURL(/auth\.eunupark\.com\/login/); rec('T13 로그인 버튼 → 로그인 뒤 이 페이지로', decodeURIComponent(page.url()).endsWith('return=' + base + '/user/eunupark'), page.url());
     await page.goto(base + '/login'); await page.waitForURL(/auth\.eunupark\.com\/login/); rec('T11 /login → 로그인 뒤 내 페이지로', decodeURIComponent(page.url()).endsWith('return=' + base + '/user/eunupark'), page.url());
     await page.goto(base + '/user/nobody'); await page.waitForTimeout(500); rec('T12 없는 페이지 안내', /없는 페이지/.test(await page.textContent('body')) && !(await page.locator('#fab').count()));
     await ctx.close(); }
