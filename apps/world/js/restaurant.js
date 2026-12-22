@@ -20,6 +20,7 @@ import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
 import { offer, withdraw } from './lightpool.js';
 import { lotMid } from './lots.js';
+import { roomSeen } from './bkit.js';
 
 export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
 export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
@@ -700,7 +701,8 @@ export function buildRestaurant(statics, scene) {
   out.inside = (x, z) => { const L = toL(x, z); return L.lz < -0.6 && L.lz > -D && Math.abs(L.lx) < W; };
   out.camBox = (x, z) => out.inside(x, z) ? { ...rectW(-(W - 0.65), W - 0.65, -(D - 0.6), -0.8), ceil: CEIL - 0.5 } : null;
   let near = true, ft = 0;
-  out.showNear = (cx, cz) => { const d = Math.hypot(cx - RS.x, cz - (RS.Z0 - D / 2)); near = d < 45; room.visible = d < (Q.view ? Math.min(Q.view, 100) : 160); };
+  const BOX = rectW(-W, W, -D, 0);
+  out.showNear = (cx, cz) => { const d = Math.hypot(cx - RS.x, cz - (RS.Z0 - D / 2)); near = d < 45; room.visible = roomSeen(BOX, cx, cz, d < (Q.view ? Math.min(Q.view, 100) : 160), 50); };
   // 요리사: Date.now() 9초 걸음마다 다음 자리로(걸어가서 젓기·썰기·접시 올리기)
   const SPOT = CHEF_SPOTS;
   function chefTick(dt, now) {

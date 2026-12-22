@@ -6,7 +6,7 @@
 //   B 초 탑승 대기(이때만 타고 내림, "출발까지 N초") → RUN 초 운행 → 끝나면 모두 출구로. 아무도 없으면 멈춘 자세.
 import * as THREE from 'three';
 import { mergeGeometries as mergeGeos } from 'three/addons/BufferGeometryUtils.js';
-import { mk } from './gfx.js';
+import { mk, splitAllStill } from './gfx.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { M, tex } from './bkit.js';
@@ -35,12 +35,12 @@ export function buildAmuse(statics, scene0) {
   {
     const W = AM.x1 - AM.x0, H = AM.z1 - AM.z0, pts = [], c = new THREE.Path(); rrPath(c, AM.x0 + 0.4, AM.z0 + 0.4, AM.x1 - 0.4, AM.z1 - 0.4, AM.r - 0.4);
     for (const q of c.getSpacedPoints(Math.round(((W + H) * 2) / 2.6))) { if (q.x < AM.x0 + 1 && Math.abs(q.y) < PASS + 1) continue; pts.push(q); }
-    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 1.2, 8), m.white, pts.length), cm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 10, 8), m.red, pts.length), mt = new THREE.Matrix4();
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 1.2, 8), m.white, pts.length), cm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, Q.touch ? 6 : 10, Q.touch ? 5 : 8), m.red, pts.length), mt = new THREE.Matrix4();
     pts.forEach((q, i) => { mt.makeTranslation(q.x, 0.6, q.y); pm.setMatrixAt(i, mt); mt.makeTranslation(q.x, 1.25, q.y); cm.setMatrixAt(i, mt); });
-    pm.castShadow = true; pm.name = 'live-fence'; cm.name = 'live-fencecap'; scene.add(pm, cm);
+    pm.castShadow = true; pm.name = 'live-fence'; cm.name = 'live-fencecap'; pm.userData.still = cm.userData.still = true; scene.add(pm, cm);
     const rails = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6).translate(0, 0.5, 0), m.white, pts.length * 2); let ri = 0; const q = new THREE.Quaternion(), d = V(0, 0, 0);
     for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(a.x - b.x, a.y - b.y); if (L > 4) continue; d.set(b.x - a.x, 0, b.y - a.y).normalize(); q.setFromUnitVectors(V(0, 1, 0), d); for (const y of [0.45, 1.05]) { mt.compose(V(a.x, y, a.y), q, V(1, L, 1)); rails.setMatrixAt(ri++, mt); } }
-    rails.count = ri; rails.name = 'live-rails'; scene.add(rails);
+    rails.count = ri; rails.name = 'live-rails'; rails.userData.still = true; scene.add(rails);
   }
 
   // ── 입구: 파란 탑 둘 + 아치 + 양면 간판 WORLD WORLD(검정 WORLD + 초록 리본 흰 WORLD, EP 배너 모양) + 매표소 넷·회전문 ──
@@ -398,7 +398,7 @@ export function buildAmuse(statics, scene0) {
   {
     const bx = new THREE.Box3(), wp = V(0, 0, 0), bs = new THREE.Sphere(), VIEW = Q.view || 300;
     for (const o of [...scene.children]) {
-      if (o.isLight || o.userData.noCull) continue; // 인스턴스(열차·곤돌라·배)는 자리 물체가 숨으면 알아서 0 크기
+      if (o.isLight || o.userData.noCull || o.userData.still) continue; // 인스턴스(열차·곤돌라·배)는 자리 물체가 숨으면 알아서 0 크기
       let light = false; o.traverse((q) => { if (q.isLight) light = true; }); if (light) continue;
       o.updateMatrixWorld(true); bx.setFromObject(o); if (bx.isEmpty()) continue; bx.getBoundingSphere(bs);
       if (bs.radius > 70) continue; // 선로·울타리 같은 큰 것
@@ -406,6 +406,7 @@ export function buildAmuse(statics, scene0) {
       culls.push({ w, o, off: bs.center.clone().sub(o.getWorldPosition(wp)), r: bs.radius, lim: VIEW + bs.radius + (bs.radius > 20 ? 120 : 0) });
     }
   }
+  splitAllStill(scene); // 울타리·선로·받침을 칸으로 쪼개 안개 너머·등 뒤는 안 그린다(main 이 streamer.add 로 등록)
   let cullT = 1;
   const cullTick = (cam, dt) => {
     if ((cullT += dt) < 0.3) return; cullT = 0;

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { PARK } from './map.js';
 import { flatten } from './aquarium.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, textTex, frame, rng, rbox } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, frame, rng, rbox, roomSeen } from './bkit.js';
 import { NOW } from './daytime.js';
 
 const W = 14, D = 46, H = 7.5, DOOR = 1.3, LI = 0.03, WX0 = 3.8, WX1 = 11.4, WY0 = 0.72, WY1 = 3.38; // WX·WY: 앞 큰 창 구멍 // LI: 겉벽을 구획 경계 안쪽으로(옆 건물과 같은 평면 겹침 방지)
@@ -308,7 +308,7 @@ export function buildBowling(statics, scene) {
   const out = { seats: inn.seats, colliders: [...inn.colliders, ...ex.posts.map((p) => ({ ...Fm.toW(p.x, p.z), r: p.r }))], rects: [...Fm.wallRects(), ...inn.rects], labels: [{ n: '볼링장', ...Fm.toW(0, -D / 2) }], rooms: [room] };
   out.clampWalk = Fm.clampWalk; out.inside = Fm.inside; out.camBox = Fm.camBox; out.Fm = Fm; out.lanes = lanes; out.balls = balls; out.lcol = inn.lcol; out.lbox = inn.lbox; out.pads = pads; out.arrow = arrow;
   let vis = true;
-  out.showNear = (cx, cz) => { vis = Math.hypot(cx - BW.x, cz - (BW.Z0 - D / 2)) < 90; room.visible = vis; for (const b of balls) b.mesh.visible = vis && b.mesh.visible; };
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - BW.x, cz - (BW.Z0 - D / 2)) < 90, 40); room.visible = vis; for (const b of balls) b.mesh.visible = vis && b.mesh.visible; };
   out.near = () => vis;
   let open = 0;
   out.update = (t, dt, P) => {

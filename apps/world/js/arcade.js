@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { flatten } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen } from './bkit.js';
 import { makeAvatar } from './avatar.js';
 import { NOW } from './daytime.js';
 import { DOLL_KEYS, TOY_KEYS, TOY_ODDS, TOYS, DOLLS, dollMesh, toyMesh } from './prizes.js';
@@ -369,7 +369,7 @@ export function buildArcade(statics, scene) {
   out.ground = (x, z) => { for (const m of mach) if (m.plat && x > m.plat.x0 && x < m.plat.x1 && z > m.plat.z0 && z < m.plat.z1) return 0.15; return 0; };
   out.near = (x, z) => Math.hypot(x - (AR.x - D / 2), z - AR.Z0) < 26;
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85; room.visible = vis; staff.g.visible = vis; };
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (AR.x - D / 2), cz - AR.Z0) < 85, 40); room.visible = vis; staff.g.visible = vis; };
   out.vis = () => vis;
   out.staffHead = (o) => staff.head.getWorldPosition(o); out.staffShown = () => vis;
   out.say = null; let greetAt = 0, waveT = 0;

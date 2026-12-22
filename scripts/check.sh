@@ -26,6 +26,7 @@ done
 # ES 모듈은 --input-type=module 로(파일 경로로 주면 export 가 있는 파일의 문법 오류를 놓친다)
 for f in apps/studio/video/js/*.js apps/studio/music/js/*.js apps/studio/photo/js/*.js apps/studio/house/js/*.js apps/group/js/*.js apps/chill/js/*.js apps/tbh/js/*.js apps/chill/js/*/*.js apps/world/js/*.js apps/world/js/*/*.js apps/lightworld/js/*.js; do node --check --input-type=module < "$f" 2>/dev/null || bad "문법 오류: $f"; done
 node apps/world/tools/make-preload.mjs --check >/dev/null 2>&1 || bad "apps/world/index.html modulepreload 목록이 최신이 아님: node apps/world/tools/make-preload.mjs"
+node apps/world/tools/bake-people.cjs --check >/dev/null 2>&1 || bad "apps/world/data/people.bin 이 옷·머리 소스보다 옛것: node apps/world/tools/bake-people.cjs"
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
 for f in apps/invest/lib/*.js apps/invest/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"

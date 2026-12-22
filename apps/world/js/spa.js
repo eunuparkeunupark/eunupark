@@ -12,7 +12,7 @@ import { PARK } from './map.js';
 import { flatten } from './aquarium.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, glowTex, rbox, roomSeen } from './bkit.js';
 import { fontTex } from './rides.js';
 import { makeAvatar } from './avatar.js';
 import { NOW } from './daytime.js';
@@ -769,7 +769,7 @@ function martInside(G, m, rm, K) {
   for (let i = 0; i < 3; i++) box(G, 2 * hw - 1.4, 0.04, 0.35, M('#ffffff', { emissive: '#ffffff', ei: 1.0 }), 0, ROOM.ch - 0.03, 1.0 + i * 1.8);
   // 상품은 InstancedMesh 몇 개로: 포장 상자·봉지·병·캔·컵(인스턴스 색 + 공용 라벨 텍스처 = 브랜드처럼 보이는 띠·글자 줄)
   const lab = tex(128, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, h * 0.34, w, h * 0.3); x.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 3; i++) x.fillRect(w * 0.18, h * 0.4 + i * 9, w * (0.64 - i * 0.14), 5); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(w * 0.08, 0, w * 0.06, h); });
-  const PK = { box: [new THREE.BoxGeometry(1, 1, 1), 0.55], bag: [(() => { const gq = new THREE.BoxGeometry(1, 1, 0.3, 6, 8, 1), pp = gq.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), k = (1 - 4 * x * x * 0.6) * (1 - 4 * y * y); pp.setZ(i, pp.getZ(i) * (0.25 + 2.2 * Math.max(0, k))); } gq.computeVertexNormals(); return gq; })(), 0.35], bot: [(() => { const pts = [[0, 0], [0.5, 0], [0.5, 0.62], [0.38, 0.74], [0.18, 0.82], [0.18, 1], [0, 1]].map(([px, py]) => new THREE.Vector2(px, py)); return new THREE.LatheGeometry(pts, 12); })(), 0.15], can: [new THREE.CylinderGeometry(0.5, 0.5, 1, 14).translate(0, 0.5, 0), 0.25], cup: [new THREE.CylinderGeometry(0.5, 0.38, 1, 14).translate(0, 0.5, 0), 0.5] };
+  const PK = { box: [new THREE.BoxGeometry(1, 1, 1), 0.55], bag: [(() => { const gq = new THREE.BoxGeometry(1, 1, 0.3, Q.touch ? 4 : 6, Q.touch ? 4 : 8, 1), pp = gq.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), k = (1 - 4 * x * x * 0.6) * (1 - 4 * y * y); pp.setZ(i, pp.getZ(i) * (0.25 + 2.2 * Math.max(0, k))); } gq.computeVertexNormals(); return gq; })(), 0.35], bot: [(() => { const pts = [[0, 0], [0.5, 0], [0.5, 0.62], [0.38, 0.74], [0.18, 0.82], [0.18, 1], [0, 1]].map(([px, py]) => new THREE.Vector2(px, py)); return new THREE.LatheGeometry(pts, Q.touch ? 7 : 12); })(), 0.15], can: [new THREE.CylinderGeometry(0.5, 0.5, 1, Q.touch ? 9 : 14).translate(0, 0.5, 0), 0.25], cup: [new THREE.CylinderGeometry(0.5, 0.38, 1, Q.touch ? 10 : 14).translate(0, 0.5, 0), 0.5] };
   PK.box[0].translate(0, 0.5, 0); PK.bag[0].translate(0, 0.5, 0);
   const inst = { box: [], bag: [], bot: [], can: [], cup: [] }, rr = rng(52);
   const PAL = { snack: ['#e53935', '#fdd835', '#fb8c00', '#1e88e5', '#8e24aa', '#43a047', '#d81b60'], drink: ['#e53935', '#29b6f6', '#66bb6a', '#ffca28', '#ab47bc', '#ff7043', '#eceff1', '#26a69a'], ramen: ['#c62828', '#f57c00', '#2e7d32', '#ad1457'] };
@@ -1012,7 +1012,7 @@ export function buildSpa(statics, scene) {
   let dryT = 0, drySide = 0;
   out.dry = (t) => { dryT = 2.2; drySide = t.side; };
   out.hint = (t) => t.kind === 'buy' ? `Click  ${t.name} 사기 (${t.price}원)` : ({ rack: 'Click  사우나복 + 양머리', dryer: 'Click  드라이기로 말리기', soap: 'Click  비누칠하기', shower: 'Click  샤워기 틀기' })[t.kind];
-  out.showNear = (cx, cz) => { const v = Math.hypot(cx - SPA.x, cz - (SPA.Z0 - D / 2)) < 110; room.visible = v; staff.g.visible = v; clerk.g.visible = v; };
+  out.showNear = (cx, cz) => { const v = roomSeen(Fm.box, cx, cz, Math.hypot(cx - SPA.x, cz - (SPA.Z0 - D / 2)) < 110); room.visible = v; staff.g.visible = v; clerk.g.visible = v; };
   out.clerkHead = (o) => clerk.head.getWorldPosition(o);
   out.staffHead = (o) => staff.head.getWorldPosition(o);
   out.staffShown = () => room.visible;

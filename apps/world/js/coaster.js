@@ -3,6 +3,7 @@
 // 사람이 탔을 때만 운행: amuse.js 가 넘기는 세션 시작 t0 로 B 초 탑승 대기 → RUN 초 한 바퀴 → 역 자리로 정확히 돌아옴.
 import * as THREE from 'three';
 import { mk } from './gfx.js';
+import { Q } from './quality.js';
 import { NOW } from './daytime.js';
 import { M, tex } from './bkit.js';
 import { flumeSpeeds3, rideSpeeds, LANE, FLUME } from './coasterpath.js';
@@ -61,10 +62,11 @@ function runsOf(n, pred) {
   return runs;
 }
 const onPath = (x, z) => amSurface(x, z) === 'stone';
+const FARV = Q.fogFar; // 선로·받침은 칸으로 쪼개되(gfx.js splitStill) 안개에 완전히 묻히는 곳까지는 보인다
 const instBoxes = (scene, geo, mat, list, name) => { // list: [{p, q}]
   const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), mt = new THREE.Matrix4(), one = V(1, 1, 1);
   list.forEach((o, i) => { mt.compose(o.p, o.q, o.s || one); im.setMatrixAt(i, mt); });
-  im.count = list.length; im.castShadow = true; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); scene.add(im); return im;
+  im.count = list.length; im.castShadow = true; im.receiveShadow = true; im.name = name; im.userData.still = true; im.userData.far = FARV; im.computeBoundingSphere(); scene.add(im); return im;
 };
 
 // ──────────────── 롤러코스터 둘(같은 빌더) ────────────────
@@ -94,9 +96,9 @@ function makeCoaster(add, scene, o) {
   // ── 트랙: 레일 둘·상자 등뼈·침목·받침살 ──
   const railM = M(o.rail, { rough: 0.3, metal: 0.55, side: THREE.DoubleSide }), spineM = M(o.spine, { rough: 0.4, metal: 0.4, side: THREE.DoubleSide });
   const Rn = R.map((r) => r.clone().negate());
-  for (const s of [-0.62, 0.62]) { const cs = C.map((c, i) => c.clone().addScaledVector(R[i], s)); const g = new THREE.Mesh(sweep(cs, R, U, circle(0.085, 8), true, true), railM); g.castShadow = true; g.name = 'live-rail'; scene.add(g); }
+  for (const s of [-0.62, 0.62]) { const cs = C.map((c, i) => c.clone().addScaledVector(R[i], s)); const g = new THREE.Mesh(sweep(cs, R, U, circle(0.085, 8), true, true), railM); g.castShadow = true; g.name = 'live-rail'; g.userData.still = true; g.userData.far = FARV; scene.add(g); }
   const sp = C.map((c, i) => c.clone().addScaledVector(U[i], -0.58));
-  { const g = new THREE.Mesh(sweep(sp, R, U, [[-0.24, -0.28], [0.24, -0.28], [0.24, 0.28], [-0.24, 0.28]], true, true), spineM); g.castShadow = true; g.receiveShadow = true; g.name = 'live-spine'; scene.add(g); }
+  { const g = new THREE.Mesh(sweep(sp, R, U, [[-0.24, -0.28], [0.24, -0.28], [0.24, 0.28], [-0.24, 0.28]], true, true), spineM); g.castShadow = true; g.receiveShadow = true; g.name = 'live-spine'; g.userData.still = true; g.userData.far = FARV; scene.add(g); }
   const ties = [], q = new THREE.Quaternion(), mt = new THREE.Matrix4(), step = LOW ? 2 : 1;
   const braceR = new Rods(m.steel, 6);
   for (let i = 0; i < n; i += step) {
@@ -105,7 +107,7 @@ function makeCoaster(add, scene, o) {
     if (i % (step * 2) === 0) for (const s of [-0.6, 0.6]) braceR.add(C[i].clone().addScaledVector(R[i], s).addScaledVector(U[i], -0.08), sp[i].clone().addScaledVector(R[i], s * 0.35), 0.035);
   }
   instBoxes(scene, new THREE.BoxGeometry(1.36, 0.1, 0.12), m.black, ties, 'live-ties');
-  braceR.build(scene, 'live-braces', false);
+  braceR.build(scene, 'live-braces', false, true);
   // LSM 판·브레이크 핀
   const fin = (tag, mat, name) => { const list = []; for (let i = 0; i < n; i++) if (raw[i].tag === tag) { mt.makeBasis(Rn[i], U[i], K.T[i]); list.push({ p: C[i].clone().addScaledVector(U[i], -0.3), q: new THREE.Quaternion().setFromRotationMatrix(mt) }); } instBoxes(scene, new THREE.BoxGeometry(0.05, 0.36, 0.95), mat, list, name); };
   fin('lsm', M('#dfe3e8', { rough: 0.2, metal: 0.9 }), 'live-lsm');
@@ -170,7 +172,7 @@ function makeCoaster(add, scene, o) {
       lat.add(V(bot.x, y, bot.z), bot, 0.14); foot(a.x, a.z, 0.45); foot(b.x, b.z, 0.45);
     }
   }
-  sup.build(scene, 'live-supports'); lat.build(scene, 'live-lattice');
+  sup.build(scene, 'live-supports', true, true); lat.build(scene, 'live-lattice', true, true);
   const footG = new THREE.CylinderGeometry(0.55, 0.65, 0.3, 10); instBoxes(scene, footG, m.conc, feet.map((p) => ({ p: p.clone().setY(0.15), q: new THREE.Quaternion() })), 'live-footings');
   // 낮은 트랙은 걸어서 못 지나간다(뒤집혀 매달린 열차 밑도)
   for (let i = 0; i < n; i += 2) { const c = C[i], low = U[i].y < -0.3 ? P[i].y - 1.6 : c.y; if (low < 2.4 && !inStation(c)) colliders.push({ x: c.x, z: c.z, r: 1.1 }); }

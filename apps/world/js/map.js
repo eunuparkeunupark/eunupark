@@ -424,7 +424,7 @@ export function buildMap(scene) {
       for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; if (!isGate(x, z)) pts.push([x, z]); }
       const ib = new THREE.InstancedMesh(bar, rail, pts.length), it = new THREE.InstancedMesh(tip, rail, pts.length), M = new THREE.Matrix4();
       pts.forEach(([x, z], i) => { ib.setMatrixAt(i, M.makeTranslation(x, 0.75, z)); it.setMatrixAt(i, M.makeTranslation(x, 1.55, z)); });
-      ib.castShadow = it.castShadow = true; ib.receiveShadow = true; live(ib); live(it);
+      ib.castShadow = it.castShadow = true; ib.receiveShadow = true; ib.userData.still = it.userData.still = true; add(ib); add(it); // bake 가 칸으로 쪼갬(gfx.js splitStill): 등 뒤·먼 울타리는 안 그린다
       for (const y of [0.18, 1.32]) {
         let s = 0; const segs = [];
         for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; if (isGate(x, z) || i === n) { if (i - s > 1) segs.push([s, i - 1]); s = i + 1; } }

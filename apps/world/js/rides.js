@@ -6,7 +6,7 @@
 // Date.now() 로만 정하니 모두에게 같다.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { mk } from './gfx.js';
+import { mk, plainKey, plainMat, fuse } from './gfx.js';
 import { Q } from './quality.js';
 import { NOW } from './daytime.js';
 import { M, tex, glowTex } from './bkit.js';
@@ -58,7 +58,7 @@ export const nightK = () => 0.3 + 0.7 * NOW.lamp;
 // 웹 글꼴이 늦게 오면 다시 그린다
 export function fontTex(w, h, draw, font = '700 100px Outfit') {
   const t = tex(w, h, draw);
-  if (document.fonts) document.fonts.load(font).then(() => { const c = t.image, x = c.getContext('2d'); x.clearRect(0, 0, w, h); draw(x, w, h); t.needsUpdate = true; }).catch(() => {});
+  if (document.fonts) Promise.resolve(window.__fonts).then(() => document.fonts.load(font)).then(() => { const c = t.image, x = c.getContext('2d'); x.clearRect(0, 0, w, h); draw(x, w, h); t.needsUpdate = true; }).catch(() => {});
   return t;
 }
 // 그룹 안 메시를 재질별로 하나씩 합친다(움직이는 기구 부품의 그리기 횟수 줄이기). 돌려줌: 새 그룹
@@ -67,16 +67,12 @@ export function mergeGroup(g, name) {
   const inv = g.matrixWorld.clone().invert(), by = new Map();
   g.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material)) return;
-    let geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    if (geo.index) geo = geo.toNonIndexed();
-    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
-    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-    if (!geo.attributes.normal) geo.computeVertexNormals();
-    geo.clearGroups();
-    const k = o.material.uuid; if (!by.has(k)) by.set(k, { m: o.material, list: [], cast: o.castShadow }); by.get(k).list.push(geo);
+    const pk = Q.lambert ? plainKey(o.material) : null, mt = pk ? plainMat(pk, o.material) : o.material; // 무늬 없는 단색은 색을 정점으로 옮겨 한 재질로(회전목마 말 24마리 등 그리기 호출이 준다)
+    const k = mt.uuid + (pk && o.castShadow ? 'c' : ''); if (!by.has(k)) by.set(k, { m: mt, list: [], cast: o.castShadow });
+    by.get(k).list.push({ g: o.geometry, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: pk ? o.material.color : null });
   });
   const out = new THREE.Group(); out.name = name || g.name;
-  for (const { m, list, cast } of by.values()) { const mm = new THREE.Mesh(mergeGeometries(list, false), m); mm.castShadow = cast; mm.receiveShadow = true; out.add(mm); }
+  for (const { m, list, cast } of by.values()) { const mm = new THREE.Mesh(fuse(list, { uv: !list[0].c }), m); mm.castShadow = cast; mm.receiveShadow = true; out.add(mm); }
   // 여러 재질 메시(원판 등)는 그대로 옮긴다
   const multi = []; g.traverse((o) => { if (o.isMesh && Array.isArray(o.material)) multi.push(o); });
   for (const o of multi) { const c = o.clone(); c.matrix.multiplyMatrices(inv, o.matrixWorld); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
@@ -122,11 +118,11 @@ export class Instancer {
 export class Rods {
   constructor(mat, seg = 8) { this.mat = mat; this.seg = seg; this.list = []; }
   add(a, b, r) { this.list.push([a.clone(), b.clone(), r]); return this; }
-  build(scene, name = 'rods', shadow = true) {
+  build(scene, name = 'rods', shadow = true, still = false) {
     const g = new THREE.CylinderGeometry(1, 1, 1, this.seg); g.translate(0, 0.5, 0);
     const im = new THREE.InstancedMesh(g, this.mat, Math.max(1, this.list.length)), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), s = V(1, 1, 1), d = V(0, 0, 0);
     this.list.forEach(([a, b, r], i) => { d.subVectors(b, a); const L = d.length(); q.setFromUnitVectors(UP, d.normalize()); s.set(r, L, r); mt.compose(a, q, s); im.setMatrixAt(i, mt); });
-    im.count = this.list.length; im.castShadow = shadow; im.receiveShadow = true; im.name = name; im.computeBoundingSphere(); scene.add(im); return im;
+    im.count = this.list.length; im.castShadow = shadow; im.receiveShadow = true; im.name = name; if (still) { im.userData.still = true; im.userData.far = Q.fogFar; } im.computeBoundingSphere(); scene.add(im); return im;
   }
 }
 

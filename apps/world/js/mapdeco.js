@@ -50,7 +50,7 @@ export function deskPlazaTexture(R, desks) {
     x.save(); x.translate(c, c); x.rotate(Math.PI / 4);
     for (let k = -N; k <= N; k++) for (let m = -N; m <= N; m++) {
       const px = (k + 2 * m) * u, py = (k - 2 * m) * u;
-      if (px * px + py * py > w * w * 0.55) continue;
+      if (px * px + py * py > w * w * 0.27) continue; // 둥근 광장 밖은 안 보인다
       x.fillStyle = hsl(10 + r() * 10, 45 + r() * 15, 34 + r() * 12); x.fillRect(px + 0.8, py + 0.8, 2 * u - 1.6, u - 1.6);
       x.fillStyle = hsl(10 + r() * 10, 45 + r() * 15, 34 + r() * 12); x.fillRect(px + 0.8, py + u + 0.8, u - 1.6, 2 * u - 1.6);
     }

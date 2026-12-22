@@ -3,7 +3,7 @@
 // 이름·꾸미기는 이 브라우저에 남긴다(localStorage epw.name / epw.look).
 import * as THREE from 'three';
 import { tick as dayTick } from './daytime.js';
-import { envScale } from './gfx.js';
+import { envScale, drainLazy } from './gfx.js';
 import { windowsLit } from './facade.js';
 import { encode, decode, normLook } from './look.js';
 import { createLookUI } from './lookui.js';
@@ -137,6 +137,7 @@ export function runLobby(A) {
       map.update(t, dt, [{ x: ax, z: az }]);
       gfx.follow(ax, az - 4); gfx.sky(camera);
       water.update(dt, camera); A.city?.update(t, dt); A.street?.update(t, dt, camera);
+      if (prep?.done && !editing) drainLazy(3, renderer); // 공원을 다 지었으면 로비에 있는 동안 건물 안 텍스처를 미리 그려 올린다(들어간 뒤 끊기지 않게)
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
     }

@@ -39,7 +39,7 @@ export const SWELL_PARTS = Object.keys(SWELL);
 // look: 꾸미기(look.js, 객체나 10자리 문자열(옛 7·9자리도)). 없으면 seed 로 정해지는 기본 모양
 const toLook = (l, seed) => (typeof l === 'string' ? decode(l) : l ? normLook(l) : null) || defaultLook(seed);
 // 멀리 있는 사람은 촘촘한 옷·머리 메시를 줄인 것으로 바꿔 그린다(main.js 가 매 프레임 avatarLOD). 줄인 메시는 원본마다 캐시
-const AVS = new Set(), LOD_FAR = 13, LOD_TRI = 1500;
+const AVS = new Set(), LOD_FAR = Q.touch ? 10 : 13, LOD_TRI = 1500;
 const lodTmp = new THREE.Vector3(), lodTmp2 = new THREE.Vector3();
 let lodAt = 0;
 export function avatarLOD(scene, cam, now = performance.now()) {

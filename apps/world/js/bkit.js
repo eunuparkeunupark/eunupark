@@ -2,6 +2,7 @@
 // 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
 import { mk, lazyTex } from './gfx.js';
+import { Q } from './quality.js';
 
 export const tex = (w, h, draw, rep) => {
   const t = lazyTex(w, h, draw); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -26,6 +27,16 @@ export const textTex = (t, { w = 1024, h = 192, font, color = '#fff', bg = null,
 // 빛나는 점(촛불·전구) 텍스처
 export const glowTex = () => tex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
 
+// 건물 안을 그릴지: 휴대폰은 건물 상자까지의 거리로 lim m 안일 때만(문·유리로 보이는 만큼), 카메라가 다른 건물 안이면 벽에 가려지니 끈다.
+// PC 는 각 건물이 정한 거리(base) 그대로
+const ROOMS = [];
+export function roomSeen(r, cx, cz, base, lim = 32) {
+  if (!Q.touch) return base;
+  if (!ROOMS.includes(r)) ROOMS.push(r);
+  for (const o of ROOMS) if (o !== r && cx > o.x0 + 0.6 && cx < o.x1 - 0.6 && cz > o.z0 + 0.6 && cz < o.z1 - 0.6) return false;
+  return Math.hypot(Math.max(r.x0 - cx, 0, cx - r.x1), Math.max(r.z0 - cz, 0, cz - r.z1)) < lim;
+}
+
 // 건물 하나의 좌표계 + 걷기·카메라
 export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
   // rot 0 북쪽 줄(앞이 +z)·1 남쪽 줄(앞이 -z)·2 서쪽 줄(앞이 +x)·3 동쪽 줄(앞이 -x). 세계 = 그룹 rotation.y = ANG[rot] 로 local 을 돌린 것
@@ -34,7 +45,7 @@ export function frame({ x, Z0, rot = 0, W, D, doors = [], ceil = 4 }) {
   const toL = (wx, wz) => { const dx = wx - x, dz = wz - Z0; return { lx: dx * ca - dz * sa, lz: dx * sa + dz * ca }; };
   const rectW = (lx0, lx1, lz0, lz1) => { const a = toW(lx0, lz0), b = toW(lx1, lz1); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; };
   const ryW = (lry) => lry + ang; // local 방향 → 세계 방향(rotation.y)
-  const F = { toW, toL, rectW, ryW, W, D, x, Z0, rot, ang };
+  const F = { toW, toL, rectW, ryW, W, D, x, Z0, rot, ang, box: rectW(-W, W, -D, 0) };
   // 벽: 앞(문 자리 비움)·옆·뒤
   F.wallRects = () => {
     const out = [], ds = [...doors].sort((a, b) => a.lx - b.lx); let a = -W - 0.1;

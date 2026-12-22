@@ -3,9 +3,9 @@
 // 동쪽 스포츠 구역: 농구·배드민턴·복싱(발판에 서면 혼자 연습, 둘이면 1v1). 울타리 밖 차도·빌딩은 보기만.
 import { Q } from './quality.js';
 import * as THREE from 'three';
-import { setupLook, bake, envScale, stream, lambertize, drainLazy, uploadDropped } from './gfx.js';
+import { setupLook, bake, envScale, stream, lambertize, drainLazy, uploadDropped, sortFrontToBack, freezeFlat } from './gfx.js';
 import { tick as dayTick, NOW } from './daytime.js';
-import { geoReady } from './geocache.js';
+import { geoReady, peopleReady } from './geocache.js';
 import { windowsLit } from './facade.js';
 import * as sound from './sound.js';
 import { buildAmuse } from './amuse.js';
@@ -86,7 +86,10 @@ async function buildWorld() {
   await Promise.race([geoReady, new Promise((r) => setTimeout(r, 1500))]); // 옷·머리 메시 저장본(geocache.js)을 먼저 읽어 둠
   const canvas = document.getElementById('c');
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' }); }
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, stencil: false, powerPreference: 'high-performance' }); // 스텐실은 안 쓴다(three 0.160 기본은 켜짐)
+    if (/\.eunupark\.com$/.test(location.hostname)) renderer.debug.checkShaderErrors = false; // 셰이더마다 컴파일이 끝나길 기다려 오류를 묻지 않게(MDN WebGL 지침). 개발 주소에서는 켠 채
+  }
   catch (e) {
     console.warn('world: no WebGL', e);
     const m = document.getElementById('nogl'); if (m) m.hidden = false; window.__load?.hide();
@@ -107,7 +110,7 @@ async function buildWorld() {
   const scene = new THREE.Scene(); scene.matrixAutoUpdate = false; // 장면은 원점 그대로: 자식 갱신을 강제하지 않게(아래 frame 의 숨긴 묶음 건너뛰기)
   const look = setupLook(renderer, scene);
   initLights(scene); // 실제 PointLight 는 정해진 개수만(lightpool.js)
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.15, Q.far);
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.15, Q.far); sortFrontToBack(renderer, camera);
   const post = Q.post ? await import('./post.js').then((m) => m.createPost(renderer, scene, camera)).catch((e) => (console.warn('world: post', e), null)) : null;
   const draw = () => (post ? post.render() : renderer.render(scene, camera));
   const resize = () => {
@@ -125,8 +128,8 @@ async function buildWorld() {
   // 이 변수들은 입장(await housesP) 뒤에야 쓰인다. 로딩 막대 때 쓰는 클로저(hitTest·groundAt …)도 입장 뒤에만 불린다
   let aq, studio, rest, flShop, bwShop, amuse, spa, arShop, poShop, houses;
   const B = {}; // 로비 동안 짓는 경기장·도시·조명탑·자전거 …(아래 jobs)
-  const indoor = new THREE.HemisphereLight('#fff4e4', '#c8b8a0', 0); indoor.name = 'live-indoor'; scene.add(indoor);
-  for (const n of ['live-amwarm', 'live-spalight', 'live-shlight']) { const l = new THREE.HemisphereLight('#ffffff', '#ffffff', 0); l.name = n; scene.add(l); } // 건물 빛 자리(amuse·spa·statehouse 가 받아 씀): 빛 개수를 처음부터 같게
+  const indoor = new THREE.HemisphereLight('#fff4e4', '#c8b8a0', 0); indoor.name = 'live-indoor'; look.addHemi(indoor);
+  for (const n of ['live-amwarm', 'live-spalight', 'live-shlight']) { const l = new THREE.HemisphereLight('#ffffff', '#ffffff', 0); l.name = n; look.addHemi(l); } // 건물 빛 자리(amuse·spa·statehouse 가 받아 씀): 장면에는 합친 반구광 하나만(gfx.js mixHemi)
   map.colliders.push(...map.court.colliders);
   const ntBuilt = buildNotice(map.statics, scene, map.colliders); // 공지판·건의함(notice.js) — 스폰 바로 앞이라 로비 전에
   const pjBuilt = buildProjectors(map.statics, scene, map.colliders); // 빔프로젝터(projector.js)
@@ -187,19 +190,22 @@ async function buildWorld() {
       () => { arShop = buildArcade(hst, scene); poShop = buildPolice(hst, scene); },
       () => { amuse = buildAmuse(hst, scene); },
     ];
+    const JOBS = ['courts', 'city', 'street', 'flood', 'state', 'rest', 'florist', 'aq', 'spa', 'studio', 'library', 'bowling', 'arcade', 'amuse']; // jobs 와 같은 순서(__loadTimes 이름표)
+    await Promise.race([peopleReady, new Promise((r) => setTimeout(r, 4000))]); // 미리 구운 옷·머리 메시(geocache.js)
     let cpu = 0;
-    for (let i = 0; i < jobs.length; i++) { await rest1(); if (gate.hold) await gate.hold; const t0 = performance.now(); jobs[i](); cpu += performance.now() - t0; prep.p = (i + 1) / (jobs.length + 2); }
+    for (let i = 0; i < jobs.length; i++) { await rest1(); if (gate.hold) await gate.hold; const t0 = performance.now(); jobs[i](); const jt = performance.now() - t0; cpu += jt; loadTimes.push({ step: 'job:' + JOBS[i], ms: Math.round(jt), at: 0 }); prep.p = (i + 1) / (jobs.length + 2); }
     houses.push(flShop, bwShop, amuse, spa, arShop, poShop); // 순서: [State House, 도서관, 꽃집, 볼링장, 놀이공원, 찜질방, 오락실, 경찰청]
     for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
     map.colliders.push(...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
     await rest1();
-    const tb = performance.now(); const hb = bake(hst, scene); scene.remove(hst); streamer.add(hb); cpu += performance.now() - tb;
+    const tb = performance.now(); const hb = bake(hst, scene); scene.remove(hst); streamer.add(hb); streamer.add(scene.getObjectByName('amuse-root')); // 선로·울타리 칸(amuse.js splitAllStill)도 거리로 끔 cpu += performance.now() - tb;
+    freezeFlat(scene);
     if (Q.lambert) lambertize(scene);
     prep.p = (jobs.length + 1) / (jobs.length + 2);
     loadMark('houses'); loadTimes.push({ step: 'houses-cpu', ms: Math.round(cpu), at: 0 }); // 로비 프레임 사이에 실제로 지은 시간
     if (renderer.compileAsync) {
       await rest1();
-      const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } });
+      const hid = []; scene.traverse((o) => { if (!o.visible && !o.userData.never) { hid.push(o); o.visible = true; } });
       let pr = null; try { pr = renderer.compileAsync(scene, camera); } catch (e) { console.warn('world precompile', e); }
       for (const o of hid) o.visible = false;
       if (pr) await Promise.race([pr.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
@@ -794,8 +800,17 @@ export async function start(store) {
   const baseDpr = Math.min(devicePixelRatio || 1, Q.dpr);
   let lastFov = prefs.fov, lastRes = -1, autoK = 1;
   const applyDpr = () => { renderer.setPixelRatio(Math.max(0.5, baseDpr * prefs.res * autoK)); resize(); };
-  // 성능 표(설정 '성능 표시' 또는 ?perf)·끊김 기록·느리면 픽셀 배율 자동 낮춤(js/perf.js)
-  const pf = createPerf({ renderer, net, Q, say: (t) => ui.say(t), lower: (n) => { autoK = n === 1 ? 0.85 : 0.7; if (baseDpr * prefs.res * autoK >= 0.6) applyDpr(); } });
+  // 성능 표(설정 '성능 표시' 또는 ?perf)·끊김 기록·느리면 자동 화질(js/perf.js)
+  // 프레임 상한: 휴대폰은 60(120Hz 화면에서 두 배로 그려 뜨거워지는 것을 막음, 안드로이드 게임 기본값과 같음), PC 는 화면 그대로. 자동 화질이 버거우면 30
+  let half30 = false;
+  const fpsCap = () => prefs.fps || (Q.touch ? (half30 ? 30 : 60) : 0);
+  const applyAuto = ({ px, cut, half }) => {
+    half30 = half; autoK = Math.max(px, 0.5 / (baseDpr * prefs.res)); applyDpr();
+    const v = cut ? 60 : VIEW0; if (VIEW0 && Q.view !== v) { Q.view = v; scene.fog.near = cut ? 45 : Q.fogNear; scene.fog.far = cut ? 78 : Q.fogFar; } // 시야를 줄이면 안개도 같이 당겨 끝이 티 나지 않게
+  };
+  const VIEW0 = Q.view;
+  const pf = createPerf({ renderer, net, Q, say: (t) => ui.say(t), apply: applyAuto, target: () => ({ cap: 1000 / (fpsCap() || 60), forced: !!prefs.fps }) });
+  pf.applyAuto();
   window.__perf = pf;
   const perfUrl = /[?&]perf\b/.test(location.search);
   onPrefs((p) => {
@@ -1034,8 +1049,14 @@ export async function start(store) {
     }
   }
   const smpTmp = { x: 0, y: 0, z: 0, ry: 0 };
-  let shFrame = 0;
+  let shFrame = 0, nextAt = 0;
   function frame(nowMs) {
+    const cap = fpsCap();
+    if (cap) { // 화면이 그려질 차례가 아니면 건너뛴다(1.5ms 여유: 60Hz 화면에서 가끔 한 장씩 빠지지 않게)
+      const gap = 1000 / cap;
+      if (nowMs < nextAt - 1.5) { requestAnimationFrame(frame); return; }
+      nextAt = Math.max(nextAt + gap, nowMs + gap * 0.5); if (nextAt > nowMs + gap * 1.5) nextAt = nowMs + gap;
+    }
     pf.begin(nowMs);
     const rdt = Math.max(0, Math.min(0.05, (nowMs - last) / 1000)); last = nowMs;
     const dt = juice.time(rdt); t += dt;
@@ -1454,6 +1475,6 @@ export async function start(store) {
     get view() { return view; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; },
     get camPitch() { return camPitch; }, set camPitch(v) { camPitch = v; },
     spa, spaClick, get spaT() { return spa.target(spaRay(), P); }, get books() { return books; },
-    toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, get cafe() { return cafe; }, houses, minimap, get party() { return party; }, get concert() { return concert; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound, get arcade() { return arcade; }, get police() { return police; }, chatLog, punch,
+    toggleSit, boardRide, amuse, RF, controls, bikes, rest, get radios() { return radios; }, get flor() { return flor; }, get bowl() { return bowl; }, houses, minimap, get party() { return party; }, notice, projectors, boards, emote, bubbles, panel, cat, street, city, critters, fruit, get hoops() { return arenas[0]; }, mine, me, hands, bots, juice, settings, get table() { return table; }, get concert() { return concert; }, get swings() { return swings; }, get cafe() { return cafe; }, sound, get arcade() { return arcade; }, get police() { return police; }, chatLog, punch,
   };
 }

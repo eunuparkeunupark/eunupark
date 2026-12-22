@@ -12,7 +12,7 @@ import { flatten } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox } from './bkit.js';
+import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen } from './bkit.js';
 import { mesh as sdfMesh, smin, ss, ellipsoid } from './sdf.js';
 import { offer, withdraw } from './lightpool.js';
 import { chandelier, ashlarTex, fit, lathe, ext, column, pilaster, balustrade, entab, lamp } from './statehouse.js';
@@ -109,7 +109,7 @@ function bbGeo() {
     d += 0.0016 * Math.sin(x * 47 + z * 19) * Math.sin(y * 41 + x * 13) * ss(0.45, 0.7, y); // 가죽 잔주름
     return d;
   };
-  const geo = sdfMesh(f, [-0.6, -0.02, -0.6, 0.6, 0.95, 0.62], 0.022, { ring: 0.22, ao: 1.1 });
+  const geo = sdfMesh(f, [-0.6, -0.02, -0.6, 0.6, 0.95, 0.62], Q.touch ? 0.06 : 0.022, { ring: 0.22, ao: 1.1 });
   geo.computeBoundingSphere();
   return (BB = geo);
 }
@@ -520,7 +520,7 @@ export function buildLibrary(statics, scene) {
   // 가까울 때만 켜는 주황 실제 빛(개수는 늘 같게, 세기만)
   const lights = [[-8, 4.2, -6.5], [8, 4.2, -6.5], [0, 7.5, -17]].map(([lx, y, lz]) => { const w = Fm.toW(lx, lz); return { x: w.x, y, z: w.z }; }); // lightpool.js 후보
   let open = 0;
-  out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - LIB.x, cz - LIBC.z) < 100; };
+  out.showNear = (cx, cz) => { room.visible = roomSeen(Fm.box, cx, cz, Math.hypot(cx - LIB.x, cz - LIBC.z) < 100); };
   out.update = (t, dt, P) => {
     const L = P ? Fm.toL(P.x, P.z) : { lx: 99, lz: 99 }, want = Math.abs(L.lx) < 2.8 && Math.abs(L.lz) < 2.8 ? 1 : 0;
     open += (want - open) * Math.min(1, dt * 5);

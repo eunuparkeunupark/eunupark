@@ -8,7 +8,7 @@ import { makeFolk, stride } from './v/folk.js';
 import { dress } from './look.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { rng, simplify } from './gfx.js';
-import { cachedGeo } from './geocache.js';
+import { cachedGeo, hasGeo } from './geocache.js';
 import { STREET, SIG_T } from './city.js';
 
 const S = 2.0;
@@ -47,10 +47,13 @@ function makeNPC(seed) {
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   f.head.position.y = 0.62;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
-  dress(f, look);
+  // 같은 코디를 이미 만들었거나 줄인 메시가 저장돼 있으면 옷 메시를 짓지 않는다(코디마다 휴대폰에서 1초 가까이)
+  const ready = ['b', 'l', 'r'].every((ck) => NPC_GEO.has(li + ':' + ck) || (Q.touch && hasGeo('npc:' + JSON.stringify(look) + ':' + ck + ':lo')));
+  if (!ready) dress(f, look);
   f.root.updateMatrixWorld(true);
   const bake = (part, skip, ck) => {
-    const cached = NPC_GEO.get(li + ':' + ck);
+    let cached = NPC_GEO.get(li + ':' + ck);
+    if (!cached && ready) { const lo = cachedGeo('npc:' + JSON.stringify(look) + ':' + ck + ':lo', () => new THREE.BufferGeometry()); cached = { full: lo, lo }; }
     const inv = new THREE.Matrix4().copy(part.matrixWorld).invert(), list = [], drop = [];
     part.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) return;
@@ -165,7 +168,7 @@ export function createStreet({ scene, city, mobile }) {
     return { segs, P };
   }
 
-  const N = Q.people, people = [], FAR = Q.view || 140;
+  const N = Q.people, people = [];
   // 행인·점원은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
   const clerks = [], todo = []; const wait = performance.now() + 2500; let slowN = 0;
   const addPerson = (i) => { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); };
@@ -178,6 +181,7 @@ export function createStreet({ scene, city, mobile }) {
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return { people,
     update(t, dt, cam) {
+      const FAR = Q.view || 140; // 자동 화질이 줄일 수 있어 매번 읽는다
       // 로딩 화면이 걷힌 뒤부터, 직전 프레임이 빨랐을 때만 한 명(한 명 짓는 데 수십 ms). 계속 느린 기기는 20프레임마다 한 명
       if (todo.length && performance.now() > wait && (dt < 0.025 || ++slowN > 20)) { slowN = 0; todo.shift()(); }
       const now = Date.now() / 1000;

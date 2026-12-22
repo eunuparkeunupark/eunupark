@@ -4,12 +4,12 @@
 // 오른쪽 입구 옆 카운터에 물고기 모자를 쓴 직원. 생물은 sealife.js(Date.now() 기준이라 모두에게 같음).
 // 좌표: 건물 local(앞면 +z, 입구 z=0, 안쪽 -z), 건물은 y 축으로 π/2 돌아 local +z = 세계 +x.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { PARK } from './map.js';
 import { lotMid } from './lots.js';
 import { Q } from './quality.js';
-import { mk, lit, rng, lazyTex, dropCpu, EMPTY_GEO } from './gfx.js';
+import { mk, lit, rng, lazyTex, dropCpu, EMPTY_GEO, plainKey, plainMat, fuse } from './gfx.js';
 import { makeAvatar } from './avatar.js';
+import { roomSeen } from './bkit.js';
 import * as S from './sealife.js';
 
 const BX = PARK.x1 + 24; // city.js 의 빌딩 앞면(인도 5 + 차도 14 + 인도 5)
@@ -17,6 +17,7 @@ export const AQ = { x: lotMid('aquarium'), z: -(PARK.z1 + 24.5), ry: 0, W: 17, D
 export const aqLocal = (x, z) => ({ lx: x - AQ.x, lz: z - AQ.z });
 export const aqWorld = (lx, lz) => ({ x: AQ.x + lx, z: AQ.z + lz });
 const L2W = (x0, x1, z0, z1) => ({ x0: AQ.x + x0, x1: AQ.x + x1, z0: AQ.z + z0, z1: AQ.z + z1 });
+const BOX = L2W(-AQ.W, AQ.W, -AQ.D, 0);
 export const AQ_HALF = 17.5;
 const BZ = PARK.z1 + 24;
 // 공원 밖에서 걸을 수 있는 곳: 건물 앞면까지(울타리는 map.js 의 문 틈 있는 rects)
@@ -135,24 +136,14 @@ export function flatten(group) {
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map(), used = [];
   group.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return;
-    // 인덱스는 살린다(정점 수가 준다). 위치·법선만 복사하고 uv·색·인덱스는 합칠 때 복사되니 그대로 참조
-    const src = o.geometry, sa = src.attributes, g = new THREE.BufferGeometry(); g.userData = src.userData;
-    g.setAttribute('position', sa.position.clone());
-    if (sa.normal) g.setAttribute('normal', sa.normal.clone());
-    if (sa.uv) g.setAttribute('uv', sa.uv);
-    if (sa.color) g.setAttribute('color', sa.color);
-    if (src.index) g.setIndex(src.index);
-    else { const n = sa.position.count, ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) ix[i] = i; g.setIndex(new THREE.BufferAttribute(ix, 1)); }
-    if (!g.attributes.normal) g.computeVertexNormals();
+    const src = o.geometry;
     used.push(o);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    if (o.material.vertexColors && !g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
-    if (!o.material.vertexColors) g.deleteAttribute('color');
-    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-    if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(g);
+    const ro = src.userData?.ro || 0, pk = Q.lambert ? plainKey(o.material, true) : null; // (Lambert 단계만: 거칠기·금속감을 묶어도 티가 안 난다) 무늬 없는 단색은 색을 정점으로 옮겨 한 재질로(찜질방 안만 해도 그리기 호출 570번 → 수십 번)
+    const mt = pk ? plainMat(pk, o.material) : o.material, key = mt.uuid + ':' + ro;
+    if (!by.has(key)) by.set(key, { m: mt, list: [], ro }); by.get(key).list.push({ g: src, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: pk ? o.material.color : null, v: o.material.vertexColors });
   });
-  const out = new THREE.Group();
-  for (const [m, list] of by) { const mg = mergeGeometries(list, false); dropCpu(mg); const me = new THREE.Mesh(mg, m); me.castShadow = false; me.receiveShadow = false; me.renderOrder = list[0].userData?.ro || 0; out.add(me); for (const x of list) x.dispose(); }
+  const out = new THREE.Group(); out.userData.flat = true;
+  for (const { m, list, ro } of by.values()) { const mg = fuse(list, { uv: !list[0].c, vc: m.vertexColors && !list[0].c }), me = new THREE.Mesh(mg, m); dropCpu(mg, me); me.castShadow = false; me.receiveShadow = false; me.renderOrder = ro; me.matrixAutoUpdate = false; out.add(me); }
   for (const o of used) o.geometry = EMPTY_GEO; // 원본 정점 배열을 놓는다(메시·변환은 남김)
   // 셰이더가 붙은 것·인스턴스 메시(합치면 하나만 남음)는 그대로 옮긴다
   const keep = []; group.traverse((o) => { if (o.isMesh && (o.isInstancedMesh || o.material.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile)) keep.push(o); });
@@ -587,7 +578,7 @@ export function buildAquarium(statics, scene) {
     update(t, dt, people, cam, me) {
       // 멀면 안을 통째로 숨김
       const c = aqWorld(0, -20), far = Math.hypot(cam.x - c.x, cam.z - c.z);
-      shown = far < 85; room.visible = shown;
+      shown = roomSeen(BOX, cam.x, cam.z, far < 85, 40); room.visible = shown;
       const L = me ? aqLocal(me.x, me.z) : { lx: 99, lz: 99 };
       k = Math.abs(L.lx) < 16.8 ? Math.max(0, Math.min(1, (-L.lz + 0.6) / 2.5)) : 0;
       // 문: 누가 문 앞 3.2m 안이면 열림

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { flatten } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, roomSeen } from './bkit.js';
 import { column } from './statehouse.js';
 import { makeAvatar } from './avatar.js';
 import { makeCar } from './car.js';
@@ -193,7 +193,7 @@ export function buildPolice(statics, scene) {
   out.near = (x, z) => Math.hypot(x - (PO.x - D / 2), z - PO.Z0) < 22;
   out.desk = { ...Fm.toW(inn.desk.lx, inn.desk.lz), y: 1.2 };
   let vis = true, open = 0;
-  out.showNear = (cx, cz) => { vis = Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85; room.visible = vis; for (const p of people) p.g.visible = vis; };
+  out.showNear = (cx, cz) => { vis = roomSeen(Fm.box, cx, cz, Math.hypot(cx - (PO.x - D / 2), cz - PO.Z0) < 85, 40); room.visible = vis; for (const p of people) p.g.visible = vis; };
   out.staffHead = (o) => offs[0].head.getWorldPosition(o); out.staffShown = () => vis;
   out.prisHead = (o) => pris.head.getWorldPosition(o);
   out.say = null; let greetAt = 0, prisAt = 20, waveT = 0;

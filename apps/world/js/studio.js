@@ -13,6 +13,7 @@ import { flatten } from './aquarium.js';
 import { makeAvatar } from './avatar.js';
 import { cafeInside, CAFE } from './cafe.js';
 import { lotMid } from './lots.js';
+import { roomSeen } from './bkit.js';
 
 const BZ = PARK.z1 + 24, Z0 = -(BZ + 0.5), SG = 1, RY = 0; // 북쪽 줄(앞면이 +z 공원): SG 1·RY 0 (남쪽 줄이면 Z0 = BZ + 0.5, SG -1, RY π)
 const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
@@ -373,7 +374,8 @@ export function buildStudios(statics, scene) {
     for (const b of STUDIOS) { const L = toL(b, x, z); if (b.open && L.lz < -0.45 && L.lz > -D && Math.abs(L.lx) < W) { const r = rectW(b, -(W - 0.55), W - 0.55, -(D - 0.6), -0.6); return { ...r, ceil: CEIL - 0.2 }; } }
     return null;
   };
-  out.showNear = (cx, cz) => { for (const [i, r] of rooms.entries()) r.visible = Math.hypot(cx - STUDIOS[i].x, cz - (Z0 - SG * D / 2)) < 80; };
+  const BOX = STUDIOS.map((b) => rectW(b, -W, W, -D, 0));
+  out.showNear = (cx, cz) => { for (const [i, r] of rooms.entries()) r.visible = roomSeen(BOX[i], cx, cz, Math.hypot(cx - STUDIOS[i].x, cz - (Z0 - SG * D / 2)) < 80, 40); };
   return out;
 }
 

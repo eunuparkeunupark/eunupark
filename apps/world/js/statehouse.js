@@ -12,7 +12,7 @@ import { mk } from './gfx.js';
 import { flatten } from './aquarium.js';
 import { NOW } from './daytime.js';
 import { lotMid } from './lots.js';
-import { tex, M, box, cyl, plane, glowTex, frame, textTex, rng } from './bkit.js';
+import { tex, M, box, cyl, plane, glowTex, frame, textTex, rng, roomSeen } from './bkit.js';
 
 export const SH = { x: lotMid('state'), Z0: -(PARK.z1 + 24.5), B: 1.2 };
 const B = SH.B, W = 31.5, D = 46, MW = 14, HM = B + 14, HW = B + 12; // 반폭·깊이·본관 반폭·본관/날개 처마 높이
@@ -755,7 +755,7 @@ export function buildStateHouse(statics, scene) {
     return { ...F.rectW(lx - 2, lx + 2, lz - 2, lz + 2), ceil: B + 5.2 };
   };
   let inNow = false;
-  out.showNear = (cx, cz) => { room.visible = Math.hypot(cx - SH.x, cz - (SH.Z0 - 20)) < 110; inNow = out.inside(cx, cz); };
+  out.showNear = (cx, cz) => { room.visible = roomSeen(F.box, cx, cz, Math.hypot(cx - SH.x, cz - (SH.Z0 - 20)) < 110); inNow = out.inside(cx, cz); };
   out.update = () => {
     gm.opacity = 0.6 + 0.35 * (NOW.night || 0); gb.opacity = 0.25 + 0.2 * (NOW.night || 0);
     T.glass.emissiveIntensity = NOW.lamp * 0.85; T.lampG.emissiveIntensity = 0.2 + NOW.lamp * 1.6; T.dome.emissiveIntensity = 0.35 + NOW.lamp * 0.45;
