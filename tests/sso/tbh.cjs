@@ -126,6 +126,19 @@ const vis = (page, s) => page.locator(s).isVisible();
     await page.goto(base + '/login'); await page.waitForURL(/auth\.eunupark\.com\/login/); rec('T11 /login → 로그인 뒤 내 페이지로', decodeURIComponent(page.url()).endsWith('return=' + base + '/user/eunupark'), page.url());
     await page.goto(base + '/user/nobody'); await page.waitForTimeout(500); rec('T12 없는 페이지 안내', /없는 페이지/.test(await page.textContent('body')) && !(await page.locator('#fab').count()));
     await ctx.close(); }
+  { const res = []; // 휴대폰: 스크롤 없이 한 화면, + 버튼과 겹치지 않음
+    const J = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(__dirname, '../../apps/tbh/img/me.jpg')).toString('base64');
+    await Promise.all([[390, 700, 9], [390, 700, 24], [360, 640, 24], [430, 800, 34], [390, 700, 70], [780, 360, 12]].map(async ([w, h, n]) => {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+      const many = Object.fromEntries(Array.from({ length: n }, (_, i) => [N + 'm' + i, { text: i % 9 === 5 ? '' : TX[i % TX.length], img: i % 9 === 5 || i % 9 === 7 ? J : '', c: i % 6, createdAt: 1797920000000 - i * 4e7, ...(i % 7 === 4 ? { reply: '너무하다 ㅠ' } : {}) }]));
+      const { page, errors } = await setup(ctx, { session: { value: { user: null } }, authDown: {}, seed: many });
+      await page.goto(base + '/user/eunupark'); await page.waitForTimeout(1800);
+      const m = await page.evaluate(() => { const f = document.getElementById('fab').getBoundingClientRect(), c = [...document.querySelectorAll('.hang')].map(e => e.getBoundingClientRect());
+        return { n: c.length, over: document.documentElement.scrollHeight - innerHeight, seen: c.filter(r => r.bottom <= innerHeight + 2).length, hit: c.filter(r => r.right > f.left + 3 && r.bottom > f.top + 3 && r.left < f.right && r.top < f.bottom).length, spill: [...document.querySelectorAll('.hang .paper')].filter(e => e.scrollHeight > e.clientHeight + 3).length }; });
+      if (process.env.SHOT) { await page.screenshot({ path: path.join(process.env.SHOT, `tbh-ph${w}-${n}.png`) }); if (n === 9) { await page.click('#fab'); await page.waitForTimeout(500); await page.screenshot({ path: path.join(process.env.SHOT, 'tbh-ph-write.png') }); } }
+      const scroll = n === 70; res.push({ w, h, want: n, ...m, errors, ok: !errors.length && !m.spill && (scroll ? m.over > 0 && m.seen >= 24 : m.n === n && m.over <= 0 && m.seen === n && !m.hit) });
+      await ctx.close(); }));
+    rec('T14 휴대폰: 의견이 스크롤 없이 한 화면에 다 보이고 + 와 안 겹침(아주 많을 때만 스크롤)', res.every(r => r.ok), res); if (process.env.SHOT) console.error(JSON.stringify(res)); }
   await browser.close();
   for (const [n, ok, d] of out) console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(d)));
 })();

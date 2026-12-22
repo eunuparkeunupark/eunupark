@@ -97,8 +97,7 @@ function cardEl(n) {
   const old = els.get(n.id);
   if (old && old.key === key) return old.el;
   const el = mk('button', 'hang'); el.type = 'button'; el.dataset.id = n.id;
-  el.style.setProperty('--r', ((hash(n.id) % 100) / 10 - 5).toFixed(1) + 'deg');
-  const card = mk('span', 'paper ' + kind(colorOf(n)));
+  const card = mk('span', 'paper ' + kind(colorOf(n)) + (n.reply ? ' rep' : ''));
   const body = mk('span', 'body');
   if (n.text) body.append(mk('span', 'txt' + (n.text.length <= 12 ? ' short' : ''), n.text));
   if (IMG_RE.test(n.img || '')) {
@@ -116,32 +115,51 @@ function cardEl(n) {
 }
 // 한 줄 = 화면 폭을 가로지르는 처진 노끈. 카드는 그 자리의 줄 높이에 매단다. 빈 줄은 화면을 채울 만큼만 그린다.
 const TILT = [[0.052, 0], [0.01, 0.018], [0, 0.046], [0.02, 0.006]];
+// 휴대폰: 스크롤 없이 한 화면에 다 들어오게 의견 수에 맞춰 열 수(3~5)와 카드 크기를 고른다. 5열로도 넘치면 그때만 스크롤.
+const PHONE = matchMedia('(max-width: 560px), (max-width: 960px) and (max-height: 500px)'); // tbh.css 와 같은 조건
+function phoneFit(W, room) {
+  const pad = 10, gap = 7, least = Math.max(3, Math.floor(W / 125)), most = Math.max(5, Math.floor(W / 74));
+  for (let per = least; ; per++) {
+    const cw = (W - pad * 2 - gap * (per - 1)) / per, need = Math.round(cw * 0.8) + 36; // 36 = 줄 처짐 + 집게
+    const rows = Math.max(1, Math.floor(room / need)), fits = notes.length < rows * per; // 오른쪽 아래 한 칸은 + 자리
+    if (!fits && per < most) continue;
+    const rh = fits ? room / rows : need;
+    return { pad, gap, per, cw, rh, ch: Math.round(Math.min(rh - 36, cw)) };
+  }
+}
 function layout() {
-  const board = $('board'), W = document.documentElement.clientWidth, small = W <= 560;
-  const pad = small ? 14 : Math.max(24, W * 0.022), gap = small ? 14 : 34;
-  const cw = small ? (W - pad * 2 - gap) / 2 : W < 1000 ? 220 : 244;
-  const per = Math.max(2, Math.floor((W - pad * 2 + gap) / (cw + gap)));
+  const board = $('board'), W = document.documentElement.clientWidth, small = PHONE.matches;
+  const room = small ? innerHeight - board.offsetTop - 6 : Math.max(320, innerHeight - board.offsetTop - 60), fit = small && phoneFit(W, room);
+  const pad = small ? fit.pad : Math.max(24, W * 0.022), gap = small ? fit.gap : 34;
+  const cw = small ? fit.cw : W < 1000 ? 220 : 244;
+  const per = small ? fit.per : Math.max(2, Math.floor((W - pad * 2 + gap) / (cw + gap)));
   const slot = (W - pad * 2) / per;
   board.style.setProperty('--cw', cw + 'px');
+  board.classList.toggle('tiny', small && cw < 100);
+  if (small) {
+    const fs = cw >= 105 ? 12 : cw >= 82 ? 11 : 10, lh = Math.round(fs * 1.4), inner = fit.ch - 21;
+    for (const [k, v] of Object.entries({ '--ch': fit.ch + 'px', '--fs': fs + 'px', '--clh': lh + 'px', '--pin': Math.round(Math.max(9, Math.min(14, cw * 0.12))) + 'px', '--ln': Math.max(1, Math.floor(inner / lh)), '--lnr': Math.max(1, Math.floor((inner - lh - 3) / lh)) })) board.style.setProperty(k, v);
+  }
   const ids = new Set(notes.map((n) => n.id));
   for (const id of els.keys()) if (!ids.has(id)) els.delete(id);
   const focus = document.activeElement?.dataset?.id;
   board.textContent = '';
-  const amp = Math.min(W, 1900), sag = Math.min(34, 8 + W * 0.014);
-  let total = 0; const room = Math.max(320, innerHeight - board.offsetTop - 60);
-  for (let r = 0; r * per < notes.length || total < room; r++) {
+  const amp = small ? Math.min(W, 500) * 0.45 : Math.min(W, 1900), sag = small ? 6 : Math.min(34, 8 + W * 0.014), top0 = small ? 21 : 50;
+  let total = 0;
+  for (let r = 0; r * per < notes.length || total < room - (small ? fit.rh * 0.6 : 0); r++) {
     const list = notes.slice(r * per, r * per + per), row = mk('div', 'row'), [a, b] = TILT[r % TILT.length];
-    const y0 = 50 + a * amp, y1 = 50 + b * amp;
+    const y0 = top0 + a * amp, y1 = top0 + b * amp;
     const y = (x) => { const t = x / W; return y0 + (y1 - y0) * t + 4 * sag * t * (1 - t); };
     const d = `M-12 ${y(-12)} Q${W / 2} ${(y0 + y1) / 2 + 2 * sag} ${W + 12} ${y(W + 12)}`;
     row.innerHTML = `<svg class="rope" height="10" aria-hidden="true"><path d="${d}" stroke="#3a2512" stroke-width="5.6"/><path d="${d}" stroke="#9a7347" stroke-width="4"/><path d="${d}" stroke="#d9b886" stroke-width="2.6" stroke-dasharray="3 3.4" opacity=".75"/></svg>`;
     board.append(row);
-    let bottom = small ? 230 : 280;
+    let bottom = small ? fit.rh : 280;
     list.forEach((n, i) => {
       const el = cardEl(n), jig = small ? 0 : ((hash(n.id + 'x') % 100) / 100 - 0.5) * Math.min(26, slot - cw);
       const x = pad + slot * (i + 0.5) + jig, top = y(x);
+      el.style.setProperty('--r', (((hash(n.id) % 100) / 10 - 5) * (small ? 0.5 : 1)).toFixed(1) + 'deg');
       el.style.left = x + 'px'; el.style.top = top + 'px'; row.append(el);
-      bottom = Math.max(bottom, top + el.offsetHeight + (small ? 14 : 24));
+      if (!small) bottom = Math.max(bottom, top + el.offsetHeight + 24);
     });
     row.style.height = bottom + 'px'; total += bottom;
   }
@@ -157,13 +175,16 @@ function watchNotes() {
   unNotes = store.watchNotes(limit, (list) => {
     notes = list; layout();
     seen = new Set(list.map((n) => n.id));
+    // 다 들어와서 스크롤이 없으면 다음 묶음을 바로 더 받는다
+    if (list.length >= limit && document.documentElement.scrollHeight <= innerHeight + 4) setTimeout(more, 0);
     if (viewId) { if (list.some((n) => n.id === viewId)) paintView(); else $('view').close(); }
   }, (e) => { console.warn('tbh: notes', e); toast('의견을 불러오지 못했어요'); });
   old && old();
 }
+const more = () => { limit += STEP; seen = null; watchNotes(); };
 addEventListener('scroll', () => {
   if (!store || notes.length < limit || scrollY + innerHeight < document.documentElement.scrollHeight - 700) return;
-  limit += STEP; seen = null; watchNotes();
+  more();
 }, { passive: true });
 
 /* ───────── 창 ───────── */
