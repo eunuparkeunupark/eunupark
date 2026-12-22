@@ -6,6 +6,9 @@
   "functions": {
     "api/subs.js": {
       "maxDuration": 60
+    },
+    "api/floorplan.js": {
+      "maxDuration": 300
     }
   },
   "redirects": [

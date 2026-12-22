@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { wallGeo, opensOf, openPos } from './plan.js';
-import { buildItem, buildOpening, floorTexture, FLOORS, M } from './catalog.js';
+import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, M } from './catalog.js';
 import { centroid, cross, sub } from './util.js';
 
 export function createView3D(host, { onPick } = {}) {
@@ -83,7 +83,7 @@ export function createView3D(host, { onPick } = {}) {
     }
   }
   const floorMats = new Map();
-  function floorMat(id) { if (!floorMats.has(id)) floorMats.set(id, new THREE.MeshStandardMaterial({ map: floorTexture(id), roughness: id === 'marble' || id === 'tile' ? 0.35 : id === 'carpet' ? 1 : 0.62 })); return floorMats.get(id); }
+  function floorMat(id) { if (!floorMats.has(id)) { const f = FLOORS[id] || FLOORS.oak; floorMats.set(id, new THREE.MeshStandardMaterial({ map: floorTexture(id), bumpMap: floorBump(id), bumpScale: 1.4, roughness: f.rough ?? 0.6 })); } return floorMats.get(id); }
 
   function build(p) {
     plan = p;
@@ -112,7 +112,7 @@ export function createView3D(host, { onPick } = {}) {
     }
     // 가구
     for (const it of p.items) {
-      const g = buildItem(it); g.position.set(it.x / 100, (it.z || 0) / 100, it.y / 100); g.rotation.y = -it.r * Math.PI / 180;
+      const g = buildItem(it); g.position.set(it.x / 100, (it.z || 0) / 100, it.y / 100); g.rotation.y = -it.r * Math.PI / 180; if (it.mx) g.scale.x = -1;
       g.traverse((x) => { x.userData = { kind: 'item', id: it.id }; }); root.add(g);
     }
     // 크기·그림자 범위

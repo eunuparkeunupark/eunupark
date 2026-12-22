@@ -1,6 +1,6 @@
 // House — 왼쪽(도구·목록)과 오른쪽(속성) 패널
-import { $, $$, esc, clamp, fmtM, dist, sub, add, mul, norm, centroid } from './util.js';
-import { ITEMS, CATS, OPENINGS, FLOORS, floorCanvasOf, WALL_COLORS, ITEM_COLORS } from './catalog.js';
+import { $, $$, esc, clamp, fmtM, fmtA, dist, sub, add, mul, norm, centroid } from './util.js';
+import { ITEMS, CATS, OPENINGS, FLOORS, floorCanvasOf, WALL_COLORS, ITEM_COLORS, partColor } from './catalog.js';
 import { thumb } from './thumbs.js';
 import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteWall, deleteRoom, splitWall, tidy, ROOM_NAMES } from './plan.js';
 
@@ -29,6 +29,13 @@ export const IC = {
   orbit: SVG('<ellipse cx="12" cy="12" rx="9" ry="4"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/>'),
   key: SVG('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>'),
   split: SVG('<path d="M4 12h6M14 12h6"/><circle cx="12" cy="12" r="2"/>'),
+  upload: SVG('<path d="M12 20.5V9M7 14l5-5 5 5M4.5 4h15"/>'),
+  lock: SVG('<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  unlock: SVG('<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/>'),
+  ruler: SVG('<path d="M3.5 16.5l13-13 4 4-13 13z"/><path d="M7.5 12.5l2 2M10.5 9.5l1.5 1.5M13.5 6.5l2 2"/>'),
+  view: SVG('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
+  ai: SVG('<path d="M12 3l1.7 4.6L18.5 9l-4.8 1.4L12 15l-1.7-4.6L5.5 9l4.8-1.4z"/><path d="M18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+  trace: SVG('<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><path d="M8 16V8h8"/>'),
 };
 
 export function createPanels(app) {
@@ -46,20 +53,30 @@ export function createPanels(app) {
       html += `<label class="pill"><select id="opSel" aria-label="Type"><option value="door"${opKind === 'door' ? ' selected' : ''}>Doors</option><option value="window"${opKind === 'window' ? ' selected' : ''}>Windows</option></select></label>`;
       html += `<div class="cards">${Object.values(OPENINGS).filter((d) => d.kind === opKind).map((d) => card(d.id, d.name, `${d.w}×${d.h}`)).join('')}</div>`;
       html += `<p class="hint">Pick one, then click a wall. Drag it along the wall to move it.</p>`;
+    } else if (t === 'dim') {
+      html += `<p class="hint" style="margin-top:0"><b>Drag</b> on the plan to measure. Measurements stay on the plan until you delete them.<br><br><b>Shift</b> 15° steps · <b>Alt</b> no snapping</p>`;
+      const ds = app.plan.dims || [];
+      if (ds.length) html += `<div class="rlist"><div class="sec-t">Measurements</div>${ds.map((d, i) => `<button class="rrow${app.sel?.kind === 'dim' && app.sel.id === d.id ? ' on' : ''}" data-dim="${d.id}"><span>${i + 1}</span><small>${fmtM(dist(d.a, d.b))}</small></button>`).join('')}</div>`;
     } else if (t === 'room') {
       html += `<p class="hint" style="margin-top:0"><b>Drag</b> on the plan to draw a room. Rooms next to each other share their walls.</p>`;
-      html += roomList();
+      html += newWalls() + roomList();
     } else if (t === 'wall') {
       html += `<p class="hint" style="margin-top:0"><b>Click</b> to start a wall and click again for every corner. <b>Double-click</b> or <b>Esc</b> to finish.<br><br><b>Shift</b> 15° steps · <b>Alt</b> no snapping<br><b>Double-click a wall</b> to add a corner.</p>`;
-      html += roomList();
+      html += newWalls() + roomList();
     }
     L.innerHTML = html;
     if (t === 'item' || t === 'door') requestAnimationFrame(fillThumbs);
   }
+  function newWalls() {
+    const p = app.plan;
+    return `<div class="sec-t">New walls</div><div class="grid2">`
+      + LF('dt', 'Thickness', 'cm', () => p.def.t, (v) => { p.def.t = v; }, { min: 2, max: 100 })
+      + LF('dh', 'Wall Height', 'cm', () => p.def.h, (v) => { p.def.h = v; }, { min: 10, max: 1000 }) + `</div>`;
+  }
   const card = (id, name, sub) => `<button class="card${app.placing?.type === id ? ' on' : ''}" data-place="${id}" draggable="true" title="${esc(name)} · ${sub} cm"><span class="ci" data-th="${id}"></span><span class="cn">${esc(name)}</span></button>`;
   function roomList() {
     const rs = app.plan.rooms; if (!rs.length) return '';
-    return `<div class="rlist"><div class="sec-t">Rooms</div>${rs.map((r) => `<button class="rrow${app.sel?.kind === 'room' && app.sel.id === r.id ? ' on' : ''}" data-room="${r.id}"><span class="sw" style="background-image:url(${floorThumb(r.floor)})"></span><span>${esc(r.name || 'Room')}</span><small>${roomArea(r).toFixed(1)} m²</small></button>`).join('')}</div>`;
+    return `<div class="rlist"><div class="sec-t">Rooms</div>${rs.map((r) => `<button class="rrow${app.sel?.kind === 'room' && app.sel.id === r.id ? ' on' : ''}" data-room="${r.id}"><span class="sw" style="background-image:url(${floorThumb(r.floor)})"></span><span>${esc(r.name || 'Room')}</span><small>${fmtA(roomArea(r))}</small></button>`).join('')}</div>`;
   }
   function fillThumbs() { // 썸네일은 한 장씩 나눠 만들어 화면이 멈추지 않게
     const els = $$('[data-th]', L).filter((e) => !e.firstChild); let i = 0;
@@ -67,11 +84,12 @@ export function createPanels(app) {
     step();
   }
   const fthumbs = new Map();
-  function floorThumb(id) { if (!fthumbs.has(id)) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(floorCanvasOf(id), 0, 0, 256, 256, 0, 0, 64, 64); fthumbs.set(id, c.toDataURL()); } return fthumbs.get(id); }
+  function floorThumb(id) { if (!fthumbs.has(id)) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(floorCanvasOf(id, 128), 0, 0, 64, 64); fthumbs.set(id, c.toDataURL()); } return fthumbs.get(id); }
 
   L.addEventListener('click', (e) => {
     const pc = e.target.closest('[data-place]'); if (pc) { const id = pc.dataset.place; app.place(app.placing?.type === id ? null : { kind: ITEMS[id] ? 'item' : 'open', type: id, r: 0 }); return; }
     const rr = e.target.closest('[data-room]'); if (rr) { app.select({ kind: 'room', id: rr.dataset.room }); app.focus2d?.(); }
+    const dm = e.target.closest('[data-dim]'); if (dm) app.select({ kind: 'dim', id: dm.dataset.dim });
   });
   L.addEventListener('change', (e) => {
     if (e.target.id === 'catSel') { cat = e.target.value; localStorage.setItem('ephouse-cat', cat); renderLeft(); }
@@ -82,14 +100,16 @@ export function createPanels(app) {
 
   /* ---------- 오른쪽 ---------- */
   const stepper = (id, label, v, unit, opt = {}) => `<div class="stp"><label for="f-${id}">${label}</label><div class="box"><button data-step="${id}" data-d="-1" aria-label="Less">${IC.minus}</button><input id="f-${id}" data-f="${id}" value="${esc(v)}" inputmode="decimal"${opt.ro ? ' readonly' : ''}><span class="u">${unit}</span><button data-step="${id}" data-d="1" aria-label="More">${IC.plus}</button></div></div>`;
-  const swatches = (id, list, cur) => `<div class="sws">${list.map((c) => `<button class="swc${c.toLowerCase() === String(cur).toLowerCase() ? ' on' : ''}" data-color="${id}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="swc pick" title="Custom color" style="background:${cur}"><input type="color" data-colorin="${id}" value="${cur}"></label></div>`;
+  const swatches = (id, list, cur, none) => `<div class="sws">${list.map((c) => `<button class="swc${!none && c.toLowerCase() === String(cur).toLowerCase() ? ' on' : ''}" data-color="${id}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<label class="swc pick" title="Custom color" style="background:${none ? '' : cur}"><input type="color" data-colorin="${id}" value="${cur}"></label></div>`;
   const btn = (act, ic, label, cls = '') => `<button class="act ${cls}" data-act="${act}">${ic}<span>${label}</span></button>`;
 
-  const fields = {}; // id → { get, set, step, min, max }
+  const fields = {}, rightIds = new Set(); // id → { get, set, step, min, max }
+  const reg = (id, get, set, o) => { fields[id] = { get, set, step: o.step || 1, min: o.min ?? 0, max: o.max ?? 99999, q: o.q || 1 }; };
+  const LF = (id, label, unit, get, set, o = {}) => { reg(id, get, set, o); return stepper(id, label, get(), unit, o); };
   function renderRight() {
-    const p = app.plan, s = app.sel; for (const k of Object.keys(fields)) delete fields[k];
-    let title = 'Plan', html = '';
-    const F = (id, label, unit, get, set, o = {}) => { fields[id] = { get, set, step: o.step || 1, min: o.min ?? 0, max: o.max ?? 99999, q: o.q || 1 }; return stepper(id, label, get(), unit, o); };
+    const p = app.plan, s = app.sel; for (const k of rightIds) delete fields[k]; rightIds.clear();
+    let title = '', html = '';
+    const F = (id, label, unit, get, set, o = {}) => { reg(id, get, set, o); rightIds.add(id); return stepper(id, label, get(), unit, o); };
     if (s?.kind === 'wall') {
       const w = wallById(p, s.id); if (!w) { app.select(null); return; }
       title = 'Wall';
@@ -107,7 +127,7 @@ export function createPanels(app) {
       html += `<div class="sec-t">Name</div><input class="txt" id="roomName" value="${esc(r.name)}" maxlength="40" list="roomNames"><datalist id="roomNames">${ROOM_NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>`
         + `<div class="chips">${ROOM_NAMES.slice(1, 9).map((n) => `<button class="chip${r.name === n ? ' on' : ''}" data-rname="${n}">${n}</button>`).join('')}</div>`
         + `<div class="sec-t">Floor</div><div class="floors">${Object.entries(FLOORS).map(([id, f]) => `<button class="fl${r.floor === id ? ' on' : ''}" data-floor="${id}" title="${f.name}"><span style="background-image:url(${floorThumb(id)})"></span><small>${f.name}</small></button>`).join('')}</div>`
-        + `<div class="sec-t">Size</div><div class="info"><div><b>${roomArea(r).toFixed(2)}</b> m²</div><div><b>${perimeter(r.pts)}</b> m around</div></div>`
+        + `<div class="sec-t">Size</div><div class="info"><div><b>${fmtA(roomArea(r), 2)}</b></div><div><b>${perimeter(r.pts)}</b> around</div></div>`
         + `<div class="acts">${btn('delroom', IC.trash, 'Delete room', 'danger')}</div>`;
     } else if (s?.kind === 'open') {
       const o = p.opens.find((x) => x.id === s.id); if (!o) { app.select(null); return; }
@@ -134,25 +154,31 @@ export function createPanels(app) {
         + F('ih', 'Height', 'cm', () => it.h, (v) => { it.h = v; }, { min: 1, max: 500 })
         + F('iz', 'Raise From Floor', 'cm', () => it.z || 0, (v) => { it.z = v; }, { max: 400 })
         + F('r', 'Rotation', '°', () => it.r, (v) => { it.r = ((v % 360) + 360) % 360; }, { step: 15, min: -360, max: 720 })
-        + `</div><div class="sec-t">Color</div>` + swatches('item', ITEM_COLORS.includes(def.c) ? ITEM_COLORS : [def.c, ...ITEM_COLORS], it.c || def.c)
-        + `<div class="acts">${btn('rot90', IC.rot, 'Rotate 90°')}${btn('dup', IC.copy, 'Duplicate')}${btn('reset', IC.fit, 'Reset size')}${btn('del', IC.trash, 'Delete', 'danger')}</div>`;
-    } else {
-      const area = p.rooms.reduce((s, r) => s + roomArea(r), 0);
-      html += `<div class="info big"><div><b>${area.toFixed(1)}</b> m²</div><div><b>${p.rooms.length}</b> rooms</div><div><b>${p.items.length}</b> items</div></div>`
-        + `<div class="sec-t">New walls</div><div class="grid2">`
-        + F('dt', 'Thickness', 'cm', () => p.def.t, (v) => { p.def.t = v; }, { min: 2, max: 100 })
-        + F('dh', 'Wall Height', 'cm', () => p.def.h, (v) => { p.def.h = v; }, { min: 10, max: 1000 })
-        + `</div><div class="sec-t">View</div><div class="tgs">`
-        + tg('gridOn', 'Grid') + tg('dimsOn', 'Measurements') + tg('snap', 'Snap to grid')
-        + `</div><div class="sec-t">Export</div><div class="acts">${btn('png2d', IC.download, '2D plan PNG')}${btn('png3d', IC.download, '3D view PNG')}${btn('json', IC.download, 'Plan file')}${btn('import', IC.copy, 'Open plan file')}</div>`
-        + `<div class="acts">${btn('keys', IC.key, 'Shortcuts')}</div>`;
-      if (p.rooms.length) html += `<div class="sec-t">Rooms</div>` + p.rooms.map((r) => `<button class="rrow" data-room="${r.id}"><span class="sw" style="background-image:url(${floorThumb(r.floor)})"></span><span>${esc(r.name || 'Room')}</span><small>${roomArea(r).toFixed(1)} m²</small></button>`).join('');
+        + `</div>` + itemColors(it, def)
+        + `<div class="acts">${btn('rot90', IC.rot, 'Rotate 90°')}${btn('mirror', IC.flip, 'Mirror')}${btn('dup', IC.copy, 'Duplicate')}${btn('lock', it.lock ? IC.lock : IC.unlock, it.lock ? 'Unlock' : 'Lock', it.lock ? 'on' : '')}${btn('reset', IC.fit, 'Reset size')}${btn('del', IC.trash, 'Delete', 'danger')}</div>`;
+    } else if (s?.kind === 'dim') {
+      const d = (p.dims || []).find((x) => x.id === s.id); if (!d) { app.select(null); return; }
+      title = 'Measurement';
+      html += `<div class="info big"><div><b>${fmtM(dist(d.a, d.b))}</b></div></div>`
+        + `<div class="acts">${btn('del', IC.trash, 'Delete', 'danger')}</div>`;
     }
-    Rt.innerHTML = `<div class="rt-h"><h2>${esc(title)}</h2>${s ? `<button class="x" data-act="desel" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6L6 18"/>')}</button>` : ''}</div>${html}`;
+    // 아무것도 안 고르면 오른쪽 패널을 닫는다(도면 정보·보기·내보내기는 위 막대에)
+    const had = document.body.classList.contains('has-sel');
+    Rt.innerHTML = s ? `<div class="rt-h"><h2>${esc(title)}</h2><button class="x" data-act="desel" aria-label="Close">${SVG('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>${html}` : '';
     document.body.classList.toggle('has-sel', !!s);
+    if (had !== !!s) app.panelResized?.();
   }
-  const tg = (k, label) => `<label class="sw-row"><span>${label}</span><input type="checkbox" class="sw-t" data-tg="${k}"${app[k] !== false ? ' checked' : ''}></label>`;
-  const perimeter = (pts) => (pts.reduce((s, q, i) => s + dist(q, pts[(i + 1) % pts.length]), 0) / 100).toFixed(1);
+  const perimeter = (pts) => fmtM(Math.round(pts.reduce((s, q, i) => s + dist(q, pts[(i + 1) % pts.length]), 0)));
+  // 색: 여러 색을 쓰는 가구는 부분마다(침대 = 이불·프레임·헤드보드·시트·베개)
+  function itemColors(it, def) {
+    const base = ITEM_COLORS.includes(def.c) ? ITEM_COLORS : [def.c, ...ITEM_COLORS];
+    if (!def.parts) return `<div class="sec-t">Color</div>` + swatches('item', base, it.c || def.c);
+    return `<div class="sec-t">Colors</div>` + def.parts.map(([k, label, d]) => {
+      const cur = k === 'c' ? (it.c || def.c) : partColor(it, k, d), list = cur && !ITEM_COLORS.includes(cur) && k !== 'c' ? [cur, ...ITEM_COLORS] : base;
+      const reset = k !== 'c' && it.cs?.[k] ? `<button class="prt-x" data-partx="${k}" title="Back to default">Reset</button>` : '';
+      return `<div class="prt"><div class="prt-h"><span>${esc(label)}</span>${reset}</div>${swatches(k === 'c' ? 'item' : 'item:' + k, list, cur || '#cccccc', !cur)}</div>`;
+    }).join('');
+  }
 
   // 값 바꾸기: 입력·+/− (누르고 있으면 반복)
   function setField(id, v, label) {
@@ -160,19 +186,19 @@ export function createPanels(app) {
     f.set(v); app.commit(label || 'Edit', true); const inp = $(`#f-${id}`); if (inp && document.activeElement !== inp) inp.value = f.get();
   }
   let rep = null;
-  Rt.addEventListener('pointerdown', (e) => {
+  for (const el of [L, Rt]) el.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('[data-step]'); if (!b) return; e.preventDefault();
     const id = b.dataset.step, d = +b.dataset.d; const go = () => { const f = fields[id]; if (f) setField(id, +f.get() + d * f.step); };
     go(); clearTimeout(rep); rep = setTimeout(function r() { go(); rep = setTimeout(r, 60); }, 380);
   });
   addEventListener('pointerup', () => { clearTimeout(rep); rep = null; });
+  for (const el of [L, Rt]) el.addEventListener('change', (e) => { const f = e.target.dataset.f; if (f) { setField(f, parseFloat(e.target.value)); e.target.value = fields[f]?.get() ?? e.target.value; } });
   Rt.addEventListener('change', (e) => {
-    const f = e.target.dataset.f; if (f) { setField(f, parseFloat(e.target.value)); e.target.value = fields[f]?.get() ?? e.target.value; return; }
+    if (e.target.dataset.f) return;
     if (e.target.id === 'roomName') { const r = app.plan.rooms.find((x) => x.id === app.sel?.id); if (r) { r.name = e.target.value.trim().slice(0, 40); app.commit('Rename room'); } return; }
-    const tk = e.target.dataset.tg; if (tk) { app[tk] = e.target.checked; localStorage.setItem('ephouse-' + tk, e.target.checked ? '1' : '0'); app.redraw(); return; }
     const ci = e.target.dataset.colorin; if (ci) applyColor(ci, e.target.value);
   });
-  Rt.addEventListener('keydown', (e) => {
+  for (const el of [L, Rt]) el.addEventListener('keydown', (e) => {
     const f = e.target.dataset.f; if (!f) return;
     if (e.key === 'Enter') { e.target.blur(); }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const fl = fields[f]; setField(f, +fl.get() + (e.key === 'ArrowUp' ? 1 : -1) * fl.step * (e.shiftKey ? 10 : 1)); e.target.value = fl.get(); }
@@ -180,13 +206,17 @@ export function createPanels(app) {
   Rt.addEventListener('input', (e) => { if (e.target.dataset.colorin) applyColor(e.target.dataset.colorin, e.target.value, true); });
   function applyColor(kind, c, live) {
     const p = app.plan, s = app.sel; if (!s) return;
-    const obj = kind === 'wall' ? wallById(p, s.id) : kind === 'item' ? p.items.find((x) => x.id === s.id) : p.opens.find((x) => x.id === s.id);
-    if (!obj) return; obj.c = c; app.commit('Color', true, live);
+    const [k0, part] = kind.split(':');
+    const obj = k0 === 'wall' ? wallById(p, s.id) : k0 === 'item' ? p.items.find((x) => x.id === s.id) : p.opens.find((x) => x.id === s.id);
+    if (!obj) return;
+    if (part) { obj.cs = { ...(obj.cs || {}), [part]: c }; } else obj.c = c;
+    app.commit('Color', true, live);
     if (!live) renderRight();
   }
   Rt.addEventListener('click', (e) => {
     const p = app.plan, s = app.sel;
     const col = e.target.closest('[data-color]'); if (col) { applyColor(col.dataset.color, col.dataset.c); return; }
+    const px = e.target.closest('[data-partx]'); if (px) { const it = p.items.find((x) => x.id === s.id); if (it?.cs) { delete it.cs[px.dataset.partx]; if (!Object.keys(it.cs).length) delete it.cs; app.commit('Color'); } return; }
     const fl = e.target.closest('[data-floor]'); if (fl) { const r = p.rooms.find((x) => x.id === s.id); r.floor = fl.dataset.floor; app.commit('Floor'); return; }
     const rn = e.target.closest('[data-rname]'); if (rn) { const r = p.rooms.find((x) => x.id === s.id); r.name = rn.dataset.rname; app.commit('Rename room'); return; }
     const ot = e.target.closest('[data-otype]'); if (ot) { const o = p.opens.find((x) => x.id === s.id); const d = OPENINGS[ot.dataset.otype]; Object.assign(o, { type: d.id, w: d.w, h: d.h, s: d.s, c: d.c || o.c }); clampOpen(p, o); app.commit('Change type'); return; }
@@ -202,8 +232,9 @@ export function createPanels(app) {
     if (act === 'hinge') { const o = p.opens.find((x) => x.id === s.id); o.hinge = !o.hinge; app.commit('Flip door'); }
     if (act === 'rot90') { const it = p.items.find((x) => x.id === s.id); it.r = (it.r + 90) % 360; app.commit('Rotate'); }
     if (act === 'dup') app.duplicate();
+    if (act === 'mirror') { const it = p.items.find((x) => x.id === s.id); if (it.mx) delete it.mx; else it.mx = true; app.commit('Mirror'); }
+    if (act === 'lock') { const it = p.items.find((x) => x.id === s.id); if (it.lock) delete it.lock; else it.lock = true; app.commit(it.lock ? 'Lock' : 'Unlock'); }
     if (act === 'reset') { const it = p.items.find((x) => x.id === s.id); const d = ITEMS[it.type]; if (d) Object.assign(it, { w: d.w, d: d.d, h: d.h, z: d.z }); app.commit('Reset size'); }
-    if (['png2d', 'png3d', 'json', 'import', 'keys'].includes(act)) app.action(act);
   });
   return { renderLeft, renderRight };
 }

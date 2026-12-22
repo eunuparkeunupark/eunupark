@@ -1,9 +1,10 @@
 // House — 홈 / 편집기, 저장(계정 Firestore 또는 이 브라우저), 되돌리기, 단축키
-import { $, $$, esc, uid, ymd, clone, toast, isTyping } from './util.js';
-import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms } from './plan.js';
+import { $, $$, esc, uid, ymd, clone, toast, isTyping, UNITS, fmtA } from './util.js';
+import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms, roomArea } from './plan.js';
 import { ITEMS, OPENINGS } from './catalog.js';
 import { createView2D } from './view2d.js';
 import { createPanels, IC } from './panel.js';
+import { loadImage, shrink, askAI, toPlan } from './ai.js';
 
 const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v == null ? d : v === '1'; };
 const app = {
@@ -15,13 +16,15 @@ let v2 = null, v3 = null, panels = null;
 
 /* ================= 저장소 ================= */
 const LKEY = 'ephouse-projects';
-const toDoc = (p) => ({ name: p.name, updated: p.updated || Date.now(), thumb: p.thumb || '', data: JSON.stringify(p.plan) });
-const fromDoc = (id, d) => { let plan = null; try { plan = JSON.parse(d.data || 'null'); } catch {} return { id, name: d.name || 'No name', updated: +d.updated || 0, thumb: d.thumb || '', plan: fixPlan(plan) }; };
+// data = 도면 JSON. 따라 그리기 그림(bg)은 되돌리기 기록 밖이라 같은 JSON 안 'bg' 로 같이 저장한다
+const toDoc = (p) => ({ name: p.name, updated: p.updated || Date.now(), thumb: p.thumb || '', data: JSON.stringify(p.bg ? { ...p.plan, bg: p.bg } : p.plan) });
+const fromDoc = (id, d) => { let plan = null; try { plan = JSON.parse(d.data || 'null'); } catch {} const bg = plan?.bg || null; if (plan) delete plan.bg; return { id, name: d.name || 'No name', updated: +d.updated || 0, thumb: d.thumb || '', plan: fixPlan(plan), bg }; };
 const store = {
   mode: 'local', col: null, list: [],
   localList() { try { return JSON.parse(localStorage.getItem(LKEY) || '[]').map((p) => ({ ...p, plan: fixPlan(p.plan) })); } catch { return []; } },
+  auth: null,
   async init(auth) {
-    if (!auth) { this.list = this.localList(); return; }
+    this.auth = auth; if (!auth) { this.list = this.localList(); return; }
     this.mode = 'db'; this.col = auth.col('projects');
     try {
       const snap = await this.col.get(); this.list = snap.docs.map((d) => fromDoc(d.id, d.data()));
@@ -50,6 +53,7 @@ app.commit = (label = 'Edit', merge = false, live = false) => {
   }
   refresh(live); scheduleSave(); updUndo();
 };
+function updInfo() { const e = $('#planInfo'); if (!e) return; const p = app.plan; const a = p.rooms.reduce((s, r) => s + roomArea(r), 0); e.textContent = p.rooms.length ? `${fmtA(a)} · ${p.rooms.length} ${p.rooms.length === 1 ? 'room' : 'rooms'}` : ''; }
 function goHist(i) {
   if (i < 0 || i >= hist.length) return; hi = i; app.plan = fixPlan(JSON.parse(hist[i])); lastLabel = '';
   if (app.sel && !exists(app.sel)) app.sel = null;
@@ -57,12 +61,13 @@ function goHist(i) {
 }
 const undo = () => goHist(hi - 1), redo = () => goHist(hi + 1);
 function updUndo() { const u = $('#bUndo'), r = $('#bRedo'); if (u) u.disabled = hi <= 0; if (r) r.disabled = hi >= hist.length - 1; }
-const exists = (s) => ({ wall: 'walls', room: 'rooms', open: 'opens', item: 'items' }[s.kind] && app.plan[{ wall: 'walls', room: 'rooms', open: 'opens', item: 'items' }[s.kind]].some((x) => x.id === s.id));
+const COLS = { wall: 'walls', room: 'rooms', open: 'opens', item: 'items', dim: 'dims' };
+const exists = (s) => COLS[s.kind] && (app.plan[COLS[s.kind]] || []).some((x) => x.id === s.id);
 
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); setSaved('Editing…'); }
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
-  P.plan = app.plan; P.updated = Date.now();
+  P.plan = app.plan; P.updated = Date.now(); P.bg = app.bg ? { src: app.bg.src, x: app.bg.x, y: app.bg.y, w: app.bg.w, op: app.bg.op } : null;
   try { const c = v2.snapshot(320, true); const t = document.createElement('canvas'); t.width = 320; t.height = 200; const x = t.getContext('2d'); x.fillStyle = '#fafafa'; x.fillRect(0, 0, 320, 200); const k = Math.min(300 / c.width, 186 / c.height); x.drawImage(c, (320 - c.width * k) / 2, (200 - c.height * k) / 2, c.width * k, c.height * k); P.thumb = t.toDataURL('image/jpeg', 0.72); } catch (e) { console.warn('thumb', e); }
   setSaved('Saving…'); await store.save({ ...P, plan: clone(app.plan) }); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser');
 }
@@ -71,15 +76,15 @@ function setSaved(t) { const e = $('#saveState'); if (e) e.textContent = t; }
 /* ================= 화면 갱신 ================= */
 let rebuild3 = 0;
 function refresh(live) {
-  v2.render();
-  if (!live) { panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall') panels.renderLeft(); }
+  v2.render(); updInfo();
+  if (!live) { panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall' || app.tool === 'dim') panels.renderLeft(); }
   if (app.mode === '3d') { cancelAnimationFrame(rebuild3); rebuild3 = requestAnimationFrame(() => v3.build(app.plan)); } else v3dDirty = true;
 }
 let v3dDirty = true;
 app.live = () => { if (app.sel) panels.renderRight(); };
 app.redraw = () => v2.render();
-app.select = (s) => { app.sel = s; v2.render(); panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall') panels.renderLeft(); v3?.select(s); };
-app.setTool = (t) => { if (t !== 'wall') v2.finishWall(); app.tool = t; app.placing = null; panels.renderLeft(); updTools(); v2.render(); $('#hintBar').textContent = HINTS[t] || ''; if (app.mode === '3d' && (t === 'room' || t === 'wall')) setMode('2d'); };
+app.select = (s) => { app.sel = s; v2.render(); panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall' || app.tool === 'dim') panels.renderLeft(); v3?.select(s); };
+app.setTool = (t) => { if (t !== 'wall') v2.finishWall(); app.tool = t; app.placing = null; panels.renderLeft(); updTools(); v2.render(); $('#hintBar').textContent = HINTS[t] || ''; if (app.mode === '3d' && (t === 'room' || t === 'wall' || t === 'dim')) setMode('2d'); };
 app.place = (pl) => { app.placing = pl; panels.renderLeft(); v2.render(); $('#stage').classList.toggle('placing', !!pl); if (pl && app.mode === '3d') setMode('2d'); $('#hintBar').textContent = pl ? (pl.kind === 'item' ? 'Click on the plan to place it · R rotate · Esc cancel' : 'Click on a wall to put it there · Esc cancel') : HINTS[app.tool] || ''; };
 app.focus2d = () => {};
 app.deleteSel = () => {
@@ -88,6 +93,7 @@ app.deleteSel = () => {
   if (s.kind === 'open') p.opens = p.opens.filter((x) => x.id !== s.id);
   if (s.kind === 'wall') deleteWall(p, s.id);
   if (s.kind === 'room') deleteRoom(p, s.id);
+  if (s.kind === 'dim') p.dims = (p.dims || []).filter((x) => x.id !== s.id);
   app.sel = null; app.commit('Delete');
 };
 app.duplicate = () => {
@@ -95,12 +101,21 @@ app.duplicate = () => {
   if (s.kind === 'item') { const it = p.items.find((x) => x.id === s.id); const c = { ...clone(it), id: uid(), x: it.x + 30, y: it.y + 30 }; p.items.push(c); app.sel = { kind: 'item', id: c.id }; app.commit('Duplicate'); }
   if (s.kind === 'open') { const o = p.opens.find((x) => x.id === s.id); const c = { ...clone(o), id: uid(), at: Math.min(0.95, o.at + 0.2) }; clampOpen(p, c); p.opens.push(c); app.sel = { kind: 'open', id: c.id }; app.commit('Duplicate'); }
 };
+// 복사·붙여넣기(가구): 다른 도면에도 붙일 수 있게 localStorage 에
+app.copy = () => { const s = app.sel; if (s?.kind !== 'item') return false; const it = app.plan.items.find((x) => x.id === s.id); if (!it) return false; localStorage.setItem('ephouse-clip', JSON.stringify(it)); toast('Copied'); return true; };
+app.paste = () => {
+  let it; try { it = JSON.parse(localStorage.getItem('ephouse-clip') || 'null'); } catch {} if (!it || !it.type) return false;
+  const c = { ...it, id: uid(), x: it.x + 30, y: it.y + 30 }; delete c.lock;
+  const cur = v2.cursorW?.(); if (cur) { c.x = Math.round(cur[0] * 2) / 2; c.y = Math.round(cur[1] * 2) / 2; }
+  localStorage.setItem('ephouse-clip', JSON.stringify(c));
+  app.plan.items.push(c); app.sel = { kind: 'item', id: c.id }; app.commit('Paste'); return true;
+};
 function updTools() { for (const b of $$('#toolbar [data-tool]')) { const on = b.dataset.tool === app.tool; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
 function updViewBtns() {
   const m = $('#bMode'), w = $('#bWall'); m.textContent = app.mode === '3d' ? '3D' : '2D';
   w.disabled = app.mode !== '3d'; w.setAttribute('aria-pressed', app.mode === '3d' && app.wallsOn);
 }
-const HINTS = { item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
+const HINTS = { dim: 'Drag to measure · Shift 15° steps · Alt no snapping', item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
 
 /* ================= 2D / 3D ================= */
 let view3dMod = null;
@@ -123,7 +138,7 @@ function menu(anchor, items, current, onPick) {
   if (popEl && popEl.anchor === anchor) { closePop(); return; }
   closePop();
   const m = document.createElement('div'); m.className = 'pop menu'; m.anchor = anchor;
-  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" class="${it.value === current ? 'on' : ''}">${it.icon || ''}<span>${esc(it.label)}</span></button>`).join('');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" class="${it.on || it.value === current ? 'on' : ''}${it.check !== undefined ? ' ck' : ''}"${it.dis ? ' disabled' : ''}>${it.check !== undefined ? `<i class="ckm">${it.check ? '✓' : ''}</i>` : it.icon || ''}<span>${esc(it.label)}</span></button>`).join('');
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (!b) return; closePop(); onPick(items[+b.dataset.i].value); });
   document.body.appendChild(m); popEl = m;
   const r = anchor.getBoundingClientRect(); m.style.top = r.bottom + 4 + 'px'; m.style.left = Math.max(6, Math.min(r.left, innerWidth - m.offsetWidth - 6)) + 'px';
@@ -162,9 +177,9 @@ async function deleteProject(id) {
 /* ================= 편집기 ================= */
 function openProject(id) {
   const p = store.list.find((x) => x.id === id); if (!p) { location.hash = ''; return; }
-  P = { ...p }; app.plan = fixPlan(clone(p.plan)); syncRooms(app.plan); app.sel = null; app.placing = null;
+  P = { ...p }; app.plan = fixPlan(clone(p.plan)); syncRooms(app.plan); app.sel = null; app.placing = null; app.bgMove = false; app.calib = null; setBg(p.bg);
   $('#home').hidden = true; $('#editor').hidden = false; $('#pName').value = p.name; document.title = `${p.name} · House · EP Studio`;
-  histReset(); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser'); updTools(); panels.renderLeft(); panels.renderRight(); $('#hintBar').textContent = HINTS[app.tool];
+  histReset(); updInfo(); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser'); updTools(); panels.renderLeft(); panels.renderRight(); $('#hintBar').textContent = HINTS[app.tool];
   requestAnimationFrame(() => { v2.fit(); v3dDirty = true; if (app.mode === '3d') { app.mode = '2d'; setMode('3d'); } });
   if (!p.thumb) scheduleSave(); // 새 도면은 열린 뒤 썸네일을 한 번 만든다
 }
@@ -179,6 +194,8 @@ app.action = async (act) => {
   if (act === 'png3d') { if (app.mode !== '3d') await setMode('3d'); requestAnimationFrame(() => download(v3.shot(), fname() + ' 3D.png')); }
   if (act === 'json') { const b = new Blob([JSON.stringify({ app: 'ep-house', v: 1, name: P.name, plan: app.plan }, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(b); download(u, fname() + '.ephouse'); setTimeout(() => URL.revokeObjectURL(u), 4000); }
   if (act === 'import') $('#fileIn').click();
+  if (act === 'ai') openAI();
+  if (act === 'trace') { pickImage((f) => traceFrom(f)); }
   if (act === 'keys') $('#dlgKeys').showModal();
 };
 async function importFile(f) {
@@ -186,22 +203,119 @@ async function importFile(f) {
   catch { toast('That isn’t a House plan file'); }
 }
 
+/* ================= 따라 그리기 그림 ================= */
+function setBg(b) {
+  if (!b || !b.src) { app.bg = null; v2?.render(); return; }
+  const img = new Image(); img.onload = () => v2?.render(); img.src = b.src;
+  app.bg = { src: b.src, x: +b.x || 0, y: +b.y || 0, w: +b.w || 1000, op: b.op ?? 0.5, img };
+}
+function pickImage(cb) { const i = $('#imgIn'); i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) cb(f); }; i.click(); }
+async function traceFrom(file) {
+  try {
+    const im = await loadImage(file, 1200, 0.72); const b = v2.planBounds();
+    const w = b ? Math.max(400, b[2] - b[0]) : 1000;
+    setBg({ src: im.src, x: b ? b[0] : 0, y: b ? b[1] : 0, w, op: 0.5 }); scheduleSave();
+    v2.fitBg?.(); setScale(true);
+  } catch (e) { toast(e.message || 'Couldn’t open that image'); }
+}
+// 축척: 그림 위 두 점을 누르고 실제 길이를 넣으면 그림 크기를 맞춘다
+function setScale(first) {
+  if (!app.bg) return;
+  app.setTool('wall'); app.select(null); app.bgMove = false;
+  app.calib = { pts: [], done: (a, b) => {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]); $('#hintBar').textContent = HINTS[app.tool] || '';
+    if (d < 5) return;
+    const v = prompt(`How long is that in real life? (${UNITS.u === 'ft' ? 'inches' : 'cm'})`, String(Math.round(UNITS.u === 'ft' ? d / 2.54 : d)));
+    const real = parseFloat(v) * (UNITS.u === 'ft' ? 2.54 : 1); if (!(real > 1)) return;
+    const f = real / d, bg = app.bg; bg.x = a[0] - (a[0] - bg.x) * f; bg.y = a[1] - (a[1] - bg.y) * f; bg.w *= f;
+    scheduleSave(); v2.fitBg?.(); toast('Scale set. Draw walls over the image.');
+  } };
+  $('#hintBar').textContent = 'Click two points on the image that you know the distance between · Esc to skip';
+  if (first) toast('Set the scale: click two points a known distance apart');
+}
+
+/* ================= AI 로 다시 그리기 ================= */
+let aiImg = null;
+function openAI() {
+  aiImg = null; const d = $('#dlgAI');
+  $('#aiPrev').innerHTML = `<span>${IC.image}<b>Choose a floor plan image</b><small>JPG, PNG or WebP · or drop it here</small></span>`;
+  $('#aiGo').disabled = true; $('#aiMsg').textContent = ''; d.classList.remove('busy'); d.showModal();
+}
+async function aiFile(f) {
+  try { aiImg = await loadImage(f); $('#aiPrev').innerHTML = `<img src="${aiImg.src}" alt="">`; $('#aiGo').disabled = false; $('#aiMsg').textContent = ''; }
+  catch (e) { $('#aiMsg').textContent = e.message; }
+}
+async function runAI() {
+  if (!aiImg) return;
+  const auth = store.auth; const d = $('#dlgAI');
+  if (!auth?.token) { $('#aiMsg').textContent = 'Sign in on studio.eunupark.com to use AI.'; return; }
+  const kw = parseFloat($('#aiWidth').value) * (UNITS.u === 'ft' ? 30.48 : 100) || 0;
+  d.classList.add('busy'); $('#aiGo').disabled = true; $('#aiMsg').textContent = 'Reading the plan… this can take a minute.';
+  try {
+    const ai = await askAI(aiImg, await auth.token(), kw);
+    if (!ai.is_floor_plan || !(ai.walls || []).length) throw new Error(ai.note || 'No walls were found in that image');
+    const r = toPlan(ai, aiImg, kw);
+    if (!r.plan.walls.length) throw new Error('No walls were found in that image');
+    app.plan = r.plan; app.sel = null;
+    if ($('#aiTrace').checked) setBg({ src: await shrink(aiImg.src), ...r.bg, op: 0.35 }); else setBg(null);
+    app.commit('Recreate from image'); v2.fit(); d.close();
+    toast(`${r.plan.rooms.length} rooms, ${r.plan.opens.length} doors and windows · Ctrl+Z to undo`);
+  } catch (e) { $('#aiMsg').textContent = e.message || 'Something went wrong'; $('#aiGo').disabled = false; }
+  finally { d.classList.remove('busy'); }
+}
+
+/* ================= 보기 메뉴 ================= */
+function viewMenu(anchor) {
+  const t = (k, label) => ({ label, value: 't:' + k, check: app[k] !== false });
+  const bg = app.bg;
+  menu(anchor, [
+    t('gridOn', 'Grid'), t('dimsOn', 'Measurements'), t('snap', 'Snap to grid'), '-',
+    { label: 'Metric (m)', value: 'u:m', check: UNITS.u === 'm' }, { label: 'Imperial (ft)', value: 'u:ft', check: UNITS.u === 'ft' }, '-',
+    ...(bg ? [
+      { label: 'Image 25%', value: 'op:0.25', check: Math.abs(bg.op - 0.25) < 0.01 }, { label: 'Image 50%', value: 'op:0.5', check: Math.abs(bg.op - 0.5) < 0.01 }, { label: 'Image 80%', value: 'op:0.8', check: Math.abs(bg.op - 0.8) < 0.01 },
+      { label: 'Move image', value: 'bgmove', check: !!app.bgMove }, { label: 'Set image scale…', value: 'scale', icon: IC.ruler }, { label: 'Remove image', value: 'bgdel', icon: IC.trash },
+    ] : [{ label: 'Trace over an image…', value: 'trace', icon: IC.trace }]),
+  ], null, (v) => {
+    if (v.startsWith('t:')) { const k = v.slice(2); app[k] = app[k] === false; localStorage.setItem('ephouse-' + k, app[k] ? '1' : '0'); v2.render(); }
+    else if (v.startsWith('u:')) { UNITS.u = v.slice(2); localStorage.setItem('ephouse-units', UNITS.u); refresh(); panels.renderLeft(); }
+    else if (v.startsWith('op:')) { app.bg.op = +v.slice(3); v2.render(); scheduleSave(); }
+    else if (v === 'bgmove') { app.bgMove = !app.bgMove; $('#hintBar').textContent = app.bgMove ? 'Drag to move the image · Esc when done' : HINTS[app.tool] || ''; v2.render(); }
+    else if (v === 'scale') setScale();
+    else if (v === 'bgdel') { setBg(null); app.bgMove = false; scheduleSave(); }
+    else if (v === 'trace') pickImage((f) => traceFrom(f));
+  });
+}
+
 /* ================= 시작 ================= */
 (async () => {
   // 위 막대 아이콘
   $('#bHome').innerHTML = IC.home; $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; $('#bKeys').innerHTML = IC.key;
   $('#bExport').insertAdjacentHTML('afterbegin', IC.download); $('#bZoom').insertAdjacentHTML('afterbegin', IC.zoom);
+  $('#bUpload').insertAdjacentHTML('afterbegin', IC.upload); $('#bView').insertAdjacentHTML('afterbegin', IC.view);
+  app.bgMoved = () => scheduleSave();
   $('#bWalk').innerHTML = IC.walk; $('#bTop').innerHTML = IC.top; $('#bOrbit').innerHTML = IC.orbit;
-  for (const b of $$('#toolbar [data-tool]')) b.innerHTML = { room: IC.room, wall: IC.wall, door: IC.door, item: IC.sofa }[b.dataset.tool];
-  app.zoomed = updZoom; window.__house = { app, get v2() { return v2; } }; // 브라우저 테스트용
+  for (const b of $$('#toolbar [data-tool]')) b.innerHTML = { room: IC.room, wall: IC.wall, door: IC.door, item: IC.sofa, dim: IC.ruler }[b.dataset.tool];
+  app.zoomed = updZoom; window.__house = { app, store, get v2() { return v2; } }; // 브라우저 테스트용
   v2 = createView2D($('#c2d'), app); panels = createPanels(app); updTools(); updViewBtns();
   $('#toolbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) app.setTool(b.dataset.tool); });
   $('#toolbar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   $('#bKeys').addEventListener('click', () => $('#dlgKeys').showModal());
   $('#bExport').addEventListener('click', (e) => menu(e.currentTarget, [
     { label: '2D plan image (PNG)', value: 'png2d', icon: IC.image }, { label: '3D view image (PNG)', value: 'png3d', icon: IC.image }, '-',
-    { label: 'Save plan file (.ephouse)', value: 'json', icon: IC.file }, { label: 'Open plan file…', value: 'import', icon: IC.open },
+    { label: 'Save plan file (.ephouse)', value: 'json', icon: IC.file },
   ], null, (v) => app.action(v)));
+  $('#bUpload').addEventListener('click', (e) => menu(e.currentTarget, [
+    { label: 'Recreate from image with AI…', value: 'ai', icon: IC.ai }, { label: 'Trace over an image…', value: 'trace', icon: IC.trace }, '-',
+    { label: 'Open plan file (.ephouse)…', value: 'import', icon: IC.open },
+  ], null, (v) => app.action(v)));
+  $('#bView').addEventListener('click', (e) => viewMenu(e.currentTarget));
+  $('#aiPick').addEventListener('click', () => pickImage(aiFile));
+  $('#aiPrev').addEventListener('click', () => { if (!$('#dlgAI').classList.contains('busy')) pickImage(aiFile); });
+  $('#aiGo').addEventListener('click', runAI);
+  $('#aiPrev').addEventListener('dragover', (e) => e.preventDefault());
+  $('#aiPrev').addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) aiFile(f); });
+  $('#aiWidthU').textContent = UNITS.u === 'ft' ? 'ft' : 'm';
+  $('#dlgAI').addEventListener('cancel', (e) => { if ($('#dlgAI').classList.contains('busy')) e.preventDefault(); });
   $('#bZoom').addEventListener('click', (e) => {
     if (app.mode === '3d') { menu(e.currentTarget, [{ label: 'Reset view', value: 'orbit' }, { label: 'From above', value: 'top' }], null, (v) => { if (v3?.S.walk) toggleWalk(false); v3?.view(v); }); return; }
     const cur = Math.round(v2.V.s * 100) / 100;
@@ -221,7 +335,7 @@ async function importFile(f) {
   $('#pName').addEventListener('change', () => { const n = $('#pName').value.trim().slice(0, 80); if (n && P) { P.name = n; document.title = `${n} · House · EP Studio`; scheduleSave(); } else $('#pName').value = P?.name || ''; });
   $('#pName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
   $('#fileIn').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
-  for (const d of $$('dialog')) d.addEventListener('click', (e) => { if (e.target.matches('[data-close]') || e.target === d) d.close(); });
+  for (const d of $$('dialog')) d.addEventListener('click', (e) => { if (d.classList.contains('busy')) return; if (e.target.matches('[data-close]') || e.target === d) d.close(); });
   // 목록에서 끌어 놓기
   const stage = $('#stage');
   stage.addEventListener('dragover', (e) => { if (app.placing) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; v2.hoverAt(e.clientX, e.clientY); } });
@@ -233,10 +347,13 @@ async function importFile(f) {
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
     if (mod && k === 'd') { e.preventDefault(); app.duplicate(); return; }
+    if (mod && k === 'c') { if (app.copy()) e.preventDefault(); return; }
+    if (mod && k === 'v') { if (app.paste()) e.preventDefault(); return; }
+    if (mod && k === 'x') { if (app.copy()) { e.preventDefault(); app.deleteSel(); } return; }
     if (mod && k === 's') { e.preventDefault(); saveNow().then(() => toast('Saved')); return; }
     if (mod) return;
     if (v3?.S.walk && app.mode === '3d') { if (k === 'escape') toggleWalk(false); return; }
-    if (k === 'escape') { if (app.placing) app.place(null); else if (v2.busy()) v2.cancel(); else app.select(null); return; }
+    if (k === 'escape') { if (app.calib) { app.calib = null; $('#hintBar').textContent = HINTS[app.tool] || ''; v2.render(); } else if (app.bgMove) { app.bgMove = false; $('#hintBar').textContent = HINTS[app.tool] || ''; v2.render(); } else if (app.placing) app.place(null); else if (v2.busy()) v2.cancel(); else app.select(null); return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); app.deleteSel(); return; }
     if (k === 'r') {
       if (app.placing?.kind === 'item') { app.placing.r = ((app.placing.r || 0) + 90) % 360; v2.render(); return; }
@@ -245,6 +362,8 @@ async function importFile(f) {
     }
     if (k === 'f' && app.sel?.kind === 'open') { const o = app.plan.opens.find((x) => x.id === app.sel.id); o.flip = !o.flip; app.commit('Flip door'); return; }
     if (k === 'w') { app.setTool('wall'); return; }
+    if (k === 'm') { app.setTool('dim'); return; }
+    if (k === 'l' && app.sel?.kind === 'item') { const it = app.plan.items.find((x) => x.id === app.sel.id); if (it.lock) delete it.lock; else it.lock = true; app.commit(it.lock ? 'Lock' : 'Unlock'); return; }
     if (k === 'd') { app.setTool('door'); return; }
     if (k === 'f') { app.setTool('item'); return; }
     if (k === 'v' || k === '3') { setMode(app.mode === '3d' ? '2d' : '3d'); return; }
@@ -254,7 +373,7 @@ async function importFile(f) {
     if (k === '0') { app.mode === '3d' ? v3.view('orbit') : v2.fit(); return; }
     if (k === '?' ) { $('#dlgKeys').showModal(); return; }
     if (k.startsWith('arrow') && app.sel?.kind === 'item') {
-      e.preventDefault(); const it = app.plan.items.find((x) => x.id === app.sel.id); const st = e.shiftKey ? 10 : 0.5;
+      e.preventDefault(); const it = app.plan.items.find((x) => x.id === app.sel.id); if (it.lock) return; const st = e.shiftKey ? 10 : 0.5;
       if (k === 'arrowleft') it.x -= st; if (k === 'arrowright') it.x += st; if (k === 'arrowup') it.y -= st; if (k === 'arrowdown') it.y += st;
       app.commit('Nudge', true); return;
     }

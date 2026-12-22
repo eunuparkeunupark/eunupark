@@ -3,6 +3,8 @@
 //  wall  { id, a:[x,y], b:[x,y], t 두께, h 높이, z 바닥에서 띄움, al 축 기준 위치(0~100, 50 = 가운데), c 색 }
 //  open  { id, wall, kind:'door'|'window', type, at 벽 위 위치(0~1), w, h, s 바닥에서(창 밑), flip 여는 쪽, hinge 경첩 쪽 }
 //  item  { id, type, x, y, r 회전(도, 화면에서 시계 방향), w, d, h, z, c }
+//  item  추가: cs 부분 색 { 키: 색 }, mx 좌우 뒤집기, lock 잠금
+//  dim   { id, a, b }  — 치수선(측정)
 //  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥만 저장
 import { uid, sub, add, mul, dot, cross, len, dist, norm, perp, key, rnd, lineX, segDist, inPoly, area, interiorPoint, same } from './util.js';
 
@@ -11,7 +13,8 @@ export const emptyPlan = () => ({ v: 1, walls: [], rooms: [], opens: [], items: 
 
 export function fixPlan(p) {
   p = p && typeof p === 'object' ? p : emptyPlan();
-  for (const k of ['walls', 'rooms', 'opens', 'items']) if (!Array.isArray(p[k])) p[k] = [];
+  for (const k of ['walls', 'rooms', 'opens', 'items', 'dims']) if (!Array.isArray(p[k])) p[k] = [];
+  p.dims = p.dims.filter((d) => d && Array.isArray(d.a) && Array.isArray(d.b));
   p.def = { ...DEF, ...(p.def || {}) }; p.v = 1;
   p.walls = p.walls.filter((w) => w && Array.isArray(w.a) && Array.isArray(w.b));
   for (const w of p.walls) { w.t ??= DEF.t; w.h ??= DEF.h; w.z ??= 0; w.al ??= 50; w.c ??= '#ffffff'; }

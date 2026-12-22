@@ -1,5 +1,5 @@
 // House — 2D 도면 편집 캔버스. 화면 = 세계(cm) × s + (ox, oy).
-import { sub, add, mul, dot, cross, dist, norm, perp, key, rnd, segDist, inPoly, interiorPoint, fmtM, clamp, uid } from './util.js';
+import { sub, add, mul, dot, cross, dist, norm, perp, key, rnd, segDist, inPoly, interiorPoint, fmtM, fmtA, clamp, uid } from './util.js';
 import { wallGeo, addWall, addRectWalls, movePoints, wallPoints, roomPoints, tidy, syncRooms, opensOf, openPos, clampOpen, wallAt, wallById, wlen, roomArea, splitWall } from './plan.js';
 import { ITEMS, OPENINGS, floorCanvasOf, FLOORS } from './catalog.js';
 import { topView } from './thumbs.js';
@@ -19,7 +19,8 @@ export function createView2D(cv, app) {
 
   function size() {
     const r = cv.getBoundingClientRect(); V.dpr = Math.min(2, devicePixelRatio || 1);
-    const first = !V.w; V.w = r.width; V.h = r.height;
+    const first = !V.w; if (!first && r.width) { V.ox += (r.width - V.w) / 2; V.oy += (r.height - V.h) / 2; } // 패널이 열고 닫혀도 도면 가운데 그대로
+    V.w = r.width; V.h = r.height;
     cv.width = Math.round(r.width * V.dpr); cv.height = Math.round(r.height * V.dpr);
     if (first) fit(); render();
   }
@@ -45,7 +46,7 @@ export function createView2D(cv, app) {
   function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); app.zoomed?.(); }); }
   const pat = new Map();
   function floorPattern(id) {
-    if (!pat.has(id)) pat.set(id, x.createPattern(floorCanvasOf(id), 'repeat'));
+    if (!pat.has(id)) pat.set(id, x.createPattern(floorCanvasOf(id, 512), 'repeat'));
     const p = pat.get(id), f = FLOORS[id] || FLOORS.oak, k = (f.cm * V.s) / 512;
     p.setTransform(new DOMMatrix([k, 0, 0, k, V.ox, V.oy])); return p;
   }
@@ -79,12 +80,20 @@ export function createView2D(cv, app) {
     if (app.gridOn !== false) grid();
     // 방 바닥
     for (const r of p.rooms) { poly(r.pts); x.fillStyle = floorPattern(r.floor); x.fill(); }
+    // 따라 그리기 그림(도면 사진)
+    const bg = app.bg; if (bg?.img?.complete && bg.img.naturalWidth && !V.noBg) {
+      const a = toS([bg.x, bg.y]), w = bg.w * V.s, h = w * bg.img.naturalHeight / bg.img.naturalWidth;
+      x.save(); x.globalAlpha = bg.op ?? 0.5; x.drawImage(bg.img, a[0], a[1], w, h); x.restore();
+      if (app.bgMove) { x.save(); x.strokeStyle = BLUE; x.lineWidth = 2; x.setLineDash([6, 4]); x.strokeRect(a[0], a[1], w, h); x.restore(); }
+    }
     // 가구(바닥에 닿는 것 먼저)
     const items = p.items.slice().sort((a, b) => (a.z || 0) - (b.z || 0) || (a.h - b.h));
     for (const it of items) {
       const img = topView(it);
       itemShape(it, (w, d) => {
+        if (it.mx) { x.save(); x.scale(-1, 1); }
         if (img) x.drawImage(img, -w / 2, -d / 2, w, d); else { x.fillStyle = '#ddd'; x.fillRect(-w / 2, -d / 2, w, d); }
+        if (it.mx) x.restore();
         if (isHov('item', it.id) && !isSel('item', it.id)) { x.strokeStyle = 'rgba(0,122,230,.55)'; x.lineWidth = 1.5; x.strokeRect(-w / 2, -d / 2, w, d); }
       });
     }
@@ -103,10 +112,12 @@ export function createView2D(cv, app) {
     for (const r of p.rooms) {
       const c = toS(r.lc || (r.lc = interiorPoint(r.pts))); const fs = clamp(V.s * 26, 11, 34);
       if (r.name) label(r.name, c[0], c[1] - fs * 0.35, fs);
-      if (app.dimsOn !== false) label(`${roomArea(r).toFixed(1)} m²`, c[0], c[1] + fs * 0.75, Math.max(11, fs * 0.52), { w: 600, fill: '#111', stroke: 'rgba(255,255,255,.92)' });
+      if (app.dimsOn !== false) label(fmtA(roomArea(r)), c[0], c[1] + fs * 0.75, Math.max(11, fs * 0.52), { w: 600, fill: '#111', stroke: 'rgba(255,255,255,.92)' });
     }
     // 벽 길이
     if (app.dimsOn !== false && V.s > 0.25) for (const [id, g] of G) if (!isSel('wall', id)) wallDim(g, false);
+    // 치수선
+    for (const d of p.dims || []) dimLine(d, isSel('dim', d.id) ? BLUE : isHov('dim', d.id) ? '#4a7fb0' : '#111');
     // 선택된 것
     const sel = app.sel;
     if (sel?.kind === 'wall' && G.get(sel.id)) {
@@ -114,6 +125,8 @@ export function createView2D(cv, app) {
       for (const q of [g.w.a, g.w.b]) handleDot(toS(q));
     }
     if (sel?.kind === 'item') { const it = p.items.find((i) => i.id === sel.id); if (it) itemHandles(it); }
+    if (sel?.kind === 'dim') { const d = (p.dims || []).find((i) => i.id === sel.id); if (d) for (const q of [d.a, d.b]) handleDot(toS(q), 6); }
+    if (app.calib) { const c = app.calib; for (const q of c.pts) handleDot(toS(q), 5); if (c.pts.length === 1 && cursor) { const a = toS(c.pts[0]), b = toS(cursor); x.save(); x.strokeStyle = '#e5484d'; x.lineWidth = 2; x.setLineDash([6, 4]); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.restore(); } }
     // 그리는 중
     if (draw) paintDraw();
     // 놓기 미리보기
@@ -172,7 +185,25 @@ export function createView2D(cv, app) {
     }
     if (isSel('open', o.id)) { poly([L1, L2, R2, R1]); x.strokeStyle = BLUE; x.lineWidth = 2.5; x.stroke(); }
   }
+  function dimLine(d, col) {
+    const a = toS(d.a), b = toS(d.b), L = dist(a, b); if (L < 2) return;
+    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]];
+    x.save(); x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 1.5;
+    x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]);
+    for (const q of [a, b]) { x.moveTo(q[0] - n[0] * 7, q[1] - n[1] * 7); x.lineTo(q[0] + n[0] * 7, q[1] + n[1] * 7); x.moveTo(q[0] - (u[0] + n[0]) * 4, q[1] - (u[1] + n[1]) * 4); x.lineTo(q[0] + (u[0] + n[0]) * 4, q[1] + (u[1] + n[1]) * 4); }
+    x.stroke();
+    let ang = Math.atan2(u[1], u[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], t = fmtM(dist(d.a, d.b));
+    x.translate(m[0], m[1]); x.rotate(ang); x.font = '600 13px Inter, system-ui, sans-serif'; const tw = x.measureText(t).width;
+    x.fillStyle = '#fafafa'; x.fillRect(-tw / 2 - 5, -9, tw + 10, 18); x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 1);
+    x.restore();
+  }
   function itemHandles(it) {
+    if (it.lock) { // 잠근 가구: 테두리와 자물쇠만
+      itemShape(it, (w, d) => { x.strokeStyle = BLUE; x.lineWidth = 2; x.setLineDash([5, 4]); x.strokeRect(-w / 2, -d / 2, w, d); x.setLineDash([]); });
+      const c = toS([it.x, it.y]); x.save(); x.fillStyle = '#fff'; x.strokeStyle = BLUE; x.lineWidth = 1.6; x.beginPath(); x.arc(c[0], c[1], 13, 0, Math.PI * 2); x.fill(); x.stroke();
+      x.strokeRect(c[0] - 5, c[1] - 1, 10, 7); x.beginPath(); x.arc(c[0], c[1] - 2, 3.4, Math.PI, 0); x.stroke(); x.restore(); return;
+    }
     itemShape(it, (w, d) => {
       x.strokeStyle = BLUE; x.lineWidth = 2; x.strokeRect(-w / 2, -d / 2, w, d);
       x.beginPath(); x.moveTo(0, -d / 2); x.lineTo(0, -d / 2 - 26); x.stroke();
@@ -196,6 +227,8 @@ export function createView2D(cv, app) {
       if (pts.length > 1) { poly(pts, false); x.strokeStyle = '#111'; x.lineWidth = Math.max(3, app.plan.def.t * V.s); x.lineJoin = 'miter'; x.stroke(); }
       for (const q of draw.pts) handleDot(toS(q), 5);
       if (draw.b) { const a = draw.pts[draw.pts.length - 1]; const m = toS(mul(add(a, draw.b), 0.5)); label(fmtM(dist(a, draw.b)), m[0], m[1] - 20, 14, { fill: '#000', outline: false, w: 600 }); }
+    }
+    if (draw.kind === 'dim' && draw.b) { dimLine({ a: draw.a, b: draw.b }, BLUE);
     }
   }
   function paintGhost() {
@@ -235,6 +268,7 @@ export function createView2D(cv, app) {
     // 작은 가구가 큰 가구(러그 등) 위에 있으면 작은 것 먼저
     items.sort((a, b) => (a.type.startsWith('rug') ? 1 : 0) - (b.type.startsWith('rug') ? 1 : 0));
     for (const o of p.opens) { const pos = openPos(p, o, G); if (!pos) continue; const lq = sub(q, pos.c); if (Math.abs(dot(lq, pos.g.d)) < o.w / 2 && Math.abs(dot(lq, pos.g.n)) < pos.g.w.t / 2 + tol) return { kind: 'open', id: o.id }; }
+    for (const d of p.dims || []) if (segDist(q, d.a, d.b).d < 7 / V.s) return { kind: 'dim', id: d.id };
     for (const it of items) { const l = local(it, q); if (Math.abs(l[0]) <= it.w / 2 + tol && Math.abs(l[1]) <= it.d / 2 + tol) return { kind: 'item', id: it.id }; }
     for (const [id, g] of G) if (inPoly(q, g.poly) || segDist(q, g.w.a, g.w.b).d < g.w.t / 2 + tol) return { kind: 'wall', id };
     for (const r of p.rooms) if (inPoly(q, r.pts)) return { kind: 'room', id: r.id };
@@ -245,8 +279,9 @@ export function createView2D(cv, app) {
   function handleAt(s) {
     const sel = app.sel; if (!sel) return null; const p = app.plan;
     if (sel.kind === 'wall') { const w = wallById(p, sel.id); if (w) for (const e of ['a', 'b']) if (dist(toS(w[e]), s) < 11) return { h: 'end', e, w }; }
+    if (sel.kind === 'dim') { const d = (p.dims || []).find((i) => i.id === sel.id); if (d) for (const e of ['a', 'b']) if (dist(toS(d[e]), s) < 10) return { h: 'dimend', e, d }; }
     if (sel.kind === 'item') {
-      const it = p.items.find((i) => i.id === sel.id); if (!it) return null;
+      const it = p.items.find((i) => i.id === sel.id); if (!it || it.lock) return null;
       const rot = toS(world(it, [0, -it.d / 2 - 32 / V.s])); if (dist(rot, s) < 11) return { h: 'rot', it };
       for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) if (dist(toS(world(it, [sx * it.w / 2, sy * it.d / 2])), s) < 9) return { h: 'size', it, sx, sy };
     }
@@ -259,11 +294,16 @@ export function createView2D(cv, app) {
     const it = { id: 'ghost', type: def.id, x: Math.round(q[0] * 2) / 2, y: Math.round(q[1] * 2) / 2, r: app.placing.r || 0, w: def.w, d: def.d, h: def.h, z: def.z, c: def.c };
     hug(it); return it;
   }
-  // 벽에 붙이기: 가구 둘레(돌린 모양 그대로)가 벽 면에서 18cm 안이면 그 면에 딱 붙인다.
-  // 처음 붙은 벽과 거의 수직인 벽 면도 가까우면 같이 붙여 방 모서리에 꼭 맞춘다.
+  // 붙이기: 가구 둘레(돌린 모양 그대로)가 벽 면이나 다른 가구 옆면에서 몇 cm(화면 8px, 4~10cm) 안이면 딱 붙인다.
+  // 처음 붙은 면과 거의 수직인 면도 가까우면 같이 붙여 방 모서리·가구 사이에 꼭 맞추고,
+  // 다른 가구에 붙었으면 그 가구의 앞·뒤(또는 옆) 끝선과도 맞춘다. Alt 를 누르면 안 붙음.
   const H5 = (v) => Math.round(v * 2) / 2;
+  const snapTh = () => Math.max(4, Math.min(10, 8 / V.s));
+  const axes = (o) => { const a = o.r * Math.PI / 180; return [[Math.cos(a), Math.sin(a)], [-Math.sin(a), Math.cos(a)]]; };
+  const zr = (o) => [o.z || 0, (o.z || 0) + (o.h || 0)];
+  const flat0 = (o) => /rug/.test(o.type);
   function faceHits(it) {
-    const a = it.r * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)];
+    const [ax, ay] = axes(it), TH = snapTh();
     const ext = (u) => it.w / 2 * Math.abs(dot(u, ax)) + it.d / 2 * Math.abs(dot(u, ay));
     const c = [it.x, it.y], out = [];
     for (const [, g] of G) {
@@ -272,7 +312,22 @@ export function createView2D(cv, app) {
       const along = dot(sub(c, g.w.a), g.d), ea = ext(g.d);
       if (along + ea < Math.min(...rng) + 1 || along - ea > Math.max(...rng) - 1) continue; // 이 벽 면 앞에 있지 않음
       const gap = dot(sub(c, g.w.a), nn) - face - ext(nn);
-      if (gap > -ext(nn) - face && gap < 18) out.push({ g, nn, gap }); // 벽을 파고든 것도 밀어냄
+      if (gap > -ext(nn) - face && gap < TH) out.push({ g, nn, gap }); // 벽을 파고든 것도 밀어냄
+    }
+    if (flat0(it)) return out.sort((p, q) => Math.abs(p.gap) - Math.abs(q.gap));
+    const [z0, z1] = zr(it);
+    for (const o of app.plan.items) {
+      if (o.id === it.id || flat0(o)) continue;
+      const [o0, o1] = zr(o); if (Math.min(z1, o1) - Math.max(z0, o0) < 1) continue; // 높이가 겹치지 않으면(벽장 아래 조리대 등) 안 붙음
+      const [bx, by] = axes(o);
+      if (Math.abs(dot(ax, bx)) > 0.035 && Math.abs(dot(ax, bx)) < 0.9994) continue; // 나란하지 않으면 안 붙음
+      const d = sub(c, [o.x, o.y]);
+      for (const [u, h, t, ht] of [[bx, o.w / 2, by, o.d / 2], [mul(bx, -1), o.w / 2, by, o.d / 2], [by, o.d / 2, bx, o.w / 2], [mul(by, -1), o.d / 2, bx, o.w / 2]]) {
+        const along = dot(d, t), et = ext(t);
+        if (Math.abs(along) > ht + et - 1) continue; // 옆으로 비껴 있음
+        const gap = dot(d, u) - h - ext(u);
+        if (gap > -Math.min(ext(u), h) && gap < TH) out.push({ o, nn: u, gap, t, ht, along, et });
+      }
     }
     return out.sort((p, q) => Math.abs(p.gap) - Math.abs(q.gap));
   }
@@ -280,14 +335,23 @@ export function createView2D(cv, app) {
     if (e && e.altKey) return;
     let hits = faceHits(it); if (!hits.length) return;
     const A = hits[0];
-    // 앞(+y 로컬)이 벽 반대쪽을 보도록(거의 그쪽일 때만, 놓을 때는 늘)
-    const ang = Math.atan2(A.nn[1], A.nn[0]) * 180 / Math.PI - 90; const r = ((Math.round(ang) % 360) + 360) % 360;
-    const diff = Math.abs(((it.r - r) % 360 + 540) % 360 - 180);
-    if (diff < 50 || app.placing) { it.r = r; hits = faceHits(it); if (!hits.length) return; }
-    const a = hits.find((h) => h.g === A.g) || hits[0];
+    // 벽: 앞(+y 로컬)이 벽 반대쪽을 보도록(거의 그쪽일 때만, 놓을 때는 늘)
+    if (A.g) {
+      const ang = Math.atan2(A.nn[1], A.nn[0]) * 180 / Math.PI - 90; const r = ((Math.round(ang) % 360) + 360) % 360;
+      const diff = Math.abs(((it.r - r) % 360 + 540) % 360 - 180);
+      if (diff < 30 || app.placing) { it.r = r; hits = faceHits(it); if (!hits.length) return; }
+    }
+    const a = hits.find((h) => (A.g ? h.g === A.g : h.o === A.o && dot(h.nn, A.nn) > 0.99)) || hits[0];
     it.x -= a.nn[0] * a.gap; it.y -= a.nn[1] * a.gap;
-    const B = faceHits(it).find((h) => h.g !== a.g && Math.abs(dot(h.nn, a.nn)) < 0.2);
+    const B = faceHits(it).find((h) => (h.g ? h.g !== a.g : h.o !== a.o) && Math.abs(dot(h.nn, a.nn)) < 0.2);
     if (B) { it.x -= B.nn[0] * B.gap; it.y -= B.nn[1] * B.gap; }
+    else if (a.o) {
+      // 붙은 가구와 끝선 맞추기(양 끝·가운데 중 가까운 것)
+      const TH = snapTh(), d = dot(sub([it.x, it.y], [a.o.x, a.o.y]), a.t), et = a.et, ht = a.ht;
+      let best = null;
+      for (const want of [ht - et, -ht + et, 0]) { const m = want - d; if (Math.abs(m) < TH && (!best || Math.abs(m) < Math.abs(best))) best = m; }
+      if (best != null) { it.x += a.t[0] * best; it.y += a.t[1] * best; }
+    }
     it.x = H5(it.x); it.y = H5(it.y);
   }
   function ghostOpen() {
@@ -312,6 +376,9 @@ export function createView2D(cv, app) {
     if (e.button === 1 || e.button === 2 || spaceDown) { drag = { kind: 'pan', s, ox: V.ox, oy: V.oy }; return; }
     const p = app.plan;
     if (app.placing) { placeNow(e); return; }
+    if (app.calib) { app.calib.pts.push(q); if (app.calib.pts.length === 2) { const c = app.calib; app.calib = null; c.done(c.pts[0], c.pts[1]); } render(); return; }
+    if (app.bgMove && app.bg) { drag = { kind: 'bg', q0: q, x0: app.bg.x, y0: app.bg.y }; return; }
+    if (app.tool === 'dim' && !handleAt(s)) { const hit = hitAt(q); if (hit?.kind === 'dim') { app.select(hit); drag = null; return; } draw = { kind: 'dim', a: snapPt(q, e), b: null, q0: q }; return; }
     if (app.tool === 'wall') {
       const sp = draw && draw.kind === 'wall' && draw.pts.length ? snapDir(draw.pts[draw.pts.length - 1], snapPt(q, e), e) : snapPt(q, e);
       if (!draw) draw = { kind: 'wall', pts: [sp], b: null };
@@ -325,6 +392,7 @@ export function createView2D(cv, app) {
     const h = handleAt(s);
     if (h) {
       if (h.h === 'end') drag = { kind: 'end', w: h.w, e: h.e, from: h.w[h.e].slice() };
+      if (h.h === 'dimend') drag = { kind: 'dimend', d: h.d, e: h.e };
       if (h.h === 'rot') drag = { kind: 'rot', it: h.it };
       if (h.h === 'size') drag = { kind: 'size', it: h.it, sx: h.sx, sy: h.sy, fix: world(h.it, [-h.sx * h.it.w / 2, -h.sy * h.it.d / 2]) };
       drag.q0 = q; return;
@@ -333,7 +401,8 @@ export function createView2D(cv, app) {
     if (app.tool === 'room' && (!hit || hit.kind === 'room' || hit.kind === 'wall')) { draw = { kind: 'rect', a: snapPt(q, e), b: null, q0: q, hit }; return; }
     if (!hit) { app.select(null); drag = { kind: 'pan', s, ox: V.ox, oy: V.oy }; return; }
     if (!isSel(hit.kind, hit.id)) app.select(hit);
-    if (hit.kind === 'item') { const it = p.items.find((i) => i.id === hit.id); drag = { kind: 'item', it, off: sub([it.x, it.y], q), q0: q }; }
+    if (hit.kind === 'item') { const it = p.items.find((i) => i.id === hit.id); drag = it.lock ? { kind: 'pan', s, ox: V.ox, oy: V.oy } : { kind: 'item', it, off: sub([it.x, it.y], q), q0: q }; }
+    if (hit.kind === 'dim') { const d = p.dims.find((i) => i.id === hit.id); drag = { kind: 'dimmove', d, a0: d.a.slice(), b0: d.b.slice(), q0: q }; }
     if (hit.kind === 'open') drag = { kind: 'open', o: p.opens.find((o) => o.id === hit.id), q0: q };
     if (hit.kind === 'wall') { const w = wallById(p, hit.id); drag = { kind: 'wall', w, pts: wallPoints(p, w).map((v) => v.slice()), q0: q, moved: [0, 0] }; }
     if (hit.kind === 'room') { const r = p.rooms.find((x) => x.id === hit.id); drag = { kind: 'room', r, pts: roomPoints(p, r).map((v) => v.slice()), q0: q, moved: [0, 0] }; }
@@ -350,10 +419,11 @@ export function createView2D(cv, app) {
     if (draw) {
       if (draw.kind === 'rect' && (draw.b || dist(q, draw.q0) * V.s > 6)) draw.b = snapPt(q, e);
       if (draw.kind === 'wall') draw.b = snapDir(draw.pts[draw.pts.length - 1], snapPt(q, e), e);
+      if (draw.kind === 'dim' && (draw.b || dist(q, draw.q0) * V.s > 4)) draw.b = snapDir(draw.a, snapPt(q, e), e);
       render(); return;
     }
     if (!drag) {
-      if (app.placing) { render(); return; }
+      if (app.placing || app.calib) { render(); return; }
       const h = handleAt(s); const hit = h ? null : hitAt(q);
       const nh = hit && (hit.kind !== 'room' || app.tool !== 'room') ? hit : null;
       if (JSON.stringify(nh) !== JSON.stringify(hover)) { hover = nh; render(); }
@@ -364,6 +434,9 @@ export function createView2D(cv, app) {
     if (drag.kind === 'pan') { V.ox = drag.ox + s[0] - drag.s[0]; V.oy = drag.oy + s[1] - drag.s[1]; render(); return; }
     drag.moving = drag.moving || dist(q, drag.q0) * V.s > 3; if (!drag.moving) return;
     if (drag.kind === 'item') { const it = drag.it; const t = add(q, drag.off); it.x = H5(t[0]); it.y = H5(t[1]); hug(it, e); }
+    if (drag.kind === 'bg') { app.bg.x = Math.round(drag.x0 + q[0] - drag.q0[0]); app.bg.y = Math.round(drag.y0 + q[1] - drag.q0[1]); render(); return; }
+    if (drag.kind === 'dimend') { const o = drag.d[drag.e === 'a' ? 'b' : 'a']; drag.d[drag.e] = snapDir(o, snapPt(q, e), e); }
+    if (drag.kind === 'dimmove') { const mv = sub(q, drag.q0); drag.d.a = add(drag.a0, mv).map(H5); drag.d.b = add(drag.b0, mv).map(H5); }
     if (drag.kind === 'rot') { const it = drag.it; let a = Math.atan2(q[1] - it.y, q[0] - it.x) * 180 / Math.PI + 90; a = e.shiftKey ? a : Math.round(a / 15) * 15; it.r = ((Math.round(a) % 360) + 360) % 360; }
     if (drag.kind === 'size') {
       const it = drag.it; const a = -it.r * Math.PI / 180, dd = sub(q, drag.fix); const l = [dd[0] * Math.cos(a) - dd[1] * Math.sin(a), dd[0] * Math.sin(a) + dd[1] * Math.cos(a)];
@@ -391,6 +464,11 @@ export function createView2D(cv, app) {
   });
   const up = (e) => {
     pointers.delete(e.pointerId); if (pinch) { if (pointers.size < 2) pinch = null; return; }
+    if (draw && draw.kind === 'dim') {
+      const p = app.plan;
+      if (draw.b && dist(draw.a, draw.b) > 4) { const d = { id: uid(), a: draw.a.map(H5), b: draw.b.map(H5) }; (p.dims ||= []).push(d); app.commit('Add measurement'); app.select({ kind: 'dim', id: d.id }); }
+      draw = null; app.snapAt = null; render(); return;
+    }
     if (draw && draw.kind === 'rect') {
       const p = app.plan;
       if (draw.b && Math.abs(draw.b[0] - draw.a[0]) >= 40 && Math.abs(draw.b[1] - draw.a[1]) >= 40) {
@@ -402,10 +480,11 @@ export function createView2D(cv, app) {
     }
     if (!drag) return;
     const d = drag; drag = null; app.snapAt = null;
+    if (d.kind === 'bg') { app.bgMoved?.(); render(); return; }
     if (d.moving && d.kind !== 'pan') {
       if (d.kind === 'end' || d.kind === 'wall' || d.kind === 'room') tidy(app.plan);
       app.plan.rooms.forEach((r) => delete r.lc);
-      app.commit({ item: 'Move', rot: 'Rotate', size: 'Resize', open: 'Move', end: 'Edit wall', wall: 'Move wall', room: 'Move room' }[d.kind]);
+      app.commit({ item: 'Move', rot: 'Rotate', size: 'Resize', open: 'Move', end: 'Edit wall', wall: 'Move wall', room: 'Move room', dimend: 'Edit measurement', dimmove: 'Move measurement' }[d.kind]);
     }
     render();
   };
@@ -431,6 +510,12 @@ export function createView2D(cv, app) {
     cancel() { if (draw && draw.kind === 'wall') finishWall(); draw = null; drag = null; render(); },
     finishWall,
     busy: () => !!(draw || drag),
+    cursorW: () => cursor,
+    planBounds: () => bounds(app.plan),
+    fitBg() { // 그림 전체가 보이게
+      const bg = app.bg; if (!bg?.img?.naturalWidth) return; const h = bg.w * bg.img.naturalHeight / bg.img.naturalWidth;
+      const k = Math.min((V.w - 80) / bg.w, (V.h - 80) / h); V.s = clamp(k, 0.05, 6); V.ox = V.w / 2 - (bg.x + bg.w / 2) * V.s; V.oy = V.h / 2 - (bg.y + h / 2) * V.s; render();
+    },
     dropAt(cx, cy, e) { const r = cv.getBoundingClientRect(); cursor = toW(cx - r.left, cy - r.top); if (app.placing) placeNow(e || {}); },
     hoverAt(cx, cy) { const r = cv.getBoundingClientRect(); cursor = toW(cx - r.left, cy - r.top); render(); },
     // 내보내기·썸네일: 도면 전체를 다른 캔버스에 그린다
@@ -440,9 +525,9 @@ export function createView2D(cv, app) {
       const old = { ...V }, sel = app.sel, hv = hover, pl = app.placing, grid0 = app.gridOn, dims0 = app.dimsOn, keep = x;
       const c = document.createElement('canvas'); c.width = Math.round(bw * k); c.height = Math.round(bh * k);
       Object.assign(V, { s: k, ox: (-b[0] + pad) * k, oy: (-b[1] + pad) * k, w: c.width, h: c.height, dpr: 1 });
-      app.sel = null; hover = null; app.placing = null; app.gridOn = false; if (thumbMode) app.dimsOn = false;
+      app.sel = null; hover = null; app.placing = null; app.gridOn = false; V.noBg = true; if (thumbMode) app.dimsOn = false;
       x = c.getContext('2d'); pat.clear();
-      try { paint(); } finally { x = keep; pat.clear(); Object.assign(V, old); app.sel = sel; hover = hv; app.placing = pl; app.gridOn = grid0; app.dimsOn = dims0; render(); }
+      try { paint(); } finally { x = keep; pat.clear(); Object.assign(V, old); V.noBg = false; app.sel = sel; hover = hv; app.placing = pl; app.gridOn = grid0; app.dimsOn = dims0; render(); }
       return c;
     },
   };

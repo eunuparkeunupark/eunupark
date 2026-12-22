@@ -46,7 +46,7 @@ export function thumb(type) {
 // 2D 도면에 그릴 위에서 본 그림(정사영). 크기·색마다 캐시. 1px = 1/k cm
 const topCache = new Map();
 export function topView(it) {
-  const k = `${it.type}|${it.w}|${it.d}|${it.h}|${it.c}`;
+  const k = `${it.type}|${it.w}|${it.d}|${it.h}|${it.c}|${it.cs ? JSON.stringify(it.cs) : ""}`;
   if (topCache.has(k)) return topCache.get(k);
   let out = null;
   try {

@@ -65,4 +65,10 @@ export function interiorPoint(pts) {
   for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > bw) { bw = xs[i + 1] - xs[i]; best = [(xs[i] + xs[i + 1]) / 2, y]; }
   return best || c;
 }
-export const fmtM = (cm) => `${(cm / 100).toFixed(cm % 100 === 0 ? 1 : 2).replace(/(\.\d)0$/, '$1')}m`;
+// 단위: 'm'(미터법) 또는 'ft'(피트·인치). 화면 글자에만 쓰고 저장 값은 늘 cm
+export const UNITS = { u: localStorage.getItem('ephouse-units') === 'ft' ? 'ft' : 'm' };
+export function fmtM(cm) {
+  if (UNITS.u === 'ft') { const inch = Math.round(cm / 2.54); const f = Math.floor(inch / 12), i = inch % 12; return f ? `${f}' ${i}"` : `${i}"`; }
+  return `${(cm / 100).toFixed(cm % 100 === 0 ? 1 : 2).replace(/(\.\d)0$/, '$1')}m`;
+}
+export const fmtA = (m2, d = 1) => UNITS.u === 'ft' ? `${Math.round(m2 * 10.7639)} ft²` : `${m2.toFixed(d)} m²`;
