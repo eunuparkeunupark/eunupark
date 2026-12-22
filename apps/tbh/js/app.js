@@ -84,26 +84,21 @@ $('share').onclick = async () => {
 const hash = (s) => { let h = 7; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; h ^= h >>> 15; return Math.imul(h, 2246822519) >>> 8; };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const colorOf = (n) => (Number.isInteger(n.c) ? n.c : 0) % COLORS;
-const kind = (id, c) => `c${c} f${hash(id) % 3}`; // 편지지 종류 6 + 접힌 자국 3
+const kind = (c) => 'c' + c; // 편지지 색 6
 const sticker = (img) => !/^data:image\/jpeg/.test(img); // 배경이 투명한 그림은 사진 틀 없이 스티커처럼
-const dateOf = (n) => { const t = n.createdAt, d = t?.toDate ? t.toDate() : new Date(typeof t === 'number' ? t : Date.now()); return `${d.getMonth() + 1}.${d.getDate()}`; };
 const photoSrc = () => safe(page?.photo, base.photo);
-// 우표(페이지 주인 사진) + 소인(날짜)
-function postage(el, date) {
-  el.innerHTML = `<span class="stamp"><img alt=""></span><svg class="mark" viewBox="0 0 120 64" aria-hidden="true"><use href="#mark"/><text x="32" y="35.500" text-anchor="middle">${date}</text></svg>`;
-  el.querySelector('img').src = photoSrc();
-}
+// 우표(페이지 주인 사진)는 펼친 편지에만
+function postage(el) { el.innerHTML = '<span class="stamp"><img alt=""></span>'; el.querySelector('img').src = photoSrc(); }
 const els = new Map(); // id → 편지 노드(다시 배치해도 같은 노드)
 
 function cardEl(n) {
-  const key = JSON.stringify([n.text, n.c, n.reply, (n.img || '').length, dateOf(n)]);
+  const key = JSON.stringify([n.text, n.c, n.reply, (n.img || '').length]);
   const old = els.get(n.id);
   if (old && old.key === key) return old.el;
   const el = mk('button', 'hang'); el.type = 'button'; el.dataset.id = n.id;
   el.style.setProperty('--r', ((hash(n.id) % 100) / 10 - 5).toFixed(1) + 'deg');
-  const card = mk('span', 'paper ' + kind(n.id, colorOf(n))), post = mk('span', 'post');
-  postage(post, dateOf(n));
-  card.append(post, mk('span', 'to', 'To. ' + (page?.name || base.name)));
+  const card = mk('span', 'paper ' + kind(colorOf(n)));
+  card.append(mk('span', 'to', 'To. ' + (page?.name || base.name)));
   const body = mk('span', 'body');
   if (n.text) body.append(mk('span', 'txt' + (n.text.length <= 12 ? ' short' : ''), n.text));
   if (IMG_RE.test(n.img || '')) {
@@ -177,7 +172,6 @@ for (const d of document.querySelectorAll('.dlg')) {
   d.addEventListener('pointerdown', (e) => { down = e.target === d; });
   d.addEventListener('click', (e) => { if ((e.target === d && down) || e.target.closest('[data-close]')) d.close(); });
 }
-const today = () => dateOf({});
 
 // 쓰기: 닫아도 쓰던 글은 남아 있다
 function fitText() { const t = $('wText'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -190,7 +184,7 @@ function paintWrite() {
 }
 function openWrite() {
   if (!$('wText').value && !wImg) { const last = notes[0]?.c; do wColor = Math.floor(Math.random() * COLORS); while (wColor === last); }
-  $('wPaper').className = 'paper ' + kind('w' + wColor, wColor); postage($('wPaper').querySelector('.post'), today());
+  $('wPaper').className = 'paper ' + kind(wColor); postage($('wPaper').querySelector('.post'));
   $('write').showModal(); paintWrite(); $('wText').focus();
 }
 $('wText').oninput = paintWrite;
@@ -219,7 +213,7 @@ $('wForm').onsubmit = async (e) => {
 let delT = 0;
 function paintView() {
   const n = notes.find((x) => x.id === viewId); if (!n) return;
-  $('vPaper').className = 'paper ' + kind(n.id, colorOf(n)); postage($('vPaper').querySelector('.post'), dateOf(n));
+  $('vPaper').className = 'paper ' + kind(colorOf(n)); postage($('vPaper').querySelector('.post'));
   const img = IMG_RE.test(n.img || '');
   $('vPic').hidden = !img; $('vPic').className = 'photo' + (img && sticker(n.img) ? ' sticker' : ''); if (img) $('vImg').src = n.img;
   $('vText').textContent = n.text || '';
