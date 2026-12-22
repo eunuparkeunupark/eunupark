@@ -43,6 +43,7 @@ APPS = {
     'fitness': ('apps/fitness', 'F', '#f5921e'),
     'group': ('apps/group', 'G', '#cc0000'),
     'chill': ('apps/chill', 'C', '#3D85C6'),
+    'tbh': ('apps/tbh', 'T', '#7a4a1e'),
     'world': ('apps/world', 'W', '#6AA84F'),
     'lightworld': ('apps/lightworld', 'L', '#9E9E9E'),
     'home': ('apps/home/public', 'H', '#ef7b45'),

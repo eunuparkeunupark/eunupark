@@ -27,6 +27,7 @@ const APPS = {
   world: { port: 8782, dir: 'apps/world' },
   lightworld: { port: 8783, dir: 'apps/lightworld' },
   chill: { port: 8784, dir: 'apps/chill' },
+  tbh: { port: 8785, dir: 'apps/tbh' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 

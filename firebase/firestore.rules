@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), house(house_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), house(house_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*), tbh(tbh_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -718,6 +718,36 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
       allow update: if request.auth != null
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // ===== tbh (tbh_users/{handle} = 프로필, notes/{id} = 익명 의견) =====
+    // 가입이 아직 없어 페이지는 eunupark 하나, 주인은 관리자. 의견은 로그인 없이 누구나 만들고(쓴 사람을 알 수 있는 필드는 받지 않음) 답글·지우기는 주인만.
+    function tbhOwner(handle) { return handle == 'eunupark' && waeAdmin(); }
+    function tbhImg(v, max) {
+      return v is string && v.size() <= max && (v == '' || v.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+    match /tbh_users/{handle} {
+      allow read: if true;
+      allow create, update: if tbhOwner(handle)
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'bg', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
+        && tbhImg(request.resource.data.photo, 150000)
+        && tbhImg(request.resource.data.bg, 700000)
+        && request.resource.data.updatedAt == request.time;
+      match /notes/{id} {
+        allow read: if true;
+        allow create: if handle == 'eunupark'
+          && request.resource.data.keys().hasOnly(['text', 'img', 'c', 'createdAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300
+          && tbhImg(request.resource.data.img, 230000)
+          && (request.resource.data.text != '' || request.resource.data.img != '')
+          && request.resource.data.c is int && request.resource.data.c >= 0 && request.resource.data.c < 6
+          && request.resource.data.createdAt == request.time;
+        allow update: if tbhOwner(handle)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply'])
+          && request.resource.data.reply is string && request.resource.data.reply.size() <= 200;
+        allow delete: if tbhOwner(handle);
+      }
     }
 
     // ===== fitness (fitness_users/{uid}/plans/main) =====

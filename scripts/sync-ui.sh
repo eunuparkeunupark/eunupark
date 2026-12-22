@@ -21,6 +21,7 @@ TARGETS=(
   "apps/studio/house/wae:wae.css wae-shell.js wae-lang.js"
   "apps/fitness/wae:wae.css wae-shell.js wae-lang.js"
   "apps/group/wae:wae.css wae-shell.js wae-lang.js"
+  "apps/tbh/wae:wae.css wae-shell.js wae-lang.js"
   "apps/chill/wae:wae.css wae-shell.js wae-lang.js"
   "apps/world/wae:wae.css wae-shell.js wae-lang.js"
   "apps/lightworld/wae:wae.css wae-shell.js wae-lang.js"
