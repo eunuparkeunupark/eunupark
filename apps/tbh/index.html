@@ -50,41 +50,31 @@
 <main class="board" id="board" aria-label="남겨진 의견"></main>
 
 <dialog class="dlg" id="write" aria-label="의견 남기기">
-  <form id="wForm">
-    <div class="sheet"><div class="paper" id="wPaper">
-      <span class="post"></span>
-      <p class="to"></p>
-      <div class="body">
-        <textarea id="wText" maxlength="300" rows="1" aria-label="의견" placeholder="더 이상 착한 척할 필요 없어요!&#10;어차피 누가 썼는지 아무도 모른다고요!&#10;싫으면 싫은 점을, 좋으면 좋은 점을&#10;최대한 솔직하게 남겨 주세요!"></textarea>
-        <span class="photo" id="wPic" hidden><img id="wImg" alt="첨부한 사진"></span>
-      </div>
-      <p class="from">From. 익명</p>
-    </div></div>
-    <div class="bar">
-      <button type="button" class="w-icon-btn flat" id="wPick" aria-label="사진 넣기" title="사진 넣기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m4 17.5 5-5 4 4 3-3 4 4"/></svg></button>
+  <form class="paper" id="wPaper">
+    <button type="button" class="flat x" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="body">
+      <textarea id="wText" maxlength="300" rows="1" aria-label="의견" placeholder="더 이상 착한 척할 필요 없어요!&#10;어차피 누가 썼는지 아무도 모른다고요!&#10;싫으면 싫은 점을, 좋으면 좋은 점을&#10;최대한 솔직하게 남겨 주세요!"></textarea>
+      <span class="photo" id="wPic" hidden><img id="wImg" alt="첨부한 사진"></span>
+    </div>
+    <div class="foot">
+      <button type="button" class="flat" id="wPick" aria-label="사진 넣기" title="사진 넣기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m4 17.5 5-5 4 4 3-3 4 4"/></svg></button>
       <button type="button" class="w-btn w-ghost w-sm" id="wPicX" hidden>사진 빼기</button>
       <span class="cnt" id="wCnt"></span>
-      <button type="button" class="w-btn soft" data-close>취소</button>
       <button type="submit" class="w-btn w-primary" id="wGo" disabled>남기기</button>
     </div>
   </form>
 </dialog>
 
 <dialog class="dlg" id="view" aria-label="의견">
-  <div class="sheet"><div class="paper" id="vPaper">
-    <span class="post"></span>
-    <p class="to"></p>
+  <div class="paper" id="vPaper">
+    <button type="button" class="flat x" id="vX" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="body"><p id="vText"></p><span class="photo" id="vPic" hidden><img id="vImg" alt="의견에 붙은 사진"></span></div>
-    <p class="from">From. 익명</p>
     <p class="slip" id="vReply" hidden></p>
-  </div></div>
-  <div class="bar">
-    <form class="own" id="vOwn" hidden>
-      <input id="vIn" class="w-input" maxlength="200" placeholder="답글" aria-label="답글" autocomplete="off">
-      <button type="submit" class="w-btn w-primary">답글</button>
+    <form class="foot" id="vOwn" hidden>
+      <input id="vIn" maxlength="200" placeholder="답글" aria-label="답글" autocomplete="off">
       <button type="button" class="w-btn w-ghost del" id="vDel">지우기</button>
+      <button type="submit" class="w-btn w-primary">답글</button>
     </form>
-    <button type="button" class="w-icon-btn flat" id="vX" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
 </dialog>
 

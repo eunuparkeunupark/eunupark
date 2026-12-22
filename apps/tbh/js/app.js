@@ -36,8 +36,6 @@ function paintPage() {
   const photo = editing && draftPhoto || p.photo, bg = editing && draftBg || p.bg;
   if ($('photo').getAttribute('src') !== photo) $('photo').src = photo;
   $('photo').alt = p.name; $('handle').textContent = '@' + handle;
-  for (const im of document.querySelectorAll('.stamp img')) if (im.getAttribute('src') !== p.photo) im.src = p.photo;
-  for (const t of document.querySelectorAll('.to')) t.textContent = 'To. ' + p.name;
   const el = $('bg');
   if (el.dataset.src !== bg.slice(-60) + bg.length) {
     el.dataset.src = bg.slice(-60) + bg.length;
@@ -86,9 +84,6 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const colorOf = (n) => (Number.isInteger(n.c) ? n.c : 0) % COLORS;
 const kind = (c) => 'c' + c; // 편지지 색 6
 const sticker = (img) => !/^data:image\/jpeg/.test(img); // 배경이 투명한 그림은 사진 틀 없이 스티커처럼
-const photoSrc = () => safe(page?.photo, base.photo);
-// 우표(페이지 주인 사진)는 펼친 편지에만
-function postage(el) { el.innerHTML = '<span class="stamp"><img alt=""></span>'; el.querySelector('img').src = photoSrc(); }
 const els = new Map(); // id → 편지 노드(다시 배치해도 같은 노드)
 
 function cardEl(n) {
@@ -98,14 +93,13 @@ function cardEl(n) {
   const el = mk('button', 'hang'); el.type = 'button'; el.dataset.id = n.id;
   el.style.setProperty('--r', ((hash(n.id) % 100) / 10 - 5).toFixed(1) + 'deg');
   const card = mk('span', 'paper ' + kind(colorOf(n)));
-  card.append(mk('span', 'to', 'To. ' + (page?.name || base.name)));
   const body = mk('span', 'body');
   if (n.text) body.append(mk('span', 'txt' + (n.text.length <= 12 ? ' short' : ''), n.text));
   if (IMG_RE.test(n.img || '')) {
     const f = mk('span', 'photo' + (sticker(n.img) ? ' sticker' : '')), im = mk('img'); im.src = n.img; im.alt = n.text ? '' : '사진 의견'; f.append(im); body.append(f);
     if (n.text) card.classList.add('both');
   }
-  card.append(body, mk('span', 'from', 'From. 익명'));
+  card.append(body);
   if (n.reply) card.append(mk('span', 'slip', n.reply));
   el.append(card);
   el.insertAdjacentHTML('beforeend', '<svg class="pin" aria-hidden="true"><use href="#pin"/></svg>');
@@ -184,11 +178,11 @@ function paintWrite() {
 }
 function openWrite() {
   if (!$('wText').value && !wImg) { const last = notes[0]?.c; do wColor = Math.floor(Math.random() * COLORS); while (wColor === last); }
-  $('wPaper').className = 'paper ' + kind(wColor); postage($('wPaper').querySelector('.post'));
+  $('wPaper').className = 'paper ' + kind(wColor);
   $('write').showModal(); paintWrite(); $('wText').focus();
 }
 $('wText').oninput = paintWrite;
-$('wText').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('wForm').requestSubmit($('wGo')); } };
+$('wText').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); $('wPaper').requestSubmit($('wGo')); } };
 const NOTE_IMG = { edge: 900, max: 230000 };
 $('wPick').onclick = async () => { const d = await pickImage(NOTE_IMG); if (d) { wImg = d; paintWrite(); } };
 $('wPicX').onclick = () => { wImg = ''; paintWrite(); };
@@ -197,7 +191,7 @@ $('wText').onpaste = async (e) => {
   e.preventDefault();
   try { wImg = await shrink(f, NOTE_IMG); paintWrite(); } catch { toast('이 사진은 열 수 없어요'); }
 };
-$('wForm').onsubmit = async (e) => {
+$('wPaper').onsubmit = async (e) => {
   e.preventDefault();
   const text = $('wText').value.trim(); if ((!text && !wImg) || $('wGo').disabled) return;
   $('wGo').disabled = true;
@@ -213,7 +207,7 @@ $('wForm').onsubmit = async (e) => {
 let delT = 0;
 function paintView() {
   const n = notes.find((x) => x.id === viewId); if (!n) return;
-  $('vPaper').className = 'paper ' + kind(colorOf(n)); postage($('vPaper').querySelector('.post'));
+  $('vPaper').className = 'paper ' + kind(colorOf(n));
   const img = IMG_RE.test(n.img || '');
   $('vPic').hidden = !img; $('vPic').className = 'photo' + (img && sticker(n.img) ? ' sticker' : ''); if (img) $('vImg').src = n.img;
   $('vText').textContent = n.text || '';

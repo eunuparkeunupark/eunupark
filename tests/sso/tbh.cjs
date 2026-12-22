@@ -111,7 +111,7 @@ const vis = (page, s) => page.locator(s).isVisible();
     await shot(page, 'tbh-edit');
     await page.click('#save'); await page.waitForTimeout(500);
     const p = await page.evaluate(() => window.__fdb.docs['tbh_users/eunupark']);
-    rec('T7 수정: 이름·프사·배경 저장, 화면에 반영', p?.name === '은우' && /^data:image/.test(p.photo) && /^data:image/.test(p.bg) && await page.textContent('#name') === '은우' && !(await vis(page, '#nameIn')) && (await page.textContent('.hang .to')) === 'To. 은우' && (await page.getAttribute('#photo', 'src')) === p.photo, p && Object.keys(p));
+    rec('T7 수정: 이름·프사·배경 저장, 화면에 반영', p?.name === '은우' && /^data:image/.test(p.photo) && /^data:image/.test(p.bg) && await page.textContent('#name') === '은우' && !(await vis(page, '#nameIn')) && (await page.getAttribute('#photo', 'src')) === p.photo, p && Object.keys(p));
     await page.click('[data-id=s4]'); await page.waitForTimeout(500); await shot(page, 'tbh-view'); await page.keyboard.press('Escape');
     await page.click('[data-id=s0]'); await page.fill('#vIn', '그러게'); await page.click('#vOwn .w-primary'); await page.waitForTimeout(300);
     const r = await page.evaluate(k => window.__fdb.docs[k].reply, N + 's0');
