@@ -96,12 +96,12 @@ function makeTray(items) {
 // ── 실내(studio.js 가 부름): 테이블·의자·진열장·카운터·뒤 선반. 좌석·충돌·진열 위치를 돌려준다 ──
 export const CAFE = { tables: [-4.4, -8.8, -13.2].flatMap((z) => [-7.9, -4.75, -1.6, 1.55].map((x) => [x, z])), CX: 6.2, counter: [-5.6, -8.0], cas: [-8.2, -12.8] };
 const TAB_R = 0.56, STOOL = 0.95, TOP = 0.76;
-export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, RY = Math.PI, mkAvatar }) {
+export function* cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, RY = Math.PI, mkAvatar }) {
   const out = { seats: [], colliders: [], rects: [], picks: [], trayAt: new Map(), staff: null, counter: null };
   const wood = M('#8a5a36', { rough: 0.55 }), dark = M('#4a2f1c', { rough: 0.6 }), seatM = M('#6e553a', { rough: 0.7 }), brass = M('#c9a45a', { rough: 0.35, metal: 0.7 });
   const shadeM = M('#3b2618', { rough: 0.45, metal: 0.3, side: THREE.DoubleSide }), bulbM = new THREE.MeshBasicMaterial({ color: '#ffc46b' }), cordM = M('#1e1410');
   // 테이블(둥근 상판·기둥·둥근 받침) + 등 없는 의자 둘 + 위 에디슨 전구
-  CAFE.tables.forEach(([cx, cz], ti) => {
+  for (const [ti, [cx, cz]] of CAFE.tables.entries()) {
     cyl(TAB_R, TAB_R, 0.045, wood, cx, TOP - 0.02, cz, inner, 32); cyl(TAB_R - 0.02, TAB_R - 0.05, 0.03, dark, cx, TOP - 0.055, cz, inner, 32);
     cyl(0.05, 0.06, TOP - 0.08, dark, cx, (TOP - 0.08) / 2 + 0.02, cz, inner, 12); cyl(0.26, 0.3, 0.04, dark, cx, 0.02, cz, inner, 24);
     cyl(0.006, 0.006, 1.6, cordM, cx, 5 - 0.8, cz, inner, 4); { const s = mk(new THREE.CylinderGeometry(0.05, 0.2, 0.18, 18, 1, true), shadeM); s.position.set(cx, 3.32, cz); inner.add(s); }
@@ -118,7 +118,8 @@ export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, RY = Math.PI, m
       out.colliders.push({ x: w.x, z: w.z, r: 0.24, bench: true });
     }
     const tw = toW(cx, cz); out.colliders.push({ x: tw.x, z: tw.z, r: TAB_R - 0.04 });
-  });
+    yield;
+  }
   // 카운터 구역: 진열장(왼쪽, 안쪽) + 초록 카운터(오른쪽, 입구 쪽), 손님은 +lx 를 보고 선다
   const CX = CAFE.CX, DEP = 0.8, [c0, c1] = CAFE.counter, [s0, s1] = CAFE.cas;
   const green = M('#6aa84f', { rough: 0.6 }), top = M('#4a2f1c', { rough: 0.35 }), base = M('#6e553a', { rough: 0.6 }), frame = M('#9fc5e8', { rough: 0.3, metal: 0.4 });

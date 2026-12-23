@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import { Q } from './quality.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeVertices } from 'three/addons/BufferGeometryUtils.js';
-import { mk, lit, at, rng, floor } from './gfx.js';
+import { mk, lit, at, rng, floor, whenShown } from './gfx.js';
 import { skyAt } from './daytime.js';
 
 // 이어지는(타일) 잔물결 높이장 → 노멀맵. freq 는 정수라 가장자리가 맞물린다
 function rippleNormal(seed, waves, size = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const paint = () => {
   const r = rng(seed), H = new Float32Array(size * size), W = [];
   for (let i = 0; i < waves; i++) {
     const fx = Math.round((r() - 0.5) * 2 * (2 + i * 0.6)), fy = Math.round((r() - 0.5) * 2 * (2 + i * 0.6)) || 1;
@@ -21,14 +23,14 @@ function rippleNormal(seed, waves, size = 256) {
     for (const [fx, fy, p, a] of W) h += Math.sin(fx * u + fy * v + p) * a;
     H[y * size + x] = h;
   }
-  const c = document.createElement('canvas'); c.width = c.height = size;
   const g = c.getContext('2d'), img = g.createImageData(size, size), at2 = (x, y) => H[((y + size) % size) * size + ((x + size) % size)];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const dx = (at2(x + 1, y) - at2(x - 1, y)) * 0.9, dy = (at2(x, y + 1) - at2(x, y - 1)) * 0.9, l = Math.hypot(dx, dy, 1), o = (y * size + x) * 4;
     img.data[o] = (-dx / l * 0.5 + 0.5) * 255; img.data[o + 1] = (-dy / l * 0.5 + 0.5) * 255; img.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[o + 3] = 255;
   }
   g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8;
+  };
+  const t = new THREE.CanvasTexture(c); whenShown(t, c, paint); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8;
   return t;
 }
 

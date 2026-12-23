@@ -82,7 +82,7 @@ export function createPerf({ renderer, net, Q, apply, say, target = () => ({ cap
       progs = p;
       if (n > autoAt && !document.hidden && !(navigator.webdriver && !/[?&]auto\b/.test(location.search))) { // 자동 테스트 브라우저에서는 끔(?auto 로 켬)
         autoAt = n + 6000;
-        if (ft.length > 60) { const { cap, forced } = target(); govern(typical(ft.slice(-180)), seg.get('total') || 0, cap, forced); }
+        if (ft.length > 60) { const { cap, forced, hold } = target(); if (!hold) govern(typical(ft.slice(-180)), seg.get('total') || 0, cap, forced); }
       }
       if (on && n - shown > 250) { shown = n; paint(); }
     },

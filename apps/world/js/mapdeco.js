@@ -2,7 +2,7 @@
 // 길가 소품(쓰레기통·음수대·자전거 거치대·안내판·볼라드), 생울타리·관목·바위. 모두 정적이라 map 의 statics 에 넣어 bake 된다.
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { mk, lit, at, rng, canvasTex } from './gfx.js';
+import { mk, lit, at, rng, canvasTex, boxGeo, icoGeo } from './gfx.js';
 
 const MOBILE = Q.tex < 2048;
 export const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
@@ -15,7 +15,7 @@ function sett(x, c, s, r0, r1, a0, a1, g) {
 }
 
 // 분수 광장(반지름 R): 화강암 사각 돌을 동심원으로, 2m 마다 짙은 띠, 바깥 테 짙은 화강암
-export function plazaTexture(R, r0 = 4.6) {
+export function plazaTexture(R, r0 = 4.6, lazy = false) {
   const W = MOBILE ? 1024 : 2048;
   return canvasTex(W, W, (x, w) => {
     const c = w / 2, s = c / R, r = rng(41);
@@ -36,7 +36,7 @@ export function plazaTexture(R, r0 = 4.6) {
     }
     // 낡은 얼룩
     for (let i = 0; i < 90; i++) { const px = r() * w, py = r() * w, rr = 10 + r() * 60, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, `rgba(60,50,40,${0.05 + r() * 0.06})`); g.addColorStop(1, 'rgba(60,50,40,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-  });
+  }, { lazy });
 }
 
 // 책상 광장(반지름 R): 붉은 벽돌 헤링본 + 책상 밑 화강암 원판(테두리 두 줄) + 바깥 세운 벽돌 테
@@ -68,7 +68,7 @@ export function deskPlazaTexture(R, desks) {
     for (let i = 0; i < n; i++) { x.fillStyle = hsl(8 + r() * 8, 40, 28 + r() * 8); sett(x, c, s, R - 0.75, R - 0.35, (i / n) * 6.283, ((i + 1) / n) * 6.283, 1.5); }
     ring(c, c, R - 0.18, 0.36, '#9d958a');
     for (let i = 0; i < 70; i++) { const px = r() * w, py = r() * w, rr = 10 + r() * 50, g = x.createRadialGradient(px, py, 0, px, py, rr); g.addColorStop(0, 'rgba(40,30,25,.07)'); g.addColorStop(1, 'rgba(40,30,25,0)'); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
-  });
+  }, { lazy: true }); // 스폰에서 안 보이는 먼 광장: 처음 보일 때 그린다
 }
 
 // 판석 길(가로 = 길 폭 전체, 세로 = 3m): 줄마다 높이가 다른 사각 판석, 짙은 줄눈. 세로로 이어진다
@@ -128,7 +128,7 @@ export function fountainParts(f, stone, stone2) {
   f.add(mk(lathe(rimP, 128), stone));
   f.add(mk(lathe([[5.3, 0], [5.3, 0.035], [5.27, 0.05], [4.62, 0.05]], 128), stone2)); // 둘레 낮은 계단
   // 바깥 벽 기둥 장식 16개
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, p = mk(new THREE.BoxGeometry(0.16, 0.24, 0.05), stone2); p.position.set(Math.cos(a) * 4.5, 0.3, Math.sin(a) * 4.5); p.rotation.y = -a + Math.PI / 2; f.add(p); }
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, p = mk(boxGeo(0.16, 0.24, 0.05), stone2); p.position.set(Math.cos(a) * 4.5, 0.3, Math.sin(a) * 4.5); p.rotation.y = -a + Math.PI / 2; f.add(p); }
   // 받침 기둥: 받침·허리·세로 홈·띠·주두
   f.add(mk(lathe([[0, 0.12], [0.95, 0.12], [0.95, 0.28], [0.86, 0.34], [0.8, 0.42], [0.64, 0.5], [0.57, 0.6], [0.52, 0.66], [0.5, 1.46], [0.56, 1.52], [0.62, 1.6], [0.6, 1.68], [0.46, 1.78], [0.42, 2.06], [0, 2.06]], 48), stone2));
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, fl = mk(new THREE.CylinderGeometry(0.03, 0.03, 0.78, 6), stone); fl.position.set(Math.cos(a) * 0.5, 1.06, Math.sin(a) * 0.5); f.add(fl); }
@@ -140,7 +140,7 @@ export function fountainParts(f, stone, stone2) {
   f.add(at(mk(new THREE.TorusGeometry(1.96, 0.035, 8, 72).rotateX(Math.PI / 2), stone2), 0, 2.405, 0));
   const ribs = (n, r0, y0, r1, y1, th) => {
     const len = Math.hypot(r1 - r0, y1 - y0), ang = Math.atan2(y1 - y0, r1 - r0);
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, g = new THREE.Group(); g.rotation.y = -a; const b = mk(new THREE.BoxGeometry(len, th, 0.05), stone2); b.position.set((r0 + r1) / 2, (y0 + y1) / 2 - th * 0.45, 0); b.rotation.z = ang; g.add(b); f.add(g); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, g = new THREE.Group(); g.rotation.y = -a; const b = mk(boxGeo(len, th, 0.05), stone2); b.position.set((r0 + r1) / 2, (y0 + y1) / 2 - th * 0.45, 0); b.rotation.z = ang; g.add(b); f.add(g); }
   };
   ribs(16, 0.55, 2.03, 1.85, 2.39, 0.07);
   // 위 기둥과 위 접시(물 3.8)
@@ -173,7 +173,7 @@ export function makeProps(iron) {
     trash() {
       const g = new THREE.Group();
       g.add(at(mk(new THREE.CylinderGeometry(0.3, 0.27, 0.86, 18, 1, true), green), 0, 0.45, 0));
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = mk(new THREE.BoxGeometry(0.035, 0.88, 0.02), iron); b.position.set(Math.cos(a) * 0.3, 0.45, Math.sin(a) * 0.3); b.rotation.y = -a; g.add(b); }
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, b = mk(boxGeo(0.035, 0.88, 0.02), iron); b.position.set(Math.cos(a) * 0.3, 0.45, Math.sin(a) * 0.3); b.rotation.y = -a; g.add(b); }
       for (const y of [0.08, 0.5, 0.88]) g.add(at(mk(new THREE.TorusGeometry(0.3, 0.02, 6, 24).rotateX(Math.PI / 2), iron), 0, y, 0));
       g.add(at(mk(new THREE.CylinderGeometry(0.33, 0.31, 0.06, 18), dark), 0, 0.92, 0));
       g.add(at(mk(new THREE.SphereGeometry(0.32, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark), 0, 0.94, 0));
@@ -185,7 +185,7 @@ export function makeProps(iron) {
       g.add(mk(lathe([[0, 0], [0.28, 0], [0.28, 0.08], [0.2, 0.14], [0.16, 0.82], [0.24, 0.9], [0.24, 0.95], [0, 0.95]], 20), stoneM));
       g.add(mk(lathe([[0, 0.94], [0.08, 0.94], [0.24, 0.98], [0.27, 1.03], [0.24, 1.04], [0.2, 1.0], [0, 0.99]], 24), steel));
       g.add(at(mk(new THREE.CylinderGeometry(0.02, 0.025, 0.12, 8), steel), 0.05, 1.05, 0));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.03, 0.08), steel), 0, 0.55, 0.17));
+      g.add(at(mk(boxGeo(0.06, 0.03, 0.08), steel), 0, 0.55, 0.17));
       return g;
     },
     // 자전거 거치대: ∩ 모양 철 고리 다섯
@@ -197,10 +197,10 @@ export function makeProps(iron) {
     // 안내판: 나무 틀 + 지도 그림 + 지붕
     board(mapTex) {
       const g = new THREE.Group();
-      for (const s of [-1, 1]) g.add(at(mk(new THREE.BoxGeometry(0.1, 2.0, 0.1), wood), s * 0.65, 1.0, 0));
-      g.add(at(mk(new THREE.BoxGeometry(1.3, 0.9, 0.06), wood), 0, 1.35, 0));
+      for (const s of [-1, 1]) g.add(at(mk(boxGeo(0.1, 2.0, 0.1), wood), s * 0.65, 1.0, 0));
+      g.add(at(mk(boxGeo(1.3, 0.9, 0.06), wood), 0, 1.35, 0));
       const face = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.78), new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.8 })); face.position.set(0, 1.35, 0.032); g.add(face);
-      const roof = mk(new THREE.BoxGeometry(1.55, 0.06, 0.4), dark); roof.position.set(0, 2.02, 0); roof.rotation.x = 0.12; g.add(roof);
+      const roof = mk(boxGeo(1.55, 0.06, 0.4), dark); roof.position.set(0, 2.02, 0); roof.rotation.x = 0.12; g.add(roof);
       return g;
     },
     // 볼라드(길 입구 작은 돌 기둥)
@@ -210,9 +210,9 @@ export function makeProps(iron) {
       const g = new THREE.Group();
       g.add(mk(lathe([[0, 0], [0.32, 0], [0.32, 0.12], [0.2, 0.2], [0.18, 0.32], [0.3, 0.42], [0.5, 0.6], [0.56, 0.72], [0.52, 0.76], [0, 0.7]], 28), stoneM));
       const soil = mk(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 20), lit('#4a3423')); soil.position.y = 0.73; g.add(soil);
-      const bush = mk(new THREE.IcosahedronGeometry(0.45, 1), lit('#3f7f3a')); bush.scale.y = 0.6; bush.position.y = 0.88; g.add(bush);
+      const bush = mk(icoGeo(0.45, 1), lit('#3f7f3a')); bush.scale.y = 0.6; bush.position.y = 0.88; g.add(bush);
       const r = rng(61 + flowers.length);
-      for (let i = 0; i < 14; i++) { const a = r() * 6.28, d = r() * 0.38, b = mk(new THREE.IcosahedronGeometry(0.06, 0), flowers[Math.floor(r() * flowers.length)]); b.position.set(Math.cos(a) * d, 0.95 + r() * 0.15, Math.sin(a) * d); g.add(b); }
+      for (let i = 0; i < 14; i++) { const a = r() * 6.28, d = r() * 0.38, b = mk(icoGeo(0.06, 0), flowers[Math.floor(r() * flowers.length)]); b.position.set(Math.cos(a) * d, 0.95 + r() * 0.15, Math.sin(a) * d); g.add(b); }
       return g;
     },
   };

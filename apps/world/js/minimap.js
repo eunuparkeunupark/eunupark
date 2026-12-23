@@ -12,7 +12,7 @@ const PPM = MOB ? 3 : 5;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
 const KEY = 'epw.map';
 
-export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, onBig = null, isAdmin = null, onTeleport = null }) {
+export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, ready = () => true, onBig = null, isAdmin = null, onTeleport = null }) {
   const park = map.park, X0 = -200, X1 = 200, Z0 = -205, Z1 = 380; // 그릴 범위(북쪽 건물 줄 ~ 남쪽 놀이공원 끝)
   const bg = document.createElement('canvas'); bg.width = (X1 - X0) * PPM; bg.height = (Z1 - Z0) * PPM;
   const b = bg.getContext('2d');
@@ -194,7 +194,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     update(now, me, fx, fz, people) {
       if (!mode || now - last < 100) return; last = now;
       // 3D 가 다 들어선 뒤 한 번, 늦게 읽힌 텍스처를 위해 한 번 더
-      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; shoot(); }
+      if (ready() && ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000))) { shots++; shoot(); }
       if (mode === 2) { if (now - lastBig > 190) { lastBig = now; drawBig(me, fx, fz, people); } return; }
       const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr);
       if (!W) return;

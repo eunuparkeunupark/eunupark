@@ -106,6 +106,7 @@ export function mustacheGeo(w, depth, y0, surf) {
   return g;
 }
 // surf 를 안 주면 눈 자리를 지나는 구(머리 중심이 원점)로 본다
+const MUS = new Map();
 export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1, surf = null, musMat = eyeMat } = {}) {
   const R = Math.hypot(gap, y, z);
   surf = surf || ((x, yy) => Math.sqrt(Math.max(0, R * R - x * x - yy * yy)));
@@ -119,7 +120,9 @@ export function addFace(head, { r = 0.07, gap = 0.1, y = 0.03, z = 0.3, mus = 1,
   if (!mus) return eyes;
   const w = (gap + r) * 1.08 * mus;
   const my = y - r * 1.75 - w * 0.05;
-  const m = new THREE.Mesh(mustacheGeo(w, r * 0.35, my, surf), musMat);
+  const mk0 = [w, r, my, surf(0, my), surf(w * 0.5, my), surf(w, my - w * 0.3)].map((v) => v.toFixed(5)).join(); // 같은 얼굴(나비 수십 마리)은 수염 모양을 같이 쓴다
+  let mg = MUS.get(mk0); if (!mg) MUS.set(mk0, (mg = mustacheGeo(w, r * 0.35, my, surf)));
+  const m = new THREE.Mesh(mg, musMat);
   m.position.set(0, my, 0); head.add(m);
   return eyes;
 }

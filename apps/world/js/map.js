@@ -3,7 +3,7 @@
 //  · 둘레는 검은 철 울타리(넘어갈 수 없음). 울타리 밖 인도·차도·빌딩은 city.js(보기만)
 import * as THREE from 'three';
 import { Q } from './quality.js';
-import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox, blobTexture } from './gfx.js';
+import { C, mk, lit, at, rng, textTexture, canvasTex, floor, roundedBox, blobTexture, boxGeo, icoGeo } from './gfx.js';
 import { tmat } from './v/tex.js';
 import { quack } from './sound.js';
 import { wind } from './v/sway.js';
@@ -271,7 +271,7 @@ export function buildMap(scene) {
     x.fillStyle = '#8a5a32'; x.fillRect(0, 0, w, h); const r = rng(17);
     for (let i = 0; i < 40; i++) { x.strokeStyle = r() > 0.5 ? 'rgba(60,32,14,.35)' : 'rgba(200,150,100,.25)'; x.lineWidth = 1 + r(); x.beginPath(); const y = r() * h; x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 6, w * 0.7, y + (r() - 0.5) * 6, w, y + (r() - 0.5) * 4); x.stroke(); }
   }) }), ironM = lit(C.iron, { flat: false, rough: 0.45 });
-  const slatGeo = new THREE.BoxGeometry(2.6, 0.05, 0.11), backGeo = new THREE.BoxGeometry(2.66, 0.05, 0.11);
+  const slatGeo = boxGeo(2.6, 0.05, 0.11), backGeo = boxGeo(2.66, 0.05, 0.11);
   const up = new THREE.Vector3(0, 1, 0);
   function bench(x, z, ry) {
     if (loopDist(x, z) < LOOP_W / 2 + 1.4) return; // 둘레길(자전거 길) 위에는 두지 않는다
@@ -280,10 +280,10 @@ export function buildMap(scene) {
     for (let i = 0; i < 3; i++) { const s = mk(backGeo, slat); s.rotation.x = -0.25; g.add(at(s, 0, 0.66 + i * 0.15, -0.34 - i * 0.04)); }
     // 옆 프레임: 앞다리가 팔걸이까지 올라와 받치고, 팔걸이는 뒷기둥에서 앞다리까지
     for (const lx of [-1.33, 1.33]) {
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.72, 0.06), ironM), lx, 0.36, 0.15));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 1.02, 0.06), ironM), lx, 0.51, -0.36));
-      g.add(at(mk(new THREE.BoxGeometry(0.06, 0.05, 0.6), ironM), lx, 0.43, -0.1));
-      g.add(at(mk(new THREE.BoxGeometry(0.09, 0.045, 0.62), ironM), lx, 0.73, -0.09));
+      g.add(at(mk(boxGeo(0.06, 0.72, 0.06), ironM), lx, 0.36, 0.15));
+      g.add(at(mk(boxGeo(0.06, 1.02, 0.06), ironM), lx, 0.51, -0.36));
+      g.add(at(mk(boxGeo(0.06, 0.05, 0.6), ironM), lx, 0.43, -0.1));
+      g.add(at(mk(boxGeo(0.09, 0.045, 0.62), ironM), lx, 0.73, -0.09));
       g.add(at(mk(new THREE.SphereGeometry(0.05, 10, 8), ironM), lx, 0.73, 0.21));
     }
     add(g);
@@ -298,16 +298,16 @@ export function buildMap(scene) {
     for (let i = 0; i < 3; i++) g.add(at(mk(chairSeat, slat), 0, 0.46, -0.16 + i * 0.13));
     for (let i = 0; i < 2; i++) { const s = mk(chairSeat, slat); s.rotation.x = -0.18; g.add(at(s, 0, 0.7 + i * 0.16, -0.28 - i * 0.03)); }
     for (const lx of [-0.24, 0.24]) {
-      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.44, 0.045), ironM), lx, 0.22, 0.17));
-      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.94, 0.045), ironM), lx, 0.47, -0.26));
-      g.add(at(mk(new THREE.BoxGeometry(0.045, 0.04, 0.46), ironM), lx, 0.43, -0.05));
+      g.add(at(mk(boxGeo(0.045, 0.44, 0.045), ironM), lx, 0.22, 0.17));
+      g.add(at(mk(boxGeo(0.045, 0.94, 0.045), ironM), lx, 0.47, -0.26));
+      g.add(at(mk(boxGeo(0.045, 0.04, 0.46), ironM), lx, 0.43, -0.05));
     }
     add(g);
     const bi = benches.length;
     benches.push({ x, z, ry, seats: [{ id: `${bi}:0`, x, z, ry, out: -0.85 }], chair: true, desk: Math.floor(ci / 4) });
     const v = new THREE.Vector3(0, 0, -0.08).applyAxisAngle(up, ry).add(g.position); colliders.push({ x: v.x, z: v.z, r: 0.33, bench: true });
   }
-  const chairSeat = new THREE.BoxGeometry(0.54, 0.045, 0.11);
+  const chairSeat = boxGeo(0.54, 0.045, 0.11);
   chairSpots.forEach(chair);
   // 책상 게임(js/table): 책상마다 자리 4개
   const desks = deskSpots.map(([dx, dz], i) => ({ x: DESKS.x + dx, z: DESKS.z + dz, seats: benches.filter((b) => b.desk === i).map((b) => b.seats[0].id) }));
@@ -430,7 +430,7 @@ export function buildMap(scene) {
         for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; if (isGate(x, z) || i === n) { if (i - s > 1) segs.push([s, i - 1]); s = i + 1; } }
         for (const [a, b] of segs) {
           const ax = x0 + ((x1 - x0) * a) / n, az = z0 + ((z1 - z0) * a) / n, bx = x0 + ((x1 - x0) * b) / n, bz = z0 + ((z1 - z0) * b) / n;
-          const len = Math.hypot(bx - ax, bz - az); const r = mk(new THREE.BoxGeometry(len, 0.05, 0.05), rail); r.rotation.y = -Math.atan2(bz - az, bx - ax); add(at(r, (ax + bx) / 2, y, (az + bz) / 2));
+          const len = Math.hypot(bx - ax, bz - az); const r = mk(boxGeo(len, 0.05, 0.05), rail); r.rotation.y = -Math.atan2(bz - az, bx - ax); add(at(r, (ax + bx) / 2, y, (az + bz) / 2));
         }
       }
     };
@@ -450,8 +450,8 @@ export function buildMap(scene) {
     const brick = tmat('brick', 1, 2);
     for (const [gx, gz] of gates) for (const s of [-1, 1]) {
       const alongX = gz === PARK.z0 || gz === PARK.z1, x = gx + (alongX ? s * 2.2 : 0), z = gz + (alongX ? 0 : s * 2.2);
-      add(at(mk(new THREE.BoxGeometry(0.7, 2.2, 0.7), brick), x, 1.1, z));
-      add(at(mk(new THREE.BoxGeometry(0.85, 0.15, 0.85), stone), x, 2.27, z));
+      add(at(mk(boxGeo(0.7, 2.2, 0.7), brick), x, 1.1, z));
+      add(at(mk(boxGeo(0.85, 0.15, 0.85), stone), x, 2.27, z));
       add(at(mk(new THREE.SphereGeometry(0.22, 12, 10), stone), x, 2.52, z));
     }
   }
@@ -479,7 +479,7 @@ export function buildMap(scene) {
     g.add(b);
     return new THREE.Vector3(dir.x * len, y0 + dir.y * len, dir.z * len);
   }
-  const blob = (g, r, m, x, y, z, sy = 0.85, detail = 1) => { const b = mk(new THREE.IcosahedronGeometry(r, detail), m); b.scale.set(1, sy, 1); b.rotation.y = R() * 6; g.add(at(b, x, y, z)); return b; };
+  const blob = (g, r, m, x, y, z, sy = 0.85, detail = 1) => { const b = mk(icoGeo(r, detail), m); b.scale.set(1, sy, 1); b.rotation.y = R() * 6; g.add(at(b, x, y, z)); return b; };
   const TOPS = { // 3인칭 카메라가 잎 속에 들어가지 않게 쓰는 잎 범위(k=1 기준)
     pine: { r: 2.0, bot: 1.1, top: 6.5 }, elm: { r: 3.4, bot: 4.0, top: 8 }, oak: { r: 3.6, bot: 3.0, top: 6.6 }, round: { r: 2.3, bot: 2.0, top: 5.3 },
     birch: { r: 1.6, bot: 2.8, top: 7.2 }, poplar: { r: 1.2, bot: 1.4, top: 8.2 }, maple: { r: 2.6, bot: 2.4, top: 6.2 }, cherry: { r: 2.6, bot: 2.0, top: 5.0 },
@@ -620,7 +620,7 @@ export function buildMap(scene) {
       }
     };
     const amPlaza = (x, z, r) => {
-      const m = floor(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ map: plazaTexture(r), roughness: 0.88 }), 0.03, 16); m.position.x = x; m.position.z = z; add(m);
+      const m = floor(new THREE.CircleGeometry(r, 96), new THREE.MeshStandardMaterial({ map: plazaTexture(r, undefined, true), roughness: 0.88 }), 0.03, 16); m.position.x = x; m.position.z = z; add(m);
       add(at(mk(lathe([[r + 0.2, 0], [r + 0.2, 0.05], [r + 0.15, 0.07], [r - 0.02, 0.07], [r - 0.04, 0.02]], 128), C.stone, { flat: false }), x, 0, z));
     };
     const amGround = (fn) => {
@@ -652,8 +652,8 @@ export function buildMap(scene) {
       const a = (i / 16) * Math.PI * 2 + 0.2, rr = PLAZA.r + 2.2, x = PLAZA.x + Math.cos(a) * rr, z = PLAZA.z + Math.sin(a) * rr;
       if (busy(x, z, -1.5)) continue;
       const g = new THREE.Group(); g.position.set(x, 0, z);
-      const l = mk(new THREE.IcosahedronGeometry(0.75, 1), leaf); l.scale.y = 0.6; g.add(at(l, 0, 0.35, 0));
-      for (let k = 0; k < 9; k++) { const b = mk(new THREE.IcosahedronGeometry(0.11, 0), petals[(i + k) % 5]); b.position.set((R() - 0.5) * 1.1, 0.55 + R() * 0.2, (R() - 0.5) * 1.1); g.add(b); }
+      const l = mk(icoGeo(0.75, 1), leaf); l.scale.y = 0.6; g.add(at(l, 0, 0.35, 0));
+      for (let k = 0; k < 9; k++) { const b = mk(icoGeo(0.11, 0), petals[(i + k) % 5]); b.position.set((R() - 0.5) * 1.1, 0.55 + R() * 0.2, (R() - 0.5) * 1.1); g.add(b); }
       add(g); colliders.push({ x, z, r: 0.8 });
     }
   }
@@ -663,7 +663,7 @@ export function buildMap(scene) {
   {
     const cols = ['#e84a6b', '#ffb3c7', '#f2c94c', '#ffffff', '#b07ad6', '#ff8a3d', '#6fa8ff'].map((c) => lit(c, { flat: false, rough: 0.6 }));
     const stemM = lit('#3f8a35', { flat: false }), mid = lit('#f6c431', { flat: false }), leafM = lit('#357a30');
-    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 6, 4), midG = new THREE.SphereGeometry(0.035, 6, 4), leafG = new THREE.IcosahedronGeometry(0.16, 0);
+    const stemG = new THREE.CylinderGeometry(0.014, 0.018, 1, 5), petalG = new THREE.SphereGeometry(0.05, 6, 4), midG = new THREE.SphereGeometry(0.035, 6, 4), leafG = icoGeo(0.16, 0);
     // 한 송이: 줄기 + 꽃잎 5장 + 가운데
     const flower = (g, fx, fz, c, h, out) => {
       const st = mk(stemG, stemM); st.scale.y = h; st.position.set(fx, h / 2, fz); st.castShadow = false; g.add(st);
@@ -707,7 +707,7 @@ export function buildMap(scene) {
         const x = DESKS.x + Math.cos(a) * RR, z = DESKS.z + Math.sin(a) * RR;
         if (!clear(x, z, 0.4)) continue;
         const h = mk(hedgeG, hedgeM); h.position.y = 0.36; const g = new THREE.Group(); g.add(h);
-        for (let k = 0; k < 3; k++) { const b = mk(new THREE.IcosahedronGeometry(0.24 + R() * 0.06, 1), hedgeM); b.position.set((R() - 0.5) * 0.2, 0.62, (R() - 0.5) * 0.9); b.scale.set(1.1, 0.45, 1.3); g.add(b); }
+        for (let k = 0; k < 3; k++) { const b = mk(icoGeo(0.24 + R() * 0.06, 1), hedgeM); b.position.set((R() - 0.5) * 0.2, 0.62, (R() - 0.5) * 0.9); b.scale.set(1.1, 0.45, 1.3); g.add(b); }
         put(g, x, z, -a, [{ x, z, r: 0.42, k: 'hedge', ry: -a }]);
       }
     }
@@ -746,8 +746,8 @@ export function buildMap(scene) {
       const g = new THREE.Group();
       if (ns < NS && (nr >= NR || R() < 0.65)) {
         const n = 3 + Math.floor(R() * 4), m = shrubM[Math.floor(R() * 3)];
-        for (let k = 0; k < n; k++) { const b = mk(new THREE.IcosahedronGeometry(0.35 + R() * 0.3, 1), m); b.position.set((R() - 0.5) * 1.3, 0.25 + R() * 0.2, (R() - 0.5) * 1.3); b.scale.y = 0.7 + R() * 0.3; g.add(b); }
-        if (R() < 0.5) for (let k = 0; k < 6; k++) { const f = mk(new THREE.IcosahedronGeometry(0.05, 0), flowerM[Math.floor(R() * flowerM.length)]); f.position.set((R() - 0.5) * 1.2, 0.55 + R() * 0.2, (R() - 0.5) * 1.2); g.add(f); }
+        for (let k = 0; k < n; k++) { const b = mk(icoGeo(0.35 + R() * 0.3, 1), m); b.position.set((R() - 0.5) * 1.3, 0.25 + R() * 0.2, (R() - 0.5) * 1.3); b.scale.y = 0.7 + R() * 0.3; g.add(b); }
+        if (R() < 0.5) for (let k = 0; k < 6; k++) { const f = mk(icoGeo(0.05, 0), flowerM[Math.floor(R() * flowerM.length)]); f.position.set((R() - 0.5) * 1.2, 0.55 + R() * 0.2, (R() - 0.5) * 1.2); g.add(f); }
         put(g, x, z, R() * 6, [{ x, z, r: 0.75, k: 'shrub' }]); ns++;
       } else {
         const n = 1 + Math.floor(R() * 3);
@@ -763,7 +763,7 @@ export function buildMap(scene) {
   for (let i = 0; i < NCL; i++) {
     const a = (i / NCL) * Math.PI * 2 + R(), rr = 210 + R() * 80;
     const g = new THREE.Group(); g.position.set(Math.cos(a) * rr, 60 + R() * 30, Math.sin(a) * rr);
-    for (let k = 0; k < 5; k++) g.add(at(new THREE.Mesh(new THREE.IcosahedronGeometry(7 + R() * 5, 1), cloudMat), (k - 2) * 7, R() * 3, R() * 4));
+    for (let k = 0; k < 5; k++) g.add(at(new THREE.Mesh(icoGeo(7 + R() * 5, 1), cloudMat), (k - 2) * 7, R() * 3, R() * 4));
     g.scale.y = 0.55; live(g);
   }
 
@@ -775,9 +775,9 @@ export function buildMap(scene) {
   // ── 안내 표지판(코트 입구) ──
   function sign(x, z, title, sub) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
-    g.add(at(mk(new THREE.BoxGeometry(0.12, 2.2, 0.12), C.iron, { flat: false }), 0, 1.1, 0));
+    g.add(at(mk(boxGeo(0.12, 2.2, 0.12), C.iron, { flat: false }), 0, 1.1, 0));
     const tex = textTexture(sub ? [{ t: title, size: 70 }, { t: sub, size: 40, font: 600 }] : [{ t: title, size: 80 }], { bg: '#1f4f2b' });
-    g.add(at(mk(new THREE.BoxGeometry(1.9, 0.95, 0.07), '#163a20'), 0, 2.15, 0));
+    g.add(at(mk(boxGeo(1.9, 0.95, 0.07), '#163a20'), 0, 2.15, 0));
     const fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
     for (const s of [1, -1]) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.85), fm); face.position.set(0, 2.15, s * 0.04); if (s < 0) face.rotation.y = Math.PI; g.add(face); }
     add(g); colliders.push({ x, z, r: 0.25, k: 'sign' });
@@ -799,8 +799,8 @@ export function buildMap(scene) {
     for (const s of [-1, 1]) {
       const g = new THREE.Group(); g.position.set(FUTSAL.x, 0, FUTSAL.z + s * (FUTSAL.l / 2 - 0.2)); g.rotation.y = s > 0 ? Math.PI : 0;
       for (const x of [-1.5, 1.5]) g.add(at(mk(new THREE.CylinderGeometry(0.06, 0.06, 2, 8), '#ffffff', { flat: false }), x, 1, 0));
-      g.add(at(mk(new THREE.BoxGeometry(3.1, 0.1, 0.1), '#ffffff'), 0, 2, 0));
-      const net = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 1), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.35 })); g.add(at(net, 0, 1, -0.5));
+      g.add(at(mk(boxGeo(3.1, 0.1, 0.1), '#ffffff'), 0, 2, 0));
+      const net = new THREE.Mesh(boxGeo(3, 2, 1), new THREE.MeshStandardMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.35 })); g.add(at(net, 0, 1, -0.5));
       add(g);
       for (const x of [-1.5, 1.5]) colliders.push({ x: FUTSAL.x + x, z: FUTSAL.z + s * (FUTSAL.l / 2 - 0.2), r: 0.2 });
     }

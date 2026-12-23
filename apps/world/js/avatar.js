@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { Q } from './quality.js';
-import { blobMesh, simplify } from './gfx.js';
+import { blobMesh, simplify, EMPTY_GEO } from './gfx.js';
 import { makeCan } from './cat.js';
 import { BB, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
@@ -110,7 +110,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   // 이모트(emote.js): 손가락 하나(뻐큐·따봉 엄지, 손 local 에서 매 프레임 방향을 맞춤)와 눈썹(표정 동안만), 칠판 분필
   const black = mat('#111111', { flat: false, rough: 0.5 });
   // 손가락 이모트 동안 손 공 대신 보이는 진짜 손(fist.js). 손 공과 같은 재질(젖음·반투명이 같이)
-  const fist = new THREE.Mesh(fistGeo('middle'), handR.material); fist.visible = false; fist.castShadow = true; f.armR.add(fist);
+  const fist = new THREE.Mesh(EMPTY_GEO, handR.material); fist.visible = false; fist.castShadow = true; f.armR.add(fist);
   const browBar = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.017, 0.02), black); m.position.set(sd * 0.075, 0.088, 0.178); m.visible = false; head.add(m); m.userData.sd = sd; return m; });
   const browArc = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14, Math.PI), black); m.position.set(sd * 0.075, 0.075, 0.18); m.rotation.x = -0.35; m.visible = false; head.add(m); return m; });
   let chalk = null;

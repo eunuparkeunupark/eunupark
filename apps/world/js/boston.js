@@ -6,7 +6,7 @@
 // 앞면 local z=0(+z 가 거리), 안쪽 -z. 모두 statics(bake) 로 들어가 재질별로 합쳐진다.
 import * as THREE from 'three';
 import { box, plain, brick, stone, texMat, windowUnit, doorway, glassPane, glassDark, worldUV, storefront } from './facade.js';
-import { rng } from './gfx.js';
+import { rng, icoGeo } from './gfx.js';
 
 const hsl = (hex) => { const c = new THREE.Color(hex), o = {}; c.getHSL(o); return o; };
 const col = (h, s, l) => `hsl(${(h * 360).toFixed(0)},${(s * 100).toFixed(0)}%,${(Math.max(0, Math.min(1, l)) * 100).toFixed(0)}%)`;
@@ -201,7 +201,7 @@ function areaway(g, x0, x1, z, r, lite) {
   for (const x of [x0, x1]) { box(g, 0.07, 1.05, 0.07, ir, x, 0.52, z); mesh(g, new THREE.SphereGeometry(0.05, 8, 6), ir, x, 1.08, z); }
   for (const s of [-1, 1]) box(g, 0.04, 0.04, z, ir, s < 0 ? x0 : x1, 0.92, z / 2);
   const n = Math.max(1, Math.floor(L / 1.3));
-  for (let i = 0; i < n; i++) { const b = mesh(g, new THREE.IcosahedronGeometry(0.34 + r() * 0.12, 0), leafM(i % 3), x0 + (i + 0.5) * (L / n), 0.3, z * 0.5); b.scale.y = 0.85; }
+  for (let i = 0; i < n; i++) { const b = mesh(g, icoGeo(0.34 + r() * 0.12, 0), leafM(i % 3), x0 + (i + 0.5) * (L / n), 0.3, z * 0.5); b.scale.y = 0.85; }
 }
 // 문 옆 가스등 벽등
 function sconce(g, x, y) {
@@ -358,7 +358,7 @@ export function townhouse(g, o, r, lite) {
       for (let f = 1; f < n; f++) box(g, w - 0.02, 0.14, 0.1, trimStoneM, 0, floorsY[f][0] - 0.05, 0.05);
     }
     if (st.kind === 'flat') areaway(g, s > 0 ? -w / 2 + 0.15 : xd + wS / 2 + 0.4, s > 0 ? xd - wS / 2 - 0.4 : w / 2 - 0.15, 1.0, r, lite);
-    else if (!lite) for (const x of [xa - A / 2 + 0.5, xa + A / 2 - 0.5]) { const b = mesh(g, new THREE.IcosahedronGeometry(0.42, 0), leafM(Math.floor(r() * 3)), x, 0.32, 0.55); b.scale.set(1.2, 0.8, 0.7); }
+    else if (!lite) for (const x of [xa - A / 2 + 0.5, xa + A / 2 - 0.5]) { const b = mesh(g, icoGeo(0.42, 0), leafM(Math.floor(r() * 3)), x, 0.32, 0.55); b.scale.set(1.2, 0.8, 0.7); }
     cols = [xa - A / 4, xa + A / 4, xd];
     if (A < 3.6) cols = [xa, xd];
   }

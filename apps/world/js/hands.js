@@ -4,6 +4,7 @@ import { mat } from './v/kit.js';
 import { normLook, TOPS, topColor, LONG_TOPS } from './look.js';
 import { watchGroup } from './acc.js';
 import { fistGeo, ORIENT, gestureOf } from './fist.js';
+import { EMPTY_GEO } from './gfx.js';
 
 export function createHands(camera, torso) {
   const g = new THREE.Group(); camera.add(g);
@@ -25,7 +26,7 @@ export function createHands(camera, torso) {
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: '#ef6a5c', emissive: '#8a1508', emissiveIntensity: 0.25, roughness: 0.45 }));
   sw.position.set(-0.02, 0.05, 0.01); sw.renderOrder = 10; sw.visible = false; R.userData.hand.add(sw);
   // 이모트 손가락(뻐큐·따봉·역따봉)과 칠판 분필: 손 위치를 따라가는 따로 된 메시(카메라 기준으로 위·아래를 가리킴)
-  const digit = new THREE.Mesh(fistGeo('middle', -1), skin); digit.renderOrder = 10; digit.visible = false; digit.scale.setScalar(1.6); g.add(digit);
+  const digit = new THREE.Mesh(EMPTY_GEO, skin); digit.renderOrder = 10; digit.visible = false; digit.scale.setScalar(1.6); g.add(digit);
   const chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), new THREE.MeshStandardMaterial({ roughness: 1 }));
   chalk.renderOrder = 10; chalk.visible = false; chalk.rotation.set(Math.PI / 2 - 0.3, 0, 0.3); chalk.position.set(-0.03, 0.05, -0.09); R.userData.hand.add(chalk);
   let emT = 0, emK = '';

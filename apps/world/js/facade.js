@@ -1,9 +1,10 @@
 // 거리 건물 부품: 벽돌·석재 재질(노멀·거칠기), 입체 창문, 현관, 1층 상점(유리 너머 가게 안).
 // 모두 statics 에 넣어 재질별로 합쳐진다(bake). 움직이는 문짝만 'live-door' 로 남긴다.
 import * as THREE from 'three';
-import { rng, textTexture } from './gfx.js';
+import { rng, textTexture, boxGeo, icoGeo, whenShown } from './gfx.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { surfaceMaps } from './v/tex.js';
+import { Q } from './quality.js';
 
 const mats = new Map();
 const once = (key, make) => { if (!mats.has(key)) mats.set(key, make()); return mats.get(key); };
@@ -25,8 +26,9 @@ export function worldUV(geo, tu, tv) {
 
 export function texMat(key, w, h, draw, { tu = 1, tv = 1, rough = 0.9, bump = 1 } = {}) {
   return once(key, () => {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const paint = () => draw(c.getContext('2d'), w, h);
+    const map = new THREE.CanvasTexture(c); if (Q.lambert) whenShown(map, c, paint); else paint(); // Lambert 단계는 노멀·거칠기를 안 읽으니 벽 그림도 처음 보일 때 그린다
+    map.colorSpace = THREE.SRGBColorSpace;
     const [nm, rm] = surfaceMaps(c);
     for (const t of [map, nm, rm]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
     const m = new THREE.MeshStandardMaterial({ map, normalMap: nm, roughnessMap: rm, roughness: rough });
@@ -118,7 +120,7 @@ function mergeKids(L) {
   for (const [m, list] of by) { const mm = new THREE.Mesh(mergeGeometries(list), m); mm.castShadow = true; mm.renderOrder = m.transparent ? 2 : 0; L.add(mm); }
 }
 export const box = (g, w, h, d, m, x, y, z, cast = false) => {
-  const geo = new THREE.BoxGeometry(w, h, d); if (m.userData.tile) worldUV(geo, m.userData.tile[0], m.userData.tile[1]);
+  const geo = boxGeo(w, h, d); if (m.userData.tile) worldUV(geo, m.userData.tile[0], m.userData.tile[1]);
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o;
 };
 const plane = (g, w, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o; };
@@ -149,7 +151,7 @@ export function windowUnit(g, x, y, w, h, st, r, lite) {
   }
   if (!lite && r() < 0.12) { // 화분 상자
     box(g, w * 0.9, 0.22, 0.26, plain('#5a3d2b', 0.8), x, y - h / 2 - 0.0, 0.28);
-    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), plain(r() < 0.5 ? '#3f8a3a' : ['#d9534f', '#f0ad4e', '#e8e3ff'][Math.floor(r() * 3)], 0.9)); f.position.set(x - w * 0.36 + i * w * 0.24, y - h / 2 + 0.15, 0.28); g.add(f); }
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(icoGeo(0.13, 0), plain(r() < 0.5 ? '#3f8a3a' : ['#d9534f', '#f0ad4e', '#e8e3ff'][Math.floor(r() * 3)], 0.9)); f.position.set(x - w * 0.36 + i * w * 0.24, y - h / 2 + 0.15, 0.28); g.add(f); }
   }
 }
 
@@ -270,7 +272,7 @@ export function storefront(g, w, kind, { H = 4.2, D = 5.2, live = false, frame =
   sign.position.set(0, H - 0.55, 0.22); g.add(sign);
   box(g, w, 0.12, 0.34, dark, 0, H - 0.12, 0.16);
   const bm = once('bl' + kind, () => new THREE.MeshStandardMaterial({ map: textTexture({ t: S.sign, size: 70, font: 800 }, { w: 384, h: 256, bg: S.color, color: '#ffffff' }) }));
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.9), [fm, fm, fm, fm, bm, bm]);
+  const blade = new THREE.Mesh(boxGeo(0.06, 0.62, 0.9), [fm, fm, fm, fm, bm, bm]);
   blade.rotation.y = Math.PI / 2; blade.position.set(-w / 2 + 0.6, H + 0.55, 0.65); blade.castShadow = true; g.add(blade);
   box(g, 0.04, 0.04, 0.9, dark, -w / 2 + 0.6, H + 0.9, 0.5);
   // 차양: 앞으로 기운 줄무늬 천 + 옆면

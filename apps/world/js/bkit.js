@@ -1,7 +1,7 @@
 // 새 건물(의회 내부·도서관·꽃집·볼링장)이 같이 쓰는 도구: 텍스처·상자·재질, 건물 local ↔ 세계 좌표, 걷기 제한·카메라 상자.
 // 건물 local: 앞면 z=0, 안쪽 -z, 앞에서 볼 때 오른쪽 +x. rot 0 = 앞면이 세계 +z(북쪽 줄), rot 1 = 앞면이 세계 -z(남쪽 줄), rot 2 = 앞면이 세계 +x(서쪽 줄), rot 3 = 앞면이 세계 -x(동쪽 줄).
 import * as THREE from 'three';
-import { mk, lazyTex } from './gfx.js';
+import { mk, lazyTex, boxGeo } from './gfx.js';
 import { Q } from './quality.js';
 
 export const tex = (w, h, draw, rep) => {
@@ -12,7 +12,7 @@ export const tex = (w, h, draw, rep) => {
 export const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, ...(o.map ? { map: o.map } : {}),
   ...(o.emissive ? { emissive: o.emissive, emissiveIntensity: o.ei ?? 1 } : {}), ...(o.side ? { side: o.side } : {}),
   ...(o.transparent ? { transparent: true, opacity: o.opacity, depthWrite: false } : {}), ...(o.tm === false ? { toneMapped: false } : {}) });
-export const box = (p, w, h, d, m, x, y, z) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
+export const box = (p, w, h, d, m, x, y, z) => { const o = mk(boxGeo(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
 export const cyl = (p, rt, rb, h, m, x, y, z, seg = 16) => { const o = mk(new THREE.CylinderGeometry(rt, rb, h, seg), m); o.position.set(x, y, z); p.add(o); return o; };
 export const plane = (p, w, h, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.rotation.y = ry; p.add(o); return o; };
 export const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);

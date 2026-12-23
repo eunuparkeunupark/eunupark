@@ -106,11 +106,13 @@ export function runLobby(A) {
     };
     addEventListener('keydown', onKey);
 
+    let skip = 0;
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      // 입장을 눌렀는데 큰 건물을 아직 짓는 중(main.js housesP): 버튼에 진행률을 보이며 기다린다
+      // 입장을 눌렀는데 꼭 필요한 것을 아직 짓는 중(main.js coreP): 버튼에 진행률을 보이며 기다린다
       if (done && prep && !prep.done) {
         const b = root.querySelector('#lbGo'); b.disabled = true; b.textContent = `준비 중 ${Math.round(prep.p * 100)}%`;
+        prep.hurry = true; if ((skip = (skip + 1) % 4)) { requestAnimationFrame(frame); return; } // 기다리는 동안은 배경을 네 번에 한 번만 그리고 짓기에 힘을 쓴다
       } else if (done) {
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
         micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
