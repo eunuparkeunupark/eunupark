@@ -1,7 +1,7 @@
 (function () {
   // Tree-diagram editor of a Memo memo. It runs in an iframe: the memo page sends the saved state
   // ({ t: 'init', state, title, tpl }) and receives every change back as { t: 'state', state }.
-  var FIELDS = ['n', 's', 'm', 'u', 'c', 'p', 'q'];   // c = Public colour, q = Private colour
+  var FIELDS = ['n', 's', 'm', 'u', 'c', 'p', 'q', 'z'];   // c = Public colour, q = Private colour, z = area
   var edit = true;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
   var page = 1;
@@ -39,7 +39,7 @@
         var lk = g.id + ':label', items = [];
         for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
           var n = get(g.id, i, 'n');
-          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') || get(g.id, i, 'q') ? svcUrl(n) : '', c: get(g.id, i, 'c'), q: get(g.id, i, 'q'), p: get(g.id, i, 'p') });
+          if (n) items.push({ i: i, n: n, m: get(g.id, i, 'm'), u: get(g.id, i, 'c') || get(g.id, i, 'q') ? svcUrl(n) : '', c: get(g.id, i, 'c'), q: get(g.id, i, 'q'), p: get(g.id, i, 'p'), z: ZONES.indexOf(zoneOf(g.id, i)), zc: zoneOf(g.id, i).c });
         }
         out.push({ gid: g.id, name: st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, color: st.v[lk + '|color'] || g.color, items: items });
       });
@@ -104,38 +104,54 @@
     });
     return out;
   }
+  // ---- areas: every service belongs to one of ZONES. Its own choice (field z, set by dragging) wins,
+  // else its name decides, else the category it is stored in.
+  function word(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, ''); }
+  function zoneOf(gid, i) {
+    var z = get(gid, i, 'z'), w = word(get(gid, i, 'n'));
+    function has(test) { return ZONES.filter(test)[0]; }
+    var x = st.v[gid + ':label|n'], c = word(x !== undefined ? x : gmap[gid] && gmap[gid].name);
+    return has(function (o) { return o.id === z; }) || has(function (o) { return o.svc.indexOf(w) >= 0; }) ||
+      has(function (o) { return o.cats.indexOf(c) >= 0; }) || ZONES[ZONES.length - 1];
+  }
+  function icon(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
+  function svcIcon(n) {
+    var w = word(n);
+    return Object.prototype.hasOwnProperty.call(SVC_ICONS, w) ? icon(SVC_ICONS[w]) : esc(String(n).trim().charAt(0).toUpperCase());
+  }
+  // "Key: text" memo lines get a bold key (the text itself is unchanged)
+  function memoHTML(m) {
+    return String(m).split('\n').map(function (l) { return esc(l).replace(/^([^:]{1,14}):(?!\/)/, '<b>$1</b>:'); }).join('\n');
+  }
   function card(gid, i) {
     var key = gid + ':' + i, n = get(gid, i, 'n'), pc = get(gid, i, 'c'), q = get(gid, i, 'q'), p = get(gid, i, 'p');
-    var c = pc || q, priv = !pc && !!q, col = c || p || '#a8a8a8';
+    var c = pc || q, priv = !pc && !!q;
     var hds = ['t', 'r', 'b', 'l'].map(function (sd) { return '<i class="hd hd-' + sd + '" data-hd="' + key + ':' + sd + '"></i>'; }).join('');
-    return '<div class="col card' + (selKey === key ? ' sel' : '') + (c ? ' live' : '') + (priv ? ' priv' : '') + '" data-g="' + gid + '" data-i="' + i + '" style="--sc:' + esc(col) + '">' + hds +
-      '<div class="ch">' +
-      '<button type="button" class="lk pv' + (priv ? ' on' : '') + '" data-link="' + key + '" data-mode="priv" aria-label="Private" title="Private \u2014 only you">' + LOCK_SVG + '</button>' +
-      '<span class="ed nm" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>' +
+    return '<div class="col card' + (selKey === key ? ' sel' : '') + (c ? ' live' : '') + (priv ? ' priv' : '') + '" data-g="' + gid + '" data-i="' + i + '"' + (c || p ? ' style="--sc:' + esc(c || p) + '"' : '') + '>' + hds +
+      '<div class="ch"><span class="ic">' + svcIcon(n) + '</span>' +
+      '<div class="ct"><span class="ed nm" data-k="' + key + '" data-f="n" contenteditable="true">' + esc(n) + '</span>' +
+      '<div class="cs"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div></div>' +
       '<span class="cb">' +
+      '<button type="button" class="lk pv' + (priv ? ' on' : '') + '" data-link="' + key + '" data-mode="priv" aria-label="Private" title="Private \u2014 only you">' + LOCK_SVG + '</button>' +
       '<button type="button" class="lk' + (pc ? ' on' : '') + '" data-link="' + key + '" data-mode="link" aria-label="Public" title="Public \u2014 everyone">' + LINK_SVG + '</button>' +
       '<button type="button" class="lk del" data-del="' + key + '" aria-label="Delete">' + DEL_SVG + '</button>' +
       '</span></div>' +
-      '<div class="cs"><span class="ed" data-k="' + key + '" data-f="s" contenteditable="true">' + esc(get(gid, i, 's')) + '</span></div>' +
-      '<div class="cm"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + esc(get(gid, i, 'm')) + '</span></div></div>';
+      '<div class="cm"><span class="ed" data-k="' + key + '" data-f="m" contenteditable="true">' + memoHTML(get(gid, i, 'm')) + '</span></div></div>';
   }
-  // + card: the first free slot, or one more slot in a category row
-  function addService() {
+  function zoneName(z) { var x = st.v['zone:' + z.id + '|n']; return x !== undefined ? x : z.n; }
+  // + in an area: the first free slot, or one more slot in a category row
+  function addService(z) {
     var slot = null;
-    ['left', 'right'].forEach(function (sd) {
-      groupsFor(sd).forEach(function (g) {
-        for (var i = 0, nc = ncols(g, sd); i < nc && !slot; i++) if (!get(g.id, i, 'n')) slot = [g.id, i];
-      });
+    allGroups().forEach(function (g) {
+      for (var i = 0, nc = ncols(g, sideOf(g.id)); i < nc && !slot; i++) if (!get(g.id, i, 'n')) slot = [g.id, i];
     });
-    if (!slot) ['left', 'right'].forEach(function (sd) {
-      groupsFor(sd).forEach(function (g) {
-        var nc = ncols(g, sd);
-        if (!slot && nc < MAXC) { (st.cfg.n || (st.cfg.n = {}))[g.id] = nc + 1; slot = [g.id, nc]; }
-      });
+    if (!slot) allGroups().forEach(function (g) {
+      var nc = ncols(g, sideOf(g.id));
+      if (!slot && nc < MAXC) { (st.cfg.n || (st.cfg.n = {}))[g.id] = nc + 1; slot = [g.id, nc]; }
     });
     if (!slot) return;
     FIELDS.forEach(function (f) { set(slot[0], slot[1], f, ''); });
-    set(slot[0], slot[1], 'n', 'New');
+    set(slot[0], slot[1], 'n', 'New'); set(slot[0], slot[1], 'z', z);
     selKey = slot[0] + ':' + slot[1];
     persist(); render();
     var nm = document.querySelector('#board .col.sel .nm');
@@ -143,9 +159,15 @@
   }
 
   function render() {
-    var h = services().map(function (k) { return card(k[0], k[1]); }).join('') +
-      '<button type="button" class="addcard" id="addCard" aria-label="Add a service">+</button>';
-    var b = document.getElementById('board');
+    var by = {}, sv = services();
+    sv.forEach(function (k) { var z = zoneOf(k[0], k[1]).id; (by[z] || (by[z] = [])).push(card(k[0], k[1])); });
+    var h = ZONES.map(function (z) {
+      var a = by[z.id] || [];
+      return '<section class="zone" data-z="' + z.id + '" style="--zc:' + z.c + '"><div class="zh">' + icon(z.icon) +
+        '<span class="ed zn" data-k="zone:' + z.id + '" data-f="n" contenteditable="true">' + esc(zoneName(z)) + '</span><span class="zcnt">' + a.length + '</span></div>' +
+        a.join('') + '<button type="button" class="addcard" data-add="' + z.id + '" aria-label="Add a service">+</button></section>';
+    }).join('');
+    var b = document.getElementById('board'), top = b.scrollTop;
     b.className = 'board editing cards';
     b.style.gridTemplateColumns = '';
     document.body.classList.toggle('tableview', edit);
@@ -159,7 +181,7 @@
     document.getElementById('tblBack').hidden = !p1;
     syncUndoBtns();
     if (p0 && window.TREE) TREE.render();
-    b.innerHTML = h; fitNames(); drawLinks();
+    b.innerHTML = h; fitNames(); b.scrollTop = top; drawLinks();
   }
 
   // Keep every service name on a single line by shrinking its font when needed.
@@ -168,18 +190,16 @@
     var fs = parseFloat(getComputedStyle(el).fontSize);
     while (box.scrollWidth > box.clientWidth + 0.5 && fs > 7) { fs -= 0.5; el.style.fontSize = fs + 'px'; }
   }
-  // Fit every card on the screen: more columns first, then smaller text (never runs off the bottom)
+  // One column per area; on a narrow screen the areas wrap into rows (and scroll). The text shrinks (to 10px)
+  // until everything is on the screen, below that the board scrolls.
   function sizeBoard() {
-    var b = document.getElementById('board');
-    if (!b.querySelector('.col')) return;
-    var avail = window.innerHeight - b.getBoundingClientRect().top - 64;
-    var cols = 6, fs = 13;
-    function apply() { b.style.setProperty('--cols', cols); b.style.setProperty('--fs', fs + 'px'); }
-    apply();
-    for (var n = 0; n < 40 && b.scrollHeight > avail + 1; n++) {
-      if (cols < 10) cols++; else if (fs > 7) fs -= 0.5; else break;
-      apply();
-    }
+    var b = document.getElementById('board'), w = b.clientWidth;
+    if (!w) return;
+    var flow = w < 1050, cols = flow ? Math.max(1, Math.floor(w / 230)) : ZONES.length, fs = flow ? 13 : 14;
+    b.classList.toggle('flow', flow);
+    b.style.setProperty('--cols', cols);
+    b.style.setProperty('--fs', fs + 'px');
+    while (!flow && fs > 10 && b.scrollHeight > b.clientHeight + 1) { fs -= 0.5; b.style.setProperty('--fs', fs + 'px'); }
   }
   function fitNames() {
     sizeBoard();
@@ -306,11 +326,13 @@
   document.getElementById('board').addEventListener('input', function (e) {
     var t = e.target;
     if (!t.dataset || !t.dataset.f) return;
+    if (t.classList.contains('nm')) { var nk = parseKey(t.dataset.k); if (!get(nk[0], nk[1], 'z')) set(nk[0], nk[1], 'z', zoneOf(nk[0], nk[1]).id); }   // a new name keeps the area
     st.v[t.dataset.k + '|' + t.dataset.f] = t.innerText.replace(/\n$/, '');
     persist();
     if (t.classList.contains('nm')) fitOne(t, t);
   });
-  document.getElementById('board').addEventListener('click', function (e) { if (e.target.closest('#addCard')) addService(); });
+  document.getElementById('board').addEventListener('click', function (e) { var a = e.target.closest('[data-add]'); if (a) addService(a.dataset.add); });
+  document.getElementById('board').addEventListener('scroll', drawLinks);
 
   // ---- add / remove rows and columns
   function bump(key, d, min, max) {
@@ -402,6 +424,14 @@
       set(a[0], a[1], f, vb); set(b[0], b[1], f, va);
     });
     persist(); render();
+  }
+  // drop on a card of the same area: the two change places; anywhere in another area: move there
+  function dropCard(from, over) {
+    var zone = over.closest('.zone').dataset.z, to = over.dataset.g ? [over.dataset.g, +over.dataset.i] : null;
+    if (zoneOf(from[0], from[1]).id !== zone) { set(from[0], from[1], 'z', zone); persist(); render(); return; }
+    if (!to) return;
+    set(from[0], from[1], 'z', zone); set(to[0], to[1], 'z', zone);
+    swap(from, to);
   }
 
   // swap two whole categories (label, colour and every service cell in them)
@@ -599,9 +629,11 @@
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     var r = col.getBoundingClientRect();
     var ghost = col.cloneNode(true);
-    ghost.classList.add(group ? 'gghost' : 'ghost');
+    ghost.classList.remove('sel'); ghost.classList.add(group ? 'gghost' : 'ghost');
     ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px';
     var grp = col.closest('.grp'); if (grp) ghost.style.setProperty('--c', getComputedStyle(grp).getPropertyValue('--c'));
+    var zn = col.closest('.zone'); if (zn) ghost.style.setProperty('--zc', getComputedStyle(zn).getPropertyValue('--zc'));
+    ghost.style.setProperty('--fs', getComputedStyle(document.getElementById('board')).getPropertyValue('--fs'));
     document.body.appendChild(ghost);
     col.classList.add('lifted');
     document.body.classList.add('dragging');
@@ -612,7 +644,7 @@
     drag.ghost.style.left = (x - drag.dx) + 'px';
     drag.ghost.style.top = (y - drag.dy) + 'px';
     var el = document.elementFromPoint(x, y);
-    var over = el && el.closest ? el.closest(drag.group ? '.grp[data-g]' : '.col[data-g]') : null;
+    var over = el && el.closest ? el.closest(drag.group ? '.grp[data-g]' : '.col[data-g]') || (drag.group ? null : el.closest('.zone')) : null;
     if (over === drag.col || (drag.group && over === drag.col.closest('.grp'))) over = null;
     if (drag.over !== over) {
       if (drag.over) drag.over.classList.remove('drop');
@@ -629,7 +661,7 @@
     document.body.classList.remove('dragging');
     if (commit && d.over) {
       if (d.group) swapGroups(d.from[0], d.over.dataset.g);
-      else swap(d.from, [d.over.dataset.g, +d.over.dataset.i]);
+      else dropCard(d.from, d.over);
     }
   }
 

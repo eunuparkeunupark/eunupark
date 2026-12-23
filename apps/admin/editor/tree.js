@@ -97,7 +97,7 @@
   function services() {
     var out = [];
     (APP.table ? APP.table() : []).forEach(function (g) { g.items.forEach(function (it) { out.push(it); }); });
-    return out;
+    return out.map(function (it, k) { return [it, k]; }).sort(function (a, b) { return a[0].z - b[0].z || a[1] - b[1]; }).map(function (x) { return x[0]; });   // area by area
   }
   function memoLines(m) {
     return String(m || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
@@ -109,7 +109,7 @@
   }
   function miniHTML() {
     var cards = services().map(function (it) {
-      var col = it.c || it.q || it.p || '#9e9e9e', priv = !it.c && !!it.q;
+      var col = it.zc, priv = !it.c && !!it.q;
       var lines = memoLines(it.m).slice(0, 6).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
       return '<div class="mc' + (it.u ? ' live' : '') + (priv ? ' priv' : '') + '" style="--sc:' + esc(col) + '">' +
         '<div class="mn">' + esc(it.n) + '</div><div class="mb">' + lines + '</div></div>';
