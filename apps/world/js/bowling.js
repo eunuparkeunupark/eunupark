@@ -64,19 +64,6 @@ const plankTex = () => tex(1024, 1024, (x, w, h) => { // 따뜻한 참나무 마
     x.fillStyle = 'rgba(30,15,5,.5)'; x.fillRect(0, j * rh, w, 2); }
   const sh = x.createLinearGradient(0, 0, w, h); sh.addColorStop(0, 'rgba(255,255,255,.05)'); sh.addColorStop(1, 'rgba(0,0,0,.05)'); x.fillStyle = sh; x.fillRect(0, 0, w, h);
 });
-const carpetTex = () => tex(1024, 1024, (x, w, h) => {
-  const r = rng(5); x.fillStyle = '#171a26'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 26000; i++) { const v = r(); x.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.18 * r()})` : `rgba(120,130,170,${0.07 * r()})`; x.fillRect(r() * w, r() * h, 1.5, 1.5); }
-  const n = 4, c = w / n;
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
-    const cx = i * c, cy = j * c;
-    x.strokeStyle = 'rgba(176,141,87,.55)'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy - c / 2); x.lineTo(cx + c / 2, cy); x.lineTo(cx, cy + c / 2); x.lineTo(cx - c / 2, cy); x.closePath(); x.stroke();
-    x.strokeStyle = 'rgba(176,141,87,.25)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy - c / 2 + 18); x.lineTo(cx + c / 2 - 18, cy); x.lineTo(cx, cy + c / 2 - 18); x.lineTo(cx - c / 2 + 18, cy); x.closePath(); x.stroke();
-    x.fillStyle = 'rgba(46,110,120,.55)'; x.beginPath(); x.moveTo(cx, cy - 16); x.lineTo(cx + 16, cy); x.lineTo(cx, cy + 16); x.lineTo(cx - 16, cy); x.fill();
-    const ox = cx + c / 2, oy = cy + c / 2; x.fillStyle = 'rgba(176,141,87,.45)'; x.beginPath(); x.arc(ox, oy, 5, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(46,110,120,.35)'; x.lineWidth = 2; x.beginPath(); x.arc(ox, oy, 26, 0, 7); x.stroke();
-  }
-}, [7, 3]);
 // 벽 네온 그림(핀·공·별)
 const neonArt = (kind) => tex(512, 512, (x, w, h) => {
   x.clearRect(0, 0, w, h); x.lineCap = 'round'; x.lineJoin = 'round';
@@ -203,13 +190,6 @@ function interior(g) {
   // 레인 둘마다: 볼 리턴(공이 후드에서 굴러 나와 레일 끝에 멈춤) + 점수 콘솔 + 반원 가죽 부스 + 대리석 탁자
   const LEATHER = ['#2b3d63', '#6b1f2a', '#1f4f4a'], walnut = M('#3b2416', { rough: 0.45 }), lacq = M('#14151b', { rough: 0.3, metal: 0.3 }), led = M('#ffffff', { emissive: '#5fb7ff', ei: 1.8, tm: false });
   const marble = M('#ffffff', { map: tex(256, 256, (x, w, h) => { x.fillStyle = '#ece8e1'; x.fillRect(0, 0, w, h); const r = rng(8); x.lineWidth = 1.2; for (let i = 0; i < 9; i++) { x.strokeStyle = `rgba(120,110,100,${0.15 + r() * 0.25})`; x.beginPath(); let px = r() * w, py = r() * h, a = r() * 6; x.moveTo(px, py); for (let k = 0; k < 20; k++) { a += (r() - 0.5) * 0.8; px += Math.cos(a) * 12; py += Math.sin(a) * 12; x.lineTo(px, py); } x.stroke(); } }), rough: 0.2 });
-  const ringSector = (ri, ro, a0, a1, h, bev = 0.03) => { // 위에서 본 각 0 = -z(레인 쪽), 시계 방향 → +x
-    const sh = new THREE.Shape(), N = 40, pt = (rr, a) => [Math.sin(a) * rr, Math.cos(a) * rr];
-    for (let k = 0; k <= N; k++) { const [x, y] = pt(ro, a0 + (a1 - a0) * k / N); k ? sh.lineTo(x, y) : sh.moveTo(x, y); }
-    for (let k = N; k >= 0; k--) { const [x, y] = pt(ri, a0 + (a1 - a0) * k / N); sh.lineTo(x, y); }
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: h - 2 * bev, bevelEnabled: bev > 0, bevelSize: bev, bevelThickness: bev, bevelSegments: 3, curveSegments: 8 });
-    geo.rotateX(-Math.PI / 2); geo.translate(0, bev, 0); return geo; // 바닥 y=0, 위 y=h, 앞(-z) = 각 0
-  };
   // 레인마다: 볼 디스펜서(레인 가운데 뒤, 공이 후드에서 굴러 나와 어프로치 쪽 끝에 멈춤) + 4인 가죽 소파(레인 쪽을 봄)
   const pads = [];
   LANES.forEach((px, i) => {
@@ -397,7 +377,6 @@ export function marks(r) {
   return m;
 }
 const totalOf = (r) => { const sc = scores(r); return sc.length ? sc[sc.length - 1] : 0; };
-const liveTotal = (r) => { let t = totalOf(r); const sc = scores(r), mk = marks(r); return { t, n: sc.length, open: mk.length > sc.length }; };
 // 점수 모니터(1024×512): 위 띠(레인·상태), 플레이어 줄 최대 4(지금 차례 노란 줄), 스트라이크·스페어·우승 효과
 function drawBoard(mon, i, G, view, fx, tm) {
   const { cv, ct } = mon, x = cv.getContext('2d'), w = cv.width, h = cv.height;

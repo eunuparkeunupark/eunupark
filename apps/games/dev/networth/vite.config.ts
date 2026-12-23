@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// 빌드 결과는 apps/games/networth 로 (정적 호스팅, whygames.eunupark.com/networth/)
+// 빌드 결과는 apps/games/networth 로 (정적 호스팅, games.eunupark.com/networth/)
 export default defineConfig({
   base: "/networth/",
   plugins: [react()],

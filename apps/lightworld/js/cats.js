@@ -1,7 +1,7 @@
 // 고양이 3마리(EP World cat.js 를 2D 로: 주황·젖소·흰색, 동그란 머리에 흰 팔자 수염).
 // 평소 자리는 Date.now() 로 정해져(9초마다 집 근처 새 자리로 걸어감) 모두에게 같다.
 // 클릭으로 쓰다듬기 → 3.6초 앉아서 쓰다듬는 사람을 올려다보고(냐옹·골골), 그 뒤 30초 그 사람을 따라다님. P2P 이벤트 {t:'cat', i, at}.
-import { S, K, HK } from './park.js';
+import { K } from './park.js';
 
 const LOOKS = [
   { body: '#f0a24a', dark: '#c9772c', belly: '#fbe3c4', stripes: true },

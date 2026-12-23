@@ -1,6 +1,5 @@
 // Service map. n = name, s = alternative, m = memo, u = link URL, c = logo color.
 // A service with both u and c shows as a colored logo + link on the public page.
-const COLS = 5;
 const BOARD = {
   left: [
     { id: 'core', name: 'Core', color: '#efefef', items: [

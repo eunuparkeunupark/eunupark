@@ -251,7 +251,7 @@ video.mirror{transform:scaleX(-1)}
 <div class="toast" id="toast" hidden></div>
 
 <script type="module">
-// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 group_* 컬렉션(firebase/firestore.rules 의 group 구역).
+// SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 group_* 컬렉션(firebase/firestore.rules 의 group 구역).
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저에만 저장하는 데모로 동작한다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';

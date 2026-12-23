@@ -14,8 +14,6 @@ const TRENDS_API_PATH = '/api/trends'
 const DEFAULT_GEO = 'KR'
 const DEFAULT_HOURS = 24
 export const DEFAULT_TREND_LIMIT = 10
-/** @deprecated audience는 limit: 'all' + buildAudienceCandidatePool 사용 */
-export const AUDIENCE_TREND_POOL_LIMIT = 30
 export const AUDIENCE_RELATED_TRAFFIC_RATIO = 0.35
 
 /**

@@ -22,7 +22,7 @@ export function start(store) {
   const color = () => G()?.color || '#cc0000';
 
   // ── 구독 ──
-  let gsubs = [], csub = null, usubs = {}, eng = null, engGid = null, engSub = null;
+  let gsubs = [], csub = null, usubs = {}, eng = null, engGid = null;
   const offAll = () => { gsubs.forEach((f) => f && f()); gsubs = []; if (csub) csub(); csub = null; Object.values(usubs).forEach((f) => f()); usubs = {}; };
 
   store.myGroups((rows) => {

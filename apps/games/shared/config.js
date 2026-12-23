@@ -1,4 +1,4 @@
-// Firebase web config (public values). 통합 Firebase 프로젝트 whyhot-60910 ("Project Wae").
+// Firebase web config (public values). 통합 Firebase 프로젝트 whyhot-60910.
 // 로그인은 SSO(auth.eunupark.com): *.eunupark.com 에서는 세션 쿠키를 확인해 로그인하고, 그 밖의 호스트는 Google 팝업을 쓴다.
 // 다른 호스트에서 팝업 로그인을 쓰려면 Authentication > Settings > Authorized domains 에 그 도메인을 추가해야 한다.
 window.WHYGAMES_CONFIG = {

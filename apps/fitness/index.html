@@ -413,7 +413,6 @@ const $ = id => document.getElementById(id);
 const esc = t => String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtTime = m => { const h=Math.floor(m/60), r=m%60; return (h?`${h} hour${h>1?"s":""}`:"")+(h&&r?" ":"")+(r?`${r} min`:"")+" / day"; };
 const dayMin = d => COACH.dayMinutes(d.slots);
-const kgTxt = k => k>0 ? `${k} kg` : "";
 const filled = () => S.days.some(d=>d.slots.some(Boolean));
 let loading = false;
 
@@ -766,7 +765,7 @@ $("edSave").onclick=()=>{
 
 </script>
 <script type="module">
-// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 플랜은 fitness_users/{uid}/plans/main 에 JSON 문자열로 저장한다.
+// SSO(auth.eunupark.com) + Firebase(whyhot-60910). 플랜은 fitness_users/{uid}/plans/main 에 JSON 문자열로 저장한다.
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로만 동작하고 AI 코치는 쓸 수 없다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';

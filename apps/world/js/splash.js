@@ -1,7 +1,6 @@
 // 후룹라이드 물보라: 물방울(인스턴스) + 양옆으로 V 자로 솟는 물막 + 물안개 + 물결 고리.
 // big(x, y, z, dx, dz, k) = 배가 (dx, dz) 쪽으로 물에 처박힐 때, k 0..1 세기. 모든 탭에서 같은 시각에 일어나니 서로 맞출 필요 없음.
 import * as THREE from 'three';
-import { Q } from './quality.js';
 
 export function createSplash(scene, low) {
   const N = low ? 220 : 650;

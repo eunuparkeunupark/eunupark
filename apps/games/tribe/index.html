@@ -211,7 +211,6 @@ function animatePerson(g, phase, moving, air, stab, hasSpear) {
 /* ---------- the tiger: inverted-trapezoid head with a cute face, rounded body, four legs, curly tail ---------- */
 function makeTiger() {
   const g = new THREE.Group(), legs = [], fills = [];
-  const add = (parent, m) => { parent.add(m); return m; };
   const body = at(mk(roundedBox(1.0, 0.95, 2.2, 0.22), C.tiger), 0, 1.2, -0.5);
   g.add(body); fills.push(body);
   [[-1, 0.3], [1, 0.3], [-1, -1.3], [1, -1.3]].forEach(([s, z]) => {
@@ -350,7 +349,7 @@ function pushTrees(o, r) {
 const T = { x: 0, z: 0, vx: 0, vz: 0, h: 0, phase: 0, state: "wander", timer: 0, tx: 0, tz: 0, idle: false, flash: 0, home: { x: -3, z: -12 } };
 
 let mode = null, running = false, locked = false, wasLocked = false;
-let camDist = 0, camTarget = 0, tAcc = 0;
+let camDist = 0, camTarget = 0;
 
 function wrapAngle(a) { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; }
 function turn(h, to, rate, dt) { return h + wrapAngle(to - h) * Math.min(1, rate * dt); }

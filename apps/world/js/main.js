@@ -198,7 +198,7 @@ async function buildWorld() {
     for (const h of houses) { map.colliders.push(...h.colliders); map.rects.push(...h.rects); }
     map.colliders.push(...studio.colliders, ...rest.colliders); map.rects.push(...aq.rects, ...studio.rects, ...rest.rects);
     await rest1();
-    const tb = performance.now(); const hb = bake(hst, scene); scene.remove(hst); streamer.add(hb); streamer.add(scene.getObjectByName('amuse-root')); // 선로·울타리 칸(amuse.js splitAllStill)도 거리로 끔 cpu += performance.now() - tb;
+    const hb = bake(hst, scene); scene.remove(hst); streamer.add(hb); streamer.add(scene.getObjectByName('amuse-root')); // 선로·울타리 칸(amuse.js splitAllStill)도 거리로 끔
     freezeFlat(scene);
     if (Q.lambert) lambertize(scene);
     prep.p = (jobs.length + 1) / (jobs.length + 2);

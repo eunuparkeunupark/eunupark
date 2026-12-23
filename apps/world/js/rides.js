@@ -5,7 +5,6 @@
 //             pick(taken,px,pz) → 자리 번호|null, exit(i) → {x,z,ry}, arms(i,now,t0) → 포즈 }
 // Date.now() 로만 정하니 모두에게 같다.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mk, plainKey, plainMat, fuse } from './gfx.js';
 import { Q } from './quality.js';
 import { NOW } from './daytime.js';
@@ -54,7 +53,6 @@ export function bulbs(list, size, color = '#ffd98a') {
   const m = new THREE.PointsMaterial({ map: GLOW(), size, color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
   const p = new THREE.Points(g, m); p.renderOrder = 5; p.frustumCulled = false; return p;
 }
-export const nightK = () => 0.3 + 0.7 * NOW.lamp;
 // 웹 글꼴이 늦게 오면 다시 그린다
 export function fontTex(w, h, draw, font = '700 100px Outfit') {
   const t = tex(w, h, draw);

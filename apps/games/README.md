@@ -137,11 +137,7 @@ Progress and settings are stored in the browser (`localStorage`).
 ## Shared login + party (hub only)
 Login and parties live in the Games menu, not in each game. Backend: Firebase (Google Auth + Firestore). There is no login gate: anyone can play right away, and the hub shows a Sign in button at the top right. Login is only needed for parties and for syncing trophies and the character to the account.
 
-Setup once:
-1. Firebase Console: create a project, enable Authentication > Google, create a Firestore database.
-2. Add your Vercel domain under Authentication > Settings > Authorized domains.
-3. Paste the web app config into `shared/config.js`.
-4. Publish `firestore.rules`.
+The web app config is in `shared/config.js` (project `whyhot-60910`); rules are in the repo's `firebase/firestore.rules` (`games_users`, `games_parties`).
 
 Each game removes its own login/party code and includes:
 ```html
@@ -155,7 +151,7 @@ Then use `WhyAuth.user`, `WhyAuth.userKey("records")`, `WhyParty.current`, `WhyP
 - **Character**: your 3D avatar (drag to turn) and per-game ranks. **Customize** edits skin color, hair style/color (Bald, Afro, Skin Head, Long Hair) and shirt style/color (None, T-Shirts, Tank top, Long Shirts, Suit).
 - **Friends**: make or join a party.
 
-Character and trophies are stored in Firestore `users/{uid}` when signed in (in the browser when signed out, carried over on first sign-in).
+Character and trophies are stored in Firestore `games_users/{uid}` when signed in (in the browser when signed out, carried over on first sign-in).
 Games report results with `WhyProfile.reportResult(gameId, win)`: +30 trophies for a win, -15 for a loss.
 The character is used in every game: Boxing (you, the AI opponents and the friend you fight in a party), Basketball (every player wears the team kit; the home team's first starter has your skin and hair) and Badminton (you and the AI).
 Each game keeps its own rig for gameplay (hidden) and the character copies its pose every frame (`avatar.bindRig` / `avatar.sync` in `shared/character-core.js`, two-bone IK so hands and feet land where the game puts them).

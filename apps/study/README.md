@@ -8,7 +8,7 @@ SAT practice-test builder built on top of the College Board Question Bank.
   ```
   It merges into an existing `bank.json` when there is one. Upload the result in the app under 문제 가져오기 (Import questions).
 - `src/`, `index.html`, `vite.config.ts` …: Vite + React web app (this folder is the app root; Vercel Root Directory = `apps/study`). API function: `api/ai.js`. With no Firebase env vars it runs in local mode (IndexedDB).
-- Firebase: set these env vars, then paste `firestore.rules` into the Firestore console.
+- Firebase: the shared project `whyhot-60910` is the default (`src/lib/config.ts`); rules are in the repo's `firebase/firestore.rules`. Env vars override it:
   `VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_ALLOWED_EMAILS`
 
 - `tools/parse_math.py`: Math PDFs → bank JSON. Equations are vector drawings, so question/choices/rationale are rendered as images.
@@ -19,4 +19,3 @@ SAT practice-test builder built on top of the College Board Question Bank.
 
 Do not commit question data (`*.json` banks). It is College Board content.
 
-<!-- deploy trigger: study only -->

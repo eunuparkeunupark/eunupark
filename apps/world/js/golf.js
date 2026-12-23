@@ -43,7 +43,6 @@ function cell(i) {
   return { x: GOLF.x - GOLF.w / 2 + CW * (col + 0.5), z: GOLF.z - GOLF.d / 2 + CD * (row + 0.5), f: row % 2 ? -1 : 1 };
 }
 const toW = (i, lx, lz) => { const c = cell(i); return { x: c.x + c.f * lx, z: c.z + lz }; };
-const toL = (i, x, z) => { const c = cell(i); return { x: (x - c.x) * c.f, z: z - c.z }; };
 
 // 풍차: 날개 4개가 Date.now() 기준으로 돈다. 날개가 아래(틈 쪽)를 지나는 동안 막힌다
 const millA = (t) => (t / 1000) * 1.3;
@@ -170,7 +169,7 @@ export function buildGolf(scene, statics) {
 
 // ── 게임 ──
 export function createGolf({ scene, net, me, P, built, nameOf, avatarOf, ui, win, sound, teleport, groundY }) {
-  let G = null, lastAt = 0, rollAnim = null, chg = null, seenShot = 0, celebrated = '', armed = true, awayT = 0, swingN = 0;
+  let G = null, lastAt = 0, rollAnim = null, chg = null, seenShot = 0, celebrated = '', awayT = 0, swingN = 0;
   const now = () => performance.now() / 1000;
   const balls = BALL_COL.map((c) => { const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 16, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })); m.castShadow = true; m.visible = false; scene.add(m); return m; });
   const dots = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; });

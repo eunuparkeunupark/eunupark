@@ -1,6 +1,6 @@
 // 지도(N·지도 버튼): 끔 → 오른쪽 아래 작은 둥근 미니맵(내가 가운데, 반경 32m) → 화면 가운데 큰 지도(공원 전체) → 끔.
 // 바탕은 공원 바닥 그림(park.miniMap) 한 장, 위는 북쪽(게임 화면과 같은 방향). 사람은 흰 점, 나는 보는 방향 화살표, 큰 지도엔 이름.
-import { S, K } from './park.js';
+import { K } from './park.js';
 
 const SC = 4; // 바탕 그림 1m 당 px
 export function createMinimap(D, park, cv) {

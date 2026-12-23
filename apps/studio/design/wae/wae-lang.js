@@ -1,4 +1,4 @@
-// WAE 공통 언어 설정. 정본: packages/wae-ui/wae-lang.js — scripts/sync-ui.sh 로 각 앱에 복사한다.
+// EP 공통 언어 설정. 정본: packages/wae-ui/wae-lang.js — scripts/sync-ui.sh 로 각 앱에 복사한다.
 // 값은 eunupark.com/settings 에서 고른다. wae_lang 쿠키(Domain=.eunupark.com)에 있고,
 // auth client.js 가 계정 값(wae_prefs/{uid})으로 맞추면 window 에 'wae:prefs' 이벤트를 보낸다.
 

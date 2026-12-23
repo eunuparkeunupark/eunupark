@@ -328,7 +328,6 @@ function makeRigKit(THREE, b64, meta){
   }
   function material(pal){
     const cs=[pal[0],pal[4],pal[5]].map(h=>new THREE.Color(h));
-    const mm=null;
     const m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
     m.userData.cols=cs;m.userData.uFP={value:0};m.userData.uHead={value:0};m.userData.uZone={value:0};m.userData.uHurt={value:0};
     m.onBeforeCompile=sh=>{sh.uniforms.uFP=m.userData.uFP;sh.uniforms.uHead=m.userData.uHead;sh.uniforms.uZone=m.userData.uZone;sh.uniforms.uHurt=m.userData.uHurt;sh.uniforms.cSkin={value:cs[0]};sh.uniforms.cShort={value:cs[1]};sh.uniforms.cBand={value:cs[2]};
@@ -412,7 +411,6 @@ const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const camera=new THREE.PerspectiveCamera(70,1,0.03,120);
-const UP=V3(0,1,0);
 
 /* ================= BOXER RIG ================= */
 const kit=makeRigKit(THREE,window.RIG_B64,window.RIG_META);
@@ -420,18 +418,6 @@ const RJ=kit.J;
 // palette slots: skin, hair, gloves, wrist tape, shorts, waistband, shoes, soles
 const PAL_PLAYER=['#eeeeee','#141414','#d40000','#ffffff','#0d58a6','#d40000','#151515','#f2f2f2'];
 const PAL_OPP=['#e2e2e2','#141414','#d40000','#ffffff','#cc0000','#f4f4f4','#151515','#f2f2f2'];
-// the Games block head: flat box, brow ledge, T nose
-function pixelMat(color){const m=new THREE.MeshLambertMaterial({color,flatShading:true});
-  m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
-    sh.fragmentShader='varying vec3 vP;\nfloat h3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=0.9+0.14*h3(floor(vP*44.0));')};return m}
-const HEAD_MAT=pixelMat(0xf2f2f2),BROW_MAT=pixelMat(0xb9b9b9),MOUTH_MAT=new THREE.MeshBasicMaterial({color:0x111111,side:THREE.DoubleSide});
-function blockHead(){
-  const g=new THREE.Group(),mk=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;g.add(o);return o};
-  mk(new THREE.BoxGeometry(0.25,0.33,0.25),HEAD_MAT,0,0.175,0.01);
-  mk(new THREE.BoxGeometry(0.235,0.034,0.07),BROW_MAT,0,0.245,0.145);
-  mk(new THREE.BoxGeometry(0.042,0.085,0.05),BROW_MAT,0,0.19,0.152);
-  const mouth=new THREE.Mesh(new THREE.CircleGeometry(0.05,10,Math.PI,Math.PI),MOUTH_MAT);mouth.position.set(0,0.112,0.137);mouth.visible=false;g.add(mouth);
-  g.userData.mouth=mouth;return g}
 // handy rest-pose numbers (meters, model faces +Z)
 const rel=(a,b)=>RJ[a].clone().sub(RJ[b]);
 const ARM=[0,1].map(i=>{const s=i?'R':'L';return{
@@ -442,7 +428,7 @@ const LEG=[0,1].map(i=>{const s=i?'R':'L';return{
   foot:RJ['ankle'+s].clone(),pole:rel('knee'+s,'hip'+s).add(V3(0,0,0.25)),
   U:RJ['knee'+s].distanceTo(RJ['hip'+s]),F:RJ['ankle'+s].distanceTo(RJ['knee'+s]),
   dirU:rel('knee'+s,'hip'+s).normalize(),dirF:rel('ankle'+s,'knee'+s).normalize()}});
-const FP_HEAD=V3(0,-0.1,-0.55);const HIP_H=RJ.hips.y, EYE_OFF=V3(0,RJ.headTop.y-RJ.head.y-0.2,0.05); // eye in head-bone space
+const EYE_OFF=V3(0,RJ.headTop.y-RJ.head.y-0.2,0.05); // eye in head-bone space
 
 const _a=V3(),_b=V3(),_c=V3(),_E=V3(),_T=V3(),_dir=V3(),_p=V3(),_q=new THREE.Quaternion(),_q2=new THREE.Quaternion();
 function ik(S,T,a,b,pole,outE,outT){
@@ -647,10 +633,10 @@ const ATK={
   upper:{w:.16,a:.1,r:.3,dmg:11,range:1.35,cost:12,stun:.42,cd:1.6},
   kick:{w:.28,a:.15,r:.4,dmg:13,range:1.9,cost:16,stun:.45,cd:2.4},
 };
-const SLIP=0.45,SLIP_CD=1.1,DASH_CD=1.5,DUCK_HOLD=0.22;
+const SLIP=0.45,SLIP_CD=1.1,DASH_CD=1.5;
 // charged hook: hold the button past hookMs, release to throw. power 0..1 over CHARGE_T seconds
 const CHARGE_T=1.2,CHARGE_OVER=1.0,CHARGE_DMG=1.3,CHARGE_DRAIN=5;
-const COMBO_WIN=2.5,COMBO_STEP=0.08,COMBO_MAX=0.3,PERFECT_WIN=0.22,SP_HIT=1.6,SP_TAKEN=2.2,SPECIAL_DMG=1.5,CLINCH_T=1.4,CLINCH_CD=6,CLINCH_RANGE=0.95,ROPE_DIST=0.45;
+const COMBO_WIN=2.5,COMBO_STEP=0.08,COMBO_MAX=0.3,PERFECT_WIN=0.22,SP_HIT=1.6,SP_TAKEN=2.2,SPECIAL_DMG=1.5,CLINCH_T=1.4,CLINCH_CD=6,CLINCH_RANGE=0.95;
 // share of damage that still gets through a guard
 const BLOCK={head:{jab:.12,hook:.12,upper:.5,kick:.35},body:{jab:.5,hook:.5,upper:.5,kick:.5}};
 class Fighter{
@@ -816,7 +802,7 @@ arena.add(playerBoxer.root,oppBoxer.root);
 const player=new Fighter(playerBoxer,true),opp=new Fighter(oppBoxer,false);
 
 /* ================= COMBAT ================= */
-let camShake=0,hs=0,camPunch=0,slowT=0,teleTO=0,lastCombo=0;
+let camShake=0,hs=0,camPunch=0,slowT=0,lastCombo=0;
 function resolveHit(att,def,type){
   if(pvp.on&&att===player)return; // the defender's machine decides the outcome
   netRes=null;resolveHit0(att,def,type);

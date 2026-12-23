@@ -21,7 +21,6 @@ const W = 10, D = 18, CEIL = 5.0, DW = 1.25, DH = 3.1;
 const LI = 0.03;
 const shellWalls = (m, H) => [bx(0.35, H, D - 0.35, m, -W + LI + 0.175, H / 2, -(D + 0.35) / 2), bx(0.35, H, D - 0.35, m, W - LI - 0.175, H / 2, -(D + 0.35) / 2), bx(2 * (W - LI) - 0.7, H, 0.35, m, 0, H / 2, -D + 0.175)];
 export const STUDIOS = [{ kind: 'cafe', x: lotMid('cafe'), open: true }, { kind: 'workshop', x: lotMid('workshop'), open: true }]; // 카페(cafe.js)·공방
-export const STUDIO_SPAN = [-131, -85]; // city.js 가 남쪽 줄에서 비우는 x 범위
 const PAIRS = [[-6.3, -6.0], [0, -6.0], [6.3, -6.0], [-6.3, -12.8], [0, -12.8], [6.3, -12.8]]; // 공방 이젤 쌍 6개
 const COLORS = ['#1a1a1a', '#ffffff', '#e0301e', '#f28c28', '#f2c230', '#3fae4a', '#2f7fd0', '#8e3fc0', '#f2c9a5', '#8a5634'];
 const SIZES = [0.008, 0.02, 0.045], ERASE = -1, PAPER = '#fbf8f1';
@@ -49,7 +48,6 @@ const planks = (c, rep, seed = 3, vert = false) => tex(512, 512, (x, w, h) => {
   }
   noise(x, w, h, 3000, 0.08, r);
 }, rep);
-const tiles = (a, b, rep) => tex(256, 256, (x, w, h) => { const n = 4, s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = (i + j) % 2 ? b : a; x.fillRect(i * s, j * s, s, s); } x.strokeStyle = 'rgba(80,60,40,.35)'; x.lineWidth = 3; for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * s, 0); x.lineTo(i * s, h); x.stroke(); x.beginPath(); x.moveTo(0, i * s); x.lineTo(w, i * s); x.stroke(); } noise(x, w, h, 2000, 0.07, rng(9)); }, rep);
 const signTex = (text, { w = 1024, h = 256, bg, fg, border, font = "900 {px}px Georgia, 'Noto Sans KR', serif", size = 150 }) => tex(w, h, (x) => {
   if (bg) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]); x.fillStyle = g; x.fillRect(0, 0, w, h); }
   if (border) { x.strokeStyle = border; x.lineWidth = 14; x.strokeRect(20, 20, w - 40, h - 40); x.lineWidth = 3; x.strokeRect(38, 38, w - 76, h - 76); }
@@ -68,7 +66,6 @@ function wallShape(w0, w1, h, doors, wins) {
   return s;
 }
 const wallMesh = (shape, depth, m, uvk = 1) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvk, uv.getY(i) * uvk); return mk(g, m); };
-const lining = (shape, m) => { const g = new THREE.ShapeGeometry(shape); const o = new THREE.Mesh(g, m); return o; };
 
 // ── 가구 ──
 function chair(p, lx, lz, ry, wood, dark) {
@@ -396,7 +393,7 @@ export function createEasels({ studio, net, me, P, controls, nameOf, sound }) {
   document.body.appendChild(gift);
   const cv = ui.querySelector('.es-cv'), cx = cv.getContext('2d'); blank(cx, CWD, CHD);
   const $ = (s) => ui.querySelector(s);
-  let col = 0, size = 1, erase = false, mySeat = null, stroke = null, sent = 0, queue = null, ready = false, pReady = false, pImg = null, pName = '', partner = null;
+  let col = 0, size = 1, erase = false, mySeat = null, stroke = null, sent = 0, ready = false, pReady = false, pImg = null, pName = '', partner = null;
 
   const setBtns = () => { ui.querySelectorAll('.es-c').forEach((b) => b.classList.toggle('on', !erase && +b.dataset.c === col)); ui.querySelectorAll('.es-s').forEach((b) => b.classList.toggle('on', +b.dataset.s === size)); $('.es-er').classList.toggle('on', erase); };
   ui.querySelectorAll('.es-c').forEach((b) => b.addEventListener('click', () => { col = +b.dataset.c; erase = false; setBtns(); }));

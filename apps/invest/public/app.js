@@ -65,7 +65,6 @@
       held: '직전 판정 유지 (차이 5%p 미만)', all: '전체', sortImpact: '영향순', sortRecent: '최신순',
       ago: (m) => (m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`),
       articles: (n) => `기사 ${n}건`, more: '외', updated: (a) => `뉴스 ${a} 업데이트`, isNew: 'NEW',
-      mktOpen: (m, t) => `${m} 개장 중 · 마감 ${t} KST`, mktClosed: (m, t) => `${m} 마감 · 다음 개장 ${t} KST`, mktUs: '미국장', mktKr: '국장', mktNote: '휴장일은 반영 안 됨',
       banner: (n) => `DEMO 데이터 — 표시 중인 가격·사건은 실제가 아님 (${n}). 투자 판단에 사용 금지.`, bannerNote: '실시간 연결 없음',
       tChart: (m) => `차트 로드 실패: ${m}`, tSave: (m) => `저장 실패: ${m}`, tAuthOff: '로그인 기능 미설정 (README의 Firebase 설정 참고)',
       tLogin: (m) => `로그인 실패: ${m}`, tFavLoad: (m) => `즐겨찾기 불러오기 실패: ${m}`, tNone: '검색 결과 없음', tLogout: (m) => `로그아웃 실패: ${m}`,
@@ -111,7 +110,6 @@
       held: 'Kept previous verdict (gap under 5pt)', all: 'All', sortImpact: 'Impact', sortRecent: 'Latest',
       ago: (m) => (m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`),
       articles: (n) => `${n} article${n > 1 ? 's' : ''}`, more: '+', updated: (a) => `News updated ${a}`, isNew: 'NEW',
-      mktOpen: (m, t) => `${m} open · closes ${t} KST`, mktClosed: (m, t) => `${m} closed · opens ${t} KST`, mktUs: 'US market', mktKr: 'KR market', mktNote: 'Holidays not included',
       banner: (n) => `DEMO data — prices and events shown are not real (${n}). Do not use for investment decisions.`, bannerNote: 'no live connection',
       tChart: (m) => `Chart load failed: ${m}`, tSave: (m) => `Save failed: ${m}`, tAuthOff: 'Sign-in is not configured (see Firebase setup in README)',
       tLogin: (m) => `Sign-in failed: ${m}`, tFavLoad: (m) => `Could not load favorites: ${m}`, tNone: 'No results', tLogout: (m) => `Sign-out failed: ${m}`,
@@ -160,7 +158,6 @@
   const idOf = (s) => String(s).replace(/\W/g, '_');
   const dpOf = (cur) => (cur === 'KRW' || cur === 'JPY' ? 0 : 2);
   const isKrSym = (sym) => /\.(KS|KQ)$/.test(String(sym));
-  const hueOf = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
   async function api(path) {
     const res = await fetch(path);
@@ -381,9 +378,7 @@
   function quoteHtml(sym, d, mode) {
     const rng = state.range[sym] || '1D';
     const ch = rng === '1D' ? d.chart : state.charts[`${sym}|${rng}`];
-    const dir = d.change >= 0 ? 'up' : 'down';
     const ah = d.afterHours;
-    const hue = hueOf(sym);
     const keys = mode === 'grid' ? ['1D', '5D', '1M', '6M', '1Y', '5Y'] : RANGE_KEYS;
     const tabs = keys.map((k) => `<button data-range="${k}" class="${k === rng ? 'on' : ''}">${k}</button>`).join('')
       + (mode === 'grid' || isKrSym(sym) ? '' : `<button data-tz class="tzbtn" title="ET / KST">${state.tzMode === 'kst' ? 'KST' : 'ET'}</button>`);
@@ -1191,7 +1186,6 @@
   });
 
   // ---------- 미국장 상태 (휴장일 미반영) ----------
-  const $mkt = document.getElementById('mkt');
   function zonedEpoch(y, m, d, h, mi, tz) {
     const guess = Date.UTC(y, m - 1, d, h, mi);
     const p = {};
@@ -1204,7 +1198,6 @@
     for (const x of dtf(tz, { hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(ms)) p[x.type] = x.value;
     return { y: +p.year, m: +p.month, d: +p.day, wd: p.weekday };
   }
-  const kstTime = (ms) => dtf('Asia/Seoul', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'en-US').format(ms);
   /** {open, at}: 개장 중이면 마감 시각, 아니면 다음 개장 시각 */
   function marketState(tz, o, c) {
     const now = Date.now();
@@ -1217,13 +1210,6 @@
       if (now < open) return { open: false, at: open };
     }
     return null;
-  }
-  function updateMarket() { // 헤더 장 상태 문구는 제거됨(#mkt 없음). 남겨 두면 #mkt 가 다시 생길 때만 동작
-    if (!$mkt) return;
-    const part = (label, st) => (st ? `<span class="${st.open ? 'on' : ''}">${esc(st.open ? L10().mktOpen(label, kstTime(st.at)) : L10().mktClosed(label, kst(st.at)))}</span>` : '');
-    $mkt.innerHTML = [part(L10().mktUs, marketState('America/New_York', [9, 30], [16, 0])), part(L10().mktKr, marketState('Asia/Seoul', [9, 0], [15, 30]))].filter(Boolean).join('<i class="sep">|</i>');
-    $mkt.className = 'mkt';
-    $mkt.title = L10().mktNote;
   }
 
   // ---------- EDIT 모드: 드래그로 순서 변경 ----------

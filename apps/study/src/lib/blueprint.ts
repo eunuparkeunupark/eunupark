@@ -52,7 +52,6 @@ export const MATH_MODULE: Record<string, number> = {
 }
 export const RW_MODULE_MINUTES = 32
 export const MATH_MODULE_MINUTES = 35
-export const ADAPTIVE_THRESHOLD = 17 // module-1 correct answers (of 27) needed for the harder module 2
 export const MODULE_BP = { RW: RW_MODULE, MATH: MATH_MODULE } as const
 export const MODULE_MIN = { RW: RW_MODULE_MINUTES, MATH: MATH_MODULE_MINUTES } as const
 export const moduleSize = (s: 'RW' | 'MATH') => Object.values(MODULE_BP[s]).reduce((a, b) => a + b, 0)

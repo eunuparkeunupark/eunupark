@@ -1,0 +1,18 @@
+# 배포(deploy.yml 이 저장소 루트에서 vercel deploy)에 올릴 필요가 없는 것. 앱이 쓰는 파일은 넣지 않는다.
+/.claude
+/.github
+/firebase
+/packages
+/scripts
+/tests
+/CLAUDE.md
+/README.md
+/apps/*/README.md
+/apps/*/*/README.md
+/apps/auth/test
+/apps/games/dev
+/apps/games/village/source
+/apps/invest/scripts
+/apps/lightworld/tools
+/apps/study/tools
+/apps/world/tools

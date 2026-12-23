@@ -3,7 +3,6 @@
 // 투표(20초, 과반이면 처형하고 역할 공개, 동점·과반 미달이면 없음) → 결과(4초) → 다시 밤.
 // 마피아가 죽으면 시민 승, 살아 있는 마피아 수가 나머지 이상이면 마피아 승. 죽은 사람은 구경만.
 const T = { night: 20000, day: 4000, talk: 60000, vote: 20000, result: 4000 };
-const ROLE = { mafia: 'Mafia', doctor: 'Doctor', citizen: 'Citizen' };
 const KO = { mafia: '마피아', doctor: '의사', citizen: '시민' };
 const alive = (S) => S.order.filter((u) => !S.dead.includes(u));
 function phase(S, p, ctx) { S.ph = p; S.until = ctx.now() + T[p]; S.pick = {}; }

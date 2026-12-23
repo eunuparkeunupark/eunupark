@@ -25,7 +25,6 @@ export const DANCES = [
   { k: 'wave', n: '웨이브', d: 0 },
   { k: 'hiproll', n: '실룩샐룩', d: 0 },
 ];
-export const ALL_EMOTES = [...EMOTES, ...DANCES];
 
 // 팔각형(윗변이 수평) 꼭짓점과 조각
 const R = 150, C = 160, rad = (a) => (a * Math.PI) / 180;

@@ -1,6 +1,6 @@
 ---
 name: new-app
-description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 앱을 통합 Firebase(whyhot-60910) + SSO(auth.eunupark.com)로 옮길 때 쓰는 절차. 옛 저장소 가져오기, Firebase 설정 교체, 컬렉션 접두사, SSO 연결, 규칙·테스트, 배포 인계까지. "새 앱 추가", "○○도 SSO 붙여줘", "옛 저장소 합쳐줘" 같은 요청에 사용.
+description: EP 모노레포에 새 Why 서비스를 추가하거나, 기존 앱을 통합 Firebase(whyhot-60910) + SSO(auth.eunupark.com)로 옮길 때 쓰는 절차. 옛 저장소 가져오기, Firebase 설정 교체, 컬렉션 접두사, SSO 연결, 규칙·테스트, 배포 인계까지. "새 앱 추가", "○○도 SSO 붙여줘", "옛 저장소 합쳐줘" 같은 요청에 사용.
 ---
 
 # 새 앱 추가 / 통합 절차
@@ -18,7 +18,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
   ```bash
   git clone <url> /tmp/x && cd /tmp/x && git checkout -B sync origin/<branch>
   git filter-repo --force --to-subdirectory-filter apps/<app>
-  cd <wae> && git fetch /tmp/x sync && git merge --allow-unrelated-histories FETCH_HEAD
+  cd <eunupark> && git fetch /tmp/x sync && git merge --allow-unrelated-histories FETCH_HEAD
   ```
 - 하위 폴더에 앱이 중첩돼 있으면(`app/`, `pinit-app/`) `git mv`로 `apps/<app>` 바로 아래로 올린다. 겹치는 `.gitignore`/`README`/`vercel.json`은 합친다.
 
@@ -50,7 +50,7 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 - `firebase/firestore.rules`에 `// ===== <app> =====` 구역을 추가한다. 함수 이름이 기존과 겹치지 않게 한다.
 - `firebase/test/rules.test.js`에 허용·거부 시나리오를 추가한다(본인/타인/익명, 필드 제한, 카운터 조작 등).
 - `cd firebase/test && npm test` 통과. 테스트가 느슨하지 않은지, 규칙 한 줄을 일부러 망가뜨려 해당 테스트가 실패하는지 한 번 확인하고 되돌린다.
-- 앱 폴더에 옛 `firestore.rules`가 있으면 맨 위에 "게시하지 말 것" 주석을 단다.
+- 앱 폴더에 옛 `firestore.rules`·`firebase.json`이 있으면 지운다(실수로 게시하면 전체 규칙이 덮어써진다).
 
 ## 5. 검증
 - `scripts/check.sh --full` 통과(빌드 포함). 새 앱에 테스트나 빌드가 있으면 `scripts/check.sh`에 추가한다.
@@ -58,10 +58,10 @@ description: WAE 모노레포에 새 Why 서비스를 추가하거나, 기존 �
 - 확인하지 못한 것(실제 Firebase, 실제 배포)은 결과 보고에 그대로 적는다.
 
 ## 6. 문서
-- 루트 `README.md` 표와 `CLAUDE.md` 표에 앱을 추가한다.
+- 루트 `README.md` 표와 `CLAUDE.md` 표에 앱을 한 줄로 추가하고, 자세한 설명은 `.claude/rules/<app>.md`(frontmatter `paths: ["apps/<app>/**"]`)에 쓴다.
 
 ## 7. 사용자에게 넘길 일 (제가 할 수 없는 것)
-- Vercel: 프로젝트를 `eunuparkeunupark/wae`에 연결, Root Directory `apps/<app>`, 도메인 `<app>.eunupark.com`, 옛 `VITE_FIREBASE_*` 등 환경변수 정리, Redeploy(빌드 캐시 끄기).
+- Vercel: 프로젝트를 `eunuparkeunupark/eunupark`에 연결, Root Directory `apps/<app>`, 도메인 `<app>.eunupark.com`, 옛 `VITE_FIREBASE_*` 등 환경변수 정리, Redeploy(빌드 캐시 끄기).
 - Firebase 콘솔: `firebase/firestore.rules` 전체 게시.
 - 외부 도메인이면 `auth` 프로젝트의 `EXTRA_ALLOWED_DOMAINS` 추가.
 - 옛 저장소는 모든 확인이 끝난 뒤 archive(삭제 금지), 옛 Firebase 프로젝트는 데이터 이전 확인 후 삭제.

@@ -32,8 +32,7 @@ export function buildPlayground(statics, scene) {
 
   // ── 그네(회색 쇠 A자 틀, 자리 두 개) ──
   const metal = std({ color: '#a4a9ad', metalness: 0.7, roughness: 0.38 }), chainM = std({ color: '#8d9296', metalness: 0.9, roughness: 0.3 });
-  const chainTex = canvasTex(16, 64, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 3; for (let y = 0; y < h; y += 16) { x.beginPath(); x.ellipse(w / 2, y + 8, 4, 7, 0, 0, 7); x.stroke(); } }, { repeat: [1, 24] });
-  const ropeR = std({ color: '#5a0c0c', roughness: 0.8 }), chainMat = std({ color: '#9aa0a4', metalness: 0.9, roughness: 0.35, alphaMap: chainTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  const ropeR = std({ color: '#5a0c0c', roughness: 0.8 });
   // 틀 안 좌표(lx 옆, lz 앞) → 월드
   const W = (cx, cz, ry, lx, lz) => ({ x: cx + lx * Math.cos(ry) + lz * Math.sin(ry), z: cz - lx * Math.sin(ry) + lz * Math.cos(ry) });
   const pivot = (x, y, z, ry) => { const p = new THREE.Group(); p.position.set(x, y, z); p.rotation.order = 'YXZ'; p.rotation.y = ry; scene.add(p); return p; };
@@ -109,7 +108,7 @@ export function buildPlayground(statics, scene) {
 
 export function createSwings({ built, me, net, sound }) {
   const bySeat = new Map(built.seats.map((s) => [s.id, s]));
-  const tmp = new THREE.Vector3(), up = new THREE.Vector3();
+  const up = new THREE.Vector3();
   const my = { seat: null, rig: null, down: false, loops: 0, lastMash: -9, t: 0, prevTh: 0 };
   const isSwing = (id) => !!id && bySeat.has(id);
   const amp = (r) => { const E = 0.5 * r.w * r.w - (G / r.L) * Math.cos(r.th); return Math.acos(Math.max(-1, Math.min(1, -E * r.L / G))); }; // 지금 에너지로 닿는 최대 각

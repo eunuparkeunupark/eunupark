@@ -1,6 +1,6 @@
 // House — 2D 도면 편집 캔버스. 화면 = 세계(cm) × s + (ox, oy).
 import { sub, add, mul, dot, cross, dist, norm, perp, key, rnd, segDist, inPoly, interiorPoint, fmtM, fmtA, clamp, uid } from './util.js';
-import { wallGeo, addWall, addRectWalls, movePoints, wallPoints, roomPoints, tidy, syncRooms, opensOf, openPos, clampOpen, wallAt, wallById, wlen, roomArea, splitWall } from './plan.js';
+import { wallGeo, addWall, addRectWalls, movePoints, wallPoints, roomPoints, tidy, syncRooms, openPos, clampOpen, wallAt, wallById, roomArea, splitWall } from './plan.js';
 import { ITEMS, OPENINGS, floorCanvasOf, FLOORS } from './catalog.js';
 import { topView } from './thumbs.js';
 import { toast } from './util.js';

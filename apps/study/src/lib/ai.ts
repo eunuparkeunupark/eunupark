@@ -55,13 +55,6 @@ export async function imageOf(p: Part | null | undefined, store: Store | null): 
   return m ? { media_type: m[1], data: m[2] } : null
 }
 
-/** Sonnet: why you got this question wrong + the rule to remember. Math questions are images, so those are sent along. */
-export async function aiQuestionFeedback(q: Question, mine: string, secs: number, store: Store | null): Promise<string> {
-  const parts: (Part | null | undefined)[] = [...q.passage, ...(q.choiceImgs ?? []), q.rationaleImg]
-  const images = (await Promise.all(parts.map(p => imageOf(p, store)))).filter((x): x is { media_type: string; data: string } => !!x).slice(0, 5)
-  return (await callAI<{ text: string }>({ task: 'question', q: qPayload(q, mine, secs), images })).text
-}
-
 export interface ChatMsg { role: 'user' | 'assistant'; content: string }
 const CH = 'ws-chat:'
 export const cachedChat = (id: string): ChatMsg[] => { try { const v = localStorage.getItem(CH + id); return v ? JSON.parse(v) : [] } catch { return [] } }
@@ -81,7 +74,6 @@ export interface KoData { items?: KoItem[]; text?: string }
 const KO = 'ws-ko2:'
 export const cachedKoData = (id: string): KoData | null => { try { const v = localStorage.getItem(KO + id); return v ? JSON.parse(v) : null } catch { return null } }
 export const saveKo = (id: string, d: KoData) => { try { localStorage.setItem(KO + id, JSON.stringify(d)) } catch { /* ignore */ } }
-export const clearKo = (id: string) => { try { localStorage.removeItem(KO + id) } catch { /* ignore */ } }
 /** The cached Korean explanation as plain text ("A: …"), or '' */
 export function cachedKo(id: string): string {
   const d = cachedKoData(id)
@@ -107,7 +99,6 @@ async function rationaleKo(q: Question, store: Store | null): Promise<KoData> {
 const PKO = 'ws-pko2:'
 export const cachedPassageKo = (id: string): string => { try { const v = localStorage.getItem(PKO + id) ?? ''; return /[가-힣]/.test(v) ? v : '' } catch { return '' } }
 export const savePassageKo = (id: string, t: string) => { try { localStorage.setItem(PKO + id, t) } catch { /* ignore */ } }
-export const clearPassageKo = (id: string) => { try { localStorage.removeItem(PKO + id) } catch { /* ignore */ } }
 const CKO = 'ws-cko:'
 export const cachedChoicesKo = (id: string): string => { try { const v = localStorage.getItem(CKO + id) ?? ''; return /[가-힣]/.test(v) ? v : '' } catch { return '' } }
 export const saveChoicesKo = (id: string, t: string) => { try { localStorage.setItem(CKO + id, t) } catch { /* ignore */ } }
@@ -125,32 +116,4 @@ export async function aiPassageKo(q: Question): Promise<string> {
   const t = (await callAI<{ text: string }>({ task: 'passage_ko', passage })).text
   if (!/[가-힣]/.test(t)) throw new Error('번역 결과가 한국어가 아니야')
   return t
-}
-
-export interface SkillLine { skill: string; n: number; c: number; avgSec: number; slow: number }
-export async function aiAnalysis(section: string, stats: SkillLine[], wrong: QPayload[]): Promise<string> {
-  return (await callAI<{ text: string }>({ task: 'analysis', section, stats, wrong })).text
-}
-
-/** Plain-text summary of a reviewed question (for pasting into a chat): problem, my answer, time, explanation, my notes. */
-export function reviewText(q: Question, mine: string, secs: number, ok: boolean, answerLabel: string, note: { why?: string; t?: string; r?: string; tr?: string; ai?: string; h?: boolean } = {}, title = ''): string {
-  const P = qPayload(q, mine, secs)
-  const math = q.section === 'MATH'
-  const mm = Math.floor(secs / 60), ss = secs % 60
-  const n = (v?: string) => (v ? (note.h ? plain(v) : v).trim() : '')
-  const hasImg = q.passage.some(p => p.type === 'img') || !!q.choiceImgs?.length || !!q.rationaleImg
-  const lines: (string | false | 0 | undefined)[] = [
-    `[${q.id}] ${math ? 'Math' : 'Reading & Writing'} · ${q.domain} · ${q.skill} · ${q.difficulty}${title ? ` (${title})` : ''}`,
-    `결과: ${ok ? '정답' : mine ? '오답' : '안 품'} · 내 답 ${mine || '—'} · 정답 ${answerLabel} · 걸린 시간 ${mm}분 ${ss}초 (${secs}초)`,
-    '',
-    P.passage && `■ 지문\n${P.passage}`,
-    P.prompt && `■ 질문\n${P.prompt}`,
-    P.choices.length && !math ? `■ 선택지\n${P.choices.map((c, i) => `${'ABCD'[i]}. ${c}`).join('\n')}` : '',
-    hasImg && math ? '(수학 문제의 식·그림은 텍스트로 못 담아서 "이미지 저장"으로 따로 저장해줘)' : '',
-    P.rationale && `■ 해설\n${P.rationale}`,
-    (n(note.why) || n(note.t) || n(note.r) || n(note.tr)) && `■ 내 메모\n${[['Why & Solution', note.why], ['T & R', note.tr ?? [note.t, note.r].filter(Boolean).join('\n')]].filter(([, v]) => n(v)).map(([k, v]) => `${k}: ${n(v)}`).join('\n')}`,
-    cachedKo(q.id) && `■ 해설 (한글 번역)\n${cachedKo(q.id)}`,
-    note.ai && `■ AI 피드백\n${note.ai}`,
-  ]
-  return lines.filter((x): x is string => !!x).join('\n\n').replace(/\n\n(결과:)/, '\n$1')
 }

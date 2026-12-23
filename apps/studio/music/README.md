@@ -1,4 +1,4 @@
-# EP Music (music.eunupark.com)
+# EP Music (studio.eunupark.com/music/)
 
 FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크립트(`js/core.js → audio.js → playlist.js → piano.js → main.js`, 전역 공유).
 

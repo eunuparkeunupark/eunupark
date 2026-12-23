@@ -13,7 +13,7 @@ import { createFruit, drawFruit, FRUIT_NAME } from './fruit.js';
 import { createCats, heart } from './cats.js';
 import { createSky } from './sky.js';
 import { createMinimap } from './minimap.js';
-import { pose, createWheel, emoteLen, isEmote, isAct } from './emote.js';
+import { pose, createWheel, emoteLen, isAct } from './emote.js';
 
 const SPEED = 150; // px/s (7.5 m/s)
 const SIT_R = 1.6; // 이 거리(m) 안의 빈 자리에 앉는다

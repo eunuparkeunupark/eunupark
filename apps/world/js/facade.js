@@ -1,7 +1,7 @@
 // 거리 건물 부품: 벽돌·석재 재질(노멀·거칠기), 입체 창문, 현관, 1층 상점(유리 너머 가게 안).
 // 모두 statics 에 넣어 재질별로 합쳐진다(bake). 움직이는 문짝만 'live-door' 로 남긴다.
 import * as THREE from 'three';
-import { rng, textTexture } from './gfx.js';
+import { rng } from './gfx.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { surfaceMaps } from './v/tex.js';
 
@@ -108,8 +108,6 @@ export function glassPane(g, w, h, i, x, y, z) {
   for (let k = 0; k < uv.count; k++) uv.setXY(k, (cx + (uv.getX(k) ? 1 : 0)) / 4 + (uv.getX(k) ? -iu : iu), 1 - (cy + (uv.getY(k) ? 0 : 1)) / 2 + (uv.getY(k) ? -iv : iv));
   const o = new THREE.Mesh(geo, winGlass()); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o;
 }
-const shopGlass = () => once('sg', () => new THREE.MeshStandardMaterial({ color: '#cfe6f2', roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 1.4 }));
-const glow = (c, k = 0.6) => once('gw' + c + k, () => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.6 }));
 
 // 움직이는 문짝: 자식 메시를 재질별로 하나씩 합쳐 그리기 횟수를 줄인다
 function mergeKids(L) {
@@ -121,7 +119,6 @@ export const box = (g, w, h, d, m, x, y, z, cast = false) => {
   const geo = new THREE.BoxGeometry(w, h, d); if (m.userData.tile) worldUV(geo, m.userData.tile[0], m.userData.tile[1]);
   const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o;
 };
-const plane = (g, w, h, m, x, y, z) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.position.set(x, y, z); o.receiveShadow = true; g.add(o); return o; };
 
 // ── 창문 한 칸(앞면 z=0 위, 바깥 +z) ──
 // st: {trim, sill, shutter, lintel:'flat'|'key'|'hood'|'arch', muntin}
@@ -185,100 +182,4 @@ export function doorway(g, x, st, { steps = 3, live = false, w = 1.15, h = 2.35,
     }
   }
   return { leaf: L, pivot: leaf, x, y: y0, w };
-}
-
-// ── 1층 상점: 쇼윈도·문·간판·차양 + 유리 너머 가게 안(바닥·벽·천장 조명·카운터·진열대·테이블) ──
-const SHOPS = {
-  cafe: { sign: 'Cafe', color: '#2f5d50', awn: ['#2f5d50', '#f3efe4'], wall: '#efe3cf', floor: '#8a6440', tables: true },
-  books: { sign: 'Books', color: '#5a2d2d', awn: ['#5a2d2d', '#e9dfc9'], wall: '#e8dcc6', floor: '#6d4a2e', shelves: 'books' },
-  bakery: { sign: 'Bakery', color: '#b5652b', awn: ['#c9773a', '#fff4e2'], wall: '#fbeedd', floor: '#c9b49a', shelves: 'bread', tables: true },
-  market: { sign: 'Market', color: '#3b6e2f', awn: ['#3b6e2f', '#ffffff'], wall: '#f4f4ef', floor: '#bfc3c4', shelves: 'goods' },
-  pharmacy: { sign: 'Pharmacy', color: '#1f5f8b', awn: ['#1f5f8b', '#ffffff'], wall: '#f6fafc', floor: '#d9dde0', shelves: 'goods' },
-  florist: { sign: 'Florist', color: '#8a3a6b', awn: ['#8a3a6b', '#fbeaf3'], wall: '#f7efe9', floor: '#a88e72', shelves: 'flowers' },
-  deli: { sign: 'Deli', color: '#8c2f1e', awn: ['#8c2f1e', '#f6e7cf'], wall: '#f3e6d0', floor: '#7d6a58', shelves: 'goods', tables: true },
-  barber: { sign: 'Barber', color: '#24324a', awn: ['#c0392b', '#ffffff'], wall: '#eef1f4', floor: '#2c2f33', shelves: null },
-};
-export const SHOP_KINDS = Object.keys(SHOPS);
-function awningTex(a, b) {
-  return once('aw' + a + b, () => {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-    for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? b : a; x.fillRect(i * 32, 0, 32, 64); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, side: THREE.DoubleSide });
-  });
-}
-const shelfTex = (kind) => once('sh' + kind, () => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d'), r = rng(kind.length * 13);
-  x.fillStyle = '#6b4d33'; x.fillRect(0, 0, 256, 256);
-  for (let j = 0; j < 4; j++) {
-    const y = j * 64; x.fillStyle = '#4a3523'; x.fillRect(0, y + 58, 256, 6);
-    let cx = 4;
-    while (cx < 250) {
-      const bw = kind === 'books' ? 6 + r() * 8 : 14 + r() * 18, bh = kind === 'books' ? 34 + r() * 18 : 18 + r() * 30;
-      const pal = kind === 'books' ? ['#7a2e2e', '#2e4a7a', '#2f6b3a', '#c9a227', '#5b3a6b', '#d9d2c3', '#3a3a3a'] : kind === 'bread' ? ['#c98b45', '#a8672c', '#e0b26e', '#8d5524'] : kind === 'flowers' ? ['#d9534f', '#f0ad4e', '#f7f2ff', '#e86fb0', '#7fbf4d', '#ffd84d'] : ['#d9534f', '#2e86c1', '#f1c40f', '#27ae60', '#ecf0f1', '#e67e22', '#8e44ad'];
-      x.fillStyle = pal[Math.floor(r() * pal.length)];
-      if (kind === 'bread' || kind === 'flowers') { x.beginPath(); x.ellipse(cx + bw / 2, y + 58 - bh / 3, bw / 2, bh / 3, 0, 0, 7); x.fill(); }
-      else x.fillRect(cx, y + 58 - bh, bw - 2, bh);
-      cx += bw + (kind === 'books' ? 1 : 4);
-    }
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
-});
-// 앞면 z=0, 폭 w, 높이 H(1층), 안쪽 깊이 D. 반환: 가게 안 걸어 다닐 점들(로컬)·문 위치
-export function storefront(g, w, kind, { H = 4.2, D = 5.2, live = false, frame = '#1d2b24' } = {}) {
-  const S = SHOPS[kind], fm = plain(S.color, 0.5), dark = plain(frame, 0.5);
-  // 가게 안(벽·바닥·천장)
-  box(g, w - 0.34, 0.1, D, plain(S.floor, 0.7), 0, 0.05, -D / 2);
-  box(g, w - 0.34, H - 0.4, 0.1, plain(S.wall, 0.9), 0, (H - 0.4) / 2, -D + 0.05);
-  for (const s of [-1, 1]) box(g, 0.1, H - 0.4, D, plain(S.wall, 0.9), s * (w / 2 - 0.2), (H - 0.4) / 2, -D / 2);
-  box(g, w - 0.34, 0.1, D - 0.02, plain('#f2efe8', 0.9), 0, H - 0.36, -D / 2);
-  for (let i = 0; i < Math.max(2, Math.floor(w / 2.4)); i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 6), glow('#fff2cf', 1.2)); l.position.set(-w / 2 + 1.2 + i * ((w - 2.4) / Math.max(1, Math.floor(w / 2.4) - 1)), H - 0.75, -D * 0.45); g.add(l); box(g, 0.02, 0.3, 0.02, dark, l.position.x, H - 0.55, l.position.z); }
-  // 카운터(뒤쪽 왼편) + 진열대(뒷벽) + 테이블
-  const counterX = -w / 2 + 1.6;
-  box(g, 2.0, 1.0, 0.6, plain('#5b4330', 0.6), counterX, 0.6, -D + 1.3, true);
-  box(g, 2.1, 0.06, 0.7, plain('#e9e4da', 0.4), counterX, 1.12, -D + 1.3);
-  if (S.shelves) { box(g, w - 1.2, 2.4, 0.4, shelfTex(S.shelves), 0.6, 1.3, -D + 0.3); if (w > 7) box(g, 0.4, 1.5, 2.4, shelfTex(S.shelves), w / 2 - 1.6, 0.85, -D / 2 - 0.2, true); }
-  else box(g, w - 1.2, 1.2, 0.06, plain('#cfd8dc', 0.05, 0.6), 0.6, 1.8, -D + 0.12); // 거울(이발소)
-  const seats = [];
-  if (S.tables) for (let i = 0; i < Math.max(1, Math.floor(w / 3.2)); i++) {
-    const tx = -w / 2 + 1.8 + i * 2.6 + (w > 7 ? 1.2 : 0), tz = -1.6;
-    if (tx > w / 2 - 1) break;
-    box(g, 0.08, 0.72, 0.08, dark, tx, 0.42, tz); const top = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 14), plain('#f3efe6', 0.5)); top.position.set(tx, 0.8, tz); g.add(top);
-    for (const s of [-1, 1]) { box(g, 0.36, 0.05, 0.36, dark, tx + s * 0.62, 0.5, tz); box(g, 0.36, 0.42, 0.04, dark, tx + s * 0.62, 0.72, tz + 0.18 * 0); seats.push({ x: tx + s * 0.62, z: tz, ry: s < 0 ? Math.PI / 2 : -Math.PI / 2 }); }
-  }
-  // 앞면: 아래 판(굽도리) + 쇼윈도 + 문 + 기둥 + 간판 + 차양
-  const doorX = w / 2 - 1.0, dw = 1.1;
-  box(g, w - 0.02, 0.55, 0.16, fm, 0, 0.3, 0.06);
-  for (const s of [-1, 1]) box(g, 0.3, H, 0.26, fm, s * (w / 2 - 0.16), H / 2, 0.1, true);
-  box(g, 0.12, H - 1.0, 0.16, fm, doorX - dw / 2 - 0.1, (H - 1.0) / 2 + 0.05, 0.08);
-  box(g, w, 0.16, 0.2, fm, 0, H - 1.05, 0.08);
-  const gw = doorX - dw / 2 - 0.16 - (-w / 2 + 0.32);
-  plane(g, gw, H - 1.75, shopGlass(), -w / 2 + 0.32 + gw / 2, 0.58 + (H - 1.75) / 2, 0.06).renderOrder = 2;
-  for (let i = 1; i < Math.round(gw / 1.6); i++) box(g, 0.05, H - 1.75, 0.06, fm, -w / 2 + 0.32 + (gw / Math.round(gw / 1.6)) * i, 0.58 + (H - 1.75) / 2, 0.07);
-  // 문: 유리 패널 문(문짝은 live 일 때 움직인다)
-  const leaf = new THREE.Group(); leaf.position.set(doorX - dw / 2, 0.06, 0.05); const L = new THREE.Group(); leaf.add(L);
-  box(L, dw, 0.12, 0.06, fm, dw / 2, 0.06, 0); box(L, dw, 0.12, 0.06, fm, dw / 2, 2.4, 0);
-  box(L, 0.1, 2.46, 0.06, fm, 0.05, 1.23, 0); box(L, 0.1, 2.46, 0.06, fm, dw - 0.05, 1.23, 0);
-  plane(L, dw - 0.2, 2.2, shopGlass(), dw / 2, 1.23, 0).renderOrder = 2;
-  box(L, 0.04, 0.4, 0.06, plain('#c9ccd0', 0.3, 0.8), dw - 0.2, 1.1, 0.05);
-  if (live) { leaf.name = 'live-door'; mergeKids(L); }
-  g.add(leaf);
-  box(g, dw + 0.1, H - 3.1, 0.08, plain('#1c242b', 0.6), doorX, 2.55 + (H - 3.1) / 2, 0.02);
-  // 간판(앞면 위 띠) + 돌출 간판
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.7, 0.72), once('sign' + kind + w.toFixed(1), () => new THREE.MeshStandardMaterial({ map: textTexture({ t: S.sign.toUpperCase(), size: 92, font: 800 }, { w: 1024, h: 160, bg: S.color, color: '#f6f1e3' }), roughness: 0.6 })));
-  sign.position.set(0, H - 0.55, 0.22); g.add(sign);
-  box(g, w, 0.12, 0.34, dark, 0, H - 0.12, 0.16);
-  const bm = once('bl' + kind, () => new THREE.MeshStandardMaterial({ map: textTexture({ t: S.sign, size: 70, font: 800 }, { w: 384, h: 256, bg: S.color, color: '#ffffff' }) }));
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.9), [fm, fm, fm, fm, bm, bm]);
-  blade.rotation.y = Math.PI / 2; blade.position.set(-w / 2 + 0.6, H + 0.55, 0.65); blade.castShadow = true; g.add(blade);
-  box(g, 0.04, 0.04, 0.9, dark, -w / 2 + 0.6, H + 0.9, 0.5);
-  // 차양: 앞으로 기운 줄무늬 천 + 옆면
-  const aw = new THREE.Mesh(new THREE.PlaneGeometry(gw + 0.4, 1.25), awningTex(...S.awn));
-  aw.material.map.repeat.set(Math.max(2, Math.round(gw / 1.2)), 1);
-  aw.rotation.x = -1.05; aw.position.set(-w / 2 + 0.32 + gw / 2, H - 1.4, 0.55); aw.castShadow = true; g.add(aw);
-  const fr = new THREE.Mesh(new THREE.PlaneGeometry(gw + 0.4, 0.22), plain(S.awn[0], 0.9)); fr.material.side = THREE.DoubleSide; fr.position.set(aw.position.x, H - 1.98, 1.1); g.add(fr);
-  // 가게 안 걸어 다닐 점(로컬)
-  const spots = [{ x: counterX + 0.3, z: -D + 2.0 }, { x: 0.4, z: -D + 1.0 }, { x: w / 2 - 2.2, z: -D / 2 }, { x: -w / 2 + 1.4, z: -1.2 }, { x: doorX - 0.4, z: -1.6 }];
-  return { door: { x: doorX, z: 0, leaf: L, pivot: leaf, w: dw }, spots, seats, clerk: { x: counterX, z: -D + 0.75 }, D };
 }

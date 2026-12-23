@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "WAE SSO server (auth.eunupark.com): Firebase session cookie on .eunupark.com",
+  "description": "EP SSO server (auth.eunupark.com): Firebase session cookie on .eunupark.com",
   "scripts": {
     "test": "node --test \"test/*.test.js\""
   },

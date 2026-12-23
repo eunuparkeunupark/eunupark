@@ -431,7 +431,7 @@ scene.add(floor);
 const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 // camera presets: [target y, distance]
 const FRAMES = { full: [0.92, 4.7], upper: [1.32, 2.6], head: [1.66, 1.35] };
-let want = FRAMES.full.slice(), cur = want.slice(), host = null, ch = null, yaw = 0, raf = 0, last = 0, pending = null;
+let want = FRAMES.full.slice(), cur = want.slice(), host = null, ch = null, yaw = 0, raf = 0, pending = null;
 const clock = new THREE.Clock();
 
 function size() {

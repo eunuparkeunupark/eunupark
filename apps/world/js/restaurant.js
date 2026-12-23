@@ -18,12 +18,11 @@ import { NOW } from './daytime.js';
 import { Q } from './quality.js';
 import { makeAvatar } from './avatar.js';
 import { h } from './panel.js';
-import { offer, withdraw } from './lightpool.js';
+import { offer } from './lightpool.js';
 import { lotMid } from './lots.js';
 import { roomSeen } from './bkit.js';
 
 export const RS = { x: lotMid('restaurant'), Z0: -(PARK.z1 + 24.5), W: 15, D: 22, H: 8, CEIL: 7 };
-export const REST_SPAN = [RS.x - 15, RS.x + 15]; // city.js 가 북쪽 줄에서 비우는 x 범위
 const { W, D, H, CEIL } = RS;
 const LI = 0.03; // 겉벽을 구획 경계에서 안쪽으로(옆 건물과 같은 평면 겹침 방지)
 const DX = -11.25, DWH = 1.2, DH = 3.6; // 문 가운데·반폭·높이
@@ -98,15 +97,6 @@ const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 
 const bx = (w, h, d, m, x, y, z, p) => { const o = mk(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (p) p.add(o); return o; };
 const cyl = (r0, r1, h, m, x, y, z, p, seg = 20) => { const o = mk(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); if (p) p.add(o); return o; };
 const lathe = (pts, m, x, y, z, p, seg = 24) => { const o = mk(new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg), m); o.position.set(x, y, z); if (p) p.add(o); return o; };
-// 아치가 뚫린 벽 판(가로 x0..x1, 높이 h, 아치 [{cx, w, h}])
-function archWall(x0, x1, h, arches) {
-  const s = new THREE.Shape(); s.moveTo(x0, 0);
-  for (const a of [...arches].sort((p, q) => p.cx - q.cx)) {
-    const r = a.w / 2; s.lineTo(a.cx - r, 0); s.lineTo(a.cx - r, a.h - r); s.absarc(a.cx, a.h - r, r, Math.PI, 0, true); s.lineTo(a.cx + r, 0);
-  }
-  s.lineTo(x1, 0); s.lineTo(x1, h); s.lineTo(x0, h); s.lineTo(x0, 0);
-  return s;
-}
 const extrude = (shape, depth, m, uvk) => { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 }); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvk, uv.getY(i) * uvk); return mk(g, m); };
 
 // 바닥 대리석: 1.2m 크림 타일(타일마다 밝기·결이 조금 다름) + 모서리마다 검은 다이아몬드 상감(금 테)

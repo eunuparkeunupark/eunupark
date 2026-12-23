@@ -5,7 +5,7 @@
 //  'lime' 석회암 보자르: 러스티케이션 1층 + 아치 창·아치 현관, 2층 발코니 난간·삼각/둥근 박공 창, 필라스터, 까치발 코니스 + 난간 파라펫, 구리 테 망사드·둥근 도머
 // 앞면 local z=0(+z 가 거리), 안쪽 -z. 모두 statics(bake) 로 들어가 재질별로 합쳐진다.
 import * as THREE from 'three';
-import { box, plain, brick, stone, texMat, windowUnit, doorway, glassPane, glassDark, worldUV, storefront } from './facade.js';
+import { box, plain, brick, stone, texMat, windowUnit, doorway, glassPane, glassDark, worldUV } from './facade.js';
 import { rng } from './gfx.js';
 
 const hsl = (hex) => { const c = new THREE.Color(hex), o = {}; c.getHSL(o); return o; };
@@ -226,11 +226,10 @@ const BROWN = ['#84604a', '#8d6750', '#7a5641'];
 const LIME = ['#f3ede1', '#ebe2cf'];
 const SASH = ['#1b1d1c', '#1b1d1c', '#f0ebe0', '#24342c'];
 const DOOR = ['#1d2a24', '#3b1c1a', '#1d2430', '#141414', '#5a3a1e'];
-export function pickBoston(r, side, w, shop) {
+export function pickBoston(r, side, w) {
   const roll = r();
   let kind;
-  if (shop) kind = roll < 0.45 ? 'lime' : 'flat';
-  else if (side === 'W') kind = roll < 0.42 ? 'bay' : roll < 0.8 ? 'bow' : 'lime';
+  if (side === 'W') kind = roll < 0.42 ? 'bay' : roll < 0.8 ? 'bow' : 'lime';
   else if (side === 'E') kind = roll < 0.35 ? 'lime' : roll < 0.7 ? 'bow' : roll < 0.85 ? 'bay' : 'flat';
   else if (side === 'N') kind = roll < 0.45 ? 'flat' : roll < 0.8 ? 'bow' : 'bay';
   else kind = roll < 0.3 ? 'lime' : roll < 0.6 ? 'bow' : roll < 0.8 ? 'bay' : 'flat';
@@ -244,9 +243,9 @@ export function pickBoston(r, side, w, shop) {
 }
 
 // ── 한 채 ──
-// o = { w, n(층 수, 망사드 제외), st(pickBoston), shop, liveDoor }. 반환 { door:{lx, pivot, out, shop...}, solids:[{x,z,r}](로컬, 충돌용) }
+// o = { w, n(층 수, 망사드 제외), st(pickBoston), liveDoor }. 반환 { door:{lx, pivot, out}, solids:[{x,z,r}](로컬, 충돌용) }
 export function townhouse(g, o, r, lite) {
-  const { w, st } = o, D = 12, n = o.shop ? Math.max(1, o.n - 1) : Math.max(2, o.n);
+  const { w, st } = o, D = 12, n = Math.max(2, o.n);
   const brownM = stone(st.brown, 3), limeM = stone(st.lime, 4), wm = st.kind === 'bay' ? brownM : st.kind === 'lime' ? limeM : brick(st.brick, '#c9b9a5');
   const trimStoneM = st.kind === 'bay' ? brownM : st.kind === 'lime' ? limeM : st.trimStone === 'brown' ? brownM : limeM;
   const trimHex = st.kind === 'bay' ? st.brown : st.kind === 'lime' ? st.lime : st.trimStone === 'brown' ? st.brown : st.lime;
@@ -255,27 +254,19 @@ export function townhouse(g, o, r, lite) {
   const wst = { trim: sash, sill: sillHex, lintel: st.kind === 'bay' ? 'hood' : st.kind === 'lime' ? 'key' : 'flat', muntin: false, shutter: st.kind === 'flat' ? st.shutter : null };
   const cornM = st.kind === 'lime' ? limeM : plain(st.kind === 'bay' ? shadeHex(st.brown, -0.04) : '#2c2a28', 0.6);
   const solids = [];
-  const shop = o.shop, stoopy = !shop && st.kind !== 'lime';
-  const yP = shop ? 4.2 : stoopy ? 1.3 : 0.45;                    // 1층(파라) 바닥 높이
-  const F0 = shop ? 0 : st.kind === 'lime' ? 4.3 : 3.9, FH = 3.3;  // 파라 층 높이, 위층
-  const floorsY = []; { let y = yP; for (let f = 0; f < n; f++) { const fh = f === 0 && !shop ? F0 : FH; floorsY.push([y, fh]); y += fh; } }
+  const stoopy = st.kind !== 'lime';
+  const yP = stoopy ? 1.3 : 0.45;                    // 1층(파라) 바닥 높이
+  const F0 = st.kind === 'lime' ? 4.3 : 3.9, FH = 3.3;  // 파라 층 높이, 위층
+  const floorsY = []; { let y = yP; for (let f = 0; f < n; f++) { const fh = f === 0 ? F0 : FH; floorsY.push([y, fh]); y += fh; } }
   const H = floorsY[n - 1][0] + floorsY[n - 1][1] + 0.2;           // 처마
-  // 몸통(가게면 1층 앞 5.2m 비움)
-  if (shop) { box(g, w, H - yP, D, wm, 0, yP + (H - yP) / 2, -D / 2, true); box(g, w, yP, D - 5.2, wm, 0, yP / 2, -5.2 - (D - 5.2) / 2, true); for (const s of [-1, 1]) box(g, 0.12, yP, 5.2, wm, s * (w / 2 - 0.06), yP / 2, -2.6); }
-  else if (st.kind === 'lime') { const bt = yP + F0; box(g, w, bt, D, rustic(st.lime), 0, bt / 2, -D / 2, true); box(g, w, H - bt, D, wm, 0, bt + (H - bt) / 2, -D / 2, true); }
+  // 몸통
+  if (st.kind === 'lime') { const bt = yP + F0; box(g, w, bt, D, rustic(st.lime), 0, bt / 2, -D / 2, true); box(g, w, H - bt, D, wm, 0, bt + (H - bt) / 2, -D / 2, true); }
   else box(g, w, H, D, wm, 0, H / 2, -D / 2, true);
   const winY = (f, k = 0.5) => floorsY[f][0] + floorsY[f][1] * k;
-  const winH = (f) => (f === 0 && !shop ? 2.55 : f === n - 1 ? 1.9 : 2.2);
+  const winH = (f) => (f === 0 ? 2.55 : f === n - 1 ? 1.9 : 2.2);
   let door = null, cols = [];
 
-  if (shop) {
-    const sf = storefront(g, w, shop, { live: o.liveDoor });
-    door = { lx: sf.door.x, pivot: sf.door.pivot, out: 1.4, shop, spots: sf.spots, seats: sf.seats, clerk: sf.clerk };
-    box(g, w - 0.02, 0.32, 0.32, trimStoneM, 0, yP + 0.08, 0.16);
-    const m = Math.max(2, Math.round(w / 2.5)); cols = Array.from({ length: m }, (_, i) => -w / 2 + (w / m) * (i + 0.5));
-    for (let f = 0; f < n; f++) for (const x of cols) windowUnit(g, x, winY(f, 0.5), 1.05, winH(f), wst, r, lite);
-    for (let f = 1; f < n; f++) box(g, w - 0.02, 0.16, 0.12, trimStoneM, 0, floorsY[f][0] - 0.05, 0.06);
-  } else if (st.kind === 'lime') {
+  if (st.kind === 'lime') {
     // 석회암 보자르: 러스티케이션 1층 + 가운데 아치 현관
     const m = w >= 9.6 ? 5 : 3, cw = w / m; cols = Array.from({ length: m }, (_, i) => -w / 2 + cw * (i + 0.5));
     const baseTop = yP + F0;

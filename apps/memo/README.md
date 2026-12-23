@@ -10,4 +10,4 @@
 - Firebase 프로젝트: whyhot-60910 (설정은 auth.eunupark.com `/api/config` 에서 받음)
 - 한계: 메모 1개가 약 900KB를 넘으면 동기화 제외(사진/영상은 추후 Firebase Storage 필요)
 
-- 예전 "트리 다이어그램" 메모(`kind:'tree'`)는 WAE 관리자 화면의 Plan(admin.eunupark.com/plan)으로 옮겼다. 메모 앱은 그런 문서를 건드리지 않고 목록에서 숨긴다.
+- 예전 "트리 다이어그램" 메모(`kind:'tree'`)는 관리자 화면의 Plan(admin.eunupark.com/plan)으로 옮겼다. 메모 앱은 그런 문서를 건드리지 않고 목록에서 숨긴다.

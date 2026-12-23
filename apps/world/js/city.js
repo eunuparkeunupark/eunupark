@@ -6,8 +6,6 @@
 //  신호등: 50초 주기, 앞 18초는 차가 횡단보도 앞에서 서고 사람이 건넌다
 import * as THREE from 'three';
 import { mk, lit, at, rng, canvasTex, floor } from './gfx.js';
-import { tmat, glass } from './v/tex.js';
-import { box } from './facade.js';
 import { townhouse, pickBoston, bostonChurch } from './boston.js';
 import { PARK } from './map.js';
 import { makeCar, CAR_KINDS } from './car.js';
@@ -214,15 +212,15 @@ export function buildCity(scene, statics) {
     const sc = 0.55 + n * 0.55; for (const sp of glowSp) sp.scale.setScalar(sc * (sp.userData.k > 1 ? 1.5 : 1));
   });
 
-  // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). 상점은 큰 건물 1층에 ──
+  // ── 빌딩: 입체 창문·현관·벽돌/석재(js/facade.js). ──
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
-  const doors = [], shops = [];
-  // 한 채: 앞면 local +z. o = { w, n, side, shop, liveDoor } → js/boston.js 의 Back Bay·Beacon Hill 타운하우스
+  const doors = [];
+  // 한 채: 앞면 local +z. o = { w, n, side, liveDoor } → js/boston.js 의 Back Bay·Beacon Hill 타운하우스
   let bIdx = 0;
   function building(x, z, ry, o) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
     g.translateZ(((bIdx++ % 3) - 1) * 0.012); // 이웃끼리 앞면 깊이를 1.2cm 씩 엇갈림(같은 평면 겹침 방지)
-    const st = pickBoston(R, o.side, o.w, o.shop);
+    const st = pickBoston(R, o.side, o.w);
     const { door, solids } = townhouse(g, { ...o, st }, R, lite);
     add(g);
     g.updateMatrixWorld(true);
@@ -230,8 +228,7 @@ export function buildCity(scene, statics) {
     for (const c of solids) colliders.push({ ...toW(c), r: c.r });
     if (door && o.liveDoor) {
       const p = toW({ x: door.lx, z: 0.05 }), nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion);
-      const d = { x: p.x, z: p.z, nx: nrm.x, nz: nrm.z, out: door.out, rise: door.rise || null, leaf: door.pivot, open: 0, want: 0, shop: door.shop || null, ry };
-      if (door.shop) { d.spots = door.spots.map(toW); d.seats = door.seats.map((q) => ({ ...toW(q), ry: q.ry + ry })); d.clerk = toW(door.clerk); shops.push(d); }
+      const d = { x: p.x, z: p.z, nx: nrm.x, nz: nrm.z, out: door.out, rise: door.rise || null, leaf: door.pivot, open: 0, want: 0, ry };
       doors.push(d);
     }
     return g;
@@ -241,7 +238,7 @@ export function buildCity(scene, statics) {
     const axis = side === 'N' || side === 'S' ? 'x' : 'z', sgn = side === 'N' || side === 'W' ? -1 : 1;
     for (const [a, b] of freeSegs(side)) for (const [t0, t1] of fillSeg(a, b, wOf)) {
       const w = t1 - t0, c = (t0 + t1) / 2, o = { w, side, ...pick(c, w) };
-      if (o.liveDoor === undefined) o.liveDoor = !!o.shop || (Math.abs(c) < 110 && R() < 0.35);
+      if (o.liveDoor === undefined) o.liveDoor = Math.abs(c) < 110 && R() < 0.35;
       if (axis === 'x') building(c, sgn * (BZ + 0.5), sgn > 0 ? Math.PI : 0, o);
       else building(sgn * (BX + 0.5), c, sgn > 0 ? -Math.PI / 2 : Math.PI / 2, o);
     }
@@ -249,13 +246,11 @@ export function buildCity(scene, statics) {
   // 북쪽: 직접 만든 건물 사이 자투리(lots.js)는 Beacon Hill 벽돌·보우프런트
   row('N', () => 6 + Math.floor(R() * 3) * 1.2, () => ({ n: 3 + Math.floor(R() * 2) }));
   // 가운데(lots 'state')는 statehouse.js 의 흰 의사당이 바깥·안을 모두 짓는다
-  // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임, 가운데 가까이 1층 가게
-  row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), (c, w) => {
-    return { n: 4 + Math.floor(R() * 2) }; // 예전 1층 임시 가게(Pharmacy·Florist…)는 없앰: 모두 일반 집
-  });
+  // 남쪽(놀이공원 통로 양옆): 석회암 보자르·보우프런트 섞임
+  row('S', (t) => (Math.abs(t) < 60 ? 8.4 : 7 + Math.floor(R() * 3) * 1.3), () => ({ n: 4 + Math.floor(R() * 2) }));
   // 서쪽: Back Bay 브라운스톤(베이 창)·붉은 벽돌 보우프런트 줄
   row('W', () => 6.4 + Math.floor(R() * 3) * 1.2, () => ({ n: 4 }));
-  // 동쪽: 석회암 보자르 + 보우프런트, 군데군데 1층 가게 + 흰 교회 첨탑
+  // 동쪽: 석회암 보자르 + 보우프런트 + 흰 교회 첨탑
   church(add, BX + 0.5, lotMid('church'));
   row('E', () => 7 + Math.floor(R() * 3) * 1.4, () => ({ n: 4 + Math.floor(R() * 2) }));
   // 멀리 스카이라인(유리 고층)
@@ -344,7 +339,7 @@ export function buildCity(scene, statics) {
       if (al > -2.3 && al < 2.6 && Math.abs(lat) < 1.15) return { vx: c.fx * c.mv * 0.9 + c.fz * Math.sign(lat || 1) * 2.5, vz: c.fz * c.mv * 0.9 - c.fx * Math.sign(lat || 1) * 2.5 }; }
     return null;
   };
-  return { doors, shops, cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); },
+  return { doors, cars, carNight, colliders, hitBy, sig: sigPhase, update(t, dt) { for (const u of updaters) u(t, dt); },
     // 호스트(uid 가 가장 작은 사람)가 보내는 차 상태: 모두가 같은 자리에 차를 본다
     carState() { return { at: Date.now(), s: cars.map((c) => Math.round(c.s * 10) / 10), v: cars.map((c) => Math.round((c.spd ?? Math.abs(c.v)) * 10) / 10) }; },
     syncCars(m) {

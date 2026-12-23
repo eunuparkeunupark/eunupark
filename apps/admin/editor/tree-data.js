@@ -8,8 +8,8 @@ var TREE_DEFAULT = (function () {
     if (k) x.k = k;
     return x;
   }
-  var AS1, OWNP, INF, Y0, Y5, Y10, Y20;
-  var root = N('Wae', [
+  var Y0, Y5, Y10, Y20;
+  var root = N('Eunu Park', [
     N('Digital AI', { c: '#cfe2f3' }, [
       Y0 = N('Y0-5 / $0\nAI Platform', [
         N('Platform', { tb: 1 })
@@ -24,11 +24,11 @@ var TREE_DEFAULT = (function () {
     N('Physical AI', { c: '#d9ead3' }, [
       Y10 = N('Y10-20 / $1B\nAI SCM Factory', [
         N('B2B Factory Technology Transaction', [N('AS'), N('Install')]),
-        N('Own AI SCM Factory', [N('OEM'), OWNP = N('Own Product')])
+        N('Own AI SCM Factory', [N('OEM'), N('Own Product')])
       ]),
       Y20 = N('Y20-30 / $10B\nRetail & Market Outlets', [
-        N('Kiosk Tech Transaction', [AS1 = N('AS'), N('Install')]),
-        INF = N('Infinite Custom Apparel')
+        N('Kiosk Tech Transaction', [N('AS'), N('Install')]),
+        N('Infinite Custom Apparel')
       ])
     ]),
     N('Infrastructure & Tech', { fl: 2, c: '#d5b8a8' }, [

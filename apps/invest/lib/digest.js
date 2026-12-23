@@ -73,7 +73,6 @@ async function viaOpenAI(system, userMsg, schema, maxTokens, name, opt = {}) {
 
 const DAILY_CAP = Number(process.env.AI_DAILY_CALL_CAP) || 300; // 하루 AI 호출 상한(안전장치)
 const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-let localCount = { day: '', n: 0 };
 
 /** 오늘 호출 수 +1 (Firestore, 없으면 메모리). 상한 넘으면 throw */
 async function countCall(name) {
@@ -85,7 +84,6 @@ async function countCall(name) {
   d.n += 1;
   d.by[name] = (d.by[name] || 0) + 1;
   try { await store.setDoc('meta', 'aiusage', d); } catch { /* 무시 */ }
-  localCount = { day, n: d.n };
 }
 
 const callJson = async (system, userMsg, schema, maxTokens, name, opt = {}) => {

@@ -1,4 +1,4 @@
-// WAE 공통 셸(정적 앱용). 정본: packages/wae-ui/wae-shell.js — scripts/sync-ui.sh 로 각 앱에 복사한다.
+// EP 공통 셸(정적 앱용). 정본: packages/wae-ui/wae-shell.js — scripts/sync-ui.sh 로 각 앱에 복사한다.
 // wae.css 와 같이 쓴다. React 앱(hot, study, pin)은 같은 클래스를 쓰는 자체 컴포넌트를 쓴다.
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,5 +1,5 @@
 // House — 도면 사진 → AI(서버 ../api/floorplan, Claude) → 벽·문·창·방. 사진을 따라 그리기 배경으로도 쓴다.
-import { dist, sub, add, mul, dot, norm, segDist, uid } from './util.js';
+import { dist, sub, add, mul, segDist, uid } from './util.js';
 import { emptyPlan, addWall, tidy, syncRooms, wallAt, clampOpen } from './plan.js';
 import { OPENINGS } from './catalog.js';
 

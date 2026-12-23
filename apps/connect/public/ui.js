@@ -43,27 +43,6 @@ export const ICONS = {
 };
 export const icon = (name) => h('span', { class: 'ico', html: ICONS[name] });
 
-// 1 = 아주 나쁨(빨강) … 5 = 아주 좋음(초록)
-export const MOOD_COLORS = ['#d9453d', '#ee8a3c', '#e9c440', '#8fbf45', '#3f8f3c'];
-const MOUTHS = [
-  'M8 17c1.2-2 2.6-3 4-3s2.8 1 4 3', // 크게 찡그림
-  'M8.5 16.2c1-1.1 2.2-1.6 3.5-1.6s2.5.5 3.5 1.6',
-  'M8.5 15.5h7',
-  'M8.5 14.8c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6',
-  'M8 14c1.2 2 2.6 3 4 3s2.8-1 4-3', // 활짝
-];
-/** 기분 얼굴 SVG. colored=false 면 회색(작성 화면의 선택 안 된 상태). */
-export function moodFace(mood, colored = true) {
-  const fill = colored ? MOOD_COLORS[mood - 1] : '#d9d9d9';
-  const ink = colored ? 'rgba(0,0,0,.55)' : '#a3a3a3';
-  return h('span', {
-    class: 'face',
-    html: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="${fill}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`
-      + `<circle cx="8.6" cy="9.6" r="1.25" fill="${ink}"/><circle cx="15.4" cy="9.6" r="1.25" fill="${ink}"/>`
-      + `<path d="${MOUTHS[mood - 1]}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
-  });
-}
-
 function initialsEl(user, size) {
   const name = user?.name || '?';
   let hue = 0;

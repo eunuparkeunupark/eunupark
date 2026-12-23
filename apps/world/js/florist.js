@@ -32,7 +32,6 @@ export const FLOWERS = {
   eucalyptus: { n: '유칼립투스', lang: '추억, 보호', c: '#8fa89a', c2: '#6f8f7e' },
   cactus: { n: '선인장', lang: '불타는 마음, 굳은 의지', c: '#5f9e4a', c2: '#f25c8a' },
 };
-const FK = Object.keys(FLOWERS);
 const PAL = {
   rose: ['#c8102e', '#e0245e', '#f48fb1', '#fff1ec', '#ffb38a', '#f7d046', '#9e1030', '#ff6f91'],
   peony: ['#f7b6c8', '#f48fb1', '#fde2e4', '#ff8a80', '#e75480', '#fff6f2'],
@@ -319,7 +318,7 @@ function exterior(g, dyn, F) {
 
 function interior(g, F) {
   const picks = [], rects = [];
-  const oak = M('#9a7246', { rough: 0.6 }), oakD = M('#6e4d2c', { rough: 0.65 }), green = M('#2d5240', { rough: 0.5 }), black = M('#1b1b1b', { rough: 0.5 }), brass = M('#c9a45a', { metal: 0.85, rough: 0.3 });
+  const oak = M('#9a7246', { rough: 0.6 }), oakD = M('#6e4d2c', { rough: 0.65 }), black = M('#1b1b1b', { rough: 0.5 }), brass = M('#c9a45a', { metal: 0.85, rough: 0.3 });
   const glass = new THREE.MeshStandardMaterial({ color: '#e6f3f8', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
   const DZ = D - 0.43;
   // 바닥: 테라코타 타일 + 줄눈

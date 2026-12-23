@@ -236,14 +236,6 @@
     const lowP = p[2][1] > p[3][1] ? p[2] : p[3];
     return [box(lowP[0] - 16, lowP[1] - 10, lowP[0] + 16, g, 4), poly(p)];
   }
-  // 등받이 의자: 엉덩이 밑 좌석 + 등 뒤 등받이 + 기둥
-  function seatBack(c) {
-    const y = c.bodyG - 236 - 40, x = c.H[0];
-    const seat = box(x - 150, y + 6, x + 110, y + 50, 12);
-    const p = [c.T(-74, 10), c.T(-74, 330), c.T(-124, 330), c.T(-124, 10)];
-    return { back: [box(x - 30, y + 40, x + 6, c.g, 4), box(x - 170, c.g - 20, x + 130, c.g, 6), poly(p), seat] };
-  }
-  const seatUnder = (c, g) => { const y = Math.max(c.T(-70, 0)[1], c.T(70, 0)[1]); return [box(c.H[0] - 150, y, c.H[0] + 120, g, 10)]; };
   function pullbar(c) {
     const b = c.hand(0), g = b[1] + 1180;
     return { g, back: [box(b[0] - 300, b[1] - 34, b[0] + 40, b[1] - 4, 6), box(b[0] - 300, b[1] - 34, b[0] - 268, g, 4)], front: [disc(b, 17, IRON)] };
@@ -549,7 +541,6 @@
       + `<path d="M${n1(c[0])} ${n1(c[1])}V${n1(c[1] - r * 0.6)}M${n1(c[0])} ${n1(c[1])}L${n1(c[0] + r * 0.45)} ${n1(c[1] + r * 0.2)}M${n1(c[0] - r * 0.3)} ${n1(c[1] - r * 1.35)}H${n1(c[0] + r * 0.3)}"/></g>`;
   }
 
-  let uid = 0;
   const VW = 320, VH = 180;
   function render(a, b, opts = {}, arrow = null) {
     const mk = (p) => (p.view === 'front' ? buildFront(p) : build(p));

@@ -7,7 +7,7 @@ import { initializeApp, getApps } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
-// 통합 Firebase 프로젝트 whyhot-60910 ("Project Wae")의 웹 설정(공개 값)이 기본값이다.
+// 통합 Firebase 프로젝트 whyhot-60910의 웹 설정(공개 값)이 기본값이다.
 // VITE_FIREBASE_* 가 있으면 그 값을 쓴다(없어도 동작하므로 Vercel 에서 지워도 된다).
 const env = import.meta.env
 const firebaseConfig = {

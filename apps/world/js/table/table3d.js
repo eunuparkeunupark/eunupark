@@ -237,7 +237,6 @@ export function createTable3D({ scene, camera, me, desks, seatPos }) {
 
   // ── Fruit Bell ──
   const BK = 1.7; // 종 게임 카드는 크게(책상 건너편에서도 고양이가 보이게)
-  let bellMesh = null;
   function bellObj() {
     const g = new THREE.Group();
     const black = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.35, metalness: 0.2 }), grey = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.25, metalness: 0.6 });

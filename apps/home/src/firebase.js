@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app'
 import { GoogleAuthProvider, getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
-// 통합 Firebase 프로젝트 whyhot-60910 ("Project Wae"). 웹 설정은 공개 값이다.
+// 통합 Firebase 프로젝트 whyhot-60910. 웹 설정은 공개 값이다.
 const firebaseConfig = {
   apiKey: 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0',
   authDomain: 'whyhot-60910.firebaseapp.com',

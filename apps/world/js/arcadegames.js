@@ -72,7 +72,7 @@ function race() {
       x.fillStyle = '#2a1f5c'; for (let i = 0; i < 16; i++) { const bx = ((i * 97 - par * 4000) % 1200 + 1200) % 1200 - 200, bh = 40 + (i * 37 % 70); x.fillRect(bx, H * 0.5 - bh, 50, bh); }
       x.fillStyle = '#ffe24d'; for (let i = 0; i < 16; i++) { const bx = ((i * 97 - par * 4000) % 1200 + 1200) % 1200 - 200; for (let j = 0; j < 4; j++) if ((i + j) % 3) x.fillRect(bx + 8 + (j % 2) * 20, H * 0.5 - 30 - Math.floor(j / 2) * 18, 7, 7); }
       const camY = CAMH + bs.y, camX = S.x * ROADW, pz = S.pos % SEG;
-      let dx = -(bs.curve * pz / SEG), xx = 0, maxY = H; const proj = [];
+      let dx = -(bs.curve * pz / SEG), xx = 0; const proj = [];
       for (let n = 0; n < DRAW; n++) {
         const s = segs[(base + n) % N], z1 = n * SEG - pz, z2 = z1 + SEG;
         const p = (z, xo, y) => { const sc = DEPTH / Math.max(1, z / 1000) ; return { sx: W / 2 + sc * (xo - camX) * W / 2 / 1000, sy: H / 2 - sc * (y - camY) * H / 2 / 1000, sw: sc * ROADW * W / 2 / 1000, sc }; };
@@ -99,7 +99,7 @@ function race() {
         x.fillStyle = '#ff2b2b'; x.fillRect(cx - cw * 0.46, sy - ch * 0.45, cw * 0.16, ch * 0.12); x.fillRect(cx + cw * 0.3, sy - ch * 0.45, cw * 0.16, ch * 0.12);
       }
       // 내 차
-      const sh = S.shake ? (Math.random() - 0.5) * S.shake : 0, cx = W / 2 + sh, cy = H - 24, cw = 150, ch = 70, tl = (S.v > 0 && Math.random() < 0.5) ? 1 : 0;
+      const sh = S.shake ? (Math.random() - 0.5) * S.shake : 0, cx = W / 2 + sh, cy = H - 24, ch = 70, tl = (S.v > 0 && Math.random() < 0.5) ? 1 : 0;
       x.fillStyle = 'rgba(0,0,0,.4)'; x.beginPath(); x.ellipse(cx, cy + 6, 86, 12, 0, 0, 7); x.fill();
       x.fillStyle = '#1a1a1a'; x.fillRect(cx - 78, cy - 26, 26, 30); x.fillRect(cx + 52, cy - 26, 26, 30);
       x.fillStyle = '#0b5394'; x.beginPath(); x.moveTo(cx - 75, cy - 4); x.lineTo(cx - 70, cy - ch + 18); x.lineTo(cx - 40, cy - ch); x.lineTo(cx + 40, cy - ch); x.lineTo(cx + 70, cy - ch + 18); x.lineTo(cx + 75, cy - 4); x.fill();

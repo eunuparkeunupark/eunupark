@@ -811,7 +811,7 @@ function humanShot(P,type,p,az,q,tc){
 function humanShot0(P,type,p,az,q,tc){
   q=q||Q_NONE;
   const s=shuttle, jump=!P.onGround, side=P.side, sx=Math.sign(P.x)||1;
-  const st=sty(P), spike=(type==='smash'||type==='kill')?st.spike:1;
+  const st=sty(P);
   const base=tc&&p<0.3?lerp(0.10,0.52,Math.pow(p/0.3,1.5)):0.32+0.68*p;   // touch: a tap is a really soft shot, ~30% matches the normal hit
   const p0=clamp(base*q.mult*fatigue(P),0.12,1);
   if(q.noise) az+=randn()*q.noise*st.qpen;
@@ -927,10 +927,9 @@ function enterGame(){
 }
 const umpEl=$('#ump'); let umpT=null;
 function ump(text){ umpEl.textContent=text; umpEl.classList.add('on'); clearTimeout(umpT); umpT=setTimeout(()=>umpEl.classList.remove('on'),2800); }   // on-screen call only, nothing is read aloud
-const spk=n=>n===0?'love':String(n);
 function callScore(){
   if(S.mode!=='match') return;
-  const {score,server,pts}=match, a=score[server], b=score[other(players[server]).id];
+  const {score,pts}=match;
     const mx=Math.max(score.me,score.ai); let extra='';
   if(mx>=pts-1 && score.me!==score.ai){ const lead=score.me>score.ai?'me':'ai'; extra=(match.gamesWon[lead]+1>=match.need)?'Match point':'Game point'; }
   ump(`${score.me} : ${score.ai}${extra?' · '+extra:''}`);
@@ -1354,7 +1353,6 @@ function syncModels(dt){
     if(isGuest()){ P.run+=Math.hypot(P.vx,P.vz)*dt*2.2; m.armR.rotation.x=P.netTh==null?REST_TH:P.netTh; m.wrist.rotation.x=P.netPh==null?REST_PH:P.netPh; } else updateArm(P,dt);
   }
 }
-const hitTrack={};
 function update(dt){
   S.time+=dt;
   if(S.paused||S.mode==='menu') return;
@@ -1745,7 +1743,7 @@ function onlineAbort(msg){ if(S.mode!=='menu') quitToMenu(true); party.error=msg
 // lobby card
 const partyCard=$('#partyCard');
 function renderParty(){
-  const guest=party.role==='guest', host=party.role==='host', joined=party.status==='joined'||(host&&party.status==='ready');
+  const guest=party.role==='guest', host=party.role==='host';
   const play=$('#playBtn');
   play.disabled=guest; play.textContent=guest?'Waiting for host':'PLAY'; play.classList.toggle('small',guest);
   $('#makeBtn').textContent=party.role?'Party':'Make Party';
