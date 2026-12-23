@@ -425,22 +425,27 @@
   // the table as plain text (copy button)
   var NONAME = '(이름 없음)';
   function flat(s, sep) { return String(s || '').trim().replace(/\s*\n+\s*/g, sep); }
+  function allGroups() { return groupsFor('left').concat(groupsFor('right')); }
+  function groupName(g) { var x = st.v[g.id + ':label|n']; return flat(x !== undefined ? x : g.name, ' ') || g.id; }
+  function lineOf(n, s, m) { return '- ' + (n || NONAME) + (s ? ' (' + s + ')' : '') + (m ? ' — ' + m : ''); }
   function tableText() {
     var out = [];
-    [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
-      groupsFor(sd[0]).forEach(function (g) {
-        var lk = g.id + ':label', name = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, lines = [];
-        for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
-          var n = flat(get(g.id, i, 'n'), ' '), sub = flat(get(g.id, i, 's'), ' '), m = flat(get(g.id, i, 'm'), ' / ');
-          if (!n && !sub && !m) continue;
-          var line = '- ' + (n || NONAME) + (sub ? ' (' + sub + ')' : '');
-          if (m) line += ' — ' + m;
-          lines.push(line);
-        }
-        if (lines.length) out.push((name || g.id) + '\n' + lines.join('\n'));
-      });
+    allGroups().forEach(function (g) {
+      var lines = cellsOf(g).map(function (c) { return c.line; });
+      if (lines.length) out.push(groupName(g) + '\n' + lines.join('\n'));
     });
     return out.join('\n\n');
+  }
+  // the filled cells of a category row: { g, i, v: every field, line: its line in the copied text }
+  function cellsOf(g) {
+    var out = [];
+    for (var i = 0, nc = ncols(g, sideOf(g.id)); i < nc; i++) {
+      var v = {};
+      FIELDS.forEach(function (f) { v[f] = get(g.id, i, f); });
+      if (!v.n && !v.s && !v.m) continue;
+      out.push({ g: g.id, i: i, v: v, name: flat(v.n, ' '), line: lineOf(flat(v.n, ' '), flat(v.s, ' '), flat(v.m, ' / ')) });
+    }
+    return out;
   }
   document.getElementById('copyTxt').addEventListener('click', function () {
     var btn = this, text = tableText();
@@ -455,104 +460,140 @@
     else fallback();
   });
 
-  // ---- the text box left of the copy button: text in the copied format updates the table (Enter).
-  // A line replaces the alternative and memo of the service with that name, or adds it. Services that are
-  // not in the text stay as they are; colours, Public/Private and lines are kept.
-  function allGroups() { return groupsFor('left').concat(groupsFor('right')); }
-  function groupName(g) { var x = st.v[g.id + ':label|n']; return flat(x !== undefined ? x : g.name, ' ') || g.id; }
+  // ---- the input button: a box holding the table in the copied format. Saving makes the table exactly that text.
+  // A service that stays (same line, or same name) keeps its colour, Public/Private and lines; one that is not
+  // in the text is removed.
   function same(a, b) { return a.toLowerCase() === b.toLowerCase(); }
-  function findGroup(name) { return allGroups().filter(function (g) { return same(groupName(g), name); })[0] || null; }
   function parseLine(s) {
-    var known = services().some(function (k) { return flat(get(k[0], k[1], 'n'), ' ') === s; });
-    var at = s.indexOf(' — '), head = s, m = '', x;
-    if (known) return { n: s, s: '', m: '' };
-    if (at >= 0) { head = s.slice(0, at); m = s.slice(at + 3); }
-    else if ((x = /^([^()]*(?:\([^)]*\))?)\s+[-–—]\s+(.*)$/.exec(s))) { head = x[1]; m = x[2]; }   // a plain hyphen works too
-    x = /^(.*?)\s*\((.*)\)$/.exec(head.trim());
-    return { n: (x ? x[1] : head).trim(), s: x ? x[2].trim() : '', m: m.trim() };
+    var at = s.indexOf(' — '), head = at < 0 ? s : s.slice(0, at), m = at < 0 ? '' : s.slice(at + 3).trim();
+    head = head.trim();
+    var x = head.indexOf(NONAME) === 0 ? null : /^(.+?)\s+\((.*)\)$/.exec(head);
+    if (!x && head.indexOf(NONAME + ' (') === 0) x = [0, NONAME, head.slice(NONAME.length + 2, -1)];
+    var n = x ? x[1] : head;
+    return { n: n === NONAME ? '' : n, s: x ? x[2].trim() : '', m: m };
   }
+  // -> { groups: [{ name, items }] } or { error }
   function parseText(text) {
-    var out = [], group = null, last = null, blank = true;
-    text.split(/\r?\n/).forEach(function (raw) {
-      var s = raw.trim(), x = /^[-–—•*]\s*(.+)$/.exec(s);
+    var groups = [], cur = null, blank = true, error = '';
+    var known = allGroups().map(groupName);
+    function isKnown(name) { return known.some(function (k) { return same(k, name); }); }
+    text.split(/\r?\n/).forEach(function (raw, no) {
+      var s = raw.trim(), x = /^-\s+(.+)$/.exec(s);
+      if (error) return;
       if (!s) { blank = true; return; }
       if (x) {
-        last = null;
-        if (x[1].indexOf(NONAME) !== 0) { last = parseLine(x[1]); last.g = group; if (last.n) out.push(last); }
-      } else if (last && !blank && !findGroup(s)) last.m += (last.m ? ' / ' : '') + s;   // memo going on in the next line
-      else { group = s; last = null; }
+        if (!cur) { error = (no + 1) + '번째 줄: 위에 카테고리 이름이 있어야 해요'; return; }
+        var it = parseLine(x[1].trim()); it.line = lineOf(it.n, it.s, it.m);
+        cur.items.push(it);
+      } else {
+        if (!blank && !isKnown(s)) { error = (no + 1) + '번째 줄: 서비스는 "- "로 시작해야 해요'; return; }
+        groups.push(cur = { name: s, items: [], no: no + 1 });
+      }
       blank = false;
     });
-    return out;
-  }
-  function freeSlot(g) {
-    var side = sideOf(g.id), nc = ncols(g, side), i = 0;
-    while (i < nc && (get(g.id, i, 'n') || get(g.id, i, 's') || get(g.id, i, 'm'))) i++;
-    if (i >= MAXC) return null;
-    if (i >= nc) (st.cfg.n || (st.cfg.n = {}))[g.id] = i + 1;
-    FIELDS.forEach(function (f) { set(g.id, i, f, ''); });
-    return [g.id, i];
-  }
-  function groupFor(name) {   // the category with that name; a new one takes an unused row
-    var g = findGroup(name);
-    if (g) return g;
-    function unused() {
-      return allGroups().filter(function (x) {
-        if (groupName(x) !== x.id) return false;
-        for (var i = 0; i < ncols(x, sideOf(x.id)); i++) if (get(x.id, i, 'n')) return false;
-        return true;
-      })[0];
-    }
-    g = unused();
-    if (!g && st.cfg.rows < 10) { st.cfg.rows++; g = unused(); }
-    if (g) st.v[g.id + ':label|n'] = name;
-    return g || null;
-  }
-  function applyText(text) {
-    var items = parseText(text), used = {}, count = 0;
-    if (!items.length) return 0;
-    flushHist();
-    function find(it, gid) {
-      return services().filter(function (k) {
-        return !used[k.join(':')] && (!gid || k[0] === gid) && same(flat(get(k[0], k[1], 'n'), ' '), it.n);
-      })[0] || null;
-    }
-    items.forEach(function (it) { it.grp = it.g ? groupFor(it.g) : null; });
-    // services already in the named category first, so that a same-named one elsewhere is not taken for them
-    items.forEach(function (it) { if (it.grp && (it.at = find(it, it.grp.id))) used[it.at.join(':')] = 1; });
-    items.forEach(function (it) {
-      if (!it.at) {
-        var old = find(it), slot = null;
-        if (it.grp && (slot = freeSlot(it.grp)) && old) swap(old, slot);   // listed under another category: move it
-        it.at = slot || old;
-        if (!it.at) allGroups().some(function (g) { return (it.at = freeSlot(g)); });
-        if (!it.at) return;
-        used[it.at.join(':')] = 1;
-      }
-      var g = it.at[0], i = it.at[1];
-      set(g, i, 'n', it.n);
-      // unchanged text keeps its own line breaks
-      if (flat(get(g, i, 's'), ' ') !== it.s) set(g, i, 's', it.s);
-      if (flat(get(g, i, 'm'), ' / ') !== it.m) set(g, i, 'm', it.m.replace(/\s+\/\s+/g, '\n'));
-      count++;
+    groups.forEach(function (g) {
+      if (error) return;
+      if (!g.items.length && !isKnown(g.name)) error = g.no + '번째 줄: 서비스는 "- "로 시작해야 해요';
+      if (g.items.length > MAXC) error = g.name + ': 한 카테고리에 ' + MAXC + '개까지예요';
     });
-    APP.commit(); render();
-    return count;
+    groups = groups.filter(function (g) { return g.items.length; });
+    if (!error && !groups.length) error = '내용이 없어요';
+    if (!error && groups.length > 20) error = '카테고리는 20개까지예요';
+    return error ? { error: error } : { groups: groups };
   }
-  var txtIn = document.getElementById('txtIn'), txtHint = txtIn.placeholder, txtT = null;
-  function txtSize() { txtIn.style.height = ''; if (txtIn.value) txtIn.style.height = Math.min(txtIn.scrollHeight + 2, window.innerHeight * 0.5) + 'px'; }
-  txtIn.addEventListener('input', function () { txtIn.classList.remove('bad'); txtSize(); });
-  txtIn.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;   // Shift+Enter = new line
-    e.preventDefault();
-    if (!ready || !txtIn.value.trim()) return;
-    var n = applyText(txtIn.value);
-    txtIn.classList.toggle('bad', !n);   // not in the format: keep the text
-    if (!n) return;
-    txtIn.value = ''; txtSize();
-    txtIn.placeholder = n + '개 업데이트됨';
-    clearTimeout(txtT); txtT = setTimeout(function () { txtIn.placeholder = txtHint; }, 1800);
+  // what the text would do: every item gets the cell it comes from (it.from), the rest is removed
+  function planText(text) {
+    var p = parseText(text);
+    if (p.error) return p;
+    var gs = allGroups(), old = [], taken = {};
+    gs.forEach(function (g) { old = old.concat(cellsOf(g)); });
+    p.groups.forEach(function (g) {
+      g.old = -1;
+      gs.some(function (o, k) { if (taken[k] || !same(groupName(o), g.name)) return false; taken[k] = 1; g.old = k; return true; });
+    });
+    function match(test) {
+      p.groups.forEach(function (g) {
+        g.items.forEach(function (it) {
+          if (it.from) return;
+          it.from = old.filter(function (c) { return !c.used && test(c, it, g.old >= 0 && c.g === gs[g.old].id); })[0] || null;
+          if (it.from) it.from.used = true;
+        });
+      });
+    }
+    match(function (c, it, here) { return here && c.line === it.line; });
+    match(function (c, it) { return c.line === it.line; });
+    match(function (c, it, here) { return here && it.n && same(c.name, it.n); });
+    match(function (c, it) { return it.n && same(c.name, it.n); });
+    p.added = []; p.changed = [];
+    p.groups.forEach(function (g) { g.items.forEach(function (it) { if (!it.from) p.added.push(it.n || NONAME); else if (it.from.line !== it.line) p.changed.push(it.n); }); });
+    p.removed = old.filter(function (c) { return !c.used; }).map(function (c) { return c.name || NONAME; });
+    return p;
+  }
+  function applyPlan(p) {
+    flushHist();
+    var labels = allGroups().map(function (g) {
+      var c = st.v[g.id + ':label|color'];
+      return { name: groupName(g) === g.id ? '' : groupName(g), color: c !== undefined ? c : g.color };
+    });
+    // categories keep their rows when their order did not change; else they fill the rows from the top
+    var inPlace = p.groups.every(function (g, k) { return g.old >= 0 && (!k || g.old > p.groups[k - 1].old); });
+    st.cfg.rows = Math.max(st.cfg.rows, Math.ceil(p.groups.length / 2));
+    var gs = allGroups(), rest = labels.filter(function (l, k) { return !p.groups.some(function (g) { return g.old === k; }); }), moved = {};
+    var values = p.groups.map(function (g) {
+      return g.items.map(function (it) {
+        var o = it.from && it.from.v, v = {};
+        FIELDS.forEach(function (f) { v[f] = o ? o[f] : ''; });
+        if (!o || it.from.line !== it.line) {   // unchanged text keeps its own line breaks
+          v.n = it.n;
+          if (flat(v.s, ' ') !== it.s) v.s = it.s;
+          if (flat(v.m, ' / ') !== it.m) v.m = it.m.replace(/\s+\/\s+/g, '\n');
+        }
+        return v;
+      });
+    });
+    gs.forEach(function (g) { for (var i = 0; i < MAXC; i++) FIELDS.forEach(function (f) { set(g.id, i, f, ''); }); });
+    p.groups.forEach(function (pg, k) {
+      var g = gs[inPlace ? pg.old : k], cnt = pg.items.length;
+      if (!inPlace) {
+        st.v[g.id + ':label|n'] = pg.name;
+        st.v[g.id + ':label|color'] = pg.old >= 0 ? labels[pg.old].color : '#e9e9e9';
+      } else if (groupName(g) !== pg.name) st.v[g.id + ':label|n'] = pg.name;
+      if (ncols(g, sideOf(g.id)) < cnt) (st.cfg.n || (st.cfg.n = {}))[g.id] = cnt;
+      pg.items.forEach(function (it, i) {
+        FIELDS.forEach(function (f) { set(g.id, i, f, values[k][i][f]); });
+        if (it.from) moved[it.from.g + ':' + it.from.i] = g.id + ':' + i;
+      });
+    });
+    if (!inPlace) gs.slice(p.groups.length).forEach(function (g) {
+      var l = rest.shift() || { name: '', color: '#e9e9e9' };
+      st.v[g.id + ':label|n'] = l.name; st.v[g.id + ':label|color'] = l.color;
+    });
+    st.cl = cls().filter(function (L) { return moved[L.a.slice(0, -2)] && moved[L.b.slice(0, -2)]; });
+    remapLinks(function (e) { return moved[e.slice(0, -2)] + e.slice(-2); });
+    selKey = null;
+    APP.commit(); render();
+  }
+  var tDlg = document.getElementById('txtDlg'), tIn = document.getElementById('txtIn'), tInfo = document.getElementById('txtInfo'), tOk = document.getElementById('txtOk'), plan = null;
+  function names(label, a) { return a.length ? label + ' ' + a.length + ': ' + a.slice(0, 8).join(', ') + (a.length > 8 ? ' …' : '') : ''; }
+  function showPlan() {
+    plan = planText(tIn.value);
+    tInfo.classList.toggle('bad', !!plan.error);
+    tInfo.textContent = plan.error || [names('추가', plan.added), names('변경', plan.changed), names('삭제', plan.removed)].filter(Boolean).join('\n');
+    tOk.disabled = !!plan.error;
+  }
+  document.getElementById('openTxt').addEventListener('click', function () {
+    if (!ready) return;
+    tIn.value = tableText(); showPlan(); tDlg.showModal(); tIn.focus(); tIn.select(); tIn.scrollTop = 0;
   });
+  tIn.addEventListener('input', showPlan);
+  tIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); tOk.click(); } });
+  tOk.addEventListener('click', function () {
+    showPlan();
+    if (plan.error) return;
+    if (tIn.value.trim() !== tableText()) applyPlan(plan);
+    tDlg.close();
+  });
+  document.getElementById('txtCancel').addEventListener('click', function () { tDlg.close(); });
 
   function startDrag(col, x, y, group) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -626,7 +667,7 @@
     var k = e.key.toLowerCase();
     var ae = document.activeElement;
     if (ae && ae.isContentEditable && ae.closest && ae.closest('.dt, .tn')) return; // native undo while typing in a shape
-    if (ae === txtIn && txtIn.value) return;   // native undo while typing in the text box
+    if (tDlg.open) return;   // native undo while typing in the text box
     if (k === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); }
     else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
   });
