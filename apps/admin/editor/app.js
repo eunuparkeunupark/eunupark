@@ -423,16 +423,18 @@
   }
 
   // the table as plain text (copy button)
+  var NONAME = '(이름 없음)';
+  function flat(s, sep) { return String(s || '').trim().replace(/\s*\n+\s*/g, sep); }
   function tableText() {
     var out = [];
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
       groupsFor(sd[0]).forEach(function (g) {
         var lk = g.id + ':label', name = st.v[lk + '|n'] !== undefined ? st.v[lk + '|n'] : g.name, lines = [];
         for (var i = 0, nc = ncols(g, sd[0]); i < nc; i++) {
-          var n = get(g.id, i, 'n'), sub = get(g.id, i, 's'), m = get(g.id, i, 'm');
+          var n = flat(get(g.id, i, 'n'), ' '), sub = flat(get(g.id, i, 's'), ' '), m = flat(get(g.id, i, 'm'), ' / ');
           if (!n && !sub && !m) continue;
-          var line = '- ' + (n || '(이름 없음)') + (sub ? ' (' + sub + ')' : '');
-          if (m) line += ' — ' + String(m).replace(/\s*\n+\s*/g, ' / ');
+          var line = '- ' + (n || NONAME) + (sub ? ' (' + sub + ')' : '');
+          if (m) line += ' — ' + m;
           lines.push(line);
         }
         if (lines.length) out.push((name || g.id) + '\n' + lines.join('\n'));
@@ -451,6 +453,105 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
     else fallback();
+  });
+
+  // ---- the text box left of the copy button: text in the copied format updates the table (Enter).
+  // A line replaces the alternative and memo of the service with that name, or adds it. Services that are
+  // not in the text stay as they are; colours, Public/Private and lines are kept.
+  function allGroups() { return groupsFor('left').concat(groupsFor('right')); }
+  function groupName(g) { var x = st.v[g.id + ':label|n']; return flat(x !== undefined ? x : g.name, ' ') || g.id; }
+  function same(a, b) { return a.toLowerCase() === b.toLowerCase(); }
+  function findGroup(name) { return allGroups().filter(function (g) { return same(groupName(g), name); })[0] || null; }
+  function parseLine(s) {
+    var known = services().some(function (k) { return flat(get(k[0], k[1], 'n'), ' ') === s; });
+    var at = s.indexOf(' — '), head = s, m = '', x;
+    if (known) return { n: s, s: '', m: '' };
+    if (at >= 0) { head = s.slice(0, at); m = s.slice(at + 3); }
+    else if ((x = /^([^()]*(?:\([^)]*\))?)\s+[-–—]\s+(.*)$/.exec(s))) { head = x[1]; m = x[2]; }   // a plain hyphen works too
+    x = /^(.*?)\s*\((.*)\)$/.exec(head.trim());
+    return { n: (x ? x[1] : head).trim(), s: x ? x[2].trim() : '', m: m.trim() };
+  }
+  function parseText(text) {
+    var out = [], group = null, last = null, blank = true;
+    text.split(/\r?\n/).forEach(function (raw) {
+      var s = raw.trim(), x = /^[-–—•*]\s*(.+)$/.exec(s);
+      if (!s) { blank = true; return; }
+      if (x) {
+        last = null;
+        if (x[1].indexOf(NONAME) !== 0) { last = parseLine(x[1]); last.g = group; if (last.n) out.push(last); }
+      } else if (last && !blank && !findGroup(s)) last.m += (last.m ? ' / ' : '') + s;   // memo going on in the next line
+      else { group = s; last = null; }
+      blank = false;
+    });
+    return out;
+  }
+  function freeSlot(g) {
+    var side = sideOf(g.id), nc = ncols(g, side), i = 0;
+    while (i < nc && (get(g.id, i, 'n') || get(g.id, i, 's') || get(g.id, i, 'm'))) i++;
+    if (i >= MAXC) return null;
+    if (i >= nc) (st.cfg.n || (st.cfg.n = {}))[g.id] = i + 1;
+    FIELDS.forEach(function (f) { set(g.id, i, f, ''); });
+    return [g.id, i];
+  }
+  function groupFor(name) {   // the category with that name; a new one takes an unused row
+    var g = findGroup(name);
+    if (g) return g;
+    function unused() {
+      return allGroups().filter(function (x) {
+        if (groupName(x) !== x.id) return false;
+        for (var i = 0; i < ncols(x, sideOf(x.id)); i++) if (get(x.id, i, 'n')) return false;
+        return true;
+      })[0];
+    }
+    g = unused();
+    if (!g && st.cfg.rows < 10) { st.cfg.rows++; g = unused(); }
+    if (g) st.v[g.id + ':label|n'] = name;
+    return g || null;
+  }
+  function applyText(text) {
+    var items = parseText(text), used = {}, count = 0;
+    if (!items.length) return 0;
+    flushHist();
+    function find(it, gid) {
+      return services().filter(function (k) {
+        return !used[k.join(':')] && (!gid || k[0] === gid) && same(flat(get(k[0], k[1], 'n'), ' '), it.n);
+      })[0] || null;
+    }
+    items.forEach(function (it) { it.grp = it.g ? groupFor(it.g) : null; });
+    // services already in the named category first, so that a same-named one elsewhere is not taken for them
+    items.forEach(function (it) { if (it.grp && (it.at = find(it, it.grp.id))) used[it.at.join(':')] = 1; });
+    items.forEach(function (it) {
+      if (!it.at) {
+        var old = find(it), slot = null;
+        if (it.grp && (slot = freeSlot(it.grp)) && old) swap(old, slot);   // listed under another category: move it
+        it.at = slot || old;
+        if (!it.at) allGroups().some(function (g) { return (it.at = freeSlot(g)); });
+        if (!it.at) return;
+        used[it.at.join(':')] = 1;
+      }
+      var g = it.at[0], i = it.at[1];
+      set(g, i, 'n', it.n);
+      // unchanged text keeps its own line breaks
+      if (flat(get(g, i, 's'), ' ') !== it.s) set(g, i, 's', it.s);
+      if (flat(get(g, i, 'm'), ' / ') !== it.m) set(g, i, 'm', it.m.replace(/\s+\/\s+/g, '\n'));
+      count++;
+    });
+    APP.commit(); render();
+    return count;
+  }
+  var txtIn = document.getElementById('txtIn'), txtHint = txtIn.placeholder, txtT = null;
+  function txtSize() { txtIn.style.height = ''; if (txtIn.value) txtIn.style.height = Math.min(txtIn.scrollHeight + 2, window.innerHeight * 0.5) + 'px'; }
+  txtIn.addEventListener('input', function () { txtIn.classList.remove('bad'); txtSize(); });
+  txtIn.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;   // Shift+Enter = new line
+    e.preventDefault();
+    if (!ready || !txtIn.value.trim()) return;
+    var n = applyText(txtIn.value);
+    txtIn.classList.toggle('bad', !n);   // not in the format: keep the text
+    if (!n) return;
+    txtIn.value = ''; txtSize();
+    txtIn.placeholder = n + '개 업데이트됨';
+    clearTimeout(txtT); txtT = setTimeout(function () { txtIn.placeholder = txtHint; }, 1800);
   });
 
   function startDrag(col, x, y, group) {
@@ -525,6 +626,7 @@
     var k = e.key.toLowerCase();
     var ae = document.activeElement;
     if (ae && ae.isContentEditable && ae.closest && ae.closest('.dt, .tn')) return; // native undo while typing in a shape
+    if (ae === txtIn && txtIn.value) return;   // native undo while typing in the text box
     if (k === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); }
     else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
   });

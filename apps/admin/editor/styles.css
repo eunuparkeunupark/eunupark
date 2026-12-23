@@ -438,3 +438,8 @@ body.tablepage main { padding: 14px 12px 8px; }
 .card.col.ghost { border-radius: 12px; }
 .card.col.drop { outline-offset: 2px; border-radius: 12px; }
 .card .cb .lk { position: static; transform: none; }
+/* text box left of the copy button; it grows upwards over the table */
+.txtin { position: relative; width: min(420px, 60vw); height: 30px; }
+.txtin textarea { position: absolute; left: 0; bottom: 0; width: 100%; height: 30px; max-height: 50vh; box-sizing: border-box; padding: 6px 14px; border: 1px solid var(--line); border-radius: 15px; background: #fff; color: #111; font: 500 12px/16px 'Inter', 'Asta Sans', system-ui, sans-serif; resize: none; outline: none; z-index: 15; }
+.txtin textarea:focus { border-color: #111; }
+.txtin textarea.bad { border-color: #d9523b; }
