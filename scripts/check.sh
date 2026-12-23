@@ -53,7 +53,7 @@ fi
 if [ $FULL -eq 1 ]; then
   step "SSO 브라우저 테스트 (tests/sso, Playwright)"
   deps tests/sso
-  if out=$(node tests/sso/run.cjs 2>&1); then ok "$(echo "$out" | tail -1)"; else bad "SSO 브라우저 테스트 실패"; echo "$out" | grep -E '^(✗|    FAIL)' | head -30; echo "$out" | tail -1; fi
+  if out=$(node tests/sso/run.cjs 2>&1); then ok "$(echo "$out" | tail -1)"; else bad "SSO 브라우저 테스트 실패"; echo "$out" | grep -vE '^✓' | cut -c1-600 | head -60; fi
 fi
 
 echo
