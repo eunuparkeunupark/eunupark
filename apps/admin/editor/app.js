@@ -195,7 +195,7 @@
   function sizeBoard() {
     var b = document.getElementById('board'), w = b.clientWidth;
     if (!w) return;
-    var flow = w < 1050, cols = flow ? Math.max(1, Math.floor(w / 230)) : ZONES.length, fs = flow ? 13 : 14;
+    var flow = w < 1150, cols = flow ? Math.max(1, Math.floor(w / 230)) : ZONES.length, fs = flow ? 13 : 14;
     b.classList.toggle('flow', flow);
     b.style.setProperty('--cols', cols);
     b.style.setProperty('--fs', fs + 'px');
