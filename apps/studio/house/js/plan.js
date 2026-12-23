@@ -6,7 +6,7 @@
 //  item  추가: cs 부분 색 { 키: 색 }, mx 좌우 뒤집기, lock 잠금
 //  dim   { id, a, b }  — 치수선(측정)
 //  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥만 저장
-import { uid, sub, add, mul, dot, cross, len, dist, norm, perp, key, rnd, lineX, segDist, inPoly, area, interiorPoint, same } from './util.js';
+import { uid, sub, add, mul, dot, cross, dist, norm, perp, key, rnd, lineX, segDist, inPoly, area, interiorPoint } from './util.js';
 
 export const DEF = { t: 15, h: 280, al: 50 };
 export const emptyPlan = () => ({ v: 1, walls: [], rooms: [], opens: [], items: [], def: { ...DEF } });

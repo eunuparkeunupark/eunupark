@@ -51,7 +51,6 @@ diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, creat
 ## 옛 데이터 가져오기 (로그인할 때 한 번씩)
 - `importFromDaily`: Diary 의 옛 이름(Daily) `daily_entries` 의 내 글.
 - `importFromConnect`: 옛 Connect `connect_posts` 의 내 글(type `post`) → Article(`cn_<옛 id>`). 사진·영상은 Storage 를 못 써서 원래 없었다.
-- 나머지 Daily 데이터는 `apps/diary/scripts/migrate-from-daily.mjs`(Actions → diary-migrate).
 
 ## 로컬 실행
 ```bash

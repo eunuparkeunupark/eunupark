@@ -1,7 +1,7 @@
 // 롤러코스터·후룹라이드 길(THREE 없이 순수 계산, amlayout.js 와 coaster.js 가 같이 쓴다).
 // 거북이(turtle)가 앞으로 나아가며 점을 남긴다: line(직선)·arc(수평 회전)·vprof(세로 단면: 오르막·낙하·루프·톱햇)·roll(코르크스크루·제로G 롤).
 // 점마다 { x, y, z, up, tag } — y 는 탄 사람 심장 높이(heartline), up 은 그 자리에서 머리 쪽(없으면 중력 + 원심으로 자동), tag 는 속도 규칙.
-const { PI, cos, sin, hypot, max, min, sqrt } = Math;
+const { PI, cos, sin, max, min, sqrt } = Math;
 const D = PI / 180;
 const smooth = (u) => u * u * (3 - 2 * u);
 

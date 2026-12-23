@@ -27,7 +27,6 @@ const MACHINE = { x: CX, y: 1.25, z: CZ + 6.3 }; // 연습: 남쪽 끝(파랑 �
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
 const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 
 // ── 원작 물리(코트 좌표: 네트 z=0, 가운데 x=0. side +1 = 남쪽(z>0) 사람이 -z 로 친다) ──
@@ -159,7 +158,7 @@ export function buildBadminton(scene, statics) {
 }
 
 export function createBadminton(ctx) {
-  const { scene, net, me, P, posOf, avatarOf, ui } = ctx;
+  const { scene, me, P, posOf, avatarOf, ui } = ctx;
   // 셔틀: 코르크(흰 반구) + 깃털 원뿔
   const shuttle = new THREE.Group();
   const cork = mk(new THREE.SphereGeometry(0.035, 12, 8), '#ffffff', { flat: false }); shuttle.add(cork);
@@ -333,7 +332,7 @@ export function createBadminton(ctx) {
     initSolo(G) { Object.assign(G, { server: 'm', phase: 'point', f: null, rally: 0, best: 0 }); G.msg = { id: Date.now(), t: 'Practice' }; H.at = now() + 1.4; },
     spot(G, uid) { return homeOf(G, uid, !G.solo && G.server === uid); },
     area(G, A2) {
-      const s = sideZ(G, A2.me.uid), x0 = CX - BD.w / 2 - 0.6, x1 = CX + BD.w / 2 + 0.6;
+      const s = sideZ(G, A2.me.uid), x1 = CX + BD.w / 2 + 0.6;
       return s < 0 ? { x0: BD.fence.x0 + 0.6, x1, z0: BD.fence.z0 + 0.6, z1: CZ - 0.45 } : { x0: BD.fence.x0 + 0.6, x1, z0: CZ + 0.45, z1: BD.fence.z1 - 0.6 };
     },
     state(G, prev) {

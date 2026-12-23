@@ -411,7 +411,7 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 #account.guest .w-menu [data-signout]{display:none} /* 손님은 Sign out 대신 메뉴의 Sign in */
 #lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
 #lobby>*{pointer-events:auto}
-html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #bigmap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #party,html.lobby #ptHold,html.lobby #win,html.lobby #danceBtn,html.lobby #partyBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
+html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #bigmap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #party,html.lobby #win,html.lobby #danceBtn,html.lobby #partyBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
 .hl{display:inline-block;padding:.02em .16em .06em;font-family:Outfit,Montserrat,Inter,sans-serif;font-weight:700;line-height:1;color:#fff}
 .hl.k{background:#000}.hl.g{background:#6AA84F}
 .lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -839,7 +839,7 @@ import('./js/loadchar.js').then((m) => m.startLoadChar()).catch((e) => console.w
 // iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 let lastTouch = 0; document.addEventListener('touchend', (e) => { const t = Date.now(); if (t - lastTouch < 300 && !e.target.closest('input,textarea,select')) e.preventDefault(); lastTouch = t; }, { passive: false });
-// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 world_* 컬렉션(firebase/firestore.rules 의 world 구역).
+// SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 world_* 컬렉션(firebase/firestore.rules 의 world 구역).
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 같은 브라우저 탭끼리만 공유하는 데모로 동작한다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';

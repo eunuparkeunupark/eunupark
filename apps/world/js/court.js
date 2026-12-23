@@ -62,4 +62,3 @@ export function buildCourt(statics) {
   return { pads, rims, colliders, doors };
 }
 
-export const insideFence = (x, z, m = 0) => x > COURT.fence.x0 - m && x < COURT.fence.x1 + m && z > COURT.fence.z0 - m && z < COURT.fence.z1 + m;

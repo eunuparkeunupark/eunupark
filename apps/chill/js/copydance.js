@@ -24,7 +24,7 @@ export function initCopy(o) { A = o; }
 
 // ── 영상 주고받기 ──
 // 머리 'cdh' {k, id, n, ty}(JSON) 뒤에 바이너리 조각 n 개: 앞 4바이트 = id, 나머지 = 영상 바이트(16KB). 예전 글자 조각 'cdc' 도 받음.
-const CH = 16000, BIN = 16 * 1024;
+const BIN = 16 * 1024;
 async function sendClip(key, blob) {
   const buf = new Uint8Array(await blob.arrayBuffer());
   const id = (Math.random() * 0xffffffff) >>> 0, n = Math.max(1, Math.ceil(buf.length / BIN));

@@ -72,7 +72,6 @@ function food(k) {
   };
   return g;
 }
-export const makeFood = food;
 
 // 트레이(나무 쟁반 + 접시 + 음식). 앞(사람 쪽)이 +z
 const TRAY_SLOTS = [[-0.14, 0.07], [0, 0.07], [0.14, 0.07], [-0.14, -0.07], [0, -0.07], [0.14, -0.07]];

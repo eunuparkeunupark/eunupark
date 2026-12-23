@@ -307,7 +307,7 @@ function makeSkin(k,img){
   const {hue,css}=EL[k];
   if(!img){const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');x.fillStyle=css;x.fillRect(0,0,16,16);FACE[k]=c.toDataURL();TOPSRC[k]=c;const m=new THREE.MeshLambertMaterial({color:css});return[m,m,m,m,m,m]}
   const cv=document.createElement('canvas');cv.width=cv.height=64;const cx=cv.getContext('2d');cx.drawImage(img,0,0,64,64);
-  if(hue!=null){const d=cx.getImageData(0,0,64,64),a=d.data;for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const[h,s,l]=rgb2hsl(a[i],a[i+1],a[i+2]);if(s<.25||l<.15)continue;
+  if(hue!=null){const d=cx.getImageData(0,0,64,64),a=d.data;for(let i=0;i<a.length;i+=4){if(!a[i+3])continue;const[,s,l]=rgb2hsl(a[i],a[i+1],a[i+2]);if(s<.25||l<.15)continue;
     const L=hue===48?Math.min(.75,l+.05):hue===4?l*.92:l*.9;const o=hsl2rgb(hue/360,Math.min(1,s*1.05),L);a[i]=o[0];a[i+1]=o[1];a[i+2]=o[2]}cx.putImageData(d,0,0)}
   const cut=(tx,ty,n=16)=>{const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(cv,tx*16,ty*16,16,16,0,0,n,n);return c};
   FACE[k]=cut(1,1).toDataURL();TOPSRC[k]=cut(1,0,HI);

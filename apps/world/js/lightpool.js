@@ -8,10 +8,8 @@ import { Q } from './quality.js';
 const N = Q.lights | 0;
 const lights = [];
 const cands = new Map(); // key → { x, y, z, color, i, d, decay, w }
-let scene = null;
 
 export function initLights(sc) {
-  scene = sc;
   for (let i = 0; i < N; i++) { const l = new THREE.PointLight('#ffffff', 0, 20, 1.5); l.position.set(0, -50, 0); sc.add(l); lights.push(l); }
 }
 // 후보 내기: 세기 0 이하면 뺀다. w = 우선 가중(1 기본, 실내처럼 꼭 켜야 하는 빛은 크게)

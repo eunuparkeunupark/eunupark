@@ -1,4 +1,4 @@
-/* WAE 공통 디자인 규격. 정본: packages/wae-ui/wae.css
+/* EP 공통 디자인 규격. 정본: packages/wae-ui/wae.css
    각 앱의 복사본은 scripts/sync-ui.sh 로만 갱신한다(직접 고치지 않는다).
    폰트는 각 앱 <head> 에서 Google Fonts 로 불러온다:
    https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&family=Montserrat:wght@800;900&display=swap */

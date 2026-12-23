@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mk } from './gfx.js';
 import { NOW } from './daytime.js';
 import { M, tex } from './bkit.js';
-import { put, mats, rod, bulbs, fontTex, mergeGroup, LOW } from './rides.js';
+import { put, mats, rod, bulbs, fontTex, mergeGroup } from './rides.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;

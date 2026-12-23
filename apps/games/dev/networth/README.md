@@ -1,6 +1,6 @@
 # Networth (LIFE FORTUNE) · 인생 재산 게임
 
-배포: https://whygames.eunupark.com/networth/ — 이 폴더는 소스, 빌드 결과는 `apps/games/networth/`, AI 함수는 `apps/games/api/networth/`.
+배포: https://games.eunupark.com/networth/ — 이 폴더는 소스, 빌드 결과는 `apps/games/networth/`, AI 함수는 `apps/games/api/networth/`.
 
 태어나서 80살까지 15개 챕터를 지나며 선택을 하고, **최종 재산이 더 많은 사람이 이기는** 픽셀 인생 게임.
 지금 버전은 **Player 1 vs AI 라이벌 듀얼**. 엔진은 N명 기준으로 짜여 있어서 2~4인 멀티는 컨트롤러만 추가하면 됩니다.

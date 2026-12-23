@@ -765,7 +765,7 @@ function iceInside(G, m, rm, K, IWr, d) {
 // 매점(작은 슈퍼): 흰 벽·밝은 천장 등, 뒤 벽 가득 냉장고, 가운데 양면 진열대, 왼쪽 계산대(직원) 위 식혜·컵라면·맥반석 계란(클릭해 사기)
 function martInside(G, m, rm, K) {
   const { R, picks, sign } = K;
-  const hw = ROOM.hw, X = rm.x, Z0 = Z.back, d = ROOM.d - ROOM.t;
+  const hw = ROOM.hw, X = rm.x, Z0 = Z.back;
   for (let i = 0; i < 3; i++) box(G, 2 * hw - 1.4, 0.04, 0.35, M('#ffffff', { emissive: '#ffffff', ei: 1.0 }), 0, ROOM.ch - 0.03, 1.0 + i * 1.8);
   // 상품은 InstancedMesh 몇 개로: 포장 상자·봉지·병·캔·컵(인스턴스 색 + 공용 라벨 텍스처 = 브랜드처럼 보이는 띠·글자 줄)
   const lab = tex(128, 128, (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.95)'; x.fillRect(0, h * 0.34, w, h * 0.3); x.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 3; i++) x.fillRect(w * 0.18, h * 0.4 + i * 9, w * (0.64 - i * 0.14), 5); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, h * 0.86, w, h * 0.14); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(w * 0.08, 0, w * 0.06, h); });

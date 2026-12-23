@@ -8,7 +8,7 @@
 // 토큰은 URL 에 싣지 않고, 코드는 서버 로그/Referer 에 남지 않도록 fragment(#)에 싣는다.
 
 import { createHash, randomBytes } from 'node:crypto'
-import { CODE_TTL_MS, settings, ssoClaims } from './config.js'
+import { CODE_TTL_MS, ssoClaims } from './config.js'
 import { applyCors, clearCookie, json, noStore, readCookie } from './http.js'
 import { parseReturnUrl } from './returnUrl.js'
 import { getBlock } from './members.js'

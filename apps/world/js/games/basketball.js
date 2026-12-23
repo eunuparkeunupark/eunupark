@@ -18,7 +18,6 @@ import { mk } from '../gfx.js';
 import { createArena, esc } from './arena.js';
 
 const WIN = 11, G9 = 9.8, BALL_R = 0.26, SHOT_MS = 24000, GAME_MS = 180000, DEAD_S = 0.9;
-const HOOP = new THREE.Vector3(COURT.hoopN.x, COURT.rimY, COURT.hoopN.z);
 // 두 골대. s: 코트가 골대에서 어느 쪽(+z 면 1)에 있는지 — 북쪽 골대는 백보드가 북쪽 뒤에 있다
 const HOOPS = [{ x: COURT.hoopN.x, y: COURT.rimY, z: COURT.hoopN.z, s: 1 }, { x: COURT.hoopS.x, y: COURT.rimY, z: COURT.hoopS.z, s: -1 }];
 const hoopNear = (x, z) => (Math.hypot(x - HOOPS[0].x, z - HOOPS[0].z) <= Math.hypot(x - HOOPS[1].x, z - HOOPS[1].z) ? HOOPS[0] : HOOPS[1]);

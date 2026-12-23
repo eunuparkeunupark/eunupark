@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { flatten } from './aquarium.js';
 import { lotMid, FRONT_X } from './lots.js';
-import { tex, M, box, cyl, plane, frame, rng, glowTex, roomSeen } from './bkit.js';
+import { tex, M, box, cyl, plane, frame, rng, roomSeen } from './bkit.js';
 import { makeAvatar } from './avatar.js';
 import { NOW } from './daytime.js';
 import { DOLL_KEYS, TOY_KEYS, TOY_ODDS, TOYS, DOLLS, dollMesh, toyMesh } from './prizes.js';

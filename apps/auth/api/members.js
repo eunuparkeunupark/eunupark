@@ -1,4 +1,4 @@
-// GET /api/members — WAE 가입자 목록(관리자 전용). 자세한 내용은 lib/members.js.
+// GET /api/members — 가입자 목록(관리자 전용). 자세한 내용은 lib/members.js.
 import { adminAuth, adminDb } from '../lib/admin.js'
 import { allAdminEmails, membersHandler } from '../lib/members.js'
 import { adminOrigins } from '../lib/config.js'

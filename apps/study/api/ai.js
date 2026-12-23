@@ -200,15 +200,6 @@ export default async function handler(req, res) {
       catch { return res.status(502).json({ error: '문제 형식이 깨져서 왔어' }) }
     }
 
-    if (b.task === 'question') {
-      const content = []
-      for (const im of (b.images || []).slice(0, 5)) {
-        if (im && im.data && /^image\/(png|jpeg|webp|gif)$/.test(im.media_type)) content.push({ type: 'image', source: { type: 'base64', media_type: im.media_type, data: im.data } })
-      }
-      content.push({ type: 'text', text: `${qBlock(b.q || {})}\n\n위 문제에서 내가 ${b.q && b.q.mine === b.q.answer ? '맞혔어' : '틀렸어/못 풀었어'}. (이미지가 있으면 그게 문제/해설 그림이야.)\n아래 형식으로 답해줘:\n■ 왜 틀렸나 (내가 고른 답의 함정이나 오해)\n■ 정답 근거 (지문/식에서 어디를 보면 되는지)\n■ 다음에 쓸 규칙 (한 줄, 같은 유형에 적용)` })
-      return res.status(200).json({ text: await claude({ model: SMART, max_tokens: 900, system: SYS_STUDENT, content }) })
-    }
-
     if (b.task === 'rationale_ko') {
       const content = []
       for (const im of (b.images || []).slice(0, 3)) {
@@ -371,15 +362,6 @@ export default async function handler(req, res) {
       return res.status(200).json(raw)
     }
 
-    if (b.task === 'analysis') {
-      const stats = (b.stats || []).slice(0, 20).map(s => `• ${s.skill}: ${s.c}/${s.n} (${s.n ? Math.round((s.c / s.n) * 100) : 0}%), 평균 ${s.avgSec}초${s.slow ? `, 느린 정답 ${s.slow}` : ''}`).join('\n')
-      const wrong = (b.wrong || []).slice(0, 12).map(qBlock).join('\n\n---\n')
-      const text = await claude({
-        model: SMART, max_tokens: 1800, system: SYS_STUDENT,
-        content: `섹션: ${b.section === 'MATH' ? 'Math' : 'Reading & Writing'}\n스킬별 성적:\n${stats}\n\n최근 틀린 문제들(내 답 포함):\n${wrong || '(없음)'}\n\n이걸 바탕으로 세부 피드백을 해줘. 형식:\n■ 한 줄 진단\n■ 약점 스킬별 원인 (스킬마다 내가 반복하는 실수 패턴을 틀린 문제를 근거로 구체적으로)\n■ 시간 관리 (느린 정답/평균 시간 기반)\n■ 이번 주 연습 계획 (스킬별 문제 수와 방법, 5줄 이내)`,
-      })
-      return res.status(200).json({ text })
-    }
     return res.status(400).json({ error: 'unknown task' })
   } catch (e) {
     return res.status(500).json({ error: String((e && e.message) || e) })

@@ -13,7 +13,7 @@ npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
 - **메인 카드**: 뉴스 4개(제목 2줄) + 가격·차트 + 판정. 큰 화면에선 카드 높이 상한(400px) + 세로 가운데 정렬.
 - **상세**: 사건 3개 + 차트(1D~Max, hover) + 지표 + 매도/관망/매수. 종목 pill 의 ♥ 로 즐겨찾기 추가/해제.
   로그아웃 상태에서 ♥ 누르면 Google 로그인 팝업 → 로그인 직후 그 종목이 자동 추가됨.
-- 즐겨찾기는 Firestore `users/{uid}.favs` 에 계정별 저장.
+- 즐겨찾기는 Firestore `invest_users/{uid}.favs` 에 계정별 저장.
 
 ## 언어 (한국어 / EN)
 - 앱 안 언어 버튼 없음. 공통 Settings(`eunupark.com/settings`, `wae_lang` 쿠키·`wae:prefs` 이벤트)를 따름. 고른 적 없으면 예전 localStorage(`wi.lang`) → 브라우저 언어.
@@ -31,15 +31,8 @@ npm run demo       # 가짜 데이터로 UI 확인 (WHYINVEST_DEMO=1)
 - Vercel: Project Settings → Environment Variables 에 `ANTHROPIC_API_KEY` 추가 후 Redeploy. 키는 서버에서만 사용되고 브라우저로 나가지 않음.
 - 사건 배지 영어 표기: ▼ 악재 / – 중립 / ▲ 호재.
 
-## Firebase 설정 (로그인 · 즐겨찾기 저장)
-설정 전에는 로그인 버튼이 안내 토스트만 띄우고, 검색·상세 조회는 정상 동작.
-1. https://console.firebase.google.com → 프로젝트 생성(**기존 프로젝트와 별도 권장**).
-2. Build → Authentication → 시작 → Sign-in method → **Google** 사용 설정.
-3. Authentication → Settings → **Authorized domains** 에 배포 도메인 추가 (예: `whyinvest-seven.vercel.app`; `localhost` 는 기본 포함).
-4. Build → Firestore Database → 데이터베이스 만들기.
-5. Firestore → 규칙에 `firestore.rules` 내용 붙여넣기 후 게시.
-   - ⚠ 다른 앱(예: whyhot)과 같은 Firebase 프로젝트를 쓰면 규칙 **전체 덮어쓰기 금지**. 기존 규칙에 `match /users/{uid} { ... }` 블록만 추가.
-6. 프로젝트 설정 → 내 앱 → 웹 앱(</>) 추가 → `apiKey, authDomain, projectId, appId` 를 `public/firebase-config.js` 에 입력 후 commit/push (웹 config 는 비밀값 아님).
+## Firebase (로그인 · 즐겨찾기 저장)
+통합 프로젝트 `whyhot-60910` 을 쓴다(웹 설정은 `public/firebase-config.js`). 로그인은 SSO(auth.eunupark.com), 규칙은 저장소 루트 `firebase/firestore.rules` 의 `invest_users`.
 
 ## 데이터
 | 항목 | 출처 |
@@ -68,7 +61,6 @@ lib/alias.js     한글/별칭 → 티커 검색 사전
 lib/translate.js 뉴스 번역 (Claude → Google 비공식 → 원문)
 public/          index.html, style.css, app.js (바닐라 JS, SVG 차트), auth.js (Firebase), firebase-config.js
 api/             Vercel 서버리스 함수 (stock, chart, search)
-firestore.rules  Firestore 보안 규칙
 ```
 
 ## Vercel 배포

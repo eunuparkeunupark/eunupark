@@ -6,16 +6,15 @@
 import * as THREE from 'three';
 import { mk } from './gfx.js';
 import { M, tex } from './bkit.js';
-import { put, mats, rod, bulbs, fontTex, mergeGroup } from './rides.js';
+import { put, rod, bulbs, fontTex } from './rides.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const TAU = Math.PI * 2;
 export const GH = { W: 18, D: 14, H: 4.2 };
 
 export function buildScary(add, scene, cx, cz) {
-  const m = mats(), rects = [], colliders = [], glow = [];
+  const rects = [], colliders = [], glow = [];
   const W = GH.W, D = GH.D, H = GH.H;
-  const L = (x, z) => ({ x: cx + x, z: cz + z });
 
   // ── 바깥: 짙은 판자 상자 + 지붕 + 앞면(옛 1.6배 간판 앞면) ──
   {

@@ -1,22 +1,12 @@
 {
-  "name": "whyconnect",
+  "name": "connect",
   "version": "0.1.0",
   "description": "Connect - photos, videos, music, articles and diary posts",
   "scripts": {
     "start": "serve public -l 3000",
     "dev": "serve public -l 3000"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/eunuparkeunupark/whyconnect.git"
-  },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/eunuparkeunupark/whyconnect/issues"
-  },
-  "homepage": "https://github.com/eunuparkeunupark/whyconnect#readme",
   "type": "module",
   "devDependencies": {
     "serve": "^14.2.7"

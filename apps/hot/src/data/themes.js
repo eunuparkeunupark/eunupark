@@ -14,6 +14,3 @@ export const THEMES = [
   { code: 'games', label: '게임' },
 ]
 
-export function getThemeByCode(code) {
-  return THEMES.find((theme) => theme.code === code) || THEMES[0]
-}

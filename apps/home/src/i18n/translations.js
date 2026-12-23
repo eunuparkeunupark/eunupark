@@ -6,7 +6,6 @@ export const LOCALES = [
 export const DEFAULT_LOCALE = 'en'
 
 const en = {
-  signInWithGoogle: 'Sign in with Google',
   signOut: 'Sign out',
   addBookmark: 'Add bookmark',
   widgetSettings: 'Widget Settings',
@@ -42,12 +41,10 @@ const en = {
   settingsFor: (name) => `${name} settings`,
   deleteFor: (name) => `Delete ${name}`,
   searchPlaceholder: 'Search Google or type a URL',
-  imageTooLarge: 'Image is too large.',
   storageFull: 'Not enough storage to save bookmarks.',
 }
 
 const ko = {
-  signInWithGoogle: 'Google로 로그인',
   signOut: '로그아웃',
   addBookmark: '북마크 추가',
   widgetSettings: '위젯 설정',
@@ -83,7 +80,6 @@ const ko = {
   settingsFor: (name) => `${name} 설정`,
   deleteFor: (name) => `${name} 삭제`,
   searchPlaceholder: 'Google 검색 또는 URL 입력',
-  imageTooLarge: '이미지 용량이 너무 큽니다.',
   storageFull: '저장 공간이 부족해서 북마크를 저장하지 못했습니다.',
 }
 

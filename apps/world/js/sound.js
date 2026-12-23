@@ -40,7 +40,6 @@ export function duck(k, self = false) {
   if (Math.abs(v - duckV) < 0.01) return;
   const t = AC.currentTime; duckG.gain.cancelScheduledValues(t); duckG.gain.setTargetAtTime(v, t, v < duckV ? 0.04 : 0.45); duckV = v;
 }
-export const duckLevel = () => duckV; // 테스트용
 const wake = () => { ac(); startAmbient(); startBgm(); };
 addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true);
 document.addEventListener('visibilitychange', () => { if (root) root.gain.setTargetAtTime(rootGain(), AC.currentTime, 0.1); });
@@ -60,8 +59,6 @@ export function setBgmNear(k) {
   if (AC && bgmBus) bgmBus.gain.setTargetAtTime(bgmGain(), AC.currentTime, 0.15);
   else if (bgmEl) bgmEl.volume = bgmGain();
 }
-export const bgmLevel = () => bgmGain(); // 테스트용
-export const bgmOn = () => !!(bgmEl && !bgmEl.paused); // 테스트용
 
 function noise() {
   if (noiseBuf) return noiseBuf;
@@ -342,7 +339,7 @@ function startAmbient() {
 }
 function ambientAt(x, z) {
   if (!amb) return;
-  const t = AC.currentTime, n = NOW.night, P = AMB.park;
+  const t = AC.currentTime, n = NOW.night;
   const aq = AQK; // 아쿠아리움 안: 바깥 소리는 줄고 물속 웅웅 + 보글보글
   if (aq > 0.01 || amb.aq) {
     amb.aq ||= loopNoise('lowpass', 260, 0.8, 0, master);

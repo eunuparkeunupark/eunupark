@@ -105,7 +105,7 @@ export function showBlocked(b) {
   el.setAttribute('role', 'alertdialog')
   el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#111'
   el.innerHTML = `<div style="max-width:440px;width:100%;text-align:left">
-    <div style="font:700 28px/1.2 Outfit,Inter,sans-serif;letter-spacing:-.02em;margin-bottom:20px">Wae</div>
+    <div style="font:700 28px/1.2 Outfit,Inter,sans-serif;letter-spacing:-.02em;margin-bottom:20px">Eunu Park</div>
     <div style="font-size:22px;font-weight:700;margin-bottom:10px">${banned ? T.banned : T.suspended}</div>
     ${until ? `<div style="font-size:14px;color:#666;margin-bottom:16px">${esc(T.until(until))}</div>` : '<div style="margin-bottom:16px"></div>'}
     <div style="background:#fff;border:1px solid #e4e4e4;border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word">${esc(b.reason || T.none)}</div>

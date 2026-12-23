@@ -14,7 +14,7 @@ export function M(c, o = {}) {
   return matCache.get(k);
 }
 const shade = (hex, k) => { const c = new THREE.Color(hex); const h = {}; c.getHSL(h); c.setHSL(h.h, h.s, Math.max(0, Math.min(1, h.l + k))); return '#' + c.getHexString(); };
-const WOOD = '#8a5a3b', WALNUT = '#4a2b1c', OAK = '#c9a273', METAL = '#c8c8cc', BLACK = '#26262a', WHITE = '#f4f4f2', CHROME = '#e6e6ea';
+const WALNUT = '#4a2b1c', OAK = '#c9a273', METAL = '#c8c8cc', BLACK = '#26262a', CHROME = '#e6e6ea';
 const metal = (c = METAL) => M(c, { r: 0.28, m: 0.85 });
 const glass = () => M('#cfe6f0', { r: 0.05, m: 0.1, op: 0.32, env: 1.5 });
 
@@ -366,7 +366,6 @@ function rangeHood(g, w, d, h, c) { const m = M(c, { r: 0.25, m: 0.8 }); const g
 function dryer(g, w, d, h, c) { washer(g, w, d, h, c); bx(g, M('#c9ccd1', { r: 0.3 }), w * 0.3, 0.03, 0.01, w * 0.25, h - 0.07, d / 2 + 0.006); }
 function towelRadiator(g, w, d, h, c) { const m = M(c, { r: 0.25, m: 0.7 }); for (const s of [-1, 1]) cy(g, m, 0.014, 0.014, h, s * (w / 2 - 0.02), h / 2, 0, 10); const n = Math.round(h / 0.1); for (let i = 0; i < n; i++) { const r = cy(g, m, 0.01, 0.01, w - 0.04, 0, 0.05 + i * (h - 0.1) / (n - 1), 0, 8); r.rotation.z = Math.PI / 2; } rb(g, M('#e9e2d6', { r: 0.95 }), w * 0.7, h * 0.45, 0.025, 0, h * 0.62, 0.025, 0.01); }
 function mirror(g, w, d, h, c) { rb(g, M(c, { r: 0.4, m: 0.5 }), w, h, d, 0, h / 2, 0, 0.01); bx(g, M('#dfe8ec', { r: 0.02, m: 1, env: 1.6 }), w - 0.04, h - 0.04, 0.004, 0, h / 2, d / 2 + 0.001); }
-let artSeed = 1;
 function wallArt(g, w, d, h, c, P = pd) {
   bx(g, M(c, { r: 0.5 }), w, h, d, 0, h / 2, 0);
   const iw = w - 0.06, ih = h - 0.06; bx(g, M('#f6f3ec', { r: 0.9 }), iw, ih, 0.004, 0, h / 2, d / 2 + 0.001);

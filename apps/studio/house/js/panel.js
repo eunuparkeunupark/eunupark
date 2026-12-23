@@ -1,8 +1,8 @@
 // House — 왼쪽(도구·목록)과 오른쪽(속성) 패널
-import { $, $$, esc, clamp, fmtM, fmtA, dist, sub, add, mul, norm, centroid } from './util.js';
+import { $, $$, esc, clamp, fmtM, fmtA, dist, sub, add, mul, norm } from './util.js';
 import { ITEMS, CATS, OPENINGS, FLOORS, floorCanvasOf, WALL_COLORS, ITEM_COLORS, partColor } from './catalog.js';
 import { thumb } from './thumbs.js';
-import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteWall, deleteRoom, splitWall, tidy, ROOM_NAMES } from './plan.js';
+import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteRoom, splitWall, tidy, ROOM_NAMES } from './plan.js';
 
 const SVG = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
 export const IC = {

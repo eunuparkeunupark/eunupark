@@ -1,5 +1,4 @@
 /** Browser (Chrome) fullscreen helpers. */
-export const isFullscreen = () => !!document.fullscreenElement
 export async function enterFullscreen(el: HTMLElement = document.documentElement) {
   try { if (!document.fullscreenElement) await el.requestFullscreen() } catch { /* not allowed (e.g. iframe) */ }
 }

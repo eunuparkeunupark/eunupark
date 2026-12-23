@@ -1,6 +1,6 @@
 (function () {
   // Tree-diagram editor of a Memo memo. It runs in an iframe: the memo page sends the saved state
-  // ({ t: 'init', state, title, tpl }) and receives every change back as { t: 'state', state }.
+  // ({ t: 'init', state }) and receives every change back as { t: 'state', state }.
   var FIELDS = ['n', 's', 'm', 'u', 'c', 'p', 'q'];   // c = Public colour, q = Private colour
   var edit = true;
   var st = { cfg: { lc: 5, rc: 5, rows: 6 }, v: {} };
@@ -78,9 +78,9 @@
     return arr;
   }
 
-  // Colored logo: leading "Why"/"Wae" in black, the rest in the service color.
+  // Colored logo: leading "Why" in black, the rest in the service color.
   function logoHTML(n, u, c, plain) {
-    var m = /^(Why|Wae)(.*)$/i.exec(n);
+    var m = /^(Why)(.*)$/i.exec(n);
     var inner = m
       ? '<b>' + esc(m[1]) + '</b><i style="color:' + esc(c) + '">' + esc(m[2]) + '</i>'
       : '<i style="color:' + esc(c) + '">' + esc(n) + '</i>';
@@ -535,7 +535,7 @@
     if (!inc || !inc.tree) {
       inc = inc || {};
       inc.cfg = inc.cfg || { lc: 5, rc: 5, rows: 6 }; inc.v = inc.v || {};
-      inc.tree = msg.tpl === 'wae' ? JSON.parse(JSON.stringify(TREE_DEFAULT)) : { n: 1, root: { id: 't1', t: msg.title || 'Wae', m: '' }, links: [] };
+      inc.tree = JSON.parse(JSON.stringify(TREE_DEFAULT));
     }
     // 서비스 이름에서 "Why" 를 뗀다(WhyHot 만 그대로). 저장된 표에 남아 있던 이름도 여기서 고친다.
     var renamed = false;

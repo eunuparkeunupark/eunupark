@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
-const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
+const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
 const origin = 'http://studio.eunupark.com:8773', base = origin;
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,

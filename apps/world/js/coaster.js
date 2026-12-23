@@ -8,7 +8,7 @@ import { NOW } from './daytime.js';
 import { M, tex } from './bkit.js';
 import { flumeSpeeds3, rideSpeeds, LANE, FLUME } from './coasterpath.js';
 import { flumePts, redPts, bluePts, amSurface, POS } from './amlayout.js';
-import { put, mats, rod, seatAnchor, bulbs, fontTex, LOW, Rods, mergeGroup, Instancer, bucketSeat, harnessK, OPEN, runU, elapsed, timeTable } from './rides.js';
+import { put, mats, rod, seatAnchor, bulbs, fontTex, LOW, Rods, mergeGroup, Instancer, bucketSeat, harnessK, OPEN, runU, timeTable } from './rides.js';
 import { createSplash } from './splash.js';
 import { trackFrames } from './trackframe.js';
 
@@ -132,7 +132,7 @@ function makeCoaster(add, scene, o) {
   const foot = (x, z, r) => { colliders.push({ x, z, r }); feet.push(V(x, 0, z)); };
   const vert = (i) => Math.abs(K.T[i].y) > 0.8 && !/^loop|^immel|^dive|^cobra/.test(raw[i].tag || '');
   for (const r of runsOf(n, vert).filter((r) => r.k && r.ix.length > 12)) { // 수직 탑
-    let top = 0, bi = r.ix[0]; for (const i of r.ix) if (P[i].y > top) { top = P[i].y; bi = i; }
+    let top = 0; for (const i of r.ix) if (P[i].y > top) top = P[i].y;
     const i0 = r.ix[Math.floor(r.ix.length / 2)], u = V(U[i0].x, 0, U[i0].z).normalize(), rh = V(R[i0].x, 0, R[i0].z).normalize();
     const c0 = sp[i0].clone().setY(0).addScaledVector(u, -1.6);
     const cs = [[-1.6, 0], [1.6, 0], [-1.6, 3.2], [1.6, 3.2]].map(([a, b]) => c0.clone().addScaledVector(rh, a).addScaledVector(u, -b));
@@ -348,7 +348,7 @@ export function flume(add, scene) {
   const sgm = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshStandardMaterial({ map: sign, roughness: 0.5, emissive: '#ffffff', emissiveMap: sign, emissiveIntensity: 0.2 })); sgm.position.set(FX, 4.1, FZ - 4.1); sgm.rotation.y = Math.PI; g.add(sgm);
   const dl = []; for (let x = FX - 9; x <= FX + 9; x += 1.1) dl.push(V(x, 4.0, FZ - 3.9)); const dLights = bulbs(dl, 0.5, '#ffe2a0'); scene.add(dLights);
   // 배 8척
-  const NB = 8, BL = 4.8, S0 = 10, B = 8;
+  const NB = 8, S0 = 10, B = 8;
   const bark = tex(256, 128, (x, w, h) => { x.fillStyle = '#6e4a28'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '40,25,10' : '150,110,70'},.35)`; x.fillRect(0, Math.random() * h, w, 1 + Math.random() * 3); } }, [2, 1]);
   const logM = M('#fff', { map: bark, rough: 0.8, side: THREE.DoubleSide }), inM = M('#4e321c', { rough: 0.85 }), ringM = M('#c79a63', { rough: 0.7 });
   const boatProto = (() => {
@@ -379,7 +379,7 @@ export function flume(add, scene) {
   // 배 b 의 거리: 세션(ss[b] = 탄 시각) 없으면 null(쉬는 배), 타는 중이면 S0, 운행 중이면 물길 위
   const dRun = (b, now, ss) => { const t0 = ss && ss[b]; if (t0 == null) return null; const u = (now - t0) / 1000 - B; if (u < 0 || u >= RUN) return S0; return tab.sAt(T0 + u); };
   const running = (b, now, ss) => { const t0 = ss && ss[b]; if (t0 == null) return false; const u = (now - t0) / 1000 - B; return u >= 0 && u < RUN; };
-  const tq = new THREE.Quaternion(), tp = V(0, 0, 0);
+  const tp = V(0, 0, 0);
   Object.assign(out, {
     onSplash: null,
     pose(now, ss) {

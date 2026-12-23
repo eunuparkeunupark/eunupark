@@ -1,4 +1,4 @@
-// Firebase web config is not secret. 기본값은 통합 프로젝트(whyhot-60910, "Project Wae").
+// Firebase web config is not secret. 기본값은 통합 프로젝트(whyhot-60910).
 // 다른 프로젝트를 쓰려면 Vercel env(VITE_FIREBASE_*)로 덮어쓴다. 값에 점(•)이나 공백이 섞이지 않게 주의.
 export const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0',

@@ -3,7 +3,6 @@
    strips and the reverb meet in the Master FX chain,
    built per output node so live playback, previews and the WAV export share the same routing. */
 
-const MIX_DEF = { pan: 0, rev: 0, mute: false, solo: false, eq: { lo: 0, mid: 0, hi: 0 } };
 const MK = { // knob ranges
   hi: { min: -12, max: 12, def: 0, label: 'Hi', fmt: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB` },
   mid: { min: -12, max: 12, def: 0, label: 'Mid', fmt: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB` },

@@ -217,8 +217,6 @@ async function getChart(sym, key) {
 }
 
 
-/** 백그라운드 작업이 끝나면 그 종목 응답 캐시 비움 */
-function invalidate(sym) { for (const k of [...cache.keys()]) if (k.startsWith(`s:${sym}:`)) cache.delete(k); }
 // 정리 중(stale/pending) 응답은 캐시하지 않음 → 재요청 시 새 결과
 async function stockCached(sym, lang) {
   const key = `s:${sym}:${lang}`;

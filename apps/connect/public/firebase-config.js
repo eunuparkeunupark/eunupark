@@ -1,5 +1,5 @@
 // Firebase web config. These values are public identifiers (not secrets).
-// 통합 Firebase 프로젝트 whyhot-60910 ("Project Wae").
+// 통합 Firebase 프로젝트 whyhot-60910.
 export const firebaseConfig = {
   apiKey: 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0',
   authDomain: 'whyhot-60910.firebaseapp.com',

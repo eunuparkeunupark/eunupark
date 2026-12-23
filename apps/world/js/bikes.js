@@ -41,7 +41,7 @@ function wheelGeo() {
   return mergeGeometries(parts);
 }
 function bodyGeo(c) { // 프레임·안장·뒤 흙받기·체인
-  const BBp = [0, BB.y, BB.z], ST = [0, 0.78, -0.2], HT = [0, 0.84, 0.36], HB = [0, 0.66, 0.4], RA = [0, WR, -WB];
+  const BBp = [0, BB.y, BB.z], ST = [0, 0.78, -0.2], HT = [0, 0.84, 0.36], HB = [0, 0.66, 0.4];
   const p = [
     tube(BBp, ST, 0.022, c), tube(ST, HT, 0.02, c), tube(BBp, HB, 0.025, c), tube(HB, HT, 0.026, c),
     tube([0.05, BB.y, BB.z], [0.05, WR, -WB], 0.012, c), tube([-0.05, BB.y, BB.z], [-0.05, WR, -WB], 0.012, c),

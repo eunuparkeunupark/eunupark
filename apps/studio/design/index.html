@@ -134,8 +134,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .dp-fields{display:grid;grid-template-columns:2.3fr 1fr 1fr 1fr 1fr;gap:3px}
 .dp-fields label{display:flex;flex-direction:column-reverse;gap:2px;font-size:9.5px;color:var(--muted);text-align:center;min-width:0}
 .dp-fields input{width:100%;box-sizing:border-box;padding:4px 1px;font-size:10.5px;text-align:center;border:1px solid var(--line);border-radius:5px;background:var(--surface);font-variant-numeric:tabular-nums;min-width:0}
-.dp-recent{display:flex;gap:5px;flex-wrap:wrap}
-.dp-recent button{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.18)}
 .el.draw{pointer-events:none}
 .el.draw path{pointer-events:visiblePainted}
 .penprev{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:5}
@@ -203,7 +201,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pop-row{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
 .pop-row input[type=color]{width:34px;height:26px;border:0;padding:0;background:none}
 .pop-row button{padding:4px 8px;border-radius:5px;border:1px solid var(--line)}
-.none-sw{background:linear-gradient(135deg,transparent 45%,var(--danger) 45% 55%,transparent 55%),var(--surface)!important}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:grid;place-items:center;padding:16px}
 .modal{background:var(--surface);border-radius:14px;box-shadow:var(--shadow-lg);padding:22px;width:min(380px,100%);box-sizing:border-box}
 .modal h3{margin:0 0 14px;font-size:18px}
@@ -225,7 +222,6 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .isec{padding:10px 12px 12px;border-bottom:1px solid var(--line)}
 .isec:last-child{border-bottom:0}
 .isec h4{margin:0 0 8px;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:22px}
-.ihint{font-size:11px;font-weight:500;color:var(--muted)}
 .igrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .irow{display:flex;align-items:center;gap:6px;margin-top:6px}
 .irow:first-child{margin-top:0}
@@ -948,8 +944,6 @@ const LRA = a => { const t = a[0], k = a[1]; return [[0, .5], [k, 0], [k, .5 - t
 const LRH = [{ at: a => [1 - a[1], 0], set: (u, v, a) => [a[0], clamp(1 - u, 0, .5)] }, { at: a => [.5, .5 - a[0] / 2], set: (u, v, a) => [clamp(1 - 2 * v, .02, 1), a[1]] }];
 const POINT = max => [{ at: a => [1 - a[0], 0], set: (u, v) => [clamp(1 - u, 0, max)] }];
 const def = (kind, label, cat, sec, path, o = {}) => SH.push({ kind, label, cat, sec, path, ...o });
-const RIGHT = [[0, .25], [.6, .25], [.6, 0], [1, .5], [.6, 1], [.6, .75], [0, .75]];
-const LR = [[0, .5], [.25, 0], [.25, .25], [.75, .25], [.75, 0], [1, .5], [.75, 1], [.75, .75], [.25, .75], [.25, 1]];
 // Shapes · row 1: rectangles
 def('rect', 'Rectangle', 'shapes', 1, P01([[0, 0], [1, 0], [1, 1], [0, 1]]));
 def('roundRect', 'Rounded rectangle', 'shapes', 1, (w, h, a) => rr(w, h, a[0] * SS(w, h)), { adj:[.16], hd:[hTL(.5)] });
@@ -1168,22 +1162,6 @@ function layerName(e) {
 }
 function layerIcon(e) { if (e.type === 'shape') return shapeIcon(e.kind); return iconEl({ text:'text', image:'image', group:'group', draw:'draw', line:'line', arrow:'arrow', rect:'rect', ellipse:'ellipse', triangle:'triangle' }[e.type] || 'rect'); }
 /* ---------- canvas renderer (thumbnails + PNG export) ---------- */
-function wrapLines(ctx, text, maxW) {
-  const out = [];
-  for (const para of String(text || '').split('\n')) {
-    if (para === '') { out.push(''); continue; }
-    const words = para.split(/(\s+)/); let line = '';
-    for (const w of words) {
-      const test = line + w;
-      if (ctx.measureText(test).width > maxW && line.trim() !== '') {
-        out.push(line.replace(/\s+$/, '')); line = w.replace(/^\s+/, '');
-        while (ctx.measureText(line).width > maxW && line.length > 1) { let k = line.length; while (k > 1 && ctx.measureText(line.slice(0, k)).width > maxW) k--; out.push(line.slice(0, k)); line = line.slice(k); }
-      } else line = test;
-    }
-    out.push(line);
-  }
-  return out;
-}
 function dashFor(d, sw) { return d === 'dash' ? [sw * 3, sw * 2] : d === 'dot' ? [sw * 0.01, sw * 2] : []; }
 function drawEl(ctx, e, noShadow) {
   ctx.save();
@@ -1365,7 +1343,6 @@ function modal(build) {
 
 /* ---------- Home ---------- */
 function newProject(w, hgt) {
-  const n = store.list.length + 37 - (store.list.length ? 0 : 0);
   const p = { id: uid(), name: 'No name ' + (store.list.length + 1), w, h: hgt, updated: Date.now(), pages: [{ id: uid(), bg:'#FFFFFF', els: [] }] };
   store.upsert(p).catch(saveFailed);
   openEditor(p);
@@ -2142,7 +2119,6 @@ function beginEditNode(tx, selectAll) {
     }
   };
 }
-function readText(tx) { return tx.innerText.replace(/ /g, ' ').replace(/\n$/, ''); }
 function endEdit() {
   if (!S.editing) return;
   const id = S.editing; S.editing = null; S.tsel = null;
@@ -2952,7 +2928,7 @@ function buildPageSpec() {
   const p = S.proj, pg = page(), out = [], mctx = document.createElement('canvas').getContext('2d');
   const d = new Date(), pad = n => String(n).padStart(2, '0'), gcd = (a, b) => b ? gcd(b, a % b) : a, g = gcd(p.w, p.h);
   const all = [...walkEls(pg.els)];
-  out.push('WAE DESIGN · DESIGN SPEC', '='.repeat(72),
+  out.push('EP DESIGN · DESIGN SPEC', '='.repeat(72),
     `Design:     ${p.name || 'Untitled'}`,
     `Exported:   ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,
     `Canvas:     ${p.w} × ${p.h} px (aspect ${p.w / g}:${p.h / g})`,
@@ -3819,7 +3795,7 @@ boot();
 })();
 </script>
 <script type="module">
-// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 로그인 전에는 쓸 수 없다.
+// SSO(auth.eunupark.com) + Firebase(whyhot-60910). 로그인 전에는 쓸 수 없다.
 // *.eunupark.com 이 아닌 호스트(개발)나 설정을 못 받은 경우(서버 장애)는 이 브라우저 저장으로 동작한다.
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';

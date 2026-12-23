@@ -411,7 +411,7 @@ export function createPark(D) {
     const H = 3.0, a = horiz ? [pj(-L / 2, 0, 0), pj(L / 2, 0, 0), pj(L / 2, H, 0), pj(-L / 2, H, 0)] : [pj(-0.07, 0, -L / 2), pj(0.07, 0, L / 2), pj(0.07, H, L / 2), pj(-0.07, H, -L / 2)]; // 남북 펜스는 옆에서 본 띠(살짝 폭)
     quad(g, a, 'rgba(70,74,80,.16)');
     g.save(); quad(g, a, 'rgba(0,0,0,0)'); g.clip(); g.strokeStyle = 'rgba(60,64,70,.35)'; g.lineWidth = 0.025;
-    const x0 = Math.min(...a.map((p) => p[0])), x1 = Math.max(...a.map((p) => p[0])), y0 = Math.min(...a.map((p) => p[1])), y1 = Math.max(...a.map((p) => p[1]));
+    const x0 = Math.min(...a.map((p) => p[0])), y0 = Math.min(...a.map((p) => p[1])), y1 = Math.max(...a.map((p) => p[1]));
     for (let d = -10; d < 14; d += 0.3) { g.beginPath(); g.moveTo(x0 + d, y1); g.lineTo(x0 + d + (y1 - y0), y0); g.moveTo(x0 + d, y0); g.lineTo(x0 + d + (y1 - y0), y1); g.stroke(); } g.restore();
     line(g, a[3], a[2], 0.06, '#4a4f55'); line(g, a[0], a[1], 0.05, '#4a4f55');
     for (const p of horiz ? [-L / 2, L / 2] : []) line(g, pj(p, 0, 0), pj(p, H, 0), 0.07, '#4a4f55');

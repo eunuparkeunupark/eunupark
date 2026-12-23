@@ -60,8 +60,6 @@ function audioSvg(c, ch) {
   if (!top.length) return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"></svg>`;
   return `<svg viewBox="0 0 ${c.len} 2" preserveAspectRatio="none"><path d="M${top.join('L')}L${bot.join('L')}Z" fill="${ch.color}"/></svg>`;
 }
-const isAudioClip = (c) => !!c.audio;
-const clipSrc = (c) => (c.audio ? chById(c.audio) : patById(c.pattern));
 /* Drop sounds on the PlayTable: each becomes (or reuses) a sample channel and an audio clip, one after another. */
 async function dropAudioOnPlaylist(e) {
   const pt0 = plPoint(e), samples = await samplesFromDrop(e.dataTransfer);

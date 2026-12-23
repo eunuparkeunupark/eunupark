@@ -14,8 +14,8 @@ import { Q } from './quality.js';
 import { lotMid } from './lots.js';
 import { tex, M, box, cyl, plane, textTex, glowTex, frame, rng, rbox, roomSeen } from './bkit.js';
 import { mesh as sdfMesh, smin, ss, ellipsoid } from './sdf.js';
-import { offer, withdraw } from './lightpool.js';
-import { chandelier, ashlarTex, fit, lathe, ext, column, pilaster, balustrade, entab, lamp } from './statehouse.js';
+import { offer } from './lightpool.js';
+import { chandelier, ashlarTex, fit, lathe, ext, pilaster, balustrade, entab, lamp } from './statehouse.js';
 import { fiddlePlant } from './plant.js';
 
 const W = 21, D = 25, H = 14, F2 = 5.0, IW = W - 0.46, IB = -D + 0.46, SW = 3.0, SIDE_Z = -4, CE = H - 1.4;
@@ -27,7 +27,6 @@ const DOOR = 1.5, DH = 3.6;
 const LIB = { x: lotMid('library'), Z0: -(PARK.z1 + 24.5) }; // 북쪽 줄(앞면이 공원 +z)
 const Fm = frame({ x: LIB.x, Z0: LIB.Z0, rot: 0, W, D, doors: [{ lx: 0, hw: DOOR }], ceil: CE - 0.2 });
 const LIBC = Fm.toW(0, -D / 2);
-const BOOK = ['#CC0000', '#0B5394', '#F1C232', '#F3F3F3', '#6AA84F', '#999999', '#E69138', '#3a2a1a'];
 const LITE = Q.touch || Q.tier === 'low';
 
 // 발밑 높이(local)
@@ -141,15 +140,6 @@ function plankTex() {
   }, [5, 9]);
 }
 
-function armchair(p, c, x, z, ry) {
-  const m = M(c, { rough: 0.8 }), dk = M(new THREE.Color(c).multiplyScalar(0.75), { rough: 0.8 }), leg = M('#3b2416', { rough: 0.5 });
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g);
-  rbox(g, 0.86, 0.24, 0.8, 0.06, dk, 0, 0.26, 0); rbox(g, 0.62, 0.15, 0.62, 0.06, m, 0, 0.44, 0.05);
-  const b = rbox(g, 0.78, 0.62, 0.18, 0.08, m, 0, 0.72, -0.32); b.rotation.x = -0.12;
-  for (const s of [-1, 1]) rbox(g, 0.14, 0.4, 0.78, 0.06, dk, s * 0.38, 0.5, 0);
-  for (const sx of [-0.36, 0.36]) for (const sz of [-0.32, 0.32]) cyl(g, 0.025, 0.018, 0.14, leg, sx, 0.07, sz, 8);
-}
-
 // 바깥: 보자르 양식 석조 도서관 — 화강암 밑단, 1층은 가로 홈 러스티케이션 + 아치 창(쐐기돌), 2층은 매끈한 석회암 + 붙은 기둥 사이 큰 아치 창(작은 난간),
 // 처마(치형) 위 다락 벽에 호두나무 간판(금 테·금 LIBRARY) + 양옆 빼곡한 책꽂이(거대한 입체 책), 꼭대기 코니스 + 지붕 난간·항아리.
 // 가운데는 코린트 기둥 넷 현관(받침대, 위 처마·난간) + 아치 청동 유리문(부채꼴 채광창), 양옆 청동 등.
@@ -257,7 +247,7 @@ const SIGN_SHELVES = []; // 간판 책꽂이(바깥 local): 거대한 입체 책
 function interior(g) {
   const seats = [], glows = [], rects = [], shelves = [];
   const warmLED = M('#ff9a48', { emissive: '#ff8a30', ei: 1.1 });
-  const warmGold = M('#c9a23a', { rough: 0.3, metal: 0.8 }), wood = M('#7a4e2c', { rough: 0.55, emissive: '#3a1c08', ei: 0.35 }), woodD = M('#4a2e19', { rough: 0.75, emissive: '#26120a', ei: 0.3 }), tan = M('#AE9765', { rough: 0.7 }), white = M('#ffffff', { rough: 0.55 });
+  const warmGold = M('#c9a23a', { rough: 0.3, metal: 0.8 }), wood = M('#7a4e2c', { rough: 0.55, emissive: '#3a1c08', ei: 0.35 }), woodD = M('#4a2e19', { rough: 0.75, emissive: '#26120a', ei: 0.3 }), tan = M('#AE9765', { rough: 0.7 });
   const floorM = new THREE.MeshStandardMaterial({ map: plankTex(), roughness: 0.55 });
   // 바닥·천장(들보)·벽 바탕
   const fl = plane(g, 2 * IW, D - 0.9, floorM, 0, 0.02, -D / 2); fl.rotation.x = -Math.PI / 2;

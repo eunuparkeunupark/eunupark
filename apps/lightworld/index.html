@@ -136,7 +136,7 @@
 <script type="module">
 // iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
-// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 lightworld_* 컬렉션(firebase/firestore.rules 의 lightworld 구역).
+// SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 lightworld_* 컬렉션(firebase/firestore.rules 의 lightworld 구역).
 // 로그인 안 했으면 손님(auth 서버 /api/guest 의 guest_* 커스텀 토큰, 안 되면 익명 로그인)으로 이름만 쳐서 입장.
 // *.eunupark.com 이 아닌 호스트(개발)는 같은 브라우저 탭끼리만 공유하는 데모(js/store-local.js).
 // apps/world/index.html 의 부팅을 옮긴 것.

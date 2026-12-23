@@ -18,7 +18,6 @@ export const aqLocal = (x, z) => ({ lx: x - AQ.x, lz: z - AQ.z });
 export const aqWorld = (lx, lz) => ({ x: AQ.x + lx, z: AQ.z + lz });
 const L2W = (x0, x1, z0, z1) => ({ x0: AQ.x + x0, x1: AQ.x + x1, z0: AQ.z + z0, z1: AQ.z + z1 });
 const BOX = L2W(-AQ.W, AQ.W, -AQ.D, 0);
-export const AQ_HALF = 17.5;
 const BZ = PARK.z1 + 24;
 // 공원 밖에서 걸을 수 있는 곳: 건물 앞면까지(울타리는 map.js 의 문 틈 있는 rects)
 export const CITY_WALK = { x0: -(BX - 0.6), x1: BX - 0.6, z0: -(BZ - 0.6), z1: BZ - 0.6 }; // 세계 z 로 이 안이면 건물 자리(city.js 가 이 줄을 비운다)
@@ -531,7 +530,6 @@ export function buildAquarium(statics, scene) {
 
   // ── 상태 ──
   let greetAt = 0, waveT = 0, k = 0, shown = true, lastSay = -1;
-  const v = new THREE.Vector3(), tmpL = new THREE.Vector3();
   const say = { fn: null };
   function staffSay(i) { lastSay = i ?? ((lastSay + 1 + Math.floor(Math.random() * (LINES.length - 1))) % LINES.length); say.fn?.('aq-staff', LINES[lastSay]); waveT = 2.5; }
   // 유리 앞에서 바라보는 곳: 바라보는 수조 이름 또는 직원

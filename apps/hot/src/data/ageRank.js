@@ -697,7 +697,3 @@ export async function rankTrendsByAudience(
   }))
 }
 
-/** @deprecated rankTrendsByAudience 사용 권장 */
-export async function rankTrendsByAge(trends, ageBand) {
-  return rankTrendsByAudience(trends, { ageBand, gender: 'ALL' })
-}

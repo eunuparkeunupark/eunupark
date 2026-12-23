@@ -116,7 +116,7 @@ function rectRoute(X, Z, s1, s2, dir) {
 
 export function createStreet({ scene, city, mobile }) {
   const { OX, OZ, IX, IZ } = STREET;
-  const doors = city.doors, shops = city.shops;
+  const doors = city.doors;
   for (const d of doors) if (d.rise) { d.rise.x0 = d.x; d.rise.z0 = d.z; }
   if (!doors.length) return { update() {} };
   // 횡단보도 4곳: 바깥 끝·안쪽 끝
@@ -139,14 +139,10 @@ export function createStreet({ scene, city, mobile }) {
     const exitDoor = (d) => { walk({ x: d.x, z: d.z }, d, 0.9); walk(stoop(d), d, 1.0); walk(laneOf(d).p); };
     const enterDoor = (d) => {
       walk(laneOf(d).p); walk(stoop(d)); walk({ x: d.x, z: d.z }, d, 0.9); walk(inner(d), d, 0.9);
-      if (d.shop) { // 가게 안: 진열대·카운터 앞을 들렀다 나온다
-        const k = 2 + Math.floor(r() * 2);
-        for (let i = 0; i < k; i++) { const q = d.spots[Math.floor(r() * d.spots.length)]; walk(q, null, 0.8); stay(3 + r() * 7, { face: Math.atan2(q.x - d.x, q.z - d.z) }); }
-        walk(inner(d), d, 0.8);
-      } else stay(8 + r() * 25, { hide: true });
+      stay(8 + r() * 25, { hide: true });
     };
     const home = doors[Math.floor(r() * doors.length)];
-    pos = inner(home); stay(r() * 40, { hide: !home.shop });
+    pos = inner(home); stay(r() * 40, { hide: true });
     exitDoor(home);
     let cur = home;
     const legs = 2 + Math.floor(r() * 3);
@@ -164,17 +160,15 @@ export function createStreet({ scene, city, mobile }) {
     }
     goOuter(laneOf(home).s); enterDoor(home);
     const P = Math.ceil((T + 5) / SIG_T) * SIG_T;
-    stay(P - T, { hide: !home.shop });
+    stay(P - T, { hide: true });
     return { segs, P };
   }
 
   const N = Q.people, people = [];
-  // 행인·점원은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
-  const clerks = [], todo = []; const wait = performance.now() + 2500; let slowN = 0;
+  // 행인은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
+  const todo = []; const wait = performance.now() + 2500; let slowN = 0;
   const addPerson = (i) => { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); };
   for (let i = 0; i < N; i++) todo.push(() => addPerson(i));
-  // 점원(PC): 카운터 뒤를 천천히 오간다
-  if (Q.clerks) shops.forEach((d, k) => todo.push(() => { const n = makeNPC(500 + k); scene.add(n.g); clerks.push({ ...n, d, k }); }));
   // 첫 행인을 바로 만들던 것(약 1초, 옷 SDF)은 없앴다: 재질만 미리 컴파일되도록 보이지 않는 삼각형 하나를 둔다
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -60, 0, 0.01, -60, 0, 0, -60, 0.01], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     const m = new THREE.Mesh(g, npcMat); m.castShadow = true; m.frustumCulled = false; scene.add(m); }
@@ -203,14 +197,6 @@ export function createStreet({ scene, city, mobile }) {
         if (nr !== p.near) { p.near = nr; for (const [hi, lo] of p.lods) { hi.visible = nr; lo.visible = !nr; } }
         p.phase += dt * 7 * (moving ? 1 : 0);
         stride(p.f, p.phase, moving, t + p.P);
-      }
-      for (const c of clerks) {
-        if (cam && cam.position.distanceToSquared(tmpV.set(c.d.clerk.x, 1, c.d.clerk.z)) > FAR * FAR) { c.g.visible = false; continue; } c.g.visible = true;
-        const u = Math.sin(now * 0.35 + c.k * 1.7), d = c.d, ax = Math.cos(d.ry), az = -Math.sin(d.ry);
-        c.g.position.set(d.clerk.x + ax * u * 0.7, 0.1, d.clerk.z + az * u * 0.7);
-        const mv = Math.abs(Math.cos(now * 0.35 + c.k * 1.7)) > 0.3;
-        c.g.rotation.y = mv ? Math.atan2(ax * Math.sign(Math.cos(now * 0.35 + c.k * 1.7)), az * Math.sign(Math.cos(now * 0.35 + c.k * 1.7))) : d.ry;
-        c.phase = (c.phase || 0) + dt * 5 * (mv ? 1 : 0); stride(c.f, c.phase, mv, t);
       }
       for (const d of doors) {
         if (!d.q0) d.q0 = d.leaf.quaternion.clone(); // 합치기(bake) 뒤의 월드 회전이 기준

@@ -18,7 +18,7 @@ const TABLE = {
   low: {
     dpr: pick(0.75, 0.6), aa: false, shadow: 0, shadowS: 0, soft: false, lambert: true, env: false,
     lamps: 0, flood: 0, lights: 0, view: pick(80, 60),
-    bikes: pick(8, 6), people: pick(6, 4), clerks: false, bugs: 0.2, fruit: pick(40, 30),
+    bikes: pick(8, 6), people: pick(6, 4), bugs: 0.2, fruit: pick(40, 30),
     fogNear: 35, fogFar: 82, far: 145, stars: 250, tex: 512, aniso: 1, engines: 2, post: false,
   },
   // 중: 그림자 2048·실제 빛 4개(lightpool.js 가 가까운 것을 고름)·130m 까지 그림
@@ -26,14 +26,14 @@ const TABLE = {
   mid: {
     dpr: pick(1.25, 1), aa: !touch, shadow: pick(2048, 0), shadowS: pick(30, 0), soft: !touch, lambert: touch, env: !touch,
     lamps: pick(4, 3), flood: pick(2, 1), lights: 2 + (touch ? 0 : 2), view: pick(130, 75),
-    bikes: pick(24, 10), people: pick(36, 10), clerks: !touch, bugs: touch ? 0.3 : 1, fruit: pick(200, 60),
+    bikes: pick(24, 10), people: pick(36, 10), bugs: touch ? 0.3 : 1, fruit: pick(200, 60),
     fogNear: 60, fogFar: pick(140, 95), far: pick(240, 170), stars: pick(900, 300), tex: pick(2048, 1024), aniso: pick(8, 4), engines: pick(6, 2), post: false,
   },
   // 상: 큰 부드러운 그림자·빛 8개·전부 그림 + 후처리(앰비언트 오클루전·블룸·색 보정·SMAA)·하늘 환경맵·물 반사
   high: {
     dpr: 2, aa: false, shadow: 4096, shadowS: pick(60, 40), soft: true, lambert: false, env: true,
     lamps: pick(8, 5), flood: pick(3, 2), lights: pick(8, 4), view: 0,
-    bikes: pick(24, 14), people: pick(36, 18), clerks: true, bugs: touch ? 0.5 : 1, fruit: pick(200, 120),
+    bikes: pick(24, 14), people: pick(36, 18), bugs: touch ? 0.5 : 1, fruit: pick(200, 120),
     fogNear: 120, fogFar: 420, far: 900, stars: 1400, tex: 2048, aniso: 16, engines: 6, post: true,
     ao: !touch, reflect: !touch, skyEnv: true,
   },

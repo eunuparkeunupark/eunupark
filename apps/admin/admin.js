@@ -106,7 +106,7 @@ $('csv').addEventListener('click', () => {
   const lines = [head.map(q).join(',')].concat(rows.filter(match).map((m) => [m.name, m.email, fmt(m.createdAt), fmt(m.lastLoginAt, true), m.loginCount, (m.services || []).join(' '), m.status || '', m.reason || ''].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }));
-  a.download = 'wae-members-' + fmt(new Date().toISOString()) + '.csv';
+  a.download = 'ep-members-' + fmt(new Date().toISOString()) + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
 });
 
@@ -152,8 +152,7 @@ async function apply(body) {
 
 // ================= Plan =================
 // 편집기(plan/)는 iframe. 상태는 Firestore wae_plan/main 에 저장한다(관리자만 읽고 쓰는 규칙).
-// 처음 열 때 저장된 게 없으면, 예전에 Memo 에 만들어 둔 "Wae" 트리 메모(users/{uid}/memos/wae-tree)를 가져온다.
-let fb = null, planUser = null, frameReady = false, planState = null, planLoaded = false, saveT = null;
+let fb = null, frameReady = false, planState = null, planLoaded = false, saveT = null;
 const frame = $('planFrame');
 
 async function fbInit() {
@@ -169,18 +168,14 @@ async function fbInit() {
   return fb;
 }
 async function loadPlan() {
-  const { db, uid } = await fbInit();
+  const { db } = await fbInit();
   const cur = await getDoc(doc(db, 'wae_plan', 'main'));
   if (cur.exists()) { try { return JSON.parse(cur.data().state); } catch {} }
-  try {   // 예전 Memo 의 Wae 트리 메모에서 이어받기
-    const old = await getDoc(doc(db, 'users', uid, 'memos', 'wae-tree'));
-    if (old.exists()) { const t = JSON.parse(old.data().tree || 'null'); if (t && t.tree) return t; }
-  } catch {}
   return null;
 }
 function sendInit() {
   if (!frameReady || !planLoaded) return;
-  frame.contentWindow.postMessage({ t: 'init', state: planState, title: 'Wae', tpl: 'wae' }, location.origin);
+  frame.contentWindow.postMessage({ t: 'init', state: planState }, location.origin);
   setTimeout(() => { if (planState) save(); }, 1500);   // 메인 태그 목록(pub)을 지금 표로 맞춰 둔다
 }
 async function openPlan() {

@@ -200,7 +200,6 @@ function strand(c, a, ctl, b, w, col) {
     c.lineWidth = Math.max(0.6, w * (1.15 - t * 0.75)); c.beginPath(); c.moveTo(prev.x, prev.y); c.lineTo(p.x, p.y); c.stroke(); prev = p;
   }
 }
-const along = (arr, u) => { const f = u * (arr.length - 1), i = Math.min(arr.length - 2, f | 0); return mix(arr[i], arr[i + 1], f - i); };
 
 function paintBeard() {
   const R = rng(7), m = canvas(), mc = m.getContext('2d');

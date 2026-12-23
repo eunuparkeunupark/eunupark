@@ -63,15 +63,3 @@ export function trackFrames(raw, v, bank, { gmax = 3.2, smooth = 14 } = {}) {
   return { T, U, R, roll: th };
 }
 
-// 검사: 레일(심장선에서 down 만큼 아래, 옆 side)의 접힘(뒤로 가는 칸)과 1m 당 최대 비틀림(도)
-export function checkFrames(raw, F, { down = 1.1, side = 0.62 } = {}) {
-  const n = raw.length, P = raw.map((p) => [p.x, p.y, p.z]);
-  let folds = 0, maxTw = 0, at = -1;
-  const firstFold = [];
-  for (const s of [-side, side]) {
-    const C = P.map((p, i) => addS(addS(p, F.U[i], -down), F.R[i], s));
-    for (let i = 0; i < n; i++) { const j = (i + 1) % n, d = sub(C[j], C[i]); if (dot(d, F.T[i]) <= 0.02 * len(sub(P[j], P[i]))) { folds++; if (firstFold.length < 5) firstFold.push(i); } }
-  }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n, L = Math.max(0.2, len(sub(P[j], P[i]))), a = Math.acos(Math.max(-1, Math.min(1, dot(F.U[i], F.U[j])))) * 180 / Math.PI / L; if (a > maxTw) { maxTw = a; at = i; } }
-  return { folds, firstFold, maxTw, at };
-}
