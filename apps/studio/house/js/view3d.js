@@ -1,13 +1,13 @@
 // House — 3D 보기. 도면(cm)을 미터 단위 three.js 장면으로 만든다: 평면 x → X, 평면 y → Z.
-// 마우스로 끌면 360도 돌려 보기(OrbitControls), 걷기 모드(WASD + 끌어서 둘러보기), 벽 토글(카메라 쪽 벽 숨기기).
+// Sky = 마우스로 끌면 360도 돌려 보기(OrbitControls), Eyes = 집 안 1인칭(S.walk: WASD + 마우스, 벽·가구에 막힘, 키 S.height), 벽 토글(카메라 쪽 벽 숨기기).
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { wallGeo, opensOf, openPos } from './plan.js';
 import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, M } from './catalog.js';
-import { centroid, cross, sub } from './util.js';
+import { area, centroid, cross, inPoly, segDist, sub } from './util.js';
 
-export function createView3D(host, { onPick } = {}) {
+export function createView3D(host, { onPick, onHeight, onLock } = {}) {
   const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
@@ -16,7 +16,8 @@ export function createView3D(host, { onPick } = {}) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#fafafa');
   const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.38;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xbfb7aa, 0.55));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xbfb7aa, 0.55); scene.add(hemi);
+  const indoor = (k) => { hemi.intensity = 0.55 + 1.25 * k; scene.environmentIntensity = 0.38 + 0.5 * k; }; // Eyes: 해가 안 드는 방 안도 환하게
   const sun = new THREE.DirectionalLight(0xfff3e2, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: '#dcd8d1', roughness: 1 }));
@@ -25,8 +26,10 @@ export function createView3D(host, { onPick } = {}) {
   const ctl = new OrbitControls(cam, R.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.09; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 1; ctl.maxDistance = 120; ctl.screenSpacePanning = false;
   let root = new THREE.Group(); scene.add(root);
   let walls = []; // { g, a, b } — 벽 토글용
+  let doors = [], ceil = null; // 여닫는 문, 천장(Eyes 에서만 보임)
+  const ceilMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.28 });
   let centre = new THREE.Vector3(), radius = 6, framed = false, plan = null;
-  const S = { wallsOn: true, walk: false, sel: null };
+  const S = { wallsOn: true, walk: false, sel: null, height: 170 };
 
   /* ---------- 장면 만들기 ---------- */
   const geos = [];
@@ -89,12 +92,18 @@ export function createView3D(host, { onPick } = {}) {
     plan = p;
     scene.remove(root); for (const g of geos.splice(0)) g.dispose();
     root.traverse((o) => { if (o.geometry && !geos.includes(o.geometry)) o.geometry.dispose(); });
-    root = new THREE.Group(); scene.add(root); walls = [];
+    root = new THREE.Group(); scene.add(root); walls = []; doors = [];
     // 바닥
     for (const r of p.rooms) {
       const geo = flat(r.pts, 0); const f = FLOORS[r.floor] || FLOORS.oak; const uv = geo.attributes.uv, pos = geo.attributes.position;
       for (let k = 0; k < uv.count; k++) uv.setXY(k, pos.getX(k) * 100 / f.cm, -pos.getZ(k) * 100 / f.cm);
       const m = new THREE.Mesh(keep(geo), floorMat(r.floor)); m.receiveShadow = true; m.userData = { kind: 'room', id: r.id }; root.add(m);
+    }
+    // 천장: 방을 두른 벽 높이에 아래만 보이는 면. 그림자를 드리우지 않아 방 안 빛은 그대로다. 낮은 벽만 있으면(발코니) 없음
+    ceil = new THREE.Group(); ceil.visible = S.walk; root.add(ceil);
+    for (const r of p.rooms) {
+      const h = Math.max(0, ...p.walls.filter((w) => { const m = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]; return r.pts.some((a, i) => segDist(m, a, r.pts[(i + 1) % r.pts.length]).d < 1); }).map((w) => w.z + w.h));
+      if (h >= 180) ceil.add(new THREE.Mesh(keep(flat(r.pts, h / 100, false)), ceilMat));
     }
     // 벽 + 문·창
     const G = wallGeo(p);
@@ -106,6 +115,7 @@ export function createView3D(host, { onPick } = {}) {
         const pos = openPos(p, o, G); if (!pos) continue;
         const m = buildOpening(o, info.w.t); m.position.set(pos.c[0] / 100, 0, pos.c[1] / 100); m.rotation.y = -Math.atan2(info.d[1], info.d[0]);
         m.traverse((x) => { x.userData = { kind: 'open', id: o.id }; }); g.add(m);
+        if (m.leaves?.length) doors.push({ x: pos.c[0] / 100, z: pos.c[1] / 100, r: o.w / 200 + 0.9, k: 0, leaves: m.leaves });
       }
       g.traverse((x) => { if (!x.userData.kind) x.userData = { kind: 'wall', id }; });
       root.add(g); walls.push({ g, a: info.w.a, b: info.w.b });
@@ -126,6 +136,7 @@ export function createView3D(host, { onPick } = {}) {
     const sc = sun.shadow.camera; sc.left = sc.bottom = -radius * 1.4; sc.right = sc.top = radius * 1.4; sc.near = 0.5; sc.far = radius * 6 + 20; sc.updateProjectionMatrix();
     ground.position.x = centre.x; ground.position.z = centre.z;
     if (!framed) frame();
+    if (S.walk) solids = solidsOf(p);
     markSel();
   }
   function frame() {
@@ -140,11 +151,12 @@ export function createView3D(host, { onPick } = {}) {
     if (!S.sel || S.sel.kind !== 'item') return;
     let obj = null; root.traverse((o) => { if (!obj && o.userData.kind === 'item' && o.userData.id === S.sel.id && o.parent === root) obj = o; });
     if (!obj) return;
-    selBox = new THREE.BoxHelper(obj, 0x007ae6); scene.add(selBox);
+    selBox = new THREE.BoxHelper(obj, 0x007ae6); selBox.visible = !S.walk; scene.add(selBox);
   }
 
   /* ---------- 벽 토글: 카메라와 집 가운데 사이를 막는 벽은 숨김 ---------- */
   function cutaway() {
+    if (ceil) ceil.visible = S.walk;
     const c = [cam.position.x * 100, cam.position.z * 100], t = [centre.x * 100, centre.z * 100];
     for (const w of walls) {
       if (S.wallsOn || S.walk) { w.g.visible = true; continue; }
@@ -153,27 +165,122 @@ export function createView3D(host, { onPick } = {}) {
     }
   }
 
-  /* ---------- 걷기 ---------- */
-  const keys = new Set(); let yaw = 0, pitch = 0;
-  function walk(on) {
-    S.walk = on; ctl.enabled = !on;
-    if (on) {
-      const ins = plan && plan.rooms.length ? centroid(plan.rooms[0].pts) : [centre.x * 100, centre.z * 100];
-      cam.position.set(ins[0] / 100, 1.6, ins[1] / 100); yaw = Math.atan2(centre.x - cam.position.x, centre.z - cam.position.z) + Math.PI; pitch = 0; cam.fov = 70;
-    } else { cam.fov = 45; frame(); }
-    cam.updateProjectionMatrix();
+  /* ---------- Eyes: 집 안에서 사람 눈으로 보기 ---------- */
+  // 키(cm)에서 눈높이(m): 정수리에서 11cm 아래
+  const eyeOf = (cm) => (cm - 11) / 100;
+  const BODY = 0.18; // 몸 반지름(m)
+  const keys = new Set(), vel = { x: 0, z: 0 }, stick = { x: 0, y: 0 }; let yaw = 0, pitch = 0, eye = eyeOf(170), solids = [], sky = null, tween = null;
+  // 부딪히는 것: 돌아간 직사각형 { x, z, ux, uz(가로 축), hw, hd }. 문 자리는 벽을 끊어 비운다
+  function solidsOf(p) {
+    const out = [], G = wallGeo(p), top = S.height / 100;
+    for (const [id, info] of G) {
+      const w = info.w, L = info.L, d = info.d, n = info.n, mid = (info.hl - info.hr) / 2;
+      if ((w.z || 0) / 100 >= top || (w.z || 0) + w.h <= 25) continue;
+      let parts = [[0, L]];
+      for (const o of opensOf(p, id)) {
+        if (o.kind !== 'door' || o.s > 25) continue;
+        const c = o.at * L; let u0 = c - o.w / 2 + 5; const u1 = c + o.w / 2 - 5; if (o.type === 'door_slide') u0 = c; // 미닫이는 한쪽만 열린다
+        parts = parts.flatMap(([s, e]) => u1 <= s || u0 >= e ? [[s, e]] : [[s, u0], [u1, e]].filter(([x, y]) => y > x));
+      }
+      for (const [s, e] of parts) { const u = (s + e) / 2; out.push({ x: (w.a[0] + d[0] * u + n[0] * mid) / 100, z: (w.a[1] + d[1] * u + n[1] * mid) / 100, ux: d[0], uz: d[1], hw: (e - s) / 200, hd: w.t / 200 }); }
+    }
+    for (const it of p.items) { // 깔개처럼 낮은 것과 머리 위에 있는 것은 지나간다
+      const z = it.z || 0; if (z + it.h <= 25 || z / 100 >= top || it.type === 'curtain') continue;
+      const r = it.r * Math.PI / 180; out.push({ x: it.x / 100, z: it.y / 100, ux: Math.cos(r), uz: Math.sin(r), hw: it.w / 200, hd: it.d / 200 });
+    }
+    return out;
   }
-  addEventListener('keydown', (e) => { if (S.walk && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) keys.add(e.code); });
-  addEventListener('keyup', (e) => keys.delete(e.code));
-  let drag = null;
-  R.domElement.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; });
-  R.domElement.addEventListener('pointermove', (e) => {
-    if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
-    if (S.walk && drag.moved) { yaw -= dx * 0.004; pitch = Math.max(-1.2, Math.min(1.2, pitch - dy * 0.004)); drag.x = e.clientX; drag.y = e.clientY; }
+  // 점에서 직사각형까지 거리(안이면 음수)와 밀어낼 방향
+  function gap(o, x, z) {
+    const dx = x - o.x, dz = z - o.z, u = dx * o.ux + dz * o.uz, v = -dx * o.uz + dz * o.ux;
+    const qx = Math.abs(u) - o.hw, qz = Math.abs(v) - o.hd, su = u < 0 ? -1 : 1, sv = v < 0 ? -1 : 1; let d, nu, nv;
+    if (qx > 0 && qz > 0) { d = Math.hypot(qx, qz); nu = su * qx / d; nv = sv * qz / d; } else if (qx > qz) { d = qx; nu = su; nv = 0; } else { d = qz; nu = 0; nv = sv; }
+    return { d, nx: nu * o.ux - nv * o.uz, nz: nu * o.uz + nv * o.ux };
+  }
+  const room = (x, z) => solids.reduce((m, o) => Math.min(m, gap(o, x, z).d), 9); // 가장 가까운 것까지
+  function step(x, z) { // 겹친 만큼 밀어내서 벽을 따라 미끄러지게. 좁은 틈이라 못 밀어내면 제자리
+    const x0 = cam.position.x, z0 = cam.position.z;
+    for (let i = 0; i < 4; i++) for (const o of solids) { const g = gap(o, x, z); if (g.d < BODY) { x += g.nx * (BODY - g.d); z += g.nz * (BODY - g.d); } }
+    if (room(x, z) < BODY - 0.02 && room(x, z) < room(x0, z0)) return;
+    cam.position.x = x; cam.position.z = z;
+  }
+  // 서는 자리: 보고 있던 방(없으면 가장 큰 방)에서 비어 있으면서 방이 넓게 보이는 곳, 방 가운데를 보고
+  function spawn() {
+    const t = [ctl.target.x * 100, ctl.target.z * 100], rs = plan ? plan.rooms : [];
+    const r = rs.find((q) => inPoly(t, q.pts)) || rs.slice().sort((p, q) => Math.abs(area(q.pts)) - Math.abs(area(p.pts)))[0];
+    if (!r) return { x: centre.x, z: centre.z + (plan && plan.walls.length ? radius + 1.5 : 0), yaw: 0 };
+    const c = centroid(r.pts), xs = r.pts.map((q) => q[0]), ys = r.pts.map((q) => q[1]); let best = null;
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 20) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 20) {
+      if (!inPoly([x, y], r.pts)) continue;
+      const g = room(x / 100, y / 100), v = Math.min(g, 0.4) * 100 + Math.min(g, 1) + Math.hypot(x - c[0], y - c[1]) / 100;
+      if (!best || v > best.v) best = { v, x: x / 100, z: y / 100 };
+    }
+    best ||= { x: c[0] / 100, z: c[1] / 100 };
+    return { x: best.x, z: best.z, yaw: Math.atan2(best.x - c[0] / 100, best.z - c[1] / 100) };
+  }
+  const lookQ = (p, y) => new THREE.Quaternion().setFromEuler(new THREE.Euler(p, y, 0, 'YXZ'));
+  const from = () => ({ p0: cam.position.clone(), q0: cam.quaternion.clone(), f0: cam.fov, t: 0 });
+  function walk(v, instant) {
+    if (S.walk === v) return;
+    keys.clear(); vel.x = vel.z = 0; stick.x = stick.y = 0; const tw = from();
+    if (v) {
+      if (!tween) sky = { p: cam.position.clone(), q: cam.quaternion.clone() }; // 돌아올 때 쓸 Sky 자리
+      S.walk = true; ctl.enabled = false; solids = plan ? solidsOf(plan) : [];
+      const s = spawn(); yaw = s.yaw; pitch = -0.06; eye = eyeOf(S.height);
+      Object.assign(tw, { p1: new THREE.Vector3(s.x, eye, s.z), q1: lookQ(pitch, yaw), f1: 70, down: true });
+    } else {
+      S.walk = false; unlock();
+      Object.assign(tw, { p1: sky.p, q1: sky.q, f1: 45, end: () => { ctl.enabled = true; } });
+    }
+    tween = tw; if (selBox) selBox.visible = !v; R.domElement.style.cursor = v ? 'crosshair' : '';
+    if (instant) endTween();
+  }
+  function endTween() { if (!tween) return; const w = tween; tween = null; cam.position.copy(w.p1); cam.quaternion.copy(w.q1); cam.fov = w.f1; indoor(w.f1 === 70 ? 1 : 0); cam.updateProjectionMatrix(); w.end?.(); }
+  // 내려갈 때는 옆으로 먼저, 올라갈 때는 위로 먼저 가서 벽을 뚫고 지나가지 않는다
+  const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  function runTween(dt) {
+    const w = tween; w.t += dt / 1.1; if (w.t >= 1) { endTween(); return; }
+    const side = ease(w.down ? w.t / 0.75 : (w.t - 0.25) / 0.75), up = ease(w.down ? (w.t - 0.25) / 0.75 : w.t / 0.75), e = ease(w.t);
+    cam.position.set(w.p0.x + (w.p1.x - w.p0.x) * side, w.p0.y + (w.p1.y - w.p0.y) * up, w.p0.z + (w.p1.z - w.p0.z) * side);
+    cam.quaternion.slerpQuaternions(w.q0, w.q1, e); cam.fov = w.f0 + (w.f1 - w.f0) * e; indoor((cam.fov - 45) / 25); cam.updateProjectionMatrix();
+  }
+  // 마우스: 화면에 붙잡아 두고(포인터 락) 움직이는 대로 고개를 돌린다. 못 붙잡는 브라우저·터치는 끌기
+  const locked = () => document.pointerLockElement === R.domElement;
+  let touch = false; addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true); // 터치로 눌렀으면 붙잡지 않는다(좌표가 0 이 된다)
+  function lock() { if (touch || locked() || !R.domElement.requestPointerLock) return; try { R.domElement.requestPointerLock()?.catch?.(() => {}); } catch {} }
+  function unlock() { if (locked()) document.exitPointerLock(); }
+  document.addEventListener('pointerlockchange', () => { if (locked() && !S.walk) document.exitPointerLock(); keys.clear(); onLock?.(locked()); });
+  const turn = (dx, dy, k) => { yaw -= dx * k; pitch = Math.max(-1.4, Math.min(1.4, pitch - dy * k)); };
+  addEventListener('keydown', (e) => {
+    if (!S.walk || e.ctrlKey || e.metaKey || e.altKey || /^(TEXTAREA|SELECT)$/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && (e.target.type !== 'range' || e.code.startsWith('Arrow'))) || document.querySelector('dialog[open]')) return;
+    keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault();
   });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  let drag = null; const touches = new Map(); // 터치: 왼쪽 절반은 걷기, 오른쪽 절반은 둘러보기
+  R.domElement.addEventListener('pointerdown', (e) => {
+    if (S.walk) {
+      if (e.pointerType === 'mouse') { if (!tween) lock(); }
+      const r = R.domElement.getBoundingClientRect(); try { R.domElement.setPointerCapture(e.pointerId); } catch {}
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, move: e.pointerType !== 'mouse' && e.clientX - r.left < r.width / 2 }); return;
+    }
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  R.domElement.addEventListener('pointermove', (e) => {
+    if (S.walk) {
+      if (tween) return;
+      if (locked()) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) turn(e.movementX, e.movementY, 0.0022); return; }
+      const t = touches.get(e.pointerId); if (!t) return;
+      if (t.move) { stick.x = Math.max(-1, Math.min(1, (e.clientX - t.x0) / 50)); stick.y = Math.max(-1, Math.min(1, (e.clientY - t.y0) / 50)); } else turn(e.clientX - t.x, e.clientY - t.y, 0.004);
+      t.x = e.clientX; t.y = e.clientY; return;
+    }
+    if (drag && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
+  });
+  const lift = (e) => { const t = touches.get(e.pointerId); if (t?.move) stick.x = stick.y = 0; touches.delete(e.pointerId); };
+  R.domElement.addEventListener('pointercancel', (e) => { lift(e); drag = null; });
   R.domElement.addEventListener('pointerup', (e) => {
-    if (drag && !drag.moved && onPick) {
+    lift(e);
+    if (!S.walk && drag && !drag.moved && onPick) {
       const r = R.domElement.getBoundingClientRect(); const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
       const hit = ray.intersectObjects(root.children, true).find((h) => h.object.visible && isVisible(h.object));
@@ -181,6 +288,24 @@ export function createView3D(host, { onPick } = {}) {
     }
     drag = null;
   });
+  let wheelT = 0;
+  R.domElement.addEventListener('wheel', (e) => { if (!S.walk) return; e.preventDefault(); const n = performance.now(); if (n - wheelT < 60 || !e.deltaY) return; wheelT = n; onHeight?.(S.height + (e.deltaY < 0 ? 5 : -5)); }, { passive: false });
+  function walkTick(dt) {
+    let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
+    let s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
+    const l = Math.max(1, Math.hypot(f, s)), sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1.6) / l, k = 1 - Math.exp(-dt * 12); f *= sp; s *= sp;
+    vel.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s - vel.x) * k; vel.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s - vel.z) * k;
+    if (Math.hypot(vel.x, vel.z) > 0.005) step(cam.position.x + vel.x * dt, cam.position.z + vel.z * dt);
+    eye += (eyeOf(S.height) - eye) * k; cam.position.y = eye; cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  }
+  // 문: Eyes 에서 가까이 가면 열리고 멀어지면 닫힌다
+  function swing(dt) {
+    for (const d of doors) {
+      const want = S.walk && !tween && Math.hypot(cam.position.x - d.x, cam.position.z - d.z) < d.r ? 1 : 0; if (d.k === want) continue;
+      d.k = want ? Math.min(1, d.k + dt * 2.2) : Math.max(0, d.k - dt * 2.2); const e = ease(d.k);
+      for (const [g, ax, v] of d.leaves) { if (ax === 'x') g.position.x = v * e; else g.rotation.y = v * e; }
+    }
+  }
   const isVisible = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
 
   /* ---------- 그리기 ---------- */
@@ -190,24 +315,20 @@ export function createView3D(host, { onPick } = {}) {
   function tick(now) {
     if (!on) return; requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (S.walk) {
-      const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-      const s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-      const sp = (keys.has('ShiftLeft') ? 3 : 1.6) * dt;
-      cam.position.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s) * sp; cam.position.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s) * sp;
-      cam.rotation.set(pitch, yaw, 0, 'YXZ');
-    } else ctl.update();
+    if (tween) runTween(dt); else if (S.walk) walkTick(dt); else ctl.update();
+    swing(dt);
     cutaway(); if (selBox) selBox.update();
     R.render(scene, cam);
   }
   return {
-    S, build, frame, walk,
+    S, cam, build, frame, walk, put(x, z, y) { cam.position.x = x; cam.position.z = z; yaw = y; pitch = 0; }, // put: 브라우저 테스트용
+    setHeight(cm) { S.height = cm; if (S.walk) { solids = solidsOf(plan); if (tween) tween.p1.y = eyeOf(cm); } }, lock, locked, touching: () => touch,
     show(v) { on = v; if (v) { size(); last = performance.now(); requestAnimationFrame(tick); } },
     setWalls(v) { S.wallsOn = v; },
     select(sel) { S.sel = sel; markSel(); },
     shot() { R.render(scene, cam); return R.domElement.toDataURL('image/png'); },
     view(kind) { // 위·앞·옆에서 보기
-      const d = radius * 1.9 + 2; ctl.target.copy(centre).setY(0.6);
+      walk(false, true); endTween(); const d = radius * 1.9 + 2; ctl.target.copy(centre).setY(0.6);
       if (kind === 'top') cam.position.set(centre.x, d * 1.4, centre.z + 0.01);
       else if (kind === 'front') cam.position.set(centre.x, d * 0.45, centre.z + d * 1.1);
       else cam.position.set(centre.x + d * 0.55, d * 0.85, centre.z + d * 0.8);

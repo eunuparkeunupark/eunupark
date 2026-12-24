@@ -409,19 +409,21 @@ function doorModel(g, o, t) {
   for (const s of [-1, 1]) bx(g, fr, fw, h, t + 0.02, s * (w / 2 - fw / 2), h / 2, 0);
   bx(g, fr, w, fw, t + 0.02, 0, h - fw / 2, 0);
   if (o.type === 'door_open') return;
-  const leaf = M(o.c || '#efece6', { r: 0.55 }), sw = o.flip ? -1 : 1, hs = o.hinge ? -1 : 1;
+  const leaf = M(o.c || '#efece6', { r: 0.55 }), sw = o.flip ? -1 : 1, hs = o.hinge ? 1 : -1; // 경첩은 기본이 벽 시작 쪽(2D 도면과 같다)
   const inner = w - fw * 2;
+  g.leaves = []; // 걷기(Eyes)에서 여는 문짝 [그룹, 'ry'|'x', 다 열린 값]
   if (o.type === 'door_slide') {
     const gl = glass(), ff = M('#2e2e30', { r: 0.4, m: 0.5 });
-    for (const [x, z] of [[-inner / 4, -0.02], [inner / 4, 0.02]]) { bx(g, gl, inner / 2, h - fw - 0.04, 0.012, x, (h - fw) / 2, z).castShadow = false; for (const s of [-1, 1]) bx(g, ff, 0.035, h - fw, 0.03, x + s * (inner / 4 - 0.017), (h - fw) / 2, z); bx(g, ff, inner / 2, 0.035, 0.03, x, h - fw - 0.017, z); bx(g, ff, inner / 2, 0.035, 0.03, x, 0.017, z); }
+    for (const [x, z] of [[-inner / 4, -0.02], [inner / 4, 0.02]]) { const p = new THREE.Group(); g.add(p); if (x > 0) g.leaves.push([p, 'x', -inner / 2 + 0.03]); bx(p, gl, inner / 2, h - fw - 0.04, 0.012, x, (h - fw) / 2, z).castShadow = false; for (const s of [-1, 1]) bx(p, ff, 0.035, h - fw, 0.03, x + s * (inner / 4 - 0.017), (h - fw) / 2, z); bx(p, ff, inner / 2, 0.035, 0.03, x, h - fw - 0.017, z); bx(p, ff, inner / 2, 0.035, 0.03, x, 0.017, z); }
     return;
   }
   const leaves = o.type === 'door_double' ? [[-inner / 4, inner / 2, -1], [inner / 4, inner / 2, 1]] : [[0, inner, hs]];
   for (const [x, lw, hh] of leaves) {
-    const L = bx(g, leaf, lw - 0.006, h - fw - 0.01, 0.04, x, (h - fw) / 2, 0);
-    for (const yy of [0.3, 0.65]) bx(g, M(shade(o.c || '#efece6', -0.04), { r: 0.55 }), lw * 0.7, (h - fw) * 0.28, 0.006, x, (h - fw) * yy, sw * 0.022);
-    const hx = x - hh * (lw / 2 - 0.07);
-    for (const s of [-1, 1]) { cy(g, metal('#b9b4ab'), 0.025, 0.025, 0.01, hx, 1.0, s * 0.026, 16).rotation.x = Math.PI / 2; bx(g, metal('#b9b4ab'), 0.12, 0.018, 0.018, hx + hh * 0.05, 1.0, s * 0.045); }
+    const px = x + hh * lw / 2, p = new THREE.Group(); p.position.x = px; g.add(p); g.leaves.push([p, 'ry', hh * sw * 1.5]);
+    const L = bx(p, leaf, lw - 0.006, h - fw - 0.01, 0.04, x - px, (h - fw) / 2, 0);
+    for (const yy of [0.3, 0.65]) bx(p, M(shade(o.c || '#efece6', -0.04), { r: 0.55 }), lw * 0.7, (h - fw) * 0.28, 0.006, x - px, (h - fw) * yy, sw * 0.022);
+    const hx = x - px - hh * (lw / 2 - 0.07);
+    for (const s of [-1, 1]) { cy(p, metal('#b9b4ab'), 0.025, 0.025, 0.01, hx, 1.0, s * 0.026, 16).rotation.x = Math.PI / 2; bx(p, metal('#b9b4ab'), 0.12, 0.018, 0.018, hx + hh * 0.05, 1.0, s * 0.045); }
     L.castShadow = true;
   }
 }
