@@ -65,11 +65,14 @@ jobs:
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
             [auth]=auth [connect]=whyconnect [games]=whygames [studio]=studio [fitness]=fitness [group]=group [chill]=chill [world]=world [tbh]=tbh
-            [services]=why [admin]=admin [hot]=whyhot [invest]=whyinvest [memo]=whymemo [home]=whypin [study]=whystudy
+            [home]=home [admin]=admin [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=pin [study]=whystudy
           )
           # 프로젝트 이름이 바뀌어도 찾을 수 있게, 팀의 프로젝트 목록에서 Root Directory(apps/<app>)로 먼저 찾는다
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
             "https://api.vercel.com/v10/projects?teamId=$VERCEL_ORG_ID&limit=100" > /tmp/projects.json || echo '{"projects":[]}' > /tmp/projects.json
+          # 이름을 서로 바꾼 적이 있는 앱(home=메인, pin=북마크)은 프로젝트 ID 로 고정한다: Root Directory 가 아직 옛 값이면
+          # 메인이 pin 프로젝트에(또는 거꾸로) 올라가므로, 찾은 프로젝트가 이 ID 가 아니면 배포하지 않는다.
+          declare -A PINNED=( [home]=prj_fzi7qzWeC4FPi8JPDOjmKbUeChtZ [pin]=prj_w3YrhdTckZ5y6iA2witHxbCHILyM )
           failed=""
           for app in $APPS; do
             # 지워지거나 이름이 바뀐 폴더(예: 옛 apps/daily)는 배포하지 않는다
@@ -85,6 +88,10 @@ jobs:
               fi
             fi
             id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' /tmp/projects.json)
+            if [ -n "${PINNED[$app]:-}" ] && [ "$id" != "${PINNED[$app]}" ]; then
+              echo "::error::apps/$app 은 Vercel 프로젝트 ${PROJECT[$app]} 에만 배포한다. 그 프로젝트의 Root Directory 를 apps/$app 으로 바꾼 뒤 다시 실행하세요."
+              failed="$failed $app"; continue
+            fi
             if [ -n "$id" ]; then name=$(jq -r --arg i "$id" '.projects[] | select(.id == $i) | .name' /tmp/projects.json); fi
             if [ -z "$id" ] && [ -n "$name" ]; then
               id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \

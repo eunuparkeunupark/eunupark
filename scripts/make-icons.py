@@ -24,7 +24,7 @@ FONT = os.path.join(ROOT, 'scripts/fonts/Montserrat-Black.woff2')
 
 # 앱: (아이콘을 둘 폴더, 첫 글자, 앱 색)
 APPS = {
-    'services': ('apps/services', 'E', '#000000'),
+    'home': ('apps/home', 'E', '#000000'),
     'auth': ('apps/auth/public', 'E', '#000000'),
     'admin': ('apps/admin', 'A', '#000000'),
     'memo': ('apps/memo', 'M', '#679acc'),
@@ -46,7 +46,7 @@ APPS = {
     'tbh': ('apps/tbh', 'T', '#7a4a1e'),
     'world': ('apps/world', 'W', '#6AA84F'),
     'lightworld': ('apps/lightworld', 'L', '#9E9E9E'),
-    'home': ('apps/home/public', 'H', '#ef7b45'),
+    'pin': ('apps/pin/public', 'P', '#ef7b45'),
 }
 
 font = TTFont(FONT)
