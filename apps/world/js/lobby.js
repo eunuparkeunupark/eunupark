@@ -3,20 +3,24 @@
 // 이름·꾸미기는 이 브라우저에 남긴다(localStorage epw.name / epw.look).
 import * as THREE from 'three';
 import { tick as dayTick } from './daytime.js';
-import { envScale } from './gfx.js';
+import { envScale, drainLazy } from './gfx.js';
 import { windowsLit } from './facade.js';
 import { encode, decode, normLook } from './look.js';
 import { createLookUI } from './lookui.js';
+import { liveTracker } from './net.js';
 
 const KN = 'epw.name', KL = 'epw.look', KM = 'epw.mic';
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 export const savedLook = () => decode(ls.get(KL));
 // 마이크: 처음부터 켠 상태(끈 적이 있으면 그대로 끔)
-export const micPref = () => ls.get(KM) !== '0';
+// 처음엔 PC 는 마이크 켬, 휴대폰·태블릿은 끔(마이크를 열면 OS 가 통화 소리 모드로 바꿔 볼륨이 통화 볼륨이 됨). 한 번 고르면 그 값
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const micPref = () => { const v = ls.get(KM); return v == null || v === '' ? !TOUCH : v !== '0'; };
 export const setMicPref = (on) => ls.set(KM, on ? '1' : '0');
 export const savedName = () => { const n = (ls.get(KN) || '').trim(); return n ? n.slice(0, 16) : null; };
 
-export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city, street, me, resize, hands, store, drawPeople, sound }) {
+export function runLobby(A) {
+  const { renderer, scene, camera, gfx, mine, map, water, me, resize, hands, store, drawPeople, sound, prep } = A; // A.city·A.street 는 로비 동안 지어진다(main.js jobs): 그때그때 읽음
   const root = document.getElementById('lobby');
   const de = document.documentElement;
   if (!root || /[?&]enter\b/.test(location.search)) return Promise.resolve();
@@ -27,12 +31,17 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const pEl = document.getElementById('people');
   let unPlayers = null;
   if (store && drawPeople) {
-    unPlayers = store.players((rows) => {
-      const now = Date.now();
-      const list = rows.filter((r) => r.id !== me.uid && !r.iv && (r.ts || 0) > now - 35000).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
+    const live = liveTracker();
+    let last = [];
+    const paint = (rows) => {
+      last = rows;
+      const alive = live(rows);
+      const list = rows.filter((r) => r.id !== me.uid && !r.iv && alive(r)).map((r) => ({ uid: r.id, name: r.name || 'Guest', look: r.look })).sort((a, b) => a.name.localeCompare(b.name));
       pEl.dataset.n = String(list.length);
       drawPeople(list, false);
-    });
+    };
+    const un = store.players(paint), tick = setInterval(() => paint(last), 5000);
+    unPlayers = () => { clearInterval(tick); un && un(); };
   }
   // 마이크(기본 켬): 켜져 있으면 지금 권한을 받아 둔다. 입장하면 main.js 가 이 값대로 켠다
   const micBtn = document.getElementById('mic');
@@ -42,6 +51,15 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
   const onMicClick = (e) => { e.preventDefault(); toggleMic(); };
   micBtn.addEventListener('click', onMicClick); paintMic();
   if (micPref()) askMic();
+  // 전체화면: 로비가 뜨자마자 시도하고(브라우저가 사용자 입력 없이는 막으므로) 로비의 첫 클릭·터치·키에서 한 번 더
+  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
+  const goFs = () => {
+    if (!fsReq || document.fullscreenElement || document.webkitFullscreenElement) return;
+    try { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } catch {}
+  };
+  const onFirst = () => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); goFs(); };
+  addEventListener('pointerdown', onFirst, true); addEventListener('keydown', onFirst, true);
+  goFs();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
   nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
   let look = { ...mine.look };
@@ -72,6 +90,8 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
     function go() {
       if (done) return;
       const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
+      // 손님(로그인 안 함)은 이름을 써야 들어감
+      if (!n && me.guest) { nameIn.focus(); nameIn.classList.remove('need'); void nameIn.offsetWidth; nameIn.classList.add('need'); return; }
       if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
       ls.set(KL, encode(look));
       done = true;
@@ -86,12 +106,18 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
     };
     addEventListener('keydown', onKey);
 
+    let skip = 0;
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      if (done) {
+      // 입장을 눌렀는데 꼭 필요한 것을 아직 짓는 중(main.js coreP): 버튼에 진행률을 보이며 기다린다
+      if (done && prep && !prep.done) {
+        const b = root.querySelector('#lbGo'); b.disabled = true; b.textContent = `준비 중 ${Math.round(prep.p * 100)}%`;
+        prep.hurry = true; if ((skip = (skip + 1) % 4)) { requestAnimationFrame(frame); return; } // 기다리는 동안은 배경을 네 번에 한 번만 그리고 짓기에 힘을 쓴다
+      } else if (done) {
         canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointermove', onMove); removeEventListener('pointerup', onUp); removeEventListener('keydown', onKey);
         micBtn.removeEventListener('click', onMicClick); if (unPlayers) try { unPlayers(); } catch {}
         delete pEl.dataset.n;
+        removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true);
         root.hidden = true; de.classList.remove('lobby'); camera.clearViewOffset(); resize(); mine.label.style.display = '';
         resolve(); return;
       }
@@ -108,11 +134,12 @@ export function runLobby({ renderer, scene, camera, gfx, mine, map, water, city,
       mine.update(dt, { moving: false, sit: false, y: 0, hit: 0, level: 0, pose: null, pitch: 0 });
       const N = dayTick();
       gfx.setTime(N.h);
-      if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); city.carNight(N.lamp); }
+      if (Math.abs((envK ?? -1) - N.night) > 0.03) { envK = N.night; envScale(scene, 1 - N.night * 0.8); windowsLit(N.lamp); A.city?.carNight(N.lamp); }
       map.night(N, ax, az, t);
       map.update(t, dt, [{ x: ax, z: az }]);
       gfx.follow(ax, az - 4); gfx.sky(camera);
-      water.update(dt, camera); city.update(t, dt); street.update(t, dt, camera);
+      water.update(dt, camera); A.city?.update(t, dt); A.street?.update(t, dt, camera);
+      if (prep?.done && !editing) drainLazy(3, renderer); // 공원을 다 지었으면 로비에 있는 동안 건물 안 텍스처를 미리 그려 올린다(들어간 뒤 끊기지 않게)
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
     }

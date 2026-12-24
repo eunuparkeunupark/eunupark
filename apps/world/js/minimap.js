@@ -8,15 +8,15 @@ import * as THREE from 'three';
 import { CONCERT } from './concert.js';
 
 const MOB = navigator.maxTouchPoints > 0;
-const PPM = MOB ? 3 : 6;   // 바탕 캔버스: 1m = PPM px
+const PPM = MOB ? 3 : 5;   // 바탕 캔버스: 1m = PPM px
 const VIEW_M = 32;         // 미니맵 반지름(m)
 const KEY = 'epw.map';
 
-export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, onBig = null, isAdmin = null, onTeleport = null }) {
-  const park = map.park, EX = 196, EZ = 150; // 그릴 범위(울타리 밖 건물까지)
-  const bg = document.createElement('canvas'); bg.width = EX * 2 * PPM; bg.height = EZ * 2 * PPM;
+export function createMinimap({ root, btn, map, extra = [], renderer = null, scene = null, labels = [], streamer = null, ready = () => true, onBig = null, isAdmin = null, onTeleport = null }) {
+  const park = map.park, X0 = -200, X1 = 200, Z0 = -205, Z1 = 380; // 그릴 범위(북쪽 건물 줄 ~ 남쪽 놀이공원 끝)
+  const bg = document.createElement('canvas'); bg.width = (X1 - X0) * PPM; bg.height = (Z1 - Z0) * PPM;
   const b = bg.getContext('2d');
-  const X = (x) => (x + EX) * PPM, Z = (z) => (z + EZ) * PPM;
+  const X = (x) => (x - X0) * PPM, Z = (z) => (z - Z0) * PPM;
   // 건물 → 인도 → 차도 → 인도 → 공원
   b.fillStyle = '#c9bfb2'; b.fillRect(0, 0, bg.width, bg.height);
   const band = (m, c) => { b.fillStyle = c; b.fillRect(X(park.x0 - m), Z(park.z0 - m), (park.x1 - park.x0 + 2 * m) * PPM, (park.z1 - park.z0 + 2 * m) * PPM); };
@@ -57,7 +57,8 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     let pr = null;
     const W = bg.width, H = bg.height, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
     rt.texture.colorSpace = THREE.SRGBColorSpace; // 이게 없으면 선형 값을 그대로 읽어 지도 전체가 어둡게 나온다
-    const cam = new THREE.OrthographicCamera(-EX, EX, EZ, -EZ, 1, 400); cam.position.set(0, 200, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    const hx = (X1 - X0) / 2, hz = (Z1 - Z0) / 2, mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
+    const cam = new THREE.OrthographicCamera(-hx, hx, hz, -hz, 1, 400); cam.position.set(mx, 200, mz); cam.up.set(0, 0, -1); cam.lookAt(mx, 0, mz); cam.updateMatrixWorld();
     const saved = [];
     streamer?.all(true); // 칸 스트리밍으로 꺼 둔 먼 칸도 사진에는 다 나오게
     for (const o of scene.children) {
@@ -110,33 +111,35 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
 
   // 둥근 지도 한 장: 내가 가운데, 보는 방향이 위(미니맵과 전체 지도가 같은 그림, 전체 지도는 반지름만 크게)
   // c 의 원점이 원의 왼쪽 위, R = 반지름(px), viewM = 반지름(m). 더블클릭 → 세계 좌표 역변환용으로 xf 에 남긴다
-  function drawRound(c, R, me, fx, fz, people, viewM, dpr, xf) {
+  function drawRound(c, R, me, fx, fz, people, viewM, dpr, xf, ctr) {
+    const o = ctr || me; // 지도의 가운데(큰 지도는 공원 가운데, 작은 지도는 나)
     const s = R / (viewM * PPM), rot = -Math.PI / 2 - Math.atan2(fz, fx), U = Math.min(R, 110 * dpr); // U: 글자·얼굴 크기 기준(큰 지도에서 너무 커지지 않게)
     c.save(); c.beginPath(); c.arc(R, R, R, 0, Math.PI * 2); c.clip();
     c.fillStyle = '#c9bfb2'; c.fillRect(0, 0, 2 * R, 2 * R);
-    c.translate(R, R); c.rotate(rot); c.scale(s, s); c.translate(-X(me.x), -Z(me.z));
+    c.translate(R, R); c.rotate(rot); c.scale(s, s); c.translate(-X(o.x), -Z(o.z));
     c.drawImage(bg, 0, 0);
     c.restore();
-    { const g = c.createRadialGradient(R, R, 0, R, R, R * 0.75); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      const fr0 = Math.min(R * 0.75, U * 1.6); c.beginPath(); c.moveTo(R, R); c.arc(R, R, fr0, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fillStyle = g; c.fill(); }
     const cs = Math.cos(rot), sn = Math.sin(rot), k = R / viewM, fr = Math.max(7 * dpr, U * 0.085);
-    if (xf) Object.assign(xf, { R, k, cs, sn, mx: me.x, mz: me.z });
+    let MX = R, MY = R; { const dx = me.x - o.x, dz = me.z - o.z; let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr * 2.4; if (d > lim) { x *= lim / d; y *= lim / d; } MX = R + x; MY = R + y; }
+    { const g = c.createRadialGradient(MX, MY, 0, MX, MY, R * 0.75); g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      const fr0 = Math.min(R * 0.75, U * 1.6); c.beginPath(); c.moveTo(MX, MY); c.arc(MX, MY, fr0, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); c.closePath(); c.fillStyle = g; c.fill(); }
+    if (xf) Object.assign(xf, { R, k, cs, sn, mx: o.x, mz: o.z });
     c.font = `700 ${Math.max(9, U * 0.085)}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const l of labels) {
-      const dx = l.x - me.x, dz = l.z - me.z, x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k;
+      const dx = l.x - o.x, dz = l.z - o.z, x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k;
       if (Math.hypot(x, y) > R * 0.86) continue;
       c.lineWidth = 3 * dpr; c.strokeStyle = 'rgba(255,255,255,.9)'; c.strokeText(l.n, R + x, R + y); c.fillStyle = '#1d2024'; c.fillText(l.n, R + x, R + y);
     }
     const pts = people.map((p) => {
-      const dx = p.x - me.x, dz = p.z - me.z;
+      const dx = p.x - o.x, dz = p.z - o.z;
       let x = (dx * cs - dz * sn) * k, y = (dx * sn + dz * cs) * k; const d = Math.hypot(x, y), lim = R - fr - 3, out = d > lim;
       if (out) { x *= lim / d; y *= lim / d; }
       return { p, x: R + x, y: R + y, d, r: out ? fr * 0.7 : fr, out };
     }).sort((a, b) => b.d - a.d);
     for (const q of pts) drawHead(c, q.x, q.y, q.r, q.p.look, q.p.uid, q.p.party ? { ring: PARTY_RING, ringW: Math.max(2.5, q.r * 0.24) } : {});
-    c.beginPath(); c.moveTo(R, R - fr * 2.1); c.lineTo(R - fr * 0.7, R - fr * 1.2); c.lineTo(R + fr * 0.7, R - fr * 1.2); c.closePath(); c.fillStyle = '#fff'; c.fill();
-    drawHead(c, R, R, fr * 1.1, me.look, me.uid, { ring: '#ffffff' });
-    const fs = Math.max(9, Math.round(U * 0.072)), boxes = [{ x0: R - fr * 1.2, y0: R - fr * 2.2, x1: R + fr * 1.2, y1: R + fr * 1.2 }];
+    c.beginPath(); c.moveTo(MX, MY - fr * 2.1); c.lineTo(MX - fr * 0.7, MY - fr * 1.2); c.lineTo(MX + fr * 0.7, MY - fr * 1.2); c.closePath(); c.fillStyle = '#fff'; c.fill();
+    drawHead(c, MX, MY, fr * 1.1, me.look, me.uid, { ring: '#ffffff' });
+    const fs = Math.max(9, Math.round(U * 0.072)), boxes = [{ x0: MX - fr * 1.2, y0: MY - fr * 2.2, x1: MX + fr * 1.2, y1: MY + fr * 1.2 }];
     for (const q of pts) boxes.push({ x0: q.x - q.r, y0: q.y - q.r, x1: q.x + q.r, y1: q.y + q.r });
     c.font = `700 ${fs}px Inter,'Asta Sans',system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
     const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
@@ -158,7 +161,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     c.fillStyle = '#fff'; c.font = `800 ${Math.round(nr * 1.2)}px Inter,system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 0.5);
   }
   // 전체 지도: 화면 가운데 큰 원, 반지름 bigM(m)(휠로 60~200)
-  let bigM = 120;
+  let bigM = 160; const BIG_C = { x: 0, z: 0 }; // 큰 지도는 공원 가운데 고정(방향만 내가 보는 쪽이 위)
   const bigXf = {}, smallXf = {};
   function drawBig(me, fx, fz, people) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(bcv.clientWidth * dpr), H = Math.round(bcv.clientHeight * dpr);
@@ -167,10 +170,10 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     const R = Math.floor(Math.min(W, H) / 2) - 4 * dpr;
     bc.setTransform(1, 0, 0, 1, 0, 0); bc.clearRect(0, 0, W, H);
     bc.translate(W / 2 - R, H / 2 - R);
-    drawRound(bc, R, me, fx, fz, people, bigM, dpr, bigXf); bigXf.ox = (W / 2 - R) / dpr; bigXf.oy = (H / 2 - R) / dpr; bigXf.dpr = dpr;
+    drawRound(bc, R, me, fx, fz, people, bigM, dpr, bigXf, BIG_C); bigXf.ox = (W / 2 - R) / dpr; bigXf.oy = (H / 2 - R) / dpr; bigXf.dpr = dpr;
     bc.lineWidth = 3 * dpr; bc.strokeStyle = 'rgba(255,255,255,.92)'; bc.beginPath(); bc.arc(R, R, R, 0, Math.PI * 2); bc.stroke();
   }
-  bcv.addEventListener('wheel', (e) => { e.preventDefault(); bigM = Math.max(60, Math.min(200, bigM * Math.exp(e.deltaY * 0.0012))); lastBig = 0; }, { passive: false });
+  bcv.addEventListener('wheel', (e) => { e.preventDefault(); bigM = Math.max(60, Math.min(320, bigM * Math.exp(e.deltaY * 0.0012))); lastBig = 0; }, { passive: false });
   // 관리자: 지도 더블클릭 = 그 자리로 순간이동
   const toWorld = (xf, px, py) => { if (!xf.k) return null; const x = px - xf.R, y = py - xf.R; if (Math.hypot(x, y) > xf.R) return null; return { x: xf.mx + (x * xf.cs + y * xf.sn) / xf.k, z: xf.mz + (-x * xf.sn + y * xf.cs) / xf.k }; };
   bcv.addEventListener('dblclick', (e) => { if (!isAdmin?.() || !onTeleport) return; const r = bcv.getBoundingClientRect(), d = bigXf.dpr || 1; const w = toWorld(bigXf, (e.clientX - r.left - bigXf.ox) * d, (e.clientY - r.top - bigXf.oy) * d); if (w) { e.preventDefault(); onTeleport(w.x, w.z); lastBig = 0; } });
@@ -191,7 +194,7 @@ export function createMinimap({ root, btn, map, extra = [], renderer = null, sce
     update(now, me, fx, fz, people) {
       if (!mode || now - last < 100) return; last = now;
       // 3D 가 다 들어선 뒤 한 번, 늦게 읽힌 텍스처를 위해 한 번 더
-      if ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000)) { shots++; shoot(); }
+      if (ready() && ((shots === 0 && now - born > 1500) || (shots === 1 && now - born > 9000))) { shots++; shoot(); }
       if (mode === 2) { if (now - lastBig > 190) { lastBig = now; drawBig(me, fx, fz, people); } return; }
       const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr);
       if (!W) return;

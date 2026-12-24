@@ -7,7 +7,8 @@ import { NOW } from './daytime.js';
 import { makeFolk, stride } from './v/folk.js';
 import { dress } from './look.js';
 import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
-import { rng } from './gfx.js';
+import { rng, simplify } from './gfx.js';
+import { cachedGeo, hasGeo } from './geocache.js';
 import { STREET, SIG_T } from './city.js';
 
 const S = 2.0;
@@ -37,19 +38,27 @@ const NPC_LOOKS = [
   { hs: 8, hc: 4, fr: 1, ln: 1, top: 7, tc: 2, bot: 1, bc: 6 },
 ];
 // Folk 에 옷을 입히고 부위별(몸·팔·발)로 합친 가벼운 사람: 메시 5개(색은 정점 색으로, 머리 명암 같은 원래 정점 색은 곱함)
+// 행인은 멀리서 보는 사람이라 합친 메시를 칸 묶기로 줄인다(약 1/8). 같은 코디끼리는 줄인 메시를 같이 쓴다
+const NPC_GEO = new Map(), NPC_CELL = 0.014, NEAR_NPC = 16;
+// 코디 하나를 처음 만들 때 옷 SDF 메시를 짓느라 수십~수백 ms 멈춘다: 휴대폰은 코디 8가지만 돌려 쓴다
+const NPC_KINDS = 8; // PC 도 8가지(예전 19): 첫 방문에 코디마다 옷 메시를 짓는 멈춤이 줄어든다
 function makeNPC(seed) {
-  const h = Math.imul(seed + 7, 2654435761) >>> 0, look = NPC_LOOKS[h % NPC_LOOKS.length];
+  const h = Math.imul(seed + 7, 2654435761) >>> 0, li = h % NPC_KINDS, look = NPC_LOOKS[li];
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
   f.head.position.y = 0.62;
   for (const [arm, sd] of [[f.armL, -1], [f.armR, 1]]) { arm.position.x = sd * 0.11; arm.children[0].position.set(sd * 0.035, -0.15, 0.07); }
-  dress(f, look);
+  // 같은 코디를 이미 만들었거나 줄인 메시가 저장돼 있으면 옷 메시를 짓지 않는다(코디마다 휴대폰에서 1초 가까이)
+  const ready = ['b', 'l', 'r'].every((ck) => NPC_GEO.has(li + ':' + ck) || (Q.touch && hasGeo('npc:' + JSON.stringify(look) + ':' + ck + ':lo')));
+  if (!ready) dress(f, look);
   f.root.updateMatrixWorld(true);
-  const bake = (part, skip) => {
+  const bake = (part, skip, ck) => {
+    let cached = NPC_GEO.get(li + ':' + ck);
+    if (!cached && ready) { const lo = cachedGeo('npc:' + JSON.stringify(look) + ':' + ck + ':lo', () => new THREE.BufferGeometry()); cached = { full: lo, lo }; }
     const inv = new THREE.Matrix4().copy(part.matrixWorld).invert(), list = [], drop = [];
     part.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh) return;
       for (let p = o; p && p !== part; p = p.parent) if (skip.includes(p) || !p.visible) return;
-      if (!o.visible) { drop.push(o); return; }
+      if (!o.visible || cached) { drop.push(o); return; }
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       const vc = o.material.vertexColors && g.attributes.color ? g.attributes.color : null;
       for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
@@ -60,9 +69,17 @@ function makeNPC(seed) {
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); list.push(g); drop.push(o);
     });
     for (const o of drop) o.parent.remove(o);
-    if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), npcMat); m.castShadow = true; part.add(m); }
+    // 가까이(NEAR_NPC m 안)는 줄이지 않은 메시, 멀리는 칸 묶기로 줄인 메시(얇은 옷 앞뒤 면이 한 점으로 모여 얼룩지던 것을 가까이서는 안 보이게)
+    // 합친 메시·줄인 메시도 브라우저에 저장(geocache.js): 다음 방문엔 합치기·줄이기 없이(키에 코디를 넣어 NPC_LOOKS 가 바뀌어도 안전)
+    const gk = 'npc:' + JSON.stringify(look) + ':' + ck;
+    // 휴대폰은 원본 메시를 들고 있지 않는다(코디마다 수 MB): 줄인 메시만 만들어 가까이서도 그것을 쓴다
+    const geo = cached || (list.length ? (Q.touch
+      ? (() => { const lo = cachedGeo(gk + ':lo', () => { const f = mergeGeometries(list), l = simplify(f, NPC_CELL); f.dispose(); return l; }); return { full: lo, lo }; })()
+      : (() => { const full = cachedGeo(gk, () => mergeGeometries(list)); return { full, lo: cachedGeo(gk + ':lo', () => simplify(full, NPC_CELL)) }; })()) : null);
+    if (geo) { NPC_GEO.set(li + ':' + ck, geo); const hi = new THREE.Mesh(geo.full, npcMat), lo = new THREE.Mesh(geo.lo, npcMat); hi.castShadow = lo.castShadow = true; hi.visible = false; part.add(hi, lo); lods.push([hi, lo]); }
   };
-  bake(f.body, [f.armL, f.armR]); bake(f.armL, []); bake(f.armR, []);
+  const lods = [];
+  bake(f.body, [f.armL, f.armR], 'b'); bake(f.armL, [], 'l'); bake(f.armR, [], 'r');
   for (const ft of [f.footL, f.footR]) { // 발은 메시 하나라 색만 입혀 공용 재질로
     const g = ft.geometry.clone(), c = ft.material.color, arr = new Float32Array(g.attributes.position.count * 3);
     for (let i = 0; i < arr.length; i += 3) { arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b; }
@@ -70,7 +87,7 @@ function makeNPC(seed) {
   }
   f.root.scale.setScalar(S);
   const g = new THREE.Group(); g.add(f.root);
-  return { g, f };
+  return { g, f, lods, near: false };
 }
 
 // ── 길: 직사각형 둘레(시작 (-X,-Z), 반시계로 +x → +z → -x → -z) ──
@@ -100,6 +117,7 @@ function rectRoute(X, Z, s1, s2, dir) {
 export function createStreet({ scene, city, mobile }) {
   const { OX, OZ, IX, IZ } = STREET;
   const doors = city.doors, shops = city.shops;
+  for (const d of doors) if (d.rise) { d.rise.x0 = d.x; d.rise.z0 = d.z; }
   if (!doors.length) return { update() {} };
   // 횡단보도 4곳: 바깥 끝·안쪽 끝
   const CROSS = [
@@ -150,13 +168,22 @@ export function createStreet({ scene, city, mobile }) {
     return { segs, P };
   }
 
-  const N = Q.people, people = [], FAR = Q.view || 140;
-  for (let i = 0; i < N; i++) { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); }
+  const N = Q.people, people = [];
+  // 행인·점원은 로딩을 늦추지 않게 들어온 뒤(대개 로비에 있을 때) 한 프레임에 한 명씩 만든다. 첫 한 명은 바로(재질 미리 컴파일)
+  const clerks = [], todo = []; const wait = performance.now() + 2500; let slowN = 0;
+  const addPerson = (i) => { const n = makeNPC(i); scene.add(n.g); people.push({ ...n, ...schedule(i + 1), i: 0, phase: 0, k: i }); };
+  for (let i = 0; i < N; i++) todo.push(() => addPerson(i));
   // 점원(PC): 카운터 뒤를 천천히 오간다
-  const clerks = !Q.clerks ? [] : shops.map((d, k) => { const n = makeNPC(500 + k); scene.add(n.g); return { ...n, d, k }; });
+  if (Q.clerks) shops.forEach((d, k) => todo.push(() => { const n = makeNPC(500 + k); scene.add(n.g); clerks.push({ ...n, d, k }); }));
+  // 첫 행인을 바로 만들던 것(약 1초, 옷 SDF)은 없앴다: 재질만 미리 컴파일되도록 보이지 않는 삼각형 하나를 둔다
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -60, 0, 0.01, -60, 0, 0, -60, 0.01], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
+    const m = new THREE.Mesh(g, npcMat); m.castShadow = true; m.frustumCulled = false; scene.add(m); }
   const tmpV = new THREE.Vector3(), qy = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   return { people,
     update(t, dt, cam) {
+      const FAR = Q.view || 140; // 자동 화질이 줄일 수 있어 매번 읽는다
+      // 로딩 화면이 걷힌 뒤부터, 직전 프레임이 빨랐을 때만 한 명(한 명 짓는 데 수십 ms). 계속 느린 기기는 20프레임마다 한 명
+      if (todo.length && performance.now() > wait && (dt < 0.025 || ++slowN > 20)) { slowN = 0; todo.shift()(); }
       const now = Date.now() / 1000;
       for (const d of doors) d.want = 0;
       for (const p of people) {
@@ -169,7 +196,11 @@ export function createStreet({ scene, city, mobile }) {
         const far = cam && cam.position.distanceToSquared(tmpV.set(x, 1, z)) > FAR * FAR; // 그리는 반경(Q.view) 밖은 숨기고 걸음 계산도 건너뜀
         p.g.visible = !far && !s.hide && !(NOW.night > 0.6 && p.k % 2); // 밤에는 거리에 사람이 절반
         if (!p.g.visible) continue;
-        p.g.position.set(x, 0, z); p.g.rotation.y = ry;
+        let y = 0; const dr = s.door && s.door.rise; // 스툽(현관 계단)을 오르내림
+        if (dr) { const k = (x - dr.x0) * s.door.nx + (z - dr.z0) * s.door.nz; y = k <= dr.land ? dr.y : k >= dr.len ? 0 : dr.y * (1 - (k - dr.land) / (dr.len - dr.land)); }
+        p.g.position.set(x, y, z); p.g.rotation.y = ry;
+        const nr = cam ? cam.position.distanceToSquared(tmpV.set(x, 1, z)) < NEAR_NPC * NEAR_NPC : false;
+        if (nr !== p.near) { p.near = nr; for (const [hi, lo] of p.lods) { hi.visible = nr; lo.visible = !nr; } }
         p.phase += dt * 7 * (moving ? 1 : 0);
         stride(p.f, p.phase, moving, t + p.P);
       }

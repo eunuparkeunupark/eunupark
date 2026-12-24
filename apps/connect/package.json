@@ -1,12 +1,11 @@
 {
   "name": "whyconnect",
   "version": "0.1.0",
-  "description": "Connect - a photo & video SNS",
+  "description": "Connect - people you spend time with: Today (map), Lists, Recommendation, Ancestry; plus posts on profiles",
   "scripts": {
     "start": "serve public -l 3000",
     "dev": "serve public -l 3000",
-    "emulators": "npx firebase-tools emulators:start",
-    "deploy:rules": "npx firebase-tools deploy --only firestore:rules,storage"
+    "test": "node --test test/*.test.mjs"
   },
   "repository": {
     "type": "git",
@@ -21,6 +20,10 @@
   "homepage": "https://github.com/eunuparkeunupark/whyconnect#readme",
   "type": "module",
   "devDependencies": {
-    "serve": "^14.2.7"
+    "serve": "^14.2.7",
+    "leaflet": "1.9.4"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0"
   }
 }

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EP Studio</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@900&family=Asta+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<link rel="stylesheet" href="studio.css">
+<style>
+:root{--w-app:#f2622e}
+body{margin:0;background:#fafafa;color:#16181d;font-family:Inter,"Asta Sans",system-ui,sans-serif}
+.sh-new.tool{width:210px;height:auto;min-height:122px;align-items:flex-start;justify-content:flex-start;gap:6px;padding:18px 18px 16px;text-align:left}
+.sh-new.tool img{width:32px;height:32px;margin-bottom:6px}
+.sh-new.tool b{font-size:17px;font-weight:700}
+.sh-new.tool small{font-size:12.5px;line-height:1.4;color:#50545c}
+@media (max-width:560px){.sh-new.tool{width:calc(50vw - 23px)}}
+</style>
+</head>
+<body>
+<header class="w-header">
+  <div class="w-header-left"><a class="w-logo st-logo" href="./" aria-label="EP Studio"><span class="w-logo-name">Studio</span></a><nav class="st-tabs" aria-label="Studio tools"><a href="design/">Design</a><a href="video/">Video</a><a href="music/">Music</a><a href="photo/">Photo</a><a href="house/">House</a></nav></div>
+  <div class="w-header-center"></div>
+  <div class="w-header-right"><div id="account"></div></div>
+</header>
+<section class="sh-shelf">
+  <h2>Tools</h2>
+  <div class="sh-row">
+    <a class="sh-new tool" href="design/"><img src="design/favicon.svg" alt=""><b>Design</b><small>Posters, slides and graphics</small></a>
+    <a class="sh-new tool" href="video/"><img src="video/favicon.svg" alt=""><b>Video</b><small>Timeline editing, subtitles, MP4 export</small></a>
+    <a class="sh-new tool" href="music/"><img src="music/favicon.svg" alt=""><b>Music</b><small>Beats, piano roll, mixer, WAV export</small></a>
+    <a class="sh-new tool" href="photo/"><img src="photo/favicon.svg" alt=""><b>Photo</b><small>Color and light adjustments, presets</small></a>
+    <a class="sh-new tool" href="house/"><img src="house/favicon.svg" alt=""><b>House</b><small>Floor plans, furniture and 3D</small></a>
+  </div>
+</section>
+<section class="sh-shelf">
+  <h2>Recent</h2>
+  <div class="sh-row" id="recent"><div class="sh-empty">Loading your projects…</div></div>
+  <div class="sh-note" id="note"></div>
+</section>
+
+<script type="module">
+// EP Studio 홈: 도구들의 프로젝트를 한곳에 모아 최근 순으로 보여 준다.
+// 계정(Firestore <도구>_users/{uid}/projects)에서 읽고, *.eunupark.com 밖(개발)이나 설정을 못 받으면 이 브라우저 저장(localStorage)에서 읽는다.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+
+const TOOLS = {
+  design: { name: 'Design', col: 'design_users', local: 'wae-projects', c: '#e05a9c', href: (id) => `design/#d-${id}` },
+  video: { name: 'Video', col: 'video_users', local: 'epvideo-projects', c: '#7b52c4', href: (id) => `video/#/p/${id}` },
+  music: { name: 'Music', col: 'music_users', local: 'epmusic-projects', c: '#5b3fd6', href: (id) => `music/#/p/${id}` },
+  photo: { name: 'Photo', col: 'imageedit_users', local: 'epimage-projects', c: '#1f9e8a', href: (id) => `photo/#/p/${id}` },
+  house: { name: 'House', col: 'house_users', local: 'ephouse-projects', c: '#007AE6', href: (id) => `house/#/p/${id}` },
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
+const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${pad(s % 60)}`; };
+const okImg = (u) => typeof u === 'string' && /^data:image\/(png|jpe?g|webp);/i.test(u);
+
+// 도구마다 다른 문서를 카드 하나로: { tool, id, name, updated, thumb | 글자 미리보기 }
+function card(tool, id, d) {
+  const n = { tool, id, name: d.name || 'No name', updated: +d.updated || 0, w: +d.w || 0, h: +d.h || 0 };
+  if (okImg(d.thumb)) n.thumb = d.thumb;
+  if (tool === 'video') { n.big = mmss(d.duration); n.small = n.w && n.h ? `${n.w}×${n.h}` : ''; }
+  if (tool === 'music') { n.big = `${d.bpm || 140} BPM`; n.small = mmss(d.duration); }
+  if (tool === 'house') n.big = 'House';
+  if (tool === 'photo' || tool === 'design') { n.big = n.w && n.h ? `${n.w}×${n.h}` : TOOLS[tool].name; }
+  return n;
+}
+
+function render(list, note) {
+  const box = document.getElementById('recent');
+  list.sort((a, b) => b.updated - a.updated);
+  if (!list.length) { box.innerHTML = '<div class="sh-empty">No projects yet. Pick a tool above to start one.</div>'; }
+  else box.innerHTML = list.map((p) => {
+    const t = TOOLS[p.tool];
+    let frame = '';
+    if (p.tool === 'video' && p.w && p.h) { const k = Math.min(64 / p.w, 40 / p.h); frame = `<span class="fr" style="width:${Math.round(p.w * k)}px;height:${Math.round(p.h * k)}px"></span>`; }
+    const th = p.thumb ? `<img class="${p.tool === 'photo' || p.tool === 'house' ? 'cover' : ''}" src="${esc(p.thumb)}" alt="">`
+      : `<span class="sh-ph" style="--c:${t.c}">${frame}<b>${esc(p.big)}</b>${p.small ? `<span>${esc(p.small)}</span>` : ''}</span>`;
+    return `<a class="sh-old" href="${esc(t.href(encodeURIComponent(p.id)))}" data-tool="${p.tool}" title="${esc(t.name)} · ${esc(p.name)}"><span class="sh-th">${th}</span><img class="sh-badge" src="${p.tool}/favicon.svg" alt="${esc(t.name)}"><span class="sh-nm">${esc(p.name)}</span><span class="sh-dt">${ymd(p.updated)}</span></a>`;
+  }).join('');
+  document.getElementById('note').textContent = note || '';
+}
+
+function fromLocal() {
+  const out = [];
+  for (const [tool, t] of Object.entries(TOOLS)) {
+    let arr = []; try { arr = JSON.parse(localStorage.getItem(t.local) || '[]'); } catch {}
+    for (const p of Array.isArray(arr) ? arr : []) if (p && p.id) out.push(card(tool, p.id, p));
+  }
+  return out;
+}
+
+async function fromCloud(F, db, uid) {
+  const out = []; let failed = 0;
+  await Promise.all(Object.entries(TOOLS).map(async ([tool, t]) => {
+    try {
+      const q = F.query(F.collection(db, t.col, uid, 'projects'), F.orderBy('updated', 'desc'), F.limit(100));
+      const snap = await F.getDocs(q);
+      snap.forEach((d) => out.push(card(tool, d.id, d.data())));
+    } catch (e) { console.warn('load ' + tool, e); failed++; }
+  }));
+  return { out, failed };
+}
+
+const AUTH = 'https://auth.eunupark.com';
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+let sso = null;
+const gate = createGate({ name: 'Studio', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const p = profile && profile.uid === u.uid ? profile : {};
+  mountProfile(document.getElementById('account'), {
+    user: { name: u.displayName || p.name || p.email, picture: u.photoURL || p.picture },
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const { out, failed } = await fromCloud(F, db, u.uid);
+  render(out, failed ? 'Some projects couldn’t be loaded. Check your connection.' : '');
+  // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); render(fromLocal(), 'Saved in this browser only.'); }
+else {
+  gate.loading();
+  let cfg = null;
+  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
+  if (!cfg) { gate.hide(); render(fromLocal(), 'Couldn’t reach your account. Showing projects saved in this browser.'); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+</body>
+</html>

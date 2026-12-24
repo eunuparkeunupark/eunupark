@@ -22,11 +22,14 @@ jobs:
           if [ -z "$VERCEL_TOKEN" ]; then echo "::error::Secret VERCEL_TOKEN 이 없다."; exit 1; fi
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
             "https://api.vercel.com/v10/projects?teamId=$VERCEL_ORG_ID&limit=100" > /tmp/projects.json
+          # home(메인)·pin 은 이름을 서로 바꾼 적이 있어 ID 로 고정(deploy.yml 과 같은 값)
+          declare -A PINNED=( [home]=prj_fzi7qzWeC4FPi8JPDOjmKbUeChtZ [pin]=prj_w3YrhdTckZ5y6iA2witHxbCHILyM )
           failed=""
           for f in scripts/avatars/*.png; do
             app=$(basename "$f" .png)
             # 프로젝트는 Root Directory(apps/<app>)로 찾는다(이름이 바뀌어도 된다)
             id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' /tmp/projects.json)
+            id="${PINNED[$app]:-$id}"
             if [ -z "$id" ]; then echo "::warning::$app 에 연결된 Vercel 프로젝트가 없어 건너뜀"; continue; fi
             if curl -fsS -X POST -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: image/png" \
                 --data-binary "@$f" "https://api.vercel.com/v1/projects/$id/avatar?teamId=$VERCEL_ORG_ID" > /dev/null; then

@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
-const base = 'http://whydesign.eunupark.com:8774';
+const origin = 'http://studio.eunupark.com:8774', base = origin + '/design';
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
   'firebase-auth.js': `
@@ -29,12 +29,12 @@ async function setup(ctx, { session, authDown }) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (['whydesign.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (['studio.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
     if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
     if (u.hostname === 'auth.eunupark.com') {
       reqs.push(r.request().method() + ' ' + u.pathname);
       if (authDown && u.pathname !== '/client.js') return r.abort();
-      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
       const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
       if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
       if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
@@ -49,7 +49,7 @@ async function setup(ctx, { session, authDown }) {
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP whydesign.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP studio.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext();
     // 로그인 전에 이 브라우저에 만든 디자인 하나
     await ctx.addInitScript(() => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); localStorage.setItem('wae-projects', JSON.stringify([{ id: 'loc1', name: 'Local', w: 100, h: 100, updated: 1, pages: [{ id: 'p', bg: '#fff', els: [] }] }])); } });
@@ -58,10 +58,10 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await require('./ui.cjs').shot(page, 'design');
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
-    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Design',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Design' && logo === 'Design' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
-    rec('E1b 디자인 목록은 design_users/u1/projects 에서 읽고, 로그인 전 디자인은 계정으로 올림(pages 는 JSON data)',
-      fb.reads.includes('list:design_users/u1/projects') && fb.writes.includes('set:design_users/u1/projects/loc1|data,h,name,updated,w'), { reads: fb.reads, writes: fb.writes });
+    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Design · EP Studio, 로고는 Studio',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Design · EP Studio' && logo === 'Studio' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+    rec('E1b 디자인 목록은 design_users/u1/projects 에서 읽고, 로그인 전 디자인은 계정으로 올림(pages 는 JSON data, Studio 홈용 thumb)',
+      fb.reads.includes('list:design_users/u1/projects') && fb.writes.includes('set:design_users/u1/projects/loc1|data,h,name,thumb,updated,w'), { reads: fb.reads, writes: fb.writes });
     await signOut(page); await page.waitForTimeout(1500);
     rec('E2 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
@@ -81,13 +81,13 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('E5 인증 서버 장애 → 로그아웃으로 보지 않음(게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8774/'); await page.waitForTimeout(2500);
+    await page.goto('http://127.0.0.1:8774/design/'); await page.waitForTimeout(2500);
     rec('E6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 이 브라우저 저장', reqs.length === 0 && !(await gateShown(page)) && !errors.length, { reqs, errors }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const R = (id, x, y) => ({ id, type: 'rect', x, y, w: 100, h: 80, rot: 0, fill: '#CC0000', stroke: 'none', sw: 0, dash: 'solid', shadow: false });
     await ctx.addInitScript(els => { if (!localStorage.getItem('__seeded7')) { localStorage.setItem('__seeded7', '1'); localStorage.setItem('wae-projects', JSON.stringify([{ id: 'e7', name: 'Pro', w: 800, h: 600, updated: 1, pages: [{ id: 'p', bg: '#FFFFFF', els }] }])); } }, [R('a', 40, 40), R('b', 300, 200), R('c', 500, 400)]);
     const { page, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8774/#d-e7'); await page.waitForTimeout(2000);
+    await page.goto('http://127.0.0.1:8774/design/#d-e7'); await page.waitForTimeout(2000);
     const els = async () => { await page.waitForTimeout(900); return JSON.parse(await page.evaluate(() => localStorage.getItem('wae-projects')))[0].pages[0].els; };
     await page.keyboard.press('Control+a'); await page.keyboard.press('Alt+KeyA');
     const e1 = await els();
@@ -104,7 +104,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const R = (id, x, y) => ({ id, type: 'rect', x, y, w: 100, h: 80, rot: 0, fill: '#CC0000', stroke: 'none', sw: 0, dash: 'solid', shadow: false });
     await ctx.addInitScript(els => { if (!localStorage.getItem('__seeded8')) { localStorage.setItem('__seeded8', '1'); localStorage.setItem('wae-projects', JSON.stringify([{ id: 'e8', name: 'Multi', w: 800, h: 600, updated: 1, pages: [{ id: 'p', bg: '#FFFFFF', els }] }])); } }, [R('a', 100, 100), R('b', 300, 200)]);
     const { page, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8774/#d-e8'); await page.waitForTimeout(2000);
+    await page.goto('http://127.0.0.1:8774/design/#d-e8'); await page.waitForTimeout(2000);
     await page.click('.el[data-id="a"]');
     const quick = await page.$$eval('#toolbar button', bs => bs.map(b => b.title));
     const r = await (await page.$('#page')).boundingBox(), sc = r.width / 800;

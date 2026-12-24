@@ -215,18 +215,24 @@ const KINDS = {
   meadow: [512, 512, grass("#357C31", false)],
   dirt: [128, 128, dirt]
 };
+// 노멀·거칠기 맵은 three 가 GPU 로 올릴 때(source.data 를 읽을 때) 처음 계산한다: Lambert 로 바꾸는 휴대폰 '중'·'하'는
+// 이 맵을 안 쓰므로 픽셀마다 도는 이 계산을 아예 건너뛴다(색 캔버스는 만든 뒤 바뀌지 않음)
 function surfaceMaps(src) {
+  const w = src.width, h = src.height;
+  const nc = document.createElement("canvas"), rc = document.createElement("canvas");
+  nc.width = rc.width = w; nc.height = rc.height = h;
+  let done = false;
+  const run = () => { if (!done) { done = true; surfaceDraw(src, nc, rc); } };
+  const out = [new THREE.CanvasTexture(nc), new THREE.CanvasTexture(rc)];
+  for (const [t, c] of [[out[0], nc], [out[1], rc]]) Object.defineProperty(t.source, "data", { configurable: true, get() { run(); return c; }, set() {} });
+  return out;
+}
+function surfaceDraw(src, nc, rc) {
   const w = src.width, h = src.height;
   const d = src.getContext("2d").getImageData(0, 0, w, h).data;
   const L = new Float32Array(w * h);
   for (let i = 0; i < w * h; i++) L[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
   const at = (x, y) => L[(y + h) % h * w + (x + w) % w];
-  const nc = document.createElement("canvas");
-  nc.width = w;
-  nc.height = h;
-  const rc = document.createElement("canvas");
-  rc.width = w;
-  rc.height = h;
   const ni = nc.getContext("2d").createImageData(w, h), ri = rc.getContext("2d").createImageData(w, h);
   const k = 3.2;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -248,7 +254,6 @@ function surfaceMaps(src) {
   }
   nc.getContext("2d").putImageData(ni, 0, 0);
   rc.getContext("2d").putImageData(ri, 0, 0);
-  return [new THREE.CanvasTexture(nc), new THREE.CanvasTexture(rc)];
 }
 function tmat(kind, rx = 1, ry = 1, opts = {}) {
   const key = `${kind}|${rx}|${ry}|${opts.rough ?? ""}|${opts.metal ?? ""}`;

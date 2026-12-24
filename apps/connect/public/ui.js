@@ -1,0 +1,145 @@
+// Shared DOM helpers (h, icons, mood faces(옛 일기용, 더 안 보여 줌), avatars, toast). 옛 Diary 의 ui.js 를 이어 쓴다.
+
+export function h(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) node.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') node.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+    else if (k === 'html') node.innerHTML = v; // constant strings only
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  const add = (c) => {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) c.forEach(add);
+    else node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  };
+  children.forEach(add);
+  return node;
+}
+
+export const ICONS = {
+  lists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 6.5h5M16 10.5h5M17.5 14.5h3.5"/></svg>',
+  family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="5" r="2.2"/><circle cx="12" cy="19" r="2.2"/><path d="M8.2 5h7.6M12 5v6M12 11v5.8"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4M10 5l-7 7 7 7"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8.5"/></svg>',
+  video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="m16.5 10 5-3v10l-5-3"/></svg>',
+  music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  article: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  play: '<svg viewBox="0 0 64 64"><path fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round" d="M16 10l36 22-36 22Z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+  files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="14" height="14" rx="3"/><path d="M17 21H6a3 3 0 0 1-3-3V7"/><path d="m21 13-3.5-3.5L11 16"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V9Z"/><path d="M14 3v6h6"/></svg>',
+  mixed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>',
+  post: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+};
+export const icon = (name) => h('span', { class: 'ico', html: ICONS[name] });
+
+// 1 = 아주 나쁨(빨강) … 5 = 아주 좋음(초록)
+export const MOOD_COLORS = ['#d9453d', '#ee8a3c', '#e9c440', '#8fbf45', '#3f8f3c'];
+const MOUTHS = [
+  'M8 17c1.2-2 2.6-3 4-3s2.8 1 4 3', // 크게 찡그림
+  'M8.5 16.2c1-1.1 2.2-1.6 3.5-1.6s2.5.5 3.5 1.6',
+  'M8.5 15.5h7',
+  'M8.5 14.8c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6',
+  'M8 14c1.2 2 2.6 3 4 3s2.8-1 4-3', // 활짝
+];
+/** 기분 얼굴 SVG. colored=false 면 회색(작성 화면의 선택 안 된 상태). */
+export function moodFace(mood, colored = true) {
+  const fill = colored ? MOOD_COLORS[mood - 1] : '#d9d9d9';
+  const ink = colored ? 'rgba(0,0,0,.55)' : '#a3a3a3';
+  return h('span', {
+    class: 'face',
+    html: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="${fill}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`
+      + `<circle cx="8.6" cy="9.6" r="1.25" fill="${ink}"/><circle cx="15.4" cy="9.6" r="1.25" fill="${ink}"/>`
+      + `<path d="${MOUTHS[mood - 1]}" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  });
+}
+
+function initialsEl(user, size) {
+  const name = user?.name || '?';
+  let hue = 0;
+  for (const ch of name) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  return h('span', { class: 'avatar', style: { width: `${size}px`, height: `${size}px`, background: `hsl(${hue} 40% 46%)`, fontSize: `${Math.round(size * 0.4)}px` } }, initials);
+}
+
+/** 둥근 프로필 사진. 사진이 없거나 못 불러오면(예: 만료된 Google 사진 주소) 이니셜로 대신한다. */
+export function avatarEl(user, size) {
+  const src = user?.avatar && (/^data:image\//.test(user.avatar) || /^https:\/\//.test(user.avatar)) ? user.avatar : null;
+  if (!src) return initialsEl(user, size);
+  const img = h('img', {
+    class: 'avatar', src, alt: '', referrerpolicy: 'no-referrer', decoding: 'async', width: size, height: size,
+    style: { width: `${size}px`, height: `${size}px` },
+  });
+  img.addEventListener('error', () => img.replaceWith(initialsEl(user, size)), { once: true });
+  return img;
+}
+
+/** 'YYYY-MM-DD'(로컬 날짜). */
+export const localDate = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** 길이(초) → '3:07' */
+export const fmtDur = (s) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+/** 파일 크기 → '3.2MB' */
+export const fmtSize = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round((n || 0) / 1024))}KB`);
+/** 몇 번째 글인지: '#3' */
+export const seqLabel = (e) => `#${e.seq}`;
+export const fmtDate = (s) => {
+  const [y, m, d] = String(s).split('-').map(Number);
+  return y ? new Date(y, m - 1, d).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+};
+
+export function timeAgo(t) {
+  const s = Math.max(1, Math.round((Date.now() - t) / 1000));
+  if (s >= 604800) return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: s >= 31536000 ? 'numeric' : undefined });
+  const units = [['d', 86400], ['h', 3600], ['m', 60]];
+  for (const [u, n] of units) if (s >= n) return `${Math.floor(s / n)}${u} ago`;
+  return 'just now';
+}
+
+export function toast(msg) {
+  const t = document.querySelector('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/** 함께 보낸 시간(초) → '2d 21h' · '3h 20m' · '12m' · '<1m' */
+export function fmtSpent(secs) {
+  const s = Math.max(0, Math.round(secs || 0));
+  const d = Math.floor(s / 86400); const hh = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60);
+  if (d) return hh ? `${d}d ${hh}h` : `${d}d`;
+  if (hh) return m ? `${hh}h ${m}m` : `${hh}h`;
+  return m ? `${m}m` : '<1m';
+}
+/** 친분 단계(함께 보낸 시간) */
+export const LEVELS = [[50 * 3600, 'Best'], [10 * 3600, 'Close'], [3600, 'Friend'], [0, 'Acquaintance']];
+export const levelOf = (secs) => LEVELS.find(([min]) => secs >= min)[1];
+/** 시각 → '5:30 PM' */
+export const fmtClock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+/** 켬/끔 스위치(디자인의 Public 토글). onChange(on) 이 실패하면 되돌린다. */
+export function switchEl(label, on, onChange) {
+  const btn = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(!!on) }, h('i'));
+  btn.addEventListener('click', async () => {
+    const next = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(next)); btn.disabled = true;
+    try { if ((await onChange(next)) === false) btn.setAttribute('aria-checked', String(!next)); } catch (e) { btn.setAttribute('aria-checked', String(!next)); toast(e.message); }
+    btn.disabled = false;
+  });
+  return h('label', { class: 'switch-row' }, h('span', {}, label), btn);
+}

@@ -1,65 +1,92 @@
-# Connect 🌐
+# Connect
 
-A small photo & video social network. **No server**: a static site (hosted on Vercel) talking directly to
-Firebase Auth (Google login), Firestore (data) and Cloud Storage (photos/videos), protected by security rules.
+**함께 보낸 시간으로 쌓이는 관계.** 팔로우 대신, 실제로 같이 있었던 시간(GPS)으로 친분이 올라간다.
+위 가운데 탭 `Ancestry · Today · Lists · Recommendation`(로그인 게이트), 사람을 누르면 기존 프로필(글·달력)로 간다.
+옛 **Diary** 의 글 기능(사진·영상·음악·섞어 올리기(Mixed)·글(Post), `diary_*`)은 프로필 안에 그대로 있다(diary.eunupark.com 은 여기로 넘어온다).
+Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore + Vercel 함수 `api/`(위치만 서버가 다룬다). Cloud Storage 는 쓰지 않는다.
 
-- **Profile page** – avatar, name, bio, `ALL / Photo / Video` filter, masonry grid.
-- Three kinds of content: **Photo**, **Video** and **Post** (a title plus rows of formatted text with an optional photo/video on the left or right). The profile filter is `ALL / Photo / Video / Post`.
-- **Hover** a post → title + ❤ likes · 👁 views · 💬 comments. **Click** → full post page with threaded comments.
-- `+` opens the composer (`#/new`): pick Post / Photo / Video, add media, format text (font, size, bold/italic/underline, text & highlight color), `+` adds a row, `→` moves the media to the other side. Video posters are generated in the browser. Google login, likes, comments, replies, edit profile, delete own content.
+## 탭
+- **Today** `#/`, `#/today` – 왼쪽 Leaflet 지도(`vendor/leaflet`, OpenStreetMap 타일 + 회색 CSS 필터, CARTO 는 키가 필요해서 안 씀)에 오늘 내 경로(굵은 빨간 선)와 만난 사람(빨간 동그라미 + 흰 글자·검은 외곽선 "이름 / 함께한 시간", 그때 **내** 위치에, 5분 넘게 끊기면 따로). 오른쪽 패널: 날짜 ‹ Today ›(31일), Range `10M · 25M · 50M from me`, Time 슬라이더(그 시각 ±15분), People(누르면 프로필), Places(5분 넘게 머문 곳 + 그때 있던 얼굴, 누르면 지도 이동·시각 맞춤), Share location·Keep screen on(Wake Lock). 처음엔 공유 시작 카드.
+- **Lists** `#/lists` – 아는 사람(함께 10분 이상)을 함께 보낸 시간순: "Spent 52d 21h together · 40 days · last seen" + 단계(Acquaintance <1h · Friend <10h · Close <50h · Best). `Public` 을 켜면 내 프로필에 보임.
+- **Recommendation** `#/recs` – 서버(`/api/recs`)가 점수를 매긴다. 친구의 친구(내 상위 20명 P 의 목록에 있는 Q 에 √(나↔P 시간·P↔Q 시간)), 자주 스친 사람(50m 안에서 3일 이상, 아직 10분 안 됨), 가족의 가족(서로 연결된 가족 계정의 트리). 이유 한 줄 + View profile / Hide(`recHide`). 친구가 누구와 몇 시간 보냈는지는 내려 주지 않는다.
+- **Ancestry** `#/family` – 디자인 그대로의 트리(118px 빨간 동그라미·이름 24px·관계 18px #CCC·검은 6px 선, 부부 가로선 → 가운데에서 내려와 자녀 막대). 끌어서 이동·휠/핀치 확대·Fit. 동그라미 옆 `+` → Add parent / spouse / sibling / child, 누르면 이름·성별·생년·사진·지우기·계정 연결. 관계 이름은 그래프에서 계산(Father·Uncle·Cousin·Father-in-law…, `family-graph.js`). 이름만으로 추가 가능, 부모 모르는 형제는 이름 없는 자리표시 부모(점선)로 묶는다. `Public` 을 켜면 프로필에 보임.
+  - 계정 연결: 아이디로 요청(`connect_famreq`) → 상대 알림 패널에 "X says you're their Mother · Accept/Decline" → 수락하면 상대 트리에 반대 관계로 내가 들어가고(`inverseKind`), 내 쪽은 다음 로그인 때 그 자리에 계정이 붙는다(`syncFamReqs`).
+
+## 위치(서버만)
+남의 위치를 클라이언트가 읽으면 아무 지역이나 긁어 볼 수 있어서, 위치는 Vercel 함수만 다룬다(firebase-admin 13.x, env `FIREBASE_SERVICE_ACCOUNT` = auth 와 같은 서비스 계정 JSON).
+- 공유를 켠 사람이 Connect 를 열어 둔(화면에 보이는) 동안 `tracker.js` 가 15초마다 `POST /api/here {lat,lng,acc,day}`(Bearer Firebase ID 토큰). 웹이라 탭을 닫으면 멈춘다.
+- `here.js`: 정확도 60m 넘으면 무시, 10초보다 잦으면 무시. `connect_here/{uid}`(0.001° 격자 칸) 갱신 → 주변 3×3 칸에서 90초 안 사람 → 50m 안이면 오늘 구간, 20m 안이면 Lists 시간(+핑 간격, 최대 60초). 각자 자기 쪽만 고쳐서 대칭이고 이중 계산이 없다(`api/_lib/meet.js`, 테스트 `test/meet.test.mjs`).
+- `share.js` 공유 켬/끔(끄면 지금 위치 바로 지움, `share` 는 서버만 씀), `forget.js` 기록 전부 지움, `recs.js` 추천. 하루 기록은 31일 지나면 지운다.
 
 ```
-public/            the whole site (index.html, styles.css, app.js UI, composer.js, richtext.js, data.js Firebase layer, firebase-config.js)
-firebase/          firestore.rules + storage.rules  (must be published, see below)
-firebase.json      emulator + rules config      vercel.json   static hosting config
+connect_here/{uid}           lat, lng, acc, cell, at            지금 위치 — 읽기·쓰기 서버만
+connect_days/{uid}/d/{day}   pts[t,lat,lng,…], people{uid:{secs, segs[{s,e,lat,lng,d,n}]}}   본인만 읽음, 쓰기 서버만
+connect_lists/{uid}          people{uid:{secs, days, last, lastDay}}   본인 또는 listPublic 이면 누구나, 쓰기 서버만
+connect_seen/{uid}           people{uid:{days, lastDay, last}}  50m 안 스친 날 — 서버만
+connect_family/{uid}         nodes{id:{name,sex,born,avatar,uid,ph}}, parents{child:[a,b]}, spouses['a|b'], updatedAt   본인 쓰기, 본인 또는 familyPublic
+connect_famreq/{from_to}     from, to, rel, kind, node, status(pending→accepted|declined), createdAt
+diary_users/{uid}            + share(서버만), listPublic, familyPublic, recHide[]
+```
+Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부부는 `'a|b'` 문자열이다.
+
+## 프로필·글
+- 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
+- **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
+- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists · Ancestry. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 그리드 칩 `ALL · Mixed · Photo · Video · Music · Post`.
+- **글** `#/e/:id` – #N · 날짜 · 제목 · 종류 배지 · 내용 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류 버튼 `Mixed · Photo · Video · Music · Post`(고친 뒤엔 종류를 못 바꿈). 기분 고르기는 없앴다.
+  - Mixed: 사진·영상·음악을 섞어 1~10개(영상·음악 합계 ≤30MB), 끌어 놓기·‹ › 순서 바꾸기, 제목 선택
+  - Photo: 사진 1~10장(첫 장이 커버). 비어 있으면 영상 칸 같은 큰 칸 하나
+  - Photo·Mixed 캡션: `All`(모두 같은 캡션 = body) / `Each`(사진·항목마다 `caps`)
+  - Video: 영상 1개(≤30MB), 포스터는 브라우저에서 첫 장면으로 / Music: 음원 1개(≤15MB) + 커버(선택). 캡션 칸은 작게
+  - Post: 제목(없어도 됨, 트위터처럼 제목 없이 올라감)·파일 하나(Add file, 아무 형식 ≤30MB: 사진이면 사진, 그 밖은 `media` 조각 + 받기 버튼)·본문
+  - 옛 Article(옛 Connect 편집기)은 새로 못 쓰고, 예전 글을 고칠 때만 그 편집기가 열린다
+- **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
+- **알림** – 좋아요·댓글 + 가족 연결 요청(오른쪽 위 종).
+
+```
+public/   index.html, styles.css, app.js(라우터·탭·프로필·검색·알림), today.js(+today-calc.js, tracker.js), lists.js, recs.js,
+          family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js(쓰기), richtext.js(Article 편집기·HTML 정리),
+          ui.js(DOM 헬퍼·아이콘), image.js(사진 압축·영상 포스터·길이), data.js(Firebase + /api), firebase-config.js, vendor/leaflet
+api/      here.js, share.js, forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
+test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
 ```
 
-> **현재 상태 (통합 후)**: 이 앱은 모든 WHY 서비스와 같은 Firebase 프로젝트 `whyhot-60910` 을 쓰고, 로그인은 SSO(`auth.eunupark.com`)다.
-> - Firestore 컬렉션은 `connect_users`, `connect_usernames`, `connect_posts`(+`likes`, `comments`), Storage 경로는 `connect/posts/…`, `connect/avatars/…` 로 분리돼 있다.
-> - **게시할 Firestore 규칙은 저장소 루트의 `firebase/firestore.rules` 하나뿐**이다(이 폴더의 `firebase/firestore.rules` 는 참고용).
-> - **Cloud Storage(사진·영상·프로필 사진)는 Blaze 요금제가 필요**해서 `public/firebase-config.js` 의 `storageEnabled = false` 로 꺼져 있다. 그동안은 글(Post)만 쓸 수 있다.
->   Blaze 로 전환한 뒤: Storage 시작하기 → `firebase/storage.rules` 게시 → `storageEnabled = true`.
-> 아래 "Firebase setup" 의 `whyconnect-f9714` 관련 안내는 통합 전의 기록이다.
+## 데이터 (Firestore, `diary_*`)
+```
+diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
+diary_usernames/{username}   { uid }
+diary_follows/{a_b}          follower, followee, createdAt
+diary_entries/{id}           uid, seq, date, type(mixed|photo|video|music|post|article, 없으면 post), title(post·mixed 는 빈 값 가능), mood(옛 일기만 1~5, 새 글 0),
+                             thumbs[], w, h, body, caps(photo·mixed 항목별 캡션), blocks(article),
+                             media(video/music/post 파일: mime,size,parts,dur,name), items(mixed: [{k:'p'}|{k:'v'|'a',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
+                             visibility, likes, views, comments, createdAt
+  /photos/{0..9}             { data }   원본(압축) 사진
+  /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
+  /likes/{uid}  /comments/{id}  /views/{uid}
+diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
+```
+- 사진은 브라우저에서 압축해 data URL 로(원본 긴 변 1600px ≤ 600KB, 썸네일 긴 변 520px ≤ 60KB, 비율 유지 → `w`·`h` 로 카드 높이).
+- 영상·음원은 글 문서를 먼저 쓰고 조각을 나눠 쓴다(실패하면 글을 지움). 재생할 때 조각을 받아 Blob URL 로.
+- 문서 ID 는 최신이 먼저 오도록 → `orderBy` 없이 최신순, 복합 색인 불필요. 번호 `seq` 는 `postCount` 와 같은 배치에서 +1(규칙 검사).
+- 종류마다 허용 필드·개수는 규칙 `diaryValidEntry` 가 검사한다. 종류(`type`)는 만든 뒤 못 바꾼다.
 
-## 1. Firebase setup (once)
+규칙은 저장소 루트 `firebase/firestore.rules` 의 Connect(`diary_*`) 블록. **게시해야 새 종류가 동작한다**(Firebase 콘솔 → Firestore → 규칙에 파일 전체 붙여넣기 → 게시).
+옛 `connect_*` 컬렉션 규칙은 가져오기 때문에 남겨 둔다.
 
-In the [Firebase console](https://console.firebase.google.com) → project `whyconnect-f9714`:
+## 옛 데이터 가져오기 (로그인할 때 한 번씩)
+- `importFromDaily`: Diary 의 옛 이름(Daily) `daily_entries` 의 내 글.
+- `importFromConnect`: 옛 Connect `connect_posts` 의 내 글(type `post`) → Article(`cn_<옛 id>`). 사진·영상은 Storage 를 못 써서 원래 없었다.
+- 나머지 Daily 데이터는 `apps/diary/scripts/migrate-from-daily.mjs`(Actions → diary-migrate).
 
-1. **Authentication → Sign-in method → Google** → enable.
-2. **Authentication → Settings → Authorized domains** → add your site domain(s), e.g. `whyconnect.eunupark.com` and your `*.vercel.app` domain (`localhost` is there by default).
-3. **Firestore Database → Create database** (production mode, pick a region). Then **Rules** tab → paste `firebase/firestore.rules` → **Publish**.
-4. **Storage → Get started** (requires the **Blaze** pay-as-you-go plan; the free quota is generous). **Rules** tab → paste `firebase/storage.rules` → **Publish**.
-
-Or with the CLI: `npx firebase-tools login && npm run deploy:rules`.
-
-## 2. Run locally
-
+## 로컬 실행
 ```bash
-npm install
-npm start          # http://localhost:3000
+npm install && npm start      # http://localhost:3000 (정적만: /api 는 `vercel dev` 로)
+npm test                      # 단위 테스트
 ```
+실제 Firebase 프로젝트를 쓴다(localhost 는 SSO 대신 Google 팝업 로그인). 에뮬레이터는 `?emulator=1` + 콘솔 `wdEmulatorSignIn('me@example.com')`.
+브라우저 테스트: `node tests/sso/run.cjs connect`.
 
-Uses the real Firebase project. For a fully local sandbox run `npm run emulators` (needs Java) and open `http://localhost:3000/?emulator=1`;
-in that mode `wcEmulatorSignIn('me@example.com')` in the browser console signs in without the popup (reload afterwards).
-
-## 3. Deploy on Vercel + custom domain
-
-1. Import the GitHub repo in Vercel. `vercel.json` already sets *no build, output directory `public`*.
-2. Project → **Settings → Domains** → add `whyconnect.eunupark.com`. At your DNS provider create a **CNAME** record `whyconnect` → `cname.vercel-dns.com` (or the value Vercel shows).
-3. Add that domain to Firebase **Authorized domains** (step 1.2) – otherwise Google login fails with `auth/unauthorized-domain`.
-
-## Data model
-
-```
-users/{uid}                  username (unique, lowercase), name, bio, avatar
-usernames/{username}         { uid }                     – claim record that keeps usernames unique
-posts/{id}                   uid, title, type (photo|video|post), media, mediaPath, thumb, width, height, views, likes, comments, createdAt
-                             type=post: blocks[{side, html, media, mediaType, thumb, ...}], excerpt
-posts/{id}/likes/{uid}       like marker (one per user)
-posts/{id}/comments/{id}     uid, parentId, body, createdAt
-```
-
-Security rules enforce: you can only write as yourself; counters move by ±1 and likes are backed by a like document;
-only the author can delete a post; usernames are unique; uploads are limited by type/size and stored under your own uid.
-Post text is stored as HTML and is re-sanitized (strict tag/style whitelist) every time it is displayed.
-The `firebaseConfig` values in `public/firebase-config.js` are public identifiers, not secrets – the rules are what protect the data.
+## 배포
+`main` 푸시 → GitHub Actions `deploy.yml` 이 Vercel 프로젝트 `whyconnect`(Root Directory `apps/connect`)에 배포. 도메인 connect.eunupark.com(옛 whyconnect.).
+Vercel 프로젝트 `whyconnect` 에 환경변수 `FIREBASE_SERVICE_ACCOUNT` 가 있어야 Today·Recommendation 이 동작한다(없으면 503 `server_config`, 나머지 화면은 동작).

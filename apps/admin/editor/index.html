@@ -52,6 +52,7 @@
     <div id="adders" class="adders" hidden>
       <button id="addB" type="button" aria-label="Add row">+</button>
       <button id="subB" type="button" aria-label="Remove row">&minus;</button>
+      <button id="openTxt" class="copybtn" type="button">입력</button>
       <button id="copyTxt" class="copybtn" type="button">복사</button>
     </div>
 
@@ -84,8 +85,19 @@
     </form>
   </dialog>
 
+  <dialog id="txtDlg" class="dlg txtdlg">
+    <textarea id="txtIn" aria-label="표 내용" spellcheck="false" autocomplete="off"></textarea>
+    <div id="txtInfo" class="txtinfo"></div>
+    <div class="dbtns">
+      <span></span><span></span>
+      <button id="txtCancel" type="button">취소</button>
+      <button id="txtOk" type="button" class="pri">입력</button>
+    </div>
+  </dialog>
+
   <script src="data.js"></script>
   <script src="tree-data.js"></script>
+  <script src="zones.js"></script>
   <script src="app.js"></script>
   <script src="tree.js"></script>
 </body>

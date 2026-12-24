@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
-const base = 'http://video.eunupark.com:8775';
+const origin = 'http://studio.eunupark.com:8775', base = origin + '/video';
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
   'firebase-auth.js': `
@@ -29,12 +29,12 @@ async function setup(ctx, { session, authDown }) {
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (['video.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (['studio.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
     if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
     if (u.hostname === 'auth.eunupark.com') {
       reqs.push(r.request().method() + ' ' + u.pathname);
       if (authDown && u.pathname !== '/client.js') return r.abort();
-      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
       const J = b => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
       if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
       if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
@@ -49,7 +49,7 @@ async function setup(ctx, { session, authDown }) {
 }
 const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: null }, customToken: 'CT' };
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP video.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP studio.eunupark.com 127.0.0.1'] }); const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext();
     // 로그인 전에 이 브라우저에 만든 프로젝트 하나
     await ctx.addInitScript(() => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('__seeded', '1'); localStorage.setItem('epvideo-projects', JSON.stringify([{ id: 'loc1', name: 'Local', w: 1920, h: 1080, fps: 30, bg: '#000000', duration: 0, updated: 1, tracks: [{ id: 't1', name: 'Text', color: '#ea9999' }], clips: [] }])); } });
@@ -59,8 +59,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     const rec1 = await page.evaluate(() => [...document.querySelectorAll('#recRow [data-open]')].map((e) => e.dataset.open));
-    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Video Edit',
-      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Video Edit' && logo === 'Video Edit' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
+    rec('E1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목은 Video · EP Studio, 로고는 Studio',
+      fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Video · EP Studio' && logo === 'Studio' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     rec('E1b 프로젝트 목록은 video_users/u1/projects 에서 읽고, 로그인 전 프로젝트는 계정으로 올림(타임라인은 JSON data), Record 에 보임',
       fb.reads.includes('list:video_users/u1/projects') && fb.writes.includes('set:video_users/u1/projects/loc1|data,duration,h,name,updated,w') && rec1.includes('loc1'), { reads: fb.reads, writes: fb.writes, rec1 });
     await page.click('#newRow [data-new="1"]'); await page.waitForTimeout(800);
@@ -87,7 +87,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('E5 인증 서버 장애 → 로그아웃으로 보지 않음(게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8775/'); await page.waitForTimeout(2500);
+    await page.goto('http://127.0.0.1:8775/video/'); await page.waitForTimeout(2500);
     const local = await page.evaluate(async () => { document.querySelector('#newRow [data-new="0"]').click(); await new Promise((r) => setTimeout(r, 500)); return JSON.parse(localStorage.getItem('epvideo-projects') || '[]').map((p) => p.w + 'x' + p.h); });
     rec('E6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 이 브라우저 저장', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local.includes('2560x1440'), { reqs, errors, local }); await ctx.close(); }
   await browser.close();

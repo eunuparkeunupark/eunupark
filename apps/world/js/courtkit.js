@@ -55,7 +55,7 @@ export function chainFence(add, f, H = 3.2, color = '#3a3d42', gates = []) {
 export function makePads(scene, list) {
   return list.map((p) => {
     const grp = new THREE.Group(); grp.position.set(p.x, 0, p.z); scene.add(grp);
-    const ringM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+    const ringM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 }); ringM.userData.keep = true; // 색이 바뀜(bake 가 합치지 않게)
     const ring = new THREE.Mesh(roundedBox(1.7, 1.7, 0.1, 0.3), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.castShadow = ring.receiveShadow = true; grp.add(ring);
     const top = new THREE.Mesh(roundedBox(1.25, 1.25, 0.1, 0.2), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 })); top.rotation.x = -Math.PI / 2; top.position.y = 0.07; top.receiveShadow = true; grp.add(top);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.5 })); dot.rotation.x = -Math.PI / 2; dot.position.set(-0.42, 0.125, -0.42); grp.add(dot);

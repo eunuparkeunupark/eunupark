@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), home(구 pin, pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), fitness(fitness_users), group(group_*), world(world_*)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), pin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), house(house_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*), tbh(tbh_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -113,7 +113,7 @@ service cloud.firestore {
         && request.resource.data.favs.size() <= 100;
     }
 
-    // home(구 pin): 북마크 보드. 컬렉션 이름은 데이터를 지키려고 pin_users 그대로 둔다. 본인 문서만.
+    // pin: 북마크 보드. 본인 문서만.
     match /pin_users/{uid} {
       allow read, write: if isSignedIn() && request.auth.uid == uid;
     }
@@ -220,9 +220,16 @@ service cloud.firestore {
       }
     }
 
-    // ===== whydiary (컬렉션은 diary_* 접두사, Storage 안 씀: 사진은 압축한 data URL 로 문서에 저장) =====
+    // ===== Connect (= 옛 whydiary + 옛 whyconnect 통합, apps/connect). 컬렉션은 옛 Diary 의 diary_* 를 그대로 이어 쓴다.
+    // Storage 안 씀: 사진은 압축한 data URL, 영상·음악은 base64 조각(media/{n})으로 문서에 저장 =====
     function diaryFollows(a, b) { return exists(/databases/$(database)/documents/diary_follows/$(a + '_' + b)); }
-    function diaryFriends(a, b) { return diaryFollows(a, b) && diaryFollows(b, a); }
+    // 아는 사람: 둘 중 한 사람의 Lists(connect_lists, 서버가 씀)에서 서로 10분 이상 함께 있었음
+    function connectKnownIn(owner, other) {
+      return exists(/databases/$(database)/documents/connect_lists/$(owner))
+        && get(/databases/$(database)/documents/connect_lists/$(owner)).data.get('people', {}).get(other, {}).get('secs', 0) >= 600;
+    }
+    // Friends = 예전 서로 팔로우, 또는 함께 보낸 시간으로 아는 사람(새 Connect)
+    function diaryFriends(a, b) { return (diaryFollows(a, b) && diaryFollows(b, a)) || connectKnownIn(a, b) || connectKnownIn(b, a); }
     // 공개범위: anyone(모두) / friends(서로 팔로우) / only(나만)
     function diaryCanSee(owner, vis) {
       return vis == 'anyone'
@@ -237,12 +244,42 @@ service cloud.firestore {
         && d.accountType in ['anyone', 'friends', 'only']
         && d.commentPolicy in ['allowed', 'friends', 'banned'];
     }
+    // 종류: post(글 + 파일 하나: 사진은 photos·thumbs ≤1, 다른 파일은 media(아무 형식), 제목 없어도 됨. 옛 일기는 기분 1-5·사진 ≤3)
+    //       photo(사진 1-10, 사진마다 캡션 caps) / video·music(파일 조각 media) / mixed(사진·영상·음악 섞어 1-10개 items, 캡션 caps, 제목 없어도 됨)
+    //       article(옛 Connect 글: 줄 blocks, 사진 ≤6. 새로 쓰지는 않고 고치기만)
+    function diaryType(d) { return d.get('type', 'post'); }
+    function diaryMedia(m, maxSize, mimeRe) {
+      return m is map && m.keys().hasOnly(['mime', 'size', 'parts', 'dur', 'name'])
+        && m.mime is string && m.mime.matches(mimeRe)
+        && m.size is int && m.size > 0 && m.size <= maxSize
+        && m.parts is int && m.parts >= 1 && m.parts <= 45
+        && m.dur is int && m.dur >= 0
+        && (!m.keys().hasAny(['name']) || (m.name is string && m.name.size() <= 200));
+    }
+    function diaryCaps(d, n) {
+      return !d.keys().hasAny(['caps']) || (d.caps is list && d.caps.size() <= n);
+    }
     function diaryValidEntry(d) {
-      return d.title is string && d.title.size() >= 1 && d.title.size() <= 100
+      return d.title is string && d.title.size() >= (diaryType(d) in ['post', 'mixed'] ? 0 : 1) && d.title.size() <= 100
         && d.body is string && d.body.size() <= 5000
-        && d.mood is int && d.mood >= 1 && d.mood <= 5
-        && d.thumbs is list && d.thumbs.size() <= 3
-        && d.visibility in ['anyone', 'friends', 'only'];
+        && d.mood is int
+        && d.thumbs is list
+        && d.visibility in ['anyone', 'friends', 'only']
+        && (!d.keys().hasAny(['w']) || (d.w is int && d.w > 0 && d.w <= 20000))
+        && (!d.keys().hasAny(['h']) || (d.h is int && d.h > 0 && d.h <= 20000))
+        && (
+          (diaryType(d) == 'post' && d.mood >= 0 && d.mood <= 5 && d.thumbs.size() <= 3 && !d.keys().hasAny(['blocks', 'items', 'caps'])
+            && (!d.keys().hasAny(['media']) || diaryMedia(d.media, 31457280, '^[a-z]+/[a-z0-9.+-]+$')))
+          || (diaryType(d) == 'photo' && d.mood == 0 && d.thumbs.size() >= 1 && d.thumbs.size() <= 10 && !d.keys().hasAny(['blocks', 'media', 'items'])
+            && diaryCaps(d, 10))
+          || (diaryType(d) == 'mixed' && d.mood == 0 && !d.keys().hasAny(['blocks', 'media'])
+            && d.items is list && d.items.size() >= 1 && d.items.size() <= 10 && d.thumbs.size() == d.items.size()
+            && diaryCaps(d, 10))
+          || (diaryType(d) == 'article' && d.mood == 0 && d.thumbs.size() <= 6 && !d.keys().hasAny(['media', 'items', 'caps'])
+            && d.blocks is list && d.blocks.size() >= 1 && d.blocks.size() <= 20)
+          || (diaryType(d) in ['video', 'music'] && d.mood == 0 && d.thumbs.size() <= 1 && !d.keys().hasAny(['blocks', 'items', 'caps'])
+            && diaryMedia(d.media, diaryType(d) == 'video' ? 31457280 : 15728640, diaryType(d) == 'video' ? '^video/[a-z0-9.+-]+$' : '^audio/[a-z0-9.+-]+$'))
+        );
     }
 
     // ---- profiles (공개). postCount = 지금까지 쓴 일기 수(다음 일기 번호 - 1). entryCount/lastDate/lastSub 는 예전 Day 번호용(더 안 씀) ----
@@ -259,7 +296,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.notifSeenAt == request.time;
       allow update: if isUser(uid)
-        && changed().hasOnly(['name', 'bio', 'avatar', 'accountType', 'commentPolicy', 'entryCount', 'lastDate', 'lastSub', 'postCount', 'notifSeenAt'])
+        && changed().hasOnly(['name', 'bio', 'avatar', 'accountType', 'commentPolicy', 'entryCount', 'lastDate', 'lastSub', 'postCount', 'notifSeenAt', 'listPublic', 'familyPublic', 'recHide'])
+        // 위치 공유(share)는 서버(/api/share)만 바꾼다
+        && (!changed().hasAny(['listPublic']) || request.resource.data.listPublic is bool)
+        && (!changed().hasAny(['familyPublic']) || request.resource.data.familyPublic is bool)
+        && (!changed().hasAny(['recHide']) || (request.resource.data.recHide is list && request.resource.data.recHide.size() <= 200))
         && (!changed().hasAny(['postCount']) || (request.resource.data.postCount is int && request.resource.data.postCount >= 0))
         && (!changed().hasAny(['lastDate']) || (request.resource.data.lastDate is string && request.resource.data.lastDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && (!changed().hasAny(['lastSub']) || (request.resource.data.lastSub is int && request.resource.data.lastSub >= 1 && request.resource.data.lastSub <= 99))
@@ -299,7 +340,8 @@ service cloud.firestore {
     match /diary_entries/{entryId} {
       allow read: if diaryCanSee(resource.data.uid, resource.data.visibility);
       allow create: if isUser(request.resource.data.uid)
-        && request.resource.data.keys().hasOnly(['uid', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'type', 'seq', 'date', 'title', 'mood', 'thumbs', 'body', 'visibility', 'likes', 'views', 'comments', 'createdAt', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
+        && (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['post', 'photo', 'video', 'music', 'article', 'mixed'])
         && diaryValidEntry(request.resource.data)
         && request.resource.data.likes == 0 && request.resource.data.views == 0 && request.resource.data.comments == 0
         && request.resource.data.createdAt == request.time
@@ -310,9 +352,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/diary_users/$(request.auth.uid)).data.postCount == request.resource.data.seq;
 
       allow update: if
-        // 작성자 수정
+        // 작성자 수정 (종류 type 은 바꿀 수 없다)
         (isUser(resource.data.uid)
-          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq'])
+          && changed().hasOnly(['title', 'mood', 'thumbs', 'body', 'visibility', 'seq', 'w', 'h', 'blocks', 'media', 'items', 'caps'])
           && (!changed().hasAny(['seq']) || (request.resource.data.seq is int && request.resource.data.seq >= 1))
           && diaryValidEntry(request.resource.data))
         // 조회수: 끝까지 읽은(Read more) 다른 사람이 views/{uid} 문서와 함께 +1, 한 사람당 한 번
@@ -340,15 +382,28 @@ service cloud.firestore {
 
       allow delete: if isUser(resource.data.uid);
 
-      // 원본 사진 (0, 1, 2)
+      // 원본 사진 (0 … 9)
       match /photos/{photoId} {
         allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
         allow create, update: if signedIn()
           && getAfter(/databases/$(database)/documents/diary_entries/$(entryId)).data.uid == request.auth.uid
-          && photoId in ['0', '1', '2']
+          && photoId.matches('^[0-9]$')
           && request.resource.data.keys().hasOnly(['data'])
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 800000;
+        allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
+      }
+
+      // 영상·음악·파일 조각 (0 … 99, mixed 는 여러 파일을 이어서). 글을 먼저 만든 뒤 작성자가 올린다. 한 조각 = 원본 700KB 의 base64
+      match /media/{partId} {
+        allow read: if diaryCanSee(diaryEntry(entryId).uid, diaryEntry(entryId).visibility);
+        allow create, update: if signedIn()
+          && diaryEntry(entryId).uid == request.auth.uid
+          && diaryType(diaryEntry(entryId)) in ['video', 'music', 'post', 'mixed']
+          && partId.matches('^[0-9]{1,2}$')
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 940000;
         allow delete: if signedIn() && diaryEntry(entryId).uid == request.auth.uid;
       }
 
@@ -414,6 +469,56 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.to == request.auth.uid;
     }
 
+    // ===== Connect: 함께 있었던 시간 (위치는 서버 /api/here 만 다룬다) =====
+    // 지금 위치: 아무도 직접 못 읽고 못 씀(서버만)
+    match /connect_here/{uid} { allow read, write: if false; }
+    // 50m 안에서 스친 날 수(추천용): 서버만
+    match /connect_seen/{uid} { allow read, write: if false; }
+    // 하루 기록(내 경로 pts, 만난 사람 people): 본인만 읽음, 서버만 씀
+    match /connect_days/{uid}/d/{day} {
+      allow read: if isUser(uid);
+      allow write: if false;
+    }
+    // Lists(함께 보낸 시간): 본인, 또는 주인이 공개(listPublic)했으면 누구나. 서버만 씀
+    match /connect_lists/{uid} {
+      allow read: if isUser(uid)
+        || get(/databases/$(database)/documents/diary_users/$(uid)).data.get('listPublic', false) == true;
+      allow write: if false;
+    }
+    // Ancestry(가족 트리): 문서 하나. 본인이 쓰고, 공개(familyPublic)했으면 누구나 읽음
+    match /connect_family/{uid} {
+      allow read: if isUser(uid)
+        || get(/databases/$(database)/documents/diary_users/$(uid)).data.get('familyPublic', false) == true;
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['nodes', 'parents', 'spouses', 'updatedAt'])
+        && request.resource.data.nodes is map && request.resource.data.nodes.size() >= 1 && request.resource.data.nodes.size() <= 150
+        && request.resource.data.nodes.keys().hasAny(['me'])
+        && request.resource.data.parents is map && request.resource.data.parents.size() <= 150
+        && request.resource.data.spouses is list && request.resource.data.spouses.size() <= 300
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isUser(uid);
+    }
+    // 가족 계정 연결 요청: 문서 ID = from_to. 보낸 사람이 만들고, 받은 사람이 수락/거절, 둘 다 지울 수 있음
+    match /connect_famreq/{reqId} {
+      allow read: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'rel', 'kind', 'node', 'status', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string && request.resource.data.to != request.auth.uid
+        && reqId == request.auth.uid + '_' + request.resource.data.to
+        && exists(/databases/$(database)/documents/diary_users/$(request.resource.data.to))
+        && request.resource.data.rel is string && request.resource.data.rel.size() <= 40
+        && (request.resource.data.kind == null || request.resource.data.kind in ['parent', 'child', 'spouse', 'sibling'])
+        && request.resource.data.node is string && request.resource.data.node.size() <= 24
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && resource.data.to == request.auth.uid
+        && changed().hasOnly(['status'])
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['accepted', 'declined'];
+      allow delete: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
     // ===== whydesign (design_users/{uid}/projects|images) =====
     // 디자인과 이미지(data URL)는 본인만 읽고 쓴다. 다른 하위 컬렉션은 막는다.
     match /design_users/{uid}/{kind}/{docId} {
@@ -458,6 +563,17 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'updated', 'data'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 100
         && request.resource.data.data is string && request.resource.data.data.size() < 50000;
+    }
+
+    // ===== house (house_users/{uid}/projects) =====
+    // EP Studio House 도면(벽·방·문·가구 JSON 문자열 + 작은 썸네일)은 본인만.
+    match /house_users/{uid}/projects/{docId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'thumb', 'updated', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200
+        && request.resource.data.thumb is string && request.resource.data.thumb.size() < 100000
+        && request.resource.data.data is string && request.resource.data.data.size() < 800000;
     }
 
     // ===== group (group_groups/{gid}/…, group_invites/{code}) =====
@@ -566,6 +682,134 @@ service cloud.firestore {
       allow delete: if request.auth != null && get(grpPath(resource.data.gid)).data.ownerUid == request.auth.uid;
     }
 
+    // ===== chill (chill_rooms/{rid}: 방·call·call_signals·secret·keys) =====
+    // 방 id = 초대 링크의 ?r= (랜덤 8~24자). 로비가 최근 방 목록을 보여 주므로 로그인 사용자(손님 포함)는 get·list.
+    // 방 문서: owner(방장)·created·name(≤30)·locked + 로비 요약 n·since·ts·hostName(참가자가 10초마다).
+    // 이름·잠금은 방장만, 방장이 통화에 없으면(참가 표시가 없거나 60초 넘게 안 갱신) 참가자가 owner 를 자기로.
+    // 잠금 비밀번호 secret/pin {pin: 4자리} 은 방장만 읽고 씀. 들어오려는 사람은 keys/{uid} {pin} 을 쓰는데
+    // 비밀번호와 같을 때만 받아 주고, 잠긴 방의 통화 참가(call create)·참가자 목록 읽기는 방장·맞는 key·이미 참가한 사람만.
+    // 4자리라 계속 시도하면 뚫릴 수 있다(친구끼리 쓰는 가벼운 잠금).
+    // 대화·게임·사진은 P2P 로만 오가서 서버에는 참가 표시와 WebRTC 신호뿐이다.
+    function chillRoom(rid) { return get(/databases/$(database)/documents/chill_rooms/$(rid)).data; }
+    function chillIn(rid) { return exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.auth.uid)); }
+    function chillPin(rid) { return get(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin).data.pin; }
+    function chillSummaryOk(d) {
+      return (!('n' in d) || (d.n is int && d.n >= 0 && d.n <= 50))
+        && (!('since' in d) || d.since is number) && (!('ts' in d) || d.ts is number)
+        && (!('hostName' in d) || (d.hostName is string && d.hostName.size() <= 40));
+    }
+    function chillOwnerGone(rid, owner) {
+      return !exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner))
+        || get(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner)).data.ts < request.time.toMillis() - 60000;
+    }
+    function chillCallOk(rid, uid) {
+      return request.auth != null && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/chill_rooms/$(rid))
+        && request.resource.data.keys().hasOnly(['sess', 'mic', 'cam', 'at', 'name', 'photo', 'ts'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 900;
+    }
+    match /chill_rooms/{rid} {
+      allow get, list: if request.auth != null;
+      allow create: if request.auth != null && rid.matches('[a-z0-9]{8,24}')
+        && request.resource.data.keys().hasOnly(['owner', 'created', 'name', 'locked'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.created is number
+        && request.resource.data.get('locked', false) == false
+        && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 30;
+      allow update: if request.auth != null && chillSummaryOk(request.resource.data) && (
+        // 참가자: 로비 요약만
+        (chillIn(rid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'since', 'ts', 'hostName']))
+        // 방장: + 이름·잠금(잠그려면 같은 쓰기에서 비밀번호가 있어야)·왕관 넘기기(통화에 있는 사람에게만)·내보내기 kick {uid: 다시 들어올 수 있는 시각}
+        || (resource.data.owner == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'since', 'ts', 'hostName', 'name', 'locked', 'owner', 'kick'])
+          && (request.resource.data.owner == resource.data.owner
+            || exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.resource.data.owner)))
+          && request.resource.data.get('kick', {}) is map && request.resource.data.get('kick', {}).size() <= 50
+          && !(request.auth.uid in request.resource.data.get('kick', {}))
+          && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 30
+          && request.resource.data.get('locked', false) is bool
+          && (request.resource.data.get('locked', false) == false
+            || existsAfter(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin)))
+        // 방장이 떠났으면 참가자가 방장이 된다
+        || (chillIn(rid) && request.resource.data.owner == request.auth.uid && chillOwnerGone(rid, resource.data.owner)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner', 'n', 'since', 'ts', 'hostName']))
+      );
+      match /secret/{k} {
+        allow read, delete: if request.auth != null && k == 'pin' && chillRoom(rid).owner == request.auth.uid;
+        allow create, update: if request.auth != null && k == 'pin' && chillRoom(rid).owner == request.auth.uid
+          && request.resource.data.keys().hasOnly(['pin']) && request.resource.data.pin is string
+          && request.resource.data.pin.matches('[0-9]{4}');
+      }
+      match /keys/{uid} {
+        allow create, update: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['pin']) && request.resource.data.pin is string
+          && exists(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin)
+          && request.resource.data.pin == chillPin(rid);
+      }
+      match /call/{uid} {
+        allow read: if request.auth != null && (chillRoom(rid).get('locked', false) == false || chillIn(rid));
+        // 지우기: 본인 + 방장(내보내기)
+        allow delete: if request.auth != null && (request.auth.uid == uid || chillRoom(rid).owner == request.auth.uid);
+        allow update: if chillCallOk(rid, uid);
+        // 잠긴 방에 새로 들어오기: 방장이거나 맞는 비밀번호를 친 사람(이미 들어와 있으면 갱신은 그대로)
+        // 방장이 내보낸 사람은 그 시각까지 못 들어옴
+        allow create: if chillCallOk(rid, uid)
+          && chillRoom(rid).get('kick', {}).get(uid, 0) < request.time.toMillis()
+          && (chillRoom(rid).get('locked', false) == false || chillRoom(rid).owner == uid
+            || (exists(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid))
+              && get(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid)).data.pin == chillPin(rid)));
+      }
+      match /call_signals/{sid} {
+        allow read: if request.auth != null && resource.data.to == request.auth.uid;
+        allow create: if request.auth != null && request.resource.data.from == request.auth.uid
+          && exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+          && request.resource.data.to is string && request.resource.data.data is string && request.resource.data.data.size() < 60000;
+        allow delete: if request.auth != null && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      }
+    }
+
+    // chill TURN 하루 발급 수: chill_turn/{YYYY-MM-DD(한국 날짜)} {n}. apps/chill/api/turn.js 가 부른 사람의 ID 토큰으로
+    // n 을 1씩 올리고(처음은 1), 상한(TURN_DAILY_MAX)을 넘으면 그날은 TURN 을 안 준다. 줄이거나 지울 수 없음.
+    match /chill_turn/{day} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // ===== tbh (tbh_users/{handle} = 프로필, notes/{id} = 익명 의견) =====
+    // 가입이 아직 없어 페이지는 eunupark 하나, 주인은 관리자. 의견은 로그인 없이 누구나 만들고(쓴 사람을 알 수 있는 필드는 받지 않음) 답글·지우기는 주인만.
+    function tbhOwner(handle) { return handle == 'eunupark' && waeAdmin(); }
+    function tbhImg(v, max) {
+      return v is string && v.size() <= max && (v == '' || v.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+'));
+    }
+    match /tbh_users/{handle} {
+      allow read: if true;
+      allow create, update: if tbhOwner(handle)
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'bg', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
+        && tbhImg(request.resource.data.photo, 150000)
+        && tbhImg(request.resource.data.bg, 700000)
+        && request.resource.data.updatedAt == request.time;
+      match /notes/{id} {
+        allow read: if true;
+        allow create: if handle == 'eunupark'
+          && request.resource.data.keys().hasOnly(['text', 'img', 'c', 'createdAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300
+          && tbhImg(request.resource.data.img, 230000)
+          && (request.resource.data.text != '' || request.resource.data.img != '')
+          && request.resource.data.c is int && request.resource.data.c >= 0 && request.resource.data.c < 6
+          && request.resource.data.createdAt == request.time;
+        allow update: if tbhOwner(handle)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply'])
+          && request.resource.data.reply is string && request.resource.data.reply.size() <= 200;
+        allow delete: if tbhOwner(handle);
+      }
+    }
+
     // ===== fitness (fitness_users/{uid}/plans/main) =====
     // Fitness 주간 플랜(목표·시간·요일별 운동 JSON 문자열)은 본인만. 문서는 main 하나.
     match /fitness_users/{uid}/plans/{docId} {
@@ -635,6 +879,68 @@ service cloud.firestore {
         && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
     }
 
+    // ===== lightworld (Light World: lightworld_players/{uid}·signals·chat·chat_log·visits) =====
+    // world 와 같은 방식(apps/lightworld/js/store-fire.js). 2D 맵이라 접속자 행은 이름·위치만.
+    function lightPlayerOk(d) {
+      return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'ts'])
+        && d.name is string && d.name.size() <= 80
+        && (!('handle' in d) || (d.handle is string && d.handle.size() <= 40))
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 1000))
+        && (!('sess' in d) || (d.sess is string && d.sess.size() <= 40))
+        && (!('ry' in d) || d.ry is number)
+        && d.x is number && d.z is number && d.ts is number;
+    }
+    match /lightworld_players/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && lightPlayerOk(request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    match /lightworld_signals/{id} {
+      allow read, delete: if request.auth != null
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['from', 'to', 'data', 'ts'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.data is string && request.resource.data.data.size() < 20000;
+    }
+    match /lightworld_chat/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || resource.data.ts < request.time.toMillis() - 60000);
+    }
+    match /lightworld_visits/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'at', 'last'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.at is number && request.resource.data.last is number
+        && request.resource.data.last >= request.resource.data.at;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && request.resource.data.last is number && request.resource.data.last >= resource.data.last;
+    }
+    match /lightworld_chat_log/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'handle', 'name', 'text', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200
+        && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+    }
+
     // 공지판(관리자만 씀)·건의함(누구나 넣고 관리자만 읽음)·빔프로젝터 사진(0~2번)·칠판 그림(0~2번). apps/world/js/notice.js·projector.js·board.js
     match /world_notices/{id} {
       allow read: if request.auth != null;
@@ -670,6 +976,21 @@ service cloud.firestore {
         && request.resource.data.handle is string && request.resource.data.handle.size() <= 40
         && request.resource.data.name is string && request.resource.data.name.size() <= 80
         && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.ts is number;
+    }
+    // 경찰청 신고(world 의 police.js): 로그인한 누구나 자기 이름으로 넣고, 관리자만 읽고 지움
+    match /world_reports/{id} {
+      allow read, delete: if waeAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'target', 'tname', 'cat', 'detail', 'lines', 'ts'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.target is string && request.resource.data.target.size() >= 1 && request.resource.data.target.size() <= 128
+        && request.resource.data.target != request.auth.uid
+        && request.resource.data.tname is string && request.resource.data.tname.size() <= 80
+        && request.resource.data.cat is string && request.resource.data.cat.size() >= 1 && request.resource.data.cat.size() <= 40
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 500
+        && request.resource.data.lines is list && request.resource.data.lines.size() <= 15
         && request.resource.data.ts is number;
     }
     match /world_suggestions/{id} {

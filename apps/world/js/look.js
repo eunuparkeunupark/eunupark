@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { hairMeshes, beardMeshes, BEARDS } from './hair.js';
 import { topMeshes, outerMeshes, pantsMeshes, pantsWaist, OUTER_DEF, rAt, LONG_TOPS, COVER_HEM } from './clothes.js';
 export { LONG_TOPS };
-import { EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
-export { BEARDS, EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
+import { EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS, eyewearMeshes, chainMeshes, watchGroup } from './acc.js';
+export { BEARDS, EYEWEAR, PICK_EYEWEAR, EYE_COLORS, EYE_DEF, CHAINS, WATCHES, WMETALS, WBANDS };
 
 export const HAIRS = [
   { k: 'bald', n: '빡빡이' }, { k: 'buzz', n: 'Buzz Cut' }, { k: 'curly', n: '뽀글머리' }, { k: 'slick', n: '올빽' },
@@ -37,7 +37,8 @@ export const BOTTOMS = [{ k: 'pants', n: '청바지' }, { k: 'skirt', n: '치마
 export const OUTERS = [{ k: 'none', n: '없음' }, { k: 'trench', n: '트렌치코트' }, { k: 'puffer', n: '패딩' }, { k: 'cardigan', n: '가디건' }, { k: 'jumper', n: '점퍼' }, { k: 'blazer', n: '블레이저' }, { k: 'denim', n: '데님 재킷' }, { k: 'varsity', n: '야구점퍼' }];
 export const ORDER = { top: [4, 0, 1, 7, 3, 5, 2, 6], bot: [2, 0, 3, 4, 5, 1], ow: [0, 5, 1, 2, 3, 4, 6, 7] };
 // 상의·외투·하의가 같이 쓰는 색 13개: 옛 옷 색 8 + 옛 외투 색 중 겹치지 않는 5(커피·카멜·네이비·올리브·크림). 번호는 저장된 look 과 맞아야 해서 뒤에만 붙인다
-export const COLORS = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000', '#6F4E37', '#C8A97E', '#1F2A44', '#4B5320', '#EFE9DC'];
+export const COLORS = ['#CC0000', '#0B5394', '#674EA7', '#F1C232', '#6AA84F', '#FFFFFF', '#999999', '#000000', '#6F4E37', '#C8A97E', '#1F2A44', '#4B5320', '#EFE9DC', '#E69138', '#F4A6C8']; // 끝 둘(13 주황·14 분홍)은 사우나복(spa.js) 전용: 꾸미기에는 안 보임
+export const PICK_COLORS = 13;
 export const CLOTH = COLORS;
 // 판 5 이전 외투 색(커피·베이지·빨강·네이비·카키·회색·검정·크림) → COLORS 번호
 const OC_OLD = [8, 9, 0, 10, 11, 6, 7, 12];
@@ -70,7 +71,7 @@ const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.ch
 // 꾸민 적 없는 사람·로봇: uid 로 정해지는 기본 모양
 export function defaultLook(seed) {
   const h = hash(seed);
-  return normLook({ hs: (h % HAIRS.length), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % 4, tc: (h >> 11) % CLOTH.length, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0, fr: (h >>> 28) % 3, ln: (h >>> 30) % 2, ow: (h >>> 5) % 6 === 0 ? 1 + ((h >>> 9) % 4) : 0, ocOld: (h >>> 13) % 8 });
+  return normLook({ hs: (h % HAIRS.length), hc: (h >> 4) % HAIR_COLORS.length, top: (h >> 8) % 4, tc: (h >> 11) % PICK_COLORS, bot: (h >> 14) % 4 === 0 ? 1 : 0, bc: [1, 7, 6, 1, 7][(h >> 17) % 5], acc: (h >> 20) % 9 === 0 ? 1 : 0, bd: (h >> 23) % 5 === 0 ? 1 + ((h >> 26) % 3) : 0, fr: (h >>> 28) % 3, ln: (h >>> 30) % 2, ow: (h >>> 5) % 6 === 0 ? 1 + ((h >>> 9) % 4) : 0, ocOld: (h >>> 13) % 8 });
 }
 // 겉에 보이는 윗옷 색(외투 > 상의 > 맨몸 흰색): 사람 목록·미니맵 얼굴 테두리
 export const topColor = (l) => { l = normLook(l); return l.ow ? COLORS[l.oc] : TOPS[l.top].k === 'none' ? '#FFFFFF' : COLORS[l.tc]; };
@@ -156,7 +157,7 @@ function accParts(L, f, handL) {
 // Folk(f)에 look 을 입힌다. 돌려준 함수로 벗긴다(기하는 공용이라 재질만 지운다)
 export function dress(f, look) {
   const L = normLook(look), all = [];
-  for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]);
+  if (EYEWEAR[L.ew]?.k !== 'sheep') for (const o of hairMeshes(HAIRS[L.hs].k, HAIR_COLORS[L.hc], L.fr, L.ln)) all.push([f.head, o]); // 양머리 수건이면 머리카락은 수건 속
   for (const o of beardMeshes(L.bd, HAIR_COLORS[L.hc])) all.push([f.head, o]);
   all.push(...topParts(TOPS[L.top].k, COLORS[L.tc], f), ...bottomParts(BOTTOMS[L.bot].k, COLORS[L.bc], f, L.ow > 0 ? COVER_HEM[OUTERS[L.ow].k] : COVER_HEM[TOPS[L.top].k] ?? null), ...outerParts(OUTERS[L.ow].k, COLORS[L.oc], f), ...accParts(L, f, f.armL.children[0]));
   for (const [p, o] of all) { o.traverse((q) => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.userData.outfit = true; } }); p.add(o); }

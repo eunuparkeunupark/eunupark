@@ -9,6 +9,4 @@ export const firebaseConfig = {
   appId: '1:53320917628:web:db2d51dab574e2aae75ff9',
 };
 
-// Cloud Storage(사진·영상·프로필 사진 업로드)는 Blaze 요금제가 필요하다.
-// Blaze 로 전환하고 storage.rules 를 게시한 뒤 true 로 바꾼다. false 인 동안은 글(Post)만 쓸 수 있다.
-export const storageEnabled = false;
+// Diary 는 Cloud Storage 를 쓰지 않는다. 사진은 브라우저에서 압축해 Firestore 문서에 data URL 로 저장한다.

@@ -2,7 +2,7 @@
 # Vercel 의 Git 자동 배포는 각 앱 vercel.json 의 git.deploymentEnabled=false 로 꺼 두었다(모노레포라서 푸시 한 번에
 # 프로젝트 12개가 모두 배포를 시도해 Hobby 요금제의 하루 배포 한도를 다 써 버렸다).
 # 필요한 것: 저장소 Secret VERCEL_TOKEN (Vercel → Account Settings → Tokens 에서 eunupark 팀 범위로 만든 토큰).
-# 수동 배포: Actions → deploy → Run workflow → apps 에 "diary memo" 처럼 폴더 이름(또는 all).
+# 수동 배포: Actions → deploy → Run workflow → apps 에 "connect memo" 처럼 폴더 이름(또는 all).
 name: deploy
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       apps:
-        description: '배포할 앱 폴더 이름(공백으로 구분, 예: "diary memo") 또는 all'
+        description: '배포할 앱 폴더 이름(공백으로 구분, 예: "connect memo") 또는 all'
         required: true
         default: all
 concurrency:
@@ -45,6 +45,14 @@ jobs:
           apps=$(echo $apps)
           echo "apps=$apps" >> "$GITHUB_OUTPUT"
           echo "Apps to deploy: ${apps:-(none)}"
+      # EP World 는 모듈 100여 개를 묶어 올린다(apps/world/tools/build.mjs). 실패하면 원본으로 되돌려 묶지 않은 채 배포한다.
+      - name: Bundle world
+        if: contains(format(' {0} ', steps.pick.outputs.apps), ' world ')
+        run: |
+          if ! node apps/world/tools/build.mjs --inplace; then
+            echo "::warning::world 묶기 실패: 묶지 않은 채 배포"
+            git checkout -- apps/world && rm -rf apps/world/b
+          fi
       - name: Deploy
         if: steps.pick.outputs.apps != ''
         env:
@@ -56,12 +64,15 @@ jobs:
           fi
           # 앱 폴더 → Vercel 프로젝트 이름
           declare -A PROJECT=(
-            [auth]=auth [connect]=whyconnect [diary]=whydiary [design]=whydesign [games]=whygames [video]=video [music]=music [imageedit]=imageedit [fitness]=fitness [group]=group [world]=world
-            [services]=why [admin]=admin [hot]=whyhot [invest]=whyinvest [memo]=whymemo [home]=whypin [study]=whystudy
+            [auth]=auth [connect]=whyconnect [games]=whygames [studio]=studio [fitness]=fitness [group]=group [chill]=chill [world]=world [tbh]=tbh
+            [home]=home [admin]=admin [hot]=whyhot [invest]=whyinvest [memo]=whymemo [pin]=pin [study]=whystudy
           )
           # 프로젝트 이름이 바뀌어도 찾을 수 있게, 팀의 프로젝트 목록에서 Root Directory(apps/<app>)로 먼저 찾는다
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
             "https://api.vercel.com/v10/projects?teamId=$VERCEL_ORG_ID&limit=100" > /tmp/projects.json || echo '{"projects":[]}' > /tmp/projects.json
+          # 이름을 서로 바꾼 적이 있는 앱(home=메인, pin=북마크)은 프로젝트 ID 로 고정한다: Root Directory 가 아직 옛 값이면
+          # 메인이 pin 프로젝트에(또는 거꾸로) 올라가므로, 찾은 프로젝트가 이 ID 가 아니면 배포하지 않는다.
+          declare -A PINNED=( [home]=prj_fzi7qzWeC4FPi8JPDOjmKbUeChtZ [pin]=prj_w3YrhdTckZ5y6iA2witHxbCHILyM )
           failed=""
           for app in $APPS; do
             # 지워지거나 이름이 바뀐 폴더(예: 옛 apps/daily)는 배포하지 않는다
@@ -77,6 +88,10 @@ jobs:
               fi
             fi
             id=$(jq -r --arg d "apps/$app" '[.projects[] | select(.rootDirectory == $d)] | first | .id // empty' /tmp/projects.json)
+            if [ -n "${PINNED[$app]:-}" ] && [ "$id" != "${PINNED[$app]}" ]; then
+              echo "::error::apps/$app 은 Vercel 프로젝트 ${PROJECT[$app]} 에만 배포한다. 그 프로젝트의 Root Directory 를 apps/$app 으로 바꾼 뒤 다시 실행하세요."
+              failed="$failed $app"; continue
+            fi
             if [ -n "$id" ]; then name=$(jq -r --arg i "$id" '.projects[] | select(.id == $i) | .name' /tmp/projects.json); fi
             if [ -z "$id" ] && [ -n "$name" ]; then
               id=$(curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \

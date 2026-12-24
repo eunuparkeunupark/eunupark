@@ -1,8 +1,8 @@
 // 설정 창(I 로 열고 닫음, Esc 로도 닫음): 소리(전체·BGM·효과음·사람 목소리·내 마이크), 마이크 장치, 잡음 줄이기(끄기·보통·강하게), 마우스 감도·상하 반전, 시야각(FOV), 해상도, 이름표, 화면 흔들림, 로비로 나가기.
 // 값은 이 브라우저(localStorage epw.set)에 남는다.
-import { TIER, setTier } from './quality.js';
+import { TIER, setTier, Q } from './quality.js';
 const KEY = 'epw.set';
-const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', nr: 1, sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false };
+const DEF = { master: 1, bgm: 0.5, sfx: 1, voice: 1, micVol: 1, micId: '', nr: 1, sens: 1, invY: false, fov: 70, res: 1, tags: true, shake: true, perf: false, fps: 0 };
 export const prefs = (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEF }; } })();
 const subs = new Set();
 export const onPrefs = (f) => { subs.add(f); f(prefs); return () => subs.delete(f); };
@@ -31,9 +31,10 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     <label class="row"><span>상하 반전</span><input type="checkbox" data-k="invY"></label>
     <h4>화면</h4>
     <div class="row"><span>그래픽</span><div class="gfx">${[['low', '하'], ['mid', '중'], ['high', '상']].map(([k, l]) => `<button type="button" data-g="${k}"${k === TIER ? ' class="on"' : ''}>${l}</button>`).join('')}</div></div>
-    <div class="gfx-note">${{ low: '그림자 없음 · 가까운 곳만 그림', mid: '기본', high: '반사 · AO · 색 보정, 고사양 PC 권장' }[TIER]}</div>
+    <div class="gfx-note">${{ low: '그림자 없음 · 가까운 곳만 그림', mid: Q.touch ? '휴대폰용: 발밑 그림자 · 75m 까지 그림' : '기본', high: Q.touch ? '실그림자 · 무거움' : '반사 · AO · 색 보정, 고사양 PC 권장' }[TIER]}</div>
     ${slider('fov', '시야각 (FOV)', 50, 110, 1)}
     ${slider('res', '해상도', 0.5, 1, 0.05)}
+    <label class="row"><span>프레임</span><select data-k="fps" data-num="1"><option value="0">자동</option><option value="60">60</option><option value="30">30 (배터리 절약)</option></select></label>
     <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>
     <label class="row"><span>화면 흔들림</span><input type="checkbox" data-k="shake"></label>
     <label class="row"><span>성능 표시</span><input type="checkbox" data-k="perf"></label>

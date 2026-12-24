@@ -2,17 +2,181 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// 인스타그램·페이스북·스레드·카카오톡·틱톡 같은 앱 안 브라우저는 전체화면·마이크·WebGL 이 잘 안 돼서 크롬(외부 브라우저)으로 넘긴다.
+// 안드로이드 = intent 로 크롬(없으면 iab=1 붙여 다시 여기서 안내), iOS = googlechromes:// 다음 x-safari-https://, 카카오톡·라인은 각자의 외부 열기.
+// 자동으로 못 넘기면 안내 카드(크롬으로 열기·링크 복사·여기서 계속). '여기서 계속'은 이 탭 동안 기억(sessionStorage epw.iab).
+(() => {
+  const ua = navigator.userAgent || '';
+  if (!/Instagram|FBAN|FBAV|FB_IAB|Barcelona|KAKAOTALK|\bLine\/|NAVER\(inapp|DaumApps|everytimeApp|Snapchat|TikTok|musical_ly|BytedanceWebview/i.test(ua)) return;
+  try { if (sessionStorage.getItem('epw.iab') === 'stay') return; } catch {}
+  window.__iab = true;
+  const back = /[?&]iab=1\b/.test(location.search);
+  const url = location.href.replace(/([?&])(iab=1|openExternalBrowser=1)(&|$)/g, '$1').replace(/[?&]+(#|$)/, '$1');
+  const add = (u, q) => u.replace(/(#.*)?$/, (h) => (u.split('#')[0].includes('?') ? '&' : '?') + q + (h || ''));
+  const android = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const open = () => {
+    if (/KAKAOTALK/i.test(ua)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+    else if (/\bLine\//i.test(ua)) location.href = add(url, 'openExternalBrowser=1');
+    else if (android) location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(add(url, 'iab=1')) + ';end';
+    else if (ios) { location.href = url.replace(/^http(s?):\/\//, 'googlechrome$1://'); setTimeout(() => { if (!document.hidden) location.href = 'x-safari-' + url; }, 1500); }
+  };
+  if (!back && !/[?&]openExternalBrowser=1\b/.test(location.search)) open();
+  const card = () => {
+    window.__load?.hide?.();
+    const d = document.createElement('div');
+    d.id = 'iab';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+    const how = ios ? '열리지 않으면 오른쪽 위 ··· 를 누르고 <b>외부 브라우저에서 열기</b>를 고르세요.' : '열리지 않으면 오른쪽 위 ⋮ 를 누르고 <b>다른 브라우저로 열기</b>를 고르세요.';
+    d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
+      <div style="font:900 22px Montserrat,Inter,sans-serif;letter-spacing:.02em">EP WORLD</div>
+      <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">앱 안 브라우저에서는 제대로 돌아가지 않아요.<br>크롬에서 열어 주세요.</p>
+      <button id="iabGo" style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">Chrome으로 열기</button>
+      <button id="iabCopy" style="width:100%;height:44px;margin-top:10px;border:1px solid #ddd;border-radius:999px;background:#fff;color:#000;font-weight:600;font-size:15px;font-family:inherit;cursor:pointer">링크 복사</button>
+      <p style="margin:16px 0 6px;font-size:13px;line-height:1.5;color:#666">${how}</p>
+      <button id="iabStay" style="border:0;background:none;color:#999;font-weight:500;font-size:13px;font-family:inherit;text-decoration:underline;cursor:pointer;margin-top:4px">여기서 계속</button></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#iabGo').onclick = open;
+    const cp = d.querySelector('#iabCopy');
+    cp.onclick = async () => {
+      try { await navigator.clipboard.writeText(url); } catch { const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch {} t.remove(); }
+      cp.textContent = '복사했어요';
+    };
+    d.querySelector('#iabStay').onclick = () => { try { sessionStorage.setItem('epw.iab', 'stay'); } catch {} location.replace(url); };
+  };
+  if (document.body) card(); else document.addEventListener('DOMContentLoaded', card);
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>World</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Outfit:wght@700;800&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 글꼴 CSS 는 첫 화면을 막지 않는다. 글자를 텍스처에 그리는 쪽(rides.js fontTex)은 __fonts 를 기다린다 -->
+<link rel="stylesheet" media="print" id="fontCss" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=JetBrains+Mono:wght@800&family=Outfit:wght@700;800&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap" onload="this.media='all'">
+<script>window.__fonts = new Promise((r) => { const l = document.getElementById('fontCss'); if (l.sheet && l.media === 'all') r(); l.addEventListener('load', () => r()); l.addEventListener('error', () => r()); setTimeout(r, 8000); });</script>
 <link rel="stylesheet" href="wae/wae.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
+<!-- modulepreload:start (tools/make-preload.mjs) -->
+<link rel="modulepreload" href="./js/quality.js">
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./vendor/RoomEnvironment.js">
+<link rel="modulepreload" href="./js/v/kit.js">
+<link rel="modulepreload" href="./js/daytime.js">
+<link rel="modulepreload" href="./js/later.js">
+<link rel="modulepreload" href="./js/gfx.js">
+<link rel="modulepreload" href="./js/geocache.js">
+<link rel="modulepreload" href="./vendor/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./js/v/tex.js">
+<link rel="modulepreload" href="./js/facade.js">
+<link rel="modulepreload" href="./js/sound.js">
+<link rel="modulepreload" href="./js/bkit.js">
+<link rel="modulepreload" href="./js/v/sway.js">
+<link rel="modulepreload" href="./js/courtkit.js">
+<link rel="modulepreload" href="./js/layout.js">
+<link rel="modulepreload" href="./js/court.js">
+<link rel="modulepreload" href="./js/cat.js">
+<link rel="modulepreload" href="./js/beats.js">
+<link rel="modulepreload" href="./js/concert.js">
+<link rel="modulepreload" href="./js/swings.js">
+<link rel="modulepreload" href="./vendor/objects/Reflector.js">
+<link rel="modulepreload" href="./js/pond.js">
+<link rel="modulepreload" href="./js/games/arena.js">
+<link rel="modulepreload" href="./js/golf.js">
+<link rel="modulepreload" href="./js/coasterpath.js">
+<link rel="modulepreload" href="./js/amlayout.js">
+<link rel="modulepreload" href="./js/mapdeco.js">
+<link rel="modulepreload" href="./js/lightpool.js">
+<link rel="modulepreload" href="./js/map.js">
+<link rel="modulepreload" href="./js/lots.js">
+<link rel="modulepreload" href="./js/v/folk.js">
+<link rel="modulepreload" href="./js/bikes.js">
+<link rel="modulepreload" href="./js/sdf.js">
+<link rel="modulepreload" href="./js/hair.js">
+<link rel="modulepreload" href="./js/clothes.js">
+<link rel="modulepreload" href="./js/acc.js">
+<link rel="modulepreload" href="./js/look.js">
+<link rel="modulepreload" href="./js/fist.js">
+<link rel="modulepreload" href="./js/avatar.js">
+<link rel="modulepreload" href="./js/sealife.js">
+<link rel="modulepreload" href="./js/aquarium.js">
+<link rel="modulepreload" href="./js/rides.js">
+<link rel="modulepreload" href="./js/splash.js">
+<link rel="modulepreload" href="./js/trackframe.js">
+<link rel="modulepreload" href="./js/coaster.js">
+<link rel="modulepreload" href="./js/bumper.js">
+<link rel="modulepreload" href="./js/scary.js">
+<link rel="modulepreload" href="./js/fireworks.js">
+<link rel="modulepreload" href="./js/amuse.js">
+<link rel="modulepreload" href="./js/flood.js">
+<link rel="modulepreload" href="./js/boston.js">
+<link rel="modulepreload" href="./js/car.js">
+<link rel="modulepreload" href="./js/city.js">
+<link rel="modulepreload" href="./js/cafe.js">
+<link rel="modulepreload" href="./js/studio.js">
+<link rel="modulepreload" href="./js/panel.js">
+<link rel="modulepreload" href="./js/restaurant.js">
+<link rel="modulepreload" href="./js/statehouse.js">
+<link rel="modulepreload" href="./js/plant.js">
+<link rel="modulepreload" href="./js/library.js">
+<link rel="modulepreload" href="./js/florist.js">
+<link rel="modulepreload" href="./js/bowling.js">
+<link rel="modulepreload" href="./js/prizes.js">
+<link rel="modulepreload" href="./js/arcadegames.js">
+<link rel="modulepreload" href="./js/arcade.js">
+<link rel="modulepreload" href="./js/police.js">
+<link rel="modulepreload" href="./js/spa.js">
+<link rel="modulepreload" href="./js/street.js">
+<link rel="modulepreload" href="./js/critters.js">
+<link rel="modulepreload" href="./js/books.js">
+<link rel="modulepreload" href="./js/fruit.js">
+<link rel="modulepreload" href="./js/lookui.js">
+<link rel="modulepreload" href="./js/net.js">
+<link rel="modulepreload" href="./js/lobby.js">
+<link rel="modulepreload" href="./js/settings.js">
+<link rel="modulepreload" href="./js/controls.js">
+<link rel="modulepreload" href="./js/chat.js">
+<link rel="modulepreload" href="./js/faceicon.js">
+<link rel="modulepreload" href="./js/minimap.js">
+<link rel="modulepreload" href="./js/bots.js">
+<link rel="modulepreload" href="./js/radio.js">
+<link rel="modulepreload" href="./js/notice.js">
+<link rel="modulepreload" href="./js/bubbles.js">
+<link rel="modulepreload" href="./js/projector.js">
+<link rel="modulepreload" href="./js/board.js">
+<link rel="modulepreload" href="./js/emote.js">
+<link rel="modulepreload" href="./js/capture.js">
+<link rel="modulepreload" href="./js/win.js">
+<link rel="modulepreload" href="./js/party.js">
+<link rel="modulepreload" href="./js/hands.js">
+<link rel="modulepreload" href="./js/water.js">
+<link rel="modulepreload" href="./js/juice.js">
+<link rel="modulepreload" href="./js/perf.js">
+<link rel="modulepreload" href="./js/table/wordchain.js">
+<link rel="modulepreload" href="./js/table/cards.js">
+<link rel="modulepreload" href="./js/table/bell.js">
+<link rel="modulepreload" href="./js/table/mafia.js">
+<link rel="modulepreload" href="./js/table/liar-words.js">
+<link rel="modulepreload" href="./js/table/liar.js">
+<link rel="modulepreload" href="./js/table/omok.js">
+<link rel="modulepreload" href="./js/table/chess.js">
+<link rel="modulepreload" href="./js/table/table3d.js">
+<link rel="modulepreload" href="./js/table/wccard.js">
+<link rel="modulepreload" href="./js/table/table.js">
+<link rel="modulepreload" href="./js/games/basketball.js">
+<link rel="modulepreload" href="./js/games/badminton.js">
+<link rel="modulepreload" href="./js/games/boxing.js">
+<link rel="modulepreload" href="./js/main.js">
+<link rel="modulepreload" href="./js/loadchar.js">
+<link rel="modulepreload" href="./js/signals.js">
+<link rel="modulepreload" href="./js/store-fire.js">
+<link rel="modulepreload" href="./wae/wae-lang.js">
+<link rel="modulepreload" href="./wae/wae-shell.js">
+<!-- modulepreload:end -->
 <style>
 /* 화면 전체가 3D 공원. 위: 로고(왼쪽)·아바타(오른쪽), 로고 아래 마이크, 왼쪽 아래 채팅, 모바일은 조이스틱·버튼. */
-:root{ --w-app:#3b7a3a; --sh:0 1px 2px rgba(0,0,0,.12),0 4px 14px rgba(0,0,0,.16); }
+:root{ --w-app:#6AA84F; --sh:0 1px 2px rgba(0,0,0,.12),0 4px 14px rgba(0,0,0,.16); }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;touch-action:manipulation;overflow:hidden;background:#9fc5e8;font-family:var(--w-font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -232,11 +396,20 @@ html.aim3d #aim{display:block}
 #wcCard .wc-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;cursor:text;pointer-events:none}
 #wcCard.mine .wc-in{pointer-events:auto}
 html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+#rideCD{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:7;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:2px;font-family:Inter,'Asta Sans',sans-serif;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.6);text-align:center}
+#rideCD.on{display:flex}
+#rideCD span{font-size:17px;font-weight:700;letter-spacing:.02em;opacity:.95}
+#rideCD b{font-size:44px;font-weight:900;line-height:1.05}
+#rideCD i{font-style:normal;font-size:13px;font-weight:600;opacity:.8;margin-top:4px}
+#rideCD b.n{font-size:96px;line-height:1;animation:rcdPop 1s ease-out infinite}
+#rideCD b.go{font-size:64px;color:#ffe066;animation:rcdPop .6s ease-out}
+@keyframes rcdPop{0%{transform:scale(1.35);opacity:.4}25%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:1}}
 #hitFlash{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 40%,rgba(255,255,255,.9) 100%)}
 #stingFx.on{animation:stingFx .9s ease-out}
 @keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 
 /* 입장 로비(js/lobby.js) + 캐릭터 수정(js/lookui.js): 밤 분수 광장 위에 제목·이름 칸·버튼, 진한 그림자 */
+#account.guest .w-menu [data-signout]{display:none} /* 손님은 Sign out 대신 메뉴의 Sign in */
 #lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
 #lobby>*{pointer-events:auto}
 html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #bigmap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #party,html.lobby #ptHold,html.lobby #win,html.lobby #danceBtn,html.lobby #partyBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
@@ -245,10 +418,12 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lb-title{position:absolute;left:50%;top:7vh;transform:translateX(-50%);--tip:.42em;display:flex;flex-direction:column;align-items:flex-start;font-family:Montserrat,Inter,sans-serif;font-weight:900;font-size:clamp(34px,6.4vh,70px);line-height:1;letter-spacing:.01em;text-transform:uppercase;color:#fff;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .lb-title span{display:inline-flex;align-items:center;height:1.5em}
 .lb-title .lt-ep{background:#000;padding:0 calc(var(--tip) + .4em) 0 calc(var(--tip) + .28em);clip-path:polygon(var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%,0 50%)}
-.lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:-.06em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
+.lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:.12em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
 .lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
 .lb-name b{font-weight:800;white-space:nowrap}
 .lb-name input::placeholder{color:#a8a8a8;font-weight:600}
+.lb-name input.need{animation:lbNeed .38s}.lb-name input.need::placeholder{color:#e5484d}
+@keyframes lbNeed{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .lb-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-weight:600;color:#000;-webkit-user-select:text;user-select:text}
 .lb-acts{position:absolute;left:0;right:0;bottom:8vh;display:flex;justify-content:center;gap:22px}
 .lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:4px 4px 4px #000;transition:transform .08s}
@@ -276,7 +451,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lk-chip.on{outline:4px solid #000;outline-offset:2px}
 @media (orientation:portrait){
   .lb-title{top:calc(var(--w-header-h) + 3vh);font-size:clamp(24px,7vw,44px)}
-  .lb-name{top:calc(var(--w-header-h) + 3vh + 3.1 * clamp(24px,7vw,44px) + 18px)}
+  .lb-name{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px)}
   .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
   #lbReset{right:calc(24px + env(safe-area-inset-right,0px))}
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
@@ -507,7 +682,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
   .lk-card{font-size:10px;border-radius:10px;padding:4px 3px 5px;box-shadow:2px 2px 3px #000}
   .lk-chip{width:36px}
   .lb-title{top:3vh;font-size:clamp(20px,8vh,44px)}
-  .lb-name{top:calc(3vh + 3.1 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
+  .lb-name{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
   .lb-acts{bottom:5vh}
   .lb-btn{height:46px;font-size:17px}
   #settings .sp{max-height:94vh;padding:14px 20px}
@@ -534,26 +709,8 @@ html.lobby:has(#lobby.editing) #people{display:none}
 #loadUI{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#8fbde6,#bcd9f0 60%,#d6e8f3);transition:opacity .35s}
 #loadUI.out{opacity:0;pointer-events:none}
 .ld-walk{position:relative;width:200px;height:170px;overflow:hidden}
-.ld-man{position:absolute;left:58px;top:6px;width:90px;height:150px;animation:ldBob .5s ease-in-out infinite}
-.ld-man i,.ld-man b{position:absolute;display:block}
-.ld-head{left:12px;top:0;width:62px;height:62px;border-radius:50%;background:#f3cba4;box-shadow:inset -5px -6px 0 rgba(0,0,0,.06);z-index:3}
-.ld-hair{left:-2px;top:-3px;width:62px;height:34px;border-radius:34px 34px 8px 30px;background:#3a2a20;transform:rotate(-8deg)}
-.ld-eye{left:46px;top:24px;width:8px;height:10px;border-radius:50%;background:#16181d}
-.ld-cheek{left:38px;top:38px;width:11px;height:6px;border-radius:50%;background:rgba(232,120,110,.35)}
-.ld-body{left:24px;top:58px;width:38px;height:46px;border-radius:14px 16px 8px 8px;background:#5b8fd8;z-index:2;box-shadow:inset -5px 0 0 rgba(0,0,0,.08)}
-.ld-arm{left:36px;top:62px;width:13px;height:40px;border-radius:7px;transform-origin:50% 6px}
-.ld-arm::after{content:"";position:absolute;left:0;bottom:-4px;width:13px;height:13px;border-radius:50%;background:#f3cba4}
-.ld-arm.f{background:#4f84cf;z-index:4;animation:ldSwing .5s ease-in-out infinite alternate}
-.ld-arm.b{background:#3f6fb3;z-index:1;animation:ldSwing .5s ease-in-out infinite alternate-reverse}
-.ld-leg{left:35px;top:98px;width:15px;height:42px;border-radius:7px 7px 4px 4px;transform-origin:50% 4px}
-.ld-leg::after{content:"";position:absolute;left:-1px;bottom:-3px;width:24px;height:10px;border-radius:5px 8px 3px 3px;background:#1f2125}
-.ld-leg.f{background:#34405a;z-index:2;animation:ldSwing .5s ease-in-out infinite alternate-reverse}
-.ld-leg.b{background:#283246;z-index:0;animation:ldSwing .5s ease-in-out infinite alternate}
 .ld-ground{position:absolute;left:0;right:0;bottom:12px;height:4px;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.95) 0 22px,transparent 22px 40px);animation:ldGround .5s linear infinite;-webkit-mask:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}
-#loadUI .ld-3don .ld-man{display:none}
 .ld-3d{position:absolute;left:0;top:0;width:100%!important;height:100%!important}
-@keyframes ldSwing{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
-@keyframes ldBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes ldGround{from{background-position:0 0}to{background-position:-40px 0}}
 .ld-bar{width:min(280px,70vw);height:14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.35);overflow:hidden;box-shadow:0 2px 10px rgba(20,40,70,.12)}
 .ld-bar i{display:block;height:100%;width:0;border-radius:8px;background:#2fb36b}
@@ -563,15 +720,15 @@ html.lobby:has(#lobby.editing) #people{display:none}
 .ld-txt span:nth-child(3){animation-delay:.4s}
 @keyframes ldDot{0%,20%{opacity:.15}40%,100%{opacity:1}}
 </style>
+<!-- Vercel Web Analytics (방문자·페이지뷰, 대시보드 Analytics 탭). 프로젝트에서 Web Analytics 를 켜야 /_vercel/insights 가 생김 -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <!-- 로딩 화면: 페이지가 뜨자마자 보인다. 걷는 캐릭터는 CSS transform 애니메이션이라 맵을 짓느라 JS 가 막혀도 움직인다.
      진행률은 window.__load(0..1), 1 이면 사라진다. __load.hide() 는 바로 숨김(로그인 게이트) -->
 <div id="loadUI">
-  <div class="ld-walk"><div class="ld-man">
-    <i class="ld-leg b"></i><i class="ld-arm b"></i><i class="ld-body"></i><i class="ld-leg f"></i>
-    <i class="ld-head"><b class="ld-hair"></b><b class="ld-eye"></b><b class="ld-cheek"></b></i><i class="ld-arm f"></i>
-  </div><div class="ld-ground"></div></div>
+  <div class="ld-walk"><div class="ld-ground"></div></div>
   <div class="ld-bar"><i></i></div>
   <div class="ld-txt">LOADING<span>.</span><span>.</span><span>.</span></div>
 </div>
@@ -681,7 +838,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 <div id="settings" hidden></div>
 <div id="cc" hidden></div>
 <script type="module">
-// 로딩 화면의 걷는 캐릭터를 게임의 3D 아바타로(준비되면 CSS 그림을 대신)
+// 로딩 화면의 걷는 캐릭터: 게임의 3D 아바타만(옛 2D CSS 그림은 없앰)
 import('./js/loadchar.js').then((m) => m.startLoadChar()).catch((e) => console.warn('world: loadchar', e));
 // iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -691,16 +848,43 @@ let lastTouch = 0; document.addEventListener('touchend', (e) => { const t = Date
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';
 const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+// 게임 코드(모듈 100여 개)는 로그인 확인을 기다리지 않고 바로 받기 시작한다(예전엔 로그인이 끝난 뒤에야 받았다)
+const mainMod = window.__iab ? null : import('./js/main.js');
+const getMain = () => mainMod || import('./js/main.js');
+mainMod?.catch(() => {}); // 실패는 아래에서 다시 받아 처리
+// 받자마자 공원을 짓기 시작한다(main.js prewarm): 로그인(세션 확인·토큰·firebase)이 네트워크를 기다리는 동안 CPU 가 놀지 않게. start() 는 지어 둔 걸 이어 받는다
+mainMod?.then((m) => setTimeout(() => m.prewarm?.(), 0)).catch(() => {});
 const PROFILE_KEY = 'wae_sso_profile';
 const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
 const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
 let sso = null;
+// 손님: auth 서버가 주는 guest_* 커스텀 토큰(안 되면 Firebase 익명 로그인)
+const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
+async function guestSignIn(A, auth) {
+  try {
+    const r = await fetch(`${AUTH}/api/guest`, { method: 'POST' });
+    if (r.ok) { const j = await r.json(); if (j.customToken) { await A.signInWithCustomToken(auth, j.customToken); return; } }
+  } catch (e) { console.warn('world: guest token', e); }
+  try { await A.signInAnonymously(auth); } catch (e) { console.warn('world: anonymous sign-in', e?.code || e); }
+}
 const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 { const L = gate.login; gate.login = () => { window.__load?.hide(); L(); }; }
 
+// 서버에 못 붙었을 때: 혼자 하는 데모 대신 다시 시도 안내
+function offline() {
+  gate.hide(); window.__load?.hide?.();
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+  d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
+    <div style="font:900 22px Montserrat,Inter,sans-serif">EP WORLD</div>
+    <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+    <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button></div>`;
+  d.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(d);
+}
 async function startLocal() {
-  const [{ start }, { localStore }] = await Promise.all([import('./js/main.js'), import('./js/store-local.js')]);
+  const [{ start }, { localStore }] = await Promise.all([getMain(), import('./js/store-local.js')]);
   const q = new URLSearchParams(location.search);
   let uid = sessionStorage.getItem('epworld:uid');
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
@@ -722,16 +906,24 @@ async function boot(cfg) {
   if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
   else {
     profile = s.user || null; saveP(profile);
-    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
+    // 로그인 안 했으면 손님(이름만 쳐서 입장). 손님 로그인은 브라우저가 기억해 다음에도 같은 uid
+    if (!s.user) { if (auth.currentUser && !isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {}); }
     else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
   }
+  if (!auth.currentUser && !s.blocked) await guestSignIn(A, auth);
   const u = auth.currentUser;
   if (!u) { gate.login(); return; }
-  const p = profile && profile.uid === u.uid ? profile : {};
-  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
-  mountProfile(document.getElementById('account'), {
+  const guest = isGuest(u);
+  const p = !guest && profile && profile.uid === u.uid ? profile : {};
+  const name = guest ? (localStorage.getItem('epw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
+    : u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
+  const me = { uid: u.uid, name, handle: guest ? 'guest' : handleOf(u.email || p.email, name), photo: guest ? '' : u.photoURL || p.picture || '', email: guest ? '' : u.email || p.email || '', guest };
+  const acct = document.getElementById('account');
+  acct.classList.toggle('guest', guest);
+  mountProfile(acct, {
     user: { name: me.name, picture: me.photo },
+    // 손님: 메뉴 맨 위 Sign in(계정으로 들어오기), Sign out 은 숨김(CSS #account.guest)
+    items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
     onSignOut: async () => {
       try { await sso.logout({ authOrigin: AUTH }); } catch {}
       saveP(null); await A.signOut(auth).catch(() => {});
@@ -739,7 +931,7 @@ async function boot(cfg) {
     },
   });
   gate.hide();
-  const [{ start }, { fireStore }] = await Promise.all([import('./js/main.js'), import('./js/store-fire.js')]);
+  const [{ start }, { fireStore }] = await Promise.all([getMain(), import('./js/store-fire.js')]);
   // 릴레이 DB 주소: 설정에 databaseURL 이 없으면 기본 인스턴스(us-central1)
   const rt = { app, base, url: cfg.databaseURL || `https://${cfg.projectId}-default-rtdb.firebaseio.com` };
   start(fireStore(F, db, me, rt));
@@ -752,12 +944,22 @@ async function boot(cfg) {
   });
 }
 
-if (!ssoHost) { gate.hide(); startLocal(); }
+if (window.__iab) { gate.hide(); } // 앱 안 브라우저: 위의 안내 카드만(3D·로그인 안 띄움)
+else if (!ssoHost) { gate.hide(); startLocal(); }
 else {
   window.__load?.(0.08);
+  // 설정·client.js 를 못 받으면 몇 번 다시 시도한다. eunupark.com 에서는 혼자 하는 로컬 데모로 빠지지 않는다
+  // (예전엔 한 번 실패하면 조용히 로컬 데모로 들어가 휴대폰에서 다른 사람이 안 보이고 혼자 하게 됐다).
   let cfg = null;
-  try { sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`); if (r.ok) cfg = await r.json(); } catch {}
-  if (!cfg) { gate.hide(); startLocal(); }
+  for (let i = 0; i < 5 && !cfg; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 700 * i));
+    try {
+      if (!sso) sso = await import(`${AUTH}/client.js${i ? '?r=' + i : ''}`);
+      const r = await fetch(`${AUTH}/api/config`, { cache: 'no-store' });
+      if (r.ok) cfg = await r.json();
+    } catch (e) { console.warn('world: config', i, e); }
+  }
+  if (!cfg) { offline(); }
   else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
 }
 </script>

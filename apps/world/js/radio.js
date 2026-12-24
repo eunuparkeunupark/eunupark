@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { BEATS, beatById, loadBeat } from './beats.js';
 import { ac, out } from './sound.js';
 import { h } from './panel.js';
+import { mergeGroup } from './rides.js';
 
 const PICK_R = 1.6, LOOK_R = 2.6, HEAR = 13; // 주변(13m)에서만 들림
 const LEAVE = 16, GONE_S = 5; // 튼 사람이 16m 넘게 떨어지거나 5초 넘게 접속이 끊기면 꺼짐
@@ -35,8 +36,10 @@ function boomboxGeo() {
     for (const b of bars) { const m = new THREE.Mesh(b, grill); m.position.set(cx, cy, z + sz * 0.004); g.add(m); }
   }
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return g;
+  return mergeGroup(g, 'radio'); // 부품 48개 → 재질별 3개(그리기 호출)
 }
+let PROTO = null;
+const boombox = () => (PROTO ||= boomboxGeo()).clone();
 
 export function createRadios({ scene, map, net, me, panel, controls, handPos, mobile }) {
   // 자리: 벤치(의자 아님) 중 고르게 골라 벤치 옆 바닥
@@ -44,7 +47,7 @@ export function createRadios({ scene, map, net, me, panel, controls, handPos, mo
   for (let i = 0; i < N; i++) {
     const b = bs[Math.floor((i + 0.5) * bs.length / N)], sx = Math.cos(b.ry), sz = -Math.sin(b.ry);
     const x = b.x + sx * 2.3, z = b.z + sz * 2.3;
-    const g = boomboxGeo(); g.position.set(x, 0, z); g.rotation.y = b.ry; scene.add(g);
+    const g = boombox(); g.position.set(x, 0, z); g.rotation.y = b.ry; scene.add(g);
     list.push({ id: i, home: { x, z, ry: b.ry }, x, z, ry: b.ry, h: null, tr: null, at: 0, by: null, vo: 7, gone: 0, g, src: null, gain: null, pan: null, key: '' });
   }
   const byId = (id) => list.find((r) => r.id === id);

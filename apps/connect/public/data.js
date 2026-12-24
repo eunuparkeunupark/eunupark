@@ -1,67 +1,63 @@
-// Data layer: Firebase Auth + Firestore + Storage (no server needed).
-// Data model
-//   connect_users/{uid}         username (lowercase, unique), name, bio, avatar, createdAt
-//   connect_usernames/{username} { uid }   – claims a username
-//   connect_posts/{postId}      uid, title, type, media, mediaPath, thumb, thumbPath, width, height, views, likes, comments, createdAt
-//   connect_posts/{postId}/likes/{uid}  { createdAt }
-//   connect_posts/{postId}/comments/{id} uid, parentId, body, createdAt
+// Data layer: Firebase Auth (SSO) + Firestore. 서버 없음, Storage 없음(Blaze 요금제 없이 동작).
+// Connect = 옛 Diary + 옛 Connect 통합. 데이터는 Diary 가 쓰던 diary_* 컬렉션을 그대로 이어 쓴다(기존 일기·팔로우·알림 보존).
+//   diary_users/{uid}            username, name, bio, avatar, accountType(anyone|friends|only), commentPolicy(allowed|friends|banned), postCount(올린 글 수), createdAt, notifSeenAt
+//   diary_usernames/{username}   { uid }
+//   diary_follows/{a_b}          follower(a), followee(b), createdAt
+//   diary_entries/{id}           uid, type(mixed|photo|video|music|post|article, 없으면 post), seq(몇 번째 글), date(YYYY-MM-DD), title(post·mixed 는 빈 문자열 가능), mood(옛 일기만 1-5, 새 글 0),
+//                                thumbs[≤10], body(본문·캡션, article 은 글 전체의 평문), visibility, likes, views, comments, createdAt
+//                                w·h(카드 비율), blocks(article: [{side, html, photo(사진 번호|null)}]), media(video|music|post 의 파일: {mime, size, parts, dur, name?})
+//                                caps(photo·mixed: 사진·항목마다 캡션, 없으면 body 가 모두의 캡션)
+//                                items(mixed: [{k:'p'} | {k:'v'|'a', mime, size, p0(첫 조각 번호), parts, dur, w?, h?, name?}], thumbs[i] = 그 항목의 썸네일·포스터·커버(없으면 ''))
+//     /photos/{0..9}             { data }  원본(압축) 사진
+//     /media/{0..}               { data }  영상·음악 파일(base64 조각, 한 조각 ≤ 700KB 원본)
+//     /likes/{uid}  /views/{uid}(작성자만 봄)  /comments/{id}(uid, parentId, body, createdAt)
+//   diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
+// 글·알림 문서 ID 는 "최신이 먼저" 정렬되게 만든다(timeId) → orderBy 없이도 최신순이라 복합 색인이 필요 없다.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signInWithCredential, signOut, onAuthStateChanged, connectAuthEmulator,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
-  getFirestore, doc, getDoc, getDocs, addDoc, updateDoc, collection, query, where, orderBy, limit,
-  writeBatch, increment, serverTimestamp, connectFirestoreEmulator,
+  getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, limit,
+  writeBatch, increment, serverTimestamp, deleteField, connectFirestoreEmulator,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
-import {
-  getStorage, ref, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject, connectStorageEmulator,
-} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-storage.js';
-import { firebaseConfig, storageEnabled } from './firebase-config.js';
-import { plainText } from './richtext.js';
+import { firebaseConfig } from './firebase-config.js';
+import { localDate } from './ui.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const storage = getStorage(app);
 
-// local development against the Firebase emulators: http://localhost:3000/?emulator=1
-if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator')) {
+// 로컬 개발(에뮬레이터): http://localhost:3000/?emulator=1
+const emulatorMode = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator');
+if (emulatorMode) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  connectStorageEmulator(storage, '127.0.0.1', 9199);
-  // dev helper: sign in with a fake Google account without the popup (then reload the page)
-  window.wcEmulatorSignIn = (email, name = email) => signInWithCredential(auth, GoogleAuthProvider.credential(
+  // 팝업 없이 가짜 Google 계정으로 로그인(그 뒤 새로고침)
+  window.wdEmulatorSignIn = (email, name = email) => signInWithCredential(auth, GoogleAuthProvider.credential(
     JSON.stringify({ sub: email, email, email_verified: true, display_name: name, provider_id: 'google.com' })));
 }
 
-const EXT = {
-  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif',
-  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',
-};
 const ms = (t) => (typeof t?.toMillis === 'function' ? t.toMillis() : typeof t === 'number' ? t : Date.now());
+const timeId = () => `${String(1e13 - Date.now()).padStart(13, '0')}${crypto.randomUUID().replaceAll('-', '').slice(0, 8)}`;
 export const currentUid = () => auth.currentUser?.uid ?? null;
 
-/* ---------- SSO (auth.eunupark.com) ----------
- * *.eunupark.com 에서는 로그인 UI/세션을 인증 서버가 담당한다(세션 쿠키 → 커스텀 토큰으로 Firebase 로그인).
- * 그 밖의 호스트(에뮬레이터 개발 등)는 기존 Google 팝업 로그인. 커스텀 토큰 사용자는 User 에 이메일/이름/사진이 없어
- * 세션 프로필을 함께 쓴다(첫 로그인 시 사용자명을 이메일에서 만들기 때문). */
+/* ---------- SSO (auth.eunupark.com) — apps/connect 와 같은 방식 ---------- */
 const SSO_ORIGIN = 'https://auth.eunupark.com';
-const emulatorMode = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('emulator');
 const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname) && !emulatorMode;
 const PROFILE_KEY = 'wae_sso_profile';
 const loadSsoProfile = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
 const saveSsoProfile = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch { /* noop */ } };
-let sso = null;       // client.js 모듈(SSO 사용 시)
-let ssoProfile = null; // 마지막으로 확인한 세션 프로필
+let sso = null;
+let ssoProfile = null;
 
 async function loadSso() {
   if (!ssoHost) return null;
   try { return await import(`${SSO_ORIGIN}/client.js`); } catch (e) { console.warn('SSO 클라이언트를 불러오지 못해 기존 로그인으로 동작합니다', e); return null; }
 }
 
-/** 세션 쿠키에 맞춰 Firebase 로그인 상태를 맞춘다. 서버 장애는 로그아웃으로 보지 않는다. */
 async function syncSsoSession() {
-  if (auth.authStateReady) await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 비교
+  if (auth.authStateReady) await auth.authStateReady();
   let s;
   try { s = await sso.fetchSession(SSO_ORIGIN); } catch { s = { user: null, error: true }; }
   if (s.error) {
@@ -85,59 +81,63 @@ const identOf = (fbUser) => {
   };
 };
 
-// Cloud Storage 는 Blaze 요금제가 필요하다(firebase-config.js 의 storageEnabled). 꺼져 있으면 업로드를 막고 안내한다.
-const uploadsOff = () => Object.assign(new Error('Photo and video uploads are not available yet. Text posts still work.'), { code: 'uploads-disabled' });
-
 /* ---------- users ---------- */
 const userCache = new Map();
-const toUser = (id, d) => ({ id, username: d.username || id, name: d.name || d.username || 'User', bio: d.bio || '', avatar: d.avatar || null });
+const toUser = (id, d) => ({
+  id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null,
+  accountType: d.accountType || 'anyone', commentPolicy: d.commentPolicy || 'allowed',
+  postCount: typeof d.postCount === 'number' ? d.postCount : null, notifSeenAt: ms(d.notifSeenAt),
+  share: d.share === true, listPublic: d.listPublic === true, familyPublic: d.familyPublic === true,
+  recHide: Array.isArray(d.recHide) ? d.recHide : [],
+});
 
-export async function getUserById(uid) {
+export async function getUserById(uid, fresh = false) {
+  if (fresh) userCache.delete(uid);
   if (!userCache.has(uid)) {
-    userCache.set(uid, getDoc(doc(db, 'connect_users', uid)).then((s) => (
-      s.exists() ? toUser(uid, s.data()) : { id: uid, username: 'deleted', name: 'Deleted user', bio: '', avatar: null })));
+    const p = getDoc(doc(db, 'diary_users', uid)).then((s) => (
+      s.exists() ? toUser(uid, s.data()) : { id: uid, username: 'deleted', name: 'Deleted user', bio: '', avatar: null, postCount: 0 }));
+    p.catch(() => userCache.delete(uid));
+    userCache.set(uid, p);
   }
   return userCache.get(uid);
 }
 
 export async function getUserByUsername(username) {
-  const s = await getDoc(doc(db, 'connect_usernames', String(username).toLowerCase()));
-  return s.exists() ? getUserById(s.data().uid) : null;
+  const s = await getDoc(doc(db, 'diary_usernames', String(username).toLowerCase()));
+  return s.exists() ? getUserById(s.data().uid, true) : null;
 }
 
 async function ensureProfile(rawUser) {
   const fbUser = identOf(rawUser);
   const uid = fbUser.uid;
-  userCache.delete(uid);
-  const existing = await getDoc(doc(db, 'connect_users', uid));
-  if (existing.exists()) return getUserById(uid);
+  const existing = await getDoc(doc(db, 'diary_users', uid));
+  if (existing.exists()) return getUserById(uid, true);
 
-  // first login: claim a username derived from the email prefix
+  // 첫 로그인: 이메일 앞부분으로 사용자명을 만든다
   const base = ((fbUser.email || 'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_.]/g, '') || 'user')
     .slice(0, 18).padEnd(3, '_');
   for (let i = 0; i < 8; i++) {
     const username = i === 0 ? base : `${base}${Math.floor(100 + Math.random() * 99900)}`;
-    if ((await getDoc(doc(db, 'connect_usernames', username))).exists()) continue;
+    if ((await getDoc(doc(db, 'diary_usernames', username))).exists()) continue;
     const batch = writeBatch(db);
-    batch.set(doc(db, 'connect_usernames', username), { uid });
-    batch.set(doc(db, 'connect_users', uid), {
+    batch.set(doc(db, 'diary_usernames', username), { uid });
+    batch.set(doc(db, 'diary_users', uid), {
       username, name: (fbUser.displayName || username).slice(0, 40), bio: '',
-      avatar: fbUser.photoURL || null, createdAt: serverTimestamp(),
+      avatar: fbUser.photoURL && fbUser.photoURL.startsWith('https://') ? fbUser.photoURL : null,
+      accountType: 'anyone', commentPolicy: 'allowed', entryCount: 0, postCount: 0,
+      createdAt: serverTimestamp(), notifSeenAt: serverTimestamp(),
     });
     try { await batch.commit(); break; } catch (e) { if (e.code !== 'permission-denied' || i === 7) throw e; }
   }
-  return getUserById(uid);
+  return getUserById(uid, true);
 }
 
-/** 로그인은 됐지만 프로필을 불러오지 못했을 때의 오류(예: Firestore 규칙 미게시). 앱이 화면에 알려준다. */
 export let authError = null;
 
-/** Resolves once with the signed-in profile (or null) after Firebase restores the session. */
 export async function initAuth() {
   sso = await loadSso();
   if (sso) {
     try { await syncSsoSession(); } catch (e) { console.error('SSO sync failed', e); }
-    // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션이 달라졌으면 새로고침해서 반영
     document.addEventListener('visibilitychange', async () => {
       if (document.hidden) return;
       let s;
@@ -156,7 +156,7 @@ export async function initAuth() {
 
 export async function loginWithGoogle() {
   if (sso) {
-    sso.goLogin(location.href, SSO_ORIGIN); // 인증 서버로 이동한다. 돌아오면 initAuth 가 로그인 상태를 복원한다.
+    sso.goLogin(location.href, SSO_ORIGIN);
     return new Promise(() => {});
   }
   const { user } = await signInWithPopup(auth, new GoogleAuthProvider());
@@ -169,171 +169,436 @@ export async function logout() {
   userCache.clear();
 }
 
-export async function updateProfile({ name, bio, avatarFile }) {
+export const refreshMe = () => getUserById(currentUid(), true);
+
+/** 프로필 수정. 공개범위(accountType)를 바꾸면 내 일기 전부의 visibility 도 같이 바꾼다. */
+export async function updateProfile({ name, bio, avatar, accountType, commentPolicy }) {
   const uid = currentUid();
-  const data = { name, bio };
-  if (avatarFile) {
-    if (!storageEnabled) throw uploadsOff();
-    const path = `connect/avatars/${uid}/${Date.now()}.${EXT[avatarFile.type] || 'jpg'}`;
-    await uploadBytes(ref(storage, path), avatarFile, { contentType: avatarFile.type });
-    data.avatar = await getDownloadURL(ref(storage, path));
+  const before = await getUserById(uid, true);
+  const data = { name, bio, accountType, commentPolicy };
+  if (avatar !== undefined) data.avatar = avatar;
+  const userRef = doc(db, 'diary_users', uid);
+  if (accountType === before.accountType) {
+    const batch = writeBatch(db);
+    batch.update(userRef, data);
+    await batch.commit();
+  } else {
+    const mine = (await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid)))).docs;
+    for (let i = 0; i < Math.max(1, mine.length); i += 400) {
+      const batch = writeBatch(db);
+      if (i === 0) batch.update(userRef, data);
+      mine.slice(i, i + 400).forEach((d) => batch.update(d.ref, { visibility: accountType }));
+      await batch.commit();
+    }
   }
-  await updateDoc(doc(db, 'connect_users', uid), data);
-  userCache.delete(uid);
-  return getUserById(uid);
+  return getUserById(uid, true);
 }
 
-/* ---------- posts ---------- */
-async function toPost(id, d) {
+/* ---------- follows ---------- */
+const followRef = (a, b) => doc(db, 'diary_follows', `${a}_${b}`);
+
+export async function relation(owner) {
+  const me = currentUid();
+  if (!me || me === owner) return { self: me === owner, following: false, followedBy: false, friends: me === owner, together: null };
+  const [a, b, together] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me)), togetherWith(owner).catch(() => null)]);
+  // Friends = 예전 서로 팔로우, 또는 함께 10분 이상(규칙 diaryFriends 와 같은 조건 — 규칙은 둘 중 한 사람 목록이면 됨)
+  const known = (together?.secs || 0) >= KNOWN;
+  return { self: false, following: a.exists(), followedBy: b.exists(), friends: (a.exists() && b.exists()) || known, together };
+}
+
+export async function follow(owner) {
+  const me = currentUid();
+  const batch = writeBatch(db);
+  batch.set(followRef(me, owner), { follower: me, followee: owner, createdAt: serverTimestamp() });
+  batch.set(doc(db, 'diary_notifs', timeId()), { to: owner, from: me, kind: 'follow', entryId: null, createdAt: serverTimestamp() });
+  await batch.commit();
+}
+
+export async function unfollow(owner) {
+  const batch = writeBatch(db);
+  batch.delete(followRef(currentUid(), owner));
+  await batch.commit();
+}
+
+export async function followCounts(uid) {
+  const col = collection(db, 'diary_follows');
+  const [a, b] = await Promise.all([
+    getDocs(query(col, where('followee', '==', uid), limit(1000))),
+    getDocs(query(col, where('follower', '==', uid), limit(1000))),
+  ]);
+  return { followers: a.size, following: b.size, followingIds: b.docs.map((d) => d.data().followee) };
+}
+
+/** 팔로워(kind='followers') 또는 팔로잉(kind='following') 목록, 최신순 */
+export async function followList(uid, kind) {
+  const col = collection(db, 'diary_follows');
+  const field = kind === 'followers' ? 'followee' : 'follower';
+  const other = kind === 'followers' ? 'follower' : 'followee';
+  const snap = await getDocs(query(col, where(field, '==', uid), limit(1000)));
+  const rows = snap.docs.map((d) => ({ uid: d.data()[other], at: ms(d.data().createdAt) })).sort((a, b) => b.at - a.at);
+  return Promise.all(rows.map(async (r) => ({ user: await getUserById(r.uid), at: r.at })));
+}
+
+/* ---------- entries ---------- */
+export const TYPES = ['post', 'photo', 'video', 'music', 'article', 'mixed'];
+async function toEntry(id, d) {
+  const type = TYPES.includes(d.type) ? d.type : 'post';
   return {
-    id, title: d.title, type: d.type, media: d.media || null, thumb: d.thumb || null,
-    mediaPath: d.mediaPath || null, thumbPath: d.thumbPath || null, excerpt: d.excerpt || '',
-    blocks: (d.blocks || []).map((b) => ({
-      side: b.side === 'right' ? 'right' : 'left', html: String(b.html || ''),
-      media: b.media || null, mediaType: b.mediaType || null, mediaPath: b.mediaPath || null,
-      thumb: b.thumb || null, thumbPath: b.thumbPath || null, width: b.width || 0, height: b.height || 0,
-    })),
-    width: d.width, height: d.height, views: d.views || 0, likes: d.likes || 0, comments: d.comments || 0,
+    id, uid: d.uid, type, seq: d.seq ?? d.day ?? 0, hasSeq: typeof d.seq === 'number', date: d.date || localDate(ms(d.createdAt)), title: d.title || '',
+    mood: type === 'post' ? (d.mood || 3) : (d.mood || 0), thumbs: d.thumbs || [], body: d.body || '',
+    w: d.w || 0, h: d.h || 0, blocks: Array.isArray(d.blocks) ? d.blocks : [], media: d.media || null,
+    items: Array.isArray(d.items) ? d.items : [], caps: Array.isArray(d.caps) ? d.caps.map((c) => String(c || '')) : null,
+    visibility: d.visibility || 'anyone', likes: d.likes || 0, views: d.views || 0, comments: d.comments || 0,
     createdAt: ms(d.createdAt), author: await getUserById(d.uid),
   };
 }
+const byNewest = (a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : 1);
 
-export async function listPosts({ type, uid } = {}) {
-  const col = collection(db, 'connect_posts');
-  // single-field queries only, so no composite indexes are needed; type filter and sort happen here
-  const q = uid ? query(col, where('uid', '==', uid), limit(200)) : query(col, orderBy('createdAt', 'desc'), limit(100));
-  const snap = await getDocs(q);
-  let posts = await Promise.all(snap.docs.map((d) => toPost(d.id, d.data())));
-  if (type) posts = posts.filter((p) => p.type === type);
-  return posts.sort((a, b) => b.createdAt - a.createdAt);
+/** 한 사람의 일기 중 지금 사용자가 볼 수 있는 것만(규칙과 똑같은 조건으로 쿼리해야 한다). */
+export async function listUserEntries(owner, rel) {
+  rel = rel || await relation(owner);
+  const col = collection(db, 'diary_entries');
+  const queries = rel.self
+    ? [query(col, where('uid', '==', owner), limit(300))]
+    : (rel.friends ? ['anyone', 'friends'] : ['anyone']).map((v) => query(col, where('uid', '==', owner), where('visibility', '==', v), limit(300)));
+  const snaps = await Promise.all(queries.map(getDocs));
+  const entries = await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())));
+  entries.sort(byNewest);
+  if (rel.self && owner === currentUid()) {
+    const me = await getUserById(owner);
+    if (me.postCount === null || entries.some((e) => !e.hasSeq)) {
+      try { await renumber(owner, entries); } catch (e) { console.warn('renumber failed', e); }
+    }
+  }
+  return entries;
 }
 
-export async function getPost(id) {
-  const snap = await getDoc(doc(db, 'connect_posts', id));
-  if (!snap.exists()) return null;
-  const post = await toPost(snap.id, snap.data());
+/** 번호(seq)가 없던 예전 일기: 올린 순서대로 1, 2, 3… 을 매기고 프로필 postCount 를 맞춘다(본인만). */
+async function renumber(uid, entries) {
+  const oldest = entries.slice().sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? 1 : -1));
+  const writes = [];
+  oldest.forEach((e, i) => { if (e.seq !== i + 1 || !e.hasSeq) { writes.push([e.id, i + 1]); } e.seq = i + 1; e.hasSeq = true; });
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach(([id, seq]) => batch.update(doc(db, 'diary_entries', id), { seq }));
+    await batch.commit();
+  }
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_users', uid), { postCount: oldest.length });
+  await batch.commit();
+  userCache.delete(uid);
+}
+
+/**
+ * 임시: Daily(옛 이름) 시절 내 일기(daily_entries)를 Diary 로 가져온다. 같은 문서 ID 로 복사해서 두 번 들어오지 않는다.
+ * 옛 글은 규칙상 본인만 읽을 수 있다. 가져온 개수를 돌려준다. (모두 옮기고 daily_* 를 지우면 이 함수와 규칙을 뺀다)
+ */
+export async function importFromDaily() {
   const uid = currentUid();
-  const [liked, cs] = await Promise.all([
-    uid ? getDoc(doc(db, 'connect_posts', id, 'likes', uid)).then((s) => s.exists()) : false,
-    getDocs(query(collection(db, 'connect_posts', id, 'comments'), orderBy('createdAt'))),
-  ]);
-  post.liked = liked;
-  const comments = await Promise.all(cs.docs.map(async (d) => ({
+  if (!uid) return 0;
+  const old = (await getDocs(query(collection(db, 'daily_entries'), where('uid', '==', uid), limit(300)))).docs;
+  if (!old.length) return 0;
+  const have = new Set((await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid), limit(300)))).docs.map((d) => d.id));
+  const todo = old.filter((d) => !have.has(d.id)).sort((a, b) => ms(a.data().createdAt) - ms(b.data().createdAt));
+  let n = 0;
+  for (const d of todo) {
+    const o = d.data();
+    const me = await getUserById(uid, true);
+    const seq = (me.postCount ?? 0) + 1;
+    const photos = (await getDocs(collection(db, 'daily_entries', d.id, 'photos'))).docs
+      .filter((p) => ['0', '1', '2'].includes(p.id) && typeof p.data().data === 'string');
+    const date = typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : localDate(ms(o.createdAt));
+    const ref = doc(db, 'diary_entries', d.id);
+    const batch = writeBatch(db);
+    batch.set(ref, {
+      uid, seq, date,
+      title: String(o.title || 'Untitled').slice(0, 100),
+      mood: Number.isInteger(o.mood) && o.mood >= 1 && o.mood <= 5 ? o.mood : 3,
+      body: String(o.body || '').slice(0, 5000),
+      thumbs: (o.thumbs || o.images || []).filter((t) => typeof t === 'string').slice(0, 3),
+      visibility: me.accountType || 'anyone',
+      likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'diary_users', uid), { postCount: seq });
+    photos.forEach((p) => batch.set(doc(ref, 'photos', p.id), { data: p.data().data }));
+    await batch.commit();
+    userCache.delete(uid);
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * 임시: 통합 전 Connect(connect_posts) 에 쓴 내 글(Post = 지금의 Article)을 가져온다. 문서 ID 'cn_<옛 ID>' 로 두 번 들어오지 않는다.
+ * 옛 Connect 는 Storage 가 꺼져 있어 글만 있었다(사진·영상 주소는 가져오지 않는다). 가져온 개수를 돌려준다.
+ */
+export async function importFromConnect() {
+  const uid = currentUid();
+  if (!uid) return 0;
+  const old = (await getDocs(query(collection(db, 'connect_posts'), where('uid', '==', uid), limit(300)))).docs
+    .filter((d) => d.data().type === 'post' && Array.isArray(d.data().blocks));
+  if (!old.length) return 0;
+  const have = new Set((await getDocs(query(collection(db, 'diary_entries'), where('uid', '==', uid), limit(500)))).docs.map((d) => d.id));
+  const todo = old.filter((d) => !have.has(`cn_${d.id}`)).sort((a, b) => ms(a.data().createdAt) - ms(b.data().createdAt));
+  let n = 0;
+  for (const d of todo) {
+    const o = d.data();
+    const me = await getUserById(uid, true);
+    const seq = (me.postCount ?? 0) + 1;
+    const blocks = o.blocks.slice(0, 20).map((b) => ({ side: b.side === 'right' ? 'right' : 'left', html: String(b.html || '').slice(0, 20000), photo: null }));
+    const text = String(o.excerpt || '').slice(0, 5000);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'diary_entries', `cn_${d.id}`), {
+      uid, type: 'article', seq, date: localDate(ms(o.createdAt)), title: String(o.title || 'Untitled').slice(0, 100), mood: 0,
+      body: text, thumbs: [], blocks, visibility: me.accountType || 'anyone', likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'diary_users', uid), { postCount: seq });
+    await batch.commit();
+    userCache.delete(uid);
+    n += 1;
+  }
+  return n;
+}
+
+/** 홈: 내가 팔로우한 사람들 + 내 일기. 비어 있으면(또는 로그아웃) 공개 일기 둘러보기. */
+export async function listHome() {
+  const me = currentUid();
+  let entries = [];
+  if (me) {
+    const following = (await getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))))
+      .docs.map((d) => d.data().followee);
+    const lists = await Promise.all([me, ...following].map(async (uid) => {
+      try {
+        const rel = uid === me ? { self: true } : { friends: (await getDoc(followRef(uid, me))).exists() };
+        return await listUserEntries(uid, rel);
+      } catch (e) { console.warn('feed', uid, e); return []; }
+    }));
+    entries = lists.flat().sort(byNewest).slice(0, 60);
+  }
+  if (entries.length) return { kind: 'following', entries };
+  return { kind: 'discover', entries: await listPublic() };
+}
+
+export async function listPublic() {
+  const snap = await getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(80)));
+  return (await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data())))).sort(byNewest);
+}
+
+export async function getEntry(id) {
+  const snap = await getDoc(doc(db, 'diary_entries', id));
+  return snap.exists() ? toEntry(snap.id, snap.data()) : null;
+}
+
+export async function isLiked(id) {
+  const uid = currentUid();
+  return uid ? (await getDoc(doc(db, 'diary_entries', id, 'likes', uid))).exists() : false;
+}
+
+export async function getPhotos(entry) {
+  if (entry.type === 'video' || entry.type === 'music' || (entry.type === 'post' && entry.media)) return entry.thumbs.slice(); // 포스터·커버는 썸네일뿐
+  const snaps = await Promise.all(entry.thumbs.map((t, i) => (entry.type === 'mixed' && entry.items[i]?.k !== 'p'
+    ? null : getDoc(doc(db, 'diary_entries', entry.id, 'photos', String(i))))));
+  return snaps.map((s, i) => (s?.exists() ? s.data().data : entry.thumbs[i]));
+}
+
+export async function getComments(id) {
+  const cs = await getDocs(query(collection(db, 'diary_entries', id, 'comments'), orderBy('createdAt')));
+  return Promise.all(cs.docs.map(async (d) => ({
     id: d.id, parentId: d.data().parentId || null, body: d.data().body,
     createdAt: ms(d.data().createdAt), author: await getUserById(d.data().uid),
   })));
-  return { post, comments };
 }
 
-export const addView = (id) => updateDoc(doc(db, 'connect_posts', id), { views: increment(1) });
-
-export async function toggleLike(postId) {
-  const likeRef = doc(db, 'connect_posts', postId, 'likes', currentUid());
-  const postRef = doc(db, 'connect_posts', postId);
-  const liked = (await getDoc(likeRef)).exists();
-  const batch = writeBatch(db);
-  if (liked) { batch.delete(likeRef); batch.update(postRef, { likes: increment(-1) }); }
-  else { batch.set(likeRef, { createdAt: serverTimestamp() }); batch.update(postRef, { likes: increment(1) }); }
-  await batch.commit();
-  return { liked: !liked, likes: (await getDoc(postRef)).data().likes };
-}
-
-export async function addComment(postId, body, parent) {
-  const uid = currentUid();
-  const parentId = parent ? (parent.parentId ?? parent.id) : null; // replies are one level deep
-  const cRef = doc(collection(db, 'connect_posts', postId, 'comments'));
-  const batch = writeBatch(db);
-  batch.set(cRef, { uid, parentId, body, createdAt: serverTimestamp() });
-  batch.update(doc(db, 'connect_posts', postId), { comments: increment(1) });
-  await batch.commit();
-  return { id: cRef.id, parentId, body, createdAt: Date.now(), author: await getUserById(uid) };
-}
-
-export async function deleteComments(postId, ids) {
-  const batch = writeBatch(db);
-  ids.forEach((id) => batch.delete(doc(db, 'connect_posts', postId, 'comments', id)));
-  batch.update(doc(db, 'connect_posts', postId), { comments: increment(-ids.length) });
-  await batch.commit();
-}
-
-export async function createPost({ file, thumb, title, width, height, onProgress, signal }) {
-  if (!storageEnabled) throw uploadsOff();
-  const uid = currentUid();
-  const id = crypto.randomUUID().replaceAll('-', '');
-  const mediaPath = `connect/posts/${uid}/${id}.${EXT[file.type]}`;
-  let thumbPath = null; let thumbUrl = null;
-  if (thumb) {
-    thumbPath = `connect/posts/${uid}/${id}-thumb.jpg`;
-    await uploadBytes(ref(storage, thumbPath), thumb, { contentType: 'image/jpeg' });
-    thumbUrl = await getDownloadURL(ref(storage, thumbPath));
+/** 지금 쓰면 붙을 번호(#N). 예전 데이터라 postCount 가 없으면 먼저 번호를 매긴다. */
+export async function nextSeq(me) {
+  let user = await getUserById(me.id, true);
+  if (user.postCount === null) {
+    await listUserEntries(me.id, { self: true });
+    user = await getUserById(me.id, true);
   }
-  const task = uploadBytesResumable(ref(storage, mediaPath), file, { contentType: file.type });
-  signal?.addEventListener('abort', () => task.cancel());
-  await new Promise((resolve, reject) => task.on('state_changed',
-    (s) => onProgress?.(s.bytesTransferred / s.totalBytes), reject, resolve));
-  const media = await getDownloadURL(task.snapshot.ref);
-  const docRef = await addDoc(collection(db, 'connect_posts'), {
-    uid, title, type: file.type.startsWith('video/') ? 'video' : 'photo',
-    media, mediaPath, thumb: thumbUrl, thumbPath, width, height,
-    views: 0, likes: 0, comments: 0, createdAt: serverTimestamp(),
-  });
-  return docRef.id;
+  return { seq: (user.postCount || 0) + 1, date: localDate() };
 }
 
-/** A "Post": a title plus rows of text (rich HTML) with optional photo/video, placed left or right. */
-export async function createArticle({ title, blocks, onProgress, signal }) {
-  if (!storageEnabled && blocks.some((b) => b.file)) throw uploadsOff();
-  const uid = currentUid();
-  const id = crypto.randomUUID().replaceAll('-', '');
-  const total = blocks.flatMap((b) => [b.file, b.thumb]).filter(Boolean).reduce((n, f) => n + f.size, 0) || 1;
-  let done = 0;
-  const uploaded = [];
-  const upload = async (path, blob, contentType) => {
-    const r = ref(storage, path);
-    const task = uploadBytesResumable(r, blob, { contentType });
-    signal?.addEventListener('abort', () => task.cancel(), { once: true });
-    await new Promise((resolve, reject) => task.on('state_changed',
-      (s) => onProgress?.((done + s.bytesTransferred) / total), reject, resolve));
-    done += blob.size;
-    uploaded.push(path);
-    return getDownloadURL(r);
-  };
-  try {
-    const out = [];
-    for (const [i, b] of blocks.entries()) {
-      const o = { side: b.side, html: b.html, media: null, mediaType: null, mediaPath: null, thumb: null, thumbPath: null, width: 0, height: 0 };
-      if (b.file) {
-        o.mediaPath = `connect/posts/${uid}/${id}-${i}.${EXT[b.file.type]}`;
-        o.media = await upload(o.mediaPath, b.file, b.file.type);
-        o.mediaType = b.file.type.startsWith('video/') ? 'video' : 'photo';
-        o.width = b.width; o.height = b.height;
-        if (b.thumb) {
-          o.thumbPath = `connect/posts/${uid}/${id}-${i}-thumb.jpg`;
-          o.thumb = await upload(o.thumbPath, b.thumb, 'image/jpeg');
-        }
-      }
-      out.push(o);
+/* ---------- 영상·음악 파일: Storage 없이 Firestore 문서 여러 개에 base64 조각으로 ---------- */
+export const PART = 700_000;                 // 조각 하나의 원본 바이트(base64 로 약 934KB, 문서 한도 1MiB 안)
+export const MAX_MEDIA = { video: 30 * 1024 * 1024, music: 15 * 1024 * 1024 };
+
+const toBase64 = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(',')[1] || '');
+  r.onerror = () => reject(r.error || new Error('Could not read the file'));
+  r.readAsDataURL(blob);
+});
+
+const partsOf = (file) => Math.max(1, Math.ceil(file.size / PART));
+const mimeOf = (file) => (/^[a-z]+\/[a-z0-9.+-]+$/.test((file.type || '').toLowerCase()) ? file.type.toLowerCase() : 'application/octet-stream');
+async function writeMedia(entryRef, file, oldParts, onProgress, p0 = 0) {
+  const parts = partsOf(file);
+  for (let i = 0; i < parts; i += 6) { // 한 번에 최대 6조각(요청 하나 10MiB 한도 안)
+    const batch = writeBatch(db);
+    for (let k = i; k < Math.min(parts, i + 6); k++) {
+      batch.set(doc(entryRef, 'media', String(p0 + k)), { data: await toBase64(file.slice(k * PART, (k + 1) * PART)) });
     }
-    const cover = out.find((o) => o.media && (o.thumb || o.mediaType === 'photo'));
-    const text = out.map((o) => plainText(o.html).trim()).find(Boolean) || '';
-    const docRef = await addDoc(collection(db, 'connect_posts'), {
-      uid, title, type: 'post', blocks: out, excerpt: text.slice(0, 160),
-      thumb: cover ? (cover.thumb || cover.media) : null, thumbPath: null,
-      width: cover?.width || 1, height: cover?.height || 1,
-      views: 0, likes: 0, comments: 0, createdAt: serverTimestamp(),
-    });
-    return docRef.id;
-  } catch (e) {
-    await Promise.allSettled(uploaded.map((p) => deleteObject(ref(storage, p))));
-    throw e;
+    await batch.commit();
+    onProgress?.(Math.min(parts, i + 6) / parts);
+  }
+  if (oldParts > parts) {
+    const batch = writeBatch(db);
+    for (let k = parts; k < oldParts; k++) batch.delete(doc(entryRef, 'media', String(k)));
+    await batch.commit();
+  }
+  return parts;
+}
+
+const mediaUrls = new Map();
+/** 영상·음악·파일을 받아 blob: 주소로. 같은 파일은 한 번만 받는다. m = entry.media 또는 mixed 의 항목(p0 부터 parts 개). onProgress(0..1) */
+export async function loadMedia(entry, onProgress, m = entry.media) {
+  if (!m) throw new Error('No media');
+  const p0 = m.p0 || 0;
+  const key = `${entry.id}:${p0}:${m.parts}:${m.size}`;
+  if (mediaUrls.has(key)) return mediaUrls.get(key);
+  const bufs = [];
+  for (let i = 0; i < m.parts; i++) {
+    const s = await getDoc(doc(db, 'diary_entries', entry.id, 'media', String(p0 + i)));
+    if (!s.exists()) throw new Error('This file is still uploading or incomplete.');
+    const bin = atob(s.data().data);
+    const bytes = new Uint8Array(bin.length);
+    for (let j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    bufs.push(bytes);
+    onProgress?.((i + 1) / m.parts);
+  }
+  const url = URL.createObjectURL(new Blob(bufs, { type: m.mime }));
+  mediaUrls.set(key, url);
+  return url;
+}
+
+/**
+ * Mixed 항목 정리. items: 작성기의 항목 [{k:'p', photo, thumb, w, h} | {k:'v'|'a', file, dur, thumb, w, h} | 저장된 항목 {k, meta, thumb}].
+ * 새 파일은 저장된 조각들 뒤에 이어 붙인다(고칠 때 남긴 파일의 조각은 그대로). 빠진 파일의 조각 번호는 drop 으로.
+ */
+function layoutMixed(items, oldItems = []) {
+  let next = oldItems.reduce((n, m) => (m.k !== 'p' ? Math.max(n, (m.p0 || 0) + (m.parts || 0)) : n), 0);
+  const uploads = []; const photos = [];
+  const meta = items.map((it, i) => {
+    if (it.k === 'p') { photos.push([i, it.photo]); return { k: 'p' }; }
+    if (it.meta) return it.meta;
+    const m = { k: it.k, mime: mimeOf(it.file), size: it.file.size, p0: next, parts: partsOf(it.file), dur: Math.round(it.dur || 0) };
+    if (it.w && it.h) { m.w = Math.round(it.w); m.h = Math.round(it.h); }
+    if (it.file.name) m.name = String(it.file.name).slice(0, 200);
+    uploads.push({ file: it.file, p0: next });
+    next += m.parts;
+    return m;
+  });
+  if (next > 99) throw new Error('Too many files in one post. Remove some or make a new post.');
+  const kept = new Set(meta.filter((m) => m.k !== 'p').map((m) => m.p0));
+  const drop = [];
+  oldItems.forEach((m) => { if (m.k !== 'p' && !kept.has(m.p0)) for (let k = 0; k < m.parts; k++) drop.push(m.p0 + k); });
+  return { meta, thumbs: items.map((it) => it.thumb || ''), uploads, photos, drop };
+}
+
+async function uploadAll(entryRef, uploads, onProgress) {
+  const total = uploads.reduce((n, u) => n + u.file.size, 0) || 1;
+  let done = 0;
+  for (const u of uploads) {
+    await writeMedia(entryRef, u.file, 0, (f) => onProgress?.((done + f * u.file.size) / total), u.p0);
+    done += u.file.size;
   }
 }
 
-export async function deletePost(post) {
-  // sub-collections first (the rules look at the parent post), best effort
+/**
+ * 새 글. type: mixed|photo|video|music|post
+ *   photos: [{ photo, thumb }] (data URL, image.js 의 compressPhoto 결과) — post ≤ 1, photo ≤ 10, article ≤ 6
+ *   caps: 사진·항목마다 캡션(photo·mixed, 없으면 body 가 캡션), items: mixed 항목(layoutMixed)
+ *   blocks: article 의 줄 [{ side, html, photo }], media: { file, dur } (video|music|post 의 파일), cover: 음악 커버 / 영상 포스터 thumb
+ */
+export async function createEntry({ type = 'post', title, body, photos = [], blocks, media, cover, caps, items, w, h, onProgress }) {
+  const uid = currentUid();
+  const me = await getUserById(uid, true);
+  const { seq, date } = await nextSeq(me);
+  const id = timeId();
+  const entryRef = doc(db, 'diary_entries', id);
+  const data = {
+    uid, type, seq, date, title, mood: 0, body,
+    thumbs: cover ? [cover] : photos.map((p) => p.thumb), visibility: me.accountType,
+    likes: 0, views: 0, comments: 0, createdAt: serverTimestamp(),
+  };
+  if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
+  if (type === 'article') data.blocks = blocks;
+  if (caps) data.caps = caps;
+  let mixed = null;
+  if (type === 'mixed') {
+    mixed = layoutMixed(items);
+    data.items = mixed.meta; data.thumbs = mixed.thumbs;
+  }
+  if (media) {
+    data.media = { mime: mimeOf(media.file), size: media.file.size, parts: partsOf(media.file), dur: Math.round(media.dur || 0) };
+    if (type === 'post' && media.file.name) data.media.name = String(media.file.name).slice(0, 200);
+  }
+  const batch = writeBatch(db);
+  batch.set(entryRef, data);
+  batch.update(doc(db, 'diary_users', uid), { postCount: increment(1) });
+  if (mixed) mixed.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
+  else photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
+  await batch.commit();
+  userCache.delete(uid);
+  const uploads = media ? [{ file: media.file, p0: 0 }] : mixed ? mixed.uploads : [];
+  if (uploads.length) {
+    try { await uploadAll(entryRef, uploads, onProgress); } catch (e) {
+      await deleteEntry({ id, thumbs: data.thumbs, media: data.media }).catch(() => {});
+      throw e;
+    }
+  }
+  return { id, seq };
+}
+
+/**
+ * 수정. photos 가 null 이면 사진은 그대로, 배열이면 전부 교체. media 가 있으면 파일 교체, media === false 면 파일을 뺀다(post).
+ * cover 가 undefined 면 그대로, null 이면 지움(음악). caps 가 null 이면 사진마다 캡션을 지움(undefined 면 그대로).
+ */
+export async function updateEntry(entry, { title, body, photos, blocks, media, cover, caps, items, w, h, onProgress }) {
+  const entryRef = doc(db, 'diary_entries', entry.id);
+  const data = { title, body };
+  if (entry.type === 'post' && entry.mood) data.mood = 0;
+  if (entry.type === 'article' && blocks) data.blocks = blocks;
+  if (w && h) { data.w = Math.round(w); data.h = Math.round(h); }
+  if (caps !== undefined) data.caps = caps || deleteField();
+  if (media) {
+    const parts = await writeMedia(entryRef, media.file, entry.media?.parts || 0, onProgress);
+    data.media = { mime: mimeOf(media.file), size: media.file.size, parts, dur: Math.round(media.dur || 0) };
+    if (entry.type === 'post' && media.file.name) data.media.name = String(media.file.name).slice(0, 200);
+  } else if (media === false && entry.media) data.media = deleteField();
+  let mixed = null;
+  if (entry.type === 'mixed' && items) {
+    mixed = layoutMixed(items, entry.items);
+    await uploadAll(entryRef, mixed.uploads, onProgress);
+    data.items = mixed.meta; data.thumbs = mixed.thumbs;
+  }
+  const batch = writeBatch(db);
+  if (mixed) {
+    const have = new Set(mixed.photos.map(([i]) => i));
+    mixed.photos.forEach(([i, ph]) => batch.set(doc(entryRef, 'photos', String(i)), { data: ph }));
+    for (let i = 0; i < 10; i++) if (!have.has(i)) batch.delete(doc(entryRef, 'photos', String(i)));
+    mixed.drop.forEach((k) => batch.delete(doc(entryRef, 'media', String(k))));
+  } else if (photos) {
+    data.thumbs = photos.map((p) => p.thumb);
+    photos.forEach((p, i) => batch.set(doc(entryRef, 'photos', String(i)), { data: p.photo }));
+    for (let i = photos.length; i < Math.max(10, entry.thumbs.length); i++) batch.delete(doc(entryRef, 'photos', String(i)));
+  }
+  if (cover !== undefined) data.thumbs = cover ? [cover] : []; // 영상 포스터·음악 커버(사진 칸을 비운 뒤)
+  batch.update(entryRef, data);
+  await batch.commit();
+  if (media === false && entry.media) {
+    const b2 = writeBatch(db);
+    for (let k = 0; k < entry.media.parts; k++) b2.delete(doc(entryRef, 'media', String(k)));
+    await b2.commit().catch(() => {});
+  }
+}
+
+export async function deleteEntry(entry) {
+  const entryRef = doc(db, 'diary_entries', entry.id);
   try {
-    for (const sub of ['comments', 'likes']) {
-      const docs = (await getDocs(collection(db, 'connect_posts', post.id, sub))).docs;
+    for (const sub of ['comments', 'likes', 'views', 'media']) {
+      const docs = (await getDocs(collection(entryRef, sub))).docs;
       for (let i = 0; i < docs.length; i += 400) {
         const batch = writeBatch(db);
         docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
@@ -342,8 +607,227 @@ export async function deletePost(post) {
     }
   } catch (e) { console.warn('cleanup failed', e); }
   const batch = writeBatch(db);
-  batch.delete(doc(db, 'connect_posts', post.id));
+  for (let i = 0; i < 10; i++) batch.delete(doc(entryRef, 'photos', String(i)));
+  batch.delete(entryRef);
   await batch.commit();
-  const paths = [post.mediaPath, post.thumbPath, ...post.blocks.flatMap((b) => [b.mediaPath, b.thumbPath])];
-  await Promise.allSettled(paths.filter(Boolean).map((p) => deleteObject(ref(storage, p))));
+}
+
+/** Read more 를 눌러 끝까지 읽었을 때만 조회로 센다. 한 사람당 한 번, 작성자 본인은 세지 않는다. 셌으면 true. */
+export async function addView(entry) {
+  const uid = currentUid();
+  if (!uid || uid === entry.uid) return false;
+  const viewRef = doc(db, 'diary_entries', entry.id, 'views', uid);
+  if ((await getDoc(viewRef)).exists()) return false;
+  const batch = writeBatch(db);
+  batch.set(viewRef, { createdAt: serverTimestamp() });
+  batch.update(doc(db, 'diary_entries', entry.id), { views: increment(1) });
+  await batch.commit();
+  return true;
+}
+
+async function people(entry, sub) {
+  const snap = await getDocs(query(collection(db, 'diary_entries', entry.id, sub), orderBy('createdAt', 'desc'), limit(500)));
+  return Promise.all(snap.docs.map(async (d) => ({ user: await getUserById(d.id), at: ms(d.data().createdAt) })));
+}
+/** 작성자만: 좋아요 누른 사람 / 읽은 사람 목록(최신순) */
+export const listLikers = (entry) => people(entry, 'likes');
+export const listViewers = (entry) => people(entry, 'views');
+
+export async function toggleLike(entry) {
+  const uid = currentUid();
+  const likeRef = doc(db, 'diary_entries', entry.id, 'likes', uid);
+  const entryRef = doc(db, 'diary_entries', entry.id);
+  const liked = (await getDoc(likeRef)).exists();
+  const batch = writeBatch(db);
+  if (liked) { batch.delete(likeRef); batch.update(entryRef, { likes: increment(-1) }); }
+  else {
+    batch.set(likeRef, { createdAt: serverTimestamp() });
+    batch.update(entryRef, { likes: increment(1) });
+    if (entry.uid !== uid) batch.set(doc(db, 'diary_notifs', timeId()), { to: entry.uid, from: uid, kind: 'like', entryId: entry.id, createdAt: serverTimestamp() });
+  }
+  await batch.commit();
+  return { liked: !liked, likes: (await getDoc(entryRef)).data().likes };
+}
+
+export async function addComment(entry, body, parent) {
+  const uid = currentUid();
+  const parentId = parent ? (parent.parentId ?? parent.id) : null; // 답글은 한 단계만
+  const cRef = doc(collection(db, 'diary_entries', entry.id, 'comments'));
+  const batch = writeBatch(db);
+  batch.set(cRef, { uid, parentId, body, createdAt: serverTimestamp() });
+  batch.update(doc(db, 'diary_entries', entry.id), { comments: increment(1) });
+  if (entry.uid !== uid) batch.set(doc(db, 'diary_notifs', timeId()), { to: entry.uid, from: uid, kind: 'comment', entryId: entry.id, createdAt: serverTimestamp() });
+  await batch.commit();
+  return { id: cRef.id, parentId, body, createdAt: Date.now(), author: await getUserById(uid) };
+}
+
+export async function deleteComments(entry, ids) {
+  const batch = writeBatch(db);
+  ids.forEach((id) => batch.delete(doc(db, 'diary_entries', entry.id, 'comments', id)));
+  batch.update(doc(db, 'diary_entries', entry.id), { comments: increment(-ids.length) });
+  await batch.commit();
+}
+
+/* ---------- 검색: 사용자(이름·아이디) / 제목 / 내용. 서버 검색이 없어 볼 수 있는 글을 받아 브라우저에서 거른다 ---------- */
+export async function search(q) {
+  const k = String(q || '').trim().toLowerCase();
+  if (!k) return { users: [], titles: [], contents: [] };
+  const [userSnap, home, pub] = await Promise.all([
+    getDocs(query(collection(db, 'diary_users'), limit(1000))),
+    currentUid() ? listHome().catch(() => ({ entries: [] })) : { entries: [] },
+    getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(400))),
+  ]);
+  const users = userSnap.docs.map((d) => toUser(d.id, d.data()))
+    .filter((u) => (u.name || '').toLowerCase().includes(k) || (u.username || '').toLowerCase().includes(k));
+  const seen = new Map();
+  home.entries.forEach((e) => seen.set(e.id, e));
+  const rest = pub.docs.filter((d) => !seen.has(d.id) && `${d.data().title || ''}\n${d.data().body || ''}\n${(d.data().caps || []).join('\n')}`.toLowerCase().includes(k));
+  (await Promise.all(rest.map((d) => toEntry(d.id, d.data())))).forEach((e) => seen.set(e.id, e));
+  const all = [...seen.values()].sort(byNewest);
+  const text = (e) => `${e.body}\n${(e.caps || []).join('\n')}`.toLowerCase();
+  return {
+    users,
+    titles: all.filter((e) => e.title.toLowerCase().includes(k)),
+    contents: all.filter((e) => text(e).includes(k)),
+  };
+}
+
+/* ---------- notifications ---------- */
+export async function listNotifs() {
+  const snap = await getDocs(query(collection(db, 'diary_notifs'), where('to', '==', currentUid()), limit(40)));
+  return Promise.all(snap.docs.map(async (d) => ({
+    id: d.id, kind: d.data().kind, entryId: d.data().entryId || null,
+    createdAt: ms(d.data().createdAt), from: await getUserById(d.data().from),
+  })));
+}
+
+export async function markNotifsSeen() {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_users', currentUid()), { notifSeenAt: serverTimestamp() });
+  await batch.commit();
+  userCache.delete(currentUid());
+}
+
+/* ---------- 새 Connect: 함께 있었던 시간 · 가족 ---------- */
+// 위치는 서버(/api/*)만 다룬다. 클라이언트는 자기 하루 기록(connect_days)·Lists(connect_lists)만 읽는다.
+export const KNOWN = 600; // 이만큼(초) 함께 있었으면 아는 사람
+
+export class ApiError extends Error {
+  constructor(status, body) { super(body?.error || `HTTP ${status}`); this.status = status; this.code = body?.code || body?.error || ''; }
+}
+async function api(path, body) {
+  const u = auth.currentUser;
+  if (!u) throw new ApiError(401, { error: 'unauthorized' });
+  const token = await u.getIdToken();
+  const r = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let j = null;
+  try { j = await r.json(); } catch { /* not json */ }
+  if (!r.ok) throw new ApiError(r.status, j);
+  return j;
+}
+
+export const sendPing = (p) => api('/api/here', p);
+export async function setShare(on) {
+  await api('/api/share', { on });
+  return getUserById(currentUid(), true);
+}
+export async function forgetLocation() {
+  await api('/api/forget', {});
+  return getUserById(currentUid(), true);
+}
+export const getRecs = () => api('/api/recs').then((r) => r.recs || []);
+
+/** 내 하루 기록: {pts:[[t,lat,lng]], people:[{user, secs, segs:[{s,e,lat,lng,d}]}]} */
+export async function getDay(day) {
+  const s = await getDoc(doc(db, 'connect_days', currentUid(), 'd', day));
+  const d = s.exists() ? s.data() : {};
+  const flat = Array.isArray(d.pts) ? d.pts : [];
+  const pts = [];
+  for (let i = 0; i + 2 < flat.length; i += 3) pts.push([flat[i], flat[i + 1], flat[i + 2]]);
+  const people = await Promise.all(Object.entries(d.people || {}).map(async ([uid, v]) => ({
+    user: await getUserById(uid), secs: v.secs || 0, segs: Array.isArray(v.segs) ? v.segs : [],
+  })));
+  return { pts, people: people.filter((p) => p.user.username !== 'deleted') };
+}
+
+/** Lists: 함께 보낸 시간순. minSecs 이상만. 공개하지 않은 남의 목록은 permission-denied. */
+export async function getList(uid, minSecs = KNOWN) {
+  const s = await getDoc(doc(db, 'connect_lists', uid));
+  const people = s.exists() ? s.data().people || {} : {};
+  const rows = Object.entries(people).filter(([, v]) => (v.secs || 0) >= minSecs)
+    .sort((a, b) => b[1].secs - a[1].secs).slice(0, 300);
+  const out = await Promise.all(rows.map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0 })));
+  return out.filter((r) => r.user.username !== 'deleted');
+}
+let myListCache = null;
+/** 나와 그 사람이 함께한 시간(내 목록 기준). */
+export async function togetherWith(uid) {
+  const me = currentUid();
+  if (!me) return null;
+  if (!myListCache || myListCache.uid !== me || Date.now() - myListCache.at > 60_000) {
+    const s = await getDoc(doc(db, 'connect_lists', me));
+    myListCache = { uid: me, at: Date.now(), people: s.exists() ? s.data().people || {} : {} };
+  }
+  const v = myListCache.people[uid];
+  return v ? { secs: v.secs || 0, days: v.days || 0, last: v.last || 0 } : null;
+}
+
+/** listPublic · familyPublic · recHide */
+export async function setPrefs(p) {
+  const uid = currentUid();
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_users', uid), p);
+  await batch.commit();
+  return getUserById(uid, true);
+}
+
+/* 가족 트리 connect_family/{uid} */
+export async function getFamily(uid) {
+  const s = await getDoc(doc(db, 'connect_family', uid));
+  return s.exists() ? s.data() : null;
+}
+export async function saveFamily(stored) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'connect_family', currentUid()), { ...stored, updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+/* 가족 계정 연결 요청 connect_famreq/{from_to} */
+export async function sendFamReq(to, { rel, kind, node }) {
+  const from = currentUid();
+  const ref = doc(db, 'connect_famreq', `${from}_${to}`);
+  const old = await getDoc(ref).catch(() => null);
+  const batch = writeBatch(db);
+  if (old?.exists()) batch.delete(ref);
+  await batch.commit().catch(() => {});
+  const b2 = writeBatch(db);
+  b2.set(ref, { from, to, rel: String(rel || '').slice(0, 40), kind: kind || null, node, status: 'pending', createdAt: serverTimestamp() });
+  await b2.commit();
+}
+const toReq = async (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) });
+/** 받은(대기 중) 요청과 내가 보낸 요청 */
+export async function listFamReqs() {
+  const me = currentUid();
+  const col = collection(db, 'connect_famreq');
+  const [inc, out] = await Promise.all([
+    getDocs(query(col, where('to', '==', me), limit(50))),
+    getDocs(query(col, where('from', '==', me), limit(100))),
+  ]);
+  const incoming = await Promise.all(inc.docs.map(toReq));
+  for (const r of incoming) r.fromUser = await getUserById(r.from);
+  return { incoming: incoming.filter((r) => r.status === 'pending'), outgoing: await Promise.all(out.docs.map(toReq)) };
+}
+export async function answerFamReq(id, status) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'connect_famreq', id), { status });
+  await batch.commit();
+}
+export async function deleteFamReq(id) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'connect_famreq', id));
+  await batch.commit();
 }
