@@ -787,3 +787,6 @@ main { padding: var(--s4) var(--s4) 96px; }
   .w-header-right .search:focus-within input::placeholder { color: var(--muted); }
 }
 @media (max-width: 560px) { .w-header-right .search { width: 36px; } .w-header-right .search:focus-within { width: 58vw; } }
+
+/* OSM 타일을 디자인처럼 밝은 회색으로(경로·핀은 그대로 빨강) */
+.today-map .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(.9); }

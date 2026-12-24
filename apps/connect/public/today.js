@@ -5,8 +5,9 @@ import * as tracker from './tracker.js';
 import { peopleTotals, posAt, pathPieces, spread, stops, visibleSegs, segSecs } from './today-calc.js';
 
 const RANGES = [10, 25, 50];
-const TILES = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// 키가 필요 없는 OpenStreetMap 표준 타일(출처 표시 필요). 디자인처럼 밝은 회색은 CSS 필터(.leaflet-tile-pane)로.
+const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 let leaflet = null;
 function loadLeaflet() {
@@ -98,7 +99,7 @@ export function viewToday({ app, me, data, setMe, go }) {
     try { L = await loadLeaflet(); } catch (e) { mapEl.replaceChildren(h('div', { class: 'map-error' }, e.message)); return; }
     if (!alive) return;
     map = L.map(mapEl, { zoomControl: true, attributionControl: true, worldCopyJump: true }).setView([37.5665, 126.978], 12);
-    L.tileLayer(TILES, { attribution: ATTR, subdomains: 'abcd', maxZoom: 20, detectRetina: true }).addTo(map);
+    L.tileLayer(TILES, { attribution: ATTR, maxZoom: 19 }).addTo(map);
     layers = L.layerGroup().addTo(map);
     paintMap();
   }
@@ -181,13 +182,14 @@ export function viewToday({ app, me, data, setMe, go }) {
 
     lists.people = h('div', { class: 'opt-people' });
     lists.places = h('div', { class: 'opt-places' });
-    side.replaceChildren(
+    // replaceChildren 은 null 을 "null" 글자로 넣으므로 빈 값을 거른다
+    side.replaceChildren(...[
       dayNav,
       h('div', { class: 'opt-head' }, h('span', { class: 'opt-label' }, 'Range')), chips,
       timeRow,
       h('h3', { class: 'opt-title' }, 'People', h('small', {}, totals.length || '')), lists.people,
       places.length ? h('h3', { class: 'opt-title' }, 'Places', h('small', {}, places.length)) : null, lists.places,
-      sharing);
+      sharing].filter(Boolean));
     paintLists();
   }
   const lists = { people: null, places: null };

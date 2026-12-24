@@ -147,7 +147,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto(base + '/#/'); await page.waitForTimeout(3000);
     const tabs = await page.locator('.tabs-top a').allInnerTexts();
     const cur = await page.locator('.tabs-top a[aria-current="page"]').innerText().catch(() => '');
-    const today = (await page.locator('.today .today-map').count()) === 1 && (await page.locator('.today-side .opt-chip', { hasText: '25M from me' }).count()) === 1 && (await page.locator('.consent').count()) === 1;
+    const today = (await page.locator('.today .today-map').count()) === 1 && (await page.locator('.today-side .opt-chip', { hasText: '25M from me' }).count()) === 1 && (await page.locator('.consent').count()) === 1 && !/\bnull\b/.test(await page.locator('.today-side').innerText());
     await require('./ui.cjs').shot(page, 'connect-today');
     rec('C10 위 탭 4개, #/ = Today(지도·Range·공유 시작 카드)', tabs.join(',') === 'Ancestry,Today,Lists,Recommendation' && cur === 'Today' && today, { tabs, cur, today, errors });
     await page.locator('.consent .btn').click(); await page.waitForTimeout(800);

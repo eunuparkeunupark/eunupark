@@ -6,7 +6,7 @@
 Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore + Vercel 함수 `api/`(위치만 서버가 다룬다). Cloud Storage 는 쓰지 않는다.
 
 ## 탭
-- **Today** `#/`, `#/today` – 왼쪽 Leaflet 지도(`vendor/leaflet`, CARTO light 타일)에 오늘 내 경로(굵은 빨간 선)와 만난 사람(빨간 동그라미 + 흰 글자·검은 외곽선 "이름 / 함께한 시간", 그때 **내** 위치에, 5분 넘게 끊기면 따로). 오른쪽 패널: 날짜 ‹ Today ›(31일), Range `10M · 25M · 50M from me`, Time 슬라이더(그 시각 ±15분), People(누르면 프로필), Places(5분 넘게 머문 곳 + 그때 있던 얼굴, 누르면 지도 이동·시각 맞춤), Share location·Keep screen on(Wake Lock). 처음엔 공유 시작 카드.
+- **Today** `#/`, `#/today` – 왼쪽 Leaflet 지도(`vendor/leaflet`, OpenStreetMap 타일 + 회색 CSS 필터, CARTO 는 키가 필요해서 안 씀)에 오늘 내 경로(굵은 빨간 선)와 만난 사람(빨간 동그라미 + 흰 글자·검은 외곽선 "이름 / 함께한 시간", 그때 **내** 위치에, 5분 넘게 끊기면 따로). 오른쪽 패널: 날짜 ‹ Today ›(31일), Range `10M · 25M · 50M from me`, Time 슬라이더(그 시각 ±15분), People(누르면 프로필), Places(5분 넘게 머문 곳 + 그때 있던 얼굴, 누르면 지도 이동·시각 맞춤), Share location·Keep screen on(Wake Lock). 처음엔 공유 시작 카드.
 - **Lists** `#/lists` – 아는 사람(함께 10분 이상)을 함께 보낸 시간순: "Spent 52d 21h together · 40 days · last seen" + 단계(Acquaintance <1h · Friend <10h · Close <50h · Best). `Public` 을 켜면 내 프로필에 보임.
 - **Recommendation** `#/recs` – 서버(`/api/recs`)가 점수를 매긴다. 친구의 친구(내 상위 20명 P 의 목록에 있는 Q 에 √(나↔P 시간·P↔Q 시간)), 자주 스친 사람(50m 안에서 3일 이상, 아직 10분 안 됨), 가족의 가족(서로 연결된 가족 계정의 트리). 이유 한 줄 + View profile / Hide(`recHide`). 친구가 누구와 몇 시간 보냈는지는 내려 주지 않는다.
 - **Ancestry** `#/family` – 디자인 그대로의 트리(118px 빨간 동그라미·이름 24px·관계 18px #CCC·검은 6px 선, 부부 가로선 → 가운데에서 내려와 자녀 막대). 끌어서 이동·휠/핀치 확대·Fit. 동그라미 옆 `+` → Add parent / spouse / sibling / child, 누르면 이름·성별·생년·사진·지우기·계정 연결. 관계 이름은 그래프에서 계산(Father·Uncle·Cousin·Father-in-law…, `family-graph.js`). 이름만으로 추가 가능, 부모 모르는 형제는 이름 없는 자리표시 부모(점선)로 묶는다. `Public` 을 켜면 프로필에 보임.
