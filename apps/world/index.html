@@ -720,6 +720,9 @@ html.lobby:has(#lobby.editing) #people{display:none}
 .ld-txt span:nth-child(3){animation-delay:.4s}
 @keyframes ldDot{0%,20%{opacity:.15}40%,100%{opacity:1}}
 </style>
+<!-- Vercel Web Analytics (방문자·페이지뷰, 대시보드 Analytics 탭). 프로젝트에서 Web Analytics 를 켜야 /_vercel/insights 가 생김 -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <!-- 로딩 화면: 페이지가 뜨자마자 보인다. 걷는 캐릭터는 CSS transform 애니메이션이라 맵을 짓느라 JS 가 막혀도 움직인다.
