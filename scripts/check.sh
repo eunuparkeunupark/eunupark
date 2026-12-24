@@ -16,6 +16,9 @@ step "인증 서버 테스트 (apps/auth)"
 deps apps/auth
 if out=$(cd apps/auth && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "apps/auth 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)' | head -20; fi
 
+step "Connect 단위 테스트 (함께 보낸 시간·추천·가족 트리)"
+if out=$(cd apps/connect && node --test test/*.test.mjs 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "apps/connect 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)' | head -20; fi
+
 step "공통 디자인 복사본 (packages/wae-ui → apps)"
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 
@@ -28,7 +31,7 @@ for f in apps/studio/video/js/*.js apps/studio/music/js/*.js apps/studio/photo/j
 node apps/world/tools/make-preload.mjs --check >/dev/null 2>&1 || bad "apps/world/index.html modulepreload 목록이 최신이 아님: node apps/world/tools/make-preload.mjs"
 node apps/world/tools/bake-people.cjs --check >/dev/null 2>&1 || bad "apps/world/data/people.bin 이 옷·머리 소스보다 옛것: node apps/world/tools/bake-people.cjs"
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
-for f in apps/invest/lib/*.js apps/invest/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
+for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/connect/api/_lib/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"
 
 # firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다. 에뮬레이터는 로컬이라 HTTPS 프록시를 끄고 돌린다(Database 에뮬레이터 규칙 올리기가 프록시로 새면 막힘).

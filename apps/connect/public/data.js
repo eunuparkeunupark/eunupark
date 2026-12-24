@@ -87,6 +87,8 @@ const toUser = (id, d) => ({
   id, username: d.username, name: d.name, bio: d.bio || '', avatar: d.avatar || null,
   accountType: d.accountType || 'anyone', commentPolicy: d.commentPolicy || 'allowed',
   postCount: typeof d.postCount === 'number' ? d.postCount : null, notifSeenAt: ms(d.notifSeenAt),
+  share: d.share === true, listPublic: d.listPublic === true, familyPublic: d.familyPublic === true,
+  recHide: Array.isArray(d.recHide) ? d.recHide : [],
 });
 
 export async function getUserById(uid, fresh = false) {
@@ -197,9 +199,11 @@ const followRef = (a, b) => doc(db, 'diary_follows', `${a}_${b}`);
 
 export async function relation(owner) {
   const me = currentUid();
-  if (!me || me === owner) return { self: me === owner, following: false, followedBy: false, friends: me === owner };
-  const [a, b] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me))]);
-  return { self: false, following: a.exists(), followedBy: b.exists(), friends: a.exists() && b.exists() };
+  if (!me || me === owner) return { self: me === owner, following: false, followedBy: false, friends: me === owner, together: null };
+  const [a, b, together] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me)), togetherWith(owner).catch(() => null)]);
+  // Friends = 예전 서로 팔로우, 또는 함께 10분 이상(규칙 diaryFriends 와 같은 조건 — 규칙은 둘 중 한 사람 목록이면 됨)
+  const known = (together?.secs || 0) >= KNOWN;
+  return { self: false, following: a.exists(), followedBy: b.exists(), friends: (a.exists() && b.exists()) || known, together };
 }
 
 export async function follow(owner) {
@@ -702,4 +706,128 @@ export async function markNotifsSeen() {
   batch.update(doc(db, 'diary_users', currentUid()), { notifSeenAt: serverTimestamp() });
   await batch.commit();
   userCache.delete(currentUid());
+}
+
+/* ---------- 새 Connect: 함께 있었던 시간 · 가족 ---------- */
+// 위치는 서버(/api/*)만 다룬다. 클라이언트는 자기 하루 기록(connect_days)·Lists(connect_lists)만 읽는다.
+export const KNOWN = 600; // 이만큼(초) 함께 있었으면 아는 사람
+
+export class ApiError extends Error {
+  constructor(status, body) { super(body?.error || `HTTP ${status}`); this.status = status; this.code = body?.code || body?.error || ''; }
+}
+async function api(path, body) {
+  const u = auth.currentUser;
+  if (!u) throw new ApiError(401, { error: 'unauthorized' });
+  const token = await u.getIdToken();
+  const r = await fetch(path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let j = null;
+  try { j = await r.json(); } catch { /* not json */ }
+  if (!r.ok) throw new ApiError(r.status, j);
+  return j;
+}
+
+export const sendPing = (p) => api('/api/here', p);
+export async function setShare(on) {
+  await api('/api/share', { on });
+  return getUserById(currentUid(), true);
+}
+export async function forgetLocation() {
+  await api('/api/forget', {});
+  return getUserById(currentUid(), true);
+}
+export const getRecs = () => api('/api/recs').then((r) => r.recs || []);
+
+/** 내 하루 기록: {pts:[[t,lat,lng]], people:[{user, secs, segs:[{s,e,lat,lng,d}]}]} */
+export async function getDay(day) {
+  const s = await getDoc(doc(db, 'connect_days', currentUid(), 'd', day));
+  const d = s.exists() ? s.data() : {};
+  const flat = Array.isArray(d.pts) ? d.pts : [];
+  const pts = [];
+  for (let i = 0; i + 2 < flat.length; i += 3) pts.push([flat[i], flat[i + 1], flat[i + 2]]);
+  const people = await Promise.all(Object.entries(d.people || {}).map(async ([uid, v]) => ({
+    user: await getUserById(uid), secs: v.secs || 0, segs: Array.isArray(v.segs) ? v.segs : [],
+  })));
+  return { pts, people: people.filter((p) => p.user.username !== 'deleted') };
+}
+
+/** Lists: 함께 보낸 시간순. minSecs 이상만. 공개하지 않은 남의 목록은 permission-denied. */
+export async function getList(uid, minSecs = KNOWN) {
+  const s = await getDoc(doc(db, 'connect_lists', uid));
+  const people = s.exists() ? s.data().people || {} : {};
+  const rows = Object.entries(people).filter(([, v]) => (v.secs || 0) >= minSecs)
+    .sort((a, b) => b[1].secs - a[1].secs).slice(0, 300);
+  const out = await Promise.all(rows.map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0 })));
+  return out.filter((r) => r.user.username !== 'deleted');
+}
+let myListCache = null;
+/** 나와 그 사람이 함께한 시간(내 목록 기준). */
+export async function togetherWith(uid) {
+  const me = currentUid();
+  if (!me) return null;
+  if (!myListCache || myListCache.uid !== me || Date.now() - myListCache.at > 60_000) {
+    const s = await getDoc(doc(db, 'connect_lists', me));
+    myListCache = { uid: me, at: Date.now(), people: s.exists() ? s.data().people || {} : {} };
+  }
+  const v = myListCache.people[uid];
+  return v ? { secs: v.secs || 0, days: v.days || 0, last: v.last || 0 } : null;
+}
+
+/** listPublic · familyPublic · recHide */
+export async function setPrefs(p) {
+  const uid = currentUid();
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'diary_users', uid), p);
+  await batch.commit();
+  return getUserById(uid, true);
+}
+
+/* 가족 트리 connect_family/{uid} */
+export async function getFamily(uid) {
+  const s = await getDoc(doc(db, 'connect_family', uid));
+  return s.exists() ? s.data() : null;
+}
+export async function saveFamily(stored) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'connect_family', currentUid()), { ...stored, updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+/* 가족 계정 연결 요청 connect_famreq/{from_to} */
+export async function sendFamReq(to, { rel, kind, node }) {
+  const from = currentUid();
+  const ref = doc(db, 'connect_famreq', `${from}_${to}`);
+  const old = await getDoc(ref).catch(() => null);
+  const batch = writeBatch(db);
+  if (old?.exists()) batch.delete(ref);
+  await batch.commit().catch(() => {});
+  const b2 = writeBatch(db);
+  b2.set(ref, { from, to, rel: String(rel || '').slice(0, 40), kind: kind || null, node, status: 'pending', createdAt: serverTimestamp() });
+  await b2.commit();
+}
+const toReq = async (d) => ({ id: d.id, ...d.data(), createdAt: ms(d.data().createdAt) });
+/** 받은(대기 중) 요청과 내가 보낸 요청 */
+export async function listFamReqs() {
+  const me = currentUid();
+  const col = collection(db, 'connect_famreq');
+  const [inc, out] = await Promise.all([
+    getDocs(query(col, where('to', '==', me), limit(50))),
+    getDocs(query(col, where('from', '==', me), limit(100))),
+  ]);
+  const incoming = await Promise.all(inc.docs.map(toReq));
+  for (const r of incoming) r.fromUser = await getUserById(r.from);
+  return { incoming: incoming.filter((r) => r.status === 'pending'), outgoing: await Promise.all(out.docs.map(toReq)) };
+}
+export async function answerFamReq(id, status) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'connect_famreq', id), { status });
+  await batch.commit();
+}
+export async function deleteFamReq(id) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'connect_famreq', id));
+  await batch.commit();
 }
