@@ -1,11 +1,14 @@
-// EP Chill 화면. 주소에 ?r= 이 없으면 로비(지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
+// EP Chill 화면. 주소에 ?r= 이 없으면 첫 화면(home.js: Online | Offline, #online = 로비 = 지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
 // 디자인: 위 줄(C 로고·초대 링크·설정 | 마이크·캠·사진), 가운데 캠 칸 격자(프사·이름·방장 왕관·음소거), 아래 통화/게임 탭.
 // 통화는 call.js(P2P), 게임은 games.js(호스트가 규칙을 돌림), 사진은 DataChannel 로 조각내 보낸다(서버에 안 남음).
 import { initFx } from './fxui.js';
 import { $, esc, icon, initial, roomId, validRoom } from './util.js';
 import { createFab } from '../wae/wae-shell.js';
 import { createCall } from './call.js';
-import { createGames, GAMES, ORDER, LABEL, isBot } from './games.js';
+import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot } from './games.js';
+import { home, isMp, MP } from './home.js';
+import { qrcode } from '../vendor/qrcode/qrcode.js';
+import { initDance, askMotion, mount as danceMount } from './danceui.js';
 import { starts, stages } from './games/wordchain.js';
 import { sound } from './sound.js';
 import { fly, shake as wobble, drop } from './fly.js';
@@ -20,12 +23,15 @@ import chessRules, { legal as legalChess } from './games/chess.js';
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
 const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
-const lobbyURL = () => location.pathname;
+const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#multi' : '#online'}`;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
 export function start(store) {
   const rid = new URLSearchParams(location.search).get('r');
-  if (validRoom(rid)) room(store, rid); else lobby(store);
+  if (validRoom(rid)) { room(store, rid); return; }
+  if (sessionStorage.getItem(KICK_KEY)) { sessionStorage.removeItem(KICK_KEY); const t = $('toast'); t.textContent = 'The host removed you from the room'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 3500); }
+  let fab = null; // 로비는 처음 열 때 한 번만 만든다
+  home(store, (on) => { if (on) fab ||= lobby(store); $('lobby').hidden = !on; if (fab) fab.hidden = !on; });
 }
 
 // 통화 시간: 같은 문서 안의 ts·since 차이 + 그 ts 를 내가 본 뒤 지난 시간(기기 시계 차이 무시)
@@ -33,10 +39,7 @@ const fmtMin = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 mi
 
 // ── 로비: 지금 통화 중인 방(방 이름·방장·인원·통화 시간·잠금). 잠긴 방은 4자리 비밀번호 ──
 function lobby(store) {
-  document.body.classList.add('in-lobby');
-  const box = $('lobby'); box.hidden = false;
-  if (sessionStorage.getItem(KICK_KEY)) { sessionStorage.removeItem(KICK_KEY); const t = $('toast'); t.textContent = 'The host removed you from the room'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 3500); }
-  $('grid').hidden = true;
+  const box = $('lobby');
   const seen = new Map(); // 방 id → { ts, at: 그 ts 를 내 시계로 본 때 }
   let list = [];
   const fresh = (r) => {
@@ -46,7 +49,7 @@ function lobby(store) {
   };
   function draw() {
     const now = Date.now();
-    const rows = list.filter((r) => r.n > 0 && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
+    const rows = list.filter((r) => r.n > 0 && !isMp(r.id) && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
     const html = rows.length ? `<div class="rooms">${rows.map((r) => {
       const el = (r.ts || 0) - (r.since || r.ts || 0) + (now - seen.get(r.id).at);
       const nm = r.name || `${r.hostName || 'Someone'}'s room`;
@@ -68,9 +71,8 @@ function lobby(store) {
       location.href = roomURL(rid); return true;
     } }] });
   });
-  createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' });
-  window.__chill = { lobby: true, me: store.me };
   draw();
+  return createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' });
 }
 
 // 4자리 비밀번호 창. acts: [{ label, cls, go(v) → true(닫기)·false(틀림, 흔들기), any: 비밀번호 없이도 }]
@@ -104,6 +106,9 @@ function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.class
 
 function room(store, rid) {
   const me = store.me;
+  const mp = isMp(rid), code = rid.slice(MP.length).toUpperCase(); // Multi-Phone 방: 통화 없이 게임만
+  document.body.classList.toggle('mp', mp);
+  const lab = (k) => (mp ? mpLabel(k) : LABEL[k]);
   const link = `${location.origin}${roomURL(rid)}`;
   let room = { owner: null };
   let roomSeen = 0; // room.ts 가 바뀐 때(내 시계)
@@ -118,15 +123,15 @@ function room(store, rid) {
   function kickedOut() {
     if (kicked) return; kicked = true;
     try { sessionStorage.setItem(KICK_KEY, '1'); } catch {}
-    const go = () => { location.href = lobbyURL(); };
+    const go = () => { location.href = lobbyURL(rid); };
     if (!ui.joined) { go(); return; }
     setTimeout(go, 1500); call.leave().then(go, go);
   }
-  store.ensureRoom(rid).then((r) => { if (r && !room.created) onRoom(r); store.watchRoom(rid, onRoom); }).catch(() => store.watchRoom(rid, onRoom));
+  const ensured = store.ensureRoom(rid).then((r) => { if (r && !room.created) onRoom(r); store.watchRoom(rid, onRoom); }).catch(() => store.watchRoom(rid, onRoom));
 
   const anim = { k: null, ring: null }; // 마지막으로 본 게임 동작(카드 날아가기 애니메이션)
   const actKey = (p) => (p && p.s && p.s.act ? `${p.game}:${p.s.act.k}` : '');
-  const ui = { tab: 'call', joined: false, speaking: new Set(), share: null, sheet: false };
+  const ui = { tab: mp ? 'games' : 'call', joined: false, speaking: new Set(), share: null, sheet: false };
   const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })();
   const call = createCall({
     store, rid, nr: [0, 1, 2].includes(pref.nr) ? pref.nr : 1,
@@ -142,10 +147,11 @@ function room(store, rid) {
   const games = createGames({ call, me, nameOf, onChange: (why) => onGames(why) });
   initCopy({ call, games, me, nameOf, toast: (t) => toast(t) });
   initDraw({ call, games, me, nameOf });
-  initAct({ call, games, me, nameOf, streamOf, toast: (t) => toast(t) });
+  initAct({ mp, call, games, me, nameOf, streamOf, toast: (t) => toast(t) });
   initOx({ call, games, me, nameOf, photoOf, streamOf });
   initFace({ call, games, me, nameOf, photoOf, toast: (t) => toast(t) });
-  const actMount2 = (root, p) => { actMount(root, p); oxMount0(root, p); faceMount0(root, p); };
+  initDance({ games, me, nameOf });
+  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); };
 
   // ── 데이터(P2P) ──
   const parts = new Map(); // 사진 조각 id → { n, got: [], from }
@@ -163,6 +169,8 @@ function room(store, rid) {
     if (m.t === 'fxs') { onFaceData(uid, m); render(); return; }
     if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
     if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
+    if (m.t === 'mpg') { if (mp && MP_ORDER.includes(m.g) && (m.at || 0) >= ui.gAt) { ui.g = m.g; ui.gAt = m.at || 0; ui.mpList = false; render(); } return; }
+    if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
     if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); }
     games.onMessage(uid, m);
   }
@@ -171,6 +179,7 @@ function room(store, rid) {
   const top = $('top');
   top.querySelector('#bShare').innerHTML = icon('share');
   top.querySelector('.logo').onclick = () => goLobby();
+  $('bBack').hidden = !mp; $('bBack').innerHTML = icon('back'); $('bBack').onclick = () => goLobby();
   $('bLock').onclick = lockMenu;
   const rname = $('rname');
   rname.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rname.blur(); } if (e.key === 'Escape') { rname.value = room.name || ''; rname.blur(); } });
@@ -188,7 +197,7 @@ function room(store, rid) {
     $('bLock').innerHTML = icon(room.locked ? 'lock' : 'unlock');
     $('bLock').classList.toggle('lk', !!room.locked);
     $('bLock').title = room.locked ? 'Locked' : 'Lock room';
-    enter.querySelector('.en-room').textContent = room.name || rid;
+    enter.querySelector('.en-room').textContent = mp ? code : room.name || rid;
     if (!ui.joined && !needPin()) pinIn.hidden = true;
   }
   async function lockMenu() {
@@ -197,7 +206,7 @@ function room(store, rid) {
     if (!room.locked) pinBox({ title: 'Lock room', acts: [{ label: 'Lock', go: set }] });
     else pinBox({ title: 'Locked', value: await store.getPin(rid).catch(() => ''), acts: [{ label: 'Change', go: set }, { label: 'Unlock', cls: 'ghost', any: true, go: () => set(null) }] });
   }
-  async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(); }
+  async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(rid); }
   top.querySelector('#bSet').innerHTML = icon('gear');
   top.querySelector('#bPhoto').innerHTML = icon('image');
   top.querySelector('#bFx').innerHTML = icon('spark');
@@ -218,7 +227,7 @@ function room(store, rid) {
   tabs.querySelector('[data-tab=call]').innerHTML = icon('phone');
   tabs.querySelector('[data-tab=games]').innerHTML = icon('pad');
   // 가운데 빨간 X: 바로 통화를 끊고 로비로
-  const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; const go = () => { location.href = lobbyURL(); }; setTimeout(go, 1500); goLobby().catch(go); }; // 서버가 느려도 1.5초 안에 나감
+  const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; const go = () => { location.href = lobbyURL(rid); }; setTimeout(go, 1500); goLobby().catch(go); }; // 서버가 느려도 1.5초 안에 나감
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   $('bMic').onclick = () => { if (!call.toggleMic()) toast(call.S.noMic ? 'No microphone access' : ''); savePref(); };
   $('bCam').onclick = async () => { if (!(await call.toggleCam())) toast('No camera access'); savePref(); };
@@ -229,7 +238,7 @@ function room(store, rid) {
   $('bPhoto').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
   $('bScreen').onclick = () => (ui.share && ui.share.by === me.uid && ui.share.kind === 'screen' ? endShare(true) : shareScreen());
-  const savePref = () => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
+  const savePref = () => { if (!mp) try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
 
   async function invite() {
     try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'EP Chill', url: link }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -269,7 +278,7 @@ function room(store, rid) {
       try { sessionStorage.setItem(OK_KEY(rid), '1'); } catch {}
     }
     if (me.guest) { me.name = nm; try { localStorage.setItem(NAME_KEY, nm); } catch {} }
-    try { await call.join(st0); }
+    try { await call.join(mp ? { mic: false, cam: false, voice: false } : st0); }
     catch (err) {
       // 잠긴 방(비밀번호가 바뀌었거나 아직 안 침)
       console.warn('chill: join', err);
@@ -280,6 +289,14 @@ function room(store, rid) {
     ui.joined = true; enter.hidden = true; savePref(); render(); summary();
   });
   addEventListener('pointerdown', () => call.resume(), { capture: true });
+  // Multi-Phone: 게임을 눌러 방을 만든 사람(?g=)은 이름을 알면 바로 들어감. 하는 동안 화면이 꺼지지 않게
+  ui.g = null; ui.gAt = 0; ui.mpList = false;
+  if (mp) {
+    const g0 = new URLSearchParams(location.search).get('g');
+    if (MP_ORDER.includes(g0)) { ui.g = g0; if (nameIn.value.trim()) ensured.then(() => { if (!ui.joined) enter.querySelector('form').requestSubmit(); }); }
+    const lock = () => { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+    lock(); document.addEventListener('visibilitychange', lock);
+  }
 
   // ── 탭 ──
   function setTab(t) { ui.tab = t; render(); }
@@ -452,9 +469,9 @@ function room(store, rid) {
     if (!n) return;
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
-    const c = Math.min(n, 5), ar = n <= 2 && !lv ? 1 : 1.5;
+    const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
     const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act'); // 판 게임은 칸을 줄여 판을 크게
-    const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board ? 0.17 : n <= 2 ? 0.29 : 0.25;
+    const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
   }
@@ -488,8 +505,10 @@ function room(store, rid) {
     const ph = p ? p.game + ':' + p.phase : '';
     if (ph !== lastPhase) {
       // 게임 중에는 무대(캠 줄 + 게임)가 탭을 대신한다. 게임 목록으로 돌아오면 게임 탭
-      if (p && (p.phase === 'pick' || p.phase === 'lobby') && /:(play|over)$/.test(lastPhase)) ui.tab = p.stop ? 'call' : 'games';
+      if (p && (p.phase === 'pick' || p.phase === 'lobby') && /:(play|over)$/.test(lastPhase)) ui.tab = p.stop && !mp ? 'call' : 'games';
       if (p && p.phase === 'play' && !/:(play|over)$/.test(lastPhase)) ui.tab = 'games'; // 판이 시작되면 한 번 게임 탭으로
+      if (mp && p && MP_ORDER.includes(p.game)) { ui.g = p.game; ui.gAt = Date.now(); }
+      if (mp && call.S.cam && !(p && p.game === 'face')) call.toggleCam(); // 표정 따라하기가 켠 캠은 끝나면 끔
       lastPhase = ph;
     }
     if (!onStage()) { anim.k = actKey(p); anim.ring = p && p.s ? p.s.ring || 0 : 0; }
@@ -500,19 +519,20 @@ function room(store, rid) {
     const p = games.st.pub, priv = games.st.priv, nm = (u) => esc(p?.names?.[u] || nameOf(u));
     let html = '';
     if (onStage()) html = stageHTML(p, priv, nm);
+    else if (mp && (!p || p.phase === 'pick')) html = mpHTML();
     else if (!p || p.phase === 'pick') {
       html = `<div class="gcards">${ORDER.map((k) => { const g = GAMES[k]; return `<button class="gcard" data-a="pick" data-v="${k}"><b>${esc(LABEL[k])}</b><span>${g.min === g.max ? g.min : `${g.min}-${g.max}`}${icon('person')}</span></button>`; }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') { // 게임을 눌렀고 준비(사전 받기) 중: 준비되면 호스트가 바로 시작
-        html = `<div class="tb"><div class="tb-h">${esc(LABEL[p.game])}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div><div class="g-load">Loading…</div></div>`;
+        html = `<div class="tb"><div class="tb-h">${esc(lab(p.game))}<button class="tb-x" data-a="back">Games</button></div><div class="tb-sub">${esc(g.rules)}</div><div class="g-load">Loading…</div></div>`;
       } else {
         const over = p.phase === 'over';
         const body = p.s ? g.view(p.s, priv, me.uid, nm, games.st.ui, over) : '';
         const ov = !over ? '' : `<div class="tb-over"><span>${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over'}</span><span><button class="tb-btn sm" data-a="start" ${p.can ? '' : 'disabled'}>Again</button> <button class="tb-btn sm ghost" data-a="back">Games</button></span></div>`;
         const board = p.s && p.game === 'omok' ? omokBoard(p, over) : p.s && p.game === 'chess' ? chessBoard(p, over) : '';
         const hint = over ? '' : `${p.game === 'wordchain' ? '<button class="tb-btn sm ghost" data-tab="call">Cams</button>' : ''}<button class="tb-x" data-a="end">End</button>`;
-        html = `<div class="tb"><div class="tb-h">${esc(LABEL[p.game])}${hint}</div>${ov}${body}${board}</div>`;
+        html = `<div class="tb"><div class="tb-h">${esc(lab(p.game))}${hint}</div>${ov}${body}${board}</div>`;
       }
     }
     // 위 얼굴 줄(말하는 사람 테두리는 paintSpeaking 이 따로 바꾼다)
@@ -590,15 +610,27 @@ function room(store, rid) {
     }
   }
   function timers() { for (const el of stageEl.querySelectorAll('[data-until]')) el.textContent = Math.max(0, Math.ceil((+el.dataset.until - Date.now()) / 1000)); }
+  // Multi-Phone 대기 화면: QR·코드로 모이고 → 고른 게임을 아무나 Start
+  let qr = '';
+  function mpHTML() {
+    if (ui.mpList || !ui.g) return `<div class="hgrid list">${MP_ORDER.map((k) => `<button class="hc" data-a="mpg" data-v="${k}"><b>${esc(mpLabel(k))}</b></button>`).join('')}</div>`;
+    if (!qr) { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
+    const g = GAMES[ui.g], list = people();
+    return `<div class="mp-wait"><h2>${esc(mpLabel(ui.g))}</h2>
+      <div class="mp-qr"><div class="qr">${qr}</div><div class="mp-code"><span>QR 을 찍거나 코드로 들어오세요</span><b>${code}</b><button class="sh-b" data-a="invite">링크 보내기</button></div></div>
+      <div class="mp-who">${list.map((r) => `<span>${avatarHTML(r.id, 'sm')}<b>${esc(nameOf(r.id))}</b></span>`).join('')}</div>
+      <p class="op-note">${list.length > g.max ? `최대 ${g.max}명까지 같이 할 수 있어요` : esc(MP_RULES[ui.g] || g.rules)}</p>
+      <div class="g-end"><button class="g-btn again" data-a="pick" data-v="${ui.g}">Start</button><button class="g-btn other" data-a="mplist">다른 게임</button></div></div>`;
+  }
   // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(Fruit Bell 앞면 카드) / 게임
   function stageHTML(p, priv, nm) {
     const g = GAMES[p.game], s = p.s, over = p.phase === 'over', host = games.amHost();
     const status = !over && g.status ? g.status(s, me.uid, nm) : '';
     const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over';
-    const bar = `<div class="g-bar"><b>${esc(LABEL[p.game])}</b><span>${over ? res : status}</span></div>`;
+    const bar = `<div class="g-bar"><b>${esc(lab(p.game))}</b><span>${over ? res : status}</span></div>`;
     // 아래 버튼: 게임 중 = Stop(판 끝내기), 끝나면 Again·Another Games·Stop(통화로)
     const ov = !over ? '<div class="g-end"><button class="g-btn stop" data-a="end">Stop</button></div>'
-      : `<div class="g-end"><button class="g-btn again" data-a="start">Again</button><button class="g-btn other" data-a="back">Another Games</button><button class="g-btn stop" data-a="stop">Stop</button></div>${host ? `<div class="g-bots"><button data-a="addbot">+ Bot</button>${p.bots.length ? '<button data-a="rmbot">− Bot</button>' : ''}</div>` : ''}`;
+      : `<div class="g-end"><button class="g-btn again" data-a="start">Again</button><button class="g-btn other" data-a="back">Another Games</button>${mp ? '' : '<button class="g-btn stop" data-a="stop">Stop</button>'}</div>${host ? `<div class="g-bots"><button data-a="addbot">+ Bot</button>${p.bots.length ? '<button data-a="rmbot">− Bot</button>' : ''}</div>` : ''}`;
     const lv = lvote(), order = [...grid.children].map((el) => el.dataset.u).filter((u) => !(lv && u === me.uid));
     const und = g.under ? order.map((u) => g.under(s, u, me.uid, priv, over)) : [];
     const under = und.some(Boolean) ? `<div class="g-under">${und.map((h, i) => `<div data-u="${esc(order[i])}">${h}</div>`).join('')}</div>` : '';
@@ -614,6 +646,11 @@ function room(store, rid) {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || b.tagName === 'FORM') return; // 폼 안 버튼(Enter)은 submit 이 보낸다
     e.preventDefault();
     const S = games.st;
+    if (b.dataset.a === 'mpg') { ui.g = b.dataset.v; ui.gAt = Date.now(); ui.mpList = false; call.broadcast({ t: 'mpg', g: ui.g, at: ui.gAt }); renderGames(); return; }
+    if (b.dataset.a === 'mplist') { ui.mpList = !ui.mpList; renderGames(); return; }
+    if (b.dataset.a === 'invite') { invite(); return; }
+    if (mp && b.dataset.a === 'back') ui.mpList = true;
+    if ((b.dataset.a === 'pick' && b.dataset.v === 'dance') || (b.dataset.a === 'start' && S.pub?.game === 'dance')) askMotion(); // 아이폰 센서 권한은 누른 순간에만
     if (b.dataset.a === 'ui') { S.ui[b.dataset.k] = b.dataset.v === '' ? null : b.dataset.v; shown = ''; renderGames(); return; }
     const m = { a: b.dataset.a };
     if (b.dataset.v != null) m.v = isNaN(+b.dataset.v) || b.dataset.v === '' ? b.dataset.v : +b.dataset.v;
@@ -868,7 +905,7 @@ function room(store, rid) {
     el.hidden = !ui.mem;
     if (!ui.mem) return;
     const list = ui.joined ? people() : call.members.slice(), own = ownerOf(list), boss = ui.joined && room.owner === me.uid;
-    const html = `<div class="sh-h"><span>Members <span style="color:#aaa;font-weight:600;margin-left:4px">${list.length}</span></span><button class="sh-x" data-m="close">${icon('close')}</button></div>
+    const html = `<div class="sh-h"><span>Members <span style="color:#999;font-weight:600;margin-left:4px">${list.length}</span></span><button class="sh-x" data-m="close">${icon('close')}</button></div>
       ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${boss && r.id !== me.uid ? `<span class="mm-b"><button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button></span>` : ''}</div>`).join('')}`;
     if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; }
   }

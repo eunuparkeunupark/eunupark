@@ -43,6 +43,7 @@ export function localStore(me) {
       if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false }); share(rid); }
       return { ...r.doc };
     },
+    async hasRoom(rid) { bc.postMessage({ k: 'hello' }); await new Promise((ok) => setTimeout(ok, 250)); return !!(rooms.get(rid) && rooms.get(rid).doc); },
     watchRoom(rid, cb) { const w = { rid, cb }; rws.add(w); queueMicrotask(() => cb(R(rid).doc && { ...R(rid).doc })); return () => rws.delete(w); },
     async updateRoom(rid, patch) {
       const r = R(rid), d = r.doc; if (!d) throw denied();

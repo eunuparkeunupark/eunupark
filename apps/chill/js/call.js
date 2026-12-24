@@ -414,13 +414,14 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   addEventListener('online', onOnline);
   function applyVolume(p) { if (p.el) p.el.volume = Math.max(0, Math.min(1, (vols.get(p.uid) ?? 1) * S.master)); }
 
-  async function join({ mic = true, cam = false } = {}) {
+  async function join({ mic = true, cam = false, voice = true } = {}) {
     if (S.joined) return;
     sess = sid(); S.at = Date.now();
     try { ctx(); } catch {}
     const iceP = loadIce();
-    S.mic = !!mic;
-    try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
+    S.mic = !!mic; S.voice = voice; // voice: false = 마이크를 아예 안 여는 방(Multi-Phone)
+    if (!voice) { S.noMic = true; S.mic = false; }
+    else try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
     if (cam) await startCam();
     devSig = await sigOf(); // 권한을 받은 뒤의 장치 목록이 기준
     await iceP;
@@ -544,7 +545,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 소리가 엉뚱한 곳으로 나갔다. 휴대폰은 AudioContext 도 새로(블루투스 통화 모드는 빠르기가 달라짐), 받는 소리도 다시 재생.
   let devT = 0, reopening = false;
   async function reopenMic() {
-    if (!S.joined || reopening) return;
+    if (!S.joined || reopening || S.voice === false) return;
     reopening = true;
     try {
       closeMic();

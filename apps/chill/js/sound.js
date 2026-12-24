@@ -45,6 +45,8 @@ function noise(at, len, f0, f1, gain, q = 1.2) {
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
   n.buffer = b; n.connect(bp); bp.connect(g); g.connect(bus); n.start(t); n.stop(t + len + 0.02);
 }
+// 음악을 직접 만드는 화면(댄스타임)이 쓰는 문: 소리를 낼 수 있을 때만
+export function audio() { const c = ctx(); return c && c.state === 'running' && vol > 0 ? { ac: c, out: bus } : null; }
 export const sound = {
   swish(at = 0) { noise(at, 0.16, 1800, 5200, 0.22, 0.9); },
   slap(at = 0) { noise(at, 0.07, 2600, 900, 0.32, 0.8); click(420, 0.12, 0.04); },

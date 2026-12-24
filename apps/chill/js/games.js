@@ -16,16 +16,29 @@ import chosung from './games/chosung.js';
 import balance from './games/balance.js';
 import ox from './games/ox.js';
 import face from './games/face.js';
+import dance from './games/dance.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face };
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance };
 export const ORDER = ['wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임' };
+// Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
+export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
+export const MP_RULES = {
+  bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 색 동전이 딱 5개 보이면 먼저 FIVE! 를 누르세요.',
+  cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',
+  wordchain: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.',
+  liar: '한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.',
+  mafia: '밤에는 마피아와 의사가 움직이고, 낮에는 이야기한 뒤 투표해요.',
+  omok: '번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.',
+  chess: '두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.',
+};
+export const mpLabel = (k) => (k === 'bell' ? '할리갈리' : LABEL[k]);
 export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {
   const now = () => Date.now();
-  const ctx = { now, rnd: Math.random };
+  const ctx = { now, rnd: Math.random, by: '' }; // by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
   const st = { G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, bm: {}, botAt: 0 };
   const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
   const hostOf = () => present()[0];
@@ -86,10 +99,10 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; begin(G); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
-    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) begin(G);
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; begin(G); }
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }
@@ -102,13 +115,13 @@ export function createGames({ call, me, nameOf, onChange }) {
   const outbox = [];
   function send(m) {
     const h = hostOf();
-    if (h === me.uid) hostInput(me.uid, m); else if (!call.send(h, { t: 'tbli', ...m })) outbox.push({ m, at: now() });
+    if (h === me.uid && st.G) hostInput(me.uid, m); else if (h === me.uid || !call.send(h, { t: 'tbli', ...m })) outbox.push({ m, at: now() });
   }
   function flush() {
     for (let i = outbox.length - 1; i >= 0; i--) {
       const o = outbox[i], h = hostOf();
       if (now() - o.at > 5000) { outbox.splice(i, 1); continue; }
-      if (h === me.uid) { hostInput(me.uid, o.m); outbox.splice(i, 1); }
+      if (h === me.uid) { if (st.G) { hostInput(me.uid, o.m); outbox.splice(i, 1); } } // 호스트가 막 된 직후(G 를 만들기 전)에 누른 것도 기다렸다 처리
       else if (call.send(h, { t: 'tbli', ...o.m })) outbox.splice(i, 1);
     }
   }

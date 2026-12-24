@@ -47,7 +47,7 @@ export function mount(root, p) {
   const me = A.me.uid, priv = A.games.st.priv || {}, mine = s.cur === me, isOver = p.phase === 'over' || s.ph === 'end';
   const nm = (u) => esc(p.names?.[u] || A.nameOf(u));
   // 내 차례면 캠을 한 번 켜 줌
-  if (mine && !isOver && (s.ph === 'choose' || s.ph === 'act') && camRound !== s.round) {
+  if (!A.mp && mine && !isOver && (s.ph === 'choose' || s.ph === 'act') && camRound !== s.round) {
     camRound = s.round;
     if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast('카메라를 켤 수 없어요'); });
   }
@@ -55,8 +55,8 @@ export function mount(root, p) {
   const st = !isOver && s.cur ? A.streamOf(s.cur) : null;
   if (vid.srcObject !== st) { vid.srcObject = st; if (st) vid.play().catch(() => {}); }
   vid.classList.toggle('me', mine);
-  off.hidden = !!st || isOver;
-  off.innerHTML = s.cur ? `<b>${nm(s.cur)}</b><span>캠이 꺼져 있어요</span>` : '';
+  off.hidden = !!st || isOver || (A.mp && s.ph !== 'act');
+  off.innerHTML = s.cur ? `<b>${nm(s.cur)}</b><span>${A.mp ? (mine ? '말하지 말고 몸으로만 설명하세요' : '님을 보세요') : '캠이 꺼져 있어요'}</span>` : '';
   hush.hidden = !(playing && mine);
   const actNow = !isOver && s.ph === 'act';
   form.hidden = !(actNow && !mine);

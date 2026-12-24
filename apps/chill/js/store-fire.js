@@ -33,6 +33,7 @@ export function fireStore(F, db, me, idToken) {
       const t = await F.getDoc(R(rid)).catch(() => null);
       return t && t.exists() ? t.data() : d;
     },
+    hasRoom: async (rid) => (await F.getDoc(R(rid))).exists(),
     watchRoom: (rid, cb) => listen((err) => F.onSnapshot(R(rid), (s) => cb(s.exists() ? s.data() : null), err)),
     updateRoom: (rid, patch) => F.updateDoc(R(rid), patch),
     // 방장: 내보내기(10분 동안 다시 못 들어옴, 지난 것은 지움) → 그 사람 참가 표시를 지움

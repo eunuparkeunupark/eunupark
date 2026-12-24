@@ -99,7 +99,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 } });
     const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: LOBBY });
-    await page.goto(base + '/');
+    await page.goto(base + '/#online');
     await ready(page);
     await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
     const cs0 = await cards(page);
@@ -178,7 +178,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
   { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 } });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: LOBBY });
     await page.addInitScript(() => { if (!sessionStorage.getItem('t.once')) { sessionStorage.setItem('t.once', '1'); window.__deny = /keys\/u1$/; } });
-    await page.goto(base + '/');
+    await page.goto(base + '/#online');
     await ready(page);
     await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
     await page.click('#lobby .room[data-r=lock2345bbbb]');
@@ -197,6 +197,39 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const key = await page.evaluate(() => ({ ok: sessionStorage.getItem('chill.ok.lock2345bbbb'), row: !!window.__fdb.docs['chill_rooms/lock2345bbbb/call/u1'] }));
     rec('C9 로비에서 잠긴 방 → 비밀번호 창(틀리면 그대로) → 맞으면 keys/{uid} 쓰고 방으로, 입장 카드에 다시 묻지 않고 참가',
       wrong && !pinField && key.ok === '1' && key.row && !errors.length, { wrong, pinField, key, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 }, hasTouch: true });
+    const { page, errors } = await setup(ctx, { session: { value: U }, seed: LOBBY });
+    const labels = () => page.evaluate(() => [...document.querySelectorAll('#home .hc')].map((b) => b.innerText.replace(/\s+/g, '')));
+    await page.goto(base + '/'); await ready(page);
+    const h0 = await labels(), fab0 = await page.evaluate(() => !!document.querySelector('#newRoom') || !document.getElementById('lobby').hidden);
+    const gray = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.hc')); return [c.color, c.borderTopColor]; });
+    await page.click('[data-h=online]'); await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
+    const on = (await cards(page)).length; await page.click('#bBack');
+    await page.click('[data-h=offline]'); const h1 = await labels();
+    await page.click('[data-h=one]'); const h2 = await labels();
+    rec('C10 첫 화면 Online | Offline(#999), Online = 로비, Offline = One-Phone | Multi-Phone, One-Phone 목록(라이어게임·양세찬 게임 먼저), 뒤로 버튼',
+      h0.join() === 'Online,Offline' && !fab0 && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.join() === 'One-Phone,Multi-Phone' && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.length >= 6 && !errors.length, { h0, fab0, gray, on, h1, h2, errors });
+    // One-Phone 라이어게임: 4명이 돌려 보면 라이어 한 명, 나머지는 같은 단어
+    await page.click('[data-h="one/liar"]'); await page.click('.op [data-a=go]');
+    const ws = [];
+    for (let i = 0; i < 4; i++) { await page.click('.op [data-a=ok]'); ws.push(await page.innerText('.op .lr-w')); await page.click('.op [data-a=ok]'); }
+    const li = ws.indexOf('라이어'), cit = ws.filter((w) => w !== '라이어');
+    await page.click('.op [data-a=vote]'); await page.click(`.op [data-a=pick][data-v="${(li + 1) % 4}"]`); await page.click('.op [data-a=ok]');
+    const fin = await page.innerText('.op');
+    await page.click('#bBack'); await page.waitForTimeout(100);
+    rec('C11 One-Phone 라이어게임: 한 명만 라이어, 나머지는 같은 단어, 다른 사람을 뽑으면 라이어 승리, 뒤로 = 목록',
+      cit.length === 3 && new Set(cit).size === 1 && /라이어 승리/.test(fin) && fin.includes(cit[0]) && (await labels()).length === h2.length && !errors.length, { ws, fin, errors });
+    // Multi-Phone: 게임을 누르면 통화 없는 방(mp0+코드), 마이크를 안 엶, QR·코드, 로비에는 안 나옴
+    await page.addInitScript(() => { window.__gum = 0; const m = navigator.mediaDevices, g = m && m.getUserMedia && m.getUserMedia.bind(m); if (g) m.getUserMedia = (x) => { window.__gum++; return g(x); }; });
+    await page.goto(base + '/#multi'); await page.waitForSelector('.hc[data-g=bell]', { timeout: 8000 }).catch(() => {});
+    const h3 = await labels();
+    await page.click('.hc[data-g=bell]'); await page.waitForSelector('.mp-wait .qr svg', { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelectorAll('.mp-who > span').length === 1, null, { timeout: 8000 }).catch(() => {});
+    const mp = await page.evaluate(() => { const r = new URLSearchParams(location.search).get('r'), d = window.__fdb.docs; return { r, code: document.querySelector('.mp-code b')?.textContent, row: d[`chill_rooms/${r}/call/u1`], room: Object.keys(d[`chill_rooms/${r}`] || {}), gum: window.__gum, mic: getComputedStyle(document.getElementById('bMic')).display, tabs: getComputedStyle(document.getElementById('tabs')).display, enter: document.getElementById('enter').hidden }; });
+    await page.click('.mp-wait [data-a=pick]'); await page.waitForSelector('body.ingame .fb-five', { timeout: 8000 }).catch(() => {});
+    const play = await page.evaluate(() => ({ g: window.__chill.games.st.pub.game, n: window.__chill.games.st.pub.players.length }));
+    rec('C12 Multi-Phone: 할리갈리·댄스타임 먼저, 누르면 mp0+코드 방에 바로 들어가 QR·코드, 마이크 안 엶·통화 버튼 없음, Start 로 시작(혼자면 로봇)',
+      h3[0] === '할리갈리' && h3[1] === '댄스타임' && /^mp0[a-z2-9]{5}$/.test(mp.r || '') && mp.code === mp.r.slice(3).toUpperCase() && mp.row && mp.row.mic === false && mp.gum === 0 && mp.mic === 'none' && mp.tabs === 'none' && mp.enter && play.g === 'bell' && play.n >= 2 && !errors.length, { h3, mp, play, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
