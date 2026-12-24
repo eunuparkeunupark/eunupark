@@ -409,6 +409,80 @@ test('connect: 사진 0…9, 영상·음악 조각은 작성자만 올리고 공
   await assertSucceeds(getDoc(doc(user('author'), 'diary_entries/v2/media/0')))
 })
 
+test('connect: 위치 기록은 서버만 쓰고, 하루 기록은 본인만 읽는다', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'connect_here/u1'), { lat: 37.5, lng: 126.9, cell: 'x', at: 1 })
+    await setDoc(doc(db, 'connect_days/u1/d/2026-12-24'), { pts: [1, 37.5, 126.9], people: {} })
+    await setDoc(doc(db, 'connect_seen/u1'), { people: {} })
+  })
+  await assertFails(getDoc(doc(user('u1'), 'connect_here/u1')), '내 지금 위치도 직접 못 읽음')
+  await assertFails(getDocs(query(collection(user('u2'), 'connect_here'), where('cell', 'in', ['x']))), '남의 위치 긁기')
+  await assertFails(setDoc(doc(user('u1'), 'connect_here/u1'), { lat: 1 }))
+  await assertSucceeds(getDoc(doc(user('u1'), 'connect_days/u1/d/2026-12-24')))
+  await assertFails(getDoc(doc(user('u2'), 'connect_days/u1/d/2026-12-24')))
+  await assertFails(setDoc(doc(user('u1'), 'connect_days/u1/d/2026-12-25'), { pts: [] }), '기록은 서버만')
+  await assertFails(getDoc(doc(user('u1'), 'connect_seen/u1')))
+})
+
+test('connect: Lists 는 본인 또는 공개했을 때만, 공유(share)는 서버만 바꾼다', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_users/author'), connectProfile())
+    await setDoc(doc(db, 'connect_lists/author'), { people: { u2: { secs: 900, days: 1 } } })
+  })
+  await assertSucceeds(getDoc(doc(user('author'), 'connect_lists/author')))
+  await assertFails(getDoc(doc(user('u3'), 'connect_lists/author')), '공개 전')
+  await assertFails(setDoc(doc(user('author'), 'connect_lists/author'), { people: {} }), '내 목록도 직접 못 씀')
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_users/author'), { listPublic: true, familyPublic: true, recHide: ['x'] }))
+  await assertSucceeds(getDoc(doc(user('u3'), 'connect_lists/author')), '공개 후')
+  await assertSucceeds(getDoc(doc(anon(), 'connect_lists/author')), '로그인 없이도')
+  await assertFails(updateDoc(doc(user('author'), 'diary_users/author'), { share: true }), '공유는 서버만')
+  await assertFails(updateDoc(doc(user('author'), 'diary_users/author'), { listPublic: 'yes' }))
+})
+
+test('connect: Friends 공개 글은 서로 팔로우 또는 함께 10분 이상 있었던 사람에게', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_users/author'), connectProfile())
+    await setDoc(doc(db, 'diary_entries/f1'), diaryEntry({ visibility: 'friends' }))
+    await setDoc(doc(db, 'connect_lists/author'), { people: { pal: { secs: 700 }, brief: { secs: 120 } } })
+    await setDoc(doc(db, 'connect_lists/mate'), { people: { author: { secs: 3600 } } })
+  })
+  await assertSucceeds(getDoc(doc(user('pal'), 'diary_entries/f1')), '주인 목록에 10분 이상')
+  await assertSucceeds(getDoc(doc(user('mate'), 'diary_entries/f1')), '내 목록에 주인이 10분 이상')
+  await assertFails(getDoc(doc(user('brief'), 'diary_entries/f1')), '2분만')
+  await assertFails(getDoc(doc(user('stranger'), 'diary_entries/f1')))
+  await assertSucceeds(getDocs(query(collection(user('pal'), 'diary_entries'), where('uid', '==', 'author'), where('visibility', '==', 'friends'))))
+})
+
+test('connect: 가족 트리는 본인이 쓰고 공개했을 때만 남이 읽는다', async () => {
+  await seed((db) => setDoc(doc(db, 'diary_users/author'), connectProfile()))
+  const fam = { nodes: { me: { name: '' }, n1: { name: 'Dad', sex: 'm' } }, parents: { me: ['n1'] }, spouses: ['me|n1'], updatedAt: serverTimestamp() }
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_family/author'), fam))
+  await assertFails(setDoc(doc(user('other'), 'connect_family/author'), fam), '남의 트리')
+  await assertFails(setDoc(doc(user('author'), 'connect_family/author'), { ...fam, nodes: { n1: {} } }), 'me 없음')
+  await assertFails(setDoc(doc(user('author'), 'connect_family/author'), { ...fam, extra: 1 }), '모르는 필드')
+  await assertFails(getDoc(doc(user('other'), 'connect_family/author')))
+  await assertSucceeds(updateDoc(doc(user('author'), 'diary_users/author'), { familyPublic: true }))
+  await assertSucceeds(getDoc(doc(user('other'), 'connect_family/author')))
+})
+
+test('connect: 가족 연결 요청 — 보낸 사람이 만들고 받은 사람만 수락한다', async () => {
+  await seed(async (db) => {
+    await setDoc(doc(db, 'diary_users/mom'), connectProfile({ username: 'mom' }))
+  })
+  const req = { from: 'kid', to: 'mom', rel: 'Mother', kind: 'child', node: 'n1', status: 'pending', createdAt: serverTimestamp() }
+  await assertFails(setDoc(doc(user('kid'), 'connect_famreq/kid_x'), { ...req, to: 'x' }), '없는 사람')
+  await assertFails(setDoc(doc(user('kid'), 'connect_famreq/kid_mom'), { ...req, status: 'accepted' }), '스스로 수락')
+  await assertFails(setDoc(doc(user('evil'), 'connect_famreq/kid_mom'), req), '남인 척')
+  await assertSucceeds(setDoc(doc(user('kid'), 'connect_famreq/kid_mom'), req))
+  await assertSucceeds(getDocs(query(collection(user('mom'), 'connect_famreq'), where('to', '==', 'mom'))))
+  await assertFails(getDoc(doc(user('evil'), 'connect_famreq/kid_mom')))
+  await assertFails(updateDoc(doc(user('kid'), 'connect_famreq/kid_mom'), { status: 'accepted' }), '보낸 사람이 수락')
+  await assertFails(updateDoc(doc(user('mom'), 'connect_famreq/kid_mom'), { status: 'accepted', rel: 'x' }))
+  await assertSucceeds(updateDoc(doc(user('mom'), 'connect_famreq/kid_mom'), { status: 'accepted' }))
+  await assertFails(updateDoc(doc(user('mom'), 'connect_famreq/kid_mom'), { status: 'declined' }), '이미 정함')
+  await assertSucceeds(deleteDoc(doc(user('kid'), 'connect_famreq/kid_mom')))
+})
+
 test('connect: 작성자는 고칠 수 있지만 종류는 못 바꾼다', async () => {
   await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'article', mood: 0, blocks: [{ side: 'left', html: 'x', photo: null }] })))
   await assertSucceeds(updateDoc(doc(user('author'), 'diary_entries/a1'), { title: 'new', blocks: [{ side: 'right', html: 'y', photo: 0 }], thumbs: ['t'] }))

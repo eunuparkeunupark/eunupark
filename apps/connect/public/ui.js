@@ -105,3 +105,29 @@ export function toast(msg) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
 }
+
+/** 함께 보낸 시간(초) → '2d 21h' · '3h 20m' · '12m' · '<1m' */
+export function fmtSpent(secs) {
+  const s = Math.max(0, Math.round(secs || 0));
+  const d = Math.floor(s / 86400); const hh = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60);
+  if (d) return hh ? `${d}d ${hh}h` : `${d}d`;
+  if (hh) return m ? `${hh}h ${m}m` : `${hh}h`;
+  return m ? `${m}m` : '<1m';
+}
+/** 친분 단계(함께 보낸 시간) */
+export const LEVELS = [[50 * 3600, 'Best'], [10 * 3600, 'Close'], [3600, 'Friend'], [0, 'Acquaintance']];
+export const levelOf = (secs) => LEVELS.find(([min]) => secs >= min)[1];
+/** 시각 → '5:30 PM' */
+export const fmtClock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+/** 켬/끔 스위치(디자인의 Public 토글). onChange(on) 이 실패하면 되돌린다. */
+export function switchEl(label, on, onChange) {
+  const btn = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(!!on) }, h('i'));
+  btn.addEventListener('click', async () => {
+    const next = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(next)); btn.disabled = true;
+    try { if ((await onChange(next)) === false) btn.setAttribute('aria-checked', String(!next)); } catch (e) { btn.setAttribute('aria-checked', String(!next)); toast(e.message); }
+    btn.disabled = false;
+  });
+  return h('label', { class: 'switch-row' }, h('span', {}, label), btn);
+}

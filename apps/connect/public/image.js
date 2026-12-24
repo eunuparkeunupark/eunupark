@@ -113,3 +113,8 @@ export async function compressAvatar(file) {
 export function safeImg(u) {
   return typeof u === 'string' && (/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(u) || /^https:\/\//i.test(u)) ? u : null;
 }
+
+/** 가족 트리 사진: 작게(트리 문서 하나에 다 들어가야 한다). */
+export async function compressFace(file) {
+  return square(await loadBitmap(file), 160, 14_000);
+}
