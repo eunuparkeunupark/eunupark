@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { makeFolk } from './v/folk.js';
 import { mat } from './v/kit.js';
 import { Q } from './quality.js';
-import { blobMesh, simplify } from './gfx.js';
+import { blobMesh, simplify, EMPTY_GEO } from './gfx.js';
 import { makeCan } from './cat.js';
 import { BB, SEAT_Y, RIDER_Z, PASS_Y, PASS_Z } from './bikes.js';
 import { dress, defaultLook, decode, normLook, encode } from './look.js';
@@ -14,6 +14,11 @@ import { fistGeo, ORIENT, gestureOf } from './fist.js';
 const S = 2.0; // Folk 는 키 0.9
 const DANCE_K = new Set(['dumchit', 'robot', 'shuffle', 'floss', 'disco', 'wave', 'hiproll']);
 const tearGeo = new THREE.SphereGeometry(0.022, 8, 6), tearMat = new THREE.MeshStandardMaterial({ color: '#7fc4ff', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.85 });
+// 찜질방(spa.js): 땀방울·거품·얼음 껍데기
+const sweatMat = new THREE.MeshStandardMaterial({ color: '#e8f6ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.8 });
+const foamGeo = new THREE.IcosahedronGeometry(1, 1), foamMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, emissive: '#e8f0f6', emissiveIntensity: 0.25 });
+const iceMat = new THREE.MeshStandardMaterial({ color: '#bfe6ff', roughness: 0.04, metalness: 0.15, transparent: true, opacity: 0.55, depthWrite: false, flatShading: true, emissive: '#6fb4e0', emissiveIntensity: 0.18 });
+const HEAT_C = new THREE.Color('#ff4636'), COLD_C = new THREE.Color('#8cc6ff');
 const TORSO = ['#4a7fc1', '#e87373', '#6aa84f', '#f2c94c', '#8e6cc9', '#e69138', '#3c9d9b', '#d65c8f', '#5b6770', '#ffffff'];
 const HAIR = ['none', 'side', 'bob', 'curly', 'beret', 'bandana', 'none', 'side'];
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -34,7 +39,7 @@ export const SWELL_PARTS = Object.keys(SWELL);
 // look: 꾸미기(look.js, 객체나 10자리 문자열(옛 7·9자리도)). 없으면 seed 로 정해지는 기본 모양
 const toLook = (l, seed) => (typeof l === 'string' ? decode(l) : l ? normLook(l) : null) || defaultLook(seed);
 // 멀리 있는 사람은 촘촘한 옷·머리 메시를 줄인 것으로 바꿔 그린다(main.js 가 매 프레임 avatarLOD). 줄인 메시는 원본마다 캐시
-const AVS = new Set(), LOD_FAR = 13, LOD_TRI = 1500;
+const AVS = new Set(), LOD_FAR = Q.touch ? 10 : 13, LOD_TRI = 1500;
 const lodTmp = new THREE.Vector3(), lodTmp2 = new THREE.Vector3();
 let lodAt = 0;
 export function avatarLOD(scene, cam, now = performance.now()) {
@@ -59,6 +64,30 @@ export function avatarLOD(scene, cam, now = performance.now()) {
   }
 }
 
+const _hA = new THREE.Vector3(), _hB = new THREE.Vector3();
+let pageTexC = null;
+// 펼친 책: 두 쪽(글줄 무늬) + 단단한 표지, 가운데가 살짝 접힌 V. 읽는 사람 쪽(-z)으로 기울임
+function makeOpenBook() {
+  if (!pageTexC) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 176; const x = c.getContext('2d');
+    x.fillStyle = '#f6eedb'; x.fillRect(0, 0, 128, 176); x.fillStyle = 'rgba(60,50,40,.55)';
+    for (let i = 0; i < 17; i++) { const w = i === 16 ? 50 : 96 - (i * 37 % 13); x.fillRect(16, 18 + i * 8.6, w, 2.4); }
+    pageTexC = new THREE.CanvasTexture(c); pageTexC.colorSpace = THREE.SRGBColorSpace;
+  }
+  const b = new THREE.Group(), tilt = new THREE.Group(); b.add(tilt); tilt.rotation.x = -1.15; // 거의 세워서 읽는 사람 얼굴 쪽으로
+  const cover = new THREE.MeshStandardMaterial({ color: '#1f4d3a', roughness: 0.55 }), edge = new THREE.MeshStandardMaterial({ color: '#efe5cc', roughness: 0.9 });
+  const page = new THREE.MeshStandardMaterial({ map: pageTexC, roughness: 0.9 });
+  const PW = 0.23, PH = 0.32;
+  for (const sd of [-1, 1]) {
+    const half = new THREE.Group(); half.rotation.z = -sd * 0.26; tilt.add(half);
+    const cv = new THREE.Mesh(new THREE.BoxGeometry(PW + 0.012, 0.008, PH + 0.014), cover); cv.position.set(sd * (PW / 2 + 0.004), -0.012, 0); half.add(cv);
+    const pg = new THREE.Mesh(new THREE.BoxGeometry(PW, 0.018, PH), [edge, edge, page, edge, edge, edge]); pg.position.set(sd * (PW / 2 + 0.002), 0.002, 0); half.add(pg);
+  }
+  const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, PH + 0.014, 8), cover); sp.rotation.x = Math.PI / 2; sp.position.y = -0.014; tilt.add(sp);
+  b.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return b;
+}
+
 export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = null } = {}) {
   let look = toLook(look0, seed || handle || name);
   const f = makeFolk({ torso: '#FFFFFF', hair: 'none', glasses: false });
@@ -66,6 +95,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const root = f.root; root.scale.setScalar(S); g.add(root); AVS.add(g);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const head = f.head, body = f.body;
+  const skull = head.children.find((o) => o.isMesh && o.geometry.parameters?.radius === 0.21);
   const blobM = Q.shadow ? null : blobMesh(0.42); if (blobM) g.add(blobM); // 하: 실그림자 대신 발밑 원판
   const handL = f.armL.children[0], handR = f.armR.children[0];
   // 머리를 몸통에 겹치게 내리고(떨어져 보이지 않게), 손은 몸통 가까이·조금 앞으로
@@ -76,10 +106,11 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   const eyes = head.children.filter((o) => o.isMesh && o.geometry.type === 'SphereGeometry' && Math.abs(o.geometry.parameters.radius - 0.038) < 1e-4);
   const blink = { next: 1 + Math.random() * 4, t: 0 };
   let can = null, feedT = 0; // 참치캔(먹이 줄 때만 손에)
+  let openBk = null; // 펼친 책(읽기 포즈 'read' 동안만)
   // 이모트(emote.js): 손가락 하나(뻐큐·따봉 엄지, 손 local 에서 매 프레임 방향을 맞춤)와 눈썹(표정 동안만), 칠판 분필
   const black = mat('#111111', { flat: false, rough: 0.5 });
   // 손가락 이모트 동안 손 공 대신 보이는 진짜 손(fist.js). 손 공과 같은 재질(젖음·반투명이 같이)
-  const fist = new THREE.Mesh(fistGeo('middle'), handR.material); fist.visible = false; fist.castShadow = true; f.armR.add(fist);
+  const fist = new THREE.Mesh(EMPTY_GEO, handR.material); fist.visible = false; fist.castShadow = true; f.armR.add(fist);
   const browBar = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.017, 0.02), black); m.position.set(sd * 0.075, 0.088, 0.178); m.visible = false; head.add(m); m.userData.sd = sd; return m; });
   const browArc = [-1, 1].map((sd) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14, Math.PI), black); m.position.set(sd * 0.075, 0.075, 0.18); m.rotation.x = -0.35; m.visible = false; head.add(m); return m; });
   let chalk = null;
@@ -89,12 +120,12 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
   // 몸(Folk)과 옷(look.js)만. 옷을 갈아입으면 다시 모은다
   const wetMats = [];
   root.traverse((o) => { if (o.isMesh) o.userData.skin = !o.userData.outfit; });
-  let wetShown = -1, redShown = 0, stars = null;
+  let wetShown = -1, redShown = 0, stars = null, ice = null, foam = null, foamShown = false;
   const regMats = () => {
     wetMats.length = 0;
     root.traverse((o) => {
       if (!o.isMesh || !o.material || !o.material.color || !(o.userData.skin || o.userData.outfit)) return;
-      if (!o.userData.wm) { if (o.userData.skin) o.material = o.material.clone(); o.userData.wm = { m: o.material, c: o.material.color.clone(), r: o.material.roughness ?? 0.8 }; }
+      if (!o.userData.wm) { if (o.userData.skin) o.material = o.material.clone(); o.userData.wm = { m: o.material, c: o.material.color.clone(), r: o.material.roughness ?? 0.8, skin: !!o.userData.skin, face: o === skull }; }
       wetMats.push(o.userData.wm);
     });
     wetShown = -1; redShown = -1;
@@ -171,6 +202,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       (part === 'hand' ? handR : part === 'body' ? body : head).add(m); swells.push(m);
       A.hurtT = 0.35; A.hurtZ = part === 'hand' || part === 'body' ? 'body' : 'head'; A.hurtS = side;
     },
+    get reading() { return !!(openBk && openBk.visible); },
     get swollenHand() { return swells.some((m) => m.parent === handR); },
     g, root, head, label, setName, setJersey, setGear, setLook, handL, handR, look, folk: f,
     blob: new THREE.Object3D(),
@@ -471,9 +503,18 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         if (!chalk) { chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 8), new THREE.MeshStandardMaterial({ roughness: 1 })); chalk.position.set(0, -0.03, 0.06); chalk.rotation.x = Math.PI / 2; handR.add(chalk); }
         chalk.material.color.set(['#f4f4ee', '#f59ab6', '#f3d36b', '#6d6d6d'][+ck[1]] || '#fff'); }
       if (chalk) chalk.visible = !!ck;
+      // 책 읽기: 두 손으로 펼친 책을 가슴 앞에 들고 내려다본다
+      if (ps === 'read') { rx = -1.38; rz = -0.22; lx = -1.38; lz = 0.22; }
+      // 물건 들기: 오른손을 몸 앞 오른쪽으로 쭉 내밀어 든 것이 몸에 가리지 않게
+      if (ps === 'carry') { rx = -1.3; rz = -0.12; }
       A.fing = fing; A.brow = brow;
       A.crying = em === 'cry' && eT > 0.35;
       f.armL.rotation.set(lx, 0, lz); f.armR.rotation.set(rx, 0, rz);
+      if (ps === 'read') {
+        if (!openBk) { openBk = makeOpenBook(); g.add(openBk); }
+        g.updateMatrixWorld(true); handL.getWorldPosition(_hA); handR.getWorldPosition(_hB);
+        g.worldToLocal(_hA.add(_hB).multiplyScalar(0.5)); openBk.position.set(0, _hA.y + 0.1, _hA.z + 0.03); openBk.visible = true;
+      } else if (openBk && openBk.visible) openBk.visible = false;
       // 머리
       const k = 1 + A.lvl * 0.45;
       head.scale.setScalar(k);
@@ -486,7 +527,7 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const ey = blink.t > 0 ? 0.12 : 1;
       for (const e of eyes) e.scale.y = ey;
       // 바라보는 위아래(마우스 pitch)만큼 고개를 든다
-      A.hx = (A.hx || 0) + (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - (A.hx || 0)) * Math.min(1, dt * 12); head.rotation.x = A.hx; // 수영 중에는 고개를 들어 얼굴을 물 위로(끄덕임·맞음은 아래에서 매 프레임 더함)
+      A.hx = (A.hx || 0) + (-(st.pitch || 0) * 0.55 * (1 - (A.swimK || 0)) - 0.95 * (A.swimK || 0) - (A.hx || 0)) * Math.min(1, dt * 12); head.rotation.x = A.hx + (ps === 'read' ? 0.3 : 0); // 읽기는 고개를 숙임. 수영 중에는 고개를 들어 얼굴을 물 위로(끄덕임·맞음은 아래에서 매 프레임 더함)
       if (A.hurtT > 0 && A.hurtZ !== 'body') { const q = Math.sin((A.hurtT / 0.35) * Math.PI * 0.5) * (A.hurtP || 1); head.rotation.x -= 0.5 * q; head.rotation.z += (A.hurtS || 0) * 0.3 * q; }
       if (A.nod) { head.rotation.x += A.nod; head.rotation.z += A.nodZ || 0; }
       if (A.dizK > 0.02) { head.rotation.z += Math.sin(A.t * 3.2) * 0.18 * A.dizK; head.rotation.x += Math.cos(A.t * 3.2) * 0.1 * A.dizK; }
@@ -494,8 +535,9 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
       const red = A.hurtT > 0 ? Math.min(1, A.hurtT / 0.2) * 0.55 : 0;
       if (red !== redShown) { redShown = red; for (const q of wetMats) if (q.m.emissive) q.m.emissive.setRGB(red, 0, 0); }
       // 젖음: 어둡고 번들번들
-      const w = Math.round((st.wet || 0) * 10) / 10;
-      if (w !== wetShown) { wetShown = w; for (const q of wetMats) { q.m.color.copy(q.c).multiplyScalar(1 - 0.18 * w); q.m.roughness = q.r + (0.18 - q.r) * w; } }
+      // 찜질방: 열이 오르면 얼굴(피부)이 빨개지고 번들, 추우면 파래짐
+      const w = Math.round((st.wet || 0) * 10) / 10, ht = Math.round((st.heat || 0) * 20) / 20, cb = Math.round(Math.min(1, (st.cold || 0) / 0.75) * 20) / 20, wk = w + '|' + ht + '|' + cb;
+      if (wk !== wetShown) { wetShown = wk; for (const q of wetMats) { q.m.color.copy(q.c).multiplyScalar(1 - 0.18 * w); if (q.skin) { if (ht) q.m.color.lerp(HEAT_C, ht * (q.face ? 0.85 : 0.5)); if (cb) q.m.color.lerp(COLD_C, cb * 0.6); } const ww = Math.max(w, q.skin ? ht * 0.7 : 0); q.m.roughness = q.r + (0.18 - q.r) * ww; } }
       // 물 털기(1.2초, 강아지처럼 좌우로 빠르게)
       if (A.shakeSeen === null) A.shakeSeen = st.shake || 0;
       if ((st.shake || 0) !== A.shakeSeen) { A.shakeSeen = st.shake || 0; A.shakeT = 1.2; }
@@ -505,16 +547,48 @@ export function makeAvatar({ name = '', handle = '', seed = '', look: look0 = nu
         body.rotation.y = q * 0.45; head.rotation.y = -q * 0.6; head.rotation.z += q * 0.15;
         f.armL.rotation.z = -0.6 * env + q * 0.3; f.armR.rotation.z = 0.6 * env + q * 0.3;
       } else { body.rotation.y = twist; head.rotation.y = 0; }
+      // 얼음방: 추우면 팔로 몸을 감싸고 덜덜 → 다 얼면 얼음 껍데기 속에 멈춤
+      const cold = st.cold || 0;
+      if (cold > 0.12 && cold < 0.97) {
+        const k = Math.min(1, (cold - 0.12) / 0.25);
+        root.position.x += Math.sin(A.t * 63) * 0.007 * k; head.rotation.z += Math.sin(A.t * 51) * 0.07 * k; head.rotation.x += 0.15 * k;
+        f.armL.rotation.set(-0.95 * k, 0, 0.75 * k + Math.sin(A.t * 47) * 0.05 * k); f.armR.rotation.set(-0.95 * k, 0, -0.75 * k + Math.sin(A.t * 53) * 0.05 * k);
+      }
+      if (cold > 0.72 || ice) {
+        if (!ice) { ice = new THREE.Group(); const c = new THREE.Mesh(foamGeo, iceMat); c.scale.set(0.62, 1.08, 0.56); c.position.y = 1.0; ice.add(c); for (let i = 0; i < 9; i++) { const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.22 + Math.random() * 0.16, 0), iceMat); const a = Math.random() * Math.PI * 2; sh.position.set(Math.cos(a) * 0.48, 0.2 + Math.random() * 1.6, Math.sin(a) * 0.42); sh.rotation.set(Math.random() * 3, Math.random() * 3, 0); ice.add(sh); } g.add(ice); }
+        const u = Math.max(0, Math.min(1, (cold - 0.72) / 0.28)); ice.visible = u > 0.01; ice.scale.set(0.55 + 0.45 * u, 0.2 + 0.8 * u, 0.55 + 0.45 * u);
+      }
+      // 거품(비누): 머리·몸·손을 덮는 하얀 거품 덩어리
+      const fm = st.foam || 0;
+      if (fm > 0.01 || foamShown) {
+        if (!foam) { foam = []; const put = (par, x, y, z, r) => { const m = new THREE.Mesh(foamGeo, foamMat); m.position.set(x, y, z); m.userData.r = r; m.castShadow = false; par.add(m); foam.push(m); };
+          for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2, el = Math.random() * 1.1; put(head, Math.cos(a) * Math.cos(el) * 0.2, 0.04 + Math.sin(el) * 0.2, Math.sin(a) * Math.cos(el) * 0.2, 0.05 + Math.random() * 0.04); }
+          for (let i = 0; i < 24; i++) { const a = Math.random() * Math.PI * 2, y = 0.08 + Math.random() * 0.34; put(body, Math.cos(a) * (0.16 - y * 0.12), y, Math.sin(a) * (0.16 - y * 0.12), 0.04 + Math.random() * 0.035); }
+          for (const hd of [handL, handR]) for (let i = 0; i < 4; i++) put(hd, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.08, 0.035 + Math.random() * 0.02); }
+        foamShown = fm > 0.01;
+        foam.forEach((m, i) => { m.visible = foamShown; if (foamShown) m.scale.setScalar(m.userData.r * Math.min(1, fm * 1.4) * (1 + 0.08 * Math.sin(A.t * 3 + i))); });
+      }
       // 눈썹: 화남 \ /, 슬픔 / \, 놀람 ∩ ∩
       for (const m of browBar) { m.visible = A.brow === 'angry' || A.brow === 'sad'; m.rotation.z = (A.brow === 'angry' ? 0.42 : -0.32) * m.userData.sd; m.position.y = A.brow === 'angry' ? 0.08 : 0.09; }
       for (const m of browArc) m.visible = A.brow === 'raise';
       // 눈물: 우는 동안 두 눈에서 번갈아 방울이 맺혀 떨어진다(g 기준 좌표, 중력)
-      if (A.crying || tears.length) {
+      const sweat = Math.max(0, ((st.heat || 0) - 0.2) / 0.8) * 2.2; // 황토방 ~1.1, 불가마 ~2.2
+      if (A.crying || tears.length || sweat > 0.05) {
+        if (sweat > 0.05) { // 땀: 이마·볼·목에서 맺혀 흘러내림
+          A.sweatT = (A.sweatT || 0) - dt; g.updateMatrixWorld(true);
+          while (A.sweatT <= 0) {
+            A.sweatT += 0.2 / sweat; const a = (Math.random() - 0.5) * 3.2, onHead = Math.random() < 0.7;
+            const p = onHead ? tv.set(Math.sin(a) * 0.205, 0.0 + Math.random() * 0.17, Math.cos(a) * 0.205) : tv.set(Math.sin(a) * 0.15, 0.1 + Math.random() * 0.25, Math.cos(a) * 0.15);
+            (onHead ? head : body).localToWorld(p); g.worldToLocal(p);
+            const m = tearPool.pop() || new THREE.Mesh(tearGeo, tearMat); m.material = sweatMat; m.position.copy(p); m.scale.set(0.75, 1.3, 0.75); g.add(m);
+            tears.push({ m, vx: Math.sin(a) * 0.08, vy: -0.1 - Math.random() * 0.2, vz: Math.cos(a) * 0.08, t: Math.random() * 0.2 });
+          }
+        }
         A.tearT = (A.tearT || 0) - dt;
         if (A.crying && A.tearT <= 0 && eyes.length) {
           A.tearT = 0.11; const e = eyes[(A.tearI = (A.tearI || 0) + 1) % eyes.length];
           g.updateMatrixWorld(true); const p = e.getWorldPosition(tv); g.worldToLocal(p);
-          const m = tearPool.pop() || new THREE.Mesh(tearGeo, tearMat); m.position.copy(p); m.scale.set(1, 1.5, 1); g.add(m);
+          const m = tearPool.pop() || new THREE.Mesh(tearGeo, tearMat); m.material = tearMat; m.position.copy(p); m.scale.set(1, 1.5, 1); g.add(m);
           tears.push({ m, vx: (p.x > 0 ? 1 : -1) * (0.15 + Math.random() * 0.2), vy: 0.35 + Math.random() * 0.3, vz: 0.35 + Math.random() * 0.25, t: 0 });
         }
         for (let i = tears.length - 1; i >= 0; i--) {

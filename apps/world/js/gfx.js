@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { Q } from './quality.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
-import { mergeGeometries } from 'three/addons/BufferGeometryUtils.js';
 import { mat } from './v/kit.js';
 import { skyAt } from './daytime.js';
+import { runAll } from './later.js';
 
 export { mat };
 export const C = {
@@ -21,6 +21,16 @@ export function mk(geo, color, o = {}) {
   m.castShadow = o.cast ?? true; m.receiveShadow = o.receive ?? true;
   return m;
 }
+// 상자·정이십면체는 수만 번 만들어져서, 단위 모양을 한 번만 계산하고 배열을 복사해 크기만 곱한다(BoxGeometry 의 약 5배 빠름, 결과는 같음)
+const UNIT = new Map();
+function fromUnit(key, make, sx, sy, sz) {
+  let u = UNIT.get(key); if (!u) UNIT.set(key, (u = make()));
+  const g = new THREE.BufferGeometry(), p = new Float32Array(u.attributes.position.array); for (let i = 0; i < p.length; i += 3) { p[i] *= sx; p[i + 1] *= sy; p[i + 2] *= sz; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); for (const n of ['normal', 'uv']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(u.attributes[n].array), n === 'uv' ? 2 : 3));
+  if (u.index) g.setIndex(u.index); for (const q of u.groups) g.addGroup(q.start, q.count, q.materialIndex); return g;
+}
+export const boxGeo = (w, h, d) => fromUnit('box', () => new THREE.BoxGeometry(1, 1, 1), w, h, d);
+export const icoGeo = (r = 1, detail = 0) => fromUnit('ico' + detail, () => new THREE.IcosahedronGeometry(1, detail), r, r, r);
 export const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
 export function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 
@@ -51,11 +61,42 @@ export function textTexture(lines, { w = 512, h = 256, bg = null, color = '#fff'
   return t;
 }
 
+// 늦게 그리는 캔버스 텍스처: 그리기(draw)는 처음 화면에 올릴 때(three 가 source.data 를 읽을 때) 하거나, 로딩이 끝난 뒤 남는 시간에
+// drainLazy 가 조금씩 한다. 건물 안 벽지·간판처럼 들어올 때 안 보이는 텍스처 수백 장을 로딩 중에 그리지 않으려고.
+const LAZY = [];
+export function lazyTex(w, h, draw) {
+  const k = Q.touch && w * h >= 131072 ? 0.5 : 1; // 휴대폰: 큰 것은 절반 해상도(canvasTex 와 같은 방식). 텍스처 메모리 약 520MB 의 대부분이 건물 안이었다
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const t = new THREE.CanvasTexture(c); whenShown(t, c, () => { const x = c.getContext('2d'); if (k !== 1) x.scale(k, k); draw(x, w, h); }); return t;
+}
+// t 의 그림(paint)을 처음 GPU 에 올릴 때로 미룬다
+export function whenShown(t, c, paint) {
+  let todo = paint; const run = () => { if (todo) { const d = todo; todo = null; d(); } };
+  Object.defineProperty(t.source, 'data', { configurable: true, get() { run(); return c; }, set() {} });
+  LAZY.push([run, t]); return run;
+}
+// 남은 늦은 텍스처를 ms 안에서 그린다. renderer 를 주면 그린 김에 GPU 로도 올린다(initTexture): 건물에 처음 들어갈 때
+// 수십 장이 한꺼번에 올라가며 멈추던 것을, 한가한 프레임에 한 장씩 나눠서
+// 안 움직이는 실내 묶음(aquarium.js flatten 결과, userData.flat)과 그 위 묶음들의 행렬을 굳힌다. three 는 위쪽이 자동 갱신이면 아래 전부를 매 프레임 다시 곱한다
+export function freezeFlat(scene) {
+  scene.traverse((o) => { if (!o.userData.flat) return; for (let g = o; g && g !== scene; g = g.parent) if (g.matrixAutoUpdate) { g.updateMatrix(); g.matrixAutoUpdate = false; } });
+  scene.updateMatrixWorld(true);
+}
+export function drainLazy(ms = 4, renderer = null) {
+  const t0 = performance.now();
+  while (LAZY.length && performance.now() - t0 < ms) { const [run, t] = LAZY.pop(); run(); if (renderer) try { renderer.initTexture(t); } catch {} }
+  return LAZY.length;
+}
+
 // 캔버스로 그린 바닥 텍스처(평면 메시용)
-export function canvasTex(w, h, draw, { repeat = null, aniso = 8 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(aniso, Q.aniso);
+// 휴대폰: 큰 텍스처(256×256 이상)는 캔버스를 절반 크기로 만들고 좌표계만 0.5배로 줄여 같은 그림을 그린다(그리기·GPU 업로드 1/4).
+// 그리는 함수는 원래 w·h 를 그대로 받으므로 고칠 필요 없음(픽셀 데이터 getImageData 를 쓰는 그림은 여기로 넘기지 말 것)
+export function canvasTex(w, h, draw, { repeat = null, aniso = 8, lazy = false } = {}) { // lazy: 처음 화면에 올릴 때 그린다(lazyTex 와 같음)
+  const k = Q.touch && w * h >= 65536 ? 0.5 : 1;
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const paint = () => { const ctx = c.getContext('2d'); if (k !== 1) ctx.scale(k, k); draw(ctx, w, h); };
+  if (!lazy) paint();
+  const t = new THREE.CanvasTexture(c); if (lazy) whenShown(t, c, paint); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(aniso, Q.aniso);
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
   return t;
 }
@@ -81,72 +122,238 @@ export function floor(geo, material, y = 0.01, layer = 0) {
 
 // 움직이지 않는 물체를 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄인다(그림자 패스도 같이 줄어든다).
 // name 이 'live' 로 시작하는 것(움직이는 부품)은 그대로 둔다.
-const CELL = 40;
+// 휴대폰은 칸을 크게(그리기 호출이 GPU 보다 먼저 막힌다)
+const CELL = Q.touch ? 64 : 40;
 // 무늬 없는 단색 MeshStandard 재질은 색을 정점 색으로 옮기고 거칠기·금속감·면 음영·면 방향이 같은 것끼리 한 재질로 합친다
 // (재질 수백 개 × 칸 → 그리기 호출이 크게 준다). 나중에 색을 바꾸는 재질은 userData.keep = true 로 빼 둔다
 const PLAIN = new Map();
-const plainKey = (m) => {
-  if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || m.vertexColors || m.transparent || m.alphaTest || m.userData.keep || m.normalMap || m.roughnessMap || m.aoMap || m.lightMap || m.alphaMap) return null;
-  if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) return null;
+// vc = true: 정점 색이 있는 단색도 받고(실내 flatten), 나중에 켜질 수 있는 발광색 재질은 세기가 0이어도 뺀다
+export const plainKey = (m, vc = false) => {
+  if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.map || (m.vertexColors && !vc) || m.transparent || m.alphaTest || m.userData.keep || m.normalMap || m.roughnessMap || m.aoMap || m.lightMap || m.alphaMap) return null;
+  if ((vc || m.emissiveIntensity > 0) && m.emissive.getHex() !== 0) return null;
   if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || m.envMapIntensity !== 1 || !m.depthWrite || m.polygonOffset || !m.fog || !m.toneMapped) return null;
-  return `P${Math.round(m.roughness * 20)}|${Math.round(m.metalness * 20)}|${m.flatShading ? 1 : 0}|${m.side}`;
+  // 거칠기 4단계·금속 3단계로 묶는다(예전 20단계씩 → 단색 묶음이 60여 종이라 칸마다 그리기 호출이 많았다)
+  if (Q.lambert) return `P|${m.flatShading ? 1 : 0}|${m.side}`; // Lambert 는 거칠기·금속감을 쓰지 않는다(그림이 같다): 단색은 모두 한 묶음
+  return `P${Math.round(m.roughness * RQ)}|${Math.round(m.metalness * MQ)}|${m.flatShading ? 1 : 0}|${m.side}`;
 };
-const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * 20) / 20, metalness: Math.round(m.metalness * 20) / 20, flatShading: m.flatShading, side: m.side }))); return p; };
-export function bake(root, scene) {
-  root.updateMatrixWorld(true);
-  const groups = new Map(); const keep = [];
-  root.traverse((o) => {
-    if (o === root) return;
-    for (let p = o.parent; p && p !== root; p = p.parent) if (p.name && p.name.startsWith('live') || keep.includes(p)) return;
-    if (o.name && o.name.startsWith('live')) { keep.push(o); return; }
-    if (o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite || (o.isMesh && Array.isArray(o.material))) { keep.push(o); return; }
-    if (!o.isMesh) return;
+const RQ = 4, MQ = 2;
+export const plainMat = (k, m) => { let p = PLAIN.get(k); if (!p) PLAIN.set(k, (p = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * RQ) / RQ, metalness: Math.round(m.metalness * MQ) / MQ, flatShading: m.flatShading, side: m.side }))); return p; };
+// 합치고 난 원본 메시가 들고 있을 빈 지오메트리(원본 정점 배열을 놓아 메모리를 비운다. 메시·변환은 그대로 남아 위치 계산은 그대로)
+export const EMPTY_GEO = new THREE.BufferGeometry();
+// 단색 재질의 색을 정점 색으로. 이미 정점 색이 있으면 곱한다. uv 는 쓸 곳이 없으니 뺀다
+export function tint(geo, color, vc = false) {
+  const n = geo.attributes.position.count, old = vc ? geo.attributes.color : null, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = color.r * (old ? old.getX(i) : 1); a[i * 3 + 1] = color.g * (old ? old.getY(i) : 1); a[i * 3 + 2] = color.b * (old ? old.getZ(i) : 1); }
+  geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); return geo;
+}
+// 정점 줄이기(meshoptimizer 가 권하는 형식): 위치 Int16·노멀 Int8·색 Uint16(8비트 선형은 어두운 색이 틀어짐, 모두 4바이트 배수로 맞춤), uv 는 0~1 안이면 Uint16.
+// 위치는 상자 가운데·가장 긴 변 절반으로 나눠 담고 메시 행렬(이동 + 균일 배율)로 되돌린다: 64m 칸이면 오차 약 1mm.
+// 휴대폰만. 셰이더가 position 을 직접 쓰는 재질(나무·잔디·물)과 아주 넓은 바닥은 그대로 둔다. 정점 44 → 20바이트로 준다(GPU 메모리·타일 분류가 가벼워짐)
+// (src - c) × k 를 반올림해 4칸짜리 줄로. 정점 수십만 개라 콜백 없이 바로 돈다
+const pack4 = (A, n, src, k, cx = 0, cy = 0, cz = 0) => {
+  const out = new A(n * 4), o = A === Uint16Array ? 0.5 : 0; // 부호 있는 쪽은 Math.round, 색(0~65535)은 버림 + 0.5
+  if (o) for (let i = 0, s = 0, d = 0; i < n; i++, s += 3, d += 4) { out[d] = src[s] * k + o; out[d + 1] = src[s + 1] * k + o; out[d + 2] = src[s + 2] * k + o; }
+  else for (let i = 0, s = 0, d = 0; i < n; i++, s += 3, d += 4) { out[d] = Math.round((src[s] - cx) * k); out[d + 1] = Math.round((src[s + 1] - cy) * k); out[d + 2] = Math.round((src[s + 2] - cz) * k); }
+  return new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(out, 4), 3, 0, true);
+};
+// 상자·구를 배열에서 바로(three 의 것은 정점마다 함수 여러 번)
+function bounds(g) {
+  const a = g.attributes.position.array; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+  const c = g.boundingBox.getCenter(new THREE.Vector3()); let m = 0;
+  for (let i = 0; i < a.length; i += 3) { const x = a[i] - c.x, y = a[i + 1] - c.y, z = a[i + 2] - c.z, d = x * x + y * y + z * z; if (d > m) m = d; }
+  g.boundingSphere = new THREE.Sphere(c, Math.sqrt(m));
+}
+export function quantize(mesh) {
+  const g = mesh.geometry, m = mesh.material;
+  if (!Q.touch || g.userData.packed || !m || Array.isArray(m) || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return false;
+  const p = g.attributes.position; if (!p || p.isInterleavedBufferAttribute || !(p.array instanceof Float32Array) || p.array.length !== p.count * 3 || p.array.length <= 3) return false;
+  if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere();
+  if (g.boundingSphere.radius > 70) return false;
+  const b = g.boundingBox, c = b.getCenter(new THREE.Vector3()), h = b.getSize(new THREE.Vector3()), s = Math.max(h.x, h.y, h.z) / 2 || 1, n = p.count;
+  g.setAttribute('position', pack4(Int16Array, n, p.array, 32767 / s, c.x, c.y, c.z));
+  const N = g.attributes.normal; if (N && N.array instanceof Float32Array && !N.isInterleavedBufferAttribute) g.setAttribute('normal', pack4(Int8Array, n, N.array, 127));
+  const K = g.attributes.color; if (K && K.itemSize === 3 && K.array instanceof Float32Array && !K.isInterleavedBufferAttribute) {
+    let ok = true; for (let i = 0; i < K.array.length && ok; i++) if (K.array[i] > 1 || K.array[i] < 0) ok = false; // 1 넘는 색(밝은 정점)은 담을 수 없다
+    if (ok) g.setAttribute('color', pack4(Uint16Array, n, K.array, 65535));
+  }
+  const U = g.attributes.uv; if (U && U.array instanceof Float32Array && !U.isInterleavedBufferAttribute) {
+    let lo = 0, hi = 1; for (let i = 0; i < U.array.length; i++) { const v = U.array[i]; if (v < lo) lo = v; else if (v > hi) hi = v; }
+    if (lo >= 0 && hi <= 1) { const a = new Uint16Array(n * 2); for (let i = 0; i < a.length; i++) a[i] = Math.round(U.array[i] * 65535); g.setAttribute('uv', new THREE.BufferAttribute(a, 2, true)); }
+  }
+  g.boundingSphere = new THREE.Sphere(g.boundingSphere.center.clone().sub(c).divideScalar(s), g.boundingSphere.radius / s);
+  g.boundingBox = new THREE.Box3(b.min.clone().sub(c).divideScalar(s), b.max.clone().sub(c).divideScalar(s));
+  g.userData.packed = true;
+  const back = new THREE.Matrix4().makeScale(s, s, s).setPosition(c);
+  if (mesh.matrixAutoUpdate) mesh.updateMatrix(); mesh.matrix.multiply(back); mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale); mesh.matrixWorldNeedsUpdate = true;
+  return true;
+}
+const IDENT = new THREE.Matrix4();
+EMPTY_GEO.boundingSphere = new THREE.Sphere(); EMPTY_GEO.boundingBox = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
+// 휴대폰: 합친 정적 메시는 GPU 에 올린 뒤 JS 쪽 정점 배열을 버린다(수백 MB). 컨텍스트가 끊기면 main.js 가 다시 불러온다.
+const DROP_CPU = Q.touch;
+export function dropCpu(geo, mesh = null) {
+  if (!DROP_CPU || !geo) return;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const free = function () { this.array = this.array instanceof Float32Array ? new Float32Array(this.itemSize) : new this.array.constructor(this.itemSize); };
+  const drop = () => {
+    for (const a of Object.values(geo.attributes)) if (a.isInterleavedBufferAttribute) a.data.onUpload(function () { this.array = new this.array.constructor(4); }); else a.onUpload(free);
+    if (geo.index) geo.index.onUpload(free);
+  };
+  drop(); dropQ.set(geo, { mesh, drop });
+}
+// 아직 화면에 안 나온(먼 칸·숨긴 실내) 메시도 지금 GPU 에 올려 JS 배열을 바로 놓는다: 같은 지오메트리를 쓰는 대역 메시를 1×1 타깃에 한 번 그린다
+let upM = null, upT = null;
+const dropQ = new Map(); // 지오메트리 → { mesh: 나중에 quantize 할 메시(실내 flatten 결과), drop }
+// max = 이번에 올릴 정점 자료의 한도(바이트). 남은 개수를 돌려준다(입장한 뒤에는 조금씩 여러 프레임에 나눠 부른다)
+export function uploadDropped(renderer, camera, max = Infinity) {
+  if (!dropQ.size) return 0;
+  const tmp = new THREE.Scene(), m = (upM ||= new THREE.MeshBasicMaterial()), rt = (upT ||= new THREE.WebGLRenderTarget(1, 1)); // 셰이더를 다시 만들지 않게 계속 씀
+  let sum = 0;
+  for (const [g, { mesh, drop }] of dropQ) { if (sum >= max) break; dropQ.delete(g); if (g.attributes.position.array.length <= 4) continue; sum += g.attributes.position.count * 24; if (mesh && mesh.geometry === g && quantize(mesh)) drop(); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.matrixAutoUpdate = false; tmp.add(o); }
+  const prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  try { renderer.setRenderTarget(rt); renderer.render(tmp, camera); } catch (e) { console.warn('world upload', e); }
+  renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sh; return dropQ.size;
+}
+// 여러 메시를 한 덩어리로: 최종 배열을 처음부터 제 크기로 잡고 변환한 값을 바로 써 넣는다(예전: 메시마다 복사 → 변환 → 합치며 또 복사라 로딩의 큰 몫이었다).
+// list = [{ g: 원본 지오메트리(건드리지 않음), m: 변환 행렬, c: 정점 색으로 옮길 단색 또는 null, v: 이 메시의 정점 색을 곱할지(기본 vc) }], uv = uv 를 넣을지, vc = 원래 정점 색을 쓸지. 인덱스는 살리고 나무 번호(aTree)는 없는 쪽에 0
+const rawArr = (a) => { if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) return a.array; const k = a.itemSize, o = new Float32Array(a.count * k), get = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < a.count; i++) for (let j = 0; j < k; j++) o[i * k + j] = a[get[j]](i); return o; };
+const NM = new THREE.Matrix3();
+export function fuse(list, { uv = true, vc = false } = {}) {
+  let n = 0, t = 0, tree = false, cs = 3; const plain = list.some((x) => x.c);
+  for (const { g } of list) { const c = g.attributes.position.count; n += c; t += g.index ? g.index.count : c; if (g.attributes.aTree) tree = true; if (vc && g.attributes.color) cs = Math.max(cs, g.attributes.color.itemSize); }
+  if (!n) return null;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = uv ? new Float32Array(n * 2) : null, C = plain || vc ? new Float32Array(n * cs) : null, T = tree ? new Float32Array(n) : null, I = n > 65535 ? new Uint32Array(t) : new Uint16Array(t);
+  let v = 0, k = 0;
+  for (const { g, m, c, v: ovc = vc } of list) {
+    const a = g.attributes, cnt = a.position.count, p = rawArr(a.position), e = m.elements, mirror = m.determinant() < 0; let nr = a.normal;
+    if (!nr) { const q = new THREE.BufferGeometry(); q.setAttribute('position', a.position); if (g.index) q.setIndex(g.index); q.computeVertexNormals(); nr = q.attributes.normal; }
+    const q = rawArr(nr), f = NM.getNormalMatrix(m).elements;
+    for (let i = 0, s = 0, d = v * 3; i < cnt; i++, s += 3, d += 3) {
+      const x = p[s], y = p[s + 1], z = p[s + 2], a1 = q[s], b1 = q[s + 1], c1 = q[s + 2];
+      P[d] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[d + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[d + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = f[0] * a1 + f[3] * b1 + f[6] * c1, ny = f[1] * a1 + f[4] * b1 + f[7] * c1, nz = f[2] * a1 + f[5] * b1 + f[8] * c1, l = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      N[d] = nx * l; N[d + 1] = ny * l; N[d + 2] = nz * l;
+    }
+    if (U && a.uv) U.set(rawArr(a.uv), v * 2);
+    if (T && a.aTree) T.set(rawArr(a.aTree), v);
+    if (C) {
+      const o = ovc && a.color ? rawArr(a.color) : null, os = o ? a.color.itemSize : 0, R = c ? c.r : 1, G = c ? c.g : 1, B = c ? c.b : 1;
+      for (let i = 0, d = v * cs; i < cnt; i++, d += cs) { C[d] = R * (o ? o[i * os] : 1); C[d + 1] = G * (o ? o[i * os + 1] : 1); C[d + 2] = B * (o ? o[i * os + 2] : 1); if (cs === 4) C[d + 3] = os === 4 ? o[i * 4 + 3] : 1; }
+    }
+    // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
+    const ix = g.index ? g.index.array : null, tn = ix ? g.index.count : cnt, k0 = k;
+    if (ix) for (let i = 0; i < tn; i++) I[k++] = ix[i] + v; else for (let i = 0; i < tn; i++) I[k++] = i + v;
+    if (mirror) for (let i = k0; i + 2 < k; i += 3) { const w = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = w; }
+    v += cnt;
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (U) out.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (C) out.setAttribute('color', new THREE.BufferAttribute(C, cs)); if (T) out.setAttribute('aTree', new THREE.BufferAttribute(T, 1));
+  out.setIndex(new THREE.BufferAttribute(I, 1)); bounds(out); return out;
+}
+export const bake = (root, scene) => runAll(bakeSteps(root, scene));
+// 나눠 하기(later.js runSliced): 덩어리 하나를 합칠 때마다 쉰다
+export function* bakeSteps(root, scene) {
+  root.updateMatrixWorld(true); yield;
+  const groups = new Map(); const keep = []; const used = [];
+  const all = []; root.traverse((o) => { if (o !== root) all.push(o); }); let nn = 0;
+  next: for (const o of all) {
+    if (++nn % 200 === 0) yield;
+    for (let p = o.parent; p && p !== root; p = p.parent) if (p.name && p.name.startsWith('live') || keep.includes(p)) continue next;
+    if (o.name && o.name.startsWith('live')) { keep.push(o); continue; }
+    if (o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite || (o.isMesh && Array.isArray(o.material))) { keep.push(o); continue; }
+    if (!o.isMesh) continue;
     // 공간 칸(CELL m)마다 따로 합쳐서 화면 밖·그림자 범위 밖 칸은 통째로 건너뛴다(프러스텀 컬링)
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
-    const pk = plainKey(o.material);
-    const key = (pk || o.material.uuid) + (o.castShadow ? 'c' : '') + (o.material.transparent ? 't' : '') + ':' + Math.floor(c.x / CELL) + ',' + Math.floor(c.z / CELL);
+    const pk = plainKey(o.material); // 'b' = 큰 물체(반지름 14m 넘음)는 따로: 작은 것과 합치면 덩어리의 경계가 커져 늘 화면에 걸린다
+    const cell = pk && Q.lambert ? 40 : CELL; // 단색 묶음은 정점이 많아 칸을 잘게(안 보이는 쪽을 더 건너뛴다)
+    const key = (pk || o.material.uuid) + (o.castShadow && Q.shadow ? 'c' : '') + (o.material.transparent ? 't' : '') + (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 14 ? 'b' : '') + ':' + Math.floor(c.x / cell) + ',' + Math.floor(c.z / cell);
     let g = groups.get(key); if (!g) groups.set(key, (g = { m: pk ? plainMat(pk, o.material) : o.material, cast: o.castShadow, list: [], plain: !!pk }));
-    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-    if (o.matrixWorld.determinant() < 0) { // 거울(음수 배율)이면 삼각형 방향을 뒤집어 둔다(합치면 three 가 더 이상 보정하지 않는다)
-      for (const n of Object.keys(geo.attributes)) { const at = geo.attributes[n], k = at.itemSize, arr = at.array; for (let t = 0; t < at.count; t += 3) for (let c = 0; c < k; c++) { const i1 = (t + 1) * k + c, i2 = (t + 2) * k + c, v = arr[i1]; arr[i1] = arr[i2]; arr[i2] = v; } }
-    }
-    for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv', 'aTree'].includes(n)) geo.deleteAttribute(n);
-    if (!geo.attributes.normal) geo.computeVertexNormals();
-    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-    geo.morphAttributes = {};
-    geo.applyMatrix4(o.matrixWorld);
-    if (g.plain) { const cl = o.material.color, n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = cl.r; a[i * 3 + 1] = cl.g; a[i * 3 + 2] = cl.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
-    g.list.push(geo);
-  });
+    g.list.push({ g: o.geometry, m: o.matrixWorld, c: pk ? o.material.color : null }); used.push(o);
+  }
   const out = new THREE.Group(); out.name = 'baked';
   for (const g of groups.values()) {
-    // 나무 번호(aTree, 흔들기 셰이더용)가 섞인 묶음은 없는 쪽에 0 을 채운다
-    if (g.list.some((x) => x.attributes.aTree)) for (const x of g.list) if (!x.attributes.aTree) x.setAttribute('aTree', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count), 1));
-    const merged = mergeGeometries(g.list, false); if (!merged) continue;
+    const merged = fuse(g.list, { uv: !g.plain, vc: g.m.vertexColors && !g.plain }); if (!merged) continue;
     const m = new THREE.Mesh(merged, g.m); m.castShadow = g.cast; m.receiveShadow = true; m.matrixAutoUpdate = false;
-    merged.computeBoundingSphere(); m.userData.cell = merged.boundingSphere; // 칸 스트리밍(stream)용 중심·반지름
-    out.add(m);
-    for (const x of g.list) x.dispose();
+    m.userData.cell = merged.boundingSphere.clone(); // 칸 스트리밍(stream)·앞뒤 정렬용 중심·반지름(세계 좌표)
+    quantize(m); out.add(m); dropCpu(merged);
+    g.list.length = 0; yield;
   }
-  for (const o of keep) { const wp = new THREE.Matrix4().copy(o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); }
+  for (const o of used) { dropQ.delete(o.geometry); o.geometry = EMPTY_GEO; } // 합쳐 사라진 것(예: flatten 결과)은 올리지 않는다
+  for (const o of keep) { const wp = new THREE.Matrix4().copy(o.matrixWorld); o.parent.remove(o); wp.decompose(o.position, o.quaternion, o.scale); out.add(o); if (o.userData.still) splitStill(o); }
+  // 원본 메시 수만 개를 루트에서 떼어 GC 가 치우게 한다(힙 객체 수가 줄어 GC 멈춤이 짧아짐). 루트는 원점이라 다른 코드가 붙잡고 있는 조각은 떼어 내도 월드 위치가 그대로다
+  if (root.matrixWorld.equals(IDENT)) for (const c of [...root.children]) root.remove(c);
   scene.add(out);
+  out.updateMatrixWorld(true); out.matrixAutoUpdate = false; // 합친 것은 안 움직인다: 매 프레임 행렬 계산에서 뺀다
+  for (const c of out.children) if (c.userData.cell) c.matrixWorldAutoUpdate = false;
   return out;
+}
+
+// 넓게 퍼진 '안 움직이는' 묶음(울타리 살·선로·받침)을 칸으로 쪼갠다: 한 덩어리면 등 뒤·안개 너머까지 늘 다 그리게 된다.
+// 만든 곳에서 userData.still = true. 정점 배열은 함께 쓰므로 메모리는 그대로. far = 이 거리까지는 보임(선로처럼 큰 것은 안개 끝까지)
+export function splitStill(o, cell = CELL) {
+  const par = o.parent; if (!par) return [];
+  o.updateWorldMatrix(true, false);
+  const g = o.geometry, far = o.userData.far || 0, by = new Map(), v = new THREE.Vector3(), out = [];
+  const put = (i) => { const k = Math.floor(v.x / cell) + ',' + Math.floor(v.z / cell); let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(i); };
+  if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { const e = o.instanceMatrix.array, j = i * 16; v.set(e[j + 12], e[j + 13], e[j + 14]).applyMatrix4(o.matrixWorld); put(i); } }
+  else { if (!g.index) return []; const ix = g.index.array, p = g.attributes.position; for (let t = 0; t < ix.length; t += 3) { v.fromBufferAttribute(p, ix[t]).applyMatrix4(o.matrixWorld); put(t); } }
+  for (const list of by.values()) {
+    let m;
+    if (o.isInstancedMesh) {
+      m = new THREE.InstancedMesh(g, o.material, list.length);
+      list.forEach((i, k) => { m.instanceMatrix.array.set(o.instanceMatrix.array.subarray(i * 16, i * 16 + 16), k * 16); });
+      if (o.instanceColor) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); list.forEach((i, k) => m.instanceColor.array.set(o.instanceColor.array.subarray(i * 3, i * 3 + 3), k * 3)); }
+      m.computeBoundingSphere(); m.userData.cell = m.boundingSphere.clone();
+    } else {
+      const src = g.index.array, ix = new src.constructor(list.length * 3), sub = new THREE.BufferGeometry(), box = new THREE.Box3();
+      list.forEach((t, k) => { for (let q = 0; q < 3; q++) { const i = src[t + q]; ix[k * 3 + q] = i; box.expandByPoint(v.fromBufferAttribute(g.attributes.position, i)); } });
+      for (const [n, a] of Object.entries(g.attributes)) sub.setAttribute(n, a);
+      sub.setIndex(new THREE.BufferAttribute(ix, 1)); sub.boundingBox = box; sub.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+      m = new THREE.Mesh(sub, o.material); m.userData.cell = sub.boundingSphere.clone();
+    }
+    m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); m.updateMatrix(); m.matrixAutoUpdate = false;
+    m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.name = o.name; m.renderOrder = o.renderOrder; m.userData.far = far; m.userData.noCull = true;
+    m.userData.cell.applyMatrix4(o.matrixWorld); par.add(m); out.push(m);
+  }
+  par.remove(o); if (o.isInstancedMesh) o.dispose();
+  return out;
+}
+// 장면에 바로 올라온 것(bake 를 거치지 않는 놀이공원 선로 등)도 같은 방식으로
+export function* splitAllStill(root) { const l = []; root.traverse((o) => { if (o.userData.still) l.push(o); }); for (const o of l) { o.userData.still = false; splitStill(o); yield; } }
+
+// 불투명한 것을 앞에서 뒤로 그린다: 앞 것이 먼저 깊이를 채우면 뒤에 가려진 픽셀은 색 계산을 건너뛴다(겹쳐 칠하기 줄이기).
+// three 기본은 재질 번호순이고, 합친 칸은 모두 원점에 있어 거리가 같았다. 12m 띠 안에서는 재질순(상태 바꿈을 줄임), 넓은 바닥은 맨 뒤
+export function sortFrontToBack(renderer, camera) {
+  const e = camera.matrixWorld.elements;
+  const dist = (it) => {
+    const o = it.object, c = o.userData.cell;
+    if (c) return c.radius > 70 ? 1e4 : Math.max(0, Math.hypot(c.center.x - e[12], c.center.y - e[13], c.center.z - e[14]) - c.radius);
+    const m = o.matrixWorld.elements; return Math.hypot(m[12] - e[12], m[13] - e[13], m[14] - e[14]);
+  };
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || Math.floor(dist(a) / 12) - Math.floor(dist(b) / 12) || a.material.id - b.material.id || a.id - b.id);
 }
 
 // 칸(청크) 스트리밍: 내 위치에서 view(m) 안에 걸친 칸만 그린다(그림자 패스도 같이 줄어든다).
 // 합친 정적 메시만 다룬다(따로 남긴 부품은 각자 visible 을 켜고 끄므로 건드리지 않는다). 반지름이 아주 큰 메시(바닥 판)는 늘 보인다. view 0 = 전부.
 export function stream(groups, view) {
   const list = [];
-  for (const g of groups) g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius }); });
+  const addG = (g) => g.traverse((o) => { const c = o.userData.cell; if (c && c.radius < 70) list.push({ o, x: c.center.x, z: c.center.z, r: c.radius, far: o.userData.far || 0 }); });
+  for (const g of groups) addG(g);
   let all = false, lx = 0, lz = 0;
   const api = {
     count: list.length, shown: list.length,
+    // 나중에 합친 묶음(로비 동안 지은 건물)을 더한다
+    add(g) { addG(g); api.count = list.length; api.update(lx, lz); },
     update(x, z) {
       lx = x; lz = z;
       if (!view || all) return;
+      view = Q.view; // 자동 화질(main.js)이 보는 거리를 줄이고 늘린다
       let n = 0;
-      for (const e of list) { const on = Math.hypot(e.x - x, e.z - z) - e.r < view; if (e.o.visible !== on) e.o.visible = on; n += on; }
+      for (const e of list) { const on = Math.hypot(e.x - x, e.z - z) - e.r < Math.max(view, e.far); if (e.o.visible !== on) e.o.visible = on; n += on; }
       api.shown = n;
     },
     // 미니맵 사진처럼 전체가 필요할 때 잠깐 모두 켠다
@@ -189,7 +396,13 @@ export function setupLook(renderer, scene) {
   const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace;
   scene.background = skyT;
   scene.fog = new THREE.Fog(C.haze, Q.fogNear, Q.fogFar);
-  const hemi = new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight('#e4f0ff', '#3e5a2e', 0.95);
+  // 반구광은 장면에 하나만: 하늘빛과 건물 안 빛(live-indoor·amwarm·spalight·shlight)은 숨긴 묶음에 두고(이름으로 찾아 쓰던 코드는 그대로),
+  // 그리기 직전에 색×세기를 더해 하나로 합친다. 방향이 모두 위쪽이라 결과는 수식상 같고, 픽셀마다 5번 하던 계산이 1번이 된다
+  const hemiParts = new THREE.Group(); hemiParts.name = 'hemi-parts'; hemiParts.visible = false; hemiParts.userData.never = true; hemiParts.add(hemi); scene.add(hemiParts);
+  const hemiSum = new THREE.HemisphereLight('#ffffff', '#ffffff', 1); scene.add(hemiSum);
+  const mixHemi = () => { const a = hemiSum.color.setRGB(0, 0, 0), b = hemiSum.groundColor.setRGB(0, 0, 0); for (const l of hemiParts.children) if (l.intensity > 0) { const i = l.intensity; a.r += l.color.r * i; a.g += l.color.g * i; a.b += l.color.b * i; b.r += l.groundColor.r * i; b.g += l.groundColor.g * i; b.b += l.groundColor.b * i; } };
+  scene.onBeforeRender = mixHemi; // 그리기 직전(어디서 그리든)
   // 해(낮)·달(밤)은 같은 DirectionalLight 하나. 그림자는 늘 빛 반대쪽으로 진다
   const sun = new THREE.DirectionalLight('#ffe6be', 3.9);
   const DIR = new THREE.Vector3(-0.55, 0.56, 0.62).normalize();
@@ -262,7 +475,7 @@ export function setupLook(renderer, scene) {
     look.follow(cx, cz);
   };
   const look = {
-    sun, disc, hemi, setTime,
+    sun, disc, hemi, setTime, addHemi: (l) => hemiParts.add(l),
     // 해 원반을 카메라 기준 하늘 끝(600m)에. 건물·나무 뒤로는 가려진다
     // 카메라 far 가 짧은 단계(하)에서는 하늘 끝을 far 안쪽으로 당기고 그만큼 작게
     sky(camera) { const d = Math.min(600, camera.far * 0.9), f = d / 600; disc.position.copy(camera.position).addScaledVector(DIR, d); disc.scale.setScalar((disc.material.map === moonTex ? 70 : 150) * f); stars.position.copy(camera.position); stars.scale.setScalar(Math.min(1, d / 500)); },
@@ -290,7 +503,8 @@ export function envScale(scene, k) {
 // 메시 줄이기(정점 묶기): 칸 크기 cell 안의 정점을 하나로 모으고(위치·노멀·색 평균) 납작해진 삼각형을 버린다.
 // 멀리서 보는 사람·소품처럼 촘촘한 SDF 메시를 몇 분의 일로 줄일 때. 같은 원본·칸이면 캐시를 돌려준다.
 const SIMP = new WeakMap();
-export function simplify(g, cell) {
+export const simplify = (g, cell) => runAll(simplifySteps(g, cell));
+export function* simplifySteps(g, cell) {
   let byCell = SIMP.get(g); if (!byCell) SIMP.set(g, (byCell = new Map()));
   if (byCell.has(cell)) return byCell.get(cell);
   const P = g.attributes.position, N = g.attributes.normal, Cl = g.attributes.color, n = P.count;
@@ -298,6 +512,7 @@ export function simplify(g, cell) {
   const lo = g.boundingBox.min, nx = Math.ceil((g.boundingBox.max.x - lo.x) / cell) + 1, ny = Math.ceil((g.boundingBox.max.y - lo.y) / cell) + 1;
   const key = new Map(), remap = new Int32Array(n), sum = [], cnt = [];
   for (let i = 0; i < n; i++) {
+    if (i % 4000 === 3999) yield;
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
     const k = Math.floor((x - lo.x) / cell) + nx * (Math.floor((y - lo.y) / cell) + ny * Math.floor((z - lo.z) / cell));
     let j = key.get(k);
@@ -316,6 +531,7 @@ export function simplify(g, cell) {
   }
   const src = g.index ? g.index.array : null, tn = src ? src.length : n, idx = [], seen = new Set();
   for (let t = 0; t < tn; t += 3) {
+    if (t % 12000 === 0) yield;
     const a = remap[src ? src[t] : t], b = remap[src ? src[t + 1] : t + 1], c = remap[src ? src[t + 2] : t + 2];
     if (a === b || b === c || a === c) continue;
     const r = a < b ? (a < c ? [a, b, c] : [c, a, b]) : (b < c ? [b, c, a] : [c, a, b]), k = (r[0] * m + r[1]) * m + r[2]; // 같은 삼각형(같은 방향)은 한 번만

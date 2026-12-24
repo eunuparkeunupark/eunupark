@@ -1,0 +1,41 @@
+{
+  "ignoreCommand": "([ \"$VERCEL_GIT_PREVIOUS_SHA\" != \"$VERCEL_GIT_COMMIT_SHA\" ] && git cat-file -e \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}^{commit}\" 2>/dev/null && git diff --quiet \"${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}\" HEAD -- .) || false",
+  "git": {
+    "deploymentEnabled": false
+  },
+  "functions": {
+    "api/subs.js": {
+      "maxDuration": 60
+    },
+    "api/floorplan.js": {
+      "maxDuration": 300
+    }
+  },
+  "redirects": [
+    {
+      "source": "/design",
+      "destination": "/design/",
+      "permanent": true
+    },
+    {
+      "source": "/video",
+      "destination": "/video/",
+      "permanent": true
+    },
+    {
+      "source": "/music",
+      "destination": "/music/",
+      "permanent": true
+    },
+    {
+      "source": "/photo",
+      "destination": "/photo/",
+      "permanent": true
+    },
+    {
+      "source": "/house",
+      "destination": "/house/",
+      "permanent": true
+    }
+  ]
+}

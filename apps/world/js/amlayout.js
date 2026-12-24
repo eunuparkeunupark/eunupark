@@ -4,7 +4,16 @@ import { redPath, bluePath, flumePath3, LANE, FLUME } from './coasterpath.js';
 
 // 땅: 입구(x 158)에서 회전목마·대관람차가 한눈에 보이게 다시 줄인 둥근 사각형(242×224m)
 export const AM = { x0: 158, x1: 400, z0: -112, z1: 112, r: 32 };
-export const PASS = 7.5; // 건물 틈 통로 반폭(lots.js 'amuse' z ±11)
+export const PASS = 7.5; // 건물 틈 통로 반폭(lots.js 'amuse' ±11)
+// 놀이공원은 '놀이공원 local' 좌표(입구가 서쪽 x 158, 공원 쪽이 -x)로 만들고 세계에는 돌려서 놓는다: 공원 남쪽(스폰 뒤).
+// local (x, z) → 세계 (-z, x + OZ): local +x(공원에서 멀어짐) = 세계 +z(남), local 통로 z ±PASS = 세계 x ±PASS(남쪽 줄 'amuse' 틈).
+// 그룹 변환은 rotation.y = AMX.ry, position.z = OZ. amuse.js 는 API 경계에서 바꾼다(amW/amL), 안쪽은 전부 local.
+export const AMX = { ry: -Math.PI / 2, oz: -30 };
+export const amW = (x, z) => ({ x: -z, z: x + AMX.oz });
+export const amL = (x, z) => ({ x: z - AMX.oz, z: -x });
+export const amLV = (v) => { const x = v.x; v.x = v.z - AMX.oz; v.z = -x; return v; }; // 세계 Vector3 → local(제자리)
+export const amRectW = (r) => ({ ...r, x0: -r.z1, x1: -r.z0, z0: r.x0 + AMX.oz, z1: r.x1 + AMX.oz });
+export const amPlace = (o) => { o.rotation.y = AMX.ry; o.position.set(0, 0, AMX.oz); return o; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 둥근 사각형 밖이면 가장 가까운 안쪽 점, 안이면 null (여백 m)
 export function inRR(x, z, m = 0) {
@@ -95,6 +104,8 @@ const BUSY = [
   { rect: [154, 186, -14, 14] }, // 입구 게이트·매표소
   { rect: [214, 352, 24, 84] }, // 후룹라이드 물길 전체
 ];
+export const PATHS_W = PATHS.map((p) => ({ ...p, pts: p.pts.map(([x, z]) => { const q = amW(x, z); return [q.x, q.z]; }) }));
+export const PLAZAS_W = PLAZAS.map((q) => ({ ...q, ...amW(q.x, q.z) }));
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 let GRID = null; // 코스터·물길 발자국(2m 칸)
 const trackGrid = () => {
@@ -115,7 +126,8 @@ export function amBusy(x, z, m = 0) {
 }
 
 // 발소리 바닥: 놀이공원 길·광장은 돌, 그 밖 놀이공원 땅은 잔디, 놀이공원 밖이면 null
-export function amSurface(x, z) {
+export function amSurface(wx, wz) {
+  const { x, z } = amL(wx, wz);
   const inPass = x > 145.5 && x < AM.x0 + 2 && Math.abs(z) < PASS + 3;
   if (!inPass && (x < AM.x0 || x > AM.x1 || z < AM.z0 || z > AM.z1 || inRR(x, z, 0))) return null;
   for (const q of PLAZAS) if (Math.hypot(x - q.x, z - q.z) < q.r) return 'stone';

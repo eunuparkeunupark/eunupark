@@ -1,0 +1,68 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/12" title="칠칠단의 비밀/12">12</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">13. 경찰서 힘으로</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/14" title="칠칠단의 비밀/14">14</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72336</span><span id="ws-title">칠칠단의 비밀 — 13. 경찰서 힘으로</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>13. 경찰서 힘으로
+</p><p>기묘한 꾀로 순자를 구해 가지고 북쪽으로 도망해 간 상호의 일행이 북촌 중학동 354번지 조선집 조선방에 앉아서 급하던 숨을 내어 쉴 때쯤 하여, 저편에서는 난쟁이에게 속아서 명동 어귀의 여관까지 쫓아가 허탕을 친 단장과 그 부하들이 하도 분하여, 난쟁이를 잡아 묶어서 추켜들고, 씨근씨근 하면서 도로 자기네 여관으로 돌아왔습니다.
+</p><p>와 보니, 단장의 마누라는 묶이어 쓰러져 있고 순자는 간 곳이 없는지라, 그들은 너무도 뜻밖에 일에 눈 뒤집힐 지경이었습니다.
+</p><p>“그러면 우리가 고놈의 계교에 빠졌구나.”
+</p><p>생각할 때, 단장은 얼굴이 찢어질 것같이 노하였습니다.
+</p><p>“당신들이 막 나가자마자 어데 숨어 있다가 뛰어 나왔는지 별안간에 상호란 놈이 와락 달려들더니, 나를 그렇게 소리도 못 지르게 입까지 막아 묶어 놓고 순자를 일으켜 업고 나갑디다그려.”
+</p><p>“이렇게 야단이 났는데 여관 주인은 모르고 있었담?”
+</p><p>“알기는 어떻게 아오? 감쪽같이 해서 시치미 딱 떼고 업고 나간 것을…….”
+</p><p>“요놈의 자식!”
+</p><p>하고 소리를 지르면서, 단장은 와락 달려들어 난쟁이의 그 큰 머리를 으스러지게 후려갈겼습니다.
+</p><p>“네가 고놈의 부하 노릇을 하였으니까 그 놈이 있는 집도 알 테니, 대라 대!”
+</p><p>한 번에 맞아죽은 것처럼 폭 엎드려서 숨도 못 쉬던 난쟁이는 간신히 목소리를 내서,
+</p><p>“아니어요, 저도 정말로 알고 그랬어요. 제 눈으로 보지는 못했어도 어떤 양복쟁이가 나를 보고 돈 1원을 주면서 가서 단장 보고 ‘곡마단 터 뒤에 있는 여관으로 그 놈과 늙은이가 들어갔다’고 그러라고 이르기에, 정말인 줄 알고 뛰어와서 그렇게 여쭌 것이어요.”
+</p><p>하고 사실대로 이야기하였습니다.
+</p><p>“예끼, 이 미련한 놈의 자식아,”
+</p><p>하고, 단장은 발길로 찼습니다. 그러나 그놈이 상호와 달리 연락 없는 것은 확실히 믿었습니다.
+</p><p>“자, 그러면, 그놈들이 순자를 떠업고 어디로 간 줄을 알아야 쫓아가지…….”
+</p><p>“글쎄올시다. 어디든지 있는 곳을 알기만 하면야, 그까짓 것들 당장에 가서 쥐새끼 잡듯 잡아오지요.”
+</p><p>“그러나 이 넓은 경성에서 어디로 간 줄 압니까?”
+</p><p>머리를 이리 숙이고 저리 숙이고 하면서 아무리 애를 써도 도무지 알아낼 도리가 없어서 저희들끼리도 갑갑증이 생겼습니다.
+</p><p>“옳지, 옳지, 좋은 수가 있소.”
+</p><p>하고, 단장의 마누라가 무릎으로 걸어 나와 앉으므로, 여러 사람은 무슨 꾀나 난 줄 알고, 일제히 그를 향하고 귀를 기울였습니다.
+</p><p>“아까, 그 쪽지 반쪽이 있지 않소? 왜, 그 무슨 354번지라고 쓰인 쪽지 말이어요. 그것을 경찰서에 갖다 주고, 찾아 달라 합시다.”
+</p><p>말을 듣고 나서 단장은 픽 웃었습니다.
+</p><p>“나는 무슨 별 꾀라고……. 그까짓 쪽지, 동리 이름이 없이 허청대고 354번지라고만 씌어있는 것을 경찰서에선들 어떻게 어디 가서 찾누……. 흥!”
+</p><p>하고, 또 코웃음을 쳐버렸습니다.
+</p><p>“그래도 경찰서에서는 그런 것이 없이도 찾으려면 찾는데, 그런 것이라도 갖다가 주면 무슨 참고가 되겠지, 설마 못 찾을라구. 어쨌든 갖다 주고 자세한 이야기를 합시다.”
+</p><p>단장 마누라가 억지를 세워서, 기어코 ○동 경찰서에 그 반쪽 쪽지를 갖다가 주고, 그 동안 지난 이야기와 오늘 여자까지 마저 데리고 달아난 일을 자세히 이야기하였습니다.
+</p><p>“옳지. 참 좋은 것을 가져 오셨소. 이것만 있으면 당장에 찾아 드리지요.”
+</p><p>뜻밖에 경찰서에서는 그 쪽지 반쪽을 대단히 기뻐하였습니다.
+</p><p>“동네 이름이 없어도요?”
+</p><p>“동네 이름 없이도 곧 잡아 드릴 터이니 염려 말고 가서 기다리시오.”
+</p><p>이렇게 일러서 돌려보내 놓고, 그 경부는, 즉시 종○ 경찰서로 전화를 걸고, 북촌 일대에 어느 동네든지 동네란 동네마다 354번지는 모조리들 들추어 달라고 부탁하였습니다.
+</p><p>이 부탁을 받은 종○ 경찰서에서는 곧 각처 파출소에 전화를 하여 어느 동네든지 354번지를 조사하라고 명령하였습니다.
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐web.eqiad.main‐98f8d59dd‐qqgw5
+Cached time: 20261130195558
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.042 seconds
+Real time usage: 0.066 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 4718/2097152 bytes
+Post‐expand include size: 2648/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.028/10.000 seconds
+Lua memory usage: 949241/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   59.383      1 틀:머리말
+100.00%   59.383      1 -total
+-->
+
+<!-- Render ID 0f6c679d-ecf8-11f1-ae0c-9b671dc5572f -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72336:|#|:idhash:canonical and timestamp 20261130195558 and revision id 340835. Rendering was triggered because: page_view
+ -->
+</div>

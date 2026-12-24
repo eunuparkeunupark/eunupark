@@ -1,22 +1,16 @@
 # Connect
 
 **함께 보낸 시간으로 쌓이는 관계.** 팔로우 대신, 실제로 같이 있었던 시간(GPS)으로 친분이 올라간다.
-위 탭 `Ancestry · Today · Lists · Recommendation`(로그인 게이트), 사람을 누르면 기존 프로필(글·달력)로 간다.
-옛 **Diary** 의 글 기능(사진·영상·음악·아티클·일기, `diary_*`)은 프로필 안에 그대로 있다(diary.eunupark.com 은 여기로 넘어온다).
+위 가운데 탭 `Ancestry · Today · Lists · Recommendation`(로그인 게이트), 사람을 누르면 기존 프로필(글·달력)로 간다.
+옛 **Diary** 의 글 기능(사진·영상·음악·섞어 올리기(Mixed)·글(Post), `diary_*`)은 프로필 안에 그대로 있다(diary.eunupark.com 은 여기로 넘어온다).
 Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore + Vercel 함수 `api/`(위치만 서버가 다룬다). Cloud Storage 는 쓰지 않는다.
 
 ## 탭
 - **Today** `#/`, `#/today` – 왼쪽 Leaflet 지도(`vendor/leaflet`, CARTO light 타일)에 오늘 내 경로(굵은 빨간 선)와 만난 사람(빨간 동그라미 + 흰 글자·검은 외곽선 "이름 / 함께한 시간", 그때 **내** 위치에, 5분 넘게 끊기면 따로). 오른쪽 패널: 날짜 ‹ Today ›(31일), Range `10M · 25M · 50M from me`, Time 슬라이더(그 시각 ±15분), People(누르면 프로필), Places(5분 넘게 머문 곳 + 그때 있던 얼굴, 누르면 지도 이동·시각 맞춤), Share location·Keep screen on(Wake Lock). 처음엔 공유 시작 카드.
-- **Lists** `#/lists` – 아는 사람(함께 10분 이상)을 함께 보낸 시간순: "Spent 52d 21h together · 40 days · last seen" + 단계(Acquaintance <1h · Friend <10h · Close <50h · Best). `Public` 을 켜면 내 프로필 탭에 보임.
+- **Lists** `#/lists` – 아는 사람(함께 10분 이상)을 함께 보낸 시간순: "Spent 52d 21h together · 40 days · last seen" + 단계(Acquaintance <1h · Friend <10h · Close <50h · Best). `Public` 을 켜면 내 프로필에 보임.
 - **Recommendation** `#/recs` – 서버(`/api/recs`)가 점수를 매긴다. 친구의 친구(내 상위 20명 P 의 목록에 있는 Q 에 √(나↔P 시간·P↔Q 시간)), 자주 스친 사람(50m 안에서 3일 이상, 아직 10분 안 됨), 가족의 가족(서로 연결된 가족 계정의 트리). 이유 한 줄 + View profile / Hide(`recHide`). 친구가 누구와 몇 시간 보냈는지는 내려 주지 않는다.
-- **Ancestry** `#/family` – 디자인 그대로의 트리(118px 빨간 동그라미·이름 24px·관계 18px #CCC·검은 6px 선, 부부 가로선 → 가운데에서 내려와 자녀 막대). 끌어서 이동·휠/핀치 확대·Fit. 동그라미 옆 `+` → Add parent / spouse / sibling / child, 누르면 이름·성별·생년·사진·지우기·계정 연결. 관계 이름은 그래프에서 계산(Father·Uncle·Cousin·Father-in-law…, `family-graph.js`). 이름만으로 추가 가능, 부모 모르는 형제는 이름 없는 자리표시 부모(점선)로 묶는다. `Public` 을 켜면 프로필 탭에 보임.
+- **Ancestry** `#/family` – 디자인 그대로의 트리(118px 빨간 동그라미·이름 24px·관계 18px #CCC·검은 6px 선, 부부 가로선 → 가운데에서 내려와 자녀 막대). 끌어서 이동·휠/핀치 확대·Fit. 동그라미 옆 `+` → Add parent / spouse / sibling / child, 누르면 이름·성별·생년·사진·지우기·계정 연결. 관계 이름은 그래프에서 계산(Father·Uncle·Cousin·Father-in-law…, `family-graph.js`). 이름만으로 추가 가능, 부모 모르는 형제는 이름 없는 자리표시 부모(점선)로 묶는다. `Public` 을 켜면 프로필에 보임.
   - 계정 연결: 아이디로 요청(`connect_famreq`) → 상대 알림 패널에 "X says you're their Mother · Accept/Decline" → 수락하면 상대 트리에 반대 관계로 내가 들어가고(`inverseKind`), 내 쪽은 다음 로그인 때 그 자리에 계정이 붙는다(`syncFamReqs`).
-
-## 프로필·글
-- **프로필** `#/u/:username` – 아바타·이름·@아이디·소개·posts, 나와 함께한 시간(있으면), 탭 `Posts · Calendar` + 공개했으면 `Lists · Ancestry`. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김).
-- **글** `#/e/:id`, **쓰기** `#/new`(오른쪽 아래 `+`) – 옛 Diary 그대로: Post(제목·기분·사진 3·본문) · Photo(1~10) · Video(≤30MB) · Music(≤15MB) · Article(Connect 편집기).
-- **Edit profile** – 사진·이름·소개·Account Type(Anyone / Friends / Only Me)·Comment, Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
-- **알림** – 좋아요·댓글 + 가족 연결 요청.
 
 ## 위치(서버만)
 남의 위치를 클라이언트가 읽으면 아무 지역이나 긁어 볼 수 있어서, 위치는 Vercel 함수만 다룬다(firebase-admin 13.x, env `FIREBASE_SERVICE_ACCOUNT` = auth 와 같은 서비스 계정 JSON).
@@ -24,14 +18,6 @@ Vercel 정적 사이트 + Firebase Auth(SSO) + Firestore + Vercel 함수 `api/`(
 - `here.js`: 정확도 60m 넘으면 무시, 10초보다 잦으면 무시. `connect_here/{uid}`(0.001° 격자 칸) 갱신 → 주변 3×3 칸에서 90초 안 사람 → 50m 안이면 오늘 구간, 20m 안이면 Lists 시간(+핑 간격, 최대 60초). 각자 자기 쪽만 고쳐서 대칭이고 이중 계산이 없다(`api/_lib/meet.js`, 테스트 `test/meet.test.mjs`).
 - `share.js` 공유 켬/끔(끄면 지금 위치 바로 지움, `share` 는 서버만 씀), `forget.js` 기록 전부 지움, `recs.js` 추천. 하루 기록은 31일 지나면 지운다.
 
-```
-public/   index.html, styles.css, app.js(라우터·탭·프로필·알림), today.js(+today-calc.js, tracker.js), lists.js, recs.js,
-          family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js, richtext.js, ui.js, image.js, data.js, vendor/leaflet
-api/      here.js, share.js, forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
-test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
-```
-
-## 새 컬렉션 (`connect_*`)
 ```
 connect_here/{uid}           lat, lng, acc, cell, at            지금 위치 — 읽기·쓰기 서버만
 connect_days/{uid}/d/{day}   pts[t,lat,lng,…], people{uid:{secs, segs[{s,e,lat,lng,d,n}]}}   본인만 읽음, 쓰기 서버만
@@ -43,16 +29,40 @@ diary_users/{uid}            + share(서버만), listPublic, familyPublic, recHi
 ```
 Firestore 는 배열 안 배열을 못 넣어서 `pts` 는 평평한 배열, 부부는 `'a|b'` 문자열이다.
 
+## 프로필·글
+- 화면은 1:1 정사각 카드 그리드(그라데이션 없음, 흰 글 카드), 마우스를 올리면 반투명 덮개(#번호·날짜·제목·좋아요·조회·댓글).
+- **검색** `#/search?q=` – 오른쪽 위 검색창(좁으면 돋보기). 탭 `All · Users · Title · Content`. 서버 검색이 없어 사용자(최대 1000명)와 볼 수 있는 글(홈 피드 + 공개 글 400개)을 받아 브라우저에서 거른다.
+- **프로필** `#/u/:username` – 아바타, 이름, @아이디, 소개, posts, 나와 함께한 시간(있으면) / Edit profile, 보기 아이콘(배경 없음) 그리드 · 달력 + 공개했으면 Lists · Ancestry. Follow·팔로워 숫자는 없앴다(옛 `diary_follows` 데이터·규칙은 남김). 그리드 칩 `ALL · Mixed · Photo · Video · Music · Post`.
+- **글** `#/e/:id` – #N · 날짜 · 제목 · 종류 배지 · 내용 · 좋아요 · 조회 · 댓글/답글. 아래 "More from <이름>".
+- **쓰기** `#/new`, `#/e/:id/edit` – 오른쪽 아래 `+`. 종류 버튼 `Mixed · Photo · Video · Music · Post`(고친 뒤엔 종류를 못 바꿈). 기분 고르기는 없앴다.
+  - Mixed: 사진·영상·음악을 섞어 1~10개(영상·음악 합계 ≤30MB), 끌어 놓기·‹ › 순서 바꾸기, 제목 선택
+  - Photo: 사진 1~10장(첫 장이 커버). 비어 있으면 영상 칸 같은 큰 칸 하나
+  - Photo·Mixed 캡션: `All`(모두 같은 캡션 = body) / `Each`(사진·항목마다 `caps`)
+  - Video: 영상 1개(≤30MB), 포스터는 브라우저에서 첫 장면으로 / Music: 음원 1개(≤15MB) + 커버(선택). 캡션 칸은 작게
+  - Post: 제목(없어도 됨, 트위터처럼 제목 없이 올라감)·파일 하나(Add file, 아무 형식 ≤30MB: 사진이면 사진, 그 밖은 `media` 조각 + 받기 버튼)·본문
+  - 옛 Article(옛 Connect 편집기)은 새로 못 쓰고, 예전 글을 고칠 때만 그 편집기가 열린다
+- **Edit profile** – 프로필 사진, 이름/소개, Account Type(Anyone / Friends / Only Me), Comment(Allowed / Friends / Banned), Delete my location history(`/api/forget`). Friends = 서로 팔로우했던 사이 **또는** 함께 10분 이상(규칙 `diaryFriends`).
+- **알림** – 좋아요·댓글 + 가족 연결 요청(오른쪽 위 종).
+
+```
+public/   index.html, styles.css, app.js(라우터·탭·프로필·검색·알림), today.js(+today-calc.js, tracker.js), lists.js, recs.js,
+          family.js(+family-graph.js: 관계·배치 순수 함수, 서버도 씀), composer.js(쓰기), richtext.js(Article 편집기·HTML 정리),
+          ui.js(DOM 헬퍼·아이콘), image.js(사진 압축·영상 포스터·길이), data.js(Firebase + /api), firebase-config.js, vendor/leaflet
+api/      here.js, share.js, forget.js, recs.js, _lib/(admin.js·serviceAccount.js = apps/auth/lib 복사, http.js, meet.js)
+test/     node --test (meet·family·today) — scripts/check.sh 가 돌린다
+```
+
 ## 데이터 (Firestore, `diary_*`)
 ```
 diary_users/{uid}            username, name, bio, avatar, accountType, commentPolicy, postCount, createdAt, notifSeenAt
 diary_usernames/{username}   { uid }
 diary_follows/{a_b}          follower, followee, createdAt
-diary_entries/{id}           uid, seq, date, type(post|photo|video|music|article, 없으면 post), title, mood(post 만 1~5),
-                             thumbs[], w, h, body, blocks(article), media(video/music: mime,size,parts,dur),
+diary_entries/{id}           uid, seq, date, type(mixed|photo|video|music|post|article, 없으면 post), title(post·mixed 는 빈 값 가능), mood(옛 일기만 1~5, 새 글 0),
+                             thumbs[], w, h, body, caps(photo·mixed 항목별 캡션), blocks(article),
+                             media(video/music/post 파일: mime,size,parts,dur,name), items(mixed: [{k:'p'}|{k:'v'|'a',mime,size,p0,parts,dur,w,h,name}], thumbs 와 같은 길이),
                              visibility, likes, views, comments, createdAt
   /photos/{0..9}             { data }   원본(압축) 사진
-  /media/{0..44}             { data }   영상·음원 base64 조각(조각당 원본 700KB)
+  /media/{0..99}             { data }   영상·음원·파일 base64 조각(조각당 원본 700KB, mixed 는 항목마다 p0 부터 이어서)
   /likes/{uid}  /comments/{id}  /views/{uid}
 diary_notifs/{id}            to, from, kind(like|comment|follow), entryId, createdAt
 ```

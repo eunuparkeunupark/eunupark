@@ -38,7 +38,7 @@ const FAKE = {
       const docs=rows.map(snapDoc);return{docs,docChanges:()=>docs.map(d=>({type:'added',doc:d})),empty:!docs.length,size:docs.length};};
     const key=x=>JSON.stringify(x.docs?x.docs.map(d=>[d.id,d.data()]):[x.exists(),x.data()]);
     const fire=s=>{if(!D.subs.has(s))return;const x=run(s.r),k=key(x);if(k===s.k)return;s.k=k;s.cb(x)};
-    const notify=()=>{for(const s of [...D.subs])setTimeout(()=>fire(s),0)};
+    const notify=D.notify=()=>{for(const s of [...D.subs])setTimeout(()=>fire(s),0)};
     const w=(op,path,data)=>{st().writes.push(op+':'+path+(data?'|'+Object.keys(data).sort().join(','):''));
       if(op==='del')delete D.docs[path];else if(op==='set')D.docs[path]=apply({},data);else{if(!(path in D.docs))throw new Error('not-found');D.docs[path]=apply(D.docs[path],data);}};
     export const getDoc=async r=>{st().reads.push(r.path);return snapDoc(r.path)};
@@ -80,9 +80,14 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
 const SEED = () => { const now = Date.now(); window.__seed = {
   'world_players/u0': { sess: 'zz', name: 'James', handle: 'james', photo: '', x: -6, z: 2, ry: 0, sit: null, ts: now + 120000 },
   'world_players/old': { sess: 'yy', name: 'Gone', handle: 'gone', photo: '', x: 0, z: 5, ry: 0, sit: null, ts: now - 50000 },
-  'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now + 120000 }, // 테스트가 길어도 1분 안 지나게(접속자 행처럼)
+  'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now + 1200000 }, // 느린 CI 에서도 1분 안 지나게
   'world_chat/m0': { uid: 'u0', name: 'James', text: '옛날 글', ts: now - 600000 }, // 1분 지난 줄은 안 보임
-}; };
+};
+  // James 는 진짜 접속자처럼 5초마다 ts 를 갱신한다(35초 동안 그대로면 나간 사람으로 본다)
+  setInterval(() => { const D = window.__fdb, d = D?.docs['world_players/u0']; if (!d) return; d.ts += 5000; D.notify?.(); }, 5000);
+};
+// 게이트가 뜰 때까지(최대 40초). 새로고침 중에는 evaluate 가 실패하니 그냥 다시 본다
+const untilGate = async (page) => { for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) return; await page.waitForTimeout(300); } };
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -93,11 +98,11 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     // 입장 로비: 공원 대신 로비(이름 칸은 빈칸 + 회색 안내, 캐릭터 수정 → 꾸미기 탭), 들어가기 전에는 접속 표시 없음
     await page.waitForSelector('#lbGo', { state: 'visible', timeout: 60000 }).catch(() => {});
     const lb = await page.evaluate(() => ({ shown: document.documentElement.classList.contains('lobby') && !document.getElementById('lobby').hidden, name: document.getElementById('lbName')?.value, ph: document.getElementById('lbName')?.placeholder, pre: !!window.__fdb.docs['world_players/u1'] }));
-    await page.click('#lbEdit').catch(() => {}); await page.waitForTimeout(800);
+    await page.click('#lbEdit').catch(() => {}); await page.waitForFunction(() => !document.getElementById('lbEditor').hidden && document.querySelectorAll('.lk-card').length > 0, null, { timeout: 60000, polling: 200 }).catch(() => {});
     const ed = await page.evaluate(() => ({ editor: !document.getElementById('lbEditor').hidden, tabs: document.querySelectorAll('.lk-tabs button').length, cards: document.querySelectorAll('.lk-card').length }));
     await page.click('#lbBack').catch(() => {}); await page.waitForTimeout(300);
     await page.click('#lbGo').catch(() => {});
-    await page.waitForFunction(() => !!window.__world, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !!window.__world && !document.documentElement.classList.contains('lobby'), null, { timeout: 120000, polling: 200 }).catch(() => {}); await page.waitForTimeout(1500);
     rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음), 캐릭터 수정 → 탭 5개(머리·상의·외투·하의·장신구)·카드, 입장하면 공원',
       lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && ed.editor && ed.tabs === 5 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
@@ -161,18 +166,19 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     rec('W14 잔디에서 Shift 앉기 → Shift 눕기 → Space 일어나기', gs[0].g === 1 && gs[1].g === 2 && gs[2].g === 0 && gs[2].y < 0.05, gs);
     await signOut(page);
     // 로그아웃 뒤 새로고침된다: 새로고침 중에는 evaluate 가 실패하니 게이트가 보일 때까지 다시 본다(느린 CI 는 오래 걸림)
-    for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) break; await page.waitForTimeout(500); }
+    await untilGate(page);
     rec('W6 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
-    await page.goto(base + '/'); await page.waitForTimeout(2500);
+    await page.goto(base + '/'); await untilGate(page);
     const gated = await gateShown(page);
     const nav = page.waitForURL(/auth\.eunupark\.com\/login/, { timeout: 6000 }).catch(() => null);
     await clickGateLogin(page); await nav;
     rec('W7 세션 없음 → 로그인 화면(게이트), 버튼이 auth 로그인으로 이동(return 포함)', gated && page.url() === 'https://auth.eunupark.com/login?return=' + encodeURIComponent(base + '/') && !errors.length, { url: page.url(), gated, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
-    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
+    let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForFunction(() => localStorage.getItem('__fakeuser'), null, { timeout: 60000, polling: 200 }).catch(() => {}); await s.page.close();
     session.value = { user: null };
-    s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
+    s = await setup(ctx, { session }); await s.page.goto(base + '/'); await untilGate(s.page);
+    await s.page.waitForFunction(() => window.__fb?.calls.includes('signOut'), null, { timeout: 30000, polling: 200 }).catch(() => {});
     const fb = await s.page.evaluate(() => window.__fb);
     rec('W8 다른 곳에서 로그아웃 → 새로고침하면 Firebase 로그아웃 + 로그인 화면', fb.calls.includes('signOut') && await gateShown(s.page), { calls: fb.calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };

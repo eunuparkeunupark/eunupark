@@ -25,8 +25,8 @@ function mistTexture() {
 export function createWater(scene, { fountain = null } = {}) {
   const lite = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   const N = GQ.tier === 'low' ? 300 : lite ? 420 : 900, RINGS = 24, MISTS = 24;
-  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, GQ.tier === 'low' ? 6 : 10, GQ.tier === 'low' ? 4 : 8), dropMaterial(), N);
-  drops.frustumCulled = false; drops.count = N; drops.renderOrder = 2;
+  const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(1, lite || GQ.tier === 'low' ? 6 : 10, lite || GQ.tier === 'low' ? 4 : 8), dropMaterial(), N);
+  drops.frustumCulled = false; drops.count = 0; drops.renderOrder = 2; // count = 살아 있는 물방울 수(없으면 아예 안 그림)
   const D = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, floorY: 0, s: 1, onHit: 0 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3();
   scene.add(drops);
@@ -87,6 +87,7 @@ export function createWater(scene, { fountain = null } = {}) {
     ring,
     update(dt, cam) {
       fountainTick(dt, !cam || !fountain || Math.hypot(cam.position.x - fountain.x, cam.position.z - fountain.z) < 45);
+      let live = 0; // 살아 있는 것만 앞에서부터 채운다
       for (let i = 0; i < N; i++) {
         const d = D[i];
         if (d.life > 0) {
@@ -103,11 +104,10 @@ export function createWater(scene, { fountain = null } = {}) {
           const sp = Math.hypot(d.vx, d.vy, d.vz), st = 1 + Math.min(3.2, sp * 0.45);
           DIR.set(d.vx, d.vy, d.vz); if (sp > 0.01) DIR.divideScalar(sp); else DIR.copy(UP);
           Q.setFromUnitVectors(UP, DIR);
-          M.compose(V.set(d.x, d.y, d.z), Q, S.set(d.s, d.s * st, d.s));
-        } else M.compose(V.set(0, -99, 0), Q.identity(), S.set(0, 0, 0));
-        drops.setMatrixAt(i, M);
+          drops.setMatrixAt(live++, M.compose(V.set(d.x, d.y, d.z), Q, S.set(d.s, d.s * st, d.s)));
+        }
       }
-      drops.instanceMatrix.needsUpdate = true;
+      drops.count = live; drops.visible = live > 0; if (live) drops.instanceMatrix.needsUpdate = true;
       for (const r of rings) {
         if (r.life <= 0) { r.m.visible = false; continue; }
         r.life -= dt; const u = 1 - r.life / r.max;

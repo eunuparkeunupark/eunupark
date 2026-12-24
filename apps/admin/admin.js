@@ -3,7 +3,7 @@
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const AUTH = 'https://auth.eunupark.com';
 const $ = (id) => document.getElementById(id);
@@ -224,8 +224,17 @@ async function save() {
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
 
 // ================= World =================
-// 하위 탭: 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log)
-let wTab = 'online', oTimer = null;
+// 하위 탭(접두사 world_ 또는 lightworld_): 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log) · 신고(world_reports)
+// 위 전환: EP World(world_*) / Light World(lightworld_*). 신고는 EP World 에만 있다
+let wTab = 'online', oTimer = null, site = 'world';
+const C = (n) => `${site}_${n}`;
+function setSite(s) {
+  site = s; visits = []; chats = []; vUser = ''; cUser = '';
+  document.querySelectorAll('#wsite button').forEach((b) => b.classList.toggle('on', b.dataset.s === s));
+  $('wrep').hidden = s !== 'world';
+  showW(s !== 'world' && wTab === 'reports' ? 'online' : wTab);
+}
+$('wsite').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b && b.dataset.s !== site) setSite(b.dataset.s); });
 function showW(t) {
   wTab = t;
   document.querySelectorAll('#wsub button').forEach((b) => b.classList.toggle('on', b.dataset.w === t));
@@ -233,6 +242,7 @@ function showW(t) {
   stopOnline();
   if (t === 'online') { loadOnline(); oTimer = setInterval(loadOnline, 10000); }
   else if (t === 'visits') loadVisits();
+  else if (t === 'reports') loadReports();
   else loadChat();
 }
 function stopOnline() { if (oTimer) { clearInterval(oTimer); oTimer = null; } }
@@ -249,8 +259,8 @@ async function loadOnline() {
   try {
     const { db } = await fbInit(), now = Date.now();
     const [ps, vs] = await Promise.all([
-      getDocs(query(collection(db, 'world_players'), where('ts', '>', now - 35000))),
-      getDocs(query(collection(db, 'world_visits'), where('last', '>', now - 3 * 3600000))).catch(() => null),
+      getDocs(query(collection(db, C('players')), where('ts', '>', now - 35000))),
+      getDocs(query(collection(db, C('visits')), where('last', '>', now - 3 * 3600000))).catch(() => null),
     ]);
     const visit = new Map(); // uid → 가장 최근 방문 줄(계정·들어온 시각)
     if (vs) for (const d of vs.docs) { const v = d.data(); const o = visit.get(v.uid); if (!o || v.at > o.at) visit.set(v.uid, v); }
@@ -261,8 +271,8 @@ async function loadOnline() {
       const v = visit.get(p.uid), at = v?.at;
       const state = p.iv ? '숨김(/invisible)' : p.sit ? '앉음' : '';
       return `<tr><td><span class="dot" title="접속 중"></span>${esc(p.name || 'Guest')}</td><td>${esc(v ? acctOf(v) : (p.handle ? '@' + p.handle : p.uid))}</td><td>${at ? esc(tm(at)) : ''}</td><td class="num">${at ? esc(dur(now - at)) : ''}</td><td class="dim">${Math.round(p.x)}, ${Math.round(p.z)}</td><td class="dim">${esc(state)}</td></tr>`;
-    }).join('') : '<tr><td colspan="6" class="dim">지금 공원에 아무도 없어요</td></tr>';
-  } catch (e) { console.warn('online', e); fail('omsg', 'owrap', ['osum'], 'world_players'); }
+    }).join('') : '<tr><td colspan="6" class="dim">지금 아무도 없어요</td></tr>';
+  } catch (e) { console.warn('online', e); fail('omsg', 'owrap', ['osum'], C('players')); }
 }
 $('oreload').addEventListener('click', loadOnline);
 
@@ -272,9 +282,9 @@ async function loadVisits() {
   $('vmsg').hidden = true; $('vcount').textContent = '불러오는 중…';
   try {
     const { db } = await fbInit();
-    const snap = await getDocs(query(collection(db, 'world_visits'), orderBy('at', 'desc'), limit(500)));
+    const snap = await getDocs(query(collection(db, C('visits')), orderBy('at', 'desc'), limit(500)));
     visits = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch (e) { console.warn('visits', e); return fail('vmsg', 'vwrap', ['vcount', 'vsum'], 'world_visits'); }
+  } catch (e) { console.warn('visits', e); return fail('vmsg', 'vwrap', ['vcount', 'vsum'], C('visits')); }
   $('vwrap').hidden = false;
   renderVisits();
 }
@@ -298,9 +308,9 @@ async function loadChat() {
   $('cmsg').hidden = true; $('ccount').textContent = '불러오는 중…';
   try {
     const { db } = await fbInit();
-    const snap = await getDocs(query(collection(db, 'world_chat_log'), orderBy('ts', 'desc'), limit(1000)));
+    const snap = await getDocs(query(collection(db, C('chat_log')), orderBy('ts', 'desc'), limit(1000)));
     chats = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  } catch (e) { console.warn('chat log', e); return fail('cmsg', 'cwrap', ['ccount'], 'world_chat_log'); }
+  } catch (e) { console.warn('chat log', e); return fail('cmsg', 'cwrap', ['ccount'], C('chat_log')); }
   $('cwrap').hidden = false;
   renderChat();
 }
@@ -313,5 +323,32 @@ function renderChat() {
 $('crows').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (!b) return; cUser = cUser === b.dataset.u ? '' : b.dataset.u; renderChat(); });
 $('cq').addEventListener('input', (e) => { cq = e.target.value; renderChat(); });
 $('creload').addEventListener('click', loadChat);
+
+// ---- 신고(world_reports): 경찰청 안내 데스크에서 넣은 신고. 최근 300건, 신고된 사람을 누르면 채팅 기록에서 그 사람만, 처리하면 지움
+let reports = [];
+async function loadReports() {
+  $('rmsg').hidden = true; $('rcount').textContent = '불러오는 중…';
+  try {
+    const { db } = await fbInit();
+    const snap = await getDocs(query(collection(db, 'world_reports'), orderBy('ts', 'desc'), limit(300)));
+    reports = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) { console.warn('reports', e); return fail('rmsg', 'rwrap', ['rcount'], 'world_reports'); }
+  $('rwrap').hidden = false;
+  renderReports();
+}
+function renderReports() {
+  const n = new Map(); for (const r of reports) n.set(r.target, (n.get(r.target) || 0) + 1);
+  $('rcount').textContent = `${reports.length}건`;
+  $('rrows').innerHTML = reports.length ? reports.map((r) => {
+    const lines = (Array.isArray(r.lines) ? r.lines : []).map((l) => `<div class="dim">“${esc(l.t || '')}” <span>${l.at ? esc(tm(l.at)) : ''}</span></div>`).join('');
+    return `<tr><td>${esc(tm(r.ts))}</td><td>${esc(r.name || '')}<div class="dim">${esc(r.uid)}</div></td><td><button class="link" data-u="${esc(r.target)}">${esc(r.tname || 'Guest')}</button>${n.get(r.target) > 1 ? ` <b>×${n.get(r.target)}</b>` : ''}<div class="dim">${esc(r.target)}</div></td><td>${esc(r.cat || '')}</td><td class="txt">${esc(r.detail || '')}${lines}</td><td><button class="link" data-del="${esc(r.id)}">처리 완료</button></td></tr>`;
+  }).join('') : '<tr><td colspan="6" class="dim">신고가 없어요</td></tr>';
+}
+$('rrows').addEventListener('click', async (e) => {
+  const d = e.target.closest('button[data-del]');
+  if (d) { if (!confirm('이 신고를 처리 완료로 지울까요?')) return; try { const { db } = await fbInit(); await deleteDoc(doc(db, 'world_reports', d.dataset.del)); reports = reports.filter((r) => r.id !== d.dataset.del); renderReports(); } catch (err) { alert('지우지 못했어요'); } return; }
+  const b = e.target.closest('button[data-u]'); if (!b) return; cUser = b.dataset.u; cq = ''; $('cq').value = ''; showW('chat');
+});
+$('rreload').addEventListener('click', loadReports);
 
 boot();

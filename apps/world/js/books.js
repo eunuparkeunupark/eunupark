@@ -1,13 +1,68 @@
 // 책방 책: 저작권이 끝난(퍼블릭 도메인) 고전만 본문을 담는다(data/books/<id>.txt, Gutenberg 머리말·꼬리말은 뺐음).
+// 한국 책(ko)은 한국 저작권법으로 보호가 끝난 작품만(1962년 이전에 세상을 떠난 지은이)(위키문헌 ko.wikisource.org 판, tools/fetch-ko-books.py). pr = 산문(첫 줄 제목, '# ' 장 제목, 줄마다 문단), 아니면 시집.
 // 책장 클릭 → 고르기 창(openPicker) → fruit.js 의 물건 kind 'bk:<id>' 로 손에 → 들고 클릭(짧게) = 읽기(read), 꾹 = 던지기.
 // 읽기 창: 1인칭으로 펼친 책 두 쪽(좁은 화면은 한 쪽), 오른쪽/왼쪽 누르기·←→·Space 로 종이가 넘어감(CSS 3D), Esc·× 로 닫음.
 // 읽던 자리는 이 브라우저 localStorage `epw.bk.<id>` (문단 번호).
 import * as THREE from 'three';
 
 export const BOOKS = [
+  { id: 'ko_main', t: '마인(魔人)', a: '김내성', y: 1939, c: '#1b1b1b', ko: 1, pr: 1 },
+  { id: 'ko_baekgamyeon', t: '백가면', a: '김내성', y: 1937, c: '#3a3f4a', ko: 1, pr: 1 },
+  { id: 'ko_chilchil', t: '칠칠단의 비밀', a: '방정환', y: 1927, c: '#8a2a2a', ko: 1, pr: 1 },
+  { id: 'ko_dongsaeng', t: '동생을 찾으러', a: '방정환', y: 1925, c: '#2e5a8a', ko: 1, pr: 1 },
+  { id: 'ko_misterbang', t: '미스터 방', a: '채만식', y: 1946, c: '#6a5a2a', ko: 1, pr: 1 },
+  { id: 'ko_muyeong', t: '무영탑', a: '현진건', y: 1939, c: '#4a5a3a', ko: 1, pr: 1 },
+  { id: 'ko_jeokdo', t: '적도', a: '현진건', y: 1934, c: '#9a3a1a', ko: 1, pr: 1 },
+  { id: 'ko_jeolmeun', t: '젊은 그들', a: '김동인', y: 1931, c: '#2a4a6a', ko: 1, pr: 1 },
+  { id: 'ko_takryu', t: '탁류', a: '채만식', y: 1937, c: '#4a4a3a', ko: 1, pr: 1 },
+  { id: 'ko_adada', t: '백치 아다다', a: '계용묵', y: 1935, c: '#7a6a8a', ko: 1, pr: 1 },
+  { id: 'ko_gyeonghui', t: '경희', a: '나혜석', y: 1918, c: '#a0506a', ko: 1, pr: 1 },
+  { id: 'ko_dukkeobi', t: '두꺼비', a: '김유정', y: 1936, c: '#5a6a2a', ko: 1, pr: 1 },
+  { id: 'ko_ttaraji', t: '따라지', a: '김유정', y: 1937, c: '#6a4a2a', ko: 1, pr: 1 },
+  { id: 'ko_sangol', t: '산골', a: '김유정', y: 1935, c: '#3a6a4a', ko: 1, pr: 1 },
+  { id: 'ko_jongsaeng', t: '종생기', a: '이상', y: 1937, c: '#2a2a4a', ko: 1, pr: 1 },
+  { id: 'ko_gohyang', t: '고향', a: '현진건', y: 1926, c: '#6a3a2a', ko: 1, pr: 1 },
   { id: 'sowol', t: '진달래꽃', a: '김소월', y: 1925, c: '#b8434f', ko: 1 },
   { id: 'dongju', t: '하늘과 바람과 별과 시', a: '윤동주', y: 1948, c: '#1f3a66', ko: 1 },
   { id: 'yongun', t: '님의 침묵', a: '한용운', y: 1926, c: '#5a3b22', ko: 1 },
+  { id: 'ko_unsu', t: '운수 좋은 날', a: '현진건', y: 1924, c: '#7a1e24', ko: 1, pr: 1 },
+  { id: 'ko_binche', t: '빈처', a: '현진건', y: 1921, c: '#1f3a66', ko: 1, pr: 1 },
+  { id: 'ko_sul', t: '술 권하는 사회', a: '현진건', y: 1921, c: '#2d5e3a', ko: 1, pr: 1 },
+  { id: 'ko_bsagam', t: 'B사감과 러브레터', a: '현진건', y: 1925, c: '#5a3b22', ko: 1, pr: 1 },
+  { id: 'ko_halmoni', t: '할머니의 죽음', a: '현진건', y: 1923, c: '#6b4e8a', ko: 1, pr: 1 },
+  { id: 'ko_dongbaek', t: '동백꽃', a: '김유정', y: 1936, c: '#2f6f73', ko: 1, pr: 1 },
+  { id: 'ko_bombom', t: '봄봄', a: '김유정', y: 1935, c: '#8b2a1f', ko: 1, pr: 1 },
+  { id: 'ko_sonakbi', t: '소낙비', a: '김유정', y: 1935, c: '#24406e', ko: 1, pr: 1 },
+  { id: 'ko_manmubang', t: '만무방', a: '김유정', y: 1935, c: '#9a3a5a', ko: 1, pr: 1 },
+  { id: 'ko_kongbat', t: '금 따는 콩밭', a: '김유정', y: 1935, c: '#3f6b3a', ko: 1, pr: 1 },
+  { id: 'ko_nodaji', t: '노다지', a: '김유정', y: 1935, c: '#b8832a', ko: 1, pr: 1 },
+  { id: 'ko_ttaengbyeot', t: '땡볕', a: '김유정', y: 1937, c: '#3a2a1a', ko: 1, pr: 1 },
+  { id: 'ko_hong', t: '홍길동전', a: '김유정', y: 1935, c: '#5a1218', ko: 1, pr: 1 },
+  { id: 'ko_memil', t: '메밀꽃 필 무렵', a: '이효석', y: 1936, c: '#3f5a7a', ko: 1, pr: 1 },
+  { id: 'ko_samryong', t: '벙어리 삼룡이', a: '나도향', y: 1925, c: '#7a4a2e', ko: 1, pr: 1 },
+  { id: 'ko_mullebang', t: '물레방아', a: '나도향', y: 1925, c: '#4a5a2a', ko: 1, pr: 1 },
+  { id: 'ko_ppong', t: '뽕', a: '나도향', y: 1925, c: '#7a1e24', ko: 1, pr: 1 },
+  { id: 'ko_gamja', t: '감자', a: '김동인', y: 1925, c: '#1f3a66', ko: 1, pr: 1 },
+  { id: 'ko_baettaragi', t: '배따라기', a: '김동인', y: 1921, c: '#2d5e3a', ko: 1, pr: 1 },
+  { id: 'ko_sonata', t: '광염 소나타', a: '김동인', y: 1930, c: '#5a3b22', ko: 1, pr: 1 },
+  { id: 'ko_balgarak', t: '발가락이 닮았다', a: '김동인', y: 1932, c: '#6b4e8a', ko: 1, pr: 1 },
+  { id: 'ko_bulgeunsan', t: '붉은 산', a: '김동인', y: 1932, c: '#2f6f73', ko: 1, pr: 1 },
+  { id: 'ko_gwanghwasa', t: '광화사', a: '김동인', y: 1935, c: '#8b2a1f', ko: 1, pr: 1 },
+  { id: 'ko_talchul', t: '탈출기', a: '최서해', y: 1925, c: '#24406e', ko: 1, pr: 1 },
+  { id: 'ko_hongyeom', t: '홍염', a: '최서해', y: 1927, c: '#9a3a5a', ko: 1, pr: 1 },
+  { id: 'ko_nalgae', t: '날개', a: '이상', y: 1936, c: '#3f6b3a', ko: 1, pr: 1 },
+  { id: 'ko_bongbyeol', t: '봉별기', a: '이상', y: 1936, c: '#b8832a', ko: 1, pr: 1 },
+  { id: 'ko_readymade', t: '레디메이드 인생', a: '채만식', y: 1934, c: '#3a2a1a', ko: 1, pr: 1 },
+  { id: 'ko_chisuk', t: '치숙', a: '채만식', y: 1938, c: '#5a1218', ko: 1, pr: 1 },
+  { id: 'ko_taepyeong', t: '태평천하', a: '채만식', y: 1938, c: '#3f5a7a', ko: 1, pr: 1 },
+  { id: 'ko_mujeong', t: '무정', a: '이광수', y: 1917, c: '#7a4a2e', ko: 1, pr: 1 },
+  { id: 'ko_heuk', t: '흙', a: '이광수', y: 1932, c: '#4a5a2a', ko: 1, pr: 1 },
+  { id: 'ko_sangnoksu', t: '상록수', a: '심훈', y: 1935, c: '#7a1e24', ko: 1, pr: 1 },
+  { id: 'ko_yuksa', t: '육사시집', a: '이육사', y: 1946, c: '#1f3a66', ko: 1 },
+  { id: 'ko_jiyong', t: '정지용 시집', a: '정지용', y: 1935, c: '#2d5e3a', ko: 1 },
+  { id: 'ko_yeongnang', t: '영랑시집', a: '김영랑', y: 1935, c: '#5a3b22', ko: 1 },
+  { id: 'ko_geunari', t: '그날이 오면', a: '심훈', y: 1949, c: '#6b4e8a', ko: 1 },
+  { id: 'ko_sanghwa', t: '빼앗긴 들에도 봄은 오는가', a: '이상화', y: 1926, c: '#2f6f73', ko: 1 },
   { id: 'alice', t: "Alice's Adventures in Wonderland", a: 'Lewis Carroll', y: 1865, c: '#3f6b8a' },
   { id: 'peterpan', t: 'Peter Pan', a: 'J. M. Barrie', y: 1911, c: '#2d5e3a' },
   { id: 'oz', t: 'The Wonderful Wizard of Oz', a: 'L. Frank Baum', y: 1900, c: '#3f7a3a' },
@@ -58,6 +113,10 @@ export function makeBookMesh(id) {
 // ── 책 본문 → 블록 ──
 function parse(txt, ko) {
   const out = [];
+  if (ko === 'pr') { // 한국 산문: 첫 줄 제목, '# ' = 장, 나머지 줄 = 문단
+    txt.split('\n').forEach((l, i) => { if (!l.trim()) return; if (i === 0) out.push({ k: 'title', s: l }); else if (l.startsWith('# ')) out.push({ k: 'h', s: l.slice(2), br: true }); else out.push({ k: 'p', s: l }); });
+    return out;
+  }
   if (ko) { // 시집: '# 제목', 빈 줄 = 연 사이
     const lines = txt.split('\n'); let first = true;
     for (const l of lines) {
@@ -126,15 +185,15 @@ export function createBooks({ controls, panel, h }) {
   const load = (id) => { if (!cache.has(id)) cache.set(id, fetch(`data/books/${id}.txt`).then((r) => (r.ok ? r.text() : Promise.reject(r.status)))); return cache.get(id); };
 
   // ── 고르기 창 ──
-  function openPicker(onPick) {
-    let tab = 'all';
+  function openPicker(onPick, side) {
+    let tab = side === 'en' ? 'en' : 'ko';
     const grid = h('div', { class: 'bk-grid' });
     const draw = () => {
-      grid.replaceChildren(...BOOKS.filter((b) => tab === 'all' || (tab === 'ko') === !!b.ko).map((b) => h('button', { class: 'bk-card', style: `--c:${b.c}`, onclick: () => { panel.close(); onPick(b); } },
+      grid.replaceChildren(...BOOKS.filter((b) => (tab === 'ko') === !!b.ko).map((b) => h('button', { class: 'bk-card', style: `--c:${b.c}`, onclick: () => { panel.close(); onPick(b); } },
         h('div', { class: 'cv' }, h('b', {}, b.t), h('i', {}, b.a)), h('div', { class: 'meta' }, `${b.a} · ${b.y}`))));
       for (const bt of tabs.children) bt.classList.toggle('on', bt.dataset.k === tab);
     };
-    const tabs = h('div', { class: 'bk-tabs' }, ...[['all', '전체'], ['ko', '한국 시'], ['en', 'World Classics']].map(([k, n]) => h('button', { 'data-k': k, onclick: () => { tab = k; draw(); } }, n)));
+    const tabs = h('div', { class: 'bk-tabs' }, ...[['ko', 'Korean'], ['en', 'English']].map(([k, n]) => h('button', { 'data-k': k, onclick: () => { tab = k; draw(); } }, `${n} ${BOOKS.filter((b) => (k === 'ko') === !!b.ko).length}`)));
     draw();
     panel.open(h('div', { class: 'wp-card bk-pick' }, h('h2', {}, '책 고르기'), tabs, grid, h('div', { class: 'bk-note' }, '저작권 보호 기간이 끝나 누구나 읽을 수 있는 고전이에요. 고르면 손에 들고, 클릭하면 펼쳐 읽어요.')));
   }
@@ -243,10 +302,10 @@ export function createBooks({ controls, panel, h }) {
     if (e.key === 'Escape') close();
     else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'd' || e.key === 'D' || e.key === 'PageDown') turn(1);
     else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'PageUp') turn(-1);
-    else return;
+    else { if (e.key !== 'Tab' && !e.ctrlKey && !e.metaKey) e.stopPropagation(); return; } // 읽는 동안 다른 키(WASD·Shift…)로 캐릭터가 움직이지 않게
     e.preventDefault(); e.stopPropagation();
   }, true);
-  addEventListener('keyup', (e) => { if (cur) e.stopPropagation(); }, true);
+  // 키를 뗀 것(keyup)은 막지 않는다: 막으면 읽기 전에 누르고 있던 W 등이 '눌린 채'로 남아 책을 닫은 뒤 캐릭터가 혼자 걸어간다
   addEventListener('resize', () => { if (!cur) return; const bi = (cur.pages[cur.at] || [0])[0]; layout(); cur.pages = [[0, 0]]; cur.end = 0; cur.at = 0; while (pageStart(cur.at + 1) && cur.pages[cur.at + 1][0] <= bi) cur.at++; if (step() === 2 && cur.at % 2 === 0) cur.at = Math.max(1, cur.at - 1); show(); });
 
   async function read(id) {
@@ -261,7 +320,7 @@ export function createBooks({ controls, panel, h }) {
     let txt; try { txt = await load(id); } catch { txt = '# ' + b.t + '\n책을 불러오지 못했어요.'; }
     if (!cur || cur.b !== b) return;
     if (document.fonts?.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 800))]);
-    cur.blocks = parse(txt, b.ko);
+    cur.blocks = parse(txt, b.pr ? 'pr' : b.ko);
     // 읽던 자리
     const saved = +(localStorage.getItem('epw.bk.' + id) || 0);
     cur.at = step() === 2 ? 1 : 0;

@@ -9,6 +9,20 @@
 //  · 보간: 받은 상태는 시각과 함께 쌓아 두고(buf), 조금 늦은 시점을 두 샘플 사이로 이어 그린다(sample).
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
+// 접속 표시 행이 살아 있는지: 그 사람 ts 가 마지막으로 바뀐 때를 내 시계로 잰다(기기마다 시계가 달라도 같은 공원으로 보이게).
+// 처음 본 행만 ts 로 추정하고, 오래돼 보여도 다음 갱신(10초)에 ts 가 바뀌면 바로 살아 있음. live(rows, now) → (row) => bool
+export function liveTracker() {
+  const seen = new Map(); // uid → { ts, at }
+  return (list, now = Date.now()) => {
+    for (const r of list) {
+      const s = seen.get(r.id);
+      if (!s) seen.set(r.id, { ts: r.ts, at: now - Math.min(FRESH_MS, Math.max(0, now - (r.ts || 0))) });
+      else if (s.ts !== r.ts) { s.ts = r.ts; s.at = now; }
+    }
+    for (const id of [...seen.keys()]) if (!list.find((r) => r.id === id)) seen.delete(id);
+    return (r) => { const s = seen.get(r.id); return !!s && now - s.at < FRESH_MS; };
+  };
+}
 const lookStr = (v) => (typeof v === 'string' && /^[0-9]{1,24}$/.test(v) ? v : null); // 꾸미기(look.js 의 encode)
 const NOP2P = typeof location !== 'undefined' && /[?&]nop2p\b/.test(location.search); // 시험용: P2P 데이터 채널을 안 쓴 것처럼(릴레이 시험)
 const sid = () => Math.random().toString(36).slice(2, 10);
@@ -66,7 +80,19 @@ export function createNet({ store, getState, onChange, onMessage }) {
 
   // ── 신호 ──
   let seq = 0;
-  const send = (p, data) => store.sendSignal(p.uid, { ...data, sess, to: p.sess, n: ++seq }).catch((e) => console.warn('world signal', e));
+  // Opus 설정(디스코드처럼): 패킷 손실 복구 FEC 켬, 묵음 끊기(DTX) 끔, 모노, 48kHz, 받는 쪽 최대 128kbps(실제 크기는 setParameters 가 64k/공연 128k 로)
+  //  보내는 SDP 와 받은 SDP 둘 다 고쳐서 상대가 옛 코드여도 같은 설정이 된다
+  function tuneOpus(sdp) {
+    if (typeof sdp !== 'string') return sdp;
+    const m = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i); if (!m) return sdp;
+    const pt = m[1], want = { minptime: '10', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', maxaveragebitrate: '128000', maxplaybackrate: '48000', 'sprop-maxcapturerate': '48000', cbr: '0' };
+    const re = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
+    const line = (o) => `a=fmtp:${pt} ` + Object.entries(o).map(([k, v]) => `${k}=${v}`).join(';');
+    if (re.test(sdp)) return sdp.replace(re, (_, q) => { const o = {}; for (const kv of q.split(';')) { const [k, v] = kv.trim().split('='); if (k) o[k] = v; } return line(Object.assign(o, want)); });
+    return sdp.replace(m[0], `${m[0]}\r\n${line(want)}`);
+  }
+  const tuneDesc = (d) => (d && d.sdp ? { type: d.type, sdp: tuneOpus(d.sdp) } : d);
+  const send = (p, data) => store.sendSignal(p.uid, { ...data, ...(data.desc ? { desc: tuneDesc(data.desc) } : {}), sess, to: p.sess, n: ++seq }).catch((e) => console.warn('world signal', e));
 
   function makePeer(uid, remoteSess) {
     const pc = new RTCPeerConnection({ iceServers: ICE });
@@ -122,7 +148,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   async function handle(p, d) {
     const pc = p.pc;
     if (d.type === 'sdp') {
-      const desc = d.desc;
+      const desc = tuneDesc(d.desc);
       const collision = desc.type === 'offer' && (p.makingOffer || pc.signalingState !== 'stable');
       p.ignoreOffer = !p.polite && collision;
       if (p.ignoreOffer) return;
@@ -153,6 +179,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
       bp: p2p && Number.isInteger(m.bp) && m.bp >= 0 && m.bp < 64 ? m.bp : null, // 자전거 뒷자리
       py: p2p && typeof m.py === 'string' ? m.py.slice(0, 64) : null, // 파티 id(party.js)
       ra: +m.ra || 0, // 놀이기구 탄 시각(amuse.js 세션)
+      hs: p2p && Array.isArray(m.hs) && m.hs.length === 4 ? m.hs.map((v) => Math.max(0, Math.min(1, +v || 0))) : null, // 사우나 [열기, 냉기, 거품, 샤워 중]
       bu: p2p && Array.isArray(m.bu) && m.bu.length === 4 && m.bu.every((v) => Number.isFinite(+v)) ? m.bu.map(Number) : null, // 범퍼카 [번호, x, z, ry](bumper.js 로컬)
       cc: p2p ? (m.cc && typeof m.cc === 'object' ? { b: String(m.cc.b || ''), on: !!m.cc.on } : null) : r.cc || null, // 콘서트 공연 중(P2P 로만)
       via: p2p ? via || 'p2p' : 'presence',
@@ -160,10 +187,12 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (p2p) addSample(r, r.at, +m.ts); else r.buf = null;
     remote.set(uid, r);
   }
+  const live = liveTracker();
   function setRows(list) {
     rows = list;
     const now = Date.now();
-    const fresh = list.filter((r) => r.id !== me.uid && now - (r.ts || 0) < FRESH_MS);
+    const alive = live(list, now);
+    const fresh = list.filter((r) => r.id !== me.uid && alive(r));
     for (const r of fresh) {
       onState(r.id, r, false);
       const p = peers.get(r.id);
@@ -212,7 +241,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   const tx = setInterval(() => {
     const s = getState();
     if (!s.fast && tick++ % 2) return;
-    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}), ...(s.ra ? { ra: s.ra } : {}), ...(s.bu ? { bu: s.bu.map((v) => Math.round(v * 100) / 100) } : {}) };
+    const m = { ts: 0, x: round(s.x), y: round(s.y), z: round(s.z), ry: round(s.ry), sit: s.sit || null, hit: s.hit || 0, mv: s.moving ? 1 : 0, lvl: Math.round(level * 20) / 20, pz: s.pose || null, hd: s.hand || 1, sw: s.swing || 0, pt: Math.round((s.pitch || 0) * 20) / 20, wt: Math.round((s.wet || 0) * 10) / 10, sk: s.shake || 0, lk: me.look || null, cc: s.cc || null, ...(s.iv ? { iv: 1 } : {}), ...(s.sa != null ? { sa: s.sa, sv: s.sv || 0 } : {}), ...(s.bk != null ? { bk: s.bk, bc: s.bc, ln: s.ln } : {}), ...(s.bp != null ? { bp: s.bp, ln: s.ln } : {}), ...(s.py ? { py: s.py } : {}), ...(s.ra ? { ra: s.ra } : {}), ...(s.bu ? { bu: s.bu.map((v) => Math.round(v * 100) / 100) } : {}), ...(s.hs ? { hs: s.hs } : {}) };
     let j = JSON.stringify(m), now = Date.now();
     if (j === lastSent && now - lastAt < 1000) return;
     lastSent = j; lastAt = now;
@@ -224,7 +253,7 @@ export function createNet({ store, getState, onChange, onMessage }) {
   // ── 마이크 + 목소리 크기(내 것, 그리고 받은 다른 사람들 것) ──
   // AudioContext 는 사용자 동작 안에서 만들고 깨워야 한다(Safari·iOS 는 await 뒤에 만들면 멈춘 채라 크기가 늘 0)
   function ctx() {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; try { actx = new AC({ sampleRate: 48000, latencyHint: 'interactive' }); } catch { actx = new AC(); } } // 48kHz: 마이크·Opus 와 같은 빠르기라 다시 샘플링하지 않음
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     return actx;
   }
@@ -260,11 +289,25 @@ export function createNet({ store, getState, onChange, onMessage }) {
   // 보내는 목소리 처리(공연 중이 아닐 때): 고역 통과 90Hz(웅웅·책상 울림) → 부드러운 게이트(voice-worklet.js, 잡음 줄이기 단계)
   //   → 컴프레서(작은 말·큰 말 크기 맞춤) → 보정 → 리미터(찢어짐 방지). 단계 nr: 0 끄기(게이트 없음) · 1 보통(-10dB) · 2 강하게(-20dB)
   let wkLoaded = null, vc = null;
-  const NR = [null, { floorDb: -9, openDb: 4, closeDb: 2.5, holdS: 0.45, loud: -36 }, { floorDb: -18, openDb: 6, closeDb: 3.5, holdS: 0.35, loud: -32 }];
-  async function voiceChain(c, src) {
+  const NR = [null, { floorDb: -12, openDb: 4, closeDb: 2.5, holdS: 0.45, loud: -36 }, { floorDb: -26, openDb: 6, closeDb: 3.5, holdS: 0.35, loud: -32 }];
+  // RNNoise(신경망 잡음 제거, Jitsi 등이 쓰는 것, vendor/rnnoise): 키보드·팬·에어컨·길거리 소리를 말소리와 갈라 지운다. 48kHz 에서만.
+  //  켜지면 브라우저 잡음 억제는 끈다(둘을 겹치면 목소리가 물먹은 듯 뭉개짐)
+  let rnP = null;
+  const simdOK = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } };
+  function prepRn(c) {
+    if (!c || c.sampleRate !== 48000 || !c.audioWorklet || typeof WebAssembly === 'undefined') return Promise.resolve(null);
+    return (rnP ||= Promise.all([
+      fetch(new URL(`../vendor/rnnoise/${simdOK() ? 'rnnoise_simd' : 'rnnoise'}.wasm`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)),
+      c.audioWorklet.addModule(new URL('../vendor/rnnoise/workletProcessor.js', import.meta.url).href),
+    ]).then(([b]) => b).catch((e) => { console.warn('rnnoise', e); return null; }));
+  }
+  async function voiceChain(c, src, rnBin) {
     const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = 0.7;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -26; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
-    const mk = c.createGain(); mk.gain.value = 1.5;
+    // 브라우저 자동 크기(AGC)가 이미 크기를 맞추므로 컴프레서는 살짝만(세게 누르면 숨소리·잡음까지 끌어올려 펌핑)
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 10; comp.ratio.value = 2.2; comp.attack.value = 0.005; comp.release.value = 0.25;
+    const mk = c.createGain(); mk.gain.value = 1.25;
+    let rn = null;
+    if (rnBin) { try { rn = new AudioWorkletNode(c, '@sapphi-red/web-noise-suppressor/rnnoise', { processorOptions: { maxChannels: 1, wasmBinary: rnBin.slice(0) }, channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] }); } catch (e) { console.warn('rnnoise node', e); rn = null; } }
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
     let gate = null;
     if (NR[nr] && c.audioWorklet) {
@@ -273,14 +316,14 @@ export function createNet({ store, getState, onChange, onMessage }) {
         gate.port.onmessage = (e) => { if (vc) vc.st = e.data; };
       } catch (e) { console.warn('voice gate', e); wkLoaded = null; gate = null; }
     }
-    src.connect(hp); let t = hp; if (gate) { hp.connect(gate); t = gate; }
+    src.connect(hp); let t = hp; if (rn) { hp.connect(rn); t = rn; } if (gate) { t.connect(gate); t = gate; }
     t.connect(comp); comp.connect(mk); mk.connect(lim);
-    vc = { hp, gate, comp, mk, lim, st: null };
+    vc = { hp, rn, gate, comp, mk, lim, st: null };
     return lim;
   }
   function dropMic() {
     if (!mic) return;
-    if (vc) { for (const k of ['hp', 'gate', 'comp', 'mk', 'lim']) try { vc[k] && vc[k].disconnect(); } catch {} vc = null; }
+    if (vc) { for (const k of ['hp', 'rn', 'gate', 'comp', 'mk', 'lim']) try { vc[k] && vc[k].disconnect(); } catch {} try { vc.rn && vc.rn.port.postMessage('destroy'); } catch {} vc = null; }
     for (const t of mic.getTracks()) t.stop();
     try { micSrc && micSrc.disconnect(); } catch {}
     mic = null; micAn = null; micSrc = null;
@@ -299,7 +342,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
       // 공연 중에는 노래가 뭉개지지 않게 잡음 억제·자동 크기를 끈다(울림 제거는 그대로)
       // Listen(내 목소리를 내 스피커로 들음) 중에는 울림 제거도 끈다: 켜 두면 들리는 내 목소리를 지우려다 끊긴다
       // 평소: 브라우저 울림 제거 + 자동 크기 + (잡음 줄이기 '끄기'가 아니면) 브라우저 잡음 억제, 모노 48kHz
-      const base = { echoCancellation: stageOn ? stageEC : true, noiseSuppression: !stageOn && nr > 0, autoGainControl: !stageOn, channelCount: 1, sampleRate: 48000 };
+      const rnBin = !stageOn && nr > 0 ? await prepRn(ctx()) : null;
+      const base = { echoCancellation: stageOn ? stageEC : true, noiseSuppression: !stageOn && nr > 0 && !rnBin, autoGainControl: !stageOn, channelCount: 1, sampleRate: 48000 };
       const audio = { ...base, ...(micId ? { deviceId: { exact: micId } } : {}) };
       try { mic = await navigator.mediaDevices.getUserMedia({ audio }); }
       catch {
@@ -309,10 +353,12 @@ export function createNet({ store, getState, onChange, onMessage }) {
       try {
         const c = ctx(); ensureDest(); micSrc = c.createMediaStreamSource(mic);
         micAn = c.createAnalyser(); micAn.fftSize = 512;
-        const tail = stageOn ? micSrc : await voiceChain(c, micSrc);
+        const tail = stageOn ? micSrc : await voiceChain(c, micSrc, rnBin);
         tail.connect(micAn); tail.connect(micGain); wire();
       } catch { micGain = null; micDest = null; }
     }
+    // 끌 때는 마이크 캡처를 아예 닫는다: 열어 두면(트랙만 끈 채) 휴대폰이 '통화 중' 소리 모드로 남아 볼륨 버튼이 통화 볼륨이 된다
+    if (!on && mic) dropMic();
     micOn = !!on && !!mic;
     updateSend();
     return micOn;

@@ -1,0 +1,54 @@
+<div class="mw-content-ltr mw-parser-output" lang="ko" dir="ltr"><div class="ws-noexport"><style data-mw-deduplicate="TemplateStyles:r459888">.mw-parser-output .wst-header .wst-header-mainblock{border:1px solid var(--border-color-success,#ACA);background-color:var(--background-color-success-subtle,#E6F2E6);color:var(--color-base,#202122)}.mw-parser-output .wst-header .wst-header-notes{border-bottom:1px solid var(--border-color-notice,#A0A0A0);background-color:var(--background-color-neutral-subtle,#FAFAFF);color:var(--color-base,#202122)}.mw-parser-output .wst-header #header-title-text{font-weight:bold}.mw-parser-output .wst-header #ws-data{display:none}.mw-parser-output .wst-header #ws-data.ws-data-show{display:block}</style></div><style data-mw-deduplicate="TemplateStyles:r396155">.mw-parser-output .wst-header-mainblock{margin:4px auto 4px auto;padding:0 3px;display:flex;align-items:center}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{display:flex;flex:1 4 100%;min-width:min-content;align-items:center;font-size:.9em}.mw-parser-output .wst-header-nav-empty{visibility:hidden}.mw-parser-output .wst-header-back{justify-content:flex-start;text-align:left}.mw-parser-output .wst-header-central-cell{flex:4 1 100%;max-width:max-content;text-align:center}.mw-parser-output .wst-header-forward{justify-content:flex-end;text-align:right}@media(max-width:768px){.mw-parser-output .wst-header-mainblock{flex-wrap:wrap}.mw-parser-output .wst-header-central-cell{flex:0 0 100%;order:-2;width:auto}.mw-parser-output .wst-header-back,.mw-parser-output .wst-header-forward{width:auto}}.mw-parser-output .wst-header-notes{display:inline-block;border-collapse:collapse;border-spacing:0;empty-cells:hide;font-size:.9em;line-height:1.4;margin:0 auto 4px auto;width:100%}.mw-parser-output .wst-header-left{float:left}</style><div class="ws-header wst-header-structure wst-unknown wst-header ws-header ws-noexport noprint dynlayout-exempt"><div class="wst-header-mainblock wst-unknown-mainblock headertemplate"><div class="wst-header-back searchaux wst-unknown-back"><div class="wst-header-back-arrow">←</div><div class="wst-header-back-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/20" title="칠칠단의 비밀/20">20</a></div></div><div class="wst-header-central-cell wst-unknown-central-cell"><span class="wst-header-title wst-unknown-title"><span id="header-title-text">칠칠단의 비밀</span><br id="header-title-break"><div class="header-section-text">21. 이상한 암호</div><span class="contributor-text">저자:&nbsp;<span class="vcard" id="header-author-text"><span class="fn"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></span></span></span></div><div class="wst-header-forward searchaux wst-unknown-forward"><div class="wst-header-forward-link"><a href="//ko.wikisource.org/wiki/%EC%B9%A0%EC%B9%A0%EB%8B%A8%EC%9D%98_%EB%B9%84%EB%B0%80/22" title="칠칠단의 비밀/22">22</a></div><div class="wst-header-forward-arrow">→</div></div></div><div class="ws-noexport" id="ws-data" style="speak:none"><span id="ws-article-id">72344</span><span id="ws-title">칠칠단의 비밀 — 21. 이상한 암호</span><span id="ws-author"><a href="//ko.wikisource.org/wiki/%EC%A0%80%EC%9E%90:%EB%B0%A9%EC%A0%95%ED%99%98" title="저자:방정환">방정환</a></span></div></div>
+<p>21. 이상한 암호
+</p><p>캄캄한 거리로 골목을 몇 번인지 꺾어서, 절름발이는 어느 창고같이 생긴 이층집 문 앞에 우뚝 섰습니다. 붉은 벽돌로 모양 없이 튼튼하게만 지은 집. 어두운 밤이라서 그 무거운 문이 마치 감옥문 같이 보였습니다.
+</p><p>뒤에 따라가던 두 사람은 냉큼 길가 어두운 구석으로 기어들어 숨어서 그의 동작을 노려보고 있었습니다.
+</p><p>절름발이가 거기 서서 전후 좌우를 휘휘 둘러보더니, 아무도 보는 이가 없는 줄 알고 안심한 듯이 문 앞에 바싹 들어서자, 대문은 안으로부터 열리고 그 안에서 한 사람이 내다보고 무어라 쑤군쑤군하는 것 같더니, 절름발이도 안으로 쑥 들어가고 무거운 문은 다시 굳게 닫혔습니다.
+</p><p>“저놈의 집이 까닭이 있는 집인 모양이군!”
+</p><p>하면서, 두 사람은 어두운 구석에서 뛰어나와 그 이상한 벽돌집을 두루 살피기 시작하였습니다.
+</p><p>대문 앞에까지 바싹 가서 성냥불이라도 켜 들고 문패며 번지수를 조사하고 싶었으나, 그놈의 대문 한 겹 안쪽에 어떤 놈이 문지기 노릇을 하고 앉은 모양이니, 신발 소리를 내거나 성냥 긋는 소리를 내기만 하면 당장 뛰어나오겠으므로 그러지는 못하고 그 집 옆에 골목이 있는 것과 뒤로는 야트막한 중국집과 맞붙어 있는 것과 골목으로는 높은 담이 싸여 있는 것만을 조사하였습니다.
+</p><p>“이크, 또 와요. 또 한 놈이 오니 들어서요.”
+</p><p>기호가 속살거리는 소리에 상호도 그 옆 골목 모퉁이에 몸을 숨기고 서서 보니, 과연 양복 위에 외투 입은 한 놈이 그 집의 대문 앞에 우뚝 섰습니다. 여기는 바로 그 집 벽 밑이라 아까보다는 훨씬 가까워서 그 놈의 손짓 하나 말소리 하나도 빼놓지 않고 듣고 보구 할 수가 있었습니다.
+</p><p>놈은 대문의 손잡이 위를 손등으로‘똑똑똑똑똑똑똑’ 천천히 꼭 일곱 번을 때렸습니다. 그러니까 아까처럼 안으로부터 문이 열리고 한 놈이 고개를 쑥 내미는데, 그때 안으로부터 희미 하나마 등불 빛도 비쳐 나왔습니다. 외투 입고 온 놈은 이번에는 왼편 손을 주먹 쥐어 쑥 내밀더니, 오른편 손의 둘째손가락과 가운데손가락과 문을 내밀어 왼편 주먹에 두 번 들었다 놓았다 하였습니다. 그러니까 내다보던 놈은 대문을 더 활짝 열고, 그놈을 들여보내고, 다시 무겁게 닫혀 버렸습니다.
+</p><p>“자세히 보았소? 대문을 일곱 번 두들기고 왼손 주먹에 바른손 두 손가락을 두 번 내민 것이 분명하지요?”
+</p><p>“분명히 그랬소. 아마 그것이 그놈들의 암호인 모양이오.”
+</p><p>“그러면, 그게 무슨 의미일까?”
+</p><p>“어쨌든 암호까지 있는 것을 보면, 무슨 비밀이 있는 것은 분명한 모양이오.”
+</p><p>“그야 물론이지요.”
+</p><p>무서운 집 어두운 담 밑에서 가슴을 울렁거리면서 소곤소곤 이야기 할 때, 또 그 집문 앞에 와서 손잡이의 위를 똑똑똑 때리는 사람이 있어서, 두 사람은 숨을 죽이고 눈과 귀를 기울였습니다.
+</p><p>이번에 온 것은 일본 옷 입은 여자 한 사람, 중국 옷 입은 남자 한 사람이었습니다. 문이 열리고 안에서 문지기의 얼굴이 쑥 나오더니 여자를 보고 머리를 굽혀 인사하는 모양이었습니다. 그러나 여자와 남자와는 역시 각각 왼손을 주먹 쥐어 내밀고, 오른손 두 손가락을 그 위에 두 번 내밀어 보이고 쑥 들어갔습니다.
+</p><p>그것을 보면 아는 사람이거나 모르는 사람이거나, 으레 그렇게 하고야 들어가는 엄중한 규칙인 것이 분명하였습니다. 곡마단 단장과 그 부하들의 비밀! 그것은 대체 무슨 비밀이며, 왼손 주먹에 바른손 두 손가락은 무슨 의미일까?
+</p><p>사람은 가슴을 울렁거리면서도 그곳을 떠나지 않고 서서 궁리궁리하였습니다.
+</p><p>어쨌든지 그놈들이 단순한 곡마단 패가 아니고 이곳에 그들의 나쁜 패가 더 많이 있어서 모두 연락해 가지고 있는 것을 보면 결단코 허투루 볼 패는 아니고 무슨 무서운 비밀한 계획이 있는 것이 분명하였습니다.
+</p>
+<!-- 
+NewPP limit report
+Parsed by mw‐web.codfw.main‐55bb7d894f‐58lv8
+Cached time: 20261125072448
+Cache expiry: 2592000
+Reduced expiry: false
+Complications: [vary‐page‐id]
+CPU time usage: 0.049 seconds
+Real time usage: 0.066 seconds
+Preprocessor visited node count: 25/1000000
+Revision size: 4580/2097152 bytes
+Post‐expand include size: 2636/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 3/100
+Expensive parser function count: 1/500
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1837/5000000 bytes
+Lua time usage: 0.034/10.000 seconds
+Lua memory usage: 983069/52428800 bytes
+Number of Wikibase entities loaded: 0/500
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%   60.210      1 틀:머리말
+100.00%   60.210      1 -total
+-->
+
+<!-- Render ID 4b8b6659-e8a1-11f1-b897-5b4d6f14b533 -->
+
+<!-- Saved in parser cache with key kowikisource:pcache:72344:|#|:idhash:canonical and timestamp 20261125072448 and revision id 340843. Rendering was triggered because: page_view
+ -->
+</div>

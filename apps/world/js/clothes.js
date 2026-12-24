@@ -5,6 +5,7 @@
 // 좌표는 Folk 기준(avatar.js 가 2배): 몸통 원기둥 y 0.06~0.44(반지름 0.16→0.1), 머리 중심 y 0.62·r 0.21, 손 = 팔 회전축 + (±0.035, -0.15, 0.07).
 import * as THREE from 'three';
 import { len3, smin, smax, ss, mesh } from './sdf.js';
+import { cachedGeo } from './geocache.js';
 
 export const rAt = (y) => 0.16 - ((y - 0.06) / 0.38) * 0.06; // 몸통 반지름(높이 y)
 const PX = 0.11, PY = 0.4; // 팔 회전축
@@ -85,7 +86,8 @@ float knitH(vec3 p) {
 
 // ── 만든 기하는 한 번만(사람이 많아도 같이 쓴다) ──
 const GEO = new Map();
-const keep = (k, make) => { let g = GEO.get(k); if (!g) { g = make(); g.userData.shared = true; GEO.set(k, g); } return g; };
+const keep = (k, make) => { let g = GEO.get(k); if (!g) { g = cachedGeo('c:' + k, make); // 다음 방문엔 브라우저 저장본(geocache.js)
+ g.userData.shared = true; GEO.set(k, g); } return g; };
 const BOX = [-0.25, 0.0, -0.24, 0.25, 0.56, 0.24];
 
 // ── 상의 ──

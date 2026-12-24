@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Light World</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Poppins:wght@400;500&family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="wae/wae.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5; font-family: Inter, "Asta Sans", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
+  #stage { position: fixed; inset: 0; display: block; }
+  /* 왼쪽 아래 채팅창(배경 없음, 줄이 늘면 위로 자람) */
+  #chat { position: fixed; left: 26px; bottom: 18px; width: 336px; max-height: 300px; box-sizing: border-box; padding: 18px 24px; border-radius: 26px; background: transparent; color: #333; display: flex; flex-direction: column; z-index: 10; cursor: text; }
+  #chat { transition: opacity .25s; }
+  #chat.under:not(.open) { opacity: .28; }
+  #chat.empty:not(.open) { display: none; } /* 채팅이 없으면 창도 없음 */
+  #chat .chat-log { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 17px; line-height: 1.35; scrollbar-width: none; word-break: break-word; }
+  #chat .chat-log::-webkit-scrollbar { display: none; }
+  /* 배경 없이 글자만: 진한 회색 글자 + 흰 테두리 빛(점·점선 위에서도 읽히게) */
+  #chat .msg { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 1px 2px rgba(255,255,255,.9); }
+  #chat .msg b { color: #111; }
+  #chat .msg b { font-weight: 500; }
+  #chat .msg.sys { color: #888; font-size: 14px; }
+  #chat form { display: none; margin: 12px 0 0; }
+  #chat.empty form { margin: 0; }
+  #chat.open form { display: block; }
+  #chat input { width: 100%; box-sizing: border-box; height: 38px; border: 0; border-radius: 19px; padding: 0 14px; background: rgba(255,255,255,.95); box-shadow: 0 2px 10px rgba(0,0,0,.12); color: #111; font: 500 15px Inter, "Asta Sans", sans-serif; outline: none; -webkit-user-select: text; user-select: text; }
+  /* 왼쪽 위 접속자 목록 */
+  #people { position: fixed; left: 18px; top: 16px; z-index: 11; min-width: 150px; max-width: 230px; max-height: 46vh; overflow-y: auto; padding: 10px 14px 10px; border-radius: 18px; background: rgba(255,255,255,.82); box-shadow: 0 3px 14px rgba(0,0,0,.1); font: 500 14px Inter, "Asta Sans", sans-serif; color: #333; cursor: pointer; scrollbar-width: none; }
+  #people[hidden] { display: none; }
+  #people .pp-h { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; color: #111; margin-bottom: 6px; }
+  #people .pp-h i { width: 8px; height: 8px; border-radius: 50%; background: #2fbf5b; box-shadow: 0 0 0 3px rgba(47,191,91,.18); }
+  #people .pp-r { display: flex; align-items: center; gap: 8px; padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #people .pp-r.me { font-weight: 700; color: #111; }
+  #people .pp-f { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 30%, #dcdcdc 100%); box-shadow: 0 1px 3px rgba(0,0,0,.25); position: relative; }
+  #people .pp-f::before, #people .pp-f::after { content: ''; position: absolute; top: 6px; width: 3px; height: 3px; border-radius: 50%; background: #111; }
+  #people .pp-f::before { left: 4px; } #people .pp-f::after { right: 4px; }
+  #people .pp-more { color: #999; font-size: 12px; padding-top: 2px; }
+  /* 이모트·댄스 휠: 흰 팔각형 */
+  #wheel { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; }
+  #wheel[hidden] { display: none; }
+  #wheel .wh-oct { position: relative; width: 330px; height: 330px; background: rgba(255,255,255,.94); clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); display: grid; place-items: center; filter: drop-shadow(0 6px 18px rgba(0,0,0,.15)); }
+  #wheel .wh-t { font: 800 15px Montserrat, Inter, sans-serif; color: #111; }
+  #wheel button { position: absolute; left: 50%; top: 50%; width: 84px; height: 52px; margin: -26px 0 0 -42px; border: 0; border-radius: 14px; background: #f3f3f3; color: #222; font: 600 13px Inter, "Asta Sans", sans-serif; cursor: pointer; display: grid; place-items: center; line-height: 1.15; }
+  #wheel button:hover { background: #111; color: #fff; }
+  #wheel button b { font-size: 11px; color: #999; display: block; }
+  /* 지도: 작은 미니맵(오른쪽 아래) / 큰 지도(가운데) */
+  #mini { position: fixed; right: 18px; bottom: 96px; width: 180px; height: 180px; z-index: 9; border-radius: 50%; box-shadow: 0 4px 16px rgba(0,0,0,.18); cursor: pointer; }
+  #mini[hidden] { display: none; }
+  #mini.big { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(78vmin, 640px); height: min(78vmin, 640px); z-index: 25; }
+  @media (pointer: fine) { #mini:not(.big) { bottom: 22px; } }
+  /* 오른쪽 위 버튼 */
+  #top { position: fixed; top: 6px; right: 8px; display: flex; gap: 10px; z-index: 10; align-items: center; }
+  .rb { width: 50px; height: 50px; border-radius: 50%; border: 0; padding: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; color: #b5b5b5; }
+  .rb svg { width: 24px; height: 24px; }
+  .rb:hover { color: #888; }
+  #mic.on { color: #111; }
+  #chatBtn { display: none; } /* 휴대폰: 채팅이 없으면 창이 없어서 여는 버튼 */
+  @media (pointer: coarse) { #chatBtn { display: grid; } }
+  #mic.busy { opacity: .6; }
+  /* 휴대폰: 오른쪽 아래 앉기 버튼(PC 는 Shift) */
+  #sitBtn { display: none; position: fixed; right: 18px; bottom: 22px; z-index: 10; width: 60px; height: 60px; color: #555; font: 700 13px Inter, sans-serif; }
+  #jumpBtn { display: none; position: fixed; right: 90px; bottom: 22px; z-index: 10; width: 60px; height: 60px; color: #555; font: 700 13px Inter, sans-serif; }
+  @media (pointer: coarse) { #sitBtn, #jumpBtn { display: grid; } }
+  #mic .off { display: block; } #mic .onI { display: none; }
+  #mic.on .off { display: none; } #mic.on .onI { display: block; }
+  #account { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); }
+  #account:empty { display: none; }
+  #account .w-avatar { width: 40px; height: 40px; border: 0; }
+  #account.guest .w-menu [data-signout] { display: none; }
+  /* 입장 카드 */
+  #lobby { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(245,245,245,.6); }
+  #lobby[hidden] { display: none; }
+  #lobby .card { width: min(340px, calc(100vw - 40px)); background: #fff; border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,.1); padding: 28px 24px 22px; text-align: center; box-sizing: border-box; }
+  #lobby .ttl { font: 900 24px Montserrat, Inter, sans-serif; letter-spacing: .02em; }
+  #lobby .ttl span { display: inline-block; margin-left: 6px; padding: 2px 12px 2px 10px; background: #9e9e9e; color: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+  #lobby input { width: 100%; box-sizing: border-box; height: 46px; margin: 20px 0 12px; border: 1px solid #e2e2e2; border-radius: 23px; padding: 0 18px; font: 500 16px Inter, "Asta Sans", sans-serif; text-align: center; outline: none; -webkit-user-select: text; user-select: text; }
+  #lobby input:focus { border-color: #bbb; }
+  #lobby .row { display: flex; gap: 10px; }
+  #lobby button { height: 46px; border-radius: 23px; font: 600 15px Inter, sans-serif; cursor: pointer; }
+  #lbMic { flex: 0 0 110px; border: 1px solid #e2e2e2; background: #fff; color: #999; }
+  #lbMic.on { color: #111; border-color: #bbb; }
+  #lbGo { flex: 1; border: 0; background: #111; color: #fff; }
+  #lobby .keys { margin-top: 16px; font-size: 13px; color: #999; line-height: 1.6; }
+  #lobby .card.shake { animation: shake .35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @media (max-width: 560px) {
+    #chat { left: 10px; bottom: 96px; width: calc(100vw - 120px); max-height: 150px; padding: 12px 16px; border-radius: 20px; }
+    #people { left: 10px; top: 10px; min-width: 0; max-width: 150px; padding: 8px 11px; font-size: 12px; }
+    #mini:not(.big) { width: 128px; height: 128px; bottom: 96px; right: 12px; }
+    #wheel .wh-oct { transform: scale(.86); }
+    #chat .chat-log { font-size: 14px; gap: 6px; }
+    .rb, #account { width: 40px; height: 40px; } #account .w-avatar { width: 32px; height: 32px; }
+    #top { gap: 6px; top: 10px; max-width: 200px; flex-wrap: wrap; justify-content: flex-end; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="people" hidden></div>
+<canvas id="mini" hidden></canvas>
+<div id="wheel" hidden></div>
+<div id="chat" class="empty">
+  <div class="chat-log"></div>
+  <form autocomplete="off"><input maxlength="300" placeholder="Message" enterkeyhint="send"></form>
+</div>
+<div id="top">
+  <button class="rb" id="mic" title="Mic (M)" aria-label="Mic">
+    <svg class="onI" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 3l16 18"/></svg>
+  </button>
+  <button class="rb" id="chatBtn" title="Chat (Enter)" aria-label="Chat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>
+  </button>
+  <button class="rb" id="emoBtn" title="Emote (E)" aria-label="Emote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.1 2 3.5 2s2.5-.7 3.5-2"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
+  <button class="rb" id="danceBtn" title="Dance (R)" aria-label="Dance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button>
+  <button class="rb" id="mapBtn" title="Map (N)" aria-label="Map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
+  <button class="rb" id="fs" title="Fullscreen (F)" aria-label="Fullscreen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+  </button>
+  <div id="account"></div>
+</div>
+<button class="rb" id="sitBtn" title="Sit (Shift)" aria-label="Sit">Sit</button>
+<button class="rb" id="jumpBtn" title="Jump (Space)" aria-label="Jump">Jump</button>
+<div id="lobby" hidden>
+  <div class="card">
+    <div class="ttl">LIGHT<span>WORLD</span></div>
+    <input id="lbName" maxlength="16" placeholder="이름 입력" autocomplete="off">
+    <div class="row"><button id="lbMic" type="button">Mic on</button><button id="lbGo" type="button">Enter</button></div>
+    <div class="keys">WASD 이동 · Space 점프 · Shift 앉기·타기·먹기 · 클릭 줍기·던지기·쓰다듬기·나무 치기<br>E 이모트 · R 댄스 · N 지도 · Enter 채팅 · M 마이크 · F 전체화면</div>
+  </div>
+</div>
+<script type="module">
+// iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+// WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 lightworld_* 컬렉션(firebase/firestore.rules 의 lightworld 구역).
+// 로그인 안 했으면 손님(auth 서버 /api/guest 의 guest_* 커스텀 토큰, 안 되면 익명 로그인)으로 이름만 쳐서 입장.
+// *.eunupark.com 이 아닌 호스트(개발)는 같은 브라우저 탭끼리만 공유하는 데모(js/store-local.js).
+// apps/world/index.html 의 부팅을 옮긴 것.
+import { createGate, mountProfile } from './wae/wae-shell.js';
+const AUTH = 'https://auth.eunupark.com';
+const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
+const mainMod = import('./js/main.js');
+const PROFILE_KEY = 'wae_sso_profile';
+const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); } catch { return null; } };
+const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
+const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+let sso = null;
+const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
+async function guestSignIn(A, auth) {
+  try {
+    const r = await fetch(`${AUTH}/api/guest`, { method: 'POST' });
+    if (r.ok) { const j = await r.json(); if (j.customToken) { await A.signInWithCustomToken(auth, j.customToken); return; } }
+  } catch (e) { console.warn('lightworld: guest token', e); }
+  try { await A.signInAnonymously(auth); } catch (e) { console.warn('lightworld: anonymous sign-in', e?.code || e); }
+}
+const gate = createGate({ name: 'Light World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+
+function offline(why) {
+  gate.hide();
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+  d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
+    <div style="font:900 22px Montserrat,Inter,sans-serif">LIGHT WORLD</div>
+    <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+    <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button><p class="why" style="margin:12px 0 0;font-size:11px;line-height:1.4;color:#aaa;word-break:break-all"></p></div>`;
+  d.querySelector('.why').textContent = why || ''; // 무엇이 실패했는지(원인 찾기용)
+  d.querySelector('button').onclick = () => location.reload();
+  document.body.appendChild(d);
+}
+async function startLocal() {
+  const [{ start }, { localStore }] = await Promise.all([mainMod, import('./js/store-local.js')]);
+  const q = new URLSearchParams(location.search);
+  let uid = sessionStorage.getItem('lightworld:uid');
+  if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('lightworld:uid', uid); }
+  const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
+  mountProfile(document.getElementById('account'), { user: { name }, onSignOut: () => location.reload() });
+  start(localStore({ uid, name, handle: handleOf(null, name), photo: '', guest: !q.get('name') }));
+}
+
+async function boot(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.14.1';
+  const [{ initializeApp }, A, F] = await Promise.all([import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)]);
+  const app = initializeApp(cfg);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  await auth.authStateReady(); // 저장된 로그인 복원이 끝난 뒤에 세션과 비교
+  let s;
+  try { s = await sso.fetchSession(AUTH); } catch { s = { user: null, error: true }; }
+  let profile;
+  if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
+  else {
+    profile = s.user || null; saveP(profile);
+    if (!s.user) { if (auth.currentUser && !isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {}); }
+    else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
+  }
+  if (!auth.currentUser && !s.blocked) await guestSignIn(A, auth);
+  const u = auth.currentUser;
+  if (!u) { gate.login(); return; }
+  const guest = isGuest(u);
+  const p = !guest && profile && profile.uid === u.uid ? profile : {};
+  const name = guest ? (localStorage.getItem('lw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
+    : u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
+  const me = { uid: u.uid, name, handle: guest ? 'guest' : handleOf(u.email || p.email, name), photo: guest ? '' : u.photoURL || p.picture || '', email: guest ? '' : u.email || p.email || '', guest };
+  const acct = document.getElementById('account');
+  acct.classList.toggle('guest', guest);
+  mountProfile(acct, {
+    user: { name: me.name, picture: me.photo },
+    items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
+    onSignOut: async () => {
+      try { await sso.logout({ authOrigin: AUTH }); } catch {}
+      saveP(null); await A.signOut(auth).catch(() => {});
+      location.reload();
+    },
+  });
+  gate.hide();
+  const [{ start }, { fireStore }] = await Promise.all([mainMod, import('./js/store-fire.js')]);
+  const rt = { app, base, url: cfg.databaseURL || `https://${cfg.projectId}-default-rtdb.firebaseio.com` };
+  start(fireStore(F, db, me, rt));
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    let t; try { t = await sso.fetchSession(AUTH); } catch { return; }
+    if (t.error) return;
+    if ((t.user?.uid ?? null) !== (auth.currentUser?.uid ?? null)) location.reload();
+  });
+}
+
+if (!ssoHost) { gate.hide(); startLocal(); }
+else {
+  let cfg = null, why = '';
+  for (let i = 0; i < 5 && !cfg; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 700 * i));
+    try {
+      if (!sso) sso = await import(`${AUTH}/client.js${i ? '?r=' + i : ''}`);
+      const r = await fetch(`${AUTH}/api/config`, { cache: 'no-store' });
+      if (r.ok) cfg = await r.json(); else why = `config ${r.status}`;
+    } catch (e) { console.warn('lightworld: config', i, e); why = `${sso ? 'config' : 'client.js'}: ${e?.message || e}`; }
+  }
+  if (!cfg) { offline(why); }
+  else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+</script>
+</body>
+</html>

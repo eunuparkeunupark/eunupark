@@ -45,3 +45,14 @@ test('world relay: 그 밖의 경로는 막힘', async () => {
   await assertFails(set(ref(user('u1'), 'other/x'), 1))
   await assertFails(get(ref(user('u1'), 'other')))
 })
+
+test('lightworld relay: world_rt 와 같은 규칙(본인 칸·받는 사람만)', async () => {
+  await assertSucceeds(set(ref(user('u1'), 'lightworld_rt/s/u1'), { j: '{"x":1}', t: 1 }))
+  await assertFails(set(ref(user('u2'), 'lightworld_rt/s/u1'), { j: '{}', t: 1 }))
+  await assertFails(get(ref(anon(), 'lightworld_rt/s')))
+  const r = push(ref(user('u2'), 'lightworld_rt/m/u1'))
+  await assertSucceeds(set(r, { f: 'u2', j: '{}', t: 1 }))
+  await assertFails(set(push(ref(user('u2'), 'lightworld_rt/m/u1')), { f: 'u3', j: '{}', t: 1 }))
+  await assertFails(get(ref(user('u2'), 'lightworld_rt/m/u1')))
+  await assertSucceeds(get(ref(user('u1'), 'lightworld_rt/m/u1')))
+})

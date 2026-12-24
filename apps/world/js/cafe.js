@@ -3,7 +3,7 @@
 // 진열장·카운터 위 음료를 클릭하면 아래 장보기 목록(#cafeCart)에 담기고, 카운터 앞에서 Shift = 주문하기 → 바로 트레이가 손에.
 // 트레이를 든 채 테이블 의자에 앉으면 트레이가 테이블에 놓이고, 앉은 채 Shift 로 음식을 집어 들고 Shift 마다 든 채로 한 입(다 먹을 때까지 손에).
 // P2P {t:'cafe', it:[키…], b:[입수…], s:의자 id|null, e:먹는 칸|-1} — 바뀔 때 + 3초마다(늦게 온 사람도 보이게). 서버에 남기지 않는다.
-// 좌표: 건물 local(lx 오른쪽(들어가며 볼 때)·lz 안쪽이 -), 세계 = toW(lx, lz). room 그룹이 이미 π 돌아 있어 local 그대로 붙인다.
+// 좌표: 건물 local(lx 오른쪽(들어가며 볼 때)·lz 안쪽이 -), 세계 = toW(lx, lz). room 그룹이 이미 돌아 있어(북쪽 줄 0) local 그대로 붙인다.
 import * as THREE from 'three';
 import { mk } from './gfx.js';
 
@@ -96,12 +96,12 @@ function makeTray(items) {
 // ── 실내(studio.js 가 부름): 테이블·의자·진열장·카운터·뒤 선반. 좌석·충돌·진열 위치를 돌려준다 ──
 export const CAFE = { tables: [-4.4, -8.8, -13.2].flatMap((z) => [-7.9, -4.75, -1.6, 1.55].map((x) => [x, z])), CX: 6.2, counter: [-5.6, -8.0], cas: [-8.2, -12.8] };
 const TAB_R = 0.56, STOOL = 0.95, TOP = 0.76;
-export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, mkAvatar }) {
+export function* cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, RY = Math.PI, mkAvatar }) {
   const out = { seats: [], colliders: [], rects: [], picks: [], trayAt: new Map(), staff: null, counter: null };
   const wood = M('#8a5a36', { rough: 0.55 }), dark = M('#4a2f1c', { rough: 0.6 }), seatM = M('#6e553a', { rough: 0.7 }), brass = M('#c9a45a', { rough: 0.35, metal: 0.7 });
   const shadeM = M('#3b2618', { rough: 0.45, metal: 0.3, side: THREE.DoubleSide }), bulbM = new THREE.MeshBasicMaterial({ color: '#ffc46b' }), cordM = M('#1e1410');
   // 테이블(둥근 상판·기둥·둥근 받침) + 등 없는 의자 둘 + 위 에디슨 전구
-  CAFE.tables.forEach(([cx, cz], ti) => {
+  for (const [ti, [cx, cz]] of CAFE.tables.entries()) {
     cyl(TAB_R, TAB_R, 0.045, wood, cx, TOP - 0.02, cz, inner, 32); cyl(TAB_R - 0.02, TAB_R - 0.05, 0.03, dark, cx, TOP - 0.055, cz, inner, 32);
     cyl(0.05, 0.06, TOP - 0.08, dark, cx, (TOP - 0.08) / 2 + 0.02, cz, inner, 12); cyl(0.26, 0.3, 0.04, dark, cx, 0.02, cz, inner, 24);
     cyl(0.006, 0.006, 1.6, cordM, cx, 5 - 0.8, cz, inner, 4); { const s = mk(new THREE.CylinderGeometry(0.05, 0.2, 0.18, 18, 1, true), shadeM); s.position.set(cx, 3.32, cz); inner.add(s); }
@@ -112,13 +112,14 @@ export function cafeInside(inner, { W, IW, bx, cyl, M, tex, toW, mkAvatar }) {
       for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + 0.3; const l = cyl(0.016, 0.02, 0.44, dark, lx + Math.cos(a) * 0.12, 0.21, lz + Math.sin(a) * 0.12, inner, 6); l.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12); }
       const ring = mk(new THREE.TorusGeometry(0.13, 0.008, 6, 20), brass); ring.rotation.x = Math.PI / 2; ring.position.set(lx, 0.17, lz); inner.add(ring);
       const id = `cf:${ti}:${si}`, w = toW(lx, lz);
-      out.seats.push({ id, x: w.x, z: w.z, ry: ry + Math.PI, out: -0.55, cafe: true });
+      out.seats.push({ id, x: w.x, z: w.z, ry: ry + RY, out: -0.55, cafe: true });
       const fx = Math.sin(ry), tw = toW(lx + fx * 0.76, lz); // 트레이: 의자에서 테이블 쪽 0.76m
-      out.trayAt.set(id, { x: tw.x, z: tw.z, y: TOP + 0.005, ry }); // 트레이 +z(앞)가 앉은 사람 쪽
+      out.trayAt.set(id, { x: tw.x, z: tw.z, y: TOP + 0.005, ry: ry + RY + Math.PI }); // 트레이 +z(앞)가 앉은 사람 쪽
       out.colliders.push({ x: w.x, z: w.z, r: 0.24, bench: true });
     }
     const tw = toW(cx, cz); out.colliders.push({ x: tw.x, z: tw.z, r: TAB_R - 0.04 });
-  });
+    yield;
+  }
   // 카운터 구역: 진열장(왼쪽, 안쪽) + 초록 카운터(오른쪽, 입구 쪽), 손님은 +lx 를 보고 선다
   const CX = CAFE.CX, DEP = 0.8, [c0, c1] = CAFE.counter, [s0, s1] = CAFE.cas;
   const green = M('#6aa84f', { rough: 0.6 }), top = M('#4a2f1c', { rough: 0.35 }), base = M('#6e553a', { rough: 0.6 }), frame = M('#9fc5e8', { rough: 0.3, metal: 0.4 });
@@ -294,7 +295,7 @@ export function createCafe({ scene, inside, net, me, P, camera, aimRay, handPos,
     staff.g.getWorldPosition(sw); const t = performance.now() / 1000;
     let best = null, bd = 9; for (const p of people()) { const d = Math.hypot(p.x - sw.x, p.z - sw.z); if (d < bd) { bd = d; best = p; } }
     // room 이 π 돌아 있음: 세계 방향 a → local = a - π
-    const want = best ? Math.atan2(best.x - sw.x, best.z - sw.z) - Math.PI : -Math.PI / 2;
+    const want = best ? Math.atan2(best.x - sw.x, best.z - sw.z) - (staff.g.parent?.rotation.y ?? Math.PI) : -Math.PI / 2; // room 회전만큼 빼서 local
     let dd = want - staff.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); staff.g.rotation.y += dd * Math.min(1, dt * 3);
     if (Math.hypot(P.x - sw.x, P.z - sw.z) < 5.5 && t > greetAt) { greetAt = t + 25; staffSay('어서 오세요! 진열장에서 골라 주세요'); }
     waveT = Math.max(0, waveT - dt);

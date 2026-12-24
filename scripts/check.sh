@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 저장소 검사. 푸시 전 hook(.claude/hooks/guard-git.sh)과 CI(.github/workflows/ci.yml)가 같이 쓴다.
 #   scripts/check.sh          빠른 검사: 인증 서버 테스트, 정적 JS 문법, (firebase/ 가 바뀌었으면) 규칙 테스트
-#   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, home, study) + SSO 브라우저 테스트
+#   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, pin, study) + SSO 브라우저 테스트
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -23,11 +23,13 @@ step "공통 디자인 복사본 (packages/wae-ui → apps)"
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 
 step "정적 JS 문법 (빌드 없는 앱들)"
-for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/video/grade.js apps/imageedit/grade.js packages/wae-ui/*.js; do
+for f in apps/auth/public/*.js apps/invest/public/*.js apps/connect/public/*.js apps/studio/video/grade.js apps/studio/photo/grade.js packages/wae-ui/*.js; do
   node --check --input-type=module < "$f" 2>/dev/null || { bad "문법 오류: $f"; continue; }
 done
 # ES 모듈은 --input-type=module 로(파일 경로로 주면 export 가 있는 파일의 문법 오류를 놓친다)
-for f in apps/video/js/*.js apps/music/js/*.js apps/imageedit/js/*.js apps/group/js/*.js apps/world/js/*.js apps/world/js/*/*.js; do node --check --input-type=module < "$f" 2>/dev/null || bad "문법 오류: $f"; done
+for f in apps/studio/video/js/*.js apps/studio/music/js/*.js apps/studio/photo/js/*.js apps/studio/house/js/*.js apps/group/js/*.js apps/chill/js/*.js apps/tbh/js/*.js apps/chill/js/*/*.js apps/world/js/*.js apps/world/js/*/*.js apps/lightworld/js/*.js; do node --check --input-type=module < "$f" 2>/dev/null || bad "문법 오류: $f"; done
+node apps/world/tools/make-preload.mjs --check >/dev/null 2>&1 || bad "apps/world/index.html modulepreload 목록이 최신이 아님: node apps/world/tools/make-preload.mjs"
+node apps/world/tools/bake-people.cjs --check >/dev/null 2>&1 || bad "apps/world/data/people.bin 이 옷·머리 소스보다 옛것: node apps/world/tools/bake-people.cjs"
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
 for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/connect/api/_lib/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"
@@ -44,7 +46,7 @@ if [ $FULL -eq 1 ] || echo "$changed" | grep -q '^firebase/'; then
 fi
 
 if [ $FULL -eq 1 ]; then
-  for app in hot home study; do
+  for app in hot pin study; do
     step "빌드: apps/$app"
     deps "apps/$app"
     if out=$(cd "apps/$app" && npm run build 2>&1); then ok "빌드 통과"; else bad "apps/$app 빌드 실패"; echo "$out" | tail -15; fi
@@ -54,7 +56,7 @@ fi
 if [ $FULL -eq 1 ]; then
   step "SSO 브라우저 테스트 (tests/sso, Playwright)"
   deps tests/sso
-  if out=$(node tests/sso/run.cjs 2>&1); then ok "$(echo "$out" | tail -1)"; else bad "SSO 브라우저 테스트 실패"; echo "$out" | grep -E '^(✗|    FAIL)' | head -30; echo "$out" | tail -1; fi
+  if out=$(node tests/sso/run.cjs 2>&1); then ok "$(echo "$out" | tail -1)"; else bad "SSO 브라우저 테스트 실패"; echo "$out" | grep -vE '^✓' | cut -c1-600 | head -60; fi
 fi
 
 echo

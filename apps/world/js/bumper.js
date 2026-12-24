@@ -36,11 +36,11 @@ function carModel(color) {
   return mergeGroup(g, 'live-bcar');
 }
 
-export function buildBumper(add, scene, cx, cz) {
+export function* buildBumper(add, scene, cx, cz) {
   const m = mats(), rects = [], colliders = [];
   const st = new THREE.Group(); st.position.set(cx, 0, cz); add(st);
   // 바닥: 짙은 남색 + 반짝이(작은 점), 링크 밖은 콘크리트 테두리
-  const floorT = tex(512, 512, (x, w, h) => { x.fillStyle = '#141c36'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { x.fillStyle = ['rgba(255,255,255,.55)', 'rgba(120,180,255,.6)', 'rgba(255,120,220,.5)'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6); } x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 2; for (let k = 0; k < w; k += 64) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, h); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(w, k); x.stroke(); } }, [4, 3]);
+  const floorT = tex(512, 512, (x, w, h) => { x.fillStyle = '#141c36'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { x.fillStyle = ['rgba(255,255,255,.55)', 'rgba(120,180,255,.6)', 'rgba(255,120,220,.5)'][i % 3]; x.fillRect(Math.random() * w, Math.random() * h, 1.6, 1.6); } x.strokeStyle = 'rgba(255,255,255,.05)'; x.lineWidth = 2; for (let k = 0; k < w; k += 64) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, h); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(w, k); x.stroke(); } }, [4, 3]); yield;
   st.add(put(mk(new THREE.BoxGeometry(BC_W * 2 + 3, 0.1, BC_D * 2 + 3), m.conc), { position: V(0, 0.05, 0) }));
   st.add(put(mk(new THREE.BoxGeometry(BC_W * 2, 0.04, BC_D * 2), M('#fff', { map: floorT, rough: 0.15, metal: 0.4 })), { position: V(0, 0.12, 0) }));
   // 고무 테두리(입구 서쪽 가운데만 비움)
@@ -50,37 +50,38 @@ export function buildBumper(add, scene, cx, cz) {
     const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(z1 - z0, x1 - x0);
     st.add(put(mk(new THREE.BoxGeometry(L + 0.5, 0.5, 0.5), rubber), { position: V((x0 + x1) / 2, 0.35, (z0 + z1) / 2), rotation: new THREE.Euler(0, -a, 0) }));
     st.add(put(mk(new THREE.BoxGeometry(L + 0.52, 0.08, 0.52), stripe), { position: V((x0 + x1) / 2, 0.52, (z0 + z1) / 2), rotation: new THREE.Euler(0, -a, 0) }));
-    const t = 0.3, xa = Math.min(x0, x1) - t, xb = Math.max(x0, x1) + t, za = Math.min(z0, z1) - t, zb = Math.max(z0, z1) + t;
+    const t = 0.3, xa = Math.min(x0, x1) - t, xb = Math.max(x0, x1) + t, za = Math.min(z0, z1) - t, zb = Math.max(z0, z1) + t; yield;
     rects.push({ x0: cx + xa, x1: cx + xb, z0: cz + za, z1: cz + zb });
-  }
+  } yield;
   // 철골 기둥 8개 + 지붕(빨강·흰 줄 테두리) + 천장 그물
   const roofY = 5.2, NY = 3.6;
-  for (const sx of [-1, -1 / 3, 1 / 3, 1]) for (const sz of [-1, 1]) { const x = sx * (BC_W + 1.1), z = sz * (BC_D + 1.1); st.add(put(mk(new THREE.BoxGeometry(0.35, roofY, 0.35), m.black), { position: V(x, roofY / 2, z) })); colliders.push({ x: cx + x, z: cz + z, r: 0.35 }); }
+  for (const sx of [-1, -1 / 3, 1 / 3, 1]) for (const sz of [-1, 1]) { const x = sx * (BC_W + 1.1), z = sz * (BC_D + 1.1); st.add(put(mk(new THREE.BoxGeometry(0.35, roofY, 0.35), m.black), { position: V(x, roofY / 2, z) })); colliders.push({ x: cx + x, z: cz + z, r: 0.35 }); } yield;
   st.add(put(mk(new THREE.BoxGeometry(BC_W * 2 + 3.4, 0.5, BC_D * 2 + 3.4), m.white), { position: V(0, roofY + 0.25, 0) }));
   const edge = tex(512, 32, (x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#fff' : '#cc0000'; x.fillRect((i * w) / 16, 0, w / 16 + 1, h); } }, [6, 1]);
   st.add(put(mk(new THREE.BoxGeometry(BC_W * 2 + 3.5, 0.6, BC_D * 2 + 3.5), M('#fff', { map: edge, rough: 0.6 })), { position: V(0, roofY - 0.05, 0) }));
-  for (let x = -BC_W; x <= BC_W; x += 4) rod(st, V(x, roofY - 0.3, -BC_D - 1), V(x, roofY - 0.3, BC_D + 1), 0.08, m.black, 6);
+  for (let x = -BC_W; x <= BC_W; x += 4) { rod(st, V(x, roofY - 0.3, -BC_D - 1), V(x, roofY - 0.3, BC_D + 1), 0.08, m.black, 6); yield; } yield;
   const netT = tex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = '#c8ccd2'; x.lineWidth = 3; for (let k = 0; k <= w; k += 32) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, h); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(w, k); x.stroke(); } }, [7, 5]);
   const net = new THREE.Mesh(new THREE.PlaneGeometry(BC_W * 2, BC_D * 2), new THREE.MeshStandardMaterial({ map: netT, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.4 }));
-  net.rotation.x = Math.PI / 2; net.position.set(0, NY, 0); st.add(net);
+  net.rotation.x = Math.PI / 2; yield; net.position.set(0, NY, 0); st.add(net);
   // 네온 간판(서쪽 입구 위, 양면) BUMPER CARS
   const sg = fontTex(1024, 256, (x, w, h) => { x.fillStyle = '#0b0d14'; x.fillRect(0, 0, w, h); x.shadowColor = '#ff4fd8'; x.shadowBlur = 26; x.strokeStyle = '#ff7be3'; x.lineWidth = 10; x.strokeRect(14, 14, w - 28, h - 28); x.font = '800 130px Outfit, Montserrat, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#3ad1ff'; x.fillStyle = '#bff3ff'; x.fillText('BUMPER CARS', w / 2, h / 2 + 6); });
-  const sgM = new THREE.MeshStandardMaterial({ map: sg, emissive: '#ffffff', emissiveMap: sg, emissiveIntensity: 0.5, roughness: 0.4 });
-  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sgM); b.position.set(-BC_W - 1.85 + s * 0.06, roofY + 1.6, 0); b.rotation.y = s < 0 ? -Math.PI / 2 : Math.PI / 2; st.add(b); }
+  const sgM = new THREE.MeshStandardMaterial({ map: sg, emissive: '#ffffff', emissiveMap: sg, emissiveIntensity: 0.5, roughness: 0.4 }); yield;
+  for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), sgM); b.position.set(-BC_W - 1.85 + s * 0.06, roofY + 1.6, 0); b.rotation.y = s < 0 ? -Math.PI / 2 : Math.PI / 2; st.add(b); yield; } yield;
   st.add(put(mk(new THREE.BoxGeometry(0.1, 2.5, 9.3), m.black), { position: V(-BC_W - 1.85, roofY + 1.6, 0) }));
   // 지붕 둘레 전구
-  const bl = []; for (let i = 0; i <= 40; i++) { const f = i / 40; for (const z of [-BC_D - 1.8, BC_D + 1.8]) bl.push(V(cx - BC_W - 1.8 + f * (BC_W * 2 + 3.6), roofY - 0.1, cz + z)); }
-  for (let i = 0; i <= 28; i++) { const f = i / 28; for (const x of [-BC_W - 1.8, BC_W + 1.8]) bl.push(V(cx + x, roofY - 0.1, cz - BC_D - 1.8 + f * (BC_D * 2 + 3.6))); }
+  const bl = []; for (let i = 0; i <= 40; i++) { const f = i / 40; for (const z of [-BC_D - 1.8, BC_D + 1.8]) bl.push(V(cx - BC_W - 1.8 + f * (BC_W * 2 + 3.6), roofY - 0.1, cz + z)); yield; } yield;
+  for (let i = 0; i <= 28; i++) { const f = i / 28; for (const x of [-BC_W - 1.8, BC_W + 1.8]) bl.push(V(cx + x, roofY - 0.1, cz - BC_D - 1.8 + f * (BC_D * 2 + 3.6))); yield; } yield;
   const lights = bulbs(bl, 0.5, '#ffd0f4'); scene.add(lights);
 
   // 차
   const N = 10, home = [], cars = [];
-  for (let i = 0; i < N; i++) { const row = i < 5 ? -1 : 1, k = i % 5; home.push({ x: -8 + k * 4, z: row * 6.5, ry: Math.PI / 2 }); }
-  const protos = COLS.map(carModel);
+  for (let i = 0; i < N; i++) { const row = i < 5 ? -1 : 1, k = i % 5; home.push({ x: -8 + k * 4, z: row * 6.5, ry: Math.PI / 2 }); yield; } yield;
+  const protos = []; for (const c of COLS) { protos.push(carModel(c)); yield; }
   for (let i = 0; i < N; i++) {
     const g = protos[i % 5].clone(); g.name = 'live-bcar'; scene.add(g);
     const h = home[i]; cars.push({ g, x: h.x, z: h.z, ry: h.ry, vx: 0, vz: 0, w: 0, by: null, seen: 0, idleT: 0 });
-  }
+    yield;
+  } yield;
   const spark = bulbs(Array.from({ length: N }, () => V(0, -50, 0)), 0.9, '#bfe8ff'); spark.name = 'live-bcspark'; scene.add(spark);
   const sp = spark.geometry.attributes.position;
 
@@ -89,9 +90,9 @@ export function buildBumper(add, scene, cx, cz) {
   const inRink = (x, z) => { const p = loc(x, z); return Math.abs(p.x) < BC_W && Math.abs(p.z) < BC_D; };
   out.inRink = inRink;
   // 탈 차: 1.6m 안 빈 차(taken: 다른 사람이 탄 번호 Set)
-  out.near = (px, pz, taken) => { const p = loc(px, pz); let best = null, bd = 1.8; for (let i = 0; i < N; i++) { const c = cars[i]; if (c.by || taken.has(i)) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = i; } } return best; };
+  out.near = (px, pz, taken) => { const p = loc(px, pz); let best = null, bd = 1.8; for (let i = 0; i < N; i++) { const c = cars[i]; if (c.by || taken.has(i)) continue; const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd) { bd = d; best = i; } } return best; }; yield;
   out.enter = (i, uid) => { const c = cars[i]; c.by = uid; c.vx = c.vz = c.w = 0; out.mine = i; return { x: cx + c.x, z: cz + c.z, ry: c.ry }; };
-  out.leave = () => { const i = out.mine; if (i == null) return null; const c = cars[i]; c.by = null; c.idleT = 0; c.vx = c.vz = 0; out.mine = null; const sx = Math.cos(c.ry), sz = -Math.sin(c.ry); let x = c.x + sx * 1.5, z = c.z + sz * 1.5; x = Math.max(-BC_W + 0.6, Math.min(BC_W - 0.6, x)); z = Math.max(-BC_D + 0.6, Math.min(BC_D - 0.6, z)); return { x: cx + x, z: cz + z, ry: c.ry }; };
+  out.leave = () => { const i = out.mine; if (i == null) return null; const c = cars[i]; c.by = null; c.idleT = 0; c.vx = c.vz = 0; out.mine = null; const sx = Math.cos(c.ry), sz = -Math.sin(c.ry); let x = c.x + sx * 1.5, z = c.z + sz * 1.5; x = Math.max(-BC_W + 0.6, Math.min(BC_W - 0.6, x)); z = Math.max(-BC_D + 0.6, Math.min(BC_D - 0.6, z)); return { x: cx + x, z: cz + z, ry: c.ry }; }; yield;
   out.state = () => { const i = out.mine; if (i == null) return null; const c = cars[i]; return [i, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100, Math.round(c.ry * 100) / 100]; };
   out.carPos = (i) => { const c = cars[i]; return c ? { x: cx + c.x, z: cz + c.z, ry: c.ry } : null; };
   let bumpCb = null; out.onBump = (f) => { bumpCb = f; };
@@ -126,7 +127,7 @@ export function buildBumper(add, scene, cx, cz) {
     }
     if (hit > 0.8) { snd?.bump?.(cx + c.x, 0.6, cz + c.z, Math.min(1.2, hit / 4)); c.spark = 0.25; }
     return { x: cx + c.x, z: cz + c.z, ry: c.ry, hit };
-  };
+  }; yield;
   // 다른 사람: bu = [i, x, z, ry] (로컬)
   const remote = new Map();
   out.setRemote = (uid, bu) => { if (!bu) { remote.delete(uid); return; } remote.set(uid, bu); };

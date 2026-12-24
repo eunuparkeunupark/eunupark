@@ -42,10 +42,15 @@
     </div>
   </section>
   <section id="v-world" class="view" hidden>
+    <nav class="sub" id="wsite" aria-label="World site">
+      <button type="button" data-s="world" class="on">EP World</button>
+      <button type="button" data-s="lightworld">Light World</button>
+    </nav>
     <nav class="sub" id="wsub" aria-label="World">
       <button type="button" data-w="online" class="on">현재 온라인</button>
       <button type="button" data-w="visits">접속 기록</button>
       <button type="button" data-w="chat">채팅 기록</button>
+      <button type="button" data-w="reports" id="wrep">신고</button>
     </nav>
     <div class="wpane" data-w="online">
       <div class="bar">
@@ -88,6 +93,20 @@
         <table class="tbl">
           <thead><tr><th>시각</th><th>공원 이름</th><th>계정</th><th>내용</th></tr></thead>
           <tbody id="crows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="wpane" data-w="reports" hidden>
+      <div class="bar">
+        <span id="rcount" class="count"></span>
+        <span class="sp"></span>
+        <button id="rreload" class="w-btn w-sm w-in" type="button">새로고침</button>
+      </div>
+      <div id="rmsg" class="msg" hidden></div>
+      <div class="tablewrap" id="rwrap" hidden>
+        <table class="tbl">
+          <thead><tr><th>시각</th><th>신고한 사람</th><th>신고된 사람</th><th>유형</th><th>내용 · 채팅</th><th></th></tr></thead>
+          <tbody id="rrows"></tbody>
         </table>
       </div>
     </div>
