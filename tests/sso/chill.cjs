@@ -300,6 +300,44 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     });
     rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스 모델·셰이더, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
       r.pose && r.calm < 0.6 && r.fast > 0.99 && r.model && r.shader && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
+  // Plus(데모 ?plus): 꾸미기가 다른 사람에게도 보이고, 무료는 버튼이 없음. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
+  { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const A = await setup(ctx, { session: { value: U } }), B2 = await setup(ctx, { session: { value: U } }), a = A.page, b = B2.page;
+    const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
+    await enter(a, '?r=plus2345abcd&name=Kim&plus'); await enter(b, '?r=plus2345abcd&name=Lee');
+    await b.waitForFunction(() => document.querySelectorAll('.tile').length === 2 && [...__chill.looks].length === 1, null, { timeout: 12000 }).catch(() => {});
+    await b.evaluate(() => document.getElementById('bCam').click()); await b.waitForTimeout(600);
+    await a.evaluate(() => document.getElementById('bSet').click()); await a.click('[data-s=plus]'); await a.click('[data-p=bd][data-v=gold]'); await a.click('[data-p=c][data-v="#1c7ed6"]'); await a.click('[data-p=bg][data-v=sky]');
+    await a.mouse.click(8, 400); // 바깥을 누르면 닫힘
+    await b.waitForFunction(() => document.querySelector('.tile.bd-gold') && document.body.classList.contains('themed'), null, { timeout: 5000 }).catch(() => {});
+    const seen = await b.evaluate(() => { document.getElementById('bSet').click(); const r = { bd: !!document.querySelector('.tile.bd-gold:not(.me)'), th: document.body.classList.contains('themed'), line: document.body.style.getPropertyValue('--line'), btn: !!document.querySelector('[data-s=plus]') }; document.getElementById('bSet').click(); return r; });
+    const deny = await b.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); return [stylesFor('shades').length, stylesFor('hair').length]; });
+    rec('C16 Plus 꾸미기: 캠 테두리·방 색·배경이 다른 사람에게도 보임, 무료는 꾸미기 버튼 없고 필터는 기본만',
+      seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny[0] === 1 && deny[1] === 5, { seen, deny });
+    const size = (p) => p.waitForSelector('#booth img', { timeout: 20000 }).then(() => p.waitForTimeout(200)).then(() => p.evaluate(() => { const i = document.querySelector('#booth img'); return [i.naturalWidth, i.naturalHeight]; })).catch(() => null);
+    await b.click('#bBooth'); const s1 = await Promise.all([size(b), size(a)]); const dl = await b.getAttribute('#booth a[download]', 'href').catch(() => ''), share = await b.$('#booth [data-b=share]');
+    await a.click('#booth [data-b=x]'); await b.click('#booth [data-b=x]'); await b.click('#bBooth'); await b.waitForTimeout(400);
+    const cool = await b.evaluate(() => [document.body.innerText.includes('뒤에 다시 찍을 수 있어요'), document.querySelector('.pb-count').hidden]);
+    await a.click('#bBooth'); const s2 = await size(a);
+    rec('C17 네컷 사진: 한 명이 누르면 모두에게 네 칸 사진, 다운로드·공유, 무료는 쉬는 시간, Plus 는 바로·두 배 크기',
+      s1[0] && s1[1] && s1[0][0] === s1[1][0] && s1[0][1] > s1[0][0] && /^blob:/.test(dl) && !!share && cool[0] && cool[1] && s2 && s2[0] > s1[0][0] * 1.9 && !A.errors.length && !B2.errors.length, { s1, s2, dl, cool, e: [A.errors, B2.errors] });
+    await ctx.close(); }
+  // 게임 팩·내 방·무료 제한
+  { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
+    await page.goto('http://127.0.0.1:8784/?plus&name=Kim#online'); await page.waitForSelector('.lb-my', { timeout: 8000 }).catch(() => {}); await page.click('.lb-my'); await page.waitForURL(/r=my0/, { timeout: 6000 }).catch(() => {}); const mine = /\?r=my0[a-z2-9]{14}/.test(page.url());
+    await enter(page, '?r=pack2345abcd&name=Kim&plus'); await page.click('[data-tab=games]'); await page.click('[data-pk="?new"]'); await page.fill('.pk-card [name=name]', '급식');
+    await page.fill('.pk-card [name=text]', '돈가스\n떡볶이'); await page.click('.pk-card .sh-acts .on'); const small = await page.$('.pk-card');
+    const W = ['돈가스', '떡볶이', '마라탕', '짜장밥', '카레', '비빔밥', '김치찌개', '제육', '핫도그', '우동']; await page.fill('.pk-card [name=text]', W.join('\n')); await page.click('.pk-card .sh-acts .on'); await page.waitForSelector('.pk-card', { state: 'detached', timeout: 3000 }).catch(() => {});
+    await page.click('[data-v=chosung]'); await page.waitForFunction(() => __chill.games.st.G?.s, null, { timeout: 8000 }).catch(() => {});
+    const g = await page.evaluate(() => { const S = __chill.games.st.G?.s; return S && JSON.stringify(S); });
+    rec('C18 Plus 내 방(늘 같은 주소)·게임 팩: 10개부터 저장, 고른 팩의 단어로 초성퀴즈', mine && !!small && !!g && g.includes('급식') && W.some((w) => g.includes(w)) && !errors.length, { mine, small: !!small, g: g && g.slice(0, 300), errors });
+    // 결제를 연 뒤(?paid)의 무료: 라이어게임 주제는 무작위·하루 다섯 판. 지금(기본)은 제한 없음
+    const p2 = (await setup(ctx, { session: { value: U } })).page; await enter(p2, '?r=paid2345abcd&name=Lee&paid'); await p2.click('[data-tab=games]'); await p2.click('[data-v=liar]'); await p2.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
+    const chips = await p2.evaluate(() => document.querySelectorAll('.lr-topic .lr-chip').length); const n = await p2.evaluate(async () => { const { countPlay } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return k; });
+    const p3 = (await setup(ctx, { session: { value: U } })).page; await enter(p3, '?r=free2345abcd&name=Lee'); await p3.click('[data-tab=games]'); await p3.click('[data-v=liar]'); await p3.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
+    const now = await p3.evaluate(async () => { const { countPlay, PAID } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return [PAID, k, document.querySelectorAll('.lr-topic .lr-chip').length, !!document.querySelector('.pk-bar')]; });
+    rec('C19 무료 제한은 꺼져 있음(?paid 로만): 켜면 라이어 주제 무작위·게임마다 하루 다섯 판', chips === 1 && n === 5 && now[0] === false && now[1] === 20 && now[2] > 5 && !now[3], { chips, n, now });
+    await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

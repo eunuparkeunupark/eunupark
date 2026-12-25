@@ -886,6 +886,62 @@ test('chill: 요약·이름·잠금·방장 넘김', async () => {
   await assertSucceeds(updateDoc(doc(user('b'), R), { name: 'B room' }))
 })
 
+test('chill Plus: 권한은 관리자만 주고, 방 꾸미기·고정 방·팩·AI 횟수는 Plus 만', async () => {
+  const admin = ssoUser('a1', 'tcoaep@gmail.com')
+  await assertFails(setDoc(doc(user('p'), 'chill_plus/p'), { until: Date.now() + 9e9 }), '스스로 Plus')
+  await assertSucceeds(setDoc(doc(admin, 'chill_plus/p'), { until: Date.now() + 9e6 }))
+  await assertSucceeds(setDoc(doc(admin, 'chill_plus/old'), { until: Date.now() - 1000 }))
+  await assertSucceeds(getDoc(doc(user('p'), 'chill_plus/p')))
+  await assertFails(getDoc(doc(user('b'), 'chill_plus/p')), '남의 Plus 읽기')
+  // 방 꾸미기
+  const R = 'chill_rooms/plus2345efgh', th = { c: '#e2384d', bg: 'night', v: 1 }, img = 'data:image/jpeg;base64,AAAA'
+  await assertSucceeds(setDoc(doc(user('p'), R), { owner: 'p', created: 1, name: '', locked: false }))
+  await assertSucceeds(updateDoc(doc(user('p'), R), { theme: th }))
+  await assertFails(updateDoc(doc(user('p'), R), { theme: { ...th, c: 'red' } }), '색 모양이 아님')
+  await assertFails(updateDoc(doc(user('p'), R), { theme: { ...th, x: 1 } }), '다른 칸')
+  await assertFails(updateDoc(doc(user('b'), R), { theme: th }), '방장 아님')
+  await assertSucceeds(setDoc(doc(user('p'), R + '/look/bg'), { img }))
+  await assertFails(setDoc(doc(user('p'), R + '/look/bg'), { img: img + 'A'.repeat(400000) }), '너무 큼')
+  await assertFails(setDoc(doc(user('p'), R + '/look/bg'), { img: 'https://x' }), '사진 아님')
+  await assertFails(setDoc(doc(user('b'), R + '/look/bg'), { img }), '방장 아님')
+  await assertSucceeds(getDoc(doc(user('b'), R + '/look/bg')))
+  const F0 = 'chill_rooms/free2345efgh', O = 'chill_rooms/oldp2345efgh'
+  await assertSucceeds(setDoc(doc(user('b'), F0), { owner: 'b', created: 1, name: '', locked: false }))
+  await assertFails(updateDoc(doc(user('b'), F0), { theme: th }), 'Plus 아닌 방장')
+  await assertSucceeds(setDoc(doc(user('old'), O), { owner: 'old', created: 1, name: '', locked: false }))
+  await assertFails(updateDoc(doc(user('old'), O), { theme: th }), '끝난 Plus')
+  // 고정 방: Plus 가 자기 것으로만, 주인이 없을 때 남이 방장이 돼도 이름·꾸미기는 못 바꾸고 주인이 되찾음
+  const M = 'chill_rooms/my02345efgh'
+  await assertFails(setDoc(doc(user('b'), 'chill_rooms/my0b2345efgh'), { owner: 'b', created: 1, name: '', locked: false, fixed: 'b' }), 'Plus 아님')
+  await assertFails(setDoc(doc(user('p'), 'chill_rooms/my0c2345efgh'), { owner: 'p', created: 1, name: '', locked: false, fixed: 'b' }), '남의 고정 방')
+  await assertSucceeds(setDoc(doc(user('p'), M), { owner: 'p', created: 1, name: '', locked: false, fixed: 'p' }))
+  await assertSucceeds(updateDoc(doc(user('p'), M), { name: 'P room' }))
+  await assertSucceeds(setDoc(doc(user('b'), M + '/call/b'), cs({ ts: Date.now() })))
+  await assertSucceeds(updateDoc(doc(user('b'), M), { owner: 'b', ts: 5 }))
+  await assertFails(updateDoc(doc(user('b'), M), { name: 'mine' }), '임시 방장이 이름')
+  await assertFails(updateDoc(doc(user('b'), M), { fixed: 'b' }), '고정 방 뺏기')
+  await assertFails(updateDoc(doc(user('b'), M), { kick: { p: Date.now() + 1e6 } }), '주인 내보내기')
+  const B = user('b'), w = writeBatch(B); w.set(doc(B, M + '/secret/pin'), { pin: '1234' }); w.update(doc(B, M), { locked: true }); await assertSucceeds(w.commit())
+  await assertFails(updateDoc(doc(user('p'), M), { owner: 'p' }), '들어오기 전')
+  await assertSucceeds(setDoc(doc(user('p'), M + '/call/p'), cs({ ts: Date.now() })))
+  await assertSucceeds(updateDoc(doc(user('p'), M), { owner: 'p' }))
+  await assertFails(getDoc(doc(user('c'), M + '/look/bg')), '잠긴 방 배경')
+  // 팩
+  const pk = { name: '급식', kind: 'words', items: ['돈가스'], ts: 1 }
+  await assertSucceeds(setDoc(doc(user('p'), 'chill_packs/p/p/a1'), pk))
+  await assertSucceeds(getDocs(collection(user('p'), 'chill_packs/p/p')))
+  await assertFails(getDocs(collection(user('b'), 'chill_packs/p/p')), '남의 팩')
+  await assertFails(setDoc(doc(user('b'), 'chill_packs/b/p/a1'), pk), 'Plus 아님')
+  await assertFails(setDoc(doc(user('p'), 'chill_packs/p/p/a2'), { ...pk, items: Array(201).fill('x') }), '너무 많음')
+  await assertSucceeds(deleteDoc(doc(user('p'), 'chill_packs/p/p/a1')))
+  // AI 횟수
+  await assertSucceeds(setDoc(doc(user('p'), 'chill_ai/p_2026-12-25'), { n: 1 }))
+  await assertSucceeds(updateDoc(doc(user('p'), 'chill_ai/p_2026-12-25'), { n: increment(1) }))
+  await assertFails(updateDoc(doc(user('p'), 'chill_ai/p_2026-12-25'), { n: 1 }), '되돌리기')
+  await assertFails(setDoc(doc(user('p'), 'chill_ai/b_2026-12-25'), { n: 1 }), '남의 횟수')
+  await assertFails(setDoc(doc(user('b'), 'chill_ai/b_2026-12-25'), { n: 1 }), 'Plus 아님')
+})
+
 test('chill: 방장이 왕관 넘기기·내보내기(kick)', async () => {
   const R = 'chill_rooms/kick2345efgh'
   await assertSucceeds(setDoc(doc(user('a'), R), { owner: 'a', created: 1, name: '', locked: false }))

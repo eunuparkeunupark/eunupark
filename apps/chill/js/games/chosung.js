@@ -18,16 +18,17 @@ export function chosung(w) {
 function go(S, ph, ctx, ms) { S.ph = ph; S.t0 = ctx.now(); S.until = S.t0 + ms; }
 function next(S, ctx) {
   S.n++;
-  if (S.n > ROUNDS) { finish(S); return; }
-  let tp, w;
-  do { tp = TOPICS[Math.floor(ctx.rnd() * TOPICS.length)]; w = tp.words[Math.floor(ctx.rnd() * tp.words.length)]; } while (S.used.includes(w));
+  if (S.n > S.total) { finish(S); return; }
+  const TP = S.tps || TOPICS; let tp, w;
+  do { tp = TP[Math.floor(ctx.rnd() * TP.length)]; w = tp.words[Math.floor(ctx.rnd() * tp.words.length)]; } while (S.used.includes(w));
   S.used.push(w);
   S.word = w; S.topic = tp.name; S.got = []; S.chat = []; S.round = `${S.id}:${S.n}`;
   const idx = [...w].map((c, i) => (/[가-힣]/.test(c) ? i : -1)).filter((i) => i >= 0).sort(() => ctx.rnd() - 0.5);
   S.hint = idx.slice(0, idx.length >= 3 ? 2 : idx.length >= 2 ? 1 : 0);
   go(S, 'q', ctx, T.q);
 }
-const TOPICS = LIAR_TOPICS.map((t) => ({ name: t.name, words: t.words.filter((w) => [...w.replace(/\s/g, '')].length >= 2) }));
+const long = (t) => ({ name: t.name, words: t.words.filter((w) => [...w.replace(/\s/g, '')].length >= 2) });
+const TOPICS = LIAR_TOPICS.map(long);
 function reveal(S, ctx) { go(S, 'reveal', ctx, T.reveal); }
 function finish(S) {
   S.ph = 'end';
@@ -46,7 +47,9 @@ export default {
   key: 'chosung', title: '초성퀴즈', min: 2, max: 10,
   rules: '주제와 초성을 보고 단어를 먼저 맞혀요. 빨리 맞힐수록 점수가 커요.',
   init(S, players, ctx) {
-    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, seq: 0, gone: [] });
+    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, seq: 0, gone: [], tps: null, total: ROUNDS });
+    const mine = ctx.pack && long({ name: ctx.pack.name, words: ctx.pack.items }); // 내 팩(packs.js): 한 글자 단어는 뺌
+    if (mine && mine.words.length >= 3) { S.tps = [mine]; S.total = Math.min(ROUNDS, mine.words.length); }
     next(S, ctx);
   },
   input(S, uid, m, ctx) {
@@ -83,7 +86,7 @@ export default {
     mem.at = ctx.now() + 4000 + ctx.rnd() * 5000;
     const el = (ctx.now() - S.t0) / T.q;
     if (ctx.rnd() < 0.15 + el * 0.5) return { a: 'guess', v: S.word };
-    const tp = TOPICS.find((t) => t.name === S.topic) || TOPICS[0];
+    const tp = (S.tps || TOPICS).find((t) => t.name === S.topic) || TOPICS[0];
     return { a: 'guess', v: tp.words[Math.floor(ctx.rnd() * tp.words.length)] };
   },
   leave(S, uid, ctx) {
@@ -94,7 +97,7 @@ export default {
   pub(S, ctx) {
     const now = ctx.now(), open = S.ph === 'reveal' || S.ph === 'end';
     return {
-      id: S.id, round: S.round, order: S.order, ph: S.ph, left: S.until - now, n: Math.min(S.n, ROUNDS), total: ROUNDS,
+      id: S.id, round: S.round, order: S.order, ph: S.ph, left: S.until - now, n: Math.min(S.n, S.total), total: S.total,
       topic: S.topic, q: shown(S, now), word: open ? S.word : null, got: S.got || [], scores: S.scores, gone: S.gone || [],
       chat: (S.chat || []).map((c) => ({ u: c.u, t: c.t, k: `${S.round}:${c.k}` })),
     };

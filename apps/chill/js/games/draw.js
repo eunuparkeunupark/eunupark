@@ -14,10 +14,11 @@ const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 const guessers = (S) => live(S).filter((u) => u !== S.drawer);
 
 function go(S, ph, ctx, ms) { S.ph = ph; S.t0 = ctx.now(); S.until = S.t0 + ms; }
-function pick3(ctx) {
+function pick3(S, ctx) {
+  const TP = S.tps || TOPICS;
   const out = [];
   while (out.length < 3) {
-    const tp = TOPICS[Math.floor(ctx.rnd() * TOPICS.length)], w = tp.words[Math.floor(ctx.rnd() * tp.words.length)];
+    const tp = TP[Math.floor(ctx.rnd() * TP.length)], w = tp.words[Math.floor(ctx.rnd() * tp.words.length)];
     if (!out.some((o) => o.w === w)) out.push({ t: tp.name, w });
   }
   return out;
@@ -31,7 +32,7 @@ function nextTurn(S, ctx) {
     if (!isBot(u) && !(S.gone || []).includes(u)) break;
   }
   S.drawer = S.queue[S.turn]; S.round = `${S.id}:${S.turn}`;
-  S.opts = pick3(ctx); S.word = null; S.topic = null; S.got = []; S.chat = []; S.hint = [];
+  S.opts = pick3(S, ctx); S.word = null; S.topic = null; S.got = []; S.chat = []; S.hint = [];
   go(S, 'choose', ctx, T.choose);
 }
 function choose(S, k, ctx) {
@@ -61,7 +62,7 @@ export default {
     const humans = players.filter((u) => !isBot(u));
     const laps = humans.length <= 3 ? 2 : 1;
     const queue = []; for (let l = 0; l < laps; l++) queue.push(...players);
-    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, queue, turn: -1, scores: {}, seq: 0, gone: [] });
+    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, queue, turn: -1, scores: {}, seq: 0, gone: [], tps: ctx.pack ? [{ name: ctx.pack.name, words: ctx.pack.items }] : null }); // tps = 내 팩(packs.js)
     nextTurn(S, ctx);
   },
   input(S, uid, m, ctx) {
@@ -99,7 +100,7 @@ export default {
     mem.at = ctx.now() + 6000 + ctx.rnd() * 6000;
     const el = (ctx.now() - S.t0) / T.draw;
     if (ctx.rnd() < el * 0.45) return { a: 'guess', v: S.word };
-    const tp = TOPICS.find((t) => t.name === S.topic) || TOPICS[0];
+    const tp = (S.tps || TOPICS).find((t) => t.name === S.topic) || TOPICS[0];
     return { a: 'guess', v: tp.words[Math.floor(ctx.rnd() * tp.words.length)] };
   },
   leave(S, uid, ctx) {

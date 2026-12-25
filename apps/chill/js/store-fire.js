@@ -24,11 +24,33 @@ export function fireStore(F, db, me, idToken) {
       const j = await r.json();
       return Array.isArray(j.iceServers) ? j.iceServers : [];
     },
-    // 방이 없으면 만든다(만든 사람이 방장). 이미 있으면 그대로.
-    async ensureRoom(rid) {
+    // Plus: 관리자이거나 chill_plus/{uid}.until 이 남은 사람(손님은 없음)
+    async plus() {
+      if (me.guest) return { on: false };
+      if (me.admin) return { on: true, admin: true };
+      const s = await F.getDoc(F.doc(db, 'chill_plus', me.uid));
+      return { on: !!(s.exists() && (s.data().until || 0) > Date.now()) };
+    },
+    // 내 게임 팩(Plus): chill_packs/{uid}/p/{id}
+    async packs() { return list(await F.getDocs(F.collection(db, 'chill_packs', me.uid, 'p'))).sort((a, b) => (a.ts || 0) - (b.ts || 0)); },
+    savePack: (p) => F.setDoc(F.doc(db, 'chill_packs', me.uid, 'p', p.id), { name: p.name, kind: p.kind, items: p.items, ts: p.ts || Date.now() }),
+    dropPack: (id) => F.deleteDoc(F.doc(db, 'chill_packs', me.uid, 'p', id)),
+    async aiPack(o) {
+      const t = idToken ? await idToken() : '';
+      const r = await fetch('/api/pack', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'AI 를 쓸 수 없어요');
+      return j.items || [];
+    },
+    // 방 사진 배경: chill_rooms/{rid}/look/bg {img}
+    setBg: (rid, img) => F.setDoc(R(rid, 'look', 'bg'), { img }),
+    async getBg(rid) { const s = await F.getDoc(R(rid, 'look', 'bg')); return s.exists() ? s.data().img || '' : ''; },
+    // 방이 없으면 만든다(만든 사람이 방장). 이미 있으면 그대로. fixed = 내 고정 방(Plus)
+    async ensureRoom(rid, fixed) {
       const s = await F.getDoc(R(rid)).catch(() => null);
       if (s && s.exists()) return s.data();
       const d = { owner: me.uid, created: Date.now(), name: '', locked: false };
+      if (fixed) { try { await F.setDoc(R(rid), { ...d, fixed: me.uid }); return { ...d, fixed: me.uid }; } catch (e) { console.warn('chill: fixed room', e); } }
       await F.setDoc(R(rid), d).catch((e) => console.warn('chill: room', e));
       const t = await F.getDoc(R(rid)).catch(() => null);
       return t && t.exists() ? t.data() : d;

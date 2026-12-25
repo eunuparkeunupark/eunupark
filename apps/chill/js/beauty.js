@@ -14,17 +14,38 @@ import { UV, TRI } from './facemesh.js';
 import { offscreen } from './call.js';
 import { vision as visP_, makeLM, SKIN, FOREHEAD, NV } from './facecore.js';
 import { finder, filterLm, poseOf } from './facetrack.js';
-import { buildShades, shadowShape, VS_G, FS_G } from './shades.js';
+import { buildShades, shadowShape, SHADES, VS_G, FS_G } from './shades.js';
 
 const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const KEY = 'chill.fx';
 export const FILTERS = ['shades', 'swap', 'beard', 'mask', 'hair', 'none'];
-export const FX = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); return { skin: Math.max(0, Math.min(3, v.skin | 0)), f: FILTERS.includes(v.f) ? v.f : 'none', hc: Math.abs(v.hc | 0) % 5 }; } catch { return { skin: 0, f: 'none', hc: 0 }; } })();
+export const FX = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); return { skin: Math.max(0, Math.min(3, v.skin | 0)), f: FILTERS.includes(v.f) ? v.f : 'none', hc: Math.abs(v.hc | 0), sh: Math.abs(v.sh | 0), mk: Math.abs(v.mk | 0) }; } catch { return { skin: 0, f: 'none', hc: 0, sh: 0, mk: 0 }; } })();
 const subs = new Set();
 export const onFx = (fn) => subs.add(fn);
 export function setFx(o) { Object.assign(FX, o); try { localStorage.setItem(KEY, JSON.stringify(FX)); } catch {} for (const fn of subs) fn(FX); }
 // 머리 염색 색(카드를 다시 누르면 다음 색)
-export const HAIR = [['핑크', [1, 0.42, 0.68]], ['금발', [1, 0.8, 0.45]], ['애쉬', [0.7, 0.78, 0.9]], ['블루', [0.32, 0.55, 1]], ['레드', [1, 0.24, 0.18]]];
+// c 색, c2 가 있으면 뿌리 → 끝 그라디언트, m 2 무지개, g 반짝이, plus = Plus 만
+export const HAIR = [
+  { n: '핑크', c: [1, 0.42, 0.68] }, { n: '금발', c: [1, 0.8, 0.45] }, { n: '애쉬', c: [0.7, 0.78, 0.9] }, { n: '블루', c: [0.32, 0.55, 1] }, { n: '레드', c: [1, 0.24, 0.18] },
+  { n: '바이올렛', c: [0.66, 0.36, 1], plus: true }, { n: '민트', c: [0.38, 0.95, 0.8], plus: true }, { n: '핑크 블루', c: [1, 0.4, 0.72], c2: [0.3, 0.55, 1], plus: true },
+  { n: '선셋', c: [1, 0.78, 0.3], c2: [1, 0.2, 0.42], plus: true }, { n: '레인보우', c: [1, 1, 1], m: 2, plus: true }, { n: '골드 글리터', c: [1, 0.76, 0.34], g: 1, plus: true }, { n: '실버 글리터', c: [0.86, 0.9, 1], g: 1, plus: true },
+];
+const css = (c) => `rgb(${c.map((x) => Math.round(x * 235))})`;
+for (const h of HAIR) h.sw = h.m ? 'linear-gradient(180deg,#ff5a5a,#ffc93c,#4cd47a,#4a90ff,#b05cff)' : h.c2 ? `linear-gradient(180deg,${css(h.c)},${css(h.c2)})` : h.g ? `radial-gradient(circle at 30% 30%,#fff 0 7%,transparent 9%),radial-gradient(circle at 68% 52%,#fff 0 6%,transparent 8%),radial-gradient(circle at 42% 76%,#fff 0 6%,transparent 8%),${css(h.c)}` : css(h.c);
+const LEO_SW = SHADES[1].sw;
+export const MASKS = [
+  { n: '화이트', sw: '#fff', hi: '#ffffff', mid: '#f1f2f4', lo: '#dfe2e7', cord: ['#c9ced5', '#f3f4f6'] },
+  { n: '블랙', sw: '#1d1d1f', hi: '#3a3a3e', mid: '#232326', lo: '#141416', cord: ['#000', '#2a2a2d'], dark: true, plus: true },
+  { n: '호피', sw: LEO_SW, hi: '#e8b06a', mid: '#d6984d', lo: '#b87a35', cord: ['#3a220f', '#7a4d22'], leo: true, plus: true },
+  { n: '핑크 새틴', sw: 'linear-gradient(135deg,#ffc6dc,#f07aa8 45%,#ffdcea 60%,#ea6d9f)', hi: '#ffd3e4', mid: '#f59cc0', lo: '#dd6f9d', cord: ['#c9588a', '#f7a9c8'], satin: true, plus: true },
+  { n: '블랙 큐빅', sw: 'radial-gradient(circle at 30% 34%,#fff 0 6%,transparent 8%),radial-gradient(circle at 62% 28%,#fff 0 6%,transparent 8%),radial-gradient(circle at 50% 58%,#fff 0 6%,transparent 8%),radial-gradient(circle at 74% 66%,#fff 0 6%,transparent 8%),radial-gradient(circle at 28% 72%,#fff 0 6%,transparent 8%),#18181a', hi: '#333337', mid: '#1f1f22', lo: '#111113', cord: ['#000', '#2a2a2d'], dark: true, gem: true, plus: true },
+];
+// 필터마다 종류: 저장 이름 [목록, FX 칸]. Plus 가 아니면 무료인 것만(저장된 게 Plus 것이면 첫 번째로)
+export const STYLES = { shades: [SHADES, 'sh'], mask: [MASKS, 'mk'], hair: [HAIR, 'hc'] };
+let plusOn = false, MAXPX = MOBILE ? 640 : 960;
+export function setPlus(on) { plusOn = !!on; MAXPX = MOBILE ? (on ? 720 : 640) : on ? 1280 : 960; }
+export const styleOf = (f) => { const [l, k] = STYLES[f], i = FX[k] || 0; return l[i] && (plusOn || !l[i].plus) ? i : 0; };
+export const stylesFor = (f) => (STYLES[f] ? STYLES[f][0].map((s, i) => ({ ...s, i })).filter((s) => plusOn || !s.plus) : []);
 export const active = () => FX.skin > 0 || FX.f !== 'none';
 // 얼굴 바꾸기 상대: () => MediaStream | null (fxui 가 무작위로 골라 줌)
 let swapSrc = () => null;
@@ -106,9 +127,14 @@ for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));vec3
 vec3 b=s/w;float Y=dot(c,vec3(.299,.587,.114));float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
 float m=smoothstep(.5,.535,cr)*(1.-smoothstep(.66,.7,cr))*smoothstep(.29,.33,cb)*(1.-smoothstep(.51,.55,cb))*smoothstep(.12,.25,Y);
 float a=clamp(k*.33,0.,1.)*m;vec3 o2=mix(c,b,a);o2+=vec3(.035,.03,.03)*a;gl_FragColor=vec4(o2,1.);}`;
-const FS_DYE = `precision mediump float;uniform sampler2D t;uniform sampler2D m;uniform vec3 dye;varying vec2 uv;
+const FS_DYE = `precision mediump float;uniform sampler2D t;uniform sampler2D m;uniform vec3 dye;uniform vec3 dye2;uniform vec3 md;uniform vec2 yr;uniform vec2 res;varying vec2 uv;
+float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec3 c=texture2D(t,uv).rgb;float L=dot(c,vec3(.299,.587,.114));float a=smoothstep(.3,.8,texture2D(m,uv).r);
-vec3 o=dye*(.22+1.55*L)+vec3(max(0.,L-.45))*.7;gl_FragColor=vec4(clamp(o,0.,1.),a*.88);}`;
+float y=clamp((uv.y-yr.x)/max(yr.y-yr.x,.05),0.,1.);vec3 d=mix(dye,dye2,smoothstep(.25,.85,y));
+if(md.x>1.5)d=.62+.5*cos(6.2832*(y*.9+uv.x*.35+vec3(0.,.33,.67)));
+vec3 o=d*(.22+1.55*L)+vec3(max(0.,L-.45))*.7;
+if(md.y>.5){vec2 g=uv*res/3.2,c0=floor(g);float r=hs(c0),tw=.5+.5*sin(md.z*5.+r*60.);o+=vec3(1.,.97,.9)*step(.93,r)*tw*(1.-smoothstep(.15,.5,length(fract(g)-.5)))*1.5;}
+gl_FragColor=vec4(clamp(o,0.,1.),a*.88);}`;
 const VS_M = 'attribute vec3 p;attribute vec2 t;attribute vec4 a;uniform vec2 res;uniform float zr;uniform float zb;varying vec2 vt;varying vec4 va;varying vec2 vs;void main(){vt=t;va=a;vs=p.xy/res;gl_Position=vec4(vs.x*2.-1.,1.-vs.y*2.,-(p.z-zb)/zr,1.);}';
 // mode 0 그린 텍스처(마스크·그림자), 1 수염(텍스처는 밝기만, 색은 tint), 2 얼굴 바꾸기(va.rgb = 색 비율의 로그 ÷ 1.5, a = 진하기)
 const FS_M = `precision mediump float;uniform sampler2D tex;uniform sampler2D base;uniform vec2 px;uniform float mode;uniform float shade;uniform float refL;uniform vec3 tint;
@@ -139,7 +165,7 @@ function makeGL(cv) {
   const off = () => { for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i); };
   const names = (p, l) => Object.fromEntries(l.split(' ').map((n) => [n, uni(p, n)]));
   const M = { p: loc(pMesh, 'p'), t: loc(pMesh, 't'), a: loc(pMesh, 'a'), ...names(pMesh, 'res zr zb px mode shade refL tint tex base') };
-  let glasses = null; // 선글라스는 처음 쓸 때 만듦
+  const glassOf = {}; // 선글라스 모양마다 처음 쓸 때 만듦
   let ovKey = null, uvKey = null, aKey = null;
   return {
     // 캠 한 장을 올려 둠(찾는 동안 들고 있다가 그 장에 그림)
@@ -154,13 +180,15 @@ function makeGL(cv) {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     // 머리 염색: mask = 머리카락 확률(0~255, mw×mh)
-    dye(w, h, mask, mw, mh, col) {
+    dye(w, h, mask, mw, mh, st, y0, y1) {
+      const col = st.c, c2 = st.c2 || st.c;
       gl.useProgram(pDye); off(); attr(bQuad, loc(pDye, 'p'), 2);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tMask);
       if (mask) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, mw, mh, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, mask); }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCam);
       gl.uniform1i(uni(pDye, 't'), 0); gl.uniform1i(uni(pDye, 'm'), 2); gl.uniform3f(uni(pDye, 'dye'), col[0], col[1], col[2]);
+      gl.uniform3f(uni(pDye, 'dye2'), c2[0], c2[1], c2[2]); gl.uniform3f(uni(pDye, 'md'), st.m || 0, st.g || 0, (performance.now() / 1000) % 1000); gl.uniform2f(uni(pDye, 'yr'), y0, y1); gl.uniform2f(uni(pDye, 'res'), w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     // 얼굴 메시에 텍스처 입히기(고개를 돌려 가려진 쪽은 안 보이게 깊이를 먼저 그림). ov·uv·alpha 는 key 가 바뀔 때만 올림
@@ -188,10 +216,10 @@ function makeGL(cv) {
       gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
     },
     // 선글라스: mesh()(그림자)로 얼굴 점을 올린 바로 뒤에 부름. pose = poseOf(), k = [폭 비율, 자리 고침 x, y]
-    shades(w, h, pose, k, amb) {
+    shades(w, h, pose, k, amb, st) {
       if (!pGls) return;
-      if (!glasses) { const g = buildShades(MOBILE ? 5 : 7); glasses = { ...g, vb: buf(gl.ARRAY_BUFFER, g.v, gl.STATIC_DRAW), ib: buf(gl.ELEMENT_ARRAY_BUFFER, g.i, gl.STATIC_DRAW), a: ['p', 'n', 'm'].map((n) => loc(pGls, n)), u: names(pGls, 'R s t res D zr k base amb px') }; }
-      const g = glasses, u = g.u, us = gl.UNSIGNED_SHORT, R = pose.R;
+      if (!glassOf[st.shape]) { const g = buildShades(MOBILE ? 5 : 7, st.shape); glassOf[st.shape] = { ...g, vb: buf(gl.ARRAY_BUFFER, g.v, gl.STATIC_DRAW), ib: buf(gl.ELEMENT_ARRAY_BUFFER, g.i, gl.STATIC_DRAW), a: ['p', 'n', 'm'].map((n) => loc(pGls, n)), u: names(pGls, 'R s t res D zr k base amb px fcol pat lt0 lt1') }; }
+      const g = glassOf[st.shape], u = g.u, us = gl.UNSIGNED_SHORT, R = pose.R;
       // 깊이만: 얼굴(살짝 뒤로 물림) + 머리통
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false, false, false, false);
       gl.uniform1f(M.zb, pose.s * 0.55); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, iFace); gl.drawElements(gl.TRIANGLES, IDX_FACE.length, us, 0);
@@ -199,6 +227,7 @@ function makeGL(cv) {
       [3, 3, 1].forEach((n, i) => { if (g.a[i] >= 0) { gl.enableVertexAttribArray(g.a[i]); gl.vertexAttribPointer(g.a[i], n, gl.FLOAT, false, 28, [0, 12, 24][i]); } });
       gl.uniformMatrix3fv(u.R, false, [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]]);
       gl.uniform1f(u.s, pose.s); gl.uniform3f(u.t, pose.t[0], pose.t[1], pose.t[2]); gl.uniform2f(u.res, w, h); gl.uniform1f(u.D, pose.s * 58); gl.uniform1f(u.zr, w * 3); gl.uniform3f(u.k, k[0], k[1], k[2]); gl.uniform1f(u.amb, amb); gl.uniform2f(u.px, 1 / w, 1 / h); gl.uniform1i(u.base, 0);
+      gl.uniform3f(u.fcol, ...st.col); gl.uniform1f(u.pat, st.pat); gl.uniform3f(u.lt0, ...st.lens[0]); gl.uniform3f(u.lt1, ...st.lens[1]);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.ib);
       gl.drawElements(gl.TRIANGLES, g.nHead, us, (g.nFrame + g.nLens) * 2);
       gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
@@ -289,16 +318,17 @@ function paintBeard() {
 }
 
 // 선글라스가 얼굴에 드리우는 그림자(표준 얼굴 x·y → UV 는 눈·코 둘레에서 거의 곧은 비례)
-function paintShadow() {
+function paintShadow(k) {
   const o = canvas(), c = o.getContext('2d'), a = (tp(263).x - tp(33).x) / 8.9, y0 = tp(168).y, b = (tp(2).y - y0) / 5.4;
   c.fillStyle = 'rgba(12,6,4,.42)';
-  for (const l of shadowShape()) { c.beginPath(); l.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](tp(168).x + x * a, y0 + (3.27 - y) * b)); c.closePath(); c.fill(); }
+  for (const l of shadowShape(SHADES[k].shape)) { c.beginPath(); l.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](tp(168).x + x * a, y0 + (3.27 - y) * b)); c.closePath(); c.fill(); }
   // 얼굴 둘레 밖(배경)으로 새지 않게
   const e = canvas(), ec = e.getContext('2d'); ec.beginPath(); curve(ec, OVAL.map((i) => mix(tp(i), tC, 0.18)), true); ec.fill();
   const r = soft(soft(o, 32), 24), rc = r.getContext('2d'); rc.globalCompositeOperation = 'destination-in'; rc.drawImage(soft(e, 32), 0, 0); return r;
 }
 
-function paintMask() {
+function paintMask(k) {
+  const S = MASKS[k];
   const o = canvas(), c = o.getContext('2d');
   const peak = mix(tp(6), tp(195), 0.62), L = mix(th(28, 0.01), tp(93), 0.25), Rr = mix(th(8, 0.01), tp(323), 0.25);
   const top = [L, mix(tp(234), tp(118), 0.55), mix(tp(118), tp(195), 0.45), peak, mix(tp(347), tp(195), 0.45), mix(tp(454), tp(347), 0.55), Rr];
@@ -309,31 +339,60 @@ function paintMask() {
   c.lineCap = 'round';
   for (const [jt, jb, js] of [[28, 26, 29], [8, 10, 7]]) {
     const a = jt === 28 ? L : Rr, b = th(jb, 0.03), q = th(js, 0.15), q2 = th(jt, 0.16);
-    for (const [w, col] of [[11, '#c9ced5'], [7, '#f3f4f6']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(a.x, a.y); c.bezierCurveTo(q.x, q.y, q2.x, q2.y, b.x, b.y); c.stroke(); }
+    for (const [w, col] of [[11, S.cord[0]], [7, S.cord[1]]]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(a.x, a.y); c.bezierCurveTo(q.x, q.y, q2.x, q2.y, b.x, b.y); c.stroke(); }
   }
-  // 몸통: 흰 천 + 가운데로 밝게
+  // 몸통: 천 + 가운데로 밝게
   c.save(); shape(c);
-  const g = c.createRadialGradient(peak.x, peak.y + 120, 30, peak.x, peak.y + 160, 420); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#f1f2f4'); g.addColorStop(1, '#dfe2e7');
+  const g = c.createRadialGradient(peak.x, peak.y + 120, 30, peak.x, peak.y + 160, 420); g.addColorStop(0, S.hi); g.addColorStop(0.7, S.mid); g.addColorStop(1, S.lo);
   c.fillStyle = g; c.fill(); c.clip();
   // 천 결
-  const R = rng(3); for (let n = 0; n < 9000; n++) { c.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.035)' : 'rgba(255,255,255,.5)'; c.fillRect(R() * TS, R() * TS, 1.5, 1.5); }
+  const R = rng(3);
+  if (S.leo) paintLeo(c, R);
+  if (S.satin) for (let i = 0; i < 9; i++) { const x = L.x + (Rr.x - L.x) * (i + 0.3 + R() * 0.5) / 9, w = 14 + R() * 26, sg = c.createLinearGradient(x - w, 0, x + w, 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,255,255,${0.25 + R() * 0.3})`); sg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sg; c.fillRect(x - w, 0, w * 2, TS); }
+  for (let n = 0; n < 9000; n++) { c.fillStyle = R() < 0.5 ? 'rgba(0,0,0,.035)' : `rgba(255,255,255,${S.dark ? 0.03 : S === MASKS[0] ? 0.5 : 0.08})`; c.fillRect(R() * TS, R() * TS, 1.5, 1.5); }
   // 가운데 세로 접힘(KF94 처럼): 한쪽은 그늘, 한쪽은 빛
   const chin = th(18, 0.1);
-  for (const [dx, col, w] of [[-3, 'rgba(0,0,0,.13)', 5], [3, 'rgba(255,255,255,.9)', 3]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(peak.x + dx, peak.y); c.quadraticCurveTo(peak.x + dx, (peak.y + chin.y) / 2, chin.x + dx, chin.y); c.stroke(); }
+  for (const [dx, col, w] of [[-3, 'rgba(0,0,0,.13)', 5], [3, S === MASKS[0] ? 'rgba(255,255,255,.9)' : `rgba(255,255,255,${S.dark ? 0.16 : 0.4})`, 3]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(peak.x + dx, peak.y); c.quadraticCurveTo(peak.x + dx, (peak.y + chin.y) / 2, chin.x + dx, chin.y); c.stroke(); }
   // 위 코 철사 자국
   c.strokeStyle = 'rgba(0,0,0,.08)'; c.lineWidth = 3; c.beginPath(); curve(c, top.slice(1, -1).map((p) => ({ x: p.x, y: p.y + 18 }))); c.stroke();
   // 테두리 박음질
-  c.lineWidth = 22; c.strokeStyle = 'rgba(200,205,212,.65)'; shape(c); c.stroke();
-  c.lineWidth = 2; c.setLineDash([6, 6]); c.strokeStyle = 'rgba(150,156,165,.55)'; c.beginPath(); curve(c, outline.map((p) => mix(p, tC, 0.03)), true); c.stroke();
+  c.lineWidth = 22; c.strokeStyle = S === MASKS[0] ? 'rgba(200,205,212,.65)' : 'rgba(0,0,0,.22)'; shape(c); c.stroke();
+  c.lineWidth = 2; c.setLineDash([6, 6]); c.strokeStyle = S.dark ? 'rgba(255,255,255,.22)' : 'rgba(150,156,165,.55)'; c.beginPath(); curve(c, outline.map((p) => mix(p, tC, 0.03)), true); c.stroke();
+  c.setLineDash([]); if (S.gem) paintGems(c, R, outline, peak, chin);
   c.restore();
   return o;
+}
+
+// 호피 무늬: 찌그러진 갈색 점 둘레에 끊긴 검은 고리
+function paintLeo(c, R) {
+  for (let y = 0; y < TS; y += 46) for (let x = 0; x < TS; x += 46) {
+    const cx = x + (R() - 0.3) * 34 + ((y / 46) % 2) * 23, cy = y + (R() - 0.5) * 30, r = 11 + R() * 7, sq = 0.7 + R() * 0.35, rot = R() * 3.1;
+    c.save(); c.translate(cx, cy); c.rotate(rot); c.scale(1, sq);
+    c.fillStyle = 'rgba(122,68,24,.9)'; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
+    c.strokeStyle = '#1d1007'; c.lineCap = 'round';
+    let a = R() * 6.28; for (let k = 0; k < 3; k++) { const l = 1.2 + R() * 0.6; c.lineWidth = 6 + R() * 4; c.beginPath(); c.arc(0, 0, r + 3, a, a + l); c.stroke(); a += l + 0.45 + R() * 0.3; }
+    c.restore();
+    if (R() < 0.6) { c.fillStyle = '#1d1007'; c.beginPath(); c.ellipse(cx + 26, cy + 16 * (R() - 0.5), 4 + R() * 3, 3 + R() * 2, R() * 3, 0, 7); c.fill(); }
+  }
+}
+// 큐빅: 위 테두리와 가운데 접힌 줄을 따라 두 줄, 나머지는 드문드문
+function paintGems(c, R, outline, peak, chin) {
+  const gem = (x, y, r) => {
+    const g = c.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#dfe9f5'); g.addColorStop(0.75, '#8fa0b5'); g.addColorStop(1, '#49525f');
+    c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(x + 1, y + 2, r, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1; for (let k = 0; k < 3; k++) { const a = k * 1.05 + 0.3; c.beginPath(); c.moveTo(x - Math.cos(a) * r * 0.7, y - Math.sin(a) * r * 0.7); c.lineTo(x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7); c.stroke(); }
+  };
+  for (const inset of [0.09, 0.15]) { let left = 0; const P = outline.map((p) => mix(p, tC, inset)); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], d = Math.hypot(b.x - a.x, b.y - a.y); let t = left; for (; t < d; t += 17) gem(a.x + (b.x - a.x) * t / d, a.y + (b.y - a.y) * t / d, inset < 0.1 ? 5.5 : 4); left = t - d; } }
+  for (let t = 0.12; t < 0.86; t += 0.05) gem(peak.x + (chin.x - peak.x) * t, peak.y + (chin.y - peak.y) * t, 5.5);
+  for (let y = peak.y + 40; y < chin.y; y += 40) for (let x = tC.x - 330; x < tC.x + 330; x += 44) gem(x + ((y / 40 | 0) % 2) * 22 + (R() - 0.5) * 4, y + (R() - 0.5) * 4, 3.4);
 }
 
 const PAINT = { beard: paintBeard, mask: paintMask, shades: paintShadow };
 const SHADE = { beard: 0.75, mask: 0.7, shades: 0 };
 const BLUR = { beard: 0.02, mask: 0.085, shades: 0.02 }; // 밑 얼굴 밝기를 얼마나 넓게 볼지(얼굴 폭 = 1): 마스크에 입술·콧구멍이 비치지 않게
 const painted = {};
-const texOf = (f) => (painted[f] ||= PAINT[f]());
+const texKey = (f) => (STYLES[f] ? f + styleOf(f) : f);
+const texOf = (f) => (painted[texKey(f)] ||= PAINT[f](STYLES[f] ? styleOf(f) : 0));
 
 // ── 타이머(Worker: 숨긴 탭에서도 30Hz) ──
 function ticker(fn) {
@@ -365,9 +424,10 @@ export function wrap(raw) {
   let fc = canvas(1, 1), fp = canvas(1, 1), fStream = null, fOk = false, fFace = [0, 0, 1], fGoodAt = 0, fAt = 0, fCol = null, fKey = 0, fT = -1;
   const fUV = new Float32Array(NT * 2), swapA = new Float32Array(NT * 4); let gain = null, aKey = 0, fSee = null;
   // 머리 염색: 머리카락 확률 지도(부드럽게 이어 붙임)
+  let hy0 = 0, hy1 = 1; // 머리카락 위·아래 끝(그라디언트 자리)
   let hm = null, hmNew = false, hmW = 0, hmH = 0, hAt = 0, hBusy = false, hSeen = 0;
   const size = () => {
-    const vw = v.videoWidth || s0.width || 640, vh = v.videoHeight || s0.height || 480, k = Math.min(1, (MOBILE ? 640 : 960) / Math.max(vw, vh));
+    const vw = v.videoWidth || s0.width || 640, vh = v.videoHeight || s0.height || 480, k = Math.min(1, MAXPX / Math.max(vw, vh));
     const w = Math.round(vw * k), h = Math.round(vh * k);
     if (w !== W || h !== H) { W = out.width = glc.width = w; H = out.height = glc.height = h; }
   };
@@ -382,6 +442,8 @@ export function wrap(raw) {
         const a = mk.getAsFloat32Array(), w = mk.width, h = mk.height;
         if (!hm || hm.length !== w * h) { hm = new Uint8Array(w * h); hmW = w; hmH = h; }
         for (let i = 0; i < a.length; i++) hm[i] = (hm[i] * 0.35 + a[i] * 255 * 0.65) | 0;
+        let y0 = -1, y1 = 0; for (let y = 0; y < h; y += 4) { let c = 0; for (let x = 0; x < w; x += 4) if (hm[y * w + x] > 140) c++; if (c > w / 80) { if (y0 < 0) y0 = y; y1 = y; } }
+        if (y0 >= 0) { hy0 += (y0 / h - hy0) * 0.2; hy1 += (y1 / h - hy1) * 0.2; }
         hmNew = true; hSeen = Date.now();
       }
       if (ms) for (const m of ms) m.close?.();
@@ -456,7 +518,7 @@ export function wrap(raw) {
   const render = (ahead) => {
     const f = FX.f, seen = FACE.has(f) && lm && performance.now() - seenAt < 350 + finder(0).ms * 2.5, dye = f === 'hair' && hm && Date.now() - hSeen < 800;
     G.base(W, H, FX.skin);
-    if (dye) { G.dye(W, H, hmNew ? hm : null, hmW, hmH, HAIR[FX.hc % HAIR.length][1]); hmNew = false; }
+    if (dye) { G.dye(W, H, hmNew ? hm : null, hmW, hmH, HAIR[styleOf('hair')], hy0, hy1); hmNew = false; }
     if (seen && (f !== 'swap' || (fOk && gain))) {
       const k = vel ? Math.max(0, Math.min(140, ahead)) * 0.85 : 0;
       for (let i = 0; i < NV; i++) for (let a = 0; a < 3; a++) { const j = 3 * i + a; pos[j] = (lm[j] + (k ? vel[j] * k : 0)) * (a === 1 ? H : a ? -W : W); }
@@ -464,14 +526,14 @@ export function wrap(raw) {
       for (let r = 1; r <= RINGS; r++) for (let j = 0; j < NO; j++) { const o = 3 * OVAL[j], e = 1 + EXT[j] * r / RINGS, q = 3 * ringIdx(r, j); pos[q] = C.x + (pos[o] - C.x) * e; pos[q + 1] = C.y + (pos[o + 1] - C.y) * e; pos[q + 2] = pos[o + 2] - back * r; }
       if (f === 'swap') G.mesh(W, H, pos, { ov: fc, ovKey: 'f' + fKey, uv: fUV, uvKey: 'f' + fKey, alpha: swapA, aKey: 's' + aKey, mode: 2, face: true });
       else {
-        G.mesh(W, H, pos, { ov: texOf(f), ovKey: f, mip: true, uv: UV_PAINT, uvKey: 'paint', alpha: ALPHA_ONE, aKey: 'one', mode: f === 'beard' ? 1 : 0, shade: SHADE[f], refL, tint, rad: BLUR[f] * back / 0.16 });
+        G.mesh(W, H, pos, { ov: texOf(f), ovKey: texKey(f), mip: true, uv: UV_PAINT, uvKey: 'paint', alpha: ALPHA_ONE, aKey: 'one', mode: f === 'beard' ? 1 : 0, shade: SHADE[f], refL, tint, rad: BLUR[f] * back / 0.16 });
         if (f === 'shades') {
           const P = (i) => ({ x: pos[3 * i], y: H - pos[3 * i + 1], z: pos[3 * i + 2] }), T = poseOf(P), R = T.R, D = T.s * 58;
           // 눈·코다리 둘레가 딱 맞게 자리를 고치고, 관자놀이 사이 폭에 맞춰 안경 폭을 조금 늘이거나 줄임
           let dx = 0, dy = 0; const A = [[168, 0, 3.27, 5.24], [33, -4.45, 2.66, 3.17], [263, 4.45, 2.66, 3.17], [6, 0, 2.47, 5.79]];
           for (const [i, x, y, z] of A) { const q = [0, 1, 2].map((a) => T.s * (R[3 * a] * x + R[3 * a + 1] * y + R[3 * a + 2] * z)), g = D / (D - q[2]), p = P(i); dx += (p.x - (q[0] * g + T.t[0])) / 4; dy += (p.y - (q[1] * g + T.t[1])) / 4; }
           const a = P(127), b = P(356), wide = (R[0] * (b.x - a.x) + R[3] * (b.y - a.y) + R[6] * (b.z - a.z)) / T.s / 15.48;
-          G.shades(W, H, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.35, Math.min(1.15, 0.3 + refL * 1.1)));
+          G.shades(W, H, T, [Math.max(0.92, Math.min(1.12, wide)), dx, dy], Math.max(0.35, Math.min(1.15, 0.3 + refL * 1.1)), SHADES[styleOf('shades')]);
         }
       }
     }

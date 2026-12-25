@@ -17,6 +17,7 @@ import balance from './games/balance.js';
 import ox from './games/ox.js';
 import face from './games/face.js';
 import dance from './games/dance.js';
+import { cleanPack } from './packs.js';
 
 export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance };
 export const ORDER = ['wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
@@ -38,7 +39,7 @@ export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {
   const now = () => Date.now();
-  const ctx = { now, rnd: Math.random, by: '' }; // by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
+  const ctx = { now, rnd: Math.random, by: '', pack: null, free: false }; // pack = 고른 내 게임 팩, free = 무료 제한(plus.js 의 PAID 일 때만), by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
   const st = { G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, bm: {}, botAt: 0 };
   const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
   const hostOf = () => present()[0];
@@ -99,10 +100,10 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; begin(G); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; ctx.pack = cleanPack(m.pack, m.v); ctx.free = !!m.free; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
-    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; begin(G); }
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; ctx.free = !!m.free; begin(G); }
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }

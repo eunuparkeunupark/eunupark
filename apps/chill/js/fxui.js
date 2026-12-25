@@ -1,6 +1,7 @@
 // 보정·필터 창(위 줄 반짝이 버튼): 피부 0~3 단계 + 필터 카드 6개(선글라스·얼굴 바꾸기·수염·마스크·머리·없음). 고르면 바로 내 캠에 적용.
-// 머리: 내 머리카락만 염색(다시 누르면 다음 색). 얼굴 바꾸기: 캠을 켠 친구 중 한 명을 무작위로 고름(카드를 다시 누르면 다른 친구, 그 친구가 캠을 끄거나 나가면 새로).
-import { FX, FILTERS, HAIR, setFx, active, wrap, preload, onFx, setSwapSource } from './beauty.js';
+// 선글라스·마스크·머리는 종류를 아래 동그라미에서 고름(카드를 다시 누르면 다음 것, 무료는 기본만·나머지는 Plus). 머리는 내 머리카락만 염색. 얼굴 바꾸기: 캠을 켠 친구 중 한 명을 무작위로 고름(카드를 다시 누르면 다른 친구, 그 친구가 캠을 끄거나 나가면 새로).
+import { FX, FILTERS, STYLES, styleOf, stylesFor, setFx, active, wrap, preload, onFx, setSwapSource } from './beauty.js';
+import { onPlus } from './plus.js';
 
 // 카드 그림: 회색 머리(원 + 사다리꼴 + 턱 삼각형) 위에 필터 모양
 const HEAD = '<g filter="url(#fxs)" fill="#ccc"><ellipse cx="50" cy="38" rx="25" ry="25"/><path d="M28 44H72L68 78H32Z"/><path d="M32 77H68L50 86Z"/></g>';
@@ -26,8 +27,10 @@ export function initFx({ call, btn, box, friends = () => [] }) {
     if (!p) { p = pickMate(); if (!box.hidden) paintNote(); }
     return p ? p.stream : null;
   });
-  const noteText = () => { if (FX.f === 'hair') return `${HAIR[FX.hc % HAIR.length][0]} · 다시 누르면 다른 색`; if (FX.f !== 'swap') return ''; const p = friends().find((f) => f.uid === mate); return p ? `${p.name} 님 얼굴 · 다시 누르면 다른 친구` : '캠을 켠 친구가 없어요'; };
+  const noteText = () => { if (STYLES[FX.f] && stylesFor(FX.f).length > 1) return STYLES[FX.f][0][styleOf(FX.f)].n; if (FX.f !== 'swap') return ''; const p = friends().find((f) => f.uid === mate); return p ? `${p.name} 님 얼굴 · 다시 누르면 다른 친구` : '캠을 켠 친구가 없어요'; };
   const paintNote = () => { const el = box.querySelector('.fx-note'); if (el) el.textContent = noteText(); };
+  const swatches = () => { const l = stylesFor(FX.f); return l.length < 2 ? '' : `<div class="fx-sws">${l.map((s) => `<button class="fx-sw${s.i === styleOf(FX.f) ? ' on' : ''}" data-st="${s.i}" style="background:${s.sw}" title="${s.n}" aria-label="${s.n}"></button>`).join('')}</div>`; };
+  const pick = (i) => { setFx({ [STYLES[FX.f][1]]: i }); preload(FX.f); paint(); };
   const paintBtn = () => btn.classList.toggle('lit', active());
   const paint = () => {
     box.innerHTML = `<div class="fx-card" role="dialog" aria-label="보정">
@@ -37,6 +40,7 @@ export function initFx({ call, btn, box, friends = () => [] }) {
       <hr>
       <h3>필터</h3>
       <div class="fx-grid">${FILTERS.map(card).join('')}</div>
+      ${swatches()}
       <div class="fx-note"></div>
     </div>`;
     paintNote();
@@ -45,8 +49,9 @@ export function initFx({ call, btn, box, friends = () => [] }) {
   btn.onclick = () => open(box.hidden);
   box.addEventListener('click', (e) => {
     if (e.target === box) { open(false); return; }
+    const sw = e.target.closest('[data-st]'); if (sw) { pick(+sw.dataset.st); return; }
     const c = e.target.closest('.fx-c');
-    if (c) { const f = c.dataset.f; if (f === 'swap') pickMate(FX.f === 'swap' ? mate : null); setFx(f === 'hair' && FX.f === 'hair' ? { hc: (FX.hc + 1) % HAIR.length } : { f }); if (f !== 'none') preload(f); paint(); return; }
+    if (c) { const f = c.dataset.f; if (f === 'swap') pickMate(FX.f === 'swap' ? mate : null); if (FX.f === f && stylesFor(f).length > 1) { const l = stylesFor(f), k = l.findIndex((s) => s.i === styleOf(f)); pick(l[(k + 1) % l.length].i); return; } setFx({ f }); if (f !== 'none') preload(f); paint(); return; }
     const s = e.target.closest('.fx-sk');
     if (s) { const r = s.getBoundingClientRect(); setFx({ skin: Math.max(0, Math.min(3, Math.round(((e.clientX - r.left) / r.width) * 3))) }); paint(); box.querySelector('.fx-sk').focus(); }
   });
@@ -58,6 +63,7 @@ export function initFx({ call, btn, box, friends = () => [] }) {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) open(false); });
   onFx(() => { call.applyFx(); paintBtn(); });
+  onPlus(() => { if (!box.hidden) paint(); });
   paintBtn();
   if (FX.f !== 'none') preload(FX.f);
 }
