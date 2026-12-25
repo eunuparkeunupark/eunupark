@@ -47,7 +47,8 @@ button{cursor:pointer}
 .card{position:relative;aspect-ratio:3/4;border-radius:var(--r-lg);background:var(--surface);color:var(--text);box-shadow:var(--sh-1);border:0;overflow:hidden;cursor:pointer;text-align:left;padding:0;display:block;width:100%;min-width:0;transition:box-shadow .15s}
 .card:hover{box-shadow:var(--sh-2)}
 .card h3{margin:0;padding:16px 16px 0;font-size:var(--fs-lg);font-weight:700;letter-spacing:-.02em;line-height:1.25;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.card .pv{position:absolute;left:16px;right:16px;top:56px;bottom:16px;overflow:hidden;pointer-events:none}
+.card .pv{position:absolute;left:16px;right:16px;top:56px;bottom:44px;overflow:hidden;pointer-events:none}
+.card .dt{position:absolute;left:16px;bottom:14px;font-size:var(--fs-xs);line-height:1.4;color:var(--text-2);pointer-events:none}
 .card .pv .doc{min-height:0;padding:0}
 .card .x{position:absolute;right:12px;top:12px;height:28px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);border-radius:var(--r-pill);padding:0 12px;font-size:var(--fs-xs);font-weight:600;opacity:0;transition:opacity .15s}
 .card:hover .x,.card .x:focus-visible,.card .x.ask{opacity:1}
@@ -291,7 +292,7 @@ let saveT;
 function save(mm){
  const m=mm||cur();if(m){m.updated=Date.now();delete m.seed;pend.add(m.id)}
  clearTimeout(saveT);saveT=setTimeout(()=>{
-  flushDoc();
+  flushDoc();if(cur())S.base=cur().doc;
   try{localStorage.setItem(KEY,JSON.stringify(S.memos));flash('저장됨')}catch(e){flash('저장 공간 부족 · 큰 이미지/영상을 줄이세요',true)}
   pend.forEach(id=>{const x=S.memos.find(k=>k.id===id);if(x&&window.__wm.onSave)window.__wm.onSave(x)});pend.clear();
  },300);
@@ -384,6 +385,7 @@ function caretIn(node,atEnd){
 
 /* ---------- views ---------- */
 function show(v){$('home').hidden=v!=='home';$('edit').hidden=v!=='edit';window.scrollTo(0,0)}
+const ymd=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'.'+z(d.getMonth()+1)+'.'+z(d.getDate())};
 function renderHome(){
  S.cur=null;S.sel=null;S.cell=null;S.range=null;show('home');const g=$('grid');g.innerHTML='';
  if(!S.memos.length){g.appendChild(div('empty','메모가 없습니다'))}
@@ -393,6 +395,7 @@ function renderHome(){
   const pv=div('pv'),dv=div('doc');dv.innerHTML=m.doc||'';hydrate(dv,true);
   dv.querySelectorAll('[contenteditable]').forEach(n=>n.removeAttribute('contenteditable'));
   pv.appendChild(dv);c.appendChild(pv);
+  if(m.updated){const t=document.createElement('time');t.className='dt';t.dateTime=new Date(m.updated).toISOString();t.textContent=ymd(m.updated)+' 수정';c.appendChild(t)}
   const x=document.createElement('button');x.type='button';x.className='x';x.textContent='삭제';
   x.addEventListener('click',e=>{e.stopPropagation();if(x.classList.contains('ask')){S.memos=S.memos.filter(k=>k.id!==m.id);pend.delete(m.id);save();if(window.__wm.onDelete)window.__wm.onDelete(m.id);renderHome()}else{x.classList.add('ask');x.textContent='정말 삭제?';setTimeout(()=>{x.classList.remove('ask');x.textContent='삭제'},3000)}});
   c.appendChild(x);
@@ -400,13 +403,14 @@ function renderHome(){
   g.appendChild(c);
  });
 }
-function renderDoc(){const m=cur(),d=D();S.sel=null;S.cell=null;S.range=null;d.innerHTML=m.doc||P0;hydrate(d);ensureDoc()}
+function renderDoc(){const m=cur(),d=D();S.sel=null;S.cell=null;S.range=null;d.innerHTML=m.doc||P0;hydrate(d);ensureDoc();S.base=serialize()}
 function openMemo(id){
  S.cur=id;show('edit');const m=cur();
  $('titleIn').value=m.title;$('paper').style.background=m.bg;
  renderDoc();closePops();updateBar();
 }
-function closeMemo(){flushDoc();save();renderHome()}
+// 열어 보기만 한 메모는 저장하지 않는다(수정한 날짜가 바뀌지 않게). S.base = 마지막으로 열거나 저장한 내용
+function closeMemo(){flushDoc();if(cur()&&cur().doc!==S.base)save();renderHome()}
 
 /* ---------- selection ---------- */
 function setSel(el){
