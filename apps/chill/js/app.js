@@ -27,7 +27,7 @@ import chessRules, { legal as legalChess } from './games/chess.js';
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
 const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
-const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#multi' : '#online'}`;
+const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#offline' : '#online'}`;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
 export function start(store) {

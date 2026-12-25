@@ -1,4 +1,5 @@
 // 캠 보정·필터: 내 캠을 고쳐 그린 영상을 모두에게 보낸다(내 칸도 같은 영상).
+// 얼굴 보정(retouch.js, Plus): 찾은 얼굴 점으로 화장을 얹고 눈·코·입·얼굴 모양을 바꾼 장을 만든 뒤, 피부·필터는 그 장 위에.
 // 피부 0~3: WebGL 셰이더(피부색 범위 안에서만 결을 살린 블러 + 살짝 밝게). 0 이고 필터도 없으면 원래 캠 그대로.
 // 얼굴 따라가기(facetrack.js): 얼굴 찾기는 Worker 에서 돌고, 찾은 "바로 그 장"에 필터를 입혀 내보낸다(필터가 얼굴에 붙어 있음).
 //   기기가 느려 찾는 데 오래 걸리면(GLUE_MS) 영상은 멈추지 않고 새 장을 바로 그리며 얼굴이 움직인 빠르기로 자리를 내다본다.
@@ -14,12 +15,13 @@ import { UV, TRI } from './facemesh.js';
 import { offscreen } from './call.js';
 import { vision as visP_, makeLM, SKIN, FOREHEAD, NV } from './facecore.js';
 import { finder, filterLm, poseOf } from './facetrack.js';
+import { RT, cleanRt, WARP, NOPS, warpOf, moveTo, paintMakeup } from './retouch.js';
 import { buildShades, shadowShape, SHADES, VS_G, FS_G } from './shades.js';
 
 const MOBILE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const KEY = 'chill.fx';
 export const FILTERS = ['shades', 'swap', 'beard', 'mask', 'hair', 'none'];
-export const FX = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); return { skin: Math.max(0, Math.min(3, v.skin | 0)), f: FILTERS.includes(v.f) ? v.f : 'none', hc: Math.abs(v.hc | 0), sh: Math.abs(v.sh | 0), mk: Math.abs(v.mk | 0) }; } catch { return { skin: 0, f: 'none', hc: 0, sh: 0, mk: 0 }; } })();
+export const FX = (() => { try { const v = JSON.parse(localStorage.getItem(KEY)); return { skin: Math.max(0, Math.min(3, v.skin | 0)), f: FILTERS.includes(v.f) ? v.f : 'none', hc: Math.abs(v.hc | 0), sh: Math.abs(v.sh | 0), mk: Math.abs(v.mk | 0), rt: cleanRt(v.rt) }; } catch { return { skin: 0, f: 'none', hc: 0, sh: 0, mk: 0, rt: cleanRt() }; } })();
 const subs = new Set();
 export const onFx = (fn) => subs.add(fn);
 export function setFx(o) { Object.assign(FX, o); try { localStorage.setItem(KEY, JSON.stringify(FX)); } catch {} for (const fn of subs) fn(FX); }
@@ -43,10 +45,12 @@ export const MASKS = [
 // 필터마다 종류: 저장 이름 [목록, FX 칸]. Plus 가 아니면 무료인 것만(저장된 게 Plus 것이면 첫 번째로)
 export const STYLES = { shades: [SHADES, 'sh'], mask: [MASKS, 'mk'], hair: [HAIR, 'hc'] };
 let plusOn = false, MAXPX = MOBILE ? 640 : 960;
-export function setPlus(on) { plusOn = !!on; MAXPX = MOBILE ? (on ? 720 : 640) : on ? 1280 : 960; }
+export function setPlus(on) { const was = active(); plusOn = !!on; MAXPX = MOBILE ? (on ? 720 : 640) : on ? 1280 : 960; if (active() !== was) for (const fn of subs) fn(FX); }
+// 얼굴 보정(retouch.js): Plus 일 때만
+const retouch = () => plusOn && RT.some(([k]) => FX.rt[k] > 0);
 export const styleOf = (f) => { const [l, k] = STYLES[f], i = FX[k] || 0; return l[i] && (plusOn || !l[i].plus) ? i : 0; };
 export const stylesFor = (f) => (STYLES[f] ? STYLES[f][0].map((s, i) => ({ ...s, i })).filter((s) => plusOn || !s.plus) : []);
-export const active = () => FX.skin > 0 || FX.f !== 'none';
+export const active = () => FX.skin > 0 || FX.f !== 'none' || retouch();
 // 얼굴 바꾸기 상대: () => MediaStream | null (fxui 가 무작위로 골라 줌)
 let swapSrc = () => null;
 export const setSwapSource = (fn) => { swapSrc = fn; };
@@ -127,9 +131,13 @@ for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j));vec3
 vec3 b=s/w;float Y=dot(c,vec3(.299,.587,.114));float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
 float m=smoothstep(.5,.535,cr)*(1.-smoothstep(.66,.7,cr))*smoothstep(.29,.33,cb)*(1.-smoothstep(.51,.55,cb))*smoothstep(.12,.25,Y);
 float a=clamp(k*.33,0.,1.)*m;vec3 o2=mix(c,b,a);o2+=vec3(.035,.03,.03)*a;gl_FragColor=vec4(o2,1.);}`;
-const FS_DYE = `precision mediump float;uniform sampler2D t;uniform sampler2D m;uniform vec3 dye;uniform vec3 dye2;uniform vec3 md;uniform vec2 yr;uniform vec2 res;varying vec2 uv;
+const HI = '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n';
+const VS_W = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}'; // 텍스처에 그릴 때: v=0 이 영상 위쪽
+const FS_W = `${HI}uniform sampler2D t;uniform float fl;varying vec2 uv;${WARP}
+void main(){vec2 q=wsrc(uv);if(fl>.5)q.y=1.-q.y;gl_FragColor=vec4(texture2D(t,q).rgb,1.);}`;
+const FS_DYE = `${HI}${WARP}uniform sampler2D t;uniform sampler2D m;uniform vec3 dye;uniform vec3 dye2;uniform vec3 md;uniform vec2 yr;uniform vec2 res;varying vec2 uv;
 float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec3 c=texture2D(t,uv).rgb;float L=dot(c,vec3(.299,.587,.114));float a=smoothstep(.3,.8,texture2D(m,uv).r);
+void main(){vec3 c=texture2D(t,uv).rgb;float L=dot(c,vec3(.299,.587,.114));float a=smoothstep(.3,.8,texture2D(m,wsrc(uv)).r);
 float y=clamp((uv.y-yr.x)/max(yr.y-yr.x,.05),0.,1.);vec3 d=mix(dye,dye2,smoothstep(.25,.85,y));
 if(md.x>1.5)d=.62+.5*cos(6.2832*(y*.9+uv.x*.35+vec3(0.,.33,.67)));
 vec3 o=d*(.22+1.55*L)+vec3(max(0.,L-.45))*.7;
@@ -141,6 +149,12 @@ const FS_M = `precision mediump float;uniform sampler2D tex;uniform sampler2D ba
 varying vec2 vt;varying vec4 va;varying vec2 vs;
 float lum(vec2 q){return dot(texture2D(base,q).rgb,vec3(.299,.587,.114));}
 void main(){
+if(mode>2.5){vec3 m=texture2D(tex,vt).rgb*tint,c=texture2D(base,vs).rgb;
+vec3 b=vec3(0.);for(int i=0;i<4;i++){float t=float(i)*1.5708;b+=texture2D(base,vs+px*vec2(cos(t),sin(t))*4.).rgb;}b*=.25;
+c=mix(c,mix(c,b,.45)*1.16+vec3(.035,.022,.012),m.b*.85);
+float Y0=dot(c,vec3(.299,.587,.114)),cr=(c.r-Y0)*.713;c=mix(c,c*vec3(1.02,.77,.8)+vec3(.045,.004,.02),m.r*.75*smoothstep(.015,.05,cr));
+float Y=dot(c,vec3(.299,.587,.114));c=mix(c,vec3(.98,.2,.27)*(.14+1.05*Y)+vec3(max(0.,Y-.55))*.8,m.g*.72);
+gl_FragColor=vec4(c,1.);return;}
 if(mode>1.5){vec3 f=texture2D(tex,vt).rgb;float mx=max(f.r,max(f.g,f.b)),sat=(mx-min(f.r,min(f.g,f.b)))/max(mx,.02);vec3 g=va.rgb*1.5;g=mix(vec3(dot(g,vec3(.299,.587,.114))),g,smoothstep(.06,.24,sat));vec3 c=f*exp(g);float Y=dot(c,vec3(.299,.587,.114));c=mix(c,vec3(Y),smoothstep(.95,1.4,max(c.r,max(c.g,c.b)))*.25);gl_FragColor=vec4(min(c,1.)*va.a,va.a);return;}
 float L=0.;for(int i=0;i<4;i++){float t=float(i)*1.5708;vec2 d=vec2(cos(t),sin(t));L+=lum(vs+px*d*5.)+lum(vs+px*d.yx*12.)+lum(vs+px*(d+d.yx*vec2(-1.,1.))*6.);}L/=12.;
 float s=clamp(L/max(refL,.05),.4,1.5);vec4 c=texture2D(tex,vt,mode>.5?-.8:0.);
@@ -158,7 +172,9 @@ function makeGL(cv) {
   const bPos = buf(gl.ARRAY_BUFFER, new Float32Array(NT * 3), gl.DYNAMIC_DRAW), bUV = buf(gl.ARRAY_BUFFER, new Float32Array(NT * 2), gl.DYNAMIC_DRAW), bA = buf(gl.ARRAY_BUFFER, new Float32Array(NT * 4), gl.DYNAMIC_DRAW);
   const iAll = buf(gl.ELEMENT_ARRAY_BUFFER, IDX_ALL, gl.STATIC_DRAW), iFace = buf(gl.ELEMENT_ARRAY_BUFFER, IDX_FACE, gl.STATIC_DRAW);
   const texture = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-  const tCam = texture(), tOv = texture(), tMask = texture();
+  const tRaw = texture(), tOv = texture(), tMask = texture();
+  let tCam = tRaw; // 지금 장: 보통 올린 그대로, 얼굴 보정을 켜면 보정한 장
+  const pW = prog(VS_W, FS_W), held = {}; let fbo = null; // held = 한 번 그려 둔 텍스처들(필터·화장)
   const loc = (p, n) => gl.getAttribLocation(p, n), uni = (p, n) => gl.getUniformLocation(p, n);
   const attr = (b, l, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0); };
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -166,10 +182,38 @@ function makeGL(cv) {
   const names = (p, l) => Object.fromEntries(l.split(' ').map((n) => [n, uni(p, n)]));
   const M = { p: loc(pMesh, 'p'), t: loc(pMesh, 't'), a: loc(pMesh, 'a'), ...names(pMesh, 'res zr zb px mode shade refL tint tex base') };
   const glassOf = {}; // 선글라스 모양마다 처음 쓸 때 만듦
+  let ops = null; const wArr = new Float32Array(NOPS * 4), wK = new Float32Array(NOPS * 3);
+  const warpU = (p, w, h) => { // 보정 값을 셰이더에. 없으면 그대로
+    wK.fill(0); wArr.fill(1); if (ops) ops.ops.forEach((o, i) => { wArr.set(o.slice(0, 4), 4 * i); wK.set(o.slice(4), 3 * i); });
+    gl.uniform4fv(uni(p, 'wa'), wArr); gl.uniform3fv(uni(p, 'wk'), wK); gl.uniform2f(uni(p, 'wr'), ops ? ops.r[0] : 1, ops ? ops.r[1] : 0); gl.uniform2f(uni(p, 'ws'), w, h);
+  };
+  const target = (w, h) => { // 화장·모양을 그릴 텍스처 둘 + 깊이
+    if (!fbo) fbo = { a: texture(), b: texture(), f: gl.createFramebuffer(), d: gl.createRenderbuffer(), w: 0, h: 0 };
+    if (fbo.w !== w || fbo.h !== h) {
+      fbo.w = w; fbo.h = h; gl.activeTexture(gl.TEXTURE0);
+      for (const t of [fbo.a, fbo.b]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
+      gl.bindRenderbuffer(gl.RENDERBUFFER, fbo.d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fbo.d);
+  };
   let ovKey = null, uvKey = null, aKey = null;
   return {
     // 캠 한 장을 올려 둠(찾는 동안 들고 있다가 그 장에 그림)
-    upload(src) { gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCam); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); },
+    upload(src) { tCam = tRaw; ops = null; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCam); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src); },
+    // 얼굴 보정: 올린 장에 화장(원래 얼굴 점 자리)을 얹고 → 모양을 바꿔 → 그 장을 이제부터 '지금 장'으로
+    retouch(w, h, pos, warp, amt, tex, rad) {
+      if (!pW) return false;
+      tCam = tRaw;
+      const make = amt.some((x) => x > 0.004); target(w, h); gl.viewport(0, 0, w, h);
+      if (make) {
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbo.a, 0);
+        this.base(w, h, 0); this.mesh(w, h, pos, { ov: tex, ovKey: 'makeup', mip: true, uv: UV_PAINT, uvKey: 'paint', alpha: ALPHA_ONE, aKey: 'one', mode: 3, tint: amt, rad, face: true });
+      }
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fbo.b, 0);
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(pW); off(); attr(bQuad, loc(pW, 'p'), 2);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, make ? fbo.a : tRaw); ops = warp; warpU(pW, w, h); gl.uniform1i(uni(pW, 't'), 0); gl.uniform1f(uni(pW, 'fl'), make ? 1 : 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); tCam = fbo.b; return true;
+    },
     // 올려 둔 장 + 피부 보정
     base(w, h, k) {
       gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -189,19 +233,22 @@ function makeGL(cv) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCam);
       gl.uniform1i(uni(pDye, 't'), 0); gl.uniform1i(uni(pDye, 'm'), 2); gl.uniform3f(uni(pDye, 'dye'), col[0], col[1], col[2]);
       gl.uniform3f(uni(pDye, 'dye2'), c2[0], c2[1], c2[2]); gl.uniform3f(uni(pDye, 'md'), st.m || 0, st.g || 0, (performance.now() / 1000) % 1000); gl.uniform2f(uni(pDye, 'yr'), y0, y1); gl.uniform2f(uni(pDye, 'res'), w, h);
+      warpU(pDye, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     // 얼굴 메시에 텍스처 입히기(고개를 돌려 가려진 쪽은 안 보이게 깊이를 먼저 그림). ov·uv·alpha 는 key 가 바뀔 때만 올림
     mesh(w, h, pos, { ov, ovKey: ok, mip, uv, uvKey: uk, alpha, aKey: ak, mode = 0, shade = 0.7, refL = 0.5, tint = [1, 1, 1], rad = 5, face }) {
       gl.useProgram(pMesh); off();
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tOv);
-      if (ok !== ovKey) {
+      const own = mode !== 2; // 친구 얼굴만 매번 바뀜
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, own ? (held[ok] || tOv) : tOv);
+      if (own ? !held[ok] : ok !== ovKey) {
+        if (own) { held[ok] = texture(); gl.bindTexture(gl.TEXTURE_2D, held[ok]); }
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, mode < 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ov); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
         if (mip) gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
         if (aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, mip ? 4 : 1);
-        ovKey = ok;
+        if (!own) ovKey = ok;
       }
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tCam);
       gl.bindBuffer(gl.ARRAY_BUFFER, bPos); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos); attr(bPos, M.p, 3);
@@ -390,7 +437,7 @@ function paintGems(c, R, outline, peak, chin) {
 const PAINT = { beard: paintBeard, mask: paintMask, shades: paintShadow };
 const SHADE = { beard: 0.75, mask: 0.7, shades: 0 };
 const BLUR = { beard: 0.02, mask: 0.085, shades: 0.02 }; // 밑 얼굴 밝기를 얼마나 넓게 볼지(얼굴 폭 = 1): 마스크에 입술·콧구멍이 비치지 않게
-const painted = {};
+const painted = {}; let makeup = null;
 const texKey = (f) => (STYLES[f] ? f + styleOf(f) : f);
 const texOf = (f) => (painted[texKey(f)] ||= PAINT[f](STYLES[f] ? styleOf(f) : 0));
 
@@ -418,7 +465,7 @@ export function wrap(raw) {
   // 내 얼굴: lm = 거른 점(그린 장 기준), lmT = 그 장을 찍은 때, vel = 점마다 빠르기(px 아님, 0~1/ms)
   let lm = null, lmT = 0, seenAt = -1e9, vel = null, glue = true, held = null, wasF = '';
   let myCol = null, refL = 0.5, tint = [0.12, 0.1, 0.09];
-  const pos = new Float32Array(NT * 3);
+  const pos = new Float32Array(NT * 3); let rk = 0; // rk = 보정이 켜진 정도(얼굴을 놓치거나 찾을 때 부드럽게)
   // 얼굴 바꾸기 상대: fv 영상 → fp(찾는 중인 장) → fc(마지막 좋은 장)
   const fv = document.createElement('video'); fv.muted = true; fv.playsInline = true; fv.autoplay = true; offscreen.add(fv); // 친구 영상을 받고 있다고 알림(call.js viewTick)
   let fc = canvas(1, 1), fp = canvas(1, 1), fStream = null, fOk = false, fFace = [0, 0, 1], fGoodAt = 0, fAt = 0, fCol = null, fKey = 0, fT = -1;
@@ -514,16 +561,33 @@ export function wrap(raw) {
       if (FX.f === 'swap' && fCol) matchSwap();
     }
   };
+  // 얼굴 점 → 화면 px(pos), 둘레 고리
+  const rings = () => {
+    const C = cenOf((i) => ({ x: pos[3 * i], y: pos[3 * i + 1] })), back = Math.hypot(pos[1362] - pos[702], pos[1363] - pos[703]) * 0.16;
+    for (let r = 1; r <= RINGS; r++) for (let j = 0; j < NO; j++) { const o = 3 * OVAL[j], e = 1 + EXT[j] * r / RINGS, q = 3 * ringIdx(r, j); pos[q] = C.x + (pos[o] - C.x) * e; pos[q + 1] = C.y + (pos[o + 1] - C.y) * e; pos[q + 2] = pos[o + 2] - back * r; }
+    return back;
+  };
+  const place = (ahead) => {
+    const k = vel ? Math.max(0, Math.min(140, ahead)) * 0.85 : 0;
+    for (let i = 0; i < NV; i++) for (let a = 0; a < 3; a++) { const j = 3 * i + a; pos[j] = (lm[j] + (k ? vel[j] * k : 0)) * (a === 1 ? H : a ? -W : W); }
+    rings();
+  };
   // 올려 둔 장(tCam)에 그리기. ahead = 점을 얼마나 앞으로 내다볼지(ms)
   const render = (ahead) => {
-    const f = FX.f, seen = FACE.has(f) && lm && performance.now() - seenAt < 350 + finder(0).ms * 2.5, dye = f === 'hair' && hm && Date.now() - hSeen < 800;
+    const f = FX.f, got = lm && performance.now() - seenAt < 350 + finder(0).ms * 2.5, seen = FACE.has(f) && got, rt = retouch(), dye = f === 'hair' && hm && Date.now() - hSeen < 800;
+    rk = rt && lm ? Math.max(0, Math.min(1, rk + (got ? 0.2 : -0.12))) : 0;
+    if (rk > 0) {
+      place(ahead);
+      const P = (i) => ({ x: pos[3 * i], y: pos[3 * i + 1] }), R = poseOf((i) => ({ x: pos[3 * i], y: H - pos[3 * i + 1], z: pos[3 * i + 2] })).R, w = warpOf(P, FX.rt, R[8], rk);
+      if (G.retouch(W, H, pos, w, ['blush', 'lip', 'dark'].map((k) => FX.rt[k] / 100 * rk), makeup ||= paintMakeup(tp, TS), Math.hypot(pos[1362] - pos[702], pos[1363] - pos[703]) * 0.05)) {
+        for (let i = 0; i < NV; i++) { const q = moveTo(w, pos[3 * i], pos[3 * i + 1]); pos[3 * i] = q[0]; pos[3 * i + 1] = q[1]; } // 필터는 바뀐 얼굴 위에
+      }
+    }
     G.base(W, H, FX.skin);
     if (dye) { G.dye(W, H, hmNew ? hm : null, hmW, hmH, HAIR[styleOf('hair')], hy0, hy1); hmNew = false; }
     if (seen && (f !== 'swap' || (fOk && gain))) {
-      const k = vel ? Math.max(0, Math.min(140, ahead)) * 0.85 : 0;
-      for (let i = 0; i < NV; i++) for (let a = 0; a < 3; a++) { const j = 3 * i + a; pos[j] = (lm[j] + (k ? vel[j] * k : 0)) * (a === 1 ? H : a ? -W : W); }
-      const C = cenOf((i) => ({ x: pos[3 * i], y: pos[3 * i + 1] })), back = Math.hypot(pos[1362] - pos[702], pos[1363] - pos[703]) * 0.16;
-      for (let r = 1; r <= RINGS; r++) for (let j = 0; j < NO; j++) { const o = 3 * OVAL[j], e = 1 + EXT[j] * r / RINGS, q = 3 * ringIdx(r, j); pos[q] = C.x + (pos[o] - C.x) * e; pos[q + 1] = C.y + (pos[o + 1] - C.y) * e; pos[q + 2] = pos[o + 2] - back * r; }
+      if (!(rk > 0)) place(ahead);
+      const back = rings();
       if (f === 'swap') G.mesh(W, H, pos, { ov: fc, ovKey: 'f' + fKey, uv: fUV, uvKey: 'f' + fKey, alpha: swapA, aKey: 's' + aKey, mode: 2, face: true });
       else {
         G.mesh(W, H, pos, { ov: texOf(f), ovKey: texKey(f), mip: true, uv: UV_PAINT, uvKey: 'paint', alpha: ALPHA_ONE, aKey: 'one', mode: f === 'beard' ? 1 : 0, shade: SHADE[f], refL, tint, rad: BLUR[f] * back / 0.16 });
@@ -539,15 +603,16 @@ export function wrap(raw) {
     }
     c.drawImage(glc, 0, 0, W, H);
   };
+  const needFace = () => FACE.has(FX.f) || retouch();
   const frame = () => {
     // 새 장이 왔을 때만. 느린 기기에서 그리는 데 오래 걸리면 그만큼 건너뛰어 화면(main thread)이 멈추지 않게
     const t0 = performance.now(), f = FX.f;
     if (dead || t0 < nextAt || v.readyState < 2 || v.currentTime === lastT) return;
-    if (f !== wasF) { wasF = f; if (!FACE.has(f)) lm = null; }
+    if (f !== wasF) { wasF = f; if (!needFace()) lm = null; }
     if (!G) { lastT = v.currentTime; size(); c.drawImage(v, 0, 0, W, H); return; }
     const cost = () => { const d = performance.now() - t0; nextAt = t0 + Math.max(0, d * 2.5 - 33); };
     if (f === 'hair') detectHair(); else if (f === 'swap') detectFriend();
-    const F = FACE.has(f) ? finder(0) : null;
+    const F = needFace() ? finder(0) : null;
     if (F) { F.tick(); if (F.ms > GLUE_MS) glue = false; else if (F.ms < GLUE_MS * 0.7) glue = true; }
     if (held && !held.late) { if (t0 - held.t < HOLD_MS) return; held.late = true; } // 앞 장을 찾는 중: 끝나는 대로 가장 새 장을 이어서
     if (F && F.ready && glue && !F.busy) {

@@ -1,7 +1,8 @@
-// 보정·필터 창(위 줄 반짝이 버튼): 피부 0~3 단계 + 필터 카드 6개(선글라스·얼굴 바꾸기·수염·마스크·머리·없음). 고르면 바로 내 캠에 적용.
+// 보정·필터 창(위 줄 반짝이 버튼): 피부 0~3 단계(무료) + 얼굴 보정 막대 8개(Plus, retouch.js 의 RT) + 필터 카드 6개(선글라스·얼굴 바꾸기·수염·마스크·머리·없음). 고르면 바로 내 캠에 적용.
 // 선글라스·마스크·머리는 종류를 아래 동그라미에서 고름(카드를 다시 누르면 다음 것, 무료는 기본만·나머지는 Plus). 머리는 내 머리카락만 염색. 얼굴 바꾸기: 캠을 켠 친구 중 한 명을 무작위로 고름(카드를 다시 누르면 다른 친구, 그 친구가 캠을 끄거나 나가면 새로).
 import { FX, FILTERS, STYLES, styleOf, stylesFor, setFx, active, wrap, preload, onFx, setSwapSource } from './beauty.js';
-import { onPlus } from './plus.js';
+import { plus, onPlus } from './plus.js';
+import { RT, cleanRt } from './retouch.js';
 
 // 카드 그림: 회색 머리(원 + 사다리꼴 + 턱 삼각형) 위에 필터 모양
 const HEAD = '<g filter="url(#fxs)" fill="#ccc"><ellipse cx="50" cy="38" rx="25" ry="25"/><path d="M28 44H72L68 78H32Z"/><path d="M32 77H68L50 86Z"/></g>';
@@ -37,6 +38,7 @@ export function initFx({ call, btn, box, friends = () => [] }) {
       <h3>보정</h3>
       <div class="fx-lbl">피부</div>
       <div class="fx-sk" role="slider" tabindex="0" aria-label="피부" aria-valuemin="0" aria-valuemax="3" aria-valuenow="${FX.skin}" style="--k:${FX.skin}"><i>${FX.skin}</i></div>
+      ${plus.on ? `<div class="fx-rts">${RT.map(([k, n]) => `<label class="fx-rt"><span>${n}</span><input type="range" min="0" max="100" step="1" value="${FX.rt[k]}" data-rt="${k}" style="--v:${FX.rt[k]}%"><b>${FX.rt[k]}</b></label>`).join('')}<button class="fx-rt0" data-rt0>초기화</button></div>` : ''}
       <hr>
       <h3>필터</h3>
       <div class="fx-grid">${FILTERS.map(card).join('')}</div>
@@ -50,11 +52,14 @@ export function initFx({ call, btn, box, friends = () => [] }) {
   box.addEventListener('click', (e) => {
     if (e.target === box) { open(false); return; }
     const sw = e.target.closest('[data-st]'); if (sw) { pick(+sw.dataset.st); return; }
+    if (e.target.closest('[data-rt0]')) { setFx({ rt: cleanRt() }); const y = box.firstElementChild.scrollTop; paint(); box.firstElementChild.scrollTop = y; return; }
     const c = e.target.closest('.fx-c');
     if (c) { const f = c.dataset.f; if (f === 'swap') pickMate(FX.f === 'swap' ? mate : null); if (FX.f === f && stylesFor(f).length > 1) { const l = stylesFor(f), k = l.findIndex((s) => s.i === styleOf(f)); pick(l[(k + 1) % l.length].i); return; } setFx({ f }); if (f !== 'none') preload(f); paint(); return; }
     const s = e.target.closest('.fx-sk');
     if (s) { const r = s.getBoundingClientRect(); setFx({ skin: Math.max(0, Math.min(3, Math.round(((e.clientX - r.left) / r.width) * 3))) }); paint(); box.querySelector('.fx-sk').focus(); }
   });
+  // 막대를 끄는 동안 창을 다시 그리지 않고 값만
+  box.addEventListener('input', (e) => { const k = e.target.dataset.rt; if (!k) return; const v = +e.target.value; e.target.style.setProperty('--v', `${v}%`); e.target.nextElementSibling.textContent = v; setFx({ rt: cleanRt({ ...FX.rt, [k]: v }) }); if (v) preload('face'); });
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { open(false); return; }
     if (!e.target.closest('.fx-sk')) return;

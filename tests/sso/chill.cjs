@@ -205,31 +205,30 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const gray = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.hc')); return [c.color, c.borderTopColor]; });
     await page.click('[data-h=online]'); await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
     const on = (await cards(page)).length; await page.click('#bBack');
-    await page.click('[data-h=offline]'); const h1 = await labels();
-    await page.click('[data-h=one]'); const h2 = await labels();
-    rec('C10 첫 화면 Online | Offline(#999), Online = 로비, Offline = One-Phone | Multi-Phone, One-Phone 목록(라이어게임·양세찬 게임 먼저), 뒤로 버튼',
-      h0.join() === 'Online,Offline' && !fab0 && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.join() === 'One-Phone,Multi-Phone' && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.length >= 6 && !errors.length, { h0, fab0, gray, on, h1, h2, errors });
+    await page.click('[data-h=offline]'); const h2 = await labels(), h1 = new Set(h2);
+    rec('C10 첫 화면 Online | Offline(#999), Online = 로비, Offline = 폰 수를 고르지 않는 게임 목록 하나(겹치는 게임 없음)',
+      h0.join() === 'Online,Offline' && !fab0 && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.size === h2.length && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.includes('할리갈리') && h2.includes('댄스타임') && h2.length === 18 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, fab0, gray, on, h2, errors });
     // One-Phone 라이어게임: 4명이 돌려 보면 라이어 한 명, 나머지는 같은 단어
-    await page.click('[data-h="one/liar"]'); await page.click('.op [data-a=go]');
+    await page.click('[data-h="offline/liar"]'); await page.click('.op [data-a=go]');
     const ws = [];
     for (let i = 0; i < 4; i++) { await page.click('.op [data-a=ok]'); ws.push(await page.innerText('.op .lr-w')); await page.click('.op [data-a=ok]'); }
     const li = ws.indexOf('라이어'), cit = ws.filter((w) => w !== '라이어');
     await page.click('.op [data-a=vote]'); await page.click(`.op [data-a=pick][data-v="${(li + 1) % 4}"]`); await page.click('.op [data-a=ok]');
     const fin = await page.innerText('.op');
     await page.click('#bBack'); await page.waitForTimeout(100);
-    rec('C11 One-Phone 라이어게임: 한 명만 라이어, 나머지는 같은 단어, 다른 사람을 뽑으면 라이어 승리, 뒤로 = 목록',
+    rec('C11 Offline 라이어게임(폰 하나): 한 명만 라이어, 나머지는 같은 단어, 다른 사람을 뽑으면 라이어 승리, 뒤로 = 목록',
       cit.length === 3 && new Set(cit).size === 1 && /라이어 승리/.test(fin) && fin.includes(cit[0]) && (await labels()).length === h2.length && !errors.length, { ws, fin, errors });
     // Multi-Phone: 게임을 누르면 통화 없는 방(mp0+코드), 마이크를 안 엶, QR·코드, 로비에는 안 나옴
     await page.addInitScript(() => { window.__gum = 0; const m = navigator.mediaDevices, g = m && m.getUserMedia && m.getUserMedia.bind(m); if (g) m.getUserMedia = (x) => { window.__gum++; return g(x); }; });
     await page.goto(base + '/#multi'); await page.waitForSelector('.hc[data-g=bell]', { timeout: 8000 }).catch(() => {});
-    const h3 = await labels();
+    const h3 = await labels(); // 옛 주소 #multi 도 같은 목록
     await page.click('.hc[data-g=bell]'); await page.waitForSelector('.mp-wait .qr svg', { timeout: 10000 }).catch(() => {});
     await page.waitForFunction(() => document.querySelectorAll('.mp-who > span').length === 1, null, { timeout: 8000 }).catch(() => {});
     const mp = await page.evaluate(() => { const r = new URLSearchParams(location.search).get('r'), d = window.__fdb.docs; return { r, code: document.querySelector('.mp-code b')?.textContent, row: d[`chill_rooms/${r}/call/u1`], room: Object.keys(d[`chill_rooms/${r}`] || {}), gum: window.__gum, mic: getComputedStyle(document.getElementById('bMic')).display, tabs: getComputedStyle(document.getElementById('tabs')).display, enter: document.getElementById('enter').hidden }; });
     await page.click('.mp-wait [data-a=pick]'); await page.waitForSelector('body.ingame .fb-five', { timeout: 8000 }).catch(() => {});
     const play = await page.evaluate(() => ({ g: window.__chill.games.st.pub.game, n: window.__chill.games.st.pub.players.length }));
-    rec('C12 Multi-Phone: 할리갈리·댄스타임 먼저, 누르면 mp0+코드 방에 바로 들어가 QR·코드, 마이크 안 엶·통화 버튼 없음, Start 로 시작(혼자면 로봇)',
-      h3[0] === '할리갈리' && h3[1] === '댄스타임' && /^mp0[a-z2-9]{5}$/.test(mp.r || '') && mp.code === mp.r.slice(3).toUpperCase() && mp.row && mp.row.mic === false && mp.gum === 0 && mp.mic === 'none' && mp.tabs === 'none' && mp.enter && play.g === 'bell' && play.n >= 2 && !errors.length, { h3, mp, play, errors }); await ctx.close(); }
+    rec('C12 Offline 할리갈리(각자 폰): 누르면 mp0+코드 방에 바로 들어가 QR·코드, 마이크 안 엶·통화 버튼 없음, Start 로 시작(혼자면 로봇)',
+      h3.length === h2.length && /^mp0[a-z2-9]{5}$/.test(mp.r || '') && mp.code === mp.r.slice(3).toUpperCase() && mp.row && mp.row.mic === false && mp.gum === 0 && mp.mic === 'none' && mp.tabs === 'none' && mp.enter && play.g === 'bell' && play.n >= 2 && !errors.length, { h3, mp, play, errors }); await ctx.close(); }
   // 통화 연결 튼튼함: 한 페이지에 두 사람(createCall 두 개) + 말썽 부리는 가짜 신호 저장소. 실제 WebRTC 로 이어지는지
   { const all = []; // 말썽마다 따로 연 페이지에서 동시에
     const run = async (mode) => { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
@@ -338,6 +337,21 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const now = await p3.evaluate(async () => { const { countPlay, PAID } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return [PAID, k, document.querySelectorAll('.lr-topic .lr-chip').length, !!document.querySelector('.pk-bar')]; });
     rec('C19 무료 제한은 꺼져 있음(?paid 로만): 켜면 라이어 주제 무작위·게임마다 하루 다섯 판', chips === 1 && n === 5 && now[0] === false && now[1] === 20 && now[2] > 5 && !now[3], { chips, n, now });
     await ctx.close(); }
+  // 얼굴 보정(Plus): 막대 8개, 무료에는 없고 저장된 값도 안 먹음. 모양 계산은 뒤집히지 않고(단조) 필터 자리 옮기기가 정확한 역함수, 셰이더도 만들어짐
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } }); await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
+    await page.goto('http://127.0.0.1:8784/?r=rtch2345abcd&name=Kim&plus'); await ready(page); await page.waitForTimeout(400); await page.click('#enter .en-go'); await page.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }).catch(() => {});
+    await page.click('#bFx'); const n1 = await page.evaluate(() => document.querySelectorAll('[data-rt]').length);
+    await page.evaluate(() => { const i = document.querySelector('[data-rt=eye]'); i.value = 70; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    const r = await page.evaluate(async () => {
+      const T = await import('/js/retouch.js'), B = await import('/js/beauty.js'), { TRI, UV } = await import('/js/facemesh.js'), on = B.active(), eye = B.FX.rt.eye;
+      const P = (i) => ({ x: 200 + UV[2 * i] * 240, y: 100 + UV[2 * i + 1] * 320 }), W = T.warpOf(P, T.cleanRt(Object.fromEntries(T.RT.map(([k]) => [k, 100]))), 1);
+      let inv = 0, fold = 0; for (let i = 0; i < 468; i++) { const p = P(i), [x, y] = T.moveTo(W, p.x, p.y), [u, v] = T.offsetAt(W, x, y); inv = Math.max(inv, Math.hypot(x + u - p.x, y + v - p.y)); }
+      const src = (x, y) => { const [u, v] = T.offsetAt(W, x, y); return [x + u, y + v]; }; for (let y = 0; y < 560; y += 6) for (let x = 0; x < 640; x += 6) { const a = src(x, y), b = src(x + 1, y), c = src(x, y + 1); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0) fold++; }
+      const gl = document.createElement('canvas').getContext('webgl'), h = gl && gl.createShader(gl.FRAGMENT_SHADER); if (h) { gl.shaderSource(h, `precision mediump float;varying vec2 uv;${T.WARP}void main(){gl_FragColor=vec4(wsrc(uv),0.,1.);}`); gl.compileShader(h); }
+      const { asFree } = await import('/js/plus.js'); asFree(true); const off = B.active(), n = document.querySelectorAll('[data-rt]').length; asFree(false); return { on, eye, inv, fold, sh: !gl || gl.getShaderParameter(h, gl.COMPILE_STATUS), off, n };
+    });
+    rec('C20 얼굴 보정(Plus): 막대 8개·저장, 무료로 바꾸면 막대와 효과가 사라짐, 모양이 접히지 않고 필터 자리가 맞음',
+      n1 === 8 && r.on && r.eye === 70 && r.inv < 0.6 && r.fold === 0 && r.sh && !r.off && r.n === 0 && !errors.length, { n1, r, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
