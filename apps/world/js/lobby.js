@@ -57,7 +57,7 @@ export function runLobby(A) {
     if (!fsReq || document.fullscreenElement || document.webkitFullscreenElement) return;
     try { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } catch {}
   };
-  const onFirst = () => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); goFs(); };
+  const onFirst = (e) => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); if (!e.target?.closest?.('#fs')) goFs(); }; // 전체화면 버튼을 눌렀으면 그 버튼이 처리
   addEventListener('pointerdown', onFirst, true); addEventListener('keydown', onFirst, true);
   goFs();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');

@@ -131,7 +131,7 @@ a.card.soon:hover{transform:none;box-shadow:var(--sh)}
     <a href="#character" data-v="character">Character</a>
     <a href="#friends" data-v="friends">Friends<span class="dot" id="partyDot" hidden></span></a>
   </nav>
-  <div class="w-header-right"><div id="me"></div></div>
+  <div class="w-header-right"><div id="me" style="display:flex;align-items:center;gap:8px"></div></div>
 </header>
 
 <main>
@@ -361,6 +361,7 @@ function paintMe(){
   else if (!u && WhyAuth.ready) {
     var b = el("button", "w-btn w-primary", "Sign in"); b.type = "button"; b.setAttribute("data-signin", "");
     b.addEventListener("click", function(){ WhyAuth.signIn().catch(function(e){ err(e && e.message); }); });
+    if (window.WaeShell) { profileUi = WaeShell.createFsButton(); if (profileUi) box.appendChild(profileUi.el); }
     box.appendChild(b);
   }
 }

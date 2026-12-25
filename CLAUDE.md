@@ -58,6 +58,7 @@
 - 탭 아이콘은 앱 색 리본(왼쪽 ◀ 끝, 오른쪽 제비꼬리, EP 배너의 앱 리본 조각) + 큰 흰 글자 하나(표시 이름의 첫 글자: MEMO→M, WHYHOT→W), Montserrat Black(`scripts/fonts/Montserrat-Black.woff2`). 메인·로그인은 검정 리본에 E. 손으로 그리지 말고 `python3 scripts/make-icons.py`(앱 목록·색은 스크립트 안)로 `favicon.svg`·`apple-touch-icon.png`·`scripts/avatars/<앱>.png` 를 만든다. avatars 가 바뀌어 `main` 에 푸시되면 `.github/workflows/avatars.yml` 이 Vercel 프로젝트 아이콘을 바꾼다(배포 한도와 무관).
 - **공통 설정**: 프로필 메뉴의 Settings → `eunupark.com/settings`(`apps/home/settings.html`). 언어(English/한국어)를 고르면 계정(`wae_prefs/{uid}`, auth `POST /api/prefs`, `/api/session` 의 `user.prefs`)과 `wae_lang` 쿠키(`Domain=.eunupark.com`, JS 에서 읽음)에 저장되고, 세션 확인 시 계정 값이 이긴다(`client.js` 의 `getPrefs/setPrefs/onPrefs`, 바뀌면 `wae:prefs` 이벤트). 공통 문구(메뉴·게이트·정지 안내)는 `packages/wae-ui/wae-lang.js`(`t()`, `waeLang()`, `onWaeLang()`)를 쓴다. 언어 전환이 있는 앱(hot·pin·invest)은 공통 설정을 고른 적 있으면 그 값으로 시작하고 이벤트를 따른다. 나머지 앱 본문은 아직 번역 안 됨. 다크 모드는 아직 없음(설정 페이지에 Coming soon!). 앱이 메뉴에 "Settings" 항목을 넘기면 공통 Settings 와 겹쳐서 빠진다.
 - React 앱(hot, study, pin)은 같은 클래스(`.w-logo`, `.w-avatar`, `.w-menu`, `.w-gate`, `.w-fab` …)를 쓰는 자체 컴포넌트를 둔다. 앱 색은 `--w-app` 으로 준다.
+- **전체화면 버튼**은 모든 앱의 프로필(로그아웃 상태면 로그인 버튼) 바로 왼쪽에 있다: 공통 `wae-fullscreen.js`(`.w-icon-btn.w-fs`), `mountProfile` 이 알아서 붙이고 로그인 버튼만 있을 때는 앱이 `createFsButton()` 을 넣는다. 자기 버튼이 있는 앱(world·lightworld `#fs`, chill 방 안 `#bFull`, study `FsButton`)은 `fullscreen: false` 등으로 하나만 보이게 한다. 전체화면을 못 쓰는 브라우저(아이폰)에서는 만들지 않는다.
 - 테스트는 이름 대신 아바타 이니셜·게이트로 로그인 상태를 본다(`tests/sso/ui.cjs`). `SHOT=<폴더> node tests/sso/run.cjs` 로 주요 화면 스크린샷을 찍을 수 있다.
 
 ## 작업 방식

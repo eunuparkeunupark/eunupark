@@ -84,7 +84,7 @@ img, video { display: block; max-width: 100%; }
 /* ---------- top bar (공통 헤더 wae.css .w-header) ---------- */
 .topbar { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s; }
 .topbar.scrolled { border-bottom-color: var(--line); }
-.account { position: relative; display: flex; align-items: center; }
+.account { position: relative; display: flex; align-items: center; gap: 8px; }
 .bell-wrap { position: relative; display: flex; }
 .bell.unread::after { content: ''; position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--heart); box-shadow: 0 0 0 2px #fff; }
 

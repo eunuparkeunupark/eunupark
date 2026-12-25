@@ -177,7 +177,7 @@ async function startLocal() {
   let uid = sessionStorage.getItem('lightworld:uid');
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('lightworld:uid', uid); }
   const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
-  mountProfile(document.getElementById('account'), { user: { name }, onSignOut: () => location.reload() });
+  mountProfile(document.getElementById('account'), { user: { name }, fullscreen: false, onSignOut: () => location.reload() });
   start(localStore({ uid, name, handle: handleOf(null, name), photo: '', guest: !q.get('name') }));
 }
 
@@ -208,6 +208,7 @@ async function boot(cfg) {
   const acct = document.getElementById('account');
   acct.classList.toggle('guest', guest);
   mountProfile(acct, {
+    fullscreen: false, // 위 줄에 #fs 가 이미 있음
     user: { name: me.name, picture: me.photo },
     items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
     onSignOut: async () => {

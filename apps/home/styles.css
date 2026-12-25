@@ -4,7 +4,7 @@ html, body { height: 100%; }
 body { margin: 0; background: #fff; color: #111; font-family: var(--w-font); overflow-x: hidden; }
 
 /* login / profile (top right) */
-.auth { position: fixed; top: 14px; right: 24px; z-index: 30; }
+.auth { position: fixed; top: 14px; right: 24px; z-index: 30; display: flex; align-items: center; gap: 8px; }
 @media (max-width: 720px) { .auth { top: 10px; right: 16px; } }
 
 /* EUNU PARK: black flag from the left edge, notched on the right */

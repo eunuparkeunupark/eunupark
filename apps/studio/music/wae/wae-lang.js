@@ -23,11 +23,11 @@ export function onWaeLang(cb) {
 }
 
 const T = {
-  en: { settings: 'Settings', signOut: 'Sign out', admin: 'Admin', login: 'Sign in with Google' },
-  ko: { settings: '설정', signOut: '로그아웃', admin: '관리자', login: 'Google로 로그인' },
+  en: { settings: 'Settings', signOut: 'Sign out', admin: 'Admin', login: 'Sign in with Google', fullscreen: 'Full screen', exitFullscreen: 'Exit full screen' },
+  ko: { settings: '설정', signOut: '로그아웃', admin: '관리자', login: 'Google로 로그인', fullscreen: '전체화면', exitFullscreen: '전체화면 끝내기' },
 }
 
-/** 공통 문구: settings | signOut | admin | login */
+/** 공통 문구: settings | signOut | admin | login | fullscreen | exitFullscreen */
 export function t(key) {
   return (T[waeLang()] || T.ko)[key]
 }
