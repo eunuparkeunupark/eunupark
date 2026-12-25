@@ -276,6 +276,30 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
       plain.ok && plain.writes <= 6 && plain.cam.got && plain.cam.pref === 'maintain-framerate' && plain.cam.fps >= 15 && plain.again.ice && plain.again.ok && shuffle.ok && shuffle.ms < 10000 && reject.ok && reject.ms < 10000 && lost.ok && !errors.length, { plain, shuffle, reject, lost, errors });
     rec('C14 캠 화질: 중계 연결도 400kbps·20fps 이상, 손실이 이어지면 프레임은 15fps 이상 지키며 내려가고 좋아지면 다시 올라옴',
       lossy.relay && lossy.fps >= 20 && lossy.down && lossy.fpsDown >= 15 && lossy.up, lossy); }
+  // 캠 필터: MediaPipe CDN 을 막아(모델 없음) 영상이 멈추지 않는지 + 머리 자세 계산·떨림 거르기·선글라스 모델·셰이더
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
+    await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester'); await ready(page);
+    const r = await page.evaluate(async () => {
+      const T = await import('/js/facetrack.js'), S = await import('/js/shades.js'), B = await import('/js/beauty.js'), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      // 자세: 표준 점을 아는 각도(yaw 0.4)·크기 12·자리로 돌려 놓고 되찾기
+      const src = await (await fetch('/js/facetrack.js')).text(), b = JSON.parse('[' + src.match(/BASIS = \[([^\]]+)\]/)[1] + ']'), a = 0.4, pts = {};
+      for (let k = 0; k < b.length; k += 5) { const [i, x, y, z] = b.slice(k, k + 4); pts[i] = { x: 12 * (Math.cos(a) * x + Math.sin(a) * z) + 300, y: 12 * y + 200, z: 12 * (-Math.sin(a) * x + Math.cos(a) * z) }; }
+      const p = T.poseOf((i) => pts[i]), pose = Math.abs(p.s - 12) < 0.01 && Math.abs(p.R[0] - Math.cos(a)) < 1e-3 && Math.abs(p.R[2] - Math.sin(a)) < 1e-3 && Math.abs(p.t[0] - 300) < 0.1 && Math.abs(p.t[1] - 200) < 0.1;
+      // 거르기: 작은 떨림은 줄이고, 크게 움직이면 그대로 따라감
+      const f0 = new Float32Array(468 * 3).fill(0.5); f0[3 * 234] = 0.4; f0[3 * 454] = 0.6; const mv = (d) => { const f = f0.slice(); for (let i = 0; i < 468; i++) f[3 * i] += d; return f; };
+      const calm = (T.filterLm(f0, mv(0.0004), 640, 480)[0] - 0.5) / 0.0004, fast = (T.filterLm(f0, mv(0.02), 640, 480)[0] - 0.5) / 0.02;
+      const g = S.buildShades(), model = g.v.every(Number.isFinite) && Math.max(...g.i) < g.v.length / 7 && g.i.length === g.nFrame + g.nLens + g.nHead;
+      const gl = document.createElement('canvas').getContext('webgl'), ok = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); return gl.getShaderParameter(h, gl.COMPILE_STATUS); };
+      const shader = !gl || (ok(gl.VERTEX_SHADER, S.VS_G) && ok(gl.FRAGMENT_SHADER, S.FS_G));
+      // 영상: 모델을 못 받아도 캠은 계속 나감
+      const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); let n = 0; const iv = setInterval(() => { x.fillStyle = `rgb(${(n * 9) % 255},80,80)`; x.fillRect(0, 0, 320, 240); n++; }, 33);
+      const flow = {}; for (const f of ['shades', 'beard', 'swap']) { B.setFx({ skin: 0, f }); const w = B.wrap(c.captureStream()), v = document.createElement('video'); v.muted = true; v.srcObject = w.stream; await v.play().catch(() => {}); await wait(400); let k = 0, last = v.currentTime; for (let i = 0; i < 40; i++) { await wait(25); if (v.currentTime !== last) { k++; last = v.currentTime; } } flow[f] = k; w.stop(); }
+      clearInterval(iv); B.setFx({ skin: 0, f: 'none' });
+      return { pose, calm, fast, model, shader, flow };
+    });
+    rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스 모델·셰이더, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
+      r.pose && r.calm < 0.6 && r.fast > 0.99 && r.model && r.shader && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
