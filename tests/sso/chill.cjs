@@ -230,6 +230,52 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const play = await page.evaluate(() => ({ g: window.__chill.games.st.pub.game, n: window.__chill.games.st.pub.players.length }));
     rec('C12 Multi-Phone: 할리갈리·댄스타임 먼저, 누르면 mp0+코드 방에 바로 들어가 QR·코드, 마이크 안 엶·통화 버튼 없음, Start 로 시작(혼자면 로봇)',
       h3[0] === '할리갈리' && h3[1] === '댄스타임' && /^mp0[a-z2-9]{5}$/.test(mp.r || '') && mp.code === mp.r.slice(3).toUpperCase() && mp.row && mp.row.mic === false && mp.gum === 0 && mp.mic === 'none' && mp.tabs === 'none' && mp.enter && play.g === 'bell' && play.n >= 2 && !errors.length, { h3, mp, play, errors }); await ctx.close(); }
+  // 통화 연결 튼튼함: 한 페이지에 두 사람(createCall 두 개) + 말썽 부리는 가짜 신호 저장소. 실제 WebRTC 로 이어지는지
+  { const all = []; // 말썽마다 따로 연 페이지에서 동시에
+    const run = async (mode) => { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester'); await ready(page);
+    const res = await page.evaluate(async (mode) => {
+      const { createCall } = await import('/js/call.js');
+      const rows = new Map(), subs = {}, mem = new Set(); let writes = 0, k = 0;
+      const box = { a: [], b: [] };
+      const emit = () => { for (const f of mem) f([...rows.values()]); };
+      const store = (uid) => ({ me: { uid }, async setCall(r, st) { if (st) rows.set(uid, { id: uid, ...st, ts: Date.now() }); else rows.delete(uid); emit(); },
+        signals(r, cb) { subs[uid] = cb; return () => { delete subs[uid]; }; }, async dropSignal() {},
+        async sendSignal(r, to, data) { k++; writes++; const d = JSON.stringify(data);
+          if (mode === 'reject' && k <= 2) throw new Error('unavailable'); // 처음 두 번은 쓰기 실패
+          if (mode === 'lost' && k === 1) return; // 첫 제안이 사라짐
+          box[to].push({ id: Math.random() + '', from: uid, to, data: d }); } });
+      // 뒤섞기: 모아서 SDP 를 맨 나중에
+      const iv = setInterval(() => { for (const u of ['a', 'b']) if (subs[u] && box[u].length) { const l = box[u].splice(0); if (mode === 'shuffle') l.sort((x, y) => /"type":"sdp"/.test(x.data.slice(0, 20)) - /"type":"sdp"/.test(y.data.slice(0, 20))); for (const x of l) subs[u](x); } }, mode === 'shuffle' ? 700 : 30);
+      const mk = (uid) => { const c = createCall({ store: store(uid), rid: 'x', nr: 0 }); mem.add((r) => c.setMembers(r.map((x) => ({ ...x })))); return c; };
+      const A = mk('a'), B = mk('b'), t0 = Date.now(); await A.join({ voice: false }); await B.join({ voice: false });
+      const until = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (f()) return true; await new Promise((r) => setTimeout(r, 50)); } return false; };
+      const ok = await until(() => A.ready('b') && B.ready('a'), 30000), ms = Date.now() - t0, w = writes;
+      let cam = null, again = null, lossy = null;
+      if (mode === 'lossy' && ok) { // 가짜 통계: 중계(relay) + 영상 손실 → 중계 단계(400k)에서 더 내려가고, 좋아지면 돌아옴
+        const g = RTCPeerConnection.prototype.getStats; let loss = 0;
+        RTCPeerConnection.prototype.getStats = async function () { const m = new Map(); (await g.call(this)).forEach((v, id) => m.set(id, { ...v, ...(v.type === 'local-candidate' ? { candidateType: 'relay' } : {}), ...(v.type === 'outbound-rtp' ? { qualityLimitationReason: 'none' } : {}) })); m.set('zz', { type: 'remote-inbound-rtp', kind: 'video', fractionLost: loss }); return m; };
+        await A.toggleCam(); const enc = () => A.peers.get('b').videoSender.getParameters().encodings[0];
+        const relay = await until(() => enc().maxBitrate === 400000, 6000), fps = enc().maxFramerate; loss = 0.3;
+        const down = await until(() => enc().maxBitrate < 400000, 7000), fpsDown = enc().maxFramerate; loss = 0;
+        lossy = { relay, fps, down, fpsDown, up: await until(() => enc().maxBitrate === 400000, 30000) };
+        RTCPeerConnection.prototype.getStats = g;
+      }
+      if (mode === 'plain' && ok) {
+        cam = await A.toggleCam(); const got = await until(() => B.peers.get('a')?.video, 3000); await new Promise((r) => setTimeout(r, 3000));
+        const p = A.peers.get('b').videoSender.getParameters(); cam = { cam, got: !!got, pref: p.degradationPreference, fps: p.encodings[0].maxFramerate };
+        // 네트워크가 바뀜(online) → 새 길 찾기가 돌고 계속 이어져 있음
+        const uf = () => (A.peers.get('b').pc.currentLocalDescription.sdp.match(/ice-ufrag:(\S+)/) || [])[1], u0 = uf(); dispatchEvent(new Event('online'));
+        again = { ice: await until(() => uf() !== u0, 5000), ok: await until(() => A.ready('b') && B.ready('a') && A.peers.get('b').pc.connectionState === 'connected', 5000) };
+      }
+      A.destroy(); B.destroy(); clearInterval(iv); return { ok, ms, writes: w, cam, again, lossy };
+    }, mode); all.push(...errors); await ctx.close(); return res; };
+    const [plain, shuffle, reject, lost, L] = await Promise.all(['plain', 'shuffle', 'reject', 'lost', 'lossy'].map(run)), errors = all, lossy = L.lossy || {};
+    if (process.env.VERBOSE) require('fs').writeFileSync(process.env.VERBOSE, JSON.stringify({ plain, shuffle, reject, lost, lossy }));
+    rec('C13 통화 연결: 신호가 뒤섞이거나(후보가 SDP 보다 먼저) 쓰기가 실패하거나 첫 제안이 사라져도 이어짐, 캠은 프레임 우선, online 이면 길을 새로 찾고 계속 연결',
+      plain.ok && plain.writes <= 6 && plain.cam.got && plain.cam.pref === 'maintain-framerate' && plain.cam.fps >= 15 && plain.again.ice && plain.again.ok && shuffle.ok && shuffle.ms < 10000 && reject.ok && reject.ms < 10000 && lost.ok && !errors.length, { plain, shuffle, reject, lost, errors });
+    rec('C14 캠 화질: 중계 연결도 400kbps·20fps 이상, 손실이 이어지면 프레임은 15fps 이상 지키며 내려가고 좋아지면 다시 올라옴',
+      lossy.relay && lossy.fps >= 20 && lossy.down && lossy.fpsDown >= 15 && lossy.up, lossy); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

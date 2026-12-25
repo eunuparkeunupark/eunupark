@@ -315,7 +315,7 @@ function room(store, rid) {
     return rows.sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
   }
   function ownerOf(list) { return list.find((r) => r.id === room.owner)?.id || list[0]?.id || null; }
-  // 로비 요약: 왕관을 가진 사람이 10초마다(인원·통화 시작·방장 이름). 방장이 통화에 없으면 가장 먼저 온 사람이 방장이 된다.
+  // 로비 요약: 왕관을 가진 사람이 15초마다(인원·통화 시작·방장 이름). 방장이 통화에 없으면 가장 먼저 온 사람이 방장이 된다.
   async function summary(leaving = false) {
     if (!ui.joined) return;
     const list = people(), own = ownerOf(list);
@@ -331,7 +331,7 @@ function room(store, rid) {
       else console.warn('chill: summary', e);
     }
   }
-  setInterval(() => summary(), 10000);
+  setInterval(() => summary(), 15000);
   addEventListener('pagehide', () => { summary(true); });
   // ── 들어오고 나가는 사람 알림: 위 가운데 작은 알림(얼굴 + 이름) + 짧은 소리.
   // 내가 들어온 직후 3초는 이미 있던 사람으로 보고 알리지 않는다. 나감은 5초 기다렸다가(잠깐 끊겼다 돌아오면 둘 다 안 알림).

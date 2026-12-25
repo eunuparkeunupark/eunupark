@@ -1,6 +1,6 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 chill_*). 규칙: firebase/firestore.rules 의 "chill" 구역.
 // 방은 chill_rooms/{rid}(rid = 링크의 ?r=, 추측하기 어려운 랜덤): owner(방장)·name·locked + 로비용 요약 n·since·ts·hostName
-// (방장이 10초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
+// (방장이 15초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
 // 통화 참가 표시 call/{uid}·WebRTC 신호 call_signals. 대화·게임·사진은 P2P(DataChannel)로만 오가고 서버에 남지 않는다.
 export function fireStore(F, db, me, idToken) {
   const R = (rid, ...p) => F.doc(db, 'chill_rooms', rid, ...p);
@@ -16,13 +16,13 @@ export function fireStore(F, db, me, idToken) {
   return {
     me,
     local: false,
-    // 통화용 TURN 인증 정보(api/turn.js). 못 받으면 null(STUN 만)
+    // 통화용 TURN 인증 정보(api/turn.js). 못 받으면 null(나중에 다시), 설정이 없거나 하루 상한이면 빈 목록(STUN 만)
     async ice() {
       const t = idToken ? await idToken() : '';
       const r = await fetch('/api/turn', { headers: { Authorization: `Bearer ${t}` } });
       if (!r.ok) return null;
       const j = await r.json();
-      return Array.isArray(j.iceServers) && j.iceServers.length ? j.iceServers : null;
+      return Array.isArray(j.iceServers) ? j.iceServers : [];
     },
     // 방이 없으면 만든다(만든 사람이 방장). 이미 있으면 그대로.
     async ensureRoom(rid) {
@@ -65,9 +65,15 @@ export function fireStore(F, db, me, idToken) {
     setCall: (rid, state) => state
       ? F.setDoc(R(rid, 'call', me.uid), { ...state, name: String(me.name || '').slice(0, 40), photo: String(me.photo || '').slice(0, 900), ts: Date.now() })
       : F.deleteDoc(R(rid, 'call', me.uid)).catch(() => {}),
-    signals: (rid, cb) => F.onSnapshot(F.query(C(rid, 'call_signals'), F.where('to', '==', me.uid)), (s) => {
-      for (const ch of s.docChanges()) if (ch.type === 'added') cb({ id: ch.doc.id, ...ch.doc.data() });
-    }, () => {}),
+    // 한꺼번에 온 신호는 문서 id(랜덤) 순서라 보낸 순서(ts)로 다시 세우고, 구독이 끊기면 다시 이어 이미 준 것은 건너뜀
+    signals(rid, cb) {
+      const got = new Set();
+      return listen((err) => F.onSnapshot(F.query(C(rid, 'call_signals'), F.where('to', '==', me.uid)), (s) => {
+        const add = s.docChanges().filter((ch) => ch.type === 'added' && !got.has(ch.doc.id)).map((ch) => ({ id: ch.doc.id, ...ch.doc.data() }));
+        add.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+        for (const x of add) { got.add(x.id); cb(x); }
+      }, err));
+    },
     sendSignal: (rid, to, data) => F.setDoc(F.doc(C(rid, 'call_signals')), { from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }),
     dropSignal: (rid, id) => F.deleteDoc(R(rid, 'call_signals', id)).catch(() => {}),
   };
