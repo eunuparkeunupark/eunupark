@@ -35,23 +35,23 @@ export function localStore(me) {
   };
   bc.postMessage({ k: 'hello' });
   const SUM = ['n', 'since', 'ts', 'hostName'];
-  const PL = new URLSearchParams(location.search).has('plus'), bgs = new Map(); // ?plus = Plus 로 시험
+  const Q = new URLSearchParams(location.search), PL = Q.has('plus'), OPEN = PL || !Q.has('paid'), bgs = new Map(); // ?paid = 결제를 연 상태(그때는 ?plus 만 프리미엄)
   const rd = () => { try { return JSON.parse(localStorage.getItem('chill-demo-packs')) || []; } catch { return []; } }, wr = (l) => localStorage.setItem('chill-demo-packs', JSON.stringify(l));
   return {
     me,
     local: true,
     async plus() { return { on: PL, admin: PL }; },
     async packs() { return rd(); },
-    async savePack(p) { if (!PL) throw denied(); const l = rd().filter((x) => x.id !== p.id); l.push(p); wr(l); },
+    async savePack(p) { if (!OPEN) throw denied(); const l = rd().filter((x) => x.id !== p.id); l.push(p); wr(l); },
     async dropPack(id) { wr(rd().filter((x) => x.id !== id)); },
     async aiPack() { throw new Error('AI 는 chill.eunupark.com 에서만 돼요'); },
-    async setBg(rid, img) { if (!PL || R(rid).doc?.owner !== me.uid) throw denied(); bgs.set(rid, img); bc.postMessage({ k: 'bg', rid, img }); },
+    async setBg(rid, img) { if (!OPEN || R(rid).doc?.owner !== me.uid) throw denied(); bgs.set(rid, img); bc.postMessage({ k: 'bg', rid, img }); },
     async getBg(rid) { return bgs.get(rid) || ''; },
     async ensureRoom(rid, fixed) {
       bc.postMessage({ k: 'hello' });
       await new Promise((ok) => setTimeout(ok, 250));
       const r = R(rid);
-      if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false, ...(fixed && PL ? { fixed: me.uid } : {}) }); share(rid); }
+      if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false, ...(fixed && OPEN ? { fixed: me.uid } : {}) }); share(rid); }
       return { ...r.doc };
     },
     async hasRoom(rid) { bc.postMessage({ k: 'hello' }); await new Promise((ok) => setTimeout(ok, 250)); return !!(rooms.get(rid) && rooms.get(rid).doc); },
@@ -63,7 +63,7 @@ export function localStore(me) {
       const ok = (present(rid, me.uid) && only(SUM))
         || (d.owner === me.uid && only([...SUM, 'name', 'locked', 'owner', 'kick']) && (!('owner' in patch) || present(rid, patch.owner)))
         || (present(rid, me.uid) && ownerGone && patch.owner === me.uid && only([...SUM, 'owner']))
-        || (d.owner === me.uid && PL && only(['theme']))
+        || (d.owner === me.uid && OPEN && only(['theme']))
         || (present(rid, me.uid) && d.fixed === me.uid && patch.owner === me.uid && only([...SUM, 'owner']));
       if (!ok || ('name' in patch && d.fixed && d.fixed !== me.uid)) throw denied();
       putRoom(rid, { ...d, ...patch }); share(rid);

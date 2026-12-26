@@ -55,7 +55,7 @@ function lobby(store) {
   function draw() {
     const now = Date.now();
     const rows = list.filter((r) => r.n > 0 && !isMp(r.id) && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
-    const html = (plus.on ? `<button class="lb-my">${icon('home')}<span>내 방</span></button>` : '') + (rows.length ? `<div class="rooms">${rows.map((r) => {
+    const html = (plus.on ? `<button class="lb-my">${icon('home')}<span class="prem">내 방</span></button>` : '') + (rows.length ? `<div class="rooms">${rows.map((r) => {
       const el = (r.ts || 0) - (r.since || r.ts || 0) + (now - seen.get(r.id).at);
       const nm = r.name || `${r.hostName || 'Someone'}'s room`;
       return `<button class="room" data-r="${esc(r.id)}" data-l="${r.locked ? 1 : 0}" data-n="${esc(nm)}">
@@ -924,7 +924,7 @@ function room(store, rid) {
       <label class="sh-row"><span>Volume</span><input type="range" min="0" max="1" step="0.05" value="${call.S.master}" data-s="master"></label>
       ${others.map((r) => `<label class="sh-row"><span>${esc(nameOf(r.id))}</span><input type="range" min="0" max="1" step="0.05" value="${call.vols.get(r.id) ?? 1}" data-s="vol" data-u="${esc(r.id)}"></label>`).join('')}
       <div class="sh-row"><span>Noise reduction</span><div class="sh-seg">${['Off', 'Normal', 'Strong'].map((t, i) => `<button class="sh-b${call.S.nr === i ? ' on' : ''}" data-s="nr" data-v="${i}">${t}</button>`).join('')}</div></div>
-      ${plus.on || plus.admin ? `<div class="sh-row"><span>Plus</span>${plus.on ? '<button class="sh-b" data-s="plus">꾸미기</button>' : ''}${plus.admin ? `<button class="sh-b${asFree() ? ' on' : ''}" data-s="free">무료로 보기</button>` : ''}</div>` : ''}
+      ${plus.on || (PAID && plus.admin) ? `<div class="sh-row"><span class="prem">프리미엄</span>${plus.on ? '<button class="sh-b" data-s="plus">꾸미기</button>' : ''}${PAID && plus.admin ? `<button class="sh-b${asFree() ? ' on' : ''}" data-s="free">무료로 보기</button>` : ''}</div>` : ''}
       <div class="sh-row"><span>Room</span><code>${esc(room.name || rid)}</code><button class="sh-b" data-s="copy">Copy link</button></div>
       <div class="sh-acts"><button class="sh-b" data-s="new">New room</button><button class="sh-b red" data-s="leave">Leave</button></div>`;
     if (sh.dataset.k !== html) { sh.dataset.k = html; sh.innerHTML = html; }
@@ -952,11 +952,11 @@ function room(store, rid) {
     if (open) { pbx.hidden = false; pbx.onclick = (e) => { if (e.target === pbx) { pbx.hidden = true; pbx.innerHTML = ''; } }; }
     if (pbx.hidden) return;
     const L = myLook(), t = room.theme || {}, on = (x) => (x ? ' on' : '');
-    pbx.innerHTML = `<div class="fx-card pl-card"><h3>꾸미기</h3>
-      <h4>캠 테두리</h4><div class="pl-row wide">${BORDERS.map(([k, n]) => `<button class="pl-bd${k ? ` bd-${k}` : ''}${on(L.bd === k)}" data-p="bd" data-v="${k}" title="${n}" aria-label="${n}"></button>`).join('')}</div>
-      <h4>입장 소리</h4><div class="sh-seg">${SOUNDS.map(([k, n]) => `<button class="sh-b${on(L.snd === k)}" data-p="snd" data-v="${k}">${n}</button>`).join('')}</div>
-      ${canEdit() ? `<h4>방 색</h4><div class="pl-row wide">${COLORS.map((c) => `<button class="pl-c${on((t.c || '') === c)}" data-p="c" data-v="${c}" style="background:${c || '#999'}" aria-label="${c || '기본'}"></button>`).join('')}</div>
-      <h4>방 배경</h4><div class="pl-row wide">${BGS.map(([k]) => `<button class="pl-c${on((t.bg || '') === k)}" data-p="bg" data-v="${k}" style="background:${bgCss(k).replace(/(\d+)px \1px/g, (_, n) => `${Math.round(n / 3)}px ${Math.round(n / 3)}px`)}" aria-label="${k || '기본'}"></button>`).join('')}<button class="pl-c up${on(t.bg === 'img')}" data-p="img" aria-label="사진" title="사진">${icon('image')}</button></div>` : ''}</div>`;
+    pbx.innerHTML = `<div class="fx-card pl-card"><h3>꾸미기 <span class="prem">프리미엄</span></h3>
+      <h4 class="prem">캠 테두리</h4><div class="pl-row wide">${BORDERS.map(([k, n]) => `<button class="pl-bd${k ? ` bd-${k}` : ''}${on(L.bd === k)}" data-p="bd" data-v="${k}" title="${n}" aria-label="${n}"></button>`).join('')}</div>
+      <h4 class="prem">입장 소리</h4><div class="sh-seg">${SOUNDS.map(([k, n]) => `<button class="sh-b${on(L.snd === k)}" data-p="snd" data-v="${k}">${n}</button>`).join('')}</div>
+      ${canEdit() ? `<h4 class="prem">방 색</h4><div class="pl-row wide">${COLORS.map((c) => `<button class="pl-c${on((t.c || '') === c)}" data-p="c" data-v="${c}" style="background:${c || '#999'}" aria-label="${c || '기본'}"></button>`).join('')}</div>
+      <h4 class="prem">방 배경</h4><div class="pl-row wide">${BGS.map(([k]) => `<button class="pl-c${on((t.bg || '') === k)}" data-p="bg" data-v="${k}" style="background:${bgCss(k).replace(/(\d+)px \1px/g, (_, n) => `${Math.round(n / 3)}px ${Math.round(n / 3)}px`)}" aria-label="${k || '기본'}"></button>`).join('')}<button class="pl-c up${on(t.bg === 'img')}" data-p="img" aria-label="사진" title="사진">${icon('image')}</button></div>` : ''}</div>`;
   }
   async function saveTheme(o, img) {
     const th = { c: '', bg: '', v: 0, ...(room.theme || {}), ...o };

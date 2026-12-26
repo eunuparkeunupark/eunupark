@@ -27,7 +27,7 @@ const fromText = (kind, t) => cleanItems(kind, kind === 'balance' ? t.split('\n'
 export function initPacks({ store, box, toast, onChange }) {
   let list = [], sel = null, loaded = false;
   const load = async () => { if (loaded || !plus.on) return; loaded = true; try { list = await store.packs(); onChange(); } catch (e) { console.warn('chill: packs', e?.code || e); } };
-  const bar = () => (!plus.on ? '' : `<div class="pk-bar"><button class="pk${sel ? '' : ' on'}" data-pk="">기본</button>${list.map((p) => `<button class="pk${sel === p.id ? ' on' : ''}" data-pk="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${sel ? '<button class="pk ed" data-pk="?edit">편집</button>' : ''}<button class="pk ed" data-pk="?new">+ 내 팩</button></div>`);
+  const bar = () => (!plus.on ? '' : `<div class="pk-bar"><button class="pk${sel ? '' : ' on'}" data-pk="">기본</button>${list.map((p) => `<button class="pk${sel === p.id ? ' on' : ''}" data-pk="${esc(p.id)}">${esc(p.name)}</button>`).join('')}${sel ? '<button class="pk ed" data-pk="?edit">편집</button>' : ''}<button class="pk ed prem" data-pk="?new">+ 내 팩</button></div>`);
   function click(v) {
     if (v === '?new') edit({ id: Math.random().toString(36).slice(2, 12), name: '', kind: 'words', items: [], ts: Date.now() }, true);
     else if (v === '?edit') edit(list.find((p) => p.id === sel));

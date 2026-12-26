@@ -288,7 +288,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
       // 거르기: 작은 떨림은 줄이고, 크게 움직이면 그대로 따라감
       const f0 = new Float32Array(468 * 3).fill(0.5); f0[3 * 234] = 0.4; f0[3 * 454] = 0.6; const mv = (d) => { const f = f0.slice(); for (let i = 0; i < 468; i++) f[3 * i] += d; return f; };
       const calm = (T.filterLm(f0, mv(0.0004), 640, 480)[0] - 0.5) / 0.0004, fast = (T.filterLm(f0, mv(0.02), 640, 480)[0] - 0.5) / 0.02;
-      const g = S.buildShades(), model = g.v.every(Number.isFinite) && Math.max(...g.i) < g.v.length / 7 && g.i.length === g.nFrame + g.nLens + g.nHead;
+      const model = [...new Set(S.SHADES.map((s) => s.shape))].every((k) => [6, 9].every((q) => { const g = S.buildShades(q, k); return g.v.every(Number.isFinite) && g.v.length / 8 < 65536 && Math.max(...g.i) < g.v.length / 8 && g.i.length === g.nFrame + g.nLens + g.nHead; }));
       const gl = document.createElement('canvas').getContext('webgl'), ok = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); return gl.getShaderParameter(h, gl.COMPILE_STATUS); };
       const shader = !gl || (ok(gl.VERTEX_SHADER, S.VS_G) && ok(gl.FRAGMENT_SHADER, S.FS_G));
       // 영상: 모델을 못 받아도 캠은 계속 나감
@@ -299,59 +299,64 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     });
     rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스 모델·셰이더, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
       r.pose && r.calm < 0.6 && r.fast > 0.99 && r.model && r.shader && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
-  // Plus(데모 ?plus): 꾸미기가 다른 사람에게도 보이고, 무료는 버튼이 없음. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
+  // 프리미엄: 지금은 모두에게 열려 있고 노란 글씨로만 표시. 결제를 연 뒤(?paid)에는 ?plus 만. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
   { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const A = await setup(ctx, { session: { value: U } }), B2 = await setup(ctx, { session: { value: U } }), a = A.page, b = B2.page;
     const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
-    await enter(a, '?r=plus2345abcd&name=Kim&plus'); await enter(b, '?r=plus2345abcd&name=Lee');
+    await enter(a, '?r=plus2345abcd&name=Kim'); await enter(b, '?r=plus2345abcd&name=Lee&paid');
     await b.waitForFunction(() => document.querySelectorAll('.tile').length === 2 && [...__chill.looks].length === 1, null, { timeout: 12000 }).catch(() => {});
     await b.evaluate(() => document.getElementById('bCam').click()); await b.waitForTimeout(600);
+    const open = await a.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); document.getElementById('bFx').click(); document.querySelector('[data-f=shades]').click(); const y = [...document.querySelectorAll('.fx-sw span')].map((e) => getComputedStyle(e).color === 'rgb(224, 161, 0)'), n = document.querySelectorAll('.fx-rt .prem').length; document.querySelector('[data-f=none]').click(); return { st: stylesFor('shades').length, y, n }; }); await a.mouse.click(8, 400);
     await a.evaluate(() => document.getElementById('bSet').click()); await a.click('[data-s=plus]'); await a.click('[data-p=bd][data-v=gold]'); await a.click('[data-p=c][data-v="#1c7ed6"]'); await a.click('[data-p=bg][data-v=sky]');
     await a.mouse.click(8, 400); // 바깥을 누르면 닫힘
     await b.waitForFunction(() => document.querySelector('.tile.bd-gold') && document.body.classList.contains('themed'), null, { timeout: 5000 }).catch(() => {});
     const seen = await b.evaluate(() => { document.getElementById('bSet').click(); const r = { bd: !!document.querySelector('.tile.bd-gold:not(.me)'), th: document.body.classList.contains('themed'), line: document.body.style.getPropertyValue('--line'), btn: !!document.querySelector('[data-s=plus]') }; document.getElementById('bSet').click(); return r; });
     const deny = await b.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); return [stylesFor('shades').length, stylesFor('hair').length]; });
-    rec('C16 Plus 꾸미기: 캠 테두리·방 색·배경이 다른 사람에게도 보임, 무료는 꾸미기 버튼 없고 필터는 기본만',
-      seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny[0] === 1 && deny[1] === 5, { seen, deny });
+    rec('C16 프리미엄: 지금은 모두 씀(노란 글씨로만 표시), 캠 테두리·방 색·배경이 다른 사람에게도 보임, 결제를 열면 무료는 꾸미기 버튼 없고 필터는 기본만',
+      open.st === 7 && open.n === 8 && !open.y[0] && open.y.slice(1).every(Boolean) &&
+      seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny[0] === 1 && deny[1] === 5, { open, seen, deny });
     const size = (p) => p.waitForSelector('#booth img', { timeout: 20000 }).then(() => p.waitForTimeout(200)).then(() => p.evaluate(() => { const i = document.querySelector('#booth img'); return [i.naturalWidth, i.naturalHeight]; })).catch(() => null);
     await b.click('#bBooth'); const s1 = await Promise.all([size(b), size(a)]); const dl = await b.getAttribute('#booth a[download]', 'href').catch(() => ''), share = await b.$('#booth [data-b=share]');
     await a.click('#booth [data-b=x]'); await b.click('#booth [data-b=x]'); await b.click('#bBooth'); await b.waitForTimeout(400);
     const cool = await b.evaluate(() => [document.body.innerText.includes('뒤에 다시 찍을 수 있어요'), document.querySelector('.pb-count').hidden]);
     await a.click('#bBooth'); const s2 = await size(a);
-    rec('C17 네컷 사진: 한 명이 누르면 모두에게 네 칸 사진, 다운로드·공유, 무료는 쉬는 시간, Plus 는 바로·두 배 크기',
+    rec('C17 네컷 사진: 한 명이 누르면 모두에게 네 칸 사진, 다운로드·공유, 결제를 열면 무료는 쉬는 시간, Plus 는 바로·두 배 크기',
       s1[0] && s1[1] && s1[0][0] === s1[1][0] && s1[0][1] > s1[0][0] && /^blob:/.test(dl) && !!share && cool[0] && cool[1] && s2 && s2[0] > s1[0][0] * 1.9 && !A.errors.length && !B2.errors.length, { s1, s2, dl, cool, e: [A.errors, B2.errors] });
     await ctx.close(); }
   // 게임 팩·내 방·무료 제한
   { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
     const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
-    await page.goto('http://127.0.0.1:8784/?plus&name=Kim#online'); await page.waitForSelector('.lb-my', { timeout: 8000 }).catch(() => {}); await page.click('.lb-my'); await page.waitForURL(/r=my0/, { timeout: 6000 }).catch(() => {}); const mine = /\?r=my0[a-z2-9]{14}/.test(page.url());
-    await enter(page, '?r=pack2345abcd&name=Kim&plus'); await page.click('[data-tab=games]'); await page.click('[data-pk="?new"]'); await page.fill('.pk-card [name=name]', '급식');
+    await page.goto('http://127.0.0.1:8784/?name=Kim#online'); await page.waitForSelector('.lb-my', { timeout: 8000 }).catch(() => {}); await page.click('.lb-my'); await page.waitForURL(/r=my0/, { timeout: 6000 }).catch(() => {}); const mine = /\?r=my0[a-z2-9]{14}/.test(page.url());
+    await enter(page, '?r=pack2345abcd&name=Kim'); await page.click('[data-tab=games]'); await page.click('[data-pk="?new"]'); await page.fill('.pk-card [name=name]', '급식');
     await page.fill('.pk-card [name=text]', '돈가스\n떡볶이'); await page.click('.pk-card .sh-acts .on'); const small = await page.$('.pk-card');
     const W = ['돈가스', '떡볶이', '마라탕', '짜장밥', '카레', '비빔밥', '김치찌개', '제육', '핫도그', '우동']; await page.fill('.pk-card [name=text]', W.join('\n')); await page.click('.pk-card .sh-acts .on'); await page.waitForSelector('.pk-card', { state: 'detached', timeout: 3000 }).catch(() => {});
     await page.click('[data-v=chosung]'); await page.waitForFunction(() => __chill.games.st.G?.s, null, { timeout: 8000 }).catch(() => {});
     const g = await page.evaluate(() => { const S = __chill.games.st.G?.s; return S && JSON.stringify(S); });
-    rec('C18 Plus 내 방(늘 같은 주소)·게임 팩: 10개부터 저장, 고른 팩의 단어로 초성퀴즈', mine && !!small && !!g && g.includes('급식') && W.some((w) => g.includes(w)) && !errors.length, { mine, small: !!small, g: g && g.slice(0, 300), errors });
+    rec('C18 내 방(늘 같은 주소)·게임 팩: 10개부터 저장, 고른 팩의 단어로 초성퀴즈', mine && !!small && !!g && g.includes('급식') && W.some((w) => g.includes(w)) && !errors.length, { mine, small: !!small, g: g && g.slice(0, 300), errors });
     // 결제를 연 뒤(?paid)의 무료: 라이어게임 주제는 무작위·하루 다섯 판. 지금(기본)은 제한 없음
     const p2 = (await setup(ctx, { session: { value: U } })).page; await enter(p2, '?r=paid2345abcd&name=Lee&paid'); await p2.click('[data-tab=games]'); await p2.click('[data-v=liar]'); await p2.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
     const chips = await p2.evaluate(() => document.querySelectorAll('.lr-topic .lr-chip').length); const n = await p2.evaluate(async () => { const { countPlay } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return k; });
-    const p3 = (await setup(ctx, { session: { value: U } })).page; await enter(p3, '?r=free2345abcd&name=Lee'); await p3.click('[data-tab=games]'); await p3.click('[data-v=liar]'); await p3.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
-    const now = await p3.evaluate(async () => { const { countPlay, PAID } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return [PAID, k, document.querySelectorAll('.lr-topic .lr-chip').length, !!document.querySelector('.pk-bar')]; });
-    rec('C19 무료 제한은 꺼져 있음(?paid 로만): 켜면 라이어 주제 무작위·게임마다 하루 다섯 판', chips === 1 && n === 5 && now[0] === false && now[1] === 20 && now[2] > 5 && !now[3], { chips, n, now });
+    const p3 = (await setup(ctx, { session: { value: U } })).page; await enter(p3, '?r=free2345abcd&name=Lee'); await p3.click('[data-tab=games]'); const bar = !!(await p3.waitForSelector('.pk-bar', { timeout: 3000 }).catch(() => null)); await p3.click('[data-v=liar]'); await p3.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
+    const now = await p3.evaluate(async () => { const { countPlay, PAID } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return [PAID, k, document.querySelectorAll('.lr-topic .lr-chip').length]; });
+    rec('C19 무료 제한은 꺼져 있음(?paid 로만): 켜면 라이어 주제 무작위·게임마다 하루 다섯 판', chips === 1 && n === 5 && now[0] === false && now[1] === 20 && now[2] > 5 && bar, { chips, n, now, bar });
     await ctx.close(); }
-  // 얼굴 보정(Plus): 막대 8개, 무료에는 없고 저장된 값도 안 먹음. 모양 계산은 뒤집히지 않고(단조) 필터 자리 옮기기가 정확한 역함수, 셰이더도 만들어짐
+  // 얼굴 보정: 막대 8개(크기 다섯은 -100~100, −/+ 버튼), 결제를 연 뒤 무료에는 없고 저장된 값도 안 먹음. 모양 계산은 뒤집히지 않고(단조) 필터 자리 옮기기가 정확한 역함수, 셰이더도 만들어짐
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } }); await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
-    await page.goto('http://127.0.0.1:8784/?r=rtch2345abcd&name=Kim&plus'); await ready(page); await page.waitForTimeout(400); await page.click('#enter .en-go'); await page.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }).catch(() => {});
+    await page.goto('http://127.0.0.1:8784/?r=rtch2345abcd&name=Kim&paid&plus'); await ready(page); await page.waitForTimeout(400); await page.click('#enter .en-go'); await page.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }).catch(() => {});
     await page.click('#bFx'); const n1 = await page.evaluate(() => document.querySelectorAll('[data-rt]').length);
     await page.evaluate(() => { const i = document.querySelector('[data-rt=eye]'); i.value = 70; i.dispatchEvent(new Event('input', { bubbles: true })); });
+    for (let i = 0; i < 3; i++) await page.click('.fx-rt:has([data-rt=nose]) [data-step="-10"]'); await page.click('.fx-rt:has([data-rt=blush]) [data-step="-10"]'); await page.click('.fx-rt:has([data-rt=lips]) [data-step="10"]');
     const r = await page.evaluate(async () => {
-      const T = await import('/js/retouch.js'), B = await import('/js/beauty.js'), { TRI, UV } = await import('/js/facemesh.js'), on = B.active(), eye = B.FX.rt.eye;
-      const P = (i) => ({ x: 200 + UV[2 * i] * 240, y: 100 + UV[2 * i + 1] * 320 }), W = T.warpOf(P, T.cleanRt(Object.fromEntries(T.RT.map(([k]) => [k, 100]))), 1);
-      let inv = 0, fold = 0; for (let i = 0; i < 468; i++) { const p = P(i), [x, y] = T.moveTo(W, p.x, p.y), [u, v] = T.offsetAt(W, x, y); inv = Math.max(inv, Math.hypot(x + u - p.x, y + v - p.y)); }
-      const src = (x, y) => { const [u, v] = T.offsetAt(W, x, y); return [x + u, y + v]; }; for (let y = 0; y < 560; y += 6) for (let x = 0; x < 640; x += 6) { const a = src(x, y), b = src(x + 1, y), c = src(x, y + 1); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0) fold++; }
+      const T = await import('/js/retouch.js'), B = await import('/js/beauty.js'), { TRI, UV } = await import('/js/facemesh.js'), on = B.active(), { eye, nose, blush, lips } = B.FX.rt, old = T.oldRt({ eye: 40, face: 30, nose: 20 });
+      const P = (i) => ({ x: 200 + UV[2 * i] * 240, y: 100 + UV[2 * i + 1] * 320 }), K = ['eye', 'face', 'jaw', 'nose', 'lips'];
+      // 다섯 크기를 양쪽 끝으로 섞은 32 가지 모두: 코 + 는 넓어지고 − 는 좁아짐
+      const wide = (v) => { const W = T.warpOf(P, T.cleanRt({ nose: v }), 1), a = P(129), b = P(358); return (T.moveTo(W, b.x, b.y)[0] - T.moveTo(W, a.x, a.y)[0]) / (b.x - a.x); }, noses = [wide(100), wide(-100)];
+      let inv = 0, fold = 0; for (let m = 0; m < 32; m++) { const W = T.warpOf(P, T.cleanRt(Object.fromEntries(K.map((k, i) => [k, m >> i & 1 ? 100 : -100]))), 1); for (let i = 0; i < 468; i++) { const p = P(i), [x, y] = T.moveTo(W, p.x, p.y), [u, v] = T.offsetAt(W, x, y); inv = Math.max(inv, Math.hypot(x + u - p.x, y + v - p.y)); }
+      const src = (x, y) => { const [u, v] = T.offsetAt(W, x, y); return [x + u, y + v]; }; for (let y = 0; y < 560; y += 8) for (let x = 0; x < 640; x += 8) { const a = src(x, y), b = src(x + 1, y), c = src(x, y + 1); if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 0) fold++; } }
       const gl = document.createElement('canvas').getContext('webgl'), h = gl && gl.createShader(gl.FRAGMENT_SHADER); if (h) { gl.shaderSource(h, `precision mediump float;varying vec2 uv;${T.WARP}void main(){gl_FragColor=vec4(wsrc(uv),0.,1.);}`); gl.compileShader(h); }
-      const { asFree } = await import('/js/plus.js'); asFree(true); const off = B.active(), n = document.querySelectorAll('[data-rt]').length; asFree(false); return { on, eye, inv, fold, sh: !gl || gl.getShaderParameter(h, gl.COMPILE_STATUS), off, n };
+      const { asFree } = await import('/js/plus.js'); asFree(true); const off = B.active(), n = document.querySelectorAll('[data-rt]').length; asFree(false); return { on, v: [eye, nose, blush, lips], old: [old.eye, old.face, old.nose], noses, inv, fold, sh: !gl || gl.getShaderParameter(h, gl.COMPILE_STATUS), off, n };
     });
-    rec('C20 얼굴 보정(Plus): 막대 8개·저장, 무료로 바꾸면 막대와 효과가 사라짐, 모양이 접히지 않고 필터 자리가 맞음',
-      n1 === 8 && r.on && r.eye === 70 && r.inv < 0.6 && r.fold === 0 && r.sh && !r.off && r.n === 0 && !errors.length, { n1, r, errors }); await ctx.close(); }
+    rec('C20 얼굴 보정: 막대 8개·−/+ 양쪽·저장(옛 값도 옮김), 결제를 연 뒤 무료로 바꾸면 막대와 효과가 사라짐, 모양이 접히지 않고 필터 자리가 맞음',
+      n1 === 8 && r.on && r.v.join() === '70,-30,0,10' && r.old.join() === '40,-30,-20' && r.noses[0] > 1.08 && r.noses[1] < 0.92 && r.inv < 0.6 && r.fold === 0 && r.sh && !r.off && r.n === 0 && !errors.length, { n1, r, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

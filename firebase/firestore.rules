@@ -702,9 +702,12 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner))
         || get(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(owner)).data.ts < request.time.toMillis() - 60000;
     }
-    // Plus(유료): 관리자이거나 chill_plus/{uid}.until(ms) 이 남은 사람. 방 꾸미기 theme {c 색, bg 배경, v}·사진 배경 look/bg·고정 방 fixed·게임 팩은 Plus 만
+    // Plus(프리미엄): 아직 결제가 없어서 로그인한 사람(손님 포함) 모두에게 열려 있다.
+    // 결제를 열 때 chillPaid() 를 true 로(apps/chill/js/plus.js·api/pack.js 의 PAID 와 같이): 관리자이거나 chill_plus/{uid}.until(ms) 이 남은 사람만.
+    // 쓰는 곳: 방 꾸미기 theme {c 색, bg 배경, v}·사진 배경 look/bg·고정 방 fixed·게임 팩·AI 횟수
+    function chillPaid() { return false; }
     function chillPlus() {
-      return request.auth != null && (waeAdmin()
+      return request.auth != null && (!chillPaid() || waeAdmin()
         || (exists(/databases/$(database)/documents/chill_plus/$(request.auth.uid))
           && get(/databases/$(database)/documents/chill_plus/$(request.auth.uid)).data.until > request.time.toMillis()));
     }
@@ -825,12 +828,15 @@ service cloud.firestore {
         && request.resource.data.kind in ['words', 'balance']
         && request.resource.data.items is list && request.resource.data.items.size() <= 200;
     }
-    // chill AI 팩 하루 횟수: chill_ai/{uid_날짜} {n}. apps/chill/api/pack.js 가 부른 사람 토큰으로 +1(줄이거나 지울 수 없음)
+    // chill AI 팩 하루 횟수: chill_ai/{uid_날짜} {n} + 모두 합친 것 chill_ai/{all_날짜} {n}. apps/chill/api/pack.js 가 부른 사람 토큰으로 +1(줄이거나 지울 수 없음)
+    function chillAiId(id) {
+      return id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}') || id.matches('all_[0-9]{4}-[0-9]{2}-[0-9]{2}');
+    }
     match /chill_ai/{id} {
-      allow read: if request.auth != null && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}');
-      allow create: if chillPlus() && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
+      allow read: if request.auth != null && chillAiId(id);
+      allow create: if chillPlus() && chillAiId(id)
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
-      allow update: if chillPlus() && id.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
+      allow update: if chillPlus() && chillAiId(id)
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
     }
 

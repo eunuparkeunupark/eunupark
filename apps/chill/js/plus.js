@@ -1,6 +1,7 @@
 // Plus(유료) 상태와 꾸미기. 권한은 관리자이거나 chill_plus/{uid}.until 이 남은 사람(규칙: 본인만 읽고 관리자만 씀, 결제를 붙이면 서버가 씀).
-// 아직 결제가 없어서 PAID 는 false: Plus 가 아닌 사람에게는 Plus 기능이 아예 안 보이고, 무료 제한(아래 LIMIT)도 꺼져 있다.
-// 결제를 열 때 PAID 를 true 로 바꾸면 무료 제한이 켜진다. (*.eunupark.com 밖 데모에서는 ?plus·?paid 로 시험)
+// 아직 결제가 없어서 PAID 는 false: Plus 기능을 모두에게 열어 두고, 프리미엄인 것은 노란 글씨(class 'prem')로 표시만 한다. 무료 제한(아래 LIMIT)도 꺼져 있다.
+// 결제를 열 때 PAID 를 true 로 바꾸면 Plus 인 사람만 쓰고 무료 제한이 켜진다. 그때 firestore.rules 의 chillPaid() 와 api/pack.js 의 PAID 도 같이 바꾼다.
+// (*.eunupark.com 밖 데모에서는 ?paid 로 결제를 연 상태, ?paid&plus 로 그때의 Plus 를 시험)
 const q = new URLSearchParams(location.search), DEMO = !/(^|\.)eunupark\.com$/i.test(location.hostname);
 export const PAID = false || (DEMO && q.has('paid'));
 export const LIMIT = { plays: 5 }; // 무료: 게임마다 하루 판 수. 라이어게임은 주제가 무작위 + 두 바퀴 고정(games/liar.js 의 S.lim)
@@ -8,16 +9,16 @@ export const LIMIT = { plays: 5 }; // 무료: 게임마다 하루 판 수. 라�
 const OFF = 'chill.plus.off', LOOK = 'chill.look';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-export const plus = { on: false, admin: false };
+export const plus = { on: !PAID, admin: false };
 const subs = new Set();
 export const onPlus = (f) => { subs.add(f); f(plus); };
 let has = false;
-const apply = () => { plus.on = has && !(plus.admin && read(OFF, false)); for (const f of subs) f(plus); };
+const apply = () => { plus.on = !PAID || (has && !(plus.admin && read(OFF, false))); for (const f of subs) f(plus); };
 export async function initPlus(store) {
   let r = null; try { r = await store.plus(); } catch (e) { console.warn('chill: plus', e?.code || e); }
   has = !!(r && r.on); plus.admin = !!(r && r.admin); apply(); return plus;
 }
-// 관리자: 무료 사용자 화면으로 보기
+// 관리자: 무료 사용자 화면으로 보기(PAID 일 때만 뜻이 있음)
 export const asFree = (v) => { if (v !== undefined) { save(OFF, !!v); apply(); } return read(OFF, false); };
 
 // ── 내 꾸미기: 캠 테두리·입장 소리(이 브라우저에 저장, 방 사람에게는 DataChannel 'me' 로) ──

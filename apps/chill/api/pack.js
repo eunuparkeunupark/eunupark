@@ -1,14 +1,17 @@
 'use strict';
-// Vercel serverless function: 게임 팩(단어·밸런스 질문)을 Claude 가 만든다. Plus 인 사람만. API 키는 브라우저에 가지 않는다.
+// Vercel serverless function: 게임 팩(단어·밸런스 질문)을 Claude 가 만든다. 로그인한 사람(손님 포함) 모두, 결제를 열면(PAID) Plus 만. API 키는 브라우저에 가지 않는다.
 // Env vars (Vercel → chill 프로젝트 → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY   required
 //   AI_MODEL_FAST       optional, default claude-haiku-5-5
 //   PACK_DAILY_MAX      optional, 한 사람 하루 횟수(기본 30)
-// Plus 확인: 관리자(SSO 클레임) 또는 Firestore chill_plus/{uid}.until. 횟수는 chill_ai/{uid_날짜}.n 을 부른 사람 토큰으로 +1(규칙이 +1 만 허락).
+//   PACK_DAILY_ALL      optional, 모두 합쳐 하루 횟수(기본 300). 손님 계정은 얼마든지 만들 수 있어서 비용을 여기서 막는다
+// Plus 확인: 관리자(SSO 클레임) 또는 Firestore chill_plus/{uid}.until. 횟수는 chill_ai/{uid_날짜}.n 과 chill_ai/{all_날짜}.n 을 부른 사람 토큰으로 +1(규칙이 +1 만 허락).
 const FB_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0';
 const PROJECT = 'whyhot-60910', DB = `projects/${PROJECT}/databases/(default)/documents`, FS = 'https://firestore.googleapis.com/v1/';
 const MODEL = process.env.AI_MODEL_FAST || 'claude-haiku-5-5';
 const MAX = Number(process.env.PACK_DAILY_MAX) > 0 ? Number(process.env.PACK_DAILY_MAX) : 30;
+const MAX_ALL = Number(process.env.PACK_DAILY_ALL) > 0 ? Number(process.env.PACK_DAILY_ALL) : 300;
+const PAID = false; // js/plus.js 의 PAID, firestore.rules 의 chillPaid() 와 같게
 const ADMINS = ['tcoaep@gmail.com']; // firebase/firestore.rules 의 waeAdmin() 과 같게
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -19,6 +22,7 @@ async function verify(req) {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FB_KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: token }) });
   const u = r.ok ? ((await r.json()).users || [])[0] : null;
   if (!u) throw fail(401, '로그인을 확인하지 못했어요');
+  if (!PAID) return { token, uid: u.localId };
   // 위에서 Google 이 토큰을 받아들였으니 페이로드의 클레임을 믿어도 된다
   let c = {}; try { c = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')); } catch { /* 클레임 없음 */ }
   if (c.sso_email_verified === true && ADMINS.includes(c.sso_email)) return { token, uid: u.localId };
@@ -27,15 +31,15 @@ async function verify(req) {
   if (!(Number(v && (v.integerValue ?? v.doubleValue)) > Date.now())) throw fail(403, 'Plus 에서 쓸 수 있어요');
   return { token, uid: u.localId };
 }
-async function bump({ token, uid }) {
+async function bump(token, who, max, msg) {
   const r = await fetch(`${FS}${DB}:commit`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ writes: [{ transform: { document: `${DB}/chill_ai/${uid}_${today()}`, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] }),
+    body: JSON.stringify({ writes: [{ transform: { document: `${DB}/chill_ai/${who}_${today()}`, fieldTransforms: [{ fieldPath: 'n', increment: { integerValue: '1' } }] } }] }),
   });
   if (!r.ok) { console.error('pack count', r.status, (await r.text()).slice(0, 200)); throw fail(502, '지금은 AI 를 쓸 수 없어요'); }
   const j = await r.json(), n = Number(j.writeResults?.[0]?.transformResults?.[0]?.integerValue);
   if (!Number.isFinite(n)) throw fail(502, '지금은 AI 를 쓸 수 없어요');
-  if (n > MAX) throw fail(429, '오늘은 다 썼어요. 내일 다시 할 수 있어요');
+  if (n > max) throw fail(429, msg);
 }
 
 const SYSTEM = {
@@ -78,7 +82,8 @@ module.exports = async (req, res) => {
     const kind = b && b.kind === 'balance' ? 'balance' : 'words', topic = String((b && b.topic) || '').trim().slice(0, 60);
     if (!topic) throw fail(400, '주제를 적어 주세요');
     const have = (Array.isArray(b.have) ? b.have : []).slice(0, 60).map((x) => (typeof x === 'string' ? x.slice(0, 20) : `${String(x && x.a).slice(0, 40)} / ${String(x && x.b).slice(0, 40)}`));
-    const who = await verify(req); await bump(who);
+    const { token, uid } = await verify(req);
+    await bump(token, uid, MAX, '오늘은 다 썼어요. 내일 다시 할 수 있어요'); await bump(token, 'all', MAX_ALL, '오늘은 AI 를 모두 썼어요. 내일 다시 할 수 있어요');
     const items = await claude(kind, topic, have);
     return res.status(200).json({ items: Array.isArray(items) ? items.slice(0, 60) : [] });
   } catch (e) {

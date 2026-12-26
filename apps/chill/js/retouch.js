@@ -1,11 +1,13 @@
-// 얼굴 보정(Plus): 눈·얼굴·턱선·코·입술 크기와 블러셔·입술 색·다크서클. beauty.js 가 씀.
+// 얼굴 보정(프리미엄): 눈·얼굴·턱·코·입술 크기(-100 작게 ~ 0 그대로 ~ 100 크게)와 블러셔·입술 색·다크서클(0~100). beauty.js 가 씀.
 // 모양은 영상을 살짝 당기고 미는 일(op) 여섯 개의 합: 나온 화면의 점 p 는 원래 영상의 p + offset(p) 에서 가져온다.
 //   op = [cx, cy, rx, ry, kx, ky, 종류]. 종류 0 = 둥근 자리 안쪽만(눈·코·입), 1 = 얼굴 전체에서 바깥으로 갈수록 0, 2 = 1 중에서 아래쪽만(턱)
 // GLSL(WARP)과 JS(offsetAt)가 같은 계산이어야 한다: JS 는 얼굴 점을 옮겨 필터(안경·수염·마스크)가 바뀐 얼굴에 맞게 한다.
-export const RT = [ // [저장 이름, 화면 이름]
-  ['eye', '눈 크기'], ['face', '얼굴 크기'], ['jaw', '턱선'], ['nose', '코 크기'], ['lips', '입술 크기'], ['blush', '블러셔'], ['lip', '입술 색'], ['dark', '다크서클'],
+export const RT = [ // [저장 이름, 화면 이름, 가장 작은 값]
+  ['eye', '눈 크기', -100], ['face', '얼굴 크기', -100], ['jaw', '턱 크기', -100], ['nose', '코 크기', -100], ['lips', '입술 크기', -100], ['blush', '블러셔', 0], ['lip', '입술 색', 0], ['dark', '다크서클', 0],
 ];
-export const cleanRt = (o) => Object.fromEntries(RT.map(([k]) => [k, Math.max(0, Math.min(100, Math.round(+(o && o[k]) || 0)))]));
+export const cleanRt = (o) => Object.fromEntries(RT.map(([k, , lo]) => [k, Math.max(lo, Math.min(100, Math.round(+(o && o[k]) || 0)))]));
+// 예전에 저장한 값(0~100, 얼굴·턱·코는 클수록 작아짐)을 지금 뜻으로
+export const oldRt = (o) => { const r = cleanRt(o); for (const k of ['face', 'jaw', 'nose']) r[k] = -r[k] || 0; return r; };
 export const NOPS = 6;
 export const WARP = `uniform vec4 wa[${NOPS}];uniform vec3 wk[${NOPS}];uniform vec2 wr;uniform vec2 ws;
 vec2 wsrc(vec2 uv){vec2 p=uv*ws,o=vec2(0.);for(int i=0;i<${NOPS};i++){vec4 a=wa[i];vec3 k=wk[i];vec2 e=p-a.xy,q=vec2(e.x*wr.x+e.y*wr.y,e.y*wr.x-e.x*wr.y)/a.zw;float d=dot(q,q),f;
@@ -22,9 +24,9 @@ export function offsetAt(W, x, y) {
   return [ox, oy];
 }
 // 원래 영상의 점이 바뀐 화면에서 어디로 가는지(offset 을 거꾸로, 몇 번 되풀이)
-export function moveTo(W, x, y) { let a = x, b = y; for (let i = 0; i < 5; i++) { const [u, v] = offsetAt(W, a, b); a = x - u; b = y - v; } return [a, b]; }
+export function moveTo(W, x, y) { let a = x, b = y; for (let i = 0; i < 12; i++) { const [u, v] = offsetAt(W, a, b); a = x - u; b = y - v; } return [a, b]; }
 
-// 얼굴 점(px, y 아래) + 세기(0~100) → op 들. front = 얼굴이 카메라를 보는 정도(1 정면), k = 0~1 켜고 끌 때 부드럽게
+// 얼굴 점(px, y 아래) + 세기(-100~100) → op 들. 자리에서 당겨 오는 비율이 음수면 커지고 양수면 작아진다. front = 얼굴이 카메라를 보는 정도(1 정면), k = 0~1 켜고 끌 때 부드럽게
 export function warpOf(P, rt, front, k = 1) {
   const m = (...i) => { const a = i.map(P); return [a.reduce((s, q) => s + q.x, 0) / a.length, a.reduce((s, q) => s + q.y, 0) / a.length]; };
   const d = (a, b) => Math.hypot(P(a).x - P(b).x, P(a).y - P(b).y);
@@ -35,10 +37,10 @@ export function warpOf(P, rt, front, k = 1) {
   const [nx, ny] = m(4, 98, 327), nw = Math.max(d(129, 358) / 2, hh * 0.12), [mx, my] = m(0, 17, 61, 291), mw = Math.max(d(61, 291), hh * 0.4), [fx, fy] = m(10, 152, 234, 454);
   return { r, ops: [
     eye(e1, 33, 133, 159, 145), eye(e2, 263, 362, 386, 374),
-    [nx, ny, nw * 2.3, hh * 0.52, 0.34 * v('nose') * f, 0.12 * v('nose') * f, 0],
+    [nx, ny, nw * 2.3, hh * 0.52, -0.34 * v('nose') * f, (v('nose') > 0 ? -0.24 : -0.12) * v('nose') * f, 0],
     [mx, my, mw * 0.95, mw * 0.7, -0.14 * v('lips'), -0.3 * v('lips'), 0],
-    [fx, fy, hw, hh, 0.12 * v('face'), 0.1 * v('face'), 1],
-    [fx, fy, hw, hh, 0.17 * v('jaw'), 0.03 * v('jaw'), 2],
+    [fx, fy, hw, hh, -0.12 * v('face'), -0.1 * v('face'), 1],
+    [fx, fy, hw, hh, -0.17 * v('jaw'), -0.03 * v('jaw'), 2],
   ] };
 }
 
