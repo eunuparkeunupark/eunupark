@@ -11,7 +11,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.4.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@vercel/functions": "^3.10.6",
     "firebase-admin": "^13.10.0"
   }
