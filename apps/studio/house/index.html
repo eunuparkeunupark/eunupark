@@ -103,11 +103,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #stage[data-mode="3d"] #c2d,#editor[data-mode="3d"] .only2d{display:none}
 #editor:not([data-mode="3d"]) .only3d{display:none}
 .topr{position:absolute;right:16px;top:14px;display:flex;flex-direction:column;gap:8.4px;z-index:2}
-/* 2D/3D · Wall: 50×50 흰 둥근 버튼. Wall 은 2D 에서 회색(못 씀), 3D 에서 흰색(앞 벽 숨김) / 진회색(벽 다 보임) */
+/* 2D/3D · Wall: 50×50 흰 둥근 버튼. Wall 은 3D 에서만 보이고 흰색(앞 벽 숨김) / 진회색(벽 다 보임) */
 .vb{width:50px;height:50px;border-radius:12.3px;background:#fff;box-shadow:var(--sh);font:700 18px/1 Inter,sans-serif;color:#000;display:grid;place-items:center;transition:background .12s,color .12s,transform .12s}
 .vb:hover{transform:translateY(-1px)}
 #bWall{font-size:15px}
-#bWall:disabled{color:#ccc;cursor:default;transform:none}
 #bWall[aria-pressed="true"]{background:#434343;color:#fff}
 #bEyes{font-size:15px}
 #bEyes[aria-pressed="true"]{background:#434343;color:#fff}
@@ -249,7 +248,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <div id="v3d"></div>
       <div class="topr">
         <button class="vb" id="bMode" title="2D / 3D (V)" aria-label="Switch 2D or 3D">2D</button>
-        <button class="vb" id="bWall" title="Walls: dark = all walls, white = see through the walls facing you" aria-label="Walls" aria-pressed="false">Wall</button>
+        <button class="vb only3d" id="bWall" title="Walls: dark = all walls, white = see through the walls facing you" aria-label="Walls" aria-pressed="false">Wall</button>
         <button class="vb only3d" id="bEyes" title="Sky: look at the house from outside · Eyes: stand inside it (E)" aria-label="Sky or Eyes view" aria-pressed="false">Sky</button>
         <div class="tall" id="tall" title="Your height" hidden><b id="tallV">170</b><small id="tallU">cm</small><input type="range" id="tallIn" min="100" max="210" step="5" value="170" aria-label="Your height in cm" aria-orientation="vertical"></div>
       </div>
@@ -281,7 +280,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
     <kbd>Space drag</kbd><span>Move the plan (or right-drag, two fingers)</span>
     <kbd>Double-click</kbd><span>Add a corner to a wall</span>
     <kbd>E</kbd><span>3D: stand inside the house (Sky / Eyes)</span>
-    <kbd>W A S D</kbd><span>Eyes: walk (Shift faster) · mouse to look · scroll to change height · Esc to leave</span>
+    <kbd>W A S D</kbd><span>Eyes: walk (Shift faster) · right-drag or ← → to look · scroll to change height · Esc to leave</span>
   </div>
   <div class="dl-btns"><button class="w-btn w-primary" data-close>OK</button></div>
 </dialog>

@@ -1,5 +1,5 @@
 // House — 3D 보기. 도면(cm)을 미터 단위 three.js 장면으로 만든다: 평면 x → X, 평면 y → Z.
-// Sky = 마우스로 끌면 360도 돌려 보기(OrbitControls), Eyes = 집 안 1인칭(S.walk: WASD + 마우스, 벽·가구에 막힘, 키 S.height), 벽 토글(카메라 쪽 벽 숨기기).
+// Sky = 마우스로 끌면 360도 돌려 보기(OrbitControls), Eyes = 집 안 1인칭(S.walk: WASD + 마우스로 끌기, 벽·가구에 막힘, 키 S.height), 벽 토글(카메라 쪽 벽 숨기기).
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
@@ -7,7 +7,7 @@ import { wallGeo, opensOf, openPos } from './plan.js';
 import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, M } from './catalog.js';
 import { area, centroid, cross, inPoly, segDist, sub } from './util.js';
 
-export function createView3D(host, { onPick, onHeight, onLock } = {}) {
+export function createView3D(host, { onPick, onHeight } = {}) {
   const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
@@ -169,7 +169,7 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
   // 키(cm)에서 눈높이(m): 정수리에서 11cm 아래
   const eyeOf = (cm) => (cm - 11) / 100;
   const BODY = 0.18; // 몸 반지름(m)
-  const keys = new Set(), vel = { x: 0, z: 0 }, stick = { x: 0, y: 0 }; let yaw = 0, pitch = 0, eye = eyeOf(170), solids = [], sky = null, tween = null;
+  const keys = new Set(), vel = { x: 0, z: 0 }, stick = { x: 0, y: 0 }, me = { x: 0, z: 0 }; let gait = 0, bob = 0, yaw = 0, pitch = 0, eye = eyeOf(170), solids = [], sky = null, tween = null;
   // 부딪히는 것: 돌아간 직사각형 { x, z, ux, uz(가로 축), hw, hd }. 문 자리는 벽을 끊어 비운다
   function solidsOf(p) {
     const out = [], G = wallGeo(p), top = S.height / 100;
@@ -198,11 +198,14 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
     return { d, nx: nu * o.ux - nv * o.uz, nz: nu * o.uz + nv * o.ux };
   }
   const room = (x, z) => solids.reduce((m, o) => Math.min(m, gap(o, x, z).d), 9); // 가장 가까운 것까지
-  function step(x, z) { // 겹친 만큼 밀어내서 벽을 따라 미끄러지게. 좁은 틈이라 못 밀어내면 제자리
-    const x0 = cam.position.x, z0 = cam.position.z;
-    for (let i = 0; i < 4; i++) for (const o of solids) { const g = gap(o, x, z); if (g.d < BODY) { x += g.nx * (BODY - g.d); z += g.nz * (BODY - g.d); } }
-    if (room(x, z) < BODY - 0.02 && room(x, z) < room(x0, z0)) return;
-    cam.position.x = x; cam.position.z = z;
+  function step(dx, dz) { // 겹친 만큼 밀어내서 벽을 따라 미끄러지게. 좁은 틈이라 못 밀어내면 제자리. 얇은 벽을 건너뛰지 않게 나눠서 간다
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
+    for (let j = 0; j < n; j++) {
+      let x = me.x + dx / n, z = me.z + dz / n;
+      for (let i = 0; i < 4; i++) for (const o of solids) { const g = gap(o, x, z); if (g.d < BODY) { x += g.nx * (BODY - g.d); z += g.nz * (BODY - g.d); } }
+      if (room(x, z) < BODY - 0.02 && room(x, z) < room(me.x, me.z)) return;
+      me.x = x; me.z = z;
+    }
   }
   // 서는 자리: 보고 있던 방(없으면 가장 큰 방)에서 비어 있으면서 방이 넓게 보이는 곳, 방 가운데를 보고
   function spawn() {
@@ -226,13 +229,13 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
     if (v) {
       if (!tween) sky = { p: cam.position.clone(), q: cam.quaternion.clone() }; // 돌아올 때 쓸 Sky 자리
       S.walk = true; ctl.enabled = false; solids = plan ? solidsOf(plan) : [];
-      const s = spawn(); yaw = s.yaw; pitch = -0.06; eye = eyeOf(S.height);
+      const s = spawn(); me.x = s.x; me.z = s.z; gait = bob = 0; yaw = s.yaw; pitch = -0.06; eye = eyeOf(S.height);
       Object.assign(tw, { p1: new THREE.Vector3(s.x, eye, s.z), q1: lookQ(pitch, yaw), f1: 70, down: true });
     } else {
-      S.walk = false; unlock();
+      S.walk = false;
       Object.assign(tw, { p1: sky.p, q1: sky.q, f1: 45, end: () => { ctl.enabled = true; } });
     }
-    tween = tw; if (selBox) selBox.visible = !v; R.domElement.style.cursor = v ? 'crosshair' : '';
+    tween = tw; if (selBox) selBox.visible = !v; R.domElement.style.cursor = v ? 'default' : '';
     if (instant) endTween();
   }
   function endTween() { if (!tween) return; const w = tween; tween = null; cam.position.copy(w.p1); cam.quaternion.copy(w.q1); cam.fov = w.f1; indoor(w.f1 === 70 ? 1 : 0); cam.updateProjectionMatrix(); w.end?.(); }
@@ -244,12 +247,9 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
     cam.position.set(w.p0.x + (w.p1.x - w.p0.x) * side, w.p0.y + (w.p1.y - w.p0.y) * up, w.p0.z + (w.p1.z - w.p0.z) * side);
     cam.quaternion.slerpQuaternions(w.q0, w.q1, e); cam.fov = w.f0 + (w.f1 - w.f0) * e; indoor((cam.fov - 45) / 25); cam.updateProjectionMatrix();
   }
-  // 마우스: 화면에 붙잡아 두고(포인터 락) 움직이는 대로 고개를 돌린다. 못 붙잡는 브라우저·터치는 끌기
-  const locked = () => document.pointerLockElement === R.domElement;
-  let touch = false; addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true); // 터치로 눌렀으면 붙잡지 않는다(좌표가 0 이 된다)
-  function lock() { if (touch || locked() || !R.domElement.requestPointerLock) return; try { R.domElement.requestPointerLock()?.catch?.(() => {}); } catch {} }
-  function unlock() { if (locked()) document.exitPointerLock(); }
-  document.addEventListener('pointerlockchange', () => { if (locked() && !S.walk) document.exitPointerLock(); keys.clear(); onLock?.(locked()); });
+  // 둘러보기는 로블록스처럼: 마우스는 붙잡지 않고, 오른쪽(또는 왼쪽) 버튼을 누른 채 끌면 고개가 돈다. ←/→ 로도 돈다
+  R.domElement.addEventListener('contextmenu', (e) => { if (S.walk) e.preventDefault(); });
+  let touch = false; addEventListener('pointerdown', (e) => { touch = e.pointerType !== 'mouse'; }, true);
   const turn = (dx, dy, k) => { yaw -= dx * k; pitch = Math.max(-1.4, Math.min(1.4, pitch - dy * k)); };
   addEventListener('keydown', (e) => {
     if (!S.walk || e.ctrlKey || e.metaKey || e.altKey || /^(TEXTAREA|SELECT)$/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && (e.target.type !== 'range' || e.code.startsWith('Arrow'))) || document.querySelector('dialog[open]')) return;
@@ -260,7 +260,6 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
   let drag = null; const touches = new Map(); // 터치: 왼쪽 절반은 걷기, 오른쪽 절반은 둘러보기
   R.domElement.addEventListener('pointerdown', (e) => {
     if (S.walk) {
-      if (e.pointerType === 'mouse') { if (!tween) lock(); }
       const r = R.domElement.getBoundingClientRect(); try { R.domElement.setPointerCapture(e.pointerId); } catch {}
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, move: e.pointerType !== 'mouse' && e.clientX - r.left < r.width / 2 }); return;
     }
@@ -269,7 +268,6 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
   R.domElement.addEventListener('pointermove', (e) => {
     if (S.walk) {
       if (tween) return;
-      if (locked()) { if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) turn(e.movementX, e.movementY, 0.0022); return; }
       const t = touches.get(e.pointerId); if (!t) return;
       if (t.move) { stick.x = Math.max(-1, Math.min(1, (e.clientX - t.x0) / 50)); stick.y = Math.max(-1, Math.min(1, (e.clientY - t.y0) / 50)); } else turn(e.clientX - t.x, e.clientY - t.y, 0.004);
       t.x = e.clientX; t.y = e.clientY; return;
@@ -290,18 +288,26 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
   });
   let wheelT = 0;
   R.domElement.addEventListener('wheel', (e) => { if (!S.walk) return; e.preventDefault(); const n = performance.now(); if (n - wheelT < 60 || !e.deltaY) return; wheelT = n; onHeight?.(S.height + (e.deltaY < 0 ? 5 : -5)); }, { passive: false });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   function walkTick(dt) {
-    let f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y;
-    let s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) + stick.x;
-    const l = Math.max(1, Math.hypot(f, s)), sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1.6) / l, k = 1 - Math.exp(-dt * 12); f *= sp; s *= sp;
+    const f0 = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y, s0 = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + stick.x;
+    yaw += ((keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0)) * 2 * dt;
+    const l = Math.max(1, Math.hypot(f0, s0)), sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 5 : 2.8) / l, f = f0 * sp, s = s0 * sp;
+    const k = 1 - Math.exp(-dt * (f || s ? 14 : 20)); // 멈출 때는 미끄러지지 않고 바로 선다
     vel.x += (-Math.sin(yaw) * f + Math.cos(yaw) * s - vel.x) * k; vel.z += (-Math.cos(yaw) * f - Math.sin(yaw) * s - vel.z) * k;
-    if (Math.hypot(vel.x, vel.z) > 0.005) step(cam.position.x + vel.x * dt, cam.position.z + vel.z * dt);
-    eye += (eyeOf(S.height) - eye) * k; cam.position.y = eye; cam.rotation.set(pitch, yaw, 0, 'YXZ');
+    const x0 = me.x, z0 = me.z; if (Math.hypot(vel.x, vel.z) > 0.02) step(vel.x * dt, vel.z * dt);
+    // 걸음: 실제로 간 거리만큼 발을 내딛는다(벽에 막히면 흔들리지 않음). gait 가 π 늘 때마다 한 발
+    const went = Math.hypot(me.x - x0, me.z - z0), v = went / Math.max(dt, 1e-4);
+    gait += went / (0.6 + 0.25 * v) * Math.PI; bob += (Math.min(1.25, v / 2.8) * (calm.matches ? 0 : 1) - bob) * (1 - Math.exp(-dt * 9));
+    const up = Math.sqrt(Math.sin(gait) ** 2 + 0.02) - 0.65, side = Math.sin(gait); // 발이 닿을 때 툭 내려앉고, 딛는 발 쪽으로 몸이 실린다
+    eye += (eyeOf(S.height) - eye) * (1 - Math.exp(-dt * 12));
+    cam.position.set(me.x + Math.cos(yaw) * side * 0.022 * bob, eye + up * 0.055 * bob, me.z - Math.sin(yaw) * side * 0.022 * bob);
+    cam.rotation.set(pitch - up * 0.006 * bob, yaw, -side * 0.006 * bob, 'YXZ');
   }
   // 문: Eyes 에서 가까이 가면 열리고 멀어지면 닫힌다
   function swing(dt) {
     for (const d of doors) {
-      const want = S.walk && !tween && Math.hypot(cam.position.x - d.x, cam.position.z - d.z) < d.r ? 1 : 0; if (d.k === want) continue;
+      const want = S.walk && !tween && Math.hypot(me.x - d.x, me.z - d.z) < d.r ? 1 : 0; if (d.k === want) continue;
       d.k = want ? Math.min(1, d.k + dt * 2.2) : Math.max(0, d.k - dt * 2.2); const e = ease(d.k);
       for (const [g, ax, v] of d.leaves) { if (ax === 'x') g.position.x = v * e; else g.rotation.y = v * e; }
     }
@@ -321,8 +327,8 @@ export function createView3D(host, { onPick, onHeight, onLock } = {}) {
     R.render(scene, cam);
   }
   return {
-    S, cam, build, frame, walk, put(x, z, y) { cam.position.x = x; cam.position.z = z; yaw = y; pitch = 0; }, // put: 브라우저 테스트용
-    setHeight(cm) { S.height = cm; if (S.walk) { solids = solidsOf(plan); if (tween) tween.p1.y = eyeOf(cm); } }, lock, locked, touching: () => touch,
+    S, cam, build, frame, walk, put(x, z, y) { me.x = x; me.z = z; yaw = y; pitch = 0; }, // put: 브라우저 테스트용
+    setHeight(cm) { S.height = cm; if (S.walk) { solids = solidsOf(plan); if (tween) tween.p1.y = eyeOf(cm); } }, touching: () => touch,
     show(v) { on = v; if (v) { size(); last = performance.now(); requestAnimationFrame(tick); } },
     setWalls(v) { S.wallsOn = v; },
     select(sel) { S.sel = sel; markSel(); },
