@@ -4,7 +4,7 @@
 //  · 음성: 같은 연결의 오디오 트랙(Opus 64kbps·FEC, RNNoise + 게이트 + 컴프 + 리미터). 멀수록 작게(mixAudio).
 //  · 릴레이: P2P 가 6초 넘게 안 열리면 Realtime Database(lightworld_rt)로 상태·메시지.
 //  · 좌표: x = 맵 가로(px), z = 맵 세로(px).
-import { parsePeer } from '../wae/wae-peer.js';
+import { parsePeer } from '../../wae/wae-peer.js';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
 export const NEAR = 80, FAR = 540; // 목소리가 들리는 거리(px, 1m = 20px: 4m 까지 1, 27m 에서 0 — EP World 와 비슷)

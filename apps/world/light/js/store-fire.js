@@ -1,7 +1,7 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 lightworld_*). 규칙: firebase/firestore.rules 의 "lightworld" 구역.
 // apps/world/js/store-fire.js 를 옮겨 컬렉션 이름만 바꾸고 공지·프로젝터 같은 3D 전용은 뺀 것.
 import { sortSignals } from './signals.js';
-import { cleanPeer } from '../wae/wae-peer.js';
+import { cleanPeer } from '../../wae/wae-peer.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
 export const CHAT_TTL = 60000; // 채팅 한 줄이 서버에 남는 시간(규칙과 같은 값)
 export function fireStore(F, db, me, rt) {
