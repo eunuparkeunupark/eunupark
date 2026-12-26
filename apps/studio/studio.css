@@ -4,7 +4,8 @@
 .st-tabs a{font:600 13px/1 Inter,"Asta Sans",system-ui,sans-serif;color:inherit;opacity:.62;text-decoration:none;padding:7px 10px;border-radius:7px;white-space:nowrap}
 .st-tabs a:hover{opacity:1;background:rgba(128,128,128,.14)}
 .st-tabs a[aria-current]{opacity:1;background:rgba(128,128,128,.2)}
-@media (max-width:560px){.st-tabs{margin-left:6px;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.st-tabs::-webkit-scrollbar{display:none}.st-tabs a{padding:6px 6px;font-size:12px}}
+@media (max-width:560px){.st-tabs{margin-left:6px;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.st-tabs::-webkit-scrollbar{display:none}.st-tabs a{padding:6px 6px;font-size:12px}
+  .w-header:has(.st-tabs){grid-template-columns:minmax(0,1fr) 0 auto;gap:4px} /* 빈 가운데·오른쪽 칸이 탭 자리를 먹지 않게 */}
 
 /* Home screens: one look for the Studio home and every tool home (taken from Design). Class prefix sh- so it never meets a tool's own classes. */
 .sh-shelf{max-width:1120px;width:100%;margin:0 auto;padding-block:40px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}

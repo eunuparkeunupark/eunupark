@@ -1,0 +1,42 @@
+// 무궁화 꽃이 피었습니다(1~10명): 술래가 외치는 동안(green) 캠 앞에서 몸을 움직이면 앞으로 가고, 돌아보면(red) 멈춰야 한다.
+// 돌아봤을 때 움직이면 그 순간이 찍히고 처음 자리로. 먼저 100 에 닿으면 승리, 2분이 지나면 가장 앞선 사람.
+import { live, humans, go, setup, ready, camIn, pub, view } from './camkit.js';
+const T = { show: 4000, red: 3000, max: 120000, end: 1200 };
+export const SAY = [...'무궁화꽃이피었습니다'];
+const RATE = 11; // 1초에 가장 많이 갈 수 있는 거리
+function green(S, ctx) { S.n++; S.hit = []; S.dur = 1800 + Math.round(ctx.rnd() * 3200); S.gain = {}; go(S, 'green', ctx, S.dur); }
+function finish(S) {
+  const top = Math.max(0, ...live(S).map((u) => S.pos[u] || 0));
+  S.ph = 'end'; S.over = top > 0 ? { win: live(S).filter((u) => (S.pos[u] || 0) === top) } : { text: '아무도 움직이지 않았어요' };
+}
+export default {
+  key: 'mugung', title: '무궁화 꽃이 피었습니다', min: 1, max: 10,
+  rules: '술래가 외칠 때 몸을 움직여 앞으로 가고, 돌아보면 멈추세요. 걸리면 처음부터예요.',
+  init(S, players, ctx) { setup(S, players, ctx, { total: 0, pos: {}, hit: [], falls: {}, dur: 0, gain: {} }); },
+  input(S, uid, m, ctx) {
+    if (S.over || camIn(S, uid, m) || S.gone.includes(uid)) return;
+    if (m.a === 'mv' && m.r === S.n && (S.ph === 'green' || S.ph === 'red') && !S.hit.includes(uid)) {
+      const lim = (S.dur / 1000) * RATE, g = S.gain[uid] || 0, v = Math.max(0, Math.min(lim - g, +m.v || 0));
+      S.gain[uid] = g + v; S.pos[uid] = Math.min(100, (S.pos[uid] || 0) + v);
+      if (S.pos[uid] >= 100) finish(S);
+    } else if (m.a === 'out' && m.r === S.n && S.ph === 'red' && !S.hit.includes(uid)) { S.hit.push(uid); S.pos[uid] = 0; S.falls[uid] = (S.falls[uid] || 0) + 1; }
+  },
+  tick(S, ctx) {
+    if (S.over) return false;
+    if (S.ph === 'ready') { if (!ready(S, ctx)) return false; if (!S.over) go(S, 'show', ctx, T.show); return true; }
+    if (ctx.now() < S.until) return false;
+    if (S.ph === 'show') { S.end = ctx.now() + T.max; green(S, ctx); }
+    else if (S.ph === 'green') go(S, 'red', ctx, T.red);
+    else if (ctx.now() > S.end) finish(S);
+    else green(S, ctx);
+    return true;
+  },
+  bot(S, uid, ctx, mem) {
+    if (S.over) return null;
+    if (S.ph === 'green') { if (mem.n !== S.n) { mem.n = S.n; mem.v = 3 + ctx.rnd() * 6; mem.bad = ctx.rnd() < 0.14; } return { a: 'mv', r: S.n, v: mem.v * 0.3 }; }
+    return S.ph === 'red' && mem.bad && mem.n === S.n && ctx.now() > S.until - 1600 ? (mem.bad = false, { a: 'out', r: S.n }) : null;
+  },
+  leave(S, uid) { if (!S.gone.includes(uid)) S.gone.push(uid); if (!humans(S).length) finish(S); },
+  view, badge: (s, u) => `${Math.round(s.pos[u] || 0)}`,
+  pub: (S, ctx) => pub(S, ctx, { pos: S.pos, hit: S.hit, dur: S.dur, falls: S.falls }),
+};

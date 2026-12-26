@@ -86,7 +86,7 @@ function App() {
 
   return (
     <div
-      className="relative w-full overflow-hidden bg-[#fafafa]"
+      className="relative w-full overflow-hidden bg-[#f5f5f5]"
       style={{
         height: 'var(--app-height)',
         maxHeight: 'var(--app-height)',

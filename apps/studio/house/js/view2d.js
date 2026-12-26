@@ -76,7 +76,7 @@ export function createView2D(cv, app) {
   function paint() {
     const p = app.plan; G = wallGeo(p);
     x.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
-    x.fillStyle = '#fafafa'; x.fillRect(0, 0, V.w, V.h);
+    x.fillStyle = '#f5f5f5'; x.fillRect(0, 0, V.w, V.h);
     if (app.gridOn !== false) grid();
     // 방 바닥
     for (const r of p.rooms) { poly(r.pts); x.fillStyle = floorPattern(r.floor); x.fill(); }
@@ -149,7 +149,7 @@ export function createView2D(cv, app) {
       x.beginPath(); x.moveTo(sa[0], sa[1]); x.lineTo(sb[0], sb[1]); x.stroke(); x.restore();
       x.save(); x.translate(sm[0], sm[1]); x.rotate(ang);
       const t = fmtM(L), fs = 30; x.font = `400 ${fs}px Inter, system-ui, sans-serif`; const tw = x.measureText(t).width;
-      x.fillStyle = '#fafafa'; x.fillRect(-tw / 2 - 10, -fs * 0.7, tw + 20, fs * 1.4);
+      x.fillStyle = '#f5f5f5'; x.fillRect(-tw / 2 - 10, -fs * 0.7, tw + 20, fs * 1.4);
       x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 1); x.restore();
     } else {
       if (dist(sa, sb) < 46) return;
@@ -195,7 +195,7 @@ export function createView2D(cv, app) {
     let ang = Math.atan2(u[1], u[0]); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
     const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], t = fmtM(dist(d.a, d.b));
     x.translate(m[0], m[1]); x.rotate(ang); x.font = '600 13px Inter, system-ui, sans-serif'; const tw = x.measureText(t).width;
-    x.fillStyle = '#fafafa'; x.fillRect(-tw / 2 - 5, -9, tw + 10, 18); x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 1);
+    x.fillStyle = '#f5f5f5'; x.fillRect(-tw / 2 - 5, -9, tw + 10, 18); x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, 1);
     x.restore();
   }
   function itemHandles(it) {

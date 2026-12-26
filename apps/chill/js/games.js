@@ -17,13 +17,25 @@ import balance from './games/balance.js';
 import ox from './games/ox.js';
 import face from './games/face.js';
 import dance from './games/dance.js';
+import laugh from './games/laugh.js';
+import stare from './games/stare.js';
+import cham from './games/cham.js';
+import mugung from './games/mugung.js';
+import yum from './games/yum.js';
+import parts from './games/parts.js';
+import { cleanPack } from './packs.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance };
-export const ORDER = ['wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, laugh, stare, cham, mugung, yum, parts };
+export const ORDER = ['face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'liar', 'mafia', 'omok', 'bell', 'cards', 'chess', 'copy'];
+// 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
+const GENRES = [['all', 'All'], ['cam', '캠'], ['body', '몸'], ['quiz', '퀴즈'], ['spy', '추리'], ['board', '카드·보드'], ['luck', '벌칙']];
+const IN = { cam: ['face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'act', 'ox', 'copy'], body: ['mugung', 'cham', 'act', 'copy', 'dance', 'speed'], quiz: ['draw', 'act', 'chosung', 'balance', 'ox', 'wordchain', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang'], board: ['omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'finger'] };
+export const inGenre = (k, g) => g === 'all' || !IN[g] || IN[g].includes(k);
+export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', laugh: '웃음 참기', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?' };
 // Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
-export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
+export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
 export const MP_RULES = {
   bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 색 동전이 딱 5개 보이면 먼저 FIVE! 를 누르세요.',
   cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',
@@ -38,7 +50,7 @@ export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {
   const now = () => Date.now();
-  const ctx = { now, rnd: Math.random, by: '' }; // by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
+  const ctx = { now, rnd: Math.random, by: '', pack: null, free: false }; // pack = 고른 내 게임 팩, free = 무료 제한(plus.js 의 PAID 일 때만), by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
   const st = { G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, bm: {}, botAt: 0 };
   const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
   const hostOf = () => present()[0];
@@ -99,10 +111,10 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; begin(G); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; ctx.pack = cleanPack(m.pack, m.v); ctx.free = !!m.free; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
-    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; begin(G); }
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; ctx.free = !!m.free; begin(G); }
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }

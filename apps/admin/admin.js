@@ -188,7 +188,7 @@ async function openPlan() {
     frame.setAttribute('data-src', '1');
     frame.src = '/editor/index.html';
     try { planState = await loadPlan(); planLoaded = true; sendInit(); }
-    catch { $('v-plan').insertAdjacentHTML('afterbegin', '<div class="state" style="position:absolute;inset:0;background:#fafafa"><div><b>Plan을 불러오지 못했어요</b>관리자 권한이나 네트워크를 확인해 주세요.</div></div>'); }
+    catch { $('v-plan').insertAdjacentHTML('afterbegin', '<div class="state" style="position:absolute;inset:0;background:#f5f5f5"><div><b>Plan을 불러오지 못했어요</b>관리자 권한이나 네트워크를 확인해 주세요.</div></div>'); }
   }
 }
 window.addEventListener('message', (e) => {

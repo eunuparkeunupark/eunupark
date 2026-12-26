@@ -21,7 +21,8 @@ export function logoHTML(name, { href, size, tag } = {}) {
 }
 
 import { t, waeLang } from './wae-lang.js';
-export { t, waeLang };
+import { createFsButton } from './wae-fullscreen.js';
+export { t, waeLang, createFsButton };
 
 function avatarInner(user) {
   const photo = user && (user.photo || user.picture || user.photoURL);
@@ -33,14 +34,17 @@ function avatarInner(user) {
 // 오른쪽 위 프로필. items: [{label, onClick}] (앱별 항목) — 그 뒤에 Settings, Sign out, (관리자만) 빨간 Admin 이 붙는다.
 // Admin 여부는 SSO 세션의 user.admin(window.__waeUser, auth client.js 가 채움)이나 옵션 admin 으로 정한다.
 // 메뉴는 열 때마다 새로 그리므로, 세션 확인이 프로필보다 늦게 끝나도 반영된다.
+// 아바타 왼쪽에 전체화면 버튼이 붙는다. 자기 전체화면 버튼이 있는 앱은 fullscreen: false.
 // 반환값의 destroy() 로 바깥 클릭 리스너를 정리한다.
 export const WHY_ORIGIN = 'https://eunupark.com';
 export const ADMIN_ORIGIN = 'https://admin.eunupark.com';
-export function mountProfile(container, { user, items = [], onSignOut, admin } = {}) {
+export function mountProfile(container, { user, items = [], onSignOut, admin, fullscreen = true } = {}) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
   wrap.className = 'w-profile';
   wrap.innerHTML = `<button type="button" class="w-avatar" aria-haspopup="menu" aria-expanded="false" aria-label="Account">${avatarInner(user)}</button><div class="w-menu" role="menu" hidden></div>`;
+  const fs = fullscreen ? createFsButton() : null;
+  if (fs) wrap.prepend(fs.el);
   const btn = wrap.querySelector('.w-avatar');
   const menu = wrap.querySelector('.w-menu');
   const build = () => {
@@ -69,7 +73,7 @@ export function mountProfile(container, { user, items = [], onSignOut, admin } =
   document.addEventListener('click', onDoc);
   document.addEventListener('keydown', onKey);
   container.appendChild(wrap);
-  return { el: wrap, close, destroy() { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); wrap.remove(); } };
+  return { el: wrap, close, destroy() { document.removeEventListener('click', onDoc); document.removeEventListener('keydown', onKey); fs?.destroy(); wrap.remove(); } };
 }
 
 // 로그인 게이트. state: 'loading'(로고만) | 'login'(로고 + 버튼) | 'hidden'.

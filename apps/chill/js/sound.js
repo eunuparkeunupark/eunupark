@@ -64,6 +64,29 @@ export const sound = {
   // 똑(tock)·딱(tick)을 번갈아. hurry 면 더 높고 크게
   tick(hi, hurry) { click(hurry ? (hi ? 2100 : 1700) : (hi ? 1500 : 1150), hurry ? 0.5 : 0.28); },
   join() { tone(660, 0, 0.14, 0.12, 'sine'); tone(990, 0.1, 0.22, 0.12, 'sine'); },
+  // 입장 소리(Plus, plus.js 의 SOUNDS)
+  enter(k) {
+    if (k === 'fanfare') { for (const [f, t, l] of [[523, 0, 0.13], [523, 0.14, 0.1], [523, 0.25, 0.1], [784, 0.36, 0.5]]) { tone(f, t, l, 0.13, 'sawtooth'); tone(f * 1.26, t, l, 0.07, 'sawtooth'); } }
+    else if (k === 'arcade') [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.08, 0.1, 'square'));
+    else if (k === 'harp') [392, 494, 587, 784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.055, 0.9, 0.1, 'triangle'));
+    else if (k === 'doom') { for (const t of [0, 0.32]) { tone(62, t, 0.5, 0.5, 'sine'); tone(93, t, 0.3, 0.2, 'triangle'); noise(t, 0.14, 300, 90, 0.4, 0.7); } }
+    else if (k === 'laser') for (let i = 0; i < 9; i++) tone(2200 * 0.8 ** i, i * 0.035, 0.05, 0.12, 'sawtooth');
+    else this.join();
+  },
+  // 승리캠: 폭죽 푸슝(휙 올라가는 바람 소리 + 펑) + 금관 팡파레 + 심벌
+  cannon(at = 0) { noise(at, 0.22, 500, 3800, 0.4, 0.8); noise(at + 0.2, 0.3, 1500, 260, 0.6, 0.6); tone(95, at + 0.19, 0.22, 0.4, 'sine'); for (let i = 0; i < 9; i++) noise(at + 0.32 + i * 0.05 + Math.random() * 0.04, 0.03, 5200, 3800, 0.09, 2); },
+  fanfare(at = 0) {
+    const br = (f, t, l, g = 0.075) => { for (const [k, q] of [[1, 1], [1.26, 0.7], [1.5, 0.6]]) { tone(f * k, at + t, l, g * q, 'sawtooth'); tone(f * k * 1.004, at + t, l, g * q * 0.6, 'square'); } };
+    br(392, 0, 0.13); br(392, 0.15, 0.11); br(392, 0.28, 0.11); br(523, 0.42, 0.34); br(466, 0.8, 0.16); br(523, 0.98, 1.25, 0.095);
+    tone(131, at + 0.42, 0.4, 0.3, 'triangle'); tone(131, at + 0.98, 0.9, 0.34, 'triangle'); noise(at + 0.98, 1.3, 7000, 5200, 0.16, 0.5);
+  },
+  // 캠 게임: 참참참 북, 무궁화 노래 한 글자, 냠, 웃음·깜빡임에 걸림, 술래가 돌아봄
+  drum(k) { tone(k ? 190 : 130, 0, 0.16, 0.5, 'sine'); noise(0, 0.07, k ? 2600 : 900, 500, k ? 0.4 : 0.22, 0.8); },
+  chant(i) { const f = [330, 330, 330, 440, 440, 392, 392, 392, 330, 294][i] || 330; tone(f, 0, 0.17, 0.13, 'triangle'); tone(f * 2, 0, 0.1, 0.03, 'sine'); },
+  turn() { noise(0, 0.12, 900, 3600, 0.35, 0.9); tone(700, 0.08, 0.3, 0.16, 'square'); },
+  eat(good) { if (good) { click(520, 0.35, 0.05); tone(880, 0.04, 0.1, 0.14, 'sine'); } else { tone(150, 0, 0.25, 0.24, 'square'); noise(0, 0.2, 700, 160, 0.3, 0.6); } },
+  caught() { noise(0, 0.03, 5200, 2600, 0.45, 0.8); tone(392, 0.05, 0.12, 0.16, 'square'); tone(294, 0.18, 0.26, 0.16, 'square'); },
+  shutter() { noise(0, 0.03, 5200, 2600, 0.5, 0.8); noise(0.07, 0.05, 3000, 1400, 0.4, 0.8); click(900, 0.2, 0.03); },
   leave() { tone(740, 0, 0.14, 0.1, 'sine'); tone(494, 0.1, 0.24, 0.1, 'sine'); },
   ok() { tone(880, 0, 0.12, 0.22, 'sine'); tone(1320, 0.08, 0.2, 0.2, 'sine'); },
   bad() { tone(220, 0, 0.16, 0.22, 'square'); },

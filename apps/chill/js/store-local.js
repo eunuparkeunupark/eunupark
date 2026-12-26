@@ -20,6 +20,7 @@ export function localStore(me) {
       for (const rid of rooms.keys()) {
         share(rid);
         const mine = R(rid).call.get(me.uid); if (mine) bc.postMessage({ k: 'call', rid, uid: me.uid, row: mine });
+        if (bgs.get(rid)) bc.postMessage({ k: 'bg', rid, img: bgs.get(rid) });
         if (pins.get(rid)) bc.postMessage({ k: 'pin', rid, pin: pins.get(rid) });
       }
       return;
@@ -27,20 +28,30 @@ export function localStore(me) {
     if (!m.rid) return;
     const r = R(m.rid);
     if (m.k === 'room') putRoom(m.rid, m.doc, m.v);
+    else if (m.k === 'bg') bgs.set(m.rid, m.img);
     else if (m.k === 'pin') { if (m.pin) pins.set(m.rid, m.pin); else pins.delete(m.rid); }
     else if (m.k === 'call') { if (m.row) r.call.set(m.uid, m.row); else r.call.delete(m.uid); emit(m.rid); }
     else if (m.k === 'sig' && m.to === me.uid) for (const s of sigs) if (s.rid === m.rid) s.cb({ id: Math.random().toString(36).slice(2), from: m.from, to: m.to, data: m.data });
   };
   bc.postMessage({ k: 'hello' });
   const SUM = ['n', 'since', 'ts', 'hostName'];
+  const Q = new URLSearchParams(location.search), PL = Q.has('plus'), OPEN = PL || !Q.has('paid'), bgs = new Map(); // ?paid = 결제를 연 상태(그때는 ?plus 만 프리미엄)
+  const rd = () => { try { return JSON.parse(localStorage.getItem('chill-demo-packs')) || []; } catch { return []; } }, wr = (l) => localStorage.setItem('chill-demo-packs', JSON.stringify(l));
   return {
     me,
     local: true,
-    async ensureRoom(rid) {
+    async plus() { return { on: PL, admin: PL }; },
+    async packs() { return rd(); },
+    async savePack(p) { if (!OPEN) throw denied(); const l = rd().filter((x) => x.id !== p.id); l.push(p); wr(l); },
+    async dropPack(id) { wr(rd().filter((x) => x.id !== id)); },
+    async aiPack() { throw new Error('AI 는 chill.eunupark.com 에서만 돼요'); },
+    async setBg(rid, img) { if (!OPEN || R(rid).doc?.owner !== me.uid) throw denied(); bgs.set(rid, img); bc.postMessage({ k: 'bg', rid, img }); },
+    async getBg(rid) { return bgs.get(rid) || ''; },
+    async ensureRoom(rid, fixed) {
       bc.postMessage({ k: 'hello' });
       await new Promise((ok) => setTimeout(ok, 250));
       const r = R(rid);
-      if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false }); share(rid); }
+      if (!r.doc) { putRoom(rid, { owner: me.uid, created: Date.now(), name: '', locked: false, ...(fixed && OPEN ? { fixed: me.uid } : {}) }); share(rid); }
       return { ...r.doc };
     },
     async hasRoom(rid) { bc.postMessage({ k: 'hello' }); await new Promise((ok) => setTimeout(ok, 250)); return !!(rooms.get(rid) && rooms.get(rid).doc); },
@@ -51,8 +62,10 @@ export function localStore(me) {
       const ownerGone = !present(rid, d.owner) || Date.now() - (r.call.get(d.owner)?.ts || 0) > 60000;
       const ok = (present(rid, me.uid) && only(SUM))
         || (d.owner === me.uid && only([...SUM, 'name', 'locked', 'owner', 'kick']) && (!('owner' in patch) || present(rid, patch.owner)))
-        || (present(rid, me.uid) && ownerGone && patch.owner === me.uid && only([...SUM, 'owner']));
-      if (!ok) throw denied();
+        || (present(rid, me.uid) && ownerGone && patch.owner === me.uid && only([...SUM, 'owner']))
+        || (d.owner === me.uid && OPEN && only(['theme']))
+        || (present(rid, me.uid) && d.fixed === me.uid && patch.owner === me.uid && only([...SUM, 'owner']));
+      if (!ok || ('name' in patch && d.fixed && d.fixed !== me.uid)) throw denied();
       putRoom(rid, { ...d, ...patch }); share(rid);
     },
     async kick(rid, uid, kick) {
@@ -75,7 +88,7 @@ export function localStore(me) {
     async setCall(rid, state) {
       const r = R(rid);
       if (state && !r.call.has(me.uid) && r.doc && ((r.doc.kick || {})[me.uid] || 0) > Date.now()) throw denied();
-      if (state && !r.call.has(me.uid) && r.doc && r.doc.locked && r.doc.owner !== me.uid && (keys.get(rid) || sessionStorage.getItem(`chill.key.${rid}`)) !== pins.get(rid)) throw denied();
+      if (state && !r.call.has(me.uid) && r.doc && r.doc.locked && r.doc.owner !== me.uid && r.doc.fixed !== me.uid && (keys.get(rid) || sessionStorage.getItem(`chill.key.${rid}`)) !== pins.get(rid)) throw denied();
       const row = state ? { id: me.uid, ...state, name: me.name, photo: me.photo || '', ts: Date.now() } : null;
       if (row) r.call.set(me.uid, row); else r.call.delete(me.uid);
       bc.postMessage({ k: 'call', rid, uid: me.uid, row }); emit(rid);

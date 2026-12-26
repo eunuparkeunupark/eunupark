@@ -11,7 +11,7 @@ import { viewLists, listBody } from './lists.js';
 import { viewRecs } from './recs.js';
 import { viewFamily, familyReadOnly, acceptFamReq, syncFamReqs } from './family.js';
 import * as tracker from './tracker.js';
-import { createGate, mountProfile } from './wae/wae-shell.js';
+import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -39,13 +39,13 @@ function markTab(k) {
 }
 
 /* ---------- account area (공통 프로필) + notifications ---------- */
-let profileUi = null;
+let profileUi = null; // 프로필, 로그아웃 상태면 전체화면 버튼
 function renderAccount() {
   profileUi?.destroy(); profileUi = null;
   const box = $('#account');
   box.replaceChildren();
   $('#bell').hidden = !me;
-  if (!me) { box.append(h('button', { class: 'w-btn w-sm w-primary', type: 'button', onClick: startLogin }, 'Sign in')); return; }
+  if (!me) { profileUi = createFsButton(); if (profileUi) box.append(profileUi.el); box.append(h('button', { class: 'w-btn w-sm w-primary', type: 'button', onClick: startLogin }, 'Sign in')); return; }
   profileUi = mountProfile(box, {
     user: { name: me.name, picture: me.avatar },
     items: [

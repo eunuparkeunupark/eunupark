@@ -64,6 +64,17 @@ async function menu(page) {
     rec('P4 계정에 아직 없고 쿠키에만 있으면 그 값을 계정에 한 번 올린다', r.h1 === 'Settings' && posts.length === 1 && posts[0].lang === 'en' && !errors.length, { r, posts, errors });
     await ctx.close(); }
 
+  // 전체화면 버튼(공통 wae-fullscreen.js): 로그인 전에는 로그인 버튼, 로그인 후에는 아바타 바로 왼쪽
+  for (const [who, session, anchor] of [['로그인 전', { user: null }, '#authBtn'], ['로그인 후', { user: USER, customToken: 'CT' }, '.w-avatar']]) {
+    const { ctx, page, errors } = await setup(browser, { session, cookie: 'ko' });
+    await page.goto(base); await page.locator(anchor).waitFor();
+    const state = () => page.evaluate((a) => { const f = document.querySelectorAll('.w-fs'), r = f[0]?.getBoundingClientRect(), b = document.querySelector(a).getBoundingClientRect(); return { n: f.length, gap: Math.round(b.left - r?.right), on: !!document.fullscreenElement, label: f[0]?.title }; }, anchor);
+    const a = await state(); await page.locator('.w-fs').click(); await page.waitForTimeout(400);
+    const b = await state(); await page.locator('.w-fs').click(); await page.waitForTimeout(400);
+    const c = await state();
+    rec(`P5 전체화면 버튼 ${who}: 왼쪽에 하나, 누르면 켜지고 다시 누르면 꺼짐`, a.n === 1 && a.gap === 8 && !a.on && a.label === '전체화면' && b.on && b.label === '전체화면 끝내기' && !c.on && c.label === '전체화면' && !errors.length, { a, b, c, errors });
+    await ctx.close(); }
+
   for (const [n, ok, d] of out) console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok ? '' : ' ' + JSON.stringify(d)}`);
   await browser.close();
 })();

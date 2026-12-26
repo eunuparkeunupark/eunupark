@@ -26,13 +26,14 @@
   <script src="app.js"></script>
   <script type="module">
     // SSO (auth.eunupark.com): 메인은 로그인 없이 열리고, 오른쪽 위에 프로필만 둔다.
-    import { mountProfile } from './wae/wae-shell.js';
+    import { mountProfile, createFsButton } from './wae/wae-shell.js';
     var AUTH = 'https://auth.eunupark.com';
     var box = document.getElementById('auth');
-    var sso = null, prof = null;
+    var sso = null, prof = null, fs = null;
     async function client() { return sso || (sso = await import(AUTH + '/client.js')); }
     function paint(user) {
       if (prof) { prof.destroy(); prof = null; }
+      if (fs) { fs.destroy(); fs = null; }
       box.innerHTML = '';
       if (user) {
         prof = mountProfile(box, { user: user, onSignOut: async function () {
@@ -47,6 +48,7 @@
         try { (await client()).goLogin(location.href, AUTH); }
         catch (e) { location.assign(AUTH + '/login?return=' + encodeURIComponent(location.href)); }
       });
+      fs = createFsButton(); if (fs) box.appendChild(fs.el);
       box.appendChild(b);
     }
     (async function () {

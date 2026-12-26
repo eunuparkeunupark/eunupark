@@ -61,7 +61,7 @@ function renderPvTools() {
 }
 function toggleFullscreen() {
   const el = $('#pv');
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {});
   else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here.'));
 }
 document.addEventListener('fullscreenchange', () => { if (P) { renderPvTools(); fitPreview(); } });

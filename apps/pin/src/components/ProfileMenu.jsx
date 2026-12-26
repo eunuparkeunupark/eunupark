@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import FsButton from './FsButton'
 import { onWaeLang, t, waeLang } from '../wae/wae-lang.js'
 
 // 공통 언어 설정(eunupark.com/settings)이 바뀌면 다시 그린다
@@ -28,6 +29,7 @@ function ProfileMenu({ user, onLogout }) {
   const initial = (user.displayName || user.email || '?').trim().charAt(0).toUpperCase()
   return (
     <div className="w-profile" ref={ref}>
+      <FsButton />
       <button type="button" className="w-avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {user.photoURL && !broken ? (
           <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
