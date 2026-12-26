@@ -196,10 +196,21 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
       const bench = (t) => { box.innerHTML = exerciseFrame('bulgarian_split', t); return [...box.querySelectorAll('rect')].slice(0, 3).map((e) => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height]; }).flat(); };
       const b0 = bench(0), benchSame = [0.3, 0.6, 1].every((t) => bench(t).every((v, i) => Math.abs(v - b0[i]) < 1));
       const arnold = (exerciseFrame('arnold_press', 0).match(/fill="#2b2b30"/g) || []).length;
-      return { primary: hit(curl, '#ec5a3c') > 0, second: hit(curl, '#f7b6a2') > 0, benchSame, arnold };
+      // 바닥 고정: 몸이 바닥 아래로 내려가지 않고, 바닥을 짚은 손발은 제자리(마운틴 클라이머·푸시업·불가리안·박스 점프 등 전부)
+      const D = window.__figDbg; let worst = 0, drift = 0;
+      for (const id of exercisePoseIds) {
+        const P = D.planOf(id);
+        for (let i = 0; i <= 8; i++) {
+          const t = i / 8, B = D.buildAny(D.poseAt(id, t)), o = P.offT(B, t);
+          worst = Math.max(worst, B.bodyG + o[1] - P.fl);
+          for (const pn of P.pins) { const e = pn.limb === 'leg' ? B.legs[pn.k].an : B.arms[pn.k].w; if (id !== 'decline_push_up') drift = Math.max(drift, Math.hypot(e[0] + o[0] - pn.W[0], e[1] + o[1] - pn.W[1])); }
+        }
+      }
+      const mc = D.planOf('mountain_climber').pins.map((x) => x.limb + x.k).join(',');
+      return { primary: hit(curl, '#ec5a3c') > 0, second: hit(curl, '#f7b6a2') > 0, benchSame, arnold, worst: Math.round(worst), drift: Math.round(drift), mc };
     });
-    rec('F17 그림에 쓰이는 근육 색(주동근 진한 빨강·보조근 옅은 빨강), 움직일 때 불가리안 스플릿 스쿼트 벤치는 제자리, 아놀드 프레스는 시작부터 덤벨',
-      r.primary && r.second && r.benchSame && r.arnold >= 4 && !errors.length, { ...r, errors });
+    rec('F17 그림에 쓰이는 근육 색(주동근 진한 빨강·보조근 옅은 빨강), 움직일 때 불가리안 스플릿 스쿼트 벤치는 제자리, 아놀드 프레스는 시작부터 덤벨, 156개 모두 몸이 바닥 아래로 안 내려가고 짚은 손발은 제자리(마운틴 클라이머 손 고정)',
+      r.primary && r.second && r.benchSame && r.arnold >= 4 && r.worst <= 25 && r.drift <= 40 && /arm0/.test(r.mc) && !errors.length, { ...r, errors });
     await ctx.close(); }
   // AI 가 실패해도 플랜, 마우스를 대면 그림이 움직이고 떼면 원래대로, 머신 칸 All/None
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, apiFail: true });
