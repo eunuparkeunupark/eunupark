@@ -172,6 +172,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 
 /* suggestion */
 .sugg-ex{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.sugg-ex .sfig{width:100%}
 .sugg-ex svg{width:100%;height:auto;max-height:110px;background:#f1f1f3;border-radius:12px;padding:4px;box-sizing:border-box}
 .sugg-row{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:4px;align-items:baseline}
 .sugg-row .nm{font-weight:600;text-align:left;min-width:0}
@@ -210,11 +211,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .gear-h{display:flex;justify-content:space-between;align-items:center}
 .gear-all{text-transform:none;letter-spacing:0;font-weight:500}
 .gear-all .linkish{font-size:11.5px}
-.gear{display:flex;flex-wrap:wrap;gap:6px}
-.gear button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px 5px 8px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
-.gear button::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line);box-sizing:border-box;flex:none}
-.gear button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
-.gear button[aria-pressed="true"]::before{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat;border-color:var(--ink)}
+.gear{display:grid;gap:10px}
+.gear-sub{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
+.gear-row{display:flex;flex-wrap:wrap;gap:6px}
+.gear-row button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px 5px 8px;font-size:12.5px;font-weight:500;color:var(--ink-2)}
+.gear-row button::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line);box-sizing:border-box;flex:none}
+.gear-row button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.gear-row button[aria-pressed="true"]::before{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/10px no-repeat;border-color:var(--ink)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .me{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -241,10 +244,57 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .stepper .round{box-shadow:none;width:34px;height:34px}
 .stepper .v{min-width:28px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 
+.slot{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fig.moving,.sfig.moving svg{background:color-mix(in srgb,var(--w-app,#f5921e) 8%,#f1f1f3)}
+.sugg-pair{display:grid}
+.daytabs{display:none}
+/* 휴대폰·태블릿 세로: 한 줄. 편집 중이면 Edit workout → Goals·Level·Build → 보드 순서(섹션을 풀어 순서를 다시 매김) */
+@media (max-width:900px){
+  .app>section{display:contents}
+  .bar{order:0;margin-bottom:0} .wk{order:1;margin-bottom:0} .panel{order:2} .daytabs{order:3} .board-wrap{order:4}
+  .app{gap:14px}
+  #genBtn{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 20px rgba(20,20,10,.22)}
+  .sugg-pair{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:6px}
+  .sugg-pair .arrow{transform:rotate(-90deg);align-self:center;padding:0}
+  .sugg-pair .sugg-row{flex-direction:column;align-items:center;gap:2px;text-align:center}
+  .sugg-pair .sugg-row .nm{text-align:center}
+}
 @media (max-width:640px){
-  .board{flex-direction:column;min-width:0}
-  .day{max-width:none;min-width:0;width:100%}
-  .daypill{flex-direction:row;margin-top:0;align-self:center}
+  .bar{flex-direction:column}
+  .bar .banner{font-size:13px}
+  .ghost.wkbtn{align-self:stretch;justify-content:center;min-height:46px}
+  .bfig #bodyFig{width:auto;height:min(44vh,330px);aspect-ratio:auto}
+  .bfig #bodyFig svg{height:100%;width:auto;margin-inline:auto}
+  .daytabs{display:flex;gap:6px;position:sticky;top:0;z-index:6;background:var(--bg);padding:6px 0;margin:0 calc(-1*var(--w-gutter,16px));padding-inline:var(--w-gutter,16px);overflow-x:auto;scrollbar-width:none}
+  .daytabs button{flex:1 0 64px;min-height:48px;border:1px solid var(--line);background:var(--surface);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;gap:2px}
+  .daytabs b{font-family:var(--f-display);font-weight:900;font-size:19px}
+  .daytabs small{font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+  .daytabs button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .daytabs button[aria-selected="true"] small{color:color-mix(in srgb,var(--bg) 75%,transparent)}
+  .board-wrap{scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 calc(-1*var(--w-gutter,16px));padding:0 var(--w-gutter,16px) 6px;scroll-padding-inline:var(--w-gutter,16px)}
+  .board-wrap::-webkit-scrollbar,.daytabs::-webkit-scrollbar{display:none}
+  .board{gap:12px;width:max-content;min-width:0;padding-right:var(--w-gutter,16px)}
+  .day{flex:0 0 calc(100vw - 2*var(--w-gutter,16px));width:calc(100vw - 2*var(--w-gutter,16px));min-width:0;max-width:none;scroll-snap-align:start}
+  .day-head{display:none}
+  .daypill{margin-top:0;align-self:flex-start;flex:0 0 auto;scroll-snap-align:start}
+  .slot{padding:10px 12px 8px}
+  .fig svg{max-height:120px}
+  .slot.empty{min-height:120px}
+  .round{width:44px;height:44px}
+  .time .round,.grid .st .round,.stepper .round,.dbrow .round{width:40px;height:40px}
+  .gear-row button{padding:9px 12px 9px 10px;font-size:13.5px}
+  .gear-all .linkish{font-size:13px;padding:6px 2px}
+  .seg button{padding:10px 4px;font-size:13.5px}
+  .inp{font-size:16px;padding:11px 12px}
+  .goal .x{width:36px;height:36px}
+  .yn button{width:52px;height:52px}
+  .overlay{place-items:end center;padding:0}
+  .sheet{width:100%;max-height:88vh;max-height:88dvh;border-radius:20px 20px 0 0;border-bottom:0}
+  .sheet-f{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .sheet-f .btn{min-height:44px;flex:1}
+  .sheet-f .danger{flex:0 0 auto}
+  .exlist{max-height:34vh}
+  .exlist button{padding:11px 12px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -277,9 +327,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
         <span class="x">×</span>
         <div class="st"><button class="round" id="geMinus" aria-label="Fewer exercises per day">−</button><span class="lab"><span class="num" id="geVal">4</span><span class="unit">per day</span></span><button class="round" id="gePlus" aria-label="More exercises per day">+</button></div>
       </div></div>
-      <div class="cell eq"><div class="seg-l gear-h"><span>Equipment</span><span class="gear-all"><button class="linkish" id="gearAll">All</button> · <button class="linkish" id="gearNone">None</button></span></div><div class="gear" id="gear" role="group" aria-label="Equipment you have"></div></div>
+      <div class="cell eq"><div class="seg-l">Equipment</div><div class="gear" id="gear" role="group" aria-label="Equipment you have"></div></div>
     </div>
-    <div class="board-wrap"><div class="board" id="board"></div></div>
+    <div class="daytabs" id="daytabs" role="tablist" aria-label="Days"></div>
+    <div class="board-wrap" id="boardWrap"><div class="board" id="board"></div></div>
   </section>
 
   <aside class="panel">
@@ -363,12 +414,18 @@ const MUSCLE = {chest:"Chest",shoulders:"Shoulders",biceps:"Biceps",triceps:"Tri
 let RAW = [];
 const EX = {};
 // 가진 기구. 운동마다 필요한 기구는 exercises.json 5번째 칸(["db","bench"], "a|b" = 둘 중 하나). api/plan.js 와 같은 id.
-const GEAR = {db:"Dumbbells",barbell:"Barbell + rack",bench:"Bench",pullup:"Pull-up bar",dip:"Dip bars",pushup_bars:"Push-up bars",cable:"Cable machine",legpress:"Leg press",box:"Plyo box"};
-const OLD_EQUIP = {gym:Object.keys(GEAR),home:["db","pullup"],bw:["pullup"]};
+// 앞 묶음 = 덤벨·바·밴드 같은 기구, MACHINES = 헬스장 전용 머신(화면에서 따로 칸). api/plan.js 의 GEAR 와 같아야 함.
+const GEAR = {db:"Dumbbells",barbell:"Barbell + rack",bench:"Bench",pullup:"Pull-up bar",dip:"Dip bars",pushup_bars:"Push-up bars",box:"Plyo box",
+  kb:"Kettlebell",band:"Resistance band",rope:"Jump rope",rings:"Rings / TRX",wheel:"Ab wheel",
+  cable:"Cable machine",legpress:"Leg press",smith:"Smith machine",mchest:"Chest press",pecdeck:"Pec deck",mshoulder:"Shoulder press",mrow:"Seated row",
+  assist:"Assisted pull-up",legext:"Leg extension",legcurl:"Leg curl",hack:"Hack squat",abduct:"Hip abductor",calfm:"Calf raise machine"};
+const MACHINES = ["cable","legpress","smith","mchest","pecdeck","mshoulder","mrow","assist","legext","legcurl","hack","abduct","calfm"];
+const GEAR_GROUPS = [["free","Free weights & gear",Object.keys(GEAR).filter(g=>!MACHINES.includes(g))],["mach","Gym machines",MACHINES]];
+const OLD_EQUIP = {gym:["db","barbell","bench","pullup","dip","pushup_bars","cable","legpress","box"],home:["db","pullup"],bw:["pullup"]};
 const missing = id => (EX[id]?.eq||[]).filter(n=>!n.split("|").some(g=>S.gear.includes(g)));
 const needText = id => missing(id).map(n=>n.split("|").map(g=>GEAR[g]).join(" or ")).join(", ");
 // 편집기 검색에서 이름 말고도 찾히는 말
-const ALIAS = {lateral_raise:"side delt shoulder raise",cable_lateral_raise:"side delt shoulder raise",front_raise:"front delt",shrug:"trap",upright_row:"trap",plank:"core",side_plank:"core",wrist_curl:"grip",reverse_wrist_curl:"grip",farmer_carry:"grip",nordic_curl:"leg curl",bench_dip:"tricep dip",kickback:"tricep",db_pullover:"lat"};
+const ALIAS = {band_lateral_raise:"side delt shoulder raise",lu_raise:"side delt shoulder raise",machine_shoulder_press:"delt",landmine_press:"shoulder",kb_press:"shoulder",band_face_pull:"rear delt trap",band_pull_apart:"rear delt trap posture",reverse_pec_deck:"rear delt fly",incline_y_raise:"trap lower",trx_y_raise:"trap lower",pec_deck:"fly chest",machine_chest_press:"bench",smith_bench:"bench",ring_dip:"tricep chest",ring_row:"back row",machine_row:"back",chest_supported_row:"back",pendlay_row:"back",assisted_pull_up:"lat back",straight_arm_pulldown:"lat",leg_extension:"quad",leg_curl:"hamstring",seated_leg_curl:"hamstring",hack_squat:"quad leg",smith_squat:"quad leg",sissy_squat:"quad",pistol_squat:"leg",hip_abduction:"glute",cable_kickback:"glute",band_kickback:"glute",frog_pump:"glute",single_leg_bridge:"glute",cable_pull_through:"glute hinge",kb_swing:"glute hinge conditioning",cable_crunch:"abs core",ab_wheel:"abs core",hollow_hold:"abs core",toes_to_bar:"abs",l_sit:"abs",pallof_press:"oblique core",woodchopper:"oblique rotation",copenhagen_plank:"adductor oblique",suitcase_carry:"grip oblique",zottman_curl:"forearm",jump_rope:"cardio conditioning",high_knees:"cardio",sprint:"cardio run",bear_crawl:"conditioning",skater_jump:"plyo",tuck_jump:"plyo",cable_oh_tri_ext:"tricep",jm_press:"tricep",band_pushdown:"tricep",band_curl:"bicep",incline_db_curl:"bicep",lateral_raise:"side delt shoulder raise",cable_lateral_raise:"side delt shoulder raise",front_raise:"front delt",shrug:"trap",upright_row:"trap",plank:"core",side_plank:"core",wrist_curl:"grip",reverse_wrist_curl:"grip",farmer_carry:"grip",nordic_curl:"leg curl",bench_dip:"tricep dip",kickback:"tricep",db_pullover:"lat"};
 const LEVELS = {beginner:"Beginner",intermediate:"Intermediate",advanced:"Advanced"};
 const LETTERS = "ABCDEF";
 
@@ -387,6 +444,7 @@ function fixGoals(){
 }
 // 칸 수: 옛 플랜은 가장 긴 날 기준
 // 옛 플랜의 equip(gym/home/bw) → 기구 목록
+// 새로 생긴 기구(케틀벨·밴드·머신…)는 저장된 플랜에서는 꺼진 채로, 처음 온 사람은 다 켠 채로 시작
 function fixGear(){ if(!Array.isArray(S.gear)) S.gear=(OLD_EQUIP[S.equip]||OLD_EQUIP.gym).slice(); S.gear=S.gear.filter(g=>GEAR[g]); delete S.equip; }
 function fixPerDay(){ if(!(S.perDay>=1)) S.perDay=Math.max(1,...S.days.map(d=>d.slots.length)); S.perDay=Math.min(10,S.perDay); }
 function setGrid(days,per){
@@ -416,6 +474,7 @@ const dayMin = d => COACH.dayMinutes(d.slots);
 const kgTxt = k => k>0 ? `${k} kg` : "";
 const filled = () => S.days.some(d=>d.slots.some(Boolean));
 let loading = false;
+const TOUCH = matchMedia("(hover:none)").matches;
 
 /* ---------- render ---------- */
 function render(){
@@ -437,13 +496,14 @@ function render(){
 }
 function segs(){
   $("segLevel").innerHTML = Object.entries(LEVELS).map(([k,v])=>`<button data-k="${k}" aria-pressed="${S.level===k}">${v}</button>`).join("");
-  $("gear").innerHTML = Object.entries(GEAR).map(([k,v])=>`<button data-g="${k}" aria-pressed="${S.gear.includes(k)}">${v}</button>`).join("");
+  $("gear").innerHTML = GEAR_GROUPS.map(([k,label,ids])=>`<div class="gear-grp"><div class="gear-sub"><span>${label}</span><span class="gear-all"><button class="linkish" data-ga="${k}">All</button> · <button class="linkish" data-gn="${k}">None</button></span></div>
+    <div class="gear-row">${ids.map(g=>`<button data-g="${g}" aria-pressed="${S.gear.includes(g)}">${GEAR[g]}</button>`).join("")}</div></div>`).join("");
 }
 function banner(){
   const b=$("banner");
   if(loading){b.innerHTML=`<span class="dot"></span><span>Building a ${S.days.length}-day split for <b>${esc(S.minutes)} min</b> sessions…</span>`;return}
   if(filled()&&S.summary){b.innerHTML=`<span class="dot"></span><span>${esc(S.summary)}</span>`;return}
-  if(filled()){b.innerHTML=`<span class="dot"></span><span>Tap any card to change the exercise, sets or reps.</span>`;return}
+  if(filled()){b.innerHTML=`<span class="dot"></span><span>${TOUCH?"Tap a card to see the move. Hold to edit.":"Point at a card to see the move. Click to change it."}</span>`;return}
   b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Pick your goals and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
 }
 function board(){
@@ -458,7 +518,12 @@ function board(){
   }).join("");
   const pill = S.edit ? `<div class="daypill"><button class="round" data-act="addday" aria-label="Add day" ${S.days.length>=6?"disabled":""}>+</button><span class="lbl">${LETTERS[S.days.length]||"·"}</span><button class="round" data-act="delday" aria-label="Remove last day" ${S.days.length<=1?"disabled":""}>−</button></div>` : "";
   $("board").innerHTML = html + pill;
+  $("daytabs").innerHTML = S.days.map((d,di)=>`<button role="tab" data-tab="${di}" aria-selected="${di===dayTab}"><b>${LETTERS[di]}</b><small>${d.slots.some(Boolean)?`${dayMin(d)} min`:"empty"}</small></button>`).join("");
 }
+// 휴대폰: 하루씩 옆으로 넘기는 보드 + 위의 요일 탭
+let dayTab = 0;
+function showTab(i,smooth){ const w=$("boardWrap"), d=$("board").children[i]; if(!d) return; w.scrollTo({left:d.offsetLeft-$("board").offsetLeft,behavior:smooth?"smooth":"auto"}); setTab(i); }
+function setTab(i){ dayTab=i; $("daytabs").querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",+b.dataset.tab===i)); }
 function slotHTML(x,code,di,i){
   if(loading) return `<div class="slot loading" aria-hidden="true"></div>`;
   if(!x || !EX[x.id]) return `<button class="slot empty" data-act="edit" data-d="${di}" data-i="${i}" aria-label="Add exercise ${code}"><span class="code">${code}</span>${exerciseSVG("",{faded:true})}<span class="hint">Empty</span></button>`;
@@ -466,7 +531,7 @@ function slotHTML(x,code,di,i){
   const tags = e.p.map(k=>`<span class="tag p">${MUSCLE[k]}</span>`).join("")+e.s.slice(0,2).map(k=>`<span class="tag">${MUSCLE[k]}</span>`).join("");
   return `<button class="slot${x.flash?" flash":""}" data-act="edit" data-d="${di}" data-i="${i}" title="${esc(x.why||"")}">
     <div class="slot-top"><span class="code">${code}</span><span class="name">${esc(e.name)}</span><span class="dose">${esc(x.reps)} <small>×</small> ${x.sets} <small>sets</small>${x.kg>0?` <small>·</small> <span class="kg">${x.kg} kg</span>`:""}</span></div>
-    <div class="fig">${exerciseSVG(e.id)}</div><div class="tags">${tags}</div></button>`;
+    <div class="fig" data-ex="${e.id}">${exerciseSVG(e.id)}</div><div class="tags">${tags}</div></button>`;
 }
 function sugg(){
   const c=$("suggCard"), list=S.suggestions.filter(s=>validSugg(s));
@@ -479,9 +544,9 @@ function sugg(){
   }
   const di=LETTERS.indexOf(s.day), cur=S.days[di].slots[s.slot], from=EX[cur.id], to=EX[s.to.id];
   c.innerHTML=`<h3 class="card-h"><span>Suggestion<span class="sugg-type">${s.to.id===cur.id?"Adjust":"Swap"}</span></span> <span class="count">${S.sIdx+1} of ${list.length}</span></h3>
-   <div class="sugg-ex">${exerciseSVG(from.id)}<div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets${cur.kg>0?` · ${cur.kg} kg`:""}</span></div></div>
+   <div class="sugg-pair"><div class="sugg-ex"><div class="sfig" data-ex="${from.id}">${exerciseSVG(from.id)}</div><div class="sugg-row"><span class="nm"><small>${s.day}${s.slot+1}</small>${esc(from.name)}</span><span class="ds">${esc(cur.reps)} × ${cur.sets} sets${cur.kg>0?` · ${cur.kg} kg`:""}</span></div></div>
    <div class="arrow"><svg width="22" height="26" viewBox="0 0 22 26" fill="currentColor"><path d="M7 0h8v14h7L11 26 0 14h7z"/></svg></div>
-   <div class="sugg-ex">${exerciseSVG(to.id)}<div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets${s.to.kg>0?` · ${s.to.kg} kg`:""}</span></div></div>
+   <div class="sugg-ex"><div class="sfig" data-ex="${to.id}">${exerciseSVG(to.id)}</div><div class="sugg-row"><span class="nm">${esc(to.name)}</span><span class="ds">${esc(s.to.reps)} × ${s.to.sets} sets${s.to.kg>0?` · ${s.to.kg} kg`:""}</span></div></div></div>
    ${s.reason?`<p class="reason">${esc(s.reason)}</p>`:""}
    <div class="yn"><button class="yes" id="sYes" aria-label="Accept suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></button>
    <button class="no" id="sNo" aria-label="Dismiss suggestion"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
@@ -496,14 +561,27 @@ function validSugg(s){
 
 /* ---------- AI (서버 /api/plan 이 Claude 를 부른다) ---------- */
 function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="status"+(err?" err":"")}
+// 코드 플래너(coach.js): 로그인 안 했거나 AI 가 안 될 때도 플랜·제안이 나온다. 서버도 같은 계산으로 초안을 만든다.
+function plannerCtx(){
+  return {goals:S.goals,EX,canDo:id=>!missing(id).length,minutes:S.minutes,days:S.days.length,perDay:S.perDay,level:S.level,profile:S.profile||{},
+    dumbbells:S.gear.includes("db")?S.dumbbells:null,barMax:S.gear.includes("barbell")?S.barbellMax:0};
+}
+function localBuild(){
+  const r=COACH.optimize(plannerCtx());
+  return {summary:r.summary,days:r.days.map(d=>({focus:d.focus,exercises:d.slots.filter(Boolean)})),suggestions:[],source:"planner"};
+}
+function localReview(){
+  const days=S.days.map(d=>({slots:d.slots.map(x=>x&&EX[x.id]?x:null)}));
+  return COACH.suggest(days,plannerCtx()).map(s=>({day:s.day,slot:s.slot,to:{...s.to,why:""},reason:s.reason}));
+}
 async function callCoach(task){
-  if(!STORE) throw new Error("Sign in to use the AI coach. You can still load the example and edit it by hand.");
+  if(!STORE) throw Object.assign(new Error("offline"),{local:true});
   const token=await STORE.getToken();
   const body={task,goals:S.goals,other:(S.profile||{}).other||"",minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay,
     plan:S.days.map(d=>({focus:d.focus,slots:d.slots.map(x=>x&&EX[x.id]?{id:x.id,sets:x.sets,reps:x.reps,kg:x.kg||0}:null)}))};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(j.error||"Couldn't reach the coach. Try again.");
+  if(!r.ok) throw Object.assign(new Error(j.error||"Couldn't reach the coach. Try again."),{local:true});
   return j;
 }
 function cleanEx(x){
@@ -520,10 +598,13 @@ function cleanSuggs(arr){
 async function generate(){
   if(loading) return;
   const n=S.days.length, per=S.perDay;
-  loading=true; setBusy(true); setStatus("Thinking… this usually takes 20–60 seconds."); render();
+  loading=true; setBusy(true); setStatus(STORE?"Thinking… this usually takes 20–60 seconds.":"Building…"); render();
   const t0=Date.now(); const tick=setInterval(()=>setStatus(`Thinking… ${Math.round((Date.now()-t0)/1000)}s`),1000);
   try{
-    const r = await callCoach("build");
+    let r, note="";
+    try{ r = await callCoach("build"); }
+    catch(e){ if(!e.local) throw e; if(STORE) note=e.message; await new Promise(f=>setTimeout(f,STORE?0:250)); r = localBuild(); }
+    if(r.source==="planner"&&r.note) note=r.note;
     const days=(Array.isArray(r?.days)?r.days:[]).slice(0,n);
     if(!days.length) throw new Error("The coach's answer came back empty. Try again.");
     S.days = Array.from({length:n},(_,i)=>{
@@ -532,16 +613,20 @@ async function generate(){
       return {focus:String(d.focus||"").slice(0,28),slots:ex};
     });
     S.summary=String(r.summary||"").slice(0,200);
-    S.suggestions=cleanSuggs(r.suggestions); S.sIdx=0;
-    clearInterval(tick); setStatus("Plan ready. Tap a card to adjust it.");
+    S.suggestions=r.source==="planner"&&!STORE?[]:cleanSuggs(r.suggestions); S.sIdx=0;
+    if(!S.suggestions.length&&!STORE) S.suggestions=localReview();
+    clearInterval(tick);
+    setStatus(r.source==="planner"?`Built by the planner${note?" (AI coach unavailable)":""}.`:"Plan ready. Tap a card to adjust it.");
   }catch(e){ clearInterval(tick); setStatus(e.message,true); }
   finally{ clearInterval(tick); loading=false; setBusy(false); render(); }
 }
 async function review(){
   const btn=$("reviewBtn"); if(btn){btn.disabled=true;btn.textContent="Reviewing…";}
   try{
-    const r = await callCoach("review");
-    S.suggestions=cleanSuggs(r?.suggestions); S.sIdx=0;
+    let list;
+    try{ const r = await callCoach("review"); list=cleanSuggs(r?.suggestions); }
+    catch(e){ if(!e.local) throw e; list=localReview(); }
+    S.suggestions=list; S.sIdx=0;
     setStatus(S.suggestions.length?"":"The coach has no changes to suggest.");
   }catch(e){ setStatus(e.message,true); }
   render();
@@ -593,18 +678,75 @@ document.addEventListener("click",e=>{
   if(t.id==="sNo"){ S.suggestions.splice(S.sIdx,1); return render(); }
   if(t.closest("#segLevel")){S.level=t.dataset.k;return render()}
   if(t.dataset.g){const g=t.dataset.g, on=!S.gear.includes(g);S.gear=on?[...S.gear,g]:S.gear.filter(x=>x!==g);render();if(on&&g==="db"&&!S.dumbbells)openProfile(false,true);return}
-  if(t.id==="gearAll"){S.gear=Object.keys(GEAR);return render()}
-  if(t.id==="gearNone"){S.gear=[];return render()}
+  if(t.dataset.ga||t.dataset.gn){const grp=GEAR_GROUPS.find(g=>g[0]===(t.dataset.ga||t.dataset.gn))[2];S.gear=t.dataset.ga?[...new Set([...S.gear,...grp])]:S.gear.filter(g=>!grp.includes(g));return render()}
   if(t.closest("#edList")){ed.id=t.dataset.id;return edList()}
+  if(t.dataset.tab!=null) return showTab(+t.dataset.tab,true);
   const a=t.dataset.act; if(!a||loading) return;
   const di=+t.dataset.d;
-  if(a==="edit") openEditor(di,+t.dataset.i);
+  if(a==="edit"){
+    // 손가락: 짧게 톡 = 그림이 움직임(다시 톡 = 멈춤), 길게 = 편집(아래 long press). 마우스·키보드 클릭은 바로 편집.
+    if(held){ held=false; return; }
+    const fig=t.querySelector(".fig[data-ex]");
+    if(fig && (e.pointerType||lastPointer)==="touch"){ toggleMove(fig); return; }
+    openEditor(di,+t.dataset.i);
+  }
   if(a==="addslot"){S.days[di].slots.push(null);S.perDay=Math.max(...S.days.map(d=>d.slots.length));render()}
   if(a==="delslot"){S.days[di].slots.pop();S.perDay=Math.max(1,...S.days.map(d=>d.slots.length));S.suggestions=S.suggestions.filter(validSugg);render()}
   if(a==="addday"){S.days.push(blankDay(S.perDay));render()}
   if(a==="delday"){S.days.pop();render()}
 });
 $("editBtn").onclick=()=>{S.edit=!S.edit;render()};
+
+/* ---------- 움직이는 그림: 마우스를 대면 움직이고, 손가락은 톡(위 click), 길게 누르면 편집 ---------- */
+let moving=null, lastPointer="mouse", held=false, press=null;
+function stopMove(){ if(moving){ moving.stop(); moving=null; } }
+function startMove(fig){
+  if(moving&&moving.fig===fig) return;
+  stopMove();
+  const stop=animateFig(fig,fig.dataset.ex);
+  moving={fig,stop};
+}
+function toggleMove(fig){ if(moving&&moving.fig===fig) stopMove(); else startMove(fig); }
+const figOf = el => { const host=el&&el.closest&&el.closest(".slot,.sugg-ex"); return host&&host.querySelector("[data-ex]"); };
+document.addEventListener("pointerover",e=>{
+  if(e.pointerType!=="mouse"||lastPointer!=="mouse") return;
+  // 그림을 매 프레임 바꾸므로 pointerout 이 사라진 노드에서 안 올 수 있다: 카드 밖 아무 곳에 들어오면 멈춤
+  const f=figOf(e.target); if(f) startMove(f); else stopMove();
+});
+document.documentElement.addEventListener("pointerleave",e=>{ if(e.pointerType==="mouse"&&lastPointer==="mouse") stopMove(); });
+// 진짜 마우스를 움직이면 다시 마우스 모드(다시 그리기로 생기는 pointerover 는 움직임 없이도 오므로 그것으론 안 바꿈)
+document.addEventListener("pointermove",e=>{ if(e.pointerType==="mouse"&&lastPointer!=="mouse"&&(e.movementX||e.movementY)){ lastPointer="mouse"; const f=figOf(e.target); if(f) startMove(f); } },{passive:true});
+document.addEventListener("pointerout",e=>{
+  if(e.pointerType!=="mouse"||!moving) return;
+  const host=moving.fig.closest(".slot,.sugg-ex");
+  if(host&&!host.contains(e.relatedTarget)) stopMove();
+});
+document.addEventListener("pointerdown",e=>{
+  lastPointer=e.pointerType||"mouse"; held=false;
+  if(e.pointerType!=="touch"&&e.pointerType!=="pen") return;
+  const slot=e.target.closest(".slot[data-act=edit]"); if(!slot||loading) return;
+  press={x:e.clientX,y:e.clientY,slot,timer:setTimeout(()=>{
+    held=true; press=null; stopMove(); if(navigator.vibrate) navigator.vibrate(10);
+    openEditor(+slot.dataset.d,+slot.dataset.i);
+  },450)};
+});
+const endPress=()=>{ if(press){ clearTimeout(press.timer); press=null; } };
+document.addEventListener("pointermove",e=>{ if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) endPress(); });
+document.addEventListener("pointerup",endPress);
+document.addEventListener("pointercancel",endPress);
+$("board").addEventListener("contextmenu",e=>{ if(lastPointer!=="mouse"&&e.target.closest(".slot")) e.preventDefault(); });
+// 다른 곳을 톡 하면 멈춤
+document.addEventListener("click",e=>{
+  if((e.pointerType||lastPointer)==="mouse") return;
+  const sx=e.target.closest(".sugg-ex"); if(sx&&!e.target.closest("button")){ toggleMove(sx.querySelector("[data-ex]")); return; }
+  if(moving&&!e.target.closest(".slot,.sugg-ex")) stopMove();
+},true);
+$("boardWrap").addEventListener("scroll",()=>{
+  const w=$("boardWrap"), days=[...$("board").querySelectorAll(".day")]; if(!days.length||!$("daytabs").offsetParent) return;
+  const x=w.scrollLeft+w.clientWidth/2-$("board").offsetLeft;
+  let i=days.findIndex(d=>x>=d.offsetLeft&&x<d.offsetLeft+d.offsetWidth+12); if(i<0) i=days.length-1;
+  if(i!==dayTab) setTab(i);
+},{passive:true});
 $("wkBtn").onclick=()=>{wkOpen=!wkOpen;wkTouched=true;render()};
 $("tMinus").onclick=()=>{S.minutes=Math.max(20,S.minutes-15);render()};
 $("tPlus").onclick=()=>{S.minutes=Math.min(150,S.minutes+15);render()};
@@ -751,6 +893,7 @@ $("edSave").onclick=()=>{
 (async()=>{
   try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
   RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
+  window.setFigMuscles?.(id=>EX[id]&&[EX[id].p,EX[id].s]);
   wkOpen=!filled(); setBusy(false); render();
   STORE = await window.__fitAuth;
   if(STORE){
