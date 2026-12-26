@@ -17,14 +17,25 @@ import balance from './games/balance.js';
 import ox from './games/ox.js';
 import face from './games/face.js';
 import dance from './games/dance.js';
+import laugh from './games/laugh.js';
+import stare from './games/stare.js';
+import cham from './games/cham.js';
+import mugung from './games/mugung.js';
+import yum from './games/yum.js';
+import parts from './games/parts.js';
 import { cleanPack } from './packs.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance };
-export const ORDER = ['wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, laugh, stare, cham, mugung, yum, parts };
+export const ORDER = ['face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'liar', 'mafia', 'omok', 'bell', 'cards', 'chess', 'copy'];
+// 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
+const GENRES = [['all', 'All'], ['cam', '캠'], ['body', '몸'], ['quiz', '퀴즈'], ['spy', '추리'], ['board', '카드·보드'], ['luck', '벌칙']];
+const IN = { cam: ['face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'act', 'ox', 'copy'], body: ['mugung', 'cham', 'act', 'copy', 'dance', 'speed'], quiz: ['draw', 'act', 'chosung', 'balance', 'ox', 'wordchain', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang'], board: ['omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'finger'] };
+export const inGenre = (k, g) => g === 'all' || !IN[g] || IN[g].includes(k);
+export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', laugh: '웃음 참기', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?' };
 // Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
-export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
+export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
 export const MP_RULES = {
   bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 색 동전이 딱 5개 보이면 먼저 FIVE! 를 누르세요.',
   cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',

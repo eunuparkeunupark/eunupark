@@ -207,7 +207,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const gray = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.hc')); return [c.color, c.borderTopColor]; });
     await page.click('#sw [data-h=""]'); const again = await look(); await page.click('#sw [data-h=offline]'); await page.waitForSelector('#home .hc');
     rec('C10 첫 화면 = Online 로비, 로고 오른쪽 스위치로 Offline 을 오감, Offline = 폰 수를 고르지 않는 게임 목록 하나(겹치는 게임 없음)',
-      h0.on === 'Online' && h0.lobby && h0.fab && h0.right && !h0.back && off.on === 'Offline' && !off.lobby && !off.fab && !off.back && again.on === 'Online' && again.lobby && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.size === h2.length && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.includes('할리갈리') && h2.includes('댄스타임') && h2.length === 18 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, off, again, gray, on, h2, errors });
+      h0.on === 'Online' && h0.lobby && h0.fab && h0.right && !h0.back && off.on === 'Offline' && !off.lobby && !off.fab && !off.back && again.on === 'Online' && again.lobby && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.size === h2.length && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.includes('할리갈리') && h2.includes('댄스타임') && h2.length === 24 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, off, again, gray, on, h2, errors });
     // One-Phone 라이어게임: 4명이 돌려 보면 라이어 한 명, 나머지는 같은 단어
     await page.click('[data-h="offline/liar"]'); await page.click('.op [data-a=go]');
     const ws = [];
@@ -357,6 +357,40 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     });
     rec('C20 얼굴 보정: 막대 8개·−/+ 양쪽·저장(옛 값도 옮김), 결제를 연 뒤 무료로 바꾸면 막대와 효과가 사라짐, 모양이 접히지 않고 필터 자리가 맞음',
       n1 === 8 && r.on && r.v.join() === '70,-30,0,10' && r.old.join() === '40,-30,-20' && r.noses[0] > 1.08 && r.noses[1] < 0.92 && r.inv < 0.6 && r.fold === 0 && r.sh && !r.off && r.n === 0 && !errors.length, { n1, r, errors }); await ctx.close(); }
+  // 캠 게임 여섯 개 규칙(가짜 시계·로봇): 걸리는 조건·점수·끝. 얼굴 재기는 진짜 얼굴이 없어 값(점 자리)만 넣어 본다
+  { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const { page, errors } = await setup(ctx, { session: { value: U } }); await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
+    await page.goto('http://127.0.0.1:8784/?r=camg2345abcd&name=Kim'); await ready(page); await page.waitForTimeout(400); await page.click('#enter .en-go'); await page.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }).catch(() => {});
+    const r = await page.evaluate(async () => {
+      const { GAMES } = await import('/js/games.js'), o = {};
+      // play: 준비 → fn(S, 단계가 바뀔 때마다)로 사람 입력, 끝날 때까지
+      const run = (k, us, fn, seed = 7) => { let t = 1e6, x = seed; const g = GAMES[k], ctx = { now: () => t, rnd: () => ((x = (x * 16807) % 2147483647) / 2147483647) }, S = {}, mem = {}; g.init(S, us, ctx); const act = (u, m) => g.input(S, u, m, ctx); for (const u of us) if (!u.startsWith('bot:') && u !== 'nocam') act(u, { a: 'cam' });
+        let last = '', n = 0; while (!S.over && n++ < 60000) { t += 50; g.tick(S, ctx); const key = S.ph + S.n + (S.try || ''); if (!S.over) { fn(S, act, key !== last, ctx, t); for (const u of us) if (u.startsWith('bot:')) { const m = g.bot(S, u, ctx, mem[u] ||= {}); if (m) g.input(S, u, m, ctx); } } last = key; JSON.stringify(g.pub(S, ctx)); } return S; };
+      const R = (S) => `${S.id}:${S.n}`;
+      const L = run('laugh', ['a', 'b', 'c'], (S, act, f) => { if (S.ph === 'go' && f) { act(S.star, { a: 'out', r: R(S) }); if (S.star !== 'b') act('b', { a: 'out', r: R(S) }); } }); o.laugh = [L.scores.a, L.scores.b || 0, L.scores.c, L.over.win.join()]; // a: 웃긴 2 + 참은 3+3, b: 늘 웃음
+      const T = run('stare', ['a', 'b', 'nocam'], (S, act, f, c, t) => { if (S.ph === 'go' && t - S.t0 > 3000) act('b', { a: 'out', r: R(S), ms: 2900 }); }); o.stare = [T.scores.a, T.scores.b, T.scores.nocam || 0, T.over.win.join()];
+      const C = run('cham', ['a', 'b', 'c', 'd'], (S, act, f) => { if (S.ph === 'snap' && f) for (const [u, v] of [['a', 1], ['b', 1], ['c', -1]]) act(u, { a: 'dir', r: R(S), k: S.try, v }); if (S.ph === 'hit' && f && S.n === 1 && S.try === 1) o.now = S.now.join(); }); o.cham = [o.now, C.scores.a, C.scores.b, C.scores.c, C.scores.d || 0]; // a 공격 → 같은 쪽(반대 부호) c·안 돌린 d 가 걸림
+      const cheat = []; const M = run('mugung', ['a', 'b'], (S, act, f) => { if (S.ph === 'green') { act('a', { a: 'mv', r: S.n, v: 99 }); act('b', { a: 'mv', r: S.n, v: 0.3 }); if (S.n === 1) cheat.push(S.pos.a); } if (S.ph === 'red' && f && S.n === 2) { act('a', { a: 'out', r: S.n }); o.back = S.pos.a; } }); o.mugung = [Math.max(...cheat) < 60, o.back, M.over.win.join(), M.pos.a];
+      const Y = await import('/js/games/yum.js'), i1 = Y.items('q:1'), i2 = Y.items('q:1'); const Yy = run('yum', ['a', 'bot:1'], (S, act) => { if (S.ph === 'go') act('a', { a: 'pt', r: R(S), v: 40 }); }); o.yum = [JSON.stringify(i1) === JSON.stringify(i2), i1.length > 30, i1.every((q) => q.x > 0.1 && q.x < 0.9 && q.k in Y.FOOD), Yy.scores.a, Yy.over.win.join()];
+      const P = run('parts', ['a', 'b', 'c'], (S, act, f) => { if (S.ph === 'shot' && f) for (const u of ['a', 'b', 'c']) act(u, { a: 'have', r: R(S) }); if (S.ph === 'guess' && f) for (let k = 0; k < 3; k++) { act('a', { a: 'g', r: R(S), k, v: S.src[k] }); act('b', { a: 'g', r: R(S), k, v: S.src[0] }); } }); o.parts = [P.scores.a, P.scores.b, P.scores.c || 0, P.over.win.join()];
+      const N = run('cham', ['nocam', 'a'], () => {}); o.none = N.over.text;
+      const bots = ['laugh', 'stare', 'cham', 'mugung', 'yum', 'parts'].map((k) => !!run(k, ['a', 'bot:1', 'bot:2'], () => {}).over); o.bots = bots.every(Boolean);
+      // 고개·입 재기: 코끝이 오른쪽 볼 쪽이면 +, 입을 벌리면 open
+      const { C: M2, read } = await import('/js/camsense.js'); M2.w = 640; M2.h = 480; const lm = (nx, gap) => { const l = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5 })); l[234] = { x: 0.35, y: 0.5 }; l[454] = { x: 0.65, y: 0.5 }; l[1] = { x: nx, y: 0.52 }; l[10] = { x: 0.5, y: 0.2 }; l[152] = { x: 0.5, y: 0.8 }; l[13] = { x: 0.5, y: 0.65 }; l[14] = { x: 0.5, y: 0.65 + gap }; return l; }, bs = { mouthSmileLeft: 0.8, mouthSmileRight: 0.6, eyeBlinkLeft: 0.9, eyeBlinkRight: 0.1 };
+      read(lm(0.6, 0), bs); const y1 = M2.yaw, op0 = M2.open; read(lm(0.4, 0.08), bs); o.sense = [y1 > 0.4, M2.yaw < -0.4, op0 < 0.01, M2.open > 0.1, +M2.smile.toFixed(2), M2.blink]; return o;
+    });
+    rec('C21 캠 게임 규칙: 웃음 참기·눈싸움·참참참(마주 본 같은 쪽·안 돌리면 걸림)·무궁화(걸리면 처음부터, 점수 부풀리기 막음)·냠냠(모두 같은 음식)·누구 눈코입?, 캠 없는 사람, 로봇만 있어도 끝남',
+      r.laugh.join() === '8,0,8,a,c' && r.stare.join() === '9,6,0,a' && r.cham.join() === 'c,d,6,6,5,0' && r.mugung.slice(0, 3).join() === 'true,0,a' && r.mugung[3] === 100 && r.yum.join() === 'true,true,true,80,a' && r.parts.join() === '25,5,0,a' && /두 명/.test(r.none) && r.bots && r.sense.join() === 'true,true,true,true,0.7,0.1' && !errors.length, { r, errors });
+    // 장르 줄·맨 아래 작은 Stop·승리캠(누르면 닫힘, 그만하기로 끝나면 안 뜸)
+    await page.click('#tabs [data-tab=games]'); await page.waitForSelector('.gn-bar'); const names = () => page.evaluate(() => [...document.querySelectorAll('.gcard')].map((b) => b.dataset.v).join());
+    const all = await names(); await page.click('[data-gn=cam]'); const cam = await names(); await page.click('[data-gn=board]'); const board = await names(); await page.click('[data-gn=all]'); const all2 = await names();
+    await page.click('.gcard[data-v=omok]'); await page.waitForSelector('.g-stop', { timeout: 8000 });
+    const st = await page.evaluate(() => { const b = document.querySelector('.g-stop').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(), p = document.querySelector('.g-panel').getBoundingClientRect(); return { h: b.height, w: b.width, under: b.top > p.bottom, gap: Math.round(s.bottom - b.bottom) }; });
+    await page.click('.g-stop'); await page.waitForSelector('[data-a=back]'); await page.waitForTimeout(1000); const noWin = await page.evaluate(() => !document.getElementById('win'));
+    await page.click('[data-a=start]'); await page.waitForFunction(() => __chill.games.st.pub.phase === 'play'); await page.evaluate(() => { const G = __chill.games.st.G; G.s.over = { win: [__chill.me.uid] }; __chill.games.send({ a: 'put', v: 0 }); });
+    const w = await page.waitForSelector('#win h2', { timeout: 4000 }).then((h) => h.innerText()).catch(() => ''); const inked = await page.waitForFunction(() => { const c = document.querySelector('#win canvas'); if (!c || !c.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }, null, { timeout: 4000 }).then(() => true).catch(() => false);
+    await page.mouse.click(5, 300); const closed = await page.evaluate(() => !document.getElementById('win'));
+    rec('C22 장르별로 거르기, Stop 은 맨 아래에 작게, 이기면 승리캠 + 색종이(누르면 닫힘, 그만하기로 끝나면 안 뜸)', all.split(',').length === 20 && all === all2 && /^face,laugh,stare,cham,mugung,yum,parts/.test(cam) && !cam.includes('omok') && board === 'omok,bell,cards,chess' && st.h <= 32 && st.w < 90 && st.under && st.gap < 30 && noWin && w === 'Kim 승리!' && inked && closed && !errors.length, { all, cam, board, st, noWin, w, inked, closed, errors });
+    await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

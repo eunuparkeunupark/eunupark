@@ -5,7 +5,7 @@ import { initFx } from './fxui.js';
 import { $, esc, icon, initial, roomId, validRoom } from './util.js';
 import { createFab } from '../wae/wae-shell.js';
 import { createCall } from './call.js';
-import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot } from './games.js';
+import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot, genreBar, inGenre } from './games.js';
 import { home, isMp, MP } from './home.js';
 import { qrcode } from '../vendor/qrcode/qrcode.js';
 import { initDance, askMotion, mount as danceMount } from './danceui.js';
@@ -21,6 +21,8 @@ import { initDraw, onDrawData, mount as drawMount } from './drawui.js';
 import { initAct, mount as actMount } from './actui.js';
 import { initOx, mount as oxMount0 } from './oxui.js';
 import { initFace, onFaceData, mount as faceMount0 } from './faceui.js';
+import { initCam, onCamData, mount as camMount, CAM_KEYS, OWN_TILES } from './camui.js';
+import { showWin, closeWin } from './wincam.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -136,7 +138,7 @@ function room(store, rid) {
 
   const anim = { k: null, ring: null }; // 마지막으로 본 게임 동작(카드 날아가기 애니메이션)
   const actKey = (p) => (p && p.s && p.s.act ? `${p.game}:${p.s.act.k}` : '');
-  const ui = { tab: mp ? 'games' : 'call', joined: false, speaking: new Set(), share: null, sheet: false };
+  const ui = { tab: mp ? 'games' : 'call', joined: false, speaking: new Set(), gn: 'all', share: null, sheet: false };
   const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}'); } catch { return {}; } })();
   const call = createCall({
     store, rid, nr: [0, 1, 2].includes(pref.nr) ? pref.nr : 1,
@@ -155,8 +157,9 @@ function room(store, rid) {
   initAct({ mp, call, games, me, nameOf, streamOf, toast: (t) => toast(t) });
   initOx({ call, games, me, nameOf, photoOf, streamOf });
   initFace({ call, games, me, nameOf, photoOf, toast: (t) => toast(t) });
+  initCam({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t) });
   initDance({ games, me, nameOf });
-  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); };
+  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); };
 
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
@@ -186,6 +189,7 @@ function room(store, rid) {
     }
     if (m.t === 'cdc' || m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'cmk') { onDrawData(uid, m); return; }
+    if (m.t === 'cgs' || m.t === 'cgm' || m.t === 'cgp') { onCamData(uid, m); return; }
     if (m.t === 'fxs') { onFaceData(uid, m); render(); return; }
     if (m.t === 'me') { looks.set(uid, cleanLook(m)); hello(uid); render(); return; }
     if (m.t === 'pb' || m.t === 'pbi') { booth.onData(uid, m); return; }
@@ -416,7 +420,7 @@ function room(store, rid) {
     document.body.classList.toggle('lvote', lv);
     // OX 퀴즈: 캠 줄 대신 O·X 칸 안에 캠
     const gpb = games.st.pub;
-    document.body.classList.toggle('oxq', ig && gpb.game === 'ox' && gpb.phase === 'play' && gpb.s?.ph !== 'end');
+    document.body.classList.toggle('oxq', ig && (gpb.game === 'ox' || OWN_TILES.includes(gpb.game)) && gpb.phase === 'play' && gpb.s?.ph !== 'end');
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
     if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
@@ -503,7 +507,7 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act'); // 판 게임은 칸을 줄여 판을 크게
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || p.game === 'yum' || p.game === 'parts'); // 판 게임은 칸을 줄여 판을 크게
     const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
@@ -541,12 +545,20 @@ function room(store, rid) {
       if (p && (p.phase === 'pick' || p.phase === 'lobby') && /:(play|over)$/.test(lastPhase)) ui.tab = p.stop && !mp ? 'call' : 'games';
       if (p && p.phase === 'play' && !/:(play|over)$/.test(lastPhase)) ui.tab = 'games'; // 판이 시작되면 한 번 게임 탭으로
       if (mp && p && MP_ORDER.includes(p.game)) { ui.g = p.game; ui.gAt = Date.now(); }
-      if (mp && call.S.cam && !(p && p.game === 'face')) call.toggleCam(); // 표정 따라하기가 켠 캠은 끝나면 끔
+      if (mp && call.S.cam && !(p && (p.game === 'face' || CAM_KEYS.includes(p.game)))) call.toggleCam(); // 캠 게임이 켠 캠은 끝나면 끔
+      winCam(p);
       lastPhase = ph;
     }
     if (!onStage()) { anim.k = actKey(p); anim.ring = p && p.s ? p.s.ring || 0 : 0; }
     if (why === 'typing') { renderCard(); return; }
     render();
+  }
+  // 승리캠: 내가 보고 있던 판이 이긴 사람을 내고 끝났을 때 한 번(마지막 카드·돌이 내려앉을 시간만큼 뒤)
+  let winT = 0;
+  function winCam(p) {
+    clearTimeout(winT); closeWin();
+    const us = p && p.phase === 'over' && lastPhase === `${p.game}:play` && p.over && p.over.win; if (!us || !us.length || !onStage()) return;
+    winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, 700);
   }
   function renderGames() {
     const p = games.st.pub, priv = games.st.priv, nm = (u) => esc(p?.names?.[u] || nameOf(u));
@@ -554,7 +566,7 @@ function room(store, rid) {
     if (onStage()) html = stageHTML(p, priv, nm);
     else if (mp && (!p || p.phase === 'pick')) html = mpHTML();
     else if (!p || p.phase === 'pick') {
-      html = `${packs.bar()}<div class="gcards">${ORDER.map((k) => { const g = GAMES[k]; return `<button class="gcard" data-a="pick" data-v="${k}"><b>${esc(LABEL[k])}</b><span>${g.min === g.max ? g.min : `${g.min}-${g.max}`}${icon('person')}</span></button>`; }).join('')}</div>`;
+      html = `${genreBar(ORDER, ui.gn)}${packs.bar()}<div class="gcards">${ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => { const g = GAMES[k]; return `<button class="gcard" data-a="pick" data-v="${k}"><b>${esc(LABEL[k])}</b><span>${g.min === g.max ? g.min : `${g.min}-${g.max}`}${icon('person')}</span></button>`; }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') { // 게임을 눌렀고 준비(사전 받기) 중: 준비되면 호스트가 바로 시작
@@ -646,7 +658,7 @@ function room(store, rid) {
   // Multi-Phone 대기 화면: QR·코드로 모이고 → 고른 게임을 아무나 Start
   let qr = '';
   function mpHTML() {
-    if (ui.mpList || !ui.g) return `<div class="hgrid list">${MP_ORDER.map((k) => `<button class="hc" data-a="mpg" data-v="${k}"><b>${esc(mpLabel(k))}</b></button>`).join('')}</div>`;
+    if (ui.mpList || !ui.g) return `${genreBar(MP_ORDER, ui.gn)}<div class="hgrid list">${MP_ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => `<button class="hc" data-a="mpg" data-v="${k}"><b>${esc(mpLabel(k))}</b></button>`).join('')}</div>`;
     if (!qr) { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
     const g = GAMES[ui.g], list = people();
     return `<div class="mp-wait"><h2>${esc(mpLabel(ui.g))}</h2>
@@ -661,9 +673,9 @@ function room(store, rid) {
     const status = !over && g.status ? g.status(s, me.uid, nm) : '';
     const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over';
     const bar = `<div class="g-bar"><b>${esc(lab(p.game))}</b><span>${over ? res : status}</span></div>`;
-    // 아래 버튼: 게임 중 = Stop(판 끝내기), 끝나면 Again·Another Games·Stop(통화로)
-    const ov = !over ? '<div class="g-end"><button class="g-btn stop" data-a="end">Stop</button></div>'
-      : `<div class="g-end"><button class="g-btn again" data-a="start">Again</button><button class="g-btn other" data-a="back">Another Games</button>${mp ? '' : '<button class="g-btn stop" data-a="stop">Stop</button>'}</div>${host ? `<div class="g-bots"><button data-a="addbot">+ Bot</button>${p.bots.length ? '<button data-a="rmbot">− Bot</button>' : ''}</div>` : ''}`;
+    // 아래 버튼: 끝나면 Again·Another Games, 맨 아래 작은 Stop(게임 중 = 판 끝내기, 끝난 뒤 = 통화로)
+    const ov = !over ? '<div class="g-foot"><button class="g-stop" data-a="end">Stop</button></div>'
+      : `<div class="g-end"><button class="g-btn again" data-a="start">Again</button><button class="g-btn other" data-a="back">Another Games</button></div><div class="g-foot">${host ? `<span class="g-bots"><button data-a="addbot">+ Bot</button>${p.bots.length ? '<button data-a="rmbot">− Bot</button>' : ''}</span>` : ''}${mp ? '' : '<button class="g-stop" data-a="stop">Stop</button>'}</div>`;
     const lv = lvote(), order = [...grid.children].map((el) => el.dataset.u).filter((u) => !(lv && u === me.uid));
     const und = g.under ? order.map((u) => g.under(s, u, me.uid, priv, over)) : [];
     const under = und.some(Boolean) ? `<div class="g-under">${und.map((h, i) => `<div data-u="${esc(order[i])}">${h}</div>`).join('')}</div>` : '';
@@ -676,6 +688,7 @@ function room(store, rid) {
 
   gview.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { setTab(t.dataset.tab); return; }
+    const gn = e.target.closest('[data-gn]'); if (gn) { ui.gn = gn.dataset.gn; renderGames(); return; }
     const pk = e.target.closest('[data-pk]'); if (pk) { packs.click(pk.dataset.pk); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled || b.tagName === 'FORM') return; // 폼 안 버튼(Enter)은 submit 이 보낸다
     e.preventDefault();
