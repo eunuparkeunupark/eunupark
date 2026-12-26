@@ -10,7 +10,7 @@ const FAKE = {
     const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
     const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
     const auth={currentUser:saved, authStateReady: async()=>{}};
-    const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
+    const persist=()=>{try{if(auth.currentUser)auth.currentUser.getIdToken=async()=>'T';auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
     export const getAuth=()=>auth;
     export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser={uid:'u1',displayName:null,email:null,photoURL:null};persist();return{}};
     export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist()};`,
@@ -104,6 +104,31 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__house.v3.cam.fov === 45); await page.waitForTimeout(200); const back = await st();
     rec('S6 House 3D: Sky → Eyes 는 방 안 1인칭(키 170 = 눈높이 1.59m, 막대로 바뀜), 벽에 막히고 문은 지나가며, Esc 로 원래 Sky 자리',
       hid2d && look && sky.t === 'Sky' && !sky.tall && eyes.t === 'Eyes' && eyes.tall && eyes.v === '170' && Math.abs(eyes.y - 1.59) < 0.01 && low.v === '100' && wall > 5.6 && wall < 5.76 && door > 6.5 && back.t === 'Sky' && !back.tall && Math.abs(back.y - sky.y) < 0.05 && !errors.length, { hid2d, look, sky, eyes, low, wall, door, back, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1200, height: 760 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    // AI 도면: 그림(벽 24/12cm, 1cm = 1px)을 만들어 올리고, 서버는 벽이 8px 까지 어긋난 답을 주는 것으로 흉내 낸다
+    const W = [[0, 0, 900, 0, 24], [900, 0, 900, 600, 24], [900, 600, 0, 600, 24], [0, 600, 0, 0, 24], [500, 0, 500, 600, 12]], j = [6, -7, 5, 8, -6], q = (v) => v + 60, calls = [];
+    const reading = { image_kind: 'floor_plan', dimensions: [{ text: '9,000', cm: 900, x1: q(0), y1: 20, x2: q(900), y2: 20 }, { text: '6,000', cm: 600, x1: 20, y1: q(0), x2: 20, y2: q(600) }], cm_per_pixel: 1.3, scale_basis: '', ceiling_cm: 250, note: '',
+      walls: W.map((w, i) => { const v = w[0] === w[2]; return { id: i + 1, x1: q(w[0]) + (v ? j[i] : 3), y1: q(w[1]) + (v ? 3 : j[i]), x2: q(w[2]) + (v ? j[i] : -3), y2: q(w[3]) + (v ? -3 : j[i]), thickness_px: w[4] + 2, exterior: w[4] > 20 }; }),
+      doors: [{ wall: 5, x1: q(504), y1: q(303), x2: q(496), y2: q(385), type: 'door_glass', hinge: 'start', swing_x: q(560), swing_y: q(340) }], windows: [{ wall: 3, x1: q(203), y1: q(4), x2: q(377), y2: q(4), type: 'window_grid' }],
+      rooms: [{ name: 'Living Room', x: q(200), y: q(300), floor: 'herring', wall_finish: 'linen', wall_color: '#eee6d8' }, { name: '<b>Bed', x: q(700), y: q(300), floor: 'oak', wall_finish: 'leaves', wall_color: 'red;}' }],
+      furniture: [{ type: 'sofa', x: q(250), y: q(536), w_px: 210, d_px: 92, facing: 180, color: '#8899aa' }, { type: 'nope', x: 1, y: 1, w_px: 1, d_px: 1, facing: 0, color: '' }] };
+    await page.route('**/api/floorplan', (r) => { const b = r.request().postDataJSON(); calls.push([b.mode, b.furnish, r.request().headers().authorization, !!b.overlay, b.width, b.height]); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(reading) }); });
+    await page.goto(base + '/house/'); await page.waitForTimeout(2500);
+    const lists = require('../../apps/studio/api/floorplan.js').LISTS, unknown = await page.evaluate(async (L) => { const C = await import('/house/js/catalog.js'); return [...L.FURNITURE.filter((k) => !C.ITEMS[k]), ...L.DOORS.filter((k) => C.OPENINGS[k]?.kind !== 'door'), ...L.WINDOWS.filter((k) => C.OPENINGS[k]?.kind !== 'window'), ...L.FLOORS.filter((k) => !C.FLOORS[k]), ...L.WALLS.filter((k) => !C.WALLS[k])]; }, lists);
+    await page.click('[data-new="room"]'); await page.waitForTimeout(600);
+    const png = await page.evaluate((W) => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1400; c.height = 1050; x.fillStyle = '#fff'; x.fillRect(0, 0, 1400, 1050); x.fillStyle = '#111'; for (const [a, b, d, e, t] of W) x.fillRect(60 + Math.min(a, d) - t / 2, 60 + Math.min(b, e) - t / 2, Math.abs(d - a) + t, Math.abs(e - b) + t); x.fillStyle = '#fff'; x.fillRect(260, 46, 180, 28); x.fillRect(552, 360, 16, 85); return c.toDataURL().split(',')[1]; }, W);
+    await page.evaluate(() => document.querySelector('#dlgAI').showModal());
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#aiPick')]); await fc.setFiles({ name: 'plan.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page.waitForFunction(() => !document.querySelector('#aiGo').disabled); await page.click('#aiGo'); await page.waitForFunction(() => !document.querySelector('#dlgAI').open, null, { timeout: 15000 }).catch(() => {});
+    const r = await page.evaluate(() => { const p = window.__house.app.plan, near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); const pts = p.walls.flatMap((w) => [w.a, w.b]); return { off: Math.max(...[[0, 0], [900, 0], [900, 600], [0, 600], [500, 0], [500, 600]].map((c) => Math.min(...pts.map((e) => near(e, c))))), h: p.def.h, rooms: p.rooms.map((m) => [m.name, m.floor]).sort(), opens: p.opens.map((o) => [o.type, o.w]).sort(), items: p.items.map((i) => [i.type, i.r, Math.round(i.y + i.d / 2)]), fin: [...new Set(p.walls.flatMap((w) => [w.sl, w.sr]).filter(Boolean).map((f) => f.f + f.c))].sort() }; });
+    rec('S7 House AI: 읽기 → 겹쳐 보고 고치기 두 번 부르고, 어긋난 벽을 그림에 맞춰 1cm 안으로, 문·창·가구·벽지까지 만들고 모르는 값은 버림',
+      !unknown.length && JSON.stringify(calls.map((c) => c.slice(0, 4))) === '[["read",true,"Bearer T",false],["check",true,"Bearer T",true]]' && r.off <= 1.5 && r.h === 250 && JSON.stringify(r.rooms) === '[["Living Room","herring"],["bBed","oak"]]' && r.opens.length === 2 && r.opens[0][0] === 'door_glass' && Math.abs(r.opens[0][1] - 85) <= 3 && r.opens[1][0] === 'window_grid' && Math.abs(r.opens[1][1] - 180) <= 3 && JSON.stringify(r.items) === '[["sofa",180,588]]' && JSON.stringify(r.fin) === '["leaves#ffffff","linen#eee6d8"]' && !errors.length, { unknown, calls, r, errors });
+    // 벽지: 방을 고르고 Wallpaper 를 누르면 그 방을 두른 면만 바뀐다. 걸레받이도 켜고 끔, 찾기 칸
+    await page.evaluate(() => { const h = window.__house.app; h.select({ kind: 'room', id: h.plan.rooms.find((m) => m.name === 'Living Room').id }); });
+    await page.click('[data-finish="brick"]'); await page.click('[data-trim="w"]');
+    const wp = await page.evaluate(() => { const p = window.__house.app.plan, n = (f) => p.walls.flatMap((w) => [w.sl, w.sr]).filter((x) => x?.f === f).length; return { brick: n('brick'), leaves: n('leaves'), linen: n('linen'), trim: p.rooms.find((m) => m.name === 'Living Room').trim }; });
+    await page.fill('#find', 'book'); const cards = await page.$$eval('.cards button', (b) => b.length); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/house-wallpaper.png' });
+    rec('S8 House: 방 벽지·징두리판을 바꾸고, 물건 찾기 칸으로 책을 찾음', wp.brick >= 4 && wp.leaves >= 4 && !wp.linen && wp.trim.w === true && cards >= 8 && cards < 60 && !errors.length, { wp, cards, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

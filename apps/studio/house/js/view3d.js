@@ -3,24 +3,38 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
-import { wallGeo, opensOf, openPos } from './plan.js';
-import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, M } from './catalog.js';
+import { wallGeo, opensOf, openPos, finishOf, sideRoom } from './plan.js';
+import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, WALLS, OPENINGS, ITEMS, wallTexture, wallBump, lawnTexture, skyTexture, M } from './catalog.js';
+import { rb, fuse } from './kit.js';
 import { area, centroid, cross, inPoly, segDist, sub } from './util.js';
 
 export function createView3D(host, { onPick, onHeight } = {}) {
   const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
+  // 후처리(그늘)·큰 그림자는 좋은 기기에서만. ?hq=0|1 로 고정, 느리면 스스로 끈다
+  const gpu = (() => { const g = R.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; })(), forced = new URLSearchParams(location.search).get('hq');
+  let hq = forced ? forced === '1' : !/swiftshader|llvmpipe|software|basic render/i.test(gpu) && matchMedia('(pointer:fine)').matches, post = null, slow = 0;
+  if (hq) import('./post.js').then((m) => { post = m.createPost(R, scene, cam); }).catch((e) => { console.warn('post', e); hq = false; });
+  const draw = () => { if (hq && post) post.render(); else R.render(scene, cam); };
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(R.domElement);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#f5f5f5');
   const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.38;
   const hemi = new THREE.HemisphereLight(0xffffff, 0xbfb7aa, 0.55); scene.add(hemi);
-  const indoor = (k) => { hemi.intensity = 0.55 + 1.25 * k; scene.environmentIntensity = 0.38 + 0.5 * k; }; // Eyes: 해가 안 드는 방 안도 환하게
-  const sun = new THREE.DirectionalLight(0xfff3e2, 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+  // Eyes: 천장이 해를 막아 햇빛은 창으로만 들어온다. 대신 하늘빛·반사광과 등을 올려 방 안을 환하게, 창밖은 하늘과 잔디
+  const lamps = Array.from({ length: 6 }, () => { const l = new THREE.PointLight('#ffdcae', 0, 6, 1.6); l.userData.on = 0; scene.add(l); return l; });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(280, 48, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false, fog: false })); dome.visible = false; scene.add(dome);
+  let lawn = null;
+  function indoor(k) {
+    hemi.intensity = 0.55 + 0.95 * k; scene.environmentIntensity = 0.38 + 0.34 * k; R.toneMappingExposure = 0.92 + 0.14 * k; for (const l of lamps) l.intensity = l.userData.on * k;
+    if (k > 0 && !lawn) { dome.material.map = skyTexture(); dome.material.needsUpdate = true; const t = lawnTexture().clone(); t.repeat.set(260, 260); t.needsUpdate = true; lawn = new THREE.MeshStandardMaterial({ map: t, roughness: 1 }); }
+    dome.visible = k > 0.35; dome.material.color.setScalar(hq && post ? 0.62 : 1); /* 후처리는 하늘도 톤매핑한다 */ dome.position.set(centre.x, 0, centre.z); ground.material = k > 0.35 ? lawn : plainGround;
+  }
+  const sun = new THREE.DirectionalLight(0xfff3e2, 2.6); sun.castShadow = true; sun.shadow.mapSize.setScalar(hq ? 4096 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: '#dcd8d1', roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), new THREE.MeshStandardMaterial({ color: '#dcd8d1', roughness: 1 })), plainGround = ground.material;
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; ground.receiveShadow = true; scene.add(ground);
   const cam = new THREE.PerspectiveCamera(45, 1, 0.05, 600);
   const ctl = new OrbitControls(cam, R.domElement); ctl.enableDamping = true; ctl.dampingFactor = 0.09; ctl.maxPolarAngle = Math.PI * 0.495; ctl.minDistance = 1; ctl.maxDistance = 120; ctl.screenSpacePanning = false;
@@ -49,32 +63,52 @@ export function createView3D(host, { onPick, onHeight } = {}) {
     for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getY(k); p.setXYZ(k, x, y, z); }
     return faceUp(g, new THREE.Vector3(0, up ? 1 : -1, 0));
   }
+  const wallMats = new Map();
+  function wallMat({ f, c }) { const k = f + c; if (!wallMats.has(k)) { const W = WALLS[f] || WALLS.paint; wallMats.set(k, new THREE.MeshStandardMaterial({ color: c, map: wallTexture(f), bumpMap: wallBump(f), bumpScale: W.bump ?? 1.4, roughness: W.rough ?? 0.85, envMapIntensity: W.rough < 0.3 ? 1.3 : 1 })); } return wallMats.get(k); }
+  // 걸레받이·천장 몰딩·징두리판: 방을 보는 벽 면을 따라, 문·창 자리는 끊어서
+  function trims(g, info, ops, k, room) {
+    const T = room?.trim || {}, w = info.w, d = info.d, n = info.n, sg = k === 'sl' ? 1 : -1, off = sg > 0 ? info.hl : info.hr, [u0, u1] = (sg > 0 ? info.left : info.right).slice().sort((a, b) => a - b), y0 = (w.z || 0) / 100, top = y0 + w.h / 100;
+    if (!room || w.z > 0 || w.h < 40) return;
+    const q = new THREE.Group(), m = M('#f6f4ef', { r: 0.5, t: '' });
+    const box = (a, b, h, t, y, r = 0.004) => { if (b - a < 1.5) return; const u = (a + b) / 2, z = off + t * 50; const e = rb(q, m, (b - a) / 100, h, t, (w.a[0] + d[0] * u + n[0] * sg * z) / 100, y, (w.a[1] + d[1] * u + n[1] * sg * z) / 100, r); e.rotation.y = -Math.atan2(d[1], d[0]); };
+    const cut = (lo, hi, pad) => ops.filter((o) => o.s < hi && o.s + o.h > lo).reduce((P, o) => { const c = o.at * info.L, a = c - o.w / 2 - pad, b = c + o.w / 2 + pad; return P.flatMap(([s, e]) => b <= s || a >= e ? [[s, e]] : [[s, a], [b, e]].filter(([x, y]) => y - x > 1.5)); }, [[u0, u1]]);
+    if (T.b !== false) for (const [a, b] of cut(0, 9, 5.7)) { box(a, b, 0.08, 0.013, 0.04); box(a, b, 0.014, 0.018, 0.081, 0.005); }
+    if (T.c && w.h >= 180) { box(u0, u1, 0.1, 0.018, top - 0.05); box(u0, u1, 0.045, 0.05, top - 0.0225, 0.012); box(u0, u1, 0.022, 0.03, top - 0.058, 0.009); }
+    if (T.w) for (const [a, b] of cut(0, 100, 5.7)) {
+      box(a, b, 0.86, 0.008, 0.52, 0.002); box(a, b, 0.03, 0.032, 0.955, 0.009); box(a, b, 0.05, 0.016, 0.915, 0.005);
+      const N = Math.max(1, Math.round((b - a) / 55)), pw = (b - a) / N; if (pw < 20) continue;
+      for (let i = 0; i < N; i++) { const s = a + i * pw + 6, e = a + (i + 1) * pw - 6; for (const y of [0.19, 0.82]) box(s, e, 0.022, 0.018, y, 0.008); for (const x of [s, e - 2.2]) box(x, x + 2.2, 0.652, 0.018, 0.505, 0.008); }
+    }
+    if (q.children.length) for (const e of fuse(q).children.slice()) g.add(e);
+  }
   function wallMesh(g, info, ops) {
     const w = info.w, A = w.a, d = info.d, n = info.n;
     const y0 = w.z > 0 ? w.z / 100 : -0.06, y1 = (w.z + w.h) / 100;
-    const col = M(w.c || '#ffffff', { r: 0.92 }), top = M('#3c3d40', { r: 0.8 });
+    const fl = finishOf(w, 'sl'), fr = finishOf(w, 'sr'), mats = { sl: wallMat(fl), sr: wallMat(fr) }, col = M('#f6f4ef', { r: 0.7, t: '' }), top = M('#3c3d40', { r: 0.8 });
     const holes = ops.map((o) => { const c = o.at * info.L; return { u0: c - o.w / 2, u1: c + o.w / 2, v0: Math.max(y0 + 0.001, o.s / 100), v1: Math.min(y1 - 0.02, (o.s + o.h) / 100) }; }).filter((h) => h.v1 > h.v0 + 0.02);
     const P = (u, off, y) => new THREE.Vector3((A[0] + d[0] * u + n[0] * off) / 100, y, (A[1] + d[1] * u + n[1] * off) / 100);
-    const side = (u0, u1, off, normal) => {
+    const along = A[0] * d[0] + A[1] * d[1];
+    const side = (u0, u1, off, normal, F, mat) => {
       const s = new THREE.Shape([new THREE.Vector2(u0, y0), new THREE.Vector2(u1, y0), new THREE.Vector2(u1, y1), new THREE.Vector2(u0, y1)]);
       for (const h of holes) { const a = Math.max(h.u0, u0 + 1), b = Math.min(h.u1, u1 - 1); if (b > a + 1) s.holes.push(new THREE.Path([new THREE.Vector2(a, h.v0), new THREE.Vector2(a, h.v1), new THREE.Vector2(b, h.v1), new THREE.Vector2(b, h.v0)])); }
-      const geo = new THREE.ShapeGeometry(s); const p = geo.attributes.position;
-      for (let k = 0; k < p.count; k++) { const q = P(p.getX(k), off, p.getY(k)); p.setXYZ(k, q.x, q.y, q.z); }
-      const m = new THREE.Mesh(keep(faceUp(geo, normal)), col); m.castShadow = m.receiveShadow = true; g.add(m);
+      const geo = new THREE.ShapeGeometry(s), cm = (WALLS[F.f] || WALLS.paint).cm; const p = geo.attributes.position;
+      for (let k = 0; k < p.count; k++) { geo.attributes.uv.setXY(k, (p.getX(k) + along) / cm, p.getY(k) * 100 / cm); const q = P(p.getX(k), off, p.getY(k)); p.setXYZ(k, q.x, q.y, q.z); }
+      const m = new THREE.Mesh(keep(faceUp(geo, normal)), mat); m.castShadow = m.receiveShadow = true; g.add(m);
     };
     const nl = new THREE.Vector3(n[0], 0, n[1]);
-    side(info.left[0], info.left[1], info.hl, nl);
-    side(info.right[0], info.right[1], -info.hr, nl.clone().negate());
+    side(info.left[0], info.left[1], info.hl, nl, fl, mats.sl);
+    side(info.right[0], info.right[1], -info.hr, nl.clone().negate(), fr, mats.sr);
     const t = new THREE.Mesh(keep(flat(info.poly, y1)), top); t.receiveShadow = true; g.add(t);
     if (w.z > 0) { const b = new THREE.Mesh(keep(flat(info.poly, y0, false)), col); g.add(b); }
-    const quad = (a, b, ya, yb, nrm) => {
+    const quad = (a, b, ya, yb, nrm, mat = col) => {
       const geo = new THREE.BufferGeometry(); const v = [a.x, ya, a.z, b.x, ya, b.z, b.x, yb, b.z, a.x, yb, a.z];
       geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
-      const m = new THREE.Mesh(keep(faceUp(geo, nrm)), col); m.castShadow = m.receiveShadow = true; g.add(m);
+      if (mat !== col) { const cm = (WALLS[fl.f] || WALLS.paint).cm / 100, L = a.distanceTo(b); geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, ya / cm, L / cm, ya / cm, L / cm, yb / cm, 0, yb / cm], 2)); }
+      const m = new THREE.Mesh(keep(faceUp(geo, nrm)), mat); m.castShadow = m.receiveShadow = true; g.add(m);
     };
     const V = (q) => new THREE.Vector3(q[0] / 100, 0, q[1] / 100);
-    if (info.capA) quad(V(info.capA[0]), V(info.capA[1]), y0, y1, new THREE.Vector3(-d[0], 0, -d[1]));
-    if (info.capB) quad(V(info.capB[0]), V(info.capB[1]), y0, y1, new THREE.Vector3(d[0], 0, d[1]));
+    if (info.capA) quad(V(info.capA[0]), V(info.capA[1]), y0, y1, new THREE.Vector3(-d[0], 0, -d[1]), mats.sl);
+    if (info.capB) quad(V(info.capB[0]), V(info.capB[1]), y0, y1, new THREE.Vector3(d[0], 0, d[1]), mats.sl);
     // 구멍 안쪽 면(문틀 자리)
     for (const h of holes) {
       const a = P(h.u0, info.hl, 0), b = P(h.u0, -info.hr, 0), c = P(h.u1, info.hl, 0), e = P(h.u1, -info.hr, 0);
@@ -99,18 +133,18 @@ export function createView3D(host, { onPick, onHeight } = {}) {
       for (let k = 0; k < uv.count; k++) uv.setXY(k, pos.getX(k) * 100 / f.cm, -pos.getZ(k) * 100 / f.cm);
       const m = new THREE.Mesh(keep(geo), floorMat(r.floor)); m.receiveShadow = true; m.userData = { kind: 'room', id: r.id }; root.add(m);
     }
-    // 천장: 방을 두른 벽 높이에 아래만 보이는 면. 그림자를 드리우지 않아 방 안 빛은 그대로다. 낮은 벽만 있으면(발코니) 없음
+    // 천장: 방을 두른 벽 높이에 아래만 보이는 면. 해를 막아 햇빛이 창으로만 들어온다. 낮은 벽만 있으면(발코니) 없음
     ceil = new THREE.Group(); ceil.visible = S.walk; root.add(ceil);
     for (const r of p.rooms) {
       const h = Math.max(0, ...p.walls.filter((w) => { const m = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]; return r.pts.some((a, i) => segDist(m, a, r.pts[(i + 1) % r.pts.length]).d < 1); }).map((w) => w.z + w.h));
-      if (h >= 180) ceil.add(new THREE.Mesh(keep(flat(r.pts, h / 100, false)), ceilMat));
+      if (h >= 180) { const m = new THREE.Mesh(keep(flat(r.pts, h / 100, false)), ceilMat); m.castShadow = m.receiveShadow = true; ceil.add(m); }
     }
     // 벽 + 문·창
     const G = wallGeo(p);
     for (const [id, info] of G) {
       const g = new THREE.Group(); g.userData = { kind: 'wall', id };
       const ops = opensOf(p, id);
-      wallMesh(g, info, ops);
+      wallMesh(g, info, ops); for (const k of ['sl', 'sr']) trims(g, info, ops, k, sideRoom(p, info.w, k));
       for (const o of ops) {
         const pos = openPos(p, o, G); if (!pos) continue;
         const m = buildOpening(o, info.w.t); m.position.set(pos.c[0] / 100, 0, pos.c[1] / 100); m.rotation.y = -Math.atan2(info.d[1], info.d[0]);
@@ -125,6 +159,8 @@ export function createView3D(host, { onPick, onHeight } = {}) {
       const g = buildItem(it); g.position.set(it.x / 100, (it.z || 0) / 100, it.y / 100); g.rotation.y = -it.r * Math.PI / 180; if (it.mx) g.scale.x = -1;
       g.traverse((x) => { x.userData = { kind: 'item', id: it.id }; }); root.add(g);
     }
+    // 등: 6개까지 실제로 비춘다(Eyes 에서만)
+    const L = p.items.filter((i) => ITEMS[i.type]?.cat === 'Light'); lamps.forEach((l, i) => { const it = L[i]; l.userData.on = it ? 2.2 : 0; if (it) l.position.set(it.x / 100, Math.min(((it.z || 0) + it.h * ((it.z || 0) > 100 ? 0.05 : 0.8)) / 100, 2.5), it.y / 100); l.intensity = S.walk ? l.userData.on : 0; });
     // 크기·그림자 범위
     const pts = p.walls.flatMap((w) => [w.a, w.b]).concat(p.items.map((i) => [i.x, i.y]));
     if (pts.length) {
@@ -132,12 +168,23 @@ export function createView3D(host, { onPick, onHeight } = {}) {
       const cx = (Math.min(...xs) + Math.max(...xs)) / 200, cz = (Math.min(...ys) + Math.max(...ys)) / 200;
       centre.set(cx, 0, cz); radius = Math.max(3, Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 200);
     } else { centre.set(0, 0, 0); radius = 5; }
-    sun.position.set(centre.x + radius * 1.1, radius * 2.2 + 4, centre.z + radius * 0.8); sun.target.position.copy(centre);
+    sun.position.set(centre.x + radius * 1.6 + 3, radius * 1.9 + 3.5, centre.z + radius * 1.1 + 2); sun.target.position.copy(centre);
     const sc = sun.shadow.camera; sc.left = sc.bottom = -radius * 1.4; sc.right = sc.top = radius * 1.4; sc.near = 0.5; sc.far = radius * 6 + 20; sc.updateProjectionMatrix();
     ground.position.x = centre.x; ground.position.z = centre.z;
     if (!framed) frame();
     if (S.walk) solids = solidsOf(p);
-    markSel();
+    markSel(); clearTimeout(mirT); mirT = setTimeout(reflect, 350);
+  }
+  // 거울: 거울 자리에서 방을 한 번 찍어 비춘다(넷까지)
+  let mirT = 0; const cubes = [];
+  function reflect() {
+    const ms = []; root.traverse((o) => { if (o.isMesh && (o.material.userData.mirror || o.userData.mir)) ms.push(o); });
+    ms.slice(0, 4).forEach((o, i) => {
+      if (!cubes[i]) { const rt = new THREE.WebGLCubeRenderTarget(hq ? 1024 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cubes[i] = { rt, cam: new THREE.CubeCamera(0.05, 60, rt), m: null }; scene.add(cubes[i].cam); }
+      const C = cubes[i]; o.updateWorldMatrix(true, false); o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.getCenter(new THREE.Vector3()); b.z = o.geometry.boundingBox.max.z + 0.12; C.cam.position.copy(b.applyMatrix4(o.matrixWorld));
+      const it = o.parent, vis = it.visible; it.visible = false; if (selBox) selBox.visible = false; C.cam.update(R, scene); it.visible = vis; if (selBox) selBox.visible = !S.walk;
+      C.m?.dispose(); C.m = new THREE.MeshBasicMaterial({ color: '#e6eded', envMap: C.rt.texture }); o.material = C.m; o.userData = { ...o.userData, mir: true };
+    });
   }
   function frame() {
     framed = true; ctl.target.copy(centre).setY(0.6);
@@ -179,13 +226,13 @@ export function createView3D(host, { onPick, onHeight } = {}) {
       let parts = [[0, L]];
       for (const o of opensOf(p, id)) {
         if (o.kind !== 'door' || o.s > 25) continue;
-        const c = o.at * L; let u0 = c - o.w / 2 + 5; const u1 = c + o.w / 2 - 5; if (o.type === 'door_slide') u0 = c; // 미닫이는 한쪽만 열린다
+        const c = o.at * L; let u0 = c - o.w / 2 + 5; const u1 = c + o.w / 2 - 5; if (OPENINGS[o.type]?.leaf === 'slide') u0 = c; // 미닫이는 한쪽만 열린다
         parts = parts.flatMap(([s, e]) => u1 <= s || u0 >= e ? [[s, e]] : [[s, u0], [u1, e]].filter(([x, y]) => y > x));
       }
       for (const [s, e] of parts) { const u = (s + e) / 2; out.push({ x: (w.a[0] + d[0] * u + n[0] * mid) / 100, z: (w.a[1] + d[1] * u + n[1] * mid) / 100, ux: d[0], uz: d[1], hw: (e - s) / 200, hd: w.t / 200 }); }
     }
     for (const it of p.items) { // 깔개처럼 낮은 것과 머리 위에 있는 것은 지나간다
-      const z = it.z || 0; if (z + it.h <= 25 || z / 100 >= top || it.type === 'curtain') continue;
+      const z = it.z || 0; if (z + it.h <= 25 || z / 100 >= top || ITEMS[it.type]?.cat === 'Windows') continue;
       const r = it.r * Math.PI / 180; out.push({ x: it.x / 100, z: it.y / 100, ux: Math.cos(r), uz: Math.sin(r), hw: it.w / 200, hd: it.d / 200 });
     }
     return out;
@@ -235,7 +282,7 @@ export function createView3D(host, { onPick, onHeight } = {}) {
       S.walk = false;
       Object.assign(tw, { p1: sky.p, q1: sky.q, f1: 45, end: () => { ctl.enabled = true; } });
     }
-    tween = tw; if (selBox) selBox.visible = !v; R.domElement.style.cursor = v ? 'default' : '';
+    tween = tw; clearTimeout(mirT); mirT = setTimeout(reflect, 1500); if (selBox) selBox.visible = !v; R.domElement.style.cursor = v ? 'default' : '';
     if (instant) endTween();
   }
   function endTween() { if (!tween) return; const w = tween; tween = null; cam.position.copy(w.p1); cam.quaternion.copy(w.q1); cam.fov = w.f1; indoor(w.f1 === 70 ? 1 : 0); cam.updateProjectionMatrix(); w.end?.(); }
@@ -309,7 +356,7 @@ export function createView3D(host, { onPick, onHeight } = {}) {
     for (const d of doors) {
       const want = S.walk && !tween && Math.hypot(me.x - d.x, me.z - d.z) < d.r ? 1 : 0; if (d.k === want) continue;
       d.k = want ? Math.min(1, d.k + dt * 2.2) : Math.max(0, d.k - dt * 2.2); const e = ease(d.k);
-      for (const [g, ax, v] of d.leaves) { if (ax === 'x') g.position.x = v * e; else g.rotation.y = v * e; }
+      for (const [g, ax, v] of d.leaves) { if (ax === 'x') g.position.x = v * e; else if (ax === 'up') g.scale.y = 1 + (v - 1) * e; else g.rotation.y = v * e; }
     }
   }
   const isVisible = (o) => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
@@ -324,7 +371,7 @@ export function createView3D(host, { onPick, onHeight } = {}) {
     if (tween) runTween(dt); else if (S.walk) walkTick(dt); else ctl.update();
     swing(dt);
     cutaway(); if (selBox) selBox.update();
-    R.render(scene, cam);
+    draw(); if (hq && post && !forced) { slow = dt > 0.042 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45) hq = false; } // 버거우면 끈다
   }
   return {
     S, cam, build, frame, walk, put(x, z, y) { me.x = x; me.z = z; yaw = y; pitch = 0; }, // put: 브라우저 테스트용
@@ -332,7 +379,7 @@ export function createView3D(host, { onPick, onHeight } = {}) {
     show(v) { on = v; if (v) { size(); last = performance.now(); requestAnimationFrame(tick); } },
     setWalls(v) { S.wallsOn = v; },
     select(sel) { S.sel = sel; markSel(); },
-    shot() { R.render(scene, cam); return R.domElement.toDataURL('image/png'); },
+    shot() { draw(); return R.domElement.toDataURL('image/png'); },
     view(kind) { // 위·앞·옆에서 보기
       walk(false, true); endTween(); const d = radius * 1.9 + 2; ctl.target.copy(centre).setY(0.6);
       if (kind === 'top') cam.position.set(centre.x, d * 1.4, centre.z + 0.01);

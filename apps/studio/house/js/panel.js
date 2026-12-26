@@ -1,8 +1,8 @@
 // House — 왼쪽(도구·목록)과 오른쪽(속성) 패널
 import { $, $$, esc, clamp, fmtM, fmtA, dist, sub, add, mul, norm, centroid } from './util.js';
-import { ITEMS, CATS, OPENINGS, FLOORS, floorCanvasOf, WALL_COLORS, ITEM_COLORS, partColor } from './catalog.js';
+import { ITEMS, CATS, OPENINGS, FLOORS, WALLS, floorCanvasOf, wallCanvasOf, WALL_COLORS, ITEM_COLORS, partColor } from './catalog.js';
 import { thumb } from './thumbs.js';
-import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteWall, deleteRoom, splitWall, tidy, ROOM_NAMES } from './plan.js';
+import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteWall, deleteRoom, splitWall, tidy, finishOf, sideRoom, roomSides, ROOM_NAMES } from './plan.js';
 
 const SVG = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
 export const IC = {
@@ -40,7 +40,7 @@ export const IC = {
 
 export function createPanels(app) {
   const L = $('#left'), Rt = $('#right');
-  let cat = localStorage.getItem('ephouse-cat') || 'Sofa', opKind = 'door';
+  let cat = CATS.includes(localStorage.getItem('ephouse-cat')) ? localStorage.getItem('ephouse-cat') : 'Sofa', opKind = 'door', find = '';
 
   /* ---------- 왼쪽 ---------- */
   function renderLeft() {
@@ -48,7 +48,8 @@ export function createPanels(app) {
     let html = '';
     if (t === 'item') {
       html += `<label class="pill"><select id="catSel" aria-label="Category">${CATS.map((c) => `<option${c === cat ? ' selected' : ''}>${c}</option>`).join('')}</select></label>`;
-      html += `<div class="cards">${Object.values(ITEMS).filter((d) => d.cat === cat).map((d) => card(d.id, d.name, `${d.w}×${d.d}`)).join('')}</div>`;
+      html += `<input class="txt find" id="find" type="search" placeholder="Search ${Object.keys(ITEMS).length} items" value="${esc(find)}" aria-label="Search items">`;
+      html += `<div class="cards">${Object.values(ITEMS).filter((d) => find ? (d.name + ' ' + d.cat).toLowerCase().includes(find.toLowerCase()) : d.cat === cat).map((d) => card(d.id, d.name, `${d.w}×${d.d}`)).join('')}</div>`;
     } else if (t === 'door') {
       html += `<label class="pill"><select id="opSel" aria-label="Type"><option value="door"${opKind === 'door' ? ' selected' : ''}>Doors</option><option value="window"${opKind === 'window' ? ' selected' : ''}>Windows</option></select></label>`;
       html += `<div class="cards">${Object.values(OPENINGS).filter((d) => d.kind === opKind).map((d) => card(d.id, d.name, `${d.w}×${d.h}`)).join('')}</div>`;
@@ -86,13 +87,23 @@ export function createPanels(app) {
   const fthumbs = new Map();
   function floorThumb(id) { if (!fthumbs.has(id)) { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').drawImage(floorCanvasOf(id, 128), 0, 0, 64, 64); fthumbs.set(id, c.toDataURL()); } return fthumbs.get(id); }
 
+  function wallThumb(id) { const k = 'w:' + id; if (!fthumbs.has(k)) { const c = document.createElement('canvas'), S = 192, x = c.getContext('2d'); c.width = c.height = 72; const m = Math.min(1, 60 / WALLS[id].cm); x.drawImage(wallCanvasOf(id, S), 0, 0, S * m, S * m, 0, 0, 72, 72); fthumbs.set(k, c.toDataURL()); } return fthumbs.get(k); }
+  // 벽 마감 고르기(벽지·벽돌·타일…) + 색
+  const finishes = (cur, multi) => `<div class="sec-t">Wallpaper & finish</div><div class="floors">${Object.entries(WALLS).map(([id, f]) => `<button class="fl${!multi && cur.f === id ? ' on' : ''}" data-finish="${id}" title="${f.name}"><span style="background-color:${cur.c};background-blend-mode:multiply;background-image:url(${wallThumb(id)})"></span><small>${f.name}</small></button>`).join('')}</div><div class="sec-t">Wall color</div>` + swatches('finish', WALL_COLORS, cur.c, multi);
+  let sideSel = 'both'; // 벽 하나를 골랐을 때 칠할 면
+  // 지금 고른 벽 면들: 방이면 방을 두른 면 전부, 벽이면 고른 면
+  function targets() { const p = app.plan, s = app.sel; if (s?.kind === 'room') { const r = p.rooms.find((x) => x.id === s.id); return r ? roomSides(p, r) : []; } const w = s?.kind === 'wall' && wallById(p, s.id); return w ? (sideSel === 'both' ? ['sl', 'sr'] : [sideSel]).map((k) => [w, k]) : []; }
+  function curFinish() { const F = targets().map(([w, k]) => finishOf(w, k)); return { cur: F[0] || { f: 'paint', c: '#ffffff' }, multi: F.some((q) => q.f !== F[0].f || q.c !== F[0].c) }; }
+  function setFinish(o, live) { for (const [w, k] of targets()) { w[k] = { ...finishOf(w, k), ...o }; } app.commit('Wall finish', true, live); }
+
   L.addEventListener('click', (e) => {
     const pc = e.target.closest('[data-place]'); if (pc) { const id = pc.dataset.place; app.place(app.placing?.type === id ? null : { kind: ITEMS[id] ? 'item' : 'open', type: id, r: 0 }); return; }
     const rr = e.target.closest('[data-room]'); if (rr) { app.select({ kind: 'room', id: rr.dataset.room }); app.focus2d?.(); }
     const dm = e.target.closest('[data-dim]'); if (dm) app.select({ kind: 'dim', id: dm.dataset.dim });
   });
+  L.addEventListener('input', (e) => { if (e.target.id !== 'find') return; find = e.target.value.trimStart(); const c = e.target.selectionStart; renderLeft(); const f = $('#find'); f.focus(); f.setSelectionRange(c, c); });
   L.addEventListener('change', (e) => {
-    if (e.target.id === 'catSel') { cat = e.target.value; localStorage.setItem('ephouse-cat', cat); renderLeft(); }
+    if (e.target.id === 'catSel') { cat = e.target.value; find = ''; localStorage.setItem('ephouse-cat', cat); renderLeft(); }
     if (e.target.id === 'opSel') { opKind = e.target.value; renderLeft(); }
   });
   // 목록에서 도면으로 끌어 놓기
@@ -119,7 +130,8 @@ export function createPanels(app) {
         + F('z', 'Raise From Floor', 'cm', () => w.z, (v) => { w.z = v; }, { max: 500 })
         + F('al', 'Move Wall Across Axis', '%', () => w.al, (v) => { w.al = v; }, { step: 5, max: 100 })
         + F('len', 'Length', 'cm', () => Math.round(wlen(w)), (v) => { const d = norm(sub(w.b, w.a)); const nb = add(w.a, mul(d, v)); movePoints(p, [w.b], sub(nb, w.b)); syncRooms(p); }, { min: 10, step: 5 })
-        + `</div><div class="sec-t">Color</div>` + swatches('wall', WALL_COLORS, w.c || '#ffffff')
+        + `</div><div class="sec-t">Side</div><div class="chips">${[['both', 'Both sides'], ['sl', sideRoom(p, w, 'sl')?.name || 'Outside'], ['sr', sideRoom(p, w, 'sr')?.name || 'Outside']].map(([k, n]) => `<button class="chip${sideSel === k ? ' on' : ''}" data-side="${k}">${esc(n)}</button>`).join('')}</div>`
+        + (() => { const { cur, multi } = curFinish(); return finishes(cur, multi); })()
         + `<div class="acts">${btn('split', IC.split, 'Split')}${btn('allwalls', IC.copy, 'Apply to all walls')}${btn('del', IC.trash, 'Delete', 'danger')}</div>`;
     } else if (s?.kind === 'room') {
       const r = p.rooms.find((x) => x.id === s.id); if (!r) { app.select(null); return; }
@@ -127,6 +139,8 @@ export function createPanels(app) {
       html += `<div class="sec-t">Name</div><input class="txt" id="roomName" value="${esc(r.name)}" maxlength="40" list="roomNames"><datalist id="roomNames">${ROOM_NAMES.map((n) => `<option value="${n}">`).join('')}</datalist>`
         + `<div class="chips">${ROOM_NAMES.slice(1, 9).map((n) => `<button class="chip${r.name === n ? ' on' : ''}" data-rname="${n}">${n}</button>`).join('')}</div>`
         + `<div class="sec-t">Floor</div><div class="floors">${Object.entries(FLOORS).map(([id, f]) => `<button class="fl${r.floor === id ? ' on' : ''}" data-floor="${id}" title="${f.name}"><span style="background-image:url(${floorThumb(id)})"></span><small>${f.name}</small></button>`).join('')}</div>`
+        + (() => { const { cur, multi } = curFinish(); return finishes(cur, multi); })()
+        + `<div class="sec-t">Trim</div><div class="chips">${[['b', 'Baseboard'], ['c', 'Crown molding'], ['w', 'Wainscot']].map(([k, n]) => `<button class="chip${(k === 'b' ? r.trim?.b !== false : r.trim?.[k]) ? ' on' : ''}" data-trim="${k}">${n}</button>`).join('')}</div>`
         + `<div class="sec-t">Size</div><div class="info"><div><b>${fmtA(roomArea(r), 2)}</b></div><div><b>${perimeter(r.pts)}</b> around</div></div>`
         + `<div class="acts">${btn('delroom', IC.trash, 'Delete room', 'danger')}</div>`;
     } else if (s?.kind === 'open') {
@@ -139,8 +153,8 @@ export function createPanels(app) {
         + (o.kind === 'window' ? F('os', 'From Floor', 'cm', () => o.s, (v) => { o.s = v; }, { max: 300 }) : '')
         + F('oat', 'From Wall Start', 'cm', () => Math.round(o.at * Lw - o.w / 2), (v) => { o.at = (v + o.w / 2) / Lw; clampOpen(p, o); }, { step: 5 })
         + `</div><div class="sec-t">Type</div><div class="chips">${Object.values(OPENINGS).filter((d) => d.kind === o.kind).map((d) => `<button class="chip${o.type === d.id ? ' on' : ''}" data-otype="${d.id}">${d.name}</button>`).join('')}</div>`
-        + (o.kind === 'door' && o.type !== 'door_open' && o.type !== 'door_slide' ? `<div class="acts">${btn('flip', IC.flip, 'Flip side')}${o.type === 'door' ? btn('hinge', IC.rot, 'Hinge side') : ''}</div>` : '')
-        + `<div class="sec-t">Color</div>` + swatches('open', ['#f6f5f2', '#efece6', '#d9cbb5', '#8a5a3b', '#4a2b1c', '#2e2e30', '#5b6670'], o.c || '#efece6')
+        + (o.kind === 'door' && !['none', 'slide'].includes(OPENINGS[o.type]?.leaf) ? `<div class="acts">${btn('flip', IC.flip, 'Flip side')}${['swing', 'barn'].includes(OPENINGS[o.type]?.leaf) ? btn('hinge', IC.rot, 'Hinge side') : ''}</div>` : '')
+        + `<div class="sec-t">Color</div>` + swatches('open', ['#f6f5f2', '#f1eee8', '#d9cbb5', '#c9a273', '#b98a5c', '#8a5a3b', '#4a2b1c', '#2e2e30', '#5b6670'], o.c || '#efece6')
         + `<div class="acts">${btn('del', IC.trash, 'Delete', 'danger')}</div>`;
     } else if (s?.kind === 'item') {
       const it = p.items.find((x) => x.id === s.id); if (!it) { app.select(null); return; }
@@ -206,7 +220,7 @@ export function createPanels(app) {
   Rt.addEventListener('input', (e) => { if (e.target.dataset.colorin) applyColor(e.target.dataset.colorin, e.target.value, true); });
   function applyColor(kind, c, live) {
     const p = app.plan, s = app.sel; if (!s) return;
-    const [k0, part] = kind.split(':');
+    const [k0, part] = kind.split(':'); if (k0 === 'finish') { setFinish({ c }, live); if (!live) renderRight(); return; }
     const obj = k0 === 'wall' ? wallById(p, s.id) : k0 === 'item' ? p.items.find((x) => x.id === s.id) : p.opens.find((x) => x.id === s.id);
     if (!obj) return;
     if (part) { obj.cs = { ...(obj.cs || {}), [part]: c }; } else obj.c = c;
@@ -218,6 +232,9 @@ export function createPanels(app) {
     const col = e.target.closest('[data-color]'); if (col) { applyColor(col.dataset.color, col.dataset.c); return; }
     const px = e.target.closest('[data-partx]'); if (px) { const it = p.items.find((x) => x.id === s.id); if (it?.cs) { delete it.cs[px.dataset.partx]; if (!Object.keys(it.cs).length) delete it.cs; app.commit('Color'); } return; }
     const fl = e.target.closest('[data-floor]'); if (fl) { const r = p.rooms.find((x) => x.id === s.id); r.floor = fl.dataset.floor; app.commit('Floor'); return; }
+    const fi = e.target.closest('[data-finish]'); if (fi) { setFinish({ f: fi.dataset.finish }); return; }
+    const sd = e.target.closest('[data-side]'); if (sd) { sideSel = sd.dataset.side; renderRight(); return; }
+    const tr = e.target.closest('[data-trim]'); if (tr) { const r = p.rooms.find((x) => x.id === s.id), k = tr.dataset.trim, t = { ...(r.trim || {}) }; t[k] = k === 'b' ? t.b === false : !t[k]; r.trim = t; app.commit('Trim'); return; }
     const rn = e.target.closest('[data-rname]'); if (rn) { const r = p.rooms.find((x) => x.id === s.id); r.name = rn.dataset.rname; app.commit('Rename room'); return; }
     const ot = e.target.closest('[data-otype]'); if (ot) { const o = p.opens.find((x) => x.id === s.id); const d = OPENINGS[ot.dataset.otype]; Object.assign(o, { type: d.id, w: d.w, h: d.h, s: d.s, c: d.c || o.c }); clampOpen(p, o); app.commit('Change type'); return; }
     const rr = e.target.closest('[data-room]'); if (rr) { app.select({ kind: 'room', id: rr.dataset.room }); return; }
@@ -227,7 +244,7 @@ export function createPanels(app) {
     if (act === 'del') app.deleteSel();
     if (act === 'delroom') { deleteRoom(p, s.id); app.select(null); app.commit('Delete room'); }
     if (act === 'split') { const w = wallById(p, s.id); if (splitWall(p, w, mul(add(w.a, w.b), 0.5))) { tidy(p); app.commit('Split wall'); } }
-    if (act === 'allwalls') { const w = wallById(p, s.id); for (const o of p.walls) { o.t = w.t; o.h = w.h; o.z = w.z; o.al = w.al; o.c = w.c; } p.def.t = w.t; p.def.h = w.h; app.commit('Apply to all walls'); }
+    if (act === 'allwalls') { const w = wallById(p, s.id); for (const o of p.walls) { o.t = w.t; o.h = w.h; o.z = w.z; o.al = w.al; if (w.sl) o.sl = { ...w.sl }; if (w.sr) o.sr = { ...w.sr }; } p.def.t = w.t; p.def.h = w.h; app.commit('Apply to all walls'); }
     if (act === 'flip') { const o = p.opens.find((x) => x.id === s.id); o.flip = !o.flip; app.commit('Flip door'); }
     if (act === 'hinge') { const o = p.opens.find((x) => x.id === s.id); o.hinge = !o.hinge; app.commit('Flip door'); }
     if (act === 'rot90') { const it = p.items.find((x) => x.id === s.id); it.r = (it.r + 90) % 360; app.commit('Rotate'); }

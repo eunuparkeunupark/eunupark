@@ -10,9 +10,9 @@ function init() {
   R = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
   R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
   scene = new THREE.Scene();
-  const pm = new THREE.PMREMGenerator(R); env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc8bd, 1.1));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 5, 3); scene.add(sun);
+  const pm = new THREE.PMREMGenerator(R); env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env; scene.environmentIntensity = 0.6;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b0a4, 0.75));
+  const sun = new THREE.DirectionalLight(0xfff6ea, 2); sun.position.set(2, 5, 3); scene.add(sun);
   return R;
 }
 const dispose = (g) => g.traverse((o) => { if (o.geometry) o.geometry.dispose(); });

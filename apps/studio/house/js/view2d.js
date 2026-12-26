@@ -1,7 +1,7 @@
 // House — 2D 도면 편집 캔버스. 화면 = 세계(cm) × s + (ox, oy).
 import { sub, add, mul, dot, cross, dist, norm, perp, key, rnd, segDist, inPoly, interiorPoint, fmtM, fmtA, clamp, uid } from './util.js';
 import { wallGeo, addWall, addRectWalls, movePoints, wallPoints, roomPoints, tidy, syncRooms, opensOf, openPos, clampOpen, wallAt, wallById, wlen, roomArea, splitWall } from './plan.js';
-import { ITEMS, OPENINGS, floorCanvasOf, FLOORS } from './catalog.js';
+import { ITEMS, OPENINGS, floorCanvasOf, FLOORS, restZ, ridersOf } from './catalog.js';
 import { topView } from './thumbs.js';
 import { toast } from './util.js';
 
@@ -170,11 +170,17 @@ export function createView2D(cv, app) {
     if (o.kind === 'window') {
       line(add(A, mul(n, t / 6)), add(B, mul(n, t / 6))); line(sub(A, mul(n, t / 6)), sub(B, mul(n, t / 6)));
       x.lineWidth = 1; line(L1, L2); line(R1, R2);
-    } else if (o.type === 'door_slide') {
+    } else if (leafOf(o) === 'slide') {
       x.lineWidth = 2.4; line(add(A, mul(n, t / 7)), add(c, mul(d, 8)).map((v, i) => v + n[i] * t / 7)); line(sub(B, mul(n, t / 7)), sub(add(c, mul(d, -8)), mul(n, t / 7)));
-    } else if (o.type !== 'door_open') {
+    } else if (leafOf(o) === 'barn') {
+      const sw = o.flip ? -1 : 1, hs = o.hinge ? 1 : -1, off = mul(n, sw * (t / 2 + 6)); x.lineWidth = 3; line(add(sub(c, mul(d, hw + 4)), off), add(add(c, mul(d, hw + 4)), off)); x.lineWidth = 1; x.setLineDash([4, 3]); line(add(add(c, mul(d, hs * hw)), off), add(add(c, mul(d, hs * (hw + o.w))), off)); x.setLineDash([]);
+    } else if (leafOf(o) === 'up') {
+      x.lineWidth = 2.4; line(A, B); x.lineWidth = 1; x.setLineDash([5, 4]); const e = mul(n, (o.flip ? -1 : 1) * Math.min(o.h, 200)); line(A, add(A, e)); line(B, add(B, e)); line(add(A, e), add(B, e)); x.setLineDash([]);
+    } else if (leafOf(o) === 'fold') {
+      const f = mul(n, (o.flip ? -1 : 1) * (t / 2 + hw * 0.42)), q = hw / 4; x.lineWidth = 2; for (const [P, e] of [[A, 1], [B, -1]]) { const m1 = add(add(P, mul(d, e * q)), f), m2 = add(P, mul(d, e * q * 2)); line(P, m1); line(m1, m2); }
+    } else if (leafOf(o) !== 'none') {
       const sw = o.flip ? -1 : 1, face = sw > 0 ? t / 2 : -t / 2;
-      const leaves = o.type === 'door_double' ? [[A, hw, 1], [B, hw, -1]] : [[o.hinge ? B : A, o.w, o.hinge ? -1 : 1]];
+      const leaves = leafOf(o) === 'double' ? [[A, hw, 1], [B, hw, -1]] : [[o.hinge ? B : A, o.w, o.hinge ? -1 : 1]];
       for (const [hp, lw, dirSign] of leaves) {
         const piv = add(hp, mul(n, face)); const tip = add(piv, mul(n, sw * lw)); const end = add(piv, mul(d, dirSign * lw));
         x.lineWidth = 2.2; line(piv, tip);
@@ -261,6 +267,10 @@ export function createView2D(cv, app) {
     return rnd([a[0] + Math.cos(ang) * Ls, a[1] + Math.sin(ang) * Ls]);
   }
 
+  function leafOf(o) { return OPENINGS[o.type]?.leaf || 'swing'; }
+  // 작은 물건은 그 자리의 가구 윗면에 올라앉는다
+  const rest = (it) => { if (ITEMS[it.type]?.on) it.z = restZ(it, app.plan.items); };
+
   /* ---------- 고르기 ---------- */
   function hitAt(q) {
     const p = app.plan, tol = 6 / V.s;
@@ -292,7 +302,7 @@ export function createView2D(cv, app) {
   function ghostItem() {
     const def = ITEMS[app.placing.type]; const q = cursor || [0, 0];
     const it = { id: 'ghost', type: def.id, x: Math.round(q[0] * 2) / 2, y: Math.round(q[1] * 2) / 2, r: app.placing.r || 0, w: def.w, d: def.d, h: def.h, z: def.z, c: def.c };
-    hug(it); return it;
+    rest(it); hug(it); rest(it); return it;
   }
   // 붙이기: 가구 둘레(돌린 모양 그대로)가 벽 면이나 다른 가구 옆면에서 몇 cm(화면 8px, 4~10cm) 안이면 딱 붙인다.
   // 처음 붙은 면과 거의 수직인 면도 가까우면 같이 붙여 방 모서리·가구 사이에 꼭 맞추고,
@@ -301,7 +311,7 @@ export function createView2D(cv, app) {
   const snapTh = () => Math.max(4, Math.min(10, 8 / V.s));
   const axes = (o) => { const a = o.r * Math.PI / 180; return [[Math.cos(a), Math.sin(a)], [-Math.sin(a), Math.cos(a)]]; };
   const zr = (o) => [o.z || 0, (o.z || 0) + (o.h || 0)];
-  const flat0 = (o) => /rug/.test(o.type);
+  const flat0 = (o) => /^rug|mat$/.test(o.type);
   function faceHits(it) {
     const [ax, ay] = axes(it), TH = snapTh();
     const ext = (u) => it.w / 2 * Math.abs(dot(u, ax)) + it.d / 2 * Math.abs(dot(u, ay));
@@ -401,7 +411,7 @@ export function createView2D(cv, app) {
     if (app.tool === 'room' && (!hit || hit.kind === 'room' || hit.kind === 'wall')) { draw = { kind: 'rect', a: snapPt(q, e), b: null, q0: q, hit }; return; }
     if (!hit) { app.select(null); drag = { kind: 'pan', s, ox: V.ox, oy: V.oy }; return; }
     if (!isSel(hit.kind, hit.id)) app.select(hit);
-    if (hit.kind === 'item') { const it = p.items.find((i) => i.id === hit.id); drag = it.lock ? { kind: 'pan', s, ox: V.ox, oy: V.oy } : { kind: 'item', it, off: sub([it.x, it.y], q), q0: q }; }
+    if (hit.kind === 'item') { const it = p.items.find((i) => i.id === hit.id); drag = it.lock ? { kind: 'pan', s, ox: V.ox, oy: V.oy } : { kind: 'item', it, off: sub([it.x, it.y], q), q0: q, ride: ridersOf(it, p.items) }; }
     if (hit.kind === 'dim') { const d = p.dims.find((i) => i.id === hit.id); drag = { kind: 'dimmove', d, a0: d.a.slice(), b0: d.b.slice(), q0: q }; }
     if (hit.kind === 'open') drag = { kind: 'open', o: p.opens.find((o) => o.id === hit.id), q0: q };
     if (hit.kind === 'wall') { const w = wallById(p, hit.id); drag = { kind: 'wall', w, pts: wallPoints(p, w).map((v) => v.slice()), q0: q, moved: [0, 0] }; }
@@ -433,7 +443,7 @@ export function createView2D(cv, app) {
     }
     if (drag.kind === 'pan') { V.ox = drag.ox + s[0] - drag.s[0]; V.oy = drag.oy + s[1] - drag.s[1]; render(); return; }
     drag.moving = drag.moving || dist(q, drag.q0) * V.s > 3; if (!drag.moving) return;
-    if (drag.kind === 'item') { const it = drag.it; const t = add(q, drag.off); it.x = H5(t[0]); it.y = H5(t[1]); hug(it, e); }
+    if (drag.kind === 'item') { const it = drag.it, b = [it.x, it.y]; const t = add(q, drag.off); it.x = H5(t[0]); it.y = H5(t[1]); rest(it); hug(it, e); rest(it); const m = sub([it.x, it.y], b); for (const o of drag.ride) { o.x += m[0]; o.y += m[1]; } }
     if (drag.kind === 'bg') { app.bg.x = Math.round(drag.x0 + q[0] - drag.q0[0]); app.bg.y = Math.round(drag.y0 + q[1] - drag.q0[1]); render(); return; }
     if (drag.kind === 'dimend') { const o = drag.d[drag.e === 'a' ? 'b' : 'a']; drag.d[drag.e] = snapDir(o, snapPt(q, e), e); }
     if (drag.kind === 'dimmove') { const mv = sub(q, drag.q0); drag.d.a = add(drag.a0, mv).map(H5); drag.d.b = add(drag.b0, mv).map(H5); }

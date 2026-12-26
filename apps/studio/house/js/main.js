@@ -1,10 +1,10 @@
 // House — 홈 / 편집기, 저장(계정 Firestore 또는 이 브라우저), 되돌리기, 단축키
 import { $, $$, esc, uid, ymd, clone, toast, isTyping, UNITS, fmtA } from './util.js';
-import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms, roomArea } from './plan.js';
-import { ITEMS, OPENINGS } from './catalog.js';
+import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms, roomArea, roomSides } from './plan.js';
+import { ITEMS, OPENINGS, restZ, ridersOf } from './catalog.js';
 import { createView2D } from './view2d.js';
 import { createPanels, IC } from './panel.js';
-import { loadImage, shrink, askAI, toPlan } from './ai.js';
+import { loadImage, shrink, readImage, toPlan } from './ai.js';
 
 const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v == null ? d : v === '1'; };
 const app = {
@@ -91,7 +91,7 @@ app.place = (pl) => { app.placing = pl; panels.renderLeft(); v2.render(); $('#st
 app.focus2d = () => {};
 app.deleteSel = () => {
   const s = app.sel, p = app.plan; if (!s) return;
-  if (s.kind === 'item') p.items = p.items.filter((x) => x.id !== s.id);
+  if (s.kind === 'item') { const it = p.items.find((x) => x.id === s.id), ride = it ? ridersOf(it, p.items) : []; p.items = p.items.filter((x) => x.id !== s.id); for (const o of ride) o.z = restZ(o, p.items); }
   if (s.kind === 'open') p.opens = p.opens.filter((x) => x.id !== s.id);
   if (s.kind === 'wall') deleteWall(p, s.id);
   if (s.kind === 'room') deleteRoom(p, s.id);
@@ -168,13 +168,16 @@ function renderHome() {
 function furnish(p) {
   const it = (type, x, y, r = 0, o = {}) => { const d = ITEMS[type]; p.items.push({ id: uid(), type, x, y, r, w: d.w, d: d.d, h: d.h, z: d.z, c: d.c, ...o }); };
   const op = (type, q, o = {}) => { const hit = wallAt(p, q, 2); if (!hit) return; const d = OPENINGS[type]; const x = { id: uid(), wall: hit.w.id, kind: d.kind, type, at: hit.t, w: d.w, h: d.h, s: d.s, flip: false, hinge: false, c: d.c, ...o }; clampOpen(p, x); p.opens.push(x); };
-  it('rug', 300, 290, 0, { w: 240, d: 170 }); it('sofa', 300, 396, 180); it('coffee_table', 300, 285); it('tv_stand', 300, 29); it('tv', 300, 29, 0); it('armchair', 75, 230, 90); it('plant', 560, 48); it('floor_lamp', 120, 400);
-  it('bed_double', 775, 113); it('nightstand', 670, 28); it('nightstand', 880, 28); it('wardrobe', 912, 330, 90); it('rug_round', 775, 300, 0, { w: 140, d: 140, c: '#c9b6a0' });
-  it('toilet', 60, 708, 180); it('bathtub', 285, 705, 180); it('vanity', 32, 560, 270);
-  it('counter', 470, 712, 180); it('sink', 570, 712, 180); it('stove', 640, 712, 180); it('counter', 730, 712, 180, { w: 120 }); it('fridge', 907, 707, 180);
-  it('dining_table', 660, 570, 0, { w: 160 }); for (const [x, y, r] of [[620, 517, 0], [700, 517, 0], [620, 623, 180], [700, 623, 180]]) it('chair', x, y, r);
-  op('door', [600, 330], { flip: true }); op('door', [0, 330], { flip: true }); op('door', [250, 450], { flip: false }); op('door_open', [490, 450], { w: 120 });
-  op('window_wide', [300, 0]); op('window', [950, 160]); op('window', [950, 600]); op('window', [180, 750], { w: 80, h: 70, s: 130 });
+  it('rug_persian', 330, 270, 0, { w: 270, d: 190 }); it('sofa', 330, 396, 180, { c: '#8a9488' }); it('coffee_table', 330, 280); it('sideboard', 330, 31, 0, { w: 200 }); it('tv', 330, 29); it('wing_chair', 75, 250, 90); it('plant', 560, 52); it('floor_lamp', 205, 410); it('bookcase_wide', 90, 25, 0, { w: 160 }); it('book_stack', 300, 290, 20); it('flowers', 352, 268); it('coffee_cup', 332, 298); it('gallery_wall', 340, 441, 180); it('speaker', 420, 30);
+  it('bed_double', 775, 113); it('nightstand', 670, 28); it('nightstand', 880, 28); it('table_lamp', 670, 28); it('table_lamp', 880, 28); it('wardrobe', 912, 345, 90); it('rug_moroccan', 775, 250, 0, { w: 200, d: 130 }); it('wall_art', 775, 9, 0, { w: 100, d: 3, h: 70, z: 145 }); it('teddy', 720, 120);
+  it('toilet', 60, 708, 180); it('tub_free', 270, 700, 180); it('vanity', 32, 580, 270); it('hamper', 350, 480); it('snake_plant', 30, 480); it('bath_mat', 260, 625);
+  it('counter', 470, 712, 180); it('sink', 570, 712, 180); it('stove', 640, 712, 180); it('counter', 730, 712, 180); it('fridge', 907, 707, 180); it('coffee_machine', 480, 725, 180); it('kettle', 440, 712, 200); it('toaster', 760, 722, 180); it('knife_block', 700, 728, 180); it('wall_cabinet', 470, 724, 180, { w: 120 }); it('range_hood', 640, 717, 180);
+  it('dining_table', 660, 570, 0, { w: 160 }); for (const [x, y, r] of [[620, 517, 0], [700, 517, 0], [620, 623, 180], [700, 623, 180]]) it('chair', x, y, r); it('fruit_bowl', 660, 570); it('pendant_trio', 660, 570);
+  for (const i of p.items) if (ITEMS[i.type].on) i.z = restZ(i, p.items);
+  op('door', [600, 330], { flip: true }); op('door_front', [0, 380], { flip: true }); op('door', [110, 450], { flip: false }); op('door_open', [490, 450], { w: 120 });
+  op('window_wide', [330, 0], { w: 180, h: 120, s: 130 }); op('window_grid', [950, 160]); op('window', [950, 600]); op('window_small', [180, 750]);
+  const walls = (n, f, c, trim) => { const r = p.rooms.find((x) => x.name === n); if (!r) return; r.trim = trim; for (const [w, k] of roomSides(p, r)) w[k] = { f, c }; };
+  walls('Living Room', 'paint', '#ece6da', { c: true }); walls('Bedroom', 'leaves', '#f4f1e8', { c: true }); walls('Bathroom', 'subway', '#ffffff', { b: false }); walls('Kitchen', 'paint', '#dfe4dc', {});
 }
 async function newProject(kind) {
   const plan = template(kind, furnish);
@@ -251,11 +254,11 @@ function setScale(first) {
 let aiImg = null;
 function openAI() {
   aiImg = null; const d = $('#dlgAI');
-  $('#aiPrev').innerHTML = `<span>${IC.image}<b>Choose a floor plan image</b><small>JPG, PNG or WebP · or drop it here</small></span>`;
+  $('#aiPrev').innerHTML = `<span>${IC.image}<b>Choose a floor plan or a room photo</b><small>JPG, PNG or WebP · or drop it here</small></span>`;
   $('#aiGo').disabled = true; $('#aiMsg').textContent = ''; d.classList.remove('busy'); d.showModal();
 }
 async function aiFile(f) {
-  try { aiImg = await loadImage(f); $('#aiPrev').innerHTML = `<img src="${aiImg.src}" alt="">`; $('#aiGo').disabled = false; $('#aiMsg').textContent = ''; }
+  try { aiImg = await loadImage(f, 0, 0, true); $('#aiPrev').innerHTML = `<img src="${aiImg.src}" alt="">`; $('#aiGo').disabled = false; $('#aiMsg').textContent = ''; }
   catch (e) { $('#aiMsg').textContent = e.message; }
 }
 async function runAI() {
@@ -263,18 +266,17 @@ async function runAI() {
   const auth = store.auth; const d = $('#dlgAI');
   if (!auth?.token) { $('#aiMsg').textContent = 'Sign in on studio.eunupark.com to use AI.'; return; }
   const kw = parseFloat($('#aiWidth').value) * (UNITS.u === 'ft' ? 30.48 : 100) || 0;
-  d.classList.add('busy'); $('#aiGo').disabled = true; $('#aiMsg').textContent = 'Reading the plan… this can take a minute.';
+  d.classList.add('busy'); $('#aiGo').disabled = true; const t0 = Date.now(); let line = ''; const show = () => { const s = Math.round((Date.now() - t0) / 1000); $('#aiMsg').textContent = `${line} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, tick = setInterval(show, 1000);
   try {
-    const ai = await askAI(aiImg, await auth.token(), kw);
-    if (!ai.is_floor_plan || !(ai.walls || []).length) throw new Error(ai.note || 'No walls were found in that image');
+    const ai = await readImage(aiImg, { token: () => auth.token(), knownWidthCm: kw, furnish: $('#aiFurnish').checked, say: (t) => { line = t; show(); } });
     const r = toPlan(ai, aiImg, kw);
     if (!r.plan.walls.length) throw new Error('No walls were found in that image');
     app.plan = r.plan; app.sel = null;
-    if ($('#aiTrace').checked) setBg({ src: await shrink(aiImg.src), ...r.bg, op: 0.35 }); else setBg(null);
+    if ($('#aiTrace').checked && r.bg) setBg({ src: await shrink(aiImg.src), ...r.bg, op: 0.35 }); else setBg(null);
     app.commit('Recreate from image'); v2.fit(); d.close();
-    toast(`${r.plan.rooms.length} rooms, ${r.plan.opens.length} doors and windows · Ctrl+Z to undo`);
+    toast(`${r.plan.rooms.length} rooms, ${r.plan.opens.length} doors and windows, ${r.plan.items.length} items · Ctrl+Z to undo`);
   } catch (e) { $('#aiMsg').textContent = e.message || 'Something went wrong'; $('#aiGo').disabled = false; }
-  finally { d.classList.remove('busy'); }
+  finally { clearInterval(tick); d.classList.remove('busy'); }
 }
 
 /* ================= 보기 메뉴 ================= */

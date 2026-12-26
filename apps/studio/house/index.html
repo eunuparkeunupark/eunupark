@@ -156,6 +156,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .fl{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:center}
 .fl span{aspect-ratio:1;border-radius:9px;background-size:cover;box-shadow:var(--sh)}
 .fl.on span{box-shadow:0 0 0 3px var(--blue),var(--sh)}
+.find{margin:-14px 0 22px;width:100%;box-sizing:border-box}
 .fl small{font-size:11px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .info{display:flex;gap:18px;font-size:13px;color:#555}
 .info b{font-size:20px;color:#111;font-variant-numeric:tabular-nums}
@@ -286,9 +287,10 @@ dialog h3{margin:0 0 14px;font-size:18px}
 </dialog>
 <dialog id="dlgAI" class="dlg-ai">
   <h3>Recreate from image</h3>
-  <p class="sub">Upload a floor plan. AI finds the walls, doors, windows and rooms and draws them here. This replaces the current plan (Ctrl+Z brings it back).</p>
+  <p class="sub">Upload a floor plan, a sketch or a photo of a room. AI finds the walls, doors, windows, furniture and finishes, checks them against the image and builds the house. This replaces the current plan (Ctrl+Z brings it back).</p>
   <button class="ai-prev" id="aiPrev" type="button"></button>
   <div class="ai-row"><label for="aiWidth">Width of the whole plan <small>(optional, helps the scale)</small></label><div class="ai-in"><input id="aiWidth" inputmode="decimal" placeholder="e.g. 12"><span id="aiWidthU">m</span></div></div>
+  <label class="ai-ck"><input type="checkbox" id="aiFurnish" checked> Furnish rooms that are empty in the image</label>
   <label class="ai-ck"><input type="checkbox" id="aiTrace" checked> Keep the image under the plan to check it</label>
   <p class="ai-msg" id="aiMsg" role="status"></p>
   <div class="dl-btns"><button class="w-btn" id="aiPick" type="button">Choose image</button><span style="flex:1"></span><button class="w-btn" data-close type="button">Cancel</button><button class="w-btn w-primary" id="aiGo" type="button">Recreate</button></div>

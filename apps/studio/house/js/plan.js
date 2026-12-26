@@ -1,11 +1,12 @@
 // House — 도면 모델. 단위는 cm, 평면 좌표는 x 오른쪽 · y 아래(화면과 같음).
 // plan = { v, walls, rooms, opens, items, def }
 //  wall  { id, a:[x,y], b:[x,y], t 두께, h 높이, z 바닥에서 띄움, al 축 기준 위치(0~100, 50 = 가운데), c 색 }
+//        sl / sr 벽 양쪽 면의 마감 { f: 벽지 id(tex.js WALLS), c: 색 } (왼쪽 = d 를 90도 돌린 쪽). 없으면 벽 색 c 로 칠한 면
 //  open  { id, wall, kind:'door'|'window', type, at 벽 위 위치(0~1), w, h, s 바닥에서(창 밑), flip 여는 쪽, hinge 경첩 쪽 }
 //  item  { id, type, x, y, r 회전(도, 화면에서 시계 방향), w, d, h, z, c }
 //  item  추가: cs 부분 색 { 키: 색 }, mx 좌우 뒤집기, lock 잠금
 //  dim   { id, a, b }  — 치수선(측정)
-//  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥만 저장
+//  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥·몰딩 trim { b 걸레받이(기본 켬), c 천장 몰딩, w 징두리판 } 만 저장
 import { uid, sub, add, mul, dot, cross, len, dist, norm, perp, key, rnd, lineX, segDist, inPoly, area, interiorPoint, same } from './util.js';
 
 export const DEF = { t: 15, h: 280, al: 50 };
@@ -188,9 +189,13 @@ export function syncRooms(p) {
     if (!m) { const c = interiorPoint(pts); m = old.find((o) => !used.has(o.r.id) && o.r.pts.length >= 3 && inPoly(c, o.r.pts)); }
     if (m) { used.add(m.r.id); return { ...m.r, pts }; }
     const base = old.find((o) => o.c && inPoly(o.c, pts)) || old.find((o) => o.r.pts.length >= 3 && inPoly(interiorPoint(pts), o.r.pts));
-    return { id: uid(), name: base ? base.r.name : 'Room', floor: base ? base.r.floor : 'oak', pts };
+    return { id: uid(), name: base ? base.r.name : 'Room', floor: base ? base.r.floor : 'oak', ...(base?.r.trim ? { trim: base.r.trim } : {}), pts };
   });
 }
+// 벽 면의 마감, 그 면이 보는 방, 방을 두른 벽 면들
+export const finishOf = (w, k) => ({ f: w[k]?.f || 'paint', c: w[k]?.c || w.c || '#ffffff' });
+export function sideRoom(p, w, k) { const d = norm(sub(w.b, w.a)), n = perp(d), m = mul(add(w.a, w.b), 0.5), q = add(m, mul(n, (k === 'sl' ? 1 : -1) * (w.t / 2 + 4))); return p.rooms.find((r) => inPoly(q, r.pts)) || null; }
+export const roomSides = (p, r) => p.walls.flatMap((w) => ['sl', 'sr'].filter((k) => sideRoom(p, w, k) === r).map((k) => [w, k]));
 export const roomArea = (r) => Math.abs(area(r.pts)) / 10000;
 
 /* ---------- 문·창 ---------- */
