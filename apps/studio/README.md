@@ -19,7 +19,7 @@ Every home screen (Studio home and each tool's New/Old screen) uses the same loo
 
 Every editor has the same bar on top: a title row (home, the project name to type over, save state) and one row of plain icon tools. Design and House have their own copy of it; Video, Music and Photo share the `.st-bar` rules in `studio.css` and `studio-bar.js` (`stBar.init/name/state`: rename, save state). In those three, the switches at the right end of the title row (`.st-panels`, `data-ui`) turn each panel on and off, and tools of a panel that is off go grey (`.grp[inert]`). Put new buttons in the tool row, not as floating boxes.
 
-Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Design saves a small first-page JPEG `thumb` with each design (old designs get one the next time the Design home shows them); Photo and House already save `thumb`; Video and Music cards show length and BPM. Cards open `design/#d-<id>` or `<tool>/#/p/<id>`.
+Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Design saves a small first-page JPEG `thumb` with each design (old designs get one the next time the Design home shows them); Photo and House already save `thumb`; Music cards show BPM. Video cards show the first frame of the timeline with the length at the bottom right, and play a small 5x preview on hover: the Video home makes both (`video/js/peek.js`), the thumbnail is saved inside the project's `data`, the preview stays in that browser (IndexedDB `epvideo`), and `studio-peek.js` plays it on both homes. Cards open `design/#d-<id>` or `<tool>/#/p/<id>`.
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.
 

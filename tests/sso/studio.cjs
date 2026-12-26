@@ -18,7 +18,7 @@ const FAKE = {
     const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
     const DOCS={
       'design_users/u1/projects':[{id:'d1',data:{name:'Poster',w:1920,h:1080,updated:300,data:'[]'}}],
-      'video_users/u1/projects':[{id:'v1',data:{name:'Vlog',w:1920,h:1080,duration:83,updated:400,data:'{}'}}],
+      'video_users/u1/projects':[{id:'v1',data:{name:'Vlog',w:1920,h:1080,duration:83,updated:400,data:'{"clips":[],"thumb":"data:image/jpeg;base64,AAAA","thumbAt":400}'}}],
       'music_users/u1/projects':[{id:'m1',data:{name:'Beat',bpm:120,duration:62,updated:100,data:'{}'}}],
       'imageedit_users/u1/projects':[{id:'p1',data:{name:'Sunset',w:30,h:20,thumb:'data:image/jpeg;base64,AAAA',updated:200,data:'{}'}}],
       'house_users/u1/projects':[{id:'h1',data:{name:'Flat',thumb:'data:image/jpeg;base64,AAAA',updated:250,data:'{"walls":[],"rooms":[],"opens":[],"items":[]}'}}],
@@ -69,6 +69,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && want && !fb.writes.length
       && JSON.stringify(cards) === JSON.stringify([['video', 'video/#/p/v1', 'video/favicon.svg'], ['design', 'design/#d-d1', 'design/favicon.svg'], ['house', 'house/#/p/h1', 'house/favicon.svg'], ['photo', 'photo/#/p/p1', 'photo/favicon.svg'], ['music', 'music/#/p/m1', 'music/favicon.svg']]) && !errors.length,
       { calls: fb.calls, reads: fb.reads, writes: fb.writes, cards, ini, errors });
+    const vid = await page.$eval('#recent a[data-tool=video]', a => [a.querySelector('.sh-th img')?.getAttribute('src'), a.querySelector('.sh-len')?.textContent]);
+    rec('S1b Video 카드: data 안의 첫 화면 썸네일, 오른쪽 아래 길이', JSON.stringify(vid) === '["data:image/jpeg;base64,AAAA","1:23"]', { vid });
     await signOut(page); await page.waitForTimeout(1500);
     rec('S2 로그아웃 → 로그인 화면', await gateShown(page), {}); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });

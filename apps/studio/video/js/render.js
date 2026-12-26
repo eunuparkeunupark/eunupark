@@ -265,7 +265,7 @@ function handlePts(c) {
   return { corners: [tf(b.x, b.y), tf(b.x + b.w, b.y), tf(b.x + b.w, b.y + b.h), tf(b.x, b.y + b.h)], top, edgeTop: { x: p.x + Math.sin(r) * b.h / 2, y: p.y - Math.cos(r) * b.h / 2 }, k };
 }
 function renderPreview() {
-  if (!P || !LAY.preview) return;
+  if (!P || !LAY.preview || $('#editor').hidden) return;
   const s = pv.width / P.w; drawScene(pctx, T, s);
   pctx.setTransform(s, 0, 0, s, 0, 0); pctx.globalAlpha = 1;
   if (UI.guides) {

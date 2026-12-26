@@ -465,6 +465,7 @@ import * as G from './grade.js';
 window.EPV_LIB = { Muxer, ArrayBufferTarget, ...G };
 </script>
 <script defer src="../studio-bar.js"></script>
+<script defer src="../studio-peek.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/gutter.js"></script>
 <script defer src="js/ai.js"></script>
@@ -474,6 +475,7 @@ window.EPV_LIB = { Muxer, ArrayBufferTarget, ...G };
 <script defer src="js/files.js"></script>
 <script defer src="js/subs.js"></script>
 <script defer src="js/rec.js"></script>
+<script defer src="js/peek.js"></script>
 <script defer src="js/main.js"></script>
 
 <script type="module">
@@ -524,7 +526,13 @@ async function boot(cfg) {
       get: async () => { const snap = await F.getDocs(c); return { docs: snap.docs.map((d) => ({ id: d.id, data: () => d.data() })) }; },
       doc: (id) => {
         const r = F.doc(c, id);
-        return { set: (data) => F.setDoc(r, data), delete: () => F.deleteDoc(r) };
+        return {
+          set: (data) => F.setDoc(r, data), delete: () => F.deleteDoc(r),
+          addThumb: (updated, thumb) => F.runTransaction(db, async (tx) => {
+            const s = await tx.get(r), d = s.exists() ? s.data() : null; if (!d || d.updated !== updated) return false;
+            tx.update(r, { data: JSON.stringify({ ...JSON.parse(d.data || '{}'), thumb, thumbAt: updated }) }); return true;
+          }),
+        };
       },
     };
   };

@@ -123,7 +123,7 @@ const idb = (() => {
 /* ================= projects store (account Firestore or this browser) ================= */
 const LKEY = 'epvideo-projects';
 const localList = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch { return []; } };
-const DATA_KEYS = ['fps', 'bg', 'tracks', 'clips', 'markers', 'transitions', 'range'];
+const DATA_KEYS = ['fps', 'bg', 'tracks', 'clips', 'markers', 'transitions', 'range', 'thumb', 'thumbAt']; // thumb: 첫 화면 JPEG(홈 카드), thumbAt: 그때의 updated
 const toDoc = (p) => ({ name: p.name, w: p.w, h: p.h, duration: p.duration || 0, updated: p.updated || Date.now(), data: JSON.stringify(Object.fromEntries(DATA_KEYS.map((k) => [k, k === 'clips' ? p[k].filter((c) => !c.live) : k === 'tracks' ? p[k].filter((t) => !t._temp) : p[k]]))) });
 const fromDoc = (id, d) => { if (!d) return null; let x = {}; try { x = JSON.parse(d.data || '{}'); } catch {} return { id, name: d.name || 'No name', w: d.w || 1920, h: d.h || 1080, duration: d.duration || 0, updated: d.updated || 0, ...x }; };
 const store = {
@@ -145,9 +145,17 @@ const store = {
   local() { try { localStorage.setItem(LKEY, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
   async save(p) {
     const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
-    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); return false; } }
+    if (this.mode === 'db') { try { await (this.last = this.col.doc(p.id).set(toDoc(p))); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); return false; } }
     else this.local();
     return true;
+  },
+  // 썸네일만 덧붙인다. 그 사이 다른 탭·기기에서 바뀐 프로젝트(updated 가 다름)는 건드리지 않는다
+  async addThumb(id, updated, thumb) {
+    try {
+      if (this.mode === 'db') { await Promise.resolve(this.last).catch(() => {}); return await this.col.doc(id).addThumb(updated, thumb); }
+      const l = localList(), p = l.find((x) => x.id === id); if (!p || p.updated !== updated) return false;
+      Object.assign(p, { thumb, thumbAt: updated }); localStorage.setItem(LKEY, JSON.stringify(l)); return true;
+    } catch (e) { console.warn('thumbnail', e); return false; }
   },
   async remove(id) {
     this.list = this.list.filter((x) => x.id !== id);
@@ -249,7 +257,7 @@ function ensureSaved(m) {
   });
 }
 async function loadProjectMedia() {
-  const keys = [...new Set(P.clips.filter((c) => c.media).map((c) => c.media.key))];
+  const clips = P.clips, keys = [...new Set(clips.filter((c) => c.media).map((c) => c.media.key))]; // 기다리는 동안 P 가 바뀔 수 있다
   await Promise.all(keys.map(async (k) => {
     const have = MEDIA.get(k); if (have && !have.missing) return;
     let rec = null; try { rec = await idb.get('media', k); } catch {}
@@ -257,7 +265,7 @@ async function loadProjectMedia() {
       const f = new File([rec.blob], rec.name, { type: rec.type, lastModified: rec.lastModified });
       const m = await probe(f); m.saved = true;
     } else {
-      const c = P.clips.find((x) => x.media && x.media.key === k);
+      const c = clips.find((x) => x.media && x.media.key === k);
       MEDIA.set(k, { ...c.media, missing: true });
     }
   }));

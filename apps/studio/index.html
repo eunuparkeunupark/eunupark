@@ -42,6 +42,7 @@ body{margin:0;background:#f5f5f5;color:#16181d;font-family:Inter,"Asta Sans",sys
   <div class="sh-note" id="note"></div>
 </section>
 
+<script src="studio-peek.js"></script>
 <script type="module">
 // EP Studio 홈: 도구들의 프로젝트를 한곳에 모아 최근 순으로 보여 준다.
 // 계정(Firestore <도구>_users/{uid}/projects)에서 읽고, *.eunupark.com 밖(개발)이나 설정을 못 받으면 이 브라우저 저장(localStorage)에서 읽는다.
@@ -64,7 +65,11 @@ const okImg = (u) => typeof u === 'string' && /^data:image\/(png|jpe?g|webp);/i.
 function card(tool, id, d) {
   const n = { tool, id, name: d.name || 'No name', updated: +d.updated || 0, w: +d.w || 0, h: +d.h || 0 };
   if (okImg(d.thumb)) n.thumb = d.thumb;
-  if (tool === 'video') { n.big = mmss(d.duration); n.small = n.w && n.h ? `${n.w}×${n.h}` : ''; }
+  if (tool === 'video') {
+    n.small = n.w && n.h ? `${n.w}×${n.h}` : '';
+    if (d.duration > 0) { n.len = mmss(d.duration); if (!n.thumb) { const m = /"thumb":"(data:image\/jpeg;base64,[A-Za-z0-9+/=]+)"/.exec(d.data || ''); if (m) n.thumb = m[1]; } } // 썸네일은 data(JSON 문자열) 안에 있다
+    else { n.big = mmss(0); delete n.thumb; }
+  }
   if (tool === 'music') { n.big = `${d.bpm || 140} BPM`; n.small = mmss(d.duration); }
   if (tool === 'house') n.big = 'House';
   if (tool === 'photo' || tool === 'design') { n.big = n.w && n.h ? `${n.w}×${n.h}` : TOOLS[tool].name; }
@@ -80,11 +85,14 @@ function render(list, note) {
     let frame = '';
     if (p.tool === 'video' && p.w && p.h) { const k = Math.min(64 / p.w, 40 / p.h); frame = `<span class="fr" style="width:${Math.round(p.w * k)}px;height:${Math.round(p.h * k)}px"></span>`; }
     const th = p.thumb ? `<img class="${p.tool === 'photo' || p.tool === 'house' ? 'cover' : ''}" src="${esc(p.thumb)}" alt="">`
-      : `<span class="sh-ph" style="--c:${t.c}">${frame}<b>${esc(p.big)}</b>${p.small ? `<span>${esc(p.small)}</span>` : ''}</span>`;
-    return `<a class="sh-old" href="${esc(t.href(encodeURIComponent(p.id)))}" data-tool="${p.tool}" title="${esc(t.name)} · ${esc(p.name)}"><span class="sh-th">${th}</span><img class="sh-badge" src="${p.tool}/favicon.svg" alt="${esc(t.name)}"><span class="sh-nm">${esc(p.name)}</span><span class="sh-dt">${ymd(p.updated)}</span></a>`;
+      : `<span class="sh-ph" style="--c:${t.c}">${frame}${p.big ? `<b>${esc(p.big)}</b>` : ''}${p.small ? `<span>${esc(p.small)}</span>` : ''}</span>`;
+    return `<a class="sh-old" href="${esc(t.href(encodeURIComponent(p.id)))}" data-tool="${p.tool}" data-id="${esc(p.id)}" data-updated="${p.updated}" title="${esc(t.name)} · ${esc(p.name)}"><span class="sh-th${p.tool === 'video' ? ' vid' : ''}">${th}${p.len ? `<span class="sh-len">${p.len}</span>` : ''}</span><img class="sh-badge" src="${p.tool}/favicon.svg" alt="${esc(t.name)}"><span class="sh-nm">${esc(p.name)}</span><span class="sh-dt">${ymd(p.updated)}</span></a>`;
   }).join('');
   document.getElementById('note').textContent = note || '';
 }
+
+// Video 카드에 마우스를 대면 5배속 미리보기(Video 홈이 만들어 이 브라우저에 둔 것이 있을 때)
+stPeek.hover(document.getElementById('recent'), { info: (c) => c.dataset.tool === 'video' ? { id: c.dataset.id, updated: +c.dataset.updated } : null });
 
 function fromLocal() {
   const out = [];
