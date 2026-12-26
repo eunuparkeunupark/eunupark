@@ -9,7 +9,7 @@ import { loadImage, shrink, askAI, toPlan } from './ai.js';
 const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v == null ? d : v === '1'; };
 const app = {
   plan: emptyPlan(), sel: null, tool: 'item', placing: null, mode: '2d',
-  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false),
+  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false), height: 170,
 };
 // 남이 준 파일을 읽을 때: 글자 값에서 태그·따옴표를 뺀다(색·이름이 그대로 HTML 속성에 들어가는 곳이 있음)
 const noTags = (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
@@ -116,22 +116,33 @@ function updTools() { for (const b of $$('#toolbar [data-tool]')) { const on = b
 function updViewBtns() {
   const m = $('#bMode'), w = $('#bWall'); m.textContent = app.mode === '3d' ? '3D' : '2D';
   w.disabled = app.mode !== '3d'; w.setAttribute('aria-pressed', app.mode === '3d' && app.wallsOn);
+  const eyes = app.mode === '3d' && !!v3?.S.walk, b = $('#bEyes'); b.textContent = eyes ? 'Eyes' : 'Sky'; b.setAttribute('aria-pressed', eyes); $('#tall').hidden = !eyes; $('#bWalk').classList.toggle('on', eyes);
 }
+// Eyes 에서 보는 사람의 키(cm, 5 단위)
+function setHeight(cm) {
+  app.height = Math.min(210, Math.max(100, Math.round(cm / 5) * 5)); $('#tallIn').value = app.height; v3?.setHeight(app.height);
+  const inch = Math.round(app.height / 2.54); $('#tallV').textContent = UNITS.u === 'ft' ? `${Math.floor(inch / 12)}′${inch % 12}″` : app.height; $('#tallU').textContent = UNITS.u === 'ft' ? '' : 'cm';
+}
+const hint3d = () => { $('#hintBar').textContent = !v3?.S.walk ? 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select' : v3.locked() ? 'W A S D to walk · mouse to look · scroll for height · Esc to free the mouse' : v3.touching() ? 'Drag on the left to walk · drag on the right to look around' : 'W A S D to walk · click the view to look with the mouse · Esc to go back to Sky'; };
 const HINTS = { dim: 'Drag to measure · Shift 15° steps · Alt no snapping', item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
 
 /* ================= 2D / 3D ================= */
-let view3dMod = null;
+let view3dMod = null, lockOff = 0;
 async function setMode(m) {
   if (m === app.mode && (m === '2d' || v3)) return;
   app.mode = m; $('#stage').dataset.mode = m; $('#editor').dataset.mode = m; updViewBtns(); updZoom();
   if (m === '3d') {
-    if (!v3) { if (!view3dMod) view3dMod = await import('./view3d.js'); v3 = view3dMod.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); } }); v3.setWalls(app.wallsOn); v3dDirty = true; }
+    if (!v3) { if (!view3dMod) view3dMod = await import('./view3d.js'); v3 = view3dMod.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, onLock: (v) => { if (!v) lockOff = performance.now(); if (app.mode === '3d') hint3d(); } }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; }
     if (app.mode !== '3d') return;
     if (v3dDirty) { v3.build(app.plan); v3dDirty = false; }
-    v3.select(app.sel); v3.show(true); app.place(null); v2.cancel(); $('#hintBar').textContent = 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select';
-  } else { v3?.show(false); if (v3?.S.walk) toggleWalk(false); v2.render(); $('#hintBar').textContent = HINTS[app.tool] || ''; }
+    v3.select(app.sel); v3.show(true); app.place(null); v2.cancel(); hint3d();
+  } else { v3?.show(false); if (v3?.S.walk) toggleWalk(false, true); v2.render(); $('#hintBar').textContent = HINTS[app.tool] || ''; }
 }
-function toggleWalk(on) { if (!v3) return; on = on ?? !v3.S.walk; v3.walk(on); $('#bWalk').classList.toggle('on', on); $('#hintBar').textContent = on ? 'W A S D to walk · drag to look around · Shift to go faster · Esc to stop' : 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select'; }
+// Sky(밖에서 돌려 보기) ↔ Eyes(집 안 1인칭)
+function toggleWalk(on, instant) {
+  if (!v3) return; on = on ?? !v3.S.walk; if (on) { app.select(null); setHeight(app.height); }
+  v3.walk(on, instant); if (on) v3.lock(); updViewBtns(); hint3d(); document.activeElement?.blur?.();
+}
 
 /* ================= 위 막대 메뉴(Design 과 같은 모양) ================= */
 let popEl = null;
@@ -297,7 +308,7 @@ function viewMenu(anchor) {
   app.bgMoved = () => scheduleSave();
   $('#bWalk').innerHTML = IC.walk; $('#bTop').innerHTML = IC.top; $('#bOrbit').innerHTML = IC.orbit;
   for (const b of $$('#toolbar [data-tool]')) b.innerHTML = { room: IC.room, wall: IC.wall, door: IC.door, item: IC.sofa, dim: IC.ruler }[b.dataset.tool];
-  app.zoomed = updZoom; window.__house = { app, store, get v2() { return v2; } }; // 브라우저 테스트용
+  app.zoomed = updZoom; window.__house = { app, store, get v2() { return v2; }, get v3() { return v3; } }; // 브라우저 테스트용
   v2 = createView2D($('#c2d'), app); panels = createPanels(app); updTools(); updViewBtns();
   $('#toolbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) app.setTool(b.dataset.tool); });
   $('#toolbar').addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
@@ -331,7 +342,8 @@ function viewMenu(anchor) {
   $('#bUndo').addEventListener('click', undo); $('#bRedo').addEventListener('click', redo);
   $('#bMode').addEventListener('click', () => setMode(app.mode === '3d' ? '2d' : '3d'));
   $('#bWall').addEventListener('click', () => { if (app.mode !== '3d') return; app.wallsOn = !app.wallsOn; localStorage.setItem('ephouse-wallsOn', app.wallsOn ? '1' : '0'); v3?.setWalls(app.wallsOn); updViewBtns(); });
-  $('#bWalk').addEventListener('click', () => toggleWalk());
+  $('#bWalk').addEventListener('click', () => toggleWalk()); $('#bEyes').addEventListener('click', () => toggleWalk());
+  $('#tallIn').addEventListener('input', (e) => setHeight(+e.target.value)); $('#tallIn').addEventListener('pointerup', (e) => e.target.blur());
   $('#bTop').addEventListener('click', () => { if (v3?.S.walk) toggleWalk(false); v3?.view('top'); });
   $('#bOrbit').addEventListener('click', () => { if (v3?.S.walk) toggleWalk(false); v3?.view('orbit'); });
   $('#pName').addEventListener('change', () => { const n = $('#pName').value.trim().slice(0, 80); if (n && P) { P.name = n; document.title = `${n} · House · EP Studio`; scheduleSave(); } else $('#pName').value = P?.name || ''; });
@@ -354,7 +366,8 @@ function viewMenu(anchor) {
     if (mod && k === 'x') { if (app.copy()) { e.preventDefault(); app.deleteSel(); } return; }
     if (mod && k === 's') { e.preventDefault(); saveNow().then(() => toast('Saved')); return; }
     if (mod) return;
-    if (v3?.S.walk && app.mode === '3d') { if (k === 'escape') toggleWalk(false); return; }
+    if (v3?.S.walk && app.mode === '3d') { if (k === 'escape' && !v3.locked() && performance.now() - lockOff > 300) toggleWalk(false); else if (k === 'v') setMode('2d'); return; } // 첫 Esc 는 마우스만 풀린다
+    if (k === 'e' && app.mode === '3d') { toggleWalk(true); return; }
     if (k === 'escape') { if (app.calib) { app.calib = null; $('#hintBar').textContent = HINTS[app.tool] || ''; v2.render(); } else if (app.bgMove) { app.bgMove = false; $('#hintBar').textContent = HINTS[app.tool] || ''; v2.render(); } else if (app.placing) app.place(null); else if (v2.busy()) v2.cancel(); else app.select(null); return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); app.deleteSel(); return; }
     if (k === 'r') {
