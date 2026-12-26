@@ -5,7 +5,7 @@ import { M, shade, WOOD, WALNUT, OAK, METAL, BLACK, WHITE, CHROME, metal, glass,
 import { PROPS, PROP_PARTS, PROP_CATS, bookcase, fig, curtains, framed } from './props.js';
 import { OPENINGS, buildDoor, buildWindow } from './openings.js';
 export { OPENINGS, M };
-export { FLOORS, WALLS, floorCanvasOf, floorTexture, floorBump, wallCanvasOf, wallTexture, wallBump, lawnTexture, skyTexture } from './tex.js';
+export { FLOORS, WALLS, floorCanvasOf, floorTexture, floorBump, wallCanvasOf, wallTexture, wallBump, lawnTexture, skyTexture, onTexture, prefetch, prefetchView } from './tex.js';
 
 /* ---------- 가구 모델 ---------- */
 // P(부분, 기본색) = 그 부분 색(사용자가 바꿨으면 그 색). 고르지 않은 부분은 기본색

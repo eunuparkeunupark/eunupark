@@ -132,7 +132,9 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
   { const ctx = await browser.newContext({ viewport: { width: 900, height: 520 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
     // 144Hz 모니터 흉내: 콜백마다 시각이 1/144초씩 간다(실제 그리기 속도와 상관없이 셀 수 있게)
     await ctx.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); let t = 0, n = 0; window.__ticks = () => n; raf(function f() { t += 1000 / 144; n++; raf(f); }); window.requestAnimationFrame = (cb) => raf(() => cb(t)); });
-    await page.goto(base + '/house/'); await page.waitForTimeout(2500); await page.click('[data-new="room"]'); await page.waitForTimeout(800); await page.click('#bMode'); await page.waitForFunction(() => window.__house.v3);
+    await page.goto(base + '/house/'); await page.waitForTimeout(2500); await page.click('[data-new="room"]');
+    // 2D 를 보는 동안 3D 를 뒤에서 만들어 한 장 그려 두고(무늬는 Worker 가), 누르면 바로 3D
+    await page.waitForFunction(() => window.__house.v3?.ready && window.__house.v3.stats.frames, null, { timeout: 30000 }); const pre = await page.evaluate(() => ({ mode: window.__house.app.mode, run: window.__house.v3.running })); await page.click('#bMode'); await page.waitForFunction(() => window.__house.v3.stats.frames > 1);
     const st = () => page.evaluate(() => ({ ...window.__house.v3.stats, n: window.__ticks(), run: window.__house.v3.running, w: document.querySelector('#v3d canvas').width }));
     const rest = async () => { let a = await st(); for (let i = 0; i < 20; i++) { await page.waitForTimeout(700); const b = await st(); if (!b.run && b.frames === a.frames) return b; a = b; } return { ...a, stuck: true }; };
     const did = async (f, arg) => { const a = await rest(); await f(arg); const b = await rest(); return [b.frames - a.frames, b.shadows - a.shadows, !!b.stuck]; };
@@ -145,10 +147,10 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await hide(true); const h0 = await st(); await page.waitForTimeout(1000); await page.evaluate(() => window.__house.v3.setHeight(150)); const h1 = await st(); await page.keyboard.up('ArrowLeft'); const shown = await did(() => hide(false)); const eyes = await did(() => page.waitForTimeout(1200));
     const w1 = (await st()).w; await page.click('#bView'); const opts = await page.$$eval('.pop.menu button', (x) => x.map((e) => e.textContent.replace('✓', '')).filter((q) => q.startsWith('3D'))); await page.click('.pop.menu button:has-text("1.5×")'); const w15 = (await rest()).w, saved = await page.evaluate(() => localStorage.getItem('ephouse-ratio3d'));
     await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__house.v3.cam.fov === 45); await page.click('#bMode'); const d0 = await st(); await page.evaluate(() => window.__house.v3.select(null)); await page.waitForTimeout(500); const d1 = await st();
-    rec('S9 House 3D 는 필요할 때만 그림: 가만히 있으면 0번, 고르기·편집·벽·창 크기·끌기 때 그리고 멈춤, 그림자는 편집·벽 때만, 144Hz 에서도 60번 이하, 숨긴 탭·2D 에서 멈춤, 선명도 1·1.5·2',
-      idle[0] === 0 && eyes[0] === 0 && sel[0] >= 1 && sel[1] === 0 && edit[0] >= 1 && edit[1] >= 1 && wallB[0] >= 1 && wallB[1] >= 1 && size[0] >= 1 && size[1] === 0 && turn[0] > 5 && ![idle, sel, edit, wallB, size, turn, shown, eyes].some((x) => x[2])
+    rec('S9 House 3D 는 필요할 때만 그림: 가만히 있으면 0번, 고르기·편집·벽·창 크기·끌기 때 그리고 멈춤, 그림자는 편집·벽 때만, 144Hz 에서도 60번 이하, 숨긴 탭·2D 에서 멈춤, 선명도 1·1.5·2. 2D 에서 미리 준비해 둠',
+      pre.mode === '2d' && !pre.run && idle[0] === 0 && eyes[0] === 0 && sel[0] >= 1 && sel[1] === 0 && edit[0] >= 1 && edit[1] >= 1 && wallB[0] >= 1 && wallB[1] >= 1 && size[0] >= 1 && size[1] === 0 && turn[0] > 5 && ![idle, sel, edit, wallB, size, turn, shown, eyes].some((x) => x[2])
       && rate > 50 && rate <= 61 && !h0.run && !h1.run && h1.frames === h0.frames && shown[0] >= 1 && opts.length === 3 && Math.abs(w15 / w1 - 1.5) < 0.01 && saved === '1.5' && !d1.run && d1.frames === d0.frames && !errors.length,
-      { idle, sel, edit, wallB, size, turn, rate, h0, h1, shown, eyes, w1, w15, saved, opts, d0, d1, errors }); await ctx.close(); }
+      { pre, idle, sel, edit, wallB, size, turn, rate, h0, h1, shown, eyes, w1, w15, saved, opts, d0, d1, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

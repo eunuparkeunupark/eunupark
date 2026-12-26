@@ -1,7 +1,7 @@
 // House — 홈 / 편집기, 저장(계정 Firestore 또는 이 브라우저), 되돌리기, 단축키
 import { $, $$, esc, uid, ymd, clone, toast, isTyping, UNITS, fmtA } from './util.js';
-import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms, roomArea, roomSides } from './plan.js';
-import { ITEMS, OPENINGS, restZ, ridersOf } from './catalog.js';
+import { emptyPlan, fixPlan, template, deleteWall, deleteRoom, wallAt, clampOpen, syncRooms, roomArea, roomSides, finishOf } from './plan.js';
+import { ITEMS, OPENINGS, restZ, ridersOf, prefetch, prefetchView } from './catalog.js';
 import { createView2D } from './view2d.js';
 import { createPanels, IC } from './panel.js';
 import { loadImage, shrink, readImage, toPlan } from './ai.js';
@@ -81,7 +81,7 @@ let rebuild3 = 0;
 function refresh(live) {
   v2.render(); updInfo();
   if (!live) { panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall' || app.tool === 'dim') panels.renderLeft(); }
-  if (app.mode === '3d') { cancelAnimationFrame(rebuild3); rebuild3 = requestAnimationFrame(() => v3.build(app.plan)); } else v3dDirty = true;
+  if (app.mode === '3d') { cancelAnimationFrame(rebuild3); rebuild3 = requestAnimationFrame(() => v3.build(app.plan)); } else { v3dDirty = true; fetchTex(); }
 }
 let v3dDirty = true;
 app.live = () => { if (app.sel) panels.renderRight(); };
@@ -124,19 +124,31 @@ function setHeight(cm) {
   app.height = Math.min(210, Math.max(100, Math.round(cm / 5) * 5)); $('#tallIn').value = app.height; v3?.setHeight(app.height);
   const inch = Math.round(app.height / 2.54); $('#tallV').textContent = UNITS.u === 'ft' ? `${Math.floor(inch / 12)}′${inch % 12}″` : app.height; $('#tallU').textContent = UNITS.u === 'ft' ? '' : 'cm';
 }
-const hint3d = () => { $('#hintBar').textContent = !v3?.S.walk ? 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select' : v3.touching() ? 'Drag on the left to walk · drag on the right to look around' : 'W A S D to walk · right-drag or drag to look · scroll for height · Esc to go back to Sky'; };
+const hint3d = () => { $('#hintBar').textContent = !v3?.ready ? 'Getting 3D ready…' : !v3.S.walk ? 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select' : v3.touching() ? 'Drag on the left to walk · drag on the right to look around' : 'W A S D to walk · right-drag or drag to look · scroll for height · Esc to go back to Sky'; };
 const HINTS = { dim: 'Drag to measure · Shift 15° steps · Alt no snapping', item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
 
 /* ================= 2D / 3D ================= */
-let view3dMod = null;
+let making = null;
+const ensure3d = () => making ||= import('./view3d.js').then((m) => {
+  v3 = m.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, ratio: app.ratio3d }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; return v3;
+}).catch((e) => { making = null; throw e; });
+// 3D 를 누르면 바로 뜨게: 도면에 쓰인 무늬는 열자마자 Worker 가 그리고, 화면이 한가해지면 3D 를 뒤에서 한 번 만들어 둔다
+const fetchTex = () => prefetch(new Set(app.plan.rooms.map((r) => r.floor)), new Set(app.plan.walls.flatMap((w) => [finishOf(w, 'sl').f, finishOf(w, 'sr').f])));
+const whenIdle = (f, ms) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, 300));
+function warm3d() {
+  whenIdle(async () => {
+    if (!P || app.mode === '3d') return; await ensure3d(); if (!P || app.mode === '3d') return;
+    if (v3dDirty) { v3.build(app.plan); v3dDirty = false; } await v3.warm(); prefetchView();
+  }, 1500);
+}
 async function setMode(m) {
   if (m === app.mode && (m === '2d' || v3)) return;
   app.mode = m; $('#stage').dataset.mode = m; $('#editor').dataset.mode = m; updViewBtns(); updZoom();
   if (m === '3d') {
-    if (!v3) { if (!view3dMod) view3dMod = await import('./view3d.js'); v3 = view3dMod.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, ratio: app.ratio3d }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; }
+    await ensure3d();
     if (app.mode !== '3d') return;
     if (v3dDirty) { v3.build(app.plan); v3dDirty = false; }
-    v3.select(app.sel); v3.show(true); app.place(null); v2.cancel(); hint3d();
+    v3.select(app.sel); v3.show(true); app.place(null); v2.cancel(); hint3d(); if (!v3.ready) v3.warm().then(() => { if (app.mode === '3d') hint3d(); });
   } else { v3?.show(false); if (v3?.S.walk) toggleWalk(false, true); v2.render(); $('#hintBar').textContent = HINTS[app.tool] || ''; }
 }
 // Sky(밖에서 돌려 보기) ↔ Eyes(집 안 1인칭)
@@ -197,7 +209,7 @@ function openProject(id) {
   P = { ...p }; app.plan = fixPlan(clone(p.plan)); syncRooms(app.plan); app.sel = null; app.placing = null; app.bgMove = false; app.calib = null; setBg(p.bg);
   $('#home').hidden = true; $('#editor').hidden = false; $('#pName').value = p.name; document.title = `${p.name} · House · EP Studio`;
   histReset(); updInfo(); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser'); updTools(); panels.renderLeft(); panels.renderRight(); $('#hintBar').textContent = HINTS[app.tool];
-  requestAnimationFrame(() => { v2.fit(); v3dDirty = true; if (app.mode === '3d') { app.mode = '2d'; setMode('3d'); } });
+  requestAnimationFrame(() => { v2.fit(); v3dDirty = true; fetchTex(); if (app.mode === '3d') { app.mode = '2d'; setMode('3d'); } else warm3d(); });
   if (!p.thumb) scheduleSave(); // 새 도면은 열린 뒤 썸네일을 한 번 만든다
 }
 function closeEditor() { if (saveT) saveNow().then(renderHome); P = null; if (app.mode === '3d') setMode('2d'); $('#editor').hidden = true; $('#home').hidden = false; document.title = 'House · EP Studio'; renderHome(); }
@@ -208,7 +220,7 @@ function download(url, name) { const a = document.createElement('a'); a.href = u
 const fname = () => (P?.name || 'house').replace(/[\\/:*?"<>|]/g, '_');
 app.action = async (act) => {
   if (act === 'png2d') { const c = v2.snapshot(2400); c.toBlob((b) => { const u = URL.createObjectURL(b); download(u, fname() + ' plan.png'); setTimeout(() => URL.revokeObjectURL(u), 4000); }); }
-  if (act === 'png3d') { if (app.mode !== '3d') await setMode('3d'); requestAnimationFrame(() => download(v3.shot(), fname() + ' 3D.png')); }
+  if (act === 'png3d') { if (app.mode !== '3d') await setMode('3d'); requestAnimationFrame(async () => download(await v3.shot(), fname() + ' 3D.png')); }
   if (act === 'json') { const b = new Blob([JSON.stringify({ app: 'ep-house', v: 1, name: P.name, plan: app.plan }, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(b); download(u, fname() + '.ephouse'); setTimeout(() => URL.revokeObjectURL(u), 4000); }
   if (act === 'import') $('#fileIn').click();
   if (act === 'ai') openAI();

@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { RoomEnvironment } from '../vendor/RoomEnvironment.js';
 import { wallGeo, opensOf, openPos, finishOf, sideRoom } from './plan.js';
-import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, WALLS, OPENINGS, ITEMS, wallTexture, wallBump, lawnTexture, skyTexture, M } from './catalog.js';
+import { buildItem, buildOpening, floorTexture, floorBump, FLOORS, WALLS, OPENINGS, ITEMS, wallTexture, wallBump, lawnTexture, skyTexture, onTexture, M } from './catalog.js';
 import { rb, fuse } from './kit.js';
 import { area, centroid, cross, inPoly, segDist, sub } from './util.js';
 
@@ -19,7 +19,8 @@ export function createView3D(host, { onPick, onHeight, ratio = 1 } = {}) {
   R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
   let post = null, ao = true, slow = 0;
-  if (hq) import('./post.js').then((m) => { post = m.createPost(R, scene, cam); if (S.walk && !tween) indoor(1); invalidate(); }).catch((e) => console.warn('post', e));
+  const postP = hq ? import('./post.js').then((m) => { post = m.createPost(R, scene, cam); if (S.walk && !tween) indoor(1); }).catch((e) => console.warn('post', e)) : Promise.resolve();
+  onTexture((t) => { R.initTexture(t); invalidate(); }); // 뒤에서 그린 큰 무늬로 바뀜
   const stats = { frames: 0, shadows: 0 }; // 지금까지 그린 횟수(브라우저 테스트·확인용)
   const draw = () => { stats.frames++; if (R.shadowMap.needsUpdate) stats.shadows++; if (post) post.render(ao); else R.render(scene, cam); };
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; // 해나 물건이 바뀔 때만 다시(invalidate(true))
@@ -127,8 +128,9 @@ export function createView3D(host, { onPick, onHeight, ratio = 1 } = {}) {
   const floorMats = new Map();
   function floorMat(id) { if (!floorMats.has(id)) { const f = FLOORS[id] || FLOORS.oak; floorMats.set(id, new THREE.MeshStandardMaterial({ map: floorTexture(id), bumpMap: floorBump(id), bumpScale: 1.4, roughness: f.rough ?? 0.6 })); } return floorMats.get(id); }
 
+  let builds = 0;
   function build(p) {
-    plan = p;
+    plan = p; builds++;
     scene.remove(root); for (const g of geos.splice(0)) g.dispose();
     root.traverse((o) => { if (o.geometry && !geos.includes(o.geometry)) o.geometry.dispose(); });
     root = new THREE.Group(); scene.add(root); walls = []; doors = [];
@@ -183,6 +185,7 @@ export function createView3D(host, { onPick, onHeight, ratio = 1 } = {}) {
   // 거울: 거울 자리에서 방을 한 번 찍어 비춘다(넷까지)
   let mirT = 0, mirLater = false; const cubes = [];
   const mirrors = (ms) => { clearTimeout(mirT); mirT = setTimeout(reflect, ms); };
+  const hasMirror = () => { let m = false; root.traverse((o) => { m ||= !!(o.isMesh && (o.material.userData.mirror || o.userData.mir)); }); return m; };
   function reflect() {
     if (!awake()) { mirLater = true; return; } // 안 보이는 동안은 미뤘다가 다시 보일 때
     mirLater = false; const sh = R.shadowMap.needsUpdate;
@@ -379,12 +382,26 @@ export function createView3D(host, { onPick, onHeight, ratio = 1 } = {}) {
   /* ---------- 그리기 ---------- */
   let on = false, raf = 0, last = 0, due = 0, run = 0, dirty = true, sized = true, busy = false;
   const seen = { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 0 }, p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(); // seen: 마지막으로 그린 카메라
-  const awake = () => on && !document.hidden;
+  let ready = false, warming = null, warmed = -1;
+  const awake = () => ready && on && !document.hidden;
+  // 준비: 셰이더를 뒤에서 컴파일하고(화면이 멈추지 않게) 텍스처·모양을 GPU 에 올려 한 장 그려 둔다. 2D 를 보는 동안 미리 불러 두면 3D 가 바로 뜬다
+  const compile = async (rt) => { const old = R.getRenderTarget(); R.setRenderTarget(rt); const p = R.compileAsync(scene, cam); R.setRenderTarget(old); await p; };
+  function warm() {
+    if (warming && warmed === builds) return warming; warmed = builds;
+    return warming = (async () => {
+      try {
+        await postP; const rt = new THREE.WebGLRenderTarget(1, 1); // 버퍼에 그릴 때와 화면에 바로 그릴 때 셰이더가 다르다(톤매핑·색 공간)
+        if (post) await compile(rt); else { await compile(null); if (hasMirror()) await compile(rt); }
+        rt.dispose();
+      } catch (e) { console.warn('warm', e); }
+      ready = true; if (on) wake(); else if (!document.hidden) { size(); cutaway(); draw(); }
+    })();
+  }
   function kick() { if (!raf && !busy && awake()) raf = requestAnimationFrame(tick); } // 멈춰 있으면 깨운다(달라진 게 없으면 그리지 않고 다시 잔다)
   function invalidate(shadow) { dirty = true; if (shadow) R.shadowMap.needsUpdate = true; kick(); }
   function sleep() { cancelAnimationFrame(raf); raf = run = 0; keys.clear(); touches.clear(); stick.x = stick.y = 0; }
   function wake() { if (!awake()) return; invalidate(); if (mirLater) mirrors(100); }
-  function size() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; sized = false; R.setPixelRatio(ratio > 1 ? ratio : Math.min(1, devicePixelRatio)); R.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  function size() { const el = host.clientWidth ? host : host.parentElement, w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; sized = false; R.setPixelRatio(ratio > 1 ? ratio : Math.min(1, devicePixelRatio)); R.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   new ResizeObserver(() => { sized = true; invalidate(); }).observe(host); // 크기는 그리기 직전에 바꾼다(캔버스가 비어 깜빡이지 않게)
   ctl.addEventListener('change', () => kick());
   document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
@@ -410,14 +427,14 @@ export function createView3D(host, { onPick, onHeight, ratio = 1 } = {}) {
     if (live || dirty) raf = requestAnimationFrame(tick); else run = 0;
   }
   return {
-    S, cam, build, frame, walk, put(x, z, y) { me.x = x; me.z = z; yaw = y; pitch = 0; kick(); }, stats, get running() { return !!raf; }, // put·stats·running: 브라우저 테스트용
+    S, cam, build, frame, walk, put(x, z, y) { me.x = x; me.z = z; yaw = y; pitch = 0; kick(); }, stats, get ready() { return ready; }, get running() { return !!raf; }, // put·stats·running: 브라우저 테스트용
     setHeight(cm) { S.height = cm; if (S.walk) { solids = solidsOf(plan); if (tween) tween.p1.y = eyeOf(cm); kick(); } }, touching: () => touch,
-    show(v) { on = v; if (v) { sized = true; wake(); } else sleep(); },
+    warm, show(v) { on = v; if (v) { sized = true; if (!ready) warm(); wake(); } else sleep(); },
     setRatio(v) { ratio = v; sized = true; invalidate(); }, // 선명도: 1 · 1.5 · 2
     setWalls(v) { S.wallsOn = v; kick(); },
     select(sel) { S.sel = sel; markSel(); invalidate(); },
-    shot() { // 저장하는 그림은 화면 설정과 상관없이 2배로 또렷하게
-      const k = ratio; ratio = 2; size(); draw(); const url = R.domElement.toDataURL('image/png'); ratio = k; size(); draw(); return url;
+    async shot() { // 저장하는 그림은 화면 설정과 상관없이 2배로 또렷하게
+      await warm(); const k = ratio; ratio = 2; size(); draw(); const url = R.domElement.toDataURL('image/png'); ratio = k; size(); draw(); return url;
     },
     view(kind) { // 위·앞·옆에서 보기
       walk(false, true); endTween(); const d = radius * 1.9 + 2; ctl.target.copy(centre).setY(0.6);
