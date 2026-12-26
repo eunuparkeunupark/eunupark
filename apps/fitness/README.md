@@ -22,6 +22,9 @@ fitness.eunupark.com — 목표(Goal)와 하루 운동 시간에 맞춰 주간 �
 - **근육 표시**: 그림의 팔다리·몸통에 근육 조각(`lens`·`armMus`·`legMus`, 몸통은 몸통 좌표 다각형, 앞모습은 `buildFront` 안)을 그려 그 운동의 주동근은 진한 빨강(`HIT`), 보조근은 옅은 빨강(`HIT2`), 먼 쪽 팔다리는 더 옅게, 안 쓰는 근육은 가까운 쪽에 옅은 회색 윤곽만. 근육 정보는 index.html 이 `setFigMuscles(id → [주동근, 보조근])` 로 넘김(`exercises.json` 의 3·4번째 칸, 이름은 lats·chest·shoulders·traps·biceps·triceps·forearms·abs·obliques·lowerback·glutes·quads·hamstrings·calves).
 - 휴대폰(640px 이하): Edit workout 을 열면 설정 → Goals·Level·Build → 보드 순(`section{display:contents}` + order), Build 버튼은 아래에 붙음(sticky). 보드는 위 요일 탭(A·B·C + 분, 끈적) + 하루씩 옆으로 넘기는 칸(scroll-snap), 창은 아래에서 올라오는 시트, 누르는 곳 44px 이상, 입력 16px. 900px 이하에서는 제안 그림이 나란히.
 
+- **오늘의 운동·연속 기록**: 헤더 프로필 왼쪽 불 아이콘 + 연속 일수(`#streak`, 오늘 했으면 채운 주황 불, 아직이면 테두리 불, 0 이면 회색). 맨 아래 검정 Start 바(`#startBar`, 플랜이 있을 때만, 휴대폰에서 Edit workout 을 열면 숨김)에 오늘 할 날. 상태는 플랜의 `run`(`{next, last, lastIdx, streak}`, 날짜는 기기 시간 `YYYY-MM-DD`): 처음 Start = A, 끝까지 하면(모든 세트 Set done) 다음 날은 B, 하루를 건너뛰거나 중간에 끝내면 `next` 는 그대로(다음에 또 B)이고 연속 기록은 끊김(`streakNow` = last 가 오늘·어제일 때만). 같은 날 다시 해도 한 번. 보드에서 오늘 날은 주황 글자 + TODAY.
+- **운동 화면**(`#run`): 빨간 배경, 왼쪽(휴대폰은 위) 앞 카메라(좌우 반전) + 캔버스에 하늘색 관절 점·선(MediaPipe Pose Landmarker lite, VIDEO 모드, jsdelivr `tasks-vision@1.3.0` 를 Start 때 받음, 코·어깨·팔꿈치·손목·손끝·엉덩이·무릎·발목·발끝만 `KP`·`BONES`), 오른쪽 해야 할 운동(진행 막대·움직이는 그림·반복/무게·Set N of M·Set done → 60초 쉬기(+15s·Skip)). 카메라를 못 써도 운동은 됨. 끝나면 불 + 연속 일수, × / Esc 는 확인 후 끝냄(기록 안 됨).
+
 ## Vercel 환경변수
 | 이름 | 필수 | 설명 |
 |---|---|---|
