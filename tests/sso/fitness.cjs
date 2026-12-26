@@ -185,6 +185,22 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     rec('F14 코드 플래너: 운동 156개 모두 그림·움직이는 그림·반복 범위, 어깨·승모·등·복근 목표 → 레터럴 레이즈 2일 이상·턱걸이류·로우, 하루 60분 안, 가진 기구·덤벨 무게만, 빈칸 없음·핵심 운동 빠짐없음, 300ms 안, 맨몸만이어도 다 채움, 나쁜 플랜엔 점수를 올리는 제안',
       Object.keys(await page.evaluate(() => EX)).length === 156 && !r.noPose.length && !r.noReps.length && !r.frames.length && r.latDays >= 2 && r.vp && r.row && r.within && r.gearOk && r.full && !r.missing && r.ms < 300 && r.bwFull && r.kgOk && r.sugg > 0 && r.better && !errors.length, { ...r, errors });
     await ctx.close(); }
+  // 움직이는 그림: 근육 색, 기구는 제자리, 바닥 짚은 손은 그대로, 아놀드 프레스 덤벨이 처음부터 있음
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8778/'); await page.waitForTimeout(2000);
+    const r = await page.evaluate(() => {
+      const hit = (svg, c) => (svg.match(new RegExp('fill="' + c + '"', 'g')) || []).length;
+      const curl = exerciseSVG('db_curl');
+      // 벤치(다리 두 개 + 상판 rect) 화면 자리가 프레임마다 같은가(1px 안)
+      const box = document.createElement('div'); box.style.width = '320px'; document.body.appendChild(box);
+      const bench = (t) => { box.innerHTML = exerciseFrame('bulgarian_split', t); return [...box.querySelectorAll('rect')].slice(0, 3).map((e) => { const q = e.getBoundingClientRect(); return [q.x, q.y, q.width, q.height]; }).flat(); };
+      const b0 = bench(0), benchSame = [0.3, 0.6, 1].every((t) => bench(t).every((v, i) => Math.abs(v - b0[i]) < 1));
+      const arnold = (exerciseFrame('arnold_press', 0).match(/fill="#2b2b30"/g) || []).length;
+      return { primary: hit(curl, '#ec5a3c') > 0, second: hit(curl, '#f7b6a2') > 0, benchSame, arnold };
+    });
+    rec('F17 그림에 쓰이는 근육 색(주동근 진한 빨강·보조근 옅은 빨강), 움직일 때 불가리안 스플릿 스쿼트 벤치는 제자리, 아놀드 프레스는 시작부터 덤벨',
+      r.primary && r.second && r.benchSame && r.arnold >= 4 && !errors.length, { ...r, errors });
+    await ctx.close(); }
   // AI 가 실패해도 플랜, 마우스를 대면 그림이 움직이고 떼면 원래대로, 머신 칸 All/None
   { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, apiFail: true });
     await page.goto(base + '/'); await page.waitForTimeout(3000);

@@ -48,7 +48,35 @@
   // 바벨(옆에서 보면 원판): 원판 + 가운데 축
   const barbellEnd = (c) => [disc(c, 74), disc(c, 15, '#9a9aa2')];
 
-  function build(pose) {
+  // ---------- 근육(어디가 쓰이는지) ----------
+  // mus = {근육 이름: 1 주동근 | 2 보조근}. 쓰이는 근육은 빨강(주동)·옅은 빨강(보조)으로 칠하고, 안 쓰이는 근육은 가까운 쪽에 옅은 회색 윤곽만.
+  const HIT = '#ec5a3c', HIT2 = '#f7b6a2', HIT_F = '#f0a593', HIT2_F = '#f6d6cc', MLINE = '#cfcfd6';
+  const muscle = (pts, lv, far) => ({ t: 'm', pts, lv, far });
+  // 팔다리 한 마디(a→b, 굵기 r0→r1) 위의 근육 덩이: side 1 = 앞(굽히는 쪽), -1 = 뒤, 0 = 가운데 양쪽. f0..f1 = 마디 길이 비율.
+  function lens(a, b, r0, r1, side, f0, f1, inner, outer) {
+    const v = sub(b, a), l = len(v) || 1, d = [v[0] / l, v[1] / l], nm = [d[1], -d[0]], N = 9, o = [], i = [];
+    for (let j = 0; j <= N; j++) {
+      const u = j / N, f = f0 + (f1 - f0) * u, r = r0 + (r1 - r0) * Math.max(0, Math.min(1, f)), bul = Math.pow(Math.sin(Math.PI * u), 0.6), p = add(a, d, l * f);
+      if (side) { o.push(add(p, nm, side * r * (inner + (outer - inner) * bul))); if (j && j < N) i.push(add(p, nm, side * r * inner)); }
+      else { o.push(add(p, nm, r * outer * bul)); if (j && j < N) i.push(add(p, nm, -r * outer * bul)); }
+    }
+    return o.concat(i.reverse());
+  }
+  const levelOf = (mus) => (k) => (mus && mus[k]) || 0;
+  // 옆모습 팔·다리 근육(앞 = 몸이 보는 쪽)
+  const armMus = (a, M, far) => [
+    muscle(lens(a.s, a.e, 36, 29, 1, 0.4, 0.95, 0.04, 0.84), M('biceps'), far),
+    muscle(lens(a.s, a.e, 36, 29, -1, 0.34, 0.93, 0.04, 0.84), M('triceps'), far),
+    muscle(lens(a.e, a.w, 28, 21, 0, 0.05, 0.66, 0, 0.8), M('forearms'), far),
+    muscle(lens(a.s, a.e, 36, 29, 0, -0.18, 0.5, 0, 0.9), M('shoulders'), far),
+  ];
+  const legMus = (g, M, far) => [
+    muscle(lens(g.hp, g.kn, 54, 38, 1, 0.14, 0.93, 0.04, 0.86), M('quads'), far),
+    muscle(lens(g.hp, g.kn, 54, 38, -1, 0.2, 0.9, 0.04, 0.84), M('hamstrings'), far),
+    muscle(lens(g.kn, g.an, 37, 25, -1, 0.04, 0.58, 0.02, 0.92), M('calves'), far),
+  ];
+
+  function build(pose, mus) {
     const L = pose.L || 0;
     const u = [sin(L), -cos(L)], f = [cos(L), sin(L)];
     const H = [0, 0];
@@ -92,9 +120,21 @@
     const hc = T(14, 408);
     const head = rrect(hc, L + (pose.tilt == null ? 6 : pose.tilt), 128, 150, 48, 'head');
 
+    // 몸통 근육(몸통 좌표: x 앞, y 위). 엉덩이는 가까운 허벅지 위에 그린다.
+    const M = levelOf(mus);
+    const tm = (pts, k) => muscle(pts.map(([x, y]) => T(x, y)), M(k), false);
+    const torsoMus = [
+      tm([[22, 294], [58, 288], [76, 262], [74, 220], [50, 206], [22, 222], [14, 262]], 'chest'),
+      tm([[38, 188], [66, 186], [50, 134], [54, 72], [40, 10], [24, 16], [24, 80], [26, 140]], 'abs'),
+      tm([[-10, 178], [20, 174], [18, 120], [20, 44], [-4, 34], [-22, 100]], 'obliques'),
+      tm([[-24, 258], [-58, 252], [-58, 190], [-46, 118], [-26, 150], [-18, 222]], 'lats'),
+      tm([[-46, 116], [-56, 102], [-52, 52], [-38, 44], [-32, 92]], 'lowerback'),
+      tm([[-10, 322], [-36, 312], [-62, 268], [-44, 256], [-18, 282]], 'traps'),
+    ];
+    const glute = tm([[-34, 64], [-64, 58], [-74, 16], [-44, -24], [-10, -16], [-14, 30]], 'glutes');
     const body = [
-      ...legs[1].parts, ...arms[1].pre, ...arms[1].parts, ...arms[1].post,
-      neck, torso, ...legs[0].parts, head, ...arms[0].pre, ...arms[0].parts, ...arms[0].post,
+      ...legs[1].parts, ...legMus(legs[1], M, true), ...arms[1].pre, ...arms[1].parts, ...armMus(arms[1], M, true), ...arms[1].post,
+      neck, torso, ...torsoMus, ...legs[0].parts, ...legMus(legs[0], M, false), glute, head, ...arms[0].pre, ...arms[0].parts, ...armMus(arms[0], M, false), ...arms[0].post,
     ];
     const pts = [];
     const collect = (sh) => {
@@ -124,14 +164,14 @@
     pts.push([0, c.g]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     const keys = { hand: arms[0].h, elbow: arms[0].e, shoulder: S0, hip: HIP, head: hc, foot: legs[0].an, knee: legs[0].kn };
-    return { shapes: [...back, ...body, ...front], bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
+    return { shapes: [...back, ...body, ...front], back, body, front, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
   }
 
   // ---------- 앞모습(view:'front') ----------
   // 옆으로 벌리는 동작(사이드 레터럴 레이즈 등)은 앞에서 봐야 보인다. 팔·다리 인덱스 0 = 그림 오른쪽, 1 = 왼쪽.
   // 각도는 몸 바깥쪽 기준: 0 = 아래, 90 = 옆으로 수평, 180 = 위, 음수 = 몸 안쪽(가로질러). L = 몸통 기울기(+ = 그림 오른쪽으로 눕힘).
   // tf/tl: 다리·몸통이 앞뒤로 접혀 짧아 보이는 비율(스쿼트 허벅지, 푸시업 몸통). hand: 'db'(손잡이 옆으로) | 'dbe'(손잡이 앞으로, 원판 면) | 'bb' | 'bar' | 'oh'.
-  function buildFront(pose) {
+  function buildFront(pose, mus) {
     const L = pose.L || 0;
     const u = [sin(L), -cos(L)], f = [cos(L), sin(L)];
     const T = (x, y) => [f[0] * x + u[0] * y, f[1] * x + u[1] * y];
@@ -180,7 +220,28 @@
       neck = capsule([0, sy - 40], [0, sy - 10], 30, 27); hc = [0, sy + 22];
     }
     const head = rrect(hc, L + (pose.tilt || 0), 120, 146, 48, 'face');
-    const body = [...legs[1].parts, ...legs[0].parts, neck, torso, head, ...pre, ...arms[1].parts, ...arms[0].parts, ...post];
+    // 앞에서 보이는 근육: 가슴·복근·옆구리·광배 옆선·승모, 어깨·이두·삼두(안쪽 줄)·전완, 허벅지 앞·종아리 안쪽. k = 0 그림 오른쪽, 안쪽 = k ? 1 : -1
+    const M = levelOf(mus), Y = (y) => (y >= 200 ? y * tl + lift * (y - 200) / 100 : y * tl);
+    const fm = (pts, k, mir) => muscle(pts.map(([x, y]) => T(mir ? -x : x, Y(y))), M(k), false);
+    const both = (pts, k) => [fm(pts, k), fm(pts, k, true)];
+    const torsoMus = pose.noLegs ? [] : [
+      ...both([[8, 272], [56, 282], [100, 258], [100, 214], [58, 196], [10, 204]], 'chest'),
+      fm([[-30, 186], [30, 186], [34, 110], [26, 30], [0, 18], [-26, 30], [-34, 110]], 'abs'),
+      ...both([[50, 178], [84, 160], [84, 80], [72, 34], [44, 48], [42, 120]], 'obliques'),
+      ...both([[96, 232], [112, 198], [96, 128], [86, 170]], 'lats'),
+      ...both([[30, 294], [70, 288], [96, 282], [60, 272], [30, 280]], 'traps'),
+    ];
+    const fArm = (a, k) => [
+      muscle(lens(a.s, a.e, 36, 29, 0, 0.36, 0.94, 0, 0.56), M('biceps'), false),
+      muscle(lens(a.s, a.e, 36, 29, k ? 1 : -1, 0.34, 0.92, 0.5, 0.9), M('triceps'), false),
+      muscle(lens(a.e, a.w, 28, 21, 0, 0.05, 0.64, 0, 0.78), M('forearms'), false),
+      muscle(lens(a.s, a.e, 36, 29, 0, -0.18, 0.46, 0, 0.92), M('shoulders'), false),
+    ];
+    const fLeg = (g, k) => (pose.noLegs ? [] : [
+      muscle(lens(g.hp, g.kn, 54, 38, 0, 0.1, 0.92, 0, 0.66), M('quads'), false),
+      muscle(lens(g.kn, g.an, 37, 25, k ? 1 : -1, 0.05, 0.55, 0.45, 0.92), M('calves'), false),
+    ]);
+    const body = [...legs[1].parts, ...fLeg(legs[1], 1), ...legs[0].parts, ...fLeg(legs[0], 0), neck, torso, ...torsoMus, head, ...pre, ...arms[1].parts, ...fArm(arms[1], 1), ...arms[0].parts, ...fArm(arms[0], 0), ...post];
     if (pose.noLegs) { body.splice(body.indexOf(head), 1); body.push(head); }
     const pts = [];
     const collect = (sh) => {
@@ -200,7 +261,7 @@
     pts.push([0, c.g]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
     const keys = { hand: arms[0].h, elbow: arms[0].e, shoulder: arms[0].s, hip: T(0, 0), head: hc, foot: legs[0].an, knee: legs[0].kn };
-    return { shapes: [...back, ...bk, ...body, ...fr], bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
+    return { shapes: [...back, ...bk, ...body, ...fr], back: bk, body, front: fr, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
   }
 
   // 닫힌 부드러운 곡선(Catmull-Rom → 베지어)
@@ -214,6 +275,11 @@
     return d + 'Z';
   }
   function emit(sh) {
+    if (sh.t === 'm') {
+      if (!sh.lv && sh.far) return '';
+      const fill = sh.lv === 1 ? (sh.far ? HIT_F : HIT) : sh.lv === 2 ? (sh.far ? HIT2_F : HIT2) : 'none';
+      return `<path d="${smoothD(sh.pts)}" fill="${fill}" stroke="${sh.lv ? 'none' : MLINE}" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    }
     if (sh.t === 'p') return `<path d="M${sh.pts.map((p) => n1(p[0]) + ' ' + n1(p[1])).join('L')}Z" fill="${sh.fill}"/>`;
     if (sh.t === 'sp') return `<path d="${smoothD(sh.pts)}" fill="${sh.fill}"/>`;
     if (sh.t === 'c') return `<circle cx="${n1(sh.c[0])}" cy="${n1(sh.c[1])}" r="${sh.r}" fill="${sh.fill}"/>`;
@@ -402,6 +468,7 @@
     diamond_push_up: { a: { ...pushA, ua: 4, fa: 4 }, b: { ...pushB, ua: -55, fa: 55 } },
     deep_push_up: { a: { L: 64, ua: 0, fa: 0, th: -64, sh: -64, ft: 16, props: pushBars }, b: { L: 72, ua: -55, fa: 6, th: -72, sh: -72, ft: 8, props: pushBars } },
     decline_push_up: {
+      pin: ['leg0', 'leg1'],
       a: { L: 104, ua: -2, fa: -2, th: -104, sh: -104, ft: -20, props: (c) => { const y = c.footLow(0); const x = c.legs[0].an[0]; return { back: [box(x - 150, y, x + 110, c.g, 12)] }; } },
       b: { L: 108, ua: -70, fa: 45, th: -108, sh: -108, ft: -20, props: (c) => { const y = c.footLow(0); const x = c.legs[0].an[0]; return { back: [box(x - 150, y, x + 110, c.g, 12)] }; } },
     },
@@ -435,6 +502,7 @@
       b: { L: 40, ua: -40, fa: 160, ...squatB, props: (c) => ({ front: barbellEnd(c.T(-50, 286)) }) },
     },
     bulgarian_split: {
+      pin: ['leg1'],
       a: { L: 4, ua: 0, fa: 0, th: [10, -24], sh: [-4, -108], ft: [85, -100], hand: 'db', props: (c) => { const a = c.legs[1].an; return { back: bench(a[0] - 260, a[0] + 40, c.footLow(1) - 6, c.g) }; } },
       b: { L: 8, ua: 0, fa: 0, th: [84, -6], sh: [-10, -96], ft: [85, -100], hand: 'db', props: (c) => { const a = c.legs[1].an; return { back: bench(a[0] - 260, a[0] + 40, c.footLow(1) - 6, c.g) }; } },
     },
@@ -482,7 +550,7 @@
       b: F({ ua: [88, 6], hand: ['bar', null], props: (c) => ({ back: [...tower(c, -330, -c.g + 70), fcable(c, 0, [-330, c.g - 70])] }) }),
     },
     front_raise: { a: S({ ua: 4, fa: 4, hand: 'db' }), b: S({ ua: 92, fa: 92, hand: 'db' }) },
-    arnold_press: { a: F({ ua: 14, uf: 0.45, fa: 176, ...FSEAT, hand: 'oh', props: fseat(true) }), b: F({ ua: 160, fa: 172, ...FSEAT, hand: 'db', props: fseat(true) }) },
+    arnold_press: { a: F({ ua: 14, uf: 0.45, fa: 176, ...FSEAT, hand: 'db', props: fseat(true) }), b: F({ ua: 160, fa: 172, ...FSEAT, hand: 'db', props: fseat(true) }) },
     upright_row: { a: F({ ua: -6, hand: 'bb' }), b: F({ ua: 72, fa: -110, hand: 'bb' }) },
     pike_push_up: {
       a: { L: 118, ua: 22, fa: 22, th: -36, sh: -36, ft: 30 },
@@ -818,11 +886,10 @@
       + `<path d="M${n1(c[0])} ${n1(c[1])}V${n1(c[1] - r * 0.6)}M${n1(c[0])} ${n1(c[1])}L${n1(c[0] + r * 0.45)} ${n1(c[1] + r * 0.2)}M${n1(c[0] - r * 0.3)} ${n1(c[1] - r * 1.35)}H${n1(c[0] + r * 0.3)}"/></g>`;
   }
 
-  let uid = 0;
+  const buildAny = (p, mus) => (p.view === 'front' ? buildFront(p, mus) : build(p, mus));
   const VW = 320, VH = 180;
   function render(a, b, opts = {}, arrow = null) {
-    const mk = (p) => (p.view === 'front' ? buildFront(p) : build(p));
-    const A = mk(a), B = b ? mk(b) : null;
+    const A = buildAny(a, opts.mus), B = b ? buildAny(b, opts.mus) : null;
     const dims = (P) => [P.bbox[2] - P.bbox[0], P.bbox[3] - P.bbox[1]];
     const fit = (w, h) => Math.min(...[A, B].filter(Boolean).map((P) => { const [pw, ph] = dims(P); return Math.min(w / pw, h / ph); }));
     // 나란히(왼쪽 시작 → 오른쪽 끝) 또는 누운 동작처럼 넓으면 위아래로 쌓는다
@@ -863,7 +930,6 @@
   const NUMK = ['L', 'ua', 'fa', 'th', 'sh', 'ft', 'wr', 'shrug', 'air', 'tilt', 'tf', 'uf', 'ff', 'tl', 'toes'];
   const SIDE_D = { L: 0, ua: 5, fa: 5, th: 4, sh: -3, ft: 85, shrug: 0, air: 0, tilt: 6 };
   const FRONT_D = { L: 0, ua: 6, th: 4, tf: 1, uf: 1, ff: 1, tl: 1, shrug: 0, air: 0, tilt: 0, toes: 24 };
-  const mk = (p) => (p.view === 'front' ? buildFront(p) : build(p));
   // 값이 없을 때 그 자세에서 실제로 쓰이는 값(앞모습 아래팔 = 위팔 방향, 정강이 = 허벅지 × 0.2, 손목 = 아래팔)
   function eff(p, k) {
     if (p.view === 'front' && k === 'fa') { const f = two(p.fa, null), u = two(p.ua, 6); return [f[0] == null ? u[0] : f[0], f[1] == null ? u[1] : f[1]]; }
@@ -898,32 +964,144 @@
     }
     return out;
   }
-  const ANIM = {};
-  function animLayout(id) {
-    if (ANIM[id]) return ANIM[id];
+  // ---------- 손발이 닿은 곳에 그대로(IK) ----------
+  // 키 자세(a, m, b)를 '세계'(안 움직이는 점 anchor 기준)에 놓고 팔다리 끝을 비교한다.
+  //  - 발이 바닥에 있고 거의 안 움직임, 또는 몸(뿌리)은 움직이는데 끝은 그대로(푸시업 손·벤치 위 발) → 그 자리에 고정(pins)
+  //  - 발이 바닥에 있고 자리를 옮김(런지·점핑잭) → 바닥을 따라가며 살짝 들어 올려 딛기(moves)
+  //  - POSES 의 pin: ['leg1'] 처럼 직접 고정할 수도 있다(불가리안 스플릿 스쿼트 뒷발 = 벤치 위).
+  // 고정한 끝은 두 마디 IK 로 관절 각도를 다시 구한다. 끝 자세(b)도 고쳐서 정지 그림과 움직이는 그림이 같다.
+  const angOf = (v) => Math.atan2(v[0], v[1]) / RAD;
+  function ik2(R, P, l1, l2, M0) {
+    const v = sub(P, R), d = Math.max(Math.abs(l1 - l2) + 1, Math.min(l1 + l2 - 0.5, len(v) || 1));
+    const base = angOf(v), al = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))) / RAD;
+    let best = null;
+    for (const sg of [1, -1]) {
+      const t1 = base + sg * al, M = add(R, D(t1), l1), t2 = angOf(sub(P, M)), e = len(sub(M, M0));
+      if (!best || e < best.e) best = { t1, t2, e };
+    }
+    return best;
+  }
+  const setK = (q, key, k, v) => { const arr = two(q[key] == null ? eff(q, key) : q[key], 0).slice(); arr[k] = v; q[key] = arr; };
+  function reach(q, B, limb, k, T) {
+    const front = q.view === 'front', L = q.L || 0, sx = k ? -1 : 1;
+    const toPose = (t) => (front ? sx * (t - L) : t);
+    if (limb === 'leg') {
+      const g = B.legs[k], r = ik2(g.hp, T, front ? 178 * two(q.tf, 1)[k] : 178, 236, g.kn);
+      setK(q, 'th', k, toPose(r.t1)); setK(q, 'sh', k, toPose(r.t2));
+    } else {
+      const a = B.arms[k], r = ik2(a.s, T, front ? 150 * two(q.uf, 1)[k] : 150, front ? 142 * two(q.ff, 1)[k] : 142, a.e);
+      setK(q, 'ua', k, toPose(r.t1)); setK(q, 'fa', k, toPose(r.t2));
+    }
+  }
+  const LIMBS = [['leg', 0], ['leg', 1], ['arm', 0], ['arm', 1]];
+  const endOf = (B, limb, k) => (limb === 'leg' ? B.legs[k].an : B.arms[k].w);
+  const rootOf = (B, limb, k) => (limb === 'leg' ? B.legs[k].hp : B.arms[k].s);
+  const footLowOf = (B, k) => Math.max(...B.legs[k].foot.map((p) => p[1]));
+  function solve(q, tg, off) {
+    if (!tg.length) return q;
+    q = Object.assign({}, q);
+    for (let it = 0; it < 2; it++) {
+      const B = buildAny(q), o = off(B);
+      for (const t of tg) reach(q, B, t.limb, t.k, [t.W[0] - o[0], t.W[1] - o[1]]);
+    }
+    return q;
+  }
+  const PLAN = {};
+  function planOf(id) {
+    if (PLAN[id]) return PLAN[id];
     const p = POSES[id] || { a: ST, b: null }, arrow = ARROW[id] || {};
     // 버티기 동작은 숨 쉬듯 살짝만
     const b = p.b || Object.assign({}, p.a, { shrug: (p.a.shrug || 0) + 10 });
     const anchor = arrow.anchor || 'foot', hangs = anchor === 'hand';
-    const off = (P) => [-P.keys[anchor][0], hangs ? -P.keys[anchor][1] : -P.g];
-    const seq = p.m ? [p.a, p.m, b] : [p.a, b];
-    const at = (t) => { const x = t * (seq.length - 1), i = Math.min(seq.length - 2, Math.floor(x)); return lerpPose(seq[i], seq[i + 1], x - i); };
+    const off = (B) => [-B.keys[anchor][0], hangs ? -B.keys[anchor][1] : -B.g];
+    const raw = p.m ? [p.a, p.m, b] : [p.a, b];
+    const Bs = raw.map((q) => buildAny(q)), Os = Bs.map(off);
+    const W = (i, pt) => [pt[0] + Os[i][0], pt[1] + Os[i][1]];
+    const pins = [], moves = [];
+    // 바닥에 닿았나: 발 = 신발 맨 아래, 손 = 손 공 아래. 공중 자세(air)는 바닥에서 뗀 것으로 본다.
+    const onFloor = (i, limb, k) => !hangs && !raw[i].air && (limb === 'leg' ? footLowOf(Bs[i], k) : Bs[i].arms[k].h[1] + 25) + Os[i][1] > (limb === 'leg' ? -16 : -30);
+    for (const [limb, k] of LIMBS) {
+      const E = Bs.map((B, i) => W(i, endOf(B, limb, k))), R = Bs.map((B, i) => W(i, rootOf(B, limb, k)));
+      const dE = Math.max(...E.map((e) => len(sub(e, E[0])))), dR = Math.max(...R.map((r) => len(sub(r, R[0]))));
+      const first = onFloor(0, limb, k), all = raw.every((q, i) => onFloor(i, limb, k)), lifted = raw.some((q) => q.air);
+      if ((p.pin || []).includes(limb + k) || (first && !lifted && dE < 150) || (dE < 40 && dR > dE + 30)) pins.push({ limb, k, W: E[0] });
+      else if (all && !(p.slide || []).includes(limb + k)) moves.push({ limb, k, E });
+    }
+    const seq = raw.map((q, i) => (i ? solve(q, pins, off) : q));
+    return (PLAN[id] = { seq, pins, moves, off, still: !p.b });
+  }
+  // t(0..1) 의 자세: 키 자세 사이를 섞고, 고정한 손발은 그 자리로, 딛는 발은 바닥 위로 살짝 들어 옮긴다
+  function poseAt(id, t) {
+    const P = planOf(id), seq = P.seq, x = t * (seq.length - 1), i = Math.min(seq.length - 2, Math.floor(x)), u = x - i;
+    const tg = P.pins.slice();
+    for (const m of P.moves) {
+      const a = m.E[i], b = m.E[i + 1], lift = Math.sin(Math.PI * u) * Math.min(150, len(sub(b, a)) * 0.4);
+      tg.push({ limb: m.limb, k: m.k, W: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - lift] });
+    }
+    return solve(lerpPose(seq[i], seq[i + 1], u), tg, P.off);
+  }
+
+  // ---------- 기구는 제자리 ----------
+  // 처음(0)과 끝(1) 자세에서 세계 자리가 같은 기구(벤치·상자·의자·기둥·도르래)는 처음 그림을 그대로 쓰고,
+  // 자리가 바뀌는 것(케이블 줄·레버·패드·스미스 바)만 지금 자세에서 다시 계산한 것을 쓴다. 줄은 끝점마다 따로.
+  const sig = (sh) => (sh.pts ? sh.pts : sh.t === 'c' || sh.t === 'rr' ? [sh.c, [sh.r || 0, 0]] : sh.t === 'r' ? [[sh.x0, sh.y0], [sh.x1, sh.y1]] : sh.t === 'q' ? [sh.a, sh.m, sh.b] : sh.t === 'l' ? [sh.a, sh.b] : []);
+  function shift(sh, v) {
+    const m = (q) => [q[0] + v[0], q[1] + v[1]], o = Object.assign({}, sh);
+    if (sh.pts) o.pts = sh.pts.map(m);
+    if (sh.c) o.c = m(sh.c);
+    if (sh.a) { o.a = m(sh.a); o.b = m(sh.b); }
+    if (sh.m) o.m = m(sh.m);
+    if (sh.t === 'r') { o.x0 += v[0]; o.x1 += v[0]; o.y0 += v[1]; o.y1 += v[1]; }
+    return o;
+  }
+  const same = (A, oa, Z, oz) => { const a = sig(A), z = sig(Z); return a.length === z.length && a.length > 0 && a.every((q, i) => (A.t === 'c' || A.t === 'rr') && i === 1 ? q[0] === z[i][0] : len(sub(add(q, oa), add(z[i], oz))) < 10); };
+  function propsAt(A, B, o) {
+    const pick = (cur, R, Z) => {
+      if (R.length !== cur.length || Z.length !== cur.length) return cur;
+      return cur.map((sh, i) => {
+        const r = R[i], z = Z[i];
+        if (r.t !== sh.t || z.t !== sh.t) return sh;
+        if (sh.t === 'l') {
+          const out = Object.assign({}, sh);
+          for (const k of ['a', 'b']) if (len(sub(add(r[k], A.refO), add(z[k], A.lastO))) < 10) out[k] = sub(add(r[k], A.refO), o);
+          return out;
+        }
+        return same(r, A.refO, z, A.lastO) ? shift(r, sub(A.refO, o)) : sh;
+      });
+    };
+    return { back: pick(B.back, A.ref.back, A.last.back), front: pick(B.front, A.ref.front, A.last.front) };
+  }
+  const ANIM = {};
+  function animLayout(id) {
+    if (ANIM[id]) return ANIM[id];
+    const P = planOf(id), ref = buildAny(poseAt(id, 0)), last = buildAny(poseAt(id, 1));
     const bb = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i <= 8; i++) {
-      const P = mk(at(i / 8)), o = off(P);
-      bb[0] = Math.min(bb[0], P.bbox[0] + o[0]); bb[1] = Math.min(bb[1], P.bbox[1] + o[1]);
-      bb[2] = Math.max(bb[2], P.bbox[2] + o[0]); bb[3] = Math.max(bb[3], P.bbox[3] + o[1]);
+      const B = buildAny(poseAt(id, i / 8)), o = P.off(B);
+      bb[0] = Math.min(bb[0], B.bbox[0] + o[0]); bb[1] = Math.min(bb[1], B.bbox[1] + o[1]);
+      bb[2] = Math.max(bb[2], B.bbox[2] + o[0]); bb[3] = Math.max(bb[3], B.bbox[3] + o[1]);
     }
     const s = Math.min((VW - 40) / (bb[2] - bb[0]), (VH - 16) / (bb[3] - bb[1]));
-    return (ANIM[id] = { at, off, bb, s });
+    return (ANIM[id] = { P, ref, refO: P.off(ref), last, lastO: P.off(last), bb, s });
+  }
+  // 근육 정보: index.html 이 setFigMuscles(id → [주동근[], 보조근[]]) 로 넘긴다
+  let MUSF = null;
+  window.setFigMuscles = (f) => { MUSF = f; };
+  function musOf(id) {
+    const r = MUSF && MUSF(id);
+    if (!r) return null;
+    const m = {};
+    (r[1] || []).forEach((k) => { m[k] = 2; });
+    (r[0] || []).forEach((k) => { m[k] = 1; });
+    return m;
   }
   // t: 0 = 시작 자세, 1 = 끝 자세
-  function frameSVG(id, t) {
-    const A = animLayout(id), P = mk(A.at(t)), s = A.s, o = A.off(P), bb = A.bb;
+  function frameSVG(id, t, mus = musOf(id)) {
+    const A = animLayout(id), B = buildAny(poseAt(id, t), mus), s = A.s, o = A.P.off(B), bb = A.bb, pr = propsAt(A, B, o);
     const tx = VW / 2 - ((bb[0] + bb[2]) / 2) * s + o[0] * s, ty = VH - 8 - bb[3] * s + o[1] * s;
-    const floor = `<path d="M${n1(bb[0] - 50 - o[0])} ${n1(P.g)}H${n1(bb[2] + 50 - o[0])}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
+    const floor = `<path d="M${n1(bb[0] - 50 - o[0])} ${n1(B.g)}H${n1(bb[2] + 50 - o[0])}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
     return `<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-moving="1"><g transform="translate(${n1(tx)} ${n1(ty)}) scale(${s.toFixed(4)})">${floor}`
-      + `<g stroke="${INK}" stroke-width="${n1(1.5 / s)}" stroke-linejoin="round">${P.shapes.map(emit).join('')}</g></g></svg>`;
+      + `<g stroke="${INK}" stroke-width="${n1(1.5 / s)}" stroke-linejoin="round">${[...pr.back, ...B.body, ...pr.front].map(emit).join('')}</g></g></svg>`;
   }
   // 한 번 = 1.8초: 0.8초 동안 a→b(부드럽게), 0.25초 멈춤, 0.6초 동안 b→a, 0.15초 멈춤
   const ease = (x) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2;
@@ -937,11 +1115,12 @@
   // el 안의 그림을 움직이게 한다. 돌려주는 함수를 부르면 멈추고 원래 그림(시작 → 끝 두 자세)으로.
   window.animateFig = function (el, id) {
     if (!el || !POSES[id]) return () => {};
+    const mus = musOf(id);
     const still = el.innerHTML;
     el.classList.add('moving');
     const stop = () => { on = false; cancelAnimationFrame(raf); el.classList.remove('moving'); el.innerHTML = still; };
     let on = true, raf = 0, last = -1;
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerHTML = frameSVG(id, 1); return stop; }
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerHTML = frameSVG(id, 1, mus); return stop; }
     const t0 = performance.now();
     const loop = (now) => {
       if (!on) return;
@@ -949,16 +1128,18 @@
       raf = requestAnimationFrame(loop);
       if (now - last < 30) return;
       last = now;
-      el.innerHTML = frameSVG(id, phase((now - t0) / 1000));
+      el.innerHTML = frameSVG(id, phase((now - t0) / 1000), mus);
     };
     raf = requestAnimationFrame(loop);
     return stop;
   };
   window.exerciseFrame = frameSVG;
 
-  window.exerciseSVG = function (id, opts) {
-    const p = POSES[id];
-    return p ? render(p.a, p.b, opts, ARROW[id]) : render(ST, null, opts);
+  window.exerciseSVG = function (id, opts = {}) {
+    const p = POSES[id], o = Object.assign({}, opts, { mus: opts.faded ? null : musOf(id) });
+    if (!p) return render(ST, null, o);
+    const seq = planOf(id).seq;
+    return render(seq[0], p.b ? seq[seq.length - 1] : null, o, ARROW[id]);
   };
   window.exercisePoseIds = Object.keys(POSES);
 })();

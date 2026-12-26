@@ -893,6 +893,7 @@ $("edSave").onclick=()=>{
 (async()=>{
   try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
   RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
+  window.setFigMuscles?.(id=>EX[id]&&[EX[id].p,EX[id].s]);
   wkOpen=!filled(); setBusy(false); render();
   STORE = await window.__fitAuth;
   if(STORE){
