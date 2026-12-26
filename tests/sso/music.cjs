@@ -1,7 +1,8 @@
-// EP Music SSO + Firestore(music_users/{uid}/projects) + 공통 셸 브라우저 테스트
+// EP Music SSO + Firestore(music_users/{uid}/projects) + 공통 셸 브라우저 테스트 + Cloud(zip 올리기·분류)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const cloud = require('./cloud-fake.cjs');
 const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs');
 const origin = 'http://studio.eunupark.com:8776', base = origin + '/music';
 const FAKE = {
@@ -11,8 +12,9 @@ const FAKE = {
     const saved=(()=>{try{return JSON.parse(localStorage.getItem('__fakeuser')||'null')}catch{return null}})();
     const auth={currentUser:saved, authStateReady: async()=>{}};
     const persist=()=>{try{auth.currentUser?localStorage.setItem('__fakeuser',JSON.stringify(auth.currentUser)):localStorage.removeItem('__fakeuser')}catch{}};
+    const tok=()=>{if(auth.currentUser)Object.defineProperty(auth.currentUser,'getIdToken',{value:async()=>'u1:me@x.com',configurable:true})};tok();
     export const getAuth=()=>auth;
-    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser={uid:'u1',displayName:null,email:null,photoURL:null};persist();return{}};
+    export const signInWithCustomToken=async(a,t)=>{st().calls.push('customToken:'+t);auth.currentUser={uid:'u1',displayName:null,email:null,photoURL:null};tok();persist();return{}};
     export const signOut=async()=>{st().calls.push('signOut');auth.currentUser=null;persist()};`,
   'firebase-firestore.js': `
     const st=()=>(window.__fb=window.__fb||{calls:[],writes:[],reads:[]});
@@ -24,11 +26,15 @@ const FAKE = {
     export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};
     export const deleteDoc=async(r)=>{st().writes.push('delete:'+r.path)};`,
 };
-async function setup(ctx, { session, authDown }) {
+async function setup(ctx, { session, authDown, email = 'me@x.com' }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
+    if (u.hostname === 'studio.eunupark.com' && u.pathname === '/api/cloud') {
+      const q = r.request(), h = q.headers(); h.authorization = String(h.authorization).replace('me@x.com', email);
+      return cloud.call({ method: q.method(), url: u.href, headers: h, body: q.postDataBuffer() || undefined }).then((o) => r.fulfill(o));
+    }
     if (['studio.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
     if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
     if (u.hostname === 'auth.eunupark.com') {
@@ -92,6 +98,48 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.goto('http://127.0.0.1:8776/music/'); await page.waitForTimeout(2500);
     const local = await page.evaluate(async () => { document.querySelector('#newRow [data-new="preset2"]').click(); await new Promise((r) => setTimeout(r, 500)); return JSON.parse(localStorage.getItem('epmusic-projects') || '[]').map((p) => p.name + '@' + p.bpm); });
     rec('E6 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 이 브라우저 저장', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local.includes('Preset 2@124'), { reqs, errors, local }); await ctx.close(); }
+  { // Cloud: zip 을 끌어 넣으면 이름대로 분류되고, 소리가 그대로 돌아오고, 다시 넣으면 겹치지 않음
+    const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    const wav = (hz, sec = 0.1) => { const n = Math.round(8000 * sec), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(9000 * Math.sin((i * hz * 6.28) / 8000) + Math.random() * 9000), 44 + i * 2); return b; };
+    const src = { 'KICK/KICK - ONE [A].wav': wav(60), 'KICK/KICK - TWO [A].wav': wav(70), 'HI HAT/HI HAT - THREE [A].wav': wav(3000), 'FX/FX - LONG [A].wav': wav(200, 400), 'MIDIS/(MELODY) FOUR [A].mid': Buffer.from('MThd'), 'KICK.nfo': Buffer.from('x') };
+    const zlib = require('zlib'), loc = [], cen = []; let at = 0;
+    for (const [name, data] of Object.entries(src)) {
+      const nm = Buffer.from(name), z = zlib.deflateRawSync(data), h = Buffer.alloc(30), c = Buffer.alloc(46);
+      h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(8, 8); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(nm.length, 26);
+      c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nm.length, 28); c.writeUInt32LE(at, 42);
+      loc.push(h, nm, z); cen.push(c, nm); at += 30 + nm.length + z.length;
+    }
+    const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(6, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+    const kit = { name: 'kit.zip', mimeType: 'application/zip', buffer: Buffer.concat([...loc, cd, e]) }, loose = { name: 'Zay 808 - C.wav', mimeType: 'audio/wav', buffer: wav(50) };
+    const view = () => page.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-ft]')].map((x) => x.textContent), cats: [...document.querySelectorAll('[data-fc]')].map((x) => x.textContent), on: document.querySelector('[data-fc].on')?.textContent, names: [...document.querySelectorAll('#fp .ft .nm')].map((x) => x.textContent) }));
+    const idle = () => page.waitForFunction(() => !document.querySelector('#fpUp') && document.querySelector('#fp .ft'), null, { timeout: 20000 });
+    await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]');
+    await page.click('[data-ft="cloud"]'); await page.waitForTimeout(300);
+    let miss = 2; cloud.opts.failPut = (path) => /\/1$/.test(path) && miss-- > 0; // 조각 하나가 두 번 실패해도 이어 감
+    await page.setInputFiles('#addIn', [kit, loose]); await page.waitForSelector('#fpUp'); await idle(); cloud.opts.failPut = () => false;
+    const all = await view();
+    rec('E7 Cloud 탭(Library 없음)에 zip 을 넣으면 소리·MIDI 만 올라가고, 기본은 All', all.tabs.includes('Cloud') && !all.tabs.includes('Library') && all.on === 'All' && all.names.length === 6 && all.cats.join() === 'All,Kick,808,Hi Hat,FX,MIDI' && miss < 0, { all, miss });
+    await page.click('[data-fc="Kick"]'); const kick = await view(); await page.click('[data-fc="808"]'); const b808 = await view();
+    rec('E7b 분류를 고르면 그 종류만(이름 앞의 종류는 빼고)', kick.names.join() === 'ONE [A].wav,TWO [A].wav' && b808.names.join() === 'Zay 808 - C.wav', { kick, b808 });
+    const same = await page.evaluate(async () => { const out = {}; for (const f of CLOUD.files) { const h = await crypto_sha(await (await cloudFile(f)).arrayBuffer()); out[f.n] = h; } return out; function crypto_sha(b) { let x = 0; for (const v of new Uint8Array(b)) x = (x * 31 + v) >>> 0; return b.byteLength + ':' + x; } });
+    const sum = (b) => { let x = 0; for (const v of b) x = (x * 31 + v) >>> 0; return b.length + ':' + x; };
+    rec('E7c 내려받은 파일이 원본과 같은 바이트(조각 둘에 걸친 파일 포함)', Object.entries(src).filter(([n]) => !/nfo/.test(n)).every(([n, b]) => same[n.split('/').pop()] === sum(b)) && same[loose.name] === sum(loose.buffer) && [...cloud.mem.keys()].some((k) => /\/1$/.test(k)), { same });
+    await page.click('[data-fc="All"]'); const before = [...cloud.mem.keys()].length;
+    await page.setInputFiles('#addIn', [kit]); await page.waitForTimeout(800); await idle();
+    rec('E7d 같은 zip 을 다시 넣으면 새로 올리지 않음', (await view()).names.length === 6 && [...cloud.mem.keys()].length === before, {});
+    await page.dblclick('#fp .ft[data-id^="c:"] >> nth=2'); await page.waitForTimeout(1200);
+    const key = await page.evaluate(() => window.__epm.P.channels.at(-1)?.sample?.key);
+    await page.evaluate(async (k) => { await idb.del('samples', k); AU.bufs.clear(); AU.missing.clear(); }, key);
+    const back = await page.evaluate(async (k) => !!(await loadSample(k)) && !!(await idb.get('samples', k)), key);
+    rec('E7e 더블클릭하면 채널로 들어가고, 이 브라우저에 없는 소리는 Cloud 에서 다시 받음', !!key && back && !errors.length, { key, back, errors });
+    page.on('dialog', (d) => d.accept());
+    await page.click('#fp .ft >> nth=0', { button: 'right' }); await page.click('#plugMenu [data-pick="all"]'); await page.waitForTimeout(800);
+    rec('E7f 우클릭 → 같이 올린 것 모두 지우면 저장 조각까지 지워짐', [...cloud.mem.keys()].join() === 'music/u1/index.json', { keys: [...cloud.mem.keys()] });
+    await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, email: 'other@x.com' });
+    await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]'); await page.waitForTimeout(500);
+    const n = await page.evaluate(async () => { await refreshLib(); return { on: CLOUD.on, add: !!document.querySelector('#fp [data-fa="add"]') }; });
+    rec('E8 Cloud 를 쓸 수 없는 계정 → 오류 없이 이 브라우저 저장으로 동작', n.on === false && n.add && !errors.length, { n, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

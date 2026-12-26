@@ -22,7 +22,7 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 - 악기 플러그인 창도 흰 톤. 머리에 Volume 노브(채널 볼륨)와 삭제 버튼.
 - 멜로디 파일 `.epmn`(JSON `{app:'ep-music', kind:'pattern'|'melody', bpm, name, len, channels:[{name,color,tonal,vol,plugin,sample,notes}]}`): 툴바의 Copy·Download melody 버튼 → 패턴 전체 또는 지금 악기 멜로디. Copy 후 Ctrl+V 로 붙이고, 파일은 Files 패널(폴더)이나 컴퓨터에서 Piano 칸에 끌어 놓거나 더블클릭하면 불러온다. 패턴은 새 패턴으로, 멜로디는 지금 채널에 더한다. 채널은 이름·소리로 찾고 없으면 만든다.
 - 피아노롤 편집: 빈 곳 클릭=노트 추가, 빈 곳 드래그=사각형 선택(Shift 추가), 선택 노트 드래그=함께 이동/길이, Ctrl+A/C/X/V(마우스 위치 박자에 붙임)/D, Delete, ↑↓ 반음(Shift 옥타브), ←→ 한 스텝(Shift 한 박), Esc. Ctrl+휠 가로 확대, Ctrl+Shift+휠 세로(건반 높이), 플레이리스트 Ctrl+휠. 확대 값은 `epmusic-ui` 에 저장.
-- 샘플: 내장 드럼 소리는 없다. 상단 폴더 버튼으로 파일 패널(`js/files.js`)을 열어 PC 폴더(File System Access, 핸들은 IndexedDB `epmusic/handles`)나 Library(이 브라우저에 저장된 샘플)에서 파일을 채널 목록에 끌어 놓는다. 빈 곳에 놓으면 새 채널, 채널 위에 놓으면 그 채널 소리 교체, 타일 더블클릭도 새 채널. 샘플 파일은 브라우저 IndexedDB(`epmusic/samples`)에만 있고 서버에 올리지 않는다(다른 기기에서는 그 채널이 무음). 키 60(C4)이 파일 원래 음높이.
+- 샘플: 내장 드럼 소리는 없다. 상단 폴더 버튼으로 파일 패널(`js/files.js`)을 열어 PC 폴더(File System Access, 핸들은 IndexedDB `epmusic/handles`)나 Cloud(아래)에서 파일을 채널 목록에 끌어 놓는다. 빈 곳에 놓으면 새 채널, 채널 위에 놓으면 그 채널 소리 교체, 타일 더블클릭도 새 채널. 채널에 넣은 샘플은 브라우저 IndexedDB(`epmusic/samples`)에 저장되고, 다른 기기에서 열어 없으면 이름·크기가 같은 Cloud 파일을 받아 온다(Cloud 에도 없으면 그 채널은 무음). 키 60(C4)이 파일 원래 음높이.
 - 재생: Web Audio 미리 예약 스케줄러(25ms마다 120ms 앞까지). SONG = 플레이리스트, PAT = 선택한 패턴 반복.
 - 내보내기: 같은 스케줄을 `OfflineAudioContext` 로 렌더링해 16-bit WAV.
 - 아직 없음(2단계): 녹음, PC 폴더 브라우저, `.EPMS` 업로드/내보내기.
@@ -35,5 +35,10 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
   - MIDI(`js/midi.js`): `.mid` 내보내기(SMF 1, PPQ 96, 채널마다 트랙, 드럼 샘플 채널은 MIDI 채널 10, 노래는 클립을 펼침·Piano 칸 Download 메뉴의 Pattern as MIDI 는 지금 패턴), `.mid` 불러오기(Files 패널·Piano 칸 드롭·더블클릭, 트랙×채널마다 GM 프로그램에 맞는 공식 플러그인 채널 + 새 패턴), MIDI 키보드(키보드 버튼 창의 MIDI keyboard 스위치, Web MIDI, `UI.midi`, 지금 채널 연주).
   - 믹서 Master 피크 dB(1.5초 유지, 0 dB 에 닿으면 빨강, 클릭 초기화, 실제 출력 `AU.an`).
   - `?` 또는 툴바 맨 오른쪽 키보드 버튼 = 단축키 창 `#dlgHelp`.
+- Cloud(`js/cloud.js` ↔ `apps/studio/api/cloud.js`): 내 소리 파일 보관함(예전 Library 탭 자리). 샘플 팩은 저작권이 있으니 **공개 저장소에 커밋하지 않고** 비공개 Vercel Blob 에 둔다.
+  - 넣기: `+` 또는 패널에 파일·폴더·`.zip` 끌어 놓기. zip 은 풀지 않고 안의 deflate 바이트를 그대로 올린다. 소리·`.mid`·`.epmn` 만, 이름·크기가 같으면 건너뜀(끊겨도 다시 넣으면 이어 감). 타일 우클릭 = 삭제(하나 / 같이 올린 것 모두).
+  - 저장: 파일을 이어 붙여 4MB 조각으로(Blob 무료 한도가 쓰기 월 2천 번·1GB), 목록은 `music/<uid>/index.json`. 1,037개·419MB = 조각 105개.
+  - 분류: `soundCat` 이 파일 이름에서 정함(`종류 - 이름` 의 앞부분 → 이름 전체 → 폴더 이름, 마지막에 나온 종류 단어가 이김). 기본은 All. 새 단어는 `CAT_WORDS` 에 넣고 `tests/unit/cloud.test.mjs` 에 예를 추가.
+  - 허용 안 된 계정(`ALLOWED_EMAILS`)·저장소 미연결(503)·로컬에서는 이 브라우저에 저장된 소리만 보인다. Cloud 가 될 때 브라우저에만 있는 소리는 `This browser` 분류에 따로.
 - 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.

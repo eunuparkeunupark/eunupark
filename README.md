@@ -9,7 +9,7 @@ Monorepo for all Why services (`*.eunupark.com`).
 | memo | `apps/memo` | static (single HTML) | Firebase |
 | studio | `apps/studio` | static + `/api/subs` | EP Studio — Design, Video, Music and Photo in one app (studio.eunupark.com) |
 | studio/design | `apps/studio/design` | static (single HTML) | Design — SSO + Firestore `design_users/{uid}` |
-| studio/music | `apps/studio/music` | static (single HTML) | EP Music — simplified web DAW (playlist, piano roll, WAV export) — SSO + Firestore `music_users/{uid}/projects`, uploaded samples in IndexedDB |
+| studio/music | `apps/studio/music` | static (single HTML) | EP Music — simplified web DAW (playlist, piano roll, WAV export) — SSO + Firestore `music_users/{uid}/projects`, sound files in Cloud (private Vercel Blob via `/api/cloud`, sorted by file name) and IndexedDB |
 | studio/photo | `apps/studio/photo` | static (single HTML) | Image Edit — Lightroom-style photo editor (WebGL develop, presets, history, export) — SSO + Firestore `imageedit_users/{uid}/projects`·`presets`, originals in IndexedDB |
 | fitness | `apps/fitness` | static (single HTML) + `api/plan` | Fitness — AI weekly workout split from goal + daily time (Claude, env `ANTHROPIC_API_KEY`) — SSO + Firestore `fitness_users/{uid}/plans/main` |
 | group | `apps/group` | static (HTML + ES modules) | Group — groups with chat channels, WebRTC voice/video calls (Firestore signaling, STUN only) and a plan calendar; join by invite link/code — SSO + Firestore `group_groups/{gid}/…`, `group_invites/{code}` |

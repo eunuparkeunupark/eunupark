@@ -14,9 +14,9 @@ updates:
         patterns: ["*"]
     commit-message: { prefix: "deps(react-apps)" }
 
-  # 서버(auth, invest)와 테스트 도구. firebase-admin 은 13.x 고정(14.x 는 Vercel 에서 ERR_REQUIRE_ESM).
+  # 서버(auth, invest, studio)와 테스트 도구. firebase-admin 은 13.x 고정(14.x 는 Vercel 에서 ERR_REQUIRE_ESM).
   - package-ecosystem: npm
-    directories: ["/apps/auth", "/apps/invest", "/firebase/test", "/scripts/copy-study-data"]
+    directories: ["/apps/auth", "/apps/invest", "/apps/studio", "/firebase/test", "/scripts/copy-study-data"]
     schedule: { interval: monthly, timezone: Asia/Seoul }
     open-pull-requests-limit: 3
     ignore:

@@ -64,6 +64,16 @@ svg.f{fill:currentColor;stroke:none}
 .fp-path button:hover{background:#c8c8c8}
 .fp-path svg.i{width:12px;height:12px}
 .fp-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));align-content:start;gap:14px 6px;padding:8px 2px}
+.ft{content-visibility:auto;contain-intrinsic-size:76px 66px}
+.fp-cats{display:flex;flex-wrap:wrap;gap:4px}
+.fp-cats button{height:20px;padding:0 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:#555;background:#f0f0f0;white-space:nowrap}
+.fp-cats button:hover{background:#e4e4e4}
+.fp-cats button.on{background:#222;color:#fff}
+.fp-up{display:flex;align-items:center;gap:4px;height:22px;border-radius:99px;padding:0 4px 0 10px;font-size:11px;color:#222;background:linear-gradient(90deg,#cfe0f0 var(--p,0%),#eee var(--p,0%))}
+.fp-up span{flex:1}
+.fp-up button{width:16px;height:16px;display:grid;place-items:center;border-radius:50%}
+.fp-up svg.i{width:12px;height:12px}
+#fp.drop{box-shadow:0 0 0 2px var(--w-app)}
 .fp-msg{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;padding:24px 4px}
 .ft{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:8px;padding:2px 0}
 .ft .th{width:52px;height:44px;display:grid;place-items:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}
@@ -553,7 +563,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 </dialog>
 
 <input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn" hidden>
-<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn,.mid,.midi" multiple hidden>
+<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn,.mid,.midi,.zip" multiple hidden>
 <div id="toast" role="status"></div>
 
 <script defer src="../studio-bar.js"></script>
@@ -566,6 +576,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/piano.js"></script>
 <script defer src="js/notetools.js"></script>
 <script defer src="js/midi.js"></script>
+<script defer src="js/cloud.js"></script>
 <script defer src="js/files.js"></script>
 <script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>
@@ -625,7 +636,7 @@ async function boot(cfg) {
       },
     };
   };
-  done({ col });
+  done({ col, token: () => u.getIdToken() });
   // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;

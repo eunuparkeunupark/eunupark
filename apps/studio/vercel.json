@@ -9,6 +9,9 @@
     },
     "api/floorplan.js": {
       "maxDuration": 300
+    },
+    "api/cloud.js": {
+      "maxDuration": 60
     }
   },
   "redirects": [

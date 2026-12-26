@@ -19,7 +19,7 @@ async function loadSample(key) {
   if (AU.loading.has(key)) return AU.loading.get(key);
   const pr = (async () => {
     try {
-      const rec = await idb.get('samples', key);
+      const rec = (await idb.get('samples', key)) || (await cloudSample(key));
       if (!rec) { AU.missing.add(key); return null; }
       const buf = await actx().decodeAudioData(await rec.blob.arrayBuffer());
       AU.bufs.set(key, buf); AU.missing.delete(key); return buf;

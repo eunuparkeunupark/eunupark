@@ -23,6 +23,8 @@ Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Desig
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.
 
+`api/cloud.js` is the Music Cloud (private Vercel Blob store connected to the `studio` project, one folder per user, `ALLOWED_EMAILS`). `package.json` exists only for its `@vercel/blob`; there is no build step.
+
 `vercel.json` redirects `/design` to `/design/` (and the same for the other tools), so relative paths resolve inside the tool folder.
 
 Notes:
