@@ -260,8 +260,6 @@ body.themed .top{border-radius:0 0 22px 22px;margin-bottom:8px}body.themed .tabs
 .pk-ai{display:flex;gap:8px}.pk-ai .pk-in{flex:1;min-width:0}.pk-ai .sh-b{flex:none;display:flex;align-items:center;gap:6px}.pk-ai .ic{width:16px;height:16px}
 .pk-n{font-size:13px;color:#999}
 .lr-chip.mine{background:#434343;border-color:#434343;color:#fff}
-.lb-my{display:flex;align-items:center;gap:12px;width:100%;max-width:1040px;margin:0 auto 14px;padding:16px 20px;border:var(--bw) solid var(--line);border-radius:22px;background:#fff;color:#666;font-size:18px;font-weight:700}
-.lb-my .ic{width:26px;height:26px;color:#999;flex:none}
 /* 밸런스 게임(js/games/balance.js) */
 .g-panel.bl-panel{width:min(100%,760px);padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
 .bl-row{display:flex;align-items:stretch;gap:10px}
@@ -433,7 +431,6 @@ body:not(.in-lobby) #account .w-fs{display:none} /* 방 안은 위 줄 #bFull �
 .rm-m{display:flex;flex-wrap:wrap;gap:6px 16px;color:#999;font-size:14px;font-weight:600}
 .rm-m>span{display:flex;align-items:center;gap:5px;min-width:0}
 .rm-m .ic{width:17px;height:17px;flex:none;fill:#999}
-.lb-empty{text-align:center;color:#999;font-size:17px;font-weight:600;margin-top:24vh}
 
 /* 비밀번호 창·입장 카드 비밀번호 칸 */
 .pin-card .pin-ic{width:40px;height:40px;margin:0 auto;fill:#999}
@@ -679,13 +676,15 @@ body.oxq #grid{display:none}
 @media (max-width:400px){.top .l,.top .r{gap:4px}.top .ib{width:21px;height:21px}.top .logo{width:30px;height:30px}.top{padding:10px 6px 6px}}
 @media (max-width:340px){.top .l,.top .r{gap:2px}.top .ib{width:20px;height:20px}.top .logo{width:28px;height:28px}.top{padding:10px 5px 6px}}
 
-/* 첫 화면·Offline(js/home.js): 받은 디자인 = 정사각 둥근 카드 두 열, #999 얇은 테두리·굵지 않은 글자 */
+/* 로고 옆 Online | Offline 스위치, Offline(js/home.js): 받은 디자인 = 정사각 둥근 카드 두 열, #999 얇은 테두리·굵지 않은 글자 */
 .ib.bk{flex:none}
+.sw{display:none}
+.in-lobby .sw{display:flex;flex:none;margin-left:5px;border:2px solid #999;border-radius:999px;background:#fff;padding:2px}
+.sw button{border:0;border-radius:999px;background:none;color:#999;font-size:14px;font-weight:600;height:30px;padding:0 13px}
+.sw button[aria-pressed=true]{background:#999;color:#fff}
 .w-fab[hidden]{display:none!important}
 #home{height:100%;overflow-y:auto;padding:4px 0 24px}
-#home.mid{display:flex;align-items:center;justify-content:center}
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,3.3vw,34px);width:min(100%,900px);margin:0 auto}
-#home.mid .hgrid{padding-bottom:8vh}
 .hc{container-type:inline-size;aspect-ratio:1;min-width:0;border:var(--bw) solid var(--line);border-radius:12%;background:#fff;color:var(--line);display:flex;align-items:center;justify-content:center;padding:0;transition:border-color .15s,color .15s}
 .hc:active{background:#f4f4f4}
 @media (hover:hover){.hc:hover{border-color:#666;color:#666}}
@@ -762,6 +761,7 @@ body.mp .tile .t-mid{padding-top:14%}
     <div class="l">
       <button class="ib bk" id="bBack" title="Back" aria-label="Back" hidden></button>
       <img class="logo" src="favicon.svg" alt="EP Chill" title="Home">
+      <div class="sw" id="sw" role="group"><button data-h="" aria-pressed="false">Online</button><button data-h="offline" aria-pressed="false">Offline</button></div>
       <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room"></button>
       <button class="ib rm-only" id="bMem" title="Members" aria-label="Members"></button>
       <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link"></button>

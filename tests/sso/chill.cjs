@@ -200,14 +200,14 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
   { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 }, hasTouch: true });
     const { page, errors } = await setup(ctx, { session: { value: U }, seed: LOBBY });
     const labels = () => page.evaluate(() => [...document.querySelectorAll('#home .hc')].map((b) => b.innerText.replace(/\s+/g, '')));
-    await page.goto(base + '/'); await ready(page);
-    const h0 = await labels(), fab0 = await page.evaluate(() => !!document.querySelector('#newRoom') || !document.getElementById('lobby').hidden);
+    await page.goto(base + '/'); await ready(page); await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
+    const look = () => page.evaluate(() => { const L = document.querySelector('.logo').getBoundingClientRect(), s = document.getElementById('sw').getBoundingClientRect(); return { on: document.querySelector('#sw [aria-pressed=true]').textContent, lobby: !document.getElementById('lobby').hidden, fab: document.getElementById('newRoom').getClientRects().length > 0, back: !document.getElementById('bBack').hidden, right: s.left >= L.right && s.left - L.right < 30 }; });
+    const h0 = await look(), on = (await cards(page)).length;
+    await page.click('#sw [data-h=offline]'); await page.waitForSelector('#home .hc'); const h2 = await labels(), h1 = new Set(h2), off = await look();
     const gray = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('.hc')); return [c.color, c.borderTopColor]; });
-    await page.click('[data-h=online]'); await page.waitForSelector('#lobby .room', { timeout: 5000 }).catch(() => {});
-    const on = (await cards(page)).length; await page.click('#bBack');
-    await page.click('[data-h=offline]'); const h2 = await labels(), h1 = new Set(h2);
-    rec('C10 첫 화면 Online | Offline(#999), Online = 로비, Offline = 폰 수를 고르지 않는 게임 목록 하나(겹치는 게임 없음)',
-      h0.join() === 'Online,Offline' && !fab0 && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.size === h2.length && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.includes('할리갈리') && h2.includes('댄스타임') && h2.length === 18 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, fab0, gray, on, h2, errors });
+    await page.click('#sw [data-h=""]'); const again = await look(); await page.click('#sw [data-h=offline]'); await page.waitForSelector('#home .hc');
+    rec('C10 첫 화면 = Online 로비, 로고 오른쪽 스위치로 Offline 을 오감, Offline = 폰 수를 고르지 않는 게임 목록 하나(겹치는 게임 없음)',
+      h0.on === 'Online' && h0.lobby && h0.fab && h0.right && !h0.back && off.on === 'Offline' && !off.lobby && !off.fab && !off.back && again.on === 'Online' && again.lobby && gray.every((c) => c === 'rgb(153, 153, 153)') && on === 2 && h1.size === h2.length && h2[0] === '라이어게임' && h2[1] === '양세찬게임' && h2.includes('할리갈리') && h2.includes('댄스타임') && h2.length === 18 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, off, again, gray, on, h2, errors });
     // One-Phone 라이어게임: 4명이 돌려 보면 라이어 한 명, 나머지는 같은 단어
     await page.click('[data-h="offline/liar"]'); await page.click('.op [data-a=go]');
     const ws = [];
@@ -325,13 +325,13 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
   // 게임 팩·내 방·무료 제한
   { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
     const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
-    await page.goto('http://127.0.0.1:8784/?name=Kim#online'); await page.waitForSelector('.lb-my', { timeout: 8000 }).catch(() => {}); await page.click('.lb-my'); await page.waitForURL(/r=my0/, { timeout: 6000 }).catch(() => {}); const mine = /\?r=my0[a-z2-9]{14}/.test(page.url());
+    await page.goto('http://127.0.0.1:8784/?name=Kim'); await page.waitForSelector('#newRoom', { timeout: 8000 }).catch(() => {}); const empty = await page.evaluate(() => document.getElementById('lobby').innerText.trim()); await page.click('#newRoom'); await page.waitForURL(/r=/, { timeout: 6000 }).catch(() => {}); const mine = empty === '' && /\?r=(?!my0)[a-z2-9]{8,24}/.test(page.url());
     await enter(page, '?r=pack2345abcd&name=Kim'); await page.click('[data-tab=games]'); await page.click('[data-pk="?new"]'); await page.fill('.pk-card [name=name]', '급식');
     await page.fill('.pk-card [name=text]', '돈가스\n떡볶이'); await page.click('.pk-card .sh-acts .on'); const small = await page.$('.pk-card');
     const W = ['돈가스', '떡볶이', '마라탕', '짜장밥', '카레', '비빔밥', '김치찌개', '제육', '핫도그', '우동']; await page.fill('.pk-card [name=text]', W.join('\n')); await page.click('.pk-card .sh-acts .on'); await page.waitForSelector('.pk-card', { state: 'detached', timeout: 3000 }).catch(() => {});
     await page.click('[data-v=chosung]'); await page.waitForFunction(() => __chill.games.st.G?.s, null, { timeout: 8000 }).catch(() => {});
     const g = await page.evaluate(() => { const S = __chill.games.st.G?.s; return S && JSON.stringify(S); });
-    rec('C18 내 방(늘 같은 주소)·게임 팩: 10개부터 저장, 고른 팩의 단어로 초성퀴즈', mine && !!small && !!g && g.includes('급식') && W.some((w) => g.includes(w)) && !errors.length, { mine, small: !!small, g: g && g.slice(0, 300), errors });
+    rec('C18 방이 없으면 로비는 빈 화면(+ 로만 새 방)·게임 팩: 10개부터 저장, 고른 팩의 단어로 초성퀴즈', mine && !!small && !!g && g.includes('급식') && W.some((w) => g.includes(w)) && !errors.length, { mine, small: !!small, g: g && g.slice(0, 300), errors });
     // 결제를 연 뒤(?paid)의 무료: 라이어게임 주제는 무작위·하루 다섯 판. 지금(기본)은 제한 없음
     const p2 = (await setup(ctx, { session: { value: U } })).page; await enter(p2, '?r=paid2345abcd&name=Lee&paid'); await p2.click('[data-tab=games]'); await p2.click('[data-v=liar]'); await p2.waitForSelector('.lr-topic', { timeout: 8000 }).catch(() => {});
     const chips = await p2.evaluate(() => document.querySelectorAll('.lr-topic .lr-chip').length); const n = await p2.evaluate(async () => { const { countPlay } = await import('/js/plus.js'); let k = 0; while (k < 20 && countPlay('ox')) k++; return k; });

@@ -1,4 +1,4 @@
-// EP Chill 화면. 주소에 ?r= 이 없으면 첫 화면(home.js: Online | Offline, #online = 로비 = 지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
+// EP Chill 화면. 주소에 ?r= 이 없으면 첫 화면(home.js: 로고 옆 Online | Offline 스위치, 처음은 Online = 로비 = 지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
 // 디자인: 위 줄(C 로고·초대 링크·설정 | 마이크·캠·사진), 가운데 캠 칸 격자(프사·이름·방장 왕관·음소거), 아래 통화/게임 탭.
 // 통화는 call.js(P2P), 게임은 games.js(호스트가 규칙을 돌림), 사진은 DataChannel 로 조각내 보낸다(서버에 안 남음).
 import { initFx } from './fxui.js';
@@ -27,7 +27,7 @@ import chessRules, { legal as legalChess } from './games/chess.js';
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
 const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
-const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#offline' : '#online'}`;
+const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#offline' : ''}`;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
 export function start(store) {
@@ -55,21 +55,18 @@ function lobby(store) {
   function draw() {
     const now = Date.now();
     const rows = list.filter((r) => r.n > 0 && !isMp(r.id) && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
-    const html = (plus.on ? `<button class="lb-my">${icon('home')}<span class="prem">내 방</span></button>` : '') + (rows.length ? `<div class="rooms">${rows.map((r) => {
+    const html = rows.length ? `<div class="rooms">${rows.map((r) => {
       const el = (r.ts || 0) - (r.since || r.ts || 0) + (now - seen.get(r.id).at);
       const nm = r.name || `${r.hostName || 'Someone'}'s room`;
       return `<button class="room" data-r="${esc(r.id)}" data-l="${r.locked ? 1 : 0}" data-n="${esc(nm)}">
         <span class="rm-t"><b>${esc(nm)}</b>${r.locked ? icon('lock') : ''}</span>
         <span class="rm-m"><span>${icon('crown')}${esc(r.hostName || '')}</span><span>${icon('person')}${r.n}</span><span>${icon('clock')}${fmtMin(el)}</span></span></button>`;
-    }).join('')}</div>` : '<p class="lb-empty">No rooms right now</p>');
+    }).join('')}</div>` : ''; // 방이 없으면 아무것도 안 보임(새 방은 + 로)
     if (box.dataset.k !== html) { box.dataset.k = html; box.innerHTML = html; }
   }
   store.rooms((rows) => { list = rows; draw(); });
   setInterval(draw, 5000);
   box.addEventListener('click', async (e) => {
-    // 내 방(Plus): 늘 같은 주소. 처음 누르면 만들어짐
-    const my = e.target.closest('.lb-my');
-    if (my) { my.disabled = true; const id = await myRoomId(store.me.uid); try { await store.ensureRoom(id, true); } catch {} location.href = roomURL(id); return; }
     const b = e.target.closest('.room'); if (!b) return;
     const rid = b.dataset.r;
     if (b.dataset.l !== '1') { location.href = roomURL(rid); return; }
@@ -80,7 +77,6 @@ function lobby(store) {
     } }] });
   });
   draw();
-  onPlus(draw);
   return createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' });
 }
 
