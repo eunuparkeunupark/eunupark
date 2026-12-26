@@ -162,7 +162,7 @@ const gate = createGate({ name: 'Light World', onLogin: () => { if (sso) sso.goL
 function offline(why) {
   gate.hide();
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
   d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
     <div style="font:900 22px Montserrat,Inter,sans-serif">LIGHT WORLD</div>
     <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>

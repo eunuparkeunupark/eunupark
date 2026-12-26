@@ -13,7 +13,7 @@ export function createView3D(host, { onPick } = {}) {
   R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.92;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(R.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#fafafa');
+  const scene = new THREE.Scene(); scene.background = new THREE.Color('#f5f5f5');
   const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.38;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xbfb7aa, 0.55));

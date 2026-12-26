@@ -68,7 +68,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200)
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.plan = app.plan; P.updated = Date.now(); P.bg = app.bg ? { src: app.bg.src, x: app.bg.x, y: app.bg.y, w: app.bg.w, op: app.bg.op } : null;
-  try { const c = v2.snapshot(320, true); const t = document.createElement('canvas'); t.width = 320; t.height = 200; const x = t.getContext('2d'); x.fillStyle = '#fafafa'; x.fillRect(0, 0, 320, 200); const k = Math.min(300 / c.width, 186 / c.height); x.drawImage(c, (320 - c.width * k) / 2, (200 - c.height * k) / 2, c.width * k, c.height * k); P.thumb = t.toDataURL('image/jpeg', 0.72); } catch (e) { console.warn('thumb', e); }
+  try { const c = v2.snapshot(320, true); const t = document.createElement('canvas'); t.width = 320; t.height = 200; const x = t.getContext('2d'); x.fillStyle = '#f5f5f5'; x.fillRect(0, 0, 320, 200); const k = Math.min(300 / c.width, 186 / c.height); x.drawImage(c, (320 - c.width * k) / 2, (200 - c.height * k) / 2, c.width * k, c.height * k); P.thumb = t.toDataURL('image/jpeg', 0.72); } catch (e) { console.warn('thumb', e); }
   setSaved('Saving…'); await store.save({ ...P, plan: clone(app.plan) }); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser');
 }
 function setSaved(t) { const e = $('#saveState'); if (e) e.textContent = t; }
