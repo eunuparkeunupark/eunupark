@@ -2,6 +2,7 @@
 // 방은 chill_rooms/{rid}(rid = 링크의 ?r=, 추측하기 어려운 랜덤): owner(방장)·name·locked + 로비용 요약 n·since·ts·hostName
 // (방장이 15초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
 // 통화 참가 표시 call/{uid}·WebRTC 신호 call_signals. 대화·게임·사진은 P2P(DataChannel)로만 오가고 서버에 남지 않는다.
+import { cleanPeer } from '../wae/wae-peer.js';
 export function fireStore(F, db, me, idToken) {
   const R = (rid, ...p) => F.doc(db, 'chill_rooms', rid, ...p);
   const C = (rid, ...p) => F.collection(db, 'chill_rooms', rid, ...p);
@@ -56,7 +57,7 @@ export function fireStore(F, db, me, idToken) {
       return t && t.exists() ? t.data() : d;
     },
     hasRoom: async (rid) => (await F.getDoc(R(rid))).exists(),
-    watchRoom: (rid, cb) => listen((err) => F.onSnapshot(R(rid), (s) => cb(s.exists() ? s.data() : null), err)),
+    watchRoom: (rid, cb) => listen((err) => F.onSnapshot(R(rid), (s) => cb(s.exists() ? cleanPeer(s.data()) : null), err)),
     updateRoom: (rid, patch) => F.updateDoc(R(rid), patch),
     // 방장: 내보내기(10분 동안 다시 못 들어옴, 지난 것은 지움) → 그 사람 참가 표시를 지움
     async kick(rid, uid, kick) {
@@ -69,7 +70,7 @@ export function fireStore(F, db, me, idToken) {
     // 로비: 최근 2분 안에 요약을 쓴 방(1분마다 기준 시각을 다시 잡음)
     rooms(cb) {
       let un = null, dead = false;
-      const sub = () => { if (dead) return; try { un && un(); } catch {} un = F.onSnapshot(F.query(F.collection(db, 'chill_rooms'), F.where('ts', '>', Date.now() - 120000)), (s) => cb(list(s)), (e) => { console.warn('chill: rooms', e); cb([], e); }); };
+      const sub = () => { if (dead) return; try { un && un(); } catch {} un = F.onSnapshot(F.query(F.collection(db, 'chill_rooms'), F.where('ts', '>', Date.now() - 120000)), (s) => cb(cleanPeer(list(s))), (e) => { console.warn('chill: rooms', e); cb([], e); }); };
       sub(); const iv = setInterval(sub, 60000);
       return () => { dead = true; clearInterval(iv); try { un && un(); } catch {} };
     },
@@ -83,7 +84,7 @@ export function fireStore(F, db, me, idToken) {
     async getPin(rid) { const s = await F.getDoc(R(rid, 'secret', 'pin')).catch(() => null); return s && s.exists() ? s.data().pin : ''; },
     // 비밀번호 확인: 규칙이 맞을 때만 keys/{uid} 를 받아 준다
     async tryPin(rid, pin) { try { await F.setDoc(R(rid, 'keys', me.uid), { pin }); return true; } catch { return false; } },
-    callMembers: (rid, cb, onErr) => listen((err) => F.onSnapshot(C(rid, 'call'), (s) => cb(list(s)), err), onErr),
+    callMembers: (rid, cb, onErr) => listen((err) => F.onSnapshot(C(rid, 'call'), (s) => cb(cleanPeer(list(s))), err), onErr),
     setCall: (rid, state) => state
       ? F.setDoc(R(rid, 'call', me.uid), { ...state, name: String(me.name || '').slice(0, 40), photo: String(me.photo || '').slice(0, 900), ts: Date.now() })
       : F.deleteDoc(R(rid, 'call', me.uid)).catch(() => {}),

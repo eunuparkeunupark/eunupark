@@ -2,9 +2,9 @@
   "rules": {
     "world_rt": {
       "s": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.blocked == null || auth.token.blocked < now)",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $uid",
           ".validate": "newData.hasChildren(['j', 't']) && newData.child('j').isString() && newData.child('j').val().length <= 4000 && newData.child('t').isNumber()",
           "j": {
             ".validate": true
@@ -19,10 +19,10 @@
       },
       "m": {
         "$to": {
-          ".read": "auth != null && auth.uid === $to",
-          ".write": "auth != null && auth.uid === $to",
+          ".read": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $to",
+          ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $to",
           "$id": {
-            ".write": "auth != null && !data.exists() && newData.child('f').val() === auth.uid",
+            ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && !data.exists() && newData.child('f').val() === auth.uid",
             ".validate": "newData.hasChildren(['f', 'j', 't']) && newData.child('j').isString() && newData.child('j').val().length <= 32000 && newData.child('t').isNumber()",
             "f": {
               ".validate": true
@@ -42,9 +42,9 @@
     },
     "lightworld_rt": {
       "s": {
-        ".read": "auth != null",
+        ".read": "auth != null && (auth.token.blocked == null || auth.token.blocked < now)",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $uid",
           ".validate": "newData.hasChildren(['j', 't']) && newData.child('j').isString() && newData.child('j').val().length <= 4000 && newData.child('t').isNumber()",
           "j": {
             ".validate": true
@@ -59,10 +59,10 @@
       },
       "m": {
         "$to": {
-          ".read": "auth != null && auth.uid === $to",
-          ".write": "auth != null && auth.uid === $to",
+          ".read": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $to",
+          ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && auth.uid === $to",
           "$id": {
-            ".write": "auth != null && !data.exists() && newData.child('f').val() === auth.uid",
+            ".write": "auth != null && (auth.token.blocked == null || auth.token.blocked < now) && !data.exists() && newData.child('f').val() === auth.uid",
             ".validate": "newData.hasChildren(['f', 'j', 't']) && newData.child('j').isString() && newData.child('j').val().length <= 32000 && newData.child('t').isNumber()",
             "f": {
               ".validate": true

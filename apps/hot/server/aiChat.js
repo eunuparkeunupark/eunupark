@@ -27,6 +27,7 @@ export async function handleAiChat(body, apiKey) {
     const result = await callClaudeJson(valid, apiKey, { timeoutMs: 30000 })
     return { status: 200, body: { result } }
   } catch (error) {
-    return { status: 502, body: { error: error.message || 'AI 요청에 실패했습니다.' } }
+    console.error('[ai/chat]', error?.message)
+    return { status: 502, body: { error: 'AI 요청에 실패했습니다.' } }
   }
 }

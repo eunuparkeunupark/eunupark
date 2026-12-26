@@ -19,7 +19,7 @@ export function start(store) {
   const G = () => st.groups.find((g) => g.id === st.gid) || null;
   const isOwner = () => G()?.ownerUid === me.uid;
   const person = (uid) => G()?.members?.[uid] || (uid === me.uid ? { name: me.name, photo: me.photo, role: 'member' } : { name: 'Former member', photo: '', role: '' });
-  const color = () => G()?.color || '#cc0000';
+  const color = () => (/^#[0-9a-f]{6}$/i.test(G()?.color || '') ? G().color : '#cc0000');
 
   // ── 구독 ──
   let gsubs = [], csub = null, usubs = {}, eng = null, engGid = null, engSub = null;

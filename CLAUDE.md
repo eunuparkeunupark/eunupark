@@ -52,6 +52,12 @@
 - Vercel에서 **Sensitive로 가려진 값을 복사해 붙여넣지 않는다**(점 `•`이 그대로 들어가서 키가 깨진 적이 있다).
 - whystudy의 문제 은행 `bank*.json`은 College Board 콘텐츠라 절대 커밋하지 않는다.
 
+### 보안 (고칠 때 되돌리지 말 것)
+- `*.eunupark.com` 어디서든 스크립트가 실행되면 로그인 토큰을 받아 갈 수 있다. 그래서 **남이 보낸 값은 받는 입구에서 정리한다**: P2P·접속자 문서는 `wae/wae-peer.js` 의 `parsePeer`/`cleanPeer`(정본 `packages/wae-ui/wae-peer.js`), Games 는 `shared/peer-clean.js` 의 `WhyClean`, 붙여넣기·불러온 파일도 마찬가지(memo `safeObj`, studio 파일 불러오기). 화면에 넣을 때 `esc()` 는 그대로 쓴다. 외부 스크립트는 CDN 대신 `vendor/` 에 둔다.
+- 규칙(`firestore.rules`)은 `request.auth != null` 을 바로 쓰지 않는다: 회원 전용은 `member()`(손님·익명·정지 제외), 손님도 받는 world·lightworld·chill 만 `signedIn()`(정지 제외). 정지·밴은 auth 의 `memberStatus` 가 커스텀 클레임 `blocked`(끝나는 시각 ms)로도 넣는다. RTDB 규칙도 같다. **규칙은 자동으로 게시되지 않으니 바꾸면 Firebase 콘솔에서 게시해야 한다고 사용자에게 알린다.**
+- AI 를 쓰는 API 는 로그인 확인 + 횟수 제한 필수(hot 은 `server/guard.js`, 토큰은 CDN 캐시 때문에 `X-Id-Token` 헤더). hot 의 `src/data` 는 서버도 불러오므로 거기서 Firebase 를 정적으로 import 하지 않는다. Networth AI 는 env `NETWORTH_PASS` 가 있어야만 켜진다. 서버 오류의 자세한 내용은 로그에만.
+- 모든 `vercel.json` 에 보안 헤더(`nosniff`·`Referrer-Policy`·`X-Frame-Options`·CSP `frame-ancestors`)를 둔다. admin 만 `/plan` 이 iframe 이라 SAMEORIGIN. 단위 테스트는 `tests/unit`.
+
 ### 공통 디자인 (`packages/wae-ui`)
 - 모든 앱이 같은 규격을 쓴다: 배경 `#f5f5f5`, 영어 Inter·한글 Asta Sans(Google Fonts), 왼쪽 위 EP 배너 로고(Montserrat 900: 검정 "EP" + 앱 색 리본에 흰 대문자 앱 이름, Why 없음. CSS `.w-logo` 가 그린다, 리본만: `.w-no-ep`), 오른쪽 위 아바타만(이름 없음, 누르면 메뉴 + `Sign out`), 로그인 전에는 로그인 게이트(eunupark.com 메인·Games 제외. Games 는 로그인 없이 플레이하고 오른쪽 위 Sign in 버튼, 파티·랭크 동기화만 로그인 필요. Connect 는 위 탭이 로그인 게이트이고 프로필·글·검색 페이지는 로그인 전에도 보이며 오른쪽 위 Sign in 버튼, 더 읽기·좋아요·댓글·쓰기에서 로그인 창), 작성 `+` 는 오른쪽 아래 고정. 이모지와 지나친 안내 문구는 쓰지 않는다.
 - 정본은 `packages/wae-ui/wae.css`(토큰·부품)와 `wae-shell.js`(정적 앱용 로고·프로필·게이트·+버튼). **앱 안의 `wae/` 복사본은 직접 고치지 말고** 정본을 고친 뒤 `scripts/sync-ui.sh` 를 돌린다(`check.sh` 가 다르면 실패). 앱 폴더만 배포되므로 앱 밖 파일을 직접 불러오지 않는다.

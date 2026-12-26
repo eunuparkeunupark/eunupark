@@ -17,6 +17,10 @@ on:
 concurrency:
   group: deploy-main
   cancel-in-progress: false
+# 저장소 토큰은 읽기만
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

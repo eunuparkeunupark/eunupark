@@ -11,6 +11,8 @@ const app = {
   plan: emptyPlan(), sel: null, tool: 'item', placing: null, mode: '2d',
   gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false),
 };
+// 남이 준 파일을 읽을 때: 글자 값에서 태그·따옴표를 뺀다(색·이름이 그대로 HTML 속성에 들어가는 곳이 있음)
+const noTags = (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
 let P = null; // 열린 프로젝트 { id, name, updated, thumb, plan }
 let v2 = null, v3 = null, panels = null;
 
@@ -199,7 +201,7 @@ app.action = async (act) => {
   if (act === 'keys') $('#dlgKeys').showModal();
 };
 async function importFile(f) {
-  try { const j = JSON.parse(await f.text()); if (!j.plan) throw 0; app.plan = fixPlan(j.plan); syncRooms(app.plan); app.sel = null; app.commit('Open plan file'); v2.fit(); toast('Plan opened'); }
+  try { const j = JSON.parse(await f.text(), noTags); if (!j.plan) throw 0; app.plan = fixPlan(j.plan); syncRooms(app.plan); app.sel = null; app.commit('Open plan file'); v2.fit(); toast('Plan opened'); }
   catch { toast('That isn’t a House plan file'); }
 }
 

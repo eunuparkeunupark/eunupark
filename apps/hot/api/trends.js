@@ -44,8 +44,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json(payload)
   } catch (error) {
+    console.error('[trends]', error?.message)
     res.status(500).json({
-      error: error.message || '트렌드 프록시 요청에 실패했습니다.',
+      error: '트렌드 프록시 요청에 실패했습니다.',
     })
   }
 }

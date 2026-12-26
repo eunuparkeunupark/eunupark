@@ -14,6 +14,8 @@ export async function authUid(req) {
   if (!m) return null
   try {
     const t = await adminAuth().verifyIdToken(m[1])
+    // 손님 토큰·정지된 계정(blocked 클레임)은 로그인으로 보지 않는다
+    if (t.guest === true || Number(t.blocked) > Date.now()) return null
     return t.uid
   } catch (e) {
     if (e instanceof ServerConfigError) throw e

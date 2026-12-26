@@ -8,6 +8,10 @@ on:
     branches: [main]
     paths: ['scripts/avatars/**']
   workflow_dispatch:
+# 저장소 토큰은 읽기만
+permissions:
+  contents: read
+
 jobs:
   avatars:
     runs-on: ubuntu-latest

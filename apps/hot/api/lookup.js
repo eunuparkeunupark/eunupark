@@ -4,6 +4,7 @@
  */
 
 import { lookup } from '../server/lookup.js'
+import { MAX_QUERY, cleanLocale, cleanRegion, guard } from '../server/guard.js'
 
 // 웹 검색 답변(Claude 웹 검색 ~8초) + 핫 판정 + 위키/지도/뉴스/영상 수집이 겹치므로 여유를 둔다.
 export const maxDuration = 30
@@ -14,23 +15,23 @@ export default async function handler(req, res) {
     return
   }
 
-  const pick = (value, fallback) =>
-    typeof value === 'string' && value.trim() ? value.trim() : fallback
-
-  const q = pick(req.query?.q, '')
-  const region = pick(req.query?.region, 'KR').toUpperCase()
-  const locale = pick(req.query?.locale, 'ko')
+  const q = typeof req.query?.q === 'string' ? req.query.q.trim().slice(0, MAX_QUERY) : ''
+  const region = cleanRegion(req.query?.region)
+  const locale = cleanLocale(req.query?.locale)
 
   if (!q) {
     res.status(400).json({ error: 'q가 필요합니다.' })
     return
   }
 
+  if (!(await guard(req, res, 'lookup', 60))) return
+
   try {
     const payload = await lookup({ q, region, locale, apiKey: process.env.ANTHROPIC_API_KEY })
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json(payload)
   } catch (error) {
-    res.status(500).json({ error: error.message || '조회에 실패했습니다.' })
+    console.error('[lookup]', error?.message)
+    res.status(500).json({ error: '조회에 실패했습니다.' })
   }
 }

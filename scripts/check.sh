@@ -19,6 +19,9 @@ if out=$(cd apps/auth && npm test 2>&1); then ok "$(echo "$out" | grep -E '^# pa
 step "Connect 단위 테스트 (함께 보낸 시간·추천·가족 트리)"
 if out=$(cd apps/connect && node --test test/*.test.mjs 2>&1); then ok "$(echo "$out" | grep -E '^# pass' | head -1)"; else bad "apps/connect 테스트 실패"; echo "$out" | grep -E '^not ok|# (pass|fail)' | head -20; fi
 
+step "보안 단위 테스트 (P2P 값 정리·AI API 입구·Networth 비밀번호)"
+if out=$(node --test tests/unit/*.test.mjs 2>&1); then ok "$(echo "$out" | grep -E '^(#|ℹ) pass' | head -1)"; else bad "tests/unit 실패"; echo "$out" | grep -E '^not ok|✖|(#|ℹ) (pass|fail)' | head -20; fi
+
 step "공통 디자인 복사본 (packages/wae-ui → apps)"
 if out=$(scripts/sync-ui.sh --check 2>&1); then ok "복사본이 정본과 같음"; else bad "복사본이 정본과 다름"; echo "$out" | head -20; fi
 

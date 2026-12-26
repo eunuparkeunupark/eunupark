@@ -56,7 +56,7 @@
       note: '뉴스·추세·애널리스트·밸류 4개 요인으로 계산한 참고 값. 확률 아님, 투자 조언 아님. 신뢰도가 낮을수록 범위가 넓어짐.',
       trOk: '뉴스는 자동 번역됨 (제목에 마우스를 올리면 원문).', trFail: '뉴스 번역 실패 → 원문(영어) 표시.',
       aiOk: '뉴스는 AI가 사건별로 요약함 (제목에 마우스를 올리면 원문 제목).',
-      aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}. 진단: /api/health?test=1`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
+      aiBanner: (a, t) => `뉴스 AI 요약/번역 실패 → 영어 원문 표시. AI: ${a}${t ? ` / 번역: ${t}` : ''}`, aiOff: (e) => `AI 요약 꺼짐 (${e}) → 원문 기반 표시.`,
       fav: '즐겨찾기', del: '삭제', scopes: { company: '회사', competitor: '경쟁사', industry: '업계', macro: '거시' },
       shares: '의견 비중', conf: { high: '신뢰도 높음', mid: '신뢰도 중간', low: '신뢰도 낮음' },
       factorNames: { news: '뉴스', trend: '추세', analyst: '애널리스트', value: '밸류에이션' },
@@ -102,7 +102,7 @@
       note: 'Reference mix from 4 factors: news, trend, analysts, valuation. Not a probability, not investment advice. Lower confidence = wider ranges.',
       trOk: '', trFail: '',
       aiOk: 'News summarized per event by AI (hover a title for the original).',
-      aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}. Diagnose: /api/health?test=1`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
+      aiBanner: (a) => `AI news summary failed → showing original text. AI: ${a}.`, aiOff: (e) => `AI summary off (${e}) → showing original text.`,
       fav: 'Favorite', del: 'Remove', scopes: { company: 'Company', competitor: 'Rival', industry: 'Industry', macro: 'Macro' },
       shares: 'Opinion mix', conf: { high: 'High confidence', mid: 'Medium confidence', low: 'Low confidence' },
       factorNames: { news: 'News', trend: 'Trend', analyst: 'Analysts', value: 'Valuation' },
@@ -153,6 +153,8 @@
   const locale = () => (state.lang === 'ko' ? 'ko-KR' : 'en-US');
 
   // ---------- utils ----------
+  // 뉴스 등 밖에서 온 주소는 http(s) 만 링크로(javascript: 같은 주소 막기)
+  const httpUrl = (u) => (/^https?:\/\//i.test(String(u ?? '').trim()) ? String(u).trim() : '#');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n, d = 2) => (n == null || isNaN(n) ? '-' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
   const signed = (n, d = 2) => (n == null || isNaN(n) ? '-' : `${n >= 0 ? '+' : '-'}${num(Math.abs(n), d)}`);
@@ -326,7 +328,7 @@
   // ---------- cells ----------
   const minsAgo = (t) => Math.max(0, Math.round((Date.now() - t) / 60000));
   function eventHtml(e) {
-    const title = e.url ? `<a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
+    const title = e.url ? `<a href="${esc(httpUrl(e.url))}" target="_blank" rel="noopener noreferrer">${esc(e.title)}</a>` : esc(e.title);
     const orig = e.origTitle ? ` title="${esc(e.origTitle)}"` : '';
     const scope = e.scope && e.scope !== 'company' ? `<span class="scope s-${esc(e.scope)}">${esc(L10().scopes[e.scope] || e.scope)}</span>` : '';
     const srcs = e.sources && e.sources.length ? e.sources : e.source ? [e.source] : [];
@@ -1039,7 +1041,7 @@
     if (r.view === 'issue') {
       const is = d.list.find((x) => x.id === r.id);
       if (!is) { location.hash = '#/issues'; return; }
-      const arts = (is.articles || []).map((a) => `<li><a href="${esc(a.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>${a.source ? ` <small>${esc(a.source)}</small>` : ''}</li>`).join('');
+      const arts = (is.articles || []).map((a) => `<li><a href="${esc(httpUrl(a.url))}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a>${a.source ? ` <small>${esc(a.source)}</small>` : ''}</li>`).join('');
       $app.innerHTML = `<div class="idetail"><a class="back" href="#/issues">${L10().backIssues}</a>
         <article class="icard big"><h3>${esc(is.title)}</h3><p class="isum">${esc(is.summary)}</p><small class="idate">${esc(L10().ago(minsAgo(is.date)))} · ${is.market}</small>
         ${is.sectors.map((se) => sectorHtml(se, 8, true)).join('')}

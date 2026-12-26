@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <script src="../shared/config.js"></script>
+<script src="../shared/peer-clean.js"></script>
 <script src="../shared/whygames.js"></script>
 </head>
 <body>
@@ -730,12 +731,12 @@ body.touch #score{left:34%;}
   <h1 id="overT">FINAL</h1><div id="overS"></div>  <div id="ovBtns"><button id="toRoster2">Lobby</button><button id="again">Play Again</button></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="../vendor/three-r128.min.js"></script>
+<script src="../vendor/three-r128-GLTFLoader.js"></script>
+<script src="../vendor/three-r128-SkeletonUtils.js"></script>
 <script src="../shared/character-core.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="../vendor/peerjs-1.5.4.min.js"></script>
+<script src="../vendor/mqtt-5.10.1.min.js"></script>
 <script>
 'use strict';
 (function(){
@@ -3629,8 +3630,8 @@ function mqTx(code,role,cb,url){
   cl.on('connect',()=>{if(dead)return;cl.subscribe(role==='host'?base+'h':base+'g/'+id,{qos:0},err=>{if(dead||err)return;if(!opened){opened=true;cb.open();}});});
   cl.on('message',(t,buf)=>{if(dead)return;let d;try{d=JSON.parse(buf.toString());}catch(e){return;}if(!d||!d.m||d.f===id)return;
     if(role==='host'){const f=String(d.f).slice(0,24);if(d.m.t==='bye'){if(seen[f]){delete seen[f];cb.gone(f);}return;}
-      seen[f]=performance.now();if(d.m.t==='ping')return;cb.msg(f,d.m);}
-    else{if(d.f!=='H')return;hostSeen=performance.now();if(d.m.t==='hb')return;cb.msg('H',d.m);}});
+      seen[f]=performance.now();if(d.m.t==='ping')return;cb.msg(f,WhyClean(d.m));}
+    else{if(d.f!=='H')return;hostSeen=performance.now();if(d.m.t==='hb')return;cb.msg('H',WhyClean(d.m));}});
   cl.on('error',()=>{});
   cl.on('offline',()=>{if(!opened&&!dead)cb.err('relay-offline');});
   hbI=setInterval(()=>{if(dead||!opened)return;const now=performance.now();
@@ -3640,7 +3641,7 @@ function mqTx(code,role,cb,url){
 }
 function peerTx(code,role,cb){
   const conns={};let peer=null,hostConn=null,dead=false,tries=0,opened=false;const hid='wgbb'+code;
-  const wire=c=>{c.on('data',m=>cb.msg(c.peer,m));c.on('close',()=>{if(conns[c.peer]===c||role!=='host'){delete conns[c.peer];cb.gone(c.peer);}});c.on('error',()=>{});};
+  const wire=c=>{c.on('data',m=>cb.msg(c.peer,WhyClean(m)));c.on('close',()=>{if(conns[c.peer]===c||role!=='host'){delete conns[c.peer];cb.gone(c.peer);}});c.on('error',()=>{});};
   const tx={id:null,
     send(m,to){if(role==='host'){for(const id in conns){if((!to||to===id)&&conns[id].open){try{conns[id].send(m);}catch(e){}}}}else if(hostConn&&hostConn.open){try{hostConn.send(m);}catch(e){}}},
     close(){dead=true;try{peer&&peer.destroy();}catch(e){}}};

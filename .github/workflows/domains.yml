@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths: ['.github/workflows/domains.yml']
   workflow_dispatch:
+# 저장소 토큰은 읽기만
+permissions:
+  contents: read
+
 jobs:
   domains:
     runs-on: ubuntu-latest

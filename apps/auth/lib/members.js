@@ -48,6 +48,19 @@ export async function getBlock(db, uid, now = Date.now()) {
   return activeBlock(snap.exists ? snap.data() : null, now)
 }
 
+// 밴은 끝나는 시각이 없으므로 아주 먼 시각(2100-01-01)으로 적는다.
+export const FOREVER_MS = 4102444800000
+
+/**
+ * Firebase 커스텀 클레임 blocked(제한이 끝나는 시각 ms). 우리 로그인 화면을 거치지 않고 Firebase 에 바로 로그인해도
+ * 규칙(firebase/firestore.rules 의 signedIn)이 이 값을 보고 막는다. 다른 클레임은 그대로 두고, 풀면 blocked 만 뺀다.
+ */
+export function blockedClaims(existing, input) {
+  const { blocked: _old, ...rest } = existing ?? {}
+  if (!input.status) return rest
+  return { ...rest, blocked: input.until ?? FOREVER_MS }
+}
+
 /** 관리자가 제한을 걸거나 푼다. 입력 검증은 여기서. 성공하면 { status, reason, until }. */
 export function parseStatusInput(body, now = Date.now()) {
   const action = body?.action
@@ -221,6 +234,7 @@ export function memberStatusHandler(deps) {
       if (target.email && deps.adminEmails.includes(String(target.email).toLowerCase())) return json(res, 400, { error: 'cannot_target_admin' })
       const data = { status: input.status, reason: input.reason, until: input.until, statusAt: Date.now(), statusBy: claims.uid }
       await deps.db().collection(MEMBERS).doc(input.uid).set(data, { merge: true })
+      await deps.auth().setCustomUserClaims(input.uid, blockedClaims(target.customClaims, input))
       // 이미 발급된 세션·토큰을 끊는다(제한을 거는 경우에만)
       if (input.status) await deps.auth().revokeRefreshTokens(input.uid)
       noStore(res)

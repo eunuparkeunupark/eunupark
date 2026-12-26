@@ -37,8 +37,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=1200')
     res.status(200).json(data)
   } catch (error) {
+    console.error('[media]', error?.message)
     res.status(500).json({
-      error: error.message || '미디어 수집에 실패했습니다.',
+      error: '미디어 수집에 실패했습니다.',
     })
   }
 }

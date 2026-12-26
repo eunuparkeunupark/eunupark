@@ -20,7 +20,7 @@ export function timeLabel(ts) {
 }
 // 원형 아바타: 사진이 있으면 사진, 없으면 이니셜
 export function avatar(name, photo, color, cls = '') {
-  const bg = color || '#cc0000';
+  const bg = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#cc0000'; // style 속성에 그대로 들어가므로 #rrggbb 만
   if (photo) return `<span class="av ${cls}" style="background:${bg}"><img src="${esc(photo)}" alt="" referrerpolicy="no-referrer"></span>`;
   return `<span class="av ${cls}" style="background:${bg}">${esc(initial(name))}</span>`;
 }

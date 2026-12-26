@@ -1,6 +1,7 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 lightworld_*). 규칙: firebase/firestore.rules 의 "lightworld" 구역.
 // apps/world/js/store-fire.js 를 옮겨 컬렉션 이름만 바꾸고 공지·프로젝터 같은 3D 전용은 뺀 것.
 import { sortSignals } from './signals.js';
+import { cleanPeer } from '../wae/wae-peer.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
 export const CHAT_TTL = 60000; // 채팅 한 줄이 서버에 남는 시간(규칙과 같은 값)
 export function fireStore(F, db, me, rt) {
@@ -33,7 +34,7 @@ export function fireStore(F, db, me, rt) {
     health: (cb) => { HL.add(cb); cb(bad.size ? [...bad.values()][0] : null); },
     // 접속자: 최근 1분 안에 갱신한 사람만 받는다(오래된 문서는 내려받지 않게)
     // 창을 10분으로 넓게: 휴대폰 시계가 몇 분 늦어도 그 사람 문서가 빠지지 않게(누가 지금 있는지는 net.js 가 ts 가 바뀌는지로 본다)
-    players: (cb) => listen('players', () => F.query(col('lightworld_players'), F.where('ts', '>', Date.now() - 600000)), (s) => cb(list(s))),
+    players: (cb) => listen('players', () => F.query(col('lightworld_players'), F.where('ts', '>', Date.now() - 600000)), (s) => cb(cleanPeer(list(s)))),
     setPlayer: (row) => F.setDoc(F.doc(db, 'lightworld_players', me.uid), { ...row, ts: Date.now() }).then(ok('presence'), fail('presence')),
     removePlayer: () => F.deleteDoc(F.doc(db, 'lightworld_players', me.uid)).catch(() => {}),
     // 방문 기록(lightworld_visits, 관리자만 읽음): 입장할 때 한 줄 만들고 이후 last 만 늘린다. 규칙 미게시면 조용히 넘김

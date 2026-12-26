@@ -9,6 +9,7 @@ module.exports = async (req, res) => {
     const r = await handlePaper(req.method, req.headers.authorization, req.body, q.lang);
     res.status(r.status).json(r.body);
   } catch (e) {
-    res.status(500).json({ error: `internal: ${e && e.message}` });
+    console.error('[paper]', e && e.message);
+    res.status(500).json({ error: 'internal' });
   }
 };

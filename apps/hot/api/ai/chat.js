@@ -3,6 +3,7 @@
  */
 
 import { handleAiChat } from '../../server/aiChat.js'
+import { guard } from '../../server/guard.js'
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') {
@@ -13,6 +14,7 @@ export default async function handler(req, res) {
     res.status(405).json({ error: 'Method not allowed' })
     return
   }
+  if (!(await guard(req, res, 'chat', 30))) return
   let body = req.body || {}
   if (typeof body === 'string') {
     try {

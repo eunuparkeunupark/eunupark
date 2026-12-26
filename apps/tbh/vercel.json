@@ -4,19 +4,42 @@
     "deploymentEnabled": false
   },
   "redirects": [
-    { "source": "/", "destination": "/user/eunupark", "permanent": false }
+    {
+      "source": "/",
+      "destination": "/user/eunupark",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/user/:handle", "destination": "/index.html" },
-    { "source": "/login", "destination": "/index.html" }
+    {
+      "source": "/user/:handle",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "X-Frame-Options", "value": "DENY" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        }
       ]
     }
   ]

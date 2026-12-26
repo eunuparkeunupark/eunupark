@@ -155,7 +155,7 @@ function melData(kind) {
   };
 }
 function parseMel(text) {
-  try { const o = JSON.parse(text); return o && o.app === 'ep-music' && Array.isArray(o.channels) ? o : null; } catch { return null; }
+  try { const o = JSON.parse(text, (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v)); return o && o.app === 'ep-music' && Array.isArray(o.channels) ? o : null; } catch { return null; }
 }
 const cleanNotes = (ns) => (Array.isArray(ns) ? ns : []).filter((n) => n && isFinite(n.t) && isFinite(n.len) && isFinite(n.key))
   .map((n) => ({ t: Math.max(0, Math.round(n.t)), len: Math.max(1, Math.round(n.len)), key: clamp(Math.round(n.key), 0, 127), vel: clamp(Math.round(n.vel ?? 100), 1, 127) }));

@@ -357,11 +357,27 @@ function pull(el){
  if(o.type==='shape'){const c=el.querySelector('.content');if(c)o.html=c.innerHTML}
  if(o.type==='diagram'){const ns=[...el.querySelectorAll('.node')];if(ns.length)o.nodes=ns.map(n=>n.innerHTML)}
 }
+// 붙여넣은 개체(data-o)는 다른 웹페이지가 만든 값일 수 있다. 글자는 서식만 남기고(스크립트·on… 속성·위험한 주소 제거), 숫자·색은 형태를 확인한다.
+function safeHtml(h){
+ const d=new DOMParser().parseFromString('<body>'+String(h??''),'text/html');
+ d.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,svg,math,template,noscript').forEach(n=>n.remove());
+ d.body.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{const v=a.value.replace(/[\u0000-\u0020]/g,'');if(/^on/i.test(a.name)||a.name==='srcdoc'||a.name==='data-o'||(/^(href|src|xlink:href|action|formaction|background|poster)$/i.test(a.name)&&!/^(https?:|mailto:|tel:|#|data:image\/(png|jpe?g|gif|webp);)/i.test(v)))n.removeAttribute(a.name)}));
+ return d.body.innerHTML;
+}
+function safeObj(o){
+ if(!o||typeof o!=='object')return null;
+ for(const k of ['w','h','sw'])if(k in o)o[k]=Number(o[k])||0;
+ if('html' in o)o.html=safeHtml(o.html);
+ if(o.type==='diagram')o.nodes=(Array.isArray(o.nodes)?o.nodes:['']).map(safeHtml);
+ if(o.type==='chart')o.data=(Array.isArray(o.data)?o.data:[]).map(x=>({...x,l:String(x&&x.l!=null?x.l:''),v:Number(x&&x.v)||0}));
+ if('src' in o&&!/^(https?:|blob:|data:(image|video|audio)\/)/i.test(String(o.src)))o.src='';
+ return o;
+}
 // data-o 만 있고 아직 안 그린 개체(불러오기·붙여넣기·되돌리기)를 그린다.
 function hydrate(root,isStatic){
  root.querySelectorAll('.blk').forEach(el=>{
   if(el._o&&el.querySelector('.box'))return;
-  let o=el._o;if(!o){try{o=JSON.parse(el.dataset.o)}catch(e){}}
+  let o=el._o;if(!o){try{o=safeObj(JSON.parse(el.dataset.o))}catch(e){}}
   if(!o||!o.type){el.remove();return}
    renderBlk(el,o,isStatic);
  });

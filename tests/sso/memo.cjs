@@ -97,6 +97,17 @@ const { avatarInitial, gateShown, clickGateLogin, signOut } = require('./ui.cjs'
     await page.click('.card'); await page.click('#doc p'); await page.keyboard.type('x'); await page.click('#back'); await page.waitForTimeout(500);
     const d2 = await date(); const y = String(new Date().getFullYear());
     rec('G 카드 왼쪽 아래 수정한 날짜: 열어 보기만 하면 그대로, 고치면 오늘로', d0 === '2025.03.04 수정' && d1 === d0 && d2.startsWith(y) && !errors.length, { d0, d1, d2, errors }); await page.close(); }
+  { const { page, errors } = await setup(browser, { authDown: true });
+    const x = '<img src=x onerror="window.__xss=1"><b>굵게</b><a href="javascript:window.__xss=1">l</a>', b = { w: 200, h: 100, sw: 1, dash: 'solid', stroke: '', fill: '', color: '#000' };
+    const blk = (o) => `<div class="blk" data-o="${JSON.stringify({ ...b, ...o }).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></div>`;
+    const evil = '<p>글</p>' + blk({ type: 'shape', shape: 'rect', html: x }) + blk({ type: 'diagram', nodes: [x, x] }) + blk({ type: 'chart', data: [{ l: x, v: x }] });
+    await page.addInitScript(doc => { if (sessionStorage.seeded) return; sessionStorage.seeded = 1;
+      window.__seed = [{ id: 'a', title: 'x', bg: '#ffffff', doc, updated: 1, created: 1 }];
+      const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { const v = g.call(this, k); return v === null && this === localStorage && /memo/i.test(k) ? JSON.stringify(window.__seed) : v; }; }, evil);
+    await page.goto(base + 'index.html'); await page.waitForTimeout(1200);
+    await page.click('.card'); await page.waitForTimeout(600);
+    const r = await page.evaluate(() => { const d = document.querySelector('#doc'); return { xss: window.__xss || 0, blk: d.querySelectorAll('.blk .box').length, on: d.querySelectorAll('[onerror]').length, js: d.querySelectorAll('a[href]').length, bold: d.querySelector('.content b')?.textContent }; });
+    rec('H 붙여넣은 개체의 스크립트는 빠지고 서식은 남는다', r.xss === 0 && r.blk === 3 && r.on === 0 && r.js === 0 && r.bold === '굵게' && !errors.length, { r, errors }); await page.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

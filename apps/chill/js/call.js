@@ -5,6 +5,7 @@
 // DataChannel(양쪽이 미리 정한 id 0)로 게임 상태·끝말잇기 글자·사진을 주고받는다: send(uid, m)·broadcast(m)·onData(uid, m).
 // 목소리 처리는 EP World(apps/world/js/net.js)와 같다: 48kHz AudioContext, 고역 통과 → RNNoise(vendor/rnnoise) → 부드러운 게이트
 // (voice-worklet.js) → 살짝 컴프레서 → 리미터, Opus FEC·DTX 끔·64kbps·priority high, 받는 쪽 지터 버퍼 80~240ms.
+import { parsePeer } from '../wae/wae-peer.js';
 const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 // 캠 보내기 단계: 연결한 사람이 많을수록(mesh 라 사람마다 따로 올려 보냄) 낮게, 그 사람과 연결이 나쁘면 더(p.down, adapt).
 // 낮출 때는 해상도를 먼저 줄이고 프레임은 지킨다(12fps 까지 내리니 캠이 느려 보였다)
@@ -349,7 +350,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     p.dc.onmessage = (e) => {
       p.seen = Date.now();
       if (typeof e.data !== 'string') { onData && onData(p.uid, { t: 'bin', b: e.data }); return; }
-      let m; try { m = JSON.parse(e.data); } catch { return; }
+      let m; try { m = parsePeer(e.data); } catch { return; }
       if (m && m.t === 'hb') return; // 살아 있음 표시만
       if (m && m.t === 'vw') { p.want = m.w | 0; p.vip = !!m.q; camRate(p); return; } // 상대가 원하는 내 영상 크기
       onData && onData(p.uid, m);

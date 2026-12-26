@@ -94,7 +94,7 @@ firestore.rules  Firestore 보안 규칙
 - 뉴스 카드: NEW(24시간 내 첫 등장) · 범주 · 영향 크기 막대, 마우스 올리면 설명 + `n시간 전 · 기사 n건 · 출처`.
 - 상세: 사건 전체 목록 + 범주 필터 + 영향순/최신순, 1D·5D·1M 차트에 사건 점, ET/KST 전환, 요인별 기여 막대.
 - EDIT 모드에서 카드 드래그로 순서 변경. 다크 모드(시스템 설정), 모바일 레이아웃.
-- 진단: `/api/health?test=1`, 종목별 수집 현황 `/api/health?symbol=TSLA`(출처별 건수 → 0건 출처 정리 판단용).
+- 진단(모두 `Authorization: Bearer <CRON_SECRET>` 헤더가 있어야 자세히 나온다. 없으면 `ok`·`paper.ready` 만): `/api/health?test=1`, 종목별 수집 현황 `/api/health?symbol=TSLA`(출처별 건수 → 0건 출처 정리 판단용).
 
 ## 국장 (코스피·코스닥)
 - 심볼: Yahoo 형식 `005930.KS`(코스피), `247540.KQ`(코스닥). 검색창에 한글명("삼성")·종목코드("005930") 입력.

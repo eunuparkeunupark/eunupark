@@ -335,12 +335,13 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 </div>
 
 <script src="../shared/config.js"></script>
+<script src="../shared/peer-clean.js"></script>
 <script src="../shared/whygames.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="../vendor/three-r128.min.js"></script>
+<script src="../vendor/three-r128-GLTFLoader.js"></script>
+<script src="../vendor/three-r128-SkeletonUtils.js"></script>
 <script src="../shared/character-core.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="../vendor/peerjs-1.5.4.min.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1635,7 +1636,7 @@ function partyMake(){
     peer.on('connection',c=>{
       if(party.conn){ c.on('open',()=>{ try{ c.send({k:'full'}); }catch(e){} setTimeout(()=>{ try{c.close();}catch(e){} },400); }); return; }
       party.conn=c;
-      c.on('data',m=>onPartyMsg(m));
+      c.on('data',m=>onPartyMsg(WhyClean(m)));
       c.on('close',()=>{ if(party.conn===c){ party.conn=null; party.guestInfo=null; party.members=[party.hostInfo]; if(S.online) onlineAbort('Your partner left.'); renderParty(); } });
       c.on('error',()=>{});
     });
@@ -1653,7 +1654,7 @@ function partyJoin(code){
   peer.on('open',()=>{
     const c=peer.connect(PEER_PREFIX+code,{reliable:true});
     c.on('open',()=>{ clearTimeout(timer); party.conn=c; c.send({k:'hello',info:selfInfo()}); });
-    c.on('data',m=>onPartyMsg(m));
+    c.on('data',m=>onPartyMsg(WhyClean(m)));
     c.on('close',()=>{ clearTimeout(timer); if(S.online) onlineAbort('The host left.'); const was=party.status!=='idle'; partyReset(); if(was) party.error='The party was closed.'; party.joinForm=false; renderParty(); });
     c.on('error',()=>{});
   });
