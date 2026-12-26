@@ -3,6 +3,13 @@
   "git": {
     "deploymentEnabled": false
   },
+  "redirects": [
+    {
+      "source": "/light",
+      "destination": "/light/",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/vendor/(.*)",

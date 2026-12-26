@@ -45,7 +45,6 @@ APPS = {
     'chill': ('apps/chill', 'C', '#3D85C6'),
     'tbh': ('apps/tbh', 'T', '#7a4a1e'),
     'world': ('apps/world', 'W', '#6AA84F'),
-    'lightworld': ('apps/lightworld', 'L', '#9E9E9E'),
     'pin': ('apps/pin/public', 'P', '#ef7b45'),
 }
 

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Light World</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<title>World 2D</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Poppins:wght@400;500&family=Inter:wght@400;500;600;700&family=Asta+Sans:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="wae/wae.css">
+<link rel="stylesheet" href="../wae/wae.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5; font-family: Inter, "Asta Sans", system-ui, sans-serif; -webkit-user-select: none; user-select: none; touch-action: none; }
   #stage { position: fixed; inset: 0; display: block; }
@@ -75,9 +75,16 @@
   #lobby { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(245,245,245,.6); }
   #lobby[hidden] { display: none; }
   #lobby .card { width: min(340px, calc(100vw - 40px)); background: #fff; border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,.1); padding: 28px 24px 22px; text-align: center; box-sizing: border-box; }
-  #lobby .ttl { font: 900 24px Montserrat, Inter, sans-serif; letter-spacing: .02em; }
-  #lobby .ttl span { display: inline-block; margin-left: 6px; padding: 2px 12px 2px 10px; background: #9e9e9e; color: #fff; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
-  #lobby input { width: 100%; box-sizing: border-box; height: 46px; margin: 20px 0 12px; border: 1px solid #e2e2e2; border-radius: 23px; padding: 0 18px; font: 500 16px Inter, "Asta Sans", sans-serif; text-align: center; outline: none; -webkit-user-select: text; user-select: text; }
+  #lobby .ttl { --tip: .42em; display: inline-flex; flex-direction: column; font: 900 30px/1 Montserrat, Inter, sans-serif; color: #fff; }
+  /* 3D 로비(../index.html .lb-title·.lb-dim)와 같은 제목·스위치 */
+  #lobby .ttl span { display: inline-flex; align-items: center; height: 1.5em; }
+  #lobby .ttl .k { background: #000; padding: 0 calc(var(--tip) + .4em) 0 calc(var(--tip) + .28em); clip-path: polygon(var(--tip) 0, 100% 0, calc(100% - var(--tip)) 50%, 100% 100%, var(--tip) 100%, 0 50%); }
+  #lobby .ttl .g { background: #6AA84F; margin: .12em 0 0 auto; padding: 0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em); clip-path: polygon(0 50%, var(--tip) 0, 100% 0, calc(100% - var(--tip)) 50%, 100% 100%, var(--tip) 100%); }
+  .lb-dim { display: flex; width: max-content; margin: 18px auto 0; padding: 4px; border-radius: 999px; background: #f0f0f0; font: 800 15px/1 Inter, sans-serif; }
+  .lb-dim > * { min-width: 3.6em; height: 2.1em; display: grid; place-items: center; border-radius: 999px; color: #999; text-decoration: none; }
+  .lb-dim .on { background: #6AA84F; color: #fff; }
+  .lb-dim a:hover { color: #000; }
+  #lobby input { width: 100%; box-sizing: border-box; height: 46px; margin: 16px 0 12px; border: 1px solid #e2e2e2; border-radius: 23px; padding: 0 18px; font: 500 16px Inter, "Asta Sans", sans-serif; text-align: center; outline: none; -webkit-user-select: text; user-select: text; }
   #lobby input:focus { border-color: #bbb; }
   #lobby .row { display: flex; gap: 10px; }
   #lobby button { height: 46px; border-radius: 23px; font: 600 15px Inter, sans-serif; cursor: pointer; }
@@ -87,6 +94,12 @@
   #lobby .keys { margin-top: 16px; font-size: 13px; color: #999; line-height: 1.6; }
   #lobby .card.shake { animation: shake .35s; }
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @media (max-height: 500px) { /* 가로 휴대폰: 카드가 화면 안에 들어오게 */
+    #lobby .card { padding: 16px 22px; }
+    #lobby .ttl { font-size: 24px; }
+    #lobby .lb-dim { margin-top: 12px; }
+    #lobby .keys { display: none; }
+  }
   @media (max-width: 560px) {
     #chat { left: 10px; bottom: 96px; width: calc(100vw - 120px); max-height: 150px; padding: 12px 16px; border-radius: 20px; }
     #people { left: 10px; top: 10px; min-width: 0; max-width: 150px; padding: 8px 11px; font-size: 12px; }
@@ -127,7 +140,8 @@
 <button class="rb" id="jumpBtn" title="Jump (Space)" aria-label="Jump">Jump</button>
 <div id="lobby" hidden>
   <div class="card">
-    <div class="ttl">LIGHT<span>WORLD</span></div>
+    <div class="ttl"><span class="k">EUNUPARK</span><span class="g">WORLD</span></div>
+    <nav class="lb-dim" aria-label="2D / 3D"><span class="on" aria-current="page">2D</span><a href="../" id="lb3D">3D</a></nav>
     <input id="lbName" maxlength="16" placeholder="이름 입력" autocomplete="off">
     <div class="row"><button id="lbMic" type="button">Mic on</button><button id="lbGo" type="button">Enter</button></div>
     <div class="keys">WASD 이동 · Space 점프 · Shift 앉기·타기·먹기 · 클릭 줍기·던지기·쓰다듬기·나무 치기<br>E 이모트 · R 댄스 · N 지도 · Enter 채팅 · M 마이크 · F 전체화면</div>
@@ -139,8 +153,8 @@ for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev
 // WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 lightworld_* 컬렉션(firebase/firestore.rules 의 lightworld 구역).
 // 로그인 안 했으면 손님(auth 서버 /api/guest 의 guest_* 커스텀 토큰, 안 되면 익명 로그인)으로 이름만 쳐서 입장.
 // *.eunupark.com 이 아닌 호스트(개발)는 같은 브라우저 탭끼리만 공유하는 데모(js/store-local.js).
-// apps/world/index.html 의 부팅을 옮긴 것.
-import { createGate, mountProfile } from './wae/wae-shell.js';
+// ../index.html(EP World 3D)의 부팅을 옮긴 것. 주소는 world.eunupark.com/light/, 두 로비의 2D/3D 스위치로 오간다.
+import { createGate, mountProfile } from '../wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';
 const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
 const mainMod = import('./js/main.js');
@@ -157,14 +171,14 @@ async function guestSignIn(A, auth) {
   } catch (e) { console.warn('lightworld: guest token', e); }
   try { await A.signInAnonymously(auth); } catch (e) { console.warn('lightworld: anonymous sign-in', e?.code || e); }
 }
-const gate = createGate({ name: 'Light World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
+const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
 function offline(why) {
   gate.hide();
   const d = document.createElement('div');
   d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
   d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
-    <div style="font:900 22px Montserrat,Inter,sans-serif">LIGHT WORLD</div>
+    <div style="font:900 22px Montserrat,Inter,sans-serif">EUNUPARK WORLD</div>
     <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
     <button style="width:100%;height:48px;border:0;border-radius:999px;background:#000;color:#fff;font-weight:700;font-size:16px;font-family:inherit;cursor:pointer">다시 시도</button><p class="why" style="margin:12px 0 0;font-size:11px;line-height:1.4;color:#aaa;word-break:break-all"></p></div>`;
   d.querySelector('.why').textContent = why || ''; // 무엇이 실패했는지(원인 찾기용)
@@ -202,7 +216,7 @@ async function boot(cfg) {
   if (!u) { gate.login(); return; }
   const guest = isGuest(u);
   const p = !guest && profile && profile.uid === u.uid ? profile : {};
-  const name = guest ? (localStorage.getItem('lw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
+  const name = guest ? (localStorage.getItem('epw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
     : u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
   const me = { uid: u.uid, name, handle: guest ? 'guest' : handleOf(u.email || p.email, name), photo: guest ? '' : u.photoURL || p.picture || '', email: guest ? '' : u.email || p.email || '', guest };
   const acct = document.getElementById('account');

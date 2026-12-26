@@ -25,7 +25,7 @@ const APPS = {
   group: { port: 8779, dir: 'apps/group' },
   home: { port: 8780, dir: 'apps/home' },
   world: { port: 8782, dir: 'apps/world' },
-  lightworld: { port: 8783, dir: 'apps/lightworld' },
+  lightworld: { port: 8783, dir: 'apps/world' }, // EP World 2D(/light/)
   chill: { port: 8784, dir: 'apps/chill' },
   tbh: { port: 8785, dir: 'apps/tbh' },
 };
