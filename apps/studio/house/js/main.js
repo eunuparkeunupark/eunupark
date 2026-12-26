@@ -7,9 +7,10 @@ import { createPanels, IC } from './panel.js';
 import { loadImage, shrink, readImage, toPlan } from './ai.js';
 
 const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v == null ? d : v === '1'; };
+const RATIOS = [1, 1.5, 2]; // 3D 선명도(기본 1)
 const app = {
   plan: emptyPlan(), sel: null, tool: 'item', placing: null, mode: '2d',
-  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false), height: 170,
+  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false), height: 170, ratio3d: RATIOS.find((n) => n === +localStorage.getItem('ephouse-ratio3d')) || 1,
 };
 // 남이 준 파일을 읽을 때: 글자 값에서 태그·따옴표를 뺀다(색·이름이 그대로 HTML 속성에 들어가는 곳이 있음)
 const noTags = (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
@@ -132,7 +133,7 @@ async function setMode(m) {
   if (m === app.mode && (m === '2d' || v3)) return;
   app.mode = m; $('#stage').dataset.mode = m; $('#editor').dataset.mode = m; updViewBtns(); updZoom();
   if (m === '3d') {
-    if (!v3) { if (!view3dMod) view3dMod = await import('./view3d.js'); v3 = view3dMod.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; }
+    if (!v3) { if (!view3dMod) view3dMod = await import('./view3d.js'); v3 = view3dMod.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, ratio: app.ratio3d }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; }
     if (app.mode !== '3d') return;
     if (v3dDirty) { v3.build(app.plan); v3dDirty = false; }
     v3.select(app.sel); v3.show(true); app.place(null); v2.cancel(); hint3d();
@@ -286,6 +287,7 @@ function viewMenu(anchor) {
   menu(anchor, [
     t('gridOn', 'Grid'), t('dimsOn', 'Measurements'), t('snap', 'Snap to grid'), '-',
     { label: 'Metric (m)', value: 'u:m', check: UNITS.u === 'm' }, { label: 'Imperial (ft)', value: 'u:ft', check: UNITS.u === 'ft' }, '-',
+    ...RATIOS.map((n) => ({ label: `3D resolution ${n}×`, value: 'r:' + n, check: app.ratio3d === n })), '-',
     ...(bg ? [
       { label: 'Image 25%', value: 'op:0.25', check: Math.abs(bg.op - 0.25) < 0.01 }, { label: 'Image 50%', value: 'op:0.5', check: Math.abs(bg.op - 0.5) < 0.01 }, { label: 'Image 80%', value: 'op:0.8', check: Math.abs(bg.op - 0.8) < 0.01 },
       { label: 'Move image', value: 'bgmove', check: !!app.bgMove }, { label: 'Set image scale…', value: 'scale', icon: IC.ruler }, { label: 'Remove image', value: 'bgdel', icon: IC.trash },
@@ -293,6 +295,7 @@ function viewMenu(anchor) {
   ], null, (v) => {
     if (v.startsWith('t:')) { const k = v.slice(2); app[k] = app[k] === false; localStorage.setItem('ephouse-' + k, app[k] ? '1' : '0'); v2.render(); }
     else if (v.startsWith('u:')) { UNITS.u = v.slice(2); localStorage.setItem('ephouse-units', UNITS.u); refresh(); panels.renderLeft(); }
+    else if (v.startsWith('r:')) { app.ratio3d = +v.slice(2); localStorage.setItem('ephouse-ratio3d', app.ratio3d); v3?.setRatio(app.ratio3d); }
     else if (v.startsWith('op:')) { app.bg.op = +v.slice(3); v2.render(); scheduleSave(); }
     else if (v === 'bgmove') { app.bgMove = !app.bgMove; $('#hintBar').textContent = app.bgMove ? 'Drag to move the image · Esc when done' : HINTS[app.tool] || ''; v2.render(); }
     else if (v === 'scale') setScale();
