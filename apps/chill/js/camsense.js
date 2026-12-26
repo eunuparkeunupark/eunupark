@@ -1,0 +1,85 @@
+// 캠 게임용 재기: 내 원래 캠(call.rawCam, 보정·필터 전)에서 얼굴 표정·고개 방향·입 자리(MediaPipe Face Landmarker)와
+// 몸 움직임(작은 흑백 그림의 차이)을 잰다. 화면은 camui.js, 규칙은 games/{laugh,stare,cham,mugung,yum,parts}.js.
+import { faceScorer } from './beauty.js';
+
+// a = blendshape, lm = 얼굴 점 468(0~1, 원래 영상 기준), seen = 마지막으로 얼굴이 보인 시각
+export const C = { a: null, lm: null, seen: 0, yaw: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
+let v = null, src = null, L = null, loading = false, ts = 0, at = 0, want = null, call = null, onFrame = null;
+const cl = (x) => Math.max(0, Math.min(1, x));
+
+export function sense(c, kind, cb) { // kind: null 끔 · 'face' · 'move'
+  call = c; onFrame = cb; if (kind === want) return;
+  want = kind;
+  if (kind === 'face' && !L && !loading) { loading = true; C.fail = false; faceScorer().then((l) => { L = l; }).catch(() => { C.fail = true; }).finally(() => { loading = false; }); }
+  if (!kind) { C.lm = null; C.a = null; C.seen = 0; C.frames = 0; prev = null; if (v) v.srcObject = null; src = null; }
+}
+export const loadingFace = () => want === 'face' && !L && !C.fail;
+export const video = () => (v && v.readyState >= 2 && v.videoWidth ? v : null);
+
+const dist = (a, b) => Math.hypot((a.x - b.x) * C.w, (a.y - b.y) * C.h);
+export function read(lm, a) { // 점·표정 → 게임이 쓰는 값(테스트에서도 부름)
+  C.lm = lm; C.a = a; C.seen = Date.now();
+  // 고개: 코끝이 두 볼 가운데 중 어느 볼에 가까운지. + = 원래 영상의 오른쪽
+  const l = dist(lm[1], lm[234]), r = dist(lm[1], lm[454]); C.yaw = (l - r) / Math.max(1e-6, l + r);
+  C.fw = Math.abs(lm[454].x - lm[234].x) || 0.2;
+  C.fh = dist(lm[10], lm[152]);
+  C.mouth = { x: (lm[13].x + lm[14].x) / 2, y: (lm[13].y + lm[14].y) / 2 };
+  C.open = dist(lm[13], lm[14]) / Math.max(1, C.fh);
+  C.smile = cl((a.mouthSmileLeft + a.mouthSmileRight) / 2);
+  C.blink = Math.min(a.eyeBlinkLeft, a.eyeBlinkRight);
+}
+
+// ── 몸 움직임: 48×36 흑백 그림을 0.1초마다 비교(전체 밝기 변화는 뺌) ──
+let mc = null, mx = null, prev = null, mAt = 0;
+function move() {
+  const now = performance.now(); if (now - mAt < 100) return false;
+  if (!mc) { mc = document.createElement('canvas'); mc.width = 48; mc.height = 36; mx = mc.getContext('2d', { willReadFrequently: true }); }
+  mx.drawImage(v, 0, 0, 48, 36);
+  const d = mx.getImageData(0, 0, 48, 36).data, n = 48 * 36, g = new Float32Array(n); let m = 0;
+  for (let i = 0; i < n; i++) { g[i] = d[4 * i] * 0.3 + d[4 * i + 1] * 0.59 + d[4 * i + 2] * 0.11; m += g[i] / n; }
+  if (prev && now - mAt < 600) { let s = 0; const dm = m - prev.m; for (let i = 0; i < n; i++) s += Math.max(0, Math.abs(g[i] - prev.g[i] - dm) - 5); C.motion = s / n; C.frames++; }
+  prev = { g, m }; mAt = now; return true;
+}
+
+setInterval(() => {
+  C.on = false;
+  if (!want || !call) return;
+  const raw = call.rawCam; if (!raw) return;
+  if (!v) { v = document.createElement('video'); v.muted = true; v.playsInline = true; v.autoplay = true; }
+  if (src !== raw) { src = raw; v.srcObject = raw; v.play().catch(() => {}); prev = null; }
+  if (v.readyState < 2 || !v.videoWidth) return;
+  C.on = true; C.w = v.videoWidth; C.h = v.videoHeight;
+  if (want === 'move') { if (move() && onFrame) onFrame(); return; }
+  const now = performance.now(); if (!L || now < at) return;
+  let res = null;
+  try { ts = Math.max(ts + 1, now); res = L.detectForVideo(v, ts); } catch { return; }
+  const dt = performance.now() - now; at = performance.now() + Math.max(8, dt * 0.7); // 느린 기기에서 화면이 멈추지 않게
+  const cats = res && res.faceBlendshapes && res.faceBlendshapes[0] && res.faceBlendshapes[0].categories, lm = res && res.faceLandmarks && res.faceLandmarks[0];
+  if (cats && lm) { const a = {}; for (const c of cats) a[c.categoryName] = c.score; read(lm, a); }
+  if (onFrame) onFrame();
+}, 30);
+
+// 지금 장면(거울처럼) JPEG
+export function grab(px = 260) {
+  if (!video()) return '';
+  const w = v.videoWidth, h = v.videoHeight, k = px / Math.max(w, h), c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const x = c.getContext('2d'); x.setTransform(-1, 0, 0, 1, c.width, 0); x.drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.74);
+}
+// 눈·코·입 조각: 두 눈이 수평이 되게 돌려서, 얼굴 폭을 1 로 본 자리에서 잘라 JPEG 셋 [눈, 코, 입]
+export const CUT = [{ cy: -0.03, w: 0.96, h: 0.36 }, { cy: 0.27, w: 0.44, h: 0.38 }, { cy: 0.57, w: 0.66, h: 0.34 }]; // cy = 두 눈 가운데에서 아래로(얼굴 폭 기준)
+export function cut() {
+  if (!video() || !C.lm || Date.now() - C.seen > 700) return null;
+  const P = (i) => ({ x: C.lm[i].x * C.w, y: C.lm[i].y * C.h }), a = P(33), b = P(263), l = P(234), r = P(454);
+  const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, ang = Math.atan2(b.y - a.y, b.x - a.x), fw = Math.hypot(r.x - l.x, r.y - l.y);
+  const mid = [null, 1, 13], out = [];
+  CUT.forEach((q, i) => {
+    const W = Math.round(q.w * 300), H = Math.round(q.h * 300), k = 300 / fw, c = document.createElement('canvas'); c.width = W; c.height = H;
+    // 코·입은 그 자리의 실제 점을 가운데로(얼굴이 길거나 입을 벌려도 잘리지 않게)
+    let ox = cx, oy = cy; if (mid[i]) { const m = i === 2 ? { x: (P(13).x + P(14).x) / 2, y: (P(13).y + P(14).y) / 2 } : P(1), dy = i === 1 ? -0.05 * fw : 0; ox = m.x - Math.sin(ang) * dy; oy = m.y + Math.cos(ang) * dy; }
+    const x = c.getContext('2d'); x.translate(W / 2, H / 2 - (i ? 0 : q.cy * 300)); x.scale(k, k); x.rotate(-ang); x.translate(-ox, -oy); x.drawImage(v, 0, 0, C.w, C.h);
+    out.push(c.toDataURL('image/jpeg', 0.8));
+  });
+  return out;
+}

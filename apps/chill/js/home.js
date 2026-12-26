@@ -5,12 +5,12 @@
 // 각자 폰 방은 통화가 없는 방(?r=mp0+코드 5자, app.js 의 mp): QR·코드로 모여서 게임만 한다.
 import { $, esc, icon, roomId } from './util.js';
 import { ONE, openOne } from './onephone.js';
-import { MP_ORDER, mpLabel } from './games.js';
+import { MP_ORDER, mpLabel, genreBar, inGenre } from './games.js';
 
 export const MP = 'mp0'; // 0 은 보통 방 id(roomId)에 안 나오는 글자라 겹치지 않는다
 export const isMp = (rid) => String(rid || '').startsWith(MP);
 // 목록 순서: o = 폰 하나(ONE), m = 각자 폰(MP_ORDER)
-const FIRST = ['liar', 'yang', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'cards', 'wordchain', 'finger', 'omok', 'chess'];
+const FIRST = ['liar', 'yang', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'draw', 'act', 'chosung', 'balance', 'ox', 'cards', 'wordchain', 'finger', 'omok', 'chess'];
 const GAMES_OFF = [...ONE.map((g) => ({ key: g.key, name: g.name, one: true })), ...MP_ORDER.filter((k) => !ONE.some((g) => g.key === k)).map((k) => ({ key: k, name: mpLabel(k) }))]
   .sort((a, b) => (FIRST.indexOf(a.key) + 1 || 99) - (FIRST.indexOf(b.key) + 1 || 99));
 const go = (h) => { if (h) location.hash = h; else if (location.hash) { history.pushState(null, '', location.pathname); route(); } };
@@ -23,6 +23,7 @@ export function home(store, showLobby) {
   document.body.classList.add('in-lobby');
   $('grid').hidden = true;
   const box = $('home');
+  let genre = 'all';
   let close = null; // 열린 One-Phone 게임 정리
   const sw = $('sw'); sw.onclick = (e) => { const b = e.target.closest('[data-h]'); if (b) go(b.dataset.h); };
   const back = $('bBack'); back.innerHTML = icon('back');
@@ -42,9 +43,10 @@ export function home(store, showLobby) {
     box.scrollTop = 0;
     if (!a) { box.innerHTML = ''; return; }
     if (b) { close = openOne(box, b); return; }
-    box.innerHTML = `<form class="mp-join"><input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="코드로 들어가기" aria-label="코드"><button>Join</button></form>${listHTML(GAMES_OFF.map((g) => card(esc(g.name), g.one ? `data-h="offline/${g.key}"` : `data-g="${g.key}"`)).join(''))}`;
+    box.innerHTML = `<form class="mp-join"><input name="code" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="코드로 들어가기" aria-label="코드"><button>Join</button></form>${genreBar(GAMES_OFF.map((g) => g.key), genre)}${listHTML(GAMES_OFF.filter((g) => inGenre(g.key, genre)).map((g) => card(esc(g.name), g.one ? `data-h="offline/${g.key}"` : `data-g="${g.key}"`)).join(''))}`;
   };
   box.addEventListener('click', (e) => {
+    const gn = e.target.closest('[data-gn]'); if (gn) { genre = gn.dataset.gn; const code = box.querySelector('[name=code]').value; route(); box.querySelector('[name=code]').value = code; return; }
     const b = e.target.closest('.hc'); if (!b) return;
     if (b.dataset.h) go(b.dataset.h);
     else if (b.dataset.g) location.href = `${location.pathname}?r=${MP}${roomId(5)}&g=${b.dataset.g}`;

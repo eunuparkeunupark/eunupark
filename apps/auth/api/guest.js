@@ -1,12 +1,12 @@
-// POST /api/guest — EP World(world.eunupark.com)·Light World(lightworld.eunupark.com)의 손님 입장: 로그인 없이 이름만 쳐서 들어오는 사람에게
+// POST /api/guest — EP World(world.eunupark.com, 2D 인 /light/ 포함)·EP Chill(chill.eunupark.com)의 손님 입장: 로그인 없이 이름만 쳐서 들어오는 사람에게
 // guest_<랜덤> uid 의 커스텀 토큰을 준다(이메일 없음, 클레임 guest:true). 브라우저가 Firebase 로그인을 기억하므로
-// 같은 브라우저는 다음에도 같은 손님 uid 로 들어온다. 다른 서비스는 손님을 받지 않는다(Origin 이 world·lightworld 일 때만).
+// 같은 브라우저는 다음에도 같은 손님 uid 로 들어온다. 다른 서비스는 손님을 받지 않는다(Origin 이 world·chill 일 때만).
 
 import { randomBytes } from 'node:crypto'
 import { adminAuth } from '../lib/admin.js'
 import { applyCors, json } from '../lib/http.js'
 
-export const GUEST_ORIGINS = /^https:\/\/((light)?world|chill)\.eunupark\.com$/i
+export const GUEST_ORIGINS = /^https:\/\/(world|chill)\.eunupark\.com$/i
 
 // 한 IP 가 손님 계정을 끝없이 찍어 내지 못하게(함수 인스턴스마다 세는 가벼운 제한). 학교·카페처럼 IP 를 같이 쓰는 곳도 넉넉한 값.
 const WINDOW_MS = 10 * 60 * 1000

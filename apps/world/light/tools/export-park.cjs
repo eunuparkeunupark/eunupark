@@ -1,9 +1,9 @@
 // EP World 가운데 공원(울타리 안) 배치를 3D 맵에서 그대로 뽑아 data/park.json 으로 쓴다(Light World 2D 지도용).
 // 손으로 다시 적지 않으려고 EP World 를 브라우저로 띄워 window.__world.map 을 읽는다.
-// 쓰기: node apps/lightworld/tools/export-park.cjs   (Playwright 필요, EP World 를 고치면 다시 돌린다)
+// 쓰기: node apps/world/light/tools/export-park.cjs   (Playwright 필요, EP World 를 고치면 다시 돌린다)
 const path = require('path'), fs = require('fs'), http = require('http');
 const { chromium } = require('playwright');
-const ROOT = path.join(__dirname, '../../world'), OUT = path.join(__dirname, '../data/park.json');
+const ROOT = path.join(__dirname, '../..'), OUT = path.join(__dirname, '../data/park.json');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.txt': 'text/plain' };
 
 const server = http.createServer((req, res) => {

@@ -423,6 +423,13 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:.12em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
 .lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
 .lb-name b{font-weight:800;white-space:nowrap}
+/* 2D / 3D 스위치: 3D 로비(여기)와 2D 로비(light/index.html)가 같은 모양. 누르면 다른 쪽 페이지로 간다 */
+.lb-dim{position:absolute;left:50%;top:calc(31.8vh + clamp(58px,8.9vh,96px) + 16px);transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:#fff;box-shadow:4px 4px 4px #000;font:800 clamp(15px,2vh,20px)/1 Inter,sans-serif}
+.lb-dim>*{min-width:3.6em;height:2.1em;display:grid;place-items:center;border-radius:999px;color:#999;text-decoration:none}
+.lb-dim .on{background:#6AA84F;color:#fff}
+.lb-dim a:hover{color:#000}
+/* 가로 화면: 이름 칸 아래는 캐릭터 머리 자리라 이름 칸 오른쪽 옆에 둔다 */
+@media (orientation:landscape) and (min-width:800px){.lb-dim{left:calc(50% + min(245.5px,43vw) + 18px);top:calc(31.8vh + clamp(58px,8.9vh,96px) / 2);transform:translateY(-50%)}}
 .lb-name input::placeholder{color:#a8a8a8;font-weight:600}
 .lb-name input.need{animation:lbNeed .38s}.lb-name input.need::placeholder{color:#e5484d}
 @keyframes lbNeed{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
@@ -431,7 +438,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:4px 4px 4px #000;transition:transform .08s}
 .lb-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 2px #000}
 .lb-btn.go{background:#6AA84F;color:#fff}
-#lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-acts{display:none}
+#lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-dim,#lobby.editing .lb-acts{display:none}
 #lbEditor{position:absolute;inset:0;pointer-events:none}
 #lbEditor>*{pointer-events:auto}
 #lbBack{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + 18px);width:56px;height:56px;border-radius:16px;border:0;background:#fff;box-shadow:4px 4px 4px #000;font:800 26px Inter,sans-serif}
@@ -454,6 +461,7 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 @media (orientation:portrait){
   .lb-title{top:calc(var(--w-header-h) + 3vh);font-size:clamp(24px,7vw,44px)}
   .lb-name{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px)}
+  .lb-dim{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px + clamp(58px,8.9vh,96px) + 14px)}
   .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
   #lbReset{right:calc(24px + env(safe-area-inset-right,0px))}
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
@@ -685,6 +693,8 @@ html.lobby:has(#lobby.editing) #people{display:none}
   .lk-chip{width:36px}
   .lb-title{top:3vh;font-size:clamp(20px,8vh,44px)}
   .lb-name{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
+  .lb-dim{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 70px)}
+  @media (min-width:800px){.lb-dim{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 35px)}}
   .lb-acts{bottom:5vh}
   .lb-btn{height:46px;font-size:17px}
   #settings .sp{max-height:94vh;padding:14px 20px}
@@ -833,6 +843,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 <div id="lobby" hidden>
   <div class="lb-title"><span class="lt-ep">EUNUPARK</span><span class="lt-w">WORLD</span></div>
   <label class="lb-name"><input id="lbName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="이름 입력"></label>
+  <nav class="lb-dim" aria-label="2D / 3D"><a href="light/" id="lb2D">2D</a><span class="on" aria-current="page">3D</span></nav>
   <div class="lb-acts"><button type="button" class="lb-btn" id="lbEdit">캐릭터 수정</button><button type="button" class="lb-btn go" id="lbGo">입장</button></div>
   <div id="lbEditor" hidden><button type="button" id="lbBack" aria-label="Back">←</button><button type="button" id="lbReset">초기화</button><div class="lk-panel"></div></div>
 </div>

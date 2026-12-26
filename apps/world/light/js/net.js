@@ -1,4 +1,4 @@
-// Light World 네트워크·목소리. apps/world/js/net.js 를 옮겨 3D 전용(공연·자전거·그네…)을 뺀 것.
+// EP World 2D(light/) 네트워크·목소리. apps/world/js/net.js 를 옮겨 3D 전용(공연·자전거·그네…)을 뺀 것.
 //  · 접속자 목록: lightworld_players/{uid} (10초마다 갱신, 35초 지나면 나간 것으로 본다).
 //  · 실시간 위치·목소리 크기: WebRTC mesh P2P 데이터 채널. 신호는 lightworld_signals.
 //  · 음성: 같은 연결의 오디오 트랙(Opus 64kbps·FEC, RNNoise + 게이트 + 컴프 + 리미터). 멀수록 작게(mixAudio).
@@ -290,8 +290,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
   function prepRn(c) {
     if (!c || c.sampleRate !== 48000 || !c.audioWorklet || typeof WebAssembly === 'undefined') return Promise.resolve(null);
     return (rnP ||= Promise.all([
-      fetch(new URL(`../vendor/rnnoise/${simdOK() ? 'rnnoise_simd' : 'rnnoise'}.wasm`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)),
-      c.audioWorklet.addModule(new URL('../vendor/rnnoise/workletProcessor.js', import.meta.url).href),
+      fetch(new URL(`../../vendor/rnnoise/${simdOK() ? 'rnnoise_simd' : 'rnnoise'}.wasm`, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : null)),
+      c.audioWorklet.addModule(new URL('../../vendor/rnnoise/workletProcessor.js', import.meta.url).href),
     ]).then(([b]) => b).catch((e) => { console.warn('rnnoise', e); return null; }));
   }
   async function voiceChain(c, src, rnBin) {

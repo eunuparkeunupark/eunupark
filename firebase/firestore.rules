@@ -991,7 +991,7 @@ service cloud.firestore {
     }
 
     // ===== lightworld (Light World: lightworld_players/{uid}·signals·chat·chat_log·visits) =====
-    // world 와 같은 방식(apps/lightworld/js/store-fire.js). 2D 맵이라 접속자 행은 이름·위치만.
+    // world 와 같은 방식(apps/world/light/js/store-fire.js). 2D 맵이라 접속자 행은 이름·위치만.
     function lightPlayerOk(d) {
       return d.keys().hasOnly(['sess', 'name', 'handle', 'photo', 'x', 'z', 'ry', 'ts'])
         && d.name is string && d.name.size() <= 80
