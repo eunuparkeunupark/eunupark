@@ -27,7 +27,7 @@ const PLAN = { summary: 'Test split', days: [
   { focus: 'Legs', exercises: [{ id: 'box_jump', sets: 4, reps: '5', why: 'dunk' }] },
   { focus: 'Push', exercises: [{ id: 'push_up', sets: 3, reps: '20', why: 'chest' }] },
 ], suggestions: [{ day: 'C', slot: 1, to: { id: 'dips', sets: 3, reps: '10', kg: 0 }, type: 'swap', reason: 'chest' }] };
-async function setup(ctx, { session, authDown }) {
+async function setup(ctx, { session, authDown, apiFail }) {
   const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', r => {
@@ -35,6 +35,7 @@ async function setup(ctx, { session, authDown }) {
     if (['fitness.eunupark.com', '127.0.0.1'].includes(u.hostname)) {
       if (u.pathname === '/api/plan') {
         api.push({ auth: r.request().headers().authorization, body: JSON.parse(r.request().postData() || '{}') });
+        if (apiFail) return r.fulfill({ status: 502, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'down' }) });
         return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(PLAN) });
       }
       return r.continue();
@@ -88,7 +89,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const kg = await page.evaluate(() => [...document.querySelectorAll('.slot .kg')].map((e) => e.textContent).join('|'));
     const me = await page.evaluate(() => document.getElementById('meSum').textContent);
     rec('F2 목표 없이 Build → 그림을 고르라는 안내, 부위에 마우스 → 양쪽 흰 반투명 + "+", 어깨·팔을 누르면 그림에 순위 숫자(1·1·2·2) → Build my plan → 처음엔 About you 질문(성별·나이·키·몸무게·덤벨) → 저장하고 짜기, /api/plan 에 프로필·덤벨· ID 토큰·목표·시간·요일 수·칸 수 전송, 목록에 없는 운동은 버리고 카드 채움(운동 그림, 칸 수 유지), 제안 카드, 계정에 저장(data,updated)',
-      asked && api.length === 1 && api[0].body.profile.sex === 'male' && api[0].body.profile.height === 180 && JSON.stringify(api[0].body.dumbbells) === '{"mode":"fixed","pairs":[{"kg":12.5,"count":2}]}' && kg === '12.5 kg' && /Male · 25 y · 180 cm · 75 kg/.test(me) && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 9 && api[0].body.minutes === 60 && noGoal && hov && figN === '1122' && JSON.stringify(api[0].body.goals.map((g) => g.id)) === '["shoulders","biceps"]' && api[0].body.other === 'basketball 2x a week'
+      asked && api.length === 1 && api[0].body.profile.sex === 'male' && api[0].body.profile.height === 180 && JSON.stringify(api[0].body.dumbbells) === '{"mode":"fixed","pairs":[{"kg":12.5,"count":2}]}' && kg === '12.5 kg' && /Male · 25 y · 180 cm · 75 kg/.test(me) && api[0].auth === 'Bearer IDT' && api[0].body.task === 'build' && api[0].body.days === 3 && api[0].body.perDay === 4 && (api[0].body.gear || []).length === 25 && api[0].body.minutes === 60 && noGoal && hov && figN === '1122' && JSON.stringify(api[0].body.goals.map((g) => g.id)) === '["shoulders","biceps"]' && api[0].body.other === 'basketball 2x a week'
       && c.join('|') === 'Pull Up|Dumbbell Curl|Box Jump|Push Up' && figs && slots === 12 && sugg && fb2.writes.includes('set:fitness_users/u1/plans/main|data,updated'), { noGoal, hov, figN, asked, api, c, kg, me, figs, slots, sugg, writes: fb2.writes });
     await page.hover('#suggCard'); await page.waitForTimeout(100);
     const hl = await page.evaluate(() => ({ hot: document.getElementById('suggCard').classList.contains('hot'), slots: [...document.querySelectorAll('.slot.hl')].map((e) => e.dataset.d + ':' + e.dataset.i) }));
@@ -114,7 +115,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     await page.click('.slot.empty'); await page.fill('#edSearch', 'Lat Pull'); await page.waitForTimeout(100);
     const need = await page.evaluate(() => document.querySelector('#edList .need')?.textContent || '');
     await page.click('#edClose');
-    rec('F10 기구 체크 해제(케이블·바벨) → /api/plan 의 gear 에서 빠짐, 편집기에서 Lat Pulldown 에 "Needs: Cable machine"', gear.length === 7 && !gear.includes('cable') && !gear.includes('barbell') && need === 'Needs: Cable machine' && api[1].body.goals[0].id === 'biceps', { gear, need, goals: api[1] && api[1].body.goals });
+    rec('F10 기구 체크 해제(케이블·바벨) → /api/plan 의 gear 에서 빠짐, 편집기에서 Lat Pulldown 에 "Needs: Cable machine"', gear.length === 23 && !gear.includes('cable') && !gear.includes('barbell') && need === 'Needs: Cable machine' && api[1].body.goals[0].id === 'biceps', { gear, need, goals: api[1] && api[1].body.goals });
     await signOut(page); await page.waitForTimeout(1500);
     rec('F4 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
@@ -153,10 +154,76 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     await page.click('.slot >> nth=0'); await page.fill('#edSearch', 'side'); await page.waitForTimeout(100);
     await page.click('#edList [data-id="lateral_raise"]'); const best = await page.evaluate(() => document.getElementById('edBest').textContent); await page.click('#edClose');
     rec('F13 반복 범위: 사이드 레터럴 레이즈 6회 → 15회·더 가벼운 무게, 버티기·"/leg" 는 그대로 형식 유지, 편집기에 "Best 12–20 reps", 모든 운동에 그림, 사이드 레터럴은 프런트 레이즈와 다른 앞모습, 목표 그림은 사람 윤곽(clipPath)',
-      dose.a.reps === '15' && dose.a.kg < 10 && dose.b === '30s' && dose.c === '10/leg' && !dose.missing.length && !dose.same && dose.sil && best === 'Best 12–20 reps', { dose, best });
+      dose.a.reps === '15' && dose.a.kg < 10 && dose.b === '30s' && dose.c === '8/leg' && !dose.missing.length && !dose.same && dose.sil && best === 'Best 12–20 reps', { dose, best });
     await page.reload(); await page.waitForTimeout(1500);
     const closed = await page.evaluate(() => document.getElementById('wk').hidden && getComputedStyle(document.querySelector('.panel')).display === 'none');
-    rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 옛 글 목표는 버리고 옛 arms 는 이두·삼두로, 뒤 그림에서 엉덩이 고름, 플랜이 있으면 다시 열 때 메뉴는 닫힘, 예시는 이 브라우저 저장, AI 는 로그인 안내만', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Sign in/.test(st) && mig === 'Bigger biceps|Bigger triceps' && gl8 === 'Bigger biceps|Bigger triceps|Glutes' && closed, { reqs, errors, local, st, mig, gl8, closed }); await ctx.close(); }
+    rec('F8 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 옛 글 목표는 버리고 옛 arms 는 이두·삼두로, 뒤 그림에서 엉덩이 고름, 플랜이 있으면 다시 열 때 메뉴는 닫힘, 예시는 이 브라우저 저장, 로그인 안 해도 코드 플래너가 짬', reqs.length === 0 && !(await gateShown(page)) && !errors.length && local === 3 && api.length === 0 && /Built by the planner/.test(st) && mig === 'Bigger biceps|Bigger triceps' && gl8 === 'Bigger biceps|Bigger triceps|Glutes' && closed, { reqs, errors, local, st, mig, gl8, closed }); await ctx.close(); }
+  // 코드 플래너: 모든 운동에 그림·반복 범위, 사용자 목표 그대로 짜기, 맨몸만, 나쁜 플랜 제안
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8778/'); await page.waitForTimeout(2000);
+    const r = await page.evaluate(() => {
+      const ids = Object.keys(EX), poses = new Set(window.exercisePoseIds);
+      const noPose = ids.filter((id) => !poses.has(id)), noReps = ids.filter((id) => !COACH.REPS[id]);
+      const frames = ids.filter((id) => !/<svg/.test(exerciseFrame(id, 0.5)));
+      const gear = ['db', 'pullup', 'bench', 'pushup_bars'];
+      const can = (g) => (id) => EX[id].eq.every((n) => n.split('|').some((x) => g.includes(x)));
+      const ctx = { goals: [{ id: 'shoulders' }, { id: 'traps' }, { id: 'back' }, { id: 'core' }], EX, canDo: can(gear), minutes: 60, days: 3, perDay: 5, level: 'intermediate', profile: { sex: 'male', weight: 72 }, dumbbells: { mode: 'fixed', pairs: [{ kg: 5, count: 2 }, { kg: 10, count: 2 }, { kg: 15, count: 2 }] } };
+      const t0 = performance.now(), o = COACH.optimize(ctx), ms = performance.now() - t0;
+      const all = o.days.flatMap((d) => d.slots.filter(Boolean));
+      const latDays = o.days.filter((d) => d.slots.some((x) => x && ['lateral_raise', 'lu_raise'].includes(x.id))).length;
+      const VP = ['pull_up', 'chin_up', 'inverted_row'], ROW = ['db_row', 'chest_supported_row', 'inverted_row'];
+      const bw = COACH.optimize({ ...ctx, goals: [{ id: 'chest' }, { id: 'quads' }], canDo: can([]), dumbbells: null });
+      const bad = [{ slots: [{ id: 'crunch', sets: 3, reps: '15' }, { id: 'db_curl', sets: 3, reps: '12', kg: 10 }] }, { slots: [{ id: 'crunch', sets: 3, reps: '15' }, { id: 'calf_raise', sets: 3, reps: '15' }] }];
+      const sg = COACH.suggest(bad, { ...ctx, days: 2 });
+      const v0 = COACH.score(bad, ctx).total;
+      const s0 = sg[0], v1 = s0 ? COACH.score(bad.map((d, i) => (i === 'AB'.indexOf(s0.day) ? { slots: d.slots.map((x, k) => (k === s0.slot ? s0.to : x)) } : d)), ctx).total : v0;
+      const kgOk = all.filter((x) => EX[x.id].eq.some((n) => n === 'db')).every((x) => [5, 10, 15].includes(x.kg));
+      return { noPose, noReps, frames, ms: Math.round(ms), latDays, vp: all.some((x) => VP.includes(x.id)), row: all.some((x) => ROW.includes(x.id)),
+        within: o.score.minutes.every((m) => m <= 60), gearOk: all.every((x) => can(gear)(x.id)), full: o.days.every((d) => d.slots.every(Boolean)), missing: o.score.missing.length,
+        bwFull: bw.days.every((d) => d.slots.every(Boolean)) && bw.days.flatMap((d) => d.slots).every((x) => !EX[x.id].eq.length), kgOk, sugg: sg.length, better: v1 > v0 };
+    });
+    rec('F14 코드 플래너: 운동 156개 모두 그림·움직이는 그림·반복 범위, 어깨·승모·등·복근 목표 → 레터럴 레이즈 2일 이상·턱걸이류·로우, 하루 60분 안, 가진 기구·덤벨 무게만, 빈칸 없음·핵심 운동 빠짐없음, 300ms 안, 맨몸만이어도 다 채움, 나쁜 플랜엔 점수를 올리는 제안',
+      Object.keys(await page.evaluate(() => EX)).length === 156 && !r.noPose.length && !r.noReps.length && !r.frames.length && r.latDays >= 2 && r.vp && r.row && r.within && r.gearOk && r.full && !r.missing && r.ms < 300 && r.bwFull && r.kgOk && r.sugg > 0 && r.better && !errors.length, { ...r, errors });
+    await ctx.close(); }
+  // AI 가 실패해도 플랜, 마우스를 대면 그림이 움직이고 떼면 원래대로, 머신 칸 All/None
+  { const ctx = await browser.newContext(); const { page, errors, api } = await setup(ctx, { session: { value: U }, apiFail: true });
+    await page.goto(base + '/'); await page.waitForTimeout(3000);
+    await page.click('#bodyFig .rg[data-goal="shoulders"] >> nth=0');
+    await page.click('[data-gn="mach"]');
+    const mach = await page.evaluate(() => MACHINES.every((g) => !S.gear.includes(g)) && S.gear.includes('kb'));
+    await page.click('[data-ga="mach"]');
+    const machOn = await page.evaluate(() => MACHINES.every((g) => S.gear.includes(g)));
+    await page.click('#genBtn'); await page.click('#pfSkip'); await page.waitForTimeout(2000);
+    const st = await page.evaluate(() => document.getElementById('status').textContent);
+    const full = await page.evaluate(() => document.querySelectorAll('.slot:not(.empty)').length);
+    await page.click('#wkBtn'); await page.waitForTimeout(200);
+    const fig = page.locator('.slot .fig').first();
+    const before = await fig.innerHTML();
+    await fig.hover(); await page.waitForTimeout(150); const f1 = await fig.innerHTML(); await page.waitForTimeout(250); const f2 = await fig.innerHTML();
+    await page.mouse.move(2, 2); await page.waitForTimeout(100);
+    const after = await fig.innerHTML();
+    rec('F15 AI 가 실패해도 코드 플래너가 12칸을 채움("Built by the planner"), 머신 칸 None/All, 카드에 마우스 → 한 사람이 움직임(프레임이 바뀜), 떼면 두 자세 그림으로',
+      api.length === 1 && /Built by the planner/.test(st) && full === 12 && mach && machOn && /data-moving/.test(f1) && f1 !== f2 && after === before && !errors.length, { st, full, mach, machOn, moved: f1 !== f2, restored: after === before, errors });
+    await ctx.close(); }
+  // 휴대폰: 요일 탭·옆으로 넘기는 보드, 톡 = 움직임, 길게 = 편집, 가로 넘침 없음
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/'); await page.waitForTimeout(3000);
+    await page.click('#exampleBtn'); await page.waitForTimeout(300);
+    const tabs = await page.evaluate(() => getComputedStyle(document.getElementById('daytabs')).display !== 'none' && document.querySelectorAll('#daytabs button').length === 3);
+    await page.tap('#daytabs button >> nth=2'); await page.waitForTimeout(800);
+    const onC = await page.evaluate(() => { const w = document.getElementById('boardWrap'), c = document.querySelectorAll('.day')[2].getBoundingClientRect(); return Math.abs(c.left - w.getBoundingClientRect().left) < 30 && document.querySelector('#daytabs [aria-selected="true"]').dataset.tab === '2'; });
+    await page.tap('.day >> nth=2 >> .slot >> nth=0'); await page.waitForTimeout(400);
+    const tapMoves = await page.evaluate(() => !!document.querySelector('.fig.moving') && document.getElementById('overlay').hidden);
+    const b = await page.locator('.day >> nth=2 >> .slot >> nth=1').boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + 60, y: b.y + 60 }] }); await page.waitForTimeout(650);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(300);
+    const held = await page.evaluate(() => !document.getElementById('overlay').hidden && /C2/.test(document.getElementById('edTitle').textContent));
+    const sheet = await page.evaluate(() => { const r = document.querySelector('#overlay .sheet').getBoundingClientRect(); return Math.abs(r.bottom - innerHeight) < 2 && r.width >= 389; });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    rec('F16 휴대폰(390px): 요일 탭으로 C 로 넘김, 카드 톡 = 그림이 움직이고 편집 안 열림, 길게 누르면 편집(아래에서 올라오는 시트), 가로 넘침 없음',
+      tabs && onC && tapMoves && held && sheet && wide <= 390 && !errors.length, { tabs, onC, tapMoves, held, sheet, wide, errors });
+    await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

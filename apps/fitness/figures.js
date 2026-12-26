@@ -27,7 +27,10 @@
   const smooth = (pts, fill = '#fff') => ({ t: 'sp', pts, fill });
   const disc = (c, r, fill = IRON) => ({ t: 'c', c, r, fill });
   const box = (x0, y0, x1, y1, rx = 10, fill = '#fff') => ({ t: 'r', x0: Math.min(x0, x1), y0: Math.min(y0, y1), x1: Math.max(x0, x1), y1: Math.max(y0, y1), rx, fill });
-  const line = (a, b, w = 7) => ({ t: 'l', a, b, w });
+  const line = (a, b, w = 7, col) => ({ t: 'l', a, b, w, col });
+  const BAND = '#d9472b';
+  const bandLine = (a, b) => line(a, b, 9, BAND);
+  const curve = (a, m, b, w = 5) => ({ t: 'q', a, m, b, w });
   const rrect = (c, rot, w, h, rx, extra = '', fill = '#fff') => ({ t: 'rr', c, rot, w, h, rx, extra, fill });
   // a → b 로 굵기가 r0 → r1 로 줄어드는 둥근 막대(팔다리 한 마디)
   function capsule(a, b, r0, r1, fill = '#fff') {
@@ -68,6 +71,9 @@
       if (hk === 'dbe' || hk === 'ohdb') pre.push(disc(h, 50, IRON));
       if (hk === 'bb' || hk === 'ohbb') pre.push(...barbellEnd(h));
       if (hk === 'bar') post.push(disc(h, 15));
+      // 'kb' 케틀벨이 팔 방향으로 매달림, 'kbr' 아래팔 뒤에 얹힘(랙·머리 위)
+      if (hk === 'kb') { const b = add(h, D(hd), 66); pre.push(line(h, b, 12), disc(b, 46, IRON)); }
+      if (hk === 'kbr') { const b = add(add(h, D(hd), -34), D(hd + 90), 52); pre.push(disc(b, 46, IRON)); }
       const limb = [capsule(s, e, 36, 29, fill), capsule(e, w, 28, 21, fill), hk.startsWith('oh') ? rrect(h, hd + 90, 58, 50, 16, 'fist', fill) : disc(h, 25, fill)];
       return { s, e, w, h, parts: limb, pre, post };
     });
@@ -97,6 +103,7 @@
       else if (sh.t === 'rr') { const r = Math.hypot(sh.w, sh.h) / 2; pts.push([sh.c[0] - r * 0.8, sh.c[1] - r * 0.8], [sh.c[0] + r * 0.8, sh.c[1] + r * 0.8]); }
       else if (sh.t === 'r') pts.push([sh.x0, sh.y0], [sh.x1, sh.y1]);
       else if (sh.t === 'l') pts.push(sh.a, sh.b);
+      else if (sh.t === 'q') pts.push(sh.a, sh.b, [(sh.a[0] + sh.b[0]) / 4 + sh.m[0] / 2, (sh.a[1] + sh.b[1]) / 4 + sh.m[1] / 2]);
     };
     body.forEach(collect);
     // 바닥: 몸에서 가장 낮은 점(발바닥 등). 공중 동작은 air 만큼 더 내린다.
@@ -128,14 +135,14 @@
     const L = pose.L || 0;
     const u = [sin(L), -cos(L)], f = [cos(L), sin(L)];
     const T = (x, y) => [f[0] * x + u[0] * y, f[1] * x + u[1] * y];
-    const ua = two(pose.ua, 6), fa = two(pose.fa, null), th = two(pose.th, 4), sh = two(pose.sh, null), tf = two(pose.tf, 1), uf = two(pose.uf, 1);
+    const ua = two(pose.ua, 6), fa = two(pose.fa, null), th = two(pose.th, 4), sh = two(pose.sh, null), tf = two(pose.tf, 1), uf = two(pose.uf, 1), ff = two(pose.ff, 1);
     const hand = two(pose.hand, null), lift = pose.shrug || 0, tl = pose.tl == null ? 1 : pose.tl;
     // 바깥 방향 각도 → 화면 방향(몸통 기울기 포함)
     const dirA = (a, k) => { const sx = k ? -1 : 1, t = L + sx * a; return [sin(t), cos(t)]; };
     const pre = [], post = [], back = [];
     const SY = 250 * tl + lift, HY = 0;
     const arms = [0, 1].map((k) => {
-      const sx = k ? -1 : 1, s = T(sx * 108, SY), e = add(s, dirA(ua[k], k), 150 * uf[k]), w = add(e, dirA(fa[k] == null ? ua[k] : fa[k], k), 142);
+      const sx = k ? -1 : 1, s = T(sx * 108, SY), e = add(s, dirA(ua[k], k), 150 * uf[k]), w = add(e, dirA(fa[k] == null ? ua[k] : fa[k], k), 142 * ff[k]);
       const h = add(w, dirA(fa[k] == null ? ua[k] : fa[k], k), 22), parts = [capsule(s, e, 36, 29), capsule(e, w, 28, 21)];
       const hk = hand[k] || '';
       if (hk.startsWith('oh')) parts.push(rrect(h, L, 56, 50, 16, 'fist'));
@@ -143,6 +150,7 @@
       if (hk === 'dbe') { pre.push(disc(h, 50, IRON)); }
       if (hk === 'db') { const o = [36, 0]; const pl = (c) => box(c[0] - 17, c[1] - 46, c[0] + 17, c[1] + 46, 12, IRON); pre.push(line(add(h, o, -1.6), add(h, o, 1.6), 20), pl(add(h, o, 1.6)), pl(add(h, o, -1.6))); }
       if (hk === 'bar') post.push(disc(h, 15));
+      if (hk === 'kb') pre.push(line(h, add(h, [0, 60]), 12), disc(add(h, [0, 62]), 44, IRON));
       return { s, e, w, h, parts };
     });
     // 두 손에 걸친 막대: 'bb' 바벨(원판), 'lat' 랫 풀다운 바(끝이 살짝 굽은 손잡이)
@@ -181,6 +189,7 @@
       else if (sh.t === 'rr') { const r = Math.hypot(sh.w, sh.h) / 2; pts.push([sh.c[0] - r * 0.8, sh.c[1] - r * 0.8], [sh.c[0] + r * 0.8, sh.c[1] + r * 0.8]); }
       else if (sh.t === 'r') pts.push([sh.x0, sh.y0], [sh.x1, sh.y1]);
       else if (sh.t === 'l') pts.push(sh.a, sh.b);
+      else if (sh.t === 'q') pts.push(sh.a, sh.b, [(sh.a[0] + sh.b[0]) / 4 + sh.m[0] / 2, (sh.a[1] + sh.b[1]) / 4 + sh.m[1] / 2]);
     };
     body.forEach(collect);
     const bodyG = Math.max(...pts.map((p) => p[1]));
@@ -209,7 +218,8 @@
     if (sh.t === 'sp') return `<path d="${smoothD(sh.pts)}" fill="${sh.fill}"/>`;
     if (sh.t === 'c') return `<circle cx="${n1(sh.c[0])}" cy="${n1(sh.c[1])}" r="${sh.r}" fill="${sh.fill}"/>`;
     if (sh.t === 'r') return `<rect x="${n1(sh.x0)}" y="${n1(sh.y0)}" width="${n1(sh.x1 - sh.x0)}" height="${n1(sh.y1 - sh.y0)}" rx="${sh.rx}" fill="${sh.fill}"/>`;
-    if (sh.t === 'l') return `<path d="M${n1(sh.a[0])} ${n1(sh.a[1])}L${n1(sh.b[0])} ${n1(sh.b[1])}" fill="none" stroke="${IRON}" stroke-width="${sh.w}"/>`;
+    if (sh.t === 'l') return `<path d="M${n1(sh.a[0])} ${n1(sh.a[1])}L${n1(sh.b[0])} ${n1(sh.b[1])}" fill="none" stroke="${sh.col || IRON}" stroke-width="${sh.w}" stroke-linecap="round"/>`;
+    if (sh.t === 'q') return `<path d="M${n1(sh.a[0])} ${n1(sh.a[1])}Q${n1(sh.m[0])} ${n1(sh.m[1])} ${n1(sh.b[0])} ${n1(sh.b[1])}" fill="none" stroke="${IRON}" stroke-width="${sh.w}" stroke-linecap="round"/>`;
     if (sh.t === 'rr') {
       const g = `<g transform="translate(${n1(sh.c[0])} ${n1(sh.c[1])}) rotate(${n1(sh.rot)})">`;
       const r = `<rect x="${-sh.w / 2}" y="${-sh.h / 2}" width="${sh.w}" height="${sh.h}" rx="${sh.rx}" fill="${sh.fill}"/>`;
@@ -302,6 +312,68 @@
   }
   // 노르딕 컬: 무릎 밑 매트 + 발목을 누르는 받침
   function nordicPad(c) { const kn = c.legs[0].kn, an = c.legs[0].an; return { back: [box(an[0] - 40, c.g - 26, kn[0] + 80, c.g, 8)], front: [disc(add(an, [10, -54]), 30, IRON), box(an[0] - 4, an[1] - 54, an[0] + 20, c.g, 4)] }; }
+  // ---------- 새 소품(밴드·링·머신) ----------
+  // 네 발 자세(엎드려 무릎·손을 바닥에)
+  const QUAD = { L: 65, ua: 0, fa: 0, th: 0, sh: -90, ft: 0 };
+  // 두 손 사이 밴드(앞모습)
+  const band2 = (c) => ({ front: [bandLine(c.grip(0), c.grip(1))] });
+  // 발 밑에서 두 손으로 이어진 밴드(앞모습)
+  const bandFeet = (c) => ({ back: [bandLine(c.grip(0), c.legs[0].an), bandLine(c.grip(1), c.legs[1].an)] });
+  // 앞꿈치에 건 밴드(앉아서 당기기)
+  const bandToe = (c) => ({ front: [bandLine(c.grip(0), c.legs[0].foot[12] || c.legs[0].an)] });
+  // 발 밑에서 손으로(서서 컬)
+  const bandUnder = (c) => ({ back: [bandLine(c.grip(0), [c.legs[0].an[0] + 30, c.g - 10])] });
+  // 기둥에 묶은 밴드
+  const post = (c, to) => ({ back: [box(to[0] - 18, to[1] - 40, to[0] + 18, c.g, 4), disc(to, 16, IRON), bandLine(c.grip(0), to)] });
+  // 천장에서 내려온 링(손 위로 끈)
+  const rings = (c) => { const h = c.grip(0), top = h[1] - 760; return { back: [line(h, [h[0], top], 6)], front: [{ t: 'c', c: h, r: 30, fill: 'none' }] }; };
+  // 링을 붙잡고 몸을 띄움: 바닥은 손에서 drop 아래
+  const ringsG = (drop) => (c) => { const r = rings(c); r.g = Math.max(c.g, c.grip(0)[1] + drop); return r; };
+  // TRX 끈: 손에서 앞 위 고정점까지
+  const strap = (c, to) => ({ back: [line(c.grip(0), to, 8), disc(to, 18, IRON)] });
+  // 손잡이 레버 + 회전축 (back 은 받침 소품)
+  const lever = (c, base, pivot) => ({ back: [...base.back, line(c.grip(0), pivot, 16), disc(pivot, 26, IRON)] });
+  // 앞에서 본 펙덱: 의자 + 아래팔 패드
+  const deck = (c) => {
+    const pads = [0, 1].map((k) => { const e = c.arms[k].e, w = c.arms[k].w; return poly(quad(e, Math.atan2(w[0] - e[0], w[1] - e[1]) / RAD, 10, 130, 62, 62, (k ? -1 : 1) * 4), '#fff'); });
+    return { back: fseat(true)(c).back.concat([box(-260, -640, 260, -600, 10)]), front: pads };
+  };
+  // 앞에서 본 숄더 프레스 머신: 의자 + 손잡이에서 위로 레일
+  const mpress = (c) => ({ back: fseat(true)(c).back.concat([0, 1].map((k) => line(c.grip(k), [c.grip(k)[0], -860], 12)), [box(-320, -880, 320, -840, 10)]) });
+  // 머신 로우: 의자 + 가슴 패드 + 손잡이 레버
+  const mrowP = (c) => { const st = stool(c).back; return { back: st.concat(chestPad(c, 120, 300, c.g), [line(c.grip(0), [c.grip(0)[0] + 160, c.g - 40], 16), disc([c.grip(0)[0] + 160, c.g - 40], 24, IRON)]) }; };
+  // 어시스트 풀업: 철봉 + 무릎 받침
+  const assistP = (c) => { const r = pullbar(c), kn = c.legs[0].kn; r.back.push(box(kn[0] - 70, kn[1] + 34, kn[0] + 90, kn[1] + 74, 12), box(kn[0] - 10, kn[1] + 70, kn[0] + 20, r.g, 4)); return r; };
+  // 정강이 패드 + 무릎 축 레버(side 1 = 정강이 앞, -1 = 뒤). 앉은 자세는 등받이 의자도
+  const shinPad = (c, side) => {
+    const kn = c.legs[0].kn, an = c.legs[0].an, d = sub(an, kn), l = len(d) || 1, u = [d[0] / l, d[1] / l], nrm = [u[1] * side, -u[0] * side];
+    const pad = add(add(kn, u, l * 0.86), nrm, -46);
+    const out = [line(kn, pad, 14), disc(pad, 32, IRON)];
+    if (Math.abs(c.L) >= 45) return { back: out };
+    // 앉은 머신: 다리를 펴도 의자·바닥이 엉덩이 기준으로 그대로
+    const hp = c.legs[0].hp, y = hp[1] + 44, g = y + 300, x = c.H[0];
+    const bk = [c.T(-74, 10), c.T(-74, 330), c.T(-124, 330), c.T(-124, 10)];
+    return { g, back: [box(x - 30, y + 40, x + 6, g, 4), box(x - 170, g - 20, x + 130, g, 6), poly(bk), box(x - 150, y, x + 110, y + 44, 12)].concat(out) };
+  };
+  // 핵 스쿼트: 몸을 따라 기울어진 등 패드 + 발판 + 레일
+  const hackP = (c) => {
+    const an = c.legs[0].an, low = c.footLow(0);
+    return { back: [...backPad(c, -40, 340, c.g), line(c.T(-150, -200), c.T(-150, 520), 14), poly([[an[0] - 120, low], [an[0] + 220, low - 60], [an[0] + 230, low - 20], [an[0] - 120, low + 40]])], g: Math.max(c.g, low + 40) };
+  };
+  // 스미스 머신: 바 + 세로 레일(lying 이면 바닥 대신 몸 위로)
+  const smithBar = (c, at, lying) => ({ back: [line([at[0], Math.min(at[1] - 260, c.H[1] - 700)], [at[0], c.g], 10), ...(lying ? [disc(at, 70), disc(at, 15, '#9a9aa2')] : barbellEnd(at))] });
+  // 앞에서 본 힙 어브덕션: 의자 + 무릎 바깥 패드
+  const abductP = (c) => ({ back: fseat(true)(c).back, front: [0, 1].map((k) => { const kn = c.legs[k].kn, sx = k ? -1 : 1; return box(kn[0] + sx * 30, kn[1] - 70, kn[0] + sx * 80, kn[1] + 70, 14, IRON); }) });
+  // 카프 레이즈 머신: 어깨 패드 + 기둥 + 앞꿈치 받침
+  const calfP = (c) => { const sp = c.T(0, 292), toe = c.legs[0].foot[12] || c.legs[0].an, low = c.footLow(0); return { back: [box(sp[0] - 260, sp[1] - 70, sp[0] - 220, c.g + 50, 4), box(sp[0] - 240, sp[1] - 70, sp[0] + 60, sp[1] - 26, 12)], front: [box(toe[0] - 160, low, toe[0] + 40, low + 50, 8)], g: low + 50 }; };
+  // 발목 스트랩 케이블(앞쪽 아래 도르래)
+  const ankleCable = (c) => { const an = c.legs[0].an; return { back: [line(an, [an[0] + 520, c.g - 60]), disc([an[0] + 520, c.g - 60], 22, IRON), box(an[0] + 500, c.g - 1100, an[0] + 540, c.g, 4)] }; };
+  // 랜드마인: 손에서 앞 바닥의 축까지 비스듬한 바 + 손 뒤 원판
+  const landmine = (c) => { const h = c.grip(0), p = [h[0] + 880, c.g - 20], v = sub(h, p), l = len(v) || 1; return { back: [line(p, add(h, v, 120 / l), 14), disc(p, 22, IRON)], front: [disc(add(h, v, 90 / l), 60), disc(add(h, v, 90 / l), 14, '#9a9aa2')] }; };
+  // 복근 롤러: 손 밑 바퀴
+  const wheel = (c) => { const h = c.grip(0), w = add(h, [0, 34]); return { back: [disc(w, 52, IRON), disc(w, 16, '#9a9aa2')], g: Math.max(c.g, w[1] + 52) }; };
+  // 줄넘기: dir 1 = 발밑, -1 = 머리 위
+  const rope = (c, dir) => { const a = c.grip(0), b = c.grip(1), x = (a[0] + b[0]) / 2 + 40, y = dir > 0 ? c.g + 90 : c.T(14, 408)[1] - 330; return { back: [curve(a, [x, y], b)] }; };
   const POSES = {
     pull_up: { a: { ...hang, props: pullbar }, b: { ...hang, L: 4, ua: -14, fa: 172, th: 28, props: pullbar } },
     chin_up: { a: { ...hang, props: pullbar }, b: { ...hang, L: 2, ua: -6, fa: 174, th: 20, props: pullbar } },
@@ -486,7 +558,188 @@
       b: { ...LIE, ua: [-100, 180], fa: [-100, 180], th: [180, 96], sh: [90, 96], ft: 175 },
     },
     mountain_climber: { a: pushA, b: { ...pushA, th: [40, -70], sh: [-40, -70], ft: [20, 10] } },
-    burpee: { a: { ...pushA }, b: S({ ua: 172, fa: 176, th: -2, sh: -2, ft: 22, air: 170 }) },
+    burpee: { a: { ...pushA }, m: { L: 30, ua: 30, fa: 40, ...squatB }, b: S({ ua: 172, fa: 176, th: -2, sh: -2, ft: 22, air: 170 }) },
+    // ---------- 케틀벨 ----------
+    kb_swing: { a: { L: 72, ua: -24, fa: -24, th: -6, sh: 10, ft: 85, hand: 'kb' }, b: S({ ua: 92, fa: 92, hand: 'kb' }) },
+    kb_clean: { a: { L: 58, ua: -6, fa: -6, th: 34, sh: -22, ft: 85, hand: ['kb', null] }, b: S({ ua: [12, 5], fa: [168, 5], hand: ['kbr', null] }) },
+    kb_snatch: { a: { L: 72, ua: [-24, 0], fa: [-24, 0], th: -6, sh: 10, ft: 85, hand: ['kb', null] }, b: S({ ua: [178, 5], fa: [178, 5], hand: ['kbr', null] }) },
+    kb_press: { a: S({ ua: [12, 5], fa: [168, 5], hand: ['kbr', null] }), b: S({ ua: [178, 5], fa: [178, 5], hand: ['kbr', null] }) },
+    turkish_getup: {
+      a: { L: -90, ua: [180, 120], fa: [180, 120], th: [132, 92], sh: [22, 92], ft: [85, 175], hand: ['kbr', null] },
+      b: S({ ...splitB, L: 2, ua: [178, 5], fa: [178, 5], hand: ['kbr', null] }),
+    },
+    // ---------- 밴드 ----------
+    band_pull_apart: { a: F({ ua: -96, uf: 0.3, ff: 0.34, hand: 'oh', props: band2 }), b: F({ ua: 90, hand: 'oh', props: band2 }) },
+    band_face_pull: {
+      a: S({ ua: 88, fa: 90, th: [16, -10], sh: [-2, -8], hand: ['oh', null], props: (c) => post(c, [c.H[0] + 760, c.H[1] - 300]) }),
+      b: S({ L: -4, ua: -96, fa: 158, th: [16, -10], sh: [-2, -8], hand: ['oh', null], props: (c) => post(c, [c.H[0] + 760, c.H[1] - 300]) }),
+    },
+    band_lateral_raise: { a: F({ ua: 8, hand: 'oh', props: bandFeet }), b: F({ ua: 84, hand: 'oh', props: bandFeet }) },
+    band_row: {
+      a: { L: 14, ua: 92, fa: 92, th: 90, sh: 90, ft: 175, hand: ['oh', null], props: bandToe },
+      b: { L: -6, ua: -40, fa: 88, th: 90, sh: 90, ft: 175, hand: ['oh', null], props: bandToe },
+    },
+    band_curl: { a: S({ ua: 5, fa: 51, hand: ['oh', null], props: bandUnder }), b: S({ ua: 5, fa: 123, hand: ['oh', null], props: bandUnder }) },
+    band_pushdown: {
+      a: S({ L: 8, ua: 8, fa: 132, hand: ['oh', null], props: (c) => post(c, [c.H[0] + 260, c.H[1] - 1000]) }),
+      b: S({ L: 8, ua: 8, fa: 12, hand: ['oh', null], props: (c) => post(c, [c.H[0] + 260, c.H[1] - 1000]) }),
+    },
+    band_kickback: {
+      a: { ...QUAD, th: [16, 0], sh: [-80, -90], props: (c) => ({ front: [bandLine(c.legs[0].an, c.legs[1].kn)] }) },
+      b: { ...QUAD, th: [-96, 0], sh: [-104, -90], ft: [-190, 0], props: (c) => ({ front: [bandLine(c.legs[0].an, c.legs[1].kn)] }) },
+    },
+    pallof_press: {
+      a: S({ ua: 12, fa: 150, th: 12, sh: -6, hand: ['oh', null], props: (c) => post(c, [c.H[0] - 620, c.H[1] - 120]) }),
+      b: S({ ua: 90, fa: 90, th: 12, sh: -6, hand: ['oh', null], props: (c) => post(c, [c.H[0] - 620, c.H[1] - 120]) }),
+    },
+    // ---------- 링·TRX ----------
+    ring_row: { a: { L: -70, ua: 180, fa: 180, th: 70, sh: 70, ft: 165, props: rings }, b: { L: -58, ua: -12, fa: 176, th: 58, sh: 58, ft: 160, props: rings } },
+    ring_dip: { a: { L: 10, ua: 0, fa: 0, th: 16, sh: -70, ft: 20, props: ringsG(640) }, b: { L: 26, ua: -64, fa: 6, th: 16, sh: -70, ft: 20, props: ringsG(640) } },
+    ring_push_up: { a: { ...pushA, props: ringsG(80) }, b: { ...pushB, props: ringsG(80) } },
+    trx_y_raise: {
+      a: { L: -26, ua: 128, fa: 128, th: 26, sh: 26, ft: 110, props: (c) => strap(c, [c.H[0] + 760, c.H[1] - 1250]) },
+      b: { L: -10, ua: 176, fa: 176, th: 10, sh: 10, ft: 95, props: (c) => strap(c, [c.H[0] + 760, c.H[1] - 1250]) },
+    },
+    // ---------- 머신 ----------
+    machine_chest_press: {
+      a: { L: 0, ua: -46, fa: 90, ...SEAT, hand: 'bar', props: (c) => lever(c, seatBack(c), [c.H[0] - 60, c.H[1] - 820]) },
+      b: { L: 0, ua: 88, fa: 90, ...SEAT, hand: 'bar', props: (c) => lever(c, seatBack(c), [c.H[0] - 60, c.H[1] - 820]) },
+    },
+    pec_deck: { a: F({ ua: 88, fa: 176, ...FSEAT, props: deck }), b: F({ ua: 88, uf: 0.3, fa: 176, ...FSEAT, props: deck }) },
+    reverse_pec_deck: { a: F({ ua: -96, uf: 0.3, ff: 0.34, ...FSEAT, hand: 'oh', props: fseat(false) }), b: F({ ua: 90, ...FSEAT, hand: 'oh', props: fseat(false) }) },
+    machine_shoulder_press: { a: F({ ua: 92, fa: 178, ...FSEAT, hand: 'bar', props: mpress }), b: F({ ua: 160, fa: 172, ...FSEAT, hand: 'bar', props: mpress }) },
+    machine_row: {
+      a: { L: 6, ua: 90, fa: 90, ...SEAT, hand: 'bar', props: mrowP },
+      b: { L: 0, ua: -44, fa: 86, ...SEAT, hand: 'bar', props: mrowP },
+    },
+    assisted_pull_up: { a: { ...hang, th: 0, sh: -90, ft: -95, props: assistP }, b: { ...hang, L: 4, ua: -14, fa: 172, th: 0, sh: -90, ft: -95, props: assistP } },
+    leg_extension: { a: { L: -8, ua: 10, fa: 30, ...SEAT, props: (c) => shinPad(c, 1) }, b: { L: -8, ua: 10, fa: 30, th: 88, sh: 84, ft: 175, props: (c) => shinPad(c, 1) } },
+    leg_curl: {
+      a: { L: 90, ua: 30, fa: 10, th: -90, sh: -90, ft: 0, props: (c) => ({ back: chestPad(c, -170, 300, c.g).concat(shinPad(c, -1).back) }) },
+      b: { L: 90, ua: 30, fa: 10, th: -90, sh: 160, ft: 250, props: (c) => ({ back: chestPad(c, -170, 300, c.g).concat(shinPad(c, -1).back) }) },
+    },
+    seated_leg_curl: {
+      a: { L: -6, ua: 10, fa: 30, th: 88, sh: 86, ft: 175, props: (c) => shinPad(c, -1) },
+      b: { L: -6, ua: 10, fa: 30, th: 88, sh: -6, ft: 85, props: (c) => shinPad(c, -1) },
+    },
+    hack_squat: {
+      a: { L: -20, ua: -26, fa: 148, th: 18, sh: 6, ft: 70, props: hackP },
+      b: { L: -20, ua: -26, fa: 148, th: 104, sh: -18, ft: 70, props: hackP },
+    },
+    smith_squat: {
+      a: S({ ua: -40, fa: 160, props: (c) => smithBar(c, c.T(-50, 286)) }),
+      b: { L: 16, ua: -40, fa: 160, th: 96, sh: -8, ft: 85, props: (c) => smithBar(c, c.T(-50, 286)) },
+    },
+    smith_bench: {
+      a: { ...LIE, ua: 180, fa: 180, props: (c) => ({ back: benchUnderBack(c).back.concat(smithBar(c, c.grip(0), true).back) }) },
+      b: { ...LIE, ua: 45, fa: 180, props: (c) => ({ back: benchUnderBack(c).back.concat(smithBar(c, c.grip(0), true).back) }) },
+    },
+    hip_abduction: { a: F({ ua: 20, fa: 10, th: 8, tf: 0.32, sh: 4, toes: 10, props: abductP }), b: F({ ua: 20, fa: 10, th: 36, tf: 0.32, sh: 14, toes: 10, props: abductP }) },
+    machine_calf_raise: { a: S({ ua: 160, fa: -150, ft: 88, props: calfP }), b: S({ ua: 160, fa: -150, ft: 32, props: calfP }) },
+    // ---------- 케이블 ----------
+    cable_crunch: {
+      a: { L: 24, ua: 152, fa: -140, th: 8, sh: -90, ft: -90, hand: 'bar', props: (c) => cable(c, [c.H[0] + 300, c.H[1] - 1150]) },
+      b: { L: 82, ua: 104, fa: -168, th: 34, sh: -90, ft: -90, hand: 'bar', props: (c) => cable(c, [c.H[0] + 300, c.H[1] - 1150]) },
+    },
+    straight_arm_pulldown: {
+      a: { L: 24, ua: 152, fa: 152, th: 12, sh: -6, ft: 85, hand: 'bar', props: (c) => cable(c, [c.H[0] + 560, c.H[1] - 1050]) },
+      b: { L: 24, ua: -4, fa: -4, th: 12, sh: -6, ft: 85, hand: 'bar', props: (c) => cable(c, [c.H[0] + 560, c.H[1] - 1050]) },
+    },
+    cable_oh_tri_ext: {
+      a: { L: 34, ua: 150, fa: -40, th: [20, -14], sh: [-4, -10], ft: 85, hand: 'bar', props: (c) => cable(c, [c.H[0] - 520, c.H[1] - 980]) },
+      b: { L: 34, ua: 150, fa: 152, th: [20, -14], sh: [-4, -10], ft: 85, hand: 'bar', props: (c) => cable(c, [c.H[0] - 520, c.H[1] - 980]) },
+    },
+    cable_kickback: {
+      a: { L: 24, ua: 60, fa: 70, th: [-2, 6], sh: [-4, -2], ft: 85, props: (c) => ankleCable(c) },
+      b: { L: 30, ua: 60, fa: 70, th: [-62, 6], sh: [-66, -2], ft: [30, 85], props: (c) => ankleCable(c) },
+    },
+    cable_pull_through: {
+      a: { L: 72, ua: -26, fa: -26, th: -8, sh: 8, ft: 85, hand: 'bar', props: (c) => cable(c, [c.H[0] - 640, c.g - 60]) },
+      b: S({ ua: -4, fa: -4, hand: 'bar', props: (c) => cable(c, [c.H[0] - 640, c.g - 60]) }),
+    },
+    woodchopper: {
+      a: F({ L: -6, ua: [148, -158], fa: [150, -150], th: 10, hand: ['bar', null], props: (c) => ({ back: [...tower(c, 560, 760), fcable(c, 0, [560, -760])] }) }),
+      b: F({ L: 6, ua: [-40, 20], fa: [-34, 16], th: 10, hand: ['bar', null], props: (c) => ({ back: [...tower(c, 560, 760), fcable(c, 0, [560, -760])] }) }),
+    },
+    // ---------- 바벨·덤벨 ----------
+    incline_bench: {
+      a: { L: -55, ua: 172, fa: 174, th: 82, sh: 0, ft: 85, hand: 'bb', props: (c) => ({ back: backPad(c, -30, 320, c.g) }) },
+      b: { L: -55, ua: 96, fa: 170, th: 82, sh: 0, ft: 85, hand: 'bb', props: (c) => ({ back: backPad(c, -30, 320, c.g) }) },
+    },
+    db_floor_press: { a: { L: -92, ua: 100, fa: 178, th: 132, sh: 22, ft: 85, hand: 'db' }, b: { L: -92, ua: 180, fa: 180, th: 132, sh: 22, ft: 85, hand: 'db' } },
+    landmine_press: {
+      a: S({ L: 8, ua: [16, 5], fa: [164, 5], th: [18, -12], sh: [-4, -8], props: landmine }),
+      b: S({ L: 14, ua: [128, 5], fa: [130, 5], th: [18, -12], sh: [-4, -8], props: landmine }),
+    },
+    chest_supported_row: {
+      a: { L: 48, ua: 0, fa: 0, th: 12, sh: 0, ft: 85, hand: 'db', props: (c) => ({ back: chestPad(c, 20, 300, c.g) }) },
+      b: { L: 48, ua: -78, fa: 8, th: 12, sh: 0, ft: 85, hand: 'db', props: (c) => ({ back: chestPad(c, 20, 300, c.g) }) },
+    },
+    pendlay_row: { a: { L: 84, ua: 0, fa: 0, th: 30, sh: -14, ft: 85, hand: 'bb' }, b: { L: 84, ua: -58, fa: 6, th: 30, sh: -14, ft: 85, hand: 'bb' } },
+    incline_y_raise: {
+      a: { L: 48, ua: 2, fa: 2, th: 12, sh: 0, ft: 85, hand: 'dbe', props: (c) => ({ back: chestPad(c, 20, 300, c.g) }) },
+      b: { L: 48, ua: 132, fa: 132, th: 12, sh: 0, ft: 85, hand: 'dbe', props: (c) => ({ back: chestPad(c, 20, 300, c.g) }) },
+    },
+    lu_raise: { a: F({ ua: 8, hand: 'dbe' }), b: F({ ua: 168, hand: 'dbe' }) },
+    incline_db_curl: {
+      a: { L: -32, ua: -4, fa: -4, th: 84, sh: 0, ft: 85, hand: 'dbe', props: (c) => ({ back: backPad(c, -30, 330, c.g) }) },
+      b: { L: -32, ua: -4, fa: 118, th: 84, sh: 0, ft: 85, hand: 'dbe', props: (c) => ({ back: backPad(c, -30, 330, c.g) }) },
+    },
+    zottman_curl: { a: S({ ua: 5, fa: 51, hand: 'dbe' }), b: S({ ua: 5, fa: 123, hand: 'ohdb' }) },
+    jm_press: { a: { ...LIE, ua: 180, fa: 180, hand: 'bb', props: benchUnderBack }, b: { ...LIE, ua: 128, fa: 204, hand: 'bb', props: benchUnderBack } },
+    db_rdl2: { a: S({ ua: 0, fa: 0, hand: 'db' }), b: { L: 70, ua: 0, fa: 0, th: -10, sh: 6, ft: 85, hand: 'db' } },
+    // ---------- 맨몸 하체·코어 ----------
+    sissy_squat: { a: S({ ua: 96, fa: 96, ft: 60 }), b: { L: -42, ua: 104, fa: 104, th: 58, sh: -44, ft: 34 } },
+    cossack_squat: {
+      a: F({ ua: 14, fa: -140, th: 30, sh: 0, toes: 30 }),
+      b: F({ L: 12, ua: 14, fa: -140, th: [66, 62], tf: [0.6, 1], sh: [-14, 62], toes: 30 }),
+    },
+    curtsy_lunge: {
+      a: F({ ua: 14, fa: -140, th: 4, sh: 0 }),
+      b: F({ ua: 14, fa: -140, th: [24, -26], tf: [0.66, 0.92], sh: [-14, -46], toes: 18 }),
+    },
+    pistol_squat: { a: S({ ua: 92, fa: 92, th: [4, 40], sh: [-3, 40], ft: [85, 130] }), b: { L: 34, ua: 92, fa: 92, th: [112, 86], sh: [-42, 86], ft: [85, 175] } },
+    single_leg_bridge: {
+      a: { L: -92, ua: 90, fa: 90, th: [132, 140], sh: [22, 140], ft: [85, 230] },
+      b: { L: -112, ua: 88, fa: 90, th: [102, 112], sh: [2, 112], ft: [85, 200] },
+    },
+    frog_pump: { a: { L: -92, ua: 90, fa: 90, th: 148, sh: 40, ft: 60 }, b: { L: -116, ua: 88, fa: 90, th: 118, sh: 30, ft: 60 } },
+    superman: { a: { L: 90, ua: 92, fa: 92, th: -90, sh: -90, ft: 0 }, b: { L: 80, ua: 108, fa: 110, th: -102, sh: -104, ft: -14 } },
+    archer_push_up: { a: F({ tl: 0.34, noLegs: true, ua: 60, fa: 60 }), b: F({ tl: 0.34, noLegs: true, L: -8, ua: [92, 74], fa: [6, 74] }) },
+    copenhagen_plank: {
+      a: F({ L: 72, ua: [-70, -112], fa: [18, -112], th: [-144, 144], sh: [-144, 144], toes: 0, props: (c) => { const f = c.legs[1].an; return { back: [box(f[0] - 120, f[1] + 34, f[0] + 120, c.g, 12)] }; } }),
+      b: null,
+    },
+    hollow_hold: { a: { L: -74, ua: -104, fa: -104, th: 102, sh: 102, ft: 196 }, b: null },
+    ab_wheel: {
+      a: { L: 38, ua: 18, fa: 18, th: 0, sh: -90, ft: -90, props: wheel },
+      b: { L: 80, ua: 98, fa: 98, th: -52, sh: -90, ft: -90, props: wheel },
+    },
+    toes_to_bar: { a: { ...hang, th: 0, sh: 0, ft: 70, props: pullbar }, b: { ...hang, L: -18, ua: 160, fa: 166, th: 158, sh: 172, ft: 262, props: pullbar } },
+    l_sit: { a: { L: 0, ua: 0, fa: 0, th: 90, sh: 90, ft: 175, props: pushBars }, b: null },
+    suitcase_carry: {
+      a: { L: -2, ua: [-4, 4], fa: [-2, 6], th: [24, -16], sh: [2, -32], ft: [85, 55], hand: ['db2', null] },
+      b: { L: -2, ua: [4, -4], fa: [6, -2], th: [-16, 24], sh: [-32, 2], ft: [55, 85], hand: ['db2', null] },
+    },
+    // ---------- 체력 ----------
+    jump_rope: { a: S({ ua: 22, fa: 70, ft: 40, hand: 'bar', props: (c) => rope(c, 1) }), b: S({ ua: 26, fa: 74, ft: 30, air: 80, hand: 'bar', props: (c) => rope(c, -1) }) },
+    high_knees: {
+      a: S({ ua: [-40, 40], fa: [60, 120], th: [92, 4], sh: [0, -3], ft: [85, 60] }),
+      b: S({ ua: [40, -40], fa: [120, 60], th: [4, 92], sh: [-3, 0], ft: [60, 85] }),
+    },
+    skater_jump: {
+      a: F({ L: -14, ua: [40, -50], th: [30, -34], tf: [0.72, 0.9], sh: [-6, -40], toes: 24 }),
+      b: F({ L: 14, ua: [-50, 40], th: [-34, 30], tf: [0.9, 0.72], sh: [-40, -6], toes: 24 }),
+    },
+    tuck_jump: { a: { L: 30, ua: 30, fa: 40, ...squatB }, b: S({ ua: 70, fa: 110, th: 122, sh: -8, ft: 60, air: 300 }) },
+    bear_crawl: {
+      a: { L: 76, ua: [14, -10], fa: [4, -10], th: [56, 18], sh: [-62, -82], ft: 0 },
+      b: { L: 76, ua: [-10, 14], fa: [-10, 4], th: [18, 56], sh: [-82, -62], ft: 0 },
+    },
+    sprint: {
+      a: S({ L: 20, ua: [-60, 60], fa: [30, 150], th: [82, -30], sh: [-12, -104], ft: [85, -20] }),
+      b: S({ L: 20, ua: [60, -60], fa: [150, 30], th: [-30, 82], sh: [-104, -12], ft: [-20, 85] }),
+    },
   };
 
   // ---------- 움직임 화살표 ----------
@@ -528,6 +781,22 @@
     single_leg_calf_raise: { from: [-160, -400], to: [-160, -200], bend: 0 }, seated_calf_raise: { key: 'knee', vec: [0, 140], bend: 0 },
     crunch: { key: 'head', anchor: 'foot', bend: 0.3 }, bicycle_crunch: { key: 'knee', anchor: 'hip', bend: 0.3 }, lying_leg_raise: { key: 'foot', anchor: 'hip', bend: 0.35 },
     dead_bug: { ...H_, bend: 0.3 }, mountain_climber: { key: 'knee', anchor: 'hand', bend: 0 }, burpee: { key: 'hip', vec: [0, 300], bend: 0 },
+    kb_swing: { ...F_, bend: -0.4 }, kb_clean: { ...F_, bend: -0.3 }, kb_snatch: { ...F_, bend: -0.3 }, kb_press: { ...F_, bend: 0 }, turkish_getup: { key: 'head', vec: [-300, 260], bend: 0.3 },
+    band_pull_apart: { ...F_, bend: 0 }, band_face_pull: { ...F_, bend: 0.15 }, band_lateral_raise: { ...F_, bend: -0.35 }, band_row: { ...H_, bend: 0 }, band_curl: { ...F_, bend: -0.4 },
+    band_pushdown: { ...F_, bend: 0.4 }, band_kickback: { key: 'foot', anchor: 'hand', bend: -0.3 }, pallof_press: { ...F_, bend: 0 },
+    ring_row: { key: 'shoulder', anchor: 'foot', bend: 0 }, ring_dip: { key: 'shoulder', anchor: 'hand', bend: 0 }, ring_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 }, trx_y_raise: { ...F_, bend: -0.3 },
+    machine_chest_press: { ...H_, bend: 0 }, pec_deck: { ...F_, bend: 0 }, reverse_pec_deck: { ...F_, bend: 0 }, machine_shoulder_press: { ...H_, bend: 0 }, machine_row: { ...H_, bend: 0 },
+    assisted_pull_up: { key: 'head', anchor: 'hand', bend: 0 }, leg_extension: { key: 'foot', anchor: 'hip', bend: 0.35 }, leg_curl: { key: 'foot', anchor: 'hip', bend: -0.35 }, seated_leg_curl: { key: 'foot', anchor: 'hip', bend: -0.35 },
+    hack_squat: { key: 'hip', anchor: 'foot', bend: 0 }, smith_squat: { key: 'hip', anchor: 'foot', bend: 0.1 }, smith_bench: { ...H_, bend: 0 }, hip_abduction: { key: 'knee', anchor: 'hip', bend: 0.3 },
+    machine_calf_raise: { from: [-160, -400], to: [-160, -200], bend: 0 }, cable_crunch: { key: 'head', anchor: 'foot', bend: -0.3 }, straight_arm_pulldown: { ...F_, bend: -0.4 }, cable_oh_tri_ext: { ...F_, bend: 0.4 },
+    cable_kickback: { key: 'foot', anchor: 'hip', bend: -0.3 }, cable_pull_through: { key: 'head', anchor: 'foot', bend: 0.3 }, woodchopper: { ...F_, bend: 0.3 },
+    incline_bench: { ...H_, bend: 0 }, db_floor_press: { ...H_, bend: 0 }, landmine_press: { ...F_, bend: 0 }, chest_supported_row: { ...F_, bend: -0.2 }, pendlay_row: { ...F_, bend: 0 },
+    incline_y_raise: { ...F_, bend: -0.35 }, lu_raise: { ...F_, bend: -0.4 }, incline_db_curl: { ...H_, bend: -0.4 }, zottman_curl: { ...F_, bend: -0.4 }, jm_press: { ...H_, bend: 0.3 }, db_rdl2: { key: 'head', anchor: 'foot', bend: -0.3 },
+    sissy_squat: { key: 'knee', anchor: 'foot', bend: 0.2 }, cossack_squat: { key: 'hip', anchor: 'foot', bend: 0 }, curtsy_lunge: { key: 'hip', anchor: 'foot', bend: 0 }, pistol_squat: { key: 'hip', anchor: 'foot', bend: 0.15 },
+    single_leg_bridge: { key: 'hip', anchor: 'foot', bend: 0 }, frog_pump: { key: 'hip', anchor: 'foot', bend: 0 }, superman: { key: 'hand', anchor: 'hip', bend: 0.3 }, archer_push_up: { key: 'shoulder', anchor: 'foot', bend: 0 },
+    copenhagen_plank: { hold: [-60, 160] }, hollow_hold: { hold: [-60, 160] }, l_sit: { hold: [-60, 160] }, ab_wheel: { ...F_, bend: 0 }, toes_to_bar: { key: 'foot', anchor: 'hand', bend: 0.3 },
+    suitcase_carry: { from: [120, 120], to: [440, 120], bend: 0 }, jump_rope: { key: 'hip', vec: [0, 160], bend: 0 }, high_knees: { key: 'knee', anchor: 'hip', bend: 0.3 },
+    skater_jump: { key: 'hip', vec: [-420, 0], bend: 0.4 }, tuck_jump: { key: 'hip', vec: [0, 300], bend: 0 }, bear_crawl: { key: 'hand', vec: [-300, 0], bend: 0 }, sprint: { key: 'hip', vec: [-420, 0], bend: 0 },
   };
 
   function arrowSVG(p0, p1, bend, s) {
@@ -587,6 +856,105 @@
     });
     return out + '</svg>';
   }
+
+  // ---------- 움직이는 그림(마우스를 대거나 톡 누르면) ----------
+  // 시작(a) → 끝(b) 자세의 숫자 값을 섞어 한 사람만 그린다. 기구·도구는 몸을 따라오고(props 가 다시 계산됨),
+  // 안 움직이는 점(ARROW 의 anchor, 기본 발)을 화면의 같은 자리에 둬서 바닥이 미끄러지지 않게 한다.
+  const NUMK = ['L', 'ua', 'fa', 'th', 'sh', 'ft', 'wr', 'shrug', 'air', 'tilt', 'tf', 'uf', 'ff', 'tl', 'toes'];
+  const SIDE_D = { L: 0, ua: 5, fa: 5, th: 4, sh: -3, ft: 85, shrug: 0, air: 0, tilt: 6 };
+  const FRONT_D = { L: 0, ua: 6, th: 4, tf: 1, uf: 1, ff: 1, tl: 1, shrug: 0, air: 0, tilt: 0, toes: 24 };
+  const mk = (p) => (p.view === 'front' ? buildFront(p) : build(p));
+  // 값이 없을 때 그 자세에서 실제로 쓰이는 값(앞모습 아래팔 = 위팔 방향, 정강이 = 허벅지 × 0.2, 손목 = 아래팔)
+  function eff(p, k) {
+    if (p.view === 'front' && k === 'fa') { const f = two(p.fa, null), u = two(p.ua, 6); return [f[0] == null ? u[0] : f[0], f[1] == null ? u[1] : f[1]]; }
+    if (p.view === 'front' && k === 'sh') { const q = two(p.sh, null), t = two(p.th, 4); return [q[0] == null ? t[0] * 0.2 : q[0], q[1] == null ? t[1] * 0.2 : q[1]]; }
+    if (p.view !== 'front' && k === 'wr') { const w = two(p.wr, null), f = two(p.fa, 5); return [w[0] == null ? f[0] : w[0], w[1] == null ? f[1] : w[1]]; }
+    const d = (p.view === 'front' ? FRONT_D : SIDE_D)[k];
+    return d == null ? null : d;
+  }
+  // 각도 섞기: 200도 넘게 돌아야 하면 반대(짧은) 쪽으로. 팔꿈치·무릎은 관절 각도(위팔 대비 아래팔, 허벅지 대비 정강이)로 섞어서
+  // 팔꿈치는 앞으로만 굽고(0~320), 무릎은 뒤로만 굽게(-320~0) 한다.
+  const ANG = { L: 1, ua: 1, fa: 1, th: 1, sh: 1, ft: 1, wr: 1 };
+  const turn = (x, y, t) => { let d = y - x; if (Math.abs(d) > 200) d -= 360 * Math.sign(d); return x + d * t; };
+  const wrap = (v, lo) => ((((v - lo) % 360) + 360) % 360) + lo;
+  function lerpPose(a, b, t) {
+    const out = Object.assign({}, t < 0.5 ? a : b), side = a.view !== 'front' && b.view !== 'front';
+    const val = (p, k) => (p[k] == null ? eff(p, k) : p[k]);
+    for (const k of NUMK) {
+      if (a[k] == null && b[k] == null) { delete out[k]; continue; }
+      const va = val(a, k), vb = val(b, k);
+      if (va == null || vb == null) continue;
+      const f = (x, y) => (x == null || y == null ? (t < 0.5 ? x : y) : ANG[k] ? turn(x, y, t) : x + (y - x) * t);
+      if (Array.isArray(va) || Array.isArray(vb)) { const A = two(va), B = two(vb); out[k] = [0, 1].map((i) => f(A[i], B[i])); }
+      else out[k] = f(va, vb);
+    }
+    if (side) {
+      const joint = (pk, ck, d, lo) => {
+        const PA = two(val(a, pk), d), CA = two(val(a, ck), d), PB = two(val(b, pk), d), CB = two(val(b, ck), d), P = two(out[pk], d);
+        out[ck] = [0, 1].map((i) => { const ra = wrap(CA[i] - PA[i], lo), rb = wrap(CB[i] - PB[i], lo); return P[i] + ra + (rb - ra) * t; });
+      };
+      joint('ua', 'fa', 5, -40);
+      joint('th', 'sh', 4, -320);
+    }
+    return out;
+  }
+  const ANIM = {};
+  function animLayout(id) {
+    if (ANIM[id]) return ANIM[id];
+    const p = POSES[id] || { a: ST, b: null }, arrow = ARROW[id] || {};
+    // 버티기 동작은 숨 쉬듯 살짝만
+    const b = p.b || Object.assign({}, p.a, { shrug: (p.a.shrug || 0) + 10 });
+    const anchor = arrow.anchor || 'foot', hangs = anchor === 'hand';
+    const off = (P) => [-P.keys[anchor][0], hangs ? -P.keys[anchor][1] : -P.g];
+    const seq = p.m ? [p.a, p.m, b] : [p.a, b];
+    const at = (t) => { const x = t * (seq.length - 1), i = Math.min(seq.length - 2, Math.floor(x)); return lerpPose(seq[i], seq[i + 1], x - i); };
+    const bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i <= 8; i++) {
+      const P = mk(at(i / 8)), o = off(P);
+      bb[0] = Math.min(bb[0], P.bbox[0] + o[0]); bb[1] = Math.min(bb[1], P.bbox[1] + o[1]);
+      bb[2] = Math.max(bb[2], P.bbox[2] + o[0]); bb[3] = Math.max(bb[3], P.bbox[3] + o[1]);
+    }
+    const s = Math.min((VW - 40) / (bb[2] - bb[0]), (VH - 16) / (bb[3] - bb[1]));
+    return (ANIM[id] = { at, off, bb, s });
+  }
+  // t: 0 = 시작 자세, 1 = 끝 자세
+  function frameSVG(id, t) {
+    const A = animLayout(id), P = mk(A.at(t)), s = A.s, o = A.off(P), bb = A.bb;
+    const tx = VW / 2 - ((bb[0] + bb[2]) / 2) * s + o[0] * s, ty = VH - 8 - bb[3] * s + o[1] * s;
+    const floor = `<path d="M${n1(bb[0] - 50 - o[0])} ${n1(P.g)}H${n1(bb[2] + 50 - o[0])}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-moving="1"><g transform="translate(${n1(tx)} ${n1(ty)}) scale(${s.toFixed(4)})">${floor}`
+      + `<g stroke="${INK}" stroke-width="${n1(1.5 / s)}" stroke-linejoin="round">${P.shapes.map(emit).join('')}</g></g></svg>`;
+  }
+  // 한 번 = 1.8초: 0.8초 동안 a→b(부드럽게), 0.25초 멈춤, 0.6초 동안 b→a, 0.15초 멈춤
+  const ease = (x) => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2;
+  function phase(sec) {
+    const x = sec % 1.8;
+    if (x < 0.8) return ease(x / 0.8);
+    if (x < 1.05) return 1;
+    if (x < 1.65) return 1 - ease((x - 1.05) / 0.6);
+    return 0;
+  }
+  // el 안의 그림을 움직이게 한다. 돌려주는 함수를 부르면 멈추고 원래 그림(시작 → 끝 두 자세)으로.
+  window.animateFig = function (el, id) {
+    if (!el || !POSES[id]) return () => {};
+    const still = el.innerHTML;
+    el.classList.add('moving');
+    const stop = () => { on = false; cancelAnimationFrame(raf); el.classList.remove('moving'); el.innerHTML = still; };
+    let on = true, raf = 0, last = -1;
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { el.innerHTML = frameSVG(id, 1); return stop; }
+    const t0 = performance.now();
+    const loop = (now) => {
+      if (!on) return;
+      if (!el.isConnected) { on = false; return; }
+      raf = requestAnimationFrame(loop);
+      if (now - last < 30) return;
+      last = now;
+      el.innerHTML = frameSVG(id, phase((now - t0) / 1000));
+    };
+    raf = requestAnimationFrame(loop);
+    return stop;
+  };
+  window.exerciseFrame = frameSVG;
 
   window.exerciseSVG = function (id, opts) {
     const p = POSES[id];
