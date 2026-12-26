@@ -296,6 +296,66 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   .exlist{max-height:34vh}
   .exlist button{padding:11px 12px}
 }
+
+/* 연속 기록(불) + 맨 아래 Start + 운동 화면(빨강 배경, 캠 + 하늘색 관절선) */
+.streak{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 12px 0 9px;border-radius:999px;background:var(--surface);box-shadow:var(--w-sh-1,var(--shadow));font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink-3);white-space:nowrap}
+.streak svg{width:19px;height:19px;fill:currentColor;stroke:none}
+.streak.on{color:var(--brand)}
+.streak.on b{color:var(--ink)}
+.streak.wait svg{fill:none;stroke:currentColor;stroke-width:2}
+.streak b{font-weight:800}
+.day-head.today .day-letter{color:var(--brand)}
+.day-head .tday{display:block;font-size:10.5px;font-weight:800;letter-spacing:.1em;color:var(--brand);height:14px;margin-bottom:2px}
+.daytabs button.today b{color:var(--brand)}
+.daytabs button.today[aria-selected="true"] b{color:var(--brand)}
+body.has-start .wrap{padding-bottom:110px}
+.startbar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;padding:12px max(var(--w-gutter,16px),env(safe-area-inset-left,0px)) calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,var(--bg) 55%,color-mix(in srgb,var(--bg) 0%,transparent));pointer-events:none}
+.startbar button{pointer-events:auto;width:min(440px,100%);min-height:56px;border:0;border-radius:16px;background:var(--ink);color:#fff;font-weight:800;font-size:17px;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 8px 24px rgba(20,20,10,.22)}
+.startbar button:hover{background:#000}
+.startbar button svg{width:16px;height:16px;fill:currentColor}
+.startbar small{font-weight:600;font-size:13px;color:rgba(255,255,255,.62);letter-spacing:0}
+@media (max-width:900px){body.wk-open .startbar{display:none}body.wk-open.has-start .wrap{padding-bottom:40px}}
+.run{position:fixed;inset:0;z-index:60;background:#e4271b;color:#fff;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.run-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.run-title{font-family:var(--f-display);font-weight:900;font-size:22px;line-height:1.1;letter-spacing:-.01em;min-width:0}
+.run-title small{display:block;font-family:var(--f-body);font-weight:600;font-size:13px;opacity:.8;letter-spacing:0}
+.run-x{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;display:grid;place-items:center;font-size:22px;flex:none}
+.run-x:hover{background:rgba(255,255,255,.28)}
+.run-main{flex:1;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;margin-top:10px;min-height:0}
+@media (max-width:760px){.run-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,1fr) auto}}
+.cam{position:relative;border-radius:20px;overflow:hidden;background:#000;min-height:240px}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.cam video{object-fit:cover}
+.cam .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-weight:600;font-size:14px;color:rgba(255,255,255,.8)}
+.cam .cam-msg[hidden]{display:none}
+.cam .cam-msg.low{inset:auto 0 0;padding:10px;font-size:12.5px;background:linear-gradient(transparent,rgba(0,0,0,.45))}
+.todo{background:#fff;color:var(--ink);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.todo-dots{display:flex;gap:5px}
+.todo-dots i{flex:1;height:5px;border-radius:3px;background:var(--line-soft)}
+.todo-dots i.done{background:#e4271b}
+.todo-dots i.cur{background:var(--ink)}
+.todo-name{display:flex;align-items:baseline;gap:8px}
+.todo-name .code{font-size:12px}
+.todo-name b{font-size:19px;font-weight:800;line-height:1.2}
+.todo .fig{margin:0}
+.todo .fig svg{max-height:170px}
+.todo-dose{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}
+.todo-dose .big{font-size:30px;font-weight:800;line-height:1}
+.todo-dose .big small{font-size:15px;font-weight:600;color:var(--ink-3)}
+.todo-dose .set{font-weight:700;color:var(--ink-2)}
+.todo-rest{text-align:center;padding:6px 0}
+.todo-rest .t{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.todo-rest .l{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin-bottom:6px}
+.todo-next{font-size:13px;color:var(--ink-3);text-align:center}
+.todo-btns{display:flex;gap:8px;margin-top:auto}
+.todo-btns button{flex:1;min-height:52px;border-radius:14px;font-weight:800;font-size:16px;border:1px solid var(--line);background:#fff}
+.todo-btns .go{background:var(--ink);color:#fff;border-color:var(--ink)}
+.todo-btns .sk{flex:0 0 auto;padding:0 16px;font-weight:600;font-size:14px;color:var(--ink-2)}
+.run-done{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+.run-done svg{width:84px;height:84px;fill:#fff}
+.run-done .n{font-family:var(--f-display);font-weight:900;font-size:64px;line-height:1}
+.run-done p{margin:0;font-size:16px;font-weight:600;opacity:.9}
+.run-done button{margin-top:14px;min-width:200px;min-height:52px;border:0;border-radius:14px;background:#fff;color:#e4271b;font-weight:800;font-size:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -307,6 +367,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
     <button class="icon-btn" id="editBtn" aria-pressed="false" title="Edit layout" aria-label="Edit layout">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
     </button>
+    <div class="streak" id="streak" role="img"></div>
     <div id="account"></div>
   </div>
 </header>
@@ -405,6 +466,17 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
   </div>
 </div>
 
+<div class="startbar" id="startBar" hidden><button id="startBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg><span>Start</span><small id="startDay"></small></button></div>
+
+<div class="run" id="run" hidden role="dialog" aria-modal="true" aria-labelledby="runTitle">
+  <div class="run-top"><div class="run-title" id="runTitle"></div><button class="run-x" id="runX" aria-label="End workout">×</button></div>
+  <div class="run-main" id="runMain">
+    <div class="cam"><video id="camVid" playsinline muted></video><canvas id="camCv"></canvas><div class="cam-msg" id="camMsg">Starting camera…</div></div>
+    <div class="todo" id="todo"></div>
+  </div>
+  <div class="run-done" id="runDone" hidden></div>
+</div>
+
 <script src="coach.js"></script>
 <script src="figures.js"></script>
 <script src="body.js"></script>
@@ -491,6 +563,8 @@ function render(){
   banner();
   board();
   sugg();
+  streakUI();
+  startUI();
   suggHL($("suggCard").matches(":hover")||$("suggCard").contains(document.activeElement));
   save();
 }
@@ -507,18 +581,19 @@ function banner(){
   b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Pick your goals and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
 }
 function board(){
+  const ti = filled()&&!loading ? todayIdx() : -1;
   const html = S.days.map((d,di)=>{
     const L = LETTERS[di];
     const m = dayMin(d), has = d.slots.some(Boolean);
     const meta = has ? `${d.focus?`<span class="focus">${esc(d.focus)}</span> · `:""}<span class="${m>S.minutes?"over":""}">~${m} min</span>` : "&nbsp;";
     const slots = d.slots.map((x,i)=>slotHTML(x,L+(i+1),di,i)).join("");
-    return `<div class="day"><div class="day-head"><div class="day-letter">${L}</div><div class="day-meta">${meta}</div></div>
+    return `<div class="day"><div class="day-head${di===ti?" today":""}"><span class="tday">${di===ti?(doneToday()?"DONE TODAY":"TODAY"):""}</span><div class="day-letter">${L}</div><div class="day-meta">${meta}</div></div>
       <div class="stack">${slots}</div>
       <div class="ctrl" ${S.edit?"":"hidden"}><button class="round" data-act="addslot" data-d="${di}" aria-label="Add exercise to ${L}" ${d.slots.length>=10?"disabled":""}>+</button><button class="round" data-act="delslot" data-d="${di}" aria-label="Remove last exercise from ${L}" ${d.slots.length<=1?"disabled":""}>−</button></div></div>`;
   }).join("");
   const pill = S.edit ? `<div class="daypill"><button class="round" data-act="addday" aria-label="Add day" ${S.days.length>=6?"disabled":""}>+</button><span class="lbl">${LETTERS[S.days.length]||"·"}</span><button class="round" data-act="delday" aria-label="Remove last day" ${S.days.length<=1?"disabled":""}>−</button></div>` : "";
   $("board").innerHTML = html + pill;
-  $("daytabs").innerHTML = S.days.map((d,di)=>`<button role="tab" data-tab="${di}" aria-selected="${di===dayTab}"><b>${LETTERS[di]}</b><small>${d.slots.some(Boolean)?`${dayMin(d)} min`:"empty"}</small></button>`).join("");
+  $("daytabs").innerHTML = S.days.map((d,di)=>`<button role="tab" data-tab="${di}" aria-selected="${di===dayTab}"${di===ti?' class="today"':""}><b>${LETTERS[di]}</b><small>${d.slots.some(Boolean)?`${dayMin(d)} min`:"empty"}</small></button>`).join("");
 }
 // 휴대폰: 하루씩 옆으로 넘기는 보드 + 위의 요일 탭
 let dayTab = 0;
@@ -632,6 +707,185 @@ async function review(){
   render();
 }
 function setBusy(b){ const g=$("genBtn"); g.disabled=b; g.classList.toggle("busy",b); $("genLbl").textContent=b?"Building…":(filled()?"Rebuild plan":"Build my plan"); }
+
+/* ---------- 오늘의 운동 · 연속 기록(불) ---------- */
+// S.run = {next: 다음에 할 날 번호, last: 마지막으로 끝까지 한 날짜(YYYY-MM-DD, 이 기기 시간), lastIdx: 그날 한 날 번호, streak}
+// 처음 Start = A, 끝까지 하면 다음 날은 B. 하루를 건너뛰거나 끝까지 못 하면 next 는 그대로(다음에 또 B)이고 연속 기록은 끊긴다.
+const dkey = (d=new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const ykey = () => { const d=new Date(); d.setDate(d.getDate()-1); return dkey(d); };
+function runS(){ if(!S.run||typeof S.run!=="object") S.run={next:0,last:null,lastIdx:null,streak:0}; return S.run; }
+const doneToday = () => runS().last===dkey();
+const dayHas = i => !!S.days[i]&&S.days[i].slots.some(x=>x&&EX[x.id]);
+function streakNow(){ const r=runS(); return r.last===dkey()||r.last===ykey() ? (r.streak|0) : 0; }
+function todayIdx(){
+  const r=runS(), n=S.days.length||1;
+  let i=((doneToday()&&r.lastIdx!=null?r.lastIdx:r.next)|0)%n;
+  if(!doneToday()) for(let k=0;k<n&&!dayHas(i);k++) i=(i+1)%n; // 빈 날은 건너뜀
+  return i;
+}
+function finishDay(idx){
+  const r=runS(); if(r.last===dkey()) return; // 같은 날 두 번은 한 번으로
+  r.streak = r.last===ykey() ? (r.streak|0)+1 : 1;
+  r.last=dkey(); r.lastIdx=idx; r.next=(idx+1)%(S.days.length||1);
+  save();
+}
+const FLAME = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`;
+function streakUI(){
+  const n=streakNow(), el=$("streak");
+  el.className="streak"+(n?" on":"")+(n&&!doneToday()?" wait":"");
+  el.innerHTML=FLAME+`<b>${n}</b>`;
+  const t=n?`${n}-day streak${doneToday()?"":". Work out today to keep it."}`:"No streak yet";
+  el.title=t; el.setAttribute("aria-label",t);
+}
+function startUI(){
+  const ok=filled()&&!loading;
+  $("startBar").hidden=!ok;
+  document.body.classList.toggle("has-start",ok); document.body.classList.toggle("wk-open",wkOpen);
+  if(!ok) return;
+  const i=todayIdx(), d=S.days[i];
+  $("startDay").textContent=`Day ${LETTERS[i]}${d&&d.focus?` · ${d.focus}`:""}${doneToday()?" · done":""}`;
+}
+
+/* ---------- 운동 화면: 빨간 배경, 왼쪽 캠(하늘색 관절 점·선), 오른쪽 해야 할 운동 ---------- */
+const REST = 60;
+const SKY = "#5cd0ff";
+// 몸의 중요한 곳(코·어깨·팔꿈치·손목·손끝·엉덩이·무릎·발목·발끝)만. 얼굴 점은 코 하나.
+const KP = [0,11,12,13,14,15,16,19,20,23,24,25,26,27,28,31,32];
+const BONES = [[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
+const MP_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0";
+const MP_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
+let lmP=null, RUN=null;
+function landmarker(){
+  return (lmP ||= (async()=>{
+    const V=await import(`${MP_CDN}/vision_bundle.mjs`);
+    const fs=await V.FilesetResolver.forVisionTasks(`${MP_CDN}/wasm`);
+    const make=delegate=>V.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP_POSE,delegate},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.5,minPosePresenceConfidence:0.5,minTrackingConfidence:0.5});
+    try{ return await make("GPU"); }catch{ return await make("CPU"); }
+  })().catch(e=>{ lmP=null; throw e; }));
+}
+function startRun(){
+  if(RUN||loading||!filled()) return;
+  const di=todayIdx(), d=S.days[di];
+  const list=d.slots.map((x,i)=>x&&EX[x.id]?{...x,code:LETTERS[di]+(i+1)}:null).filter(Boolean);
+  if(!list.length) return;
+  RUN={di,list,ex:0,set:1,rest:0,tick:0,stream:null,raf:0,lm:null,stopFig:null,vt:-1};
+  $("runTitle").innerHTML=`Day ${LETTERS[di]}<small>${esc(d.focus||`${list.length} exercises`)}</small>`;
+  $("run").hidden=false; $("runMain").hidden=false; $("runDone").hidden=true;
+  document.documentElement.style.overflow="hidden";
+  todo(); camOn(RUN);
+  $("runX").focus();
+}
+const repsHTML = r => /^\d+$/.test(String(r)) ? `${esc(r)} <small>reps</small>` : esc(r);
+function todo(){
+  const R=RUN; if(!R) return;
+  if(R.stopFig){ R.stopFig(); R.stopFig=null; }
+  const x=R.list[R.ex], e=EX[x.id];
+  const dots=R.list.map((_,i)=>`<i class="${i<R.ex?"done":i===R.ex?"cur":""}"></i>`).join("");
+  const later = R.set<x.sets ? `Then set ${R.set+1} of ${x.sets}` : R.list[R.ex+1] ? `Then ${EX[R.list[R.ex+1].id].name}` : "Last set";
+  const head=`<div class="todo-dots" aria-label="Exercise ${R.ex+1} of ${R.list.length}">${dots}</div>
+    <div class="todo-name"><span class="code">${x.code}</span><b>${esc(e.name)}</b></div>
+    <div class="fig" id="todoFig" data-ex="${e.id}">${exerciseSVG(e.id)}</div>`;
+  const body = R.rest
+    ? `<div class="todo-rest"><div class="l">Rest</div><div class="t" id="restT">${restLeft()}</div></div>
+       <div class="todo-next">Up next: set ${R.set} of ${x.sets} · ${esc(x.reps)}${x.kg>0?` · ${x.kg} kg`:""}</div>
+       <div class="todo-btns"><button class="sk" data-run="more">+15s</button><button class="go" data-run="skip">Skip rest</button></div>`
+    : `<div class="todo-dose"><span class="big">${repsHTML(x.reps)}${x.kg>0?` <small>· ${x.kg} kg</small>`:""}</span><span class="set">Set ${R.set} of ${x.sets}</span></div>
+       <div class="todo-next">${esc(later)}</div>
+       <div class="todo-btns"><button class="go" data-run="done">Set done</button></div>`;
+  $("todo").innerHTML=head+body;
+  R.stopFig=animateFig($("todoFig"),e.id);
+}
+const restLeft = () => { const s=Math.max(0,Math.ceil((RUN.rest-Date.now())/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+function restStart(sec){
+  const R=RUN; R.rest=Date.now()+sec*1000; clearInterval(R.tick);
+  R.tick=setInterval(()=>{
+    if(RUN!==R) return clearInterval(R.tick);
+    if(Date.now()>=R.rest){ clearInterval(R.tick); R.rest=0; try{navigator.vibrate&&navigator.vibrate(200)}catch(e){} todo(); return; }
+    const t=$("restT"); if(t) t.textContent=restLeft();
+  },250);
+  todo();
+}
+function setDone(){
+  const R=RUN, x=R.list[R.ex];
+  if(R.set<x.sets) R.set++;
+  else if(R.ex<R.list.length-1){ R.ex++; R.set=1; }
+  else return runFinish();
+  restStart(REST);
+}
+function runFinish(){
+  const R=RUN, was=doneToday();
+  finishDay(R.di);
+  camOff(R); clearInterval(R.tick); if(R.stopFig){R.stopFig();R.stopFig=null;}
+  R.finished=true;
+  const n=streakNow(), nx=S.days.length>1?`Day ${LETTERS[(R.di+1)%S.days.length]}`:`Day ${LETTERS[R.di]}`;
+  $("runMain").hidden=true; $("runDone").hidden=false;
+  $("runDone").innerHTML=`${FLAME}<div class="n">${n}</div><p>${n===1?"1-day streak":`${n}-day streak`}</p>
+    <p>Day ${LETTERS[R.di]} complete${was?" (already counted today)":""}. Tomorrow: ${nx}.</p>
+    <button data-run="close">Close</button>`;
+  render();
+  $("runDone").querySelector("button").focus();
+}
+function runEnd(){
+  const R=RUN; if(!R) return;
+  if(!R.finished&&(R.ex>0||R.set>1||R.rest)&&!confirm("End this workout? It won't count toward your streak.")) return;
+  camOff(R); clearInterval(R.tick); if(R.stopFig) R.stopFig();
+  RUN=null; $("run").hidden=true; $("todo").innerHTML=""; $("runDone").innerHTML="";
+  document.documentElement.style.overflow="";
+  render(); $("startBtn").focus();
+}
+async function camOn(R){
+  const msg=$("camMsg"), v=$("camVid");
+  msg.hidden=false; msg.classList.remove("low"); msg.textContent="Starting camera…";
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg.textContent="This browser can't use the camera."; return; }
+  let st;
+  try{ st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:1280},height:{ideal:720}},audio:false}); }
+  catch(e){ if(RUN===R) msg.textContent=e&&e.name==="NotAllowedError"?"Camera is blocked. Allow camera access to see your form.":"Couldn't start the camera."; return; }
+  if(RUN!==R||R.finished){ st.getTracks().forEach(t=>t.stop()); return; }
+  R.stream=st; v.srcObject=st; try{ await v.play(); }catch(e){}
+  msg.hidden=true;
+  R.raf=requestAnimationFrame(()=>poseLoop(R));
+  landmarker().then(lm=>{ if(RUN===R) R.lm=lm; }).catch(e=>{ console.error("pose failed",e); if(RUN===R){ msg.hidden=false; msg.classList.add("low"); msg.textContent="Couldn't load body tracking."; } });
+}
+function camOff(R){
+  cancelAnimationFrame(R.raf); R.raf=0;
+  if(R.stream){ R.stream.getTracks().forEach(t=>t.stop()); R.stream=null; }
+  const v=$("camVid"); v.srcObject=null;
+  const cv=$("camCv"); cv.getContext("2d").clearRect(0,0,cv.width,cv.height);
+}
+function poseLoop(R){
+  if(RUN!==R||!R.stream) return;
+  R.raf=requestAnimationFrame(()=>poseLoop(R));
+  const v=$("camVid");
+  if(!R.lm||v.readyState<2||!v.videoWidth||v.currentTime===R.vt) return;
+  R.vt=v.currentTime;
+  let res; try{ res=R.lm.detectForVideo(v,performance.now()); }catch(e){ return; }
+  drawPose(v,res&&res.landmarks&&res.landmarks[0]);
+}
+function drawPose(v,lm){
+  const cv=$("camCv"), g=cv.getContext("2d"), dpr=Math.min(2,devicePixelRatio||1), W=cv.clientWidth, H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
+  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  if(!lm) return;
+  // video 는 object-fit:cover 라 같은 비율로 키우고 가운데 맞춤(캔버스·영상 둘 다 CSS 로 좌우 반전)
+  const vw=v.videoWidth, vh=v.videoHeight, k=Math.max(W/vw,H/vh), ox=(W-vw*k)/2, oy=(H-vh*k)/2;
+  const P=i=>{ const q=lm[i]; return q&&(q.visibility??1)>0.5?[ox+q.x*vw*k,oy+q.y*vh*k]:null; };
+  const r=Math.max(4,Math.min(W,H)/80);
+  g.lineCap="round"; g.strokeStyle=SKY; g.lineWidth=Math.max(3,r*0.8);
+  g.shadowColor="rgba(0,0,0,.35)"; g.shadowBlur=6;
+  for(const [a,b] of BONES){ const p=P(a), q=P(b); if(p&&q){ g.beginPath(); g.moveTo(p[0],p[1]); g.lineTo(q[0],q[1]); g.stroke(); } }
+  g.fillStyle=SKY; g.strokeStyle="#fff"; g.lineWidth=2;
+  for(const i of KP){ const p=P(i); if(!p) continue; g.beginPath(); g.arc(p[0],p[1],r,0,Math.PI*2); g.fill(); g.shadowBlur=0; g.stroke(); g.shadowBlur=6; }
+}
+$("startBtn").onclick=startRun;
+$("runX").onclick=runEnd;
+$("run").addEventListener("click",e=>{
+  const b=e.target.closest("[data-run]"); if(!b||!RUN) return;
+  const a=b.dataset.run;
+  if(a==="done") setDone();
+  else if(a==="skip"){ clearInterval(RUN.tick); RUN.rest=0; todo(); }
+  else if(a==="more"){ RUN.rest+=15000; const t=$("restT"); if(t) t.textContent=restLeft(); }
+  else if(a==="close") runEnd();
+});
 
 /* ---------- example ---------- */
 function loadExample(){
@@ -880,7 +1134,7 @@ $("edSm").onclick=()=>{ed.sets=Math.max(1,ed.sets-1);$("edSets").textContent=ed.
 $("edSp").onclick=()=>{ed.sets=Math.min(6,ed.sets+1);$("edSets").textContent=ed.sets};
 $("edClose").onclick=$("edCancel").onclick=closeEditor;
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEditor()});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(ed)closeEditor(); else if(pf)pfClose(false);});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(RUN)runEnd(); else if(ed)closeEditor(); else if(pf)pfClose(false);});
 $("edRemove").onclick=()=>{S.days[ed.di].slots[ed.i]=null;closeEditor();render()};
 $("edSave").onclick=()=>{
   if(!ed.id){$("edSearch").focus();return}
