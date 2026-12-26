@@ -13,7 +13,7 @@
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <script>window.__houseAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
-:root{--w-font:'Inter','Asta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--w-app:#007AE6;--blue:#007AE6;--fg:#16181d;--muted:#8a8d93;--sh:2px 4px 4px rgba(0,0,0,.2);--sh-soft:2px 4px 4px rgba(0,0,0,.1);--sh-hard:2px 4px 4px rgba(0,0,0,.35)}
+:root{--w-font:'Inter','Asta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--w-app:#16181d;--blue:#16181d;--fg:#16181d;--muted:#8a8d93;--sh:var(--w-sh-1);--sh-soft:var(--w-sh-1);--sh-hard:var(--w-sh-2)}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:#f5f5f5;color:var(--fg);font-family:var(--w-font);overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -44,7 +44,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tb .caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;margin-left:2px}
 .tb .zl{font-size:14px;margin-left:2px;font-variant-numeric:tabular-nums}
 .sep{width:1px;height:24px;background:#e4e4df;margin:0 6px;flex:none}
-.pop{position:fixed;z-index:50;background:#fff;border-radius:8px;box-shadow:var(--w-sh-pop);padding:8px;min-width:150px;border:1px solid #e4e4df}
+.pop{position:fixed;z-index:50;background:#fff;border-radius:8px;box-shadow:var(--w-soft-pop);padding:8px;min-width:150px;border:1px solid var(--w-border)}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:5px;font-size:14px;white-space:nowrap}
 .menu button:hover,.menu button.on{background:#f2f2ef}
 .menu svg{width:18px;height:18px;stroke-width:1.8}
@@ -57,7 +57,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .menu button:disabled{opacity:.4}
 .prt{margin-bottom:12px}.prt .sws{gap:6px}.prt .swc{width:22px;height:22px}.prt-h{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#50545c;margin-bottom:6px}
 .prt-x{font-size:12px;color:var(--blue)}
-.act.on{background:#eef5fc;color:var(--blue)}
+.act.on{background:#ececea;color:var(--blue)}
 .dlg-ai{width:min(560px,calc(100vw - 32px))}
 .dlg-ai .sub{color:#50545c;font-size:14px;margin:4px 0 14px;line-height:1.45}
 .ai-prev{display:flex;align-items:center;justify-content:center;width:100%;height:280px;border:1.5px dashed #cfcfca;border-radius:10px;background:#fafafa;overflow:hidden}

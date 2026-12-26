@@ -14,9 +14,9 @@
 <style>
 :root{
   --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --w-app:#1f9e8a;
-  --bg:#f5f5f5; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#e2e2e2;
-  --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#555; --sel:#3d85c6; --danger:#c5221f;
+  --w-app:#16181d;
+  --bg:#f5f5f5; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:var(--w-border);
+  --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#555; --sel:#16181d; --danger:#c5221f;
 }
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -39,7 +39,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .tb-gap{width:10px;flex:none}
 .ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
 .ed-top .r{justify-content:flex-end}
-.tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s;--ic-bg:#fff}
+.tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:var(--w-sh-1);transition:background .12s;--ic-bg:#fff}
 .tb:hover{background:#f4f4f6;--ic-bg:#f4f4f6}
 .tb.on{background:#55555c;color:#fff;--ic-bg:#55555c}
 .tb:disabled{opacity:.45;cursor:default;background:#fff}
@@ -63,9 +63,9 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pv-zoom{position:absolute;left:10px;bottom:10px;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.45);padding:3px 8px;border-radius:99px;pointer-events:none}
 .pv-msg{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font-size:14px;text-align:center;padding:20px}
 
-#panel{background:var(--surface);border-radius:32px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.08);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#panel{background:var(--surface);border-radius:32px;box-shadow:var(--w-sh-1);min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .p-tabs{flex:none;display:flex;gap:8px;padding:16px 16px 10px}
-.p-tabs button{height:32px;padding:0 16px;border-radius:99px;font-size:12px;font-weight:600;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.p-tabs button{height:32px;padding:0 16px;border-radius:99px;font-size:12px;font-weight:600;background:#fff;box-shadow:var(--w-sh-1)}
 .p-tabs button.on{background:#e2e2e2;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
 .p-tabs button .soon{position:static;margin-left:4px;font-size:8px;padding:1px 4px}
 .p-body{flex:1;min-height:0;overflow:auto;padding:0 16px 24px;overscroll-behavior:contain}
@@ -144,7 +144,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .note{font-size:13px;color:var(--muted);line-height:1.5;margin:10px 0}
 
 /* dialogs, toast */
-dialog{border:0;border-radius:18px;padding:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);width:min(380px,calc(100vw - 32px));box-sizing:border-box;font-size:14px}
+dialog{border:0;border-radius:18px;padding:22px;box-shadow:var(--w-sh-pop);width:min(380px,calc(100vw - 32px));box-sizing:border-box;font-size:14px}
 dialog::backdrop{background:rgba(20,20,20,.28)}
 dialog h3{margin:0 0 14px;font-size:18px}
 .dl-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}

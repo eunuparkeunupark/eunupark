@@ -43,7 +43,7 @@
         return;
       }
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'w-btn w-sm'; b.id = 'authBtn'; b.textContent = '로그인';
+      b.type = 'button'; b.className = 'w-btn w-sm w-primary'; b.id = 'authBtn'; b.textContent = '로그인';
       b.addEventListener('click', async function () {
         try { (await client()).goLogin(location.href, AUTH); }
         catch (e) { location.assign(AUTH + '/login?return=' + encodeURIComponent(location.href)); }

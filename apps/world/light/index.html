@@ -53,10 +53,10 @@
   #mini.big { right: 50%; bottom: 50%; transform: translate(50%, 50%); width: min(78vmin, 640px); height: min(78vmin, 640px); z-index: 25; }
   @media (pointer: fine) { #mini:not(.big) { bottom: 22px; } }
   /* 오른쪽 위 버튼 */
-  #top { position: fixed; top: 6px; right: 8px; display: flex; gap: 10px; z-index: 10; align-items: center; }
-  .rb { width: 50px; height: 50px; border-radius: 50%; border: 0; padding: 0; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); display: grid; place-items: center; cursor: pointer; color: #b5b5b5; }
-  .rb svg { width: 24px; height: 24px; }
-  .rb:hover { color: #888; }
+  #top { position: fixed; top: 14px; right: var(--w-gutter); display: flex; gap: 8px; z-index: 10; align-items: center; }
+  .rb { width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; background: #fff; box-shadow: var(--w-sh-1); display: grid; place-items: center; cursor: pointer; color: var(--w-text-2); }
+  .rb svg { width: 18px; height: 18px; }
+  .rb:hover { color: var(--w-text); box-shadow: var(--w-sh-2); }
   #mic.on { color: #111; }
   #chatBtn { display: none; } /* 휴대폰: 채팅이 없으면 창이 없어서 여는 버튼 */
   @media (pointer: coarse) { #chatBtn { display: grid; } }
@@ -67,14 +67,13 @@
   @media (pointer: coarse) { #sitBtn, #jumpBtn { display: grid; } }
   #mic .off { display: block; } #mic .onI { display: none; }
   #mic.on .off { display: none; } #mic.on .onI { display: block; }
-  #account { width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.16); }
+  #account { position: relative; height: 36px; }
   #account:empty { display: none; }
-  #account .w-avatar { width: 40px; height: 40px; border: 0; }
-  #account.guest .w-menu [data-signout] { display: none; }
+    #account.guest .w-menu [data-signout] { display: none; }
   /* 입장 카드 */
   #lobby { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(245,245,245,.6); }
   #lobby[hidden] { display: none; }
-  #lobby .card { width: min(340px, calc(100vw - 40px)); background: #fff; border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,.1); padding: 28px 24px 22px; text-align: center; box-sizing: border-box; }
+  #lobby .card { width: min(340px, calc(100vw - 40px)); background: #fff; border-radius: 22px; box-shadow: var(--w-sh-pop); padding: 28px 24px 22px; text-align: center; box-sizing: border-box; }
   #lobby .ttl { --tip: .42em; display: inline-flex; flex-direction: column; font: 900 30px/1 Montserrat, Inter, sans-serif; color: #fff; }
   /* 3D 로비(../index.html .lb-title·.lb-dim)와 같은 제목·스위치 */
   #lobby .ttl span { display: inline-flex; align-items: center; height: 1.5em; }
@@ -82,13 +81,13 @@
   #lobby .ttl .g { background: #6AA84F; margin: .12em 0 0 auto; padding: 0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em); clip-path: polygon(0 50%, var(--tip) 0, 100% 0, calc(100% - var(--tip)) 50%, 100% 100%, var(--tip) 100%); }
   .lb-dim { display: flex; width: max-content; margin: 18px auto 0; padding: 4px; border-radius: 999px; background: #f0f0f0; font: 800 15px/1 Inter, sans-serif; }
   .lb-dim > * { min-width: 3.6em; height: 2.1em; display: grid; place-items: center; border-radius: 999px; color: #999; text-decoration: none; }
-  .lb-dim .on { background: #6AA84F; color: #fff; }
+  .lb-dim .on { background: #16181d; color: #fff; }
   .lb-dim a:hover { color: #000; }
-  #lobby input { width: 100%; box-sizing: border-box; height: 46px; margin: 16px 0 12px; border: 1px solid #e2e2e2; border-radius: 23px; padding: 0 18px; font: 500 16px Inter, "Asta Sans", sans-serif; text-align: center; outline: none; -webkit-user-select: text; user-select: text; }
+  #lobby input { width: 100%; box-sizing: border-box; height: 46px; margin: 16px 0 12px; border: 1px solid var(--w-border); border-radius: 23px; padding: 0 18px; font: 500 16px Inter, "Asta Sans", sans-serif; text-align: center; outline: none; -webkit-user-select: text; user-select: text; }
   #lobby input:focus { border-color: #bbb; }
   #lobby .row { display: flex; gap: 10px; }
   #lobby button { height: 46px; border-radius: 23px; font: 600 15px Inter, sans-serif; cursor: pointer; }
-  #lbMic { flex: 0 0 110px; border: 1px solid #e2e2e2; background: #fff; color: #999; }
+  #lbMic { flex: 0 0 110px; border: 1px solid var(--w-border); background: #fff; color: #999; }
   #lbMic.on { color: #111; border-color: #bbb; }
   #lbGo { flex: 1; border: 0; background: #111; color: #fff; }
   #lobby .keys { margin-top: 16px; font-size: 13px; color: #999; line-height: 1.6; }
@@ -106,8 +105,7 @@
     #mini:not(.big) { width: 128px; height: 128px; bottom: 96px; right: 12px; }
     #wheel .wh-oct { transform: scale(.86); }
     #chat .chat-log { font-size: 14px; gap: 6px; }
-    .rb, #account { width: 40px; height: 40px; } #account .w-avatar { width: 32px; height: 32px; }
-    #top { gap: 6px; top: 10px; max-width: 200px; flex-wrap: wrap; justify-content: flex-end; }
+    #top { top: 10px; max-width: 200px; flex-wrap: wrap; justify-content: flex-end; }
   }
 </style>
 </head>
