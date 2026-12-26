@@ -10,7 +10,7 @@ import { MP_ORDER, mpLabel, genreBar, inGenre } from './games.js';
 export const MP = 'mp0'; // 0 은 보통 방 id(roomId)에 안 나오는 글자라 겹치지 않는다
 export const isMp = (rid) => String(rid || '').startsWith(MP);
 // 목록 순서: o = 폰 하나(ONE), m = 각자 폰(MP_ORDER)
-const FIRST = ['liar', 'yang', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'face', 'laugh', 'stare', 'cham', 'mugung', 'yum', 'parts', 'draw', 'act', 'chosung', 'balance', 'ox', 'cards', 'wordchain', 'finger', 'omok', 'chess'];
+const FIRST = ['liar', 'yang', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'draw', 'act', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'cards', 'wordchain', 'finger', 'wheel', 'omok', 'chess'];
 const GAMES_OFF = [...ONE.map((g) => ({ key: g.key, name: g.name, one: true })), ...MP_ORDER.filter((k) => !ONE.some((g) => g.key === k)).map((k) => ({ key: k, name: mpLabel(k) }))]
   .sort((a, b) => (FIRST.indexOf(a.key) + 1 || 99) - (FIRST.indexOf(b.key) + 1 || 99));
 const go = (h) => { if (h) location.hash = h; else if (location.hash) { history.pushState(null, '', location.pathname); route(); } };

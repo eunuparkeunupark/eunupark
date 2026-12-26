@@ -21,6 +21,7 @@ import { initDraw, onDrawData, mount as drawMount } from './drawui.js';
 import { initAct, mount as actMount } from './actui.js';
 import { initOx, mount as oxMount0 } from './oxui.js';
 import { initFace, onFaceData, mount as faceMount0 } from './faceui.js';
+import { initParty, mount as partyMount } from './partyui.js';
 import { initCam, onCamData, mount as camMount, CAM_KEYS, OWN_TILES } from './camui.js';
 import { showWin, closeWin } from './wincam.js';
 import { N as ON } from './games/omok.js';
@@ -158,8 +159,8 @@ function room(store, rid) {
   initOx({ call, games, me, nameOf, photoOf, streamOf });
   initFace({ call, games, me, nameOf, photoOf, toast: (t) => toast(t) });
   initCam({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t) });
-  initDance({ games, me, nameOf });
-  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); };
+  initDance({ mp, games, me, nameOf }); initParty({ games, me });
+  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); partyMount(root, p); };
 
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
@@ -507,7 +508,7 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || p.game === 'yum' || p.game === 'parts'); // 판 게임은 칸을 줄여 판을 크게
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
     const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
@@ -558,7 +559,7 @@ function room(store, rid) {
   function winCam(p) {
     clearTimeout(winT); closeWin();
     const us = p && p.phase === 'over' && lastPhase === `${p.game}:play` && p.over && p.over.win; if (!us || !us.length || !onStage()) return;
-    winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, 700);
+    winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { word: p.over.t || undefined, nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, 700);
   }
   function renderGames() {
     const p = games.st.pub, priv = games.st.priv, nm = (u) => esc(p?.names?.[u] || nameOf(u));
@@ -574,7 +575,7 @@ function room(store, rid) {
       } else {
         const over = p.phase === 'over';
         const body = p.s ? g.view(p.s, priv, me.uid, nm, games.st.ui, over) : '';
-        const ov = !over ? '' : `<div class="tb-over"><span>${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over'}</span><span><button class="tb-btn sm" data-a="start" ${p.can ? '' : 'disabled'}>Again</button> <button class="tb-btn sm ghost" data-a="back">Games</button></span></div>`;
+        const ov = !over ? '' : `<div class="tb-over"><span>${p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} ${p.over.t || 'win!'}` : 'Game over'}</span><span><button class="tb-btn sm" data-a="start" ${p.can ? '' : 'disabled'}>Again</button> <button class="tb-btn sm ghost" data-a="back">Games</button></span></div>`;
         const board = p.s && p.game === 'omok' ? omokBoard(p, over) : p.s && p.game === 'chess' ? chessBoard(p, over) : '';
         const hint = over ? '' : `${p.game === 'wordchain' ? '<button class="tb-btn sm ghost" data-tab="call">Cams</button>' : ''}<button class="tb-x" data-a="end">End</button>`;
         html = `<div class="tb"><div class="tb-h">${esc(lab(p.game))}${hint}</div>${ov}${body}${board}</div>`;
@@ -671,7 +672,7 @@ function room(store, rid) {
   function stageHTML(p, priv, nm) {
     const g = GAMES[p.game], s = p.s, over = p.phase === 'over', host = games.amHost();
     const status = !over && g.status ? g.status(s, me.uid, nm) : '';
-    const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} win!` : 'Game over';
+    const res = p.over?.text ? esc(p.over.text) : p.over?.win?.length ? `${p.over.win.map(nm).join(', ')} ${p.over.t || 'win!'}` : 'Game over';
     const bar = `<div class="g-bar"><b>${esc(lab(p.game))}</b><span>${over ? res : status}</span></div>`;
     // 아래 버튼: 끝나면 Again·Another Games, 맨 아래 작은 Stop(게임 중 = 판 끝내기, 끝난 뒤 = 통화로)
     const ov = !over ? '<div class="g-foot"><button class="g-stop" data-a="end">Stop</button></div>'

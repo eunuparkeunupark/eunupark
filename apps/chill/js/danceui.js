@@ -5,14 +5,14 @@ import { esc } from './util.js';
 import { audio } from './sound.js';
 import { BEAT, SEC, N, PLAY, MAX, MOVES, moves } from './games/dance.js';
 
-let A = null; // { games, me, nameOf }
+let A = null; // { mp, games, me, nameOf }
 export function initDance(o) { A = o; }
 
 // ── 움직임 센서 ──
 const M = { asked: false, at: 0, on: false };
 const hasMotion = () => M.at > 0 && performance.now() - M.at < 1500;
 // 권한을 물어야 하는데(아이폰) 아직 안 물었고 값도 안 들어옴. 거절하면 화면 누르기로
-const needAsk = () => typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function' && !M.asked && !hasMotion();
+const needAsk = () => typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function' && matchMedia('(pointer:coarse)').matches && !M.asked && !hasMotion();
 function listen() { if (M.on) return; M.on = true; addEventListener('devicemotion', onMotion); }
 export async function askMotion() { // 반드시 누른 순간에 부른다(아이폰)
   listen();
@@ -98,6 +98,7 @@ node.className = 'dn';
 node.innerHTML = '<div class="dn-bar"><i></i></div><div class="dn-fig"></div><b class="dn-t"></b><div class="dn-g"></div><div class="dn-b"></div>';
 const $1 = (q) => node.querySelector(q), barI = $1('.dn-bar i'), figE = $1('.dn-fig'), tE = $1('.dn-t'), gE = $1('.dn-g'), bE = $1('.dn-b');
 node.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; S.touched = true; tap(); });
+addEventListener('keydown', (e) => { if (e.code !== 'Space' || e.repeat || !cur || !node.isConnected || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return; e.preventDefault(); S.touched = true; tap(); });
 bE.addEventListener('click', async (e) => { if (e.target.closest('[data-m]')) { await askMotion(); key = ''; } });
 
 let key = '', raf = 0;
@@ -129,15 +130,15 @@ function frame() {
   if (el < 0) {
     const sec = Math.ceil(-el / 1000);
     set(`r${sec}${needAsk()}${hasMotion()}`, () => {
-      figE.innerHTML = fig('shake', sec); tE.textContent = sec <= 3 ? sec : '폰을 손에 꼭 쥐세요'; barI.style.width = '0';
-      gE.textContent = ''; bE.innerHTML = needAsk() ? '<button class="g-btn again" data-m="1">움직임 센서 켜기</button>' : hasMotion() ? '' : '<span class="op-note">센서가 없으면 박자에 맞춰 화면을 누르세요</span>';
+      figE.innerHTML = fig('shake', sec); tE.textContent = sec <= 3 ? sec : hasMotion() || needAsk() ? '폰을 손에 꼭 쥐세요' : '박자를 타세요'; barI.style.width = '0';
+      gE.textContent = ''; bE.innerHTML = needAsk() ? '<button class="g-btn again" data-m="1">움직임 센서 켜기</button>' : hasMotion() ? '' : '<span class="op-note">박자에 맞춰 화면이나 스페이스를 누르세요</span>';
     });
     return;
   }
   if (el < PLAY && s.order.includes(A.me.uid)) score(el);
   if (el >= PLAY) { score(PLAY + 1000); set('w', () => { tE.textContent = '끝!'; gE.textContent = ''; bE.innerHTML = ''; barI.style.width = '100%'; }); }
   else {
-    if (s.dj === A.me.uid) music(el);
+    if (!A.mp || s.dj === A.me.uid) music(el); // 멀리 있는 방(온라인)은 모두 자기 기기에서
     const b = Math.floor(el / BEAT), i = Math.floor(b / SEC), m = MOVES[S.seq[i]], nx = MOVES[S.seq[i + 1]];
     barI.style.width = `${(el / PLAY) * 100}%`;
     set(`p${b}${grade}`, () => {

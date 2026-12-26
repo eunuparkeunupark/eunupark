@@ -1,14 +1,15 @@
-// 캠 게임 화면: 웃음 참기·눈싸움·참참참·무궁화 꽃이 피었습니다(캠 칸을 이 화면 안에 크게) + 냠냠(내 캠 위로 음식)·누구 눈코입?(섞은 얼굴).
-// 얼굴·움직임은 camsense.js 가 재고, 결과만 호스트에게, 걸린 순간 사진·웃음 정도·눈코입 조각은 DataChannel 로 모두에게(서버 저장 없음).
-// 메시지: cgs {r,img} 걸린 사진 · cgm {v} 웃음 정도 0~100 · cgp {r,p:[눈,코,입]} 조각
+// 캠 게임 화면: 오렌지 게임·눈싸움·참참참·무궁화 꽃이 피었습니다(캠 칸을 이 화면 안에 크게) + 냠냠(내 캠 위로 음식)·누구 눈코입?(섞은 얼굴).
+// 얼굴·움직임은 camsense.js 가 재고, 결과만 호스트에게, 걸린 순간 사진·두 손 사이 오렌지·눈코입 조각은 DataChannel 로 모두에게(서버 저장 없음).
+// 메시지: cgs {r,img} 걸린 사진 · cgm {v,x,y,d} 지금 오렌지 크기(cm)·자리 · cgp {r,p:[눈,코,입]} 조각
 import { esc, initial } from './util.js';
 import { sound } from './sound.js';
 import { C, sense, grab, cut, video, loadingFace } from './camsense.js';
 import { SAY } from './games/mugung.js';
 import { items, FOOD } from './games/yum.js';
+import { lo, hi } from './games/orange.js';
 
-export const CAM_KEYS = ['laugh', 'stare', 'cham', 'mugung', 'yum', 'parts']; // 캠을 켜고 하는 게임
-export const OWN_TILES = ['laugh', 'stare', 'cham', 'mugung']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
+export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts']; // 캠을 켜고 하는 게임
+export const OWN_TILES = ['orange', 'stare', 'cham', 'mugung']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
 let A = null; // { call, games, me, nameOf, photoOf, streamOf, toast }
 export function initCam(o) { A = o; }
 const isBot = (u) => String(u).startsWith('bot:');
@@ -22,23 +23,32 @@ const q = (s) => node.querySelector(s);
 const nEl = q('.dr-n'), head = q('.cb-head'), sec = q('.dr-sec'), sub = q('.cb-sub'), mid = q('.cb-mid'), play = q('.cb-play'), star = q('.cb-star'), box = q('.cb-tiles'), cd = q('.cb-cd'), foot = q('.cb-foot'), endEl = q('.cb-end');
 
 // ── 받은 것 ──
-const shots = new Map(), meters = new Map(), cuts = new Map(); // `${round}|${uid}`
+const shots = new Map(), orbs = new Map(), cuts = new Map(); // `${round}|${uid}`
 const cap = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
 const isJpg = (s) => typeof s === 'string' && s.length < 120000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 export function onCamData(uid, m) {
   if (m.t === 'cgs' && isJpg(m.img)) { shots.set(`${m.r}|${uid}`, m.img); cap(shots, 40); }
-  else if (m.t === 'cgm') meters.set(uid, { v: Math.max(0, Math.min(100, +m.v || 0)), at: Date.now() });
+  else if (m.t === 'cgm') { const n = (x, a, b) => Math.max(a, Math.min(b, +x || 0)); orbs.set(uid, { v: n(m.v, 0, 400), x: n(m.x, 0, 1), y: n(m.y, 0, 1), d: n(m.d, 0, 2), at: Date.now() }); }
   else if (m.t === 'cgp' && Array.isArray(m.p) && m.p.length === 3 && m.p.every(isJpg)) { cuts.set(`${m.r}|${uid}`, m.p); cap(cuts, 24); }
 }
 
 // ── 캠 칸 ──
+let orN = 0; // 그라데이션 id 는 칸마다 따로(숨긴 칸 것을 가리키면 색이 안 나옴)
+const ORANGE = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="orG" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffc55c"/><stop offset=".45" stop-color="#ff9a1f"/><stop offset="1" stop-color="#e06a00"/></radialGradient></defs><circle cx="50" cy="52" r="47" fill="url(#orG)"/><g fill="#d96400" opacity=".35"><circle cx="30" cy="70" r="1.6"/><circle cx="44" cy="82" r="1.6"/><circle cx="62" cy="76" r="1.6"/><circle cx="76" cy="60" r="1.6"/><circle cx="70" cy="40" r="1.6"/><circle cx="22" cy="50" r="1.6"/><circle cx="52" cy="62" r="1.6"/><circle cx="38" cy="54" r="1.6"/><circle cx="84" cy="46" r="1.6"/><circle cx="58" cy="90" r="1.6"/></g><ellipse cx="33" cy="30" rx="13" ry="8" fill="#fff" opacity=".45" transform="rotate(-35 33 30)"/><path d="M50 12q2-9 9-11" stroke="#6b4a1f" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M52 10q14-15 32-6-13 14-32 6z" fill="#3f9b3a"/></svg>';
+// 오렌지를 그 사람 두 손 사이에: o = { x, y, d(영상 폭 기준), v(cm), cls }. 영상은 칸에 꽉 차게 잘려 있으므로 같은 셈으로 옮긴다
+function orange(u, o) {
+  const t = tiles.get(u); if (!t) return; t.or.hidden = !o; if (!o) return;
+  const W = t.el.clientWidth, H = t.el.clientHeight, vw = t.video.videoWidth || W, vh = t.video.videoHeight || H, k = Math.max(W / vw, H / vh), mir = t.video.classList.contains('mirror');
+  const px = (o.x - 0.5) * vw * k * (mir ? -1 : 1) + W / 2, py = (o.y - 0.5) * vh * k + H / 2, d = Math.max(24, o.d * vw * k);
+  t.or.style.cssText = `left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;width:${d.toFixed(1)}px`; t.or.className = `cb-or ${o.cls || ''}`; setT(t.or.lastChild, `${Math.round(o.v)}`);
+}
 const tiles = new Map();
 function tileOf(u, p, mir) {
   let t = tiles.get(u);
   if (!t) {
     const el = document.createElement('div'); el.className = 'ox-tile cb-tile'; el.dataset.u = u;
-    el.innerHTML = '<video autoplay playsinline muted></video><span class="ox-av"></span><img class="cb-shot" alt="" hidden><i class="cb-arr" hidden></i><b class="cb-stamp" hidden></b><b class="cb-pt" hidden></b><i class="cb-m" hidden><i></i></i><b class="ox-nm"></b>';
-    t = { el, video: el.querySelector('video'), src: null, k: '', shot: el.querySelector('.cb-shot'), arr: el.querySelector('.cb-arr'), stamp: el.querySelector('.cb-stamp'), pt: el.querySelector('.cb-pt'), m: el.querySelector('.cb-m') };
+    el.innerHTML = '<video autoplay playsinline muted></video><span class="ox-av"></span><img class="cb-shot" alt="" hidden><i class="cb-arr" hidden></i><b class="cb-stamp" hidden></b><b class="cb-pt" hidden></b><i class="cb-m" hidden><i></i></i><i class="cb-or" hidden>' + ORANGE.replaceAll('orG', `orG${++orN}`) + '<b></b></i><b class="ox-nm"></b>';
+    t = { el, video: el.querySelector('video'), src: null, k: '', shot: el.querySelector('.cb-shot'), arr: el.querySelector('.cb-arr'), stamp: el.querySelector('.cb-stamp'), pt: el.querySelector('.cb-pt'), m: el.querySelector('.cb-m'), or: el.querySelector('.cb-or') };
     tiles.set(u, t);
   }
   const name = p.names?.[u] || A.nameOf(u), ph = isBot(u) ? '' : A.photoOf(u), k = name + '|' + ph;
@@ -67,17 +77,17 @@ function deco(u, o = {}) {
   t.arr.hidden = !o.arr; if (o.arr) t.arr.classList.toggle('l', o.arr < 0);
 }
 // 남은 화면 높이에 맞춰 칸 열 수를 고른다
-function fit(nTiles, hasStar) {
+function fit(nTiles, hasStar, ar = 0.95) {
   const st = node.closest('.stage'); if (!st) return;
   const W = play.clientWidth || 300, wide = W >= 700, H = Math.max(270, Math.min(660, st.clientHeight - (play.getBoundingClientRect().top - st.getBoundingClientRect().top + st.scrollTop) - 66));
   play.style.height = `${H}px`; play.classList.toggle('wide', wide);
   const w = hasStar && wide ? W * 0.56 : W, h = hasStar && !wide ? H * 0.52 : H; let best = 9, c = 1;
-  for (let i = 1; i <= nTiles; i++) { const r = Math.ceil(nTiles / i), d = Math.abs(Math.log((w / i) / (h / r) / 0.95)) + (i * r - nTiles) * 0.08; if (d < best) { best = d; c = i; } }
+  for (let i = 1; i <= nTiles; i++) { const r = Math.ceil(nTiles / i), d = Math.abs(Math.log((w / i) / (h / r) / ar)) + (i * r - nTiles) * 0.08; if (d < best) { best = d; c = i; } }
   box.style.setProperty('--c', c);
 }
 
 // ── 재기: 게임마다 내 캠에서 볼 것 ──
-const M = { round: '', cam: '', base: [], hold: 0, sent: false, mAt: 0, peak: 0, dirSent: '', acc: 0, last: 0, over: 0, hidden: 0 };
+const M = { round: '', cam: '', base: [], hold: 0, sent: false, mAt: 0, peak: 0, dirSent: '', acc: 0, last: 0, over: 0, hidden: 0, cm: 0, lockAt: '' };
 let S = null; // 지금 판(내가 참가 중일 때만)
 const send = (m) => A.games.send(m);
 const med = (l) => (l.length ? l.slice().sort((a, b) => a - b)[l.length >> 1] : 0);
@@ -89,18 +99,15 @@ function caught(extra = {}) {
 }
 function frame() {
   const s = S; if (!s) return;
-  const now = Date.now(), face = C.lm && now - C.seen < 250;
+  const now = Date.now(), face = (C.lm || s.key === 'orange') && now - C.seen < 250;
   if (M.round !== s.round) Object.assign(M, { round: s.round, base: [], hold: 0, sent: false, peak: 0, acc: 0, over: 0, hidden: 0 });
   if (M.cam !== s.id && (s.key === 'mugung' ? C.frames > 3 : face)) { M.cam = s.id; send({ a: 'cam' }); }
-  if (s.key === 'laugh') {
-    if (s.star === A.me.uid) return;
-    if (face && now - M.mAt > 330) { M.mAt = now; A.call.broadcast({ t: 'cgm', v: Math.round(C.smile * 100) }); }
-    if (s.ph === 'show' && face) M.base.push(C.smile);
-    if (s.ph !== 'go') return;
-    if (!face) { M.hidden ||= now; if (M.cam === s.id && now - M.hidden > 3500) caught(); return; }
-    M.hidden = 0;
-    const lim = Math.min(0.8, Math.max(0.42, Math.min(0.4, med(M.base)) + 0.32));
-    if (C.smile > lim) { M.hold ||= now; if (now - M.hold > 280) caught(); } else M.hold = 0;
+  if (s.key === 'orange') {
+    const ok = C.orb && now - C.hAt < 350, k = `${s.round}:${s.k}`;
+    if (s.ph !== 'turn' || s.cur !== A.me.uid) { M.hold = 0; return; }
+    if (ok && now - M.mAt > 110) { M.mAt = now; A.call.broadcast({ t: 'cgm', v: +C.cm.toFixed(1), x: +C.orb.x.toFixed(3), y: +C.orb.y.toFixed(3), d: +C.orb.d.toFixed(3) }); }
+    if (!ok || C.cm < lo(s.prev) || C.cm > hi(s.prev) || Math.abs(C.cm - M.cm) > Math.max(2.5, C.cm * 0.09)) { M.hold = 0; M.cm = C.cm; if (!ok) return; }
+    if (C.cm >= lo(s.prev) && C.cm <= hi(s.prev)) { M.hold ||= now; if (now - M.hold > 420 && M.lockAt !== k) { M.lockAt = k; send({ a: 'lock', r: s.round, k: s.k, v: +C.cm.toFixed(1) }); } }
   } else if (s.key === 'stare') {
     if (s.ph === 'show' && face) M.base.push(C.blink);
     if (s.ph !== 'go' || M.cam !== s.id) return;
@@ -193,7 +200,7 @@ export function mount(root, p) {
   const now = Date.now(), nm = (u) => p.names?.[u] || A.nameOf(u), left = s.until - now;
   if (key === 'stare') s.start = s.until - s.max;
   S = mine ? s : null; node.dataset.g = key; node.classList.toggle('over', over);
-  sense(A.call, mine ? (key === 'mugung' ? 'move' : 'face') : null, frame);
+  sense(A.call, mine ? (key === 'mugung' ? 'move' : key === 'orange' ? 'hands' : 'face') : null, frame);
   if (mine && camGame !== s.id) { camGame = s.id; if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast('카메라를 켤 수 없어요'); }); }
   const ph = `${s.id}|${s.n}|${s.try || 0}|${s.ph}|${over}`, fresh = ph !== phase; phase = ph; // 단계가 막 바뀜(소리·찍기 한 번)
   setT(nEl, over || !s.total || !s.n ? '' : `${s.n}/${s.total}`);
@@ -206,28 +213,38 @@ export function mount(root, p) {
   play.classList.toggle('only', key === 'yum' || key === 'parts');
   endEl.hidden = !over;
   if (over) {
-    setT(head, '최종 점수'); setH(sub, ''); setH(foot, '');
-    const val = (u) => (key === 'mugung' ? Math.round(s.pos[u] || 0) : s.scores[u] || 0), rank = s.order.slice().sort((a, b) => val(b) - val(a)), top = val(rank[0]);
-    setH(endEl, `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${top > 0 && val(u) === top ? ' class="win"' : ''}><span>${i + 1}</span><b>${esc(nm(u))}</b><i>${val(u)}${key === 'mugung' ? 'm' : ''}</i></div>`).join('')}</div>`);
+    setT(head, '최종 점수'); head.style.fontSize = ''; head.classList.remove('red'); setH(sub, ''); setH(foot, '');
+    const val = (u) => (key === 'orange' ? (s.outs.includes(u) || !s.cam[u] && !isBot(u) ? s.outs.indexOf(u) : 99) : key === 'mugung' ? Math.round(s.pos[u] || 0) : s.scores[u] || 0), rank = s.order.slice().sort((a, b) => val(b) - val(a)), top = val(rank[0]);
+    setH(endEl, `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${top > 0 && val(u) === top ? ' class="win"' : ''}><span>${i + 1}</span><b>${esc(nm(u))}</b><i>${key === 'orange' ? (s.best[u] ? `${Math.round(s.best[u])}cm` : '') : `${val(u)}${key === 'mugung' ? 'm' : ''}`}</i></div>`).join('')}</div>`);
     place(star, [], p); place(box, [], p); return;
   }
+  for (const [u, t] of tiles) if (key !== 'orange' && !t.or.hidden) orange(u, null);
   // 준비: 얼굴(무궁화는 캠)이 잡혔는지 칸마다
   if (s.ph === 'ready') {
-    const self = !A.call.S.cam ? '캠을 켜 주세요' : C.fail && key !== 'mugung' ? 'AI 를 불러오지 못했어요' : loadingFace() ? 'AI 준비 중…' : s.cam[me] ? '친구들을 기다리는 중…' : '얼굴을 화면에 보여 주세요';
+    const self = !A.call.S.cam ? '캠을 켜 주세요' : C.fail && key !== 'mugung' ? 'AI 를 불러오지 못했어요' : loadingFace() ? 'AI 준비 중…' : s.cam[me] ? '친구들을 기다리는 중…' : key === 'orange' ? '어깨까지 보이게 앉아 주세요' : '얼굴을 화면에 보여 주세요';
     setT(head, mine ? self : '준비 중…'); setH(sub, ''); setH(foot, ''); mid.hidden = true; play.hidden = !OWN_TILES.includes(key); if (play.hidden) return;
-    place(star, [], p); place(box, s.order, p); star.hidden = true; fit(s.order.length, false);
+    place(star, [], p); place(box, s.order, p); star.hidden = true; fit(s.order.length, false, key === 'orange' ? 1.4 : 0.95);
     for (const u of s.order) { const ok = isBot(u) || s.cam[u]; deco(u, { stamp: ok ? 'OK' : '', ok, out: !ok }); }
     return;
   }
   const shot = (u) => shots.get(`${s.round}|${u}`) || '', pts = (u) => (s.pts && s.pts[u] ? `+${s.pts[u]}` : '');
-  if (key === 'laugh') {
-    star.hidden = false; place(star, [s.star], p); place(box, s.order.filter((u) => u !== s.star), p); fit(s.order.length - 1, true);
-    const n = Object.keys(s.fell).length, boss = s.star === me;
-    setT(head, s.ph === 'show' ? (boss ? '친구들을 웃겨 보세요!' : `${nm(s.star)} 님이 웃길 거예요`) : s.ph === 'go' ? (boss ? '웃겨라!' : s.fell[me] != null ? '웃었다!' : '웃으면 안 돼요') : s.ph === 'reveal' ? (n ? `${n}명이 웃었어요` : '아무도 안 웃었어요') : '끝!');
-    setH(sub, s.ph === 'reveal' ? '' : s.tips.map((t) => `<span class="cb-tip">${esc(t)}</span>`).join(''));
-    deco(s.star, { hi: true, pt: pts(s.star) });
-    for (const u of s.order) if (u !== s.star) { const o = s.fell[u] != null, mt = meters.get(u), mv = u === me ? C.smile : mt && now - mt.at < 1500 ? mt.v / 100 : isBot(u) ? 0.1 : null; deco(u, { shot: o ? shot(u) : '', stamp: o ? '웃음!' : '', m: o || s.ph === 'reveal' ? null : mv, pt: pts(u), good: s.ph === 'reveal' && !o }); }
-    if (M.outN !== n + s.round) { if (n && M.outN && s.ph !== 'show') sound.caught(); M.outN = n + s.round; }
+  if (key === 'orange') {
+    star.hidden = true; place(star, [], p); place(box, s.order, p); fit(s.order.length, false, 1.4);
+    const my = s.cur === me, now1 = C.orb && now - C.hAt < 450, L = lo(s.prev), H = hi(s.prev), big = s.ph === 'turn' || s.ph === 'ok';
+    const mineBad = my && s.ph === 'turn' ? (!now1 ? '두 손이 다 보이게 해 주세요' : C.cm < L ? '더 크게!' : C.cm > H ? '너무 커요!' : '그대로!') : '';
+    setT(head, s.ph === 'show' ? (my ? '내가 먼저! 작은 오렌지부터' : `${nm(s.cur)}부터 작은 오렌지`) : s.ph === 'fail' ? `${nm(s.last)} 탈락!` : s.ph === 'ok' ? '오렌지!' : mineBad || nm(s.cur));
+    head.classList.toggle('big', big); head.style.fontSize = s.ph === 'ok' ? `${Math.min(64, 24 + s.prev * 0.4)}px` : ''; head.classList.toggle('red', s.ph === 'turn' && my && now1 && C.cm > H);
+    setH(sub, s.ph === 'show' ? (s.n === 1 ? '<span class="cb-tip">앞 사람보다 조금 더 크게, 오렌지!</span>' : '') : big ? `<span class="cb-tip">${s.ph === 'ok' || !s.prev ? (s.prev ? `${Math.round(s.prev)}cm` : '작게 시작') : `${Math.round(L)}~${Math.round(H)}cm`}</span>` : '');
+    for (const u of s.order) {
+      const cur = s.cur === u, live1 = u === me ? (now1 ? { ...C.orb, v: C.cm } : null) : orbs.get(u) && now - orbs.get(u).at < 900 ? orbs.get(u) : null, fake = (v) => ({ x: 0.5, y: 0.62, d: Math.min(0.95, v / 130), v });
+      let o = null;
+      if (cur && s.ph === 'turn') o = live1 && { ...live1, cls: live1.v > H ? 'bad' : live1.v >= L ? 'ok' : '' };
+      else if (cur && s.ph === 'ok') o = { ...(live1 || (tiles.get(u)?.last?.k === s.round ? tiles.get(u).last : fake(s.prev))), v: s.prev, cls: 'done' };
+      if (live1 && cur) tiles.get(u).last = { ...live1, k: s.round };
+      orange(u, o);
+      deco(u, { hi: cur && big, out: s.outs.includes(u) && !(s.ph === 'fail' && s.last === u), stamp: s.outs.includes(u) ? '탈락' : '', pt: s.cm[u] && !(cur && big) ? `${Math.round(s.cm[u])}cm` : '', m: cur && s.ph === 'turn' ? Math.max(0, Math.min(1, left / s.lim)) : null });
+    }
+    if (fresh && s.ph === 'ok') sound.orange(s.prev); if (fresh && s.ph === 'fail') sound.out(); if (fresh && s.ph === 'turn' && my) sound.turn();
   } else if (key === 'stare') {
     star.hidden = true; place(star, [], p); place(box, s.order, p); fit(s.order.length, false);
     const t = Math.max(0, now - s.start), n = Object.keys(s.fell).length;

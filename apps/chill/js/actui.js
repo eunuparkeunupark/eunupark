@@ -36,8 +36,9 @@ function hushVoice(u) {
 
 let mode = '', camRound = '';
 export function mount(root, p) {
-  const s = p && p.game === 'act' && p.s ? p.s : null;
+  const s = p && (p.game === 'act' || p.game === 'shout') && p.s ? p.s : null;
   const playing = !!s && p.phase === 'play' && s.ph === 'act';
+  if (s) hush.textContent = p.game === 'shout' ? '크게 외치세요! 소리는 안 들려요' : '말하지 않고 몸으로만';
   // 목소리: 설명 중이면 그 사람만 끔, 아니면 다시 켬(게임 탭이 아니어도)
   const want = playing && s.cur !== A?.me.uid ? s.cur : null;
   if (want !== hushed || want) hushVoice(want);
@@ -75,7 +76,7 @@ export function mount(root, p) {
     over.innerHTML = `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div>`;
   } else if (s.ph === 'choose') {
     over.innerHTML = mine && priv.opts
-      ? `<div class="dr-card"><span class="dr-k">설명할 단어를 골라 주세요</span><div class="dr-opts">${priv.opts.map((w, i) => `<button class="dr-opt" data-a="word" data-v="${i}">${esc(w)}</button>`).join('')}</div></div>`
+      ? `<div class="dr-card"><span class="dr-k">${p.game === 'shout' ? '외칠' : '설명할'} 단어를 골라 주세요</span><div class="dr-opts">${priv.opts.map((w, i) => `<button class="dr-opt" data-a="word" data-v="${i}">${esc(w)}</button>`).join('')}</div></div>`
       : `<div class="dr-card"><b class="dr-big">${nm(s.cur)}</b><span class="dr-k">단어 고르는 중</span></div>`;
   } else if (s.ph === 'reveal') {
     over.innerHTML = `<div class="dr-card"><span class="dr-k">정답</span><b class="dr-big">${esc(s.word || '')}</b><span class="dr-k">${s.got.length ? s.got.map(nm).join(', ') : '아무도 못 맞혔어요'}</span></div>`;

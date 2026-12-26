@@ -7,6 +7,8 @@ import { sound } from './sound.js';
 import { LIAR_TOPICS } from './games/liar-words.js';
 import { QUESTIONS } from './games/balance.js';
 import { chosung } from './games/chosung.js';
+import { TOPICS as BOMB, BOMB_SVG } from './games/bomb.js';
+import { wheelSVG, spin } from './games/wheel.js';
 
 const NAMES = 'chill.one.names';
 const rnd = (n) => Math.floor(Math.random() * n);
@@ -31,6 +33,7 @@ export const ONE = [
   { key: 'chosung', name: '초성퀴즈', run: chosungQuiz },
   { key: 'balance', name: '밸런스 게임', run: balance },
   { key: 'finger', name: '손가락 뽑기', run: finger },
+  { key: 'wheel', name: '돌림판', run: wheel },
 ];
 
 export function openOne(root, key) {
@@ -161,7 +164,6 @@ function speed(R) {
 }
 
 // ── 폭탄 돌리기: 주제에 맞는 말을 하고 넘긴다. 언제 터질지 모르고 똑딱 소리가 점점 빨라진다 ──
-const BOMB = ['과일 이름', '나라 이름', '라면 이름', '아이스크림 이름', '과자 이름', '동물 이름', '바다에 사는 것', '노란색인 것', '빨간색인 것', '동그란 것', '지하철역 이름', '도시 이름', '가수 이름', '배우 이름', '애니메이션 제목', '영화 제목', '드라마 제목', '스포츠 종목', '악기 이름', '직업', '학교에 있는 것', '냉장고에 있는 것', '화장실에 있는 것', '편의점에서 파는 것', '치킨 브랜드', '카페 메뉴', '분식 메뉴', '중국집 메뉴', '받고 싶은 선물', '비 오는 날 생각나는 것', '여름 하면 생각나는 것', '겨울 하면 생각나는 것', '두 글자 단어', '네 글자 단어', '"가"로 시작하는 말', '"사"로 시작하는 말', '"이"로 끝나는 말', '꽃 이름', '채소 이름', '자동차 브랜드', '게임 이름', '앱 이름', '무서운 것', '냄새 나는 것', '날아다니는 것', '하얀 것', '과목 이름', '영어로 색깔', '몸에 있는 것', '만 원으로 살 수 있는 것'];
 function bomb(R) {
   R.show(`<h2 class="op-t">폭탄 돌리기</h2><div class="lr-panel op-mid"><div class="op-bomb">${BOMB_SVG}</div><span class="op-note">주제에 맞는 말을 하고 옆 사람에게 넘기세요. 터질 때 들고 있으면 져요</span></div>${acts(btn('시작', 'ok'))}`, { ok: () => {
     const t0 = Date.now(), len = 18000 + rnd(32000); let next = 0, hi = false, n = 0;
@@ -178,7 +180,6 @@ function bomb(R) {
     });
   } });
 }
-const BOMB_SVG = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="45" cy="60" r="32" fill="#434343"/><rect x="58" y="24" width="16" height="13" rx="3" transform="rotate(40 66 30)" fill="#434343"/><path d="M71 25c5-10 12-10 17-4" fill="none" stroke="#999" stroke-width="4" stroke-linecap="round"/><circle class="sp" cx="89" cy="21" r="6" fill="#c00"/><path d="M27 52a20 20 0 0 1 12-12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>';
 
 // ── 마피아: 사회자 없이. 밤마다 살아 있는 모두가 폰을 돌려 한 번씩 고르므로(시민도) 누가 역할인지 티가 안 난다 ──
 const ROLE = { m: '마피아', d: '의사', p: '경찰', c: '시민' };
@@ -301,4 +302,18 @@ function finger(R) {
   pad.addEventListener('pointermove', (e) => { const p = pts.get(e.pointerId); if (p && !p.up) at(p, e); });
   const up = (e) => { const p = pts.get(e.pointerId); if (!p) return; if (done) { p.up = true; return; } p.el.remove(); pts.delete(e.pointerId); arm(); };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+}
+
+// ── 돌림판: 이름을 넣고 돌리면 한 명이 걸린다 ──
+function wheel(R) {
+  R.setup({ min: 2, max: 10, def: 4 }, () => {
+    const ns = R.all().map((i) => R.nm(i)), who = rnd(R.n), jit = Math.random();
+    R.show(`<div class="lr-panel op-mid">${wheelSVG(ns)}<b class="op-big">&nbsp;</b></div>`);
+    const w = R.box.querySelector('.wh-r'), t0 = Date.now();
+    const t = R.every(16, () => {
+      if (!spin(w, R.n, who, jit, (Date.now() - t0) / 5000)) return;
+      R.stop(t); sound.fanfare(); buzz(200);
+      R.show(`<div class="lr-panel op-mid">${wheelSVG(ns)}<b class="op-big">${esc(ns[who])} 당첨!</b></div>${END(R)}`, endOn(R)); spin(R.box.querySelector('.wh-r'), R.n, who, jit, 1);
+    });
+  });
 }

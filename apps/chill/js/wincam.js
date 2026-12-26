@@ -6,11 +6,11 @@ import { sound } from './sound.js';
 const COL = ['#c00', '#ffd21f', '#4a90d9', '#2f9e44', '#ff7eb0', '#ff8a00', '#fff'];
 let el = null, timer = 0, raf = 0;
 export function closeWin() { clearTimeout(timer); cancelAnimationFrame(raf); if (!el) return; for (const v of el.querySelectorAll('video')) v.srcObject = null; el.remove(); el = null; }
-export function showWin(us, { nameOf, photoOf, streamOf, me }) {
+export function showWin(us, { word = '승리!', nameOf, photoOf, streamOf, me }) {
   closeWin(); if (!us.length) return;
   el = document.createElement('div'); el.className = 'wincam'; el.id = 'win'; const n = Math.min(us.length, 9);
   el.style.setProperty('--n', n <= 2 ? n : n <= 4 ? 2 : 3); el.style.setProperty('--r', Math.ceil(n / (n <= 2 ? n : n <= 4 ? 2 : 3)));
-  el.innerHTML = `<i class="win-ray"></i><div class="win-in"><h2>${us.length === 1 ? `<b>${esc(nameOf(us[0]))}</b> 승리!` : '승리!'}</h2><div class="win-tiles">${us.slice(0, 9).map((u, i) => `<div class="win-t" style="--i:${i}"><video autoplay playsinline muted></video><span class="ox-av"></span>${us.length > 1 ? `<b class="ox-nm">${esc(nameOf(u))}</b>` : ''}</div>`).join('')}</div></div><canvas></canvas>`;
+  el.innerHTML = `<i class="win-ray"></i><div class="win-in"><h2>${us.length === 1 ? `<b>${esc(nameOf(us[0]))}</b> ${word}` : word}</h2><div class="win-tiles">${us.slice(0, 9).map((u, i) => `<div class="win-t" style="--i:${i}"><video autoplay playsinline muted></video><span class="ox-av"></span>${us.length > 1 ? `<b class="ox-nm">${esc(nameOf(u))}</b>` : ''}</div>`).join('')}</div></div><canvas></canvas>`;
   us.slice(0, 9).forEach((u, i) => {
     const t = el.querySelectorAll('.win-t')[i], v = t.querySelector('video'), bot = String(u).startsWith('bot:'), s = bot ? null : streamOf(u), ph = bot ? '' : photoOf(u);
     if (s) { v.srcObject = s; v.play().catch(() => {}); t.classList.add('vid'); if (u === me) v.classList.add('mirror'); }

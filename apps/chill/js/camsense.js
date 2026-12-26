@@ -1,19 +1,23 @@
 // 캠 게임용 재기: 내 원래 캠(call.rawCam, 보정·필터 전)에서 얼굴 표정·고개 방향·입 자리(MediaPipe Face Landmarker)와
-// 몸 움직임(작은 흑백 그림의 차이)을 잰다. 화면은 camui.js, 규칙은 games/{laugh,stare,cham,mugung,yum,parts}.js.
+// 몸 움직임(작은 흑백 그림의 차이)을 잰다. 화면은 camui.js, 규칙은 games/{stare,cham,mugung,yum,parts,orange}.js.
+// 오렌지 게임은 어깨·두 손 자리(MediaPipe Pose Landmarker)로 두 손 사이 거리를 cm 로 셈한다.
 import { faceScorer } from './beauty.js';
+import { makePose } from './facecore.js';
 
 // a = blendshape, lm = 얼굴 점 468(0~1, 원래 영상 기준), seen = 마지막으로 얼굴이 보인 시각
-export const C = { a: null, lm: null, seen: 0, yaw: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
+export const C = { a: null, lm: null, seen: 0, yaw: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, cm: 0, orb: null, hAt: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
+let PL = null, pLoad = false;
 let v = null, src = null, L = null, loading = false, ts = 0, at = 0, want = null, call = null, onFrame = null;
 const cl = (x) => Math.max(0, Math.min(1, x));
 
-export function sense(c, kind, cb) { // kind: null 끔 · 'face' · 'move'
+export function sense(c, kind, cb) { // kind: null 끔 · 'face' · 'move' · 'hands'
   call = c; onFrame = cb; if (kind === want) return;
   want = kind;
   if (kind === 'face' && !L && !loading) { loading = true; C.fail = false; faceScorer().then((l) => { L = l; }).catch(() => { C.fail = true; }).finally(() => { loading = false; }); }
-  if (!kind) { C.lm = null; C.a = null; C.seen = 0; C.frames = 0; prev = null; if (v) v.srcObject = null; src = null; }
+  if (kind === 'hands' && !PL && !pLoad) { pLoad = true; C.fail = false; makePose().then((l) => { PL = l; }).catch(() => { C.fail = true; }).finally(() => { pLoad = false; }); }
+  if (!kind) { C.orb = null; C.hAt = 0; C.lm = null; C.a = null; C.seen = 0; C.frames = 0; prev = null; if (v) v.srcObject = null; src = null; }
 }
-export const loadingFace = () => want === 'face' && !L && !C.fail;
+export const loadingFace = () => !C.fail && ((want === 'face' && !L) || (want === 'hands' && !PL));
 export const video = () => (v && v.readyState >= 2 && v.videoWidth ? v : null);
 
 const dist = (a, b) => Math.hypot((a.x - b.x) * C.w, (a.y - b.y) * C.h);
@@ -27,6 +31,17 @@ export function read(lm, a) { // 점·표정 → 게임이 쓰는 값(테스트�
   C.open = dist(lm[13], lm[14]) / Math.max(1, C.fh);
   C.smile = cl((a.mouthSmileLeft + a.mouthSmileRight) / 2);
   C.blink = Math.min(a.eyeBlinkLeft, a.eyeBlinkRight);
+}
+
+// 두 손: 손바닥 자리(손목과 검지 사이)끼리의 거리 ÷ 어깨 폭 × 38cm. 옆으로 서서 어깨를 좁게 보여도 커지지 않게 귀 사이 거리로도 잰다.
+// C.orb = 오렌지 자리(0~1, 원래 영상 기준) { x, y, d(영상 폭 기준 지름) }, C.seen = 어깨가 보인 시각, C.hAt = 두 손이 다 보인 시각
+export function readPose(lm) {
+  const now = Date.now(), vis = (i) => (lm[i].visibility ?? 1) > 0.45 && lm[i].x > -0.03 && lm[i].x < 1.03 && lm[i].y > -0.03 && lm[i].y < 1.03;
+  const W = Math.max(dist(lm[11], lm[12]), dist(lm[7], lm[8]) * 2.1); if (W < C.w * 0.04 || (lm[11].visibility ?? 1) < 0.4 || (lm[12].visibility ?? 1) < 0.4) return;
+  C.seen = now; if (!vis(15) || !vis(16)) return;
+  const palm = (w, f) => ({ x: lm[w].x * 0.4 + lm[f].x * 0.6, y: lm[w].y * 0.4 + lm[f].y * 0.6 }), a = palm(15, 19), b = palm(16, 20), d = dist(a, b), cm = (d / W) * 38;
+  const f = now - C.hAt < 400 ? 0.45 : 1, mixv = (p, q) => p + (q - p) * f, o = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: d / C.w };
+  C.cm = mixv(C.cm, cm); C.orb = C.orb && f < 1 ? { x: mixv(C.orb.x, o.x), y: mixv(C.orb.y, o.y), d: mixv(C.orb.d, o.d) } : o; C.hAt = now;
 }
 
 // ── 몸 움직임: 48×36 흑백 그림을 0.1초마다 비교(전체 밝기 변화는 뺌) ──
@@ -50,7 +65,15 @@ setInterval(() => {
   if (v.readyState < 2 || !v.videoWidth) return;
   C.on = true; C.w = v.videoWidth; C.h = v.videoHeight;
   if (want === 'move') { if (move() && onFrame) onFrame(); return; }
-  const now = performance.now(); if (!L || now < at) return;
+  const now = performance.now();
+  if (want === 'hands') {
+    if (!PL || now < at) return; let r = null;
+    try { ts = Math.max(ts + 1, now); r = PL.detectForVideo(v, ts); } catch { return; }
+    at = performance.now() + Math.max(12, (performance.now() - now) * 0.7);
+    if (r && r.landmarks && r.landmarks[0]) readPose(r.landmarks[0]);
+    if (onFrame) onFrame(); return;
+  }
+  if (!L || now < at) return;
   let res = null;
   try { ts = Math.max(ts + 1, now); res = L.detectForVideo(v, ts); } catch { return; }
   const dt = performance.now() - now; at = performance.now() + Math.max(8, dt * 0.7); // 느린 기기에서 화면이 멈추지 않게

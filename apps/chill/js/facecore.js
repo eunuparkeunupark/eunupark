@@ -14,6 +14,13 @@ export async function makeLM(opt = {}, useModule = false, only = null) { // only
   if (only) return make(only);
   try { return await make('GPU'); } catch { if (useModule) self.ModuleFactory = factory; return make('CPU'); }
 }
+// 몸(어깨·손) 찾기: 따라해보세요! 채점(IMAGE)·오렌지 게임(VIDEO)
+const M_POSE = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+export async function makePose(runningMode = 'VIDEO') {
+  const { V, fs } = await vision();
+  const make = (delegate) => V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: M_POSE, delegate }, runningMode, numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4 });
+  try { return await make('GPU'); } catch { return await make('CPU'); }
+}
 export const NV = 468; // 얼굴 점(눈동자 10개는 안 씀)
 // 색을 잴 살갗 점: 이마 → 관자놀이 → 볼 → 턱 → 가운데
 export const SKIN = [151, 108, 337, 69, 299, 104, 333, 68, 298, 71, 301, 116, 345, 123, 352, 147, 376, 213, 433, 192, 416, 135, 364, 169, 394, 140, 369, 199, 50, 280, 101, 330, 205, 425, 9, 195];

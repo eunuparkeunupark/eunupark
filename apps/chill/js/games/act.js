@@ -3,6 +3,7 @@
 // 점수·힌트·차례는 뭘 그렸게?(draw.js)와 같다: 먼저 맞힌 순서대로 10·8·6·4·3점, 설명한 사람은 맞힌 사람마다 2점,
 // 반쯤 지나면 글자 하나(4글자 넘으면 3분의 2 지점에 하나 더), 사람마다 한 번(3명 이하면 두 번). 로봇은 설명하지 않고 가끔 맞힌다.
 // 제시어는 라이어게임 주제(나라 빼고).
+// 고요 속의 외침(shout)도 같은 규칙: 차례인 사람이 단어를 크게 외치지만 소리는 안 들리고, 나머지는 입 모양을 보고 맞힌다(세 글자 이상만).
 import { LIAR_TOPICS } from './liar-words.js';
 import { actView } from '../actui.js';
 import { fresh } from '../drawui.js';
@@ -16,7 +17,7 @@ const guessers = (S) => live(S).filter((u) => u !== S.actor);
 
 function go(S, ph, ctx, ms) { S.ph = ph; S.t0 = ctx.now(); S.until = S.t0 + ms; }
 function pick3(S, ctx) {
-  const TP = S.tps || TOPICS;
+  const TP = S.tps || S.tp0;
   const out = [];
   while (out.length < 3) {
     const tp = TP[Math.floor(ctx.rnd() * TP.length)], w = tp.words[Math.floor(ctx.rnd() * tp.words.length)];
@@ -56,14 +57,14 @@ function mask(S, now) {
   return [...S.word].map((c, i) => (c === ' ' ? ' ' : shown.includes(i) ? c : '_')).join('');
 }
 
-export default {
-  key: 'act', title: '몸으로 말해요', min: 2, max: 10,
-  rules: '차례인 사람이 단어를 골라 말없이 몸으로 설명하고, 나머지는 맞혀요. 빨리 맞힐수록 점수가 커요.',
+const make = (key, title, rules, words) => ({
+  key, title, min: 2, max: 10,
+  rules,
   init(S, players, ctx) {
     const humans = players.filter((u) => !isBot(u));
     const laps = humans.length <= 3 ? 2 : 1;
     const queue = []; for (let l = 0; l < laps; l++) queue.push(...players);
-    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, queue, turn: -1, scores: {}, seq: 0, gone: [], tps: ctx.pack ? [{ name: ctx.pack.name, words: ctx.pack.items }] : null }); // tps = 내 팩(packs.js)
+    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, queue, turn: -1, scores: {}, seq: 0, gone: [], tp0: words, tps: ctx.pack ? [{ name: ctx.pack.name, words: ctx.pack.items }] : null }); // tps = 내 팩(packs.js)
     nextTurn(S, ctx);
   },
   input(S, uid, m, ctx) {
@@ -101,7 +102,7 @@ export default {
     mem.at = ctx.now() + 6000 + ctx.rnd() * 6000;
     const el = (ctx.now() - S.t0) / T.act;
     if (ctx.rnd() < el * 0.45) return { a: 'guess', v: S.word };
-    const tp = (S.tps || TOPICS).find((t) => t.name === S.topic) || TOPICS[0];
+    const tp = (S.tps || S.tp0).find((t) => t.name === S.topic) || S.tp0[0];
     return { a: 'guess', v: tp.words[Math.floor(ctx.rnd() * tp.words.length)] };
   },
   leave(S, uid, ctx) {
@@ -124,8 +125,8 @@ export default {
     return S.ph === 'choose' ? { opts: S.opts.map((o) => o.w) } : S.word ? { word: S.word } : {};
   },
   status(s, me, nm) {
-    if (s.ph === 'choose') return s.cur === me ? '설명할 단어를 골라 주세요' : `${nm(s.cur)} 단어 고르는 중`;
-    if (s.ph === 'act') return s.cur === me ? '몸으로 설명해 주세요' : `${nm(s.cur)} 설명하는 중`;
+    if (s.ph === 'choose') return s.cur === me ? '단어를 골라 주세요' : `${nm(s.cur)} 단어 고르는 중`;
+    if (s.ph === 'act') return s.cur === me ? (key === 'shout' ? '크게 외쳐 주세요' : '몸으로 설명해 주세요') : `${nm(s.cur)} ${key === 'shout' ? '외치는 중' : '설명하는 중'}`;
     if (s.ph === 'reveal') return '정답 공개';
     return '';
   },
@@ -137,4 +138,6 @@ export default {
     return c ? `<span class="dr-say">${esc(c.t)}</span>` : '';
   },
   view() { return actView(); },
-};
+});
+export default make('act', '몸으로 말해요', '차례인 사람이 단어를 골라 말없이 몸으로 설명하고, 나머지는 맞혀요. 빨리 맞힐수록 점수가 커요.', TOPICS);
+export const shout = make('shout', '고요 속의 외침', '차례인 사람이 단어를 크게 외쳐요. 소리는 안 들리니 입 모양을 보고 맞히세요.', TOPICS.map((t) => ({ name: t.name, words: t.words.filter((w) => [...w.replace(/\s/g, '')].length >= 3) })).filter((t) => t.words.length >= 6));
