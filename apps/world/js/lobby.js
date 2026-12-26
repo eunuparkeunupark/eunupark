@@ -57,11 +57,13 @@ export function runLobby(A) {
     if (!fsReq || document.fullscreenElement || document.webkitFullscreenElement) return;
     try { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } catch {}
   };
-  const onFirst = (e) => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); if (!e.target?.closest?.('#fs')) goFs(); }; // 전체화면 버튼을 눌렀으면 그 버튼이 처리
+  const onFirst = (e) => { removeEventListener('pointerdown', onFirst, true); removeEventListener('keydown', onFirst, true); if (!e.target?.closest?.('#fs,#lb2D')) goFs(); }; // 전체화면 버튼을 눌렀으면 그 버튼이 처리, 2D 로 가는 중이면 안 함
   addEventListener('pointerdown', onFirst, true); addEventListener('keydown', onFirst, true);
   goFs();
   const nameIn = root.querySelector('#lbName'), editor = root.querySelector('#lbEditor');
   nameIn.value = savedName() || ''; // 처음이면 비워 두고 회색 '이름 입력'
+  // 2D 스위치(light/): 링크라 그대로 넘어가고, 치던 이름만 남긴다(2D 도 epw.name·epw.mic 을 읽음)
+  root.querySelector('#lb2D').addEventListener('click', () => { const n = nameIn.value.trim().slice(0, 16); if (n) ls.set(KN, n); });
   let look = { ...mine.look };
   const ui = createLookUI({ root: root.querySelector('.lk-panel'), get: () => look, set: (l) => { look = l; mine.setLook(l); ls.set(KL, encode(l)); } });
   let editing = false;

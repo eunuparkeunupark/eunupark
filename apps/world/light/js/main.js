@@ -1,4 +1,4 @@
-// Light World: EP World 가운데 공원(울타리 안)을 비스듬히 내려다본 3/4 시점 2D 컬러 지도(park.js, 1m = 20px, 끝에서 멈춤).
+// EP World 2D(world.eunupark.com/light/): EP World 가운데 공원(울타리 안)을 비스듬히 내려다본 3/4 시점 2D 컬러 지도(park.js, 1m = 20px, 끝에서 멈춤).
 // WASD/화살표로 움직이고(나무·가스등·울타리·물·코트 펜스에 막힘), Space 점프, Shift 로 벤치·의자·그네(play.js)에 앉기·자전거 타기,
 // 그 밖에서는 Shift 땅에 앉기 → 눕기. 가까운 사람 목소리가 들리고(net.js hearK),
 // 채팅하면 머리 위 말풍선, 말하면 머리가 커진다.
@@ -433,7 +433,7 @@ export async function start(store) {
     micBtn.classList.remove('busy');
     if (want && !ok) chat?.note('마이크를 켜지 못했어요. 브라우저의 마이크 권한을 확인해 주세요.');
     paintMic();
-    try { localStorage.setItem('lw.mic', net.micOn ? '1' : '0'); } catch {}
+    try { localStorage.setItem('epw.mic', net.micOn ? '1' : '0'); } catch {}
   }
   const paintMic = () => { const on = !!net?.micOn; micBtn.classList.toggle('on', on); micBtn.title = on ? 'Mic on (M)' : 'Mic off (M)'; };
   function toggleFull() {
@@ -452,11 +452,14 @@ export async function start(store) {
 
   // ── 입장 카드 ──
   const lobby = $('lobby'), nameIn = $('lbName'), lbMic = $('lbMic'), lbGo = $('lbGo');
-  let micPref = (() => { try { const v = localStorage.getItem('lw.mic'); return v == null ? !touch : v === '1'; } catch { return !touch; } })();
+  let micPref = (() => { try { const v = localStorage.getItem('epw.mic'); return v == null || v === '' ? !touch : v !== '0'; } catch { return !touch; } })();
   const paintLbMic = () => { lbMic.classList.toggle('on', micPref); lbMic.textContent = micPref ? 'Mic on' : 'Mic off'; };
   paintLbMic();
-  lbMic.addEventListener('click', () => { micPref = !micPref; paintLbMic(); });
-  nameIn.value = me.guest ? (localStorage.getItem('lw.name') || '') : me.name || '';
+  lbMic.addEventListener('click', () => { micPref = !micPref; paintLbMic(); try { localStorage.setItem('epw.mic', micPref ? '1' : '0'); } catch {} });
+  // 이름·마이크는 3D 로비(world js/lobby.js)와 같은 칸(epw.name·epw.mic)을 써서 스위치로 오가도 그대로
+  const savedName = (() => { try { return (localStorage.getItem('epw.name') || '').trim().slice(0, 16); } catch { return ''; } })();
+  nameIn.value = savedName || (me.guest ? '' : me.name || '');
+  $('lb3D').addEventListener('click', () => { try { const n = nameIn.value.trim().slice(0, 16); if (n) localStorage.setItem('epw.name', n); } catch {} });
   lobby.hidden = false; window.__lwReady = true;
   if (!touch) setTimeout(() => nameIn.focus(), 50);
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enter(); } });
@@ -466,7 +469,7 @@ export async function start(store) {
     if (entered) return;
     const nm = nameIn.value.trim().slice(0, 16);
     if (!nm && me.guest) { lobby.querySelector('.card').classList.remove('shake'); void lobby.offsetWidth; lobby.querySelector('.card').classList.add('shake'); nameIn.focus(); return; }
-    if (nm) { me.name = nm; try { localStorage.setItem('lw.name', nm); } catch {} }
+    if (nm) { me.name = nm; try { localStorage.setItem('epw.name', nm); } catch {} }
     entered = true; lobby.hidden = true; nameIn.blur();
     net = createNet({ store, getState: () => P, onMessage });
     chat = createChat({
