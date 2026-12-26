@@ -28,13 +28,14 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
   clip-path: polygon(calc(38 * var(--t)) 0, 100% 0, 100% 100%, calc(38 * var(--t)) 100%, 0 50%);
   filter: drop-shadow(0 calc(4 * var(--t)) calc(4 * var(--t)) rgba(0, 0, 0, .14));
   transition: transform .25s cubic-bezier(.2, .8, .2, 1);
-  animation: inR .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.15s + var(--i) * .07s);
+  animation: inR .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.05s + var(--i) * .06s);
 }
 .tag span { display: block; text-shadow: 0 calc(3 * var(--t)) calc(3 * var(--t)) rgba(0, 0, 0, .18); }
 .tag:hover, .tag:focus-visible { transform: translateX(calc(-18 * var(--t))); outline: none; }
 
 @keyframes inL { from { transform: translateX(-100%); } to { transform: none; } }
 @keyframes inR { from { transform: translateX(105%); } to { transform: none; } }
+.tags.still .tag { animation: none; }   /* 늦게 온 목록으로 바꿀 땐 다시 들어오지 않음 */
 
 @media (max-width: 720px) {
   :root { --u: 0.5px; }

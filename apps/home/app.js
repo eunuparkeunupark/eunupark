@@ -33,25 +33,38 @@
   }
   window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-  var shown = '', pubList = [], privList = [];
-  function show(list) { var k = JSON.stringify(list); if (k !== shown) { shown = k; paint(list); } }
-  // 공개 서비스 + (관리자 로그인 중일 때만) 비공개 서비스. 비공개는 캐시하지 않는다.
-  function refresh() {
-    show(pubList.concat(privList.map(function (s) { return { n: s.n, u: s.u, c: s.c, priv: true }; })));
+  // 공개 목록과 (관리자 로그인 중일 때만) 비공개 목록을 둘 다 받은 뒤 한 번만 그린다(위에서부터 차례로 들어옴).
+  // 늦게(2.5초 넘어) 온 결과는 애니메이션 없이 조용히 바꾼다. 비공개는 캐시하지 않는다.
+  var shown = '', painted = false;
+  function show(list, quiet) {
+    var k = JSON.stringify(list); if (k === shown) return;
+    shown = k;
+    document.getElementById('tags').classList.toggle('still', !!quiet);
+    paint(list);
   }
-  try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (Array.isArray(c) && c.length) { pubList = c; refresh(); } } catch (e) {}
-  var fallback = setTimeout(function () { if (!shown) { pubList = defaults(); refresh(); } }, 2500);
+  function merge(pub, priv) {
+    return pub.concat((priv || []).map(function (s) { return { n: s.n, u: s.u, c: s.c, priv: true }; }));
+  }
+  var cached = null;
+  try { var c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (Array.isArray(c) && c.length) cached = c; } catch (e) {}
+  var pubList = null, privList = null, pubDone = false, privDone = false;
+  function settle(timeout) {
+    if (!timeout && !(pubDone && privDone)) return;
+    var pub = pubList || cached || defaults();
+    show(merge(pub, privList), painted);
+    painted = true;
+  }
+  setTimeout(function () { if (!painted) settle(true); }, 2500);
   fetch('https://auth.eunupark.com/api/services').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-    clearTimeout(fallback);
     if (d && Array.isArray(d.services) && d.services.length) {
-      pubList = d.services; refresh();
+      pubList = d.services;
       try { localStorage.setItem(CACHE, JSON.stringify(d.services)); } catch (e) {}
-    } else if (!shown) { pubList = defaults(); refresh(); }
-  }).catch(function () { clearTimeout(fallback); if (!shown) { pubList = defaults(); refresh(); } });
+    }
+  }).catch(function () {}).then(function () { pubDone = true; painted ? settle(true) : settle(); });
   fetch('https://auth.eunupark.com/api/services?private=1', { credentials: 'include' })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) { if (d && Array.isArray(d.services)) { privList = d.services; refresh(); } })
-    .catch(function () {});
+    .then(function (d) { if (d && Array.isArray(d.services)) privList = d.services; })
+    .catch(function () {}).then(function () { privDone = true; painted ? settle(true) : settle(); });
 
   function defaults() {
   var list = [];
