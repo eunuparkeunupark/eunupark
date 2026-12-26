@@ -29,3 +29,17 @@ async function shot(page, name) {
   if (vp) await page.setViewportSize(vp);
 }
 module.exports.shot = shot;
+// EP Studio 편집기(Video·Music·Photo) 공용 막대: 이름 고치기 → 계정 저장, 오른쪽 위 패널 스위치
+async function studioBar(page, uis, col) {
+  const n0 = await page.evaluate(() => window.__fb.writes.length);
+  await page.fill('#pName', '막대 테스트'); await page.press('#pName', 'Enter'); await page.waitForTimeout(1500);
+  const r = await page.evaluate((n0) => ({ state: document.querySelector('#saveState').textContent, name: document.querySelector('#pName').value, writes: window.__fb.writes.slice(n0) }), n0);
+  const on = (k) => page.getAttribute(`.st-panels [data-ui="${k}"]`, 'aria-pressed');
+  const sw = {};
+  for (const k of uis) {
+    const a = await on(k); await page.click(`.st-panels [data-ui="${k}"]`); const b = await on(k);
+    await page.click(`.st-panels [data-ui="${k}"]`); sw[k] = a !== b && (await on(k)) === a;
+  }
+  return { ...r, sw, ok: r.state === 'Saved' && r.name === '막대 테스트' && r.writes.some((w) => w.startsWith(`set:${col}/u1/projects/`)) && uis.every((k) => sw[k]) };
+}
+module.exports.studioBar = studioBar;

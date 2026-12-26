@@ -1,4 +1,4 @@
-/* Guided tour of the editor: "Tutorial" (top right) highlights one part at a time with a short note.
+/* Guided tour of the editor: the ? button in the toolbar highlights one part at a time with a short note.
    Steps whose part is hidden are skipped; a step may first open the panel or tab it talks about. */
 const TOUR = [
   { el: '#bHome', t: 'Home', d: 'Back to your projects. Everything saves on its own.' },
@@ -10,8 +10,8 @@ const TOUR = [
   { el: '#bMode', t: 'Song / Pattern', d: 'SONG plays the PlayTable. PAT loops only the pattern you are editing.' },
   { el: '#bMetro', t: 'Metronome', d: 'Clicks on every beat while playing. When it is on, recording starts after a one-bar count-in.' },
   { el: '#bLoop', t: 'Loop', d: 'Plays the loop range over and over. Drag the PlayTable ruler to set the range, double-click it to turn it off.' },
-  { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', pad: [0, 54] },
-  { el: '.ed-top .r', t: 'Panels', d: 'Show or hide the PlayTable, the piano panel and the Files panel.' },
+  { el: '#bUndo', t: 'Undo / Redo', d: 'Ctrl+Z and Ctrl+Y work too.', to: '#bRedo' },
+  { el: '.st-panels', t: 'Panels', d: 'Show or hide the PlayTable, the piano panel and the Files panel.' },
   { el: '#fp', t: 'Files', d: 'Open a folder on your computer. Drag sounds onto the channel list, the piano roll or the PlayTable.', ui: 'files' },
   { el: '#pl', t: 'PlayTable', d: 'Arrange the song here. Click to place the current pattern, drag clips to move them, drag empty space to select. Drop audio files here to make audio clips. Ctrl+C / V / D copy, paste and duplicate.', ui: 'pl' },
   { el: '#plHeads', t: 'Tracks', d: 'M mutes and S solos a track. Double-click a name to rename it. Ctrl+E splits clips at the mouse.', ui: 'pl' },
@@ -19,8 +19,8 @@ const TOUR = [
   { el: '#chs', t: 'Channels', d: 'Your instruments. + adds one, double-click opens its window, right-click for more. Drag to reorder, Delete removes the selected one.', ui: 'pr', tab: 'piano' },
   { el: '#prScroll', t: 'Piano roll', d: 'Click to add a note, drag its end to make it longer, double-click to delete. Drag empty space to select. Arrows move notes (Shift+Up/Down: one octave). Ctrl+wheel zooms.', ui: 'pr', tab: 'piano' },
   { el: '#bKeys', t: 'Keyboard and scale', d: 'Play notes with your computer keyboard (Z row from C4, Q row an octave up). Pick a scale and every key plays a note of it. Snap keeps new notes in the scale.', ui: 'pr', tab: 'piano' },
-  { el: '#bCopyMel', t: 'Melody files', d: 'Copy or download a pattern or one instrument’s melody as .epmn. Drop .epmn files on the piano panel to bring them back.', ui: 'pr', tab: 'piano', pad: [0, 76] },
-  { el: '#bSnap', t: 'Snap, chords and tools', d: 'Snap sets the grid for notes. Chord stamps a whole chord with one click. Tools: quantize (Q), legato (Ctrl+L), humanize, reverse, double and half.', ui: 'pr', tab: 'piano', pad: [0, 150] },
+  { el: '#bCopyMel', t: 'Melody files', d: 'Copy or download a pattern or one instrument’s melody as .epmn. Drop .epmn files on the piano panel to bring them back.', ui: 'pr', tab: 'piano', to: '#bSaveMel' },
+  { el: '#bSnap', t: 'Snap, chords and tools', d: 'Snap sets the grid for notes. Chord stamps a whole chord with one click. Tools: quantize (Q), legato (Ctrl+L), humanize, reverse, double and half.', ui: 'pr', tab: 'piano', to: '#bNoteTools' },
   { el: '#prVel', t: 'Velocity', d: 'How hard each note is played. Drag across the bars to draw velocities. Brighter notes are louder.', ui: 'pr', tab: 'piano' },
   { el: '#pr [data-tab="each"]', t: 'Each', d: 'A step sequencer: one row per channel, click the steps to turn them on.', ui: 'pr', tab: 'each' },
   { el: '#pr [data-tab="mixer"]', t: 'Mixer', d: 'EQ, reverb, pan, mute/solo and volume for every channel, plus 10 effect slots per strip.', ui: 'pr', tab: 'mixer' },
@@ -45,8 +45,8 @@ function tourDraw() {
   if (!tourOn()) return;
   const s = TOUR[TOURI], el = $(s.el); if (!el) return;
   el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const r = el.getBoundingClientRect(), [pt, pr] = s.pad || [0, 0], m = 5;
-  const box = { l: r.left - m, t: r.top - m - pt, w: r.width + 2 * m + pr, h: r.height + 2 * m + pt };
+  const r = el.getBoundingClientRect(), z = s.to ? $(s.to).getBoundingClientRect() : r, m = 5; // `to`: the last button of a group
+  const box = { l: r.left - m, t: r.top - m, w: z.right - r.left + 2 * m, h: r.height + 2 * m };
   const hole = $('#tourHole'), card = $('#tourCard');
   Object.assign(hole.style, { left: box.l + 'px', top: box.t + 'px', width: box.w + 'px', height: box.h + 'px' });
   const n = TOUR.length;

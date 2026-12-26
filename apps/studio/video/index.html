@@ -14,8 +14,8 @@
 <style>
 :root{
   --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --w-app:#7b52c4;
-  --bg:#f5f5f5; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#d9d9d9;
+  --w-app:#16181d;
+  --bg:#f5f5f5; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:var(--w-border);
   --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#666; --sel:#3d85c6; --ph:#f26b1d; --danger:#c5221f;
 }
 [hidden]{display:none!important}
@@ -33,33 +33,18 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .empty{color:var(--muted);font-size:13px;padding:6px 0}
 
 /* ---------- Editor ---------- */
-#editor{display:flex;flex-direction:column;gap:12px;padding:12px 14px;box-sizing:border-box;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
-.ed-top{flex:none;height:44px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 2px;gap:12px}
-.ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px}
-.ed-top .r{justify-content:flex-end}
-.tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s;--ic-bg:#fff}
-.tb.prog{background:linear-gradient(to top,var(--w-app) var(--p),#fff var(--p));cursor:progress;color:var(--w-app)}
-.tb.prog.hi{color:#fff}
-.tb:hover{background:#f4f4f6;--ic-bg:#f4f4f6}
-.tb.on{background:#55555c;color:#fff;--ic-bg:#55555c}
-.tb:disabled{opacity:.45;cursor:default;background:#fff}
-.ed-top .tb svg.i,.ed-top .tb svg.i *{stroke-width:2.4!important}
-.tb svg.i{width:22px;height:22px;stroke-width:2.4}
-.tb.home img{width:28px;height:28px;display:block}
-.ed-time{font-size:13px;font-weight:600;color:#55555c;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap;min-width:96px;text-align:right}
-.tb-gap{width:10px;flex:none}
-.ed-top .l{min-width:0}
-.ed-body{flex:1;min-height:0;display:flex;flex-direction:column}
+#editor{display:flex;flex-direction:column}
+.ed-body{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;box-sizing:border-box;padding:12px max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .ed-row{min-height:0;display:grid;gap:14px;grid-template-columns:var(--cols,1fr);grid-template-rows:minmax(0,1fr)}
 .ed-split{flex:none;height:14px;cursor:row-resize;touch-action:none;position:relative}
 .ed-split::after{content:'';position:absolute;left:50%;top:5px;width:46px;height:4px;margin-left:-23px;border-radius:99px;background:#d2d2d2;transition:background .12s}
 .ed-split:hover::after,.ed-split.on::after{background:#8a8a8a}
-.panel{background:var(--surface);border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.07);min-height:0;min-width:0;box-sizing:border-box}
+.panel{background:var(--surface);border-radius:18px;box-shadow:var(--w-sh-1);min-height:0;min-width:0;box-sizing:border-box}
 .ph-empty{border-radius:18px;background:#e3e3e3;min-height:0}
 #pv{min-height:0;min-width:0;position:relative;display:grid;place-items:center}
 #pv canvas{display:block;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#000;touch-action:none}
-.pv-tools{position:absolute;right:6px;bottom:6px;display:flex;gap:4px;opacity:.55;transition:opacity .15s}
-#pv:hover .pv-tools,.pv-tools:focus-within{opacity:1}
+.pv-tools{position:absolute;right:6px;bottom:6px;display:none;gap:4px;opacity:.8} /* only in full screen, where the bar is out of sight */
+#pv:fullscreen .pv-tools{display:flex}
 .pv-tools button{height:24px;min-width:26px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.92);font-size:11px;font-weight:700;color:#333;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .pv-tools button.on{background:#333;color:#fff}
 .pv-tools [data-pv="play"],.pv-tools [data-pv="fs"]{min-width:30px}
@@ -67,17 +52,11 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 
 /* timeline */
 #tl{min-height:140px;position:relative;background:var(--surface);border:1px solid #cfcfcf}
-.tl-bar{position:absolute;left:0;right:0;top:0;height:32px;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid var(--line);background:#f7f7f7;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-.tl-bar button{flex:none;height:24px;min-width:26px;padding:0 4px;border-radius:5px;display:grid;place-items:center;color:#333;font-size:13px}
-.tl-bar button:hover{background:#e6e6e6}
-.tl-bar button.on{background:#555;color:#fff}
-.tl-bar button:disabled{opacity:.35;background:none;cursor:default}
-.tl-bar svg.i{width:16px;height:16px}
-.tl-bar .sep{flex:none;width:1px;height:16px;background:#d6d6d6;margin:0 5px}
-.tl-bar .grow{flex:1}
-.tl-bar input[type=range]{width:96px;flex:none}
-.tl-bar .rng-t{font-size:10.5px;color:#7a5af5;font-variant-numeric:tabular-nums;margin-right:8px;white-space:nowrap}
-.tl-scroll{position:absolute;inset:32px 0 0 0;overflow:auto;overscroll-behavior:contain}
+#tlBar input[type=range]{width:96px;flex:none}
+#tlBar .tb b{font-weight:700}
+#tlBar [data-tb^="z"]{font-size:18px}
+#tlBar .rng-t{font-size:11px;color:#7a5af5;font-variant-numeric:tabular-nums;margin-right:6px;white-space:nowrap;flex:none}
+.tl-scroll{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain}
 #tl.blade .tl-lane,#tl.blade .clip{cursor:crosshair}
 .tl-inner{position:relative;min-height:100%;--rh:60px}
 .tl-ruler{position:sticky;top:0;z-index:4;height:18px;display:flex;background:#fff;border-bottom:1px solid var(--line);cursor:ew-resize;touch-action:none}
@@ -200,7 +179,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .ft .th .note svg{width:16px;height:16px}
 .ft .nm{max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fp-msg{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted);font-size:12px;text-align:center;padding:24px 6px}
-.fp-info{flex:none;background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.14),0 4px 14px rgba(0,0,0,.1);padding:12px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;margin:0 -2px}
+.fp-info{flex:none;background:#fff;border-radius:16px;box-shadow:var(--w-sh-1);padding:12px 10px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;margin:0 -2px}
 .fp-info .pvw{width:100%;max-width:140px;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#111;position:relative;display:grid;place-items:center;margin-bottom:8px;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer}
 .fp-info .pvw img,.fp-info .pvw video{width:100%;height:100%;object-fit:cover;display:block}
 .fp-info .pvw .play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
@@ -238,7 +217,6 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #ppHisto{display:block;width:100%;height:84px;border-radius:10px;margin:0 0 8px}
 #pv:fullscreen{background:#000}
 #pv:fullscreen canvas{border-radius:0!important;box-shadow:none}
-#pv:fullscreen .pv-tools{opacity:.8}
 .pp-sec{display:flex;align-items:center;gap:2px;border-top:1px solid #eee;margin:6px 0 4px;padding-top:6px}
 .pp-sh{flex:1;display:flex;align-items:center;gap:6px;height:26px;font-size:12.5px;font-weight:700;color:#222;text-align:left;min-width:0}
 .pp-sh svg.i{width:13px;height:13px;transition:transform .15s;transform:rotate(-90deg);color:#888}
@@ -338,7 +316,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
 .bar{height:8px;border-radius:99px;background:#eee;overflow:hidden;margin:12px 0 6px}
 .bar i{display:block;height:100%;width:0;background:var(--w-app);transition:width .15s}
 .dl-status{font-size:12px;color:var(--muted);min-height:16px;font-variant-numeric:tabular-nums}
-.menu{position:fixed;z-index:3000;background:#fff;border-radius:10px;box-shadow:var(--w-sh-pop);border:1px solid #e6e6e6;padding:4px;display:flex;flex-direction:column;min-width:150px}
+.menu{position:fixed;z-index:3000;background:#fff;border-radius:10px;box-shadow:var(--w-soft-pop);border:1px solid #e6e6e6;padding:4px;display:flex;flex-direction:column;min-width:150px}
 .menu button{height:30px;text-align:left;padding:0 10px;border-radius:6px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:22px}
 .menu kbd{font:inherit;font-size:11px;color:#9a9a9a}
 .menu hr{border:0;border-top:1px solid #eee;margin:4px 2px}
@@ -357,16 +335,10 @@ dialog h3{margin:0 0 14px;font-size:18px}
 
 @media (max-width:760px){
   .ed-row{grid-template-columns:1fr!important}
-  #fp,#propsPanel{position:fixed;top:70px;bottom:12px;width:min(300px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
-  #fp{left:12px}
-  #propsPanel{right:12px}
-  .ed-time{min-width:0;font-size:11px}
-  .tb.home img{width:22px;height:22px}
-  .ed-top{grid-template-columns:auto 1fr auto;padding:0;gap:6px}
-  .ed-top .c{justify-content:flex-start;gap:4px;overflow-x:auto;scrollbar-width:none}
-  .ed-top .c::-webkit-scrollbar{display:none}
-  .ed-top .c>*{flex:none}
-  .tb-gap{width:2px}
+  #fp,#propsPanel{position:absolute;top:10px;bottom:10px;width:min(300px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
+  #fp{left:10px}
+  #propsPanel{right:10px}
+  .ed-body{padding:10px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -390,27 +362,32 @@ dialog h3{margin:0 0 14px;font-size:18px}
 </section>
 
 <section id="editor" class="view" hidden>
-  <div class="ed-top">
-    <div class="l">
-      <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
-      <button class="tb" id="bExport" title="Export MP4" aria-label="Export"></button>
-      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
+  <header class="st-bar" id="edBar">
+    <div class="title-row">
+      <button class="tb" id="bHome" title="All projects" aria-label="All projects"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <input class="st-name" id="pName" aria-label="Project name" maxlength="80" spellcheck="false" autocomplete="off">
+      <span class="save-state" id="saveState" role="status"></span>
+      <div class="st-panels" role="group" aria-label="Panels">
+        <button class="tb" data-ui="files" title="Assets" aria-label="Assets"></button>
+        <button class="tb" data-ui="preview" title="Preview" aria-label="Preview"></button>
+        <button class="tb" data-ui="props" title="Properties" aria-label="Properties"></button>
+        <button class="tb" data-ui="timeline" title="Timeline" aria-label="Timeline"></button>
+      </div>
     </div>
-    <div class="c">
-      <span class="ed-time" id="edTime">0:00.0</span>
-      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
-      <button class="tb" id="bRec" title="Record (카메라)" aria-label="Record" aria-pressed="false"></button>
-      <span class="tb-gap"></span>
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Tools">
       <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
       <button class="tb" id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"></button>
+      <button class="tb" id="bExport" title="Export MP4" aria-label="Export"></button>
+      <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
+      <span class="sep"></span>
+      <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
+      <button class="tb" id="bRec" title="Record (카메라)" aria-label="Record" aria-pressed="false"></button>
+      <span class="ed-time" id="edTime">0:00.0</span>
+      <div class="grp" id="pvBar"></div>
+      <span class="sep"></span>
+      <div class="grp" id="tlBar"></div>
     </div>
-    <div class="r">
-      <button class="tb" data-ui="timeline" title="Timeline" aria-label="Timeline"></button>
-      <button class="tb" data-ui="preview" title="Preview" aria-label="Preview"></button>
-      <button class="tb" data-ui="props" title="Properties" aria-label="Properties"></button>
-      <button class="tb" data-ui="files" title="Assets" aria-label="Assets"></button>
-    </div>
-  </div>
+  </header>
   <div class="ed-body" id="edBody">
     <div class="ed-row" id="edRow">
       <aside class="panel" id="fp"><nav class="rail" id="rail" aria-label="Assets"></nav><div class="fp-body" id="fpBody"></div></aside>
@@ -420,7 +397,6 @@ dialog h3{margin:0 0 14px;font-size:18px}
     </div>
     <div class="ed-split" id="edSplit" role="separator" aria-orientation="horizontal" aria-label="Resize timeline" title="Drag to resize"></div>
     <div id="tl">
-      <div class="tl-bar" id="tlBar"></div>
       <div class="tl-scroll" id="tlScroll">
         <div class="tl-inner" id="tlInner">
           <div class="tl-ruler" id="tlRuler"><div class="tl-corner"></div><div class="tl-ticks" id="tlTicks"></div></div>
@@ -488,6 +464,7 @@ import { Muxer, ArrayBufferTarget } from './vendor/mp4-muxer.js';
 import * as G from './grade.js';
 window.EPV_LIB = { Muxer, ArrayBufferTarget, ...G };
 </script>
+<script defer src="../studio-bar.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/gutter.js"></script>
 <script defer src="js/ai.js"></script>

@@ -11,6 +11,7 @@ function renderTabs() {
   $('#pTabs').innerHTML = TABS.map(([id, l, soon]) => `<button data-tab="${id}" class="${pTab === id ? 'on' : ''}">${l}${soon ? '<span class="soon">Soon</span>' : ''}</button>`).join('');
 }
 function renderPanel() {
+  $('#histInfo').textContent = IMG ? `${IMG.w} × ${IMG.h}` : '';
   renderTabs();
   const b = $('#pBody'); const top = b.scrollTop;
   if (pTab === 'basic') b.innerHTML = basicHTML();
@@ -18,7 +19,7 @@ function renderPanel() {
   else if (pTab === 'history') b.innerHTML = historyHTML();
   else b.innerHTML = `<p class="note">마스크(브러시 · 선형 · 방사형 그라디언트, AI 피사체 · 하늘 · 배경 선택, 색상 · 광도 범위)는 준비 중이에요.</p>`;
   b.scrollTop = top;
-  if (pTab === 'basic') { drawCurve(); drawWheels(); histDraw(); }
+  if (pTab === 'basic') { drawCurve(); drawWheels(); }
   if (pTab === 'presets') presetThumbs();
 }
 
@@ -26,7 +27,7 @@ function renderPanel() {
 const slider = ([k, label, mn, mx, st, trk], val = S[k], key = k) =>
   `<div class="row"><label title="${esc(label)}">${esc(label)}</label><input type="range" data-k="${key}" min="${mn}" max="${mx}" step="${st}" value="${val}"${trk ? ` style="--trk:${trk}"` : ''}><input class="v" data-v="${key}" value="${fmtV(k, val)}" aria-label="${esc(label)}"></div>`;
 function basicHTML() {
-  let h = `<canvas class="hist" id="hist"></canvas><div class="hist-row"><span>${IMG ? `${IMG.w} × ${IMG.h}` : ''}</span><button data-act="clip" class="${V.clip ? 'on' : ''}" title="J">클리핑 표시</button></div>`;
+  let h = '';
   for (const sec of SECTIONS) {
     const open = openSecs.has(sec.id), changed = sectionChanged(S, sec.id), isOff = off.has(sec.id);
     h += `<div class="sec${open ? ' open' : ''}${isOff ? ' off' : ''}" data-sec="${sec.id}"><div class="sec-h"><button class="t" data-toggle="${sec.id}">${sec.label}${changed ? '<span class="dot"></span>' : ''}</button>`
@@ -203,7 +204,6 @@ function propsInit() {
     if (d.preset != null || d.upreset != null) { presetClick(t); return; }
     if (d.updel) { presetDelete(d.updel); return; }
     switch (d.act) {
-      case 'clip': toggleClip(); return;
       case 'auto': applyAuto(); return;
       case 'pickwb': V.pick ? stopPick() : startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); renderPanel(); return;
       case 'snap': { const n = prompt('스냅숏 이름', `스냅숏 ${(P.snaps || []).length + 1}`); if (!n) return; (P.snaps = P.snaps || []).push({ l: n.slice(0, 60), s: clone(S) }); scheduleSave(); renderPanel(); return; }
@@ -225,4 +225,4 @@ function applyAuto() {
   if (!IMG) return; const a = autoTone(IMG.src); delete a._wb;
   Object.assign(S, a); presetState = null; commit('자동 톤'); renderPanel();
 }
-function toggleClip() { V.clip = !V.clip; $('#bClip').classList.toggle('on', V.clip); draw(); if (pTab === 'basic') { const b = $('#pBody [data-act="clip"]'); if (b) b.classList.toggle('on', V.clip); } }
+function toggleClip() { V.clip = !V.clip; $('#bClip').classList.toggle('on', V.clip); draw(); }

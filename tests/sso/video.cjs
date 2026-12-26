@@ -67,6 +67,8 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const fb2 = await page.evaluate(() => window.__fb);
     const ed = await page.evaluate(() => !document.querySelector('#editor').hidden && location.hash.startsWith('#/p/'));
     rec('E1c New 1920×1080 → 계정에 새 프로젝트 저장 후 편집기 열림', ed && fb2.writes.some((w) => /^set:video_users\/u1\/projects\/(?!loc1)/.test(w)), { ed, writes: fb2.writes });
+    const bar = await require('./ui.cjs').studioBar(page, ['files', 'preview', 'props', 'timeline'], 'video_users');
+    rec('E1d 편집기 위 막대 → 이름을 고치면 계정에 저장되고 저장 상태가 Saved, 오른쪽 위 스위치가 패널을 하나씩 켜고 끔', bar.ok && !errors.length, { bar, errors });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     await signOut(page); await page.waitForTimeout(1500);
     rec('E2 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }

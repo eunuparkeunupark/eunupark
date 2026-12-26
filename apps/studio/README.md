@@ -17,6 +17,8 @@ The header in every tool is the Studio logo (links to `../`) and the tool tabs. 
 
 Every home screen (Studio home and each tool's New/Old screen) uses the same look, taken from Design: the `sh-*` classes in `studio.css` (`sh-shelf`, `sh-row`, `sh-new`, `sh-old`, `sh-th`, `sh-del`…). The prefix keeps them apart from each tool's own classes.
 
+Every editor has the same bar on top: a title row (home, the project name to type over, save state) and one row of plain icon tools. Design and House have their own copy of it; Video, Music and Photo share the `.st-bar` rules in `studio.css` and `studio-bar.js` (`stBar.init/name/state`: rename, save state). In those three, the switches at the right end of the title row (`.st-panels`, `data-ui`) turn each panel on and off, and tools of a panel that is off go grey (`.grp[inert]`). Put new buttons in the tool row, not as floating boxes.
+
 Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Design saves a small first-page JPEG `thumb` with each design (old designs get one the next time the Design home shows them); Photo and House already save `thumb`; Video and Music cards show length and BPM. Cards open `design/#d-<id>` or `<tool>/#/p/<id>`.
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.

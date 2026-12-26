@@ -96,7 +96,7 @@ $('#sOk').addEventListener('click', () => {
     pushUndo(snap());
     for (const c of P.clips) if (c.props && 'x' in c.props) { c.props.x = Math.round(c.props.x * kx); c.props.y = Math.round(c.props.y * ky); if (c.kind === 'text') c.props.size = Math.max(1, Math.round(c.props.size * ky)); }
   }
-  Object.assign(P, { name, w, h, fps, bg }); document.title = name + ' · Video · EP Studio';
+  Object.assign(P, { name, w, h, fps, bg }); stBar.name(name); document.title = name + ' · Video · EP Studio';
   $('#dlgSettings').close(); fitPreview(); changed(); saveNow();
 });
 
@@ -349,6 +349,7 @@ async function openEditor(p) {
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; updUndo();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
   $$('[data-ui]').forEach((b) => { b.innerHTML = ics[b.dataset.ui]; });
+  stBar.name(P.name); stBar.state('');
   renderBar(); renderPvTools(); applyLayout(); renderAssets();
   await loadProjectMedia();
   if (!P || P.id !== p.id) return;
@@ -374,6 +375,8 @@ window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { retu
   setTool, toggleFullscreen, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
 
 window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });
+
+stBar.init((name) => { P.name = name; document.title = name + ' · Video · EP Studio'; renderProps(); scheduleSave(); });
 
 /* Toolbar undo / redo */
 function updUndo() { const u = $('#bUndo'), r = $('#bRedo'); if (!u) return; u.disabled = !undoS.length && !pending; r.disabled = !redoS.length; }
