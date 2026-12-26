@@ -327,6 +327,18 @@ body.has-start .wrap{padding-bottom:110px}
 .cam .cam-msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-weight:600;font-size:14px;color:rgba(255,255,255,.8)}
 .cam .cam-msg[hidden]{display:none}
 .cam .cam-msg.low{inset:auto 0 0;padding:10px;font-size:12.5px;background:linear-gradient(transparent,rgba(0,0,0,.45))}
+.cam{container-type:size}
+.cnt{position:absolute;right:clamp(10px,3cqw,28px);top:50%;transform:translateY(-50%);text-align:right;color:#fff;font-family:var(--f-display);font-weight:900;font-variant-numeric:tabular-nums;line-height:.86;text-shadow:0 1px 3px rgba(0,0,0,.6),0 2px 20px rgba(0,0,0,.6);pointer-events:none}
+.cnt[hidden]{display:none}
+.cnt b{display:block;font-size:clamp(96px,min(30cqw,52cqh),300px);letter-spacing:-.04em}
+.cnt b.pop{animation:cntpop .28s ease-out}
+.cnt span{display:block;margin-top:.35em;font-size:clamp(20px,5cqw,40px);font-weight:800;line-height:1}
+@keyframes cntpop{from{transform:scale(1.18);color:#5cd0ff}to{transform:none}}
+.cue{position:absolute;left:12px;right:12px;bottom:clamp(12px,4cqh,28px);display:grid;place-items:center;text-align:center;pointer-events:none}
+.cue[hidden]{display:none}
+.cue b{background:rgba(0,0,0,.62);color:#fff;border-radius:16px;padding:.42em .8em;font-size:clamp(20px,min(5.4cqw,9cqh),44px);font-weight:800;line-height:1.2;word-break:keep-all}
+.cue.miss b{background:#e4271b}
+@media (prefers-reduced-motion:reduce){.cnt b.pop{animation:none}}
 .todo{background:#fff;color:var(--ink);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .todo-dots{display:flex;gap:5px}
 .todo-dots i{flex:1;height:5px;border-radius:3px;background:var(--line-soft)}
@@ -469,7 +481,7 @@ body.has-start .wrap{padding-bottom:110px}
 <div class="run" id="run" hidden role="dialog" aria-modal="true" aria-labelledby="runTitle">
   <div class="run-top"><div class="run-title" id="runTitle"></div><button class="run-x" id="runX" aria-label="End workout">×</button></div>
   <div class="run-main" id="runMain">
-    <div class="cam"><video id="camVid" playsinline muted></video><canvas id="camCv"></canvas><div class="cam-msg" id="camMsg">Starting camera…</div></div>
+    <div class="cam"><video id="camVid" playsinline muted></video><canvas id="camCv"></canvas><div class="cnt" id="cnt" hidden><b id="cntN">0</b><span id="cntG"></span></div><div class="cue" id="cue" role="status" hidden><b></b></div><div class="cam-msg" id="camMsg">Starting camera…</div></div>
     <div class="todo" id="todo"></div>
   </div>
   <div class="run-done" id="runDone" hidden></div>
@@ -477,6 +489,7 @@ body.has-start .wrap{padding-bottom:110px}
 
 <script src="coach.js"></script>
 <script src="figures.js"></script>
+<script src="reps.js"></script>
 <script src="body.js"></script>
 <script>
 /* ---------- exercise library ---------- */
@@ -751,13 +764,14 @@ const SKY = "#5cd0ff";
 const KP = [0,11,12,13,14,15,16,19,20,23,24,25,26,27,28,31,32];
 const BONES = [[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
 const MP_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0";
-const MP_POSE = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
+// GPU 가 되면 더 정확한 full, 안 되면(CPU) 빠른 lite
+const MP_POSE = m => `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${m}/float16/latest/pose_landmarker_${m}.task`;
 let lmP=null, RUN=null;
 function landmarker(){
   return (lmP ||= (async()=>{
     const V=await import(`${MP_CDN}/vision_bundle.mjs`);
     const fs=await V.FilesetResolver.forVisionTasks(`${MP_CDN}/wasm`);
-    const make=delegate=>V.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP_POSE,delegate},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.5,minPosePresenceConfidence:0.5,minTrackingConfidence:0.5});
+    const make=delegate=>V.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP_POSE(delegate==="GPU"?"full":"lite"),delegate},runningMode:"VIDEO",numPoses:1,minPoseDetectionConfidence:0.5,minPosePresenceConfidence:0.5,minTrackingConfidence:0.5});
     try{ return await make("GPU"); }catch{ return await make("CPU"); }
   })().catch(e=>{ lmP=null; throw e; }));
 }
@@ -766,7 +780,7 @@ function startRun(){
   const di=todayIdx(), d=S.days[di];
   const list=d.slots.map((x,i)=>x&&EX[x.id]?{...x,code:LETTERS[di]+(i+1)}:null).filter(Boolean);
   if(!list.length) return;
-  RUN={di,list,ex:0,set:1,rest:0,tick:0,stream:null,raf:0,lm:null,stopFig:null,vt:-1};
+  RUN={di,list,ex:0,set:1,rest:0,tick:0,stream:null,raf:0,lm:null,stopFig:null,vt:-1,cnt:null};
   $("runTitle").innerHTML=`Day ${LETTERS[di]}<small>${esc(d.focus||`${list.length} exercises`)}</small>`;
   $("run").hidden=false; $("runMain").hidden=false; $("runDone").hidden=true;
   document.documentElement.style.overflow="hidden";
@@ -792,6 +806,27 @@ function todo(){
        <div class="todo-btns"><button class="go" data-run="done">Set done</button></div>`;
   $("todo").innerHTML=head+body;
   R.stopFig=animateFig($("todoFig"),e.id);
+  R.cnt = R.rest ? null : REPS.counter(e.id,x.reps);
+  cntUI(null);
+}
+// 캠 위 큰 숫자(오른쪽)와 문구. 세는 규칙은 reps.js: 끝까지 안 가면 "좀 더 …하세요!" 만 뜨고 숫자는 그대로
+function cntUI(o){
+  const R=RUN, box=$("cnt"), cue=$("cue");
+  box.hidden=!(R&&R.cnt&&R.lm&&R.stream);
+  cue.hidden=!(o&&o.cue);
+  if(box.hidden) return;
+  const n=String(o?o.n:0), el=$("cntN");
+  if(el.textContent!==n){ el.textContent=n; el.classList.remove("pop"); if(o&&o.n&&!o.time){ void el.offsetWidth; el.classList.add("pop"); } }
+  const g=!R.cnt.target?"":`/ ${R.cnt.target}${R.cnt.time?"s":""}${R.cnt.uni?` · Side ${o&&o.part||1}`:""}`;
+  if($("cntG").textContent!==g) $("cntG").textContent=g;
+  if(o&&o.cue){ const b=cue.firstElementChild; if(b.textContent!==o.cue) b.textContent=o.cue; cue.classList.toggle("miss",o.kind==="miss"); }
+}
+function countPose(R,res,v){
+  const C=R.cnt; if(!C||C.over) return;
+  const o=C.push(res&&res.worldLandmarks&&res.worldLandmarks[0],res&&res.landmarks&&res.landmarks[0],performance.now()/1000,v.videoWidth,v.videoHeight);
+  cntUI(o);
+  // 목표만큼 하면 마지막 숫자를 잠깐 보여 주고 휴식으로
+  if(o.ev==="done"){ try{navigator.vibrate&&navigator.vibrate(120)}catch(e){} setTimeout(()=>{ if(RUN===R&&R.cnt===C&&!R.finished) setDone(); },900); }
 }
 const restLeft = () => { const s=Math.max(0,Math.ceil((RUN.rest-Date.now())/1000)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
 function restStart(sec){
@@ -814,7 +849,7 @@ function runFinish(){
   const R=RUN, was=doneToday();
   finishDay(R.di);
   camOff(R); clearInterval(R.tick); if(R.stopFig){R.stopFig();R.stopFig=null;}
-  R.finished=true;
+  R.finished=true; R.cnt=null;
   const n=streakNow(), nx=S.days.length>1?`Day ${LETTERS[(R.di+1)%S.days.length]}`:`Day ${LETTERS[R.di]}`;
   $("runMain").hidden=true; $("runDone").hidden=false;
   $("runDone").innerHTML=`${FLAME}<div class="n">${n}</div><p>${n===1?"1-day streak":`${n}-day streak`}</p>
@@ -840,9 +875,9 @@ async function camOn(R){
   catch(e){ if(RUN===R) msg.textContent=e&&e.name==="NotAllowedError"?"Camera is blocked. Allow camera access to see your form.":"Couldn't start the camera."; return; }
   if(RUN!==R||R.finished){ st.getTracks().forEach(t=>t.stop()); return; }
   R.stream=st; v.srcObject=st; try{ await v.play(); }catch(e){}
-  msg.hidden=true;
+  msg.classList.add("low"); msg.textContent="Loading body tracking…";
   R.raf=requestAnimationFrame(()=>poseLoop(R));
-  landmarker().then(lm=>{ if(RUN===R) R.lm=lm; }).catch(e=>{ console.error("pose failed",e); if(RUN===R){ msg.hidden=false; msg.classList.add("low"); msg.textContent="Couldn't load body tracking."; } });
+  landmarker().then(lm=>{ if(RUN===R){ R.lm=lm; msg.hidden=true; cntUI(null); } }).catch(e=>{ console.error("pose failed",e); if(RUN===R){ msg.hidden=false; msg.classList.add("low"); msg.textContent="Couldn't load body tracking."; } });
 }
 function camOff(R){
   cancelAnimationFrame(R.raf); R.raf=0;
@@ -858,6 +893,7 @@ function poseLoop(R){
   R.vt=v.currentTime;
   let res; try{ res=R.lm.detectForVideo(v,performance.now()); }catch(e){ return; }
   drawPose(v,res&&res.landmarks&&res.landmarks[0]);
+  countPose(R,res,v);
 }
 function drawPose(v,lm){
   const cv=$("camCv"), g=cv.getContext("2d"), dpr=Math.min(2,devicePixelRatio||1), W=cv.clientWidth, H=cv.clientHeight;
