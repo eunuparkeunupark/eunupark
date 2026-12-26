@@ -161,10 +161,11 @@
       if (r.g != null) c.g = r.g;
     }
     [...back, ...front].forEach(collect);
+    const lowY = Math.max(...pts.map((q) => q[1]));
     pts.push([0, c.g]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const keys = { hand: arms[0].h, elbow: arms[0].e, shoulder: S0, hip: HIP, head: hc, foot: legs[0].an, knee: legs[0].kn };
-    return { shapes: [...back, ...body, ...front], back, body, front, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
+    const keys = { hands: [(arms[0].h[0] + arms[1].h[0]) / 2, (arms[0].h[1] + arms[1].h[1]) / 2], hand: arms[0].h, elbow: arms[0].e, shoulder: S0, hip: HIP, head: hc, foot: legs[0].an, knee: legs[0].kn };
+    return { shapes: [...back, ...body, ...front], back, body, front, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g, pg: !!(pose.props && c.g !== bodyG + (pose.air || 0)), air: pose.air || 0, bodyG, lowY };
   }
 
   // ---------- 앞모습(view:'front') ----------
@@ -258,10 +259,11 @@
     let bk = [], fr = [];
     if (pose.props) { const r = pose.props(c) || {}; bk = r.back || []; fr = r.front || []; if (r.g != null) c.g = r.g; }
     [...bk, ...fr].forEach(collect);
+    const lowY = Math.max(...pts.map((q) => q[1]));
     pts.push([0, c.g]);
     const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-    const keys = { hand: arms[0].h, elbow: arms[0].e, shoulder: arms[0].s, hip: T(0, 0), head: hc, foot: legs[0].an, knee: legs[0].kn };
-    return { shapes: [...back, ...bk, ...body, ...fr], back: bk, body, front: fr, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g };
+    const keys = { hands: [(arms[0].h[0] + arms[1].h[0]) / 2, (arms[0].h[1] + arms[1].h[1]) / 2], hand: arms[0].h, elbow: arms[0].e, shoulder: arms[0].s, hip: T(0, 0), head: hc, foot: legs[0].an, knee: legs[0].kn };
+    return { shapes: [...back, ...bk, ...body, ...fr], back: bk, body, front: fr, arms, legs, bbox: [Math.min(...xs), Math.min(...ys), Math.max(...xs), c.g], keys, T, g: c.g, pg: !!(pose.props && c.g !== bodyG + (pose.air || 0)), air: pose.air || 0, bodyG, lowY };
   }
 
   // 닫힌 부드러운 곡선(Catmull-Rom → 베지어)
@@ -358,7 +360,7 @@
   const splitB = { th: [86, -2], sh: [-8, -86], ft: [85, 0] };
   const boxAt = (c, dx, h, under) => {
     const x = c.legs[0].an[0] + dx;
-    return under ? { g: c.bodyG + h, back: [box(x - 170, c.bodyG, x + 170, c.bodyG + h, 12)] } : { back: [box(x, c.g - h, x + 300, c.g, 12)] };
+    return under ? { g: c.bodyG + h, back: [box(x - 170, c.bodyG, x + 170, c.bodyG + h, 12)] } : { back: [box(x, c.g - h, x + 340, c.g, 12)] };
   };
 
   // 앞모습 자세와 소품(엉덩이 가운데 = [0,0], 화면 아래가 +y)
@@ -395,6 +397,8 @@
   const rings = (c) => { const h = c.grip(0), top = h[1] - 760; return { back: [line(h, [h[0], top], 6)], front: [{ t: 'c', c: h, r: 30, fill: 'none' }] }; };
   // 링을 붙잡고 몸을 띄움: 바닥은 손에서 drop 아래
   const ringsG = (drop) => (c) => { const r = rings(c); r.g = Math.max(c.g, c.grip(0)[1] + drop); return r; };
+  // 링 푸시업: 발은 바닥, 손은 바닥 위 링
+  const ringsFeet = (c) => Object.assign(rings(c), { g: c.footLow(0) });
   // TRX 끈: 손에서 앞 위 고정점까지
   const strap = (c, to) => ({ back: [line(c.grip(0), to, 8), disc(to, 18, IRON)] });
   // 손잡이 레버 + 회전축 (back 은 받침 소품)
@@ -522,10 +526,12 @@
     },
     calf_raise: { a: S({ ft: 88 }), b: S({ ft: 32 }) },
     box_jump: {
+      align: 1,
       a: { L: 36, ua: -36, fa: -42, th: 64, sh: -24, ft: 85, props: (c) => boxAt(c, 240, 330) },
       b: { L: 20, ua: 70, fa: 82, th: 70, sh: -18, ft: 85, props: (c) => boxAt(c, 0, 330, true) },
     },
     depth_jump: {
+      align: 1,
       a: S({ props: (c) => boxAt(c, 0, 330, true) }),
       b: { L: 30, ua: 40, fa: 60, ...squatB, th: 80, props: (c) => ({ back: [box(c.H[0] - 760, c.g - 330, c.H[0] - 420, c.g, 12)] }) },
     },
@@ -556,7 +562,7 @@
       a: { L: 118, ua: 22, fa: 22, th: -36, sh: -36, ft: 30 },
       b: { L: 128, ua: -36, fa: 40, th: -36, sh: -36, ft: 30 },
     },
-    wide_push_up: { a: F({ tl: 0.34, noLegs: true, ua: 30, fa: 30 }), b: F({ tl: 0.34, noLegs: true, ua: 86, fa: 4 }) },
+    wide_push_up: { pin: ['arm0', 'arm1'], a: F({ tl: 0.34, noLegs: true, ua: 30, fa: 30 }), b: F({ tl: 0.34, noLegs: true, ua: 86, fa: 4 }) },
     incline_push_up: {
       a: { L: 52, ua: -2, fa: -2, th: -52, sh: -52, ft: 30, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 150, h[0] + 150, h[1] + 22, c.g) }; } },
       b: { L: 62, ua: -62, fa: 14, th: -62, sh: -62, ft: 24, props: (c) => { const h = c.grip(0); return { back: bench(h[0] - 150, h[0] + 150, h[1] + 22, c.g) }; } },
@@ -600,7 +606,7 @@
     },
     step_up: {
       a: { L: 6, ua: 0, fa: 0, th: [80, 4], sh: [-10, -3], ft: 85, props: (c) => { const a = c.legs[0].an; return { back: [box(a[0] - 90, c.footLow(0), a[0] + 210, c.g, 12)] }; } },
-      b: { L: 0, ua: 0, fa: 0, th: [2, 80], sh: [-2, 0], ft: 85, props: (c) => { const a = c.legs[0].an, y = c.footLow(0); return { g: y + 150, back: [box(a[0] - 90, y, a[0] + 210, y + 150, 12)] }; } },
+      b: { L: 0, ua: 0, fa: 0, th: [2, 80], sh: [-2, 0], ft: 85, props: (c) => { const a = c.legs[0].an, y = c.footLow(0); return { g: y + 138, back: [box(a[0] - 90, y, a[0] + 210, y + 138, 12)] }; } },
     },
     lateral_lunge: {
       a: F({ ua: 14, fa: -140, th: 22, sh: 0, toes: 30 }),
@@ -625,7 +631,8 @@
       a: { ...LIE, ua: 180, fa: 180, th: 180, sh: 90, ft: 175 },
       b: { ...LIE, ua: [-100, 180], fa: [-100, 180], th: [180, 96], sh: [90, 96], ft: 175 },
     },
-    mountain_climber: { a: pushA, b: { ...pushA, th: [40, -70], sh: [-40, -70], ft: [20, 10] } },
+    // 번갈아 무릎을 가슴 쪽으로: 당긴 발은 바닥에서 뜨고, 뻗은 발은 같은 자리
+    mountain_climber: { a: { ...pushA, th: [82, -70], sh: [-68, -70], ft: [10, 10] }, b: { ...pushA, th: [-70, 82], sh: [-70, -68], ft: [10, 10] } },
     burpee: { a: { ...pushA }, m: { L: 30, ua: 30, fa: 40, ...squatB }, b: S({ ua: 172, fa: 176, th: -2, sh: -2, ft: 22, air: 170 }) },
     // ---------- 케틀벨 ----------
     kb_swing: { a: { L: 72, ua: -24, fa: -24, th: -6, sh: 10, ft: 85, hand: 'kb' }, b: S({ ua: 92, fa: 92, hand: 'kb' }) },
@@ -653,7 +660,7 @@
       b: S({ L: 8, ua: 8, fa: 12, hand: ['oh', null], props: (c) => post(c, [c.H[0] + 260, c.H[1] - 1000]) }),
     },
     band_kickback: {
-      a: { ...QUAD, th: [16, 0], sh: [-80, -90], props: (c) => ({ front: [bandLine(c.legs[0].an, c.legs[1].kn)] }) },
+      a: { ...QUAD, props: (c) => ({ front: [bandLine(c.legs[0].an, c.legs[1].kn)] }) },
       b: { ...QUAD, th: [-96, 0], sh: [-104, -90], ft: [-190, 0], props: (c) => ({ front: [bandLine(c.legs[0].an, c.legs[1].kn)] }) },
     },
     pallof_press: {
@@ -663,7 +670,7 @@
     // ---------- 링·TRX ----------
     ring_row: { a: { L: -70, ua: 180, fa: 180, th: 70, sh: 70, ft: 165, props: rings }, b: { L: -58, ua: -12, fa: 176, th: 58, sh: 58, ft: 160, props: rings } },
     ring_dip: { a: { L: 10, ua: 0, fa: 0, th: 16, sh: -70, ft: 20, props: ringsG(640) }, b: { L: 26, ua: -64, fa: 6, th: 16, sh: -70, ft: 20, props: ringsG(640) } },
-    ring_push_up: { a: { ...pushA, props: ringsG(80) }, b: { ...pushB, props: ringsG(80) } },
+    ring_push_up: { a: { L: 62, ua: 0, fa: 0, th: -62, sh: -62, ft: 18, props: ringsFeet }, b: { L: 72, ua: -52, fa: 8, th: -72, sh: -72, ft: 8, props: ringsFeet } },
     trx_y_raise: {
       a: { L: -26, ua: 128, fa: 128, th: 26, sh: 26, ft: 110, props: (c) => strap(c, [c.H[0] + 760, c.H[1] - 1250]) },
       b: { L: -10, ua: 176, fa: 176, th: 10, sh: 10, ft: 95, props: (c) => strap(c, [c.H[0] + 760, c.H[1] - 1250]) },
@@ -773,7 +780,7 @@
     },
     frog_pump: { a: { L: -92, ua: 90, fa: 90, th: 148, sh: 40, ft: 60 }, b: { L: -116, ua: 88, fa: 90, th: 118, sh: 30, ft: 60 } },
     superman: { a: { L: 90, ua: 92, fa: 92, th: -90, sh: -90, ft: 0 }, b: { L: 80, ua: 108, fa: 110, th: -102, sh: -104, ft: -14 } },
-    archer_push_up: { a: F({ tl: 0.34, noLegs: true, ua: 60, fa: 60 }), b: F({ tl: 0.34, noLegs: true, L: -8, ua: [92, 74], fa: [6, 74] }) },
+    archer_push_up: { pin: ['arm0', 'arm1'], a: F({ tl: 0.34, noLegs: true, ua: 60, fa: 60 }), b: F({ tl: 0.34, noLegs: true, L: -8, ua: [92, 74], fa: [6, 74] }) },
     copenhagen_plank: {
       a: F({ L: 72, ua: [-70, -112], fa: [18, -112], th: [-144, 144], sh: [-144, 144], toes: 0, props: (c) => { const f = c.legs[1].an; return { back: [box(f[0] - 120, f[1] + 34, f[0] + 120, c.g, 12)] }; } }),
       b: null,
@@ -784,7 +791,7 @@
       b: { L: 80, ua: 98, fa: 98, th: -52, sh: -90, ft: -90, props: wheel },
     },
     toes_to_bar: { a: { ...hang, th: 0, sh: 0, ft: 70, props: pullbar }, b: { ...hang, L: -18, ua: 160, fa: 166, th: 158, sh: 172, ft: 262, props: pullbar } },
-    l_sit: { a: { L: 0, ua: 0, fa: 0, th: 90, sh: 90, ft: 175, props: pushBars }, b: null },
+    l_sit: { a: { L: 0, ua: 0, fa: 0, th: 90, sh: 90, ft: 175, props: (c) => pushBars(Object.assign({}, c, { g: c.bodyG + 90 })) }, b: null },
     suitcase_carry: {
       a: { L: -2, ua: [-4, 4], fa: [-2, 6], th: [24, -16], sh: [2, -32], ft: [85, 55], hand: ['db2', null] },
       b: { L: -2, ua: [4, -4], fa: [6, -2], th: [-16, 24], sh: [-32, 2], ft: [55, 85], hand: ['db2', null] },
@@ -796,6 +803,7 @@
       b: S({ ua: [40, -40], fa: [120, 60], th: [4, 92], sh: [-3, 0], ft: [60, 85] }),
     },
     skater_jump: {
+      free: ['leg0', 'leg1'],
       a: F({ L: -14, ua: [40, -50], th: [30, -34], tf: [0.72, 0.9], sh: [-6, -40], toes: 24 }),
       b: F({ L: 14, ua: [-50, 40], th: [-34, 30], tf: [0.9, 0.72], sh: [-40, -6], toes: 24 }),
     },
@@ -997,38 +1005,92 @@
   const endOf = (B, limb, k) => (limb === 'leg' ? B.legs[k].an : B.arms[k].w);
   const rootOf = (B, limb, k) => (limb === 'leg' ? B.legs[k].hp : B.arms[k].s);
   const footLowOf = (B, k) => Math.max(...B.legs[k].foot.map((p) => p[1]));
-  function solve(q, tg, off) {
-    if (!tg.length) return q;
+  // 바닥보다 내려간 손발은 바닥 위로 올린다(fl = 세계 바닥 높이)
+  const lowOf = (B, limb, k) => (limb === 'leg' ? footLowOf(B, k) : B.arms[k].h[1] + 25);
+  function solve(q, tg, off, fl) {
     q = Object.assign({}, q);
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 3; it++) {
       const B = buildAny(q), o = off(B);
       for (const t of tg) reach(q, B, t.limb, t.k, [t.W[0] - o[0], t.W[1] - o[1]]);
+      if (fl == null) continue;
+      const B2 = tg.length ? buildAny(q) : B, o2 = tg.length ? off(B2) : o;
+      for (const [limb, k] of LIMBS) {
+        if (tg.some((t) => t.limb === limb && t.k === k)) continue;
+        if (q.view === 'front' && q.noLegs && limb === 'leg') continue;
+        const ex = lowOf(B2, limb, k) + o2[1] - fl;
+        if (ex > 2) { const e = endOf(B2, limb, k); reach(q, B2, limb, k, [e[0], e[1] - ex]); }
+      }
     }
     return q;
   }
   const PLAN = {};
+  // 세계 좌표: 바닥 = 한 높이로 고정(fl). 기준점(ARROW 의 anchor)을 늘 같은 자리에.
+  //  - 발 기준: 높이는 가장 낮은 발바닥·무릎(공중 air 만큼 위), x 는 앞발(앞발이 뜨는 동작은 엉덩이)
+  //    덤벨·손은 바닥을 정하지 않는다(덤벨이 발보다 내려가도 몸이 뜨지 않게).
+  //  - 그 밖(손·엉덩이·무릎·머리): 그 점을 처음 자세의 세계 자리에 고정
+  //  - 기구가 바닥을 정하는 자세(상자·스텝 위)는 키 자세마다 그 높이만큼(EX) 올리고, align 이면 상자가 같은 자리에 오게 옮김.
+  //    키 사이에서는 EX 를 섞고(점프면 포물선) 그래서 몸이 순간이동하지 않는다.
+  const kneeLowOf = (B, k) => B.legs[k].kn[1] + 37;
+  const supOf = (B) => Math.max(footLowOf(B, 0), footLowOf(B, 1), kneeLowOf(B, 0), kneeLowOf(B, 1));
   function planOf(id) {
     if (PLAN[id]) return PLAN[id];
     const p = POSES[id] || { a: ST, b: null }, arrow = ARROW[id] || {};
     // 버티기 동작은 숨 쉬듯 살짝만
     const b = p.b || Object.assign({}, p.a, { shrug: (p.a.shrug || 0) + 10 });
-    const anchor = arrow.anchor || 'foot', hangs = anchor === 'hand';
-    const off = (B) => [-B.keys[anchor][0], hangs ? -B.keys[anchor][1] : -B.g];
     const raw = p.m ? [p.a, p.m, b] : [p.a, b];
-    const Bs = raw.map((q) => buildAny(q)), Os = Bs.map(off);
+    const Bs = raw.map((q) => buildAny(q)), K0 = Bs[0];
+    let anchor = p.anchor || arrow.anchor || 'foot';
+    if (p.a.view === 'front' && p.a.noLegs) anchor = 'hands';
+    // 서서 하는 동작인데 기준이 엉덩이면(제자리 달리기·서서 컬) 발 기준: 몸이 바닥을 딛고 내려온다
+    if (anchor === 'hip' && !K0.pg && !p.a.props && Math.abs(K0.bodyG - supOf(K0)) < 10 && K0.keys.hip[1] < Math.max(K0.legs[0].kn[1], K0.legs[1].kn[1]) - 80) anchor = 'foot';
+    const hangs = anchor === 'hand' && K0.keys.hand[1] < K0.keys.shoulder[1];
+    let base, fl;
+    if (anchor === 'foot') {
+      // 앞발이 어느 키에서든 바닥에서 뜨면(번갈아 딛기) x 는 엉덩이 기준
+      const lifts = Bs.some((B) => !B.pg && footLowOf(B, 0) < supOf(B) - 30);
+      const d0 = K0.pg ? 0 : (K0.bodyG - supOf(K0) > 40 ? K0.bodyG - supOf(K0) : 0);
+      base = (B) => [-(lifts ? B.keys.hip[0] : B.legs[0].an[0]), -(supOf(B) + B.air + d0)];
+      fl = 0;
+    } else {
+      const a0 = K0.keys[anchor], o0 = hangs ? [-a0[0], -a0[1]] : [-a0[0], -K0.g], W0 = add(a0, o0);
+      base = (B) => sub(W0, B.keys[anchor]);
+      fl = K0.g + o0[1];
+    }
+    // 키마다 더할 자리: 기구가 바닥을 정하면 그만큼 위로, align 이면 첫 기구(상자)를 처음 자세와 같은 자리로
+    const EX = Bs.map(() => [0, 0]);
+    if (anchor === 'foot') Bs.forEach((B, i) => { if (B.pg) EX[i][1] = -(B.g - supOf(B) - B.air); });
+    if (p.align) {
+      const at = (B, i) => { const sh = B.back[0], q = sig(sh)[0]; const o = add(base(B), EX[i]); return [q[0] + o[0], q[1] + o[1]]; };
+      const r0 = at(Bs[0], 0);
+      for (let i = 1; i < Bs.length; i++) { const r = at(Bs[i], i); EX[i] = add(EX[i], sub(r0, r)); }
+    }
+    const n = raw.length;
+    const exAt = (t) => {
+      const x = Math.max(0, Math.min(n - 1, t * (n - 1))), i = Math.min(n - 2, Math.floor(x)), u = x - i, a = EX[i], z = EX[i + 1];
+      const d = len(sub(z, a)), hop = p.align && d > 40 ? Math.sin(Math.PI * u) * (140 + Math.abs(z[1] - a[1]) * 0.45) : 0;
+      return [a[0] + (z[0] - a[0]) * u, a[1] + (z[1] - a[1]) * u - hop];
+    };
+    const offT = (B, t) => add(base(B), exAt(t));
+    const keyT = (i) => (n > 1 ? i / (n - 1) : 0);
+    const Os = Bs.map((B, i) => offT(B, keyT(i)));
     const W = (i, pt) => [pt[0] + Os[i][0], pt[1] + Os[i][1]];
     const pins = [], moves = [];
     // 바닥에 닿았나: 발 = 신발 맨 아래, 손 = 손 공 아래. 공중 자세(air)는 바닥에서 뗀 것으로 본다.
-    const onFloor = (i, limb, k) => !hangs && !raw[i].air && (limb === 'leg' ? footLowOf(Bs[i], k) : Bs[i].arms[k].h[1] + 25) + Os[i][1] > (limb === 'leg' ? -16 : -30);
+    const noLeg = (i, limb) => raw[i].view === 'front' && raw[i].noLegs && limb === 'leg';
+    const onFloor = (i, limb, k) => !raw[i].air && !noLeg(i, limb) && lowOf(Bs[i], limb, k) + Os[i][1] > fl - (limb === 'leg' ? 16 : 30);
+    const ftOf = (q, k) => two(q.ft == null ? (q.view === 'front' ? 0 : 85) : q.ft, 85)[k];
     for (const [limb, k] of LIMBS) {
+      if ((p.free || []).includes(limb + k)) continue;
       const E = Bs.map((B, i) => W(i, endOf(B, limb, k))), R = Bs.map((B, i) => W(i, rootOf(B, limb, k)));
       const dE = Math.max(...E.map((e) => len(sub(e, E[0])))), dR = Math.max(...R.map((r) => len(sub(r, R[0]))));
       const first = onFloor(0, limb, k), all = raw.every((q, i) => onFloor(i, limb, k)), lifted = raw.some((q) => q.air);
-      if ((p.pin || []).includes(limb + k) || (first && !lifted && dE < 150) || (dE < 40 && dR > dE + 30)) pins.push({ limb, k, W: E[0] });
-      else if (all && !(p.slide || []).includes(limb + k)) moves.push({ limb, k, E });
+      // 발뒤꿈치를 드는 동작(카프 레이즈)은 발목이 올라가는 게 동작이라 고정하지 않음
+      const heel = limb === 'leg' && raw.some((q) => Math.abs(ftOf(q, k) - ftOf(raw[0], k)) > 25);
+      if ((p.pin || []).includes(limb + k) || (first && !lifted && !heel && dE < (limb === 'arm' ? 250 : 150)) || (!hangs && !heel && dE < 40 && dR > dE + 30) || (hangs && limb === 'arm' && dE < 60)) pins.push({ limb, k, W: E[0] });
+      else if (all && !heel && !lifted && !(p.slide || []).includes(limb + k)) moves.push({ limb, k, E });
     }
-    const seq = raw.map((q, i) => (i ? solve(q, pins, off) : q));
-    return (PLAN[id] = { seq, pins, moves, off, still: !p.b });
+    const seq = raw.map((q, i) => solve(q, i ? pins : [], (B) => offT(B, keyT(i)), fl));
+    return (PLAN[id] = { seq, pins, moves, offT, fl, still: !p.b, n, jump: !!p.align || raw.some((q) => q.air) });
   }
   // t(0..1) 의 자세: 키 자세 사이를 섞고, 고정한 손발은 그 자리로, 딛는 발은 바닥 위로 살짝 들어 옮긴다
   function poseAt(id, t) {
@@ -1038,7 +1100,7 @@
       const a = m.E[i], b = m.E[i + 1], lift = Math.sin(Math.PI * u) * Math.min(150, len(sub(b, a)) * 0.4);
       tg.push({ limb: m.limb, k: m.k, W: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - lift] });
     }
-    return solve(lerpPose(seq[i], seq[i + 1], u), tg, P.off);
+    return solve(lerpPose(seq[i], seq[i + 1], u), tg, (B) => P.offT(B, t), P.fl);
   }
 
   // ---------- 기구는 제자리 ----------
@@ -1076,13 +1138,13 @@
     if (ANIM[id]) return ANIM[id];
     const P = planOf(id), ref = buildAny(poseAt(id, 0)), last = buildAny(poseAt(id, 1));
     const bb = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i <= 8; i++) {
-      const B = buildAny(poseAt(id, i / 8)), o = P.off(B);
+    for (let i = 0; i <= 16; i++) {
+      const B = buildAny(poseAt(id, i / 16)), o = P.offT(B, i / 16);
       bb[0] = Math.min(bb[0], B.bbox[0] + o[0]); bb[1] = Math.min(bb[1], B.bbox[1] + o[1]);
-      bb[2] = Math.max(bb[2], B.bbox[2] + o[0]); bb[3] = Math.max(bb[3], B.bbox[3] + o[1]);
+      bb[2] = Math.max(bb[2], B.bbox[2] + o[0]); bb[3] = Math.max(bb[3], B.lowY + o[1], P.fl);
     }
     const s = Math.min((VW - 40) / (bb[2] - bb[0]), (VH - 16) / (bb[3] - bb[1]));
-    return (ANIM[id] = { P, ref, refO: P.off(ref), last, lastO: P.off(last), bb, s });
+    return (ANIM[id] = { P, ref, refO: P.offT(ref, 0), last, lastO: P.offT(last, 1), bb, s });
   }
   // 근육 정보: index.html 이 setFigMuscles(id → [주동근[], 보조근[]]) 로 넘긴다
   let MUSF = null;
@@ -1097,9 +1159,9 @@
   }
   // t: 0 = 시작 자세, 1 = 끝 자세
   function frameSVG(id, t, mus = musOf(id)) {
-    const A = animLayout(id), B = buildAny(poseAt(id, t), mus), s = A.s, o = A.P.off(B), bb = A.bb, pr = propsAt(A, B, o);
+    const A = animLayout(id), B = buildAny(poseAt(id, t), mus), s = A.s, o = A.P.offT(B, t), bb = A.bb, pr = propsAt(A, B, o);
     const tx = VW / 2 - ((bb[0] + bb[2]) / 2) * s + o[0] * s, ty = VH - 8 - bb[3] * s + o[1] * s;
-    const floor = `<path d="M${n1(bb[0] - 50 - o[0])} ${n1(B.g)}H${n1(bb[2] + 50 - o[0])}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
+    const floor = `<path d="M${n1(bb[0] - 50 - o[0])} ${n1(A.P.fl - o[1])}H${n1(bb[2] + 50 - o[0])}" stroke="#c4c4cc" stroke-width="${n1(1.6 / s)}" stroke-linecap="round"/>`;
     return `<svg viewBox="0 0 ${VW} ${VH}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-moving="1"><g transform="translate(${n1(tx)} ${n1(ty)}) scale(${s.toFixed(4)})">${floor}`
       + `<g stroke="${INK}" stroke-width="${n1(1.5 / s)}" stroke-linejoin="round">${[...pr.back, ...B.body, ...pr.front].map(emit).join('')}</g></g></svg>`;
   }
@@ -1134,6 +1196,7 @@
     return stop;
   };
   window.exerciseFrame = frameSVG;
+  window.__figDbg = { planOf, poseAt, buildAny, ARROW };
 
   window.exerciseSVG = function (id, opts = {}) {
     const p = POSES[id], o = Object.assign({}, opts, { mus: opts.faded ? null : musOf(id) });
