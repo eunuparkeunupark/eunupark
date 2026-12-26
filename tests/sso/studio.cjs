@@ -90,17 +90,20 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
       ok1 && fb.reads.includes('query:house_users/u1/projects|') && editor && sets.length >= 2 && !errors.length, { old, reads: fb.reads, writes: fb.writes, editor, errors }); await ctx.close(); }
   { const ctx = await browser.newContext({ viewport: { width: 900, height: 520 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
     await page.goto(base + '/house/'); await page.waitForTimeout(2500); await page.click('[data-new="apt"]'); await page.waitForTimeout(800);
-    const hid2d = !(await page.isVisible('#bEyes')); await page.click('#bMode');
+    const hid2d = !(await page.isVisible('#bEyes')) && !(await page.isVisible('#bWall')); await page.click('#bMode');
     const st = () => page.evaluate(() => { const c = window.__house.v3.cam; return { x: c.position.x, y: c.position.y, z: c.position.z, fov: c.fov, t: document.querySelector('#bEyes').textContent, tall: !document.querySelector('#tall').hidden, v: document.querySelector('#tallV').textContent }; });
     await page.waitForFunction(() => window.__house.v3); await page.waitForTimeout(800); const sky = await st();
     await page.click('#bEyes'); await page.waitForFunction(() => window.__house.v3.cam.fov === 70); await page.waitForTimeout(300); const eyes = await st();
-    await page.evaluate(() => { document.exitPointerLock(); const e = document.querySelector('#tallIn'); e.value = 100; e.dispatchEvent(new Event('input')); }); await page.waitForFunction(() => Math.abs(window.__house.v3.cam.position.y - 0.89) < 0.01); const low = await st();
+    // 오른쪽 버튼을 누른 채 끌면 고개가 돌고(100px = 0.4rad), 그냥 움직이면 안 돈다
+    const yaw = () => page.evaluate(() => window.__house.v3.cam.rotation.y); const y0 = await yaw(); await page.mouse.move(400, 250); await page.mouse.move(500, 250); await page.waitForTimeout(200); const y1 = await yaw();
+    await page.mouse.down({ button: 'right' }); await page.mouse.move(600, 250, { steps: 4 }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(300); const y2 = await yaw(), look = Math.abs(y1 - y0) < 0.01 && Math.abs(y1 - y2 - 0.4) < 0.02 && !(await page.evaluate(() => document.pointerLockElement));
+    await page.evaluate(() => { const e = document.querySelector('#tallIn'); e.value = 100; e.dispatchEvent(new Event('input')); }); await page.waitForFunction(() => Math.abs(window.__house.v3.cam.position.y - 0.89) < 0.01); const low = await st();
     // 거실에서 동쪽으로: 벽(x 6m)에는 막히고, 문(z 3.3m)은 지나간다
     const go = async (z) => { await page.evaluate((q) => window.__house.v3.put(5.4, q, -Math.PI / 2), z); await page.keyboard.down('w'); await page.waitForFunction(() => window.__house.v3.cam.position.x > 6.5, null, { timeout: 7000 }).catch(() => {}); await page.keyboard.up('w'); return (await st()).x; };
     const wall = await go(2), door = await go(3.3);
     await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__house.v3.cam.fov === 45); await page.waitForTimeout(200); const back = await st();
     rec('S6 House 3D: Sky → Eyes 는 방 안 1인칭(키 170 = 눈높이 1.59m, 막대로 바뀜), 벽에 막히고 문은 지나가며, Esc 로 원래 Sky 자리',
-      hid2d && sky.t === 'Sky' && !sky.tall && eyes.t === 'Eyes' && eyes.tall && eyes.v === '170' && Math.abs(eyes.y - 1.59) < 0.01 && low.v === '100' && wall > 5.6 && wall < 5.76 && door > 6.5 && back.t === 'Sky' && !back.tall && Math.abs(back.y - sky.y) < 0.05 && !errors.length, { hid2d, sky, eyes, low, wall, door, back, errors }); await ctx.close(); }
+      hid2d && look && sky.t === 'Sky' && !sky.tall && eyes.t === 'Eyes' && eyes.tall && eyes.v === '170' && Math.abs(eyes.y - 1.59) < 0.01 && low.v === '100' && wall > 5.6 && wall < 5.76 && door > 6.5 && back.t === 'Sky' && !back.tall && Math.abs(back.y - sky.y) < 0.05 && !errors.length, { hid2d, look, sky, eyes, low, wall, door, back, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
