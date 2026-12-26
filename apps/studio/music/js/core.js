@@ -49,6 +49,9 @@ const IC = {
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
   metro: svg('<path d="M9 3h6l4 18H5z"/><path d="M12 15l5-9"/><path d="M7.5 15h9"/>'),
   loop: svg('<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>'),
+  help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.6v.3"/><path d="M12 16.8h.01"/>'),
+  keys: svg('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/>'),
+  notes: svg('<path d="M8.5 17.5V5l8-1.5v5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M17 12.5V20M13.8 17l3.2 3.2 3.2-3.2"/>'),
   tools: svg('<path d="M4 20l7-7M14.5 4.5a4 4 0 0 0 5 5l-2.5 2.5-5-5z"/><path d="M4 4l5 5M3 8l5-5"/>'),
   grid: svg('<path d="M4 4h16v16H4zM4 12h16M12 4v16M8 4v16M16 4v16"/>'),
   chord: svg('<rect x="4" y="4" width="9" height="4" rx="1"/><rect x="8" y="10" width="9" height="4" rx="1"/><rect x="11" y="16" width="9" height="4" rx="1"/>'),
@@ -113,8 +116,9 @@ const store = {
   local() { try { localStorage.setItem(LKEY, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
   async save(p) {
     const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
-    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); return false; } }
     else this.local();
+    return true;
   },
   async remove(id) {
     this.list = this.list.filter((x) => x.id !== id);
@@ -211,10 +215,10 @@ function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); rest
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
 /* changed() re-renders (renderAll lives in main.js) and queues a save. */
 function changed() { if (!patById(S.pat)) S.pat = P.patterns[0]?.id; if (!chById(S.ch)) S.ch = P.channels[0]?.id || null; renderAll(); scheduleSave(); }
-function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
+function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.updated = Date.now(); P.duration = Math.round(songEnd() * stepSec() * 1000) / 1000;
-  store.save(JSON.parse(JSON.stringify(P)));
+  store.save(JSON.parse(JSON.stringify(P))).then((ok) => { if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local'); });
 }
 addEventListener('beforeunload', () => { if (saveT) saveNow(); });

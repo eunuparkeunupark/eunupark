@@ -34,24 +34,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 
 /* ---------- Editor ---------- */
-#editor{display:flex;flex-direction:column;gap:12px;padding:10px 12px;box-sizing:border-box}
-.ed-top{flex:none;height:44px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:0 2px}
-.tb-gap{width:10px;flex:none}
-.ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
-.ed-top .r{justify-content:flex-end}
-.tb{width:44px;height:36px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:var(--w-sh-1);transition:background .12s;--ic-bg:#fff}
-.tb:hover{background:#f4f4f6;--ic-bg:#f4f4f6}
-.tb.on{background:#55555c;color:#fff;--ic-bg:#55555c}
-.tb:disabled{opacity:.45;cursor:default;background:#fff}
-.ed-top .tb svg.i,.ed-top .tb svg.i *{stroke-width:2.4!important}
-.tb svg.i{width:22px;height:22px;stroke-width:2.4}
-.tb.home img{width:28px;height:28px;display:block}
-.tb.txt{width:auto;padding:0 10px;font-size:12px;font-weight:800;color:#55555c}
-.ed-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:14px}
-#editor.nopanel .ed-body{grid-template-columns:minmax(0,1fr)}
+#editor{display:flex;flex-direction:column}
+.tb.zoomv{min-width:52px;font-weight:600;font-variant-numeric:tabular-nums}
+.ed-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:14px;box-sizing:border-box;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#editor.nopanel .ed-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #editor.nopanel #panel{display:none}
 @media (max-width:860px){.ed-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 46%}}
-@media (max-width:760px){.ed-top{grid-template-columns:auto 1fr auto;gap:6px;padding:0}.tb.home img{width:22px;height:22px}.ed-top .c{justify-content:flex-start;gap:4px;overflow-x:auto;scrollbar-width:none}.ed-top .c::-webkit-scrollbar{display:none}.ed-top .c>*{flex:none}.tb-gap{width:2px}}
+@media (max-width:760px){.ed-body{padding:10px;gap:10px}}
 
 #pv{position:relative;min-width:0;min-height:0;overflow:hidden;border-radius:22px;background:#1b1b1d;box-shadow:0 2px 10px rgba(0,0,0,.2);touch-action:none;cursor:grab}
 #pv.pan{cursor:grabbing}
@@ -69,10 +58,13 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .p-tabs button.on{background:#e2e2e2;box-shadow:inset 0 1px 2px rgba(0,0,0,.12)}
 .p-tabs button .soon{position:static;margin-left:4px;font-size:8px;padding:1px 4px}
 .p-body{flex:1;min-height:0;overflow:auto;padding:0 16px 24px;overscroll-behavior:contain}
-.hist{display:block;width:100%;height:84px;border-radius:10px;background:#222;margin:2px 0 4px}
-.hist-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:6px}
-.hist-row button{font-size:11px;padding:2px 6px;border-radius:5px}
-.hist-row button.on{background:#333;color:#fff}
+/* histogram: on top of the panel; over the photo while the panel is off */
+.hist-box{flex:none;padding:16px 16px 0}
+.hist{display:block;width:100%;height:84px;border-radius:10px;background:#222}
+.hist-row{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+#pv .hist-box{position:absolute;right:12px;top:12px;width:min(260px,44%);padding:0;z-index:3;pointer-events:none;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+#pv .hist-box .hist{height:72px;background:rgba(24,24,26,.82)}
+#pv .hist-box .hist-row{display:none}
 
 .sec{border-top:1px solid var(--line)}
 .sec-h{display:flex;align-items:center;gap:6px;height:40px;user-select:none}
@@ -189,27 +181,33 @@ dialog h3{margin:0 0 14px;font-size:18px}
 </section>
 
 <section id="editor" class="view" hidden>
-  <div class="ed-top">
-    <div class="l">
-      <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
-      <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
-      <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
+  <header class="st-bar" id="edBar">
+    <div class="title-row">
+      <button class="tb" id="bHome" title="모든 사진" aria-label="모든 사진"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <input class="st-name" id="pName" aria-label="이름" maxlength="80" spellcheck="false" autocomplete="off">
+      <span class="save-state" id="saveState" role="status"></span>
+      <div class="st-panels" role="group" aria-label="패널">
+        <button class="tb" data-ui="hist" title="히스토그램" aria-label="히스토그램"></button>
+        <button class="tb" data-ui="info" title="확대 비율 표시" aria-label="확대 비율 표시"></button>
+        <button class="tb" data-ui="panel" title="보정 패널" aria-label="보정 패널"></button>
+      </div>
     </div>
-    <div class="c">
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="도구">
       <button class="tb" id="bUndo" title="실행 취소 (Ctrl+Z)" aria-label="Undo"></button>
       <button class="tb" id="bRedo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="Redo"></button>
-      <span class="tb-gap"></span>
-      <button class="tb" id="bCompare" title="전후 비교 (\)" aria-label="Before / After"></button>
+      <button class="tb" id="bExport" title="내보내기 (Ctrl+E)" aria-label="Export"></button>
+      <button class="tb" id="bSettings" title="설정" aria-label="Settings"></button>
+      <span class="sep"></span>
+      <button class="tb zoomv" id="bZoom" title="맞춤 / 100% (Z)">Fit</button>
+      <span class="sep"></span>
+      <button class="tb" id="bCompare" title="전후 비교 (Y)" aria-label="Before / After"></button>
       <button class="tb" id="bClip" title="클리핑 표시 (J)" aria-label="Clipping"></button>
-      <button class="tb txt" id="bZoom" title="맞춤 / 100% (Z)">Fit</button>
     </div>
-    <div class="r">
-      <button class="tb" id="bPanel" title="패널" aria-label="Panel"></button>
-    </div>
-  </div>
+  </header>
   <div class="ed-body">
     <div id="pv"><canvas id="pvCanvas"></canvas><div class="pv-msg" id="pvMsg" hidden></div><span class="pv-zoom" id="pvZoom"></span></div>
     <aside id="panel">
+      <div class="hist-box" id="histBox"><canvas class="hist" id="hist"></canvas><div class="hist-row" id="histInfo"></div></div>
       <nav class="p-tabs" id="pTabs"></nav>
       <div class="p-body" id="pBody"></div>
     </aside>
@@ -250,6 +248,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
 import * as G from './grade.js';
 window.EPI_LIB = G;
 </script>
+<script defer src="../studio-bar.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/gutter.js"></script>
 <script defer src="js/view.js"></script>

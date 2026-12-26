@@ -343,7 +343,7 @@ function initTools() {
   $('#bKeys').innerHTML = IC.piano; renderKeysBtn();
   if (UI.midi && midiSupported()) setMidiInput(true);
   $('#bKeys').addEventListener('click', (e) => keysMenu(e.currentTarget));
-  $('#bCopyMel').innerHTML = IC.copy; $('#bSaveMel').innerHTML = IC.download;
+  $('#bCopyMel').innerHTML = IC.copy; $('#bSaveMel').innerHTML = IC.notes;
   $('#bCopyMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'copy'));
   $('#bSaveMel').addEventListener('click', (e) => melMenu(e.currentTarget, 'save'));
 

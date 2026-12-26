@@ -18,12 +18,14 @@ const isTyping = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT
 const SVG = (d, extra = '') => `<svg class="i" viewBox="0 0 24 24"${extra}>${d}</svg>`;
 const IC = {
   download: SVG('<path d="M12 3.5v11.5M7 10l5 5 5-5M4.5 20h15"/>', ' style="stroke-width:2.2"'),
-  gear: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M19.4 13a7.8 7.8 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
-  undo: SVG('<path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13"/>'),
-  redo: SVG('<path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13"/>'),
+  gear: SVG('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
+  undo: SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'),
+  redo: SVG('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>'),
   compare: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="M12 4h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7z" fill="currentColor" stroke="none" opacity=".35"/>'),
   clip: SVG('<path d="M4 20h16M6 20V9M10 20V5M14 20v-8M18 20V7"/><path d="M17 3l4 4M21 3l-4 4" style="stroke:#e5322d"/>'),
   panel: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M17 8h2M17 11h2M17 14h2"/>'),
+  hist: SVG('<path d="M3.5 20.5h17"/><path d="M4.5 17.5c2.5 0 3-9 5.5-9s2.5 4 4.5 4 2.5-7 4.5-7v12z" fill="currentColor" fill-opacity=".25"/>'),
+  info: SVG('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/>'),
   eye: SVG('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   eyeOff: SVG('<path d="M3 3l18 18M10.6 5.6A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3 3.6M6.3 6.8C3.6 8.5 2 12 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 4.4-1"/>'),
   reset: SVG('<path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5"/>'),
@@ -75,8 +77,9 @@ function makeStore(kind, lkey, to, from) {
     local() { try { localStorage.setItem(lkey, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
     async save(p) {
       const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
-      if (this.mode === 'db') { try { await this.col.doc(p.id).set(to(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+      if (this.mode === 'db') { try { await this.col.doc(p.id).set(to(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); return false; } }
       else this.local();
+      return true;
     },
     async remove(id) {
       this.list = this.list.filter((x) => x.id !== id);
@@ -136,11 +139,12 @@ function effective() {
   return o;
 }
 let saveT = null;
-function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
+function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = setTimeout(saveNow, 900); }
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.s = clone(S); P.updated = Date.now();
   try { P.thumb = makeThumb(); } catch {}
-  await store.save(P);
+  const ok = await store.save(P);
+  if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local');
 }
 let presetState = null; // { id, base, ps, label } — 마지막으로 적용한 프리셋(양 슬라이더)

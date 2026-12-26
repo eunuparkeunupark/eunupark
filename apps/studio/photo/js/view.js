@@ -91,8 +91,9 @@ function draw() {
   });
 }
 let histT = 0;
+const histClear = () => { const cv = $('#hist'); cv.width = cv.width; };
 function histDraw() {
-  const cv = $('#hist'); if (!cv || !ENG || !ENG.width || !IMG) return;
+  const cv = $('#hist'); if (!cv.clientWidth || !ENG || !ENG.width || !IMG) return;
   const now = performance.now(); if (now - histT < 80) { clearTimeout(histDraw.t); histDraw.t = setTimeout(histDraw, 90); return; } histT = now;
   const { r, g, b } = ENG.histogram();
   const W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2; const x = cv.getContext('2d');

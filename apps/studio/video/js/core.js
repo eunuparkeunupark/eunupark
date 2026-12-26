@@ -35,7 +35,7 @@ const IC = {
   sliders: SVG('<path d="M6 3v18M12 3v18M18 3v18"/><circle cx="6" cy="15" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="12" cy="8" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/><circle cx="18" cy="14" r="2.2" style="fill:var(--ic-bg,#e4e4e4)"/>'),
   folder: SVG('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
   download: SVG('<path d="M12 3.5v11.5M7 10l5 5 5-5M4.5 20h15"/>', ' style="stroke-width:2"'),
-  gear: '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M19.4 13a7.8 7.8 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3.3h-4L10.7 6a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.8 7.8 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1l.3 2.6h4l.3-2.6a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>',
+  gear: SVG('<path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
   back: SVG('<path d="M15 5l-7 7 7 7"/>', ' style="stroke-width:2.4"'),
   plus: SVG('<path d="M12 5v14M5 12h14"/>'),
   x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', ' style="stroke-width:2.2"'),
@@ -49,8 +49,8 @@ const IC = {
   magnet: SVG('<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/>'),
   link: SVG('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'),
   marker: SVG('<path d="M7 3h10v12l-5 5-5-5z"/>'),
-  undo: SVG('<path d="M9 7H4V2M4.5 7A8 8 0 1 1 4 13"/>'),
-  redo: SVG('<path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13"/>'),
+  undo: SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'),
+  redo: SVG('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>'),
   eye: SVG('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   eyeOff: SVG('<path d="M3 3l18 18M10.6 5.6A10 10 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3 3.6M6.3 6.8C3.6 8.5 2 12 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 4.4-1"/>'),
   speaker: SVG('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
@@ -145,8 +145,9 @@ const store = {
   local() { try { localStorage.setItem(LKEY, JSON.stringify(this.list)); } catch { toast('Couldn’t save in this browser.'); } },
   async save(p) {
     const i = this.list.findIndex((x) => x.id === p.id); if (i >= 0) this.list[i] = p; else this.list.push(p);
-    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); } }
+    if (this.mode === 'db') { try { await this.col.doc(p.id).set(toDoc(p)); } catch (e) { console.error('save', e); toast('Save failed. Check your connection.'); return false; } }
     else this.local();
+    return true;
   },
   async remove(id) {
     this.list = this.list.filter((x) => x.id !== id);
@@ -467,11 +468,11 @@ function restore(s) { const o = JSON.parse(s); P.tracks = o.tracks; P.clips = o.
 function undo() { endEdit(); if (!undoS.length) return; redoS.push(snap()); restore(undoS.pop()); }
 function redo() { if (!redoS.length) return; undoS.push(snap()); restore(redoS.pop()); }
 function changed() { pruneSel(); pruneTransitions(); renderTimeline(); renderProps(); if (!playing) syncPaused(); requestRender(); scheduleSave(); if (typeof updUndo === 'function') updUndo(); }
-function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
+function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = setTimeout(saveNow, 700); }
 function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.updated = Date.now(); P.duration = Math.round(duration() * 1000) / 1000;
-  store.save(JSON.parse(JSON.stringify(P)));
+  store.save(JSON.parse(JSON.stringify(P))).then((ok) => { if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local'); });
 }
 addEventListener('beforeunload', () => { if (saveT) saveNow(); });
 

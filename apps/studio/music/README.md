@@ -12,15 +12,15 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
 - 패턴 목록은 Piano/Each/Mixer 칸 맨 왼쪽(채널 목록 옆). 두 목록 모두 위에 눈금자 높이만큼 빈칸.
 - 패널 사이 틈(Files | Playlist·Piano roll, Playlist / Piano roll)을 끌면 크기 조절, 더블클릭하면 원래대로(`js/gutter.js`, 값은 `epmusic-ui`). Video Edit·Image Edit 도 같은 `js/gutter.js`.
 - Download 를 누르면 렌더링하는 동안 버튼이 아래부터 진행률만큼 보라색으로 찬다(`btnProg`, Video Edit 내보내기도 같음).
-- 툴바: 배경 없이 흰 버튼(그림자, 회색 굵은 아이콘). 왼쪽 Home(앱 아이콘 `favicon.svg`)·Download·Settings, 가운데 `지금 시간 / 전체 길이`·Play·Rec·BPM·SONG/PAT·Undo·Redo, 오른쪽 패널 토글 3개. Video Edit·Image Edit 도 같은 버튼 모양·배치(왼쪽 Home·Export·Settings). 글꼴은 Inter 만.
+- 툴바: Design·House 와 같은 막대(`../studio.css` 의 `.st-bar`, `../studio-bar.js`). 제목 줄 = 홈·이름(바로 고침)·저장 상태·오른쪽 끝 패널 스위치 셋(Files·Playlist·Piano roll). 도구 줄 = Undo·Redo·Download ▾·Settings | Play·Rec·`지금 시간 / 전체 길이`·BPM·SONG/PAT·Metronome·Loop | Copy·Download melody·키보드/스케일(`#prTools`) | Snap·Chord·Note tools(`#noteTools`) | 오른쪽 끝 Tutorial(?)·Shortcuts. `#prTools`·`#noteTools` 는 피아노 칸이 꺼졌거나 맞지 않는 탭이면 흐려진다(`toolState`, `inert`). 글꼴은 Inter 만.
 - PlayTable(Playlist): 빈 곳을 끌면 범위 선택(Shift 추가, Ctrl+클릭 토글), 선택한 클립을 함께 이동·길이 조절. Ctrl+A/C/X/V(마우스 자리)/D, Delete, 화살표(좌우 스냅·Shift 1마디, 상하 트랙). 표는 늘 패널을 꽉 채운다(트랙·마디 자동 추가). Alt+휠·Alt+드래그는 트랙 높이.
 - PlayTable 오디오 클립: 파일 패널이나 PC 에서 오디오 파일을 PlayTable 에 끌어 놓으면 그 샘플 채널(같은 샘플이면 재사용)과 클립 `{audio: chId, start, len}` 을 만든다. 채널 색 헤더 + 같은 색 파형, 믹서·FX 적용, 중간부터 재생해도 오프셋으로 이어 재생, WAV 에도 들어간다.
-- 키보드 버튼(Piano/Each/Mixer 아래 피아노 모양): 컴퓨터 키보드 연주(FL 배열, Z 줄 C4~·Q 줄 한 옥타브 위). 스케일(None/Major/Minor, C~B)을 고르면 모든 키가 차례로 스케일 음만 낸다(Z=근음, S=2음 …). 건반은 늘 흰색·검정, 연주한 건반만 보라색, 스케일 밖 음 줄은 격자에 옅은 회색. `Snap notes to scale` 스위치를 켜면 피아노롤에서 찍기·끌기·화살표 위아래도 스케일 음으로만. 설정은 브라우저 `UI.keys`.
-- Tutorial: 편집기 맨 오른쪽 위, 버튼 줄 위의 작은 옅은 회색 글자(`js/tutorial.js`). 부분마다 테두리로 강조하고 설명 카드(Back/Next/Skip, 화살표·Enter·Esc). 필요한 패널·탭을 열어 보여 주고 끝나면 원래 배치로 되돌린다. 단계 목록은 `TOUR`.
+- 키보드 버튼(툴바의 피아노 모양): 컴퓨터 키보드 연주(FL 배열, Z 줄 C4~·Q 줄 한 옥타브 위). 스케일(None/Major/Minor, C~B)을 고르면 모든 키가 차례로 스케일 음만 낸다(Z=근음, S=2음 …). 건반은 늘 흰색·검정, 연주한 건반만 보라색, 스케일 밖 음 줄은 격자에 옅은 회색. `Snap notes to scale` 스위치를 켜면 피아노롤에서 찍기·끌기·화살표 위아래도 스케일 음으로만. 설정은 브라우저 `UI.keys`.
+- Tutorial: 툴바 오른쪽 끝 `?` 버튼(`js/tutorial.js`). 부분마다 테두리로 강조하고 설명 카드(Back/Next/Skip, 화살표·Enter·Esc). 필요한 패널·탭을 열어 보여 주고 끝나면 원래 배치로 되돌린다. 단계 목록은 `TOUR`.
 - 피아노롤은 C1~C8, 처음 열면 C4 가 가운데. 선택한 음 화살표: 상하 반음(Shift 한 옥타브), 좌우 한 칸.
 - 채널 목록: Delete 로 삭제, 0.3초 누른 채 끌어 순서 바꾸기, 왼쪽 점은 뮤트, 우클릭 메뉴(Open·Rename·Clone·Mute·Delete). 패턴 목록 우클릭은 Rename·Clone·Delete. 패턴 버튼 높이는 채널과 같은 28px. 채널·패턴도 목록을 클릭한 뒤 Ctrl+C/X/V/D(우클릭 메뉴 Copy·Paste·Clone)로 복사·붙여넣기, 다른 프로젝트에도 붙는다. 코드는 `js/tools.js`.
 - 악기 플러그인 창도 흰 톤. 머리에 Volume 노브(채널 볼륨)와 삭제 버튼.
-- 멜로디 파일 `.epmn`(JSON `{app:'ep-music', kind:'pattern'|'melody', bpm, name, len, channels:[{name,color,tonal,vol,plugin,sample,notes}]}`): Piano/Each 아래 줄의 Copy·Download 버튼 → 패턴 전체 또는 지금 악기 멜로디. Copy 후 Ctrl+V 로 붙이고, 파일은 Files 패널(폴더)이나 컴퓨터에서 Piano 칸에 끌어 놓거나 더블클릭하면 불러온다. 패턴은 새 패턴으로, 멜로디는 지금 채널에 더한다. 채널은 이름·소리로 찾고 없으면 만든다.
+- 멜로디 파일 `.epmn`(JSON `{app:'ep-music', kind:'pattern'|'melody', bpm, name, len, channels:[{name,color,tonal,vol,plugin,sample,notes}]}`): 툴바의 Copy·Download melody 버튼 → 패턴 전체 또는 지금 악기 멜로디. Copy 후 Ctrl+V 로 붙이고, 파일은 Files 패널(폴더)이나 컴퓨터에서 Piano 칸에 끌어 놓거나 더블클릭하면 불러온다. 패턴은 새 패턴으로, 멜로디는 지금 채널에 더한다. 채널은 이름·소리로 찾고 없으면 만든다.
 - 피아노롤 편집: 빈 곳 클릭=노트 추가, 빈 곳 드래그=사각형 선택(Shift 추가), 선택 노트 드래그=함께 이동/길이, Ctrl+A/C/X/V(마우스 위치 박자에 붙임)/D, Delete, ↑↓ 반음(Shift 옥타브), ←→ 한 스텝(Shift 한 박), Esc. Ctrl+휠 가로 확대, Ctrl+Shift+휠 세로(건반 높이), 플레이리스트 Ctrl+휠. 확대 값은 `epmusic-ui` 에 저장.
 - 샘플: 내장 드럼 소리는 없다. 상단 폴더 버튼으로 파일 패널(`js/files.js`)을 열어 PC 폴더(File System Access, 핸들은 IndexedDB `epmusic/handles`)나 Library(이 브라우저에 저장된 샘플)에서 파일을 채널 목록에 끌어 놓는다. 빈 곳에 놓으면 새 채널, 채널 위에 놓으면 그 채널 소리 교체, 타일 더블클릭도 새 채널. 샘플 파일은 브라우저 IndexedDB(`epmusic/samples`)에만 있고 서버에 올리지 않는다(다른 기기에서는 그 채널이 무음). 키 60(C4)이 파일 원래 음높이.
 - 재생: Web Audio 미리 예약 스케줄러(25ms마다 120ms 앞까지). SONG = 플레이리스트, PAT = 선택한 패턴 반복.
@@ -34,6 +34,6 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
   - Download 버튼 메뉴: WAV · Stems(채널마다 WAV, 무압축 .zip `zipStore`) · MIDI. 렌더는 `renderSong(only)` 공용.
   - MIDI(`js/midi.js`): `.mid` 내보내기(SMF 1, PPQ 96, 채널마다 트랙, 드럼 샘플 채널은 MIDI 채널 10, 노래는 클립을 펼침·Piano 칸 Download 메뉴의 Pattern as MIDI 는 지금 패턴), `.mid` 불러오기(Files 패널·Piano 칸 드롭·더블클릭, 트랙×채널마다 GM 프로그램에 맞는 공식 플러그인 채널 + 새 패턴), MIDI 키보드(키보드 버튼 창의 MIDI keyboard 스위치, Web MIDI, `UI.midi`, 지금 채널 연주).
   - 믹서 Master 피크 dB(1.5초 유지, 0 dB 에 닿으면 빨강, 클릭 초기화, 실제 출력 `AU.an`).
-  - `?` 또는 오른쪽 위 Shortcuts = 단축키 창 `#dlgHelp`.
+  - `?` 또는 툴바 맨 오른쪽 키보드 버튼 = 단축키 창 `#dlgHelp`.
 - 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.

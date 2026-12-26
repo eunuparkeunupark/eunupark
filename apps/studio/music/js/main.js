@@ -15,7 +15,13 @@ function applyLayout() {
   const r = clamp(+UI.plr || 0.44, 0.12, 0.88);
   $('#pl').style.flex = UI.pr ? `${r} 1 0` : '1 1 0'; $('#pr').style.flex = UI.pl ? `${1 - r} 1 0` : '1 1 0';
   $('#fp').style.width = UI.fpW && innerWidth > 760 ? `${UI.fpW}px` : '';
-  $$('.ed-top [data-ui]').forEach((b) => b.classList.toggle('on', !!UI[b.dataset.ui]));
+  $$('#edBar [data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
+  toolState();
+}
+/* Tools in the bar that work on the piano panel sleep while it is off or shows a tab they do not fit. */
+function toolState() {
+  $('#prTools').inert = !UI.pr || UI.tab === 'mixer';
+  $('#noteTools').inert = !UI.pr || UI.tab !== 'piano';
 }
 /* Drag the gaps: Files | (Playlist / Piano roll). Double-click resets. */
 function initGutters() {
@@ -29,7 +35,7 @@ function setMode(m) { PB.mode = m; renderTransport(); }
 function renderTransport() {
   if (!P) return;
   const b = $('#bPlay'); b.innerHTML = PB.on ? IC.stop : IC.play; b.title = PB.on ? 'Stop (Space)' : 'Play (Space)'; b.classList.toggle('on', PB.on);
-  $('#bBpm').innerHTML = `${P.bpm}<br>BPM`;
+  $('#bBpm').innerHTML = `${P.bpm}<small>BPM</small>`;
   $('#bMode').textContent = PB.mode === 'song' ? 'SONG' : 'PAT';
   drawTime();
   $('#bUndo').disabled = !undoS.length && !pendingSnap; $('#bRedo').disabled = !redoS.length;
@@ -128,8 +134,10 @@ function initItemDialog() {
 /* ---------- top bar ---------- */
 function initTopBar() {
   $('[data-ui="pl"]').innerHTML = IC.wave; $('[data-ui="pr"]').innerHTML = IC.piano; $('[data-ui="files"]').innerHTML = IC.folder;
-  $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
+  $('#bExport').innerHTML = `${IC.download}<span class="caret"></span>`; $('#bSettings').innerHTML = IC.gear;
   $('#bRec').innerHTML = IC.rec; $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo;
+  $('#bHelp').innerHTML = IC.keys; $('#bTour').innerHTML = IC.help;
+  stBar.init((name) => { P.name = name; scheduleSave(); });
   $('#bMetro').innerHTML = IC.metro; $('#bLoop').innerHTML = IC.loop;
   $('#bMetro').addEventListener('click', () => { UI.metro = !UI.metro; saveUI(); renderTransport(); });
   $('#bLoop').addEventListener('click', () => {
@@ -147,7 +155,7 @@ function initTopBar() {
   $('#bRec').addEventListener('click', () => toggleRec());
   $('#bUndo').addEventListener('click', () => undo());
   $('#bRedo').addEventListener('click', () => redo());
-  $$('.ed-top [data-ui]').forEach((b) => b.addEventListener('click', () => {
+  $$('#edBar [data-ui]').forEach((b) => b.addEventListener('click', () => {
     if (b.disabled) return;
     UI[b.dataset.ui] = !UI[b.dataset.ui]; saveUI(); applyLayout(); renderAll();
   }));
@@ -176,7 +184,7 @@ function initTopBar() {
   $('#bSettings').addEventListener('click', () => openSettings(false));
   $('#sOk').addEventListener('click', () => {
     const name = $('#sName').value.trim() || P.name, bpm = clamp(Math.round(+$('#sBpm').value || P.bpm), 40, 300), swing = clamp(Math.round(+$('#sSwing').value || 0), 0, 100);
-    edit(() => { P.name = name; P.bpm = bpm; P.swing = swing; }); $('#dlgSettings').close();
+    edit(() => { P.name = name; P.bpm = bpm; P.swing = swing; }); stBar.name(name); $('#dlgSettings').close();
   });
   $('#sHome').addEventListener('click', () => { $('#dlgSettings').close(); location.hash = ''; });
   $$('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
@@ -229,6 +237,7 @@ function openEditor(p) {
   $('#prScroll').dataset.view = '';
   if (!P.channels.some((c) => c.sample || c.plugin)) { UI.files = true; saveUI(); } // start by bringing sounds in
   $('#home').hidden = true; $('#editor').hidden = false;
+  stBar.name(P.name); stBar.state('');
   applyLayout(); renderAll(); ensureSamples();
 }
 function closeEditor() { tourEnd(); stop(); stopListen(); closePlugMenu(); if ($('#dlgPlug').open) $('#dlgPlug').close(); if (saveT) saveNow(); P = null; $('#editor').hidden = true; }
