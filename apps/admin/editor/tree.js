@@ -8,8 +8,8 @@
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
   var wrap = document.getElementById('twrap'), cv = document.getElementById('tcanvas'), back = document.getElementById('tback');
-  var PAD = 10, ROW = 8, COL = 30, GROUP = 12, INDENT = 20, FLOOR = 22;   // panel padding, gaps, list indent, space around the line
-  var COL_MIN = 200, COL_MAX = 480, NARROW = 700, POP_W = 300;
+  var PAD = 10, ROW = 8, COL = 30, GROUP = 12, INDENT = 34, FLOOR = 22;   // panel padding, gaps, list indent, space around the line
+  var COL_MIN = 225, COL_MAX = 480, NARROW = 700, POP_W = 300;
   var M = { t: 20, r: 24, b: 76, l: 24 };   // free space around the map (bottom: undo and + buttons)
   var sel = null, selAt = 0, zoomId = null, W = 1000, H = 800, flow = false;
 
@@ -118,7 +118,7 @@
     return (m ? '<div class="ey">' + m[1].split('/').map(function (x) { return '<span>' + esc(x.trim()) + '</span>'; }).join('') + '</div>' : '') + '<div class="tt">' + esc(m ? m[2] : t) + '</div>';
   }
   function nodeHTML(n, d) {
-    return '<div class="tn d' + Math.min(d, 4) + (n.tb ? ' tb' : '') + '" data-id="' + esc(n.id) + '">' + titleHTML(String(n.t || '')) + (n.m ? '<div class="mm">' + esc(n.m) + '</div>' : '') + '</div>';
+    return '<div class="tn d' + Math.min(d, 5) + (n.tb ? ' tb' : '') + '" data-id="' + esc(n.id) + '">' + titleHTML(String(n.t || '')) + (n.m ? '<div class="mm">' + esc(n.m) + '</div>' : '') + '</div>';
   }
   var TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
   function popHTML(n) {
@@ -158,8 +158,9 @@
     var svg = cv.querySelector('svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
     walk(t.root, 0, null, function (n, d) {   // list lines: down from the box, a rounded turn into each child
       if (d < 2) return;
-      var p = pos[n.id], x = p.x + INDENT / 2;
-      kids(n).forEach(function (c) { var q = pos[c.id], y = q.y + Math.min(q.h / 2, 21); path(svg, 'M' + x + ' ' + (p.y + p.h) + ' V' + (y - 6) + ' Q' + x + ' ' + y + ' ' + (x + 6) + ' ' + y + ' H' + q.x, 'tl'); });
+      var p = pos[n.id], x = p.x + INDENT / 2 - 1;
+      kids(n).forEach(function (c) { var q = pos[c.id], y = q.y + Math.min(q.h / 2, 21); path(svg, 'M' + x + ' ' + (p.y + p.h) + ' V' + (y - 8) + ' Q' + x + ' ' + y + ' ' + (x + 8) + ' ' + y + ' H' + q.x, 'tl'); });
+      svg.querySelectorAll('.tl:not([style])').forEach(function (e) { e.style.stroke = 'color-mix(in srgb, ' + tone(cat[n.id]) + ', #fff 35%)'; });
     });
     t.links = t.links.filter(function (l) { var a = pos[l.a], b = pos[l.b]; return a && b && a.d === b.d; });
     t.links.forEach(function (l) {   // timeline arrows between columns (Y0-5 -> Y5-10 -> ...)
