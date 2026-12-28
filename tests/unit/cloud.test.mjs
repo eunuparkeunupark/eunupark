@@ -10,12 +10,12 @@ const me = { authorization: 'Bearer u1:me@x.com' }, json = { ...me, 'content-typ
 const P = 'abcdefgh12345678', row = (o, extra) => ({ n: `KICK - ${o}.wav`, d: 'KICK', p: P, o, c: 10, s: 20, m: 8, ...extra })
 const post = (b) => call({ method: 'POST', headers: json, body: JSON.stringify(b) })
 
-test('cloud: 로그인 안 함 401, 허용 안 된 계정 403, 저장소 없음 503', async () => {
+test('cloud: 로그인 안 함 401, 허용 안 된 계정 403, 저장소를 안 켰거나 규칙 미게시 503', async () => {
   assert.equal((await call({})).status, 401)
   assert.equal((await call({ headers: { authorization: 'Bearer bad' } })).status, 401)
   assert.equal((await call({ headers: { authorization: 'Bearer u2:other@x.com' } })).status, 403)
-  const t = process.env.BLOB_READ_WRITE_TOKEN; delete process.env.BLOB_READ_WRITE_TOKEN
-  assert.equal((await call({ headers: me })).status, 503); process.env.BLOB_READ_WRITE_TOKEN = t
+  for (const [down, why] of [[404, /not turned on/], [412, /not turned on/], [403, /rules/]]) { opts.down = down; const r = await call({ headers: me }); assert.equal(r.status, 503); assert.match(r.body, why) }
+  opts.down = 500; assert.equal((await call({ headers: me })).status, 502); opts.down = 0
 })
 test('cloud: 올리고 읽기(Range 를 무시하는 저장소여도 같은 바이트), 자기 폴더에만 쓴다', async () => {
   const bytes = Buffer.from('0123456789abcdefghij')
@@ -30,10 +30,13 @@ test('cloud: 목록에 더하기(두 번 보내도 하나), 이상한 줄 거절
   await post({ action: 'add', files: [row(0), row(10)] }); const r = await post({ action: 'add', files: [row(10), row(20)] })
   assert.equal(JSON.parse(r.body).files.length, 3)
   for (const bad of [row(0, { p: '../x' }), row(-1), row(0, { n: '' }), row(0, { c: 1.5 }), null]) assert.equal((await post({ action: 'add', files: [bad] })).status, 400)
-  await Promise.all([post({ action: 'add', files: [row(30)] }), post({ action: 'add', files: [row(40)] })])
-  assert.equal(JSON.parse((await call({ headers: me })).body).files.length, 5, '동시에 더해도 둘 다 남는다')
+  const Q = 'zzzzzzzz12345678'
+  await Promise.all([post({ action: 'add', files: [row(30), row(40)] }), post({ action: 'add', files: [row(0, { p: Q })] })])
+  assert.equal(JSON.parse((await call({ headers: me })).body).files.length, 6, '두 탭이 동시에 올려도 둘 다 남는다')
+  await post({ action: 'del', files: [{ p: Q, o: 0 }] }); assert.ok(![...mem.keys()].some((k) => k.includes(Q)))
+  assert.equal((await post({ action: 'del', files: [{ p: '../u2', o: 0 }] })).status, 400)
   await post({ action: 'del', files: [{ p: P, o: 0 }] }); assert.ok(mem.has(`music/u1/${P}/0`))
-  await post({ action: 'del', files: [10, 20, 30, 40].map((o) => ({ p: P, o })) }); assert.deepEqual([...mem.keys()], ['music/u1/index.json'])
+  await post({ action: 'del', files: [10, 20, 30, 40].map((o) => ({ p: P, o })) }); assert.deepEqual([...mem.keys()], [])
 })
 test('cloud: 파일 이름으로 분류', () => {
   const c = { window: {}, isMelName: (n) => /\.(epmn|midi?)$/i.test(n), baseName: (n) => n.replace(/\.[^.]+$/, '') }; vm.createContext(c)
