@@ -1,5 +1,5 @@
 'use strict';
-/* Cloud: my sound files kept in the account (private Vercel Blob behind ../api/cloud), sorted by what the file name says.
+/* Cloud: my sound files kept in the account (Firebase Storage behind ../api/cloud), sorted by what the file name says.
    Files are packed one after another (deflated) and the pack is cut into chunks, so a 1,000-file kit is about 100 uploads.
    Where the cloud is not available (other accounts, local files), the tab shows the sounds saved in this browser. */
 
@@ -46,13 +46,13 @@ async function cloudReq(q, opt = {}) {
   return r;
 }
 const cloudJson = async (body) => { CLOUD.files = (await (await cloudReq('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()).files; };
-/* Loads the list once. 401/403 = not my account's cloud, 503 = no storage connected: the tab stays on this browser. */
+/* Loads the list once. 401/403 = not my account's cloud, 503 = storage not ready (say why: only allowed accounts get this far). The tab stays on this browser. */
 function cloudLoad() {
   return CLOUD.loading || (CLOUD.loading = (async () => {
     const auth = await window.__musicAuth; if (!auth || !auth.token) return;
     CLOUD.token = auth.token;
     try { const j = await (await cloudReq('')).json(); CLOUD.files = j.files; CLOUD.chunk = j.chunk; CLOUD.on = true; }
-    catch (e) { if (![401, 403, 404, 503].includes(e.status)) { console.error('cloud', e); CLOUD.loading = null; toast('Couldn’t reach Cloud.'); } }
+    catch (e) { if (e.status === 503) { CLOUD.loading = null; if (CLOUD.why !== e.message) toast(CLOUD.why = e.message); } else if (![401, 403, 404].includes(e.status)) { console.error('cloud', e); CLOUD.loading = null; toast('Couldn’t reach Cloud.'); } }
   })());
 }
 const fileCache = new Map(); // "pack:start" → File, so a sound is downloaded once per visit
@@ -192,7 +192,7 @@ function cloudProgress() {
 
 /* ---------- delete ---------- */
 function cloudMenu(tile, en) {
-  closePlugMenu();
+  closePlugMenu(); if (CLOUD.up) { toast('Wait for the current upload to finish.'); return; } // the upload is still writing this list
   const same = CLOUD.files.filter((f) => f.p === en.cloud.p), items = [{ id: 'one', letter: '1', name: 'Delete', desc: 'Remove this file from Cloud' }];
   if (same.length > 1) items.push({ id: 'all', letter: String(same.length > 999 ? '1k' : same.length), name: `Delete all ${same.length.toLocaleString()}`, desc: 'Every file added in the same upload' });
   popMenu(tile, baseName(en.name), items, async (k) => {

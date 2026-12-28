@@ -1,12 +1,15 @@
 'use strict';
-// Vercel serverless function: EP Music 의 Cloud(내 소리 파일 보관함). 파일은 비공개 Vercel Blob 저장소에 두고, 허용된 계정이 자기 것만 읽고 쓴다.
-// Env vars:
-//   BLOB_READ_WRITE_TOKEN 또는 BLOB_STORE_ID   Vercel → Storage 에서 Blob(Private) 저장소를 studio 프로젝트에 연결하면 저절로 생긴다. 없으면 503.
-//   ALLOWED_EMAILS                             optional, 쉼표 구분 (기본 tcoaep@gmail.com)
+// Vercel serverless function: EP Music 의 Cloud(내 소리 파일 보관함). 파일은 Firebase Storage 에 두고, 허용된 계정이 자기 것만 읽고 쓴다.
+// 서비스 계정 키 없이 그 사람의 로그인 토큰으로 Storage 를 부른다 → firebase/storage.rules 가 한 번 더 막는다. 브라우저에서 바로 부르지 않는 것은 버킷에 CORS 설정이 따로 필요해서다.
+// Env vars (모두 optional):
+//   ALLOWED_EMAILS            쉼표 구분 (기본 tcoaep@gmail.com). 바꾸면 firebase/storage.rules 의 이메일도 같이
+//   FIREBASE_STORAGE_BUCKET   기본 whyhot-60910.firebasestorage.app
+//   FIREBASE_STORAGE_URL      에뮬레이터 테스트용
 //
-// 저장 모양(무료 저장소는 쓰기 횟수가 한 달 2천 번이라 파일마다 하나씩 올리지 않는다):
-//   music/<uid>/index.json      { v:1, files:[{ n:이름, d:폴더, p:묶음, o:시작, c:압축 크기, s:원래 크기, m:0 그대로 | 8 deflate }] }
-//   music/<uid>/<묶음>/<번호>   묶음 하나 = 파일들을 이어 붙인 긴 바이트열을 CHUNK 로 자른 조각
+// 저장 모양(파일마다 하나씩 올리면 1,000개가 넘어 느리고 쓰기 횟수도 든다):
+//   music/<uid>/<묶음>/<번호>       묶음 하나(한 번에 올린 것) = 파일들을 이어 붙인 긴 바이트열을 CHUNK 로 자른 조각
+//   music/<uid>/<묶음>/index.json   { v:1, files:[{ n:이름, d:폴더, p:묶음, o:시작, c:압축 크기, s:원래 크기, m:0 그대로 | 8 deflate }] }
+//   목록이 묶음마다 따로라서 두 탭이 동시에 올려도 서로 덮어쓰지 않는다.
 //
 // GET                          → { files, chunk }
 // GET  ?pack=&n=&a=&b=         → 조각 n 의 a..b 바이트
@@ -15,6 +18,7 @@
 
 const FB_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyC45mUKnz-HcurgLFqzkgT7S5j8ma0ede0';
 const ALLOWED = (process.env.ALLOWED_EMAILS || 'tcoaep@gmail.com').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+const BUCKET = process.env.FIREBASE_STORAGE_BUCKET || 'whyhot-60910.firebasestorage.app';
 const CHUNK = 4000000; // Vercel 함수는 본문을 4.5MB 까지만 받는다
 const PACK = /^[a-z0-9]{8,24}$/;
 const MAX_FILES = 20000;
@@ -34,7 +38,7 @@ async function verify(req) {
     try { const c = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')); if (c.sso_email && c.sso_email_verified) email = c.sso_email; } catch { /* 클레임 없음 */ }
   }
   if (!email || !ALLOWED.includes(String(email).toLowerCase())) return { status: 403 };
-  return { uid: u.localId };
+  return { uid: u.localId, token };
 }
 
 const int = (v, max) => { const n = typeof v === 'string' && /^\d+$/.test(v) ? +v : v; return Number.isSafeInteger(n) && n >= 0 && n <= max ? n : -1; };
@@ -46,37 +50,65 @@ function cleanFile(f) {
   return x.n && x.o >= 0 && x.c > 0 && x.s > 0 ? x : null;
 }
 
-let blobApi = null;
-const blob = () => blobApi || (blobApi = require('@vercel/blob'));
-const useBlob = (b) => { blobApi = b; }; // 테스트용
-
-async function readIndex(uid) {
-  const r = await blob().get(`music/${uid}/index.json`, { access: 'private', useCache: false });
-  if (!r) return { files: [], etag: null };
-  const j = JSON.parse(await new Response(r.stream).text());
-  return { files: (Array.isArray(j.files) ? j.files : []).map(cleanFile).filter(Boolean), etag: String(r.blob.etag || '').replace(/^W\//, '') || null, had: true };
-}
-/* 읽고 고쳐 쓰기. 그 사이 다른 탭이 썼으면(etag 다름) 새로 읽어 다시 한다. */
-async function editIndex(uid, fn) {
-  for (let i = 0; ; i++) {
-    const { files, etag, had } = await readIndex(uid), next = fn(files);
-    if (next.length > MAX_FILES) throw Object.assign(new Error('Too many files'), { status: 413 });
-    try {
-      await blob().put(`music/${uid}/index.json`, JSON.stringify({ v: 1, files: next }), {
-        access: 'private', contentType: 'application/json', cacheControlMaxAge: 60, allowOverwrite: !!had, ...(etag && i < 2 ? { ifMatch: etag } : {}),
+/* Firebase Storage REST (Firebase JS SDK 가 보내는 것과 같은 요청). */
+const fail = (status, msg) => Object.assign(new Error(msg), { status });
+function store(uid, token) {
+  const root = `${process.env.FIREBASE_STORAGE_URL || 'https://firebasestorage.googleapis.com'}/v0/b/${BUCKET}/o`, home = `music/${uid}/`;
+  const at = (path) => `${root}/${encodeURIComponent(home + path)}`;
+  const call = async (url, o = {}, none = false) => {
+    const r = await fetch(url, { ...o, headers: { ...o.headers, Authorization: `Firebase ${token}` } });
+    if (r.ok) return r;
+    const why = (await r.text().catch(() => '')).slice(0, 300);
+    if (r.status === 404 && none) return null;
+    console.error('storage', o.method || 'GET', r.status, why);
+    // 여기까지 온 사람은 허용된 계정이라, 거절은 규칙을 아직 게시하지 않았다는 뜻
+    if (r.status === 401 || r.status === 403) throw fail(503, 'Firebase Storage rules are not published yet.');
+    if (r.status === 404 || r.status === 412) throw fail(503, 'Firebase Storage is not turned on yet.');
+    throw fail(502, 'Cloud storage error');
+  };
+  return {
+    get: (path, range) => call(`${at(path)}?alt=media`, { headers: range ? { Range: range } : {} }, true),
+    async put(path, body, type) {
+      const cut = `epm${Date.now()}${Math.random().toString(36).slice(2)}`;
+      await call(`${root}?name=${encodeURIComponent(home + path)}`, {
+        method: 'POST', headers: { 'X-Goog-Upload-Protocol': 'multipart', 'Content-Type': `multipart/related; boundary=${cut}` },
+        body: Buffer.concat([Buffer.from(`--${cut}\r\nContent-Type: application/json; charset=utf-8\r\n\r\n${JSON.stringify({ name: home + path, contentType: type })}\r\n--${cut}\r\nContent-Type: ${type}\r\n\r\n`), body, Buffer.from(`\r\n--${cut}--`)]),
       });
-      return { files: next, was: files };
-    } catch (e) { if (i >= 2) throw e; }
-  }
+    },
+    del: (path) => call(at(path), { method: 'DELETE' }, true),
+    async list(dir = '') { // 바로 아래 것들의 이름만
+      const items = [], dirs = []; let page = '';
+      do {
+        const j = await (await call(`${root}?${new URLSearchParams({ prefix: home + dir, delimiter: '/', maxResults: '1000', ...(page ? { pageToken: page } : {}) })}`)).json();
+        const cut = (home + dir).length;
+        items.push(...(j.items || []).map((x) => x.name.slice(cut))); dirs.push(...(j.prefixes || []).map((x) => x.slice(cut).replace(/\/$/, '')));
+        page = j.nextPageToken || '';
+      } while (page);
+      return { items, dirs };
+    },
+  };
 }
-async function dropPack(uid, pack) {
-  let cursor;
-  do {
-    const r = await blob().list({ prefix: `music/${uid}/${pack}/`, cursor });
-    if (r.blobs.length) await blob().del(r.blobs.map((b) => b.url));
-    cursor = r.hasMore ? r.cursor : null;
-  } while (cursor);
+/* 한 번에 몇 개씩만 나란히 */
+async function many(list, fn, k = 12) {
+  const out = []; let i = 0;
+  await Promise.all(Array.from({ length: Math.min(k, list.length) }, async () => { while (i < list.length) { const n = i++; out[n] = await fn(list[n]); } }));
+  return out;
 }
+
+async function readPack(st, p) {
+  const r = await st.get(`${p}/index.json`); if (!r) return [];
+  const j = await r.json();
+  return (Array.isArray(j.files) ? j.files : []).map(cleanFile).filter((f) => f && f.p === p);
+}
+const readAll = async (st) => (await many((await st.list()).dirs.filter((d) => PACK.test(d)), (p) => readPack(st, p))).flat();
+async function writePack(st, p, files) {
+  if (files.length > MAX_FILES) throw fail(413, 'Too many files');
+  if (files.length) return st.put(`${p}/index.json`, Buffer.from(JSON.stringify({ v: 1, files })), 'application/json');
+  // 파일이 하나도 안 남은 묶음은 조각까지 지워 자리를 비운다. 목록을 먼저 지워야 중간에 끊겨도 없는 소리가 보이지 않는다
+  await st.del(`${p}/index.json`);
+  await many((await st.list(`${p}/`)).items, (n) => st.del(`${p}/${n}`));
+}
+const byPack = (files) => { const m = new Map(); for (const f of files) { if (!m.has(f.p)) m.set(f.p, []); m.get(f.p).push(f); } return [...m]; };
 async function bodyBytes(req) {
   if (Buffer.isBuffer(req.body)) return req.body;
   const parts = []; let n = 0;
@@ -89,57 +121,51 @@ module.exports = async (req, res) => {
   try {
     const who = await verify(req);
     if (!who.uid) return res.status(who.status).json({ error: 'Not allowed' });
-    if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return res.status(503).json({ error: 'No Blob store connected' });
-    const { uid } = who, q = req.query || {};
+    const st = store(who.uid, who.token), q = req.query || {};
 
     if (q.pack !== undefined) {
       const n = int(q.n, 100000);
       if (!PACK.test(q.pack) || n < 0) return res.status(400).json({ error: 'Bad request' });
-      const path = `music/${uid}/${q.pack}/${n}`;
+      const path = `${q.pack}/${n}`;
       if (req.method === 'POST') {
         const body = await bodyBytes(req);
         if (!body || !body.length || body.length > CHUNK) return res.status(413).json({ error: 'Bad size' });
-        await blob().put(path, body, { access: 'private', contentType: 'application/octet-stream', allowOverwrite: true });
+        await st.put(path, body, 'application/octet-stream');
         return res.status(200).json({ ok: true });
       }
       const a = int(q.a, CHUNK), b = int(q.b, CHUNK);
       if (req.method !== 'GET' || a < 0 || b <= a) return res.status(400).json({ error: 'Bad request' });
-      const r = await blob().get(path, { access: 'private', headers: { Range: `bytes=${a}-${b - 1}` } });
-      if (!r || !r.stream) return res.status(404).json({ error: 'Not found' });
-      let buf = Buffer.from(await new Response(r.stream).arrayBuffer());
-      if (!r.headers.get('content-range')) buf = buf.subarray(a, b); // Range 를 무시하고 조각을 통째로 준 경우
+      const r = await st.get(path, `bytes=${a}-${b - 1}`);
+      if (!r) return res.status(404).json({ error: 'Not found' });
+      let buf = Buffer.from(await r.arrayBuffer());
+      if (r.status !== 206) buf = buf.subarray(a, b); // Range 를 무시하고 조각을 통째로 준 경우
       if (buf.length !== b - a) return res.status(502).json({ error: 'Incomplete file' });
       res.setHeader('Content-Type', 'application/octet-stream');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       return res.status(200).send(buf);
     }
 
-    if (req.method === 'GET') return res.status(200).json({ files: (await readIndex(uid)).files, chunk: CHUNK });
+    if (req.method === 'GET') return res.status(200).json({ files: await readAll(st), chunk: CHUNK });
     if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST only' });
     let b = req.body;
     if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = null; } }
     const list = b && Array.isArray(b.files) ? b.files : [];
     if (!list.length || list.length > MAX_FILES) return res.status(400).json({ error: 'Bad request' });
-    const at = (f) => `${f && f.p}:${f && f.o}`;
     if (b.action === 'add') {
       const add = list.map(cleanFile);
       if (add.includes(null)) return res.status(400).json({ error: 'Bad request' });
-      const { files } = await editIndex(uid, (old) => { const have = new Set(old.map(at)); return [...old, ...add.filter((f) => !have.has(at(f)))]; });
-      return res.status(200).json({ files });
+      for (const [p, files] of byPack(add)) { const old = await readPack(st, p), have = new Set(old.map((f) => f.o)); await writePack(st, p, [...old, ...files.filter((f) => !have.has(f.o))]); }
+      return res.status(200).json({ files: await readAll(st) });
     }
     if (b.action === 'del') {
-      const gone = new Set(list.map(at));
-      const { files, was } = await editIndex(uid, (old) => old.filter((f) => !gone.has(at(f))));
-      // 파일이 하나도 안 남은 묶음은 조각까지 지워 자리를 비운다
-      const left = new Set(files.map((f) => f.p));
-      for (const p of new Set(was.map((f) => f.p))) if (!left.has(p)) await dropPack(uid, p);
-      return res.status(200).json({ files });
+      if (list.some((f) => !f || !PACK.test(f.p))) return res.status(400).json({ error: 'Bad request' });
+      for (const [p, files] of byPack(list)) { const gone = new Set(files.map((f) => f.o)); await writePack(st, p, (await readPack(st, p)).filter((f) => !gone.has(f.o))); }
+      return res.status(200).json({ files: await readAll(st) });
     }
     return res.status(400).json({ error: 'Bad request' });
   } catch (e) {
-    console.error('cloud', e);
+    if (!e.status) console.error('cloud', e);
     return res.status(e.status || 502).json({ error: e.status ? e.message : 'Cloud storage error' });
   }
 };
-module.exports.useBlob = useBlob;
 module.exports.CHUNK = CHUNK;

@@ -134,7 +134,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     rec('E7e 더블클릭하면 채널로 들어가고, 이 브라우저에 없는 소리는 Cloud 에서 다시 받음', !!key && back && !errors.length, { key, back, errors });
     page.on('dialog', (d) => d.accept());
     await page.click('#fp .ft >> nth=0', { button: 'right' }); await page.click('#plugMenu [data-pick="all"]'); await page.waitForTimeout(800);
-    rec('E7f 우클릭 → 같이 올린 것 모두 지우면 저장 조각까지 지워짐', [...cloud.mem.keys()].join() === 'music/u1/index.json', { keys: [...cloud.mem.keys()] });
+    rec('E7f 우클릭 → 같이 올린 것 모두 지우면 저장 조각까지 지워짐', !cloud.mem.size, { keys: [...cloud.mem.keys()] });
     await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, email: 'other@x.com' });
     await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]'); await page.waitForTimeout(500);
