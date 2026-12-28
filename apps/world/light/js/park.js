@@ -499,11 +499,6 @@ export function createPark(D) {
     const nz = Math.cos(ry), sg = nz >= 0 ? 1 : -1, cor = [[-1.05, 0.8], [1.05, 0.8], [1.05, 1.85], [-1.05, 1.85]].map(([x, h]) => { const [a, b] = rotP(x, 0.06 * sg, ry); return pj(a, h, b); });
     if (Math.abs(nz) > 0.05) quad(g, cor, '#244a35');
   }
-  function paintScreenP(g, ry) { // 빔프로젝터 스크린
-    for (const x of [-1.5, 1.5]) prism(g, boxP(x - 0.05, x + 0.05, -0.05, 0.05), 0, 2.6, '#333', ry);
-    prism(g, boxP(-1.45, 1.45, -0.02, 0.02), 0.7, 2.5, '#fafafa', ry, 0, 0, '#ddd');
-  }
-  function paintProj(g) { cyl(g, 0, 0, 0.05, 0, 0.75, '#333'); prism(g, boxP(-0.28, 0.28, -0.22, 0.22), 0.75, 1.0, '#2b2b2f'); const [x, y] = pj(0, 0.88, 0.22); g.beginPath(); g.arc(x, y, 0.07, 0, 6.28); g.fillStyle = '#9fd0ff'; g.fill(); }
   function paintFountain(g) {
     const f = D.fountain, rim = f.rim, h = 0.5;
     // 바깥 돌 테두리(옆면 띠 + 윗면 고리) → 물 → 가운데 단
@@ -562,7 +557,6 @@ export function createPark(D) {
   add(D.notice.board.x, D.notice.board.z, 'notice', [-1, tall(2.2), 1, 0.3], paintNotice);
   add(D.notice.box.x, D.notice.box.z, 'nbox', [-0.5, tall(1.5) - 0.3, 0.5, 0.4], paintBox);
   for (const b of D.boards) { const { q, ry } = qRy(b.ry); add(b.x, b.z, 'cb' + q, [-1.4, tall(2) - 1, 1.4, 1], (g) => paintChalk(g, ry)); }
-  for (const p of D.projectors) { const { q, ry } = qRy(p.ry); add(p.sx, p.sz, 'ps' + q, [-1.8, tall(2.7) - 1.2, 1.8, 1.2], (g) => paintScreenP(g, ry)); add(p.px, p.pz, 'pj', [-0.5, tall(1.1) - 0.3, 0.5, 0.4], paintProj); }
   { const f = D.fountain; add(f.x, f.z, 'fountain', [-f.rim - 0.2, tall(3), f.rim + 0.2, f.rim * K + 0.3], paintFountain); }
 
   // 칸으로 묶어 보이는 것만 찾는다

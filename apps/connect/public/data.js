@@ -200,10 +200,11 @@ const followRef = (a, b) => doc(db, 'diary_follows', `${a}_${b}`);
 export async function relation(owner) {
   const me = currentUid();
   if (!me || me === owner) return { self: me === owner, following: false, followedBy: false, friends: me === owner, together: null };
-  const [a, b, together] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me)), togetherWith(owner).catch(() => null)]);
-  // Friends = 예전 서로 팔로우, 또는 함께 10분 이상(규칙 diaryFriends 와 같은 조건 — 규칙은 둘 중 한 사람 목록이면 됨)
-  const known = (together?.secs || 0) >= KNOWN;
-  return { self: false, following: a.exists(), followedBy: b.exists(), friends: (a.exists() && b.exists()) || known, together };
+  const [a, b, together, theirs, mine, blocks] = await Promise.all([getDoc(followRef(me, owner)), getDoc(followRef(owner, me)), togetherWith(owner).catch(() => null),
+    isFriendOf(owner, me), isFriendOf(me, owner), myBlocks()]);
+  // Friends = 예전 서로 팔로우, 또는 글 주인이 나를 친구로 넣음(규칙 diaryFriends 와 같은 조건)
+  const mutual = a.exists() && b.exists();
+  return { self: false, following: a.exists(), followedBy: b.exists(), friends: mutual || theirs, added: mine, mutual, blocked: blocks.has(owner), together };
 }
 
 export async function follow(owner) {
@@ -360,7 +361,7 @@ export async function importFromConnect() {
   return n;
 }
 
-/** 공개 글 말고 내가 볼 수 있는 글: 친구(함께 10분 이상, 또는 옛 맞팔)의 친구공개 글 + 공개가 아닌 내 글 */
+/** 공개 글 말고 내가 볼 수 있는 글: 나를 친구로 넣은 사람(또는 옛 맞팔)의 친구공개 글 + 공개가 아닌 내 글 */
 async function privateEntries() {
   const me = currentUid();
   const col = collection(db, 'diary_entries');
@@ -368,7 +369,9 @@ async function privateEntries() {
     getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))),
     getDoc(doc(db, 'connect_lists', me)),
   ]);
-  const friends = new Set(Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN).map(([id]) => id));
+  const known = Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN)
+    .sort((x, y) => y[1].secs - x[1].secs).slice(0, 100).map(([id]) => id);
+  const friends = new Set((await Promise.all(known.map(async (id) => ((await isFriendOf(id, me)) ? id : null)))).filter(Boolean));
   await Promise.all(follows.docs.map(async (d) => {
     const id = d.data().followee;
     if (!friends.has(id) && (await getDoc(followRef(id, me))).exists()) friends.add(id);
@@ -387,8 +390,10 @@ export function feedPager() {
   const col = collection(db, 'diary_entries');
   const seen = new Set();
   let queue = []; let last = null; let more = true; let first = true;
-  const add = (list) => { list.forEach((e) => { if (!seen.has(e.id)) { seen.add(e.id); queue.push(e); } }); };
+  let blocks = new Set();
+  const add = (list) => { list.forEach((e) => { if (!seen.has(e.id) && !blocks.has(e.uid)) { seen.add(e.id); queue.push(e); } }); };
   return async function next(n = 10) {
+    if (first) blocks = await myBlocks();
     if (first) { first = false; add(await privateEntries().catch((e) => { console.warn('feed', e); return []; })); }
     while (more && queue.filter((e) => e.visibility === 'anyone').length < n) {
       const size = n * 2;
@@ -420,9 +425,9 @@ export async function getPhotos(entry) {
 }
 
 export async function getComments(id) {
-  const cs = await getDocs(query(collection(db, 'diary_entries', id, 'comments'), orderBy('createdAt')));
-  return Promise.all(cs.docs.map(async (d) => ({
-    id: d.id, parentId: d.data().parentId || null, body: d.data().body,
+  const [cs, blocks] = await Promise.all([getDocs(query(collection(db, 'diary_entries', id, 'comments'), orderBy('createdAt'))), myBlocks()]);
+  return Promise.all(cs.docs.filter((d) => !blocks.has(d.data().uid)).map(async (d) => ({
+    id: d.id, uid: d.data().uid, parentId: d.data().parentId || null, body: d.data().body,
     createdAt: ms(d.data().createdAt), author: await getUserById(d.data().uid),
   })));
 }
@@ -690,18 +695,19 @@ export async function deleteComments(entry, ids) {
 export async function search(q) {
   const k = String(q || '').trim().toLowerCase();
   if (!k) return { users: [], titles: [], contents: [] };
-  const [userSnap, mine, pub] = await Promise.all([
+  const [userSnap, mine, pub, blocks] = await Promise.all([
     getDocs(query(collection(db, 'diary_users'), limit(1000))),
     currentUid() ? privateEntries().catch(() => []) : [],
     getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(400))),
+    myBlocks(),
   ]);
-  const users = userSnap.docs.map((d) => toUser(d.id, d.data()))
+  const users = userSnap.docs.filter((d) => !blocks.has(d.id)).map((d) => toUser(d.id, d.data()))
     .filter((u) => (u.name || '').toLowerCase().includes(k) || (u.username || '').toLowerCase().includes(k));
   const seen = new Map();
   mine.forEach((e) => seen.set(e.id, e));
   const rest = pub.docs.filter((d) => !seen.has(d.id) && `${d.data().title || ''}\n${d.data().body || ''}\n${(d.data().caps || []).join('\n')}`.toLowerCase().includes(k));
   (await Promise.all(rest.map((d) => toEntry(d.id, d.data())))).forEach((e) => seen.set(e.id, e));
-  const all = [...seen.values()].sort(byNewest);
+  const all = [...seen.values()].filter((e) => !blocks.has(e.uid)).sort(byNewest);
   const text = (e) => `${e.body}\n${(e.caps || []).join('\n')}`.toLowerCase();
   return {
     users,
@@ -713,7 +719,8 @@ export async function search(q) {
 /* ---------- notifications ---------- */
 export async function listNotifs() {
   const snap = await getDocs(query(collection(db, 'diary_notifs'), where('to', '==', currentUid()), limit(40)));
-  return Promise.all(snap.docs.map(async (d) => ({
+  const blocks = await myBlocks();
+  return Promise.all(snap.docs.filter((d) => !blocks.has(d.data().from)).map(async (d) => ({
     id: d.id, kind: d.data().kind, entryId: d.data().entryId || null,
     createdAt: ms(d.data().createdAt), from: await getUserById(d.data().from),
   })));
@@ -731,7 +738,7 @@ export async function markNotifsSeen() {
 export const KNOWN = 600; // 이만큼(초) 함께 있었으면 아는 사람
 
 export class ApiError extends Error {
-  constructor(status, body) { super(body?.error || `HTTP ${status}`); this.status = status; this.code = body?.code || body?.error || ''; }
+  constructor(status, body) { super(body?.error || `HTTP ${status}`); this.status = status; this.code = body?.code || body?.error || ''; this.data = body; }
 }
 async function api(path, body) {
   const u = auth.currentUser;
@@ -749,8 +756,8 @@ async function api(path, body) {
 }
 
 export const sendPing = (p) => api('/api/here', p);
-export async function setShare(on) {
-  await api('/api/share', { on });
+export async function setShare(on, agree) {
+  await api('/api/share', { on, agree });
   return getUserById(currentUid(), true);
 }
 export async function forgetLocation() {
@@ -778,7 +785,11 @@ export async function getList(uid, minSecs = KNOWN) {
   const people = s.exists() ? s.data().people || {} : {};
   const rows = Object.entries(people).filter(([, v]) => (v.secs || 0) >= minSecs)
     .sort((a, b) => b[1].secs - a[1].secs).slice(0, 300);
-  const out = await Promise.all(rows.map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0 })));
+  const mine = uid === currentUid();
+  // 내 목록이면 그 사람을 친구로 넣었는지도(친구만 친구공개 글을 본다)
+  const [blocks, added] = await Promise.all([myBlocks(), mine
+    ? getDocs(collection(db, 'connect_friends', uid, 'u')).then((x) => new Set(x.docs.map((d) => d.id)), () => new Set()) : new Set()]);
+  const out = await Promise.all(rows.filter(([id]) => !blocks.has(id)).map(async ([id, v]) => ({ user: await getUserById(id), secs: v.secs || 0, days: v.days || 0, last: v.last || 0, friend: added.has(id) })));
   return out.filter((r) => r.user.username !== 'deleted');
 }
 let myListCache = null;
@@ -838,10 +849,40 @@ export async function markChatRead(other) {
 }
 const blockRef = (other) => doc(db, 'connect_blocks', currentUid(), 'u', other);
 export const isBlocked = async (other) => (await getDoc(blockRef(other))).exists();
+let blockCache = null;
+/** 내가 차단한 사람들(uid 집합). 어느 앱에서 차단했든 여기 있다. */
+export async function myBlocks() {
+  const me = currentUid();
+  if (!me) return new Set();
+  if (!blockCache || blockCache.uid !== me || Date.now() - blockCache.at > 60_000) {
+    const p = getDocs(collection(db, 'connect_blocks', me, 'u')).then((s) => new Set(s.docs.map((d) => d.id)), (e) => { console.warn('blocks', e); blockCache = null; return new Set(); });
+    blockCache = { uid: me, at: Date.now(), ids: p };
+  }
+  return blockCache.ids;
+}
+export async function listBlocked() {
+  return Promise.all([...await myBlocks()].map((id) => getUserById(id)));
+}
+const friendRef = (owner, other) => doc(db, 'connect_friends', owner, 'u', other);
+export const isFriendOf = (owner, other) => getDoc(friendRef(owner, other)).then((s) => s.exists(), () => false);
+/** 내 친구공개 글을 볼 수 있는 사람으로 넣거나 뺀다 */
+export async function setFriend(other, on) {
+  const batch = writeBatch(db);
+  if (on) batch.set(friendRef(currentUid(), other), { at: serverTimestamp() }); else batch.delete(friendRef(currentUid(), other));
+  await batch.commit();
+}
+/** 신고 하나를 보낸다(wae-report.js 의 reportDoc) */
+export async function sendReport(d) {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'wae_reports', timeId()), { ...d, ts: serverTimestamp() });
+  await batch.commit();
+}
 export async function setBlocked(other, on) {
   const batch = writeBatch(db);
   if (on) batch.set(blockRef(other), { at: serverTimestamp() }); else batch.delete(blockRef(other));
   await batch.commit();
+  blockCache = null;
+  if (on) await setFriend(other, false).catch(() => {}); // 차단하면 친구에서도 뺀다
 }
 
 /** listPublic · familyPublic · recHide */

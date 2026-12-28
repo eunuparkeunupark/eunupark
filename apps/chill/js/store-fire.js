@@ -3,6 +3,7 @@
 // (방장이 15초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
 // 통화 참가 표시 call/{uid}·WebRTC 신호 call_signals. 대화·게임·사진은 P2P(DataChannel)로만 오가고 서버에 남지 않는다.
 import { cleanPeer } from '../wae/wae-peer.js';
+import { createSafety } from '../wae/wae-report.js';
 export function fireStore(F, db, me, idToken) {
   const R = (rid, ...p) => F.doc(db, 'chill_rooms', rid, ...p);
   const C = (rid, ...p) => F.collection(db, 'chill_rooms', rid, ...p);
@@ -17,6 +18,7 @@ export function fireStore(F, db, me, idToken) {
   return {
     me,
     local: false,
+    safety: createSafety({ F, db, me, app: 'chill' }), // 신고·차단
     // 통화용 TURN 인증 정보(api/turn.js). 못 받으면 null(나중에 다시), 설정이 없거나 하루 상한이면 빈 목록(STUN 만)
     async ice() {
       const t = idToken ? await idToken() : '';

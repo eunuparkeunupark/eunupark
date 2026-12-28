@@ -1,4 +1,6 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 world_*). 규칙: firebase/firestore.rules 의 "world" 구역.
+import { createSafety } from '../wae/wae-report.js';
+import { guardStore } from './guard.js';
 import { sortSignals } from './signals.js';
 import { cleanPeer } from '../wae/wae-peer.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
@@ -27,7 +29,7 @@ export function fireStore(F, db, me, rt) {
     sub();
     return () => { dead = true; clearTimeout(timer); un && un(); };
   };
-  return {
+  return guardStore({
     me,
     local: false,
     health: (cb) => { HL.add(cb); cb(bad.size ? [...bad.values()][0] : null); },
@@ -65,7 +67,7 @@ export function fireStore(F, db, me, rt) {
       return F.setDoc(ref, { uid: me.uid, name: me.name || '', text, ts: Date.now() }).then(ok('say'), fail('say'))
         .then((v) => { setTimeout(() => F.deleteDoc(ref).catch(() => {}), CHAT_TTL); return v; });
     },
-    // 공지·건의·프로젝터·칠판(notice.js·projector.js·board.js): id 없으면 컬렉션(ts 순 최근 50), 있으면 문서 하나(없으면 null).
+    // 공지·건의·칠판(notice.js·board.js): id 없으면 컬렉션(ts 순 최근 50), 있으면 문서 하나(없으면 null).
     // 규칙을 아직 게시 안 했으면 조용히 빈 값(Offline 표시는 안 함)
     watch: (name, id, cb) => {
       const err = (e) => { console.warn('world', name, e?.code || e); cb(id ? null : []); };
@@ -77,7 +79,7 @@ export function fireStore(F, db, me, rt) {
     relay: rt ? rtRelay(rt, me) : null,
     put: (name, id, data) => F.setDoc(id != null ? F.doc(db, name, String(id)) : F.doc(col(name)), { ...data, ts: Date.now() }),
     drop: (name, id) => F.deleteDoc(F.doc(db, name, String(id))),
-  };
+  }, createSafety({ F, db, me, app: 'world' }));
 }
 
 // Realtime Database 릴레이. rt = { app, base(SDK 주소), url(DB 주소) }. DB 가 없거나 규칙이 막으면 start() 가 false

@@ -1,5 +1,7 @@
 // 로컬 데모 저장소: *.eunupark.com 밖(개발)이나 설정을 못 받았을 때. 같은 브라우저의 탭끼리 BroadcastChannel 로
 // 접속자·신호·채팅을 주고받으므로, 탭 두 개를 열면 멀티플레이(WebRTC 포함)를 그대로 시험할 수 있다.
+import { createSafety } from '../../wae/wae-report.js';
+import { guardStore } from '../../js/guard.js';
 import { sortSignals } from './signals.js';
 
 export function localStore(me) {
@@ -33,7 +35,7 @@ export function localStore(me) {
   // 릴레이(Realtime Database 대신 BroadcastChannel, ?nop2p 시험용)
   const RS = new Set(), RI = new Set(); let rtOn = false;
   bc.postMessage({ k: 'hello' });
-  return {
+  return guardStore({
     me,
     local: true,
     players: (cb) => { PL.add(cb); setTimeout(() => cb(rows()), 0); return () => PL.delete(cb); },
@@ -57,5 +59,5 @@ export function localStore(me) {
       send: (to, j) => bc.postMessage({ k: 'rtm', from: me.uid, to, j }),
       stop: () => { rtOn = false; },
     },
-  };
+  }, createSafety({ me, app: 'light' }));
 }

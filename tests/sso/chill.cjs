@@ -151,7 +151,10 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     const w = await writes(page);
     rec('C4 링크(?r=)로 남의 방 → 방을 덮어쓰지 않음, 최근 참가자만 칸(35초 넘은 사람 없음), 방장 왕관은 owner, 음소거 표시, 신호는 call_signals 로',
       !w.some((x) => x.startsWith('set:chill_rooms/' + RID + '|')) && tl.length === 2 && tl.some((t) => t.u === 'z9' && t.name === 'Jason' && t.crown && t.muted) && tl.some((t) => t.u === 'u1' && !t.crown)
-      && w.some((x) => new RegExp('^set:chill_rooms/' + RID + '/call_signals/[^|]+\\|data,from,to,ts$').test(x)) && !errors.length, { tl, w, errors }); await ctx.close(); }
+      && w.some((x) => new RegExp('^set:chill_rooms/' + RID + '/call_signals/[^|]+\\|data,from,to,ts$').test(x)) && !errors.length, { tl, w, errors });
+    await page.click('#bMem'); await page.click('#mem [data-m="report"][data-u="z9"]'); await page.locator('.w-report button', { hasText: /Block only|차단만/ }).click(); await page.waitForTimeout(600);
+    const gone = await tiles(page), bdoc = await page.evaluate(() => window.__fdb.docs['connect_blocks/u1/u/z9']);
+    rec('C4b 멤버 목록 ⋯ → 차단만: connect_blocks 에 저장되고 그 사람 칸이 나에게서 사라짐', gone.length === 1 && gone[0].u === 'u1' && bdoc?.name === 'Jason' && !errors.length, { gone, bdoc, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/?r=' + RID);
     await ready(page);
@@ -161,6 +164,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     await page.fill('#enter [name=name]', 'Savanah'); await page.click('#enter .en-go');
     await page.waitForFunction((r) => window.__fdb.docs['chill_rooms/' + r + '/call/guest_ab12cd'], RID, { timeout: 10000 }).catch(() => {});
     const row = await page.evaluate((r) => window.__fdb.docs['chill_rooms/' + r + '/call/guest_ab12cd'], RID);
+    rec('C5a 손님 입장 카드에 약관·개인정보 처리방침 링크', await page.evaluate(() => document.querySelectorAll('#enLaw a[href*="eunupark.com/"]').length === 2));
     rec('C5 세션 없음 → /api/guest 손님 토큰(게이트 없음), 이름 비면 못 들어가고 이름을 쓰면 그 이름으로 참가(chill.name 기억)',
       reqs.includes('POST /api/guest') && st.calls.includes('customToken:GT') && st.name === '' && st.guest && stay && !(await gateShown(page)) && row && row.name === 'Savanah'
       && (await page.evaluate(() => localStorage.getItem('chill.name'))) === 'Savanah' && !errors.length, { st, stay, row, reqs, errors }); await ctx.close(); }

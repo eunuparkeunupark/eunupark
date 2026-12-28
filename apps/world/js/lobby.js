@@ -93,7 +93,6 @@ export function runLobby(A) {
       if (done) return;
       const n = nameIn.value.trim().replace(/\s+/g, ' ').slice(0, 16);
       // 손님(로그인 안 함)은 이름을 써야 들어감
-      if (!n && me.guest) { nameIn.focus(); nameIn.classList.remove('need'); void nameIn.offsetWidth; nameIn.classList.add('need'); return; }
       if (n) { me.name = n; ls.set(KN, n); mine.setName(n); }
       ls.set(KL, encode(look));
       done = true;

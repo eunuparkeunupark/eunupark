@@ -851,3 +851,15 @@ body:has(.chat) main { padding-bottom: 0; }
 
 /* OSM 타일을 디자인처럼 밝은 회색으로(경로·핀은 그대로 빨강) */
 .today-map .leaflet-tile-pane { filter: grayscale(1) brightness(1.08) contrast(.9); }
+
+/* 프로필 버튼 줄(Chat · 친구 · ⋯), Lists 의 친구 버튼 */
+.p-actions { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: var(--s4); }
+.p-actions .p-chat { margin-top: 0; }
+.p-actions .e-more { margin-left: 0; }
+.friend-btn { flex: none; }
+@media (max-width: 480px) { .list-row .level { display: none; } }
+
+/* 위치 수집·이용 동의(Today) */
+.loc-ask ul { margin: 12px 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.loc-ask a { font-size: 13px; color: inherit; }
+.loc-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

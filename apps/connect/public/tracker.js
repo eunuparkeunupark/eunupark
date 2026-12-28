@@ -10,7 +10,7 @@ let fix = null;           // 마지막 위치 {lat, lng, acc, at}
 let wake = null;          // Wake Lock
 let wantWake = false;
 const subs = new Set();
-export const state = { on: false, error: '', near: 0, together: 0, lastSent: 0, fix: null };
+export const state = { on: false, error: '', near: 0, together: 0, settling: false, lastSent: 0, fix: null };
 const emit = () => subs.forEach((f) => f(state));
 export const onChange = (f) => { subs.add(f); return () => subs.delete(f); };
 
@@ -19,7 +19,7 @@ async function send() {
   try {
     const r = await data.sendPing({ lat: fix.lat, lng: fix.lng, acc: fix.acc, day: localDate() });
     if (r?.sharing === false) { state.error = 'sharing-off'; }
-    else { state.error = ''; if (!r?.skipped) { state.near = r?.near || 0; state.together = r?.together || 0; state.lastSent = Date.now(); } }
+    else { state.error = ''; if (!r?.skipped) { state.near = r?.near || 0; state.together = r?.together || 0; state.settling = !!r?.settling; state.lastSent = Date.now(); } }
   } catch (e) {
     state.error = e.status === 503 ? 'server' : e.status === 401 ? 'auth' : 'network';
   }

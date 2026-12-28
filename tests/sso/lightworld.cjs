@@ -1,4 +1,4 @@
-// EP World 2D(world.eunupark.com/light/) SSO + 손님 입장 + Firestore(lightworld_players·signals·chat·chat_log·visits) 브라우저 테스트
+// EP World 2D(world.eunupark.com/light/) SSO(회원만) + 신고·차단 + Firestore(lightworld_players·signals·chat·chat_log·visits) 브라우저 테스트
 // Firestore 는 world.cjs 와 같은 페이지 안 메모리 가짜. 2D 캔버스라 가볍다.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -67,7 +67,6 @@ async function setup(ctx, { session, authDown, seed, noGuest }) {
       if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
       if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
       if (u.pathname === '/api/session') return J(session.value);
-      if (u.pathname === '/api/guest') return noGuest ? J({ error: 'bad_origin' }, 403) : J({ uid: 'guest_ab12cd', customToken: 'GT' });
       if (u.pathname === '/api/logout') { session.value = { user: null }; return J({ ok: true }); }
       if (u.pathname === '/login') return r.fulfill({ status: 200, headers: { 'content-type': 'text/html' }, body: '<h1>login</h1>' });
     }
@@ -168,23 +167,25 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.keyboard.down('s'); await page.waitForTimeout(1500); await page.keyboard.up('s');
     await page.keyboard.press(' '); await page.waitForTimeout(1000); const sw2 = await page.evaluate(() => [window.__lw.P.water, window.__lw.P.shakeT > 0]);
     rec('L16 연못에 점프해 들어가 수영, 물가에서 Space 로 나와 털기', sw1 === 'pond' && sw2[0] === null && sw2[1], { sw1, sw2 });
+    // 신고·차단: 접속자 목록을 펼치고 ⋯ → 차단만 → 사람·채팅이 사라지고, 차단 목록에서 풀면 돌아온다
+    const until = (f) => page.waitForFunction(f, null, { timeout: 10000 }).catch(() => {});
+    await page.locator('#people').click({ position: { x: 30, y: 12 } }); await page.waitForTimeout(700);
+    await page.locator('#people [data-rp="u0"]').click(); await page.locator('.w-report input[value=abuse]').check(); await page.fill('.w-report textarea', 'wasd');
+    await page.locator('.w-report button[type=submit]').click(); await until(() => window.__lw.others.size === 0);
+    const rb = await page.evaluate(() => ({ n: window.__lw.others.size, chat: document.querySelector('.chat-log').textContent, block: window.__fdb.docs['connect_blocks/u1/u/u0'], rep: Object.entries(window.__fdb.docs).filter(([k]) => /^wae_reports\//.test(k)).map(([, v]) => v) }));
+    await page.locator('.w-report .w-btn').click(); await page.waitForTimeout(700);
+    await page.locator('#people .pp-more[data-rp]').click(); await page.locator('.w-report .who .w-btn').click(); await until(() => window.__lw.others.size === 1);
+    const back = await page.evaluate(() => window.__lw.others.size); await page.locator('.w-report .w-primary').click();
+    rec('L17 ⋯ → 신고 + 차단: wae_reports·connect_blocks 에 저장, 그 사람 몸·채팅이 사라지고, 차단을 풀면 다시 보임',
+      rb.n === 0 && !/James/.test(rb.chat) && rb.block?.name === 'James' && rb.rep.length === 1 && rb.rep[0].app === 'light' && rb.rep[0].target === 'u0' && rb.rep[0].note === 'wasd' && back === 1 && !errors.length, { rb, back, errors });
     await signOut(page);
-    for (const end = Date.now() + 20000; Date.now() < end;) { if (reqs.includes('POST /api/logout') && await page.evaluate(() => !!window.__lwReady).catch(() => false)) break; await page.waitForTimeout(400); }
-    await page.waitForTimeout(1500);
-    const after = await page.evaluate(() => window.__fb.calls);
-    rec('L6 로그아웃 → POST /api/logout, 새로고침 뒤 손님 토큰으로 다시 입장 카드', reqs.includes('POST /api/logout') && after.includes('customToken:GT'), { reqs, after }); await ctx.close(); }
+    for (const end = Date.now() + 20000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) break; await page.waitForTimeout(400); }
+    rec('L6 로그아웃 → POST /api/logout, 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, errors, reqs } = await setup(ctx, { session: { value: { user: null } } });
     await page.goto(base + '/');
-    await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
-    const st = await page.evaluate(() => ({ calls: window.__fb.calls, name: document.getElementById('lbName').value, guest: document.getElementById('account').classList.contains('guest') }));
-    await page.click('#lbMic'); await page.click('#lbGo'); await page.waitForTimeout(300);
-    const stay = await page.evaluate(() => !document.getElementById('lobby').hidden && !window.__lw);
-    await page.fill('#lbName', 'Savanah'); await page.click('#lbGo');
-    await page.waitForFunction(() => window.__fdb.docs['lightworld_players/guest_ab12cd'], null, { timeout: 10000 }).catch(() => {});
-    const row = await page.evaluate(() => window.__fdb.docs['lightworld_players/guest_ab12cd']);
-    rec('L7 세션 없음 → /api/guest 손님 토큰(게이트 없음), 이름 칸 비어 있으면 못 들어가고 이름을 쓰면 그 이름으로 입장(epw.name 기억)',
-      reqs.includes('POST /api/guest') && st.calls.includes('customToken:GT') && st.name === '' && st.guest && stay && !(await gateShown(page)) && row && row.name === 'Savanah'
-      && (await page.evaluate(() => localStorage.getItem('epw.name'))) === 'Savanah' && !errors.length, { st, stay, row, reqs, errors }); await ctx.close(); }
+    for (const end = Date.now() + 20000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) break; await page.waitForTimeout(300); }
+    const g = await gateShown(page);
+    rec('L7 세션 없음 → 로그인 화면(손님 입장 없음: /api/guest 를 안 부름)', g && !reqs.includes('POST /api/guest') && !(await page.evaluate(() => !!window.__lwReady)) && !errors.length, { g, reqs, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(2500); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
@@ -196,7 +197,7 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.click('#lbMic'); await page.click('#lbGo'); await page.waitForTimeout(500);
     rec('L9 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 로컬 데모로 입장',
       reqs.length === 0 && !errors.length && await page.evaluate(() => !!window.__lw && window.__lw.P && document.getElementById('lobby').hidden), { reqs, errors }); await ctx.close(); }
-  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
     // 3D 쪽은 무거워 HTML 만 보고 스크립트는 막는다
     await page.route('**/js/main.js', (r) => (r.request().url().includes('/light/') ? r.fallback() : r.abort()));
     await page.goto(base + '/'); await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});

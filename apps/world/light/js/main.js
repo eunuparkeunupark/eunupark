@@ -27,6 +27,7 @@ export async function start(store) {
   const D = await (await fetch(new URL('../data/park.json', import.meta.url))).json();
   const park = createPark(D), play = createPlay(D, park);
   let net = null;
+  const said = []; // 최근 채팅(신고에 붙임)
   const sound = createSound(() => net?.ctx()), fx = createFx(park);
   const fruit = createFruit(D, park, { send: (m) => net?.broadcast(m), sound, fx });
   const cats = createCats(D, park, { sound }), sky = createSky(D, park);
@@ -474,7 +475,7 @@ export async function start(store) {
     net = createNet({ store, getState: () => P, onMessage });
     chat = createChat({
       root: $('chat'), store,
-      onNew: (m) => { if (m.uid) bubbles.set(m.uid, { text: m.text, until: performance.now() + BUBBLE_MS }); },
+      onNew: (m) => { said.push({ uid: m.uid, text: m.text }); if (said.length > 200) said.shift(); if (m.uid) bubbles.set(m.uid, { text: m.text, until: performance.now() + BUBBLE_MS }); },
       onOpen: () => keys.clear(),
     });
     if (micPref) toggleMic(); // 클릭(사용자 동작) 안에서 AudioContext 를 연다
@@ -495,15 +496,27 @@ export async function start(store) {
   }
   // 왼쪽 위 접속자 목록(나 + 지금 공원에 있는 사람, 6명 + "+N more", 누르면 다 펼침)
   const peopleEl = $('people'); let peopleOpen = false, peopleKey = '';
-  peopleEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); peopleOpen = !peopleOpen; peopleKey = ''; paintPeople(); });
+  peopleEl.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    const rp = e.target.closest('[data-rp]'); // 신고·차단(목록을 펼쳤을 때), 차단하면 store 입구에서 걸러진다(../../js/guard.js)
+    if (rp) {
+      e.preventDefault();
+      const uid = rp.dataset.rp;
+      if (!uid) store.safety.openList({ lang: 'ko' });
+      else store.safety.open({ target: uid, name: others.get(uid)?.name || 'Guest', ref: 'light', lang: 'ko', sample: said.filter((m) => m.uid === uid).slice(-15).map((m) => m.text).join('\n') });
+      return;
+    }
+    peopleOpen = !peopleOpen; peopleKey = ''; paintPeople();
+  });
   function paintPeople() {
     if (!entered) return;
-    const names = [...others.values()].map((o) => o.name || 'Guest').sort((a, b) => a.localeCompare(b));
-    const all = [{ n: me.name, me: true }, ...names.map((n) => ({ n }))], max = peopleOpen ? 200 : 6;
-    const key = all.map((p) => p.n).join('|') + peopleOpen;
+    const names = [...others].map(([uid, o]) => ({ uid, n: o.name || 'Guest' })).sort((a, b) => a.n.localeCompare(b.n));
+    const all = [{ n: me.name, me: true }, ...names], max = peopleOpen ? 200 : 6;
+    const key = all.map((p) => p.n + (p.uid || '')).join('|') + peopleOpen + store.safety.ids.length;
     if (key === peopleKey) return; peopleKey = key;
     const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    peopleEl.innerHTML = `<div class="pp-h"><i></i>Online ${all.length}</div>` + all.slice(0, max).map((p) => `<div class="pp-r${p.me ? ' me' : ''}"><span class="pp-f"></span>${esc(p.n)}</div>`).join('')
+    peopleEl.innerHTML = `<div class="pp-h"><i></i>Online ${all.length}</div>` + all.slice(0, max).map((p) => `<div class="pp-r${p.me ? ' me' : ''}"><span class="pp-f"></span>${esc(p.n)}${peopleOpen && p.uid ? `<button type="button" class="pp-rp" data-rp="${esc(p.uid)}" aria-label="신고 · 차단" title="신고 · 차단">⋯</button>` : ''}</div>`).join('')
+      + (peopleOpen && store.safety.ids.length ? '<div class="pp-more" data-rp="">차단한 사람</div>' : '')
       + (all.length > max ? `<div class="pp-more">+${all.length - max} more…</div>` : '');
     peopleEl.hidden = false;
   }

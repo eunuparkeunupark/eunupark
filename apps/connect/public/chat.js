@@ -27,7 +27,7 @@ function dayLabel(t) {
 }
 const shortTime = (t) => (localDate(t) === localDate() ? fmtClock(t) : dayLabel(t));
 
-export function viewChat({ app, me, data, errText }, username) {
+export function viewChat({ app, me, data, errText, report }, username) {
   let alive = true;
   const listBox = h('div', { class: 'chat-rows' });
   const room = h('section', { class: 'chat-room', 'aria-label': 'Conversation' });
@@ -74,7 +74,9 @@ export function viewChat({ app, me, data, errText }, username) {
       if (!blocked && !confirm(`Block ${user.name}? They won’t be able to message you.`)) return;
       try { await data.setBlocked(user.id, !blocked); blocked = !blocked; paintBlock(); } catch (e) { toast(errText(e)); }
     } });
-    const menu = h('div', { class: 'menu', hidden: true }, blockBtn);
+    // 신고에는 상대가 보낸 최근 말만 붙인다
+    const reportBtn = h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, { ref: `chat/${user.username}`, sample: list.filter((m) => !m.mine).slice(-15).map((m) => m.text).join('\n'), after: () => { blocked = true; paintBlock(); } }); } }, 'Report');
+    const menu = h('div', { class: 'menu', hidden: true }, reportBtn, blockBtn);
     const foot = h('div', { class: 'chat-foot' }, form);
     function paintBlock() {
       blockBtn.textContent = blocked ? 'Unblock' : 'Block';

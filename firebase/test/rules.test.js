@@ -477,18 +477,51 @@ test('connect: Lists 는 본인 또는 공개했을 때만, 공유(share)는 서
   await assertFails(updateDoc(doc(user('author'), 'diary_users/author'), { listPublic: 'yes' }))
 })
 
-test('connect: Friends 공개 글은 서로 팔로우 또는 함께 10분 이상 있었던 사람에게', async () => {
+test('connect: Friends 공개 글은 주인이 친구로 넣은 사람(또는 옛 맞팔)에게만, 함께 보낸 시간만으로는 안 열림', async () => {
   await seed(async (db) => {
     await setDoc(doc(db, 'diary_users/author'), connectProfile())
     await setDoc(doc(db, 'diary_entries/f1'), diaryEntry({ visibility: 'friends' }))
-    await setDoc(doc(db, 'connect_lists/author'), { people: { pal: { secs: 700 }, brief: { secs: 120 } } })
-    await setDoc(doc(db, 'connect_lists/mate'), { people: { author: { secs: 3600 } } })
+    await setDoc(doc(db, 'connect_lists/author'), { people: { pal: { secs: 700 }, near: { secs: 9000 } } })
+    await setDoc(doc(db, 'connect_lists/faker'), { people: { author: { secs: 3600 } } })
+    await setDoc(doc(db, 'diary_follows/old_author'), { follower: 'old', followee: 'author' })
+    await setDoc(doc(db, 'diary_follows/author_old'), { follower: 'author', followee: 'old' })
   })
-  await assertSucceeds(getDoc(doc(user('pal'), 'diary_entries/f1')), '주인 목록에 10분 이상')
-  await assertSucceeds(getDoc(doc(user('mate'), 'diary_entries/f1')), '내 목록에 주인이 10분 이상')
-  await assertFails(getDoc(doc(user('brief'), 'diary_entries/f1')), '2분만')
-  await assertFails(getDoc(doc(user('stranger'), 'diary_entries/f1')))
+  await assertFails(getDoc(doc(user('faker'), 'diary_entries/f1')), '내 목록에만 10분(가짜 위치)')
+  await assertFails(getDoc(doc(user('near'), 'diary_entries/f1')), '주인 목록에 있어도 친구로 넣기 전')
+  await assertFails(setDoc(doc(user('faker'), 'connect_friends/author/u/faker'), { at: serverTimestamp() }), '스스로 친구 되기')
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_friends/author/u/pal'), { at: serverTimestamp() }))
+  await assertSucceeds(getDoc(doc(user('pal'), 'connect_friends/author/u/pal')), '내가 들어 있는지')
+  await assertFails(getDoc(doc(user('faker'), 'connect_friends/author/u/pal')))
+  await assertFails(getDocs(collection(user('pal'), 'connect_friends/author/u')), '남의 친구 목록')
+  await assertSucceeds(getDoc(doc(user('pal'), 'diary_entries/f1')))
   await assertSucceeds(getDocs(query(collection(user('pal'), 'diary_entries'), where('uid', '==', 'author'), where('visibility', '==', 'friends'))))
+  await assertSucceeds(getDoc(doc(user('old'), 'diary_entries/f1')), '옛 맞팔')
+  // 차단하면 친구여도 못 보고, 공개 글에도 댓글·좋아요·알림·가족 요청을 못 함
+  await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ visibility: 'anyone' })))
+  const comment = { uid: 'pal', parentId: null, body: 'hi', createdAt: serverTimestamp() }
+  await assertSucceeds(setDoc(doc(user('pal'), 'diary_entries/a1/comments/c1'), comment))
+  await assertSucceeds(setDoc(doc(user('author'), 'connect_blocks/author/u/pal'), { at: serverTimestamp(), name: 'Pal' }))
+  await assertFails(getDoc(doc(user('pal'), 'diary_entries/f1')))
+  await assertFails(setDoc(doc(user('pal'), 'diary_entries/a1/comments/c2'), comment))
+  await assertFails(setDoc(doc(user('pal'), 'diary_entries/a1/likes/pal'), { createdAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(user('pal'), 'diary_notifs/n1'), { to: 'author', from: 'pal', kind: 'like', entryId: 'a1', createdAt: serverTimestamp() }))
+  await assertFails(getDoc(doc(user('pal'), 'connect_blocks/author/u/pal')), '차단당한 것을 알 수 없음')
+})
+
+test('wae_reports: 자기 이름으로만 넣고 관리자만 읽는다, 차단은 손님도', async () => {
+  const r = { app: 'chill', from: 'u1', target: 'u2', tname: 'Bad', kind: 'user', ref: 'room', sample: '', reason: 'abuse', note: '', ts: serverTimestamp() }
+  await assertSucceeds(setDoc(doc(user('u1'), 'wae_reports/a'), r))
+  await assertSucceeds(setDoc(doc(user('guest_1', { guest: true }), 'wae_reports/g'), { ...r, from: 'guest_1' }))
+  await assertFails(setDoc(doc(user('u3'), 'wae_reports/b'), r), '남의 이름으로')
+  await assertFails(setDoc(doc(user('u1'), 'wae_reports/c'), { ...r, target: 'u1' }), '자기 신고')
+  await assertFails(setDoc(doc(user('u1'), 'wae_reports/d'), { ...r, reason: 'x' }))
+  await assertFails(setDoc(doc(user('u1'), 'wae_reports/e'), { ...r, note: 'x'.repeat(501) }))
+  await assertFails(getDoc(doc(user('u1'), 'wae_reports/a')))
+  await assertFails(setDoc(doc(anon(), 'wae_reports/f'), r))
+  await assertSucceeds(getDocs(collection(ssoUser('a1', OWNER), 'wae_reports')))
+  await assertSucceeds(deleteDoc(doc(ssoUser('a1', OWNER), 'wae_reports/a')))
+  await assertSucceeds(setDoc(doc(user('guest_1', { guest: true }), 'connect_blocks/guest_1/u/u2'), { at: serverTimestamp(), name: 'x' }))
+  await assertFails(setDoc(doc(user('u1'), 'connect_blocks/u2/u/u3'), { at: serverTimestamp() }))
 })
 
 test('connect: 가족 트리는 본인이 쓰고 공개했을 때만 남이 읽는다', async () => {
@@ -820,14 +853,12 @@ test('world: 채팅 전체 기록은 본인 줄만 만들고 수정 없음, 관�
   await assertSucceeds(deleteDoc(doc(admin, 'world_chat_log/c1')))
 })
 
-test('world: 빔프로젝터 사진·칠판 그림은 0~2번만, JPEG 문자열, 지우기는 올린 사람·관리자', async () => {
+test('world: 칠판 그림은 0~2번만, JPEG 문자열, 없앤 빔프로젝터(world_screens)는 아무도 못 올림', async () => {
   const img = 'data:image/jpeg;base64,AAAA'
-  await assertSucceeds(setDoc(doc(user('u1'), 'world_screens/0'), { uid: 'u1', name: 'J', img, ts: 1 }))
-  await assertFails(setDoc(doc(user('u1'), 'world_screens/9'), { uid: 'u1', name: 'J', img, ts: 1 }), '없는 번호')
-  await assertFails(setDoc(doc(user('u1'), 'world_screens/1'), { uid: 'u1', name: 'J', img: 'javascript:x', ts: 1 }), 'JPEG 아님')
-  await assertFails(setDoc(doc(user('u1'), 'world_screens/1'), { uid: 'u1', name: 'J', img: img + 'A'.repeat(200001), ts: 1 }), '너무 큼')
-  await assertFails(deleteDoc(doc(user('u2'), 'world_screens/0')), '남의 사진 끄기')
-  await assertSucceeds(deleteDoc(doc(ssoUser('a1', 'tcoaep@gmail.com'), 'world_screens/0')))
+  await assertFails(setDoc(doc(user('u1'), 'world_screens/0'), { uid: 'u1', name: 'J', img, ts: 1 }))
+  await assertFails(setDoc(doc(user('u1'), 'world_boards/9'), { uid: 'u1', img, ts: 1 }), '없는 번호')
+  await assertFails(setDoc(doc(user('u1'), 'world_boards/1'), { uid: 'u1', img: 'javascript:x', ts: 1 }), 'JPEG 아님')
+  await assertFails(setDoc(doc(user('u1'), 'world_boards/1'), { uid: 'u1', img: img + 'A'.repeat(200001), ts: 1 }), '너무 큼')
   await assertSucceeds(setDoc(doc(user('u2'), 'world_boards/1'), { uid: 'u2', img, ts: 1 }))
   await assertSucceeds(setDoc(doc(user('u1'), 'world_boards/1'), { uid: 'u1', img: '', ts: 2 }))
   await assertFails(deleteDoc(doc(user('u1'), 'world_boards/1')), '칠판 지우기는 관리자')
@@ -1118,9 +1149,13 @@ const guest = (uid = 'guest_1') => user(uid, { guest: true })
 const anonAcct = (uid = 'an1') => user(uid, { firebase: { sign_in_provider: 'anonymous', identities: {} } })
 const blocked = (uid, ms = Date.now() + 3600e3, more = {}) => user(uid, { blocked: ms, ...more })
 
-test('손님·익명 계정은 world·chill 만 쓰고 회원용 컬렉션은 못 쓴다', async () => {
+test('손님·익명 계정은 chill 만 쓰고 world(회원만)·회원용 컬렉션은 못 쓴다', async () => {
   for (const db of [guest('g1'), anonAcct('g1')]) {
-    await assertSucceeds(setDoc(doc(db, 'world_chat/' + Math.random()), { uid: 'g1', name: 'J', text: 'hi', ts: 1 }))
+    for (const p of ['world', 'lightworld']) {
+      await assertFails(setDoc(doc(db, p + '_chat/' + Math.random()), { uid: 'g1', name: 'J', text: 'hi', ts: 1 }), p)
+      await assertFails(getDocs(collection(db, p + '_chat')), p)
+      await assertFails(getDocs(collection(db, p + '_players')), p)
+    }
     await assertSucceeds(setDoc(doc(db, 'chill_rooms/abcdefgh' + Math.floor(Math.random() * 1e6)), { owner: 'g1', created: 1, name: '' }))
     await assertFails(setDoc(doc(db, 'users/g1/memos/m1'), { t: 1 }), 'memo')
     await assertFails(setDoc(doc(db, 'pin_users/g1'), { a: 1 }), 'pin')
@@ -1148,7 +1183,8 @@ test('방문·채팅 기록의 이메일은 비우거나 내 것만', async () =
   for (const p of ['world', 'lightworld']) {
     await assertSucceeds(setDoc(doc(ssoUser('u1', 'u1@x.com'), p + '_visits/a'), { ...v, email: 'U1@x.com' }), '대소문자는 달라도 됨')
     await assertSucceeds(setDoc(doc(googleUser('u1', 'u1@x.com'), p + '_visits/b'), v), '옛 팝업 로그인')
-    await assertSucceeds(setDoc(doc(user('u1', { guest: true }), p + '_visits/c'), { ...v, email: '' }), '손님')
+    await assertSucceeds(setDoc(doc(user('u1'), p + '_visits/c'), { ...v, email: '' }), '이메일 비움')
+    await assertFails(setDoc(doc(user('u1', { guest: true }), p + '_visits/g'), { ...v, email: '' }), '손님')
     await assertFails(setDoc(doc(ssoUser('u1', 'u1@x.com'), p + '_visits/d'), { ...v, email: OWNER }), '남의 이메일')
     await assertFails(setDoc(doc(user('u1', { guest: true }), p + '_chat_log/e'), { ...c, email: OWNER }), '손님이 남의 이메일')
     await assertSucceeds(setDoc(doc(ssoUser('u1', 'u1@x.com'), p + '_chat_log/f'), c))
@@ -1189,4 +1225,14 @@ test('group: 색은 #rrggbb 만, 플랜은 내 이름으로만', async () => {
   await assertFails(updateDoc(doc(user('o'), 'group_groups/g1'), { color: '"><img>' }))
   await assertSucceeds(setDoc(doc(user('o'), 'group_groups/g1/plans/p1'), { date: '2026-01-01', title: 'T', note: '', uid: 'o', ts: 1 }))
   await assertFails(setDoc(doc(user('o'), 'group_groups/g1/plans/p2'), { date: '2026-01-01', title: 'T', note: '', uid: 'x', ts: 1 }), '남인 척')
+})
+
+test('wae_errors: 관리자만 읽고 지우고, 화면에서는 아무도 못 씀', async () => {
+  const admin = () => ssoUser('a1', 'tcoaep@gmail.com')
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'wae_errors/e1'), { m: 'x', n: 1, last: 1 }))
+  await assertFails(getDoc(doc(user('u1'), 'wae_errors/e1')))
+  await assertFails(setDoc(doc(user('u1'), 'wae_errors/e2'), { m: 'x' }))
+  await assertFails(deleteDoc(doc(anon(), 'wae_errors/e1')))
+  await assertSucceeds(getDoc(doc(admin(), 'wae_errors/e1')))
+  await assertSucceeds(deleteDoc(doc(admin(), 'wae_errors/e1')))
 })

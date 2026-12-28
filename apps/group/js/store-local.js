@@ -1,5 +1,6 @@
 // 로컬(데모) 저장소: *.eunupark.com 이 아닌 호스트(개발)나 인증 서버를 못 쓰는 경우.
 // 이 브라우저(localStorage)에만 저장하고, 통화는 나 혼자만 보인다. 모양은 store-fire.js 와 같다.
+import { createSafety } from '../wae/wae-report.js';
 import { randomCode, ymd } from './util.js';
 
 const KEY = 'wae-group';
@@ -35,6 +36,7 @@ export function localStore(me) {
   const del = (p, k) => { if (S[p]) delete S[p][k]; emit(); };
   const api = {
     me,
+    safety: createSafety({ me, app: 'group' }),
     local: true,
     myGroups: (cb) => watch(() => cb(rows('groups').filter((g) => g.memberIds.includes(me.uid)).sort((a, b) => a.created - b.created))),
     async createGroup(name, color) {

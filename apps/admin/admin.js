@@ -1,6 +1,7 @@
 // admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Record(누가 언제 어느 서비스를 썼는지) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World: 현재 온라인 · 접속 기록 · 채팅 기록).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
+import { reasonLabel } from '/wae/wae-report.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
@@ -35,18 +36,20 @@ async function boot() {
 
 // ---- 화면 전환 (Manage / Plan)
 function route() {
-  const v = (/^\/(plan|world|record)/.exec(location.pathname) || [])[1] || 'manage';
-  if (!/^\/(manage|plan|world|record)/.test(location.pathname)) history.replaceState(null, '', '/manage');
+  const v = (/^\/(plan|world|record|reports)/.exec(location.pathname) || [])[1] || 'manage';
+  if (!/^\/(manage|plan|world|record|reports)/.test(location.pathname)) history.replaceState(null, '', '/manage');
   document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
   $('v-world').hidden = v !== 'world';
   $('v-record').hidden = v !== 'record';
+  $('v-reports').hidden = v !== 'reports';
   if (v !== 'world') stopOnline();
   document.body.classList.toggle('plan-on', v === 'plan');
   if (v === 'manage') loadMembers();
   else if (v === 'world') showW(wTab);
   else if (v === 'record') loadRecords();
+  else if (v === 'reports') loadP();
   else openPlan();
 }
 function start() {
@@ -118,8 +121,9 @@ let pending = null;
 $('rows').addEventListener('click', (e) => {
   const who = e.target.closest('button[data-rec]'); if (who) return openRecord(who.dataset.rec);
   const b = e.target.closest('button[data-a]'); if (!b) return;
-  const m = rows.find((x) => x.uid === b.dataset.u); if (!m) return;
-  const a = b.dataset.a;
+  const m = rows.find((x) => x.uid === b.dataset.u); if (m) act(m, b.dataset.a);
+});
+function act(m, a) {
   if (a === 'clear') return apply({ uid: m.uid, action: 'clear' });
   pending = { uid: m.uid, action: a };
   $('dTitle').textContent = a === 'ban' ? '영구 밴' : '기간 정지';
@@ -129,7 +133,7 @@ $('rows').addEventListener('click', (e) => {
   $('dOk').textContent = a === 'ban' ? '밴 적용' : '정지 적용';
   $('dOk').classList.toggle('dangerbtn', a === 'ban');
   dlg.showModal(); $('dReason').focus();
-});
+}
 $('dCancel').addEventListener('click', () => dlg.close());
 $('dOk').addEventListener('click', async () => {
   const reason = $('dReason').value.trim();
@@ -148,7 +152,7 @@ async function apply(body) {
     if (!res.ok) { alert(({ cannot_target_admin: '관리자는 제한할 수 없어요.', cannot_target_self: '자기 자신은 제한할 수 없어요.', reason_required: '사유를 적어 주세요.' })[data.error] || '적용하지 못했어요: ' + (data.error || res.status)); return false; }
     const m = rows.find((x) => x.uid === body.uid);
     if (m) { m.status = data.status; m.reason = data.reason || ''; m.until = data.until; }
-    renderRows();
+    renderRows(); renderP();
     return true;
   } catch { alert('인증 서버에 연결할 수 없어요.'); return false; }
 }
@@ -408,5 +412,45 @@ $('rrows').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-u]'); if (!b) return; cUser = b.dataset.u; cq = ''; $('cq').value = ''; showW('chat');
 });
 $('rreload').addEventListener('click', loadReports);
+
+// ================= Reports =================
+// 신고: 모든 앱의 신고(wae_reports, 공통 wae-report.js). World 경찰청 신고는 World 탭. 오류: 화면 오류를 종류별로 센 것(wae_errors, auth 서버 lib/errors.js)
+let pTab = 'reports', pRows = [];
+const P_HEAD = { reports: ['시각', '서비스', '신고한 사람', '신고된 사람', '이유', '내용', ''], errors: ['마지막', '서비스', '횟수', '오류', ''] };
+const member = (uid) => rows.find((m) => m.uid === uid);
+async function loadP() {
+  document.querySelectorAll('#psub button').forEach((b) => b.classList.toggle('on', b.dataset.p === pTab));
+  $('phead').innerHTML = `<tr>${P_HEAD[pTab].map((t) => `<th>${t}</th>`).join('')}</tr>`;
+  $('pmsg').hidden = true; $('pcount').textContent = '불러오는 중…';
+  const tab = pTab, col = tab === 'reports' ? 'wae_reports' : 'wae_errors';
+  try {
+    const { db } = await fbInit();
+    const [snap] = await Promise.all([getDocs(query(collection(db, col), orderBy(tab === 'reports' ? 'ts' : 'last', 'desc'), limit(300))), tab === 'reports' && !rows.length ? loadMembers() : null]);
+    if (tab !== pTab) return;
+    pRows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) { console.warn(col, e); return fail('pmsg', 'pwrap', ['pcount'], col); }
+  $('pwrap').hidden = false;
+  renderP();
+}
+function renderP() {
+  const n = new Map(); for (const r of pRows) n.set(r.target, (n.get(r.target) || 0) + 1);
+  $('pcount').textContent = pTab === 'reports' ? `${pRows.length}건` : `${pRows.length}종류`;
+  const who = (uid, name) => { const m = member(uid); return `${esc(m?.name || name || (uid ? 'Guest' : '계정 삭제됨'))}<div class="dim">${esc(m?.email || uid)}</div>`; };
+  $('prows').innerHTML = !pRows.length ? `<tr><td colspan="${P_HEAD[pTab].length}" class="dim">${pTab === 'reports' ? '신고가 없어요' : '오류가 없어요'}</td></tr>`
+    : pTab === 'reports' ? pRows.map((r) => {
+      const m = member(r.target);
+      return `<tr><td>${esc(tm(r.ts?.toMillis ? r.ts.toMillis() : r.ts))}</td><td>${esc(appName(r.app))}<div class="dim">${esc(r.ref)}</div></td><td>${who(r.from)}</td><td>${who(r.target, r.tname)}${n.get(r.target) > 1 ? ` <b>×${n.get(r.target)}</b>` : ''}</td><td>${esc(reasonLabel(r.reason))}</td>`
+        + `<td class="txt">${esc(r.note)}${r.sample ? `<div class="dim" style="white-space:pre-wrap">“${esc(r.sample)}”</div>` : ''}</td><td class="acts">${m && !m.status ? `<button data-a="suspend" data-u="${esc(m.uid)}">정지</button><button class="danger" data-a="ban" data-u="${esc(m.uid)}">밴</button>` : m ? statusCell(m) : ''}<button data-done="${esc(r.id)}">완료</button></td></tr>`;
+    }).join('')
+      : pRows.map((r) => `<tr><td>${esc(tm(r.last))}<div class="dim">처음 ${esc(tm(r.first))}</div></td><td>${esc(appName(r.svc))}</td><td class="num">${esc(r.n)}</td><td class="txt">${esc(r.m)}<div class="dim" style="white-space:pre-wrap">${esc(r.s)}</div></td><td class="acts"><button data-done="${esc(r.id)}">완료</button></td></tr>`).join('');
+}
+$('psub').addEventListener('click', (e) => { const b = e.target.closest('button[data-p]'); if (b) { pTab = b.dataset.p; loadP(); } });
+$('preload').addEventListener('click', loadP);
+$('prows').addEventListener('click', async (e) => {
+  const a = e.target.closest('button[data-a]'); if (a) { const m = member(a.dataset.u); if (m) act(m, a.dataset.a); return; }
+  const d = e.target.closest('button[data-done]'); if (!d) return;
+  if (pTab === 'reports' && !confirm('이 신고를 처리 완료로 지울까요?')) return;
+  try { const { db } = await fbInit(); await deleteDoc(doc(db, pTab === 'reports' ? 'wae_reports' : 'wae_errors', d.dataset.done)); pRows = pRows.filter((r) => r.id !== d.dataset.done); renderP(); } catch { alert('지우지 못했어요'); }
+});
 
 boot();

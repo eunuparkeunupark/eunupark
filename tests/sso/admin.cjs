@@ -14,19 +14,20 @@ const ROWS = [
   { ...P.k, svc: 'studio/design', at: at(0), last: at(0) + 80 * 60000 },
 ].map((r) => ({ id: r.uid + r.at, ...r }));
 
-async function setup(browser, { user = ADMIN, rows = ROWS, size = {} } = {}) {
+async function setup(browser, { docs = {}, user = ADMIN, rows = ROWS, size = {} } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...size });
   const page = await ctx.newPage(), errors = [], gets = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => (process.env.SHOT ? r.continue() : r.abort()));
   await page.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' },
-    body: 'const f=()=>({});export const initializeApp=f,getAuth=f,signInWithCustomToken=f,getFirestore=f,doc=f,getDoc=f,setDoc=f,deleteDoc=f,collection=f,query=f,orderBy=f,limit=f,getDocs=f,where=f;' }));
+    body: `const D=${JSON.stringify(docs)};window.__del=[];const f=()=>({});export const initializeApp=f,getAuth=()=>({currentUser:{uid:'boss'}}),signInWithCustomToken=f,getFirestore=f,getDoc=f,setDoc=f,orderBy=f,limit=f,where=f,query=(c)=>c,collection=(d,c)=>c,doc=(d,c,i)=>c+'/'+i,deleteDoc=async(p)=>{window.__del.push(p)},getDocs=async(c)=>({docs:(D[c]||[]).map((x)=>({id:x.id,data:()=>x}))});` }));
   await page.route('https://auth.eunupark.com/**', (r) => {
     const u = new URL(r.request().url());
     const h = { 'access-control-allow-origin': base.slice(0, -1), 'access-control-allow-credentials': 'true', 'content-type': 'application/json' };
     const J = (b) => r.fulfill({ status: 200, headers: h, body: JSON.stringify(b) });
     if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
     if (u.pathname === '/api/session') return J({ user, customToken: 'CT' });
+    if (u.pathname === '/api/config') return J({});
     if (u.pathname === '/api/members') return J({ members: [{ ...P.d, services: ['memo.eunupark.com'] }], total: 1 });
     if (u.pathname === '/api/record') {
       gets.push(r.request().method() + u.search);
@@ -44,6 +45,18 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
 (async () => {
   const browser = await chromium.launch(); const out = [];
   const rec = (n, ok, d) => out.push([n, ok, d]);
+
+  { const docs = { wae_reports: [{ id: 'r1', app: 'connect', from: 'kevin', target: 'david', tname: 'Dave', kind: 'content', ref: 'p/1', sample: '<img src=x onerror=window.__x=1>', reason: 'abuse', note: '욕했어요', ts: at(3) }, { id: 'r2', app: 'chill', from: '', target: 'guest_1', tname: 'Kid', kind: 'user', ref: 'room a', sample: '', reason: 'spam', note: '', ts: at(2) }],
+      wae_errors: [{ id: 'e1', svc: 'chill', m: 'x is not defined', s: 'at a.js:1', n: 7, first: at(1), last: at(4) }] };
+    const { ctx, page, errors } = await setup(browser, { docs });
+    await page.goto(base + 'reports'); await page.waitForSelector('#prows td.acts');
+    const t = (await page.locator('#prows tr').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')); await shot(page, 'admin-reports');
+    await page.locator('#prows [data-a=suspend]').click(); const dlgOn = await page.locator('#dlg').isVisible(); await page.click('#dCancel');
+    page.once('dialog', (d) => d.accept()); await page.locator('#prows [data-done=r2]').click(); await page.waitForTimeout(200);
+    const left = await page.locator('#prows tr').count(); await page.click('#psub [data-p=errors]'); await page.waitForSelector('#prows [data-done=e1]');
+    const er = await page.locator('#prows').innerText(); await shot(page, 'admin-errors');
+    rec('R8 Reports: 신고(서비스·사람·이유·글, 글자로만)·정지 창·완료하면 지움, 오류 탭은 종류별 횟수', /Connect/.test(t[0]) && /David/.test(t[0]) && /욕설/.test(t[0]) && /욕했어요/.test(t[0]) && /계정 삭제됨/.test(t[1]) && dlgOn && left === 1
+      && (await page.evaluate(() => window.__del.join())) === 'wae_reports/r2' && /x is not defined/.test(er) && /7/.test(er) && !(await page.evaluate(() => window.__x)) && !errors.length, { t, dlgOn, left, er, errors }); await ctx.close(); }
 
   { const { ctx, page, errors } = await setup(browser);
     await page.goto(base + 'record'); await page.waitForSelector('#recList li');

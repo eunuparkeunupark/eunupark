@@ -1,5 +1,7 @@
 // 로컬 데모 저장소: *.eunupark.com 밖(개발)이나 설정을 못 받았을 때. 같은 브라우저의 탭끼리 BroadcastChannel 로
 // 접속자·신호·채팅을 주고받으므로, 탭 두 개를 열면 멀티플레이(WebRTC 포함)를 그대로 시험할 수 있다.
+import { createSafety } from '../wae/wae-report.js';
+import { guardStore } from './guard.js';
 import { sortSignals } from './signals.js';
 
 export function localStore(me) {
@@ -31,7 +33,7 @@ export function localStore(me) {
     batch.push(sig); clearTimeout(bt);
     bt = setTimeout(() => { const b = batch.sort(() => Math.random() - 0.5); batch = []; for (const x of sortSignals(b)) SL.forEach((cb) => cb(x)); }, 350);
   }
-  // 공지·건의·프로젝터·칠판: localStorage 'epworld:kv:<컬렉션>' 에 {id: 문서}
+  // 공지·건의·칠판: localStorage 'epworld:kv:<컬렉션>' 에 {id: 문서}
   const KW = new Set();
   const kvGet = (name) => { try { return JSON.parse(localStorage.getItem('epworld:kv:' + name) || '{}'); } catch { return {}; } };
   const kvSet = (name, o) => { try { localStorage.setItem('epworld:kv:' + name, JSON.stringify(o)); } catch (e) { console.warn('world demo kv', e); } bc.postMessage({ k: 'kv', name }); emitK(name); };
@@ -40,7 +42,7 @@ export function localStore(me) {
   // 릴레이(Realtime Database 대신 BroadcastChannel, ?nop2p 시험용)
   const RS = new Set(), RI = new Set(); let rtOn = false;
   bc.postMessage({ k: 'hello' });
-  return {
+  return guardStore({
     me,
     local: true,
     players: (cb) => { PL.add(cb); setTimeout(() => cb(rows()), 0); return () => PL.delete(cb); },
@@ -67,5 +69,5 @@ export function localStore(me) {
     watch: (name, id, cb) => { const w = { name, id, cb }; KW.add(w); setTimeout(() => fireK(w), 0); return () => KW.delete(w); },
     put: async (name, id, data) => { const o = kvGet(name); o[id != null ? String(id) : 'k' + Date.now() + Math.random().toString(36).slice(2, 5)] = { ...data, ts: Date.now() }; kvSet(name, o); },
     drop: async (name, id) => { const o = kvGet(name); delete o[String(id)]; kvSet(name, o); },
-  };
+  }, createSafety({ me, app: 'world' }));
 }

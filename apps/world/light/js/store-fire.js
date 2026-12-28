@@ -1,5 +1,7 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 lightworld_*). 규칙: firebase/firestore.rules 의 "lightworld" 구역.
-// apps/world/js/store-fire.js 를 옮겨 컬렉션 이름만 바꾸고 공지·프로젝터 같은 3D 전용은 뺀 것.
+// apps/world/js/store-fire.js 를 옮겨 컬렉션 이름만 바꾸고 공지·칠판 같은 3D 전용은 뺀 것.
+import { createSafety } from '../../wae/wae-report.js';
+import { guardStore } from '../../js/guard.js';
 import { sortSignals } from './signals.js';
 import { cleanPeer } from '../../wae/wae-peer.js';
 // net.js·chat.js 는 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
@@ -28,7 +30,7 @@ export function fireStore(F, db, me, rt) {
     sub();
     return () => { dead = true; clearTimeout(timer); un && un(); };
   };
-  return {
+  return guardStore({
     me,
     local: false,
     health: (cb) => { HL.add(cb); cb(bad.size ? [...bad.values()][0] : null); },
@@ -68,7 +70,7 @@ export function fireStore(F, db, me, rt) {
     },
     // 릴레이(net.js): P2P 가 안 열린 사람과 위치·메시지를 Realtime Database(lightworld_rt)로. 규칙: firebase/database.rules.json
     relay: rt ? rtRelay(rt, me) : null,
-  };
+  }, createSafety({ F, db, me, app: 'light' }));
 }
 
 // Realtime Database 릴레이. rt = { app, base(SDK 주소), url(DB 주소) }. DB 가 없거나 규칙이 막으면 start() 가 false

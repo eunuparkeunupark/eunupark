@@ -131,7 +131,6 @@ function plaqueTex(kind, ko, en, color) {
   });
 }
 // 실내 정적 부품을 재질별로 한 덩어리로(그림자 받지 않음)
-export const flatten = (group) => runAll(flattenSteps(group));
 export function* flattenSteps(group) { // 나눠 하기(later.js)
   group.updateMatrixWorld(true); yield;
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map(), used = [];

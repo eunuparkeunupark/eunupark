@@ -7,10 +7,11 @@ import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
 import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
 import { viewToday } from './today.js';
-import { listBody, ownLists } from './lists.js';
+import { friendBtn, listBody, ownLists } from './lists.js';
 import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import * as tracker from './tracker.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
+import { openReport } from './wae/wae-report.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -170,6 +171,27 @@ function requireLogin() {
   return false;
 }
 
+/* ---------- 신고 · 차단 ---------- */
+function report(user, { kind = 'user', ref = `u/${user.username}`, sample = '', after } = {}) {
+  if (!requireLogin()) return;
+  openReport({ app: 'connect', from: me.id, target: user.id, name: user.name, kind, ref, sample, lang: 'en',
+    send: data.sendReport, block: async () => { await data.setBlocked(user.id, true); homeKept = null; after?.(); } });
+}
+async function block(user, on, after) {
+  if (!requireLogin()) return;
+  if (on && !confirm(`Block ${user.name}? You won’t see their posts, comments or chats, and they can’t comment on yours or message you.`)) return;
+  try { await data.setBlocked(user.id, on); homeKept = null; toast(on ? 'Blocked' : 'Unblocked'); after?.(); } catch (e) { toast(errText(e)); }
+}
+/** ⋯ 메뉴: Report / Block */
+function safetyMenu(user, opts = {}) {
+  const menu = h('div', { class: 'menu e-menu', hidden: true },
+    h('button', { type: 'button', onClick: () => { menu.hidden = true; report(user, opts); } }, 'Report'),
+    h('button', { type: 'button', class: opts.blocked ? '' : 'danger', onClick: () => { menu.hidden = true; block(user, !opts.blocked, opts.after); } }, opts.blocked ? 'Unblock' : 'Block'));
+  return h('div', { class: 'e-more' },
+    h('button', { class: 'icon-btn sm', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu',
+      onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; } }, icon('more')), menu);
+}
+
 /* ---------- settings (PDF p.4) ---------- */
 function segmented(options, value) {
   let current = value;
@@ -198,6 +220,13 @@ function openSettings() {
   const bio = h('textarea', { rows: 2, maxlength: 200 }, me.bio || '');
   const account = segmented([['anyone', 'Anyone'], ['friends', 'Friends'], ['only', 'Only Me']], me.accountType);
   const comment = segmented([['allowed', 'Allowed'], ['friends', 'Friends'], ['banned', 'Banned']], me.commentPolicy);
+  const blockedBox = h('div', { class: 'people' }, h('p', { class: 'muted small' }, 'Loading…'));
+  const paintBlocked = async () => {
+    const list = await data.listBlocked().catch(() => []);
+    blockedBox.replaceChildren(...(list.length ? list.map((u) => h('div', { class: 'person' }, avatarEl(u, 32), h('span', { class: 'person-name' }, u.name),
+      h('button', { type: 'button', class: 'btn sm secondary', onClick: () => block(u, false, paintBlocked) }, 'Unblock'))) : [h('p', { class: 'muted small' }, 'No one')]));
+  };
+  paintBlocked();
   const err = h('p', { class: 'form-error' });
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Save');
   openModal(h('form', {
@@ -232,6 +261,8 @@ function openSettings() {
     b.disabled = true;
     try { setMe(await data.forgetLocation()); toast('Location history deleted'); } catch (ex) { toast(errText(ex)); b.disabled = false; }
   } }, 'Delete my location history'),
+  h('h3', {}, 'Blocked'),
+  blockedBox,
   err,
   h('div', { class: 'row' }, h('button', { class: 'btn secondary', type: 'button', onClick: closeModal }, 'Cancel'), submit)), { cls: 'wide' });
 }
@@ -481,7 +512,9 @@ function entryCard(entry) {
             comments = comments.filter((x) => !gone.includes(x.id));
             paint();
           },
-        }, 'Delete'))));
+        }, 'Delete'),
+        me && me.id !== c.author.id && h('button', { type: 'button', onClick: () => report(c.author, { kind: 'content', ref: `e/${entry.id}#${c.id}`, sample: c.body,
+          after: () => { comments = comments.filter((x) => x.uid !== c.author.id); paint(); } }) }, 'Report'))));
 
   function paint() {
     commentN.textContent = comments.length;
@@ -530,6 +563,8 @@ function entryCard(entry) {
         onClick: (e) => { e.stopPropagation(); closePanels(menu); menu.hidden = !menu.hidden; },
       }, icon('more')),
       menu);
+  } else if (me) {
+    ownerMenu = safetyMenu(author, { kind: 'content', ref: `e/${entry.id}`, sample: [entry.title, entry.body, ...(entry.caps || [])].filter(Boolean).join('\n'), after: route });
   }
   return h('article', { class: `entry t-${entry.type}` },
     h('a', { class: 'e-author', href: `#/u/${author.username}` }, avatarEl(author, 48), h('span', {}, author.name)),
@@ -720,6 +755,7 @@ async function viewProfile(username) {
     if (me && !rel.self) together = await data.togetherWith(profile.id).catch(() => null);
   } catch (e) { return status('error-box', errText(e)); }
   document.title = `${profile.name} · Connect`;
+  if (rel.blocked) entries = [];
 
   // 보기: 그리드 · 달력 + 공개했으면(또는 나) Lists (아이콘 버튼)
   const VIEWS = [['grid', 'Posts'], ['calendar', 'Calendar']];
@@ -746,7 +782,7 @@ async function viewProfile(username) {
       return;
     }
     if (!entries.length) {
-      let msg = 'No posts yet';
+      let msg = rel.blocked ? `You blocked ${profile.name}` : 'No posts yet';
       if (!rel.self && profile.accountType === 'only') msg = 'This account is private.';
       if (!rel.self && profile.accountType === 'friends' && !rel.friends) msg = 'Friends only';
       return body.replaceChildren(h('div', { class: 'empty' }, msg));
@@ -766,6 +802,9 @@ async function viewProfile(username) {
       h('span', { class: `level lv-${levelOf(together.secs).toLowerCase()}` }, levelOf(together.secs)));
   }
 
+  // 함께 10분 넘게 있었거나 이미 친구면: 친구공개 글을 보게 할지 내가 정한다
+  const addFriend = me && !rel.self && !rel.blocked && !rel.mutual && (rel.added || (together?.secs || 0) >= data.KNOWN)
+    ? friendBtn(rel.added, (on) => data.setFriend(profile.id, on)) : null;
   const chatBtn = !rel.self && h('button', { class: 'btn p-chat', type: 'button', onClick: () => {
     if (me) location.hash = `#/chat/${profile.username}`; else loginPrompt('Sign in to chat');
   } }, icon('chat'), 'Chat');
@@ -777,7 +816,7 @@ async function viewProfile(username) {
       h('p', { class: 'p-handle' }, `@${profile.username}`),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, h('span', {}, h('b', {}, entries.length), entries.length === 1 ? ' post' : ' posts')),
-      meta, chatBtn),
+      meta, h('div', { class: 'p-actions' }, chatBtn, addFriend, me && !rel.self && safetyMenu(profile, { blocked: rel.blocked, after: route }))),
     h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,
     body);
@@ -911,7 +950,7 @@ async function route() {
   const [, k = 'home', who] = hash.match(/^#\/(today|chat)(?:\/([^/?#]+))?/) || [];
   markBar(k); gate.hide();
   $('#new-post').hidden = k !== 'home';
-  const ctx = { app, me, data, setMe, go, openModal, closeModal, errText };
+  const ctx = { report, app, me, data, setMe, go, openModal, closeModal, errText };
   if (k !== 'home') document.title = `${k === 'today' ? 'Today' : 'Chat'} · Connect`;
   cleanup = (k === 'today' ? viewToday(ctx) : k === 'chat' ? viewChat(ctx, who && decodeURIComponent(who).toLowerCase()) : viewHome()) || (() => {});
 }

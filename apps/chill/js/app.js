@@ -4,6 +4,7 @@
 import { initFx } from './fxui.js';
 import { $, esc, icon, initial, roomId, validRoom } from './util.js';
 import { createFab } from '../wae/wae-shell.js';
+import { waeLang } from '../wae/wae-lang.js';
 import { createCall } from './call.js';
 import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot, genreBar, inGenre } from './games.js';
 import { home, isMp, MP } from './home.js';
@@ -129,9 +130,11 @@ function room(store, rid) {
   let kicked = false;
   function applyKick() {
     const now = Date.now(), k = room.kick || {};
-    call.setBlocked(Object.keys(k).filter((u) => k[u] > now && u !== me.uid));
+    // 내가 차단한 사람도 나에게는 없는 사람(연결을 끊고 신호를 무시)
+    call.setBlocked([...new Set([...Object.keys(k).filter((u) => k[u] > now), ...store.safety.ids])].filter((u) => u !== me.uid));
     if ((k[me.uid] || 0) > now) kickedOut();
   }
+  store.safety.on(() => { applyKick(); render(); }); // 차단 목록이 바뀌면 바로
   function kickedOut() {
     if (kicked) return; kicked = true;
     try { sessionStorage.setItem(KICK_KEY, '1'); } catch {}
@@ -289,6 +292,11 @@ function room(store, rid) {
   const nameIn = enter.querySelector('[name=name]');
   nameIn.value = me.guest ? me.name || localStorage.getItem(NAME_KEY) || '' : me.name;
   nameIn.disabled = !me.guest;
+  if (me.guest) { // 손님은 가입 동의를 거치지 않으므로 들어갈 때 알린다
+    const q = waeLang() === 'ko' ? 'ko' : 'en', a = (p, t) => `<a href="https://eunupark.com/${p}?lang=${q}" target="_blank" rel="noopener">${t}</a>`;
+    $('enLaw').innerHTML = q === 'ko' ? `Join을 누르면 만 14세 이상이고 ${a('terms', '이용약관')}과 ${a('privacy', '개인정보 처리방침')}에 동의하는 것으로 봐요.` : `By joining, you confirm you are 14 or older and agree to the ${a('terms', 'Terms')} and ${a('privacy', 'Privacy Policy')}.`;
+    $('enLaw').hidden = false;
+  }
   const st0 = { mic: pref.mic !== false, cam: !!pref.cam };
   const paintEnter = () => {
     enter.querySelector('[data-k=mic]').innerHTML = icon(st0.mic ? 'mic' : 'micOff');
@@ -948,6 +956,7 @@ function room(store, rid) {
       <div class="sh-row"><span>Noise reduction</span><div class="sh-seg">${['Off', 'Normal', 'Strong'].map((t, i) => `<button class="sh-b${call.S.nr === i ? ' on' : ''}" data-s="nr" data-v="${i}">${t}</button>`).join('')}</div></div>
       ${plus.on || (PAID && plus.admin) ? `<div class="sh-row"><span class="prem">프리미엄</span>${plus.on ? '<button class="sh-b" data-s="plus">꾸미기</button>' : ''}${PAID && plus.admin ? `<button class="sh-b${asFree() ? ' on' : ''}" data-s="free">무료로 보기</button>` : ''}</div>` : ''}
       <div class="sh-row"><span>Room</span><code>${esc(room.name || rid)}</code><button class="sh-b" data-s="copy">Copy link</button></div>
+      ${store.safety.ids.length ? `<div class="sh-row"><span>Blocked</span><button class="sh-b" data-s="blocked">${store.safety.ids.length} · Manage</button></div>` : ''}
       <div class="sh-acts"><button class="sh-b" data-s="new">New room</button><button class="sh-b red" data-s="leave">Leave</button></div>`;
     if (sh.dataset.k !== html) { sh.dataset.k = html; sh.innerHTML = html; }
   }
@@ -965,6 +974,7 @@ function room(store, rid) {
     else if (s === 'new') { if (ui.joined) { await summary(true); await call.leave(); } location.href = roomURL(roomId()); }
     else if (s === 'plus') { ui.sheet = false; renderSheet(); renderPlus(true); }
     else if (s === 'free') asFree(!asFree());
+    else if (s === 'blocked') store.safety.openList();
     else if (s === 'leave') goLobby();
   });
 
@@ -1012,13 +1022,14 @@ function room(store, rid) {
     if (!ui.mem) return;
     const list = ui.joined ? people() : call.members.slice(), own = ownerOf(list), boss = ui.joined && room.owner === me.uid;
     const html = `<div class="sh-h"><span>Members <span style="color:#999;font-weight:600;margin-left:4px">${list.length}</span></span><button class="sh-x" data-m="close">${icon('close')}</button></div>
-      ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${boss && r.id !== me.uid ? `<span class="mm-b"><button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button></span>` : ''}</div>`).join('')}`;
+      ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${r.id !== me.uid ? `<span class="mm-b">${boss ? `<button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button>` : ''}<button class="sh-b" data-m="report" data-u="${esc(r.id)}" aria-label="Report or block" title="Report or block">⋯</button></span>` : ''}</div>`).join('')}`;
     if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; }
   }
   $('mem').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     const m = b.dataset.m, u = b.dataset.u;
     if (m === 'close') { ui.mem = false; renderMem(); return; }
+    if (m === 'report' && u && u !== me.uid) { store.safety.open({ target: u, name: nameOf(u), ref: `room ${rid}` }); return; } // 신고·차단: 차단하면 나에게는 그 사람이 안 보이고 안 들림
     if (room.owner !== me.uid || !u || u === me.uid) return;
     if (m === 'host') {
       try { await store.updateRoom(rid, { owner: u }); room = { ...room, owner: u }; toast(`${nameOf(u)} is now the host`); }

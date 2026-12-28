@@ -135,6 +135,14 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3500);
     rec('G9 인증 서버 장애 → 로그아웃으로 보지 않음(로그인 게이트 없음)', !(await gateShown(s.page)), {}); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, seed: SEED });
+    await page.goto(base + '/?join=JOIN42'); await page.waitForSelector('[data-rep="m1"]', { timeout: 15000 });
+    await page.click('[data-rep="m1"]'); await page.locator('.w-report input[value=spam]').check(); await page.locator('.w-report button[type=submit]').click(); await page.waitForTimeout(600);
+    const r = await page.evaluate(() => ({ msgs: document.getElementById('msgs').textContent, block: window.__fdb.docs['connect_blocks/u1/u/o1'], rep: Object.entries(window.__fdb.docs).filter(([k]) => /^wae_reports\//.test(k)).map(([, v]) => v) }));
+    await page.locator('.w-report .w-btn').click(); await page.click('#manageBtn'); await page.click('[data-block="o1"]'); await page.waitForTimeout(500);
+    const back = await page.evaluate(() => document.getElementById('msgs').textContent);
+    rec('G11 메시지 옆 ⋯ → 신고 + 차단: wae_reports(글 포함)·connect_blocks 저장, 그 사람 말이 숨고 Members 에서 풀면 다시 보임',
+      !/OMG/.test(r.msgs) && r.block?.name === 'Graham' && r.rep.length === 1 && r.rep[0].app === 'group' && r.rep[0].kind === 'content' && r.rep[0].sample === 'OMG' && /OMG/.test(back) && !errors.length, { r, back, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8779/'); await page.waitForTimeout(2500);
     const side = await page.evaluate(() => document.getElementById('side').textContent);

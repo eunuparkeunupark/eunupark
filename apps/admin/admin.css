@@ -105,3 +105,6 @@ nav.sub button.on { background: #111; color: #fff; }
 @media (max-width: 560px) { .rec li { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr) 88px; gap: 8px; padding: 6px 12px; } }
 .tbl button.who { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .tbl button.who:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Reports: 두 줄짜리 행에서도 아래 선이 이어지게 */
+#prows .acts { display: table-cell; text-align: right; }
+#prows .acts > * { margin-left: 6px; }

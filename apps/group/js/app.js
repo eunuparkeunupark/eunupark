@@ -47,11 +47,15 @@ export function start(store) {
     gsubs.push(store.reads(gid, (r) => { st.reads = r; syncUnread(); }));
     gsubs.push(store.plans(gid, (rows) => { st.plans = rows; if (st.view === 'plan') renderPlan(); }));
     gsubs.push(store.logs(gid, (rows) => { st.logs = rows; if (st.view === 'log') renderLog(); }));
-    gsubs.push(store.callMembers(gid, (rows) => {
+    let callRaw = [];
+    const onCall = (rows) => {
+      callRaw = rows; rows = rows.filter((r) => !store.safety.has(r.id)); // 차단한 사람은 통화에서도 안 보이고 안 들림
       st.callRows = rows;
       if (eng && engGid === gid) eng.setMembers(rows);
       renderSide(); if (st.view === 'call') renderCall();
-    }));
+    };
+    gsubs.push(store.callMembers(gid, onCall));
+    gsubs.push(store.safety.on(() => { onCall(callRaw); if (st.view === 'chat') renderMessages(); }));
     if (st.view === 'chat') openChannel();
   }
   // 채널마다 "마지막으로 본 뒤 남이 쓴 메시지" 수
@@ -180,14 +184,16 @@ export function start(store) {
     const near = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     let html = '', prev = null;
     for (const m of st.msgs) {
+      if (store.safety.has(m.uid)) continue; // 차단한 사람의 말은 숨긴다
       const p = person(m.uid);
       const grouped = prev && prev.uid === m.uid && m.ts - prev.ts < 5 * 60e3;
       const mine = m.uid === me.uid || isOwner();
       const del = mine ? `<button class="m-del" data-del="${esc(m.id)}" title="Delete">${I.trash}</button>` : '';
-      if (grouped) html += `<div class="msg cont">${del}<div class="m-text">${esc(m.text)}</div></div>`;
+      const rep = m.uid !== me.uid ? `<button class="m-rep" data-rep="${esc(m.id)}" title="Report or block" aria-label="Report or block">⋯</button>` : '';
+      if (grouped) html += `<div class="msg cont">${rep}${del}<div class="m-text">${esc(m.text)}</div></div>`;
       else {
         const [label, cls] = ROLE[p.role] || ['', ''];
-        html += `<div class="msg">${del}${avatar(p.name, p.photo, color(), 'av-msg')}<div class="m-body"><div class="m-meta"><b>${esc(p.name || 'Unknown')}</b>${label ? `<span class="role ${cls}">${label}</span>` : ''}<time>${esc(timeLabel(m.ts))}</time></div><div class="m-text">${esc(m.text)}</div></div></div>`;
+        html += `<div class="msg">${rep}${del}${avatar(p.name, p.photo, color(), 'av-msg')}<div class="m-body"><div class="m-meta"><b>${esc(p.name || 'Unknown')}</b>${label ? `<span class="role ${cls}">${label}</span>` : ''}<time>${esc(timeLabel(m.ts))}</time></div><div class="m-text">${esc(m.text)}</div></div></div>`;
       }
       prev = m;
     }
@@ -195,7 +201,10 @@ export function start(store) {
     if (near || !box.dataset.ready) box.scrollTop = box.scrollHeight;
     box.dataset.ready = '1';
   }
+  const reportUser = (uid, o = {}) => store.safety.open({ target: uid, name: person(uid).name || 'User', ref: `group ${st.gid}`, ...o });
   $('main').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-rep]'), m = r && st.msgs.find((x) => x.id === r.dataset.rep);
+    if (m) { reportUser(m.uid, { kind: 'content', ref: `group ${st.gid}/${st.cid}/${m.id}`, sample: m.text }); return; }
     const d = e.target.closest('[data-del]'); if (!d) return;
     store.deleteMessage(st.gid, st.cid, d.dataset.del).catch(() => toast('Could not delete'));
   });
@@ -455,7 +464,7 @@ export function start(store) {
     modal(`<h2>${own ? 'Manage' : 'Members'}</h2>
       ${own ? `<form id="mF" class="form"><label>Name</label><input id="mName" maxlength="60" value="${esc(g.name)}" required>${swatches(g.color)}<div class="row end"><button class="w-btn w-primary">Save</button></div></form>` : ''}
       <h3>Members <span class="quiet">${mem.length}</span></h3>
-      <ul class="mlist">${mem.map(([uid, p]) => { const [label, cls] = ROLE[p.role] || ['', '']; return `<li>${avatar(p.name, p.photo, g.color, 'av-sm')}<b>${esc(p.name || 'Unknown')}${uid === me.uid ? ' <span class="quiet">(you)</span>' : ''}</b><span class="role ${cls}">${label}</span>${own && uid !== me.uid ? `<button class="mini" data-kick="${esc(uid)}">Remove</button>` : ''}</li>`; }).join('')}</ul>
+      <ul class="mlist">${mem.map(([uid, p]) => { const [label, cls] = ROLE[p.role] || ['', '']; return `<li>${avatar(p.name, p.photo, g.color, 'av-sm')}<b>${esc(p.name || 'Unknown')}${uid === me.uid ? ' <span class="quiet">(you)</span>' : ''}</b><span class="role ${cls}">${label}</span>${uid !== me.uid ? `<button class="mini" data-block="${esc(uid)}">${store.safety.has(uid) ? 'Unblock' : 'Report / Block'}</button>` : ''}${own && uid !== me.uid ? `<button class="mini" data-kick="${esc(uid)}">Remove</button>` : ''}</li>`; }).join('')}</ul>
       ${own ? `<h3>Channels</h3><ul class="mlist">${st.channels.map((c) => `<li><b>${esc(c.name)}</b>${st.channels.length > 1 ? `<button class="mini" data-chdel="${esc(c.id)}">Delete</button>` : ''}</li>`).join('')}</ul>
         <h3>Invite code</h3><div class="row"><b class="code">${esc(g.inviteCode)}</b><button class="mini" id="regen">New code</button></div>
         <div class="danger"><button class="w-btn w-in red" id="delG">Delete group</button></div>`
@@ -467,6 +476,8 @@ export function start(store) {
         try { await store.updateGroup(g.id, { name, color: colorOf() }); close(); } catch { toast('Could not save'); }
       };
       box.onclick = async (e) => {
+        const bl = e.target.closest('[data-block]');
+        if (bl) { const u = bl.dataset.block; close(); if (store.safety.has(u)) store.safety.set(u, false).then(() => toast('Unblocked'), () => toast('Could not unblock')); else reportUser(u); return; }
         const k = e.target.closest('[data-kick]');
         if (k && confirm(`Remove ${g.members[k.dataset.kick]?.name || 'this member'}?`)) { await store.kick(g.id, k.dataset.kick).catch(() => toast('Could not remove')); close(); manageModal(); }
         const cd = e.target.closest('[data-chdel]');

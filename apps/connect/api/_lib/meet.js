@@ -16,6 +16,12 @@ export const TRACK_EVERY = 60   //           이만큼(초) 지났을 때만 남
 export const CELL = 0.001       // 격자 칸(도). 위도 0.001° ≈ 111m 라 50m 안의 사람은 늘 이웃 3×3 칸 안에 있다
 export const KEEP_DAYS = 31     // 하루 기록(경로·만남)을 남기는 날 수
 
+// 가짜 위치 막기: 폰이 보낸 좌표는 증명할 수 없으므로, 말이 안 되게 순간이동한 위치는 한동안 아무도 못 만난 것으로 친다.
+export const MAX_SPEED = 100           // m/s(360km/h, KTX 보다 조금 빠름). 이보다 빠르면 순간이동
+export const JUMP_SLACK = 300          // 이만큼(m)은 GPS 가 튀는 것으로 보고 봐준다
+export const SETTLE = 10 * 60_000      // 첫 위치·순간이동 뒤 이만큼(ms) 지나야 만남을 센다. 하루 안에 되풀이하면 두 배씩
+export const SETTLE_MAX = 24 * 3600_000
+
 const R = 6371008.8
 const rad = (d) => (d * Math.PI) / 180
 
@@ -58,6 +64,20 @@ export function cleanPing(b, now) {
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, acc: Math.round(acc), day: b.day }
 }
 
+/**
+ * 이 위치를 언제부터 믿을지. 돌려준 값을 connect_here 에 함께 저장한다.
+ * @param prev {at, lat, lng, okAt?, jumps?, jumpAt?} | null   지난 핑
+ * @returns {{okAt, jumps, jumpAt}} okAt 이 지나기 전에는 나도 남도 이 사람과의 만남을 세지 않는다
+ */
+export function trustOf(prev, me, now) {
+  if (!prev) return { okAt: now + SETTLE, jumps: 0, jumpAt: 0 }
+  const keep = { okAt: prev.okAt || 0, jumps: prev.jumps || 0, jumpAt: prev.jumpAt || 0 }
+  const secs = Math.max(0, (now - prev.at) / 1000)
+  if (dist(prev, me) <= JUMP_SLACK + MAX_SPEED * secs) return keep
+  const jumps = now - keep.jumpAt < 24 * 3600_000 ? keep.jumps + 1 : 1
+  return { okAt: now + Math.min(SETTLE_MAX, SETTLE * 2 ** Math.min(10, jumps - 1)), jumps, jumpAt: now }
+}
+
 /** 이번 핑에서 더할 시간(초). */
 export function creditSecs(prevAt, now) {
   if (!prevAt) return FIRST_DT
@@ -74,14 +94,15 @@ export function creditSecs(prevAt, now) {
  *   prev  {at, lat, lng} | null         지난 핑(connect_here)
  *   now   ms
  *   day   'YYYY-MM-DD'                  내 날짜
- *   others [{uid, lat, lng, acc, at}]   주변 칸의 사람들(나 빼고)
+ *   others [{uid, lat, lng, acc, at, okAt?}]   주변 칸의 사람들(나 빼고). okAt 이 안 지난 사람은 안 센다
+ *   okAt  ms                          내 위치를 믿기 시작하는 때(trustOf)
  *   dayDoc {pts:[t,lat,lng,…], people:{uid:{secs, segs:[{s,e,lat,lng,d,n}]}}} | null   오늘 내 기록
  *   list   {people:{uid:{secs, days, last, lastDay}}} | null      내 Lists
  *   seen   {people:{uid:{days, lastDay, last}}} | null           50m 안 스친 날 수(서버만)
  * @returns {{dayDoc, listUpd, seenUpd, near:string[], together:string[], dt}}
  *   listUpd/seenUpd = 바뀐 사람만 {uid: 새 값}
  */
-export function applyPing({ me, prev, now, day, others, dayDoc, list, seen }) {
+export function applyPing({ me, prev, now, day, others, dayDoc, list, seen, okAt = 0 }) {
   const dt = creditSecs(prev?.at, now)
   const t = Math.floor(now / 1000)
   const doc = {
@@ -97,8 +118,8 @@ export function applyPing({ me, prev, now, day, others, dayDoc, list, seen }) {
 
   const near = []; const together = []
   const listUpd = {}; const seenUpd = {}
-  for (const o of others) {
-    if (!o || o.uid === me.uid || now - o.at > FRESH || o.at > now + 30_000) continue
+  for (const o of okAt > now ? [] : others) {
+    if (!o || o.uid === me.uid || (o.okAt || 0) > now || now - o.at > FRESH || o.at > now + 30_000) continue
     const d = dist(me, o)
     if (d > NEAR) continue
     near.push(o.uid)

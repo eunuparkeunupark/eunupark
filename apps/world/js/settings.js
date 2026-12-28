@@ -15,7 +15,7 @@ function save(patch) {
 const pct = (v) => Math.round(v * 100) + '%';
 const fovTxt = (v) => (v >= 110 ? 'Quake Pro' : v === 70 ? 'Normal' : String(v));
 
-export function createSettings({ root, controls, net, onLobby, canOpen }) {
+export function createSettings({ root, controls, net, onLobby, canOpen, onBlocked }) {
   root.innerHTML = `<div class="sp" role="dialog" aria-label="설정">
     <h2><span class="hl k">설</span><span class="hl g">정</span></h2>
     <h4>소리</h4>
@@ -38,6 +38,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     <label class="row"><span>이름표</span><input type="checkbox" data-k="tags"></label>
     <label class="row"><span>화면 흔들림</span><input type="checkbox" data-k="shake"></label>
     <label class="row"><span>성능 표시</span><input type="checkbox" data-k="perf"></label>
+    <div class="row"><span>차단한 사람</span><button type="button" class="w-btn w-sm" data-b="blocked">보기</button></div>
     <div class="btns"><button type="button" data-b="lobby">로비로 나가기</button><button type="button" class="go" data-b="back">게임으로</button></div>
   </div>`;
   function slider(k, label, min, max, step) {
@@ -72,6 +73,7 @@ export function createSettings({ root, controls, net, onLobby, canOpen }) {
     if (!b) return;
     if (b.dataset.b === 'back') close();
     else if (b.dataset.b === 'lobby') onLobby();
+    else if (b.dataset.b === 'blocked') onBlocked?.();
   });
 
   const sel = root.querySelector('select');

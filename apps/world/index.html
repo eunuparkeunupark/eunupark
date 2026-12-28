@@ -144,7 +144,6 @@
 <link rel="modulepreload" href="./js/radio.js">
 <link rel="modulepreload" href="./js/notice.js">
 <link rel="modulepreload" href="./js/bubbles.js">
-<link rel="modulepreload" href="./js/projector.js">
 <link rel="modulepreload" href="./js/board.js">
 <link rel="modulepreload" href="./js/emote.js">
 <link rel="modulepreload" href="./js/capture.js">
@@ -170,9 +169,11 @@
 <link rel="modulepreload" href="./js/games/boxing.js">
 <link rel="modulepreload" href="./js/main.js">
 <link rel="modulepreload" href="./js/loadchar.js">
+<link rel="modulepreload" href="./wae/wae-lang.js">
+<link rel="modulepreload" href="./wae/wae-report.js">
+<link rel="modulepreload" href="./js/guard.js">
 <link rel="modulepreload" href="./js/signals.js">
 <link rel="modulepreload" href="./js/store-fire.js">
-<link rel="modulepreload" href="./wae/wae-lang.js">
 <link rel="modulepreload" href="./wae/wae-fullscreen.js">
 <link rel="modulepreload" href="./wae/wae-shell.js">
 <!-- modulepreload:end -->
@@ -411,7 +412,6 @@ html.touch .tb-mine{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 @keyframes stingFx{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
 
 /* 입장 로비(js/lobby.js) + 캐릭터 수정(js/lookui.js): 밤 분수 광장 위에 제목·이름 칸·버튼, 진한 그림자 */
-#account.guest .w-menu [data-signout]{display:none} /* 손님은 Sign out 대신 메뉴의 Sign in */
 #lobby{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000}
 #lobby>*{pointer-events:auto}
 html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby #offline,html.lobby #chatBtn,html.lobby #mapBtn,html.lobby #minimap,html.lobby #bigmap,html.lobby #setBtn,html.lobby #settings,html.lobby #tbl,html.lobby #xhair,html.lobby #emoBtn,html.lobby #party,html.lobby #ptHold,html.lobby #win,html.lobby #danceBtn,html.lobby #partyBtn,html.lobby #snapBtn,html.lobby #bubbles,html.lobby #wpanel{display:none!important}
@@ -517,7 +517,7 @@ html.lobby #cc{display:none!important}
 .bub.s0::after{left:-6px;bottom:-1px;clip-path:polygon(100% 0,0 100%,100% 100%)}
 .bub.s1::after{right:-6px;top:-1px;clip-path:polygon(0 0,100% 0,0 100%)}
 .touch .bub{font-size:17px;padding:10px 16px}
-/* 클릭하는 창(js/panel.js): 공지판·건의함·프로젝터·이모트 */
+/* 클릭하는 창(js/panel.js): 공지판·건의함·이모트 */
 #wpanel{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.28);font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#111}
 #wpanel[hidden]{display:none}
 .wp-card{position:relative;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 80px);overflow:auto;background:#fff;border-radius:20px;padding:22px 22px 20px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
@@ -634,6 +634,7 @@ html.lobby #cc{display:none!important}
 #people.picking{pointer-events:auto}
 #people .pp-add{flex:none;margin-left:auto;width:22px;height:22px;border-radius:50%;border:0;padding:0;background:#6AA84F;color:#fff;font:800 15px/22px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35);text-shadow:none}
 #people .pp-add:hover{filter:brightness(1.1)}
+#people .pp-rp{flex:none;margin-left:auto;width:26px;height:26px;border-radius:50%;border:0;padding:0;background:rgba(255,255,255,.9);color:#333;font:800 15px/22px Inter,system-ui,sans-serif;cursor:pointer;text-shadow:none}
 #people .pp-add.wait{background:rgba(255,255,255,.85);color:#555;cursor:default;font-size:13px}
 #people .pp-add.mem{background:#fff;color:#6AA84F;cursor:default;font-size:12px}
 .touch #party{top:calc(58px + env(safe-area-inset-top,0px))}
@@ -872,15 +873,8 @@ const loadP = () => { try { return JSON.parse(localStorage.getItem(PROFILE_KEY) 
 const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringify(p)) : localStorage.removeItem(PROFILE_KEY); } catch {} };
 const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
 let sso = null;
-// 손님: auth 서버가 주는 guest_* 커스텀 토큰(안 되면 Firebase 익명 로그인)
+// 예전에 손님으로 들어왔던 브라우저(guest_* 또는 익명): 이제 회원만 들어오므로 로그아웃시킨다
 const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
-async function guestSignIn(A, auth) {
-  try {
-    const r = await fetch(`${AUTH}/api/guest`, { method: 'POST' });
-    if (r.ok) { const j = await r.json(); if (j.customToken) { await A.signInWithCustomToken(auth, j.customToken); return; } }
-  } catch (e) { console.warn('world: guest token', e); }
-  try { await A.signInAnonymously(auth); } catch (e) { console.warn('world: anonymous sign-in', e?.code || e); }
-}
 const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 { const L = gate.login; gate.login = () => { window.__load?.hide(); L(); }; }
 
@@ -919,25 +913,20 @@ async function boot(cfg) {
   if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
   else {
     profile = s.user || null; saveP(profile);
-    // 로그인 안 했으면 손님(이름만 쳐서 입장). 손님 로그인은 브라우저가 기억해 다음에도 같은 uid
-    if (!s.user) { if (auth.currentUser && !isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {}); }
+    // 로그인 안 했으면 로그인 화면
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
     else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
   }
-  if (!auth.currentUser && !s.blocked) await guestSignIn(A, auth);
+  if (isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {});
   const u = auth.currentUser;
   if (!u) { gate.login(); return; }
-  const guest = isGuest(u);
-  const p = !guest && profile && profile.uid === u.uid ? profile : {};
-  const name = guest ? (localStorage.getItem('epw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
-    : u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: guest ? 'guest' : handleOf(u.email || p.email, name), photo: guest ? '' : u.photoURL || p.picture || '', email: guest ? '' : u.email || p.email || '', guest };
+  const p = profile && profile.uid === u.uid ? profile : {};
+  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
+  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   const acct = document.getElementById('account');
-  acct.classList.toggle('guest', guest);
   mountProfile(acct, {
     fullscreen: false, // 위 줄에 #fs 가 이미 있음
     user: { name: me.name, picture: me.photo },
-    // 손님: 메뉴 맨 위 Sign in(계정으로 들어오기), Sign out 은 숨김(CSS #account.guest)
-    items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
     onSignOut: async () => {
       try { await sso.logout({ authOrigin: AUTH }); } catch {}
       saveP(null); await A.signOut(auth).catch(() => {});

@@ -1,6 +1,7 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 group_*). 규칙: firebase/firestore.rules 의 "group" 구역.
 // 화면(app.js)은 이 객체의 함수만 쓴다. 같은 모양의 로컬 저장소가 store-local.js 에 있다.
 import { randomCode } from './util.js';
+import { createSafety } from '../wae/wae-report.js';
 
 export function fireStore(F, db, me) {
   const G = (gid, ...p) => F.doc(db, 'group_groups', gid, ...p);
@@ -9,8 +10,10 @@ export function fireStore(F, db, me) {
   const sub = (q, cb) => F.onSnapshot(q, (s) => cb(list(s)), (e) => { console.warn('group: listen failed', e); cb([]); });
   const memberEntry = (role) => ({ name: me.name || '', photo: me.photo || '', role });
 
+  const safety = createSafety({ F, db, me, app: 'group' }); // 신고·차단
   const api = {
     me,
+    safety,
     local: false,
     // ── 그룹 ──
     myGroups: (cb) => sub(F.query(F.collection(db, 'group_groups'), F.where('memberIds', 'array-contains', me.uid)), (rows) => cb(rows.sort((a, b) => (a.created || 0) - (b.created || 0)))),
@@ -77,7 +80,7 @@ export function fireStore(F, db, me) {
     // 안 읽은 수: reads/{나} 에 채널별 마지막으로 본 시각
     reads: (gid, cb) => F.onSnapshot(G(gid, 'reads', me.uid), (d) => cb(d.exists() ? d.data() : {}), () => cb({})),
     markRead: (gid, cid) => F.setDoc(G(gid, 'reads', me.uid), { [cid]: Date.now() }, { merge: true }).catch(() => {}),
-    unread: (gid, cid, since, cb) => sub(F.query(C(gid, 'channels', cid, 'messages'), F.where('ts', '>', since || 0), F.limit(100)), (rows) => cb(rows.filter((m) => m.uid !== me.uid).length)),
+    unread: (gid, cid, since, cb) => sub(F.query(C(gid, 'channels', cid, 'messages'), F.where('ts', '>', since || 0), F.limit(100)), (rows) => cb(rows.filter((m) => m.uid !== me.uid && !safety.has(m.uid)).length)),
     // ── 플랜·기록 ──
     plans: (gid, cb) => sub(C(gid, 'plans'), cb),
     savePlan: async (gid, pid, p) => {
@@ -92,7 +95,7 @@ export function fireStore(F, db, me) {
     callMembers: (gid, cb) => sub(C(gid, 'call'), cb),
     setCall: (gid, state) => state ? F.setDoc(G(gid, 'call', me.uid), { ...state, name: me.name || '', photo: me.photo || '', ts: Date.now() }) : F.deleteDoc(G(gid, 'call', me.uid)).catch(() => {}),
     signals: (gid, cb) => F.onSnapshot(F.query(C(gid, 'call_signals'), F.where('to', '==', me.uid)), (s) => {
-      for (const ch of s.docChanges()) if (ch.type === 'added') cb({ id: ch.doc.id, ...ch.doc.data() });
+      for (const ch of s.docChanges()) if (ch.type === 'added') { const x = { id: ch.doc.id, ...ch.doc.data() }; if (safety.has(x.from)) api.dropSignal(gid, x.id); else cb(x); }
     }, () => {}),
     sendSignal: (gid, to, data) => F.setDoc(F.doc(C(gid, 'call_signals')), { from: me.uid, to, data: JSON.stringify(data), ts: Date.now() }),
     dropSignal: (gid, id) => F.deleteDoc(G(gid, 'call_signals', id)).catch(() => {}),

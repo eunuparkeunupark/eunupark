@@ -66,3 +66,13 @@ test('relay: 정지·밴(blocked 클레임)된 계정은 못 읽고 못 쓴다',
     await assertSucceeds(set(ref(user('u9', { blocked: 5 }), p + '/s/u9'), { j: '{}', t: 1 }))
   }
 })
+
+test('relay: 손님·익명은 못 들어온다(EP World 는 회원만)', async () => {
+  for (const rt of ['world_rt', 'lightworld_rt']) {
+    const g = user('guest_1', { guest: true })
+    await assertFails(set(ref(g, `${rt}/s/guest_1`), { j: '{}', t: 1 }))
+    await assertFails(get(ref(g, `${rt}/s`)))
+    await assertFails(set(push(ref(g, `${rt}/m/u1`)), { f: 'guest_1', j: '{}', t: 1 }))
+    await assertFails(get(ref(user('a', { firebase: { sign_in_provider: 'anonymous' } }), `${rt}/s`)))
+  }
+})

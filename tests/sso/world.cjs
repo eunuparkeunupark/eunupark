@@ -54,6 +54,8 @@ async function setup(ctx, { session, authDown, seed }) {
   const page = await ctx.newPage(); const errors = [], reqs = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { window.__worldLite = true; }); // (예전 잔디 끄기용, 지금은 효과 없음)
+  // CI 는 3D 를 CPU 로 그려서 '중'이면 시작에 2분을 넘기기도 한다: 그래픽 '하'로 본다
+  await page.addInitScript(() => { try { if (!localStorage.getItem('epw.gfx')) localStorage.setItem('epw.gfx', 'low'); } catch {} });
   if (seed) await page.addInitScript(seed);
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
@@ -123,6 +125,15 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const log = await page.evaluate(() => document.querySelector('.chat-log').textContent);
     rec('W4 채팅: 1분 안 지난 메시지만 보임, Enter → 입력 → Enter 면 world_chat 에 uid·이름·글 저장, 창에 표시',
       /James: 안녕/.test(log0) && !/옛날 글/.test(log0 + log) && chat.some((m) => m.uid === 'u1' && m.name === '박은우' && m.text === '하이용') && /박은우: 하이용/.test(log), { log0, log, chat });
+    // 신고·차단: 채팅을 열면 이름 옆 ⋯ → 차단만 → 그 사람이 사라지고, 풀면 돌아온다(guard.js)
+    await page.keyboard.press('Enter'); await page.waitForSelector('#people .pp-rp[data-uid=u0]', { timeout: 20000 }).catch(() => {});
+    await page.evaluate(() => document.querySelector('#people .pp-rp[data-uid=u0]')?.click()); await page.locator('.w-report button', { hasText: '차단만' }).click();
+    await page.waitForFunction(() => window.__world.net.remote.size === 0, null, { timeout: 20000, polling: 200 }).catch(() => {});
+    const bl = await page.evaluate(() => ({ n: window.__world.net.remote.size, doc: window.__fdb.docs['connect_blocks/u1/u/u0'], log: document.querySelector('.chat-log').textContent, dlg: !!document.querySelector('.w-report') }));
+    await page.evaluate(() => { delete window.__fdb.docs['connect_blocks/u1/u/u0']; window.__fdb.notify(); });
+    await page.waitForFunction(() => window.__world.net.remote.size === 1, null, { timeout: 20000, polling: 200 }).catch(() => {});
+    rec('W17 채팅을 열고 이름 옆 ⋯ → 차단만: connect_blocks 에 저장, 몸·채팅이 사라지고, 풀면 돌아옴', bl.n === 0 && bl.doc?.name === 'James' && !/James/.test(bl.log) && !bl.dlg && await page.evaluate(() => window.__world.net.remote.size === 1), bl);
+    await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur()); await page.waitForTimeout(300);
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
     await page.keyboard.down('w'); // 소프트웨어 렌더링은 느려서(프레임당 이동이 작다) 움직일 때까지 기다린다
     await page.waitForFunction((p0) => Math.hypot(window.__world.P.x - p0.x, window.__world.P.z - p0.z) > 1.6, p0, { timeout: 40000, polling: 200 }).catch(() => {});

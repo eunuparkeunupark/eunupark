@@ -20,6 +20,8 @@ export function createChat({ root, store, onNew, onOpen }) {
     while (lines.size > KEEP * 2) lines.delete(lines.keys().next().value);
     first = false; paint();
   });
+  // 차단한 사람이 이미 한 말도 지운다(이 창은 서버에서 지워진 줄도 남겨 두므로 따로)
+  store.safety?.on(() => { for (const [id, m] of lines) if (store.safety.has(m.uid)) lines.delete(id); paint(); });
   const setOpen = (v) => {
     open = v; root.classList.toggle('open', v);
     if (v) { input.focus(); onOpen && onOpen(true); } else { input.blur(); onOpen && onOpen(false); }

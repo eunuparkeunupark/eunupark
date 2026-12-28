@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { applyPing, creditSecs, cleanPing, cellOf, cellsAround, dist, scoreRecs, MAX_DT, FIRST_DT, KNOWN } from '../api/_lib/meet.js'
+import { applyPing, creditSecs, cleanPing, cellOf, cellsAround, dist, scoreRecs, trustOf, SETTLE, MAX_DT, FIRST_DT, KNOWN } from '../api/_lib/meet.js'
 
 const BASE = Date.UTC(2026, 11, 24, 3, 0, 0)
 const at = (lat, lng) => ({ lat, lng })
@@ -103,4 +103,34 @@ test('scoreRecs: 친구의 친구 > 자주 스친 사람, 아는 사람·숨긴 
   assert.equal(recs.find((r) => r.uid === 's').reason.kind, 'seen')
   assert.equal(recs.find((r) => r.uid === 'f').reason.kind, 'family')
   assert.ok(KNOWN === 600)
+})
+
+test('trustOf: 첫 위치와 순간이동은 10분 지나야 세고, 되풀이하면 두 배씩', () => {
+  const seoul = at(37.5665, 126.978); const busan = at(35.1796, 129.0756)
+  assert.equal(trustOf(null, seoul, BASE).okAt, BASE + SETTLE)
+  const ok = { at: BASE, ...busan, okAt: 0 }
+  assert.equal(trustOf(ok, at(35.1799, 129.0756), BASE + 15_000).okAt, 0, '걸어 다님')
+  assert.equal(trustOf(ok, seoul, BASE + 2 * 3600_000).okAt, 0, '두 시간 뒤 서울(KTX)')
+  const j1 = trustOf(ok, seoul, BASE + 60_000)
+  assert.equal(j1.okAt, BASE + 60_000 + SETTLE)
+  const j2 = trustOf({ at: BASE + 60_000, ...seoul, ...j1 }, busan, BASE + 120_000)
+  assert.equal(j2.okAt, BASE + 120_000 + SETTLE * 2)
+  assert.equal(j2.jumps, 2)
+  assert.equal(trustOf({ at: BASE + 60_000, ...seoul, ...j1 }, seoul, BASE + 75_000).okAt, j1.okAt, '가만히 있어도 대기는 그대로')
+})
+
+test('가짜 위치: 부산에서 서울로 순간이동해도 곁의 사람을 못 보고 시간도 안 쌓인다', () => {
+  const victim = { uid: 'v', ...at(37.5665, 126.978) }
+  let prev = { at: BASE, ...at(35.1796, 129.0756), okAt: 0 }
+  for (let i = 1; i <= 9; i++) {
+    const now = BASE + i * 60_000
+    const me = { uid: 'x', ...at(37.5665, 126.97803) }
+    const trust = trustOf(prev, me, now)
+    const r = applyPing({ me, prev, now, day: '2026-12-24', others: [{ ...victim, at: now - 5000 }], okAt: trust.okAt })
+    assert.deepEqual([r.near, r.together, r.listUpd, r.dayDoc.people], [[], [], {}, {}])
+    prev = { at: now, lat: me.lat, lng: me.lng, ...trust }
+    // 상대 쪽 기록에도 안 남는다
+    const v = applyPing({ me: victim, prev: { at: now - 15_000 }, now, day: '2026-12-24', others: [{ uid: 'x', ...prev }] })
+    assert.deepEqual(v.near, [])
+  }
 })

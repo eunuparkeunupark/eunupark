@@ -2,6 +2,7 @@
 // 방·참가 표시·신호를 주고받아 실제 WebRTC 통화·게임까지 해 볼 수 있다. 모양은 store-fire.js 와 같다.
 // 규칙(방장만 이름·잠금, 잠긴 방은 비밀번호)도 흉내 낸다. 데모라 비밀번호는 탭끼리 그대로 오간다.
 const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' });
+import { createSafety } from '../wae/wae-report.js';
 export function localStore(me) {
   const bc = new BroadcastChannel('chill-demo');
   const rooms = new Map(); // rid → { doc, v, call: Map(uid → row) }
@@ -40,6 +41,7 @@ export function localStore(me) {
   return {
     me,
     local: true,
+    safety: createSafety({ me, app: 'chill' }),
     async plus() { return { on: PL, admin: PL }; },
     async packs() { return rd(); },
     async savePack(p) { if (!OPEN) throw denied(); const l = rd().filter((x) => x.id !== p.id); l.push(p); wr(l); },

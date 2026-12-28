@@ -38,6 +38,7 @@
   #people .pp-f { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 30%, #dcdcdc 100%); box-shadow: 0 1px 3px rgba(0,0,0,.25); position: relative; }
   #people .pp-f::before, #people .pp-f::after { content: ''; position: absolute; top: 6px; width: 3px; height: 3px; border-radius: 50%; background: #111; }
   #people .pp-f::before { left: 4px; } #people .pp-f::after { right: 4px; }
+  #people .pp-rp { margin-left: auto; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #eee; color: #333; font: 800 14px/20px Inter, sans-serif; cursor: pointer; }
   #people .pp-more { color: #999; font-size: 12px; padding-top: 2px; }
   /* 이모트·댄스 휠: 흰 팔각형 */
   #wheel { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; }
@@ -69,7 +70,6 @@
   #mic.on .off { display: none; } #mic.on .onI { display: block; }
   #account { position: relative; height: 36px; }
   #account:empty { display: none; }
-    #account.guest .w-menu [data-signout] { display: none; }
   /* 입장 카드 */
   #lobby { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(245,245,245,.6); }
   #lobby[hidden] { display: none; }
@@ -149,7 +149,7 @@
 // iOS Safari 는 user-scalable=no 를 무시한다: 핀치·더블탭 확대를 막는다
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 // WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 데이터는 lightworld_* 컬렉션(firebase/firestore.rules 의 lightworld 구역).
-// 로그인 안 했으면 손님(auth 서버 /api/guest 의 guest_* 커스텀 토큰, 안 되면 익명 로그인)으로 이름만 쳐서 입장.
+// 로그인한 회원만 들어온다(안 했으면 로그인 화면).
 // *.eunupark.com 이 아닌 호스트(개발)는 같은 브라우저 탭끼리만 공유하는 데모(js/store-local.js).
 // ../index.html(EP World 3D)의 부팅을 옮긴 것. 주소는 world.eunupark.com/light/, 두 로비의 2D/3D 스위치로 오간다.
 import { createGate, mountProfile } from '../wae/wae-shell.js';
@@ -162,13 +162,6 @@ const saveP = (p) => { try { p ? localStorage.setItem(PROFILE_KEY, JSON.stringif
 const handleOf = (email, name) => String((email && email.split('@')[0]) || name || 'guest').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
 let sso = null;
 const isGuest = (u) => !!u && (u.isAnonymous || /^guest_/.test(u.uid));
-async function guestSignIn(A, auth) {
-  try {
-    const r = await fetch(`${AUTH}/api/guest`, { method: 'POST' });
-    if (r.ok) { const j = await r.json(); if (j.customToken) { await A.signInWithCustomToken(auth, j.customToken); return; } }
-  } catch (e) { console.warn('lightworld: guest token', e); }
-  try { await A.signInAnonymously(auth); } catch (e) { console.warn('lightworld: anonymous sign-in', e?.code || e); }
-}
 const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
 function offline(why) {
@@ -206,23 +199,19 @@ async function boot(cfg) {
   if (s.error) { profile = loadP(); } // 서버 장애는 로그아웃이 아니다
   else {
     profile = s.user || null; saveP(profile);
-    if (!s.user) { if (auth.currentUser && !isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {}); }
+    if (!s.user) { if (auth.currentUser) await A.signOut(auth).catch(() => {}); }
     else if (!auth.currentUser || auth.currentUser.uid !== s.user.uid) await A.signInWithCustomToken(auth, s.customToken);
   }
-  if (!auth.currentUser && !s.blocked) await guestSignIn(A, auth);
+  if (isGuest(auth.currentUser)) await A.signOut(auth).catch(() => {});
   const u = auth.currentUser;
   if (!u) { gate.login(); return; }
-  const guest = isGuest(u);
-  const p = !guest && profile && profile.uid === u.uid ? profile : {};
-  const name = guest ? (localStorage.getItem('epw.name') || '').trim().slice(0, 16) || 'Guest ' + u.uid.slice(-4).toUpperCase()
-    : u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
-  const me = { uid: u.uid, name, handle: guest ? 'guest' : handleOf(u.email || p.email, name), photo: guest ? '' : u.photoURL || p.picture || '', email: guest ? '' : u.email || p.email || '', guest };
+  const p = profile && profile.uid === u.uid ? profile : {};
+  const name = u.displayName || p.name || (p.email ? p.email.split('@')[0] : '') || 'Me';
+  const me = { uid: u.uid, name, handle: handleOf(u.email || p.email, name), photo: u.photoURL || p.picture || '', email: u.email || p.email || '' };
   const acct = document.getElementById('account');
-  acct.classList.toggle('guest', guest);
   mountProfile(acct, {
     fullscreen: false, // 위 줄에 #fs 가 이미 있음
     user: { name: me.name, picture: me.photo },
-    items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
     onSignOut: async () => {
       try { await sso.logout({ authOrigin: AUTH }); } catch {}
       saveP(null); await A.signOut(auth).catch(() => {});

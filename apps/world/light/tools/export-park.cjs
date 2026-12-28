@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
     const m = window.__world.map, P = m.park, r2 = (v) => Math.round(v * 100) / 100;
     const inPark = (x, z, e = 0) => x > P.x0 - e && x < P.x1 + e && z > P.z0 - e && z < P.z1 + e;
     const imp = (f) => import(new URL('./js/' + f, location.href).href);
-    const [court, concert, golf, swings, board, proj, notice, bd, bx, mapM] = await Promise.all(['court.js', 'concert.js', 'golf.js', 'swings.js', 'board.js', 'projector.js', 'notice.js', 'games/badminton.js', 'games/boxing.js', 'map.js'].map(imp));
+    const [court, concert, golf, swings, board, notice, bd, bx, mapM] = await Promise.all(['court.js', 'concert.js', 'golf.js', 'swings.js', 'board.js', 'notice.js', 'games/badminton.js', 'games/boxing.js', 'map.js'].map(imp));
     const pt = (o) => ({ x: r2(o.x), z: r2(o.z) });
     const G = golf.GOLF, CW = G.w / 3, CD = G.d / 3; // golf.js 의 cell() 과 같은 칸 배치
     const toW = (i, [lx, lz]) => { const row = Math.floor(i / 3), c = i % 3, col = row % 2 ? 2 - c : c; return [r2(G.x - G.w / 2 + CW * (col + 0.5) + (row % 2 ? -1 : 1) * lx), r2(G.z - G.d / 2 + CD * (row + 0.5) + lz)]; };
@@ -50,7 +50,6 @@ const server = http.createServer((req, res) => {
       golfHoles: golf.HOLES.map((H, i) => ({ poly: H.poly.map((q) => toW(i, q)), obs: (H.obs || []).map((o) => o.map((q) => toW(i, q))), tee: toW(i, H.tee), cup: toW(i, H.cup), mill: !!H.mill, tunnel: !!H.tunnel })),
       swings: swings.SPOTS.map((s) => ({ ...pt(s), ry: r2(s.ry), kind: s.kind })),
       boards: board.BOARDS.map((b) => ({ ...pt(b), ry: r2(b.ry) })),
-      projectors: proj.PROJ.map((p) => ({ px: r2(p.px), pz: r2(p.pz), sx: r2(p.sx), sz: r2(p.sz), ry: r2(p.ry) })),
       notice: { board: notice.BOARD, box: notice.BOX, spawn: notice.SPAWN },
       bikes: window.__world.bikes.list.map((b) => ({ x: r2(b.home.x), z: r2(b.home.z), ry: r2(b.home.ry) })), // EP World 3D 의 ry(local +z 가 앞)
       gates: [[0, P.z0], [0, P.z1], [P.x0, 0], [P.x1, 0], [-108, P.z0], [-108, P.z1], [P.x0, -79]],

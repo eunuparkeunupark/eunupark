@@ -16,6 +16,7 @@ const SEED = {
   'diary_entries/8000000000001a': { uid: 'u2', type: 'post', seq: 2, date: '2026-12-27', title: 'Morning walk', body: 'Coffee by the river', thumbs: [], mood: 0, visibility: 'anyone', likes: 3, views: 5, comments: 0, createdAt: Date.now() - 3600e3 },
   'diary_entries/8000000000002a': { uid: 'u2', type: 'post', seq: 1, date: '2026-12-26', title: 'Friends only note', body: 'Dinner', thumbs: [], mood: 0, visibility: 'friends', likes: 0, views: 0, comments: 0, createdAt: Date.now() - 86400e3 },
   'diary_entries/8000000000003a': { uid: 'u2', type: 'post', seq: 3, date: '2026-12-28', title: 'Secret', body: '', thumbs: [], mood: 0, visibility: 'only', likes: 0, views: 0, comments: 0, createdAt: Date.now() },
+  'connect_friends/u2/u/u1': { at: 1 }, // David 가 나를 친구로 넣어 둠 → 친구공개 글이 보임
   'connect_lists/u1': { people: { u2: { secs: 52 * 86400 + 21 * 3600, days: 40, last: Date.now() - 3 * 86400e3 } } },
 };
 const RECS = { recs: [{ user: { id: 'u2', username: 'jdavid', name: 'Johnson David', avatar: null }, reason: { kind: 'seen', days: 4 } }] };
@@ -75,6 +76,7 @@ async function setup(ctx, { session, authDown, seed }) {
     if (['whyconnect.eunupark.com', '127.0.0.1'].includes(u.hostname)) {
       if (u.pathname.startsWith('/api/')) {
         api.push(r.request().method() + ' ' + u.pathname);
+        if (u.pathname === '/api/share' && !/agree/.test(r.request().postData() || '')) return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'location_consent', version: 'V1' }) });
         const body = u.pathname === '/api/recs' ? RECS : { ok: true };
         return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       }
@@ -181,8 +183,11 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const fits = await page.evaluate(() => document.querySelector('.today').getBoundingClientRect().bottom <= document.querySelector('#bar').getBoundingClientRect().top);
     await shot(page, 'connect-today');
     rec('C11 나뭇가지 = Today(지도·Range·공유 시작 카드, 툴바에 안 가림, + 없음)', today && fits && await cur() === 'today' && !(await page.locator('.w-fab').isVisible()), { today, fits, cur: await cur() });
-    await page.locator('.consent .btn').click(); await page.waitForTimeout(800);
-    rec('C11b Start sharing → POST /api/share', api.includes('POST /api/share'), { api });
+    const nShare = () => api.filter((x) => x === 'POST /api/share').length;
+    await page.locator('.consent .btn').click(); await page.locator('.loc-ask').waitFor(); await shot(page, 'connect-location-consent');
+    await page.locator('.loc-ask .btn.secondary').click(); await page.waitForTimeout(300); const no = nShare();
+    await page.locator('.consent .btn').click(); await page.locator('.loc-ask .btn:not(.secondary)').click(); await page.waitForTimeout(800);
+    rec('C11b Start sharing → 위치 수집 동의 창, 취소하면 안 켜지고 동의하면 동의한 판을 담아 POST /api/share', no === 1 && nShare() === 3 && !(await page.locator('.loc-ask').count()), { no, api });
 
     await page.locator('#bar [data-k="home"]').click(); await page.waitForTimeout(1000);
     await page.locator('.home-feed .e-author').first().click(); await page.waitForTimeout(1500);
@@ -224,12 +229,29 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.setViewportSize({ width: 1280, height: 720 });
     rec('C14 안 읽은 채팅 = 툴바 점 + 목록 강조, 휴대폰은 대화창만(툴바 숨김)·뒤로', dot && /Johnson David/.test(row) && /See you at noon/.test(row) && phone && read && back && !errors.length, { dot, row, phone, read, back, errors });
 
+    // C13b 에서 David 를 차단해 둔 상태: 내 Lists·피드에서 빠지고, 풀면 돌아온다
     await page.goto(base + '/#/lists'); await page.waitForTimeout(1500);
+    const hidden = (await page.locator('.list-row').count()) === 0 && await cur() === 'me';
+    await page.goto(base + '/#/'); await page.waitForTimeout(1200);
+    const feedHidden = !/Johnson David/.test(await page.locator('#app').innerText());
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); delete d['connect_blocks/u1/u/u2']; localStorage.setItem('__fakedb', JSON.stringify(d)); });
+    await page.reload(); await page.waitForTimeout(1000);
+    await page.goto(base + '/#/lists'); await page.waitForTimeout(1500);
+    await page.locator('.friend-btn').click(); await page.waitForTimeout(300);
+    const friended = await page.evaluate(() => 'connect_friends/u1/u/u2' in JSON.parse(localStorage.getItem('__fakedb'))) && await cur() === 'me' && (await page.locator('.friend-btn').innerText()) === 'Friend';
+    rec('C14c 차단한 사람은 Lists·피드에서 안 보이고, 풀면 돌아옴. Add friend → connect_friends 에 저장', hidden && feedHidden && friended, { hidden, feedHidden, friended });
     const lrow = page.locator('.list-row').first();
     const listOk = await cur() === 'me' && (await page.locator('.list-row').count()) === 1 && /Johnson David/.test(await lrow.innerText()) && /Spent 52d 21h together/.test(await lrow.innerText());
     await page.locator('.lists-top .switch').click(); await page.waitForTimeout(500);
     const pub = await page.evaluate(() => JSON.parse(localStorage.getItem('__fakedb'))['diary_users/u1'].listPublic === true) && (await page.locator('.lists-top', { hasText: 'Shown on your profile' }).count()) === 1;
     await shot(page, 'connect-me');
+    await page.locator('.list-row').first().click({ position: { x: 100, y: 30 } }); await page.waitForTimeout(1200);
+    await page.locator('.p-actions .e-more .icon-btn').click(); await page.locator('.p-actions .menu button', { hasText: 'Report' }).click();
+    await page.locator('.w-report input[value=spam]').check(); await page.locator('.w-report textarea').fill('ads'); await shot(page, 'connect-report');
+    await page.locator('.w-report button[type=submit]').click(); await page.waitForTimeout(800);
+    const rep = await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('__fakedb')); return { r: Object.entries(d).filter(([k]) => k.startsWith('wae_reports/')).map(([, v]) => v), b: 'connect_blocks/u1/u/u2' in d, f: 'connect_friends/u1/u/u2' in d }; });
+    rec('C14d 프로필 ⋯ → Report: wae_reports 에 남고 같이 차단(친구에서도 빠짐)', rep.r.length === 1 && rep.r[0].from === 'u1' && rep.r[0].target === 'u2' && rep.r[0].reason === 'spam' && rep.r[0].note === 'ads' && rep.b && !rep.f, rep);
+    await page.locator('.w-report .w-btn', { hasText: 'OK' }).click();
     await page.goto(base + '/#/recs'); await page.waitForTimeout(800);
     rec('C14b Lists 는 내 프로필 안(Public 토글), 옛 #/lists·#/recs 주소도 이어짐', listOk && pub && await cur() === 'home' && /#\/$/.test(page.url()), { listOk, pub, url: page.url() });
 

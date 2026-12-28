@@ -164,6 +164,7 @@ button.sq:hover{filter:brightness(1.08)}
 .en-dev button.off{color:#999;background:#f6f6f6}
 .en-go{width:100%;height:54px;border:0;border-radius:999px;background:#111;color:#fff;font-weight:700;font-size:17px}
 .en-go:disabled{background:#999}
+.en-law{margin:0;font-size:12px;line-height:1.5;color:#777;text-align:center}.en-law a{color:inherit}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 
@@ -1038,6 +1039,7 @@ body.gpick #pview{flex:1 0 auto}
     <input name="pin" class="en-pin pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Password" hidden>
     <div class="en-dev"><button type="button" data-k="mic" aria-label="Microphone"></button><button type="button" data-k="cam" aria-label="Camera"></button></div>
     <button class="en-go">Join</button>
+    <p class="en-law" id="enLaw" hidden></p>
   </form>
 </div>
 <div class="enter" id="pin" hidden></div>
