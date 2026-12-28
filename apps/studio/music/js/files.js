@@ -1,5 +1,5 @@
 'use strict';
-/* Files panel: open a folder on this computer (File System Access) or use the sounds in Cloud (cloud.js, sorted by kind),
+/* Files panel: open a folder on this computer (File System Access) or use the official EP Music sounds in Cloud (cloud.js, sorted by kind),
    then drag sound files onto the channel list. Double-click/tap a file to add it as a channel. */
 
 const FP_MIME = 'application/x-epm-entry';
@@ -55,15 +55,17 @@ async function refreshLib() {
   FP.lib = [...up, ...here]; FP.ready = true;
   if (FP.tab === 'cloud') renderFiles();
 }
-/* Add files: to Cloud, or to this browser where there is no Cloud. */
+/* Add files: the admin adds to Cloud (for everyone), anyone else to this browser. */
 async function addFiles(list) {
   FP.tab = 'cloud'; await cloudLoad();
-  if (CLOUD.on) { await cloudAdd(list); await refreshLib(); return; }
+  if (CLOUD.admin) { await cloudAdd(list); await refreshLib(); return; }
   const files = list.map((x) => x.file), mels = files.filter((f) => isMelName(f.name)), sounds = files.filter(isAudioFile);
   if (mels.length) await importMelFiles(mels);
   let n = 0; for (const f of sounds) if (await saveSampleFile(f)) n++;
+  if (n && CLOUD.on) FP.cat = HERE;
   await refreshLib(); renderFiles();
   if (n) toast(n === 1 ? 'Saved in this browser. Drag it onto the channel list.' : `Saved ${n} files in this browser. Drag them onto the channel list.`);
+  else if (!mels.length) toast('No sound files there.');
 }
 
 /* Inside one kind every name starts the same ("HI HAT - "): show what comes after it. The tooltip keeps the full name. */
@@ -71,7 +73,7 @@ const shortName = (n) => { const i = n.indexOf(' - '); return i > 0 && kindOnly(
 function tileHTML(en) {
   const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : en.kind === 'mel' ? `<span class="th au mel">${isMidiName(en.name) ? 'M' : 'N'}</span>` : '<span class="th au">&#9835;</span>';
   const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list or the playlist' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
-  return `<div class="ft" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(FP.tab === 'cloud' ? shortName(en.name) : en.name)}</span></div>`;
+  return `<div class="ft" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(FP.tab === 'cloud' ? shortName(en.short || en.name) : en.name)}</span></div>`;
 }
 function renderFiles() {
   const box = $('#fpBody'); if (!box || !P || !UI.files) return;
@@ -173,7 +175,7 @@ function initFiles() {
     e.dataTransfer.effectAllowed = 'copy';
   });
   fp.addEventListener('contextmenu', (e) => {
-    const tile = e.target.closest('.ft'), en = tile && FP.byId.get(tile.dataset.id); if (!en || !en.cloud) return;
+    const tile = e.target.closest('.ft'), en = tile && FP.byId.get(tile.dataset.id); if (!en || !en.cloud || !CLOUD.admin) return;
     e.preventDefault(); cloudMenu(tile, en);
   });
   // files, folders and .zip kits dropped on the panel are added

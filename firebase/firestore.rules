@@ -557,7 +557,7 @@ service cloud.firestore {
     }
 
     // ===== music (music_users/{uid}/projects) =====
-    // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 샘플 파일은 브라우저(IndexedDB)와 Firebase Storage(apps/studio/api/cloud.js, 규칙은 storage.rules)에 있고 여기 올리지 않는다.
+    // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 샘플 파일은 브라우저(IndexedDB)에, 공식 소리는 Firebase Storage(apps/studio/api/cloud.js, 규칙은 storage.rules)에 있고 여기 올리지 않는다.
     match /music_users/{uid}/projects/{docId} {
       allow read, delete: if member() && request.auth.uid == uid;
       allow create, update: if member() && request.auth.uid == uid

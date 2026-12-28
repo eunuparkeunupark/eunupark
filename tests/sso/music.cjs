@@ -111,6 +111,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     }
     const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(6, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
     const kit = { name: 'kit.zip', mimeType: 'application/zip', buffer: Buffer.concat([...loc, cd, e]) }, loose = { name: 'Zay 808 - C.wav', mimeType: 'audio/wav', buffer: wav(50) };
+    const asked = []; page.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
     const view = () => page.evaluate(() => ({ tabs: [...document.querySelectorAll('[data-ft]')].map((x) => x.textContent), cats: [...document.querySelectorAll('[data-fc]')].map((x) => x.textContent), on: document.querySelector('[data-fc].on')?.textContent, names: [...document.querySelectorAll('#fp .ft .nm')].map((x) => x.textContent) }));
     const idle = () => page.waitForFunction(() => !document.querySelector('#fpUp') && document.querySelector('#fp .ft'), null, { timeout: 20000 });
     await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]');
@@ -132,14 +133,22 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.evaluate(async (k) => { await idb.del('samples', k); AU.bufs.clear(); AU.missing.clear(); }, key);
     const back = await page.evaluate(async (k) => !!(await loadSample(k)) && !!(await idb.get('samples', k)), key);
     rec('E7e 더블클릭하면 채널로 들어가고, 이 브라우저에 없는 소리는 Cloud 에서 다시 받음', !!key && back && !errors.length, { key, back, errors });
-    page.on('dialog', (d) => d.accept());
+    rec('E7g 올리기 전에 모두가 쓰게 된다고 한 번 묻는다', asked.length === 1 && /Everyone on EP Music/.test(asked[0]), { asked });
+    { // 다른 회원: 공식 소리를 보고 쓰지만, 넣은 파일은 자기 브라우저에만
+      const c2 = await browser.newContext(), m = await setup(c2, { session: { value: U }, email: 'other@x.com' }), size = cloud.mem.size;
+      await m.page.goto(base + '/'); await m.page.waitForTimeout(2500); await m.page.click('#newRow [data-new="nothing"]'); await m.page.waitForSelector('#editor:not([hidden])'); if (await m.page.isHidden('#fp')) await m.page.click('[data-ui="files"]');
+      await m.page.click('[data-ft="cloud"]'); await m.page.waitForSelector('#fp .ft'); const names = () => m.page.evaluate(() => [...document.querySelectorAll('#fp .ft .nm')].map((x) => x.textContent)), seen = await names();
+      await m.page.dblclick('#fp .ft[data-id^="c:"] >> nth=2'); await m.page.waitForTimeout(1200); const used = await m.page.evaluate(() => !!window.__epm.P.channels.at(-1)?.sample?.key);
+      await m.page.click('#fp .ft >> nth=0', { button: 'right' }); await m.page.waitForTimeout(200); const del = await m.page.locator('#plugMenu [data-pick="one"]').count();
+      await m.page.setInputFiles('#addIn', [{ name: 'mine.wav', mimeType: 'audio/wav', buffer: wav(90) }]); await m.page.waitForTimeout(800); const mine = await names();
+      rec('E8 다른 회원은 공식 소리를 듣고 쓰지만 지울 수 없고, 넣은 파일은 자기 브라우저에만', seen.length === 6 && used && !del && mine.includes('mine.wav') && cloud.mem.size === size && !m.errors.length, { seen, used, del, mine, errors: m.errors }); await c2.close(); }
     await page.click('#fp .ft >> nth=0', { button: 'right' }); await page.click('#plugMenu [data-pick="all"]'); await page.waitForTimeout(800);
     rec('E7f 우클릭 → 같이 올린 것 모두 지우면 저장 조각까지 지워짐', !cloud.mem.size, { keys: [...cloud.mem.keys()] });
     await ctx.close(); }
-  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, email: 'other@x.com' });
+  { cloud.opts.down = 403; const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U }, email: 'other@x.com' });
     await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#newRow [data-new="nothing"]'); await page.waitForSelector('#editor:not([hidden])'); if (await page.isHidden('#fp')) await page.click('[data-ui="files"]'); await page.waitForTimeout(500);
     const n = await page.evaluate(async () => { await refreshLib(); return { on: CLOUD.on, add: !!document.querySelector('#fp [data-fa="add"]') }; });
-    rec('E8 Cloud 를 쓸 수 없는 계정 → 오류 없이 이 브라우저 저장으로 동작', n.on === false && n.add && !errors.length, { n, errors }); await ctx.close(); }
+    rec('E9 Cloud 를 쓸 수 없는 계정 → 오류 없이 이 브라우저 저장으로 동작', n.on === false && n.add && !errors.length, { n, errors }); await ctx.close(); cloud.opts.down = 0; }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
