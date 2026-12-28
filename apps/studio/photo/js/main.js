@@ -23,7 +23,7 @@ async function openProject(id) {
   if (!p) { location.hash = ''; return; }
   P = p; S = normalize(p.s); off.clear(); presetState = null; IMG = null; histInit();
   $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
-  updateButtons(); renderPanel();
+  stBar.name(p.name); stBar.state(''); updateButtons(); renderPanel(); histClear();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}
   if (P !== p) return;
@@ -97,7 +97,7 @@ function openSettings() {
   $('#dlgSettings').showModal();
 }
 async function saveSettings() {
-  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); document.title = `${P.name} · Photo · EP Studio`; }
+  const n = $('#sName').value.trim(); if (n) { P.name = n.slice(0, 80); document.title = `${P.name} · Photo · EP Studio`; stBar.name(P.name); }
   const q = +$('#sQ').value; $('#dlgSettings').close();
   if (q !== previewMax) { previewMax = q; localStorage.setItem('epimage-pq', String(q)); if (IMG) await viewSetImage(); }
   saveNow();
@@ -118,8 +118,21 @@ function panelSize(save) {
   if (save) try { localStorage.setItem('epimage-panel', JSON.stringify(PS)); } catch {}
 }
 
+/* Switches at the top right (saved in this browser). */
+const UI = (() => { try { return { panel: true, hist: true, info: true, ...JSON.parse(localStorage.getItem('epimage-ui') || '{}') }; } catch { return { panel: true, hist: true, info: true }; } })();
+function applyLayout(save) {
+  $$('#edBar [data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
+  $('#editor').classList.toggle('nopanel', !UI.panel);
+  const box = $('#histBox'); box.hidden = !UI.hist; // 패널을 끄면 히스토그램은 사진 위로
+  if (UI.panel) $('#panel').prepend(box); else $('#pv').append(box);
+  $('#pvZoom').hidden = !UI.info;
+  panelSize(); histDraw();
+  if (save) try { localStorage.setItem('epimage-ui', JSON.stringify(UI)); } catch {}
+}
+
 (async () => {
-  $('#bCompare').innerHTML = IC.compare; $('#bClip').innerHTML = IC.clip; $('#bPanel').innerHTML = IC.panel;
+  $('#bCompare').innerHTML = IC.compare; $('#bClip').innerHTML = IC.clip; for (const b of $$('#edBar [data-ui]')) b.innerHTML = IC[b.dataset.ui];
+  stBar.init((name) => { P.name = name; document.title = `${name} · Photo · EP Studio`; scheduleSave(); });
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; $('#bExport').innerHTML = IC.download; $('#bSettings').innerHTML = IC.gear;
   viewInit(); propsInit();
 
@@ -140,7 +153,7 @@ function panelSize(save) {
   $('#bCompare').addEventListener('click', () => { V.compare = !V.compare; updateButtons(); draw(); });
   $('#bClip').addEventListener('click', toggleClip);
   $('#bZoom').addEventListener('click', () => toggleZoom());
-  $('#bPanel').addEventListener('click', () => { $('#editor').classList.toggle('nopanel'); $('#bPanel').classList.toggle('on', $('#editor').classList.contains('nopanel')); panelSize(); });
+  $$('#edBar [data-ui]').forEach((b) => b.addEventListener('click', () => { UI[b.dataset.ui] = !UI[b.dataset.ui]; applyLayout(true); }));
   // 사진 | 패널 사이 틈을 끌어 패널 폭(좁은 화면은 높이) 조절, 더블클릭하면 원래대로
   gutter($('#editor .ed-body'), (g, pos) => {
     if (g.axis === 'x') { const half = (g.b.left - g.a.right) / 2; PS.w = Math.round(clamp(g.b.right - pos - half, 280, 640)); }
@@ -148,7 +161,7 @@ function panelSize(save) {
     panelSize(true);
   }, (g) => { if (g.axis === 'x') PS.w = 0; else PS.h = 0; panelSize(true); });
   addEventListener('resize', () => panelSize());
-  panelSize();
+  applyLayout();
   $('#bExport').addEventListener('click', openExport); $('#bSettings').addEventListener('click', openSettings);
   $('#pv').addEventListener('click', (e) => { if (e.target.id === 'bRelink') $('#relinkIn').click(); });
   $('#relinkIn').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || !P) return; await idb.put(P.id, f).catch(() => {}); P.file = { name: f.name, size: f.size, type: f.type }; await loadBlob(f); scheduleSave(); });

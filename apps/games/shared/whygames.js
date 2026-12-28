@@ -125,7 +125,7 @@
     remember(code);
     unsub = ref(code).onSnapshot(function (snap) {
       if (!snap.exists) { stop(); return; }
-      var d = snap.data(); d.code = code;
+      var d = snap.data(); if (window.WhyClean) d = window.WhyClean(d); d.code = code;
       if (WhyAuth.user && !(d.members && d.members[WhyAuth.user.uid])) { stop(); return; } // removed
       WhyParty.current = d; emitParty();
     }, function () { stop(); });

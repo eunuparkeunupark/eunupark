@@ -1,10 +1,10 @@
-// Light World SSO + 손님 입장 + Firestore(lightworld_players·signals·chat·chat_log·visits) 브라우저 테스트
+// EP World 2D(world.eunupark.com/light/) SSO + 손님 입장 + Firestore(lightworld_players·signals·chat·chat_log·visits) 브라우저 테스트
 // Firestore 는 world.cjs 와 같은 페이지 안 메모리 가짜. 2D 캔버스라 가볍다.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const CLIENT = fs.readFileSync(require('path').join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
 const { avatarInitial, gateShown, signOut } = require('./ui.cjs');
-const base = 'http://lightworld.eunupark.com:8783';
+const origin = 'http://world.eunupark.com:8783', base = origin + '/light';
 const FAKE = {
   'firebase-app.js': `export const initializeApp=c=>{(window.__fb=window.__fb||{calls:[],writes:[],reads:[]}).cfg=c;return{c}}`,
   'firebase-auth.js': `
@@ -57,12 +57,12 @@ async function setup(ctx, { session, authDown, seed, noGuest }) {
   if (seed) await page.addInitScript(seed);
   await page.route('**/*', r => {
     const u = new URL(r.request().url());
-    if (['lightworld.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
+    if (['world.eunupark.com', '127.0.0.1'].includes(u.hostname)) return r.continue();
     if (u.hostname === 'www.gstatic.com') return r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' }, body: FAKE[u.pathname.split('/').pop()] || '' });
     if (u.hostname === 'auth.eunupark.com') {
       reqs.push(r.request().method() + ' ' + u.pathname);
       if (authDown && u.pathname !== '/client.js') return r.abort();
-      const cors = { 'access-control-allow-origin': base, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
+      const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'cache-control': 'no-store' };
       const J = (b, status = 200) => r.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
       if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
       if (u.pathname === '/api/config') return J({ apiKey: 'fake', authDomain: 'wae.firebaseapp.com', projectId: 'wae-test', appId: '1:1:web:1' });
@@ -85,7 +85,7 @@ const SEED = () => { const now = Date.now(); window.__seed = {
 const writes = (page) => page.evaluate(() => window.__fb.writes);
 const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.docs).filter(([k]) => new RegExp(re).test(k)).map(([, v]) => v), re);
 (async () => {
-  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP lightworld.eunupark.com 127.0.0.1'] });
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP world.eunupark.com 127.0.0.1'] });
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: SEED });
@@ -96,8 +96,8 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.click('#lbGo');
     await page.waitForFunction(() => window.__fdb.docs['lightworld_players/u1'], null, { timeout: 10000 }).catch(() => {});
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
-    rec('L1 세션 있음 → 커스텀 토큰 로그인, 입장 카드(이름 = 세션 이름, 들어가기 전엔 접속 표시 없음), 입장, 탭 제목 Light World',
-      fb.calls.includes('customToken:CT') && lb.shown && lb.name === '박은우' && !lb.pre && ini === '박' && !(await gateShown(page)) && (await page.title()) === 'Light World' && !errors.length && !reqs.includes('POST /api/guest'), { lb, calls: fb.calls, ini, errors, reqs });
+    rec('L1 세션 있음 → 커스텀 토큰 로그인, 입장 카드(이름 = 세션 이름, 들어가기 전엔 접속 표시 없음), 입장, 탭 제목 World 2D',
+      fb.calls.includes('customToken:CT') && lb.shown && lb.name === '박은우' && !lb.pre && ini === '박' && !(await gateShown(page)) && (await page.title()) === 'World 2D' && !errors.length && !reqs.includes('POST /api/guest'), { lb, calls: fb.calls, ini, errors, reqs });
     const me = await page.evaluate(() => window.__fdb.docs['lightworld_players/u1']);
     const vis = await docs(page, '^lightworld_visits/');
     rec('L2 접속 표시 lightworld_players/u1(이름·핸들·세션·위치, 3D 필드 없음) + 방문 기록 lightworld_visits',
@@ -182,20 +182,29 @@ const docs = (page, re) => page.evaluate((re) => Object.entries(window.__fdb.doc
     await page.fill('#lbName', 'Savanah'); await page.click('#lbGo');
     await page.waitForFunction(() => window.__fdb.docs['lightworld_players/guest_ab12cd'], null, { timeout: 10000 }).catch(() => {});
     const row = await page.evaluate(() => window.__fdb.docs['lightworld_players/guest_ab12cd']);
-    rec('L7 세션 없음 → /api/guest 손님 토큰(게이트 없음), 이름 칸 비어 있으면 못 들어가고 이름을 쓰면 그 이름으로 입장(lw.name 기억)',
+    rec('L7 세션 없음 → /api/guest 손님 토큰(게이트 없음), 이름 칸 비어 있으면 못 들어가고 이름을 쓰면 그 이름으로 입장(epw.name 기억)',
       reqs.includes('POST /api/guest') && st.calls.includes('customToken:GT') && st.name === '' && st.guest && stay && !(await gateShown(page)) && row && row.name === 'Savanah'
-      && (await page.evaluate(() => localStorage.getItem('lw.name'))) === 'Savanah' && !errors.length, { st, stay, row, reqs, errors }); await ctx.close(); }
+      && (await page.evaluate(() => localStorage.getItem('epw.name'))) === 'Savanah' && !errors.length, { st, stay, row, reqs, errors }); await ctx.close(); }
   { const ctx = await browser.newContext(); const session = { value: U };
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(2500); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
     const calls = await s.page.evaluate(() => window.__fb?.calls || []);
     rec('L8 인증 서버 장애 → 로그아웃으로 보지 않음(Firebase 로그아웃 없음, 게이트 없음)', !calls.includes('signOut') && !(await gateShown(s.page)), { calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
-    await page.goto('http://127.0.0.1:8783/?name=Tester');
+    await page.goto('http://127.0.0.1:8783/light/?name=Tester');
     await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
     await page.click('#lbMic'); await page.click('#lbGo'); await page.waitForTimeout(500);
     rec('L9 *.eunupark.com 이 아닌 호스트 → SSO 꺼짐(인증 서버 요청 0건), 로컬 데모로 입장',
       reqs.length === 0 && !errors.length && await page.evaluate(() => !!window.__lw && window.__lw.P && document.getElementById('lobby').hidden), { reqs, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: { user: null } } });
+    // 3D 쪽은 무거워 HTML 만 보고 스크립트는 막는다
+    await page.route('**/js/main.js', (r) => (r.request().url().includes('/light/') ? r.fallback() : r.abort()));
+    await page.goto(base + '/'); await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
+    await page.fill('#lbName', 'Savanah'); await page.click('#lb3D'); await page.waitForURL(origin + '/', { waitUntil: 'commit' }).catch(() => {});
+    await page.waitForSelector('#lb2D', { state: 'attached' }); const up = await page.evaluate(() => [localStorage.getItem('epw.name'), document.querySelector('#lb2D').href]);
+    await page.goto(up[1]); await page.waitForFunction(() => window.__lwReady, null, { timeout: 20000 }).catch(() => {});
+    const back = await page.evaluate(() => [location.pathname, document.getElementById('lbName').value]);
+    rec('L10 2D/3D 스위치: 2D 로비 → / (3D) → /light/, 치던 이름이 그대로', up[0] === 'Savanah' && back[0] === '/light/' && back[1] === 'Savanah', { up, back, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();

@@ -250,6 +250,19 @@ async function buildWorld() {
 
 export async function start(store) {
   const me = store.me;
+  // ── 전체화면(오른쪽 위, 프로필 왼쪽). 로비에서도 보이게 맨 먼저 ──
+  let toggleFs = () => {}; // F 키도 이걸 부름
+  const fsBtn = document.getElementById('fs'), de = document.documentElement;
+  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    fsBtn.hidden = false;
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    toggleFs = () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } };
+    fsBtn.addEventListener('click', () => toggleFs());
+    const paintFs = () => { const on = !!fsEl(); fsBtn.classList.toggle('on', on); fsBtn.title = on ? 'Exit full screen (F)' : 'Full screen (F)'; };
+    document.addEventListener('fullscreenchange', paintFs); document.addEventListener('webkitfullscreenchange', paintFs);
+  }
+
   const canvas = document.getElementById('c');
   const W0 = await prewarm(); if (!W0) return;
   const { renderer, scene, camera, look, post, draw, resize, map, streamer, indoor, ntBuilt, pjBuilt, brBuilt, prep, gate, coreP, allP, L, B } = W0;
@@ -676,7 +689,6 @@ export async function start(store) {
   // 책상 3D 게임: 조준 위치(포인터 락이면 화면 가운데, 아니면 마우스 자리) → -1..1
   const aimNdc = () => { const I = controls.I; if (I.locked || I.px < 0) return { x: 0, y: 0 }; const r = canvas.getBoundingClientRect(); return { x: ((I.px - r.left) / r.width) * 2 - 1, y: -((I.py - r.top) / r.height) * 2 + 1 }; };
   const in3d = () => !!(table && table.in3d());
-  let toggleFs = () => {}; // F 전체화면(아래 전체화면 버튼이 채움)
   let boardRel = false; // 칠판이 받은 누름이면 뗄 때도 칠판이 받는다
   const controls = createControls({
     canvas, touchRoot,
@@ -876,18 +888,6 @@ export async function start(store) {
       const open = [...net.peers.keys()].filter((u) => net.ready(u)).length;
       dbg.textContent = `${store.local ? 'demo' : 'online'}  rows ${net.rows}  people ${net.remote.size}  p2p ${open}/${net.peers.size} ${[...net.peers.values()].map((p) => p.pc.connectionState).join(',')}` + (lastErr ? `\n${lastErr.where}: ${lastErr.code}` : '');
     }, 1000);
-  }
-
-  // ── 전체화면(오른쪽 위, 프로필 왼쪽) ──
-  const fsBtn = $('fs'), de = document.documentElement;
-  const fsReq = de.requestFullscreen || de.webkitRequestFullscreen;
-  if (fsReq && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
-    fsBtn.hidden = false;
-    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-    toggleFs = () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else { const r = fsReq.call(de); r && r.catch && r.catch(() => {}); } };
-    fsBtn.addEventListener('click', () => toggleFs());
-    const paintFs = () => { const on = !!fsEl(); fsBtn.classList.toggle('on', on); fsBtn.title = on ? 'Exit full screen (F)' : 'Full screen (F)'; };
-    document.addEventListener('fullscreenchange', paintFs); document.addEventListener('webkitfullscreenchange', paintFs);
   }
 
   // ── 마이크 ──

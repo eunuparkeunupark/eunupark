@@ -1,11 +1,12 @@
 // House — 도면 모델. 단위는 cm, 평면 좌표는 x 오른쪽 · y 아래(화면과 같음).
 // plan = { v, walls, rooms, opens, items, def }
 //  wall  { id, a:[x,y], b:[x,y], t 두께, h 높이, z 바닥에서 띄움, al 축 기준 위치(0~100, 50 = 가운데), c 색 }
+//        sl / sr 벽 양쪽 면의 마감 { f: 벽지 id(tex.js WALLS), c: 색 } (왼쪽 = d 를 90도 돌린 쪽). 없으면 벽 색 c 로 칠한 면
 //  open  { id, wall, kind:'door'|'window', type, at 벽 위 위치(0~1), w, h, s 바닥에서(창 밑), flip 여는 쪽, hinge 경첩 쪽 }
 //  item  { id, type, x, y, r 회전(도, 화면에서 시계 방향), w, d, h, z, c }
 //  item  추가: cs 부분 색 { 키: 색 }, mx 좌우 뒤집기, lock 잠금
 //  dim   { id, a, b }  — 치수선(측정)
-//  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥만 저장
+//  room  { id, name, floor, pts }  — 방은 벽에서 계산한다(닫힌 칸마다 방 하나), 이름·바닥·몰딩 trim { b 걸레받이(기본 켬), c 천장 몰딩, w 징두리판 } 만 저장
 import { uid, sub, add, mul, dot, cross, len, dist, norm, perp, key, rnd, lineX, segDist, inPoly, area, interiorPoint, same } from './util.js';
 
 export const DEF = { t: 15, h: 280, al: 50 };
@@ -43,6 +44,12 @@ export function addWall(p, a, b, props = {}) {
   for (const q of [a, b]) for (const w of [...p.walls]) if (near(q, w.a, w.b) >= 0) splitWall(p, w, q);
   // 2) 같은 직선 위에 겹치는 기존 벽 구간을 뺀다
   const d = norm(sub(b, a)), L = dist(a, b);
+  // 1-1) 열십자로 가로지르는 벽은 만나는 점에서 둘 다 나눈다(안 나누면 네 방이 한 방으로 합쳐진다)
+  const cuts = new Set();
+  for (const w of [...p.walls]) {
+    const e = norm(sub(w.b, w.a)), x = Math.abs(cross(d, e)) < 0.05 ? null : lineX(a, d, w.a, e); if (!x) continue;
+    const u = dot(sub(x, a), d), v = dot(sub(x, w.a), e); if (u > 1 && u < L - 1 && v > 1 && v < wlen(w) - 1 && splitWall(p, w, x)) cuts.add(u);
+  }
   let parts = [[0, L]];
   for (const w of p.walls) {
     const u0 = dot(sub(w.a, a), d), u1 = dot(sub(w.b, a), d);
@@ -51,8 +58,7 @@ export function addWall(p, a, b, props = {}) {
     parts = parts.flatMap(([s, e]) => { if (hi <= s + 0.5 || lo >= e - 0.5) return [[s, e]]; const r = []; if (lo > s + 0.5) r.push([s, lo]); if (hi < e - 0.5) r.push([hi, e]); return r; });
   }
   // 3) 남은 조각 안에 기존 벽 끝점이 있으면 거기서 나눈다
-  const cuts = new Set();
-  for (const w of p.walls) for (const q of [w.a, w.b]) { if (Math.abs(cross(sub(q, a), d)) < 0.6) { const u = dot(sub(q, a), d); if (u > 1 && u < L - 1) cuts.add(Math.round(u * 10) / 10); } }
+  for (const w of p.walls) for (const q of [w.a, w.b]) { if (Math.abs(cross(sub(q, a), d)) < 0.6) { const u = dot(sub(q, a), d); if (u > 1 && u < L - 1 && ![...cuts].some((c) => Math.abs(c - u) < 2)) cuts.add(Math.round(u * 10) / 10); } }
   const out = [];
   for (const [s, e] of parts) {
     const us = [s, ...[...cuts].filter((u) => u > s + 1 && u < e - 1).sort((x, y) => x - y), e];
@@ -188,9 +194,13 @@ export function syncRooms(p) {
     if (!m) { const c = interiorPoint(pts); m = old.find((o) => !used.has(o.r.id) && o.r.pts.length >= 3 && inPoly(c, o.r.pts)); }
     if (m) { used.add(m.r.id); return { ...m.r, pts }; }
     const base = old.find((o) => o.c && inPoly(o.c, pts)) || old.find((o) => o.r.pts.length >= 3 && inPoly(interiorPoint(pts), o.r.pts));
-    return { id: uid(), name: base ? base.r.name : 'Room', floor: base ? base.r.floor : 'oak', pts };
+    return { id: uid(), name: base ? base.r.name : 'Room', floor: base ? base.r.floor : 'oak', ...(base?.r.trim ? { trim: base.r.trim } : {}), pts };
   });
 }
+// 벽 면의 마감, 그 면이 보는 방, 방을 두른 벽 면들
+export const finishOf = (w, k) => ({ f: w[k]?.f || 'paint', c: w[k]?.c || w.c || '#ffffff' });
+export function sideRoom(p, w, k) { const d = norm(sub(w.b, w.a)), n = perp(d), m = mul(add(w.a, w.b), 0.5), q = add(m, mul(n, (k === 'sl' ? 1 : -1) * (w.t / 2 + 4))); return p.rooms.find((r) => inPoly(q, r.pts)) || null; }
+export const roomSides = (p, r) => p.walls.flatMap((w) => ['sl', 'sr'].filter((k) => sideRoom(p, w, k) === r).map((k) => [w, k]));
 export const roomArea = (r) => Math.abs(area(r.pts)) / 10000;
 
 /* ---------- 문·창 ---------- */

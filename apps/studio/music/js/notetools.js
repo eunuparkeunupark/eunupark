@@ -70,8 +70,8 @@ function noteTool(id) {
 function renderNoteToolBtns() {
   const sn = SNAPS.find((x) => x.id === prSnap()), st = prStamp();
   const b1 = $('#bSnap'), b2 = $('#bStamp');
-  if (b1) b1.innerHTML = `${IC.grid}<span>${sn.name}</span>`;
-  if (b2) { b2.innerHTML = `${IC.chord}<span>${st === 'off' ? 'Chord' : CHORDS[st].name}</span>`; b2.classList.toggle('on', st !== 'off'); }
+  if (b1) b1.innerHTML = `${IC.grid}<span>${sn.name}</span><span class="caret"></span>`;
+  if (b2) { b2.innerHTML = `${IC.chord}<span>${st === 'off' ? 'Chord' : CHORDS[st].name}</span><span class="caret"></span>`; b2.classList.toggle('on', st !== 'off'); }
 }
 function initNoteTools() {
   $('#bNoteTools').innerHTML = IC.tools;

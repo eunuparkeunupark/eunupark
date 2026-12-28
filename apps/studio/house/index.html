@@ -13,10 +13,10 @@
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <script>window.__houseAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
-:root{--w-font:'Inter','Asta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--w-app:#007AE6;--blue:#007AE6;--fg:#16181d;--muted:#8a8d93;--sh:2px 4px 4px rgba(0,0,0,.2);--sh-soft:2px 4px 4px rgba(0,0,0,.1);--sh-hard:2px 4px 4px rgba(0,0,0,.35)}
+:root{--w-font:'Inter','Asta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--w-app:#16181d;--blue:#16181d;--fg:#16181d;--muted:#8a8d93;--sh:var(--w-sh-1);--sh-soft:var(--w-sh-1);--sh-hard:var(--w-sh-2)}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:#fafafa;color:var(--fg);font-family:var(--w-font);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:#f5f5f5;color:var(--fg);font-family:var(--w-font);overflow:hidden;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 input,select{font:inherit;color:inherit}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
@@ -44,7 +44,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .tb .caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;margin-left:2px}
 .tb .zl{font-size:14px;margin-left:2px;font-variant-numeric:tabular-nums}
 .sep{width:1px;height:24px;background:#e4e4df;margin:0 6px;flex:none}
-.pop{position:fixed;z-index:50;background:#fff;border-radius:8px;box-shadow:var(--w-sh-pop);padding:8px;min-width:150px;border:1px solid #e4e4df}
+.pop{position:fixed;z-index:50;background:#fff;border-radius:8px;box-shadow:var(--w-soft-pop);padding:8px;min-width:150px;border:1px solid var(--w-border)}
 .menu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border-radius:5px;font-size:14px;white-space:nowrap}
 .menu button:hover,.menu button.on{background:#f2f2ef}
 .menu svg{width:18px;height:18px;stroke-width:1.8}
@@ -52,12 +52,14 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .ed-body{flex:1;min-height:0;display:grid;grid-template-columns:clamp(270px,18.2vw,350px) minmax(0,1fr) clamp(270px,18.2vw,350px)}
 /* 아무것도 안 고르면 오른쪽 패널을 닫고 도면을 넓게 */
 @media (min-width:821px){body:not(.has-sel) .ed-body{grid-template-columns:clamp(270px,18.2vw,350px) minmax(0,1fr) 0}body:not(.has-sel) #right{display:none}}
+/* 둘러보기: 목록도 닫고 화면 전체를 도면에 */
+body.looking #left{display:none}body.looking:not(.has-sel) .ed-body{grid-template-columns:minmax(0,1fr)}
 .plan-info{margin-left:auto;padding:0 10px;font-size:13px;color:#50545c;white-space:nowrap;font-variant-numeric:tabular-nums}
 .menu button.ck{padding-left:8px}.menu .ckm{width:18px;font-style:normal;text-align:center;color:var(--blue);font-weight:700}
 .menu button:disabled{opacity:.4}
 .prt{margin-bottom:12px}.prt .sws{gap:6px}.prt .swc{width:22px;height:22px}.prt-h{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#50545c;margin-bottom:6px}
 .prt-x{font-size:12px;color:var(--blue)}
-.act.on{background:#eef5fc;color:var(--blue)}
+.act.on{background:#ececea;color:var(--blue)}
 .dlg-ai{width:min(560px,calc(100vw - 32px))}
 .dlg-ai .sub{color:#50545c;font-size:14px;margin:4px 0 14px;line-height:1.45}
 .ai-prev{display:flex;align-items:center;justify-content:center;width:100%;height:280px;border:1.5px dashed #cfcfca;border-radius:10px;background:#fafafa;overflow:hidden}
@@ -94,7 +96,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .rrow small{color:var(--muted);font-variant-numeric:tabular-nums}
 .rrow .sw{width:26px;height:26px;border-radius:6px;background-size:cover;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);flex:none}
 
-#stage{position:relative;min-width:0;overflow:hidden;background:#fafafa}
+#stage{position:relative;min-width:0;overflow:hidden;background:#f5f5f5}
 #c2d{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #v3d{position:absolute;inset:0;display:none}
 #v3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -103,12 +105,23 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #stage[data-mode="3d"] #c2d,#editor[data-mode="3d"] .only2d{display:none}
 #editor:not([data-mode="3d"]) .only3d{display:none}
 .topr{position:absolute;right:16px;top:14px;display:flex;flex-direction:column;gap:8.4px;z-index:2}
-/* 2D/3D · Wall: 50×50 흰 둥근 버튼. Wall 은 2D 에서 회색(못 씀), 3D 에서 흰색(앞 벽 숨김) / 진회색(벽 다 보임) */
+/* 2D/3D · Wall: 50×50 흰 둥근 버튼. Wall 은 3D 에서만 보이고 흰색(앞 벽 숨김) / 진회색(벽 다 보임) */
 .vb{width:50px;height:50px;border-radius:12.3px;background:#fff;box-shadow:var(--sh);font:700 18px/1 Inter,sans-serif;color:#000;display:grid;place-items:center;transition:background .12s,color .12s,transform .12s}
 .vb:hover{transform:translateY(-1px)}
 #bWall{font-size:15px}
-#bWall:disabled{color:#ccc;cursor:default;transform:none}
 #bWall[aria-pressed="true"]{background:#434343;color:#fff}
+#bEyes{font-size:15px}
+#bEyes[aria-pressed="true"]{background:#434343;color:#fff}
+/* Eyes 에서 보는 사람의 키: 세로 막대, 위가 큰 키 */
+.tall{width:50px;box-sizing:border-box;padding:11px 0 12px;border-radius:12.3px;background:#fff;box-shadow:var(--sh);display:flex;flex-direction:column;align-items:center}
+.tall[hidden]{display:none}
+.tall b{font:700 15px/1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tall small{font:500 10.5px/1 Inter,sans-serif;color:var(--muted);margin-top:3px}
+.tall input{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:none;appearance:none;width:24px;height:min(150px,24vh);margin:10px 0 0;background:none;cursor:pointer;touch-action:none}
+.tall input::-webkit-slider-runnable-track{width:6px;border-radius:9px;background:#e4e4e4}
+.tall input::-moz-range-track{width:6px;border-radius:9px;background:#e4e4e4}
+.tall input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-left:-7px;border-radius:50%;background:#434343;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.tall input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#434343;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 #hintBar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font-size:12.5px;color:#6b6e75;background:rgba(255,255,255,.86);padding:7px 14px;border-radius:99px;box-shadow:0 1px 3px rgba(0,0,0,.08);white-space:nowrap;max-width:calc(100% - 260px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:2}
 #hintBar:empty{display:none}
 #stage.placing #c2d{cursor:copy}
@@ -145,6 +158,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .fl{display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:center}
 .fl span{aspect-ratio:1;border-radius:9px;background-size:cover;box-shadow:var(--sh)}
 .fl.on span{box-shadow:0 0 0 3px var(--blue),var(--sh)}
+.find{margin:-14px 0 22px;width:100%;box-sizing:border-box}
 .fl small{font-size:11px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .info{display:flex;gap:18px;font-size:13px;color:#555}
 .info b{font-size:20px;color:#111;font-variant-numeric:tabular-nums}
@@ -176,7 +190,7 @@ dialog h3{margin:0 0 14px;font-size:18px}
   #right{position:fixed;left:0;right:0;bottom:0;max-height:58vh;border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .22s;padding:18px 18px calc(24px + env(safe-area-inset-bottom));z-index:20}
   body.has-sel #right{transform:none}
   #hintBar{display:none}
-  .topr{right:10px;top:10px}.vb{width:44px;height:44px}
+  .topr{right:10px;top:10px}.vb,.tall{width:44px}.vb{height:44px}.tall input{height:min(70px,9vh)}
 }
 </style>
 </head>
@@ -215,7 +229,9 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <button class="tb" id="bUpload" title="Upload: recreate a floor plan image with AI, trace over an image, or open a plan file" aria-label="Upload" data-pop="1"><span class="caret"></span></button>
       <button class="tb" id="bZoom" title="Zoom" aria-label="Zoom" data-pop="1"><span class="zl" id="zoomLbl">100%</span><span class="caret"></span></button>
       <button class="tb" id="bView" title="View: grid, measurements, units, trace image" aria-label="View" data-pop="1"><span class="caret"></span></button>
+      <button class="tb" id="bBg" aria-label="Image under the plan" hidden></button>
       <span class="sep"></span>
+      <button class="tb tool" data-tool="look" title="Look around (H): drag to move, nothing gets selected or changed" aria-label="Look around"></button>
       <button class="tb tool" data-tool="room" title="Room (R)" aria-label="Room"></button>
       <button class="tb tool" data-tool="wall" title="Wall (W)" aria-label="Wall"></button>
       <button class="tb tool" data-tool="door" title="Doors &amp; windows (D)" aria-label="Doors and windows"></button>
@@ -237,7 +253,9 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <div id="v3d"></div>
       <div class="topr">
         <button class="vb" id="bMode" title="2D / 3D (V)" aria-label="Switch 2D or 3D">2D</button>
-        <button class="vb" id="bWall" title="Walls: dark = all walls, white = see through the walls facing you" aria-label="Walls" aria-pressed="false">Wall</button>
+        <button class="vb only3d" id="bWall" title="Walls: dark = all walls, white = see through the walls facing you" aria-label="Walls" aria-pressed="false">Wall</button>
+        <button class="vb only3d" id="bEyes" title="Sky: look at the house from outside · Eyes: stand inside it (E)" aria-label="Sky or Eyes view" aria-pressed="false">Sky</button>
+        <div class="tall" id="tall" title="Your height" hidden><b id="tallV">170</b><small id="tallU">cm</small><input type="range" id="tallIn" min="100" max="210" step="5" value="170" aria-label="Your height in cm" aria-orientation="vertical"></div>
       </div>
       <div id="hintBar"></div>
     </main>
@@ -248,6 +266,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
 <dialog id="dlgKeys">
   <h3>Shortcuts</h3>
   <div class="keys">
+    <kbd>H</kbd><span>Look around: drag to move, nothing gets selected</span>
+    <kbd>I</kbd><span>Show or hide the image under the plan</span>
     <kbd>R</kbd><span>Room tool · with furniture selected: rotate 90°</span>
     <kbd>W</kbd><span>Wall tool</span>
     <kbd>M</kbd><span>Measure</span>
@@ -266,16 +286,17 @@ dialog h3{margin:0 0 14px;font-size:18px}
     <kbd>Alt</kbd><span>No snapping (furniture sticks to walls and other furniture)</span>
     <kbd>Space drag</kbd><span>Move the plan (or right-drag, two fingers)</span>
     <kbd>Double-click</kbd><span>Add a corner to a wall</span>
-    <kbd>W A S D</kbd><span>Walk in 3D</span>
+    <kbd>E</kbd><span>3D: stand inside the house (Sky / Eyes)</span>
+    <kbd>W A S D</kbd><span>Eyes: walk (Shift faster) · right-drag or ← → to look · scroll to change height · Esc to leave</span>
   </div>
   <div class="dl-btns"><button class="w-btn w-primary" data-close>OK</button></div>
 </dialog>
 <dialog id="dlgAI" class="dlg-ai">
   <h3>Recreate from image</h3>
-  <p class="sub">Upload a floor plan. AI finds the walls, doors, windows and rooms and draws them here. This replaces the current plan (Ctrl+Z brings it back).</p>
+  <p class="sub">Upload a floor plan, a sketch or a photo of a room. AI finds the walls, doors, windows, furniture and finishes, measures them against the image and builds the house. Writing on the plan is only used for names and sizes. This replaces the current plan (Ctrl+Z brings it back).</p>
   <button class="ai-prev" id="aiPrev" type="button"></button>
   <div class="ai-row"><label for="aiWidth">Width of the whole plan <small>(optional, helps the scale)</small></label><div class="ai-in"><input id="aiWidth" inputmode="decimal" placeholder="e.g. 12"><span id="aiWidthU">m</span></div></div>
-  <label class="ai-ck"><input type="checkbox" id="aiTrace" checked> Keep the image under the plan to check it</label>
+  <label class="ai-ck"><input type="checkbox" id="aiFurnish" checked> Furnish rooms that are empty in the image</label>
   <p class="ai-msg" id="aiMsg" role="status"></p>
   <div class="dl-btns"><button class="w-btn" id="aiPick" type="button">Choose image</button><span style="flex:1"></span><button class="w-btn" data-close type="button">Cancel</button><button class="w-btn w-primary" id="aiGo" type="button">Recreate</button></div>
 </dialog>

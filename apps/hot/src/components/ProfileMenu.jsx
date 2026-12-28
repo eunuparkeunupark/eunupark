@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import FsButton from './FsButton'
 import { onWaeLang, t, waeLang } from '../wae/wae-lang.js'
 import { useAuth } from '../auth/AuthContext'
 
@@ -31,6 +32,7 @@ function ProfileMenu() {
 
   return (
     <div className="w-profile" ref={ref}>
+      <FsButton />
       <button type="button" className="w-avatar" aria-label="Account" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {user.photoURL && !broken ? (
           <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />

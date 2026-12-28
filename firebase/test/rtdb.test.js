@@ -15,7 +15,7 @@ after(async () => { await env?.cleanup() })
 beforeEach(async () => { await env.clearDatabase() })
 
 const anon = () => env.unauthenticatedContext().database()
-const user = (uid) => env.authenticatedContext(uid).database()
+const user = (uid, claims = {}) => env.authenticatedContext(uid, claims).database()
 
 test('world relay: 상태는 본인 칸에만 쓰고, 로그인한 누구나 읽는다', async () => {
   await assertSucceeds(set(ref(user('u1'), 'world_rt/s/u1'), { j: '{"x":1}', t: 1 }))
@@ -55,4 +55,14 @@ test('lightworld relay: world_rt 와 같은 규칙(본인 칸·받는 사람만)
   await assertFails(set(push(ref(user('u2'), 'lightworld_rt/m/u1')), { f: 'u3', j: '{}', t: 1 }))
   await assertFails(get(ref(user('u2'), 'lightworld_rt/m/u1')))
   await assertSucceeds(get(ref(user('u1'), 'lightworld_rt/m/u1')))
+})
+
+test('relay: 정지·밴(blocked 클레임)된 계정은 못 읽고 못 쓴다', async () => {
+  for (const p of ['world_rt', 'lightworld_rt']) {
+    const bad = user('u9', { blocked: Date.now() + 3600e3 })
+    await assertFails(set(ref(bad, p + '/s/u9'), { j: '{}', t: 1 }))
+    await assertFails(get(ref(bad, p + '/s')))
+    await assertFails(set(push(ref(bad, p + '/m/u1')), { f: 'u9', j: '{}', t: 1 }))
+    await assertSucceeds(set(ref(user('u9', { blocked: 5 }), p + '/s/u9'), { j: '{}', t: 1 }))
+  }
 })

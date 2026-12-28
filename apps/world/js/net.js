@@ -7,6 +7,7 @@
 //  · 릴레이: P2P 가 6초 넘게 안 열린 사람이 있으면(모바일 통신사 NAT 등) store.relay(Firebase Realtime Database
 //    world_rt)를 켜고, 그 사람과는 상태(초당 10번)·메시지를 릴레이로 주고받는다. 목소리는 P2P 로만.
 //  · 보간: 받은 상태는 시각과 함께 쌓아 두고(buf), 조금 늦은 시점을 두 샘플 사이로 이어 그린다(sample).
+import { parsePeer } from '../wae/wae-peer.js';
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 export const FRESH_MS = 35000;
 // 접속 표시 행이 살아 있는지: 그 사람 ts 가 마지막으로 바뀐 때를 내 시계로 잰다(기기마다 시계가 달라도 같은 공원으로 보이게).
@@ -101,11 +102,11 @@ export function createNet({ store, getState, onChange, onMessage }) {
     if (sending()) p.tx.sender.replaceTrack(outTrack()).catch(() => {});
     bitrate(p, stageOn);
     p.dc = pc.createDataChannel('s', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 });
-    p.dc.onmessage = (e) => { if (NOP2P) return; let m; try { m = JSON.parse(e.data); } catch { return; } onState(uid, m, true); };
+    p.dc.onmessage = (e) => { if (NOP2P) return; let m; try { m = parsePeer(e.data); } catch { return; } onState(uid, m, true); };
     p.dc.onopen = () => { tries.delete(uid); changed(); }; p.dc.onclose = changed;
     // 놓치면 안 되는 메시지(농구 시작·슛·점수 등)는 순서 있고 다시 보내 주는 채널로
     p.rc = pc.createDataChannel('r', { negotiated: true, id: 1 });
-    p.rc.onmessage = (e) => { if (NOP2P) return; let m; try { m = JSON.parse(e.data); } catch { return; } onMessage && onMessage(uid, m); };
+    p.rc.onmessage = (e) => { if (NOP2P) return; let m; try { m = parsePeer(e.data); } catch { return; } onMessage && onMessage(uid, m); };
     pc.onnegotiationneeded = async () => {
       // 처음 제안은 uid 큰 쪽만 한다(양쪽이 동시에 제안하면 한쪽을 버리고 다시 하느라 Firestore 왕복만큼 늦어진다)
       if (p.polite && !pc.remoteDescription) return;
@@ -229,8 +230,8 @@ export function createNet({ store, getState, onChange, onMessage }) {
       rtStarting = false; if (!ok) rtRetry = Date.now() + 120000; // DB 가 없거나 막히면 2분 뒤에 다시
       if (!ok || closed) return;
       rtOn = true;
-      relay.states((uid, j) => { if (uid === me.uid) return; let m; try { m = JSON.parse(j); } catch { return; } if (remote.has(uid)) onState(uid, m, true, 'relay'); });
-      relay.inbox((uid, j) => { let m; try { m = JSON.parse(j); } catch { return; } onMessage && onMessage(uid, m); });
+      relay.states((uid, j) => { if (uid === me.uid) return; let m; try { m = parsePeer(j); } catch { return; } if (remote.has(uid)) onState(uid, m, true, 'relay'); });
+      relay.inbox((uid, j) => { let m; try { m = parsePeer(j); } catch { return; } onMessage && onMessage(uid, m); });
       changed();
     }).catch(() => { rtStarting = false; });
   }

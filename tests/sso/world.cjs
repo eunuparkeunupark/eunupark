@@ -97,14 +97,14 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.goto(base + '/'); await page.waitForTimeout(3500);
     // 입장 로비: 공원 대신 로비(이름 칸은 빈칸 + 회색 안내, 캐릭터 수정 → 꾸미기 탭), 들어가기 전에는 접속 표시 없음
     await page.waitForSelector('#lbGo', { state: 'visible', timeout: 60000 }).catch(() => {});
-    const lb = await page.evaluate(() => ({ shown: document.documentElement.classList.contains('lobby') && !document.getElementById('lobby').hidden, name: document.getElementById('lbName')?.value, ph: document.getElementById('lbName')?.placeholder, pre: !!window.__fdb.docs['world_players/u1'] }));
+    const lb = await page.evaluate(() => ({ shown: document.documentElement.classList.contains('lobby') && !document.getElementById('lobby').hidden, name: document.getElementById('lbName')?.value, ph: document.getElementById('lbName')?.placeholder, pre: !!window.__fdb.docs['world_players/u1'], fs: !document.getElementById('fs').hidden && document.getElementById('fs').nextElementSibling.id === 'account' }));
     await page.click('#lbEdit').catch(() => {}); await page.waitForFunction(() => !document.getElementById('lbEditor').hidden && document.querySelectorAll('.lk-card').length > 0, null, { timeout: 60000, polling: 200 }).catch(() => {});
     const ed = await page.evaluate(() => ({ editor: !document.getElementById('lbEditor').hidden, tabs: document.querySelectorAll('.lk-tabs button').length, cards: document.querySelectorAll('.lk-card').length }));
     await page.click('#lbBack').catch(() => {}); await page.waitForTimeout(300);
     await page.click('#lbGo').catch(() => {});
     await page.waitForFunction(() => !!window.__world && !document.documentElement.classList.contains('lobby'), null, { timeout: 120000, polling: 200 }).catch(() => {}); await page.waitForTimeout(1500);
-    rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음), 캐릭터 수정 → 탭 5개(머리·상의·외투·하의·장신구)·카드, 입장하면 공원',
-      lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && ed.editor && ed.tabs === 5 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
+    rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음, 전체화면 버튼 있음), 캐릭터 수정 → 탭 5개(머리·상의·외투·하의·장신구)·카드, 입장하면 공원',
+      lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && lb.fs && ed.editor && ed.tabs === 5 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
     const title = await page.title(); const logo = await page.evaluate(() => document.querySelector('.w-logo')?.textContent);
     rec('W1 세션 있음 → 커스텀 토큰 로그인, 게이트 닫힘, 아바타 이니셜 = 세션 이름, 탭 제목 World, 3D 공원 시작',

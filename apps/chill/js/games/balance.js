@@ -28,8 +28,9 @@ const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 function go(S, ph, ctx, ms) { S.ph = ph; S.t0 = ctx.now(); S.until = S.t0 + ms; }
 function next(S, ctx) {
   S.n++;
-  if (S.n > ROUNDS) { finish(S); return; }
-  let q; do q = Math.floor(ctx.rnd() * QUESTIONS.length); while (S.used.includes(q));
+  if (S.n > S.total) { finish(S); return; }
+  const Q = S.qs || QUESTIONS;
+  let q; do q = Math.floor(ctx.rnd() * Q.length); while (S.used.includes(q));
   S.used.push(q); S.q = q; S.votes = {}; S.round = `${S.id}:${S.n}`;
   go(S, 'vote', ctx, T.vote);
 }
@@ -49,7 +50,8 @@ export default {
   key: 'balance', title: '밸런스 게임', min: 2, max: 10,
   rules: '둘 중 하나를 골라요. 많이 고른 쪽을 고르면 1점. 왜 골랐는지 얘기해 보세요.',
   init(S, players, ctx) {
-    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, gone: [] });
+    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, gone: [], qs: ctx.pack ? ctx.pack.items.map((x) => [x.a, x.b]) : null }); // qs = 내 팩(packs.js)
+    S.total = Math.min(ROUNDS, S.qs ? S.qs.length : ROUNDS);
     next(S, ctx);
   },
   input(S, uid, m, ctx) {
@@ -77,8 +79,8 @@ export default {
   pub(S) {
     const open = S.ph !== 'vote';
     return {
-      id: S.id, round: S.round, order: S.order, ph: S.ph, until: S.until, n: Math.min(S.n, ROUNDS), total: ROUNDS,
-      q: QUESTIONS[S.q] || ['', ''], voted: Object.keys(S.votes || {}), votes: open ? S.votes : null, maj: open ? S.maj : null,
+      id: S.id, round: S.round, order: S.order, ph: S.ph, until: S.until, n: Math.min(S.n, S.total), total: S.total,
+      q: (S.qs || QUESTIONS)[S.q] || ['', ''], voted: Object.keys(S.votes || {}), votes: open ? S.votes : null, maj: open ? S.maj : null,
       scores: S.scores, gone: S.gone || [],
     };
   },

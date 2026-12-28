@@ -2,6 +2,8 @@
  * 브라우저 → 서버(`/api/ai/chat`) → Claude. API 키는 서버(ANTHROPIC_API_KEY)에만 있다.
  */
 
+import { authHeader } from './authHeader.js'
+
 const AI_PROXY_PATH = '/api/ai/chat'
 
 /**
@@ -12,7 +14,7 @@ const AI_PROXY_PATH = '/api/ai/chat'
 export async function aiJson(messages) {
   const response = await fetch(AI_PROXY_PATH, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
     body: JSON.stringify({ messages }),
   })
   const data = await response.json().catch(() => ({}))

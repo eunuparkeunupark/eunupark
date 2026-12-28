@@ -704,6 +704,58 @@
     else if ((k === 'z' && (e.shiftKey || e.altKey)) || k === 'y') { e.preventDefault(); redo(); }
   });
 
+  // ---- every service I run is a card (st.own = version of OWNED last applied). Version 1 also made
+  // everything but World Private. Later versions only add what is missing, as Private, and keep the
+  // Public/Private choice of cards that already have a link. Names decide the link: <name>.eunupark.com.
+  var OWNED_V = 2;
+  var OWNED = [
+    ['World', '#6AA84F', 'life'], ['WhyHot', '#d9523b', 'discover'], ['Study', '#ffca18', 'learn'],
+    ['Memo', '#679acc', 'manage'], ['Invest', '#6cc373', 'money'], ['Connect', '#79a6b0', 'community'],
+    ['Games', '#b451de', 'life'], ['Studio', '#f2622e', 'create'], ['Fitness', '#f5921e', 'life'],
+    ['Group', '#cc0000', 'people'], ['Chill', '#3D85C6', 'community'],
+    ['Pin', '#ef7b45', 'core']
+  ];
+  function ownServices(first) {
+    var mine = OWNED.map(function (o) { return svcUrl(o[0]); });
+    if (first) services().forEach(function (k) {   // nothing else stays Public
+      var c = get(k[0], k[1], 'c'); if (!c) return;
+      if (mine.indexOf(svcUrl(get(k[0], k[1], 'n'))) >= 0) set(k[0], k[1], 'q', c);
+      set(k[0], k[1], 'c', '');
+    });
+    OWNED.forEach(function (o) {
+      var url = svcUrl(o[0]), at = null, linked = null;
+      services().forEach(function (k) {
+        if (svcUrl(get(k[0], k[1], 'n')) !== url) return;
+        if (!at) at = k;
+        if (!linked && (get(k[0], k[1], 'c') || get(k[0], k[1], 'q'))) linked = k;
+      });
+      if (linked && !first) return;
+      at = linked || at;
+      if (!at) {   // a free slot: its own category first, then any row, then one more slot
+        var pref = null, any = null;
+        ['left', 'right'].forEach(function (sd) {
+          groupsFor(sd).forEach(function (g) {
+            for (var i = 0, nc = ncols(g, sd); i < nc; i++) if (!get(g.id, i, 'n')) {
+              if (!pref && g.id === o[2]) pref = [g.id, i];
+              if (!any) any = [g.id, i];
+            }
+          });
+        });
+        at = pref || any;
+        if (!at) {
+          var gid = o[2], sd = sideOf(gid), g = gmap[gid], nc = g ? ncols(g, sd) : MAXC;
+          if (g && nc < MAXC) { (st.cfg.n || (st.cfg.n = {}))[gid] = nc + 1; at = [gid, nc]; }
+        }
+        if (!at) return;
+        FIELDS.forEach(function (f) { set(at[0], at[1], f, ''); });
+        set(at[0], at[1], 'n', o[0]);
+      }
+      var col = get(at[0], at[1], 'q') || get(at[0], at[1], 'c') || o[1];
+      if (first && o[0] === 'World') { set(at[0], at[1], 'c', col); set(at[0], at[1], 'q', ''); }
+      else { set(at[0], at[1], 'q', col); set(at[0], at[1], 'c', ''); }
+    });
+  }
+
   // ---- connect to the memo page
   function start(msg) {
     var inc = msg.state;
@@ -722,6 +774,7 @@
       if (nv !== inc.v[k]) { inc.v[k] = nv; renamed = true; }
     });
     st = inc; page = 1; ready = true;
+    if ((st.own || 0) < OWNED_V) { ownServices(!st.own); st.own = OWNED_V; renamed = true; }
     hist = [JSON.stringify(st)]; hi = 0; syncUndoBtns();
     render();
     if (!msg.state || !msg.state.tree || renamed) save();   // first open (or renamed): store it

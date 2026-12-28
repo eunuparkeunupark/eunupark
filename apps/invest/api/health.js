@@ -1,14 +1,21 @@
 'use strict';
-// 진단: 키 설정 여부(값 노출 없음), 저장소 상태, ?test=1 이면 AI 정리·번역 1회 시험(60초 캐시).
+// 누구나: { ok, paper.ready } 만. 자세한 진단(키 설정 여부·저장소·AI 사용량, ?test=1 이면 AI 정리·번역 1회 시험)은 CRON_SECRET 이 있어야 한다:
+//   curl -H "Authorization: Bearer $CRON_SECRET" 'https://invest.eunupark.com/api/health?test=1'
+const crypto = require('node:crypto');
 const { digestIncremental } = require('../lib/digest');
 const { translateBatch } = require('../lib/translate');
 const store = require('../lib/store');
 const krx = require('../lib/krx');
 const dart = require('../lib/dart');
 
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const allowed = (req) => !!process.env.CRON_SECRET && crypto.timingSafeEqual(sha((req.headers && req.headers.authorization) || ''), sha(`Bearer ${process.env.CRON_SECRET}`));
+
 let last = null;
 module.exports = async (req, res) => {
   const q = req.query || {};
+  res.setHeader('Cache-Control', 'no-store');
+  if (!allowed(req)) return res.status(200).json({ ok: true, paper: { ready: store.storeInfo().mode === 'firestore' } });
   const out = {
     ok: true,
     keys: {
@@ -66,6 +73,5 @@ module.exports = async (req, res) => {
       out.test.dart = { filings: f.length, first: f[0] ? f[0].title : null, ...dart.dartInfo() };
     } else out.test.dart = { key: false };
   }
-  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(out);
 };

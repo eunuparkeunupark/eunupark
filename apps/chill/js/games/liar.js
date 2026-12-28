@@ -7,18 +7,22 @@ const T = { talk: 20000, vote: 30000 };
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 
+// 주제: 내 팩(packs.js)이 있으면 맨 앞
+const topicsOf = (S) => (S.pack ? [S.pack, ...LIAR_TOPICS] : LIAR_TOPICS);
+
 export default {
   key: 'liar', title: '라이어게임', sub: 'Liar game', min: 3, max: 4,
   rules: '주제를 고르면 모두 제시어를 받아요. 라이어만 다른 단어를 받고 자기가 라이어인지 몰라요. 차례대로 말로 설명하고 투표로 라이어를 찾아요.',
   init(S, players, ctx) {
-    Object.assign(S, { order: players, ph: 'topic', rounds: 2, round: 0, turn: 0, until: 0, liar: players[Math.floor(ctx.rnd() * players.length)], topic: null, word: null, lword: null, votes: {} });
+    Object.assign(S, { order: players, ph: 'topic', rounds: 2, round: 0, turn: 0, until: 0, liar: players[Math.floor(ctx.rnd() * players.length)], topic: null, word: null, lword: null, votes: {}, pack: ctx.pack ? { name: ctx.pack.name, words: ctx.pack.items } : null, lim: !!ctx.free });
   },
   input(S, uid, m, ctx) {
     if (S.over) return;
     if (S.ph === 'topic') {
-      if (m.a === 'rounds') S.rounds = S.rounds >= 4 ? 2 : S.rounds + 1;
+      // S.lim(무료 제한): 주제는 무작위, 바퀴 수는 2 그대로
+      if (m.a === 'rounds' && !S.lim) S.rounds = S.rounds >= 4 ? 2 : S.rounds + 1;
       else if (m.a === 'topic') {
-        const tp = LIAR_TOPICS.find((t) => t.name === m.v); if (!tp) return;
+        const all = topicsOf(S), tp = S.lim ? all[Math.floor(ctx.rnd() * all.length)] : all.find((t) => t.name === m.v); if (!tp) return;
         const any = () => tp.words[Math.floor(ctx.rnd() * tp.words.length)];
         S.topic = tp.name; S.word = any(); do S.lword = any(); while (S.lword === S.word);
         S.ph = 'talk'; S.turn = 0; S.round = 0;
@@ -55,7 +59,7 @@ export default {
     if (ctx.now() < mem.at) return null;
     mem.at = Infinity;
     const any = (xs) => xs[Math.floor(ctx.rnd() * xs.length)];
-    if (S.ph === 'topic') return { a: 'topic', v: any(LIAR_TOPICS).name };
+    if (S.ph === 'topic') return { a: 'topic', v: any(topicsOf(S)).name };
     if (S.ph === 'talk' && S.order[S.turn] === uid) return { a: 'next' };
     if (S.ph === 'vote' && !S.votes[uid]) return { a: 'vote', v: any(live(S).filter((u) => u !== uid)) };
     return null;
@@ -67,7 +71,7 @@ export default {
   },
   pub(S) {
     const end = S.ph === 'end';
-    return { order: S.order, ph: S.ph, rounds: S.rounds, round: S.round, topic: S.topic, cur: S.ph === 'vote' || end ? null : S.order[S.turn], until: S.until, voted: Object.keys(S.votes), gone: S.gone || [], liar: end ? S.liar : null, word: end ? S.word : null, lword: end ? S.lword : null, votes: end ? S.votes : null };
+    return { order: S.order, ph: S.ph, pack: S.pack ? S.pack.name : null, lim: S.lim, rounds: S.rounds, round: S.round, topic: S.topic, cur: S.ph === 'vote' || end ? null : S.order[S.turn], until: S.until, voted: Object.keys(S.votes), gone: S.gone || [], liar: end ? S.liar : null, word: end ? S.word : null, lword: end ? S.lword : null, votes: end ? S.votes : null };
   },
   priv(S, uid) { return S.word ? { topic: S.topic, word: uid === S.liar ? S.lword : S.word, vote: S.votes[uid] || null } : { vote: null }; },
   status(s, me, nm) {
@@ -89,8 +93,9 @@ export default {
         ${s.word ? `<div class="lr-words"><span><i>Word</i><b>${esc(s.word)}</b></span><span><i>Liar's word</i><b>${esc(s.lword)}</b></span></div>` : ''}
         <div class="lr-tally">${s.order.map((u) => `<span${u === s.liar ? ' class="on"' : ''}>${nm(u)} <b>${tally[u] || 0}</b></span>`).join('')}</div></div>`;
     }
+    if (s.ph === 'topic' && s.lim) return `<div class="lr-panel lr-topic"><div class="lr-chips"><button class="lr-chip" data-a="topic" data-v="?">랜덤 주제</button></div></div>`;
     if (s.ph === 'topic') {
-      return `<div class="lr-panel lr-topic"><div class="lr-chips">${LIAR_TOPICS.map((t) => `<button class="lr-chip" data-a="topic" data-v="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>
+      return `<div class="lr-panel lr-topic"><div class="lr-chips">${s.pack ? `<button class="lr-chip mine" data-a="topic" data-v="${esc(s.pack)}">${esc(s.pack)}</button>` : ''}${LIAR_TOPICS.map((t) => `<button class="lr-chip" data-a="topic" data-v="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>
         <div class="lr-line"></div>
         <button class="lr-rounds" data-a="rounds" title="Rounds before the vote" aria-label="Rounds: ${s.rounds}"><b>${s.rounds}</b>${icon('cycle')}</button></div>`;
     }

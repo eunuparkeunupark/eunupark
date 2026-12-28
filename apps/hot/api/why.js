@@ -4,6 +4,7 @@
  */
 
 import { getOrGenerateWhyAnalysis } from '../server/whyAnalysis.js'
+import { MAX_QUERY, cleanLocale, cleanRegion, guard } from '../server/guard.js'
 
 // 뉴스+영상 수집(외부 스크래핑) + Claude 호출을 순서대로/병렬로 묶다 보니
 // 기본 실행시간 한도(보통 10초)를 넘기기 쉽다. 개별 fetch에는 각자 타임아웃을
@@ -16,16 +17,12 @@ export default async function handler(req, res) {
     return
   }
 
-  const keyword = typeof req.query?.keyword === 'string' ? req.query.keyword.trim() : ''
-  const region = typeof req.query?.region === 'string' && req.query.region.trim()
-    ? req.query.region.trim().toUpperCase()
-    : 'KR'
-  const locale = typeof req.query?.locale === 'string' && req.query.locale.trim()
-    ? req.query.locale.trim()
-    : 'ko'
+  const keyword = typeof req.query?.keyword === 'string' ? req.query.keyword.trim().slice(0, MAX_QUERY) : ''
+  const region = cleanRegion(req.query?.region)
+  const locale = cleanLocale(req.query?.locale)
   const relatedQueries =
     typeof req.query?.related === 'string' && req.query.related
-      ? req.query.related.split('|').map((item) => item.trim()).filter(Boolean)
+      ? req.query.related.split('|').map((item) => item.trim().slice(0, MAX_QUERY)).filter(Boolean).slice(0, 6)
       : []
 
   if (!keyword) {
@@ -33,10 +30,12 @@ export default async function handler(req, res) {
     return
   }
 
+  if (!(await guard(req, res, 'why', 60))) return
+
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) {
     res.status(500).json({
-      error: 'ANTHROPIC_API_KEY가 설정되지 않았습니다. .env에 ANTHROPIC_API_KEY를 추가해 주세요.',
+      error: 'AI 분석을 쓸 수 없습니다.',
     })
     return
   }
@@ -46,8 +45,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json(result)
   } catch (error) {
-    res.status(500).json({
-      error: error.message || 'AI 분석에 실패했습니다.',
-    })
+    console.error('[why]', error?.message)
+    res.status(500).json({ error: 'AI 분석에 실패했습니다.' })
   }
 }

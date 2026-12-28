@@ -11,21 +11,53 @@ import liar from './games/liar.js';
 import mafia from './games/mafia.js';
 import copy from './games/copy.js';
 import draw from './games/draw.js';
-import act from './games/act.js';
+import act, { shout } from './games/act.js';
 import chosung from './games/chosung.js';
 import balance from './games/balance.js';
 import ox from './games/ox.js';
 import face from './games/face.js';
+import dance from './games/dance.js';
+import orange from './games/orange.js';
+import stare from './games/stare.js';
+import cham from './games/cham.js';
+import mugung from './games/mugung.js';
+import yum from './games/yum.js';
+import parts from './games/parts.js';
+import yang from './games/yang.js';
+import speed from './games/speed.js';
+import bomb from './games/bomb.js';
+import wheel from './games/wheel.js';
+import yut from './games/yut.js';
+import bingo from './games/bingo.js';
+import { cleanPack } from './packs.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face };
-export const ORDER = ['wordchain', 'draw', 'act', 'chosung', 'balance', 'ox', 'face', 'omok', 'bell', 'cards', 'chess', 'liar', 'mafia', 'copy'];
+export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, orange, stare, cham, mugung, yum, parts, shout, yang, speed, bomb, wheel, yut, bingo };
+// Online 과 Offline(home.js)은 거의 같은 게임을 둔다. 다른 것: 손가락 뽑기는 폰 하나에 손가락을 대야 해서 Offline 만, 고요 속의 외침(소리를 꺼야 함)·따라해보세요!는 Online 만
+export const ORDER = ['face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'bell', 'cards', 'omok', 'chess', 'dance', 'wheel', 'copy'];
+// 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
+const GENRES = [['all', 'All'], ['cam', '캠'], ['body', '몸'], ['quiz', '퀴즈'], ['spy', '추리'], ['board', '카드·보드'], ['luck', '벌칙']];
+const IN = { cam: ['face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'ox', 'copy'], body: ['orange', 'mugung', 'cham', 'act', 'copy', 'dance'], quiz: ['draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang'], board: ['yut', 'bingo', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'wheel', 'finger'] };
+export const inGenre = (k, g) => g === 'all' || !IN[g] || IN[g].includes(k);
+export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '양세찬 게임', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', wheel: '돌림판', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?' };
+// Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
+export const MP_ORDER = ['bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'yut', 'bingo', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
+export const MP_RULES = {
+  bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 색 동전이 딱 5개 보이면 먼저 FIVE! 를 누르세요.',
+  cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',
+  wordchain: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.',
+  liar: '한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.',
+  mafia: '밤에는 마피아와 의사가 움직이고, 낮에는 이야기한 뒤 투표해요.',
+  omok: '번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.',
+  chess: '두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.',
+};
+export const mpLabel = (k) => (k === 'bell' ? '할리갈리' : LABEL[k]);
 export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {
   const now = () => Date.now();
-  const ctx = { now, rnd: Math.random };
+  const ctx = { now, rnd: Math.random, by: '', pack: null, free: false }; // pack = 고른 내 게임 팩, free = 무료 제한(plus.js 의 PAID 일 때만), by = 시작을 누른 사람(댄스타임 음악을 트는 폰)
   const st = { G: null, pub: null, pubAt: 0, priv: null, ui: {}, sentPriv: {}, pushAt: 0, bm: {}, botAt: 0 };
   const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
   const hostOf = () => present()[0];
@@ -86,10 +118,10 @@ export function createGames({ call, me, nameOf, onChange }) {
     const G = st.G; if (!G) return;
     const inRoom = present().includes(uid) || isBot(uid);
     const idle = G.phase === 'pick' || G.phase === 'lobby' || G.phase === 'over';
-    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; begin(G); }
+    if (m.a === 'pick' && inRoom && idle && GAMES[m.v]) { G.stop = false; if (G.game !== m.v) G.bots = []; G.game = m.v; G.watch = []; ctx.by = uid; ctx.pack = cleanPack(m.pack, m.v); ctx.free = !!m.free; begin(G); }
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
-    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) begin(G);
+    else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; ctx.free = !!m.free; begin(G); }
     else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }
@@ -102,13 +134,13 @@ export function createGames({ call, me, nameOf, onChange }) {
   const outbox = [];
   function send(m) {
     const h = hostOf();
-    if (h === me.uid) hostInput(me.uid, m); else if (!call.send(h, { t: 'tbli', ...m })) outbox.push({ m, at: now() });
+    if (h === me.uid && st.G) hostInput(me.uid, m); else if (h === me.uid || !call.send(h, { t: 'tbli', ...m })) outbox.push({ m, at: now() });
   }
   function flush() {
     for (let i = outbox.length - 1; i >= 0; i--) {
       const o = outbox[i], h = hostOf();
       if (now() - o.at > 5000) { outbox.splice(i, 1); continue; }
-      if (h === me.uid) { hostInput(me.uid, o.m); outbox.splice(i, 1); }
+      if (h === me.uid) { if (st.G) { hostInput(me.uid, o.m); outbox.splice(i, 1); } } // 호스트가 막 된 직후(G 를 만들기 전)에 누른 것도 기다렸다 처리
       else if (call.send(h, { t: 'tbli', ...o.m })) outbox.splice(i, 1);
     }
   }
@@ -116,7 +148,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   // ── 받기 ──
   function recvPub(g) {
     if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
-    if (g && g.s && g.s.left != null) g.s.until = now() + g.s.left;
+    if (g && g.s && g.s.left != null) { g.s.until = now() + g.s.left; const o = st.pub && st.pub.s; if (o && st.pub.game === g.game && Math.abs(o.until - g.s.until) < 250) g.s.until = o.until; } // 받을 때마다 조금씩 흔들려 화면을 다시 그리지 않게
     if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bad) s.bad.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
     if (g && g.phase !== 'play') st.priv = st.pub && st.pub.phase === 'play' ? st.priv : null;
     const was = st.pub && (st.pub.game + st.pub.phase);

@@ -13,9 +13,9 @@
 <script>window.__musicAuth = (() => { let r; const p = new Promise((x) => { r = x; }); p.resolve = r; return p; })();</script>
 <style>
 :root{
-  --w-app:#5b3fd6;
+  --w-app:#16181d;
   --w-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --bg:#fafafa; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:#d9d9d9;
+  --bg:#f5f5f5; --surface:#fff; --fg:#16181d; --muted:#7a7e86; --line:var(--w-border);
   --btn:#e4e4e4; --btn-h:#d6d6d6; --btn-on:#666; --sel:#3d85c6; --ph:#f26b1d; --danger:#c5221f;
 }
 [hidden]{display:none!important}
@@ -34,29 +34,17 @@ svg.f{fill:currentColor;stroke:none}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 
 /* ---------- Editor ---------- */
-#editor{display:flex;flex-direction:column;gap:14px;padding:18px 20px;box-sizing:border-box;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
-.ed-top{flex:none;height:52px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 2px;gap:12px}
-.ed-top .l,.ed-top .c,.ed-top .r{display:flex;align-items:center;gap:6px;min-width:0}
-.ed-top .r{justify-content:flex-end}
-.tb{width:48px;height:40px;border-radius:8px;background:#fff;display:grid;place-items:center;color:#6b6b73;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.05);transition:background .12s}
-.tb.prog{background:linear-gradient(to top,var(--w-app) var(--p),#fff var(--p));cursor:progress;color:var(--w-app)}
-.tb.prog.hi{color:#fff}
-.tb:hover{background:#f4f4f6}
-.tb.on{background:#55555c;color:#fff}
-.tb:disabled{opacity:.45;cursor:default;background:#fff}
-.ed-top .tb svg.i,.ed-top .tb svg.i *{stroke-width:2.4!important}
-.tb svg.i{width:24px;height:24px;stroke-width:2.4}
-.tb.home img{width:30px;height:30px;display:block}
-.tb.bpm{width:auto;min-width:48px;padding:0 6px;font-size:13px;font-weight:800;color:#55555c;line-height:1.15;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;text-align:center}
-.tb.mode{width:auto;padding:0 8px;font-size:11px;font-weight:800;color:#55555c;letter-spacing:.06em}
-.ed-time{font-size:13px;font-weight:600;color:#55555c;font-variant-numeric:tabular-nums;margin-right:4px;white-space:nowrap;min-width:84px;text-align:right}
-.tb-gap{width:10px;flex:none}
+#editor{display:flex;flex-direction:column}
+.tb.bpm{cursor:ns-resize;touch-action:none;font-weight:600;font-variant-numeric:tabular-nums}
+.tb.bpm small{font-size:11px;font-weight:500;color:var(--muted)}
+.tb.mode{min-width:52px;font-size:12px;font-weight:600;letter-spacing:.04em}
+.tb.wide{font-weight:500}
 .tb.rec{color:#e5534b;transition:box-shadow .06s}
 .tb.rec svg.i{width:18px;height:18px}
-.tb.rec.recording{background:#e5534b;color:#fff;box-shadow:0 0 0 var(--lv,0) rgba(229,83,75,.35);animation:recblink 1s steps(2) infinite}
+.st-bar .tb.rec.recording{background:#e5534b;color:#fff;box-shadow:0 0 0 var(--lv,0) rgba(229,83,75,.35);animation:recblink 1s steps(2) infinite}
 .tb.rec.busy{opacity:.5}
 @keyframes recblink{50%{background:#c83c35}}
-.ed-body{flex:1;min-height:0;display:flex;gap:14px}
+.ed-body{flex:1;min-height:0;display:flex;gap:14px;position:relative;box-sizing:border-box;padding:14px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .ed-col{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:14px}
 .ed-col>section{min-height:0}
 
@@ -76,6 +64,16 @@ svg.f{fill:currentColor;stroke:none}
 .fp-path button:hover{background:#c8c8c8}
 .fp-path svg.i{width:12px;height:12px}
 .fp-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));align-content:start;gap:14px 6px;padding:8px 2px}
+.ft{content-visibility:auto;contain-intrinsic-size:76px 66px}
+.fp-cats{display:flex;flex-wrap:wrap;gap:4px}
+.fp-cats button{height:20px;padding:0 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:#555;background:#f0f0f0;white-space:nowrap}
+.fp-cats button:hover{background:#e4e4e4}
+.fp-cats button.on{background:#222;color:#fff}
+.fp-up{display:flex;align-items:center;gap:4px;height:22px;border-radius:99px;padding:0 4px 0 10px;font-size:11px;color:#222;background:linear-gradient(90deg,#cfe0f0 var(--p,0%),#eee var(--p,0%))}
+.fp-up span{flex:1}
+.fp-up button{width:16px;height:16px;display:grid;place-items:center;border-radius:50%}
+.fp-up svg.i{width:12px;height:12px}
+#fp.drop{box-shadow:0 0 0 2px var(--w-app)}
 .fp-msg{grid-column:1/-1;text-align:center;color:var(--muted);font-size:12px;padding:24px 4px}
 .ft{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:8px;padding:2px 0}
 .ft .th{width:52px;height:44px;display:grid;place-items:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.18))}
@@ -85,7 +83,7 @@ svg.f{fill:currentColor;stroke:none}
 .ft:hover{background:#f3f3f3}
 .ft.playing .th.au{background:var(--w-app)}
 .ft[draggable]{cursor:grab}
-.panel{background:var(--surface);border-radius:22px;box-shadow:0 1px 3px rgba(0,0,0,.12),0 6px 18px rgba(0,0,0,.07);box-sizing:border-box;overflow:hidden;display:flex;min-width:0}
+.panel{background:var(--surface);border-radius:22px;box-shadow:var(--w-sh-1);box-sizing:border-box;overflow:hidden;display:flex;min-width:0}
 
 /* playlist */
 #pl{gap:0;padding:0}
@@ -120,9 +118,6 @@ svg.f{fill:currentColor;stroke:none}
 .pill.on{background:#c9c9c9;border-color:#c9c9c9;color:#fff}
 .pill:disabled{opacity:.5;cursor:default}
 .pr-head .hint{margin-left:auto;font-size:11px;color:#9a9a9a}
-.pr-tools{flex:none;display:flex;align-items:center;gap:6px;margin:-2px 0 10px}
-.tb.sm{width:32px;height:28px;border-radius:7px}
-.tb.sm svg.i{width:17px;height:17px}
 #pr.drop .pr-body{box-shadow:0 0 0 2px var(--w-app)}
 .chs button.c{padding-left:18px!important}
 .chs .mled{position:absolute;left:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:rgba(0,0,0,.35);box-shadow:0 0 0 1px rgba(255,255,255,.6);cursor:pointer}
@@ -153,6 +148,7 @@ svg.f{fill:currentColor;stroke:none}
 /* plugin window */
 dialog.pw{width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:0;background:#2b3036;color:#cfd6dd;border-radius:14px;overflow:auto;font-size:12px}
 .pw-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(#3a4148,#2f353b);border-bottom:1px solid #1d2126;position:sticky;top:0;z-index:2}
+.pw:not(.light){--w-app:#a996ff}
 .pw-logo{font:900 22px Montserrat,Inter,sans-serif;letter-spacing:.02em;color:#e9eef2;text-shadow:0 1px 0 #000}
 .pw-name{display:flex;align-items:center;gap:6px;color:#9aa5b0;font-size:12px;font-weight:600}
 .pw-name::before{content:'';width:10px;height:10px;border-radius:2px;background:var(--cc)}
@@ -190,7 +186,7 @@ dialog.pw{width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px);padd
 .pw-kb .w{flex:1;margin:0 1px 0 0;background:linear-gradient(#f2f2f2,#fff);border-radius:0 0 3px 3px;position:relative;touch-action:none}
 .pw-kb .w span{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#888}
 .pw-kb .b{position:absolute;top:0;height:58%;background:linear-gradient(#111,#333);border-radius:0 0 3px 3px;z-index:1;touch-action:none}
-.pw-kb .w.on{background:#d9d1ff}.pw-kb .b.on{background:var(--w-app)}
+.pw-kb .w.on{background:#cfcfd6}.pw-kb .b.on{background:var(--w-app)}
 @media (max-width:760px){.pw-sec{grid-column:span 12}.pw-logo{font-size:18px}.pw-kb{height:64px}}
 /* light plugin window: mixer effects */
 dialog.pw.light{background:#fafafa;color:#333}
@@ -225,10 +221,10 @@ dialog.pw.light{background:#fafafa;color:#333}
 .pw.light .pw-kb .w{background:#fff;box-shadow:inset 0 -1px 0 #e3e3e8}
 .pw.light .pw-kb .w span{color:#9a9aa3}
 .pw.light .pw-kb .b{background:linear-gradient(#2b2b30,#45454c)}
-.pw.light .pw-kb .w.on{background:#e4ddff}.pw.light .pw-kb .b.on{background:var(--w-app)}
+.pw.light .pw-kb .w.on{background:#dcdce1}.pw.light .pw-kb .b.on{background:var(--w-app)}
 dialog.pw{font-family:var(--w-font)}
 .chs-empty{margin:8px;padding:16px 6px;border:1.5px dashed #cfcfcf;border-radius:8px;font-size:12px;color:#999;text-align:center}
-.chs.drop{background:rgba(91,63,214,.08)}
+.chs.drop{background:rgba(22,24,29,.08)}
 .keys{position:sticky;left:0;z-index:3;width:56px;flex:none;background:#fff;border-right:1px solid #cfcfcf}
 .kbd{position:relative}
 .kbd .wk{position:absolute;left:0;right:0;box-sizing:border-box;background:linear-gradient(90deg,#e9e9e9,#fff 30%);border-bottom:1px solid #c9c9c9;border-radius:0 3px 3px 0;cursor:pointer;display:flex;align-items:flex-end;justify-content:flex-end}
@@ -237,8 +233,6 @@ dialog.pw{font-family:var(--w-font)}
 .kbd .wk:active,.kbd .wk.on{background:#b9a6ff!important}
 .kbd .bk{position:absolute;left:0;width:60%;z-index:1;box-sizing:border-box;background:linear-gradient(90deg,#1a1a1a,#3d3d3d 75%,#2a2a2a);border-radius:0 3px 3px 0;box-shadow:1px 1px 2px rgba(0,0,0,.35);cursor:pointer}
 .kbd .bk:active,.kbd .bk.on{background:var(--w-app)!important}
-.tour-link{position:absolute;top:2px;right:max(22px,env(safe-area-inset-right));z-index:2;font-size:10px;font-weight:500;letter-spacing:.02em;color:#c4c4c9;padding:2px 2px;line-height:1.2}
-.tour-link:hover{color:#8a8a92}
 #tour{position:fixed;inset:0;z-index:60}
 #tourHole{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(20,20,26,.5),0 0 0 2px var(--w-app);transition:all .2s ease;pointer-events:none}
 #tourCard{position:fixed;width:290px;max-width:calc(100vw - 16px);box-sizing:border-box;background:#fff;border-radius:12px;box-shadow:var(--w-sh-pop);padding:14px 16px 12px;font-size:13px;line-height:1.45;color:#333;transition:left .2s ease,top .2s ease}
@@ -266,7 +260,7 @@ dialog.pw{font-family:var(--w-font)}
 .km-roots button.on{background:var(--w-app);border-color:var(--w-app);color:#fff}
 .km-roots button:disabled{opacity:.4;cursor:default}
 .km-snap{margin-top:12px}.km-snap.off{opacity:.45;cursor:default}
-.marq{position:absolute;z-index:5;border:1px solid var(--w-app);background:rgba(91,63,214,.12);pointer-events:none}
+.marq{position:absolute;z-index:5;border:1px solid var(--w-app);background:rgba(22,24,29,.12);pointer-events:none}
 #editor{user-select:none;-webkit-user-select:none;caret-color:transparent}
 #editor input,#editor select,#editor textarea{user-select:text;-webkit-user-select:text;caret-color:auto}
 /* pro tools: track heads, loop, velocity lane, tool buttons, help */
@@ -285,17 +279,13 @@ dialog.pw{font-family:var(--w-font)}
 .pl-heads .tms button[data-tsolo].on{background:#22a35a;border-color:#22a35a;color:#fff}
 .clip.muted{opacity:.35}
 .loopband{position:absolute;top:0;height:100%;background:rgba(150,150,160,.28);border-left:2px solid #9a9aa2;border-right:2px solid #9a9aa2;box-sizing:border-box;z-index:0;cursor:pointer}
-.loopband.on{background:rgba(91,63,214,.22);border-color:var(--w-app)}
-.loopshade{position:absolute;top:0;bottom:0;background:rgba(91,63,214,.06);border-left:1px solid rgba(91,63,214,.45);border-right:1px solid rgba(91,63,214,.45);pointer-events:none;z-index:0}
+.loopband.on{background:rgba(22,24,29,.22);border-color:var(--w-app)}
+.loopshade{position:absolute;top:0;bottom:0;background:rgba(22,24,29,.06);border-left:1px solid rgba(22,24,29,.45);border-right:1px solid rgba(22,24,29,.45);pointer-events:none;z-index:0}
 .keys .vel-l{position:sticky;bottom:0;height:64px;background:#fff;border-top:1px solid #cfcfcf;font-size:10px;color:#999;display:grid;place-items:center;z-index:5}
 .pr-vel{position:sticky;bottom:0;z-index:5;height:64px;background-color:#fbfbfc;border-top:1px solid #cfcfcf;box-sizing:border-box;cursor:crosshair;touch-action:none;--sw:20px}
 .pr-vel .vb{position:absolute;bottom:6px;width:3px;margin-left:1px;background:var(--vc);border-radius:1px;pointer-events:none}
 .pr-vel .vb::before{content:'';position:absolute;top:-3px;left:-2px;width:7px;height:7px;border-radius:50%;background:var(--vc);box-shadow:0 0 0 1px #fff}
 .pr-vel .vb.sel::before{box-shadow:0 0 0 2px #111}
-.tb.sm.wide{width:auto;padding:0 8px;gap:5px;display:flex;font-size:11px;font-weight:700;color:#55555c}
-.tb.sm.wide.on{color:#fff}
-.pt-sep{width:1px;height:18px;background:#d9d9de;margin:0 2px}
-.tour-link.k2{right:calc(max(22px,env(safe-area-inset-right)) + 58px)}
 .sw-v{flex:0 0 38px!important;text-align:right;font-variant-numeric:tabular-nums}
 #dlgSettings input[type=range]{height:auto;padding:0;border:0;accent-color:var(--w-app)}
 dialog.help{width:min(460px,calc(100vw - 32px))}
@@ -407,25 +397,12 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 
 @media (max-width:760px){
   .pl-heads{width:62px}
-  .tour-link.k2{display:none}
-  #editor{padding:10px;gap:10px}
-  .ed-top{height:44px;grid-template-columns:auto 1fr auto;padding:0;gap:4px}
-  .ed-top .c{justify-content:flex-start;gap:3px;overflow-x:auto;scrollbar-width:none}
-  .ed-top .c::-webkit-scrollbar{display:none}
-  .ed-top .c>*{flex:none}
-  .tb-gap{width:2px}
-  .tb{width:34px;height:32px}
-  .tb svg.i{width:19px;height:19px}
-  .ed-time{min-width:0;font-size:11px}
-  .ed-top .c .tb:disabled,.pr-head .hint{display:none}
-  .tb.home img{width:22px;height:22px}
-  .tb{width:32px}
-  .tb.bpm{min-width:40px;font-size:11px;padding:0 4px}
-  .tb.mode{padding:0 5px;font-size:9px}
+  .ed-body{padding:10px;gap:10px}
+  .pr-head .hint{display:none}
   #pr{padding:8px}
   .keys{width:40px}
   .pats,.chs{width:76px}
-  #fp{position:fixed;top:72px;left:10px;bottom:10px;width:min(280px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
+  #fp{position:absolute;top:10px;left:10px;bottom:10px;width:min(280px,86vw);z-index:20;box-shadow:var(--w-sh-pop)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -449,32 +426,47 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 </section>
 
 <section id="editor" class="view" hidden>
-  <button class="tour-link k2" id="bHelp" title="Keyboard shortcuts (?)">Shortcuts</button>
-  <button class="tour-link" id="bTour">Tutorial</button>
-  <div class="ed-top">
-    <div class="l">
-      <button class="tb home" id="bHome" title="Home" aria-label="Home"><img src="favicon.svg" alt=""></button>
+  <header class="st-bar" id="edBar">
+    <div class="title-row">
+      <button class="tb" id="bHome" title="All projects" aria-label="All projects"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <input class="st-name" id="pName" aria-label="Project name" maxlength="80" spellcheck="false" autocomplete="off">
+      <span class="save-state" id="saveState" role="status"></span>
+      <div class="st-panels" role="group" aria-label="Panels">
+        <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
+        <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
+        <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
+      </div>
+    </div>
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="Tools">
+      <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+      <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
       <button class="tb" id="bExport" title="Download: WAV, stems or MIDI" aria-label="Download" aria-haspopup="menu"></button>
       <button class="tb" id="bSettings" title="Settings" aria-label="Settings"></button>
-    </div>
-    <div class="c">
-      <span class="ed-time" id="edTime" aria-label="Time"></span>
+      <span class="sep"></span>
       <button class="tb" id="bPlay" title="Play (Space)" aria-label="Play"></button>
       <button class="tb rec" id="bRec" title="Record from the microphone" aria-label="Record" aria-pressed="false"></button>
+      <span class="ed-time" id="edTime" aria-label="Time"></span>
       <button class="tb bpm" id="bBpm" title="BPM: drag up/down or click to type" aria-label="Tempo"></button>
       <button class="tb mode" id="bMode" title="Play the song or only the current pattern"></button>
       <button class="tb" id="bMetro" title="Metronome (with a one-bar count-in when recording)" aria-label="Metronome" aria-pressed="false"></button>
       <button class="tb" id="bLoop" title="Loop: drag the playlist ruler to set the range" aria-label="Loop" aria-pressed="false"></button>
-      <span class="tb-gap"></span>
-      <button class="tb" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
-      <button class="tb" id="bRedo" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
+      <span class="sep"></span>
+      <div class="grp" id="prTools">
+        <button class="tb" id="bCopyMel" title="Copy the pattern or this instrument’s melody" aria-label="Copy" aria-haspopup="menu"></button>
+        <button class="tb" id="bSaveMel" title="Download the pattern or this instrument’s melody (.epmn)" aria-label="Download melody" aria-haspopup="menu"></button>
+        <button class="tb" id="bKeys" title="Play with the computer keyboard · scale · MIDI keyboard" aria-label="Keyboard and scale" aria-haspopup="dialog" aria-pressed="false"></button>
+      </div>
+      <span class="sep"></span>
+      <div class="grp" id="noteTools">
+        <button class="tb wide" id="bSnap" title="Snap grid for new, moved and resized notes" aria-label="Snap" aria-haspopup="menu"></button>
+        <button class="tb wide" id="bStamp" title="Chord stamp: one click adds a whole chord" aria-label="Chord stamp" aria-haspopup="menu"></button>
+        <button class="tb" id="bNoteTools" title="Note tools: quantize, legato, humanize…" aria-label="Note tools" aria-haspopup="menu"></button>
+      </div>
+      <span class="grow"></span>
+      <button class="tb" id="bTour" title="Tutorial" aria-label="Tutorial"></button>
+      <button class="tb" id="bHelp" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
     </div>
-    <div class="r">
-      <button class="tb" data-ui="pl" title="Playlist" aria-label="Playlist"></button>
-      <button class="tb" data-ui="pr" title="Piano roll" aria-label="Piano roll"></button>
-      <button class="tb" data-ui="files" title="Files" aria-label="Files"></button>
-    </div>
-  </div>
+  </header>
   <div class="ed-body" id="edBody">
     <aside class="panel" id="fp" aria-label="Files"><div id="fpBody"></div></aside>
     <div class="ed-col">
@@ -492,15 +484,6 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
         <button class="pill" data-tab="each">Each</button>
         <button class="pill" data-tab="mixer">Mixer</button>
         <span class="hint" id="prHint"></span>
-      </div>
-      <div class="pr-tools" id="prTools">
-        <button class="tb sm" id="bCopyMel" title="Copy the pattern or this instrument’s melody" aria-label="Copy" aria-haspopup="menu"></button>
-        <button class="tb sm" id="bSaveMel" title="Download the pattern or this instrument’s melody (.epmn)" aria-label="Download melody" aria-haspopup="menu"></button>
-        <button class="tb sm" id="bKeys" title="Play with the computer keyboard · scale · MIDI keyboard" aria-label="Keyboard and scale" aria-haspopup="dialog" aria-pressed="false"></button>
-        <span class="pt-sep pr-only"></span>
-        <button class="tb sm wide pr-only" id="bSnap" title="Snap grid for new, moved and resized notes" aria-label="Snap" aria-haspopup="menu"></button>
-        <button class="tb sm wide pr-only" id="bStamp" title="Chord stamp: one click adds a whole chord" aria-label="Chord stamp" aria-haspopup="menu"></button>
-        <button class="tb sm pr-only" id="bNoteTools" title="Note tools: quantize, legato, humanize…" aria-label="Note tools" aria-haspopup="menu"></button>
       </div>
       <div class="pr-body">
         <nav class="pats" id="pats" aria-label="Patterns"></nav>
@@ -580,9 +563,10 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 </dialog>
 
 <input type="file" id="fileIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn" hidden>
-<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn,.mid,.midi" multiple hidden>
+<input type="file" id="addIn" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff,.epmn,.mid,.midi,.zip" multiple hidden>
 <div id="toast" role="status"></div>
 
+<script defer src="../studio-bar.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/gutter.js"></script>
 <script defer src="js/plugins.js"></script>
@@ -592,6 +576,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--w-app)}
 <script defer src="js/piano.js"></script>
 <script defer src="js/notetools.js"></script>
 <script defer src="js/midi.js"></script>
+<script defer src="js/cloud.js"></script>
 <script defer src="js/files.js"></script>
 <script defer src="js/tools.js"></script>
 <script defer src="js/plugwin.js"></script>
@@ -651,7 +636,7 @@ async function boot(cfg) {
       },
     };
   };
-  done({ col });
+  done({ col, token: () => u.getIdToken() });
   // 다른 탭/서비스에서 로그인·로그아웃하고 돌아왔을 때: 세션 사용자가 바뀌었으면 새로고침
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;

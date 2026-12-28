@@ -151,12 +151,13 @@ test('getBlock: wae_members 문서에서 읽는다', async () => {
 })
 
 function statusDeps(over = {}) {
-  const calls = { set: [], revoke: [] }
+  const calls = { set: [], revoke: [], claims: [] }
   return {
     calls, homeOrigins: [WHY], adminEmails: ['boss@x.com'], now: () => 0,
     auth: () => ({
       verifySessionCookie: async () => over.claims ?? { uid: 'adm', email: 'boss@x.com', email_verified: true },
-      getUser: async (uid) => { if (uid === 'ghost') { const e = new Error('x'); e.code = 'auth/user-not-found'; throw e } return { uid, email: uid === 'adm2' ? 'boss@x.com' : 'u@x.com' } },
+      getUser: async (uid) => { if (uid === 'ghost') { const e = new Error('x'); e.code = 'auth/user-not-found'; throw e } return { uid, email: uid === 'adm2' ? 'boss@x.com' : 'u@x.com', customClaims: over.customClaims } },
+      setCustomUserClaims: async (uid, c) => void calls.claims.push([uid, c]),
       revokeRefreshTokens: async (uid) => void calls.revoke.push(uid),
     }),
     db: () => ({ collection: () => ({ doc: (id) => ({ set: async (d, o) => void calls.set.push([id, d, o]) }) }) }),
@@ -176,6 +177,16 @@ test('memberStatus: 관리자가 정지 → 문서 기록 + 세션 폐기', asyn
   assert.equal(res.body.status, 'suspended'); assert.equal(res.body.until, 86400000)
   assert.equal(d.calls.set[0][0], 'u1'); assert.equal(d.calls.set[0][1].reason, '도배'); assert.deepEqual(d.calls.revoke, ['u1'])
   assert.equal(res.headers['access-control-allow-origin'], WHY)
+  assert.deepEqual(d.calls.claims, [['u1', { blocked: 86400000 }]], '규칙이 보는 blocked 클레임')
+})
+
+test('memberStatus: 밴은 먼 시각의 blocked 클레임, 해제하면 그 클레임만 뺀다', async () => {
+  const ban = statusDeps({ customClaims: { x: 1 } })
+  await run(ban, { uid: 'u1', action: 'ban', reason: 'r' })
+  assert.deepEqual(ban.calls.claims, [['u1', { x: 1, blocked: 4102444800000 }]])
+  const clear = statusDeps({ customClaims: { x: 1, blocked: 5 } })
+  await run(clear, { uid: 'u1', action: 'clear' })
+  assert.deepEqual(clear.calls.claims, [['u1', { x: 1 }]])
 })
 
 test('memberStatus: 해제는 세션을 폐기하지 않는다', async () => {

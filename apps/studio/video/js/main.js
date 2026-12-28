@@ -96,7 +96,7 @@ $('#sOk').addEventListener('click', () => {
     pushUndo(snap());
     for (const c of P.clips) if (c.props && 'x' in c.props) { c.props.x = Math.round(c.props.x * kx); c.props.y = Math.round(c.props.y * ky); if (c.kind === 'text') c.props.size = Math.max(1, Math.round(c.props.size * ky)); }
   }
-  Object.assign(P, { name, w, h, fps, bg }); document.title = name + ' · Video · EP Studio';
+  Object.assign(P, { name, w, h, fps, bg }); stBar.name(name); document.title = name + ' · Video · EP Studio';
   $('#dlgSettings').close(); fitPreview(); changed(); saveNow();
 });
 
@@ -323,9 +323,20 @@ function renderHome() {
     + `<div class="sh-new" aria-disabled="true" title="Coming soon"><span class="sh-soon">Soon</span><span class="px">Upload</span><small>.EPVD</small></div>`;
   const list = [...store.list].sort((a, b) => (b.updated || 0) - (a.updated || 0));
   const ymd = (ms) => { if (!ms) return ''; const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
-  const frame = (p) => { const k = Math.min(64 / (p.w || 16), 40 / (p.h || 9)); return `<span class="fr" style="width:${Math.round((p.w || 16) * k)}px;height:${Math.round((p.h || 9) * k)}px"></span>`; };
-  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old"><button class="sh-th" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><span class="sh-ph" style="--c:#7b52c4">${frame(p)}<b>${fmt(p.duration)}</b><span>${p.w}×${p.h}</span></span></button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="Delete" aria-label="Delete ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">No projects yet</div>';
+  $('#recRow').innerHTML = list.length ? list.map((p) => `<div class="sh-old" data-id="${esc(p.id)}"><button class="sh-th vid" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}">${cardFace(p)}</button><div class="sh-nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="sh-dt">${ymd(p.updated)}</div><button class="sh-del" data-del="${esc(p.id)}" title="Delete" aria-label="Delete ${esc(p.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`).join('') : '<div class="sh-empty">No projects yet</div>';
+  PEEK.start();
 }
+// 카드 그림: 첫 화면(없으면 비율 틀) + 오른쪽 아래 길이
+function cardFace(p) {
+  const img = p.duration > 0 && stPeek.img(p.thumb), k = Math.min(64 / (p.w || 16), 40 / (p.h || 9));
+  return (img ? `<img src="${img}" alt="">` : `<span class="sh-ph" style="--c:#7b52c4"><span class="fr" style="width:${Math.round((p.w || 16) * k)}px;height:${Math.round((p.h || 9) * k)}px"></span>${p.duration > 0 ? '' : `<b>${fmt(0)}</b>`}<span>${p.w}×${p.h}</span></span>`)
+    + (p.duration > 0 ? `<span class="sh-len">${fmt(p.duration)}</span>` : '');
+}
+function paintCard(p) {
+  const th = $(`#recRow .sh-old[data-id="${CSS.escape(p.id)}"] .sh-th`); if (!th) return;
+  const live = $$('.sh-play', th); th.innerHTML = cardFace(p); th.append(...live);
+}
+const homePeek = stPeek.hover($('#recRow'), { info: (card) => { const p = store.list.find((x) => x.id === card.dataset.id); return p && p.duration > 0 ? { id: p.id, updated: p.updated } : null; }, wait: PEEK.hover, leave: PEEK.leave });
 $('#newRow').addEventListener('click', (e) => {
   const b = e.target.closest('[data-new]'); if (!b) return;
   if (b.dataset.new === 'custom') { $('#dlgCustom').showModal(); return; }
@@ -333,7 +344,7 @@ $('#newRow').addEventListener('click', (e) => {
 });
 $('#recRow').addEventListener('click', async (e) => {
   const d = e.target.closest('[data-del]');
-  if (d) { e.stopPropagation(); const p = store.list.find((x) => x.id === d.dataset.del); if (p && confirm(`Delete “${p.name}”?`)) { await store.remove(p.id); renderHome(); } return; }
+  if (d) { e.stopPropagation(); const p = store.list.find((x) => x.id === d.dataset.del); if (p && confirm(`Delete “${p.name}”?`)) { PEEK.stop(); await store.remove(p.id); await stPeek.del(p.id); renderHome(); } return; }
   const o = e.target.closest('[data-open]'); if (o) location.hash = '#/p/' + o.dataset.open;
 });
 async function createProject(w, h) {
@@ -349,6 +360,7 @@ async function openEditor(p) {
   $('#bUndo').innerHTML = IC.undo; $('#bRedo').innerHTML = IC.redo; updUndo();
   const ics = { timeline: IC.timeline, preview: IC.monitor, props: IC.sliders, files: IC.folder };
   $$('[data-ui]').forEach((b) => { b.innerHTML = ics[b.dataset.ui]; });
+  stBar.name(P.name); stBar.state('');
   renderBar(); renderPvTools(); applyLayout(); renderAssets();
   await loadProjectMedia();
   if (!P || P.id !== p.id) return;
@@ -359,6 +371,7 @@ function closeEditor() {
   if (!P) return; stop(); if (saveT) saveNow(); clearPool(); P = null; SEL = null; SELS = new Set();
 }
 function route() {
+  PEEK.stop(); homePeek.off(); // 홈 카드 미리보기가 P 를 쓰고 있을 수 있다
   const m = location.hash.match(/^#\/p\/([\w-]+)/);
   const p = m && store.list.find((x) => x.id === m[1]);
   if (p) { if (!P || P.id !== p.id) { closeEditor(); openEditor(p); } return; }
@@ -367,13 +380,15 @@ function route() {
   if (m) history.replaceState(null, '', location.pathname + location.search);
 }
 addEventListener('hashchange', route);
-addEventListener('resize', () => { if (P) applyLayout(); });
+addEventListener('resize', () => { if (P && !$('#editor').hidden) applyLayout(); });
 
 // test/debug handle
 window.__epv = { get P() { return P; }, get T() { return T; }, get SELS() { return SELS; }, get TRSEL() { return TRSEL; }, get LAY() { return LAY; }, get rate() { return rate; }, get playing() { return playing; }, UI, MEDIA, store, setT, select, setSel, probe, placeMedia, duration, exportMP4, renderMix, copySel, pasteClips, readClipboard, addAdjust, applyLook, toggleFx, GR, LOOKS, EFFECTS,
   setTool, toggleFullscreen, splitSel, bladeAt, rippleDelete, closeGap, addMarker, setRange, addTransition, detachAudio, toggleLink, jumpEdit, useAsset, play, stop, shuttle, edit, undo, redo, mediaTime, liveAt, drawScene, renderTimeline };
 
 window.__videoAuth.then(async (auth) => { await store.init(auth); route(); });
+
+stBar.init((name) => { P.name = name; document.title = name + ' · Video · EP Studio'; renderProps(); scheduleSave(); });
 
 /* Toolbar undo / redo */
 function updUndo() { const u = $('#bUndo'), r = $('#bRedo'); if (!u) return; u.disabled = !undoS.length && !pending; r.disabled = !redoS.length; }

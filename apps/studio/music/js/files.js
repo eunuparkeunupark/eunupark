@@ -1,10 +1,10 @@
 'use strict';
-/* Files panel: open a folder on this computer (File System Access) or use the sounds already in this
-   browser (Library), then drag sound files onto the channel list. Double-click/tap a file to add it as a channel. */
+/* Files panel: open a folder on this computer (File System Access) or use the official EP Music sounds in Cloud (cloud.js, sorted by kind),
+   then drag sound files onto the channel list. Double-click/tap a file to add it as a channel. */
 
 const FP_MIME = 'application/x-epm-entry';
 const canPick = 'showDirectoryPicker' in window;
-const FP = { tab: canPick ? 'folder' : 'library', root: null, pending: null, stack: [], entries: [], lib: [], byId: new Map(), gen: 0, inited: false, src: null, playing: null };
+const FP = { tab: canPick ? 'folder' : 'cloud', cat: 'All', html: '', ready: false, root: null, pending: null, stack: [], entries: [], lib: [], byId: new Map(), gen: 0, inited: false, src: null, playing: null };
 const FOLDER_SVG = '<svg viewBox="0 0 52 40" aria-hidden="true"><path d="M2 6a3 3 0 0 1 3-3h13l4 4h25a3 3 0 0 1 3 3v3H2z" fill="#5f93c9"/><path d="M1 13h50l-3 24a3 3 0 0 1-3 2.6H7A3 3 0 0 1 4 37z" fill="#6fa8dc"/></svg>';
 
 async function initFolder() {
@@ -43,22 +43,42 @@ async function loadDir() {
   out.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === 'dir' ? -1 : 1));
   FP.entries = out; renderFiles();
 }
+/* The Cloud tab: files in Cloud, then sounds that are only in this browser (kind "This browser" while Cloud works). */
+const HERE = 'This browser';
 async function refreshLib() {
+  await cloudLoad();
   let keys = []; try { keys = await idb.keys('samples'); } catch {}
-  FP.lib = keys.map((k) => ({ id: 'l:' + k, kind: 'audio', name: sampleName(k), key: k }))
+  const up = CLOUD.on ? cloudEntries() : [], have = new Set(up.map((e) => `${e.name}|${e.cloud.s}`));
+  const here = keys.filter((k) => !have.has(String(k).split('|').slice(0, 2).join('|')))
+    .map((k) => ({ id: 'l:' + k, kind: 'audio', name: sampleName(k), key: k, cat: CLOUD.on ? HERE : soundCat(sampleName(k)) }))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  if (FP.tab === 'library') renderFiles();
+  FP.lib = [...up, ...here]; FP.ready = true;
+  if (FP.tab === 'cloud') renderFiles();
+}
+/* Add files: the admin adds to Cloud (for everyone), anyone else to this browser. */
+async function addFiles(list) {
+  FP.tab = 'cloud'; await cloudLoad();
+  if (CLOUD.admin) { await cloudAdd(list); await refreshLib(); return; }
+  const files = list.map((x) => x.file), mels = files.filter((f) => isMelName(f.name)), sounds = files.filter(isAudioFile);
+  if (mels.length) await importMelFiles(mels);
+  let n = 0; for (const f of sounds) if (await saveSampleFile(f)) n++;
+  if (n && CLOUD.on) FP.cat = HERE;
+  await refreshLib(); renderFiles();
+  if (n) toast(n === 1 ? 'Saved in this browser. Drag it onto the channel list.' : `Saved ${n} files in this browser. Drag them onto the channel list.`);
+  else if (!mels.length) toast('No sound files there.');
 }
 
+/* Inside one kind every name starts the same ("HI HAT - "): show what comes after it. The tooltip keeps the full name. */
+const shortName = (n) => { const i = n.indexOf(' - '); return i > 0 && kindOnly(n.slice(0, i)) === FP.cat && n.length > i + 3 ? n.slice(i + 3) : n; };
 function tileHTML(en) {
   const th = en.kind === 'dir' ? `<span class="th">${FOLDER_SVG}</span>` : en.kind === 'mel' ? `<span class="th au mel">${isMidiName(en.name) ? 'M' : 'N'}</span>` : '<span class="th au">&#9835;</span>';
   const tip = en.kind === 'audio' ? ' — click to listen, drag onto the channel list or the playlist' : en.kind === 'mel' ? ' — drag onto the piano panel or double-click to add the notes' : '';
-  return `<div class="ft${FP.playing === en.id ? ' playing' : ''}" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(en.name)}</span></div>`;
+  return `<div class="ft" data-id="${esc(en.id)}"${en.kind !== 'dir' ? ' draggable="true"' : ''} title="${esc(en.name)}${tip}">${th}<span class="nm">${esc(FP.tab === 'cloud' ? shortName(en.short || en.name) : en.name)}</span></div>`;
 }
 function renderFiles() {
   const box = $('#fpBody'); if (!box || !P || !UI.files) return;
   const folder = FP.tab === 'folder';
-  let h = `<div class="fp-top"><div class="fp-tabs">${canPick ? `<button data-ft="folder" class="${folder ? 'on' : ''}">Folder</button>` : ''}<button data-ft="library" class="${folder ? '' : 'on'}">Library</button></div>`;
+  let h = `<div class="fp-top"><div class="fp-tabs">${canPick ? `<button data-ft="folder" class="${folder ? 'on' : ''}">Folder</button>` : ''}<button data-ft="cloud" class="${folder ? '' : 'on'}">Cloud</button></div>`;
   if (canPick) h += `<button class="fp-ib" data-fa="open" title="Open folder" aria-label="Open folder">${IC.openDir}</button>`;
   h += `<button class="fp-ib" data-fa="add" title="Add files" aria-label="Add files">${IC.plus}</button></div>`;
   let entries = [];
@@ -67,13 +87,28 @@ function renderFiles() {
       entries = FP.entries;
       h += `<div class="fp-path">${FP.stack.length > 1 ? `<button data-fa="up" aria-label="Back">${IC.back}</button>` : ''}<span>${esc(FP.stack.map((x) => x.name).join('/'))}</span><button data-fa="reload" title="Refresh" aria-label="Refresh">${IC.refresh}</button></div>`;
     }
-  } else entries = FP.lib;
+  } else {
+    const main = FP.lib.filter((e) => e.cat !== HERE), cats = [...CATS.filter((c) => main.some((e) => e.cat === c)), ...(main.length < FP.lib.length ? [HERE] : [])];
+    if (FP.cat !== 'All' && !cats.includes(FP.cat)) FP.cat = 'All';
+    entries = FP.cat === 'All' ? main : FP.lib.filter((e) => e.cat === FP.cat);
+    if (CLOUD.up) h += `<div class="fp-up" id="fpUp"><span></span><button data-fa="stop" title="Stop" aria-label="Stop uploading">${IC.x}</button></div>`;
+    if (cats.length > 1 || cats[0] === HERE) h += `<div class="fp-cats" role="group" aria-label="Kind">${['All', ...cats].map((c) => `<button data-fc="${c}" class="${c === FP.cat ? 'on' : ''}" aria-pressed="${c === FP.cat}">${c}</button>`).join('')}</div>`;
+  }
   FP.byId = new Map([...FP.entries, ...FP.lib].map((e) => [e.id, e]));
   let grid;
   if (folder && !FP.root) grid = `<div class="fp-msg"><button class="w-btn w-in small" data-fa="${FP.pending ? 'reconnect' : 'open'}">${FP.pending ? `Open ${esc(FP.pending.name)}` : 'Open folder'}</button></div>`;
+  else if (!folder && !FP.ready) grid = '<div class="fp-msg">Loading</div>';
+  else if (!folder && !entries.length && CLOUD.up) grid = '';
   else if (!entries.length) grid = `<div class="fp-msg">${folder ? 'No sound files here' : `<button class="w-btn w-in small" data-fa="add">Add files</button>`}</div>`;
   else grid = entries.map(tileHTML).join('');
-  box.innerHTML = h + `<div class="fp-grid">${grid}</div>`;
+  h += `<div class="fp-grid">${grid}</div>`;
+  // renderAll() runs after every edit: leave the list (and its scroll) alone when nothing here changed
+  if (h !== FP.html || !box.firstChild) {
+    const view = `${FP.tab}|${FP.cat}|${FP.stack.length}`, top = FP.view === view ? $('.fp-grid', box)?.scrollTop || 0 : 0;
+    box.innerHTML = FP.html = h; FP.view = view; $('.fp-grid', box).scrollTop = top;
+  }
+  $$('.ft', box).forEach((x) => x.classList.toggle('playing', x.dataset.id === FP.playing));
+  cloudProgress();
 }
 
 /* ---------- listen ---------- */
@@ -113,6 +148,8 @@ function initFiles() {
   fp.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-ft]');
     if (t) { FP.tab = t.dataset.ft; stopListen(); renderFiles(); return; }
+    const c = e.target.closest('[data-fc]');
+    if (c) { FP.cat = c.dataset.fc; stopListen(); renderFiles(); return; }
     const b = e.target.closest('[data-fa]');
     if (b) {
       const a = b.dataset.fa;
@@ -121,6 +158,7 @@ function initFiles() {
       if (a === 'add') return $('#addIn').click();
       if (a === 'up') { FP.stack.pop(); return loadDir(); }
       if (a === 'reload') return loadDir();
+      if (a === 'stop' && CLOUD.up) CLOUD.up.stop = true;
       return;
     }
     const tile = e.target.closest('.ft'); if (!tile) return;
@@ -136,12 +174,20 @@ function initFiles() {
     e.dataTransfer.setData('text/plain', FP.byId.get(tile.dataset.id)?.name || '');
     e.dataTransfer.effectAllowed = 'copy';
   });
-  $('#addIn').addEventListener('change', async (e) => {
-    const mels = [...e.target.files].filter((f) => isMelName(f.name)); if (mels.length) await importMelFiles(mels);
-    const files = [...e.target.files].filter(isAudioFile); e.target.value = '';
-    if (!files.length) return;
-    for (const f of files) await saveSampleFile(f);
-    FP.tab = 'library'; await refreshLib(); renderFiles();
-    toast(files.length === 1 ? 'Added to Library. Drag it onto the channel list.' : `Added ${files.length} files to Library. Drag them onto the channel list.`);
+  fp.addEventListener('contextmenu', (e) => {
+    const tile = e.target.closest('.ft'), en = tile && FP.byId.get(tile.dataset.id); if (!en || !en.cloud || !CLOUD.admin) return;
+    e.preventDefault(); cloudMenu(tile, en);
+  });
+  // files, folders and .zip kits dropped on the panel are added
+  const files = (dt) => [...dt.types].includes('Files');
+  fp.addEventListener('dragover', (e) => { if (!files(e.dataTransfer)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; fp.classList.add('drop'); });
+  fp.addEventListener('dragleave', (e) => { if (!fp.contains(e.relatedTarget)) fp.classList.remove('drop'); });
+  fp.addEventListener('drop', async (e) => {
+    fp.classList.remove('drop'); if (!files(e.dataTransfer)) return; e.preventDefault();
+    addFiles(await droppedFiles(e.dataTransfer));
+  });
+  $('#addIn').addEventListener('change', (e) => {
+    const list = [...e.target.files].map((file) => ({ file, dir: '' })); e.target.value = '';
+    if (list.length) addFiles(list);
   });
 }

@@ -16,7 +16,7 @@ npm run build          # ../../networth 빌드 + ../../api/networth/_spec.json �
 
 - 키가 없거나 AI 호출이 실패하면 **로컬 Director로 자동 전환**돼서 게임은 항상 진행됩니다. 타이틀 화면 칩에 `AI Director ON/OFF` 표시.
 - 배포 환경: Vercel 함수 `apps/games/api/networth/*`가 같은 경로(`/api/networth/*`)를 제공. 로컬 `server/`는 개발용.
-- **AI 비밀번호(임시)**: 타이틀에서 입력. 서버 환경변수 `NETWORTH_PASS`(기본 `1010`)와 맞아야 AI 호출, 아니면 로컬 Director.
+- **AI 비밀번호**: 타이틀에서 입력. 서버 환경변수 `NETWORTH_PASS`(기본값 없음, 안 넣으면 AI 꺼짐)와 맞아야 AI 호출, 아니면 로컬 Director.
 - 모델 변경: `.env`에 `CLAUDE_MODEL=...` (기본 `claude-opus-5-5`)
 
 ## AI가 하는 일 (`server/`)

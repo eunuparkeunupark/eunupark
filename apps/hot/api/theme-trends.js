@@ -34,8 +34,9 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600')
     res.status(200).json({ geo, hours: Number(hours) || 24, theme, trends })
   } catch (error) {
+    console.error('[theme-trends]', error?.message)
     res.status(500).json({
-      error: error.message || '테마 트렌드를 불러오지 못했습니다.',
+      error: '테마 트렌드를 불러오지 못했습니다.',
     })
   }
 }

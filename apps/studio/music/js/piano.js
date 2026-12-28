@@ -22,8 +22,7 @@ function renderPiano() {
   $('#prHint').textContent = UI.tab === 'piano'
     ? (ch ? `${ch.name}: click to add · drag to move · drag the end to resize · right-click to delete` : 'Add a plugin with + or drag sounds onto the channel list')
     : 'Click steps to toggle drums · click a melody row to open it';
-  $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; $('#prTools').hidden = UI.tab === 'mixer';
-  $$('#prTools .pr-only').forEach((b) => { b.hidden = UI.tab !== 'piano'; });
+  $('#chs').hidden = UI.tab === 'mixer'; $('#pats').hidden = UI.tab === 'mixer'; toolState();
   if (UI.tab === 'mixer') { $('#prHint').textContent = 'Drag knobs and faders · double-click to reset'; renderMixer(); }
   else if (UI.tab === 'each') renderEach(); else renderRoll();
 }
@@ -260,7 +259,13 @@ function addPlugin(id) {
   edit(() => { const c = plugChan(id, name, PALETTE[P.channels.length % PALETTE.length]); P.channels.push(c); S.ch = c.id; S.sel.clear(); });
   if (UI.tab !== 'piano') { UI.tab = 'piano'; saveUI(); renderPiano(); }
 }
-function closePlugMenu() { const m = $('#plugMenu'); if (m) m.remove(); $$('#bAddPlug, [data-fxadd]').forEach((b) => b.classList.remove('on')); }
+let menuBtn = null; // toolbar button whose menu is open: { el, was } (was: already lit, like the chord stamp)
+function closePlugMenu() {
+  const m = $('#plugMenu'); if (m) m.remove();
+  $$('#bAddPlug, [data-fxadd]').forEach((b) => b.classList.remove('on'));
+  if (menuBtn && !menuBtn.was) menuBtn.el.classList.remove('on');
+  menuBtn = null;
+}
 /* Pop-up list (plugins, effects) under or above btn: items [{ id, letter, name, desc }]. */
 function popMenu(btn, title, items, pick) {
   const m = document.createElement('div'); m.id = 'plugMenu'; m.setAttribute('role', 'menu');
@@ -269,6 +274,7 @@ function popMenu(btn, title, items, pick) {
   const r = btn.getBoundingClientRect(), h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  menuBtn = { el: btn, was: btn.classList.contains('on') };
   btn.classList.add('on'); m.querySelector('button').focus();
   m.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { closePlugMenu(); pick(b.dataset.pick); } });
 }
@@ -276,7 +282,7 @@ function togglePlugMenu(btn) {
   if ($('#plugMenu')) { closePlugMenu(); return; }
   popMenu(btn, 'Plugins', PLUGIN_ORDER.map((id) => ({ id, ...PLUGINS[id] })), addPlugin);
 }
-addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]')) closePlugMenu(); }, true);
+addEventListener('pointerdown', (e) => { if ($('#plugMenu') && !e.target.closest('#plugMenu, #bAddPlug, [data-fxadd]') && !menuBtn?.el.contains(e.target)) closePlugMenu(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#plugMenu')) { e.stopPropagation(); closePlugMenu(); } }, true);
 
 function initPiano() {

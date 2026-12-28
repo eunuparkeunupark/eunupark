@@ -3,6 +3,8 @@
  * 뉴스 수집·영상 검색·AI 요약을 서버가 한 번에 처리하고 캐싱해서 반환한다.
  */
 
+import { authHeader } from './authHeader.js'
+
 const WHY_API_PATH = '/api/why'
 
 export async function fetchWhyAnalysis(
@@ -25,7 +27,7 @@ export async function fetchWhyAnalysis(
     params.set('related', relatedQueries.slice(0, 6).join('|'))
   }
 
-  const response = await fetch(`${WHY_API_PATH}?${params.toString()}`)
+  const response = await fetch(`${WHY_API_PATH}?${params.toString()}`, { headers: await authHeader() })
   const data = await response.json().catch(() => ({}))
 
   if (!response.ok) {

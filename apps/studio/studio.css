@@ -4,7 +4,8 @@
 .st-tabs a{font:600 13px/1 Inter,"Asta Sans",system-ui,sans-serif;color:inherit;opacity:.62;text-decoration:none;padding:7px 10px;border-radius:7px;white-space:nowrap}
 .st-tabs a:hover{opacity:1;background:rgba(128,128,128,.14)}
 .st-tabs a[aria-current]{opacity:1;background:rgba(128,128,128,.2)}
-@media (max-width:560px){.st-tabs{margin-left:6px;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.st-tabs::-webkit-scrollbar{display:none}.st-tabs a{padding:6px 6px;font-size:12px}}
+@media (max-width:560px){.st-tabs{margin-left:6px;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.st-tabs::-webkit-scrollbar{display:none}.st-tabs a{padding:6px 6px;font-size:12px}
+  .w-header:has(.st-tabs){grid-template-columns:minmax(0,1fr) 0 auto;gap:4px} /* 빈 가운데·오른쪽 칸이 탭 자리를 먹지 않게 */}
 
 /* Home screens: one look for the Studio home and every tool home (taken from Design). Class prefix sh- so it never meets a tool's own classes. */
 .sh-shelf{max-width:1120px;width:100%;margin:0 auto;padding-block:40px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));box-sizing:border-box}
@@ -29,6 +30,10 @@
 .sh-ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:color-mix(in srgb,var(--c,#888) 10%,#fff);color:color-mix(in srgb,var(--c,#888) 80%,#000);font-variant-numeric:tabular-nums}
 .sh-ph b{font-size:22px;font-weight:700}.sh-ph span{font-size:12px;opacity:.75}
 .sh-ph .fr{border:2px solid currentColor;border-radius:4px;opacity:.35;display:grid;place-items:center}
+.sh-th.vid{position:relative}
+.sh-th.vid:has(img){background:#000}
+.sh-th.vid img,.sh-play{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.sh-len{position:absolute;right:6px;bottom:6px;z-index:1;pointer-events:none;background:rgba(0,0,0,.68);color:#fff;font:600 10.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:3px 5px;border-radius:4px}
 .sh-nm{font-size:13px;font-weight:600;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:192px}
 .sh-dt{font-size:10.5px;font-variant-numeric:tabular-nums;font-weight:500;color:#50545c}
 .sh-badge{position:absolute;left:8px;top:8px;width:26px;height:26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
@@ -41,3 +46,29 @@
 .sh-empty{color:#50545c;font-size:14px}
 .sh-note{font-size:12px;color:#50545c;margin-top:28px}
 @media (max-width:560px){.sh-row{gap:14px}.sh-old,.sh-th{width:calc(50vw - 23px)}.sh-nm{max-width:calc(50vw - 23px)}}
+
+
+/* Editor bar of Video, Music and Photo: the same bar as Design and House (title row + tool row, panel switches at the top right). Scoped to .st-bar so Design and House keep their own. */
+.st-bar{flex:none;background:#fff;box-shadow:var(--w-sh-1);position:relative;z-index:6;padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));user-select:none}
+.st-bar .title-row{display:flex;align-items:center;gap:6px;padding-top:6px}
+.st-bar .st-name{font-size:22px;font-weight:700;border:1px solid transparent;border-radius:6px;padding:2px 6px;background:transparent;min-width:0;width:min(520px,60vw);text-overflow:ellipsis;outline-offset:-1px}
+.st-bar .st-name:hover{border-color:var(--w-border)}
+.st-bar .st-name:focus{border-color:var(--fg);outline:none}
+.st-bar .save-state{font-size:12px;color:#50545c;white-space:nowrap;margin-left:auto;padding-right:6px}
+.st-bar .st-panels{display:flex;align-items:center;gap:2px;flex:none}
+.st-bar .toolbar{display:flex;align-items:center;gap:2px;height:44px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.st-bar .tb{height:32px;min-width:32px;padding:0 6px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:#50545c;flex:none;font-size:13px;white-space:nowrap;--ic-bg:#fff}
+.st-bar .tb:hover{background:#f2f2ef;--ic-bg:#f2f2ef}
+.st-bar .tb.on{background:#e9e9e5;color:var(--fg);--ic-bg:#e9e9e5}
+.st-bar .tb:disabled{opacity:.35;cursor:default;background:none}
+.st-bar .tb svg.i{width:20px;height:20px}
+.st-bar .tb svg.i,.st-bar .tb svg.i *{stroke-width:1.8!important}
+.st-bar .tb .caret{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor}
+.st-bar .tb.prog{background:linear-gradient(to top,color-mix(in srgb,var(--w-app) 38%,#fff) var(--p),#f2f2ef var(--p));cursor:progress;color:var(--fg)}
+.st-bar .sep{width:1px;height:24px;background:#e4e4df;margin:0 6px;flex:none}
+.st-bar .grow{flex:1 0 8px}
+.st-bar .grp{display:contents}
+.st-bar .grp[inert]>*{opacity:.35} /* its panel is off, so the tools have nothing to act on */
+.st-bar .ed-time{font-size:13px;font-weight:600;color:#50545c;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 6px;flex:none}
+@media (max-width:820px){.st-bar .title-row{padding-top:4px}.st-bar .st-name{font-size:18px;flex:1 1 0;width:auto}}
+@media (max-width:560px){.st-bar .save-state{display:none}}

@@ -297,8 +297,9 @@ html,body{touch-action:none;overscroll-behavior:none}
 <div id="modal" hidden></div>
 
 <script src="../shared/config.js"></script>
+<script src="../shared/peer-clean.js"></script>
 <script src="../shared/whygames.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../vendor/peerjs-1.5.4.min.js"></script>
 <script>
 // ===== Low-poly boxer rig (auto-skinned from the "Boxer Low Poly 3D Model XD" STL) =====
 function makeRigKit(THREE, b64, meta){
@@ -1420,7 +1421,7 @@ $('bFull').onclick=toggleFS;document.addEventListener('fullscreenchange',refresh
 /* ================= PARTY (lobby + 1v1 PvP over WebRTC) ================= */
 // transport: PeerJS (free cloud broker, browser-to-browser). ?netmock=1 uses BroadcastChannel between tabs for testing.
 function wrapConn(c){const o={send:d=>c.send(d),close:()=>{try{c.close()}catch(e){}},onmessage:null,onclose:null,onopen:null};
-  c.on('data',d=>o.onmessage&&o.onmessage(d));c.on('close',()=>o.onclose&&o.onclose());c.on('error',()=>o.onclose&&o.onclose());
+  c.on('data',d=>o.onmessage&&o.onmessage(WhyClean(d)));c.on('close',()=>o.onclose&&o.onclose());c.on('error',()=>o.onclose&&o.onclose());
   c.on('open',()=>o.onopen&&o.onopen());if(c.open)setTimeout(()=>o.onopen&&o.onopen(),0);return o}
 function mockConn(bc,id,peerId){const o={send:d=>bc.postMessage({t:'d',to:peerId,from:id,d}),close:()=>bc.postMessage({t:'x',to:peerId,from:id}),onmessage:null,onclose:null,onopen:null};
   bc.addEventListener('message',e=>{const m=e.data;if(m.to!==id||m.from!==peerId)return;if(m.t==='d'&&o.onmessage)o.onmessage(m.d);if(m.t==='x'&&o.onclose)o.onclose()});return o}

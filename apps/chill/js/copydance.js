@@ -2,6 +2,7 @@
 // 녹화한 영상을 DataChannel 조각('cdc')으로 모두에게, 무대 패널 안 영상(보기·카운트다운·녹화·처음부터 다시 보기·원본 vs 마지막),
 // 원본 음악, AI 점수(호스트 브라우저가 MediaPipe Pose 로 원본과 마지막 사람 춤의 팔다리 방향을 비교, 100점 만점).
 // 춤 추가: data/dances/<id>.mp4 를 넣고 list.json 에 { "id", "name", "dur"(초, 20 까지 씀) } 한 줄.
+import { makePose } from './facecore.js';
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const base = new URL('../data/dances/', import.meta.url).href;
 export const danceURL = (id) => `${base}${encodeURIComponent(id)}.mp4`;
@@ -81,18 +82,8 @@ async function record(stream, ms) {
 }
 
 // ── AI 점수: MediaPipe Pose(처음 쓸 때 CDN 에서) ──
-const VER = '1.3.0';
-const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
-const M_POSE = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
 let lmP = null;
-function landmarker() {
-  return (lmP ||= (async () => {
-    const V = await import(`${CDN}/vision_bundle.mjs`);
-    const fs = await V.FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-    const make = (delegate) => V.PoseLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: M_POSE, delegate }, runningMode: 'IMAGE', numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4 });
-    try { return await make('GPU'); } catch { return await make('CPU'); }
-  })().catch((e) => { lmP = null; throw e; }));
-}
+const landmarker = () => (lmP ||= makePose('IMAGE').catch((e) => { lmP = null; throw e; }));
 // 팔·다리 8개 + 어깨선·몸통 2개: 2D 방향(단위 벡터). 보이지 않는 마디는 null
 const LIMBS = [[11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28], [11, 12], [11, 23], [12, 24]];
 const MIRROR = { 11: 12, 12: 11, 13: 14, 14: 13, 15: 16, 16: 15, 23: 24, 24: 23, 25: 26, 26: 25, 27: 28, 28: 27 };

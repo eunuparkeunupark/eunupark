@@ -1,5 +1,5 @@
 // TBH: tbh.eunupark.com/user/<handle>. 누구나 익명으로 의견 카드를 줄에 매달고, 주인만 프로필을 고치고 답글·지우기를 한다.
-import { createFab, mountProfile } from '/wae/wae-shell.js';
+import { createFab, createFsButton, mountProfile } from '/wae/wae-shell.js';
 import { fireStore, localStore } from './store.js';
 import { shrink, IMG_RE } from './image.js';
 
@@ -54,11 +54,12 @@ let who = null; // 아바타를 그려 둔 사람
 function setSession(v) {
   if (v === undefined) return; // 인증 서버 장애: 지금 상태 그대로
   const key = v ? v.user.uid || 'me' : '';
-  if (v && key !== who) mountProfile($('account'), { user: v.user, onSignOut: async () => { try { await store.logout(); } catch {} location.reload(); } });
+  if (v && key !== who) mountProfile($('account'), { user: v.user, fullscreen: false, onSignOut: async () => { try { await store.logout(); } catch {} location.reload(); } });
   who = key; owner = !!v?.mine;
   $('login').hidden = !!v; $('account').hidden = !v; $('edit').hidden = !owner;
   if (!owner && editing) setEditing(false); if (viewId) paintView();
 }
+{ const fs = createFsButton(); if (fs) $('login').before(fs.el); } // 로그인·프로필 버튼 바로 왼쪽
 $('login').onclick = () => store.login(location.origin + location.pathname);
 
 $('edit').onclick = () => setEditing(true);

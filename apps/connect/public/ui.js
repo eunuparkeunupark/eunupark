@@ -20,6 +20,8 @@ export function h(tag, props = {}, ...children) {
 }
 
 export const ICONS = {
+  lists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 6.5h5M16 10.5h5M17.5 14.5h3.5"/></svg>',
+  family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="5" r="2.2"/><circle cx="12" cy="19" r="2.2"/><path d="M8.2 5h7.6M12 5v6M12 11v5.8"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',
   eye: '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.4 9 1 12c1.4 3 5.5 7 11 7s9.6-4 11-7c-1.4-3-5.5-7-11-7Zm0 11.2a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm0-6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.6 2 11c0 2.3 1.2 4.4 3.2 5.8-.2 1.6-.9 3-1.8 4 2.4-.3 4.3-1.2 5.6-2.2.9.2 1.9.4 3 .4 5.5 0 10-3.6 10-8s-4.5-8-10-8Z"/></svg>',
@@ -114,4 +116,30 @@ export function toast(msg) {
   t.classList.add('show');
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/** 함께 보낸 시간(초) → '2d 21h' · '3h 20m' · '12m' · '<1m' */
+export function fmtSpent(secs) {
+  const s = Math.max(0, Math.round(secs || 0));
+  const d = Math.floor(s / 86400); const hh = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60);
+  if (d) return hh ? `${d}d ${hh}h` : `${d}d`;
+  if (hh) return m ? `${hh}h ${m}m` : `${hh}h`;
+  return m ? `${m}m` : '<1m';
+}
+/** 친분 단계(함께 보낸 시간) */
+export const LEVELS = [[50 * 3600, 'Best'], [10 * 3600, 'Close'], [3600, 'Friend'], [0, 'Acquaintance']];
+export const levelOf = (secs) => LEVELS.find(([min]) => secs >= min)[1];
+/** 시각 → '5:30 PM' */
+export const fmtClock = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+/** 켬/끔 스위치(디자인의 Public 토글). onChange(on) 이 실패하면 되돌린다. */
+export function switchEl(label, on, onChange) {
+  const btn = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(!!on) }, h('i'));
+  btn.addEventListener('click', async () => {
+    const next = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(next)); btn.disabled = true;
+    try { if ((await onChange(next)) === false) btn.setAttribute('aria-checked', String(!next)); } catch (e) { btn.setAttribute('aria-checked', String(!next)); toast(e.message); }
+    btn.disabled = false;
+  });
+  return h('label', { class: 'switch-row' }, h('span', {}, label), btn);
 }

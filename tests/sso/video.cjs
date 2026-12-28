@@ -19,7 +19,10 @@ const FAKE = {
     export const getFirestore=()=>({});
     export const collection=(d,...p)=>({path:p.join('/')});
     export const doc=(c,id)=>({path:c.path+'/'+id,id});
-    export const getDocs=async(c)=>{st().reads.push('list:'+c.path);return{docs:[]}};
+    const T1={name:'Title',w:1080,h:1920,duration:2,updated:7,data:JSON.stringify({fps:30,bg:'#ff0000',tracks:[{id:'t1',name:'V',color:'#ea9999',kind:'video'}],clips:[{id:'c1',track:'t1',kind:'text',start:0,dur:2,in:0,name:'Hi',props:{text:'Hi',x:540,y:960,scale:100,opacity:100,size:200,color:'#ffffff'}}],markers:[],transitions:[],range:null})};
+    const DB={'video_users/u1/projects/txt1':T1};
+    export const getDocs=async(c)=>{st().reads.push('list:'+c.path);return{docs:[{id:'txt1',data:()=>T1}]}};
+    export const runTransaction=async(d,f)=>f({get:async r=>({exists:()=>!!DB[r.path],data:()=>DB[r.path]}),update:(r,d)=>{const x=JSON.parse(d.data);st().writes.push('thumb:'+r.path+'|'+Object.keys(d)+'|'+x.clips.length+'|'+x.thumbAt+'|'+x.thumb.slice(0,23))}});
     export const getDoc=async(r)=>{st().reads.push(r.path);return{exists:()=>false,data:()=>undefined}};
     export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};
     export const deleteDoc=async(r)=>{st().writes.push('delete:'+r.path)};`,
@@ -63,10 +66,15 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
       fb.calls.includes('customToken:CT') && ini === '박' && !(await gateShown(page)) && title === 'Video · EP Studio' && logo === 'Studio' && !errors.length, { calls: fb.calls, ini, title, logo, errors });
     rec('E1b 프로젝트 목록은 video_users/u1/projects 에서 읽고, 로그인 전 프로젝트는 계정으로 올림(타임라인은 JSON data), Record 에 보임',
       fb.reads.includes('list:video_users/u1/projects') && fb.writes.includes('set:video_users/u1/projects/loc1|data,duration,h,name,updated,w') && rec1.includes('loc1'), { reads: fb.reads, writes: fb.writes, rec1 });
+    await page.waitForSelector('.sh-old[data-id="txt1"] img', { timeout: 15000 }).catch(() => {});
+    const th = await page.evaluate(() => ({ w: window.__fb.writes.filter((x) => x.startsWith('thumb:')), len: document.querySelector('.sh-old[data-id="txt1"] .sh-len')?.textContent }));
+    rec('E1f 홈 카드: 첫 화면 썸네일을 계정 프로젝트의 data 에만 덧붙이고(클립은 그대로) 길이를 보여 줌', th.w.join() === 'thumb:video_users/u1/projects/txt1|data|1|7|data:image/jpeg;base64,' && th.len === '0:02', th);
     await page.click('#newRow [data-new="1"]'); await page.waitForTimeout(800);
     const fb2 = await page.evaluate(() => window.__fb);
     const ed = await page.evaluate(() => !document.querySelector('#editor').hidden && location.hash.startsWith('#/p/'));
     rec('E1c New 1920×1080 → 계정에 새 프로젝트 저장 후 편집기 열림', ed && fb2.writes.some((w) => /^set:video_users\/u1\/projects\/(?!loc1)/.test(w)), { ed, writes: fb2.writes });
+    const bar = await require('./ui.cjs').studioBar(page, ['files', 'preview', 'props', 'timeline'], 'video_users');
+    rec('E1d 편집기 위 막대 → 이름을 고치면 계정에 저장되고 저장 상태가 Saved, 오른쪽 위 스위치가 패널을 하나씩 켜고 끔', bar.ok && !errors.length, { bar, errors });
     await page.goto(base + '/'); await page.waitForTimeout(2500);
     await signOut(page); await page.waitForTimeout(1500);
     rec('E2 로그아웃 → POST /api/logout 후 로그인 화면', reqs.includes('POST /api/logout') && await gateShown(page), { reqs }); await ctx.close(); }

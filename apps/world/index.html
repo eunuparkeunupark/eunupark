@@ -26,7 +26,7 @@
     window.__load?.hide?.();
     const d = document.createElement('div');
     d.id = 'iab';
-    d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
     const how = ios ? '열리지 않으면 오른쪽 위 ··· 를 누르고 <b>외부 브라우저에서 열기</b>를 고르세요.' : '열리지 않으면 오른쪽 위 ⋮ 를 누르고 <b>다른 브라우저로 열기</b>를 고르세요.';
     d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
       <div style="font:900 22px Montserrat,Inter,sans-serif;letter-spacing:.02em">EP WORLD</div>
@@ -132,6 +132,7 @@
 <link rel="modulepreload" href="./js/books.js">
 <link rel="modulepreload" href="./js/fruit.js">
 <link rel="modulepreload" href="./js/lookui.js">
+<link rel="modulepreload" href="./wae/wae-peer.js">
 <link rel="modulepreload" href="./js/net.js">
 <link rel="modulepreload" href="./js/lobby.js">
 <link rel="modulepreload" href="./js/settings.js">
@@ -172,6 +173,7 @@
 <link rel="modulepreload" href="./js/signals.js">
 <link rel="modulepreload" href="./js/store-fire.js">
 <link rel="modulepreload" href="./wae/wae-lang.js">
+<link rel="modulepreload" href="./wae/wae-fullscreen.js">
 <link rel="modulepreload" href="./wae/wae-shell.js">
 <!-- modulepreload:end -->
 <style>
@@ -182,7 +184,7 @@
 html,body{margin:0;height:100%;touch-action:manipulation;overflow:hidden;background:#9fc5e8;font-family:var(--w-font);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;cursor:pointer}
 #c{position:fixed;inset:0;width:100vw;height:100dvh;display:block;touch-action:none;outline:none}
-.top{position:fixed;left:0;right:0;top:0;height:var(--w-header-h);padding:calc(env(safe-area-inset-top,0px)) 20px 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
+.top{position:fixed;left:0;right:0;top:0;height:var(--w-header-h);padding:calc(env(safe-area-inset-top,0px)) var(--w-gutter) 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;z-index:5}
 .top>*{pointer-events:auto}
 .top .w-logo{filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
 #offline{position:fixed;left:84px;top:calc(var(--w-header-h) + env(safe-area-inset-top,0px) + 17px);padding:6px 11px;border-radius:10px;background:rgba(22,24,29,.55);color:#fff;font-size:12px;font-weight:700;z-index:5;pointer-events:none}
@@ -199,8 +201,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 html.lobby #people::before{content:"Online " attr(data-n);display:block;font-size:12px;font-weight:600;opacity:.85;margin-bottom:2px}
 #people.open .list{max-height:calc(28px * 8);overflow-y:auto;overscroll-behavior:contain}
 #people.open .more{display:none}
-.tr{display:flex;align-items:center;gap:10px;pointer-events:auto}
-.tbtn{width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--w-border-strong);background:#fff;color:#16181d;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;box-shadow:var(--sh)}
+.tr{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.tbtn{width:36px;height:36px;padding:0;border-radius:50%;border:0;box-shadow:var(--w-sh-1);background:#fff;color:#16181d;display:grid;place-items:center;cursor:pointer;flex:none;box-sizing:border-box;}
 .tbtn[hidden]{display:none}
 .tbtn:active{transform:scale(.95)}
 .tbtn svg{width:18px;height:18px}
@@ -419,39 +421,47 @@ html.lobby #chat,html.lobby #touch,html.lobby #hint,html.lobby #tags,html.lobby 
 .lb-title span{display:inline-flex;align-items:center;height:1.5em}
 .lb-title .lt-ep{background:#000;padding:0 calc(var(--tip) + .4em) 0 calc(var(--tip) + .28em);clip-path:polygon(var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%,0 50%)}
 .lb-title .lt-w{background:#6AA84F;margin-left:auto;margin-top:.12em;padding:0 calc(var(--tip) + .42em) 0 calc(var(--tip) + .3em);clip-path:polygon(0 50%,var(--tip) 0,100% 0,calc(100% - var(--tip)) 50%,100% 100%,var(--tip) 100%)}
-.lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:4px 4px 4px #000;font-size:clamp(22px,3.7vh,40px)}
+.lb-name{position:absolute;left:50%;top:31.8vh;transform:translateX(-50%);width:min(491px,86vw);height:clamp(58px,8.9vh,96px);display:flex;align-items:center;gap:12px;padding:0 28px;background:#fff;border-radius:22px;box-shadow:var(--w-sh-2);font-size:clamp(22px,3.7vh,40px)}
 .lb-name b{font-weight:800;white-space:nowrap}
+/* 2D / 3D 스위치: 3D 로비(여기)와 2D 로비(light/index.html)가 같은 모양. 누르면 다른 쪽 페이지로 간다 */
+.lb-dim{position:absolute;left:50%;top:calc(31.8vh + clamp(58px,8.9vh,96px) + 16px);transform:translateX(-50%);display:flex;padding:4px;border-radius:999px;background:#fff;box-shadow:var(--w-sh-2);font:800 clamp(15px,2vh,20px)/1 Inter,sans-serif}
+.lb-dim>*{min-width:3.6em;height:2.1em;display:grid;place-items:center;border-radius:999px;color:#999;text-decoration:none}
+.lb-dim .on{background:#16181d;color:#fff}
+.lb-dim a:hover{color:#000}
+/* 가로 화면: 이름 칸 아래는 캐릭터 머리 자리라 이름 칸 오른쪽 옆에 둔다 */
+@media (orientation:landscape) and (min-width:800px){.lb-dim{left:calc(50% + min(245.5px,43vw) + 18px);top:calc(31.8vh + clamp(58px,8.9vh,96px) / 2);transform:translateY(-50%)}}
 .lb-name input::placeholder{color:#a8a8a8;font-weight:600}
 .lb-name input.need{animation:lbNeed .38s}.lb-name input.need::placeholder{color:#e5484d}
 @keyframes lbNeed{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .lb-name input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-weight:600;color:#000;-webkit-user-select:text;user-select:text}
 .lb-acts{position:absolute;left:0;right:0;bottom:8vh;display:flex;justify-content:center;gap:22px}
-.lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:4px 4px 4px #000;transition:transform .08s}
-.lb-btn:active{transform:translate(3px,3px);box-shadow:1px 1px 2px #000}
-.lb-btn.go{background:#6AA84F;color:#fff}
-#lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-acts{display:none}
+.lb-btn{border:0;background:#fff;color:#000;border-radius:20px;padding:0 34px;height:clamp(52px,7.2vh,78px);font:800 clamp(18px,2.6vh,28px) Inter,"Asta Sans",sans-serif;box-shadow:var(--w-sh-2);transition:transform .08s}
+.lb-btn:active{transform:scale(.97)}
+.lb-btn.go{background:#16181d;color:#fff;box-shadow:var(--w-soft-2)}
+#lobby.editing .lb-title,#lobby.editing .lb-name,#lobby.editing .lb-dim,#lobby.editing .lb-acts{display:none}
 #lbEditor{position:absolute;inset:0;pointer-events:none}
 #lbEditor>*{pointer-events:auto}
-#lbBack{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + 18px);width:56px;height:56px;border-radius:16px;border:0;background:#fff;box-shadow:4px 4px 4px #000;font:800 26px Inter,sans-serif}
-#lbReset{position:absolute;right:calc(4vw + min(46vw,760px) + 18px);top:calc(var(--w-header-h) + 18px);height:56px;padding:0 20px;border-radius:16px;border:0;background:#fff;box-shadow:4px 4px 4px #000;font:800 18px Inter,'Asta Sans',sans-serif;cursor:pointer}
-#lbReset:active{transform:translate(2px,2px);box-shadow:2px 2px 3px #000}
+#lbBack{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));top:calc(var(--w-header-h) + 18px);width:56px;height:56px;border-radius:16px;border:0;background:#fff;box-shadow:var(--w-sh-2);font:800 26px Inter,sans-serif}
+#lbReset{position:absolute;right:calc(4vw + min(46vw,760px) + 18px);top:calc(var(--w-header-h) + 18px);height:56px;padding:0 20px;border-radius:16px;border:0;background:#fff;box-shadow:var(--w-sh-2);font:800 18px Inter,'Asta Sans',sans-serif;cursor:pointer}
+#lbReset:active{transform:scale(.97)}
 .lk-panel{position:absolute;right:4vw;top:calc(var(--w-header-h) + 12px);bottom:5vh;width:min(46vw,760px);overflow:auto;padding:6px 10px 20px 6px}
 .lk-tabs{display:flex;gap:10px;margin-bottom:18px}
-.lk-tab{white-space:nowrap;border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000}
+.lk-tab{white-space:nowrap;border:0;background:#fff;border-radius:14px;padding:10px 18px;font-weight:800;font-size:16px;box-shadow:var(--w-sh-2)}
 .lk-tab.on{background:#000;color:#fff}
 .lk-sec{margin-bottom:22px}
 .lk-sec h3{margin:0 0 14px;font-size:clamp(28px,5vh,52px)}
 .lk-grid{display:grid;gap:14px}.lk-grid.g4{grid-template-columns:repeat(4,1fr)}.lk-grid.g3{grid-template-columns:repeat(3,1fr)}.lk-grid.g2{grid-template-columns:repeat(2,minmax(0,200px))}
-.lk-card{border:3px solid transparent;background:#fff;border-radius:18px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:4px 4px 4px #000;font-weight:800;font-size:14px;min-width:0}
+.lk-card{border:3px solid transparent;background:#fff;border-radius:18px;padding:8px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:var(--w-sh-2);font-weight:800;font-size:14px;min-width:0}
 .lk-card img,.lk-card i{width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .lk-card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.lk-card.on{border-color:#6AA84F;transform:translate(2px,2px);box-shadow:2px 2px 3px #000}
+.lk-card.on{border-color:#16181d}
 .lk-chips{display:flex;flex-wrap:wrap;gap:16px}
-.lk-chip{width:clamp(44px,6vh,64px);aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:3px 3px 3px #000}
+.lk-chip{width:clamp(44px,6vh,64px);aspect-ratio:1;border-radius:50%;border:3px solid #fff;background:var(--c);box-shadow:var(--w-sh-2)}
 .lk-chip.on{outline:4px solid #000;outline-offset:2px}
 @media (orientation:portrait){
   .lb-title{top:calc(var(--w-header-h) + 3vh);font-size:clamp(24px,7vw,44px)}
   .lb-name{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px)}
+  .lb-dim{top:calc(var(--w-header-h) + 3vh + 3.3 * clamp(24px,7vw,44px) + 18px + clamp(58px,8.9vh,96px) + 14px)}
   .lk-panel{left:3vw;right:3vw;width:auto;top:47vh;bottom:2vh}
   #lbReset{right:calc(24px + env(safe-area-inset-right,0px))}
   .lk-grid.g4{grid-template-columns:repeat(4,1fr);gap:8px}.lk-card{font-size:11px;border-radius:12px}
@@ -482,7 +492,7 @@ html.notags #tags{display:none}
 .cc-knob{position:absolute;top:-3px;width:68px;height:46px;border-radius:23px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:25px;font-weight:800;color:#0f5499}
 html.lobby #cc{display:none!important}
 #settings{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-family:Inter,"Asta Sans",system-ui,sans-serif}
-#settings .sp{width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:22px;box-shadow:6px 6px 0 #000;padding:22px 26px 20px;color:#111}
+#settings .sp{width:min(560px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:22px;box-shadow:var(--w-sh-2);padding:22px 26px 20px;color:#111}
 #settings h2{margin:0 0 14px;font-size:30px}
 #settings h4{margin:16px 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#777}
 #settings .row{display:flex;align-items:center;gap:12px;min-height:38px;font-size:15px;font-weight:600}
@@ -496,7 +506,7 @@ html.lobby #cc{display:none!important}
 #settings .gfx button.on{background:#111;color:#fff}
 #settings .gfx-note{margin:-4px 0 6px;text-align:right;font-size:12px;color:#888}
 #settings .btns{display:flex;gap:12px;margin-top:20px}
-#settings .btns button{flex:1;height:48px;border-radius:14px;border:0;font-weight:800;font-size:16px;box-shadow:3px 3px 3px #000;background:#f1f1f1}
+#settings .btns button{flex:1;height:48px;border-radius:14px;border:0;font-weight:800;font-size:16px;box-shadow:var(--w-sh-2);background:#f1f1f1}
 #settings .btns .go{background:#6AA84F;color:#fff}
 /* 채팅 말풍선(js/bubbles.js): s0 머리 오른쪽 위, s1 왼쪽 아래, 꼬리는 머리 쪽 */
 #bubbles{position:fixed;left:0;top:0;pointer-events:none;z-index:2}
@@ -679,10 +689,12 @@ html.lobby:has(#lobby.editing) #people{display:none}
   .lk-sec{margin-bottom:12px}
   .lk-sec h3{font-size:20px;margin-bottom:8px}
   .lk-grid{gap:8px}.lk-grid.g4{grid-template-columns:repeat(6,1fr)}.lk-grid.g3{grid-template-columns:repeat(5,1fr)}
-  .lk-card{font-size:10px;border-radius:10px;padding:4px 3px 5px;box-shadow:2px 2px 3px #000}
+  .lk-card{font-size:10px;border-radius:10px;padding:4px 3px 5px;box-shadow:var(--w-sh-2)}
   .lk-chip{width:36px}
   .lb-title{top:3vh;font-size:clamp(20px,8vh,44px)}
   .lb-name{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 10px);height:50px;font-size:20px}
+  .lb-dim{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 70px)}
+  @media (min-width:800px){.lb-dim{top:calc(3vh + 3.3 * clamp(20px,8vh,44px) + 35px)}}
   .lb-acts{bottom:5vh}
   .lb-btn{height:46px;font-size:17px}
   #settings .sp{max-height:94vh;padding:14px 20px}
@@ -720,6 +732,9 @@ html.lobby:has(#lobby.editing) #people{display:none}
 .ld-txt span:nth-child(3){animation-delay:.4s}
 @keyframes ldDot{0%,20%{opacity:.15}40%,100%{opacity:1}}
 </style>
+<!-- Vercel Web Analytics (방문자·페이지뷰, 대시보드 Analytics 탭). 프로젝트에서 Web Analytics 를 켜야 /_vercel/insights 가 생김 -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body>
 <!-- 로딩 화면: 페이지가 뜨자마자 보인다. 걷는 캐릭터는 CSS transform 애니메이션이라 맵을 짓느라 JS 가 막혀도 움직인다.
@@ -828,6 +843,7 @@ html.lobby:has(#lobby.editing) #people{display:none}
 <div id="lobby" hidden>
   <div class="lb-title"><span class="lt-ep">EUNUPARK</span><span class="lt-w">WORLD</span></div>
   <label class="lb-name"><input id="lbName" maxlength="16" autocomplete="off" spellcheck="false" placeholder="이름 입력"></label>
+  <nav class="lb-dim" aria-label="2D / 3D"><a href="light/" id="lb2D">2D</a><span class="on" aria-current="page">3D</span></nav>
   <div class="lb-acts"><button type="button" class="lb-btn" id="lbEdit">캐릭터 수정</button><button type="button" class="lb-btn go" id="lbGo">입장</button></div>
   <div id="lbEditor" hidden><button type="button" id="lbBack" aria-label="Back">←</button><button type="button" id="lbReset">초기화</button><div class="lk-panel"></div></div>
 </div>
@@ -872,7 +888,7 @@ const gate = createGate({ name: 'World', onLogin: () => { if (sso) sso.goLogin(l
 function offline() {
   gate.hide(); window.__load?.hide?.();
   const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#fafafa;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
+  d.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5f5f5;font-family:Inter,"Asta Sans",system-ui,sans-serif;color:#000';
   d.innerHTML = `<div style="max-width:340px;width:100%;background:#fff;border-radius:20px;box-shadow:0 8px 30px rgba(0,0,0,.08);padding:26px 22px;text-align:center">
     <div style="font:900 22px Montserrat,Inter,sans-serif">EP WORLD</div>
     <p style="margin:14px 0 18px;font-size:15px;line-height:1.55">서버에 연결하지 못했어요.<br>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
@@ -886,7 +902,7 @@ async function startLocal() {
   let uid = sessionStorage.getItem('epworld:uid');
   if (!uid) { uid = 'g' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('epworld:uid', uid); }
   const name = q.get('name') || 'Guest ' + uid.slice(1, 5).toUpperCase();
-  mountProfile(document.getElementById('account'), { user: { name }, onSignOut: () => location.reload() });
+  mountProfile(document.getElementById('account'), { user: { name }, fullscreen: false, onSignOut: () => location.reload() });
   start(localStore({ uid, name, handle: handleOf(null, name), photo: '' }));
 }
 
@@ -918,6 +934,7 @@ async function boot(cfg) {
   const acct = document.getElementById('account');
   acct.classList.toggle('guest', guest);
   mountProfile(acct, {
+    fullscreen: false, // 위 줄에 #fs 가 이미 있음
     user: { name: me.name, picture: me.photo },
     // 손님: 메뉴 맨 위 Sign in(계정으로 들어오기), Sign out 은 숨김(CSS #account.guest)
     items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],

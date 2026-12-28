@@ -1,7 +1,7 @@
 // SSO 브라우저 테스트 실행기. 앱마다 정적 서버를 띄우고(실제 도메인은 --host-resolver-rules 로 흉내),
 // auth.eunupark.com / Firebase API 는 각 테스트가 가짜 응답한다. 하나라도 FAIL 이면 종료 코드 1.
-//   node tests/sso/run.cjs            # 전체 (hot/home/study 는 먼저 npm run build 필요)
-//   node tests/sso/run.cjs memo home  # 일부만
+//   node tests/sso/run.cjs            # 전체 (hot/pin/study 는 먼저 npm run build 필요)
+//   node tests/sso/run.cjs memo pin  # 일부만
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -13,7 +13,7 @@ const APPS = {
   hot: { port: 8766, dir: 'apps/hot/dist', build: true },
   study: { port: 8768, dir: 'apps/study/dist', build: true },
   invest: { port: 8769, dir: 'apps/invest/public' },
-  home: { port: 8770, dir: 'apps/home/dist', build: true },
+  pin: { port: 8770, dir: 'apps/pin/dist', build: true },
   connect: { port: 8771, dir: 'apps/connect/public' },
   games: { port: 8772, dir: 'apps/games' },
   studio: { port: 8773, dir: 'apps/studio' },
@@ -23,9 +23,9 @@ const APPS = {
   imageedit: { port: 8777, dir: 'apps/studio' },
   fitness: { port: 8778, dir: 'apps/fitness' },
   group: { port: 8779, dir: 'apps/group' },
-  services: { port: 8780, dir: 'apps/services' },
+  home: { port: 8780, dir: 'apps/home' },
   world: { port: 8782, dir: 'apps/world' },
-  lightworld: { port: 8783, dir: 'apps/lightworld' },
+  lightworld: { port: 8783, dir: 'apps/world' }, // EP World 2D(/light/)
   chill: { port: 8784, dir: 'apps/chill' },
   tbh: { port: 8785, dir: 'apps/tbh' },
 };
@@ -48,8 +48,8 @@ function serve(dir, port) {
   return new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(server)));
 }
 
-// world 는 3D 장면(잔디 수십만 개)이 무거워 CI 러너에서 3분을 넘긴다
-const LIMIT = { world: 420000 };
+// world(3D 장면)·studio(House 3D)는 무거워 CI 러너에서 3분을 넘긴다
+const LIMIT = { world: 420000, studio: 420000 };
 
 function run(file) {
   return new Promise((ok) => {

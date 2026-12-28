@@ -9,6 +9,7 @@ module.exports = async (req, res) => {
     res.status(r.status).json(r.body);
   } catch (e) {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(500).json({ error: `internal: ${e && e.message}` });
+    console.error('[quote]', e && e.message);
+    res.status(500).json({ error: 'internal' });
   }
 };

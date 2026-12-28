@@ -1,0 +1,26 @@
+rules_version = '2';
+// 게시하는 Storage 규칙은 이 파일 하나뿐(프로젝트 whyhot-60910 전체에 적용). 자동으로 게시되지 않는다: Firebase 콘솔 → Storage → Rules 에 붙여 넣고 Publish.
+// 여기 없는 경로는 아무도 못 쓴다. 바꾸면 firebase/test/storage.test.js 에 시나리오를 더한다.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 계정이 있는 회원(손님·익명·정지 제외), firestore.rules 의 member() 와 같다
+    function member() {
+      return request.auth != null
+        && request.auth.token.get('blocked', 0) < request.time.toMillis()
+        && request.auth.token.get('guest', false) != true
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
+    }
+    // 관리자(firestore.rules 의 waeAdmin 과 같은 이메일). apps/studio/api/cloud.js 의 ALLOWED_EMAILS 를 늘리면 여기도 고친다.
+    function admin() {
+      return member()
+        && ((request.auth.token.get('sso_email_verified', false) == true && request.auth.token.get('sso_email', '') in ['tcoaep@gmail.com'])
+          || (request.auth.token.get('email_verified', false) == true && request.auth.token.get('email', '') in ['tcoaep@gmail.com']));
+    }
+    // EP Music 의 Cloud = 회원 모두에게 주는 공식 소리. 듣는 것은 회원 누구나, 올리고 지우는 것은 관리자만. 조각은 4MB, 목록은 그보다 작다.
+    match /music/{file=**} {
+      allow read: if member();
+      allow create, update: if admin() && request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if admin();
+    }
+  }
+}

@@ -16,6 +16,7 @@ function applyLayout() {
   const narrow = innerWidth < 760;
   LAY = { timeline: UI.timeline, preview: UI.preview, props: UI.props, files: UI.files };
   $$('[data-ui]').forEach((b) => { b.classList.toggle('on', !!UI[b.dataset.ui]); b.setAttribute('aria-pressed', String(!!UI[b.dataset.ui])); });
+  $('#pvBar').inert = !LAY.preview; $('#tlBar').inert = !LAY.timeline; // tools of a panel that is off
   const sides = LAY.files || LAY.props;
   const row = $('#edRow'), tl = $('#tl');
   const showRow = !(LAY.timeline && !LAY.preview && !sides); // 위 칸을 다 끄면 타임라인만
@@ -53,19 +54,21 @@ gutter($('#edRow'), (g, pos) => {
 }, (g) => { const l = g.its[g.i]; if (l.id === 'fp') delete UI.fpW; else delete UI.propsW; applyLayout(); });
 new ResizeObserver(() => { fitPreview(); }).observe($('#pv'));
 new ResizeObserver(() => { renderTimeline(); }).observe($('#tl'));
-// 미리보기 위 도구: 격자·안전 영역, 미리보기 품질
+// 미리보기 도구: 격자·안전 영역, 미리보기 품질, 전체화면. 툴바(#pvBar)에 있고, 전체화면에서는 툴바가 안 보여 화면 위(#pvTools)에 재생과 함께 뜬다
 function renderPvTools() {
   const q = { 1: 'Full', 0.5: '½', 0.25: '¼' }[UI.pq] || 'Full';
   const fs = document.fullscreenElement === $('#pv');
-  $('#pvTools').innerHTML = `<button data-pv="play" title="${playing ? 'Pause' : 'Play'} (Space)" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? IC.pause : IC.play}</button><button data-pv="guides" class="${UI.guides ? 'on' : ''}" title="격자 · 안전 영역" aria-pressed="${!!UI.guides}">${IC.grid}</button><button data-pv="pq" title="미리보기 품질">${q}</button><button data-pv="fs" title="${fs ? 'Exit full screen' : 'Full screen'}" aria-label="${fs ? 'Exit full screen' : 'Full screen'}">${fs ? IC.shrink : IC.expand}</button>`;
+  const T3 = (c) => `<button data-pv="guides" class="${c}${UI.guides ? ' on' : ''}" title="격자 · 안전 영역" aria-label="격자 · 안전 영역" aria-pressed="${!!UI.guides}">${IC.grid}</button><button data-pv="pq" class="${c}" title="미리보기 품질">${q}</button><button data-pv="fs" class="${c}" title="${fs ? 'Exit full screen' : 'Full screen'}" aria-label="${fs ? 'Exit full screen' : 'Full screen'}">${fs ? IC.shrink : IC.expand}</button>`;
+  $('#pvBar').innerHTML = T3('tb');
+  $('#pvTools').innerHTML = `<button data-pv="play" title="${playing ? 'Pause' : 'Play'} (Space)" aria-label="${playing ? 'Pause' : 'Play'}">${playing ? IC.pause : IC.play}</button>${T3('')}`;
 }
 function toggleFullscreen() {
   const el = $('#pv');
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {});
   else if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here.'));
 }
 document.addEventListener('fullscreenchange', () => { if (P) { renderPvTools(); fitPreview(); } });
-$('#pvTools').addEventListener('click', (e) => {
+for (const box of ['#pvBar', '#pvTools']) $(box).addEventListener('click', (e) => {
   const b = e.target.closest('[data-pv]'); if (!b || !P) return;
   if (b.dataset.pv === 'play') { togglePlay(); return; }
   if (b.dataset.pv === 'fs') { toggleFullscreen(); return; }
@@ -520,13 +523,12 @@ function setZoom(v, clientX) {
 const TB = [
   ['select', IC.pointer, 'Select (V)'], ['blade', IC.blade, 'Blade (C)'], '|',
   ['split', IC.split, 'Split at playhead (S)'], ['ripple', IC.ripple, 'Ripple delete (Shift+Del)'], '|',
-  ['undo', IC.undo, `Undo (${MOD}Z)`], ['redo', IC.redo, `Redo (${MOD}Shift+Z)`], '|',
   ['snap', IC.magnet, 'Snap (N)'], ['link', IC.link, `Linked selection (${MOD}L links clips)`], '|',
   ['marker', IC.marker, 'Add marker (M)'], ['in', '<b>I</b>', 'Mark in (I)'], ['out', '<b>O</b>', 'Mark out (O)'],
 ];
 function renderBar() {
-  $('#tlBar').innerHTML = TB.map((b) => b === '|' ? '<i class="sep"></i>' : `<button data-tb="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${b[1]}</button>`).join('') +
-    `<span class="grow"></span><span class="rng-t" id="tlRangeT"></span><button data-tb="zout" title="Zoom out (-)" aria-label="Zoom out">−</button><input type="range" id="tlZoom" min="0" max="1000" aria-label="Zoom"><button data-tb="zin" title="Zoom in (=)" aria-label="Zoom in">+</button>`;
+  $('#tlBar').innerHTML = TB.map((b) => b === '|' ? '<i class="sep"></i>' : `<button class="tb" data-tb="${b[0]}" title="${b[2]}" aria-label="${b[2]}">${b[1]}</button>`).join('') +
+    `<span class="grow"></span><span class="rng-t" id="tlRangeT"></span><button class="tb" data-tb="zout" title="Zoom out (-)" aria-label="Zoom out">−</button><input type="range" id="tlZoom" min="0" max="1000" aria-label="Zoom"><button class="tb" data-tb="zin" title="Zoom in (=)" aria-label="Zoom in">+</button>`;
   updateBar();
 }
 const zToV = (p) => Math.round(Math.log(p / 4) / Math.log(150) * 1000), vToZ = (v) => 4 * Math.pow(150, v / 1000);
@@ -535,7 +537,6 @@ function updateBar() {
   for (const b of $$('[data-tb]', bar)) {
     const k = b.dataset.tb; const on = k === 'select' || k === 'blade' ? UI.tool === k : k === 'snap' ? UI.snap : k === 'link' ? UI.link : false;
     b.classList.toggle('on', on); if (k === 'select' || k === 'blade' || k === 'snap' || k === 'link') b.setAttribute('aria-pressed', String(on));
-    if (k === 'undo') b.disabled = !undoS.length; if (k === 'redo') b.disabled = !redoS.length;
   }
   const z = $('#tlZoom'); if (z && document.activeElement !== z) z.value = zToV(pps);
   $('#tlRangeT').textContent = P.range ? `${fmtT(P.range.in)} – ${fmtT(P.range.out)}` : '';
@@ -546,7 +547,6 @@ $('#tlBar').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tb]'); if (!b || !P) return; const k = b.dataset.tb;
   if (k === 'select' || k === 'blade') setTool(k);
   else if (k === 'split') splitSel(); else if (k === 'ripple') rippleDelete();
-  else if (k === 'undo') undo(); else if (k === 'redo') redo();
   else if (k === 'snap' || k === 'link') { UI[k] = !UI[k]; saveUI(); updateBar(); }
   else if (k === 'marker') addMarker(); else if (k === 'in' || k === 'out') setRange(k);
   else if (k === 'zin') zoom(1.25); else if (k === 'zout') zoom(0.8);
