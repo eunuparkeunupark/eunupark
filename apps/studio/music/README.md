@@ -35,10 +35,10 @@ FL Studio를 단순화한 웹 작곡 앱. 정적 단일 HTML + 클래식 스크�
   - MIDI(`js/midi.js`): `.mid` 내보내기(SMF 1, PPQ 96, 채널마다 트랙, 드럼 샘플 채널은 MIDI 채널 10, 노래는 클립을 펼침·Piano 칸 Download 메뉴의 Pattern as MIDI 는 지금 패턴), `.mid` 불러오기(Files 패널·Piano 칸 드롭·더블클릭, 트랙×채널마다 GM 프로그램에 맞는 공식 플러그인 채널 + 새 패턴), MIDI 키보드(키보드 버튼 창의 MIDI keyboard 스위치, Web MIDI, `UI.midi`, 지금 채널 연주).
   - 믹서 Master 피크 dB(1.5초 유지, 0 dB 에 닿으면 빨강, 클릭 초기화, 실제 출력 `AU.an`).
   - `?` 또는 툴바 맨 오른쪽 키보드 버튼 = 단축키 창 `#dlgHelp`.
-- Cloud(`js/cloud.js` ↔ `apps/studio/api/cloud.js`): 내 소리 파일 보관함(예전 Library 탭 자리). 샘플 팩은 저작권이 있으니 **공개 저장소에 커밋하지 않고** Firebase Storage 에 둔다(규칙 `firebase/storage.rules`, 본인만).
+- Cloud(`js/cloud.js` ↔ `apps/studio/api/cloud.js`): EP Music 이 회원 모두에게 주는 공식 소리(예전 Library 탭 자리). 듣고 쓰는 것은 회원 누구나, 올리고 지우는 것은 관리자(`ALLOWED_EMAILS`)만. 올릴 때 '모두가 쓸 수 있게 된다'고 한 번 묻는다. 관리자가 아닌 사람이 넣은 파일은 자기 브라우저의 `This browser` 분류에. **다른 사람에게 나눠 줘도 되는 소리만** 올린다. 샘플 팩은 저작권이 있으니 **공개 저장소에 커밋하지 않고** Firebase Storage 에 둔다(규칙 `firebase/storage.rules`).
   - 넣기: `+` 또는 패널에 파일·폴더·`.zip` 끌어 놓기. zip 은 풀지 않고 안의 deflate 바이트를 그대로 올린다. 소리·`.mid`·`.epmn` 만, 이름·크기가 같으면 건너뜀(끊겨도 다시 넣으면 이어 감). 타일 우클릭 = 삭제(하나 / 같이 올린 것 모두).
-  - 저장: 파일을 이어 붙여 4MB 조각으로(파일마다 올리면 1,000번이 넘음) `music/<uid>/<묶음>/<번호>`, 목록은 묶음마다 `index.json`. 1,037개·419MB = 조각 105개.
+  - 저장: 파일을 이어 붙여 4MB 조각으로(파일마다 올리면 1,000번이 넘음) `music/<올린 관리자>/<묶음>/<번호>`, 목록은 묶음마다 `index.json`. 1,037개·419MB = 조각 105개.
   - 분류: `soundCat` 이 파일 이름에서 정함(`종류 - 이름` 의 앞부분 → 이름 전체 → 폴더 이름, 마지막에 나온 종류 단어가 이김). 기본은 All. 새 단어는 `CAT_WORDS` 에 넣고 `tests/unit/cloud.test.mjs` 에 예를 추가.
-  - 허용 안 된 계정(`ALLOWED_EMAILS`)·Storage 를 안 켰거나 규칙 미게시(503, 이유를 토스트로)·로컬에서는 이 브라우저에 저장된 소리만 보인다. Cloud 가 될 때 브라우저에만 있는 소리는 `This browser` 분류에 따로.
+  - 손님·정지 계정·Storage 를 안 켰거나 규칙 미게시(503, 이유를 토스트로)·로컬에서는 이 브라우저에 저장된 소리만 보인다. Cloud 가 될 때 브라우저에만 있는 소리는 `This browser` 분류에 따로.
 - 다음 후보: 오토메이션 클립, 사이드체인, 아르페지에이터·1/32, 박자·템포 변화, 마커, MIDI/키보드 녹음.
 - 디버그: `window.__epm`.
