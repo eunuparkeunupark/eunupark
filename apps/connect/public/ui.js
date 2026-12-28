@@ -20,6 +20,11 @@ export function h(tag, props = {}, ...children) {
 }
 
 export const ICONS = {
+  // 아래 툴바(채운 모양): 홈 · 이어진 나뭇가지(Today) · 채팅은 chat · 프로필
+  home: '<svg viewBox="0 0 24 24"><path d="M11.1 2.9a1.4 1.4 0 0 1 1.8 0l8 6.7c.4.3.6.8.6 1.3v8.6c0 1.1-.9 2-2 2h-4a1 1 0 0 1-1-1v-4.7a1 1 0 0 0-1-1h-3a1 1 0 0 0-1 1v4.7a1 1 0 0 1-1 1h-4a2 2 0 0 1-2-2v-8.6c0-.5.2-1 .6-1.3l8-6.7Z"/></svg>',
+  branch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 19V14.5M12 14.5C12 10.5 5.2 11.5 5 6.5M12 14.5C12 10 12.2 8 12.2 5M12 14.5c0-3.4 6.6-2.4 7-5.5"/><g fill="currentColor" stroke="none"><circle cx="12" cy="19.6" r="3"/><circle cx="4.7" cy="6.6" r="2.7"/><circle cx="12.4" cy="3.9" r="2.7"/><circle cx="19.4" cy="8.2" r="2.7"/></g></svg>',
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7.4" r="4.6"/><path d="M12 13.6c-4.9 0-9 2.6-9 6v.6c0 .7.6 1.3 1.3 1.3h15.4c.7 0 1.3-.6 1.3-1.3v-.6c0-3.4-4.1-6-9-6Z"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5.5 11 12 4.5 18.5 11"/></svg>',
   lists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 6.5h5M16 10.5h5M17.5 14.5h3.5"/></svg>',
   family: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="5" r="2.2"/><circle cx="12" cy="19" r="2.2"/><path d="M8.2 5h7.6M12 5v6M12 11v5.8"/></svg>',
   heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.7 4.8 6.3 4.8c2 0 3.6 1.1 4.5 2.6.3.5 1.1.5 1.4 0 .9-1.5 2.5-2.6 4.5-2.6 3.6 0 5.4 3.6 3.9 7C19.5 16.4 12 21 12 21Z"/></svg>',

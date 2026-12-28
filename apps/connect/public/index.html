@@ -6,12 +6,12 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <title>Connect</title>
-  <meta name="description" content="Connect — the people you spend time with, your family tree and the places you went today.">
+  <meta name="description" content="Connect — see what people post, the places you went today and chat with them.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Inter:wght@400;500;600;700;800;900&family=Asta+Sans:wght@400;600;800&family=Outfit:wght@700&family=Playfair+Display:wght@700&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wae/wae.css?v=3">
-  <link rel="stylesheet" href="/styles.css?v=6">
+  <link rel="stylesheet" href="/styles.css?v=7">
 </head>
 <body>
   <header class="topbar w-header">
@@ -32,6 +32,7 @@
     </div>
   </header>
   <main id="app"></main>
+  <nav id="bar" class="bar" aria-label="Main" hidden></nav>
   <button id="new-post" class="w-fab" type="button" aria-label="New post" title="New post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   <div id="modal-root"></div>
   <div id="toast" role="status" aria-live="polite"></div>

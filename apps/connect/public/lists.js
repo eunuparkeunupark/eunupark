@@ -1,4 +1,4 @@
-// Lists: 아는 사람(함께 10분 이상)을 함께 보낸 시간순으로. 내 것은 Public 토글, 남의 것은 공개했을 때 프로필에서.
+// Lists: 아는 사람(함께 10분 이상)을 함께 보낸 시간순으로. 프로필 안의 보기: 내 것은 Public 토글과 함께, 남의 것은 공개했을 때.
 import { h, avatarEl, fmtSpent, levelOf, switchEl, timeAgo } from './ui.js';
 
 function rowEl(r) {
@@ -26,13 +26,12 @@ export function listBody(rows, { empty }) {
   return h('div', { class: 'list-body' }, rows.length > 8 ? search : null, box);
 }
 
-export async function viewLists({ app, me, data, setMe, errText }) {
-  app.replaceChildren(h('div', { class: 'lists' }, h('p', { class: 'muted center' }, 'Loading…')));
-  let rows;
-  try { rows = await data.getList(me.id); } catch (e) { return app.replaceChildren(h('div', { class: 'error-box' }, errText(e))); }
-  const toggle = switchEl('Public', me.listPublic, async (on) => { me = await data.setPrefs({ listPublic: on }); setMe(me); });
-  toggle.title = 'Show this list on your profile';
-  app.replaceChildren(h('div', { class: 'lists' },
-    h('div', { class: 'lists-top' }, toggle, h('small', { class: 'muted' }, me.listPublic ? 'Shown on your profile' : 'Only you can see this')),
-    listBody(rows, { empty: 'No one yet. People you spend 10 minutes with show up here.' })));
+/** 내 프로필의 Lists: Public 토글 + 목록 */
+export function ownLists(rows, { me, data, setMe }) {
+  const note = h('small', { class: 'muted' });
+  const paint = (on) => { note.textContent = on ? 'Shown on your profile' : 'Only you can see this'; };
+  const toggle = switchEl('Public', me.listPublic, async (on) => { setMe(await data.setPrefs({ listPublic: on })); paint(on); });
+  paint(me.listPublic);
+  return h('div', { class: 'lists in-profile' }, h('div', { class: 'lists-top' }, toggle, note),
+    listBody(rows, { empty: 'No one yet. People you spend 10 minutes with show up here.' }));
 }
