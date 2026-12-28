@@ -59,6 +59,8 @@ export const sound = {
   slap(at = 0) { noise(at, 0.07, 2600, 900, 0.32, 0.8); click(420, 0.12, 0.04); },
   // 탁상 종: 높은 배음 몇 개가 길게 울림
   bell() { for (const [f, g, l] of [[2093, 0.2, 1.3], [2637, 0.09, 1.0], [4186, 0.05, 0.7], [5274, 0.03, 0.5]]) tone(f, 0, l, g, 'sine'); },
+  // 사목 동전이 플라스틱 판 바닥에 닿음(k = 세기)
+  coin(k = 1) { click(760, 0.3 * k, 0.06); noise(0, 0.05, 2400, 900, 0.3 * k); },
   stone() { click(1900, 0.32, 0.05); noise(0, 0.05, 3000, 1500, 0.18); },
 
   // 불에 타는 소리: 낮은 화르륵 + 타닥타닥
@@ -70,6 +72,8 @@ export const sound = {
   setVolume(v) { vol = Math.max(0, Math.min(1, v)); },
   // 똑(tock)·딱(tick)을 번갈아. hurry 면 더 높고 크게
   tick(hi, hurry) { click(hurry ? (hi ? 2100 : 1700) : (hi ? 1500 : 1150), hurry ? 0.5 : 0.28); },
+  // 타이머가 끝남: 두 번씩 세 차례
+  alarm() { for (let i = 0; i < 3; i++) for (const d of [0, 0.16]) tone(1318, i * 0.62 + d, 0.13, 0.22, 'square'); },
   join() { tone(660, 0, 0.14, 0.12, 'sine'); tone(990, 0.1, 0.22, 0.12, 'sine'); },
   // 입장 소리(Plus, plus.js 의 SOUNDS)
   enter(k) {

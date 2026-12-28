@@ -84,6 +84,9 @@ export function fireStore(F, db, me, idToken) {
     async getPin(rid) { const s = await F.getDoc(R(rid, 'secret', 'pin')).catch(() => null); return s && s.exists() ? s.data().pin : ''; },
     // 비밀번호 확인: 규칙이 맞을 때만 keys/{uid} 를 받아 준다
     async tryPin(rid, pin) { try { await F.setDoc(R(rid, 'keys', me.uid), { pin }); return true; } catch { return false; } },
+    // 플랜 도구(js/plansync.js): plan/{도구} { f: { 키: { t, j } } }. 캐시에서 온 빈 목록은 서버 답이 아니라 건너뜀
+    planWatch: (rid, cb) => listen((err) => F.onSnapshot(C(rid, 'plan'), (s) => { if (!s.metadata?.fromCache) cb(list(s)); }, err)),
+    planPut: (rid, doc, f, old) => F.setDoc(R(rid, 'plan', doc), { f: { ...Object.fromEntries((old || []).map((k) => [k, F.deleteField()])), ...f } }, { merge: true }),
     callMembers: (rid, cb, onErr) => listen((err) => F.onSnapshot(C(rid, 'call'), (s) => cb(cleanPeer(list(s))), err), onErr),
     setCall: (rid, state) => state
       ? F.setDoc(R(rid, 'call', me.uid), { ...state, name: String(me.name || '').slice(0, 40), photo: String(me.photo || '').slice(0, 900), ts: Date.now() })

@@ -6,7 +6,7 @@ const COL = ['#cc0000', '#f1c232', '#3d85c6', '#6aa84f', '#e69138', '#674ea7', '
 const pt = (a, r) => `${(100 + Math.sin(a) * r).toFixed(2)} ${(100 - Math.cos(a) * r).toFixed(2)}`;
 export function wheelSVG(names) {
   const n = names.length, w = (2 * Math.PI) / n, fs = Math.min(15, 110 / Math.max(4, ...names.map((x) => [...x].length)), 190 / n);
-  return `<div class="wh"><svg viewBox="0 0 200 200" aria-hidden="true"><g class="wh-r">${names.map((x, i) => `<path d="M100 100L${pt(i * w, 97)}A97 97 0 ${w > Math.PI ? 1 : 0} 1 ${pt((i + 1) * w, 97)}Z" fill="${COL[i % 10]}" stroke="#fff" stroke-width="2"/><text transform="rotate(${(((i + 0.5) * w * 180) / Math.PI).toFixed(2)} 100 100) translate(100 ${100 - 88}) rotate(90)" dominant-baseline="central" font-size="${fs.toFixed(1)}">${esc(x)}</text>`).join('')}</g><circle cx="100" cy="100" r="12" fill="#fff" stroke="#434343" stroke-width="5"/></svg><i class="wh-p"></i></div>`;
+  return `<div class="wh"><svg viewBox="0 0 200 200" aria-hidden="true"><g class="wh-r">${names.map((x, i) => `<path d="M100 100L${pt(i * w, 97)}A97 97 0 ${w > Math.PI ? 1 : 0} 1 ${pt((i + 1) * w, 97)}Z" fill="${COL[n > 10 && i === n - 1 && i % 10 === 0 ? 5 : i % 10]}" stroke="#fff" stroke-width="2"/><text transform="rotate(${(((i + 0.5) * w * 180) / Math.PI).toFixed(2)} 100 100) translate(100 ${100 - 88}) rotate(90)" dominant-baseline="central" font-size="${fs.toFixed(1)}">${esc(x)}</text>`).join('')}</g><circle cx="100" cy="100" r="12" fill="#fff" stroke="#434343" stroke-width="5"/></svg><i class="wh-p"></i></div>`;
 }
 // f(0~1) 때 각도로 돌린다. 칸이 바뀔 때마다 틱, 다 돌았으면 true
 export function spin(el, n, who, jit, f) {

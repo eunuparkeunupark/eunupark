@@ -6,6 +6,7 @@ import wordchain from './games/wordchain.js';
 import cards from './games/cards.js';
 import bell from './games/bell.js';
 import omok from './games/omok.js';
+import four from './games/four.js';
 import chess from './games/chess.js';
 import liar from './games/liar.js';
 import mafia from './games/mafia.js';
@@ -33,18 +34,18 @@ import iron from './games/iron.js';
 import dub from './games/dub.js';
 import { cleanPack } from './packs.js';
 
-export const GAMES = { wordchain, omok, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, orange, stare, cham, mugung, yum, parts, shout, yang, speed, bomb, wheel, yut, bingo, iron, dub };
+export const GAMES = { wordchain, omok, four, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, orange, stare, cham, mugung, yum, parts, shout, yang, speed, bomb, wheel, yut, bingo, iron, dub };
 // Online 과 Offline(home.js)은 거의 같은 게임을 둔다. 다른 것: 손가락 뽑기는 폰 하나에 손가락을 대야 해서 Offline 만, 고요 속의 외침(소리를 꺼야 함)·따라해보세요!는 Online 만
-export const ORDER = ['dub', 'iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'bell', 'cards', 'omok', 'chess', 'dance', 'wheel', 'copy'];
+export const ORDER = ['dub', 'iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'bell', 'cards', 'four', 'omok', 'chess', 'dance', 'wheel', 'copy'];
 // 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
 const GENRES = [['all', 'All'], ['cam', '캠'], ['body', '몸'], ['quiz', '퀴즈'], ['spy', '추리'], ['board', '카드·보드'], ['luck', '벌칙']];
-const IN = { cam: ['iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'ox', 'copy'], body: ['dub', 'iron', 'orange', 'mugung', 'cham', 'act', 'copy', 'dance'], quiz: ['draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang'], board: ['yut', 'bingo', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'wheel', 'finger'] };
+const IN = { cam: ['iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'shout', 'act', 'ox', 'copy'], body: ['dub', 'iron', 'orange', 'mugung', 'cham', 'act', 'copy', 'dance'], quiz: ['draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang'], board: ['yut', 'bingo', 'four', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'wheel', 'finger'] };
 export const inGenre = (k, g) => g === 'all' || !IN[g] || IN[g].includes(k);
 export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '양세찬 게임', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', wheel: '돌림판', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?', iron: '철인 3종', dub: '더빙 게임' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', four: '사목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '양세찬 게임', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', wheel: '돌림판', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?', iron: '철인 3종', dub: '더빙 게임' };
 // Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
-export const MP_ORDER = ['dub', 'iron', 'bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'yut', 'bingo', 'cards', 'wordchain', 'liar', 'mafia', 'omok', 'chess'];
+export const MP_ORDER = ['dub', 'iron', 'bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'yut', 'bingo', 'cards', 'wordchain', 'liar', 'mafia', 'four', 'omok', 'chess'];
 export const MP_RULES = {
   dub: '만화나 내 영상을 고르고, 차례가 오면 그 부분을 목소리로 더빙해요. 마지막에 다 합쳐서 봐요.',
   iron: '달리기·수영·자전거를 이어서 해요. 화면 아래를 눌러 뛰어넘고 먼저 들어오면 이겨요.',
@@ -53,6 +54,7 @@ export const MP_RULES = {
   wordchain: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.',
   liar: '한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.',
   mafia: '밤에는 마피아와 의사가 움직이고, 낮에는 이야기한 뒤 투표해요.',
+  four: '줄을 누르면 동전이 떨어져요. 가로·세로·대각선으로 네 개를 먼저 이으면 이겨요.',
   omok: '번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.',
   chess: '두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.',
 };

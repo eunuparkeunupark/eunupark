@@ -15,7 +15,7 @@ import { plus, PAID, LIMIT, initPlus, onPlus, asFree, myLook, setLook, cleanLook
 import { setPlus as fxPlus } from './beauty.js';
 import { initBooth } from './booth.js';
 import { initPacks } from './packs.js';
-import { fly, shake as wobble, drop } from './fly.js';
+import { fly, shake as wobble, drop, coin } from './fly.js';
 import { initCopy, mount as copyMount } from './copydance.js';
 import { onClipData } from './clips.js';
 import { initDub, mount as dubMount } from './dubui.js';
@@ -27,6 +27,7 @@ import { initParty, mount as partyMount } from './partyui.js';
 import { initCam, onCamData, mount as camMount, CAM_KEYS, OWN_TILES } from './camui.js';
 import { initIron, onIronData, mount as ironMount } from './ironui.js';
 import { showWin, closeWin } from './wincam.js';
+import { initPlan } from './plan.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -182,6 +183,11 @@ function room(store, rid) {
   }
   const canEdit = () => room.owner === me.uid && (!room.fixed || room.fixed === me.uid); // 고정 방의 이름·꾸미기는 그 방 주인만
 
+  // 플랜 탭: 같이 정하는 도구 + 사진·화면 공유
+  const plan = initPlan({ store, rid, me, call, box: $('pview'), people: () => (ui.joined ? people().map((r) => r.id) : [me.uid]), nameOf, toast: (t) => toast(t), onChange: () => { if (ui.joined) render(); },
+    share: { photo: () => $('file').click(), screen: () => (screenOn() ? endShare(true) : shareScreen()), on: () => screenOn(), canScreen: () => call.canScreen } }); // 휴대폰 브라우저는 화면 공유가 없음
+  const screenOn = () => !!(ui.share && ui.share.by === me.uid && ui.share.kind === 'screen');
+
   // ── 데이터(P2P) ──
   const parts = new Map(); // 사진 조각 id → { n, got: [], from }
   function onData(uid, m) {
@@ -205,7 +211,8 @@ function room(store, rid) {
     if (m.t === 'mpg') { if (mp && MP_ORDER.includes(m.g) && (m.at || 0) >= ui.gAt) { ui.g = m.g; ui.gAt = m.at || 0; ui.mpList = false; render(); } return; }
     if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
     if (m.t === 'open' && plus.on) tellLook(uid);
-    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); }
+    if (m.t === 'plo' || m.t === 'plf' || m.t === 'plt') { if (!mp) plan.onData(uid, m); return; }
+    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); if (!mp) plan.onData(uid, m); }
     games.onMessage(uid, m);
   }
 
@@ -242,11 +249,8 @@ function room(store, rid) {
   }
   async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } location.href = lobbyURL(rid); }
   top.querySelector('#bSet').innerHTML = icon('gear');
-  top.querySelector('#bPhoto').innerHTML = icon('image');
   top.querySelector('#bFx').innerHTML = icon('spark');
   initFx({ call, btn: $('bFx'), box: $('fxbox'), friends: () => people().filter((r) => r.id !== me.uid).map((r) => ({ uid: r.id, name: nameOf(r.id), stream: streamOf(r.id) })).filter((f) => f.stream) });
-  top.querySelector('#bScreen').innerHTML = icon('screen');
-  $('bScreen').hidden = !call.canScreen; // 휴대폰 브라우저는 화면 공유가 없음
   // 전체화면(사진 버튼 옆). API 가 없으면(아이폰 사파리) 숨김
   const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
   const fsOk = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -260,7 +264,8 @@ function room(store, rid) {
   const tabs = $('tabs');
   tabs.querySelector('[data-tab=call]').innerHTML = icon('phone');
   tabs.querySelector('[data-tab=games]').innerHTML = icon('pad');
-  // 가운데 빨간 X: 바로 통화를 끊고 로비로
+  tabs.querySelector('[data-tab=plan]').innerHTML = icon('tools');
+  // 왼쪽 위 줄 맨 끝 빨간 X: 바로 통화를 끊고 로비로
   const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; const go = () => { location.href = lobbyURL(rid); }; setTimeout(go, 1500); goLobby().catch(go); }; // 서버가 느려도 1.5초 안에 나감
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   $('bMic').onclick = () => { if (!call.toggleMic()) toast(call.S.noMic ? 'No microphone access' : ''); savePref(); };
@@ -269,9 +274,7 @@ function room(store, rid) {
   $('bSet').onclick = () => { ui.sheet = !ui.sheet; if (ui.sheet) { ui.mem = false; renderMem(); } renderSheet(); };
   $('bMem').innerHTML = icon('menu');
   $('bMem').onclick = () => { ui.mem = !ui.mem; ui.kickAsk = null; if (ui.mem) { ui.sheet = false; renderSheet(); } renderMem(); };
-  $('bPhoto').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
-  $('bScreen').onclick = () => (ui.share && ui.share.by === me.uid && ui.share.kind === 'screen' ? endShare(true) : shareScreen());
   const savePref = () => { if (!mp) try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
 
   async function invite() {
@@ -320,7 +323,7 @@ function room(store, rid) {
       if (room.locked) { pinIn.hidden = false; pinIn.value = ''; pinIn.focus(); } else toast("Couldn't reach the room server");
       shake(card); done(); return;
     }
-    ui.joined = true; enter.hidden = true; savePref(); theme(); render(); claim(); summary();
+    ui.joined = true; enter.hidden = true; savePref(); theme(); render(); claim(); summary(); if (!mp) plan.start();
     if (myLook().snd) sound.enter(myLook().snd);
   });
   addEventListener('pointerdown', () => call.resume(), { capture: true });
@@ -420,7 +423,7 @@ function room(store, rid) {
     const ig = onStage();
     document.body.classList.toggle('ingame', ig);
     // 게임 고르기(게임 탭, 게임 전): 위에 캠 한 줄 + 아래 게임 카드
-    const gp = !inGame() && ui.tab === 'games';
+    const gp = (!inGame() && ui.tab === 'games') || ui.tab === 'plan'; // 플랜도 같은 배치
     document.body.classList.toggle('gpick', gp);
     // 라이어게임 투표: 캠 줄 자리가 '투표' 패널이 됨(내 칸은 숨김, 칸 아래 ✓)
     const lv = lvote();
@@ -433,7 +436,8 @@ function room(store, rid) {
     if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
     const sv = sharing();
     document.body.classList.toggle('sharing', sv);
-    $('bScreen').classList.toggle('on', !!(ui.share && ui.share.by === me.uid && ui.share.kind === 'screen'));
+    const pt = tabs.querySelector('[data-tab=plan]'); pt.classList.toggle('dot', plan.dot);
+    $('pview').hidden = ui.tab !== 'plan'; plan.show(ui.tab === 'plan' && ui.joined);
     grid.hidden = !ig && !gp && ui.tab !== 'call'; gview.hidden = ui.tab !== 'games';
     renderTiles();
     renderShare();
@@ -501,7 +505,7 @@ function room(store, rid) {
       be.hidden = !bd;
     }
     for (const [u, t] of tiles) if (!seen.has(u)) { t.video.srcObject = null; t.el.remove(); tiles.delete(u); }
-    const rowMode = ig || (ui.tab === 'games' && ui.joined) || sharing();
+    const rowMode = ig || (ui.tab !== 'call' && ui.joined) || sharing();
     if (rowMode) fitRow(list.length - (lvote() && seen.has(me.uid) ? 1 : 0)); else fitGrid(list.length);
     grid.classList.toggle('row', rowMode);
     paintSpeaking();
@@ -514,8 +518,8 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
-    const sv = sharing(), f = sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
+    const sv = sharing(), f = ui.tab === 'plan' ? (W < 600 ? 0.13 : 0.15) : sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
   }
@@ -565,7 +569,7 @@ function room(store, rid) {
   function winCam(p) {
     clearTimeout(winT); closeWin();
     const us = p && p.phase === 'over' && lastPhase === `${p.game}:play` && p.over && p.over.win; if (!us || !us.length || !onStage()) return;
-    winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { word: p.over.t || undefined, nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, 700);
+    winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { word: p.over.t || undefined, nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, p.s?.line?.length ? 2000 : 700); // 사목은 이어진 네 개를 먼저 보고
   }
   function renderGames() {
     const p = games.st.pub, priv = games.st.priv, nm = (u) => esc(p?.names?.[u] || nameOf(u));
@@ -652,6 +656,8 @@ function room(store, rid) {
       }
     } else if (p.game === 'omok' && A.a === 'put') {
       drop(gBody.querySelector(`.omok [data-i="${s.last}"] b`)); sound.stone();
+    } else if (p.game === 'four' && A.a === 'drop') {
+      coin(gBody.querySelector(`.four [data-i="${s.last}"]`), (k) => sound.coin(k));
     } else if (p.game === 'chess' && A.a === 'move') {
       const f = gBody.querySelector(`.chess [data-i="${A.f}"]`), t = gBody.querySelector(`.chess [data-i="${A.t}"]`), pc = t && t.querySelector('svg');
       if (f && pc) {
@@ -1029,6 +1035,6 @@ function room(store, rid) {
   });
 
   onPlus(() => { call.setHq(plus.on); fxPlus(plus.on); tellLook(); packs.load(); shown = ''; if (ui.joined) render(); renderSheet(); });
-  window.__chill = { looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
+  window.__chill = { plan, looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
   render();
 }

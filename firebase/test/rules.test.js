@@ -922,6 +922,24 @@ test('chill: 참가 표시는 본인만, 신호는 참가한 사람이 보내고
   await assertSucceeds(deleteDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b')))
 })
 
+test('chill: 플랜 도구는 지금 방에 들어와 있는 사람만 읽고 쓰고, 정해진 문서·모양만, 지우기는 없다', async () => {
+  const P = 'chill_rooms/abcd2345efgh/plan', one = { f: { 'n:a1': { t: 1, j: '{"x":"피자"}' } } }
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh'), { owner: 'a', created: 1 }))
+  await assertSucceeds(setDoc(doc(user('a'), 'chill_rooms/abcd2345efgh/call/a'), cs()))
+  await assertSucceeds(setDoc(doc(user('a'), `${P}/wheel`), one, { merge: true }))
+  await assertFails(setDoc(doc(user('b'), `${P}/wheel`), one, { merge: true }), '방에 안 들어온 사람')
+  await assertFails(getDocs(collection(user('b'), P)), '방에 안 들어온 사람이 읽기')
+  await assertSucceeds(setDoc(doc(user('b'), 'chill_rooms/abcd2345efgh/call/b'), cs({ name: 'Mina' })))
+  await assertSucceeds(getDocs(collection(user('b'), P)))
+  await assertSucceeds(setDoc(doc(user('b'), `${P}/wheel`), { f: { 'n:b1': { t: 2, j: '1' }, 'n:a1': deleteField() } }, { merge: true }))
+  await assertFails(setDoc(doc(user('b'), `${P}/other`), one), '없는 도구')
+  await assertFails(setDoc(doc(user('b'), `${P}/cal`), { f: 'x' }), '모양이 다름')
+  await assertFails(setDoc(doc(user('b'), `${P}/cal`), { ...one, x: 1 }), '다른 필드')
+  await assertFails(setDoc(doc(user('b'), `${P}/cal`), { f: Object.fromEntries(Array.from({ length: 401 }, (_, i) => ['k' + i, 1])) }), '너무 많음')
+  await assertFails(deleteDoc(doc(user('b'), `${P}/wheel`)), '통째로 지우기')
+  await assertFails(getDocs(collection(anon(), P)), '로그인 안 함')
+})
+
 test('chill: 요약·이름·잠금·방장 넘김', async () => {
   const R = 'chill_rooms/lock2345efgh'
   await assertSucceeds(setDoc(doc(user('a'), R), { owner: 'a', created: 1, name: '', locked: false }))

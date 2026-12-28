@@ -890,6 +890,13 @@ service cloud.firestore {
             || (exists(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid))
               && get(/databases/$(database)/documents/chill_rooms/$(rid)/keys/$(uid)).data.pin == chillPin(rid)));
       }
+      // 플랜 도구(돌림판·투표·캘린더…): 도구마다 문서 하나 {f: {키: {t, j}}}. 지금 방에 들어와 있는 사람만
+      match /plan/{d} {
+        allow read: if signedIn() && chillIn(rid);
+        allow create, update: if signedIn() && chillIn(rid)
+          && d in ['wheel', 'poll', 'when', 'cal', 'ladder', 'team', 'split', 'todo']
+          && request.resource.data.keys().hasOnly(['f']) && request.resource.data.f is map && request.resource.data.f.size() <= 400;
+      }
       match /call_signals/{sid} {
         allow read: if signedIn() && resource.data.to == request.auth.uid;
         allow create: if signedIn() && request.resource.data.from == request.auth.uid

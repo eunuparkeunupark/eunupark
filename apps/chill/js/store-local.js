@@ -84,6 +84,9 @@ export function localStore(me) {
     },
     async getPin(rid) { const d = R(rid).doc; return d && d.owner === me.uid ? pins.get(rid) || '' : ''; },
     async tryPin(rid, pin) { if (pins.get(rid) && pins.get(rid) === pin) { keys.set(rid, pin); try { sessionStorage.setItem(`chill.key.${rid}`, pin); } catch {} return true; } return false; },
+    // 플랜: 데모는 서버가 없는 것처럼(P2P + 이 브라우저). ?plansrv 면 localStorage 를 서버로
+    planWatch(rid, cb) { if (!Q.has('plansrv')) return; const k = `chill-demo-plan:${rid}`, go = () => cb(Object.entries(JSON.parse(localStorage.getItem(k) || '{}')).map(([id, f]) => ({ id, f }))); go(); addEventListener('storage', (e) => { if (e.key === k) go(); }); },
+    async planPut(rid, doc, f, old) { if (!Q.has('plansrv')) return Promise.reject(denied()); const k = `chill-demo-plan:${rid}`, j = JSON.parse(localStorage.getItem(k) || '{}'); j[doc] = { ...j[doc], ...f }; for (const x of old || []) delete j[doc][x]; localStorage.setItem(k, JSON.stringify(j)); },
     callMembers(rid, cb) { const l = { rid, cb }; ls.add(l); queueMicrotask(() => emit(rid)); return () => ls.delete(l); },
     async setCall(rid, state) {
       const r = R(rid);
