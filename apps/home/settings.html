@@ -20,6 +20,9 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .row h2 { font-size: var(--w-fs-md); font-weight: 600; margin: 0; }
 .soon { font-size: var(--w-fs-sm); color: var(--w-text-3); font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--w-fs-sm); } .links a { color: inherit; }
+#delForm { display: grid; gap: 12px; } #delForm p { margin: 0; font-size: var(--w-fs-sm); color: var(--w-text-2, #555); } #delForm input { width: 100%; box-sizing: border-box; }
+.del { color: #c22525; }
 .note { min-height: 18px; font-size: var(--w-fs-xs); color: var(--w-text-3); margin: 0; }
 </style>
 </head>
@@ -42,6 +45,16 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
     <h2 data-t="theme">Dark / Light</h2>
     <span class="soon">Coming soon!</span>
   </section>
+  <section class="w-card links"><a href="/privacy" data-t="privacy">Privacy Policy</a><a href="/terms" data-t="terms">Terms</a></section>
+  <section class="w-card" id="delete">
+    <div class="row"><h2 data-t="del">Delete account</h2><button type="button" class="w-btn w-sm del" id="delOpen" data-t="delGo">Delete</button></div>
+    <form id="delForm" hidden>
+      <p data-t="delWhat"></p>
+      <label><p id="delAsk"></p><input class="w-input" id="delWord" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="row"><button type="button" class="w-btn" id="delNo" data-t="cancel">Cancel</button><button type="submit" class="w-btn del" id="delOk" data-t="delOk" disabled>Delete forever</button></div>
+      <p id="delMsg" role="alert"></p>
+    </form>
+  </section>
   <p class="note" id="note" role="status"></p>
 </main>
 <script type="module">
@@ -50,8 +63,10 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
   import { mountProfile, waeLang } from '/wae/wae-shell.js';
   const AUTH = 'https://auth.eunupark.com';
   const T = {
-    en: { title: 'Settings', language: 'Language', theme: 'Dark / Light', saved: 'Saved', failed: 'Saved on this browser only. Could not reach the server.' },
-    ko: { title: '설정', language: '언어', theme: '다크 / 라이트', saved: '저장했어요', failed: '이 브라우저에만 저장됐어요. 서버에 연결하지 못했어요.' },
+    en: { privacy: 'Privacy Policy', terms: 'Terms', del: 'Delete account', delGo: 'Delete', delWhat: 'Your notes, posts, photos, projects, chats and location records in every *.eunupark.com service will be deleted right away. This cannot be undone.', word: 'delete', ask: (w) => `Type “${w}” to confirm.`, cancel: 'Cancel', delOk: 'Delete forever', busy: 'Deleting… Keep this page open.', done: 'Your account has been deleted.', admin_account: 'Admin accounts cannot be deleted here.', delFail: 'Not everything was deleted. Please try again.',
+      title: 'Settings', language: 'Language', theme: 'Dark / Light', saved: 'Saved', failed: 'Saved on this browser only. Could not reach the server.' },
+    ko: { privacy: '개인정보 처리방침', terms: '이용약관', del: '계정 삭제', delGo: '삭제', delWhat: '*.eunupark.com 모든 서비스의 메모·글·사진·작업물·채팅·위치 기록이 바로 지워져요. 되돌릴 수 없어요.', word: '삭제', ask: (w) => `확인을 위해 “${w}”를 입력해 주세요.`, cancel: '취소', delOk: '영구 삭제', busy: '지우는 중… 이 화면을 닫지 마세요.', done: '계정을 지웠어요.', admin_account: '관리자 계정은 여기서 지울 수 없어요.', delFail: '다 지우지 못했어요. 다시 시도해 주세요.',
+      title: '설정', language: '언어', theme: '다크 / 라이트', saved: '저장했어요', failed: '이 브라우저에만 저장됐어요. 서버에 연결하지 못했어요.' },
   };
   const main = document.getElementById('settings');
   const note = document.getElementById('note');
@@ -60,6 +75,7 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
     document.documentElement.lang = lang;
     document.title = T[lang].title;
     main.querySelectorAll('[data-t]').forEach((el) => { el.textContent = T[lang][el.dataset.t]; });
+    document.getElementById('delAsk').textContent = T[lang].ask(T[lang].word);
     main.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   };
   window.addEventListener('wae:prefs', paint);
@@ -71,6 +87,19 @@ main h1 { font-size: var(--w-fs-xl); font-weight: 700; margin: 0 0 8px; letter-s
       mountProfile(document.getElementById('me'), { user: s.user, onSignOut: async () => { try { await sso.logout({ authOrigin: AUTH }); } catch {} location.assign('https://eunupark.com/'); } });
       paint();
       main.hidden = false;
+      // 계정 삭제: 확인 글자를 쳐야 눌린다 → auth 서버가 모든 서비스의 데이터와 계정을 지움(apps/auth/lib/deleteAccount.js)
+      const $ = (id) => document.getElementById(id), form = $('delForm');
+      const open = (v) => { form.hidden = !v; $('delOpen').hidden = v; $('delWord').value = ''; $('delMsg').textContent = ''; $('delOk').disabled = true; if (v) $('delWord').focus(); };
+      $('delOpen').onclick = () => open(true); $('delNo').onclick = () => open(false);
+      $('delWord').oninput = () => { $('delOk').disabled = $('delWord').value.trim().toLowerCase() !== T[waeLang()].word; };
+      form.onsubmit = async (e) => {
+        e.preventDefault(); const L = T[waeLang()];
+        $('delOk').disabled = $('delNo').disabled = $('delWord').disabled = true; $('delMsg').textContent = L.busy;
+        let r = {}; try { r = await (await fetch(AUTH + '/api/logout', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: true, confirm: 'DELETE' }) })).json(); } catch {}
+        if (r.deleted) { form.innerHTML = ''; const p = document.createElement('p'); p.textContent = L.done; form.append(p); setTimeout(() => location.replace('/'), 2500); return; }
+        $('delMsg').textContent = L[r.error] || L.delFail; $('delOk').disabled = $('delNo').disabled = $('delWord').disabled = false;
+      };
+      if (location.hash === '#delete') { open(true); $('delete').scrollIntoView({ block: 'center' }); }
       document.getElementById('lang').addEventListener('click', async (e) => {
         const b = e.target.closest('[data-lang]');
         if (!b || b.dataset.lang === waeLang()) return;

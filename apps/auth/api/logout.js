@@ -1,8 +1,14 @@
 // POST /api/logout  { everywhere?: boolean }
+// { delete: true, confirm: 'DELETE' } 면 계정과 데이터를 지운다(lib/deleteAccount.js, 함수 12개 한도라 여기에 합침).
 // 쿠키를 지운다. everywhere=true 면 refresh token 도 폐기해 모든 기기의 세션을 끊는다.
 
-import { adminAuth } from '../lib/admin.js'
+import { adminAuth, adminDb } from '../lib/admin.js'
+import { allAdminEmails } from '../lib/members.js'
+import { homeOrigins } from '../lib/config.js'
+import { handleDelete } from '../lib/deleteAccount.js'
 import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
+
+export const config = { maxDuration: 60 }
 
 export default async function handler(req, res) {
   const allowed = applyCors(req, res, 'POST')
@@ -13,6 +19,8 @@ export default async function handler(req, res) {
   }
   // Origin 이 없는 POST 는 브라우저의 cross-site 폼 전송일 수 있어 거부한다
   if (!allowed || !req.headers.origin) return json(res, 403, { error: 'bad_origin' })
+
+  if (req.body?.delete === true) return handleDelete(req, res, { auth: adminAuth, db: adminDb, adminEmails: allAdminEmails(), origins: homeOrigins() })
 
   const cookie = readCookie(req)
   if (cookie && req.body?.everywhere === true) {

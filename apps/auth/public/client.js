@@ -60,6 +60,23 @@ function stopRecord() {
   document.removeEventListener('visibilitychange', sendRecord)
 }
 
+// ───────────── 화면 오류 모으기(관리자 화면 Reports → 오류) ─────────────
+// 잡히지 않은 오류의 글자와 코드 위치만 보낸다(누구인지는 안 보냄, apps/auth/lib/errors.js). 한 화면에서 서로 다른 것 3개까지.
+const errSent = new Set()
+function sendError(e) {
+  const m = String(e?.message || e || ''), s = String(e?.stack || '')
+  // 우리 코드가 아닌 것(확장 프로그램·다른 도메인), 고칠 수 없는 것(인터넷 끊김·사람이 거절한 권한·재생 막힘)
+  if (!m || /^Script error|ResizeObserver loop|Failed to fetch|Load failed|NetworkError|network error|AbortError|NotAllowedError|aborted|Importing a module script failed|dynamically imported module|the client is offline/i.test(`${e?.name || ''} ${m}`) || /extension:\/\//.test(s)) return
+  if (errSent.has(m) || errSent.size >= 3) return
+  errSent.add(m)
+  // 헤더를 안 붙이면 text/plain 이라 사전 요청 없이 나간다
+  fetch(`${AUTH_ORIGIN}/api/record?p=${encodeURIComponent(location.pathname.slice(0, 100))}`, { method: 'POST', keepalive: true, body: JSON.stringify({ err: { m: m.slice(0, 300), s: s.slice(0, 1200) } }) }).catch(() => {})
+}
+if (typeof window !== 'undefined' && /(^|\.)eunupark\.com$/.test(location.hostname)) {
+  addEventListener('error', (ev) => { if (ev.error || ev.message) sendError(ev.error || ev.message) })
+  addEventListener('unhandledrejection', (ev) => sendError(ev.reason))
+}
+
 // ───────────── 공통 설정(언어) ─────────────
 // 값은 wae_lang 쿠키(Domain=.eunupark.com)와 계정(wae_prefs/{uid}, /api/prefs) 두 곳에 있다.
 // 페이지는 쿠키로 바로 그리고, 세션을 확인하면 계정 값으로 맞춘다. 바뀌면 window 에 'wae:prefs' 이벤트.

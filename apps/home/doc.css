@@ -1,0 +1,20 @@
+/* 약관·개인정보 처리방침·계정 삭제 안내(글 페이지) */
+:root { --w-app: #000; }
+body { margin: 0; background: var(--w-bg); color: var(--w-text); font: 15px/1.65 var(--w-font); word-break: keep-all; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+main { max-width: 720px; margin: 16px auto 64px; padding: 0 var(--w-gutter); }
+article { background: var(--w-surface); border-radius: var(--w-r-lg); box-shadow: var(--w-sh-1); padding: clamp(20px, 5vw, 40px); }
+h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; line-height: 1.3; }
+h2 { margin: 32px 0 8px; font-size: 17px; font-weight: 700; }
+p { margin: 8px 0; } ul, ol { margin: 8px 0; padding-left: 22px; } li { margin: 4px 0; }
+.date { color: var(--w-text-3); font-size: 13px; margin-bottom: 20px; }
+article a:not(.w-btn) { color: inherit; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--w-border); }
+th { border-top: 0; font-weight: 600; color: var(--w-text-3); font-size: 13px; }
+td:first-child { width: 26%; font-weight: 600; }
+footer { margin-top: 20px; text-align: center; font-size: 13px; color: var(--w-text-3); } footer a { color: inherit; }
+@media (max-width: 560px) {
+  table, tbody, tr, td { display: block; width: auto; } tr:has(th) { display: none; }
+  tr { border-top: 1px solid var(--w-border); padding: 10px 0; } td, td:first-child { border: 0; padding: 0; width: auto; } td:last-child { color: var(--w-text-2, #555); }
+}

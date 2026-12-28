@@ -4,6 +4,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'
 
+import { getPrefs } from './client.js'
 import { detectInApp, escapeInApp, renderInAppNotice } from './inapp.js'
 
 const returnUrl = new URLSearchParams(location.search).get('return') ?? ''
@@ -23,17 +24,43 @@ async function post(path, body) {
     body: JSON.stringify(body),
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw Object.assign(new Error(data.error || `http_${res.status}`), { code: data.error, blocked: data.blocked })
+  if (!res.ok) throw Object.assign(new Error(data.error || `http_${res.status}`), { code: data.error, blocked: data.blocked, version: data.version })
   return data
 }
 
-async function finish(user) {
+// 약관·개인정보·나이 동의(처음 가입할 때와 글이 바뀌었을 때). 동의하면 true. 글은 eunupark.com/terms·/privacy
+const AGREE = {
+  ko: { title: '시작하기 전에', all: '모두 동의', terms: '<a href="https://eunupark.com/terms" target="_blank" rel="noopener">이용약관</a>에 동의 (필수)', privacy: '<a href="https://eunupark.com/privacy" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의 (필수)', age: '만 14세 이상이에요 (필수)', no: '취소', ok: '동의하고 계속' },
+  en: { title: 'Before you start', all: 'Agree to all', terms: 'I agree to the <a href="https://eunupark.com/terms?lang=en" target="_blank" rel="noopener">Terms</a> (required)', privacy: 'I agree to the <a href="https://eunupark.com/privacy?lang=en" target="_blank" rel="noopener">Privacy Policy</a> (required)', age: 'I am 14 or older (required)', no: 'Cancel', ok: 'Agree and continue' },
+}
+function askAgree() {
+  const form = document.getElementById('agree'), L = AGREE[getPrefs().lang || (/^ko/i.test(navigator.language) ? 'ko' : 'en')]
+  form.querySelectorAll('[data-t]').forEach((n) => { n.innerHTML = L[n.dataset.t] }) // 위의 고정된 글만
+  const all = document.getElementById('agAll'), each = [...form.querySelectorAll('input[required]')]
+  form.hidden = false; btn.hidden = true; say('')
+  return new Promise((ok) => {
+    all.onchange = () => each.forEach((c) => { c.checked = all.checked })
+    each.forEach((c) => { c.onchange = () => { all.checked = each.every((x) => x.checked) } })
+    const end = (v) => { form.hidden = true; btn.hidden = false; ok(v) }
+    form.onsubmit = (e) => { e.preventDefault(); end(true) }
+    document.getElementById('agNo').onclick = () => end(false)
+  })
+}
+
+async function finish(user, agree) {
   say('로그인 중…')
   const idToken = await user.getIdToken(true)
   try {
-    const { redirect } = await post('/api/sessionLogin', { idToken, returnUrl })
+    const { redirect } = await post('/api/sessionLogin', { idToken, returnUrl, agree })
     location.replace(redirect)
   } catch (e) {
+    if (e.code === 'consent_required' && !agree) {
+      if (await askAgree()) return finish(user, e.version)
+      // 동의하지 않음: 방금 만들어진 계정이면 흔적을 남기지 않고 지운다
+      if (Date.now() - new Date(user.metadata?.creationTime || 0) < 10 * 60e3) await user.delete().catch(() => {})
+      say(''); btn.disabled = false
+      return
+    }
     if (e.code === 'blocked' && e.blocked) {   // 정지·밴된 계정: 사유를 보여 주고 끝낸다
       const { showBlocked } = await import('./client.js')
       showBlocked(e.blocked)

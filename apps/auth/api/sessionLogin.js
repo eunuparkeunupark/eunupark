@@ -1,12 +1,14 @@
-// POST /api/sessionLogin  { idToken, returnUrl? }
+// POST /api/sessionLogin  { idToken, returnUrl?, agree? }
 // 로그인 페이지(auth origin)에서만 호출. Firebase ID 토큰 → 세션 쿠키(Domain=.eunupark.com).
+// 약관·개인정보에 아직 동의하지 않았으면 409 { error:'consent_required', version } → 화면이 동의를 받아 agree=version 으로 다시 보낸다(lib/consent.js).
 // 응답: { redirect }  (returnUrl 을 서버에서 검증한 결과; 허용되지 않으면 기본 홈)
 
 import { adminAuth, adminDb, ServerConfigError } from '../lib/admin.js'
 import { MAX_AUTH_AGE_SEC, SESSION_MS, settings } from '../lib/config.js'
 import { json, sessionCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
-import { getBlock, recordLogin } from '../lib/members.js'
+import { activeBlock, MEMBERS, recordLogin } from '../lib/members.js'
+import { CONSENT_VERSION, needsConsent, saveConsent } from '../lib/consent.js'
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -20,7 +22,7 @@ export default async function handler(req, res) {
   const originOk = origin === authOrigin || (allowLocalhost && /^http:\/\/localhost(:\d+)?$/.test(origin ?? ''))
   if (!originOk) return json(res, 403, { error: 'bad_origin' })
 
-  const { idToken, returnUrl } = req.body ?? {}
+  const { idToken, returnUrl, agree } = req.body ?? {}
   if (typeof idToken !== 'string' || idToken.length < 20) return json(res, 400, { error: 'bad_request' })
 
   let auth
@@ -39,8 +41,12 @@ export default async function handler(req, res) {
       return json(res, 401, { error: 'recent_login_required' })
     }
     // 정지·밴된 계정은 세션을 만들지 않고 사유를 돌려준다(로그인 화면에 보여 줌)
-    const block = await getBlock(adminDb(), decoded.uid).catch(() => null)
+    // DB 를 못 읽으면(member = null) 로그인은 막지 않는다
+    const member = await Promise.resolve().then(() => adminDb().collection(MEMBERS).doc(decoded.uid).get()).then((s) => (s.exists ? s.data() : {}), () => null)
+    const block = activeBlock(member)
     if (block) return json(res, 403, { error: 'blocked', blocked: block })
+    if (member && needsConsent(member, agree)) return json(res, 409, { error: 'consent_required', version: CONSENT_VERSION })
+    if (member && member.consent?.v !== CONSENT_VERSION) await saveConsent(adminDb(), decoded.uid)
     const cookie = await auth.createSessionCookie(idToken, { expiresIn: SESSION_MS })
     // 가입자 목록 기록(wae_members). 실패해도 로그인은 계속한다.
     await Promise.resolve()

@@ -17,6 +17,7 @@ async function setup(browser, { session, cookie }) {
     const J = (b) => r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(b) });
     if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
     if (u.pathname === '/api/session') return J(session);
+    if (u.pathname === '/api/logout') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); posts.push(JSON.parse(r.request().postData() || '{}')); return J({ ok: true, deleted: true }); }
     if (u.pathname === '/api/prefs') { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'Content-Type' } }); posts.push(JSON.parse(r.request().postData() || '{}')); return J({ ok: true }); }
     return r.abort();
   });
@@ -63,6 +64,22 @@ async function menu(page) {
     const r = await read(page);
     rec('P4 계정에 아직 없고 쿠키에만 있으면 그 값을 계정에 한 번 올린다', r.h1 === 'Settings' && posts.length === 1 && posts[0].lang === 'en' && !errors.length, { r, posts, errors });
     await ctx.close(); }
+
+  { const { ctx, page, errors, posts } = await setup(browser, { session: { user: { ...USER, prefs: { lang: 'ko' } }, customToken: 'CT' }, cookie: 'ko' });
+    await page.goto(base + 'settings.html#delete'); await page.locator('#delWord').waitFor();
+    const off = await page.locator('#delOk').isDisabled(); await page.fill('#delWord', '삭'); const still = await page.locator('#delOk').isDisabled();
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/home-delete.png' });
+    await page.fill('#delWord', '삭제'); await page.click('#delOk'); await page.locator('#delForm', { hasText: '계정을 지웠어요' }).waitFor({ timeout: 5000 }).catch(() => {});
+    rec('P6 계정 삭제: 확인 글자를 다 쳐야 눌리고, 누르면 {delete, confirm} 을 보내고 지웠다고 알림', off && still && posts.length === 1 && posts[0].delete === true && posts[0].confirm === 'DELETE' && /계정을 지웠어요/.test(await page.textContent('#delForm')) && !errors.length, { off, still, posts, errors });
+    await ctx.close(); }
+  { const { ctx, page, errors } = await setup(browser, { session: { user: null }, cookie: 'ko' }); const r = [];
+    for (const f of ['privacy', 'terms', 'delete-account']) for (const w of [1200, 375]) {
+      await page.setViewportSize({ width: w, height: 800 }); await page.goto(base + f + '.html'); const ko = await page.locator('article:visible h1').textContent();
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/home-${f}-${w}.png`, fullPage: true });
+      await page.click('[data-lang=en]'); const en = await page.locator('article:visible h1').textContent();
+      r.push([/[가-힣]/.test(ko), /^[A-Z][A-Za-z ]+$/.test(en), await page.locator('article:visible').count() === 1, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)].every(Boolean));
+    }
+    rec('P7 개인정보 처리방침·약관·계정 삭제 안내: 로그인 없이 열리고 한국어/영어 전환, 휴대폰에서 옆으로 안 넘침', r.every(Boolean) && !errors.length, { r, errors }); await ctx.close(); }
 
   // 전체화면 버튼(공통 wae-fullscreen.js): 로그인 전에는 로그인 버튼, 로그인 후에는 아바타 바로 왼쪽
   for (const [who, session, anchor] of [['로그인 전', { user: null }, '#authBtn'], ['로그인 후', { user: USER, customToken: 'CT' }, '.w-avatar']]) {

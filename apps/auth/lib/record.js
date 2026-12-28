@@ -3,10 +3,12 @@
 //    누구인지는 세션 쿠키로, 어느 서비스인지는 브라우저가 붙이는 Origin 으로 서버가 정한다(보낸 값은 하위 도구를 고르는 데만).
 //    같은 서비스를 GAP 안에 다시 쓰면 새 줄 대신 last(마지막으로 본 시각)만 늘린다. 쓴 시간 = last - at.
 //  - 보기: GET /api/record[?uid=][&before=] 관리자만, admin.eunupark.com 에서만. 최신순.
+//  - 같은 주소로 화면 오류도 받는다(POST 본문 { err }, lib/errors.js). GET ?health=1 은 상태 확인.
 //  - 문서 id 가 `<uid>_<뒤집은 시각>` 이라 이름순 = 그 사람의 최신순이다(복합 색인이 필요 없다).
 //  - Vercel Hobby 는 함수가 12개까지라 남기기와 보기를 api/record.js 하나에 둔다.
 
 import { FieldPath } from 'firebase-admin/firestore'
+import { health, parseError, saveError } from './errors.js'
 import { applyCors, json, readCookie } from './http.js'
 import { currentHost, isAdminClaims, membersCors, serviceFromReturn } from './members.js'
 
@@ -91,10 +93,20 @@ export function recordHandler(deps) {
       res.setHeader('Allow', 'GET, POST, OPTIONS')
       return json(res, 405, { error: 'method_not_allowed' })
     }
+    if (!post && req.query?.health !== undefined) {
+      try { return json(res, 200, await health(deps.db(), deps.now?.() ?? Date.now())) }
+      catch (err) { console.error('health failed:', err?.code ?? err?.message); return json(res, 500, { ok: false }) }
+    }
     const allowed = post ? applyCors(req, res, 'POST') && !!req.headers.origin : membersCors(req, res, deps.homeOrigins)
     if (!allowed) return json(res, 403, { error: 'bad_origin' })
 
     const svc = post ? serviceOf(req.headers.origin, req.query?.p) : null
+    const bug = post ? parseError(req.body) : null
+    if (bug) { // 로그인 안 한 사람(손님·Chill Offline)의 오류도 받는다
+      const from = svc ?? (serviceFromReturn(req.headers.origin) || '').replace(/\.?eunupark\.com$/, '')
+      try { return json(res, 200, { ok: await saveError(deps.db(), from || 'main', bug, deps.now?.() ?? Date.now()) }) }
+      catch (err) { console.error('error save failed:', err?.code ?? err?.message); return json(res, 500, { error: 'record_failed' }) }
+    }
     if (post && !svc) return json(res, 200, { ok: false }) // 서비스가 아닌 화면
 
     const cookie = readCookie(req)

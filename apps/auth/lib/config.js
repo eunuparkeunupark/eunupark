@@ -46,3 +46,9 @@ export function adminOrigins(env = process.env) {
   const list = ['https://admin.eunupark.com']
   return env.ALLOW_LOCALHOST === '1' ? [...list, 'http://localhost:8080'] : list
 }
+
+// 메인(eunupark.com). 계정 삭제는 여기서만 받는다(다른 서브도메인의 스크립트가 부르지 못하게).
+export function homeOrigins(env = process.env) {
+  const list = ['https://eunupark.com', 'https://www.eunupark.com']
+  return env.ALLOW_LOCALHOST === '1' ? [...list, 'http://localhost:8080'] : list
+}
