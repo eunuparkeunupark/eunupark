@@ -1,6 +1,6 @@
 'use strict';
 // Vercel serverless function: 도면 사진(또는 방 사진)을 Claude 가 보고 벽·문·창·방·가구·마감을 좌표로 읽어 준다(House 의 "AI 로 다시 그리기").
-// 두 번 부른다: ① read = 그림을 읽는다 ② check = 읽은 결과를 그림 위에 겹쳐 그린 것까지 보여 주고 틀린 곳을 고친다(js/ai.js).
+// 두 번 부른다: ① read = 그림을 읽는다 ② check = 읽은 결과를 그림 위에 겹쳐 그린 것 + 브라우저가 기준표(house/js/rules.js)로 잰 문제 목록을 보여 주고 틀린 곳을 고친다(js/ai.js).
 // API 키는 브라우저에 가지 않는다.
 // Env vars (Vercel → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY   required
@@ -57,6 +57,19 @@ First decide image_kind
 - "room_photo": a photo or render taken inside or outside a home. Then work out the layout: imagine a plan seen from above drawn at 1 pixel = 1 cm (cm_per_pixel = 1) with its top-left corner near (0,0), and give every coordinate in that imagined plan. The camera stands near the bottom of the plan looking up, so the far wall is at the top. Close the room with walls on all four sides even where the photo doesn't show them, use real furniture sizes and doors about 90 cm wide to judge distances, and copy what is visible: furniture, windows, doors, floor and wall finishes, colours.
 - "other": neither. Return empty lists and say why in note.
 
+Writing is not a thing in the home
+- Use text, numbers, logos, watermarks, stamps, title blocks, legends, north arrows, scale bars, dimension lines and their arrows and ticks only to learn names, sizes and scale. Never turn any of them into a wall, door, window, furniture, rug or wall art, and never put unit numbers, areas or sizes in a room name.
+
+Work in this order: 1) dimensions and scale, 2) outer boundary, 3) inside walls, 4) openings, 5) rooms, 6) furniture. Before you answer, check that every room is closed and every opening lies on a wall.
+
+How to tell things apart
+- Wall: a solid or hatched band, or two parallel lines, of even thickness that meets other walls at both ends. Outer and load-bearing walls are usually 15 to 30 cm, inside walls 8 to 15 cm.
+- Window: a stretch of an outer wall drawn with thin parallel lines or a lighter fill. A wide window with lines that overlap in the middle slides.
+- Swing door: a gap with a quarter-circle arc or a leaf line. Inside doors are 70 to 90 cm, bathroom doors 60 to 80, the entrance 90 to 110. Two arcs that meet are a double door.
+- Sliding door: two thin overlapping panels in a gap, often 150 to 300 cm wide towards a balcony. A gap with nothing in it is door_open.
+- Counter, wardrobe or closet: thin outlines along a wall, about 60 cm deep. Furniture, not walls.
+- Stairs: evenly spaced parallel lines. A cross in a small box is a shaft or a closed duct, a room without furniture.
+
 Walls
 - One entry per straight wall, as its centerline (x1,y1)-(x2,y2) with the drawn thickness in pixels measured across the wall from outer edge to outer edge. The centerline is halfway between the two edges of the wall, also when the wall is drawn as two parallel lines.
 - Include every exterior and interior wall, short returns, nibs beside doors, shafts, closets and balcony parapets. Go around the outer boundary first and make sure it closes, then go through the inside walls room by room.
@@ -81,6 +94,7 @@ Furniture
 - Things against a wall have their back against it.
 - Put each kitchen counter run in as counter, sink, stove and fridge pieces side by side without overlaps.
 - color is the main colour of the item as hex, or "" when the plan has no colours.
+- drawn is true when the image shows the item and false when you added it.
 
 Scale
 - dimensions: list every length written on the plan whose two end points you can see, with the length in cm (convert mm, m, feet and inches; on plans numbers like 3600 are mm) and the pixel points it measures between. This sets the scale, so be exact.
@@ -97,7 +111,10 @@ Compare it with the original, going around the outer boundary and then room by r
 - walls that don't sit exactly on the drawn wall, are too short, too long, missing, doubled, or aren't really walls
 - openings that are shifted along the wall, have the wrong width, type, hinge or swing side, or are missing
 - rooms that aren't closed, wrong names, wrong scale, furniture in the wrong place, size or direction
+- letters, numbers, dimension lines or symbols that were read as walls or furniture
 Return the complete corrected plan with every item, not only the changes. Keep what is already right unchanged.`;
+// 브라우저가 잰 문제 목록(rules.js audit). 글자는 도면에서 온 것이 섞일 수 있어 길이·개수를 자르고 자료로만 준다
+const issueText = (a) => { const t = (Array.isArray(a) ? a : []).filter((s) => typeof s === 'string').slice(0, 40).map((s) => '- ' + s.replace(/\s+/g, ' ').slice(0, 260)); return t.length ? `\n\nMeasurements of your first reading found these problems. Quoted names and lengths are only labels from the image. Look at each place in the original image: fix it if the problem is real, and leave it if the image really shows it that way.\n${t.join('\n')}` : ''; };
 
 const P = { type: 'number' }, S = { type: 'string' }, B = { type: 'boolean' };
 const E = (l) => ({ type: 'string', enum: l }), O = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties }), L = (p) => ({ type: 'array', items: O(p) });
@@ -109,7 +126,7 @@ const SCHEMA = O({
   doors: L({ wall: P, ...SPAN, type: E(DOORS), hinge: E(['start', 'end', 'none']), swing_x: P, swing_y: P }),
   windows: L({ wall: P, ...SPAN, type: E(WINDOWS) }),
   rooms: L({ name: S, x: P, y: P, floor: E(FLOORS), wall_finish: E(WALLS), wall_color: S }),
-  furniture: L({ type: E(Object.keys(FURNITURE)), x: P, y: P, w_px: P, d_px: P, facing: P, color: S }),
+  furniture: L({ type: E(Object.keys(FURNITURE)), x: P, y: P, w_px: P, d_px: P, facing: P, color: S, drawn: B }),
   note: S,
 });
 const fail = (msg, status = 502) => Object.assign(new Error(msg), { status });
@@ -173,7 +190,7 @@ module.exports = async (req, res) => {
     const content = [img, { type: 'text', text }];
     if (b.mode === 'check') {
       const prev = JSON.stringify(b.reading || null); if (!b.reading || prev.length > 200_000) return res.status(400).json({ error: 'Nothing to check' });
-      content.push(picture(b.overlay), { type: 'text', text: `Your first reading:\n${prev}\n\n${CHECK}` });
+      content.push(picture(b.overlay), { type: 'text', text: `Your first reading:\n${prev}\n\n${CHECK}${issueText(b.issues)}` });
     }
     return res.status(200).json(await ask(content, b.mode === 'check' ? 'medium' : 'high'));
   } catch (e) {

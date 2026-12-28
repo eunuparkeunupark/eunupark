@@ -6,6 +6,7 @@ import { wallById, wlen, roomArea, movePoints, syncRooms, clampOpen, deleteWall,
 
 const SVG = (d, extra = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${extra}>${d}</svg>`;
 export const IC = {
+  hand: SVG('<path d="M8 13V5.8a1.6 1.6 0 0 1 3.2 0V11M11.2 11V4.2a1.6 1.6 0 0 1 3.2 0V11M14.4 11V5.8a1.6 1.6 0 0 1 3.2 0v8.4a6.3 6.3 0 0 1-6.3 6.3c-2.6 0-4-1-5.3-3L3.6 13.4a1.6 1.6 0 0 1 2.7-1.7L8 14"/>'),
   room: SVG('<rect x="4.5" y="4.5" width="15" height="15" rx="1"/>'),
   wall: SVG('<path d="M5 19L19 5"/>'),
   door: SVG('<rect x="6" y="3.5" width="12" height="17" rx="1" fill="currentColor" stroke="none"/><circle cx="15" cy="12.5" r="1.1" fill="#fff" stroke="none"/>'),
@@ -13,6 +14,7 @@ export const IC = {
   home: SVG('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'),
   zoom: SVG('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20M10.5 8v5M8 10.5h5"/>'),
   image: SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8.5"/>'),
+  imageOff: SVG('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M20.5 16l-5-5-8 8.5M3 3l18 18"/>'),
   file: SVG('<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/>'),
   open: SVG('<path d="M4 19.5V6a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V10"/><path d="M4 19.5l3-8h15l-3 8z"/>'),
   undo: SVG('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>'),

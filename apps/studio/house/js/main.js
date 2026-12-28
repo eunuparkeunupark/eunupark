@@ -10,7 +10,7 @@ const LS = (k, d) => { const v = localStorage.getItem('ephouse-' + k); return v 
 const RATIOS = [1, 1.5, 2]; // 3D 선명도(기본 1)
 const app = {
   plan: emptyPlan(), sel: null, tool: 'item', placing: null, mode: '2d',
-  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false), height: 170, ratio3d: RATIOS.find((n) => n === +localStorage.getItem('ephouse-ratio3d')) || 1,
+  gridOn: LS('gridOn', true), dimsOn: LS('dimsOn', true), namesOn: LS('namesOn', true), snap: LS('snap', true), wallsOn: LS('wallsOn', false), height: 170, ratio3d: RATIOS.find((n) => n === +localStorage.getItem('ephouse-ratio3d')) || 1,
 };
 // 남이 준 파일을 읽을 때: 글자 값에서 태그·따옴표를 뺀다(색·이름이 그대로 HTML 속성에 들어가는 곳이 있음)
 const noTags = (k, v) => (typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
@@ -70,7 +70,7 @@ const exists = (s) => COLS[s.kind] && (app.plan[COLS[s.kind]] || []).some((x) =>
 function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); setSaved('Editing…'); }
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
-  P.plan = app.plan; P.updated = Date.now(); P.bg = app.bg ? { src: app.bg.src, x: app.bg.x, y: app.bg.y, w: app.bg.w, op: app.bg.op } : null;
+  P.plan = app.plan; P.updated = Date.now(); P.bg = app.bg ? { src: app.bg.src, x: app.bg.x, y: app.bg.y, w: app.bg.w, op: app.bg.op, off: !!app.bg.off } : null;
   try { const c = v2.snapshot(320, true); const t = document.createElement('canvas'); t.width = 320; t.height = 200; const x = t.getContext('2d'); x.fillStyle = '#f5f5f5'; x.fillRect(0, 0, 320, 200); const k = Math.min(300 / c.width, 186 / c.height); x.drawImage(c, (320 - c.width * k) / 2, (200 - c.height * k) / 2, c.width * k, c.height * k); P.thumb = t.toDataURL('image/jpeg', 0.72); } catch (e) { console.warn('thumb', e); }
   setSaved('Saving…'); await store.save({ ...P, plan: clone(app.plan) }); setSaved(store.mode === 'db' ? 'Saved' : 'Saved in this browser');
 }
@@ -86,8 +86,8 @@ function refresh(live) {
 let v3dDirty = true;
 app.live = () => { if (app.sel) panels.renderRight(); };
 app.redraw = () => v2.render();
-app.select = (s) => { app.sel = s; v2.render(); panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall' || app.tool === 'dim') panels.renderLeft(); v3?.select(s); };
-app.setTool = (t) => { if (t !== 'wall') v2.finishWall(); app.tool = t; app.placing = null; panels.renderLeft(); updTools(); v2.render(); $('#hintBar').textContent = HINTS[t] || ''; if (app.mode === '3d' && (t === 'room' || t === 'wall' || t === 'dim')) setMode('2d'); };
+app.select = (s) => { if (s && app.tool === 'look') return; app.sel = s; v2.render(); panels.renderRight(); if (app.tool === 'room' || app.tool === 'wall' || app.tool === 'dim') panels.renderLeft(); v3?.select(s); };
+app.setTool = (t) => { if (t !== 'wall') v2.finishWall(); app.tool = t; app.placing = null; if (t === 'look') { v2.cancel(); app.bgMove = false; app.calib = null; app.select(null); } document.body.classList.toggle('looking', t === 'look'); panels.renderLeft(); updTools(); v2.render(); if (app.mode === '3d') hint3d(); else $('#hintBar').textContent = HINTS[t] || ''; if (app.mode === '3d' && (t === 'room' || t === 'wall' || t === 'dim')) setMode('2d'); };
 app.place = (pl) => { app.placing = pl; panels.renderLeft(); v2.render(); $('#stage').classList.toggle('placing', !!pl); if (pl && app.mode === '3d') setMode('2d'); $('#hintBar').textContent = pl ? (pl.kind === 'item' ? 'Click on the plan to place it · R rotate · Esc cancel' : 'Click on a wall to put it there · Esc cancel') : HINTS[app.tool] || ''; };
 app.focus2d = () => {};
 app.deleteSel = () => {
@@ -124,13 +124,13 @@ function setHeight(cm) {
   app.height = Math.min(210, Math.max(100, Math.round(cm / 5) * 5)); $('#tallIn').value = app.height; v3?.setHeight(app.height);
   const inch = Math.round(app.height / 2.54); $('#tallV').textContent = UNITS.u === 'ft' ? `${Math.floor(inch / 12)}′${inch % 12}″` : app.height; $('#tallU').textContent = UNITS.u === 'ft' ? '' : 'cm';
 }
-const hint3d = () => { $('#hintBar').textContent = !v3?.ready ? 'Getting 3D ready…' : !v3.S.walk ? 'Drag to look around 360° · right-drag to move · scroll to zoom · click to select' : v3.touching() ? 'Drag on the left to walk · drag on the right to look around' : 'W A S D to walk · right-drag or drag to look · scroll for height · Esc to go back to Sky'; };
-const HINTS = { dim: 'Drag to measure · Shift 15° steps · Alt no snapping', item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
+const hint3d = () => { $('#hintBar').textContent = !v3?.ready ? 'Getting 3D ready…' : !v3.S.walk ? 'Drag to look around 360° · right-drag to move · scroll to zoom' + (app.tool === 'look' ? '' : ' · click to select') : v3.touching() ? 'Drag on the left to walk · drag on the right to look around' : 'W A S D to walk · right-drag or drag to look · scroll for height · Esc to go back to Sky'; };
+const HINTS = { look: 'Drag to move around · scroll to zoom · nothing gets selected or changed', dim: 'Drag to measure · Shift 15° steps · Alt no snapping', item: 'Pick furniture on the left, then click the plan · drag to move · drag the round handle to rotate', door: 'Pick a door or window, then click a wall', room: 'Drag on the plan to draw a room', wall: 'Click to place corners · double-click or Esc to finish' };
 
 /* ================= 2D / 3D ================= */
 let making = null;
 const ensure3d = () => making ||= import('./view3d.js').then((m) => {
-  v3 = m.createView3D($('#v3d'), { onPick: (u) => { if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, ratio: app.ratio3d }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; return v3;
+  v3 = m.createView3D($('#v3d'), { onPick: (u) => { if (app.tool === 'look') return; if (!u || !u.kind) { app.select(null); return; } app.select({ kind: u.kind, id: u.id }); }, onHeight: setHeight, ratio: app.ratio3d }); v3.setHeight(app.height); v3.setWalls(app.wallsOn); v3dDirty = true; return v3;
 }).catch((e) => { making = null; throw e; });
 // 3D 를 누르면 바로 뜨게: 도면에 쓰인 무늬는 열자마자 Worker 가 그리고, 화면이 한가해지면 3D 를 뒤에서 한 번 만들어 둔다
 const fetchTex = () => prefetch(new Set(app.plan.rooms.map((r) => r.floor)), new Set(app.plan.walls.flatMap((w) => [finishOf(w, 'sl').f, finishOf(w, 'sr').f])));
@@ -143,7 +143,7 @@ function warm3d() {
 }
 async function setMode(m) {
   if (m === app.mode && (m === '2d' || v3)) return;
-  app.mode = m; $('#stage').dataset.mode = m; $('#editor').dataset.mode = m; updViewBtns(); updZoom();
+  app.mode = m; $('#stage').dataset.mode = m; $('#editor').dataset.mode = m; updViewBtns(); updZoom(); updBg();
   if (m === '3d') {
     await ensure3d();
     if (app.mode !== '3d') return;
@@ -233,10 +233,17 @@ async function importFile(f) {
 }
 
 /* ================= 따라 그리기 그림 ================= */
+// 밑에 깐 그림 켜기·끄기: 그림이 있을 때만 도구 줄에 버튼이 보인다(끈 그림은 지워지지 않고 다시 켤 수 있음)
+function updBg() {
+  const b = $('#bBg'), bg = app.bg, on = !!bg && !bg.off; b.hidden = !bg || app.mode === '3d'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  b.title = (on ? 'Hide' : 'Show') + ' the image under the plan (I)'; b.innerHTML = `${on ? IC.image : IC.imageOff}<span class="zl">Image ${on ? 'on' : 'off'}</span>`;
+}
+function showBg(on) { if (!app.bg) return; app.bg.off = !on; if (!on) { app.calib = null; app.bgMove = false; $('#hintBar').textContent = HINTS[app.tool] || ''; } updBg(); v2.render(); scheduleSave(); }
 function setBg(b) {
-  if (!b || !b.src) { app.bg = null; v2?.render(); return; }
+  if (!b || !b.src) { app.bg = null; updBg(); v2?.render(); return; }
   const img = new Image(); img.onload = () => v2?.render(); img.src = b.src;
-  app.bg = { src: b.src, x: +b.x || 0, y: +b.y || 0, w: +b.w || 1000, op: b.op ?? 0.5, img };
+  app.bg = { src: b.src, x: +b.x || 0, y: +b.y || 0, w: +b.w || 1000, op: b.op ?? 0.5, off: b.off ?? b.op === 0.35, img }; // off = 숨김. 0.35 는 예전에 AI 가 바닥에 깔아 두던 그림이라 숨긴 채로 연다
+  updBg();
 }
 function pickImage(cb) { const i = $('#imgIn'); i.onchange = () => { const f = i.files[0]; i.value = ''; if (f) cb(f); }; i.click(); }
 async function traceFrom(file) {
@@ -249,7 +256,7 @@ async function traceFrom(file) {
 }
 // 축척: 그림 위 두 점을 누르고 실제 길이를 넣으면 그림 크기를 맞춘다
 function setScale(first) {
-  if (!app.bg) return;
+  if (!app.bg) return; showBg(true);
   app.setTool('wall'); app.select(null); app.bgMove = false;
   app.calib = { pts: [], done: (a, b) => {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1]); $('#hintBar').textContent = HINTS[app.tool] || '';
@@ -285,7 +292,7 @@ async function runAI() {
     const r = toPlan(ai, aiImg, kw);
     if (!r.plan.walls.length) throw new Error('No walls were found in that image');
     app.plan = r.plan; app.sel = null;
-    if ($('#aiTrace').checked && r.bg) setBg({ src: await shrink(aiImg.src), ...r.bg, op: 0.35 }); else setBg(null);
+    setBg(r.bg ? { src: await shrink(aiImg.src), ...r.bg, op: 0.5, off: true } : null); // 원본 그림(글씨 포함)은 바닥에 깔지 않는다. 도구 줄의 Image 버튼으로만 겹쳐 봄
     app.commit('Recreate from image'); v2.fit(); d.close();
     toast(`${r.plan.rooms.length} rooms, ${r.plan.opens.length} doors and windows, ${r.plan.items.length} items · Ctrl+Z to undo`);
   } catch (e) { $('#aiMsg').textContent = e.message || 'Something went wrong'; $('#aiGo').disabled = false; }
@@ -297,10 +304,11 @@ function viewMenu(anchor) {
   const t = (k, label) => ({ label, value: 't:' + k, check: app[k] !== false });
   const bg = app.bg;
   menu(anchor, [
-    t('gridOn', 'Grid'), t('dimsOn', 'Measurements'), t('snap', 'Snap to grid'), '-',
+    t('gridOn', 'Grid'), t('dimsOn', 'Measurements'), t('namesOn', 'Room names'), t('snap', 'Snap to grid'), '-',
     { label: 'Metric (m)', value: 'u:m', check: UNITS.u === 'm' }, { label: 'Imperial (ft)', value: 'u:ft', check: UNITS.u === 'ft' }, '-',
     ...RATIOS.map((n) => ({ label: `3D resolution ${n}×`, value: 'r:' + n, check: app.ratio3d === n })), '-',
     ...(bg ? [
+      { label: 'Show image under the plan', value: 'bgshow', check: !bg.off },
       { label: 'Image 25%', value: 'op:0.25', check: Math.abs(bg.op - 0.25) < 0.01 }, { label: 'Image 50%', value: 'op:0.5', check: Math.abs(bg.op - 0.5) < 0.01 }, { label: 'Image 80%', value: 'op:0.8', check: Math.abs(bg.op - 0.8) < 0.01 },
       { label: 'Move image', value: 'bgmove', check: !!app.bgMove }, { label: 'Set image scale…', value: 'scale', icon: IC.ruler }, { label: 'Remove image', value: 'bgdel', icon: IC.trash },
     ] : [{ label: 'Trace over an image…', value: 'trace', icon: IC.trace }]),
@@ -308,8 +316,9 @@ function viewMenu(anchor) {
     if (v.startsWith('t:')) { const k = v.slice(2); app[k] = app[k] === false; localStorage.setItem('ephouse-' + k, app[k] ? '1' : '0'); v2.render(); }
     else if (v.startsWith('u:')) { UNITS.u = v.slice(2); localStorage.setItem('ephouse-units', UNITS.u); refresh(); panels.renderLeft(); }
     else if (v.startsWith('r:')) { app.ratio3d = +v.slice(2); localStorage.setItem('ephouse-ratio3d', app.ratio3d); v3?.setRatio(app.ratio3d); }
-    else if (v.startsWith('op:')) { app.bg.op = +v.slice(3); v2.render(); scheduleSave(); }
-    else if (v === 'bgmove') { app.bgMove = !app.bgMove; $('#hintBar').textContent = app.bgMove ? 'Drag to move the image · Esc when done' : HINTS[app.tool] || ''; v2.render(); }
+    else if (v.startsWith('op:')) { app.bg.op = +v.slice(3); showBg(true); }
+    else if (v === 'bgshow') showBg(bg.off);
+    else if (v === 'bgmove') { showBg(true); if (app.tool === 'look') app.setTool('item'); app.bgMove = !app.bgMove; $('#hintBar').textContent = app.bgMove ? 'Drag to move the image · Esc when done' : HINTS[app.tool] || ''; v2.render(); }
     else if (v === 'scale') setScale();
     else if (v === 'bgdel') { setBg(null); app.bgMove = false; scheduleSave(); }
     else if (v === 'trace') pickImage((f) => traceFrom(f));
@@ -324,7 +333,7 @@ function viewMenu(anchor) {
   $('#bUpload').insertAdjacentHTML('afterbegin', IC.upload); $('#bView').insertAdjacentHTML('afterbegin', IC.view);
   app.bgMoved = () => scheduleSave();
   $('#bWalk').innerHTML = IC.walk; $('#bTop').innerHTML = IC.top; $('#bOrbit').innerHTML = IC.orbit;
-  for (const b of $$('#toolbar [data-tool]')) b.innerHTML = { room: IC.room, wall: IC.wall, door: IC.door, item: IC.sofa, dim: IC.ruler }[b.dataset.tool];
+  for (const b of $$('#toolbar [data-tool]')) b.innerHTML = { look: IC.hand, room: IC.room, wall: IC.wall, door: IC.door, item: IC.sofa, dim: IC.ruler }[b.dataset.tool];
   app.zoomed = updZoom; window.__house = { app, store, get v2() { return v2; }, get v3() { return v3; } }; // 브라우저 테스트용
   v2 = createView2D($('#c2d'), app); panels = createPanels(app); updTools(); updViewBtns();
   $('#toolbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) app.setTool(b.dataset.tool); });
@@ -339,6 +348,7 @@ function viewMenu(anchor) {
     { label: 'Open plan file (.ephouse)…', value: 'import', icon: IC.open },
   ], null, (v) => app.action(v)));
   $('#bView').addEventListener('click', (e) => viewMenu(e.currentTarget));
+  $('#bBg').addEventListener('click', () => showBg(app.bg?.off));
   $('#aiPick').addEventListener('click', () => pickImage(aiFile));
   $('#aiPrev').addEventListener('click', () => { if (!$('#dlgAI').classList.contains('busy')) pickImage(aiFile); });
   $('#aiGo').addEventListener('click', runAI);
@@ -379,7 +389,7 @@ function viewMenu(anchor) {
     if (mod && k === 'y') { e.preventDefault(); redo(); return; }
     if (mod && k === 'd') { e.preventDefault(); app.duplicate(); return; }
     if (mod && k === 'c') { if (app.copy()) e.preventDefault(); return; }
-    if (mod && k === 'v') { if (app.paste()) e.preventDefault(); return; }
+    if (mod && k === 'v') { if (app.tool === 'look') return; if (app.paste()) e.preventDefault(); return; }
     if (mod && k === 'x') { if (app.copy()) { e.preventDefault(); app.deleteSel(); } return; }
     if (mod && k === 's') { e.preventDefault(); saveNow().then(() => toast('Saved')); return; }
     if (mod) return;
@@ -393,6 +403,8 @@ function viewMenu(anchor) {
       app.setTool('room'); return;
     }
     if (k === 'f' && app.sel?.kind === 'open') { const o = app.plan.opens.find((x) => x.id === app.sel.id); o.flip = !o.flip; app.commit('Flip door'); return; }
+    if (k === 'i' && app.bg && app.mode === '2d') { showBg(app.bg.off); return; }
+    if (k === 'h') { app.setTool('look'); return; }
     if (k === 'w') { app.setTool('wall'); return; }
     if (k === 'm') { app.setTool('dim'); return; }
     if (k === 'l' && app.sel?.kind === 'item') { const it = app.plan.items.find((x) => x.id === app.sel.id); if (it.lock) delete it.lock; else it.lock = true; app.commit(it.lock ? 'Lock' : 'Unlock'); return; }
