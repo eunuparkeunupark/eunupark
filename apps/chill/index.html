@@ -896,6 +896,30 @@ body.mp .tile .t-mid{padding-top:14%}
 .mp-who{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}.mp-who>span{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:3px 14px 3px 4px;max-width:100%}.mp-who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mp-who .av.sm{width:30px;height:30px;font-size:13px}
 .mp-wait .g-end{margin-top:2px}
 /* 댄스타임(js/danceui.js) */
+/* 더빙 게임 */
+.g-panel.db-panel{width:min(100%,1000px);padding:14px}
+.db{width:100%}.db [hidden]{display:none!important}
+.db-sw{display:flex;justify-content:center;gap:6px;margin:0 0 12px}.db-sw button{border:var(--bw) solid var(--line);background:#fff;border-radius:999px;padding:8px 18px;font-size:15px;font-weight:700;color:#777}.db-sw button.on{background:#16181d;border-color:#16181d;color:#fff}
+.db-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,210px),1fr));gap:12px}
+.db-card{border:var(--bw) solid var(--line);border-radius:20px;background:#fff;box-shadow:var(--w-soft-1);padding:0 0 12px;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.db-card canvas,.db-card>i{display:block;width:100%;aspect-ratio:16/9;margin-bottom:7px}.db-card>i{display:flex;align-items:center;justify-content:center;background:#f1f1ef;color:#666;font:400 54px/1 Inter,sans-serif}
+.db-card b{font-size:clamp(14px,3.8vw,17px);font-weight:800;padding:0 8px;word-break:keep-all}.db-card span{color:#999;font-size:13px;font-weight:600;padding:0 8px}
+@media (hover:hover){.db-card:hover{border-color:#666}}
+.db-trim{display:flex;flex-direction:column;align-items:center;gap:12px}.db-trim video{max-width:100%;max-height:46vh;border-radius:20px;background:#16181d}
+.db-trim label{display:flex;align-items:center;gap:12px;width:min(100%,460px);font-weight:700;font-size:15px}.db-trim label input{flex:1;accent-color:#16181d;min-width:0}.db-trim label b{width:3.4em;text-align:right}
+.db .pt-btn{height:46px;min-width:0;font-size:16px;padding:0 22px}.db .pt-btn:disabled{opacity:.5}
+.db-go,.db-ctl{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}.db-ctl:not(:empty){margin-top:12px}
+.db-cv{position:relative;margin:0 auto;border-radius:clamp(14px,2vw,24px);overflow:hidden;background:#16181d}.db-cv canvas{position:relative;display:block;width:100%;height:100%}.db-cv video{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.db-line{position:relative;display:flex;gap:4px;margin:10px auto 0;max-width:820px}.db-line span{min-width:0;height:22px;border-radius:7px;background:#f1f1ef;color:var(--c);box-shadow:inset 0 0 0 2px var(--c);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;overflow:hidden}
+.db-line span.on{background:#ffd43b;color:#16181d}.db-head{position:absolute;left:0;top:0;bottom:0;border-right:3px solid #16181d;pointer-events:none}
+/* 철인 3종: 캔버스 + 그 아래 남는 자리 전체가 누르는 곳 */
+.g-main .ir-slot{width:100%}.ir{display:flex;flex-direction:column;gap:clamp(8px,1.4vh,14px);width:100%;min-height:0;-webkit-user-select:none;user-select:none}
+.ir [hidden]{display:none!important}
+.ir-cv{flex:none;border:var(--bw) solid var(--line);border-radius:clamp(20px,3vw,34px);overflow:hidden;background:#dff3ff;box-shadow:var(--w-soft-1);touch-action:none;cursor:pointer}.ir-cv canvas{display:block;width:100%;height:100%}
+.ir-pad{flex:1;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:var(--bw) solid var(--line);border-radius:clamp(20px,3vw,34px);background:#fff;box-shadow:var(--w-soft-1);touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center;padding:6px 14px}
+.ir-pad b{font-size:clamp(26px,5vh,44px);font-weight:900;line-height:1.1}.ir-pad span{color:#999;font-weight:600;font-size:clamp(13px,1.9vh,16px)}
+.ir-pad.on{background:#ececec;transform:scale(.99)}.ir-pad[data-s="3"]{background:#16181d;color:#fff}.ir-pad[data-s="3"].on{background:#434343}
+.ir-end{align-self:center;width:min(100%,520px)}.ir-end .dr-rank{width:100%}
 .g-panel.dn-panel{width:min(100%,560px)}
 .dn{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:min(50dvh,440px);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .dn-bar{width:100%;height:10px;border-radius:999px;background:#eee;overflow:hidden;flex:none}.dn-bar i{display:block;height:100%;background:#999;width:0}

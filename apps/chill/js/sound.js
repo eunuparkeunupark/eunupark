@@ -35,6 +35,12 @@ function tone(freq, at, len, gain, type = 'triangle') {
   o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.02);
 }
 
+// 높이가 미끄러지는 음
+function slide(f0, f1, len, gain) {
+  const c = ctx(); if (!c || c.state !== 'running') return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.02);
+}
+
 // 걸러진 잡음 한 번: 카드가 휙 지나가거나(swish) 탁 내려앉는(slap) 소리
 function noise(at, len, f0, f1, gain, q = 1.2) {
   const c = ctx(); if (!c || c.state !== 'running') return;
@@ -46,6 +52,7 @@ function noise(at, len, f0, f1, gain, q = 1.2) {
   n.buffer = b; n.connect(bp); bp.connect(g); g.connect(bus); n.start(t); n.stop(t + len + 0.02);
 }
 // 음악을 직접 만드는 화면(댄스타임)이 쓰는 문: 소리를 낼 수 있을 때만
+export const audioCtx = () => ctx(); // 소리 크기와 상관없이(더빙 녹음)
 export function audio() { const c = ctx(); return c && c.state === 'running' && vol > 0 ? { ac: c, out: bus } : null; }
 export const sound = {
   swish(at = 0) { noise(at, 0.16, 1800, 5200, 0.22, 0.9); },
@@ -88,6 +95,13 @@ export const sound = {
   yut() { for (const [t, f] of [[0.62, 900], [0.7, 1150], [0.76, 820], [0.88, 1300], [0.95, 980], [1.04, 760]]) { noise(t, 0.05, f * 3, f * 1.6, 0.3, 1.6); tone(f, t, 0.07, 0.16, 'triangle'); } },
   step(i = 0) { click(700 + i * 60, 0.3, 0.05); },
   boom() { noise(0, 0.9, 900, 60, 0.9, 0.4); tone(70, 0, 0.7, 0.7, 'sine'); tone(46, 0.05, 0.9, 0.5, 'sine'); this.fire(); },
+  // 철인 3종: 뛰기·물 젓기·링·부딪힘·물 튀김·출발 호각
+  jump(two) { slide(two ? 420 : 300, two ? 900 : 640, 0.15, 0.13); },
+  stroke() { noise(0, 0.14, 500, 1300, 0.2, 0.8); },
+  ring() { tone(988, 0, 0.09, 0.14, 'square'); tone(1319, 0.08, 0.26, 0.14, 'square'); },
+  bump() { noise(0, 0.12, 900, 200, 0.55, 0.6); slide(260, 70, 0.22, 0.3); },
+  splash(k = 1) { noise(0, 0.5 * k, 2600, 500, 0.5 * k, 0.5); noise(0.06, 0.6 * k, 5200, 1500, 0.22 * k, 0.6); },
+  whistle() { for (const t of [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]) tone(t % 0.1 < 0.04 ? 2350 : 2150, t, 0.07, 0.12, 'square'); },
   turn() { noise(0, 0.12, 900, 3600, 0.35, 0.9); tone(700, 0.08, 0.3, 0.16, 'square'); },
   eat(good) { if (good) { click(520, 0.35, 0.05); tone(880, 0.04, 0.1, 0.14, 'sine'); } else { tone(150, 0, 0.25, 0.24, 'square'); noise(0, 0.2, 700, 160, 0.3, 0.6); } },
   caught() { noise(0, 0.03, 5200, 2600, 0.45, 0.8); tone(392, 0.05, 0.12, 0.16, 'square'); tone(294, 0.18, 0.26, 0.16, 'square'); },

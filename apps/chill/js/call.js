@@ -719,6 +719,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     S, peers, vols, speaking,
     get members() { return members; },
     get localVideo() { return video; },
+    // 게임이 목소리를 녹음할 때(더빙): 처리 전 마이크의 사본. 마이크를 꺼 뒀어도 사본만 켜진다
+    micCopy() { const t = local && local.getAudioTracks()[0]; if (!t || t.readyState === 'ended') return null; const c = t.clone(); c.enabled = true; return new MediaStream([c]); },
     get rawCam() { return camRaw; }, // 보정·필터 전 원래 캠(표정 따라하기 채점)
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,

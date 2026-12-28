@@ -1,8 +1,9 @@
 // 따라해보세요!(js/games/copy.js)의 영상 쪽: 춤 리스트(data/dances/list.json + <id>.mp4), 차례인 사람의 캠 녹화(MediaRecorder),
-// 녹화한 영상을 DataChannel 조각('cdc')으로 모두에게, 무대 패널 안 영상(보기·카운트다운·녹화·처음부터 다시 보기·원본 vs 마지막),
+// 녹화한 영상을 DataChannel 조각(clips.js)으로 모두에게, 무대 패널 안 영상(보기·카운트다운·녹화·처음부터 다시 보기·원본 vs 마지막),
 // 원본 음악, AI 점수(호스트 브라우저가 MediaPipe Pose 로 원본과 마지막 사람 춤의 팔다리 방향을 비교, 100점 만점).
 // 춤 추가: data/dances/<id>.mp4 를 넣고 list.json 에 { "id", "name", "dur"(초, 20 까지 씀) } 한 줄.
 import { makePose } from './facecore.js';
+import { clips, sendClip as send, keep, forget, record } from './clips.js';
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const base = new URL('../data/dances/', import.meta.url).href;
 export const danceURL = (id) => `${base}${encodeURIComponent(id)}.mp4`;
@@ -17,69 +18,9 @@ export const danceById = (id) => (list || []).find((d) => d.id === id) || null;
 loadDances();
 
 let A = null; // { call, games, me, nameOf, toast }
-const clips = new Map(); // `${game id}:${i}` → { url, blob }
-const parts = new Map();
 const done = new Set(); // 이번 판에서 이미 한 일(`${id}:${i}:watching` …)
 
 export function initCopy(o) { A = o; }
-
-// ── 영상 주고받기 ──
-// 머리 'cdh' {k, id, n, ty}(JSON) 뒤에 바이너리 조각 n 개: 앞 4바이트 = id, 나머지 = 영상 바이트(16KB). 예전 글자 조각 'cdc' 도 받음.
-const CH = 16000, BIN = 16 * 1024;
-async function sendClip(key, blob) {
-  const buf = new Uint8Array(await blob.arrayBuffer());
-  const id = (Math.random() * 0xffffffff) >>> 0, n = Math.max(1, Math.ceil(buf.length / BIN));
-  A.call.broadcast({ t: 'cdh', k: key, id, n, ty: blob.type || 'video/webm' });
-  for (let i = 0; i < n; i++) {
-    const part = buf.subarray(i * BIN, (i + 1) * BIN), msg = new Uint8Array(4 + part.length);
-    new DataView(msg.buffer).setUint32(0, id); msg.set(part, 4);
-    A.call.broadcastBin(msg.buffer);
-    if (i % 16 === 15) await A.call.drain();
-  }
-  await A.call.drain(0);
-}
-const bins = new Map(); // `${uid}:${id}` → { k, n, ty, got: [] }
-export function onClipData(uid, m) {
-  if (m.t === 'cdh') {
-    if (typeof m.k !== 'string' || clips.has(m.k) || !(m.n > 0 && m.n < 4000) || !/^video\/(webm|mp4|x-matroska)/.test(m.ty || '')) return;
-    bins.set(`${uid}:${m.id >>> 0}`, { k: m.k, n: m.n, ty: m.ty, got: [] });
-    return;
-  }
-  if (m.t === 'bin') {
-    if (!(m.b instanceof ArrayBuffer) || m.b.byteLength < 4) return;
-    const key = `${uid}:${new DataView(m.b).getUint32(0)}`, B = bins.get(key); if (!B) return;
-    B.got.push(new Uint8Array(m.b, 4)); // 한 사람이 보낸 조각은 순서대로 온다(ordered DataChannel)
-    if (B.got.length < B.n) return;
-    bins.delete(key);
-    if (clips.has(B.k)) return;
-    const b = new Blob(B.got, { type: B.ty });
-    clips.set(B.k, { blob: b, url: URL.createObjectURL(b) });
-    return;
-  }
-  if (m.t !== 'cdc' || typeof m.k !== 'string' || clips.has(m.k)) return;
-  const P = parts.get(m.k) || { n: m.n, got: new Array(m.n), c: 0 };
-  if (!P.got[m.i]) { P.got[m.i] = m.d; P.c++; } parts.set(m.k, P);
-  if (P.c < P.n) return;
-  parts.delete(m.k);
-  const url = P.got.join('');
-  if (!/^data:video\/(webm|mp4|x-matroska)[;,]/.test(url)) return;
-  fetch(url).then((r) => r.blob()).then((b) => { clips.set(m.k, { blob: b, url: URL.createObjectURL(b) }); });
-}
-function forget(id) { for (const [k, c] of clips) if (!k.startsWith(id + ':')) { URL.revokeObjectURL(c.url); clips.delete(k); } }
-
-// ── 녹화 ──
-const MIMES = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'];
-async function record(stream, ms) {
-  const mime = MIMES.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
-  const rec = new MediaRecorder(new MediaStream(stream.getVideoTracks()), { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 700000 });
-  const chunks = [];
-  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-  const stopped = new Promise((r) => { rec.onstop = r; });
-  rec.start(500);
-  await new Promise((r) => setTimeout(r, ms));
-  rec.stop(); await stopped;
-  return new Blob(chunks, { type: (rec.mimeType || mime || 'video/webm').split(';')[0] });
-}
 
 // ── AI 점수: MediaPipe Pose(처음 쓸 때 CDN 에서) ──
 let lmP = null;
@@ -215,9 +156,9 @@ function sync(s, isOver) {
     recording = key;
     const cam = A.call.localVideo;
     if (!cam) A.games.send({ a: 'fail' });
-    else record(cam, s.dance.dur * 1000).then(async (blob) => {
-      const k = key; clips.set(k, { blob, url: URL.createObjectURL(blob) });
-      await sendClip(k, blob); A.games.send({ a: 'sent' });
+    else record(new MediaStream(cam.getVideoTracks()), s.dance.dur * 1000, 700000).then(async (blob) => {
+      const k = key; keep(k, blob, me);
+      await send(A.call, k, blob); A.games.send({ a: 'sent' });
     }).catch((e) => { console.warn('copy: record', e); A.games.send({ a: 'fail' }); });
   }
   // 호스트: AI 채점 모델은 판이 시작되면 미리 받아 둔다(점수 화면에서 기다리지 않게)
