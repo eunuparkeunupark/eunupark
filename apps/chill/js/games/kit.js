@@ -1,4 +1,4 @@
-// 말로 노는 게임(양세찬·스피드 퀴즈·폭탄 돌리기·빙고·윷놀이·돌림판) 규칙·화면의 공통 부분.
+// 말로 노는 게임(내 게 뭘까?·스피드 퀴즈·폭탄 돌리기·빙고·윷놀이·돌림판) 규칙·화면의 공통 부분.
 import { fresh } from '../drawui.js';
 export const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 export const isBot = (u) => String(u).startsWith('bot:');

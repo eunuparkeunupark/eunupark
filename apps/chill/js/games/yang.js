@@ -1,4 +1,4 @@
-// 양세찬 게임(2~10명): 서로 다음 사람이 맞힐 단어를 써 준다(30초, 안 쓰면 아무 단어나). 내 단어는 나만 못 보고 다른 사람 단어는 칸 아래에 보인다.
+// 내 게 뭘까?(2~10명): 서로 다음 사람이 맞힐 단어를 써 준다(30초, 안 쓰면 아무 단어나). 내 단어는 나만 못 보고 다른 사람 단어는 칸 아래에 보인다.
 // 차례가 오면 말로 질문 하나를 하고, 알겠으면 단어를 친다. 틀리거나 '다음 사람' 을 누르면 넘어감. 먼저 맞힌 순서대로 등수, 마지막 한 명이 꼴찌.
 import { LIAR_TOPICS } from './liar-words.js';
 import { esc, isBot, live, humans, newId, norm, go, any, say, hush, chatPub, bubble, form, secs, rank, panel, bar } from './kit.js';
@@ -17,7 +17,7 @@ function begin(S, ctx) {
   turn(S, any(live(S), ctx), ctx);
 }
 export default {
-  key: 'yang', title: '양세찬 게임', min: 2, max: 10,
+  key: 'yang', title: '내 게 뭘까?', min: 2, max: 10,
   rules: '내 단어는 나만 몰라요. 돌아가며 질문하고 내 단어를 먼저 맞히세요.',
   init(S, players, ctx) {
     Object.assign(S, { id: newId(), order: players, gone: [], word: {}, to: {}, done: [], chat: [], cur: null, tn: 0 });

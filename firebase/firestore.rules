@@ -810,7 +810,7 @@ service cloud.firestore {
     }
 
     // ===== chill (chill_rooms/{rid}: 방·call·call_signals·secret·keys) =====
-    // 방 id = 초대 링크의 ?r= (랜덤 8~24자). 로비가 최근 방 목록을 보여 주므로 로그인 사용자(손님 포함)는 get·list.
+    // 방 id = 초대 링크의 ?r= (랜덤 8~24자). 모르는 사람의 방은 안 보인다: 로그인 사용자(손님 포함)는 id 를 알 때 get 만, 목록은 못 읽는다.
     // 방 문서: owner(방장)·created·name(≤30)·locked + 로비 요약 n·since·ts·hostName(참가자가 10초마다).
     // 이름·잠금은 방장만, 방장이 통화에 없으면(참가 표시가 없거나 60초 넘게 안 갱신) 참가자가 owner 를 자기로.
     // 잠금 비밀번호 secret/pin {pin: 4자리} 은 방장만 읽고 씀. 들어오려는 사람은 keys/{uid} {pin} 을 쓰는데
@@ -849,8 +849,44 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 40
         && request.resource.data.photo is string && request.resource.data.photo.size() <= 900;
     }
+    // 친구: chill_pals/{작은 uid_큰 uid} {u: [둘], by 요청한 사람, ok, n: {uid: 이름}, at}. 요청은 한쪽이, 수락(ok)은 받은 쪽만, 끊기는 둘 다.
+    // chill_users/{uid} {name, photo, on, ts, room{id,name,n,since,g,lock}}: 접속·마지막 접속·지금 있는 방. 본인과 수락한 친구만 읽는다.
+    function chillPairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function chillPal(other) {
+      return exists(/databases/$(database)/documents/chill_pals/$(chillPairId(request.auth.uid, other)))
+        && get(/databases/$(database)/documents/chill_pals/$(chillPairId(request.auth.uid, other))).data.ok == true;
+    }
+    match /chill_pals/{pid} {
+      allow read, delete: if signedIn() && (resource == null || request.auth.uid in resource.data.u);
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['u', 'by', 'ok', 'n', 'at'])
+        && request.resource.data.u is list && request.resource.data.u.size() == 2
+        && request.resource.data.u[0] < request.resource.data.u[1]
+        && pid == request.resource.data.u[0] + '_' + request.resource.data.u[1]
+        && request.auth.uid in request.resource.data.u && request.resource.data.by == request.auth.uid
+        && request.resource.data.ok == false && request.resource.data.at is number
+        && request.resource.data.n is map && request.resource.data.n.keys().hasOnly(request.resource.data.u)
+        && request.resource.data.n.get(request.resource.data.u[0], '') is string && request.resource.data.n.get(request.resource.data.u[0], '').size() <= 40
+        && request.resource.data.n.get(request.resource.data.u[1], '') is string && request.resource.data.n.get(request.resource.data.u[1], '').size() <= 40
+        && !blockedBy(chatOther(request.resource.data.u), request.auth.uid);
+      allow update: if signedIn() && request.auth.uid in resource.data.u && resource.data.by != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok']) && request.resource.data.ok == true;
+    }
+    match /chill_users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || chillPal(uid));
+      allow delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'on', 'ts', 'room']) && request.resource.data.ts == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 900 && request.resource.data.on is bool
+        && (!('room' in request.resource.data) || chillUserRoomOk(request.resource.data.room));
+    }
+    function chillUserRoomOk(r) {
+      return r is map && r.keys().hasOnly(['id', 'name', 'n', 'since', 'g', 'lock']) && r.id is string && r.id.matches('[a-z0-9]{8,24}')
+        && r.name is string && r.name.size() <= 30 && r.n is int && r.n >= 0 && r.n <= 50 && r.since is number
+        && r.g is string && r.g.size() <= 16 && r.lock is bool;
+    }
     match /chill_rooms/{rid} {
-      allow get, list: if signedIn();
+      allow get: if signedIn(); // 목록은 없음: 링크를 받았거나 친구의 방만 들어간다
       allow create: if signedIn() && rid.matches('[a-z0-9]{8,24}')
         && request.resource.data.keys().hasOnly(['owner', 'created', 'name', 'locked', 'fixed'])
         // fixed = 고정 방 주인(Plus 가 자기 것으로만, 그 뒤로 못 바꿈)

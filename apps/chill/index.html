@@ -70,7 +70,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes wcShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .tile.out{opacity:.45}
 .wc.badw .wc-w{color:#c00;text-decoration:line-through}
-body:has(#pin:not([hidden])) .w-fab{display:none}
+body:has(#pin:not([hidden])) .w-fab,body:has(#who:not([hidden])) .w-fab{display:none}
 .wc.low .wc-pie{animation:blink .5s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 .wc-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;font-size:16px;pointer-events:none}
@@ -81,7 +81,7 @@ body:has(#pin:not([hidden])) .w-fab{display:none}
 .tabs{display:flex;justify-content:space-around;padding:10px 16px 14px;width:min(100%,560px);margin:0 auto}
 .tabs button{position:relative;border:0;background:none;width:48px;height:48px;padding:7px;color:#999}
 .tabs button.on{color:#16181d}
-.tabs button.main{width:62px;height:62px;padding:15px;border-radius:50%;background:#fff;border:1px solid var(--line);box-shadow:var(--w-soft-1)}.tabs button.main.on{background:#16181d;border-color:#16181d;color:#fff}
+.tabs button.main{width:66px;height:66px;padding:8px}
 .tabs button.dot::after,.pn-t .dot{content:"";position:absolute;right:4px;top:4px;width:11px;height:11px;border-radius:50%;background:#c00;border:2px solid #fff}
 .tabs{align-items:center}
 .top .ib.hang,.top .ib.hang:hover{background:#c00;color:#fff;box-shadow:none}.top .ib.hang:active{background:#940000}
@@ -433,13 +433,39 @@ body.themed .top{border-radius:0 0 22px 22px;margin-bottom:8px}body.themed .tabs
 .rname[readonly]{cursor:default}
 .in-lobby .rm-only{display:none!important}
 body:not(.in-lobby) #account .w-fs{display:none} /* 방 안은 위 줄 #bFull 을 쓴다 */
-.in-lobby .tabs{display:none}
+.in-lobby #tabs,#ltabs[hidden]{display:none}#ltabs{width:min(100%,360px)}#ltabs button{width:58px;height:58px;padding:9px}.in-lobby .w-fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 /* 로비 */
-#lobby{height:100%;overflow-y:auto;padding:6px 0 96px}
-.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;max-width:1040px;margin:0 auto}
-.room{display:flex;flex-direction:column;gap:14px;text-align:left;border:var(--bw) solid var(--line);border-radius:28px;background:#fff;padding:20px 22px 18px;min-width:0;box-shadow:var(--w-soft-1)}
-.room:hover{border-color:#666}
+#lobby{height:100%}#ltabs .on.dot::after{display:none}
+.lb{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}.lb::-webkit-scrollbar{display:none}
+.lb section{flex:0 0 100%;min-width:0;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding:6px 4px 90px}
+.lb-in{display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}.lb-r .lb-in{max-width:1040px}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+/* 탭을 바꿀 때 가운데 화면만 옆으로(app.js setTab) */
+html[data-slide] .stage{view-transition-name:stage}
+html[data-slide]::view-transition-old(root){display:none}html[data-slide]::view-transition-new(root){animation:none}
+html[data-slide]::view-transition{pointer-events:none}
+::view-transition-group(stage){overflow:clip;animation-duration:.3s}
+::view-transition-old(stage),::view-transition-new(stage){mix-blend-mode:normal;animation:.3s cubic-bezier(.3,.8,.3,1) both}
+html[data-slide=r]::view-transition-old(stage),html[data-slide=l]::view-transition-new(stage){--sx:-100%}html[data-slide=l]::view-transition-old(stage),html[data-slide=r]::view-transition-new(stage){--sx:100%}
+html[data-slide]::view-transition-old(stage){animation-name:slide-out}html[data-slide]::view-transition-new(stage){animation-name:slide-in}
+@keyframes slide-out{to{transform:translateX(var(--sx))}}@keyframes slide-in{from{transform:translateX(var(--sx))}}
+.lb h2{margin:4px 6px 2px;font-size:20px;font-weight:800;display:flex;align-items:baseline;gap:8px}.lb h2 i{font-style:normal;font-size:14px;color:#999;font-weight:600}
+.lb p{margin:40px 0;text-align:center;color:#999;font-size:14px;line-height:1.6}
+.fr{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:10px 12px;border:var(--bw) solid var(--line);border-radius:22px;background:#fff;box-shadow:var(--w-soft-1);text-align:left}
+.fr .av{position:relative;overflow:visible;width:46px;height:46px;font-size:17px}.lb .av img,.who-card .av img{border-radius:50%}
+.fr.on .av::after{content:"";position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#22b14c;border:2.5px solid #fff}
+.fr-n{flex:1;min-width:0}.fr-n b,.fr-n i{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fr-n b{font-size:16px;font-weight:700}.fr-n i{font-style:normal;font-size:13px;color:#999}.fr.on i{color:#1a9a40;font-weight:600}
+.fr.ask{flex-wrap:wrap}.fr-b{display:flex;gap:6px}.sh-b.yes{background:#16181d;color:#fff}
+.room{display:flex;flex-direction:column;gap:12px;text-align:left;border:var(--bw) solid var(--line);border-radius:28px;background:#fff;padding:20px 22px 18px;min-width:0;box-shadow:var(--w-soft-1)}
+.room:hover,button.fr:hover{border-color:#666}
+.rm-f{display:flex;align-items:center;min-width:0}.rm-f .av{width:34px;height:34px;font-size:14px}.rm-f .av+.av{margin-left:-9px}.rm-f b{margin-left:9px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;color:#666}.rm-g{color:#16181d}
+.lb p{margin:22vh 0}
+/* 사람 카드·친구 알림 버튼 */
+.who-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px}.who-card .av{width:92px;height:92px;font-size:34px}.who-card h2{margin:4px 0 0;font-size:22px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who-card p{margin:-4px 0 4px;color:#999;font-size:14px}.who-card p.on{color:#1a9a40;font-weight:600}
+.who-x{position:absolute;right:16px;top:16px;width:36px;height:36px;border:0;background:none;padding:7px;color:#999}.en-go.who-g{background:#f1f1f1;color:#555}.en-go.who-g.ask{background:#c00;color:#fff}.who-r{border:0;background:none;color:#999;font-size:13px;padding:6px 12px}
+#grid .tile[data-u]{cursor:pointer}
+.note.act{pointer-events:auto;padding:6px 6px 6px 7px;max-width:calc(100vw - 20px)}.note.act>span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis}.note.act button{border:0;border-radius:999px;background:#16181d;color:#fff;font-weight:700;font-size:13px;padding:8px 14px;flex:none}
 .rm-t{display:flex;align-items:center;gap:8px;min-width:0}
 .rm-t b{font-size:22px;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rm-t .ic{width:22px;height:22px;color:#999;flex:none}
@@ -751,6 +777,16 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .ld-cv{flex:none;border-radius:clamp(14px,2vw,22px);overflow:hidden;box-shadow:var(--w-sh-1)}.ld-cv canvas{display:block;width:100%;height:100%}
 .ld-pad{flex:1;width:min(100%,620px);min-height:80px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;container-type:size}.ld-pad.on{cursor:grabbing}
 .ld-j{flex:none;width:min(150px,94cqh);aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:var(--w-sh-1);display:flex;align-items:center;justify-content:center;pointer-events:none}.ld-j i{width:44%;height:44%;border-radius:50%;background:#16181d;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+/* 얼굴 레이스·한 줄 탈출(js/raceui.js·ropeui.js) */
+.g-main .rc-slot,.g-main .rp-slot{width:100%}.ld.rc,.ld.rp{gap:10px;touch-action:none}
+.rc-cv{flex:none;width:100%;border-radius:clamp(16px,2.4vw,28px);overflow:hidden;box-shadow:var(--w-sh-1);background:#39415a}.rc-cv canvas{display:block;width:100%;height:100%}
+.rc-pad,.rp-pad{display:flex;gap:10px;width:min(100%,620px);height:74px}.rp-pad{height:94px}
+.rc-pad button,.rp-pad button{border:var(--bw) solid var(--line);border-radius:24px;background:#fff;box-shadow:var(--w-soft-1);touch-action:none;-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-width:0;padding:0;font-weight:900;font-size:22px}
+.rc-pad button.on,.rp-pad button.on{background:#e9e9e6;transform:scale(.97)}.rc-pad [data-k=b]{flex:1.7}.rc-pad b{font-size:20px}.rc-pad span{color:#999;font-weight:600;font-size:13px;white-space:nowrap}.rc-pad.hot [data-k=b]{background:#16181d;color:#fff}.rc-pad.hot span{color:#ffd21f}
+.rp-pad [data-k=j]{flex:1.7;background:#16181d;color:#fff}.rp-pad [data-k=j].on{background:#434343}
+.rc-pad i,.rp-pad i{width:0;height:0;border:13px solid transparent;border-right:20px solid currentColor;border-left:0}.rc-pad [data-k=r] i,.rp-pad [data-k=r] i{transform:scaleX(-1)}
+.rp-top{position:relative;flex:none;width:calc(100% - 44px);height:8px;margin:14px 0 12px;border-radius:9px;background:#deded8}.rp-top canvas{position:absolute;top:50%;width:30px;height:30px;border-radius:50%;border:3px solid;transform:translate(-50%,-50%);transition:left .2s linear;background:#fff}.rp-exit{position:absolute;right:-16px;top:50%;width:16px;height:22px;transform:translateY(-50%);border-radius:5px 5px 0 0;background:#2f9e44}
+@media (max-width:430px){.rc-pad i,.rp-pad i{border-width:11px;border-right-width:17px;border-left-width:0}}
 .ld-dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px}.dr-rank .win .ld-dot{box-shadow:0 0 0 2px #fff}
 /* 오렌지 게임: 두 손 사이 오렌지 */
 .cb[data-g=orange]:not(.over) .cb-sub{display:flex;min-height:36px}.cb[data-g=orange]:not(.over) .cb-top{min-height:clamp(44px,8vh,72px)}
@@ -883,7 +919,7 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
   body:not(.in-lobby) .top{padding:6px 12px}body:not(.in-lobby) .top .l,body:not(.in-lobby) .top .r{gap:clamp(5px,1.7vw,12px)}
   body:not(.in-lobby) .top .ib{width:24px;height:24px;padding:0;background:none;box-shadow:none}
   body:not(.in-lobby) .top .w-logo{width:30px;height:30px;margin:0;background:url(favicon.svg) center/contain no-repeat}body:not(.in-lobby) .top .w-logo::before,body:not(.in-lobby) .top .w-logo-name{display:none}
-  .stage{padding:2px 10px 0}.tabs{padding:6px 10px 8px}.tabs button{width:44px;height:44px;padding:6px}.tabs button.main{width:54px;height:54px;padding:13px}
+  .stage{padding:2px 10px 0}.tabs{padding:6px 10px 8px}.tabs button{width:44px;height:44px;padding:6px}.tabs button.main{width:58px;height:58px;padding:6px}
   body:not(.in-lobby) .top .ib.hang{background:#c00;padding:4px}
   .tb{border-radius:22px}
   .top{flex-wrap:wrap}
@@ -1064,6 +1100,7 @@ body.gpick #pview{flex:1 0 auto}
     <section id="lobby" hidden></section>
     <section id="home" class="home" hidden></section>
   </main>
+  <nav class="tabs" id="ltabs" hidden><button aria-label="친구" title="친구"></button><button aria-label="친구가 연 방" title="친구가 연 방"></button></nav>
   <nav class="tabs rm-only" id="tabs">
     <button data-tab="games" aria-label="Games" title="Games"></button>
     <button data-tab="call" class="main on" aria-label="Call" title="Call"></button>
@@ -1084,6 +1121,7 @@ body.gpick #pview{flex:1 0 auto}
   </form>
 </div>
 <div class="enter" id="pin" hidden></div>
+<div class="enter" id="who" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="sheet" id="mem" hidden></div>
 <div class="fxbox" id="fxbox" hidden></div>

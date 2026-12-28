@@ -3,15 +3,15 @@
 // 규칙(방장만 이름·잠금, 잠긴 방은 비밀번호)도 흉내 낸다. 데모라 비밀번호는 탭끼리 그대로 오간다.
 const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' });
 import { createSafety } from '../wae/wae-report.js';
+import { pairId } from './friends.js';
 export function localStore(me) {
   const bc = new BroadcastChannel('chill-demo');
   const rooms = new Map(); // rid → { doc, v, call: Map(uid → row) }
   const pins = new Map(), keys = new Map(); // rid → pin, rid → 내가 맞힌 pin
-  const ls = new Set(), sigs = new Set(), rws = new Set(), lobbies = new Set();
+  const ls = new Set(), sigs = new Set(), rws = new Set();
   const R = (rid) => { if (!rooms.has(rid)) rooms.set(rid, { doc: null, v: 0, call: new Map() }); return rooms.get(rid); };
   const emit = (rid) => { for (const l of ls) if (l.rid === rid) l.cb([...R(rid).call.values()]); };
-  const emitLobby = () => { const now = Date.now(); const l = [...rooms].filter(([, r]) => r.doc && r.doc.ts > now - 120000).map(([id, r]) => ({ id, ...r.doc })); for (const f of lobbies) f(l); };
-  const emitRoom = (rid) => { for (const w of rws) if (w.rid === rid) w.cb(R(rid).doc && { ...R(rid).doc }); emitLobby(); };
+  const emitRoom = (rid) => { for (const w of rws) if (w.rid === rid) w.cb(R(rid).doc && { ...R(rid).doc }); };
   const putRoom = (rid, doc, v = Date.now() + Math.random()) => { const r = R(rid); if (v <= r.v) return; r.doc = doc; r.v = v; emitRoom(rid); };
   const share = (rid) => { const r = R(rid); if (r.doc) bc.postMessage({ k: 'room', rid, doc: r.doc, v: r.v }); };
   const present = (rid, uid) => R(rid).call.has(uid);
@@ -38,6 +38,7 @@ export function localStore(me) {
   const SUM = ['n', 'since', 'ts', 'hostName'];
   const Q = new URLSearchParams(location.search), PL = Q.has('plus'), OPEN = PL || !Q.has('paid'), bgs = new Map(); // ?paid = 결제를 연 상태(그때는 ?plus 만 프리미엄)
   const rd = () => { try { return JSON.parse(localStorage.getItem('chill-demo-packs')) || []; } catch { return []; } }, wr = (l) => localStorage.setItem('chill-demo-packs', JSON.stringify(l));
+  const pw = new Set(), ld = (k) => { try { return JSON.parse(localStorage.getItem(`chill-demo-${k}`)) || {}; } catch { return {}; } }, sv = (k, d) => { localStorage.setItem(`chill-demo-${k}`, JSON.stringify(d)); if (k === 'pals') for (const f of pw) f(); };
   return {
     me,
     local: true,
@@ -77,7 +78,13 @@ export function localStore(me) {
       await this.updateRoom(rid, { kick: k });
       const r = R(rid); r.call.delete(uid); bc.postMessage({ k: 'call', rid, uid, row: null }); emit(rid);
     },
-    rooms(cb) { lobbies.add(cb); bc.postMessage({ k: 'hello' }); queueMicrotask(emitLobby); const iv = setInterval(emitLobby, 5000); return () => { lobbies.delete(cb); clearInterval(iv); }; },
+    // 친구: 데모는 localStorage(탭끼리 storage 이벤트)
+    palsWatch(cb) { const go = () => cb(Object.values(ld('pals')).filter((p) => p.u.includes(me.uid))); pw.add(go); queueMicrotask(go); addEventListener('storage', (e) => { if (e.key === 'chill-demo-pals') go(); }); },
+    async palAdd(u, n) { const d = ld('pals'), k = pairId(me.uid, u); if (d[k]) throw denied(); d[k] = { u: [me.uid, u].sort(), by: me.uid, ok: false, n, at: Date.now() }; sv('pals', d); },
+    async palOk(u) { const d = ld('pals'), p = d[pairId(me.uid, u)]; if (!p || p.by === me.uid) throw denied(); p.ok = true; sv('pals', d); },
+    async palDel(u) { const d = ld('pals'); delete d[pairId(me.uid, u)]; sv('pals', d); },
+    userWatch(u, cb) { let last = ''; const go = () => { const d = JSON.parse(localStorage.getItem(`chill-demo-user:${u}`) || 'null'), k = JSON.stringify(d); if (k !== last) { last = k; cb(d); } }, f = (e) => { if (e.key === `chill-demo-user:${u}`) go(); }; queueMicrotask(go); addEventListener('storage', f); return () => removeEventListener('storage', f); },
+    async userPut(x) { localStorage.setItem(`chill-demo-user:${me.uid}`, JSON.stringify({ ...x, ts: Date.now() })); },
     async setPin(rid, pin) {
       const d = R(rid).doc; if (!d || d.owner !== me.uid) throw denied();
       if (pin) pins.set(rid, pin); else pins.delete(rid);

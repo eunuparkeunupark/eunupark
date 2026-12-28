@@ -1,4 +1,4 @@
-// EP Chill 화면. 주소에 ?r= 이 없으면 첫 화면(home.js: 로고 옆 Online | Offline 스위치, 처음은 Online = 로비 = 지금 통화 중인 방 목록), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
+// EP Chill 화면. 주소에 ?r= 이 없으면 첫 화면(home.js: 로고 옆 Online | Offline 스위치, 처음은 Online = 로비 = 친구 목록 | 친구가 연 방), 있으면 그 방: 캠·마이크로 이야기하고 아래 게임 탭에서 같이 게임을 한다.
 // 디자인: 위 줄(C 로고·초대 링크·설정 | 마이크·캠·사진), 가운데 캠 칸 격자(프사·이름·방장 왕관·음소거), 아래 통화/게임 탭.
 // 통화는 call.js(P2P), 게임은 games.js(호스트가 규칙을 돌림), 사진은 DataChannel 로 조각내 보낸다(서버에 안 남음).
 import { initFx } from './fxui.js';
@@ -9,6 +9,7 @@ import { createCall } from './call.js';
 import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot, genreBar, inGenre, countOf } from './games.js';
 import { gameCard } from './thumbs.js';
 import { home, isMp, MP } from './home.js';
+import { createFriends, drawLobby, lobbyPages, openWho } from './friends.js';
 import { qrcode } from '../vendor/qrcode/qrcode.js';
 import { initDance, askMotion, mount as danceMount } from './danceui.js';
 import { starts, stages } from './games/wordchain.js';
@@ -29,6 +30,8 @@ import { initParty, mount as partyMount } from './partyui.js';
 import { initCam, onCamData, mount as camMount, CAM_KEYS, OWN_TILES } from './camui.js';
 import { initIron, onIronData, mount as ironMount } from './ironui.js';
 import { initLand, onLandData, mount as landMount } from './landui.js';
+import { initRace, onRaceData, mount as raceMount } from './raceui.js';
+import { initRope, onRopeData, mount as ropeMount } from './ropeui.js';
 import { initTele, onTeleData, mount as teleMount } from './teleui.js';
 import { showWin, closeWin } from './wincam.js';
 import { initPlan } from './plan.js';
@@ -46,37 +49,20 @@ export function start(store) {
   const rid = new URLSearchParams(location.search).get('r');
   if (validRoom(rid)) { room(store, rid); return; }
   if (sessionStorage.getItem(KICK_KEY)) { sessionStorage.removeItem(KICK_KEY); const t = $('toast'); t.textContent = 'The host removed you from the room'; t.hidden = false; setTimeout(() => { t.hidden = true; }, 3500); }
-  let fab = null; // 로비는 처음 열 때 한 번만 만든다
-  home(store, (on) => { if (on) fab ||= lobby(store); $('lobby').hidden = !on; if (fab) fab.hidden = !on; });
+  let L = null; // 로비는 처음 열 때 한 번만 만든다
+  home(store, (on) => { if (on) L ||= lobby(store); $('lobby').hidden = $('ltabs').hidden = !on; if (L) { L.fab.hidden = !on; if (on) L.pages.fit(); } });
 }
 
-// 통화 시간: 같은 문서 안의 ts·since 차이 + 그 ts 를 내가 본 뒤 지난 시간(기기 시계 차이 무시)
-const fmtMin = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
-
-// ── 로비: 지금 통화 중인 방(방 이름·방장·인원·통화 시간·잠금). 잠긴 방은 4자리 비밀번호 ──
+// ── 로비: 친구 목록 | 친구가 연 방, 아래 툴바로 넘김(friends.js). 잠긴 방은 4자리 비밀번호 ──
 function lobby(store) {
-  const box = $('lobby');
-  const seen = new Map(); // 방 id → { ts, at: 그 ts 를 내 시계로 본 때 }
-  let list = [];
-  const fresh = (r) => {
-    const now = Date.now(); let s = seen.get(r.id);
-    if (!s || s.ts !== r.ts) { s = { ts: r.ts, at: s ? now : now - Math.max(0, Math.min(60000, now - (r.ts || 0))) }; seen.set(r.id, s); }
-    return now - s.at < 40000;
-  };
-  function draw() {
-    const now = Date.now();
-    const rows = list.filter((r) => r.n > 0 && !isMp(r.id) && fresh(r)).sort((a, b) => b.n - a.n || (a.since || 0) - (b.since || 0));
-    const html = rows.length ? `<div class="rooms">${rows.map((r) => {
-      const el = (r.ts || 0) - (r.since || r.ts || 0) + (now - seen.get(r.id).at);
-      const nm = r.name || `${r.hostName || 'Someone'}'s room`;
-      return `<button class="room" data-r="${esc(r.id)}" data-l="${r.locked ? 1 : 0}" data-n="${esc(nm)}">
-        <span class="rm-t"><b>${esc(nm)}</b>${r.locked ? icon('lock') : ''}</span>
-        <span class="rm-m"><span>${icon('crown')}${esc(r.hostName || '')}</span><span>${icon('person')}${r.n}</span><span>${icon('clock')}${fmtMin(el)}</span></span></button>`;
-    }).join('')}</div>` : ''; // 방이 없으면 아무것도 안 보임(새 방은 + 로)
-    if (box.dataset.k !== html) { box.dataset.k = html; box.innerHTML = html; }
-  }
-  store.rooms((rows) => { list = rows; draw(); });
-  setInterval(draw, 5000);
+  const box = $('lobby'), fr = createFriends(store), say = (t) => { const x = $('toast'); x.textContent = t; x.hidden = false; setTimeout(() => { x.hidden = true; }, 3000); };
+  const pages = lobbyPages(box, $('ltabs')), draw = () => drawLobby(box, fr, (k) => LABEL[k]);
+  fr.on(draw); window.__fr = fr; // 테스트용
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]'); if (!b) return; const u = b.dataset.u;
+    if (b.dataset.f === 'who') { openWho({ store, fr, uid: u, toast: say, ref: 'friends' }); return; }
+    b.disabled = true; (b.dataset.f === 'ok' ? fr.accept(u) : fr.remove(u)).catch((err) => { console.warn('chill: friend', err?.code || err); b.disabled = false; say('지금은 할 수 없어요. 잠시 뒤에 다시 해 주세요'); });
+  });
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('.room'); if (!b) return;
     const rid = b.dataset.r;
@@ -88,7 +74,7 @@ function lobby(store) {
     } }] });
   });
   draw();
-  return createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' });
+  return { pages, fab: createFab(() => { location.href = roomURL(roomId()); }, { label: 'New room', id: 'newRoom' }) };
 }
 
 // 4자리 비밀번호 창. acts: [{ label, cls, go(v) → true(닫기)·false(틀림, 흔들기), any: 비밀번호 없이도 }]
@@ -171,11 +157,18 @@ function room(store, rid) {
   initCam({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t) });
   initIron({ call, games, me, nameOf, photoOf, streamOf });
   initLand({ call, games, me, nameOf, photoOf, streamOf }); initTele({ call, games, me });
+  initRace({ call, games, me, nameOf, photoOf, streamOf }); initRope({ call, games, me, nameOf, photoOf, streamOf });
   initDub({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t), mp });
   initDance({ mp, games, me, nameOf }); initParty({ games, me });
-  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); partyMount(root, p); ironMount(root, p); dubMount(root, p); landMount(root, p); teleMount(root, p); };
+  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); partyMount(root, p); ironMount(root, p); dubMount(root, p); landMount(root, p); teleMount(root, p); raceMount(root, p); ropeMount(root, p); };
 
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
+  // 친구: 통화 칸의 사람을 누르면 카드(게임 중에는 칸 위 이름만), 통화 중이면 내 방이 친구에게 보임
+  const fr = mp ? null : createFriends(store); window.__fr = fr;
+  const who = (u) => { if (fr && u && u !== me.uid && !isBot(u)) openWho({ store, fr, uid: u, name: nameOf(u), photo: photoOf(u), toast: (t) => toast(t), ref: `room ${rid}`, here: rid }); };
+  fr?.on(() => { if (ui.mem) renderMem(); });
+  function tellFriends() { if (!fr) return; const p = games.st.pub, n = people().length; fr.setRoom(rid, ui.joined ? { id: rid, name: String(room.name || '').slice(0, 30), n, since: myAt, g: p?.phase === 'play' ? String(p.game || '') : '', lock: !!room.locked } : null); }
+  let myAt = 0;
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
   const lookOf = (u) => (u === me.uid ? myLook() : looks.get(u)) || {};
   const tellLook = (u) => { const m = { t: 'me', ...myLook() }; if (u) call.send(u, m); else call.broadcast(m); };
@@ -209,6 +202,8 @@ function room(store, rid) {
     if (m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'irp') { onIronData(uid, m); return; }
     if (m.t === 'ldp') { onLandData(uid, m); return; }
+    if (m.t === 'rcp') { onRaceData(uid, m); return; }
+    if (m.t === 'rpp') { onRopeData(uid, m); return; }
     if (m.t === 'tdw') { onTeleData(uid, m); return; }
     if (m.t === 'cmk') { onDrawData(uid, m); return; }
     if (m.t === 'cgs' || m.t === 'cgm' || m.t === 'cgp') { onCamData(uid, m); return; }
@@ -337,7 +332,7 @@ function room(store, rid) {
       if (room.locked) { pinIn.hidden = false; pinIn.value = ''; pinIn.focus(); } else toast("Couldn't reach the room server");
       shake(card); done(); return;
     }
-    ui.joined = true; enter.hidden = true; savePref(); theme(); render(); claim(); summary(); if (!mp) plan.start();
+    ui.joined = true; myAt = Date.now(); enter.hidden = true; savePref(); theme(); render(); claim(); summary(); if (!mp) plan.start();
     if (myLook().snd) sound.enter(myLook().snd);
   });
   addEventListener('pointerdown', () => call.resume(), { capture: true });
@@ -351,7 +346,14 @@ function room(store, rid) {
   }
 
   // ── 탭 ──
-  function setTab(t) { ui.tab = t; render(); }
+  // 탭을 바꾸면 가운데 화면이 옆으로 쓱: 오른쪽 탭으로 가면 새 화면이 오른쪽에서(View Transitions, 없는 브라우저는 새 화면만 밀려 들어옴)
+  let slideN = 0;
+  function setTab(t) {
+    const O = [...tabs.children].map((b) => b.dataset.tab), d = Math.sign(O.indexOf(t) - O.indexOf(ui.tab)), root = document.documentElement; ui.tab = t;
+    if (!d || document.hidden || matchMedia('(prefers-reduced-motion:reduce)').matches) { render(); return; }
+    if (!document.startViewTransition) { render(); stageEl.animate?.([{ transform: `translateX(${d * 100}%)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.3,.8,.3,1)' }); return; }
+    const n = ++slideN; root.dataset.slide = d > 0 ? 'r' : 'l'; const v = document.startViewTransition(() => render()), end = () => { if (n === slideN) delete root.dataset.slide; }; v.ready.catch(() => {}); v.finished.then(end, end);
+  }
 
   // ── 그리기 ──
   const grid = $('grid'), gview = $('gview'), stageEl = grid.parentNode, gTitle = $('gtitle');
@@ -360,6 +362,7 @@ function room(store, rid) {
   const inGame = () => { const p = games.st.pub; return !!(ui.joined && p && p.s && (p.phase === 'play' || p.phase === 'over')); };
   // 게임 중에도 위·아래 메뉴는 그대로: 게임 탭이면 무대, 통화 탭이면 얼굴만
   const onStage = () => inGame() && ui.tab === 'games';
+  grid.addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t && !lvote() && (!onStage() || e.target.closest('.t-head'))) who(t.dataset.u); });
   const tiles = new Map(); // uid → { el, video, key }
   function people() {
     const rows = call.members.slice();
@@ -428,7 +431,7 @@ function room(store, rid) {
   function hello(u) { if (!comers.has(u)) return; clearTimeout(comers.get(u)); comers.delete(u); sound.enter(lookOf(u).snd); }
 
   function render() {
-    watchPeople();
+    watchPeople(); tellFriends();
     $('bMic').innerHTML = icon(call.S.mic && !call.S.noMic ? 'mic' : 'micOff');
     $('bMic').classList.toggle('off', !(call.S.mic && !call.S.noMic));
     $('bCam').innerHTML = icon(call.S.cam ? 'cam' : 'camOff');
@@ -532,7 +535,7 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub', 'dodge', 'tele', 'ship', 'davinci', 'yacht'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub', 'dodge', 'tele', 'ship', 'davinci', 'yacht', 'race', 'rope'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
     const sv = sharing(), f = ui.tab === 'plan' ? (W < 600 ? 0.13 : 0.15) : sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
@@ -570,7 +573,7 @@ function room(store, rid) {
       if (p && (p.phase === 'pick' || p.phase === 'lobby') && /:(play|over)$/.test(lastPhase)) ui.tab = p.stop && !mp ? 'call' : 'games';
       if (p && p.phase === 'play' && !/:(play|over)$/.test(lastPhase)) ui.tab = 'games'; // 판이 시작되면 한 번 게임 탭으로
       if (mp && p && MP_ORDER.includes(p.game)) { ui.g = p.game; ui.gAt = Date.now(); }
-      if (mp && call.S.cam && !(p && (p.game === 'face' || p.game === 'iron' || CAM_KEYS.includes(p.game)))) call.toggleCam(); // 캠 게임이 켠 캠은 끝나면 끔
+      if (mp && call.S.cam && !(p && (p.game === 'face' || p.game === 'iron' || p.game === 'race' || CAM_KEYS.includes(p.game)))) call.toggleCam(); // 캠 게임이 켠 캠은 끝나면 끔
       winCam(p);
       lastPhase = ph;
     }
@@ -1028,13 +1031,14 @@ function room(store, rid) {
     if (!ui.mem) return;
     const list = ui.joined ? people() : call.members.slice(), own = ownerOf(list), boss = ui.joined && room.owner === me.uid;
     const html = `<div class="sh-h"><span>Members <span style="color:#999;font-weight:600;margin-left:4px">${list.length}</span></span><button class="sh-x" data-m="close">${icon('close')}</button></div>
-      ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${r.id !== me.uid ? `<span class="mm-b">${boss ? `<button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button>` : ''}<button class="sh-b" data-m="report" data-u="${esc(r.id)}" aria-label="Report or block" title="Report or block">⋯</button></span>` : ''}</div>`).join('')}`;
+      ${list.map((r) => `<div class="mm-row">${avatarHTML(r.id, 'sm')}<span class="mm-n"><b>${esc(nameOf(r.id))}</b>${r.id === own ? icon('crown') : ''}${r.id === me.uid ? '<i>me</i>' : ''}</span>${r.id !== me.uid ? `<span class="mm-b">${boss ? `<button class="sh-b" data-m="host" data-u="${esc(r.id)}">Host</button><button class="sh-b kick${ui.kickAsk === r.id ? ' ask' : ''}" data-m="kick" data-u="${esc(r.id)}">${ui.kickAsk === r.id ? 'Kick?' : 'Kick'}</button>` : ''}${fr && fr.state(r.id) !== 'ok' ? `<button class="sh-b" data-m="pal" data-u="${esc(r.id)}">${fr.state(r.id) === 'sent' ? '요청 보냄' : '친구 추가'}</button>` : ''}<button class="sh-b" data-m="report" data-u="${esc(r.id)}" aria-label="Report or block" title="Report or block">⋯</button></span>` : ''}</div>`).join('')}`;
     if (el.dataset.k !== html) { el.dataset.k = html; el.innerHTML = html; }
   }
   $('mem').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     const m = b.dataset.m, u = b.dataset.u;
     if (m === 'close') { ui.mem = false; renderMem(); return; }
+    if (m === 'pal') { who(u); return; }
     if (m === 'report' && u && u !== me.uid) { store.safety.open({ target: u, name: nameOf(u), ref: `room ${rid}` }); return; } // 신고·차단: 차단하면 나에게는 그 사람이 안 보이고 안 들림
     if (room.owner !== me.uid || !u || u === me.uid) return;
     if (m === 'host') {

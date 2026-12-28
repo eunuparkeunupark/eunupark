@@ -11,7 +11,7 @@ import { gameCard } from './thumbs.js';
 export const MP = 'mp0'; // 0 은 보통 방 id(roomId)에 안 나오는 글자라 겹치지 않는다
 export const isMp = (rid) => String(rid || '').startsWith(MP);
 // 목록 순서: o = 폰 하나(ONE), m = 각자 폰(MP_ORDER)
-const FIRST = ['dub', 'iron', 'liar', 'yang', 'land', 'tele', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'draw', 'act', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'cards', 'wordchain', 'hunmin', 'finger', 'wheel', 'four', 'omok', 'chess'];
+const FIRST = ['race', 'rope', 'dub', 'iron', 'liar', 'yang', 'land', 'tele', 'bell', 'dance', 'speed', 'mafia', 'bomb', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'draw', 'act', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'cards', 'wordchain', 'hunmin', 'finger', 'wheel', 'four', 'omok', 'chess'];
 const GAMES_OFF = [...ONE.map((g) => ({ key: g.key, name: g.name, n: g.n, one: true })), ...MP_ORDER.filter((k) => !ONE.some((g) => g.key === k)).map((k) => ({ key: k, name: mpLabel(k), n: countOf(GAMES[k].min, GAMES[k].max) }))]
   .sort((a, b) => (FIRST.indexOf(a.key) + 1 || 99) - (FIRST.indexOf(b.key) + 1 || 99));
 const go = (h) => { if (h) location.hash = h; else if (location.hash) { history.pushState(null, '', location.pathname); route(); } };

@@ -9,14 +9,14 @@ import { getBlock, isAdminClaims } from './members.js'
 export const BY_ID = [
   'users', 'invest_users', 'pin_users', 'connect_users', 'diary_users', 'design_users', 'video_users', 'music_users', 'imageedit_users',
   'house_users', 'fitness_users', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
-  'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'world_players', 'lightworld_players', 'wae_prefs',
+  'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'chill_users', 'world_players', 'lightworld_players', 'wae_prefs',
 ]
 // 필드가 uid 인 것: [컬렉션, 필드, 'array' = 배열에 들어 있음]. 하위 컬렉션까지 지운다
 export const BY_FIELD = [
   ['connect_usernames', 'uid'], ['connect_posts', 'uid'], ['diary_usernames', 'uid'], ['diary_entries', 'uid'], ['daily_entries', 'uid'],
   ['diary_follows', 'follower'], ['diary_follows', 'followee'], ['diary_notifs', 'to'], ['diary_notifs', 'from'],
   ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'],
-  ['chill_rooms', 'owner'], ['games_parties', 'hostUid'],
+  ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['games_parties', 'hostUid'],
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
   ['world_signals', 'from'], ['world_signals', 'to'],
   ['lightworld_chat', 'uid'], ['lightworld_chat_log', 'uid'], ['lightworld_visits', 'uid'], ['lightworld_signals', 'from'], ['lightworld_signals', 'to'],

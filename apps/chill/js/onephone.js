@@ -27,7 +27,7 @@ const rankHTML = (rows) => { // rows: [이름, 점수]
 // n = 게임 카드에 보이는 인원수(각 게임의 R.setup 과 맞출 것, 스피드 퀴즈는 두 명씩 2~6팀)
 export const ONE = [
   { key: 'liar', name: '라이어게임', n: '3-12', run: liar },
-  { key: 'yang', name: '양세찬 게임', n: '2-10', run: yang },
+  { key: 'yang', name: '내 게 뭘까?', n: '2-10', run: yang },
   { key: 'speed', name: '스피드 퀴즈', n: '4-12', run: speed },
   { key: 'bomb', name: '폭탄 돌리기', n: '2-10', run: bomb },
   { key: 'mafia', name: '마피아', n: '4-12', run: mafia },
@@ -109,7 +109,7 @@ function liar(R) {
   });
 }
 
-// ── 양세찬 게임: 차례인 사람이 폰을 이마에 대면 남들만 단어를 본다. 질문 하나 하고 다음 사람. 자기 단어를 먼저 맞히면 1등 ──
+// ── 내 게 뭘까?: 차례인 사람이 폰을 이마에 대면 남들만 단어를 본다. 질문 하나 하고 다음 사람. 자기 단어를 먼저 맞히면 1등 ──
 function yang(R) {
   R.setup({ min: 2, max: 10, def: 4, topic: true }, (o) => {
     let pool = []; const word = R.all().map(() => { if (!pool.length) pool = shuffle(topicOf(o.topic).words); return pool.pop(); });

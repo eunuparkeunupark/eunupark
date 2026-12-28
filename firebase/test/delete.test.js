@@ -22,7 +22,7 @@ test('계정 삭제: 내 문서·글·댓글·좋아요·채팅·기록이 사�
     'group_groups/solo': { ownerUid: 'u1', memberIds: ['u1'], members: { u1: { role: 'owner' } }, inviteCode: 'SOLO' }, 'group_invites/SOLO': { gid: 'solo' },
     'group_groups/g': { ownerUid: 'u1', memberIds: ['u1', 'u2'], members: { u1: { role: 'owner' }, u2: { role: 'member' } }, inviteCode: 'G' }, 'group_invites/G': { gid: 'g' },
     'group_groups/g/channels/c/messages/a': { uid: 'u1' }, 'group_groups/g/channels/c/messages/b': { uid: 'u2' },
-    'chill_rooms/r1': { owner: 'u1' }, 'chill_rooms/r1/secret/pin': { pin: '1234' }, 'chill_ai/u1_2026-01-01': { n: 1 }, 'chill_ai/all_2026-01-01': { n: 1 },
+    'chill_users/u1': { name: 'K' }, 'chill_pals/u1_u2': { u: ['u1', 'u2'] }, 'chill_rooms/r1': { owner: 'u1' }, 'chill_rooms/r1/secret/pin': { pin: '1234' }, 'chill_ai/u1_2026-01-01': { n: 1 }, 'chill_ai/all_2026-01-01': { n: 1 },
     'games_parties/P': { hostUid: 'u2', memberIds: ['u2', 'u1'], members: { u1: {}, u2: {} } },
     'keywordReactions/k/votes/u1': { type: 'hot' }, 'keywordReactions/k/votes/u2': { type: 'hot' },
     'world_visits/v1': { uid: 'u1' }, 'world_visits/v2': { uid: 'u2' }, 'world_chat_log/l1': { uid: 'u1' },

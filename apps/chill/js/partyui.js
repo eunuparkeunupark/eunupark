@@ -1,4 +1,4 @@
-// 말로 노는 게임(폭탄·돌림판·윷놀이·양세찬·스피드 퀴즈·빙고)의 소리와 움직임. 화면 HTML 은 각 게임의 view 가 그리고, 여기서는 그 위를 움직인다.
+// 말로 노는 게임(폭탄·돌림판·윷놀이·내 게 뭘까?·스피드 퀴즈·빙고)의 소리와 움직임. 화면 HTML 은 각 게임의 view 가 그리고, 여기서는 그 위를 움직인다.
 import { sound } from './sound.js';
 import { spin, SPIN } from './games/wheel.js';
 import { XY } from './games/yut.js';

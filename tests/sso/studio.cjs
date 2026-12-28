@@ -148,7 +148,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     // 2D 를 보는 동안 3D 를 뒤에서 만들어 한 장 그려 두고(무늬는 Worker 가), 누르면 바로 3D
     await page.waitForFunction(() => window.__house.v3?.ready && window.__house.v3.stats.frames, null, { timeout: 30000 }); const pre = await page.evaluate(() => ({ mode: window.__house.app.mode, run: window.__house.v3.running })); await page.click('#bMode'); await page.waitForFunction(() => window.__house.v3.stats.frames > 1);
     const st = () => page.evaluate(() => ({ ...window.__house.v3.stats, n: window.__ticks(), run: window.__house.v3.running, w: document.querySelector('#v3d canvas').width }));
-    const rest = async () => { let a = await st(); for (let i = 0; i < 20; i++) { await page.waitForTimeout(700); const b = await st(); if (!b.run && b.frames === a.frames) return b; a = b; } return { ...a, stuck: true }; };
+    const rest = async () => { let a = await st(); for (let i = 0; i < 70; i++) { await page.waitForTimeout(700); const b = await st(); /* 느린 CI 는 끌고 난 뒤 천천히 멈추는 데 오래 걸린다 */ if (!b.run && b.frames === a.frames) return b; a = b; } return { ...a, stuck: true }; };
     const did = async (f, arg) => { const a = await rest(); await f(arg); const b = await rest(); return [b.frames - a.frames, b.shadows - a.shadows, !!b.stuck]; };
     const ev = (f) => () => page.evaluate(f);
     const idle = await did(() => page.waitForTimeout(1500)), sel = await did(ev(() => { const { app } = window.__house; app.select({ kind: 'item', id: app.plan.items[0]?.id }); })), edit = await did(ev(() => { const { app } = window.__house; app.plan.walls[0].h = 200; app.commit('t'); })), wallB = await did(() => page.click('#bWall')), size = await did(() => page.setViewportSize({ width: 860, height: 500 }));

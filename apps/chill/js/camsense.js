@@ -5,7 +5,7 @@ import { faceScorer } from './beauty.js';
 import { makePose } from './facecore.js';
 
 // a = blendshape, lm = 얼굴 점 468(0~1, 원래 영상 기준), seen = 마지막으로 얼굴이 보인 시각
-export const C = { a: null, lm: null, seen: 0, yaw: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, cm: 0, orb: null, hAt: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
+export const C = { a: null, lm: null, seen: 0, yaw: 0, roll: 0, smile: 0, blink: 0, open: 0, mouth: null, fw: 0, cm: 0, orb: null, hAt: 0, motion: 0, frames: 0, fail: false, on: false, w: 0, h: 0 };
 let PL = null, pLoad = false;
 let v = null, src = null, L = null, loading = false, ts = 0, at = 0, want = null, call = null, onFrame = null;
 const cl = (x) => Math.max(0, Math.min(1, x));
@@ -25,6 +25,7 @@ export function read(lm, a) { // 점·표정 → 게임이 쓰는 값(테스트�
   C.lm = lm; C.a = a; C.seen = Date.now();
   // 고개: 코끝이 두 볼 가운데 중 어느 볼에 가까운지. + = 원래 영상의 오른쪽
   const l = dist(lm[1], lm[234]), r = dist(lm[1], lm[454]); C.yaw = (l - r) / Math.max(1e-6, l + r);
+  C.roll = Math.atan2((lm[33].y - lm[263].y) * C.h, (lm[263].x - lm[33].x) * C.w); // 고개 기울임(라디안): + = 본인의 오른쪽 어깨 쪽으로
   C.fw = Math.abs(lm[454].x - lm[234].x) || 0.2;
   C.fh = dist(lm[10], lm[152]);
   C.mouth = { x: (lm[13].x + lm[14].x) / 2, y: (lm[13].y + lm[14].y) / 2 };

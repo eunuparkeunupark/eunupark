@@ -1,9 +1,11 @@
 // Firestore 저장소 (whyhot-60910, 컬렉션 chill_*). 규칙: firebase/firestore.rules 의 "chill" 구역.
-// 방은 chill_rooms/{rid}(rid = 링크의 ?r=, 추측하기 어려운 랜덤): owner(방장)·name·locked + 로비용 요약 n·since·ts·hostName
+// 방은 chill_rooms/{rid}(rid = 링크의 ?r=, 추측하기 어려운 랜덤): owner(방장)·name·locked + 요약 n·since·ts·hostName
 // (방장이 15초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
 // 통화 참가 표시 call/{uid}·WebRTC 신호 call_signals. 대화·게임·사진은 P2P(DataChannel)로만 오가고 서버에 남지 않는다.
 import { cleanPeer } from '../wae/wae-peer.js';
 import { createSafety } from '../wae/wae-report.js';
+import { pairId } from './friends.js';
+const ms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
 export function fireStore(F, db, me, idToken) {
   const R = (rid, ...p) => F.doc(db, 'chill_rooms', rid, ...p);
   const C = (rid, ...p) => F.collection(db, 'chill_rooms', rid, ...p);
@@ -15,6 +17,7 @@ export function fireStore(F, db, me, idToken) {
     go();
     return () => { dead = true; clearTimeout(t); try { un && un(); } catch {} };
   }
+  const slow = (cb) => { let n = 0; return (e) => { if (!n++) { console.warn('chill: friends', e?.code || e); cb([]); } }; }; // 규칙이 아직이면 빈 목록으로
   return {
     me,
     local: false,
@@ -69,13 +72,13 @@ export function fireStore(F, db, me, idToken) {
       await F.updateDoc(R(rid), { kick: k });
       await F.deleteDoc(R(rid, 'call', uid)).catch(() => {});
     },
-    // 로비: 최근 2분 안에 요약을 쓴 방(1분마다 기준 시각을 다시 잡음)
-    rooms(cb) {
-      let un = null, dead = false;
-      const sub = () => { if (dead) return; try { un && un(); } catch {} un = F.onSnapshot(F.query(F.collection(db, 'chill_rooms'), F.where('ts', '>', Date.now() - 120000)), (s) => cb(cleanPeer(list(s))), (e) => { console.warn('chill: rooms', e); cb([], e); }); };
-      sub(); const iv = setInterval(sub, 60000);
-      return () => { dead = true; clearInterval(iv); try { un && un(); } catch {} };
-    },
+    // 친구(js/friends.js): 요청·수락·끊기 chill_pals, 접속·지금 방 chill_users(서로 친구일 때만 읽힘)
+    palsWatch: (cb) => listen((err) => F.onSnapshot(F.query(F.collection(db, 'chill_pals'), F.where('u', 'array-contains', me.uid)), (s) => cb(cleanPeer(list(s))), err), slow(cb)),
+    palAdd: (u, n) => F.setDoc(F.doc(db, 'chill_pals', pairId(me.uid, u)), { u: [me.uid, u].sort(), by: me.uid, ok: false, n, at: Date.now() }),
+    palOk: (u) => F.updateDoc(F.doc(db, 'chill_pals', pairId(me.uid, u)), { ok: true }),
+    palDel: (u) => F.deleteDoc(F.doc(db, 'chill_pals', pairId(me.uid, u))),
+    userWatch: (u, cb) => listen((err) => F.onSnapshot(F.doc(db, 'chill_users', u), (s) => { const d = s.exists() ? cleanPeer(s.data({ serverTimestamps: 'estimate' })) : null; cb(d && { ...d, ts: ms(s.data({ serverTimestamps: 'estimate' }).ts) }); }, err)),
+    userPut: (d) => F.setDoc(F.doc(db, 'chill_users', me.uid), { ...d, ts: F.serverTimestamp() }),
     // 잠금: pin 이면 비밀번호를 쓰고 잠금, null 이면 풀기(방장만)
     async setPin(rid, pin) {
       const b = F.writeBatch(db);

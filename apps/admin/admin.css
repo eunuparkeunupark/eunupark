@@ -9,7 +9,7 @@ nav.tabs { display: flex; gap: 32px; }
 nav.tabs a { font-size: 16px; font-weight: 600; color: var(--w-text-3); text-decoration: none; padding: 6px 2px; transition: color .15s; }
 nav.tabs a:hover { color: var(--w-text-2); }
 nav.tabs a.on { color: var(--w-text); }
-@media (max-width: 560px) { header.w-header { grid-template-columns: 1fr auto; height: auto; grid-template-rows: var(--w-header-h) auto; row-gap: 0; } header.w-header nav.tabs { grid-column: 1 / -1; grid-row: 2; gap: 24px; } header.w-header .w-header-right { grid-column: 2; grid-row: 1; } nav.tabs a { font-size: 14px; } }
+@media (max-width: 560px) { header.w-header { grid-template-columns: 1fr auto; height: auto; grid-template-rows: var(--w-header-h) auto; row-gap: 0; } header.w-header nav.tabs { grid-column: 1 / -1; grid-row: 2; gap: 8px; justify-content: space-between; } header.w-header .w-header-right { grid-column: 2; grid-row: 1; } nav.tabs a { font-size: 14px; } }
 
 main { padding: 0 var(--w-gutter) 48px; }
 .view { max-width: 1280px; margin: 0 auto; padding-top: 16px; }

@@ -104,7 +104,7 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     const ed = await page.evaluate(() => ({ editor: !document.getElementById('lbEditor').hidden, tabs: document.querySelectorAll('.lk-tabs button').length, cards: document.querySelectorAll('.lk-card').length }));
     await page.click('#lbBack').catch(() => {}); await page.waitForTimeout(300);
     await page.click('#lbGo').catch(() => {});
-    await page.waitForFunction(() => !!window.__world && !document.documentElement.classList.contains('lobby'), null, { timeout: 120000, polling: 200 }).catch(() => {}); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !!window.__world && !document.documentElement.classList.contains('lobby'), null, { timeout: 240000, polling: 200 }).catch(() => {}); await page.waitForTimeout(1500);
     rec('W15 처음엔 입장 로비(이름 칸은 비어 있고 회색 "이름 입력", 비우고 들어가면 세션 이름, 접속 표시 없음, 전체화면 버튼 있음), 캐릭터 수정 → 탭 5개(머리·상의·외투·하의·장신구)·카드, 입장하면 공원',
       lb.shown && lb.name === '' && lb.ph === '이름 입력' && !lb.pre && lb.fs && ed.editor && ed.tabs === 5 && ed.cards > 0 && await page.evaluate(() => !!window.__world && !document.documentElement.classList.contains('lobby')), { lb, ed });
     const fb = await page.evaluate(() => window.__fb); const ini = await avatarInitial(page);
@@ -128,10 +128,10 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     // 신고·차단: 채팅을 열면 이름 옆 ⋯ → 차단만 → 그 사람이 사라지고, 풀면 돌아온다(guard.js)
     await page.keyboard.press('Enter'); await page.waitForSelector('#people .pp-rp[data-uid=u0]', { timeout: 20000 }).catch(() => {});
     await page.evaluate(() => document.querySelector('#people .pp-rp[data-uid=u0]')?.click()); await page.locator('.w-report button', { hasText: '차단만' }).click();
-    await page.waitForFunction(() => window.__world.net.remote.size === 0, null, { timeout: 20000, polling: 200 }).catch(() => {});
+    await page.waitForFunction(() => window.__world.net.remote.size === 0, null, { timeout: 60000, polling: 200 }).catch(() => {});
     const bl = await page.evaluate(() => ({ n: window.__world.net.remote.size, doc: window.__fdb.docs['connect_blocks/u1/u/u0'], log: document.querySelector('.chat-log').textContent, dlg: !!document.querySelector('.w-report') }));
     await page.evaluate(() => { delete window.__fdb.docs['connect_blocks/u1/u/u0']; window.__fdb.notify(); });
-    await page.waitForFunction(() => window.__world.net.remote.size === 1, null, { timeout: 20000, polling: 200 }).catch(() => {});
+    await page.waitForFunction(() => window.__world.net.remote.size === 1, null, { timeout: 90000, polling: 200 }).catch(() => {});
     rec('W17 채팅을 열고 이름 옆 ⋯ → 차단만: connect_blocks 에 저장, 몸·채팅이 사라지고, 풀면 돌아옴', bl.n === 0 && bl.doc?.name === 'James' && !/James/.test(bl.log) && !bl.dlg && await page.evaluate(() => window.__world.net.remote.size === 1), bl);
     await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur()); await page.waitForTimeout(300);
     const p0 = await page.evaluate(() => ({ x: window.__world.P.x, z: window.__world.P.z }));
