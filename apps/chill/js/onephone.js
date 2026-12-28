@@ -24,16 +24,17 @@ const rankHTML = (rows) => { // rows: [이름, 점수]
   return `<div class="dr-card dr-rank op-rank">${r.map(([n, s], i) => `<div${best > 0 && s === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${esc(n)}</b><i>${s}</i></div>`).join('')}</div>`;
 };
 
+// n = 게임 카드에 보이는 인원수(각 게임의 R.setup 과 맞출 것, 스피드 퀴즈는 두 명씩 2~6팀)
 export const ONE = [
-  { key: 'liar', name: '라이어게임', run: liar },
-  { key: 'yang', name: '양세찬 게임', run: yang },
-  { key: 'speed', name: '스피드 퀴즈', run: speed },
-  { key: 'bomb', name: '폭탄 돌리기', run: bomb },
-  { key: 'mafia', name: '마피아', run: mafia },
-  { key: 'chosung', name: '초성퀴즈', run: chosungQuiz },
-  { key: 'balance', name: '밸런스 게임', run: balance },
-  { key: 'finger', name: '손가락 뽑기', run: finger },
-  { key: 'wheel', name: '돌림판', run: wheel },
+  { key: 'liar', name: '라이어게임', n: '3-12', run: liar },
+  { key: 'yang', name: '양세찬 게임', n: '2-10', run: yang },
+  { key: 'speed', name: '스피드 퀴즈', n: '4-12', run: speed },
+  { key: 'bomb', name: '폭탄 돌리기', n: '2-10', run: bomb },
+  { key: 'mafia', name: '마피아', n: '4-12', run: mafia },
+  { key: 'chosung', name: '초성퀴즈', n: '2-10', run: chosungQuiz },
+  { key: 'balance', name: '밸런스 게임', n: '2-12', run: balance },
+  { key: 'finger', name: '손가락 뽑기', n: '2-10', run: finger },
+  { key: 'wheel', name: '돌림판', n: '2-10', run: wheel },
 ];
 
 export function openOne(root, key) {

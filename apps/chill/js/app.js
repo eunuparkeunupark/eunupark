@@ -6,7 +6,8 @@ import { $, esc, icon, initial, roomId, validRoom } from './util.js';
 import { createFab } from '../wae/wae-shell.js';
 import { waeLang } from '../wae/wae-lang.js';
 import { createCall } from './call.js';
-import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot, genreBar, inGenre } from './games.js';
+import { createGames, GAMES, ORDER, LABEL, MP_ORDER, MP_RULES, mpLabel, isBot, genreBar, inGenre, countOf } from './games.js';
+import { gameCard } from './thumbs.js';
 import { home, isMp, MP } from './home.js';
 import { qrcode } from '../vendor/qrcode/qrcode.js';
 import { initDance, askMotion, mount as danceMount } from './danceui.js';
@@ -505,7 +506,7 @@ function room(store, rid) {
       const lk = lookOf(u).bd || ''; if (t.bd !== lk) { if (t.bd) t.el.classList.remove(`bd-${t.bd}`); if (lk) t.el.classList.add(`bd-${lk}`); t.bd = lk; }
       t.el.classList.toggle('me', u === me.uid);
       t.el.classList.toggle('wait', u !== me.uid && !r.bot && !(p && p.pc.connectionState === 'connected'));
-      // 차례인 사람 = 빨간 테두리, 탈락(끝말잇기 alive·Fruit Bell outs·Color Cards gone)은 흐림
+      // 차례인 사람 = 빨간 테두리, 탈락(끝말잇기 alive·동물 파이브 outs·색깔 카드 gone)은 흐림
       t.el.classList.toggle('turn', !!gs && gp.phase === 'play' && gs.cur === u);
       const out = !!gs && (gs.order || []).includes(u) && ((gs.alive && !gs.alive.includes(u)) || (gs.outs || gs.gone || []).includes(u));
       t.el.classList.toggle('out', out);
@@ -590,7 +591,7 @@ function room(store, rid) {
     if (onStage()) html = stageHTML(p, priv, nm);
     else if (mp && (!p || p.phase === 'pick')) html = mpHTML();
     else if (!p || p.phase === 'pick') {
-      html = `${genreBar(ORDER, ui.gn)}${packs.bar()}<div class="gcards">${ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => { const g = GAMES[k]; return `<button class="gcard" data-a="pick" data-v="${k}"><b>${esc(LABEL[k])}</b><span>${g.min === g.max ? g.min : `${g.min}-${g.max}`}${icon('person')}</span></button>`; }).join('')}</div>`;
+      html = `${genreBar(ORDER, ui.gn)}${packs.bar()}<div class="gcards">${ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => { const g = GAMES[k]; return gameCard(k, LABEL[k], countOf(g.min, g.max), `data-a="pick" data-v="${k}"`); }).join('')}</div>`;
     } else {
       const g = GAMES[p.game];
       if (p.phase === 'lobby') { // 게임을 눌렀고 준비(사전 받기) 중: 준비되면 호스트가 바로 시작
@@ -625,7 +626,7 @@ function room(store, rid) {
     postAnim(p, pre);
   }
 
-  // ── 실제로 내는 것처럼: 카드가 그 사람 캠 칸에서 나와 더미로, 뽑은 카드는 더미에서 그 사람에게, Fruit Bell 종을 치면
+  // ── 실제로 내는 것처럼: 카드가 그 사람 캠 칸에서 나와 더미로, 뽑은 카드는 더미에서 그 사람에게, 동물 파이브 종을 치면
   // 펼쳐진 카드가 전부 그 사람 칸으로 슈슈슉, 오목 돌은 위에서 내려앉고 체스 기물은 미끄러져 감 ──
   const tileRect = (u) => { const t = tiles.get(u); return t && t.el.isConnected ? t.el.getBoundingClientRect() : null; };
   // 카드 크기 칸을 r 가운데에 둔다(칸 안으로 빨려 들어가는 도착점)
@@ -684,7 +685,7 @@ function room(store, rid) {
   // Multi-Phone 대기 화면: QR·코드로 모이고 → 고른 게임을 아무나 Start
   let qr = '';
   function mpHTML() {
-    if (ui.mpList || !ui.g) return `${genreBar(MP_ORDER, ui.gn)}<div class="hgrid list">${MP_ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => `<button class="hc" data-a="mpg" data-v="${k}"><b>${esc(mpLabel(k))}</b></button>`).join('')}</div>`;
+    if (ui.mpList || !ui.g) return `${genreBar(MP_ORDER, ui.gn)}<div class="gcards">${MP_ORDER.filter((k) => inGenre(k, ui.gn)).map((k) => gameCard(k, mpLabel(k), countOf(GAMES[k].min, GAMES[k].max), `data-a="mpg" data-v="${k}"`)).join('')}</div>`;
     if (!qr) { const q = qrcode(0, 'M'); q.addData(link); q.make(); qr = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
     const g = GAMES[ui.g], list = people();
     return `<div class="mp-wait"><h2>${esc(mpLabel(ui.g))}</h2>
@@ -693,7 +694,7 @@ function room(store, rid) {
       <p class="op-note">${list.length > g.max ? `최대 ${g.max}명까지 같이 할 수 있어요` : esc(MP_RULES[ui.g] || g.rules)}</p>
       <div class="g-end"><button class="g-btn again" data-a="pick" data-v="${ui.g}">Start</button><button class="g-btn other" data-a="mplist">다른 게임</button></div></div>`;
   }
-  // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(Fruit Bell 앞면 카드) / 게임
+  // 무대 HTML: 위 줄(게임 이름·차례·끝내기) / 끝났으면 결과(Again·Games·로봇) / 칸 아래 줄(동물 파이브 앞면 카드) / 게임
   function stageHTML(p, priv, nm) {
     const g = GAMES[p.game], s = p.s, over = p.phase === 'over', host = games.amHost();
     const status = !over && g.status ? g.status(s, me.uid, nm) : '';
@@ -743,7 +744,7 @@ function room(store, rid) {
     const inp = f.querySelector('input[name]'); const v = (inp?.value || '').trim(); if (!v) return;
     inp.value = ''; games.send({ a: f.dataset.a, v });
   });
-  // 게임 키(Fruit Bell 의 Space·B, Color Cards 의 L)
+  // 게임 키(동물 파이브 의 Space·B, 색깔 카드 의 L)
   addEventListener('keydown', (e) => {
     if (e.repeat || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return;
     const p = games.st.pub; if (!p || p.phase !== 'play') return;

@@ -1,4 +1,4 @@
-// Color Cards: 색·숫자 맞추기 카드 게임(UNO 방식 규칙, 이름·카드 그림은 직접 만든 것).
+// 색깔 카드: 색·숫자 맞추기 카드 게임(UNO 방식 규칙, 이름·카드 그림은 직접 만든 것).
 // 108장: 색 4가지(r·y·g·b)마다 0 한 장, 1~9·Skip(S)·Reverse(R)·+2(D) 두 장씩, Wild(W)·Wild +4(W4) 네 장씩. 처음 7장.
 // 색이나 숫자·기호가 같아야 내고, Wild 는 색을 고른다. 낼 게 없으면 한 장 뽑고, 뽑은 카드가 맞으면 바로 낼 수 있다.
 // 2명이면 Reverse = Skip. +2·+4 는 쌓지 않는다. 한 장 남으면 Last 버튼 3초(안 누르면 2장). 턴 20초(넘으면 한 장 뽑고 넘김).
@@ -27,7 +27,7 @@ function next(S, k = 1) { const L = S.order.length; let i = S.turn; for (let n =
 function advance(S, ctx, k = 1) { S.turn = next(S, k); S.drew = false; S.until = ctx.now() + TURN; }
 
 export default {
-  key: 'cards', title: 'Color Cards', sub: 'UNO-style card game', min: 2, max: 5, three: true, keys: { KeyL: 'last' },
+  key: 'cards', title: '색깔 카드', min: 2, max: 5, three: true, keys: { KeyL: 'last' },
   rules: 'Match the color or the number. Skip, Reverse, +2, Wild and Wild +4. Look at a card and click to play it, click the deck to draw. Press L (or LAST) when one card is left.',
   init(S, players, ctx) {
     const pile = deck(ctx.rnd), hands = {};

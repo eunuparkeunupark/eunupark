@@ -50,13 +50,13 @@ const IN = { cam: ['iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', '
 export const inGenre = (k, g) => g === 'all' || !IN[g] || IN[g].includes(k);
 export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', four: '사목', bell: 'Fruit Bell', cards: 'Color Cards', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '양세찬 게임', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', wheel: '돌림판', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?', iron: '철인 3종', dub: '더빙 게임', tele: '텔레스트레이션', ship: '배틀십', land: '땅따먹기', dodge: '폭탄 피하기', davinci: '다빈치 코드', yacht: '요트 다이스', hunmin: '훈민정음' };
+export const LABEL = { wordchain: '끝말잇기', omok: '오목', four: '사목', bell: '동물 파이브', cards: '색깔 카드', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '양세찬 게임', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', wheel: '돌림판', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?', iron: '철인 3종', dub: '더빙 게임', tele: '텔레스트레이션', ship: '배틀십', land: '땅따먹기', dodge: '폭탄 피하기', davinci: '다빈치 코드', yacht: '요트 다이스', hunmin: '훈민정음' };
 // Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
 export const MP_ORDER = ['dub', 'iron', 'land', 'tele', 'bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'cards', 'wordchain', 'hunmin', 'liar', 'mafia', 'four', 'omok', 'chess'];
 export const MP_RULES = {
   dub: '만화나 내 영상을 고르고, 차례가 오면 그 부분을 목소리로 더빙해요. 마지막에 다 합쳐서 봐요.',
   iron: '달리기·수영·자전거를 이어서 해요. 화면 아래를 눌러 뛰어넘고 먼저 들어오면 이겨요.',
-  bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 색 동전이 딱 5개 보이면 먼저 FIVE! 를 누르세요.',
+  bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 동물이 딱 다섯 마리 보이면 먼저 FIVE! 를 누르세요.',
   cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',
   wordchain: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.',
   liar: '한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.',
@@ -65,7 +65,9 @@ export const MP_RULES = {
   omok: '번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.',
   chess: '두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.',
 };
-export const mpLabel = (k) => (k === 'bell' ? '할리갈리' : LABEL[k]);
+export const mpLabel = (k) => LABEL[k];
+// 게임 카드 아래 인원수. 폰 하나 게임(onephone.js)은 자기 min·max 를 넘긴다
+export const countOf = (a, b) => (a === b ? `${a}` : `${a}-${b}`);
 export const isBot = (u) => String(u).startsWith('bot:');
 
 export function createGames({ call, me, nameOf, onChange }) {
