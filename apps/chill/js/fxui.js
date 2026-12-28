@@ -1,8 +1,9 @@
-// 보정·필터 창(위 줄 반짝이 버튼): 피부 0~3 단계 + 얼굴 보정 막대 8개(프리미엄, retouch.js 의 RT: 크기 다섯은 가운데 0 에서 − 작게 + 크게, 나머지는 0~100) + 필터 카드 6개(선글라스·얼굴 바꾸기·수염·마스크·머리·없음). 고르면 바로 내 캠에 적용.
-// 선글라스·마스크·머리는 종류를 아래에서 고름(이름이 노란 글씨면 프리미엄, 카드를 다시 누르면 다음 것). 머리는 내 머리카락만 염색. 얼굴 바꾸기: 캠을 켠 친구 중 한 명을 무작위로 고름(카드를 다시 누르면 다른 친구, 그 친구가 캠을 끄거나 나가면 새로).
+// 보정·필터 창(위 줄 반짝이 버튼): 피부 0~3 단계 + 얼굴 보정 막대 8개(프리미엄, retouch.js 의 RT: 크기 다섯은 가운데 0 에서 − 작게 + 크게, 나머지는 0~100) + 필터 카드 6개(선글라스·안경·수염·얼굴 바꾸기·마스크·없음). 고르면 바로 내 캠에 적용.
+// 선글라스·안경·수염·마스크는 종류를 아래에서 고름(이름이 노란 글씨면 프리미엄, 카드를 다시 누르면 다음 것). 얼굴 바꾸기: 캠을 켠 친구 중 한 명을 무작위로 고름(카드를 다시 누르면 다른 친구, 그 친구가 캠을 끄거나 나가면 새로).
 import { FX, FILTERS, STYLES, styleOf, stylesFor, setFx, active, wrap, preload, onFx, setSwapSource } from './beauty.js';
 import { plus, onPlus } from './plus.js';
 import { shadesArt } from './shades.js';
+import { beardArt } from './beard.js';
 import { RT, cleanRt } from './retouch.js';
 
 // 카드 그림: 회색 머리(원 + 사다리꼴 + 턱 삼각형) 위에 필터 모양
@@ -11,11 +12,11 @@ const ART = {
   shades: '<path d="M24 36H48L45 47H28Z M52 36H76L72 47H55Z M24 36H76V39H24Z" fill="#000"/>',
   swap: '<path transform="translate(35 32) scale(1.25)" d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="#000"/>',
   none: '<circle cx="50" cy="50" r="30" fill="none" stroke="#999" stroke-width="5"/><path d="M29 71L71 29" stroke="#999" stroke-width="5" stroke-linecap="round"/>',
-  beard: '<path d="M42 60Q50 57 58 60" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M31 66Q33 80 50 82Q67 80 69 66" stroke="#111" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-dasharray="1.5 .6"/>',
+  beard: '<path d="M28 52Q31 56 34 62Q41 56 46 57.5Q50 59 54 57.5Q59 56 66 62Q69 56 72 52L69 76Q62 87 50 89Q38 87 31 76Z" fill="#2a2420"/><path d="M40 64Q50 59.5 60 64Q50 72 40 64Z" fill="#ccc"/><path d="M42 65Q50 63 58 65" stroke="#555" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
   mask: '<path d="M30 58H70L67 76L50 82L33 76Z" fill="#fff" filter="url(#fxs)"/><path d="M33 64H67M34 70H66" stroke="#ddd" stroke-width="1.2"/>',
-  hair: '<path d="M24 42Q22 14 50 13Q78 14 76 42Q76 46 73 46Q72 30 62 28Q50 24 38 28Q28 31 27 46Q24 46 24 42Z" fill="#8f8f8f"/>',
+glasses: '<g fill="none" stroke="#000" stroke-width="2.6"><rect x="27" y="35" width="20" height="15" rx="6.5"/><rect x="53" y="35" width="20" height="15" rx="6.5"/><path d="M47 40Q50 37.5 53 40M27 39H24.5M73 39H75.5"/></g>',
 };
-const LABEL = { shades: '선글라스', swap: '얼굴 바꾸기', none: '없음', beard: '수염', mask: '마스크', hair: '머리' };
+const LABEL = { shades: '선글라스', swap: '얼굴 바꾸기', none: '없음', beard: '수염', mask: '마스크', glasses: '안경' };
 const card = (k) => `<button class="fx-c${FX.f === k ? ' on' : ''}" data-f="${k}" aria-label="${LABEL[k]}" title="${LABEL[k]}"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><filter id="fxs" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx=".8" dy="1.6" stdDeviation="1.4" flood-opacity=".3"/></filter></defs>${k === 'none' ? '' : HEAD}${ART[k]}</svg></button>`;
 
 export function initFx({ call, btn, box, friends = () => [] }) {
@@ -31,7 +32,8 @@ export function initFx({ call, btn, box, friends = () => [] }) {
   });
   const noteText = () => { if (FX.f !== 'swap') return ''; const p = friends().find((f) => f.uid === mate); return p ? `${p.name} 님 얼굴 · 다시 누르면 다른 친구` : '캠을 켠 친구가 없어요'; };
   const paintNote = () => { const el = box.querySelector('.fx-note'); if (el) el.textContent = noteText(); };
-  const swatches = () => { const l = stylesFor(FX.f); return l.length < 2 ? '' : `<div class="fx-sws${FX.f === 'shades' ? ' wide' : ''}">${l.map((s) => `<button class="fx-sw${s.i === styleOf(FX.f) ? ' on' : ''}" data-st="${s.i}"><i${s.sw ? ` style="background:${s.sw}"` : ''}>${FX.f === 'shades' ? shadesArt(s) : ''}</i><span${s.plus ? ' class="prem"' : ''}>${s.n}</span></button>`).join('')}</div>`; };
+  const ARTS = { shades: shadesArt, glasses: shadesArt, beard: beardArt };
+  const swatches = () => { const l = stylesFor(FX.f), art = ARTS[FX.f]; return l.length < 2 ? '' : `<div class="fx-sws${art ? ' wide' : ''}${FX.f === 'beard' ? ' face' : ''}">${l.map((s) => `<button class="fx-sw${s.i === styleOf(FX.f) ? ' on' : ''}" data-st="${s.i}"><i${s.sw ? ` style="background:${s.sw}"` : ''}>${art ? art(s) : ''}</i><span${s.plus ? ' class="prem"' : ''}>${s.n}</span></button>`).join('')}</div>`; };
   const pick = (i) => { setFx({ [STYLES[FX.f][1]]: i }); preload(FX.f); paint(); };
   // 막대 하나: 이름, −, 막대, +, 값. 가운데가 0 인 것은 0 에서부터 칠함
   const at = (lo, v) => { const p = (x) => `calc(12px + (100% - 24px) * ${((x - lo) / (100 - lo)).toFixed(3)})`; return `--a:${p(Math.min(0, v))};--b:${p(Math.max(0, v))}`; };

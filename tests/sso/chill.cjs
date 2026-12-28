@@ -288,17 +288,22 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
       // 거르기: 작은 떨림은 줄이고, 크게 움직이면 그대로 따라감
       const f0 = new Float32Array(468 * 3).fill(0.5); f0[3 * 234] = 0.4; f0[3 * 454] = 0.6; const mv = (d) => { const f = f0.slice(); for (let i = 0; i < 468; i++) f[3 * i] += d; return f; };
       const calm = (T.filterLm(f0, mv(0.0004), 640, 480)[0] - 0.5) / 0.0004, fast = (T.filterLm(f0, mv(0.02), 640, 480)[0] - 0.5) / 0.02;
-      const model = [...new Set(S.SHADES.map((s) => s.shape))].every((k) => [6, 9].every((q) => { const g = S.buildShades(q, k); return g.v.every(Number.isFinite) && g.v.length / 8 < 65536 && Math.max(...g.i) < g.v.length / 8 && g.i.length === g.nFrame + g.nLens + g.nHead; }));
+      // 안경 모델(파일에서 온 것 포함): 숫자·인덱스가 맞고, 앞에서 본 폭이 얼굴만 하고, 뿔테 그늘·렌즈가 있음
+      const shapes = [...new Set([...S.SHADES, ...S.GLASSES].map((s) => s.shape))]; await Promise.all(shapes.map(S.loadShape));
+      const model = shapes.filter((k) => ![6, 9].every((q) => { const g = S.buildShades(q, k); if (!g) return false; let x = 0; for (let i = 0; i < g.v.length; i += 8) if (g.v[i + 6] === 2) x = Math.max(x, g.v[i]); return g.v.every(Number.isFinite) && g.v.length / 8 < 65536 && g.i.reduce((a, b) => Math.max(a, b), 0) < g.v.length / 8 && g.nLens > 100 && g.i.length === g.nFrame + g.nPad + g.nLens + g.nHead && x > 5 && x < 7.2; }));
+      // 수염: 종류마다 가닥이 있고, 콧수염만·턱수염만은 그 자리에만, 입술 위에는 뿌리가 없음
+      const D = await import('/js/beard.js'), { XYZ } = await import('/js/facemesh.js'), hair = D.BEARDS.map((_, k) => { const g = D.growBeard(k, 40); let lo = 99, hi = -99; for (let i = 0; i < g.n; i++) { let y = 0; for (let q = 0; q < 3; q++) y += XYZ[3 * g.ids[3 * i + q] + 1] * g.w[3 * i + q]; lo = Math.min(lo, y); hi = Math.max(hi, y); } return { n: g.n, ok: g.fix.every(Number.isFinite), lo, hi }; });
+      const beard = hair.every((h) => h.ok && h.n > 150) && hair[1].lo > -5.1 && hair[2].hi < -5.2 && D.BEARDS.length === 8;
       const gl = document.createElement('canvas').getContext('webgl'), ok = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); return gl.getShaderParameter(h, gl.COMPILE_STATUS); };
-      const shader = !gl || (ok(gl.VERTEX_SHADER, S.VS_G) && ok(gl.FRAGMENT_SHADER, S.FS_G));
+      const shader = !gl || (ok(gl.VERTEX_SHADER, S.VS_G) && ok(gl.FRAGMENT_SHADER, S.FS_G) && ok(gl.VERTEX_SHADER, D.VS_H) && ok(gl.FRAGMENT_SHADER, D.FS_H));
       // 영상: 모델을 못 받아도 캠은 계속 나감
       const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); let n = 0; const iv = setInterval(() => { x.fillStyle = `rgb(${(n * 9) % 255},80,80)`; x.fillRect(0, 0, 320, 240); n++; }, 33);
-      const flow = {}; for (const f of ['shades', 'beard', 'swap']) { B.setFx({ skin: 0, f }); const w = B.wrap(c.captureStream()), v = document.createElement('video'); v.muted = true; v.srcObject = w.stream; await v.play().catch(() => {}); await wait(400); let k = 0, last = v.currentTime; for (let i = 0; i < 40; i++) { await wait(25); if (v.currentTime !== last) { k++; last = v.currentTime; } } flow[f] = k; w.stop(); }
+      const flow = {}; for (const f of ['shades', 'glasses', 'beard', 'swap']) { B.setFx({ skin: 0, f }); const w = B.wrap(c.captureStream()), v = document.createElement('video'); v.muted = true; v.srcObject = w.stream; await v.play().catch(() => {}); await wait(400); let k = 0, last = v.currentTime; for (let i = 0; i < 40; i++) { await wait(25); if (v.currentTime !== last) { k++; last = v.currentTime; } } flow[f] = k; w.stop(); }
       clearInterval(iv); B.setFx({ skin: 0, f: 'none' });
-      return { pose, calm, fast, model, shader, flow };
+      return { pose, calm, fast, model, hair: hair.map((h) => h.n), beard, shader, flow, cards: B.FILTERS.join() };
     });
-    rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스 모델·셰이더, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
-      r.pose && r.calm < 0.6 && r.fast > 0.99 && r.model && r.shader && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
+    rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스·안경 모델과 수염 가닥·셰이더, 염색 없음, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
+      r.pose && r.calm < 0.6 && r.fast > 0.99 && !r.model.length && r.beard && r.shader && r.cards === 'shades,glasses,beard,swap,mask,none' && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
   // 프리미엄: 지금은 모두에게 열려 있고 노란 글씨로만 표시. 결제를 연 뒤(?paid)에는 ?plus 만. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
   { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const A = await setup(ctx, { session: { value: U } }), B2 = await setup(ctx, { session: { value: U } }), a = A.page, b = B2.page;
     const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
@@ -310,10 +315,10 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     await a.mouse.click(8, 400); // 바깥을 누르면 닫힘
     await b.waitForFunction(() => document.querySelector('.tile.bd-gold') && document.body.classList.contains('themed'), null, { timeout: 5000 }).catch(() => {});
     const seen = await b.evaluate(() => { document.getElementById('bSet').click(); const r = { bd: !!document.querySelector('.tile.bd-gold:not(.me)'), th: document.body.classList.contains('themed'), line: document.body.style.getPropertyValue('--line'), btn: !!document.querySelector('[data-s=plus]') }; document.getElementById('bSet').click(); return r; });
-    const deny = await b.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); return [stylesFor('shades').length, stylesFor('hair').length]; });
+    const deny = await b.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); return [stylesFor('shades').length, stylesFor('beard').length, stylesFor('glasses').length]; });
     rec('C16 프리미엄: 지금은 모두 씀(노란 글씨로만 표시), 캠 테두리·방 색·배경이 다른 사람에게도 보임, 결제를 열면 무료는 꾸미기 버튼 없고 필터는 기본만',
-      open.st === 7 && open.n === 8 && !open.y[0] && open.y.slice(1).every(Boolean) &&
-      seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny[0] === 1 && deny[1] === 5, { open, seen, deny });
+      open.st === 10 && open.n === 8 && !open.y[0] && open.y.slice(1).every(Boolean) &&
+      seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny.join() === '1,1,1', { open, seen, deny });
     const size = (p) => p.waitForSelector('#booth img', { timeout: 20000 }).then(() => p.waitForTimeout(200)).then(() => p.evaluate(() => { const i = document.querySelector('#booth img'); return [i.naturalWidth, i.naturalHeight]; })).catch(() => null);
     await b.click('#bBooth'); const s1 = await Promise.all([size(b), size(a)]); const dl = await b.getAttribute('#booth a[download]', 'href').catch(() => ''), share = await b.$('#booth [data-b=share]');
     await a.click('#booth [data-b=x]'); await b.click('#booth [data-b=x]'); await b.click('#bBooth'); await b.waitForTimeout(400);
