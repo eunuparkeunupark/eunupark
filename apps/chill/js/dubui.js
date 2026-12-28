@@ -152,8 +152,8 @@ function render(g, W, H, small) {
   if (s) { g.setTransform(W / 960, 0, 0, H / 540, 0, 0); drawScene(g, s, Math.max(0, t), ph === 'rec' && !run ? 0 : lv); g.setTransform(1, 0, 0, 1, 0, 0); } else { g.fillStyle = '#16181d'; g.fillRect(0, 0, W, H); if (vid.readyState >= 2 && vid.videoWidth) g.drawImage(vid, 0, 0, W, H); }
   const sz = Math.max(32 * u, small ? 17 * small : 0), m = 16 * u + 6, tx = S.ad && ph !== 'show' ? '' : p.t, by = S.by[i];
   if (ph === 'ready') {
-    g.fillStyle = 'rgba(0,0,0,.46)'; g.fillRect(0, 0, W, H); const r = H * 0.15, cy = H * 0.27, dx = Math.max(W * 0.13, r * 1.3), mine = by === A.me.uid, left = Math.ceil((S.until - Date.now()) / 1000);
-    face(g, by, W / 2 - dx, cy, r, 0, now); g.font = `900 ${H * 0.34}px Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd43b'; g.fillText(Math.max(1, Math.min(3, left)), W / 2 + dx, cy + H * 0.015);
+    g.fillStyle = 'rgba(0,0,0,.46)'; g.fillRect(0, 0, W, H); const r = Math.min(H * 0.15, W * 0.17), cy = H * 0.27, dx = Math.max(W * 0.13, r * 1.3), mine = by === A.me.uid, left = Math.ceil((S.until - Date.now()) / 1000);
+    face(g, by, W / 2 - dx, cy, r, 0, now); g.font = `900 ${r * 2.25}px Inter,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd43b'; g.fillText(Math.max(1, Math.min(3, left)), W / 2 + dx, cy + H * 0.015);
     pill(g, mine ? '내 차례!' : `${nm(by)} 차례`, W / 2, H * 0.53, sz * 0.86, mine ? '#c00' : '#fff', mine ? '#fff' : '#16181d', 'center');
     subtitle(g, W, H, S.ad ? (s ? `${s.cast[p.w]} 목소리로, 아무 말이나!` : '아무 말이나 해 보세요!') : `${s.cast[p.w]}: ${p.t}`, 0, sz); return;
   }
