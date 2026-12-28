@@ -44,6 +44,12 @@ export function addWall(p, a, b, props = {}) {
   for (const q of [a, b]) for (const w of [...p.walls]) if (near(q, w.a, w.b) >= 0) splitWall(p, w, q);
   // 2) 같은 직선 위에 겹치는 기존 벽 구간을 뺀다
   const d = norm(sub(b, a)), L = dist(a, b);
+  // 1-1) 열십자로 가로지르는 벽은 만나는 점에서 둘 다 나눈다(안 나누면 네 방이 한 방으로 합쳐진다)
+  const cuts = new Set();
+  for (const w of [...p.walls]) {
+    const e = norm(sub(w.b, w.a)), x = Math.abs(cross(d, e)) < 0.05 ? null : lineX(a, d, w.a, e); if (!x) continue;
+    const u = dot(sub(x, a), d), v = dot(sub(x, w.a), e); if (u > 1 && u < L - 1 && v > 1 && v < wlen(w) - 1 && splitWall(p, w, x)) cuts.add(u);
+  }
   let parts = [[0, L]];
   for (const w of p.walls) {
     const u0 = dot(sub(w.a, a), d), u1 = dot(sub(w.b, a), d);
@@ -52,8 +58,7 @@ export function addWall(p, a, b, props = {}) {
     parts = parts.flatMap(([s, e]) => { if (hi <= s + 0.5 || lo >= e - 0.5) return [[s, e]]; const r = []; if (lo > s + 0.5) r.push([s, lo]); if (hi < e - 0.5) r.push([hi, e]); return r; });
   }
   // 3) 남은 조각 안에 기존 벽 끝점이 있으면 거기서 나눈다
-  const cuts = new Set();
-  for (const w of p.walls) for (const q of [w.a, w.b]) { if (Math.abs(cross(sub(q, a), d)) < 0.6) { const u = dot(sub(q, a), d); if (u > 1 && u < L - 1) cuts.add(Math.round(u * 10) / 10); } }
+  for (const w of p.walls) for (const q of [w.a, w.b]) { if (Math.abs(cross(sub(q, a), d)) < 0.6) { const u = dot(sub(q, a), d); if (u > 1 && u < L - 1 && ![...cuts].some((c) => Math.abs(c - u) < 2)) cuts.add(Math.round(u * 10) / 10); } }
   const out = [];
   for (const [s, e] of parts) {
     const us = [s, ...[...cuts].filter((u) => u > s + 1 && u < e - 1).sort((x, y) => x - y), e];
