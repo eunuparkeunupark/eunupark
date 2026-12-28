@@ -1,25 +1,17 @@
-// Editor page 1: org tree.
-// Click a box: open it (memo shown, title and memo editable). Double-click: zoom onto it, double-click again: back.
-// Drag a box onto another: middle = becomes its child, left/right edge = goes before/after it.
-// Under the node flagged tb, a small preview of the service table; double-click it to open the full table.
+// Editor page 1: the plan map.
+// Each top box (depth 1) is a tinted panel with a solid header. Its children are columns when most of them have
+// children (or timeline arrows join them), else a list; everything deeper is an indented list.
+// Main boxes are above the line, the other ones (fl: 2) below it. The map is laid out to fill the window.
+// Click a box: open it (title, memo, colour, delete). Double-click: zoom onto it, again: back.
+// Double-click the box flagged tb (Platform): open the service table.
+// Drag a box: onto the middle of another = becomes its child, anywhere else = the nearest black insert bar.
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
-  var wrap = document.getElementById('twrap'), cv = document.getElementById('tcanvas');
-  var tools = document.getElementById('ttools'), back = document.getElementById('tback');
-  // every box on the same row (depth) has the same size; boxes get narrower further down
-  var ROW_W = [380, 300, 210, 168, 138, 118], ROW_H = [80, 84, 88, 76, 62, 54], ROW_GAP = [60, 56, 60, 56, 50, 50];
-  var GAP_CAT = 30, GAP = 8, GAP_FLOW = 30, MINI_W = 780, MINI_COLS = 6, SEL_MIN_W = 240;
-  var FS_MIN = 0.7, FS_MAX = 1.6;
-  var MEMO_H = 56;   // three small lines under the title when the memo switch is on
-  var TOP = 64, LEFT = 24, FLOOR_GAP = 90;
-  // The root box itself is not drawn: its children hang from two head boxes, Main (top floor) and Other (fl: 2, below).
-  var HEADS = { 'x:main': 'Main', 'x:other': 'Other' }, HEAD_W = 240, HEAD_H = 64;
-  function isHead(id) { return Object.prototype.hasOwnProperty.call(HEADS, id); }
-  var FL = { f2top: 0, off: 0, has: false };
-  var sel = null, zoomId = null, W = 1000, H = 800;
-
-  function memoOn() { return T().memo !== false; }
-  function rowHt(d) { return clamp(ROW_H, d) + (memoOn() && d > 0 ? MEMO_H : 0); }
+  var wrap = document.getElementById('twrap'), cv = document.getElementById('tcanvas'), back = document.getElementById('tback');
+  var PAD = 10, ROW = 8, COL = 30, GROUP = 12, INDENT = 20, FLOOR = 22;   // panel padding, gaps, list indent, space around the line
+  var COL_MIN = 200, COL_MAX = 480, NARROW = 700, POP_W = 300;
+  var M = { t: 20, r: 24, b: 76, l: 24 };   // free space around the map (bottom: undo and + buttons)
+  var sel = null, selAt = 0, zoomId = null, W = 1000, H = 800, flow = false;
 
   function T() {
     var s = APP.st();
@@ -28,443 +20,371 @@
     return s.tree;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function clamp(a, i) { return a[Math.min(i, a.length - 1)]; }
-
-  // children shown in the tree: the node's own, plus the table preview under a node flagged tb
-  var VK = {};
-  function kids(n) { return VK[n.id] ? (n.k || []).concat(VK[n.id]) : (n.k || []); }
+  function kids(n) { return n.k || []; }
   function walk(n, d, p, f) { f(n, d, p); kids(n).forEach(function (c) { walk(c, d + 1, n, f); }); }
-  function buildVirtual() {
-    VK = {};
-    (function w(n) { if (n.tb) VK[n.id] = [{ id: 'x:table:' + n.id, t: 'Platform', v: 'mini' }]; (n.k || []).forEach(w); })(T().root);
-  }
   function find(id) { var r = null; walk(T().root, 0, null, function (n, d, p) { if (n.id === id) r = { n: n, d: d, p: p }; }); return r; }
-  function rowY(d) { var y = 0; for (var i = 0; i < d; i++) y += (i === 0 ? HEAD_H : rowHt(i)) + clamp(ROW_GAP, i); return y; }
-  function hasLink(a, b) { return T().links.some(function (l) { return (l.a === a && l.b === b) || (l.a === b && l.b === a); }); }
-  function edge(n, last) { var out = []; while (n) { out.push(n.id); var k = kids(n); n = k.length ? k[last ? k.length - 1 : 0] : null; } return out; }
   function inside(root, id) { var r = false; walk(root, 0, null, function (c) { if (c.id === id) r = true; }); return r; }
+  function floorKids(fl) { return kids(T().root).filter(function (c) { return (c.fl === 2) === (fl === 2); }); }
+  function linked(n) { return T().links.some(function (l) { return l.a === n.id || l.b === n.id; }); }
+  // are the children of n (at depth d) side by side?
+  function across(n, d) { return !flow && (d === 0 || (d === 1 && (kids(n).some(linked) || kids(n).filter(function (c) { return kids(c).length; }).length * 2 > kids(n).length))); }
 
-  // ---- layout: each subtree owns a column range, parents sit centred over their children
-  var pos = {}, cat = {};
-  function shift(n, dx) { walk(n, 0, null, function (c) { pos[c.id].x += dx; }); }
-  function lane(list, left) {
-    var cx = left;
-    list.forEach(function (c, i) { if (i) cx += GAP_CAT; cx += place(c, 1, cx); });
-    return cx - left;
+  // ---- colour: a box takes the colour set on itself or the nearest box above it. Pale ones are deepened so that
+  // white text reads on them.
+  function tone(c) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || '');
+    if (!m) return '#16181d';
+    var r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+    var hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, e = hi - lo;
+    if (l <= 0.5) return c;
+    var s = e ? e / (1 - Math.abs(2 * l - 1)) : 0, h = !e ? 0 : hi === r ? ((g - b) / e + 6) % 6 : hi === g ? (b - r) / e + 2 : (r - g) / e + 4;
+    if (s < 0.08) return '#5b6068';
+    return 'hsl(' + Math.round(h * 60) + ',' + Math.round(Math.min(0.62, Math.max(0.42, s)) * 100) + '%,40%)';
   }
-  function placeRoot(n, left) {
-    var ks = kids(n), f1 = ks.filter(function (c) { return c.fl !== 2; }), f2 = ks.filter(function (c) { return c.fl === 2; });
-    var own = HEAD_W, w1 = lane(f1, left), w2 = lane(f2, left), sw = Math.max(own, w1, w2);
-    f1.forEach(function (c) { shift(c, (sw - w1) / 2); });
-    f2.forEach(function (c) { shift(c, (sw - w2) / 2); });
-    var bottom1 = 0;
-    f1.forEach(function (c) { walk(c, 0, null, function (x) { bottom1 = Math.max(bottom1, pos[x.id].y + pos[x.id].h); }); });
-    // Other: its head box sits below everything on the Main floor, its children one row under it
-    var otherY = Math.max(bottom1, rowY(1)) + FLOOR_GAP;
-    FL = { has: true, f2top: otherY + rowY(1), off: otherY };
-    f2.forEach(function (c) { walk(c, 0, null, function (x) { pos[x.id].y += FL.off; pos[x.id].fl = 2; }); });
-    var hx = left + (sw - own) / 2;
-    pos['x:main'] = { x: hx, y: 0, w: own, h: HEAD_H, d: 0, head: 1 };
-    pos['x:other'] = { x: hx, y: otherY, w: own, h: HEAD_H, d: 0, head: 1, fl: 2 };
-    pos[n.id] = pos['x:main'];
-    return sw;
-  }
-  function place(n, d, left) {
-    if (n.v === 'mini') { var mh = miniH(); pos[n.id] = { x: left, y: rowY(d), w: MINI_W, h: mh, d: d, mini: 1 }; return MINI_W; }
-    var own = clamp(ROW_W, d), ks = kids(n), cx = left;
-    ks.forEach(function (c, i) {
-      if (i) {
-        var gap = d + 1 === 1 ? GAP_CAT : GAP, ra = edge(ks[i - 1], true), lb = edge(c, false);
-        for (var j = 0; j < Math.min(ra.length, lb.length); j++) if (hasLink(ra[j], lb[j])) { gap = Math.max(gap, GAP_FLOW); break; }
-        cx += gap;
-      }
-      cx += place(c, d + 1, cx);
+  var cat = {};
+  function colours() { cat = {}; (function w(n, c) { var cc = n.c || c; cat[n.id] = cc; kids(n).forEach(function (k) { w(k, cc); }); })(T().root, ''); }
+  function paint() { colours(); cv.querySelectorAll('[data-id],[data-p]').forEach(function (e) { e.style.setProperty('--tone', tone(cat[e.dataset.id || e.dataset.p])); }); }
+
+  // ---- layout. pos: boxes, panel: the tinted area of a depth-1 box, line: y of the line between the floors
+  var pos = {}, panel = {}, line = 0, ht = {}, floorBox = {};
+  function units(g) { return across(g, 1) ? kids(g).length : 1; }
+  function list(ns, x, y, w, d) {   // a vertical list; returns the y below it
+    ns.forEach(function (n) {
+      pos[n.id] = { x: x, y: y, w: w, h: ht[n.id] || 0, d: d };
+      y += pos[n.id].h + ROW;
+      y = list(kids(n), x + INDENT, y, w - INDENT, d + 1);
     });
-    var kw = cx - left, sw = Math.max(own, kw);
-    if (own > kw) ks.forEach(function (c) { shift(c, (own - kw) / 2); });
-    pos[n.id] = { x: left + (sw - own) / 2, y: rowY(d), w: own, h: rowHt(d), d: d };
-    return sw;
+    return y;
+  }
+  function group(g, x, y, w) {
+    var head = pos[g.id] = { x: x, y: y, w: w, h: ht[g.id] || 0, d: 1 }, ks = kids(g), top = y + head.h + PAD, end = top;
+    if (across(g, 1)) {
+      var cw = (w - 2 * PAD - (ks.length - 1) * COL) / ks.length, hh = 0;
+      ks.forEach(function (c) { hh = Math.max(hh, ht[c.id] || 0); });
+      ks.forEach(function (c, i) {
+        var cx = x + PAD + i * (cw + COL);
+        pos[c.id] = { x: cx, y: top, w: cw, h: hh, d: 2, col: 1 };
+        end = Math.max(end, list(kids(c), cx + INDENT, top + hh + ROW, cw - INDENT, 3));
+      });
+    } else end = list(ks, x + PAD, top, w - 2 * PAD, 2);
+    panel[g.id] = { x: x, y: y, w: w, h: Math.max(end - ROW + PAD, y + head.h) - y };
+    return panel[g.id];
+  }
+  function floor(fl, y) {
+    var gs = floorKids(fl), h = 0;
+    if (!gs.length) h = 64;
+    else if (flow) { gs.forEach(function (g) { h += group(g, 0, y + h, W).h + GROUP; }); h -= GROUP; }
+    else {
+      var u = 0, fixed = (gs.length - 1) * GROUP;
+      gs.forEach(function (g) { u += units(g); fixed += (units(g) - 1) * COL + 2 * PAD; });
+      var cw = Math.min(COL_MAX + 120, (W - fixed) / u), x = (W - fixed - cw * u) / 2;
+      gs.forEach(function (g) {
+        var w = units(g) * cw + (units(g) - 1) * COL + 2 * PAD;
+        h = Math.max(h, group(g, x, y, w).h); x += w + GROUP;
+      });
+      gs.forEach(function (g) { panel[g.id].h = h; });
+    }
+    floorBox[fl] = { y: y, h: h };
+    return y + h;
+  }
+  function place() { pos = {}; panel = {}; line = floor(1, 0) + FLOOR; H = floor(2, line + FLOOR); }
+  // widths first, then the browser tells the heights, then the final places
+  function layout(w) {
+    W = w; place();
+    var els = cv.querySelectorAll('.tn');
+    els.forEach(function (e) { e.style.height = ''; e.style.width = pos[e.dataset.id].w + 'px'; });
+    ht = {}; els.forEach(function (e) { ht[e.dataset.id] = e.offsetHeight; });
+    place();
+  }
+  function span(cw) {   // width of the map when the busiest floor has columns this wide
+    return Math.max.apply(null, [1, 2].map(function (fl) {
+      var gs = floorKids(fl), w = Math.max(0, gs.length - 1) * GROUP;
+      gs.forEach(function (g) { w += units(g) * cw + (units(g) - 1) * COL + 2 * PAD; });
+      return w;
+    }).concat(320));
+  }
+  function room() { return { w: Math.max(1, wrap.clientWidth - M.l - M.r), h: Math.max(1, wrap.clientHeight - M.t - M.b) }; }
+  function fill() {   // the width that gives the map the shape of the window
+    if (flow) return layout(Math.max(240, wrap.clientWidth - 24));
+    var lo = span(COL_MIN), hi = span(COL_MAX), r = room();
+    for (var i = 0; i < 7; i++) { var mid = (lo + hi) / 2; layout(mid); if (W / H < r.w / r.h) lo = mid; else hi = mid; }
+    layout(hi);
   }
 
-  // "Y0-5 / $0\nAI Platform" -> small eyebrow line + title
-  function titleHTML(n, s) {
-    var t = String(n.t || ''), m = /^(Y[\d\s\-–]+\/\s*\$[^\n]*)\n([\s\S]+)$/.exec(t);
-    if (m && !s) return '<div class="ey">' + esc(m[1].replace(/\s*\/\s*/, ' · ')) + '</div><div class="tt">' + esc(m[2]) + '</div>';
-    return '<div class="tt"' + (s ? ' contenteditable="true" data-f="t"' : '') + '>' + esc(t) + '</div>';
-  }
-
-  // Platform preview: one card per service (no genre groups), coloured header + memo lines
-  function services() {
-    var out = [];
-    (APP.table ? APP.table() : []).forEach(function (g) { g.items.forEach(function (it) { out.push(it); }); });
-    return out.map(function (it, k) { return [it, k]; }).sort(function (a, b) { return a[0].z - b[0].z || a[1] - b[1]; }).map(function (x) { return x[0]; });   // area by area
-  }
-  function memoLines(m) {
-    return String(m || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
-  }
-  function miniH() {
-    var sv = services(), rows = Math.max(1, Math.ceil(sv.length / MINI_COLS)), most = 0;
-    sv.forEach(function (it) { most = Math.max(most, Math.min(6, memoLines(it.m).length)); });
-    return 62 + rows * (34 + Math.max(2, most) * 15 + 12) + (rows - 1) * 10;
-  }
-  function miniHTML() {
-    var cards = services().map(function (it) {
-      var col = it.zc, priv = !it.c && !!it.q;
-      var lines = memoLines(it.m).slice(0, 6).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
-      return '<div class="mc' + (it.u ? ' live' : '') + (priv ? ' priv' : '') + '" style="--sc:' + esc(col) + '">' +
-        '<div class="mn">' + esc(it.n) + '</div><div class="mb">' + lines + '</div></div>';
-    }).join('');
-    return '<div class="mh"><span class="ml"><b>Platform</b></span></div><div class="mg">' + cards + '</div>';
-  }
-
-  function headHTML(id) {
-    var p = pos[id];
-    return '<div class="tn d0 head' + (sel === id ? ' on' : '') + '" data-id="' + id + '" style="left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;height:' + p.h + 'px">' +
-      '<div class="tt">' + HEADS[id] + '</div></div>';
+  // ---- drawing
+  // "Y0-5 / $0\nAI Platform" -> small line + title
+  function titleHTML(t) {
+    var m = /^(Y[\d\s\-–]+\/\s*\$[^\n]*)\n([\s\S]+)$/.exec(t);
+    return (m ? '<div class="ey">' + m[1].split('/').map(function (x) { return '<span>' + esc(x.trim()) + '</span>'; }).join('') + '</div>' : '') + '<div class="tt">' + esc(m ? m[2] : t) + '</div>';
   }
   function nodeHTML(n, d) {
-    if (d === 0) return headHTML('x:main') + headHTML('x:other');
-    var p = pos[n.id], s = sel === n.id;
-    var style = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;' + (s && !p.mini ? 'min-height:' : 'height:') + p.h + 'px;';
-    if (cat[n.id]) style += '--cat:' + esc(cat[n.id]) + ';';
-    var cls = 'tn d' + Math.min(d, 5) + (p.mini ? ' mini' : '') + (s ? ' sel' : '') + (n.m ? ' has-m' : '');
-    var h = '<div class="' + cls + '" data-id="' + n.id + '" style="' + style + '">';
-    if (p.mini) return h + miniHTML() + '</div>';
-    h += titleHTML(n, s);
-    if (s) h += '<div class="mm" contenteditable="true" data-f="m">' + esc(n.m || '') + '</div>';
-    else if (memoOn() && d > 0) h += '<div class="mm pv">' + esc(n.m || '') + '</div>';
-    return h + '</div>';
+    return '<div class="tn d' + Math.min(d, 4) + (n.tb ? ' tb' : '') + '" data-id="' + esc(n.id) + '">' + titleHTML(String(n.t || '')) + (n.m ? '<div class="mm">' + esc(n.m) + '</div>' : '') + '</div>';
   }
-
-  // shrink text that does not fit its box (words are never broken)
-  function fitText(el) {
-    if (el.classList.contains('sel') || el.classList.contains('mini')) return;
-    var tt = el.querySelector('.tt'); if (!tt) return;
-    tt.style.fontSize = '';
-    var fs = parseFloat(getComputedStyle(tt).fontSize), guard = 0;
-    while ((tt.scrollWidth > tt.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) && fs > 8 && guard++ < 40) {
-      fs -= 0.5; tt.style.fontSize = fs + 'px';
-    }
+  var TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+  function popHTML(n) {
+    var c = cat[n.id];
+    return '<div class="tpop" data-id="' + esc(n.id) + '"><div class="tt" contenteditable="true" data-f="t">' + esc(n.t || '') + '</div><div class="mm" contenteditable="true" data-f="m">' + esc(n.m || '') + '</div>' +
+      '<div class="pf"><input type="color" aria-label="색" title="색" value="' + (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#ffffff') + '" />' +
+      (n.c ? '<button type="button" data-act="nocolor">기본색</button>' : '') + '<span></span><button type="button" class="pd" data-act="del" aria-label="삭제" title="삭제 (Delete)">' + TRASH + '</button></div></div>';
   }
-
   function path(svg, d, cls, head) {
     var e = document.createElementNS(NS, 'path');
     e.setAttribute('d', d); e.setAttribute('class', cls);
     if (head) e.setAttribute('marker-end', 'url(#' + head + ')');
-    svg.appendChild(e); return e;
+    svg.appendChild(e);
   }
-
   function render() {
     if (document.getElementById('treepg').hidden) return;
     var t = T();
-    if (sel && !isHead(sel) && !find(sel)) sel = null;
-    if (zoomId && !isHead(zoomId) && !find(zoomId)) zoomId = null;
-    buildVirtual();
+    if (sel && !find(sel)) sel = null;
+    if (zoomId && !find(zoomId)) zoomId = null;
+    flow = wrap.clientWidth < NARROW;
+    if (flow) zoomId = null;
+    wrap.classList.toggle('flow', flow);
+    cv.style.transform = 'none';
 
-    // colour: a box takes the colour set on itself or the nearest box above it (categories carry one)
-    cat = {};
-    (function w(n, c) { var cc = n.c || c; cat[n.id] = cc; kids(n).forEach(function (k) { w(k, cc); }); })(t.root, '');
+    var h = kids(t.root).map(function (g) { return '<div class="tpanel" data-p="' + esc(g.id) + '"></div>'; }).join('') + '<div class="tline"></div>' +
+      '<svg class="tsvg"><defs><marker id="tmA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#16181d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs></svg>';
+    walk(t.root, 0, null, function (n, d) { if (d) h += nodeHTML(n, d); });
+    cv.innerHTML = h;
+    fill(); paint();
 
-    pos = {};
-    W = placeRoot(t.root, LEFT) + LEFT;
-    if (sel && !isHead(sel) && !pos[sel].mini && pos[sel].w < SEL_MIN_W) { pos[sel].x -= (SEL_MIN_W - pos[sel].w) / 2; pos[sel].w = SEL_MIN_W; }
-
-    var fz = t.fs || 1;
-    cv.style.setProperty('--fz', fz);
-    document.getElementById('tMemo').classList.toggle('on', memoOn());
-    document.getElementById('tFsVal').textContent = Math.round(fz * 100) + '%';
-
-    var h = '';
-    walk(t.root, 0, null, function (n, d) { h += nodeHTML(n, d); });
-    cv.innerHTML = '<svg class="tsvg"><defs>' +
-      '<marker id="tmA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a8a8a"/></marker>' +
-      '</defs></svg>' + h;
-
-    // the open box grows to show its memo; its subtree moves down by the same amount
-    if (sel && !isHead(sel) && !pos[sel].mini) {
-      var el = cv.querySelector('.tn.sel'), p = pos[sel], extra = Math.max(0, el.offsetHeight - p.h);
-      p.h = el.offsetHeight;
-      if (extra) {
-        var push = {};
-        walk(find(sel).n, 0, null, function (c) { if (c.id !== sel) push[c.id] = 1; });
-        if (p.fl !== 2) { walk(t.root, 0, null, function (c) { if (pos[c.id].fl === 2) push[c.id] = 1; }); push['x:other'] = 1; }
-        for (var pid in push) { pos[pid].y += extra; cv.querySelector('.tn[data-id="' + pid + '"]').style.top = pos[pid].y + 'px'; }
-        if (p.fl !== 2) FL.f2top += extra;
-      }
-    }
-    H = 0; for (var k in pos) H = Math.max(H, pos[k].y + pos[k].h);
-    W += 8; H += 8;
+    function put(e, p) { e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.width = p.w + 'px'; e.style.height = p.h + 'px'; }
+    cv.querySelectorAll('.tn').forEach(function (e) { put(e, pos[e.dataset.id]); });
+    cv.querySelectorAll('.tpanel').forEach(function (e) { put(e, panel[e.dataset.p]); });
+    cv.querySelector('.tline').style.top = line + 'px';
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
 
-    var svg = cv.querySelector('svg');
-    svg.setAttribute('width', W); svg.setAttribute('height', H);
-    // org-chart connectors: down, across, down
-    function fan(a, ks) {
-      if (!ks.length) return;
-      var ax = a.x + a.w / 2, ay = a.y + a.h, my = ay + (pos[ks[0].id].y - ay) / 2;
-      var xs = ks.map(function (c) { return pos[c.id].x + pos[c.id].w / 2; });
-      var d = 'M' + ax + ' ' + ay + ' V' + my + ' M' + Math.min.apply(null, xs.concat(ax)) + ' ' + my + ' H' + Math.max.apply(null, xs.concat(ax));
-      ks.forEach(function (c, j) { d += ' M' + xs[j] + ' ' + my + ' V' + pos[c.id].y; });
-      path(svg, d, 'tl');
-    }
-    walk(t.root, 0, null, function (n) {
-      var all = kids(n);
-      if (n !== t.root) return fan(pos[n.id], all);
-      fan(pos['x:main'], all.filter(function (c) { return c.fl !== 2; }));
-      fan(pos['x:other'], all.filter(function (c) { return c.fl === 2; }));
+    var svg = cv.querySelector('svg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+    walk(t.root, 0, null, function (n, d) {   // list lines: down from the box, a rounded turn into each child
+      if (d < 2) return;
+      var p = pos[n.id], x = p.x + INDENT / 2;
+      kids(n).forEach(function (c) { var q = pos[c.id], y = q.y + Math.min(q.h / 2, 21); path(svg, 'M' + x + ' ' + (p.y + p.h) + ' V' + (y - 6) + ' Q' + x + ' ' + y + ' ' + (x + 6) + ' ' + y + ' H' + q.x, 'tl'); });
     });
-    // timeline arrows between boxes on the same row (Y0-5 -> Y5-10 -> ...)
     t.links = t.links.filter(function (l) { var a = pos[l.a], b = pos[l.b]; return a && b && a.d === b.d; });
-    t.links.forEach(function (l) {
+    t.links.forEach(function (l) {   // timeline arrows between columns (Y0-5 -> Y5-10 -> ...)
       var a = pos[l.a], b = pos[l.b];
+      if (!a.col || !b.col) return;
       if (b.x < a.x) { var tmp = a; a = b; b = tmp; }
-      var ya = a.y + rowHt(a.d) / 2, yb = b.y + rowHt(b.d) / 2, xm = (a.x + a.w + b.x) / 2;
-      path(svg, 'M' + (a.x + a.w + 3) + ' ' + ya + ' H' + xm + ' V' + yb + ' H' + (b.x - 3), 'tflow', 'tmA');
+      var ya = a.y + a.h / 2, yb = b.y + b.h / 2, xm = (a.x + a.w + b.x) / 2;
+      path(svg, 'M' + (a.x + a.w + 5) + ' ' + ya + (ya === yb ? '' : ' H' + xm + ' V' + yb) + ' H' + (b.x - 5), 'tflow', 'tmA');
     });
-
-    cv.querySelectorAll('.tn').forEach(fitText);
-    syncTools();
     view(false);
+    if (sel) { cv.insertAdjacentHTML('beforeend', popHTML(find(sel).n)); fitPop(); }
+  }
+  // the open box lies over its own place, moved so that it stays on the screen
+  function fitPop() {
+    var e = cv.querySelector('.tpop'); if (!e) return;
+    var p = pos[sel], k = Math.max(1, 1 / curS), w = Math.max(p.w / k, POP_W);
+    if (flow) w = Math.min(w, W);
+    e.style.width = w + 'px'; e.style.transform = 'scale(' + k + ')';
+    var x = p.x, y = p.y;
+    if (flow) x = Math.min(x, W - w);
+    else {
+      x = Math.max((8 - tx) / curS, Math.min(x, (wrap.clientWidth - 8 - tx) / curS - w * k));
+      y = Math.max((8 - ty) / curS, Math.min(y, (wrap.clientHeight - M.b + 6 - ty) / curS - e.offsetHeight * k));
+    }
+    e.style.left = x + 'px'; e.style.top = y + 'px';
   }
 
-  // ---- view: fit everything, or zoom onto one subtree
+  // ---- view: everything, or one box with what is under it
+  var curS = 1, tx = 0, ty = 0;
   function frame(id) {
+    if (panel[id]) return panel[id];
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    function add(p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); }
-    if (isHead(id)) {   // a whole floor: its head box and everything under it
-      add(pos[id]);
-      kids(T().root).forEach(function (c) { if ((c.fl === 2) === (id === 'x:other')) walk(c, 0, null, function (x) { add(pos[x.id]); }); });
-    } else walk(find(id).n, 0, null, function (c) { add(pos[c.id]); });
-    return [x0, y0, x1, y1];
+    walk(find(id).n, 0, null, function (c) { var p = pos[c.id]; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + p.w); y1 = Math.max(y1, p.y + p.h); });
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
-  var curS = 1;
-  function view(animate, box, maxS) {
-    var aw = wrap.clientWidth, ah = wrap.clientHeight - TOP;   // TOP: room for the floating toolbar
-    if (!aw || ah <= 0) return;
-    var fs = Math.min(aw / W, ah / H, 1.15) * 0.96, s = fs, tx = (aw - W * fs) / 2, ty = TOP + Math.max(0, (ah - H * fs) / 2);
-    if (!box && zoomId && pos[zoomId]) box = frame(zoomId);
-    if (box) {
-      var pad = 56, x0 = box[0] - pad, y0 = box[1] - pad, x1 = box[2] + pad, y1 = box[3] + pad;
-      s = Math.max(fs, Math.min(aw / (x1 - x0), ah / (y1 - y0), maxS || 2.2));
-      tx = aw / 2 - (x0 + x1) / 2 * s; ty = TOP + ah / 2 - (y0 + y1) / 2 * s;
-    }
-    curS = s;
+  function view(animate, box, max) {
+    var r = room(), b = box || (zoomId && pos[zoomId] ? frame(zoomId) : { x: 0, y: 0, w: W, h: H });
+    curS = flow ? 1 : Math.min(r.w / b.w, r.h / b.h, max || (zoomId ? 2 : 1.5));
+    tx = flow ? 12 : M.l + (r.w - b.w * curS) / 2 - b.x * curS;
+    ty = flow ? 12 : M.t + (r.h - b.h * curS) / 2 - b.y * curS;
     cv.classList.toggle('anim', !!animate);
-    cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+    cv.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + curS + ')';
     back.hidden = !zoomId;
   }
+  function zoom(id) { sel = null; zoomId = id; var old = cv.style.transform; render(); var to = cv.style.transform; cv.classList.remove('anim'); cv.style.transform = old; cv.getBoundingClientRect(); cv.classList.add('anim'); cv.style.transform = to; }
+  function open(id) { if (sel === id) return; sel = id; selAt = Date.now(); render(); }
 
-  // the table preview opens the full table: zoom into it, then switch pages
+  // Platform: zoom into its box, then switch to the service table
   var opening = false;
   function openTable(id) {
     if (opening) return;
-    opening = true;
-    var p = pos[id];
-    view(true, [p.x, p.y, p.x + p.w, p.y + p.h], 6);
+    opening = true; sel = null; render();
+    if (!flow) view(true, pos[id], 6);
     wrap.classList.add('leaving');
-    setTimeout(function () { opening = false; wrap.classList.remove('leaving'); sel = null; APP.go(2); }, 380);
+    setTimeout(function () { opening = false; wrap.classList.remove('leaving'); zoomId = null; APP.go(2); }, 320);
   }
 
-  function syncTools() {
-    var info = sel && find(sel);
-    tools.classList.toggle('has-sel', !!(info && !info.n.v));
-    tools.classList.toggle('not-root', !!(info && info.p && !info.n.v));
-    var c = document.getElementById('tColor');
-    if (info && !info.n.v) c.value = /^#[0-9a-f]{6}$/i.test(cat[info.n.id] || '') ? cat[info.n.id] : '#ffffff';
-  }
-
-  // ---- drag a box to move it: drop on a box (middle = child, left/right edge = before/after) or on empty space
-  // (the row and the boxes above decide where it goes). A see-through blue box shows where it will land.
-  var press = null, drag = null, ghost = null, dropAt = null, eatClick = false, ph = null;
-  function clearDrop() {
-    cv.querySelectorAll('.drop-in').forEach(function (e) { e.classList.remove('drop-in'); });
-    if (ph) ph.hidden = true;
-    dropAt = null;
-  }
-  // kids of n without the dragged box; under the root only those on the given floor (1 or 2)
-  function realKids(n, skip, fl) {
-    return (n.k || []).filter(function (c) { return c !== skip && (!fl || n !== T().root || (fl === 2) === (c.fl === 2)); });
-  }
-  function childY(parent, fl) {
-    var pp = pos[parent.id];
-    if (parent === T().root) return fl === 2 ? FL.f2top : rowY(1);
-    return rowY(pp.d + 1) + (pp.fl === 2 ? FL.off : 0);
-  }
-  // where a drop would put the dragged box: { parent, index (within the floor), fl }
-  function target(e) {
-    var src = drag.n, root = T().root;
-    var under = document.elementFromPoint(e.clientX, e.clientY), tg = under && under.closest && under.closest('#tcanvas .tn');
-    if (tg && isHead(tg.dataset.id)) {
-      var hf = tg.dataset.id === 'x:other' ? 2 : 1;
-      return { parent: root, index: realKids(root, src, hf).length, fl: hf, onto: tg };
+  // ---- drag a box to move it
+  var press = null, drag = null, ghost = null, dropAt = null, eatClick = false, bar = null, slots = [];
+  function rest(ns) { return ns.filter(function (c) { return c !== drag.n; }); }
+  // every place the dragged box can go: { parent, index, fl, x, y, w, h } (the insert bar)
+  function allSlots() {
+    var out = [], root = T().root;
+    function add(parent, fl, ks, side, x, y, w, h) {   // x, y, w, h: the area of the children
+      for (var i = 0; i <= ks.length; i++) {
+        var a = ks[i - 1], b = ks[i], s = { parent: parent, index: i, fl: fl, x: x, y: y, w: w, h: h, leaf: !ks.length && parent !== root && !panel[parent.id] };
+        function start(n) { var p = panel[n.id] || pos[n.id]; return side ? p.x : p.y; }
+        function end(n) { var p = panel[n.id] || frame(n.id); return side ? p.x + p.w : p.y + p.h; }
+        var at = a && b ? (end(a) + start(b)) / 2 : a ? end(a) + 4 : b ? start(b) - 4 : side ? x : y;
+        if (side) { s.x = at - 2; s.w = 4; } else { s.y = at - 2; s.h = 4; }
+        out.push(s);
+      }
     }
-    if (tg && !tg.classList.contains('mini') && !inside(src, tg.dataset.id)) {
-      var tf = find(tg.dataset.id), rr = tg.getBoundingClientRect(), rel = (e.clientX - rr.left) / rr.width;
-      if (!tf.p || (rel >= 0.25 && rel <= 0.75)) return { parent: tf.n, index: realKids(tf.n, src, 1).length, fl: 1, onto: tg };
-      var fl = tf.p === root && tf.n.fl === 2 ? 2 : 1, sib = realKids(tf.p, src, fl);
-      return { parent: tf.p, index: sib.indexOf(tf.n) + (rel > 0.75 ? 1 : 0), fl: fl };
-    }
-    // empty space: the row and the branch closest to the pointer decide (the root has a Main and an Other row)
-    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / curS, y = (e.clientY - r.top) / curS;
-    var best = null, bestC = 1e9;
-    walk(root, 0, null, function (n) {
-      if (n.v || inside(src, n.id) || !pos[n.id]) return;
-      (n === root ? (FL.has ? [1, 2] : [1]) : [1]).forEach(function (fl) {
-        var lk = realKids(n, src, fl), x0, x1;
-        if (lk.length) { x0 = 1e9; x1 = -1e9; lk.forEach(function (c) { x0 = Math.min(x0, pos[c.id].x); x1 = Math.max(x1, pos[c.id].x + pos[c.id].w); }); }
-        else { x0 = pos[n.id].x; x1 = pos[n.id].x + pos[n.id].w; }
-        var dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0, dy = Math.abs(y - (childY(n, fl) + rowHt(pos[n.id].d + 1) / 2));
-        var c = dx + dy * 2.5;
-        if (c < bestC) { bestC = c; best = { parent: n, fl: fl, kids: lk }; }
-      });
+    [1, 2].forEach(function (fl) { var ks = rest(floorKids(fl)), f = floorBox[fl]; add(root, fl, ks, !flow && ks.length > 0, 0, ks.length ? f.y : f.y + f.h / 2, W, f.h); });
+    walk(root, 0, null, function (n, d) {
+      if (!d || inside(drag.n, n.id)) return;
+      var p = pos[n.id], ks = rest(kids(n)), ind = d === 1 ? PAD : INDENT, y = p.y + p.h + 4;
+      add(n, 0, ks, across(n, d) && ks.length > 0, p.x + ind, y, p.w - ind - (d === 1 ? PAD : 0), d === 1 ? panel[n.id].y + panel[n.id].h - y - 4 : 0);
     });
-    var idx = 0;
-    best.kids.forEach(function (c) { if (pos[c.id] && pos[c.id].x + pos[c.id].w / 2 < x) idx++; });
-    return { parent: best.parent, index: idx, fl: best.fl };
+    return out;
   }
-  function preview(t) {
-    var pp = pos[t.parent.id], d = pp.d + 1, w = clamp(ROW_W, d), h = rowHt(d), ks = realKids(t.parent, drag.n, t.fl), x;
-    if (!ks.length) x = pp.x + pp.w / 2 - w / 2;
-    else if (t.index === 0) x = pos[ks[0].id].x - w - GAP;
-    else if (t.index >= ks.length) { var l = pos[ks[ks.length - 1].id]; x = l.x + l.w + GAP; }
-    else { var a = pos[ks[t.index - 1].id], b = pos[ks[t.index].id]; x = (a.x + a.w + b.x) / 2 - w / 2; }
-    var y = childY(t.parent, t.fl);
-    if (!ph || !cv.contains(ph)) { ph = document.createElement('div'); ph.className = 'tph'; cv.appendChild(ph); }
-    ph.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px';
-    ph.hidden = false;
+  function target(e) {
+    var under = document.elementFromPoint(e.clientX, e.clientY), tg = under && under.closest && under.closest('#tcanvas .tn');
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / curS, y = (e.clientY - r.top) / curS;
+    if (tg && !inside(drag.n, tg.dataset.id)) {
+      var f = find(tg.dataset.id), p = pos[f.n.id], side = f.p && across(f.p, f.d - 1), rel = side ? (x - p.x) / p.w : (y - p.y) / p.h;
+      if (rel >= 0.25 && rel <= 0.75) { var last = slots.filter(function (s) { return s.parent === f.n; }).pop(); return { slot: last, onto: tg }; }
+    }
+    var best = null, bc = 1e9;
+    slots.forEach(function (s) {
+      if (s.leaf) return;   // a box without children gets its first one by a drop on its middle
+      if (s.parent === T().root && (s.fl === 2) !== (y > line)) return;
+      var dx = Math.max(s.x - x, 0, x - s.x - s.w), dy = Math.max(s.y - y, 0, y - s.y - s.h), c = Math.hypot(dx, dy) - (dx ? 0 : s.x / 1e4);   // same distance: the deeper list
+      if (c < bc) { bc = c; best = s; }
+    });
+    return best && { slot: best };
+  }
+  function clearDrop() { cv.querySelectorAll('.drop-in').forEach(function (e) { e.classList.remove('drop-in'); }); if (bar) bar.hidden = true; dropAt = null; }
+  function endDrag(commit) {
+    press = null;
+    if (!drag) return;
+    var src = drag, s = dropAt;
+    eatClick = true; setTimeout(function () { eatClick = false; }, 0);
+    ghost.remove(); clearDrop(); document.body.classList.remove('tdrag');
+    if (commit && s) {
+      var root = T().root, before = (s.parent === root ? floorKids(s.fl) : kids(s.parent)).filter(function (c) { return c !== src.n; })[s.index];
+      src.p.k.splice(src.p.k.indexOf(src.n), 1); if (!src.p.k.length) delete src.p.k;
+      if (s.parent === root && s.fl === 2) src.n.fl = 2; else delete src.n.fl;
+      var k = s.parent.k = s.parent.k || [];
+      k.splice(before ? k.indexOf(before) : k.length, 0, src.n);
+      APP.commit();
+    }
+    drag = ghost = bar = null; sel = null; render();
   }
   cv.addEventListener('pointerdown', function (e) {
-    if (e.button > 0) return;
-    var el = e.target.closest('.tn'); if (!el || el.classList.contains('mini') || el.classList.contains('d0')) return;
+    if (e.button > 0 || e.target.closest('.pf')) return;
+    var el = e.target.closest('.tn, .tpop'); if (!el) return;
     var ed = e.target.closest('[contenteditable="true"]');
     if (ed && document.activeElement === ed) return;   // typing in it: let the text selection work
-    press = { id: el.dataset.id, x: e.clientX, y: e.clientY, el: el };
+    press = { id: el.dataset.id, x: e.clientX, y: e.clientY };
   });
   window.addEventListener('pointermove', function (e) {
     if (!press) return;
     if (!drag) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
-      drag = find(press.id); if (!drag || drag.n.v || !drag.p) { press = drag = null; return; }
+      var f = find(press.id); if (!f || !f.p) { press = null; return; }
       APP.commit();   // anything typed before the drag is its own undo step
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       getSelection().removeAllRanges();
-      var r = press.el.getBoundingClientRect();
-      ghost = press.el.cloneNode(true); ghost.classList.add('ghost'); ghost.classList.remove('sel');
-      ghost.style.left = '0px'; ghost.style.top = '0px'; ghost.style.transformOrigin = '0 0';
-      ghost.style.transform = 'scale(' + curS + ')'; ghost.style.setProperty('--fz', T().fs || 1);
-      press.dx = e.clientX - r.left; press.dy = e.clientY - r.top;
+      if (sel) { sel = null; render(); }
+      drag = find(press.id); slots = allSlots();
+      var el = cv.querySelector('.tn[data-id="' + press.id + '"]'), r = el.getBoundingClientRect();
+      ghost = el.cloneNode(true); ghost.classList.add('ghost');
+      ghost.style.left = ghost.style.top = '0px'; ghost.style.transform = 'scale(' + curS + ')';
+      press.dx = press.x - r.left; press.dy = press.y - r.top;
       document.body.appendChild(ghost);
-      press.el.classList.add('dragging'); document.body.classList.add('tdrag');
+      walk(drag.n, 0, null, function (c) { cv.querySelector('.tn[data-id="' + c.id + '"]').classList.add('dragging'); });
+      document.body.classList.add('tdrag');
+      bar = document.createElement('div'); bar.className = 'tbar'; bar.hidden = true; cv.appendChild(bar);
     }
     ghost.style.translate = (e.clientX - press.dx) + 'px ' + (e.clientY - press.dy) + 'px';
     clearDrop();
-    var t = target(e); if (!t || !pos[t.parent.id]) return;
-    if (t.onto) t.onto.classList.add('drop-in');
-    preview(t); dropAt = t;
+    var t = target(e); if (!t || !t.slot) return;
+    dropAt = t.slot;
+    if (t.onto) { t.onto.classList.add('drop-in'); return; }
+    bar.style.cssText = 'left:' + dropAt.x + 'px;top:' + dropAt.y + 'px;width:' + dropAt.w + 'px;height:' + dropAt.h + 'px'; bar.hidden = false;
   });
-  window.addEventListener('pointerup', function () {
-    if (drag) {
-      eatClick = true; setTimeout(function () { eatClick = false; }, 0);
-      if (ghost) ghost.remove(); document.body.classList.remove('tdrag');
-      var t = dropAt; clearDrop();
-      if (t) {
-        var src = drag;
-        src.p.k.splice(src.p.k.indexOf(src.n), 1); if (!src.p.k.length) delete src.p.k;
-        var k = t.parent.k = t.parent.k || [], isRoot = t.parent === T().root;
-        if (isRoot && t.fl === 2) src.n.fl = 2; else delete src.n.fl;
-        var lk = realKids(t.parent, src.n, isRoot ? t.fl : 0), at;
-        if (t.index < lk.length) at = k.indexOf(lk[t.index]);
-        else if (lk.length) at = k.indexOf(lk[lk.length - 1]) + 1;
-        else at = isRoot && t.fl !== 2 ? (k.filter(function (c) { return c.fl !== 2; }).length) : k.length;
-        k.splice(at, 0, src.n);
-        sel = src.n.id; APP.commit();
-      }
-      drag = null; press = null; ghost = null; render(); return;
-    }
-    press = null;
-  });
+  window.addEventListener('pointerup', function () { endDrag(true); });
+  window.addEventListener('pointercancel', function () { endDrag(false); });
 
-  // ---- events
-  cv.addEventListener('click', function (e) {
-    if (eatClick) return;
+  // ---- clicks
+  wrap.addEventListener('click', function (e) {
+    if (eatClick || e.target.closest('#tback, #tAdd')) return;
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      if (act.dataset.act === 'del') remove();
+      else { delete find(sel).n.c; APP.commit(); render(); }
+      return;
+    }
+    if (e.target.closest('.tpop')) return;
     var el = e.target.closest('.tn');
-    if (!el) { if (sel) { sel = null; render(); } return; }
-    if (el.dataset.id !== sel) { sel = el.dataset.id; render(); }
+    if (el) open(el.dataset.id); else if (sel) { sel = null; render(); }
   });
-  wrap.addEventListener('click', function (e) { if (e.target === wrap && sel) { sel = null; render(); } });
-  cv.addEventListener('dblclick', function (e) {
-    var el = e.target.closest('.tn') || document.elementFromPoint(e.clientX, e.clientY);
-    el = el && el.closest && el.closest('.tn');
-    if (!el) { zoomId = null; view(true); return; }
-    var id = el.dataset.id;
-    if (el.classList.contains('mini')) { openTable(id); return; }
-    if (getSelection) getSelection().removeAllRanges();
-    if (zoomId === id) { zoomId = null; view(true); return; }   // double-click again: back to the whole tree
-    if (sel !== id) { sel = id; render(); }
-    zoomId = id; view(true);
+  wrap.addEventListener('dblclick', function (e) {
+    if (e.target.closest('.pf, #tback, #tAdd')) return;
+    // the first click opened the box under the pointer; later double-clicks in its text select a word
+    var pop = cv.querySelector('.tpop'), id = pop && Date.now() - selAt < 700 ? pop.dataset.id : null;
+    if (!id) {
+      if (e.target.closest('.tpop')) return;
+      var el = e.target.closest('.tn'); id = el && el.dataset.id;
+    }
+    getSelection().removeAllRanges();
+    if (id && find(id).n.tb) { openTable(id); return; }
+    if (flow) return;
+    if (id || zoomId) zoom(id === zoomId ? null : id);
   });
-  back.addEventListener('click', function () { zoomId = null; view(true); });
+  back.addEventListener('click', function () { zoom(null); });
 
   cv.addEventListener('input', function (e) {
-    var f = e.target.dataset && e.target.dataset.f; if (!f || !sel) return;
-    var info = find(sel); if (!info || info.n.v) return;
+    var info = sel && find(sel); if (!info) return;
+    if (e.target.type === 'color') { info.n.c = e.target.value; paint(); APP.soft(); return; }
+    var f = e.target.dataset.f; if (!f) return;
     info.n[f] = e.target.innerText.replace(/\n$/, '');
-    e.target.closest('.tn').classList.toggle('has-m', !!info.n.m);
-    APP.soft();
+    if (!info.n[f].trim() && e.target.innerHTML) e.target.innerHTML = '';   // empty again: show the placeholder
+    fitPop(); APP.soft();
   });
+  cv.addEventListener('change', function (e) { if (e.target.type === 'color') APP.commit(); });
   cv.addEventListener('focusout', function (e) { if (e.target.dataset && e.target.dataset.f) APP.commit(); });
   cv.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && e.target.dataset && e.target.dataset.f === 't' && !e.shiftKey) { e.preventDefault(); e.target.blur(); }
-    if (e.key === 'Escape') e.target.blur();
+    var f = e.target.dataset && e.target.dataset.f; if (!f) return;
+    if (e.key === 'Enter' && f === 't' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); sel = null; render(); }
+    if (e.key === 'Escape') { e.stopPropagation(); e.target.blur(); }
   });
   window.addEventListener('keydown', function (e) {
-    if (document.getElementById('treepg').hidden || e.key !== 'Escape') return;
-    var ae = document.activeElement; if (ae && ae.isContentEditable) return;
-    if (zoomId) { zoomId = null; view(true); }
-    else if (sel) { sel = null; render(); }
+    if (document.getElementById('treepg').hidden) return;
+    var ae = document.activeElement; if (ae && (ae.isContentEditable || ae.tagName === 'INPUT')) return;
+    if (e.key === 'Escape') { if (drag) endDrag(false); else if (sel) { sel = null; render(); } else if (zoomId) zoom(null); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); remove(); }
   });
 
-  function newNode(t) { var tr = T(); tr.n = (tr.n || 1000) + 1; return { id: 't' + tr.n, t: t || 'New', m: '' }; }
-  function focusTitle() { var e = cv.querySelector('.tn.sel .tt'); if (!e) return; e.focus(); var r = document.createRange(); r.selectNodeContents(e); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-
-  // + (bottom right): new box under the selected one, or under the root when nothing is selected
-  document.getElementById('tAdd').addEventListener('click', function () {
-    var info = sel && !isHead(sel) && find(sel);
-    if (info && info.n.v) info = info.p ? find(info.p.id) : null;
-    var parent = info ? info.n : T().root, c = newNode();
-    if (!info && sel === 'x:other') c.fl = 2;   // Other selected: new box on the Other floor
-    (parent.k = parent.k || []).push(c);
-    sel = c.id; APP.commit(); render(); focusTitle();
-  });
-  document.getElementById('tDelN').addEventListener('click', function () {
-    var info = sel && find(sel); if (!info || !info.p || info.n.v) return;
-    if (info.n.k && info.n.k.length && !confirm('"' + info.n.t.replace(/\n/g, ' ') + '" 와 하위 항목을 모두 삭제할까요?')) return;
+  function remove() {
+    var info = sel && find(sel); if (!info || !info.p) return;
+    if (kids(info.n).length && !confirm('"' + String(info.n.t).replace(/\n/g, ' ') + '" 와 하위 항목을 모두 삭제할까요?')) return;
     var gone = {}; walk(info.n, 0, null, function (c) { gone[c.id] = 1; });
-    info.p.k.splice(info.p.k.indexOf(info.n), 1);
-    if (!info.p.k.length) delete info.p.k;
+    info.p.k.splice(info.p.k.indexOf(info.n), 1); if (!info.p.k.length) delete info.p.k;
     T().links = T().links.filter(function (l) { return !gone[l.a] && !gone[l.b]; });
-    sel = info.p.id; APP.commit(); render();
-  });
-  document.getElementById('tColor').addEventListener('input', function (e) {
-    var info = sel && find(sel); if (!info || info.n.v) return;
-    info.n.c = e.target.value; APP.soft(); render();
-  });
-  document.getElementById('tColor').addEventListener('change', function () { APP.commit(); });
-  document.getElementById('tNoColor').addEventListener('click', function () {
-    var info = sel && find(sel); if (!info || info.n.v) return;
-    delete info.n.c; APP.commit(); render();
-  });
-  function fontStep(dir) {
-    var t = T(); t.fs = Math.round(Math.min(FS_MAX, Math.max(FS_MIN, (t.fs || 1) + dir * 0.1)) * 10) / 10;
-    APP.commit(); render();
+    sel = null; APP.commit(); render();
   }
-  document.getElementById('tMemo').addEventListener('click', function () {
-    var t = T(); t.memo = !memoOn(); APP.commit(); render();
+  // + (bottom right): new box under the open one, or a new top box when nothing is open
+  document.getElementById('tAdd').addEventListener('click', function () {
+    var tr = T(), info = sel && find(sel), parent = info ? info.n : tr.root;
+    tr.n = (tr.n || 1000) + 1;
+    var c = { id: 't' + tr.n, t: 'New', m: '' };
+    (parent.k = parent.k || []).push(c);
+    APP.commit(); sel = c.id; selAt = 0; render();
+    var e = cv.querySelector('.tpop .tt'), r = document.createRange(), s = getSelection();
+    e.focus(); r.selectNodeContents(e); s.removeAllRanges(); s.addRange(r);
   });
-  document.getElementById('tFsDn').addEventListener('click', function () { fontStep(-1); });
-  document.getElementById('tFsUp').addEventListener('click', function () { fontStep(1); });
-  document.getElementById('tFit').addEventListener('click', function () { zoomId = null; view(true); });
-  window.addEventListener('resize', function () { if (!document.getElementById('treepg').hidden) view(false); });
+  var rw = 0;
+  window.addEventListener('resize', function () {
+    var ae = document.activeElement, w = wrap.clientWidth;
+    if (flow && w === rw && ae && ae.isContentEditable) return;   // the phone keyboard opened
+    rw = w; render();
+  });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (!sel && !drag) render(); });
 
   window.TREE = { render: render };
 })();
