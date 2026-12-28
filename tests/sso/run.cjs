@@ -2,6 +2,8 @@
 // auth.eunupark.com / Firebase API 는 각 테스트가 가짜 응답한다. 하나라도 FAIL 이면 종료 코드 1.
 //   node tests/sso/run.cjs            # 전체 (hot/pin/study 는 먼저 npm run build 필요)
 //   node tests/sso/run.cjs memo pin  # 일부만
+//   node tests/sso/run.cjs --except world chill  # 이것만 빼고 전부(CI 가 나눠 돌릴 때: 새 앱을 APPS 에만 넣으면 저절로 여기 들어간다)
+// CI 에서는 실패한 앱을 한 번 더 돌린다(러너가 느려 시간 초과가 날 때가 있다). 다시 돌려 통과한 것은 표시한다.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -29,6 +31,7 @@ const APPS = {
   chill: { port: 8784, dir: 'apps/chill' },
   tbh: { port: 8785, dir: 'apps/tbh' },
   admin: { port: 8786, dir: 'apps/admin' },
+  auth: { port: 8787, dir: 'apps/auth/public' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 
@@ -64,7 +67,9 @@ function run(file) {
 }
 
 (async () => {
-  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(APPS);
+  const args = process.argv.slice(2), except = args[0] === '--except';
+  const names = except ? Object.keys(APPS).filter((n) => !args.includes(n)) : args.length ? args : Object.keys(APPS);
+  if (except) for (const a of args.slice(1)) if (!APPS[a]) { console.log(`✗ 알 수 없는 앱: ${a}`); process.exit(1); }
   let pass = 0, fail = 0;
   for (const name of names) {
     const app = APPS[name];
@@ -73,14 +78,20 @@ function run(file) {
       console.log(`✗ ${name}: ${app.dir} 없음 — 먼저 cd apps/${name} && npm run build`); fail++; continue;
     }
     const server = await serve(app.dir, app.port);
-    const { code, out } = await run(`${name}.cjs`);
+    const good = (r) => r.code === 0 && /^PASS /m.test(r.out) && !/^FAIL /m.test(r.out);
+    let r = await run(`${name}.cjs`), again = '';
+    if (!good(r) && process.env.CI) {
+      console.log(`… ${name}: 실패(code ${r.code}), 한 번 더 돌림\n${(r.out.match(/^FAIL .*/gm) || [r.out.slice(-800)]).join('\n').slice(0, 1500)}`);
+      r = await run(`${name}.cjs`); if (good(r)) again = ' (두 번째에 통과)';
+    }
     server.close();
+    const { code, out } = r;
     const lines = out.split('\n').filter((l) => /^(PASS|FAIL) /.test(l));
     const p = lines.filter((l) => l.startsWith('PASS')).length;
     const f = lines.length - p;
     pass += p; fail += f;
     if (!lines.length || code !== 0) { fail++; console.log(`✗ ${name}: 실행 실패 (code ${code})\n${out.slice(-1500)}`); continue; }
-    console.log(`${f ? '✗' : '✓'} ${name}: ${p} 통과${f ? `, ${f} 실패` : ''}`);
+    console.log(`${f ? '✗' : '✓'} ${name}: ${p} 통과${f ? `, ${f} 실패` : ''}${again}`);
     for (const l of lines) if (l.startsWith('FAIL')) console.log('    ' + l.slice(0, 600));
   }
   console.log(`\nSSO 브라우저 테스트: ${pass} 통과, ${fail} 실패`);

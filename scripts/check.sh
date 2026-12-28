@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # 저장소 검사. 푸시 전 hook(.claude/hooks/guard-git.sh)과 CI(.github/workflows/ci.yml)가 같이 쓴다.
 #   scripts/check.sh          빠른 검사: 인증 서버 테스트, 정적 JS 문법, (firebase/ 가 바뀌었으면) 규칙 테스트
+#   scripts/check.sh --rules  빠른 검사 + 규칙 테스트 항상(CI 의 checks 작업. 빌드·브라우저 테스트는 CI 가 따로 나눠 동시에 돌린다)
 #   scripts/check.sh --full   전체 검사: 위 + 규칙 테스트 항상 + React 앱 빌드(hot, pin, study) + SSO 브라우저 테스트
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-FULL=0; [ "${1:-}" = "--full" ] && FULL=1
+FULL=0; RULES=0
+case "${1:-}" in --full) FULL=1; RULES=1 ;; --rules) RULES=1 ;; esac
 fail=0
 step() { printf '\n▶ %s\n' "$1"; }
 ok()   { printf '  ✓ %s\n' "$1"; }
@@ -40,7 +42,7 @@ for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/co
 # firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다. 에뮬레이터는 로컬이라 HTTPS 프록시를 끄고 돌린다(Database 에뮬레이터 규칙 올리기가 프록시로 새면 막힘).
 base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD~1)
 changed=$(git diff --name-only "$base" HEAD 2>/dev/null; git diff --name-only HEAD 2>/dev/null)
-if [ $FULL -eq 1 ] || echo "$changed" | grep -q '^firebase/'; then
+if [ $RULES -eq 1 ] || echo "$changed" | grep -q '^firebase/'; then
   step "Firestore·Database·Storage 규칙 테스트 (에뮬레이터)"
   if ! command -v java >/dev/null; then bad "java 가 없어 규칙 테스트를 못 돌림"; else
     deps firebase/test

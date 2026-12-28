@@ -1,19 +1,24 @@
-# 모든 PR 과 푸시에서 전체 검사: 인증 서버 테스트, 정적 JS 문법, Firestore 규칙 테스트(에뮬레이터), React 앱 빌드, SSO 브라우저 테스트.
-# 로컬에서는 같은 스크립트를 scripts/check.sh --full 로 돌린다.
+# 모든 PR 과 main 푸시에서 전체 검사를 동시에 여러 작업으로 돌리고, main 이면 **전부 통과했을 때만** 배포한다(deploy.yml).
+#   checks: 인증 서버·단위 테스트, 정적 JS 문법, 규칙 테스트(에뮬레이터)   sso: 브라우저 테스트(무거운 앱은 따로)와 React 앱 빌드
+# 로컬에서는 같은 검사를 scripts/check.sh --full 로 돌린다.
 name: ci
 # main 푸시와 PR 에서만 돈다(작업 브랜치와 main 에 같이 푸시하면 두 번씩 돌아 Actions 시간을 많이 썼다).
 on:
   push:
     branches: [main]
   pull_request:
+# main 은 한 번에 하나씩 차례로(기다리는 것이 여럿이면 마지막 것만 남는다. 건너뛴 푸시의 앱도 deploy.yml 이 함께 배포한다)
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # 저장소 토큰은 읽기만
 permissions:
   contents: read
 
 jobs:
-  check:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,8 +30,47 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Install Playwright browser (SSO browser tests)
+      - name: Checks and rules tests
+        run: scripts/check.sh --rules
+
+  sso:
+    name: sso (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: world, apps: world }
+          - { name: light-chill, apps: lightworld chill }
+          - { name: studio, apps: studio }
+          - { name: studio-tools, apps: design video music imageedit }
+          - { name: react, apps: hot pin study, build: hot pin study }
+          # 나머지 전부: 새 앱을 tests/sso/run.cjs 의 APPS 에 넣으면 저절로 여기서 돈다
+          - { name: rest, apps: --except world lightworld chill studio design video music imageedit hot pin study }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright browser
         working-directory: tests/sso
         run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Full check
-        run: scripts/check.sh --full
+      - name: Build React apps
+        if: matrix.build
+        env:
+          BUILD: ${{ matrix.build }}
+        run: for app in $BUILD; do (cd "apps/$app" && npm ci --no-audit --no-fund && npm run build) || exit 1; done
+      - name: Browser tests
+        env:
+          APPS: ${{ matrix.apps }}
+        run: node tests/sso/run.cjs $APPS
+
+  deploy:
+    needs: [checks, sso]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read # 마지막으로 성공한 ci 를 찾는다
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
