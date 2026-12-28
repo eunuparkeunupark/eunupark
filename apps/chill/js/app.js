@@ -27,6 +27,8 @@ import { initFace, onFaceData, mount as faceMount0 } from './faceui.js';
 import { initParty, mount as partyMount } from './partyui.js';
 import { initCam, onCamData, mount as camMount, CAM_KEYS, OWN_TILES } from './camui.js';
 import { initIron, onIronData, mount as ironMount } from './ironui.js';
+import { initLand, onLandData, mount as landMount } from './landui.js';
+import { initTele, onTeleData, mount as teleMount } from './teleui.js';
 import { showWin, closeWin } from './wincam.js';
 import { initPlan } from './plan.js';
 import { N as ON } from './games/omok.js';
@@ -167,9 +169,10 @@ function room(store, rid) {
   initFace({ call, games, me, nameOf, photoOf, toast: (t) => toast(t) });
   initCam({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t) });
   initIron({ call, games, me, nameOf, photoOf, streamOf });
+  initLand({ call, games, me, nameOf, photoOf, streamOf }); initTele({ call, games, me });
   initDub({ call, games, me, nameOf, photoOf, streamOf, toast: (t) => toast(t), mp });
   initDance({ mp, games, me, nameOf }); initParty({ games, me });
-  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); partyMount(root, p); ironMount(root, p); dubMount(root, p); };
+  const actMount2 = (root, p) => { danceMount(root, p); actMount(root, p); oxMount0(root, p); faceMount0(root, p); camMount(root, p); partyMount(root, p); ironMount(root, p); dubMount(root, p); landMount(root, p); teleMount(root, p); };
 
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
@@ -204,6 +207,8 @@ function room(store, rid) {
     }
     if (m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'irp') { onIronData(uid, m); return; }
+    if (m.t === 'ldp') { onLandData(uid, m); return; }
+    if (m.t === 'tdw') { onTeleData(uid, m); return; }
     if (m.t === 'cmk') { onDrawData(uid, m); return; }
     if (m.t === 'cgs' || m.t === 'cgm' || m.t === 'cgp') { onCamData(uid, m); return; }
     if (m.t === 'fxs') { onFaceData(uid, m); render(); return; }
@@ -215,7 +220,7 @@ function room(store, rid) {
     if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
     if (m.t === 'open' && plus.on) tellLook(uid);
     if (m.t === 'plo' || m.t === 'plf' || m.t === 'plt') { if (!mp) plan.onData(uid, m); return; }
-    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); if (!mp) plan.onData(uid, m); }
+    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); onTeleData(uid, m); if (!mp) plan.onData(uid, m); }
     games.onMessage(uid, m);
   }
 
@@ -438,7 +443,7 @@ function room(store, rid) {
     document.body.classList.toggle('lvote', lv);
     // OX 퀴즈: 캠 줄 대신 O·X 칸 안에 캠
     const gpb = games.st.pub;
-    document.body.classList.toggle('oxq', ig && (gpb.game === 'ox' || gpb.game === 'iron' || OWN_TILES.includes(gpb.game)) && gpb.phase === 'play' && gpb.s?.ph !== 'end');
+    document.body.classList.toggle('oxq', ig && (gpb.game === 'ox' || gpb.game === 'iron' || gpb.game === 'land' || OWN_TILES.includes(gpb.game)) && gpb.phase === 'play' && gpb.s?.ph !== 'end');
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
     if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
@@ -526,7 +531,7 @@ function room(store, rid) {
     const lv = lvote(), W = grid.clientWidth - (lv ? 2 * PADX() + 8 : 2), H = stageEl.clientHeight, gap = W < 600 ? 10 : 16;
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
-    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
+    const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'wheel', 'dub', 'dodge', 'tele', 'ship', 'davinci', 'yacht'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
     const sv = sharing(), f = ui.tab === 'plan' ? (W < 600 ? 0.13 : 0.15) : sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });

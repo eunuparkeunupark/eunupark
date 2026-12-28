@@ -11,6 +11,7 @@ export function loadDict() {
     for (const w of WORDS) { const f = w[0]; if (!BY.has(f)) BY.set(f, []); BY.get(f).push(w); }
   }).catch(() => { loading = null; }));
 }
+export const dict = () => WORDS; // 훈민정음(hunmin.js)도 같은 사전을 씀
 // 두음법칙: 끝 글자 L 로 시작할 수 있는 첫 글자들
 export function starts(L) {
   const c = L.charCodeAt(0) - 0xac00; if (c < 0 || c > 11171) return [L];

@@ -1,9 +1,9 @@
-// 내 게임 팩(Plus): 직접 쓰거나 AI 로 만든 단어·질문 묶음. 단어 팩은 라이어게임(주제 맨 앞)·뭘 그렸게?·몸으로 말해요·고요 속의 외침·스피드 퀴즈·초성퀴즈,
+// 내 게임 팩(Plus): 직접 쓰거나 AI 로 만든 단어·질문 묶음. 단어 팩은 라이어게임(주제 맨 앞)·뭘 그렸게?·텔레스트레이션·몸으로 말해요·고요 속의 외침·스피드 퀴즈·초성퀴즈,
 // 밸런스 팩은 밸런스 게임에 쓴다. 게임 고르기 위의 알약 줄에서 고르고, 게임을 누를 때 'pick' 에 같이 실려 호스트가 쓴다.
 import { esc, icon } from './util.js';
 import { plus } from './plus.js';
 
-export const KIND = { liar: 'words', draw: 'words', act: 'words', shout: 'words', speed: 'words', chosung: 'words', balance: 'balance' };
+export const KIND = { liar: 'words', draw: 'words', tele: 'words', act: 'words', shout: 'words', speed: 'words', chosung: 'words', balance: 'balance' };
 export const MIN = { words: 10, balance: 5 }, MAX = { words: 200, balance: 60 };
 const tidy = (s, n) => [...String(s ?? '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 export function cleanItems(kind, items) {

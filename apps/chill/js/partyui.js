@@ -5,7 +5,7 @@ import { XY } from './games/yut.js';
 
 let A = null; // { games, me }
 export function initParty(o) { A = o; }
-const KEYS = ['bomb', 'wheel', 'yut', 'yang', 'speed', 'bingo'];
+const KEYS = ['bomb', 'wheel', 'yut', 'yang', 'speed', 'bingo', 'hunmin', 'davinci', 'yacht', 'ship'];
 let cur = null, el = null, seen = {}, id = '', raf = 0, bt = 0, next = 0, hi = false;
 // 같은 일을 한 번만. 이 판을 처음 볼 때(중간에 들어옴)는 알리지 않음
 const once = (k, v, f) => { if (v == null || seen[k] === v) { if (!(k in seen)) seen[k] = v; return; } const first = !(k in seen); seen[k] = v; if (!first) f(); };
@@ -27,6 +27,16 @@ export function mount(root, p) {
   } else if (g === 'yang') {
     once('hit', s.hit?.k ?? null, () => sound.ok()); once('miss', s.miss?.k ?? null, () => sound.bad());
     once('turn', s.tn, () => { if (s.cur === me && !over) sound.turn(); });
+  } else if (g === 'hunmin') {
+    once('ph', s.ph + s.n, () => { if (s.ph === 'play') sound.turn(); }); once('got', s.n * 100 + s.got.length, () => { if (s.got.length) sound.ok(); });
+    const c = (s.chat || []).filter((x) => x.u === me).pop(); once('bad', c ? c.k : '', () => { if (c) sound.bad(); });
+  } else if (g === 'davinci') {
+    once('act', s.act?.k ?? null, () => (s.act.a === 'draw' ? sound.stone() : s.act.a === 'ok' ? sound.ok() : sound.bad())); once('turn', s.cur, () => { if (s.cur === me && !over) setTimeout(() => sound.turn(), 350); });
+  } else if (g === 'yacht') {
+    once('roll', s.k, () => sound.dice()); once('keep', `${s.k}|${s.keep}`, () => { if (seen.kk === s.k) sound.step(2); seen.kk = s.k; });
+    once('put', s.put ? s.put.k : 0, () => { if (s.put) (s.put.v >= 25 ? sound.ring() : s.put.v ? sound.ok() : sound.out()); }); once('turn', s.cur, () => { if (s.cur === me && !over && s.order.length > 1) sound.turn(); });
+  } else if (g === 'ship') {
+    once('act', s.act?.k ?? null, () => { const r = s.act.r; if (r === 'miss') sound.splash(0.6); else { sound.boom(); if (r === 'sunk') setTimeout(() => sound.splash(), 350); } }); once('turn', s.cur, () => { if (s.cur === me && !over) setTimeout(() => sound.turn(), 500); });
   } else if (g === 'speed') { once('hit', s.hit?.k ?? null, () => sound.ok()); once('ph', s.ph + s.n, () => { if (s.ph === 'rest') sound.out(); }); }
   else if (g === 'bingo') { once('k', s.k, () => sound.stone()); const n = s.lines[me] || 0; if (seen.ln != null && n > seen.ln) sound.ok(); seen.ln = n; }
 }

@@ -7,8 +7,9 @@ import { C, sense, grab, cut, video, loadingFace } from './camsense.js';
 import { SAY } from './games/mugung.js';
 import { items, FOOD } from './games/yum.js';
 import { lo, hi } from './games/orange.js';
+import { D, dodgeSet, dodgeOff } from './dodgeui.js';
 
-export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts']; // 캠을 켜고 하는 게임
+export const CAM_KEYS = ['orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge']; // 캠을 켜고 하는 게임
 export const OWN_TILES = ['orange', 'stare', 'cham', 'mugung']; // 캠 칸을 이 화면이 직접 그리는 게임(위 캠 줄을 숨김)
 let A = null; // { call, games, me, nameOf, photoOf, streamOf, toast }
 export function initCam(o) { A = o; }
@@ -195,7 +196,7 @@ export function mount(root, p) {
   last = p;
   const s0 = p && CAM_KEYS.includes(p.game) && p.s ? p.s : null, slot = root && root.querySelector && root.querySelector('.cb-slot');
   if (slot && node.parentNode !== slot) slot.appendChild(node);
-  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
+  if (!s0 || !A) { if (S || phase) { S = null; Y.s = null; dodgeOff(); phase = ''; sense(null, null); for (const [, t] of tiles) { t.video.srcObject = null; t.src = null; } } return; }
   const s = s0, key = p.game, me = A.me.uid, over = p.phase === 'over' || s.ph === 'end', mine = s.order.includes(me) && !over; s.key = key;
   const now = Date.now(), nm = (u) => p.names?.[u] || A.nameOf(u), left = s.until - now;
   if (key === 'stare') s.start = s.until - s.max;
@@ -208,9 +209,9 @@ export function mount(root, p) {
   setH(sec, timed ? `<span data-until="${s.until}"></span>` : ''); if (timed) setT(sec.firstChild, String(Math.max(0, Math.ceil(left / 1000))));
   const count = !over && s.ph === 'show' && left < 3050 ? String(Math.max(1, Math.ceil(left / 1000))) : '';
   if (cd.textContent !== count) { setT(cd, count); if (count) { cd.style.animation = 'none'; void cd.offsetWidth; cd.style.animation = ''; sound.tick(count === '1', false); } }
-  mid.hidden = over || !['mugung', 'yum', 'parts'].includes(key);
-  play.hidden = over || ((key === 'yum' || key === 'parts') && s.ph !== 'ready' && !count);
-  play.classList.toggle('only', key === 'yum' || key === 'parts');
+  mid.hidden = over || !['mugung', 'yum', 'parts', 'dodge'].includes(key);
+  play.hidden = over || ((key === 'yum' || key === 'parts' || key === 'dodge') && s.ph !== 'ready' && !count);
+  play.classList.toggle('only', key === 'yum' || key === 'parts' || key === 'dodge');
   endEl.hidden = !over;
   if (over) {
     setT(head, '최종 점수'); head.style.fontSize = ''; head.classList.remove('red'); setH(sub, ''); setH(foot, '');
@@ -282,6 +283,15 @@ export function mount(root, p) {
     setT(head, s.ph === 'show' ? '입을 벌려 받아먹어요' : s.ph === 'go' ? `${Y.pt}점` : s.ph === 'judge' ? '끝!' : '가장 크게 벌린 순간'); setH(sub, '');
     mid.hidden = s.ph === 'reveal';
     setH(foot, s.ph !== 'reveal' ? '' : `<div class="fc-shots">${s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0)).map((u, i) => `<div class="fc-shot${i ? '' : ' best'}"><div class="fc-ph">${face(u, shot(u), nm(u))}</div><b>${esc(nm(u))}</b><span><i>${s.got[u] || 0}</i></span></div>`).join('')}</div>`);
+  } else if (key === 'dodge') {
+    if (mid.firstChild !== D.c) { mid._h = ''; mid.replaceChildren(D.c); }
+    place(star, [], p); place(box, [], p); star.hidden = true; play.style.height = '';
+    dodgeSet(s, mine && !!s.cam[me], send);
+    if (fresh && s.ph === 'judge' && mine && D.img) { shots.set(`${s.round}|${me}`, D.img); A.call.broadcast({ t: 'cgs', r: s.round, img: D.img }); }
+    const tm = (u) => (s.ms[u] >= 45000 ? '끝까지!' : `${Math.floor((s.ms[u] || 0) / 1000)}초`), rk = s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0));
+    setT(head, s.ph === 'show' ? '머리를 움직여 피하세요' : s.ph === 'go' ? (mine && s.outs.includes(me) ? `${tm(me)} 버팀` : D.stars ? `별 ${D.stars}개` : '피하세요!') : s.ph === 'judge' ? '끝!' : '버틴 시간'); setH(sub, '');
+    mid.hidden = s.ph === 'reveal';
+    setH(foot, s.ph !== 'reveal' ? '' : `<div class="fc-shots">${rk.map((u) => `<div class="fc-shot${s.got[u] === s.got[rk[0]] ? ' best' : ''}"><div class="fc-ph">${face(u, shot(u), nm(u))}</div><b>${esc(nm(u))}</b><span>${tm(u)} <i>${s.got[u] || 0}</i></span></div>`).join('')}</div>`);
   } else {
     place(star, [], p); place(box, [], p); star.hidden = true; play.style.height = '';
     if (P.round !== s.round) Object.assign(P, { round: s.round, g: [null, null, null], k: 0 });
