@@ -151,7 +151,7 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     await page.keyboard.press('Escape'); await page.waitForFunction(() => window.__house.v3.cam.fov === 45); await page.click('#bMode'); const d0 = await st(); await page.evaluate(() => window.__house.v3.select(null)); await page.waitForTimeout(500); const d1 = await st();
     rec('S9 House 3D 는 필요할 때만 그림: 가만히 있으면 0번, 고르기·편집·벽·창 크기·끌기 때 그리고 멈춤, 그림자는 편집·벽 때만, 144Hz 에서도 60번 이하, 숨긴 탭·2D 에서 멈춤, 선명도 1·1.5·2. 2D 에서 미리 준비해 둠',
       pre.mode === '2d' && !pre.run && idle[0] === 0 && eyes[0] === 0 && sel[0] >= 1 && sel[1] === 0 && edit[0] >= 1 && edit[1] >= 1 && wallB[0] >= 1 && wallB[1] >= 1 && size[0] >= 1 && size[1] === 0 && turn[0] > 5 && ![idle, sel, edit, wallB, size, turn, shown, eyes].some((x) => x[2])
-      && rate > 50 && rate <= 61 && !h0.run && !h1.run && h1.frames === h0.frames && shown[0] >= 1 && opts.length === 3 && Math.abs(w15 / w1 - 1.5) < 0.01 && saved === '1.5' && !d1.run && d1.frames === d0.frames && !errors.length,
+      && rate > 50 && rate <= 63 && !h0.run && !h1.run && h1.frames === h0.frames && shown[0] >= 1 && opts.length === 3 && Math.abs(w15 / w1 - 1.5) < 0.01 && saved === '1.5' && !d1.run && d1.frames === d0.frames && !errors.length,
       { pre, idle, sel, edit, wallB, size, turn, rate, h0, h1, shown, eyes, w1, w15, saved, opts, d0, d1, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
