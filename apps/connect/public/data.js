@@ -19,7 +19,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
 import {
   getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, limit,
-  writeBatch, increment, serverTimestamp, deleteField, connectFirestoreEmulator,
+  writeBatch, increment, serverTimestamp, deleteField, connectFirestoreEmulator, onSnapshot, startAfter,
 } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { localDate } from './ui.js';
@@ -360,28 +360,46 @@ export async function importFromConnect() {
   return n;
 }
 
-/** 홈: 내가 팔로우한 사람들 + 내 일기. 비어 있으면(또는 로그아웃) 공개 일기 둘러보기. */
-export async function listHome() {
+/** 공개 글 말고 내가 볼 수 있는 글: 친구(함께 10분 이상, 또는 옛 맞팔)의 친구공개 글 + 공개가 아닌 내 글 */
+async function privateEntries() {
   const me = currentUid();
-  let entries = [];
-  if (me) {
-    const following = (await getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))))
-      .docs.map((d) => d.data().followee);
-    const lists = await Promise.all([me, ...following].map(async (uid) => {
-      try {
-        const rel = uid === me ? { self: true } : { friends: (await getDoc(followRef(uid, me))).exists() };
-        return await listUserEntries(uid, rel);
-      } catch (e) { console.warn('feed', uid, e); return []; }
-    }));
-    entries = lists.flat().sort(byNewest).slice(0, 60);
-  }
-  if (entries.length) return { kind: 'following', entries };
-  return { kind: 'discover', entries: await listPublic() };
+  const col = collection(db, 'diary_entries');
+  const [follows, list] = await Promise.all([
+    getDocs(query(collection(db, 'diary_follows'), where('follower', '==', me), limit(200))),
+    getDoc(doc(db, 'connect_lists', me)),
+  ]);
+  const friends = new Set(Object.entries(list.exists() ? list.data().people || {} : {}).filter(([, v]) => (v.secs || 0) >= KNOWN).map(([id]) => id));
+  await Promise.all(follows.docs.map(async (d) => {
+    const id = d.data().followee;
+    if (!friends.has(id) && (await getDoc(followRef(id, me))).exists()) friends.add(id);
+  }));
+  const wants = [[me, 'friends'], [me, 'only'], ...[...friends].map((id) => [id, 'friends'])];
+  const snaps = await Promise.all(wants.map(([uid, vis]) => getDocs(query(col, where('uid', '==', uid), where('visibility', '==', vis), limit(60)))
+    .catch((e) => { console.warn('feed', uid, e); return { docs: [] }; })));
+  return (await Promise.all(snaps.flatMap((s) => s.docs).map((d) => toEntry(d.id, d.data())))).sort(byNewest);
 }
 
-export async function listPublic() {
-  const snap = await getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(80)));
-  return (await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data())))).sort(byNewest);
+/**
+ * 홈 피드: 모두의 공개 글 + privateEntries(), 최신순. next(n) 을 부를 때마다 다음 n 개, 끝이면 빈 배열.
+ * 글 ID 가 최신이 앞에 오게 만들어져 있어(timeId) 공개 글은 정렬 없이 차례로 받아도 최신순이다.
+ */
+export function feedPager() {
+  const col = collection(db, 'diary_entries');
+  const seen = new Set();
+  let queue = []; let last = null; let more = true; let first = true;
+  const add = (list) => { list.forEach((e) => { if (!seen.has(e.id)) { seen.add(e.id); queue.push(e); } }); };
+  return async function next(n = 10) {
+    if (first) { first = false; add(await privateEntries().catch((e) => { console.warn('feed', e); return []; })); }
+    while (more && queue.filter((e) => e.visibility === 'anyone').length < n) {
+      const size = n * 2;
+      const snap = await getDocs(query(col, where('visibility', '==', 'anyone'), ...(last ? [startAfter(last)] : []), limit(size)));
+      last = snap.docs[snap.docs.length - 1] || last;
+      more = snap.docs.length === size;
+      add(await Promise.all(snap.docs.map((d) => toEntry(d.id, d.data()))));
+    }
+    queue.sort(byNewest);
+    return queue.splice(0, n);
+  };
 }
 
 export async function getEntry(id) {
@@ -672,15 +690,15 @@ export async function deleteComments(entry, ids) {
 export async function search(q) {
   const k = String(q || '').trim().toLowerCase();
   if (!k) return { users: [], titles: [], contents: [] };
-  const [userSnap, home, pub] = await Promise.all([
+  const [userSnap, mine, pub] = await Promise.all([
     getDocs(query(collection(db, 'diary_users'), limit(1000))),
-    currentUid() ? listHome().catch(() => ({ entries: [] })) : { entries: [] },
+    currentUid() ? privateEntries().catch(() => []) : [],
     getDocs(query(collection(db, 'diary_entries'), where('visibility', '==', 'anyone'), limit(400))),
   ]);
   const users = userSnap.docs.map((d) => toUser(d.id, d.data()))
     .filter((u) => (u.name || '').toLowerCase().includes(k) || (u.username || '').toLowerCase().includes(k));
   const seen = new Map();
-  home.entries.forEach((e) => seen.set(e.id, e));
+  mine.forEach((e) => seen.set(e.id, e));
   const rest = pub.docs.filter((d) => !seen.has(d.id) && `${d.data().title || ''}\n${d.data().body || ''}\n${(d.data().caps || []).join('\n')}`.toLowerCase().includes(k));
   (await Promise.all(rest.map((d) => toEntry(d.id, d.data())))).forEach((e) => seen.set(e.id, e));
   const all = [...seen.values()].sort(byNewest);
@@ -774,6 +792,56 @@ export async function togetherWith(uid) {
   }
   const v = myListCache.people[uid];
   return v ? { secs: v.secs || 0, days: v.days || 0, last: v.last || 0 } : null;
+}
+
+/* ---------- 채팅(1대1) connect_chats/{a_b}, 차단 connect_blocks/{uid}/u/{other} ---------- */
+export const MSG_MAX = 1000;
+const chatRef = (other) => doc(db, 'connect_chats', [currentUid(), other].sort().join('_'));
+const est = { serverTimestamps: 'estimate' }; // 방금 쓴 것은 서버 시각이 오기 전까지 내 시계로
+
+/** 내 채팅 목록을 실시간으로(최근 순). 끊는 함수를 돌려준다. */
+export function watchChats(cb, onError) {
+  const me = currentUid();
+  return onSnapshot(query(collection(db, 'connect_chats'), where('uids', 'array-contains', me), limit(300)), (snap) => {
+    cb(snap.docs.map((d) => {
+      const c = d.data(est);
+      const at = ms(c.at); const read = c.reads?.[me] ? ms(c.reads[me]) : 0;
+      return { id: d.id, other: c.uids.find((u) => u !== me), text: c.last?.text || '', mine: c.last?.from === me, at, unread: c.last?.from !== me && at > read };
+    }).sort((a, b) => b.at - a.at));
+  }, onError);
+}
+/** 한 사람과의 마지막 n 마디를 실시간으로(오래된 것부터). */
+export function watchMessages(other, n, cb, onError) {
+  const me = currentUid();
+  return onSnapshot(query(collection(db, chatRef(other).path, 'messages'), orderBy('at', 'desc'), limit(n)), (snap) => {
+    cb(snap.docs.map((d) => { const m = d.data(est); return { id: d.id, mine: m.from === me, text: String(m.text || ''), at: ms(m.at) }; }).reverse());
+  }, onError);
+}
+export async function sendMessage(other, text) {
+  const me = currentUid(); const ref = chatRef(other); const now = serverTimestamp();
+  const batch = writeBatch(db);
+  batch.set(ref, { uids: [me, other].sort(), last: { text: text.slice(0, 100), from: me }, at: now, reads: { [me]: now } }, { merge: true });
+  batch.set(doc(db, ref.path, 'messages', timeId()), { from: me, text, at: now });
+  await batch.commit();
+}
+/** 내 말 지우기. 마지막 말이면 목록에 남은 글자도 지운다. */
+export async function deleteMessage(other, id, isLast) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, chatRef(other).path, 'messages', id));
+  if (isLast) batch.update(chatRef(other), { last: { text: '', from: currentUid() } });
+  await batch.commit();
+}
+export async function markChatRead(other) {
+  const batch = writeBatch(db);
+  batch.update(chatRef(other), { [`reads.${currentUid()}`]: serverTimestamp() });
+  await batch.commit();
+}
+const blockRef = (other) => doc(db, 'connect_blocks', currentUid(), 'u', other);
+export const isBlocked = async (other) => (await getDoc(blockRef(other))).exists();
+export async function setBlocked(other, on) {
+  const batch = writeBatch(db);
+  if (on) batch.set(blockRef(other), { at: serverTimestamp() }); else batch.delete(blockRef(other));
+  await batch.commit();
 }
 
 /** listPublic · familyPublic · recHide */

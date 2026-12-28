@@ -512,6 +512,78 @@ test('connect: 가족 연결 요청 — 보낸 사람이 만들고 받은 사람
   await assertSucceeds(deleteDoc(doc(user('kid'), 'connect_famreq/kid_mom')))
 })
 
+/* ───────────── connect 채팅 ───────────── */
+const sendMsg = (db, me, other, text, { id = `m${Math.random()}`.replace('.', ''), chat = {}, msg = {} } = {}) => {
+  const uids = [me, other].sort()
+  const b = writeBatch(db)
+  b.set(doc(db, 'connect_chats', uids.join('_')), { uids, last: { text: text.slice(0, 100), from: me }, at: serverTimestamp(), reads: { [me]: serverTimestamp() }, ...chat }, { merge: true })
+  b.set(doc(db, 'connect_chats', uids.join('_'), 'messages', id), { from: me, text, at: serverTimestamp(), ...msg })
+  return b.commit()
+}
+const chatPeople = () => seed(async (db) => { for (const u of ['amy', 'bob', 'eve']) await setDoc(doc(db, 'diary_users', u), { username: u }) })
+
+test('connect 채팅: 두 사람만 읽고, 누구에게나 보낼 수 있다', async () => {
+  await chatPeople()
+  await assertSucceeds(getDoc(doc(user('amy'), 'connect_chats/amy_bob')), '아직 없는 채팅도 열어 볼 수 있다')
+  await assertSucceeds(getDocs(collection(user('amy'), 'connect_chats/amy_bob/messages')))
+  await assertSucceeds(sendMsg(user('amy'), 'amy', 'bob', 'hi', { id: 'm1' }))
+  await assertSucceeds(sendMsg(user('bob'), 'bob', 'amy', 'x'.repeat(1000)))
+  await assertSucceeds(getDocs(query(collection(user('bob'), 'connect_chats'), where('uids', 'array-contains', 'bob'))))
+  await assertSucceeds(getDocs(collection(user('bob'), 'connect_chats/amy_bob/messages')))
+  for (const db of [user('eve'), anon()]) {
+    await assertFails(getDoc(doc(db, 'connect_chats/amy_bob')))
+    await assertFails(getDocs(collection(db, 'connect_chats/amy_bob/messages')))
+    await assertFails(getDocs(query(collection(db, 'connect_chats'), where('uids', 'array-contains', 'bob'))))
+  }
+  await assertFails(getDocs(collection(user('amy'), 'connect_chats')), '전체 목록')
+})
+
+test('connect 채팅: 위조·끼어들기·너무 긴 말은 막는다', async () => {
+  await chatPeople()
+  await assertFails(sendMsg(user('eve'), 'amy', 'bob', 'hi'), '남 이름으로')
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'hi', { chat: { uids: ['amy', 'eve'] } }), 'uids 와 문서 ID 가 다름')
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'hi', { chat: { uids: ['bob', 'amy'] } }), '정렬 안 됨')
+  await assertFails(sendMsg(user('amy'), 'amy', 'nobody', 'hi'), '없는 사람')
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', ''), '빈 말')
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'x'.repeat(1001)), '1000자 넘음')
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'hi', { msg: { from: 'bob' } }))
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'hi', { msg: { at: new Date(0) } }), '시각 위조')
+  await assertFails(setDoc(doc(user('amy'), 'connect_chats/amy_bob/messages/m1'), { from: 'amy', text: 'hi', at: serverTimestamp() }), '채팅 문서 없이')
+  await assertSucceeds(sendMsg(user('amy'), 'amy', 'bob', 'hi', { id: 'm1' }))
+  await assertFails(setDoc(doc(user('amy'), 'connect_chats/amy_bob/messages/m2'), { from: 'amy', text: 'hi', at: serverTimestamp() }), '채팅 문서를 안 고치고')
+  await assertFails(setDoc(doc(user('eve'), 'connect_chats/amy_bob/messages/m3'), { from: 'eve', text: 'hi', at: serverTimestamp() }))
+  await assertFails(updateDoc(doc(user('amy'), 'connect_chats/amy_bob'), { uids: ['amy', 'eve'] }))
+  await assertFails(deleteDoc(doc(user('amy'), 'connect_chats/amy_bob')))
+})
+
+test('connect 채팅: 읽음은 자기 것만, 지우기는 자기 말만', async () => {
+  await chatPeople()
+  await sendMsg(user('amy'), 'amy', 'bob', 'hi', { id: 'm1' })
+  const chat = (u) => doc(user(u), 'connect_chats/amy_bob')
+  await assertSucceeds(updateDoc(chat('bob'), { 'reads.bob': serverTimestamp() }))
+  await assertFails(updateDoc(chat('bob'), { 'reads.amy': serverTimestamp() }))
+  await assertFails(updateDoc(chat('eve'), { 'reads.eve': serverTimestamp() }))
+  await assertFails(updateDoc(chat('bob'), { last: { text: '', from: 'bob' } }), '남의 마지막 말')
+  await assertFails(updateDoc(chat('amy'), { last: { text: '바꿔치기', from: 'amy' } }))
+  await assertFails(updateDoc(doc(user('amy'), 'connect_chats/amy_bob/messages/m1'), { text: 'edited' }))
+  await assertFails(deleteDoc(doc(user('bob'), 'connect_chats/amy_bob/messages/m1')))
+  const db = user('amy'); const b = writeBatch(db)
+  b.delete(doc(db, 'connect_chats/amy_bob/messages/m1')); b.update(doc(db, 'connect_chats/amy_bob'), { last: { text: '', from: 'amy' } })
+  await assertSucceeds(b.commit())
+})
+
+test('connect 채팅: 차단하면 그 사람은 못 보내고, 차단 목록은 본인만 본다', async () => {
+  await chatPeople()
+  await sendMsg(user('amy'), 'amy', 'bob', 'hi')
+  await assertFails(setDoc(doc(user('amy'), 'connect_blocks/bob/u/eve'), { at: serverTimestamp() }), '남의 차단 목록')
+  await assertSucceeds(setDoc(doc(user('bob'), 'connect_blocks/bob/u/amy'), { at: serverTimestamp() }))
+  await assertFails(getDoc(doc(user('amy'), 'connect_blocks/bob/u/amy')))
+  await assertFails(sendMsg(user('amy'), 'amy', 'bob', 'again'))
+  await assertFails(updateDoc(doc(user('amy'), 'connect_chats/amy_bob'), { last: { text: 'again', from: 'amy' }, at: serverTimestamp(), 'reads.amy': serverTimestamp() }), '목록 글자로 돌려 보내기')
+  await assertSucceeds(deleteDoc(doc(user('bob'), 'connect_blocks/bob/u/amy')))
+  await assertSucceeds(sendMsg(user('amy'), 'amy', 'bob', 'again'))
+})
+
 test('connect: 작성자는 고칠 수 있지만 종류는 못 바꾼다', async () => {
   await seed((db) => setDoc(doc(db, 'diary_entries/a1'), diaryEntry({ type: 'article', mood: 0, blocks: [{ side: 'left', html: 'x', photo: null }] })))
   await assertSucceeds(updateDoc(doc(user('author'), 'diary_entries/a1'), { title: 'new', blocks: [{ side: 'right', html: 'y', photo: 0 }], thumbs: ['t'] }))

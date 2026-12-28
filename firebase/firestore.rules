@@ -539,6 +539,70 @@ service cloud.firestore {
       allow delete: if member() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
     }
 
+    // 채팅(1대1): 문서 ID = uid 둘을 정렬해 _ 로 이은 것. 두 사람만 읽는다. 로그인한 누구에게나 보낼 수 있고, 상대가 나를 차단했으면 못 보낸다.
+    //   connect_chats/{a_b}               uids[2], last{text(앞 100자, 지웠으면 ''), from}, at, reads{uid: 읽은 시각}
+    //   connect_chats/{a_b}/messages/{id} from, text, at   (채팅 문서 last·at 과 같은 배치로)
+    //   connect_blocks/{uid}/u/{other}    at
+    function chatIn(chatId) { return member() && request.auth.uid in chatId.split('_'); }
+    function chatOther(uids) { return uids[0] == request.auth.uid ? uids[1] : uids[0]; }
+    function chatBlocked(uids) { return exists(/databases/$(database)/documents/connect_blocks/$(chatOther(uids))/u/$(request.auth.uid)); }
+    // 보낼 때의 채팅 문서: 마지막 말은 내 것, 시각은 서버 시각, 읽은 시각은 내 것만
+    function chatSent(d) {
+      return d.at == request.time
+        && d.last.keys().hasOnly(['text', 'from']) && d.last.from == request.auth.uid
+        && d.last.text is string && d.last.text.size() >= 1 && d.last.text.size() <= 100
+        && !chatBlocked(d.uids);
+    }
+    match /connect_chats/{chatId} {
+      allow get: if chatIn(chatId);
+      allow list: if member() && request.auth.uid in resource.data.uids;
+      allow create: if chatIn(chatId)
+        && request.resource.data.keys().hasOnly(['uids', 'last', 'at', 'reads'])
+        && request.resource.data.uids is list && request.resource.data.uids.size() == 2
+        && request.resource.data.uids[0] < request.resource.data.uids[1]
+        && request.auth.uid in request.resource.data.uids
+        && chatId == request.resource.data.uids[0] + '_' + request.resource.data.uids[1]
+        && exists(/databases/$(database)/documents/diary_users/$(chatOther(request.resource.data.uids)))
+        && request.resource.data.reads.keys().hasOnly([request.auth.uid])
+        && request.resource.data.reads[request.auth.uid] == request.time
+        && chatSent(request.resource.data);
+      allow update: if member() && request.auth.uid in resource.data.uids && (
+        // 보내기
+        (changed().hasOnly(['last', 'at', 'reads']) && changed().hasAll(['at'])
+          && request.resource.data.reads.diff(resource.data.reads).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.reads[request.auth.uid] == request.time
+          && chatSent(request.resource.data))
+        // 읽음
+        || (changed().hasOnly(['reads'])
+          && request.resource.data.reads.diff(resource.data.reads).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.reads[request.auth.uid] == request.time)
+        // 내 마지막 말을 지웠을 때: 목록에서도 글자를 지운다
+        || (changed().hasOnly(['last'])
+          && resource.data.last.from == request.auth.uid
+          && request.resource.data.last == { 'text': '', 'from': request.auth.uid }));
+      allow delete: if false;
+
+      match /messages/{msgId} {
+        allow read: if chatIn(chatId);
+        allow create: if chatIn(chatId)
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 1000
+          && request.resource.data.at == request.time
+          // 채팅 문서도 같은 배치에서 바뀌어야 한다(그쪽 규칙이 uids 와 차단을 본다)
+          && getAfter(/databases/$(database)/documents/connect_chats/$(chatId)).data.at == request.time
+          && getAfter(/databases/$(database)/documents/connect_chats/$(chatId)).data.last.from == request.auth.uid;
+        allow update: if false;
+        allow delete: if chatIn(chatId) && resource.data.from == request.auth.uid;
+      }
+    }
+    match /connect_blocks/{uid}/u/{other} {
+      allow read, delete: if isUser(uid);
+      allow create: if isUser(uid) && other != uid
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow update: if false;
+    }
+
     // ===== whydesign (design_users/{uid}/projects|images) =====
     // 디자인과 이미지(data URL)는 본인만 읽고 쓴다. 다른 하위 컬렉션은 막는다.
     match /design_users/{uid}/{kind}/{docId} {
@@ -557,7 +621,7 @@ service cloud.firestore {
     }
 
     // ===== music (music_users/{uid}/projects) =====
-    // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 샘플 파일은 브라우저(IndexedDB)와 Firebase Storage(apps/studio/api/cloud.js, 규칙은 storage.rules)에 있고 여기 올리지 않는다.
+    // EP Music 프로젝트(채널·패턴·플레이리스트 JSON 문자열)는 본인만. 샘플 파일은 브라우저(IndexedDB)에, 공식 소리는 Firebase Storage(apps/studio/api/cloud.js, 규칙은 storage.rules)에 있고 여기 올리지 않는다.
     match /music_users/{uid}/projects/{docId} {
       allow read, delete: if member() && request.auth.uid == uid;
       allow create, update: if member() && request.auth.uid == uid

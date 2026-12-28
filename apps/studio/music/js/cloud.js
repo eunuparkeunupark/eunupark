@@ -1,9 +1,10 @@
 'use strict';
-/* Cloud: my sound files kept in the account (Firebase Storage behind ../api/cloud), sorted by what the file name says.
+/* Cloud: the official EP Music sounds, the same for every member (Firebase Storage behind ../api/cloud), sorted by what the file name says.
+   Only the admin adds and deletes them. Files anyone else adds stay in their own browser.
    Files are packed one after another (deflated) and the pack is cut into chunks, so a 1,000-file kit is about 100 uploads.
    Where the cloud is not available (other accounts, local files), the tab shows the sounds saved in this browser. */
 
-const CLOUD = { on: false, token: null, files: [], chunk: 4000000, loading: null, up: null };
+const CLOUD = { on: false, admin: false, token: null, files: [], chunk: 4000000, loading: null, up: null };
 const CLOUD_LM = 1; // fixed lastModified: the same cloud file always gets the same sample key
 
 /* ---------- kinds, from the file name ---------- */
@@ -32,11 +33,11 @@ function catIn(s) {
 }
 /* The kind when the text is nothing but its name ("HI HAT"), so "Zay 808" and "RIM PERC" keep their words. */
 const kindOnly = (s) => { s = s.trim().toLowerCase(); const c = CAT_WORDS.find(([, re]) => (s.match(re) || [])[0] === s); return c && c[0]; };
-/* "KICK - NAME [MAKER].wav": the part before " - " says the kind, then the whole name, then the folder it came from. */
+/* "KICK - NAME [MAKER].wav", "MAKER - NAME FX 4 - BELL.wav": the first part between " - " that names a kind, then the folder it came from. */
 function soundCat(name, dir = '') {
   if (isMelName(name)) return 'MIDI';
-  const b = baseName(name), i = b.indexOf(' - ');
-  return (i > 0 && catIn(b.slice(0, i))) || catIn(b) || (dir && catIn(dir)) || 'Other';
+  for (const part of baseName(name).split(' - ')) { const c = catIn(part); if (c) return c; }
+  return (dir && catIn(dir)) || 'Other';
 }
 
 /* ---------- talk to the server ---------- */
@@ -46,12 +47,12 @@ async function cloudReq(q, opt = {}) {
   return r;
 }
 const cloudJson = async (body) => { CLOUD.files = (await (await cloudReq('', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()).files; };
-/* Loads the list once. 401/403 = not my account's cloud, 503 = storage not ready (say why: only allowed accounts get this far). The tab stays on this browser. */
+/* Loads the list once. 401/403 = not a member, 503 = storage not ready (say why). The tab stays on this browser. */
 function cloudLoad() {
   return CLOUD.loading || (CLOUD.loading = (async () => {
     const auth = await window.__musicAuth; if (!auth || !auth.token) return;
     CLOUD.token = auth.token;
-    try { const j = await (await cloudReq('')).json(); CLOUD.files = j.files; CLOUD.chunk = j.chunk; CLOUD.on = true; }
+    try { const j = await (await cloudReq('')).json(); CLOUD.files = j.files; CLOUD.chunk = j.chunk; CLOUD.admin = j.admin; CLOUD.on = true; }
     catch (e) { if (e.status === 503) { CLOUD.loading = null; if (CLOUD.why !== e.message) toast(CLOUD.why = e.message); } else if (![401, 403, 404].includes(e.status)) { console.error('cloud', e); CLOUD.loading = null; toast('Couldn’t reach Cloud.'); } }
   })());
 }
@@ -62,7 +63,7 @@ async function cloudFile(f) {
     const parts = [], end = f.o + f.c;
     for (let n = Math.floor(f.o / CLOUD.chunk); n * CLOUD.chunk < end; n++) {
       const base = n * CLOUD.chunk, a = Math.max(f.o, base) - base, b = Math.min(end, base + CLOUD.chunk) - base;
-      parts.push(cloudReq(`?pack=${f.p}&n=${n}&a=${a}&b=${b}`).then((r) => r.blob()));
+      parts.push(cloudReq(`?by=${f.u}&pack=${f.p}&n=${n}&a=${a}&b=${b}`).then((r) => r.blob()));
     }
     let data = new Blob(await Promise.all(parts));
     if (f.m === 8) data = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
@@ -80,7 +81,12 @@ async function cloudSample(key) {
   idb.put('samples', key, rec).catch(() => {});
   return rec;
 }
-const cloudEntries = () => CLOUD.files.map((f) => ({ id: `c:${f.p}:${f.o}`, kind: isMelName(f.n) ? 'mel' : 'audio', name: f.n, cat: soundCat(f.n, f.d), cloud: f, handle: { getFile: () => cloudFile(f) } }))
+/* A kit whose every file starts with its maker ("Cymatics - …"): that part is left off the tiles. */
+function cloudMakers() {
+  const by = new Map(); for (const f of CLOUD.files) { const i = f.n.indexOf(' - '), k = i > 0 ? f.n.slice(0, i + 3) : ''; if (!by.has(f.p)) by.set(f.p, { k, n: 0 }); const x = by.get(f.p); x.n++; if (x.k !== k) x.k = ''; }
+  return new Map([...by].filter(([, x]) => x.k && x.n > 3 && !catIn(x.k)).map(([p, x]) => [p, x.k.length]));
+}
+const cloudEntries = (cut = cloudMakers()) => CLOUD.files.map((f) => ({ id: `c:${f.p}:${f.o}`, kind: isMelName(f.n) ? 'mel' : 'audio', name: f.n, short: f.n.slice(cut.get(f.p) || 0), cat: soundCat(f.n, f.d), cloud: f, handle: { getFile: () => cloudFile(f) } }))
   .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
 /* ---------- collect files: loose files, folders, .zip ---------- */
@@ -136,6 +142,7 @@ async function cloudAdd(list) {
     const have = new Set(CLOUD.files.map((f) => `${f.n}|${f.s}`));
     const items = all.filter((x) => { const k = `${x.n}|${x.s}`; if (have.has(k)) return false; have.add(k); return true; });
     if (!items.length) { toast(all.length ? 'Those files are already in Cloud.' : 'No sound files there.'); return; }
+    if (!confirm(`Add ${items.length.toLocaleString()} file${items.length === 1 ? '' : 's'} to Cloud? Everyone on EP Music will be able to use ${items.length === 1 ? 'it' : 'them'}.`)) return;
     up.total = items.length; renderFiles();
     await cloudUpload(items, up);
     toast(up.stop ? 'Upload stopped. Add the same files again to go on.' : `Added ${up.total.toLocaleString()} file${up.total === 1 ? '' : 's'} to Cloud${bad ? `, skipped ${bad}` : ''}.`);
@@ -193,12 +200,12 @@ function cloudProgress() {
 /* ---------- delete ---------- */
 function cloudMenu(tile, en) {
   closePlugMenu(); if (CLOUD.up) { toast('Wait for the current upload to finish.'); return; } // the upload is still writing this list
-  const same = CLOUD.files.filter((f) => f.p === en.cloud.p), items = [{ id: 'one', letter: '1', name: 'Delete', desc: 'Remove this file from Cloud' }];
+  const same = CLOUD.files.filter((f) => f.p === en.cloud.p), items = [{ id: 'one', letter: '1', name: 'Delete', desc: 'Remove it from Cloud for everyone' }];
   if (same.length > 1) items.push({ id: 'all', letter: String(same.length > 999 ? '1k' : same.length), name: `Delete all ${same.length.toLocaleString()}`, desc: 'Every file added in the same upload' });
   popMenu(tile, baseName(en.name), items, async (k) => {
     const files = k === 'all' ? same : [en.cloud];
-    if (!confirm(k === 'all' ? `Delete ${files.length.toLocaleString()} files from Cloud?` : `Delete “${en.name}” from Cloud?`)) return;
-    try { await cloudJson({ action: 'del', files: files.map(({ p, o }) => ({ p, o })) }); } catch (e) { console.error(e); toast('Couldn’t delete. Check your connection.'); }
+    if (!confirm(k === 'all' ? `Delete ${files.length.toLocaleString()} files from Cloud for everyone?` : `Delete “${en.name}” from Cloud for everyone?`)) return;
+    try { await cloudJson({ action: 'del', files: files.map(({ u, p, o }) => ({ u, p, o })) }); } catch (e) { console.error(e); toast('Couldn’t delete. Check your connection.'); }
     refreshLib();
   });
 }

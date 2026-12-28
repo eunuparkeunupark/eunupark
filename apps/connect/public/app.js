@@ -1,15 +1,14 @@
 // Connect front-end: tiny hash router + vanilla DOM (no build step).
-//   위 탭 Ancestry · Today · Lists · Recommendation = 함께 보낸 시간으로 쌓이는 관계(today.js·lists.js·recs.js·family.js).
-//   프로필(#/u/…)·글(#/e/…)·글쓰기·검색(#/search?q=)은 옛 Diary + 옛 Connect(1:1 카드 그리드·달력·글 카드·댓글).
+//   아래 툴바: 홈 #/ (글 피드) · Today #/today (today.js) · 채팅 #/chat (chat.js) · 내 프로필 #/u/<아이디>(글·달력·Lists).
+//   Ancestry(family.js)·Recommendation(recs.js, /api/recs)은 잠시 화면에서 뺐다. 파일·데이터·규칙은 그대로 있다.
 import * as data from './data.js';
 import { renderComposer, TYPE_LABEL } from './composer.js';
 import { compressAvatar, safeImg } from './image.js';
 import { sanitizeToFragment } from './richtext.js';
 import { h, icon, ICONS, avatarEl, timeAgo, toast, seqLabel, fmtDate, fmtDur, fmtSize, localDate, fmtSpent, levelOf } from './ui.js';
 import { viewToday } from './today.js';
-import { viewLists, listBody } from './lists.js';
-import { viewRecs } from './recs.js';
-import { viewFamily, familyReadOnly, acceptFamReq, syncFamReqs } from './family.js';
+import { listBody, ownLists } from './lists.js';
+import { viewChat, startChats, hasUnread, onChats } from './chat.js';
 import * as tracker from './tracker.js';
 import { createGate, mountProfile, createFsButton } from './wae/wae-shell.js';
 
@@ -25,18 +24,30 @@ const pageOf = (user) => (me?.id === user.id ? 'your page' : `${user.name}'s pag
 function setMe(m) {
   me = m;
   if (me?.share) tracker.start(data); else tracker.stop();
+  startChats(data, me?.id || null);
 }
 
-/* ---------- 위 탭 ---------- */
-const TABS = [['family', 'Ancestry'], ['today', 'Today'], ['lists', 'Lists'], ['recs', 'Recommendation']];
-const tabNav = h('nav', { class: 'tabs-top', 'aria-label': 'Sections' },
-  TABS.map(([k, label]) => h('a', { href: `#/${k}`, 'data-k': k }, label)));
-$('.w-header-center').append(tabNav);
-function markTab(k) {
-  tabNav.querySelectorAll('a').forEach((a) => {
+/* ---------- 아래 툴바 ---------- */
+const BAR = [['home', 'Home', 'home'], ['today', 'Today', 'branch'], ['chat', 'Chat', 'chat'], ['me', 'Profile', 'user']];
+const barHref = (k) => (k === 'home' ? '#/' : k === 'me' ? `#/u/${me?.username || ''}` : `#/${k}`);
+const bar = $('#bar');
+bar.append(...BAR.map(([k, label, ic]) => h('a', { href: barHref(k), 'data-k': k, 'aria-label': label, title: label,
+  // 홈에서 홈을 누르면 새 글을 다시 받는다
+  onClick: () => { if (k === 'home') { homeKept = null; if (location.hash === '#/') route(); } },
+}, icon(ic))));
+/** 켜진 칸(없으면 null). show = false 면 툴바를 숨긴다(로그인 전·글쓰기). */
+function markBar(k, show = !!me) {
+  bar.hidden = !show;
+  document.body.classList.toggle('has-bar', show);
+  bar.querySelectorAll('a').forEach((a) => {
+    a.setAttribute('href', barHref(a.dataset.k));
     if (a.dataset.k === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
+onChats(() => {
+  const a = bar.querySelector('[data-k="chat"]'); const un = hasUnread();
+  a.classList.toggle('unread', un); a.setAttribute('aria-label', un ? 'Chat, unread messages' : 'Chat');
+});
 
 /* ---------- account area (공통 프로필) + notifications ---------- */
 let profileUi = null; // 프로필, 로그아웃 상태면 전체화면 버튼
@@ -92,27 +103,9 @@ document.addEventListener('keydown', (e) => {
 async function refreshBell() {
   if (!me) return;
   try {
-    const [list, reqs] = await Promise.all([data.listNotifs(), data.listFamReqs().catch(() => ({ incoming: [] }))]);
-    $('#bell').classList.toggle('unread', reqs.incoming.length > 0 || list.some((n) => n.createdAt > me.notifSeenAt));
+    const list = await data.listNotifs();
+    $('#bell').classList.toggle('unread', list.some((n) => n.createdAt > me.notifSeenAt));
   } catch (e) { console.warn('notifications', e); }
-}
-
-/** 가족 연결 요청 한 줄: "Jisun Bae says you're their Mother" + Accept / Decline */
-function famReqEl(r) {
-  const row = h('div', { class: 'notif famreq' },
-    avatarEl(r.fromUser, 34),
-    h('span', {}, h('b', {}, r.fromUser.name), ` says you're their ${r.rel || 'relative'}`,
-      h('small', {}, timeAgo(r.createdAt)),
-      h('span', { class: 'famreq-actions' },
-        h('button', { class: 'btn sm', type: 'button', onClick: async (e) => {
-          e.stopPropagation(); row.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-          try { await acceptFamReq(data, me, r); row.replaceWith(h('div', { class: 'notif-empty' }, `Linked with ${r.fromUser.name}`)); if (location.hash === '#/family') route(); } catch (ex) { toast(errText(ex)); }
-        } }, 'Accept'),
-        h('button', { class: 'btn sm secondary', type: 'button', onClick: async (e) => {
-          e.stopPropagation();
-          try { await data.answerFamReq(r.id, 'declined'); row.remove(); } catch (ex) { toast(errText(ex)); }
-        } }, 'Decline'))));
-  return row;
 }
 
 const NOTIF_TEXT = { like: 'liked your post', comment: 'commented on your post', follow: 'started following you' };
@@ -123,20 +116,17 @@ $('#bell').addEventListener('click', async (e) => {
   if (!panel.hidden) { panel.hidden = true; return; }
   panel.hidden = false;
   panel.replaceChildren(h('div', { class: 'notif-empty' }, 'Loading…'));
-  let list; let reqs;
-  try {
-    [list, reqs] = await Promise.all([data.listNotifs(), data.listFamReqs().catch(() => ({ incoming: [] }))]);
-  } catch (ex) { panel.replaceChildren(h('div', { class: 'notif-empty' }, ex.message)); return; }
+  let list;
+  try { list = await data.listNotifs(); } catch (ex) { panel.replaceChildren(h('div', { class: 'notif-empty' }, ex.message)); return; }
   const seen = me.notifSeenAt;
   panel.replaceChildren(
     h('div', { class: 'notif-title' }, 'Notifications'),
-    ...reqs.incoming.map((r) => famReqEl(r)),
     ...(list.length ? list.map((n) => h('a', {
       class: `notif${n.createdAt > seen ? ' new' : ''}`,
       href: n.entryId ? `#/e/${n.entryId}` : `#/u/${n.from.username}`,
       onClick: () => { panel.hidden = true; },
     }, avatarEl(n.from, 34), h('span', {}, h('b', {}, n.from.name), ` ${NOTIF_TEXT[n.kind] || ''}`, h('small', {}, timeAgo(n.createdAt)))))
-      : reqs.incoming.length ? [] : [h('div', { class: 'notif-empty' }, 'No notifications yet.')]));
+      : [h('div', { class: 'notif-empty' }, 'No notifications yet.')]));
   $('#bell').classList.remove('unread');
   data.markNotifsSeen().then(async () => { me = await data.refreshMe(); }).catch(() => {});
 });
@@ -531,7 +521,7 @@ function entryCard(entry) {
           menu.hidden = true;
           if (!confirm('Delete this post?')) return;
           try { await data.deleteEntry(entry); } catch (e) { return toast(errText(e)); }
-          toast('Deleted'); location.hash = `#/u/${me.username}`;
+          toast('Deleted'); homeKept = null; location.hash = `#/u/${me.username}`;
         },
       }, 'Delete'));
     ownerMenu = h('div', { class: 'e-more' },
@@ -639,7 +629,45 @@ function filteredGrid(entries, { empty = 'No posts yet', showAuthor = false } = 
 }
 
 
-/* ---------- profile (옛 Diary): 팔로워·팔로잉, Follow, 그리드 / 달력 ---------- */
+/* ---------- 홈: 사람들이 올린 글(글 카드) 최신순, 끝에 닿으면 10개씩 더 ---------- */
+const HOME_KEEP = 5 * 60_000;
+let homeKept = null; // 프로필·글을 보고 돌아오면 보던 자리 그대로 { uid, at, box, y, live(지금 보는 중이라 y 를 적음) }
+function viewHome() {
+  if (homeKept && homeKept.uid === me.id && Date.now() - homeKept.at < HOME_KEEP) {
+    const kept = homeKept;
+    app.replaceChildren(kept.box);
+    const { y } = kept;
+    requestAnimationFrame(() => { if (kept.box.isConnected) { window.scrollTo(0, y); kept.live = true; } });
+    return () => { kept.live = false; };
+  }
+  const next = data.feedPager();
+  const list = h('div', { class: 'feed' });
+  const end = h('div', { class: 'feed-end' }, 'Loading…');
+  const box = h('div', { class: 'home-feed' }, list, end);
+  const kept = { uid: me.id, at: Date.now(), box, y: 0, live: true };
+  homeKept = kept;
+  let busy = false;
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '800px' });
+  async function more() {
+    if (busy) return;
+    busy = true;
+    try {
+      const got = await next(10);
+      list.append(...got.map(entryCard));
+      if (got.length < 10) { io.disconnect(); end.replaceChildren(list.childElementCount ? '' : 'No posts yet'); busy = false; return; }
+    } catch (e) {
+      io.disconnect(); if (homeKept === kept) homeKept = null;
+      end.replaceChildren(errText(e)); busy = false; return;
+    }
+    busy = false;
+    io.unobserve(end); io.observe(end); // 아직 화면 안이면 이어서
+  }
+  app.replaceChildren(box);
+  io.observe(end);
+  return () => { kept.live = false; };
+}
+
+/* ---------- profile: 함께한 시간 · Chat, 그리드 / 달력 / Lists ---------- */
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function calendar(entries) {
   const latest = entries[0] ? new Date(entries[0].createdAt) : new Date();
@@ -693,10 +721,9 @@ async function viewProfile(username) {
   } catch (e) { return status('error-box', errText(e)); }
   document.title = `${profile.name} · Connect`;
 
-  // 보기: 그리드 · 달력 + 공개했으면(또는 나) Lists · Ancestry (아이콘 버튼)
+  // 보기: 그리드 · 달력 + 공개했으면(또는 나) Lists (아이콘 버튼)
   const VIEWS = [['grid', 'Posts'], ['calendar', 'Calendar']];
   if (rel.self || profile.listPublic) VIEWS.push(['lists', 'Lists']);
-  if (rel.self || profile.familyPublic) VIEWS.push(['family', 'Ancestry']);
   let tab = 'grid';
   try { tab = sessionStorage.getItem('wc-tab') || 'grid'; } catch { /* noop */ }
   if (!VIEWS.some(([k]) => k === tab)) tab = 'grid';
@@ -713,13 +740,10 @@ async function viewProfile(username) {
       body.replaceChildren(h('p', { class: 'muted center' }, 'Loading…'));
       try {
         const rows = await data.getList(profile.id);
-        body.replaceChildren(h('div', { class: 'lists in-profile' }, listBody(rows, { empty: 'No one yet.' })));
+        body.replaceChildren(rel.self ? ownLists(rows, { me, data, setMe })
+          : h('div', { class: 'lists in-profile' }, listBody(rows, { empty: 'No one yet.' })));
       } catch { body.replaceChildren(h('div', { class: 'empty' }, 'This list is private.')); }
       return;
-    }
-    if (tab === 'family') {
-      if (!me) { body.replaceChildren(h('div', { class: 'empty' }, 'Sign in to see this family tree.')); return; }
-      return familyReadOnly(body, { owner: profile, data });
     }
     if (!entries.length) {
       let msg = 'No posts yet';
@@ -742,6 +766,10 @@ async function viewProfile(username) {
       h('span', { class: `level lv-${levelOf(together.secs).toLowerCase()}` }, levelOf(together.secs)));
   }
 
+  const chatBtn = !rel.self && h('button', { class: 'btn p-chat', type: 'button', onClick: () => {
+    if (me) location.hash = `#/chat/${profile.username}`; else loginPrompt('Sign in to chat');
+  } }, icon('chat'), 'Chat');
+
   app.replaceChildren(
     h('section', { class: 'profile' },
       h('div', { class: 'p-avatar' }, avatarEl(profile, 104)),
@@ -749,7 +777,7 @@ async function viewProfile(username) {
       h('p', { class: 'p-handle' }, `@${profile.username}`),
       profile.bio && h('p', { class: 'bio' }, profile.bio),
       h('p', { class: 'p-counts' }, h('span', {}, h('b', {}, entries.length), entries.length === 1 ? ' post' : ' posts')),
-      meta),
+      meta, chatBtn),
     h('div', { class: 'tabs-row' }, h('div', { class: 'view-tabs', role: 'group', 'aria-label': 'View' }, tabs)),
     chipsSlot,
     body);
@@ -820,10 +848,10 @@ async function viewSearch(q) {
     if (searchTab === 'title') return body.replaceChildren(res.titles.length ? grid(res.titles) : none('titles'));
     if (searchTab === 'content') return body.replaceChildren(res.contents.length ? grid(res.contents) : none('posts'));
     if (!count.all) return body.replaceChildren(none('results'));
-    body.replaceChildren(
+    body.replaceChildren(...[
       res.users.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Users'), peopleList(res.users.slice(0, 6)),
         res.users.length > 6 && h('button', { class: 'see-more center', type: 'button', onClick: () => tabs[1].click() }, `See all ${res.users.length}`)) : null,
-      both.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Posts'), grid(both)) : null);
+      both.length ? h('section', { class: 'search-sec' }, h('h3', { class: 'more-title' }, 'Posts'), grid(both)) : null].filter(Boolean));
   }
   paint();
   app.replaceChildren(h('div', { class: 'home' },
@@ -843,10 +871,12 @@ async function route() {
   const hash = location.hash;
   const go = (to) => { location.hash = to; };
   const compose = hash === '#/new' || /^#\/e\/[^/]+\/edit$/.test(hash);
-  $('#new-post').hidden = compose;
+  $('#new-post').hidden = true;
   if (compose) {
+    homeKept = null; // 새 글·고친 글이 홈에 바로 보이게
     if (!me) { history.replaceState(null, '', '#/'); await route(); loginPrompt('Sign in to post'); return; }
     me = await data.refreshMe();
+    markBar(null, false); gate.hide();
     let entry = null;
     const editId = hash.match(/^#\/e\/([^/]+)\/edit$/)?.[1];
     if (editId) {
@@ -863,41 +893,45 @@ async function route() {
   if (!sq) searchInput.value = '';
   const [, kind, arg] = hash.match(/^#\/(u|e)\/([^/?#]+)/) || [];
   if (sq || kind) {
-    markTab(null); gate.hide();
+    const mine = kind === 'u' && !!me && decodeURIComponent(arg).toLowerCase() === me.username;
+    markBar(mine ? 'me' : null); gate.hide();
+    $('#new-post').hidden = !mine;
     if (sq) { let q = sq[1]; try { q = decodeURIComponent(q); } catch { /* 그대로 */ } await viewSearch(q.trim()); }
     else if (kind === 'e') await viewEntry(decodeURIComponent(arg));
     else await viewProfile(decodeURIComponent(arg));
     return;
   }
-  // 위 탭: 로그인해야 쓴다
-  const k = (hash.match(/^#\/(family|today|lists|recs)\b/) || [, 'today'])[1];
-  markTab(k);
-  if (!me) { app.replaceChildren(); gate.login(); return; }
-  gate.hide();
+  // 툴바 화면: 로그인해야 쓴다
+  if (!me) { markBar(null, false); app.replaceChildren(); gate.login(); return; }
+  if (/^#\/lists\b/.test(hash)) { // 옛 Lists 탭 → 내 프로필의 Lists
+    try { sessionStorage.setItem('wc-tab', 'lists'); } catch { /* noop */ }
+    history.replaceState(null, '', barHref('me')); return route();
+  }
+  if (/^#\/(family|recs)\b/.test(hash)) history.replaceState(null, '', '#/'); // 잠시 뺀 화면
+  const [, k = 'home', who] = hash.match(/^#\/(today|chat)(?:\/([^/?#]+))?/) || [];
+  markBar(k); gate.hide();
+  $('#new-post').hidden = k !== 'home';
   const ctx = { app, me, data, setMe, go, openModal, closeModal, errText };
-  document.title = `${TABS.find(([t]) => t === k)[1]} · Connect`;
-  let done;
-  if (k === 'today') done = viewToday(ctx);
-  else if (k === 'lists') done = await viewLists(ctx);
-  else if (k === 'recs') done = await viewRecs(ctx);
-  else done = await viewFamily(ctx);
-  if (token !== routeToken) { if (typeof done === 'function') done(); return; }
-  if (typeof done === 'function') cleanup = done;
+  if (k !== 'home') document.title = `${k === 'today' ? 'Today' : 'Chat'} · Connect`;
+  cleanup = (k === 'today' ? viewToday(ctx) : k === 'chat' ? viewChat(ctx, who && decodeURIComponent(who).toLowerCase()) : viewHome()) || (() => {});
 }
 
+history.scrollRestoration = 'manual'; // 자리는 homeKept 가 기억한다
 window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBell(); });
 $('#new-post').addEventListener('click', () => {
   if (requireLogin()) location.hash = '#/new';
 });
 const topbar = $('.topbar');
-const onScroll = () => topbar.classList.toggle('scrolled', window.scrollY > 4);
+const onScroll = () => {
+  topbar.classList.toggle('scrolled', window.scrollY > 4);
+  if (homeKept?.live) homeKept.y = window.scrollY;
+};
 window.addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
-/** 로그인한 뒤 한 번: 보낸 가족 요청이 수락됐는지, 옛 글 가져오기 */
+/** 로그인한 뒤 한 번: 옛 글 가져오기 */
 function afterLogin() {
-  syncFamReqs(data, me).catch((e) => console.warn('family requests', e));
   // 임시: Daily 시절 일기와 통합 전 Connect 글 가져오기(한 번만 들어온다, 차례로)
   (async () => {
     let n = 0;

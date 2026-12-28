@@ -1,7 +1,8 @@
 // House — 사진 → AI(서버 ../api/floorplan, Claude) → 벽·문·창·방·가구·마감.
-// ① 읽기 → ② 읽은 것을 그림 위에 겹쳐 그려 다시 보여 주고 고치기 → ③ 그림의 어두운 벽 띠에 픽셀 단위로 맞추기(refine) → ④ 도면(cm)으로 정리(toPlan)
+// ① 읽기 → ② 그림의 어두운 벽 띠에 픽셀 단위로 맞추기(refine) → ③ 기준표(rules.js)로 재서 문제 목록 만들기 → ④ 겹쳐 그린 그림 + 문제 목록을 주고 다시 읽기, 둘 중 문제가 적은 쪽 → ⑤ 도면(cm)으로 정리(toPlan)
 import { dist, sub, add, mul, dot, cross, norm, perp, segDist, uid, inPoly } from './util.js';
 import { emptyPlan, addWall, tidy, syncRooms, wallAt, clampOpen, roomSides, wallGeo } from './plan.js';
+import { inkOf, dropGhosts, fitLines, warpOf, closeGaps, openSize, windowFit, arrange, nameRooms, audit, scoreOf } from './rules.js';
 import { OPENINGS, ITEMS, FLOORS, WALLS, restZ } from './catalog.js';
 
 // 모델이 줄이지 않고 그대로 보는 가장 큰 크기(긴 변 2576px · 28px 칸 4784개). 이 크기로 보내면 돌아온 좌표를 그대로 쓸 수 있다
@@ -42,10 +43,17 @@ export async function readImage(image, { token, knownWidthCm, furnish, say = () 
   let ai = await call(token, { mode: 'read', ...base });
   if (ai.image_kind === 'other' || !(ai.walls || []).length) throw new Error(ai.note || 'No walls were found in that image');
   if (ai.image_kind !== 'floor_plan') return ai;
-  const img = await open(image.src), gray = grayOf(img, image.width, image.height); refine(ai, gray);
-  say(`Found ${ai.walls.length} walls and ${ai.rooms.length} rooms. Checking them against the image…`);
-  try { const b = await call(token, { mode: 'check', ...base, reading: ai, overlay: jpeg(overlay(img, ai, image.width, image.height), 1_700_000) }); if (b.image_kind === 'floor_plan' && (b.walls || []).length >= ai.walls.length * 0.6) { ai = b; refine(ai, gray); } } catch (e) { console.warn('check', e); }
-  return ai;
+  const img = await open(image.src), gray = grayOf(img, image.width, image.height);
+  const measure = (a) => { refine(a, gray); const ok = inkOf(a, gray); return { ai: a, ok, issues: audit(a, toPlan(a, image, knownWidthCm), ok) }; };
+  let best = measure(ai);
+  say(`Found ${ai.walls.length} walls and ${ai.rooms.length} rooms. ${best.issues.length ? `Measured ${best.issues.length} things to fix` : 'Checking them'} against the image…`);
+  try {
+    const reading = { ...ai, walls: ai.walls.map(({ ink, ...w }) => w) };
+    const b = await call(token, { mode: 'check', ...base, reading, issues: best.issues.slice(0, 40).map((i) => i.t), overlay: jpeg(overlay(img, ai, image.width, image.height), 1_700_000) });
+    if (b.image_kind === 'floor_plan' && (b.walls || []).length >= ai.walls.length * 0.6) { const m = measure(b); if (scoreOf(m.issues) <= scoreOf(best.issues)) best = m; } // 고친 답이 더 나빠졌으면 첫 번째를 쓴다
+  } catch (e) { console.warn('check', e); }
+  if (best.ok) dropGhosts(best.ai); // 그림에 이어진 선이 없는 벽(글자·기호를 벽으로 읽은 것)은 뺀다
+  return best.ai;
 }
 // 읽은 결과를 흐린 원본 위에 그린다(AI 가 스스로 맞춰 보는 그림)
 export function overlay(img, ai, W, H) {
@@ -97,6 +105,7 @@ const m = [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2], hv = Math.abs(o.x2 - o.x1) > M
 const FLOOR_OF = [[/bath|toilet|wc|shower|laundry|utility/i, 'tile'], [/kitchen/i, 'gray_tile'], [/balcony|terrace|porch|veranda/i, 'terracotta'], [/garage|storage|boiler/i, 'concrete'], [/entry|entrance|foyer/i, 'slate'], [/bed|kid|nursery/i, 'oak'], [/office|study/i, 'walnut']];
 const median = (a) => { const s = a.filter((v) => isFinite(v)).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : NaN; };
 const R5 = (v) => Math.round(v), HEX = /^#[0-9a-f]{6}$/i, clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+const STRETCH = /counter|island|wardrobe|shel|bookcase|cabinet|closet|sideboard|desk|table|rug|curtain|blind|bench|mirror/;
 const OLD = { swing: 'door', double: 'door_double', sliding: 'door_slide', opening: 'door_open' };
 // 1px 이 몇 cm 인지: 적어 준 전체 폭 → 도면에 적힌 치수들(서로 맞는 것의 가운데 값) → AI 가 말한 값
 export function scaleOf(ai, image, knownWidthCm) {
@@ -111,7 +120,7 @@ export function toPlan(ai, image, knownWidthCm) {
   const W = ai.walls || [], k = scaleOf(ai, image, knownWidthCm);
   const tExt = median(W.filter((w) => w.exterior).map((w) => w.thickness_px * k)), tInt = median(W.filter((w) => !w.exterior).map((w) => w.thickness_px * k));
   const th = (w) => { const m = (w.exterior ? tExt : tInt) || 15, v = w.thickness_px * k; return Math.round(clampN(Math.abs(v / m - 1) < 0.3 ? m : v || m, 6, 45)); }; // 거의 같은 두께는 하나로, 다른 벽은 다르게
-  let segs = W.map((w) => ({ a: [w.x1 * k, w.y1 * k], b: [w.x2 * k, w.y2 * k], t: th(w) })).filter((s) => dist(s.a, s.b) > 8);
+  let segs = W.map((w) => ({ a: [w.x1 * k, w.y1 * k], b: [w.x2 * k, w.y2 * k], t: th(w), ext: !!w.exterior })).filter((s) => dist(s.a, s.b) > 8);
   // 1) 똑바로(4° 안)
   for (const s of segs) {
     const d = sub(s.b, s.a), ang = Math.abs(Math.atan2(d[1], d[0]) * 180 / Math.PI) % 180;
@@ -127,6 +136,14 @@ export function toPlan(ai, image, knownWidthCm) {
       for (const g of grp) g.a[axis] = g.b[axis] = v; i = j + 1;
     }
   }
+  // 2-1) 적힌 치수가 있으면 벽 줄 사이를 그 숫자로. 문·창·가구도 같은 만큼 따라간다
+  const warp = [0, 1].map((axis) => {
+    const at = new Map(); for (const s of segs) if (s.a[axis] === s.b[axis]) { const l = at.get(s.a[axis]) || { v: s.a[axis], t: 0, len: 0 }, L = dist(s.a, s.b); if (L > l.len) { l.len = L; l.t = s.t; } at.set(l.v, l); }
+    const lines = [...at.values()].sort((p, q) => p.v - q.v), n = ['x', 'y'][axis], m = ['y', 'x'][axis];
+    const dims = knownWidthCm > 50 ? [] : (ai.dimensions || []).filter((d) => Math.abs(d[n + 1] - d[n + 2]) > 8 * Math.abs(d[m + 1] - d[m + 2])).map((d) => ({ a: d[n + 1] * k, b: d[n + 2] * k, cm: d.cm }));
+    return warpOf(lines.map((l) => l.v), fitLines(lines, dims));
+  }), Q = (x, y) => [warp[0](x * k), warp[1](y * k)];
+  for (const s of segs) for (const e of ['a', 'b']) s[e] = [warp[0](s[e][0]), warp[1](s[e][1])];
   // 3) 모서리: 가까운 두 끝점은 두 벽이 만나는 점으로(축에 나란한 벽은 자기 줄을 지킨다), 그다음 T 자 이음
   const hv = (s) => (s.a[1] === s.b[1] ? 1 : s.a[0] === s.b[0] ? 0 : -1); // 1 수평, 0 수직, -1 비스듬
   const ends = segs.flatMap((s) => [{ s, q: s.a }, { s, q: s.b }]), near = Math.max(tol, 14);
@@ -145,44 +162,50 @@ export function toPlan(ai, image, knownWidthCm) {
     }
     if (best != null) { q[0] += d[0] * best; q[1] += d[1] * best; }
   }
+  closeGaps(segs, [...(ai.doors || []), ...(ai.windows || [])].map((o) => [Q(o.x1, o.y1), Q(o.x2, o.y2)]));
+  segs = segs.filter((s) => dist(s.a, s.b) >= 60 || segs.some((o) => o !== s && [s.a, s.b].some((q) => segDist(q, o.a, o.b).d < 2) || [o.a, o.b].some((q) => segDist(q, s.a, s.b).d < 2))); // 어디에도 닿지 않는 짧은 조각은 벽이 아니다
   // 4) 0,0 에서 시작, 1cm 단위
   const xs = segs.flatMap((s) => [s.a[0], s.b[0]]), ys = segs.flatMap((s) => [s.a[1], s.b[1]]);
   const ox = xs.length ? Math.min(...xs) : 0, oy = ys.length ? Math.min(...ys) : 0;
-  const C = (q) => [R5(q[0] - ox), R5(q[1] - oy)];
+  const C = (q) => [R5(q[0] - ox), R5(q[1] - oy)], named = new Set();
   const p = emptyPlan(); if (isFinite(tExt)) p.def.t = Math.round(clampN(tExt, 6, 45)); const ch = +ai.ceiling_cm; if (ch >= 200 && ch <= 600) p.def.h = Math.round(ch);
   for (const s of segs) { const a = C(s.a), b = C(s.b); if (dist(a, b) >= 6) addWall(p, a, b, { t: s.t }); }
   tidy(p);
   // 방 이름·바닥·벽 마감
   for (const r of ai.rooms || []) {
-    const q = C([r.x * k, r.y * k]), room = p.rooms.find((m) => inPoly(q, m.pts)); if (!room) continue;
+    const q = C(Q(r.x, r.y)), room = p.rooms.find((m) => inPoly(q, m.pts)); if (!room || named.has(room)) continue; named.add(room);
     room.name = String(r.name || 'Room').replace(/[<>"`]/g, '').slice(0, 40); room.floor = FLOORS[r.floor] ? r.floor : (FLOOR_OF.find(([re]) => re.test(room.name)) || [0, 'oak'])[1];
     const f = WALLS[r.wall_finish] ? r.wall_finish : 'paint', c = HEX.test(r.wall_color) ? r.wall_color : '#ffffff'; for (const [w, s] of roomSides(p, room)) w[s] = { f, c }; if (['subway', 'zellige', 'mosaic', 'marble'].includes(f)) room.trim = { b: false };
   }
   // 문·창: 구간 가운데에서 가장 가까운 벽 위
   const put = (o, kind) => {
-    const a = C([o.x1 * k, o.y1 * k]), b = C([o.x2 * k, o.y2 * k]), m = mul(add(a, b), 0.5), w = dist(a, b), hit = wallAt(p, m, 30); if (!hit || w < 30) return;
+    const a = C(Q(o.x1, o.y1)), b = C(Q(o.x2, o.y2)), m = mul(add(a, b), 0.5), w = dist(a, b), hit = wallAt(p, m, 30); if (!hit || w < 30) return;
     let type = OPENINGS[o.type]?.kind === kind ? o.type : kind === 'window' ? (w > 160 ? 'window_wide' : 'window') : OLD[o.kind] || 'door';
-    if (OPENINGS[type].leaf === 'swing' && w > 125) type = 'door_double';
-    const d = OPENINGS[type], op = { id: uid(), wall: hit.w.id, kind, type, at: hit.t, w: Math.round(clampN(w, 40, 500)), h: Math.min(d.h, hit.w.h - 5), s: d.s, flip: false, hinge: false, c: d.c };
+    if (OPENINGS[type].leaf === 'swing' && w > 125) type = 'door_double'; if (type === 'window' && w > 160) type = 'window_wide'; if (type === 'window_small' && w > 110) type = 'window';
+    const d = OPENINGS[type], op = { id: uid(), wall: hit.w.id, kind, type, at: hit.t, w: openSize(kind === 'window' ? 'window' : d.leaf, w), ...(kind === 'window' ? windowFit(d, hit.w.h) : { h: Math.min(d.h, hit.w.h - 5), s: d.s }), flip: false, hinge: false, c: d.c };
     const dir = norm(sub(hit.w.b, hit.w.a));
-    if (isFinite(o.swing_x)) op.flip = dot(sub(C([o.swing_x * k, o.swing_y * k]), m), perp(dir)) < 0;
+    if (isFinite(o.swing_x)) op.flip = dot(sub(C(Q(o.swing_x, o.swing_y)), m), perp(dir)) < 0;
     if (o.hinge === 'start' || o.hinge === 'end') op.hinge = dot(sub(o.hinge === 'end' ? b : a, m), dir) > 0;
     clampOpen(p, op); if (!p.opens.some((x) => x.wall === op.wall && Math.abs(x.at - op.at) * dist(hit.w.a, hit.w.b) < (x.w + op.w) / 2)) p.opens.push(op);
   };
   for (const o of ai.doors || []) put(o, 'door');
   for (const o of ai.windows || []) put(o, 'window');
   syncRooms(p);
-  // 가구: 크기는 그림대로(기본 크기의 절반~두 배 안), 벽 가까이면 벽에 붙이고 파고들면 밀어낸다
+  // 가구: 크기는 그림대로(침대·소파처럼 규격이 있는 것은 기본의 0.6~1.8배, 조리대·장·깔개처럼 맞춰 짜는 것은 0.25~3.5배 안. 벗어나면 기본 크기), 벽 가까이면 벽에 붙이고 파고들면 밀어낸다
   const G = wallGeo(p);
   for (const f of ai.furniture || []) {
-    const d = ITEMS[f.type]; if (!d || !isFinite(f.x) || !isFinite(f.y)) continue; const q = [f.x * k - ox, f.y * k - oy], sz = (v, n) => (v * k > n * 0.5 && v * k < n * 2 ? Math.round(v * k) : n);
+    const d = ITEMS[f.type]; if (!d || !isFinite(f.x) || !isFinite(f.y)) continue; const f0 = Q(f.x, f.y), q = [f0[0] - ox, f0[1] - oy], [lo, hi] = STRETCH.test(f.type) ? [0.25, 3.5] : [0.6, 1.8], sz = (v, n) => (v * k > n * lo && v * k < n * hi ? Math.round(v * k) : n);
     const near90 = Math.round(f.facing / 90) * 90, r = Math.abs(f.facing - near90) < 8 ? near90 : Math.round(f.facing || 0);
     const it = { id: uid(), type: f.type, x: q[0], y: q[1], r: ((r % 360) + 360) % 360, w: d.d <= 5 ? d.w : sz(f.w_px, d.w), d: d.d <= 5 ? d.d : sz(f.d_px, d.d), h: d.h, z: d.z, c: HEX.test(f.color) ? f.color : d.c };
     if (d.z > 170) it.z = Math.max(0, Math.min(d.z, p.def.h - d.h)); // 매다는 등은 천장에
-    if (!/^rug/.test(f.type)) hugWalls(it, G); it.x = Math.round(it.x * 2) / 2; it.y = Math.round(it.y * 2) / 2; p.items.push(it);
+    if (!/^rug/.test(f.type)) hugWalls(it, G); if (f.drawn === false) it.made = true; p.items.push(it);
   }
+  const known = new Set((ai.rooms || []).map((r) => { const q = C(Q(r.x, r.y)); return p.rooms.find((m) => inPoly(q, m.pts)); })); // syncRooms 가 방을 새로 만들었으니 다시 찾는다
+  arrange(p, ITEMS, hugWalls); nameRooms(p, known);
+  for (const r of p.rooms) if (!known.has(r)) r.floor = (FLOOR_OF.find(([re]) => re.test(r.name)) || [0, 'oak'])[1];
+  for (const it of p.items) { it.x = Math.round(it.x * 2) / 2; it.y = Math.round(it.y * 2) / 2; }
   for (const it of p.items) if (ITEMS[it.type].on) it.z = restZ(it, p.items);
-  return { plan: p, bg: ai.image_kind === 'room_photo' ? null : { x: -ox, y: -oy, w: image.width * k }, k };
+  return { plan: p, bg: ai.image_kind === 'room_photo' ? null : { x: -ox, y: -oy, w: image.width * k }, k, at: (q) => { const v = Q(q[0], q[1]); return [v[0] - ox, v[1] - oy]; }, px: (q) => [(q[0] + ox) / k, (q[1] + oy) / k] };
 }
 function hugWalls(it, G) {
   const a = it.r * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)], used = [];

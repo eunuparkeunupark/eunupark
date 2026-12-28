@@ -31,7 +31,7 @@
     if (r) r.disabled = hi >= hist.length - 1;
   }
   window.APP = { st: function () { return st; }, save: function () { save(); }, commit: function () { save(); flushHist(); }, soft: function () { persist(); }, go: function (n) { page = n; pageAt = Date.now(); render(); } };
-  // the service table, read by the org tree (page 1) to show it under the node flagged tb
+  // the service table, read by the admin page to list the Public / Private services
   APP.table = function () {
     var out = [];
     [['left', st.cfg.lc], ['right', st.cfg.rc]].forEach(function (sd) {
@@ -47,7 +47,7 @@
     return out;
   };
   APP.setCell = function (gid, i, f, v) { if (i === null) st.v[gid + ':label|n'] = v; else set(gid, i, f, v); };
-  // page 1 = org tree, page 2 = service table (opened from the table preview in the tree)
+  // page 1 = org tree, page 2 = service table (opened by double-clicking Platform in the tree)
   var pageAt = 0;
   var gmap = {};
 

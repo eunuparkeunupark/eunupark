@@ -23,7 +23,7 @@ Recent on the Studio home reads `orderBy('updated','desc')`, 100 per tool. Desig
 
 `api/subs.js` is the Video subtitle API (`ANTHROPIC_API_KEY`). Video calls `/api/subs`.
 
-`api/cloud.js` is the Music Cloud (Firebase Storage of `whyhot-60910`, called with the user's own login token, one folder per user, `ALLOWED_EMAILS` + `firebase/storage.rules`). It needs no key and no package.
+`api/cloud.js` is the Music Cloud (Firebase Storage of `whyhot-60910`, called with the user's own login token): the official sounds, every member reads, only `ALLOWED_EMAILS` adds and deletes (also enforced by `firebase/storage.rules`). It needs no key and no package.
 
 `vercel.json` redirects `/design` to `/design/` (and the same for the other tools), so relative paths resolve inside the tool folder.
 

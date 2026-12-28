@@ -81,7 +81,7 @@ export function createView2D(cv, app) {
     // 방 바닥
     for (const r of p.rooms) { poly(r.pts); x.fillStyle = floorPattern(r.floor); x.fill(); }
     // 따라 그리기 그림(도면 사진)
-    const bg = app.bg; if (bg?.img?.complete && bg.img.naturalWidth && !V.noBg) {
+    const bg = app.bg; if (bg && !bg.off && bg.img?.complete && bg.img.naturalWidth && !V.noBg) {
       const a = toS([bg.x, bg.y]), w = bg.w * V.s, h = w * bg.img.naturalHeight / bg.img.naturalWidth;
       x.save(); x.globalAlpha = bg.op ?? 0.5; x.drawImage(bg.img, a[0], a[1], w, h); x.restore();
       if (app.bgMove) { x.save(); x.strokeStyle = BLUE; x.lineWidth = 2; x.setLineDash([6, 4]); x.strokeRect(a[0], a[1], w, h); x.restore(); }
@@ -111,8 +111,8 @@ export function createView2D(cv, app) {
     }
     for (const r of p.rooms) {
       const c = toS(r.lc || (r.lc = interiorPoint(r.pts))); const fs = clamp(V.s * 26, 11, 34);
-      if (r.name) label(r.name, c[0], c[1] - fs * 0.35, fs);
-      if (app.dimsOn !== false) label(fmtA(roomArea(r)), c[0], c[1] + fs * 0.75, Math.max(11, fs * 0.52), { w: 600, fill: '#111', stroke: 'rgba(255,255,255,.92)' });
+      if (r.name && app.namesOn !== false) label(r.name, c[0], c[1] - fs * 0.35, fs);
+      if (app.dimsOn !== false) label(fmtA(roomArea(r)), c[0], c[1] + fs * (app.namesOn !== false ? 0.75 : 0), Math.max(11, fs * 0.52), { w: 600, fill: '#111', stroke: 'rgba(255,255,255,.92)' });
     }
     // 벽 길이
     if (app.dimsOn !== false && V.s > 0.25) for (const [id, g] of G) if (!isSel('wall', id)) wallDim(g, false);
@@ -388,6 +388,7 @@ export function createView2D(cv, app) {
     if (app.placing) { placeNow(e); return; }
     if (app.calib) { app.calib.pts.push(q); if (app.calib.pts.length === 2) { const c = app.calib; app.calib = null; c.done(c.pts[0], c.pts[1]); } render(); return; }
     if (app.bgMove && app.bg) { drag = { kind: 'bg', q0: q, x0: app.bg.x, y0: app.bg.y }; return; }
+    if (app.tool === 'look') { drag = { kind: 'pan', s, ox: V.ox, oy: V.oy }; cv.style.cursor = 'grabbing'; return; } // 둘러보기: 아무것도 고르거나 옮기지 않는다
     if (app.tool === 'dim' && !handleAt(s)) { const hit = hitAt(q); if (hit?.kind === 'dim') { app.select(hit); drag = null; return; } draw = { kind: 'dim', a: snapPt(q, e), b: null, q0: q }; return; }
     if (app.tool === 'wall') {
       const sp = draw && draw.kind === 'wall' && draw.pts.length ? snapDir(draw.pts[draw.pts.length - 1], snapPt(q, e), e) : snapPt(q, e);
@@ -434,6 +435,7 @@ export function createView2D(cv, app) {
     }
     if (!drag) {
       if (app.placing || app.calib) { render(); return; }
+      if (app.tool === 'look') { cv.style.cursor = 'grab'; if (hover) { hover = null; render(); } return; }
       const h = handleAt(s); const hit = h ? null : hitAt(q);
       const nh = hit && (hit.kind !== 'room' || app.tool !== 'room') ? hit : null;
       if (JSON.stringify(nh) !== JSON.stringify(hover)) { hover = nh; render(); }
@@ -489,7 +491,7 @@ export function createView2D(cv, app) {
       draw = null; app.snapAt = null; render(); return;
     }
     if (!drag) return;
-    const d = drag; drag = null; app.snapAt = null;
+    const d = drag; drag = null; app.snapAt = null; if (app.tool === 'look') cv.style.cursor = 'grab';
     if (d.kind === 'bg') { app.bgMoved?.(); render(); return; }
     if (d.moving && d.kind !== 'pan') {
       if (d.kind === 'end' || d.kind === 'wall' || d.kind === 'room') tidy(app.plan);
@@ -507,7 +509,7 @@ export function createView2D(cv, app) {
     else { V.ox -= e.deltaX; V.oy -= e.deltaY; render(); }
   }, { passive: false });
   cv.addEventListener('dblclick', (e) => {
-    if (app.tool === 'wall' || app.placing) return;
+    if (app.tool === 'wall' || app.tool === 'look' || app.placing) return;
     const q = evW(e); const hit = hitAt(q);
     if (hit?.kind === 'wall') { const w = wallById(app.plan, hit.id); const r = segDist(q, w.a, w.b); const pt = add(w.a, mul(sub(w.b, w.a), r.t)); if (splitWall(app.plan, w, rnd(pt))) { tidy(app.plan); app.commit('Split wall'); } }
   });
