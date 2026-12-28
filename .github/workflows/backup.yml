@@ -1,0 +1,44 @@
+# Firestore 백업: 매주 한 번, 잠근 파일을 Actions 의 Artifacts 에 30일 둔다(개인정보 처리방침에도 30일이라고 적음. 바꾸면 같이 고칠 것).
+# 저장소 Secret 둘이 필요: FIREBASE_SERVICE_ACCOUNT(서비스 계정 JSON), BACKUP_KEY(32자 이상, 다른 곳에도 꼭 적어 둘 것. 잃어버리면 못 엶).
+# 되돌리기는 scripts/backup/backup.mjs 맨 위 설명. 실패하면 이슈를 만들어 메일로 알린다.
+name: backup
+on:
+  schedule:
+    - cron: '23 9 * * 0' # 일요일 18:23(한국). Firestore 하루 한도가 다시 차는 때(태평양 자정 = 한국 16~17시) 뒤
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+    steps:
+      - id: has
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ] && [ -n "$BACKUP_KEY" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning::백업을 건너뜀: Secret FIREBASE_SERVICE_ACCOUNT 와 BACKUP_KEY 를 넣어야 해요"; fi
+      - if: steps.has.outputs.ok
+        uses: actions/checkout@v4
+      - if: steps.has.outputs.ok
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.has.outputs.ok
+        run: npm ci --omit=dev --no-audit --no-fund
+        working-directory: apps/auth
+      - if: steps.has.outputs.ok
+        run: node scripts/backup/backup.mjs dump "$RUNNER_TEMP/firestore.epb"
+      - if: ${{ !cancelled() && steps.has.outputs.ok }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-${{ github.run_id }}
+          path: ${{ runner.temp }}/firestore.epb
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error
+      - if: failure()
+        env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}' }
+        run: gh issue create -R "$R" --assignee "${{ github.repository_owner }}" --title "DB 백업 실패" --body "이번 주 백업이 실패했어요. 기록 https://github.com/$R/actions/runs/${{ github.run_id }}"

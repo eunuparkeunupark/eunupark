@@ -1,0 +1,26 @@
+# 3시간마다 모든 서비스가 열리는지, 새 화면 오류가 있는지 본다. 문제가 있으면 이슈를 하나 만들어(저장소 주인에게 메일이 감) 알리고, 괜찮아지면 닫는다.
+name: health
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: health
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      TITLE: 서비스 문제 알림
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if msg=$(scripts/health.sh); then bad=; else bad=1; fi
+          echo "$msg" | tee -a "$GITHUB_STEP_SUMMARY"
+          open=$(gh issue list -R "$R" --state open --author 'app/github-actions' --json number,title --jq ".[] | select(.title==\"$TITLE\") | .number" | head -1)
+          if [ -n "$bad" ] && [ -z "$open" ]; then gh issue create -R "$R" --assignee "${{ github.repository_owner }}" --title "$TITLE" --body "$msg"
+          elif [ -z "$bad" ] && [ -n "$open" ]; then gh issue close "$open" -R "$R" --comment "지금은 정상이에요."; fi
