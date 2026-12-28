@@ -19,6 +19,8 @@
 | `GET /api/config` | 공개 | 로그인 페이지용 Firebase 웹 설정 |
 | `GET /api/members` | 관리자 + eunupark.com | 가입자 목록(정지/밴 상태 포함) |
 | `POST /api/memberStatus` | 관리자 + eunupark.com | `{uid, action:'ban'\|'suspend'\|'clear', reason, hours}` — 정지·밴·해제 |
+| `POST /api/record?p=<경로>` | CORS(*.eunupark.com) | 로그인한 사람의 서비스 이용 기록 남기기(`client.js` 가 알아서 부름) |
+| `GET /api/record?uid=&before=` | 관리자 + admin.eunupark.com | 이용 기록 최신순 100줄, `next` 로 다음 쪽 |
 | `GET /api/authorize?return=` | 최상위 이동 | 외부 도메인용. 세션이 있으면 `return#sso_code=<코드>` 로 302, 없으면 로그인 후 복귀 |
 | `POST /api/exchange` | 허용 도메인(쿠키 없음) | 코드 → 커스텀 토큰(1회용, 30초, 발급 대상 origin 에서만) |
 | `/client.js` | 공개 | 서비스용 클라이언트(`fetchSession`, `goLogin`, `logout`, `authorizeUrl`, `takeCodeFromHash`, `exchangeCode`) |

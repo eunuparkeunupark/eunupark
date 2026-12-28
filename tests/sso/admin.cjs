@@ -1,0 +1,124 @@
+// admin.eunupark.com/record: 모두의 이용 기록(최신순)·사람별 기록, 그리고 각 서비스가 기록을 보내는 공통 client.js
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const CLIENT = fs.readFileSync(path.join(__dirname, '../../apps/auth/public/client.js'), 'utf8');
+const base = 'http://127.0.0.1:8786/';
+const ADMIN = { uid: 'boss', name: 'Boss', email: 'boss@x.com', picture: null, admin: true };
+const noon = new Date(); noon.setHours(0, 0, 0, 0);
+const at = (h) => noon.getTime() - 86400000 + h * 3600000; // 어제 h시
+const P = { d: { uid: 'david', name: 'David', email: 'd@x.com', picture: null }, k: { uid: 'kevin', name: '<img src=x onerror=window.__x=1>', email: 'k@x.com', picture: null } };
+const ROWS = [
+  { ...P.d, svc: 'memo', at: at(14), last: at(14) + 25 * 60000 },
+  { ...P.d, svc: 'world', at: at(13), last: at(13) + 5000 },
+  { ...P.k, svc: 'studio/design', at: at(0), last: at(0) + 80 * 60000 },
+].map((r) => ({ id: r.uid + r.at, ...r }));
+
+async function setup(browser, { user = ADMIN, rows = ROWS, size = {} } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, ...size });
+  const page = await ctx.newPage(), errors = [], gets = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => (process.env.SHOT ? r.continue() : r.abort()));
+  await page.route('https://www.gstatic.com/firebasejs/**', (r) => r.fulfill({ status: 200, headers: { 'content-type': 'text/javascript', 'access-control-allow-origin': '*' },
+    body: 'const f=()=>({});export const initializeApp=f,getAuth=f,signInWithCustomToken=f,getFirestore=f,doc=f,getDoc=f,setDoc=f,deleteDoc=f,collection=f,query=f,orderBy=f,limit=f,getDocs=f,where=f;' }));
+  await page.route('https://auth.eunupark.com/**', (r) => {
+    const u = new URL(r.request().url());
+    const h = { 'access-control-allow-origin': base.slice(0, -1), 'access-control-allow-credentials': 'true', 'content-type': 'application/json' };
+    const J = (b) => r.fulfill({ status: 200, headers: h, body: JSON.stringify(b) });
+    if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+    if (u.pathname === '/api/session') return J({ user, customToken: 'CT' });
+    if (u.pathname === '/api/members') return J({ members: [{ ...P.d, services: ['memo.eunupark.com'] }], total: 1 });
+    if (u.pathname === '/api/record') {
+      gets.push(r.request().method() + u.search);
+      const uid = u.searchParams.get('uid'), before = Number(u.searchParams.get('before') || Infinity);
+      const l = rows.filter((x) => (!uid || x.uid === uid) && x.at <= before);
+      return J({ records: l.slice(0, 100), next: l[100] ? l[100].at : null });
+    }
+    return r.abort();
+  });
+  return { ctx, page, errors, gets };
+}
+const lines = (page) => page.$$eval('#recList li', (els) => els.map((e) => [...e.children].map((c) => (c.querySelector('span:last-child') || c).textContent.trim()).join('|')));
+const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ path: path.join(process.env.SHOT, n + '.png') }); };
+
+(async () => {
+  const browser = await chromium.launch(); const out = [];
+  const rec = (n, ok, d) => out.push([n, ok, d]);
+
+  { const { ctx, page, errors } = await setup(browser);
+    await page.goto(base + 'record'); await page.waitForSelector('#recList li');
+    const all = await lines(page), day = await page.textContent('#recList h2');
+    await shot(page, 'admin-record');
+    rec('R1 전체 기록: 최신순으로 시각·사람·서비스·쓴 시간, 이름은 글자로만',
+      day === '어제' && all.length === 3 && all[0] === '14:00|David|Memo|25분' && all[1] === '13:00|David|World|<1분' && all[2] === `00:00|${P.k.name}|Studio · Design|1시간 20분` && !(await page.evaluate(() => window.__x)) && !errors.length, { day, all, errors });
+    await page.click('#recList button[data-u="david"]'); await page.waitForSelector('#v-record.one #recList li');
+    const one = await lines(page), who = await page.textContent('#recWho');
+    await shot(page, 'admin-record-one');
+    rec('R2 사람을 누르면 그 사람 기록만(주소에 남음)', page.url() === base + 'record?u=david' && one.join() === '14:00|Memo|25분,13:00|World|<1분' && who.includes('David') && who.includes('d@x.com'), { one, who, url: page.url() });
+    await page.goBack(); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 3);
+    await page.click('#recList button[data-u="kevin"]'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 1);
+    await page.click('#recAll'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 3);
+    rec('R3 뒤로 가기·전체 버튼 → 다시 모두의 기록', page.url() === base + 'record' && await page.isHidden('#recWho') && !errors.length, { url: page.url(), errors });
+    await page.click('nav.tabs a[data-v="manage"]'); await page.click('#rows button[data-rec="david"]'); await page.waitForSelector('#v-record.one #recList li');
+    rec('R4 Manage 에서 이름을 눌러도 그 사람 기록', page.url() === base + 'record?u=david' && (await lines(page)).length === 2, { url: page.url() });
+    await ctx.close(); }
+
+  { const rows = Array.from({ length: 130 }, (_, i) => ({ ...P.d, id: 'r' + i, svc: 'memo', at: at(20) - i * 1200000, last: at(20) - i * 1200000 }));
+    const { ctx, page, gets } = await setup(browser, { rows, size: { viewport: { width: 375, height: 700 } } });
+    await page.goto(base + 'record'); await page.waitForSelector('#recMore:visible'); const a = (await lines(page)).length;
+    await shot(page, 'admin-record-phone');
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    await page.click('#recMore'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 130);
+    rec('R5 더 보기로 옛 기록이 이어지고, 휴대폰에서 옆으로 넘치지 않는다', a === 100 && await page.isHidden('#recMore') && wide === 375 && gets.length === 2, { a, wide, gets });
+    await ctx.close(); }
+
+  { const { ctx, page } = await setup(browser, { rows: [] });
+    await page.goto(base + 'record'); await page.waitForSelector('.rec-none');
+    rec('R6 기록이 없으면 빈 안내', (await page.textContent('.rec-none')) === '아직 기록이 없어요'); await ctx.close();
+    const b = await setup(browser, { user: { ...ADMIN, admin: false } });
+    await b.page.goto(base + 'record'); await b.page.waitForSelector('#state b');
+    rec('R7 관리자가 아니면 기록을 부르지도 않는다', (await b.page.textContent('#state')).includes('관리자만') && !b.gets.length && await b.page.isHidden('#main'), b.gets); await b.ctx.close(); }
+
+  // 서비스 쪽: 진짜 도메인 이름으로 빈 페이지를 띄우고 client.js 만 쓴다
+  const visit = async (url, session) => {
+    const ctx = await browser.newContext(), page = await ctx.newPage(), sent = [], errors = [];
+    let status = 200;
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.clock.install();
+    await ctx.route('**/*', (r) => {
+      const q = r.request(), u = new URL(q.url());
+      const h = { 'access-control-allow-origin': new URL(url).origin, 'access-control-allow-credentials': 'true', 'content-type': 'application/json' };
+      if (u.hostname !== 'auth.eunupark.com' || new URL(url).hostname === 'auth.eunupark.com' && u.pathname === '/login') return r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>x</h1>' });
+      if (u.pathname === '/client.js') return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'text/javascript' }, body: CLIENT });
+      if (u.pathname === '/api/record') { sent.push(q.method() + ' ' + u.searchParams.get('p')); return r.fulfill({ status, headers: h, body: '{}' }); }
+      return r.fulfill({ status: 200, headers: h, body: JSON.stringify(session) });
+    });
+    await page.goto(url);
+    const check = () => page.evaluate(async () => { const c = await import('https://auth.eunupark.com/client.js'); await c.fetchSession(); await c.fetchSession(); });
+    await check(); await page.waitForTimeout(150);
+    return { ctx, page, sent, errors, check, setStatus: (s) => { status = s; } };
+  };
+  const signedIn = { user: { uid: 'david', name: 'David', email: 'd@x.com', prefs: {} }, customToken: 'CT' };
+  const hide = (page, v) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+
+  { const v = await visit('https://studio.eunupark.com/design/', signedIn);
+    const count = async () => { await v.page.waitForTimeout(150); return v.sent.length; }; // 요청이 닿을 때까지
+    const first = v.sent.slice();
+    await v.page.clock.runFor(5 * 60000 + 100); const five = await count();
+    await v.page.clock.runFor(60000); await hide(v.page, 'hidden'); const left = await count();
+    await v.page.clock.runFor(20 * 60000); const away = await count();
+    await hide(v.page, 'visible'); const back = await count();
+    rec('C1 로그인한 사람이 서비스를 열면 한 번, 보는 동안 5분마다, 떠날 때·돌아올 때 알리고 숨긴 동안은 조용하다',
+      first.join() === 'POST /design/' && five === 2 && left === 3 && away === 3 && back === 4 && !v.errors.length, { first, five, left, away, back, errors: v.errors });
+    v.setStatus(401); await v.page.clock.runFor(5 * 60000); await v.page.waitForTimeout(100); const n = v.sent.length;
+    await v.page.clock.runFor(30 * 60000);
+    rec('C2 세션이 끝났다는 답(401)을 받으면 멈춘다', n === 5 && v.sent.length === 5, { n, end: v.sent.length }); await v.ctx.close(); }
+
+  { const n = [];
+    for (const [u, s] of [['https://world.eunupark.com/', { user: null }], ['https://eunupark.com/', signedIn], ['https://admin.eunupark.com/record', signedIn], ['https://auth.eunupark.com/login', signedIn]]) { const v = await visit(u, s); n.push(v.sent.length); await v.ctx.close(); }
+    rec('C3 로그인 안 한 사람, 메인·관리자·로그인 화면은 기록하지 않는다', n.join() === '0,0,0,0', n); }
+
+  await browser.close();
+  for (const [n, ok, d] of out) console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok ? '' : ' ' + JSON.stringify(d)));
+  process.exit(out.every((o) => o[1]) ? 0 : 1);
+})();

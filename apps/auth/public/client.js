@@ -23,10 +23,41 @@ export async function fetchSession(authOrigin = AUTH_ORIGIN) {
     // 공통 프로필 메뉴(Admin·Settings)가 읽는다
     if (typeof window !== 'undefined') window.__waeUser = s && s.user ? s.user : null
     if (s && s.user) syncPrefs(s.user.prefs || {}, authOrigin)
+    if (s && s.user) startRecord(authOrigin); else stopRecord()
     return s
   } catch {
     return { user: null, error: true }
   }
+}
+
+// ───────────── 이용 기록(관리자 화면의 Record) ─────────────
+// 로그인한 사람이 서비스를 열 때, 보고 있는 동안 5분마다, 화면을 떠날 때 한 번씩 알린다.
+// 누구인지·어느 서비스인지는 서버가 쿠키와 Origin 으로 정한다(apps/auth/lib/record.js). 실패해도 서비스에는 영향이 없다.
+const REC_EVERY = 5 * 60 * 1000
+const REC_MIN = 30 * 1000
+let recTimer = null, recLast = 0, recOrigin = ''
+
+function sendRecord() {
+  if (!recTimer || Date.now() - recLast < REC_MIN) return
+  recLast = Date.now()
+  // 본문·헤더 없는 요청이라 사전 요청(preflight) 없이 나가고, keepalive 라 페이지를 떠나도 끝까지 간다
+  fetch(`${recOrigin}/api/record?p=${encodeURIComponent(location.pathname.slice(0, 100))}`, { method: 'POST', credentials: 'include', keepalive: true })
+    .then((r) => { if (r.status === 401) stopRecord() }).catch(() => {})
+}
+const recVisible = () => { if (document.visibilityState === 'visible') sendRecord() }
+
+function startRecord(authOrigin) {
+  if (recTimer || typeof document === 'undefined') return
+  if (!/^(?!auth\.|admin\.)[a-z0-9-]+\.eunupark\.com$/.test(location.hostname)) return
+  recOrigin = authOrigin
+  recTimer = setInterval(recVisible, REC_EVERY)
+  document.addEventListener('visibilitychange', sendRecord) // 떠날 때와 돌아올 때
+  recVisible()
+}
+function stopRecord() {
+  if (!recTimer) return
+  clearInterval(recTimer); recTimer = null; recLast = 0
+  document.removeEventListener('visibilitychange', sendRecord)
 }
 
 // ───────────── 공통 설정(언어) ─────────────
@@ -124,6 +155,7 @@ export function goLogin(returnTo = location.href, authOrigin = AUTH_ORIGIN) {
 
 /** 쿠키 삭제. everywhere=true 면 모든 기기의 세션을 끊는다. */
 export async function logout({ everywhere = false, authOrigin = AUTH_ORIGIN } = {}) {
+  stopRecord()
   await fetch(`${authOrigin}/api/logout`, {
     method: 'POST',
     credentials: 'include',

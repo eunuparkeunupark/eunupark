@@ -82,3 +82,26 @@ nav.sub button.on { background: #111; color: #fff; }
 #wsite { margin-right: 10px; } /* World: EP World / Light World 전환 */
 .tbl td.txt { white-space: pre-wrap; word-break: break-word; min-width: 240px; max-width: 640px; }
 .tbl td.dim { color: #999; }
+
+/* Record: 날짜마다 흰 카드, 한 줄 = 시각 · 사람 · 서비스 · 쓴 시간 */
+.rec { max-width: 760px; }
+.rec-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.rec-who b { font-size: 16px; }
+.rec-who span:last-child { color: var(--w-text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+.rec h2 { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--w-text-3); }
+.rec ol { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--w-border); box-shadow: var(--w-soft-1); border-radius: 14px; overflow: hidden; }
+.rec li { display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 104px; align-items: center; gap: 12px; min-height: 46px; padding: 6px 16px; }
+.rec.one li { grid-template-columns: 48px minmax(0, 1fr) 104px; }
+.rec li + li { border-top: 1px solid #f0f0f0; }
+.rec time { color: var(--w-text-3); font-variant-numeric: tabular-nums; }
+.rec li .who { min-width: 0; border: 0; background: none; padding: 4px 0; font: 600 14px var(--w-font); color: inherit; cursor: pointer; text-align: left; }
+.rec li .who span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec li .who:hover span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.rec .app { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec .len { text-align: right; color: var(--w-text-3); font-size: 13px; white-space: nowrap; }
+.rec .len i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #2fb36b; }
+.rec-none { padding: 48px 0; text-align: center; color: var(--w-text-3); }
+.rec-more { display: flex; justify-content: center; margin-top: 16px; }
+@media (max-width: 560px) { .rec li { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1fr) 88px; gap: 8px; padding: 6px 12px; } }
+.tbl button.who { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.tbl button.who:hover { text-decoration: underline; text-underline-offset: 3px; }

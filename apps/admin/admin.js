@@ -1,4 +1,4 @@
-// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World: 현재 온라인 · 접속 기록 · 채팅 기록).
+// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Record(누가 언제 어느 서비스를 썼는지) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World: 현재 온라인 · 접속 기록 · 채팅 기록).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
@@ -35,16 +35,18 @@ async function boot() {
 
 // ---- 화면 전환 (Manage / Plan)
 function route() {
-  const v = /^\/plan/.test(location.pathname) ? 'plan' : /^\/world/.test(location.pathname) ? 'world' : 'manage';
-  if (!/^\/(manage|plan|world)/.test(location.pathname)) history.replaceState(null, '', '/manage');
+  const v = (/^\/(plan|world|record)/.exec(location.pathname) || [])[1] || 'manage';
+  if (!/^\/(manage|plan|world|record)/.test(location.pathname)) history.replaceState(null, '', '/manage');
   document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
   $('v-world').hidden = v !== 'world';
+  $('v-record').hidden = v !== 'record';
   if (v !== 'world') stopOnline();
   document.body.classList.toggle('plan-on', v === 'plan');
   if (v === 'manage') loadMembers();
   else if (v === 'world') showW(wTab);
+  else if (v === 'record') loadRecords();
   else openPlan();
 }
 function start() {
@@ -85,17 +87,17 @@ function statusCell(m) {
   if (m.status === 'suspended') return `<span class="badge sus" title="${esc(m.reason)}">정지</span><span class="until">${esc(fmt(new Date(m.until).toISOString(), true))}까지</span>`;
   return '<span class="badge ok">정상</span>';
 }
+const face = (m) => m.picture ? `<img class="av" src="${esc(m.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av t">${esc((m.name || m.email || '?').trim().charAt(0).toUpperCase())}</span>`;
 function renderRows() {
   const list = rows.filter(match);
   $('count').textContent = filter ? `${list.length} / ${rows.length}명` : `${rows.length}명`;
   const meUid = session && session.user.uid;
   $('rows').innerHTML = list.map((m, i) => {
-    const av = m.picture ? `<img class="av" src="${esc(m.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="av t">${esc((m.name || m.email || '?').trim().charAt(0).toUpperCase())}</span>`;
     const self = m.uid === meUid;
     const acts = self ? '<span class="me">나</span>' : (m.status
       ? `<button data-a="clear" data-u="${esc(m.uid)}">해제</button>`
       : `<button data-a="suspend" data-u="${esc(m.uid)}">정지</button><button class="danger" data-a="ban" data-u="${esc(m.uid)}">밴</button>`);
-    return `<tr><td class="num">${list.length - i}</td><td><span class="who">${av}${esc(m.name || '')}</span></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
+    return `<tr><td class="num">${list.length - i}</td><td><button class="who" type="button" data-rec="${esc(m.uid)}" title="Record">${face(m)}${esc(m.name || '')}</button></td><td>${esc(m.email || '')}</td><td>${esc(fmt(m.createdAt))}</td><td>${esc(fmt(m.lastLoginAt, true))}</td><td class="num">${m.loginCount || ''}</td><td class="svc">${esc([...new Set((m.services || []).map(short))].join(', '))}</td><td>${statusCell(m)}</td><td><div class="acts">${acts}</div></td></tr>`;
   }).join('');
 }
 $('q').addEventListener('input', (e) => { filter = e.target.value.trim(); renderRows(); });
@@ -114,6 +116,7 @@ $('csv').addEventListener('click', () => {
 const dlg = $('dlg');
 let pending = null;
 $('rows').addEventListener('click', (e) => {
+  const who = e.target.closest('button[data-rec]'); if (who) return openRecord(who.dataset.rec);
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const m = rows.find((x) => x.uid === b.dataset.u); if (!m) return;
   const a = b.dataset.a;
@@ -149,6 +152,61 @@ async function apply(body) {
     return true;
   } catch { alert('인증 서버에 연결할 수 없어요.'); return false; }
 }
+
+// ================= Record =================
+// 서비스 이용 기록(auth 서버의 GET /api/record, 관리자만). /record = 모두, /record?u=<uid> = 그 사람만. 최신순, 100줄씩.
+const REC_NAMES = { whyhot: 'WhyHot', tbh: 'TBH', 'world/light': 'World 2D' };
+const appName = (svc) => REC_NAMES[svc] || String(svc).split('/').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' · ');
+let recs = [], recNext = null, recUid = '', recSeq = 0;
+function openRecord(uid) { history.pushState(null, '', uid ? '/record?u=' + encodeURIComponent(uid) : '/record'); route(); scrollTo(0, 0); }
+async function loadRecords(more = false) {
+  const seq = ++recSeq, u = new URLSearchParams(location.search).get('u') || '';
+  if (!more) { if (u !== recUid) { recs = []; $('recList').innerHTML = ''; } recUid = u; recNext = null; $('recMore').hidden = true; }
+  $('v-record').classList.toggle('one', !!u);
+  $('recAll').hidden = !u;
+  const q = new URLSearchParams();
+  if (u) q.set('uid', u);
+  if (more) q.set('before', recNext);
+  $('recMsg').hidden = true; $('recMore').disabled = true;
+  let data = null;
+  try {
+    const res = await fetch(`${AUTH}/api/record?${q}`, { credentials: 'include', cache: 'no-store' });
+    if (res.ok) data = await res.json();
+  } catch {}
+  if (seq !== recSeq) return; // 그 사이 다른 사람을 눌렀다
+  $('recMore').disabled = false;
+  if (!data) { $('recMsg').hidden = false; $('recMsg').textContent = '기록을 불러오지 못했어요.'; return; }
+  recs = more ? recs.concat(data.records) : data.records;
+  recNext = data.next;
+  renderRecords();
+}
+function dayName(ms) {
+  const d = new Date(ms), t = new Date(); t.setHours(0, 0, 0, 0);
+  const y = new Date(t); y.setDate(y.getDate() - 1);
+  return d >= t ? '오늘' : d >= y ? '어제' : d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+}
+function renderRecords() {
+  const now = Date.now(), days = [];
+  for (const r of recs) {
+    const k = dayName(r.at);
+    if (!days.length || days[days.length - 1].k !== k) days.push({ k, rows: [] });
+    days[days.length - 1].rows.push(r);
+  }
+  const p = recUid && (recs[0] || rows.find((m) => m.uid === recUid));
+  $('recWho').hidden = !p;
+  if (p) $('recWho').innerHTML = `${face(p)}<b>${esc(p.name || p.email || p.uid)}</b><span>${esc(p.name ? p.email || '' : '')}</span>`;
+  $('recList').innerHTML = days.map((d) => `<h2>${esc(d.k)}</h2><ol>${d.rows.map((r) => {
+    const t = new Date(r.at);
+    const who = recUid ? '' : `<button class="who" type="button" data-u="${esc(r.uid)}">${face(r)}<span>${esc(r.name || r.email || r.uid)}</span></button>`;
+    // 보고 있는 동안 5분마다 알려 오므로, 마지막 소식이 6분 안이면 쓰는 중으로 본다
+    return `<li><time datetime="${t.toISOString()}">${pad(t.getHours())}:${pad(t.getMinutes())}</time>${who}<span class="app">${esc(appName(r.svc))}</span><span class="len">${now - r.last < 6 * 60000 ? '<i title="최근 6분 안에 사용"></i>' : ''}${esc(dur(Math.max(0, r.last - r.at)))}</span></li>`;
+  }).join('')}</ol>`).join('') || '<div class="rec-none">아직 기록이 없어요</div>';
+  $('recMore').hidden = !recNext;
+}
+$('recList').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (b) openRecord(b.dataset.u); });
+$('recAll').addEventListener('click', () => openRecord(''));
+$('recReload').addEventListener('click', () => loadRecords());
+$('recMore').addEventListener('click', () => loadRecords(true));
 
 // ================= Plan =================
 // 편집기(plan/)는 iframe. 상태는 Firestore wae_plan/main 에 저장한다(관리자만 읽고 쓰는 규칙).

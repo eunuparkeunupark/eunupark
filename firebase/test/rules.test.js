@@ -308,6 +308,15 @@ test('wae_members: 클라이언트는 본인 문서도 읽기·쓰기·목록 �
   await assertFails(getDoc(doc(anon(), 'wae_members/u1')))
 })
 
+test('wae_records: 이용 기록은 서버 전용(본인·관리자 이메일도 직접은 못 읽고 못 씀)', async () => {
+  await seed((db) => setDoc(doc(db, 'wae_records/u1_1'), { uid: 'u1', svc: 'memo', at: 1, last: 1 }))
+  for (const db of [user('u1'), ssoUser('u1', OWNER), anon()]) {
+    await assertFails(getDoc(doc(db, 'wae_records/u1_1')))
+    await assertFails(getDocs(collection(db, 'wae_records')))
+    await assertFails(setDoc(doc(db, 'wae_records/u1_2'), { uid: 'u1', svc: 'memo', at: 2, last: 2 }))
+  }
+})
+
 /* ───────────── whydiary ───────────── */
 const diaryEntry = (extra = {}) => ({
   uid: 'author', seq: 1, date: '2026-11-24', title: 't', mood: 3, thumbs: [], body: 'long text',
