@@ -52,6 +52,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .ed-body{flex:1;min-height:0;display:grid;grid-template-columns:clamp(270px,18.2vw,350px) minmax(0,1fr) clamp(270px,18.2vw,350px)}
 /* 아무것도 안 고르면 오른쪽 패널을 닫고 도면을 넓게 */
 @media (min-width:821px){body:not(.has-sel) .ed-body{grid-template-columns:clamp(270px,18.2vw,350px) minmax(0,1fr) 0}body:not(.has-sel) #right{display:none}}
+/* 둘러보기: 목록도 닫고 화면 전체를 도면에 */
+body.looking #left{display:none}body.looking:not(.has-sel) .ed-body{grid-template-columns:minmax(0,1fr)}
 .plan-info{margin-left:auto;padding:0 10px;font-size:13px;color:#50545c;white-space:nowrap;font-variant-numeric:tabular-nums}
 .menu button.ck{padding-left:8px}.menu .ckm{width:18px;font-style:normal;text-align:center;color:var(--blue);font-weight:700}
 .menu button:disabled{opacity:.4}
@@ -227,7 +229,9 @@ dialog h3{margin:0 0 14px;font-size:18px}
       <button class="tb" id="bUpload" title="Upload: recreate a floor plan image with AI, trace over an image, or open a plan file" aria-label="Upload" data-pop="1"><span class="caret"></span></button>
       <button class="tb" id="bZoom" title="Zoom" aria-label="Zoom" data-pop="1"><span class="zl" id="zoomLbl">100%</span><span class="caret"></span></button>
       <button class="tb" id="bView" title="View: grid, measurements, units, trace image" aria-label="View" data-pop="1"><span class="caret"></span></button>
+      <button class="tb" id="bBg" aria-label="Image under the plan" hidden></button>
       <span class="sep"></span>
+      <button class="tb tool" data-tool="look" title="Look around (H): drag to move, nothing gets selected or changed" aria-label="Look around"></button>
       <button class="tb tool" data-tool="room" title="Room (R)" aria-label="Room"></button>
       <button class="tb tool" data-tool="wall" title="Wall (W)" aria-label="Wall"></button>
       <button class="tb tool" data-tool="door" title="Doors &amp; windows (D)" aria-label="Doors and windows"></button>
@@ -262,6 +266,8 @@ dialog h3{margin:0 0 14px;font-size:18px}
 <dialog id="dlgKeys">
   <h3>Shortcuts</h3>
   <div class="keys">
+    <kbd>H</kbd><span>Look around: drag to move, nothing gets selected</span>
+    <kbd>I</kbd><span>Show or hide the image under the plan</span>
     <kbd>R</kbd><span>Room tool · with furniture selected: rotate 90°</span>
     <kbd>W</kbd><span>Wall tool</span>
     <kbd>M</kbd><span>Measure</span>
@@ -287,11 +293,10 @@ dialog h3{margin:0 0 14px;font-size:18px}
 </dialog>
 <dialog id="dlgAI" class="dlg-ai">
   <h3>Recreate from image</h3>
-  <p class="sub">Upload a floor plan, a sketch or a photo of a room. AI finds the walls, doors, windows, furniture and finishes, checks them against the image and builds the house. This replaces the current plan (Ctrl+Z brings it back).</p>
+  <p class="sub">Upload a floor plan, a sketch or a photo of a room. AI finds the walls, doors, windows, furniture and finishes, measures them against the image and builds the house. Writing on the plan is only used for names and sizes. This replaces the current plan (Ctrl+Z brings it back).</p>
   <button class="ai-prev" id="aiPrev" type="button"></button>
   <div class="ai-row"><label for="aiWidth">Width of the whole plan <small>(optional, helps the scale)</small></label><div class="ai-in"><input id="aiWidth" inputmode="decimal" placeholder="e.g. 12"><span id="aiWidthU">m</span></div></div>
   <label class="ai-ck"><input type="checkbox" id="aiFurnish" checked> Furnish rooms that are empty in the image</label>
-  <label class="ai-ck"><input type="checkbox" id="aiTrace" checked> Keep the image under the plan to check it</label>
   <p class="ai-msg" id="aiMsg" role="status"></p>
   <div class="dl-btns"><button class="w-btn" id="aiPick" type="button">Choose image</button><span style="flex:1"></span><button class="w-btn" data-close type="button">Cancel</button><button class="w-btn w-primary" id="aiGo" type="button">Recreate</button></div>
 </dialog>
