@@ -286,6 +286,32 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
       plain.ok && plain.writes <= 6 && plain.cam.got && plain.cam.pref === 'maintain-framerate' && plain.cam.fps >= 15 && plain.again.ice && plain.again.ok && shuffle.ok && shuffle.ms < 10000 && reject.ok && reject.ms < 10000 && lost.ok && !errors.length, { plain, shuffle, reject, lost, errors });
     rec('C14 캠 화질: 중계 연결도 400kbps·20fps 이상, 손실이 이어지면 프레임은 15fps 이상 지키며 내려가고 좋아지면 다시 올라옴',
       lossy.relay && lossy.fps >= 20 && lossy.down && lossy.fpsDown >= 15 && lossy.up, lossy); }
+  // 목소리: 보통은 마이크 트랙 그대로(다시 다듬으면 음질이 떨어졌음), 강하게만 RNNoise. 소리는 RED, 작은 칸 캠은 적게 보냄, 탭 소리 섞기가 끝나면 다시 마이크 그대로
+  { const ctx = await browser.newContext({ permissions: ['microphone', 'camera'] }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester'); await ready(page);
+    const v = await page.evaluate(async () => {
+      const { createCall } = await import('/js/call.js'), rows = new Map(), subs = {}, mem = new Set(), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+      const until = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (f()) return true; await wait(50); } return false; };
+      const mk = (uid) => { const c = createCall({ rid: 'x', nr: 1, store: { me: { uid }, async setCall(r, st) { if (st) rows.set(uid, { id: uid, ...st, ts: Date.now() }); else rows.delete(uid); for (const f of mem) f([...rows.values()]); },
+        signals(r, cb) { subs[uid] = cb; return () => {}; }, async dropSignal() {}, async sendSignal(r, to, d) { const j = JSON.stringify(d); setTimeout(() => subs[to] && subs[to]({ id: Math.random() + '', from: uid, to, data: j }), 5); } } }); mem.add((r) => c.setMembers(r.map((x) => ({ ...x })))); return c; };
+      const A = mk('a'), B = mk('b'); await A.join(); await B.join(); const ok = await until(() => A.ready('b') && B.ready('a'), 15000);
+      const p = A.peers.get('b'), tr = () => p.audioSender.track, red = (c, u) => /red$/i.test(c.peers.get(u).audioSender.getParameters().codecs[0]?.mimeType || '');
+      await wait(600); const mic = tr(), normal = { ...A.voice }, s1 = [red(A, 'b'), red(B, 'a')];
+      A.toggleMic(); const muted = tr().enabled; A.toggleMic();
+      // 탭 소리(Plus): 가짜 화면 + 소리
+      A.setHq(true); const ac = new AudioContext(), o = ac.createOscillator(), dst = ac.createMediaStreamDestination(); o.connect(dst); o.start(); const cv = document.createElement('canvas'); cv.getContext('2d');
+      navigator.mediaDevices.getDisplayMedia = async () => new MediaStream([...cv.captureStream(5).getTracks(), ...dst.stream.getTracks()]);
+      await A.startScreen(); await wait(100); const mixed = tr() !== mic && tr().readyState === 'live'; A.stopScreen(); await wait(100); const back = tr() === mic && mic.readyState === 'live' && mic.enabled;
+      const rate = p.audioSender.getParameters().encodings[0].maxBitrate;
+      // 캠: 상대가 360px 로 보면 600kbps 까지만
+      await A.toggleCam(); await until(() => B.peers.get('a')?.video, 3000); const el = document.createElement('video'); el.muted = true; el.style.cssText = 'position:fixed;left:0;top:0;width:350px;height:350px'; document.body.append(el); el.srcObject = B.peers.get('a').video;
+      const small = await until(() => p.videoSender.getParameters().encodings[0].maxBitrate === 600000, 5000);
+      await A.setNr(2); const strong = { ...A.voice }; await wait(200); const swapped = tr() !== mic && tr().readyState === 'live'; await A.setNr(0); const off = { ...A.voice };
+      A.destroy(); B.destroy(); return { ok, normal, s1, muted, mixed, back, rate, small, strong, swapped, off };
+    });
+    rec('C38 목소리: 보통·끄기는 마이크 트랙 그대로, 강하게만 RNNoise + 게이트, 소리 RED(손실에 강함), 음소거, 탭 소리 섞고 끝나면 마이크로 돌아옴, 작은 칸 캠은 600kbps 까지만',
+      v.ok && v.normal.direct && !v.normal.rn && v.s1.every(Boolean) && v.muted === false && v.mixed && v.back && v.rate === 96000 && v.small && !v.strong.direct && v.strong.rn && v.strong.gate && v.swapped && v.off.direct && !errors.length, { v, errors });
+    await ctx.close(); }
   // 캠 필터: MediaPipe CDN 을 막아(모델 없음) 영상이 멈추지 않는지 + 머리 자세 계산·떨림 거르기·선글라스 모델·셰이더
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
     await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
