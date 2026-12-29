@@ -288,9 +288,10 @@ body.themed .top{border-radius:0 0 22px 22px;margin-bottom:8px}body.themed .tabs
 .bl-opt.maj{border-color:#2f9e44;box-shadow:0 0 0 2px #2f9e44}.bl-opt.maj .bl-bar{background:#e3f4e6}
 .bl-pct{position:relative;z-index:1;font-size:clamp(28px,5vw,44px);font-weight:900;color:#16181d}.bl-opt.maj .bl-pct{color:#2f9e44}
 .bl-who{position:relative;z-index:1;font-size:13px;color:#666;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bl-foot{display:flex;justify-content:center}
+.bl-foot{position:relative;display:flex;justify-content:center;gap:8px}.bl-foot .tb-btn{margin:0}.bl-foot .dr-n{position:absolute;left:6px;top:50%;transform:translateY(-50%)}.bl-end{padding:clamp(28px,8vh,70px) 10px;text-align:center;font-size:clamp(22px,4vw,32px);font-weight:800}
 .bl-tag{display:inline-block;max-width:100%;padding:4px 10px;border-radius:12px;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;border:2px solid #16181d;color:#16181d}
 @media (max-width:560px){.g-panel.bl-panel{padding:10px 10px 12px}.bl-row{flex-direction:column}.bl-vs{font-size:14px}.bl-opt{min-height:clamp(96px,15vh,150px);padding:12px}}
+@media (max-width:560px) and (max-height:740px){.bl-row{flex-direction:row;gap:6px}.bl-opt{min-height:150px;padding:10px 8px}.bl-opt b{font-size:17px}}
 /* 초성퀴즈(js/games/chosung.js) */
 .g-panel.cs-panel{width:min(100%,640px);padding:14px 16px 16px;display:flex;flex-direction:column;gap:14px}
 .cs-q{display:flex;flex-direction:column;align-items:center;gap:10px;padding:clamp(14px,4vh,40px) 8px;border-radius:20px;background:#fff;border:1px solid var(--line);box-shadow:var(--w-soft-1)}

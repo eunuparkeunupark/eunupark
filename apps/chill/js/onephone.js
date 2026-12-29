@@ -253,16 +253,16 @@ function chosungQuiz(R) {
   });
 }
 
-// ── 밸런스 게임: 폰을 돌리며 몰래 하나씩 고르고, 다 고르면 비율 공개 ──
+// ── 밸런스 게임: 폰을 돌리며 몰래 하나씩 고르고, 다 고르면 비율 공개(시간 제한·점수 없음, 질문이 다 떨어질 때까지) ──
 function balance(R) {
   R.setup({ min: 2, max: 12, def: 4, named: false }, () => {
-    const qs = shuffle(QUESTIONS).slice(0, 10);
+    const qs = shuffle(QUESTIONS);
     const ask = (q) => {
       if (q >= qs.length) { R.show(`<div class="lr-panel op-mid"><b class="op-big">끝!</b></div>${END(R)}`, endOn(R)); return; }
       const v = [0, 0], side = (k, rev) => { const p = Math.round((v[k] / R.n) * 100); return rev ? `<div class="bl-opt rev${v[k] > v[1 - k] ? ' maj' : ''}"><b>${esc(qs[q][k])}</b><span class="bl-pct">${p}%</span><i class="bl-bar" style="--p:${p}%"></i></div>` : `<button class="bl-opt" data-a="pick" data-v="${k}"><b>${esc(qs[q][k])}</b></button>`; };
       const draw = () => {
         const n = v[0] + v[1], rev = n >= R.n;
-        R.show(`<div class="op-bar"><b>${q + 1}/${qs.length}</b><b>${rev ? '' : `${n + 1}번째 사람`}</b></div><div class="lr-panel op-bal"><div class="bl-row">${side(0, rev)}<span class="bl-vs">VS</span>${side(1, rev)}</div></div>${rev ? acts(btn('다음', 'ok')) : '<p class="op-note">몰래 고르고 옆 사람에게 넘기세요</p>'}`, {
+        R.show(`<div class="op-bar"><b>${q + 1}</b><b>${rev ? '' : `${n + 1}번째 사람`}</b></div><div class="lr-panel op-bal"><div class="bl-row">${side(0, rev)}<span class="bl-vs">VS</span>${side(1, rev)}</div></div>${rev ? acts(btn('다음 질문', 'ok')) : '<p class="op-note">몰래 고르고 옆 사람에게 넘기세요</p>'}`, {
           pick: (k) => { v[+k]++; sound.slap(); if (v[0] + v[1] < R.n) { const el = R.box.querySelector('.op-bal'); el.classList.add('wait'); el.inert = true; R.later(700, draw); } else draw(); }, ok: () => ask(q + 1),
         });
       };

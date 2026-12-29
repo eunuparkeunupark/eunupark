@@ -1,112 +1,106 @@
-// 밸런스 게임(2~10명): 둘 중 하나를 고르는 질문 10개. 한 질문 20초 동안 각자 A·B 를 고르고(누가 골랐는지만 보이고 뭘 골랐는지는 공개 때까지 숨김),
-// 모두 고르거나 시간이 다 되면 공개(8초): 양쪽 비율 막대 + 고른 사람 이름. 많이 고른 쪽(다수)을 고른 사람이 1점, 반반이면 아무도 없음.
-// 공개 중 아무나 Next 로 넘김. 통화로 서로 왜 골랐는지 얘기하는 게 재미. 질문은 직접 쓴 것(QUESTIONS).
-const T = { vote: 20000, reveal: 8000 };
-const ROUNDS = 10;
+// 밸런스 게임(2~10명): 둘 중 하나를 고르고 통화로 왜 골랐는지 떠드는 게임. 시간 제한·점수·승패가 없다(사용자가 정함: 친구들과 편하게 얘기하는 용도).
+// 모두 고르면(또는 누가 '결과 보기'를 누르면) 공개: 양쪽 비율 막대 + 고른 사람 이름. 아무나 '다음 질문'을 누를 때까지 그대로 있다.
+// 고르는 동안은 누가 골랐는지만 보이고 뭘 골랐는지는 공개 때까지 숨김(바꿀 수 있음), 마음에 안 들면 '다른 질문'.
+// 질문은 직접 쓴 것(QUESTIONS, 폰 하나 판 onephone.js 도 같이 씀): 바로 답하기 어렵고 서로 우길 수 있는 웃긴 것만. 짜장/짬뽕 같은 뻔한 취향 질문은 넣지 말 것.
 export const QUESTIONS = [
-  ['평생 여름', '평생 겨울'], ['평생 라면 금지', '평생 치킨 금지'], ['투명 인간 되기', '하늘 날기'], ['과거로 가기', '미래로 가기'],
-  ['10억 받고 무인도 1년', '그냥 지금처럼 살기'], ['모든 언어 하기', '모든 악기 연주하기'], ['평생 휴대폰 없이', '평생 친구 없이'],
-  ['아침형 인간', '저녁형 인간'], ['짜장면', '짬뽕'], ['부먹', '찍먹'], ['민트초코 좋아', '민트초코 싫어'], ['물냉면', '비빔냉면'],
-  ['산', '바다'], ['고양이', '강아지'], ['혼자 여행', '친구랑 여행'], ['영화관', '집에서 넷플릭스'], ['떡볶이 평생 무료', '치킨 평생 무료'],
-  ['잠 안 자도 되는 몸', '안 먹어도 되는 몸'], ['말이 너무 많은 친구', '말이 하나도 없는 친구'], ['답장 1분 만에', '답장 하루 뒤에'],
-  ['좋아하는 일 + 적은 월급', '싫어하는 일 + 많은 월급'], ['매일 1시간 일찍 일어나기', '매일 1시간 늦게 자기'], ['깻잎 떼 줘도 됨', '깻잎 떼 주면 안 됨'],
-  ['여름에 히터 없는 방', '겨울에 에어컨 없는 방'], ['평생 엘리베이터 금지', '평생 에스컬레이터 금지'], ['생각이 다 들리는 능력', '미래가 10초 보이는 능력'],
-  ['유명하지만 가난', '무명이지만 부자'], ['기억력 두 배', '체력 두 배'], ['첫 만남에 반말', '1년 지나도 존댓말'], ['새벽 4시 기상', '새벽 4시 취침'],
-  ['노래방 100점', '춤 실력 만렙'], ['비 오는 날 집콕', '맑은 날 외출'], ['콜라', '사이다'], ['붕어빵 머리부터', '붕어빵 꼬리부터'],
-  ['탕수육 소스 부어서', '탕수육 소스 찍어서'], ['단톡방 알림 999+', '읽씹 당하기'], ['평생 같은 옷', '평생 같은 음식'],
-  ['카톡 프사 없음', '카톡 프사 매일 바뀜'], ['멀리 사는 절친', '가까이 사는 그냥 친구'], ['지금 기억 갖고 초등학생으로', '지금 그대로 살기'],
-  ['로또 1등 한 번', '평생 월 300 보장'], ['우주 여행', '심해 여행'], ['무서운 영화', '슬픈 영화'], ['고백하고 후회', '고백 안 하고 후회'],
-  ['피자 끝 빵 먹기', '피자 끝 빵 남기기'], ['게임 만렙', '공부 만렙'], ['일주일 내내 비', '일주일 내내 폭염'], ['순대 소금', '순대 쌈장'],
-  ['라면에 계란', '라면에 치즈'], ['10분 일찍 도착', '1분 늦게 도착'], ['모르는 사람과 엘리베이터 1시간', '아는 사람과 침묵 10분'],
-  ['평생 와이파이 없음', '평생 에어컨 없음'], ['좀비 세상 리더', '평화로운 세상 평범한 사람'], ['동물과 대화', '식물과 대화'],
-  ['비밀이 없는 친구', '비밀이 많은 친구'], ['한 달 동안 말 못 하기', '한 달 동안 못 듣기'], ['키 10cm 더', '수명 10년 더'],
+  // 극악
+  ['토마토맛 토', '토맛 토마토'], ['똥맛 카레', '카레맛 똥'], ['팔만대장경 다 읽기', '대장내시경 팔만 번 하기'], ['평생 양말 젖어 있기', '평생 팬티 끼어 있기'],
+  ['내 폰 알림음이 방귀 소리', '내 방귀 소리가 폰 알림음'], ['재채기할 때마다 방귀', '웃을 때마다 콧물'], ['머리카락이 전부 스파게티', '손가락이 전부 소시지'], ['평생 머리 못 감기', '평생 이 못 닦기'],
+  ['바퀴벌레가 말 걸기', '모기가 이름 부르기'], ['내 방에 바퀴 한 마리 (못 찾음)', '내 방에 귀신 하나 (착함)'], ['바퀴 1마리가 사람만 함', '손톱만 한 바퀴 1만 마리'], ['매일 레고 한 번 밟기', '매일 새끼발가락 한 번 찧기'],
+  ['평생 딸꾹질', '평생 재채기 나올랑 말랑'], ['민트초코 국밥', '김치찌개 빙수'], ['콜라에 밥 말아 먹기', '사이다에 라면 끓여 먹기'], ['얼굴에 배꼽', '배에 코'],
+  // 흑역사·폰
+  ['엄마한테 검색 기록 공개', '단톡방에 사진첩 공개'], ['내 속마음 전광판에 중계', '내 흑역사 유튜브 인기 1위'], ['뒷담을 당사자에게 전송', '고백을 가족 단톡에 전송'], ['전 애인 스토리에 실수로 하트', '짝사랑 3년 전 사진에 하트'],
+  ['지하철에서 이어폰 빠져 아이돌 직캠', '수업 중에 이어폰 빠져 내 노래 녹음'], ['선생님한테 "엄마"라고 부르기', '친구 엄마한테 "자기야"라고 부르기'], ['잠꼬대 생중계', '샤워할 때 노래 생중계'], ['새벽 감성 글 박제', '중2 때 셀카 박제'],
+  ['평생 숏폼 금지', '평생 배달 음식 금지'], ['폰 배터리 항상 3%', '와이파이 항상 한 칸'], ['카톡 1 평생 안 없어짐', '읽자마자 상대한테 알림 감'], ['AI 가 내 카톡 대신 답장', '엄마가 내 카톡 대신 답장'],
+  ['평생 셀카는 기본 카메라만', '평생 사진은 증명사진만'], ['스크린타임 하루 1시간', '친구들한테 스크린타임 공개'],
+  // 연애
+  ['애인이 내 친구 깻잎 떼어 주기', '애인이 내 친구 패딩 잠가 주기'], ['애인이 내 친구 새우 까 주기', '애인이 내 친구랑 우산 같이 쓰기'], ['전 애인이 내 절친이랑 사귐', '절친이 내 짝사랑이랑 사귐'], ['환승이별 당하기', '잠수이별 당하기'],
+  ['하루 연락 100번 하는 애인', '사흘에 한 번 연락하는 애인'], ['전 애인이랑 절친인 애인', '이성 친구 100명인 애인'], ['매일 싸우고 매일 화해', '절대 안 싸우는데 말도 안 함'], ['애인이 내 폰 매일 검사', '애인 폰에 비밀 폴더 있음'],
+  ['첫 데이트에 국밥집', '첫 데이트에 PC방'], ['MBTI 로 사람 거르는 애인', '사주로 사람 거르는 애인'], ['내 생일 까먹은 애인', '전 애인 생일 챙기는 애인'], ['전 애인 결혼식 축가 부르기', '내 결혼식에 전 애인이 축가'],
+  // 친구
+  ['약속마다 2시간 늦는 친구', '약속마다 1시간 전에 취소하는 친구'], ['돈 안 갚는 친구', '돈 갚으라고 매일 말하는 친구'], ['내 비밀 다 말하고 다니는 친구', '나한테만 비밀 숨기는 친구'], ['한 입만 하고 반 먹는 친구', '"나 배불러" 하고 다 뺏어 먹는 친구'],
+  ['여행 계획 분 단위로 짜는 친구', '공항에서 "우리 어디 가?" 하는 친구'], ['노래방에서 마이크 안 놓는 친구', '노래방에서 발라드만 10곡 부르는 친구'], ['내 옷 다 따라 사는 친구', '내 말투 다 따라 하는 친구'], ['T 100% 친구한테 고민 상담', 'F 100% 친구한테 팩트 체크'],
+  ['무인도에 제일 시끄러운 친구랑', '무인도에 혼자'], ['친구들이랑 평생 같이 살기', '친구들 평생 1년에 하루만 보기'],
+  // 돈·인생
+  ['월 200 받는 백수', '월 1000 받고 주 6일 야근'], ['지금 1억', '50% 확률로 100억'], ['10년 전으로 가서 코인 사기', '10년 뒤로 가서 로또 번호 보기'], ['100억 받고 평생 폰 없이', '그냥 지금처럼 살기'],
+  ['걸을 때마다 100원', '숨 참는 1초마다 500원'], ['외모 상위 1%', '통장 상위 1%'], ['얼굴 천재인데 말하면 깸', '평범한데 말하면 다 반함'], ['다 아는 연예인, 악플 100만', '아무도 모르는 부자'],
+  ['시험 전날 아무것도 안 했는데 50점', '한 달 밤새웠는데 60점'], ['평생 월요일만', '평생 일요일 밤만'], ['기억 갖고 초등학교 1학년으로', '지금 당장 50살 건물주'], ['좋아하는 연예인이랑 하루', '현금 1000만 원'],
+  // 초능력·상상
+  ['투명 인간인데 옷은 보임', '하늘을 나는데 걷는 속도'], ['순간이동인데 알몸으로 도착', '시간 정지인데 나도 같이 멈춤'], ['남의 속마음 다 들림 (끌 수 없음)', '내 속마음 다 들림 (하루 10분)'], ['좀비 세상에 첫날 감염', '좀비 세상에 나 혼자 생존'],
+  ['오리만 한 말 100마리와 싸우기', '말만 한 오리 1마리와 싸우기'], ['고릴라 1마리가 이긴다', '맨손 인간 100명이 이긴다'], ['동물이 나한테만 욕함', '동물이 나만 보면 도망감'], ['평생 BGM 이 따라다님', '평생 웃음 효과음이 따라다님'],
+  ['모든 문을 발로만 열기', '모든 대답을 노래로만 하기'], ['평생 존댓말만 쓰기', '평생 사극 말투만 쓰기'], ['키 3m', '키 1m'], ['하루가 48시간', '일주일에 주말이 4일'],
+  // 음식
+  ['평생 떡볶이 금지', '평생 치킨 금지'], ['평생 라면만 먹기', '평생 라면 못 먹기'], ['마라탕에 밥 비벼 먹기', '탕후루를 국에 찍어 먹기'], ['평생 얼죽아', '평생 뜨거운 커피만'],
+  ['치킨 다리 다 뺏기기', '피자 토핑 다 뺏기기'], ['김치 없는 라면', '단무지 없는 짜장면'],
 ];
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const isBot = (u) => String(u).startsWith('bot:');
 const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 
-function go(S, ph, ctx, ms) { S.ph = ph; S.t0 = ctx.now(); S.until = S.t0 + ms; }
 function next(S, ctx) {
-  S.n++;
-  if (S.n > S.total) { finish(S); return; }
   const Q = S.qs || QUESTIONS;
+  if (S.used.length >= Q.length) { S.ph = 'end'; S.over = { text: '질문을 다 봤어요' }; return; }
   let q; do q = Math.floor(ctx.rnd() * Q.length); while (S.used.includes(q));
-  S.used.push(q); S.q = q; S.votes = {}; S.round = `${S.id}:${S.n}`;
-  go(S, 'vote', ctx, T.vote);
+  S.n++; S.used.push(q); S.q = q; S.votes = {}; S.round = `${S.id}:${S.n}`; S.ph = 'vote';
 }
-function reveal(S, ctx) {
-  const a = Object.values(S.votes).filter((v) => v === 0).length, b = Object.values(S.votes).filter((v) => v === 1).length;
-  S.maj = a > b ? 0 : b > a ? 1 : -1;
-  if (S.maj >= 0) for (const [u, v] of Object.entries(S.votes)) if (v === S.maj) S.scores[u] = (S.scores[u] || 0) + 1;
-  go(S, 'reveal', ctx, T.reveal);
-}
-function finish(S) {
-  S.ph = 'end';
-  const top = Math.max(0, ...S.order.map((u) => S.scores[u] || 0));
-  S.over = top > 0 ? { win: S.order.filter((u) => (S.scores[u] || 0) === top) } : { text: 'No one scored' };
-}
+const full = (S) => live(S).every((u) => u in S.votes);
 
 export default {
   key: 'balance', title: '밸런스 게임', min: 2, max: 10,
-  rules: '둘 중 하나를 골라요. 많이 고른 쪽을 고르면 1점. 왜 골랐는지 얘기해 보세요.',
+  rules: '둘 중 하나를 골라요. 시간 제한 없이 왜 골랐는지 얘기해 보세요.',
   init(S, players, ctx) {
-    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, gone: [], qs: ctx.pack ? ctx.pack.items.map((x) => [x.a, x.b]) : null }); // qs = 내 팩(packs.js)
-    S.total = Math.min(ROUNDS, S.qs ? S.qs.length : ROUNDS);
+    Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], gone: [], qs: ctx.pack ? ctx.pack.items.map((x) => [x.a, x.b]) : null }); // qs = 내 팩(packs.js)
     next(S, ctx);
   },
   input(S, uid, m, ctx) {
     if (S.over || (S.gone || []).includes(uid)) return;
-    if (m.a === 'pick' && S.ph === 'vote') {
-      S.votes[uid] = +m.v === 1 ? 1 : 0;
-      if (live(S).every((u) => u in S.votes)) reveal(S, ctx);
-    } else if (m.a === 'next' && S.ph === 'reveal' && ctx.now() - S.t0 > 1000) next(S, ctx);
+    if (m.a === 'pick' && S.ph === 'vote') { S.votes[uid] = +m.v === 1 ? 1 : 0; if (full(S)) S.ph = 'reveal'; return; }
+    if (+m.v !== S.n) return; // 버튼에 질문 번호를 실어 보냄: 둘이 같이 눌러도 한 번만 넘어감
+    if (m.a === 'show' && S.ph === 'vote' && Object.keys(S.votes).length) S.ph = 'reveal';
+    else if ((m.a === 'next' && S.ph === 'reveal') || (m.a === 'skip' && S.ph === 'vote')) next(S, ctx);
   },
-  tick(S, ctx) {
-    if (S.over || ctx.now() < S.until) return false;
-    if (S.ph === 'vote') reveal(S, ctx); else next(S, ctx);
-    return true;
-  },
+  tick: () => false,
   bot(S, uid, ctx, mem) {
     if (S.over || S.ph !== 'vote' || uid in S.votes) return null;
-    if (mem.r !== S.round) { mem.r = S.round; mem.at = ctx.now() + 2000 + ctx.rnd() * 7000; return null; }
+    if (mem.r !== S.round) { mem.r = S.round; mem.at = ctx.now() + 1500 + ctx.rnd() * 3500; return null; }
     return ctx.now() < mem.at ? null : { a: 'pick', v: ctx.rnd() < 0.5 ? 0 : 1 };
   },
-  leave(S, uid, ctx) {
-    (S.gone ||= []).push(uid); delete S.votes?.[uid];
-    if (live(S).filter((u) => !isBot(u)).length < 1 || live(S).length < 2) { finish(S); return; }
-    if (S.ph === 'vote' && live(S).every((u) => u in S.votes)) reveal(S, ctx);
+  leave(S, uid) {
+    (S.gone ||= []).push(uid); if (S.ph === 'vote') delete S.votes[uid];
+    if (live(S).filter((u) => !isBot(u)).length < 1 || live(S).length < 2) { S.ph = 'end'; S.over = { text: '끝!' }; return; }
+    if (S.ph === 'vote' && full(S)) S.ph = 'reveal';
   },
   pub(S) {
-    const open = S.ph !== 'vote';
     return {
-      id: S.id, round: S.round, order: S.order, ph: S.ph, until: S.until, n: Math.min(S.n, S.total), total: S.total,
-      q: (S.qs || QUESTIONS)[S.q] || ['', ''], voted: Object.keys(S.votes || {}), votes: open ? S.votes : null, maj: open ? S.maj : null,
-      scores: S.scores, gone: S.gone || [],
+      id: S.id, round: S.round, order: S.order, ph: S.ph, n: S.n, q: (S.qs || QUESTIONS)[S.q] || ['', ''],
+      voted: Object.keys(S.votes || {}), votes: S.ph === 'vote' ? null : S.votes, gone: S.gone || [],
     };
   },
   priv(S, uid) { return S.ph === 'vote' && uid in (S.votes || {}) ? { pick: S.votes[uid] } : {}; },
-  status(s) { return s.ph === 'vote' ? '둘 중 하나를 골라 주세요' : s.ph === 'reveal' ? (s.maj < 0 ? '반반이에요' : '많이 고른 쪽 +1') : ''; },
-  badge(s, u) { return String(s.scores[u] || 0); },
-  under(s, u) {
+  status(s) {
+    if (s.ph === 'vote') return '둘 중 하나를 골라 주세요';
+    const v = Object.values(s.votes || {}), b = v.filter(Boolean).length, a = v.length - b;
+    return !a || !b ? '모두 같은 쪽!' : a === b ? '딱 반반! 서로 설득해 보세요' : `${a} : ${b} 왜 골랐는지 얘기해 보세요`;
+  },
+  badge: () => '',
+  under(s, u, me, priv, over) {
+    if (over) return '';
     if (s.ph === 'vote') return s.voted.includes(u) ? '<span class="dr-ok">골랐어요</span>' : '';
-    if (s.ph === 'reveal' && s.votes && u in s.votes) return `<span class="bl-tag bl-${s.votes[u] ? 'b' : 'a'}">${esc(s.q[s.votes[u]])}</span>`;
-    return '';
+    return s.votes && u in s.votes ? `<span class="bl-tag">${esc(s.q[s.votes[u]])}</span>` : '';
   },
   view(s, priv, me, nm, ui, over) {
-    if (over || s.ph === 'end') {
-      const rank = s.order.slice().sort((a, b) => (s.scores[b] || 0) - (s.scores[a] || 0)), best = s.scores[rank[0]] || 0;
-      return `<div class="g-panel cs-panel"><div class="dr-top"><div class="dr-w"><b>최종 점수</b></div></div><div class="dr-card dr-rank cs-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div></div>`;
-    }
+    if (over || s.ph === 'end') return `<div class="g-panel bl-panel"><b class="bl-end">질문 ${s.n}개를 얘기했어요</b></div>`;
     const rev = s.ph === 'reveal', mine = rev ? s.votes?.[me] : priv?.pick;
     const n = rev ? [0, 1].map((k) => Object.values(s.votes).filter((v) => v === k).length) : [0, 0], tot = n[0] + n[1];
     const side = (k) => {
       const pct = tot ? Math.round((n[k] / tot) * 100) : 0;
       const who = rev ? Object.keys(s.votes).filter((u) => s.votes[u] === k).map(nm).join(', ') : '';
-      const cls = `bl-opt bl-${k ? 'b' : 'a'}${mine === k ? ' sel' : ''}${rev && s.maj === k ? ' maj' : ''}${rev ? ' rev' : ''}`;
+      const cls = `bl-opt bl-${k ? 'b' : 'a'}${mine === k ? ' sel' : ''}${rev && n[k] > n[1 - k] ? ' maj' : ''}${rev ? ' rev' : ''}`;
       const body = `<b>${esc(s.q[k])}</b>${rev ? `<span class="bl-pct">${pct}%</span><span class="bl-who">${who || '&nbsp;'}</span><i class="bl-bar" style="--p:${pct}%"></i>` : ''}`;
       return rev ? `<div class="${cls}">${body}</div>` : `<button class="${cls}" data-a="pick" data-v="${k}">${body}</button>`;
     };
-    return `<div class="g-panel bl-panel"><div class="dr-top"><div class="dr-w"><span class="dr-n">${s.n}/${s.total}</span></div><b class="dr-sec"><span data-until="${s.until}"></span></b></div>
-      <div class="bl-row">${side(0)}<span class="bl-vs">VS</span>${side(1)}</div>${rev ? '<div class="bl-foot"><button class="tb-btn sm" data-a="next">Next</button></div>' : ''}</div>`;
+    const b = (a, t, cls = '') => `<button class="tb-btn sm${cls}" data-a="${a}" data-v="${s.n}">${t}</button>`;
+    const foot = rev ? b('next', '다음 질문') : (s.voted.length ? b('show', '결과 보기') : '') + b('skip', '다른 질문', ' ghost');
+    return `<div class="g-panel bl-panel"><div class="bl-row">${side(0)}<span class="bl-vs">VS</span>${side(1)}</div><div class="bl-foot"><span class="dr-n">${s.n}</span>${foot}</div></div>`;
   },
 };

@@ -1,5 +1,5 @@
-// 돌림판(2~10명): 방 사람 이름이 적힌 판이 5초 돌고 한 명이 걸린다(벌칙·심부름·순서 정하기). 걸린 사람은 호스트가 정하고 모두 같은 각도로 돈다.
-import { esc, newId, live, humans, go, panel } from './kit.js';
+// 돌림판 그림과 돌리기. 게임이 아니라 도구: 플랜 탭(plan.js)과 Offline 의 도구 칸(onephone.js)이 같이 쓴다. 걸린 칸은 부르는 쪽이 정하고 모두 같은 각도로 돈다.
+import { esc } from './kit.js';
 import { sound } from '../sound.js';
 export const SPIN = 5000;
 const COL = ['#cc0000', '#f1c232', '#3d85c6', '#6aa84f', '#e69138', '#674ea7', '#45818e', '#a64d79', '#999999', '#b45f06'];
@@ -13,14 +13,3 @@ export function spin(el, n, who, jit, f) {
   const w = 360 / n, end = 360 * 7 - (who + 0.15 + jit * 0.7) * w, k = 1 - Math.pow(1 - Math.min(1, f), 3.2), a = end * k, c = Math.floor(a / w);
   el.style.transform = `rotate(${a.toFixed(2)}deg)`; if (el._c != null && el._c !== c && f < 1) sound.tick(false, false); el._c = c; return f >= 1;
 }
-export default {
-  key: 'wheel', title: '돌림판', min: 2, max: 10, rules: '돌림판이 한 명을 골라요.',
-  init(S, players, ctx) { Object.assign(S, { id: newId(), order: players, gone: [], who: Math.floor(ctx.rnd() * players.length), jit: ctx.rnd() }); go(S, 'spin', ctx, SPIN + 300); },
-  input() {},
-  tick(S, ctx) { if (S.over || ctx.now() < S.until) return false; S.ph = 'end'; S.over = { win: [S.order[S.who]], t: '당첨!' }; return true; },
-  bot: () => null,
-  leave(S, uid) { S.gone.push(uid); if (!humans(S).length || !live(S).length) S.over = { text: '끝!' }; },
-  pub: (S, ctx) => ({ id: S.id, order: S.order, gone: S.gone, ph: S.ph, left: S.until - ctx.now(), who: S.who, jit: S.jit }),
-  status: () => '', badge: () => '',
-  view: (s, priv, me, nm, ui, over) => panel(`${wheelSVG(s.order.map((u) => nm(u).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')))}<b class="pt-h">${over || s.ph === 'end' ? `${nm(s.order[s.who])} 당첨!` : '&nbsp;'}</b>`, 'wh-panel'),
-};
