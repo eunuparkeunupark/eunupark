@@ -276,6 +276,7 @@
   const patternOf = {}; for (const k in PATTERN) PATTERN[k].forEach((id) => { patternOf[id] = k; });
   const PATS = Object.keys(PATTERN);
 
+  const cleanBias = (b) => { const o = {}; if (b && typeof b === 'object') for (const id in GOALS) if (+b[id]) o[id] = b[id] > 0 ? 1 : -1; return o; };
   // 점수 계산에 필요한 것을 미리(목표·기구가 같으면 한 번만)
   function prep(ctx) {
     if (ctx && ctx.__M) return ctx.__M;
@@ -292,6 +293,13 @@
       if (MAJOR.includes(m)) return none ? [8, 14, 2, -1] : [6, 10, 1, -1];
       return m === 'lowerback' ? [2, 8, 0.3, -1] : [3, 8, 0.4, -1];
     });
+    // 몸 사진 피드백(ctx.bias {목표 id: 1 더 | -1 덜}): 그 부위의 주간 세트 목표를 4세트 올리거나 40% 내린다
+    const bias = cleanBias(ctx.bias);
+    for (const id in bias) for (const m in GOALS[id].m) {
+      if (GOALS[id].m[m] < 1) continue;
+      const t = T[mi[m]];
+      T[mi[m]] = bias[id] > 0 ? [t[0] + 4, t[1] + 4, Math.max(t[2], 6), t[3]] : [Math.round(t[0] * 0.6), Math.round(t[1] * 0.6), Math.max(t[2], 2), t[3]];
+    }
     // 빈도: 그 목표의 주 부위(비중 1)는 순위 1이면 min(3, 일수), 나머지는 2일
     const freq = [];
     goals.forEach((g, r) => { const G = GOALS[g.id]; for (const m in G.m) if (G.m[m] >= 1) freq.push([mi[m], r === 0 ? 3 : 2, W[Math.min(r, 5)]]); });
@@ -495,5 +503,41 @@
     return list.sort((a, b) => b.v - a.v).map(({ id, reps }) => ({ id, sets, reps, kg: startKg(id, reps, M) }));
   }
 
-  return { PATTERN, ONE_DB, GOALS, upgradeGoals, repRange, fitDose, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore, REPS, MNAME, QUALITY, LOAD, startKg: (id, reps, ctx) => startKg(id, reps, prep(ctx)), startReps, prep, score, optimize, alternatives, neat };
+  // 몸 사진 피드백(bias)에 맞게 지금 플랜을 조금만 고친다.
+  // 덜 할 부위: 그 부위 운동 최대 2개의 세트 -1(2세트까지). 더 할 부위: 있는 운동 최대 2개의 세트 +1, 그리고 플랜에 없는 운동 하나를 빈칸이나 가장 덜 아까운 칸에(점수가 오를 때만).
+  // 하루 시간을 넘기지 않고, 핵심 운동이 빠지게 하지 않고, 한 칸은 한 번만. → {days, changes: [{day, slot, from, to}]}
+  function adjust(days, ctx) {
+    const M = prep(ctx), bias = cleanBias(ctx.bias), more = [], less = [], touched = new Set(), changes = [];
+    for (const id in bias) for (const m in GOALS[id].m) if (GOALS[id].m[m] >= 1) (bias[id] > 0 ? more : less).push(m);
+    let D = days.map((d) => ({ slots: d.slots.slice() }));
+    const hits = (id, ms) => !!M.EX[id] && M.EX[id].p.some((m) => ms.includes(m));
+    const look = (Q) => { const o = { minutes: [] }; return { v: evalOuter(Q, M, o), have: o.have, min: o.minutes }; };
+    // 칸 하나를 to 로 바꿔 보고 되는 것 가운데 점수가 가장 좋은 것을 적용
+    const step = (list, floor) => {
+      const now = look(D); let best = null;
+      list().forEach(({ di, k, to, plus }) => {
+        if (touched.has(di + ':' + k)) return;
+        const Q = D.map((d, j) => (j === di ? { slots: d.slots.map((y, q) => (q === k ? to : y)) } : d)), r = look(Q), v = r.v - now.v + (plus || 0);
+        if (v < floor || now.have & ~r.have || r.min[di] > Math.max(M.minutes, now.min[di])) return;
+        if (!best || v > best.v) best = { v, di, k, to, Q };
+      });
+      if (!best) return false;
+      changes.push({ day: best.di, slot: best.k, from: D[best.di].slots[best.k], to: best.to });
+      D = best.Q; touched.add(best.di + ':' + best.k); return true;
+    };
+    const each = (fn) => { const out = []; D.forEach((d, di) => d.slots.forEach((x, k) => { const r = fn(x, di, k); if (r) out.push(...[].concat(r)); })); return out; };
+    const setsOf = (x) => Math.max(1, +x.sets || 3);
+    less.forEach((m) => { for (let c = 0; c < 2; c++) step(() => each((x, di, k) => x && hits(x.id, [m]) && !hits(x.id, more) && setsOf(x) > 2 && { di, k, to: { ...x, sets: setsOf(x) - 1 } }), -Infinity); });
+    more.forEach((m) => {
+      for (let c = 0; c < 2; c++) step(() => each((x, di, k) => x && hits(x.id, [m]) && setsOf(x) < M.maxSets && { di, k, to: { ...x, sets: setsOf(x) + 1 } }), -Infinity);
+      const used = new Set(D.flatMap((d) => d.slots.filter(Boolean).map((x) => x.id)));
+      const cand = M.info.filter((x) => M.EX[x.id].p[0] === m && !hits(x.id, less) && !used.has(x.id) && x.q >= 0);
+      const pats = {}; D.forEach((d) => d.slots.forEach((x) => { if (x) pats[patternOf[x.id]] = (pats[patternOf[x.id]] || 0) + 1; }));
+      // 그 동작이 플랜에 하나뿐인 칸은 되도록 남긴다(어깨 프레스를 빼고 로우를 넣는 식을 막음)
+      step(() => each((x, di, k) => (x && hits(x.id, more) ? null : cand.map((c) => ({ di, k, plus: c.q * 6 - (x && pats[patternOf[x.id]] === 1 ? 15 : 0), to: { id: c.id, sets: Math.min(3, M.maxSets), reps: c.reps, kg: startKg(c.id, c.reps, M), why: '' } })))), 0.5);
+    });
+    return { days: D, changes };
+  }
+
+  return { PATTERN, ONE_DB, GOALS, upgradeGoals, repRange, fitDose, setMinutes, dayMinutes, analyse, dumbbellList, snapKg, goalTargets, goalCheck, slotScore, REPS, MNAME, QUALITY, LOAD, startKg: (id, reps, ctx) => startKg(id, reps, prep(ctx)), startReps, prep, score, optimize, alternatives, adjust, cleanBias, neat };
 });

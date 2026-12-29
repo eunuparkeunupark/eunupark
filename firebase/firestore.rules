@@ -1,6 +1,6 @@
 // 통합 Firestore 규칙 (Firebase 프로젝트 whyhot-60910 = "Project Wae").
 // 게시는 프로젝트 규칙 전체를 교체한다. 앱별 규칙을 추가할 때는 이 파일에 합쳐서 한 번에 게시할 것.
-// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), pin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), house(house_users), fitness(fitness_users), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*), tbh(tbh_users)
+// 현재 포함: whyhot, whymemo, whystudy, whyinvest(invest_users), pin(pin_users). whyconnect(connect_*), whygames(games_*), whydiary(diary_*), whydesign(design_users), video(video_users), music(music_users), imageedit(imageedit_users), house(house_users), fitness(fitness_users, fitness_photos), group(group_*), world(world_*), lightworld(lightworld_*), chill(chill_*), tbh(tbh_users)
 rules_version = '2';
 
 service cloud.firestore {
@@ -1063,6 +1063,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['updated', 'data'])
         && request.resource.data.updated is number
         && request.resource.data.data is string && request.resource.data.data.size() < 200000;
+    }
+
+    // 주별 몸 사진(fitness_photos/{uid}/shots/{그 주 월요일 YYYY-MM-DD}-front|back): 본인만. JPEG 데이터 주소 하나.
+    // plans 와 따로 둔 까닭: 백업(scripts/backup)에 몸 사진이 들어가지 않게.
+    match /fitness_photos/{uid}/shots/{shotId} {
+      allow read, delete: if member() && request.auth.uid == uid;
+      allow create, update: if member() && request.auth.uid == uid
+        && shotId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}-(front|back)$')
+        && request.resource.data.keys().hasOnly(['updated', 'data'])
+        && request.resource.data.updated is number
+        && request.resource.data.data is string && request.resource.data.data.size() < 900000
+        && request.resource.data.data.matches('^data:image/jpeg;base64,.*');
     }
 
     // ===== whygames (컬렉션은 games_* 접두사) =====

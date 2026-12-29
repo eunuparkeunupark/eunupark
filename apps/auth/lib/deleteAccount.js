@@ -8,7 +8,7 @@ import { getBlock, isAdminClaims } from './members.js'
 // 문서 id 가 uid 인 것: 하위 컬렉션까지 통째로
 export const BY_ID = [
   'users', 'invest_users', 'pin_users', 'connect_users', 'diary_users', 'design_users', 'video_users', 'music_users', 'imageedit_users',
-  'house_users', 'fitness_users', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
+  'house_users', 'fitness_users', 'fitness_photos', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
   'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'world_players', 'lightworld_players', 'wae_prefs',
 ]
 // 필드가 uid 인 것: [컬렉션, 필드, 'array' = 배열에 들어 있음]. 하위 컬렉션까지 지운다

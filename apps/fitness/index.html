@@ -93,6 +93,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 /* panel */
 .panel{display:flex;flex-direction:column;gap:12px;position:sticky;top:12px}
 @media (max-width:900px){.panel{position:static}}
+/* 낮은 화면에서도 Build 버튼이 아래 툴바 뒤로 숨지 않게: 패널 안에서 스크롤, 버튼은 패널 바닥에 */
+@media (min-width:901px){.panel{max-height:calc(100dvh - 164px);overflow-y:auto;overscroll-behavior:auto;scrollbar-width:none;margin:-4px;padding:4px;z-index:41}.panel::-webkit-scrollbar{display:none}.panel>*{flex:none}.panel #genBtn{position:sticky;bottom:0;z-index:2}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
 .card-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
 .card-h .count{font-weight:600;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums}
@@ -243,7 +245,7 @@ body.dragging .board-wrap{scroll-snap-type:none}
   .app>section{display:contents}
   .bar{order:0;margin-bottom:0} .wk{order:1;margin-bottom:0} .panel{order:2} .daytabs{order:3} .board-wrap{order:4}
   .app{gap:14px}
-  #genBtn{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 20px rgba(20,20,10,.22)}
+  #genBtn{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 6px 20px rgba(20,20,10,.22)}
 }
 @media (max-width:640px){
   .bar{flex-direction:column}
@@ -300,7 +302,88 @@ body.has-start .wrap{padding-bottom:110px}
 .startbar button:hover{background:#000}
 .startbar button svg{width:16px;height:16px;fill:currentColor}
 .startbar small{font-weight:600;font-size:13px;color:rgba(255,255,255,.62);letter-spacing:0}
-@media (max-width:900px){body.wk-open .startbar{display:none}body.wk-open.has-start .wrap{padding-bottom:40px}}
+@media (max-width:900px){body.wk-open .startbar{display:none}body.wk-open.has-start .wrap{padding-bottom:84px}}
+/* 아래 툴바(EP Chill 과 같은 모양): 운동 · 캘린더 */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:41;display:flex;align-items:center;justify-content:center;gap:72px;padding:6px 16px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bg)}
+.tabs button{border:0;background:none;width:50px;height:50px;padding:9px;color:#999}
+.tabs button.on{color:#16181d}
+.tabs svg{display:block;width:100%;height:100%}
+.wrap{padding-bottom:84px}
+body.has-start .wrap{padding-bottom:158px}
+body.v-cal.has-start .wrap{padding-bottom:84px}
+body.v-cal .startbar{display:none}
+.startbar{bottom:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:4px}
+/* 캘린더 */
+.cal[hidden]{display:none}
+.cal{max-width:1040px;margin:0 auto;padding:4px 0 12px}
+.cw{position:relative;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 12px}
+.cw::-webkit-scrollbar{display:none}
+.cw button{position:relative;flex:none;min-width:104px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;text-align:left;color:var(--ink)}
+.cw b{display:block;font-size:15px;font-weight:800;white-space:nowrap}
+.cw small{color:var(--ink-3);font-size:12px}
+.cw i{position:absolute;right:10px;top:10px;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+.cw button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.cw button[aria-selected="true"] small{color:rgba(255,255,255,.65)}.cw button[aria-selected="true"] i{background:#fff}
+.cal-g{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.cal-r{display:grid;gap:16px;min-width:0}
+.cal .card{padding:16px}
+.cal-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px;font-family:var(--f-display);font-size:22px;font-weight:900}
+.cal-h small{font-family:var(--f-body);font-size:13px;font-weight:600;color:var(--ink-3)}
+.cds{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:14px}
+.cd{display:grid;justify-items:center;gap:4px}
+.cd small{font-size:11px;font-weight:600;color:var(--ink-3)}
+.cd b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:13.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.cd.now b{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cd.hit b{background:var(--ink);color:#fff;font-weight:800}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shot{position:relative;margin:0;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line-soft)}
+.shot img,.shot .wait{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;font-size:12.5px;color:var(--ink-3)}
+.shot.add,.shot.none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--ink-2);font-weight:700;font-size:14px;width:100%}
+.shot.add{border:1.5px dashed var(--line)}.shot.add:hover{border-color:var(--ink-3)}
+.shot.add svg{width:30px;height:30px}
+.shot.none small{color:var(--ink-3);font-weight:500}
+.shot figcaption{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
+.shot .sx,.shot .sr{position:absolute;right:4px;width:44px;height:44px;border:0;background:none;color:#fff;display:grid;place-items:center;font-size:20px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+.shot .sx{top:4px}.shot .sr{bottom:2px}.shot .sr svg{width:22px;height:22px}
+#calNote:empty{display:none}
+#calShoot{margin-top:12px;gap:8px}#calShoot svg{width:20px;height:20px}
+.fb-sum{margin:0 0 12px;font-size:15px;line-height:1.55;word-break:keep-all}
+.fb-ms{list-style:none;margin:0;padding:0}
+.fb-ms li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line-soft)}
+.fb-ms p{margin:2px 0 0;font-size:13.5px;line-height:1.5;color:var(--ink-2);word-break:keep-all}
+.fb-ms em{font-style:normal;font-size:11.5px;font-weight:700;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line-soft)}
+.fb-ms em.more{background:var(--ink);border-color:var(--ink);color:#fff}
+.tr{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-3)}
+.tr svg{width:15px;height:15px}.tr.up{background:#e3f4e8;color:#1b7f3b}.tr.down{background:#fdeae6;color:#c2410c}
+.fb-plan{border-top:1px solid var(--line-soft);padding-top:10px;font-size:13.5px}
+.fb-plan ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:5px;color:var(--ink-2)}
+#calFb .primary{margin-top:12px}
+#calProg .card-h{align-items:center}#calProg .bflip{position:static;flex-direction:row}#calProg .bflip button{min-height:32px;padding:4px 12px}
+.prog{display:flex;gap:8px;overflow-x:auto}
+.prog button{flex:none;width:112px;border:0;background:none;padding:0;color:var(--ink-3)}
+.prog img,.prog .wait{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--surface-2)}
+.prog .on img{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}.prog button{padding:4px}
+.prog small{display:block;margin-top:6px;font-size:12px;font-weight:700}.prog .on small{color:var(--ink)}
+@media (max-width:760px){.cal-g{grid-template-columns:minmax(0,1fr)}.tabs{gap:96px}}
+/* 몸 사진 카메라 */
+.shotv{position:fixed;inset:0;z-index:60;background:#0c0c0d;color:#fff;display:flex;flex-direction:column;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.shotv[hidden],.shotv [hidden]{display:none!important}
+.shot-top{display:flex;justify-content:space-between;align-items:center}
+.shot-side{display:flex;gap:4px;background:rgba(255,255,255,.12);border-radius:99px;padding:4px}
+.shot-side button{border:0;background:none;color:#fff;border-radius:99px;min-height:36px;padding:0 18px;font-weight:700}
+.shot-side button[aria-pressed="true"]{background:#fff;color:#16181d}
+.shot-cam{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+.shot-cam video,.shot-cam img{width:min(100cqw,75cqh);aspect-ratio:3/4;object-fit:cover;border-radius:18px;background:#1b1b1d}
+.shot-cam video.mir{transform:scaleX(-1)}
+.shot-msg{position:absolute;max-width:280px;text-align:center;font-weight:600;font-size:14px}
+.shot-n{position:absolute;font-family:var(--f-display);font-weight:900;font-size:clamp(120px,40cqh,260px);line-height:1;text-shadow:0 2px 24px rgba(0,0,0,.6);pointer-events:none}
+.shot-bar{display:flex;align-items:center;justify-content:space-between;width:min(420px,100%);margin:0 auto;min-height:76px}
+.shot-bar .sq{width:48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-weight:800;font-size:15px;padding:12px;display:grid;place-items:center}
+.shot-bar span.sq{visibility:hidden}.shot-bar .sq svg{width:24px;height:24px}
+.shot-bar #shotDelay{padding:0}
+.shut{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:#fff;background-clip:content-box;padding:4px}
+.shut:disabled{opacity:.35}
+.shot-bar.two{gap:12px}.shot-bar.two .btn{flex:1;min-height:52px;font-weight:800}
 .run{position:fixed;inset:0;z-index:60;background:#e4271b;color:#fff;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
 .run-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .run-title{font-family:var(--f-display);font-weight:900;font-size:22px;line-height:1.1;letter-spacing:-.01em;min-width:0}
@@ -402,7 +485,21 @@ body.has-start .wrap{padding-bottom:110px}
     <button class="primary" id="genBtn"><span class="spark"></span><span id="genLbl">Build my plan</span></button>
     <div class="status" id="status"></div>
   </aside>
+</main>
+<main class="cal" id="cal" hidden>
+  <div class="cw" id="calWeeks" role="tablist" aria-label="Weeks"></div>
+  <div class="cal-g">
+    <section class="card">
+      <h2 class="cal-h"><span id="calTitle"></span><small id="calRange"></small></h2>
+      <div class="cds" id="calDays"></div>
+      <div class="shots" id="calShots"></div>
+      <div class="status" id="calNote" role="status"></div>
+      <button class="primary" id="calShoot"></button>
+    </section>
+    <div class="cal-r"><section class="card" id="calFb" aria-live="polite" hidden></section><section class="card" id="calProg" hidden></section></div>
+  </div>
 </main></div>
+<nav class="tabs" id="tabs" aria-label="Fitness"></nav>
 
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edTitle">
@@ -474,7 +571,16 @@ body.has-start .wrap{padding-bottom:110px}
   <div class="run-done" id="runDone" hidden></div>
 </div>
 
+<div class="shotv" id="shot" hidden role="dialog" aria-modal="true" aria-label="Take a photo">
+  <div class="shot-top"><div class="shot-side" id="shotSide" role="group" aria-label="Side"></div><button class="run-x" id="shotX" aria-label="Close">×</button></div>
+  <div class="shot-cam"><video id="shotVid" playsinline muted></video><img id="shotImg" alt="Your photo" hidden><div class="shot-msg" id="shotMsg" role="status"></div><div class="shot-n" id="shotCount" aria-live="assertive"></div></div>
+  <div class="shot-bar" id="shotLive"><button class="sq" id="shotPick" aria-label="Choose a photo"></button><button class="sq" id="shotDelay" aria-label="Timer"></button><button class="shut" id="shotGo" aria-label="Take photo"></button><button class="sq" id="shotFlip" aria-label="Switch camera"></button><span class="sq"></span></div>
+  <div class="shot-bar two" id="shotDone" hidden><button class="btn" id="shotRe">Retake</button><button class="btn" id="shotUse">Use photo</button></div>
+  <input type="file" id="shotIn" accept="image/*" hidden>
+</div>
+
 <script src="coach.js"></script>
+<script src="calendar.js"></script>
 <script src="figures.js"></script>
 <script src="reps.js"></script>
 <script src="body.js"></script>
@@ -568,7 +674,7 @@ function render(){
   banner();
   board();
   streakUI();
-  startUI();
+  startUI(); viewUI();
   save();
 }
 function segs(){
@@ -617,21 +723,21 @@ function setStatus(t,err){const s=$("status");s.textContent=t||"";s.className="s
 // 코드 플래너(coach.js): 로그인 안 했거나 AI 가 안 될 때도 플랜·제안이 나온다. 서버도 같은 계산으로 초안을 만든다.
 function plannerCtx(){
   return {goals:S.goals,EX,canDo:id=>!missing(id).length,minutes:S.minutes,days:S.days.length,perDay:S.perDay,level:S.level,profile:S.profile||{},
-    dumbbells:S.gear.includes("db")?S.dumbbells:null,barMax:S.gear.includes("barbell")?S.barbellMax:0};
+    dumbbells:S.gear.includes("db")?S.dumbbells:null,barMax:S.gear.includes("barbell")?S.barbellMax:0,bias:S.bias||{}}; // bias: 몸 사진 피드백(calendar.js)
 }
 function localBuild(){
   const r=COACH.optimize(plannerCtx());
   return {summary:r.summary,days:r.days.map(d=>({focus:d.focus,exercises:d.slots.filter(Boolean)})),source:"planner"};
 }
-async function callCoach(task){
+async function callApi(body){
   if(!STORE) throw Object.assign(new Error("offline"),{local:true});
   const token=await STORE.getToken();
-  const body={task,goals:S.goals,other:(S.profile||{}).other||"",minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay};
   const r=await fetch("/api/plan",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok) throw Object.assign(new Error(j.error||"Couldn't reach the coach. Try again."),{local:true});
   return j;
 }
+const callCoach=task=>callApi({task,goals:S.goals,other:(S.profile||{}).other||"",minutes:S.minutes,level:S.level,gear:S.gear,profile:S.profile,dumbbells:S.dumbbells,barbellMax:S.barbellMax,days:S.days.length,perDay:S.perDay,bias:S.bias||{}});
 function cleanEx(x){
   const id=String(x?.id||""); if(!EX[id]) return null;
   const sets=Math.max(1,Math.min(6,parseInt(x.sets)||3));
@@ -683,6 +789,7 @@ function todayIdx(){
 function finishDay(idx){
   const r=runS(); if(r.last===dkey()) return; // 같은 날 두 번은 한 번으로
   r.streak = r.last===ykey() ? (r.streak|0)+1 : 1;
+  calLog()[dkey()]=idx; // 캘린더: 날짜 → 한 날(A=0)
   r.last=dkey(); r.lastIdx=idx; r.next=(idx+1)%(S.days.length||1);
   save();
 }
@@ -1207,7 +1314,7 @@ $("edSm").onclick=()=>{ed.sets=Math.max(1,ed.sets-1);$("edSets").textContent=ed.
 $("edSp").onclick=()=>{ed.sets=Math.min(6,ed.sets+1);$("edSets").textContent=ed.sets};
 $("edClose").onclick=$("edCancel").onclick=closeEditor;
 $("overlay").addEventListener("click",e=>{if(e.target.id==="overlay")closeEditor()});
-document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(RUN)runEnd(); else if(ed)closeEditor(); else if(pf)pfClose(false);});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return; if(SHOT)shotClose(); else if(RUN)runEnd(); else if(ed)closeEditor(); else if(pf)pfClose(false);});
 $("edRemove").onclick=()=>{S.days[ed.di].slots[ed.i]=null;closeEditor();render()};
 $("edSave").onclick=()=>{
   if(!ed.id){$("edSearch").focus();return}
@@ -1217,12 +1324,13 @@ $("edSave").onclick=()=>{
 };
 
 /* ---------- boot ---------- */
+calInit();
 (async()=>{
   try{ RAW = await (await fetch("exercises.json")).json(); }catch(e){ RAW=[]; setStatus("Couldn't load the exercise list. Reload the page.",true); }
   RAW.forEach(([id,name,p,s,eq])=>EX[id]={id,name,p,s,eq});
   window.setFigMuscles?.(id=>EX[id]&&[EX[id].p,EX[id].s]);
   wkOpen=!filled(); setBusy(false); render();
-  STORE = await window.__fitAuth;
+  STORE = await window.__fitAuth; photoReady();
   if(STORE){
     try{
       const remote = await STORE.load();
@@ -1277,7 +1385,12 @@ async function boot(cfg) {
   });
   gate.hide();
   const ref = F.doc(db, 'fitness_users', u.uid, 'plans', 'main');
+  const shot = (id) => F.doc(db, 'fitness_photos', u.uid, 'shots', id); // 몸 사진(본인만, 백업 안 함)
   done({
+    uid: u.uid,
+    photo: async (id) => { const x = await F.getDoc(shot(id)); return x.exists() ? x.data().data : null; },
+    savePhoto: (id, data) => F.setDoc(shot(id), { updated: Date.now(), data }),
+    delPhoto: (id) => F.deleteDoc(shot(id)),
     load: async () => { const x = await F.getDoc(ref); return x.exists() ? x.data().data : null; },
     save: (data) => F.setDoc(ref, { updated: Date.now(), data }),
     getToken: () => u.getIdToken(),

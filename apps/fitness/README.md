@@ -3,7 +3,7 @@
 fitness.eunupark.com — 목표(Goal)와 하루 운동 시간에 맞춰 주간 분할 운동(A, B, C …)을 짜 주는 정적 단일 HTML 앱. 코드 플래너가 점수가 가장 높은 플랜을 짜고, AI 가 그 초안을 다듬는다.
 
 - 로그인: SSO(auth.eunupark.com) + Firebase(whyhot-60910). 플랜은 Firestore `fitness_users/{uid}/plans/main`(`{updated, data}`, data 는 JSON 문자열). 로그인 전·다른 호스트에서는 이 브라우저(`localStorage` `wae-fitness`)에만 저장.
-- AI: `api/plan.js` 가 Claude 를 부른다. `task: "build"`(플랜 짜기). 교체 순위는 AI 없이 `coach.js` 로 계산한다. 운동 목록은 `exercises.json`(`[id, 이름, 주동근, 보조근, 필요한 기구]`)이고 클라이언트·서버가 같이 쓴다.
+- AI: `api/plan.js` 가 Claude 를 부른다. `task: "build"`(플랜 짜기). 교체 순위는 AI 없이 `coach.js` 로 계산한다. `task: "body"` = 주별 몸 사진 피드백. 운동 목록은 `exercises.json`(`[id, 이름, 주동근, 보조근, 필요한 기구]`)이고 클라이언트·서버가 같이 쓴다.
 - 기구: 체크 목록 두 칸(id 는 `GEAR`, index.html·api/plan.js 같게). Free weights & gear: Dumbbells · Barbell + rack · Bench · Pull-up bar · Dip bars · Push-up bars · Plyo box · Kettlebell · Resistance band · Jump rope · Rings / TRX · Ab wheel. Gym machines(`MACHINES`): Cable · Leg press · Smith · Chest press · Pec deck · Shoulder press · Seated row · Assisted pull-up · Leg extension · Leg curl · Hack squat · Hip abductor · Calf raise machine. 칸마다 All/None. 새로 생긴 기구는 저장된 플랜에서는 꺼진 채(처음 온 사람은 모두 켬). 플랜의 `gear` 로 저장(옛 `equip` gym/home/bw 는 자동 변환). 운동의 필요한 기구는 `["db","bench"]` 처럼 모두 필요, `"barbell|dip"` 은 둘 중 하나, `[]` 는 없어도 됨. 서버는 가진 기구로 할 수 있는 운동만 AI 에 보여 주고, 답에서도 못 하는 운동은 버린다. 편집기에서는 못 하는 운동에 `Needs: …` 를 띄운다(골라도 됨).
 - 운동 그림은 `figures.js` 가 코드로 그린다(외부 이미지 없음): 사용자 디자인("No name 8" 흰 인형)을 참고한 관절 인형(흰 몸 + 진한 외곽선, 먼 쪽 팔다리 회색, 실제 모양 덤벨·바벨)이 시작 → 끝 두 동작을 하고, 주황 화살표(`ARROW` 표)가 움직임을 짚는다. 카드에서는 회색 패널 위에 놓인다. `window.exerciseSVG(id)`, 자세는 `POSES` 표(몸통 기울기 + 팔다리 각도). 옆으로 벌리는 동작은 앞모습(`view:'front'`, `buildFront`: 사이드 레터럴 레이즈·케이블 레터럴·업라이트 로우·슈러그·숄더 프레스·아놀드 프레스·랫 풀다운·케이블 크로스오버·스모 스쿼트·사이드 런지·사이드 플랭크·와이드 푸시업(머리 쪽에서 본 모습)). 덤벨은 손잡이 방향대로(`db` 옆으로 보이는 손잡이 = 망치 쥐기, `dbe` 원판 면 = 손바닥 위), `oh…` 는 오버핸드 주먹(리버스 컬·리버스 리스트 컬), `wr` 는 손목만 꺾기(리스트 컬). 운동을 추가하면 자세·화살표도 넣는다(없으면 서 있는 그림).
 - 칸 수: 시간 아래 `days × exercises`(1–6 × 1–10). 플랜의 `perDay` 로 저장되고, AI 는 날마다 정확히 그 수만큼 채운다.
@@ -33,3 +33,7 @@ fitness.eunupark.com — 목표(Goal)와 하루 운동 시간에 맞춰 주간 �
 | `ANTHROPIC_API_KEY` | 예 | Claude API 키 |
 | `AI_MODEL` | 아니오 | 기본 `claude-sonnet-5-5` |
 | `ALLOWED_EMAILS` | 아니오 | AI 를 쓸 수 있는 계정(쉼표 구분). 기본 `tcoaep@gmail.com`, `*` 이면 로그인한 모든 계정 |
+- **아래 툴바**(`#tabs`, EP Chill 과 같은 모양): 운동 / 캘린더(`#calendar`). Start 버튼은 툴바 위.
+- **캘린더**(`calendar.js`): 위에 Week 1·2·3…(월요일 시작, 1주차 = 처음 운동하거나 사진 찍은 주), 그 주의 요일마다 끝낸 날(A·B·C, `run.log` 날짜 → 날 번호), 몸 사진 앞·뒤(카메라 0·5·10초 타이머, 앞뒤 전환, 사진 고르기), Coach 피드백, 두 주 이상이면 Progress(주별로 나란히). 지난 주는 보기만.
+- 몸 사진: 이 기기 IndexedDB(`wae-fitness` / `photos`) + 계정 `fitness_photos/{uid}/shots/{월요일}-{front|back}`(본인만, 3:4 JPEG, 90만 자 미만). `plans` 와 따로 둔 까닭은 백업에 몸 사진이 들어가지 않게(`scripts/backup` 의 SKIP). 계정 저장이 안 되면(규칙 미게시·오프라인) 기기에 두고 다음에 캘린더를 열 때 올린다. 플랜 JSON 에는 찍은 시각·피드백만(`cal.checks`).
+- 피드백(`api/plan.js` 의 `body`): 이번 주 사진 + 처음·바로 전 주의 같은 방향 사진 + 목표·주간 세트·끝낸 운동 수를 Claude 에 보내 부위마다 `trend`(up/same/down/first)·`volume`(more/less/keep, 각각 최대 2개)·한 줄(한국어). 사진은 서버에 저장하거나 로그에 남기지 않는다. 외모·체중·체지방 이야기는 하지 않게 프롬프트에 못 박음. Update my plan 을 누르면 `COACH.adjust` 가 덜 할 부위 세트 −1(최대 2칸), 더 할 부위 세트 +1(최대 2칸) + 없던 운동 하나를 넣고, `S.bias` 로 남겨 다음 Build·교체 순위에도 반영한다(다음 피드백을 적용하면 새로 바뀜).

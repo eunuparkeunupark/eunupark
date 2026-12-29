@@ -20,13 +20,15 @@ const FAKE = {
     export const getFirestore=()=>({});
     export const doc=(d,...p)=>({path:p.join('/')});
     export const getDoc=async(r)=>{st().reads.push(r.path);return{exists:()=>false,data:()=>undefined}};
-    export const setDoc=async(r,d)=>{st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};`,
+    export const setDoc=async(r,d)=>{if(window.__denyPhotos&&/fitness_photos/.test(r.path))throw new Error('permission-denied');st().writes.push('set:'+r.path+'|'+Object.keys(d).sort().join(','))};
+    export const deleteDoc=async(r)=>{st().writes.push('del:'+r.path)};`,
 };
 const PLAN = { summary: 'Test split', days: [
   { focus: 'Pull', exercises: [{ id: 'pull_up', sets: 3, reps: '10', why: 'back' }, { id: 'nope', sets: 3, reps: '8', why: '' }, { id: 'db_curl', sets: 3, reps: '10', kg: 12.5, why: 'arms' }] },
   { focus: 'Legs', exercises: [{ id: 'box_jump', sets: 4, reps: '5', why: 'dunk' }] },
   { focus: 'Push', exercises: [{ id: 'push_up', sets: 3, reps: '20', why: 'chest' }] },
 ] };
+const BODY = { ok: true, summary: '어깨가 좋아졌어요.', muscles: [{ id: 'shoulders', trend: 'same', volume: 'more', note: '어깨 운동을 더 넣을게요.' }, { id: 'quads', trend: 'up', volume: 'less', note: '허벅지는 줄일게요.' }] };
 async function setup(ctx, { session, authDown, apiFail }) {
   const page = await ctx.newPage(); const errors = [], reqs = [], api = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -36,7 +38,7 @@ async function setup(ctx, { session, authDown, apiFail }) {
       if (u.pathname === '/api/plan') {
         api.push({ auth: r.request().headers().authorization, body: JSON.parse(r.request().postData() || '{}') });
         if (apiFail) return r.fulfill({ status: 502, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ error: 'down' }) });
-        return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(PLAN) });
+        return r.fulfill({ status: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify(api[api.length - 1].body.task === 'body' ? BODY : PLAN) });
       }
       return r.continue();
     }
@@ -108,6 +110,7 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     await page.click('#wkBtn'); await page.click('#gdPlus'); await page.click('#gePlus'); await page.waitForTimeout(200);
     const g = await page.evaluate(() => ({ n: document.querySelectorAll('.slot').length, d: document.querySelectorAll('.day').length, grid: $('gdVal').textContent + 'x' + $('geVal').textContent, keep: [...document.querySelectorAll('.slot:not(.empty) .name')].length }));
     rec('F9 빈 플랜이면 Edit workout 메뉴(설정 + 오른쪽 Goals·Level·Build)가 열려 있고, 누르면 모두 닫힘, 다시 열어 칸 수 4x5 → 20칸, 채운 운동은 그대로', wkFirst && wkHidden && g.n === 20 && g.grid === '4x5' && g.keep === 4, { ...g, wkFirst, wkHidden });
+    await page.evaluate(() => document.querySelector('.goal').scrollIntoView({ block: 'center' })); // 아래 툴바에 가려지지 않게
     const r2 = await page.locator('.goal').nth(1).boundingBox();
     await page.mouse.move(r2.x + 80, r2.y + r2.height / 2); await page.mouse.down(); await page.waitForTimeout(400);
     await page.mouse.move(r2.x + 80, r2.y - r2.height, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(100);
@@ -312,6 +315,39 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     const s1 = await page.evaluate(() => scrollY); const scrolled = s1 > s0 + 100 && JSON.stringify((await planOf(page)).map((x) => x.split(' '))) === JSON.stringify(p3);
     rec('F19 휴대폰: 꾹 눌러 끌면 같은 날 순서 바꾸기, 위 B 탭이나 화면 끝에 대면 그날로 넘어가 카드와 교체, 바로 쓸면 스크롤',
       okRow && okSwap && okEdge && shut && scrolled && !errors.length, { okRow, okSwap, okEdge, shut, scrolled, onB, onC, swap, sy, s0, s1, p0, p1, p2, p3, errors });
+    await ctx.close(); }
+  // 아래 툴바 → 캘린더: 주별 몸 사진, AI 피드백, 플랜 반영
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } }); const { page, errors, api } = await setup(ctx, { session: { value: U } });
+    page.on('dialog', (d) => d.accept());
+    await page.addInitScript(() => { window.__denyPhotos = true; });
+    await page.goto(base + '/'); await page.waitForTimeout(3000); await page.click('#exampleBtn'); await page.waitForTimeout(200);
+    const bar = await page.evaluate(() => { const [a, b] = document.querySelectorAll('#tabs button'), st = document.getElementById('startBar').getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return document.querySelectorAll('#tabs button').length === 2 && a.classList.contains('on') && a.getBoundingClientRect().x < b.getBoundingClientRect().x && Math.abs(t.bottom - innerHeight) < 2 && st.bottom <= t.top + 1; });
+    await page.click('#tabs [data-v="cal"]'); await page.waitForTimeout(150);
+    const open = await page.evaluate(() => location.hash === '#calendar' && document.getElementById('app').hidden && document.getElementById('calTitle').textContent === 'Week 1' && document.querySelectorAll('.cd').length === 7 && document.getElementById('startBar').getBoundingClientRect().height === 0);
+    const img = await page.screenshot();
+    const add = async (side) => { await page.click('#calShoot'); await page.waitForTimeout(300); await page.click(`#shotSide [data-s="${side}"]`); await page.setInputFiles('#shotIn', { name: 'a.png', mimeType: 'image/png', buffer: img }); await page.waitForSelector('#shotUse:visible'); await page.click('#shotUse'); await page.waitForTimeout(400); if (await page.isVisible('#shot')) await page.click('#shotX'); };
+    await add('front'); await add('back');
+    const shots = await page.evaluate(async () => { const w = calMon(dkey()), c = S.cal.checks[w], im = document.querySelectorAll('#calShots img'), n = im[0] && await new Promise((ok) => { const x = new Image(); x.onload = () => ok(x.width / x.height); x.src = im[0].src; }); return { two: im.length === 2, r: Math.abs(n - 0.75) < 0.01, meta: !!(c.front && c.back), note: document.getElementById('calNote').textContent, plan: !/data:image/.test(localStorage.getItem('wae-fitness')) }; });
+    // 규칙이 아직 게시되지 않아 못 올린 사진도 새로 열면 이 기기에서 보이고, 되면 다시 올린다
+    await page.addInitScript(() => { window.__denyPhotos = false; });
+    await page.reload(); await page.waitForTimeout(3000);
+    const again = await page.evaluate(() => ({ cal: !document.getElementById('cal').hidden, n: document.querySelectorAll('#calShots img').length, up: window.__fb.writes.filter((w) => /^set:fitness_photos\/u1\/shots\/\d{4}-\d\d-\d\d-(front|back)\|data,updated$/.test(w)).length }));
+    await page.evaluate(() => { const w = calMon(dkey()); S.cal.checks[calAdd(w, -7)] = { front: 1 }; PH[calAdd(w, -7) + '-front'] = PH[w + '-front']; runS().log = { [calAdd(w, -7)]: 0 }; calUI(); });
+    const wk = await page.evaluate(() => ({ t: document.getElementById('calTitle').textContent, n: document.querySelectorAll('#calWeeks button').length, prog: document.querySelectorAll('.prog button').length }));
+    await page.click('#fbGo'); await page.waitForTimeout(500);
+    const sent = api[api.length - 1].body;
+    const okSent = sent.task === 'body' && sent.photos.map((p) => p.side + p.week + p.now).join() === 'front1false,front2true,back2true' && sent.photos.every((p) => /^data:image\/jpeg;base64,/.test(p.data)) && sent.trained.map((t) => t.days).join() === '1,0';
+    const fb = await page.evaluate(() => ({ s: document.querySelector('.fb-sum').textContent, tags: [...document.querySelectorAll('.fb-ms em')].map((e) => e.textContent).join(), list: document.querySelectorAll('.fb-plan li').length }));
+    const sets = () => page.evaluate(() => { const o = { quads: 0, shoulders: 0 }; S.days.forEach((d) => d.slots.forEach((x) => x && EX[x.id].p.slice(0, 1).forEach((m) => { if (m in o) o[m] += x.sets; }))); return o; });
+    const a = await sets(); await page.click('#fbApply'); await page.waitForTimeout(150); const b = await sets();
+    const done = await page.evaluate(() => S.bias.shoulders === 1 && S.bias.quads === -1 && !document.getElementById('fbApply') && !document.getElementById('fbGo') && /Plan updated/.test(document.getElementById('calFb').textContent));
+    rec('F20 아래 툴바(운동·캘린더, Start 는 그 위) → 주별 화면(요일 7칸), 몸 사진 앞·뒤 저장(플랜 JSON 엔 사진 없음, 못 올리면 기기에 두고 다시 열 때 올림), 이전 주 사진과 함께 AI 에, 피드백 → Update my plan 이면 어깨 세트가 늘고 허벅지는 줄어듦',
+      bar && open && shots.two && shots.r && shots.meta && shots.plan && /this device/.test(shots.note) && again.cal && again.n === 2 && again.up === 2 && wk.t === 'Week 2' && wk.n === 2 && wk.prog === 2 && okSent && fb.s === '어깨가 좋아졌어요.' && fb.tags === 'More sets,Fewer sets' && fb.list > 1 && b.shoulders > a.shoulders && b.quads < a.quads && done && !errors.length,
+      { bar, open, shots, again, wk, okSent, fb, a, b, done, errors });
+    await page.click('#calShots [data-del="back"]'); await page.waitForTimeout(300);
+    const del = await page.evaluate(() => ({ w: window.__fb.writes.some((x) => /^del:fitness_photos\/u1\/shots\/.*-back$/.test(x)), n: document.querySelectorAll('#calShots img').length }));
+    await page.click('#tabs [data-v="work"]'); await page.waitForTimeout(100);
+    rec('F21 사진 지우기(계정에서도), 운동 탭으로 돌아오면 보드·Start 가 다시', del.w && del.n === 1 && await page.isVisible('#board') && await page.isVisible('#startBtn') && !errors.length, { del, errors });
     await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
