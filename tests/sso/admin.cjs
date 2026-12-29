@@ -31,8 +31,8 @@ async function setup(browser, { docs = {}, user = ADMIN, rows = ROWS, size = {} 
     if (u.pathname === '/api/members') return J({ members: [{ ...P.d, services: ['memo.eunupark.com'] }], total: 1 });
     if (u.pathname === '/api/record') {
       gets.push(r.request().method() + u.search);
-      const uid = u.searchParams.get('uid'), before = Number(u.searchParams.get('before') || Infinity);
-      const l = rows.filter((x) => (!uid || x.uid === uid) && x.at <= before);
+      const uid = u.searchParams.get('uid'), svc = u.searchParams.get('svc'), before = Number(u.searchParams.get('before') || Infinity);
+      const l = rows.filter((x) => (!uid || x.uid === uid) && (!svc || x.svc === svc || x.svc.startsWith(svc + '/')) && x.at <= before);
       return J({ records: l.slice(0, 100), next: l[100] ? l[100].at : null });
     }
     return r.abort();
@@ -64,7 +64,7 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     await shot(page, 'admin-record');
     rec('R1 전체 기록: 최신순으로 시각·사람·서비스·쓴 시간, 이름은 글자로만',
       day === '어제' && all.length === 3 && all[0] === '14:00|David|Memo|25분' && all[1] === '13:00|David|World|<1분' && all[2] === `00:00|${P.k.name}|Studio · Design|1시간 20분` && !(await page.evaluate(() => window.__x)) && !errors.length, { day, all, errors });
-    await page.click('#recList button[data-u="david"]'); await page.waitForSelector('#v-record.one #recList li');
+    await page.click('#recList button[data-u="david"]'); await page.waitForSelector('#recBox.one #recList li');
     const one = await lines(page), who = await page.textContent('#recWho');
     await shot(page, 'admin-record-one');
     rec('R2 사람을 누르면 그 사람 기록만(주소에 남음)', page.url() === base + 'record?u=david' && one.join() === '14:00|Memo|25분,13:00|World|<1분' && who.includes('David') && who.includes('d@x.com'), { one, who, url: page.url() });
@@ -72,7 +72,7 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     await page.click('#recList button[data-u="kevin"]'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 1);
     await page.click('#recAll'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 3);
     rec('R3 뒤로 가기·전체 버튼 → 다시 모두의 기록', page.url() === base + 'record' && await page.isHidden('#recWho') && !errors.length, { url: page.url(), errors });
-    await page.click('nav.tabs a[data-v="manage"]'); await page.click('#rows button[data-rec="david"]'); await page.waitForSelector('#v-record.one #recList li');
+    await page.click('nav.tabs a[data-v="manage"]'); await page.click('#rows button[data-rec="david"]'); await page.waitForSelector('#recBox.one #recList li');
     rec('R4 Manage 에서 이름을 눌러도 그 사람 기록', page.url() === base + 'record?u=david' && (await lines(page)).length === 2, { url: page.url() });
     await ctx.close(); }
 
@@ -83,6 +83,24 @@ const shot = async (page, n) => { if (process.env.SHOT) await page.screenshot({ 
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     await page.click('#recMore'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 130);
     rec('R5 더 보기로 옛 기록이 이어지고, 휴대폰에서 옆으로 넘치지 않는다', a === 100 && await page.isHidden('#recMore') && wide === 375 && gets.length === 2, { a, wide, gets });
+    await ctx.close(); }
+
+  { const now = Date.now(), docs = { world_visits: [{ id: 'v1', uid: 'guest_1', name: 'Kid', at: now - 600000, last: now - 300000 }], lightworld_visits: [{ id: 'v2', uid: 'david', email: 'd@x.com', name: 'Dave2D', at: now - 600000, last: now }],
+      world_players: [{ id: 'guest_1', name: 'Kid', x: 1, z: 2, ts: now }], world_chat_log: [{ id: 'c1', uid: 'guest_1', name: 'Kid', text: 'hello', ts: now }] };
+    const rows = [...ROWS, { ...P.d, id: 'n1', svc: 'newapp', at: at(1), last: at(1) }];
+    const { ctx, page, errors, gets } = await setup(browser, { docs, rows });
+    await page.goto(base + 'record'); await page.waitForSelector('#recSvc [data-s=newapp]');
+    await page.click('#recSvc [data-s=studio]'); await page.waitForFunction(() => document.querySelectorAll('#recList li').length === 1);
+    const st = await lines(page); await page.click('#recSvc [data-s=memo]'); await page.waitForFunction(() => /Memo/.test(document.querySelector('#recList')?.textContent)); const memo = await lines(page);
+    await page.click('#recList button[data-u=david]'); await page.waitForSelector('#recBox.one #recList li'); const url = page.url();
+    await page.click('#recSvc [data-s=world]'); await page.waitForFunction(() => /World/.test(document.querySelector('#recList').textContent)); const dw = await lines(page), hid = await page.isHidden('#v-world');
+    rec('R9 서비스를 고르면 그 서비스만(하위 도구 포함, 새 서비스 버튼은 저절로), 사람과 같이 고를 수 있다', /Studio · Design/.test(st[0]) && memo.length === 1 && url === base + 'record?s=memo&u=david' && dw.join() === '13:00|World|<1분' && hid && !errors.length, { st, memo, url, dw, hid, errors });
+    await page.click('#recAll'); await page.waitForSelector('#vrows tr'); const v = await page.innerText('#vrows'); await shot(page, 'admin-record-world');
+    await page.click('#wsub [data-w=online]'); await page.waitForSelector('#orows .dot'); await page.click('#wsub [data-w=chat]'); await page.waitForSelector('#crows .txt'); const c = await page.innerText('#crows');
+    await page.click('#wsub [data-w=visits]'); await page.click('#wsite [data-s=lightworld]'); await page.waitForFunction(() => /Dave2D/.test(document.querySelector('#vrows').textContent));
+    await page.setViewportSize({ width: 375, height: 700 }); const wide = await page.evaluate(() => document.documentElement.scrollWidth); await shot(page, 'admin-record-world-phone'); await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto(base + 'world'); await page.waitForSelector('#vrows tr');
+    rec('R10 World 는 Record 안에서 접속(손님까지)·온라인·채팅·2D, 옛 /world 주소도 여기로, 위 메뉴에는 없음', /Kid/.test(v) && /hello/.test(c) && wide === 375 && page.url() === base + 'record?s=world' && !(await page.locator('nav.tabs [data-v=world]').count()) && await page.isHidden('#recBox') && !errors.length, { v, c, wide, url: page.url(), errors, gets });
     await ctx.close(); }
 
   { const { ctx, page } = await setup(browser, { rows: [] });

@@ -1,4 +1,4 @@
-// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Record(누가 언제 어느 서비스를 썼는지) / Plan(서비스 구조 트리 + 서비스 표) / World(EP World: 현재 온라인 · 접속 기록 · 채팅 기록).
+// admin.eunupark.com — 관리자 전용. Manage(가입자 · 정지/밴) / Record(누가 언제 어느 서비스를 썼는지, 서비스별로. World 는 접속 · 온라인 · 채팅 · 신고) / Reports(신고 · 오류) / Plan(서비스 구조 트리 + 서비스 표).
 // 로그인은 SSO(auth.eunupark.com). 관리자 여부는 서버(/api/members, /api/memberStatus)와 Firestore 규칙이 다시 확인한다.
 import { mountProfile } from '/wae/wae-shell.js';
 import { reasonLabel } from '/wae/wae-report.js';
@@ -36,19 +36,18 @@ async function boot() {
 
 // ---- 화면 전환 (Manage / Plan)
 function route() {
-  const v = (/^\/(plan|world|record|reports)/.exec(location.pathname) || [])[1] || 'manage';
-  if (!/^\/(manage|plan|world|record|reports)/.test(location.pathname)) history.replaceState(null, '', '/manage');
+  if (/^\/world/.test(location.pathname)) history.replaceState(null, '', '/record?s=world'); // 옛 World 탭 주소
+  const v = (/^\/(plan|record|reports)/.exec(location.pathname) || [])[1] || 'manage';
+  if (!/^\/(manage|plan|record|reports)/.test(location.pathname)) history.replaceState(null, '', '/manage');
   document.querySelectorAll('nav.tabs a').forEach((a) => a.classList.toggle('on', a.dataset.v === v));
   $('v-manage').hidden = v !== 'manage';
   $('v-plan').hidden = v !== 'plan';
-  $('v-world').hidden = v !== 'world';
   $('v-record').hidden = v !== 'record';
   $('v-reports').hidden = v !== 'reports';
-  if (v !== 'world') stopOnline();
+  if (v !== 'record') stopOnline();
   document.body.classList.toggle('plan-on', v === 'plan');
   if (v === 'manage') loadMembers();
-  else if (v === 'world') showW(wTab);
-  else if (v === 'record') loadRecords();
+  else if (v === 'record') openRec();
   else if (v === 'reports') loadP();
   else openPlan();
 }
@@ -158,18 +157,38 @@ async function apply(body) {
 }
 
 // ================= Record =================
-// 서비스 이용 기록(auth 서버의 GET /api/record, 관리자만). /record = 모두, /record?u=<uid> = 그 사람만. 최신순, 100줄씩.
+// 서비스 이용 기록(auth 서버의 GET /api/record, 관리자만). /record = 모두, ?u=<uid> = 그 사람만, ?s=<서비스> = 그 서비스만(같이 쓸 수 있음). 최신순, 100줄씩.
+// ?s=world 는 손님까지 남는 World 자체 기록(아래 World)을 보여 준다. 사람을 고른 채면 다른 서비스처럼 그 사람의 이용 기록.
+const SERVICES = ['world', 'chill', 'connect', 'games', 'studio', 'memo', 'pin', 'whyhot', 'study', 'invest', 'fitness', 'group']; // 여기 없는 서비스도 기록에 보이면 뒤에 붙는다
 const REC_NAMES = { whyhot: 'WhyHot', tbh: 'TBH', 'world/light': 'World 2D' };
 const appName = (svc) => REC_NAMES[svc] || String(svc).split('/').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' · ');
-let recs = [], recNext = null, recUid = '', recSeq = 0;
-function openRecord(uid) { history.pushState(null, '', uid ? '/record?u=' + encodeURIComponent(uid) : '/record'); route(); scrollTo(0, 0); }
+let recs = [], recNext = null, recUid = '', recSvc = '', recSeq = 0;
+function openRecord(uid, svc = '') {
+  const q = new URLSearchParams(); if (svc) q.set('s', svc); if (uid) q.set('u', uid);
+  history.pushState(null, '', '/record' + (q.size ? '?' + q : '')); route(); scrollTo(0, 0);
+}
+const recAt = () => { const q = new URLSearchParams(location.search); return { u: q.get('u') || '', s: q.get('s') || '' }; };
+function renderChips() {
+  const { s } = recAt();
+  for (const r of recs) { const n = String(r.svc).split('/')[0]; if (!SERVICES.includes(n)) SERVICES.push(n); }
+  $('recSvc').innerHTML = [''].concat(SERVICES).map((n) => `<button type="button" data-s="${esc(n)}"${n === s ? ' class="on" aria-current="true"' : ''}>${n ? esc(appName(n)) : '전체'}</button>`).join('');
+}
+function openRec() {
+  const { u, s } = recAt(), world = s === 'world' && !u;
+  renderChips();
+  $('recSvc').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('recBox').hidden = world; $('v-world').hidden = !world;
+  if (world) { recSeq++; showW(wTab); } else { stopOnline(); loadRecords(); }
+}
+$('recSvc').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b) openRecord(recAt().u, b.dataset.s); });
 async function loadRecords(more = false) {
-  const seq = ++recSeq, u = new URLSearchParams(location.search).get('u') || '';
-  if (!more) { if (u !== recUid) { recs = []; $('recList').innerHTML = ''; } recUid = u; recNext = null; $('recMore').hidden = true; }
-  $('v-record').classList.toggle('one', !!u);
+  const seq = ++recSeq, { u, s } = recAt();
+  if (!more) { if (u !== recUid || s !== recSvc) { recs = []; $('recList').innerHTML = ''; } recUid = u; recSvc = s; recNext = null; $('recMore').hidden = true; }
+  $('recBox').classList.toggle('one', !!u);
   $('recAll').hidden = !u;
   const q = new URLSearchParams();
   if (u) q.set('uid', u);
+  if (s) q.set('svc', s);
   if (more) q.set('before', recNext);
   $('recMsg').hidden = true; $('recMore').disabled = true;
   let data = null;
@@ -182,7 +201,7 @@ async function loadRecords(more = false) {
   if (!data) { $('recMsg').hidden = false; $('recMsg').textContent = '기록을 불러오지 못했어요.'; return; }
   recs = more ? recs.concat(data.records) : data.records;
   recNext = data.next;
-  renderRecords();
+  renderChips(); renderRecords();
 }
 function dayName(ms) {
   const d = new Date(ms), t = new Date(); t.setHours(0, 0, 0, 0);
@@ -204,11 +223,11 @@ function renderRecords() {
     const who = recUid ? '' : `<button class="who" type="button" data-u="${esc(r.uid)}">${face(r)}<span>${esc(r.name || r.email || r.uid)}</span></button>`;
     // 보고 있는 동안 5분마다 알려 오므로, 마지막 소식이 6분 안이면 쓰는 중으로 본다
     return `<li><time datetime="${t.toISOString()}">${pad(t.getHours())}:${pad(t.getMinutes())}</time>${who}<span class="app">${esc(appName(r.svc))}</span><span class="len">${now - r.last < 6 * 60000 ? '<i title="최근 6분 안에 사용"></i>' : ''}${esc(dur(Math.max(0, r.last - r.at)))}</span></li>`;
-  }).join('')}</ol>`).join('') || '<div class="rec-none">아직 기록이 없어요</div>';
+  }).join('')}</ol>`).join('') || `<div class="rec-none">${recNext ? '최근 기록에는 없어요' : '아직 기록이 없어요'}</div>`;
   $('recMore').hidden = !recNext;
 }
-$('recList').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (b) openRecord(b.dataset.u); });
-$('recAll').addEventListener('click', () => openRecord(''));
+$('recList').addEventListener('click', (e) => { const b = e.target.closest('button[data-u]'); if (b) openRecord(b.dataset.u, recSvc); });
+$('recAll').addEventListener('click', () => openRecord('', recSvc));
 $('recReload').addEventListener('click', () => loadRecords());
 $('recMore').addEventListener('click', () => loadRecords(true));
 
@@ -285,16 +304,16 @@ async function save() {
 }
 window.addEventListener('pagehide', () => { if (saveT) { clearTimeout(saveT); save(); } });
 
-// ================= World =================
+// ================= World (Record 의 World) =================
 // 하위 탭(접두사 world_ 또는 lightworld_): 현재 온라인(world_players, 35초 안에 갱신한 사람, 10초마다 다시) · 접속 기록(world_visits) · 채팅 기록(world_chat_log) · 신고(world_reports)
-// 위 전환: EP World(world_*) / Light World(lightworld_*). 신고는 EP World 에만 있다
-let wTab = 'online', oTimer = null, site = 'world';
+// 위 전환: 3D(world_*) / 2D(lightworld_*). 신고는 3D 에만 있다
+let wTab = 'visits', oTimer = null, site = 'world';
 const C = (n) => `${site}_${n}`;
 function setSite(s) {
   site = s; visits = []; chats = []; vUser = ''; cUser = '';
   document.querySelectorAll('#wsite button').forEach((b) => b.classList.toggle('on', b.dataset.s === s));
   $('wrep').hidden = s !== 'world';
-  showW(s !== 'world' && wTab === 'reports' ? 'online' : wTab);
+  showW(s !== 'world' && wTab === 'reports' ? 'visits' : wTab);
 }
 $('wsite').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b && b.dataset.s !== site) setSite(b.dataset.s); });
 function showW(t) {
@@ -414,7 +433,7 @@ $('rrows').addEventListener('click', async (e) => {
 $('rreload').addEventListener('click', loadReports);
 
 // ================= Reports =================
-// 신고: 모든 앱의 신고(wae_reports, 공통 wae-report.js). World 경찰청 신고는 World 탭. 오류: 화면 오류를 종류별로 센 것(wae_errors, auth 서버 lib/errors.js)
+// 신고: 모든 앱의 신고(wae_reports, 공통 wae-report.js). World 경찰청 신고는 Record 의 World. 오류: 화면 오류를 종류별로 센 것(wae_errors, auth 서버 lib/errors.js)
 let pTab = 'reports', pRows = [];
 const P_HEAD = { reports: ['시각', '서비스', '신고한 사람', '신고된 사람', '이유', '내용', ''], errors: ['마지막', '서비스', '횟수', '오류', ''] };
 const member = (uid) => rows.find((m) => m.uid === uid);
