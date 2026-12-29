@@ -33,6 +33,7 @@ A browser-based canvas design editor: size presets, a shape library (shapes, flo
   - Ctrl/⌘ while dragging turns snapping off
   - Ctrl/⌘+Alt+C and Ctrl/⌘+Alt+V copy and paste a style
   - `?` or Ctrl/⌘+/ shows every shortcut
+- **Slides** (left panel): press and hold a slide, then drag it up or down to reorder (a mouse can drag right away; the list scrolls near its edges, Esc cancels). After you click a slide, Ctrl/⌘+C, X, V, D and Delete act on that slide, ↑/↓ change slides and Ctrl/⌘+↑/↓ move the slide. Selecting a layer sends those keys back to the layer. Shortcuts also work while the keyboard is in Korean input.
 - **Export**:
   - PNG (optionally transparent), JPG, SVG (vector, text stays text) or PDF (one page per slide), at 1×, 2× or 3×
   - the selection only, one slide, chosen slides, or all slides

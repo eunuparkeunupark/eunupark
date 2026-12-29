@@ -65,6 +65,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .slides{flex:1;overflow-y:auto;padding:4px 10px 12px;display:flex;flex-direction:column;gap:12px;position:relative}
 .sthumb{position:relative;width:100%;box-sizing:border-box;background:var(--surface);box-shadow:var(--shadow);border:2px solid transparent;flex:none;cursor:pointer}
 .sthumb.on{border-color:var(--fg)}
+.sthumb{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+#slides.sorting .sthumb{transition:transform .16s ease}
+#slides.sorting .sthumb.lift{transition:none;box-shadow:var(--shadow-lg);z-index:3;cursor:grabbing}
+#slides.sorting .pacts{display:none!important}
 .sthumb canvas{display:block;width:100%;height:auto}
 .sthumb .num{position:absolute;left:6px;top:6px;font-size:11px;font-weight:600;color:#000;background:rgba(255,255,255,.78);border-radius:3px;padding:0 4px}
 .sthumb .pacts{position:absolute;right:4px;top:4px;display:none;gap:3px}
@@ -1475,7 +1479,9 @@ function commit() {
 function undo() { if (S.hi <= 0) return; S.hi--; restore(); }
 function redo() { if (S.hi >= S.hist.length - 1) return; S.hi++; restore(); }
 function restore() {
+  const curId = page() && page().id;
   const d = JSON.parse(S.hist[S.hi]); S.proj.pages = d.pages; S.proj.w = d.w; S.proj.h = d.h; S.pi = Math.min(S.pi, S.proj.pages.length - 1);
+  if (curId && page().id !== curId) { const at = d.pages.findIndex(p => p.id === curId); if (at >= 0) S.pi = at; } // stay on the same slide when undo moves it
   if (!selEl()) S.sel = null; S.multi = []; S.editing = null; renderAll(); scheduleSave();
 }
 let saveT = null;
@@ -2169,7 +2175,7 @@ function dupInPlace(ids) {
   for (const id of ids) { const e = findEl(id), arr = e && parentArr(id); if (!arr) continue; const c = reId(clone(e)); arr.splice(arr.indexOf(e) + 1, 0, c); out.push(c.id); }
   setSelection(out); return out;
 }
-function copySel() { S.clip = selIds().map(findEl).filter(Boolean).map(clone); S.clipAt = Date.now(); }
+function copySel() { S.clipPage = null; S.clip = selIds().map(findEl).filter(Boolean).map(clone); S.clipAt = Date.now(); }
 function pasteClip() {
   if (!S.clip || !S.clip.length) return;
   const cs = S.clip.map(e => { const c = reId(clone(e)); translateEl(c, 30, 30); return c; });
@@ -2437,12 +2443,13 @@ function renderSlides(now) {
   clearTimeout(thumbT);
   const run = () => {
     if (!S.proj || S.railTab !== 'slide') return;
-    const box = $('#slides'), keep = box.scrollTop; box.innerHTML = '';
+    if (sp) { thumbT = setTimeout(run, 250); return; } // a slide is being pressed or dragged: redraw after it is dropped
+    const box = $('#slides'), keep = box.scrollTop, hadFocus = !!document.activeElement && document.activeElement.classList.contains('sthumb'); box.innerHTML = '';
     const tw = Math.max(80, (box.clientWidth || 200) - 24), dpr = devicePixelRatio || 1, n = S.proj.pages.length;
     S.proj.pages.forEach((pg, i) => {
       const cv = renderPage(document.createElement('canvas'), S.proj, pg, Math.max(.02, tw / S.proj.w * dpr)); cv.className = 'chk';
-      const b = h('div', { class:'sthumb' + (i === S.pi ? ' on' : ''), role:'button', tabindex:'0', 'aria-label':`Slide ${i + 1} of ${n}`, 'aria-current': i === S.pi ? 'true' : null,
-        onclick: () => goPage(i), onkeydown: ev => { if (ev.target === b && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); goPage(i); } } }, [cv, h('span', { class:'num' }, String(i + 1))]);
+      const b = h('div', { class:'sthumb' + (i === S.pi ? ' on' : ''), role:'button', tabindex:'0', 'aria-label':`Slide ${i + 1} of ${n}`, 'aria-current': i === S.pi ? 'true' : null, title: n > 1 ? 'Press and hold to drag' : null,
+        onclick: () => pickSlide(i), onkeydown: ev => { if (ev.target === b && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.stopPropagation(); pickSlide(i); } } }, [cv, h('span', { class:'num' }, String(i + 1))]);
       const acts = h('span', { class:'pacts' });
       const dup = h('button', { type:'button', title:'Duplicate slide', 'aria-label':`Duplicate slide ${i + 1}`, onclick: ev => { ev.stopPropagation(); dupPage(i); } }); dup.append(iconEl('copy')); acts.append(dup);
       if (n > 1) { const del = h('button', { type:'button', title:'Delete slide', 'aria-label':`Delete slide ${i + 1}`, onclick: ev => { ev.stopPropagation(); delPage(i); } }); del.append(iconEl('trash')); acts.append(del); }
@@ -2450,6 +2457,7 @@ function renderSlides(now) {
     });
     box.append(h('button', { type:'button', class:'sadd', title:'Add slide', 'aria-label':'Add slide', onclick: addPage }, '+'));
     box.scrollTop = keep;
+    if (hadFocus) { const on = box.querySelector('.sthumb.on'), was = S.slideFocus; if (on) on.focus({ preventScroll:true }); S.slideFocus = was; }
   };
   now ? run() : (thumbT = setTimeout(run, 250));
 }
@@ -2460,19 +2468,69 @@ function goPage(i) {
 function addPage() {
   endEdit(); const cur = page();
   S.proj.pages.splice(S.pi + 1, 0, { id: uid(), bg: cur.bg, bga: cur.bga ?? 1, els: [] });
-  S.pi++; setSelection([]); S.drawId = null; renderAll(); commit();
-  requestAnimationFrame(() => { const n = $('#slides .sthumb.on'); if (n) n.scrollIntoView({ block:'nearest' }); });
+  S.pi++; setSelection([]); S.drawId = null; renderAll(); commit(); showSlide();
 }
 function dupPage(i) {
   endEdit(); const c = clone(S.proj.pages[i]); c.id = uid(); c.els.forEach(reId);
-  S.proj.pages.splice(i + 1, 0, c); S.pi = i + 1; setSelection([]); S.drawId = null; renderAll(); commit();
+  S.proj.pages.splice(i + 1, 0, c); S.pi = i + 1; setSelection([]); S.drawId = null; renderAll(); commit(); showSlide();
 }
 function delPage(i) {
-  if (S.proj.pages.length < 2) return;
+  if (S.proj.pages.length < 2) { toast('A design needs at least one slide.'); return; }
   endEdit(); S.proj.pages.splice(i, 1);
   if (i < S.pi) S.pi--; else if (i === S.pi) S.pi = Math.max(0, i - 1);
   S.pi = Math.min(S.pi, S.proj.pages.length - 1); setSelection([]); S.drawId = null; renderAll(); commit();
-  toast(`Slide ${i + 1} deleted. Press Ctrl+Z to undo.`);
+  showSlide(); toast(`Slide ${i + 1} deleted. Press Ctrl+Z to undo.`);
+}
+function showSlide() { requestAnimationFrame(() => { const n = $('#slides .sthumb.on'); if (n) n.scrollIntoView({ block:'nearest' }); }); }
+/* clicking a slide also drops the layer selection, so Ctrl+C / X / V / D and Delete act on the slide */
+function pickSlide(i) {
+  if (i !== S.pi) { goPage(i); return; }
+  endEdit(); if (selIds().length) { setSelection([]); renderOverlay(); renderToolbar(); }
+}
+const onSlides = () => S.slideFocus && S.railTab === 'slide' && S.railOpen && !selIds().length;
+function copyPage() { S.clip = null; S.clipPage = clone(page()); S.clipAt = Date.now(); }
+function pastePage() {
+  if (!S.clipPage) return;
+  endEdit(); const c = clone(S.clipPage); c.id = uid(); c.els.forEach(reId);
+  S.proj.pages.splice(S.pi + 1, 0, c); S.pi++; setSelection([]); S.drawId = null; renderAll(); commit(); showSlide();
+}
+function movePage(from, to) {
+  const n = S.proj.pages.length; to = clamp(to, 0, n - 1);
+  endEdit(); if (from !== to) S.proj.pages.splice(to, 0, S.proj.pages.splice(from, 1)[0]);
+  if (from === to && S.pi === to) return;
+  S.pi = to; setSelection([]); S.drawId = null; renderAll(); commit(); showSlide();
+}
+/* press and hold (or drag with a mouse) a slide to reorder: the others make room, the list scrolls near its edges */
+let sp = null;
+function liftSlide(st) {
+  const box = $('#slides'), cards = [...box.querySelectorAll('.sthumb')];
+  if (cards.length < 2 || !cards[st.i]) return;
+  st.lifted = true; st.cards = cards; st.to = st.i; st.top0 = box.scrollTop; st.step = cards[1].offsetTop - cards[0].offsetTop;
+  box.classList.add('sorting'); cards[st.i].classList.add('lift');
+  try { cards[st.i].setPointerCapture(st.pid); } catch {}
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  const tick = () => {
+    if (sp !== st) return;
+    const r = box.getBoundingClientRect(), up = r.top + 44 - st.cy, dn = st.cy - (r.bottom - 44);
+    const v = up > 0 ? -Math.min(16, up * .3) : dn > 0 ? Math.min(16, dn * .3) : 0;
+    if (v) { box.scrollTop += v; dragSlide(st); }
+    st.raf = requestAnimationFrame(tick);
+  };
+  dragSlide(st); st.raf = requestAnimationFrame(tick);
+}
+function dragSlide(st) {
+  const n = st.cards.length, dy = clamp(st.cy - st.y + $('#slides').scrollTop - st.top0, -st.i * st.step, (n - 1 - st.i) * st.step);
+  st.to = clamp(st.i + Math.round(dy / st.step), 0, n - 1);
+  st.cards.forEach((c, k) => {
+    const sh = k === st.i ? dy : k > st.i && k <= st.to ? -st.step : k < st.i && k >= st.to ? st.step : 0;
+    c.style.transform = sh ? `translateY(${sh}px)` : '';
+  });
+}
+function endSlideDrag(drop) {
+  const st = sp; if (!st) return; sp = null; clearTimeout(st.timer); cancelAnimationFrame(st.raf);
+  if (!st.lifted) return;
+  $('#slides').classList.remove('sorting'); st.cards.forEach(c => { c.classList.remove('lift'); c.style.transform = ''; });
+  if (drop) movePage(st.i, st.to);
 }
 
 /* ---------- layers panel ---------- */
@@ -3596,7 +3654,8 @@ function showShortcuts() {
     const g = h('div', { class:'keys' }, [
       h('h4', {}, 'Tools'), K(['V'], 'Select'), K(['H'], 'Hand (move the view)'), K(['Space', 'drag'], 'Move the view'), K(['T'], 'Text'), K(['R'], 'Shape'), K(['L'], 'Line'), K(['P'], 'Pen'), K(['I'], 'Image'),
       h('h4', {}, 'View'), K(['Shift', '1'], 'Zoom to fit'), K(['Shift', '2'], 'Zoom to selection'), K([MODK, '+'], 'Zoom in'), K([MODK, '−'], 'Zoom out'), K([MODK, '0'], 'Fit'), K(['Shift', 'R'], 'Rulers'), K([MODK, '\''], 'Layout grid'),
-      h('h4', {}, 'Edit'), K([MODK, 'Z'], 'Undo'), K([MODK, 'Shift', 'Z'], 'Redo'), K([MODK, 'C'], 'Copy'), K([MODK, 'V'], 'Paste'), K([MODK, 'D'], 'Duplicate'), K([A, 'drag'], 'Duplicate while moving'), K([MODK, A, 'C'], 'Copy style'), K([MODK, A, 'V'], 'Paste style'), K(['Del'], 'Delete'), K([MODK, 'A'], 'Select all'),
+      h('h4', {}, 'Edit'), K([MODK, 'Z'], 'Undo'), K([MODK, 'Shift', 'Z'], 'Redo'), K([MODK, 'C'], 'Copy'), K([MODK, 'X'], 'Cut'), K([MODK, 'V'], 'Paste'), K([MODK, 'D'], 'Duplicate'), K([A, 'drag'], 'Duplicate while moving'), K([MODK, A, 'C'], 'Copy style'), K([MODK, A, 'V'], 'Paste style'), K(['Del'], 'Delete'), K([MODK, 'A'], 'Select all'),
+      h('h4', {}, 'Slides (click a slide in the left panel first)'), K(['hold', 'drag'], 'Reorder slides'), K([MODK, '↑ ↓'], 'Move slide up / down'), K(['↑ ↓'], 'Previous / next slide'), K([MODK, 'C / X / V'], 'Copy / cut / paste slide'), K([MODK, 'D'], 'Duplicate slide'), K(['Del'], 'Delete slide'),
       h('h4', {}, 'Arrange'), K([A, 'A'], 'Align left'), K([A, 'H'], 'Align horizontal centers'), K([A, 'D'], 'Align right'), K([A, 'W'], 'Align top'), K([A, 'V'], 'Align vertical centers'), K([A, 'S'], 'Align bottom'), K([A, 'Shift', 'H'], 'Distribute horizontally'), K([A, 'Shift', 'V'], 'Distribute vertically'),
       K(['Shift', 'H'], 'Flip horizontal'), K(['Shift', 'V'], 'Flip vertical'), K([MODK, ']'], 'Bring forward'), K([MODK, '['], 'Send backward'), K([MODK, 'G'], 'Merge into a group'), K([MODK, 'Shift', 'G'], 'Ungroup'), K([MODK, 'Shift', 'L'], 'Lock / unlock'), K([MODK, 'Shift', 'H'], 'Hide / show'),
       h('h4', {}, 'Layer'), K(['1', '…', '9'], 'Opacity 10% … 90%'), K(['0'], 'Opacity 100%'), K(['←↑→↓'], 'Nudge 1 px'), K(['Shift', '←↑→↓'], 'Nudge 10 px'), K(['Enter'], 'Edit text'),
@@ -3627,7 +3686,10 @@ addEventListener('keydown', ev => {
   if (!S.proj || $('#editor').hidden) return;
   const tag = (ev.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || ev.target.isContentEditable || document.querySelector('.scrim')) return;
-  const mod = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase(), code = ev.code || '';
+  const mod = ev.ctrlKey || ev.metaKey, code = ev.code || '';
+  let k = ev.key.toLowerCase();
+  if (/^Key[A-Z]$/.test(code) && (k === 'process' || /[^\x00-\x7f]/.test(k))) k = code[3].toLowerCase(); // Korean (or other non-Latin) input: use the physical key
+  if (sp && sp.lifted) { ev.preventDefault(); if (k === 'escape') endSlideDrag(false); return; }
   if (ev.key === 'Alt') { ev.preventDefault(); if (!S.alt) { S.alt = true; drawOverlay(); } return; }
   if (code === 'Space' && !mod) { ev.preventDefault(); if (!S.space) { S.space = true; $('#stage').classList.add('pan-ready'); } return; }
   if (mod && ev.altKey && (code === 'KeyC' || code === 'KeyV')) { ev.preventDefault(); code === 'KeyC' ? copyStyle() : pasteStyle(); return; }
@@ -3637,6 +3699,13 @@ addEventListener('keydown', ev => {
   if (mod && (code === 'Slash' || ev.key === '/')) { ev.preventDefault(); showShortcuts(); return; }
   if (mod && k === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { ev.preventDefault(); redo(); return; }
+  if (onSlides() && !ev.altKey && !ev.shiftKey) {
+    if (mod && k === 'c') { copyPage(); return; }
+    if (mod && k === 'x') { copyPage(); delPage(S.pi); return; }
+    if (mod && k === 'd') { ev.preventDefault(); dupPage(S.pi); return; }
+    if (!mod && (k === 'delete' || k === 'backspace')) { ev.preventDefault(); delPage(S.pi); return; }
+    if (k === 'arrowup' || k === 'arrowdown') { ev.preventDefault(); const to = S.pi + (k === 'arrowup' ? -1 : 1); if (mod) movePage(S.pi, to); else { goPage(to); showSlide(); } return; }
+  }
   if (mod && k === 'd') { ev.preventDefault(); duplicateSel(); return; }
   if (mod && k === 'a') { ev.preventDefault(); selectAll(); return; }
   if (mod && k === 'g') { ev.preventDefault(); ev.shiftKey ? ungroupSel() : groupSel(); return; }
@@ -3732,7 +3801,7 @@ function addTextBox(txt) {
 const inEditable = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable); };
 for (const evName of ['copy', 'cut']) document.addEventListener(evName, ev => {
   if (!S.proj || $('#editor').hidden || inEditable() || !ev.clipboardData) return;
-  if (S.clip && S.clipAt && Date.now() - S.clipAt < 1500) { ev.clipboardData.setData('text/plain', MARK); ev.preventDefault(); }
+  if ((S.clip || S.clipPage) && S.clipAt && Date.now() - S.clipAt < 1500) { ev.clipboardData.setData('text/plain', MARK); ev.preventDefault(); }
 });
 document.addEventListener('paste', ev => {
   if (!S.proj || $('#editor').hidden || document.querySelector('.scrim') || inEditable()) return;
@@ -3742,6 +3811,7 @@ document.addEventListener('paste', ev => {
   const txt = cd.getData('text/plain') || '';
   ev.preventDefault(); closePop();
   if (files.length) { files.forEach((f, i) => addImageFile(f, i)); return; }
+  if (S.clipPage && (txt === MARK || !txt.trim())) { pastePage(); return; }
   if (S.clip && S.clip.length && (txt === MARK || !txt.trim())) { pasteClip(); return; }
   if (txt.trim() && txt !== MARK) { addTextBox(txt.trim()); return; }
   toast('Nothing to paste. Copy an element or an image first.');
@@ -3805,6 +3875,29 @@ $('#layers').addEventListener('pointerup', ev => {
 $('#layers').addEventListener('pointercancel', () => { if (!lp) return; clearTimeout(lp.timer); if (lp.lifted) { lp.row.classList.remove('lift'); lp.row.style.transform = ''; clearDropUI(); } lp = null; });
 $('#layers').addEventListener('touchmove', ev => { if (lp && lp.lifted) ev.preventDefault(); }, { passive:false });
 $('#layers').addEventListener('contextmenu', ev => { if (lp) ev.preventDefault(); });
+/* slides: hold to reorder (a mouse can also just drag) */
+document.addEventListener('pointerdown', ev => { const t = ev.target; if (t && t.closest && !t.closest('.scrim, .toast')) S.slideFocus = !!t.closest('#slides'); }, true);
+$('#slides').addEventListener('focusin', () => { S.slideFocus = true; });
+$('#slides').addEventListener('pointerdown', ev => {
+  const c = ev.target.closest('.sthumb');
+  if (!c || sp || ev.button !== 0 || ev.target.closest('button')) return;
+  const st = sp = { i: [...$('#slides').querySelectorAll('.sthumb')].indexOf(c), y: ev.clientY, x: ev.clientX, cy: ev.clientY, pid: ev.pointerId, lifted:false };
+  st.timer = setTimeout(() => { if (sp === st) liftSlide(st); }, 300);
+});
+addEventListener('pointermove', ev => {
+  if (!sp || ev.pointerId !== sp.pid) return;
+  sp.cy = ev.clientY;
+  if (!sp.lifted) {
+    if (Math.hypot(ev.clientX - sp.x, ev.clientY - sp.y) <= 6) return;
+    if (ev.pointerType !== 'mouse') { endSlideDrag(false); return; } // a finger that moves right away is scrolling
+    clearTimeout(sp.timer); liftSlide(sp); return;
+  }
+  ev.preventDefault(); dragSlide(sp);
+});
+addEventListener('pointerup', ev => { if (sp && ev.pointerId === sp.pid) endSlideDrag(true); });
+addEventListener('pointercancel', ev => { if (sp && ev.pointerId === sp.pid) endSlideDrag(false); });
+$('#slides').addEventListener('touchmove', ev => { if (sp && sp.lifted) ev.preventDefault(); }, { passive:false });
+$('#slides').addEventListener('contextmenu', ev => { if (sp) ev.preventDefault(); });
 addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 if (document.fonts) document.fonts.ready.then(() => { if (S.proj) { syncTextHeights(); renderOverlay(); renderRail(false); } else if (!$('#home').hidden) renderOld(); });
