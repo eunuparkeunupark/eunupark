@@ -37,6 +37,9 @@ import { showWin, closeWin } from './wincam.js';
 import { initPlan } from './plan.js';
 import { initYt } from './yt.js';
 import { initChat } from './chat.js';
+import { createPush } from './push.js';
+import { initFloat } from './float.js';
+import { dropLast, keepLast, lastRoom } from './again.js';
 import { photoParts, shareTime } from './photoparts.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
@@ -45,6 +48,7 @@ const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
 const WAIT = () => L('여러 번 틀렸어요. 1분 뒤에 다시 해 주세요', 'Too many tries. Try again in a minute');
 const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
+const RING = 'chill.ring'; // 로비에서 '통화하기'를 누른 친구: 방에 들어가면 바로 부른다
 const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#offline' : ''}`;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
 
@@ -67,13 +71,18 @@ addEventListener('online', () => { if (document.querySelector('#lobby:not([hidde
 
 // ── 로비: 친구 목록 | 친구가 연 방, 아래 툴바로 넘김(friends.js). 잠긴 방은 4자리 비밀번호 ──
 function lobby(store) {
-  const box = $('lobby'), fr = createFriends(store), say = (t) => { const x = $('toast'); x.textContent = t; x.hidden = false; setTimeout(() => { x.hidden = true; }, 3000); };
-  const pages = lobbyPages(box, $('ltabs')), draw = () => drawLobby(box, fr, (k) => LABEL[k]);
-  fr.on(draw); window.__fr = fr; // 테스트용
+  const box = $('lobby'), fr = createFriends(store), push = createPush(store), say = (t) => { const x = $('toast'); x.textContent = t; x.hidden = false; setTimeout(() => { x.hidden = true; }, 3000); };
+  const pages = lobbyPages(box, $('ltabs')), draw = () => drawLobby(box, fr, (k) => LABEL[k], push);
+  fr.on(draw); push.on(draw); push.onCall(fr.ring); document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+  const callTo = (u) => { try { sessionStorage.setItem(RING, u); } catch {} location.href = roomURL(roomId()); }; window.__fr = fr; // 테스트용
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b) return; const u = b.dataset.u;
     if (b.dataset.f === 'new') { location.href = roomURL(roomId()); return; }
-    if (b.dataset.f === 'who') { openWho({ store, fr, uid: u, toast: say, ref: 'friends' }); return; }
+    if (b.dataset.f === 'again') { const r = lastRoom(); if (r) location.href = roomURL(r.id); else draw(); return; }
+    if (b.dataset.f === 'noagain') { dropLast(); draw(); return; }
+    if (b.dataset.f === 'nobell') { push.hide(); return; }
+    if (b.dataset.f === 'bell') { if (push.state() === 'on') push.turnOff().then(() => say(L('이 기기의 알림을 껐어요', 'Notifications are off on this device'))); else push.turnOn().then((ok) => ok && say(L('이제 친구가 부르면 알려 줄게요', "You'll be notified when friends call"))); return; }
+    if (b.dataset.f === 'who') { openWho({ store, fr, uid: u, toast: say, ref: 'friends', ring: callTo }); return; }
     b.disabled = true; (b.dataset.f === 'ok' ? fr.accept(u) : fr.remove(u)).catch((err) => { console.warn('chill: friend', err?.code || err); b.disabled = false; say(L('지금은 할 수 없어요. 잠시 뒤에 다시 해 주세요', "That's not available right now. Try again in a moment")); });
   });
   box.addEventListener('click', async (e) => {
@@ -139,7 +148,7 @@ function room(store, rid) {
   store.safety.on(() => { applyKick(); render(); }); // 차단 목록이 바뀌면 바로
   function kickedOut() {
     if (kicked) return; kicked = true;
-    try { sessionStorage.setItem(KICK_KEY, '1'); } catch {}
+    dropLast(); try { sessionStorage.setItem(KICK_KEY, '1'); } catch {}
     const go = () => exit();
     if (!ui.joined) { go(); return; }
     setTimeout(go, 1500); call.leave().then(go, go);
@@ -177,7 +186,7 @@ function room(store, rid) {
 
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
   // 친구: 통화 칸의 사람을 누르면 카드(게임 중에는 칸 위 이름만), 통화 중이면 내 방이 친구에게 보임
-  const fr = mp ? null : createFriends(store); window.__fr = fr;
+  const fr = mp ? null : createFriends(store), push = mp ? null : createPush(store); window.__fr = fr; push?.onCall(fr.ring);
   const who = (u) => { if (fr && u && u !== me.uid && !isBot(u)) openWho({ store, fr, uid: u, name: nameOf(u), photo: photoOf(u), toast: (t) => toast(t), ref: `room ${rid}`, here: rid, sample: () => chat.linesOf(u) }); };
   fr?.on(() => { if (ui.mem) renderMem(); });
   function tellFriends() { if (!fr) return; const p = games.st.pub, n = people().length; fr.setRoom(rid, ui.joined ? { id: rid, name: String(room.name || '').slice(0, 30), n, since: myAt, g: p?.phase === 'play' ? String(p.game || '') : '', lock: !!room.locked } : null); }
@@ -268,7 +277,7 @@ function room(store, rid) {
     if (!room.locked) pinBox({ title: L('방 잠그기', 'Lock room'), acts: [{ label: L('잠그기', 'Lock'), go: set }] });
     else pinBox({ title: L('잠김', 'Locked'), value: await store.getPin(rid).catch(() => ''), acts: [{ label: L('바꾸기', 'Change'), go: set }, { label: L('풀기', 'Unlock'), cls: 'ghost', any: true, go: () => set(null) }] });
   }
-  async function goLobby() { if (ui.joined) { await summary(true); await call.leave(); } exit(); }
+  async function goLobby() { if (ui.joined) { if (!mp && !kicked) keepLast(rid, room.name); await summary(true); await call.leave(); } exit(); }
 
   // ── 휴대폰 뒤로 가기: 방에 들어와 있으면 바로 나가지 않고 묻는다 ──
   // 들어올 때 주소는 같고 표시만 다른 칸(guard)을 하나 쌓아 두고, 뒤로 가면 그 칸이 빠지면서 창이 뜬다.
@@ -307,8 +316,8 @@ function room(store, rid) {
   tabs.querySelector('[data-tab=call]').innerHTML = icon('phone');
   tabs.querySelector('[data-tab=games]').innerHTML = icon('pad');
   tabs.querySelector('[data-tab=plan]').innerHTML = icon('tools');
-  // 왼쪽 위 줄 맨 끝 빨간 X: 바로 통화를 끊고 로비로
-  const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; setTimeout(exit, 1500); goLobby().catch(exit); }; // 서버가 느려도 1.5초 안에 나감
+  // 끊기(빨간 수화기): 다른 버튼과 떨어뜨려 둔다(휴대폰은 방 이름 줄 왼쪽 끝에 혼자). 바로 끊기고, 실수였으면 로비의 '다시 들어가기'(js/again.js)
+  const hang = $('bHang'); hang.innerHTML = icon('hang'); hang.onclick = () => { hang.disabled = true; setTimeout(exit, 1500); goLobby().catch(exit); }; // 서버가 느려도 1.5초 안에 나감
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
   $('bMic').onclick = async () => { if (!(await call.toggleMic())) devHelp('mic'); savePref(); };
   $('bCam').onclick = async () => { if (!(await call.toggleCam())) devHelp('cam'); savePref(); };
@@ -331,12 +340,29 @@ function room(store, rid) {
     else text = L(`주소창 왼쪽 아이콘을 눌러 ${N}를 허용하고 다시 눌러 주세요.`, `Tap the icon left of the address, allow the ${N}, then tap the button again.`);
     askBox({ title, text, no: L('확인', 'OK') });
   }
-  $('bShare').onclick = invite;
+  $('bShare').onclick = () => callBox();
   $('bSet').onclick = () => { ui.sheet = !ui.sheet; if (ui.sheet) { chat.close(); ui.mem = false; renderMem(); } renderSheet(); };
   $('bMem').innerHTML = icon('menu');
   $('bMem').onclick = () => { ui.mem = !ui.mem; ui.kickAsk = null; if (ui.mem) { chat.close(); ui.sheet = false; renderSheet(); } renderMem(); };
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
   const savePref = () => { if (!mp) try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
+
+  // 친구 부르기: 친구가 있으면 목록에서 바로(알림이 감), 없으면 링크 공유
+  const rung = new Map(); // uid → 'wait' | 결과
+  async function ringTo(u) {
+    if (!push || rung.get(u) === 'wait') return; rung.set(u, 'wait'); drawCall();
+    const r = await push.call(rid, u), nm = fr.nameOf(u); rung.set(u, r); drawCall();
+    toast(r === 'ok' ? L(`${nm}님에게 알림을 보냈어요`, `Notified ${nm}`) : r === 'off' ? L(`${nm}님은 알림을 안 켜 뒀어요. 링크를 보내 주세요`, `${nm} hasn't turned on notifications. Send the link instead`) : r === 'soon' ? L('방금 불렀어요. 잠시 뒤에 다시 해 주세요', 'You just called. Try again in a moment') : L('부르지 못했어요. 링크를 보내 주세요', "Couldn't call. Send the link instead"));
+  }
+  const canCall = () => (fr ? fr.list().filter((u) => !rowOf(u) && !store.safety.has(u)) : []);
+  function callBox() { if (!ui.joined || !canCall().length) { invite(); return; } rung.clear(); $('callbox').hidden = false; drawCall(); }
+  function drawCall() {
+    const b = $('callbox'); if (b.hidden) return;
+    b.innerHTML = `<div class="en-card cb-card"><button class="who-x" data-c="x" aria-label="${L('닫기', 'Close')}">${icon('close')}</button><h2>${L('친구 부르기', 'Invite friends')}</h2><div class="cb-l">${canCall().map((u) => { const s = rung.get(u); return `<div class="fr${fr.online(u) ? ' on' : ''}">${fr.face(u)}<span class="fr-n"><b>${esc(fr.nameOf(u))}</b><i>${fr.online(u) ? L('접속 중', 'Online') : L('접속 안 함', 'Offline')}</i></span><button class="sh-b yes" data-c="${esc(u)}" ${s === 'wait' || s === 'ok' ? 'disabled' : ''}>${s === 'ok' ? L('불렀어요', 'Called') : L('부르기', 'Call')}</button></div>`; }).join('')}</div><button class="en-go" data-c="link">${L('초대 링크 보내기', 'Send invite link')}</button></div>`;
+  }
+  $('callbox').onclick = (e) => { const b = e.target.closest('[data-c]'); if (e.target === $('callbox') || b?.dataset.c === 'x') $('callbox').hidden = true; else if (b?.dataset.c === 'link') invite(); else if (b && !b.disabled) ringTo(b.dataset.c); };
+  // 작은 창·잠금 화면의 통화 버튼
+  const float = initFloat({ call, me, btn: $('bPip'), others: () => people().map((r) => r.id).filter((u) => u !== me.uid), streamOf: (u) => streamOf(u), nameOf, speaking: () => ui.speaking, toast: (t) => toast(t), joined: () => ui.joined && !mp, onHang: () => hang.onclick(), onCam: () => $('bCam').onclick() });
 
   async function invite() {
     try { if (navigator.share && matchMedia('(pointer:coarse)').matches) { await navigator.share({ title: 'EP Chill', url: link }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -392,6 +418,10 @@ function room(store, rid) {
     ui.joined = true; setBusy(true); arm(); myAt = Date.now(); enter.hidden = true; savePref(); theme(); render(); claim(); summary(); if (!mp) plan.start();
     if (myLook().snd) sound.enter(myLook().snd);
     countCams(); awake();
+    if (!mp) {
+      keepLast(rid, room.name); const u = sessionStorage.getItem(RING); sessionStorage.removeItem(RING);
+      if (u) ringTo(u); if (people().length === 1) push.opened(rid); // 부른 친구에게는 부름만, 다른 친구에게는 방을 열었다고
+    }
     const lost = mp ? '' : st0.mic && call.S.noMic ? 'mic' : st0.cam && !call.S.cam ? 'cam' : '', why = lost === 'mic' ? call.S.micErr : call.S.camErr;
     if (lost) { if (why === 'NotAllowedError') devHelp(lost); else toast(lost === 'mic' ? L('마이크 없이 들어왔어요', 'Joined without a microphone') : L('카메라를 켤 수 없어요', "Can't turn on the camera")); } // 거절했을 때만 창으로(마이크가 없는 PC 는 짧게)
   });
@@ -426,7 +456,7 @@ function room(store, rid) {
   // 게임 중에도 위·아래 메뉴는 그대로: 게임 탭이면 무대, 통화 탭이면 얼굴만
   const onStage = () => inGame() && ui.tab === 'games';
   grid.addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t && !lvote() && (!onStage() || e.target.closest('.t-head'))) who(t.dataset.u); });
-  const aloneB = $('alone'); aloneB.innerHTML = `${icon('share')}<span>${L('친구 부르기', 'Invite friends')}</span>`; aloneB.onclick = invite;
+  const aloneB = $('alone'); aloneB.innerHTML = `${icon('share')}<span>${L('친구 부르기', 'Invite friends')}</span>`; aloneB.onclick = callBox;
   const tiles = new Map(); // uid → { el, video, key }
   function people() {
     const rows = call.members.slice();
@@ -454,7 +484,7 @@ function room(store, rid) {
       else console.warn('chill: summary', e);
     }
   }
-  setInterval(() => summary(), 15000);
+  setInterval(() => { summary(); if (ui.joined && !mp && !kicked) keepLast(rid, room.name); }, 15000);
   addEventListener('pagehide', () => { summary(true); });
   // ── 들어오고 나가는 사람 알림: 위 가운데 작은 알림(얼굴 + 이름) + 짧은 소리.
   // 내가 들어온 직후 3초는 이미 있던 사람으로 보고 알리지 않는다. 나감은 5초 기다렸다가(잠깐 끊겼다 돌아오면 둘 다 안 알림).
@@ -526,6 +556,7 @@ function room(store, rid) {
     renderCard(); settle(); paintVs(); chat.paint();
     // 혼자면 친구를 부르는 큰 버튼(통화 탭)
     aloneB.hidden = !(ui.joined && !mp && ui.tab === 'call' && people().length === 1);
+    float.paint(room.name);
     if (canFlip() && !bFlip.isConnected) tiles.get(me.uid)?.el.append(bFlip); else if (!canFlip()) bFlip.remove();
     if (ui.sheet) renderSheet();
     if (ui.mem) renderMem();
@@ -533,7 +564,7 @@ function room(store, rid) {
   function streamOf(u) {
     if (u === me.uid) return call.S.cam ? call.localVideo : null;
     const p = call.peers.get(u); const r = rowOf(u);
-    return p && p.video && r && r.cam ? p.video : null;
+    return p && p.video && r && r.cam && !p.away ? p.video : null;
   }
   function avatarHTML(u, cls) {
     const ph = photoOf(u);
@@ -554,7 +585,8 @@ function room(store, rid) {
       let t = tiles.get(u);
       if (!t) {
         const el = document.createElement('div'); el.className = 'tile'; el.dataset.u = u;
-        el.innerHTML = '<video autoplay playsinline muted></video><div class="t-mid"></div><div class="t-head"></div><div class="t-mute"></div><div class="t-badge"></div>';
+        el.innerHTML = '<video autoplay playsinline muted></video><div class="t-mid"></div><div class="t-head"></div><div class="t-mute"></div><div class="t-badge"></div><div class="t-away" hidden></div>';
+        el.querySelector('.t-away').textContent = L('다른 앱 보는 중', 'In another app');
         t = { el, video: el.querySelector('video'), key: '', src: null };
         tiles.set(u, t);
       }
@@ -572,7 +604,7 @@ function room(store, rid) {
       t.el.classList.toggle('vid', !!s);
       t.video.classList.toggle('mirror', u === me.uid && call.S.face === 'user'); // 뒤 카메라는 글씨가 뒤집히지 않게 그대로
       const p = call.peers.get(u);
-      t.el.classList.toggle('bot', !!r.bot);
+      t.el.classList.toggle('bot', !!r.bot); t.el.querySelector('.t-away').hidden = !(p && p.away);
       const lk = lookOf(u).bd || ''; if (t.bd !== lk) { if (t.bd) t.el.classList.remove(`bd-${t.bd}`); if (lk) t.el.classList.add(`bd-${lk}`); t.bd = lk; }
       t.el.classList.toggle('me', u === me.uid);
       t.el.classList.toggle('wait', u !== me.uid && !r.bot && !(p && p.pc.connectionState === 'connected'));

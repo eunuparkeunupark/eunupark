@@ -4,6 +4,7 @@
 import { L as tr } from './i18n.js';
 import { $, esc, icon, initial, validRoom } from './util.js';
 import { sound } from './sound.js';
+import { againHTML } from './again.js';
 
 const BEAT = 60000, ALIVE = 150000;
 export const pairId = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
@@ -48,8 +49,8 @@ export function createFriends(store) {
   setInterval(emit, 20000);
 
   // ── 알림(위 가운데): 오른쪽 버튼을 누르면 바로 ──
-  function pop(u, text, label, go) {
-    const box = $('notes'); if (!box) return; const el = document.createElement('div'); el.className = 'note in act'; el.innerHTML = `${face(u, 'sm')}<span><b>${esc(nameOf(u))}</b> ${tr(`님이 ${text}`, `${text}`)}</span><button>${label}</button>`;
+  function pop(u, text, label, go, nm = '') {
+    const box = $('notes'); if (!box) return; const el = document.createElement('div'); el.className = 'note in act'; el.innerHTML = `${u ? face(u, 'sm') : icon('bell')}<span><b>${esc(nm || nameOf(u))}</b> ${tr(`님이 ${text}`, `${text}`)}</span><button>${label}</button>`;
     el.querySelector('button').onclick = () => { el.remove(); go(); }; box.prepend(el); while (box.children.length > 3) box.lastChild.remove(); requestAnimationFrame(() => el.classList.add('on'));
     setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 9000); sound.join();
   }
@@ -58,8 +59,14 @@ export function createFriends(store) {
   const askNote = (u) => document.body.classList.contains('in-lobby') || pop(u, tr('친구 요청을 보냈어요', 'sent you a friend request'), tr('수락', 'Accept'), () => A.accept(u));
   function face(u, cls = '') { const p = users.get(u)?.photo; return `<span class="av ${cls}">${p ? `<img src="${esc(p)}" alt="" referrerpolicy="no-referrer">` : esc(initial(nameOf(u)))}</span>`; }
 
+  // 앱을 보고 있을 때 온 부름(sw.js → push.js): 다른 방에 있어도 위에 뜨고, 누르면 그 방으로
+  const ring = ({ rid, kind, name }) => {
+    if (rid === here || Date.now() - (told.get(kind + rid) || 0) < 20000) return; told.set(kind + rid, Date.now());
+    if (kind === 'open') { if (Date.now() - (told.get(rid) || 0) < 600000) return; told.set(rid, Date.now()); }
+    pop('', kind === 'call' ? tr('불러요', 'is calling you') : tr('방을 열었어요', 'opened a room'), tr('들어가기', 'Join'), () => enter({ id: rid }), name);
+  };
   const A = {
-    on: (f) => { cbs.add(f); return () => cbs.delete(f); }, online, roomOf, nameOf, face, enter, get loaded() { return !first; },
+    ring,    on: (f) => { cbs.add(f); return () => cbs.delete(f); }, online, roomOf, nameOf, face, enter, get loaded() { return !first; },
     seen: (u) => users.get(u)?.ts || 0,
     list: () => okd().length ? [...pals].filter(([, p]) => p.ok).map(([u]) => u).sort((a, b) => online(b) - online(a) || (users.get(b)?.ts || 0) - (users.get(a)?.ts || 0) || nameOf(a).localeCompare(nameOf(b))) : [],
     asks: () => [...pals].filter(([, p]) => !p.ok && p.by !== me.uid).map(([u]) => u),
@@ -88,30 +95,33 @@ export function lobbyPages(box, nav) {
   pg.addEventListener('scroll', () => { if (pg.clientWidth && Date.now() - aim > 700) set(Math.round(pg.scrollLeft / pg.clientWidth)); }, { passive: true });
   paint(); return { fit: () => go(cur, false) };
 }
-export function drawLobby(box, fr, label) {
+export function drawLobby(box, fr, label, push) {
   const L = fr.list(), Q = fr.asks(), R = fr.rooms(), on = L.filter(fr.online).length;
   const left = Q.map((u) => `<div class="fr ask">${fr.face(u)}<span class="fr-n"><b>${esc(fr.nameOf(u))}</b><i>${tr('친구 요청', 'Friend request')}</i></span><span class="fr-b"><button class="sh-b yes" data-f="ok" data-u="${esc(u)}">${tr('수락', 'Accept')}</button><button class="sh-b" data-f="no" data-u="${esc(u)}">${tr('거절', 'Decline')}</button></span></div>`).join('')
     + L.map((u) => { const o = fr.online(u), t = ago(fr.seen(u)); return `<button class="fr${o ? ' on' : ''}" data-f="who" data-u="${esc(u)}">${fr.face(u)}<span class="fr-n"><b>${esc(fr.nameOf(u))}</b><i>${o ? tr('접속 중', 'Online') : t}</i></span></button>`; }).join('');
   const right = R.map((r) => { const nm = r.name || tr(`${fr.nameOf(r.us[0])}의 방`, `${fr.nameOf(r.us[0])}'s room`); return `<button class="room" data-r="${esc(r.id)}" data-l="${r.lock ? 1 : 0}" data-n="${esc(nm)}"><span class="rm-t"><b>${esc(nm)}</b>${r.lock ? icon('lock') : ''}</span><span class="rm-f">${r.us.slice(0, 4).map((u) => fr.face(u)).join('')}<b>${r.us.map((u) => esc(fr.nameOf(u))).join(', ')}</b></span><span class="rm-m"><span class="rm-g">${esc(label(r.g) || tr('통화 중', 'In a call'))}</span><span>${icon('person')}${Math.max(r.us.length, Math.floor(+r.n) || 1)}</span>${r.since ? `<span>${icon('clock')}${mins(Date.now() - r.since)}</span>` : ''}</span></button>`; }).join('');
+  // 종 버튼(이 기기 알림 켬/끔)과, 친구가 있는데 아직 안 켠 사람에게 안내 한 줄
+  const ps = push ? push.state() : 'none', bell = ps === 'none' ? '' : `<button class="ib lb-bell${ps === 'on' ? ' on' : ''}" data-f="bell" aria-pressed="${ps === 'on'}" aria-label="${tr('알림', 'Notifications')}" title="${tr('알림', 'Notifications')}">${icon(ps === 'on' ? 'bell' : 'bellOff')}</button>`;
+  const ask = L.length && (ps === 'off' || ps === 'ios') && !push.hidden() ? `<div class="fr bar"><span class="fr-n"><b>${tr('친구가 부르면 알림 받기', 'Get notified when friends call')}</b><i>${tr('앱을 꺼 두어도 와요', 'Even when the app is closed')}</i></span><span class="fr-b"><button class="sh-b yes" data-f="bell">${tr('켜기', 'Turn on')}</button><button class="sh-b" data-f="nobell">${tr('닫기', 'Close')}</button></span></div>` : '';
   const put = (q, h) => { const el = box.querySelector(q); if (el._h !== h) { el._h = h; el.innerHTML = h; } };
-  put('.lb-l', `<div class="lb-in"><h2>${tr(`친구${L.length ? `<i>${on}/${L.length}</i>` : ''}`, `Friends${L.length ? `<i>${on}/${L.length}</i>` : ''}`)}</h2>${left || `<p>${fr.loaded ? tr('방을 만들어 친구를 부르고<br>통화에서 친구를 누르면 여기에 추가돼요', 'Open a room, invite people,<br>then tap them in the call to add them here') : ''}</p>${fr.loaded ? `<button class="en-go lb-new" data-f="new">${tr('방 만들기', 'Open a room')}</button>` : ''}`}</div>`);
+  put('.lb-l', `<div class="lb-in"><h2>${tr(`친구${L.length ? `<i>${on}/${L.length}</i>` : ''}`, `Friends${L.length ? `<i>${on}/${L.length}</i>` : ''}`)}${bell}</h2>${againHTML()}${ask}${left || `<p>${fr.loaded ? tr('방을 만들어 친구를 부르고<br>통화에서 친구를 누르면 여기에 추가돼요', 'Open a room, invite people,<br>then tap them in the call to add them here') : ''}</p>${fr.loaded ? `<button class="en-go lb-new" data-f="new">${tr('방 만들기', 'Open a room')}</button>` : ''}`}</div>`);
   put('.lb-r', `<div class="lb-in"><h2>${tr('친구가 연 방', "Friends' rooms")}</h2>${right ? `<div class="rooms">${right}</div>` : `<p>${fr.loaded ? tr('친구가 방을 열면<br>여기에 떠요', 'When a friend opens a room,<br>it shows up here') : ''}</p>`}</div>`);
   const nav = $('ltabs').children; nav[0].classList.toggle('dot', Q.length > 0); nav[1].classList.toggle('dot', R.length > 0);
 }
 
 // ── 사람 카드 ──
-export function openWho({ store, fr, uid, name, photo, toast, ref, here, sample }) {
+export function openWho({ store, fr, uid, name, photo, toast, ref, here, sample, ring }) {
   const box = $('who'); let ask = false, busy = false, off = null;
   const close = () => { off?.(); box.hidden = true; box.innerHTML = ''; };
   const draw = () => {
     const s = fr.state(uid), r = s === 'ok' && fr.roomOf(uid), nm = name || fr.nameOf(uid), o = fr.online(uid);
     const h = `<div class="en-card who-card"><button class="who-x" data-w="x" aria-label="${tr('닫기', 'Close')}">${icon('close')}</button>${photo ? `<span class="av"><img src="${esc(photo)}" alt="" referrerpolicy="no-referrer"></span>` : s === 'ok' ? fr.face(uid) : `<span class="av">${esc(initial(nm))}</span>`}<h2>${esc(nm)}</h2>${s === 'ok' ? `<p class="${o ? 'on' : ''}">${o ? tr('접속 중', 'Online') : ago(fr.seen(uid)) || tr('친구', 'Friend')}</p>` : ''}
-      ${r && r.id !== here ? tr('<button class="en-go" data-w="go">방에 들어가기</button>', '<button class="en-go" data-w="go">Join room</button>') : ''}${{ none: tr('<button class="en-go" data-w="add">친구 추가</button>', '<button class="en-go" data-w="add">Add friend</button>'), ask: tr('<button class="en-go" data-w="add">친구 요청 수락</button>', '<button class="en-go" data-w="add">Accept request</button>'), sent: tr('<button class="en-go who-g" data-w="del">요청 보냄 · 취소</button>', '<button class="en-go who-g" data-w="del">Requested · Cancel</button>'), ok: `<button class="en-go who-g${ask ? ' ask' : ''}" data-w="del">${ask ? tr('정말 끊을까요?', 'Remove for sure?') : tr('친구 끊기', 'Remove friend')}</button>` }[s]}<button class="who-r" data-w="rep">${tr('신고·차단', 'Report or block')}</button></div>`;
+      ${r && r.id !== here ? tr('<button class="en-go" data-w="go">방에 들어가기</button>', '<button class="en-go" data-w="go">Join room</button>') : s === 'ok' && ring ? tr('<button class="en-go" data-w="ring">통화하기</button>', '<button class="en-go" data-w="ring">Call</button>') : ''}${{ none: tr('<button class="en-go" data-w="add">친구 추가</button>', '<button class="en-go" data-w="add">Add friend</button>'), ask: tr('<button class="en-go" data-w="add">친구 요청 수락</button>', '<button class="en-go" data-w="add">Accept request</button>'), sent: tr('<button class="en-go who-g" data-w="del">요청 보냄 · 취소</button>', '<button class="en-go who-g" data-w="del">Requested · Cancel</button>'), ok: `<button class="en-go who-g${ask ? ' ask' : ''}" data-w="del">${ask ? tr('정말 끊을까요?', 'Remove for sure?') : tr('친구 끊기', 'Remove friend')}</button>` }[s]}<button class="who-r" data-w="rep">${tr('신고·차단', 'Report or block')}</button></div>`;
     if (box._h !== h || !box.innerHTML) { box._h = h; box.innerHTML = h; }
   };
   box.onclick = async (e) => {
     if (e.target === box) { close(); return; } const w = e.target.closest('[data-w]')?.dataset.w; if (!w || busy) return;
-    if (w === 'x') close(); else if (w === 'go') fr.enter(fr.roomOf(uid)); else if (w === 'rep') { close(); store.safety.open({ target: uid, name: name || fr.nameOf(uid), ref, sample: sample?.() || '' }); }
+    if (w === 'x') close(); else if (w === 'ring') { close(); ring(uid); } else if (w === 'go') fr.enter(fr.roomOf(uid)); else if (w === 'rep') { close(); store.safety.open({ target: uid, name: name || fr.nameOf(uid), ref, sample: sample?.() || '' }); }
     else if (w === 'del' && fr.state(uid) === 'ok' && !ask) { ask = true; draw(); }
     else { busy = true; try { await (w === 'add' ? fr.add(uid, name) : fr.remove(uid)); if (w === 'del' && ask) close(); } catch (err) { console.warn('chill: friend', err?.code || err); toast(tr('지금은 할 수 없어요. 잠시 뒤에 다시 해 주세요', "That's not available right now. Try again in a moment")); } busy = false; ask = false; if (!box.hidden) draw(); }
   };

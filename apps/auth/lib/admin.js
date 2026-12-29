@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { initializeApp, getApps, cert } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -50,3 +51,6 @@ export function adminAuth() {
 export function adminDb() {
   return getFirestore(adminApp())
 }
+
+/** 서버만 아는 값(32바이트): 서비스 계정 키에서 쓰임새(label)마다 따로 뽑는다. 환경변수를 더 만들지 않으려고. 키를 바꾸면 이 값도 바뀐다. */
+export const serverSecret = (label) => createHmac('sha256', loadServiceAccount().private_key).update(label).digest()

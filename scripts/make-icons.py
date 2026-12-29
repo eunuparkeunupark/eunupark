@@ -131,6 +131,10 @@ for app, (folder, letter, color) in APPS.items():
         os.makedirs(os.path.join(d, 'icons'), exist_ok=True)
         for name, px, pad in (('icon-192', 192, 6), ('icon-512', 512, 6), ('maskable-512', 512, 11)):
             jobs.append({'svg': svg(letter, color, px, bg='#ffffff', shadow=True, pad=pad), 'out': os.path.join(d, 'icons', name + '.png'), 'px': px})
+        # 푸시 알림 작은 아이콘: 안드로이드가 투명도만 보고 한 색으로 칠하므로 흰 리본에서 글자를 뚫는다
+        cut = svg(letter, color, 96, pad=2)
+        path = cut[cut.index('<path'):cut.index('</g></svg>')].replace('#ffffff', '#000000'); poly = cut[cut.index('<polygon'):cut.index('<path')].replace('url(#g)', '#ffffff')
+        jobs.append({'svg': f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="96" height="96"><mask id="m"><rect width="64" height="64" fill="#fff"/>{path}</mask><g mask="url(#m)">{poly}</g></svg>', 'out': os.path.join(d, 'icons', 'badge-96.png'), 'px': 96, 'clear': True})
     print('favicon.svg', folder)
 
 # PNG(apple-touch-icon 180px, Vercel 프로젝트 아이콘 512px)는 Playwright 로 SVG 를 렌더해서 만든다
@@ -142,7 +146,7 @@ const { chromium } = require(process.env.PW);
   for (const j of jobs) {
     await p.setViewportSize({ width: j.px, height: j.px });
     await p.setContent(`<style>html,body{margin:0}svg{display:block}</style>${j.svg}`);
-    await p.screenshot({ path: j.out });
+    await p.screenshot({ path: j.out, omitBackground: !!j.clear });
   }
   await b.close();
 })();

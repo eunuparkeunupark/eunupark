@@ -9,14 +9,14 @@ import { getBlock, isAdminClaims } from './members.js'
 export const BY_ID = [
   'users', 'invest_users', 'pin_users', 'connect_users', 'diary_users', 'design_users', 'video_users', 'music_users', 'imageedit_users',
   'house_users', 'fitness_users', 'games_users', 'connect_here', 'connect_seen', 'connect_days', 'connect_lists', 'connect_family',
-  'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'chill_users', 'world_players', 'lightworld_players', 'wae_prefs',
+  'connect_blocks', 'connect_friends', 'chill_plus', 'chill_packs', 'chill_users', 'chill_rings', 'world_players', 'lightworld_players', 'wae_prefs',
 ]
 // 필드가 uid 인 것: [컬렉션, 필드, 'array' = 배열에 들어 있음]. 하위 컬렉션까지 지운다
 export const BY_FIELD = [
   ['connect_usernames', 'uid'], ['connect_posts', 'uid'], ['diary_usernames', 'uid'], ['diary_entries', 'uid'], ['daily_entries', 'uid'],
   ['diary_follows', 'follower'], ['diary_follows', 'followee'], ['diary_notifs', 'to'], ['diary_notifs', 'from'],
   ['connect_famreq', 'from'], ['connect_famreq', 'to'], ['connect_chats', 'uids', 'array'],
-  ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['games_parties', 'hostUid'],
+  ['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid'], ['games_parties', 'hostUid'],
   ['world_chat', 'uid'], ['world_chat_log', 'uid'], ['world_visits', 'uid'], ['world_suggestions', 'uid'], ['world_boards', 'uid'], ['world_screens', 'uid'],
   ['world_signals', 'from'], ['world_signals', 'to'],
   ['lightworld_chat', 'uid'], ['lightworld_chat_log', 'uid'], ['lightworld_visits', 'uid'], ['lightworld_signals', 'from'], ['lightworld_signals', 'to'],
@@ -32,8 +32,8 @@ export const KEEP = {
 }
 
 // 손님(guest_*)은 Chill 만 쓴다. 회원용 삭제는 모든 글을 훑어 읽기가 많으므로 손님은 이 표만 본다
-export const GUEST_BY_ID = ['chill_users', 'chill_packs', 'chill_plus', 'connect_blocks']
-export const GUEST_BY_FIELD = [['chill_rooms', 'owner'], ['chill_pals', 'u', 'array']]
+export const GUEST_BY_ID = ['chill_users', 'chill_rings', 'chill_packs', 'chill_plus', 'connect_blocks']
+export const GUEST_BY_FIELD = [['chill_rooms', 'owner'], ['chill_pals', 'u', 'array'], ['chill_push', 'uid']]
 export const GUEST_BY_PREFIX = ['chill_ai']
 
 const PAGE = 300

@@ -2,11 +2,13 @@
 // guest_<랜덤> uid 의 커스텀 토큰을 준다(이메일 없음, 클레임 guest:true). 브라우저가 Firebase 로그인을 기억하므로
 // 같은 브라우저는 다음에도 같은 손님 uid 로 들어온다. 다른 서비스는 손님을 받지 않는다(Origin 이 chill 일 때만. EP World 는 회원만).
 // { delete: true, confirm: 'DELETE', idToken } 면 그 손님의 데이터와 계정을 지운다(lib/deleteAccount.js).
+// { push: { a: … }, idToken } 는 Chill 푸시 알림(lib/push.js, 회원도 여기로). 함수 개수 한도(12개) 때문에 한 파일에 둔다.
 
 import { randomBytes } from 'node:crypto'
-import { adminAuth, adminDb } from '../lib/admin.js'
+import { adminAuth, adminDb, serverSecret } from '../lib/admin.js'
 import { handleGuestDelete } from '../lib/deleteAccount.js'
 import { applyCors, json } from '../lib/http.js'
+import { handlePush } from '../lib/push.js'
 
 export const GUEST_ORIGINS = /^https:\/\/chill\.eunupark\.com$/i
 
@@ -30,6 +32,7 @@ export default async function handler(req, res) {
     return json(res, 405, { error: 'method_not_allowed' })
   }
   if (!allowed) return json(res, 403, { error: 'bad_origin' })
+  if (req.body?.push) return handlePush(req, res, { auth: adminAuth, db: adminDb, secret: serverSecret })
   const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim()
   if (ip && !allowGuest(ip)) return json(res, 429, { error: 'too_many' })
   if (req.body?.delete === true) return handleGuestDelete(req, res, { auth: adminAuth, db: adminDb })

@@ -12,7 +12,7 @@
   "navigationDividerColor": "#F5F5F5",
   "navigationDividerColorDark": "#F5F5F5",
   "backgroundColor": "#F5F5F5",
-  "enableNotifications": false,
+  "enableNotifications": true,
   "startUrl": "/",
   "iconUrl": "https://chill.eunupark.com/icons/icon-512.png",
   "maskableIconUrl": "https://chill.eunupark.com/icons/maskable-512.png",

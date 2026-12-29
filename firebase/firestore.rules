@@ -1281,6 +1281,10 @@ service cloud.firestore {
       allow delete: if waeAdmin();
     }
 
+    // Chill 푸시 알림: auth 서버만 읽고 쓴다(apps/auth/lib/push.js). 알림을 보낼 수 있는 기기 주소라 본인에게도 안 보여 준다
+    match /chill_push/{id} { allow read, write: if false; }
+    match /chill_rings/{uid} { allow read, write: if false; }
+
     // 화면 오류(wae_errors): auth 서버만 쓴다(apps/auth/lib/errors.js). 관리자가 보고 지운다
     match /wae_errors/{id} {
       allow read, delete: if waeAdmin();
