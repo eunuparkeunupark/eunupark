@@ -75,16 +75,22 @@ body.plan-on main { padding: 0; }
 .tbl button.link{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#ccc;text-underline-offset:3px}
 .tbl button.link:hover{text-decoration-color:currentColor}
 
-/* world 하위 탭 */
+/* 하위 탭 */
 nav.sub { display: inline-flex; gap: 4px; padding: 4px; background: #fff; border: 1px solid var(--w-border); box-shadow: var(--w-soft-1); border-radius: 999px; margin-bottom: 14px; }
 nav.sub button { height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; font: 600 13px/32px var(--w-font); color: #777; cursor: pointer; }
 nav.sub button.on { background: #111; color: #fff; }
-#wsite { margin-right: 10px; } /* World: EP World / Light World 전환 */
+#wsite { margin-right: 10px; } /* World: 3D / 2D 전환 */
 .tbl td.txt { white-space: pre-wrap; word-break: break-word; min-width: 240px; max-width: 640px; }
 .tbl td.dim { color: #999; }
 
 /* Record: 날짜마다 흰 카드, 한 줄 = 시각 · 사람 · 서비스 · 쓴 시간 */
-.rec { max-width: 760px; }
+#v-record { max-width: 1080px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.chips button { flex: none; height: 34px; padding: 0 14px; border: 1px solid var(--w-border); box-shadow: var(--w-soft-1); border-radius: 999px; background: #fff; font: 600 13px/1 var(--w-font); color: var(--w-text-2); cursor: pointer; }
+.chips button:hover { color: var(--w-text); }
+.chips button.on { background: #16181d; border-color: #16181d; color: #fff; }
+@media (max-width: 560px) { .chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--w-gutter) * -1) 10px; padding: 2px var(--w-gutter) 6px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+  #wsub { max-width: 100%; overflow-x: auto; } #wsub button { flex: none; padding: 0 12px; } }
 .rec-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rec-who b { font-size: 16px; }
 .rec-who span:last-child { color: var(--w-text-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }

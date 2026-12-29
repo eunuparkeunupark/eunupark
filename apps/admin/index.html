@@ -21,7 +21,6 @@
     <a href="/record" data-v="record">Record</a>
     <a href="/reports" data-v="reports">Reports</a>
     <a href="/plan" data-v="plan">Plan</a>
-    <a href="/world" data-v="world">World</a>
   </nav>
   <div class="w-header-right"><div id="me"></div></div>
 </header>
@@ -43,7 +42,9 @@
       </table>
     </div>
   </section>
-  <section id="v-record" class="view rec" hidden>
+  <section id="v-record" class="view" hidden>
+    <nav id="recSvc" class="chips" aria-label="서비스"></nav>
+    <div id="recBox" class="rec">
     <div class="bar">
       <button id="recAll" class="w-btn w-sm w-in" type="button" hidden>← 전체</button>
       <div id="recWho" class="rec-who" hidden></div>
@@ -53,6 +54,77 @@
     <div id="recMsg" class="msg" hidden></div>
     <div id="recList"></div>
     <div class="rec-more"><button id="recMore" class="w-btn w-in" type="button" hidden>더 보기</button></div>
+    </div>
+    <div id="v-world" hidden>
+      <nav class="sub" id="wsite" aria-label="World site">
+        <button type="button" data-s="world" class="on">3D</button>
+        <button type="button" data-s="lightworld">2D</button>
+      </nav>
+      <nav class="sub" id="wsub" aria-label="World">
+        <button type="button" data-w="visits" class="on">접속 기록</button>
+        <button type="button" data-w="online">현재 온라인</button>
+        <button type="button" data-w="chat">채팅 기록</button>
+        <button type="button" data-w="reports" id="wrep">신고</button>
+      </nav>
+      <div class="wpane" data-w="online">
+        <div class="bar">
+          <span id="osum" class="count"></span>
+          <span class="sp"></span>
+          <button id="oreload" class="w-btn w-sm w-in" type="button">새로고침</button>
+        </div>
+        <div id="omsg" class="msg" hidden></div>
+        <div class="tablewrap" id="owrap" hidden>
+          <table class="tbl">
+            <thead><tr><th>공원 이름</th><th>계정</th><th>들어온 시각</th><th class="num">머문 시간</th><th>위치</th><th>상태</th></tr></thead>
+            <tbody id="orows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="wpane" data-w="visits" hidden>
+        <div class="bar">
+          <span id="vsum" class="count"></span>
+          <span class="sp"></span>
+          <span id="vcount" class="count"></span>
+          <button id="vreload" class="w-btn w-sm w-in" type="button">새로고침</button>
+        </div>
+        <div id="vmsg" class="msg" hidden></div>
+        <div class="tablewrap" id="vwrap" hidden>
+          <table class="tbl">
+            <thead><tr><th>들어온 시각</th><th>공원 이름</th><th>계정</th><th class="num">머문 시간</th></tr></thead>
+            <tbody id="vrows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="wpane" data-w="chat" hidden>
+        <div class="bar">
+          <input id="cq" class="q" type="search" placeholder="내용 · 이름 · 계정 검색" aria-label="채팅 검색" autocomplete="off">
+          <span id="ccount" class="count"></span>
+          <span class="sp"></span>
+          <button id="creload" class="w-btn w-sm w-in" type="button">새로고침</button>
+        </div>
+        <div id="cmsg" class="msg" hidden></div>
+        <div class="tablewrap" id="cwrap" hidden>
+          <table class="tbl">
+            <thead><tr><th>시각</th><th>공원 이름</th><th>계정</th><th>내용</th></tr></thead>
+            <tbody id="crows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="wpane" data-w="reports" hidden>
+        <div class="bar">
+          <span id="rcount" class="count"></span>
+          <span class="sp"></span>
+          <button id="rreload" class="w-btn w-sm w-in" type="button">새로고침</button>
+        </div>
+        <div id="rmsg" class="msg" hidden></div>
+        <div class="tablewrap" id="rwrap" hidden>
+          <table class="tbl">
+            <thead><tr><th>시각</th><th>신고한 사람</th><th>신고된 사람</th><th>유형</th><th>내용 · 채팅</th><th></th></tr></thead>
+            <tbody id="rrows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </section>
   <section id="v-reports" class="view" hidden>
     <nav class="sub" id="psub" aria-label="Reports">
@@ -67,76 +139,6 @@
     <div id="pmsg" class="msg" hidden></div>
     <div class="tablewrap" id="pwrap" hidden>
       <table class="tbl"><thead id="phead"></thead><tbody id="prows"></tbody></table>
-    </div>
-  </section>
-  <section id="v-world" class="view" hidden>
-    <nav class="sub" id="wsite" aria-label="World site">
-      <button type="button" data-s="world" class="on">EP World</button>
-      <button type="button" data-s="lightworld">Light World</button>
-    </nav>
-    <nav class="sub" id="wsub" aria-label="World">
-      <button type="button" data-w="online" class="on">현재 온라인</button>
-      <button type="button" data-w="visits">접속 기록</button>
-      <button type="button" data-w="chat">채팅 기록</button>
-      <button type="button" data-w="reports" id="wrep">신고</button>
-    </nav>
-    <div class="wpane" data-w="online">
-      <div class="bar">
-        <span id="osum" class="count"></span>
-        <span class="sp"></span>
-        <button id="oreload" class="w-btn w-sm w-in" type="button">새로고침</button>
-      </div>
-      <div id="omsg" class="msg" hidden></div>
-      <div class="tablewrap" id="owrap" hidden>
-        <table class="tbl">
-          <thead><tr><th>공원 이름</th><th>계정</th><th>들어온 시각</th><th class="num">머문 시간</th><th>위치</th><th>상태</th></tr></thead>
-          <tbody id="orows"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="wpane" data-w="visits" hidden>
-      <div class="bar">
-        <span id="vsum" class="count"></span>
-        <span class="sp"></span>
-        <span id="vcount" class="count"></span>
-        <button id="vreload" class="w-btn w-sm w-in" type="button">새로고침</button>
-      </div>
-      <div id="vmsg" class="msg" hidden></div>
-      <div class="tablewrap" id="vwrap" hidden>
-        <table class="tbl">
-          <thead><tr><th>들어온 시각</th><th>공원 이름</th><th>계정</th><th class="num">머문 시간</th></tr></thead>
-          <tbody id="vrows"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="wpane" data-w="chat" hidden>
-      <div class="bar">
-        <input id="cq" class="q" type="search" placeholder="내용 · 이름 · 계정 검색" aria-label="채팅 검색" autocomplete="off">
-        <span id="ccount" class="count"></span>
-        <span class="sp"></span>
-        <button id="creload" class="w-btn w-sm w-in" type="button">새로고침</button>
-      </div>
-      <div id="cmsg" class="msg" hidden></div>
-      <div class="tablewrap" id="cwrap" hidden>
-        <table class="tbl">
-          <thead><tr><th>시각</th><th>공원 이름</th><th>계정</th><th>내용</th></tr></thead>
-          <tbody id="crows"></tbody>
-        </table>
-      </div>
-    </div>
-    <div class="wpane" data-w="reports" hidden>
-      <div class="bar">
-        <span id="rcount" class="count"></span>
-        <span class="sp"></span>
-        <button id="rreload" class="w-btn w-sm w-in" type="button">새로고침</button>
-      </div>
-      <div id="rmsg" class="msg" hidden></div>
-      <div class="tablewrap" id="rwrap" hidden>
-        <table class="tbl">
-          <thead><tr><th>시각</th><th>신고한 사람</th><th>신고된 사람</th><th>유형</th><th>내용 · 채팅</th><th></th></tr></thead>
-          <tbody id="rrows"></tbody>
-        </table>
-      </div>
     </div>
   </section>
   <section id="v-plan" class="plan" hidden>

@@ -2,7 +2,7 @@
 //  - 남기기: client.js 가 세션을 확인한 뒤 POST /api/record?p=<경로> 를 보낸다(열 때, 보고 있는 동안 5분마다, 떠날 때).
 //    누구인지는 세션 쿠키로, 어느 서비스인지는 브라우저가 붙이는 Origin 으로 서버가 정한다(보낸 값은 하위 도구를 고르는 데만).
 //    같은 서비스를 GAP 안에 다시 쓰면 새 줄 대신 last(마지막으로 본 시각)만 늘린다. 쓴 시간 = last - at.
-//  - 보기: GET /api/record[?uid=][&before=] 관리자만, admin.eunupark.com 에서만. 최신순.
+//  - 보기: GET /api/record[?uid=][&svc=][&before=] 관리자만, admin.eunupark.com 에서만. 최신순. svc 는 하위 도구까지(studio → studio/design 도).
 //  - 같은 주소로 화면 오류도 받는다(POST 본문 { err }, lib/errors.js). GET ?health=1 은 상태 확인.
 //  - 문서 id 가 `<uid>_<뒤집은 시각>` 이라 이름순 = 그 사람의 최신순이다(복합 색인이 필요 없다).
 //  - Vercel Hobby 는 함수가 12개까지라 남기기와 보기를 api/record.js 하나에 둔다.
@@ -15,6 +15,8 @@ import { currentHost, isAdminClaims, membersCors, serviceFromReturn } from './me
 export const RECORDS = 'wae_records'
 export const GAP_MS = 15 * 60 * 1000
 export const PAGE = 100
+const SCAN = 300 // 서비스를 골라 볼 때 한 번에 읽는 줄 수(복합 색인 없이 걸러 낸다)
+const SCAN_MAX = 1500 // 한 요청에서 읽는 최대 줄 수. 넘으면 찾은 만큼만 주고 next 로 이어 간다
 const MIN_WRITE_MS = 20 * 1000 // 이보다 자주 오면 쓰지 않는다
 const RECENT = 6 // 이어 쓸 줄을 찾을 때 보는 최근 줄 수(여러 탭을 같이 열어 둔 경우)
 const FLIP = 9e15
@@ -68,20 +70,31 @@ export async function saveRecord(db, claims, svc, now = Date.now()) {
   })
 }
 
-export async function listRecords(db, { uid, before }) {
-  let docs
-  if (uid) docs = await ofUser(db, uid, PAGE + 1, before)
-  else {
-    let q = db.collection(RECORDS).orderBy('at', 'desc')
-    if (before) q = q.startAt(before)
-    docs = (await q.limit(PAGE + 1).get()).docs
-  }
-  const rows = docs.map((d) => {
-    const r = d.data()
-    return { id: d.id, uid: r.uid, name: r.name ?? null, email: r.email ?? null, picture: r.picture ?? null, svc: r.svc, at: r.at, last: r.last }
-  })
+/** 최신순 n 줄. uid 가 없으면 모두의 줄. */
+async function newest(db, uid, n, before) {
+  if (uid) return ofUser(db, uid, n, before)
+  let q = db.collection(RECORDS).orderBy('at', 'desc')
+  if (before) q = q.startAt(before)
+  return (await q.limit(n).get()).docs
+}
+
+export async function listRecords(db, { uid, before, svc }) {
+  const size = svc ? SCAN : PAGE
+  const rows = []
+  let next = before
   // 한 줄 더 읽어서, 있으면 다음 쪽이 거기서 시작한다
-  return { records: rows.slice(0, PAGE), next: rows.length > PAGE ? rows[PAGE].at : null }
+  for (let read = 0; read < SCAN_MAX; read += size) {
+    const docs = await newest(db, uid, size + 1, next)
+    for (const d of docs.slice(0, size)) {
+      const r = d.data()
+      if (svc && r.svc !== svc && !String(r.svc).startsWith(svc + '/')) continue
+      if (rows.length === PAGE) return { records: rows, next: r.at }
+      rows.push({ id: d.id, uid: r.uid, name: r.name ?? null, email: r.email ?? null, picture: r.picture ?? null, svc: r.svc, at: r.at, last: r.last })
+    }
+    next = docs.length > size ? docs[size].data().at : null
+    if (!next || !svc) break
+  }
+  return { records: rows, next }
 }
 
 /** deps: { auth: () => Auth, db: () => Firestore, adminEmails, homeOrigins, now? } */
@@ -132,9 +145,11 @@ export function recordHandler(deps) {
     const uid = req.query?.uid ?? ''
     const before = req.query?.before === undefined ? 0 : Number(req.query.before)
     if (typeof uid !== 'string' || uid.length > 128 || uid.includes('/')) return json(res, 400, { error: 'bad_uid' })
+    const only = req.query?.svc ?? ''
+    if (typeof only !== 'string' || !/^[a-z0-9/-]{0,60}$/.test(only)) return json(res, 400, { error: 'bad_svc' })
     if (!Number.isSafeInteger(before) || before < 0 || before >= FLIP) return json(res, 400, { error: 'bad_before' })
     try {
-      return json(res, 200, await listRecords(deps.db(), { uid, before }))
+      return json(res, 200, await listRecords(deps.db(), { uid, before, svc: only }))
     } catch (err) {
       console.error('records failed:', err?.code ?? err?.message)
       return json(res, 500, { error: 'records_failed' })

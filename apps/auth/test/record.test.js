@@ -97,6 +97,23 @@ test('record: 다음 쪽은 빠지거나 겹치는 줄 없이 이어진다(전�
   }
 })
 
+test('record: 서비스를 고르면 하위 도구까지 그 서비스만, 드문 서비스도 next 로 끝까지 찾는다', async () => {
+  const s = setup()
+  await s.visit('kevin', 'studio')
+  for (let i = 0; i < 1700; i++) { s.t.now += GAP_MS; await s.visit('david', 'memo') }
+  s.t.now += GAP_MS; await s.visit('david', 'studio', '/design/')
+  const a = (await s.list({ svc: 'studio' })).body
+  assert.deepEqual(a.records.map((r) => r.svc), ['studio/design']); assert.ok(a.next)
+  const b = (await s.list({ svc: 'studio', before: String(a.next) })).body
+  assert.deepEqual(b.records.map((r) => [r.uid, r.svc]), [['kevin', 'studio']]); assert.equal(b.next, null)
+  assert.deepEqual((await s.list({ svc: 'studio', uid: 'kevin' })).body.records.map((r) => r.svc), ['studio'])
+  assert.deepEqual((await s.list({ svc: 'stud' , uid: 'kevin' })).body.records, [])
+  let n = 0, before; const seen = new Set()
+  do { const r = (await s.list({ svc: 'memo', ...(before && { before: String(before) }) })).body; r.records.forEach((x) => seen.add(x.id)); n += r.records.length; before = r.next } while (before)
+  assert.equal(n, 1700); assert.equal(seen.size, 1700)
+  assert.equal((await s.list({ svc: ['a'] })).code, 400)
+})
+
 test('record: 보기는 관리자만, 관리자 화면에서만', async () => {
   const s = setup()
   await s.visit('david', 'memo')
