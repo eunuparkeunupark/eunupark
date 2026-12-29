@@ -129,6 +129,8 @@ const writes = (page) => page.evaluate(() => window.__fb.writes);
     await page.keyboard.press('Enter'); await page.waitForSelector('#people .pp-rp[data-uid=u0]', { timeout: 20000 }).catch(() => {});
     await page.evaluate(() => document.querySelector('#people .pp-rp[data-uid=u0]')?.click()); await page.locator('.w-report button', { hasText: '차단만' }).click();
     await page.waitForFunction(() => window.__world.net.remote.size === 0, null, { timeout: 60000, polling: 200 }).catch(() => {});
+    // 차단 목록 구독이 '차단됨'을 받은 뒤에 푼다: 가짜 Firestore 는 앞 알림과 내용이 같으면 안 알려서, 느린 CI 에서 받기 전에 지우면 앱이 풀린 줄 모른다(진짜 Firestore 는 둘 다 알린다)
+    await page.waitForFunction(() => [...window.__fdb.subs].some((x) => x.r.path === 'connect_blocks/u1/u' && /u0/.test(x.k || '')), null, { timeout: 60000, polling: 200 }).catch(() => {});
     const bl = await page.evaluate(() => ({ n: window.__world.net.remote.size, doc: window.__fdb.docs['connect_blocks/u1/u/u0'], log: document.querySelector('.chat-log').textContent, dlg: !!document.querySelector('.w-report') }));
     await page.evaluate(() => { delete window.__fdb.docs['connect_blocks/u1/u/u0']; window.__fdb.notify(); });
     await page.waitForFunction(() => window.__world.net.remote.size === 1, null, { timeout: 90000, polling: 200 }).catch(() => {});
