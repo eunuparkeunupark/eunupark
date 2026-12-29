@@ -38,6 +38,12 @@ export function fireStore(F, db, me, idToken) {
       const s = await F.getDoc(F.doc(db, 'chill_plus', me.uid));
       return { on: !!(s.exists() && (s.data().until || 0) > Date.now()) };
     },
+    // 푸시 알림(js/push.js): 등록·보내기는 auth 서버의 손님 API 에 함께 있다
+    async push(q) {
+      const r = await fetch('https://auth.eunupark.com/api/guest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ push: q, idToken: q.a === 'key' || !idToken ? '' : await idToken() }) });
+      if (!r.ok) throw Object.assign(new Error(`push ${r.status}`), { status: r.status });
+      return r.json();
+    },
     // 내 게임 팩(Plus): chill_packs/{uid}/p/{id}
     async packs() { return list(await F.getDocs(F.collection(db, 'chill_packs', me.uid, 'p'))).sort((a, b) => (a.ts || 0) - (b.ts || 0)); },
     savePack: (p) => F.setDoc(F.doc(db, 'chill_packs', me.uid, 'p', p.id), { name: p.name, kind: p.kind, items: p.items, ts: p.ts || Date.now() }),

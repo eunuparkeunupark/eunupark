@@ -156,6 +156,22 @@ test('fitness: fitness_users/{uid}/plans/main 은 본인만, 필드·크기 제�
   await assertSucceeds(deleteDoc(doc(user('u1'), 'fitness_users/u1/plans/main')))
 })
 
+test('fitness: fitness_photos/{uid}/shots 몸 사진은 본인만, 이름·필드·크기·형식 제한', async () => {
+  const P = { updated: 1, data: 'data:image/jpeg;base64,AAAA' }, at = (u, id = '2026-12-28-front') => doc(u, `fitness_photos/u1/shots/${id}`)
+  await assertSucceeds(setDoc(at(user('u1')), P))
+  await assertSucceeds(setDoc(at(user('u1'), '2026-12-28-back'), { ...P, data: P.data + 'A'.repeat(800000) }))
+  await assertSucceeds(getDoc(at(user('u1'))))
+  await assertFails(getDoc(at(user('u2'))))
+  await assertFails(getDoc(at(anon())))
+  await assertFails(setDoc(at(user('u2')), P))
+  await assertFails(deleteDoc(at(user('u2'))))
+  await assertFails(setDoc(at(user('u1'), 'x'), P))
+  await assertFails(setDoc(at(user('u1')), { ...P, extra: 1 }))
+  await assertFails(setDoc(at(user('u1')), { ...P, data: 'data:text/html,hi' }))
+  await assertFails(setDoc(at(user('u1')), { ...P, data: P.data + 'A'.repeat(900001) }))
+  await assertSucceeds(deleteDoc(at(user('u1'))))
+})
+
 test('house: house_users/{uid}/projects 는 본인만, 필드·크기 제한, 다른 하위 컬렉션은 거부', async () => {
   const P = { name: 'House', thumb: 'data:image/jpeg;base64,AAAA', updated: 1, data: '{"walls":[]}' }
   await assertSucceeds(setDoc(doc(user('u1'), 'house_users/u1/projects/h1'), P))

@@ -25,10 +25,11 @@ export const COLLECTIONS = [
 ]
 export const SKIP = {
   connect_here: '지금 위치', connect_seen: '지금 만남', connect_days: '위치 기록(31일 뒤 지움)', diary_notifs: '알림',
-  chill_rooms: '통화방', chill_users: '접속 표시', chill_turn: '횟수', chill_ai: '횟수', games_parties: '대기방',
+  chill_rooms: '통화방', chill_users: '접속 표시', chill_push: '알림 받을 기기(다시 켜면 됨)', chill_rings: '횟수', chill_turn: '횟수', chill_ai: '횟수', games_parties: '대기방',
   world_players: '접속 표시', world_signals: '신호', world_chat: '1분 채팅', world_chat_log: '채팅 기록', world_visits: '방문 기록', world_screens: '없앤 기능',
   lightworld_players: '접속 표시', lightworld_signals: '신호', lightworld_chat: '1분 채팅', lightworld_chat_log: '채팅 기록', lightworld_visits: '방문 기록',
   wae_records: '이용 기록', wae_errors: '오류 기록', keywordReactions: '반응', dailyTrends: '검색 순위', searchEvents: '방문 기록',
+  fitness_photos: '몸 사진(잠근 파일이라도 밖에 두지 않음)',
   bank: '원본이 따로 있음(College Board)', figures: '원본이 따로 있음', figs: '원본이 따로 있음',
 }
 const READ_MAX = Number(process.env.READ_MAX || 20000), PAGE = 100

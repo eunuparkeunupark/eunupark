@@ -45,3 +45,28 @@ self.addEventListener('fetch', (e) => {
     }
   })());
 });
+
+// ── 푸시 알림(보내는 곳: apps/auth/lib/push.js) ──
+const ROOM = /^[a-z0-9]{8,24}$/;
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch { return; }
+  if (!ROOM.test(d.rid || '') || typeof d.title !== 'string') return;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), seen = wins.filter((c) => c.visibilityState === 'visible');
+    for (const c of seen) c.postMessage({ t: 'push', d });
+    // 앱을 보고 있으면 화면 안 알림으로 충분하다. 아이폰은 알림을 안 띄우면 구독을 끊어 버리므로 늘 띄운다
+    if (seen.length && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) return;
+    await self.registration.showNotification(d.title.slice(0, 80), { body: String(d.body || '').slice(0, 120), tag: `room-${d.rid}`, renotify: true, icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', vibrate: d.t === 'call' ? [300, 150, 300, 150, 300] : [120], requireInteraction: d.t === 'call', data: { rid: d.rid, t: d.t, name: String(d.name || '').slice(0, 40) } });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close(); const d = e.notification.data || {}; if (!ROOM.test(d.rid || '')) return;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }), roomOf = (c) => new URL(c.url).searchParams.get('r');
+    const url = new URL(`./?r=${d.rid}`, self.registration.scope).href, same = wins.find((c) => roomOf(c) === d.rid); if (same) return same.focus();
+    // 다른 통화 중이면 끊지 않고, 그 화면에 들어가기 버튼을 띄운다
+    const busy = wins.find(roomOf); if (busy) { busy.postMessage({ t: 'push', d }); return busy.focus(); }
+    if (wins[0]) { try { await wins[0].focus(); if (await wins[0].navigate(url)) return; } catch { /* 새로 연다 */ } }
+    return self.clients.openWindow(url);
+  })());
+});

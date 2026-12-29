@@ -98,6 +98,7 @@ const WANT = [0, 180, 270, 360, 480, 720];
 const wantOf = (px) => (px <= 0 ? 0 : WANT.find((w) => w >= px) || 9999);
 // 화면 밖에서 남의 영상을 쓰는 video(얼굴 바꾸기 등): 이것도 '보는 중'으로 셈
 export const offscreen = new Set();
+export const pinned = new Set(); // 작은 창(PiP, js/float.js)에 뜬 영상: 앱이 뒤로 가도 계속 받는다
 const tuneDesc = (d) => (d && d.sdp ? { type: d.type, sdp: tuneOpus(d.sdp) } : d);
 // 잡음 줄이기 단계 S.nr: 0 끄기 · 1 보통(브라우저 잡음 억제) · 2 강하게(RNNoise + 게이트 -26dB)
 const GATE = { floorDb: -26, openDb: 6, closeDb: 3.5, holdS: 0.35, loud: -32 };
@@ -365,7 +366,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   }
   function openDc(p) {
     p.dc = p.pc.createDataChannel('d', { negotiated: true, id: 0 });
-    p.dc.onopen = () => { p.seen = Date.now(); changed(); onData && onData(p.uid, { t: 'open' }); };
+    p.dc.onopen = () => { p.seen = Date.now(); if (MOBILE && document.hidden) send(p.uid, { t: 'aw', v: 1 }); changed(); onData && onData(p.uid, { t: 'open' }); };
     p.dc.binaryType = 'arraybuffer';
     p.dc.onmessage = (e) => {
       p.seen = Date.now();
@@ -373,6 +374,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
       let m; try { m = parsePeer(e.data); } catch { return; }
       if (m && m.t === 'hb') return; // 살아 있음 표시만
       if (m && m.t === 'vw') { p.want = m.w | 0; p.vip = !!m.q; camRate(p); return; } // 상대가 원하는 내 영상 크기
+      if (m && m.t === 'aw') { p.away = m.v === 1; changed(); return; } // 다른 앱을 보는 중: 캠이 멈춰 있다
       onData && onData(p.uid, m);
     };
   }
@@ -497,13 +499,13 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 내가 보는 영상 크기를 1초마다 재서 바뀌면 그 사람에게 알림(10초마다 한 번은 다시: 새로 이어진 연결)
   function viewTick() {
     if (!S.joined) return;
-    const now = Date.now(), vids = [...document.querySelectorAll('video'), ...offscreen], dpr = Math.min(1.5, devicePixelRatio || 1);
+    const now = Date.now(), vids = document.hidden ? [...pinned] : [...document.querySelectorAll('video'), ...offscreen], dpr = Math.min(1.5, devicePixelRatio || 1);
     for (const p of peers.values()) {
       if (!p.dc || p.dc.readyState !== 'open') continue;
       let px = 0;
-      if (p.video && !document.hidden) for (const v of vids) {
+      if (p.video) for (const v of vids) {
         if (v.srcObject !== p.video) continue;
-        if (!v.isConnected) { px = Math.max(px, 480); continue; } // 화면 밖에서 쓰는 영상(얼굴 바꾸기)
+        if (!v.isConnected || pinned.has(v)) { px = Math.max(px, 480); continue; } // 화면 밖에서 쓰는 영상(얼굴 바꾸기)
         const r = v.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) px = Math.max(px, Math.max(r.width, r.height) * dpr);
       }
@@ -732,6 +734,8 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   // 휴대폰에서 다른 앱에 갔다 오면(특히 iOS) 마이크 트랙이 끝나 있거나 AudioContext 가 멈춰 있다: 돌아오면 되살림
   const onVis = () => {
     viewTick(); // 뒤로 가면 바로 '안 봄', 돌아오면 바로 다시 받음
+    // 휴대폰은 앱을 나가면 카메라가 멈춘다: 친구 화면에 멈춘 얼굴 대신 프로필과 '다른 앱 보는 중'이 뜨게 알린다(소리는 이어짐)
+    if (MOBILE && S.joined) broadcast({ t: 'aw', v: document.hidden ? 1 : 0 });
     if (document.hidden || !S.joined) return;
     presence(); // 돌아오면 바로 참가 표시(뒤에 있는 동안 타이머가 느려졌을 수 있음)
     if (actx && actx.state !== 'running') actx.resume().catch(() => {});

@@ -32,6 +32,7 @@ const APPS = {
   tbh: { port: 8785, dir: 'apps/tbh' },
   admin: { port: 8786, dir: 'apps/admin' },
   chillapp: { port: 8788, dir: 'apps/chill' }, // 앱(Google Play)으로 낼 때 필요한 것·두 언어
+  chillpush: { port: 8789, dir: 'apps/chill' }, // 푸시 알림·부르기·앱을 나갔을 때·다시 들어가기
   auth: { port: 8787, dir: 'apps/auth/public' },
 };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
