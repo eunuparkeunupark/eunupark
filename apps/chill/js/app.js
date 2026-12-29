@@ -590,6 +590,7 @@ function room(store, rid) {
   function winCam(p) {
     clearTimeout(winT); closeWin();
     const us = p && p.phase === 'over' && lastPhase === `${p.game}:play` && p.over && p.over.win; if (!us || !us.length || !onStage()) return;
+    sound.readyWin();
     winT = setTimeout(() => { if (onStage() && games.st.pub?.phase === 'over') showWin(us, { word: p.over.t || undefined, nameOf: (u) => p.names?.[u] || nameOf(u), photoOf, streamOf, me: me.uid }); }, p.s?.line?.length ? 2000 : 700); // 사목은 이어진 네 개를 먼저 보고
   }
   function renderGames() {

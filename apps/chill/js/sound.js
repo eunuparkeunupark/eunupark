@@ -12,45 +12,84 @@ function ctx() {
 addEventListener('pointerdown', () => ctx(), { capture: true });
 addEventListener('keydown', () => ctx(), { capture: true });
 
+// 어디에 그릴지: 보통은 바로 스피커로, 구울 때(bake)는 화면 밖 버퍼로.
+// 바로 낼 때는 15ms 뒤에 시작: '지금'에 맞추면 소리 스레드가 이미 지나가 첫머리가 잘려 '틱' 소리가 났다
+const LEAD = 0.015;
+let off = null;
+function to() {
+  if (off) return off;
+  const c = ctx(); return c && c.state === 'running' ? { c, out: bus, t: c.currentTime + LEAD, v: vol } : null;
+}
 // 나무 블록 같은 짧은 소리: 높은 사인 + 아주 짧은 잡음
 function click(freq, gain, len = 0.06) {
-  const c = ctx(); if (!c || c.state !== 'running') return;
-  const t = c.currentTime;
+  const L = to(); if (!L) return; const { c, t, v } = L;
   const o = c.createOscillator(), g = c.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.6, t + len);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * v + 0.0001, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g); g.connect(L.out); o.start(t); o.stop(t + len + 0.02);
   const n = c.createBufferSource(), b = c.createBuffer(1, Math.floor(c.sampleRate * 0.012), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq * 2; bp.Q.value = 3;
-  const ng = c.createGain(); ng.gain.value = gain * 0.6 * vol;
-  n.buffer = b; n.connect(bp); bp.connect(ng); ng.connect(bus); n.start(t);
+  const ng = c.createGain(); ng.gain.value = gain * 0.6 * v;
+  n.buffer = b; n.connect(bp); bp.connect(ng); ng.connect(L.out); n.start(t);
 }
 function tone(freq, at, len, gain, type = 'triangle') {
-  const c = ctx(); if (!c || c.state !== 'running') return;
-  const t = c.currentTime + at;
+  const L = to(); if (!L) return; const { c, v } = L, t = L.t + at;
   const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * v + 0.0001, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  // 네모파·톱니파는 높은 배음이 지직거려 들리므로(특히 휴대폰·블루투스 통화 소리) 위를 깎는다
+  if (type === 'square' || type === 'sawtooth') { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5; lp.frequency.value = Math.min(3600, Math.max(1200, freq * 4)); o.connect(lp); lp.connect(g); } else o.connect(g);
+  g.connect(L.out); o.start(t); o.stop(t + len + 0.02);
 }
 
 // 높이가 미끄러지는 음
 function slide(f0, f1, len, gain) {
-  const c = ctx(); if (!c || c.state !== 'running') return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-  o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(gain * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.02);
+  const L = to(); if (!L) return; const { c, t, v } = L, o = c.createOscillator(), g = c.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * v + 0.0001, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g); g.connect(L.out); o.start(t); o.stop(t + len + 0.02);
 }
 
-// 걸러진 잡음 한 번: 카드가 휙 지나가거나(swish) 탁 내려앉는(slap) 소리
-function noise(at, len, f0, f1, gain, q = 1.2) {
-  const c = ctx(); if (!c || c.state !== 'running') return;
-  const t = c.currentTime + at;
+// 걸러진 잡음 한 번: 카드가 휙 지나가거나(swish) 탁 내려앉는(slap) 소리. up = 커지는 데 걸리는 몫
+function noise(at, len, f0, f1, gain, q = 1.2, up = 0.3) {
+  const L = to(); if (!L) return; const { c, v } = L, t = L.t + at;
   const n = c.createBufferSource(), b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * len)), c.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + len);
-  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * vol, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  n.buffer = b; n.connect(bp); bp.connect(g); g.connect(bus); n.start(t); n.stop(t + len + 0.02);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain * v + 0.0001, t + len * up); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  n.buffer = b; n.connect(bp); bp.connect(g); g.connect(L.out); n.start(t); n.stop(t + len + 0.02);
 }
+
+// 금관 한 음(화음): 살짝 어긋난 톱니파를 저역 통과로 둥글게, 불 때 밝아졌다가 가라앉고 길이만큼 이어짐
+function brass(f, at, len, gain, chord = [[1, 1], [1.26, 0.7], [1.5, 0.6]]) {
+  const L = to(); if (!L) return; const { c, v } = L, t = L.t + at, end = t + len, lp = c.createBiquadFilter(), g = c.createGain(), pk = gain * v;
+  lp.type = 'lowpass'; lp.Q.value = 0.6; lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(2600, t + 0.05); lp.frequency.exponentialRampToValueAtTime(1500, t + 0.05 + len);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + 0.025); g.gain.linearRampToValueAtTime(pk * 0.75, Math.max(t + 0.03, end - 0.02)); g.gain.linearRampToValueAtTime(0, end + 0.09);
+  for (const [k, q] of chord) for (const d of [0.9985, 1.0015]) { const o = c.createOscillator(), a = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f * k * d; a.gain.value = q * 0.5; o.connect(a); a.connect(lp); o.start(t); o.stop(end + 0.1); }
+  lp.connect(g); g.connect(L.out);
+}
+
+// 여러 소리가 겹치는 긴 소리는 한 번 구워 두고 버퍼 하나로 튼다: 색종이·영상으로 바쁜 순간에 수십 개를 실시간으로 합성하다 끊기지 않게
+const baked = new Map();
+function bake(key, secs, f) {
+  const c = ctx(); if (!c) return null;
+  if (!baked.has(key)) {
+    const oc = new OfflineAudioContext(1, Math.ceil(c.sampleRate * secs), c.sampleRate);
+    off = { c: oc, out: oc.destination, t: 0, v: 1 }; try { f(); } finally { off = null; }
+    baked.set(key, oc.startRendering().catch((e) => { baked.delete(key); console.warn('chill: bake', e); return null; }));
+  }
+  return baked.get(key);
+}
+async function play(key, secs, f) {
+  if (off) return f(); // 다른 소리를 굽는 중이면 그 안에
+  const b = await bake(key, secs, f), L = to(); if (!b || !L) return;
+  const n = L.c.createBufferSource(), g = L.c.createGain(); g.gain.value = L.v; n.buffer = b; n.connect(g); g.connect(L.out); n.start(L.t);
+}
+function fanfare(at) {
+  brass(392, at, 0.1, 0.15); brass(392, at + 0.15, 0.08, 0.15); brass(392, at + 0.28, 0.08, 0.15); brass(523, at + 0.42, 0.3, 0.17); brass(466, at + 0.8, 0.12, 0.16); brass(523, at + 0.98, 1.1, 0.2);
+  tone(131, at + 0.42, 0.4, 0.26, 'triangle'); tone(131, at + 0.98, 0.9, 0.3, 'triangle'); noise(at + 0.98, 0.9, 6500, 4500, 0.05, 0.5, 0.02); // 심벌은 짧고 작게
+}
+// 폭죽: 휙 + 펑. 뒤에 따르던 타닥타닥(아주 짧은 잡음)은 소리가 깨지는 것처럼 들려서 뺐다
+function cannon(at) { noise(at, 0.22, 500, 2800, 0.3, 0.8); noise(at + 0.2, 0.3, 1200, 220, 0.6, 0.6, 0.04); tone(95, at + 0.19, 0.24, 0.45, 'sine'); }
 // 음악을 직접 만드는 화면(댄스타임)이 쓰는 문: 소리를 낼 수 있을 때만
 export const audioCtx = () => ctx(); // 소리 크기와 상관없이(더빙 녹음)
 export function audio() { const c = ctx(); return c && c.state === 'running' && vol > 0 ? { ac: c, out: bus } : null; }
@@ -77,20 +116,17 @@ export const sound = {
   join() { tone(660, 0, 0.14, 0.12, 'sine'); tone(990, 0.1, 0.22, 0.12, 'sine'); },
   // 입장 소리(Plus, plus.js 의 SOUNDS)
   enter(k) {
-    if (k === 'fanfare') { for (const [f, t, l] of [[523, 0, 0.13], [523, 0.14, 0.1], [523, 0.25, 0.1], [784, 0.36, 0.5]]) { tone(f, t, l, 0.13, 'sawtooth'); tone(f * 1.26, t, l, 0.07, 'sawtooth'); } }
+    if (k === 'fanfare') { for (const [f, t, l] of [[523, 0, 0.13], [523, 0.14, 0.1], [523, 0.25, 0.1], [784, 0.36, 0.45]]) brass(f, t, l, 0.16, [[1, 1], [1.26, 0.55]]); }
     else if (k === 'arcade') [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.07, 0.08, 0.1, 'square'));
     else if (k === 'harp') [392, 494, 587, 784, 988, 1175, 1568, 1976].forEach((f, i) => tone(f, i * 0.055, 0.9, 0.1, 'triangle'));
     else if (k === 'doom') { for (const t of [0, 0.32]) { tone(62, t, 0.5, 0.5, 'sine'); tone(93, t, 0.3, 0.2, 'triangle'); noise(t, 0.14, 300, 90, 0.4, 0.7); } }
     else if (k === 'laser') for (let i = 0; i < 9; i++) tone(2200 * 0.8 ** i, i * 0.035, 0.05, 0.12, 'sawtooth');
     else this.join();
   },
-  // 승리캠: 폭죽 푸슝(휙 올라가는 바람 소리 + 펑) + 금관 팡파레 + 심벌
-  cannon(at = 0) { noise(at, 0.22, 500, 3800, 0.4, 0.8); noise(at + 0.2, 0.3, 1500, 260, 0.6, 0.6); tone(95, at + 0.19, 0.22, 0.4, 'sine'); for (let i = 0; i < 9; i++) noise(at + 0.32 + i * 0.05 + Math.random() * 0.04, 0.03, 5200, 3800, 0.09, 2); },
-  fanfare(at = 0) {
-    const br = (f, t, l, g = 0.075) => { for (const [k, q] of [[1, 1], [1.26, 0.7], [1.5, 0.6]]) { tone(f * k, at + t, l, g * q, 'sawtooth'); tone(f * k * 1.004, at + t, l, g * q * 0.6, 'square'); } };
-    br(392, 0, 0.13); br(392, 0.15, 0.11); br(392, 0.28, 0.11); br(523, 0.42, 0.34); br(466, 0.8, 0.16); br(523, 0.98, 1.25, 0.095);
-    tone(131, at + 0.42, 0.4, 0.3, 'triangle'); tone(131, at + 0.98, 0.9, 0.34, 'triangle'); noise(at + 0.98, 1.3, 7000, 5200, 0.16, 0.5);
-  },
+  // 승리캠: 폭죽 푸슝 세 번 + 금관 팡파레(구워 둔 버퍼 하나)
+  fanfare() { return play('fanfare', 2.6, () => fanfare(0)); },
+  win() { return play('win', 3, () => { cannon(0); cannon(0.45); cannon(1.35); fanfare(0.3); }); },
+  readyWin() { bake('win', 3, () => { cannon(0); cannon(0.45); cannon(1.35); fanfare(0.3); }); }, // 승리캠이 뜨기 조금 전에 미리
   // 캠 게임: 참참참 북, 무궁화 노래 한 글자, 냠, 웃음·깜빡임에 걸림, 술래가 돌아봄
   drum(k) { tone(k ? 190 : 130, 0, 0.16, 0.5, 'sine'); noise(0, 0.07, k ? 2600 : 900, 500, k ? 0.4 : 0.22, 0.8); },
   chant(i) { const f = [330, 330, 330, 440, 440, 392, 392, 392, 330, 294][i] || 330; tone(f, 0, 0.17, 0.13, 'triangle'); tone(f * 2, 0, 0.1, 0.03, 'sine'); },

@@ -17,7 +17,7 @@ export function showWin(us, { word = '승리!', nameOf, photoOf, streamOf, me })
     t.querySelector('.ox-av').innerHTML = ph ? `<img src="${esc(ph)}" alt="" referrerpolicy="no-referrer">` : esc(bot ? 'B' : initial(nameOf(u)));
   });
   document.body.appendChild(el); el.onclick = closeWin;
-  sound.cannon(0); sound.cannon(0.45); sound.cannon(1.35); sound.fanfare(0.3);
+  sound.win();
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches) confetti(el.querySelector('canvas'));
   timer = setTimeout(closeWin, 7000);
 }

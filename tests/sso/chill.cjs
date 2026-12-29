@@ -312,6 +312,15 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     rec('C39 목소리: 보통·끄기는 마이크 트랙 그대로, 강하게만 RNNoise + 게이트, 소리 RED(손실에 강함), 음소거, 탭 소리 섞고 끝나면 마이크로 돌아옴, 작은 칸 캠은 600kbps 까지만',
       v.ok && v.normal.direct && !v.normal.rn && v.s1.every(Boolean) && v.muted === false && v.mixed && v.back && v.rate === 96000 && v.small && !v.strong.direct && v.strong.rn && v.strong.gate && v.swapped && v.off.direct && !errors.length, { v, errors });
     await ctx.close(); }
+  // 승리 소리: 미리 구운 버퍼 하나로(바쁜 순간에 수십 개를 실시간 합성하다 끊기지 않게), 최대치를 안 넘음
+  { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester'); await ready(page); await page.mouse.click(5, 300);
+    const w = await page.evaluate(async () => {
+      const { sound, audioCtx } = await import('/js/sound.js'), c = audioCtx(); await c.resume(); let osc = 0; const src = [];
+      const o0 = c.createOscillator.bind(c), b0 = c.createBufferSource.bind(c); c.createOscillator = () => { osc++; return o0(); }; c.createBufferSource = () => { const n = b0(); src.push(n); return n; };
+      sound.readyWin(); await sound.win(); const d = src[0].buffer.getChannelData(0); let pk = 0; for (const x of d) pk = Math.max(pk, Math.abs(x));
+      return { state: c.state, osc, n: src.length, len: src[0].buffer.duration, pk }; });
+    rec('C40 승리 소리(폭죽 + 팡파레)는 미리 구운 버퍼 하나로 틀고 최대치를 넘지 않음', w.state === 'running' && w.osc === 0 && w.n === 1 && w.len >= 2.9 && w.pk > 0.2 && w.pk < 1 && !errors.length, { w, errors }); await ctx.close(); }
   // 캠 필터: MediaPipe CDN 을 막아(모델 없음) 영상이 멈추지 않는지 + 머리 자세 계산·떨림 거르기·선글라스 모델·셰이더
   { const ctx = await browser.newContext(); const { page, errors } = await setup(ctx, { session: { value: U } });
     await ctx.route(/cdn\.jsdelivr\.net|storage\.googleapis\.com/, (r) => r.abort());
