@@ -1,9 +1,11 @@
 // POST /api/guest — EP Chill(chill.eunupark.com)의 손님 입장: 로그인 없이 이름만 쳐서 들어오는 사람에게
 // guest_<랜덤> uid 의 커스텀 토큰을 준다(이메일 없음, 클레임 guest:true). 브라우저가 Firebase 로그인을 기억하므로
 // 같은 브라우저는 다음에도 같은 손님 uid 로 들어온다. 다른 서비스는 손님을 받지 않는다(Origin 이 chill 일 때만. EP World 는 회원만).
+// { delete: true, confirm: 'DELETE', idToken } 면 그 손님의 데이터와 계정을 지운다(lib/deleteAccount.js).
 
 import { randomBytes } from 'node:crypto'
-import { adminAuth } from '../lib/admin.js'
+import { adminAuth, adminDb } from '../lib/admin.js'
+import { handleGuestDelete } from '../lib/deleteAccount.js'
 import { applyCors, json } from '../lib/http.js'
 
 export const GUEST_ORIGINS = /^https:\/\/chill\.eunupark\.com$/i
@@ -30,6 +32,7 @@ export default async function handler(req, res) {
   if (!allowed) return json(res, 403, { error: 'bad_origin' })
   const ip = String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim()
   if (ip && !allowGuest(ip)) return json(res, 429, { error: 'too_many' })
+  if (req.body?.delete === true) return handleGuestDelete(req, res, { auth: adminAuth, db: adminDb })
   try {
     const uid = 'guest_' + randomBytes(10).toString('hex')
     const customToken = await adminAuth().createCustomToken(uid, { guest: true })

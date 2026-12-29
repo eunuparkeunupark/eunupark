@@ -1,12 +1,13 @@
 // 승리캠: 판이 끝나고 이긴 사람이 있으면 그 사람 캠이 가운데 크게 뜨고, 양쪽 아래에서 폭죽이 푸슝 터지며 팡파레가 울린다.
 // 캠이 꺼져 있으면 프사·이름 첫 글자. 화면을 누르거나 7초가 지나면 닫힌다.
+import { L } from './i18n.js';
 import { esc, initial } from './util.js';
 import { sound } from './sound.js';
 
 const COL = ['#c00', '#ffd21f', '#4a90d9', '#2f9e44', '#ff7eb0', '#ff8a00', '#fff'];
 let el = null, timer = 0, raf = 0;
 export function closeWin() { clearTimeout(timer); cancelAnimationFrame(raf); if (!el) return; for (const v of el.querySelectorAll('video')) v.srcObject = null; el.remove(); el = null; }
-export function showWin(us, { word = '승리!', nameOf, photoOf, streamOf, me }) {
+export function showWin(us, { word = L('승리!', us.length === 1 ? 'wins!' : 'Winners!'), nameOf, photoOf, streamOf, me }) {
   closeWin(); if (!us.length) return;
   el = document.createElement('div'); el.className = 'wincam'; el.id = 'win'; const n = Math.min(us.length, 9);
   el.style.setProperty('--n', n <= 2 ? n : n <= 4 ? 2 : 3); el.style.setProperty('--r', Math.ceil(n / (n <= 2 ? n : n <= 4 ? 2 : 3)));

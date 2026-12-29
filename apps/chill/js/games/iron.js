@@ -2,9 +2,10 @@
 // 조작은 버튼 하나(화면 아래를 누르기). 각자 브라우저가 자기 선수를 직접 움직이고(js/ironui.js) 자리는 DataChannel 'irp' 로, 도착 기록만 호스트에게 'fin'.
 // 코스는 판 id 로 정해져 모두 같고, 물리(step)는 1/60초 고정 걸음이라 로봇은 어느 기기에서 돌려도 똑같이 달린다.
 // 단위: 1 = 약 0.8m, y 는 위가 +(땅·수면이 0). 다음 구간으로 넘어가는 자리는 END.
+import { L, B } from '../i18n.js';
 export const END = [190, 320, 600, 662]; // 달리기·수영·자전거·스퍼트가 끝나는 x
 export const FIN = END[3], DT = 1 / 60, MAX = 150000, COUNT = 5500, FLOOR = -5.3;
-export const SEG = ['달리기', '수영', '자전거', '마지막 스퍼트'];
+export const SEG = [L('달리기', 'Run'), L('수영', 'Swim'), L('자전거', 'Bike'), L('마지막 스퍼트', 'Final sprint')];
 const V = [9, 6.4, 14.5], J = [10.6, 4.1, 10.2], G = 27;
 const isBot = (u) => String(u).startsWith('bot:');
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0 || 1; };
@@ -110,11 +111,11 @@ const live = (S) => S.order.filter((u) => !S.gone.includes(u));
 export const rank = (s) => s.order.slice().sort((a, b) => (s.fin[a] || 1e9) - (s.fin[b] || 1e9) || (s.pos[b] || 0) - (s.pos[a] || 0));
 function finish(S) {
   S.ph = 'end'; const top = rank(S)[0], t = S.fin[top];
-  S.over = t ? { win: S.order.filter((u) => S.fin[u] === t) } : { text: '완주한 사람이 없어요' };
+  S.over = t ? { win: S.order.filter((u) => S.fin[u] === t) } : { text: B('완주한 사람이 없어요', 'No one finished') };
 }
 export default {
-  key: 'iron', title: '철인 3종', min: 1, max: 10,
-  rules: '달리기 → 수영 → 자전거 → 스퍼트. 화면 아래를 누르면 뛰어올라요.',
+  key: 'iron', title: L('철인 3종', 'Triathlon'), min: 1, max: 10,
+  rules: L('달리기 → 수영 → 자전거 → 스퍼트. 화면 아래를 누르면 뛰어올라요.', 'Run → swim → bike → sprint. Tap the bottom of the screen to jump.'),
   init(S, players, ctx) {
     Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, gone: [], fin: {}, pos: {}, ph: 'count', until: ctx.now() + COUNT, t0: 0, last: 0 });
     S.bt = {}; for (const u of players) if (isBot(u)) S.bt[u] = botTime(S.id, u);

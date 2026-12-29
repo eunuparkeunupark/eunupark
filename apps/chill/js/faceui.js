@@ -2,6 +2,7 @@
 // 공개 때 사람마다 가장 잘한 순간 사진 + 점수(1등 빨간 테두리), 끝나면 최종 점수.
 // 점수는 각자 브라우저가 자기 원래 캠(call.rawCam, 보정·필터 전)을 Face Landmarker(blendshape 52개)로 재서 호스트에게 'sc' 로 보낸다.
 // 사진(긴 변 240px JPEG)은 공개 때 DataChannel 'fxs' 로 모두에게(서버 저장 없음).
+import { L as tr } from './i18n.js';
 import { esc, initial } from './util.js';
 import { faceScorer } from './beauty.js';
 
@@ -126,7 +127,7 @@ export function mount(root, p) {
   // 게임마다 한 번 캠 켜기
   if (playing && camGame !== s.id) {
     camGame = s.id;
-    if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast('카메라를 켤 수 없어요'); });
+    if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast(tr('카메라를 켤 수 없어요', "Can't turn on the camera")); });
   }
   if (D.round !== s.round) { Object.assign(D, { round: s.round, best: 0, sentV: -1, sentAt: 0, has: false }); }
   // 따라 하기가 끝나면 마지막 점수 + 사진
@@ -140,7 +141,7 @@ export function mount(root, p) {
   meBox.hidden = !(playing && (s.ph === 'show' || s.ph === 'go' || s.ph === 'judge'));
   if (!meBox.hidden) {
     const noFace = live && D.L && D.seen && Date.now() - D.seen > 2000;
-    lab.textContent = D.fail ? 'AI 를 불러오지 못했어요' : !A.call.S.cam ? '캠을 켜 주세요' : !D.L ? 'AI 준비 중…' : !D.seen ? '얼굴 찾는 중…' : noFace ? '얼굴이 안 보여요' : s.ph === 'show' ? '연습' : s.ph === 'go' ? '지금!' : '채점 중';
+    lab.textContent = D.fail ? tr('AI 를 불러오지 못했어요', "Couldn't load the AI") : !A.call.S.cam ? tr('캠을 켜 주세요', 'Turn on your camera') : !D.L ? tr('AI 준비 중…', 'Getting the AI ready…') : !D.seen ? tr('얼굴 찾는 중…', 'Looking for your face…') : noFace ? tr('얼굴이 안 보여요', "Can't see your face") : s.ph === 'show' ? tr('연습', 'Practice') : s.ph === 'go' ? tr('지금!', 'Now!') : tr('채점 중', 'Scoring');
     const c = Math.round(s.ph === 'judge' ? D.best : D.cur);
     bar.style.width = `${c}%`; barBest.style.left = `${Math.round(D.best)}%`; barBest.hidden = s.ph === 'show' || !D.best;
     num.textContent = s.ph === 'show' ? Math.round(D.cur) : Math.round(s.ph === 'go' ? D.cur : D.best);
@@ -150,7 +151,7 @@ export function mount(root, p) {
   if (k === mode) { if (s.ph === 'show') cd.textContent = Math.max(1, Math.ceil((s.until - Date.now()) / 1000)); return; }
   mode = k;
   const nm = (u) => esc(p.names?.[u] || A.nameOf(u));
-  top.innerHTML = isOver ? '<b>최종 점수</b>' : `<span class="dr-n">${s.n}/${s.total}</span>`;
+  top.innerHTML = isOver ? tr('<b>최종 점수</b>', '<b>Final score</b>') : `<span class="dr-n">${s.n}/${s.total}</span>`;
   sec.innerHTML = !isOver && (s.ph === 'show' || s.ph === 'go') ? `<span data-until="${s.until}"></span>` : '';
   main.hidden = isOver || s.ph === 'reveal';
   pic.innerHTML = faceSVG(s.f); title.textContent = s.t;

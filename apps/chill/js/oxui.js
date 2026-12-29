@@ -1,6 +1,7 @@
 // OX 퀴즈(js/games/ox.js) 화면(받은 디자인): 위 큰 문제 판, 아래 O·X 두 칸. 고른 사람의 캠이 그 칸 안으로 들어가고(한 명이면 칸 가득, 여럿이면 나눠서),
 // 아직 안 고른 사람·탈락한 사람은 아래 작은 줄. 정답 공개: 문제 판 초록 + 흰 글자, 맞은 칸 초록·틀린 칸 빨강, O·X 아이콘 검정,
 // 틀린 사람 캠은 불이 붙어 타고 그을린 채 남음. 캠 노드는 사람마다 한 번 만들어 옮기기만 한다(영상이 다시 시작되지 않게).
+import { L } from './i18n.js';
 import { esc, initial } from './util.js';
 import { sound } from './sound.js';
 
@@ -63,7 +64,7 @@ export function mount(root, p) {
   if (isOver) {
     const rank = s.order.slice().sort((a, b) => (s.alive.includes(b) - s.alive.includes(a)) || ((s.right[b] || 0) - (s.right[a] || 0)));
     const nm = (u) => esc(p.names?.[u] || A.nameOf(u));
-    const h = `<div class="dr-top"><div class="dr-w"><b>최종 결과</b></div></div><div class="dr-card dr-rank">${rank.map((u, i) => `<div${s.alive.includes(u) ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.alive.includes(u) ? '생존' : `${s.right[u] || 0}`}</i></div>`).join('')}</div>`;
+    const h = `<div class="dr-top"><div class="dr-w"><b>${L('최종 결과', 'Final results')}</b></div></div><div class="dr-card dr-rank">${rank.map((u, i) => `<div${s.alive.includes(u) ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.alive.includes(u) ? L('생존', 'Survived') : `${s.right[u] || 0}`}</i></div>`).join('')}</div>`;
     if (endEl.innerHTML !== h) endEl.innerHTML = h;
     for (const l of lists) place(l, [], p);
     place(wait, [], p);
@@ -99,8 +100,8 @@ export function mount(root, p) {
     qT.textContent = s.q;
     qS.innerHTML = s.ph === 'q' ? `<span data-until="${s.until}"></span>` : '';
     const nm = (u) => p.names?.[u] || A.nameOf(u);
-    foot.innerHTML = !rev ? (s.alive.includes(me) ? '' : '<span class="ox-gray">탈락했어요. 구경하면서 같이 맞혀 보세요</span>')
-      : `<span>${s.burn.length ? `<b>${esc(s.burn.map(nm).join(', '))}</b> 틀려서 불에 타버림` : s.saved ? '모두 틀려서 아무도 탈락하지 않았어요' : '모두 맞혔어요'}</span><span class="ox-note">${esc(s.note || '')}</span>`;
+    foot.innerHTML = !rev ? (s.alive.includes(me) ? '' : L('<span class="ox-gray">탈락했어요. 구경하면서 같이 맞혀 보세요</span>', '<span class="ox-gray">You\'re out. Watch and play along</span>'))
+      : `<span>${s.burn.length ? `<b>${esc(s.burn.map(nm).join(', '))}</b> ${L('틀려서 불에 타버림', 'got it wrong and got burned')}` : s.saved ? L('모두 틀려서 아무도 탈락하지 않았어요', 'Everyone was wrong, so no one is out') : L('모두 맞혔어요', 'Everyone got it right')}</span><span class="ox-note">${esc(s.note || '')}</span>`;
   }
   // 공개 순간 소리(한 번)
   if (rev && burnt !== s.round) {

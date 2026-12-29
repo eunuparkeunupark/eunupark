@@ -60,3 +60,18 @@ const P = {
   spark: 'M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z',
 };
 export const icon = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+// 묻는 창 하나: { title, text, yes(없으면 알림), no } → 예면 true. 떠 있는 것이 있으면 바꿔 띄운다
+export function askBox({ title, text = '', yes = '', no }) {
+  document.getElementById('ask')?.close?.();
+  return new Promise((done) => {
+    const box = Object.assign(document.createElement('div'), { id: 'ask', className: 'enter' });
+    box.innerHTML = `<div class="en-card ask-card" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<div class="pin-acts"><button class="en-go gray" data-v="0">${esc(no)}</button>${yes ? `<button class="en-go red" data-v="1">${esc(yes)}</button>` : ''}</div></div>`;
+    const end = (v) => { box.remove(); removeEventListener('keydown', key, true); done(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
+    box.close = () => end(false);
+    box.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) end(b.dataset.v === '1'); else if (e.target === box) end(false); };
+    addEventListener('keydown', key, true);
+    document.body.append(box); box.querySelector('button').focus();
+  });
+}

@@ -11,6 +11,7 @@
 //    밝기·색 비율(나 ÷ 친구)을 얼굴 전체로 부드럽게 퍼뜨려 곱하므로 친구 이목구비는 또렷하고 피부색·빛은 내 것이 된다.
 //    친구가 옆을 보거나 눈을 감은 장은 쓰지 않고 마지막 좋은 장을 계속 쓴다.
 // 새 장이 올 때마다 그린다(requestVideoFrameCallback, 숨긴 탭에서는 Worker 타이머 30Hz). 설정은 localStorage 'chill.fx'.
+import { L as tr } from './i18n.js';
 import { UV, TRI } from './facemesh.js';
 import { offscreen } from './call.js';
 import { vision as visP_, makeLM, SKIN, FOREHEAD, NV } from './facecore.js';
@@ -28,11 +29,11 @@ export const onFx = (fn) => subs.add(fn);
 export function setFx(o) { Object.assign(FX, o); try { localStorage.setItem(KEY, JSON.stringify(FX)); } catch {} for (const fn of subs) fn(FX); }
 const LEO_SW = 'radial-gradient(circle at 30% 32%,#8a4b16 0 9%,#1b0f06 10% 17%,transparent 18%),radial-gradient(circle at 70% 40%,#8a4b16 0 8%,#1b0f06 9% 16%,transparent 17%),radial-gradient(circle at 46% 74%,#8a4b16 0 9%,#1b0f06 10% 17%,transparent 18%),#d99a4e';
 export const MASKS = [
-  { n: '화이트', sw: '#fff', hi: '#ffffff', mid: '#f1f2f4', lo: '#dfe2e7', cord: ['#c9ced5', '#f3f4f6'] },
-  { n: '블랙', sw: '#1d1d1f', hi: '#3a3a3e', mid: '#232326', lo: '#141416', cord: ['#000', '#2a2a2d'], dark: true, plus: true },
-  { n: '호피', sw: LEO_SW, hi: '#e8b06a', mid: '#d6984d', lo: '#b87a35', cord: ['#3a220f', '#7a4d22'], leo: true, plus: true },
-  { n: '핑크 새틴', sw: 'linear-gradient(135deg,#ffc6dc,#f07aa8 45%,#ffdcea 60%,#ea6d9f)', hi: '#ffd3e4', mid: '#f59cc0', lo: '#dd6f9d', cord: ['#c9588a', '#f7a9c8'], satin: true, plus: true },
-  { n: '블랙 큐빅', sw: 'radial-gradient(circle at 30% 34%,#fff 0 6%,transparent 8%),radial-gradient(circle at 62% 28%,#fff 0 6%,transparent 8%),radial-gradient(circle at 50% 58%,#fff 0 6%,transparent 8%),radial-gradient(circle at 74% 66%,#fff 0 6%,transparent 8%),radial-gradient(circle at 28% 72%,#fff 0 6%,transparent 8%),#18181a', hi: '#333337', mid: '#1f1f22', lo: '#111113', cord: ['#000', '#2a2a2d'], dark: true, gem: true, plus: true },
+  { n: tr('화이트', 'White'), sw: '#fff', hi: '#ffffff', mid: '#f1f2f4', lo: '#dfe2e7', cord: ['#c9ced5', '#f3f4f6'] },
+  { n: tr('블랙', 'Black'), sw: '#1d1d1f', hi: '#3a3a3e', mid: '#232326', lo: '#141416', cord: ['#000', '#2a2a2d'], dark: true, plus: true },
+  { n: tr('호피', 'Leopard'), sw: LEO_SW, hi: '#e8b06a', mid: '#d6984d', lo: '#b87a35', cord: ['#3a220f', '#7a4d22'], leo: true, plus: true },
+  { n: tr('핑크 새틴', 'Pink satin'), sw: 'linear-gradient(135deg,#ffc6dc,#f07aa8 45%,#ffdcea 60%,#ea6d9f)', hi: '#ffd3e4', mid: '#f59cc0', lo: '#dd6f9d', cord: ['#c9588a', '#f7a9c8'], satin: true, plus: true },
+  { n: tr('블랙 큐빅', 'Black gems'), sw: 'radial-gradient(circle at 30% 34%,#fff 0 6%,transparent 8%),radial-gradient(circle at 62% 28%,#fff 0 6%,transparent 8%),radial-gradient(circle at 50% 58%,#fff 0 6%,transparent 8%),radial-gradient(circle at 74% 66%,#fff 0 6%,transparent 8%),radial-gradient(circle at 28% 72%,#fff 0 6%,transparent 8%),#18181a', hi: '#333337', mid: '#1f1f22', lo: '#111113', cord: ['#000', '#2a2a2d'], dark: true, gem: true, plus: true },
 ];
 // 필터마다 종류: 저장 이름 [목록, FX 칸]. Plus 가 아니면 무료인 것만(저장된 게 Plus 것이면 첫 번째로)
 export const STYLES = { shades: [SHADES, 'sh'], glasses: [GLASSES, 'gl'], beard: [BEARDS, 'bd'], mask: [MASKS, 'mk'] };

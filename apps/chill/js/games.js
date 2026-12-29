@@ -2,6 +2,7 @@
 // 호스트 = 방에 있는 사람 중 uid 가 가장 작은 사람. 호스트만 전체 상태 G 를 갖고 공개 상태를 P2P 'tbl' 로 모두에게,
 // 숨긴 정보(손패·역할)는 'tblp' 로 그 사람에게만 보낸다. 입력은 'tbli' 로 호스트에게(연결 전이면 5초 다시 시도).
 // 게임 카드를 누르면 바로 시작: 방 사람 모두 참가(정원을 넘으면 앞사람만), 모자라면 로봇(게임의 bot())을 최소 인원까지 채운다.
+import { B, KO, L, pick } from './i18n.js';
 import wordchain from './games/wordchain.js';
 import cards from './games/cards.js';
 import bell from './games/bell.js';
@@ -44,28 +45,30 @@ import { cleanPack } from './packs.js';
 
 export const GAMES = { wordchain, omok, four, bell, cards, chess, liar, mafia, copy, draw, act, chosung, balance, ox, face, dance, orange, stare, cham, mugung, yum, parts, shout, yang, speed, bomb, yut, bingo, iron, dub, tele, ship, land, dodge, davinci, yacht, hunmin, race, rope };
 // Online 과 Offline(home.js)은 거의 같은 게임을 둔다. 다른 것: 손가락 뽑기는 폰 하나에 손가락을 대야 해서 Offline 만, 고요 속의 외침(소리를 꺼야 함)·따라해보세요!는 Online 만
-export const ORDER = ['race', 'rope', 'dub', 'iron', 'land', 'tele', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'hunmin', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'bell', 'cards', 'four', 'omok', 'chess', 'dance', 'copy'];
+const KO_ONLY = ['wordchain', 'chosung', 'hunmin']; // 한국어 낱말로만 되는 게임: 영어로 쓸 때는 목록에 안 보인다(친구가 시작하면 같이 할 수는 있음)
+export const playable = (k) => KO || !KO_ONLY.includes(k);
+export const ORDER = ['race', 'rope', 'dub', 'iron', 'land', 'tele', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'yang', 'liar', 'mafia', 'speed', 'bomb', 'wordchain', 'hunmin', 'draw', 'chosung', 'balance', 'ox', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'bell', 'cards', 'four', 'omok', 'chess', 'dance', 'copy'].filter(playable);
 // 장르(게임 고르는 화면 위 줄): 한 게임이 여러 장르에 들어갈 수 있다. 폰 하나 게임(onephone.js)의 key 도 같이 씀
-const GENRES = [['all', 'All'], ['cam', '캠'], ['body', '몸'], ['quiz', '퀴즈'], ['spy', '추리'], ['board', '카드·보드'], ['luck', '벌칙'], ['tool', '도구']];
+const GENRES = [['all', L('전체', 'All')], ['cam', L('캠', 'Camera')], ['body', L('몸', 'Move')], ['quiz', L('퀴즈', 'Quiz')], ['spy', L('추리', 'Guess')], ['board', L('카드·보드', 'Cards & boards')], ['luck', L('벌칙', 'Party')], ['tool', L('도구', 'Tools')]];
 const IN = { cam: ['race', 'iron', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'shout', 'act', 'ox', 'copy'], body: ['race', 'dub', 'iron', 'land', 'dodge', 'orange', 'mugung', 'cham', 'act', 'copy', 'dance'], quiz: ['tele', 'draw', 'act', 'shout', 'chosung', 'balance', 'ox', 'wordchain', 'hunmin', 'speed', 'yang'], spy: ['liar', 'mafia', 'parts', 'yang', 'davinci'], board: ['yut', 'bingo', 'yacht', 'davinci', 'ship', 'four', 'omok', 'bell', 'cards', 'chess'], luck: ['bomb', 'finger'], tool: ['wheel'] };
 // 도구(돌림판)는 게임이 아니라 All 에 안 섞이고 '도구' 칸에만 나온다(Offline 만. Online 은 플랜 탭에 있음)
 export const inGenre = (k, g) => (g === 'all' ? !IN.tool.includes(k) : !IN[g] || IN[g].includes(k));
 export const genreBar = (keys, on) => `<div class="gn-bar">${GENRES.filter(([g]) => g === 'all' || keys.some((k) => inGenre(k, g))).map(([g, n]) => `<button class="gn${g === on ? ' on' : ''}" data-gn="${g}" aria-pressed="${g === on}">${n}</button>`).join('')}</div>`;
 // 화면 이름(디자인: 끝말잇기·오목·할리갈리 자리·우노 자리 — 규칙 이름은 직접 지은 것)
-export const LABEL = { wordchain: '끝말잇기', omok: '오목', four: '사목', bell: '동물 파이브', cards: '색깔 카드', chess: '체스', liar: '라이어게임', mafia: '마피아', copy: '따라해보세요!', draw: '뭘 그렸게?', act: '몸으로 말해요', chosung: '초성퀴즈', balance: '밸런스 게임', ox: 'OX 퀴즈', face: '표정 따라하기', dance: '댄스타임', orange: '오렌지 게임', shout: '고요 속의 외침', yang: '내 게 뭘까?', race: '얼굴 레이스', rope: '한 줄 탈출', speed: '스피드 퀴즈', bomb: '폭탄 돌리기', yut: '윷놀이', bingo: '빙고', stare: '눈싸움', cham: '참참참', mugung: '무궁화 꽃이 피었습니다', yum: '냠냠', parts: '누구 눈코입?', iron: '철인 3종', dub: '더빙 게임', tele: '텔레스트레이션', ship: '배틀십', land: '땅따먹기', dodge: '폭탄 피하기', davinci: '다빈치 코드', yacht: '요트 다이스', hunmin: '훈민정음' };
+export const LABEL = { wordchain: L('끝말잇기', 'Word Chain'), omok: L('오목', 'Five in a Row'), four: L('사목', 'Four in a Row'), bell: L('동물 파이브', 'Animal Five'), cards: L('색깔 카드', 'Color Cards'), chess: L('체스', 'Chess'), liar: L('라이어게임', 'Liar Game'), mafia: L('마피아', 'Mafia'), copy: L('따라해보세요!', 'Copy the Dance'), draw: L('뭘 그렸게?', 'What Did I Draw?'), act: L('몸으로 말해요', 'Charades'), chosung: L('초성퀴즈', 'Initials Quiz'), balance: L('밸런스 게임', 'Would You Rather'), ox: L('OX 퀴즈', 'O/X Quiz'), face: L('표정 따라하기', 'Copy the Face'), dance: L('댄스타임', 'Dance Time'), orange: L('오렌지 게임', 'Orange Game'), shout: L('고요 속의 외침', 'Silent Shout'), yang: L('내 게 뭘까?', 'What Am I?'), race: L('얼굴 레이스', 'Face Race'), rope: L('한 줄 탈출', 'Rope Escape'), speed: L('스피드 퀴즈', 'Speed Quiz'), bomb: L('폭탄 돌리기', 'Pass the Bomb'), yut: L('윷놀이', 'Yutnori'), bingo: L('빙고', 'Bingo'), stare: L('눈싸움', 'Staring Contest'), cham: L('참참참', 'Look Away'), mugung: L('무궁화 꽃이 피었습니다', 'Red Light, Green Light'), yum: L('냠냠', 'Yum Yum'), parts: L('누구 눈코입?', 'Whose Face?'), iron: L('철인 3종', 'Triathlon'), dub: L('더빙 게임', 'Dubbing'), tele: L('텔레스트레이션', 'Sketch & Pass'), ship: L('배틀십', 'Sea Battle'), land: L('땅따먹기', 'Land Grab'), dodge: L('폭탄 피하기', 'Bomb Dodge'), davinci: L('다빈치 코드', 'Number Code'), yacht: L('요트 다이스', 'Yacht Dice'), hunmin: L('훈민정음', 'Hangul Words') };
 // Multi-Phone(만나서 각자 폰, js/home.js)에서 고를 수 있는 게임과 이름
-export const MP_ORDER = ['race', 'rope', 'dub', 'iron', 'land', 'tele', 'bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'cards', 'wordchain', 'hunmin', 'liar', 'mafia', 'four', 'omok', 'chess'];
+export const MP_ORDER = ['race', 'rope', 'dub', 'iron', 'land', 'tele', 'bell', 'dance', 'draw', 'act', 'chosung', 'ox', 'balance', 'face', 'orange', 'stare', 'cham', 'mugung', 'yum', 'parts', 'dodge', 'yut', 'bingo', 'yacht', 'davinci', 'ship', 'cards', 'wordchain', 'hunmin', 'liar', 'mafia', 'four', 'omok', 'chess'].filter(playable);
 export const MP_RULES = {
-  dub: '만화나 내 영상을 고르고, 차례가 오면 그 부분을 목소리로 더빙해요. 마지막에 다 합쳐서 봐요.',
-  iron: '달리기·수영·자전거를 이어서 해요. 화면 아래를 눌러 뛰어넘고 먼저 들어오면 이겨요.',
-  bell: '차례가 되면 내 카드를 눌러 뒤집어요. 같은 동물이 딱 다섯 마리 보이면 먼저 FIVE! 를 누르세요.',
-  cards: '색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.',
-  wordchain: '앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.',
-  liar: '한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.',
-  mafia: '밤에는 마피아와 의사가 움직이고, 낮에는 이야기한 뒤 투표해요.',
-  four: '줄을 누르면 동전이 떨어져요. 가로·세로·대각선으로 네 개를 먼저 이으면 이겨요.',
-  omok: '번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.',
-  chess: '두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.',
+  dub: L('만화나 내 영상을 고르고, 차례가 오면 그 부분을 목소리로 더빙해요. 마지막에 다 합쳐서 봐요.', 'Pick a cartoon or your own video and dub your part when it is your turn. Watch it all together at the end.'),
+  iron: L('달리기·수영·자전거를 이어서 해요. 화면 아래를 눌러 뛰어넘고 먼저 들어오면 이겨요.', 'Run, swim, then bike. Tap the bottom of the screen to jump. First to finish wins.'),
+  bell: L('차례가 되면 내 카드를 눌러 뒤집어요. 같은 동물이 딱 다섯 마리 보이면 먼저 FIVE! 를 누르세요.', 'Tap your deck to flip a card on your turn. When exactly five of one animal are showing, be first to hit FIVE!'),
+  cards: L('색이나 숫자가 같은 카드를 내요. 한 장 남기 전에 LAST ONE! 을 누르세요.', 'Play a card with the same color or number. Hit LAST ONE! before you are down to one card.'),
+  wordchain: L('앞 단어의 끝 글자로 시작하는 단어를 이어요. 시간이 지나면 탈락이에요.', 'Say a word that starts with the last letter of the word before. Run out of time and you are out.'),
+  liar: L('한 명만 다른 단어를 받아요. 돌아가며 설명하고 라이어를 찾아 투표해요.', 'One player gets a different word. Take turns describing it, then vote for the liar.'),
+  mafia: L('밤에는 마피아와 의사가 움직이고, 낮에는 이야기한 뒤 투표해요.', 'The mafia and the doctor act at night. By day, talk it over and vote.'),
+  four: L('줄을 누르면 동전이 떨어져요. 가로·세로·대각선으로 네 개를 먼저 이으면 이겨요.', 'Tap a column to drop a coin. First to connect four wins.'),
+  omok: L('번갈아 돌을 놓아 다섯 개를 먼저 이으면 이겨요.', 'Take turns placing stones. First to get five in a row wins.'),
+  chess: L('두 명이 두는 체스예요. 내 기물을 누르고 갈 칸을 누르세요.', 'Chess for two. Tap your piece, then the square.'),
 };
 export const mpLabel = (k) => LABEL[k];
 // 게임 카드 아래 인원수. 폰 하나 게임(onephone.js)은 자기 min·max 를 넘긴다
@@ -79,7 +82,7 @@ export function createGames({ call, me, nameOf, onChange }) {
   const present = () => { const s = new Set(call.members.map((r) => r.id)); s.add(me.uid); return [...s].sort(); };
   const hostOf = () => present()[0];
   const amHost = () => hostOf() === me.uid;
-  const botName = (u) => 'Bot ' + u.slice(4);
+  const botName = (u) => L('로봇 ', 'Bot ') + u.slice(4);
   const nm = (u) => (isBot(u) ? botName(u) : nameOf(u));
   // 게임에 낄 사람: 방에 있는 사람 중 Watch 를 안 고른 사람 + 로봇(사람이 먼저)
   const playersOf = (G) => {
@@ -141,7 +144,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     else if (m.a === 'back' && inRoom && (G.phase === 'lobby' || G.phase === 'over')) { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = false; }
     else if (m.a === 'stop' && inRoom && G.phase !== 'pick') { G.phase = 'pick'; G.game = null; G.s = null; G.over = null; G.stop = true; } // 그만하기: 모두 통화 탭으로
     else if (m.a === 'start' && inRoom && (G.phase === 'lobby' || G.phase === 'over') && G.game) { ctx.by = uid; ctx.free = !!m.free; begin(G); }
-    else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: `${nm(uid)} ended the game` }; }
+    else if (m.a === 'end' && inRoom && G.phase === 'play') { G.phase = 'over'; G.over = { text: B(`${nm(uid)} 님이 게임을 끝냈어요`, `${nm(uid)} ended the game`) }; }
     else if (m.a === 'watch' && inRoom && G.phase !== 'play') { const w = new Set(G.watch || []); m.v ? w.add(uid) : w.delete(uid); G.watch = [...w]; }
     else if (m.a === 'addbot' && uid === me.uid && G.phase !== 'play' && (G.bots || []).length < 9) { const n = (G.bots || []).length + 1; G.bots = [...(G.bots || []), 'bot:' + n]; }
     else if (m.a === 'rmbot' && uid === me.uid && G.phase !== 'play') { G.bots = (G.bots || []).slice(0, -1); }
@@ -167,6 +170,7 @@ export function createGames({ call, me, nameOf, onChange }) {
 
   // ── 받기 ──
   function recvPub(g) {
+    pick(g);
     if (g && st.pub && g.seq != null && st.pub.seq != null && g.seq < st.pub.seq && st.pub.phase === g.phase && now() - st.pubAt < 4000) return; // 늦게 온 옛 상태
     if (g && g.s && g.s.left != null) { g.s.until = now() + g.s.left; const o = st.pub && st.pub.s; if (o && st.pub.game === g.game && Math.abs(o.until - g.s.until) < 250) g.s.until = o.until; } // 받을 때마다 조금씩 흔들려 화면을 다시 그리지 않게
     if (g && g.s) { const s = g.s; if (s.ok) s.ok.at += now(); if (s.fail) s.fail.at += now(); if (s.bad) s.bad.at += now(); if (s.bt) { s.bt.t0 += now(); s.bt.t1 += now(); } } // 끝말잇기 시각(남은 ms → 내 시계)
@@ -176,7 +180,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     if (was !== (g && g.game + g.phase)) st.ui = {};
     onChange && onChange('pub');
   }
-  function recvPriv(p) { st.priv = p; onChange && onChange('priv'); }
+  function recvPriv(p) { st.priv = pick(p); onChange && onChange('priv'); }
   const typing = new Map(); // 끝말잇기: 남이 치는 글자 uid → { v, at }
   function onMessage(uid, m) {
     if (m.t === 'tbl') { if (uid === hostOf() || !st.pub || now() - st.pubAt > 3000) recvPub(m.g); }
@@ -192,7 +196,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     if (!amHost()) { if (st.G) st.G = null; return; }
     if (!st.G) { // 내가 새 호스트: 받은 공개 상태를 잇는다(게임 중이던 판은 숨긴 정보가 없어 끝낸다)
       const p = st.pub && now() - st.pubAt < 8000 ? st.pub : null;
-      st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, pair: GAMES[p.game]?.max === 2 && p.players?.length === 2 ? p.players.slice() : null, watch: p.watch, bots: p.bots, over: p.phase === 'play' ? { text: 'The host left' } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1, watch: [], bots: [] };
+      st.G = p ? { phase: p.phase === 'play' ? 'over' : p.phase, game: p.game, players: p.players, pair: GAMES[p.game]?.max === 2 && p.players?.length === 2 ? p.players.slice() : null, watch: p.watch, bots: p.bots, over: p.phase === 'play' ? { text: L('진행하던 사람이 나갔어요', 'The host left') } : p.over, seq: (p.seq || 0) + 1, s: null } : { phase: 'pick', game: null, seq: 1, watch: [], bots: [] };
       if (st.G.phase === 'over' && !st.G.s) st.G.phase = st.G.game ? 'lobby' : 'pick';
       st.sentPriv = {}; push();
     }
@@ -200,7 +204,7 @@ export function createGames({ call, me, nameOf, onChange }) {
     if (G.phase === 'lobby' && game && (!game.ready || game.ready())) { begin(G); push(); } // 사전 준비가 끝나면 바로 시작
     if (G.phase === 'play' && game) {
       const who = present();
-      for (const u of G.players) if (!isBot(u) && !who.includes(u) && !G.gone.includes(u)) { G.gone.push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: `${nm(u)} left` }; checkOver(); push(); }
+      for (const u of G.players) if (!isBot(u) && !who.includes(u) && !G.gone.includes(u)) { G.gone.push(u); if (game.leave) game.leave(G.s, u, ctx); else G.s.over = { text: B(`${nm(u)} 님이 나갔어요`, `${nm(u)} left`) }; checkOver(); push(); }
       if (G.phase === 'play' && game.tick(G.s, ctx)) { checkOver(); push(); }
       if (G.phase === 'play' && game.bot && now() >= st.botAt) {
         st.botAt = now() + 300;

@@ -2,6 +2,7 @@
 // 길은 판 id 로 정해지는 닫힌 고리라 모두 같고(작은 지도도 같은 점으로 그림), 각자 브라우저가 자기 카트를 움직여(js/raceui.js) 자리를 DataChannel 'rcp' 로,
 // 호스트에게는 진행('at')과 도착 기록('fin')만 보낸다. 로봇 자리는 시간의 함수라 어느 기기에서나 같다.
 // 단위 m. s = 출발선부터 달린 거리(바퀴 합침), d = 길 가운데에서 오른쪽으로.
+import { L as tr, B } from '../i18n.js';
 import { rng } from './iron.js';
 export const LEN = 1100, SEG = 4, NN = LEN / SEG, LAPS = 3, GOAL = LEN * LAPS, HW = 7, VM = 35, DT = 1 / 60, MAX = 240000, COUNT = 5500;
 const isBot = (u) => String(u).startsWith('bot:');
@@ -72,10 +73,10 @@ export function botTime(id, uid, i) { let a = 60, b = 200; for (let n = 0; n < 4
 
 const live = (S) => S.order.filter((u) => !S.gone.includes(u));
 export const rank = (s) => s.order.slice().sort((a, b) => (s.fin[a] || 1e9) - (s.fin[b] || 1e9) || (s.pos[b] || 0) - (s.pos[a] || 0));
-function finish(S) { S.ph = 'end'; const t = S.fin[rank(S)[0]]; S.over = t ? { win: S.order.filter((u) => S.fin[u] === t) } : { text: '완주한 사람이 없어요' }; }
+function finish(S) { S.ph = 'end'; const t = S.fin[rank(S)[0]]; S.over = t ? { win: S.order.filter((u) => S.fin[u] === t) } : { text: B('완주한 사람이 없어요', 'No one finished') }; }
 export default {
-  key: 'race', title: '얼굴 레이스', min: 1, max: 10,
-  rules: '고개를 기울이면 그쪽으로 꺾어요. 번개 셋을 모으고 입을 크게 벌리면 부스터!',
+  key: 'race', title: tr('얼굴 레이스', 'Face Race'), min: 1, max: 10,
+  rules: tr('고개를 기울이면 그쪽으로 꺾어요. 번개 셋을 모으고 입을 크게 벌리면 부스터!', 'Tilt your head to steer. Collect three bolts and open wide to boost!'),
   init(S, players, ctx) { Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, gone: [], fin: {}, pos: {}, bt: {}, ph: 'count', until: ctx.now() + COUNT, t0: 0, last: 0 }); players.forEach((u, i) => { if (isBot(u)) S.bt[u] = botTime(S.id, u, i); }); },
   input(S, uid, m, ctx) {
     if (S.over || S.ph !== 'race' || m.r !== S.id || !S.order.includes(uid)) return;

@@ -1,6 +1,7 @@
 // 댄스타임(js/games/dance.js) 화면·채점·음악. 노드는 한 번 만들어 옮겨 붙인다.
 // 채점: devicemotion 의 가속도(중력 뺀 값)를 박자 앞뒤 170ms 에서 가장 큰 값으로. 멈춰! 는 반대로 가만히 있어야, 빙글빙글은 돈 각도로.
 // 아이폰은 센서 권한을 버튼으로 받아야 하고(askMotion), 센서가 없는 기기(PC)는 박자에 맞춰 화면을 누른다.
+import { L as tr } from './i18n.js';
 import { esc } from './util.js';
 import { audio } from './sound.js';
 import { BEAT, SEC, N, PLAY, MAX, MOVES, moves } from './games/dance.js';
@@ -116,7 +117,7 @@ export function mount(root, p) {
   if (p.phase === 'over') {
     set('over' + s.id + JSON.stringify(s.scores), () => {
       const rank = s.order.slice().sort((a, b) => (s.scores[b] || 0) - (s.scores[a] || 0)), best = s.scores[rank[0]] || 0;
-      node.classList.remove('frz'); figE.innerHTML = ''; tE.textContent = '최종 점수'; gE.textContent = ''; barI.style.width = '100%';
+      node.classList.remove('frz'); figE.innerHTML = ''; tE.textContent = tr('최종 점수', 'Final score'); gE.textContent = ''; barI.style.width = '100%';
       bE.innerHTML = `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${esc(p.names?.[u] || A.nameOf(u))}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div>`;
     });
     return;
@@ -130,13 +131,13 @@ function frame() {
   if (el < 0) {
     const sec = Math.ceil(-el / 1000);
     set(`r${sec}${needAsk()}${hasMotion()}`, () => {
-      figE.innerHTML = fig('shake', sec); tE.textContent = sec <= 3 ? sec : hasMotion() || needAsk() ? '폰을 손에 꼭 쥐세요' : '박자를 타세요'; barI.style.width = '0';
-      gE.textContent = ''; bE.innerHTML = needAsk() ? '<button class="g-btn again" data-m="1">움직임 센서 켜기</button>' : hasMotion() ? '' : '<span class="op-note">박자에 맞춰 화면이나 스페이스를 누르세요</span>';
+      figE.innerHTML = fig('shake', sec); tE.textContent = sec <= 3 ? sec : hasMotion() || needAsk() ? tr('폰을 손에 꼭 쥐세요', 'Hold your phone tight') : tr('박자를 타세요', 'Feel the beat'); barI.style.width = '0';
+      gE.textContent = ''; bE.innerHTML = needAsk() ? tr('<button class="g-btn again" data-m="1">움직임 센서 켜기</button>', '<button class="g-btn again" data-m="1">Turn on motion sensor</button>') : hasMotion() ? '' : tr('<span class="op-note">박자에 맞춰 화면이나 스페이스를 누르세요</span>', '<span class="op-note">Tap the screen or Space on the beat</span>');
     });
     return;
   }
   if (el < PLAY && s.order.includes(A.me.uid)) score(el);
-  if (el >= PLAY) { score(PLAY + 1000); set('w', () => { tE.textContent = '끝!'; gE.textContent = ''; bE.innerHTML = ''; barI.style.width = '100%'; }); }
+  if (el >= PLAY) { score(PLAY + 1000); set('w', () => { tE.textContent = tr('끝!', 'Time!'); gE.textContent = ''; bE.innerHTML = ''; barI.style.width = '100%'; }); }
   else {
     if (!A.mp || s.dj === A.me.uid) music(el); // 멀리 있는 방(온라인)은 모두 자기 기기에서
     const b = Math.floor(el / BEAT), i = Math.floor(b / SEC), m = MOVES[S.seq[i]], nx = MOVES[S.seq[i + 1]];
@@ -144,7 +145,7 @@ function frame() {
     set(`p${b}${grade}`, () => {
       figE.innerHTML = fig(m.k, b); tE.textContent = m.t; node.classList.toggle('frz', m.k === 'freeze');
       gE.textContent = grade; gE.className = `dn-g ${grade.toLowerCase()}`;
-      bE.innerHTML = needAsk() ? '<button class="g-btn again" data-m="1">움직임 센서 켜기</button>' : nx ? `<span class="dn-n">다음 <b>${nx.t}</b> ${SEC - (b % SEC)}</span>` : '';
+      bE.innerHTML = needAsk() ? tr('<button class="g-btn again" data-m="1">움직임 센서 켜기</button>', '<button class="g-btn again" data-m="1">Turn on motion sensor</button>') : nx ? `<span class="dn-n">${tr('다음', 'Next')} <b>${nx.t}</b> ${SEC - (b % SEC)}</span>` : '';
       try { figE.firstChild.animate([{ transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: BEAT * 0.8, easing: 'ease-out' }); } catch {}
     });
   }

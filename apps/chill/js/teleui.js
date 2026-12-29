@@ -1,6 +1,7 @@
 // 텔레스트레이션(js/games/tele.js) 화면: 모두가 동시에 쓰는 내 그림판(.tl-slot) + 받은 그림을 그려 주는 캔버스([data-tl="판:책:장"]).
 // 그림은 서버에 남기지 않는다: '완료'(또는 시간이 다 됨)에 DataChannel 'tdw' {k: '판:책:장', a: [[색, 굵기, [x,y,…]], …]} 로 모두에게 한 번.
 // 새로 연결된 사람에게는 내가 그린 이번 판 그림을 다시 보낸다.
+import { L } from './i18n.js';
 import { sound } from './sound.js';
 let A = null; // { call, games, me }
 export function initTele(o) { A = o; }
@@ -29,7 +30,7 @@ function paint(root) { for (const c of root.querySelectorAll('canvas[data-tl]'))
 
 // ── 내 그림판 ──
 const node = document.createElement('div'); node.className = 'dr-box tl-pad';
-node.innerHTML = `<div class="dr-cv"><canvas class="pen"></canvas></div><div class="dr-tools"><span>${COLORS.map((c) => `<button class="dr-c" data-c="${c}" style="--c:${c}" aria-label="색"></button>`).join('')}</span><span>${SIZES.map((s, i) => `<button class="dr-s" data-s="${s}" aria-label="굵기 ${i + 1}"><i style="--d:${6 + i * 6}px"></i></button>`).join('')}</span><span><button class="dr-e" aria-label="지우개">${SVG('M16.24 3.56l4.95 4.94a2 2 0 0 1 0 2.83L12 20.53A5 5 0 0 1 8.46 22H6.24L2.81 18.56a2 2 0 0 1 0-2.83L13.41 3.56a2 2 0 0 1 2.83 0zM4.22 15.15l3.54 3.54c.24.24.56.38.9.38h1.79l2.25-2.25-4.95-4.95-3.53 3.28z')}</button><button class="tl-u" aria-label="되돌리기">${SVG('M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A7.96 7.96 0 0 1 12.5 10.5c3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z')}</button><button class="tl-x" aria-label="전체 지우기">${SVG('M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z')}</button></span></div><button class="pt-btn tl-ok">완료</button><span class="pt-k tl-wait">다른 사람을 기다려요</span>`;
+node.innerHTML = `<div class="dr-cv"><canvas class="pen"></canvas></div><div class="dr-tools"><span>${COLORS.map((c) => `<button class="dr-c" data-c="${c}" style="--c:${c}" aria-label="${L('색', 'Color')}"></button>`).join('')}</span><span>${SIZES.map((s, i) => `<button class="dr-s" data-s="${s}" aria-label="${L(`굵기 ${i + 1}`, `Size ${i + 1}`)}"><i style="--d:${6 + i * 6}px"></i></button>`).join('')}</span><span><button class="dr-e" aria-label="${L('지우개', 'Eraser')}">${SVG('M16.24 3.56l4.95 4.94a2 2 0 0 1 0 2.83L12 20.53A5 5 0 0 1 8.46 22H6.24L2.81 18.56a2 2 0 0 1 0-2.83L13.41 3.56a2 2 0 0 1 2.83 0zM4.22 15.15l3.54 3.54c.24.24.56.38.9.38h1.79l2.25-2.25-4.95-4.95-3.53 3.28z')}</button><button class="tl-u" aria-label="${L('되돌리기', 'Undo')}">${SVG('M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A7.96 7.96 0 0 1 12.5 10.5c3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z')}</button><button class="tl-x" aria-label="${L('전체 지우기', 'Clear')}">${SVG('M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z')}</button></span></div><button class="pt-btn tl-ok">${L('완료', 'Done')}</button><span class="pt-k tl-wait">${L('다른 사람을 기다려요', 'Waiting for the others')}</span>`;
 const cv = node.querySelector('canvas'), pen = { c: COLORS[0], w: SIZES[0], e: false };
 let key = '', done = false, S = [], cur = null, n = 0;
 const redraw = () => ink(cv, S);

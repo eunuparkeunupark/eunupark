@@ -1,5 +1,6 @@
 // 동물 파이브 카드의 동물 얼굴 넷(고양이·강아지·소·돼지). EP World 책상 게임의 고양이 카드처럼 납작한 둥근 얼굴 + 동그란 검은 눈 + 도톰한 주둥이.
 // 색도 모양(귀·뿔·코)도 달라 멀리서도 구별된다. 썸네일(js/thumbs.js)도 같이 쓴다.
+import { L } from '../i18n.js';
 const eyes = (x = 40, y = -8, r = 13) => [-1, 1].map((s) => `<circle cx="${s * x}" cy="${y}" r="${r}" fill="#16181d"/><circle cx="${s * x - r * 0.3}" cy="${y - r * 0.35}" r="${r * 0.32}" fill="#fff"/>`).join('');
 const both = (f) => f(-1) + f(1);
 const ART = [
@@ -14,7 +15,7 @@ const ART = [
   // 돼지: 분홍, 접힌 귀, 큰 코
   `<circle r="97" fill="#f58fa9"/>${both((s) => `<path d="M${s * 28} -88Q${s * 62} -128 ${s * 96} -104Q${s * 104} -66 ${s * 78} -42Q${s * 58} -58 ${s * 28} -88Z" fill="#d9607f"/>`)}${eyes(46, -10)}${both((s) => `<circle cx="${s * 68}" cy="28" r="14" fill="#ee6c8c"/>`)}<ellipse cy="32" rx="38" ry="28" fill="#fbc4d1"/>${both((s) => `<ellipse cx="${s * 14}" cy="32" rx="7" ry="12" fill="#b7405f"/>`)}<path d="M-16 72Q0 84 16 72" fill="none" stroke="#b7405f" stroke-width="6" stroke-linecap="round"/>`,
 ];
-export const NAMES = ['고양이', '강아지', '소', '돼지'];
+export const NAMES = [L('고양이', 'Cat'), L('강아지', 'Dog'), L('소', 'Cow'), L('돼지', 'Pig')];
 export const animal = (k, x, y, r) => `<g transform="translate(${x} ${y}) scale(${r / 100})">${ART[k]}</g>`;
 // 카드 안 자리(가로 200·세로 300)
 const SPOTS = { 1: [[100, 152]], 2: [[64, 86], [136, 214]], 3: [[56, 66], [100, 152], [144, 238]], 4: [[56, 82], [144, 82], [56, 222], [144, 222]], 5: [[54, 62], [146, 62], [100, 152], [54, 242], [146, 242]] };

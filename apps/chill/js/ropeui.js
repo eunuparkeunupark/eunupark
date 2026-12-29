@@ -1,5 +1,6 @@
 // 한 줄 탈출(js/games/rope.js) 화면: 감옥 점프맵을 캔버스에 옆에서 보고, 사람은 캠 얼굴 + 작은 손발, 같은 팀은 줄로 이어 그린다. 다른 팀은 흐리게.
 // 내 몸은 여기서 1/60초 걸음으로 움직이고 자리는 'rpp' 로 서로에게, 진행('at')·도착('in')만 호스트에게. 팀에 낀 로봇은 그 팀의 첫 사람 기기가 움직여 함께 보낸다.
+import { L as tr } from './i18n.js';
 import { esc } from './util.js';
 import { sound } from './sound.js';
 import { makeHeads } from './heads.js';
@@ -9,7 +10,7 @@ let A = null; // { call, games, me, nameOf, photoOf, streamOf }
 export function initRope(o) { A = o; }
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), TEAM = ['#e03131', '#1c7ed6', '#2f9e44', '#f59f00', '#9c36b5'];
 const node = document.createElement('div'); node.className = 'ld rp';
-node.innerHTML = '<div class="rp-top"><i class="rp-exit"></i></div><div class="rc-cv"><canvas></canvas></div><div class="rp-pad"><button data-k="l" aria-label="왼쪽"><i></i></button><button data-k="r" aria-label="오른쪽"><i></i></button><button data-k="j">점프</button></div><div class="ir-end" hidden></div>';
+node.innerHTML = `<div class="rp-top"><i class="rp-exit"></i></div><div class="rc-cv"><canvas></canvas></div><div class="rp-pad"><button data-k="l" aria-label="${tr('왼쪽', 'Left')}"><i></i></button><button data-k="r" aria-label="${tr('오른쪽', 'Right')}"><i></i></button><button data-k="j">${tr('점프', 'Jump')}</button></div><div class="ir-end" hidden></div>`;
 const q = (s) => node.querySelector(s), top = q('.rp-top'), box = q('.rc-cv'), cv = q('canvas'), g = cv.getContext('2d'), pad = q('.rp-pad'), endEl = q('.ir-end');
 let P = null, S = null, names = {}, over = false, mounted = false, raf = 0, W = 0, H = 0, D = 1;
 const { head, dropHeads } = makeHeads(() => A, () => names);
@@ -63,7 +64,7 @@ function wall() { // 뒤 벽돌·창살·횃불
 }
 function world(t, ps) {
   const L = P.L, on = (o, w = o.w || 1) => X(o.x) < W + 60 && X(o.x + w) > -60, now = performance.now();
-  const e = L.end; if (on(e, 5)) { rr(X(e.x + 0.4), Y(e.y + 2.9), 2.2 * U, 2.9 * U, U * 0.3, '#ffe9a8'); rr(X(e.x + 0.62), Y(e.y + 2.65), 1.76 * U, 2.65 * U, U * 0.2, '#fffbe8'); label('출구', X(e.x + 1.5), Y(e.y + 3.4), U * 0.55, '#2f9e44'); }
+  const e = L.end; if (on(e, 5)) { rr(X(e.x + 0.4), Y(e.y + 2.9), 2.2 * U, 2.9 * U, U * 0.3, '#ffe9a8'); rr(X(e.x + 0.62), Y(e.y + 2.65), 1.76 * U, 2.65 * U, U * 0.2, '#fffbe8'); label(tr('출구', 'EXIT'), X(e.x + 1.5), Y(e.y + 3.4), U * 0.55, '#2f9e44'); }
   for (const f of L.F) if (on(f, 2)) { const got = P.me ? P.me.cp >= L.F.indexOf(f) : false; rr(X(f.x) - 2, Y(f.y + 2.2), 4, 2.2 * U, 2, '#dfe3ea'); g.fillStyle = got ? '#40c057' : '#adb5bd'; g.beginPath(); const w = Math.sin(now / 200) * 0.08; g.moveTo(X(f.x), Y(f.y + 2.2)); g.lineTo(X(f.x + 1.1), Y(f.y + 1.85 + w)); g.lineTo(X(f.x), Y(f.y + 1.45)); g.fill(); }
   for (const s of L.Z) if (on(s, 2)) { const y = s.y + s.ay * wave(s, t), r = s.r * U; rr(X(s.x) - 2, Y(s.y + s.ay), 4, s.ay * U, 2, '#262c40'); g.save(); g.translate(X(s.x), Y(y)); g.rotate(now / 90); g.fillStyle = '#dfe3ea'; g.beginPath(); for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, z = i % 2 ? r * 0.8 : r * 1.06; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * z, Math.sin(a) * z); } g.fill(); circ(0, 0, r * 0.3, '#868e96'); g.restore(); }
   for (const s of L.X) if (on(s)) { const n = 4, w = s.w / n; for (let i = 0; i < n; i++) { g.fillStyle = '#e9ecef'; g.beginPath(); g.moveTo(X(s.x + i * w), Y(s.y)); g.lineTo(X(s.x + (i + 0.5) * w), Y(s.y + 0.55)); g.lineTo(X(s.x + (i + 1) * w), Y(s.y)); g.fill(); } }
@@ -113,9 +114,9 @@ function frame() {
   const T = Math.max(0, rt), mineK = P.team ? P.teams.indexOf(P.team) : -1; wall(); world(T, list.filter((o) => o.k === (mineK < 0 ? 0 : mineK)).map((o) => o.p));
   for (const own of [false, true]) { g.globalAlpha = own || mineK < 0 ? 1 : 0.4; for (let t = 0; t < P.teams.length; t++) { if ((t === mineK) !== own) continue; const m = list.filter((o) => o.k === t); for (let i = 1; i < m.length; i++) ropeLine(m[i - 1].p, m[i].p, TEAM[t]); for (const o of m.filter((o) => o.u !== me)) guy(o.u, o.p, TEAM[t], false, now); const z = m.find((o) => o.u === me); if (z && !(z.p.safe > 0 && rt > 1.2 && Math.floor(now / 90) % 2)) guy(me, z.p, TEAM[t], true, now); } } g.globalAlpha = 1;
   const F = Math.min(W * 0.13, H * 0.17), tf = cl(W * 0.05, 16, 26); if (rt > 0) { g.font = `900 ${tf}px Inter,sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.lineWidth = tf * 0.2; g.lineJoin = 'round'; g.strokeStyle = '#16181d'; const t = fmt(p?.inn ? p.inn * 1000 : rt * 1000); g.strokeText(t, 12, 10); g.fillStyle = '#fff'; g.fillText(t, 12, 10); }
-  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) big(n, H * 0.4, F * 1.5, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); else big('같이 탈출하세요!', H * 0.4, F * 0.75); if (P.cd !== n) { P.cd = n; if (n <= 3) sound.tick(n === 1, true); } }
-  else if (p?.inn) big(P.team.every((u) => isBot(u) || S.gone.includes(u) || S.in[u]) ? '탈출!' : '친구를 기다리는 중', H * 0.34, F * 0.75, '#ffd43b');
-  else if (p?.taut && !p.g && raw(P.team[Math.max(0, P.team.indexOf(me) - 1)])) label('점프를 눌러 줄을 타요', W / 2, H * 0.16, cl(U * 0.42, 13, 20));
+  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) big(n, H * 0.4, F * 1.5, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); else big(tr('같이 탈출하세요!', 'Escape together!'), H * 0.4, F * 0.75); if (P.cd !== n) { P.cd = n; if (n <= 3) sound.tick(n === 1, true); } }
+  else if (p?.inn) big(P.team.every((u) => isBot(u) || S.gone.includes(u) || S.in[u]) ? tr('탈출!', 'Escaped!') : tr('친구를 기다리는 중', 'Waiting for your friend'), H * 0.34, F * 0.75, '#ffd43b');
+  else if (p?.taut && !p.g && raw(P.team[Math.max(0, P.team.indexOf(me) - 1)])) label(tr('점프를 눌러 줄을 타요', 'Press jump to climb the rope'), W / 2, H * 0.16, cl(U * 0.42, 13, 20));
   // 맨 위 줄: 출구까지 어디쯤인지 얼굴로
   if (now - P.topAt > 200) { P.topAt = now; for (const o of list) { let c = P.dots.get(o.u); if (!c) { c = document.createElement('canvas'); c.width = c.height = 48; c.style.borderColor = TEAM[o.k % 5]; c.title = nm(o.u); P.dots.set(o.u, c); top.append(c); } c.getContext('2d').drawImage(head(o.u, now), 0, 0, 48, 48); c.style.left = `${cl(o.p.x / P.L.len, 0, 1) * 100}%`; c.style.zIndex = o.u === me ? 2 : 1; } for (const [u, c] of P.dots) if (S.gone.includes(u)) { c.remove(); P.dots.delete(u); } }
 }

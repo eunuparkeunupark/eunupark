@@ -1,8 +1,9 @@
 // 요트 다이스(1~4명): 주사위 다섯 개를 세 번까지 굴려(남길 것은 눌러 고정) 열두 칸을 하나씩 채운다. 모두 채우면 합계가 가장 큰 사람이 승리.
 // 위 여섯 칸(1~6)의 합이 63 이상이면 보너스 35. 한 차례 45초, 넘기면 가장 높은 칸에 저절로 적힌다(한 번도 안 굴렸으면 굴려서).
+import { L, B } from '../i18n.js';
 import { isBot, live, humans, newId, panel, rank, secs, esc } from './kit.js';
 const TURN = 45000, PAUSE = 1300;
-export const CATS = ['1', '2', '3', '4', '5', '6', '초이스', '포커', '풀하우스', '스몰 스트레이트', '라지 스트레이트', '요트'];
+export const CATS = ['1', '2', '3', '4', '5', '6', L('초이스', 'Choice'), L('포커', 'Four of a kind'), L('풀하우스', 'Full house'), L('스몰 스트레이트', 'Small straight'), L('라지 스트레이트', 'Large straight'), L('요트', 'Yacht')];
 export function score(d, c) {
   const n = [0, 0, 0, 0, 0, 0, 0]; let sum = 0; for (const x of d) { n[x]++; sum += x; }
   const run = (l) => [1, 2, 3].some((a) => a + l <= 7 && Array.from({ length: l }, (_, i) => n[a + i]).every(Boolean));
@@ -24,7 +25,7 @@ export function keepOf(d, card, rnd) {
   for (let k = 0; k < 31; k++) { let s = 0; for (let i = 0; i < 40; i++) s += best(d.map((x, j) => (k >> j & 1 ? x : 1 + Math.floor(rnd() * 6))), card)[1]; if (s / 40 > bv) { bv = s / 40; m = k; } }
   return m;
 }
-function finish(S) { S.cur = null; S.ph = 'end'; const a = live(S), top = Math.max(...a.map((u) => total(S.card[u]))); S.over = a.length ? { win: a.filter((u) => total(S.card[u]) === top) } : { text: '끝!' }; }
+function finish(S) { S.cur = null; S.ph = 'end'; const a = live(S), top = Math.max(...a.map((u) => total(S.card[u]))); S.over = a.length ? { win: a.filter((u) => total(S.card[u]) === top) } : { text: B('끝!', 'Time!') }; }
 function turn(S, u, ctx) { Object.assign(S, { cur: u, ph: 'play', d: [0, 0, 0, 0, 0], keep: 0, r: 3, put: null, until: ctx.now() + TURN }); }
 function next(S, ctx) {
   const o = S.order; let i = o.indexOf(S.cur);
@@ -36,8 +37,8 @@ function put(S, c, ctx) { S.fresh = 0; const v = score(S.d, c); S.card[S.cur][c]
 const DOT = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const die = (v) => `<svg viewBox="0 0 60 60" aria-hidden="true">${(DOT[v] || []).map((p) => `<circle cx="${14 + (p % 3) * 16}" cy="${14 + Math.floor(p / 3) * 16}" r="${v === 1 ? 7.5 : 5.4}"${v === 1 ? ' class="r"' : ''}/>`).join('')}</svg>`;
 export default {
-  key: 'yacht', title: '요트 다이스', min: 1, max: 4,
-  rules: '주사위를 세 번까지 굴려 조합을 만들고 칸을 채워요. 남길 주사위는 눌러 두세요.',
+  key: 'yacht', title: L('요트 다이스', 'Yacht Dice'), min: 1, max: 4,
+  rules: L('주사위를 세 번까지 굴려 조합을 만들고 칸을 채워요. 남길 주사위는 눌러 두세요.', 'Roll up to three times and fill in a box. Tap the dice you want to keep.'),
   init(S, players, ctx) { Object.assign(S, { id: newId(), order: players, gone: [], card: Object.fromEntries(players.map((u) => [u, new Array(12).fill(null)])), k: 0, pk: 0, rk: 0 }); turn(S, players[0], ctx); },
   input(S, uid, m, ctx) {
     if (S.over || S.ph !== 'play' || uid !== S.cur) return;
@@ -66,10 +67,10 @@ export default {
     const my = !over && s.cur === me && s.ph === 'play', who = s.order.includes(ui.u) ? ui.u : s.cur || (s.order.includes(me) ? me : s.order[0]), c = s.card[who], rolled = s.r < 3, live1 = !over && who === s.cur && rolled && s.ph === 'play', up = upper(c);
     const cell = (i) => { const v = c[i], p = v == null && live1 ? score(s.d, i) : null, can = my && live1 && v == null, now = who === s.cur && s.put && s.put.c === i && s.ph === 'put'; return `<${can ? 'button' : 'div'} class="yc-c${v != null ? ' on' : ''}${p ? ' hot' : ''}${now ? ' now' : ''}"${can ? ` data-a="put" data-v="${i}"` : ''}>${i < 6 ? `<span class="yc-i">${die(i + 1)}</span>` : `<span>${CATS[i]}</span>`}<b>${v ?? (p == null ? '' : p)}</b></${can ? 'button' : 'div'}>`; };
     const tabs = s.order.length < 2 ? '' : `<div class="yc-w">${s.order.map((u) => `<button class="${u === who ? 'on' : ''}" data-a="ui" data-k="u" data-v="${esc(u)}">${nm(u)} <b>${total(s.card[u])}</b></button>`).join('')}</div>`;
-    const sheet = `${tabs}<div class="yc-g">${Array.from({ length: 6 }, (_, i) => cell(i) + cell(i + 6)).join('')}</div><div class="yc-b"><span>1~6 보너스 <b>${up}/63</b>${up >= 63 ? ' +35' : ''}</span><span>합계 <b>${total(c)}</b></span></div>`;
+    const sheet = `${tabs}<div class="yc-g">${Array.from({ length: 6 }, (_, i) => cell(i) + cell(i + 6)).join('')}</div><div class="yc-b"><span>${L('1~6 보너스', '1–6 bonus')} <b>${up}/63</b>${up >= 63 ? ' +35' : ''}</span><span>${L('합계', 'Total')} <b>${total(c)}</b></span></div>`;
     if (over) return panel(`${s.order.length > 1 ? rank(s.order.slice().sort((a, b) => total(s.card[b]) - total(s.card[a])).map((u) => [u, total(s.card[u]), total(s.card[u]) === Math.max(...s.order.map((x) => total(s.card[x])))]), nm) : ''}${sheet}`, 'yc-panel over');
-    const dice = `<div class="yc-d k${s.k % 2}">${s.d.map((v, i) => { const kept = s.keep >> i & 1, spun = s.fresh && rolled && !(s.rk >> i & 1); return `<button class="${kept ? 'keep' : ''}${spun ? ' roll' : ''}${v ? '' : ' q'}" style="--i:${i}"${my && rolled && s.r ? ` data-a="keep" data-v="${i}"` : ' disabled'} aria-label="${v || '주사위'}">${die(v)}</button>`; }).join('')}</div>`;
-    const btn = my ? (s.r ? `<button class="pt-btn" data-a="roll"${s.keep === 31 ? ' disabled' : ''}>굴리기 ${s.r}</button>` : '<span class="pt-k">적을 칸을 고르세요</span>') : `<span class="pt-k">${s.ph === 'put' && s.put ? `${/^\d$/.test(CATS[s.put.c]) ? `${CATS[s.put.c]} 칸` : CATS[s.put.c]} ${s.put.v}점` : s.cur ? `${nm(s.cur)} 차례` : ''}</span>`;
-    return panel(`<div class="yc-l">${sheet}</div><div class="yc-r"><div class="dr-top"><div class="dr-w"><span class="dr-n">${s.cur === me ? '내 차례' : `${nm(s.cur)} 차례`}</span></div>${s.ph === 'play' ? secs(s) : ''}</div>${dice}<div class="yc-a">${btn}</div></div>`, `yc-panel${my ? ' my' : ''}`);
+    const dice = `<div class="yc-d k${s.k % 2}">${s.d.map((v, i) => { const kept = s.keep >> i & 1, spun = s.fresh && rolled && !(s.rk >> i & 1); return `<button class="${kept ? 'keep' : ''}${spun ? ' roll' : ''}${v ? '' : ' q'}" style="--i:${i}"${my && rolled && s.r ? ` data-a="keep" data-v="${i}"` : ' disabled'} aria-label="${v || L('주사위', 'Die')}">${die(v)}</button>`; }).join('')}</div>`;
+    const btn = my ? (s.r ? `<button class="pt-btn" data-a="roll"${s.keep === 31 ? ' disabled' : ''}>${L(`굴리기 ${s.r}`, `Roll ${s.r}`)}</button>` : L('<span class="pt-k">적을 칸을 고르세요</span>', '<span class="pt-k">Pick a box to score</span>')) : `<span class="pt-k">${s.ph === 'put' && s.put ? L(`${/^\d$/.test(CATS[s.put.c]) ? L(`${CATS[s.put.c]} 칸`, `${CATS[s.put.c]}s`) : CATS[s.put.c]} ${s.put.v}점`, `${/^\d$/.test(CATS[s.put.c]) ? L(`${CATS[s.put.c]} 칸`, `${CATS[s.put.c]}s`) : CATS[s.put.c]}: ${s.put.v} pts`) : s.cur ? L(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`) : ''}</span>`;
+    return panel(`<div class="yc-l">${sheet}</div><div class="yc-r"><div class="dr-top"><div class="dr-w"><span class="dr-n">${s.cur === me ? L('내 차례', 'Your turn') : L(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`)}</span></div>${s.ph === 'play' ? secs(s) : ''}</div>${dice}<div class="yc-a">${btn}</div></div>`, `yc-panel${my ? ' my' : ''}`);
   },
 };

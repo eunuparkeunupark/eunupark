@@ -2,6 +2,7 @@
 // (서버에 안 남음) 각자 브라우저가 흰 테두리 필름 사진으로 합친다. 1명이면 4번·2명이면 2번씩 찍어 네 칸, 그보다 많으면 한 번씩.
 // 무료: 2분마다 한 번·보통 화질. Plus: 쉬는 시간 없음·두 배 화질. (찍는 사람 기준)
 // 메시지: pb {id, us, shots, px, r} 시작 · pbi {id, s, i, n, d} 사진 조각. 못 받은 칸은 그 순간 내 화면에 보이던 캠으로 채운다.
+import { L } from './i18n.js';
 import { icon } from './util.js';
 import { sound } from './sound.js';
 import { plus } from './plus.js';
@@ -56,9 +57,9 @@ export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
   btn.onclick = () => {
     if (run) return;
     const us = camsOf().slice(0, 12);
-    if (!us.length) { toast('캠을 켜면 찍을 수 있어요'); return; }
+    if (!us.length) { toast(L('캠을 켜면 찍을 수 있어요', 'Turn on a camera to take photos')); return; }
     const left = plus.on ? 0 : COOL - (Date.now() - (+localStorage.getItem(KEY) || 0));
-    if (left > 0 && left <= COOL) { const s = Math.ceil(left / 1000); toast(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} 뒤에 다시 찍을 수 있어요`); return; }
+    if (left > 0 && left <= COOL) { const s = Math.ceil(left / 1000); toast(L(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} 뒤에 다시 찍을 수 있어요`, `You can take another in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)); return; }
     try { localStorage.setItem(KEY, String(Date.now())); } catch {}
     const shots = shotsFor(us.length), m = { t: 'pb', id: Math.random().toString(36).slice(2), us, shots, px: plus.on ? 1280 : 640, r: layout(us.length * shots).r };
     call.broadcast(m); go(m);
@@ -83,7 +84,7 @@ export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
     while (Date.now() < end && keys.some((k) => !R.got.has(k) && here().includes(k.slice(0, k.lastIndexOf(':'))))) await wait(120);
     const cells = keys.map((k) => R.got.get(k) || R.mine.get(k) || null).filter((x, i, l) => x || l.some(Boolean));
     over.hidden = true; run = null;
-    if (!cells.some(Boolean)) { toast('사진을 찍지 못했어요'); return; }
+    if (!cells.some(Boolean)) { toast(L('사진을 찍지 못했어요', "Couldn't take the photo")); return; }
     show(await compose(cells, R.px));
   }
   async function sendShot(R, s, url) {
@@ -105,7 +106,7 @@ export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
   function show(c) {
     c.toBlob((blob) => {
       const url = URL.createObjectURL(blob), name = `ep-chill-${new Date().toLocaleDateString('sv')}.jpg`;
-      box.innerHTML = `<div class="pb-res"><img src="${url}" alt=""><div class="pb-acts"><a class="pb-b" download="${name}" href="${url}">${icon('down')}<span>다운로드</span></a><button class="pb-b" data-b="share">${icon('share')}<span>공유</span></button><button class="pb-b x" data-b="x" aria-label="닫기">${icon('close')}</button></div></div>`;
+      box.innerHTML = `<div class="pb-res"><img src="${url}" alt=""><div class="pb-acts"><a class="pb-b" download="${name}" href="${url}">${icon('down')}<span>${L('다운로드', 'Download')}</span></a><button class="pb-b" data-b="share">${icon('share')}<span>${L('공유', 'Share')}</span></button><button class="pb-b x" data-b="x" aria-label="${L('닫기', 'Close')}">${icon('close')}</button></div></div>`;
       box.hidden = false;
       const close = () => { box.hidden = true; box.innerHTML = ''; URL.revokeObjectURL(url); };
       box.onclick = async (e) => {
@@ -114,7 +115,7 @@ export function initBooth({ call, me, btn, box, camsOf, videoOf, toast }) {
         const file = new File([blob], name, { type: 'image/jpeg' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
         // 공유 창이 없는 PC: 사진을 클립보드에 복사(카톡·디스코드에 붙여넣기)
-        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((ok) => c.toBlob(ok, 'image/png')) })]); toast('사진을 복사했어요. 붙여넣어 보내세요'); } catch { toast('공유할 수 없어요. 다운로드해 주세요'); }
+        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((ok) => c.toBlob(ok, 'image/png')) })]); toast(L('사진을 복사했어요. 붙여넣어 보내세요', 'Photo copied. Paste it to send')); } catch { toast(L('공유할 수 없어요. 다운로드해 주세요', "Can't share here. Please download it")); }
       };
     }, 'image/jpeg', c.width > 1400 ? 0.94 : 0.88);
   }

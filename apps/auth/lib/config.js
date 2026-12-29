@@ -2,9 +2,9 @@
 
 export const COOKIE_NAME = 'why_session'
 
-// 세션 쿠키 수명. Firebase 상한은 14일.
+// 세션 쿠키 수명. Firebase 상한이 14일이다. 쓰는 동안은 lib/renew.js 가 새 쿠키로 바꿔 준다.
 const DAY = 24 * 60 * 60 * 1000
-export const SESSION_MS = 5 * DAY
+export const SESSION_MS = 14 * DAY
 
 // ID 토큰으로 쿠키를 만들 때 요구하는 "방금 로그인" 기준
 export const MAX_AUTH_AGE_SEC = 5 * 60

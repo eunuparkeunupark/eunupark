@@ -1,0 +1,39 @@
+# EP Chill 을 Google Play 에 올리기
+
+앱은 TWA(크롬이 chill.eunupark.com 을 주소창 없이 띄우는 방식)다. 웹을 배포하면 앱 내용도 바로 바뀌고, 앱 파일(AAB)은 이름·아이콘·패키지 설정이 바뀔 때만 다시 올린다.
+
+## 순서
+1. **Play Console 가입**(18세 이상, 25달러 한 번, 신분증 확인). 새 개인 계정은 비공개 테스트에서 **12명이 14일 연속** 참여해야 정식 출시를 신청할 수 있다.
+2. **앱 파일 만들기**: 저장소 밖 폴더에 `twa-manifest.json` 을 복사하고 Node 22·JDK 17 이 있는 컴퓨터에서
+
+   ```bash
+   npx @bubblewrap/cli@1.28.1 update --skipVersionUpgrade
+   ```
+
+   ```bash
+   npx @bubblewrap/cli@1.28.1 build
+   ```
+
+   `android.keystore`(업로드 키)와 비밀번호를 물어보면 새로 만들고 안전한 곳에 백업한다. **저장소가 공개라 키·비밀번호는 절대 커밋하지 않는다**(`.gitignore` 에도 있음).
+3. Play Console 에서 앱을 만들고(패키지 `com.eunupark.chill`) 나온 `app-release-bundle.aab` 을 내부 테스트에 올린다.
+4. **주소창 없애기**: Play Console 앱 무결성 → 앱 서명의 SHA-256 두 개(앱 서명 키, 업로드 키)를 넣고 푸시한다. 이걸 하기 전에는 위에 주소창이 보인다.
+
+   ```bash
+   node scripts/assetlinks.mjs <앱 서명 키 지문> <업로드 키 지문>
+   ```
+5. 실제 안드로이드 폰에서 확인: 로그인, 카메라·마이크 권한, 통화 중 화면 끄기, 뒤로 가기, 비행기 모드.
+6. 아래 양식을 채우고 비공개 테스트(12명·14일) → 정식 출시 신청.
+
+## Play Console 양식에 쓸 답
+| 항목 | 답 |
+|---|---|
+| 개인정보처리방침 | https://eunupark.com/privacy |
+| 계정·데이터 삭제 주소 | https://eunupark.com/delete-account |
+| 아동 안전 기준 주소 | https://eunupark.com/child-safety |
+| 앱 액세스 | 로그인 없이 손님으로 모든 기능 사용 가능 |
+| 광고 / 앱 내 구매 | 없음 / 없음 |
+| 사용자 제작 콘텐츠 | 있음(영상 통화·사진·이름). 신고(멤버 목록 ⋯)·차단·방장 내보내기 있음 |
+| 생성형 AI | 있음(게임 단어 채우기). 만든 내용마다 신고 버튼 있음 |
+| 대상 연령 | 만 14세 이상이므로 13세 미만은 고르지 않는다 |
+
+데이터 보안 양식은 `apps/home/privacy.html` 의 모으는 정보 표와 똑같이 적는다(다르면 거절 사유).

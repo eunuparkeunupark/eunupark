@@ -1,17 +1,19 @@
 // 무궁화 꽃이 피었습니다(1~10명): 술래가 외치는 동안(green) 캠 앞에서 몸을 움직이면 앞으로 가고, 돌아보면(red) 멈춰야 한다.
 // 돌아봤을 때 움직이면 그 순간이 찍히고 처음 자리로. 먼저 100 에 닿으면 승리, 2분이 지나면 가장 앞선 사람.
+import { L, B } from '../i18n.js';
 import { live, humans, go, setup, ready, camIn, pub, view } from './camkit.js';
 const T = { show: 4000, red: 3000, max: 120000, end: 1200 };
-export const SAY = [...'무궁화꽃이피었습니다'];
+// 열 박자에 나눠 보이는 말(띄어쓰기까지)
+export const SAY = L(['무', '궁', '화', ' 꽃', '이', ' 피', '었', '습', '니', '다'], ['Red ', 'light, ', 'green ', 'light, ', 'one, ', 'two, ', 'three, ', 'do', 'n’t ', 'move!']);
 const RATE = 11; // 1초에 가장 많이 갈 수 있는 거리
 function green(S, ctx) { S.n++; S.hit = []; S.dur = 1800 + Math.round(ctx.rnd() * 3200); S.gain = {}; go(S, 'green', ctx, S.dur); }
 function finish(S) {
   const top = Math.max(0, ...live(S).map((u) => S.pos[u] || 0));
-  S.ph = 'end'; S.over = top > 0 ? { win: live(S).filter((u) => (S.pos[u] || 0) === top) } : { text: '아무도 움직이지 않았어요' };
+  S.ph = 'end'; S.over = top > 0 ? { win: live(S).filter((u) => (S.pos[u] || 0) === top) } : { text: B('아무도 움직이지 않았어요', 'No one moved') };
 }
 export default {
-  key: 'mugung', title: '무궁화 꽃이 피었습니다', min: 1, max: 10,
-  rules: '술래가 외칠 때 몸을 움직여 앞으로 가고, 돌아보면 멈추세요. 걸리면 처음부터예요.',
+  key: 'mugung', title: L('무궁화 꽃이 피었습니다', 'Red Light, Green Light'), min: 1, max: 10,
+  rules: L('술래가 외칠 때 몸을 움직여 앞으로 가고, 돌아보면 멈추세요. 걸리면 처음부터예요.', 'Move your body on green to go forward and freeze on red. Get caught and you start over.'),
   init(S, players, ctx) { setup(S, players, ctx, { total: 0, pos: {}, hit: [], falls: {}, dur: 0, gain: {} }); },
   input(S, uid, m, ctx) {
     if (S.over || camIn(S, uid, m) || S.gone.includes(uid)) return;

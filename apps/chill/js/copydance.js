@@ -2,6 +2,7 @@
 // 녹화한 영상을 DataChannel 조각(clips.js)으로 모두에게, 무대 패널 안 영상(보기·카운트다운·녹화·처음부터 다시 보기·원본 vs 마지막),
 // 원본 음악, AI 점수(호스트 브라우저가 MediaPipe Pose 로 원본과 마지막 사람 춤의 팔다리 방향을 비교, 100점 만점).
 // 춤 추가: data/dances/<id>.mp4 를 넣고 list.json 에 { "id", "name", "dur"(초, 20 까지 씀) } 한 줄.
+import { L } from './i18n.js';
 import { makePose } from './facecore.js';
 import { clips, sendClip as send, keep, forget, record } from './clips.js';
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
@@ -106,17 +107,17 @@ const music = new Audio(); music.preload = 'auto';
 let mode = '';
 
 export function pickHTML() {
-  if (!list) return '<div class="g-load">Loading…</div>';
-  if (!list.length) return '<div class="cp-empty">No dances yet</div>';
+  if (!list) return L('<div class="g-load">불러오는 중…</div>', '<div class="g-load">Loading…</div>');
+  if (!list.length) return L('<div class="cp-empty">아직 춤이 없어요</div>', '<div class="cp-empty">No dances yet</div>');
   return `<div class="cp-list">${list.map((d) => `<button class="cp-dance" data-a="dance" data-v="${esc(d.id)}"><b>${esc(d.name || d.id)}</b><span>${Math.min(20, Math.round(d.dur || 10))}s</span></button>`).join('')}</div>`;
 }
 // copy.view: 단계·역할마다 같은 HTML(영상은 mount 가 붙임)
 export function viewHTML(s, me, nm) {
-  if (s.ph === 'pick') return `<div class="g-panel g-p-copy cp-pick"><b class="cp-h">따라해보세요!</b>${pickHTML()}</div>`;
+  if (s.ph === 'pick') return `<div class="g-panel g-p-copy cp-pick"><b class="cp-h">${L('따라해보세요!', 'Copy the Dance')}</b>${pickHTML()}</div>`;
   const mine = s.cur === me;
   const media = mine || s.ph === 'reveal' || s.ph === 'score' || s.ph === 'final';
   if (media) return `<div class="g-panel g-p-copy cp-m"><div class="cp-slot"></div></div>`;
-  const what = { load: '준비 중', watch: '보는 중', count: '준비 중', rec: '녹화 중', send: '보내는 중' }[s.ph] || '';
+  const what = { load: L('준비 중', 'Getting ready'), watch: L('보는 중', 'Watching'), count: L('준비 중', 'Getting ready'), rec: L('녹화 중', 'Recording'), send: L('보내는 중', 'Sending') }[s.ph] || '';
   return `<div class="g-panel g-p-copy cp-t"><b>${esc(nm(s.cur))}</b><span>${what}</span></div>`;
 }
 const play = (v, src, loop) => {
@@ -148,7 +149,7 @@ function sync(s, isOver) {
   if (mine && s.ph === 'load' && !done.has(key + ':load')) {
     done.add(key + ':load');
     (async () => {
-      if (!A.call.S.cam && !(await A.call.toggleCam())) { A.toast('Camera is needed to dance'); A.games.send({ a: 'fail' }); }
+      if (!A.call.S.cam && !(await A.call.toggleCam())) { A.toast(L('춤을 추려면 카메라가 필요해요', 'Camera is needed to dance')); A.games.send({ a: 'fail' }); }
     })();
   }
   if (mine && s.ph === 'load' && srcURL && !done.has(key + ':watching')) { done.add(key + ':watching'); A.games.send({ a: 'watching' }); }
@@ -179,26 +180,26 @@ function sync(s, isOver) {
   vA.classList.remove('mirror'); over.innerHTML = ''; cap.textContent = ''; vB.pause();
   if (mine && (s.ph === 'load' || s.ph === 'watch')) {
     if (s.ph === 'watch' && srcURL) { play(vA, srcURL); playMusic(s); }
-    else { vA.pause(); over.innerHTML = '<span class="cp-msg">Loading…</span>'; }
-    cap.textContent = srcKey ? '앞 사람 춤' : '원본';
+    else { vA.pause(); over.innerHTML = L('<span class="cp-msg">불러오는 중…</span>', '<span class="cp-msg">Loading…</span>'); }
+    cap.textContent = srcKey ? L('앞 사람 춤', 'The dance before you') : L('원본', 'Original');
   } else if (mine && (s.ph === 'count' || s.ph === 'rec' || s.ph === 'send')) {
     const cam = A.call.localVideo;
     if (cam) play(vA, cam); vA.classList.add('mirror');
-    if (s.ph === 'count') { stopMusic(); over.innerHTML = `<span class="cp-msg">내가 출 차례</span><b class="cp-big" data-until="${s.until}"></b>`; }
+    if (s.ph === 'count') { stopMusic(); over.innerHTML = `<span class="cp-msg">${L('내가 출 차례', 'Your turn to dance')}</span><b class="cp-big" data-until="${s.until}"></b>`; }
     else if (s.ph === 'rec') { playMusic(s); over.innerHTML = `<i class="cp-rec"></i><b class="cp-sec" data-until="${s.until}"></b>`; }
-    else { stopMusic(); over.innerHTML = '<span class="cp-msg">보내는 중…</span>'; }
+    else { stopMusic(); over.innerHTML = L('<span class="cp-msg">보내는 중…</span>', '<span class="cp-msg">Sending…</span>'); }
   } else if (s.ph === 'reveal') {
     const k = s.segs[seg], url = k < 0 ? danceURL(s.dance.id) : clips.get(`${s.id}:${k}`)?.url;
-    if (url) play(vA, url); else { vA.pause(); vA.removeAttribute('src'); over.innerHTML = '<span class="cp-msg">No video</span>'; }
+    if (url) play(vA, url); else { vA.pause(); vA.removeAttribute('src'); over.innerHTML = L('<span class="cp-msg">영상 없음</span>', '<span class="cp-msg">No video</span>'); }
     playMusic(s); vA.muted = true;
-    cap.textContent = k < 0 ? '원본' : `${k + 1}. ${A.nameOf(s.order[k])}`;
+    cap.textContent = k < 0 ? L('원본', 'Original') : `${k + 1}. ${A.nameOf(s.order[k])}`;
   } else if (s.ph === 'score' || s.ph === 'final') {
     stopMusic();
     const lastK = s.clips[s.clips.length - 1];
     play(vA, danceURL(s.dance.id), true);
     const lu = clips.get(`${s.id}:${lastK}`)?.url; if (lu) play(vB, lu, true);
-    cap.innerHTML = `<span>원본</span><span>${esc(lastK != null ? `${lastK + 1}. ${A.nameOf(s.order[lastK])}` : '')}</span>`;
-    over.innerHTML = s.ph === 'final' && s.score != null ? `<b class="cp-score">${s.score}<small>점</small></b>` : `<span class="cp-msg">${s.ph === 'final' ? '채점하지 못했어요' : 'AI 채점 중…'}</span>`;
+    cap.innerHTML = `<span>${L('원본', 'Original')}</span><span>${esc(lastK != null ? `${lastK + 1}. ${A.nameOf(s.order[lastK])}` : '')}</span>`;
+    over.innerHTML = s.ph === 'final' && s.score != null ? `<b class="cp-score">${s.score}<small>${L('점', ' pts')}</small></b>` : `<span class="cp-msg">${s.ph === 'final' ? L('채점하지 못했어요', "Couldn't score it") : L('AI 채점 중…', 'AI is scoring…')}</span>`;
   } else { vA.pause(); stopMusic(); }
   if (isOver && s.ph !== 'final') stopMusic();
 }

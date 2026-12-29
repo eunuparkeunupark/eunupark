@@ -1,5 +1,6 @@
 // 냠냠(1~10명, 두 판): 내 캠 위로 떨어지는 음식을 얼굴을 움직여 입을 벌려 먹는다. 고추·폭탄은 점수가 깎인다.
 // 떨어지는 것은 판 번호로 정해져 모두에게 같고(items), 먹었는지는 각자 브라우저가 입 자리로 판단해 점수 'pt' 만 보낸다.
+import { L } from '../i18n.js';
 import { live, go, setup, ready, camIn, add, finish, leave, pub, view } from './camkit.js';
 const T = { show: 3600, go: 30000, judge: 900, reveal: 6000 };
 export const GO = T.go;
@@ -20,8 +21,8 @@ function next(S, ctx) {
   S.n++; S.got = {}; go(S, 'show', ctx, T.show);
 }
 export default {
-  key: 'yum', title: '냠냠', min: 1, max: 10,
-  rules: '떨어지는 음식을 입을 벌려 먹어요. 고추와 폭탄은 피하세요.',
+  key: 'yum', title: L('냠냠', 'Yum Yum'), min: 1, max: 10,
+  rules: L('떨어지는 음식을 입을 벌려 먹어요. 고추와 폭탄은 피하세요.', 'Open your mouth to catch the food. Avoid chilies and bombs.'),
   init(S, players, ctx) { setup(S, players, ctx, { total: 2, got: {} }); },
   input(S, uid, m) {
     if (S.over || camIn(S, uid, m) || m.a !== 'pt' || m.r !== `${S.id}:${S.n}` || !(S.ph === 'go' || S.ph === 'judge')) return;

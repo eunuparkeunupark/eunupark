@@ -3,6 +3,7 @@
 // EP Chill 판(apps/world/js/table/wordchain.js 에서 바꿈): 틀린 단어는 빨간 카드만 뜨고 같은 사람이 계속 친다.
 // 시간이 다 되면 그 사람만 탈락하고 다음 사람이 같은 단어로 이어 가며, 한 명 남으면 그 사람이 이긴다.
 // 제한 시간은 단어가 이어질수록 짧아진다(15초 → 5초, limitOf). 맞으면 0.9초 초록 카드 뒤 다음 사람.
+import { L as tr, B } from '../i18n.js';
 let WORDS = null, BY = null, loading = null;
 export function loadDict() {
   if (WORDS) return Promise.resolve();
@@ -28,7 +29,7 @@ export const limitOf = (n) => Math.max(5000, 15000 - n * 700);
 
 // 시간 초과: 그 사람만 탈락. 한 명 남으면 그 사람이 이김
 function knockOut(S, uid, ctx) {
-  S.fail = { u: uid, w: '', why: '시간 초과', at: ctx.now() }; S.msg = '시간 초과'; S.msgU = uid; S.bt = null; S.bad = null;
+  S.fail = { u: uid, w: '', why: B('시간 초과', 'Time out'), at: ctx.now() }; S.msg = B('시간 초과', 'Time out'); S.msgU = uid; S.bt = null; S.bad = null;
   const i = S.alive.indexOf(uid); if (i >= 0) S.alive.splice(i, 1);
   if (S.alive.length <= 1) { S.over = { win: S.alive.slice(), lose: uid }; S.overU = S.alive[0] || null; return; }
   if (i < S.turn) S.turn--; S.turn %= S.alive.length; // 탈락한 자리의 다음 사람
@@ -49,8 +50,8 @@ export function stages(w) {
 }
 
 export default {
-  key: 'wordchain', title: '끝말잇기', sub: 'Korean word chain', min: 2, max: 10,
-  rules: '앞 단어의 끝 글자로 시작하는 명사를 시간 안에 써요. 시간은 15초에서 점점 줄어요. 틀리면 다시, 시간이 다 되면 탈락. 마지막까지 남으면 승리. 두음법칙 OK, 한 번 쓴 단어·한방 단어는 안 돼요.',
+  key: 'wordchain', title: tr('끝말잇기', 'Word Chain'), sub: tr('끝말잇기', 'Korean word chain'), min: 2, max: 10,
+  rules: tr('앞 단어의 끝 글자로 시작하는 명사를 시간 안에 써요. 시간은 15초에서 점점 줄어요. 틀리면 다시, 시간이 다 되면 탈락. 마지막까지 남으면 승리. 두음법칙 OK, 한 번 쓴 단어·한방 단어는 안 돼요.', 'Type a Korean noun that starts with the last syllable of the word before. The time shrinks from 15 seconds. Run out and you are out. Last one left wins. No repeats or dead ends.'),
   three: true, card: true, // 패널 대신 머리 위 카드(table.js)
   prepare: loadDict, ready: () => !!WORDS,
   init(S, players, ctx) {
@@ -65,7 +66,7 @@ export default {
     if (m.a !== 'word') return;
     const v = String(m.v || '').trim().normalize('NFC').slice(0, 12);
     const L = S.word[S.word.length - 1];
-    const why = !/^[가-힣]{2,}$/.test(v) ? '한글 두 글자 이상' : !starts(L).includes(v[0]) ? `'${starts(L).join("' / '")}'(으)로 시작해야 해요` : S.used.includes(v) ? '이미 나온 단어' : !WORDS.has(v) ? '사전에 없는 단어' : !follow(v, [...S.used, v]) ? '한방 단어' : '';
+    const why = !/^[가-힣]{2,}$/.test(v) ? B('한글 두 글자 이상', 'At least two Korean syllables') : !starts(L).includes(v[0]) ? B(`'${starts(L).join("' / '")}'(으)로 시작해야 해요`, `Must start with '${starts(L).join("' / '")}'`) : S.used.includes(v) ? B('이미 나온 단어', 'Already used') : !WORDS.has(v) ? B('사전에 없는 단어', 'Not in the dictionary') : !follow(v, [...S.used, v]) ? B('한방 단어', 'Dead-end word') : '';
     if (why) { S.bad = { u: uid, w: v, why, at: ctx.now() }; S.msg = why; S.msgU = uid; S.bt = null; return; } // 빨간 카드만, 계속
     S.ok = { u: uid, w: v, p: S.word, at: ctx.now() }; S.bt = null; S.bad = null;
     S.word = v; S.used.push(v); S.log.push({ u: uid, w: v }); if (S.log.length > 6) S.log.shift();

@@ -1,7 +1,8 @@
 // Plus(유료) 상태와 꾸미기. 권한은 관리자이거나 chill_plus/{uid}.until 이 남은 사람(규칙: 본인만 읽고 관리자만 씀, 결제를 붙이면 서버가 씀).
-// 아직 결제가 없어서 PAID 는 false: Plus 기능을 모두에게 열어 두고, 프리미엄인 것은 노란 글씨(class 'prem')로 표시만 한다. 무료 제한(아래 LIMIT)도 꺼져 있다.
+// 아직 결제가 없어서 PAID 는 false: Plus 기능을 모두에게 열어 두고, 프리미엄이라는 표시도 하지 않는다(살 수 없는데 표시만 있으면 헷갈림). 무료 제한(아래 LIMIT)도 꺼져 있다.
 // 결제를 열 때 PAID 를 true 로 바꾸면 Plus 인 사람만 쓰고 무료 제한이 켜진다. 그때 firestore.rules 의 chillPaid() 와 api/pack.js 의 PAID 도 같이 바꾼다.
 // (*.eunupark.com 밖 데모에서는 ?paid 로 결제를 연 상태, ?paid&plus 로 그때의 Plus 를 시험)
+import { L } from './i18n.js';
 const q = new URLSearchParams(location.search), DEMO = !/(^|\.)eunupark\.com$/i.test(location.hostname);
 export const PAID = false || (DEMO && q.has('paid'));
 export const LIMIT = { plays: 5 }; // 무료: 게임마다 하루 판 수. 라이어게임은 주제가 무작위 + 두 바퀴 고정(games/liar.js 의 S.lim)
@@ -22,8 +23,8 @@ export async function initPlus(store) {
 export const asFree = (v) => { if (v !== undefined) { save(OFF, !!v); apply(); } return read(OFF, false); };
 
 // ── 내 꾸미기: 캠 테두리·입장 소리(이 브라우저에 저장, 방 사람에게는 DataChannel 'me' 로) ──
-export const BORDERS = [['', '없음'], ['rainbow', '무지개'], ['neon', '네온'], ['gold', '골드'], ['leo', '호피'], ['heart', '하트'], ['ice', '얼음']];
-export const SOUNDS = [['', '없음'], ['fanfare', '팡파르'], ['arcade', '오락실'], ['harp', '하프'], ['doom', '두둥'], ['laser', '레이저']];
+export const BORDERS = [['', L('없음', 'None')], ['rainbow', L('무지개', 'Rainbow')], ['neon', L('네온', 'Neon')], ['gold', L('골드', 'Gold')], ['leo', L('호피', 'Leopard')], ['heart', L('하트', 'Heart')], ['ice', L('얼음', 'Ice')]];
+export const SOUNDS = [['', L('없음', 'None')], ['fanfare', L('팡파르', 'Fanfare')], ['arcade', L('오락실', 'Arcade')], ['harp', L('하프', 'Harp')], ['doom', L('두둥', 'Ta-dum')], ['laser', L('레이저', 'Laser')]];
 const okIn = (l, k) => (l.some(([x]) => x === k) ? k : '');
 export const cleanLook = (m) => ({ bd: okIn(BORDERS, m && m.bd), snd: okIn(SOUNDS, m && m.snd), plus: !!(m && m.plus) });
 let mine = cleanLook(read(LOOK, {}));

@@ -1,6 +1,7 @@
 // 오목(2명): 15×15 판, 흑 먼저, 가로·세로·대각으로 5개 이상 이으면 승(자유 룰). 한 수 30초, 넘기면 패. 판이 차면 무승부.
 // 책상에는 4명까지 앉을 수 있어서, 앉은 순서(uid 정렬)로 앞 두 명만 두고 나머지는 구경한다(pickPlayers).
 // 판은 책상 위 3D(table3d.js)로 그리고, 교차점을 조준해 클릭하면 {a:'put', v: i(0..224)} 가 온다.
+import { L, B } from '../i18n.js';
 export const N = 15;
 const TURN = 30000;
 function five(b, i) {
@@ -44,8 +45,8 @@ export function bestMove(b, me, rnd = Math.random) {
 }
 
 export default {
-  key: 'omok', title: '오목', sub: 'Gomoku · 2 players', min: 2, max: 2, three: true,
-  rules: '흑이 먼저 둬요. 가로·세로·대각선으로 다섯 개를 먼저 이으면 이겨요. 판에 놓을 자리를 보고 클릭.',
+  key: 'omok', title: L('오목', 'Five in a Row'), sub: L('오목 · 2명', 'Gomoku · 2 players'), min: 2, max: 2, three: true,
+  rules: L('흑이 먼저 둬요. 가로·세로·대각선으로 다섯 개를 먼저 이으면 이겨요. 판에 놓을 자리를 보고 클릭.', 'Black goes first. First to get five in a row in any direction wins.'),
   pickPlayers: (who) => who.slice(0, 2), // 앉은 사람이 셋 이상이면 앞 두 명만(나머지는 구경)
   init(S, players, ctx) {
     Object.assign(S, { order: players, b: new Array(N * N).fill(0), turn: 0, last: -1, n: 0, until: ctx.now() + TURN, act: null });
@@ -55,12 +56,12 @@ export default {
     const i = +m.v; if (!(i >= 0 && i < N * N) || S.b[i]) return;
     S.b[i] = S.turn + 1; S.last = i; S.n++; S.act = { u: uid, a: 'put', k: S.n };
     if (five(S.b, i)) { S.over = { win: [uid] }; return; }
-    if (S.n >= N * N) { S.over = { text: 'Draw' }; return; }
+    if (S.n >= N * N) { S.over = { text: B('무승부', 'Draw') }; return; }
     S.turn = 1 - S.turn; S.until = ctx.now() + TURN;
   },
   tick(S, ctx) {
     if (S.over || ctx.now() < S.until) return false;
-    S.over = { text: 'Time out', win: [S.order[1 - S.turn]] }; return true;
+    S.over = { text: B('시간 초과', 'Time out'), win: [S.order[1 - S.turn]] }; return true;
   },
   bot(S, uid, ctx, mem) {
     if (S.over || S.order[S.turn] !== uid) return null;
@@ -69,10 +70,10 @@ export default {
     mem.at = Infinity;
     const i = bestMove(S.b, S.turn + 1, ctx.rnd); return i >= 0 ? { a: 'put', v: i } : null;
   },
-  leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: 'A player left', win: [S.order[1 - i]] }; },
+  leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: B('한 명이 나갔어요', 'A player left'), win: [S.order[1 - i]] }; },
   pub(S, ctx) { return { order: S.order, b: S.b.join(''), cur: S.order[S.turn], last: S.last, n: S.n, left: S.until - ctx.now(), act: S.act }; },
-  status(s, me, nm) { return s.cur === me ? 'Your turn' : `${nm(s.cur)}'s turn`; },
+  status(s, me, nm) { return s.cur === me ? L('내 차례', 'Your turn') : L(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`); },
   // 캠 칸 구석: 돌/기물 색, 판은 app.js 가 그린다
-  badge(s, u) { const i = s.order.indexOf(u); return i < 0 ? '' : i ? 'White' : 'Black'; },
+  badge(s, u) { const i = s.order.indexOf(u); return i < 0 ? '' : i ? L('백', 'White') : L('흑', 'Black'); },
   view() { return ''; },
 };

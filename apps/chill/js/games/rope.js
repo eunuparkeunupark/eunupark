@@ -2,6 +2,7 @@
 // 각자 브라우저가 자기 몸을 움직이고(js/ropeui.js, 자리는 DataChannel 'rpp') 줄은 양쪽이 저마다 자기 몫만큼 당겨진다: 땅에 선 사람이 버티면
 // 떨어진 사람은 매달리고, 버틴 사람이 걸어가면 끌려 올라온다. 한 명이 죽으면 팀이 함께 마지막 깃발로. 맵은 판 id 로 정해져 모두 같다.
 // 단위 1 = 한 칸, y 는 위가 +(발 자리).
+import { L as tr, B } from '../i18n.js';
 import { rng } from './iron.js';
 export const DT = 1 / 60, ROPE = 4.2, BW = 0.8, BH = 0.95, MAX = 300000, COUNT = 5000, DEAD = -7;
 const G = 40, RUN = 7.2, JUMP = 14.3;
@@ -17,8 +18,8 @@ export function level(id) {
     stairs() { ground(2); for (let i = 0; i < 3; i++) { L.way.push([x - 0.4, y, 0]); x += sp(1.2, 1.9); y += 1.7; L.O.push({ x, y: y - 0.45, w: 2.6, h: 0.45 }); way(1); x += 2.6; } L.way.push([x - 0.4, y, 0]); x += 1.4; way(1); ground(4); },
     down() { L.way.push([x - 0.3, y, 0]); y = Math.max(0, y - 2.2); way(1); ground(3); if (y > 0) { L.way.push([x - 0.3, y, 0]); y = 0; way(1); ground(3); } },
     spikes() { ground(3); for (let i = 0; i < 2; i++) { L.X.push({ x, y, w: 1.7 }); L.way.push([x - 0.7, y, 0]); ground(1.7); way(1); ground(3.2); } },
-    wall() { L.tip.push({ x: x + 3.4, y: y + 4.6, t: '친구 머리를 밟고 올라가요' }); ground(6); L.way.push([x - 1.2, y, 0]); y += 3.2; way(1); ground(5.5); },
-    gate() { L.tip.push({ x: x + 3.6, y: y + 3.4, t: '한 명이 밟고 있으면 열려요' }); L.D.push({ x: x + 6, y, w: 0.7, h: 2.5, a: x + 4.2, b: x + 8.5 }); L.B.push({ x: x + 6, y: y + 2.5, w: 0.7, h: 12 }); ground(12); L.way.push([x - 0.5, y, 0]); },
+    wall() { L.tip.push({ x: x + 3.4, y: y + 4.6, t: tr('친구 머리를 밟고 올라가요', "Climb on your friend's head") }); ground(6); L.way.push([x - 1.2, y, 0]); y += 3.2; way(1); ground(5.5); },
+    gate() { L.tip.push({ x: x + 3.6, y: y + 3.4, t: tr('한 명이 밟고 있으면 열려요', 'Opens while someone stands on it') }); L.D.push({ x: x + 6, y, w: 0.7, h: 2.5, a: x + 4.2, b: x + 8.5 }); L.B.push({ x: x + 6, y: y + 2.5, w: 0.7, h: 12 }); ground(12); L.way.push([x - 0.5, y, 0]); },
     ferry() { ground(2.4); const w = 3, pit = 10.5; L.way.push([x - 0.5, y, 0]); L.M.push({ x: x + 0.5, y: y - 0.45, w, h: 0.45, ax: pit - w - 1, ay: 0, per: 6.4, ph: r() }); x += pit; way(1); ground(4); },
     lift() { ground(2.4); L.way.push([x - 0.5, y, 0]); L.M.push({ x: x + 0.5, y: y - 0.45, w: 3, h: 0.45, ax: 0, ay: 4.4, per: 5.6, ph: r() }); x += 4; y += 4.2; way(1); ground(4.5); },
     saws() { ground(2.6); for (let i = 0; i < 2; i++) { L.Z.push({ x: x + 1, y: y - 0.2, r: 0.85, ay: 2.9, per: 2.5, ph: r() }); L.way.push([x - 0.9, y, 0]); ground(4.6); } },
@@ -99,10 +100,10 @@ export function split(us) { const n = us.length, c = n <= 3 ? 1 : n === 6 || n =
 const live = (S) => S.order.filter((u) => !S.gone.includes(u));
 const prog = (S, t) => Math.min(...t.filter((u) => !S.gone.includes(u) && (!isBot(u) || t.every(isBot))).map((u) => S.pos[u] || 0), 1e9);
 export const rank = (s) => s.teams.map((t, i) => i).sort((a, b) => (s.fin[a] || 1e9) - (s.fin[b] || 1e9) || (s.prog[b] || 0) - (s.prog[a] || 0));
-function finish(S) { S.ph = 'end'; S.prog = S.teams.map((t) => prog(S, t)); const k = rank(S)[0]; S.over = S.fin[k] ? { win: S.teams[k].slice(), t: '탈출!' } : { text: '아무도 탈출하지 못했어요' }; }
+function finish(S) { S.ph = 'end'; S.prog = S.teams.map((t) => prog(S, t)); const k = rank(S)[0]; S.over = S.fin[k] ? { win: S.teams[k].slice(), t: B('탈출!', 'Escaped!') } : { text: B('아무도 탈출하지 못했어요', 'No one escaped') }; }
 export default {
-  key: 'rope', title: '한 줄 탈출', min: 2, max: 10,
-  rules: '줄로 묶인 팀이 함께 감옥을 빠져나가요. 떨어진 친구는 버티고 걸어가서 끌어 올려요.',
+  key: 'rope', title: tr('한 줄 탈출', 'Rope Escape'), min: 2, max: 10,
+  rules: tr('줄로 묶인 팀이 함께 감옥을 빠져나가요. 떨어진 친구는 버티고 걸어가서 끌어 올려요.', 'Break out of prison tied to your team. If a friend falls, hold on and walk to pull them up.'),
   init(S, players, ctx) {
     const teams = split(players); Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: teams.flat(), teams, gone: [], pos: {}, in: {}, fin: {}, ph: 'count', until: ctx.now() + COUNT, t0: 0, last: 0 });
     const L = level(S.id); S.len = L.len; S.gt = {}; teams.forEach((t, k) => { if (t.every(isBot)) S.gt[k] = Math.round((ghost(S.id, k, L).end + 0.5) * 1000); });

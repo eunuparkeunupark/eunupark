@@ -2,8 +2,9 @@
 // 108장: 색 4가지(r·y·g·b)마다 0 한 장, 1~9·Skip(S)·Reverse(R)·+2(D) 두 장씩, Wild(W)·Wild +4(W4) 네 장씩. 처음 7장.
 // 색이나 숫자·기호가 같아야 내고, Wild 는 색을 고른다. 낼 게 없으면 한 장 뽑고, 뽑은 카드가 맞으면 바로 낼 수 있다.
 // 2명이면 Reverse = Skip. +2·+4 는 쌓지 않는다. 한 장 남으면 Last 버튼 3초(안 누르면 2장). 턴 20초(넘으면 한 장 뽑고 넘김).
+import { L as tr, B } from '../i18n.js';
 const COLS = ['r', 'y', 'g', 'b'];
-const CNAME = { r: 'Red', y: 'Yellow', g: 'Green', b: 'Blue' };
+const CNAME = { r: tr('빨강', 'Red'), y: tr('노랑', 'Yellow'), g: tr('초록', 'Green'), b: tr('파랑', 'Blue') };
 const TURN = 20000;
 function deck(rnd) {
   const d = [];
@@ -27,8 +28,8 @@ function next(S, k = 1) { const L = S.order.length; let i = S.turn; for (let n =
 function advance(S, ctx, k = 1) { S.turn = next(S, k); S.drew = false; S.until = ctx.now() + TURN; }
 
 export default {
-  key: 'cards', title: '색깔 카드', min: 2, max: 5, three: true, keys: { KeyL: 'last' },
-  rules: 'Match the color or the number. Skip, Reverse, +2, Wild and Wild +4. Look at a card and click to play it, click the deck to draw. Press L (or LAST) when one card is left.',
+  key: 'cards', title: tr('색깔 카드', 'Color Cards'), min: 2, max: 5, three: true, keys: { KeyL: 'last' },
+  rules: tr('색이나 숫자가 같은 카드를 내요. 낼 카드가 없으면 더미에서 뽑고, 한 장 남기 전에 LAST ONE! 을 누르세요.', 'Match the color or the number. Skip, Reverse, +2, Wild and Wild +4. Look at a card and click to play it, click the deck to draw. Press L (or LAST) when one card is left.'),
   init(S, players, ctx) {
     const pile = deck(ctx.rnd), hands = {};
     for (const u of players) hands[u] = pile.splice(-7);
@@ -37,7 +38,7 @@ export default {
   },
   input(S, uid, m, ctx) {
     if (S.over) return;
-    if (m.a === 'last') { if (S.last && S.last.u === uid) { S.last = null; S.msg = 'LAST!'; S.msgU = uid; } return; }
+    if (m.a === 'last') { if (S.last && S.last.u === uid) { S.last = null; S.msg = B('라스트!', 'LAST!'); S.msgU = uid; } return; }
     if (S.order[S.turn] !== uid) return;
     const h = S.hands[uid];
     if (m.a === 'draw' && !S.drew) {
@@ -56,15 +57,15 @@ export default {
     if (!h.length) { S.over = { win: [uid] }; return; }
     if (h.length === 1) S.last = { u: uid, until: ctx.now() + 3000 };
     const v = val(c), two = live(S).length === 2;
-    if (v === 'S' || (v === 'R' && two)) { S.msg = 'Skip'; advance(S, ctx, 2); }
-    else if (v === 'R') { S.dir = -S.dir; S.msg = 'Reverse'; advance(S, ctx); }
+    if (v === 'S' || (v === 'R' && two)) { S.msg = B('건너뛰기', 'Skip'); advance(S, ctx, 2); }
+    else if (v === 'R') { S.dir = -S.dir; S.msg = B('방향 바꿈', 'Reverse'); advance(S, ctx); }
     else if (v === 'D' || v === 'W4') { const t = S.order[next(S)]; draw(S, t, v === 'D' ? 2 : 4, ctx); S.act2 = { u: t, n: v === 'D' ? 2 : 4, k: S.act.k }; S.msg = `${v === 'D' ? '+2' : '+4'}`; S.msgU = t; advance(S, ctx, 2); }
     else advance(S, ctx);
   },
   tick(S, ctx) {
     if (S.over) return false;
     let ch = false;
-    if (S.last && ctx.now() > S.last.until) { draw(S, S.last.u, 2, ctx); S.msg = 'Forgot Last: +2'; S.msgU = S.last.u; S.last = null; ch = true; }
+    if (S.last && ctx.now() > S.last.until) { draw(S, S.last.u, 2, ctx); S.msg = B('LAST ONE! 을 안 눌러서 +2장', 'Forgot Last: +2'); S.msgU = S.last.u; S.last = null; ch = true; }
     if (ctx.now() > S.until) { const u = S.order[S.turn]; if (!S.drew) draw(S, u, 1, ctx); advance(S, ctx); ch = true; }
     return ch;
   },
@@ -74,7 +75,7 @@ export default {
     if (S.order[S.turn] === uid) advance(S, ctx);
   },
   pub(S, ctx) { return { order: S.order, gone: S.gone, n: Object.fromEntries(S.order.map((u) => [u, S.hands[u].length])), top: S.disc[S.disc.length - 1], color: S.color, cur: S.order[S.turn], dir: S.dir, drew: S.drew, last: S.last && S.last.u, left: S.until - ctx.now(), msg: S.msg, msgU: S.msgU, pile: S.pile.length, disc: S.disc.slice(-8), dn: S.disc.length, act: S.act || null, act2: S.act2 || null }; },
-  status(s, me, nm) { return s.cur === me ? (s.drew ? 'Play the card you drew, or pass' : 'Your turn') : `${nm(s.cur)}'s turn`; },
+  status(s, me, nm) { return s.cur === me ? (s.drew ? tr('뽑은 카드를 내거나 넘기세요', 'Play the card you drew, or pass') : tr('내 차례', 'Your turn')) : tr(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`); },
   priv(S, uid) { return { hand: S.hands[uid] || [] }; },
   // 로봇: 낼 수 있으면 숫자 → 기능 → Wild 순, 없으면 뽑고(맞으면 내고 아니면 Pass). Wild 색은 손에 가장 많은 색. 한 장 남으면 Last
   bot(S, uid, ctx, mem) {
@@ -114,9 +115,9 @@ export default {
       return `<button class="${cls(c)}${ok ? ' ok' : ''}${pick === i ? ' up' : ''}" style="--r:${(d * step).toFixed(1)}deg;--y:${(Math.abs(d) * Math.abs(d) * step * 0.35).toFixed(1)}px" ${act}><b>${lab(c)}</b></button>`;
     }).join('');
     return `<div class="cc-table">
-        <button class="cc-deck" data-a="draw" ${my && !s.drew ? '' : 'disabled'} aria-label="Draw"><span>${s.pile}</span></button>
+        <button class="cc-deck" data-a="draw" ${my && !s.drew ? '' : 'disabled'} aria-label="${tr('카드 뽑기', 'Draw')}"><span>${s.pile}</span></button>
         <div class="cc-pile">${pile}</div>
-        <div class="cc-side"><i class="cc-dot cc-${s.color}"></i><span class="cc-dir">${s.dir > 0 ? '↻' : '↺'}</span>${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}${my && s.drew ? '<button class="cc-pass" data-a="pass">Pass</button>' : ''}</div>
+        <div class="cc-side"><i class="cc-dot cc-${s.color}"></i><span class="cc-dir">${s.dir > 0 ? '↻' : '↺'}</span>${over ? '' : `<span class="tb-t" data-until="${s.until}"></span>`}${my && s.drew ? tr('<button class="cc-pass" data-a="pass">넘기기</button>', '<button class="cc-pass" data-a="pass">Pass</button>') : ''}</div>
       </div>
       ${s.msg ? `<div class="g-msg">${s.msgU ? nm(s.msgU) + ' ' : ''}${s.msg}</div>` : '<div class="g-msg"></div>'}
       ${pick != null && my ? `<div class="cc-pick">${['r', 'y', 'g', 'b'].map((c) => `<button class="cc-c cc-${c}" data-a="play" data-v="${pick}" data-c="${c}" aria-label="${CNAME[c]}"></button>`).join('')}</div>` : ''}

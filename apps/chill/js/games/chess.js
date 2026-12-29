@@ -2,6 +2,7 @@
 // 기물 부족·50수 규칙 무승부. 한 수 60초, 넘기면 패. 판은 책상 위 3D(table3d.js), 내 기물을 클릭해 고르고 칸을 클릭하면
 // {a:'move', f, t} 가 온다(칸 번호 i = 줄*8 + 칸, 줄 0 = 8번째 랭크(흑 쪽)).
 // 판 문자열 b: 64자, 백 대문자 PNBRQK · 흑 소문자 · 빈칸 '.'.
+import { L, B } from '../i18n.js';
 const TURN = 60000;
 export const START = 'rnbqkbnr' + 'pppppppp' + '.'.repeat(32) + 'PPPPPPPP' + 'RNBQKBNR';
 const white = (p) => p >= 'A' && p <= 'Z';
@@ -80,9 +81,9 @@ function insufficient(b) {
 }
 // 국면 끝: null | {mate:true} | {draw:'Stalemate'|...}
 export function result(P) {
-  if (!legal(P).length) return inCheck(P) ? { mate: true } : { draw: 'Stalemate' };
-  if (insufficient(P.b)) return { draw: 'Draw' };
-  if ((P.half || 0) >= 100) return { draw: '50-move draw' };
+  if (!legal(P).length) return inCheck(P) ? { mate: true } : { draw: B('스테일메이트', 'Stalemate') };
+  if (insufficient(P.b)) return { draw: B('무승부', 'Draw') };
+  if ((P.half || 0) >= 100) return { draw: B('50수 무승부', '50-move draw') };
   return null;
 }
 
@@ -126,8 +127,8 @@ export function bestMove(P, rnd = Math.random, depth = 2) {
 const pos = (S) => ({ b: S.b, turn: S.turn + 1, cr: S.cr, ep: S.ep, half: S.half });
 
 export default {
-  key: 'chess', title: '체스', sub: 'Chess · 2 players', min: 2, max: 2, three: true,
-  rules: '백이 먼저 둬요. 내 기물을 클릭해 고르고, 점이 찍힌 칸을 클릭해 옮겨요. 상대 킹을 체크메이트하면 이겨요.',
+  key: 'chess', title: L('체스', 'Chess'), sub: L('체스 · 2명', 'Chess · 2 players'), min: 2, max: 2, three: true,
+  rules: L('백이 먼저 둬요. 내 기물을 클릭해 고르고, 점이 찍힌 칸을 클릭해 옮겨요. 상대 킹을 체크메이트하면 이겨요.', 'White goes first. Tap a piece, then a square with a dot. Checkmate the king to win.'),
   pickPlayers: (who) => who.slice(0, 2),
   init(S, players, ctx) {
     Object.assign(S, { order: players, b: START, turn: 0, cr: 'KQkq', ep: -1, half: 0, last: null, n: 0, check: false, caps: '', until: ctx.now() + TURN, act: null });
@@ -142,13 +143,13 @@ export default {
     S.last = [f, t]; S.act = { u: uid, a: 'move', f, t, k: S.n, cap: n.cap || null };
     const Q = pos(S); S.check = inCheck(Q);
     const r = result(Q);
-    if (r && r.mate) { S.over = { text: 'Checkmate', win: [uid] }; return; }
+    if (r && r.mate) { S.over = { text: B('체크메이트', 'Checkmate'), win: [uid] }; return; }
     if (r) { S.over = { text: r.draw }; return; }
     S.until = ctx.now() + TURN;
   },
   tick(S, ctx) {
     if (S.over || ctx.now() < S.until) return false;
-    S.over = { text: 'Time out', win: [S.order[1 - S.turn]] }; return true;
+    S.over = { text: B('시간 초과', 'Time out'), win: [S.order[1 - S.turn]] }; return true;
   },
   bot(S, uid, ctx, mem) {
     if (S.over || S.order[S.turn] !== uid) return null;
@@ -157,11 +158,11 @@ export default {
     mem.at = Infinity;
     const mv = bestMove(pos(S), ctx.rnd); return mv ? { a: 'move', f: mv[0], t: mv[1] } : null;
   },
-  leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: 'A player left', win: [S.order[1 - i]] }; },
+  leave(S, uid) { const i = S.order.indexOf(uid); if (i < 0 || S.over) return; S.over = { text: B('한 명이 나갔어요', 'A player left'), win: [S.order[1 - i]] }; },
   pub(S, ctx) { return { order: S.order, b: S.b, cur: S.order[S.turn], turn: S.turn, cr: S.cr, ep: S.ep, half: S.half, last: S.last, check: S.check, caps: S.caps, n: S.n, left: S.until - ctx.now(), act: S.act }; },
-  status(s, me, nm) { const ck = s.check ? 'Check · ' : ''; return ck + (s.cur === me ? 'Your turn' : `${nm(s.cur)}'s turn`); },
+  status(s, me, nm) { const ck = s.check ? L('체크 · ', 'Check · ') : ''; return ck + (s.cur === me ? L('내 차례', 'Your turn') : L(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`)); },
   // 캠 칸 구석: 돌/기물 색, 판은 app.js 가 그린다
-  badge(s, u) { const i = s.order.indexOf(u); return i < 0 ? '' : i ? 'Black' : 'White'; },
+  badge(s, u) { const i = s.order.indexOf(u); return i < 0 ? '' : i ? L('흑', 'Black') : L('백', 'White'); },
   view() { return ''; },
   pos: (s) => ({ b: s.b, turn: s.turn + 1, cr: s.cr, ep: s.ep, half: s.half }),
 };

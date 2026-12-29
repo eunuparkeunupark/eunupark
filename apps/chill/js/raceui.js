@@ -1,5 +1,6 @@
 // 얼굴 레이스(js/games/race.js) 화면: 1인칭으로 길을 그리고(캔버스 2D 원근), 앞서가는 친구는 카트에 캠 얼굴로, 오른쪽 위 지도에는 모두의 얼굴이 돈다.
 // 꺾기 = 고개 기울임(camsense 의 C.roll, 출발 전 자세가 가운데), 부스터 = 입 크게. 캠이 없으면 아래 칸 왼쪽·오른쪽 누르기, PC 는 ←→·A D·스페이스.
+import { L as tr } from './i18n.js';
 import { esc } from './util.js';
 import { sound } from './sound.js';
 import { makeHeads } from './heads.js';
@@ -11,7 +12,7 @@ export function initRace(o) { A = o; }
 const isBot = (u) => String(u).startsWith('bot:'), cl = (v, a, b) => Math.max(a, Math.min(b, v)), mod = (a, n) => ((a % n) + n) % n;
 const COL = ['#e03131', '#1c7ed6', '#2f9e44', '#f59f00', '#9c36b5', '#0ca678', '#f06595', '#5c7cfa', '#94d82d', '#a0643c'];
 const node = document.createElement('div'); node.className = 'ld rc';
-node.innerHTML = '<div class="rc-cv"><canvas></canvas></div><div class="rc-pad"><button data-k="l" aria-label="왼쪽"><i></i></button><button data-k="b"><b>부스터</b><span></span></button><button data-k="r" aria-label="오른쪽"><i></i></button></div><div class="ir-end" hidden></div>';
+node.innerHTML = `<div class="rc-cv"><canvas></canvas></div><div class="rc-pad"><button data-k="l" aria-label="${tr('왼쪽', 'Left')}"><i></i></button><button data-k="b"><b>${tr('부스터', 'Boost')}</b><span></span></button><button data-k="r" aria-label="${tr('오른쪽', 'Right')}"><i></i></button></div><div class="ir-end" hidden></div>`;
 const q = (s) => node.querySelector(s), box = q('.rc-cv'), cv = q('canvas'), g = cv.getContext('2d'), pad = q('.rc-pad'), hint = q('.rc-pad span'), endEl = q('.ir-end');
 let P = null, S = null, names = {}, over = false, mounted = false, raf = 0, lastT = 0, W = 0, H = 0, D = 1, camId = '', sensing = false;
 const { head, dropHeads } = makeHeads(() => A, () => names);
@@ -146,15 +147,15 @@ function frame() {
   if (!K) eye.s -= 9; world(eye, K ? near : others, now); const i = P.order.indexOf(A.me.uid); if (K) cockpit(K, i, now); map(others, Math.min(W * 0.32, H * 0.42, 190));
   const f = cl(W * 0.05, 17, 30); g.textBaseline = 'top'; g.textAlign = 'left'; g.lineJoin = 'round'; const tl = (t, y, z) => { g.font = `900 ${z}px Inter,"Asta Sans",sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.lineWidth = z * 0.2; g.strokeStyle = '#16181d'; g.strokeText(t, 12, y); g.fillStyle = '#fff'; g.fillText(t, 12, y); };
   if (K) {
-    const pl = order.findIndex((o) => o.u === A.me.uid) + 1; tl(`${pl}위`, 10, f * 1.7); tl(`${cl(Math.floor(K.s / LEN) + 1, 1, LAPS)}/${LAPS} 바퀴`, 14 + f * 1.75, f * 0.8); tl(fmt(K.done || Math.max(0, rt * 1000)), 18 + f * 2.6, f * 0.8);
+    const pl = order.findIndex((o) => o.u === A.me.uid) + 1; tl(tr(`${pl}위`, `#${pl}`), 10, f * 1.7); tl(tr(`${cl(Math.floor(K.s / LEN) + 1, 1, LAPS)}/${LAPS} 바퀴`, `Lap ${cl(Math.floor(K.s / LEN) + 1, 1, LAPS)}/${LAPS}`), 14 + f * 1.75, f * 0.8); tl(fmt(K.done || Math.max(0, rt * 1000)), 18 + f * 2.6, f * 0.8);
     for (let j = 0; j < 3; j++) { const x = 14 + f * 0.7 + j * f * 1.45, y = 30 + f * 4.2, on = j < K.bolts; circ(x, y, f * 0.64, on ? '#16181d' : 'rgba(22,24,29,.4)'); bolt(x, y, f * 0.45, on ? '#ffd21f' : j === K.bolts ? `rgba(255,210,31,${(K.got || 0) * 0.33})` : 'rgba(255,255,255,.25)'); }
   }
   const F = Math.min(W * 0.15, H * 0.2);
-  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) big(n, H * 0.46, F * 1.6, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); else big('고개를 기울여 운전!', H * 0.46, F * 0.62); if (P.cd !== n) { P.cd = n; if (n <= 3) sound.tick(n === 1, true); } }
-  else if (rt < 0.9) big('출발!', H * 0.44, F, '#fff', 1 + Math.max(0, 0.25 - rt));
-  else if (K?.done) big(`${order.findIndex((o) => o.u === A.me.uid) + 1}위 골인!`, H * 0.42, F * 0.8, '#ffd43b');
-  else if (P.lapAt && now - P.lapAt < 1400) big(Math.floor(K.s / LEN) + 1 === LAPS ? '마지막 바퀴!' : `${Math.floor(K.s / LEN) + 1}바퀴`, H * 0.42, F * 0.7);
-  const h = !K ? '구경 중' : K.bolts ? '입을 크게!' : seeFace() ? '번개를 모아요' : loadingFace() ? '얼굴 준비 중' : '얼굴이 안 보여요'; if (hint.textContent !== h) hint.textContent = h; pad.classList.toggle('hot', !!K && K.bolts > 0);
+  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) big(n, H * 0.46, F * 1.6, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); else big(tr('고개를 기울여 운전!', 'Tilt to steer!'), H * 0.46, F * 0.62); if (P.cd !== n) { P.cd = n; if (n <= 3) sound.tick(n === 1, true); } }
+  else if (rt < 0.9) big(tr('출발!', 'Go!'), H * 0.44, F, '#fff', 1 + Math.max(0, 0.25 - rt));
+  else if (K?.done) big(tr(`${order.findIndex((o) => o.u === A.me.uid) + 1}위 골인!`, `Finished #${order.findIndex((o) => o.u === A.me.uid) + 1}!`), H * 0.42, F * 0.8, '#ffd43b');
+  else if (P.lapAt && now - P.lapAt < 1400) big(Math.floor(K.s / LEN) + 1 === LAPS ? tr('마지막 바퀴!', 'Final lap!') : tr(`${Math.floor(K.s / LEN) + 1}바퀴`, `Lap ${Math.floor(K.s / LEN) + 1}`), H * 0.42, F * 0.7);
+  const h = !K ? tr('구경 중', 'Watching') : K.bolts ? tr('입을 크게!', 'Open wide!') : seeFace() ? tr('번개를 모아요', 'Collect bolts') : loadingFace() ? tr('얼굴 준비 중', 'Finding your face') : tr('얼굴이 안 보여요', "Can't see your face"); if (hint.textContent !== h) hint.textContent = h; pad.classList.toggle('hot', !!K && K.bolts > 0);
 }
 function fit() {
   const st = node.closest('.stage'); if (!st || over) return;

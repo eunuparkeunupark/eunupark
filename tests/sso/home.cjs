@@ -73,13 +73,13 @@ async function menu(page) {
     rec('P6 계정 삭제: 확인 글자를 다 쳐야 눌리고, 누르면 {delete, confirm} 을 보내고 지웠다고 알림', off && still && posts.length === 1 && posts[0].delete === true && posts[0].confirm === 'DELETE' && /계정을 지웠어요/.test(await page.textContent('#delForm')) && !errors.length, { off, still, posts, errors });
     await ctx.close(); }
   { const { ctx, page, errors } = await setup(browser, { session: { user: null }, cookie: 'ko' }); const r = [];
-    for (const f of ['privacy', 'terms', 'delete-account']) for (const w of [1200, 375]) {
+    for (const f of ['privacy', 'terms', 'delete-account', 'child-safety']) for (const w of [1200, 375]) {
       await page.setViewportSize({ width: w, height: 800 }); await page.goto(base + f + '.html'); const ko = await page.locator('article:visible h1').textContent();
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/home-${f}-${w}.png`, fullPage: true });
       await page.click('[data-lang=en]'); const en = await page.locator('article:visible h1').textContent();
       r.push([/[가-힣]/.test(ko), /^[A-Z][A-Za-z ]+$/.test(en), await page.locator('article:visible').count() === 1, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)].every(Boolean));
     }
-    rec('P7 개인정보 처리방침·약관·계정 삭제 안내: 로그인 없이 열리고 한국어/영어 전환, 휴대폰에서 옆으로 안 넘침', r.every(Boolean) && !errors.length, { r, errors }); await ctx.close(); }
+    rec('P7 개인정보 처리방침·약관·계정 삭제·아동 안전 안내: 로그인 없이 열리고 한국어/영어 전환, 휴대폰에서 옆으로 안 넘침', r.every(Boolean) && !errors.length, { r, errors }); await ctx.close(); }
 
   // 전체화면 버튼(공통 wae-fullscreen.js): 로그인 전에는 로그인 버튼, 로그인 후에는 아바타 바로 왼쪽
   for (const [who, session, anchor] of [['로그인 전', { user: null }, '#authBtn'], ['로그인 후', { user: USER, customToken: 'CT' }, '.w-avatar']]) {

@@ -31,20 +31,56 @@ export const KEEP = {
   bank: '관리자만', figures: '관리자만', figs: '관리자만', chill_turn: '하루 횟수', tbh_users: '배포 안 함, 글쓴이를 저장하지 않음', world_notices: '관리자 공지',
 }
 
+// 손님(guest_*)은 Chill 만 쓴다. 회원용 삭제는 모든 글을 훑어 읽기가 많으므로 손님은 이 표만 본다
+export const GUEST_BY_ID = ['chill_users', 'chill_packs', 'chill_plus', 'connect_blocks']
+export const GUEST_BY_FIELD = [['chill_rooms', 'owner'], ['chill_pals', 'u', 'array']]
+export const GUEST_BY_PREFIX = ['chill_ai']
+
 const PAGE = 300
+
+// 지우고 나면 다음 쪽이 앞으로 오므로 빌 때까지 다시 읽는다
+async function drain(q, act) {
+  for (;;) {
+    const s = await q.limit(PAGE).get()
+    for (let i = 0; i < s.docs.length; i += 20) await Promise.all(s.docs.slice(i, i + 20).map(act))
+    if (s.size < PAGE) return
+  }
+}
+const prefixed = (db, c, uid) => db.collection(c).orderBy(FieldPath.documentId()).startAt(`${uid}_`).endAt(`${uid}_\uf8ff`)
+
+/** 손님 데이터만 지운다. */
+export async function deleteGuestData(db, uid) {
+  const wipe = (d) => db.recursiveDelete(d.ref)
+  await Promise.all(GUEST_BY_FIELD.map(([c, f, kind]) => drain(db.collection(c).where(f, kind === 'array' ? 'array-contains' : '==', uid), wipe)))
+  await Promise.all(GUEST_BY_PREFIX.map((c) => drain(prefixed(db, c, uid), wipe)))
+  await drain(db.collection('wae_reports').where('from', '==', uid), (d) => d.ref.update({ from: '' }))
+  await Promise.all(GUEST_BY_ID.map((c) => db.recursiveDelete(db.collection(c).doc(uid))))
+}
+
+/** POST /api/guest { delete: true, confirm: 'DELETE', idToken }. 손님은 쿠키가 없어 Firebase ID 토큰으로 본인을 확인한다. 회원 계정은 여기서 지울 수 없다. */
+export async function handleGuestDelete(req, res, { auth, db }) {
+  if (req.body?.confirm !== 'DELETE') return json(res, 400, { error: 'confirm_required' })
+  const { idToken } = req.body
+  if (typeof idToken !== 'string' || idToken.length < 20) return json(res, 400, { error: 'bad_request' })
+  let claims
+  try { claims = await auth().verifyIdToken(idToken, true) } catch { return json(res, 401, { error: 'not_signed_in' }) }
+  if (!/^guest_/.test(claims.uid) && claims.firebase?.sign_in_provider !== 'anonymous') return json(res, 403, { error: 'not_guest' })
+  try {
+    if (await getBlock(db(), claims.uid)) return json(res, 403, { error: 'blocked' })
+    await deleteGuestData(db(), claims.uid)
+    await auth().deleteUser(claims.uid).catch((e) => { if (e?.code !== 'auth/user-not-found') throw e })
+  } catch (err) {
+    console.error('delete guest failed:', err?.code ?? err?.message)
+    return json(res, 500, { error: 'delete_failed' })
+  }
+  return json(res, 200, { ok: true, deleted: true })
+}
 
 /** 데이터만 지운다. 돌려주는 값: 지우거나 고친 묶음 수. */
 export async function deleteAccountData(db, uid) {
   let n = 0
   const wipe = async (ref) => { await db.recursiveDelete(ref); n++ }
-  // 지우고 나면 다음 쪽이 앞으로 오므로 빌 때까지 다시 읽는다
-  const drain = async (q, act = (d) => wipe(d.ref)) => {
-    for (;;) {
-      const s = await q.limit(PAGE).get()
-      for (let i = 0; i < s.docs.length; i += 20) await Promise.all(s.docs.slice(i, i + 20).map(act))
-      if (s.size < PAGE) return
-    }
-  }
+  const wipeDoc = (d) => wipe(d.ref)
 
   // 함께 보낸 시간(Lists): 나를 적어 둔 상대 쪽 줄
   const list = await db.collection('connect_lists').doc(uid).get()
@@ -54,8 +90,8 @@ export async function deleteAccountData(db, uid) {
     await db.collection('connect_friends').doc(other).collection('u').doc(uid).delete()
   }
 
-  await Promise.all(BY_FIELD.map(([c, f, kind]) => drain(db.collection(c).where(f, kind === 'array' ? 'array-contains' : '==', uid))))
-  await Promise.all(BY_PREFIX.map((c) => drain(db.collection(c).orderBy(FieldPath.documentId()).startAt(`${uid}_`).endAt(`${uid}_\uf8ff`))))
+  await Promise.all(BY_FIELD.map(([c, f, kind]) => drain(db.collection(c).where(f, kind === 'array' ? 'array-contains' : '==', uid), wipeDoc)))
+  await Promise.all(BY_PREFIX.map((c) => drain(prefixed(db, c, uid), wipeDoc)))
 
   // 남의 글에 남긴 댓글·좋아요. collectionGroup 색인이 없으므로 글마다 본다
   for (const c of ['diary_entries', 'connect_posts']) {
@@ -88,9 +124,9 @@ export async function deleteAccountData(db, uid) {
       if (d.inviteCode) await db.collection('group_invites').doc(d.inviteCode).delete()
       await wipe(g.ref); continue
     }
-    for (const ch of await g.ref.collection('channels').listDocuments()) await drain(ch.collection('messages').where('uid', '==', uid))
-    for (const c of ['plans', 'log']) await drain(g.ref.collection(c).where('uid', '==', uid))
-    for (const f of ['from', 'to']) await drain(g.ref.collection('call_signals').where(f, '==', uid))
+    for (const ch of await g.ref.collection('channels').listDocuments()) await drain(ch.collection('messages').where('uid', '==', uid), wipeDoc)
+    for (const c of ['plans', 'log']) await drain(g.ref.collection(c).where('uid', '==', uid), wipeDoc)
+    for (const f of ['from', 'to']) await drain(g.ref.collection('call_signals').where(f, '==', uid), wipeDoc)
     for (const c of ['joins', 'reads', 'call']) await g.ref.collection(c).doc(uid).delete()
     const args = ['memberIds', left, new FieldPath('members', uid), FieldValue.delete()]
     if (d.ownerUid === uid) args.push('ownerUid', left[0], new FieldPath('members', left[0], 'role'), 'owner')

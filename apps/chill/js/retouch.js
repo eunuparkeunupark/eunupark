@@ -2,8 +2,9 @@
 // 모양은 영상을 살짝 당기고 미는 일(op) 여섯 개의 합: 나온 화면의 점 p 는 원래 영상의 p + offset(p) 에서 가져온다.
 //   op = [cx, cy, rx, ry, kx, ky, 종류]. 종류 0 = 둥근 자리 안쪽만(눈·코·입), 1 = 얼굴 전체에서 바깥으로 갈수록 0, 2 = 1 중에서 아래쪽만(턱)
 // GLSL(WARP)과 JS(offsetAt)가 같은 계산이어야 한다: JS 는 얼굴 점을 옮겨 필터(안경·수염·마스크)가 바뀐 얼굴에 맞게 한다.
+import { L } from './i18n.js';
 export const RT = [ // [저장 이름, 화면 이름, 가장 작은 값]
-  ['eye', '눈 크기', -100], ['face', '얼굴 크기', -100], ['jaw', '턱 크기', -100], ['nose', '코 크기', -100], ['lips', '입술 크기', -100], ['blush', '블러셔', 0], ['lip', '입술 색', 0], ['dark', '다크서클', 0],
+  ['eye', L('눈 크기', 'Eye size'), -100], ['face', L('얼굴 크기', 'Face size'), -100], ['jaw', L('턱 크기', 'Chin size'), -100], ['nose', L('코 크기', 'Nose size'), -100], ['lips', L('입술 크기', 'Lip size'), -100], ['blush', L('블러셔', 'Blush'), 0], ['lip', L('입술 색', 'Lip color'), 0], ['dark', L('다크서클', 'Dark circles'), 0],
 ];
 export const cleanRt = (o) => Object.fromEntries(RT.map(([k, , lo]) => [k, Math.max(lo, Math.min(100, Math.round(+(o && o[k]) || 0)))]));
 // 예전에 저장한 값(0~100, 얼굴·턱·코는 클수록 작아짐)을 지금 뜻으로

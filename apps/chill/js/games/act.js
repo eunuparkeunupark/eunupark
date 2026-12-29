@@ -4,14 +4,15 @@
 // 반쯤 지나면 글자 하나(4글자 넘으면 3분의 2 지점에 하나 더), 사람마다 한 번(3명 이하면 두 번). 로봇은 설명하지 않고 가끔 맞힌다.
 // 제시어는 라이어게임 주제(나라 빼고).
 // 고요 속의 외침(shout)도 같은 규칙: 차례인 사람이 단어를 크게 외치지만 소리는 안 들리고, 나머지는 입 모양을 보고 맞힌다(세 글자 이상만).
+import { L, B } from '../i18n.js';
 import { LIAR_TOPICS } from './liar-words.js';
 import { actView } from '../actui.js';
 import { fresh } from '../drawui.js';
 const T = { choose: 10000, act: 60000, reveal: 5000, bubble: 4000 };
-const TOPICS = LIAR_TOPICS.filter((t) => !['나라'].includes(t.name));
+const TOPICS = LIAR_TOPICS.filter((t) => t.k !== 'country');
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
 const isBot = (u) => String(u).startsWith('bot:');
-const norm = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[\s\-'’.]+/g, '').toLowerCase();
 const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 const guessers = (S) => live(S).filter((u) => u !== S.actor);
 
@@ -49,7 +50,7 @@ function reveal(S, ctx) { go(S, 'reveal', ctx, T.reveal); }
 function finish(S) {
   S.ph = 'end';
   const top = Math.max(0, ...S.order.map((u) => S.scores[u] || 0));
-  S.over = top > 0 ? { win: S.order.filter((u) => (S.scores[u] || 0) === top) } : { text: 'No one scored' };
+  S.over = top > 0 ? { win: S.order.filter((u) => (S.scores[u] || 0) === top) } : { text: B('아무도 점수를 얻지 못했어요', 'No one scored') };
 }
 function mask(S, now) {
   if (!S.word) return '';
@@ -125,19 +126,19 @@ const make = (key, title, rules, words) => ({
     return S.ph === 'choose' ? { opts: S.opts.map((o) => o.w) } : S.word ? { word: S.word } : {};
   },
   status(s, me, nm) {
-    if (s.ph === 'choose') return s.cur === me ? '단어를 골라 주세요' : `${nm(s.cur)} 단어 고르는 중`;
-    if (s.ph === 'act') return s.cur === me ? (key === 'shout' ? '크게 외쳐 주세요' : '몸으로 설명해 주세요') : `${nm(s.cur)} ${key === 'shout' ? '외치는 중' : '설명하는 중'}`;
-    if (s.ph === 'reveal') return '정답 공개';
+    if (s.ph === 'choose') return s.cur === me ? L('단어를 골라 주세요', 'Pick a word') : L(`${nm(s.cur)} 단어 고르는 중`, `${nm(s.cur)} is picking a word`);
+    if (s.ph === 'act') return s.cur === me ? (key === 'shout' ? L('크게 외쳐 주세요', 'Shout it out') : L('몸으로 설명해 주세요', 'Act it out')) : `${nm(s.cur)} ${key === 'shout' ? L('외치는 중', 'is shouting') : L('설명하는 중', 'is acting')}`;
+    if (s.ph === 'reveal') return L('정답 공개', 'The answer');
     return '';
   },
   badge(s, u) { return String(s.scores[u] || 0); },
   // 칸 아래: 맞힌 사람은 초록 '정답!', 틀린 답은 4초 말풍선
   under(s, u) {
-    if (s.ph === 'act' && s.got.includes(u)) return '<span class="dr-ok">정답!</span>';
+    if (s.ph === 'act' && s.got.includes(u)) return L('<span class="dr-ok">정답!</span>', '<span class="dr-ok">Correct!</span>');
     const c = [...s.chat].reverse().find((x) => x.u === u && fresh(x.k, T.bubble));
     return c ? `<span class="dr-say">${esc(c.t)}</span>` : '';
   },
   view() { return actView(); },
 });
-export default make('act', '몸으로 말해요', '차례인 사람이 단어를 골라 말없이 몸으로 설명하고, 나머지는 맞혀요. 빨리 맞힐수록 점수가 커요.', TOPICS);
-export const shout = make('shout', '고요 속의 외침', '차례인 사람이 단어를 크게 외쳐요. 소리는 안 들리니 입 모양을 보고 맞히세요.', TOPICS.map((t) => ({ name: t.name, words: t.words.filter((w) => [...w.replace(/\s/g, '')].length >= 3) })).filter((t) => t.words.length >= 6));
+export default make('act', L('몸으로 말해요', 'Charades'), L('차례인 사람이 단어를 골라 말없이 몸으로 설명하고, 나머지는 맞혀요. 빨리 맞힐수록 점수가 커요.', 'Take turns acting out a word without talking while the others guess. Faster guesses score more.'), TOPICS);
+export const shout = make('shout', L('고요 속의 외침', 'Silent Shout'), L('차례인 사람이 단어를 크게 외쳐요. 소리는 안 들리니 입 모양을 보고 맞히세요.', 'One player shouts a word, but the sound is off. Read their lips and guess.'), TOPICS.map((t) => ({ name: t.name, words: t.words.filter((w) => [...w.replace(/\s/g, '')].length >= 3) })).filter((t) => t.words.length >= 6));

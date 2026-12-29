@@ -1,6 +1,7 @@
 // 땅따먹기(1~10명, 75초): 40×40 칸 땅을 돌아다니면 지나간 자리가 내 색이 된다(남의 색도 덮음). 내 색으로 빙 둘러 막으면 그 안이 통째로 내 땅.
 // 시간이 끝났을 때 땅이 가장 넓은 사람이 이긴다. 자리는 각자 계산해 DataChannel 'ldp' 로 모두에게 1초 12번 보내고(js/landui.js),
 // 땅(누가 어느 칸)은 호스트만 정한다: move() 로 받은 자리까지 칠하고, 0.2초마다 가둔 땅을 채워 공개 상태에 실어 보낸다. 로봇도 호스트가 움직인다.
+import { L, B } from '../i18n.js';
 export const N = 40, V = 8.4, R = 1.15; // 한 변 칸 수, 1초에 가는 칸, 칠하는 반지름
 const T = { count: 3600, go: 75000 };
 const isBot = (u) => String(u).startsWith('bot:');
@@ -51,10 +52,10 @@ function drive(S, u, dt, ctx) {
     if (line(S.g, p.x, p.y, nx, ny, c)) S.dirty[c] = 1; p.x = nx; p.y = ny; left -= d * q; if (q >= 1) p.path.shift();
   }
 }
-function finish(S) { S.ph = 'end'; const a = count(S.g, S.order.length), us = live(S), top = Math.max(0, ...us.map((u) => a[S.order.indexOf(u) + 1])); S.over = top ? { win: us.filter((u) => a[S.order.indexOf(u) + 1] === top) } : { text: '끝!' }; }
+function finish(S) { S.ph = 'end'; const a = count(S.g, S.order.length), us = live(S), top = Math.max(0, ...us.map((u) => a[S.order.indexOf(u) + 1])); S.over = top ? { win: us.filter((u) => a[S.order.indexOf(u) + 1] === top) } : { text: B('끝!', 'Time!') }; }
 export default {
-  key: 'land', title: '땅따먹기', min: 1, max: 10,
-  rules: '움직이면 땅이 내 색이 돼요. 빙 둘러 막으면 안쪽도 내 땅! 가장 넓은 사람이 이겨요.',
+  key: 'land', title: L('땅따먹기', 'Land Grab'), min: 1, max: 10,
+  rules: L('움직이면 땅이 내 색이 돼요. 빙 둘러 막으면 안쪽도 내 땅! 가장 넓은 사람이 이겨요.', 'Move to paint the ground your color. Circle an area to claim it all. The most land wins.'),
   init(S, players, ctx) {
     Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, gone: [], g: new Uint8Array(N * N), p: {}, dirty: {}, ph: 'count', until: ctx.now() + T.count, at: ctx.now() });
     players.forEach((u, i) => { const q = spot(i, players.length); S.p[u] = { ...q, at: ctx.now() }; paint(S.g, q.x, q.y, i + 1, 2.3); });

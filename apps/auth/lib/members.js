@@ -6,6 +6,7 @@
 
 import { FieldValue } from 'firebase-admin/firestore'
 import { json, noStore, readCookie } from './http.js'
+import { profileOf } from './renew.js'
 
 export const MEMBERS = 'wae_members'
 const HOST_RE = /^(?:[a-z0-9-]+\.)*eunupark\.com$/
@@ -27,8 +28,8 @@ export function allAdminEmails(value = process.env.ADMIN_EMAILS) {
 
 /** 검증된 이메일이 관리자 목록에 있으면 true. claims: { email, email_verified } */
 export function isAdminClaims(claims, adminEmails = allAdminEmails()) {
-  const email = typeof claims?.email === 'string' ? claims.email.toLowerCase() : ''
-  return claims?.email_verified === true && adminEmails.includes(email)
+  const p = profileOf(claims)
+  return p.email_verified && adminEmails.includes(String(p.email ?? '').toLowerCase())
 }
 
 // ---- 계정 제한(영구 정지 banned / 기간 정지 suspended). wae_members/{uid} 에 status·reason·until 로 저장한다.

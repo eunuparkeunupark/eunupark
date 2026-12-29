@@ -7,7 +7,8 @@
 favicon.svg 는 투명 배경·그림자 없음, apple-touch-icon.png 와 avatar 는 흰 배경 + 옅은 그림자(iOS 는 투명을 검게 칠한다).
 
 필요: pip install fonttools brotli, tests/sso 의 playwright (PNG 렌더용)
-  python3 scripts/make-icons.py
+  python3 scripts/make-icons.py            모든 앱
+  python3 scripts/make-icons.py chill      고른 앱만
 """
 import json
 import os
@@ -47,6 +48,9 @@ APPS = {
     'world': ('apps/world', 'W', '#6AA84F'),
     'pin': ('apps/pin/public', 'P', '#ef7b45'),
 }
+
+# 설치하는 앱(웹 매니페스트, Google Play): icons/icon-192·512.png 와 maskable-512.png(기기가 동그라미 등으로 자르므로 가운데 80% 안에)
+INSTALL = {'chill'}
 
 font = TTFont(FONT)
 gs = font.getGlyphSet()
@@ -111,7 +115,10 @@ def svg(letter, color, size=64, bg=None, shadow=False, pad=0):
 AVATARS = os.path.join(ROOT, 'scripts/avatars')
 os.makedirs(AVATARS, exist_ok=True)
 jobs = []
+ONLY = set(sys.argv[1:])
 for app, (folder, letter, color) in APPS.items():
+    if ONLY and app not in ONLY:
+        continue
     d = os.path.join(ROOT, folder)
     if not os.path.isdir(d):
         continue
@@ -120,6 +127,10 @@ for app, (folder, letter, color) in APPS.items():
     jobs.append({'svg': svg(letter, color, 180, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(d, 'apple-touch-icon.png'), 'px': 180})
     if '/' not in app:
         jobs.append({'svg': svg(letter, color, 512, bg='#ffffff', shadow=True, pad=6), 'out': os.path.join(AVATARS, app + '.png'), 'px': 512})
+    if app in INSTALL:
+        os.makedirs(os.path.join(d, 'icons'), exist_ok=True)
+        for name, px, pad in (('icon-192', 192, 6), ('icon-512', 512, 6), ('maskable-512', 512, 11)):
+            jobs.append({'svg': svg(letter, color, px, bg='#ffffff', shadow=True, pad=pad), 'out': os.path.join(d, 'icons', name + '.png'), 'px': px})
     print('favicon.svg', folder)
 
 # PNG(apple-touch-icon 180px, Vercel 프로젝트 아이콘 512px)는 Playwright 로 SVG 를 렌더해서 만든다

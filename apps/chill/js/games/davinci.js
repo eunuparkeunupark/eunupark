@@ -2,13 +2,14 @@
 // 차례: 더미에서 색을 골라 한 장 뽑기 → 상대 타일 하나를 골라 숫자 대기. 맞으면 그 타일이 공개되고 더 할지 멈출지 고른다.
 // 틀리면 방금 뽑은 타일을 공개한 채 내 줄에 넣고 차례가 넘어간다(더미가 비었으면 내 타일 하나를 골라 공개). 숨은 타일이 없어지면 탈락, 마지막 한 명 승리.
 // 숫자는 공개 상태에 넣지 않는다: 내 것은 priv, 남의 것은 공개된 뒤에만. 타일 id 는 섞은 번호라 숫자를 알 수 없다.
+import { L as tr, B } from '../i18n.js';
 import { isBot, live, humans, newId, go, any, mix, panel, rank, secs } from './kit.js';
 const T = { draw: 20000, guess: 60000, more: 30000, show: 20000 };
 const key = (t) => t.n * 2 + t.c; // c 0 검정 1 하양
 const hidden = (S, u) => S.h[u].filter((t) => !t.o);
 const alive = (S) => live(S).filter((u) => hidden(S, u).length || (S.d && S.d.u === u));
 const put = (S, u, t) => { S.h[u].push(t); S.h[u].sort((a, b) => key(a) - key(b)); };
-function finish(S) { const a = alive(S); S.ph = 'end'; S.cur = null; S.over = a.length ? { win: a } : { text: '끝!' }; }
+function finish(S) { const a = alive(S); S.ph = 'end'; S.cur = null; S.over = a.length ? { win: a } : { text: B('끝!', 'Time!') }; }
 function turn(S, ctx) { S.d = null; if (S.pile.length) go(S, 'draw', ctx, T.draw); else go(S, 'guess', ctx, T.guess); }
 function next(S, ctx) {
   if (S.d) { put(S, S.d.u, S.d.t); S.d = null; }
@@ -28,8 +29,8 @@ export function options(S, me, u) {
 }
 const tile = (t, cls = '', at = '', el = 'i') => `<${el} class="dv-t ${t.c ? 'w' : 'b'}${t.o ? ' o' : ''} ${cls}"${at}>${t.n ?? '?'}</${el}>`;
 export default {
-  key: 'davinci', title: '다빈치 코드', min: 2, max: 4,
-  rules: '타일은 작은 수부터 서 있어요. 상대의 숨은 숫자를 추리해 먼저 모두 밝혀내세요.',
+  key: 'davinci', title: tr('다빈치 코드', 'Number Code'), min: 2, max: 4,
+  rules: tr('타일은 작은 수부터 서 있어요. 상대의 숨은 숫자를 추리해 먼저 모두 밝혀내세요.', "Tiles stand from low to high. Work out the others' hidden numbers and reveal them all first."),
   init(S, players, ctx) {
     const ids = mix(Array.from({ length: 24 }, (_, i) => i), ctx), all = mix(Array.from({ length: 24 }, (_, i) => ({ id: ids[i], n: i >> 1, c: i & 1 })), ctx);
     Object.assign(S, { id: newId(), order: players, gone: [], outs: [], h: {}, pile: all, d: null, k: 0, act: null, cur: players[0] });
@@ -80,17 +81,17 @@ export default {
   view(s, priv, me, nm, ui, over) {
     const P = priv || { n: {} }, my = !over && s.cur === me, act = s.act || {}, seat = s.order.includes(me), can = my && (s.ph === 'guess' || s.ph === 'more'), sel = ui.t == null ? null : +ui.t;
     const others = s.order.filter((u) => u !== me), open = others.some((u) => !s.gone.includes(u) && s.h[u].some((t) => t.id === sel && !t.o));
-    const rows = others.map((u) => `<div class="dv-r${s.cur === u ? ' cur' : ''}${s.outs.includes(u) || s.gone.includes(u) ? ' out' : ''}"><b>${nm(u)}</b><div class="dv-l">${s.h[u].map((t) => { const hit = act.id === t.id && act.a !== 'draw' ? (act.a === 'ok' ? 'hit' : 'miss') : ''; return can && !t.o && !s.gone.includes(u) ? tile(t, `${hit}${sel === t.id ? ' sel' : ''}`, ` data-a="ui" data-k="t" data-v="${t.id}" aria-label="숨은 타일"`, 'button') : tile(t, hit); }).join('')}${s.d && s.d.u === u ? `<s></s>${tile({ c: s.d.c }, 'new')}` : ''}</div></div>`).join('');
-    const said = act.a === 'ok' || act.a === 'no' ? `${nm(act.u)}: ${nm(act.to)} 타일은 ${act.n} · ${act.a === 'ok' ? '정답!' : '땡'}` : '';
+    const rows = others.map((u) => `<div class="dv-r${s.cur === u ? ' cur' : ''}${s.outs.includes(u) || s.gone.includes(u) ? ' out' : ''}"><b>${nm(u)}</b><div class="dv-l">${s.h[u].map((t) => { const hit = act.id === t.id && act.a !== 'draw' ? (act.a === 'ok' ? 'hit' : 'miss') : ''; return can && !t.o && !s.gone.includes(u) ? tile(t, `${hit}${sel === t.id ? ' sel' : ''}`, ` ${tr(`data-a="ui" data-k="t" data-v="${t.id}" aria-label="숨은 타일"`, `data-a="ui" data-k="t" data-v="${t.id}" aria-label="Hidden tile"`)}`, 'button') : tile(t, hit); }).join('')}${s.d && s.d.u === u ? `<s></s>${tile({ c: s.d.c }, 'new')}` : ''}</div></div>`).join('');
+    const said = act.a === 'ok' || act.a === 'no' ? tr(`${nm(act.u)}: ${nm(act.to)} 타일은 ${act.n} · ${act.a === 'ok' ? tr('정답!', 'Correct!') : tr('땡', 'Wrong')}`, `${nm(act.u)}: ${nm(act.to)}'s tile is ${act.n} · ${act.a === 'ok' ? tr('정답!', 'Correct!') : tr('땡', 'Wrong')}`) : '';
     let foot = '';
     if (over) foot = rank([...s.order.filter((u) => !s.outs.includes(u) && !s.gone.includes(u)), ...s.outs.slice().reverse(), ...s.gone.filter((u) => !s.outs.includes(u))].map((u, i) => [u, '', !i]), nm);
-    else if (my && s.ph === 'draw') foot = `<div class="dv-p">${[0, 1].map((c) => `<button class="dv-d ${c ? 'w' : 'b'}" data-a="draw" data-v="${c}"${s.pile[c] ? '' : ' disabled'}>${c ? '하양' : '검정'} 뽑기 <i>${s.pile[c]}</i></button>`).join('')}</div>`;
-    else if (my && s.ph === 'show') foot = '<span class="pt-k">공개할 내 타일을 고르세요</span>';
+    else if (my && s.ph === 'draw') foot = `<div class="dv-p">${[0, 1].map((c) => `<button class="dv-d ${c ? 'w' : 'b'}" data-a="draw" data-v="${c}"${s.pile[c] ? '' : ' disabled'}>${tr(`${c ? tr('하양', 'white') : tr('검정', 'black')} 뽑기`, `Draw ${c ? tr('하양', 'white') : tr('검정', 'black')}`)} <i>${s.pile[c]}</i></button>`).join('')}</div>`;
+    else if (my && s.ph === 'show') foot = tr('<span class="pt-k">공개할 내 타일을 고르세요</span>', '<span class="pt-k">Pick one of your tiles to reveal</span>');
     else if (can && open) foot = `<div class="dv-n">${Array.from({ length: 12 }, (_, n) => `<button data-a="g" data-v="${sel}:${n}">${n}</button>`).join('')}</div>`;
-    else if (can) foot = `<span class="pt-k">${s.ph === 'more' ? '정답! 하나 더 고르거나 멈추세요' : '맞힐 상대 타일을 누르세요'}</span>`;
-    else foot = `<span class="pt-k">${said || (s.cur ? `${nm(s.cur)} 차례` : '')}</span>`;
-    if (can && s.ph === 'more') foot += '<button class="pt-btn gray" data-a="stop">멈추기</button>';
+    else if (can) foot = `<span class="pt-k">${s.ph === 'more' ? tr('정답! 하나 더 고르거나 멈추세요', 'Correct! Guess again or stop') : tr('맞힐 상대 타일을 누르세요', "Tap someone's tile to guess")}</span>`;
+    else foot = `<span class="pt-k">${said || (s.cur ? tr(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`) : '')}</span>`;
+    if (can && s.ph === 'more') foot += tr('<button class="pt-btn gray" data-a="stop">멈추기</button>', '<button class="pt-btn gray" data-a="stop">Stop</button>');
     const mine = !seat ? '' : `<div class="dv-r me"><div class="dv-l">${s.h[me].map((t) => { const x = { ...t, n: t.n ?? P.n?.[t.id] }; return my && s.ph === 'show' && !t.o ? tile(x, 'pick', ` data-a="show" data-v="${t.id}"`, 'button') : tile(x); }).join('')}${s.d && s.d.u === me ? `<s></s>${tile({ c: s.d.c, n: P.d }, 'new')}` : ''}</div></div>`;
-    return panel(`<div class="dr-top"><div class="dr-w"><span class="dr-n">${over ? '' : my ? '내 차례' : s.cur ? `${nm(s.cur)} 차례` : ''}</span></div>${over ? '' : secs(s)}</div><div class="dv">${rows}</div>${mine}<div class="dv-f">${foot}</div>`, `dv-panel${my ? ' my' : ''}`);
+    return panel(`<div class="dr-top"><div class="dr-w"><span class="dr-n">${over ? '' : my ? tr('내 차례', 'Your turn') : s.cur ? tr(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`) : ''}</span></div>${over ? '' : secs(s)}</div><div class="dv">${rows}</div>${mine}<div class="dv-f">${foot}</div>`, `dv-panel${my ? ' my' : ''}`);
   },
 };

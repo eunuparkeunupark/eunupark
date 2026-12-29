@@ -1,6 +1,7 @@
 // 철인 3종(js/games/iron.js) 화면: 옆에서 본 만화 코스를 캔버스 한 장에. 선수 머리 자리에 그 사람 캠(꺼져 있으면 프사·이름 첫 글자).
 // 캔버스 아래 남는 자리 전체가 버튼(.ir-pad): 누르면 점프 / 헤엄 / 스퍼트 연타. 캔버스·스페이스·↑ 도 같다.
 // 내 선수는 여기서 직접 계산(1/60초 걸음)하고 자리를 DataChannel 'irp' 로 1초에 12번, 남의 선수는 0.15초 늦춘 자리로 이어 그린다.
+import { L as tr } from './i18n.js';
 import { esc } from './util.js';
 import { sound } from './sound.js';
 import { makeHeads } from './heads.js';
@@ -38,7 +39,7 @@ for (const el of [pad, cvBox]) {
 }
 for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => release(e.pointerId));
 addEventListener('blur', () => { inp.hold.clear(); pad.classList.remove('on'); });
-const KEYS = ['Space', 'ArrowUp', 'KeyW'];
+const KEYS = [tr('스페이스', 'Space'), 'ArrowUp', 'KeyW'];
 addEventListener('keydown', (e) => { if (!KEYS.includes(e.code) || !mounted || over || !P || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) return; e.preventDefault(); if (!e.repeat) press(e.code); });
 addEventListener('keyup', (e) => release(e.code));
 
@@ -230,7 +231,7 @@ function hud(list, rt, now) {
   const r = Math.max(10, Math.min(17, H * 0.034));
   for (const o of list.slice().reverse()) { const x = at(o.x), c = COL[o.i % COL.length], q = o.u === A.me.uid ? r * 1.25 : r; circ(x, y, q + 2.5, c); g.save(); g.beginPath(); g.arc(x, y, q, 0, 7); g.clip(); g.drawImage(head(o.u, now), x - q, y - q, q * 2, q * 2); g.restore(); }
   const f = Math.max(17, Math.min(30, H * 0.06)); g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `800 ${f}px Inter,sans-serif`; g.lineWidth = f * 0.22; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; const T = fmt(P.R && P.R.done ? P.R.done : Math.max(0, rt * 1000)); g.strokeText(T, W - m, y); g.fillStyle = '#16181d'; g.fillText(T, W - m, y);
-  if (list.length > 1 && P.R) { const n = place(list) + 1, F = f * 1.9; g.textAlign = 'left'; g.font = `900 ${F}px Inter,"Asta Sans",sans-serif`; g.lineWidth = F * 0.16; const s = `${n}위`; g.strokeText(s, m, y + r + F * 0.85); g.fillStyle = n === 1 ? '#c00' : '#16181d'; g.fillText(s, m, y + r + F * 0.85); }
+  if (list.length > 1 && P.R) { const n = place(list) + 1, F = f * 1.9; g.textAlign = 'left'; g.font = `900 ${F}px Inter,"Asta Sans",sans-serif`; g.lineWidth = F * 0.16; const s = tr(`${n}위`, `#${n}`); g.strokeText(s, m, y + r + F * 0.85); g.fillStyle = n === 1 ? '#c00' : '#16181d'; g.fillText(s, m, y + r + F * 0.85); }
 }
 const place = (list) => { const me = list.find((o) => o.u === A.me.uid), f = pubS.fin; if (!me) return 0; const mine = P.R.done; return list.filter((o) => o !== me && (mine ? f[o.u] && f[o.u] < mine : f[o.u] || o.x > me.x)).length; };
 const fmt = (ms) => { const s = ms / 1000; return s < 60 ? s.toFixed(1) : `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
@@ -289,18 +290,18 @@ function frame() {
   hud(list.map((o) => ({ u: o.u, i: o.i, x: o.x })).sort((a, b) => (a.u === A.me.uid ? -1 : b.u === A.me.uid ? 1 : b.x - a.x)), rt, now);
   // 가운데 글자
   const F = Math.min(W * 0.16, H * 0.24);
-  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) { big(n, H * 0.45, F * 1.3, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); } else big('철인 3종', H * 0.42, F * 0.8); const c = `c${n}`; if (cnt !== c) { cnt = c; if (n <= 3) sound.tick(true, true); } }
-  else if (rt < 0.9) big('출발!', H * 0.42, F, '#fff', 1 + Math.max(0, 0.25 - rt));
-  else if (R && R.done) big(list.length > 1 ? `${place(list) + 1}위 골인!` : '골인!', H * 0.4, F * 0.8, '#ffd43b');
-  else if (P.segAt && now - P.segAt < 1500) { const q = (now - P.segAt) / 1000; g.globalAlpha = Math.min(1, (1.5 - q) * 3); big(R.seg === 3 ? '연타!!!' : `${SEG[R.seg]}!`, H * 0.38, F * (R.seg === 3 ? 1.05 : 0.8), R.seg === 3 ? '#ffd43b' : '#fff', 1 + Math.max(0, 0.3 - q)); g.globalAlpha = 1; }
+  if (rt < 0) { const n = Math.ceil(-rt); if (n <= 3) { big(n, H * 0.45, F * 1.3, '#ffd43b', 1 + 0.35 * (-rt - n + 1)); } else big(tr('철인 3종', 'Triathlon'), H * 0.42, F * 0.8); const c = `c${n}`; if (cnt !== c) { cnt = c; if (n <= 3) sound.tick(true, true); } }
+  else if (rt < 0.9) big(tr('출발!', 'Go!'), H * 0.42, F, '#fff', 1 + Math.max(0, 0.25 - rt));
+  else if (R && R.done) big(list.length > 1 ? tr(`${place(list) + 1}위 골인!`, `Finished #${place(list) + 1}!`) : tr('골인!', 'Finished!'), H * 0.4, F * 0.8, '#ffd43b');
+  else if (P.segAt && now - P.segAt < 1500) { const q = (now - P.segAt) / 1000; g.globalAlpha = Math.min(1, (1.5 - q) * 3); big(R.seg === 3 ? tr('연타!!!', 'Mash!!!') : `${SEG[R.seg]}!`, H * 0.38, F * (R.seg === 3 ? 1.05 : 0.8), R.seg === 3 ? '#ffd43b' : '#fff', 1 + Math.max(0, 0.3 - q)); g.globalAlpha = 1; }
   paintPad(rt);
 }
 let padK = '';
 function paintPad(rt) {
   const R = P.R, s = !R ? 'w' : R.done ? 'd' : `${R.seg}`, k = s + (rt < 0);
   if (k === padK) return; padK = k; pad.dataset.s = s;
-  padT.textContent = !R ? '구경 중' : R.done ? '골인!' : ['점프', '헤엄', '점프', '연타!'][R.seg];
-  padS.textContent = !R || R.done ? '' : rt < 0 ? '여기를 누르면 뛰어올라요 · 공중에서 한 번 더' : ['공중에서 한 번 더 누르면 2단 점프', '누를 때마다 위로, 놓으면 가라앉아요', '바위와 구덩이를 뛰어넘어요', '빨리 누를수록 빨라져요'][R.seg];
+  padT.textContent = !R ? tr('구경 중', 'Watching') : R.done ? tr('골인!', 'Finished!') : [tr('점프', 'Jump'), tr('헤엄', 'Swim'), tr('점프', 'Jump'), tr('연타!', 'Mash!')][R.seg];
+  padS.textContent = !R || R.done ? '' : rt < 0 ? tr('여기를 누르면 뛰어올라요 · 공중에서 한 번 더', 'Tap here to jump · tap again in the air') : [tr('공중에서 한 번 더 누르면 2단 점프', 'Tap again in the air to double jump'), tr('누를 때마다 위로, 놓으면 가라앉아요', 'Tap to rise, let go to sink'), tr('바위와 구덩이를 뛰어넘어요', 'Jump over rocks and pits'), tr('빨리 누를수록 빨라져요', 'The faster you tap, the faster you go')][R.seg];
 }
 // 캔버스 높이: 무대에 남는 높이에서 누르는 자리(아래)를 남기고
 function fit() {

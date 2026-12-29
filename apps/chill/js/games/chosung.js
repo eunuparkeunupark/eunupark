@@ -2,6 +2,7 @@
 // 맞히면 먼저 맞힌 순서대로 10·6·4점, 그다음은 2점. 10초·17초에 글자를 하나씩 보여 준다(3글자 이상이면 둘째도).
 // 모두 맞히거나 시간이 다 되면 정답 공개(3초) → 다음 문제. 틀린 답은 칸 아래 말풍선, 맞힌 사람은 초록 '정답!'.
 // 제시어는 라이어게임 주제 전부. 화면은 HTML(view), 입력은 app.js 공용 폼(data-a="guess").
+import { L, B } from '../i18n.js';
 import { LIAR_TOPICS } from './liar-words.js';
 import { fresh } from '../drawui.js';
 const T = { q: 25000, reveal: 3000, bubble: 4000, hint1: 10000, hint2: 17000 };
@@ -33,7 +34,7 @@ function reveal(S, ctx) { go(S, 'reveal', ctx, T.reveal); }
 function finish(S) {
   S.ph = 'end';
   const top = Math.max(0, ...S.order.map((u) => S.scores[u] || 0));
-  S.over = top > 0 ? { win: S.order.filter((u) => (S.scores[u] || 0) === top) } : { text: 'No one scored' };
+  S.over = top > 0 ? { win: S.order.filter((u) => (S.scores[u] || 0) === top) } : { text: B('아무도 점수를 얻지 못했어요', 'No one scored') };
 }
 // 보여 줄 문제: 초성 + 시간이 지나면 힌트 글자
 function shown(S, now) {
@@ -44,8 +45,8 @@ function shown(S, now) {
 }
 
 export default {
-  key: 'chosung', title: '초성퀴즈', min: 2, max: 10,
-  rules: '주제와 초성을 보고 단어를 먼저 맞혀요. 빨리 맞힐수록 점수가 커요.',
+  key: 'chosung', title: L('초성퀴즈', 'Initials Quiz'), min: 2, max: 10,
+  rules: L('주제와 초성을 보고 단어를 먼저 맞혀요. 빨리 맞힐수록 점수가 커요.', 'Guess the word from its topic and first consonants. Faster guesses score more.'),
   init(S, players, ctx) {
     Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, n: 0, used: [], scores: {}, seq: 0, gone: [], tps: null, total: ROUNDS });
     const mine = ctx.pack && long({ name: ctx.pack.name, words: ctx.pack.items }); // 내 팩(packs.js): 한 글자 단어는 뺌
@@ -102,24 +103,24 @@ export default {
       chat: (S.chat || []).map((c) => ({ u: c.u, t: c.t, k: `${S.round}:${c.k}` })),
     };
   },
-  status(s) { return s.ph === 'q' ? '초성을 보고 단어를 맞혀 주세요' : s.ph === 'reveal' ? '정답 공개' : ''; },
+  status(s) { return s.ph === 'q' ? L('초성을 보고 단어를 맞혀 주세요', 'Guess the word from its consonants') : s.ph === 'reveal' ? L('정답 공개', 'The answer') : ''; },
   badge(s, u) { return String(s.scores[u] || 0); },
   under(s, u) {
-    if (s.ph === 'q' && s.got.includes(u)) return '<span class="dr-ok">정답!</span>';
+    if (s.ph === 'q' && s.got.includes(u)) return L('<span class="dr-ok">정답!</span>', '<span class="dr-ok">Correct!</span>');
     const c = [...s.chat].reverse().find((x) => x.u === u && fresh(x.k, T.bubble));
     return c ? `<span class="dr-say">${esc(c.t)}</span>` : '';
   },
   view(s, priv, me, nm, ui, over) {
     if (over || s.ph === 'end') {
       const rank = s.order.slice().sort((a, b) => (s.scores[b] || 0) - (s.scores[a] || 0)), best = s.scores[rank[0]] || 0;
-      return `<div class="g-panel cs-panel"><div class="dr-top"><div class="dr-w"><b>최종 점수</b></div></div><div class="dr-card dr-rank cs-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div></div>`;
+      return `<div class="g-panel cs-panel"><div class="dr-top"><div class="dr-w"><b>${L('최종 점수', 'Final score')}</b></div></div><div class="dr-card dr-rank cs-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div></div>`;
     }
     const got = s.got.includes(me), rev = s.ph === 'reveal';
     const letters = [...(rev ? s.word : s.q)].map((c) => (c === ' ' ? '<i class="sp"></i>' : `<i class="${/[ㄱ-ㅎ]/.test(c) ? '' : 'open'}">${esc(c)}</i>`)).join('');
     const foot = rev
-      ? `<div class="cs-who">${s.got.length ? s.got.map(nm).join(', ') : '아무도 못 맞혔어요'}</div>`
-      : `<form class="dr-form" data-a="guess"><input class="dr-in" name="cs" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" autofocus ${got ? 'disabled placeholder="정답! 다른 사람을 기다려요"' : 'placeholder="정답 입력"'}><button class="dr-go" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button></form>`;
+      ? `<div class="cs-who">${s.got.length ? s.got.map(nm).join(', ') : L('아무도 못 맞혔어요', 'No one got it')}</div>`
+      : `<form class="dr-form" data-a="guess"><input class="dr-in" name="cs" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" autofocus ${got ? L('disabled placeholder="정답! 다른 사람을 기다려요"', 'disabled placeholder="Correct! Waiting for the others"') : L('placeholder="정답 입력"', 'placeholder="Type your guess"')}><button class="dr-go" aria-label="${L('보내기', 'Send')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg></button></form>`;
     return `<div class="g-panel cs-panel"><div class="dr-top"><div class="dr-w"><span class="dr-n">${s.n}/${s.total}</span></div><b class="dr-sec">${rev ? '' : `<span data-until="${s.until}"></span>`}</b></div>
-      <div class="cs-q${rev ? ' rev' : ''}"><span class="cs-tp">${esc(s.topic || '')}</span><b class="cs-l">${letters}</b>${rev ? '<span class="cs-tp">정답</span>' : ''}</div>${foot}</div>`;
+      <div class="cs-q${rev ? ' rev' : ''}"><span class="cs-tp">${esc(s.topic || '')}</span><b class="cs-l">${letters}</b>${rev ? L('<span class="cs-tp">정답</span>', '<span class="cs-tp">Answer</span>') : ''}</div>${foot}</div>`;
   },
 };

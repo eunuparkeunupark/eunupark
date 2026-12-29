@@ -2,6 +2,7 @@
 // 방은 chill_rooms/{rid}(rid = 링크의 ?r=, 추측하기 어려운 랜덤): owner(방장)·name·locked + 요약 n·since·ts·hostName
 // (방장이 15초마다). 잠금 비밀번호는 secret/pin(방장만 읽음), 들어오려는 사람이 친 비밀번호는 keys/{uid}(규칙이 맞을 때만 받음).
 // 통화 참가 표시 call/{uid}·WebRTC 신호 call_signals. 대화·게임·사진은 P2P(DataChannel)로만 오가고 서버에 남지 않는다.
+import { L } from './i18n.js';
 import { cleanPeer } from '../wae/wae-peer.js';
 import { createSafety } from '../wae/wae-report.js';
 import { pairId } from './friends.js';
@@ -45,7 +46,7 @@ export function fireStore(F, db, me, idToken) {
       const t = idToken ? await idToken() : '';
       const r = await fetch('/api/pack', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || 'AI 를 쓸 수 없어요');
+      if (!r.ok) throw new Error(j.error || L('AI 를 쓸 수 없어요', "AI isn't available"));
       return j.items || [];
     },
     // 방 사진 배경: chill_rooms/{rid}/look/bg {img}

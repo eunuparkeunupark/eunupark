@@ -1,6 +1,7 @@
 // 배틀십(2명): 10×10 바다에 배 다섯 척(5·4·3·3·2칸)을 숨기고 번갈아 한 칸씩 쏜다. 맞히면 한 번 더, 먼저 모두 가라앉히면 승리.
 // 'place' 45초: 배가 아무렇게나 놓여 있고, 배를 누르면 잡힘 → 빈 칸을 누르면 옮김 → 잡은 배를 다시 누르면 돌림. 둘 다 준비하면 바로 시작.
 // 배 자리는 priv 로 그 사람에게만 보내고, 공개 상태에는 쏜 자리와 가라앉은 배만. 한 발 25초, 넘기면 아무 칸에나 쏜다.
+import { L as tr } from '../i18n.js';
 import { isBot, newId, go, any, secs } from './kit.js';
 export const N = 10, LEN = [5, 4, 3, 3, 2];
 const T = { place: 45000, fire: 25000 };
@@ -46,8 +47,8 @@ function board(sea, ships, last, tap, cls) {
 }
 const left = (down) => { const d = down.map((s) => s.n); return `<div class="sp-l">${LEN.map((n) => { const i = d.indexOf(n); if (i >= 0) d.splice(i, 1); return `<i class="${i >= 0 ? 'x' : ''}" style="--n:${n}"></i>`; }).join('')}</div>`; };
 export default {
-  key: 'ship', title: '배틀십', min: 2, max: 2,
-  rules: '바다에 배를 숨기고 번갈아 쏴요. 맞히면 한 번 더, 배 다섯 척을 먼저 가라앉히면 이겨요.',
+  key: 'ship', title: tr('배틀십', 'Sea Battle'), min: 2, max: 2,
+  rules: tr('바다에 배를 숨기고 번갈아 쏴요. 맞히면 한 번 더, 배 다섯 척을 먼저 가라앉히면 이겨요.', 'Hide your ships and take turns firing. Hit and you go again. Sink all five first to win.'),
   init(S, players, ctx) { Object.assign(S, { id: newId(), order: players, f: {}, sea: {}, sel: {}, ok: [], k: 0, act: null, cur: null }); for (const u of players) { S.f[u] = fleet(ctx); S.sea[u] = new Array(N * N).fill('.'); S.sel[u] = -1; } go(S, 'place', ctx, T.place); },
   input(S, uid, m, ctx) {
     if (S.over || !S.order.includes(uid)) return;
@@ -75,18 +76,18 @@ export default {
   leave(S, uid) { if (!S.over && S.order.includes(uid)) { S.ph = 'end'; S.over = { win: [foe(S, uid)] }; } },
   pub: (S, ctx) => ({ id: S.id, order: S.order, ph: S.ph, left: S.until - ctx.now(), cur: S.ph === 'fire' ? S.cur : null, ok: S.ok, sea: Object.fromEntries(S.order.map((u) => [u, S.sea[u].join('')])), down: Object.fromEntries(S.order.map((u) => [u, S.f[u].filter((s) => S.over || sunk(S, u, s)).map((s) => ({ ...s, k: S.f[u].indexOf(s), d: sunk(S, u, s) ? 1 : 0 }))])), act: S.act }),
   priv: (S, u) => (S.f[u] ? { f: S.f[u], sel: S.sel[u] } : null),
-  status: () => '', isBot, badge: (s, u) => (s.ph === 'place' ? (s.ok.includes(u) ? '준비' : '') : s.down[u] ? `${5 - s.down[u].filter((x) => x.d).length}척` : ''),
+  status: () => '', isBot, badge: (s, u) => (s.ph === 'place' ? (s.ok.includes(u) ? tr('준비', 'Ready') : '') : s.down[u] ? tr(`${5 - s.down[u].filter((x) => x.d).length}척`, `${5 - s.down[u].filter((x) => x.d).length} left`) : ''),
   view(s, priv, me, nm, ui, over) {
     const seat = s.order.includes(me), my = !over && s.cur === me, a = s.act, f = (priv && priv.f) || [];
     if (s.ph === 'place') {
       const ready = s.ok.includes(me);
-      return `<div class="g-panel sp-panel place"><div class="sp-main"><div class="dr-top"><div class="dr-w"><b>${seat ? '배를 숨기세요' : '배를 숨기는 중'}</b></div>${secs(s)}</div>${seat ? board(null, f.map((x, k) => boat(x, k, priv.sel === k ? 'sel' : '')).join(''), -1, ready ? '' : 'cell', 'big') : ''}</div>
-        <div class="sp-side">${!seat ? '' : ready ? '<span class="pt-k">상대를 기다려요</span>' : `<span class="pt-k">${priv && priv.sel >= 0 ? '빈 칸을 누르면 옮기고, 배를 다시 누르면 돌려요' : '배를 누르면 옮길 수 있어요'}</span><button class="pt-btn gray" data-a="mix">섞기</button><button class="pt-btn" data-a="ok">준비</button>`}</div></div>`;
+      return `<div class="g-panel sp-panel place"><div class="sp-main"><div class="dr-top"><div class="dr-w"><b>${seat ? tr('배를 숨기세요', 'Hide your ships') : tr('배를 숨기는 중', 'Hiding ships')}</b></div>${secs(s)}</div>${seat ? board(null, f.map((x, k) => boat(x, k, priv.sel === k ? 'sel' : '')).join(''), -1, ready ? '' : 'cell', 'big') : ''}</div>
+        <div class="sp-side">${!seat ? '' : ready ? tr('<span class="pt-k">상대를 기다려요</span>', '<span class="pt-k">Waiting for your rival</span>') : `<span class="pt-k">${priv && priv.sel >= 0 ? tr('빈 칸을 누르면 옮기고, 배를 다시 누르면 돌려요', 'Tap a square to move it, tap the ship again to turn it') : tr('배를 누르면 옮길 수 있어요', 'Tap a ship to move it')}</span><button class="pt-btn gray" data-a="mix">${tr('섞기', 'Shuffle')}</button><button class="pt-btn" data-a="ok">${tr('준비', 'Ready')}</button>`}</div></div>`;
     }
     const [p, q] = seat ? [s.order.find((u) => u !== me), me] : s.order, at = (u) => (a && a.t === u ? a.i : -1);
     const fl = (u) => (u === me && !over ? f.map((x, k) => boat(x, k, '')) : s.down[u].map((x) => boat(x, x.k, x.d ? 'down' : ''))).join('');
-    const say = a ? (a.r === 'sunk' ? '격침!' : a.r === 'hit' ? '명중!' : '빗나감') : '';
-    return `<div class="g-panel sp-panel${my ? ' my' : ''}"><div class="sp-main"><div class="dr-top"><div class="dr-w"><b>${seat ? `${nm(p)}의 바다` : nm(p)}</b></div>${over ? '' : secs(s)}</div>${board(s.sea[p], fl(p), at(p), my ? 'fire' : '', 'big')}</div>
-      <div class="sp-side"><div class="sp-t"><span class="pt-k">${over ? '' : my ? '쏠 칸을 누르세요' : `${nm(s.cur)} 차례`}</span><b class="${a ? a.r : ''}">${say}</b>${left(s.down[p].filter((x) => x.d))}</div>${board(s.sea[q], fl(q), at(q), '', 'sm')}</div></div>`;
+    const say = a ? (a.r === 'sunk' ? tr('격침!', 'Sunk!') : a.r === 'hit' ? tr('명중!', 'Hit!') : tr('빗나감', 'Miss')) : '';
+    return `<div class="g-panel sp-panel${my ? ' my' : ''}"><div class="sp-main"><div class="dr-top"><div class="dr-w"><b>${seat ? tr(`${nm(p)}의 바다`, `${nm(p)}'s sea`) : nm(p)}</b></div>${over ? '' : secs(s)}</div>${board(s.sea[p], fl(p), at(p), my ? 'fire' : '', 'big')}</div>
+      <div class="sp-side"><div class="sp-t"><span class="pt-k">${over ? '' : my ? tr('쏠 칸을 누르세요', 'Tap a square to fire') : tr(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`)}</span><b class="${a ? a.r : ''}">${say}</b>${left(s.down[p].filter((x) => x.d))}</div>${board(s.sea[q], fl(q), at(q), '', 'sm')}</div></div>`;
   },
 };

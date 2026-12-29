@@ -1,7 +1,8 @@
 // 더빙 게임의 만화 장면(직접 쓰고 그린 것, 파일 없음). 화면은 960×540 좌표에 draw(g, t, st) 로 그린다.
 // st = { i 지금 대사 번호, k 그 대사 안 0~1, m(who) 입 벌림 0~1 }. 대사 하나 = { w 인물 번호, d 초, t 글 }.
 const T2 = Math.PI * 2;
-const L = (w, d, t) => ({ w, d, t });
+import { L } from './i18n.js';
+const ln = (w, d, t) => ({ w, d, t });
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (v) => { v = cl(v); return v * v * (3 - 2 * v); };
 const R = (n) => { const q = Math.sin(n * 91.7) * 43758.5453; return q - Math.floor(q); };
 let g = null, T = 0; // 지금 그리는 화면(한 번에 하나만 그린다)
@@ -68,8 +69,8 @@ const speed = (c = '#fff') => { for (let i = 0; i < 30; i++) { const a = (i / 30
 
 // ── 1. 막장 드라마 ──
 const drama = {
-  id: 'drama', name: '돈봉투 드라마', cast: ['사모님', '민지', '준호'], pitch: [235, 290, 150], bgm: 'sad',
-  lines: [L(0, 3.4, '이 돈 받고, 우리 아들이랑 헤어져!'), L(1, 3.2, '어머님… 저 그런 사람 아니에요!'), L(0, 3.6, '부족해? 그럼 떡볶이 쿠폰도 얹어 줄게.'), L(1, 2.4, '…몇 장인데요?'), L(2, 3, '엄마! 지금 뭐 하시는 거예요!'), L(0, 4, '준호야, 사실 넌… 시장에서 주워 왔다.'), L(2, 3.6, '뭐라고요?! 그럼 제 진짜 엄마는요?'), L(1, 3.4, '오빠… 사실 그게… 나야.'), L(0, 3, '물! 누가 물 좀 가져와!')],
+  id: 'drama', name: L('돈봉투 드라마', 'The Envelope'), cast: L(['사모님', '민지', '준호'], ['Mrs. Kim', 'Minji', 'Junho']), pitch: [235, 290, 150], bgm: 'sad',
+  lines: [ln(0, 3.4, L('이 돈 받고, 우리 아들이랑 헤어져!', 'Take this money and leave my son!')), ln(1, 3.2, L('어머님… 저 그런 사람 아니에요!', 'Ma\'am… I\'m not that kind of person!')), ln(0, 3.6, L('부족해? 그럼 떡볶이 쿠폰도 얹어 줄게.', 'Not enough? I\'ll add some sushi coupons.')), ln(1, 2.4, L('…몇 장인데요?', '…How many?')), ln(2, 3, L('엄마! 지금 뭐 하시는 거예요!', 'Mom! What are you doing?!')), ln(0, 4, L('준호야, 사실 넌… 시장에서 주워 왔다.', 'Junho, the truth is… we found you at a market.')), ln(2, 3.6, L('뭐라고요?! 그럼 제 진짜 엄마는요?', 'What?! Then who is my real mother?')), ln(1, 3.4, L('오빠… 사실 그게… 나야.', 'Honey… actually… it\'s me.')), ln(0, 3, L('물! 누가 물 좀 가져와!', 'Water! Somebody get me water!'))],
   sfx: [[13, 'boom'], [20, 'boom'], [26.3, 'boom']],
   draw(t, st) {
     const i = st.i, late = i >= 4;
@@ -83,7 +84,7 @@ const drama = {
     man(700, 330, 1, st.m(1), { hs: 'long', hair: '#3a2417', top: '#f3a6b8', mood: i === 1 ? 'sad' : i === 3 ? 'smug' : i === 7 ? 'sad' : i < 3 ? 'sad' : 'shock', look: -1, n: 2 });
     box(-200, 440, 1400, 300, 0, '#5a3524'); box(60, 420, 840, 40, 16, '#7a4a30'); box(150, 398, 60, 30, 8, '#fff'); box(790, 392, 38, 36, 6, 'rgba(200,235,255,.7)');
     const k = i === 0 ? ease(st.k * 3) : 1, ex = 380 + k * 120; if (i < 4) { arm(230, 400, 300, 440, ex - 70, 408, 30, '#7b2d8b'); g.save(); g.translate(ex, 402); g.rotate(-0.08); box(-62, -26, 124, 52, 5, '#fff7e6'); pol([-62, -24, 0, 12, 62, -24], '#eadcc0'); for (let n = 0; n < 3; n++) box(-46 + n * 5, -40 - n * 5, 84, 22, 2, n % 2 ? '#8fcf9b' : '#7bbf88'); g.restore(); }
-    if (i === 2 || i === 3) { const q = i === 2 ? ease((st.k - 0.35) * 5) : 1; for (let n = 0; n < 2; n++) at(500 + n * 62, 400 - (1 - q) * 200, 0.9, n * 0.12 - 0.2, () => { box(-30, -16, 60, 32, 5, '#ff6b4a'); word('떡볶이', 0, 1, 15, '#fff'); }); }
+    if (i === 2 || i === 3) { const q = i === 2 ? ease((st.k - 0.35) * 5) : 1; for (let n = 0; n < 2; n++) at(500 + n * 62, 400 - (1 - q) * 200, 0.9, n * 0.12 - 0.2, () => { box(-30, -16, 60, 32, 5, '#ff6b4a'); word(L('떡볶이', 'SUSHI'), 0, 1, 15, '#fff'); }); }
     if (i === 8) { for (let n = 0; n < 26; n++) { const q = (st.k * 1.6 + R(n) * 0.5) % 1; ell(300 + q * 420 + R(n + 5) * 40, 250 - Math.sin(q * 3) * 130 + R(n + 9) * 90, 7, 10, 'rgba(150,215,255,.9)'); } }
     g.setTransform(...st.base); if ((i === 5 || i === 7) && st.k > 0.62) { g.globalAlpha = 0.5; speed('#1a0d12'); g.globalAlpha = 1; }
   },
@@ -93,8 +94,8 @@ const drama = {
 function robot(x, y, s, m, o = {}) { at(x, y, s, Math.sin(T * 3) * 0.02, () => { box(-90, 20, 180, 220, 30, '#aeb9c4'); box(-54, 56, 108, 60, 12, '#5b6875'); for (let k = 0; k < 3; k++) cir(-30 + k * 30, 86, 9, (T * 3 + k) % 3 < 1 ? '#ff6b6b' : ['#ffd43b', '#69db7c', '#4dabf7'][k]); box(-18, -10, 36, 34, 6, '#7d8994'); box(-92, -150, 184, 146, 40, '#cfd8df'); box(-74, -128, 148, 96, 28, '#22303c'); for (const q of [-1, 1]) { o.mood === 'happy' ? curve(q * 34 - 14, -78, q * 34, -104, q * 34 + 14, -78, 8, '#7ff0ff') : ell(q * 34, -86, 13, 15 * blink(5), '#7ff0ff'); cir(q * 98, -78, 16, '#8b98a5'); } for (let k = 0; k < 7; k++) { const h = 4 + m * 22 * Math.abs(Math.sin(T * 20 + k * 1.3)); box(-36 + k * 11, -48 - h / 2, 7, h, 3, '#7ff0ff'); } line([0, -150, 0, -182], 7, '#8b98a5'); cir(0, -190, 12, Math.sin(T * 8) > 0 ? '#ff5252' : '#a33'); }); }
 function alien(x, y, s, m, o = {}) { at(x, y, s, 0, () => { for (const q of [-1, 1]) { curve(q * 40, -120, q * 70, -190, q * (86 + Math.sin(T * 4) * 8), -196, 9, '#5cb85c'); cir(q * (86 + Math.sin(T * 4) * 8), -200, 15, '#c6f68d'); } ell(0, 80, 80, 110, '#3f9142'); ell(0, -50, 112, 96, '#6fcf5b'); cir(-60, -100, 10, '#58b548'); cir(78, -30, 13, '#58b548'); for (const [ex, ey, r] of [[-52, -62, 24], [0, -84, 30], [52, -62, 24]]) { cir(ex, ey, r, '#fff'); ell(ex + Math.sin(T) * 5, ey + 3, r * 0.45, r * 0.5 * blink(1), '#222'); } if (o.mood === 'sad') for (const q of [-1, 1]) line([q * 20, -122, q * 74, -100], 8, '#3f9142'); mouth(0, 0, 44, m, o); }); }
 const space = {
-  id: 'space', name: '우주선 비상 사태', cast: ['선장', '로봇', '외계인'], pitch: [125, 330, 95], bgm: 'space',
-  lines: [L(1, 3.4, '선장님, 큰일입니다! 운석이 날아옵니다!'), L(0, 3.2, '침착해! 당장 핸들을 왼쪽으로 꺾어!'), L(1, 3.2, '핸들은 아까 선장님이 드셨습니다.'), L(0, 3.2, '그게 초콜릿이 아니었단 말이야?!'), L(2, 3.8, '지구인들아, 항복해라! 너희는 포위됐다!'), L(0, 2.8, '원하는 게 뭐냐! 말만 해라!'), L(2, 3.2, '와이파이 비밀번호 좀 알려 줘라.'), L(1, 3, '저희도 옆 별 거 훔쳐 쓰는데요.'), L(2, 3.4, '…그럼 치킨이라도 같이 먹을래?')],
+  id: 'space', name: L('우주선 비상 사태', 'Spaceship Emergency'), cast: L(['선장', '로봇', '외계인'], ['Captain', 'Robot', 'Alien']), pitch: [125, 330, 95], bgm: 'space',
+  lines: [ln(1, 3.4, L('선장님, 큰일입니다! 운석이 날아옵니다!', 'Captain, trouble! A meteor is coming!')), ln(0, 3.2, L('침착해! 당장 핸들을 왼쪽으로 꺾어!', 'Stay calm! Turn the wheel left, now!')), ln(1, 3.2, L('핸들은 아까 선장님이 드셨습니다.', 'You ate the wheel earlier, sir.')), ln(0, 3.2, L('그게 초콜릿이 아니었단 말이야?!', 'You mean that wasn\'t chocolate?!')), ln(2, 3.8, L('지구인들아, 항복해라! 너희는 포위됐다!', 'Earthlings, surrender! You are surrounded!')), ln(0, 2.8, L('원하는 게 뭐냐! 말만 해라!', 'What do you want? Just say it!')), ln(2, 3.2, L('와이파이 비밀번호 좀 알려 줘라.', 'Give us your Wi-Fi password.')), ln(1, 3, L('저희도 옆 별 거 훔쳐 쓰는데요.', 'We steal ours from the next star.')), ln(2, 3.4, L('…그럼 치킨이라도 같이 먹을래?', '…Then want to share some chicken?'))],
   sfx: [[0.2, 'alarm'], [13, 'boom']],
   draw(t, st) {
     const i = st.i, red = i < 4 ? 0.5 + Math.sin(T * 7) * 0.5 : 0;
@@ -103,7 +104,7 @@ const space = {
     box(130, -10, 700, 330, 60, '#0a0f20'); g.save(); g.beginPath(); g.roundRect(142, 2, 676, 306, 50); g.clip();
     g.fillStyle = grad(0, 310, '#0b1030', '#2a1550'); g.fillRect(140, 0, 700, 320); for (let n = 0; n < 70; n++) { const x = 140 + ((R(n) * 700 - T * (20 + R(n + 1) * 80)) % 700 + 700) % 700; cir(x, R(n + 2) * 310, 1 + R(n + 3) * 2, '#fff'); }
     if (i < 4) for (let n = 0; n < 5; n++) { const q = (T * 0.35 + R(n)) % 1, r = 8 + q * q * 66, x = 480 + (R(n + 4) - 0.5) * 900 * q, y = 150 + (R(n + 6) - 0.5) * 420 * q; cir(x + r * 0.3, y - r * 0.4, r * 1.2, 'rgba(255,140,60,.35)'); cir(x, y, r, '#8a6a55'); cir(x - r * 0.3, y - r * 0.2, r * 0.25, '#6b5040'); cir(x + r * 0.35, y + r * 0.3, r * 0.2, '#6b5040'); }
-    else { g.fillStyle = 'rgba(120,255,170,.12)'; g.fillRect(140, 0, 700, 320); alien(480, 210, 0.95, st.m(2), { mood: i === 8 ? 'sad' : i >= 6 ? '' : 'angry' }); for (let y = 0; y < 320; y += 6) { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(140, y, 700, 2); } if (i === 8) { cir(452, 236, 18, '#d9822b'); cir(482, 230, 21, '#c9721b'); cir(512, 238, 17, '#d9822b'); box(425, 240, 110, 66, 12, '#fff'); word('치킨', 480, 276, 32, '#e8590c'); } }
+    else { g.fillStyle = 'rgba(120,255,170,.12)'; g.fillRect(140, 0, 700, 320); alien(480, 210, 0.95, st.m(2), { mood: i === 8 ? 'sad' : i >= 6 ? '' : 'angry' }); for (let y = 0; y < 320; y += 6) { g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(140, y, 700, 2); } if (i === 8) { cir(452, 236, 18, '#d9822b'); cir(482, 230, 21, '#c9721b'); cir(512, 238, 17, '#d9822b'); box(425, 240, 110, 66, 12, '#fff'); word(L('치킨', 'CHICKEN'), 480, 276, 32, '#e8590c'); } }
     g.restore(); g.strokeStyle = '#55657d'; g.lineWidth = 16; g.beginPath(); g.roundRect(134, -6, 692, 322, 56); g.stroke();
     man(300, 360, 1, st.m(0), { hs: 'short', hair: '#7a4b21', top: '#e8590c', top2: '#ffd8a8', mood: i === 3 ? 'shock' : i === 1 || i === 5 ? 'angry' : i === 2 ? 'smug' : '', look: 1, n: 1, body: () => { box(-64, 74, 52, 34, 6, '#fff'); word('EP', -38, 92, 22, '#e8590c'); box(-126, 40, 38, 14, 7, '#ffd43b'); box(88, 40, 38, 14, 7, '#ffd43b'); } });
     robot(665, 350, 0.95, st.m(1), { mood: i === 7 ? 'happy' : '' });
@@ -117,8 +118,8 @@ const space = {
 function lion(x, y, s, m, o) { at(x, y, s, 0, () => { ell(120, 90, 150, 78, '#e0a448'); for (const lx of [40, 90, 180, 230]) box(lx, 120 + Math.sin(T * (o.walk ? 7 : 0) + lx) * 6, 32, 110, 14, '#d5963a'); curve(262, 70, 330, 30 + Math.sin(T * 3) * 20, 322, -20, 14, '#d5963a'); cir(322, -26, 20, '#7a3f1a'); for (let k = 0; k < 16; k++) { const a = (k / 16) * T2; ell(Math.cos(a) * 84, Math.sin(a) * 84, 36, 26, k % 2 ? '#9a4f1f' : '#8a4218', a); } for (const q of [-1, 1]) { cir(q * 62, -62, 22, '#e0a448'); cir(q * 62, -62, 11, '#b9712c'); } cir(0, 0, 80, '#f0b85a'); ell(0, 34, 44, 32, '#fbe3b8'); eyes(30, -14, 10, { ...o, lid: '#f0b85a', brow: '#7a3f1a' }, 2); pol([-14, 14, 14, 14, 0, 30], '#5b2a18'); mouth(0, 44, 28, m, o); }); }
 function zebra(x, y, s, m, o) { at(x, y, s, 0, () => { ell(120, 60, 140, 66, '#fff'); g.save(); g.beginPath(); g.ellipse(120, 60, 140, 66, 0, 0, T2); g.clip(); for (let k = 0; k < 9; k++) line([10 + k * 30, -20, -6 + k * 30, 140], 11, '#23232a'); g.restore(); for (const lx of [30, 70, 180, 220]) { box(lx, 96, 22, 120, 9, '#fff'); for (let k = 0; k < 3; k++) box(lx, 118 + k * 24, 22, 9, 3, '#23232a'); box(lx - 2, 204, 26, 16, 6, '#23232a'); } pol([-34, -30, 30, -60, 100, 40, 30, 92], '#fff'); for (let k = 0; k < 4; k++) line([-4 + k * 22, -40 + k * 22, 8 + k * 18, 24 + k * 12], 9, '#23232a'); at(-30, -80, 1, (o.eat ? 0.5 : 0) + Math.sin(T * 8) * m * 0.04, () => { for (const q of [-1, 1]) ell(q * 36, -66, 14, 30, '#fff', q * 0.4); for (let k = 0; k < 5; k++) box(-10 + k * 5 - 8, -94 + Math.abs(k - 2) * 5, 12, 40, 5, '#23232a'); ell(0, 0, 56, 72, '#fff'); for (const q of [-1, 1]) for (let k = 0; k < 3; k++) line([q * 54, -30 + k * 20, q * 34, -22 + k * 18], 7, '#23232a'); ell(0, 48, 44, 34, '#4a4a55'); for (const q of [-1, 1]) cir(q * 14, 36, 5, '#23232a'); eyes(26, -8, 10, { ...o, lid: '#fff', brow: '#23232a' }, 4); mouth(0, 60, 24, m, o); }); }); }
 const nature = {
-  id: 'nature', name: '초원의 다큐멘터리', cast: ['해설', '사자', '얼룩말'], pitch: [115, 100, 250], bgm: 'nature',
-  lines: [L(0, 4, '드넓은 초원. 배고픈 사자 한 마리가 걸어갑니다.'), L(1, 3, '아… 다이어트 중인데 배고파 죽겠네.'), L(0, 3.4, '저 멀리, 얼룩말이 풀을 뜯고 있군요.'), L(2, 2.6, '거기 사자 씨, 다 보이거든요?'), L(1, 3.2, '저기 혹시… 한 입만 먹어도 될까요?'), L(2, 3.4, '저 사흘째 안 씻었는데 괜찮으시겠어요?'), L(1, 3.4, '으악, 냄새! 그냥 샐러드 먹을게요!'), L(0, 3.4, '오늘도 초원은 이렇게 평화롭습니다.')],
+  id: 'nature', name: L('초원의 다큐멘터리', 'Life on the Savanna'), cast: L(['해설', '사자', '얼룩말'], ['Narrator', 'Lion', 'Zebra']), pitch: [115, 100, 250], bgm: 'nature',
+  lines: [ln(0, 4, L('드넓은 초원. 배고픈 사자 한 마리가 걸어갑니다.', 'The wide savanna. A hungry lion walks alone.')), ln(1, 3, L('아… 다이어트 중인데 배고파 죽겠네.', 'Ugh… I\'m on a diet and I\'m starving.')), ln(0, 3.4, L('저 멀리, 얼룩말이 풀을 뜯고 있군요.', 'Far away, a zebra is eating grass.')), ln(2, 2.6, L('거기 사자 씨, 다 보이거든요?', 'Mr. Lion? I can see you.')), ln(1, 3.2, L('저기 혹시… 한 입만 먹어도 될까요?', 'Um, could I maybe… have one bite?')), ln(2, 3.4, L('저 사흘째 안 씻었는데 괜찮으시겠어요?', 'I haven\'t washed in three days. Is that okay?')), ln(1, 3.4, L('으악, 냄새! 그냥 샐러드 먹을게요!', 'Ew, the smell! I\'ll just have a salad!')), ln(0, 3.4, L('오늘도 초원은 이렇게 평화롭습니다.', 'And so, the savanna is peaceful once more.'))],
   sfx: [[19.6, 'boom']],
   draw(t, st) {
     const i = st.i, k = st.k;
@@ -140,8 +141,8 @@ const nature = {
 function dog(x, y, s, m, o) { at(x, y, s, Math.sin(T * 8) * (o.mood === 'happy' ? 0.04 : 0.005), () => { ell(0, 130, 84, 100, '#d99a56'); ell(0, 150, 46, 70, '#fbe6cb'); curve(76, 180, 140, 150 + Math.sin(T * 14) * 30, 136, 100 + Math.sin(T * 14) * 36, 20, '#d99a56'); for (const q of [-1, 1]) ell(q * 40, 222, 30, 18, '#fbe6cb'); ell(0, 0, 86, 78, '#e3a864'); for (const q of [-1, 1]) ell(q * 84, 2 + m * 6, 26, 56, '#a4622a', q * -0.25); ell(0, 30, 46, 36, '#fbe6cb'); eyes(32, -14, 11, { ...o, lid: '#e3a864', brow: '#8a4f20' }, 1); ell(0, 14, 15, 11, '#2a2020'); mouth(0, 42, 28, m, o); if (m < 0.06 && o.mood === 'happy') ell(0, 62, 12, 18, '#ef6b7b'); box(-56, 70, 112, 18, 9, '#e03131'); cir(0, 90, 11, '#ffd43b'); }); }
 function cat(x, y, s, m, o) { at(x, y, s, 0, () => { ell(20, 120, 110, 82, '#5b6270'); curve(110, 150, 190, 150, 180, 80 + Math.sin(T * 1.5) * 20, 20, '#5b6270'); for (const q of [-1, 1]) { pol([q * 76, -10, q * 70, -96, q * 18, -58], '#6b7383'); pol([q * 66, -24, q * 62, -76, q * 32, -54], '#f3a8b5'); } ell(0, 0, 82, 72, '#6b7383'); ell(0, 28, 36, 24, '#e9ecf1'); if (o.sleep) for (const q of [-1, 1]) curve(q * 32 - 15, -6, q * 32, 8, q * 32 + 15, -6, 6, '#1b1b1f'); else { eyes(32, -8, 12, { ...o, white: 0, lid: '#6b7383', brow: 0 }, 3); } pol([-8, 14, 8, 14, 0, 22], '#f3a8b5'); for (const q of [-1, 1]) for (const k of [-1, 1]) line([q * 40, 26 + k * 6, q * 96, 22 + k * 14], 3, '#e9ecf1'); mouth(0, 34, 20, m, o); }); }
 const pets = {
-  id: 'pets', name: '주인 없는 집', cast: ['강아지', '고양이', '금붕어'], pitch: [260, 190, 420], bgm: 'pets',
-  lines: [L(0, 3, '주인 나갔다! 파티 시작이다, 멍!'), L(1, 3.4, '시끄러워. 나 열여덟 시간밖에 못 잤거든?'), L(0, 3.4, '야, 냉장고에 소시지 있어! 네가 문 열어!'), L(1, 3.2, '내가 왜? 부탁할 땐 무릎부터 꿇어야지.'), L(2, 3, '저기요… 제 밥은 언제 줘요?'), L(0, 2.8, '헉! 발소리다! 주인 왔다!'), L(1, 3.2, '다들 자는 척해! 난 원래 자고 있었어!'), L(2, 3.4, '근데… 우리 지금 뭐 하고 있었죠?')],
+  id: 'pets', name: L('주인 없는 집', 'Home Alone Pets'), cast: L(['강아지', '고양이', '금붕어'], ['Dog', 'Cat', 'Goldfish']), pitch: [260, 190, 420], bgm: 'pets',
+  lines: [ln(0, 3, L('주인 나갔다! 파티 시작이다, 멍!', 'The human is gone! Party time, woof!')), ln(1, 3.4, L('시끄러워. 나 열여덟 시간밖에 못 잤거든?', 'Quiet. I\'ve only slept eighteen hours.')), ln(0, 3.4, L('야, 냉장고에 소시지 있어! 네가 문 열어!', 'Hey, there\'s sausage in the fridge! Open it!')), ln(1, 3.2, L('내가 왜? 부탁할 땐 무릎부터 꿇어야지.', 'Why should I? Get on your knees and beg.')), ln(2, 3, L('저기요… 제 밥은 언제 줘요?', 'Excuse me… when do I get fed?')), ln(0, 2.8, L('헉! 발소리다! 주인 왔다!', 'Gasp! Footsteps! The human\'s back!')), ln(1, 3.2, L('다들 자는 척해! 난 원래 자고 있었어!', 'Everyone act asleep! I was asleep already!')), ln(2, 3.4, L('근데… 우리 지금 뭐 하고 있었죠?', 'Wait… what were we doing just now?'))],
   sfx: [[16.2, 'knock']],
   draw(t, st) {
     const i = st.i, off = i >= 6;
@@ -161,8 +162,8 @@ const pets = {
 
 // ── 5. 무림 ──
 const mu = {
-  id: 'mu', name: '무림 고수와 짜장면', cast: ['검객', '도사', '배달원'], pitch: [160, 105, 270], bgm: 'mu',
-  lines: [L(0, 3.4, '드디어 찾았다! 전설의 고수, 백두 도사!'), L(1, 3.2, '허허, 애송이가 여기까지 왔구나.'), L(0, 3.2, '십 년을 갈고닦은 내 칼을 받아라!'), L(1, 3.2, '잠깐! …그 칼, 장난감 아니냐?'), L(0, 2.6, '어… 어떻게 알았지?!'), L(2, 2.8, '짜장면 시키신 분~!'), L(1, 3.2, '승부는 무슨. 일단 먹고 하자.'), L(0, 3, '군만두는… 서비스입니까?'), L(2, 3, '단무지밖에 안 왔는데요.')],
+  id: 'mu', name: L('무림 고수와 짜장면', 'The Master and the Noodles'), cast: L(['검객', '도사', '배달원'], ['Swordsman', 'Master', 'Delivery']), pitch: [160, 105, 270], bgm: 'mu',
+  lines: [ln(0, 3.4, L('드디어 찾았다! 전설의 고수, 백두 도사!', 'At last! The legendary Master Baekdu!')), ln(1, 3.2, L('허허, 애송이가 여기까지 왔구나.', 'Ho ho, the little one made it this far.')), ln(0, 3.2, L('십 년을 갈고닦은 내 칼을 받아라!', 'Taste the blade I sharpened for ten years!')), ln(1, 3.2, L('잠깐! …그 칼, 장난감 아니냐?', 'Wait! …Isn\'t that sword a toy?')), ln(0, 2.6, L('어… 어떻게 알았지?!', 'H-how did you know?!')), ln(2, 2.8, L('짜장면 시키신 분~!', 'Who ordered noodles?')), ln(1, 3.2, L('승부는 무슨. 일단 먹고 하자.', 'Forget the duel. Let\'s eat first.')), ln(0, 3, L('군만두는… 서비스입니까?', 'Are the dumplings… free?')), ln(2, 3, L('단무지밖에 안 왔는데요.', 'All they gave us was pickles.'))],
   sfx: [[7.2, 'slash'], [13, 'boom'], [15.6, 'bell']],
   draw(t, st) {
     const i = st.i;
@@ -172,7 +173,7 @@ const mu = {
     for (const x of [40, 905]) for (let n = 0; n < 3; n++) { const bx = x + n * 22; line([bx, 560, bx + 8, -100], 15, n % 2 ? '#5d8a45' : '#6f9e52'); for (let k = 0; k < 6; k++) { line([bx - 7, 460 - k * 92, bx + 10, 460 - k * 92], 4, '#48702f'); ell(bx + 30, 430 - k * 92, 30, 7, '#7fae5c', -0.4 + Math.sin(T * 1.5 + k) * 0.08); } }
     box(-200, 440, 1400, 300, 0, '#a98b5d'); ell(480, 446, 620, 26, '#bb9c6b');
     const food = i >= 6;
-    if (i >= 5) man(480, 340 + (1 - ease(i === 5 ? st.k * 6 : 1)) * 330, 0.82, st.m(2), { hs: 'cap', hair: '#222', top: '#e03131', mood: i === 8 ? 'smug' : 'happy', n: 4, body: () => { box(-40, 60, 80, 34, 6, '#fff'); word('배달', 0, 78, 24, '#e03131'); } });
+    if (i >= 5) man(480, 340 + (1 - ease(i === 5 ? st.k * 6 : 1)) * 330, 0.82, st.m(2), { hs: 'cap', hair: '#222', top: '#e03131', mood: i === 8 ? 'smug' : 'happy', n: 4, body: () => { box(-40, 60, 80, 34, 6, '#fff'); word(L('배달', 'FOOD'), 0, 78, 24, '#e03131'); } });
     man(690, 335, 1, st.m(1), { hs: 'sage', hair: '#eceff1', brow: '#cfd8dc', beard: 1, top: '#f8f9fa', top2: '#adb5bd', mood: i === 3 ? 'smug' : i >= 6 ? 'happy' : i === 5 ? 'shock' : '', look: -1, n: 2, body: () => line([-50, 130, 50, 130], 16, '#495057') });
     man(270, 335, 1, st.m(0), { hs: 'short', hair: '#1d1d22', top: '#23395b', top2: '#e03131', mood: i === 4 ? 'shock' : i >= 6 ? 'happy' : i < 3 ? 'angry' : '', look: 1, n: 1, body: () => { box(-84, -132 - 14, 168, 20, 6, '#c92a2a'); line([-80, -132, -140, -110 + Math.sin(T * 6) * 14], 12, '#c92a2a'); } });
     if (i < 5) { const sw = i === 2 ? -0.9 + ease(st.k * 2.4) * 1.7 : i === 0 ? -0.5 : i >= 3 ? 1.05 : -0.3; at(390, 400, 1, sw, () => { line([-60, 10, 0, 0], 34, '#23395b'); cir(6, 0, 18, '#f6cba6'); box(-2, -34, 16, 60, 5, '#3d2b1f'); box(-16, -44, 44, 12, 5, '#ffd43b'); if (i >= 3) { g.globalAlpha = 0.95; } pol([-6, -44, 18, -44, 14, -230, 6, -262, -2, -230], i >= 3 ? '#ff8fc7' : '#e9f1f7'); if (i >= 3) { g.globalAlpha = 1; for (let n = 0; n < 4; n++) star(6, -80 - n * 42, 9, '#fff'); } }); if (i === 2 && st.k > 0.2 && st.k < 0.62) { g.globalAlpha = 0.7; g.strokeStyle = '#fff'; g.lineWidth = 18; g.beginPath(); g.arc(390, 400, 230, -1.9, -0.4); g.stroke(); g.globalAlpha = 1; } }
@@ -184,8 +185,8 @@ function star(x, y, r, c) { g.fillStyle = c; g.beginPath(); for (let k = 0; k < 
 
 // ── 6. 뉴스 속보 ──
 const news = {
-  id: 'news', name: '뉴스 속보: 거대 고양이', cast: ['앵커', '기자', '고양이'], pitch: [140, 240, 70], bgm: 'news',
-  lines: [L(0, 4, '속보입니다! 서울에 거대한 고양이가 나타났습니다!'), L(1, 3.4, '네! 저는 지금 고양이 바로 앞에 나와 있습니다!'), L(0, 2.6, '기자님, 위험하지 않습니까?'), L(1, 3.6, '괜찮습니다! 생각보다 푹신푹신… 으아악!'), L(2, 3.8, '냐아앙… 간식 안 주면 남산 타워 부순다.'), L(0, 3.8, '시청자 여러분, 참치캔을 들고 나와 주십시오!'), L(1, 3.2, '성공입니다! 고양이가 골골거립니다!'), L(2, 2.8, '이 정도면… 오늘은 봐준다. 냥.'), L(0, 3.4, '이상, 목숨 걸고 전해 드린 뉴스였습니다.')],
+  id: 'news', name: L('뉴스 속보: 거대 고양이', 'Breaking News: Giant Cat'), cast: L(['앵커', '기자', '고양이'], ['Anchor', 'Reporter', 'Cat']), pitch: [140, 240, 70], bgm: 'news',
+  lines: [ln(0, 4, L('속보입니다! 서울에 거대한 고양이가 나타났습니다!', 'Breaking news! A giant cat has appeared in Seoul!')), ln(1, 3.4, L('네! 저는 지금 고양이 바로 앞에 나와 있습니다!', 'Yes! I am standing right in front of the cat!')), ln(0, 2.6, L('기자님, 위험하지 않습니까?', 'Isn\'t that dangerous?')), ln(1, 3.6, L('괜찮습니다! 생각보다 푹신푹신… 으아악!', 'I\'m fine! It\'s softer than I thou— aaah!')), ln(2, 3.8, L('냐아앙… 간식 안 주면 남산 타워 부순다.', 'Meow… Give me treats or I smash the tower.')), ln(0, 3.8, L('시청자 여러분, 참치캔을 들고 나와 주십시오!', 'Viewers, please come out with cans of tuna!')), ln(1, 3.2, L('성공입니다! 고양이가 골골거립니다!', 'It worked! The cat is purring!')), ln(2, 2.8, L('이 정도면… 오늘은 봐준다. 냥.', 'That\'ll do… I\'ll let you live today. Meow.')), ln(0, 3.4, L('이상, 목숨 걸고 전해 드린 뉴스였습니다.', 'That was the news, at the risk of our lives.'))],
   sfx: [[0.1, 'news'], [12.6, 'boom']],
   draw(t, st) {
     const i = st.i, studio = st.w === 0;
@@ -205,7 +206,7 @@ const news = {
       const fl = i === 3 ? ease((st.k - 0.62) * 4) : 0; if (i >= 4 && i < 6) { /* 날아간 뒤 */ } else { g.save(); g.translate(-fl * 500, -fl * 460); g.translate(260, 350); g.rotate(-fl * 7); man(0, 0, 0.86, st.m(1), { hs: 'long', hair: '#5a3822', top: '#1c7ed6', mood: i === 6 ? 'happy' : i === 3 ? (st.k > 0.55 ? 'shock' : 'happy') : 'shock', look: 1, n: 2 }); arm(70, 110, 84, 60, 40, 4, 26, '#1c7ed6'); box(32, -40, 18, 46, 6, '#222'); cir(41, -44, 17, '#444'); g.restore(); }
       if (i >= 6) for (let n = 0; n < 9; n++) { const x = 450 + n * 46; box(x, 424 - (n % 2) * 6, 40, 24, 5, '#ced4da'); box(x, 430 - (n % 2) * 6, 40, 12, 0, '#1c7ed6'); }
     }
-    g.setTransform(...st.base); box(30, 26, 86, 34, 5, '#c92a2a'); word(studio ? '속보' : 'LIVE', 73, 44, 20, '#fff');
+    g.setTransform(...st.base); box(30, 26, 86, 34, 5, '#c92a2a'); word(studio ? L('속보', 'NEWS') : 'LIVE', 73, 44, 20, '#fff');
   },
 };
 

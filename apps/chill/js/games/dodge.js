@@ -1,6 +1,7 @@
 // 폭탄 피하기(1~10명, 두 판): 내 캠 위로 떨어지는 폭탄·바위를 머리를 움직여 피한다. 세 번 맞으면 끝, 45초를 버티면 +10. 별을 받으면 +3.
 // 떨어지는 것은 판 번호로 정해져 모두에게 같고(items), 맞았는지는 각자 브라우저가 얼굴 자리로 판단해 'st' {h 맞은 수, s 별 수} 만 보낸다(js/dodgeui.js).
 // 점수 = 버틴 초 + 별×3 + 끝까지 버티면 10. 버틴 시간은 호스트 시계로 잰다.
+import { L } from '../i18n.js';
 import { live, go, setup, ready, camIn, add, finish, leave as gone, pub, view, isBot, has } from './camkit.js';
 const T = { show: 3600, go: 45000, judge: 900, reveal: 6000 };
 export const GO = T.go, LIFE = 3;
@@ -19,8 +20,8 @@ const pts = (S, u) => sec(S.ms[u] ?? 0) + (S.star[u] || 0) * 3 + (S.ms[u] >= T.g
 const down = (S, u) => S.ms[u] != null;
 function next(S, ctx) { if (S.n >= S.total) { finish(S); return; } S.n++; S.hit = {}; S.star = {}; S.ms = {}; for (const u of S.order) if (!has(S, u)) S.ms[u] = 0; go(S, 'show', ctx, T.show); }
 export default {
-  key: 'dodge', title: '폭탄 피하기', min: 1, max: 10,
-  rules: '머리를 움직여 떨어지는 폭탄과 바위를 피하세요. 세 번 맞으면 끝이에요.',
+  key: 'dodge', title: L('폭탄 피하기', 'Bomb Dodge'), min: 1, max: 10,
+  rules: L('머리를 움직여 떨어지는 폭탄과 바위를 피하세요. 세 번 맞으면 끝이에요.', "Move your head to dodge falling bombs and rocks. Three hits and you're out."),
   init(S, players, ctx) { setup(S, players, ctx, { total: 2, hit: {}, star: {}, ms: {} }); },
   input(S, uid, m, ctx) {
     if (S.over || camIn(S, uid, m) || m.a !== 'st' || m.r !== `${S.id}:${S.n}` || S.ph !== 'go' || down(S, uid)) return;

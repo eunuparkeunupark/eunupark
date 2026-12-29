@@ -4,6 +4,7 @@
 // 금속 테와 하트는 코드로 만든다(에비에이터 윤곽도 사용자가 준 모델에서).
 // 꼭짓점 = 위치 3 + 노멀 3 + 재질 1 + 보조 1. 재질: 0 앞테, 1 금속, 2 렌즈(보조 = 가운데 0 → 가장자리 1), 3 다리(귀 쪽으로 사라짐), 4 코 받침(투명 실리콘). 렌즈가 아니면 보조 = 구석 그늘 0~1.
 // 인덱스 차례: 테·금속 → 코 받침 → 렌즈 → 머리통(깊이만).
+import { L as tr } from './i18n.js';
 const CX = 3.45, CY = 2.15, ZF = 6.15; // 렌즈 가운데, 앞면 z
 const wrapZ = (x) => ZF - 0.022 * x * x - 0.0003 * x * x * x * x; // 얼굴을 살짝 감싸는 앞면
 const TILT = -0.1; // 아래가 얼굴 쪽으로 기운 각
@@ -35,27 +36,27 @@ const SHAPE = {
 const DARK = [[0.10, 0.092, 0.085], [0.018, 0.017, 0.017]], NO = [0.012, 0.012, 0.013];
 const BLACK = [0.006, 0.006, 0.007], TORT = [0.52, 0.2, 0.045], GOLD = [1.0, 0.63, 0.22], SILVER = [0.78, 0.78, 0.8];
 export const SHADES = [
-  { n: '블랙', shape: 'way', col: BLACK, pat: 0, lens: DARK, coat: NO },
-  { n: '호피', shape: 'tor', col: TORT, pat: 1, lens: [[0.24, 0.125, 0.06], [0.04, 0.018, 0.009]], coat: NO, plus: true },
-  { n: '슬림 오벌', shape: 'oval', col: BLACK, pat: 0, lens: [[0.05, 0.047, 0.05], [0.014, 0.013, 0.015]], coat: NO, plus: true },
-  { n: '레드 캣아이', shape: 'cat', col: [0.42, 0.004, 0.014], pat: 0, lens: [[0.14, 0.07, 0.07], [0.02, 0.012, 0.013]], coat: NO, plus: true },
-  { n: '핑크 하트', shape: 'heart', col: [0.78, 0.1, 0.27], pat: 0, lens: [[0.95, 0.42, 0.58], [0.7, 0.14, 0.3]], coat: [0.03, 0.016, 0.022], plus: true },
-  { n: '골드 에비에이터', shape: 'avi', col: GOLD, pat: 2, lens: [[0.34, 0.34, 0.2], [0.022, 0.034, 0.024]], coat: [0.014, 0.017, 0.02], plus: true },
-  { n: '블랙 캣아이', shape: 'cat', col: BLACK, pat: 0, lens: DARK, coat: NO, plus: true },
-  { n: '라운드', shape: 'round', col: BLACK, pat: 0, lens: [[0.12, 0.125, 0.11], [0.02, 0.023, 0.02]], coat: NO, plus: true },
-  { n: '투명 틴트', shape: 'way', col: [0.86, 0.84, 0.8], pat: 3, lens: [[0.62, 0.36, 0.17], [0.42, 0.2, 0.08]], coat: NO, plus: true },
-  { n: '블루 미러', shape: 'tor', col: BLACK, pat: 0, lens: [[0.04, 0.05, 0.07], [0.02, 0.025, 0.035]], coat: [0.05, 0.2, 0.5], plus: true },
+  { n: tr('블랙', 'Black'), shape: 'way', col: BLACK, pat: 0, lens: DARK, coat: NO },
+  { n: tr('호피', 'Leopard'), shape: 'tor', col: TORT, pat: 1, lens: [[0.24, 0.125, 0.06], [0.04, 0.018, 0.009]], coat: NO, plus: true },
+  { n: tr('슬림 오벌', 'Slim oval'), shape: 'oval', col: BLACK, pat: 0, lens: [[0.05, 0.047, 0.05], [0.014, 0.013, 0.015]], coat: NO, plus: true },
+  { n: tr('레드 캣아이', 'Red cat-eye'), shape: 'cat', col: [0.42, 0.004, 0.014], pat: 0, lens: [[0.14, 0.07, 0.07], [0.02, 0.012, 0.013]], coat: NO, plus: true },
+  { n: tr('핑크 하트', 'Pink heart'), shape: 'heart', col: [0.78, 0.1, 0.27], pat: 0, lens: [[0.95, 0.42, 0.58], [0.7, 0.14, 0.3]], coat: [0.03, 0.016, 0.022], plus: true },
+  { n: tr('골드 에비에이터', 'Gold aviator'), shape: 'avi', col: GOLD, pat: 2, lens: [[0.34, 0.34, 0.2], [0.022, 0.034, 0.024]], coat: [0.014, 0.017, 0.02], plus: true },
+  { n: tr('블랙 캣아이', 'Black cat-eye'), shape: 'cat', col: BLACK, pat: 0, lens: DARK, coat: NO, plus: true },
+  { n: tr('라운드', 'Round'), shape: 'round', col: BLACK, pat: 0, lens: [[0.12, 0.125, 0.11], [0.02, 0.023, 0.02]], coat: NO, plus: true },
+  { n: tr('투명 틴트', 'Clear tint'), shape: 'way', col: [0.86, 0.84, 0.8], pat: 3, lens: [[0.62, 0.36, 0.17], [0.42, 0.2, 0.08]], coat: NO, plus: true },
+  { n: tr('블루 미러', 'Blue mirror'), shape: 'tor', col: BLACK, pat: 0, lens: [[0.04, 0.05, 0.07], [0.02, 0.025, 0.035]], coat: [0.05, 0.2, 0.5], plus: true },
 ];
 const CLEAR = [[0.97, 0.98, 0.97], [0.97, 0.98, 0.97]], AR = [-0.03, -0.024, -0.026];
 export const GLASSES = [
-  { n: '블랙 뿔테', shape: 'tor', col: BLACK, pat: 0, lens: CLEAR, coat: AR },
-  { n: '호피 뿔테', shape: 'tor', col: TORT, pat: 1, lens: CLEAR, coat: AR, plus: true },
-  { n: '투명 뿔테', shape: 'tor', col: [0.86, 0.85, 0.83], pat: 3, lens: CLEAR, coat: AR, plus: true },
-  { n: '동그란 금테', shape: 'wround', col: GOLD, pat: 2, lens: CLEAR, coat: AR, plus: true },
-  { n: '은테', shape: 'wrect', col: SILVER, pat: 2, lens: CLEAR, coat: AR, plus: true },
-  { n: '동그란 뿔테', shape: 'round', col: BLACK, pat: 0, lens: CLEAR, coat: AR, plus: true },
-  { n: '빅 스퀘어', shape: 'way', col: BLACK, pat: 0, lens: CLEAR, coat: AR, plus: true },
-  { n: '브라운 투명', shape: 'round', col: [0.6, 0.3, 0.13], pat: 3, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('블랙 뿔테', 'Black frame'), shape: 'tor', col: BLACK, pat: 0, lens: CLEAR, coat: AR },
+  { n: tr('호피 뿔테', 'Tortoise frame'), shape: 'tor', col: TORT, pat: 1, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('투명 뿔테', 'Clear frame'), shape: 'tor', col: [0.86, 0.85, 0.83], pat: 3, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('동그란 금테', 'Round gold'), shape: 'wround', col: GOLD, pat: 2, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('은테', 'Silver'), shape: 'wrect', col: SILVER, pat: 2, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('동그란 뿔테', 'Round frame'), shape: 'round', col: BLACK, pat: 0, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('빅 스퀘어', 'Big square'), shape: 'way', col: BLACK, pat: 0, lens: CLEAR, coat: AR, plus: true },
+  { n: tr('브라운 투명', 'Clear brown'), shape: 'round', col: [0.6, 0.3, 0.13], pat: 3, lens: CLEAR, coat: AR, plus: true },
 ];
 
 // 렌즈 윤곽과 테 바깥 윤곽(같은 차례의 점들)

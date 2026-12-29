@@ -9,9 +9,13 @@ export function waeLangChoice() {
   return m ? m[1] : null
 }
 
-/** 공통 부분(메뉴·게이트)의 언어. 고른 적 없으면 한국어. */
+// 고른 적 없을 때의 언어. 앱이 자기 기본값(예: 브라우저 언어)을 쓰면 공통 부분도 같은 언어로 맞춘다
+let fallback = 'ko'
+export function setWaeLangDefault(lang) { fallback = lang === 'en' ? 'en' : 'ko' }
+
+/** 공통 부분(메뉴·게이트)의 언어. 고른 적 없으면 한국어(또는 앱이 정한 기본값). */
 export function waeLang() {
-  return waeLangChoice() || 'ko'
+  return waeLangChoice() || fallback
 }
 
 /** 언어 설정이 바뀌면 cb(lang). 반환값을 부르면 해제. */

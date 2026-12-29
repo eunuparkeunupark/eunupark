@@ -100,6 +100,8 @@ const tiles = (page) => page.evaluate(() => [...document.querySelectorAll('#grid
 const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeout: 20000 }).catch(() => {});
 (async () => {
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP chill.eunupark.com 127.0.0.1', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  // 한국어 화면으로 본다(고른 언어가 없으면 기기 언어를 따른다). 영어 화면은 아래 C42 에서
+  const newContext = browser.newContext.bind(browser); browser.newContext = (o) => newContext({ locale: 'ko-KR', ...o });
   const out = []; const rec = (n, ok, d) => out.push([n, ok, d]);
   { const ctx = await browser.newContext({ viewport: { width: 432, height: 768 } });
     const { page, errors, reqs } = await setup(ctx, { session: { value: U }, seed: LOBBY });
@@ -178,7 +180,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     let s = await setup(ctx, { session }); await s.page.goto(base + '/'); await s.page.waitForTimeout(2500); await s.page.close();
     s = await setup(ctx, { authDown: true }); await s.page.goto(base + '/'); await s.page.waitForTimeout(3000);
     const calls = await s.page.evaluate(() => window.__fb?.calls || []);
-    rec('C6 인증 서버 장애 → 로그아웃으로 보지 않음(Firebase 로그아웃 없음, 게이트 없음)', !calls.includes('signOut') && !(await gateShown(s.page)), { calls }); await ctx.close(); }
+    rec('C6 인증 서버 장애 → 로그아웃으로 보지 않음(Firebase 로그아웃 없음, 게이트 없음), 폰 하나로 하는 게임만 되는 안내', !calls.includes('signOut') && !(await gateShown(s.page)) && (await s.page.locator('.lb-off').count()) === 1, { calls }); await ctx.close(); }
   { const ctx = await browser.newContext(); const { page, reqs, errors } = await setup(ctx, { session: { value: U } });
     await page.goto('http://127.0.0.1:8784/?r=demo2345abcd&name=Tester');
     await ready(page);
@@ -218,7 +220,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     await page.click('#sw [data-h=""]'); const again = await look(); await page.click('#sw [data-h=offline]'); await page.waitForSelector('#home .gc');
     await page.click('[data-gn=tool]'); const tools = (await labels()).join(); await page.click('[data-gn=all]');
     rec('C10 첫 화면 = Online 로비, 로고 오른쪽 스위치로 Offline 을 오감, Offline = 폰 수를 고르지 않는 게임 목록 하나(겹치는 게임 없음), 돌림판은 게임이 아니라 도구 칸에',
-      h0.on === 'Online' && h0.lobby && h0.fab && h0.right && !h0.back && off.on === 'Offline' && !off.lobby && !off.fab && !off.back && again.on === 'Online' && again.lobby && String(gray) === '0px,true,true' && on === 2 && h1.size === h2.length && h2.slice(0, 4).join() === '얼굴레이스,한줄탈출,더빙게임,철인3종' && ['오렌지게임', '윷놀이', '빙고'].every((x) => h2.includes(x)) && !h2.includes('돌림판') && tools === '돌림판' && !h2.includes('웃음참기') && h2.includes('사목') && h2.includes('동물파이브') && !h2.some((x) => /[a-z]{3}/i.test(x)) && h2.includes('댄스타임') && h2.length === 38 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, off, again, gray, on, h2, tools, errors });
+      h0.on === '온라인' && h0.lobby && h0.fab && h0.right && !h0.back && off.on === '오프라인' && !off.lobby && !off.fab && !off.back && again.on === '온라인' && again.lobby && String(gray) === '0px,true,true' && on === 2 && h1.size === h2.length && h2.slice(0, 4).join() === '얼굴레이스,한줄탈출,더빙게임,철인3종' && ['오렌지게임', '윷놀이', '빙고'].every((x) => h2.includes(x)) && !h2.includes('돌림판') && tools === '돌림판' && !h2.includes('웃음참기') && h2.includes('사목') && h2.includes('동물파이브') && !h2.some((x) => /[a-z]{3}/i.test(x)) && h2.includes('댄스타임') && h2.length === 38 && !h2.some((x) => /Phone/.test(x)) && !errors.length, { h0, off, again, gray, on, h2, tools, errors });
     // One-Phone 라이어게임: 4명이 돌려 보면 라이어 한 명, 나머지는 같은 단어
     await page.click('[data-h="offline/liar"]'); await page.click('.op [data-a=go]');
     const ws = [];
@@ -350,7 +352,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     });
     rec('C15 캠 필터: 머리 자세 계산, 떨림은 줄이고 크게 움직이면 바로 따라감, 선글라스·안경 모델과 수염 가닥·셰이더, 염색 없음, 얼굴 모델을 못 받아도 캠이 멈추지 않음',
       r.pose && r.calm < 0.6 && r.fast > 0.99 && !r.model.length && r.beard && r.shader && r.cards === 'shades,glasses,beard,swap,mask,none' && Object.values(r.flow).every((k) => k >= 5) && !errors.length, { r, errors }); await ctx.close(); }
-  // 프리미엄: 지금은 모두에게 열려 있고 노란 글씨로만 표시. 결제를 연 뒤(?paid)에는 ?plus 만. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
+  // 프리미엄: 지금은 모두에게 열려 있고 표시도 없음. 결제를 연 뒤(?paid)에는 ?plus 만. 네컷 사진은 모두에게, 무료는 2분 쉬고 Plus 는 두 배 크기
   { const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } }); const A = await setup(ctx, { session: { value: U } }), B2 = await setup(ctx, { session: { value: U } }), a = A.page, b = B2.page;
     const enter = async (p, u) => { await p.goto('http://127.0.0.1:8784/' + u); await ready(p); await p.waitForTimeout(400); await p.click('#enter .en-go'); await p.waitForFunction(() => document.getElementById('enter').hidden, null, { timeout: 9000 }); };
     await enter(a, '?r=plus2345abcd&name=Kim'); await enter(b, '?r=plus2345abcd&name=Lee&paid');
@@ -362,8 +364,8 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     await b.waitForFunction(() => document.querySelector('.tile.bd-gold') && document.body.classList.contains('themed'), null, { timeout: 5000 }).catch(() => {});
     const seen = await b.evaluate(() => { document.getElementById('bSet').click(); const r = { bd: !!document.querySelector('.tile.bd-gold:not(.me)'), th: document.body.classList.contains('themed'), line: document.body.style.getPropertyValue('--line'), btn: !!document.querySelector('[data-s=plus]') }; document.getElementById('bSet').click(); return r; });
     const deny = await b.evaluate(async () => { const { stylesFor } = await import('/js/beauty.js'); return [stylesFor('shades').length, stylesFor('beard').length, stylesFor('glasses').length]; });
-    rec('C16 프리미엄: 지금은 모두 씀(노란 글씨로만 표시), 캠 테두리·방 색·배경이 다른 사람에게도 보임, 결제를 열면 무료는 꾸미기 버튼 없고 필터는 기본만',
-      open.st === 10 && open.n === 8 && !open.y[0] && open.y.slice(1).every(Boolean) &&
+    rec('C16 프리미엄: 지금은 모두 씀(결제 전에는 프리미엄 표시 없음), 캠 테두리·방 색·배경이 다른 사람에게도 보임, 결제를 열면 무료는 꾸미기 버튼 없고 필터는 기본만',
+      open.st === 10 && open.n === 0 && !open.y.some(Boolean) &&
       seen.bd && seen.th && seen.line === '#1c7ed6' && !seen.btn && deny.join() === '1,1,1', { open, seen, deny });
     const size = (p) => p.waitForSelector('#booth img', { timeout: 20000 }).then(() => p.waitForTimeout(200)).then(() => p.evaluate(() => { const i = document.querySelector('#booth img'); return [i.naturalWidth, i.naturalHeight]; })).catch(() => null);
     await b.click('#bBooth'); const s1 = await Promise.all([size(b), size(a)]); const dl = await b.getAttribute('#booth a[download]', 'href').catch(() => ''), share = await b.$('#booth [data-b=share]');
@@ -452,7 +454,7 @@ const ready = (page) => page.waitForFunction(() => window.__chill, null, { timeo
     });
     await page.click('#tabs [data-tab=games]'); await page.click('.gc[data-v=balance]'); await page.waitForSelector('button.bl-opt'); const clock = await page.evaluate(() => !!document.querySelector('#gview [data-until]')); await page.click('button.bl-opt >> nth=0');
     await page.waitForSelector('.bl-opt.rev', { timeout: 9000 }); await page.click('[data-a=next]'); await page.waitForSelector('button.bl-opt'); await page.click('[data-a=skip]'); const third = await page.waitForFunction(() => document.querySelector('.bl-panel .dr-n').textContent === '3', null, { timeout: 4000 }).then(() => true).catch(() => false); await page.click('.g-stop'); const bend = await page.waitForSelector('.bl-end').then((e) => e.innerText()); await page.click('.g-stop'); await page.waitForTimeout(300);
-    rec('C37 밸런스 게임: 시간 제한·점수 없이 모두 고르거나 결과 보기를 누르면 공개, 다음 질문을 누를 때까지 그대로, 둘이 같이 눌러도 하나만 넘어감, 다른 질문·Stop', bal.wait === 'false,vote,false' && bal.hid === 'null' && bal.change === '0,1' && bal.open === 'reveal,{"a":1,"b":0}' && bal.stay === 'reveal' && bal.once === '2,vote' && bal.show === 'vote,reveal' && bal.end === 'true,질문을 다 봤어요,true' && bal.dup && !clock && third && bend === '질문 3개를 얘기했어요' && !errors.length, { bal, clock, third, bend, errors });
+    rec('C37 밸런스 게임: 시간 제한·점수 없이 모두 고르거나 결과 보기를 누르면 공개, 다음 질문을 누를 때까지 그대로, 둘이 같이 눌러도 하나만 넘어감, 다른 질문·Stop', bal.wait === 'false,vote,false' && bal.hid === 'null' && bal.change === '0,1' && bal.open === 'reveal,{"a":1,"b":0}' && bal.stay === 'reveal' && bal.once === '2,vote' && bal.show === 'vote,reveal' && /^true,\u0001질문을 다 봤어요\u0002[^가-힣]+\u0003,true$/.test(bal.end) && bal.dup && !clock && third && bend === '질문 3개를 얘기했어요' && !errors.length, { bal, clock, third, bend, errors });
     // 장르 줄·맨 아래 작은 Stop·승리캠(누르면 닫힘, 그만하기로 끝나면 안 뜸)
     await page.click('#tabs [data-tab=games]'); await page.waitForSelector('.gn-bar'); const names = () => page.evaluate(() => [...document.querySelectorAll('.gc')].map((b) => b.dataset.v).join());
     const all = await names(); await page.click('[data-gn=cam]'); const cam = await names(); await page.click('[data-gn=board]'); const board = await names(); await page.click('[data-gn=all]'); const all2 = await names();

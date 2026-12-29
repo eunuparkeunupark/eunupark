@@ -37,6 +37,8 @@ node apps/world/tools/make-preload.mjs --check >/dev/null 2>&1 || bad "apps/worl
 node apps/world/tools/bake-people.cjs --check >/dev/null 2>&1 || bad "apps/world/data/people.bin 이 옷·머리 소스보다 옛것: node apps/world/tools/bake-people.cjs"
 node --check apps/games/shared/whygames.js 2>/dev/null || bad "문법 오류: apps/games/shared/whygames.js"
 for f in apps/invest/lib/*.js apps/invest/api/*.js apps/connect/api/*.js apps/connect/api/_lib/*.js apps/studio/api/*.js apps/fitness/api/*.js apps/fitness/figures.js apps/fitness/coach.js apps/fitness/reps.js; do node --check "$f" 2>/dev/null || bad "문법 오류: $f"; done
+node --check apps/chill/sw.js 2>/dev/null || bad "문법 오류: apps/chill/sw.js"
+node scripts/assetlinks.mjs --check >/dev/null || bad "assetlinks.json 이 서로 다르거나 손으로 고쳐짐: node scripts/assetlinks.mjs <SHA-256 지문…>"
 [ $fail -eq 0 ] && ok "정적 JS 문법 통과"
 
 # firebase/ 가 바뀌었으면(또는 --full) 규칙 테스트. 에뮬레이터에 Java 가 필요하다. 에뮬레이터는 로컬이라 HTTPS 프록시를 끄고 돌린다(Database 에뮬레이터 규칙 올리기가 프록시로 새면 막힘).

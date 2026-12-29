@@ -1,5 +1,6 @@
 // 누구 눈코입?(2~10명, 다섯 판): 3초 세고 모두의 얼굴을 찍어 눈·코·입만 잘라 P2P 로 나눈 뒤(서버 저장 없음)
 // 세 사람의 눈·코·입을 한 얼굴에 붙인 흑백 그림을 보고 각각 누구 것인지 맞힌다. 하나에 1점, 셋 다 맞히면 +2.
+import { L, B } from '../i18n.js';
 import { live, go, setup, ready, camIn, add, finish, leave, pub, badge, view } from './camkit.js';
 const T = { show: 4000, shot: 1900, guess: 20000, reveal: 7000 };
 const pick = (ctx, l) => l[Math.floor(ctx.rnd() * l.length)];
@@ -10,7 +11,7 @@ function next(S, ctx) {
 }
 function make(S, ctx) {
   const pool = S.have.filter((u) => !S.gone.includes(u));
-  if (!pool.length) { S.miss = (S.miss || 0) + 1; if (S.miss >= 2) { S.ph = 'end'; S.over = { text: '얼굴이 잡힌 사람이 없어요' }; } else { S.n--; next(S, ctx); } return; }
+  if (!pool.length) { S.miss = (S.miss || 0) + 1; if (S.miss >= 2) { S.ph = 'end'; S.over = { text: B('얼굴이 잡힌 사람이 없어요', 'No faces were found') }; } else { S.n--; next(S, ctx); } return; }
   S.miss = 0;
   const src = []; let left = pool.slice();
   for (let i = 0; i < 3; i++) { if (!left.length) left = pool.slice(); const u = pick(ctx, left); left = left.filter((x) => x !== u); src.push(u); }
@@ -23,8 +24,8 @@ function reveal(S, ctx) {
   go(S, 'reveal', ctx, T.reveal);
 }
 export default {
-  key: 'parts', title: '누구 눈코입?', min: 2, max: 10,
-  rules: '친구들의 눈·코·입을 섞은 얼굴이에요. 누구 것인지 맞혀 보세요.',
+  key: 'parts', title: L('누구 눈코입?', 'Whose Face?'), min: 2, max: 10,
+  rules: L('친구들의 눈·코·입을 섞은 얼굴이에요. 누구 것인지 맞혀 보세요.', "A face mixed from your friends' eyes, nose and mouth. Guess whose is whose."),
   init(S, players, ctx) { setup(S, players, ctx, { total: 5, have: [], src: null, g: {}, pts: {} }); },
   input(S, uid, m, ctx) {
     if (S.over || camIn(S, uid, m) || m.r !== `${S.id}:${S.n}`) return;

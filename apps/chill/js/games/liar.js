@@ -1,6 +1,7 @@
 // 라이어게임(3~4명, Games 라이어 방식): 아무나 주제를 누르면 시작. 모두 같은 제시어를 받고 라이어 한 명만
 // 같은 주제의 다른 단어를 받는다(자기가 라이어인지 모름). 통화로 차례대로 설명(한 사람 20초, Next) →
 // 정한 바퀴 수(2·3·4)만큼 돌면 투표(30초) → 가장 많이 받은 사람이 라이어면 나머지 승, 아니면(동점 포함) 라이어 승.
+import { L, B } from '../i18n.js';
 import { LIAR_TOPICS } from './liar-words.js';
 import { icon } from '../util.js';
 const T = { talk: 20000, vote: 30000 };
@@ -11,8 +12,8 @@ const live = (S) => S.order.filter((u) => !(S.gone || []).includes(u));
 const topicsOf = (S) => (S.pack ? [S.pack, ...LIAR_TOPICS] : LIAR_TOPICS);
 
 export default {
-  key: 'liar', title: '라이어게임', sub: 'Liar game', min: 3, max: 4,
-  rules: '주제를 고르면 모두 제시어를 받아요. 라이어만 다른 단어를 받고 자기가 라이어인지 몰라요. 차례대로 말로 설명하고 투표로 라이어를 찾아요.',
+  key: 'liar', title: L('라이어게임', 'Liar Game'), sub: L('라이어게임', 'Liar game'), min: 3, max: 4,
+  rules: L('주제를 고르면 모두 제시어를 받아요. 라이어만 다른 단어를 받고 자기가 라이어인지 몰라요. 차례대로 말로 설명하고 투표로 라이어를 찾아요.', "Pick a topic and everyone gets a word. The liar gets a different one and doesn't know it. Describe it in turn, then vote."),
   init(S, players, ctx) {
     Object.assign(S, { order: players, ph: 'topic', rounds: 2, round: 0, turn: 0, until: 0, liar: players[Math.floor(ctx.rnd() * players.length)], topic: null, word: null, lword: null, votes: {}, pack: ctx.pack ? { name: ctx.pack.name, words: ctx.pack.items } : null, lim: !!ctx.free });
   },
@@ -43,8 +44,8 @@ export default {
     const top = Object.entries(tally).sort((a, b) => b[1] - a[1]);
     const caught = top.length && (top.length === 1 || top[0][1] > top[1][1]) ? top[0][0] : null;
     S.ph = 'end';
-    S.over = caught === S.liar ? { text: 'The liar was caught', win: S.order.filter((u) => u !== S.liar) }
-      : { text: caught ? 'Wrong person: the liar wins' : 'No one was caught: the liar wins', win: [S.liar] };
+    S.over = caught === S.liar ? { text: B('라이어를 잡았어요', 'The liar was caught'), win: S.order.filter((u) => u !== S.liar) }
+      : { text: caught ? B('다른 사람을 골랐어요. 라이어 승리', 'Wrong person: the liar wins') : B('아무도 못 잡았어요. 라이어 승리', 'No one was caught: the liar wins'), win: [S.liar] };
   },
   tick(S, ctx) {
     if (S.over || S.ph === 'topic' || ctx.now() < S.until) return false;
@@ -66,8 +67,8 @@ export default {
   },
   leave(S, uid) {
     (S.gone ||= []).push(uid);
-    if (uid === S.liar) S.over = { text: 'The liar left', win: S.order.filter((u) => u !== uid) };
-    else if (live(S).length < 3) S.over = { text: 'Not enough players' };
+    if (uid === S.liar) S.over = { text: B('라이어가 나갔어요', 'The liar left'), win: S.order.filter((u) => u !== uid) };
+    else if (live(S).length < 3) S.over = { text: B('사람이 모자라요', 'Not enough players') };
   },
   pub(S) {
     const end = S.ph === 'end';
@@ -75,34 +76,34 @@ export default {
   },
   priv(S, uid) { return S.word ? { topic: S.topic, word: uid === S.liar ? S.lword : S.word, vote: S.votes[uid] || null } : { vote: null }; },
   status(s, me, nm) {
-    if (s.ph === 'topic') return 'Pick a topic';
-    if (s.ph === 'talk') return `${s.cur === me ? 'Your turn to describe' : `${nm(s.cur)} is describing`} · ${s.round + 1}/${s.rounds}`;
-    if (s.ph === 'vote') return 'Who is the liar?';
+    if (s.ph === 'topic') return L('주제를 골라 주세요', 'Pick a topic');
+    if (s.ph === 'talk') return L(`${s.cur === me ? L('내가 설명할 차례', 'Your turn to describe') : L(`${nm(s.cur)} 설명 중`, `${nm(s.cur)} is describing`)} · ${s.round + 1}/${s.rounds}`, `${s.cur === me ? L('내가 설명할 차례', 'Your turn to describe') : L(`${nm(s.cur)} 설명 중`, `${nm(s.cur)} is describing`)} · ${s.round + 1}/${s.rounds}`);
+    if (s.ph === 'vote') return L('라이어는 누구일까요?', 'Who is the liar?');
     return '';
   },
-  badge(s, u) { return s.ph === 'vote' && s.voted.includes(u) ? 'Voted' : ''; },
+  badge(s, u) { return s.ph === 'vote' && s.voted.includes(u) ? L('투표함', 'Voted') : ''; },
   // 투표: 칸 아래 ✓ 버튼(내 칸은 숨김)
   under(s, u, me, priv, over) {
     if (s.ph !== 'vote' || over || u === me) return '';
-    return `<button class="lr-v${priv && priv.vote === u ? ' sel' : ''}" data-a="vote" data-v="${esc(u)}" aria-label="Vote">&#10003;</button>`;
+    return `<button class="lr-v${priv && priv.vote === u ? ' sel' : ''}" data-a="vote" data-v="${esc(u)}" aria-label="${L('투표', 'Vote')}">&#10003;</button>`;
   },
   view(s, priv, me, nm, ui, over) {
     if (over || s.ph === 'end') {
       const tally = {}; for (const v of Object.values(s.votes || {})) tally[v] = (tally[v] || 0) + 1;
-      return `<div class="lr-panel lr-end"><div class="lr-k">Liar</div><div class="lr-who">${s.liar ? nm(s.liar) : ''}</div>
-        ${s.word ? `<div class="lr-words"><span><i>Word</i><b>${esc(s.word)}</b></span><span><i>Liar's word</i><b>${esc(s.lword)}</b></span></div>` : ''}
+      return `<div class="lr-panel lr-end"><div class="lr-k">${L('라이어', 'Liar')}</div><div class="lr-who">${s.liar ? nm(s.liar) : ''}</div>
+        ${s.word ? `<div class="lr-words"><span><i>${L('단어', 'Word')}</i><b>${esc(s.word)}</b></span><span><i>${L('라이어 단어', "Liar's word")}</i><b>${esc(s.lword)}</b></span></div>` : ''}
         <div class="lr-tally">${s.order.map((u) => `<span${u === s.liar ? ' class="on"' : ''}>${nm(u)} <b>${tally[u] || 0}</b></span>`).join('')}</div></div>`;
     }
-    if (s.ph === 'topic' && s.lim) return `<div class="lr-panel lr-topic"><div class="lr-chips"><button class="lr-chip" data-a="topic" data-v="?">랜덤 주제</button></div></div>`;
+    if (s.ph === 'topic' && s.lim) return `<div class="lr-panel lr-topic"><div class="lr-chips"><button class="lr-chip" data-a="topic" data-v="?">${L('랜덤 주제', 'Random topic')}</button></div></div>`;
     if (s.ph === 'topic') {
       return `<div class="lr-panel lr-topic"><div class="lr-chips">${s.pack ? `<button class="lr-chip mine" data-a="topic" data-v="${esc(s.pack)}">${esc(s.pack)}</button>` : ''}${LIAR_TOPICS.map((t) => `<button class="lr-chip" data-a="topic" data-v="${esc(t.name)}">${esc(t.name)}</button>`).join('')}</div>
         <div class="lr-line"></div>
-        <button class="lr-rounds" data-a="rounds" title="Rounds before the vote" aria-label="Rounds: ${s.rounds}"><b>${s.rounds}</b>${icon('cycle')}</button></div>`;
+        <button class="lr-rounds" data-a="rounds" title="${L('투표 전에 도는 바퀴 수', 'Rounds before the vote')}" aria-label="${L(`${s.rounds}바퀴`, `Rounds: ${s.rounds}`)}"><b>${s.rounds}</b>${icon('cycle')}</button></div>`;
     }
     if (s.ph === 'talk') {
       const my = s.cur === me;
       return `<div class="lr-panel lr-word"><div class="lr-tp">${esc(priv?.topic || s.topic || '')}</div><div class="lr-w">${esc(priv?.word || '')}</div>
-        <div class="lr-foot"><span class="lr-t" data-until="${s.until}"></span><span>${s.round + 1}/${s.rounds}</span>${my ? '<button class="tb-btn sm" data-a="next">Next</button>' : ''}</div></div>`;
+        <div class="lr-foot"><span class="lr-t" data-until="${s.until}"></span><span>${s.round + 1}/${s.rounds}</span>${my ? L('<button class="tb-btn sm" data-a="next">다음</button>', '<button class="tb-btn sm" data-a="next">Next</button>') : ''}</div></div>`;
     }
     return ''; // 투표는 캠 칸 + 아래 ✓ (app.js 가 패널로 묶음)
   },

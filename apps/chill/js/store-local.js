@@ -2,6 +2,7 @@
 // 방·참가 표시·신호를 주고받아 실제 WebRTC 통화·게임까지 해 볼 수 있다. 모양은 store-fire.js 와 같다.
 // 규칙(방장만 이름·잠금, 잠긴 방은 비밀번호)도 흉내 낸다. 데모라 비밀번호는 탭끼리 그대로 오간다.
 const denied = () => Object.assign(new Error('denied'), { code: 'permission-denied' });
+import { L } from './i18n.js';
 import { createSafety } from '../wae/wae-report.js';
 import { pairId } from './friends.js';
 export function localStore(me) {
@@ -47,7 +48,7 @@ export function localStore(me) {
     async packs() { return rd(); },
     async savePack(p) { if (!OPEN) throw denied(); const l = rd().filter((x) => x.id !== p.id); l.push(p); wr(l); },
     async dropPack(id) { wr(rd().filter((x) => x.id !== id)); },
-    async aiPack() { throw new Error('AI 는 chill.eunupark.com 에서만 돼요'); },
+    async aiPack() { throw new Error(L('AI 는 chill.eunupark.com 에서만 돼요', 'AI only works on chill.eunupark.com')); },
     async setBg(rid, img) { if (!OPEN || R(rid).doc?.owner !== me.uid) throw denied(); bgs.set(rid, img); bc.postMessage({ k: 'bg', rid, img }); },
     async getBg(rid) { return bgs.get(rid) || ''; },
     async ensureRoom(rid, fixed) {

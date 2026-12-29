@@ -1,5 +1,6 @@
 // 폭탄 피하기(js/games/dodge.js) 그림: 내 캠(거울) 위로 폭탄·바위·별이 떨어지고, 얼굴 둘레 동그라미에 닿으면 맞는다. camui.js 가 이 캔버스를 붙인다.
 // 얼굴이 2초 넘게 안 보이면(화면 밖으로 숨기) 1.5초마다 맞은 것으로 센다.
+import { L } from './i18n.js';
 import { sound } from './sound.js';
 import { C, grab, video } from './camsense.js';
 import { items, GO, LIFE } from './games/dodge.js';
@@ -39,6 +40,6 @@ function draw() {
   for (const q of D.fx) { const f = (now - q.at) / 650; x.globalAlpha = 1 - f; if (q.k === 'boom') { circ(x, q.x, q.y, R * (1 + f * 3.2), '#ff8a00'); circ(x, q.x, q.y, R * (0.7 + f * 2), '#ffe066'); } else { x.font = `900 ${Math.round(R * 1.5)}px Inter,sans-serif`; x.textAlign = 'center'; x.lineWidth = 5 * d; x.strokeStyle = '#fff'; x.fillStyle = '#2f9e44'; x.strokeText(q.k, q.x, q.y - f * R * 3); x.fillText(q.k, q.x, q.y - f * R * 3); } x.globalAlpha = 1; }
   x.setTransform(1, 0, 0, 1, 0, 0); if (now - D.hurt < 350) { x.fillStyle = `rgba(224,49,49,${0.45 * (1 - (now - D.hurt) / 350)})`; x.fillRect(0, 0, W, H); }
   if (D.mine && (s.ph === 'go' || s.ph === 'show')) for (let i = 0; i < LIFE; i++) heart(x, W - R * (1 + i * 1.5), R * 0.95, R * 0.55, i < LIFE - D.hits ? '#e03131' : 'rgba(255,255,255,.35)', d);
-  if (D.mine && D.hits >= LIFE && s.ph === 'go') { x.fillStyle = 'rgba(20,20,22,.6)'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.font = `900 ${Math.round(R * 2.4)}px Inter,"Asta Sans",sans-serif`; x.textAlign = 'center'; x.fillText('탈락!', W / 2, H / 2 + R * 0.8); }
+  if (D.mine && D.hits >= LIFE && s.ph === 'go') { x.fillStyle = 'rgba(20,20,22,.6)'; x.fillRect(0, 0, W, H); x.fillStyle = '#fff'; x.font = `900 ${Math.round(R * 2.4)}px Inter,"Asta Sans",sans-serif`; x.textAlign = 'center'; x.fillText(L('탈락!', 'Out!'), W / 2, H / 2 + R * 0.8); }
 }
 function heart(x, a, b, r, f, d) { x.beginPath(); x.moveTo(a, b + r); x.bezierCurveTo(a - r * 1.9, b - r * 0.1, a - r * 0.9, b - r * 1.4, a, b - r * 0.4); x.bezierCurveTo(a + r * 0.9, b - r * 1.4, a + r * 1.9, b - r * 0.1, a, b + r); x.fillStyle = f; x.fill(); x.lineWidth = 1.5 * d; x.strokeStyle = 'rgba(0,0,0,.35)'; x.stroke(); }

@@ -8,6 +8,7 @@
     document.documentElement.lang = lang;
     document.querySelectorAll('article').forEach(function (a) { a.hidden = a.lang !== lang; });
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+    document.querySelectorAll('[data-ko]').forEach(function (a) { if (!a.dataset.en) a.dataset.en = a.textContent; a.textContent = a.dataset[lang]; });
     document.title = document.querySelector('article:not([hidden]) h1').textContent + ' · Eunu Park';
     document.querySelectorAll('.contact').forEach(function (c) {
       if (!CONTACT) { c.textContent = c.closest('article').lang === 'ko' ? '준비 중' : 'coming soon'; return; }

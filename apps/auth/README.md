@@ -1,7 +1,7 @@
 # auth — WAE SSO (auth.eunupark.com)
 
 `*.eunupark.com` 전체가 하나의 로그인 세션을 공유한다. Firebase Auth(Google)로 로그인하고,
-서버가 `Domain=.eunupark.com` 세션 쿠키(`why_session`, HttpOnly·Secure·SameSite=Lax, 5일)를 발급한다.
+서버가 `Domain=.eunupark.com` 세션 쿠키(`why_session`, HttpOnly·Secure·SameSite=Lax, 14일)를 발급한다. 쓰는 동안은 `/api/session` 이 하루에 한 번쯤 새 쿠키로 바꿔 준다(`lib/renew.js`, 처음 로그인부터 1년까지).
 
 ## 흐름
 1. 서비스가 로드되면 `GET https://auth.eunupark.com/api/session` (credentials: include).

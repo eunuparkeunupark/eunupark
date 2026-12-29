@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { deleteAccountData } from '../../apps/auth/lib/deleteAccount.js'
+import { deleteAccountData, deleteGuestData } from '../../apps/auth/lib/deleteAccount.js'
 
 const need = createRequire(new URL('../../apps/auth/package.json', import.meta.url))
 const { initializeApp } = need('firebase-admin/app')
@@ -42,4 +42,20 @@ test('계정 삭제: 내 문서·글·댓글·좋아요·채팅·기록이 사�
   assert.deepEqual([left['games_parties/P'].memberIds, Object.keys(left['games_parties/P'].members)], [['u2'], ['u2']])
   assert.equal(left['wae_reports/r1'].from, '')
   await deleteAccountData(db, 'u1') // 다시 불러도 괜찮다(중간에 끊겼을 때)
+})
+
+test('손님 데이터 삭제: Chill 에 남은 손님 것만 사라지고 다른 사람 것은 남는다', async () => {
+  const g = 'guest_ab'
+  const seed = {
+    [`chill_users/${g}`]: { name: 'G' }, [`chill_pals/${g}_z1`]: { u: [g, 'z1'] }, 'chill_pals/z1_z2': { u: ['z1', 'z2'] },
+    'chill_rooms/gr': { owner: g }, 'chill_rooms/gr/plan/vote': { f: {} }, 'chill_rooms/zr': { owner: 'z1' },
+    [`chill_packs/${g}/p/a`]: { name: 'x' }, [`chill_ai/${g}_2026-01-01`]: { n: 1 }, [`connect_blocks/${g}/u/z1`]: { at: 1 },
+    'wae_reports/gx': { from: g, target: 'z1' }, 'wae_reports/gy': { from: 'z1', target: g },
+  }
+  for (const [p, d] of Object.entries(seed)) await db.doc(p).set(d)
+  await deleteGuestData(db, g)
+  const left = []
+  for (const p of Object.keys(seed)) if ((await db.doc(p).get()).exists) left.push(p)
+  assert.deepEqual(left.sort(), ['chill_pals/z1_z2', 'chill_rooms/zr', 'wae_reports/gx', 'wae_reports/gy'])
+  assert.equal((await db.doc('wae_reports/gx').get()).data().from, '')
 })

@@ -1,8 +1,9 @@
 // 윷놀이(2~4명): 윷가락 넷을 던져 도·개·걸·윷·모(빽도는 한 칸 뒤로)만큼 말을 옮긴다. 2명이면 말 셋, 3~4명이면 둘.
 // 윷·모가 나오거나 상대 말을 잡으면 한 번 더. 같은 칸의 내 말은 업고 같이 간다. 모서리·가운데에 딱 서면 지름길. 말을 모두 내보내면 승리.
+import { L } from '../i18n.js';
 import { isBot, live, humans, newId, go, secs, panel } from './kit.js';
 const T = { throw: 15000, roll: 1500, move: 20000 };
-export const NAME = { '-1': '빽도', 1: '도', 2: '개', 3: '걸', 4: '윷', 5: '모' };
+export const NAME = { '-1': L('빽도', 'Back-do'), 1: L('도', 'Do'), 2: L('개', 'Gae'), 3: L('걸', 'Geol'), 4: L('윷', 'Yut'), 5: L('모', 'Mo') };
 export const COL = ['#c00', '#3d85c6', '#38761d', '#e69138'];
 // 길: 바깥 0~19(0 = 참먹이), 첫 모서리(5) 지름길 20·21·22·23·24, 둘째 모서리(10) 지름길 25·26·22·27·28. 22 = 가운데
 const seq = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -54,8 +55,8 @@ const value = (S, u, [i, m, w]) => (w.p === 'out' ? 60 : 0) + (w.p !== 'out' && 
 const best = (S) => { const op = options(S.pos[S.cur], S.mv); return op.sort((a, b) => value(S, S.cur, b) - value(S, S.cur, a))[0]; };
 const stick = (f, back, k) => `<i class="${f ? 'f' : 'r'}" style="--i:${k}">${f ? (back ? '<b></b>' : '') : '<s></s><s></s><s></s>'}</i>`;
 export default {
-  key: 'yut', title: '윷놀이', min: 2, max: 4,
-  rules: '윷을 던져 말을 옮겨요. 윷·모가 나오거나 상대 말을 잡으면 한 번 더 던져요.',
+  key: 'yut', title: L('윷놀이', 'Yutnori'), min: 2, max: 4,
+  rules: L('윷을 던져 말을 옮겨요. 윷·모가 나오거나 상대 말을 잡으면 한 번 더 던져요.', 'Throw the sticks and move your pieces. Throw again on Yut or Mo, or when you catch a piece.'),
   init(S, players, ctx) { const n = players.length === 2 ? 3 : 2; Object.assign(S, { id: newId(), order: players, gone: [], pos: Object.fromEntries(players.map((u) => [u, Array(n).fill(null)])), cur: players[0], free: 1, mv: [], st: [0, 0, 0, 0], v: null, tk: 0, ak: 0, act: null }); go(S, 'throw', ctx, T.throw + 3000); },
   input(S, uid, m, ctx) {
     if (S.over || uid !== S.cur) return;
@@ -78,7 +79,7 @@ export default {
   },
   leave(S, uid, ctx) { if (!S.gone.includes(uid)) S.gone.push(uid); S.pos[uid] = S.pos[uid].map((p) => (p === 'out' ? p : null)); const l = live(S); if (!humans(S).length || l.length < 2) { S.ph = 'end'; S.over = { win: l.slice(0, 1) }; S.cur = null; } else if (S.cur === uid) next(S, ctx); },
   pub: (S, ctx) => ({ id: S.id, order: S.order, gone: S.gone, ph: S.ph, left: S.until - ctx.now(), cur: S.cur, pos: S.pos, mv: S.mv, free: S.free, st: S.st, v: S.v, tk: S.tk, act: S.act }), isBot,
-  status: (s, me, nm) => (s.cur ? (s.cur === me ? '내 차례' : `${nm(s.cur)} 차례`) : ''),
+  status: (s, me, nm) => (s.cur ? (s.cur === me ? L('내 차례', 'Your turn') : L(`${nm(s.cur)} 차례`, `${nm(s.cur)}'s turn`)) : ''),
   badge: () => '',
   // 칸 아래: 내 말 색 점(● 나감 = 채움, ○ 아직)
   under: (s, u) => (s.pos[u] ? `<span class="yt-p" style="--c:${COL[s.order.indexOf(u)]}">${s.pos[u].map((p) => `<i class="${p === 'out' ? 'out' : p ? 'on' : ''}"></i>`).join('')}</span>` : ''),
@@ -87,7 +88,7 @@ export default {
     const mc = COL[s.order.indexOf(me)], line = (a, b) => `M${XY[a]}L${XY[b]}`;
     let g = `<path d="M90 90V10H10V90ZM90 10L10 90M10 10L90 90" class="yt-l"/>`;
     XY.forEach(([x, y], i) => { const big = [0, 5, 10, 15, 22].includes(i); g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${big ? 5.6 : 3.7}" class="yt-n${big ? ' b' : ''}"/>`; });
-    g += `<text x="90" y="90.2" class="yt-s">출발</text>`;
+    g += `<text x="90" y="90.2" class="yt-s">${L('출발', 'Start')}</text>`;
     for (const [i, m, w] of op) if (w.p !== 'out') { const [x, y] = XY[nodeOf(w.p)]; g += `<circle cx="${x}" cy="${y}" r="7" class="yt-to" stroke="${mc}" data-a="mv" data-v="${i}" data-c="${m}"/>`; }
     s.order.forEach((u, k) => s.pos[u].forEach((p, i) => {
       if (!p || p === 'out' || s.pos[u].findIndex((q) => same(q, p)) !== i) return;
@@ -95,8 +96,8 @@ export default {
       g += `<g class="yt-m${o ? ' can' : ''}" data-pc="${k}:${i}" style="transform:translate(${x.toFixed(2)}px,${y.toFixed(2)}px)"${o ? ` data-a="mv" data-v="${i}" data-c="${o[1]}"` : ''}><circle r="5.2" fill="${COL[k]}"/>${n > 1 ? `<text y=".4">${n}</text>` : ''}</g>`;
     }));
     const roll = s.ph === 'roll', stock = op.find(([i]) => s.pos[me][i] === null), show = s.v != null && s.ph !== 'throw';
-    const foot = over ? '' : s.cur === me && s.ph === 'throw' ? '<button class="pt-btn" data-a="yt">던지기</button>'
-      : my ? `${stock ? `<button class="pt-btn" data-a="mv" data-v="${stock[0]}" data-c="${stock[1]}">새 말 놓기</button>` : ''}<span class="pt-k">${op.length ? '옮길 말을 누르세요' : '이 결과로는 갈 수 없어요'}</span>` : '';
+    const foot = over ? '' : s.cur === me && s.ph === 'throw' ? L('<button class="pt-btn" data-a="yt">던지기</button>', '<button class="pt-btn" data-a="yt">Throw</button>')
+      : my ? `${stock ? `<button class="pt-btn" data-a="mv" data-v="${stock[0]}" data-c="${stock[1]}">${L('새 말 놓기', 'New piece')}</button>` : ''}<span class="pt-k">${op.length ? L('옮길 말을 누르세요', 'Tap a piece to move') : L('이 결과로는 갈 수 없어요', 'No move for this throw')}</span>` : '';
     return panel(`<svg class="yt-b" viewBox="1 1 98 99">${g}</svg><div class="yt-side"><div class="yt-st${roll ? ` roll t${s.tk % 2}` : ''}">${s.st.map((f, k) => stick(f, k === 0, k)).join('')}</div><b class="yt-v${roll ? ' in' : ''}">${show ? NAME[s.v] : '&nbsp;'}</b><div class="yt-r">${s.mv.map((v, m) => `<button class="lr-chip${my && m === sel ? ' sel' : ''}"${my ? ` data-a="ui" data-k="sel" data-v="${m}"` : ' disabled'}>${NAME[v]}</button>`).join('')}</div>${foot}</div>`, 'yt-panel');
   },
 };

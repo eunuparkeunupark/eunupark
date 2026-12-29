@@ -3,6 +3,7 @@
 // 원본과 마지막 사람 춤을 나란히 놓고 AI(브라우저 MediaPipe Pose, js/copydance.js)가 100점 만점으로 매긴다.
 // 영상은 상태에 싣지 않는다: 녹화한 사람이 DataChannel 로 모두에게 보내고(copydance.js) 다 보내면 'sent'.
 // 단계(차례인 사람 기준): load(앞 영상 받는 중) → watch(앞 영상 보기) → count(3·2·1) → rec(녹화) → send(보내기) → 다음 사람.
+import { L, B } from '../i18n.js';
 import { danceById, viewHTML } from '../copydance.js';
 const T = { load: 25000, count: 3000, send: 45000, score: 40000, gap: 400 };
 const segLen = (S) => S.dance.dur * 1000 + T.gap;
@@ -13,14 +14,14 @@ function next(S, ctx) {
   S.i++;
   while (S.i < S.order.length && String(S.order[S.i]).startsWith('bot:')) { S.skip.push(S.i); S.i++; } // 로봇은 춤을 못 춤
   if (S.i < S.order.length) { go(S, 'load', ctx, T.load); return; }
-  if (!S.clips.length) { S.ph = 'final'; S.over = { text: 'No dances recorded' }; return; }
+  if (!S.clips.length) { S.ph = 'final'; S.over = { text: B('녹화된 춤이 없어요', 'No dances recorded') }; return; }
   S.segs = [-1, ...S.clips];
   go(S, 'reveal', ctx, S.segs.length * segLen(S));
 }
-function finish(S) { S.ph = 'final'; const u = S.order[S.clips[S.clips.length - 1]]; S.over = { text: S.score != null ? `${S.score}점` : '채점하지 못했어요', u }; }
+function finish(S) { S.ph = 'final'; const u = S.order[S.clips[S.clips.length - 1]]; S.over = { text: S.score != null ? B(`${S.score}점`, `${S.score} pts`) : B('채점하지 못했어요', "Couldn't score it"), u }; }
 
 export default {
-  key: 'copy', title: '따라해보세요!', min: 1, max: 8,
+  key: 'copy', title: L('따라해보세요!', 'Copy the Dance'), min: 1, max: 8,
   init(S, players, ctx) {
     Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, ph: 'pick', dance: null, i: 0, until: 0, clips: [], skip: [], segs: [], score: null });
   },
@@ -57,14 +58,14 @@ export default {
     return { id: S.id, order: S.order, ph: S.ph, i: S.i, cur: ['load', 'watch', 'count', 'rec', 'send'].includes(S.ph) ? S.order[S.i] : null, dance: S.dance, clips: S.clips, skip: S.skip, segs: S.segs, src: S.ph !== 'pick' ? srcOf(S, S.i) : -1, score: S.ph === 'final' ? S.score : null, left: S.until - ctx.now(), seg: S.dance ? segLen(S) : 0 };
   },
   status(s, me, nm) {
-    if (s.ph === 'pick') return '춤을 골라 주세요';
-    if (s.ph === 'reveal') return '원본부터 차례대로';
-    if (s.ph === 'score') return 'AI 채점 중';
+    if (s.ph === 'pick') return L('춤을 골라 주세요', 'Pick a dance');
+    if (s.ph === 'reveal') return L('원본부터 차례대로', 'In order, from the original');
+    if (s.ph === 'score') return L('AI 채점 중', 'AI is scoring');
     if (!s.cur) return '';
-    const w = s.cur === me ? '내' : `${nm(s.cur)}`;
-    return { load: `${w} 차례 준비`, watch: `${w}가 보는 중`, count: `${w} 차례`, rec: `${w}가 추는 중`, send: `${w} 영상 보내는 중` }[s.ph] || '';
+    const w = s.cur === me ? L('내', 'you') : `${nm(s.cur)}`;
+    return { load: L(`${w} 차례 준비`, `Getting ready: ${w}`), watch: L(`${w}가 보는 중`, `Watching: ${w}`), count: L(`${w} 차례`, `Up next: ${w}`), rec: L(`${w}가 추는 중`, `Dancing: ${w}`), send: L(`${w} 영상 보내는 중`, `Sending video: ${w}`) }[s.ph] || '';
   },
-  badge(s, u) { const k = s.order.indexOf(u); if (k < 0) return ''; return s.skip.includes(k) ? 'Skip' : String(k + 1); },
+  badge(s, u) { const k = s.order.indexOf(u); if (k < 0) return ''; return s.skip.includes(k) ? L('건너뛰기', 'Skip') : String(k + 1); },
   // 녹화 중인 사람 칸은 빨갛게 채움(디자인)
   tileCls(s, u) { return s.cur === u && s.ph === 'rec' ? 'rec' : ''; },
   view(s, priv, me, nm) { return viewHTML(s, me, nm); },

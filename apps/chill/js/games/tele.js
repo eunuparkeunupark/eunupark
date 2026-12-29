@@ -2,10 +2,11 @@
 // 마지막에 책(사람마다 하나)을 한 장씩 넘기며 얼마나 망가졌는지 본다. 로봇은 못 그리므로 사람만 돌아간다(두 명이면 두 바퀴).
 // 책 b 의 s 번째 장은 (b + s) 번째 사람이 한다: 짝수 장 = 그림, 홀수 장 = 낱말. 장 수는 늘 짝수(마지막은 낱말), 많아도 8장.
 // 그림은 상태에 싣지 않는다: 그린 사람이 DataChannel 'tdw' 로 모두에게(js/teleui.js). 다른 책의 낱말은 공개 전에 보내지 않는다.
+import { L as tr, B } from '../i18n.js';
 import { LIAR_TOPICS } from './liar-words.js';
 import { esc, isBot, live, humans, newId, norm, go, any, panel, secs } from './kit.js';
 const T = { draw: 60000, guess: 35000, pass: 1300, text: 3200, pic: 4200, hold: 12000 };
-const WORDS = LIAR_TOPICS.filter((t) => !['영화/애니', '나라'].includes(t.name)).flatMap((t) => t.words);
+const WORDS = LIAR_TOPICS.filter((t) => !['movie', 'country'].includes(t.k)).flatMap((t) => t.words);
 export const steps = (n) => (n < 3 ? 2 : n === 3 ? 4 : Math.min(8, n - n % 2));
 const who = (S, b, s) => S.h[(b + s) % S.h.length];
 const bookOf = (S, u, s = S.s) => { const n = S.h.length, i = S.h.indexOf(u); return i < 0 ? -1 : (((i - s) % n) + n) % n; };
@@ -26,18 +27,18 @@ function page(S, ctx) {
   if (S.rp < S.total) { S.rp++; go(S, 'reveal', ctx, S.rp >= S.total ? T.hold : S.rp % 2 ? T.pic : T.text); return; }
   if (++S.rb < S.all.length) { S.rp = 0; go(S, 'reveal', ctx, T.text); return; }
   if (S.n < S.rounds && humans(S).length > 1) { round(S, ctx); return; }
-  S.ph = 'end'; const ok = S.all.filter(same).length; S.over = { text: ok ? `${S.all.length}개 중 ${ok}개가 끝까지 살아남았어요` : '하나도 못 살아남았어요' };
+  S.ph = 'end'; const ok = S.all.filter(same).length; S.over = { text: ok ? B(`${S.all.length}개 중 ${ok}개가 끝까지 살아남았어요`, `${ok} of ${S.all.length} made it to the end`) : B('하나도 못 살아남았어요', 'None made it to the end') };
 }
 export const same = (b) => { const l = b.p[b.p.length - 1]; return norm(l.t) === norm(b.w); };
 const pic = (r, b, s) => `<div class="tl-pic"><canvas data-tl="${r}:${b}:${s}"></canvas></div>`;
 export function bookHTML(B, n, nm) {
-  let h = `<div class="tl-p w"><span>${nm(B.o)}의 낱말</span><b>${esc(B.w)}</b></div>`;
+  let h = `<div class="tl-p w"><span>${tr(`${nm(B.o)}의 낱말`, `${nm(B.o)}'s word`)}</span><b>${esc(B.w)}</b></div>`;
   for (let i = 0; i < Math.min(n, B.p.length); i++) { const p = B.p[i]; h += p.d ? `<div class="tl-p"><span>${nm(p.u)}</span>${pic(B.r, B.b, i)}</div>` : `<div class="tl-p t"><span>${nm(p.u)}</span><b${i === B.p.length - 1 ? ` class="${same(B) ? 'ok' : 'no'}"` : ''}>${p.t ? esc(p.t) : '…'}</b></div>`; }
   return `<div class="tl-book">${h}</div>`;
 }
 export default {
-  key: 'tele', title: '텔레스트레이션', min: 2, max: 10,
-  rules: '낱말을 그리면 옆 사람이 보고 낱말로 적고, 그걸 또 그려요. 마지막에 얼마나 망가졌는지 봐요.',
+  key: 'tele', title: tr('텔레스트레이션', 'Sketch & Pass'), min: 2, max: 10,
+  rules: tr('낱말을 그리면 옆 사람이 보고 낱말로 적고, 그걸 또 그려요. 마지막에 얼마나 망가졌는지 봐요.', 'Draw a word, the next player writes what they see, and it gets drawn again. See how badly it went at the end.'),
   init(S, players, ctx) {
     Object.assign(S, { id: newId(), order: players, gone: [], n: 0, used: [], all: [], done: [], words: ctx.pack ? ctx.pack.items : null });
     const n = humans(S).length; S.total = steps(n); S.rounds = n < 3 ? 2 : 1; if (n < 2) { S.ph = 'none'; S.until = 0; S.h = []; S.round = ''; S.s = 0; return; } round(S, ctx);
@@ -53,27 +54,27 @@ export default {
   },
   tick(S, ctx) {
     if (S.over) return false;
-    if (S.ph === 'none') { S.ph = 'end'; S.over = { text: '사람이 두 명은 있어야 해요' }; return true; }
+    if (S.ph === 'none') { S.ph = 'end'; S.over = { text: B('사람이 두 명은 있어야 해요', 'You need at least two people') }; return true; }
     if (ctx.now() < S.until) return false;
     if (S.ph === 'reveal') page(S, ctx); else if (S.ph === 'pass') turn(S, ctx); else go(S, 'pass', ctx, T.pass);
     return true;
   },
   bot: () => null,
-  leave(S, uid, ctx) { if (!S.gone.includes(uid)) S.gone.push(uid); if (S.over) return; if (humans(S).length < (S.ph === 'reveal' ? 1 : 2)) { S.ph = 'end'; S.over = { text: '사람이 두 명은 있어야 해요' }; } else if ((S.ph === 'draw' || S.ph === 'guess') && !todo(S).length) go(S, 'pass', ctx, 500); },
+  leave(S, uid, ctx) { if (!S.gone.includes(uid)) S.gone.push(uid); if (S.over) return; if (humans(S).length < (S.ph === 'reveal' ? 1 : 2)) { S.ph = 'end'; S.over = { text: B('사람이 두 명은 있어야 해요', 'You need at least two people') }; } else if ((S.ph === 'draw' || S.ph === 'guess') && !todo(S).length) go(S, 'pass', ctx, 500); },
   pub(S, ctx) { return { id: S.id, order: S.order, gone: S.gone, round: S.round, ph: S.ph, left: Math.max(0, S.until - ctx.now()), n: S.n, s: S.s, total: S.total, h: S.h, done: S.done, all: S.over || S.ph === 'end' ? S.all : [], book: S.ph === 'reveal' ? S.all[S.rb] && { ...S.all[S.rb], p: S.all[S.rb].p.slice(0, S.rp) } : null, rp: S.rp, bi: (S.rb || 0) + 1, bn: S.all.length }; },
   priv(S, u) { const b = S.over || S.ph === 'reveal' ? -1 : bookOf(S, u); return b < 0 ? null : { k: `${S.round}:${S.s}`, b, ...(S.s % 2 ? { pic: S.s - 1 } : { w: text(S, b, S.s) }) }; },
   status: () => '', isBot,
-  under: (s, u) => ((s.ph === 'draw' || s.ph === 'guess' || s.ph === 'pass') && s.done.includes(u) ? '<span class="dr-ok">완료</span>' : ''),
+  under: (s, u) => ((s.ph === 'draw' || s.ph === 'guess' || s.ph === 'pass') && s.done.includes(u) ? tr('<span class="dr-ok">완료</span>', '<span class="dr-ok">Done</span>') : ''),
   view(s, priv, me, nm, ui, over) {
     if (over || s.ph === 'end') {
       if (!s.all.length) return ''; const i = Math.min(s.all.length - 1, +ui.b || 0);
       return panel(`<div class="tl-tabs">${s.all.map((b, k) => `<button class="${k === i ? 'on' : ''}" data-a="ui" data-k="b" data-v="${k}">${esc(b.w)}</button>`).join('')}</div>${bookHTML(s.all[i], 99, nm)}`, 'tl-panel');
     }
-    if (s.ph === 'reveal') return s.book ? panel(`<div class="dr-top"><div class="dr-w"><span class="dr-n">${s.bi}/${s.bn}</span></div></div>${bookHTML({ ...s.book, p: s.book.p.length < s.total ? [...s.book.p, null] : s.book.p }, s.rp, nm)}${s.rp >= s.total ? '<button class="pt-btn" data-a="next">다음</button>' : ''}`, 'tl-panel') : '';
+    if (s.ph === 'reveal') return s.book ? panel(`<div class="dr-top"><div class="dr-w"><span class="dr-n">${s.bi}/${s.bn}</span></div></div>${bookHTML({ ...s.book, p: s.book.p.length < s.total ? [...s.book.p, null] : s.book.p }, s.rp, nm)}${s.rp >= s.total ? tr('<button class="pt-btn" data-a="next">다음</button>', '<button class="pt-btn" data-a="next">Next</button>') : ''}`, 'tl-panel') : '';
     const P = priv && priv.k === `${s.round}:${s.s}` ? priv : null, top = (t) => `<div class="dr-top"><div class="dr-w"><b>${t}</b><span class="dr-n">${s.s + 1}/${s.total}</span></div>${s.ph === 'pass' ? '' : secs(s)}</div>`;
-    if (!s.h.includes(me)) return panel(`${top('')}<div class="pt-mid"><b class="pt-h">${s.s % 2 ? '낱말을 적는 중' : '그리는 중'}</b></div>`);
+    if (!s.h.includes(me)) return panel(`${top('')}<div class="pt-mid"><b class="pt-h">${s.s % 2 ? tr('낱말을 적는 중', 'Writing words') : tr('그리는 중', 'Drawing')}</b></div>`);
     if (!P) return panel(`${top('')}<div class="pt-mid"></div>`);
-    if (s.s % 2) return panel(`${top('뭘 그린 걸까요?')}${pic(s.round, P.b, P.pic)}${s.done.includes(me) ? '<span class="pt-k">다른 사람을 기다려요</span>' : '<form class="dr-form" data-a="say"><input class="dr-in" name="tl-say" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" autofocus placeholder="보이는 대로 적기"><button class="pt-btn tl-go">완료</button></form>'}`, 'tl-panel');
+    if (s.s % 2) return panel(`${top(tr('뭘 그린 걸까요?', 'What is this?'))}${pic(s.round, P.b, P.pic)}${s.done.includes(me) ? tr('<span class="pt-k">다른 사람을 기다려요</span>', '<span class="pt-k">Waiting for the others</span>') : `<form class="dr-form" data-a="say"><input class="dr-in" name="tl-say" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" autofocus placeholder="${tr('보이는 대로 적기', 'Write what you see')}"><button class="pt-btn tl-go">${tr('완료', 'Done')}</button></form>`}`, 'tl-panel');
     return panel(`${top(esc(P.w))}<div class="tl-slot" data-k="${P.k}:${P.b}"${s.done.includes(me) ? ' data-done="1"' : ''}></div>`, 'tl-panel');
   },
 };

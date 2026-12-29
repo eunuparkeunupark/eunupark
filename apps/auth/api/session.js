@@ -5,8 +5,9 @@
 
 import { adminAuth, adminDb } from '../lib/admin.js'
 import { allAdminEmails, getBlock, isAdminClaims } from '../lib/members.js'
-import { settings, ssoClaims } from '../lib/config.js'
-import { applyCors, clearCookie, json, readCookie } from '../lib/http.js'
+import { SESSION_MS, settings, ssoClaims } from '../lib/config.js'
+import { profileOf, renewCookie, shouldRenew } from '../lib/renew.js'
+import { applyCors, clearCookie, json, readCookie, sessionCookie } from '../lib/http.js'
 import { safeReturnUrl } from '../lib/returnUrl.js'
 import { readPrefs } from '../lib/prefs.js'
 
@@ -29,7 +30,10 @@ export default async function handler(req, res) {
     // 정지·밴된 계정: 로그인 상태로 취급하지 않고 사유만 돌려준다(서비스들이 안내 화면을 띄운다)
     const block = await getBlock(adminDb(), claims.uid).catch((e) => { console.error('block check failed:', e?.code ?? e?.message); return null })
     if (block) return json(res, 200, { user: null, blocked: block })
-    const customToken = await auth.createCustomToken(claims.uid, ssoClaims(claims.email, claims.email_verified))
+    const me = profileOf(claims)
+    // 쓰고 있는 사람은 로그인이 안 풀리게 새 쿠키로
+    if (shouldRenew(claims)) { const fresh = await renewCookie(auth, claims); if (fresh) res.setHeader('Set-Cookie', sessionCookie(fresh, SESSION_MS / 1000)) }
+    const customToken = await auth.createCustomToken(claims.uid, ssoClaims(me.email, me.email_verified))
     // 계정 공통 설정(언어). 못 읽어도 로그인은 그대로 된다
     const prefs = await readPrefs(adminDb(), claims.uid).catch((e) => { console.error('prefs read failed:', e?.code ?? e?.message); return {} })
     const ret = typeof req.query?.return === 'string' ? req.query.return : null
@@ -38,9 +42,9 @@ export default async function handler(req, res) {
       ...(ret !== null && { redirect: safeReturnUrl(ret, { allowLocalhost: settings().allowLocalhost }) }),
       user: {
         uid: claims.uid,
-        email: claims.email ?? null,
-        name: claims.name ?? null,
-        picture: claims.picture ?? null,
+        email: me.email,
+        name: me.name,
+        picture: me.picture,
         admin: isAdminClaims(claims, allAdminEmails()),
         prefs,
       },

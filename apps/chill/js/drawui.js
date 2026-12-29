@@ -4,6 +4,7 @@
 // 획은 서버에 남기지 않는다: 그리는 사람이 DataChannel 'cmk' 로 모두에게 50ms 묶음
 //   {r: 판 id, i: 획 번호, c: 색, w: 굵기, p: [x,y,…](가로 0..1000·세로 0..750 정수)} · 지우기 {r, x:1} · 되돌리기 {r, u: 획 번호}
 // 새로 연결된 사람에게는 그리는 사람이 그 판 획 전체 {r, all: […]} 를 다시 보낸다.
+import { L } from './i18n.js';
 import { esc } from './util.js';
 
 const W = 1000, H = 750;
@@ -41,11 +42,11 @@ node.innerHTML = `<div class="dr-top"><div class="dr-w"></div><b class="dr-sec">
   <div class="dr-cv"><canvas></canvas><div class="dr-over"></div></div>
   <div class="dr-bot">
     <div class="dr-tools" hidden>
-      <span class="dr-cols">${COLORS.map((c, k) => `<button class="dr-c${k ? '' : ' on'}" data-c="${c}" style="--c:${c}" aria-label="Color"></button>`).join('')}</span>
-      <span class="dr-sz">${SIZES.map((s, k) => `<button class="dr-s${k === 1 ? ' on' : ''}" data-s="${s}" aria-label="Size ${k + 1}"><i style="--d:${6 + k * 6}px"></i></button>`).join('')}</span>
-      <span class="dr-act"><button class="dr-e" aria-label="Eraser" title="Eraser">${SVG(IC.eraser)}</button><button class="dr-u" aria-label="Undo" title="Undo">${SVG(IC.undo)}</button><button class="dr-x" aria-label="Clear" title="Clear">${SVG(IC.trash)}</button></span>
+      <span class="dr-cols">${COLORS.map((c, k) => `<button class="dr-c${k ? '' : ' on'}" data-c="${c}" style="--c:${c}" aria-label="${L('색', 'Color')}"></button>`).join('')}</span>
+      <span class="dr-sz">${SIZES.map((s, k) => `<button class="dr-s${k === 1 ? ' on' : ''}" data-s="${s}" aria-label="${L(`굵기 ${k + 1}`, `Size ${k + 1}`)}"><i style="--d:${6 + k * 6}px"></i></button>`).join('')}</span>
+      <span class="dr-act"><button class="dr-e" aria-label="${L('지우개', 'Eraser')}" title="${L('지우개', 'Eraser')}">${SVG(IC.eraser)}</button><button class="dr-u" aria-label="${L('되돌리기', 'Undo')}" title="${L('되돌리기', 'Undo')}">${SVG(IC.undo)}</button><button class="dr-x" aria-label="${L('전체 지우기', 'Clear')}" title="${L('전체 지우기', 'Clear')}">${SVG(IC.trash)}</button></span>
     </div>
-    <form class="dr-form" hidden><input class="dr-in" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="정답 입력"><button class="dr-go" aria-label="Send">${SVG(IC.send)}</button></form>
+    <form class="dr-form" hidden><input class="dr-in" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="${L('정답 입력', 'Type your guess')}"><button class="dr-go" aria-label="${L('보내기', 'Send')}">${SVG(IC.send)}</button></form>
   </div>`;
 const cv = node.querySelector('canvas'), g2 = cv.getContext('2d');
 const top = node.querySelector('.dr-w'), sec = node.querySelector('.dr-sec'), over = node.querySelector('.dr-over');
@@ -161,7 +162,7 @@ export function mount(root, p) {
   tools.hidden = !(drawNow && mine);
   form.hidden = !(drawNow && !mine);
   const got = s.got.includes(me);
-  inp.disabled = got; inp.placeholder = got ? '정답! 다른 사람을 기다려요' : '정답 입력';
+  inp.disabled = got; inp.placeholder = got ? L('정답! 다른 사람을 기다려요', 'Correct! Waiting for the others') : L('정답 입력', 'Type your guess');
   if (got && document.activeElement === inp) inp.blur();
   cv.classList.toggle('pen', drawNow && mine);
   const k = [s.round, s.ph, isOver, mine, s.mask, s.word, (priv.opts || []).join(), priv.word || ''].join('|');
@@ -169,7 +170,7 @@ export function mount(root, p) {
   mode = k;
   // 위 줄
   sec.innerHTML = isOver || s.ph === 'reveal' ? '' : `<span data-until="${s.until}"></span>`;
-  if (isOver) top.innerHTML = '<b>최종 점수</b>';
+  if (isOver) top.innerHTML = L('<b>최종 점수</b>', '<b>Final score</b>');
   else if (s.ph === 'choose') top.innerHTML = `<span class="dr-n">${s.n}/${s.total}</span>`;
   else if (s.ph === 'draw') top.innerHTML = mine ? `<b>${esc(priv.word || '')}</b>` : `<b class="dr-mask">${[...s.mask].map((c) => (c === ' ' ? '<i class="sp"></i>' : `<i>${c === '_' ? '' : esc(c)}</i>`)).join('')}</b><span class="dr-tp">${esc(s.topic || '')}</span>`;
   else top.innerHTML = `<span class="dr-n">${s.n}/${s.total}</span>`;
@@ -179,10 +180,10 @@ export function mount(root, p) {
     over.innerHTML = `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${best > 0 && (s.scores[u] || 0) === best ? ' class="win"' : ''}><span>${i + 1}</span><b>${nm(u)}</b><i>${s.scores[u] || 0}</i></div>`).join('')}</div>`;
   } else if (s.ph === 'choose') {
     over.innerHTML = mine && priv.opts
-      ? `<div class="dr-card"><span class="dr-k">그릴 단어를 골라 주세요</span><div class="dr-opts">${priv.opts.map((w, i) => `<button class="dr-opt" data-a="word" data-v="${i}">${esc(w)}</button>`).join('')}</div></div>`
-      : `<div class="dr-card"><b class="dr-big">${nm(s.cur)}</b><span class="dr-k">단어 고르는 중</span></div>`;
+      ? `<div class="dr-card"><span class="dr-k">${L('그릴 단어를 골라 주세요', 'Pick a word to draw')}</span><div class="dr-opts">${priv.opts.map((w, i) => `<button class="dr-opt" data-a="word" data-v="${i}">${esc(w)}</button>`).join('')}</div></div>`
+      : `<div class="dr-card"><b class="dr-big">${nm(s.cur)}</b><span class="dr-k">${L('단어 고르는 중', 'Picking a word')}</span></div>`;
   } else if (s.ph === 'reveal') {
-    over.innerHTML = `<div class="dr-card"><span class="dr-k">정답</span><b class="dr-big">${esc(s.word || '')}</b><span class="dr-k">${s.got.length ? s.got.map(nm).join(', ') : '아무도 못 맞혔어요'}</span></div>`;
+    over.innerHTML = `<div class="dr-card"><span class="dr-k">${L('정답', 'Answer')}</span><b class="dr-big">${esc(s.word || '')}</b><span class="dr-k">${s.got.length ? s.got.map(nm).join(', ') : L('아무도 못 맞혔어요', 'No one got it')}</span></div>`;
   } else over.innerHTML = '';
   over.classList.toggle('on', !!over.innerHTML);
 }

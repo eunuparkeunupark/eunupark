@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f5f5f5">
+<meta name="description" content="Video calls and party games with your friends.">
 <title>EP Chill</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@900&family=Inter:wght@400;500;600;700;800&family=Asta+Sans:wght@400;600;800&display=swap">
@@ -232,7 +235,7 @@ body.ytmini #pview,body.ytmini #gview{padding-bottom:200px}body.ingame.ytmini #g
 .fx-note{margin-top:12px;min-height:20px;font-size:14px;color:#999;text-align:center}
 .fx-note:empty{display:none}
 @media (hover:hover){.fx-c:not(.on):hover{border-color:#666}}
-/* 필터 종류: 그림 + 이름(프리미엄은 노란 글씨) */
+/* 필터 종류: 그림 + 이름 */
 .fx-sws{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;margin-top:18px}
 .fx-sws.wide{grid-template-columns:repeat(3,1fr);gap:10px}
 .fx-sw{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#666;min-width:0}
@@ -244,8 +247,6 @@ body.ytmini #pview,body.ytmini #gview{padding-bottom:200px}body.ingame.ytmini #g
 .fx-sws.face{grid-template-columns:repeat(4,1fr)}
 .fx-sws.face .fx-sw i{aspect-ratio:1.15;padding:0;overflow:hidden}
 .fx-sws.face .fx-sw svg{height:100%}
-.prem{color:#e0a100!important}
-h3 .prem,.fx-lbl .prem{font-size:14px;font-weight:700;margin-left:4px}
 /* Plus: 내 꾸미기·방 꾸미기 창(app.js renderPlus) */
 .pl-card h4{margin:20px 0 10px;font-size:16px;font-weight:600;color:#666}.pl-card h3+h4{margin-top:14px}
 .pl-row{display:flex;flex-wrap:wrap;gap:10px}
@@ -254,7 +255,7 @@ h3 .prem,.fx-lbl .prem{font-size:14px;font-weight:700;margin-left:4px}
 .pl-c{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);padding:0}
 .pl-c.up{display:flex;align-items:center;justify-content:center;color:#999;background:#fff;padding:7px}
 .pl-row.wide{gap:16px;padding:4px 6px}
-/* 캠 테두리(프리미엄) */
+/* 캠 테두리 */
 .bd-rainbow{border-color:transparent!important;background:linear-gradient(#fff,#fff) padding-box,conic-gradient(from var(--bda,0deg),#ff5a5a,#ffc93c,#4cd47a,#4a90ff,#b05cff,#ff5a5a) border-box!important;animation:bdspin 6s linear infinite}
 @property --bda{syntax:'<angle>';inherits:false;initial-value:0deg}
 @keyframes bdspin{to{--bda:360deg}}
@@ -503,6 +504,9 @@ html[data-slide]::view-transition-old(stage){animation-name:slide-out}html[data-
 .en-card input.en-pin{margin-top:10px}
 .pin-acts{display:flex;gap:8px;margin-top:16px}
 .en-go.ghost{background:#f1f1f1;color:#c00}
+.en-go.gray{background:#f1f1f1;color:#555}.en-go.red{background:#c00}
+.ask-card h2{margin:0;font-size:20px;font-weight:800;word-break:keep-all}.ask-card p{margin:10px 0 0;color:#666;font-size:15px;line-height:1.5;word-break:keep-all}.ask-card .pin-acts{margin-top:22px}#ask{z-index:80}
+.lb-off{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;height:100%;padding:24px;text-align:center}.lb-off h2{margin:0;font-size:20px;font-weight:800;word-break:keep-all}.lb-off p{margin:0 0 6px;color:#666;font-size:15px;line-height:1.5;word-break:keep-all}.lb-off .en-go{width:min(300px,100%)}
 .pin-x{border:0;background:none;color:#999;font-weight:600;margin-top:12px;padding:6px 12px}
 
 /* 게임 무대(받은 디자인): 위 캠 한 줄(차례 = 빨간 테두리) + 아래 게임 */
@@ -606,7 +610,7 @@ body.gpick .strip{display:none}
 .mf-news{color:#999;font-weight:600;font-size:clamp(15px,2.4vh,19px);text-align:center;margin-bottom:auto}
 .mf .lr-w{margin-bottom:10px}.mf-red{color:#c00}.mf-end .mf-news{margin:10px 0 0}
 .lr-foot{display:flex;align-items:center;gap:12px;color:#999;font-weight:700;margin-top:18px;min-height:34px}
-.lr-t::after{content:'s'}
+.lr-t::after{content:'s'}:lang(ko) .lr-t::after{content:'초'}
 .lr-end{justify-content:center;gap:6px;min-height:0}
 .lr-k{color:#999;font-size:22px;font-weight:600}
 .lr-who{font-size:clamp(34px,7vh,60px);font-weight:800}
@@ -748,7 +752,7 @@ body.oxq #grid{display:none}
 .g-panel.bg-panel{width:min(100%,620px,calc(var(--sh,70dvh) - var(--ch,200px) - 190px));min-width:min(100%,330px);padding:12px}
 .bg-b{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,.8vw,8px)}
 .bg-b>*{container-type:inline-size;aspect-ratio:1;min-width:0;border:1px solid var(--line);border-radius:14%;background:#fff;color:#222;display:flex;align-items:center;justify-content:center;padding:2px;font-style:normal;font-family:inherit}
-.bg-b span{font-size:clamp(11px,20cqw,20px);font-weight:700;line-height:1.15;text-align:center;word-break:break-all}
+.bg-b span{font-size:clamp(11px,20cqw,20px);font-weight:700;line-height:1.15;text-align:center;word-break:break-all}:lang(en) .bg-b span{font-size:clamp(8px,14cqw,16px);word-break:normal;overflow-wrap:anywhere}
 .bg-b.my button{border-color:#16181d}@media (hover:hover){.bg-b button:hover{background:#16181d;color:#fff}}
 .bg-b .on{background:#16181d;border-color:#16181d;color:#fff}.bg-b .ln{background:#c00;border-color:#c00}.bg-b .now{box-shadow:0 0 0 3px #ffd21f}
 /* 윷놀이 */
@@ -983,6 +987,8 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .in-lobby .sw{display:flex;flex:none;margin-left:5px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:2px;box-shadow:var(--w-soft-1)}
 .sw button{border:0;border-radius:999px;background:none;color:#999;font-size:14px;font-weight:600;height:30px;padding:0 13px}
 .sw button[aria-pressed=true]{background:#16181d;color:#fff}
+@media (max-width:480px){.in-lobby .top{flex-wrap:nowrap}.in-lobby .bk:not([hidden])~.sw{margin-left:0}.in-lobby .bk:not([hidden])~.sw button{padding:0 7px;font-size:11px}}
+@media (max-width:340px){.in-lobby .bk:not([hidden])~.sw button{padding:0 5px}}
 .w-fab[hidden]{display:none!important}
 #home{height:100%;overflow-y:auto;padding:4px 0 24px}
 .mp-join{display:flex;gap:10px;width:min(100%,900px);margin:0 auto clamp(10px,3.3vw,24px)}
@@ -1116,40 +1122,40 @@ body.gpick #pview{flex:1 0 auto}
 <div class="app">
   <header class="top" id="top">
     <div class="l">
-      <button class="ib bk" id="bBack" title="Back" aria-label="Back" hidden></button>
-      <button type="button" class="w-logo logo" title="Home" aria-label="EP Chill"><span class="w-logo-name">Chill</span></button>
-      <div class="sw" id="sw" role="group"><button data-h="" aria-pressed="false">Online</button><button data-h="offline" aria-pressed="false">Offline</button></div>
-      <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room"></button>
-      <button class="ib rm-only" id="bMem" title="Members" aria-label="Members"></button>
-      <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link"></button>
-      <button class="ib rm-only" id="bSet" title="Settings" aria-label="Settings"></button>
-      <button class="ib rm-only hang" id="bHang" title="Leave" aria-label="Leave"></button>
+      <button class="ib bk" id="bBack" title="Back" aria-label="Back" data-ko="뒤로" hidden></button>
+      <button type="button" class="w-logo logo" title="EP Chill" aria-label="EP Chill"><span class="w-logo-name">Chill</span></button>
+      <div class="sw" id="sw" role="group"><button data-h="" aria-pressed="false" data-ko="온라인">Online</button><button data-h="offline" aria-pressed="false" data-ko="오프라인">Offline</button></div>
+      <button class="ib rm-only" id="bLock" title="Lock room" aria-label="Lock room" data-ko="방 잠그기"></button>
+      <button class="ib rm-only" id="bMem" title="Members" aria-label="Members" data-ko="멤버"></button>
+      <button class="ib rm-only" id="bShare" title="Invite link" aria-label="Invite link" data-ko="초대 링크"></button>
+      <button class="ib rm-only" id="bSet" title="Settings" aria-label="Settings" data-ko="설정"></button>
+      <button class="ib rm-only hang" id="bHang" title="Leave" aria-label="Leave" data-ko="나가기"></button>
     </div>
-    <input class="rname rm-only" id="rname" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Room name">
+    <input class="rname rm-only" id="rname" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Room name" data-ko="방 이름">
     <div class="r">
-      <button class="ib rm-only" id="bMic" title="Microphone" aria-label="Microphone"></button>
-      <button class="ib rm-only" id="bCam" title="Camera" aria-label="Camera"></button>
-      <button class="ib rm-only" id="bFx" title="보정·필터" aria-label="보정·필터"></button>
-      <button class="ib rm-only" id="bBooth" title="네컷 사진" aria-label="네컷 사진"></button>
-      <button class="ib rm-only" id="bFull" title="Full screen" aria-label="Full screen"></button>
+      <button class="ib rm-only" id="bMic" title="Microphone" aria-label="Microphone" data-ko="마이크"></button>
+      <button class="ib rm-only" id="bCam" title="Camera" aria-label="Camera" data-ko="카메라"></button>
+      <button class="ib rm-only" id="bFx" title="Beauty & filters" aria-label="Beauty & filters" data-ko="보정·필터"></button>
+      <button class="ib rm-only" id="bBooth" title="Photo booth" aria-label="Photo booth" data-ko="네컷 사진"></button>
+      <button class="ib rm-only" id="bFull" title="Full screen" aria-label="Full screen" data-ko="전체화면"></button>
       <div id="account"></div>
     </div>
   </header>
   <main class="stage">
     <div id="gtitle" hidden></div>
     <section id="grid"></section>
-    <section id="sharebox" hidden><div class="sb-in"><img alt=""><video autoplay playsinline muted></video><span class="sb-from"></span><div class="sb-acts"><a class="sb-dl" download="chill-photo.jpg" aria-label="Download" title="Download"></a><button class="sb-x" aria-label="Stop sharing" title="Stop sharing"></button></div><button class="sb-bk" aria-label="도구" title="도구"></button></div></section>
+    <section id="sharebox" hidden><div class="sb-in"><img alt=""><video autoplay playsinline muted></video><span class="sb-from"></span><div class="sb-acts"><a class="sb-dl" download="chill-photo.jpg" title="Download" aria-label="Download" data-ko="다운로드"></a><button class="sb-x" title="Stop sharing" aria-label="Stop sharing" data-ko="같이 보기 끝내기"></button></div><button class="sb-bk" title="Tools" aria-label="Tools" data-ko="도구"></button></div></section>
     <section id="ytbox" hidden></section>
     <section id="gview" hidden></section>
     <section id="pview" hidden></section>
     <section id="lobby" hidden></section>
     <section id="home" class="home" hidden></section>
   </main>
-  <nav class="tabs" id="ltabs" hidden><button aria-label="친구" title="친구"></button><button aria-label="친구가 연 방" title="친구가 연 방"></button></nav>
+  <nav class="tabs" id="ltabs" hidden><button title="Friends" aria-label="Friends" data-ko="친구"></button><button title="Friends' rooms" aria-label="Friends' rooms" data-ko="친구가 연 방"></button></nav>
   <nav class="tabs rm-only" id="tabs">
-    <button data-tab="games" aria-label="Games" title="Games"></button>
-    <button data-tab="call" class="main on" aria-label="Call" title="Call"></button>
-    <button data-tab="plan" aria-label="Plan" title="Plan"></button>
+    <button data-tab="games" title="Games" aria-label="Games" data-ko="게임"></button>
+    <button data-tab="call" class="main on" title="Call" aria-label="Call" data-ko="통화"></button>
+    <button data-tab="plan" title="Plan" aria-label="Plan" data-ko="플랜"></button>
   </nav>
 </div>
 
@@ -1158,10 +1164,10 @@ body.gpick #pview{flex:1 0 auto}
     <img src="favicon.svg" alt="">
     <h1>EP CHILL</h1>
     <span class="en-room"></span>
-    <input name="name" maxlength="20" placeholder="Your name" autocomplete="nickname">
-    <input name="pin" class="en-pin pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Password" hidden>
-    <div class="en-dev"><button type="button" data-k="mic" aria-label="Microphone"></button><button type="button" data-k="cam" aria-label="Camera"></button></div>
-    <button class="en-go">Join</button>
+    <input name="name" maxlength="20" placeholder="Your name" data-ko="이름" autocomplete="nickname">
+    <input name="pin" class="en-pin pin-in" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Password" data-ko="비밀번호" hidden>
+    <div class="en-dev"><button type="button" data-k="mic" aria-label="Microphone" data-ko="마이크"></button><button type="button" data-k="cam" aria-label="Camera" data-ko="카메라"></button></div>
+    <button class="en-go" data-ko="들어가기">Join</button>
     <p class="en-law" id="enLaw" hidden></p>
   </form>
 </div>
@@ -1182,6 +1188,7 @@ body.gpick #pview{flex:1 0 auto}
 // WAE SSO(auth.eunupark.com) + Firebase(whyhot-60910). 방 참가 표시·신호는 chill_* 컬렉션(firebase/firestore.rules 의 chill 구역).
 // 로그인 안 했으면 손님(auth 서버 /api/guest 의 guest_* 커스텀 토큰, 안 되면 익명 로그인)으로 이름만 쳐서 입장(apps/lightworld 와 같은 방식).
 // *.eunupark.com 이 아닌 호스트(개발)는 같은 브라우저 탭끼리만 통하는 데모(js/store-local.js).
+import { L } from './js/i18n.js'; // 공통 셸보다 먼저(언어 기본값)
 import { createGate, mountProfile } from './wae/wae-shell.js';
 const AUTH = 'https://auth.eunupark.com';
 const ssoHost = /(^|\.)eunupark\.com$/i.test(location.hostname);
@@ -1200,6 +1207,15 @@ async function guestSignIn(A, auth) {
 }
 const gate = createGate({ name: 'Chill', onLogin: () => { if (sso) sso.goLogin(location.href, AUTH); } });
 
+// 인터넷이나 서버에 못 닿으면: 폰 하나로 하는 게임만(서비스 워커 sw.js 가 화면을 기기에 두어 비행기 모드에서도 열린다)
+async function startOffline() {
+  const [{ start }, { localStore }] = await Promise.all([appMod, import('./js/store-local.js')]);
+  const p = loadP() || {};
+  mountProfile(document.getElementById('account'), { user: { name: p.name || 'Guest', picture: navigator.onLine ? p.picture : '' }, onSignOut: () => location.reload() });
+  document.getElementById('account').classList.add('guest');
+  start({ ...localStore({ uid: 'offline', name: p.name || '', photo: '', guest: true }), offline: true });
+}
+
 async function startLocal() {
   const [{ start }, { localStore }] = await Promise.all([appMod, import('./js/store-local.js')]);
   let uid = sessionStorage.getItem('chill:uid');
@@ -1207,6 +1223,22 @@ async function startLocal() {
   const name = new URLSearchParams(location.search).get('name') || '';
   mountProfile(document.getElementById('account'), { user: { name: name || 'Guest' }, onSignOut: () => location.reload() });
   start(localStore({ uid, name, photo: '', guest: true }));
+}
+
+// 손님 데이터 지우기: 서버(친구·프로필·방·팩)와 이 브라우저에 있는 것 모두
+async function wipeGuest(A, auth) {
+  const { askBox } = await import('./js/util.js');
+  const ok = await askBox({ title: L('내 데이터를 모두 삭제할까요?', 'Delete all your data?'), text: L('손님으로 쓰던 이름, 친구, 만든 방이 사라지고 되돌릴 수 없어요.', 'Your guest name, friends and rooms will be gone. This cannot be undone.'), yes: L('삭제', 'Delete'), no: L('취소', 'Cancel') });
+  if (!ok) return;
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    const r = await fetch(`${AUTH}/api/guest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: true, confirm: 'DELETE', idToken }) });
+    if (!r.ok) throw new Error(String(r.status));
+  } catch (e) { console.warn('chill: delete guest', e); await askBox({ title: L('삭제하지 못했어요', "Couldn't delete"), text: L('잠시 뒤에 다시 해 주세요.', 'Please try again in a moment.'), no: L('닫기', 'Close') }); return; }
+  for (const k of Object.keys(localStorage)) if (/^chill[.:-]/.test(k)) localStorage.removeItem(k);
+  for (const k of Object.keys(sessionStorage)) if (/^chill[.:-]/.test(k)) sessionStorage.removeItem(k);
+  await A.signOut(auth).catch(() => {});
+  location.replace(location.pathname);
 }
 
 async function boot(cfg) {
@@ -1236,7 +1268,7 @@ async function boot(cfg) {
   acct.classList.toggle('guest', guest);
   mountProfile(acct, {
     user: { name: me.name || 'Guest', picture: me.photo },
-    items: guest ? [{ label: 'Sign in', onClick: () => sso.goLogin(location.href, AUTH) }] : [],
+    items: guest ? [{ label: L('로그인', 'Sign in'), onClick: () => sso.goLogin(location.href, AUTH) }, { label: L('내 데이터 삭제', 'Delete my data'), onClick: () => wipeGuest(A, auth) }] : [],
     onSignOut: async () => {
       try { await sso.logout({ authOrigin: AUTH }); } catch {}
       saveP(null); await A.signOut(auth).catch(() => {});
@@ -1260,12 +1292,26 @@ if (!ssoHost) { gate.hide(); startLocal(); }
 else {
   gate.loading();
   let cfg = null;
-  for (let i = 0; i < 3 && !cfg; i++) {
+  for (let i = 0; i < 3 && !cfg && (navigator.onLine || !i); i++) {
     if (i) await new Promise((r) => setTimeout(r, 700 * i));
     try { if (!sso) sso = await import(`${AUTH}/client.js`); const r = await fetch(`${AUTH}/api/config`, { cache: 'no-store' }); if (r.ok) cfg = await r.json(); } catch (e) { console.warn('chill: config', e); }
   }
-  if (!cfg) { gate.hide(); startLocal(); }
+  if (!cfg) { gate.hide(); startOffline(); }
   else { try { await boot(cfg); } catch (e) { console.error('login failed', e); gate.login(); } }
+}
+// 오프라인에서도 열리게: 화면 파일을 기기에 담아 둔다(sw.js). 개발 서버에서는 ?sw 로만
+if ('serviceWorker' in navigator && (ssoHost || new URLSearchParams(location.search).has('sw'))) {
+  // 위에서 로그인을 기다리는 동안 load 가 이미 지나갔을 수 있다
+  if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));
+  (async () => {
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      // 지금까지 불러온 파일 + 인터넷이 없을 때만 쓰는 파일(store-local). 늦게 불러오는 것이 있어 잠시 뒤 한 번 더
+      const keep = () => reg.active?.postMessage({ t: 'keep', urls: [new URL('js/store-local.js', location.href.split(/[?#]/)[0]).href, ...performance.getEntriesByType('resource').map((r) => r.name)] });
+      keep(); setTimeout(keep, 5000);
+    } catch (e) { console.warn('chill: sw', e); }
+  })();
 }
 </script>
 </body>

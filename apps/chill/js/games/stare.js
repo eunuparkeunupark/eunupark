@@ -1,5 +1,6 @@
 // 눈싸움(2~10명, 세 판): 먼저 깜빡이는 사람부터 탈락, 마지막까지 버틴 사람이 +3(둘째 +2, 셋째 +1).
 // 버틴 시간은 각자 브라우저가 잰 값(네트워크가 느려도 손해 없음).
+import { L } from '../i18n.js';
 import { live, has, go, setup, ready, camIn, add, finish, leave, pub, badge, view } from './camkit.js';
 const T = { show: 3600, go: 60000, judge: 900, reveal: 5500 };
 const NOCAM = 4000; // 시작하고 이만큼 지나도 얼굴이 안 잡힌 사람은 탈락
@@ -17,8 +18,8 @@ function reveal(S, ctx) {
   go(S, 'reveal', ctx, T.reveal);
 }
 export default {
-  key: 'stare', title: '눈싸움', min: 2, max: 10,
-  rules: '화면을 똑바로 보고 버텨요. 먼저 깜빡이면 져요.',
+  key: 'stare', title: L('눈싸움', 'Staring Contest'), min: 2, max: 10,
+  rules: L('화면을 똑바로 보고 버텨요. 먼저 깜빡이면 져요.', 'Look straight at the screen and hold on. First to blink loses.'),
   init(S, players, ctx) { setup(S, players, ctx, { total: 3, fell: {}, pts: {} }); },
   input(S, uid, m, ctx) {
     if (S.over || camIn(S, uid, m) || m.a !== 'out' || m.r !== `${S.id}:${S.n}` || !(S.ph === 'go' || S.ph === 'judge')) return;

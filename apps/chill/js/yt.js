@@ -5,6 +5,7 @@
 //  · 끄기는 사진·화면 공유와 같은 'unshare'(app.js)
 // 광고가 사람마다 달라서: 새 영상은 튼 사람의 영상이 실제로 나오기 시작할 때까지 기다리고(wait, 먼저 나온 사람은 첫 장면에서 멈춰 있음), 그 뒤에 늦은 사람은 저절로 따라잡는다.
 // 플레이어: 외부 스크립트(iframe_api) 없이 iframe 과 postMessage 로 직접 주고받는다(enablejsapi). 규격은 iframe_api 가 안에서 쓰는 것과 같음.
+import { L } from './i18n.js';
 import { icon } from './util.js';
 
 const HOST = 'https://www.youtube-nocookie.com', DAY = 86400000, MAX = 50, HOLD = 12000, DRIFT = 1;
@@ -37,14 +38,14 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   const Q = new Map(), gone = new Set(), dead = new Set(); // 목록 · 이미 틀었거나 뺀 항목 · 끝난 세션
   const pn = () => performance.now();
   const now = () => (T ? T.pos + (T.play && !T.wait ? (pn() - T.an) / 1000 : 0) : 0);
-  const myName = () => String(me.name || 'Guest').slice(0, 20);
+  const myName = () => String(me.name || L('손님', 'Guest')).slice(0, 20);
   const list = () => [...Q.values()].sort((a, b) => a.o - b.o || (a.i < b.i ? -1 : 1));
 
   // ── 화면: 한 번만 만들고 자리(크게·작게)는 class 로만(iframe 은 옮기면 처음부터 다시 불러온다) ──
   const B = (k, label, ic, cls = '') => `<button type="button" class="yv-b ${cls}" data-y="${k}" aria-label="${label}" title="${label}">${ic}</button>`;
-  box.innerHTML = `<div class="yv-in"><div class="yv-top"><span class="yv-nm"></span>${B('toggle', '재생', '', 'yv-pp')}${B('big', '크게 보기', icon('full'))}</div><div class="yv-v"></div>
-    <div class="yv-bar"><p class="yv-msg" role="status" hidden></p><div class="yv-r"><span class="yv-t">0:00</span><input type="range" class="yv-sk" min="0" max="100" step="1" value="0" aria-label="재생 위치"><span class="yv-d">0:00</span></div>
-    <div class="yv-r">${B('toggle', '재생', '', 'yv-pp dk')}${B('back', '10초 뒤로', '−10', 'tx')}${B('fwd', '10초 앞으로', '+10', 'tx')}${B('next', '다음 영상', icon('next'))}<a class="yv-ti" target="_blank" rel="noopener"></a><span class="yv-vo">${B('mute', '소리', '')}<input type="range" class="yv-vl" min="0" max="100" aria-label="영상 소리 크기"></span>${B('list', '영상 목록', icon('list'))}${B('full', '전체화면', icon('full'))}${B('stop', '모두 끄기', icon('close'))}</div></div></div>`;
+  box.innerHTML = `<div class="yv-in"><div class="yv-top"><span class="yv-nm"></span>${B('toggle', L('재생', 'Play'), '', 'yv-pp')}${B('big', L('크게 보기', 'Open'), icon('full'))}</div><div class="yv-v"></div>
+    <div class="yv-bar"><p class="yv-msg" role="status" hidden></p><div class="yv-r"><span class="yv-t">0:00</span><input type="range" class="yv-sk" min="0" max="100" step="1" value="0" aria-label="${L('재생 위치', 'Position')}"><span class="yv-d">0:00</span></div>
+    <div class="yv-r">${B('toggle', L('재생', 'Play'), '', 'yv-pp dk')}${B('back', L('10초 뒤로', 'Back 10 seconds'), '−10', 'tx')}${B('fwd', L('10초 앞으로', 'Forward 10 seconds'), '+10', 'tx')}${B('next', L('다음 영상', 'Up next'), icon('next'))}<a class="yv-ti" target="_blank" rel="noopener"></a><span class="yv-vo">${B('mute', L('소리', 'Sound'), '')}<input type="range" class="yv-vl" min="0" max="100" aria-label="${L('영상 소리 크기', 'Video volume')}"></span>${B('list', L('영상 목록', 'Queue'), icon('list'))}${B('full', L('전체화면', 'Full screen'), icon('full'))}${B('stop', L('모두 끄기', 'Close for everyone'), icon('close'))}</div></div></div>`;
   const $ = (q) => box.querySelector(q), inn = $('.yv-in'), hole = $('.yv-v'), sk = $('.yv-sk'), vl = $('.yv-vl'), msg = $('.yv-msg');
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
   if (IOS) vl.hidden = true; // 아이폰·아이패드는 웹에서 영상 소리 크기를 못 바꿈(켬/끔만)
@@ -98,8 +99,8 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   }
   function ended() { const n = list()[0]; if (n) start(n, 0, true); else act({ play: 0, pos: Math.max(0, P.dur - 0.5) }); }
   function failed(c) {
-    P.err = [101, 150].includes(c) ? '이 영상은 YouTube 안에서만 볼 수 있게 되어 있어요.' : c === 100 ? '지워졌거나 비공개 영상이에요.' : '이 영상을 틀 수 없어요.';
-    const i = T.i; if (T.by === me.uid && Q.size) { P.err += ' 다음 영상으로 넘어갈게요.'; setTimeout(() => { if (T && T.i === i && P && P.err && Q.size) next(); }, 3500); }
+    P.err = [101, 150].includes(c) ? L('이 영상은 YouTube 안에서만 볼 수 있게 되어 있어요.', 'This video can only be watched on YouTube.') : c === 100 ? L('지워졌거나 비공개 영상이에요.', 'This video is private or was deleted.') : L('이 영상을 틀 수 없어요.', "This video can't be played.");
+    const i = T.i; if (T.by === me.uid && Q.size) { P.err += L(' 다음 영상으로 넘어갈게요.', ' Moving on to the next one.'); setTimeout(() => { if (T && T.i === i && P && P.err && Q.size) next(); }, 3500); }
     paint();
   }
   function sound() { if (!P || !P.ready) return; post({ event: 'command', func: muted ? 'mute' : 'unMute', args: [] }); post({ event: 'command', func: 'setVolume', args: [vol] }); }
@@ -150,7 +151,7 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
     }
     // 소리 나는 자동 재생을 브라우저가 막으면(아이폰 등) 영상을 직접 눌러야 함
     const idle = T.play && !P.held && s !== 1 && s !== 3; if (!idle) P.stuck = 0; else if (!P.stuck) P.stuck = t;
-    const m = P.err || (!P.ready ? (t - P.born > 12000 ? 'YouTube 에 연결할 수 없어요.' : '') : idle && t - P.stuck > 4500 ? '영상이 안 나오면 한 번 눌러 주세요.' : T.wait && P.held ? '모두 준비되면 시작해요…' : '');
+    const m = P.err || (!P.ready ? (t - P.born > 12000 ? L('YouTube 에 연결할 수 없어요.', "Can't reach YouTube.") : '') : idle && t - P.stuck > 4500 ? L('영상이 안 나오면 한 번 눌러 주세요.', "Tap once if the video doesn't start.") : T.wait && P.held ? L('모두 준비되면 시작해요…', 'Starting when everyone is ready…') : '');
     if (msg.textContent !== m) { msg.textContent = m; msg.hidden = !m; fit(); }
     if (!drag) { const d = P.dur; sk.max = Math.max(1, Math.floor(d)); const v = Math.min(now(), d || 1e9); sk.value = v; bar(v); set('.yv-d', P.live ? 'LIVE' : clock(d)); sk.disabled = P.live || !d; }
   }
@@ -161,8 +162,8 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
   const bar = (v) => { set('.yv-t', clock(v)); sk.style.setProperty('--k', `${(100 * v) / sk.max}%`); };
   function paint() {
     if (!T) return;
-    const on = !!T.play, x = T.x || 'YouTube 영상'; set('.yv-nm', x); set('.yv-ti', x); $('.yv-ti').href = watchURL(T.v);
-    for (const b of box.querySelectorAll('.yv-pp')) if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = icon(on ? 'pause' : 'play'); b.title = on ? '일시정지' : '재생'; b.setAttribute('aria-label', b.title); }
+    const on = !!T.play, x = T.x || L('YouTube 영상', 'YouTube video'); set('.yv-nm', x); set('.yv-ti', x); $('.yv-ti').href = watchURL(T.v);
+    for (const b of box.querySelectorAll('.yv-pp')) if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = icon(on ? 'pause' : 'play'); b.title = on ? L('일시정지', 'Pause') : L('재생', 'Play'); b.setAttribute('aria-label', b.title); }
     $('[data-y=next]').disabled = !Q.size; const mb = $('[data-y=mute]'), q = String(muted); if (mb.dataset.on !== q) { mb.dataset.on = q; mb.innerHTML = icon(muted ? 'volOff' : 'vol'); }
     vl.style.setProperty('--k', `${vol}%`);
   }
@@ -212,7 +213,7 @@ export function initYt({ call, me, box, toast, nameOf, onBegin, onStop, onChange
     end() { if (!T) return; dead.add(T.s); T = null; kill(); if (document.fullscreenElement === inn) document.exitFullscreen(); show('off'); onChange(); },
     onData(uid, m) {
       if (m.t === 'open') { const l = list(); for (let i = 0; i < l.length; i += 20) call.send(uid, { t: 'ytq', a: l.slice(i, i + 20) }); if (T) call.send(uid, say(T)); return; }
-      if (m.t === 'ytq') { if (!Array.isArray(m.a)) return; let n = 0, last = null; for (const r of m.a.slice(0, 20)) { const it = cleanItem(r); if (it && it.i !== T?.i && put(it)) { n++; last = it; } } if (n === 1 && T && m.a.length === 1) toast(`${last.n || nameOf(uid)} 님이 다음 영상을 담았어요`); paint(); onChange(); return; }
+      if (m.t === 'ytq') { if (!Array.isArray(m.a)) return; let n = 0, last = null; for (const r of m.a.slice(0, 20)) { const it = cleanItem(r); if (it && it.i !== T?.i && put(it)) { n++; last = it; } } if (n === 1 && T && m.a.length === 1) toast(L(`${last.n || nameOf(uid)} 님이 다음 영상을 담았어요`, `${last.n || nameOf(uid)} queued a video`)); paint(); onChange(); return; }
       if (m.t === 'ytd') { if (!ID.test(m.i)) return; Q.delete(m.i); gone.add(m.i); paint(); onChange(); return; }
       const c = cleanState(m); if (!c || dead.has(c.s)) return;
       if (T && (c.at < T.at || (c.at === T.at && c.by <= T.by))) return;

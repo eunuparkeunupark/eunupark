@@ -1,6 +1,7 @@
 // 참참참(2~10명): 돌아가며 한 명이 공격. "참 참 참!" 마지막 박자에 모두 고개를 왼쪽이나 오른쪽으로 돌린다.
 // 공격하는 사람과 (마주 본 화면에서) 같은 쪽으로 돌렸거나 안 돌리면 걸림. 세 번 하고 공격이 넘어간다.
 // 공격 = 잡은 사람마다 +1, 세 번 다 피한 사람 +2. 방향 v: 1 = 자기 원래 영상에서 오른쪽, -1 = 왼쪽, 0 = 안 돌림.
+import { L } from '../i18n.js';
 import { live, has, go, setup, ready, camIn, add, finish, leave, pub, badge, view } from './camkit.js';
 const T = { show: 3600, beat: 1300, snap: 1400, hit: 2600 };
 const TRIES = 3;
@@ -22,8 +23,8 @@ function judge(S, ctx) {
   go(S, 'hit', ctx, T.hit);
 }
 export default {
-  key: 'cham', title: '참참참', min: 2, max: 10,
-  rules: '마지막 참! 에 고개를 돌려요. 공격과 같은 쪽을 보면 걸려요.',
+  key: 'cham', title: L('참참참', 'Look Away'), min: 2, max: 10,
+  rules: L('마지막 참! 에 고개를 돌려요. 공격과 같은 쪽을 보면 걸려요.', "Turn your head on the last beat. Look the same way as the attacker and you're caught."),
   init(S, players, ctx) {
     setup(S, players, ctx, { star: '', try: 0, caught: [], dirs: {}, now: [] });
     S.queue = (players.length <= 3 ? [...players, ...players] : players.slice()).slice(0, 8); S.total = S.queue.length;

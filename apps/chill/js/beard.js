@@ -2,6 +2,7 @@
 // 자라는 방향·길이·휨·뭉침은 표준 얼굴에서 한 번 계산해 둔다. 그릴 때는 뿌리만 얼굴 점을 따라 옮기고 나머지는 머리 자세로 돌린다
 // → 입을 움직이면 뿌리가 따라가고, 옆을 보면 턱 밖으로 털이 실제로 튀어나온다. 가는 털은 1px 보다 얇아지면 굵기 대신 투명도로 그려 자글거리지 않는다.
 // 털 밑에는 뿌리 그늘(까칠 수염은 깎은 자국 점)을 얼굴 메시 텍스처로 한 겹 깐다(paintRoots).
+import { L } from './i18n.js';
 import { UV, TRI, XYZ } from './facemesh.js';
 
 const N = XYZ.length / 3;
@@ -18,14 +19,14 @@ const REG = {
 const BOX = Object.fromEntries(Object.entries(REG).map(([k, l]) => [k, [Math.min(...l.map((p) => p[0])) - 0.4, 99, Math.min(...l.map((p) => p[1])) - 0.4, Math.max(...l.map((p) => p[1])) + 0.4]]));
 // 종류: r = 자리마다 [길이 cm, 촘촘함], clump 뭉침, lift 살에서 뜨는 정도, curl 곱슬, dots 깎은 자국, tip 카이저처럼 끝을 말아 올림. 첫 번째만 기본, 나머지는 프리미엄 표시
 export const BEARDS = [
-  { n: '풀 수염', r: { M: [0.8, 1.7], K: [0.85, 0.9], S: [0.6, 0.8], G: [1.5, 1], C: [1.0, 1] }, clump: 0.42, lift: 0.42, curl: 0.05 },
-  { n: '콧수염', r: { M: [0.95, 2.6] }, clump: 0.35, lift: 0.36, curl: 0.02, plus: true },
-  { n: '턱수염', r: { S: [0.7, 1.8], G: [1.7, 2] }, clump: 0.45, lift: 0.45, curl: 0.05, plus: true },
-  { n: '고티', r: { M: [0.7, 2], K: [0.7, 1.9], S: [0.6, 1.8], G: [1.25, 1.9] }, clump: 0.38, lift: 0.4, curl: 0.03, plus: true },
-  { n: '까칠 수염', r: { M: [0.19, 0.85], K: [0.19, 0.6], S: [0.19, 0.6], G: [0.22, 0.85], C: [0.19, 0.62] }, clump: 0, lift: 0.75, curl: 0, dots: true, plus: true },
-  { n: '긴 수염', r: { M: [1.25, 1.7], K: [1.7, 1], S: [1.0, 0.9], G: [4.4, 1.25], C: [2.2, 1.1] }, clump: 0.55, lift: 0.4, curl: 0.09, plus: true },
-  { n: '카이저', r: { M: [1.0, 3.4] }, clump: 0, lift: 0.34, curl: 0, tip: true, plus: true },
-  { n: '턱선 수염', r: { J: [0.6, 1.15], S: [0.5, 0.8] }, clump: 0.25, lift: 0.4, curl: 0.02, plus: true },
+  { n: L('풀 수염', 'Full beard'), r: { M: [0.8, 1.7], K: [0.85, 0.9], S: [0.6, 0.8], G: [1.5, 1], C: [1.0, 1] }, clump: 0.42, lift: 0.42, curl: 0.05 },
+  { n: L('콧수염', 'Mustache'), r: { M: [0.95, 2.6] }, clump: 0.35, lift: 0.36, curl: 0.02, plus: true },
+  { n: L('턱수염', 'Chin beard'), r: { S: [0.7, 1.8], G: [1.7, 2] }, clump: 0.45, lift: 0.45, curl: 0.05, plus: true },
+  { n: L('고티', 'Goatee'), r: { M: [0.7, 2], K: [0.7, 1.9], S: [0.6, 1.8], G: [1.25, 1.9] }, clump: 0.38, lift: 0.4, curl: 0.03, plus: true },
+  { n: L('까칠 수염', 'Stubble'), r: { M: [0.19, 0.85], K: [0.19, 0.6], S: [0.19, 0.6], G: [0.22, 0.85], C: [0.19, 0.62] }, clump: 0, lift: 0.75, curl: 0, dots: true, plus: true },
+  { n: L('긴 수염', 'Long beard'), r: { M: [1.25, 1.7], K: [1.7, 1], S: [1.0, 0.9], G: [4.4, 1.25], C: [2.2, 1.1] }, clump: 0.55, lift: 0.4, curl: 0.09, plus: true },
+  { n: L('카이저', 'Handlebar'), r: { M: [1.0, 3.4] }, clump: 0, lift: 0.34, curl: 0, tip: true, plus: true },
+  { n: L('턱선 수염', 'Chinstrap'), r: { J: [0.6, 1.15], S: [0.5, 0.8] }, clump: 0.25, lift: 0.4, curl: 0.02, plus: true },
 ];
 
 let artId = 0;

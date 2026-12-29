@@ -10,6 +10,7 @@
 import { FieldPath } from 'firebase-admin/firestore'
 import { health, parseError, saveError } from './errors.js'
 import { applyCors, json, readCookie } from './http.js'
+import { profileOf } from './renew.js'
 import { currentHost, isAdminClaims, membersCors, serviceFromReturn } from './members.js'
 
 export const RECORDS = 'wae_records'
@@ -59,11 +60,12 @@ export async function saveRecord(db, claims, svc, now = Date.now()) {
     if (now - open.data().last >= MIN_WRITE_MS) await open.ref.update({ last: now })
     return
   }
+  const p = profileOf(claims)
   await db.collection(RECORDS).doc(recordId(claims.uid, now)).set({
     uid: claims.uid,
-    name: claims.name ?? null,
-    email: claims.email ?? null,
-    picture: claims.picture ?? null,
+    name: p.name,
+    email: p.email,
+    picture: p.picture,
     svc,
     at: now,
     last: now,

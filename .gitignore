@@ -13,3 +13,8 @@ __pycache__/
 apps/study/bank*.json
 tools/.kocache/
 *.epb
+# 안드로이드 서명 키·앱 파일(저장소가 공개라 절대 커밋하지 않는다)
+*.keystore
+*.jks
+*.aab
+*.apk

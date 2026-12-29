@@ -1,6 +1,7 @@
 // 캠 게임 화면: 오렌지 게임·눈싸움·참참참·무궁화 꽃이 피었습니다(캠 칸을 이 화면 안에 크게) + 냠냠(내 캠 위로 음식)·누구 눈코입?(섞은 얼굴).
 // 얼굴·움직임은 camsense.js 가 재고, 결과만 호스트에게, 걸린 순간 사진·두 손 사이 오렌지·눈코입 조각은 DataChannel 로 모두에게(서버 저장 없음).
 // 메시지: cgs {r,img} 걸린 사진 · cgm {v,x,y,d} 지금 오렌지 크기(cm)·자리 · cgp {r,p:[눈,코,입]} 조각
+import { L as tr } from './i18n.js';
 import { esc, initial } from './util.js';
 import { sound } from './sound.js';
 import { C, sense, grab, cut, video, loadingFace } from './camsense.js';
@@ -182,7 +183,7 @@ function yumDraw() {
 
 // ── 누구 눈코입?: 얼굴 하나(눈·코·입 조각) + 고르기 ──
 const P = { k: 0, g: [null, null, null], round: '', shot: '' };
-const PART = ['눈', '코', '입'];
+const PART = [tr('눈', 'Eyes'), tr('코', 'Nose'), tr('입', 'Mouth')];
 node.addEventListener('click', (e) => {
   const b = e.target.closest('[data-k],[data-w]'); if (!b || !S || S.key !== 'parts' || S.ph !== 'guess') return;
   if (b.dataset.k != null) P.k = +b.dataset.k;
@@ -202,7 +203,7 @@ export function mount(root, p) {
   if (key === 'stare') s.start = s.until - s.max;
   S = mine ? s : null; node.dataset.g = key; node.classList.toggle('over', over);
   sense(A.call, mine ? (key === 'mugung' ? 'move' : key === 'orange' ? 'hands' : 'face') : null, frame);
-  if (mine && camGame !== s.id) { camGame = s.id; if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast('카메라를 켤 수 없어요'); }); }
+  if (mine && camGame !== s.id) { camGame = s.id; if (!A.call.S.cam) A.call.toggleCam().then((ok) => { if (!ok) A.toast(tr('카메라를 켤 수 없어요', "Can't turn on the camera")); }); }
   const ph = `${s.id}|${s.n}|${s.try || 0}|${s.ph}|${over}`, fresh = ph !== phase; phase = ph; // 단계가 막 바뀜(소리·찍기 한 번)
   setT(nEl, over || !s.total || !s.n ? '' : `${s.n}/${s.total}`);
   const timed = !over && ['go', 'guess'].includes(s.ph) && key !== 'stare';
@@ -214,7 +215,7 @@ export function mount(root, p) {
   play.classList.toggle('only', key === 'yum' || key === 'parts' || key === 'dodge');
   endEl.hidden = !over;
   if (over) {
-    setT(head, '최종 점수'); head.style.fontSize = ''; head.classList.remove('red'); setH(sub, ''); setH(foot, '');
+    setT(head, tr('최종 점수', 'Final score')); head.style.fontSize = ''; head.classList.remove('red'); setH(sub, ''); setH(foot, '');
     const val = (u) => (key === 'orange' ? (s.outs.includes(u) || !s.cam[u] && !isBot(u) ? s.outs.indexOf(u) : 99) : key === 'mugung' ? Math.round(s.pos[u] || 0) : s.scores[u] || 0), rank = s.order.slice().sort((a, b) => val(b) - val(a)), top = val(rank[0]);
     setH(endEl, `<div class="dr-card dr-rank">${rank.map((u, i) => `<div${top > 0 && val(u) === top ? ' class="win"' : ''}><span>${i + 1}</span><b>${esc(nm(u))}</b><i>${key === 'orange' ? (s.best[u] ? `${Math.round(s.best[u])}cm` : '') : `${val(u)}${key === 'mugung' ? 'm' : ''}`}</i></div>`).join('')}</div>`);
     place(star, [], p); place(box, [], p); return;
@@ -222,8 +223,8 @@ export function mount(root, p) {
   for (const [u, t] of tiles) if (key !== 'orange' && !t.or.hidden) orange(u, null);
   // 준비: 얼굴(무궁화는 캠)이 잡혔는지 칸마다
   if (s.ph === 'ready') {
-    const self = !A.call.S.cam ? '캠을 켜 주세요' : C.fail && key !== 'mugung' ? 'AI 를 불러오지 못했어요' : loadingFace() ? 'AI 준비 중…' : s.cam[me] ? '친구들을 기다리는 중…' : key === 'orange' ? '어깨까지 보이게 앉아 주세요' : '얼굴을 화면에 보여 주세요';
-    setT(head, mine ? self : '준비 중…'); setH(sub, ''); setH(foot, ''); mid.hidden = true; play.hidden = !OWN_TILES.includes(key); if (play.hidden) return;
+    const self = !A.call.S.cam ? tr('캠을 켜 주세요', 'Turn on your camera') : C.fail && key !== 'mugung' ? tr('AI 를 불러오지 못했어요', "Couldn't load the AI") : loadingFace() ? tr('AI 준비 중…', 'Getting the AI ready…') : s.cam[me] ? tr('친구들을 기다리는 중…', 'Waiting for friends…') : key === 'orange' ? tr('어깨까지 보이게 앉아 주세요', 'Sit so your shoulders show') : tr('얼굴을 화면에 보여 주세요', 'Show your face on camera');
+    setT(head, mine ? self : tr('준비 중…', 'Getting ready…')); setH(sub, ''); setH(foot, ''); mid.hidden = true; play.hidden = !OWN_TILES.includes(key); if (play.hidden) return;
     place(star, [], p); place(box, s.order, p); star.hidden = true; fit(s.order.length, false, key === 'orange' ? 1.4 : 0.95);
     for (const u of s.order) { const ok = isBot(u) || s.cam[u]; deco(u, { stamp: ok ? 'OK' : '', ok, out: !ok }); }
     return;
@@ -232,10 +233,10 @@ export function mount(root, p) {
   if (key === 'orange') {
     star.hidden = true; place(star, [], p); place(box, s.order, p); fit(s.order.length, false, 1.4);
     const my = s.cur === me, now1 = C.orb && now - C.hAt < 450, L = lo(s.prev), H = hi(s.prev), big = s.ph === 'turn' || s.ph === 'ok';
-    const mineBad = my && s.ph === 'turn' ? (!now1 ? '두 손이 다 보이게 해 주세요' : C.cm < L ? '더 크게!' : C.cm > H ? '너무 커요!' : '그대로!') : '';
-    setT(head, s.ph === 'show' ? (my ? '내가 먼저! 작은 오렌지부터' : `${nm(s.cur)}부터 작은 오렌지`) : s.ph === 'fail' ? `${nm(s.last)} 탈락!` : s.ph === 'ok' ? '오렌지!' : mineBad || nm(s.cur));
+    const mineBad = my && s.ph === 'turn' ? (!now1 ? tr('두 손이 다 보이게 해 주세요', 'Keep both hands in view') : C.cm < L ? tr('더 크게!', 'Bigger!') : C.cm > H ? tr('너무 커요!', 'Too big!') : tr('그대로!', 'Hold it!')) : '';
+    setT(head, s.ph === 'show' ? (my ? tr('내가 먼저! 작은 오렌지부터', 'You go first! Start small') : tr(`${nm(s.cur)}부터 작은 오렌지`, `First up: ${nm(s.cur)}, start small`)) : s.ph === 'fail' ? tr(`${nm(s.last)} 탈락!`, `${nm(s.last)} is out!`) : s.ph === 'ok' ? tr('오렌지!', 'Orange!') : mineBad || nm(s.cur));
     head.classList.toggle('big', big); head.style.fontSize = s.ph === 'ok' ? `${Math.min(64, 24 + s.prev * 0.4)}px` : ''; head.classList.toggle('red', s.ph === 'turn' && my && now1 && C.cm > H);
-    setH(sub, s.ph === 'show' ? (s.n === 1 ? '<span class="cb-tip">앞 사람보다 조금 더 크게, 오렌지!</span>' : '') : big ? `<span class="cb-tip">${s.ph === 'ok' || !s.prev ? (s.prev ? `${Math.round(s.prev)}cm` : '작게 시작') : `${Math.round(L)}~${Math.round(H)}cm`}</span>` : '');
+    setH(sub, s.ph === 'show' ? (s.n === 1 ? tr('<span class="cb-tip">앞 사람보다 조금 더 크게, 오렌지!</span>', '<span class="cb-tip">Orange! A little bigger than the last one</span>') : '') : big ? `<span class="cb-tip">${s.ph === 'ok' || !s.prev ? (s.prev ? `${Math.round(s.prev)}cm` : tr('작게 시작', 'Start small')) : `${Math.round(L)}~${Math.round(H)}cm`}</span>` : '');
     for (const u of s.order) {
       const cur = s.cur === u, live1 = u === me ? (now1 ? { ...C.orb, v: C.cm } : null) : orbs.get(u) && now - orbs.get(u).at < 900 ? orbs.get(u) : null, fake = (v) => ({ x: 0.5, y: 0.62, d: Math.min(0.95, v / 130), v });
       let o = null;
@@ -243,15 +244,15 @@ export function mount(root, p) {
       else if (cur && s.ph === 'ok') o = { ...(live1 || (tiles.get(u)?.last?.k === s.round ? tiles.get(u).last : fake(s.prev))), v: s.prev, cls: 'done' };
       if (live1 && cur) tiles.get(u).last = { ...live1, k: s.round };
       orange(u, o);
-      deco(u, { hi: cur && big, out: s.outs.includes(u) && !(s.ph === 'fail' && s.last === u), stamp: s.outs.includes(u) ? '탈락' : '', pt: s.cm[u] && !(cur && big) ? `${Math.round(s.cm[u])}cm` : '', m: cur && s.ph === 'turn' ? Math.max(0, Math.min(1, left / s.lim)) : null });
+      deco(u, { hi: cur && big, out: s.outs.includes(u) && !(s.ph === 'fail' && s.last === u), stamp: s.outs.includes(u) ? tr('탈락', 'Out') : '', pt: s.cm[u] && !(cur && big) ? `${Math.round(s.cm[u])}cm` : '', m: cur && s.ph === 'turn' ? Math.max(0, Math.min(1, left / s.lim)) : null });
     }
     if (fresh && s.ph === 'ok') sound.orange(s.prev); if (fresh && s.ph === 'fail') sound.out(); if (fresh && s.ph === 'turn' && my) sound.turn();
   } else if (key === 'stare') {
     star.hidden = true; place(star, [], p); place(box, s.order, p); fit(s.order.length, false);
     const t = Math.max(0, now - s.start), n = Object.keys(s.fell).length;
-    setT(head, s.ph === 'show' ? '눈을 크게 뜨고 준비' : s.ph === 'go' ? '깜빡이면 탈락!' : s.ph === 'judge' ? '끝!' : '버틴 시간');
+    setT(head, s.ph === 'show' ? tr('눈을 크게 뜨고 준비', 'Open your eyes wide') : s.ph === 'go' ? tr('깜빡이면 탈락!', "Blink and you're out!") : s.ph === 'judge' ? tr('끝!', 'Time!') : tr('버틴 시간', 'Time survived'));
     setT(sec, s.ph === 'go' ? (t / 1000).toFixed(1) : ''); setH(sub, '');
-    for (const u of s.order) { const o = s.fell[u]; deco(u, { shot: o != null ? shot(u) : '', stamp: o != null ? (o ? `${(o / 1000).toFixed(1)}초` : '캠 없음') : s.ph === 'reveal' ? '승리' : '', ok: o == null, pt: pts(u), good: s.ph === 'reveal' && s.pts?.[u] === 3, out: o === 0 }); }
+    for (const u of s.order) { const o = s.fell[u]; deco(u, { shot: o != null ? shot(u) : '', stamp: o != null ? (o ? tr(`${(o / 1000).toFixed(1)}초`, `${(o / 1000).toFixed(1)}s`) : tr('캠 없음', 'No camera')) : s.ph === 'reveal' ? tr('승리', 'Winner') : '', ok: o == null, pt: pts(u), good: s.ph === 'reveal' && s.pts?.[u] === 3, out: o === 0 }); }
     if (M.outN !== n + s.round) { if (n && M.outN && s.ph !== 'show') sound.caught(); M.outN = n + s.round; }
   } else if (key === 'cham') {
     // 마주 본 것처럼: 내가 공격이면 나는 거울·수비는 그대로, 아니면 공격은 그대로·수비는 모두 거울 → 같은 쪽을 봤으면 화면에서도 같은 쪽
@@ -259,20 +260,20 @@ export function mount(root, p) {
     star.hidden = false; place(star, [s.star], p, mir); place(box, s.order.filter((u) => u !== s.star), p, mir); fit(s.order.length - 1, true);
     const bn = s.ph === 'beat' ? (left > 650 ? 1 : 2) : s.ph === 'snap' ? 3 : 0;
     if (bn && beatN !== `${s.round}:${s.try}:${bn}`) { beatN = `${s.round}:${s.try}:${bn}`; sound.drum(bn === 3); }
-    setT(head, s.ph === 'show' ? (boss ? '내가 공격! 마지막 참에 고개를 돌려요' : `${nm(s.star)} 님 공격! 반대쪽을 보세요`) : bn ? ['참', '참 참', '참 참 참!'][bn - 1] : s.miss ? '공격이 고개를 안 돌렸어요' : s.now.length ? `${s.now.length}명 걸렸어요` : '모두 피했어요');
+    setT(head, s.ph === 'show' ? (boss ? tr('내가 공격! 마지막 참에 고개를 돌려요', 'You attack! Turn your head on the last beat') : tr(`${nm(s.star)} 님 공격! 반대쪽을 보세요`, `${nm(s.star)} attacks! Look the other way`)) : bn ? [tr('참', 'Ready'), tr('참 참', 'Set'), tr('참 참 참!', 'Look!')][bn - 1] : s.miss ? tr('공격이 고개를 안 돌렸어요', "The attacker didn't turn") : s.now.length ? tr(`${s.now.length}명 걸렸어요`, `${s.now.length} caught`) : tr('모두 피했어요', 'Everyone dodged'));
     head.classList.toggle('big', !!bn); setH(sub, s.try ? Array.from({ length: s.tries }, (_, i) => `<i class="cb-dot${i < s.try ? ' on' : ''}"></i>`).join('') : '');
     deco(s.star, { hi: true, arr: s.ph === 'hit' ? scr(s.star) : 0 });
-    for (const u of s.order) if (u !== s.star) { const c = s.caught.includes(u), nw = s.now.includes(u), hit = s.ph === 'hit'; deco(u, { arr: hit && (nw || !c) ? scr(u) : 0, stamp: nw && hit ? (s.dirs[u] ? '걸림!' : '안 돌림') : c ? '걸림!' : '', out: c && !(nw && hit), good: hit && !s.miss && !c && (isBot(u) || s.cam[u]) }); }
+    for (const u of s.order) if (u !== s.star) { const c = s.caught.includes(u), nw = s.now.includes(u), hit = s.ph === 'hit'; deco(u, { arr: hit && (nw || !c) ? scr(u) : 0, stamp: nw && hit ? (s.dirs[u] ? tr('걸림!', 'Caught!') : tr('안 돌림', "Didn't turn")) : c ? tr('걸림!', 'Caught!') : '', out: c && !(nw && hit), good: hit && !s.miss && !c && (isBot(u) || s.cam[u]) }); }
     if (fresh && s.ph === 'hit') (s.now.length ? sound.caught() : s.miss ? sound.bad() : sound.ok());
   } else if (key === 'mugung') {
     star.hidden = true; const red = s.ph === 'red';
     const f = s.ph === 'green' ? Math.min(SAY.length, Math.floor(((s.dur - left) / Math.max(1, s.dur - 150)) * SAY.length) + 1) : 0;
     if (f && beatN !== `${s.n}:${f}`) { beatN = `${s.n}:${f}`; sound.chant(f - 1); }
     if (fresh && red) sound.turn();
-    setT(head, s.ph === 'show' ? '가만히 있다가, 술래가 외치면 움직여요' : red ? (s.hit.includes(me) ? '걸렸다! 처음부터' : '멈춰!') : SAY.slice(0, f).join('').replace(/^무궁화꽃이(?=피)/, '무궁화 꽃이 ').replace(/^무궁화(?=꽃)/, '무궁화 '));
+    setT(head, s.ph === 'show' ? tr('가만히 있다가, 술래가 외치면 움직여요', 'Stay still, then move on green') : red ? (s.hit.includes(me) ? tr('걸렸다! 처음부터', 'Caught! Back to the start') : tr('멈춰!', 'Freeze!')) : SAY.slice(0, f).join(''));
     head.classList.toggle('big', s.ph !== 'show'); head.classList.toggle('red', red); setH(sub, ''); setH(mid, kid(red));
     place(box, s.order, p); play.style.height = ''; play.classList.remove('wide'); box.style.setProperty('--c', 1); node.style.setProperty('--ln', s.order.length);
-    for (const u of s.order) { const h = red && s.hit.includes(u); const t = tiles.get(u); t.el.style.setProperty('--p', Math.min(100, s.pos[u] || 0) / 100); deco(u, { shot: h ? shot(u) : '', stamp: h ? '걸림!' : '', hi: u === me }); }
+    for (const u of s.order) { const h = red && s.hit.includes(u); const t = tiles.get(u); t.el.style.setProperty('--p', Math.min(100, s.pos[u] || 0) / 100); deco(u, { shot: h ? shot(u) : '', stamp: h ? tr('걸림!', 'Caught!') : '', hi: u === me }); }
     const hk = `${s.n}:${s.hit.length}`; if (M.hk !== hk) { if (s.hit.length && red) sound.caught(); M.hk = hk; }
   } else if (key === 'yum') {
     if (mid.firstChild !== Y.c) { mid._h = ''; mid.replaceChildren(Y.c); }
@@ -280,7 +281,7 @@ export function mount(root, p) {
     if (Y.round !== s.round) Object.assign(Y, { round: s.round, list: items(s.round), ate: new Map(), pt: 0, sentPt: 0, pops: [], bestOpen: 0, img: '' });
     Y.s = s; if (!Y.raf) Y.raf = requestAnimationFrame(yumDraw);
     if (fresh && s.ph === 'judge' && mine) { send({ a: 'pt', r: s.round, v: Y.pt }); if (Y.img) { shots.set(`${s.round}|${me}`, Y.img); A.call.broadcast({ t: 'cgs', r: s.round, img: Y.img }); } }
-    setT(head, s.ph === 'show' ? '입을 벌려 받아먹어요' : s.ph === 'go' ? `${Y.pt}점` : s.ph === 'judge' ? '끝!' : '가장 크게 벌린 순간'); setH(sub, '');
+    setT(head, s.ph === 'show' ? tr('입을 벌려 받아먹어요', 'Open your mouth to eat') : s.ph === 'go' ? tr(`${Y.pt}점`, `${Y.pt} pts`) : s.ph === 'judge' ? tr('끝!', 'Time!') : tr('가장 크게 벌린 순간', 'Biggest bite')); setH(sub, '');
     mid.hidden = s.ph === 'reveal';
     setH(foot, s.ph !== 'reveal' ? '' : `<div class="fc-shots">${s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0)).map((u, i) => `<div class="fc-shot${i ? '' : ' best'}"><div class="fc-ph">${face(u, shot(u), nm(u))}</div><b>${esc(nm(u))}</b><span><i>${s.got[u] || 0}</i></span></div>`).join('')}</div>`);
   } else if (key === 'dodge') {
@@ -288,8 +289,8 @@ export function mount(root, p) {
     place(star, [], p); place(box, [], p); star.hidden = true; play.style.height = '';
     dodgeSet(s, mine && !!s.cam[me], send);
     if (fresh && s.ph === 'judge' && mine && D.img) { shots.set(`${s.round}|${me}`, D.img); A.call.broadcast({ t: 'cgs', r: s.round, img: D.img }); }
-    const tm = (u) => (s.ms[u] >= 45000 ? '끝까지!' : `${Math.floor((s.ms[u] || 0) / 1000)}초`), rk = s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0));
-    setT(head, s.ph === 'show' ? '머리를 움직여 피하세요' : s.ph === 'go' ? (mine && s.outs.includes(me) ? `${tm(me)} 버팀` : D.stars ? `별 ${D.stars}개` : '피하세요!') : s.ph === 'judge' ? '끝!' : '버틴 시간'); setH(sub, '');
+    const tm = (u) => (s.ms[u] >= 45000 ? tr('끝까지!', 'To the end!') : tr(`${Math.floor((s.ms[u] || 0) / 1000)}초`, `${Math.floor((s.ms[u] || 0) / 1000)}s`)), rk = s.order.slice().sort((a, b) => (s.got[b] || 0) - (s.got[a] || 0));
+    setT(head, s.ph === 'show' ? tr('머리를 움직여 피하세요', 'Move your head to dodge') : s.ph === 'go' ? (mine && s.outs.includes(me) ? tr(`${tm(me)} 버팀`, `Lasted ${tm(me)}`) : D.stars ? tr(`별 ${D.stars}개`, `Stars: ${D.stars}`) : tr('피하세요!', 'Dodge!')) : s.ph === 'judge' ? tr('끝!', 'Time!') : tr('버틴 시간', 'Time survived')); setH(sub, '');
     mid.hidden = s.ph === 'reveal';
     setH(foot, s.ph !== 'reveal' ? '' : `<div class="fc-shots">${rk.map((u) => `<div class="fc-shot${s.got[u] === s.got[rk[0]] ? ' best' : ''}"><div class="fc-ph">${face(u, shot(u), nm(u))}</div><b>${esc(nm(u))}</b><span>${tm(u)} <i>${s.got[u] || 0}</i></span></div>`).join('')}</div>`);
   } else {
@@ -301,7 +302,7 @@ export function mount(root, p) {
       if (c) { P.shot = s.round; cuts.set(`${s.round}|${me}`, c); A.call.broadcast({ t: 'cgp', r: s.round, p: c }); send({ a: 'have', r: s.round }); }
     }
     const rev = s.ph === 'reveal';
-    setT(head, s.ph === 'show' ? '재밌는 표정을 지어 보세요' : s.ph === 'shot' ? '찰칵!' : rev ? '정답' : '누구 얼굴일까요?'); setH(sub, '');
+    setT(head, s.ph === 'show' ? tr('재밌는 표정을 지어 보세요', 'Make a funny face') : s.ph === 'shot' ? tr('찰칵!', 'Click!') : rev ? tr('정답', 'Answer') : tr('누구 얼굴일까요?', 'Whose face is it?')); setH(sub, '');
     const im = (i) => cuts.get(`${s.round}|${s.src[i]}`)?.[i];
     setH(mid, s.src ? `<div class="cb-face${rev ? ' rev' : ''}">${[0, 1, 2].map((i) => `<div class="cb-pc p${i}">${im(i) ? `<img src="${im(i)}" alt="">` : ''}</div>`).join('')}</div>` : `<div class="cb-face wait">${kidFace()}</div>`);
     const mineG = P.g, row = (i) => rev ? `<div class="cb-ans${mineG[i] === s.src[i] ? ' ok' : ''}"><span>${PART[i]}</span><b>${esc(nm(s.src[i]))}</b></div>` : `<button class="cb-ans${P.k === i ? ' on' : ''}" data-k="${i}"><span>${PART[i]}</span><b>${mineG[i] ? esc(nm(mineG[i])) : '?'}</b></button>`;

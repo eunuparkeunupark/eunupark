@@ -1,10 +1,11 @@
 // OX 퀴즈(2~10명): 상식 문제 10개. 한 문제 12초 동안 O·X 중 하나를 고름(바꿔도 됨, 누가 어디 섰는지 모두에게 보임 = 캠이 그쪽 칸으로).
 // 모두 고르면 3초 뒤 정답. 정답 공개(6초): 맞힌 쪽 초록·틀린 쪽 빨강, 틀린 사람은 불에 타서 탈락. 모두 틀리면 아무도 탈락하지 않음.
 // 한 명만 남거나 10문제가 끝나면 살아남은 사람이 승리. 화면은 js/oxui.js.
+import { L, B, KO } from '../i18n.js';
 const T = { q: 12000, early: 3000, reveal: 6000 };
 const TOTAL = 10;
 // [문제, 정답(1 = O, 0 = X), 짧은 풀이]
-export const QS = [
+const KOR = [
   ['박혁거세는 알에서 태어났다', 1, '신라를 세운 박혁거세는 알에서 태어났다는 신화가 전해져요'],
   ['세종대왕은 조선의 4대 왕이다', 1, '태조·정종·태종 다음 네 번째 왕이에요'],
   ['훈민정음을 처음 만들었을 때 글자는 28자였다', 1, '지금은 그중 4자를 안 써서 24자예요'],
@@ -90,6 +91,72 @@ export const QS = [
   ['카멜레온은 기분과 온도에 따라 몸 색을 바꾼다', 1, '숨으려고만 바꾸는 게 아니에요'],
   ['딸기의 씨는 열매 안쪽에 있다', 0, '겉에 박힌 작은 점들이 씨(열매)예요'],
 ];
+// 영어로 할 때(한국에서만 아는 문제는 빼고 따로 씀)
+const ENG = [
+  ["Bananas grow on trees", 0, "A banana plant is actually a giant herb"],
+  ["A tomato is a fruit", 1, "It grows from a flower and holds seeds"],
+  ["An octopus has three hearts", 1, "Two for the gills, one for the body"],
+  ["Spiders are insects", 0, "They have eight legs, so they're arachnids"],
+  ["Bats are birds", 0, "They're mammals and feed milk to their young"],
+  ["Whales are fish", 0, "They're mammals that breathe air"],
+  ["Penguins live at the North Pole", 0, "They live in the southern half of the world"],
+  ["A camel's hump is full of water", 0, "It stores fat"],
+  ["The moon makes its own light", 0, "It reflects sunlight"],
+  ["Venus is the hottest planet", 1, "Its thick air traps more heat than Mercury"],
+  ["Saturn is the biggest planet", 0, "Jupiter is"],
+  ["You can't hear sound in space", 1, "There's no air to carry it"],
+  ["Adults have about 206 bones", 1, "Babies have around 300, and some join up"],
+  ["A goldfish forgets after 3 seconds", 0, "Studies show they remember for months"],
+  ["Giraffes have as many neck bones as people", 1, "Both have seven"],
+  ["Elephants can't jump", 1, "They can't get all four feet off the ground"],
+  ["A shark's skeleton is cartilage", 1, "No hard bones at all"],
+  ["Snails have teeth", 1, "Thousands of tiny ones on the tongue"],
+  ["A polar bear's skin is black", 1, "The fur is see-through"],
+  ["You see lightning before you hear thunder", 1, "Light is much faster than sound"],
+  ["Diamonds are made of carbon", 1, "Just like the graphite in a pencil"],
+  ["Air is mostly oxygen", 0, "About 78% is nitrogen"],
+  ["The Atlantic is the biggest ocean", 0, "The Pacific is"],
+  ["Everest is the highest mountain above sea level", 1, "About 8,849 m"],
+  ["Sydney is the capital of Australia", 0, "It's Canberra"],
+  ["Toronto is the capital of Canada", 0, "It's Ottawa"],
+  ["People in Brazil mostly speak Spanish", 0, "They speak Portuguese"],
+  ["Pyramids are only in Egypt", 0, "Sudan and Mexico have them too"],
+  ["You can see the Great Wall from the moon", 0, "It's far too narrow"],
+  ["Russia is the largest country by area", 1, "Much larger than Canada, in second place"],
+  ["India has the most people of any country", 1, "It passed China in 2023"],
+  ["The Olympic flag has five rings", 1, "They stand for five continents"],
+  ["A soccer team has 11 players on the field", 1, "That includes the goalkeeper"],
+  ["A marathon is 42.195 km", 1, "Set at the 1908 London Olympics"],
+  ["A piano has 88 keys", 1, "52 white and 36 black"],
+  ["Leonardo da Vinci painted the Mona Lisa", 1, "It hangs in the Louvre"],
+  ["Picasso painted The Starry Night", 0, "Vincent van Gogh did"],
+  ["Beethoven kept composing after going deaf", 1, "His Ninth Symphony came after"],
+  ["A year is exactly 365 days", 0, "About 365.24, so we have leap years"],
+  ["The hour hand goes around twice a day", 1, "Once every 12 hours"],
+  ["Red and blue paint make green", 0, "They make purple"],
+  ["Red, green and blue are the primary colors of light", 1, "Mix all three and you get white"],
+  ["Ice is heavier than the same volume of water", 0, "It's lighter, so it floats"],
+  ["Salt water freezes at a lower temperature", 1, "That's why roads get salted"],
+  ["Each part of the tongue tastes just one flavor", 0, "The whole tongue tastes everything"],
+  ["Ants can lift more than their own weight", 1, "Many times more"],
+  ["Jellyfish have no brain", 1, "They have a net of nerves"],
+  ["Fish sleep", 1, "Most rest with their eyes open"],
+  ["Cats can't taste sweetness", 1, "Their gene for it doesn't work"],
+  ["Dogs see no color at all", 0, "They can tell blue from yellow"],
+  ["A cow's stomach has four parts", 1, "It helps them digest grass"],
+  ["Koalas are bears", 0, "They're marsupials with a pouch"],
+  ["Giant pandas are bears", 1, "Bears that eat bamboo"],
+  ["Fingernails grow faster than toenails", 1, "Two or three times faster"],
+  ["Antarctica is a desert", 1, "It gets very little rain or snow"],
+  ["The South Pole is colder than the North Pole", 1, "It's high land, while the north is sea"],
+  ["We always see the same side of the moon", 1, "It spins once per trip around us"],
+  ["Pluto is still a planet", 0, "It became a dwarf planet in 2006"],
+  ["Honeybees usually die after stinging a person", 1, "The barbed stinger pulls out"],
+  ["More than half of your body is water", 1, "About 60% in adults"],
+  ["Strawberry seeds are on the inside", 0, "They're the little dots outside"],
+  ["South Korea and Japan share a time zone", 1, "Both are nine hours ahead of UTC"],
+];
+export const QS = KO ? KOR : ENG;
 const isBot = (u) => String(u).startsWith('bot:');
 const live = (S) => S.alive.filter((u) => !(S.gone || []).includes(u));
 
@@ -113,12 +180,12 @@ function reveal(S, ctx) {
 function finish(S) {
   S.ph = 'end';
   const win = live(S);
-  S.over = win.length ? { win } : { text: 'No one survived' };
+  S.over = win.length ? { win } : { text: B('아무도 살아남지 못했어요', 'No one survived') };
 }
 
 export default {
-  key: 'ox', title: 'OX 퀴즈', min: 2, max: 10,
-  rules: 'O 와 X 중 정답 쪽에 서세요. 틀리면 불에 타서 탈락!',
+  key: 'ox', title: L('OX 퀴즈', 'O/X Quiz'), min: 2, max: 10,
+  rules: L('O 와 X 중 정답 쪽에 서세요. 틀리면 불에 타서 탈락!', 'Stand on O for true or X for false. Get it wrong and you burn!'),
   init(S, players, ctx) {
     Object.assign(S, { id: Math.random().toString(36).slice(2, 8), order: players, alive: players.slice(), dead: [], n: 0, used: [], right: {}, picks: {}, burn: [], gone: [] });
     next(S, ctx);
@@ -153,7 +220,7 @@ export default {
       right: S.right, gone: S.gone || [],
     };
   },
-  status(s) { return s.ph === 'q' ? 'O 와 X 중에 골라 주세요' : s.ph === 'reveal' ? (s.saved ? '모두 틀려서 아무도 탈락하지 않았어요' : '') : ''; },
-  badge(s, u) { return s.dead.includes(u) ? 'Out' : String(s.right[u] || 0); },
+  status(s) { return s.ph === 'q' ? L('O 와 X 중에 골라 주세요', 'O for true, X for false') : s.ph === 'reveal' ? (s.saved ? L('모두 틀려서 아무도 탈락하지 않았어요', 'Everyone was wrong, so no one is out') : '') : ''; },
+  badge(s, u) { return s.dead.includes(u) ? L('탈락', 'Out') : String(s.right[u] || 0); },
   view() { return '<div class="ox-slot"></div>'; },
 };
