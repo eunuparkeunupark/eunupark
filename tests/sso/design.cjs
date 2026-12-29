@@ -117,6 +117,48 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const a = els.find(e => e.id === 'a'), b = els.find(e => e.id === 'b');
     rec('E8 툴바에 채우기·테두리·그림자 버튼, 마키로 여러 개 고른 뒤 손잡이로 함께 크기 조절(그룹 없이)',
       ['Fill color', 'Border color', 'Shadow settings'].every(t => quick.includes(t)) && Math.round(a.w) === 200 && Math.round(b.x) === 500 && Math.round(a.x) === 100 && !errors.length, { quick, a, b, errors }); await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, hasTouch: true });
+    await ctx.addInitScript(() => { if (!localStorage.getItem('__seeded9')) { localStorage.setItem('__seeded9', '1');
+      const R = id => ({ id, type: 'rect', x: 100, y: 100, w: 300, h: 200, rot: 0, fill: '#CC0000', stroke: 'none', sw: 0, dash: 'solid', shadow: false });
+      localStorage.setItem('wae-rail-tab', 'slide');
+      localStorage.setItem('wae-projects', JSON.stringify([{ id: 'e9', name: 'Deck', w: 800, h: 600, updated: 1, pages: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(n => ({ id: 'p' + n, bg: '#FFFFFF', els: [{ ...R('r' + n), name: n }] })) }])); } });
+    const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto('http://127.0.0.1:8774/design/#d-e9'); await page.waitForTimeout(2000);
+    const st = async () => { await page.waitForTimeout(1000); return page.evaluate(() => { const p = JSON.parse(localStorage.getItem('wae-projects')).find(x => x.id === 'e9').pages;
+      return { o: p.map(x => x.els.map(e => e.name || '?').join('+') || '-').join(' '), ids: new Set(p.map(x => x.id)).size === p.length, on: [...document.querySelectorAll('#slides .sthumb')].findIndex(n => n.classList.contains('on')) }; }); };
+    const box = async i => (await page.$$('#slides .sthumb'))[i].boundingBox();
+    const got = {}; const step = (await box(1)).y - (await box(0)).y;
+    // 꾹 눌러 A 를 두 칸 아래로
+    let b = await box(0); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.waitForTimeout(400);
+    const lifted = await page.$$eval('#slides .sthumb.lift', n => n.length);
+    await page.mouse.move(x, y + step * 2, { steps: 8 }); if (process.env.SHOT) { await page.waitForTimeout(250); await page.screenshot({ path: process.env.SHOT + '/design-slide-drag.png' }); } await page.mouse.up();
+    got.drag = await st();
+    await page.keyboard.press('Control+z'); got.undo = await st();
+    // 맨 아래 가장자리에서 저절로 스크롤 → 끝으로
+    b = await box(0); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, 895, { steps: 8 }); await page.waitForTimeout(2500); await page.mouse.up();
+    got.edge = await st(); await page.keyboard.press('Control+z'); await st(); await page.$eval('#slides', n => { n.scrollTop = 0; });
+    // Esc 는 취소
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + step, { steps: 4 }); await page.keyboard.press('Escape'); await page.mouse.up(); got.esc = await st();
+    // 슬라이드 복사·붙여넣기·잘라내기·복제·삭제·이동
+    await page.mouse.click(x, y); await page.keyboard.press('Control+c'); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Control+v'); got.paste = await st();
+    await page.keyboard.press('Delete'); got.del = await st();
+    await page.keyboard.press('Control+x'); await page.keyboard.press('Control+v'); got.cut = await st();
+    await page.keyboard.press('Control+ArrowUp'); got.up = await st();
+    // 레이어를 고르면 레이어에
+    await page.click('#page .el'); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+v'); got.el = await st();
+    await page.keyboard.press('Delete'); await page.keyboard.press('Delete'); got.elDel = await st();
+    // 한글 입력 상태: key 가 한글이어도 됨
+    await page.click('#page .el'); await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅇ', code: 'KeyD', ctrlKey: true, bubbles: true, cancelable: true }))); got.ko = await st();
+    // 터치: 꾹 누르면 옮기고, 바로 밀면 스크롤
+    const cdp = await ctx.newCDPSession(page), T = (type, yy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: yy }] });
+    await T('touchStart', y); await page.waitForTimeout(450); for (let i = 1; i <= 6; i++) await T('touchMove', y + step * i / 6); await T('touchEnd'); got.touch = await st();
+    const s0 = await page.$eval('#slides', n => n.scrollTop);
+    await T('touchStart', y + step * 2); for (let i = 1; i <= 8; i++) { await T('touchMove', y + step * 2 - i * 25); await page.waitForTimeout(16); } await T('touchEnd'); got.swipe = await st();
+    const s1 = await page.$eval('#slides', n => n.scrollTop);
+    const want = { drag: 'B C A D E F G H', undo: 'A B C D E F G H', edge: 'B C D E F G H A', esc: 'A B C D E F G H', paste: 'A B A C D E F G H', del: 'A B C D E F G H', cut: 'A B C D E F G H', up: 'B A C D E F G H', el: 'B+B A C D E F G H', elDel: 'B A C D E F G H', ko: 'B+B A C D E F G H', touch: 'A B+B C D E F G H', swipe: 'A B+B C D E F G H' };
+    rec('E9 슬라이드: 꾹 눌러 순서 바꾸기(가장자리 스크롤·Esc 취소·되돌리기·터치), Ctrl+C/X/V/D·Delete·Ctrl+↑, 레이어를 고르면 레이어에, 한글 입력 상태',
+      lifted === 1 && Object.entries(want).every(([k, v]) => got[k].o === v && got[k].ids) && got.drag.on === 2 && s1 > s0 && !errors.length, { lifted, got, s0, s1, errors }); await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
