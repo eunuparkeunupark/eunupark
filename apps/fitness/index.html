@@ -243,6 +243,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.slot:focus-visi
 .stepper .v{min-width:28px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 
 .slot{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.slot .fig svg{pointer-events:none}
+.slot.slide{transition:transform .16s,background .15s}
+.slot.held{opacity:.28}
+.slot.swap{background:color-mix(in srgb,var(--brand) 10%,transparent);box-shadow:inset 0 0 0 2px var(--brand);border-radius:12px}
+.slot.lifted{position:fixed;z-index:50;margin:0;pointer-events:none;background:var(--surface);border:0;border-radius:14px;box-shadow:0 14px 36px rgba(20,20,10,.28);opacity:.96;transform:scale(1.02);cursor:grabbing}
+body.dragging,body.dragging *{cursor:grabbing!important}
+body.dragging .board-wrap{scroll-snap-type:none}
 .fig.moving,.sfig.moving svg{background:color-mix(in srgb,var(--brand) 8%,#f1f1f3)}
 .sugg-pair{display:grid}
 .daytabs{display:none}
@@ -540,6 +547,7 @@ function setGrid(days,per){
 }
 S.edit = false;
 let wkOpen = false, wkTouched = false, bodyView = "front";
+let dg = null; // 끌고 있는 카드
 let STORE = null, saveTimer = 0;
 const persistable = () => { const {edit, ...rest} = S; return rest; };
 function load(){try{const v=JSON.parse(localStorage.getItem("wae-fitness"));return v&&v.days?v:null}catch(e){return null}}
@@ -588,10 +596,11 @@ function banner(){
   const b=$("banner");
   if(loading){b.innerHTML=`<span class="dot"></span><span>Building a ${S.days.length}-day split for <b>${esc(S.minutes)} min</b> sessions…</span>`;return}
   if(filled()&&S.summary){b.innerHTML=`<span class="dot"></span><span>${esc(S.summary)}</span>`;return}
-  if(filled()){b.innerHTML=`<span class="dot"></span><span>${TOUCH?"Tap a card to see the move. Hold to edit.":"Point at a card to see the move. Click to change it."}</span>`;return}
+  if(filled()){b.innerHTML=`<span class="dot"></span><span>${TOUCH?"Tap a card to see the move. Hold to edit, hold and drag to move it.":"Point at a card to see the move. Click to change it, hold and drag to move it."}</span>`;return}
   b.innerHTML=`<span class="dot"></span><span><b>Your plan is empty.</b> Pick your goals and time, then press <b>Build my plan</b>. Or <button class="linkish" id="exampleBtn">load an example</button>.</span>`;
 }
 function board(){
+  if(dg) dgStop(); // 끄는 중에 다시 그려지면(동기화 등) 끌기 취소
   const ti = filled()&&!loading ? todayIdx() : -1;
   const html = S.days.map((d,di)=>{
     const L = LETTERS[di];
@@ -985,11 +994,11 @@ document.addEventListener("click",e=>{
 });
 $("editBtn").onclick=()=>{S.edit=!S.edit;render()};
 
-/* ---------- 움직이는 그림: 마우스를 대면 움직이고, 손가락은 톡(위 click), 길게 누르면 편집 ---------- */
-let moving=null, lastPointer="mouse", held=false, press=null;
+/* ---------- 움직이는 그림: 마우스를 대면 움직이고, 손가락은 톡(위 click), 길게 눌렀다 떼면 편집(끌면 옮기기) ---------- */
+let moving=null, lastPointer="mouse", held=false;
 function stopMove(){ if(moving){ moving.stop(); moving=null; } }
 function startMove(fig){
-  if(moving&&moving.fig===fig) return;
+  if(dg&&dg.on||moving&&moving.fig===fig) return;
   stopMove();
   const stop=animateFig(fig,fig.dataset.ex);
   moving={fig,stop};
@@ -1011,17 +1020,117 @@ document.addEventListener("pointerout",e=>{
 });
 document.addEventListener("pointerdown",e=>{
   lastPointer=e.pointerType||"mouse"; held=false;
-  if(e.pointerType!=="touch"&&e.pointerType!=="pen") return;
-  const slot=e.target.closest(".slot[data-act=edit]"); if(!slot||loading) return;
-  press={x:e.clientX,y:e.clientY,slot,timer:setTimeout(()=>{
-    held=true; press=null; stopMove(); if(navigator.vibrate) navigator.vibrate(10);
-    openEditor(+slot.dataset.d,+slot.dataset.i);
-  },450)};
+  const slot=e.target.closest(".slot[data-act=edit]"); if(!slot||loading||e.button>0||dg) return;
+  const touch=lastPointer!=="mouse", hold=touch&&slot.classList.contains("empty");
+  dg={slot,touch,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,di:+slot.dataset.d,i:+slot.dataset.i,on:false,moved:false,to:null};
+  // 빈 칸은 옮길 게 없으니 손가락으로 길게 누르면 바로 편집(마우스는 클릭)
+  if(slot.classList.contains("empty")&&!hold){ dg=null; return; }
+  dg.timer=setTimeout(()=>{ if(!dg) return; if(hold){ const {di,i}=dg; dg=null; held=true; openEditor(di,i); } else dgLift(); },touch?420:250);
 });
-const endPress=()=>{ if(press){ clearTimeout(press.timer); press=null; } };
-document.addEventListener("pointermove",e=>{ if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) endPress(); });
-document.addEventListener("pointerup",endPress);
-document.addEventListener("pointercancel",endPress);
+
+/* ---------- 카드 옮기기: 꾹 눌러 들고 끌기. 같은 날 = 순서 바꾸기, 다른 날 카드 위 = 서로 교체(빈 칸이면 그리로 옮김) ---------- */
+// 끄는 동안에는 보드를 다시 그리지 않는다(손가락이 닿은 노드가 사라지면 touchmove 가 끊김). 놓을 때 한 번만 반영.
+function dgLift(){
+  const d=dg, q=d.slot.getBoundingClientRect(), g=d.slot.cloneNode(true);
+  clearTimeout(d.timer); stopMove(); d.on=true; held=true;
+  g.classList.remove("flash","hl"); g.classList.add("lifted"); g.removeAttribute("data-act"); g.setAttribute("aria-hidden","true"); g.tabIndex=-1;
+  g.style.width=q.width+"px"; g.style.height=q.height+"px"; d.gx=d.x-q.left; d.gy=d.y-q.top; d.h=q.height;
+  document.body.append(g); d.ghost=g; d.slot.classList.add("held"); document.body.classList.add("dragging");
+  if(d.touch&&navigator.vibrate) navigator.vibrate(12);
+  dgMove(); d.raf=requestAnimationFrame(dgTick);
+}
+const dgStack = di => $("board").children[di].querySelector(".stack");
+// 지금 놓으면 어디로 가는지: {di,i} 또는 null
+function dgTarget(){
+  const d=dg, tabs=$("daytabs");
+  if(tabs.offsetParent&&d.y<=tabs.getBoundingClientRect().bottom) return null;
+  const wr=$("boardWrap").getBoundingClientRect(); if(d.y<wr.top-40||d.y>wr.bottom+40) return null;
+  const di=S.days.findIndex((_,k)=>{ const q=$("board").children[k].getBoundingClientRect(); return d.x>=q.left&&d.x<=q.right; });
+  if(di<0) return null;
+  const st=dgStack(di), top=st.getBoundingClientRect().top, els=[...st.children], box=el=>{ const t=top+el.offsetTop-els[0].offsetTop; return [t,t+el.offsetHeight]; };
+  if(di!==d.di){ const i=els.findIndex(el=>{ const [a,b]=box(el); return d.y>=a&&d.y<b; }); return i<0?null:{di,i}; }
+  const mid=d.y-d.gy+d.h/2; let to=d.i;
+  els.forEach((el,k)=>{ const [a,b]=box(el), m=(a+b)/2; if(k<d.i&&mid<m) to=Math.min(to,k); if(k>d.i&&mid>m) to=Math.max(to,k); });
+  return {di,i:to};
+}
+function dgMove(){
+  const d=dg; d.ghost.style.left=d.x-d.gx+"px"; d.ghost.style.top=d.y-d.gy+"px";
+  const t=d.moved?dgTarget():null; d.to=t;
+  $("board").querySelectorAll(".slot").forEach(el=>{
+    const di=+el.dataset.d, i=+el.dataset.i, same=t&&t.di===d.di&&di===d.di&&i!==d.i;
+    const s=!same?0:i>d.i&&i<=t.i?-d.h:i<d.i&&i>=t.i?d.h:0;
+    el.classList.toggle("slide",di===d.di&&i!==d.i); el.style.transform=s?`translateY(${s}px)`:"";
+    el.classList.toggle("swap",!!t&&t.di!==d.di&&di===t.di&&i===t.i);
+  });
+}
+// 끝에 대고 있으면 화면이 따라 움직임. 휴대폰은 위의 A·B·C 탭이나 화면 옆 끝에 잠깐 대면 그날로 넘어감
+function dgTick(now){
+  const d=dg; if(!d||!d.on) return;
+  d.raf=requestAnimationFrame(dgTick); if(!d.moved) return;
+  const w=$("boardWrap"), tabs=$("daytabs"), paged=!!tabs.offsetParent;
+  let go=null;
+  if(paged){
+    const tr=tabs.getBoundingClientRect();
+    if(d.y>=tr.top&&d.y<=tr.bottom){ const b=[...tabs.children].find(el=>{ const q=el.getBoundingClientRect(); return d.x>=q.left&&d.x<=q.right; }); if(b) go=+b.dataset.tab; }
+    else if(d.x<28) go=dayTab-1; else if(d.x>innerWidth-28) go=dayTab+1;
+    if(go!==null&&(go<0||go>=S.days.length||go===dayTab)) go=null;
+    if(go!==d.go){ d.go=go; d.goAt=now; }
+    else if(go!==null&&now-d.goAt>(d.y<=tr.bottom?220:480)){ d.go=null; showTab(go,true); if(d.touch&&navigator.vibrate) navigator.vibrate(8); }
+  }else{
+    const q=w.getBoundingClientRect(), v=d.x<q.left+50?-1:d.x>q.right-50?1:0; if(v) w.scrollLeft+=v*12;
+  }
+  const lo=paged?Math.max(0,tabs.getBoundingClientRect().bottom):0, top=lo+60-d.y, bot=d.y-(innerHeight-130);
+  // 가려진 카드가 있을 때만 위아래로 따라감(아니면 위의 탭이 손가락에서 달아난다)
+  const q=dgStack(paged?dayTab:d.di).getBoundingClientRect();
+  if(top>0&&q.top<lo+8&&!(paged&&d.y<=lo)) scrollBy(0,-Math.min(14,2+top/5)); else if(bot>0&&q.bottom>innerHeight-90) scrollBy(0,Math.min(14,2+bot/8));
+  dgMove();
+}
+function dgStop(){
+  const d=dg; if(!d) return null; dg=null; clearTimeout(d.timer); cancelAnimationFrame(d.raf);
+  if(!d.on) return d;
+  d.ghost.remove(); document.body.classList.remove("dragging");
+  $("board").querySelectorAll(".slot").forEach(el=>{ el.classList.remove("held","slide","swap"); el.style.transform=""; });
+  return d;
+}
+// 순서 바꾸기·교체. 열려 있던 제안은 원래 운동을 따라간다
+function moveSlot(a,b){
+  const A=S.days[a.di]&&S.days[a.di].slots, B=S.days[b.di]&&S.days[b.di].slots;
+  if(!A||!B||a.i<0||b.i<0||a.i>=A.length||b.i>=B.length||a.di===b.di&&a.i===b.i) return false;
+  const ref=S.suggestions.map(s=>{ const d=S.days[LETTERS.indexOf(s.day)]; return d&&d.slots[s.slot]; });
+  if(a.di===b.di) A.splice(b.i,0,A.splice(a.i,1)[0]); else [A[a.i],B[b.i]]=[B[b.i],A[a.i]];
+  S.suggestions.forEach((s,k)=>{ if(!ref[k]) return; S.days.forEach((d,di)=>{ const i=d.slots.indexOf(ref[k]); if(i>=0){ s.day=LETTERS[di]; s.slot=i; } }); });
+  S.suggestions=S.suggestions.filter(validSugg);
+  [B[b.i],a.di!==b.di&&A[a.i]].forEach(x=>{ if(x) x.flash=true; });
+  render();
+  setTimeout(()=>{ S.days.forEach(d=>d.slots.forEach(x=>{ if(x) delete x.flash; })); save(); },1300);
+  return true;
+}
+window.addEventListener("pointermove",e=>{
+  if(!dg||e.pointerId!==dg.id) return;
+  dg.x=e.clientX; dg.y=e.clientY; const far=Math.hypot(dg.x-dg.x0,dg.y-dg.y0);
+  if(!dg.on){ if(far>(dg.touch?10:8)){ if(dg.touch) dgStop(); else { dg.moved=true; dgLift(); } } return; } // 손가락을 바로 움직이면 스크롤, 마우스는 바로 끌어도 됨
+  if(far>10) dg.moved=true;
+  dgMove();
+},{passive:true});
+window.addEventListener("pointerup",e=>{
+  if(!dg||e.pointerId!==dg.id) return;
+  if(dg.on) dgMove();
+  const d=dgStop(); if(!d.on) return;
+  if(!d.moved){ if(d.touch) openEditor(d.di,d.i); else held=false; return; } // 꾹 눌렀다 그대로 떼면 편집(마우스는 이어지는 click 이 연다)
+  if(d.to) moveSlot({di:d.di,i:d.i},d.to);
+  if(!d.touch) setTimeout(()=>{ held=false; },0);
+});
+window.addEventListener("pointercancel",e=>{ if(dg&&e.pointerId===dg.id) dgStop(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&dg&&dg.on){ e.preventDefault(); e.stopImmediatePropagation(); dgStop(); } },true);
+$("board").addEventListener("touchmove",e=>{ if(dg&&dg.on&&e.cancelable) e.preventDefault(); },{passive:false});
+$("board").addEventListener("touchend",e=>{ if(held&&e.cancelable) e.preventDefault(); },{passive:false}); // 편집 창 위로 눌림이 새지 않게
+// 키보드: Alt+↑↓ 순서, Alt+←→ 옆 날의 같은 칸과 교체
+$("board").addEventListener("keydown",e=>{
+  const el=e.target.closest(".slot[data-act=edit]"); if(!el||!e.altKey||loading||el.classList.contains("empty")) return;
+  const v={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]; if(!v) return; e.preventDefault();
+  const di=+el.dataset.d, i=+el.dataset.i, to={di:di+v[0],i:i+v[1]};
+  if(moveSlot({di,i},to)) $("board").querySelector(`.slot[data-d="${to.di}"][data-i="${to.i}"]`)?.focus();
+});
 $("board").addEventListener("contextmenu",e=>{ if(lastPointer!=="mouse"&&e.target.closest(".slot")) e.preventDefault(); });
 // 다른 곳을 톡 하면 멈춤
 document.addEventListener("click",e=>{

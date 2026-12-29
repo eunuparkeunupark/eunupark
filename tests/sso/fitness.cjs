@@ -251,6 +251,65 @@ const cards = (page) => page.evaluate(() => [...document.querySelectorAll('.slot
     rec('F16 휴대폰(390px): 요일 탭으로 C 로 넘김, 카드 톡 = 그림이 움직이고 편집 안 열림, 길게 누르면 편집(아래에서 올라오는 시트), 가로 넘침 없음',
       tabs && onC && tapMoves && held && sheet && wide <= 390 && !errors.length, { tabs, onC, tapMoves, held, sheet, wide, errors });
     await ctx.close(); }
+  // 카드 옮기기
+  const planOf = (page) => page.evaluate(() => S.days.map((d) => d.slots.map((x) => (x ? x.id : '-')).join(' ')));
+  const box = (page, d, i) => page.evaluate(([d, i]) => { const r = document.querySelector(`#board .slot[data-d="${d}"][data-i="${i}"]`).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + 30 }; }, [d, i]);
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 1200 } }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#exampleBtn'); await page.waitForTimeout(300);
+    const p0 = (await planOf(page)).map((x) => x.split(' '));
+    const drag = async (from, to, { drop = true } = {}) => {
+      await page.evaluate(([d, i]) => document.querySelector(`#board .slot[data-d="${d}"][data-i="${i}"]`).scrollIntoView({ block: 'center' }), from);
+      const a = await box(page, ...from); await page.mouse.move(a.cx, a.cy); await page.mouse.down(); await page.waitForTimeout(330);
+      const lifted = await page.evaluate(() => !!document.querySelector('.slot.lifted'));
+      const b = await box(page, ...to); await page.mouse.move(b.cx, to[0] === from[0] ? b.cy + (to[1] > from[1] ? 40 : -10) : b.cy + 30, { steps: 8 });
+      const swap = await page.evaluate(() => [...document.querySelectorAll('.slot.swap')].map((e) => e.dataset.d + ':' + e.dataset.i).join());
+      if (!drop) await page.keyboard.press('Escape'); await page.mouse.up(); await page.waitForTimeout(150); return { lifted, swap }; };
+    const r1 = await drag([0, 0], [0, 2]); const p1 = await planOf(page);
+    const okRow = p1[0] === [p0[0][1], p0[0][2], p0[0][0], p0[0][3]].join(' ') && r1.lifted && !r1.swap;
+    const r2 = await drag([0, 3], [1, 1]); const p2 = (await planOf(page)).map((x) => x.split(' '));
+    const okSwap = r2.swap === '1:1' && p2[0][3] === p0[1][1] && p2[1][1] === p0[0][3] && p2[1][0] === p0[1][0] && p2[1][2] === p0[1][2];
+    const sg = await page.evaluate(() => S.suggestions.map((s) => s.day + s.slot).join()); // A4(3) 를 가리키던 제안이 B2(1) 로 따라감
+    await drag([0, 0], [2, 0], { drop: false }); const okEsc = JSON.stringify((await planOf(page)).map((x) => x.split(' '))) === JSON.stringify(p2);
+    const closed = await page.evaluate(() => document.getElementById('overlay').hidden && !document.querySelector('.slot.lifted'));
+    await page.waitForTimeout(1500); const saved = await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('wae-fitness')); return v.days[1].slots[1].id === S.days[1].slots[1].id && !/flash/.test(JSON.stringify(v)); });
+    await page.focus('#board .slot[data-d="1"][data-i="0"]'); await page.keyboard.press('Alt+ArrowDown'); await page.keyboard.press('Alt+ArrowRight');
+    const p3 = (await planOf(page)).map((x) => x.split(' ')); const okKey = p3[1][0] === p2[1][1] && p3[2][1] === p2[1][0] && p3[1][1] === p2[2][1];
+    await page.evaluate(() => { S.days[2].slots[3] = null; render(); }); await drag([1, 2], [2, 3]); const p4 = (await planOf(page)).map((x) => x.split(' '));
+    const okEmpty = p4[2][3] === p3[1][2] && p4[1][2] === '-';
+    const c0 = await box(page, 0, 0); await page.mouse.click(c0.cx, c0.cy); await page.waitForTimeout(150);
+    const click = await page.evaluate(() => !document.getElementById('overlay').hidden && /A1/.test(document.getElementById('edTitle').textContent));
+    rec('F18 카드를 꾹 눌러 끌기: 같은 날이면 순서만 바뀜, 다른 날 카드 위에 놓으면 둘이 교체(테두리 표시), 빈 칸이면 옮김, Esc 취소, 제안은 운동을 따라감, 저장, Alt+화살표, 클릭은 그대로 편집',
+      okRow && okSwap && /B1/.test(sg) && okEsc && closed && saved && okKey && okEmpty && click && !errors.length, { okRow, okSwap, sg, okEsc, closed, saved, okKey, okEmpty, click, r1, r2, p0, p1, p2, errors });
+    await ctx.close(); }
+  { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const { page, errors } = await setup(ctx, { session: { value: U } });
+    await page.goto(base + '/'); await page.waitForTimeout(2500); await page.click('#exampleBtn'); await page.waitForTimeout(300);
+    await page.evaluate(() => { document.querySelector('#daytabs').scrollIntoView({ block: 'start' }); }); await page.waitForTimeout(200);
+    const p0 = (await planOf(page)).map((x) => x.split(' ')); const cdp = await ctx.newCDPSession(page);
+    const T = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const glide = async (x0, y0, x1, y1) => { for (let k = 1; k <= 10; k++) { await T('touchMove', x0 + (x1 - x0) * k / 10, y0 + (y1 - y0) * k / 10); await page.waitForTimeout(16); } };
+    // 같은 날 순서
+    let a = await box(page, 0, 0), b = await box(page, 0, 1); const sy = await page.evaluate(() => scrollY);
+    await page.tap('#board .slot[data-d="0"][data-i="0"]'); await page.waitForTimeout(150); // 그림이 움직이는 중에도 끌림
+    await T('touchStart', a.cx, a.y + 100); await page.waitForTimeout(520); await glide(a.cx, a.y + 100, a.cx, b.y + 140); await T('touchEnd'); await page.waitForTimeout(200);
+    const p1 = (await planOf(page)).map((x) => x.split(' ')); const okRow = p1[0][0] === p0[0][1] && p1[0][1] === p0[0][0];
+    // 탭 B 에 대서 넘긴 뒤 B 의 두 번째 카드에 놓기
+    await page.evaluate(() => document.querySelector('#daytabs').scrollIntoView({ block: 'start' })); await page.waitForTimeout(200);
+    a = await box(page, 0, 0); const tab = await page.locator('#daytabs button >> nth=1').boundingBox();
+    await T('touchStart', a.cx, a.y + 100); await page.waitForTimeout(520); await glide(a.cx, a.y + 100, tab.x + tab.width / 2, tab.y + 24); await page.waitForTimeout(1100);
+    const onB = await page.evaluate(() => dayTab); b = await box(page, 1, 1); await glide(tab.x + tab.width / 2, tab.y + 24, 200, b.y + 60);
+    const swap = await page.evaluate(() => [...document.querySelectorAll('.slot.swap')].map((e) => e.dataset.d + ':' + e.dataset.i).join()); await T('touchEnd'); await page.waitForTimeout(400);
+    const p2 = (await planOf(page)).map((x) => x.split(' ')); const okSwap = onB === 1 && swap === '1:1' && p2[0][0] === p1[1][1] && p2[1][1] === p1[0][0];
+    // 화면 오른쪽 끝에 대면 C 로
+    b = await box(page, 1, 0); await T('touchStart', 200, b.y + 60); await page.waitForTimeout(520); await glide(200, b.y + 60, 382, b.y + 80); await page.waitForTimeout(950);
+    const onC = await page.evaluate(() => dayTab); await glide(382, b.y + 80, 200, b.y + 80); await T('touchEnd'); await page.waitForTimeout(400);
+    const p3 = (await planOf(page)).map((x) => x.split(' ')); const okEdge = onC === 2 && p3[2][0] === p2[1][0] && p3[1][0] === p2[2][0];
+    const shut = await page.evaluate(() => document.getElementById('overlay').hidden && !document.querySelector('.slot.lifted') && !document.body.classList.contains('dragging'));
+    // 바로 쓸어 올리면 그냥 스크롤
+    const s0 = await page.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight - innerHeight - 400); return scrollY; }); await page.waitForTimeout(100); await T('touchStart', 200, 600); await glide(200, 600, 200, 300); await T('touchEnd'); await page.waitForTimeout(300);
+    const s1 = await page.evaluate(() => scrollY); const scrolled = s1 > s0 + 100 && JSON.stringify((await planOf(page)).map((x) => x.split(' '))) === JSON.stringify(p3);
+    rec('F19 휴대폰: 꾹 눌러 끌면 같은 날 순서 바꾸기, 위 B 탭이나 화면 끝에 대면 그날로 넘어가 카드와 교체, 바로 쓸면 스크롤',
+      okRow && okSwap && okEdge && shut && scrolled && !errors.length, { okRow, okSwap, okEdge, shut, scrolled, onB, onC, swap, sy, s0, s1, p0, p1, p2, p3, errors });
+    await ctx.close(); }
   await browser.close();
   for (const [n, ok, d] of out) console.log(ok ? 'PASS' : 'FAIL', n, ok ? '' : JSON.stringify(d));
 })();
