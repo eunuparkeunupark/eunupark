@@ -7,14 +7,14 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 .auth { position: fixed; top: 14px; right: 24px; z-index: 30; display: flex; align-items: center; gap: 8px; }
 @media (max-width: 720px) { .auth { top: 10px; right: 16px; } }
 
-/* EUNU PARK: black flag from the left edge, notched on the right */
+/* EUNU PARK: black banner, always pointed on the left and notched on the right */
 .brand { position: absolute; left: 0; top: calc(30 * var(--u)); }
 .banner { margin: 0; line-height: 1; }
 .banner a {
   display: block; color: #fff; text-decoration: none;
   font: 900 calc(96 * var(--u))/1 'Montserrat', 'Inter', sans-serif; letter-spacing: -0.01em;
-  background: #000; padding: calc(10 * var(--u)) calc(72 * var(--u)) calc(10 * var(--u)) calc(14 * var(--u)); white-space: nowrap;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 42 * var(--u)) 50%, 100% 100%, 0 100%);
+  background: #000; --tip: calc(42 * var(--u)); padding: calc(10 * var(--u)) calc(var(--tip) + 30 * var(--u)) calc(10 * var(--u)) calc(var(--tip) + 26 * var(--u)); white-space: nowrap;
+  clip-path: polygon(var(--tip) 0, 100% 0, calc(100% - var(--tip)) 50%, 100% 100%, var(--tip) 100%, 0 50%);
   animation: inL .7s cubic-bezier(.2, .8, .2, 1) both;
 }
 
@@ -39,7 +39,7 @@ body { margin: 0; background: #f5f5f5; color: #111; font-family: var(--w-font); 
 
 @media (max-width: 720px) {
   :root { --u: 0.5px; }
-  .brand { top: 60px; }
+  .brand { --u: min(0.5px, calc(100vw / 780)); top: 60px; } /* 좁은 폰에서도 오른쪽 홈까지 보이게 */
   .tags { top: 150px; gap: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .banner a, .tag { animation: none; } }

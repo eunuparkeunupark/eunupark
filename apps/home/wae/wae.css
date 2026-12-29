@@ -47,7 +47,7 @@
   padding: 0 calc(var(--w-tip) + .42em) 0 calc(var(--w-tip) + .3em);
   clip-path: polygon(0 50%, var(--w-tip) 0, 100% 0, calc(100% - var(--w-tip)) 50%, 100% 100%, var(--w-tip) 100%); }
 .w-logo.w-no-ep::before { content: none; }
-.w-logo.w-no-ep .w-logo-name { margin-left: 0; padding-left: .5em; clip-path: polygon(0 0, 100% 0, calc(100% - var(--w-tip)) 50%, 100% 100%, 0 100%); }
+.w-logo.w-no-ep .w-logo-name { margin-left: 0; } /* 모양은 그대로: 왼쪽은 뾰족하게 나오고 오른쪽은 파여 들어간다 */
 a.w-logo, button.w-logo { cursor: pointer; border: 0; background: none; }
 .w-logo-lg { font-size: 48px; }
 .w-logo-gate { font-size: 40px; }
