@@ -1,57 +1,116 @@
 'use strict';
-// 프리셋 탭: 기본 프리셋(카테고리별, 현재 사진 썸네일), 양(Amount), 내 프리셋 저장, 보정 복사/붙여넣기.
-let thumbEng = null, thumbSrc = null; const thumbCache = new Map();
+// 프리셋 탭: 종류별 카드(지금 사진에 입힌 썸네일), 대면 미리보기, 누르면 적용, 강도, 내 프리셋 저장, 보정 복사/붙여넣기.
+// 프리셋은 직접 만진 보정(base) 위에 더해진다. 그래서 다른 프리셋으로 바꿔도 내가 맞춘 밝기·색온도는 남는다.
+let thumbEng = null, thumbSrc = null, thumbRun = 0; const thumbCache = new Map();
+let pCat = 'best';
+const CATS = () => [...PRESET_GROUPS.map((g) => [g.id, g.label]), ['mine', '내 프리셋']];
+const catItems = () => pCat === 'mine' ? presetStore.list.slice().sort((a, b) => b.updated - a.updated).map((p) => ({ id: 'u:' + p.id, label: p.name })) : PRESET_GROUPS.find((g) => g.id === pCat).items;
 
+function presetById(id) {
+  if (id.startsWith('u:')) { const u = presetStore.list.find((x) => 'u:' + x.id === id); return u && { id, label: u.name, s: u.s, own: true }; }
+  return PRESETS.find((x) => x.id === id);
+}
+// 내 프리셋은 저장한 값 그대로 바꾸고, 기본 프리셋은 더한다
+function overlay(base, p, k = 1) {
+  if (!p.own) return applyPreset(base, p.s, k);
+  const o = clone(base);
+  for (const [key, v] of Object.entries(p.s || {})) { const b = base[key]; if (b === undefined || key === 'look') continue; o[key] = typeof b === 'number' ? b + (v - b) * k : Array.isArray(b) && Array.isArray(v) ? b.map((x, i) => x + ((v[i] ?? x) - x) * k) : k >= 0.5 ? clone(v) : clone(b); }
+  return o;
+}
+// 지금 입힌 프리셋과 그 밑의 내 보정. 값을 직접 만졌거나 되돌렸으면 S.look 에서 다시 구한다
+function curLook() {
+  if (presetState) return presetState;
+  const p = S.look && presetById(S.look.id); if (!p) return null;
+  const base = p.own ? clone(S) : removePreset(S, p.s, S.look.amt); base.look = null;
+  return { id: p.id, label: p.label, ps: p.s, own: !!p.own, base, amount: S.look.amt };
+}
+const lookBase = () => { const c = curLook(); if (c) return c.base; const b = clone(S); b.look = null; return b; };
+function setLook(c) {
+  S = normalize(overlay(c.base, { own: c.own, s: c.ps }, c.amount)); S.look = { id: c.id, amt: c.amount }; presetState = c;
+}
+
+function lookInfo() {
+  const c = curLook(), p = c && presetById(c.id);
+  return { c, p, k: c ? Math.round(c.amount * 100) : 100 };
+}
 function presetsHTML() {
-  const ps = presetState;
-  let h = `<div class="amt"><div class="row"><label>양${ps ? ` · ${esc(ps.label)}` : ''}</label><input type="range" id="pAmt" min="0" max="200" step="1" value="${ps ? Math.round(ps.amount * 100) : 100}"${ps ? '' : ' disabled'}><input class="v" value="${ps ? Math.round(ps.amount * 100) : 100}%" disabled></div>`
-    + `<div class="pbtns"><button data-act="savepreset">+ 프리셋 저장</button><button data-act="copy" title="Ctrl+Shift+C">보정 복사</button><button data-act="paste" title="Ctrl+Shift+V">붙여넣기</button></div></div>`;
-  const mine = presetStore.list.slice().sort((a, b) => b.updated - a.updated);
-  h += `<div class="pg"><div class="pg-h">내 프리셋</div>` + (mine.length
-    ? `<div class="pgrid">${mine.map((p) => `<button class="pcard${ps && ps.id === 'u:' + p.id ? ' on' : ''}" data-upreset="${p.id}"><span class="pi"><img data-pt="u:${p.id}" alt=""><span class="px" data-updel="${p.id}" title="삭제">✕</span></span><span class="pl">${esc(p.name)}</span></button>`).join('')}</div>`
-    : '<p class="note" style="margin:0">지금 보정을 프리셋으로 저장하면 다른 사진에도 한 번에 쓸 수 있어요.</p>') + '</div>';
-  for (const g of PRESET_GROUPS) {
-    h += `<div class="pg"><div class="pg-h">${g.label}</div><div class="pgrid">${g.items.map((p) => `<button class="pcard${ps && ps.id === p.id ? ' on' : ''}" data-preset="${p.id}"><span class="pi"><img data-pt="${p.id}" alt=""></span><span class="pl">${esc(p.label)}</span></button>`).join('')}</div></div>`;
-  }
-  return h;
+  const { c, p, k } = lookInfo(), items = catItems();
+  const card = (id, l, d, x = '') => `<button class="pcard${(c ? c.id : '') === id ? ' on' : ''}" data-look="${esc(id)}"${d ? ` title="${esc(d)}"` : ''}><span class="pi"><img data-pt="${esc(id)}" alt="">${x}</span><span class="pl">${esc(l)}</span></button>`;
+  return `<div class="amt"><div class="p-cats">${CATS().map(([id, l]) => `<button data-cat="${id}" class="${id === pCat ? 'on' : ''}">${l}</button>`).join('')}</div>`
+    + `<div class="lk" id="lkName"><b>${esc(p ? p.label : '원본')}</b><span>${esc(p?.d || '')}</span></div>`
+    + `<div class="row"><label>강도</label><input type="range" id="pAmt" min="0" max="200" step="1" value="${k}" aria-label="강도"${c ? '' : ' disabled'}><input class="v" id="pAmtV" value="${k}%" disabled></div>`
+    + `<div class="pbtns"><button data-act="auto">자동 보정</button><button data-act="savepreset">저장</button><button data-act="copy" title="Ctrl+Shift+C">복사</button><button data-act="paste" title="Ctrl+Shift+V">붙여넣기</button></div></div>`
+    + `<div class="pgrid">${card('', '원본', '')}${items.map((q) => card(q.id, q.label, q.d, pCat === 'mine' ? `<span class="px" data-updel="${esc(q.id.slice(2))}" title="삭제">✕</span>` : '')).join('')}</div>`
+    + (pCat === 'mine' && !items.length ? '<p class="note">지금 보정을 저장하면 다른 사진에도 한 번에 쓸 수 있어요.</p>' : '');
 }
-const presetById = (id) => id.startsWith('u:') ? (() => { const u = presetStore.list.find((x) => 'u:' + x.id === id); return u && { id, label: u.name, s: u.s }; })() : (() => { const p = PRESETS.find((x) => x.id === id); return p && { id, label: p.label, s: p.auto ? autoSettings() : p.s }; })();
-function autoSettings() { const a = autoTone(IMG.src); const wb = a._wb; delete a._wb; return { ...a, temp: wb.temp, tint: wb.tint }; }
+// 카드를 다시 만들지 않고 고른 표시·이름·강도만 바꾼다
+function lookUI() {
+  const { c, p, k } = lookInfo(); if (pTab !== 'presets' || !$('#lkName')) return;
+  for (const b of $$('#pBody .pcard')) b.classList.toggle('on', b.dataset.look === (c ? c.id : ''));
+  $('#lkName').innerHTML = `<b>${esc(p ? p.label : '원본')}</b><span>${esc(p?.d || '')}</span>`;
+  $('#pAmt').disabled = !c; $('#pAmt').value = k; $('#pAmtV').value = k + '%';
+}
+function catScroll(x) {
+  const r = $('#pBody .p-cats'), on = $('.on', r); if (!r || !on) return;
+  r.scrollLeft = x == null ? on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2 : x;
+}
+function pickCat(id) {
+  pCat = id; renderPanel(); $('#pBody').scrollTop = 0;
+  const r = $('#pBody .p-cats'), on = $('.on', r); r.scrollTo({ left: on.offsetLeft - (r.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+}
 
-// 썸네일: 작은 엔진 하나로 현재 보정 위에 각 프리셋을 그려 본다
+// 썸네일: 작은 엔진 하나로 내 보정 위에 각 프리셋을 그려 본다. 필름 색 표는 한꺼번에 받고 오는 대로 그린다
 async function presetThumbs() {
-  if (!IMG) return;
+  if (!IMG) return; const run = ++thumbRun;
   if (!thumbEng) { const c = document.createElement('canvas'); try { thumbEng = createEngine(c); thumbEng.canvas = c; } catch { return; } }
-  if (thumbSrc !== IMG) { const sc = scaled(IMG.src, IMG.w, IMG.h, 220); const sq = Math.min(sc.width, sc.height); const q = document.createElement('canvas'); q.width = q.height = Math.min(160, sq); q.getContext('2d').drawImage(sc, (sc.width - sq) / 2, (sc.height - sq) / 2, sq, sq, 0, 0, q.width, q.height); thumbEng.setImage(q, q.width, q.height); thumbSrc = IMG; thumbCache.clear(); }
-  const base = presetState ? presetState.base : S;
-  const bkey = JSON.stringify(base);
-  for (const img of $$('#pBody img[data-pt]')) {
-    const id = img.dataset.pt; const k = id + '|' + bkey;
-    if (!thumbCache.has(k)) {
-      const p = presetById(id); if (!p) continue;
-      thumbEng.render(applyPreset(base, p.s, 1)); thumbCache.set(k, thumbEng.canvas.toDataURL('image/jpeg', 0.8));
-      await new Promise((r) => setTimeout(r, 0)); if (pTab !== 'presets') return;
-    }
-    img.src = thumbCache.get(k);
+  if (thumbSrc !== IMG) {
+    const sq = Math.min(IMG.w, IMG.h), n = Math.min(320, sq), sc = scaled(IMG.src, IMG.w, IMG.h, Math.round(n * Math.max(IMG.w, IMG.h) / sq)), q = document.createElement('canvas');
+    q.width = q.height = n; q.getContext('2d').drawImage(sc, (n - sc.width) / 2, (n - sc.height) / 2);
+    thumbEng.setImage(q, n, n); thumbSrc = IMG; thumbCache.clear();
   }
+  const base = lookBase(), bkey = JSON.stringify(base); let wait = Promise.resolve();
+  if (thumbCache.size > 240) thumbCache.clear();
+  await Promise.all($$('#pBody img[data-pt]').map(async (img) => {
+    const id = img.dataset.pt, k = id + '|' + bkey;
+    if (thumbCache.has(k)) { img.src = thumbCache.get(k); return; }
+    const p = id && presetById(id); if (id && !p) return;
+    const s = p ? normalize(overlay(base, p)) : base;
+    try { await loadFilm(s.film); } catch { return; }
+    await (wait = wait.then(() => new Promise((r) => setTimeout(r, 0)))); if (run !== thumbRun) return; // 한 장씩, 사이에 화면이 움직일 틈을 준다
+    thumbEng.render(s); const u = thumbEng.canvas.toDataURL('image/jpeg', 0.86); thumbCache.set(k, u); img.src = u;
+  }));
 }
-function presetClick(btn) {
-  const id = btn.dataset.preset != null ? btn.dataset.preset : 'u:' + btn.dataset.upreset;
-  const p = presetById(id); if (!p) return;
-  const base = presetState ? presetState.base : clone(S);
-  presetState = { id, label: p.label, ps: p.s, base, amount: 1 };
-  S = normalize(applyPreset(base, p.s, 1));
-  commit(`프리셋: ${p.label}`); presetState = { id, label: p.label, ps: p.s, base, amount: 1 }; renderPanel();
+// 마우스를 댄 카드를 큰 사진에 잠깐 보여 준다(값은 안 바뀜)
+let peekId = null;
+function peekLook(card) {
+  const id = card && IMG ? card.dataset.look : null; if (id === peekId) return; peekId = id;
+  if (id == null || id === (curLook()?.id || '')) { if (V.peek) { V.peek = null; draw(); } return; }
+  const p = id && presetById(id), s = p ? normalize(overlay(lookBase(), p)) : lookBase();
+  loadFilm(s.film).then(() => { if (peekId === id) { V.peek = s; draw(); } }, () => {});
+}
+function pickLook(id, step) {
+  const c = curLook(); if ((c ? c.id : '') === id) return;
+  const p = id && presetById(id); if (id && !p) return;
+  V.peek = null; peekId = id;
+  const last = P.hist[P.hi]; if (step && last && last.step && P.hi > 0) { P.hist.splice(P.hi); P.hi--; } // 화살표로 훑은 것은 기록 한 줄로
+  const base = lookBase();
+  if (p) setLook({ id: p.id, label: p.label, ps: p.s, own: !!p.own, base, amount: 1 }); else { S = normalize(base); presetState = null; }
+  commit(p ? `프리셋: ${p.label}` : '프리셋 빼기'); if (step && P.hi > 0) P.hist[P.hi].step = 1;
+  afterEdit(); lookUI();
+}
+// ← → : 앞뒤 프리셋
+function stepPreset(d) {
+  const ids = ['', ...catItems().map((p) => p.id)], i = ids.indexOf(curLook()?.id || '');
+  pickLook(ids[(Math.max(i, 0) + d + ids.length) % ids.length], true);
+  $('#pBody .pcard.on')?.scrollIntoView({ block: 'nearest' });
 }
 function presetAmount(v) {
-  if (!presetState) return; presetState.amount = v / 100;
-  S = normalize(applyPreset(presetState.base, presetState.ps, presetState.amount));
-  const vEl = $('#pAmt')?.parentElement.querySelector('.v'); if (vEl) vEl.value = v + '%';
-  draw();
+  const c = curLook(); if (!c) return; c.amount = v / 100; setLook(c);
+  $('#pAmtV').value = v + '%'; draw();
 }
 async function presetDelete(id) {
   const p = presetStore.list.find((x) => x.id === id); if (!p || !confirm(`"${p.name}" 프리셋을 지울까요?`)) return;
-  await presetStore.remove(id); renderPanel();
+  await presetStore.remove(id); if (presetState?.id === 'u:' + id) presetState = null; renderPanel();
 }
 // 저장 창: 바뀐 섹션만 고를 수 있게
 function openPresetDialog() {
@@ -67,7 +126,7 @@ async function savePresetFromDialog() {
   const s = {}; for (const id of ids) for (const k of SECTIONS.find((x) => x.id === id).keys) if (k !== 'wb') s[k] = clone(S[k]);
   if (!Object.keys(s).length) { toast('고른 섹션이 없어요'); return; }
   const p = { id: uid(), name: name.slice(0, 60), updated: Date.now(), s };
-  $('#dlgPreset').close(); await presetStore.save(p); toast('프리셋을 저장했어요'); renderPanel();
+  $('#dlgPreset').close(); await presetStore.save(p); toast('프리셋을 저장했어요'); if (pTab === 'presets') pCat = 'mine'; renderPanel();
 }
 // 보정 복사/붙여넣기 (탭·사진 사이, localStorage)
 function copySettings() { localStorage.setItem('epimage-clip', JSON.stringify(S)); toast('보정값을 복사했어요'); }

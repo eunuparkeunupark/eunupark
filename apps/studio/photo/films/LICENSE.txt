@@ -1,0 +1,20 @@
+Film colour tables of EP Studio Photo (the .bin files in this folder)
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Photos edited with them are yours; nothing here applies to them.
+
+1. Derived from the RawTherapee Film Simulation Collection, version 2015-09-20, CC BY-SA 4.0
+   by Pat David, Pavlov Dmitry and Michael Ezra
+   http://rawpedia.rawtherapee.com/Film_Simulation
+   Changed by EP Studio: resampled from Hald CLUT images to 33x33x33 tables.
+   Files: all except those in 2.
+
+2. Derived from spektrafilm by Andrea Volpato, CC BY-SA 4.0
+   https://github.com/andreavolpato/spektrafilm
+   Changed by EP Studio: colour tables computed from the film and paper profiles with our own model
+   (../tools/spectral.py, ../tools/make-films.py); no spektrafilm code is used.
+   Files: gold200, ultramax400, c200, 800t, v250d, v500t
+
+The names of films are trademarks of their owners and only say which film a table is meant to look like.
+EP Studio and the authors above are not affiliated with or endorsed by those companies.

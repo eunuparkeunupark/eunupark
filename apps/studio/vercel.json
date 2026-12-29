@@ -62,6 +62,15 @@
           "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
         }
       ]
+    },
+    {
+      "source": "/photo/films/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
     }
   ]
 }

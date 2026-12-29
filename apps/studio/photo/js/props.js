@@ -1,9 +1,9 @@
 'use strict';
-// 오른쪽 패널: 탭(기본 · 프리셋 · 마스크 · 기록), 기본 탭의 섹션(Lightroom Develop 순서).
-let pTab = 'basic';
+// 오른쪽 패널: 탭(프리셋 · 보정 · 마스크 · 기록), 보정 탭의 섹션(Lightroom Develop 순서).
+let pTab = 'presets';
 const openSecs = new Set(JSON.parse(localStorage.getItem('epimage-open') || '["basic"]'));
 let curveCh = 'm', mixTab = 'h';
-const TABS = [['basic', '기본'], ['presets', '프리셋'], ['masks', '마스크', true], ['history', '기록']];
+const TABS = [['presets', '프리셋'], ['basic', '보정'], ['masks', '마스크', true], ['history', '기록']];
 const ROWS = Object.fromEntries(SECTIONS.flatMap((s) => s.groups.flatMap((g) => (g.rows || []).map((r) => [r[0], r]))));
 const fmtV = (k, v) => k === 'exposure' ? (v > 0 ? '+' : '') + v.toFixed(2) : String(Math.round(v));
 
@@ -13,9 +13,9 @@ function renderTabs() {
 function renderPanel() {
   $('#histInfo').textContent = IMG ? `${IMG.w} × ${IMG.h}` : '';
   renderTabs();
-  const b = $('#pBody'); const top = b.scrollTop;
+  const b = $('#pBody'); const top = b.scrollTop; peekLook(null);
   if (stBar.phone) phoneTabs();
-  const chips = $('.ph-chips', b), cx = chips ? chips.scrollLeft : 0;
+  const chips = $('.ph-chips', b), cats = $('.p-cats', b), px = cats ? cats.scrollLeft : 0, cx = chips ? chips.scrollLeft : 0;
   if (pTab === 'basic') b.innerHTML = stBar.phone ? phoneChips() : basicHTML();
   else if (pTab === 'presets') b.innerHTML = presetsHTML();
   else if (pTab === 'history') b.innerHTML = historyHTML();
@@ -23,7 +23,7 @@ function renderPanel() {
   b.scrollTop = top; const row = $('.ph-chips', b);
   if (row) { const on = $('.on', row); row.scrollLeft = chips ? cx : on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; }
   if (pTab === 'basic') { drawCurve(); drawWheels(); }
-  if (pTab === 'presets') presetThumbs();
+  if (pTab === 'presets') { catScroll(cats ? px : null); presetThumbs(); }
 }
 
 /* ---------- 기본 탭 ---------- */
@@ -50,10 +50,15 @@ function secBody(sec) {
     if (g.curve) { h += curveHTML(); continue; }
     if (g.mixer) { h += mixerHTML(); continue; }
     if (g.wheels) { h += wheelsHTML(); continue; }
+    if (g.film) h += filmHTML();
     if (g.label) h += `<div class="grp">${g.label}${g.auto ? '<button data-act="auto" title="자동 톤">자동</button>' : ''}</div>`;
     h += g.rows.map((r) => slider(r)).join('');
   }
   return h;
+}
+function filmHTML() {
+  const opt = ([id, f]) => `<option value="${id}"${S.film === id ? ' selected' : ''}>${esc(f.label)}</option>`, all = Object.entries(FILMS);
+  return `<div class="sel-row"><label>필름</label><select data-film><option value="">없음</option><optgroup label="컬러">${all.filter(([, f]) => !f.bw).map(opt).join('')}</optgroup><optgroup label="흑백">${all.filter(([, f]) => f.bw).map(opt).join('')}</optgroup></select><span></span></div>`;
 }
 function curveHTML() {
   return `<div class="curve-wrap"><div class="ctabs">${[['m', 'RGB'], ['r', 'R'], ['g', 'G'], ['b', 'B']].map(([k, l]) => `<button data-curve="${k}" class="c-${k}${curveCh === k ? ' on' : ''}">${l}</button>`).join('')}</div><canvas id="curve" width="560" height="560" aria-label="톤 곡선"></canvas><p class="note" style="margin:4px 0 0;font-size:11.5px">누르면 점 추가 · 드래그 · 더블클릭으로 삭제</p></div>`;
@@ -187,8 +192,12 @@ function propsInit() {
       if (!isFinite(v)) v = getK(key); v = clamp(v, r[2], r[3]); setK(key, v); commit(histLabel(key)); renderPanel(); draw(); return;
     }
     if (t.matches('[data-wb]')) { applyWB(t.value); return; }
-    if (t.matches('#pAmt')) { if (presetState) commit(`${presetState.label} ${t.value}%`); }
+    if (t.matches('[data-film]')) { S.film = t.value; presetState = null; commit(`필름: ${S.film ? FILMS[S.film].label : '없음'}`); renderPanel(); return; }
+    if (t.matches('#pAmt')) { const c = curLook(); if (c) commit(`${c.label} ${t.value}%`); }
   });
+  // 마우스를 대면 그 프리셋을 큰 사진에 미리 보여 준다
+  pb.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') peekLook(e.target.closest('.pcard')); });
+  pb.addEventListener('pointerleave', () => peekLook(null));
   pb.addEventListener('dblclick', (e) => { const t = e.target.closest('input[type=range][data-k]'); if (t) resetKey(t.dataset.k); });
   pb.addEventListener('pointerdown', (e) => { if (e.target.id === 'curve') curveDown(e); else if (e.target.dataset.wheel) wheelDown(e); });
   pb.addEventListener('contextmenu', (e) => { if (e.target.id === 'curve') e.preventDefault(); });
@@ -205,8 +214,9 @@ function propsInit() {
     if (d.hist) { goHist(+d.hist); return; }
     if (e.target.dataset.snapdel) { P.snaps.splice(+e.target.dataset.snapdel, 1); scheduleSave(); renderPanel(); return; }
     if (d.snap) { const s = P.snaps[+d.snap]; S = normalize(s.s); presetState = null; commit(`스냅숏: ${s.l}`); renderPanel(); return; }
-    if (d.preset != null || d.upreset != null) { presetClick(t); return; }
-    if (d.updel) { presetDelete(d.updel); return; }
+    if (e.target.dataset.updel) { presetDelete(e.target.dataset.updel); return; }
+    if (d.look != null) { pickLook(d.look); return; }
+    if (d.cat) { pickCat(d.cat); return; }
     switch (d.act) {
       case 'auto': applyAuto(); return;
       case 'pickwb': V.pick ? stopPick() : startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); renderPanel(); return;
@@ -225,8 +235,11 @@ function applyWB(v) {
   else if (p && p[2] != null) { S.temp = p[2]; S.tint = p[3]; }
   commit(`화이트 밸런스: ${p ? p[1] : v}`); renderPanel();
 }
+// 자동 보정: 고른 프리셋은 그대로 두고 그 밑의 밝기만 맞춘다
 function applyAuto() {
   if (!IMG) return; const a = autoTone(IMG.src); delete a._wb;
-  Object.assign(S, a); presetState = null; commit('자동 톤'); renderPanel();
+  const c = curLook();
+  if (c && !c.own) { Object.assign(c.base, a); setLook(c); } else { Object.assign(S, a); presetState = null; }
+  commit('자동 보정'); renderPanel();
 }
 function toggleClip() { V.clip = !V.clip; $('#bClip').classList.toggle('on', V.clip); draw(); }

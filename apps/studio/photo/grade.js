@@ -17,12 +17,18 @@ export const DEFAULT = {
   shH: 220, shS: 0, shL: 0, midH: 40, midS: 0, midL: 0, hiH: 40, hiS: 0, hiL: 0, glH: 0, glS: 0, glL: 0, blend: 50, balance: 0,
   sharpen: 0, sharpR: 10, sharpD: 25, sharpM: 0, nrL: 0, nrC: 0,
   lensVig: 0, defringe: 0,
-  vig: 0, vigMid: 50, vigRound: 0, vigFeather: 50, vigHi: 0, grain: 0, grainSize: 25, grainRough: 50,
+  vig: 0, vigMid: 50, vigRound: 0, vigFeather: 50, vigHi: 0, halation: 0, glow: 0, grain: 0, grainSize: 25, grainRough: 50,
+  film: '', filmAmt: 100, look: null, // film: 필름 색 표(FILMS), look: { id, amt } 마지막으로 고른 프리셋
 };
 export const clone = (o) => JSON.parse(JSON.stringify(o));
 export const fresh = () => clone(DEFAULT);
 // 저장된 값 + 빠진 키를 기본값으로 채움
-export const normalize = (s) => { const o = fresh(); if (s) for (const k of Object.keys(o)) if (s[k] !== undefined) o[k] = clone(s[k]); return o; };
+export const normalize = (s) => {
+  const o = fresh(); if (s) for (const k of Object.keys(o)) if (s[k] !== undefined) o[k] = clone(s[k]);
+  if (o.film && !FILMS[o.film]) o.film = '';
+  o.look = o.look && typeof o.look.id === 'string' ? { id: o.look.id, amt: Number.isFinite(+o.look.amt) ? Math.min(2, Math.max(0, +o.look.amt)) : 1 } : null;
+  return o;
+};
 
 // 섹션: rows = [키, 이름, 최소, 최대, 단계, 트랙 그라디언트]
 const G = {
@@ -36,6 +42,7 @@ export const SECTIONS = [
       { label: '톤', auto: true, rows: [['exposure', '노출', -5, 5, 0.01, G.lum], ['contrast', '대비', -100, 100, 1], ['highlights', '밝은 영역', -100, 100, 1], ['shadows', '어두운 영역', -100, 100, 1], ['whites', '흰색 계열', -100, 100, 1], ['blacks', '검정 계열', -100, 100, 1]] },
       { label: '외관', rows: [['texture', '텍스처', -100, 100, 1], ['clarity', '부분 대비', -100, 100, 1], ['dehaze', '디헤이즈', -100, 100, 1], ['vibrance', '생동감', -100, 100, 1, G.sat], ['saturation', '채도', -100, 100, 1, G.sat]] },
     ] },
+  { id: 'film', label: '필름', keys: ['film', 'filmAmt'], groups: [{ film: true, rows: [['filmAmt', '강도', 0, 200, 1]] }] },
   { id: 'curve', label: '톤 곡선', keys: ['pcH', 'pcL', 'pcD', 'pcS', 'curve'],
     groups: [{ curve: true }, { label: '영역', rows: [['pcH', '밝은 영역', -100, 100, 1], ['pcL', '밝음', -100, 100, 1], ['pcD', '어두움', -100, 100, 1], ['pcS', '어두운 영역', -100, 100, 1]] }] },
   { id: 'mixer', label: '색상 혼합', keys: ['mixH', 'mixS', 'mixL', 'bw'], groups: [{ mixer: true }] },
@@ -48,9 +55,10 @@ export const SECTIONS = [
     ] },
   { id: 'optics', label: '광학', keys: ['lensVig', 'defringe'],
     groups: [{ rows: [['lensVig', '비네팅 보정', -100, 100, 1], ['defringe', '색수차 제거', 0, 100, 1]] }] },
-  { id: 'effects', label: '효과', keys: ['vig', 'vigMid', 'vigRound', 'vigFeather', 'vigHi', 'grain', 'grainSize', 'grainRough'],
+  { id: 'effects', label: '효과', keys: ['vig', 'vigMid', 'vigRound', 'vigFeather', 'vigHi', 'halation', 'glow', 'grain', 'grainSize', 'grainRough'],
     groups: [
       { label: '자른 후 비네팅', rows: [['vig', '양', -100, 100, 1, 'linear-gradient(90deg,#111,#ddd,#fff)'], ['vigMid', '중간점', 0, 100, 1], ['vigRound', '원형률', -100, 100, 1], ['vigFeather', '페더', 0, 100, 1], ['vigHi', '밝은 영역', 0, 100, 1]] },
+      { label: '빛 번짐', rows: [['halation', '할레이션', 0, 100, 1, 'linear-gradient(90deg,#ddd,#ff5a2a)'], ['glow', '글로우', 0, 100, 1]] },
       { label: '그레인', rows: [['grain', '양', 0, 100, 1], ['grainSize', '크기', 0, 100, 1], ['grainRough', '거칠기', 0, 100, 1]] },
     ] },
 ];
@@ -96,75 +104,156 @@ function buildLut(s) {
   return a;
 }
 
+/* ---------------- 필름 ---------------- */
+// 색 표는 films/<id>.bin. calc = 실측 표가 없어 데이터시트로 계산한 필름, bw = 흑백
+export const FILMS = {
+  portra160: { label: 'Kodak Portra 160' }, portra400: { label: 'Kodak Portra 400' }, portra800: { label: 'Kodak Portra 800' },
+  gold200: { label: 'Kodak Gold 200', calc: 1 }, ultramax400: { label: 'Kodak UltraMax 400', calc: 1 }, ektar100: { label: 'Kodak Ektar 100' },
+  kodachrome64: { label: 'Kodak Kodachrome 64' }, ektachrome: { label: 'Kodak Ektachrome 100' },
+  fuji400h: { label: 'Fujifilm Pro 400H' }, fuji160c: { label: 'Fujifilm Pro 160C' }, superia400: { label: 'Fujifilm Superia 400' }, superia1600: { label: 'Fujifilm Superia 1600' },
+  c200: { label: 'Fujifilm C200', calc: 1 }, velvia50: { label: 'Fujifilm Velvia 50' }, provia100f: { label: 'Fujifilm Provia 100F' }, astia100f: { label: 'Fujifilm Astia 100F' },
+  vista200: { label: 'Agfa Vista 200' }, xpro200: { label: 'Lomography X-Pro 200' },
+  '800t': { label: '800T (Vision3 500T)', calc: 1 }, v250d: { label: 'Vision3 250D + 2383', calc: 1 }, v500t: { label: 'Vision3 500T + 2383', calc: 1 },
+  tealorange: { label: 'Teal Orange' }, tealbrown: { label: 'Teal Brown' }, bleach: { label: 'Bleach Bypass' }, crispwarm: { label: 'Crisp Warm' }, fall: { label: 'Fall Colors' }, pinkgold: { label: 'Teal Magenta Gold' },
+  px70: { label: 'Polaroid SX-70 (PX-70)' }, px680: { label: 'Polaroid 600 (PX-680)' }, pola669: { label: 'Polaroid 669' }, pola690: { label: 'Polaroid 690' }, fp100c: { label: 'Fujifilm FP-100C' },
+  trix400: { label: 'Kodak Tri-X 400', bw: 1 }, trix1600: { label: 'Kodak Tri-X 400 (+)', bw: 1 }, hp5: { label: 'Ilford HP5', bw: 1 }, delta3200: { label: 'Ilford Delta 3200', bw: 1 },
+  acros100: { label: 'Fujifilm Acros 100', bw: 1 }, tmax100: { label: 'Kodak T-Max 100', bw: 1 }, pola665: { label: 'Polaroid 665', bw: 1 },
+};
+
 /* ---------------- 프리셋 ---------------- */
-// 카테고리별. 값은 기본값과 다른 것만. 양(Amount) 슬라이더로 0~200% 섞는다.
-export const PRESET_GROUPS = [
-  { id: 'auto', label: '기본', items: [
-    { id: 'auto', label: '자동', auto: true },
-    { id: 'bw', label: '흑백', s: { profile: 'mono', contrast: 15, blacks: -8 } },
-    { id: 'bwhigh', label: '흑백 하이 콘트라스트', s: { profile: 'mono', contrast: 45, whites: 20, blacks: -30, clarity: 20 } },
-  ] },
-  { id: 'portrait', label: '인물', items: [
-    { id: 'softskin', label: '부드러운 피부', s: { texture: -25, clarity: -12, highlights: -10, shadows: 10, mixL: [0, 12, 4, 0, 0, 0, 0, 0], mixS: [0, -8, 0, 0, 0, 0, 0, 0], vibrance: 8 } },
-    { id: 'warmport', label: '따뜻한 인물', s: { temp: 14, tint: 4, exposure: 0.1, texture: -10, highlights: -14, shadows: 12, mixL: [0, 10, 0, 0, 0, 0, 0, 0], midH: 35, midS: 10 } },
-    { id: 'bright', label: '밝고 화사하게', s: { exposure: 0.35, contrast: -10, highlights: -30, shadows: 30, whites: 10, vibrance: 15, pcD: 8 } },
-    { id: 'moody', label: '무디 인물', s: { exposure: -0.2, contrast: 18, highlights: -30, shadows: -6, clarity: 8, saturation: -20, shH: 210, shS: 18, hiH: 40, hiS: 10, vig: -20 } },
-  ] },
-  { id: 'landscape', label: '풍경', items: [
-    { id: 'vivid', label: '선명한 풍경', s: { contrast: 15, highlights: -35, shadows: 25, clarity: 18, dehaze: 12, vibrance: 30, mixS: [0, 0, 0, 10, 10, 15, 0, 0] } },
-    { id: 'sky', label: '파란 하늘', s: { highlights: -25, dehaze: 15, mixL: [0, 0, 0, 0, -10, -25, 0, 0], mixS: [0, 0, 0, 0, 10, 22, 0, 0], mixH: [0, 0, 0, 0, 0, -6, 0, 0] } },
-    { id: 'autumn', label: '가을', s: { temp: 12, mixH: [0, -8, -18, -30, 0, 0, 0, 0], mixS: [10, 25, 15, -10, 0, 0, 0, 0], contrast: 10, vibrance: 10 } },
-    { id: 'golden', label: '골든 아워', s: { temp: 30, tint: 6, highlights: -18, shadows: 10, vibrance: 15, hiH: 38, hiS: 30, shH: 25, shS: 8, vig: -12 } },
-    { id: 'misty', label: '안개', s: { dehaze: -25, contrast: -18, highlights: 10, saturation: -15, pcS: 18, glH: 210, glS: 8 } },
-  ] },
-  { id: 'film', label: '필름', items: [
-    { id: 'kodak', label: 'Kodak Portra', s: { temp: 8, contrast: -8, highlights: -20, shadows: 12, saturation: -6, mixH: [4, 6, -6, 18, 0, -8, 0, 0], mixS: [0, -6, -10, -18, 0, -10, 0, 0], pcS: 10, shH: 190, shS: 10, hiH: 40, hiS: 12, grain: 12 } },
-    { id: 'fuji', label: 'Fuji 400H', s: { temp: -4, tint: -6, exposure: 0.1, contrast: -12, highlights: -15, pcS: 14, mixH: [0, 0, 8, 22, 0, -5, 0, 0], mixS: [0, -8, -5, -12, 10, 0, 0, 0], shH: 170, shS: 12, grain: 10 } },
-    { id: 'gold200', label: 'Gold 200', s: { temp: 18, tint: 4, contrast: 10, highlights: -10, vibrance: 10, mixH: [0, -4, -8, 0, 0, 0, 0, 0], mixS: [6, 12, 15, -8, 0, -6, 0, 0], hiH: 45, hiS: 20, grain: 18 } },
-    { id: 'trix', label: 'Tri-X 400', s: { profile: 'mono', contrast: 32, clarity: 12, blacks: -15, whites: 8, pcS: -6, grain: 32, grainSize: 30, bw: [10, 8, 0, -10, -8, -12, 0, 0] } },
-    { id: 'cine', label: 'Cinestill 800T', s: { temp: -18, tint: 6, contrast: 12, highlights: -8, shH: 200, shS: 18, hiH: 15, hiS: 14, mixH: [6, 0, 0, 0, 0, -10, 0, 0], grain: 20 } },
-  ] },
-  { id: 'cinema', label: '시네마틱', items: [
-    { id: 'tealorange', label: 'Teal & Orange', s: { contrast: 18, highlights: -15, shH: 190, shS: 35, hiH: 35, hiS: 30, mixH: [0, -6, 0, 30, 0, -12, 0, 0], mixS: [0, 10, 0, -30, 10, 10, 0, 0], vig: -15 } },
-    { id: 'bleach', label: 'Bleach Bypass', s: { contrast: 35, saturation: -50, clarity: 25, blacks: -12, highlights: -10 } },
-    { id: 'night', label: '야간 블루', s: { exposure: -0.35, temp: -30, contrast: 15, shH: 225, shS: 30, highlights: -20, vig: -25 } },
-    { id: 'matte', label: '매트', s: { contrast: -10, pcS: 22, pcH: -8, saturation: -12, glH: 40, glS: 5 } },
-  ] },
-  { id: 'vintage', label: '빈티지', items: [
-    { id: 'faded', label: '바랜 사진', s: { contrast: -18, pcS: 25, saturation: -25, temp: 10, hiH: 50, hiS: 16, shH: 280, shS: 10, grain: 20 } },
-    { id: 'sepia', label: '세피아', s: { profile: 'mono', contrast: 10, glH: 35, glS: 30, pcS: 12, grain: 15 } },
-    { id: 'retro', label: '70년대', s: { temp: 22, tint: 10, contrast: -6, pcS: 15, saturation: -10, mixH: [0, 0, -10, -25, 0, 15, 0, 0], hiH: 48, hiS: 22, vig: -18, grain: 22 } },
-  ] },
-  { id: 'creative', label: '크리에이티브', items: [
-    { id: 'neon', label: '네온', s: { contrast: 22, vibrance: 35, tint: 18, shH: 260, shS: 35, hiH: 190, hiS: 25, clarity: 10 } },
-    { id: 'cross', label: '크로스 프로세스', s: { contrast: 20, saturation: 15, curve: { m: [[0, 0], [1, 1]], r: [[0, 0], [0.25, 0.18], [0.75, 0.85], [1, 1]], g: [[0, 0], [0.25, 0.22], [0.75, 0.8], [1, 1]], b: [[0, 0.12], [1, 0.85]] } } },
-    { id: 'pastel', label: '파스텔', s: { exposure: 0.3, contrast: -25, highlights: -20, saturation: -20, pcS: 20, glH: 320, glS: 8 } },
-    { id: 'pop', label: '팝', s: { contrast: 25, vibrance: 45, saturation: 15, clarity: 15, mixS: [15, 10, 10, 10, 10, 15, 10, 10] } },
-  ] },
+// 필름 색 표 + 그 필름의 알갱이(감도 순)·할레이션(뒷면 반사 막이가 약한 필름) + 기본값과 다른 보정값. d = 고르면 보이는 한 줄.
+const K = [
+  { id: 'portra400', label: 'Portra 400', d: '부드럽고 따뜻한 피부, 인물의 기본', s: { film: 'portra400', grain: 12, grainSize: 22, halation: 3 } },
+  { id: 'portra400o', label: 'Portra 400 밝게', d: '한 스톱 밝게 찍은 듯 맑고 여린 색', s: { film: 'portra400', exposure: 0.35, contrast: -14, highlights: -30, shadows: 16, grain: 10, grainSize: 22, halation: 3 } },
+  { id: 'portra160', label: 'Portra 160', d: '차분하고 고운 피부색', s: { film: 'portra160', grain: 7, grainSize: 18, halation: 2 } },
+  { id: 'portra800', label: 'Portra 800', d: '실내·저녁에 어울리는 진한 색', s: { film: 'portra800', grain: 20, grainSize: 28, halation: 5 } },
+  { id: 'gold200', label: 'Gold 200', d: '노랗게 물든 여름 햇빛', s: { film: 'gold200', temp: 5, grain: 15, grainSize: 26, halation: 12 } },
+  { id: 'ultramax400', label: 'UltraMax 400', d: '일상을 또렷하게, 살짝 따뜻하게', s: { film: 'ultramax400', contrast: 5, grain: 20, grainSize: 28, halation: 12 } },
+  { id: 'ektar100', label: 'Ektar 100', d: '고운 입자, 진한 빨강과 파랑', s: { film: 'ektar100', vibrance: 10, grain: 5, grainSize: 15 } },
+  { id: 'kodachrome64', label: 'Kodachrome 64', d: '옛 잡지 사진 같은 깊은 색', s: { film: 'kodachrome64', grain: 6, grainSize: 18, halation: 6 } },
+  { id: 'ektachrome', label: 'Ektachrome 100', d: '맑고 차가운 슬라이드', s: { film: 'ektachrome', grain: 6, grainSize: 18 } },
 ];
-export const PRESETS = PRESET_GROUPS.flatMap((g) => g.items);
-// 기준(base) 위에 프리셋을 amount(0~2) 만큼. 숫자·배열은 보간, 나머지(프로필·곡선)는 50% 넘으면 적용.
+const F = [
+  { id: 'fuji400h', label: 'Pro 400H', d: '밝고 깨끗한 웨딩·인물', s: { film: 'fuji400h', exposure: 0.15, highlights: -12, grain: 12, grainSize: 22, halation: 2 } },
+  { id: 'fuji160c', label: 'Pro 160C', d: '또렷하지만 자연스러운 색', s: { film: 'fuji160c', grain: 7, grainSize: 18 } },
+  { id: 'superia400', label: 'Superia 400', d: '초록이 살아나는 동네 사진관 필름', s: { film: 'superia400', grain: 20, grainSize: 28, halation: 10 } },
+  { id: 'superia1600', label: 'Superia 1600', d: '밤거리, 굵은 입자', s: { film: 'superia1600', grain: 34, grainSize: 38, halation: 12 } },
+  { id: 'c200', label: 'C200', d: '진한 초록과 주황', s: { film: 'c200', filmAmt: 85, grain: 16, grainSize: 26, halation: 12 } },
+  { id: 'velvia50', label: 'Velvia 50', d: '풍경을 위한 가장 진한 색', s: { film: 'velvia50', exposure: 0.12, vibrance: 8, grain: 4, grainSize: 14 } },
+  { id: 'provia100f', label: 'Provia 100F', d: '있는 그대로의 슬라이드', s: { film: 'provia100f', grain: 5, grainSize: 15 } },
+  { id: 'astia100f', label: 'Astia 100F', d: '부드러운 슬라이드, 분홍빛 피부', s: { film: 'astia100f', exposure: 0.1, grain: 5, grainSize: 15 } },
+];
+const E = [
+  { id: 'vista200', label: 'Agfa Vista 200', d: '선명한 빨강, 진한 그림자', s: { film: 'vista200', exposure: 0.12, grain: 16, grainSize: 26, halation: 10 } },
+  { id: 'xpro200', label: 'X-Pro 200', d: '교차 현상한 슬라이드', s: { film: 'xpro200', contrast: 10, saturation: 8, vig: -18, grain: 16, grainSize: 26 } },
+  { id: 'px70', label: 'Polaroid SX-70', d: '노란 하이라이트, 청록 그림자', s: { film: 'px70', filmAmt: 80, exposure: 0.15, shadows: 12, vig: -12, glow: 10, grain: 8, grainSize: 30 } },
+  { id: 'px680', label: 'Polaroid 600', d: '바랜 듯 따뜻한 즉석 사진', s: { film: 'px680', exposure: 0.12, vig: -10, glow: 10, grain: 8, grainSize: 30 } },
+  { id: 'pola669', label: 'Polaroid 669', d: '서늘하고 빛바랜 색', s: { film: 'pola669', exposure: 0.15, glow: 8, grain: 8, grainSize: 28 } },
+  { id: 'pola690', label: 'Polaroid 690', d: '강한 빨강의 즉석 필름', s: { film: 'pola690', filmAmt: 80, grain: 8, grainSize: 28 } },
+  { id: 'fp100c', label: 'FP-100C', d: '맑은 즉석 필름', s: { film: 'fp100c', grain: 6, grainSize: 22 } },
+];
+const CI = [
+  { id: '800t', label: 'CineStill 800T', d: '네온과 가로등 둘레의 붉은 빛, 밤에 가장 좋아요', s: { film: '800t', grain: 22, grainSize: 30, halation: 62 } },
+  { id: 'v250d', label: '영화 필름 · 낮', d: 'Vision3 250D 를 2383 상영 필름에', s: { film: 'v250d', grain: 10, grainSize: 24, halation: 4 } },
+  { id: 'v500t', label: '영화 필름 · 밤', d: 'Vision3 500T 를 2383 상영 필름에', s: { film: 'v500t', contrast: 6, grain: 16, grainSize: 26, halation: 8 } },
+  { id: 'tealorange', label: 'Teal & Orange', d: '청록 그림자, 주황 피부', s: { film: 'tealorange', filmAmt: 75, shadows: 14, grain: 6 } },
+  { id: 'tealbrown', label: 'Teal & Brown', d: '빨강까지 갈색으로 눌러 차분하게', s: { film: 'tealbrown', filmAmt: 85, grain: 8 } },
+  { id: 'bleach', label: 'Bleach Bypass', d: '은을 남긴 현상, 거친 무채색', s: { film: 'bleach', contrast: 32, clarity: 18, grain: 14 } },
+  { id: 'mist', label: 'Black Mist', d: '불빛이 부드럽게 번지는 렌즈 필터', s: { film: 'v250d', filmAmt: 60, glow: 55, halation: 8, contrast: -6, grain: 6 } },
+];
+const M = [
+  { id: 'digicam', label: '디카', d: '2000년대 CCD 디지털카메라', s: { exposure: 0.18, contrast: 22, highlights: 14, whites: 12, blacks: -6, temp: -7, tint: 5, saturation: 10, mixH: [-6, 0, 0, 8, 0, -8, 0, 0], mixS: [6, 4, 0, 0, 10, 14, 0, 6], clarity: 8, sharpen: 45, glow: 8, grain: 7, grainSize: 4, grainRough: 80 } },
+  { id: 'disposable', label: '일회용 카메라', d: '플래시 터진 여행 사진', s: { film: 'superia400', exposure: 0.2, contrast: 14, temp: 6, vig: -34, vigMid: 42, vigFeather: 70, shL: 8, halation: 16, glow: 8, grain: 30, grainSize: 36 } },
+  { id: 'cream', label: '크림', d: '노란기 도는 카페 색감', s: { film: 'gold200', filmAmt: 70, exposure: 0.22, contrast: -16, highlights: -22, shadows: 16, saturation: -12, temp: 6, shL: 8, grain: 8 } },
+  { id: 'airy', label: '맑게', d: '밝고 투명하게', s: { film: 'fuji400h', filmAmt: 70, exposure: 0.4, contrast: -14, highlights: -35, shadows: 28, saturation: -6, temp: -3 } },
+  { id: 'moody', label: '무디', d: '어둡고 차분한 갈색', s: { film: 'tealbrown', filmAmt: 45, exposure: -0.12, contrast: 8, highlights: -28, saturation: -10, temp: 9, tint: 7, mixS: [0, 0, -14, -40, 0, -10, 0, 0], shL: 7, vig: -14, grain: 10 } },
+  { id: 'faded', label: '빛바랜', d: '오래 걸어 둔 사진', s: { film: 'px680', filmAmt: 55, contrast: -18, saturation: -20, temp: 8, shL: 18, hiH: 45, hiS: 10, grain: 16 } },
+  { id: 'pinkgold', label: '핑크 골드', d: '분홍 노을빛', s: { film: 'pinkgold', filmAmt: 75, contrast: -6, grain: 6 } },
+  { id: 'fall', label: '가을', d: '초록을 단풍 쪽으로', s: { film: 'fall', temp: 5, mixH: [0, -4, -12, -26, 0, 0, 0, 0], grain: 6 } },
+  { id: 'golden', label: '골든 아워', d: '해 지기 직전의 빛', s: { film: 'crispwarm', filmAmt: 70, temp: 16, tint: 4, highlights: -22, shadows: 14, hiH: 38, hiS: 12, glow: 14 } },
+  { id: 'soft', label: '뽀얀 피부', d: '피부 결을 부드럽게', s: { film: 'astia100f', filmAmt: 60, exposure: 0.22, texture: -28, clarity: -10, highlights: -14, shadows: 14, mixS: [0, -8, 0, 0, 0, 0, 0, 0], mixL: [0, 10, 4, 0, 0, 0, 0, 0], glow: 12 } },
+  { id: 'neon', label: '네온', d: '보라와 청록의 밤', s: { film: 'v500t', filmAmt: 60, contrast: 14, tint: 14, vibrance: 28, shH: 258, shS: 26, hiH: 190, hiS: 16, halation: 20, glow: 14 } },
+  { id: 'vivid', label: '선명한 풍경', d: '하늘과 숲을 또렷하게', s: { film: 'velvia50', filmAmt: 55, highlights: -30, shadows: 24, clarity: 14, dehaze: 10, vibrance: 14 } },
+];
+const W = [
+  { id: 'trix400', label: 'Tri-X 400', d: '다큐멘터리의 표준', s: { film: 'trix400', contrast: 8, grain: 26, grainSize: 30 } },
+  { id: 'trix1600', label: 'Tri-X 푸시', d: '검정이 깊고 거친 거리 사진', s: { film: 'trix1600', contrast: 14, grain: 38, grainSize: 36 } },
+  { id: 'hp5', label: 'HP5 Plus', d: '회색이 풍부한 흑백', s: { film: 'hp5', grain: 24, grainSize: 30 } },
+  { id: 'delta3200', label: 'Delta 3200', d: '굵은 입자의 밤', s: { film: 'delta3200', contrast: 6, grain: 48, grainSize: 46 } },
+  { id: 'acros100', label: 'Acros 100', d: '매끈하고 고운 흑백', s: { film: 'acros100', exposure: 0.1, grain: 7, grainSize: 18 } },
+  { id: 'tmax100', label: 'T-Max 100', d: '또렷하고 깨끗한 흑백', s: { film: 'tmax100', exposure: 0.1, clarity: 8, grain: 6, grainSize: 16 } },
+  { id: 'pola665', label: 'Polaroid 665', d: '부드러운 즉석 흑백', s: { film: 'pola665', glow: 14, grain: 8, grainSize: 26 } },
+  { id: 'sepia', label: '세피아', d: '갈색 톤 인화', s: { film: 'hp5', midH: 32, midS: 44, shH: 26, shS: 36, hiH: 42, hiS: 26, grain: 16 } },
+];
+const pick = (...ids) => ids.map((id) => [...K, ...F, ...CI, ...M, ...W, ...E].find((p) => p.id === id));
+export const PRESET_GROUPS = [
+  { id: 'best', label: '추천', items: pick('portra400', 'gold200', 'fuji400h', '800t', 'digicam', 'disposable', 'kodachrome64', 'airy', 'cream', 'moody', 'v250d', 'trix400') },
+  { id: 'kodak', label: 'Kodak', items: K }, { id: 'fuji', label: 'Fujifilm', items: F }, { id: 'cinema', label: '영화', items: CI },
+  { id: 'mood', label: '감성', items: M }, { id: 'mono', label: '흑백', items: W }, { id: 'etc', label: '폴라로이드 · 기타', items: E },
+];
+export const PRESETS = PRESET_GROUPS.slice(1).flatMap((g) => g.items);
+const LIM = Object.fromEntries(SECTIONS.flatMap((x) => x.groups.flatMap((g) => (g.rows || []).map((r) => [r[0], [r[2], r[3]]]))));
+const lim = (k, v) => { const [a, b] = LIM[k] || [/^(sh|mid|hi|gl)S$/.test(k) ? 0 : -100, 100]; return Math.min(b, Math.max(a, v)); };
+const ABS = /^(gl|sh|mid|hi)H$|^(blend|balance|grainSize|grainRough|sharpR|sharpD|vigMid|vigFeather)$/; // 더할 수 없는 값(색 각도·모양)은 프리셋 값으로
+// 기준(base = 직접 만진 보정) 위에 프리셋을 amount(0~2) 만큼 더한다. 그래서 프리셋을 바꿔도 내가 맞춘 밝기·색온도는 남는다.
 export function applyPreset(base, ps, amount = 1) {
   const o = clone(base);
   for (const [k, v] of Object.entries(ps || {})) {
     const d = DEFAULT[k];
-    if (typeof d === 'number') o[k] = d + (v - d) * amount;
-    else if (Array.isArray(d)) o[k] = d.map((x, i) => x + ((v[i] ?? x) - x) * amount);
+    if (d === undefined || k === 'look') continue;
+    if (k === 'film') { if (FILMS[v]) { o.film = v; o.filmAmt = Math.round((ps.filmAmt ?? 100) * amount); } }
+    else if (k === 'filmAmt') continue;
+    else if (typeof d === 'number') o[k] = ABS.test(k) ? v : lim(k, o[k] + (v - d) * amount);
+    else if (Array.isArray(d)) o[k] = d.map((x, i) => lim(k, o[k][i] + ((v[i] ?? x) - x) * amount));
     else if (amount >= 0.5) o[k] = clone(v);
   }
   return o;
+}
+// 거꾸로: 프리셋이 더한 만큼 빼서 직접 만진 보정만 남긴다(다시 열었거나 되돌린 뒤 다른 프리셋을 고를 때)
+export function removePreset(s, ps, amount = 1) {
+  const o = clone(s);
+  for (const [k, v] of Object.entries(ps || {})) {
+    const d = DEFAULT[k];
+    if (d === undefined || k === 'look') continue;
+    if (k === 'film' || k === 'filmAmt') { o.film = ''; o.filmAmt = 100; }
+    else if (typeof d === 'number') o[k] = ABS.test(k) || o[k] === d ? d : lim(k, o[k] - (v - d) * amount); // 기본값으로 되돌려 둔 것은 그대로
+    else if (Array.isArray(d)) o[k] = d.map((x, i) => o[k][i] === x ? x : lim(k, o[k][i] - ((v[i] ?? x) - x) * amount));
+    else if (JSON.stringify(o[k]) === JSON.stringify(v)) o[k] = clone(d);
+  }
+  return o;
+}
+
+/* ---------------- 필름 색 표 ---------------- */
+// films/<id>.bin (tools/make-films.py): 33³ 표. 실측 LUT 가 있는 필름은 그것을, 없는 필름(calc)은 데이터시트의 분광 곡선으로 계산한 것.
+const FN = 33, filmData = {}, filmWait = {};
+export const filmReady = (id) => !id || !FILMS[id] || !!filmData[id];
+export function loadFilm(id) {
+  if (filmReady(id)) return Promise.resolve();
+  return filmWait[id] || (filmWait[id] = (async () => {
+    const r = await fetch(new URL(`films/${id}.bin`, import.meta.url)); if (!r.ok) throw new Error('film ' + r.status);
+    let d = new Uint8Array(await r.arrayBuffer());
+    if (d[0] === 0x1f && d[1] === 0x8b) d = new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (d.length !== FN * FN * FN * 3) throw new Error('film size');
+    for (let i = 3; i < d.length; i++) d[i] += d[i - 3];
+    // 파랑 단계 33장을 옆으로 늘어놓은 그림(1089×33)
+    const t = new Uint8Array(FN * FN * FN * 4);
+    for (let b = 0, i = 0; b < FN; b++) for (let g = 0; g < FN; g++) for (let x = 0; x < FN; x++, i += 3) { const o = ((g * FN * FN) + b * FN + x) * 4; t[o] = d[i]; t[o + 1] = d[i + 1]; t[o + 2] = d[i + 2]; t[o + 3] = 255; }
+    filmData[id] = t;
+  })().catch((e) => { delete filmWait[id]; throw e; }));
 }
 
 /* ---------------- 셰이더 ---------------- */
 const VS = `attribute vec2 a_pos; varying vec2 v_uv;
 void main(){ v_uv = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+// 가우시안: u_r = 시그마의 3배(px)
 const BLUR = `precision highp float; varying vec2 v_uv; uniform sampler2D u_t; uniform vec2 u_dir; uniform float u_r;
 void main(){ vec4 s = vec4(0.0); float w = 0.0;
-  for (int i = -12; i <= 12; i++) { float x = float(i); float k = exp(-x * x / (2.0 * u_r * u_r / 9.0 + 0.0001)); s += texture2D(u_t, v_uv + u_dir * x * u_r / 12.0) * k; w += k; }
+  for (int i = -12; i <= 12; i++) { float x = float(i); float k = exp(-x * x / 32.0); s += texture2D(u_t, v_uv + u_dir * x * u_r / 12.0) * k; w += k; }
   gl_FragColor = s / w; }`;
 const FS = `precision highp float;
 varying vec2 v_uv;
-uniform sampler2D u_src, u_bh, u_bl, u_lut;
+uniform sampler2D u_src, u_bh, u_bl, u_lut, u_film, u_h1, u_h2;
+uniform float u_famt, u_hal, u_glow, u_gcol, u_long;
 uniform vec2 u_px; uniform vec2 u_size;
 uniform vec3 u_wb; uniform float u_exp, u_con, u_hi, u_sh, u_wh, u_bk, u_tex, u_cla, u_dhz, u_vib, u_sat;
 uniform float u_mixH[8], u_mixS[8], u_mixL[8], u_bw[8];
@@ -182,6 +271,14 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 // 8색 가중치(색상환 거리, 이웃끼리 겹침)
 float hueW(float h, float c, float span){ float d = abs(h - c); d = min(d, 360.0 - d); return clamp(1.0 - d / span, 0.0, 1.0); }
+// 필름 색 표: 사면체 보간(회색 축이 어긋나지 않는다)
+vec3 fAt(vec3 i){ return texture2D(u_film, vec2((i.b * 33.0 + i.r + 0.5) / 1089.0, (i.g + 0.5) / 33.0)).rgb; }
+vec3 filmMap(vec3 c){
+  vec3 p = clamp(c, 0.0, 1.0) * 32.0, i = min(floor(p), 31.0), f = p - i;
+  vec3 g = step(f.yzx, f.xyz), l = 1.0 - g, a = min(g.xyz, l.zxy), b = max(g.xyz, l.zxy);
+  float hi = max(f.x, max(f.y, f.z)), lo = min(f.x, min(f.y, f.z)), md = f.x + f.y + f.z - hi - lo;
+  return fAt(i) * (1.0 - hi) + fAt(i + a) * (hi - md) + fAt(i + b) * (md - lo) + fAt(i + 1.0) * lo;
+}
 vec3 develop(vec2 uv){
   vec3 src = texture2D(u_src, uv).rgb;
   vec3 c = src;
@@ -235,6 +332,16 @@ vec3 develop(vec2 uv){
     float vk = u_vib > 0.0 ? u_vib * (1.0 - s) * (1.0 - skin * 0.6) : u_vib;
     c = vec3(l) + (c - vec3(l)) * (1.0 + vk) * (1.0 + u_sat);
   }
+  // 빛 번짐: 필름 뒤에서 되비친 붉은 빛(할레이션)과 렌즈 앞 확산(글로우). 필름에 닿는 빛에 더한다
+  if (u_hal + u_glow > 0.0) {
+    vec3 lin = pow(max(c, 0.0), vec3(2.2));
+    if (u_mono > 0.5) lin += luma(texture2D(u_h1, uv).rgb) * u_hal * 0.5; else lin += luma(texture2D(u_h1, uv).rgb) * u_hal * vec3(1.0, 0.24, 0.05);
+    vec3 g2 = texture2D(u_h2, uv).rgb; if (u_mono > 0.5) g2 = vec3(luma(g2));
+    lin = lin * (1.0 - u_glow * 0.08) + (g2 * 0.75 + texture2D(u_h1, uv).rgb * 0.15) * u_glow;
+    c = pow(max(lin, 0.0), vec3(1.0 / 2.2));
+  }
+  // 필름
+  if (u_famt > 0.0) { vec3 q = clamp(c, 0.0, 1.0); c = clamp(mix(q, filmMap(q), u_famt), 0.0, 1.0); }
   // 색 보정 휠 (섀도·미드톤·하이라이트·전체)
   float l2 = clamp(luma(c), 0.0, 1.0);
   float b = u_bal * 0.25; float bw = 0.25 + u_blend * 0.35;
@@ -243,7 +350,7 @@ vec3 develop(vec2 uv){
   float wm = clamp(1.0 - ws - wh, 0.0, 1.0);
   c += u_gsh * ws + u_gmid * wm + u_ghi * wh + u_ggl;
   c += vec3(u_gl.x * ws + u_gl.y * wm + u_gl.z * wh + u_gl.w) * 0.25;
-  if (u_mono > 0.5 && length(u_gsh + u_gmid + u_ghi + u_ggl) == 0.0) c = vec3(luma(c));
+  if (u_mono > 0.5 && u_famt == 0.0 && length(u_gsh + u_gmid + u_ghi + u_ggl) == 0.0) c = vec3(luma(c));
   // 선명하게 하기: 작은 반경 언샤프 마스크, 마스킹은 평탄한 곳을 제외
   if (u_shp > 0.0) { vec3 d = (texture2D(u_src, uv).rgb - bh) * u_wb * exp2(u_exp); float e = length(d); float m = smoothstep(u_shpM * 0.08, u_shpM * 0.08 + 0.02, e); c += d * u_shp * (0.5 + u_shpD) * m; }
   // 자른 후 비네팅
@@ -255,13 +362,16 @@ vec3 develop(vec2 uv){
     if (u_vig < 0.0) { float keep = 1.0 - u_vhi * smoothstep(0.7, 1.0, luma(c)); c *= 1.0 + u_vig * v * keep; }
     else c = mix(c, vec3(1.0), u_vig * v);
   }
-  // 그레인
+  // 그레인: 크기는 사진 크기에 비례(미리보기와 저장한 사진이 같게), 컬러 필름은 층마다 조금씩 다른 알갱이
   if (u_gr > 0.0) {
-    vec2 p = uv * u_size / (0.8 + u_grs * 3.0);
+    float cell = (0.8 + u_grs * 3.0) * u_long / 2048.0; vec2 p = uv * u_size / cell;
     float n = mix(vnoise(p), hash(floor(p)), u_grr * 0.6) - 0.5;
     n += (vnoise(p * 2.13 + 17.0) - 0.5) * u_grr * 0.5;
-    float l3 = luma(c); c += n * u_gr * 0.22 * (1.0 - abs(l3 - 0.5));
+    vec3 n3 = vec3(n);
+    if (u_gcol > 0.0) n3 = mix(n3, vec3(vnoise(p + 31.7), vnoise(p + 71.3), vnoise(p + 113.9)) * 1.3 - 0.65, u_gcol);
+    float l3 = luma(c); c += n3 * u_gr * 0.22 * (1.0 - abs(l3 - 0.5)) * min(1.0, cell / 0.8);
   }
+  if (u_famt + u_glow + u_hal > 0.0) c += (hash(uv * u_size + 0.37) - 0.5) / 255.0; // 하늘 같은 곳의 띠를 막는다
   return clamp(c, 0.0, 1.0);
 }
 void main(){
@@ -271,6 +381,12 @@ void main(){
   if (u_clip > 0.5) { if (max(c.r, max(c.g, c.b)) >= 0.999) c = vec3(1.0, 0.0, 0.0); else if (min(c.r, min(c.g, c.b)) <= 0.001) c = vec3(0.0, 0.3, 1.0); }
   gl_FragColor = vec4(c, 1.0);
 }`;
+
+// 빛 번짐용: 밝은 곳만 선형 빛으로 (작게 줄이며 16번 읽어 평균)
+const HI = `precision highp float; varying vec2 v_uv; uniform sampler2D u_t; uniform vec2 u_st; uniform vec3 u_g;
+void main(){ vec3 s = vec3(0.0);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { vec3 c = clamp(texture2D(u_t, v_uv + (vec2(float(x), float(y)) - 1.5) / 4.0 * u_st).rgb * u_g, 0.0, 1.0); float m = max(c.r, max(c.g, c.b)); s += pow(c, vec3(2.2)) * smoothstep(0.62, 0.98, m); }
+  gl_FragColor = vec4(s / 16.0, 1.0); }`;
 
 const hsvRgb = (h, s, v) => { const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
 // 휠 색 → 더할 RGB(평균 0)
@@ -286,7 +402,7 @@ export function createEngine(canvas) {
   if (!gl) throw new Error('WebGL 을 쓸 수 없어요');
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const prog = (fs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(p, 0, 'a_pos'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p)); return p; };
-  const pMain = prog(FS), pBlur = prog(BLUR);
+  const pMain = prog(FS), pBlur = prog(BLUR), pHi = prog(HI);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -298,9 +414,15 @@ export function createEngine(canvas) {
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data || null);
     return t;
   };
-  const fbo = (w, h) => { const t = tex(w, h); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { t, f, w, h }; };
+  // 빛 번짐은 아주 어두운 데까지 부드럽게 퍼지므로 16비트로(안 되는 기기는 8비트)
+  const hf = gl.getExtension('OES_texture_half_float'), hfOk = hf && gl.getExtension('OES_texture_half_float_linear') && gl.getExtension('EXT_color_buffer_half_float');
+  const fbo = (w, h, deep) => { const t = tex(w, h); if (deep && hfOk) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, hf.HALF_FLOAT_OES, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    if (deep && hfOk && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { t, f, w, h }; };
   const U = {}; const loc = (n) => U[n] || (U[n] = gl.getUniformLocation(pMain, n));
-  let W = 0, H = 0, src = null, bh = null, bl = null, tmpH = null, tmpL = null, lut = tex(256, 1);
+  let W = 0, H = 0, src = null, bh = null, bl = null, tmpH = null, tmpL = null, h1 = null, h2 = null, tmpB = null, tmpG = null, hiT = null, lut = tex(256, 1);
+  const films = {}; const blank = tex(1, 1, new Uint8Array([0, 0, 0, 255]));
+  const filmTex = (id) => films[id] || (films[id] = (() => { const t = tex(FN * FN, FN, filmData[id]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); return t; })());
   const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   function blur(from, tmp, to, r) {
     gl.useProgram(pBlur); gl.uniform1i(gl.getUniformLocation(pBlur, 'u_t'), 0); gl.uniform1f(gl.getUniformLocation(pBlur, 'u_r'), r);
@@ -312,26 +434,36 @@ export function createEngine(canvas) {
   let lastR = -1;
   function prepBlur(r) {
     if (r === lastR) return; lastR = r;
-    blur(src, tmpH, bh, r); // 작은 반경(1~3 px)
-    blur(src, tmpL, bl, 10); // 큰 반경: 1/8 크기에서 10px ≈ 원본 80px
+    blur(src, tmpH, bh, r * 3); // 작은 반경(시그마 1~3 px, 긴 변 2048 기준)
+    blur(src, tmpL, bl, 8.4 * Math.max(bl.w, bl.h) / 256); // 큰 반경: 시그마가 긴 변의 약 1.1%
+  }
+  function prepBloom(s) {
+    const g = wbGains(s.temp, s.tint).map((v) => v * 2 ** s.exposure);
+    gl.useProgram(pHi); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src); gl.uniform1i(gl.getUniformLocation(pHi, 'u_t'), 0);
+    gl.uniform2f(gl.getUniformLocation(pHi, 'u_st'), 1 / hiT.w, 1 / hiT.h); gl.uniform3fv(gl.getUniformLocation(pHi, 'u_g'), g);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hiT.f); gl.viewport(0, 0, hiT.w, hiT.h); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const L = Math.max(hiT.w, hiT.h), M = Math.max(h2.w, h2.h); blur(hiT.t, tmpB, h1, L * 0.0135); blur(h1.t, tmpG, h2, M * 0.036); blur(h2.t, tmpG, h2, M * 0.17); // 시그마: 긴 변의 0.45%, 5.7%(먼저 조금 흐려서 작은 불빛에 줄무늬가 안 생기게)
   }
   return {
     gl, maxTex,
     get width() { return W; }, get height() { return H; },
     setImage(img, w, h) {
-      [src, bh, bl, tmpH, tmpL].forEach((x) => { if (x) { if (x.t) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } else gl.deleteTexture(x); } });
+      [src, bh, bl, tmpH, tmpL, h1, h2, tmpB, tmpG, hiT].forEach((x) => { if (x) { if (x.t) { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); } else gl.deleteTexture(x); } });
       W = w; H = h; canvas.width = w; canvas.height = h;
       src = tex(w, h, null, img);
       bh = fbo(w, h); tmpH = fbo(w, h);
-      const lw = Math.max(8, Math.round(w / 8)), lh = Math.max(8, Math.round(h / 8));
-      bl = fbo(lw, lh); tmpL = fbo(lw, lh); lastR = -1;
+      const at = (n) => { const k = Math.min(1, n / Math.max(w, h)); return [Math.max(8, Math.round(w * k)), Math.max(8, Math.round(h * k))]; }; // 긴 변 n: 저장할 때도 미리보기와 같은 넓이로 흐려진다
+      bl = fbo(...at(256)); tmpL = fbo(...at(256)); lastR = -1;
+      hiT = fbo(...at(512), true); tmpB = fbo(...at(512), true); h1 = fbo(...at(512), true); h2 = fbo(...at(128), true); tmpG = fbo(...at(128), true);
     },
     render(s, opt = {}) {
       if (!src) return;
-      prepBlur(Math.max(1, s.sharpR / 10 * Math.max(1, W / 1600)));
-      gl.bindTexture(gl.TEXTURE_2D, lut); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLut(s));
+      prepBlur(s.sharpR / 10 * Math.max(0.5, Math.max(W, H) / 2048));
+      const film = s.film && s.filmAmt > 0 && filmData[s.film] ? s.film : ''; // 아직 못 받은 필름은 loadFilm 뒤에 다시 그린다
+      const bloom = s.halation > 0 || s.glow > 0; if (bloom) prepBloom(s);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lut); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLut(s));
       gl.useProgram(pMain); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
-      [[src, 'u_src'], [bh.t, 'u_bh'], [bl.t, 'u_bl'], [lut, 'u_lut']].forEach(([t, n], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc(n), i); });
+      [[src, 'u_src'], [bh.t, 'u_bh'], [bl.t, 'u_bl'], [lut, 'u_lut'], [film ? filmTex(film) : blank, 'u_film'], [h1.t, 'u_h1'], [h2.t, 'u_h2']].forEach(([t, n], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc(n), i); });
       gl.activeTexture(gl.TEXTURE0);
       const f = (n, v) => gl.uniform1f(loc(n), v);
       gl.uniform2f(loc('u_px'), 1 / W, 1 / H); gl.uniform2f(loc('u_size'), W, H);
@@ -347,6 +479,8 @@ export function createEngine(canvas) {
       f('u_lv', s.lensVig / 100); f('u_dfr', s.defringe / 100);
       f('u_vig', s.vig / 100); f('u_vmid', s.vigMid / 100); f('u_vround', s.vigRound / 100); f('u_vfe', s.vigFeather / 100); f('u_vhi', s.vigHi / 100);
       f('u_gr', s.grain / 100); f('u_grs', s.grainSize / 100); f('u_grr', s.grainRough / 100);
+      f('u_famt', film ? s.filmAmt / 100 : 0); f('u_gcol', film && !FILMS[film].bw && s.profile !== 'mono' ? 0.45 : 0); f('u_long', Math.max(W, H));
+      f('u_hal', s.halation / 100); f('u_glow', s.glow / 100);
       f('u_split', opt.split == null ? -1 : opt.split); f('u_clip', opt.clip ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },

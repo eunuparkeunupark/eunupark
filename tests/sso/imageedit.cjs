@@ -70,6 +70,32 @@ const U = { user: { uid: 'u1', email: 'me@x.com', name: '박은우', picture: nu
     const fb2 = await page.evaluate(() => window.__fb);
     const ed = await page.evaluate(() => !document.querySelector('#editor').hidden && location.hash.startsWith('#/p/'));
     rec('E1c 사진 올리기 → 계정에 새 프로젝트 저장 후 편집기 열림', ed && fb2.writes.some((w) => /^set:imageedit_users\/u1\/projects\/(?!loc1)/.test(w)), { ed, writes: fb2.writes });
+    // 프리셋: 무늬 있는 사진으로
+    const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 160; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 240, 0); g.addColorStop(0, '#205030'); g.addColorStop(0.5, '#c08060'); g.addColorStop(1, '#f4f0ff'); x.fillStyle = g; x.fillRect(0, 0, 240, 160); x.fillStyle = '#2050c0'; x.fillRect(20, 20, 60, 60); return c.toDataURL().split(',')[1]; });
+    await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(300);
+    await page.setInputFiles('#fileIn', { name: 'color.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page.waitForFunction(() => { const i = [...document.querySelectorAll('#pBody img[data-pt]')]; return i.length === 13 && i.every((e) => e.src); }, null, { timeout: 20000 }).catch(() => {});
+    const mean = () => page.evaluate(() => { ENG.render(V.peek || S, {}); const t = document.createElement('canvas'); t.width = t.height = 1; const q = document.createElement('canvas'); q.width = 8; q.height = 8; const x = q.getContext('2d'); x.drawImage(document.querySelector('#pvCanvas'), 0, 0, 8, 8); return [...x.getImageData(0, 0, 8, 8).data].filter((_, i) => i % 4 < 3); });
+    const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+    const look = () => page.evaluate(() => ({ on: document.querySelector('#pBody .pcard.on')?.dataset.look, film: S.film, exp: S.exposure, id: S.look && S.look.id }));
+    const p0 = await mean(), l0 = await look();
+    await page.hover('[data-look="gold200"]'); await page.waitForFunction(() => !!V.peek, null, { timeout: 5000 }).catch(() => {}); const p1 = await mean(), l1 = await look();
+    await page.mouse.move(200, 400); await page.waitForTimeout(200); const p2 = await mean();
+    await page.click('[data-look="gold200"]'); await page.waitForTimeout(400); const p3 = await mean(), l3 = await look();
+    rec('E1f 편집기는 프리셋이 먼저 열리고(원본 + 추천 12), 대면 큰 사진에 미리보기만, 떼면 원래대로, 누르면 필름 색이 들어감',
+      l0.on === '' && l1.film === '' && far(p0, p1) > 4 && far(p0, p2) < 1 && far(p1, p3) < 1 && l3.on === 'gold200' && l3.film === 'gold200' && !errors.length, { l0, l1, l3, d: [far(p0, p1), far(p0, p2), far(p1, p3)], errors });
+    await page.click('[data-tab="basic"]'); await page.fill('[data-v="exposure"]', '0.5'); await page.press('[data-v="exposure"]', 'Enter'); await page.waitForTimeout(200);
+    await page.click('[data-tab="presets"]'); await page.click('[data-cat="mono"]'); await page.click('[data-look="hp5"]'); await page.waitForTimeout(400); const l4 = await look(), p4 = await mean();
+    await page.click('#pTabs [data-tab="presets"]'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(300); const l5 = await look();
+    await page.keyboard.press('Control+z'); await page.waitForTimeout(200); const l6 = await look();
+    const grey = p4.every((v, i) => i % 3 || (Math.abs(v - p4[i + 1]) < 3 && Math.abs(v - p4[i + 2]) < 3));
+    rec('E1g 프리셋을 바꿔도 내가 맞춘 노출은 남고, 흑백은 회색, → 로 다음 프리셋, Ctrl+Z 로 돌아옴',
+      l4.id === 'hp5' && Math.abs(l4.exp - 0.5) < 1e-6 && grey && l5.id === 'delta3200' && l6.id === 'hp5' && !errors.length, { l4, l5, l6, grey, errors });
+    await page.click('[data-look=""]'); await page.waitForTimeout(100); const l7 = await look(); await page.click('[data-look="hp5"]'); await page.waitForTimeout(200);
+    await page.click('#bExport'); await page.selectOption('#xFmt', 'image/png'); const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#xGo')]);
+    const saved = fs.readFileSync(await dl.path()).toString('base64');
+    const same = await page.evaluate(async (b) => { const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode(); ENG.render(S, {}); const px = (s) => { const q = document.createElement('canvas'); q.width = 240; q.height = 160; const x = q.getContext('2d'); x.drawImage(s, 0, 0); return x.getImageData(0, 0, 240, 160).data; }; const a = px(im), c = px(document.querySelector('#pvCanvas')); let d = 0; for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - c[i])); return { w: im.width, h: im.height, d }; }, saved);
+    rec('E1h 원본 카드로 프리셋을 빼면 노출만 남고, 저장한 사진은 화면과 같은 색', l7.id === null && l7.film === '' && Math.abs(l7.exp - 0.5) < 1e-6 && same.w === 240 && same.h === 160 && same.d <= 2 && !errors.length, { l7, same, errors });
     const bar = await require('./ui.cjs').studioBar(page, ['hist', 'info', 'panel'], 'imageedit_users');
     rec('E1d 편집기 위 막대 → 이름을 고치면 계정에 저장되고 저장 상태가 Saved, 오른쪽 위 스위치가 패널을 하나씩 켜고 끔', bar.ok && !errors.length, { bar, errors });
     const ph = await require('./ui.cjs').studioPhone(page, '#pv', '#panel');

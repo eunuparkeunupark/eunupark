@@ -1,7 +1,7 @@
 'use strict';
 // Image Edit — 헬퍼, 저장(Firestore 또는 이 브라우저), 이미지(IndexedDB), 프로젝트 모델, 기록(undo/history).
 // 클래식 스크립트들은 전역 범위를 같이 쓴다(index.html 순서대로 로드).
-const { DEFAULT, SECTIONS, HSL_COLORS, WB_PRESETS, PRESET_GROUPS, PRESETS, IDENTITY_CURVE, curveFn, paramFn, curveIsId, sectionChanged, isDefault, applyPreset, createEngine, autoTone, wbGains, fresh, normalize, clone } = window.EPI_LIB;
+const { DEFAULT, SECTIONS, HSL_COLORS, WB_PRESETS, PRESET_GROUPS, PRESETS, IDENTITY_CURVE, curveFn, paramFn, curveIsId, sectionChanged, isDefault, applyPreset, removePreset, FILMS, loadFilm, filmReady, createEngine, autoTone, wbGains, fresh, normalize, clone } = window.EPI_LIB;
 
 /* ================= helpers ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -143,8 +143,8 @@ function scheduleSave() { stBar.state('saving'); clearTimeout(saveT); saveT = se
 async function saveNow() {
   clearTimeout(saveT); saveT = null; if (!P) return;
   P.s = clone(S); P.updated = Date.now();
-  try { P.thumb = makeThumb(); } catch {}
+  try { if (filmReady(S.film)) P.thumb = makeThumb(); } catch {}
   const ok = await store.save(P);
   if (!saveT) stBar.state(!ok ? 'failed' : store.mode === 'db' ? 'saved' : 'local');
 }
-let presetState = null; // { id, base, ps, label } — 마지막으로 적용한 프리셋(양 슬라이더)
+let presetState = null; // { id, label, ps, base, amount, own } 고른 프리셋(js/presets.js curLook). 직접 만지면 null 이 되고 S.look 에서 다시 구한다

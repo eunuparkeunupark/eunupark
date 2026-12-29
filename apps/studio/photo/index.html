@@ -112,16 +112,26 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 /* presets */
 .pg{margin-top:10px}
 .pg-h{font-size:12px;font-weight:700;color:#777;margin:12px 0 8px;display:flex;justify-content:space-between;align-items:center}
-.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.p-cats{display:flex;gap:6px;margin:0 -16px;padding:2px 16px 10px;overflow:auto hidden;scrollbar-width:none}
+.p-cats::-webkit-scrollbar{display:none}
+.p-cats button{flex:none;height:30px;padding:0 13px;border-radius:99px;font-size:12.5px;font-weight:600;color:#666;white-space:nowrap}
+.p-cats button:hover{background:#f0f0f0}
+.p-cats button.on{background:#16181d;color:#fff}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-top:12px}
 .pcard{display:flex;flex-direction:column;gap:4px;text-align:left}
-.pcard .pi{aspect-ratio:1;border-radius:9px;overflow:hidden;background:#ddd;box-shadow:0 1px 3px rgba(0,0,0,.2);position:relative}
+.pcard .pi{aspect-ratio:1;border-radius:12px;overflow:hidden;background:#ddd;box-shadow:0 1px 3px rgba(0,0,0,.2);position:relative}
 .pcard .pi img{width:100%;height:100%;object-fit:cover;display:block}
 .pcard.on .pi{box-shadow:0 0 0 2.5px var(--w-app),0 1px 3px rgba(0,0,0,.2)}
-.pcard .pl{font-size:11.5px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard.on .pl{font-weight:700}
+.pcard .pl{font-size:12.5px;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard .px{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.9);display:grid;place-items:center;color:#888;font-size:12px;opacity:0}
 .pcard:hover .px{opacity:1}
-.amt{position:sticky;top:0;z-index:2;background:#fff;padding:6px 0 8px;border-bottom:1px solid var(--line)}
-.pbtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.amt{position:sticky;top:0;z-index:2;background:#fff;margin:0 -16px;padding:2px 16px 8px;border-bottom:1px solid var(--line)}
+.amt .row{grid-template-columns:auto minmax(0,1fr) 46px}
+.lk{display:flex;align-items:baseline;gap:8px;height:20px;white-space:nowrap;overflow:hidden}
+.lk b{font-size:14px;flex:none}
+.lk span{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 2px}
 .pbtns button{font-size:12px;font-weight:600;background:var(--btn);padding:6px 10px;border-radius:6px}
 .pbtns button:hover{background:var(--btn-h)}
 
@@ -185,6 +195,14 @@ body.phone .ib.pick{width:38px;height:38px}
 body.phone .grp button{height:32px;padding:0 14px;font-size:13px}
 body.phone .ctabs button{width:48px;height:34px;font-size:13px}
 body.phone .curve-wrap{max-width:300px;margin:6px auto}
+.credit{font-size:11.5px;color:var(--muted);line-height:1.5;margin:12px 0 0}
+.credit a{color:inherit}
+body.phone .amt{margin:0 -14px;padding:2px 14px 8px}
+body.phone .pbtns [data-act=auto]{display:none}
+body.phone .p-cats{margin:0 -14px;padding:10px 14px 6px}
+body.phone .p-cats button{height:34px;padding:0 14px;font-size:13px}
+body.phone .pgrid{grid-template-columns:repeat(3,1fr);gap:12px 10px}
+body.phone .amt .row{grid-template-columns:auto minmax(0,1fr) 48px}
 body.phone .pcard .pl{font-size:12px}
 body.phone .pcard .px{opacity:1;width:26px;height:26px}
 body.phone .pbtns button{height:38px;padding:0 14px;font-size:13px}
@@ -269,6 +287,7 @@ body.phone #toast{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
   <div class="dl-row"><label for="sName">이름</label><input id="sName" maxlength="80"></div>
   <div class="dl-row"><label for="sQ">미리보기</label><select id="sQ"><option value="2048">보통 (2048)</option><option value="3072">높음 (3072)</option><option value="1280">빠르게 (1280)</option></select></div>
   <p class="dl-meta" id="sMeta"></p>
+  <p class="credit">필름 색: RawTherapee Film Simulation Collection(Pat David, Pavlov Dmitry, Michael Ezra)의 표, 표가 없는 <span id="sCalc"></span>은 데이터시트(spektrafilm, Andrea Volpato)로 계산. <a href="films/LICENSE.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a></p>
   <div class="dl-btns"><button class="w-btn w-in left" id="sHome">Home</button><button class="w-btn w-in danger" id="sDel">삭제</button><button class="w-btn w-in" data-close>Cancel</button><button class="w-btn w-primary" id="sOk">Save</button></div>
 </dialog>
 

@@ -1,7 +1,7 @@
 'use strict';
 // 미리보기: WebGL 엔진, 맞춤/확대/이동, 전후 비교, 클리핑, 히스토그램, 스포이드.
 let ENG = null;         // 미리보기 엔진 (#pvCanvas)
-const V = { zoom: 'fit', scale: 1, x: 0, y: 0, compare: false, split: 0.5, hold: false, clip: false, pick: null };
+const V = { zoom: 'fit', scale: 1, x: 0, y: 0, compare: false, split: 0.5, hold: false, clip: false, pick: null, peek: null };
 let previewMax = +(localStorage.getItem('epimage-pq') || 2048);
 let renderQ = false;
 
@@ -88,10 +88,13 @@ function draw() {
   if (renderQ) return; renderQ = true;
   requestAnimationFrame(() => {
     renderQ = false; if (!ENG || !IMG) return;
-    ENG.render(effective(), { split: V.hold ? 1.01 : V.compare ? V.split : null, clip: V.clip });
+    const s = V.peek || effective(); if (!filmReady(s.film)) needFilm(s.film);
+    ENG.render(s, { split: V.hold ? 1.01 : V.compare ? V.split : null, clip: V.clip });
     layout(); histDraw();
   });
 }
+// 필름 색 표를 받은 다음 다시 그린다
+function needFilm(id) { loadFilm(id).then(draw, (e) => { console.error(e); toast('필름 색을 불러오지 못했어요. 인터넷 연결을 확인해 주세요'); }); }
 let histT = 0;
 const histClear = () => { const cv = $('#hist'); cv.width = cv.width; };
 function histDraw() {

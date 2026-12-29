@@ -22,7 +22,7 @@ function pickChip(id) {
 }
 function initPhone() {
   const mk = (id, l, ic, run) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.dataset.l = l; b.title = l; b.setAttribute('aria-label', l); b.innerHTML = ic; if (id) b.dataset.tab = id; b.addEventListener('click', run); return b; };
-  for (const [id, l] of [['basic', '보정'], ['presets', '프리셋'], ['history', '기록']]) phTabs.push(mk(id, l, PH_IC[id], () => { pTab = id; renderPanel(); $('#pBody').scrollTop = 0; }));
+  for (const [id, l] of [['presets', '프리셋'], ['basic', '보정'], ['history', '기록']]) phTabs.push(mk(id, l, PH_IC[id], () => { pTab = id; renderPanel(); $('#pBody').scrollTop = 0; }));
   stBar.split($('#pv'), (r) => { if (r == null) delete UI.phr; else UI.phr = +r.toFixed(3); applyLayout(true); });
   let s0 = 1, last = null;
   stBar.pinch($('#pv'), {
@@ -46,7 +46,7 @@ function initPhone() {
       { t: '설정', ic: IC.gear, run: openSettings },
     ],
     change() {
-      if (stBar.phone && pTab === 'masks') pTab = 'basic';
+      if (stBar.phone && pTab === 'masks') pTab = 'presets';
       applyLayout(); if (P) renderPanel();
     },
   });

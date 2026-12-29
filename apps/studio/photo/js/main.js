@@ -21,8 +21,9 @@ async function newFromFile(file) {
 async function openProject(id) {
   const p = store.list.find((x) => x.id === id);
   if (!p) { location.hash = ''; return; }
-  P = p; S = normalize(p.s); off.clear(); presetState = null; IMG = null; histInit();
+  P = p; S = normalize(p.s); off.clear(); presetState = null; V.peek = null; IMG = null; histInit();
   $('#home').hidden = true; $('#editor').hidden = false; document.title = `${p.name} · Photo · EP Studio`;
+  pCat = !S.look ? 'best' : S.look.id.startsWith('u:') ? 'mine' : (PRESET_GROUPS.find((g) => g.items.some((x) => x.id === S.look.id)) || PRESET_GROUPS[0]).id;
   stBar.name(p.name); stBar.state(''); updateButtons(); renderPanel(); histClear();
   const msg = $('#pvMsg'); msg.hidden = false; msg.textContent = '불러오는 중…';
   let blob = null; try { blob = await idb.get(id); } catch {}
@@ -44,7 +45,8 @@ function closeEditor() {
   P = null; IMG = null; $('#editor').hidden = true; $('#home').hidden = false; document.title = 'Photo · EP Studio'; renderHome();
 }
 function afterEdit(rebuild) {
-  draw(); updateButtons(); scheduleSave();
+  V.peek = null; draw(); updateButtons(); scheduleSave();
+  if (rebuild && pTab === 'presets') { lookUI(); presetThumbs(); return; }
   if (rebuild || pTab === 'history') renderPanel(); else markDots?.();
 }
 function updateButtons() {
@@ -77,6 +79,7 @@ async function doExport() {
   const [w, h] = exportDims(); const type = $('#xFmt').value; const q = +$('#xQ').value / 100;
   const btn = $('#xGo'); btn.disabled = true; btn.textContent = '만드는 중…';
   try {
+    await loadFilm(S.film);
     const c = document.createElement('canvas'); const eng = createEngine(c);
     eng.setImage(scaled(IMG.src, IMG.w, IMG.h, Math.max(w, h)), w, h);
     eng.render(S, {});
@@ -94,6 +97,7 @@ async function doExport() {
 function openSettings() {
   $('#sName').value = P.name; $('#sQ').value = String(previewMax);
   $('#sMeta').textContent = IMG ? `원본 ${IMG.w} × ${IMG.h}px · ${P.file?.name || ''}` : '';
+  $('#sCalc').textContent = Object.values(FILMS).filter((f) => f.calc).map((f) => f.label).join(', ');
   $('#dlgSettings').showModal();
 }
 async function saveSettings() {
@@ -193,6 +197,7 @@ function applyLayout(save) {
     if (e.key === '\\') { e.preventDefault(); if (!V.hold) { V.hold = true; draw(); } return; }
     if (k === 'y') { V.compare = !V.compare; updateButtons(); draw(); return; }
     if (k === 'j') { toggleClip(); return; }
+    if (pTab === 'presets' && (k === 'arrowleft' || k === 'arrowright') && e.target.type !== 'range') { e.preventDefault(); stepPreset(k === 'arrowright' ? 1 : -1); return; }
     if (k === 'z') { toggleZoom(); return; }
     if (k === 'w') { const b = $('#pBody [data-act="pickwb"]'); if (b) b.click(); else if (V.pick) stopPick(); else startPick('wb', (wb) => { S.temp = wb.temp; S.tint = wb.tint; S.wb = 'custom'; presetState = null; commit('화이트 밸런스: 스포이드'); renderPanel(); }); return; }
     if (k === 'escape' && V.pick) { stopPick(); renderPanel(); }
