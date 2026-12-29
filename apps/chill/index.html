@@ -183,6 +183,26 @@ body.sharing #grid{height:auto;flex:none;justify-content:safe center;align-conte
 .sb-from{position:absolute;left:5%;bottom:4%;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.6);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ib.on{color:#c00}
 
+/* 유튜브 같이 보기(js/yt.js): 통화 탭 = 크게 + 조작 줄, 다른 탭 = 오른쪽 아래 작은 창(위 줄을 잡고 옮김) */
+#ytbox{flex:1 1 0;min-height:0;min-width:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden auto}#ytbox[hidden],#ytbox [hidden]{display:none}
+.yv-in{min-width:0}.yv-v{position:relative;aspect-ratio:16/9;background:#16181d;border-radius:clamp(14px,2vw,24px);overflow:hidden}.yv-v iframe{display:block;width:100%;height:100%;border:0}
+.yv-top{display:none}.yv-bar{padding:8px 2px 4px;display:flex;flex-direction:column;gap:6px}.yv-msg{margin:0;word-break:keep-all;text-align:center;font-weight:700;font-size:15px;color:#50545c}
+.yv-r{display:flex;align-items:center;gap:8px;min-width:0}.yv-t,.yv-d{flex:none;min-width:38px;color:#777;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.yv-d{text-align:right}
+.yv-b{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:#fff;color:#50545c;padding:8px;box-shadow:var(--w-soft-1);touch-action:manipulation}.yv-b:disabled{opacity:.4;cursor:default}.yv-b.tx{padding:0;font-size:13px;font-weight:800}.yv-b.dk{background:#16181d;border-color:#16181d;color:#fff}
+@media (hover:hover){.yv-b:not(:disabled):not(.dk):hover{color:#16181d;border-color:#999}}
+.yv-ti{flex:1;min-width:0;color:#16181d;text-decoration:none;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}.yv-vo{flex:none;display:flex;align-items:center;gap:6px}
+.yv-sk,.yv-vl{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:28px;margin:0;cursor:pointer;background:linear-gradient(90deg,#16181d var(--k,0%),#dcdcd6 var(--k,0%)) 0 50%/100% 5px no-repeat;border-radius:3px}.yv-vl{width:84px;flex:none}.yv-sk:disabled{opacity:.5;cursor:default}
+.yv-sk::-webkit-slider-thumb,.yv-vl::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#16181d;border:0}.yv-sk::-moz-range-thumb,.yv-vl::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#16181d;border:0}
+#ytbox.nar .yv-bar .yv-r:last-child{flex-wrap:wrap;justify-content:center}#ytbox.nar .yv-ti{order:-1;flex:1 0 100%;text-align:center}#ytbox.nar .yv-vl{display:none}#ytbox.nar .yv-r{gap:6px}#ytbox.nar .yv-bar .yv-b{width:min(40px,calc((100% - 42px)/8));height:auto;aspect-ratio:1;padding:min(8px,2%)}#ytbox.nar .yv-vo{display:contents}#ytbox.nar .yv-b.tx{padding:0}
+/* 가로로 든 휴대폰: 캠 줄을 접고 영상 옆에 조작 줄 */
+@media (max-height:500px) and (orientation:landscape){body.ytfull #grid{display:none}#ytbox:not(.mini) .yv-in:not(:fullscreen){display:flex;gap:14px;width:100%;height:100%}#ytbox:not(.mini) .yv-in:not(:fullscreen) .yv-v{height:100%;flex:none;max-width:62%}#ytbox:not(.mini) .yv-in:not(:fullscreen) .yv-bar{flex:1;min-width:0;justify-content:center}}
+.yv-in:fullscreen{width:100%!important;height:100%;background:#fff;display:flex;flex-direction:column}.yv-in:fullscreen .yv-v{flex:1;min-height:0;aspect-ratio:auto;border-radius:0}.yv-in:fullscreen .yv-bar{padding:8px 16px 10px}
+#ytbox.mini{position:fixed;z-index:30;right:12px;bottom:calc(96px + env(safe-area-inset-bottom,0px));width:clamp(190px,24vw,300px);display:block;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--w-soft-pop,0 8px 28px rgba(0,0,0,.14));overflow:hidden}#ytbox.mini[style*=left]{right:auto;bottom:auto}
+#ytbox.mini .yv-bar{display:none}#ytbox.mini .yv-v{border-radius:0}#ytbox.mini .yv-top{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;cursor:move;touch-action:none}.yv-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}#ytbox.mini .yv-b{width:32px;height:32px;padding:6px;border-color:transparent;box-shadow:none}
+.pn-yt img{flex:none;width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:#e9e9e6}.pn-yt.on{border-color:#16181d}.pn-yt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.ytmini #pview,body.ytmini #gview{padding-bottom:200px}body.ingame.ytmini #gview{padding-bottom:0}
+@media (max-width:560px){body.ingame #ytbox.mini{width:136px;right:8px;bottom:calc(78px + env(safe-area-inset-bottom,0px))}body.ingame #ytbox.mini .yv-top{padding:2px 2px 2px 8px;gap:0}body.ingame #ytbox.mini .yv-b{width:28px;height:28px}}
+
 /* 보정·필터 창(js/fxui.js) */
 .ib.lit{color:#c00}
 .fxbox{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(245,245,245,.4)}
@@ -1096,6 +1116,7 @@ body.gpick #pview{flex:1 0 auto}
     <div id="gtitle" hidden></div>
     <section id="grid"></section>
     <section id="sharebox" hidden><div class="sb-in"><img alt=""><video autoplay playsinline muted></video><span class="sb-from"></span><div class="sb-acts"><a class="sb-dl" download="chill-photo.jpg" aria-label="Download" title="Download"></a><button class="sb-x" aria-label="Stop sharing" title="Stop sharing"></button></div></div></section>
+    <section id="ytbox" hidden></section>
     <section id="gview" hidden></section>
     <section id="pview" hidden></section>
     <section id="lobby" hidden></section>

@@ -35,6 +35,7 @@ import { initRope, onRopeData, mount as ropeMount } from './ropeui.js';
 import { initTele, onTeleData, mount as teleMount } from './teleui.js';
 import { showWin, closeWin } from './wincam.js';
 import { initPlan } from './plan.js';
+import { initYt } from './yt.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
@@ -183,9 +184,11 @@ function room(store, rid) {
   }
   const canEdit = () => room.owner === me.uid && (!room.fixed || room.fixed === me.uid); // 고정 방의 이름·꾸미기는 그 방 주인만
 
+  // 유튜브 같이 보기: 공유 자리(ui.share 의 kind 'yt')를 쓰고, 튼 사람이 나가도 계속된다
+  const yt = initYt({ call, me, box: $('ytbox'), nameOf, toast: (t) => toast(t), onBegin: (s) => setShare({ ...s, kind: 'yt' }), onStop: () => endShare(true), onChange: () => { plan.paint(); }, openBig: () => setTab('call'), openList: () => { plan.U.tool = 'yt'; setTab('plan'); } });
   // 플랜 탭: 같이 정하는 도구 + 사진·화면 공유
-  const plan = initPlan({ store, rid, me, call, box: $('pview'), people: () => (ui.joined ? people().map((r) => r.id) : [me.uid]), nameOf, toast: (t) => toast(t), onChange: () => { if (ui.joined) render(); },
-    share: { photo: () => $('file').click(), screen: () => (screenOn() ? endShare(true) : shareScreen()), on: () => screenOn(), canScreen: () => call.canScreen } }); // 휴대폰 브라우저는 화면 공유가 없음
+  const plan = initPlan({ store, rid, me, call, box: $('pview'), people: () => (ui.joined ? people().map((r) => r.id) : [me.uid]), nameOf, toast: (t) => toast(t), onChange: () => { if (ui.joined) render(); }, yt,
+    share: { big: () => setTab('call'), photo: () => $('file').click(), screen: () => (screenOn() ? endShare(true) : shareScreen()), on: () => screenOn(), canScreen: () => call.canScreen } }); // 휴대폰 브라우저는 화면 공유가 없음
   const screenOn = () => !!(ui.share && ui.share.by === me.uid && ui.share.kind === 'screen');
 
   // ── 데이터(P2P) ──
@@ -216,7 +219,8 @@ function room(store, rid) {
     if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
     if (m.t === 'open' && plus.on) tellLook(uid);
     if (m.t === 'plo' || m.t === 'plf' || m.t === 'plt') { if (!mp) plan.onData(uid, m); return; }
-    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); onTeleData(uid, m); if (!mp) plan.onData(uid, m); }
+    if (m.t === 'yt' || m.t === 'ytq' || m.t === 'ytd') { if (!mp) yt.onData(uid, m); return; }
+    if (m.t === 'open') { resendShare(uid); onDrawData(uid, m); onTeleData(uid, m); if (!mp) { plan.onData(uid, m); yt.onData(uid, m); } }
     games.onMessage(uid, m);
   }
 
@@ -450,9 +454,9 @@ function room(store, rid) {
     document.body.classList.toggle('oxq', ig && (gpb.game === 'ox' || gpb.game === 'iron' || gpb.game === 'land' || OWN_TILES.includes(gpb.game)) && gpb.phase === 'play' && gpb.s?.ph !== 'end');
     gTitle.hidden = !lv;
     if (lv && gTitle.dataset.k !== String(games.st.pub.s.until)) { gTitle.dataset.k = games.st.pub.s.until; gTitle.innerHTML = `<b>투표</b><span class="lr-t" data-until="${games.st.pub.s.until}"></span>`; timers(); }
-    if (ui.share && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
+    if (ui.share && ui.share.kind !== 'yt' && ui.share.by !== me.uid && !call.peers.has(ui.share.by)) ui.share = null; // 공유한 사람이 나감
     const sv = sharing();
-    document.body.classList.toggle('sharing', sv);
+    document.body.classList.toggle('sharing', sv); yt.show(sv && ui.share.kind === 'yt' ? 'full' : ui.joined ? 'mini' : 'off');
     const pt = tabs.querySelector('[data-tab=plan]'); pt.classList.toggle('dot', plan.dot);
     $('pview').hidden = ui.tab !== 'plan'; plan.show(ui.tab === 'plan' && ui.joined);
     grid.hidden = !ig && !gp && ui.tab !== 'call'; gview.hidden = ui.tab !== 'games';
@@ -536,7 +540,7 @@ function room(store, rid) {
     if (W <= 0) return;
     const c = Math.min(n, 5), ar = (n <= 2 || mp) && !lv ? 1 : 1.5;
     const p = games.st.pub, board = onStage() && (p.game === 'omok' || p.game === 'four' || p.game === 'chess' || p.game === 'copy' || p.game === 'draw' || p.game === 'act' || ['shout', 'yum', 'parts', 'yut', 'bingo', 'dance', 'dub', 'dodge', 'tele', 'ship', 'davinci', 'yacht', 'race', 'rope'].includes(p.game)); // 판 게임은 칸을 줄여 판을 크게
-    const sv = sharing(), f = ui.tab === 'plan' ? (W < 600 ? 0.13 : 0.15) : sv ? (W < 600 ? 0.17 : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
+    const sv = sharing(), f = ui.tab === 'plan' ? (W < 600 ? 0.13 : 0.15) : sv ? (W < 600 ? (ui.share.kind === 'yt' && H > W * 1.3 ? 0.34 : 0.17) : 0.2) : lv ? 0.42 : board || mp ? 0.17 : n <= 2 ? 0.29 : 0.25;
     const w = Math.max(56, Math.min((W - gap * (c - 1)) / c, (H * f) / ar, lv ? 360 : sv ? 220 : 320));
     setVars({ '--sh': `${H}px`, '--tw': `${Math.floor(w)}px`, '--ts': (w / 500).toFixed(3), '--cols': n, '--gap': `${gap}px`, '--ar': ar });
   }
@@ -882,9 +886,10 @@ function room(store, rid) {
   function setShare(sh) {
     const old = ui.share;
     if (old && old.by === me.uid && old.kind === 'screen' && (!sh || sh.id !== old.id)) call.stopScreen(); // 내 화면 공유가 밀려남
+    if (old && old.kind === 'yt' && sh?.kind !== 'yt') yt.end(); // 유튜브를 끄거나 다른 공유가 밀어냄
     ui.share = sh;
     if (sh && !inGame() && ui.tab !== 'call') ui.tab = 'call'; // 게임 중이 아니면 바로 보이게
-    else if (sh && sh.by !== me.uid && ui.tab !== 'call') toast(`${nameOf(sh.by)} is sharing ${sh.kind === 'photo' ? 'a photo' : 'a screen'}`);
+    else if (sh && sh.by !== me.uid && ui.tab !== 'call') toast(`${nameOf(sh.by)} is sharing ${sh.kind === 'photo' ? 'a photo' : sh.kind === 'yt' ? 'a YouTube video' : 'a screen'}`);
     render();
   }
   function endShare(tell) {
@@ -892,8 +897,9 @@ function room(store, rid) {
     if (tell) call.broadcast({ t: 'unshare', id: sh.id });
     setShare(null);
   }
+  const shareAt = () => Math.max(Date.now(), (ui.share?.at || 0) + 1, yt.at + 1);
   function resendShare(uid) {
-    const sh = ui.share; if (!sh || sh.by !== me.uid) return;
+    const sh = ui.share; if (!sh || sh.kind === 'yt' || sh.by !== me.uid) return;
     if (sh.kind === 'screen') call.send(uid, { t: 'scr', id: sh.id, at: sh.at });
     else sendPhoto(sh, (m) => call.send(uid, m));
   }
@@ -908,7 +914,7 @@ function room(store, rid) {
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       url = c.toDataURL('image/jpeg', 0.82);
     } catch { toast('Could not open that image'); return; }
-    const sh = { id: shareId(), by: me.uid, kind: 'photo', at: Date.now(), url };
+    const sh = { id: shareId(), by: me.uid, kind: 'photo', at: shareAt(), url };
     sendPhoto(sh, (m) => call.broadcast(m));
     setShare(sh);
   }
@@ -916,13 +922,13 @@ function room(store, rid) {
     const id = shareId();
     const ok = await call.startScreen(() => { if (ui.share && ui.share.id === id) endShare(true); }); // 브라우저의 "공유 중지"
     if (!ok) return;
-    const sh = { id, by: me.uid, kind: 'screen', at: Date.now() };
+    const sh = { id, by: me.uid, kind: 'screen', at: shareAt() };
     call.broadcast({ t: 'scr', id, at: sh.at });
     setShare(sh);
   }
   function screenOf(u) { return u === me.uid ? call.localScreen : call.peers.get(u)?.screen || null; }
   function renderShare() {
-    const sh = sharing() ? ui.share : null;
+    const sh = sharing() && ui.share.kind !== 'yt' ? ui.share : null;
     shareBox.hidden = !sh;
     if (!sh) { if (sbVid.srcObject) sbVid.srcObject = null; sbImg.removeAttribute('src'); return; }
     const photo = sh.kind === 'photo';
@@ -1056,6 +1062,6 @@ function room(store, rid) {
   });
 
   onPlus(() => { call.setHq(plus.on); fxPlus(plus.on); tellLook(); packs.load(); shown = ''; if (ui.joined) render(); renderSheet(); });
-  window.__chill = { plan, looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
+  window.__chill = { plan, yt, looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
   render();
 }
