@@ -85,8 +85,8 @@ const SEED = () => { const now = Date.now(); window.__seed = {
   'world_chat/m1': { uid: 'u0', name: 'James', text: '안녕', ts: now + 1200000 }, // 느린 CI 에서도 1분 안 지나게
   'world_chat/m0': { uid: 'u0', name: 'James', text: '옛날 글', ts: now - 600000 }, // 1분 지난 줄은 안 보임
 };
-  // James 는 진짜 접속자처럼 5초마다 ts 를 갱신한다(35초 동안 그대로면 나간 사람으로 본다)
-  setInterval(() => { const D = window.__fdb, d = D?.docs['world_players/u0']; if (!d) return; d.ts += 5000; D.notify?.(); }, 5000);
+  // James 는 진짜 접속자처럼 5초마다 ts 를 지금 시각으로 갱신한다(35초 동안 그대로면 나간 사람으로 본다. 5초씩 더하기만 하면 느린 CI 에서 타이머가 밀린 만큼 뒤처져 나간 사람이 된다)
+  setInterval(() => { const D = window.__fdb, d = D?.docs['world_players/u0']; if (!d) return; d.ts = Date.now() + 120000; D.notify?.(); }, 5000);
 };
 // 게이트가 뜰 때까지(최대 40초). 새로고침 중에는 evaluate 가 실패하니 그냥 다시 본다
 const untilGate = async (page) => { for (const end = Date.now() + 40000; Date.now() < end;) { if (await gateShown(page).catch(() => false)) return; await page.waitForTimeout(300); } };
