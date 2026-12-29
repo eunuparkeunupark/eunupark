@@ -36,11 +36,14 @@ import { initTele, onTeleData, mount as teleMount } from './teleui.js';
 import { showWin, closeWin } from './wincam.js';
 import { initPlan } from './plan.js';
 import { initYt } from './yt.js';
+import { initChat } from './chat.js';
+import { photoParts, shareTime } from './photoparts.js';
 import { N as ON } from './games/omok.js';
 import chessRules, { legal as legalChess } from './games/chess.js';
 
 const NAME_KEY = 'chill.name', PREF_KEY = 'chill.pref';
 const OK_KEY = (rid) => `chill.ok.${rid}`; // 이 탭에서 비밀번호를 맞힌 방
+const WAIT = () => L('여러 번 틀렸어요. 1분 뒤에 다시 해 주세요', 'Too many tries. Try again in a minute');
 const KICK_KEY = 'chill.kicked'; // 방장이 내보내서 로비로 온 것(로비에서 한 번 알림)
 const lobbyURL = (rid) => `${location.pathname}${isMp(rid) ? '#offline' : ''}`;
 const roomURL = (rid) => `${location.pathname}?r=${rid}`;
@@ -69,6 +72,7 @@ function lobby(store) {
   fr.on(draw); window.__fr = fr; // 테스트용
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b) return; const u = b.dataset.u;
+    if (b.dataset.f === 'new') { location.href = roomURL(roomId()); return; }
     if (b.dataset.f === 'who') { openWho({ store, fr, uid: u, toast: say, ref: 'friends' }); return; }
     b.disabled = true; (b.dataset.f === 'ok' ? fr.accept(u) : fr.remove(u)).catch((err) => { console.warn('chill: friend', err?.code || err); b.disabled = false; say(L('지금은 할 수 없어요. 잠시 뒤에 다시 해 주세요', "That's not available right now. Try again in a moment")); });
   });
@@ -77,7 +81,7 @@ function lobby(store) {
     const rid = b.dataset.r;
     if (b.dataset.l !== '1') { location.href = roomURL(rid); return; }
     pinBox({ title: b.dataset.n, acts: [{ label: L('들어가기', 'Enter'), go: async (v) => {
-      if (!(await store.tryPin(rid, v))) return false;
+      if (!(await store.tryPin(rid, v))) { if (store.pinWait) say(WAIT()); return false; }
       try { sessionStorage.setItem(OK_KEY(rid), '1'); } catch {}
       location.href = roomURL(rid); return true;
     } }] });
@@ -174,10 +178,11 @@ function room(store, rid) {
   // ── Plus: 내 화질·필터·테두리·입장 소리, 방 색·배경 ──
   // 친구: 통화 칸의 사람을 누르면 카드(게임 중에는 칸 위 이름만), 통화 중이면 내 방이 친구에게 보임
   const fr = mp ? null : createFriends(store); window.__fr = fr;
-  const who = (u) => { if (fr && u && u !== me.uid && !isBot(u)) openWho({ store, fr, uid: u, name: nameOf(u), photo: photoOf(u), toast: (t) => toast(t), ref: `room ${rid}`, here: rid }); };
+  const who = (u) => { if (fr && u && u !== me.uid && !isBot(u)) openWho({ store, fr, uid: u, name: nameOf(u), photo: photoOf(u), toast: (t) => toast(t), ref: `room ${rid}`, here: rid, sample: () => chat.linesOf(u) }); };
   fr?.on(() => { if (ui.mem) renderMem(); });
   function tellFriends() { if (!fr) return; const p = games.st.pub, n = people().length; fr.setRoom(rid, ui.joined ? { id: rid, name: String(room.name || '').slice(0, 30), n, since: myAt, g: p?.phase === 'play' ? String(p.game || '') : '', lock: !!room.locked } : null); }
   let myAt = 0;
+  const chat = initChat({ call, me, btn: $('bChat'), box: $('chat'), nameOf, photoOf, blocked: (u) => store.safety.has(u), onWho: who, joined: () => ui.joined && !mp, onOpen: () => { ui.sheet = ui.mem = false; renderSheet(); renderMem(); } });
   const looks = new Map(); // uid → { bd, snd, plus }: 'me' 로 받은 꾸미기
   const lookOf = (u) => (u === me.uid ? myLook() : looks.get(u)) || {};
   const tellLook = (u) => { const m = { t: 'me', ...myLook() }; if (u) call.send(u, m); else call.broadcast(m); };
@@ -201,16 +206,15 @@ function room(store, rid) {
   const screenOn = () => !!(ui.share && ui.share.by === me.uid && ui.share.kind === 'screen');
 
   // ── 데이터(P2P) ──
-  const parts = new Map(); // 사진 조각 id → { n, got: [], from }
+  const photoPart = photoParts();
   function onData(uid, m) {
     if (!m || !m.t) return;
     if (m.t === 'kick') { if (uid === room.owner) kickedOut(); return; } // 방장이 보낸 것만
     if (m.t === 'ph') {
-      const P = parts.get(m.id) || { n: m.n, got: new Array(m.n), c: 0 };
-      if (!P.got[m.i]) { P.got[m.i] = m.d; P.c++; } parts.set(m.id, P);
-      if (P.c === P.n) { parts.delete(m.id); gotShare({ id: m.id, by: uid, kind: 'photo', at: m.at || 0, url: P.got.join('') }); }
+      const P = photoPart(uid, m); if (P) gotShare({ ...P, by: uid, kind: 'photo' });
       return;
     }
+    if (m.t === 'ct') { if (!mp) chat.onData(uid, m); return; }
     if (m.t === 'cdh' || m.t === 'bin') { onClipData(uid, m); return; }
     if (m.t === 'irp') { onIronData(uid, m); return; }
     if (m.t === 'ldp') { onLandData(uid, m); return; }
@@ -222,7 +226,7 @@ function room(store, rid) {
     if (m.t === 'fxs') { onFaceData(uid, m); render(); return; }
     if (m.t === 'me') { looks.set(uid, cleanLook(m)); hello(uid); render(); return; }
     if (m.t === 'pb' || m.t === 'pbi') { booth.onData(uid, m); return; }
-    if (m.t === 'scr') { gotShare({ id: m.id, by: uid, kind: 'screen', at: m.at || 0 }); return; }
+    if (m.t === 'scr') { gotShare({ id: String(m.id), by: uid, kind: 'screen', at: shareTime(m.at) }); return; }
     if (m.t === 'unshare') { if (ui.share && ui.share.id === m.id) endShare(false); return; }
     if (m.t === 'mpg') { if (mp && MP_ORDER.includes(m.g) && (m.at || 0) >= ui.gAt) { ui.g = m.g; ui.gAt = m.at || 0; ui.mpList = false; render(); } return; }
     if (m.t === 'open' && ui.g) call.send(uid, { t: 'mpg', g: ui.g, at: ui.gAt });
@@ -306,12 +310,31 @@ function room(store, rid) {
   // 왼쪽 위 줄 맨 끝 빨간 X: 바로 통화를 끊고 로비로
   const hang = $('bHang'); hang.innerHTML = icon('close'); hang.onclick = () => { hang.disabled = true; setTimeout(exit, 1500); goLobby().catch(exit); }; // 서버가 느려도 1.5초 안에 나감
   tabs.addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
-  $('bMic').onclick = () => { if (!call.toggleMic()) toast(call.S.noMic ? L('마이크를 쓸 수 없어요', 'No microphone access') : ''); savePref(); };
-  $('bCam').onclick = async () => { if (!(await call.toggleCam())) toast(L('카메라를 쓸 수 없어요', 'No camera access')); savePref(); };
+  $('bMic').onclick = async () => { if (!(await call.toggleMic())) devHelp('mic'); savePref(); };
+  $('bCam').onclick = async () => { if (!(await call.toggleCam())) devHelp('cam'); savePref(); };
+  // 앞·뒤 카메라: 휴대폰에서 캠을 켰을 때 내 칸 오른쪽 아래. 카메라가 둘 이상일 때만
+  const bFlip = Object.assign(document.createElement('button'), { className: 't-flip', type: 'button', title: L('카메라 바꾸기', 'Switch camera'), innerHTML: icon('flip') });
+  bFlip.setAttribute('aria-label', bFlip.title);
+  bFlip.onclick = async (e) => { e.stopPropagation(); bFlip.disabled = true; const ok = await call.flipCam(); bFlip.disabled = false; if (!ok) toast(L('카메라를 바꾸지 못했어요', "Couldn't switch camera")); };
+  let cams = 0;
+  const countCams = () => navigator.mediaDevices?.enumerateDevices?.().then((l) => { const n = l.filter((d) => d.kind === 'videoinput').length; if (n !== cams) { cams = n; render(); } }).catch(() => {});
+  const canFlip = () => cams > 1 && call.S.cam && matchMedia('(pointer:coarse)').matches;
+  // 마이크·카메라를 못 열었을 때: 까닭에 맞게 무엇을 하면 되는지
+  function devHelp(k) {
+    const mic = k === 'mic', err = mic ? call.S.micErr : call.S.camErr, N = mic ? L('마이크', 'microphone') : L('카메라', 'camera'), Cap = mic ? L('마이크', 'Microphone') : L('카메라', 'Camera');
+    const app = matchMedia('(display-mode:standalone)').matches, ios = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let title = L(`${N} 권한이 꺼져 있어요`, `${Cap} access is off`), text;
+    if (/NotFound|Overconstrained/.test(err)) { title = L(`${N}를 찾지 못했어요`, `No ${N} found`); text = L('연결되어 있는지 확인해 주세요.', 'Check that it is connected.'); }
+    else if (/NotReadable|Abort/.test(err)) { title = L(`${N}를 다른 앱이 쓰고 있어요`, `Another app is using the ${N}`); text = L('그 앱을 닫고 다시 눌러 주세요.', 'Close that app, then tap the button again.'); }
+    else if (ios) text = L(`설정 앱에서 쓰고 있는 브라우저의 ${N}를 허용하고 다시 눌러 주세요.`, `Allow the ${N} for your browser in the Settings app, then tap the button again.`);
+    else if (app) text = L(`Chrome 앱 > 설정 > 사이트 설정 > ${N}에서 ${location.hostname}을 허용하고 다시 눌러 주세요.`, `In Chrome, go to Settings > Site settings > ${Cap} and allow ${location.hostname}, then tap the button again.`);
+    else text = L(`주소창 왼쪽 아이콘을 눌러 ${N}를 허용하고 다시 눌러 주세요.`, `Tap the icon left of the address, allow the ${N}, then tap the button again.`);
+    askBox({ title, text, no: L('확인', 'OK') });
+  }
   $('bShare').onclick = invite;
-  $('bSet').onclick = () => { ui.sheet = !ui.sheet; if (ui.sheet) { ui.mem = false; renderMem(); } renderSheet(); };
+  $('bSet').onclick = () => { ui.sheet = !ui.sheet; if (ui.sheet) { chat.close(); ui.mem = false; renderMem(); } renderSheet(); };
   $('bMem').innerHTML = icon('menu');
-  $('bMem').onclick = () => { ui.mem = !ui.mem; ui.kickAsk = null; if (ui.mem) { ui.sheet = false; renderSheet(); } renderMem(); };
+  $('bMem').onclick = () => { ui.mem = !ui.mem; ui.kickAsk = null; if (ui.mem) { chat.close(); ui.sheet = false; renderSheet(); } renderMem(); };
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) sharePhoto(f); };
   const savePref = () => { if (!mp) try { localStorage.setItem(PREF_KEY, JSON.stringify({ mic: call.S.mic, cam: call.S.cam, nr: call.S.nr })); } catch {} };
 
@@ -354,7 +377,7 @@ function room(store, rid) {
     btn.disabled = true; btn.textContent = L('들어가는 중…', 'Joining…');
     if (!pinIn.hidden || needPin()) {
       if (pinIn.hidden) { pinIn.hidden = false; pinIn.focus(); done(); return; }
-      if (!/^\d{4}$/.test(pinIn.value) || !(await store.tryPin(rid, pinIn.value))) { shake(card); pinIn.select(); done(); return; }
+      if (!/^\d{4}$/.test(pinIn.value) || !(await store.tryPin(rid, pinIn.value))) { if (store.pinWait) toast(WAIT()); shake(card); pinIn.select(); done(); return; }
       try { sessionStorage.setItem(OK_KEY(rid), '1'); } catch {}
     }
     if (me.guest) { me.name = nm; try { localStorage.setItem(NAME_KEY, nm); } catch {} }
@@ -368,15 +391,21 @@ function room(store, rid) {
     }
     ui.joined = true; setBusy(true); arm(); myAt = Date.now(); enter.hidden = true; savePref(); theme(); render(); claim(); summary(); if (!mp) plan.start();
     if (myLook().snd) sound.enter(myLook().snd);
+    countCams(); awake();
+    const lost = mp ? '' : st0.mic && call.S.noMic ? 'mic' : st0.cam && !call.S.cam ? 'cam' : '', why = lost === 'mic' ? call.S.micErr : call.S.camErr;
+    if (lost) { if (why === 'NotAllowedError') devHelp(lost); else toast(lost === 'mic' ? L('마이크 없이 들어왔어요', 'Joined without a microphone') : L('카메라를 켤 수 없어요', "Can't turn on the camera")); } // 거절했을 때만 창으로(마이크가 없는 PC 는 짧게)
   });
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => countCams());
+  // 통화하는 동안(각자 폰 방은 QR 을 보여 줄 때부터) 화면이 저절로 꺼지지 않게: 꺼지면 브라우저가 멈춰 통화가 끊긴다. 앱을 나갔다 오면 풀리므로 다시
+  let wake = null;
+  async function awake() { if (document.hidden || !(ui.joined || mp) || !navigator.wakeLock || (wake && !wake.released)) return; try { wake = await navigator.wakeLock.request('screen'); } catch {} }
+  document.addEventListener('visibilitychange', () => awake()); awake();
   addEventListener('pointerdown', () => call.resume(), { capture: true });
-  // Multi-Phone: 게임을 눌러 방을 만든 사람(?g=)은 이름을 알면 바로 들어감. 하는 동안 화면이 꺼지지 않게
+  // Multi-Phone: 게임을 눌러 방을 만든 사람(?g=)은 이름을 알면 바로 들어감
   ui.g = null; ui.gAt = 0; ui.mpList = false;
   if (mp) {
     const g0 = new URLSearchParams(location.search).get('g');
     if (MP_ORDER.includes(g0)) { ui.g = g0; if (nameIn.value.trim()) ensured.then(() => { if (!ui.joined) enter.querySelector('form').requestSubmit(); }); }
-    const lock = () => { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
-    lock(); document.addEventListener('visibilitychange', lock);
   }
 
   // ── 탭 ──
@@ -397,6 +426,7 @@ function room(store, rid) {
   // 게임 중에도 위·아래 메뉴는 그대로: 게임 탭이면 무대, 통화 탭이면 얼굴만
   const onStage = () => inGame() && ui.tab === 'games';
   grid.addEventListener('click', (e) => { const t = e.target.closest('.tile'); if (t && !lvote() && (!onStage() || e.target.closest('.t-head'))) who(t.dataset.u); });
+  const aloneB = $('alone'); aloneB.innerHTML = `${icon('share')}<span>${L('친구 부르기', 'Invite friends')}</span>`; aloneB.onclick = invite;
   const tiles = new Map(); // uid → { el, video, key }
   function people() {
     const rows = call.members.slice();
@@ -493,7 +523,10 @@ function room(store, rid) {
     renderTiles();
     renderShare();
     if (ui.tab === 'games') renderGames();
-    renderCard(); settle(); paintVs();
+    renderCard(); settle(); paintVs(); chat.paint();
+    // 혼자면 친구를 부르는 큰 버튼(통화 탭)
+    aloneB.hidden = !(ui.joined && !mp && ui.tab === 'call' && people().length === 1);
+    if (canFlip() && !bFlip.isConnected) tiles.get(me.uid)?.el.append(bFlip); else if (!canFlip()) bFlip.remove();
     if (ui.sheet) renderSheet();
     if (ui.mem) renderMem();
   }
@@ -537,7 +570,7 @@ function room(store, rid) {
       const s = streamOf(u);
       if (t.src !== s) { t.src = s; t.video.srcObject = s; if (s) t.video.play().catch(() => {}); }
       t.el.classList.toggle('vid', !!s);
-      t.video.classList.toggle('mirror', u === me.uid);
+      t.video.classList.toggle('mirror', u === me.uid && call.S.face === 'user'); // 뒤 카메라는 글씨가 뒤집히지 않게 그대로
       const p = call.peers.get(u);
       t.el.classList.toggle('bot', !!r.bot);
       const lk = lookOf(u).bd || ''; if (t.bd !== lk) { if (t.bd) t.el.classList.remove(`bd-${t.bd}`); if (lk) t.el.classList.add(`bd-${lk}`); t.bd = lk; }
@@ -1061,7 +1094,7 @@ function room(store, rid) {
       <div class="sh-row"><span>${L('잡음 줄이기', 'Denoise')}</span><div class="sh-seg">${[L('끄기', 'Off'), L('보통', 'Normal'), L('강하게', 'Strong')].map((t, i) => `<button class="sh-b${call.S.nr === i ? ' on' : ''}" data-s="nr" data-v="${i}">${t}</button>`).join('')}</div></div>
       ${plus.on || (PAID && plus.admin) ? `<div class="sh-row"><span>${L('꾸미기', 'Style')}</span>${plus.on ? `<button class="sh-b" data-s="plus">${L('열기', 'Open')}</button>` : ''}${PAID && plus.admin ? `<button class="sh-b${asFree() ? ' on' : ''}" data-s="free">${L('무료로 보기', 'View as free')}</button>` : ''}</div>` : ''}
       <div class="sh-row"><span>${L('방', 'Room')}</span><code>${esc(room.name || rid)}</code><button class="sh-b" data-s="copy">${L('링크 복사', 'Copy link')}</button></div>
-      ${store.safety.ids.length ? `<div class="sh-row"><span>${L('차단한 사람', 'Blocked')}</span><button class="sh-b" data-s="blocked">${store.safety.ids.length} · Manage</button></div>` : ''}
+      ${store.safety.ids.length ? `<div class="sh-row"><span>${L('차단한 사람', 'Blocked')}</span><button class="sh-b" data-s="blocked">${store.safety.ids.length} · ${L('관리', 'Manage')}</button></div>` : ''}
       <div class="sh-acts"><button class="sh-b" data-s="new">${L('새 방', 'New room')}</button><button class="sh-b red" data-s="leave">${L('나가기', 'Leave')}</button></div>`;
     if (sh.dataset.k !== html) { sh.dataset.k = html; sh.innerHTML = html; }
   }
@@ -1135,7 +1168,7 @@ function room(store, rid) {
     const m = b.dataset.m, u = b.dataset.u;
     if (m === 'close') { ui.mem = false; renderMem(); return; }
     if (m === 'pal') { who(u); return; }
-    if (m === 'report' && u && u !== me.uid) { store.safety.open({ target: u, name: nameOf(u), ref: `room ${rid}` }); return; } // 신고·차단: 차단하면 나에게는 그 사람이 안 보이고 안 들림
+    if (m === 'report' && u && u !== me.uid) { store.safety.open({ target: u, name: nameOf(u), ref: `room ${rid}`, sample: chat.linesOf(u) }); return; } // 신고·차단: 차단하면 나에게는 그 사람이 안 보이고 안 들림
     if (room.owner !== me.uid || !u || u === me.uid) return;
     if (m === 'host') {
       try { await store.updateRoom(rid, { owner: u }); room = { ...room, owner: u }; toast(L(`이제 ${nameOf(u)} 님이 방장이에요`, `${nameOf(u)} is now the host`)); }
@@ -1152,6 +1185,6 @@ function room(store, rid) {
   });
 
   onPlus(() => { call.setHq(plus.on); fxPlus(plus.on); tellLook(); packs.load(); shown = ''; if (ui.joined) render(); renderSheet(); });
-  window.__chill = { plan, yt, looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
+  window.__chill = { chat, plan, yt, looks, booth, get theme() { return room.theme; }, call, games, rid, me, sound, get room() { return room; }, summary }; // 테스트용
   render();
 }

@@ -1001,6 +1001,25 @@ test('chill: 플랜 도구는 지금 방에 들어와 있는 사람만 읽고 �
   await assertFails(getDocs(collection(anon(), P)), '로그인 안 함')
 })
 
+test('chill: 잠긴 방 비밀번호를 차례로 다 쳐 보지 못한다', async () => {
+  const R = 'chill_rooms/lock2345wxyz', T = R + '/tries/c', at = (ms) => new Date(Date.now() - ms)
+  const tr = (pin, n, extra) => setDoc(doc(user('c'), T), { pin, n, at: serverTimestamp(), ...extra })
+  const put = (n, ms) => seed((db) => setDoc(doc(db, T), { pin: '0000', n, at: at(ms) }))
+  await seed(async (db) => { await setDoc(doc(db, R), { owner: 'a', created: 1, locked: true }); await setDoc(doc(db, R + '/secret/pin'), { pin: '1234' }) })
+  await assertFails(tr('0000', 2), '처음부터 2')
+  await assertFails(tr('0000', 1, { at: at(9e6) }), '시각 속이기')
+  await assertFails(setDoc(doc(user('b'), T), { pin: '0000', n: 1, at: serverTimestamp() }), '남의 tries')
+  await assertSucceeds(tr('0000', 1))
+  await assertFails(setDoc(doc(user('c'), R + '/keys/c'), { pin: '1234' }), '적은 번호와 다른 번호')
+  await assertFails(tr('0001', 2), '1초 안에 또')
+  await assertFails(deleteDoc(doc(user('c'), T)), '지우고 다시')
+  await assertFails(getDoc(doc(user('b'), T)), '남의 것 읽기')
+  await put(4, 2000); await assertFails(tr('0001', 1), '횟수 되돌리기'); await assertSucceeds(tr('0001', 5))
+  await put(5, 5000); await assertFails(tr('0001', 6), '다섯 번 뒤 1분 안')
+  await put(5, 61000); await assertSucceeds(tr('1234', 6)); await assertSucceeds(setDoc(doc(user('c'), R + '/keys/c'), { pin: '1234' }))
+  await put(40, 3700000); await assertSucceeds(tr('0001', 1))
+})
+
 test('chill: 요약·이름·잠금·방장 넘김', async () => {
   const R = 'chill_rooms/lock2345efgh'
   await assertSucceeds(setDoc(doc(user('a'), R), { owner: 'a', created: 1, name: '', locked: false }))
@@ -1029,6 +1048,9 @@ test('chill: 요약·이름·잠금·방장 넘김', async () => {
   await assertFails(setDoc(doc(user('c'), R + '/call/c'), cs()), '비밀번호 없이 참가')
   await assertFails(setDoc(doc(user('c'), R + '/keys/c'), { pin: '0000' }), '틀린 비밀번호')
   await assertFails(setDoc(doc(user('c'), R + '/keys/d'), { pin: '1234' }), '남의 key')
+  const T = R + '/tries/c', tr = (pin, n) => setDoc(doc(user('c'), T), { pin, n, at: serverTimestamp() })
+  await assertFails(setDoc(doc(user('c'), R + '/keys/c'), { pin: '1234' }), 'tries 를 안 적고 바로')
+  await assertSucceeds(tr('1234', 1))
   await assertSucceeds(setDoc(doc(user('c'), R + '/keys/c'), { pin: '1234' }))
   await assertSucceeds(setDoc(doc(user('c'), R + '/call/c'), cs()))
   // 비밀번호를 바꾸면 옛 key 로는 새로 못 들어옴

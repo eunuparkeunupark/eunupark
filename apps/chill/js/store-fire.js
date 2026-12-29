@@ -88,8 +88,18 @@ export function fireStore(F, db, me, idToken) {
       await b.commit();
     },
     async getPin(rid) { const s = await F.getDoc(R(rid, 'secret', 'pin')).catch(() => null); return s && s.exists() ? s.data().pin : ''; },
-    // 비밀번호 확인: 규칙이 맞을 때만 keys/{uid} 를 받아 준다
-    async tryPin(rid, pin) { try { await F.setDoc(R(rid, 'keys', me.uid), { pin }); return true; } catch { return false; } },
+    // 비밀번호 확인: 규칙이 맞을 때만 keys/{uid} 를 받아 준다. 먼저 tries/{uid} 에 친 번호를 적어야 하고(한 번에 하나, 다섯 번 뒤로는 1분에 한 번),
+    // 그래서 네 자리를 차례로 다 쳐 보는 것을 막는다. 규칙을 아직 게시하지 않았으면 tries 는 거절되고 예전처럼 keys 만
+    pinWait: false,
+    async tryPin(rid, pin) {
+      this.pinWait = false;
+      try {
+        const T = R(rid, 'tries', me.uid), s = await F.getDoc(T), d = s.exists() ? s.data() : null, ago = d ? Date.now() - (d.at?.toMillis?.() ?? d.at) : 0;
+        if (d && d.n >= 5 && ago < 60000) { this.pinWait = true; return false; }
+        await F.setDoc(T, { pin, n: !d || ago > 3700000 ? 1 : d.n + 1, at: F.serverTimestamp() });
+      } catch {}
+      try { await F.setDoc(R(rid, 'keys', me.uid), { pin }); return true; } catch { return false; }
+    },
     // 플랜 도구(js/plansync.js): plan/{도구} { f: { 키: { t, j } } }. 캐시에서 온 빈 목록은 서버 답이 아니라 건너뜀
     planWatch: (rid, cb) => listen((err) => F.onSnapshot(C(rid, 'plan'), (s) => { if (!s.metadata?.fromCache) cb(list(s)); }, err)),
     planPut: (rid, doc, f, old) => F.setDoc(R(rid, 'plan', doc), { f: { ...Object.fromEntries((old || []).map((k) => [k, F.deleteField()])), ...f } }, { merge: true }),

@@ -94,13 +94,13 @@ export function drawLobby(box, fr, label) {
     + L.map((u) => { const o = fr.online(u), t = ago(fr.seen(u)); return `<button class="fr${o ? ' on' : ''}" data-f="who" data-u="${esc(u)}">${fr.face(u)}<span class="fr-n"><b>${esc(fr.nameOf(u))}</b><i>${o ? tr('접속 중', 'Online') : t}</i></span></button>`; }).join('');
   const right = R.map((r) => { const nm = r.name || tr(`${fr.nameOf(r.us[0])}의 방`, `${fr.nameOf(r.us[0])}'s room`); return `<button class="room" data-r="${esc(r.id)}" data-l="${r.lock ? 1 : 0}" data-n="${esc(nm)}"><span class="rm-t"><b>${esc(nm)}</b>${r.lock ? icon('lock') : ''}</span><span class="rm-f">${r.us.slice(0, 4).map((u) => fr.face(u)).join('')}<b>${r.us.map((u) => esc(fr.nameOf(u))).join(', ')}</b></span><span class="rm-m"><span class="rm-g">${esc(label(r.g) || tr('통화 중', 'In a call'))}</span><span>${icon('person')}${Math.max(r.us.length, Math.floor(+r.n) || 1)}</span>${r.since ? `<span>${icon('clock')}${mins(Date.now() - r.since)}</span>` : ''}</span></button>`; }).join('');
   const put = (q, h) => { const el = box.querySelector(q); if (el._h !== h) { el._h = h; el.innerHTML = h; } };
-  put('.lb-l', `<div class="lb-in"><h2>${tr(`친구${L.length ? `<i>${on}/${L.length}</i>` : ''}`, `Friends${L.length ? `<i>${on}/${L.length}</i>` : ''}`)}</h2>${left || `<p>${fr.loaded ? tr('통화에서 사람을 누르면<br>친구로 추가할 수 있어요', 'Tap someone in a call<br>to add them as a friend') : ''}</p>`}</div>`);
+  put('.lb-l', `<div class="lb-in"><h2>${tr(`친구${L.length ? `<i>${on}/${L.length}</i>` : ''}`, `Friends${L.length ? `<i>${on}/${L.length}</i>` : ''}`)}</h2>${left || `<p>${fr.loaded ? tr('방을 만들어 친구를 부르고<br>통화에서 친구를 누르면 여기에 추가돼요', 'Open a room, invite people,<br>then tap them in the call to add them here') : ''}</p>${fr.loaded ? `<button class="en-go lb-new" data-f="new">${tr('방 만들기', 'Open a room')}</button>` : ''}`}</div>`);
   put('.lb-r', `<div class="lb-in"><h2>${tr('친구가 연 방', "Friends' rooms")}</h2>${right ? `<div class="rooms">${right}</div>` : `<p>${fr.loaded ? tr('친구가 방을 열면<br>여기에 떠요', 'When a friend opens a room,<br>it shows up here') : ''}</p>`}</div>`);
   const nav = $('ltabs').children; nav[0].classList.toggle('dot', Q.length > 0); nav[1].classList.toggle('dot', R.length > 0);
 }
 
 // ── 사람 카드 ──
-export function openWho({ store, fr, uid, name, photo, toast, ref, here }) {
+export function openWho({ store, fr, uid, name, photo, toast, ref, here, sample }) {
   const box = $('who'); let ask = false, busy = false, off = null;
   const close = () => { off?.(); box.hidden = true; box.innerHTML = ''; };
   const draw = () => {
@@ -111,7 +111,7 @@ export function openWho({ store, fr, uid, name, photo, toast, ref, here }) {
   };
   box.onclick = async (e) => {
     if (e.target === box) { close(); return; } const w = e.target.closest('[data-w]')?.dataset.w; if (!w || busy) return;
-    if (w === 'x') close(); else if (w === 'go') fr.enter(fr.roomOf(uid)); else if (w === 'rep') { close(); store.safety.open({ target: uid, name: name || fr.nameOf(uid), ref }); }
+    if (w === 'x') close(); else if (w === 'go') fr.enter(fr.roomOf(uid)); else if (w === 'rep') { close(); store.safety.open({ target: uid, name: name || fr.nameOf(uid), ref, sample: sample?.() || '' }); }
     else if (w === 'del' && fr.state(uid) === 'ok' && !ask) { ask = true; draw(); }
     else { busy = true; try { await (w === 'add' ? fr.add(uid, name) : fr.remove(uid)); if (w === 'del' && ask) close(); } catch (err) { console.warn('chill: friend', err?.code || err); toast(tr('지금은 할 수 없어요. 잠시 뒤에 다시 해 주세요', "That's not available right now. Try again in a moment")); } busy = false; ask = false; if (!box.hidden) draw(); }
   };

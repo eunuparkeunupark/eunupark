@@ -815,7 +815,8 @@ service cloud.firestore {
     // 이름·잠금은 방장만, 방장이 통화에 없으면(참가 표시가 없거나 60초 넘게 안 갱신) 참가자가 owner 를 자기로.
     // 잠금 비밀번호 secret/pin {pin: 4자리} 은 방장만 읽고 씀. 들어오려는 사람은 keys/{uid} {pin} 을 쓰는데
     // 비밀번호와 같을 때만 받아 주고, 잠긴 방의 통화 참가(call create)·참가자 목록 읽기는 방장·맞는 key·이미 참가한 사람만.
-    // 4자리라 계속 시도하면 뚫릴 수 있다(친구끼리 쓰는 가벼운 잠금).
+    // 네 자리를 차례로 다 쳐 보지 못하게, key 를 쓰기 전에 tries/{uid} {pin, n, at} 에 그 번호를 먼저 적어야 한다:
+    // 한 번 적을 때 번호 하나, 1초에 한 번, 다섯 번부터는 1분에 한 번(1시간 쉬면 처음부터). 지울 수 없다.
     // 대화·게임·사진은 P2P 로만 오가서 서버에는 참가 표시와 WebRTC 신호뿐이다.
     function chillRoom(rid) { return get(/databases/$(database)/documents/chill_rooms/$(rid)).data; }
     function chillIn(rid) { return exists(/databases/$(database)/documents/chill_rooms/$(rid)/call/$(request.auth.uid)); }
@@ -885,6 +886,11 @@ service cloud.firestore {
         && r.name is string && r.name.size() <= 30 && r.n is int && r.n >= 0 && r.n <= 50 && r.since is number
         && r.g is string && r.g.size() <= 16 && r.lock is bool;
     }
+    function chillTryOk(uid) {
+      return signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pin', 'n', 'at']) && request.resource.data.at == request.time
+        && request.resource.data.pin is string && request.resource.data.pin.matches('[0-9]{4}') && request.resource.data.n is int;
+    }
     match /chill_rooms/{rid} {
       allow get: if signedIn(); // 목록은 없음: 링크를 받았거나 친구의 방만 들어간다
       allow create: if signedIn() && rid.matches('[a-z0-9]{8,24}')
@@ -942,7 +948,16 @@ service cloud.firestore {
         allow create, update: if signedIn() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['pin']) && request.resource.data.pin is string
           && exists(/databases/$(database)/documents/chill_rooms/$(rid)/secret/pin)
+          && get(/databases/$(database)/documents/chill_rooms/$(rid)/tries/$(uid)).data.pin == request.resource.data.pin
           && request.resource.data.pin == chillPin(rid);
+      }
+      match /tries/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+        allow create: if chillTryOk(uid) && request.resource.data.n == 1;
+        allow update: if chillTryOk(uid)
+          && ((request.resource.data.n == resource.data.n + 1
+              && request.time > resource.data.at + duration.value(resource.data.n < 5 ? 1 : 60, 's'))
+            || (request.resource.data.n == 1 && request.time > resource.data.at + duration.value(1, 'h')));
       }
       match /call/{uid} {
         allow read: if signedIn() && (chillRoom(rid).get('locked', false) == false || chillIn(rid));

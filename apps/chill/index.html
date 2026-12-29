@@ -435,6 +435,22 @@ body.themed .top{border-radius:0 0 22px 22px;margin-bottom:8px}body.themed .tabs
 .mm-n{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px}.mm-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mm-n svg{width:18px;height:18px;flex:none;color:#e0a800}.mm-n i{font-style:normal;color:#999;font-weight:500;font-size:13px}
 .mm-b{display:flex;gap:6px;flex:none}.mm-b .sh-b{padding:7px 12px}.sh-b.kick{background:#c00;color:#fff}.sh-b.kick.ask{background:#940000}
+#who{z-index:50} /* 멤버 목록·채팅 창에서 열어도 그 위에 */
+/* 방 채팅(js/chat.js) */
+#chat{left:auto;right:16px;display:flex;flex-direction:column;height:480px;padding-bottom:12px}
+.ch-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;padding:2px 0 10px}.ch-list>:first-child{margin-top:auto}
+.ch-n{align-self:flex-start;border:0;background:none;padding:6px 4px 0;color:#777;font-size:12px;font-weight:700;max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-m{display:flex;align-items:flex-end;gap:6px}.ch-m p{margin:0;padding:8px 13px;border-radius:18px;background:#f1f1f1;font-size:15px;line-height:1.4;max-width:78%;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}.ch-m i{font-style:normal;font-size:11px;color:#777;flex:none}
+.ch-m.my{flex-direction:row-reverse}.ch-m.my p{background:#16181d;color:#fff}.ch-m a{color:inherit;text-decoration:underline}
+.ch-0{margin:auto;color:#777;font-size:14px}
+.ch-f{display:flex;gap:8px;flex:none}.ch-f input{flex:1;min-width:0;height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px;font:400 16px Inter,"Asta Sans",sans-serif;outline:none}.ch-f input:focus{border-color:#16181d}
+.ch-f button{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#16181d;color:#fff;padding:11px}
+#bChat{position:relative}#bChat.dot::before{content:"";position:absolute;right:-1px;top:-1px;width:10px;height:10px;border-radius:50%;background:#c00;border:2px solid #fff;z-index:1}
+.note.ct{cursor:pointer;padding-right:16px}
+/* 혼자 있을 때 친구 부르기·앞뒤 카메라 */
+#alone{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;height:50px;padding:0 24px 0 20px;border:0;border-radius:999px;background:#16181d;color:#fff;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:var(--w-soft-2)}#alone .ic{width:22px;height:22px}
+.t-flip{position:absolute;right:calc(var(--tw,240px) * .05);bottom:calc(var(--tw,240px) * .05);width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;padding:11px;z-index:2}.t-flip:disabled{opacity:.5}
+.lb-new{width:auto;align-self:center;padding:0 32px;margin-top:calc(16px - 22vh)}
 /* 들어오고 나가는 사람 알림 */
 .notes{position:fixed;left:50%;top:calc(66px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:55;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .note{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.12);font-size:14px;color:#555;white-space:nowrap;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s}
@@ -966,6 +982,13 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
   body:not(.in-lobby) .top{padding:6px 12px}body:not(.in-lobby) .top .l,body:not(.in-lobby) .top .r{gap:clamp(5px,1.7vw,12px)}
   body:not(.in-lobby) .top .ib{width:24px;height:24px;padding:0;background:none;box-shadow:none}
   body:not(.in-lobby) .top .w-logo{width:30px;height:30px;margin:0;background:url(favicon.svg) center/contain no-repeat}body:not(.in-lobby) .top .w-logo::before,body:not(.in-lobby) .top .w-logo-name{display:none}
+  /* 보이는 크기는 그대로, 누르는 자리만 위아래로 넓게 */
+  body:not(.in-lobby) .top .ib{position:relative}body:not(.in-lobby) .top .ib::after{content:"";position:absolute;inset:-9px -3px}
+  /* 채팅 버튼은 방 이름 줄 오른쪽 끝 */
+  body:not(.in-lobby) .top #bChat{position:absolute;right:16px;bottom:0;width:26px;height:26px}body:not(.in-lobby) .top #bChat::after{inset:-3px -12px -9px}
+  #chat{left:10px;right:10px;width:auto;top:calc(86px + env(safe-area-inset-top,0px))}
+  body:not(.in-lobby) .notes{top:calc(82px + env(safe-area-inset-top,0px))}
+  .mm-row{flex-wrap:wrap}.mm-n{flex:1 0 60%}.mm-b{flex-wrap:wrap;width:100%;padding-left:36px;box-sizing:border-box}
   .stage{padding:2px 10px 0}.tabs{padding:6px 10px 8px}.tabs button{width:44px;height:44px;padding:6px}.tabs button.main{width:58px;height:58px;padding:6px}
   body:not(.in-lobby) .top .ib.hang{background:#c00;padding:4px}
   .tb{border-radius:22px}
@@ -1033,7 +1056,7 @@ button.dv-t{cursor:pointer}@media (hover:hover){button.dv-t:hover{translate:0 -3
 .op-dot{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;border:10px solid var(--c);background:#fff;pointer-events:none;animation:pulse .5s infinite alternate}
 .op-dot.win{background:var(--c);animation:none;transform:scale(1.35);transition:transform .25s}.op-dot.lose{opacity:.15;animation:none;transition:opacity .25s}
 /* Multi-Phone 방(통화 없는 방) */
-body.mp #bLock,body.mp #bSet,body.mp #rname,body.mp #bMic,body.mp #bCam,body.mp #bFx,body.mp #bHang,body.mp #bBooth,body.mp #tabs,body.mp .en-dev,body.mp .t-mute,body.mp .t-q,body.mp .t-head .av,body.mp .t-head .crown,body.mp.gpick #grid{display:none!important}
+body.mp #bLock,body.mp #bSet,body.mp #rname,body.mp #bMic,body.mp #bCam,body.mp #bFx,body.mp #bHang,body.mp #bBooth,body.mp #bChat,body.mp #tabs,body.mp .en-dev,body.mp .t-mute,body.mp .t-q,body.mp .t-head .av,body.mp .t-head .crown,body.mp.gpick #grid{display:none!important}
 body.mp .en-go{margin-top:16px}
 body.mp .en-room{font-size:20px;letter-spacing:.2em;color:#16181d}
 body.mp .tile .t-head{right:6%!important;justify-content:center}body.mp .t-head b{color:#666}
@@ -1133,6 +1156,7 @@ body.gpick #pview{flex:1 0 auto}
     </div>
     <input class="rname rm-only" id="rname" maxlength="30" autocomplete="off" spellcheck="false" aria-label="Room name" data-ko="방 이름">
     <div class="r">
+      <button class="ib rm-only" id="bChat" title="Chat" aria-label="Chat" data-ko="채팅"></button>
       <button class="ib rm-only" id="bMic" title="Microphone" aria-label="Microphone" data-ko="마이크"></button>
       <button class="ib rm-only" id="bCam" title="Camera" aria-label="Camera" data-ko="카메라"></button>
       <button class="ib rm-only" id="bFx" title="Beauty & filters" aria-label="Beauty & filters" data-ko="보정·필터"></button>
@@ -1144,6 +1168,7 @@ body.gpick #pview{flex:1 0 auto}
   <main class="stage">
     <div id="gtitle" hidden></div>
     <section id="grid"></section>
+    <button id="alone" hidden></button>
     <section id="sharebox" hidden><div class="sb-in"><img alt=""><video autoplay playsinline muted></video><span class="sb-from"></span><div class="sb-acts"><a class="sb-dl" download="chill-photo.jpg" title="Download" aria-label="Download" data-ko="다운로드"></a><button class="sb-x" title="Stop sharing" aria-label="Stop sharing" data-ko="같이 보기 끝내기"></button></div><button class="sb-bk" title="Tools" aria-label="Tools" data-ko="도구"></button></div></section>
     <section id="ytbox" hidden></section>
     <section id="gview" hidden></section>
@@ -1175,6 +1200,7 @@ body.gpick #pview{flex:1 0 auto}
 <div class="enter" id="who" hidden></div>
 <div class="sheet" id="sheet" hidden></div>
 <div class="sheet" id="mem" hidden></div>
+<div class="sheet" id="chat" hidden></div>
 <div class="fxbox" id="fxbox" hidden></div>
 <div class="fxbox" id="plusbox" hidden></div>
 <div class="fxbox" id="vsbox" hidden></div>

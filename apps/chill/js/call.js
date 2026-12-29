@@ -105,7 +105,7 @@ const simdOK = () => { try { return WebAssembly.validate(new Uint8Array([0, 97, 
 
 export function createCall({ store, rid, onChange, onSpeaking, onData, onError, nr: nr0 = 1 }) {
   const me = store.me;
-  const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1, nr: nr0, hq: false };
+  const S = { joined: false, mic: true, noMic: false, cam: false, at: 0, master: 1, nr: nr0, hq: false, face: 'user', micErr: '', camErr: '' }; // face: 앞 'user'·뒤 'environment' 카메라, *Err: 못 연 까닭(getUserMedia 오류 이름)
   const peers = new Map(); // uid → peer
   let blocked = new Set(); // 방장이 내보낸 사람: 목록에서 빼고 연결을 끊음
   const vols = new Map(); // uid → 0..1
@@ -544,7 +544,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     const iceP = loadIce();
     S.mic = !!mic; S.voice = voice; // voice: false = 마이크를 아예 안 여는 방(Multi-Phone)
     if (!voice) { S.noMic = true; S.mic = false; }
-    else try { await openMic(); S.noMic = false; } catch { closeMic(); S.noMic = true; S.mic = false; }
+    else try { await openMic(); S.noMic = false; } catch (e) { S.micErr = e?.name || ''; closeMic(); S.noMic = true; S.mic = false; }
     if (cam) await startCam();
     devSig = await sigOf(); // 권한을 받은 뒤의 장치 목록이 기준
     await iceP;
@@ -624,11 +624,32 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
   }
   async function startCam() {
     try {
-      const v = await navigator.mediaDevices.getUserMedia({ video: { ...camWish(), facingMode: 'user' } });
-      stopVideo(); camRaw = v; S.cam = true;
+      const v = await navigator.mediaDevices.getUserMedia({ video: { ...camWish(), facingMode: S.face } });
+      stopVideo(); camRaw = v; S.cam = true; S.camErr = '';
+      v.getVideoTracks()[0].onended = () => { if (camRaw === v && !document.hidden) reviveCam(); }; // 뒤에 있을 때 끊긴 것은 돌아오면(onVis)
       proc = vfx && vfx.active() ? vfx.wrap(camRaw) : null;
       setVideo(proc ? proc.stream : camRaw); return true;
-    } catch { return false; }
+    } catch (e) { S.camErr = e?.name || ''; return false; }
+  }
+  // 다른 앱(전화·카메라)이 가져가서 끊긴 캠을 다시 연다. 안 되면 꺼진 것으로(친구에게 멈춘 얼굴이 남지 않게)
+  let reviving = false;
+  async function reviveCam() {
+    if (reviving || !camRaw) return;
+    reviving = true;
+    try { if (!(await startCam())) { stopVideo(); S.face = 'user'; } if (S.joined) presence(); changed(); } finally { reviving = false; }
+  }
+  // 앞·뒤 카메라 바꾸기. 휴대폰은 카메라를 한 번에 하나만 열 수 있어 먼저 끄고, 못 열면 원래 것으로 돌아온다
+  async function flipCam() {
+    if (!camRaw || reviving) return false;
+    reviving = true;
+    try {
+      const old = S.face; S.face = old === 'user' ? 'environment' : 'user';
+      camRaw.getTracks().forEach((t) => t.stop());
+      let ok = await startCam();
+      if (!ok) { S.face = old; if (!(await startCam())) { stopVideo(); S.face = 'user'; } }
+      if (S.joined) presence();
+      changed(); return ok;
+    } finally { reviving = false; }
   }
   // ── 화면 공유: 내가 보는 화면(탭·창·전체 화면). 브라우저가 "공유 중지"를 누르면 onEnd ──
   async function startScreen(onEnd) {
@@ -656,12 +677,17 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     changed();
   }
   async function toggleCam() {
-    if (S.cam) stopVideo(); else if (!(await startCam())) return false;
+    if (S.cam) { stopVideo(); S.face = 'user'; } else if (!(await startCam())) return false; // 다시 켜면 늘 앞 카메라
     if (S.joined) presence();
     changed(); return true;
   }
-  function toggleMic() {
-    if (S.noMic || !local) return false;
+  // 들어올 때 마이크를 못 열었으면(권한 거절 등) 누를 때 다시 열어 본다: 설정에서 허용하고 오면 새로고침 없이 켜짐
+  async function toggleMic() {
+    if (S.noMic || !local) {
+      if (!S.joined || S.voice === false) return false;
+      await reopenMic(); if (S.noMic) return false;
+      S.mic = true; enableMic(); presence(); changed(); return true;
+    }
     S.mic = !S.mic;
     enableMic();
     if (S.joined) presence();
@@ -691,7 +717,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
         actx = null; rnP = null; wkLoaded = null; ctx();
         for (const p of peers.values()) if (p.audio) analyse(p.uid, p.audio);
       }
-      try { await openMic(); S.noMic = false; } catch { S.noMic = true; S.mic = false; }
+      try { await openMic(); S.noMic = false; } catch (e) { S.micErr = e?.name || ''; S.noMic = true; S.mic = false; }
       for (const p of peers.values()) { attach(p); if (p.el) { const so = p.el.srcObject; p.el.srcObject = null; p.el.srcObject = so; p.el.play().catch(() => {}); } }
       if (S.joined) presence();
       changed();
@@ -712,6 +738,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     for (const p of peers.values()) if (p.el && p.el.paused) p.el.play().catch(() => {});
     const t = local && local.getAudioTracks()[0];
     if (!S.noMic && (!t || t.readyState === 'ended' || (actx && actx.state === 'interrupted'))) reopenMic();
+    const v = camRaw && camRaw.getVideoTracks()[0]; if (v && v.readyState === 'ended') reviveCam();
   };
   document.addEventListener('visibilitychange', onVis);
   function setBlocked(ids) { const n = new Set(ids); if ([...n].join() === [...blocked].join()) return; blocked = n; for (const u of n) closePeer(u); setMembers(raw); }
@@ -744,7 +771,7 @@ export function createCall({ store, rid, onChange, onSpeaking, onData, onError, 
     get rawCam() { return camRaw; }, // 보정·필터 전 원래 캠(표정 따라하기 채점)
     get localScreen() { return screen; },
     startScreen, stopScreen, canScreen: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !MOBILE,
-    setMembers, join, leave, toggleMic, toggleCam, setMaster, setNr, setHq,
+    setMembers, join, leave, toggleMic, toggleCam, flipCam, setMaster, setNr, setHq,
     setVideoFx(f) { vfx = f; applyFx(); }, applyFx,
     get voice() { return local ? { direct: out === local, rn: !!(vc && vc.rn), gate: !!(vc && vc.gate) } : null; }, setPeerVolume, setBlocked, send, broadcast, broadcastBin, ready, drain, quality,
     // 브라우저가 소리 재생을 막았을 때 사용자 입력 뒤에 다시
