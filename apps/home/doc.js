@@ -1,7 +1,7 @@
 // 글 페이지(약관·개인정보·계정 삭제): 언어 고르기(?lang= → 공통 언어 쿠키 → 브라우저)와 문의처
 (function () {
   // 앱스토어·개인정보 처리방침에 공개하는 문의 이메일. 비어 있으면 "준비 중"으로 보인다
-  var CONTACT = '';
+  var CONTACT = 'help@eunupark.com';
   var m = /(?:^|;\s*)wae_lang=(en|ko)/.exec(document.cookie), q = new URLSearchParams(location.search).get('lang');
   var lang = q === 'en' || q === 'ko' ? q : m ? m[1] : /^ko/i.test(navigator.language) ? 'ko' : 'en';
   function paint() {
